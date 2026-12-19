@@ -489,7 +489,10 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     if (p.direction !== undefined) n.style.setProperty('--dir', p.direction + 'rad')
     if (n.hidden !== !p.show) n.hidden = !p.show
-    if (n.hidden) return
+    if (n.hidden) {
+      if (n.dataset.pressure) paintPressure(n, '', n.children[1])
+      return
+    }
     n._bracketX=Math.round(x)
     n._bracketY=Math.round(y)
     n.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)'

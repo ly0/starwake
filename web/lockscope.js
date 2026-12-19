@@ -18,6 +18,7 @@ const optics =
     '<path class="sight-cross" d="M2 50h8m80 0h8M50 2v8m0 80v8M15 15l5 5m60 60 5 5M15 85l5-5m60-60 5-5"/>' +
     '<circle class="sight-scan" cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)"/>' +
     layers +
+    '<path class="sight-threat" d="M11 41l7 9-7 9zM18 43l6 7-6 7z"/>' +
     '<path class="sight-cursor" d="M1 40l5 10-5 10zM99 40l-5 10 5 10zM44 1h12l-6 4z"/>' +
     '<g class="sight-firing">' +
     [0,120,240].map(a => '<g transform="rotate(' + a + ' 50 50)">' +

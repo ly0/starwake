@@ -7,7 +7,7 @@ import { npcHull } from './shipkeys.js'
 import { ticketOf } from './deepguide.js'
 import { targetTag } from './sortietags.js'
 import { citadel, dockIssue } from './citadel.js'
-import { warrant } from './mandate.js'
+import { attentionText, warrant } from './mandate.js'
 import { slipBlock } from './flightbounds.js'
 import { activity } from './astrometry.js'
 import { stars } from './galaxy.js'
@@ -165,6 +165,10 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         box.insertBefore(n, next || null)
       }
       const legal = warrant(s, e)
+      if ((n.dataset.pressure || '') !== (legal?.pressure || '')) {
+        if (legal?.pressure) n.dataset.pressure = legal.pressure
+        else delete n.dataset.pressure
+      }
       n.style.setProperty('--t', legal?.tone || color[e.kind])
       if (pending(track) !== !!n.dataset.acquiring || !n.dataset.locked && !n.dataset.acquiring) {
         delete n.dataset[pending(track) ? 'locked' : 'acquiring']
@@ -221,7 +225,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         : dist(e.distance)
       subject.setAttribute(
         'aria-label',
-        ['通道 ' + track.channel, directed === id && '火控目标', e.name, d, detail, job].filter(Boolean).join(' · '),
+        ['通道 ' + track.channel, directed === id && '火控目标', e.name, d, detail,
+          attentionText[legal?.pressure], job].filter(Boolean).join(' · '),
       )
       n.style.setProperty('--sweep', progress(track) + 'turn')
       n.querySelector('i').style.width =

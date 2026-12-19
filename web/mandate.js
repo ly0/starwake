@@ -294,7 +294,8 @@ export function receiveNotices(s, m) {
   return true
 }
 export function contactPressure(s, e) {
-  if (!s.features?.justice || !e || e.remote || s.me?.docked || e.docked || e.id === s.id) return ''
+  if (!s.features?.justice || !s.id || !e || e.remote || s.me?.docked || s.self?.docked ||
+    e.docked || e.id === s.id) return ''
   if (e.kind === 'player') {
     const tag = s.contactNotices?.get(e.id) || ''
     if (tag !== 'active' && s.scene?.signals?.some((f) => f.ship === e.id && f.mark === s.id))
@@ -305,6 +306,17 @@ export function contactPressure(s, e) {
   // A homeward flight or a maintenance drone is not a hostile contact.
   if (e.kind === 'drone' && (e.principal===s.id || ['link','slip','orbit','idle','align'].includes(e.action) ||
     s.products?.articles?.[e.variant-5000]?.branch==='tender')) return ''
+  // Operation combat publishes the chosen prey and the scan/attack phase.
+  // FX expire during gun cooldown. A protected core can still be firing.
+  const site = s.scene?.rift?.objective
+  if (site && e.target === s.id && ['raider', 'pirate', 'warden'].includes(e.kind)) {
+    const mark = site.marks?.find((m) => m.id === e.id)
+    if (mark) {
+      if (site.outcome || e.hp === 0 || mark.role === 'cargo' || mark.role === 'clear') return ''
+      if (e.action === 'attack') return 'active'
+      return e.action === 'approach' ? 'chase' : ''
+    }
+  }
   if (e.target === s.id && (e.action === 'attack' || e.kind === 'drone')) {
     return s.scene?.effects?.some((f) => f.source === e.id && f.victim === s.id && f.amount > 0)
       ? 'active'

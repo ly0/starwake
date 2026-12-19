@@ -140,6 +140,20 @@
   #locks .sight-ticks { stroke: #daeaf8; stroke-width: 3; stroke-opacity: .72 }
   #locks .sight-cross { stroke: currentColor; stroke-width: 1.35 }
   #locks .sight-cursor { fill: none }
+  #locks .sight-threat { display: none }
+  #locks [data-pressure] .sight-threat {
+    display: inline;
+    stroke-width: 1.6;
+    stroke: #ffd17d;
+    fill: #25130c;
+    filter: drop-shadow(0 1px 1px #030612);
+  }
+  #locks :is([data-pressure="active"],[data-pressure="inbound"]) .sight-threat {
+    fill: #ff7261;
+    stroke: #22040b;
+    stroke-width: 2.6;
+    paint-order: stroke fill;
+  }
   #locks .chosen .sight-cursor { fill: #d7fcff }
   #locks [data-contact]:is(.chosen,:hover) .sight-rim { stroke-width: 1.7; stroke-opacity: 1 }
   #locks [data-acquiring] .sight-rim { stroke-width: 3; stroke-opacity: .22 }
@@ -617,6 +631,7 @@ body:not(.tactical) #markers .marker.acquiring.bearing { --sensor: #ffcf87 }
   #underfire small { color: #bbccdc; font-size: 11px; font-weight: 400 }
   #underfire > div small { margin-left: auto; padding-right: 4px }
   #underfire > button {
+    position: relative;
     width: 100%;
     height: 39px;
     border-left: 1px solid #fa89698c;
@@ -634,6 +649,15 @@ body:not(.tactical) #markers .marker.acquiring.bearing { --sensor: #ffcf87 }
   }
   #underfire > button:is(:hover,:focus-visible) { background-color: #32648073 }
   #underfire > button[aria-pressed=true] { background-color: #18405189; border-left-color: #9bf5ff }
+  #underfire > button::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: auto auto 0 0;
+    height: 2px;
+    width: var(--share);
+    background: linear-gradient(90deg,#c9544863,#ff936e);
+  }
   #underfire > button b {
     color: #e5f3ff;
     font-size: 12px;
@@ -670,3 +694,40 @@ body:not(.tactical) #markers .marker.selected.point-contact:not(.bearing) .symbo
 }
 #markers .marker.selected.point-contact:not(.bearing) .symbol:is([data-channel-slot])::before,
 #markers .marker.selected.point-contact:not(.bearing) .symbol::after { display:none }
+
+/* A personal damage report, independent of targeting and legal identity. */
+:is(#rows,.aux-rows) .row > i:has(.pressure-echo),
+#markers .symbol:has(.pressure-echo) { position: relative }
+.pressure-echo {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  left: 50%;
+  top: 50%;
+  border: 1px solid #ffb298;
+  border-radius: 50%;
+  box-shadow: inset 0 0 5px #ff5546d9, 0 0 5px #eb44277a;
+  transform: translate(-50%, -50%);
+}
+#markers .pressure-echo {
+  width: 36px;
+  height: 36px;
+}
+#locks .pressure-echo {
+  width: 85%;
+  height: 85%;
+  border-width: 1.5px;
+  border-right-color: transparent;
+  box-shadow: inset 6px 0 5px -3px #ff544fc9;
+}
+@keyframes pressure-ring {
+  0% { transform: translate(-50%, -50%) scale(.79); opacity: .9 }
+  22% { opacity: 1 }
+  100% { transform: translate(-50%, -50%) scale(1.27); opacity: 0 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pressure-echo:not(.steady) { animation: pressure-ring .52s ease-out both }
+  #underfire > button::after { transition: width .22s ease-out }
+}
