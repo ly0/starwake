@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.201.0　从舰尾认船
+
+[四艘船的推进器](https://ly0.github.io/starwake/web/flightline.html#ID-11+RE-53+BA-74+CO-11/astern/0/0)　·　[舰尾修整前后](docs/exhaust-201.md)
+
+修正 34 艘船的喷口被机舱和护板遮住的问题。打开舰型辨识，按 6 看正后方，按 5 看斜后方。两种视角都能分享给同船队的驾驶员。
+
 ## 0.200.0　沿着舷侧看战列舰
 
 [四艘重装舰](https://ly0.github.io/starwake/web/flightline.html#MR)　·　[从舰艏看远征舰](https://ly0.github.io/starwake/web/flightline.html#PX/bow)　·　[白鹿庭外的实机图解](docs/broadside-200.md)

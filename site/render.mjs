@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一艘几乎和舰长一样高的战列舰</h2><p>从舰艏看铁潮，再转到舷侧。试着把它和三艘不同船厂的重装战列舰放在一起。</p></div>${linkArrow(guide('broadside-200'),'对照 28 艘战列舰')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从背后还能认出这四艘船吗？</h2><p>把戒尺和领唱放在一起。按 6 对准推进口，按 5 转到斜后方，看看副机藏在哪一层护板里。</p></div>${linkArrow(guide('exhaust-201'),'看四舰对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

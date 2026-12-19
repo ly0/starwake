@@ -219,12 +219,26 @@ try {
   await p.waitForTimeout(450)
   assert.deepEqual(await measure(p), spinning)
   await p.click('#spin')
-  for (const [k, mode] of ['orbit', 'side', 'top', 'bow', 'wake'].entries()) {
+  for (const [k, mode] of ['orbit', 'side', 'top', 'bow', 'wake', 'astern'].entries()) {
     await p.keyboard.press(String(k + 1))
     await settled(p)
     assert.equal(await p.locator('[data-angle=' + mode + ']').getAttribute('aria-pressed'), 'true')
+    if (mode === 'wake') await shot(p, 'wake')
   }
-  await shot(p, 'wake')
+  assert.match(p.url(), /\/astern\//)
+  await p.goto(entry + '#ID-11+RE-53+BA-74+CO-11/astern/0/0')
+  await ready(p, '04')
+  assert.equal(await p.locator('[data-angle=astern]').getAttribute('aria-pressed'), 'true')
+  await layout(p)
+  await shot(p, 'astern')
+  await p.click('[data-angle=wake]')
+  await settled(p)
+  await shot(p, 'flame')
+  await p.click('[data-angle=astern]')
+  await p.reload()
+  await ready(p, '04')
+  assert.equal(await p.locator('[data-angle=astern]').getAttribute('aria-pressed'), 'true')
+  await p.click('#home')
   await p.fill('#search', 'xyz??')
   assert.equal(await count.count(), 0)
   await p.fill('#search', '蓝鸫')
@@ -249,7 +263,9 @@ try {
     [930, 810],
     [744, 854],
     [606, 720],
+    [411, 787],
     [390, 844],
+    [346, 747],
     [320, 660],
   ]) {
     await p.setViewportSize({ width, height })

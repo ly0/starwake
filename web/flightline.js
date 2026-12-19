@@ -16,6 +16,7 @@ const shots = {
   top: [0, Math.PI / 2],
   bow: [-Math.PI / 2, 0],
   wake: [1.21, 0.26],
+  astern: [Math.PI / 2, 0],
 }
 const pair = (v) => String(v).padStart(2, '0')
 const cap = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -177,7 +178,7 @@ async function run() {
   function view(name, save = true) {
     state.spin = false
     state.angle = name
-    state.power = name === 'wake'
+    state.power = name === 'wake' || name === 'astern'
     if (shots[name]) [state.yaw, state.pitch] = shots[name]
     state.zoom = 1
     controls()
@@ -460,7 +461,7 @@ async function run() {
     else if (e.code === 'Minus' || e.code === 'NumpadSubtract') get('smaller').click()
     else if (e.code === 'KeyR') get('home').click()
     else if (e.code === 'Space' && !e.target.closest('button,a')) get('spin').click()
-    else if (/^Digit[1-5]$/.test(e.code)) buttons[+e.code.slice(-1) - 1].click()
+    else if (/^Digit[1-6]$/.test(e.code)) buttons[+e.code.slice(-1) - 1].click()
     else return
     e.preventDefault()
   })
