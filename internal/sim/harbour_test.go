@@ -190,7 +190,7 @@ func TestPhysicalClearance(t *testing.T) {
 
 func TestSavedHarbourFix(t *testing.T) {
 	w := New()
-	old := profile{Version: 1, Sector: 0, Level: 1, Hull: 76, Shield: 99, Energy: 57, Credits: 234567, X: -3.35, Y: 5, Z: -.765}
+	old := profile{Version: 1, Sector: 0, Level: 1, Hull: 76, Shield: 99, Energy: 57, Credits: 234567, X: firstPierX, Y: firstPierY, Z: -(stationLeadM + stationDepthM) * .001}
 	enter := func(data []byte) *pilot {
 		t.Helper()
 		if err := w.JoinSession("retro", "retro", 0, data, "s3"); err != nil {
@@ -206,7 +206,7 @@ func TestSavedHarbourFix(t *testing.T) {
 	before := axis3{old.X, old.Y, old.Z}
 	f := p.flightSpace()
 	if !f.body.occupied(before, f.radius) {
-		t.Fatal("bad fixture: expected a strut here")
+		t.Fatal("bad fixture: expected the ship stop here")
 	}
 	after := p.position()
 	if before == after || f.body.occupied(after, f.radius) || after.sub(before).length() > 1 {

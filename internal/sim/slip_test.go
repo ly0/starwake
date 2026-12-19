@@ -11,7 +11,7 @@ func TestSlipMotion(t *testing.T) {
 	w := New()
 	p := join(t, w, "pilot", 0)
 	z := &w.sectors[0]
-	p.ship.Z = -165
+	p.ship.Z = 165 // Clear line to the beacon above the commercial quay.
 	origin := p.ship
 	target := &z.gate
 	w.Command(p.ID, Command{Op: "slip", Target: "beacon", X: 42, Y: -42, Value: 5})
@@ -62,6 +62,27 @@ func TestSlipMotion(t *testing.T) {
 	b, _ := json.Marshal(p.Self)
 	if bytes.Contains(b, []byte("phase")) {
 		t.Fatal("inactive pilot sent a phase")
+	}
+}
+
+// The same beacon seen from below is behind the new lower concourse.
+func TestSlipBehindExchange(t *testing.T) {
+	w := New()
+	p := join(t, w, "pilot", 0)
+	p.ship.Z = -165
+	w.Command(p.ID, Command{Op: "slip", Target: "beacon"})
+	steps(w, alignTicks-1)
+	if p.Action != "align" {
+		t.Fatal("never aligned")
+	}
+	chord := separationVector(&p.ship, &p.grid.gate)
+	f := p.flightSpace()
+	if !f.body.cast(p.position(), chord.mul(1-2/chord.length()), f.radius).hit() {
+		t.Fatal("fixture misses the exchange")
+	}
+	w.Tick(nil)
+	if p.Action != "idle" || p.Inbound != nil || p.Target != "" || p.Energy != 100 {
+		t.Fatal("obstructed departure", p.Action, p.Energy)
 	}
 }
 

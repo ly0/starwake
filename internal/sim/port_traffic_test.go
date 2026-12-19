@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"os"
 	"testing"
 )
 
@@ -10,6 +11,8 @@ import (
 // This also catches a worker erroneously assigned to the jump aperture.
 func TestPortWorkerLanes(t *testing.T) {
 	w := New()
+	full := os.Getenv("SW_PORT_WORKERS") == "full"
+	stations, workers := 0, 0
 	var ports [gateModelStart]bool
 	var gates [3]bool
 	check := func(z *sector, host *Entity) {
@@ -31,6 +34,14 @@ func TestPortWorkerLanes(t *testing.T) {
 			inner, outer := r.inner, r.outer
 			me := &r.Entity
 			space := z.trafficSpace(me)
+			if host.Kind == "station" {
+				first, last := inner.sub(hub), outer.sub(hub)
+				first.z, last.z = 0, 0
+				if math.Sqrt(laneDistance2(first, last, axis3{}))-space.radius < stationBoreM*.0005 {
+					t.Fatal("service craft in the approach", z.info.ID, z.info.Orbit, i)
+				}
+				workers++
+			}
 			if !inVolume(outer.x, outer.y, outer.z) || !inVolume(inner.x, inner.y, inner.z) || outer.sub(inner).length() < .49 ||
 				space.body.occupied(outer, space.radius) || space.body.cast(outer, inner.sub(outer), space.radius).hit() {
 				t.Fatalf("route %s %d %d %d: %v -> %v", host.Kind, host.Variant, z.info.Orbit, i, inner, outer)
@@ -71,7 +82,17 @@ func TestPortWorkerLanes(t *testing.T) {
 				continue
 			}
 			k := portModel(id, way, root.locale().PortClass)
+			if ports[k] && !full {
+				continue
+			}
+			stations++
 			if ports[k] {
+				// A fresh sector avoids retaining 15,206 active NPC grids.
+				z := &sector{port: radialAnchor(id, way), objects: map[string]*Entity{}}
+				z.info.ID, z.info.Orbit = id, way
+				z.port.Kind, z.port.ID, z.port.Variant = "station", "port", root.locale().PortClass
+				z.port.Name = fmt.Sprintf("%d/%d", id, way)
+				check(z, &z.port)
 				continue
 			}
 			ports[k] = true
@@ -90,6 +111,10 @@ func TestPortWorkerLanes(t *testing.T) {
 			z := root.arrival(gateGrid(id, dest))
 			check(z, &z.gate)
 		}
+	}
+	t.Log("station addresses", stations, "worker lanes", workers)
+	if full && stations != 15206 {
+		t.Fatal("station coverage", stations)
 	}
 	for k, ok := range ports {
 		if !ok {

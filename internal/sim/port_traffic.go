@@ -182,12 +182,15 @@ func laneSeparation2(a, b, c, d axis3) float64 {
 	return min(laneDistance2(a, b, c), laneDistance2(a, b, d), laneDistance2(c, d, a), laneDistance2(c, d, b))
 }
 
-// Service vessels use individual moorings on the loading ring. Allocate
-// angular widths in proportion to swept hulls. The innermost edge of a
-// worker stays clear of the full bore, even for an idle ship in the pocket.
-// The outward rake varies by job and never cuts the interstellar berths.
+// A loading wall may run along just one side of the bay. Try a spoke
+// weighted by hull width first, then look for an unused section of quay.
+// Reserve whole trajectories even during the period between shifts.
 func (a *portApron) servicePier(i int, clearance float64, hub axis3) (axis3, axis3) {
-	const radius = 3.72
+	// Split the circumference in proportion to hull widths. Even the small
+	// boats stay outside the clear throat. An open side can lead all the way
+	// to the lower freight deck instead of stopping at the height of a rim.
+	const radius = stationBoreM*.0005 + .51
+	const depth = (stationLeadM + stationDepthM) * .001
 	arc, total := 0., 0.
 	for j := range a.runs {
 		width := portLibrary().traffic[workerFor(a.host, j).model-8] + hullPadding + .036
@@ -196,20 +199,49 @@ func (a *portApron) servicePier(i int, clearance float64, hub axis3) (axis3, axi
 		}
 		total += width
 	}
-	sn, cs := math.Sincos(arc*2*math.Pi/total + float64(a.host.Variant)*.39)
-	side := axis3{cs, sn, 0}
+	first := arc*2*math.Pi/total + float64(a.host.Variant)*.39
 	limit := trafficPad("", a.host).sub(hub).length() - 1.46
-	spread := min(.63, (limit-radius)*.44) * (.65 + .35*math.Cos(float64(i)*2.396))
-	outer := radius + spread
-	span := min(math.Sqrt(max(0, limit*limit-outer*outer)), 4.4+1.7*math.Sin(1.917*float64(i)))
-	leave := hub.add(side.mul(outer)).add(axis3{z: span})
-	target := hub.add(side.mul(radius)).add(axis3{z: -.78})
-	beam := target.sub(leave).direction()
-	hit := a.body.cast(leave, beam.mul(span+2), clearance)
-	if !hit.hit() {
-		return axis3{}, axis3{}
+	spread := min(.84, (limit-radius)*.65) * (.65 + .35*math.Cos(float64(i)*2.396))
+	for turn := 0; turn < 192; turn++ {
+		sn, cs := math.Sincos(first + float64(turn)*2.399963229728653)
+		side := a.body.world(axis3{x: cs, z: sn})
+		outer := radius + spread
+		if turn > 0 {
+			near := stationBoreM*.0005 + clearance + .036
+			outer = near + min(1.65, limit-near-.018)*math.Mod(float64(turn)*.43857936, 1)
+		}
+		span := min(math.Sqrt(max(0, limit*limit-outer*outer)), 3.4+1.63*math.Sin(1.917*float64(i+turn)))
+		if turn > 0 {
+			span *= .28 + .72*math.Sin(1.493*float64(turn))
+		}
+		leave := hub.add(side.mul(outer)).add(axis3{z: span})
+		// A projection that only grazes a truss with the safety margin
+		// does not provide a working surface for the actual vessel.
+	heading:
+		for _, end := range [...]float64{radius, radius + .49, radius - .17, radius + 1.25, radius + 2.7, radius + 4.6} {
+			target := hub.add(side.mul(end)).add(axis3{z: -depth - 1.1})
+			delta := target.sub(leave)
+			hit := a.body.cast(leave, delta, clearance)
+			if !hit.hit() {
+				continue
+			}
+			dir := delta.direction()
+			step := delta.length()*hit.fraction - .025
+			enter := leave.add(dir.mul(step))
+			if step <= .5 || !a.body.cast(enter, dir.mul(.38), clearance-.065).hit() {
+				continue
+			}
+			for j := 0; j < i; j++ {
+				other := &a.runs[j]
+				gap := clearance + portLibrary().traffic[other.job.model-8] + hullPadding
+				if laneSeparation2(enter, leave, other.inner, other.outer) < gap*gap {
+					continue heading
+				}
+			}
+			return enter, leave
+		}
 	}
-	return leave.add(beam.mul((span+2)*hit.fraction - .025)), leave
+	return axis3{}, axis3{}
 }
 
 func (a *portApron) workLane(i int, clearance float64) (axis3, axis3) {

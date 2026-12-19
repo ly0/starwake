@@ -31,13 +31,12 @@ import {
   ice,
 } from './yardloft.js'
 
-export function satelliteWorks(id, kit, gauge, collar) {
+export function satelliteWorks(id, kit, gauge) {
   const { base, top } = gauge
   const { sweep, rail, hoop, strut, spire, seam, beacons, barrel, flood, lamp } = kit
   if (id === 13) {
     // An inhabited planetarium. A pair of inclined survey circles,
     // gilded meridian scales and equatorial walkways surround the globe.
-    collar(23, 12, day, china, 0.19, 0.41, 213, 428)
     const levels = Array.from({ length: 25 }, (_, j) => {
       const a = 0.075 + (2.99 * j) / 24
       return [
@@ -103,7 +102,6 @@ export function satelliteWorks(id, kit, gauge, collar) {
   if (id === 14) {
     // Open sextant on two bearings. The longer horn carries a split
     // optical head, and the opposing shoe carries the calibration light.
-    collar(29, 5, ice, silver, 0.52, -0.34, 172, 452)
     const start = 2.33,
       arc = 4.59
     const arm = (a, r, y = 0) => [r * Math.cos(a), y, r * Math.sin(a)]
@@ -199,7 +197,6 @@ export function satelliteWorks(id, kit, gauge, collar) {
     // A copper blast furnace vents through the long slotted skirt. The
     // four masonry fins, clinker galleries and descending tapholes remain
     // readable from the night side, where the pouring outlets are lit.
-    collar(39, 8, fire, copper, 0.25, 0.32, 253, 419)
     const sections = [
       [0, 102, keel],
       [0.06, 114, copper],
@@ -271,7 +268,6 @@ export function satelliteWorks(id, kit, gauge, collar) {
   if (id === 16) {
     // Two long keel beds, swept aft into an offset saddle. The negative
     // space between beds remains open to the sky and the slipway floor.
-    collar(31, 6, ice, china, 0.3, -0.28, 173, 359)
     pair((s) => {
       const path = (y, z) => (t) => [
         mix(-839, 846, t),
@@ -354,9 +350,8 @@ export function satelliteWorks(id, kit, gauge, collar) {
     })
     return
   }
-  // Ice storage. Three fluted, scalloped fans step across one another
-  // like a camera iris. Their far edges are supported by a common truss.
-  collar(26, 9, ice, glacier, 0.4, 0.82, 164, 402)
+  // Buffer tanks surround the central heat exchanger. The independent
+  // transfer galleries are built after the station has its final bearing.
   barrel(
     [0, 0, -742],
     [0, 0, 258],
@@ -372,39 +367,6 @@ export function satelliteWorks(id, kit, gauge, collar) {
     36,
   )
   series(3, (a) => {
-    const sample = (v, t) =>
-      radial(
-        a + 0.24 + 0.54 * t + v * (0.37 + 1.34 * t),
-        mix(227, 845 + 52 * Math.sin(v * Math.PI), t),
-        mix(174, -235, t) + 239 * Math.sin(3.35 * t) + v * 502 * t,
-      )
-    for (let i = 0; i <= 18; i++) {
-      const v = (i - 9) / 18
-      const leaf = (t) => sample(v, t)
-      const skin = rail(
-        leaf,
-        (t) => 14 + 26 * t,
-        (t) => 16 + 9 * t,
-        i % 4 ? glacier : china,
-        21,
-        i % 3 ? ice : white,
-        { trim: glacier, windows: false, twist: (t) => 0.16 - t * 0.43 },
-      )
-      seam(skin, -0.42, 1.015, 0.01, 1.015, i % 5 ? 0x4a9ccc : ice)
-      for (let j = 5; j < 20; j += 4) {
-        const p = skin[j].p,
-          q = add(p, [0, 0, -36])
-        if (i < 18) strut(q, sample(v + 1 / 18, (j + 1) / 21), 3, plate)
-        lamp(skin[j].at(0, 1.05), white, 10)
-      }
-      if (i % 6 === 0) {
-        const tip = leaf(0.94)
-        rail(line(tip, radial(a, 111, -473)), 15, 21, tide, 19, ice)
-        strut(leaf(0.69), radial(a, 202, 133), 13, silver)
-      }
-    }
-    rail((t) => sample(t - 0.5, 0.94), 21, 31, china, 40, ice)
-    rail((t) => sample(-0.5 + 0.98 * t, 0.65), 16, 17, teal, 31, ice)
     const ref = a + 0.41
     for (let i = 0; i < 5; i++) {
       const h = 136 + 126 * Math.cos(i - 2)

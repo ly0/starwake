@@ -75,7 +75,7 @@ await game(
       await click('.orbital-row[data-way="0"]')
       await cursor()
       await delay(2760)
-      mark('环城 · 最长跨度 52,486 米')
+      mark('云街商港 · 最长跨度 51,250 米')
       await click('[data-yard]')
       await check(0, 0, 'port0')
       await delay(980)
@@ -135,5 +135,5 @@ await game(
 if (folder) {
   const raw = resolve(folder, 'pass.mp4')
   encode(folder, raw, true)
-  chapters(folder, raw, 'docs/towers.mp4', '星潮 · 从环城到飞翼转运港')
+  chapters(folder, raw, 'docs/towers.mp4', '星潮 · 从云街商港到飞翼转运港')
 }

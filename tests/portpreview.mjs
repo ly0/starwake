@@ -45,7 +45,7 @@ await game(async (pilot, errors) => {
       const card = p.locator('#context .st-card')
       assert.match(await card.innerText(), /航程 .*AU/)
       assert.match(await card.innerText(), /月面炉场/)
-      assert.match(await card.innerText(), /46,667 m/)
+      assert.match(await card.innerText(), /47,347 m/)
       assert.doesNotMatch(await card.innerText(), /31,058 m/)
       assert.match(await p.locator('#subject').getAttribute('title'), /月面炉场/)
       await snapshot('satellite-remote')
@@ -60,7 +60,7 @@ await game(async (pilot, errors) => {
       await p.setViewportSize({width:1024, height:720})
       await p.locator('#rows [data-hop="o12-port"]').click({button:'right'})
       await wait(() => document.querySelector('#context .st-card img')?.naturalWidth > 0)
-      assert.match(await card.innerText(), /34,745 m/)
+      assert.match(await card.innerText(), /34,638 m/)
       const fit = await p.locator('#context').evaluate(el => {
         const action = el.querySelector('[data-flyto=dockProfile]').getBoundingClientRect()
         return el.scrollWidth <= el.clientWidth && action.bottom <= el.getBoundingClientRect().bottom &&

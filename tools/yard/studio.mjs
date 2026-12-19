@@ -105,9 +105,10 @@ function sample({ name, scale }, index) {
     const metal = o.material.isMeshStandardMaterial
     const key = metal ? 'structure' : 'lamps'
     const geo = o.geometry
-    const { position, color, uv } = geo.attributes
+    const { position, color, uv, normal, swCoat } = geo.attributes
     const n = position.count
-    const channels = metal ? 10 : 6
+    const channels = metal ? 13 : 6
+    const normalMatrix = new T.Matrix3().getNormalMatrix(o.matrixWorld)
     const f = new Float32Array(n * channels)
     let press
     if (metal) {
@@ -128,6 +129,16 @@ function sample({ name, scale }, index) {
       f[j++] = uv.getY(i)
       f[j++] = (press[i * 3] >>> 8) / 255
       f[j++] = (press[i * 3] & 255) / 255
+      // Blender treats zero as the automatic split normal. Preserve
+      // independent flat faces on beams, excavated rock and recesses.
+      const coat = swCoat?.getX(i)
+      if (coat === 1 || coat === 2 || coat === 3 || coat === 6) {
+        p.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix)
+        f[j] = p.x
+        f[j + 1] = -p.z
+        f[j + 2] = p.y
+      }
+      j += 3
     }
     assert(n > 0 && n % 4 === 0 && !all[key])
     writeFileSync(join(work, name + '-' + key + '.f32'), Buffer.from(f.buffer))

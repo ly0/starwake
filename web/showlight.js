@@ -231,7 +231,7 @@ export function lightStage(canvas, catalog, report = () => {}, showStroke = () =
     const model = site
       ? site.yard
         ? postCasting(site.e, 1)
-        : createStation(site.style)
+        : createStation(site.style, site.title)
       : hull(index, index === 0)
     const entry = { model, plate }
     pending = entry

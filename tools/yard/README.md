@@ -25,9 +25,13 @@ npm run test:foundry
 npm run test:studio
 ```
 
-第一项不调用 Blender。第二项以独立进程重开已有工程，逐个场景检查所有金属和导光条顶点、金属 UV、镜头和准星位置。要输出六个代表场景的检查图，可以设置 `YARD_PROOFS` 为目录路径。可用 `BLENDER` 指向其他 Blender 可执行文件。
+第一项不调用 Blender。第二项以独立进程重开已有工程，逐个场景检查所有金属和导光条顶点、金属 UV、曲面逐角法线、镜头和准星位置。要输出六个代表场景的检查图，可以设置 `YARD_PROOFS` 为目录路径。可用 `BLENDER` 指向其他 Blender 可执行文件。
 
-常规站的入口由 `web/dockmouth.js` 构造。升降井和空桥在 `web/portdistricts.js` 中，卫星分站与大型工业港分别在 `web/satelliteworks.js` 和 `web/industrialports.js` 中。更改外形时同步检查进港净空、机位、碰撞和图鉴。以下命令会覆盖相应的生成文件。只重新生成工程可以指定新的 `YARD_FILE` 路径。全量命令会重新烘焙并更新运行资源。
+常规站由 `web/dockmouth.js` 组合。白鹿庭的两座医疗设施、岚港、岩壁精炼所分别在 `whitehart.js`、`skyport.js`、`quarry.js`。其余站体在对正机位后叠加工事和设施，见 `armouredports.js` 和 `gardens.js`。`cladding.js` 为弧面计算切线场与接缝，`facades.js` 负责分段折板。两者写出的角点同时进入碰撞和 Blender 工程。
+
+`quays.js`、`landingbed.js` 和 `landingworks.js` 在局部坐标中以米铺设装卸桥、边墙和货运层。桥脚落点按实际三角面测量。接驳标、直径 6,400 米的进港净空和 8,200 米的纵深在不同站型间共用。导光批次里的站名由 `portname.js` 根据地址写入，只有运行时绘制。站务艇按服务端航线从实墙外起步，在作业位停留，再回到原泊位。
+
+更改外形时同步检查进港净空、机位、碰撞和图鉴。以下命令会覆盖相应的生成文件。只重新生成工程可以指定新的 `YARD_FILE` 路径。全量命令会重新烘焙并更新运行资源。
 
 ```sh
 YARD_FILE=/tmp/Starwake-yard.blend npm run art:studio
@@ -36,6 +40,7 @@ node tools/ship/colliders.mjs
 node tools/ship/fairways.mjs
 node tools/yard/terminal.mjs
 npm run test:terminal
+SW_PORT_WORKERS=full go test -count=1 -run TestPortWorkerLanes ./internal/sim
 ```
 
 Cycles 采样的结果在不同 Blender 版本和平台上可能有细微差别。校验命令使用提交的采样结果，独立比对模型顶点、尺寸、数据长度、校验码和文件摘要。

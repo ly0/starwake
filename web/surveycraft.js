@@ -51,7 +51,7 @@ function build() {
     let body = models.get(id)
     if (!body) {
       body =
-        kind === 'station' ? createStation(tier) : kind === 'gate' ? createGate(tier) : landmark(e.variant)
+        kind === 'station' ? createStation(tier,e.name) : kind === 'gate' ? createGate(tier) : landmark(e.variant)
       body.scale.setScalar(objectScale(e, tier))
       if (models.size >= 5) {
         const [first, old] = models.entries().next().value
@@ -62,6 +62,7 @@ function build() {
         models.delete(first)
       }
     } else models.delete(id)
+    body.userData.postName?.(e.name)
     models.set(id, body)
     return body
   }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stone } from './geology.js'
 import { plateStream } from './castings.js'
 import { objectScale } from './proportions.js'
 import { stationDesignCount } from './harbours.js'
@@ -40,6 +41,7 @@ export function wallCoordinates(geometry, scale) {
 let task, texture, cabin, street, lanes, label, precinct, blocks
 export function foundry(group, mesh, key) {
   if (typeof document === 'undefined' || !key) return
+  if (key==='port2')mesh.material.defines.SW_BEDROCK=1
   ensureStock()
   if (!blocks) {
     blocks = new Promise((resolve) => {
@@ -107,7 +109,7 @@ function applyFixture(group, mesh, key) {
   mat.emissiveMap = cabin
   mat.normalMap = texture
   mat.roughnessMap = label
-  mat.customProgramCacheKey = () => 'SWRigid3'
+  mat.customProgramCacheKey = () => 'SWRigid5'
   const state = {
     plate: { value: 0 },
     baked: { value: 0 },
@@ -150,10 +152,16 @@ export function preparePlates(queue) {
 const params = new WeakMap()
 const surface = `
 varying vec2 leafUV,leafSpan,leafShade;
-varying float facingGlass;
+varying float facingGlass, coating;
+varying vec2 swCourse;
+#ifdef SW_BEDROCK
+  uniform highp sampler3D igneous;
+#endif
 varying vec4 easedEdges;
 `
 const vertex = `
+  coating=swCoat.x;
+  swCourse=swCoat.yz*vec2(1./65535.,1./57600.);
   facingGlass=step(0.,uv.x);
   int tip=gl_VertexID&3;
   leafUV=vec2(tip==1||tip==2?1.:0.,tip>1?1.:0.);
@@ -166,6 +174,44 @@ const vertex = `
 const fragment = `
   // Width in actual metres. The silhouette, docking limits and sensor
   // points remain the vertices of the mechanical drawing.
+  float formed=step(.5,coating);
+  float shadowWell=step(3.5,coating)*(1.-step(4.5,coating));
+  float conservatory=step(5.5,coating);
+  vec2 course=swCourse*vec2(31.,18.);
+  vec2 spanPx=max(fwidth(course),vec2(.00006));
+  float row=floor(course.y);
+  float shift=fract(.47*row+.175);
+  float stepX=mix(.53,1.36,fract(row*.732051));
+  vec2 tileP=vec2(course.x*stepX+shift,course.y);
+  vec2 tile=floor(tileP);
+  vec2 here=fract(tileP);
+  vec2 grid=min(here,1.-here);
+  vec3 seq=fract(tile.xyx*vec3(.1367,.7615,.4793));
+  seq+=dot(seq,seq.yzx+18.133);
+  vec2 tone=fract((seq.xx+seq.yz)*seq.zy);
+  vec2 texel=spanPx*vec2(stepX,1.);
+  float fillet=max(.0,.136-grid.y-grid.x)*step(.57,tone.y);
+  vec2 border=grid-fillet*.69;
+  vec2 trough=(1.-smoothstep(vec2(.0),vec2(.016)+.67*texel,border))
+             *.016/(.016+.35*texel);
+  float seamVal=max(trough.x,trough.y);
+  float resolve=1.-smoothstep(.23,.51,max(spanPx.x,spanPx.y));
+  // The paint breaks only at dressed plate boundaries. Leave an
+  // equatorial channel for the warm windows and the recessed lift rails.
+  float cutLine=abs(here.y-.24);
+  float rail=(1.-smoothstep(.027,.048+texel.y,cutLine))*.05/(.05+texel.y);
+  float service=rail*step(.50,tone.x)*smoothstep(.048,.12,grid.x);
+  float rimMark=1.-smoothstep(.003,.017+texel.y,abs(grid.y-.082));
+  rimMark*=step(.38,tone.y)*.018/(.018+texel.y);
+  float notch=1.-smoothstep(.068,.096+texel.y,abs(here.y-.78));
+  notch*=step(.82,tone.y)*step(.42,tone.x)*smoothstep(.159,.26,grid.x);
+  vec2 detailUV=swCourse*vec2(5.,3.);
+  vec4 wells=texture2D(precinctAtlas,detailUV);
+  float slit=clamp(notch+service,0.,1.)*resolve*formed;
+  float join=clamp(seamVal+.29*rimMark,0.,1.)*resolve*formed;
+  float porcelain=formed*(1.-step(1.5,coating));
+  float gilding=step(1.5,coating)*(1.-step(2.5,coating));
+  vec3 cleanPaint=diffuseColor.rgb;
   float rib=min(leafSpan.x,leafSpan.y);
   float width=min(.81,.066*rib+.07);
   vec4 dist=vec4(leafUV.y,1.-leafUV.x,1.-leafUV.y,leafUV.x)*leafSpan.yxyx;
@@ -181,7 +227,7 @@ const fragment = `
   vec2 blockUV=vNormalMapUv*(1./16.);
   vec4 block=texture2D(precinctAtlas,blockUV);
   vec2 pixel=fwidth(blockUV);
-  float coverage=pressedBlocks*pressedSurface*smoothstep(24.,108.,rib)
+  float coverage=(1.-.93*formed)*pressedBlocks*pressedSurface*smoothstep(24.,108.,rib)
         *(1.-smoothstep(.009,.066,length(pixel)));
   // Use the same mip footprint for the height gradient. At distance it
   // integrates to a flat surface, with no unresolved one-texel highlights.
@@ -193,7 +239,7 @@ const fragment = `
   float glass=cabins.b*deck;
   float exposed=plateInfo.b*pressedAtlas;
   diffuseColor.rgb*=.835+.27*polish+.096*exposed;
-  float ground=(1.-.84*deck)*pressedTrim;
+  float ground=(1.-.84*deck)*pressedTrim*(1.-.97*formed);
   float damage=mix(1.,stripe.a,ground);
   shelter*=damage;
   diffuseColor.rgb*=mix(1.,plateInfo.a*1.36,pressedAtlas*(1.-deck*.57));
@@ -202,10 +248,50 @@ const fragment = `
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.87,.92),stripe.g*ground*.81);
   diffuseColor.rgb*=damage*mix(1.,1.72*block.r,coverage);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.017,.046,.071),glass*.84);
+  // Ceramic and gold leaf retain their long reflections. Keep the
+  // neighbouring access panels, roof plant and work lights in the joints.
+  float toneShift=(tone.x-.6)*.151*resolve;
+  vec3 panel=cleanPaint*(.799+toneShift+.129*wells.r+.04*polish);
+  panel*=mix(.76,.984,1.-gilding);
+  diffuseColor.rgb=mix(diffuseColor.rgb,panel,formed*.91);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.023,.043,.059)*(wells.r+.48),slit);
+  diffuseColor.rgb*=1.-.81*join;
+  diffuseColor.rgb=mix(diffuseColor.rgb,cleanPaint*.51,shadowWell);
+  vec2 glazingCoord=swCourse*vec2(58.,42.);
+  vec2 divider=abs(fract(glazingCoord)-.5);
+  vec2 glazingFoot=max(fwidth(glazingCoord),vec2(.0001));
+  vec2 mullion=(1.-smoothstep(vec2(.0),vec2(.02)+glazingFoot*.59,divider))
+             *.02/(.02+glazingFoot*.21);
+  float transom=max(mullion.x,mullion.y)*conservatory;
+  vec3 innerGlass=cleanPaint*(.61+.42*wells.r+.081*resolve*(tone.x-.5));
+  diffuseColor.rgb=mix(diffuseColor.rgb,innerGlass,conservatory);
+  diffuseColor.rgb*=1.-.81*transom;
+  float windowDuct=step(.79,tone.x)*smoothstep(.09,.32,grid.x);
+  diffuseColor.rgb+=vec3(.085,.046,.011)*formed*rimMark*windowDuct;
+#ifdef SW_BEDROCK
+  float rock = step(4.5,coating);
+  vec3 strataPos=yardPoint*.0021;
+  strataPos.z = (strataPos.z+.38*strataPos.x-.24*strataPos.y)*1.73;
+  vec3 coarse=texture(igneous,strataPos*.216).rgb-.5;
+  vec3 broken=strataPos+.155*coarse;
+  vec3 bed=texture(igneous,broken*.527).rgb-.5;
+  vec3 rubble=texture(igneous,broken*1.52).rgb-.5;
+  vec3 sand=texture(igneous,broken*4.21).rgb-.5;
+  vec3 grain=texture(igneous,broken*12.47).rgb-.5;
+  float cut=abs(coarse.x+.31*bed.x+.091*rubble.b+.043*grain.y);
+  float split=1.-smoothstep(.006,.063,cut);
+  float vein=split*smoothstep(.08,.41,coarse.b+.59*bed.r+.21*grain.g);
+  float scree=.54*bed.y+.39*rubble.b+.32*sand.g+.38*grain.y+.38*coarse.x;
+  float bedHeight=scree-.28*split+.116*vein;
+  vec3 rockDust=cleanPaint*max(.055,.75+scree*1.47-split*.51);
+  rockDust+=vec3(.19,.083,.022)*vein;
+  diffuseColor.rgb=mix(diffuseColor.rgb,rockDust,rock);
+#endif
 `
 export function press(shader, material) {
   const state = params.get(material)
   if (!state) return
+  if(material.defines.SW_BEDROCK)shader.uniforms.igneous={value:stone}
   shader.uniforms.pressedSurface = state.baked
   shader.uniforms.pressedAtlas = state.plate
   shader.uniforms.pressedDistrict = state.district
@@ -214,7 +300,7 @@ export function press(shader, material) {
   shader.uniforms.precinctAtlas = { value: precinct }
   shader.vertexShader =
     surface +
-    'attribute vec3 swPress;\n' +
+    'attribute vec3 swPress; attribute vec3 swCoat;\n' +
     shader.vertexShader.replace('#include <project_vertex>', vertex + '\n#include <project_vertex>')
   shader.fragmentShader =
     surface +
@@ -225,31 +311,68 @@ export function press(shader, material) {
         '#include <roughnessmap_fragment>',
         fragment +
           `
-   float roughnessFactor=clamp(roughness+.101-.19*exposed-.23*polish-.163*glass,.176,.76);`,
+   float roughnessFactor=clamp(roughness+.101-.19*exposed-.23*polish-.163*glass,.176,.76);
+   roughnessFactor=mix(roughnessFactor,.36-.091*porcelain-.13*gilding+.021*exposed+.127*slit+.143*join+.382*shadowWell,formed);
+   roughnessFactor=mix(roughnessFactor,.186+.034*tone.x*resolve+.37*transom,conservatory);
+   #ifdef SW_BEDROCK
+     roughnessFactor=mix(roughnessFactor,clamp(.86-.19*scree-.24*vein,.5,1.),rock);
+   #endif
+   `,
       )
       .replace(
         '#include <metalnessmap_fragment>',
-        `float metalnessFactor=clamp(metalness+.246*exposed+.21*polish+.14*glass,.142,.89);`,
+        `float metalnessFactor=clamp(metalness+.246*exposed+.21*polish+.14*glass,.142,.89);
+   metalnessFactor=mix(metalnessFactor,.38-.246*porcelain+.31*gilding-.231*shadowWell,formed);
+   #ifdef SW_BEDROCK
+     metalnessFactor=mix(metalnessFactor,.031+.34*vein,rock);
+   #endif
+   `,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `
    vec2 detail=(plateInfo.xy-vec2(128./255.))*1.9*pressedAtlas*(1.-deck*.54);
-   vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface+detail+bevel,1.));
-   normal=normalize(mapped);`,
+   vec2 recess=formed*(trough*sign(here-.5)*.33*resolve);
+   vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface*(1.-.84*formed)+detail*(1.-formed*.93)+bevel+recess,1.));
+   normal=normalize(mapped);
+   #ifdef SW_BEDROCK
+     vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+     vec3 ux=cross(sy,normal),uy=cross(normal,sx);
+     float det=dot(sx,ux);
+     vec3 rockSlope=sign(det)*(dFdx(bedHeight)*ux+dFdy(bedHeight)*uy);
+     float unit=length(sx)/max(length(dFdx(yardPoint)),.0001);
+     vec3 rough=normalize(normal-max(.0,unit)*rockSlope*2.57/max(.0000001,abs(det)));
+     normal=mix(normal,rough,rock);
+   #endif
+   `,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance*=deck*(vec3(.91,.455,.172)*cabins.r+vec3(.353,.762,1.)*cabins.g)+ground*stripe.b*vec3(.92,1.81,2.32);
+   totalEmissiveRadiance+=slit*(vec3(1.32,.67,.241)*wells.g+vec3(.62,1.17,1.52)*wells.b);
+   totalEmissiveRadiance+=conservatory*(1.-transom)*cleanPaint*(.63+.41*wells.r);
    totalEmissiveRadiance+=coverage*mix(.44,1.,deck)*
-     (vec3(2.31,1.09,.37)*block.g+vec3(.71,1.63,2.46)*block.b);`,
+     (vec3(2.31,1.09,.37)*block.g+vec3(.71,1.63,2.46)*block.b);
+   #ifdef SW_BEDROCK
+     totalEmissiveRadiance*=1.-rock;
+   #endif
+   `,
       )
       .replace(
         '#include <aomap_fragment>',
         `
     #include <aomap_fragment>
     reflectedLight.indirectDiffuse*=shelter;
-    reflectedLight.indirectSpecular*=shelter;`,
+    reflectedLight.indirectSpecular*=shelter;
+    // The cold sky and the warmer sunward hemisphere are broad sources.
+    vec3 bounce=reflect(-normalize(vViewPosition),normal);
+    float skyBand=pow(max(0.,1.-abs(dot(bounce,normalize(vec3(.31,.79,.52))))),7.);
+    float glint=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    reflectedLight.indirectSpecular+=shelter*formed*(1.-.94*shadowWell)*(.024+.139*skyBand+.082*glint)
+       *mix(vec3(.43,.62,.84),vec3(1.,.64,.18),gilding)*(1.-.83*slit-.52*join);
+    reflectedLight.indirectSpecular+=conservatory*shelter*(.48*skyBand+.45*glint)
+         *vec3(.4,.72,.81)*(1.-.88*transom);
+    reflectedLight.indirectDiffuse+=cleanPaint*shelter*(porcelain*.071+gilding*.036);`,
       )
       .replace('float yardShadow=eclipseAt', 'yardAmbient=shelter;\nfloat yardShadow=eclipseAt')
 }

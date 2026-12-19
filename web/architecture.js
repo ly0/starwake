@@ -1,10 +1,11 @@
+import { markPort } from './portname.js'
 import { cableTrays } from './inductors.js'
 import { cutPlates } from './reliefs.js'
 import { foundry, press } from './rolledplate.js'
 import { structureMaterial, directionalPass } from './sundial.js'
 import { archAngles } from './proportions.js'
 import { stationFamilies } from './stationgauge.js'
-import { fitTerminal } from './dockmouth.js'
+import { fitTerminal, landmarkPort } from './dockmouth.js'
 // Orbital structures are modelled in metres. Each root is normalised to a radius
 // of about one, including the docking spines, and faces the positive Z axis.
 import * as T from 'three'
@@ -17,12 +18,9 @@ const iron = 0x48505b,
   bone = 0xede6d3,
   pearl = 0xafb5b6,
   gray = 0x8b8c85
-const dark = 0x1e2531,
-  trench = 0x101820,
-  brass = 0xc78b44,
-  copper = 0xad582b
-const graphite = 0x192534,
-  steel = 0x9d9d97
+const trench = 0x101820,
+  brass = 0xc78b44
+const steel = 0x9d9d97
 const warm = 0xffbd73,
   cool = 0x64e9ff,
   red = 0xff4528,
@@ -178,6 +176,18 @@ function geometry(lit, rand) {
     tex = [],
     indices = []
   const blocks = []
+  const formed = []
+  const boards=[]
+  function board(a,b,c,d,from=0,to=1){
+    boards.push([pos.length/3,from,to])
+    face(a,b,c,d,0xffffff)
+  }
+  // Rolled skin uses explicit corner normals. It never shares a vertex
+  // with the hard edges of window reveals, recesses or service rails.
+  function skin(a,b,c,d,color,normals,coating=1,chart) {
+    formed.push([pos.length/3, normals, coating,chart])
+    face(a,b,c,d,color)
+  }
   const paint = new T.Color()
   function face(a, b, c, d, color, windows = false, shade = 1, depth = 0) {
     if (color === null) return
@@ -292,6 +302,20 @@ function geometry(lit, rand) {
     if (lit) {
       geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
       geo.computeVertexNormals()
+      const coatings = new Uint16Array(pos.length)
+      const normal = geo.attributes.normal
+      for(const [start,shape,coating,chart] of formed){
+        for(let k=0;k<4;k++){
+          if(shape)normal.setXYZ(start+k,...shape[k])
+          const j=3*(start+k)
+          coatings[j]=coating
+          if(chart){
+            coatings[j+1]=Math.round(65535*chart[k][0])
+            coatings[j+2]=Math.round(160*chart[k][1])
+          }
+        }
+      }
+      geo.setAttribute('swCoat',new T.BufferAttribute(coatings,3))
     }
     const material = lit
       ? hullMaterial(loading, cast)
@@ -299,7 +323,7 @@ function geometry(lit, rand) {
     return new T.Mesh(geo, material)
   }
   const scalePlates = (k) => { for (let i = 1; i < blocks.length; i += 2) blocks[i] *= k }
-  return { face, box, radial, arc, tower, beam, finish, pos, scalePlates }
+  return { face, skin, board, boards, box, radial, arc, tower, beam, finish, pos, scalePlates }
 }
 
 export function yard(seedValue) {
@@ -344,7 +368,7 @@ export function yard(seedValue) {
     colors.push(tint.r, tint.g, tint.b)
     attrs.push(size, 2 + step, 0)
   }
-  function finish(key) {
+  function finish(key, name) {
     if (key?.startsWith('port')) fitTerminal({ assembly, metal, light, points, loading, lamp, runner }, Number(key.slice(4)))
     const stars = new T.BufferGeometry()
     stars.setAttribute('position', new T.Float32BufferAttribute(points, 3))
@@ -405,7 +429,9 @@ export function yard(seedValue) {
     assembly.scale.setScalar(0.001)
     const shell = metal.finish(loading, key)
     foundry(group, shell, key)
-    assembly.add(shell, light.finish(), glow)
+    const inlay=light.finish()
+    markPort(group,inlay,light.boards,name)
+    assembly.add(shell, inlay, glow)
     group.add(assembly)
     group.userData.animate = (time, power = 0) => {
       uniforms.clock.value = time
@@ -444,292 +470,12 @@ export function yard(seedValue) {
   }
 }
 
-// A broken arc of residential decks. The gap between sectors reveals the
-// continuous transport line, notches in the trestles and the lower service ring.
-function habitat(yard) {
-  const { metal: m, light: l, lamp, rand, choose } = yard
-  m.arc(805, 829, -68, 18, 0, tau, iron)
-  m.arc(730, 746, -27, 8, 0, tau, gray)
-  m.arc(687, 704, -66, 8, 0, tau, brass)
-  m.arc(604, 617, 12, 8, 0, tau, pearl)
-  m.arc(582, 591, 19, 6, 0, tau, iron)
-  l.arc(614, 618, 9, 2, 0, tau, warm)
-  for (let i = 0; i < 12; i++) {
-    const start = (i * tau) / 12 + 0.028,
-      end = ((i + 1) * tau) / 12 - 0.028
-    const absent = i === 2 || i === 7
-    const r = rand()
-    if (!absent) {
-      m.arc(742, 876, -60, 63, start, end, dark, true, 10)
-      m.arc(738, 885, -92, 12, start, end, iron)
-      m.arc(744, 878, -25, 13, start, end, gray)
-      m.arc(791, 863, -14, 14, start, end, bone)
-      m.arc(762, 787, -14, 5, start, end, brass)
-      m.arc(815, 900, -39, 13, start + 0.021, end - 0.01, iron)
-      m.arc(763, 874, -122, 42, start + 0.032, end - 0.069, dark, true)
-      m.arc(763, 878, -144, 5, start + 0.032, end - 0.069, brass)
-      const h = 6 + rand() * 16
-      for (let k = 0; k < 6; k++) {
-        const a = lerp(start, end, k / 6) + 0.006,
-          b = lerp(start, end, (k + 1) / 6) - 0.003
-        const paint = choose([pearl, bone, bone, gray, iron])
-        m.arc(791, 863, -6, h, a, b, paint, false, 2)
-        if (k % 3 === 0) {
-          m.arc(867, 913, -65, 66, a, b, paint, false, 2)
-          m.arc(913, 916, -60, 27, a + 0.015, b - 0.015, dark, true, 2)
-          m.arc(869, 914, -27, 14, a, b, brass, false, 2)
-        } else {
-          l.arc(875, 878, -48, 3, a + 0.004, b - 0.004, k === 2 ? cool : warm, false, 2)
-        }
-        const t = (a + b) * 0.5
-        m.radial(t, 841, 6 + h / 2, 24, 10, 32, iron)
-        if (k % 2 === 0) lamp(polar(t, 896, -14), k === 0 ? cool : warm, 22)
-        for (let j = 0; j < 4; j++) {
-          const depth = 10 + rand() * 28,
-            height = 3 + rand() * 16
-          m.radial(
-            lerp(a, b, (j + 0.5) / 4),
-            766,
-            -14 + height * 0.5,
-            depth,
-            height,
-            11,
-            choose([gray, iron, dark]),
-          )
-        }
-      }
-      if (i % 3 === 0 || i === 4) {
-        const a = start + 0.11
-        m.radial(a, 894, -105, 151, 72, 84, iron, true)
-        m.radial(a, 913, -60, 125, 24, 94, pearl)
-        m.radial(a, 953, -98, 56, 43, 59, dark)
-        l.radial(a, 982, -102, 3, 9, 47, cool)
-        lamp(polar(a, 986, -97), cool, 51)
-        for (let j = -2; j <= 2; j++) {
-          const t = a + j * 0.015
-          m.radial(t, 939, -181, 39, 121 + rand() * 55, 8, j % 2 ? gray : iron, true)
-        }
-      }
-    }
-    const a = start - 0.026
-    m.radial(a, 761, -61, 323, 22, 23, iron)
-    m.radial(a, 815, -37, 189, 24, 13, gray)
-    m.radial(a, 829, -29, 191, 12, 8, brass)
-    m.beam(polar(a, 827, -78), polar(a + 0.15, 654, -22), 5, steel)
-    m.beam(polar(a, 827, -78), polar(a - 0.15, 654, -22), 5, gray)
-    for (let j = 0; j < 6; j++) {
-      const t = a + (j * tau) / 72
-      m.radial(t, 608, 14, 59, 11, 7, j % 3 === 0 ? bone : gray)
-      if (j === 0) lamp(polar(t, 602, 30), r > 0.6 ? red : cool, 31, r > 0.6 ? 1 : 0)
-    }
-  }
-  for (const [start, end] of [
-    [-0.08, 0.75],
-    [1.45, 2.28],
-    [2.33, 3.42],
-    [4.27, 5.75],
-  ]) {
-    m.arc(733, 796, -201, 12, start, end, iron)
-    m.arc(757, 793, -213, 11, start, end, pearl)
-    for (let j = 0; j < 10; j++) {
-      const a = lerp(start, end, j / 10),
-        b = lerp(start, end, (j + 1) / 10)
-      m.beam(polar(a, 784, -202), polar(b, 822, -93), 4, gray)
-      m.beam(polar(b, 784, -202), polar(a, 822, -93), 3, iron)
-      if (j % 2) l.arc(794, 797, -210, 3, a + 0.017, b - 0.017, warm, false, 2)
-    }
-  }
-}
-
-function spokes(yard) {
-  const { metal: m, lamp, light: l, rand, choose } = yard
-  for (let i = 0; i < 6; i++) {
-    const a = 0.27 + (i * tau) / 6
-    // Paired steel chords frame an open truss.
-    for (let s of [-1, 1]) {
-      const p = (r, y) => polar(a + (s * 37) / r, r, y)
-      m.beam(p(176, 37), p(735, -55), 8, gray)
-      m.beam(p(176, -119), p(789, -95), 7, iron)
-      m.beam(p(216, 49), p(649, -21), 3, brass)
-      for (let j = 0; j < 8; j++) {
-        const r = 225 + j * 64
-        const v = (x, k) => p(x, k % 2 === 0 ? 26 - (x - 225) * 0.146 : -106)
-        m.beam(v(r, j), v(r + 64, j + 1), 4, j % 2 ? iron : pearl)
-        if (j % 3 === 0) m.beam(p(r, 23 - (r - 225) * 0.146), p(r, -105), 4, iron)
-      }
-    }
-    m.radial(a, 482, -55, 492, 29, 38, iron, true)
-    m.radial(a, 405, -41, 241, 18, 49, gray)
-    m.radial(a, 651, -41, 164, 28, 67, pearl)
-    m.radial(a, 537, -32, 67, 15, 70, brass)
-    m.radial(a, 715, -56, 51, 105, 60, iron)
-    l.radial(a, 400, -29, 229, 3, 8, warm)
-    if (i % 2 === 1) {
-      for (let k = 0; k < 8; k++) {
-        const r = 316 + k * 41,
-          height = 38 + rand() ** 2 * 163
-        m.radial(a, r, -103 - height * 0.5, 31, height, 61, choose([gray, iron, pearl]), true)
-        m.radial(a, r, -107 - height, 24, 10, 55, brass)
-        if (k === 1) lamp(polar(a, r, -height - 118), red, 38, 1)
-      }
-    }
-    m.beam(polar(a, 96, 318), polar(a, 744, -31), 2.2, gray)
-    m.beam(polar(a, 121, -364), polar(a, 700, -104), 2.3, iron)
-  }
-}
-
-function city(yard) {
-  const { metal: m, light: l, rand, choose, lamp } = yard
-  // The concentrated shadow at the base separates the upper city from its docks.
-  m.tower(0, 0, -362, -125, 107, 201, dark, true, 20)
-  m.tower(0, 0, -158, 116, 215, 231, iron, true, 24)
-  m.tower(0, 0, 114, 234, 211, 178, dark, true, 24)
-  m.tower(0, 0, 234, 302, 139, 112, iron, true, 16)
-  for (const [r, y, h] of [
-    [141, -324, 15],
-    [179, -246, 16],
-    [246, -153, 22],
-    [308, -63, 36],
-    [344, -28, 14],
-    [278, 63, 31],
-    [236, 119, 24],
-    [207, 178, 17],
-    [181, 234, 13],
-    [144, 281, 17],
-  ]) {
-    m.arc(r * 0.66, r, y, h, iron, true)
-    m.arc(r * 0.68, r + 6, y + h * 0.5, 7, bone)
-    m.arc(r - 5, r + 4, y - h * 0.5, 6, brass)
-    for (let i = 0; i < 6; i++) {
-      const a = (tau * i) / 6 + 0.07
-      m.arc(r, r + 13, y, Math.min(h, 13), a, a + 0.42, pearl, false, 5)
-      l.arc(r, r + 5, y - 2, 2, a + 0.44, a + 0.84, i % 3 === 0 ? cool : warm, false, 4)
-    }
-  }
-  function spire(x, z, base, height, w, main = false) {
-    const a = rand() * 0.45,
-      top = base + height,
-      d = w * (0.66 + rand() * 0.34)
-    const shell = choose([gray, bone, pearl, pearl])
-    m.box(x, base + height * 0.39, z, w, height * 0.78, d, iron, a, true)
-    m.box(x, base + height * 0.8, z, w * 0.72, height * 0.35, d * 0.68, dark, a, true)
-    m.box(x, top - height * 0.045, z, w * 0.66, height * 0.082, d * 0.6, shell, a)
-    for (let s of [-1, 1]) {
-      const xo = x + s * w * 0.45,
-        zo = z + s * w * 0.45 * Math.sin(a)
-      m.box(xo, base + height * 0.35, zo, w * 0.168, height * 0.76, d * 1.075, shell, a)
-      m.box(xo, base + height * 0.75, zo, w * 0.171, height * 0.044, d * 1.09, brass, a)
-      m.box(xo, base + height * 0.06, zo, w * 0.24, height * 0.23, d * 1.26, gray, a)
-    }
-    if (main || height > 144) {
-      const h = height * (0.12 + rand() * 0.25)
-      m.box(x, top + h * 0.42, z, w * 0.218, h * 0.98, d * 0.27, gray, a)
-      m.box(x, top + h, z, 3, h * 0.62, 3, pearl)
-      lamp([x, top + h * 1.31 + 1, z], rand() > 0.4 ? red : cool, main ? 83 : 36, 1)
-      m.box(x, top - height * 0.23, z, w * 1.09, height * 0.017, d * 1.06, gray, a)
-      m.box(x, top - height * 0.45, z, w * 1.02, height * 0.037, d * 1.03, dark, a)
-      l.box(x, top - height * 0.454, z, w * 1.035, 2, d * 1.045, warm, a)
-    }
-  }
-  spire(-37, -19, 271, 475, 105, true)
-  spire(29, 5, 268, 365, 67, true)
-  spire(-69, 28, 262, 304, 49)
-  spire(45, -47, 273, 290, 39)
-  for (let i = 0; i < 21; i++) {
-    const a = (tau * i) / 21,
-      r = 105 + rand() * 44
-    const h = 95 + rand() ** 2 * 249
-    spire(Math.cos(a) * r, Math.sin(a) * r, 221, h, 19 + rand() * 25)
-  }
-  for (let i = 0; i < 51; i++) {
-    const a = (tau * i) / 51,
-      r = 190 + rand() * 68
-    const h = 37 + rand() ** 3 * 159
-    spire(Math.cos(a) * r, Math.sin(a) * r, 61, h, 10 + rand() * 15)
-  }
-  // Lower freight elevator, with container berths hanging at different levels.
-  m.tower(0, 0, -671, -296, 49, 106, graphite, true, 12)
-  m.tower(0, 0, -728, -620, 33, 55, steel, false)
-  m.tower(0, 0, -834, -719, 7, 29, dark)
-  m.tower(0, 0, -913, -807, 2, 5, pearl, false, 6)
-  lamp([0, -918, 0], red, 67, 1)
-  for (let i = 0; i < 22; i++) {
-    const a = (i * tau) / 22,
-      r = 115 + rand() * 38,
-      h = 49 + rand() * 284
-    m.radial(a, r, -224 - h * 0.5, 26, h, 21, choose([iron, gray, pearl]), true)
-    m.radial(a, r, -225 - h, 26, 14, 24, choose([brass, iron]))
-    m.beam(polar(a, r, -225 - h), polar(a, 53, -627), 2.3, gray)
-    if (i % 3 === 0) lamp(polar(a, r, -240 - h), cool, 29)
-  }
-  for (let i = 0; i < 4; i++) {
-    const r = 96 - i * 12,
-      y = -448 - i * 71
-    m.arc(r * 0.53, r, y, 28, 0, tau, iron, true, 28)
-    m.arc(r * 0.53, r + 5, y + 13, 9, 0, tau, brass, false, 28)
-    l.arc(r, r + 2, y - 8, 4, 0, tau, cool, false, 28)
-  }
-}
-
-function docks({ metal: m, light: l, lamp, rand }) {
-  // A pair of shipyards hangs from the inner face of the cargo ring. Each
-  // dock has independently lit channels opening toward the orbital lane.
-  for (const [a, r, y, w] of [
-    [1.23, 793, -268, 154],
-    [0.56, 812, -204, 83],
-    [2.106, 842, -193, 87],
-  ]) {
-    const h = -y - 117
-    m.radial(a, r, -85, 89, 56, w * 0.64, iron)
-    m.radial(a, r, -66, 87, 22, w * 0.86, gray)
-    m.radial(a, r, -111 - h * 0.5, 73, h, w, dark, true)
-    m.radial(a, r + 42, -112 - h * 0.5, 25, h, w * 0.56, gray)
-    m.radial(a, r + 61, -111 - h * 0.4, 17, h * 0.71, w * 0.16, copper)
-    for (let s of [-1, 1]) {
-      const t = a + (s * w * 0.44) / r
-      m.beam(polar(t, r, y), polar(t, r - 136, -65), 6, steel)
-      m.radial(t, r + 8, y + 17, 197, 46, w * 0.145, pearl)
-      m.radial(t, r + 32, y - 19, 147, 41, w * 0.125, brass)
-      m.radial(t, r + 32, y - 73, 71, 88, w * 0.136, gray)
-      m.radial(t, r + 32, y - 142, 23, 52, w * 0.081, iron)
-      for (let j = 0; j < 6; j++) {
-        m.radial(t, r - 40 + j * 24, y + 46, 12, 17, w * 0.178, iron)
-      }
-      lamp(polar(t, r + 108, y + 14), red, 45, 1)
-    }
-    m.radial(a, r + 28, y + 16, 127, 48, w * 0.87, trench)
-    m.radial(a, r + 54, y + 43, 119, 14, w * 0.85, pearl)
-    m.radial(a, r + 35, y - 17, 176, 8, w * 0.84, iron)
-    for (let j = -1; j <= 1; j++) {
-      const t = a + (j * w * 0.22) / r
-      m.radial(t, r + 73, y + 12, 22, 32, w * 0.152, iron)
-      l.radial(t, r + 94, y + 12, 5, 12, w * 0.14, cool)
-      lamp(polar(t, r + 99, y + 12), cool, 53)
-    }
-    m.radial(a, r + 27, y - 108, 81, 24, w, iron, true)
-  }
-  // Lights marking the rapid transit lane circle the city in small groups.
-  for (let j = 0; j < 13; j++) {
-    const a = rand() * tau
-    for (let k = 0; k < 4; k++) {
-      lamp(polar(a + 0.014 * k, 609, 30), k === 0 ? white : warm, 25 - 4 * k, -0.124)
-    }
-  }
-}
-
-export function createStation(type = 0) {
+export function createStation(type = 0, name) {
   const family = stationFamilies[type] ?? type
   const b = yard(833442 + family * 79231)
-  // Later yards have their own load paths starting at the sill. They
-  // inherit a physical gauge, never the district of an older design.
-  if (type >= 13) return b.finish('port' + type)
-  if (harbour(b, family) || district(b, family)) return b.finish('port' + type)
-  habitat(b)
-  spokes(b)
-  city(b)
-  docks(b)
-  b.assembly.rotation.set(0.274, -0.83, -0.122, 'ZXY')
-  return b.finish('port' + type)
+  if (type < 13 && !landmarkPort(type) && !harbour(b, family))
+    district(b, family)
+  return b.finish('port' + type, name)
 }
 
 // The transit arch consists of two opposing half-yokes. It is built along

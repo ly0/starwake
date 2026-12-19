@@ -66,7 +66,7 @@ func TestSharedSignalFirstSynchronizer(t *testing.T) {
 		t.Fatal("double claim, stale channel or missed reward")
 	}
 	s = seek(t, r.z, "echo")
-	r.p.ship.Z = -165
+	r.p.ship.Z = 165 // Approach the echo from the open side of the port.
 	r.p.rest()
 	r.do(Command{Op: "slip", Target: s.ID})
 	steps(r.World, alignTicks)

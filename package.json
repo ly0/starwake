@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.195.0",
+  "version": "0.196.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -221,8 +221,8 @@
     "test:deepstorm": "node tests/expeditiontour.mjs",
     "test:passageart": "node tests/promenade.mjs",
     "test:stormart": "SW_WALK=electric,mist,fire,dark,gravity,vault,ghost,alarm node tests/promenade.mjs",
-    "test:terminalbook": "node tools/yard/terminal.mjs --check && node tests/terminalbook.mjs && node tests/showroom.mjs --terminal",
-    "test:terminal": "python3 -B tools/yard/haven.py --check && node tests/portworks.mjs && node tests/satelliteports.mjs && node tests/portpreview.mjs && node tests/pairedports.mjs && node tests/sectionmath.mjs && node tests/stationclearance.mjs && node tests/medicalport.mjs && node tests/medicalport.mjs --small",
+    "test:terminalbook": "node tools/yard/terminal.mjs --check && node tests/portwalk.mjs && node tests/terminalbook.mjs && node tests/showroom.mjs --terminal",
+    "test:terminal": "python3 -B tools/yard/haven.py --check && node tests/portworks.mjs && node tests/quaynames.mjs && node tests/satelliteports.mjs && node tests/portpreview.mjs && node tests/pairedports.mjs && node tests/sectionmath.mjs && node tests/stationclearance.mjs && node tests/medicalport.mjs && node tests/medicalport.mjs --small",
     "test:engagement": "node tests/engagement.mjs && node tests/missionrail.mjs && node tests/engageflight.mjs --layout && node tests/engageflight.mjs --reduced && node tests/engageflight.mjs --flat",
     "test:shield": "node tests/shieldskin.mjs && node tests/shieldflight.mjs",
     "test:targetloss": "node tests/targetloss.mjs && node tests/losssortie.mjs && node tests/losssortie.mjs --crew --flat && node tests/losssortie.mjs --compact --reduced",

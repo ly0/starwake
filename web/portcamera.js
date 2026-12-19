@@ -37,7 +37,7 @@ function portBody(row){
   const e={kind:row.citadel?'habitat':'station',variant:row.model||0,rimM:row.rimM,x:x/1000,y:y/1000}
   const tier=row.citadel?0:portDesign(stars[row.system],row.to,e.variant)
   const size=objectScale(e,tier)
-  const obj=row.citadel?postCasting(e,size):createStation(tier)
+  const obj=row.citadel?postCasting(e,size):createStation(tier,row.name)
   const base=new T.Group()
   base.add(obj)
   base.scale.setScalar(size)

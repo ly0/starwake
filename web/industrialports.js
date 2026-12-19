@@ -32,13 +32,12 @@ import {
   ice,
 } from './yardloft.js'
 
-export function industrialPort(id, kit, gauge, collar) {
+export function industrialPort(id, kit, gauge) {
   const { top, base, lip } = gauge
   const { sweep, rail, hoop, strut, spire, barrel, seam, beacons, flood, lamp } = kit
   if (id === 18) {
     // Molten ore circulates in a continuous raceway beneath six feed
     // bridges. Light from the channel escapes through the segmented cowl.
-    collar(31, 6, fire, clay, 0, 0.13, 310, 356)
     barrel(
       [0, 0, -681],
       [0, 0, 605],
@@ -139,7 +138,6 @@ export function industrialPort(id, kit, gauge, collar) {
   if (id === 19) {
     // Twin induction stacks cant away from the shaft. The two clinkers
     // are connected by hot headers and a swinging polar crane.
-    collar(26, 4, amber, brass, 0.35, -0.39, 149, 249)
     barrel(
       [0, 0, -734],
       [0, 0, 512],
@@ -221,7 +219,6 @@ export function industrialPort(id, kit, gauge, collar) {
   }
   if (id === 20) {
     // Curved crane claws along a continuous keel, open at both ends.
-    collar(19, 6, ice, china, 0.19, 0.56, 157, 257)
     const station = (t, y = 0, z = 0) => [mix(-825, 826, t), y, z - 349 + 201 * (2 * t - 1) ** 2]
     const length = (y, z) => (t) => station(t, y, z)
     for (let j = -2; j <= 2; j++) {
@@ -240,8 +237,9 @@ export function industrialPort(id, kit, gauge, collar) {
             s * 372 * w * Math.sin(2.47 * u),
             399 * w * (1 - Math.cos(2.47 * u)),
           ])
+        const reach = s<0 && !large && j>=6 && j<=14 ? .58+.1*(j%3):1
         const row = rail(
-          arc,
+          u=>arc(u*reach),
           (u) => (large ? 51 : 32) * (1 - 0.54 * u),
           (u) => (1.17 - 0.7 * u) * 39,
           large ? brass : china,
@@ -307,7 +305,6 @@ export function industrialPort(id, kit, gauge, collar) {
   if (id === 21) {
     // Cantilever yard. Three unequal masts, inset landing strips and
     // suspended stays leave one full side open for a hull in refit.
-    collar(18, 3, white, china, 0.33, -0.16, 198, 271)
     const ends = [
       [-661, 86, 618],
       [-346, 210, 826],
@@ -385,7 +382,6 @@ export function industrialPort(id, kit, gauge, collar) {
   if (id === 22) {
     // Tall insulated columns lean out from the coolant manifold. Their
     // half-shells reveal the turquoise conduits along their inner faces.
-    collar(24, 11, ice, glacier, 0.3, 0.68, 298, 339)
     const cold = 0x4df3e4
     barrel(
       [0, 0, -942],
@@ -450,7 +446,6 @@ export function industrialPort(id, kit, gauge, collar) {
   if (id === 23) {
     // Armoured promontory. An extended beak, radar wings swept back
     // from a forward-heavy keel, and a recessed axial service gallery.
-    collar(41, 4, amber, brass, 0.71, 0.18, 223, 234)
     const beak = bow([-827, 0, 163], [122, 0, -296], [972, 0, 38])
     const body = sweep(
       beak,
@@ -536,7 +531,6 @@ export function industrialPort(id, kit, gauge, collar) {
   }
   // Dish field. A descending spiral of faceted silver heliostats sends
   // light up to the boiler, with the gold backing truss visible below.
-  collar(19, 6, day, brass, 0.16, -0.23, 231, 309)
   barrel(
     [0, 0, -811],
     [0, 0, 506],

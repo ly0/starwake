@@ -64,16 +64,15 @@ func (z *sector) approaches() {
 	guard, trade := &z.crew[2], &z.crew[3]
 	guard.X, guard.Y = z.port.X+3, z.port.Y+5
 	trade.X, trade.Y = (z.port.X+z.gate.X)*.5, (z.port.Y+z.gate.Y)*.5
-	// The feeder starts on the outbound side of the loading collar.
-	// Approach across the shoulder of the terminal, leaving the pilot
-	// approach and the guard orbit clear. The station and the transfer
-	// beacon still exchange cargo only after a full stop.
+	// A feeder rises from the freight level alongside the ship stop.
+	// Stagger the departure height and use the real side quays to plan
+	// turns. The axial pilot lane and the guard orbit stay clear.
 	if z.port.Kind == "station" && trade.Kind == "trader" {
 		radial := axis3{trade.X - z.port.X, trade.Y - z.port.Y, 0}.direction()
 		theta := float64(z.info.ID+17*i) * 2.399963229728653
 		arm := radial.mul(7.1 + 1.12*math.Cos(theta))
 		trade.X, trade.Y = z.port.X+arm.x, z.port.Y+arm.y
-		trade.Z = z.port.Z - (3.3 + 1.62*math.Sin(theta))
+		trade.Z = z.port.Z - ((stationDepthM+stationLeadM)*.001 + 1.32*math.Sin(theta))
 	}
 	guard.home, trade.home = guard.Entity, trade.Entity
 }

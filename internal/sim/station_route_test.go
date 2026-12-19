@@ -96,7 +96,7 @@ func TestStationOppositeFace(t *testing.T) {
 // can still leave only metres of side clearance under an overhang.
 func TestServiceRecesses(t *testing.T) {
 	sites := physicalExamples(t, New())
-	swept, outer := 0, 0
+	swept, outer, openings := 0, 0, 0
 	for k, z := range sites[:len(stationRadii)] {
 		body := z.solid()
 		m := npcDrive(0, 1650)
@@ -107,8 +107,22 @@ func TestServiceRecesses(t *testing.T) {
 			f := z.trafficSpace(&boat.Entity)
 			d := b.sub(a)
 			front, back := body.cast(a, d, f.radius), body.cast(b, d.mul(-1), f.radius)
-			if !front.hit() || !back.hit() {
-				t.Fatal("empty test chord", k, i)
+			if front.hit() != back.hit() {
+				t.Fatal("one-sided crossing", k, i)
+			}
+			if !front.hit() {
+				// A chord can now pass completely through the open district.
+				// Keep all 64 obstruction trials by translating the same ray
+				// through the physical stop, well outside at either end.
+				openings++
+				stop := body.center.add(axis3{z: body.model.scale - (stationSetbackM+stationDepthM)*.001})
+				ray = ray.mul(2)
+				a, b = stop.sub(ray), stop.add(ray)
+				d = b.sub(a)
+				front, back = body.cast(a, d, f.radius), body.cast(b, d.mul(-1), f.radius)
+				if !front.hit() || !back.hit() {
+					t.Fatal("missing stop", k, i)
+				}
 			}
 			a = a.add(d.mul(front.fraction)).sub(d.direction().mul(.7))
 			b = b.sub(d.mul(back.fraction)).add(d.direction().mul(.7))
@@ -139,8 +153,8 @@ func TestServiceRecesses(t *testing.T) {
 			swept++
 		}
 	}
-	if swept != len(stationRadii)*64 || outer == 0 {
-		t.Fatal("insufficient coverage", swept, outer)
+	if swept != len(stationRadii)*64 || outer == 0 || openings == 0 {
+		t.Fatal("insufficient coverage", swept, outer, openings)
 	}
-	t.Log(swept, "recess crossings", outer, "exterior connections")
+	t.Log(swept, "recess crossings", outer, "exterior connections", openings, "open chords")
 }

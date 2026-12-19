@@ -63,7 +63,7 @@ const run = async (pilot, errors) => {
   }
   await read('along')
   const initial = await check('port0', 'port13', 'dawn')
-  assert.match(await viewer.locator('.yard-choice').innerText(), /1\.69 倍/)
+  assert.match(await viewer.locator('.yard-choice').innerText(), /1\.65 倍/)
   await read('plus')
   const zoom = await check('port0', 'port13')
   assert(Math.abs(+zoom.scale - 1.32 * initial.scale) < 0.001)

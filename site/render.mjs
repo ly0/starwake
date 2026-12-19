@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>维修舰还要多久才能锁定？</h2><p>对照轮盘、肖像和太空标记上的 4.4 秒。跟着实机画面切换四个目标，完成一次作战结算。</p></div>${linkArrow(guide('scanclock-195'),'跟看一场战斗')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从白鹿径的侧港出发</h2><p>沿着白瓷外壳找医疗港，再看高塔下的货运廊和岩壁上的精炼所。25 种站体都能切换视角。</p></div>${linkArrow(guide('quays-196'),'打开星港巡礼')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -182,7 +182,7 @@ def make_materials():
 
 def load(job, layer):
     file = here / (job['name'] + '-' + layer + '.f32')
-    result = np.fromfile(file, np.float32).reshape(-1, 10 if layer == 'structure' else 6)
+    result = np.fromfile(file, np.float32).reshape(-1, 13 if layer == 'structure' else 6)
     assert len(result) == job[layer] and np.isfinite(result).all()
     return result
 
@@ -215,6 +215,12 @@ def steel(job, layer, scene, material):
                 ('Clear14m', points[:, 8]), ('Clear96m', points[:, 9])]:
             attr = m.attributes.new(title, 'FLOAT', 'POINT')
             attr.data.foreach_set('value', np.ascontiguousarray(values, dtype=np.float32))
+        normals = points[:, 10:13].copy()
+        smooth = np.any(normals.reshape(-1, 12) != 0, axis=1)
+        if smooth.any():
+            m.polygons.foreach_set('use_smooth', smooth)
+            m.normals_split_custom_set_from_vertices(normals)
+            m.update()
     m.materials.append(material)
     ob = bpy.data.objects.new(key, m)
     scene.collection.objects.link(ob)
@@ -405,6 +411,14 @@ def inspect():
                 uv = np.empty((len(reference), 2), dtype=np.float32)
                 ob.data.uv_layers[0].uv.foreach_get('vector', uv.ravel())
                 assert np.array_equal(uv, reference[:, 6:8])
+                direction = reference[:, 10:13]
+                curved = np.linalg.norm(direction, axis=1) > .99
+                if curved.any():
+                    assert ob.data.has_custom_normals
+                    actual = np.empty_like(raw)
+                    ob.data.corner_normals.foreach_get('vector', actual.ravel())
+                    cosine = (actual[curved] * direction[curved]).sum(axis=1)
+                    assert (cosine > .9999).all(), (key, cosine.min(), (cosine <= .9999).sum())
             else:
                 lamps += len(reference)
         for mode in ['wide', 'detail']:

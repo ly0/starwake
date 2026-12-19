@@ -1,19 +1,15 @@
 import {
   drum,
   spire,
-  tram,
   truss,
   hangar,
   carapace,
   signs,
-  tau,
   pi,
-  polar,
   aluminium,
   nickel,
   slate,
   bronze,
-  brass,
   iron,
   sky,
   amber,
@@ -23,139 +19,6 @@ import {
   clay,
   shadow,
 } from './yardkit.js'
-
-// A long, open customs exchange, its paired boarding piers cradled
-// between a gold arch, a deep rail bridge and two stacks of hotels.
-export function interchange(y) {
-  const { metal: m, light: l, lamp, rand, choose, part } = y
-  drum(y, 0, 0, -345, 314, 176, ceramic, sky, 12)
-  drum(y, 0, 0, -476, -333, 92, nickel, amber, 4)
-  spire(y, 0, -3, 310, 359, 88, ceramic, sky)
-  spire(y, 0, 0, -458, -211, 36, nickel, amber)
-  for (let i = 0; i < 18; i++) {
-    const a = (i * tau) / 18
-    spire(
-      y,
-      Math.cos(a) * 124,
-      Math.sin(a) * 124,
-      269,
-      46 + rand() ** 2 * 234,
-      12 + rand() * 19,
-      choose([iron, nickel, bronze]),
-      amber,
-    )
-  }
-  tram(y, 265, 2, 88, 17, bronze, sky)
-  for (let i = 0; i < 8; i++) {
-    const a = (tau * i) / 8
-    m.radial(a, 226, 4, 146, 44, 36, nickel, true)
-    m.beam(polar(a, 165, -142), polar(a, 263, -21), 10, iron)
-    m.beam(polar(a, 164, 167), polar(a, 263, 34), 6, brass)
-  }
-  for (const side of signs)
-    part(0, 0, 0, 0, side < 0 ? pi : 0, 0, () => {
-      const chine = (x) => -43 + 0.00049 * (x - 515) ** 2
-      for (const z of signs) {
-        const at = 148 * z
-        truss(y, [90, -122, at], [944, 89, at], 21, 19, nickel, sky, 16)
-        for (const a of [23, 107, -68]) {
-          m.beam([170, a, at - 10 * z], [958, 97 + a * 0.31, at + 47 * z], 6, a < 0 ? iron : nickel)
-        }
-        const arc = (x) => [
-          x,
-          382 * Math.sqrt(Math.max(0, 1 - ((x - 135) / 880) ** 2)) + 18,
-          at * 0.58,
-        ]
-        for (let i = 0; i < 24; i++) {
-          const x = 115 + i * 37,
-            j = x + 37
-          const a = arc(x),
-            b = arc(j)
-          m.beam(a, b, 17 - i * 0.25, i % 5 === 0 ? bronze : ceramic)
-          m.beam([x, a[1] - 27, a[2]], [j, b[1] - 27, b[2]], 6, iron)
-          l.beam([x, a[1] + 17, a[2] + 12 * z], [j, b[1] + 17, b[2] + 12 * z], 1.4, amber)
-          if (i % 3 === 0) {
-            lamp([x, a[1] + 19, a[2]], i % 6 ? amber : red, 29, i % 6 ? 0 : 1)
-            m.beam(a, [x - 42, chine(x) + 18, at], 2, aluminium)
-            m.beam(a, [x + 89, chine(x + 89) + 12, at], 2, i % 2 ? iron : nickel)
-          }
-        }
-        m.beam(arc(1003), [941, 62, at], 14, bronze)
-        for (let i = 0; i < 23; i++) {
-          const x = 155 + i * 35,
-            h = chine(x)
-          const r = 164 - i * 2.44
-          m.box(x, h - 33, z * r, 28, 61, 40, choose([slate, nickel, ceramic, bronze]), 0, true)
-          m.box(x, h + 20, z * r, 27, 34, 36, nickel, 0, true)
-          m.box(x, h - 69, z * r, 33, 8, 46, iron)
-          if (i % 3 !== 0) l.box(x, h + 7, z * (r + 25), 26, 5, 4, sky)
-          if (i % 5 === 0) lamp([x, h + 10, z * (r + 27)], sky, 33)
-        }
-      }
-      const rail = (x) => [x, chine(x), 0, 202 - x * 0.084, 95 - x * 0.039]
-      for (let i = 0; i < 14; i++) {
-        const x = 128 + i * 57
-        carapace(
-          m,
-          [rail(x), rail(x + 54)],
-          choose([ceramic, aluminium, iron, nickel, nickel]),
-          slate,
-        )
-        if (i > 0) m.box(x - 5, chine(x), 0, 25, 112, 223, iron, true)
-        for (let k = 0; k < 6; k++) {
-          const z = -76 + k * 30,
-            h = 20 + 60 * rand()
-          m.box(
-            x + 29,
-            chine(x) + 68 + h * 0.5,
-            z,
-            46,
-            h,
-            27,
-            choose([iron, nickel, ceramic, brass]),
-            0,
-            true,
-          )
-          m.box(x + 29, chine(x) + 68 + h, z, 30, 5, 26, slate)
-        }
-        if (i % 4 === 1) {
-          const h = chine(x)
-          spire(
-            y,
-            x + 17,
-            85 * side,
-            h + 76,
-            (i > 10 ? 57 : 127) * (0.75 + 0.54 * rand()),
-            22,
-            nickel,
-            sky,
-          )
-          m.box(x + 23, h - 130, 0, 47, 140, 167, iron, 0, true)
-          m.box(x + 23, h - 190, 0, 55, 62, 179, nickel)
-          m.box(x + 23, h - 177, 0, 58, 22, 176, bronze)
-        }
-      }
-      hangar(y, 0, 981, 77, 175, aluminium, sky)
-      spire(y, 908, 1, 128, 227, 40, nickel, sky)
-      spire(y, 915, 7, 34, -226, 27, iron, amber)
-      for (const dir of signs) {
-        truss(y, [177, -272, dir * 111], [784, -37, dir * 136], 27, 19, bronze, amber, 15)
-        m.beam([172, -386, dir * 77], [719, -55, dir * 136], 6, iron)
-        m.beam([171, -390, dir * 77], [175, -260, dir * 119], 7, ceramic)
-      }
-    })
-  for (const a of [pi * 0.5, pi * 1.5]) {
-    m.radial(a, 277, -76, 384, 94, 214, iron, true)
-    hangar(y, a, 486, -64, 181, nickel, amber)
-    spire(y, 0, 278 * Math.sin(a), -79, -212, 35, ceramic, amber)
-  }
-  for (const s of signs) {
-    y.flood(s * 481, 116, 187, 381, sky, 1.9)
-    y.flood(s * 221, 249, -28, 275, amber, 1.65)
-    y.flood(s * 681, -141, -225, 302, blue, 1.61)
-  }
-  y.assembly.rotation.set(0.229, -0.58, -0.171, 'ZXY')
-}
 
 // Through-dock for shipbuilding. The partially plated liner is attached
 // to its keel blocks: no ship entity is generated at the mooring beacon.

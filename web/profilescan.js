@@ -231,7 +231,7 @@ export function drawScan(ctx, f) {
     const site = hub.site
     cache = {
       hub,
-      base: site.gate ? createGate(site.style) : createStation(site.style),
+      base: site.gate ? createGate(site.style) : createStation(site.style, site.title),
       pose: mapPose(site, hub.center),
       id: -1,
     }

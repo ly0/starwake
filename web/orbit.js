@@ -104,6 +104,7 @@ import { hull as makeHull, rememberModel, shipLength } from './hulls.js'
 import { siegeAppearance } from './heatwings.js'
 import { exposeArray } from './fracture.js'
 import { anomaly, warning } from './anomalies.js'
+import { stationSight,quayPose } from './portviews.js'
 import { createStation, createGate } from './architecture.js'
 import { createVessel } from './traffic.js'
 import { landmark, beacon, preloadLandmark } from './landmarks.js'
@@ -164,7 +165,7 @@ function buildObject(e, catalog, tier) {
         art = wovenKey(e) ? seamHull(wovenKey(e), false, true) : anomaly(e.kind)
         break
       case 'station':
-        art = installScreen(createStation(tier))
+        art = installScreen(createStation(tier,e.name))
         break
       case 'landmark':
         art = installScreen(landmark(e.variant))
@@ -432,6 +433,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         })
       }
     }
+    model.userData.solid.userData.postName?.(e.name)
     model.userData.stationDesign = plan
     ports.set(plan, model)
     if (!preview) {
@@ -596,8 +598,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (watchLane) canvas.dataset.watchLane = watchLane.mode
     else delete canvas.dataset.watchLane
     const design = station.kind === 'station' ? Number(canvas.dataset.terminal) : -1
-    if (!manual && station.kind === 'station')
-      wantYaw = -station.obj.rotation.y + (design === 3 ? -0.52 : 0.21)
+    const frameCity = !manual && design>=0 && !axis
     afterglow = null
     follow = id
     manual = true
@@ -609,7 +610,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     wantRange = station.model === capsuleModel
       ? 2.35 * station.obj.scale.x
       : Math.max(station.kind === 'drone' ? 0.136 : 0.3, near * station.obj.scale.x)
-    wantPitch = escort ? 0.283 : design === 9 ? 0.39 : design === 3 ? -0.32 : 0.16
+    wantPitch = escort ? 0.283 : 0.16
+    if(frameCity){
+      const pose=stationSight(design,station.obj.rotation.y,station.obj.scale.x,portrait)
+      wantYaw=pose.yaw
+      wantPitch=pose.pitch
+      wantRange=pose.range
+    }
     if (!axis && station.kind==='drone' && station.prior.variant>=6713 && station.prior.variant<6807) {
       escort = true
       wantPitch = .89
@@ -1627,8 +1634,17 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         wantYaw = bearing(center, offset) + 0.309 - 0.13 * portrait
         wantPitch = clamp(grade + 0.167, -1.29, 1.32)
         wantRange = 0.366
-      } else if ((sector !== 0 || grid !== 0 || Math.hypot(me.x, me.y) > 2) && actors.has(portId)) {
-        wantYaw = bearing(center, actors.get(portId).obj.position) + 0.29 - 0.215 * portrait
+      } else if (actors.has(portId) && !manual && !userZoom && !instrument) {
+        const port=actors.get(portId)
+        if (sector !== 0 || grid !== 0 || Math.hypot(me.x,me.y)>2)
+          wantYaw = bearing(center, port.obj.position) + 0.29 - 0.215 * portrait
+        if (port.kind==='station' && !m.docked && !unfolding && action==='idle') {
+          const pose=quayPose(port.obj.userData.stationDesign,center,portSight(port.obj),baseFov,portrait)
+          if(pose) {
+            wantYaw=pose.yaw
+            wantPitch=pose.pitch
+          }
+        }
       }
       if (!unfolding) {
         yaw = wantYaw

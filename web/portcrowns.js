@@ -1,5 +1,3 @@
-// The airlock dimensions are common. Everything carrying its loads down
-// to the occupied districts belongs to the local architecture.
 import {
   loft,
   tau,
@@ -7,12 +5,10 @@ import {
   across,
   radial,
   add,
-  mix,
   line,
   bow,
   series,
   pair,
-  keel,
   iron,
   plate,
   silver,
@@ -33,59 +29,12 @@ import {
 } from './yardloft.js'
 import { satelliteWorks } from './satelliteworks.js'
 import { industrialPort } from './industrialports.js'
-import { serviceGalleries, upperDistricts } from './portdistricts.js'
-
-// Buttresses, floor bands and cable conduits follow the wall laid out by
-// each architect. The first bearing sits outside the pressure envelope.
-function throat(loft, gauge, leaf, count, tint, c, offset, sweep, end, reach) {
-  const { top, base, lip } = gauge
-  const { rail, hoop, spire, strut, lamp, seam, beacons } = loft
-  const rim = lip * 1.03
-  const w = Math.min(47, (Math.PI * rim * 0.72) / count)
-  const arc = tau / count
-  const color = [c, plate, c, iron]
-  hoop(rim, top - 61, 12, 13, iron, tint, 48)
-  hoop(lip * 1.02, base + 24, lip * 0.076, 16, c, tint, 48)
-  for (let k = 0; k < count; k++) {
-    const a = offset + k * arc
-    const tip = a + sweep
-    const r = typeof reach === 'function' ? reach(a, k) : reach
-    const foot = typeof end === 'function' ? end(a, k) : end
-    const crown = (t, dr = 0, ds = 0) =>
-      radial(a + sweep * t, mix(rim + 3, r, t * (0.24 + 0.76 * t)) + dr, mix(top - 57, foot, t), ds)
-    const frame = rail(
-      crown,
-      (t) => w * (0.83 + 0.38 * t),
-      (t) => leaf * (0.55 + 0.45 * t),
-      color[k % 4],
-      15,
-      tint,
-      { up: radial(a, 1, 0), trim: c },
-    )
-    seam(frame, -0.55, 1.025, 0.35, 1.025, tint, 3, 6)
-    beacons(frame, 0.47, 1.03, day, 2, 10)
-    for (let j = 0; j < 5; j++) {
-      const u = 0.15 + j * 0.148
-      const x = frame[3 + j * 2]
-      const trunk = radial(a + sweep * u, lip * 0.94, mix(top - 57, foot, u))
-      strut(trunk, x.p, 5.2, j % 2 ? c : plate)
-      strut(trunk, frame[6 + j * 2].p, 2.9, iron)
-      if (j > 0) {
-        pair((s) => {
-          strut(x.at(0.78 * s, 0.92), frame[5 + j * 2].at(s, 0.7), 1.75, s === 1 ? brass : plate)
-          lamp(x.at(0.8 * s, 1.02), j % 2 === 0 ? tint : white, 9)
-        })
-      }
-    }
-    if (k % 2 === 0) spire(radial(tip, r, foot - 24), radial(tip, r + 18, foot + 77), 12, c, tint)
-  }
-}
+import { upperDistricts } from './portdistricts.js'
 
 export function districtWorks(k, yard, gauge) {
   const { metal, light, points, loading } = yard
   const { top, unit } = gauge
   const kit = loft(yard)
-  serviceGalleries(k, kit, gauge)
   upperDistricts(k, kit, yard, { ...gauge, top: top - 8330 * unit })
   const layers = [metal.pos, light.pos, points]
   const begin = layers.map((a) => a.length)
@@ -98,9 +47,8 @@ export function districtWorks(k, yard, gauge) {
   // before normals, shadow baking, collision and chart extraction.
   function terrace(x, y, z) {
     const radius = Math.hypot(x, y) / unit
-    const t = Math.min(1, Math.max(0, (radius - 4270) / 940))
-    const floor = t * t * (3 - 2 * t) * Math.max(8200, Math.min(10500, radius * 1.12))
-    const foot = Math.min(top / unit, floor + 7200)
+    const floor = Math.min(10500, Math.max(8120, 7580 + 0.15 * radius))
+    const foot = floor + 7900
     const height = (top - z) / unit
     if (height >= foot) return z
     return z - unit * floor * (1 - height / foot)
@@ -114,86 +62,12 @@ export function districtWorks(k, yard, gauge) {
 }
 
 function buildDistrict(k, kit, gauge) {
-  const collar = (...args) => throat(kit, gauge, ...args)
-  if (k >= 18) return industrialPort(k, kit, gauge, collar)
-  if (k >= 13) return satelliteWorks(k, kit, gauge, collar)
-  const { rail, sweep, spire, strut, lamp, seam, beacons, barrel, flood } = kit
+  if (k >= 18) return industrialPort(k, kit, gauge)
+  if (k >= 13) return satelliteWorks(k, kit, gauge)
+  const { rail, sweep, spire, strut, lamp, seam, beacons, flood } = kit
   const { top, base, lip } = gauge
-  if (k === 1) {
-    // Recovery garden. Eight porcelain pods descend in pairs between
-    // the air bridges. Light wells illuminate the blue-green undersides.
-    collar(23, 8, 0x63ffd9, china, 0.39, 0.21, 170, 242)
-    series(8, (a, i) => {
-      const long = i % 2
-      const r = long ? 481 : 395,
-        z = long ? 214 : 391
-      const body = bow(radial(a, lip + 18, top - 102), radial(a, r + 94, base - 64), radial(a, r, z))
-      const rows = sweep(
-        body,
-        (t) => 14 + Math.sin(t * Math.PI) ** 0.68 * 67,
-        (t) => 24 + Math.sin(t * Math.PI) * 66,
-        (i, j) => (j === 6 || j === 5 ? teal : i === 8 ? glacier : j % 4 === 2 ? tide : china),
-        16,
-        { up: radial(a, 1, 0), round: 14, windows: (i, j) => i % 4 === 1 && j < 7 },
-      )
-      for (let m = 2; m < 15; m += 3) {
-        const f = rows[m]
-        strut(f.at(0.5, 0), radial(a, lip, f.p[2] - 52), 6.1, iron)
-        lamp(f.at(-0.43, 0.96), 0x73ffe1, 18)
-      }
-      rail((t) => body(t).map((x, i) => x + (i === 2 ? -39 : 0)), 7, 6, teal, 22, 0x6dfdda, {
-        up: radial(a, 1, 0),
-      })
-      rail(
-        bow(radial(a, r, z + 31), radial(a, r, z - 117), radial(a, 114, 20)),
-        27,
-        14,
-        china,
-        14,
-        ice,
-        { up: radial(a, 1, 0) },
-      )
-      if (long) flood(radial(a, 440, z + 64), 320, 0x4dffdd, 2)
-    })
-  } else if (k === 2) {
-    // Feed silos terminate at the orange furnace bank in the old works.
-    collar(35, 6, fire, copper, 0, -0.29, 116, 207)
-    pair((s) => {
-      const root = [s * 100, 40, 214],
-        end = [s * 641, 209, 381 + s * 52]
-      const f = bow(root, [s * 460, 154, 673], end)
-      rail(f, 28, 36, copper, 25, fire)
-      for (let i = 1; i <= 6; i++) {
-        const h = i / 7,
-          p = f(h),
-          long = i % 3 === 1
-        const low = add(p, [0, -63, -167 - i * 22]),
-          high = add(p, [0, -63, long ? 162 : 85])
-        barrel(low, high, [
-          [0, 19, copper],
-          [0.11, 36, keel],
-          [0.15, 46, copper],
-          [0.26, 46, iron],
-          [0.75, 44, clay, true],
-          [0.81, 44, copper],
-          [0.87, 33, brass],
-          [0.91, 26, iron],
-          [1, 23, keel],
-        ])
-        strut(p, low, 12, iron)
-        spire(high, add(high, [0, 0, long ? 53 : 34]), 10, brass, warning)
-        for (let j = 0; j < 4; j++) {
-          const a = 1.5 + j * 1.4
-          strut(add(low, radial(a, 42, 70)), add(high, radial(a, 42, -26)), 3.4, j % 2 ? clay : plate)
-          lamp(add(high, radial(a, 29, -24)), fire, 19, 1)
-        }
-      }
-      rail(line([s * 113, 10, 124], end), 19, 11, iron, 15, amber)
-      flood(add(end, [-s * 175, -114, -51]), 426, fire, 2.4)
-    })
-  } else if (k === 3) {
+  if (k === 3) {
     // The two conservatories live under opposing glazed, ribbed shells.
-    collar(28, 7, 0x78f6ac, teal, 0.13, 0.55, 140, 240)
     pair((s) => {
       const roof = (u, v) => {
         const a = Math.PI * u
@@ -219,7 +93,6 @@ function buildDistrict(k, kit, gauge) {
       flood([s * 292, -85, 454], 433, 0x66ffaa, 1.1)
     })
   } else if (k === 4) {
-    collar(29, 4, ice, silver, 0.11, 0.18, 240, 379)
     // Two offset lattice catenaries suspend the entire crystal bank.
     pair((s) => {
       const curve = (y) => bow([s * 199, y, top - 123], [s * 501, y + 22, 791], [s * 641, y, 80])
@@ -238,38 +111,7 @@ function buildDistrict(k, kit, gauge) {
         if (i % 4 === 3) spire(p, add(p, [0, -74, 0]), 12, glacier, ice, axis)
       }
     })
-  } else if (k === 5) {
-    // Swept split wings pick up the arriving traffic from either side.
-    collar(21, 5, day, china, 0, -0.26, 117, 196)
-    pair((s) => {
-      const railAt = (dy) => (t) => [
-        s * (149 + t * 660),
-        dy + (t - 0.2) ** 2 * 399 - 150,
-        top - 177 + 129 * Math.sin(t * 3.6) - t * 391,
-      ]
-      for (let j = -1; j <= 1; j++) {
-        const path = railAt(110 * j)
-        const f = rail(
-          path,
-          (t) => 51 - t * 18,
-          (t) => 64 * (1 - t) + 8,
-          j ? china : iron,
-          32,
-          j ? day : ice,
-        )
-        if (!j) seam(f, -0.47, 1.02, 0.47, 1.02, ice)
-        for (let i = 2; i < 26; i += 4) {
-          const p = f[i].p
-          strut(p, [p[0] * 0.55, p[1] * 0.39, 45], 8.4, plate)
-          lamp(f[i].at(-1, 0.62), white, 25)
-        }
-      }
-      const tip = railAt(0)(1)
-      rail(line(tip, [s * 151, 0, 99]), 17, 32, iron, 26, ice)
-      flood([s * 362, -170, 514], 338, 0x66acff, 1.43)
-    })
   } else if (k === 6) {
-    collar(19, 10, amber, brass, 0.14, 0.51, 275, 304)
     // A full sundial and a gold zenith scale over the lecture hall.
     for (const s of [1, -1]) {
       const f = (t) => radial(t * tau + (s < 0 ? 0.55 : 0), 517, 399 + Math.sin(t * tau) * 196 * s)
@@ -284,7 +126,6 @@ function buildDistrict(k, kit, gauge) {
       }
     }
   } else if (k === 7) {
-    collar(25, 6, amber, brass, 0.3, 0.08, 157, 267)
     // Articulated fan of solar vanes. Power trunks converge at the hub.
     series(6, (a, j) => {
       const start = radial(a, lip, base - 25),
@@ -307,7 +148,6 @@ function buildDistrict(k, kit, gauge) {
       }
     })
   } else if (k === 8) {
-    collar(32, 5, ice, glacier, 0.22, 0.38, 192, 288)
     // A curled condenser follows each frost tower down to its headers.
     series(5, (a, i) => {
       const curve = (t) => radial(a + 0.65 * t, lip + 9 + 291 * Math.sin(t * 2.82), top - 102 - t * 716)
@@ -335,7 +175,6 @@ function buildDistrict(k, kit, gauge) {
       if (i < 4) flood(curve(0.6), 297, ice, 1.4)
     })
   } else if (k === 9) {
-    collar(29, 4, white, silver, 0.62, -0.34, 128, 240)
     // The two upper slip rails and the inclined carriage below meet
     // through suspended double trusses instead of another circular deck.
     pair((s) => {
@@ -356,7 +195,6 @@ function buildDistrict(k, kit, gauge) {
       flood(add(row[19].p, [0, -s * 90, -77]), 431, 0x64aaff, 1.3)
     })
   } else if (k === 10) {
-    collar(38, 6, fire, clay, 0.33, 0.03, 156, 292)
     series(3, (a, i) => {
       const f = bow(radial(a, lip + 2, top - 84), radial(a, 379, base - 62), radial(a, 466, 68))
       const cap = rail(
@@ -381,7 +219,6 @@ function buildDistrict(k, kit, gauge) {
       spire(foot, radial(a, 569, 429), 43, clay, fire, acrossFor(a))
     })
   } else if (k === 11) {
-    collar(33, 3, amber, china, 0.1, 0.37, 173, 303)
     series(3, (a) => {
       const p = radial(a, lip, top - 87),
         q = radial(a, 699, 191)
@@ -397,7 +234,6 @@ function buildDistrict(k, kit, gauge) {
       }
     })
   } else if (k === 12) {
-    collar(16, 3, ice, tide, 0, 0.69, 180, 247)
     series(3, (a) => {
       // Helical wave guides end at three broad tracking dishes.
       const lift = (t) => radial(a + 1.89 * t, lip + 32 + 221 * t, top - 48 - 713 * t)

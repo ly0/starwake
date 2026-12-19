@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>星港巡礼　·　星潮 0.196</title>
+    <link rel="stylesheet" href="quays-196/atlas.css" />
+    <script defer src="quays-196/stations.js"></script>
+    <script defer src="quays-196/atlas.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="brand"><b>✧</b> 星潮 <i>/</i> 星港巡礼</span>
+      <small>CHROME　·　0.196.0</small>
+      <a href="terminal-170.html">看停靠许可 ↗</a>
+    </header>
+    <main>
+      <section aria-label="星港画面">
+        <div class="title">
+          <div aria-live="polite">
+            <small id="system"></small>
+            <h1 id="name">白鹿庭医研院</h1>
+          </div>
+          <div class="size"><small>站体最大跨度</small><strong id="span"></strong></div>
+        </div>
+        <div id="image">
+          <img id="scene" alt="" />
+          <div id="compare" hidden>
+            <img id="current" alt="" />
+            <img id="past" alt="" />
+            <div id="line"></div>
+            <label for="ratio" class="label before">0.195</label>
+            <label for="ratio" class="label after">0.196</label>
+            <input
+              type="range"
+              id="ratio"
+              min="0"
+              max="100"
+              step="1"
+              value="44"
+              aria-label="拖动分隔线，调整旧版所占比例"
+            />
+          </div>
+        </div>
+        <nav aria-label="切换视角">
+          <button id="prev" aria-label="上一座">←</button>
+          <button data-mode="near">全景</button><button data-mode="angle">转身看</button>
+          <button data-mode="ship">驾驶视角</button><button data-mode="compare">新旧对照</button>
+          <button id="next" aria-label="下一座">→</button>
+        </nav>
+        <div class="copy">
+          <b id="design"></b>
+          <p id="note"></p>
+        </div>
+        <p id="hint"></p>
+      </section>
+      <aside aria-label="选择站型">
+        <div class="filter"><label for="q">站型目录</label><span id="count"></span></div>
+        <input type="search" id="q" placeholder="搜索星系、站名或站型" autocomplete="off" />
+        <div id="index"></div>
+        <p id="empty" hidden>没有匹配的站点。请换一个词试试。</p>
+      </aside>
+    </main>
+  </body>
+</html>

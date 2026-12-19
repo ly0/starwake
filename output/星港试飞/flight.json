@@ -1,68 +1,81 @@
 {
- "ver": "0.195.0",
- "source": "5ecc45b69913130149187e8542601bcc8f828ef3fd203f34ebd66b729993efcb",
- "stock": "90d7bc557b54f4d1d52c551a7db582e40c9b04ba32c4ca7ecd23e0b3ff43b525",
+ "ver": "0.196.0",
+ "source": "32ac9b90598f9660750078b7ce91cd498ea84a0cbefc98fd7646b9ad6f5867cd",
+ "stock": "ba23466c9618cdcc3002c6168f69fd2c42fdc4d1e0d0c4fe2d15cb82b9c0adf0",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "007a931777e6bf6d6ac37be8f356a6ab911b450fd244e38697ddc598aa09c678",
-  "web/orbit.js": "89a6c83c6563072f96d8382af2b53db48ed881c91dd4c9469c3028587bf82bb8",
+  "web/orbit.js": "afe777b06ca1f93e77a88877f4584a864c11f8536cf1ffb70dfaacd83485a308",
   "web/client.js": "3a0914987f155d724ab64bd8540c6a489e2bc21edd359ba8fba4fe8291b991ba",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
-  "web/envelopes.js": "06825771c54a66e7eec2f6abf139253f69a0f797b7140d58ce0d3e3cddd51f4c",
-  "web/approachplanes.js": "d7457ce0064e8fc0cd96a941c6270db8b477afc477cfaa3c10eaaa2b657338f1",
+  "web/envelopes.js": "4bb07ae9993a9587577a4d6b344dc562876dfaba38a48c6f1bbf18c54fa945cc",
+  "web/approachplanes.js": "bbf68196ed68f5bd3ce53fb53af358af2dea5568f845dbe114edb88e19a0d596",
   "web/stationgauge.js": "0ff442c491e2ae451733e798808543967919ec25d4aaa286136467fc0b9f2d22",
-  "web/harbours.js": "a2a9e261ea5684b6667534aec8dc53a836534ee3b5c492042e91dbb779975ccb",
-  "web/dockplans.js": "4ab8273fc4743ccdd12a06bb20a24194f7c5cb6b112afec8c50d0da0cbda09e5",
+  "web/harbours.js": "9d53f6fdc2c3c916070c513435e358835f051f3963dc98fbda8b96d32cc94d73",
+  "web/dockplans.js": "e7928769ed7cef7a03df5c27cb8d1ea63917b7f63fcee0bff6d579c071d02ccf",
   "web/stationpass.js": "32f7015598a5c5939378ed6fbba5770fb93de0bf9a2d5618d8e220c13d011f0d",
   "web/directory.js": "8d391e783e6f1e2b24d22a5973a4268c2d4644eed673de9cdd4987e084f002f5",
   "web/stream.js": "49458d1790b67f734eafdbf4fbdc26b1e333e1896ae291f1027c48a1af01cc5e",
-  "web/architecture.js": "e4c667ba04cde873be8690f252546e7b2433975f41f02dbbd78e77b6b3c1c2d9",
+  "web/architecture.js": "591295b3766a1dd0cd484e4fdce930107732f8f5ce7d820d3ee5abf0b0c02243",
   "internal/sim/station_gauge.go": "75a41f5b7d5851f44232f785f8b8e6707d1bf92b4194a3235c6d28f9e4626717",
-  "internal/sim/solids.bin": "d90e35d06c2e7ae136379981993b559a2dce1eb0cb1e841cdfd20edf9d7ca15a",
-  "web/media/yards/port2.bin": "d4bd33e39e4a1e6e03fff4e3b35b2c025b4b3dd3154d86ef844ebb337b856354",
-  "web/media/yards/port6.bin": "fd15027a80d152350dc2b7c2bcf9a66a87f52dda7786d4d16f53491062d9ee52",
-  "web/media/yards/port8.bin": "7ffb0a76bc7df5ba57dc8d50f4273e08aad1df6c511fa5046c58f58d5c3ff3bc",
-  "web/media/yards/port9.bin": "51e522ac6d00ddeb9b84d1075943045795c1be3b41c8ef3ffd01e2ca2c6a5b32",
-  "web/media/yards/port13.bin": "b622b6592db9315d90db20b2ae40c32e05f5fa95f6a1d4e30dd1644b72d31df7",
-  "web/media/yards/port14.bin": "425960c26f106bb401aa63eeae6adc0c8997c61446069df2f00026dfa6691afb",
-  "web/media/yards/port15.bin": "44f125ec146fe986c7b6df12c26d69b659feaac9fe4d6fd83731d2965648e2b9",
-  "web/media/yards/port16.bin": "0d03ae91e57da32592b8cf817a8ec65770dc0324d0fda76784e55a1c4d6f0634",
-  "web/media/yards/port17.bin": "e03c0166d7907993c0aeaac51976678103f3b229ed7fd04b3bbdcd1c322e9b5a",
+  "internal/sim/solids.bin": "eb6be914dba428ef0a321f554aac1d9c1257fde500f85b309b91213fc5581478",
+  "web/media/yards/port2.bin": "e4942e5cdb25b952aa478ebc3088d21c02e466a4ff9e800e6943ea8b976ba6f6",
+  "web/media/yards/port6.bin": "10adb9e099b003af13d3963fcb0893b640eb1d765d7e1264395c351825eb280f",
+  "web/media/yards/port8.bin": "ecba4335c4cef2a8bb3cd69720e6b6bd8e0e1b518c0c030114dd908ea1adcaba",
+  "web/media/yards/port9.bin": "2ec62bdedb5bd919216a04b49b9ce5c944ce5e323697f0b83ace109bdb289d05",
+  "web/media/yards/port13.bin": "9d905b1d06aeca685e92c3fd4e0db3a977d003e05300e670a912047af5e49593",
+  "web/media/yards/port14.bin": "76e319f22f905e0539e3edf61085ee5a60951b2a30615b4eaa916aabc1834f28",
+  "web/media/yards/port15.bin": "e84c2def7ef01c1922d4125e0101c19470429b5914d15e3d571c5dd470d3f1d8",
+  "web/media/yards/port16.bin": "68cb24c8c8dc1ac2bc331c0c7dea09dab0a3df02f7584100a5a4afca7fed5077",
+  "web/media/yards/port17.bin": "d88a8dd33f70db69bb063b4dedf81569cc028bd1944301901fa9bc633cdcbd3b",
   "web/yardview.js": "d549c9bc9662914d61df61c5acddb7554c8ed8a8a52877d1fe3f62c74c262ce3",
   "web/yardlens.js": "a5ec3847e3ff0b0fbecb679536afffbfcc8bbd3da17642534431a566a6c762e8",
   "web/yardview.css": "2db7fd25784a455feb78d9e319509f7c072b6e0ed41adcf646300fc66e7d7337",
   "web/cockpit.css": "0b7ea6516b2a4d7891c8b40f3a5a145427f4e887ceb3a15a79e3c202d75fe98c",
   "web/deck.js": "a9cda41e4b0c1f8c0512c07454acb0c3c788f90124927d2980b7eb8ce99308bc",
   "web/yardloft.js": "f5acc3a37b733d2511ed0371d991be21cb4bc8fe8b2317d600194b3b384a7669",
-  "web/portcrowns.js": "2885fd8934500b4d6a695b43403b5be574417e43b5d1acac37597b27dfe497b1",
-  "web/portdistricts.js": "e340497f5d8b9ec6c4993a42852019ebea3db74ae337c375b1184e6c272b73b4",
-  "web/satelliteworks.js": "947783a2fd21cd4c66f56ed17eee7e7a5f0af6b4562b7fb8f51a64300098c324",
-  "web/industrialports.js": "3a1c9b67f161815e85269b4e351acfb83acc294eace21819eb068732bf5af227",
-  "web/dockmouth.js": "f8be0f2a897022b103ade8824060a21776aaf51c203ec4a531ff61e3a45d2713",
-  "web/rolledplate.js": "086dee87dc761bd1b442c2e8ca80422b4edd5077887f29f6413da58449b6602b",
-  "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5"
+  "web/portcrowns.js": "c7ccbc1514c1fa370ccd63b62bb2e8f93242a2091a1e99b7e1dd3aa05d9c987c",
+  "web/portdistricts.js": "31c1230ab17c2328e4f6261fad6071982c4bddce3f8efd637a41a39f2940cb10",
+  "web/satelliteworks.js": "d55f9f869e2b569354be72e9dce81c5a8e5311811ec170158cfb705694ffd834",
+  "web/industrialports.js": "5a802e00a2a02ea535aad42ae355dc4f001cb0719c1641ab1eb67789629f9426",
+  "web/dockmouth.js": "92e3abb675faea06dde06745410e29f3d6d419dc885d527df910b8248693c341",
+  "web/rolledplate.js": "2739a48be776c78023a708c28bdf3a0b0699dd7ed5652f053a031d7414f36486",
+  "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5",
+  "web/armouredports.js": "e3991a50f812b08d51e9e750f3f297bd350a25ad05357d77c9e3e1d48b9ac7f8",
+  "web/cladding.js": "fd576cf15438002da10d09afac7350651caa9183ec99ed6fed235db605939744",
+  "web/facades.js": "5805aa49cb27c5eff412dc1db5d230d717b000cea31ada56b88645bcd4bd50be",
+  "web/gardens.js": "bb795193a87a2c0298cd5a529e222836bc2713be1e8240956fb28a7a254fdfda",
+  "web/geology.js": "439a275c8e2c78fcc536ef315f84806508ce4ff8031a0883d168c542bf547ad4",
+  "web/landingbed.js": "56ad5eb1cdc24d4f189958e90edc93bdbcc6584075598eb6b145c55d29977716",
+  "web/landingworks.js": "00651cd1c4185793d96974d761f4cb6b84107a1819e62e199999c576e31a73d5",
+  "web/portname.js": "8e6c882ecba34ca8585ee815043c36ed7904701b36ecae9504b5e24b3949fb95",
+  "web/portviews.js": "1329ce6c0b806273c9f6bb12634793a7edea0f2a2fc0a56e068e2718d5e70da2",
+  "web/quarry.js": "097b7ccb23ea5c26602db2da065f162cb3a70d33cbc06bb3d52fa41872bf8777",
+  "web/quays.js": "6df9111c1ecb482f123985afc22e7a402545d24208ca9eb4c4a6172abeba68ef",
+  "web/skyport.js": "735d52ca43a5c9e06e4a8f92d9e35f28bf4f9a3f68b9563d84ba61a11969f145",
+  "web/whitehart.js": "c237fd5b2e286bba75b413a52aceb498317d879644fd14db3f9ac577c9c038ad"
  },
  "systems": [
   {
    "orbit": 6,
    "frames": [
     {
-     "span": 57240,
+     "span": 55054,
      "radius": 29162,
      "image": "6-0.jpg",
-     "sha256": "4ef90ce9bce862ba4b250dcb98a7fb6bc4c566174ccd44f05139d0e9140e8ba4"
+     "sha256": "4ea99cc8703820e4627ff9a22794bd837900eb01e0a23fbb64507c76535280e1"
     },
     {
      "span": 31058,
      "radius": 15733,
      "image": "6-1.jpg",
-     "sha256": "0fca6bf28c61481abc94cb87bf98ddf7b9d2472aa4c0167a5713db2f16dbd395"
+     "sha256": "f292242e58edf75f0bb87784d521e872b89ff0ebc5d47c484e2daa3d2a333f83"
     },
     {
-     "span": 26733,
+     "span": 26573,
      "radius": 13887,
      "image": "6-2.jpg",
-     "sha256": "56eacbb24dae94087c48651a0e40fea7ef7bf18a87caa71179b0df657c9823f0"
+     "sha256": "43b9d1442cea9f9dcfae9d7e7abd92edbf24f3d775a2f62bcd2cab1a2a559687"
     }
    ],
    "views": [
@@ -157,16 +170,16 @@
    "orbit": 18,
    "frames": [
     {
-     "span": 58934,
+     "span": 56823,
      "radius": 30592,
      "image": "18-0.jpg",
-     "sha256": "90432eeed2aa0d586747f2506d2282f1591141e52e16410e1d614433cd3c7502"
+     "sha256": "4b47a064f308fa0636784cbb41d436cbc7e76f022eff5637752b5f112259674a"
     },
     {
-     "span": 46667,
+     "span": 47347,
      "radius": 24276,
      "image": "18-1.jpg",
-     "sha256": "66dab7bb4f949bffdde1418c0c990d9a796e06225ca18161456e3de0dda0b4c6"
+     "sha256": "d97f098421ae87d8ef8809e7d759704f81b35e7abee1f5e2b19c510806f67484"
     }
    ],
    "views": [
@@ -248,16 +261,16 @@
    "orbit": 20,
    "frames": [
     {
-     "span": 43624,
+     "span": 43101,
      "radius": 22283,
      "image": "20-0.jpg",
-     "sha256": "88edb36e5fb1cf438562145bd06a6409743f99c0f385b36f73202400a3bdb3d0"
+     "sha256": "7e7bea7bf042e8b223a84e508a1c1a854690eb0fa54547d424bdf7444a15757f"
     },
     {
-     "span": 36026,
+     "span": 36439,
      "radius": 19714,
      "image": "20-1.jpg",
-     "sha256": "69020222093d44b878e444a868ee684699abe1ed81c14a3c5daef670cc264adc"
+     "sha256": "c4246f44e0fcedcbf0543c8bb09edad0345b805b4b1ac8f12bb5fd838e3dbd3d"
     }
    ],
    "views": [
@@ -339,16 +352,16 @@
    "orbit": 12,
    "frames": [
     {
-     "span": 54070,
+     "span": 52055,
      "radius": 27681,
      "image": "12-0.jpg",
-     "sha256": "7e382f7f679b4603518d3f5c27f13b69c76d26521af0765045ceb3510343df04"
+     "sha256": "71309ff397b40d831f61b341cb4a3b77932cce1608213caf8ab68fa366edc0ab"
     },
     {
-     "span": 34745,
+     "span": 34638,
      "radius": 17876,
      "image": "12-1.jpg",
-     "sha256": "1d144e0fdafa279ca59d459ea19bd06e9e13c3b0686a5f63c8f5b332571406a8"
+     "sha256": "68bf26a3dd389a57b99c84b278f545925f66aa6ab099bfb4ab11dd203bb6236b"
     }
    ],
    "views": [
@@ -434,11 +447,11 @@
     "web/stationgauge.js": "36a3b14df7a91453394e78429a2252cd70ea4343470a3d3f92589ffc0d0e219f",
     "internal/sim/station_gauge.go": "6f3b2f4ddfadc2508d92340c8615aa52f7c189b33379d2f93e42d651eb7e0c6c"
    },
-   "server": "6263151363df5c83b5916c9d021337696e3f0d3d22b6ac94e153d4c094b8ce0f"
+   "server": "fd31c9ce2350baf91c099218f2f826ef9c95117677cc1a3771b07ef584b90cde"
   },
   {
    "key": "live",
-   "server": "90d7bc557b54f4d1d52c551a7db582e40c9b04ba32c4ca7ecd23e0b3ff43b525"
+   "server": "ba23466c9618cdcc3002c6168f69fd2c42fdc4d1e0d0c4fe2d15cb82b9c0adf0"
   },
   {
    "key": "model2",
@@ -446,7 +459,7 @@
     "web/stationgauge.js": "8068aa0f562af92af67f5ca2c75f3557bebb2f160e749ad8d4dc7dbc710fd695",
     "internal/sim/station_gauge.go": "8a4b6a405e12b0b5e70ac7cc4f85d14ca1f4e0af72b03b72ae6febe96deca44f"
    },
-   "server": "72c098748150e92e0cc0329a2c6579dd64aed19efc148eb246b157a5c135deab"
+   "server": "28e16c82e238b5c55d8519e844cc5f98709ff03ec68b5c4c9ddd29f521b24356"
   }
  ],
  "flights": {

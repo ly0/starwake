@@ -70,9 +70,9 @@ func TestSurfaceComparison(t *testing.T) {
 	p := &pilot{grid: z}
 	p.Level = 1
 	p.setStats()
-	// Oblique strike across two facets of the outer guide ring.
-	p.ship.X, p.ship.Y, p.ship.Z = -4.135452867162071, 3.1778049709896585, -.305
-	p.velocityAt(axis3{.534404918106552, -.22166224923134434, -.867828456994371})
+	// Oblique strike across two facets of the lower freight deck.
+	p.ship.X, p.ship.Y, p.ship.Z = -3.23, 5, -7.617
+	p.velocityAt(axis3{-.29, .314, -.94})
 	p.stop()
 	initial := p.helmReading()
 	strike := initial.Strike

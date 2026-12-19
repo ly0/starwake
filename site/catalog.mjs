@@ -58,6 +58,7 @@ clinic-168|潮线救援|了解辅助旗舰的远程维修与救援窗口。
 flightdeck-165|航母飞行甲板|编组、出动与收回舰载机。
 titans-164|近看八艘泰坦|比较八座舰桥与舰体轮廓，观察真实尺度。
 #ports|星港与停靠|在出发前确认回程的泊位
+quays-196|星港巡礼|从白鹿径侧港看向岚港塔群和岩壁精炼所。25 款站体都能切换视角，拖动分隔线对照两代造型。
 stations-175|从轮廓认出星港|在钛湾找到两座精炼站，对照 25 种站型的实景与跨度。
 harbours-172|星港与舰船的尺度|看懂站体跨度和入港净空，对照曙光的改造前后。
 terminal-170|白鹿径的旗舰泊位|按船型核对空间站和城塞的停靠许可。
@@ -133,6 +134,7 @@ export const repo = 'https://github.com/ly0/starwake'
 export const exhibits = [
   ['docs/operations-171/index.html','作战行动','26 场战术回放','逐波切换敌情与任务节点，查看阵容、处置顺序和回执。','operations-171','gallery-mothership'],
   ['output/星潮-作战实测.html','PvE 实测用时','26 场结算截图','按时间、舰型和人数比较每场行动的单次实测。','operations-171','harbours-172-paid'],
+  ['docs/portwalk-196.html','星港巡礼','25 种站体','拖动分隔线查看新旧造型，切换到进港驾驶视角。','quays-196','portwalk-196'],
   ['output/星潮-空间站尺度.html','星港检索','15,206 座星港','搜索站名、星系或舰型，检查航线终点的进港净空。','harbours-172','terminal-170-01-face'],
   ['output/曙光-星港实景.html','曙光星港实景','同一视角的改造对照','拖动分界线，从同一架次、同一位置比较尺度。','harbours-172','harbours-172-pair'],
   ['docs/terminal-170.html','旗舰泊位','舰船与港口','同时选定一艘船和一座港，查阅停靠条件。','terminal-170','terminal-170-04-compare'],

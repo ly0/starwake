@@ -70,28 +70,58 @@ func TestStationBaySweeps(t *testing.T) {
 	if passed != 201 || denied != 14 || minimum < stationMarginM {
 		t.Fatal(passed, denied, minimum)
 	}
-	// Look for physical geometry on all four walls, along the length of
-	// the bore, and across the aft stop. A painted ring cannot pass.
-	beams := 0
+	// The opening is a passage between quays. Require real guide shoes at
+	// the back and lateral exits at the front. Record the metal and the
+	// gaps in local coordinates so a yaw change cannot invent a new port.
+	const bearings = 192
+	levels := [...]float64{.48, 1.72, 3.38, 5.12, 6.71, 7.99, 8.04}
+	type survey [len(levels)][bearings]int
+	shapes := make(map[survey]int)
+	beams, exits := 0, 0
 	for n, z := range sites[:len(stationRadii)] {
 		body := z.solid()
 		sill := body.center.add(axis3{z: body.model.scale - stationSetbackM*.001})
-		if hit := body.cast(sill, axis3{z: -10}, .005); !hit.hit() || hit.fraction < .819 || hit.fraction > .85 {
+		if hit := body.cast(sill, axis3{z: -10}, .005); !hit.hit() || math.Abs(hit.fraction*10+.005-stationDepthM*.001) > .003 {
 			t.Fatal("missing rear structure", n, hit)
 		}
-		for _, level := range []float64{.48, 1.72, 3.38, 5.12, 6.71, 8.04} {
+		var sample survey
+		shoes, clear, solid := 0, 0, 0
+		for i, level := range levels {
 			at := sill.sub(axis3{z: level})
-			for j := 0; j < 96; j++ {
-				sn, cs := math.Sincos(math.Pi * float64(j) / 48)
-				hit := body.cast(at, axis3{4 * sn, 4 * cs, 0}, .001)
-				if !hit.hit() || hit.fraction*4 < 3.196 || hit.fraction*4 > 3.56 {
-					t.Fatal("wall", n, j, level, hit)
+			for j := 0; j < bearings; j++ {
+				sn, cs := math.Sincos(2 * math.Pi * float64(j) / bearings)
+				d := body.world(axis3{x: cs * 7, z: -sn * 7})
+				hit := body.cast(at, d, .001)
+				if hit.hit() {
+					gap := hit.fraction * 7
+					if gap < stationBoreM*.0005-.004 {
+						t.Fatal("intrusion", n, j, level, gap)
+					}
+					sample[i][j] = int(math.Round(gap * 100))
+					solid++
+					if i >= len(levels)-2 && gap < 3.56 {
+						shoes++
+					}
+				} else if !body.cast(at, d, .145).hit() {
+					// An actual tender can use this direction in either sense.
+					if body.cast(at.add(d), d.mul(-1), .145).hit() {
+						t.Fatal("one-way clearance", n, j, level)
+					}
+					clear++
 				}
 				beams++
 			}
 		}
+		if shoes < 2 || clear < bearings || solid < 4 {
+			t.Fatal("pier coverage", n, shoes, clear, solid)
+		}
+		if k, ok := shapes[sample]; ok {
+			t.Fatal("repeated local bay", k, n)
+		}
+		shapes[sample] = n
+		exits += clear
 	}
-	t.Logf("admitted %d, denied %d, %d bidirectional sweeps, %d wall beams, smallest remaining half-width %.3f m", passed, denied, samples, beams, minimum)
+	t.Logf("admitted %d, denied %d, %d bidirectional sweeps, %d wall probes, %d tender exits, %d shapes, smallest remaining half-width %.3f m", passed, denied, samples, beams, exits, len(shapes), minimum)
 }
 
 func TestStationServicePiers(t *testing.T) {

@@ -62,6 +62,11 @@ export function slipView(renderer, game, source) {
         const { code, index, site, span } = plate
         if (depot.has(code)) {
           const record = depot.get(code)
+          if(site && !site.yard && !site.gate) {
+            record.site=site
+            record.m.rotation.y=site.yaw
+            record.m.userData.postName?.(site.title)
+          }
           return waitForSurfaces && site && !site.yard ? record.m.userData.detail : record.ready
         }
         const m = site?.yard
@@ -69,7 +74,7 @@ export function slipView(renderer, game, source) {
           : site
             ? site.gate
               ? createGate(site.style)
-              : createStation(site.style)
+              : createStation(site.style, site.title)
             : wovenForms.includes(index)
               ? seamHull(index, true)
               : hull(index, true)
