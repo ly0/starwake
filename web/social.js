@@ -249,8 +249,12 @@ function contact(s, u, picker = false) {
   const id = u.id,
     near = s.entities.some((e) => e.id === id)
   const glyph = u.tag ? crest(u.tag) : icon('player', 24)
+  const affiliation = u.alliance ? '　·　[' + esc(u.alliance) + ']' : ''
+  const relation = Number.isInteger(u.allianceMark)
+    ? `　<span class="pact-grade" data-tone="${u.allianceMark}" title="联盟外交态度，交战请另查许可">联盟 ${u.allianceMark > 0 ? '+' : ''}${u.allianceMark*5}</span>`
+    : ''
   return `<div class="contactrow" data-key="${esc(id)}">
-   ${row(glyph, (u.tag ? '[' + esc(u.tag) + '] ' : '') + esc(u.name), esc(id))}
+   ${row(glyph, (u.tag ? '[' + esc(u.tag) + '] ' : '') + esc(u.name), esc(id) + affiliation + relation)}
    <span class="${u.active ? 'gain' : ''}">${u.location >= 0 ? go('map', at(u.location), { item: u.location }, 'text small') : status(u)}</span>
    ${picker ? pick('选择', { target: id, name: u.name }, 'small primary') : actions(near ? go('inspect', '档案', { target: id }, 'text small') : '', contactTools(s, id, u.name), mailTo(id, u.name))}
   </div>`

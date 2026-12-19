@@ -108,4 +108,9 @@ func TestOverviewChannels(t *testing.T) {
 	if !strings.Contains(read(t, b, "error").Text, "加入军团") {
 		t.Fatal("bypassed guild membership")
 	}
+	time.Sleep(800 * time.Millisecond)
+	send(t, b, map[string]string{"op": "coalition", "overview": sampleOverview})
+	if !strings.Contains(read(t, b, "error").Text, "正式联盟成员") {
+		t.Fatal("alliance share without membership")
+	}
 }

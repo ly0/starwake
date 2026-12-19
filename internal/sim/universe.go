@@ -36,12 +36,13 @@ type ledger struct {
 	Markets      markets                     `json:"markets"`
 }
 type clearingHouse struct {
-	opRegions map[int]map[areaID]struct{}
-	opSlots   map[operationSlot]areaID
-	opPrune   int64
-	promoted  fieldIndex
-	routes    freightIndex
-	names     map[string]string
+	nextAlliance int64
+	opRegions    map[int]map[areaID]struct{}
+	opSlots      map[operationSlot]areaID
+	opPrune      int64
+	promoted     fieldIndex
+	routes       freightIndex
+	names        map[string]string
 	sync.Mutex
 	ledger
 }
@@ -110,6 +111,9 @@ func (l *ledger) validate(known map[string]string) error {
 		return errors.New("invalid world sequence")
 	}
 	if err := l.Network.validate(known); err != nil {
+		return err
+	}
+	if err := l.Network.validateAlliances(l.Serial); err != nil {
 		return err
 	}
 	m := l.Markets
@@ -251,6 +255,8 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 		w.sectors[i].border = f
 	}
 	now := w.now()
+	w.hub.nextAlliance = 0
+	w.settleAlliances(now)
 	for id, v := range l.Wrecks {
 		if v.Lot.Expiry <= now {
 			delete(l.Wrecks, id)
@@ -312,6 +318,7 @@ func (h *clearingHouse) frozen() ledger {
 	m.Investors = maps.Clone(m.Investors)
 	h.Markets.epoch++
 	s := &l.Network
+	s.freezeAlliances()
 	s.Rosters = maps.Clone(s.Rosters)
 	s.Charters = copyMap(s.Charters)
 	s.Personal = copyMap(s.Personal)

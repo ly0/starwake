@@ -36,6 +36,10 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if scene, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "treaty-"); ok {
+		allianceChart(t, w, clock, path, ids, scene)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "officers" {
 		*clock = time.Now().Unix() - 60
 		a := slotPilot(t, w, ids[0], 0, 0)

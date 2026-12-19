@@ -154,7 +154,7 @@ const screens = {
     '军团',
     'guild',
     social,
-    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', roles: '组织管理' },
+    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', roles: '组织管理', alliance: '联盟' },
   ],
   fleet: [
     '舰队',
@@ -389,8 +389,11 @@ export function panels(s, api) {
             : {}),
       })
     if (socialPages.includes(v.page)) {
-      const origin = v.page === 'guild' ? ({ roles: 1, browse: 2 }[v.tab] || 0) : 0
-      s.socialParams = origin ? {origin,value:v.rollPage||0,slot:v.rolerank||0,item:v.presence||0} : {}
+      const origin = v.page === 'guild' ? ({ roles: 1, browse: 2, alliance: 3 }[v.tab] || 0) : 0
+      s.socialParams = origin ? {
+        origin, value: v.rollPage || 0, slot: origin === 3 ? v.council || 0 : v.rolerank || 0,
+        item: v.presence || 0,
+      } : {}
       s.request('social', { ...s.socialParams, note: s.search || '' })
     }
     if (v.page === 'inspect' && v.target) s.request('inspect', { target: v.target })
@@ -512,6 +515,7 @@ export function panels(s, api) {
       economics.includes(v?.page) ||
       packet.op === 'contact' ||
       packet.op === 'guild' ||
+      packet.op === 'alliance' ||
       packet.op === 'haul' ||
       packet.op === 'outpost' ||
       packet.op === 'claimZone'
@@ -840,7 +844,7 @@ export function panels(s, api) {
   dialog.addEventListener('submit', (ev) => {
     ev.preventDefault()
     if (!v || prompt) return
-    activeModule().submit?.(ev.target.dataset.form, context())
+    activeModule().submit?.(ev.target.dataset.form, { ...context(), submitted: ev.target })
   })
   function change(ev) {
     if (!v || prompt) return

@@ -897,6 +897,11 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	}
 	every = max(every, 1)
 	w.mu.RLock()
+	if w.frame%5 == 0 {
+		w.hub.Lock()
+		w.settleAlliances(w.now())
+		w.hub.Unlock()
+	}
 	if len(w.registry) == 0 {
 		w.mu.RUnlock()
 		return

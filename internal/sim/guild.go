@@ -7,6 +7,8 @@ import (
 )
 
 type charter struct {
+	Alliance      int64          `json:"alliance,omitempty"`
+	Petition      int64          `json:"petition,omitempty"`
 	Establishment [4]int         `json:"establishment,omitzero"`
 	Office        int            `json:"office,omitempty"`
 	ID            int64          `json:"id"`
@@ -185,6 +187,10 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 		g.note(now, id, name+" 移除成员 "+h.names[target], 0)
 	case "leave":
 		if rank == 3 {
+			if g.Alliance != 0 || g.Petition != 0 {
+				p.notice("请先退出联盟或撤回入盟申请，再解散军团")
+				return
+			}
 			if len(g.Members) > 1 || g.Bank != 0 {
 				p.notice("请移交团长，或在成员和金库均已清空后解散")
 				return
@@ -210,6 +216,7 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 			for len(g.Applications) > 0 {
 				w.revoke(g.Applications[0])
 			}
+			w.discardDiplomacy(g.ID, now)
 			delete(s.Charters, g.ID)
 		}
 		w.affiliate(g, p.ID, 0)

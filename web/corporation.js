@@ -1,5 +1,6 @@
 import { harborLabel } from './berthspec.js'
 import { enroll, staffing, rosterTools, pages } from './establishment.js'
+import { assembly, assemblyAction, assemblySubmit } from './assembly.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
 import { citadel, sizeName } from './citadel.js'
 import { $, loc, price, clock, day, bar, timer, at, skillLabel, cargo } from './ui.js'
@@ -141,6 +142,7 @@ function home(s) {
     ${section('组织档案')}${KV('已登记成员', tab('roles',num(team.total) + ' / ' + num(team.limit),'text small'))}${KV('当前在线', online + ' 人')}${KV('军团积分', num(g.points))}
     ${KV('总部', course(g.home))}${KV('集结点', course(g.rally))}${KV('中继控制', sites.length + ' 座')}
     ${admin(s) ? actions(cmd('在此星系集结', pack(s, 'rally', { value: here }), 'small', here === g.rally ? '当前集结点' : '')) : ''}
+    ${section('联盟',tab('alliance',s.social.treaty?.id ? esc(s.social.treaty.name) : g.petition ? '申请进度' : '联盟名录','text small'))}
     ${section('军团建筑', tab('premises', premises.length + ' 座 ' + icon('right', 13), 'text small'))}
     ${landing ? KV(harborLabel(landing), postDetails(landing, esc(landing.name), 'text small')) : ''}
     ${section('金库', price(g.bank))}
@@ -316,10 +318,12 @@ function zone(s) {
   )
 }
 export function corporation(s, v) {
+  if (v.tab === 'alliance') return assembly(s,v,crest)
   return { home, premises: properties, browse, frontier: zone, roles: manage }[v.tab](s, v)
 }
 
 export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
+  if (op.startsWith('pact')) return assemblyAction(op,d,{s,v,update,confirm,commit,toast})
   if (op==='rollPage') return update({query:v.query||'',rollPage:+d.index})
   if (op==='allRanks') return update({query:'',rolerank:0,presence:0,rollPage:0})
   const g = s.social.guild
@@ -334,6 +338,7 @@ export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
   if (op==='expandRanks') return risky('登记军团编制','名额从 '+num(+d.limit)+' 扩充至 '+num(+d.target)+'，不会扣除金库资金。','establishment',{price:+d.limit,value:+d.target},'登记')
   const name = s.social.lookup[d.id]?.name
   if (op === 'leaveGuild') {
+    if (rank(s) === 3 && (g.alliance || g.petition)) return toast('先退出联盟或撤回申请，再解散军团。')
     if (rank(s) === 3 && (s.social.roll.total > 1 || g.bank > 0))
       return toast('请移交团长，或先清空金库和其他成员。')
     if (rank(s) === 3 && s.social.premises?.length) return toast('请先回收军团名下的建筑。')
@@ -374,7 +379,8 @@ export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
     })
   }
 }
-export function guildSubmit(form, { s, commit, confirm, update }) {
+export function guildSubmit(form, { s, v, commit, confirm, update, toast, submitted }) {
+  if (form?.startsWith('pact')) return assemblySubmit(form,{s,v,commit,confirm,update,toast,submitted})
   if (form==='roll') {
     const data = new FormData($('#content form[data-form=roll]'))
     return update({query:data.get('call').trim(),rolerank:+data.get('rank'),presence:+data.get('presence'),rollPage:0})

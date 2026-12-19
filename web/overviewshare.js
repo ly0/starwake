@@ -12,7 +12,7 @@ import {
 } from './overviewlink.js'
 import { previousDesk, snapshotDesk, appendPlans, writeDesk } from './overviewtransfer.js'
 
-const channels = { chat: '本地', team: '舰队', union: '军团' }
+const channels = { chat: '本地', team: '舰队', union: '军团', coalition: '联盟' }
 const button = (op, glyph, label) =>
   `<button type="button" data-share-op="${op}">${icon(glyph, 15)}<span>${label}</span></button>`
 const count = (n) => n + ' 套方案'
@@ -82,7 +82,8 @@ export function overviewShare(s, { layout, label, send, toast, install }) {
   }
   const capture = () => snapshotDesk(library, layout, storage())
   const allowed = (ch) =>
-    ch === 'chat' || (ch === 'team' && s.fleet?.code) || (ch === 'union' && s.social?.guild)
+    ch === 'chat' || (ch === 'team' && s.fleet?.code) || (ch === 'union' && s.social?.guild) ||
+    (ch === 'coalition' && s.social?.guild?.alliance)
   function open(index, channel) {
     if (node.open || !s.self || !s.scene) return
     recipient = allowed(channel || s.channel) ? channel || s.channel : 'chat'

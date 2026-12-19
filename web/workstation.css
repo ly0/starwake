@@ -2378,3 +2378,87 @@
   .cert-grades small {font-size:11px}
   .member-search {gap:5px}
 }
+
+/* Alliance register, chamber and invoices inside the corporation window */
+@container workstation (max-width: 460px) {
+  #dialog[data-page='guild'] .paneTabs {gap: 0; padding: 0 4px}
+  #dialog[data-page='guild'] .paneTabs button {padding: 0 4px; letter-spacing: 0}
+}
+@media (max-width: 470px) {
+  #dialog[data-page='guild'] .paneTabs {gap: 0; padding: 0 4px}
+  #dialog[data-page='guild'] .paneTabs button {padding: 0 4px; letter-spacing: 0}
+}
+@media (max-width: 350px) {
+  #dialog[data-page='guild'] .paneTabs button {padding: 0 3px; font-size:11px}
+}
+.pact-board { --chamber: #81b7da33; font-variant-numeric:tabular-nums; font-size:13px; color:#ccdce5 }
+.pact-board .pact-head,.pact-facts,.pact-tabs,.pact-meta,.pact-ops,.pact-identity,.pact-row,.pact-pending,.pact-join,.pact-entry,.pact-standing,.pact-board .pact-find {
+  display:flex; align-items:center; flex-wrap:wrap; gap: 8px;
+}
+.pact-board .pact-head {
+  position:relative; justify-content:space-between; padding:16px; min-height:88px;
+  background:linear-gradient(105deg,#223948b0,#10213190 55%,#23475b44);
+  border:1px solid var(--chamber);
+}
+.pact-identity {flex: 1 1 196px; gap:12px; flex-wrap:nowrap; min-width: 0 }
+.pact-identity .crest {flex:none;width:38px;height:38px}
+.pact-head .crest {width:58px; height:58px}
+.pact-identity strong,.pact-identity small,.pact-copy>*,
+.pact-facts span>* {display:block; overflow-wrap:anywhere}
+.pact-identity strong,.pact-facts b,.pact-account{color:#e6f2fb; font-weight:500}
+.pact-head .pact-identity strong {font-size:19px;letter-spacing:1px}
+.pact-board small {font-size:12px;color:#9cb2c2;line-height:1.56}
+.pact-facts {gap:0}
+.pact-facts span{padding:1px 13px; border-left:1px solid var(--chamber);max-width:220px}
+.pact-facts b { margin-top:5px; font-size:14px }
+.pact-meta {padding: 8px 0; border-bottom:1px solid var(--chamber); line-height:1.6}
+.pact-meta span {flex:1 1 206px; overflow-wrap:anywhere}
+.pact-meta .btn {flex:none}
+.pact-pending {background:#483a2345; padding:9px 14px; border-left:2px solid #d5ae67; margin:8px 0}
+.pact-pending div {flex:1 1 182px;overflow-wrap:anywhere}
+.pact-pending small {display:block}
+.pact-pending b {color:#f2d3a0;font-weight:500}
+.pact-tabs {background:#0710189c;gap:3px; padding:6px 0; margin:7px 0 9px; border-bottom:1px solid var(--chamber)}
+.pact-facts b,.pact-account,.pact-meta span {font-family:inherit}
+.pact-overview {display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; margin: 10px 0}
+.pact-overview>div,.pact-register {background:#172f434a; border:1px solid var(--chamber); padding:12px 15px}
+.pact-overview>div .section-head,.pact-register .section-head{margin-top:0}
+.pact-overview .kv { gap:6px;flex-wrap:wrap;overflow-wrap:anywhere; min-height:35px }
+.pact-overview p { font-size:12px; line-height:1.6; color:#aec1d0 }
+.pact-account {font-size:21px;padding: 3px 0 6px;color:#f6d6a0}
+.pact-register { display:grid; gap:12px }
+.pact-register label {color:#a7c0d1; display:grid; gap:6px}
+#content .pact-register :is(input, textarea){width:100%;min-width:0}
+.pact-register .btn {justify-self:end}
+.pact-board .pact-find {margin:8px 0 10px}
+#content .pact-find input,#content .pact-join input {min-width:105px;flex:1 0 133px}
+.pact-row {padding:10px 6px; border-bottom:1px solid var(--chamber); min-height:57px}
+.pact-row:hover {background:#74b6e30d}
+.pact-row .pact-copy {flex: 2 0 174px; font-size:12px; line-height:1.6; min-width:0}
+.pact-copy b {font-size:13px; font-weight:500}
+.pact-copy span {color:#a6bac7}
+.pact-ops {gap:5px}
+.pact-entry {padding:11px 5px; border-bottom:1px solid var(--chamber)}
+.pact-entry span{flex: 1 1 203px; overflow-wrap:anywhere}
+.pact-entry b {color:#efd5a6;font-weight:500}
+.pact-join { padding: 10px 12px; background:#192e405c }
+.pact-grade[data-tone^="-"] {color:#f59888}
+.pact-grade[data-tone="1"],.pact-grade[data-tone="2"] {color:#8dc9f1}
+#content .pact-standing select {min-width:125px;width:auto}
+.pact-empty {margin:20px 0;color:#abbecb}
+@media(max-width:760px){
+ .pact-overview {grid-template-columns:1fr}
+ .pact-facts span {padding:1px 8px}
+ .pact-facts b {margin-top:1px;font-size:12px}
+ .pact-board .pact-head {padding:10px}
+ .pact-head .crest{width:46px;height:46px}
+ .pact-facts {gap:7px;row-gap:5px}
+ .pact-entry { gap:5px }
+ .pact-entry small { flex-basis:100% }
+ .pact-row .pact-copy{flex:1 1 165px}
+ .pact-identity {flex-basis:165px}
+ .pact-row .pact-ops {justify-content:flex-end}
+ .pact-board .pact-find { gap:4px }
+ .pact-tabs { gap:0 }
+ .pact-overview>div,.pact-register {padding:10px}
+}

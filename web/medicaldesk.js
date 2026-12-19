@@ -225,7 +225,7 @@ function lesson(s, v, b) {
  <div class="ct-stats">${stat(labels[c.primary] + ' + ' + labels[c.secondary] + ' / 2', dots(rate) + ' SP/分')}${stat('学习进度', num(Math.floor(points)) + ' / ' + num(ceiling) + ' SP')}${stat('技能书', owned ? '已注入' : (b.docked ? '本站 ' : '随舰 ') + count + ' 本', owned ? 'ct-good' : '')}</div>
  ${meter(progress)}
  ${book.stats?.keys ? note(researchEffects[i - 124]) : ''}
- ${i === 80 || book.stats?.seats ? note('每级增加 ' + num(book.stats.seats || 20) + ' 个军团名额。' + (i === 80 ? 'I 级可登记军团。' : '') + '升级后由团长在组织管理中更新编制。') : ''}
+ ${i === 80 || book.stats?.seats ? note('每级增加 ' + num(book.stats.seats || 20) + ' 个军团名额。' + (i === 80 ? 'I 级可登记军团。' : book.stats?.federation ? '团长达到 V 级可创立联盟。' : '') + '升级后由团长在组织管理中更新编制。') : ''}
  ${action}${!owned ? note('注入会消耗一本技能书。已注入的技能永久保留。') : done ? '' : note('以当前属性估算，下一个排队等级耗时 ' + remaining(Math.ceil((next * 60) / rate)) + '。实际完成时间依照增效到期时间计算。')}
  ${c.need.length ? `<div class="ct-pads"><small>先修要求</small>${preflight(s, b, c)}</div>` : ''}
  </div>`

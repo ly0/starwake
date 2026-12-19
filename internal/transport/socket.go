@@ -424,7 +424,7 @@ func (p *peer) read() {
 			s.commands.Add(1)
 		case "roster":
 			s.fleets.refresh(p, false)
-		case "chat", "broadcast", "team", "union":
+		case "chat", "broadcast", "team", "union", "coalition":
 			if now.Sub(lastChat) < 750*time.Millisecond {
 				p.problem("发送过于频繁")
 				continue
@@ -457,13 +457,16 @@ func (p *peer) read() {
 				s.fleets.publish(p, encode(event))
 				continue
 			}
-			ids, realm := s.world.Channel(a.ID, m.Op == "union")
+			ids, realm := s.world.ChatRoom(a.ID, m.Op)
 			if m.Op == "chat" && realm >= sim.SectorCount {
 				event["realm"] = realm
 			}
 			payload := encode(event)
 			if m.Op == "union" && len(ids) == 0 {
 				p.problem("请先加入军团")
+			}
+			if m.Op == "coalition" && len(ids) == 0 {
+				p.problem("仅限正式联盟成员")
 			}
 			for _, id := range ids {
 				s.send(id, payload)

@@ -195,6 +195,14 @@ nav button[data-page='skills']:before {
 #radio .tabs .grow {
   flex: 0.2;
 }
+#radio .tabs:has([data-channel="coalition"]:not([hidden])) button[data-channel] {
+  padding-inline: 3px;
+  letter-spacing: 0;
+}
+#radio .tabs:has([data-channel="coalition"]:not([hidden])) .journal-long,
+#radio .tabs [data-channel="coalition"][hidden] {
+  display: none;
+}
 #radio .tabs .square {
   flex: none;
 }

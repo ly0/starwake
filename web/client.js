@@ -260,7 +260,7 @@ let socket,
 const audio = createAudio()
 s.levels = audio.levels
 s.breakSound = (sample) => audio.cue('rupture', sample)
-const channels = { chat: [], log: [], team: [], union: [] }
+const channels = { chat: [], log: [], team: [], union: [], coalition: [] }
 const mods = [
   ['attack', '攻击', '自动接近至当前主回路射程'],
   ['mine', '采矿', '定位远处的矿带，或接近本地矿脉并持续采集'],
@@ -502,6 +502,7 @@ function renderLines(keepPlace = false) {
     chat: '发送到本地频道…',
     team: '发送到舰队频道…',
     union: '发送到军团频道…',
+    coalition: '发送到联盟频道…',
   }[ch]
   $('#say input').disabled = ch === 'log'
   $('#say button').disabled = ch === 'log'
@@ -739,7 +740,19 @@ function connect() {
         break
       case 'social': {
         const prior = s.social?.book?.marks
+        const beforeAlliance = s.social?.guild?.alliance
+        const afterAlliance = m.guild?.alliance
         data.receive(m)
+        const allianceTab = $('#radio [data-channel=coalition]')
+        allianceTab.hidden = !afterAlliance
+        if (afterAlliance !== beforeAlliance) {
+          channels.coalition.length = 0
+          allianceTab.classList.remove('unread')
+          if (s.channel === 'coalition') {
+            s.channel = 'chat'
+            renderLines()
+          }
+        }
         if (channels[s.channel]?.some((l) => l.pilot && prior?.[l.pilot] !== m.book?.marks?.[l.pilot]))
           renderLines(true)
         break
@@ -829,6 +842,7 @@ function connect() {
       case 'chat':
       case 'team':
       case 'union':
+      case 'coalition':
         if (m.type === 'chat') rememberSpeaker(m)
         line(m.type, m.name, m.text, false, undefined, m.id, m.overview)
         break
@@ -2919,6 +2933,7 @@ function processAction(ev) {
   if (d.select) return select(d.select, !!el.closest('.aux-rows'))
   if (d.channel) {
     if (d.channel === 'union' && !s.social?.guild) return panel.open('guild')
+    if (d.channel === 'coalition' && !s.social?.guild?.alliance) return panel.open('guild',{tab:'alliance'})
     if (d.channel === 'team' && !s.fleet.code) {
       panel.open('fleet')
       return

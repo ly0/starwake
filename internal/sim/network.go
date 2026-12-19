@@ -35,12 +35,14 @@ type addressBook struct {
 	Last     int64           `json:"last"`
 }
 type identity struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Active   bool   `json:"active"`
-	Location int    `json:"location"`
-	Orbit    int    `json:"orbit,omitempty"`
-	Tag      string `json:"tag,omitempty"`
+	Alliance     string `json:"alliance,omitempty"`
+	AllianceMark *int   `json:"allianceMark,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Active       bool   `json:"active"`
+	Location     int    `json:"location"`
+	Orbit        int    `json:"orbit,omitempty"`
+	Tag          string `json:"tag,omitempty"`
 }
 type banner struct {
 	Projects [3]int
@@ -48,13 +50,17 @@ type banner struct {
 	Tag      string
 }
 type society struct {
-	Rosters  map[string]int64        `json:"rosters,omitempty"`
-	Charters map[int64]*charter      `json:"charters,omitempty"`
-	Personal map[string]*addressBook `json:"personal,omitempty"`
-	Frontier map[int]*territory      `json:"frontier,omitempty"`
+	Alliances map[int64]*alliance     `json:"alliances,omitempty"`
+	Rosters   map[string]int64        `json:"rosters,omitempty"`
+	Charters  map[int64]*charter      `json:"charters,omitempty"`
+	Personal  map[string]*addressBook `json:"personal,omitempty"`
+	Frontier  map[int]*territory      `json:"frontier,omitempty"`
 }
 
 func (s *society) prepare() {
+	if s.Alliances == nil {
+		s.Alliances = make(map[int64]*alliance)
+	}
 	if s.Rosters == nil {
 		s.Rosters = make(map[string]int64)
 	}
@@ -168,6 +174,12 @@ func (w *World) identify(viewer, id string) identity {
 	g := h.Network.member(id)
 	if g != nil {
 		r.Tag = g.Tag
+		if a := h.Network.Alliances[g.Alliance]; a != nil {
+			r.Alliance = a.Tag
+		}
+		if n, ok := h.Network.stance(h.Network.member(viewer), g); ok {
+			r.AllianceMark = &n
+		}
 	}
 	// A contact can share their location by adding the viewer to their list.
 	if p := w.registry[id]; p != nil && !h.Network.muted(id, viewer) {
@@ -210,6 +222,12 @@ func (w *World) Audience(id string, guild bool) []string {
 // The speaker's realm is sampled under the same membership lock as the
 // channel audience. A delayed packet cannot enroll a speaker in a new room.
 func (w *World) Channel(id string, guild bool) ([]string, int) {
+	if guild {
+		return w.ChatRoom(id, "union")
+	}
+	return w.ChatRoom(id, "chat")
+}
+func (w *World) ChatRoom(id, room string) ([]string, int) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	p := w.registry[id]
@@ -220,7 +238,16 @@ func (w *World) Channel(id string, guild bool) ([]string, int) {
 	defer w.hub.Unlock()
 	s := &w.hub.Network
 	var ids []string
-	if guild {
+	if room == "coalition" {
+		w.settleAlliances(w.now())
+		if g := s.member(id); g != nil && g.Alliance != 0 {
+			for other := range w.registry {
+				if cg := s.member(other); cg != nil && cg.Alliance == g.Alliance && !s.muted(other, id) {
+					ids = append(ids, other)
+				}
+			}
+		}
+	} else if room == "union" {
 		if g := s.member(id); g != nil {
 			for other := range g.Members {
 				if w.registry[other] != nil && !s.muted(other, id) {
@@ -228,7 +255,7 @@ func (w *World) Channel(id string, guild bool) ([]string, int) {
 				}
 			}
 		}
-	} else {
+	} else if room == "chat" {
 		w.sectors[p.sector].eachPilot(func(u *pilot) {
 			if p.grid.connected(u.grid) && !s.muted(u.ID, id) {
 				ids = append(ids, u.ID)
@@ -355,13 +382,16 @@ func (z *sector) contact(p *pilot, c Command, now int64) {
 }
 
 func (z *sector) networkCommand(p *pilot, c Command, now int64) bool {
-	if c.Op != "contact" && c.Op != "guild" && c.Op != "claimZone" {
+	if c.Op != "contact" && c.Op != "guild" && c.Op != "claimZone" && c.Op != "alliance" {
 		return false
 	}
 	h := &z.world.hub
 	h.Lock()
 	defer h.Unlock()
+	z.world.settleAlliances(now)
 	switch c.Op {
+	case "alliance":
+		z.assembly(p, c, now)
 	case "contact":
 		z.contact(p, c, now)
 	case "guild":
@@ -377,6 +407,7 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 	h := &w.hub
 	h.Lock()
 	defer h.Unlock()
+	w.settleAlliances(now)
 	s := &h.Network
 	b := s.Personal[p.ID]
 	if b == nil {
@@ -454,10 +485,12 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 	})
 	slices.SortFunc(sites, func(a, b territory) int { return cmp.Compare(b.Until, a.Until) })
 	roll, visible := w.guildRoll(p, g, c, include)
+	diplomacy := w.treatyView(p, g, c, now)
 	start, end := spanOf(len(list), c.Value, c.Origin == directorySearch)
 	data, _ := json.Marshal(map[string]any{
 		"type": "social", "rev": p.updates.Load(), "time": now, "guild": visible, "book": b, "lookup": lookup, "directory": list[start:end],
 		"roll": roll, "count": len(list), "offset": start, "origin": c.Origin,
+		"treaty": diplomacy,
 		"people": people, "sites": sites[:min(64, len(sites))], "query": c.Note,
 		"premises": h.corporateAssets(g, p.ID, now),
 	})
