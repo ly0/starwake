@@ -1450,7 +1450,7 @@ function receiveSelf(m) {
             : '　护盾 ' + (e.shield || 0) + (e.flag === 'police' ? '　舰体受保护' : '　舰体 ' + (e.hp || 0))) +
         (active.length ? circuits.line(e) : statusLine(s) + (e.distance > m.reach ? '　射程外' : '')) +
         '<button data-act="cease">' +
-        (active.length > 1 ? '全部停火' : '停火') +
+        (active.length > 1 ? '全部停火' : !m.fire && m.sensors?.fire ? '取消攻击' : '停火') +
         '</button>'
   }
   if (!banner && s.coast && m.action === 'idle' && m.speed > 0 && s.brief?.stats?.drive) {

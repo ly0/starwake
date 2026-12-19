@@ -9,6 +9,8 @@ import { fieldworks } from './fieldworks.js'
 import { operationModel } from './sortietags.js'
 import { installation } from './sortieyard.js'
 import { operationEffects } from './operationeffects.js'
+import { engagementView } from './engageview.js'
+import { cameraTurn } from './engagement.js'
 import { shoals } from './shoals.js'
 import { tunnelLens, gasBank } from './gulf.js'
 import { postCasting } from './portcast.js'
@@ -384,6 +386,17 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const keyLight = sun(0xffdbaf, 3.72, -1, 1.34, -2.3)
   const bounce = sun(0x9edcff, 1.2, 2, 0.42, -1)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const engagement = engagementView(canvas, reduced, (mode) => {
+    if (inside || lastAction === 'cross') return false
+    reel.set(false)
+    reset()
+    if (mode === 'free') {
+      manual = localLook = true
+      wantYaw = yaw
+      wantPitch = pitch
+    }
+    return true
+  })
   let direct = flightDirector(),
     portrait = 0
   const primary = sun(0x9abfff, 0.31, -1, 0.24, 2)
@@ -725,6 +738,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
   let guideLens = null
   function drag(dx, dy) {
+    if (canvas.dataset.encounter) {
+      engagement.handOver()
+      wantYaw = yaw
+      wantPitch = pitch
+    }
     if (quarry.current() || quayLens || exitLens) {
       releaseExit()
       leaveBerth()
@@ -753,6 +771,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
   function wheel(amount) {
     if (guideLens?.lensWheel(amount)) return
+    if (amount && canvas.dataset.encounter) {
+      engagement.handOver()
+      manual = localLook = true
+      wantYaw = yaw
+      wantPitch = pitch
+    }
     releaseExit()
     leaveBerth()
     quarry.close()
@@ -2060,8 +2084,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       const name = exitLens === 1 ? 'port' : 'forward'
       if (canvas.dataset.exitLens !== name) canvas.dataset.exitLens = name
     } else if (exitLens) releaseExit()
-    if (quarryFrame || berthView || exitView) frameShoulder = 0
-    const pairView = pair || quarryFrame || berthView || exitView
+    const battleView = engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t,
+      !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
+      !levelTarget && !tracking && !s.rangeDial?.active() && !s.lightDesk?.active?.() &&
+      !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical,
+      manual || userZoom || watched || watchLane || aimed)
+    if (quarryFrame || berthView || exitView || battleView) frameShoulder = 0
+    const pairView = pair || quarryFrame || berthView || exitView || battleView
     // Compensate the continuous change of the camera basis, as we do
     // for the moving pivot. Damping applies to the transition only.
     if (
@@ -2124,7 +2153,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         ? -h * (w < 780 ? 0.168 : Math.min(0.215, 0.127 + Math.max(0, 880 - h) / 2950))
         : 0
     const pairY = pairView
-      ? pairView.oy - h * 0.5
+      ? pairView.oy - (battleView ? cy : h * 0.5)
       : watched || instrument || levelTarget
         ? 0
         : Math.min(riftClearance, s.throttle?.shift(w, h, cx, cy) || 0)
@@ -2165,6 +2194,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (head) {
       yaw = head.yaw
       pitch = head.pitch
+    } else if (battleView) {
+      sweep = null
+      const moved = cameraTurn(yaw, pitch, battleView, dt)
+      yaw = moved.yaw
+      pitch = moved.pitch
     } else if (onGlass) {
       sweep = null
       // With reduced motion, orders never force an automatic camera pan.
@@ -2217,7 +2251,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       yaw = wantYaw
       pitch = wantPitch
       range = pairView.range
-      framing = 1
+      framing = battleView ? 0 : 1
       pivot.copy(aim)
     }
     forward.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
@@ -2356,7 +2390,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       action !== 'slip'
     const works=s.scene?.rift?.objective && s.entities.find(e=>e.kind==='beacon'&&e.variant===9140+s.scene.rift.objective.plan)
     const facility =
-      freeLook || berthView || exitView
+      freeLook || berthView || exitView || battleView
         ? actors.get(works?.id || (opposite == null ? portId : gateKey(id, opposite)))?.obj
         : null
     const swing = boom.frame(cam, pivot, facility, watchingShip ? watched.scale.x : length, dt, instant)
@@ -2674,6 +2708,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   return {
     draw,
     vista: (state, s, t) => exterior(state, s.catalog, w, h, t, !s.saver && !reduced.matches),
+    engagement,
     reel,
     focus,
     requestWorld,

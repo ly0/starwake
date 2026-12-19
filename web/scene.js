@@ -79,6 +79,7 @@ export function startScene(s, select, move, tacticalSpace) {
     r = seeded(565),
     dust = Array.from({ length: 380 }, () => [r(), r(), r()])
   s.tactical = !gl
+  s.engagement = gl?.engagement
   const dial = (s.rangeDial = rangeDesk(s, gl))
   function resize() {
     w = innerWidth
@@ -937,6 +938,19 @@ export function startScene(s, select, move, tacticalSpace) {
       readout.hide()
       return
     }
+    // A repair ship or an ally can cross a node while we watch it. Give the
+    // HUD subject a place in the label solver without upgrading its lock or
+    // bypassing the pilot's overview filter.
+    const field = !s.tactical && !s.minimal && s.scene?.rift?.objective
+    if (field) {
+      const subject = s.engagement?.subject()
+      const survey = canvas.dataset.encounter === 'field'
+      if (subject || survey) for (const p of points) {
+        if (subject === p.e.id || (survey && field.marks?.some(m => m.id === p.e.id))) {
+          p.engaged = p.label = true
+        }
+      }
+    }
     // Keep a port or gate address stable when passing traffic crosses
     // its bearing. Explicit selections and live targets still win.
     points.sort(
@@ -1006,7 +1020,7 @@ export function startScene(s, select, move, tacticalSpace) {
       ) {
         // Let the foreground lock own the symbol, while the station or
         // gate retains a displaced, clickable address where there is room.
-        if (e.kind === 'station' || e.kind === 'gate' || e.kind === 'landmark')
+        if (p.engaged || e.kind === 'station' || e.kind === 'gate' || e.kind === 'landmark')
           p.covered = taken.some((q) => Math.abs(x - q.x) < 29 && Math.abs(y - q.y) < 29)
         else p.show = false
       }

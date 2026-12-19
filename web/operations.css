@@ -198,7 +198,7 @@
   content:""; position:absolute; inset:auto 0 0; height:2px;
   background:linear-gradient(to right,#8edfff var(--op-scan),#5890aa36 var(--op-scan));
 }
-#incident .op-hud {width:min(372px,calc(100vw - 18px));max-width:100%;font-size:12px;background:linear-gradient(106deg,#131e2bee,#04101cf2);border:1px solid #91bfdf4d;border-top:1px solid #72cfecbe;box-shadow:0 3px 22px #01091155;font-variant-numeric:tabular-nums}
+#incident .op-hud {width:min(438px,calc(100vw - 18px));max-width:100%;font-size:12px;background:linear-gradient(106deg,#131e2bee,#04101cf2);border:1px solid #91bfdf4d;border-top:1px solid #72cfecbe;box-shadow:0 3px 22px #01091155;font-variant-numeric:tabular-nums}
 #incident .op-hud.op-danger {border-top-color:#fd8c65}
 #incident .op-hud .op-act {width:auto;min-width:0;display:flex;gap:5px;padding:5px 9px;font-size:12px;background:#0b1c2b91;border:1px solid #94bed338;color:#c9e5f3;line-height:1.25;justify-content:center}
 #incident .op-hud .op-hud-title {justify-content:flex-start;width:100%;padding:6px 10px;gap:7px;border:none;color:#a8ddf2;background:linear-gradient(90deg,#21546c55,transparent)}
@@ -231,7 +231,7 @@
 #incident .op-quick .op-match {font-size:11px;margin:0 3px}
 #incident .op-quick button.op-wave {padding-inline:6px}
 @media (min-width:900px) and (max-width:1100px) {
-  #incident .op-hud {width:clamp(254px,calc(100vw - 662px),365px)}
+  #incident .op-hud {width:clamp(254px,calc(100vw - 662px),438px)}
 }
 @media (max-height:655px) {
   #incident .op-hud .op-eta {display:none}
@@ -240,7 +240,6 @@
 }
 @media (max-width:400px),(min-width:900px) and (max-width:996px) {
   #incident .op-hud .op-act {font-size:11px;padding:5px}
-  #incident .op-pins button small {display:none}
   #incident .op-hud .op-hud-title {padding-inline:7px}
   #incident .op-hud-title span {display:none}
 }
@@ -497,3 +496,130 @@
  .or-flex .btn,.or-act .btn {font-size:12px;padding-inline:6px}
 }
 
+
+/* Aim and act on the same contact. Changing camera never dispatches an order. */
+#incident .op-action-bar {
+  display:flex;
+  align-items:stretch;
+  min-width:0;
+  background:linear-gradient(96deg,#20496161,#0c1c2a63 68%);
+}
+#incident .op-action-bar .op-hud-title {
+  flex:1;
+  overflow:hidden;
+  gap:5px;
+  padding:5px 8px;
+}
+.op-action-bar .op-hud-title :is(svg,time,span) {flex:none}
+#incident .op-camera {
+  display:flex;
+  padding:3px 4px 3px 0;
+  align-items:stretch;
+  gap:1px;
+}
+#incident .op-camera button {
+  width:auto;
+  justify-content:center;
+  background:transparent;
+  border:0;
+  padding:3px 6px;
+  font-size:11px;
+  color:#98b3c8;
+}
+#incident .op-camera button[aria-pressed=true] {
+  background:#71d8ef21;
+  box-shadow:inset 0 -1px #86e6f3;
+  color:#adeef6;
+}
+#incident .op-camera button:is(:hover,:focus-visible) {background:#336079;color:white}
+#incident .op-hud .op-pins {gap:3px;container:contacts / inline-size}
+#incident .op-pins button:not(.op-cycle) {
+  position:relative;
+  border-color:#7ba6bb38;
+  padding:6px 1px 7px;
+  line-height:1.15;
+  font-size:11px;
+  gap:4px;
+}
+#incident .op-pins button[aria-pressed=true] {
+  border-color:currentColor;
+  background:linear-gradient(125deg,#263e50,#1b2c3a);
+}
+#incident .op-pins button.in-channel::before {
+  content:"";
+  position:absolute;
+  inset:0 auto auto 0;
+  border:3px solid transparent;
+  border-top-color:#bff8ff;
+  border-left-color:#bff8ff;
+}
+#incident .op-pins button b {
+  font-weight:500;
+  margin-left:2px;
+  font-size:10px;
+}
+#incident .op-pins .op-durability {
+  position:absolute;
+  inset:auto 2px 1px;
+  display:block;
+  height:2px;
+  background:#020d19;
+}
+#incident .op-durability i {
+  display:block;
+  height:100%;
+  background:currentColor;
+  opacity:.68;
+}
+#incident .op-hud .op-pins .op-cycle {
+  padding:0;
+  flex:0 0 25px;
+  align-self:stretch;
+  background:#13283a;
+  border-color:#759cb13b;
+  color:#acd5eb;
+}
+#incident .op-cycle.op-next svg {transform:rotate(180deg)}
+#incident .op-quick .op-slot {
+  font-size:10px;
+  min-width:23px;
+  text-align:center;
+  color:#87cbda;
+}
+#incident .op-quick .op-who small {flex:none}
+#incident .op-hud .op-quick .op-act {min-height:28px}
+@container contacts (width < 410px) {
+  #incident .op-pins:has(.op-cycle) button:not(.op-cycle) {
+    flex-direction:column;
+    gap:2px;
+    padding:4px 0 6px;
+  }
+}
+@container contacts (width < 354px) {
+  #incident .op-pins button:not(.op-cycle) {
+    flex-direction:column;
+    gap:2px;
+    padding:4px 0 6px;
+  }
+}
+@media (max-width:430px), (min-width:900px) and (max-width:1045px) {
+  #incident .op-hud .op-action-bar .op-hud-title span {display:none}
+  #incident .op-action-bar .op-hud-title {padding:6px;gap:4px}
+  #incident .op-camera button {padding-inline:5px}
+}
+@media (max-width:350px), (min-width:900px) and (max-width:985px) {
+  #incident .op-action-bar .op-hud-title svg {display:none}
+  #incident .op-camera button {padding-inline:4px}
+  #incident .op-hud .op-pins .op-cycle {flex-basis:19px}
+  #incident .op-hud .op-quick:has(.op-slot) .op-who {min-width:57px}
+  #incident .op-hud .op-quick:has(.op-slot) .op-who small {display:none}
+  #incident .op-hud .op-pins button small {font-size:9px}
+}
+@media (max-height:535px) {
+  #incident .op-hud .op-goal, #incident .op-hud .op-eta {display:none}
+  #incident .op-hud .op-pins {padding-block-start:3px}
+  #incident .op-hud .op-pins button:not(.op-cycle) {padding-block:4px 6px}
+  @container contacts (width < 410px) {
+    #incident .op-hud .op-pins button small {display:none}
+  }
+}

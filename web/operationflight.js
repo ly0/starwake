@@ -36,6 +36,18 @@ export function sceneMarks(s, field) {
     return e ? [{...m,e}] : []
   }).sort((a,b)=>!!b.act-!!a.act || (roleRank[a.role]||99)-(roleRank[b.role]||99) || a.id.localeCompare(b.id))
 }
+// The card, brackets and camera must agree on a subject. Reading the list
+// never selects a contact and never issues an order.
+export function priorityMark(s, rows) {
+  return rows.find(m=>m.id===s.selected)
+    || rows.find(m=>m.id===s.self?.fire)
+    || rows.find(m=>m.id===s.self?.sensors?.fire)
+    || rows.find(m=>m.role==='node'&&m.act==='attack')
+    || rows.find(m=>['runner','sapper','drain','wanted','charger'].includes(m.role))
+    || rows.find(m=>['crate','ore','drive','cargo'].includes(m.role)||m.role==='bank'&&m.step>=20||m.role==='relay'&&m.act)
+    || rows.find(m=>!isService(m))
+    || rows[0]
+}
 const contact = (s,id) => s.self?.sensors?.tracks?.find(u=>u.id===id)
 const lockState = t => !t ? 'none' : (t.left||t.waiting) ? 'acquiring' : 'ready'
 export function missionLock(s,id) {
@@ -58,6 +70,10 @@ export function orderInSpace(d,ctx) {
   if (!q || q.id!==Number(d.opId)) return toast('现场已更新', false)
   const op=d.opAction
   const m=q.marks?.find(a=>a.id===d.opTarget)
+  if (op==='camera') {
+    if (!s.tactical && !q.outcome) s.engagement?.choose(s,d.opCamera)
+    return refresh()
+  }
   if (op==='desk') return ctx.open('tasks',{tab:'operations',opPlan:q.plan,opFamily:q.family,opReading:true})
   if (op==='return') {ctx.close?.();return act(s.catalog?.hulls?.[s.self.class]?.capital===2?'returnXL':'dock')}
   if (op==='mark') {
@@ -109,9 +125,9 @@ function shortTime(t) {
   const seconds=Math.max(0,Math.ceil(t))
   return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
 }
-export function fieldButton(q,m,op,label,cls='',why='',lane=0) {
+export function fieldButton(q,m,op,label,cls='',why='',lane=0,attrs='') {
   const key=op+'-'+(m?.id||q.id)+'-'+lane
-  return `<button type="button" class="op-act ${cls}" data-do="ct" data-cmd="fieldAction" data-key="${esc(key)}" data-op-action="${op}" data-op-id="${q.id}" data-op-target="${esc(m?.id||'')}" ${lane?`data-op-lane="${lane}" data-op-pulse="${m.pulse}"`:''} ${why?`disabled title="${esc(why)}"`:''}>${label}</button>`
+  return `<button type="button" class="op-act ${cls}" data-do="ct" data-cmd="fieldAction" ${attrs} data-key="${esc(key)}" data-op-action="${op}" data-op-id="${q.id}" data-op-target="${esc(m?.id||'')}" ${lane?`data-op-lane="${lane}" data-op-pulse="${m.pulse}"`:''} ${why?`disabled title="${esc(why)}"`:''}>${label}</button>`
 }
 
 const bands = ['','短波','中波','长波']
@@ -131,7 +147,8 @@ export function taskTools(s,q,m,small=false) {
   if (m.role==='cargo' && m.step) return btn('inspect','查验中 '+(m.step/5).toFixed(1)+'s','','保持锁定与 10 km 距离')
   if (m.role==='ore') return btn('mine',s.self.target===m.id&&s.self.action==='mine'?'采集中':'开始采矿','op-sky')+(!small?movement+acquiring:'')
   if (!isService(m)) {
-    const order=m.act?btn('attack',firing?'停火':'攻击',firing?'':'op-attack'):btn('attack','防护中','','先解除保护')
+    const action=s.self?.fire===m.id?'停火':firing?'取消攻击':'攻击'
+    const order=m.act?btn('attack',action,firing?'':'op-attack'):btn('attack','防护中','','先解除保护')
     return order+acquiring+btn('orbit','环绕')+(small?'':movement)
   }
   if (!m.act) return btn('select','已破解','','本轮已接通')
@@ -184,11 +201,56 @@ export function progressText(q) {
   if (q.total===q.waves && !['relay','mother','bastion','mine','hack'].includes(q.rule)) return '第 '+q.wave+'/'+q.waves+' 波'
   return q.count+' / '+q.total
 }
-function markButton(s,q,m,chosen) {
-  const hp=m.e.maxHp?Math.round(m.e.hp*100/m.e.maxHp):null
-  const text=m.role==='bank'?(m.step||0)+'%':m.role==='cargo'&&m.step?(m.step/5).toFixed(1)+'s':
-      m.role==='drive'?'#'+m.step:m.role==='relay'?(m.step||0)+'/3':hp!=null?hp+'%':m.units?m.units+' m³':''
-  return fieldButton(q,m,'select',`<span>${impactRole(m.role)}</span><small>${text||dist(m.e.distance)}</small>`,(chosen?'is-active ':'')+(isService(m)?'op-safe':'op-hostile'))
+const lensModes = [
+  ['duel','交战','跟随当前行动目标，保留本舰在画面中'],
+  ['field','全场','从本舰上方查看全部行动目标'],
+  ['free','自由','关闭自动取景，拖动旋转，滚轮缩放'],
+]
+function fieldCameras(s,q) {
+  if (s.tactical || !s.engagement) return ''
+  const mode=s.engagement.current(s)
+  return '<div role="group" aria-label="战场取景" class="op-camera">'+lensModes.map(([key,text,hint])=>
+    '<button type="button" data-op-action="camera" data-op-camera="'+key+'" data-op-id="'+q.id+
+    '" aria-pressed="'+(key===mode)+'" title="'+hint+'">'+text+'</button>').join('')+'</div>'
+}
+
+function markButton(s,q,m,chosen,rows) {
+  const e=m.e
+  const hp=e.maxHp?Math.round(e.hp*100/e.maxHp):null
+  const work=m.role==='bank'?(m.step||0)+'%':m.role==='cargo'&&m.step?(m.step/5).toFixed(1)+'s':
+    m.role==='drive'?'#'+m.step:m.role==='relay'?(m.step||0)+'/3':m.units?m.units+' m³':''
+  const peers=rows.filter(t=>t.role===m.role)
+  const number=e.name.match(/ ([0-9]+)$/)?.[1]
+  const suffix=number || (peers.length>1?String(peers.indexOf(m)+1):'')
+  const role=impactRole(m.role)
+  const track=contact(s,m.id)
+  const intent=s.self?.fire===m.id?'射击中':track?track.waiting?'等待锁距':track.left?'锁定中':'已锁定':''
+  const who=[e.name,role,dist(e.distance),work,e.shield!=null?'护盾 '+e.shield:'',hp!=null?'耐久 '+hp+'%':'',intent].filter(Boolean).join(' · ')
+  const state=(chosen?'is-active ':'')+(isService(m)?'op-safe':'op-hostile')+(track?' in-channel':'')
+  const detail='<span>'+role+(suffix?'<b>'+suffix+'</b>':'')+'</span><small>'+esc(work||dist(e.distance))+'</small>'
+  const health=hp!=null?'<i class="op-durability"><i style="width:'+Math.max(0,Math.min(hp,100))+'%"></i></i>':''
+  return fieldButton(q,m,'select',detail+health,state,'',0,
+    'title="'+esc(who)+'" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
+}
+
+export function contactPage(rows, chosen) {
+  if (!rows.length) return null
+  const at=Math.max(0,rows.indexOf(chosen))
+  const first=Math.min(Math.floor(at/4)*4, Math.max(0,rows.length-4))
+  return {at, items:rows.slice(first,first+4), prev:rows[(at+rows.length-1)%rows.length], next:rows[(at+1)%rows.length]}
+}
+
+function markStrip(s,q,rows,chosen) {
+  const page=contactPage(rows,chosen)
+  if (!page) return ''
+  const cycle=(mark,forward)=>{
+    if (rows.length<=4) return ''
+    const title=(forward?'下一个':'上一个')+'行动目标 · '+mark.e.name+' · 仅选择'
+    return fieldButton(q,mark,'select',icon('left',14),'op-cycle'+(forward?' op-next':''),'',0,
+      'title="'+esc(title)+'" aria-label="'+esc(title)+'"')
+  }
+  const buttons=page.items.map(m=>markButton(s,q,m,m===chosen,rows)).join('')
+  return '<div class="op-pins" role="group" aria-label="行动目标">'+cycle(page.prev,false)+buttons+cycle(page.next,true)+'</div>'
 }
 function nearbyWreck(s) {
   let best
@@ -258,22 +320,19 @@ export function fieldConsole(s,r,hazard) {
   const head=fieldButton(q,null,'desk',`${icon('battle',15)}<strong>${esc(r.name)}</strong><span>${esc(q.phase)}</span><time>${shortTime(age)}</time>`,'op-hud-title')
   if (q.outcome) return `<div class="echo-bridge op-hud complete" data-key="op-${q.id}">${head}
     <div class="op-done"><span>${esc(q.outcome)}</span>${salvageButton(s,q)}${fieldButton(q,null,'return','返港','op-sky')}</div>${debrief(s,q)}</div>`
-  const threats=rows.filter(v=>!isService(v))
-  const objectives=rows.filter(m=>isService(m))
-  const urgent=threats.find(m=>['runner','sapper','drain','wanted','charger'].includes(m.role))
-  const service=objectives.find(m=>['crate','ore','drive','cargo'].includes(m.role)||m.role==='bank'&&m.step>=20||m.role==='relay'&&m.act)
-  const chosen=rows.find(m=>m.id===s.selected)||urgent||service||threats[0]||objectives[0]
-  const choices=[...new Set([chosen,objectives.find(m=>m.role==='ally'),service,urgent,...threats,...objectives].filter(Boolean))].slice(0,4)
+  const chosen=priorityMark(s,rows)
+  const targets=markStrip(s,q,rows,chosen)
+  const count=rows.length>4?'<span class="op-slot">'+(rows.indexOf(chosen)+1)+'/'+rows.length+'</span>':''
   const counter=q.next?(q.wave?'增援 ':'首批 ')+(q.next/5).toFixed(1)+'s':r.remaining?'敌舰 '+r.remaining:''
   const hint=q.contact&&q.keyed?`连接舰固定 ${q.contact} s`:counter
   const actions=chosen?taskTools(s,q,chosen,true):''
   const status=s.operationStatus?.id===q.id?s.operationStatus:null
   const earned=status?.pending||'贡献 '+num(personal?.points||0)
   return `<div class="echo-bridge op-hud ${isAtRisk?'op-danger':''}" data-key="op-${q.id}">
-    ${head}<i class="op-meter"><i style="width:${progressFraction(q)}%"></i></i>
+    <div class="op-action-bar">${head}${fieldCameras(s,q)}</div><i class="op-meter"><i style="width:${progressFraction(q)}%"></i></i>
     <div class="op-goal"><span>${esc(q.instruction)}</span><b>${progressText(q)}</b></div>
-    ${choices.length?`<div class="op-pins">${choices.map(m=>markButton(s,q,m,m===chosen)).join('')}</div>`:''}
-    ${chosen?`<div class="op-quick">${fieldButton(q,chosen,'select',`<span>${esc(chosen.e.name.split(' · ').at(-1))}</span><small>${dist(chosen.e.distance)}</small>`,'op-who')}${actions}</div>`:''}
+    ${targets}
+    ${chosen?`<div class="op-quick">${count}${fieldButton(q,chosen,'select',`<span>${esc(chosen.e.name.split(' · ').at(-1))}</span><small>${dist(chosen.e.distance)}</small>`,'op-who')}${actions}</div>`:''}
     <div class="op-eta"><span>${esc(hint)}${hint?'　':''}${esc(earned)}</span><span>Shift + Y · 行动详情</span></div>${hazard}
   </div>`
 }
