@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.189.0",
+  "version": "0.190.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -177,7 +177,8 @@
     "test:dock-entry": "go test -count=1 -run '^Test(DockEntry|CitadelIdenticalInsideDrop|CitadelInboundOrders)' ./internal/sim && node tests/portarrival.mjs && node tests/berthclock.mjs && node tests/dockentry.mjs && node tests/dockentry.mjs --small --titan && node tests/dockentry.mjs --pod && node tests/dockentry.mjs --still && node tests/dockentry.mjs --off",
     "test:vitals": "node tests/health.mjs && node tests/reservelayout.mjs && node tests/reservelayout.mjs --heavy && node tests/vitalflight.mjs && node tests/vitalflight.mjs --reduced",
     "test:damage": "npm run test:vitals && go test -count=1 -run '^TestTetherWork' ./internal/sim && node tests/damagefeed.mjs && node tools/ship/sections.mjs --check && node tests/socketproof.mjs && node tests/citadeldepth.mjs && node tests/damageaudio.mjs && node tests/damageui.mjs && node tests/shiprepairs.mjs && node tests/damagefocus.mjs && node tests/breach.mjs",
-    "test:gunnery": "go test -count=1 -run '^Test(Plating|CombatReport|Ordnance|PublicHull|PackedOwnerParity|SlotPreviewParity)' ./internal/sim && node tests/salvos.mjs && node tests/socketproof.mjs && node tests/gunnery.mjs && node tests/firelight.mjs && node tests/firelight.mjs --calm && node tests/firelight.mjs --saver && node tests/resonancesound.mjs",
+    "test:hitstrip": "node tests/hitstrip.mjs && node tests/hitstrip.mjs --compact",
+    "test:gunnery": "npm run test:hitstrip && go test -count=1 -run '^Test(Plating|CombatReport|Ordnance|PublicHull|PackedOwnerParity|SlotPreviewParity)' ./internal/sim && node tests/salvos.mjs && node tests/socketproof.mjs && node tests/gunnery.mjs && node tests/firelight.mjs && node tests/firelight.mjs --calm && node tests/firelight.mjs --saver && node tests/resonancesound.mjs",
     "test:spectrum": "node tests/wavecatalog.mjs && go test -count=1 -run '^TestSignal' ./internal/sim && node tests/spectrum.mjs",
     "test:compression": "go test -count=1 -run '^Test(Foundry|PracticeFoundry|Compression)' ./internal/sim ./internal/transport && python3 -B tools/territory/pressrange.py --check && node tests/heatwings.mjs --industry && node tests/showroom.mjs --industry && node tests/pressfleet.mjs && node tests/siegeflight.mjs --industry && node tests/furnace.mjs --hangar && node tests/furnace.mjs --optics && node tests/furnace.mjs --code=CI-53 --optics --feed=rare && node tests/furnace.mjs --miner --feed=ice && node tests/furnace.mjs --code=IT-31 --small --feed=moon && node tests/furnace.mjs --miner --small --code=IT-72",
     "test:triage": "go test -count=1 -run '^Test(Clinic|Practice|Watch|Support)' ./internal/sim ./internal/transport && node tests/aidlog.mjs && node tests/aidframe.mjs && node tests/aidformation.mjs && node tests/heatwings.mjs --triage && node tests/showroom.mjs --triage && node tests/aidwatch.mjs && node tests/aidwatch.mjs --small && node tests/aidwatch.mjs --triage && node tests/aidwatch.mjs --small --triage && node tests/clinic.mjs --fleet && node tests/clinic.mjs --small && node tests/clinic.mjs --timed && node tests/clinic.mjs --small --timed && node tests/clinic.mjs --timeout && node tests/siegeflight.mjs --triage",

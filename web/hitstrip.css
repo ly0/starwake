@@ -1,0 +1,251 @@
+/* A read-only overlay. The separate editor owns all pointer gestures. */
+#hit-strip,
+#hit-editor {
+  position: fixed;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  border: 0;
+  color: #e6f3fa;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000b;
+  text-align: left;
+}
+#hit-strip {
+  pointer-events: none;
+  z-index: 5;
+  user-select: none;
+}
+#hit-strip *,
+#hit-editor [aria-hidden='true'] {
+  pointer-events: none;
+}
+#hit-strip[hidden],
+body.cinema #hit-strip {
+  display: none !important;
+}
+.hit-row {
+  --strike: #88e3f6;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(32px, auto) 10px minmax(55px, 1fr) 27px minmax(49px, auto);
+  position: relative;
+  height: 26px;
+  margin-top: 1px;
+  gap: 5px;
+  padding: 0 12px 0 8px;
+  line-height: 1;
+  background: linear-gradient(
+    94deg,
+    color-mix(in srgb, var(--strike) 12%, #07121ee0),
+    #07131fcf 30%,
+    #09131fcf 90%,
+    #0714224a
+  );
+  border-left: 2px solid var(--strike);
+}
+.hit-row[data-flow='into'] {
+  --strike: #ffa18b;
+}
+.hit-row[data-flow='aid'] {
+  --strike: #71e9c1;
+}
+.hit-row[data-flow='denied'] {
+  --strike: #d2c5a2;
+}
+.hit-row bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #eff8fc;
+}
+.hit-row bdi:first-child {
+  max-width: 85px;
+  color: var(--strike);
+  font-size: 11px;
+  text-align: center;
+}
+.hit-row > i {
+  font: 500 19px/1 sans-serif;
+  text-align: center;
+  color: var(--strike);
+  transform: translateY(-1px);
+}
+.hit-row strong {
+  font:
+    600 14px/1 var(--digits),
+    monospace;
+  color: var(--strike);
+  text-align: right;
+}
+.hit-row[data-flow='denied'] strong {
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+}
+.hit-row small {
+  font-size: 11px;
+  color: var(--plate-silver);
+  text-align: right;
+}
+.hit-row[data-part='0'] small {
+  color: var(--guard-blue);
+}
+.hit-row[data-part='2'] small {
+  color: var(--frame-copper);
+}
+.hit-row > span {
+  position: absolute;
+  bottom: 2px;
+  right: 12px;
+  display: flex;
+  width: 44px;
+  height: 2px;
+  gap: 1px;
+}
+.hit-row > span i {
+  min-width: 1px;
+  background: var(--guard-blue);
+}
+.hit-row > span i[data-part='1'] {
+  background: var(--plate-silver);
+}
+.hit-row > span i[data-part='2'] {
+  background: var(--frame-copper);
+}
+#hit-strip .hit-row:first-child:not(:last-child) {
+  opacity: 0.79;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hit-strip .hit-row {
+    animation: strip-in 0.28s ease-out;
+  }
+  @keyframes strip-in {
+    from {
+      transform: translateX(5px);
+      box-shadow: inset 52px 0 32px -35px var(--strike);
+    }
+  }
+}
+#hit-editor {
+  inset: auto;
+  position: fixed;
+  max-width: none;
+  max-height: none;
+  user-select: none;
+  touch-action: none;
+  background: #0a1825ed;
+  outline: 1px solid #5897ac;
+  box-shadow: 0 7px 25px #0006;
+  cursor: grab;
+}
+#hit-editor:active {
+  cursor: grabbing;
+}
+#hit-editor::backdrop {
+  background: #010a111a;
+}
+#hit-editor header,
+#hit-editor footer {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: #c9f5ff;
+}
+#hit-editor header {
+  background: linear-gradient(90deg, #214659, #0c1b2a);
+  border-top: 1px solid #9fe5fb;
+}
+#hit-editor header b {
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+#hit-editor header span {
+  margin-left: auto;
+  color: #b2c9dd;
+}
+#hit-editor section {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  height: 81px;
+  background: #06121e62;
+  outline: 1px dashed #8addef52;
+  outline-offset: -1px;
+}
+#hit-editor section p {
+  margin: auto;
+  font-size: 12px;
+  color: #c4d6e9;
+  text-align: center;
+}
+#hit-editor footer {
+  height: 39px;
+  gap: 4px;
+  padding: 0 6px;
+}
+#hit-editor button {
+  display: block;
+  height: 27px;
+  background: #162a3c;
+  border: 1px solid #55768b66;
+  color: #cfdae3;
+  font: inherit;
+  padding-inline: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#hit-editor button[aria-pressed='true'] {
+  background: #1a4453;
+  color: #baeffe;
+  border-color: #60b1cb;
+}
+#hit-editor button[data-cancel] {
+  margin-left: auto;
+}
+#hit-editor button[data-save] {
+  background: #166470;
+  color: white;
+}
+#hit-editor button:is(:hover, :focus-visible) {
+  color: white;
+  border-color: #9fe5fb;
+  background: #235366;
+}
+#hit-editor button:disabled {
+  color: #8295a2;
+  background: #172535;
+  border-color: transparent;
+  cursor: default;
+}
+@container war (max-width:410px) {
+  #battle .war-top {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  #battle .war-top b {
+    gap: 4px;
+    white-space: nowrap;
+  }
+  #battle .war-live {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@container war (max-width:350px) {
+  #battle .war-top .war-live {
+    display: none;
+  }
+  #battle .war-top button {
+    width: 26px;
+  }
+  #battle .war-top button[data-war='records'] {
+    padding-inline: 5px;
+  }
+}

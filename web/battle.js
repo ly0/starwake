@@ -1,5 +1,6 @@
 import { icon, escapeHTML as esc, dist, num } from './icons.js'
 import { stars } from './galaxy.js'
+import { combatStrip } from './hitstrip.js'
 import { volleys } from './volley.js'
 import { condition, layerNames, layerSummary, layerTitle, reserve } from './plating.js'
 import {
@@ -39,7 +40,7 @@ function template() {
   return `<header class="war-top">
     <b>${icon('battle', 18)}战斗记录</b>
     <span class="war-live"></span>
-    <div><button type="button" data-war="records" title="查看舰船与太空舱的战损报告">战损报告</button>${button('freeze', '暂停滚动', 'pause')}${button('mini', '精简显示', 'minus')}${button('close', '关闭战斗记录 [Esc]', 'close')}</div>
+    <div><button type="button" data-war="records" title="查看舰船与太空舱的战损报告">战损报告</button>${button('feed', '调整伤害提示位置', 'tune')}${button('freeze', '暂停滚动', 'pause')}${button('mini', '精简显示', 'minus')}${button('close', '关闭战斗记录 [Esc]', 'close')}</div>
   </header>
   <div class="war-select">
     <select aria-label="选择交战时间"></select>
@@ -139,6 +140,7 @@ export function battleDesk(s) {
     emitters:s.catalog?.emitters, lenses:s.catalog?.lenses, articles:s.products?.articles,
   })
   const open = document.getElementById('battle-open')
+  const strip = s.combatStrip = combatStrip(s)
   const root = document.createElement('section')
   root.id = 'battle'
   root.setAttribute('aria-label', '战斗记录')
@@ -170,6 +172,7 @@ export function battleDesk(s) {
   function bind(id) {
     if (id === pilot) return
     s.incoming?.clear()
+    strip.bind(id)
     close()
     save()
     pilot = id
@@ -241,6 +244,7 @@ export function battleDesk(s) {
     const outgoing = []
     const fresh = data.rows.slice(-count)
     s.incoming?.receive(fresh)
+    strip.receive(fresh)
     for (const r of fresh) {
       if (
         r.way !== 1 ||
@@ -409,6 +413,18 @@ export function battleDesk(s) {
     ctl('mini').setAttribute('aria-label', label)
     reposition()
   }
+  function configureHits() {
+    const resume = () => {
+      root.style.visibility = ''
+      if (!root.hidden) ctl('feed').focus({ preventScroll: true })
+    }
+    if (strip.start(resume)) root.style.visibility = 'hidden'
+  }
+  open.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault()
+    ev.stopPropagation()
+    configureHits()
+  })
   open.addEventListener('click', toggle)
   selector.addEventListener('change', () => {
     episode = selector.value
@@ -439,6 +455,8 @@ export function battleDesk(s) {
       return
     }
     switch (d.war) {
+      case 'feed':
+        return configureHits()
       case 'records':
         close()
         return s.reports?.open()
@@ -464,6 +482,7 @@ export function battleDesk(s) {
         return ctl('clear').focus()
       case 'erase':
         data = blank()
+        strip.clear()
         save()
         reset()
         return render()

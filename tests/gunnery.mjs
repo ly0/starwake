@@ -33,6 +33,14 @@ async function test(pilot, errors) {
       a.wait((i) => document.querySelector('#rows [data-select="' + i + '"]'), other),
       b.wait((i) => document.querySelector('#rows [data-select="' + i + '"]'), leader),
     ])
+    // Show the incoming strip for the receiver only. Observe both screens
+    // before either player opens the log.
+    for (const user of [a, b]) {
+      await user.p.locator('#battle-open').click({ button: 'right' })
+      await user.p.keyboard.press('ArrowRight')
+      if (user === b) await user.click('#hit-editor [data-incoming]')
+      await user.click('#hit-editor [data-save]')
+    }
     await a.p.locator(lock(other)).first().click()
     await a.p.keyboard.press('l')
     await a.wait(() => document.querySelector('#locks [data-acquiring]'))
@@ -59,6 +67,16 @@ async function test(pilot, errors) {
     assert.equal(received.shot.peer, leader)
     assert.equal(sent.shot.fire.emitter, 0)
     assert.equal(sent.shot.way, 1)
+    const rowA = a.p.locator('#hit-strip [data-flow=out]').last()
+    const rowB = b.p.locator('#hit-strip [data-flow=into]').last()
+    assert.equal(await rowA.locator('bdi').first().textContent(), 'F1')
+    assert.equal(await rowB.locator('bdi').first().textContent(), '来袭')
+    assert.doesNotMatch(await rowB.textContent(), /F1/)
+    assert.equal(await rowA.locator('strong').textContent(), await rowB.locator('strong').textContent())
+    assert.equal(
+      await rowB.locator('strong').textContent(),
+      '−' + sent.shot.hp.reduce((n, h) => n + h, 0),
+    )
     await b.p.locator('#battle-open').click()
     await b.p
       .locator(panel + ' .war-into[data-hit]')
@@ -100,7 +118,11 @@ async function test(pilot, errors) {
     const pending = await capture(b)
     assert.equal(pending.hp[1], slow.track.layers.left[1] + slow.track.layers.left[2])
     assert.notEqual(pending.shot.effect, 'link')
-    await b.wait(() => messages.battle?.rows?.some((r) => r.way === 0 && r.effect === 'link'), null, 8000)
+    await b.wait(
+      () => messages.battle?.rows?.some((r) => r.way === 0 && r.effect === 'link'),
+      null,
+      8000,
+    )
     const patch = await capture(b)
     console.log('armor cycle', patch.shot, patch.hp)
     assert(patch.hp[2] > 0 && !patch.shot.hp[0] && patch.shot.hp[1] > 0 && !patch.shot.hp[2])
@@ -120,10 +142,14 @@ async function test(pilot, errors) {
       [568, 320],
     ]) {
       await a.p.setViewportSize({ width, height })
-      await a.p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      await a.p.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      )
       const lost = await a.p.evaluate(() => {
         const lost = []
-        for (const el of document.querySelectorAll('#battle,#battle button,#battle select,#battle input')) {
+        for (const el of document.querySelectorAll(
+          '#battle,#battle button,#battle select,#battle input',
+        )) {
           if (!el.checkVisibility() || el.disabled || el.closest('.war-scroll')) continue
           const r = el.getBoundingClientRect()
           if (!r.width || !r.height) continue

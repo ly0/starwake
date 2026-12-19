@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>连射时，第三轮打中了吗？</h2><p>锁定肖像上的三次命中，各有 44 点。用战斗记录查出其中多少穿过了护盾。</p></div>${linkArrow(guide('volley-189'),'看实战与战报对照')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>把伤害数字移出瞄准区</h2><p>两门炮在打不同目标。试着把炮位、命中部位和敌方来袭放到同一处，看清母舰脉冲前的最后一轮。</p></div>${linkArrow(guide('hitstrip-190'),'调整战斗提示')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

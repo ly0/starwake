@@ -1221,7 +1221,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         const denied = fx.effect==='miss'||fx.effect==='immune'||fx.effect==='limit'
         if (s.tactical && fx.effect!=='tide' && fx.effect!=='miss' && age < 0.35 && from && to) beam(from, to, col, 0.84 - age * 1.95)
         if (!to || to.back || fx.detached || (!mine && !inc) || s.minimal || (!fx.amount && !denied) ||
-            (inc && fx.effect !== 'link' && s.incoming?.shown(fx.source)) ||
+            s.combatStrip?.shown(fx) || (inc && fx.effect !== 'link' && s.incoming?.shown(fx.source)) ||
             (pigments[fx.effect]==null && !(fx.effect==='nova' && fx.parts)))
           continue
         const delay=fx.bloom??0

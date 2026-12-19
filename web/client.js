@@ -888,6 +888,8 @@ function connect() {
     if (ws === socket) {
       law.cancel()
       s.aidWatch?.reset()
+      s.combatStrip?.disconnect()
+      s.incoming?.clear()
       s.rangeDial?.close(true)
       s.pointHelm?.cancel()
     }
@@ -991,6 +993,7 @@ function receiveScene(m) {
   if (cue) audio.cue(cue)
   s.nearArray = nearbyRaid(m, me)
   s.scene = m
+  if (changed) s.combatStrip?.clear()
   serverBounds(s.features, s.flightBounds, m.sector)
   s.me = me
   if (!s.me) return
@@ -1241,6 +1244,7 @@ function receiveSelf(m) {
   const noticesChanged = receiveNotices(s, m)
   if ((targets.sync(m) || noticesChanged) && s.scene) overview()
   s.incoming.refresh()
+  s.combatStrip.refresh()
   s.keelPanel.sample(m)
   if (m.wing && !old?.wing && $('#dialog[open][data-page=fleet][data-tab=wing]')) panel.close()
   s.skyMenu?.sync()
@@ -2508,6 +2512,7 @@ function act(op, subject, offsetKM = 0) {
     if (!caption) s.stripPick = null
     $('[data-act=flightStrip]').setAttribute('aria-pressed', String(caption))
     document.body.classList.toggle('cinema', op === 'hide' ? !before : true)
+    s.combatStrip?.refresh()
     document.body.classList.toggle('clean-view', op === 'hide' && !before && subject === 'clean')
     return
   }
