@@ -1,0 +1,530 @@
+/* Keep the rack's slot numbers and keyboard bindings, even when only
+   mounted devices are visible. Match the high-contrast lock instruments. */
+#modules .fc-occupied .fc-hole {
+  display: none;
+}
+#modules .fc-occupied {
+  min-width: min(96px, 26vw);
+}
+#modules .fc-occupied .fc-line {
+  background: linear-gradient(90deg, #0c203440, transparent 84%);
+}
+#modules .fc-occupied .fc-rack {
+  color: color-mix(in srgb, var(--ink) 85%, white);
+}
+@property --rm-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+#modules .fc-cell {
+  --frost: #addffd;
+  background: radial-gradient(circle at 43% 28%, #456379e0, #152332e8 57%, #0a1421 78%);
+}
+#modules .fc-cell .fc-bezel {
+  inset: -2px;
+  --rm-sweep: var(--arc);
+  background: conic-gradient(
+    from 0deg,
+    var(--rim) 0deg var(--rm-sweep),
+    #051123a8 var(--rm-sweep) 360deg
+  );
+}
+#modules .fc-cell.pending {
+  --rim: #ffc680;
+  box-shadow:
+    0 0 0 1px #eab175,
+    inset 0 0 9px #f3924160,
+    0 0 9px #d9873c5c;
+}
+#modules .fc-cell.executing:not(.pending) {
+  --rim: #6bf3cc;
+}
+#modules .fc-cell:hover,
+#modules .fc-cell:focus-visible {
+  outline: 1px solid #c6faff;
+  outline-offset: 2px;
+}
+#modules .fc-cell .fc-track {
+  font-size: 10px;
+  line-height: 1.16;
+  background: #103341f5;
+  color: #a9ffff;
+  box-shadow: inset 0 0 0 1px #76fffb33;
+}
+#modules .fc-cell.pending .fc-track {
+  background: #352917;
+  color: #ffd798;
+}
+#modules .fc-cell kbd,
+#modules .fc-cell b,
+#modules .fc-cell small {
+  letter-spacing: 0;
+  font-size: 10.5px;
+  border-radius: 0;
+  color: #e8f4fb;
+  padding-inline: 2px;
+  background: #04101dee;
+  font-variant-numeric: tabular-nums;
+}
+#modules .fc-cell kbd {
+  color: var(--ink);
+  left: -3px;
+}
+#modules .fc-cell b {
+  color: #ffe2a7;
+}
+#modules .fc-cell em {
+  background: #031421cc;
+  font-weight: 550;
+  text-shadow: 0 1px 5px #000;
+}
+#modules .fc-cell.pending em {
+  color: #ffe0b3;
+}
+#modules .fc-cell .fit-pic {
+  filter: brightness(1.28) drop-shadow(0px 2px 3px #01101c);
+}
+#modules .fc-cell.offline .fit-pic {
+  filter: grayscale(1);
+}
+#modules .fc-hole:not(:hover, :focus-visible) {
+  color: #98c4dc56;
+}
+#modules .fc-hole:not(:hover, :focus-visible)::before {
+  border: 1px solid #7aaacc30;
+  background: #07182435;
+}
+#modules .fc-global {
+  border-left-color: #77a8c35e;
+  background: linear-gradient(90deg, #23415c46, transparent);
+}
+#rack-meter {
+  --tone: #91e2f7;
+  --ink: #e3eff8;
+  --dim: #9db3c3;
+  position: fixed;
+  z-index: 21;
+  isolation: isolate;
+  width: min(312px, calc(100vw - 16px));
+  padding: 0;
+  background: linear-gradient(116deg, #0d2033f7, #06131ff7 72%);
+  color: var(--ink);
+  border: 1px solid #87bbd052;
+  border-top: 1px solid var(--tone);
+  box-shadow:
+    0 16px 42px #0007,
+    0 2px 8px #0007;
+  pointer-events: none;
+  user-select: none;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #020b1a;
+  text-align: left;
+}
+#rack-meter:not([hidden]) {
+  display: block;
+}
+#rack-meter[data-mode='scan'] {
+  --tone: #ffcf8f;
+}
+#rack-meter[data-mode='run'] {
+  --tone: #8af4d6;
+}
+#rack-meter[data-mode='off'] {
+  --tone: #97a7ae;
+}
+#rack-meter[data-mode='hot'] {
+  --tone: #ff965c;
+}
+#rack-meter[data-above]::after {
+  position: absolute;
+  content: '';
+  left: calc(var(--tip-x) - 6px);
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: var(--tone);
+}
+#rack-meter header {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding: 8px 11px;
+  background:
+    linear-gradient(90deg, #6daeda18, transparent),
+    radial-gradient(circle at 35px 32px, #a3ddff26, transparent 62px);
+}
+#rack-meter header img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  filter: brightness(1.25) drop-shadow(0 2px 5px #000b);
+}
+#rack-meter header b {
+  display: block;
+  color: #f4f9ff;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+#rack-meter header small {
+  display: block;
+  color: var(--dim);
+  font: 11.5px/1.5 var(--digits);
+  margin-top: 2px;
+}
+#rack-meter .rm-status {
+  text-align: right;
+  color: var(--tone);
+  font-weight: 550;
+}
+#rack-meter .rm-status time {
+  display: block;
+  font: 12px/1.4 var(--digits);
+}
+#rack-meter .rm-meta {
+  padding: 4px 12px;
+  color: var(--tone);
+  background: #94c9ed0f;
+  font-size: 11.5px;
+}
+#rack-meter .rm-meta span + span::before {
+  content: '·';
+  margin-inline: 7px;
+  color: var(--dim);
+}
+#rack-meter .rm-aim {
+  color: var(--tone);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 3px;
+  font-size: 12px;
+}
+#rack-meter .rm-aim b {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+  color: #ebf8ff;
+}
+#rack-meter .rm-aim strong {
+  font: 12px/15px var(--digits);
+  color: #062030;
+  min-width: 15px;
+  background: var(--tone);
+  text-align: center;
+}
+#rack-meter .rm-aim span:last-child {
+  font: 13px/1.15 var(--digits);
+  color: #e8f7ff;
+}
+#rack-meter .rm-bands {
+  margin: 4px 12px 8px;
+  font-size: 11.5px;
+}
+#rack-meter .rm-spans,
+#rack-meter .rm-note {
+  display: flex;
+  justify-content: space-between;
+  color: var(--dim);
+  gap: 6px;
+}
+#rack-meter .rm-spans strong {
+  color: #dcefff;
+  font-weight: 500;
+}
+#rack-meter .rm-note b {
+  font-weight: 550;
+  color: #91f0e1;
+  text-align: right;
+}
+#rack-meter .rm-bad .rm-note b,
+#rack-meter .rm-short dd {
+  color: #ffad8e;
+}
+#rack-meter .rm-rule {
+  position: relative;
+  height: 4px;
+  margin: 10px 2px;
+  background: linear-gradient(
+    to right,
+    #2a8cb5,
+    #67dcd4 var(--optimal),
+    #f6c57c var(--optimal),
+    #a07349 calc(var(--optimal) + var(--fall)),
+    #384756 calc(var(--optimal) + var(--fall))
+  );
+}
+#rack-meter .rm-rule::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(10% - 1px),
+    #041728aa calc(10% - 1px) 10%
+  );
+}
+#rack-meter .rm-rule b {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: #bdd8e3;
+}
+#rack-meter .rm-rule i {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  z-index: 1;
+  background: #d9ffff;
+  border: 1px solid #032136;
+  box-shadow: 0 0 8px #6aeefa;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#rack-meter .rm-bad .rm-rule i {
+  background: #ff9564;
+  box-shadow: 0 0 6px #e47450;
+}
+#rack-meter dl {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 0;
+  padding: 9px 3px;
+  background: linear-gradient(90deg, #95dfff0e, #b8ebff05);
+  border-block: 1px solid #95c7dc1f;
+}
+#rack-meter dl div {
+  text-align: center;
+  min-width: 0;
+}
+#rack-meter dl div + div {
+  border-left: 1px solid #7db4c730;
+}
+#rack-meter dt {
+  font-size: 11px;
+  color: var(--dim);
+}
+#rack-meter dd {
+  font: 13px/1.3 var(--digits);
+  color: var(--ink);
+  margin: 2px 0 0;
+}
+#rack-meter .rm-ammo {
+  padding: 7px 12px 9px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+#rack-meter .rm-ammo > div:first-child:not(:only-child) {
+  margin-bottom: 3px;
+}
+#rack-meter .rm-ammo > div:first-child span {
+  float: right;
+}
+#rack-meter .rm-ammo b {
+  color: var(--tone);
+  font-weight: 500;
+}
+#rack-meter .rm-mount {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #dfecf5;
+}
+#rack-meter .rm-mount small {
+  min-width: 18px;
+  font: 11px/1.4 var(--digits);
+}
+#rack-meter .rm-mount span {
+  min-width: 52px;
+  text-align: right;
+  font: 11.5px/1.4 var(--digits);
+}
+#rack-meter .rm-mount i {
+  height: 3px;
+  flex: 1;
+  background: linear-gradient(to right, #82c4e1 var(--fill), #294054 var(--fill));
+}
+#rack-meter .rm-mount.loading i {
+  background: linear-gradient(to right, #ffd58e var(--fill), #294054 var(--fill));
+}
+#rack-meter .rm-extra {
+  display: grid;
+  color: #bed9e9;
+  gap: 2px;
+  padding: 5px 12px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+#rack-meter footer {
+  padding: 6px 12px;
+  color: var(--dim);
+  font-size: 11.5px;
+  border-top: 1px solid #95c7dc1c;
+  background: #01091545;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #rack-meter:not([hidden]) {
+    animation: rm-show 0.11s ease-out;
+  }
+}
+@keyframes rm-show {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-height: 560px) {
+  #rack-meter {
+    width: min(290px, calc(100vw - 16px));
+  }
+  #rack-meter header {
+    padding-block: 4px;
+    grid-template-columns: 34px 1fr auto;
+  }
+  #rack-meter header img {
+    width: 34px;
+    height: 34px;
+  }
+  #rack-meter dl {
+    padding-block: 5px;
+  }
+  #rack-meter footer {
+    display: none;
+  }
+}
+
+#rack-meter[data-beside]::after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: calc(var(--tip-y) - 6px);
+  border: 6px solid transparent;
+  border-right-color: var(--tone);
+}
+#rack-meter[data-compact] header {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 5px 8px;
+}
+#rack-meter[data-compact] header img {
+  width: 32px;
+  height: 32px;
+}
+#rack-meter[data-compact] header b {
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+#rack-meter[data-compact] header small {
+  font-size: 11px;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+#rack-meter[data-compact] .rm-meta {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+#rack-meter[data-compact] .rm-aim {
+  font-size: 11px;
+  padding: 4px 8px 1px;
+  gap: 3px;
+}
+#rack-meter[data-compact] .rm-aim svg {
+  display: none;
+}
+#rack-meter[data-compact] .rm-aim b,
+#rack-meter[data-compact] .rm-aim span:last-child {
+  font-size: 12px;
+}
+#rack-meter[data-compact] .rm-bands {
+  margin: 3px 8px 5px;
+  font-size: 11px;
+}
+#rack-meter[data-compact] .rm-rule {
+  margin-block: 7px;
+  height: 3px;
+}
+#rack-meter[data-compact] dl {
+  padding: 5px 2px;
+}
+#rack-meter[data-compact] dd {
+  font-size: 12px;
+  margin-top: 0;
+}
+#rack-meter[data-compact] dl:has(.rm-cap) dd {
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+#rack-meter[data-compact] footer {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+#rack-meter[data-compact] .rm-ammo,
+#rack-meter[data-compact] .rm-extra {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+#rack-meter[data-mini]:not(:has(.rm-ammo)) .rm-meta,
+#rack-meter[data-mini] footer,
+#rack-meter[data-mini] .rm-extra {
+  display: none;
+}
+#rack-meter[data-mini] header {
+  padding-block: 3px;
+}
+#rack-meter[data-mini] header img {
+  width: 28px;
+  height: 28px;
+}
+#rack-meter[data-mini] .rm-aim {
+  padding-top: 2px;
+}
+#rack-meter[data-mini] .rm-ammo:has(.rm-mount:nth-child(6)) .rm-mount {
+  display: inline-flex;
+  width: 49%;
+  gap: 4px;
+}
+#rack-meter[data-mini] .rm-ammo > div:first-child {
+  margin: 0;
+}
+#rack-meter[data-mini] .rm-bands {
+  margin-block: 1px;
+}
+#rack-meter[data-mini] .rm-rule {
+  margin-block: 5px;
+}
+#rack-meter[data-mini] .rm-spans {
+  line-height: 1.15;
+}
+#rack-meter[data-mini] dl {
+  padding-block: 3px;
+}
+#rack-meter[data-mini] header img {
+  width: 24px;
+  height: 24px;
+}
+#rack-meter[data-mini] header {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+#rack-meter[data-mini] .rm-aim {
+  padding-block: 1px;
+}
+#rack-meter[data-mini] .rm-note {
+  line-height: 1.3;
+}
+#rack-meter[data-mini] .rm-ammo {
+  padding-block: 2px;
+}

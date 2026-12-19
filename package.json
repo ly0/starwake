@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.179.0",
+  "version": "0.180.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -182,7 +182,8 @@
     "test:hulltraits": "go test -count=1 -run '^TestHullTrait' ./internal/sim && node tests/hulltraits.mjs",
     "test:batteries": "go test -count=1 -run '^Test(Heavy|Escort|Ordnance)' ./internal/sim && node tests/ordnance.mjs && node tests/swivels.mjs && node tests/batteries.mjs",
     "test:ship-systems": "go test -count=1 -run '^Test(ShipSystems|DrillGlass|Fractionation|LunarAssay)' ./internal/sim && node tests/shotzones.mjs && node tests/shipsystems.mjs",
-    "test:point-flight": "go test -count=1 -run '^Test(FireBands|OffsetSteering|OffsetOrigin)' ./internal/sim && node tests/firebands.mjs && node tests/pointcourse.mjs && node tests/fireflight.mjs battery fish optic tide security relay && node tests/pointflight.mjs && node tests/pointflight.mjs --touch && node tests/capitaldisc.mjs && node tests/interceptflight.mjs && node tests/rangefit.mjs",
+    "test:rackmeter": "node tests/rackmeter.mjs && node tests/rackbands.mjs",
+    "test:point-flight": "npm run test:rackmeter && go test -count=1 -run '^Test(FireBands|OffsetSteering|OffsetOrigin)' ./internal/sim && node tests/firebands.mjs && node tests/pointcourse.mjs && node tests/fireflight.mjs battery fish optic tide security relay && node tests/pointflight.mjs && node tests/pointflight.mjs --touch && node tests/capitaldisc.mjs && node tests/interceptflight.mjs && node tests/rangefit.mjs",
     "test:pilot-return": "node tests/pilotpicker.mjs",
     "test:dock-guide": "go test -count=1 -run '^TestDockGuideParity' ./internal/sim && node tests/dockguide.mjs",
     "test:ship-holds": "go test -count=1 -run '^Test(Maintenance|SpecialHold|SpecialBay)' ./internal/sim && node tests/holdbays.mjs",

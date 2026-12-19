@@ -36,7 +36,7 @@ const fKey = (i) => (i < 24 ? 'F' + ((i % 8) + 1) : '')
 
 // A client state label is never a clock. Both reload and acquisition arcs
 // derive from remaining ticks in the private owner snapshot.
-function reading(s, v, i, group) {
+export function reading(s, v, i, group) {
   const m = s.self,
     raw = v.slots[i],
     id = idOf(raw),
@@ -100,6 +100,7 @@ function reading(s, v, i, group) {
     label,
     remaining,
     targetName,
+    target,
     ready,
     pending,
     fraction,
@@ -167,13 +168,13 @@ function rackRow(s, v, frame, r, passives) {
 function command(op, name, glyph, shortcut, active = false) {
   return `<button type="button" data-act="${op}" aria-label="${name}" class="fc-global${active ? ' running' : ''}" title="${name} [${shortcut}]">${icon(glyph, 16)}<small>${shortcut}</small></button>`
 }
-function consoleHTML(s, v, passives) {
+function consoleHTML(s, v, passives, compact) {
   const m = s.self,
     f = s.catalog.frames[v.hull]
   const main = m.docked
     ? command('undock', '离港', 'undock', '5')
     : command('dock', '停靠', 'dock', '5', m.action === 'dock')
-  return `<div class="fc-array" data-key="fit${v.hull}">${[0, 1, 2].map((r) => rackRow(s, v, f, r, passives)).join('')}</div><div class="fc-edge">${main}${command('scanPulse', '探测', 'scan', '6', m.sectorScan)}<button type="button" data-gear="options" title="装备选项" aria-label="装备选项" class="fc-global" aria-haspopup="menu">${icon('tune', 16)}</button></div>`
+  return `<div class="fc-array${compact ? ' fc-occupied' : ''}" data-key="fit${v.hull}">${[0, 1, 2].map((r) => rackRow(s, v, f, r, passives)).join('')}</div><div class="fc-edge">${main}${command('scanPulse', '探测', 'scan', '6', m.sectorScan)}<button type="button" data-gear="options" title="装备选项" aria-label="装备选项" class="fc-global" aria-haspopup="menu">${icon('tune', 16)}</button></div>`
 }
 
 export function fittedControls(s, { panel, act, law, send, toast, invalidTarget, render, cue }) {
@@ -183,6 +184,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     menu = null,
     owner = '',
     passives = true,
+    vacant = localStorage.swRackVacant,
     drag = null,
     hold = 0,
     bypass = null
@@ -206,10 +208,14 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
       s.self.docked,
     ].join(':')
   }
+  function hideVacancies() {
+    const q=s.scene?.rift?.objective
+    return !s.self.docked && (vacant == null ? !!q && !q.outcome : vacant === 'hide')
+  }
   function html() {
     const v = plan()
     if (menu && (!v || owner !== fingerprint() || document.querySelector('dialog[open]'))) close()
-    return v ? consoleHTML(s, v, passives) : null
+    return v ? consoleHTML(s, v, passives, hideVacancies()) : null
   }
   function channel(i) {
     const { target: note, origin, item, ref } = switchPacket(s, i, '')
@@ -403,6 +409,8 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
       add('fit', '装配窗口', 'Alt + F')
       add('refillAll', '全部装填', 'Ctrl + R')
       add('passive', passives ? '隐藏被动装备' : '显示被动装备')
+      if(!m.docked) add('vacant',hideVacancies()?'显示空槽':'隐藏空槽')
+      if(vacant!=null) add('vacantAuto','仅行动中隐藏空槽')
       add('battery', '弹药与频段')
       add('protection', '交战保护', 'Alt + Shift + S')
       if (m.fire || m.sensors?.fire || m.waves?.out?.some(x=>x.target&&x.state!=='cooling')) add('cease', '全部停火')
@@ -437,6 +445,16 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
       if (mode === 'activate') return activate(i)
       if (mode === 'battery' || mode === 'cease') return act(mode)
       if (mode === 'protection') return law.safety.open()
+      if (mode === 'vacant' || mode === 'vacantAuto') {
+        if(mode==='vacantAuto'){
+          localStorage.removeItem('swRackVacant')
+          vacant = null
+        }else{
+          vacant = hideVacancies()?'show':'hide'
+          localStorage.setItem('swRackVacant',vacant)
+        }
+        return render()
+      }
       if (mode === 'passive') {
         passives = !passives
         return render()
@@ -672,7 +690,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
     return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
   }
-  return { line, html, plan, key, mainToggle, primaryTarget, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
+  return { line, html, plan, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {

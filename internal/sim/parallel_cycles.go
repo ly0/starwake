@@ -159,6 +159,14 @@ func (z *sector) channelCycles(p *pilot, v fittedShip) {
 	}
 	p.summarizeRuns()
 }
+
+// Keep the instrument and the actual trigger on the same cost basis.
+// The lens rounds per gun. The local field then applies once per volley.
+func (p *pilot) volleyCost(k, units int) (emitterSpec, int) {
+	d := p.modifyEmitter(k, codex.Emitters[k])
+	return d, p.moduleCost((d.Draw*p.lens().Draw + 99) / 100 * units)
+}
+
 func (z *sector) runGroup(p *pilot, v fittedShip, j, mask, k int, e *Entity) {
 	b := &p.Rack
 	if b.Tuning[p.Active] > 0 {
@@ -167,9 +175,8 @@ func (z *sector) runGroup(p *pilot, v fittedShip, j, mask, k int, e *Entity) {
 	if p.weaponStrength(k) <= 0 {
 		return
 	}
-	d := p.modifyEmitter(k, codex.Emitters[k])
 	units := bits.OnesCount(uint(mask))
-	cost := p.moduleCost((d.Draw*p.lens().Draw + 99) / 100 * units)
+	d, cost := p.volleyCost(k, units)
 	waiting := false
 	for i := range channelCount {
 		if mask&(1<<i) == 0 {

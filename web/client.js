@@ -95,7 +95,8 @@ import { stripCommand, turnStrip } from './flightstrip.js'
 import { stars, regions, inDeep, gateKey, gateDest } from './galaxy.js'
 import { gateWatch } from './gatewatch.js'
 import { chatText } from './drawinglink.js'
-import { fittedControls } from './fitcontrols.js'
+import { fittedControls, reading as readRack } from './fitcontrols.js'
+import { rackMeter } from './rackmeter.js'
 import { key as outfitKey } from './outfit.js'
 import { unpack as slotDrawing } from './fitdata.js'
 import { decode as inspectDrawing } from './drawings.js'
@@ -227,7 +228,7 @@ const state = {
 const s = state
 // Training seats retain their bootstrap and asset list until they exit.
 // Load optional flight panels and their styles from the same revision.
-for (const href of ['missionrail.css']) {
+for (const href of ['missionrail.css', 'rackmeter.css']) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = href
@@ -686,6 +687,7 @@ function connect() {
       case 'fireBands':
         s.rangeDial?.receive(m)
         s.fireControl.receive(m)
+        s.rackMeter.receive(m)
         break
       case 'fleetServices':
       case 'systemReadings':
@@ -1527,6 +1529,7 @@ function updateModules() {
   const m = s.self
   if (!m) return
   const root = $('#modules')
+  s.rackMeter?.refresh()
   if (pilotingPod(s)) {
     root.classList.remove('independent')
     updateDOM(root, podFlight(s))
@@ -1535,7 +1538,13 @@ function updateModules() {
   }
   const slots = circuits.html()
   root.classList.toggle('independent', slots != null)
-  if (slots != null) return updateDOM(root, slots)
+  if (slots != null) {
+    if (root._template !== slots) {
+      updateDOM(root, slots)
+      s.rackMeter?.sweep()
+    }
+    return
+  }
   // Individual controls stay mounted while lock and reload clocks tick.
   // A press begun on one snapshot must still be able to release on the next.
   updateDOM(
@@ -2971,6 +2980,9 @@ const circuits = fittedControls(s, {
   invalidTarget: () => directory.selected() || s.landing,
   render: updateModules,
   cue: audio.cue,
+})
+s.rackMeter = rackMeter(s, $('#modules'), {
+  plan: circuits.plan, reading: readRack, busy: circuits.interacting,
 })
 s.fireControl = missionGuns(s, {
   gun: circuits.gun, start: circuits.startGun, select, cue: audio.cue,

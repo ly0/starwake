@@ -10,25 +10,32 @@ import (
 // All distances here are metres. A zero cutoff means that the boundary is
 // probabilistic, not that the weapon has unlimited useful range.
 type fireBand struct {
-	Name    string           `json:"name"`
-	Kind    string           `json:"kind"`
-	Slot    int              `json:"slot"`
-	Unit    int              `json:"unit"`
-	Optimal float64          `json:"optimal"`
-	Falloff float64          `json:"falloff,omitempty"`
-	Limit   float64          `json:"limit,omitempty"`
-	Center  bool             `json:"center,omitempty"`
-	Group   int              `json:"group,omitempty"`
-	Primary bool             `json:"primary,omitempty"`
-	Load    string           `json:"load,omitempty"`
-	Charge  int              `json:"charge,omitempty"`
-	Empty   bool             `json:"empty,omitempty"`
-	Reload  bool             `json:"reload,omitempty"`
-	Invalid bool             `json:"invalid,omitempty"`
-	Offline bool             `json:"offline,omitempty"`
-	Scale   *float64         `json:"scale,omitempty"`
-	Shot    *batteryEstimate `json:"shot,omitempty"`
-	Area    int              `json:"area,omitempty"`
+	Name       string           `json:"name"`
+	Kind       string           `json:"kind"`
+	Slot       int              `json:"slot"`
+	Unit       int              `json:"unit"`
+	Optimal    float64          `json:"optimal"`
+	Falloff    float64          `json:"falloff,omitempty"`
+	Limit      float64          `json:"limit,omitempty"`
+	Center     bool             `json:"center,omitempty"`
+	Group      int              `json:"group,omitempty"`
+	Primary    bool             `json:"primary,omitempty"`
+	Load       string           `json:"load,omitempty"`
+	Charge     int              `json:"charge,omitempty"`
+	Empty      bool             `json:"empty,omitempty"`
+	Reload     bool             `json:"reload,omitempty"`
+	Invalid    bool             `json:"invalid,omitempty"`
+	Offline    bool             `json:"offline,omitempty"`
+	Scale      *float64         `json:"scale,omitempty"`
+	Shot       *batteryEstimate `json:"shot,omitempty"`
+	Area       int              `json:"area,omitempty"`
+	Cycle      int              `json:"cycle,omitempty"` // ticks per volley
+	Cost       int              `json:"cost,omitempty"`  // GJ for the entire group
+	Cell       int              `json:"cell,omitempty"`  // capital system bank in GJ
+	Magazine   int              `json:"magazine,omitempty"`
+	Units      int              `json:"units,omitempty"`
+	Wear       int              `json:"wear,omitempty"`
+	ReloadTime int              `json:"reloadTime,omitempty"`
 }
 
 type fireBands struct {
@@ -103,6 +110,9 @@ func (z *sector) installedBands(p *pilot, e *Entity) []fireBand {
 		if slot < 0 {
 			b.Limit = p.AttackRange * 1000
 			b.Optimal = b.Limit
+		} else {
+			effective, cost := p.volleyCost(phase, bits.OnesCount(uint(mask)))
+			b.Cycle, b.Cost = effective.Cycle, cost
 		}
 		b.Primary = primary
 		if bits.OnesCount(uint(mask)) > 1 {
@@ -187,6 +197,7 @@ func (z *sector) instrumentBand(p *pilot, e *Entity, slot, id int) (fireBand, bo
 	switch {
 	case a.Group == "electronic" && !onBoard(a) && a.Stats["reach"] > 0:
 		b.Kind = "wave"
+		b.Cycle, b.Cost = waveSpan(a), p.moduleCost(a.n("draw"))
 		sc := p.waveRangeScale(a)
 		b.Optimal = a.Stats["reach"] * sc
 		b.Falloff = a.Stats["falloff"] * sc
@@ -226,6 +237,8 @@ func (z *sector) instrumentBand(p *pilot, e *Entity, slot, id int) (fireBand, bo
 		}
 		b.Charge = g.ID
 		b.Load = product(g.ID).Name
+		b.Cycle, b.Cost, b.Cell = g.Steps, g.Draw, p.cell(0)
+		b.Magazine, b.Units, b.Wear, b.ReloadTime = g.Capacity, g.Units, g.Wear, g.Reload
 		b.Optimal = g.Reach
 		b.Falloff = g.Falloff
 		if g.Velocity > 0 || g.Falloff <= 0 || a.Role == "tideGun" {
@@ -234,6 +247,8 @@ func (z *sector) instrumentBand(p *pilot, e *Entity, slot, id int) (fireBand, bo
 		b.Shot = g.Target
 	case a.Role == "armorRelay" || a.Role == "shieldRelay" || a.Role == "powerRelay" || a.Role == "hullRelay":
 		b.Kind = "relay"
+		_, _, b.Cost = p.systemBill(a, 0)
+		b.Cycle, b.Cell = p.systemLength(a), p.cell(0)
 		b.Optimal, b.Falloff = p.relayBands(a)
 		b.Limit = b.Optimal + 3*b.Falloff
 		isEscort := e != nil && z.battle != nil && e == z.battle.ally
@@ -279,6 +294,8 @@ func (z *sector) instrumentBand(p *pilot, e *Entity, slot, id int) (fireBand, bo
 		return b, false
 	}
 	if b.Offline {
+		b.Cycle, b.Cost, b.Cell = 0, 0, 0
+		b.Magazine, b.Units, b.Wear, b.ReloadTime = 0, 0, 0, 0
 		b.Optimal = 0
 		b.Falloff = 0
 		b.Limit = 0

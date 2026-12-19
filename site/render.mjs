@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>给交火留出视野</h2><p>把行动卡并入左栏。看六个目标的锁定进度，找出刚刚击中你的敌舰。</p></div>${linkArrow(guide('watch-179'),'看两种布局')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>哪门炮正在打谁</h2><p>把指针停在武器上。看这组炮瞄准谁、是否够得着，还有几轮弹药。</p></div>${linkArrow(guide('racks-180'),'看炮组读数')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

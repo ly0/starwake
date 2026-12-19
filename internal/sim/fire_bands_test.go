@@ -68,6 +68,10 @@ func TestFireBandsOnlyRead(t *testing.T) {
 	}
 	for i, row := range a.Bands {
 		g := panel.Slots[i].Gun
+		if row.Cell == 0 || row.Cell != panel.Capacity || row.Cost != g.Draw || row.Cycle != g.Steps ||
+			row.Magazine != g.Capacity || row.Units != g.Units || row.Wear != g.Wear || row.ReloadTime != g.Reload {
+			t.Fatal("different bank, energy bill, cycle or chamber", i, row, g)
+		}
 		if row.Slot != i || row.Load != product(g.ID).Name || row.Unit != 7792 || row.Optimal != g.Reach || row.Falloff != g.Falloff || row.Shot == nil || *row.Shot != *g.Target {
 			t.Fatal("different from firing solution", i, row, g)
 		}
@@ -151,6 +155,19 @@ func TestFireBandsOrdinary(t *testing.T) {
 	if len(a.Bands) != 2 || a.Bands[0].Group != 3 || !a.Bands[0].Primary || a.Bands[1].Group != 0 || a.Bands[1].Primary ||
 		a.Bands[1].Optimal != p.slotReach(tideDrive)*1000 || a.Bands[0].Optimal != p.slotReach(flowDrive)*1000 {
 		t.Fatal(a.Bands)
+	}
+	if a.Bands[0].Cost != 14 || a.Bands[0].Cycle != 5 || a.Bands[1].Cost != 4 || a.Bands[1].Cycle != 10 {
+		t.Fatal("unexpected cost or period for paired and single guns", a.Bands)
+	}
+	// Fire from the second mount. Both members must match the period of
+	// the group head, while the neighbouring launcher remains idle.
+	acquireForTest(t, p.grid, p, &q.ship)
+	before := p.Energy
+	w.Command(p.ID, connectBid(p, 1, &q.ship))
+	p.grid.tracking(p)
+	cycles := p.Rack.Switches.Cycles
+	if before-p.Energy != a.Bands[0].Cost || int(cycles[0]) != a.Bands[0].Cycle || cycles[1] != cycles[0] || cycles[2] != 0 {
+		t.Fatal("preview differs from live volley", before-p.Energy, cycles, a.Bands[0])
 	}
 	w, p = fittingDock(t)
 	fitNow(t, w, p, stockFit())

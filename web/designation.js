@@ -306,6 +306,8 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
   }
   return {
     track: sync,
+    inOperation: () => !!activeSite(s),
+    directed: () => current && s.sensorTrack(current) && missionTarget(s,current) ? current : '',
     reset,
     strip,
     activate,
