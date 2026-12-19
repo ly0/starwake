@@ -224,6 +224,7 @@ class Yard:
             self.current.commit()
         self.current = g = Batch(name, 0, spin)
         g.yard = self
+        g.rolled = True
         layers[-1].update(
             pull=offset if isinstance(offset, tuple) else (0, 0, offset), pivot=tuple(pivot), axis=tuple(axis)
         )

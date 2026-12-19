@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN" data-mesh="raw">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover" />
+    <meta name="theme-color" content="#070f18" />
+    <meta name="color-scheme" content="dark" />
+    <title>舰型辨识 · 星潮</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="flightline.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.js" } }
+    </script>
+    <script type="module" src="flightline.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="logo.svg" width="28" height="28" alt="" />STARWAKE</div>
+      <b>舰型辨识</b>
+      <button type="button" id="listButton" aria-controls="roster" aria-expanded="false">
+        舰型目录
+      </button>
+      <nav>
+        <button id="copy" type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M8 6 11 3A4 4 0 0 1 17 9L14 12M6 8 3 11A4 4 0 0 0 9 17L12 14M7 13 13 7" /></svg
+          >复制链接
+        </button>
+        <a id="return" href="https://ly0.github.io/starwake/">手册<span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main>
+      <button id="shade" type="button" aria-label="关闭目录"></button>
+      <aside id="roster">
+        <div class="side-top">
+          <h2>舰型目录</h2>
+          <span id="count"></span><button id="close" type="button" aria-label="关闭目录">×</button>
+        </div>
+        <label class="search">
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <circle cx="8" cy="8" r="5.7" />
+            <path d="m12 12 5 5" />
+          </svg>
+          <input
+            id="search"
+            type="search"
+            placeholder="舰名、型号或用途"
+            aria-label="舰名、型号或用途"
+            maxlength="60"
+            autocomplete="off"
+          />
+        </label>
+        <div id="tree" aria-label="舰型分组"></div>
+        <footer><span class="signal"></span><span id="state" role="status">正在读取舰籍</span></footer>
+      </aside>
+      <section class="workshop" aria-label="三维舰船对照">
+        <div class="group">
+          <button id="back" type="button" hidden>‹　返回对照</button>
+          <div class="label">
+            <span id="prefix"></span>
+            <h1 id="title" aria-live="polite">装载中</h1>
+            <span id="role"></span>
+          </div>
+          <div class="pair">
+            <button id="previous" type="button" aria-label="上一组" title="上一组（←）">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M13 4 7 10l6 6" /></svg>
+            </button>
+            <span id="num"></span>
+            <button id="next" type="button" aria-label="下一组" title="下一组（→）">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="modes" role="group" aria-label="视角">
+            <button type="button" data-angle="orbit" title="重置视角（1）">斜视</button>
+            <button type="button" data-angle="side" title="右舷（2）">侧视</button>
+            <button type="button" data-angle="top" title="正上方（3）">俯视</button>
+            <button type="button" data-angle="bow" title="从舰艏看（4）">舰艏</button>
+            <button type="button" data-angle="wake" title="跟飞（5）">尾随</button>
+          </div>
+          <div class="actions">
+            <button type="button" id="trueSize" aria-pressed="true" title="统一每米的像素宽度（M）">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M2 6h16v8H2zM5 6v4M8 6v2M11 6v4M14 6v2" /></svg
+              >同尺
+            </button>
+            <button type="button" id="outline" aria-pressed="false" title="仅看轮廓（S）">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <circle cx="10" cy="10" r="7" />
+                <path fill="currentColor" d="M10 3a7 7 0 0 1 0 14z" /></svg
+              >剪影
+            </button>
+            <button type="button" id="spin" aria-pressed="false" title="同步转动（空格）">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M14 5C7 3 1 6 1 10c0 6 18 6 18 0 0-1-1-3-3-4M11 2l3 3-4 2M10 9v9" /></svg
+              >环视
+            </button>
+          </div>
+        </div>
+        <div class="alert" id="warning" hidden>
+          <span id="notice" role="status"></span><button type="button" id="again">重试</button>
+        </div>
+        <div id="dock" data-cards="4">
+          <canvas id="layer" aria-label="拖动舰船同步旋转"></canvas>
+        </div>
+        <div class="instructions">
+          <span id="help">拖动同步旋转　·　滚轮缩放　·　双击单舰查看</span>
+          <span id="scale"></span>
+          <div class="zoom" role="group" aria-label="缩放">
+            <button id="smaller" type="button" aria-label="缩小" title="缩小（−）">−</button>
+            <output id="power">100%</output>
+            <button id="larger" type="button" aria-label="放大" title="放大（+）">+</button>
+          </div>
+          <button type="button" id="home">复位 <kbd>R</kbd></button>
+        </div>
+      </section>
+    </main>
+    <div id="message" role="status" hidden></div>
+    <noscript>请启用 JavaScript 查看舰型。</noscript>
+  </body>
+</html>

@@ -15,6 +15,7 @@ import time
 import bpy
 from mathutils import Vector as V
 
+sys.dont_write_bytecode=True
 HOME=Path(__file__).resolve().parent
 sys.path[:0]=[str(HOME),str(HOME.parent)]
 import foundry as F
@@ -91,6 +92,14 @@ class Yard:
   self.fine=.87 if self.size<170 else .97 if self.size<530 else 1.09 if self.size<1550 else 1.25
  def build(self):
   prepare(self)
+  if 40 <= self.k < 56:
+   from destroyers import destroyer
+   destroyer(self)
+   return
+  if 8 <= self.k < 40:
+   from escorts import escort
+   escort(self)
+   return
   if self.line in ("IT","CI"):
    from industry import industrial
    industrial(self)

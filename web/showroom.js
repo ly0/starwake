@@ -1,3 +1,4 @@
+import { flightUrl } from './flightgroups.js'
 import { hullTour, sweepDuration } from './titancamera.js'
 import { serviceBay } from './stationgauge.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -276,6 +277,10 @@ async function start() {
   function panel() {
     const h = chosen.ship,
       p = chosen.port
+    const fleet = byId('compareFleet')
+    const comparison = flightUrl(h.hull)
+    fleet.href = comparison || 'flightline.html#KF'
+    fleet.title = comparison ? '对照' + h.hull.family + '的舰型' : '打开舰型辨识'
     game.self.class = h.id
     const [tone, verdict, reason] = modelBerth(article(h), article(p).site, game)
     byId('verdict').textContent = verdict

@@ -1,7 +1,7 @@
 {
- "ver": "0.197.0",
- "source": "9cc72559153216247769e485fb63a9806e2bc2bc59cc8e906ff28a0fbe878ee1",
- "stock": "14c3111d7efe3d2b494d45be8fa5b1177d4aa408489459987b3a69abfc44f1f1",
+ "ver": "0.198.0",
+ "source": "e0e9426fb8b4cd7581c7d372c2678f6d437fb5becd6b1b4519b968d968d67718",
+ "stock": "a2f964cf91a02a0554c38cd0e1a818f96f94e1d6d806dad06949f60725e3d702",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "007a931777e6bf6d6ac37be8f356a6ab911b450fd244e38697ddc598aa09c678",
@@ -447,11 +447,11 @@
     "web/stationgauge.js": "36a3b14df7a91453394e78429a2252cd70ea4343470a3d3f92589ffc0d0e219f",
     "internal/sim/station_gauge.go": "6f3b2f4ddfadc2508d92340c8615aa52f7c189b33379d2f93e42d651eb7e0c6c"
    },
-   "server": "956107853fce45a714158b62fa2843cfcd81468c991d46b1d2eef513de37bced"
+   "server": "738926cda6ccc4f071d899e28436d7acc2573a3129e00348e3ec1b9be06e8dcc"
   },
   {
    "key": "live",
-   "server": "14c3111d7efe3d2b494d45be8fa5b1177d4aa408489459987b3a69abfc44f1f1"
+   "server": "a2f964cf91a02a0554c38cd0e1a818f96f94e1d6d806dad06949f60725e3d702"
   },
   {
    "key": "model2",
@@ -459,7 +459,7 @@
     "web/stationgauge.js": "8068aa0f562af92af67f5ca2c75f3557bebb2f160e749ad8d4dc7dbc710fd695",
     "internal/sim/station_gauge.go": "8a4b6a405e12b0b5e70ac7cc4f85d14ca1f4e0af72b03b72ae6febe96deca44f"
    },
-   "server": "fe4b2e9ae7bc1677927dd4b5b58296eb829934012b09a984aaf82323cfe2818b"
+   "server": "d9dd44bd6fdddc9438b4e8c43d6c38125cf9655dbcfded10577220d57f9b4304"
   }
  ],
  "flights": {

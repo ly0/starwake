@@ -67,6 +67,7 @@ export function resolveLink(origin,raw){
   if(articles.has(key))return {url:guide(articles.get(key).key)+suffix}
   if(clips[key])return {url:movie(clips[key])+suffix,kind:'film'}
   if(key==='output/'||key==='output')return {url:guide('welcome')}
+  if(key==='web/flightline.html')return {url:href(key)+suffix}
   if(key==='output/白鹿径-作战行动.html')return {url:href('docs/operations-171/index.html')+suffix}
   if(key==='output/Starwake-145-field.html')return {url:href('docs/field-145.html')+suffix}
   if(key in modelAlias)return {url:external(modelAlias[key]),kind:'model'}

@@ -41,6 +41,7 @@ class Batch:
         y.extend(tuple(i+j for j in face) for face in faces)
 
     def commit(self):
+        start=len(parts)
         for c,(v,f) in self.buffers.items():
             name=self.title+'/'+c.name
             mesh=bpy.data.meshes.new(name)
@@ -50,6 +51,9 @@ class Batch:
             bpy.context.collection.objects.link(obj)
             obj.data.materials.append(c)
             parts.append(obj)
+        if getattr(self, 'rolled', False):
+            from dockplate import brush
+            brush(parts[start:])
         self.buffers.clear()
 
     def loft(self, mat, low, top):

@@ -319,6 +319,14 @@ body:has(dialog.loft[open]) .exhibit {
   display: flex;
   justify-content: space-between;
 }
+.legend a {
+  text-decoration: none;
+  color: var(--sea);
+}
+.legend a:is(:hover, :focus-visible) {
+  color: white;
+  text-decoration: underline;
+}
 #shade,
 #hideList,
 #browse {

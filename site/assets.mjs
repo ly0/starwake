@@ -3,6 +3,7 @@ import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
+import {rearrange} from '../web/profilemesh.js'
 import {out,project,source,get,href,resource,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
 
 const stage=path.resolve(project,'.build/library-assets')
@@ -138,6 +139,18 @@ export async function assets(){
   // Only the public model reader and its textures are needed in the orbital gallery.
   for(const f of ['partsweep.js','pressmetal.js','quaymetal.js','casttextures.js',
     'vendor/three.core.js','vendor/three.module.js','vendor/three.LICENSE'])copy('web/'+f)
+  // Keep the game's 3D comparison view at a relative URL. The public
+  // archive reorders only bytes and restores the exact SWF1 geometry.
+  for(const f of ['ship.js','torch.js','keelscale.js','keel.js','steel.js','modelrequest.js','profilemesh.js',
+    'flightgroups.js','flightline.js','flightline.css','flightline.json','flightline.studio.js']) copy('web/'+f)
+  const page='web/flightline.html'
+  put(page,adapt(page,get(page).replace('data-mesh="raw"','data-mesh="gzip"')))
+  for(const {model} of JSON.parse(get('web/flightline.json')).ships){
+    const raw=readFileSync(source('web/media/hulls/'+model+'.bin'))
+    const packed=rearrange(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
+    if(!raw.equals(Buffer.from(rearrange(packed,true))))throw Error('Incorrect hull packet '+model)
+    put('web/media/hulls/'+model+'.swh',gzipSync(packed,{level:9}))
+  }
   for(let id=5332;id<=5345;id++){
     put('docs/ramparts-197/'+id+'.swd',gzipSync(readFileSync(source('web/art/mill/'+id+'.bin')),{level:9}))
   }

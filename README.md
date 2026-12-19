@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.198.0 舰型辨识 · 轻型舰
+
+[四艘护卫舰同屏](https://ly0.github.io/starwake/web/flightline.html#KF)　·　[战术驱逐舰剪影](https://ly0.github.io/starwake/web/flightline.html#TS/top/0/1)　·　[识别手册](docs/recognition-198.md)
+
+重建 48 艘护卫舰和驱逐舰的近景与远景模型。打开舰船整备，在机库与采购中选中「蓝鸫」，点「同级」即可同步转动四艘船。14 座军团建筑也更新了装甲折边和连续曲面的光照。
+
 ## 0.197.0 远港巡检
 
 [3D 展厅](https://ly0.github.io/starwake/docs/berth-197.html#5334/orbit)　·　[寻访十四座军团建筑](docs/ramparts-197.md)　·　[对照一号口](https://ly0.github.io/starwake/docs/berth-197.html#5334/ports/1)

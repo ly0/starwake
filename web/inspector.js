@@ -3,6 +3,7 @@ import { seamHull } from './undertow.js'
 import { wovenForms, vesselInfo } from './vessels.js'
 import {batteries} from './batteries.js'
 import { hull, rememberModel } from './hulls.js'
+import { flightUrl } from './flightgroups.js'
 import { icon } from './icons.js'
 
 // One additional transparent renderer for all workshop pages. The same
@@ -443,15 +444,18 @@ export function inspector(game, chart) {
     }
     compare.hidden = close
     const ship = !close && game?.catalog && vesselInfo(id, game.catalog)
-    if (ship?.family === '泰坦' || ['CV', 'CC', 'SC', 'XC', 'DN', 'ND', 'XD', 'LC'].includes(ship?.line)) {
+    const comparison = flightUrl(ship)
+    if (comparison || ship?.family === '泰坦' || ['CV', 'CC', 'SC', 'XC', 'DN', 'ND', 'XD', 'LC'].includes(ship?.line)) {
       const paint = game.catalog.paints?.[holder.dataset.paint] ? Number(holder.dataset.paint) : 0
       const sun = [1, 2].includes(+holder.dataset.light) ? +holder.dataset.light : 0
       // This second tab is a guest view. Only the public hull, lighting
       // and finish travel with it. The pilot keeps the current session.
-      const href = '/showroom.html#' + encodeURIComponent(ship.code) + '/5334/ship/' + sun + '/' + paint + '/tour'
+      const href = comparison ? '/' + comparison :
+        '/showroom.html#' + encodeURIComponent(ship.code) + '/5334/ship/' + sun + '/' + paint + '/tour'
       if (tour.getAttribute('href') !== href) {
         tour.setAttribute('href', href)
-        tour.title = '在新标签页巡览' + ship.name
+        tour.querySelector('span').textContent = comparison ? '同级' : '巡览'
+        tour.title = comparison ? '在新标签页对照' + ship.family : '在新标签页巡览' + ship.name
         tour.setAttribute('aria-label', tour.title)
       }
       if (el === holder && tour.parentNode !== el) el.append(tour)

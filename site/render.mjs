@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从指挥城绕到一号口</h2><p>九座城塞、三座工程坞和两座精炼厂都能转动查看。选作业口编号，将视线对准舱门。</p></div>${linkArrow(guide('ramparts-197'),'打开远港巡检')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从舰影认出 48 艘轻型舰</h2><p>把四家船厂的同级舰放在一起，转到舰艏、俯视或尾随视角。关掉涂装，试着从剪影认出它们。</p></div>${linkArrow(guide('recognition-198'),'进入舰型辨识')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
