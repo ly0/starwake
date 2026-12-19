@@ -37,6 +37,7 @@ type Command struct {
 	Ref      int64            `json:"ref,omitempty"`
 	Op       string           `json:"op"`
 	Target   string           `json:"target,omitempty"`
+	Targets  []string         `json:"targets,omitempty"` // Ordered local sensor selection, never an attack.
 	X        float64          `json:"x,omitempty"`
 	Y        float64          `json:"y,omitempty"`
 	Z        float64          `json:"z,omitempty"`

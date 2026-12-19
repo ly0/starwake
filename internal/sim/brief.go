@@ -21,6 +21,7 @@ type brief struct {
 	Revision   uint64               `json:"rev"`
 	Career     career               `json:"career"`
 	Ship       telemetry            `json:"stats"`
+	Channels   int                  `json:"channels"` // Resting receiver capacity, before active bonuses.
 	Ribbons    int                  `json:"ribbons"`
 	Titles     []string             `json:"titles"`
 	Offers     []assignment         `json:"offers"`
@@ -127,6 +128,7 @@ func (w *World) Details(id string, c Command) []byte {
 			Ribbons: scores.mask(), Titles: titles[:], Offers: z.offers(now, f[0] != 0),
 			Facilities: f, Mandate: m, Feats: scores, Mind: p.mind, Economy: p.subject(108),
 			Batteries: p.fittedBatteries(),
+			Channels:  p.channelsWith(0),
 		}
 	}
 	data, _ := json.Marshal(reply)

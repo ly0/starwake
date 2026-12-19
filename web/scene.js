@@ -15,6 +15,7 @@ import { drawTiming } from './linecaption.js'
 import { lineState } from './racepath.js'
 import { arrivalCard } from './arrivalcard.js'
 import { contactLabels } from './contactlabels.js'
+import { lockBox } from './lockbox.js'
 import { rocketTrace } from './rockettrack.js'
 import { flightPhase, pigments } from './plasma.js'
 import { effects as firingLabels } from './salvos.js'
@@ -41,7 +42,7 @@ function seeded(s) {
     return s / 4294967296
   }
 }
-export function startScene(s, select, move, tacticalSpace) {
+export function startScene(s, select, move, tacticalSpace, sensors) {
   const quietKeels = matchMedia('(prefers-reduced-motion: reduce)')
   const strip = flightStrip($('#flightStrip'))
   const canvas = $('#world'),
@@ -191,6 +192,14 @@ export function startScene(s, select, move, tacticalSpace) {
   // used to close it before mesh picking can switch the overview or steer.
   let dismissal = null
   let dismissedFirstClick = false
+  const selection = lockBox(s,viewport,nodes,{
+    enabled:()=>dismissal==null && !drag && !dial.active() && !s.scope?.active() &&
+      !s.lightDesk?.active() && !s.soundings?.current() && !s.wayGlass?.active() &&
+      !s.finder?.active() && !s.panSearch?.active() && !sensors.movingKey(),
+    pick:(x,y)=>gl?.pick(x,y),
+    tap:(id,drop)=>drop?sensors.release(id):sensors.pin(id),
+    submit:sensors.submitBox,
+  })
   for (const type of ['click', 'contextmenu', 'dblclick']) {
     viewport.addEventListener(type, (ev) => {
       if (s.lightDesk?.active()) {
@@ -479,6 +488,8 @@ export function startScene(s, select, move, tacticalSpace) {
     if (p.direction !== undefined) n.style.setProperty('--dir', p.direction + 'rad')
     if (n.hidden !== !p.show) n.hidden = !p.show
     if (n.hidden) return
+    n._bracketX=Math.round(x)
+    n._bracketY=Math.round(y)
     n.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)'
     const label = n.querySelector('b'),
       range = n.querySelector('small')
@@ -1118,6 +1129,7 @@ export function startScene(s, select, move, tacticalSpace) {
         n.remove()
         nodes.delete(id)
       }
+    selection.update()
     function beam(a, b, col, pulse) {
       if (a.back || b.back) return
       ctx.save()

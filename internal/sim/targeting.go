@@ -10,14 +10,18 @@ import (
 // fleet broadcast or navigation order is not a sensor lock.
 const lockChannels = 14
 
-func (p *pilot) channelLimit() int {
+func (p *pilot) channelsWith(bonus int) int {
 	if p.inCapsule() || codex.Hulls[p.Active].NoLock {
 		return 0
 	}
 	if p.Active < legacyShips {
 		return 4
 	}
-	return min(lockChannels, p.cell(2)+int(p.running("triage").factor("maxLockedTargetsBonus")))
+	return min(lockChannels, p.cell(2)+bonus)
+}
+
+func (p *pilot) channelLimit() int {
+	return p.channelsWith(int(p.running("triage").factor("maxLockedTargetsBonus")))
 }
 
 // Retain the four physical channels on the wire for old receivers,
@@ -291,15 +295,41 @@ func (z *sector) lockCommand(p *pilot, c Command) {
 		p.notice("航区已变化，请重新选定目标")
 		return
 	}
-	if c.Op == "unlock" {
-		if t := p.contactFor(c.Target); t != nil {
+	drop := c.Op == "unlock"
+	if c.Targets == nil {
+		z.directLock(p, c.Target, drop)
+		return
+	}
+	// Validate the whole gesture before it can release any running group
+	// or cancel gate protection. The sender supplies neither a scan time
+	// nor a success flag. A manoeuvring target may leave the area before
+	// delivery, so all live sensor checks still apply to each contact.
+	if c.Target != "" || len(c.Targets) == 0 || len(c.Targets) > lockChannels ||
+		c.Value != p.Active+1 || c.Ref < 0 || uint64(c.Ref) > z.world.frame || z.world.frame-uint64(c.Ref) > 5000/TickMS {
+		p.notice("框选已失效，请重新选定目标")
+		return
+	}
+	for i, id := range c.Targets {
+		if id == "" || len(id) > 64 || id == p.ID || slices.Contains(c.Targets[:i], id) {
+			p.notice("框选目标无效，请重新选定")
+			return
+		}
+	}
+	for _, id := range c.Targets {
+		z.directLock(p, id, drop)
+	}
+}
+
+func (z *sector) directLock(p *pilot, id string, drop bool) {
+	if drop {
+		if t := p.contactFor(id); t != nil {
 			p.release(t)
 		}
 		return
 	}
 	// A manual channel is an active sensor order, just like a queued
 	// cycle. Rejected locks and passive selection preserve the receiver.
-	if z.acquire(p, z.objects[c.Target], false) && p.receiving() {
+	if z.acquire(p, z.objects[id], false) && p.receiving() {
 		p.unmoor()
 		p.notice("主动锁定已解除离门保护")
 	}

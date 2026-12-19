@@ -1,0 +1,156 @@
+/* A thin survey frame sits above the brackets but never handles input. */
+#viewport[data-box],
+#viewport[data-box] :is(canvas, .marker, .marker *) {
+  cursor: crosshair;
+}
+#lock-box {
+  --beam: 141 236 244;
+  --stroke: rgb(var(--beam));
+  --line: linear-gradient(var(--stroke), var(--stroke));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--stroke);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #000;
+  overflow: hidden;
+}
+#lock-box[data-mode='release'] {
+  --beam: 255 193 133;
+}
+#lock-box :is(.box-extent, .box-readout, .box-picks i) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+#lock-box :is(.box-extent, .box-picks i)::before {
+  --arm: 11px;
+  --weight: 2px;
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background:
+    var(--line) left top/var(--weight) var(--arm),
+    var(--line) left top/var(--arm) var(--weight),
+    var(--line) right top/var(--weight) var(--arm),
+    var(--line) right top/var(--arm) var(--weight),
+    var(--line) left bottom/var(--weight) var(--arm),
+    var(--line) left bottom/var(--arm) var(--weight),
+    var(--line) right bottom/var(--weight) var(--arm),
+    var(--line) right bottom/var(--arm) var(--weight);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px #00111c);
+}
+#lock-box .box-extent {
+  outline: 1px solid rgb(var(--beam) / 0.6);
+  box-shadow:
+    0 0 0 2px #00111b63,
+    inset 0 0 24px rgb(var(--beam) / 0.065);
+  background: linear-gradient(135deg, rgb(var(--beam) / 0.075), rgb(var(--beam) / 0.024));
+}
+#lock-box .box-picks i {
+  height: 34px;
+  width: 34px;
+  margin: -17px;
+  font:
+    500 11px/15px ui-monospace,
+    Menlo,
+    monospace;
+}
+#lock-box .box-picks i::before {
+  --arm: 6px;
+  --weight: 1px;
+}
+#lock-box .box-picks i.omitted {
+  color: #acc1ce;
+  --stroke: #a3bed178;
+  --line: linear-gradient(var(--stroke), var(--stroke));
+}
+#lock-box .box-picks b {
+  position: absolute;
+  left: 8px;
+  top: 9px;
+  width: 18px;
+  text-align: center;
+  background: #04121fe6;
+  border-bottom: 1px solid currentColor;
+  font-weight: 600;
+}
+#lock-box i.omitted b {
+  display: none;
+}
+#lock-box .box-readout {
+  z-index: 19;
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 4px 7px;
+  align-items: center;
+  padding: 7px 10px;
+  width: 202px;
+  line-height: 17px;
+  font-size: 13px;
+  background: linear-gradient(95deg, rgb(var(--beam) / 0.07), transparent), #05121eee;
+  border: 1px solid rgb(var(--beam) / 0.29);
+  border-left: 2px solid var(--stroke);
+  box-shadow: 0 3px 16px #0007;
+}
+#lock-box .box-readout i {
+  border: 1px solid rgb(var(--beam) / 0.74);
+  border-radius: 50%;
+  line-height: 14px;
+  text-align: center;
+  font:
+    500 13px/14px ui-monospace,
+    Menlo,
+    monospace;
+}
+#lock-box .box-readout b {
+  color: #eefaff;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+#lock-box .box-readout span {
+  font-size: 12px;
+}
+#lock-box .box-readout small {
+  grid-column: 1 / -1;
+  color: #d4dfef;
+  font-size: 11px;
+}
+#lock-box .box-readout small:empty {
+  display: none;
+}
+
+/* Match the preview in the overview and action card, without taking
+   a real channel number from the latest private sensor report. */
+[data-pending-lock='lock'] {
+  --pending-tone: 133 230 240;
+}
+[data-pending-lock='release'] {
+  --pending-tone: 255 183 121;
+}
+:is(#rows, .aux-rows) .row[data-pending-lock],
+#incident .op-pins button[data-pending-lock]:not(.op-cycle) {
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--pending-tone) / 0.19),
+    rgb(var(--pending-tone) / 0.01)
+  );
+  box-shadow: inset 2px 0 rgb(var(--pending-tone) / 0.93);
+}
+:is(#rows, .aux-rows) .row[data-pending-lock] .range {
+  color: rgb(var(--pending-tone));
+}
+#incident .op-pins button[data-pending-lock]:not(.op-cycle) {
+  border-top-color: rgb(var(--pending-tone));
+}
+#locks [data-pending-lock='release'] .lockThumb {
+  outline: 1px dashed rgb(var(--pending-tone));
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+#locks [data-pending-lock='release'] [data-unlock] {
+  color: #ffd8b0;
+  background: #6a2b1c;
+}

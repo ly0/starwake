@@ -212,7 +212,7 @@ export function progressText(q) {
 }
 const lensModes = [
   ['duel','交战','跟随当前行动目标，保留本舰在画面中'],
-  ['field','全场','从本舰上方查看全部行动目标'],
+  ['field','全场','从本舰上方查看全部行动目标，按住 Ctrl 拖框锁定多艘舰船'],
   ['free','自由','关闭自动取景，拖动旋转，滚轮缩放'],
 ]
 function fieldCameras(s,q) {

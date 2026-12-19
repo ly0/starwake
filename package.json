@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.176.0",
+  "version": "0.177.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -142,7 +142,8 @@
     "test:resonance": "node tests/resonators.mjs && node tests/resonators.mjs --flat && node tests/resonancesound.mjs && node tests/resonanceflight.mjs && node tests/resonanceflight.mjs --flat && node tests/wingflight.mjs && node tests/wingflight.mjs --flat",
     "test:belts": "node tests/firstvoyage.mjs && node tests/beltflight.mjs && node tests/beltwatch.mjs && node tests/beltwatch.mjs --quiet --flat",
     "test:lockscope": "node tests/lockscope.mjs && node tests/lockscope.mjs --reduced",
-    "test:targeting": "npm run test:lockscope && go test -count=1 ./internal/sim -run '^Test(Guided|Acquisition)' && node tests/rampflight.mjs && node tests/resolution.mjs --flat && node tests/resolution.mjs",
+    "test:lockbox": "node tests/lockbox.mjs && node tests/boxflight.mjs && node tests/boxflight.mjs --flat",
+    "test:targeting": "npm run test:lockbox && npm run test:lockscope && go test -count=1 ./internal/sim -run '^Test(Guided|Acquisition)' && node tests/rampflight.mjs && node tests/resolution.mjs --flat && node tests/resolution.mjs",
     "test:overrun": "node tests/bandgeometry.mjs && node tests/bandcrew.mjs --flat && node tests/bandcrew.mjs && node tests/bandcrew.mjs --touch && node tests/bandrun.mjs --flat && node tests/bandrun.mjs --outside && node tests/bandrun.mjs --touch && node tests/bandrun.mjs",
     "test:overrun-flight": "node tests/bandrun.mjs --film",
     "test:abyss": "node tests/riftgeometry.mjs && node tests/riftcourse.mjs && node tests/riftflight.mjs && node tests/riftflight.mjs --near && node tests/riftflight.mjs --touch && node tests/riftflight.mjs --flat && node tests/riftflight.mjs --saver && node tests/riftflight.mjs --serial && node tests/riftflight.mjs --reduced && node tests/riftsail.mjs && node tests/riftsail.mjs --touch && node tests/riftsail.mjs --flat && node tests/riftlayout.mjs && node tests/riftlayout.mjs --flat",

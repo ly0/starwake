@@ -14,13 +14,15 @@ import { stars } from './galaxy.js'
 import { vesselID } from './vessels.js'
 import { anchors, hasTarget } from './ui.js'
 import { instrument, readInstrument, reportHit, positionControls } from './lockscope.js'
+import { priorityMark, sceneMarks } from './operationflight.js'
 import { icon, kinds, color, dist, escapeHTML as esc } from './icons.js'
 
-export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGroup }) {
+export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGroup, focusFree }) {
   const box = document.querySelector('#locks'),
     menu = document.querySelector('#context')
   const entity = (id) => s.entities.find((e) => e.id === id && e.action !== 'cross')
   const contacts = new Map()
+  let firstBox = null
   positionControls(box)
   function hit(id, sum, label) {
     const plate = [...box.children].find(n => n.dataset.contact === id)
@@ -36,6 +38,16 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       return
     }
     if (s.self && !s.self.docked) toast('通道 ' + number + ' 空闲', false)
+  }
+  function cycle(step) {
+    const bank=[...contacts].filter(([id])=>entity(id))
+    const current=bank.findIndex(([id])=>id===s.selected)
+    if (!bank.length) {
+      if(s.self&&!s.self.docked)toast('尚未锁定目标', false)
+      return
+    }
+    const next=current<0?(step===1?0:bank.length-1):(current+step+bank.length)%bank.length
+    recall(bank[next][1].channel)
   }
   function reveal(item) {
     const a = item.getBoundingClientRect(),
@@ -94,11 +106,29 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     for (const name of tones) cue(name)
     contacts.clear()
     for (const t of tracks) contacts.set(t.id, t)
+    // Only focus a live mission contact from this batch once the server
+    // has assigned a channel. Never replace a pilot's existing selection.
+    if (firstBox) {
+      const q = s.scene?.rift?.objective
+      if (m.docked || q?.outcome || q?.id !== firstBox.site || !focusFree() ||
+          firstBox.hull !== (m.class || 0) || performance.now() > firstBox.until) firstBox = null
+      else {
+        const rows = sceneMarks(s,q).filter(n=>firstBox.ids.includes(n.id) && contacts.has(n.id))
+        const pick = priorityMark(s,rows)
+        if (pick) {
+          firstBox = null
+          select(pick.id, true)
+        }
+      }
+    }
     if (!changed) refresh()
     return changed
   }
   function refresh(reset = false) {
-    if (reset) contacts.clear()
+    if (reset) {
+      contacts.clear()
+      firstBox = null
+    } else if (firstBox && !focusFree()) firstBox = null
     document.body.classList.toggle('tracking', contacts.size > 0)
     if (!menu.hidden && (reset || (!menu.dataset.remote && !entity(menu.dataset.id)))) menu.hidden = true
     if (!menu.hidden && !menu.dataset.remote) {
@@ -142,7 +172,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       const subject = n.querySelector('.subject')
       subject.dataset.job = job
       subject.setAttribute('aria-pressed', String(s.selected === id))
-      subject.setAttribute('aria-keyshortcuts', 'Shift+' + track.channel)
+      const shortcut=track.channel<=10?'Shift+'+(track.channel%10):''
+      subject.setAttribute('aria-keyshortcuts', (shortcut?shortcut+' ':'')+'Shift+[ Shift+]')
       if (freshChoice) reveal(n)
       const b = n.querySelector('b'),
         small = n.querySelector('small'),
@@ -156,7 +187,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       setBands(bars,track.layers)
       n.querySelector('i').hidden = !bars.hidden
       subject.title = [
-        '通道 ' + track.channel + ' [Shift+' + track.channel + ']',
+        '通道 ' + track.channel + (shortcut?' ['+shortcut+']':'')+' · Shift+[ / ] 循环选择',
         e.name,
         dist(e.distance),
         detail,
@@ -203,6 +234,18 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   }
   function release(id) {
     if (contacts.has(id)) pin(id, true)
+  }
+  function submitBox(ids, drop) {
+    if(!ids.length || !s.features?.lockBox || !s.scene || !s.self || s.self.docked) return
+    const {sector,frame,rift}=s.scene
+    const sent = send(drop?'unlock':'lock',{
+      origin:sector.id+1, item:sector.orbit||0,
+      ref:frame, value:(s.self.class||0)+1, targets:ids,
+    })
+    const q = rift?.objective
+    firstBox = sent && !drop && !contacts.size && q && !q.outcome && focusFree()
+      ? { ids, site:q.id, hull:s.self.class||0, until:performance.now()+3000 }
+      : null
   }
   // Release a tapped key to act on the selection. A pointer press while
   // holding it consumes the gesture, even if keyup happens before mouseup.
@@ -594,6 +637,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     popup,
     movingKey: () => !!held,
     pin,
+    submitBox,
     release,
     hit,
     sync,
@@ -604,6 +648,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     hint,
     countdown,
     recall,
+    cycle,
     track: (id) => contacts.get(id),
   }
 }

@@ -75,14 +75,16 @@ type fleetBoost struct {
 	Scale float64 `json:"scale"`
 }
 type systemView struct {
-	Hull    int          `json:"hull"`
-	At      int64        `json:"at,omitempty"`
-	Runs    []runRecord  `json:"runs,omitempty"`
-	Buffs   []fleetBoost `json:"buffs,omitempty"`
-	Anchor  int          `json:"anchor,omitempty"`
-	Exhaust int          `json:"exhaust,omitempty"`
-	Snare   int          `json:"snare,omitempty"`
-	Arrest  int          `json:"arrest,omitempty"`
+	Channels int          `json:"channels,omitempty"`
+	Reach    int          `json:"reach,omitempty"`
+	Hull     int          `json:"hull"`
+	At       int64        `json:"at,omitempty"`
+	Runs     []runRecord  `json:"runs,omitempty"`
+	Buffs    []fleetBoost `json:"buffs,omitempty"`
+	Anchor   int          `json:"anchor,omitempty"`
+	Exhaust  int          `json:"exhaust,omitempty"`
+	Snare    int          `json:"snare,omitempty"`
+	Arrest   int          `json:"arrest,omitempty"`
 }
 type shipController struct {
 	hull                           int
@@ -124,6 +126,10 @@ func (p *pilot) controlView(save bool) *systemView {
 	}
 	if len(v.Runs)+len(v.Buffs)+v.Anchor+v.Snare+v.Exhaust+v.Arrest == 0 {
 		return nil
+	}
+	if !save {
+		v.Channels = p.channelLimit()
+		v.Reach = int(math.Round(p.radioReach() * 1000))
 	}
 	if save && p.grid != nil {
 		v.At = p.grid.world.gateTime()

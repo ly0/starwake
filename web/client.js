@@ -2918,6 +2918,7 @@ density.addEventListener('click', () => {
 })
 const windows = installWindows()
 const targets = targeting(s, { act, select, send, cue: audio.cue, toast,
+  focusFree: () => !s.selected && !s.landing && !directory.selected() && !$('#dialog').open,
   groupsFor: e => circuits.ordersFor(e), stopGroup: (...args) => circuits.stopGroup(...args) })
 s.primaryTarget = () => circuits.primaryTarget()
 s.contactPortrait = cargoIcon
@@ -2942,6 +2943,7 @@ const view = startScene(
     send('move', flightCommand(s.scene.sector, point))
   },
   tacticalSpace,
+  targets,
 )
 const panel = panels(s, { readShip:transmitOrder, send, toast, act, select, cue: audio.cue, route, view, compact, audio })
 const flights = (s.flights = flightControl(s, { panel, send, select, act, toast }))
@@ -3343,9 +3345,14 @@ window.addEventListener('keydown', (ev) => {
     ev.preventDefault()
     return act('longwave')
   }
-  if (ev.shiftKey && /^Digit[1-4]$/.test(ev.code) && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
+  if (ev.shiftKey && /^Digit\d$/.test(ev.code) && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
     ev.preventDefault()
-    return targets.recall(Number(ev.code.slice(-1)))
+    return targets.recall(Number(ev.code.slice(-1)) || 10)
+  }
+  if (ev.shiftKey && ['BracketLeft','BracketRight'].includes(ev.code) && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
+    ev.preventDefault()
+    if(!ev.repeat) targets.cycle(ev.code==='BracketRight'?1:-1)
+    return
   }
   if (ev.shiftKey && ev.code === 'KeyM' && !ev.altKey && !ev.metaKey && !ev.ctrlKey) {
     ev.preventDefault()
