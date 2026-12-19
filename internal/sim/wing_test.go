@@ -216,8 +216,8 @@ func TestWingUndock(t *testing.T) {
 			if p.Docked || distance(&p.ship, &z.port) > 4.89 || !p.face.valid() {
 				t.Fatal(id, i, "outside apron")
 			}
-			if i == 0 && (p.ship.X != z.port.X+1 || p.ship.Y != z.port.Y-1 || p.ship.Z != z.port.Z) {
-				t.Fatal("first plane")
+			if i == 0 && p.position().sub(flightCenter(&z.port)).sub(z.solid().outbound().mul(math.Sqrt2)).length() > 1e-9 {
+				t.Fatal("first ship missed the axis")
 			}
 			for _, q := range crew[:i] {
 				if d := distance(&p.ship, &q.ship); d < .88 {

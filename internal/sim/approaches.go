@@ -50,6 +50,7 @@ func (z *sector) approaches() {
 	h := harbourAt(z.info.ID, i)
 	pattern := h.pattern
 	if pattern < 0 {
+		z.clearDepartureBeacon()
 		return
 	}
 	b := geo.Anchorages[pattern]
@@ -60,19 +61,43 @@ func (z *sector) approaches() {
 	} else {
 		place(&z.gate, mooring{89, 17})
 	}
+	z.clearDepartureBeacon()
 	// Patrol and traffic start at the actual berth, not the old origin.
 	guard, trade := &z.crew[2], &z.crew[3]
 	guard.X, guard.Y = z.port.X+3, z.port.Y+5
 	trade.X, trade.Y = (z.port.X+z.gate.X)*.5, (z.port.Y+z.gate.Y)*.5
-	// A feeder rises from the freight level alongside the ship stop.
-	// Stagger the departure height and use the real side quays to plan
-	// turns. The axial pilot lane and the guard orbit stay clear.
+	// The feeder starts on the side of the transfer hall facing the
+	// freight district. Both its depth and its offset use the local dock.
 	if z.port.Kind == "station" && trade.Kind == "trader" {
-		radial := axis3{trade.X - z.port.X, trade.Y - z.port.Y, 0}.direction()
+		body := portBody(z.info.ID, i, &z.port)
+		out := body.outbound()
+		up := out.cross(body.x)
 		theta := float64(z.info.ID+17*i) * 2.399963229728653
-		arm := radial.mul(7.1 + 1.12*math.Cos(theta))
-		trade.X, trade.Y = z.port.X+arm.x, z.port.Y+arm.y
-		trade.Z = z.port.Z - ((stationDepthM+stationLeadM)*.001 + 1.32*math.Sin(theta))
+		side := body.x.mul(math.Copysign(1, flightCenter(&z.gate).sub(flightCenter(&z.port)).dot(body.x)))
+		arm := side.mul(7.1 + 1.12*math.Cos(theta)).add(up.mul(1.32 * math.Sin(theta)))
+		flyAlong(&trade.Entity, &z.port, arm.sub(out.mul((stationDepthM+stationLeadM)*.001)))
 	}
 	guard.home, trade.home = guard.Entity, trade.Entity
+}
+
+// These are local navigation marks, not stargates. Keep the published
+// station and the distance to the mark fixed. Rotate a hidden mark into
+// the same half-space as the side quay, leaving room for the service
+// loop and the hauler's approach on the orbital plane.
+func (z *sector) clearDepartureBeacon() {
+	if z.port.Kind != "station" || (z.gate.Kind != "beacon" && z.gate.Kind != "ferry") {
+		return
+	}
+	s, c := math.Sincos(stationYaw(&z.port))
+	n, side := axis3{s, -c, 0}, axis3{c, s, 0}
+	arm := flightCenter(&z.gate).sub(flightCenter(&z.port))
+	d := math.Hypot(arm.x, arm.y)
+	minimum := min(.78*d, 8.4)
+	if arm.dot(n) >= minimum {
+		return
+	}
+	projected := max(minimum, -arm.dot(n))
+	off := math.Copysign(math.Sqrt(max(0, d*d-projected*projected)), arm.dot(side))
+	point := n.mul(projected).add(side.mul(off))
+	z.gate.X, z.gate.Y = z.port.X+point.x, z.port.Y+point.y
 }

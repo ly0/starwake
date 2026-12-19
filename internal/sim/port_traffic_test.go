@@ -36,7 +36,9 @@ func TestPortWorkerLanes(t *testing.T) {
 			space := z.trafficSpace(me)
 			if host.Kind == "station" {
 				first, last := inner.sub(hub), outer.sub(hub)
-				first.z, last.z = 0, 0
+				out := a.body.outbound()
+				first = first.sub(out.mul(first.dot(out)))
+				last = last.sub(out.mul(last.dot(out)))
 				if math.Sqrt(laneDistance2(first, last, axis3{}))-space.radius < stationBoreM*.0005 {
 					t.Fatal("service craft in the approach", z.info.ID, z.info.Orbit, i)
 				}

@@ -270,7 +270,7 @@ func (f freeFlight) alignFromApron(start, run axis3) (axis3, bool) {
 		// A crowded berth can leave a capital ship off-centre inside
 		// the mouth. A line parallel to the bore still clips a taper.
 		// Aim inwards while clearing the lip, then turn for the warp.
-		axis := f.body.y
+		axis := f.body.outbound()
 		offset := start.sub(f.body.center)
 		across := offset.sub(axis.mul(offset.dot(axis)))
 		for _, span := range [...]float64{run.length() + f.radius + 8, run.length() + f.radius, f.radius} {

@@ -157,7 +157,7 @@ func (z *sector) runCrew(frame uint64) {
 				}
 			} else {
 				a.Action, a.Target = "orbit", anchor.ID
-				waypoint := Entity{X: anchor.X + 6*math.Cos(phase*5), Y: anchor.Y + 6*math.Sin(phase*5)}
+				waypoint := z.watchPoint(anchor, phase*5)
 				z.follow(a, &waypoint, npcDrive(4, 1350), 0)
 			}
 		case "trader":
@@ -180,6 +180,24 @@ func (z *sector) runCrew(frame uint64) {
 			}
 		}
 	}
+}
+
+// A station watch follows a circuit in front of the working face.
+// The tangent and height are relative to that port, independent of the
+// azimuth of the ecliptic. Gate patrols keep their original patrol plane.
+func (z *sector) watchPoint(anchor *Entity, angle float64) Entity {
+	s, c := math.Sincos(angle)
+	v := axis3{6 * c, 6 * s, 0}
+	if anchor.Kind == "station" {
+		body := z.solid()
+		n := body.outbound()
+		const lead = 2.48
+		r := math.Sqrt(36 - lead*lead)
+		v = body.x.mul(r * c).add(n.cross(body.x).mul(r * s)).add(n.mul(lead))
+	}
+	var e Entity
+	flyAlong(&e, anchor, v)
+	return e
 }
 
 func (z *sector) hunt(a *npc, index int, phase float64) {
@@ -210,7 +228,7 @@ func (z *sector) hunt(a *npc, index int, phase float64) {
 	if prey == nil {
 		a.Action, a.Target = "patrol", ""
 		angle := phase*8 + float64(index)*math.Pi
-		waypoint := Entity{X: a.home.X + 2*math.Cos(angle), Y: a.home.Y + 2*math.Sin(angle)}
+		waypoint := Entity{X: a.home.X + 2*math.Cos(angle), Y: a.home.Y + 2*math.Sin(angle), Z: a.home.Z}
 		z.follow(a, &waypoint, npcDrive(0, 950), 0)
 		return
 	}

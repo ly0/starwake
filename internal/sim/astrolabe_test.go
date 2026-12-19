@@ -60,7 +60,7 @@ func TestAstrolabeWorkingRun(t *testing.T) {
 	first.X, first.Y, first.Price = 500, -500, 9000000
 	expose(first)
 	a := r.p.Exposure
-	if a.Ref <= 0 || a.System != 0 || a.Star != 16 || a.A != (fieldFix{1, 100, 100}) || a.B != (fieldFix{}) {
+	if a.Ref <= 0 || a.System != 0 || a.Star != 16 || a.A != (fieldFix{1, 86, 113}) || a.B != (fieldFix{}) {
 		t.Fatal("first exposure", a)
 	}
 	for _, c := range []Command{first, atInstrument(r.p, "second", 16), atInstrument(r.p, "file", 16)} {

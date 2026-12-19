@@ -1,4 +1,4 @@
-// The pilot beacon stays above every approach. Radius and depth define
+// The pilot beacon sits just ahead of the mouth. Radius and depth define
 // the swept volume of a turning hull. The quays occupy only parts of its rim.
 import { districtWorks } from './portcrowns.js'
 import { gardens } from './gardens.js'
@@ -8,7 +8,7 @@ import { exchange } from './skyport.js'
 import { medicalInstitute } from './whitehart.js'
 import { buildQuay } from './quays.js'
 import * as T from 'three'
-import { stationRadii, serviceBay } from './stationgauge.js'
+import { stationRadii, stationElevations, serviceBay } from './stationgauge.js'
 
 const { depth, setback } = serviceBay
 
@@ -125,7 +125,9 @@ export function fitTerminal(yard, profile) {
   if (yard.metal.pos.length) alignCore(yard, radius)
   const unit = 1000 / radius
   const sill = radius - setback
-  yard.assembly.rotation.x = -Math.PI / 2
+  // The loft is built along +Z. In flight +Y is up and +Z is south.
+  // Keep yaw on the parent so the collider and atlas use the same mesh.
+  yard.assembly.rotation.x = -stationElevations[profile] * Math.PI / 180
   if (landmarkPort(profile)) {
     if (profile === 0) exchange(yard, { radius, sill, unit })
     else if (profile === 2) quarry(yard, { radius, sill, unit })

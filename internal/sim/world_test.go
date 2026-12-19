@@ -109,9 +109,10 @@ func TestPiratesFightAndReturn(t *testing.T) {
 	}
 	w.Command(p.ID, Command{Op: "dock"})
 	steps(w, 100)
-	if z.crew[0].HP != z.crew[0].MaxHP || !p.Docked {
-		t.Fatal("pirate or pilot did not recover")
+	if z.crew[0].HP != z.crew[0].MaxHP {
+		t.Fatal("pirate did not recover")
 	}
+	requireBerth(t, w, 150, p)
 	w.Command(p.ID, Command{Op: "undock"})
 	w.Command(p.ID, Command{Op: "approach", Target: "p2"})
 	p.Cargo = 55

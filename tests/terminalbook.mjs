@@ -84,10 +84,10 @@ try {
   await visible()
   assert.equal(await label('#name'), '白鹿径 · 白鹿庭医研院')
   assert.match(await label('#series'), /XD-53.*远征无畏舰/)
-  assert.match(await label('#caption'), /16\.23 倍/)
+  assert.match(await label('#caption'), /15\.97 倍/)
   assert.match(
     await label('#lines'),
-    /64,429 m.*3,970 m.*2,038 m × 1,881 m.*4,084 m.*6,400 m.*8,200 m.*1,158 m.*2,058 m/,
+    /63,393 m.*3,970 m.*2,038 m × 1,881 m.*4,084 m.*6,400 m.*8,200 m.*1,158 m.*2,058 m/,
   )
   const { ports, ships, facilities, readings } = await page.evaluate(() => {
     const { ports, ships, models, berths } = window.terminalDirectory

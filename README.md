@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.205.0　沿着白鹿庭的侧港进站
+
+[进港实拍和剖面](docs/sideport-205.md)　·　[查询旗舰泊位](https://ly0.github.io/starwake/docs/terminal-170.html)
+
+白鹿庭医研院的白瓷医疗港连着双层长街和研究楼群。25 种常规站按各自的港口朝向安排交通。选中空间站按 **D**，从侧方抵达会先对正港口，接着进港、制动。按 **空格** 可以中断。
+
 ## 0.204.0　军团设施和行星基地
 
 [图解](docs/meridian-204.md)　·　[海关改造](https://ly0.github.io/starwake/web/fieldbook.html#6834/frame)　·　[八类指挥中心](https://ly0.github.io/starwake/web/fieldbook.html#6825/compare)

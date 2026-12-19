@@ -147,7 +147,7 @@ func contestRestart(t *testing.T, order []string) {
 	}
 	now += 3601
 	w.Command(b.ID, Command{Op: "dock"})
-	steps(w, 130)
+	requireBerth(t, w, 250, b)
 	w.Command(b.ID, Command{Op: "claimZone", Mode: "release", Ref: l.ID})
 	if z.border != nil || z.objects["relay"] != nil {
 		t.Fatal("release")

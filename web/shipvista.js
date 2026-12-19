@@ -4,6 +4,7 @@
 import { serviceBay } from './stationgauge.js'
 import { hullAxes } from './hullaxes.js'
 import { faceAngles } from './spatial.js'
+import { portNormal } from './proportions.js'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 
@@ -37,12 +38,17 @@ function supports(site, box) {
   // The rest of the city remains at full size behind this foreground.
   // On shorter vessels show the near portion of the same landing circle.
   const rim = Math.min(serviceBay.bore / 2000, length * 0.93)
+  const out = portNormal(site.hub)
+  const c0 = Math.cos(site.yaw), s0 = Math.sin(site.yaw)
+  const vertical = Math.hypot(out[0],out[2])
   for (let i = 0; i < 24; i++) {
     const t = (i * Math.PI) / 12
+    const side = Math.cos(t) * rim, up = Math.sin(t) * rim
+    const depth = serviceBay.lead / 1000
     points.push(
-      beacon[0] + Math.cos(t) * rim,
-      beacon[1] - serviceBay.lead / 1000,
-      beacon[2] + Math.sin(t) * rim,
+      beacon[0] - out[0]*depth + c0*side - s0*out[1]*up,
+      beacon[1] - out[1]*depth + vertical*up,
+      beacon[2] - out[2]*depth - s0*side - c0*out[1]*up,
     )
   }
   points.push(...beacon)

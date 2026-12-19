@@ -86,14 +86,14 @@ func (p *pilot) circlePlane(e *Entity, arm, normal axis3, r float64) (axis3, flo
 		}
 	}
 	// A broad hull may not fit any great circle through the beacon at
-	// the mouth of the dock. Climb a parallel of the same sphere first.
+	// the mouth of the dock. Offset the plane along the approach axis.
 	// This keeps the selected hull-to-beacon range exact at every azimuth.
 	if e.Kind == "station" {
-		n := axis3{z: 1}
+		n := f.body.outbound()
 		for step := 1; step <= 18; step++ {
 			h := float64(step) * .05 * r
 			path := math.Sqrt(r*r - h*h)
-			if f.clearRing(center.add(axis3{z: h}), arm, n, path, .10) {
+			if f.clearRing(center.add(n.mul(h)), arm, n, path, .10) {
 				p.orbitLift = h
 				return n, r
 			}
@@ -282,7 +282,7 @@ func (p *pilot) ringEntry(m envelope, e *Entity, r float64, rel axis3) {
 	// Leave a clear flying entry alone, even for an inclined tight ring.
 	pos0, smoothV := p.position(), p.velocity
 	guide := p.guide
-	center0 := axis3{e.X, e.Y, e.Z + p.orbitLift}
+	center0 := flightCenter(e).add(n.mul(p.orbitLift))
 	blocked := false
 	// Heavy hulls can still be approaching the structure at tick 192.
 	for i := 0; i < 192+int(math.Ceil(5*m.tau/flightStep)); i++ {

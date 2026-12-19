@@ -69,7 +69,7 @@ type helmReading struct {
 	Departure departureReading `json:"departure,omitzero"`
 	Berth     berthReading     `json:"berth,omitzero"`
 	Keel      *keelReading     `json:"keel,omitempty"`
-	Lift      int32            `json:"lift,omitzero"`  // Metres above the selected beacon, only while in an offset orbit.
+	Lift      int32            `json:"lift,omitzero"`  // Metres from the beacon along Plane, only while in an offset orbit.
 	Plane     [3]int32         `json:"plane,omitzero"` // Orbit normal in millionths, private to the steering pilot.
 	Contact   [3]int32         `json:"contact,omitzero"`
 	Strike    coastStrike      `json:"strike,omitzero"`

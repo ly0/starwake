@@ -10,6 +10,7 @@ type berthReading struct {
 	Closing int      `json:"closing"`
 	Point   [3]int32 `json:"point"` // Station fix used for the closing rate, even on a detour.
 	Via     [3]int32 `json:"via,omitzero"`
+	Lead    bool     `json:"lead,omitempty"`
 	Ticks   int      `json:"ticks,omitempty"`
 }
 
@@ -17,10 +18,41 @@ func (p *pilot) dockingFix(e *Entity) axis3 {
 	if e.Kind == "habitat" {
 		return p.formationGoal(e, e.rim()+p.ship.rim()+citadelCaptureKM)
 	}
-	if p.ship.RimM > 0 {
-		return p.formationGoal(e, p.ship.rim()+.54)
+	hub := flightCenter(e)
+	if !p.approachSet {
+		// The outer turn is on the extended centreline. A pilot already
+		// inside the approach cone may continue directly. Cross traffic
+		// and traffic arriving over a roof first line up outside the lip.
+		out := p.grid.solid().outbound()
+		p.arm = axis3{}
+		if p.ship.RimM > 0 {
+			p.arm = out.mul(p.ship.rim() + .54)
+		}
+		p.approachSet = true
+		p.landing.turn = axis3{}
+		delta := p.position().sub(hub.add(p.arm))
+		const halfAngle = 18 * math.Pi / 180
+		if span := delta.length(); span > .025 && delta.dot(out) < span*math.Cos(halfAngle) {
+			run := min(3.4, max(1.1, .42*span, .9*p.ship.rim()))
+			p.landing.turn = hub.add(p.arm).add(out.mul(run))
+		}
 	}
-	return axis3{e.X, e.Y, e.Z}
+	return hub.add(p.arm)
+}
+
+func (p *pilot) approachBerth(m envelope, e *Entity) bool {
+	end := p.dockingFix(e)
+	if turn := p.landing.turn; turn != (axis3{}) {
+		// The outer leg may itself need a detour or an emergency stop.
+		// Run the regular inertial solver on both legs. A change of
+		// speed, interruption or repeated order must not skip the turn.
+		if !p.flyPass(m, e, turn) && p.attain(m, turn) {
+			p.pass = localPass{}
+			p.landing.turn = axis3{}
+		}
+		return false
+	}
+	return !p.flyPass(m, e, end) && p.attain(m, end)
 }
 
 func (p *pilot) berthStatus() berthReading {
@@ -46,6 +78,10 @@ func (p *pilot) berthStatus() berthReading {
 	if p.pass.leg {
 		r.Phase = "via"
 		r.Via = millimetres(p.pass.via)
+		return r
+	}
+	if p.landing.turn != (axis3{}) {
+		r.Phase, r.Via, r.Lead = "via", millimetres(p.landing.turn), true
 		return r
 	}
 	// A reverse plume can turn the ship without reducing its speed. Use

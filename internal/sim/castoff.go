@@ -23,7 +23,7 @@ type departureTrack struct {
 func (z *sector) departureSlot(body structure, number int) departureTrack {
 	p := &z.port
 	hub := axis3{p.X, p.Y, p.Z}
-	out := hub.sub(body.center).direction()
+	out := body.outbound()
 	across := axis3{out.y, -out.x, 0}.direction()
 	up := axis3{across.y * out.z, -across.x * out.z, across.x*out.y - across.y*out.x}
 	offset := [...]float64{0, 1, -1, 2, -2}

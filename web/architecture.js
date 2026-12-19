@@ -178,8 +178,8 @@ function geometry(lit, rand) {
   const blocks = []
   const formed = []
   const boards=[]
-  function board(a,b,c,d,from=0,to=1){
-    boards.push([pos.length/3,from,to])
+  function board(a,b,c,d,from=0,to=1,panel=0){
+    boards.push([pos.length/3,from,to,panel])
     face(a,b,c,d,0xffffff)
   }
   // Rolled skin uses explicit corner normals. It never shares a vertex
@@ -323,7 +323,11 @@ function geometry(lit, rand) {
     return new T.Mesh(geo, material)
   }
   const scalePlates = (k) => { for (let i = 1; i < blocks.length; i += 2) blocks[i] *= k }
-  return { face, skin, board, boards, box, radial, arc, tower, beam, finish, pos, scalePlates }
+  // Rotate explicit corner normals together with the rolled skin.
+  function orient(turn) {
+    for (const row of formed) if (row[1]) row[1] = row[1].map(turn)
+  }
+  return { face, skin, board, boards, box, radial, arc, tower, beam, finish, pos, scalePlates, orient }
 }
 
 export function yard(seedValue) {

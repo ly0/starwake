@@ -337,13 +337,13 @@ func TestCitadelRunway(t *testing.T) {
 		if p.Active != i || p.Docked {
 			t.Fatal("initial departure", i)
 		}
-		// A grandfathered hull starts above the mouth. Test both its
+		// A grandfathered hull starts outside the mouth. Test both its
 		// unobstructed runway and a pilot who has drifted alongside
 		// the actual outer collar before aligning toward the bulkhead.
 		if i%2 == 0 {
 			body := z.solid()
-			up := axis3{z: 1}
-			top := body.center.add(axis3{x: 3.94, z: body.model.scale + p.ship.rim() + 2})
+			up := body.outbound()
+			top := body.center.add(body.x.mul(3.94)).add(up.mul(body.model.scale + p.ship.rim() + 2))
 			h := body.cast(top, up.mul(-12), p.flightSpace().radius)
 			if !h.hit() {
 				t.Fatal("missing lip", i)

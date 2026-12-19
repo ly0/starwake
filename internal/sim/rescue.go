@@ -228,13 +228,20 @@ func (z *sector) callWhalelight(now int64) {
 	// radial drift and the attached recovery capsules.
 	hub := axis3{z.port.X, z.port.Y, z.port.Z}
 	f := z.trafficSpace(&Entity{Kind: "trader", Variant: rescueVariant, Class: rescueClass})
-	normal := axis3{z: 1}
+	normal := f.body.outbound()
+	found := false
 	for _, slope := range [...]float64{.60, .46, .33, .20, .12, .06, .03} {
 		candidate := axis3{slope * s, -slope * c, math.Sqrt(1 - slope*slope)}
 		if f.clearRing(hub, u, candidate, rescueRadius, .50) {
 			normal = candidate
+			found = true
 			break
 		}
+	}
+	if !found {
+		// The original ascending node may itself lie behind the new
+		// side quay. In that case use the plane of the port face.
+		u = f.body.x.mul(c).add(normal.cross(f.body.x).mul(s))
 	}
 	v := normal.cross(u)
 	radial := u.mul(.8).add(v.mul(.6))

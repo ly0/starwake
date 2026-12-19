@@ -37,7 +37,9 @@ function profile(k) {
   return table
 }
 
-export function dockingTicks(drive, metres) {
+// A turn is continuous helm control. The second leg starts at rest
+// with the same available thrust as at the end of the first leg.
+export function dockingTicks(drive, metres, initialRamp = 0) {
   if (metres <= 1000 + 1e-5) return 1
   const k = tau(drive)
   if (!(k > 0 && k <= 60 && drive.cruise > 0 && Number.isFinite(metres))) return null
@@ -46,7 +48,7 @@ export function dockingTicks(drive, metres) {
   // Under a held command u this range changes by exactly step * u.
   let left = metres / drive.cruise,
     speed = 0,
-    phase = 0,
+    phase = initialRamp,
     elapsed = 0
   let count = 0,
     taper = 0,

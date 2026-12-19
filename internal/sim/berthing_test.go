@@ -218,7 +218,9 @@ func TestBerthPasses(t *testing.T) {
 	for model, z := range sites[:gateModelStart] {
 		port := &z.port
 		c := axis3{port.X, port.Y, port.Z}
-		front := c.sub(z.solid().center).direction()
+		body := z.solid()
+		front := body.outbound()
+		up := front.cross(body.x)
 		for class := range 8 {
 			p := &pilot{grid: z, sector: z.info.ID}
 			p.Level, p.Active = 1, class
@@ -237,10 +239,14 @@ func TestBerthPasses(t *testing.T) {
 				case 0, 1, 2, 3:
 					pos = c.add(front.mul(.5 + float64(j)*.15))
 				case 4, 5, 6, 7:
-					pos = c.sub(front.mul(5)).add(axis3{math.Sin(cp), math.Cos(cp), 0}.mul(7))
+					// Cross the aperture at right angles to its actual axis.
+					pos = c.sub(front.mul(5)).add(body.x.mul(math.Sin(cp) * 7)).add(up.mul(math.Cos(cp) * 7))
 				default:
 					pos = c.add(axis3{math.Sin(cp), math.Cos(cp), math.Sin(cp * 2)}.mul(10))
 				}
+				// Restore a valid start as the live save reader does. An
+				// arbitrary trial point may be under the skin of a tower.
+				pos, _ = p.flightSpace().checkedFix(pos)
 				p.ship.X, p.ship.Y, p.ship.Z = pos.x, pos.y, pos.z
 				initial := axis3{math.Cos(cp), -math.Sin(cp), math.Cos(cp * 2)}.direction().mul(.64 * p.drive().limit)
 				if j < 4 {
@@ -285,7 +291,14 @@ func TestBerthPasses(t *testing.T) {
 					switch r.Phase {
 					case "via":
 						turns++
-						if r.Via != millimetres(p.pass.via) || r.Ticks != 0 {
+						expected := p.pass.via
+						if r.Lead {
+							expected = p.landing.turn
+							if p.pass.leg || expected == (axis3{}) || expected.sub(c).direction().dot(front) < .99999 {
+								t.Fatal("wrong lead-in", r, port.ID)
+							}
+						}
+						if r.Via != millimetres(expected) || r.Ticks != 0 {
 							t.Fatal("incorrect clearance point", r)
 						}
 					case "clear":

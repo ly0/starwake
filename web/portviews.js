@@ -7,7 +7,7 @@ const prospects = [
   [-0.42, -0.19, 2.62],
   [-0.54, -0.31, 2.96],
   [0.34, 0.27, 2.79],
-  [0.37, 0.277, 2.71],
+  [0.736, 0.137, 2.35],
   [0.52, 0.053, 2.95],
   [0.66, 0.44, 2.76],
   [-0.43, 0.35, 2.7],
@@ -34,18 +34,22 @@ export function stationSight(id, azimuth, radius, portrait) {
   return { yaw: yaw - azimuth, pitch, range: (range + 1.05 * portrait) * radius }
 }
 
-// The open berth is mostly below the beacon. From a resumed ship near
-// the lip, include both its working shoulder and the nav light in view.
-// Controls and axial arrival sequences have precedence over this pose.
-export function quayPose(id, ship, hub, fov, portrait) {
+// Aim between the beacon and the illuminated inner jamb. A resumed
+// camera must handle arrivals from behind the station as well as pilots
+// sitting directly on its approach axis. Pilot input always takes priority.
+export function quayPose(id, ship, hub, offset, fov, portrait) {
   const dx = hub.x - ship.x,
+    dy = ship.y - hub.y,
     dz = ship.z - hub.z
   const side = Math.hypot(dx, dz)
   if (side < 0.025) return null
-  const toward = Math.atan2(ship.y - hub.y, side)
-  const work = Math.atan2(ship.y - hub.y + 5.42, side)
-  const margin = Math.min(0.54, ((fov * Math.PI) / 180) * (id === 0 ? 0.513 : 0.577))
-  const pitch = Math.min(1.29, Math.max(-1.29, Math.min(work, toward + margin)))
-  const bank = id === 0 ? -0.314 : id === 5 || id === 2 ? -0.033 : 0.178
-  return { yaw: Math.atan2(dx, dz) + bank * (1 - 0.61 * portrait), pitch }
+  const toward = Math.atan2(dy, side)
+  const k = Math.min(5.42, side * .64) / offset.length()
+  const viewX = dx + offset.x*k, viewZ = dz - offset.z*k
+  const work = Math.atan2(dy-offset.y*k, Math.hypot(viewX,viewZ))
+  const margin = Math.min(.36, (fov * Math.PI / 180) * .36)
+  const bias = (id === 5 ? .114 : .084) * (1-.69*portrait)
+  const pitch = Math.max(-1.29,toward-margin,Math.min(1.29,toward+margin,work+bias))
+  const bank = id === 0 ? -.284 : id === 5 ? -.292 : id === 2 ? -.175 : .212
+  return { yaw: Math.atan2(viewX, viewZ) + bank * (1 - 0.61 * portrait), pitch }
 }

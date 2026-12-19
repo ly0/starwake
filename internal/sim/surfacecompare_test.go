@@ -71,8 +71,16 @@ func TestSurfaceComparison(t *testing.T) {
 	p.Level = 1
 	p.setStats()
 	// Oblique strike across two facets of the lower freight deck.
-	p.ship.X, p.ship.Y, p.ship.Z = -3.23, 5, -7.617
-	p.velocityAt(axis3{-.29, .314, -.94})
+	body := z.solid()
+	ahead := body.outbound()
+	u, v := body.x, ahead.cross(body.x)
+	sn, cs := math.Sincos(.65)
+	along := func(x, y, z float64) axis3 {
+		return u.mul(cs*x + sn*y).add(v.mul(-sn*x + cs*y)).add(ahead.mul(z))
+	}
+	begin := flightCenter(&z.port).add(along(3.77, 0, -7.617))
+	p.ship.X, p.ship.Y, p.ship.Z = begin.x, begin.y, begin.z
+	p.velocityAt(along(-.29, .314, -.94))
 	p.stop()
 	initial := p.helmReading()
 	strike := initial.Strike

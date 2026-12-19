@@ -78,15 +78,16 @@ var mooringDirections = func() (v [1536]axis3) {
 // transponder. The departure of one pilot may occupy several lanes.
 func (z *sector) undockPoint(p *pilot) axis3 {
 	hub := axis3{z.port.X, z.port.Y, z.port.Z}
-	best := hub.add(axis3{1, -1, 0})
 	quality := -1.
 	space := freeFlight{z.solid(), portLibrary().radius[p.Class] + hullPadding, z.limitKM()}
+	axis := space.body.outbound()
+	best := hub.add(axis.mul(math.Sqrt2))
 	var lanes []packetLane
 	var reserve float64
 	if p.ship.RimM > 0 {
 		lanes = z.packetLanes()
 		reserve = p.ship.rim() + portLibrary().traffic[2] + hullPadding + .08
-		best = hub.add(hub.sub(space.body.center).direction().mul(p.ship.rim() + .58))
+		best = hub.add(axis.mul(p.ship.rim() + .58))
 	}
 	free := func(a axis3) bool {
 		if !z.inside(a.x, a.y, a.z) || !lanesClear(lanes, a.sub(hub), reserve) || space.body.occupied(a, space.radius) {
@@ -131,7 +132,6 @@ func (z *sector) undockPoint(p *pilot) axis3 {
 	if free(best) {
 		return best
 	}
-	axis := hub.sub(space.body.center).direction()
 	left := normalTo(axis).direction()
 	up := axis.cross(left)
 	// Try to retain immediate docking eligibility, including for a very
@@ -161,15 +161,13 @@ func (z *sector) undockPoint(p *pilot) axis3 {
 			}
 		}
 	}
-	out := axis3{-hub.x, -hub.y, 0}.direction()
-	side := axis3{out.y, -out.x, 0}
-	// Fill a flat row before opening the upper and lower rows.
+	// Fill one row of the apron before using the next row. The frame
+	// is shared with controlled departures, including inclined docks.
 	for _, r := range []float64{2.35, 3.3, 4.25, 1.40} {
-		base := hub.add(out.mul(r))
+		base := hub.add(axis.mul(r))
 		for _, h := range [...]int{0, -1, 1, -2, 2, -3, 3} {
 			for _, n := range [...]int{0, 1, -1, 2, -2, 3, -3} {
-				lane := base.add(side.mul(float64(n) * .95))
-				lane.z += float64(h) * .95
+				lane := base.add(left.mul(float64(n) * .95)).add(up.mul(float64(h) * .95))
 				if lane.sub(hub).length() <= 4.88 && free(lane) {
 					return lane
 				}

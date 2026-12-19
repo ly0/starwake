@@ -196,13 +196,14 @@ func (l *packetLine) quay(z *sector, course axis3) axis3 {
 	return across.mul(offset)
 }
 
-// Keep the whole 6.7 km straight leg above the face of the station. A
-// descending departure starts higher, with its vector to the real waypoint
-// unchanged. Apply this lift in all three projections (flight, chart, helm).
+// Keep the liner's entire leg in front of the city while preserving the
+// course to the gate. The margin covers the steepest installation and
+// full swept hull. Mirror this translation in web/fairway.js.
 func (l *packetLine) pier(z *sector, course axis3) axis3 {
 	at := l.quay(z, course)
-	at.z = max(0., -course.z*packetApronKM)
-	return at
+	s, c := math.Sincos(stationYaw(&z.port))
+	n := axis3{s, -c, 0}
+	return at.add(n.mul(max(0., 1.67-at.dot(n)-min(0., course.dot(n)*packetApronKM))))
 }
 func flyAlong(e, anchor *Entity, offset axis3) {
 	e.X, e.Y, e.Z = anchor.X+offset.x, anchor.Y+offset.y, anchor.Z+offset.z

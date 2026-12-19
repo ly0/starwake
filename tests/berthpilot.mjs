@@ -43,7 +43,9 @@ await game(
     if (tactical) assert.equal(await p.locator(lens).count(), 0)
     else {
       await open()
-      await wait(() => document.querySelector('#world').dataset.apron === 'approach')
+      // Exercise camera toggling before the outer turn. The tick at
+      // handover has zero speed and cannot test an inertial abort.
+      await wait(() => document.querySelector('#world').dataset.apron === 'via' && messages.self.helm?.berth?.lead)
       await p.locator(lens).focus()
       await key('Enter')
       await released()

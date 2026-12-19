@@ -10,7 +10,7 @@ export function approachReading(helm) {
   const d = Math.hypot(...point.map((n, i) => n - helm.position[i])) / 1000
   const rate = Math.abs(closing) / 1000
   const away = closing < -50
-  const label = labels[phase] || '进港'
+  const label = helm.berth.lead ? '对正' : labels[phase] || '进港'
   const range = d >= 1000 ? (d / 1000).toFixed(d < 10000 ? 2 : 1) + ' km' : d.toFixed(d < 10 ? 1 : 0) + ' m'
   const radial = (away ? '−' : '') + rate.toFixed(rate < 10 ? 1 : 0) + ' m/s'
   const time = ticks ? (ticks / 5).toFixed(1) + ' s' : ''

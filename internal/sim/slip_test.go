@@ -65,11 +65,15 @@ func TestSlipMotion(t *testing.T) {
 	}
 }
 
-// The same beacon seen from below is behind the new lower concourse.
+// Observe the same beacon from behind the freight concourse.
 func TestSlipBehindExchange(t *testing.T) {
 	w := New()
 	p := join(t, w, "pilot", 0)
-	p.ship.Z = -165
+	body := p.grid.solid()
+	stop := flightCenter(&p.grid.port).sub(body.outbound().mul((stationLeadM + stationDepthM) * .001))
+	beam := stop.sub(flightCenter(&p.grid.gate)).direction()
+	start := stop.add(beam.mul(165))
+	p.ship.X, p.ship.Y, p.ship.Z = start.x, start.y, start.z
 	w.Command(p.ID, Command{Op: "slip", Target: "beacon"})
 	steps(w, alignTicks-1)
 	if p.Action != "align" {

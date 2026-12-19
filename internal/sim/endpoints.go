@@ -115,9 +115,19 @@ func stationYaw(hub *Entity) float64 {
 	return math.Atan2(-x, y)
 }
 
+// The station casting already carries the pitch of the launch canal.
+// Its turntable applies only yaw. A solid uses east/north/up, while
+// fold routes below use east/south/up.
+func berthNormal(kind int) axis3 {
+	s, c := math.Sincos(float64(stationElevations[kind]) * math.Pi / 180)
+	return axis3{0, s, c}
+}
+
 func stationCenter(hub *Entity, kind int) axis3 {
 	k := stationRadius(kind) + (stationLeadM-stationSetbackM)*.001
-	return axis3{z:-k}
+	s, c := math.Sincos(stationYaw(hub))
+	n := berthNormal(kind)
+	return axis3{s * n.z, c * n.z, n.y}.mul(-k)
 }
 
 func clearDeparture(facing, offset axis3, hub *Entity, gate bool, kind int) axis3 {

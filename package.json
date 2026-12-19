@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.204.0",
+  "version": "0.205.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -66,7 +66,7 @@
     "test:optics": "node tests/parallax.mjs --sweep && node tests/observatory.mjs",
     "test:castoff": "go test -count=1 ./internal/sim -run '^TestDeparture' && node tests/casttime.mjs && node tests/castwire.mjs && node tests/castoff.mjs && node tests/castoff.mjs --phone && node tests/castoff.mjs --flat && node tests/castlayout.mjs && node tests/castlayout.mjs --flat && node tests/castreel.mjs && node tests/castlog.mjs",
     "test:stowage": "go test -count=1 ./internal/sim -run '^TestStow' && node tests/stowage.mjs && node tests/stowage.mjs --flat && node tests/stowage.mjs --touch && node tests/stowmarket.mjs && node tests/stowindustry.mjs && node tests/stowindustry.mjs --touch && node tests/stowwindow.mjs && node tests/stowlayout.mjs && node tools/ship/pioneer/transfers.mjs --check && node tests/liftfit.mjs && node tests/liftbay.mjs && node tests/transferports.mjs && node tests/liftplay.mjs && node tests/liftplay.mjs --touch && node tests/liftplay.mjs --still",
-    "test:berthing": "node tests/berthtime.mjs && go test -count=1 ./internal/sim -run '^TestBerth' && node tests/berthwire.mjs && node tests/berthpilot.mjs && node tests/berthpilot.mjs --phone && node tests/berthpilot.mjs --tactical && node tests/sailing.mjs",
+    "test:berthing": "node tests/berthtime.mjs && go test -count=1 ./internal/sim -run '^TestBerth' && node tests/berthwire.mjs && node tests/berthpilot.mjs && node tests/berthpilot.mjs --phone && node tests/berthpilot.mjs --tactical && node tests/sideport.mjs && node tests/sailing.mjs",
     "test:postroute": "node tests/postroute.mjs",
     "test:regatta": "node tests/controlradius.mjs && node tests/regatta.mjs && node tests/cupmobile.mjs && node tests/entrylimits.mjs && node tests/meet.mjs && node tests/slalom.mjs && node tests/finishline.mjs",
     "test:sailing": "node tests/sailing.mjs",

@@ -183,7 +183,7 @@ type pilot struct {
 	velocity     axis3 // local km/s, never supplied by a client
 	motionAt     int64 // civil milliseconds at the most recent flight step
 	orbitNormal  axis3
-	orbitLift    float64 // km above a station's pilot beacon, zero for a great circle
+	orbitLift    float64 // km along the station's approach axis, zero for a great circle
 	// Running clocks belong to connected pilots only. Best times are saved.
 	practice      *harbourLane
 	trialRequest  int64 // last accepted request for this connection, even after an immediate abort

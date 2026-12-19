@@ -417,10 +417,7 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 			arrived = true
 			break
 		}
-		end := p.dockingFix(e)
-		if !p.flyPass(m, e, end) {
-			arrived = p.attain(m, end)
-		}
+		arrived = p.approachBerth(m, e)
 	case "approach":
 		radius += e.rim() + p.ship.rim()
 		if lead != (axis3{}) {

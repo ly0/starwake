@@ -218,6 +218,12 @@ func TestKeelCrew(t *testing.T) {
 		p := join(t, w, "visiting", 0)
 		drillAtBerth(t, p.grid)
 		a := &p.grid.crew[j]
+		// The new freight gallery covers the loading stop. Let a hauler
+		// enter open space before testing a vertical strike from above.
+		f := p.grid.trafficSpace(&a.Entity)
+		for n := 0; n < 150 && f.body.occupied(axis3{a.X, a.Y, a.Z}, 1.1); n++ {
+			w.Tick(nil)
+		}
 		r := p.flightSpace().radius + p.grid.trafficSpace(&a.Entity).radius
 		old := axis3{a.X, a.Y, a.Z}
 		placeKeel(p, 0, old.add(axis3{z: r + .15}), axis3{z: -2}, false)

@@ -9,6 +9,22 @@ func (w waypoint) point() axis3 { return axis3{w.X, w.Y, w.Z} }
 // checkpoint, and must never advance a defence wave or pay a reward.
 func (z *sector) plotConvoy(c *escortRoute) bool {
 	f := freeFlight{z.solid(), padKM, z.limitKM()}
+	// The authored loop is relative to the first station, with its
+	// outbound leg at a bearing of 152 degrees. Use each station's
+	// local bearing and mirror the loop to face its actual freight buoy.
+	s, co := math.Sincos(stationYaw(&z.port))
+	n, tangent := axis3{s, -co, 0}, axis3{co, s, 0}
+	hub := flightCenter(&z.port)
+	if flightCenter(&z.gate).sub(hub).dot(tangent) < 0 {
+		tangent = tangent.mul(-1)
+	}
+	s, co = math.Sincos(28 * math.Pi / 180)
+	for _, index := range [...]int{1, 2, 4} {
+		point := &c.Path[index]
+		arm := point.point().sub(c.Path[0].point())
+		at := hub.add(n.mul(-co*arm.x + s*arm.y)).add(tangent.mul(s*arm.x + co*arm.y))
+		point.X, point.Y = at.x, at.y
+	}
 	c.Path[0] = waypoint{Name: z.port.Name, X: z.port.X, Y: z.port.Y}
 	c.Path[3] = waypoint{Name: z.gate.Name, X: z.gate.X, Y: z.gate.Y}
 	c.Path[5] = c.Path[0]

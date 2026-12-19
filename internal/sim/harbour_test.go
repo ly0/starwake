@@ -88,9 +88,9 @@ func TestSiteRings(t *testing.T) {
 				var jumps []*pilot
 				ok := false
 				// Preserve the ordinary flight budget. Allow a flank passage
-                // across the full enlarged city at the unboosted speed.
-                ticks:=800+int(math.Ceil(max(0.,start.sub(center).length()-10)*2/(p.drive().limit*flightStep)))
-                for tick := 0; tick < ticks; tick++ {
+				// across the full enlarged city at the unboosted speed.
+				ticks := 800 + int(math.Ceil(max(0., start.sub(center).length()-10)*2/(p.drive().limit*flightStep)))
+				for tick := 0; tick < ticks; tick++ {
 					z.fly(p, &jumps)
 					switch act {
 					case "dock":
@@ -190,7 +190,11 @@ func TestPhysicalClearance(t *testing.T) {
 
 func TestSavedHarbourFix(t *testing.T) {
 	w := New()
-	old := profile{Version: 1, Sector: 0, Level: 1, Hull: 76, Shield: 99, Energy: 57, Credits: 234567, X: firstPierX, Y: firstPierY, Z: -(stationLeadM + stationDepthM) * .001}
+	hub := radialAnchor(0, 0)
+	hub.Variant = codex.Sectors[0].PortClass
+	out := portBody(0, 0, &hub).outbound()
+	stop := flightCenter(&hub).sub(out.mul((stationLeadM + stationDepthM) * .001))
+	old := profile{Version: 1, Sector: 0, Level: 1, Hull: 76, Shield: 99, Energy: 57, Credits: 234567, X: stop.x, Y: stop.y, Z: stop.z}
 	enter := func(data []byte) *pilot {
 		t.Helper()
 		if err := w.JoinSession("retro", "retro", 0, data, "s3"); err != nil {
@@ -222,8 +226,12 @@ func TestSavedHarbourFix(t *testing.T) {
 func TestObstructedHarbourSlip(t *testing.T) {
 	w := New()
 	// This mark is well outside the facility and over 150 km away.
-	// The line to it, after alignment, passes straight through a strut.
-	saved := profile{Version: 1, Sector: 0, Level: 1, Hull: 150, Shield: 100, Energy: 100, X: -3.35, Y: 5, Z: 100}
+	// The line to it, after alignment, cuts through the rear arrestor.
+	hub := radialAnchor(0, 0)
+	hub.Variant = codex.Sectors[0].PortClass
+	out := portBody(0, 0, &hub).outbound()
+	stop := flightCenter(&hub).sub(out.mul((stationLeadM + stationDepthM) * .001))
+	saved := profile{Version: 1, Sector: 0, Level: 1, Hull: 150, Shield: 100, Energy: 100, X: stop.x, Y: stop.y, Z: 100}
 	if err := w.JoinSession("slip", "slip", 0, saved.encode(), "s3"); err != nil {
 		t.Fatal(err)
 	}

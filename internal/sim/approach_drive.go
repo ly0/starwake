@@ -186,7 +186,7 @@ func (p *pilot) circleWith(m envelope, e *Entity, lead axis3) {
 		p.pass.inspect = true
 	}
 	if p.orbitLift > 0 {
-		rel.z -= p.orbitLift
+		rel = rel.sub(p.orbitNormal.mul(p.orbitLift))
 		r = math.Sqrt(max(0., r*r-p.orbitLift*p.orbitLift))
 	}
 	if p.pass.inspect {

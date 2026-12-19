@@ -2,6 +2,7 @@
 // installations in this system, never to the distant star beyond a gate.
 import { stars, gridOf, systemOf, gateWay, gateDest, portName, gateName, portAt } from './galaxy.js'
 import { berthPosition, chartRim } from './installation.js'
+import { installedYaw } from './proportions.js'
 import { phase, shipCode } from './timetable.js'
 import { gateDrop, jumpRange, reception } from './fastest.js'
 import { aimAt } from './sightline.js'
@@ -42,7 +43,12 @@ export function freightLane(id, way, line, anchor) {
     const serial = Number.parseInt(line.code.slice(1), 16)
     const offset = 5.84 + 0.63 * Math.cos(serial * 2.3999632297)
     const sign = x * sideways[0] - y * sideways[2] > 0 ? -1 : 1
-    quay = add([x, base[1] + Math.max(0, -dy * 6.7), -y], times(sideways, sign * offset))
+    const yaw = installedYaw({ kind: 'station', x, y })
+    const outward = [Math.sin(yaw), 0, Math.cos(yaw)]
+    const along = (a) => outward[0] * a[0] + outward[2] * a[2]
+    const at = times(sideways, sign * offset)
+    const shift = Math.max(0, 1.67 - along(at) - Math.min(0, along(n) * 6.7))
+    quay = add(add([x, base[1], -y], at), times(outward, shift))
   }
   const rim=port ? 0 : chartRim(stars[id],way)
   const local = (km) => add(quay, times(n, km+rim))

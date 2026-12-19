@@ -33,6 +33,7 @@ type metalBox struct {
 	right  int32
 }
 type metalMesh struct {
+	bore               axis3
 	guides             [98]float64
 	faces              []byte
 	boxes              []metalBox
@@ -80,10 +81,12 @@ func loadSolids() *solidLibrary {
 		m.count = read()
 		m.faces, raw = raw[:m.count*18], raw[m.count*18:]
 		if i < len(stationRadii) {
+			m.bore = berthNormal(i)
 			m.scale = stationRadius(i)
 			m.unit = m.scale / stationUnits
 			m.reach = m.scale
 		} else {
+			m.bore = axis3{y: 1}
 			m.scale = 1.45 * [3]float64{.924, 1.093, 1.164}[i-gateModelStart]
 			m.unit = m.scale / metalUnits
 			m.reach = 2.4
@@ -142,6 +145,8 @@ type structure struct {
 
 func (s structure) local(p axis3) axis3 { return axis3{s.x.dot(p), s.y.dot(p), s.z.dot(p)} }
 func (s structure) world(v axis3) axis3 { return s.x.mul(v.x).add(s.y.mul(v.y)).add(s.z.mul(v.z)) }
+
+func (s structure) outbound() axis3 { return s.world(s.model.bore) }
 
 func portModel(id, way, regional int) int {
 	if n := shelterIndex(id, way); n >= 0 {

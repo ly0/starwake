@@ -9,7 +9,7 @@ import { hull } from './hulls.js'
 import { createStation, createGate } from './architecture.js'
 import { mountGate } from './gateaxis.js'
 import { postCasting } from './portcast.js'
-import { serviceBay } from './stationgauge.js'
+import { serviceBay, stationElevations } from './stationgauge.js'
 import { objectScale } from './proportions.js'
 
 export function slipView(renderer, game, source) {
@@ -208,9 +208,12 @@ export function slipView(renderer, game, source) {
       if (n.isPoints) n.visible = false
       else n.material.clippingPlanes = iso
     })
-    // The positive Y axis is the open mouth. For a longitudinal view
-    // it points to the left. In the second view it faces the observer.
-    city.rig.rotation.set(axial ? Math.PI / 2 : 0, 0, axial ? 0 : Math.PI / 2)
+    // Undo the actual installation attitude before cutting a section.
+    // Show the mouth on the left in profile and head-on in the end view.
+    const undoPitch = stationElevations[city.site.style] * Math.PI / 180
+    city.rig.rotation.set(0, axial ? 0 : -Math.PI / 2, 0)
+    city.rig.rotateX(undoPitch)
+    city.rig.rotateY(-city.site.yaw)
     city.rig.position.set(axial ? 0 : sill, 0, axial ? -sill : 0)
     hull.rig.rotation.set(0, axial ? Math.PI / 2 : 0, 0)
     hull.rig.position.set(axial ? 0 : x, 0, axial ? -x : 0)

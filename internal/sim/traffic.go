@@ -73,7 +73,17 @@ func (z *sector) clearCrew() {
 		if f.body.model == nil {
 			return
 		}
+		if a.Kind == "guard" && z.port.Kind == "station" {
+			q := z.watchPoint(&z.port, 5*float64(z.info.ID))
+			a.X, a.Y, a.Z = q.X, q.Y, q.Z
+			a.home = a.Entity
+		}
 		f.radius += .024
+		// A visiting patrol uses the entire 2 km circuit after a reset.
+		// Keep the circle outside the structure, including its home point.
+		if a.Kind == "pirate" && z.port.Kind == "station" {
+			f.radius += 2.1
+		}
 		if q, changed := f.checkedFix(axis3{a.X, a.Y, a.Z}); changed {
 			a.X, a.Y, a.Z = q.x, q.y, q.z
 			a.home = a.Entity

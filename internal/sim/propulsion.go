@@ -201,9 +201,14 @@ func (p *pilot) thrust(m envelope, order axis3) {
 			// Already under zero thrust. Preserve the coast and avoid
 			// repeatedly notifying the pilot on the same slide.
 		case "dock", "jump":
-			p.blockedCount++
+			// A single braking arc can graze several adjacent panels before
+			// the hull comes to rest. Count failed approaches, not distinct
+			// contacts along the same deceleration. Re-plan only from rest.
+			if !p.pass.braking {
+				p.blockedCount++
+			}
 			if p.blockedCount <= 2 {
-				p.pass = localPass{braking: true}
+				p.pass = localPass{planned: true, braking: true}
 			} else {
 				p.stop()
 				p.notice("进场受阻，已收油。请绕至设施另一侧")

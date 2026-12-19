@@ -92,24 +92,31 @@ func TestElevatedDockAndPilot(t *testing.T) {
 		t.Fatal("bad sensor contract", string(fresh), string(old))
 	}
 	r.do(Command{Op: "dock"})
-	// Check the vertical velocity and the displacement for every step,
+	// Check descent to the outer turn, the level run and every step,
 	// including the final handover. A transfer at the old 1 km trigger
 	// would have zeroed both in one step while still near cruise.
 	slowing, inside := false, false
-	for i := 1; i <= 70 && !p.Docked; i++ {
+	for i := 1; i <= 110 && !p.Docked; i++ {
 		start, v, m := p.position(), p.velocity, p.drive()
 		r.Tick(nil)
 		checkFreeBerthingStep(t, p, m, start, v)
 		if p.ship.Z > start.z+1e-9 || p.ship.Z < -1e-9 {
 			t.Fatalf("reversed on vertical approach at tick %d: %v", i, p.position())
 		}
-		if i == 25 && (p.Docked || math.Abs(p.ship.Z-2.9621227624763535) > .000001) {
-			t.Fatalf("unexpected vertical fix at five seconds: %v", p.position())
+		if i == 25 {
+			// At five seconds the helm must still be heading for the
+			// outer turn on a straight 7.2 km by 3.024 km diagonal.
+			out := r.z.solid().outbound()
+			want := flightCenter(&r.z.port).add(out.mul(3.024 * (1 - p.ship.Z/7.2)))
+			want.z = p.ship.Z
+			if !p.berthStatus().Lead || math.Abs(p.ship.Z-3.2017783079) > 1e-6 || p.position().sub(want).length() > 1e-6 {
+				t.Fatalf("unexpected side approach at five seconds: %v", p.position())
+			}
 		}
 		if p.velocity.length() < v.length() {
 			slowing = true
 		}
-		if !p.Docked && p.ship.Z <= 1 {
+		if !p.Docked && distance(&p.ship, &r.z.port) <= 1 {
 			if !slowing {
 				t.Fatal("late braking")
 			}
@@ -117,7 +124,7 @@ func TestElevatedDockAndPilot(t *testing.T) {
 		}
 	}
 	if !p.Docked || p.ship.Z != 0 || !inside || p.Speed != 0 {
-		t.Fatal("vertical approach did not finish at rest", p.ship, p.Speed)
+		t.Fatal("side approach did not finish at rest", p.ship, p.Speed)
 	}
 }
 

@@ -6,6 +6,7 @@ import "math"
 // two physical observations of the last accepted order together. A transfer
 // to a new grid is committed at the end of a tick, before the next update.
 type landingStart struct {
+	turn        axis3 // optional outer lead-in, never a transfer point
 	pending     int64
 	track       *portTrack
 	target      string

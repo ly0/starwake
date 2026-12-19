@@ -46,12 +46,12 @@
   },
   {
     "name": "port5",
-    "layout": 3470933813,
-    "vertices": 163996,
+    "layout": 2751339779,
+    "vertices": 334660,
     "scale": 33.481,
-    "geometry": "eb9c340ebbe7cd25e225bcade8e351642f8be18d581875ce01096b5dde66866f",
-    "asset": "dc41b524f779bba856bd769336afe055bc1bc2ca0c8b93fc636625c48e88abec",
-    "bytes": 451009
+    "geometry": "0d14e24bb90e6963fbdc679a824b904482808d4b19c6ab880b50d7e5b7723a9d",
+    "asset": "8c61bbdfcc2bb06e00e60d6379f72cba36cbfdb29be62d38384aca0433bc8cc5",
+    "bytes": 920335
   },
   {
     "name": "port6",

@@ -17,6 +17,7 @@ await universe(async ({ connect, wait, restart }) => {
   const port = pilots[0].scene.entities.find((e) => e.kind === 'station')
   assert(port)
 
+  const turns = new Map()
   const expected = new Map(),
     samples = new Map()
   let active = 0
@@ -37,7 +38,14 @@ await universe(async ({ connect, wait, restart }) => {
         } else assert(error < 1e-8)
       }
       assert(!h.percent)
-      assert(['进港', '制动'].includes(label.label))
+      if (r.lead) {
+        assert.equal(label.label, '对正')
+        assert.equal(r.phase, 'via')
+        assert.equal(label.time, '')
+        const via = r.via.map((v) => v * 1e-6)
+        assert.deepEqual(turns.get(p) || via, via)
+        turns.set(p, via)
+      } else assert(['进港', '制动'].includes(label.label))
       assert(!label.away)
       const sample = samples.get(p) || new Map()
       samples.set(p, sample)
@@ -74,7 +82,19 @@ await universe(async ({ connect, wait, restart }) => {
     const x = radius * Math.cos(angle),
       y = radius * Math.sin(angle)
     assert(Math.abs(origin.x - x) < 0.005001 && Math.abs(origin.y - y) < 0.005001)
-    const frames = dockingTicks(p.brief.stats.drive, Math.hypot(port.x - x, port.y - y, port.z || 0) * 1000)
+    const via = turns.get(p)
+    const { drive } = p.brief.stats
+    const target = via || [port.x, port.y, port.z || 0]
+    const firstLeg = dockingTicks(drive, Math.hypot(target[0] - x, target[1] - y, target[2]) * 1000)
+    const frames =
+      firstLeg +
+      (via
+        ? dockingTicks(
+            drive,
+            Math.hypot(port.x - via[0], port.y - via[1], (port.z || 0) - via[2]) * 1000,
+            1,
+          )
+        : 0)
     const eta = expected.get(p)
     assert.equal(eta - frames + 1, [...samples.get(p).keys()][0])
     assert.equal(p.history.get(eta).entities.find((e) => e.id === p.welcome.id).docked, true)
@@ -96,6 +116,7 @@ await universe(async ({ connect, wait, restart }) => {
       }
     }
   }
+  assert(turns.size > 0 && turns.size < pilots.length)
   const token = pilots[0].welcome.token
   assert(token)
   await restart()

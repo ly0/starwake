@@ -1,5 +1,5 @@
 import { operationModel } from './sortietags.js'
-import { stationRadii, serviceBay } from './stationgauge.js'
+import { stationRadii, stationElevations, serviceBay } from './stationgauge.js'
 // Shared drawing conventions for the external camera and the local map.
 // Gameplay still measures the distance to the port beacon or gate entrance.
 const radii = {
@@ -43,12 +43,20 @@ export function installedYaw(e, sector, way) {
   }
   return initialYaw
 }
+// Ship, station and chart coordinates meet at the transponder. Return
+// the installed outward normal in camera coordinates (east, up, south).
+export function portNormal(e, tier = e.style ?? e.variant ?? 0) {
+  const yaw = installedYaw(e)
+  const pitch = stationElevations[tier] * Math.PI / 180
+  const c = Math.cos(pitch)
+  return [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c]
+}
 const axis = [-2.43, 0.44, -1.74]
 const zero = [0, 0, 0]
 export function modelOffset(e, tier) {
   if (e.kind === 'station') {
     const range = objectScale(e, tier) + (serviceBay.lead - serviceBay.setback) * .001
-    return [0, -range, 0]
+    return portNormal(e, tier).map(n => -n * range)
   }
   if (e.kind === 'landmark') {
     const scale = e.variant === 3 ? 1.86 : 1.24

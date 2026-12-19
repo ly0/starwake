@@ -97,6 +97,10 @@ def generate(check):
     families = list(range(len(ids))) + parents + GAUGES
     types = ids + compact + [ids[k] for k in GAUGES]
     radii = [lookup[k] for k in types]
+    # Elevation of each local outbound lane above the orbital plane, in
+    # degrees. The beacon bearing sets the azimuth at each installation.
+    pitches = [0, -6, 8, 12, -8, 0, -3, 0, 6, -4, 9, -10, 0, 3, -5, 0, 9, -9, 4, -8, 0, 6, 2, -5, 11]
+    assert len(pitches) == len(radii) and max(map(abs, pitches)) <= 15
     # One byte per system, one bit per satellite design. No position or
     # live market data is stored in the catalogue.
     def array(values):
@@ -116,6 +120,7 @@ def generate(check):
     js = banner + "export const stationRadii = Object.freeze(" + json.dumps(radii) + ")\n"
     js += "export const stationTypes = Object.freeze(" + json.dumps(types) + ")\n"
     js += "export const stationFamilies = Object.freeze(" + json.dumps(families) + ")\n"
+    js += "export const stationElevations = Object.freeze(" + json.dumps(pitches) + ")\n"
     js += "export const compactSites = Object.freeze(" + flags + ")\n"
     js += "export const stationDistricts = Object.freeze(" + array(variants) + ")\n"
     js += "export const installationRadii = Object.freeze(" + json.dumps(yard_radii) + ")\n"
@@ -123,6 +128,7 @@ def generate(check):
     js += "export const serviceBay = Object.freeze({\n"
     js += "".join(f"  {name}: {value},\n" for name, value in GAUGE.items()) + "})\n"
     go = banner + "package sim\n\nvar stationRadii = [...]int{" + ", ".join(map(str, radii)) + "}\n"
+    go += "var stationElevations = [...]int{" + ", ".join(map(str, pitches)) + "}\n"
     go += "var compactSites = [...]uint8{" + flags[1:-1] + "}\n"
     go += "var stationDistricts = [...]uint8{" + array(variants)[1:-1] + "}\n"
     go += "var installationRadii = [14]int{" + ", ".join(map(str, yard_radii)) + "}\n"

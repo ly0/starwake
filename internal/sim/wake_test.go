@@ -158,16 +158,17 @@ func TestWakeDeflection(t *testing.T) {
 	// Aim at a surveyed face of the apron. Drive 15 ticks,
 	// then let residual inertia carry the hull into that face.
 	f := p.flightSpace()
-	at := axis3{p.grid.port.X + 4.1, p.grid.port.Y, p.grid.port.Z + 6}
+	out := f.body.outbound()
+	at := flightCenter(&p.grid.port).add(out.mul(6)).add(f.body.x.mul(4.1))
 	// Where the apron is open, the first solid face is the freight deck.
-	down := axis3{z: -(6 + (stationLeadM+stationDepthM)*.001 + 2)}
+	down := out.mul(-(6 + (stationLeadM+stationDepthM)*.001 + 2))
 	touch := f.body.cast(at, down, f.radius)
 	if !touch.hit() {
 		t.Fatal("missing apron")
 	}
-	at = at.add(down.mul(touch.fraction)).add(axis3{z: 4.5})
+	at = at.add(down.mul(touch.fraction)).add(out.mul(4.5))
 	p.ship.X, p.ship.Y, p.ship.Z = at.x, at.y, at.z
-	w.Command(p.ID, Command{Op: "cruise", Value: 100, Mode: "along", Origin: 1, Z: -1})
+	w.Command(p.ID, Command{Op: "cruise", Value: 100, Mode: "along", Origin: 1, X: -out.x, Y: -out.y, Z: -out.z})
 	hits := 0
 	for i := 0; i < 105; i++ {
 		if i == 15 {

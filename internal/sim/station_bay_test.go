@@ -56,8 +56,9 @@ func TestStationBaySweeps(t *testing.T) {
 		for n, z := range sites[:len(stationRadii)] {
 			body := z.solid()
 			c := axis3{z.port.X, z.port.Y, z.port.Z}
-			begin := c.add(axis3{z: actual + .58})
-			middle := c.sub(axis3{z: (stationLeadM + .5*stationDepthM) / 1000})
+			out := body.outbound()
+			begin := c.add(out.mul(actual + .58))
+			middle := c.sub(out.mul((stationLeadM + .5*stationDepthM) / 1000))
 			// The beacon may round to a different position at 10-metre
 			// broadcast resolution. Inflate the entire path by the reserve.
 			full := actual + float64(stationMarginM)/1000 + hullPadding
@@ -80,17 +81,19 @@ func TestStationBaySweeps(t *testing.T) {
 	beams, exits := 0, 0
 	for n, z := range sites[:len(stationRadii)] {
 		body := z.solid()
-		sill := body.center.add(axis3{z: body.model.scale - stationSetbackM*.001})
-		if hit := body.cast(sill, axis3{z: -10}, .005); !hit.hit() || math.Abs(hit.fraction*10+.005-stationDepthM*.001) > .003 {
+		out := body.outbound()
+		up := out.cross(body.x)
+		sill := body.center.add(out.mul(body.model.scale - stationSetbackM*.001))
+		if hit := body.cast(sill, out.mul(-10), .005); !hit.hit() || math.Abs(hit.fraction*10+.005-stationDepthM*.001) > .003 {
 			t.Fatal("missing rear structure", n, hit)
 		}
 		var sample survey
 		shoes, clear, solid := 0, 0, 0
 		for i, level := range levels {
-			at := sill.sub(axis3{z: level})
+			at := sill.sub(out.mul(level))
 			for j := 0; j < bearings; j++ {
 				sn, cs := math.Sincos(2 * math.Pi * float64(j) / bearings)
-				d := body.world(axis3{x: cs * 7, z: -sn * 7})
+				d := body.x.mul(cs * 7).add(up.mul(sn * 7))
 				hit := body.cast(at, d, .001)
 				if hit.hit() {
 					gap := hit.fraction * 7

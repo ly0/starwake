@@ -76,7 +76,10 @@ func TestSatellitePassage(t *testing.T) {
 			h.Variant = codex.Sectors[id%len(codex.Sectors)].PortClass
 			k := portModel(id, way, h.Variant)
 			s := portBody(id, way, &h)
-			if s.model != &library.models[k] || math.Abs((s.center.z-h.Z)*1000+float64(stationRadii[k]+stationLeadM-stationSetbackM)) > 1e-6 {
+			out := s.outbound()
+			published := axis3{math.Round(h.X*100) / 100, math.Round(h.Y*100) / 100, h.Z}
+			reference := s.center.add(out.mul(float64(stationRadii[k]+stationLeadM-stationSetbackM) * .001))
+			if s.model != &library.models[k] || reference.sub(published).length() > 1e-9 || math.Abs(out.z) > .21 || math.Abs(out.length()-1) > 1e-9 {
 				t.Fatal("mismatched station", id, way, k)
 			}
 			if k >= 13 && k < 18 {
@@ -90,9 +93,9 @@ func TestSatellitePassage(t *testing.T) {
 				continue
 			}
 			c := flightCenter(&h)
-			dest := c.sub(axis3{z: (stationLeadM + 0.5*stationDepthM) / 1000})
+			dest := c.sub(out.mul((stationLeadM + 0.5*stationDepthM) / 1000))
 			for _, r := range clear {
-				start := c.add(axis3{z: r + .58})
+				start := c.add(out.mul(r + .58))
 				guard := r + stationMarginM*.001 + hullPadding
 				if s.occupied(start, guard) || s.occupied(dest, guard) || s.cast(start, dest.sub(start), guard).hit() || s.cast(dest, start.sub(dest), guard).hit() {
 					t.Fatal("blocked", id, way, k, r)

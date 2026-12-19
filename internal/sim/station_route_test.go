@@ -24,11 +24,11 @@ func TestStationOffsetRings(t *testing.T) {
 				n, gap := p.circlePlane(port, axis3{x: 1}, axis3{z: 1}, requested)
 				if p.orbitLift > 0 {
 					raised++
-					if requested != gap || n != (axis3{z: 1}) || p.orbitLift >= gap {
+					if requested != gap || n != f.body.outbound() || p.orbitLift >= gap {
 						t.Fatalf("range changed site=%d hull=%d gap=%.3f lift=%.3f", k, hull, gap, p.orbitLift)
 					}
 				}
-				pivot := center.add(axis3{z: p.orbitLift})
+				pivot := center.add(n.mul(p.orbitLift))
 				r := math.Sqrt(gap*gap - p.orbitLift*p.orbitLift)
 				u := normalTo(n).direction()
 				v := n.cross(u)
@@ -48,7 +48,7 @@ func TestStationOffsetRings(t *testing.T) {
 	if raised == 0 {
 		t.Fatal("no elevated orbit")
 	}
-	t.Log(examined, "swept rings;", raised, "above aperture")
+	t.Log(examined, "swept rings;", raised, "outward along approach axis")
 }
 
 // Cross an installation at an oblique angle with the service pilot.
@@ -102,7 +102,15 @@ func TestServiceRecesses(t *testing.T) {
 		m := npcDrive(0, 1650)
 		for i := 0; i < 64; i++ {
 			ray := railAlternative(i, k).mul(body.model.reach + 1)
-			a, b := body.center.sub(ray), body.center.add(ray)
+			pivot := body.center
+			// Sample chords across the actual face, too. A city may have
+			// an uninterrupted central mass with the gaps at the rim.
+			if i%8 == 0 {
+				pivot = pivot.add(body.outbound().mul(body.model.scale - stationSetbackM*.001))
+				sn, cs := math.Sincos(math.Pi*float64(i)/64)
+				ray = body.x.mul(cs).add(body.outbound().cross(body.x).mul(sn)).mul(ray.length())
+			}
+			a, b := pivot.sub(ray), pivot.add(ray)
 			boat := pilotBoat{Entity: Entity{Kind: "trader", Variant: launchVariant}}
 			f := z.trafficSpace(&boat.Entity)
 			d := b.sub(a)
@@ -115,7 +123,7 @@ func TestServiceRecesses(t *testing.T) {
 				// Keep all 64 obstruction trials by translating the same ray
 				// through the physical stop, well outside at either end.
 				openings++
-				stop := body.center.add(axis3{z: body.model.scale - (stationSetbackM+stationDepthM)*.001})
+				stop := body.center.add(body.outbound().mul(body.model.scale - (stationSetbackM+stationDepthM)*.001))
 				ray = ray.mul(2)
 				a, b = stop.sub(ray), stop.add(ray)
 				d = b.sub(a)

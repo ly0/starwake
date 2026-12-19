@@ -12,7 +12,7 @@ assert.equal(start.Career.active, id)
 Object.assign(start, { Sector: 1, Orbit: 0, X: -7.76, Y: 9.36, Z: -6.25, Law: {} })
 const port = structure(1, 0, catalog)
 assert.match(port.title, /白鹿庭医研院/)
-assert.equal(Math.round(1000 * port.span), 64429)
+assert.equal(Math.round(1000 * port.span), 63393)
 assert(port.span > (2 * catalog.hulls[id].length) / 1000)
 for (const [i, hull] of catalog.hulls.entries()) {
   const s = { scene: { sector: { id: 1 } }, self: { class: i }, catalog }
@@ -44,7 +44,7 @@ await game(async (pilot, errors) => {
     await wait((id) => document.querySelector('.loft')?.dataset.ready === 's' + (id + 14) + ' p0', id)
     await wait(() => !document.querySelector('.loft').dataset.transition)
     const text = await p.locator('dialog.loft').innerText()
-    assert.match(text, /64,429 m/)
+    assert.match(text, /63,393 m/)
     assert(text.includes(catalog.hulls[id].length.toLocaleString('en-US') + ' m'))
     console.log(
       'common scale',

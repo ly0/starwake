@@ -231,8 +231,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const boom = followBoom()
   const sightPoint = new T.Vector3()
   function portSight(obj) {
-    const [x, y, z] = modelOffset({kind:'station'}, obj.userData.stationDesign)
-    return sightPoint.set(obj.position.x - x, obj.position.y - y, obj.position.z - z)
+    return sightPoint.copy(obj.position).sub(obj.userData.portOffset)
   }
   const paired = worldFrame(canvas)
   const reel = routeReel(canvas)
@@ -1150,6 +1149,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         // Always rebuild its rotation from the two signed endpoints.
         if (e.kind === 'gate') mountGate(obj, linkAxis(sector, grid))
         else if (fixed) obj.rotation.y = installedYaw(e, sector, grid)
+        if (e.kind === 'station') obj.userData.portOffset = vec(...modelOffset(e, obj.userData.stationDesign))
         registerYard(obj, e, sector, grid)
         const goal = position(vec(), e, fieldAt(stars[sector], grid) != null, obj.userData.stationDesign)
         obj.position.copy(goal)
@@ -1648,7 +1648,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         if (sector !== 0 || grid !== 0 || Math.hypot(me.x,me.y)>2)
           wantYaw = bearing(center, port.obj.position) + 0.29 - 0.215 * portrait
         if (port.kind==='station' && !m.docked && !unfolding && action==='idle') {
-          const pose=quayPose(port.obj.userData.stationDesign,center,portSight(port.obj),baseFov,portrait)
+          const pose=quayPose(port.obj.userData.stationDesign,center,portSight(port.obj),port.obj.userData.portOffset,baseFov,portrait)
           if(pose) {
             wantYaw=pose.yaw
             wantPitch=pose.pitch

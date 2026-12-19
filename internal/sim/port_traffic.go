@@ -200,11 +200,13 @@ func (a *portApron) servicePier(i int, clearance float64, hub axis3) (axis3, axi
 		total += width
 	}
 	first := arc*2*math.Pi/total + float64(a.host.Variant)*.39
+	out := a.body.outbound()
+	up := out.cross(a.body.x)
 	limit := trafficPad("", a.host).sub(hub).length() - 1.46
 	spread := min(.84, (limit-radius)*.65) * (.65 + .35*math.Cos(float64(i)*2.396))
 	for turn := 0; turn < 192; turn++ {
 		sn, cs := math.Sincos(first + float64(turn)*2.399963229728653)
-		side := a.body.world(axis3{x: cs, z: sn})
+		side := a.body.x.mul(cs).add(up.mul(sn))
 		outer := radius + spread
 		if turn > 0 {
 			near := stationBoreM*.0005 + clearance + .036
@@ -214,12 +216,12 @@ func (a *portApron) servicePier(i int, clearance float64, hub axis3) (axis3, axi
 		if turn > 0 {
 			span *= .28 + .72*math.Sin(1.493*float64(turn))
 		}
-		leave := hub.add(side.mul(outer)).add(axis3{z: span})
+		leave := hub.add(side.mul(outer)).add(out.mul(span))
 		// A projection that only grazes a truss with the safety margin
 		// does not provide a working surface for the actual vessel.
 	heading:
 		for _, end := range [...]float64{radius, radius + .49, radius - .17, radius + 1.25, radius + 2.7, radius + 4.6} {
-			target := hub.add(side.mul(end)).add(axis3{z: -depth - 1.1})
+			target := hub.add(side.mul(end)).sub(out.mul(depth + 1.1))
 			delta := target.sub(leave)
 			hit := a.body.cast(leave, delta, clearance)
 			if !hit.hit() {

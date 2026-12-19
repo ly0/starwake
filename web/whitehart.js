@@ -1,9 +1,10 @@
 // White Hart medical institute. The covered transfer gallery faces
 // across the city. A through-slot between two sterile decks is open
 // along the pilot's approach. Its ribs are outside the swept hull.
+import { campus } from './clinicdistrict.js'
 import { cladding } from './cladding.js'
 import { landingWorks } from './landingworks.js'
-import { loft, pair, line, bow, mix, keel, iron, plate, white, day, warning } from './yardloft.js'
+import { loft, pair, line, bow, mix, keel, iron, plate, white, day } from './yardloft.js'
 import { serviceBay } from './stationgauge.js'
 
 const nacre = 0xfff7e7,
@@ -44,94 +45,8 @@ function carapace(yard, points, place, variant = 0) {
 export function medicalInstitute(yard, id, gauge) {
   const kit = loft(yard)
   if (id === 1) return convalescent(yard, gauge, kit)
-  const { rail, beacons, seam, strut, spire, lamp, flood } = kit
-  // The west wing runs into a broad vault. The high tip and tapered
-  // underside bound a recess which is visible from the planet.
-  const wing = carapace(yard, [
-    [-947, 33, 81, 15, 13, -14],
-    [-877, 36, 211, 62, 64, -13],
-    [-712, 42, 334, 147, 138, -8],
-    [-476, 68, 436, 234, 187, -5],
-    [-188, 91, 413, 301, 208, -7],
-    [73, 107, 372, 316, 253, -13],
-    [300, 94, 293, 274, 261, -19],
-    [530, 60, 137, 202, 226, -21],
-    [728, 21, -63, 128, 168, -18],
-    [881, -40, -306, 37, 57, -9],
-    [909, -48, -385, 10, 9, 0],
-  ])
-  const root = carapace(
-    yard,
-    [
-      [-906, -235, 73, 7, 9, 0],
-      [-799, -141, 51, 44, 35, 5],
-      [-653, -7, 48, 108, 85, 7],
-      [-458, 124, 62, 182, 154, 12],
-      [-206, 224, 43, 211, 193, 8],
-      [18, 257, 47, 255, 222, 4],
-      [224, 234, 35, 229, 206, 0],
-      [420, 124, 63, 126, 114, 0],
-    ],
-    vertical,
-    1,
-  )
-  // A shorter isolation wing and its insulated umbilical enclose
-  // a crescent of open sky below the gallery.
-  const ward = carapace(yard, [
-    [-791, -58, -436, 8, 11],
-    [-729, -67, -270, 57, 56],
-    [-644, -81, -112, 103, 111],
-    [-500, -106, 47, 119, 146],
-    [-325, -106, 211, 155, 136],
-    [-191, -95, 292, 142, 85],
-    [-42, -62, 348, 93, 58],
-    [155, 21, 383, 41, 25],
-  ])
-  const west = bow(ward.at(0.25, 316), [-570, 51, -527], root.at(0.39, 180))
-  const cable = rail(west, 15, 22, deepGold, 33, glow)
-  seam(cable, 0.33, 1.04, -0.22, 1.04, day)
-  beacons(cable, 0.71, 1, glow, 2, 8)
-  const link = rail(
-    bow(ward.at(0.57, 280), [-76, -178, -66], root.at(0.71, 197)),
-    36,
-    23,
-    enamel,
-    34,
-    sky,
-  )
-  seam(link, -0.64, 1.05, 0.64, 1.05, gold)
-  // Internal transit galleries, recessed between the outer shells.
-  for (let i = 0; i < 3; i++) {
-    const f = bow(
-      wing.at(0.278 + i * 0.014, 221),
-      [-254, -54 - i * 19, 195 - i * 28],
-      root.at(0.68 + i * 0.042, 207),
-    )
-    const w = rail(f, 14 + i * 6, 13 + i * 3, i === 2 ? electrum : pewter, 38, i % 2 ? day : sky)
-    for (let k = 3; k < 36; k += 4) {
-      strut(w[k].at(0.92, -0.6), wing.at(0.32 + k * 0.006, 204), 6, iron)
-    }
-  }
-  for (let j = 0; j < 5; j++) {
-    const p = root.at(0.49 + j * 0.032, 194)
-    const b = [p[0] - 62, p[1] - 17, p[2] - 202 + j * 16]
-    spire(p, b, 14 - j * 1.3, j % 3 ? enamel : gold, warning)
-  }
-  // Long wafer-thin ribs follow the swept belly instead of cutting it
-  // into strips. Small service lamps make the thickness legible.
-  for (let i = 0; i < 3; i++) {
-    const arc = (t) => wing.at(0.39 + 0.54 * t, 268 + i * 11, 17 + i * 9)
-    const row = rail(arc, 6, 10, i === 0 ? gold : joint, 52, i === 0 ? day : sky)
-    for (let j = 2; j < 50; j += 3) {
-      strut(row[j].p, wing.at(0.39 + (0.54 * j) / 52, 268 + i * 11, 1), 4, pewter)
-      lamp(row[j].at(0.81, 0.84), day, 6)
-    }
-  }
-  flood([-395, -216, 71], 391, sky, 1.1)
-  flood([381, -315, -61], 412, glow, 0.6)
+  campus(yard)
   hospitalWharf(yard, gauge, kit)
-  infirmary(yard, kit, wing, ward)
-  lateralPort(yard, kit, wing, 0.445, 0.697)
 }
 
 function hospitalWharf(yard, gauge, kit) {
@@ -144,10 +59,52 @@ function hospitalWharf(yard, gauge, kit) {
   // Both access doors slide towards the tips, leaving a long, narrow
   // transfer slot with only the arrestor across the centre.
   const p = bearing(0)
+  // Pressure baffles extend from the gates to the traffic rail. Keep
+  // the central approach open and let traffic cross the side streets.
+  for(const s of [-1,1]){
+    const trim=cladding(yard,[
+      [-431,s*135,base-161,17,18],[-349,s*143,base-21,24,34],
+      [-226,s*132,base+58,26,44],[-119,s*138,base+76,17,47],
+      [24,s*142,base+81,14,39],[173,s*134,base+75,20,42],
+      [266,s*143,base+31,24,46],[369,s*145,base-36,17,28],[437,s*117,base-132,9,8]
+    ])
+    trim.core(iron,32,24)
+    const start=s===1?0:179
+    trim.clad([0,.08,.184,.224,.413,.534,.71,.874,.93,1],start+5,start+152,[nacre,glaze,nacre,pewter],1,8,8)
+    trim.pin(.063,.941,start+151,3,gold,6)
+    trim.windows(.125,.881,start+159,start+179,64,keel,sky)
+    const row=rail(t=>trim.at(.071+.858*t,89,4),3.21,3.43,deepGold,78,glow)
+    beacons(row,.64,1.03,sky,2,7,true)
+    for(let i=0;i<=21;i++){
+       const t=.088+i*.0392
+       const q=trim.at(t,92)
+       strut(q,[q[0]*.983,s*136,base-73],i%3?6:14,i%3?pewter:deepGold)
+       lamp(q,i%3?glow:day,i%3?7:13)
+    }
+  }
+  for(const sign of [-1,1]){
+    const f=bearing(sign===1?0:180)
+    for (const i of [0,1,2,3]) {
+      const x=4120+i*1860
+      const y=i===0?-1:1
+      const d=depth-1680+213*i
+      rib(f,x,x+1520,3880*y,470,d,depth+563,pewter,true)
+      stripe(f,x+64,x+1456,3890*y,391,d-5,0x183952)
+      for(let k=0;k<6;k++){
+        const l=x+122+k*225
+        stripe(f,l,l+157,3980*y,179,d-12,k%2?0x6bd9fc:0x3a879e)
+        lamp(f(l,4091*y,d-19),k%3?glow:sky,8)
+      }
+    }
+    const path=bow(f(12231,-3070,depth+841), f(14421,910,depth-881),f(12090,3952,depth+1832))
+    const row=rail(path,18,23,pewter,26,glow)
+    seam(row,-.37,1.006,.39,1.006,gold)
+    beacons(row,.274,1.014,day,2,13)
+  }
   const floor = depth + 1580
   // Recessed ward gates. The centre datum is the raised arrestor.
   // All other machinery sits behind it on two staggered levels.
-  rib(p, -12640, 12640, 0, 3630, floor + 114, depth + 4951, joint, true)
+  rib(p, -12640, 12640, 0, 3630, floor + 114, depth + 3031, joint, true)
   const well = (x0, x1, y, h, d, tone = 0x0e1821) => {
     const a = p(x0, y - h, d),
       b = p(x1, y - h, d),
@@ -221,27 +178,16 @@ function hospitalWharf(yard, gauge, kit) {
   })
   pair((s) => {
     const f = bearing(s * 90)
-    // A high bank on the far side and a lower glass reception terrace
-    // on the near side. The outer edge merges with the vault below.
-    const edge = base + (s > 0 ? 37 : 9)
-    const recess = s > 0 ? 101 : 8
-    const flange = cladding(yard, [
-      [-639, 92 * s, base - 167, 11, 13],
-      [-475, 139 * s, edge - 112, 40, 97],
-      [-319, 179 * s, edge - 96 - recess * 0.6, 76, 104],
-      [-47, 224 * s, edge - 114 - recess, 113, 121],
-      [196, 215 * s, edge - 137, 101, 137],
-      [344, 165 * s, edge - 142, 61, 126],
-      [449, 100 * s, edge - 160, 36, 82],
-      [568, 92 * s, edge - 324, 12, 11],
+    // Shielding rises above both sides of the approach, well clear of
+    // the pilot's turn circle. The receiving gallery is recessed below.
+    const flange=cladding(yard,[
+      [-441,107*s,base-84,8,12],[-376,136*s,base-44,38,42],[-228,156*s,base-22,36,27],[114,162*s,base-26,34,26],[329,145*s,base-36,32,26],[447,114*s,base-76,9,11],
     ])
-    flange.core(pewter, 33, 28)
-    flange.clad([0.021, 0.207, 0.329, 0.598, 0.746, 0.993], 9, 88, [nacre, glaze], 1, 4, 9)
-    flange.clad([0.012, 0.271, 0.541, 0.687, 0.956, 0.996], 91, 158, [shell, nacre], 1, 5, 8)
-    flange.windows(0.07, 0.91, 163, 180, 56, joint, sky)
-    flange.clad([0.063, 0.452, 0.62, 0.927], 185, 224, [electrum, deepGold], 2, 4, 6)
-    flange.pin(0.13, 0.93, 157, 4, gold, 7)
-    rib(f, 3440, 4060, 0, 12470, depth - 226, depth + 2567, enamel, true)
+    flange.core(pewter,19,14)
+    flange.clad([0,.21,.274,.509,.852,1],1,173,[glaze,nacre,glaze],1,4,9)
+    flange.windows(.068,.93,174,208,42,joint,sky)
+    flange.pin(.016,.965,167,6,gold,5)
+    rib(f, 3440, 4060, 0, 12470, depth - 226, depth + 2321, enamel, true)
     const a = [-364, 122 * s, base + 11],
       b = [364, 122 * s, base + 11]
     const railWay = rail(line(a, b), 15, 9, glaze, 62, sky)
@@ -277,75 +223,6 @@ function hospitalWharf(yard, gauge, kit) {
   })
 }
 
-// Separate towers for the emergency block. Service floors sit behind
-// the ceramic sunshade, with a warm gold spine visible from the lane.
-function infirmary(yard, kit, wing, ward) {
-  const { rail, seam, lamp, spire, strut, beacons } = kit
-  const mast = cladding(
-    yard,
-    [
-      [277, -478, 46, 136, 132],
-      [447, -463, -48, 117, 147],
-      [566, -436, -128, 96, 122],
-      [643, -422, -173, 67, 86],
-      [711, -421, -201, 41, 58],
-      [784, -416, -205, 17, 26],
-      [825, -409, -201, 3, 4],
-    ],
-    vertical,
-  )
-  mast.core(joint, 26, 22)
-  mast.clad([0.04, 0.23, 0.51, 0.878, 1], 62, 212, [shell, glaze, nacre], 1, 7, 14)
-  mast.clad([0.05, 0.37, 0.64, 0.921, 0.992], 219, 276, [deepGold, gold], 2, 6, 7)
-  mast.pin(0.146, 0.956, 212, 4.7, gold, 7)
-  mast.windows(0.14, 0.849, 278, 324, 18, enamel, glow, 4)
-  mast.clad([0.09, 0.37, 0.81, 0.96], 329, 382, [shell, nacre], 1, 6, 7)
-  for (let j = 0; j < 4; j++) {
-    const point = mast.at(0.52 + j * 0.071, 293 + j * 9, 2)
-    const tip = [point[0] + 67 - j * 4, point[1] - 15, point[2] + 139 - j * 8]
-    spire(point, tip, 11 - j * 1.3, j % 2 ? gold : joint, j % 2 ? day : sky)
-  }
-  const support = rail(
-    bow(ward.at(0.56, 151), [-633, -271, 374], mast.at(0.456, 210)),
-    27,
-    22,
-    deepGold,
-    35,
-    glow,
-  )
-  seam(support, -0.73, 1.014, 0.35, 1.014, glaze)
-  for (let n = 3; n < 33; n += 3) {
-    const q = support[n]
-    strut(q.at(0.74, 0.33), wing.at(0.216 + n * 0.002, 159, 3), 5.4, iron)
-    lamp(q.at(0.05, 1.128), n % 2 ? day : sky, 9)
-  }
-  // Longitudinal inlays, with separate tessellation on the return.
-  for (const i of [0, 1]) {
-    const p = (t) => wing.at(0.324 + t * 0.558, 151 - 29 * Math.sin(t * 2.815) + i * 4, 13)
-    const shoulder = rail(p, i ? 4 : 7, i ? 2.6 : 5.4, i ? gold : joint, 57, i ? null : glow)
-    beacons(shoulder, -0.1, 1.052, day, 3, 6)
-  }
-  // The isolation bank meets a second, shorter aerial and a glazed
-  // overhang along the inner edge of the surgical gallery.
-  for (let j = 0; j < 7; j++) {
-    const p = wing.at(0.705 + j * 0.016, 250, 3)
-    const q = [p[0] + 23, p[1] - 8, p[2] - (j === 3 ? 202 : 82 + 18 * (j % 4))]
-    spire(p, q, j === 3 ? 14 : 7, j % 2 ? electrum : enamel, j % 3 ? glow : warning)
-  }
-  const arc = (t) => wing.at(0.42 + 0.47 * t, 193, 20)
-  const escarpment = rail(arc, (t) => 14 + 27 * Math.sin(t * 3.14), 12, pewter, 58, sky)
-  seam(escarpment, 0.04, 1.034, 0.58, 1.034, electrum)
-  beacons(escarpment, -0.77, 0.42, white, 3, 10)
-  for (let j = 0; j < 19; j++) {
-    const a = escarpment[j * 3 + 1].p,
-      b = wing.at(0.42 + (0.47 * j) / 19, 204)
-    strut(a, b, j % 3 ? 6 : 9, j % 3 ? deepGold : joint)
-  }
-}
-
-// Side port and its long canopy, continuous with the inward face of
-// the wing. Its signs are attached to the lintel and occluded by the
-// approach balconies. Only the upper apron has the full turning reserve.
 function lateralPort(yard, kit, wing, a, b) {
   const { rail, seam, lamp, beacons, strut } = kit
   const point = (u, angle, offset) => wing.at(mix(a, b, u), angle, offset)

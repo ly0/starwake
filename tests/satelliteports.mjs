@@ -10,7 +10,7 @@ import { structure } from '../web/dimensions.js'
 import catalog from '../internal/sim/catalog.json' with { type: 'json' }
 import reference from '../tools/yard/haven.json' with { type: 'json' }
 
-const spans = [51250, 50260, 56823, 57671, 38266, 64429, 55054, 48303, 43101, 52055, 67374, 26732, 83388, 31058, 26573, 47347, 34638, 36439, 59094, 56352, 52044, 52782, 41245, 67594, 46232]
+const spans = [51250, 50260, 56823, 57671, 38266, 63393, 55054, 48303, 43101, 52055, 67374, 26732, 83388, 31058, 26573, 47347, 34638, 36439, 59094, 56352, 52044, 52782, 41245, 67594, 46232]
 const counts = spans.map(() => 0)
 const referenceRadius = new Map(reference.stations.map(([type, metres]) => [type, metres]))
 for (const [i, span] of spans.entries()) {
