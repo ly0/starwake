@@ -1,0 +1,87 @@
+/* One moving reflection travels from socket to recipient. This layer
+   never participates in hit testing, including the endpoint rings. */
+#order-trace {
+  display: none;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  fill: none;
+  z-index: auto;
+}
+#order-trace[data-lit] ~ #markers .marker:is([data-linked], .selected, .labeled) .tag {
+  background-color: #071624;
+  border-radius: 2px;
+  opacity: 1;
+}
+#order-trace *,
+#order-trace {
+  pointer-events: none;
+}
+#order-trace[data-lit],
+#locks .sight-orders [data-coupled],
+#modules .fc-cell[data-coupled] {
+  --trace: #87efe2;
+}
+#order-trace[data-lit='pending'],
+#locks .sight-orders [data-coupled='pending'],
+#modules .fc-cell[data-coupled='pending'] {
+  --trace: #ffd796;
+}
+#order-trace[data-lit='outside'],
+#locks .sight-orders [data-coupled='outside'],
+#modules .fc-cell[data-coupled='outside'] {
+  --trace: #ff9b80;
+}
+@media (min-width: 900px) {
+  body:not(.cinema, .vista-open, .moored, .quay-open) #order-trace[data-lit] {
+    display: block;
+  }
+}
+#order-trace .trace-rim {
+  stroke: #03121dfc;
+  stroke-opacity: 0.76;
+  stroke-width: 3.4;
+}
+#order-trace .trace-stroke {
+  stroke: var(--trace);
+  stroke-width: 1.1;
+  stroke-opacity: 0.83;
+}
+#order-trace[data-lit='pending'] .trace-stroke {
+  stroke-dasharray: 5 3;
+}
+#order-trace .trace-pulse {
+  display: none;
+}
+#order-trace .trace-plug {
+  fill: #06151d;
+  stroke: var(--trace);
+  stroke-width: 1.6;
+}
+#modules .fc-cell[data-coupled] {
+  outline-color: var(--trace);
+}
+#locks .sight-orders [data-coupled] {
+  outline: 1px solid var(--trace);
+  outline-offset: 1px;
+  color: white;
+  background-color: #113243;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #order-trace[data-lit='active']:not([data-still]) .trace-pulse {
+    display: block;
+    stroke: #f0ffff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 2 5 15 234;
+    animation: trace-order 1.45s linear infinite;
+  }
+}
+@keyframes trace-order {
+  to {
+    stroke-dashoffset: -256;
+  }
+}

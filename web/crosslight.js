@@ -2,6 +2,7 @@
 // command, fire preview request or camera callback is available here.
 import { at } from './shipdevices.js'
 import { waveRun } from './waves.js'
+import { orderTrace } from './ordertrace.js'
 
 const entries = [
   '#rows .row[data-select]',
@@ -111,7 +112,9 @@ function clippedRows() {
 
 export function combatLinks(s) {
   const headers = clippedRows()
+  const line = orderTrace(s)
   let origin,
+    device,
     keyboard = false,
     id = '',
     site,
@@ -121,6 +124,8 @@ export function combatLinks(s) {
     if (!id) return
     id = ''
     origin = null
+    device = null
+    line.clear()
     for (const el of lit) el.removeAttribute('data-linked')
     lit.clear()
     headers(lit)
@@ -148,6 +153,7 @@ export function combatLinks(s) {
     for (const el of lit) if (!next.has(el)) el.removeAttribute('data-linked')
     lit = next
     headers(lit)
+    line.show(device, lit)
   }
   function point(target, focus = false) {
     if (!(target instanceof Element) || !s.scene?.rift?.objective || target.closest(ignore))
@@ -155,7 +161,9 @@ export function combatLinks(s) {
     const el = target.closest(contacts)
     const key = el && contactId(s, el)
     if (!available(s, key)) return clear()
-    if (el === origin && key === id && keyboard === focus) return
+    const control = target.closest('#locks [data-stop-group],#modules .fc-cell[data-flight]')
+    if (el === origin && key === id && keyboard === focus && device === control) return
+    device = control
     id = key
     origin = el
     site = scope(s)
