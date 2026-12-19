@@ -12,6 +12,8 @@ export const {release,clips}=json('site/films.json')
 export const edition=json('package.json').version
 export const home=new URL(rootURL).pathname
 export const href=path=>home+path.replace(/^\/+/,'')
+export const revision=process.env.GITHUB_SHA||'local'
+export const resource=path=>href(path)+(revision==='local'?'':'?v='+encodeURIComponent(revision.slice(0,12)))
 export const guide=id=>href('read/'+id+'/')
 export const movie=v=>href('films/'+v.file.slice(0,-4)+'/')
 export const filmURL=v=>repo+'/releases/download/'+(v.release||release)+'/'+v.file

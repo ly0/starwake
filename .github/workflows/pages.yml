@@ -16,6 +16,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      front: ${{ steps.handbook.outputs.front }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,9 +43,11 @@ jobs:
       - name: Install handbook dependencies
         run: npm ci --prefix site --no-fund --no-audit
       - name: Generate pages and check citations, media and navigation
+        id: handbook
         run: |
           npm run build --prefix site
           npm test --prefix site
+          echo "front=$(sha256sum _site/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ./_site
@@ -60,3 +64,26 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Check the published handbook against this build
+        timeout-minutes: 4
+        env:
+          PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
+          FRONT_SHA: ${{ needs.build.outputs.front }}
+        shell: bash
+        run: |
+          base="${PUBLIC_URL%/}/"
+          for attempt in {1..10}; do
+            query="?check=$GITHUB_SHA-$attempt"
+            if curl -fsSL --max-time 12 "${base}library.json$query" -o library.json &&
+               jq -e --arg sha "$GITHUB_SHA" '.revision == $sha and .articles > 0' library.json >/dev/null &&
+               curl -fsSL --max-time 12 "$base$query" -o front.html &&
+               [[ "$(sha256sum front.html | cut -d' ' -f1)" == "$FRONT_SHA" ]]; then
+              echo "Published $GITHUB_SHA at $base"
+              cat library.json
+              exit 0
+            fi
+            echo "Waiting for GitHub Pages to serve the new revision ($attempt/10)"
+            sleep 8
+          done
+          echo "::error::The public handbook does not match this build"
+          exit 1

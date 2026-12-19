@@ -90,6 +90,7 @@ protocol|服务端与客户端协议|查阅客户端发令、状态同步和服�
 load|同服压测记录|了解负载模型、测试条件与局限。
 tcp|十万角色混合负载测试|在限定的负载下分析连接、吞吐与时延。
 tcp-legacy|早期 Linux TCP 验证|查阅早期环境与历史结果。
+handbook|维护与发布在线手册|从源文件预览手册，增补图鉴和影像，核对已发布的版本。
 `
 export const sections = []
 for (const row of contents.trim().split('\n')){
@@ -98,7 +99,7 @@ for (const row of contents.trim().split('\n')){
   else sections.at(-1).entries.push({key,name,deck,category:sections.at(-1).key})
 }
 export const other = {
-  welcome:'site/welcome.md', training:'output/作战训练/说明.md', trial:'output/星港试飞/说明.md',
+  welcome:'site/welcome.md', handbook:'site/README.md', training:'output/作战训练/说明.md', trial:'output/星港试飞/说明.md',
   'ship-workshop':'tools/ship/README.md', 'yard-workshop':'tools/yard/README.md', changes:'README.md'
 }
 export const entries = [...sections.flatMap(s=>s.entries),{key:'changes',name:'版本记录',deck:'各版本的更新、操作与验证方法。',category:'changes'}]

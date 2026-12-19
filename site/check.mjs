@@ -2,7 +2,7 @@ import {parse} from 'parse5'
 import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {out,home,href,project,source,clips,filmURL,edition,guide} from './paths.mjs'
+import {out,home,href,project,source,clips,filmURL,edition,guide,resource} from './paths.mjs'
 import {list} from './assets.mjs'
 import {archives,articles,exhibits,rootURL,repo} from './catalog.mjs'
 import assert from 'node:assert/strict'
@@ -56,13 +56,15 @@ function review(file){
   const seen=new Set()
   ids.set(file,seen)
   const stack=[parse(raw.replace(/data:(?:image|audio|video|font)\/[^\s"']+;base64,[+\/=0-9a-zA-Z]+/g,'data:asset'))]
-  let title=false,visible=false
+  let title=false,visible=false,bridge=0,controls=0
   while(stack.length){
     const node=stack.pop()
     if(node.tagName==='title')title=true
     if(node.tagName==='main')visible=true
     if(node.childNodes)stack.push(...node.childNodes)
     if(!node.attrs)continue
+    if(node.tagName==='script'&&node.attrs.some(a=>a.name==='src'&&a.value===resource('bridge.js')))bridge++
+    if(node.tagName==='button'&&node.attrs.some(a=>a.name==='class'&&a.value==='poster-play'))controls++
     for(const {name,value}of node.attrs){
       if(name==='id'){
         if(seen.has(value))errors.push([file,'duplicate id',value])
@@ -72,6 +74,8 @@ function review(file){
     }
   }
   if(!title)errors.push([file,'title'])
+  if(bridge!==1)errors.push([file,'local server dialog',bridge])
+  if(/^films\/[^/]+\/index\.html$/.test(file)&&controls!==1)errors.push([file,'play button',controls])
   if(file.startsWith('read/')&&!visible)errors.push([file,'main'])
 }
 for(const name of files.keys())if(/\.(html|js|css|json|txt|csv)$/.test(name))review(name)

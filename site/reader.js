@@ -1,7 +1,8 @@
 (() => {
   'use strict'
   const $=q=>document.querySelector(q), all=q=>Array.from(document.querySelectorAll(q))
-  const root=new URL('./',document.currentScript.src)
+  const script=new URL(document.currentScript.src)
+  const root=new URL('./',script)
   const finder=$('#finder'),input=$('#query'),result=$('#results'),light=$('#lightbox')
   let searchData,selection=0,displayed=[],timer
   const notify=s=>{clearTimeout(timer);$('#snack').textContent=s;timer=setTimeout(()=>$('#snack').textContent='',2300)}
@@ -66,7 +67,7 @@
     if(!searchData){
       $('#search-hint').textContent='正在载入手册索引…'
       try{
-        const response=await fetch(new URL('search.json',root))
+        const response=await fetch(new URL('search.json'+script.search,root))
         if(!response.ok)throw Error('Index unavailable')
         searchData=(await response.json()).map(value=>({value,key:fold(value.slice(1).join(' ')),title:fold(value[1]),meta:fold(value[2])}))
       }catch{
@@ -182,8 +183,24 @@
     window.addEventListener('resize',run);window.addEventListener('load',run);track()
   }
   const player=$('video')
-  if(player){
-    const status=$('#media-state')
+  if(player&&$('.poster-play')){
+    const status=$('#media-state'),button=$('.poster-play')
+    const failed=()=>{
+      button.hidden=true
+      status.textContent='当前网络无法直接播放，可点“下载原片”保存到本机。'
+    }
+    button.hidden=!player.paused
+    button.addEventListener('click',async()=>{
+      player.focus({preventScroll:true})
+      try{await player.play()}
+      catch(error){
+        if(player.error)failed()
+        else if(error.name!=='AbortError'){
+          button.hidden=false
+          status.textContent='播放未开始，可用播放器左下角的播放键重试。'
+        }
+      }
+    })
     const seek=()=>{
       const mark=/^#t=(\d+(?:\.\d+)?)$/.exec(location.hash)
       if(!mark)return
@@ -195,8 +212,15 @@
     }
     seek()
     window.addEventListener('hashchange',seek)
-    player.addEventListener('error',()=>{status.textContent='当前网络无法直接播放，请使用右侧的原片下载链接。'})
+    if(player.error)failed()
+    player.addEventListener('error',failed)
+    player.addEventListener('play',()=>{
+      button.hidden=true
+      status.textContent='正在从 GitHub Releases 加载原片…'
+    })
+    player.addEventListener('waiting',()=>{if(!player.paused)status.textContent='正在缓冲实飞记录…'})
+    player.addEventListener('pause',()=>{if(!player.ended&&!player.error)status.textContent='已暂停。按空格键继续。'})
     player.addEventListener('playing',()=>{status.textContent='正在播放实飞记录。'})
-    player.addEventListener('ended',()=>{status.textContent='本段播放结束。'})
+    player.addEventListener('ended',()=>{button.hidden=false;status.textContent='本段播放结束，可重新播放。'})
   }
 })()

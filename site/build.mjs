@@ -2,7 +2,7 @@ import {existsSync,readFileSync,lstatSync,mkdirSync,rmSync,readdirSync,statSync}
 import {posix as path} from 'node:path'
 import assert from 'node:assert/strict'
 import {archives,articles,chapters,sections,exhibits,rootURL} from './catalog.mjs'
-import {out,href,guide,source,movie,filmURL,clips,text,edition} from './paths.mjs'
+import {out,href,guide,source,movie,filmURL,clips,text,edition,revision} from './paths.mjs'
 import {assets,put,list,copy} from './assets.mjs'
 import {landing,library,atlas,chapter,player,reel,markdown,movieData,missing} from './render.mjs'
 
@@ -61,6 +61,6 @@ for(const film of films){
 put('search.json',JSON.stringify(index))
 put('404.html',missing())
 put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+addresses.map(url=>'<url><loc>'+text(url)+'</loc></url>').join('\n')+'\n</urlset>')
-put('library.json',JSON.stringify({edition,articles:articles.size-1,films:films.length,exhibits:exhibits.length,archives:archives.length,revision:process.env.GITHUB_SHA||'local'}))
+put('library.json',JSON.stringify({edition,articles:articles.size-1,films:films.length,exhibits:exhibits.length,archives:archives.length,revision}))
 const files=list(out)
 console.log('Starwake',edition,'·',addresses.length,'pages +',exhibits.length,'exhibits,',index.length,'search rows,',files.length,'files,',Math.round(files.reduce((n,f)=>n+statSync(f).size,0)/1e6),'MB')

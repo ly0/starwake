@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import {archives,chapters,entries,exhibits,rootURL,repo,sections} from './catalog.mjs'
-import {source,out,get,href,guide,movie,filmURL,slug,thumb,time,cover,clips,resolveLink,text as h,edition,external} from './paths.mjs'
+import {source,out,get,href,resource,guide,movie,filmURL,slug,thumb,time,cover,clips,resolveLink,text as h,edition,external} from './paths.mjs'
 
 const md=new MarkdownIt({html:false,typographer:false,linkify:false})
 const anchor=(path,body,cls='')=>`<a class="${cls}" href="${h(path)}">${body}</a>`
@@ -34,9 +34,9 @@ export function shell({title,route='',summary,content,section=0,mode='',image='w
 <meta property="og:title" content="${h(title)} · 星潮"><meta property="og:type" content="${mode==='reading'?'article':'website'}">
 <meta property="og:description" content="${h(description)}"><meta property="og:image" content="${rootURL+image}"><meta property="og:url" content="${h(url)}">
 <link rel="icon" type="image/svg+xml" href="${href('web/logo.svg')}">
-<link rel="stylesheet" href="${href('theme.css')}">
-<script src="${href('reader.js')}" defer></script>
-<script src="${href('bridge.js')}" defer></script></head>
+<link rel="stylesheet" href="${resource('theme.css')}">
+<script src="${resource('reader.js')}" defer></script>
+<script src="${resource('bridge.js')}" defer></script></head>
 <body class="${mode}">${icons}<a href="#main" class="skip">跳到正文</a>
 <header class="top"><div class="wrap top-row">
 ${anchor(href(''),logo,'brand')}
@@ -259,7 +259,8 @@ export function player(v,films,links){
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
     <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4</span><button data-copy-link>${icon('link')} 复制链接</button></div>
     <div class="player-frame">
-    <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video></div>
+    <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
+    <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>

@@ -139,6 +139,9 @@ h1,h2,h3,h4{color:#f1f7fb;font-weight:630;text-wrap:pretty}
 .player{max-width:1050px;padding-block:34px 70px}
 .player-frame{position:relative;margin:22px 0 14px;border-radius:7px;background:#000;overflow:hidden;border:1px solid var(--edge)}
 .player video{display:block;width:100%;aspect-ratio:16/9;max-height:76vh}
+.poster-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(52px,8vw,76px);aspect-ratio:1;border:1px solid #d7ffffb8;border-radius:50%;background:#071822e6;color:#efffff;box-shadow:0 2px 22px #0006}
+.poster-play .ico{width:42%;height:42%;translate:4% 0}
+.poster-play:hover,.poster-play:focus-visible{background:#103c47;color:var(--cyan);border-color:var(--cyan)}
 .source-row,.digest{color:var(--muted);font-size:14px}
 .source-row{display:flex;align-items:center;flex-wrap:wrap;gap:14px;justify-content:space-between}
 .digest{margin:26px 0 48px;max-width:100%;overflow-wrap:anywhere}

@@ -2,7 +2,7 @@ import {readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
-import {out,project,source,get,href,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
+import {out,project,source,get,href,resource,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
 
 const stage=path.resolve(project,'.build/library-assets')
 export function target(name){
@@ -36,8 +36,9 @@ function script(name,js){
 function adapt(name,html){
   const from=path.dirname(name)
   // Preserve each self-contained exhibit's original event handlers and hashes.
-  const bridge=`<link rel="icon" href="${href('web/logo.svg')}"><script src="${href('bridge.js')}" defer></script>`
-  html=html.replace(/<\/head>/i,bridge+'</head>')
+  const bridge=`<link rel="icon" href="${href('web/logo.svg')}"><script src="${resource('bridge.js')}" defer></script>`
+  // Some archived documents use an implicit head.
+  html=html.replace(/<\/title\s*>/i,tag=>tag+bridge)
     .replaceAll("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'")
     .replaceAll('img-src data:', "img-src 'self' data:")
     .replaceAll("img-src 'self' data: 'self'", "img-src 'self' data:")

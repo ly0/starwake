@@ -4,9 +4,10 @@
   const script=document.currentScript
   const root=new URL('./',script.src)
   const localHelp=new URL('read/welcome/',root)
+  const confirmed=new WeakSet()
   document.addEventListener('click',event=>{
     const anchor=event.target.closest?.('a[href]')
-    if(!anchor || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
+    if(!anchor || confirmed.has(anchor) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
     const u=new URL(anchor.href,location.href)
     if(!['127.0.0.1','localhost'].includes(u.hostname)||u.protocol!=='http:'||!['8793','8787','8791'].includes(u.port))return
     event.preventDefault()
@@ -35,7 +36,7 @@
       if(i===2)el.style.cssText+=';padding:8px 12px;background:#7de9ed;color:#03151c;border-radius:5px;margin-inline-start:auto'
       if(i){
         el.href=i===1?localHelp.href:u.href
-        if(i===2){el.target='_blank';el.rel='noopener noreferrer'}
+        if(i===2){confirmed.add(el);el.target='_blank';el.rel='noopener noreferrer'}
       }
       el.addEventListener('click',hide)
       bar.append(el)
