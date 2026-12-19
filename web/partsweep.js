@@ -27,6 +27,9 @@ export function unpackCasting(buffer, id) {
   let tail = 0
   for (const p of parts) {
     const { offset, vertices, indices } = p
+    if (p.strokePeriod !== undefined) {
+      required(Number.isFinite(p.strokePeriod) && p.strokePeriod > 0)
+    }
     required(offset === tail && vertices > 0 && vertices < 65536 && indices > 0 && indices % 3 === 0)
     required(!known.has(p.role) && (!p.parent || known.has(p.parent)))
     known.add(p.role)
@@ -102,12 +105,15 @@ export function positionParts(links, t, apart) {
     const angle = t * b.spin + b.motion * Math.cos(t * (parent ? 1.13 : 0.815)) * tilt
     q.setFromAxisAngle(axis, angle)
     if (parent) q.premultiply(parent.q)
+    // A gantry takes minutes to traverse a capital berth. The fast
+    // return of the smaller actuators keeps its original timing.
+    const phase = b.strokePeriod ? (2 * Math.PI * t) / b.strokePeriod : t * 3.1
     offset
       .copy(pivot)
       .applyQuaternion(q)
       .negate()
       .add(pivot)
-      .addScaledVector(travel, 0.5 + 0.5 * Math.cos(t * 3.1))
+      .addScaledVector(travel, 0.5 + 0.5 * Math.cos(phase))
       .addScaledVector(delta, lift)
   }
 }

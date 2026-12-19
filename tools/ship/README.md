@@ -125,3 +125,37 @@ node tests/partcatalog.mjs
 - 每个型号输出 `N.bin`、`N.webp` 与 `N-open.webp`。网格使用 SWD1 格式，市场先显示静态渲染，三维视图就绪后播放各零件的独立旋转与平移。低功耗模式可直接查看两种渲染。
 - `tools/chandlery.mjs` 生成 `catalog.json` 里的装备数据。若调整型号，保持已有编号不变，再运行不带 `--check` 的生成命令。模型审计会核对文件、材质、网格索引、运动姿态、技能条件和报价。
 - `npm run test:chandlery` 覆盖装配与市场。`node tests/partindustry.mjs --wait` 会等待两个批次制造完成，`node tests/partlp.mjs --wait` 跟完一次忠诚兑换和真实计时的学习过程。两者使用临时存档。
+
+## 玩家建筑 5332 至 5345
+
+[远港巡检](https://ly0.github.io/starwake/docs/berth-197.html#5334/orbit)能从任一作业口看回模型。这里的 3D 部件与飞行场景使用同一个 SWD1 文件、运动参数和表面着色器。天体和方向光由展厅单独布置。
+
+| 源文件 | 内容 |
+| --- | --- |
+| [cityworks.py](cityworks.py) | 直线与弧线截面、异形装甲、作业口、标号与发射器 |
+| [ramparts.py](ramparts.py) | 九座城塞的主体与楼群 |
+| [ironworks.py](ironworks.py) | 三座工程坞和两座精炼厂 |
+| [yard_motion.py](yard_motion.py) | 由导出后的三角形检查转台、居住带、吊车及粗磨轮 |
+| [航线投影](../port-lanes.mjs) | 读取门口法向和宽度，计算服务端作业航线的支持平面 |
+
+在仓库根目录运行以下命令会重建相应的美术文件、尺寸表与服务端航线。可把末尾两个型号改成相同数值，单独导出一款。设置环境变量 `SW_BLENDER_SOURCES` 可在指定目录另存可编辑的 Blender 文件。
+
+```sh
+blender --background --factory-startup -t 6 --python-exit-code 2 -P tools/ship/harbor_yard.py -- web/art/mill 5332 5345
+node tools/port-lanes.mjs
+node tools/yard/slips.mjs
+node tools/yard/terminal.mjs
+node tools/yard/ramparts.mjs
+```
+
+重建后用以下命令复核。三维碰撞检查在每组活动部件的行程内取 32 个位置。导轨和轴承允许机械接触，磨轮和居住带与静态外壳保持间隙。采样不代表连续时间证明。航道检查从接驳廊内部和发射头向外投射，并在多个相位重查运动部件。
+
+```sh
+blender --background --factory-startup --python-exit-code 2 -P tools/ship/yard_motion.py
+node tests/apertures.mjs
+npm run test:yardscale
+npm run test:harbor-workers
+npm run test:terminalbook
+```
+
+`docs/ramparts-197` 下的两组 WebP 记载 0.196 和 0.197 的同机位实景。互动展厅读取当前飞行模型，构建在线手册时压缩，按所选型号加载。

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { pressedMetal } from './pressmetal.js'
-import { plateStock } from './rolledplate.js'
+import { plateStock } from './casttextures.js'
 
 // One material shared across the fixed frame and all independently driven
 // drums. Project in assembly space so the welds do not slide as a drum turns.

@@ -509,7 +509,7 @@
         )
         row.append(
           cell('设施', link),
-          cell('类别', berths[y.key]),
+          cell('类别', refLink(berths[y.key] + ' · 3D', 'berth-197.html#' + y.variant)),
           cell('本作最大跨度', metres(y.span)),
           cell('几何半径', metres(y.radius)),
           cell('信号半径', metres(y.signature)),

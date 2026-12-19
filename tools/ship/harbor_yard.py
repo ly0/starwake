@@ -5,6 +5,7 @@ The same part meshes drive in-world vessels, catalogue plates and inspection.
 """
 from pathlib import Path
 import sys
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bench_module import *
 from ship_furnace import instrument as shipboard
@@ -62,7 +63,7 @@ def casting(x):
         else:look=battery(k,role,paint,vein,glow)
     else:look = draw[catalog](k, branch, role, q, paint, vein, glow)
     width = bound(look)
-    bake = harbor_shadows() if branch == 'haven' or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
+    bake = harbor_shadows() if branch in ('haven','works','foundry') or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
     if branch in ('haven','works','foundry') and os.getenv('SW_BLENDER_SOURCES'):
         folder = Path(os.environ['SW_BLENDER_SOURCES']).resolve()
         folder.mkdir(parents=True, exist_ok=True)
@@ -108,11 +109,11 @@ def sector(radius, width, start, length, z, thick, metal):
 
 def facility(k, b, r, q, paint, vein, glow):
     if b == 'haven':
-        from crownworks import citadel
-        return citadel(k)
+        from ramparts import RAMPARTS
+        return RAMPARTS[k]()
     if b in ('works','foundry'):
-        from slipways import complex_casting
-        return complex_casting(k,b,r,q,paint,vein,glow)
+        from ironworks import INDUSTRIES
+        return INDUSTRIES[k]()
     if b == 'relay' or r in ('hub','bastion','tower','civic','customs'):
         return harbor_city(k, b, r, q, paint, vein, glow)
     if b=='center':

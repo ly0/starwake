@@ -1,6 +1,8 @@
 import { game } from './harness.mjs'
 import { chartworld } from './chartworld.mjs'
 import { charter } from './chartpilot.mjs'
+import catalog from '../internal/sim/catalog.json' with { type: 'json' }
+import { yardAxes } from '../web/yardaxes.js'
 import { shipModel } from '../web/shipkeys.js'
 import assert from 'node:assert/strict'
 
@@ -30,7 +32,8 @@ await game(
     await snapshot('yard-open')
     await p.locator('.dg-compare').click()
     await ready('s203 y5334')
-    assert.match(await loft.locator('.lf-info').innerText(), /36\.51 倍舰长/)
+    const ratio = yardAxes[5334].span / catalog.hulls[189].length
+    assert.ok((await loft.locator('.lf-info').innerText()).includes(ratio.toFixed(2) + ' 倍舰长'))
     assert.match(await loft.locator('.lf-info').innerText(), /150,000 m/)
     await snapshot('yard-super')
     const scale = await loft.getAttribute('data-px-km')

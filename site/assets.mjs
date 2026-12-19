@@ -1,6 +1,7 @@
 import {readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {out,project,source,get,href,resource,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
 
@@ -62,6 +63,7 @@ function adapt(name,html){
     return attr+'='+q+filmURL(video)+q
   })
   // These three viewers assemble the film name after a ship has been selected.
+  if(name==='docs/berth-197.html')html=html.replace('data-casting="raw"', 'data-casting="gzip"')
   if(name==='docs/siege-167.html'){
     const root=filmURL(clips['docs/siege-167/XD-11-stroke.mp4']).replace(/[^/]+$/,'')
     const pattern="const base=(row,suffix)=>'siege-167/'+row.code+'-'+suffix"
@@ -132,6 +134,12 @@ export async function assets(){
     for(const f of list(source(dir))){
       if(/\.(webp|png|jpg|svg)$/.test(f))copy(path.relative(project,f))
     }
+  }
+  // Only the public model reader and its textures are needed in the orbital gallery.
+  for(const f of ['partsweep.js','pressmetal.js','quaymetal.js','casttextures.js',
+    'vendor/three.core.js','vendor/three.module.js','vendor/three.LICENSE'])copy('web/'+f)
+  for(let id=5332;id<=5345;id++){
+    put('docs/ramparts-197/'+id+'.swd',gzipSync(readFileSync(source('web/art/mill/'+id+'.bin')),{level:9}))
   }
   for(const f of ['web/logo.svg','tools/ship/Courier.png'])copy(f)
   for(const f of ['theme.css','reader.js','bridge.js'])copy('site/'+f,f)

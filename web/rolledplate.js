@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { task, texture, cabin, street, lanes, label, ensureStock } from './casttextures.js'
+export { plateStock } from './casttextures.js'
 import { stone } from './geology.js'
 import { plateStream } from './castings.js'
 import { objectScale } from './proportions.js'
@@ -38,7 +40,7 @@ export function wallCoordinates(geometry, scale) {
     uv.setXY(i + 3, u, top)
   }
 }
-let task, texture, cabin, street, lanes, label, precinct, blocks
+let precinct, blocks
 export function foundry(group, mesh, key) {
   if (typeof document === 'undefined' || !key) return
   if (key==='port2')mesh.material.defines.SW_BEDROCK=1
@@ -57,50 +59,6 @@ export function foundry(group, mesh, key) {
     })
   }
   applyFixture(group, mesh, key)
-}
-function ensureStock() {
-  if (!task) {
-    task = new Promise((resolve) => {
-      texture = new T.TextureLoader().load(
-        new URL('./media/yards/basalt.png', import.meta.url).href,
-        () => resolve(true),
-        undefined,
-        () => resolve(false),
-      )
-      texture.wrapS = texture.wrapT = T.RepeatWrapping
-      texture.anisotropy = 4
-    })
-  }
-  if (!lanes) {
-    lanes = new Promise((resolve) => {
-      label = new T.TextureLoader().load(
-        new URL('./media/yards/service.png', import.meta.url).href,
-        () => resolve(true),
-        undefined,
-        () => resolve(false),
-      )
-      label.wrapS = label.wrapT = T.RepeatWrapping
-      label.anisotropy = 4
-      label.name = 'Coatings, task lamps and micro shadow'
-    })
-  }
-  if (!street) {
-    street = new Promise((resolve) => {
-      cabin = new T.TextureLoader().load(
-        new URL('./media/yards/windows.png', import.meta.url).href,
-        () => resolve(true),
-        undefined,
-        () => resolve(false),
-      )
-      cabin.wrapS = cabin.wrapT = T.RepeatWrapping
-      cabin.anisotropy = 4
-      cabin.name = 'Habitation decks and glass'
-    })
-  }
-}
-export function plateStock() {
-  ensureStock()
-  return { texture, label, cabin, ready: Promise.all([task, lanes, street]) }
 }
 function applyFixture(group, mesh, key) {
   const scale = objectScale({ kind: key.startsWith('port') ? 'station' : 'gate' }, Number(key.slice(4)))

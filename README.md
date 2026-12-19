@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.197.0 远港巡检
+
+[3D 展厅](https://ly0.github.io/starwake/docs/berth-197.html#5334/orbit)　·　[寻访十四座军团建筑](docs/ramparts-197.md)　·　[对照一号口](https://ly0.github.io/starwake/docs/berth-197.html#5334/ports/1)
+
+白鹿天垒沿两翼展开六座接驳廊，星髓天垒的航道从两座城区之间通过。九座城塞、三座工程坞和两座精炼厂换上新模型，64 个作业口重排航线。在展厅里按 **1** 环视、**2** 看港门、**3** 拖动对照。
+
 ## 0.196.0 星港巡礼
 
 [实机图鉴](https://ly0.github.io/starwake/docs/portwalk-196.html#5/compare)　·　[认站与进港](docs/quays-196.md)　·　[停靠许可](https://ly0.github.io/starwake/docs/terminal-170.html)

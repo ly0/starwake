@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hans" data-casting="raw">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>远港巡检 · 星潮 Starwake</title>
+    <link rel="stylesheet" href="ramparts-197/theme.css" />
+    <script type="importmap">
+      { "imports": { "three": "../web/vendor/three.module.js" } }
+    </script>
+    <script defer src="ramparts-197/models.js"></script>
+    <script defer src="ramparts-197/workshop.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="../web/logo.svg" alt="" /><b>星潮</b><span>STARWAKE</span></div>
+      <h1>远港巡检 <small>0.197</small></h1>
+      <nav>
+        <a href="portwalk-196.html#5/compare">星港巡礼</a>
+        <a href="terminal-170.html">停靠手册</a>
+        <a id="link" href="http://127.0.0.1:8791/showroom.html#XT-74/5334/port/0/0/home">本机展厅 ↗</a>
+      </nav>
+    </header>
+    <main>
+      <aside>
+        <div id="filters" aria-label="按用途筛选"></div>
+        <div id="list" aria-label="建筑型号"></div>
+      </aside>
+      <section id="stage">
+        <div class="bar">
+          <div>
+            <div class="eyebrow"><span id="kind"></span>　 /　<span id="number"></span></div>
+            <h2 id="title"></h2>
+          </div>
+          <div class="group modes" aria-label="观察模式">
+            <button data-mode="orbit">环视</button>
+            <button data-mode="ports">作业口</button>
+            <button data-mode="split">新旧对照</button>
+          </div>
+        </div>
+        <div id="field">
+          <div id="shots">
+            <img id="model" alt="" />
+            <div id="divider" hidden>
+              <img id="legacy" alt="" />
+              <i></i><span class="old">0.196</span><span class="new">0.197</span>
+              <input
+                id="ratio"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="45"
+                aria-label="拖动分隔线调整旧版的占比"
+              />
+            </div>
+          </div>
+          <canvas
+            id="view"
+            hidden
+            tabindex="0"
+            aria-label="拖动绕看，滚轮缩放，按空格暂停或播放"
+          ></canvas>
+          <div id="scale" hidden><span></span><i></i></div>
+          <div id="bearing" hidden>
+            <span id="distance"></span>
+            <span id="angle"></span>
+          </div>
+          <div id="focus" hidden><i></i></div>
+          <div id="notice" role="status"></div>
+        </div>
+        <div id="console">
+          <div id="run" class="group">
+            <button id="turn" aria-pressed="false">环绕</button>
+            <button id="hold" aria-pressed="false">暂停</button>
+            <button id="sun">换光</button>
+            <button id="out" aria-label="缩小">−</button>
+            <button id="in" aria-label="放大">＋</button>
+            <button id="reset">复位</button>
+          </div>
+          <div id="hatches" class="group" hidden aria-label="选择作业口"></div>
+          <div id="hint"></div>
+        </div>
+        <footer>
+          <div class="readout"><span>最大跨度</span><b id="span"></b></div>
+          <div class="readout"><span>作业口</span><b id="gates"></b></div>
+          <p id="caption"></p>
+          <div class="group arrows">
+            <button id="prev" aria-label="上一座">←</button>
+            <button id="next" aria-label="下一座">→</button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

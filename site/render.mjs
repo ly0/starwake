@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从白鹿径的侧港出发</h2><p>沿着白瓷外壳找医疗港，再看高塔下的货运廊和岩壁上的精炼所。25 种站体都能切换视角。</p></div>${linkArrow(guide('quays-196'),'打开星港巡礼')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从指挥城绕到一号口</h2><p>九座城塞、三座工程坞和两座精炼厂都能转动查看。选作业口编号，将视线对准舱门。</p></div>${linkArrow(guide('ramparts-197'),'打开远港巡检')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
