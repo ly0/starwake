@@ -11,7 +11,7 @@ function viewport(w,h,bare) {
     for (const el of document.querySelectorAll(panels)) {
       const rect = el.getBoundingClientRect()
       if (!rect.width || !rect.height) continue
-      boxes.push({id:el.id, left:rect.left, top:rect.top, right:rect.right, bottom:rect.bottom,
+      boxes.push({id:el.id, side:el.hasAttribute('data-rail'), left:rect.left, top:rect.top, right:rect.right, bottom:rect.bottom,
         height:rect.height, width:rect.width})
     }
   }

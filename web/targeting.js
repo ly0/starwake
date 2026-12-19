@@ -271,7 +271,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (b.matches('#receivers .ew-row[data-source]'))
       return s.self?.waves?.in?.find(x => x.id === b.dataset.source)?.id
     return b.dataset.select || b.dataset.entity ||
-      (b.matches('.op-pins .op-act:not(.op-cycle),.op-who') && b.dataset.opTarget)
+      (b.matches('.op-pins .op-act:not(.op-cycle),.op-who[data-op-action=select]') && b.dataset.opTarget)
   }
   // A single modifier gesture can be a tap, a mouse order or a shortcut.
   // In particular, releasing Ctrl before mouseup must not also lock the selection.

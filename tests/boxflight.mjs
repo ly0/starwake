@@ -34,8 +34,24 @@ await game(
       await m.move(...to, { steps: 6 })
       await box.waitFor()
     }
-    const a = [371, 159],
-      b = [1159, 609]
+    const [a, b] = await p.evaluate(() => {
+      const bounds = (key) => document.querySelector(key).getBoundingClientRect()
+      const rail = document.querySelector('#incident[data-rail]')
+      const corners = [
+        [Math.ceil(bounds('#mission').right) + 16, 163],
+        [
+          Math.floor(bounds('#overview').left) - 12,
+          Math.floor(bounds(rail ? '.vitals' : '#incident').top) - 20,
+        ],
+      ]
+      if (
+        !corners.every((pt) =>
+          document.querySelector('#viewport').contains(document.elementFromPoint(...pt)),
+        )
+      )
+        throw Error('selection endpoints must start in space')
+      return corners
+    })
     const finish = async (key = 'Control', drop = false) => {
       await k.up(key)
       if (drop) await k.up('Shift')

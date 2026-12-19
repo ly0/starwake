@@ -16,6 +16,7 @@ import { npcHull } from './shipkeys.js'
 import { interference } from './riftbridge.js'
 import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
+import { operationLayout, sectorCaution } from './missionrail.js'
 import { receiverStrip } from './receiverstrip.js'
 import { oreCaption } from './moonore.js'
 import { personalLabel } from './relations.js'
@@ -224,6 +225,14 @@ const state = {
   },
 }
 const s = state
+// Training seats retain their bootstrap and asset list until they exit.
+// Load optional flight panels and their styles from the same revision.
+for (const href of ['missionrail.css']) {
+  const sheet = document.createElement('link')
+  sheet.rel = 'stylesheet'
+  sheet.href = href
+  document.head.append(sheet)
+}
 const battle = battleDesk(s)
 s.skySensor = shipView(s)
 const catalog = fetch('/catalog.json')
@@ -352,6 +361,7 @@ function fold(k, closed) {
   if (k !== 'Mission') html('[data-act=collapse' + k + ']', icon(closed ? 'plus' : 'minus'))
   if (k === 'List') placeReadouts()
   if (k === 'Chat' && !closed) renderLines()
+  if (k === 'Mission') s.operationLayout?.invalidate()
 }
 let tacticalReturn
 function tacticalSpace(on) {
@@ -375,9 +385,10 @@ function updateSound() {
   html('#sound', icon(s.sound ? 'sound' : 'mute'))
   $('#sound').title = s.sound ? '关闭音效' : '开启音效'
 }
-function toast(msg, log = true) {
+function toast(msg, log = true, brief = false) {
   const node = document.createElement('div')
   node.textContent = msg
+  if (brief) node.dataset.combatNotice = ''
   const area =
     $('#dialog').open && !$('#dialog').classList.contains('folded') ? $('#panelNotice') : $('#toasts')
   if (area) {
@@ -803,7 +814,7 @@ function connect() {
           (s.self?.pilotage && /^已抵达 |^已离港$/.test(m.text))
         )
           line('log', '系统', m.text)
-        else if (!/^折航校准 · /.test(m.text)) toast(m.text)
+        else if (!/^折航校准 · /.test(m.text)) toast(m.text, true, m.text.endsWith(' 正在攻击你的舰船'))
         if (/赏金|报酬已到账|制造成功|已升级/.test(m.text)) audio.cue('reward')
         break
       case 'chat':
@@ -1123,16 +1134,10 @@ function receiveScene(m) {
       const pass = gateReceipt(jump)
       line('log', '星门', pass.title, false, pass)
     }
-    if (sec <= 0)
-      toast(
-        abyss
-          ? '深渊计时已经开始 · 边界外会持续受损'
-          : beyond
-            ? '虫洞空间 · 建议立即记录返程航标'
-            : '零安星系 · 没有联防保护',
-      )
-    else if (m.sector.security < 0.5)
-      toast(gateArea ? '低安星系 · 门区设有哨卫' : '低安星系 · 擅自交战会触发嫌疑标记')
+    if (sec <= 0 && (abyss || beyond))
+      toast(abyss ? '深渊计时已经开始 · 边界外会持续受损' : '虫洞空间 · 建议立即记录返程航标')
+    else if (sec > 0 && sec < 0.5 && gateArea) toast('低安星系 · 门区设有哨卫')
+    else if (sectorCaution(sec)) toast(sectorCaution(sec), true, true)
   }
   if (!s.target()) s.selected = ''
   s.vertical.render()
@@ -3022,6 +3027,7 @@ s.watchlist = watchlist(s, {
 })
 s.overviewDesk = overviewDesk(s, { windows, directory, paintContacts, refresh: overview, toast, send })
 const hud = deck(s, { route, send })
+s.operationLayout = operationLayout(s, hud.redraw)
 s.keelPanel = keelPanel(s, line)
 s.air = airwaves(s, { panel, act, send, select, audio, toast, fold, makeSpace })
 s.throttle = throttle(s, { send, act, toast, route })

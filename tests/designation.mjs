@@ -88,6 +88,17 @@ await game(
       assert.equal(await pending(), 1)
       await click('#incident [data-gun-cancel]')
       assert.equal(await pending(), 0)
+      // "View" in the rail is a camera control even with F1 armed.
+      // Only the actual portrait/row may submit a designation.
+      if (!flat) {
+        const view = p.locator('#incident[data-rail] .op-who[data-op-action=view]')
+        await aim()
+        await view.hover()
+        assert.equal(await p.locator('#incident .gun-range').count(), 0)
+        await view.click()
+        assert.equal(await pending(), 0)
+        assert.deepEqual(await log(), [])
+      }
       await aim()
       await plan(core).click()
       assert.equal(await pending(), 0)

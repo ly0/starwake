@@ -238,9 +238,14 @@ function markButton(s,q,m,chosen,rows) {
   const intent=track ? track.waiting?'等待锁距':track.left?(firing?'锁定中 · 武器待发':'锁定中'):firing?'交战中':'已锁定' : ''
   const signal=track ? track.waiting?'waiting':track.left?'search':'ready' : ''
   const progress=!track||track.waiting?0:track.left?Math.max(0,1-track.left/Math.max(1,track.total||track.left)):1
-  const who=[e.name,role,dist(e.distance),work,e.shield!=null?'护盾 '+e.shield:'',hp!=null?'耐久 '+hp+'%':'',intent].filter(Boolean).join(' · ')
-  const state=(chosen?'is-active ':'')+(isService(m)?'op-safe':'op-hostile')+(track?' in-channel':'')
-  const detail='<span>'+role+(suffix?'<b>'+suffix+'</b>':'')+'</span><small>'+esc(work||dist(e.distance))+'</small>'
+  const recent=s.operationLayout?.side()&&s.incoming?.recent(m.id)
+  const who=[e.name,role,dist(e.distance),work,e.shield!=null?'护盾 '+e.shield:'',hp!=null?'耐久 '+hp+'%':'',intent,recent?'近 5 秒击中过本舰':''].filter(Boolean).join(' · ')
+  const state=(chosen?'is-active ':'')+(isService(m)?'op-safe':'op-hostile')+(track?' in-channel':'')+(recent?' op-incoming':'')
+  const detail=s.operationLayout?.side()
+    ? '<span class="op-contact-label">'+esc(e.name.split(' · ').at(-1))+'</span>'+
+      '<span class="op-contact-state">'+esc(track?.left?(track.left/5).toFixed(1)+' s':work||(
+        m.role==='core'&&!m.act?'受保护':firing?'交战':track?.waiting?'接近中':track?'已锁定':role))+'</span><small>'+dist(e.distance)+'</small>'
+    : '<span>'+role+(suffix?'<b>'+suffix+'</b>':'')+'</span><small>'+esc(work||dist(e.distance))+'</small>'
   const health=hp!=null?'<i class="op-durability"><i style="width:'+Math.max(0,Math.min(hp,100))+'%"></i></i>':''
   const thumb='<span aria-hidden="true" class="op-portrait">'+(s.contactPortrait?.(e)||'')+'</span>'
   const slot=track ? '<em aria-hidden="true" class="op-channel" style="--advance:'+(100*progress).toFixed(1)+'%">'+channel+'</em>' : ''
@@ -248,24 +253,26 @@ function markButton(s,q,m,chosen,rows) {
     'data-signal="'+signal+'" data-armed="'+!!firing+'" data-shootable="'+(m.act==='attack')+'" title="'+esc(who)+' · Ctrl 锁定 · Ctrl + Shift 解锁" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
 }
 
-export function contactPage(rows, chosen) {
+export function contactPage(rows, chosen, limit=4) {
   if (!rows.length) return null
   const at=Math.max(0,rows.indexOf(chosen))
-  const first=Math.min(Math.floor(at/4)*4, Math.max(0,rows.length-4))
-  return {at, items:rows.slice(first,first+4), prev:rows[(at+rows.length-1)%rows.length], next:rows[(at+1)%rows.length]}
+  const first=Math.min(Math.floor(at/limit)*limit, Math.max(0,rows.length-limit))
+  return {at, items:rows.slice(first,first+limit), prev:rows[(at+rows.length-1)%rows.length], next:rows[(at+1)%rows.length]}
 }
 
 function markStrip(s,q,rows,chosen) {
-  const page=contactPage(rows,chosen)
+  const page=contactPage(rows,chosen,s.operationLayout?.limit())
   if (!page) return ''
   const cycle=(mark,forward)=>{
-    if (rows.length<=4) return ''
+    if (rows.length<=(s.operationLayout?.side()?1:4)) return ''
     const title=(forward?'下一个':'上一个')+'行动目标 · '+mark.e.name+' · 仅选择'
     return fieldButton(q,mark,'select',icon('left',14),'op-cycle'+(forward?' op-next':''),'',0,
       'title="'+esc(title)+'" aria-label="'+esc(title)+'"')
   }
   const buttons=page.items.map(m=>markButton(s,q,m,m===chosen,rows)).join('')
-  return '<div class="op-pins" role="group" aria-label="行动目标">'+cycle(page.prev,false)+buttons+cycle(page.next,true)+'</div>'
+  const controls=s.operationLayout?.side()?'<div class="op-contacts-head">'+fieldCameras(s,q)+
+    '<span>'+ (page.at+1)+' / '+rows.length+'</span></div>':''
+  return controls+'<div class="op-pins" role="group" aria-label="行动目标">'+cycle(page.prev,false)+buttons+cycle(page.next,true)+'</div>'
 }
 function nearbyWreck(s) {
   let best
@@ -337,18 +344,23 @@ export function fieldConsole(s,r,hazard) {
     <div class="op-done"><span>${esc(q.outcome)}</span>${salvageButton(s,q)}${fieldButton(q,null,'return','返港','op-sky')}</div>${debrief(s,q)}</div>`
   const chosen=priorityMark(s,rows)
   const targets=markStrip(s,q,rows,chosen)
-  const count=rows.length>4?'<span class="op-slot">'+(rows.indexOf(chosen)+1)+'/'+rows.length+'</span>':''
+  const side=s.operationLayout?.side()
+  const count=!side&&rows.length>4?'<span class="op-slot">'+(rows.indexOf(chosen)+1)+'/'+rows.length+'</span>':''
   const counter=q.next?(q.wave?'增援 ':'首批 ')+(q.next/5).toFixed(1)+'s':r.remaining?'敌舰 '+r.remaining:''
   const hint=q.contact&&q.keyed?`连接舰固定 ${q.contact} s`:counter
   const actions=chosen?taskTools(s,q,chosen,true):''
   const status=s.operationStatus?.id===q.id?s.operationStatus:null
   const earned=status?.pending||'贡献 '+num(personal?.points||0)
-  const direction=s.fireControl?.strip()
+  const direction=s.fireControl?.strip()||''
+  const eta=`<div class="op-eta"><span>${esc(hint)}${hint?'　':''}${esc(earned)}</span><span>Shift + Y · 行动详情</span></div>`
+  const who=!chosen?'':side
+    ? fieldButton(q,chosen,'view',icon('locate',14)+'查看','op-who','',0,'title="镜头转向 '+esc(chosen.e.name)+'"')
+    : fieldButton(q,chosen,'select',`<span>${esc(chosen.e.name.split(' · ').at(-1))}</span><small>${dist(chosen.e.distance)}</small>`,'op-who')
   return `<div class="echo-bridge op-hud ${isAtRisk?'op-danger':''}" data-key="op-${q.id}">
-    <div class="op-action-bar">${head}${fieldCameras(s,q)}</div><i class="op-meter"><i style="width:${progressFraction(q)}%"></i></i>
+    <div class="op-action-bar">${head}${side&&chosen?'':fieldCameras(s,q)}</div><i class="op-meter"><i style="width:${progressFraction(q)}%"></i></i>
     <div class="op-goal"><span>${esc(q.instruction)}</span><b>${progressText(q)}</b></div>
     ${targets}
-    ${chosen?`<div class="op-quick">${count}${fieldButton(q,chosen,'select',`<span>${esc(chosen.e.name.split(' · ').at(-1))}</span><small>${dist(chosen.e.distance)}</small>`,'op-who')}${actions}</div>`:''}
-    ${direction||`<div class="op-eta"><span>${esc(hint)}${hint?'　':''}${esc(earned)}</span><span>Shift + Y · 行动详情</span></div>`}${hazard}
+    ${chosen?`<div class="op-quick">${count}${who}${actions}</div>`:''}
+    ${side ? eta+direction : direction||eta}${hazard}
   </div>`
 }

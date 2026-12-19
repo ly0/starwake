@@ -562,7 +562,9 @@ export function deck(s, { route, send }) {
     )
     raceReadout(s, $('#raceReadout'))
     fill('#rendezvous', puzzle(s))
+    s.operationLayout?.sync()
     updateDOM($('#incident'), waveConsole(s) + flightCard(s) + weather(s))
+    s.operationLayout?.coalesce()
     fill('#bearing', bearing(s))
     syncTimes(s)
   }

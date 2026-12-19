@@ -135,7 +135,7 @@ export function commandRose(s, handlers) {
     const button = node.closest('button')
     if (button && !button.disabled) {
       const d = button.dataset
-      if (d.opTarget && !button.disabled && button.matches('.op-pins .op-act:not(.op-cycle),.op-who'))
+      if (d.opTarget && !button.disabled && button.matches('.op-pins .op-act:not(.op-cycle),.op-who[data-op-action=select]'))
         return { id: d.opTarget }
       if (button.closest('#markers,#rows,.aux-rows,#locks,#underfire') && (d.entity || d.select))
         return { id: d.entity || d.select, preserve: !!button.closest('.aux-rows') ||

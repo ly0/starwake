@@ -20,6 +20,8 @@ export function firingWindow(w, h, panels, bare = false) {
     if (p.id === 'overview' && p.height > h*.2) {
       if (p.left > w*.53) right = Math.min(right, p.left - 22)
       if (p.right < w*.47) left = Math.max(left, p.right + 22)
+    } else if (p.id === 'incident' && p.side) {
+      left = Math.max(left,p.right + 15)
     } else if (p.id === 'incident' || p.id === 'drive-console') {
       if (p.top > h*.28) bottom = Math.min(bottom, p.top - 15)
     } else if (p.id === 'underfire') {

@@ -47,7 +47,8 @@ for(const plan of plans) {
       })
       const rows=await marks()
       assert.equal(await p.locator(pin+'[aria-pressed=true]').count(),1)
-      assert.equal(await p.locator(pin+'button:not(.op-cycle)').count(),Math.min(4,rows.length))
+      assert.equal(await p.locator('#incident[data-rail]').count(),1)
+      assert.equal(await p.locator(pin+'button:not(.op-cycle)').count(),Math.min(6,rows.length))
       if(flat){
         assert.equal(await p.locator('#incident .op-camera').count(),0)
         await click(pin+'button:not(.op-cycle)')

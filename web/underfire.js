@@ -27,6 +27,7 @@ export function incomingFire(s) {
   const resize = new ResizeObserver(place)
   resize.observe(menu)
   resize.observe(chat)
+  resize.observe(document.getElementById('jurisdiction'))
   window.addEventListener('resize', place)
   const here = () => [s.id, s.scene?.sector?.id, s.scene?.sector?.orbit, s.scene?.rift?.objective?.id].join('/')
   function clear() {
@@ -77,5 +78,5 @@ export function incomingFire(s) {
   function shown(id) {
     return !box.hidden && [...box.children].some(n => n.dataset.select === id)
   }
-  return { receive, refresh, shown, clear }
+  return { receive, refresh, shown, recent: id => sources.has(id) && zone === here(), clear }
 }
