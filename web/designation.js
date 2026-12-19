@@ -2,7 +2,7 @@
 // the firing solution. A designation may reference a channel that is still
 // scanning. The owner snapshot alone tells us when a gun starts cycling.
 import { dist, icon, escapeHTML as esc } from './icons.js'
-import { warrant } from './mandate.js'
+import { objectiveGuard, warrant } from './mandate.js'
 import { bandReader, envelope } from './firebands.js'
 
 const designation = (s) => s.scene?.rift?.objective
@@ -146,7 +146,7 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
     clear()
     handledClick = { id, at: performance.now() }
     if (!target) {
-      const reason = mark(s, id)?.role === 'core' ? '先摧毁供电节点' : '请选择行动中的可攻击目标'
+      const reason = objectiveGuard(designation(s), contact(s, id))?.reason || '请选择行动中的可攻击目标'
       rejected = { reason, until: performance.now() + 2800 }
       redraw()
       return true
@@ -218,7 +218,7 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
       if (!raw) return '<span>点选敌方目标</span>'
       return (
         '<span class="gun-avoid">' +
-        (mark(s, id)?.role === 'core' ? '先摧毁供电节点' : '不可用作行动靶标') +
+        (objectiveGuard(designation(s), raw)?.reason || '不可用作行动靶标') +
         '</span>'
       )
     }

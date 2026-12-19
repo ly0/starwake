@@ -1,0 +1,225 @@
+/* A compact order sheet anchored at the actual contact, including when
+   the main overview is in its dense or narrow layout. */
+#mission-contact .cc-state .cc-guard,
+#mission-contact .cc-state .cc-window {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #ffd096;
+  font-size: 11px;
+  min-width: 0;
+}
+#mission-contact .cc-state .cc-window {
+  color: #92f4d8;
+}
+#context:has(> .fm-head) {
+  --ice: #b9eaff;
+  width: min(332px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  color: #deeef7;
+  background: linear-gradient(136deg, #132635f7, #081623f7 39%, #07131ffb);
+  border: 1px solid #7295a9a8;
+  box-shadow:
+    0 6px 28px #000a,
+    inset 0 1px #ffffff15;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#context > .fm-head {
+  display: grid;
+  gap: 5px 11px;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  padding: 10px 14px 10px 10px;
+  background: linear-gradient(107deg, #47637938, #15253812);
+  line-height: 1.35;
+}
+#context .fm-portrait {
+  align-self: stretch;
+  grid-row: span 2;
+  background: radial-gradient(#31506470, #00101d65);
+  box-shadow: inset 0 0 0 1px #b4e5ff33;
+  display: grid;
+  place-items: center;
+  height: 64px;
+}
+#context .fm-portrait :is(img, svg) {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px #000a);
+}
+#context .fm-subject {
+  min-width: 0;
+}
+#context .fm-subject b {
+  color: #f4faff;
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#context .fm-subject small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #c1d7e7;
+}
+#context .fm-scan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  height: 20px;
+  color: #b5eeff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+#context .fm-scan[data-pending] {
+  color: #ffda9c;
+  box-shadow: inset 0 -2px #ffd78429;
+}
+#context .fm-scan em {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+}
+#context .fm-layers {
+  display: grid;
+  gap: 2px;
+  width: 34%;
+}
+#context .fm-layers i {
+  --rail: #a7e6fd;
+  height: 3px;
+  background: linear-gradient(to right, var(--rail) var(--left), #67879640 var(--left));
+}
+#context .fm-layers i:nth-child(2) {
+  --rail: #ffcb97;
+}
+#context .fm-layers i:nth-child(3) {
+  --rail: #ff9a7f;
+}
+#context > .fm-status {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 6px;
+  color: #bdd6e4;
+  background: #05101abb;
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 6px 12px;
+}
+#context > .fm-status[data-protected] {
+  color: #ffd99f;
+  box-shadow: inset 2px 0 #f1bc76;
+  background: linear-gradient(90deg, #482e1a89, #161f2bd1);
+}
+#context .fm-status > small {
+  align-self: center;
+  color: #c1d5df;
+  font-size: 11px;
+}
+#context .fm-steps {
+  grid-column: 1/-1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 6px 0 2px;
+  gap: 4px;
+}
+#context .fm-steps button {
+  display: grid;
+  padding: 4px 5px;
+  gap: 2px;
+  background: #121f2be8;
+  border: 1px solid #8ba7b44a;
+  text-align: left;
+  color: #ecf5fc;
+}
+#context .fm-steps button strong {
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#context .fm-steps button small {
+  color: var(--ice);
+  font-size: 11px;
+}
+#context .fm-steps button:disabled {
+  opacity: 0.65;
+}
+#context .fm-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#context .fm-pair button,
+#context .fm-head ~ button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  height: 34px;
+  padding: 0 11px;
+  gap: 8px;
+  border-bottom: 1px solid #6c9dbc1c;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #d9e9f4;
+  border-radius: 0;
+}
+#context .fm-pair button:nth-child(2) {
+  border-left: 1px solid #6c9dbc21;
+}
+#context .fm-pair button span,
+#context .fm-head ~ button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#context .fm-pair button .icon,
+#context .fm-head ~ button .icon {
+  color: #a8ccdf;
+  flex: none;
+}
+#context .fm-pair [data-context='lock'] {
+  color: var(--ice);
+}
+#context .fm-pair :is([data-context='attack'], [data-context='cycle']):enabled,
+#context .fm-pair :is([data-context='attack'], [data-context='cycle']):enabled .icon {
+  color: #ffb395;
+}
+#context .fm-pair button:disabled {
+  color: #aabac5;
+  opacity: 0.54;
+}
+#context .fm-pair kbd,
+#context .fm-head ~ button kbd {
+  margin-left: auto;
+  font: 11px var(--digits);
+  color: #9ab3c9;
+}
+#context:has(> .fm-head) button:enabled:is(:hover, :focus-visible) {
+  color: white;
+  background: #295372a8;
+  box-shadow: inset 2px 0 var(--ice);
+}
+@media (max-height: 520px), (max-width: 380px) {
+  #context .fm-pair button,
+  #context .fm-head ~ button {
+    height: 29px;
+    padding: 0 7px;
+    gap: 5px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #context .fm-scan em {
+    transition: width 0.16s linear;
+  }
+}

@@ -133,7 +133,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     const directed = s.fireControl?.track()
     document.body.classList.toggle('tracking', contacts.size > 0)
     if (!menu.hidden && (reset || (!menu.dataset.remote && !entity(menu.dataset.id)))) menu.hidden = true
-    if (!menu.hidden && !menu.dataset.remote) {
+    if (!menu.hidden && !menu.dataset.remote && !s.fieldMenu?.refresh()) {
       const id = menu.dataset.id
       const slot = menu.querySelector('[data-context="lock"]')
       if (slot) {
@@ -447,6 +447,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         return
       }
       if (!b.dataset.context) return
+      if (s.fieldMenu?.intercept(b)) {
+        ev.preventDefault()
+        ev.stopImmediatePropagation()
+        return
+      }
       const op = b.dataset.context
       menu.hidden = true
       const contact = entity(menu.dataset.id)
@@ -540,9 +545,10 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
           !!why,
         ])
       }
-      if (hasTarget(s, e)) {
+      if (hasTarget(s, e) || legal?.protection) {
         const prefix = legal?.risk ? (legal.risk === 'criminal' ? '刑事' : '嫌疑') + '风险 · ' : ''
-        opts.push(['attack', prefix + '自动交战 · 1'], ['cycle', prefix + '保持航向交战', 'target'])
+        opts.push(['attack', prefix + '自动交战 · 1', 'attack', !!legal?.protection],
+          ['cycle', prefix + '保持航向交战', 'target', !!legal?.protection])
         if (e.kind === 'player' && legal && !legal.open && !s.me?.flag)
           opts.push(['offerDuel', '邀请限时演练', 'fleet'])
       }
@@ -618,7 +624,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
           : kinds[e.kind])
     delete menu.dataset.remote
     menu.dataset.id = id
-    menu.innerHTML =
+    if (!s.fieldMenu?.open(e, opts)) menu.innerHTML =
       (atStation ? '<div class="st-card">' : '<div>') +
       '<b style="color:' +
       (legal?.tone || color[e.kind]) +
@@ -644,6 +650,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         .join('')
     menu.hidden = false
     menu.scrollTop = 0
+    if (s.fieldMenu?.place(ev)) return
     menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 8, ev.clientX)) + 'px'
     menu.style.top = Math.max(6, Math.min(innerHeight - menu.offsetHeight - 8, ev.clientY)) + 'px'
   }

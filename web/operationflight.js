@@ -1,4 +1,5 @@
 import { dist, icon, escapeHTML as esc, num } from './icons.js'
+import { objectiveGuard } from './mandate.js'
 
 export function operationPulse(s, send) {
   const field = s.scene?.rift?.objective
@@ -107,7 +108,9 @@ export function orderInSpace(d,ctx) {
     return refresh()
   }
   if (['approach','lock','attack','mine','stop','orbit'].includes(op)) {
-    if ((op==='attack'||op==='mine') && m.act!==op) return toast('目标状态已变化',false)
+    if (op==='mine' && m.act!==op) return toast('目标状态已变化',false)
+    if (op==='attack' && m.act!==op && !(d.opOrder==='stop' && s.primaryTarget?.()===m.id))
+      return toast('目标状态已变化',false)
     if (op==='lock'&&missionLock(s,m.id)!=='none') return
     // Never turn a late cancellation into a fresh attack (or vice versa).
     if (op==='attack' && d.opOrder && s.primaryTarget &&
@@ -156,8 +159,9 @@ export function taskTools(s,q,m,small=false) {
   if (m.role==='ore') return btn('mine',s.self.target===m.id&&s.self.action==='mine'?'采集中':'开始采矿','op-sky')+(!small?movement+acquiring:'')
   if (!isService(m)) {
     const action=firing ? ready?'停火':'取消攻击' : main?'主组转火':s.self.sensors?.runs?.includes(m.id)?'主组攻击':'攻击'
-    const order=m.act ? fieldButton(q,m,'attack',(small?icon(firing?'cease':'attack',14):'')+action,firing?'op-cease':'op-attack','',0,
-      'data-op-order="'+(firing?'stop':'start')+'"') : btn('attack','防护中','','先解除保护')
+    const guard=objectiveGuard(q,unit)
+    const order=(firing || (m.act==='attack'&&!guard)) ? fieldButton(q,m,'attack',(small?icon(firing?'cease':'attack',14):'')+action,firing?'op-cease':'op-attack','',0,
+      'data-op-order="'+(firing?'stop':'start')+'"') : btn('attack','防护中','',guard?.reason||'先解除保护')
     return order+acquiring+btn('orbit',(small?icon('orbit',14):'')+'环绕')+(small?'':movement)
   }
   if (!m.act) return btn('select','已破解','','本轮已接通')

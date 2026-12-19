@@ -19,6 +19,7 @@ import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
 import { combatSubject } from './contactcard.js'
 import { combatLinks } from './crosslight.js'
+import { fieldMenu } from './fieldmenu.js'
 import { receiverStrip } from './receiverstrip.js'
 import { oreCaption } from './moonore.js'
 import { personalLabel } from './relations.js'
@@ -230,7 +231,7 @@ const state = {
 const s = state
 // Training seats retain their bootstrap and asset list until they exit.
 // Load optional flight panels and their styles from the same revision.
-for (const href of ['missionrail.css', 'rackmeter.css', 'contactcard.css', 'crosslight.css']) {
+for (const href of ['missionrail.css', 'rackmeter.css', 'contactcard.css', 'crosslight.css', 'fieldmenu.css']) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = href
@@ -1958,7 +1959,7 @@ function commands() {
         options.push(['gateWatch', '动态', 'Alt+G', 'radar'], ['useGate', '过门', 'D', 'gate'])
       else if (e.id === s.scene.rescue?.id) options.push(['rescueDesk', '搜救', 'Alt+K', 'rescue'])
       else if (e.id === s.scene.convoy?.id) options.push(['escort', '跟随', 'A', 'orbit'])
-      else if (hasTarget(s, e))
+      else if (legal?.protection || hasTarget(s, e))
         options.push(['attack', legal?.risk ? '交战…' : '攻击', circuits.plan() ? '1' : 'F1'])
       else if (e.kind !== 'player' && e.kind !== 'drone') options.push(['fleet', '舰队', 'F'])
     }
@@ -2018,10 +2019,10 @@ function commands() {
     const status = issued ? (targets.acquiring(e.id) ? '取消攻击' : '停火') :
       legal?.risk ? '交战…' : main ? '转火' : '攻击'
     const verb = issued ? status : '主组' + status
-    const tip = verb + ' [' + (circuits.plan() ? '1' : 'F1') + ']' + (legal?.note ? ' · ' + legal.note : '')
+    const tip = verb + ' [' + (field || circuits.plan() ? '1' : 'F1') + ']' + (legal?.note ? ' · ' + legal.note : '')
     const protectedMark = !issued && !!field?.shielded
     const label = protectedMark ? '防护' : issued ? (targets.acquiring(e.id) ? '撤回' : '停火') : status
-    const detail = protectedMark ? '目标受保护 · 先完成当前行动步骤' : tip
+    const detail = protectedMark ? (legal?.blocked || '目标受保护 · 先完成当前行动步骤') : tip
     const action = protectedMark ? '目标受保护' : status
     if (engage.disabled!==protectedMark) engage.disabled=protectedMark
     if (engage.lastChild?.nodeValue !== label) engage.lastChild.nodeValue = label
@@ -3006,6 +3007,7 @@ s.fireControl = missionGuns(s, {
 })
 s.contactCard = combatSubject(s, { targets, act, select, toast })
 s.combatLinks = combatLinks(s)
+s.fieldMenu = fieldMenu(s, { targets, select, toast })
 s.reports = casualtyDesk(s, { send, select, act, toast })
 const lifeSupport = capsuleActions(s,{send,toast,panel,route,select})
 $('#services').addEventListener('contextmenu', (ev) => {
@@ -3591,7 +3593,10 @@ window.addEventListener('keydown', (ev) => {
   }[key]
   if (op) {
     ev.preventDefault()
-    act(op, op === 'attack' ? 'module' : undefined)
+    // On a mission contact 1 belongs to the selected object, like the
+    // action bar. F1 remains attached to the fitted slot and its own cycle.
+    const pilotOrder = op === 'attack' && s.fieldMenu?.handles(s.selected)
+    act(op, op === 'attack' && !pilotOrder ? 'module' : undefined)
     audio.cue('click')
   }
 })

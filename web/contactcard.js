@@ -4,6 +4,7 @@ import { icon, dist, escapeHTML as esc } from './icons.js'
 import { priorityMark, sceneMarks, impactRole, isService } from './operationflight.js'
 import { reserve, layerTitle } from './plating.js'
 import { missionTarget } from './designation.js'
+import { objectiveGuard } from './mandate.js'
 import { rosePrediction } from './roseorders.js'
 import { updateDOM } from './controls.js'
 
@@ -59,7 +60,7 @@ function defenses(t) {
     '</span>'
   )
 }
-function inspect(s, mark, t) {
+function inspect(s, mark, t, guard) {
   const id = mark.id
   const motion = currentCourse(s.self, id)
   const aim = s.fireControl.directed() === id
@@ -67,7 +68,12 @@ function inspect(s, mark, t) {
   const aimLabel = assigned ? '主组' : aim ? '火控' : ''
   const aimHTML = aimLabel ? '<b>' + icon('target', 12) + aimLabel + '</b>' : ''
   const fleet = motion ? '<span class="cc-move">' + motion + '</span>' : ''
-  const state = channel(t) || (!isService(mark) && !mark.act ? '受保护' : '未锁定')
+  const state = channel(t) || (guard || (!isService(mark) && !mark.act) ? '受保护' : '未锁定')
+  const q = s.scene.rift.objective
+  const window = mark.role === 'core' && q.rule === 'hack' && q.window
+  const status = guard
+    ? '<span class="cc-guard" title="' + esc(guard.reason) + '">' + esc(guard.short) + '</span>'
+    : window ? '<span class="cc-window">可攻击 ' + q.window + ' s</span>' : ''
   return (
     '<div class="cc-state"' +
     (t?.left || t?.waiting ? ' data-scan' : '') +
@@ -76,6 +82,7 @@ function inspect(s, mark, t) {
     state +
     '</span>' +
     aimHTML +
+    status +
     fleet +
     defenses(t) +
     scan(t) +
@@ -182,8 +189,9 @@ export function combatSubject(s, { targets, act, select, toast }) {
       return false
     }
     mode('selected')
-    updateDOM(card, inspect(s, item, targets.track(e.id)))
-    return { shielded: !isService(item) && !item.act }
+    const guard = objectiveGuard(q, e)
+    updateDOM(card, inspect(s, item, targets.track(e.id), guard))
+    return { shielded: !!guard || (!isService(item) && !item.act) }
   }
   card.addEventListener('click', (ev) => {
     const key = ev.target.closest('button[data-lock-only]')?.dataset.lockOnly

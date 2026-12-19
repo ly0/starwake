@@ -16,7 +16,7 @@ async function available(){
   try {
     const x=await fetch(url+'status',{redirect:'error',signal:AbortSignal.timeout(1500)})
     const v=await x.json()
-    return v.service==='starwake-local-exercises' && v.edition==='0.182.0' && v.scenarios===26
+    return v.service==='starwake-local-exercises' && v.edition==='0.183.0' && v.scenarios===26
   }catch{return false}
 }
 try{
@@ -25,7 +25,7 @@ try{
     lobby=await openLobby(0)
     const status=await (await fetch(lobby.origin+'/status')).json()
     if(status.scenarios!==26) throw Error('演习目录不完整。')
-    console.log('星潮 0.182.0 · 26 场本机作战训练就绪。')
+    console.log('星潮 0.183.0 · 26 场本机作战训练就绪。')
     await finish()
   } else {
     if (!await available()) lobby=await openLobby()

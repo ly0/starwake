@@ -105,6 +105,31 @@ export function integrity(e) {
   return ['marshal','sentry'].includes(e.flag) ? '可击毁，辖区会调派替补' : '可击毁，攻击将被记录'
 }
 
+// A mission can prevent damage even when attacking the faction is lawful.
+// Only the current objective can expose the core. Never infer permission
+// from a missing local model, an elapsed UI timer or an empty sensor slot.
+export function objectiveGuard(q, e) {
+  if (!q || !e) return null
+  const core = q.marks?.find(m => m.id === e.id && m.role === 'core')
+  if (!core || (core.act === 'attack' && !e.immortal && !q.outcome)) return null
+  if (q.outcome) return { reason: '本次行动已结束', short: '已结束', prerequisites: [] }
+  if (q.rule === 'hack') {
+    const prerequisites = q.marks.filter(m => m.role === 'relay' && m.act === 'decode')
+    return {
+      short: '匹配频段 ' + (q.count || 0) + '/' + (q.total || 6),
+      reason: '先在 6 km 内匹配蓝线和金线发射器的频段',
+      prerequisites,
+    }
+  }
+  const prerequisites = q.marks.filter(m => m.role === 'node' && m.act === 'attack')
+  const n = prerequisites.length
+  return {
+    short: n ? '剩余节点 ' + n : '受保护',
+    reason: n ? '先摧毁供电节点 · 还剩 ' + n + ' 座' : '等待解除防护',
+    prerequisites,
+  }
+}
+
 export function warrant(s, e) {
   if (!s.features?.justice || !e || e.remote) return null
   const at = sampleSeconds(s)
@@ -157,6 +182,9 @@ export function warrant(s, e) {
   else if (player && (!peer || e.immortal)) blocked = '目标受保护'
   else if (e.maxHp > 0 && !e.hp) blocked = '目标已失效'
   const hostile = ['pirate', 'raider', 'warden'].includes(e.kind)
+  const protection = hostile && objectiveGuard(s.scene?.rift?.objective, e)
+  if (!blocked && protection) blocked = '目标受保护 · ' + protection.reason
+  if (!blocked && hostile && e.immortal) blocked = '目标受保护，无法交战'
   if(!blocked&&managed&&e.immortal)blocked='设施处于保护期'
   if(!blocked&&managed&&e.principal===s.id)blocked='不能对自己的设施交战'
   const debris = e.kind === 'wreck' || e.kind === 'flotsam'
@@ -166,7 +194,7 @@ export function warrant(s, e) {
     s.entities?.some((a) => a.id === e.principal && ['criminal','suspect','outlaw'].includes(a.flag)))
   if (!blocked && debris && !unprotected && s.schools?.systems?.includes(s.scene.sector.id))
     blocked='学区内不能攻击他人残骸和货柜'
-  const open = !!((e.kind==='vacant' && e.principal===s.id) || hostile || e.kind==='coffer' || unprotected || free || right)
+  const open = !protection && !(hostile && e.immortal) && !!((e.kind==='vacant' && e.principal===s.id) || hostile || e.kind==='coffer' || unprotected || free || right)
   if (!blocked && !(player || hostile || managed || e.kind==='vacant' || e.kind==='coffer' || ['station', 'gate', 'guard', 'trader', 'wreck','flotsam'].includes(e.kind)))
     blocked = '仅可锁定，无法造成损伤'
   const sec = s.scene?.sector.security || 0
@@ -174,11 +202,11 @@ export function warrant(s, e) {
   const due = risk === 'criminal' ? '会触发刑事追缉' : risk === 'suspect' ? '会触发嫌疑标记' : ''
   const pressure = contactPressure(s, e)
   const detail = [
-    reason,
+    !protection && !(hostile && e.immortal) && reason,
     personal && '私人标记「' + personal.label + '」不改变交战许可',
     attentionText[pressure],
     right && '许可剩余 ' + ruleTime(right.until - at),
-    integrity(e),
+    !protection && integrity(e),
     e.principal && peer?.name && '机主 ' + peer.name,
     blocked,
   ]
@@ -199,6 +227,7 @@ export function warrant(s, e) {
     note,
     right,
     hostile: hostile || free,
+    protection,
     blocked,
     open,
     risk,
