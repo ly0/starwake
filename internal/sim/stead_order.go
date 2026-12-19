@@ -486,72 +486,12 @@ func (t *workTx) anchorPlan() string {
 			return fmt.Sprintf("军团成立满 7 天后方可部署，还需 %d 小时", (g.Founded+anchorWeek-now+3599)/3600)
 		}
 		x.Corporation = g.ID
-		if shattered(z.realm()) {
-			return "破碎星系不允许锚定永久设施"
+		delay = h.anchorSeconds(x)
+		if why := t.placePermanent(x, r.Moon); why != "" {
+			return why
 		}
-		if !planetOK(z.realm(), x.Planet) || climate(z.realm(), x.Planet) == 9 {
-			return "请选择本星系的实际行星"
-		}
-		if x.fixed() {
-			// This check is for new anchors. Legacy sites remain valid on load.
-			if x.security() >= .5 && v.n("size") == 4 && (v.Branch == "haven" || v.Branch == "works") {
-				return "高安星系不能新锚定 XL 城塞或 XL 造船坞，请选择低安或零安星系"
-			}
-			delay = 900 + 86400
-		}
-		if x.starbase() {
-			delay = int64(max(5, v.n("anchor")/1000))
-		}
-		if v.Branch == "orbit" {
-			if v.Role == "customs" {
-				if z.info.Security == 0 {
-					return "零安主权区使用轨道吊港"
-				}
-				delay = int64(max(1, v.n("anchor")/1000))
-			} else {
-				if z.info.Security != 0 || z.realm() >= SectorCount || h.Network.Frontier[p.sector] == nil || h.Network.Frontier[p.sector].Owner != g.ID {
-					return "轨道吊港需要本军团控制的零安主权星系"
-				}
-				delay = 3600
-			}
-		}
-		if x.regional() || v.Branch == "frontier" {
-			delay = 3600
-			if v.Role != "derrick" {
-				if z.info.Security != 0 || z.realm() >= SectorCount {
-					return "需要零安主权星系"
-				}
-				f := h.Network.Frontier[p.sector]
-				if f == nil || f.Owner != g.ID {
-					return "本军团尚未掌握该星系的主权"
-				}
-			}
-
-			if x.well() {
-				if x.security() >= .5 {
-					return "自动月井只可建在低安、零安或渊海"
-				}
-				delay = 45 * 60
-				if x.security() == 0 && x.Realm < SectorCount {
-					if f := h.Network.Frontier[x.Realm]; f == nil || f.Owner != x.Corporation {
-						delay *= 6
-					}
-				}
-				x.pump()
-			}
-		}
-		if x.model().Branch == "foundry" || x.starbase() || v.Role == "derrick" {
-			if !hasSublunar(z.realm(), x.Planet) {
-				return "该行星没有卫星采集锚点"
-			}
-		}
-		// Permanent grids are placed relative to a named planet or moon.
-		if x.lunarSeat() {
-			if r.Moon < 0 || !h.placeMoon(x, max(1, r.Moon), now) {
-				return "请选择有空位的卫星，一颗卫星限一座精炼环厂或自动月井"
-			}
-		} else if !h.placeStead(x, now) {
-			return "此行星没有足够的锚地间隔，请更换位置"
+		if x.well() {
+			x.pump()
 		}
 	}
 	x.Finish = now + delay

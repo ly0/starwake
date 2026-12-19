@@ -1,0 +1,245 @@
+/* Corporation facility register, embedded in the workshop. */
+.ct-stead .permit-chart {
+  container: charters / inline-size;
+  padding: 12px 16px 20px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.permit-banner {
+  padding: 10px 14px;
+  border-block: 1px solid #6ca8c53b;
+  background: linear-gradient(115deg, #17374a8c, #0c22305c);
+}
+.permit-banner .ct-heading {
+  margin: 0 0 9px;
+}
+.permit-orbit,
+.permit-tools {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(140px, 1fr) minmax(125px, 0.6fr) auto;
+  gap: 10px;
+}
+.permit-chart :is(input, select, .ct-ctrl) {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+.permit-chart .ct-ctrl > span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.permit-tools {
+  padding: 9px 0;
+  grid-template-columns: minmax(120px, 1fr) 165px 165px;
+}
+.permit-count {
+  white-space: nowrap;
+  color: #b1c8d6;
+}
+.permit-count b {
+  font-size: 16px;
+  margin-left: 9px;
+  color: #a8eaff;
+}
+.permit-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(262px, 33%);
+  gap: 12px;
+  align-items: start;
+}
+.permit-table,
+.permit-detail {
+  min-width: 0;
+  background: #060e1699;
+  border: 1px solid #81b0cc3d;
+}
+.permit-columns,
+.ct-stead .btn.permit-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px 82px;
+  align-items: center;
+  text-align: left;
+  gap: 5px;
+}
+.permit-columns {
+  color: #8fb1c4;
+  padding: 7px 10px;
+  background: #142838bd;
+  border-bottom: 1px solid var(--ct-rule);
+}
+.permit-scroll {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  max-height: clamp(255px, calc(100dvh - 420px), 436px);
+  overscroll-behavior: contain;
+}
+.permit-scroll [data-permit-row] {
+  border-bottom: 1px solid #7193a924;
+}
+.ct-stead .btn.permit-pick {
+  padding: 4px 8px;
+  width: 100%;
+  min-height: 51px;
+  line-height: 1.4;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  color: #cfe2eb;
+  background: transparent;
+  white-space: normal;
+  font-weight: 400;
+  box-shadow: none;
+}
+.ct-stead .btn.permit-pick span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ct-stead .btn.permit-pick:hover {
+  background: #6aacc51c;
+  color: #f5fdff;
+}
+.ct-stead .btn.permit-pick.selected {
+  background: linear-gradient(90deg, #23678480, #3b87aa38);
+  border-color: #91eaff;
+  color: #fff;
+}
+.permit-pick > span:first-child,
+.permit-detail header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.permit-pick > span:first-child > span {
+  flex: 1;
+}
+.ct-stead .permit-pick .ct-art {
+  height: 41px;
+  width: 41px;
+  flex: none;
+  border: 0;
+}
+.ct-stead .permit-pick small {
+  font-size: 11px;
+  color: #8aa8bd;
+  margin-top: 2px;
+}
+.permit-pick > span:last-child {
+  color: #c3cad1;
+}
+[data-status='ready'] .permit-pick > span:last-child,
+.permit-issues {
+  color: #86e4c4;
+}
+[data-status='closed'] .permit-pick > span:last-child,
+.permit-issues div {
+  color: #e7b982;
+}
+.permit-detail {
+  padding: 12px;
+  scroll-margin: 12px;
+}
+.permit-detail header {
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.ct-stead .permit-detail .ct-art {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+.permit-detail strong {
+  font-size: 14px;
+  display: block;
+  line-height: 1.55;
+}
+.permit-detail .ct-pair {
+  font-size: 12px;
+}
+.permit-detail .ct-pair b {
+  overflow-wrap: anywhere;
+}
+.permit-detail .ct-pair .btn {
+  white-space: normal;
+}
+.permit-issues {
+  padding: 7px 0;
+  line-height: 1.65;
+  border-block: 1px solid var(--ct-rule);
+  margin-bottom: 7px;
+  overflow-wrap: anywhere;
+}
+.permit-detail .ct-note {
+  margin: 8px 0;
+}
+.permit-actions .ct-pads {
+  margin: 9px 0;
+}
+.permit-actions .btn {
+  flex: 1;
+}
+@container charters (max-width:800px) {
+  .permit-body {
+    grid-template-columns: 1fr;
+  }
+  .permit-scroll {
+    max-height: clamp(220px, 44dvh, 390px);
+  }
+  .permit-orbit {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 35%);
+  }
+  .permit-count {
+    grid-column: 1/-1;
+  }
+  .permit-count b:first-child {
+    margin-left: 0;
+  }
+  .permit-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(85px, 25%) minmax(90px, 25%);
+  }
+}
+@container charters (max-width:515px) {
+  .permit-banner {
+    padding: 9px;
+  }
+  .permit-chart .permit-orbit .ct-ctrl {
+    display: block;
+  }
+  .permit-orbit .ct-ctrl span {
+    margin-bottom: 4px;
+    display: block;
+  }
+  .permit-tools {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .permit-tools input {
+    grid-column: 1/-1;
+  }
+  .permit-columns,
+  .ct-stead .btn.permit-pick {
+    grid-template-columns: minmax(0, 1fr) 60px;
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .permit-columns > span:nth-child(2),
+  .ct-stead .btn.permit-pick > span:nth-child(2) {
+    display: none;
+  }
+  .ct-stead .permit-pick .ct-art {
+    width: 31px;
+    height: 31px;
+  }
+  .permit-pick > span:first-child {
+    gap: 6px;
+  }
+  .permit-banner .ct-heading {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .ct-stead .permit-chart {
+    padding: 8px;
+  }
+}

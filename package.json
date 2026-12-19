@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.205.0",
+  "version": "0.206.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -207,7 +207,8 @@
     "test:fieldbook": "node tools/ship/fieldbook.mjs --check && node tests/fieldoutlines.mjs && node tests/fieldoutlines.mjs --network && node tests/fieldoutlines.mjs --docks && node tests/fieldrange.mjs && node tests/fieldbook.mjs && node tests/fieldmarket.mjs && node tests/fieldorbit.mjs",
     "test:coasts": "python3 -B tools/territory/design.py --check && python3 -B tools/territory/nuages.py --check && node tests/harborcasting.mjs && node tests/inspectmill.mjs",
     "test:backgrounds": "node tests/enrollment.mjs",
-    "test:estates": "node tests/landline.mjs && node tests/harbour.mjs && node tests/cradle.mjs && node tests/leap.mjs && node tests/jumplights.mjs && node tests/lightbend.mjs && node tests/broadsignal.mjs && node tests/cabinet.mjs && node tests/prismwalk.mjs && node tests/millfloor.mjs && node tests/pier.mjs && node tests/lunascope.mjs && node tests/moonworks.mjs && node tests/autowell.mjs",
+    "test:anchorage": "go test -count=1 ./internal/sim -run '^TestAnchorage' && node tests/anchorage.mjs",
+    "test:estates": "npm run test:anchorage && node tests/landline.mjs && node tests/harbour.mjs && node tests/cradle.mjs && node tests/leap.mjs && node tests/jumplights.mjs && node tests/lightbend.mjs && node tests/broadsignal.mjs && node tests/cabinet.mjs && node tests/prismwalk.mjs && node tests/millfloor.mjs && node tests/pier.mjs && node tests/lunascope.mjs && node tests/moonworks.mjs && node tests/autowell.mjs",
     "test:wreckmodels": "node tests/wreckmodels.mjs",
     "test:casualties": "go test -count=1 -run ^TestPlayerWreck ./internal/sim && node tests/casualties.mjs",
     "test:capsule": "go test -count=1 -run ^TestCapsule ./internal/sim && node tests/capsule.mjs && node tests/capsule.mjs --compact",

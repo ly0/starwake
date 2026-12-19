@@ -1,3 +1,4 @@
+import { registerPermits, surveyParameters, permitLine, verdict } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
@@ -150,15 +151,17 @@ const traffic = (s, d, key = '') =>
         : ''
 export function source(s, v) {
   const n = v.yardTab === 'mill' && !feedstock(v.product) ? 7135 : selectedType(s, v)
+  const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
+    ...(inspect ? surveyParameters(v) : {}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
   }
 }
 function modes(y, d, model) {
-  const base = { home: '总览', deploy: '部署' }
+  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可' }
   if (d && !d.attached) {
     if (model?.role === 'derrick') {
       base.well = '自动月井'
@@ -239,7 +242,7 @@ function localSale(s, b, y, a, units = 1) {
 }
 function location(s, v, b, y) {
   const i = number(v, 'placeBody', v.planetRef || 1, 1, y.worlds.length)
-  const opts = y.worlds.map(([k, r, moons], j) => [
+  const opts = y.worlds.map(([k, , moons], j) => [
     j + 1,
     outerDigits[j + 1] + ' · ' + (s.products.worlds[k - 1] || '破碎') + ' · ' + moons + ' 颗卫星',
   ])
@@ -315,7 +318,9 @@ function deploy(s, v, b, y) {
                 ? '军团成立满 7 天后方可部署'
                 : ''
   const path = school ? exitPath(s) : null
+  const permit = !mob && verdict(v,y,a)
   const why =
+    permit?.why ||
     no ||
     (a.role === 'derrick' && y.system < 4096 && stars[y.system]?.security >= 0.5
       ? '高安星系不开放自动月井'
@@ -336,6 +341,7 @@ function deploy(s, v, b, y) {
  <div>
  <div class="ct-card">
  ${title('设施登记', station ? '站内组装' : mob ? '个人部署' : '军团锚定')}
+ ${!mob?pads(tab('inspectPortfolio','对照全型号许可',{id:a.id},'small')):''}
  ${shopChoice(s, v, b, y, 'base', deployable, a.id, '设施')}
  <div class="ct-brand">${badge(s, a, true)}</div>
  ${preflight(s, b, a)}
@@ -352,6 +358,7 @@ function deploy(s, v, b, y) {
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
  ${mob ? '' : perm.html}
  ${pair('运输方式', at)}
+ ${permitLine(permit)}
  ${!mob ? pair('军团', esc(y.member || '未加入')) + pair('最早锚定', when(s, y.earliest, '已满足')) : ''}
  ${a.role === 'anchor' ? orbital(s, v, y, c.i) : ''}
  ${a.role === 'customs' ? note('锚定后需四种高阶行星产品各 8 件，改造 15 分钟后开始运行。') : ''}
@@ -1056,6 +1063,7 @@ function safety(s, v, b, y) {
 const lunar = (s, v, b, y, d) => lunarWorks(s, v, b, y, d, accessAt(b, y, d))
 const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), fieldStock, localSale)
 const panes = {
+  anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
   well,
   lunar,
   mill,
@@ -1141,6 +1149,9 @@ export function receive(c, m) {
   v.focusPost = y.list[0].id
   c.need()
 }
+function retainSeat(v) {
+  return { placeBody: field(v, 'placeBody', v.planetRef || 1), postMoon: field(v, 'postMoon', 1) }
+}
 export function action(cmd, x, c) {
   const { v, s, route } = c
   if (cmd === 'citadelDock') {
@@ -1168,11 +1179,27 @@ export function action(cmd, x, c) {
     delete v.fields?.['part:select']
     delete v.fields?.partFind
   }
+  if (cmd === 'inspectPermit') {
+    v.permitPick = x.id
+    c.refresh()
+    const card = document.querySelector('.permit-detail')
+    if (card && card.offsetTop > card.previousElementSibling.offsetTop + 60) card.scrollIntoView({block:'start'})
+    return
+  }
+  if (cmd === 'usePermit' || cmd === 'inspectPortfolio') {
+    v.yardTab = cmd === 'usePermit' ? 'deploy' : 'anchorage'
+    v.product = v.permitPick = x.id
+    v.fields = retainSeat(v)
+    c.need()
+    c.refresh()
+    document.querySelector('.ct-window')?.scrollTo(0,0)
+    return
+  }
   if (cmd === 'postTab') {
     v.yardTab = x.k
     v.historyPage = 0
     v.moonPage = 0
-    v.fields = {}
+    v.fields = x.k === 'anchorage' || x.k === 'deploy' ? retainSeat(v) : {}
     if (x.product) v.product = x.product
     if (x.k === 'mill' && !feedstock(v.product)) v.product = 7135
     if (x.bucket) v.bucket = x.bucket
@@ -1186,8 +1213,14 @@ export function action(cmd, x, c) {
   c.refresh()
   if (cmd === 'postTab') document.querySelector('.ct-window')?.scrollTo(0, 0)
 }
-export function change(k, el, c, kind) {
+export function change(k, el, c) {
   const { v } = c
+  if (k === 'placeBody' || k === 'postMoon') {
+    if (k === 'placeBody') delete v.fields.postMoon
+    c.need()
+    c.refresh()
+    return true
+  }
   if (k === 'chooseYard') {
     changePost(c, +el.value, v.yardTab === 'mill' ? 'mill' : null)
     return true

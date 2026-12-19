@@ -80,7 +80,12 @@ func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
 		if f.expired(now) || f.Indoor {
 			continue
 		}
-		if x.Corporation == f.Corporation && (x.Corporation != 0 || f.Owner == x.Owner) {
+		// Existing sites survive an upgrade. Any existing registration
+		// blocks a second launch, even during anchoring or recovery.
+		if x.Item == sovereignCitadel && f.Item == x.Item {
+			return "星髓天垒全服只能同时锚定一座"
+		}
+		if x.Corporation == f.Corporation && (x.Corporation != 0 || x.mobile() && f.Owner == x.Owner) {
 			owned++
 		}
 		if f.Realm != x.Realm {
@@ -171,6 +176,7 @@ type yardCard struct {
 	MobileRef   string  `json:"ref"`
 }
 type yardDetails struct {
+	Check       *siteSurvey   `json:"survey,omitempty"`
 	Well        *wellWindow   `json:"well,omitempty"`
 	Moon        *lunarTable   `json:"moon,omitempty"`
 	Lease       *denChart     `json:"lease,omitempty"`
@@ -228,6 +234,9 @@ func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
 func (t *workTx) listYards() {
 	h, p, z, now := t.h, t.p, t.z, t.now
 	v := yardDetails{Field: h.Airwaves[z.realm()], Key: p.RelayKey, Beacons: t.listBeacons(), Customs: officeParts(), Barge: p.Truss, Worlds: outerSystem(z.realm()), Broken: shattered(z.realm()), Here: z.info.Orbit, System: z.realm(), Chair: z.operator}
+	if t.req.Page == "stead" && t.req.Action == "" && (t.req.Mode == "anchorage" || t.req.Mode == "license") {
+		v.Check = t.deploymentSurvey()
+	}
 	if g := h.Network.member(p.ID); g != nil {
 		v.Member = g.Name
 		v.Level = g.Members[p.ID]

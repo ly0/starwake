@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.206.0　军团锚定许可
+
+[使用说明与实机截图](docs/anchorage-206.md)　·　[港口剖面](https://ly0.github.io/starwake/docs/terminal-170.html)
+
+按 **Shift + O**，在 **远港设施** 的 **锚定许可** 里选择行星和卫星。64 款设施可以按可用锚地、库存和泊位筛选。服务端限制星髓天垒同时只能登记一座，在建项目也计入。
+
 ## 0.205.0　沿着白鹿庭的侧港进站
 
 [进港实拍和剖面](docs/sideport-205.md)　·　[查询旗舰泊位](https://ly0.github.io/starwake/docs/terminal-170.html)
