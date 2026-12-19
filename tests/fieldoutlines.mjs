@@ -6,13 +6,14 @@ import { survey } from '../tools/ship/plating.mjs'
 import { mask, score, summary } from '../tools/ship/outlines.mjs'
 import { template, castingBounds, unpackCasting } from '../web/partsweep.js'
 import { distantFrame } from '../web/fieldrange.js'
-import { infrastructure, commandCenter, customsModule } from '../web/fieldtypes.js'
+import { infrastructure, commandCenter, customsModule, moonTower } from '../web/fieldtypes.js'
 import { hasDock } from '../web/berthspec.js'
 const network = process.argv.includes('--network')
+const towers = process.argv.includes('--towers')
 const docks = process.argv.includes('--docks')
 const verbose = process.argv.includes('--report')
 const items = JSON.parse(readFileSync('internal/sim/territory.json')).articles.filter((a) =>
-  docks ? hasDock(a.id) : network ? infrastructure(a.id) || commandCenter(a.id) : a.branch === 'mobile',
+  docks ? hasDock(a.id) : towers ? moonTower(a.id) : network ? !moonTower(a.id) && (infrastructure(a.id) || commandCenter(a.id)) : a.branch === 'mobile',
 )
 const pairs = [],
   detail = [],
@@ -36,7 +37,7 @@ for (const { id, role, art } of items) {
   )
   const geometries = parts.map(template)
   const { center, radius } = castingBounds(geometries)
-  const far = distantFrame({ parts, center, radius }, network || docks)
+  const far = distantFrame({ parts, center, radius }, network || towers || docks)
   assert(far.boundingSphere.radius > 0.56 && far.boundingSphere.radius < 1.2)
   assert([...far.attributes.color.array].every((x) => x >= 0 && Number.isFinite(x)))
   const count = geometries.reduce((sum, g) => sum + g.index.count, 0)
@@ -82,7 +83,7 @@ if (network)
     console.log(ground ? 'ground' : 'orbit', summary(group))
   }
 console.log('kin', summary(kin))
-console.log('across roles', summary(pairs.filter((x) => !x.same)))
+if (!towers) console.log('across roles', summary(pairs.filter((x) => !x.same)))
 console.log('kin distant', summary(kin, 'distant'))
 console.log('agreement', summary(detail))
 console.log('triangles', total, small)
@@ -95,9 +96,9 @@ if (verbose) {
 // Only guard against substitution or large losses of detail. A separation
 // score alone says nothing about the aesthetics of an individual model.
 if (!verbose) {
-  assert.equal(near.length, docks ? 14 : network ? 16 : 63)
-  assert.equal(kin.length, docks ? 40 : network ? 56 : 113)
+  assert.equal(near.length, docks ? 14 : towers ? 42 : network ? 16 : 63)
+  assert.equal(kin.length, docks ? 40 : towers ? 861 : network ? 56 : 113)
   for (const row of pairs) assert(Math.max(row.score, row.distant) < 0.85, JSON.stringify(row))
-  for (const row of detail) assert(row.score > (network || docks ? 0.82 : 0.69), JSON.stringify(row))
+  for (const row of detail) assert(row.score > (network || towers || docks ? 0.82 : 0.69), JSON.stringify(row))
   assert(small < total * 0.4)
 }

@@ -5,10 +5,17 @@ import { chartworld } from './chartworld.mjs'
 import registry from '../internal/sim/territory.json' with { type: 'json' }
 
 const facilities = [5069, 5129, 5346, 5347, 5348, 5349, 6833, 6834, '6834-built']
+const towers = registry.articles.filter((a) => a.role === 'tower').map((a) => a.id)
 const small = [5006, 5020, 5009, 5048, 5056, 5042]
-for (const form of process.argv.includes('--network') ? facilities : [...small, ...facilities]) {
+const rounds = process.argv.includes('--towers')
+  ? towers
+  : process.argv.includes('--network')
+    ? facilities
+    : [...small, ...facilities]
+for (const form of rounds) {
   const id = parseInt(form, 10)
-  const permanent = facilities.includes(form)
+  const tower = towers.includes(form)
+  const permanent = facilities.includes(form) || tower
   const key = permanent ? id : id === 5020 ? 5020 : 5006
   const fixture = await chartworld(permanent ? 'plant' + form : id === 5020 ? 'leap' : 'depot')
   const post = Object.values(fixture.universe.yards).find((x) => x.item === key)
@@ -39,7 +46,7 @@ for (const form of process.argv.includes('--network') ? facilities : [...small, 
         id,
       )
       if (permanent) {
-        assert.equal(entity.rimM, 650)
+        assert.equal(entity.rimM, tower ? item.stats.rim : 650)
         const state = form === 6834 ? 'frame' : [5346, 5347, 5349].includes(id) ? 'standby' : 'active'
         assert.equal(entity.machinery, state)
       }

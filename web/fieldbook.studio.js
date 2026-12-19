@@ -404,6 +404,12 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
       signal.throwIfAborted()
       for (const d of devices) d.dispose()
       devices = data.map((d) => kit(d, inhabited(d.model.id) ? decks : steel))
+      // In one tower family, a metre has the same scale in all three viewports.
+      // A single model still fits its own viewport for close inspection.
+      if (devices.length > 1 && devices.every((d) => d.model.role === 'tower')) {
+        const widest = Math.max(...devices.map((d) => d.model.stats.rim))
+        for (const d of devices) d.pivot.scale.multiplyScalar(d.model.stats.rim / widest)
+      }
       baseline = devices[0].eye
       loading = false
       if (!keep) pointAt()

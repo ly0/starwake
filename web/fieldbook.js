@@ -34,7 +34,12 @@ function image(id) {
 const portrait = (id) => 'art/mill/' + id + '.webp'
 const groupOf = (a) => a.family || a.role
 const full = (a) => [a.maker, a.label, a.serial].filter(Boolean).join(' ')
-const mark = (a) => (a.family ? a.label.replace('指挥中心', '') : a.maker + ' ' + a.serial)
+const mark = (a) =>
+  a.role === 'tower'
+    ? ['', '小型', '中型', '大型'][a.stats.size] + '　' + a.maker + ' ' + a.serial
+    : a.family
+      ? a.label.replace('指挥中心', '')
+      : a.maker + ' ' + a.serial
 const amount = (n) => n.toLocaleString('zh-CN', { maximumFractionDigits: 3 })
 const distance = (m) => (m >= 1000 ? amount(m / 1000) + ' km' : amount(m) + ' m')
 function span(n) {
@@ -72,19 +77,27 @@ function card(a) {
     const ground = a.role === 'center'
     const customs = a.role === 'customs'
     const well = a.role === 'derrick'
+    const tower = a.role === 'tower'
     section(ground ? '建造条件' : '锚定条件', [
       ['使用区域', a.zone],
       ['部署人', ground ? '殖民者' : '军团执行官'],
       ['军团年龄', !ground && '满 7 天'],
       ['锚定用时', !ground && span(v.wait)],
+      ['解除锚定', tower && span(Math.floor(q.unanchor / 1000))],
       ['改造启动', customs && span(900)],
       ['委托送达', ground && '250 CR'],
-      ['控制运算量', ground && amount(q.cpu) + ' tf'],
-      ['电力输出', ground && amount(q.mw) + ' MW'],
-      ['存储容量', ground && amount(q.storage) + ' m³'],
+      ['控制运算量', (ground || tower) && amount(q.cpu) + ' tf'],
+      ['电力输出', (ground || tower) && amount(q.mw) + ' MW'],
+      ['存储容量', (ground || tower) && amount(q.storage) + ' m³'],
     ])
     section('作业参数', [
       ['单位体积', amount(a.volume / 1000) + ' m³'],
+      ['供能消耗', tower && amount(q.fuel) + ' 块 / 小时'],
+      ['每日备料', tower && amount(q.fuel * 24) + ' 块'],
+      ['包络直径', tower && distance(2 * q.rim)],
+      ['护盾', tower && amount(q.shield)],
+      ['装甲', tower && amount(q.armor)],
+      ['结构', tower && amount(q.hp)],
       ['采收周期', well && span(q.wellCycle)],
       ['每周期耗气', well && amount(q.gasUse) + ' 单位'],
       ['井口容量', well && amount(q.wellCap) + ' m³'],
@@ -143,6 +156,8 @@ compact.addEventListener('change', () => library(false))
 
 async function start() {
   const roster = await fetch('fieldbook.json').then((r) => r.json())
+  const layouts = [...new Set(roster.filter((a) => a.role === 'tower').map(groupOf))]
+  if (layouts.length) family.splice(1, 0, ['轨月控制塔', ...layouts])
   const records = new Map(roster.map((a) => [a.id, a]))
   const groups = new Map(
     family.flatMap(([, ...roles]) =>
@@ -202,9 +217,14 @@ async function start() {
         width: r.w + 'px',
         height: r.h + 'px',
       })
-      const b = button(mark(a), a === active, () => select(a, 'compare'))
+      const label =
+        a.role === 'tower' ? a.label.slice(0, 2) + ' · Ø ' + distance(a.stats.rim * 2) : mark(a)
+      const b = button(label, a === active, () => select(a, 'compare'))
       b.dataset.id = a.id
-      b.title = '查看 ' + full(a) + ' 的参数'
+      b.title =
+        a.role === 'tower'
+          ? full(a) + ' · 同比例 · 每小时消耗 ' + a.stats.fuel + ' 块燃料'
+          : '查看 ' + full(a) + ' 的参数'
       slot.append(b)
       box.append(slot)
     }
@@ -221,7 +241,9 @@ async function start() {
         const hits = groups
           .get(role)
           .filter((a) =>
-            text.every((t) => [full(a), a.id, ...a.parts].join(' ').toLowerCase().includes(t)),
+            text.every((t) =>
+              [full(a), a.id, a.family || '', ...a.parts].join(' ').toLowerCase().includes(t),
+            ),
           )
         if (!hits.length) continue
         if (!show) fragment.append(tag('h3', name))

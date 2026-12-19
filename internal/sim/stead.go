@@ -442,7 +442,7 @@ func (x *stead) rim() float64 {
 		return float64(x.model().n("size")) * 1.9
 	}
 	if x.starbase() {
-		return 1.25
+		return float64(x.model().n("rim")) / 1000
 	}
 	return .65
 }

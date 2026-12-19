@@ -136,6 +136,14 @@ try {
     assert.equal(await p.locator('#captions button').count(), peers.length === 1 ? 0 : peers.length)
     assert.equal(await p.locator('button[data-mode=compare]').isDisabled(), peers.length === 1)
     const note = await p.innerText('#series')
+    if (first.role === 'tower') {
+      assert.deepEqual(
+        peers.map((a) => a.stats.size),
+        [1, 2, 3],
+      )
+      const labels = await p.locator('#captions button').allTextContents()
+      assert.deepEqual(labels, ['小型 · Ø 1.574 km', '中型 · Ø 1.984 km', '大型 · Ø 2.5 km'])
+    }
     if (first.role === 'observer') assert.match(note, /退役/)
     if (first.role === 'proxy') assert(!note.includes('退役'))
     if (peers.length > 1)
@@ -144,10 +152,28 @@ try {
         assert.match(await p.innerText('#series'), new RegExp(a.id + '$'))
         assert.equal(await p.locator('#part option').count(), a.parts.length + 1)
         assert.equal(await p.innerText('#usage'), a.placement.text)
+        if (a.role === 'tower') {
+          const facts = await p.innerText('#facts')
+          assert.match(facts, new RegExp(a.stats.fuel + ' 块 / 小时'))
+          assert.match(facts, new RegExp(a.stats.fuel * 24 + ' 块'))
+          assert.match(facts, /包络直径/)
+          assert.doesNotMatch(facts, /undefined|NaN/)
+        }
       }
     if (first.role === 'snare' || first.role === 'tractor') await check(p, first.role)
   }
   if (!entry.startsWith('file:')) assert.equal(seen.size, records.length)
+  await p.goto(entry + '#5304/compare/side')
+  await ready(p, [5304, 5314, 5324])
+  await check(p, 'moonfleet')
+  await p.goto(entry + '#5298/parts')
+  await ready(p, 5298)
+  await p.waitForSelector('#pins button')
+  await p.waitForTimeout(690)
+  await check(p, 'moonparts')
+  await p.goto(entry + '#5326')
+  await ready(p, 5326)
+  await check(p, 'moon')
   await p.goto(entry + '#6834/frame')
   await ready(p, 6834)
   assert.equal(await p.locator('#frame').getAttribute('aria-pressed'), 'true')

@@ -574,6 +574,11 @@ for item in folio:
             variation = (stats.get('bay'), next((k for k in ['arc','impact','heat','pulse'] if k in stats), ''))
         else:
             variation = stats.get('bw')
+    elif tag == 'moon' and item['role'] == 'tower':
+        # Keep the extant large hull's envelope, scaling smaller plans by
+        # cubic volume. The signature radius remains a targeting statistic.
+        stats['rim'] = round(1250 * (item['volume'] / 8000000) ** (1/3))
+        variation = item['id']
     elif tag in ('haven', 'mobile'):
         variation = item['id']
     elif tag in ('works','foundry','heart'):

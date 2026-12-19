@@ -65,7 +65,7 @@ def casting(x):
     width = bound(look)
     field = branch == 'mobile'
     dock = branch in ('haven','works','foundry')
-    grid = branch in ('relay', 'orbit', 'center') or role in ('claim', 'hub')
+    grid = branch in ('relay', 'orbit', 'center') or role in ('claim', 'hub', 'tower')
     bake = harbor_shadows() if field or dock or grid or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
     if (field or dock or grid) and os.getenv('SW_BLENDER_SOURCES'):
         folder = Path(os.environ['SW_BLENDER_SOURCES']).resolve()
@@ -75,7 +75,7 @@ def casting(x):
         face(cam)
         cam.data.ortho_scale = width
         bpy.context.preferences.filepaths.save_version=0
-        stem = 'Citadel' if dock else 'Infrastructure' if grid else 'Deployable'
+        stem = 'Citadel' if dock else 'Tower' if role == 'tower' else 'Infrastructure' if grid else 'Deployable'
         bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{stem}-{k}.blend'), compress=True, copy=True)
     export(k, look, high, base=10000, occlusion=bake)
     render(k, look, width)
@@ -127,7 +127,10 @@ def facility(k, b, r, q, paint, vein, glow):
     if b == 'center':
         from colonies import CENTERS
         return CENTERS[k]()
-    if r in ('bastion','tower','civic'):
+    if r == 'tower':
+        from watchtowers import tower
+        return tower(k, q)
+    if r in ('bastion','civic'):
         return harbor_city(k, b, r, q, paint, vein, glow)
     frame = (k//3)%3
     n = 3 + k%4

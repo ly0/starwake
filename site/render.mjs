@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>哪座旧港还能改建</h2><p>在星图上找到未改建的原址，取得控制权、核对报价，再签署军团资产。</p></div>${linkArrow(guide('portroll-207'),'查阅旧港档案')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>卫星旁的控制塔</h2><p>查看 42 款轨月控制塔的实机外观，把同系列的三型放在一起比较尺寸和消耗。</p></div>${linkArrow(guide('watchtower-208'),'对照控制塔')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

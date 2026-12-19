@@ -53,7 +53,9 @@ jobs:
             /web/art/mill/683[0-4].bin
             /web/art/mill/50[0-5][0-9].bin
             /web/art/mill/506[0-2].bin
-            /web/art/mill/533[2-9].bin
+            /web/art/mill/529[0-9].bin
+            /web/art/mill/53[0-2][0-9].bin
+            /web/art/mill/533[0-9].bin
             /web/art/mill/534[0-5].bin
             /web/ship.js
             /web/torch.js

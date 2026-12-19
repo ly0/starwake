@@ -67,7 +67,36 @@ const ground = [
   '泄流栅覆盖半球形外壳，三座接地桩分散在外围。',
   '偏转栅夹护密封室，屏蔽取样箱沿气闸前的导轨移动。',
 ]
-function site(item) {
+const towers = {
+  极轴: '双列计算舱立在束腰桁架两侧，两端以细长的测距柱收束。',
+  铜砧: '主轴由开放式输电桁架支承。两侧的橙色贮罐独立成组。',
+  雨庭: '带弧度的压力缆围住中央调度舱，反射天线位于最高一层。',
+  御阶: '阶梯排列的变电设施藏在白瓷整流壳里。底端的配重舱向下收窄。',
+  夜幕: '低温主干外侧围合数面散热板，塔底窄井汇集冷却剂。',
+  赤砧: '环形竖炉与上部散热片分开检修，值班舱设在炉身下方。',
+  风廊: '弧形温室从观测层延伸至下部露台，外壳隔开不同的照明区。',
+  日昼: '宽大的分段遮阳层与细长配重梁之间，能看到斜拉索和遮光机构。',
+  定弦: '双侧测角弧面分担不同的接收频段，工作舱集中在上下两端。',
+  潮尺: '封闭天线沿通信塔错层安装。近看可见玻璃面板和回接支撑。',
+  绛浦: '两条升降轨道在底端会合，中央滑车悬挂在长缆之间。',
+  碧穹: '螺旋形整流罩沿交换井旋转排布，露出内部逐层排列的管线。',
+  象牙台: '测量平台围绕弧形接收池逐级上升。冷阱下方伸出细窄的信号杆。',
+  长墨: '沿通信井纵向布置多层机房，狭长的窗带区分运维走廊和设备层。',
+}
+function site(item, parts) {
+  if (item.role === 'tower') {
+    const plan = parts[0].role.split(' · ')[0]
+    const shape = towers[plan]
+    assert(shape && item.stats.rim > 0 && item.stats.fuel > 0)
+    return {
+      family: plan + '级',
+      zone: '有卫星的行星',
+      placement: {
+        wait: Math.max(5, Math.floor(item.stats.anchor / 1000)),
+        text: shape + ' 军团在卫星塔位部署，每颗卫星限一座。补足燃料后启动，装配独立附属设施。',
+      },
+    }
+  }
   if (item.branch === 'mobile') return {}
   if (commandCenter(item.id)) {
     const terrain = item.name.replace('指挥中心', '')
@@ -105,7 +134,7 @@ for (const item of source.articles) {
     volume,
     stats,
     placement,
-    ...site(item),
+    ...site(item, parts),
     parts: parts.map((p) => p.role),
   })
 }
