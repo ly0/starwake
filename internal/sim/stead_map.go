@@ -178,6 +178,7 @@ type yardCard struct {
 	MobileRef   string  `json:"ref"`
 }
 type yardDetails struct {
+	Workforce   *crewWindow               `json:"workforce,omitempty"`
 	Profiles    []permissionCard          `json:"profiles,omitempty"`
 	Decisions   map[string]permitDecision `json:"decisions,omitempty"`
 	Permissions []permitService           `json:"permissions,omitempty"`
@@ -369,9 +370,13 @@ func (t *workTx) listYards() {
 			if owned {
 				v.Overview = h.energyAccount(x, now)
 				v.Overview.Fields = detectorPlans(x, now)
+				if t.req.Mode == "workforce" || t.req.Action == "yardWorkforce" || slices.Contains([]string{"transit", "import", "export", "local"}, t.req.Mode) {
+					v.Workforce = h.workforceWindow(x, h.workforceOwner(x), now)
+				}
 			} else {
 				v.Load = nil
 				copy.Turn = 0
+				copy.Transport = nil
 			}
 		}
 		if !owned {

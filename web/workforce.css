@@ -1,0 +1,217 @@
+.labor {
+  padding: 12px 16px 16px;
+  font-variant-numeric: tabular-nums;
+  --outbound: #ebc27d;
+  --through: #b7a1eb;
+  --inbound: #75d8b5;
+}
+.labor-banner,
+.labor-transfer,
+.labor-route,
+.labor-modes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.labor-banner,
+.labor-transfer {
+  justify-content: space-between;
+}
+.labor-banner {
+  padding: 7px 12px;
+  background: #1a364780;
+  border: 1px solid #789ab639;
+  flex-wrap: wrap;
+}
+.labor .export,
+.labor .ct-stat.export b {
+  color: var(--outbound);
+}
+.labor .transit,
+.labor .ct-stat.transit b {
+  color: var(--through);
+}
+.labor .import,
+.labor .ct-stat.import b {
+  color: var(--inbound);
+}
+.labor small {
+  font-size: 11px;
+  color: var(--ct-soft);
+  font-weight: 400;
+}
+.labor-banner b small {
+  display: inline;
+}
+.labor .btn.labor-jump {
+  display: none;
+}
+@container workstation (max-width:680px) {
+  .labor .btn.labor-jump {
+    display: inline-flex;
+  }
+}
+.labor-banner b {
+  font-weight: 500;
+  font-size: 14px;
+}
+.labor-banner .btn {
+  font-size: 12px;
+}
+.labor-current {
+  font-size: 13px;
+  margin-left: auto;
+}
+.labor-balances {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding-block: 10px;
+  gap: 1px;
+}
+.labor-balances .ct-stat {
+  border: none;
+  background: #0a1928a6;
+  padding: 10px;
+}
+.labor-balances .ct-stat b {
+  font-size: 17px;
+}
+.labor-modes {
+  gap: 2px;
+}
+.labor-modes .btn {
+  flex: auto;
+  font-size: 13px;
+}
+.labor-list input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.labor-peer {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  color: #d6e2eb;
+  background: #06121e60;
+  padding: 9px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid #809db12b;
+  line-height: 1.55;
+  border-radius: 0;
+}
+.labor-peer small,
+.labor-peer strong,
+.labor-transfer small {
+  display: block;
+}
+.labor-peer strong {
+  font-weight: 500;
+}
+.labor-offer,
+.labor-transfer > div:last-child {
+  text-align: right;
+  font-size: 12px;
+}
+.labor-peer[aria-pressed] {
+  cursor: pointer;
+}
+.labor-peer[aria-pressed='true'] {
+  border-left-color: var(--ct-ice);
+  background: #19486066;
+}
+.labor-peer[aria-pressed='true'] small,
+.labor-peer[aria-pressed]:hover:not(:disabled) {
+  color: var(--ct-ice);
+}
+.labor-peer:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.labor-peer[aria-pressed]:hover:not(:disabled) {
+  background: #2f536385;
+}
+.labor-sigil {
+  font-size: 12px;
+  text-align: center;
+  padding: 6px 0;
+  border: 1px solid #6487a555;
+  background: #10283f65;
+}
+.labor-editor .ct-qty {
+  width: 92px;
+}
+.labor-editor .ct-pads + .ct-heading,
+.labor-editor .ct-note + .ct-heading {
+  margin-top: 19px;
+}
+.labor-transfer,
+.labor-proposal {
+  border-left: 2px solid #57839a88;
+  padding: 10px 12px;
+  margin-top: 8px;
+  background: #0d263b87;
+}
+.labor-transfer [data-nav] {
+  white-space: normal;
+}
+.labor-transfer > div:last-child {
+  flex-shrink: 0;
+}
+.labor-transfer b {
+  font-size: 15px;
+  font-weight: 500;
+}
+.labor-transfer small {
+  margin-top: 3px;
+}
+.labor-route {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.labor-route span {
+  font-size: 13px;
+}
+.labor-route em {
+  color: #83acc2;
+  font-size: 17px;
+  font-style: normal;
+}
+.labor-transfer .ct-note,
+.labor-proposal .ct-note {
+  margin: 4px 0 0;
+}
+@container workstation (max-width:810px) {
+  .labor {
+    padding: 8px;
+  }
+  .labor-balances {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-block: 8px;
+  }
+  .labor-balances .ct-stat {
+    padding: 6px 9px;
+  }
+  .labor-current {
+    margin-left: 0;
+  }
+  .labor-modes .btn {
+    padding-inline: 5px;
+  }
+  .labor-transfer {
+    flex-wrap: wrap;
+  }
+  .labor-balances .ct-stat b {
+    font-size: 15px;
+  }
+  .labor-peer {
+    padding: 7px 6px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+}

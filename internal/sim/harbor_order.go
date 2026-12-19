@@ -39,26 +39,28 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
-	Host    string           `json:"host,omitempty"`
-	Vault   stockpile        `json:"vault,omitempty"`
-	Service int64            `json:"service,omitempty"`
-	Bulk    stockpile        `json:"bulk,omitempty"`
-	Action  string           `json:"action"`
-	Label   string           `json:"label"`
-	Key     string           `json:"key,omitempty"`
-	Blocked string           `json:"blocked,omitempty"`
-	Port    int              `json:"port"`
-	Charge  int              `json:"charge"`
-	Credit  int              `json:"credit"`
-	Clear   int              `json:"clear"`
-	Left    int              `json:"left"`
-	Fills   []parcelFill     `json:"fills,omitempty"`
-	Changes stockpile        `json:"changes,omitempty"`
-	Cargo   stockpile        `json:"cargo,omitempty"`
-	Wait    int              `json:"wait,omitempty"`
-	Warning string           `json:"warning,omitempty"`
-	Scale   int              `json:"scale,omitempty"`
-	Mounts  *instrumentPanel `json:"mounts,omitempty"`
+	Crew        []routeRevision  `json:"crew,omitempty"`
+	Connections []crewLane       `json:"connections,omitempty"`
+	Host        string           `json:"host,omitempty"`
+	Vault       stockpile        `json:"vault,omitempty"`
+	Service     int64            `json:"service,omitempty"`
+	Bulk        stockpile        `json:"bulk,omitempty"`
+	Action      string           `json:"action"`
+	Label       string           `json:"label"`
+	Key         string           `json:"key,omitempty"`
+	Blocked     string           `json:"blocked,omitempty"`
+	Port        int              `json:"port"`
+	Charge      int              `json:"charge"`
+	Credit      int              `json:"credit"`
+	Clear       int              `json:"clear"`
+	Left        int              `json:"left"`
+	Fills       []parcelFill     `json:"fills,omitempty"`
+	Changes     stockpile        `json:"changes,omitempty"`
+	Cargo       stockpile        `json:"cargo,omitempty"`
+	Wait        int              `json:"wait,omitempty"`
+	Warning     string           `json:"warning,omitempty"`
+	Scale       int              `json:"scale,omitempty"`
+	Mounts      *instrumentPanel `json:"mounts,omitempty"`
 }
 type workView struct {
 	Holds       *bayManifest      `json:"holds,omitempty"`

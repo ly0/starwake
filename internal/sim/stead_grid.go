@@ -397,6 +397,9 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		defer h.meterGrid(x.Realm, now)
 	}
 	if depleted {
+		if x.Item == 5129 {
+			h.removeSectorRoutes(x.Realm, now)
+		}
 		z.impact(source, e, "shatter", 0)
 		if x.model().Branch == "orbit" && x.built(now) {
 			h.loseCustoms(x)

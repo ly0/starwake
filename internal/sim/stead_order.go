@@ -142,6 +142,11 @@ func (t *workTx) yardPlan() string {
 		if why := t.automaticMoon(x); why != "" {
 			return why
 		}
+	case "yardWorkforce":
+		if !direct && !local {
+			return "请在本地空间站或中枢附近配置运输"
+		}
+		return t.workforceOrder(x)
 	case "yardComplete", "yardGather", "yardPrioritize":
 		if !direct && !local {
 			return "需要在本地空间站或建筑附近办理"
@@ -474,6 +479,11 @@ func (t *workTx) yardPlan() string {
 		if x.managedDen() && original.Den.Disorder != x.Den.Disorder {
 			h.meterGrid(x.Realm, now)
 			defer h.meterGrid(x.Realm, now)
+		}
+		if x.Item == 5129 && x.Retirement != 0 && original.Retirement == 0 {
+			h.removeSectorRoutes(x.Realm, now)
+			x.Transport = nil
+			x = h.settleHub(x, now, nil)
 		}
 		if original.heavyGrid() && (!x.heavyGrid() || x.Retirement != 0) {
 			h.stopDrydocks(x.Realm, now)

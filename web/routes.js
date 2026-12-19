@@ -42,7 +42,7 @@ import { compareFlights, journeyTime } from './fastest.js'
 import { lookup, via, preferences, optimize, maxStops } from './graph.js'
 import { solarGuide } from './atlasfocus.js'
 import { sectionGauge } from './viewdepth.js'
-import { mountStars, mapThemes } from './starmap.js'
+import { mountStars, mapThemes, laborSummary } from './starmap.js'
 import { rangeSelection, rangeMap, rangePair, rangeStep, rangePanel, rangeRows } from './stationrange.js'
 import { corridor, corridorSheet } from './corridor.js'
 import { terminatorSearch } from './terminatorindex.js'
@@ -453,6 +453,8 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
     sheet.querySelector(`[data-link="${action}"]`)?.focus({ preventScroll: true })
   })
   function head(a, r, g, live) {
+    const crewTheme = $('.route-controls select').value==='workforce'
+    const labor = crewTheme && chartData?.workforce?.nodes?.find(hub=>hub.realm===a.id)
     const owned = chartData?.ownership?.[a.id]
     const hold = owned?.name ? '　' + esc(owned.name) : ''
     const sky = selectKind === 'system' ? null : neighborhood(a.id, selectKind)
@@ -486,6 +488,7 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
    <div class="galactic-meta"><span>${isStar ? starKinds[a.star] + '　·　' + physical : sky.members.length + ' 星系 · 跨度 ' + sky.extent.ly.toFixed(2) + ' 光年'}</span>
     ${link('inspect', isStar ? '星系轨道 ' + icon('right', 13) : '查看' + a.name + '轨道 ' + icon('right', 13), a.id, 'map-go')}</div>
    ${isStar ? systemMeta : ''}${extra}
+   ${crewTheme && isStar?'<div class="galactic-industry" data-labor-star="'+a.id+'">'+ (labor?esc(labor.tag)+' · '+laborSummary(labor):'本星系没有可见的联盟中枢') +'</div>':''}
   </div>`
   }
   function editor(a) {

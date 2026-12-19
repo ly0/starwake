@@ -53,7 +53,11 @@ function usage(y) {
   if (power > solar + planetary) watts.push(['调配', power - solar - planetary])
   const people = [['吊港', local]]
   if (lost) people.push(['动乱损失', lost])
-  if (labor > local) people.push(['调配', labor - local])
+  const arrivals = y.budget.incoming || 0, departures = y.budget.outgoing || 0
+  if (arrivals) people.push(['输入',arrivals])
+  if (departures) people.push(['输出',departures])
+  const tooling = labor - local - arrivals + departures
+  if (tooling>0) people.push(['调配',tooling])
   return `<div class="dispatch-overview" data-power-summary>
  ${scale('供电', drain, power, watts, 'watt')}
  ${scale('人力', jobs, labor, people, 'hand')}
@@ -87,7 +91,7 @@ function reserve(s, y, selected) {
      })
      .join('') || note('启动和运行试剂由公共储罐供给。')
  }
- <div class="dispatch-refill">${x.turn ? `<small>下次结算 ${when(s, x.turn, '结算中')}</small>` : ''}
+ <div class="dispatch-refill">${tab('postTab','人力运输',{k:'workforce'},'small')}${x.turn ? `<small>下次结算 ${when(s, x.turn, '结算中')}</small>` : ''}
  ${tab('postTab', '管理储罐', { k: 'custody', bucket: 'shared', product: selected || reagents[0] || 7084 }, 'small')}</div>
  </div>`
 }

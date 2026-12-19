@@ -1,3 +1,4 @@
+import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
@@ -165,7 +166,7 @@ export function source(s, v) {
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
-    ...(inspect ? surveyParameters(v) : v.yardTab==='archives'?{mode:'archives'}:{}),
+    ...(inspect ? surveyParameters(v) : v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
@@ -181,6 +182,7 @@ function modes(y, d, model) {
     } else {
       if (model?.branch === 'foundry') base.lunar = '卫星采集'
       if (d.admin && !d.indoor) base.rack = model?.role === 'hub' ? '装配与供能' : '装配'
+      if (d.admin && model?.role === 'hub') base.workforce = '人力运输'
       if (d.admin && model?.role === 'log') base.register = '存证'
       base.custody = '仓库'
       if (!d.mobile) {
@@ -1066,6 +1068,7 @@ function safety(s, v, b, y) {
 const lunar = (s, v, b, y, d) => lunarWorks(s, v, b, y, d, accessAt(b, y, d))
 const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), fieldStock, localSale)
 const panes = {
+  workforce: (s, v, b, y, d) => workforce(s, v, b, y, d, accessAt(b, y, d)),
   archives: archiveRoll,
   anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
   well,
@@ -1099,6 +1102,7 @@ export function render(s, v, b) {
 }
 function changePost(c, n, tab) {
   const { v } = c
+  clearDraft(v)
   v.focusPost = n
   delete v.upgradeRow
   v.moonPage = 0
@@ -1124,6 +1128,7 @@ export function signed(c, m) {
     v.yardTab = 'home'
     v.fields = {}
   }
+  if (m.done === 'yardWorkforce') clearDraft(v)
   if (m.done === 'yardPrioritize') v.upgradeRow = m.request.link || 0
   if (m.done === 'yardRemove') delete v.upgradeRow
   if (m.done === 'yardScoop') {
@@ -1181,6 +1186,7 @@ export function action(cmd, x, c) {
     return
   }
   if (cmd === 'choosePost') return changePost(c, x.id)
+  if (cmd.startsWith('crew')) return crewAction(cmd,x,c)
   if (cmd === 'dispatchBack') {
     const active = document.querySelector('.dispatch-row[aria-pressed=true]') || document.querySelector('.dispatch-order')
     active?.scrollIntoView({ block: 'center' })
@@ -1232,6 +1238,7 @@ export function action(cmd, x, c) {
     return
   }
   if (cmd === 'postTab') {
+    clearDraft(v)
     if(x.k==='archives')v.archiveKind=x.model||0
     v.yardTab = x.k
     v.historyPage = 0

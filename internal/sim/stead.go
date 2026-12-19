@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Transport   *workforcePlan       `json:"transport,omitempty"`
 	Profile     int64                `json:"profile,omitempty"`
 	Pump        *lunarPump           `json:"pump,omitempty"`
 	Lunar       *lunarOperation      `json:"lunar,omitempty"`
@@ -90,6 +91,11 @@ type factoryJob struct {
 
 func (x *stead) clone() *stead {
 	y := *x
+	if x.Transport != nil {
+		plan := *x.Transport
+		plan.Peers = slices.Clone(plan.Peers)
+		y.Transport = &plan
+	}
 	y.Parts = slices.Clone(x.Parts)
 	y.Lunar = x.Lunar.copy()
 	y.Pump = x.Pump.copy()
@@ -455,7 +461,10 @@ func (x *stead) rim() float64 {
 	return .65
 }
 func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
-	if x == nil || x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
+	if x == nil || !l.validWorkforce(x) {
+		return false
+	}
+	if x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
 		return false
 	}
 	if !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {

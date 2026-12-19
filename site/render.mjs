@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>哪些设备需要优先供能</h2><p>在辖区中枢选择一项升级，查看启动消耗与停机原因。确认调序前先核对受影响的设备。</p></div>${linkArrow(guide('hubpower-212'),'查看中枢调度')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>经过两跳，把人力送到警戒阵列</h2><p>从三座中枢查看收发与中转，在线路断开时检查哪些设备会进入待机。</p></div>${linkArrow(guide('workforce-213'),'查看运输图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -42,6 +42,8 @@ func (x *stead) upgradeConflict(v *article) string {
 }
 
 type hubBudget struct {
+	Incoming  int            `json:"incoming"`
+	Outgoing  int            `json:"outgoing"`
 	Fields    []detectorPlan `json:"fields,omitempty"`
 	Power     int            `json:"power"`
 	Labor     int            `json:"labor"`
@@ -123,7 +125,7 @@ func (h *clearingHouse) energyAccount(x *stead, now int64) *hubBudget {
 	return h.planPower(x, now, false)
 }
 func (h *clearingHouse) planPower(x *stead, now int64, bill bool) *hubBudget {
-	v := h.localSources(x, now)
+	v := h.networkSources(x, now)
 	v.paidCycle = bill
 	families := [32]bool{}
 	for i, m := range x.Parts {
@@ -217,6 +219,9 @@ func (h *clearingHouse) meterGrid(system int, now int64) {
 	for id, x := range h.Yards {
 		if x.Realm == system && x.model().Role == "hub" {
 			h.yard(id, now)
+			if x.workforceMode() == "export" {
+				h.yard(x.Transport.Peers[0], now)
+			}
 		}
 	}
 }

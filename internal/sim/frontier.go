@@ -49,6 +49,7 @@ func (z *sector) claimZone(p *pilot, c Command, now int64) {
 			return
 		}
 		if f != nil && f.Owner == g.ID && f.Contender == 0 && g.Members[p.ID] == 3 {
+			h.removeSectorRoutes(f.Sector, now)
 			h.stopDrydocks(f.Sector, now)
 			z.removeRelay()
 			g.note(now, z.info.ID, p.ship.Name+" 放弃本地中继", 0)
@@ -124,6 +125,7 @@ func (z *sector) runBorder() {
 	}
 	if f.Control == 100 {
 		if owner != nil {
+			h.removeSectorRoutes(f.Sector, now)
 			h.stopDrydocks(f.Sector, now)
 			owner.note(now, z.info.ID, "失去中继控制权", 0)
 		}
@@ -152,7 +154,8 @@ func (z *sector) runBorder() {
 }
 
 // Public map intelligence has no individual positions or private balances.
-func (w *World) atlas(now int64) json.RawMessage {
+// Routes are appended only for a seated member of the viewing alliance.
+func (w *World) atlas(now int64, viewer ...string) json.RawMessage {
 	type occupancy struct {
 		ID    int `json:"id"`
 		Total int `json:"total"`
@@ -165,6 +168,12 @@ func (w *World) atlas(now int64) json.RawMessage {
 	}
 	w.hub.Lock()
 	defer w.hub.Unlock()
-	b, _ := json.Marshal(map[string]any{"type": "atlas", "time": now, "live": occupied, "ownership": w.hub.Network.Frontier, "phasings": w.hub.surveyLights(now)})
+	info := map[string]any{"type": "atlas", "time": now, "live": occupied, "ownership": w.hub.Network.Frontier, "phasings": w.hub.surveyLights(now)}
+	if len(viewer) == 1 {
+		if g := w.hub.Network.member(viewer[0]); g != nil && g.Alliance != 0 {
+			info["workforce"] = w.hub.workforceWindow(nil, g.Alliance, now)
+		}
+	}
+	b, _ := json.Marshal(info)
 	return b
 }
