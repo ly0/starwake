@@ -298,9 +298,24 @@ function zone(s) {
   const sites = (s.social.sites || [])
     .map(
       (f) => `<div class="territory-row">${course(f.sector)}<span>${esc(f.name) || '无归属'}</span>
-   <span>${f.contender ? esc(f.attacker) + '　' + f.control + '%' : f.safe > now ? timer(f.safe, '可争夺') : '可争夺'}</span></div>`,
+   <span>${f.nexus ? '辖区中枢' : f.contender ? esc(f.attacker) + '　' + f.control + '%' : f.safe > now ? timer(f.safe, '可争夺') : '可争夺'}</span></div>`,
     )
     .join('')
+  if (a.security === 0 && (!z || z.nexus) && a.id < 4096) {
+    const site = s.entities.find(e=>e.variant===5129 && e.chain)
+    const brief = site?.chain?.status || (z?.nexus?'由辖区中枢维持':'无主零安 · 查看本地设施')
+    return inset(
+      section('主权领地　/　'+loc(a.id),go('map','领地星图',{tab:'atlas'},'text')) +
+      `<div class="border-box">${row(icon('habitat',37),esc(z?.name||site?.name||'无主权归属'),esc(brief))}</div>` +
+      notice(z?.nexus?'中枢登记在接管军团名下。联盟防御窗口、设施供能和人力运输分别在联盟与远港设施管理。':
+        '先在远港设施核对本星系的中枢。若尚无中枢，由联盟内符合资格的军团投放。完成锚定后，任何联盟成员均可出舰接管。','','guild')+
+      actions(go('industry','远港设施',{tab:'estates',yardTab:'home',...(z?.nexus?{focusPost:z.nexus}:{})},'primary'),
+        z?.nexus?tab('alliance','联盟防御'):go('industry','锚定许可',{tab:'estates',yardTab:'anchorage',product:5129}),
+        go('ship','主权接管链',{tab:'shipSystems',product:8112}))+
+      section('军团领地与全域争夺',button('reload','刷新',{},'text'))+
+      (sites||'<p>当前没有相关辖区。</p>'),
+    )
+  }
   return inset(
     section('中继站　/　' + loc(a.id), go('map', '领地星图', { tab: 'atlas' }, 'text')) +
       `<div class="border-box">${row(icon('relay', 37), z?.name ? esc(z.name) : '无归属', z?.safe > now ? '保护期 ' + timer(z.safe, '已结束') : a.security >= 0.5 ? '高安星系 · 由巡防队维持秩序' : '低安星系 · 中继控制区半径 6 km')}

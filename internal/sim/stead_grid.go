@@ -17,7 +17,7 @@ type yardActor struct {
 }
 
 func (x *stead) shielded(now int64) bool {
-	return x.Reinforced > now || x.received(now) || x.fixed() && now >= x.Born+900 && now < x.Finish
+	return x.InTrust || x.Reinforced > now || x.received(now) || x.fixed() && now >= x.Born+900 && now < x.Finish
 }
 func (z *sector) removePost(id int64) {
 	z.leavePost(id)
@@ -61,6 +61,10 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		a.plating.Left[i] = max(0, n-x.Wounds[i])
 	}
 	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now)}
+	if x.InTrust {
+		e.Principal = ""
+		e.Chain = z.world.hub.claimInfo(x, now)
+	}
 	a.disabled = !x.built(now) || !x.warm()
 	// Use the same clock and state as the grid. A converted office keeps
 	// its new exterior even while commissioning or under reinforcement.

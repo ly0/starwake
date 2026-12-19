@@ -9,7 +9,7 @@ import { highlights, useText } from './systemroles.js'
 
 const branches={
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
-  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',
+  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',
 }
 const fit = m => go('ship','常规装配',{tab:'outfit',item:m.hull},'small')
 const skilled = (b,a) => !a.need?.some(([id,n])=>(b.ranks?.[id]||0)<n)

@@ -6,6 +6,7 @@ import (
 )
 
 type territory struct {
+	Nexus     int64  `json:"nexus,omitempty"`
 	Claimed   int64  `json:"claimed,omitempty"`
 	Sector    int    `json:"sector"`
 	Owner     int64  `json:"owner"`
@@ -43,7 +44,15 @@ func (z *sector) claimZone(p *pilot, c Command, now int64) {
 		p.notice("需由军团执行官在低安星港发起")
 		return
 	}
-	f := z.border
+	f := h.Network.Frontier[z.info.ID]
+	if f != nil && f.Nexus != 0 {
+		p.notice("辖区由主权中枢维持，请从远港设施管理中枢")
+		return
+	}
+	if c.Mode != "release" && z.info.Security == 0 {
+		p.notice("无主零安星系请先投放辖区中枢，再由联盟成员接管")
+		return
+	}
 	if c.Mode == "release" {
 		if c.Value != 0 && c.Value != z.info.ID {
 			p.notice("请确认要放弃的领地")

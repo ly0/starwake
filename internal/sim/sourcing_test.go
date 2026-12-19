@@ -27,6 +27,9 @@ func TestSupplyOrigins(t *testing.T) {
 			add("vendor", stockpile{a.ID: 1})
 		}
 	}
+	for n := range 4 {
+		add("fieldOptic", stockpile{mandateSalvage("rare", uint32(n)<<12): 1})
+	}
 	var soils, flux int
 	for id := 0; id < SectorCount; id++ {
 		for no := 1; no <= numWorlds(id); no++ {
@@ -306,7 +309,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 314 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 318 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

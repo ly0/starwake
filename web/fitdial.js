@@ -148,7 +148,7 @@ function scene(s, v, w) {
   const title = close ? hotkey(seat)+' · '+target.name : live ? live.name : h.code + ' · ' + h.family
   const cap = close ? (abeam===1?'背部炮位':'腹部炮位')+' · '+(carried(s,p.hull)[seat]>0?'在线':'离线') : live
     ? live.category
-    : f.role
+    : f.role && roleLabels[f.role]
       ? roleLabels[f.role] + ' +' + f.bonus + '%'
       : h.role + ' · ' + h.length + ' m'
   const sub = id

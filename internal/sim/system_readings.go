@@ -9,6 +9,7 @@ import (
 // The private panel is requested when the fitting view changes, never
 // attached to a shared scene. All costs use the same routines as ignition.
 type systemReadout struct {
+	Link      *mandateView   `json:"link,omitempty"`
 	Mill      *pressMeter    `json:"mill,omitempty"`
 	Service   *aidProjection `json:"service,omitempty"`
 	Gun       *gunSolution   `json:"gun,omitempty"`
@@ -229,6 +230,12 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 				continue
 			}
 			unit := p.systemPrice(slot, id, a)
+			if a.Role == linkRole && id > 0 {
+				unit.Link = z.checkMandate(p, a, &systemRun{runRecord: runRecord{Target: target}}, true)
+				if unit.Block == "" {
+					unit.Block = unit.Link.Why
+				}
+			}
 			if id > 0 && unit.Gain > 0 {
 				var recipient *pilot
 				if a.Role == "bulkShield" || a.Role == "bulkPlate" {

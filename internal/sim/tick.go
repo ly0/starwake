@@ -82,6 +82,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	if flightMS/1000 != now {
 		flightMS = now * 1000
 	}
+	z.advanceLinks(now)
 	z.advanceSystems(frame, now)
 	z.advanceSignals(frame, now)
 	for _, p := range z.pilots {

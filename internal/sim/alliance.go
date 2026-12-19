@@ -269,6 +269,11 @@ func (w *World) dissolve(a *alliance, now int64) {
 		w.bulletin(g)
 	}
 	w.hub.removeAffiliation(a.ID, now)
+	for id, run := range w.hub.Claims {
+		if run.Side == a.ID {
+			delete(w.hub.Claims, id)
+		}
+	}
 	delete(s.Alliances, a.ID)
 	w.hub.recheckDefense(now)
 	w.discardDiplomacy(a.ID, now)

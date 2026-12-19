@@ -1,5 +1,17 @@
 package sim
 
+// The four salvage optics circulate through wreck contracts and player
+// orders. A fixed operation/slot pair rolls once, even after a reload.
+func mandateSalvage(role string, seed uint32) int {
+	if role != "rare" && role != "captain" {
+		return 0
+	}
+	if role == "captain" && seed&15 != 0 || role == "rare" && seed&3 != 0 {
+		return 0
+	}
+	return 8113 + int((seed>>12)&3)
+}
+
 // A battlefield is short lived. A derelict is a separately versioned cargo
 // container and can outlive both combat and the fleet. Ship loss reports
 // remain exclusive to pilots. Nothing in this path fabricates player losses.
@@ -39,6 +51,9 @@ func (g *operationGrid) drop(z *sector, e *Entity, m operationUnit) {
 	}
 	if v.plan().combatLink() {
 		items[7076+int(seed%2)] = 1
+	}
+	if lens := mandateSalvage(m.Role, seed); lens != 0 {
+		items[lens] = 1
 	}
 	if m.Role == "medic" {
 		items[sealant] = 1

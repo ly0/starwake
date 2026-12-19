@@ -68,7 +68,11 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 		if z.info.Security != 0 || x.Realm >= SectorCount {
 			return "需要零安主权星系"
 		}
-		if !h.holdsSystem(x.Corporation, x.Realm) {
+		if x.Item == jurisdictionHub {
+			if why := h.registerCharter(x); why != "" {
+				return why
+			}
+		} else if !h.holdsSystem(x.Corporation, x.Realm) {
 			return "本军团尚未掌握该星系的主权"
 		}
 	}

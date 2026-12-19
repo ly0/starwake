@@ -61,6 +61,12 @@ export function useText(a,u){
     const aim='跟踪速度、目标角速度、信号半径与距离都会影响命中。'
     return (a.stats.haw?'反舰型，适合拦截常规舰船。':a.flight.family===53?'使用聚焦晶体，可按射程和能耗选择晶体。':'')+aim
   }
+  if(a.role==='mandate'){
+    const steps=u?.steps||a.stats.cycleMS/200
+    const duration=steps/5
+    const capital=steps===a.stats.cycleMS/40
+    return '首次校准耗时 '+duration+' 秒，续燃后开始接管。'+(capital?'本舰周期已乘 5，运行期间无法接受远程支援。':'')+'维持锁定并留在有效距离内。失锁立即断开，本轮结束前仍不能跃迁、隐形、过门、停靠或离舰。'
+  }
   if(a.role==='leapField'&&a.flight?.family===1533)return '蓄能结束时沿舰首前进 100 km，可带走 6 km 内最多 24 艘常规舰。货舰、旗舰、工业指挥舰和受扰频舰船不会随行。蓄能期间锁定航向及推力，高安禁用。'
   if(a.role==='leapField'&&u?.riders)return `蓄能结束时投送 10 km 内最多 ${u.riders} 艘常规舰和 ${u.capitals} 艘旗舰。超级旗舰不受影响，落点有 5 秒扰频。`
   if(a.branch==='millHead')return '需启动工业核心。可为本舰及同舰队成员压缩'+topic[a.role]+'，结算后留在原舱。'
@@ -72,6 +78,7 @@ export function highlights(a){
   const f=a.flight?.flags||{}
   const pct=x=>(x>0?'+':'')+dots(x)+'%'
   const facts=[]
+  if(a.role==='mandate')facts.push('高槽限装 1 件','限速 '+dots(f.speedLimit,0)+' m/s','需要联盟资格','截击舰无法启动','旗舰周期 × 5')
   if(battery(a)){
     facts.push(chamberTypes[a.role],a.stats.mount===1?'炮塔挂点 × 1':'发射器挂点 × 1')
     if(f.reloadTime)facts.push('装填 '+dots(f.reloadTime/1000,2)+' s')

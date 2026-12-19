@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch == 'mandate':
+        from mandate import emit
+        emit(k-8111)
+        return
     if branch in ('xlGun','xlRack','xlStock'):
         from heavy_forge import battery, ammunition
         if branch=='xlStock':look=ammunition(k,role,x['flight'],paint,vein,glow)

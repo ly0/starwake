@@ -290,6 +290,15 @@ export function sceneDecoder({ privateFix = false } = {}) {
       }
       delete extra.heights
     }
+    if (extra?.chains) {
+      for (const [key, status] of Object.entries(extra.chains)) {
+        const i = Number(key)
+        if (!Number.isInteger(i) || !entities[i] || !(status?.need > 0))
+          throw Error('中枢接管读数无效')
+        entities[i].chain = status
+      }
+      delete extra.chains
+    }
     readWakes(extra, entities)
     if (privateFix) resolveHelm(owner, entities)
     return {

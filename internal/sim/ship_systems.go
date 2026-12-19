@@ -40,6 +40,7 @@ func (p *pilot) cell(i int) int {
 func systemSteps(ms int) int { return (ms + TickMS - 1) / TickMS }
 
 type runRecord struct {
+	Tuned     bool   `json:"tuned,omitempty"`
 	Launch    uint64 `json:"launch,omitempty"` // private association with a live missile
 	Reloading bool   `json:"reloading,omitempty"`
 	Ramp      int    `json:"ramp,omitempty"`
@@ -58,6 +59,7 @@ type runRecord struct {
 	Cold      bool   `json:"cold,omitempty"`
 }
 type systemRun struct {
+	site, league int64
 	runRecord
 	meter    *pressMeter // only while this compression cycle is running
 	source   *Entity
@@ -114,6 +116,7 @@ func (p *pilot) controlView(save bool) *systemView {
 			continue
 		}
 		if save {
+			r.Tuned = false
 			r.Launch = 0
 			r.Repeat = false
 			r.Target = ""
@@ -158,8 +161,18 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	var used [firstRig]bool
 	for _, r := range v.Runs {
 		a := mounted(r.ID)
-		if r.ID <= 0 || r.Slot < 0 || r.Slot >= firstRig || used[r.Slot] || a == nil || a.Flight == nil || r.Launch != 0 || r.Repeat || r.Target != "" ||
-			r.Key < 1 || r.Key >= 1<<52 || r.Length < 1 || r.Length > maximum || r.Left < 0 || r.Left > r.Length || r.Delay < 0 || r.Delay > maximum || r.Cool < 0 || r.Cool > maximum {
+		limit := maximum
+		if a != nil && a.Role == linkRole {
+			limit = systemSteps(a.n("cycleMS"))
+			if capital(p.Active) {
+				limit *= 5
+			}
+			if r.Length != limit || !r.Cold || r.Charge != 0 || r.Gate != 0 || r.System != 0 {
+				return false
+			}
+		}
+		if r.Tuned || r.ID <= 0 || r.Slot < 0 || r.Slot >= firstRig || used[r.Slot] || a == nil || a.Flight == nil || r.Launch != 0 || r.Repeat || r.Target != "" ||
+			r.Key < 1 || r.Key >= 1<<52 || r.Length < 1 || r.Length > limit || r.Left < 0 || r.Left > r.Length || r.Delay < 0 || r.Delay > limit || r.Cool < 0 || r.Cool > maximum {
 			return false
 		}
 		if r.Ramp < 0 || r.Ramp > 100 || (r.Ramp != 0 && a.Role != "tideGun") || r.Reloading && !heavyBattery(a) {
@@ -235,13 +248,13 @@ func (p *pilot) anchored() bool {
 	return false
 }
 func (p *pilot) shiftLocked() bool {
-	return p.systems != nil && (p.systems.snare > 0 || p.systems.arrest > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
+	return p.systems != nil && (p.activeChain() != nil || p.systems.snare > 0 || p.systems.arrest > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
 }
 func (p *pilot) dockLocked() bool {
 	if p.systems == nil {
 		return false
 	}
-	if p.systems.exhaust > 0 || p.systems.snare > 0 || p.anchored() {
+	if p.activeChain() != nil || p.systems.exhaust > 0 || p.systems.snare > 0 || p.anchored() {
 		return true
 	}
 	for i := range p.systems.slots {
@@ -348,12 +361,19 @@ func (p *pilot) systemBill(a *article, charge int) (int, int, int) {
 			draw = adjusted(draw, b.ratio("siegeLocalLogisticsCapacitorNeedBonus"))
 		}
 	}
-	if draw > 0 {
+	if draw > 0 && a.Role != linkRole {
 		draw = adjusted(draw, p.maintenance(a))
 	}
 	return fuel, n, draw
 }
 func (p *pilot) systemLength(a *article) int {
+	if a.Role == linkRole {
+		n := systemSteps(a.n("cycleMS"))
+		if capital(p.Active) {
+			n *= 5
+		}
+		return n
+	}
 	ms := float64(a.n("cycleMS"))
 	if a.Branch == "solar" || a.Branch == "pike" {
 		ms *= 1 - .04*float64(p.subject(179))
@@ -507,7 +527,9 @@ func (p *pilot) systemEquipped() bool {
 		return false
 	}
 	for _, k := range p.Equipment.Instruments[p.Active] {
-		if k > 0 && mounted(k) != nil && product(k).Flight != nil {
+		// A powered-down unit still occupies a physical rack. Conserving
+		// charge and recharge time must not depend on toggling the last slot.
+		if a := mounted(k); a != nil && a.Flight != nil {
 			return true
 		}
 	}

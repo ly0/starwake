@@ -6,7 +6,7 @@ const face=new T.PlaneGeometry(2,2)
 const shell=new T.CylinderGeometry(1,1,1,80,16,true)
 const fore=new T.Vector3(),mouth=new T.Vector3(),up=new T.Vector3()
 const palette={
-  bridge:0x91aaff,industryBridge:0x81d5f4,leapDrive:0x89caff,leapField:0x82adff,
+  mandate:0x6de0cc,bridge:0x91aaff,industryBridge:0x81d5f4,leapDrive:0x89caff,leapField:0x82adff,
   core:0xf2b264,fortify:0xf19058,triage:0x69dace,cloneLine:0x8dedd8,shelter:0xb0f6fb,
 }
 
@@ -94,7 +94,7 @@ export function visibleFields(s){
   return fields.filter(f=>f&&Object.hasOwn(palette,f.kind)&&rank.has(f.ship))
     .sort((x,y)=>rank.get(x.ship)-rank.get(y.ship))
 }
-export function machinery(make,take,body,canopy,globe,light){
+export function machinery(make,take,body,canopy,globe,light,bolt){
   const corona=()=>aperture(make),wind=()=>sleeve(make)
   function place(m,obj,width,offset,span=width){
     m.position.copy(obj.position).addScaledVector(fore,offset)
@@ -109,6 +109,20 @@ export function machinery(make,take,body,canopy,globe,light){
     fore.set(1,0,0).applyQuaternion(obj.quaternion)
     // Keep the channel for the activation report. Ships with an articulated
     // bank carry their own emitters on the moving mesh.
+    if(kind==='mandate'){
+      const station=body(f.target)
+      if(!station||!station.visible)return false
+      const color=f.tuned?col:0xf1be78,charging=(f.charge||0)*.01
+      const reach=Math.min(2.4,Math.max(.18,d*.32))
+      mouth.copy(obj.position).addScaledVector(fore,.24*d)
+      const target=station.position
+      const signal=place(take(corona,color,.62,charging),obj,reach,.24*d)
+      up.subVectors(target,mouth).normalize()
+      signal.quaternion.setFromUnitVectors(fore.set(1,0,0),up)
+      bolt(mouth,target,color,f.tuned?.8:.46,f.tuned?.064:.037,+!!f.tuned,charging)
+      if(!quiet)light(mouth,color,reach*.93,.45)
+      return true
+    }
     if(kind==='fortify')return true
     if(kind==='core'&&(obj.userData.solid?.userData.industrial||obj.children.some(c=>c.userData.industrial)))return true
     if(kind==='triage'&&(obj.userData.solid?.userData.medical||obj.children.some(c=>c.userData.medical)))return true

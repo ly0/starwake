@@ -95,6 +95,9 @@ func (t *workTx) yardPlan() string {
 	if original == nil || original.expired(now) {
 		return "建筑已失效"
 	}
+	if original.InTrust {
+		return "中立托管期间不可管理或取放货物，须在太空锁定后使用接管链"
+	}
 	if r.Action == "yardLink" || r.Action == "yardSample" {
 		q.Scale = original.Rev
 		return t.planBroadcast(original)
@@ -584,6 +587,8 @@ func (t *workTx) anchorPlan() string {
 		if v.Placement.Spent {
 			q.Warning += " 该设施为一次性，投放后不可回收。"
 		}
+	} else if x.InTrust {
+		q.Warning = "中立托管 · 需在太空锁定并使用接管链，其他联盟也可争夺。成功接管的军团获得辖区中枢。"
 	} else if !conversion {
 		q.Warning = fmt.Sprintf("资产登记到军团名下（%d），委托同星系驳运时包含运输费", x.Corporation)
 	}

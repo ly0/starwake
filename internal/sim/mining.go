@@ -60,9 +60,13 @@ func (z *sector) miningRate(p *pilot, e *Entity) int {
 	}
 	if badge := p.insignia.Load(); badge != nil {
 		n += badge.Projects[0]
-		if z.border != nil && z.border.Owner == badge.ID {
+		h := &z.world.hub
+		h.Lock()
+		f := h.Network.Frontier[z.realm()]
+		if f != nil && f.Owner == badge.ID {
 			n += 3
 		}
+		h.Unlock()
 	}
 	if z.info.Security < .5 {
 		n += 3

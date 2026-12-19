@@ -17,7 +17,7 @@ const tags = {
   cloud: '采集',
   quarry: '矿区',
   depot: '设施',
-  habitat: '进港',
+  habitat: '设施',
 }
 export const isPost = (e) => e && (e.kind === 'habitat' || e.kind === 'depot')
 export const nearVerb = (e) => kiosk(e)?'兑换':e && tags[e.kind]

@@ -135,6 +135,10 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 		}
 	}
 	delete(h.Yards, x.ID)
+	delete(h.Claims, x.ID)
+	if f := h.Network.Frontier[x.Realm]; f != nil && f.Nexus == x.ID {
+		delete(h.Network.Frontier, x.Realm)
+	}
 	if x.Item == 5129 {
 		h.nextWatch = 0
 		if len(at) > 0 {
@@ -151,39 +155,40 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 }
 
 type yardCard struct {
-	Profile     int64   `json:"profile,omitempty"`
-	Caption     string  `json:"caption,omitempty"`
-	Moon        int     `json:"moon,omitempty"`
-	Attached    bool    `json:"attached,omitempty"`
-	Indoor      bool    `json:"indoor,omitempty"`
-	ID          int64   `json:"id"`
-	Item        int     `json:"item"`
-	Owner       string  `json:"owner"`
-	Corporation int64   `json:"corp,omitempty"`
-	Tag         string  `json:"tag,omitempty"`
-	Banner      string  `json:"banner"`
-	Title       string  `json:"title"`
-	Realm       int     `json:"realm"`
-	Name        string  `json:"name"`
-	Way         int     `json:"way"`
-	Planet      int     `json:"planet"`
-	Mobile      bool    `json:"mobile"`
-	Here        bool    `json:"here"`
-	Gap         float64 `json:"distance"`
-	Allowed     bool    `json:"allowed"`
-	Admin       bool    `json:"admin"`
-	Policy      string  `json:"policy"`
-	Fee         int     `json:"fee"`
-	Phase       string  `json:"phase"`
-	Ready       bool    `json:"ready"`
-	Warm        bool    `json:"warm"`
-	Weld        int64   `json:"anchor"`
-	Online      int64   `json:"online"`
-	Left        int64   `json:"left,omitempty"`
-	Frozen      int64   `json:"freeze,omitempty"`
-	Layers      [3]int  `json:"layers"`
-	Wounds      [3]int  `json:"wounds"`
-	MobileRef   string  `json:"ref"`
+	Chain       *linkDisplay `json:"chain,omitempty"`
+	Profile     int64        `json:"profile,omitempty"`
+	Caption     string       `json:"caption,omitempty"`
+	Moon        int          `json:"moon,omitempty"`
+	Attached    bool         `json:"attached,omitempty"`
+	Indoor      bool         `json:"indoor,omitempty"`
+	ID          int64        `json:"id"`
+	Item        int          `json:"item"`
+	Owner       string       `json:"owner"`
+	Corporation int64        `json:"corp,omitempty"`
+	Tag         string       `json:"tag,omitempty"`
+	Banner      string       `json:"banner"`
+	Title       string       `json:"title"`
+	Realm       int          `json:"realm"`
+	Name        string       `json:"name"`
+	Way         int          `json:"way"`
+	Planet      int          `json:"planet"`
+	Mobile      bool         `json:"mobile"`
+	Here        bool         `json:"here"`
+	Gap         float64      `json:"distance"`
+	Allowed     bool         `json:"allowed"`
+	Admin       bool         `json:"admin"`
+	Policy      string       `json:"policy"`
+	Fee         int          `json:"fee"`
+	Phase       string       `json:"phase"`
+	Ready       bool         `json:"ready"`
+	Warm        bool         `json:"warm"`
+	Weld        int64        `json:"anchor"`
+	Online      int64        `json:"online"`
+	Left        int64        `json:"left,omitempty"`
+	Frozen      int64        `json:"freeze,omitempty"`
+	Layers      [3]int       `json:"layers"`
+	Wounds      [3]int       `json:"wounds"`
+	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
 	Workforce   *crewWindow               `json:"workforce,omitempty"`
@@ -251,6 +256,13 @@ func (x *stead) public(h *clearingHouse, p *pilot, now int64) yardCard {
 	if g := h.Network.Charters[x.Corporation]; g != nil {
 		c.Corporation, c.Banner, c.Tag = g.ID, g.Name, g.Tag
 	}
+	if x.InTrust {
+		c.Owner, c.Banner, c.Tag, c.Corporation = "", "中立托管", "", 0
+		c.Chain = h.claimInfo(x, now)
+		if a := z.posts[x.ID]; a != nil && a.Chain != nil {
+			c.Chain = a.Chain
+		}
+	}
 	return c
 }
 func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
@@ -290,7 +302,7 @@ func (t *workTx) listYards() {
 		if f.Indoor && !owned && (!f.inRoom(t) || !f.canShare(h, p.ID)) {
 			continue
 		}
-		if !owned && !(f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
+		if !owned && !(!f.InTrust && f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
 			continue
 		}
 		x := h.yard(id, now)
@@ -344,6 +356,9 @@ func (t *workTx) listYards() {
 			v.Flux = &b
 		}
 		copy := *x
+		if x.InTrust {
+			copy.Owner, copy.Corporation = "", 0
+		}
 		copy.Den = outpost{}
 		copy.Lunar = nil
 		copy.Pump = nil

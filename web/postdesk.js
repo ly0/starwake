@@ -1,3 +1,4 @@
+import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
@@ -174,7 +175,7 @@ export function source(s, v) {
 }
 function modes(y, d, model) {
   const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案' }
-  if (d && !d.attached) {
+  if (d && !d.attached && !d.chain) {
     if (model?.role === 'derrick') {
       base.well = '自动月井'
       if (d.admin && y.well?.legacy) base.rack = '装配'
@@ -350,13 +351,14 @@ function deploy(s, v, b, y) {
         ? '本地空间站驳船'
         : '舰船货舱或远岫建筑货架'
   const r = { moon: orbit, planet: mob ? 0 : c.i, ...perm.r, aim: field(v, 'naming', '').trim() }
-  const pick=mob?0:+field(v,'deployProfile',0)
+  const neutral = a.role === 'hub' && !y.sovereign
+  const pick=mob || neutral ? 0 : +field(v,'deployProfile',0)
   const linked=pick&&y.profiles?.find(row=>row.id===pick)
   if(pick){
     r.profile=pick
     r.profileRevision=linked?.revision||0
   }
-  const profileControl=!mob&&rank?form('港务配置',option(v,'deployProfile',[[0,'独立策略'],...(y.profiles||[]).map(f=>[f.id,f.name])],0,'港务配置'))+pads(profileDesk(null,4)):''
+  const profileControl=!mob&&!neutral&&rank?form('港务配置',option(v,'deployProfile',[[0,'独立策略'],...(y.profiles||[]).map(f=>[f.id,f.name])],0,'港务配置'))+pads(profileDesk(null,4)):''
   return `<div class="ct-dual">
  <div>
  <div class="ct-card">
@@ -377,7 +379,7 @@ function deploy(s, v, b, y) {
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
  ${profileControl}
- ${mob?'':linked?note('使用军团配置「'+esc(linked.name)+'」，解除后恢复独立策略。')+form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')):perm.html}
+ ${neutral?note('无主零安由联盟军团投放。锚定后暂由中立机构托管，接管胜方可以设置权限。','ct-gold'):mob?'':linked?note('使用军团配置「'+esc(linked.name)+'」，解除后恢复独立策略。')+form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')):perm.html}
  ${conversionForm(a,permit,r)}
  ${a.id>=5335&&a.id<=5339?title('成品部署','消耗库存 1 件'):''}
  ${pair('运输方式', at)}
@@ -403,7 +405,7 @@ function floorList(s, v, b, y, d) {
  ${title('设施目录', list.length + ' 处')}
  ${input(v, 'ys', '', '搜索建筑、星系或业主', 'maxlength="32"')}
  <div class="ct-ports" data-key="yards">
- ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.admin ? '管理' : x.policy==='profile'? x.allowed?'可停靠':'分项授权': x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
+ ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.chain?x.chain.until>s.now()?'锚定':'争夺':x.admin ? '管理' : x.policy==='profile'? x.allowed?'可停靠':'分项授权': x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
  </div>
  </div>`
 }
@@ -607,7 +609,29 @@ function moon(s, v, b, y, d) {
  ${x.cultivation ? pair('完成倒计时', when(s, x.cultivation)) + pads(work('收集月壤', 'yardCut', d, {}, 0, 'primary', accessAt(b, y, d) || (x.cultivation > s.now() ? '采集中' : ''))) : pads(small ? note('一轮约 1 小时') : form('牵引天数', qty(v, 'pull', 6, 56, 6)), work('启动采集', 'yardMine', d, { days }, 0, 'primary', accessAt(b, y, d)))}
  </div>`
 }
+function neutralHub(s, b, d) {
+  const route = claimCourse(s)
+  const link = s.entities.find(e=>e.id === d.ref)?.chain || d.chain
+  const run = s.self.systems?.runs?.find(r=>r.target===d.ref)
+  const active = route.sysSlot!=null
+  return `<div class="ct-card mt-neutral">
+    ${title('辖区中枢', '中立托管')}
+    ${relayPlate(s,link,run)}
+    ${pair('锚定状态', link.until>s.now()?when(s,link.until):'已就绪')}
+    ${pair('本舰接管链', active?names(s,route.product):'尚未装配')}
+    ${pair('燃料', '锶包合物 × 1 / 轮')}
+    ${pair('接管进度归属', link.holding?esc(link.holding):'无')}
+    ${note('联盟成员在太空锁定中枢，启动高槽接管链。首轮用于校准，第二轮开始推进。作用距离取决于型号。')}
+    ${pads(jump('systems',active?'操作舰载接管链':'选购与装配接管链',route,'primary'),learn(7689,'补给燃料','small'))}
+    </div>
+    <div class="ct-card">
+    ${title('争夺规则','联盟间竞争')}
+    ${note('同盟同时接入不会加速。不同联盟完成校准后相持，留在场上的一方要先清除对手进度。只有胜方才能指定服务、港务权限和人力运输。')}
+    ${pads(go('guild','联盟事务',{tab:'alliance'},'small'),learn(8111,'标准型','small'),learn(8112,'二型','small'))}
+    </div>`
+}
 function home(s, v, b, y, d) {
+  if (d?.chain) return `<div class="ct-dual ct-posthome"><div>${floorList(s,v,b,y,d)}<div class="ct-card">${badge(s,item(s,d.item),true)}${pair('坐标',esc(d.name)+' · '+ranges(d,y))}${traffic(s,d,'small')}</div></div><div>${neutralHub(s,b,d)}</div></div>`
   if (d?.attached)
     return `<div class="ct-dual ct-posthome ct-pier"><div>${watch(s, v, b, y, d)}</div><div>${bodyCard(s, v, b, y, d)}${floorList(s, v, b, y, d)}</div></div>`
   return `<div class="ct-dual ct-posthome">

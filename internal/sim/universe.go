@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	Claims       map[int64]*claimWork        `json:"claims,omitempty"`
 	Watches      map[int]*sectorWatch        `json:"watches,omitempty"`
 	Permits      permissionSet               `json:"permits,omitzero"`
 	Conversions  map[int]portConversion      `json:"conversions,omitempty"`
@@ -120,6 +121,9 @@ func (l *ledger) validate(known map[string]string) error {
 		return err
 	}
 	if err := l.Network.validateAlliances(l.Serial); err != nil {
+		return err
+	}
+	if err := l.checkMandates(); err != nil {
 		return err
 	}
 	if err := l.validateDefense(); err != nil {
@@ -261,7 +265,9 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 		w.hub.names[id] = name
 	}
 	for i, f := range w.hub.Network.Frontier {
-		w.sectors[i].border = f
+		if f.Nexus == 0 {
+			w.sectors[i].border = f
+		}
 	}
 	now := w.now()
 	w.hub.nextWatch = 0
@@ -307,6 +313,7 @@ func (h *clearingHouse) frozen() ledger {
 	l := h.ledger
 	l.Permits.freeze()
 	l.Watches = copyMap(l.Watches)
+	l.Claims = copyMap(l.Claims)
 	l.Conversions = maps.Clone(l.Conversions)
 	l.BerthCargo = maps.Clone(l.BerthCargo) // Cargo bundles are immutable after sealing.
 	l.Adrift = copyMap(l.Adrift)

@@ -170,7 +170,7 @@ func (h *clearingHouse) permissionsView(p *pilot, g *charter, c Command) *permis
 		}
 	case 5:
 		for _, x := range h.Yards {
-			if x.Corporation != g.ID || x.mobile() {
+			if x.InTrust || x.Corporation != g.ID || x.mobile() {
 				continue
 			}
 			row := managedSite{x.ID, x.Title, realmName(x.Realm), x.model().Name, x.Profile, x.Policy}

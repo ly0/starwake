@@ -68,6 +68,9 @@ export function timeNumber(g, mode) {
   return (mode === 3 && ['flare', 'barrier', 'link'].includes(g.active) ? round(cycle * 0.85) : cycle) / 5
 }
 export const roleLabels = {
+  shield: '护盾容量',
+  armor: '装甲与结构总量',
+  wing: '舰载机伤害',
   velocity: '巡航速度',
   mine: '采矿产量',
   resolution: '扫描分辨率',
@@ -463,6 +466,13 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
     totalDPS += amount*5/steps
     volley += amount
     spreads.push({id:unit,name,count:1,amount,range:slot.reach/1000,dps:two(amount*5/steps),device:true})
+  }
+  if (rack?.link) {
+    const {slot:i,unit,steps,draw}=rack.link
+    const tool=carriedAt(s,v.hull,i)
+    if (!v.slots[i]&&unit===carried(s,v.hull)[i]&&tool?.role==='mandate'&&steps>0&&draw>0) {
+      cycles.push({i,draw:draw*100/capacity,time:steps/5,name:'F'+(i+1)+' · '+tool.name,device:true})
+    }
   }
   const range = weaponRange || spreads.find(x=>x.device)?.range || 0
   const dps = two(totalDPS)

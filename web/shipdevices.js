@@ -20,7 +20,7 @@ export const headCharges = (s,a) => a?.branch==='commandHead' ? s.products.artic
 export const heavy = a => ['solar','pike','remotePulse'].includes(a?.branch)
 export const bridge = a => ['bridge','industryBridge'].includes(a?.role)
 export const assist = a => ['shieldRelay','armorRelay','powerRelay','hullRelay'].includes(a?.role)
-export const needLock = a => battery(a)||assist(a)||['daystar','towLine','shelter'].includes(a?.role)
+export const needLock = a => battery(a)||assist(a)||['daystar','towLine','shelter','mandate'].includes(a?.role)
 export const aimed = a => needLock(a)||heavy(a)
 export const riskText = code => ({suspect:'触发嫌疑',criminal:'触发刑事追缉',blocked:'目标受保护'}[code] || '限定合法目标')
 export const permits = (s,risk) => !risk || risk==='suspect'&&(s.self.safety||0)>=1 || risk==='criminal'&&s.self.safety===2
@@ -29,6 +29,7 @@ export const clockText = ticks => ticks>300 ? Math.floor(Math.ceil(ticks/5)/60)+
 export function phase(r) {
   if (!r) return '待命'
   if (r.reloading) return '装填中'
+  if (r.id>=8111&&r.id<=8116)return r.cold?'链路断开':r.tuned?'接管链已接入':'首轮校准'
   if (r.delay && !r.cold) return '蓄能'
   if (!r.left || r.cold) return '冷却'
   return r.repeat?'连续运行':'本轮后停机'
@@ -66,7 +67,7 @@ export function hotCycle(s,i,a,{send,toast,panel,invalidTarget}){
   }
   // Expensive, immobilising, fleet, and area effects always get a
   // dedicated preview. A shortcut never weakens safety or picks a beacon.
-  if (s.self.docked||heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField'].includes(a.branch)) return open()
+  if (s.self.docked||heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField','mandate'].includes(a.branch)) return open()
   const args={}
   if(needLock(a)){
     const id=s.target()?.id

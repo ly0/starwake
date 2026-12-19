@@ -18,6 +18,7 @@ import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
 import { scanFraction } from './scanclock.js'
+import { claimIndicator, claimCourse } from './claimline.js'
 import { combatSubject } from './contactcard.js'
 import { combatLinks } from './crosslight.js'
 import { fieldMenu } from './fieldmenu.js'
@@ -1822,6 +1823,7 @@ function paintContacts(rows, sections, filter, plan, addresses, asc, cards) {
 function commands() {
   const far = directory.show()
   const e = s.target()
+  claimIndicator(s,far?null:e)
   const canFollow = !far && view.available && canFollowSight(e)
   const chase = $('#sight-follow')
   if (chase.hidden === !!canFollow) chase.hidden = !canFollow
@@ -2918,6 +2920,11 @@ function processAction(ev) {
   if (directory.process(d)) return
   if (d.page === 'cargo' && !d.tab && ev.shiftKey && s.features?.stores) return s.stow.toggle()
   if (d.page) return panel.open(d.page, { ...d, ...(d.item != null ? { item: +d.item } : {}) })
+  if (d.act === 'claimCourse') {
+    if (!s.entities.some(e => e.id === d.id && e.chain)) return
+    if (s.selected !== d.id) select(d.id)
+    return panel.open('ship', claimCourse(s), true)
+  }
   if (d.act === 'stayOutside') return act(d.act, Number(d.key))
   if (d.act === 'casualties') {
     if (d.record) act('dismissEscape')

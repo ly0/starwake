@@ -1,4 +1,5 @@
 import { esc, field, option, number, qty, num, dots, credit, tab, pair, title, note, pads, meter, jump, learn, item, names, quote } from './chartkit.js'
+import { relayPlate } from './claimline.js'
 import { labelOf, hotkey } from './fitdata.js'
 import { plate } from './batchcard.js'
 import { headCharges, bridge, heavy, assist, aimed, needLock, riskText, permits, readings, fleetData, readUnit, at, phase, clockText, remaining, duration, sec, point, cycle, stock } from './shipdevices.js'
@@ -128,7 +129,7 @@ export function plan(s,v,k,pulse){
   const why=!installed?'请先安装设备':s.self.docked?'请离港后启用':!u||u.unit!==a.id||d.revision!==k.m.revision?'正在同步装配':
     u.block||course?.blocked||missing||aim.why||(need>capacitor(s,d)+1e-6?'电容不足':burn&&stock(d,fuel)<burn?'随舰燃料或装药不足':'')
   const args=cycle(s,slot,a,{...aim.data,charge:gun?u?.gun?.id:dose.id,trade:course?.link?.id||0,pulse})
-  const warn=heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField'].includes(a.branch)||args.mode||pulse===2
+  const warn=heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField','mandate'].includes(a.branch)||args.mode||pulse===2
   const summary=[labelOf(slot),aim.text,course?.link?.place,pulse===2?'自动重复，直至停止或补给不足':'单次运行'].filter(Boolean).join(' · ')
   const packet=gun&&item(s,args.charge)
   const bill=[packet&&!crystal(packet)?packet.name+' × 1':'',need?num(need)+' GJ':'',burn?item(s,fuel)?.name+' × '+num(burn):''].filter(Boolean).join('、')
@@ -160,11 +161,12 @@ export function control(s,v,b,k){
   const {u,r,why,aim,course,dose,fuel,burn}=plan(s,v,k,1)
   const run=r?.id===a.id&&installed?r:null
   const step=(pulse,text,cls)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
-    ...(battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
+    ...(a.role==='mandate'?{target:aim.data.target}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
   const mag=battery(a)?magazine(s,v,b,k):null
   const ops=()=>{
     if(!installed)return note('选择空槽安装，或从左侧点选已装配的设备。')
     if(s.self.docked)return note('停靠期间可以备货和装配，离港后才可启动。')
+    if(a.role==='mandate')return `${aim.html}${pads(step(2,'校准并连续接管','primary'))}${note(esc(why),'ct-gold')}`
     return `${aim.html}${course?.html||''}${pads(step(1,mag?'单次开火':'启动一轮','primary'),u?.canRepeat?step(2,mag?'连续射击':'连续运行',''): '')}${note(esc(why),'ct-gold')}`
   }
   const links=[]
@@ -173,8 +175,10 @@ export function control(s,v,b,k){
   if(a.role==='core'||a.branch==='millHead')links.push(tab('pan','压缩作业',{to:'industry'},'small'))
   if(a.branch==='commandHead')links.push(jump('holds','专用舱',{},'small'))
   const supply=run?.charge||fuel
+  const target=s.entities.find(e=>e.id===(run?.target||aim.data.target))
+  const signal=a.role==='mandate'?relayPlate(s,target?.chain,run):''
   return `<aside class="ss-side ss-control" data-key="ops-${slot}-${a.id}">
-    <section>${title('设备操作',installed?labelOf(slot)+' · '+hotkey(slot):'未装配')}${mag?.head||''}${!run?dose.html:''}${run?running(s,a,run):ops()}
+    <section>${title('设备操作',installed?labelOf(slot)+' · '+hotkey(slot):'未装配')}${signal}${mag?.head||''}${!run?dose.html:''}${run?running(s,a,run):ops()}
     ${!s.self.docked?aidPreview(a,u,readings(s),aim):''}${links.length?pads(...links):''}</section>
     ${mag?mag.html+supplies(s,v,b,mag.round,mag.missing||mag.size,'ordnance'):supply?supplies(s,v,b,item(s,supply),burn):''}
     ${effects(s)}
@@ -232,11 +236,13 @@ export function controlAction(op,x,c,k){
   }
   const p=plan(s,v,k,x.pulse)
   if(p.why||p.r||p.args.ref!==x.revision)return toast(p.why||'设备状态已经改变',false)
-  const matches=()=>!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
+  const matches=()=>a.role==='mandate'?
+    (x.target===s.selected&&p.args.target===x.target&&readings(s)?.target===x.target&&readings(s).locked&&
+      s.self.sensors?.tracks?.some(t=>t.id===x.target&&!t.left&&!t.waiting)&&!readUnit(s,slot)?.block):!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
     x.charge===readUnit(s,slot)?.gun?.id&&x.mode===(readings(s)?.strike||'')&&
     readings(s)?.target===x.target&&readings(s).locked&&permits(s,x.mode))
   const launch=()=>{
-    if(!matches())return toast('弹药、目标或安全许可已改变，请重新核对',false)
+    if(!matches())return toast(a.role==='mandate'?'接管目标或锁定状态已改变，请重新核对':'弹药、目标或安全许可已改变，请重新核对',false)
     if(at(s,slot)||readings(s)?.revision!==p.args.ref)return toast('设备状态已经改变',false)
     send('systemCycle',p.args)
     v.lastSystems=0

@@ -240,6 +240,9 @@ func (f *facilityProfile) decide(h *clearingHouse, id, key string) permitDecisio
 	return best
 }
 func (x *stead) access(h *clearingHouse, id, key string) permitDecision {
+	if x.InTrust {
+		return permitDecision{}
+	}
 	if x.Profile == 0 {
 		return permitDecision{Granted: x.legacyAccess(h, id), Basis: x.Fee * 100}
 	}

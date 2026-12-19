@@ -103,6 +103,10 @@ export function originOf(book, a) {
   } else if(a.branch==='drillGlass'){
     headline='港务采购 · 采矿晶体'
     hint='适用于'+a.name.split(' · ')[0]+'。购买后放入随舰货舱。在采矿与压缩页装入辉脉采集器 II 或其衍生型。已有磨损的晶体只能销毁。'
+  } else if(a.role==='mandate'){
+    headline=a.field?'稀有敌舰、领航舰残骸 · 玩家货源':'港务采购 · 高槽接管链'
+    hint=(a.field?'在行动中回收稀有敌舰或领航舰的残骸，也可以购买玩家挂单。':'')+'装配一件，携带锶包合物。锁定零安辖区中枢，连续运转，首轮校准。需正式联盟成员。'
+    kit=[7689,5129,6898]
   } else if(a.group==='capital'){
     const fuel=a.stats?.fuelItem
     const matching=fn=>book.articles.filter(fn).map(x=>x.id)

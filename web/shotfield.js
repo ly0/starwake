@@ -287,7 +287,7 @@ export function shotField(scene,canvas,notice){
   let timeRead=0,current=null,own=null,neighbors=null
   const body=id=>id===current.id?own:neighbors.get(id)?.obj
   const canopy=id=>Math.max(.15,id===current.id?own.scale.x*10:neighbors.get(id)?.obj?.scale.x||1)
-  const equipment=machinery(meshFor,take,body,canopy,globe,light)
+  const equipment=machinery(meshFor,take,body,canopy,globe,light,bolt)
   function echo(e,t){
     const age=t-e.start
     if(age<0||age>=1)return false

@@ -257,7 +257,7 @@ func (w *World) editPermissions(p *pilot, c Command, now int64) string {
 		for _, pair := range c.Parts {
 			id, prev := int64(pair[0]), int64(pair[1])
 			x := h.Yards[id]
-			if x == nil || x.Corporation != g.ID || x.mobile() || x.expired(now) || x.received(now) || x.Profile != prev || changes[id] != nil || (c.Mode == "detach") != (prev == f.ID) {
+			if x == nil || x.InTrust || x.Corporation != g.ID || x.mobile() || x.expired(now) || x.received(now) || x.Profile != prev || changes[id] != nil || (c.Mode == "detach") != (prev == f.ID) {
 				return "建筑归属或配置已变化，本次未更改任何建筑"
 			}
 			changes[id] = x

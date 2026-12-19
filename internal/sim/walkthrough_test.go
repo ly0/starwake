@@ -36,6 +36,11 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if os.Getenv("SW_TEST_STAGE") == "mandate" {
+		r := charterField(t, w, clock, 80, 80, 80)
+		saveChartFixture(t, w, path, r.p...)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "defense" {
 		defenseChart(t, w, clock, path)
 		return

@@ -3,7 +3,15 @@ package sim
 // Static readout for the owner's fitting panel. Only the fitted hull's
 // online, loaded launchers and turrets contribute. No target data, deck
 // contacts or reload orders go into a potential-output comparison.
+type fittingLoad struct {
+	Slot  int `json:"slot"`
+	Unit  int `json:"unit"`
+	Steps int `json:"steps"`
+	Draw  int `json:"draw"`
+}
+
 type batteryPlan struct {
+	Link     *fittingLoad  `json:"link,omitempty"`
 	Hull     int           `json:"hull"`
 	Capacity int           `json:"capacity"`
 	Recharge int           `json:"recharge"`
@@ -24,6 +32,16 @@ func (p *pilot) fittedBatteries() *batteryPlan {
 		return nil
 	}
 	b := &batteryPlan{Hull: p.Active, Capacity: p.cell(0), Recharge: p.cell(1)}
+	for i, k := range p.Equipment.Instruments[p.Active] {
+		if k < 8111 || k > 8116 {
+			continue
+		}
+		if a := p.systemAt(i); a != nil && a.Role == linkRole && p.unmet(a.Need) == "" && !linkBarredHull(p.Active) {
+			_, _, draw := p.systemBill(a, 0)
+			b.Link = &fittingLoad{Slot: i, Unit: a.ID, Steps: p.systemLength(a), Draw: draw}
+			break
+		}
+	}
 	for i, ammo := range p.Magazines[p.Active] {
 		if ammo.Units <= 0 {
 			continue

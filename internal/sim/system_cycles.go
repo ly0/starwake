@@ -30,7 +30,7 @@ func (p *pilot) noRemote() bool {
 	if p.systems == nil {
 		return false
 	}
-	return p.running("fortify") != nil || p.running("triage") != nil || p.running("core").factor("remoteRepairImpedanceBonus") <= -99 || p.invulnerable()
+	return capital(p.Active) && p.activeChain() != nil || p.running("fortify") != nil || p.running("triage") != nil || p.running("core").factor("remoteRepairImpedanceBonus") <= -99 || p.invulnerable()
 }
 func (p *pilot) invulnerable() bool {
 	return p.systems != nil && (p.running("shelter") != nil || p.fieldEffect("shelter") != nil)
@@ -122,6 +122,11 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	if a.factor("disallowInEmpireSpace") != 0 && z.info.Security > 0 {
 		return "该设备只可在零安或无主航区启用"
 	}
+	if a.Role != linkRole {
+		if why := p.linkExclusion(a); why != "" {
+			return why
+		}
+	}
 	if reason := p.disabledSystem(c.Slot, a); reason != "" {
 		return reason
 	}
@@ -135,6 +140,8 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 		r.Repeat = false
 	}
 	switch a.Role {
+	case linkRole:
+		return z.checkMandate(p, a, r, false).Why
 	case "bulkShield", "bulkPlate":
 		return z.checkRepair(p, p, a, r)
 	case "shieldRelay", "armorRelay", "powerRelay", "hullRelay":
@@ -193,6 +200,8 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 		}
 	}
 	switch a.Role {
+	case linkRole:
+		z.fireLink(p, r)
 	case "bulkShield", "shieldRelay", "powerRelay":
 		z.applySystemRepair(p, a, r)
 	case "daystar", "sunbeam", "sweep", "cone", "pike":
@@ -333,6 +342,14 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 			}
 			if why := z.igniteSystem(p, c, a); why != "" {
 				p.notice(a.Name + " 已停机 · " + why)
+			} else if a.Role == linkRole {
+				next := &k.slots[i]
+				if next.league == finished.league && next.site == finished.site && next.source == finished.source {
+					next.Delay, next.Tuned = 0, true
+					if !finished.Tuned {
+						p.notice("校准完成 · 接管链保持连接")
+					}
+				}
 			}
 		}
 		if p.systems == k && k.idle() {

@@ -13,11 +13,11 @@ import {tmpdir} from 'node:os'
 import {Cohort,radio,role} from './cohort.mjs'
 
 export const files=fileURLToPath(new URL('.',import.meta.url))
-const serverHash='9cc4bd4bfdf7aab4cf8b73c7b7a4f122f812947d3206decc5c0c670a583ae8ea'
+const serverHash='0b17855e6ed8698a42e625502a60af18852d39782e92e35fc89256bed7505e86'
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.214.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.215.0 文件。')
   return bytes
 }
 
@@ -36,13 +36,13 @@ export async function loadGame(root=resolve(files,'../..'),binary=join(root,'.bu
       {cwd:root,stdio:'inherit',env:{...process.env,GOWORK:'off'}})
     buildHash=sha(await readFile(binary))
   } else await checked(binary,serverHash)
-  const client=await checked(join(web,'client.js'),'00b764d64145bc1a2678405b0d1c39d7823522fee285c56da1c33bdf0c506299')
-  await checked(join(web,'deepguide.js'),'343b30dd0d28eb69929846e53d1586a237f911bb15a8acf4819cd5446955e4b0')
+  const client=await checked(join(web,'client.js'),'215b6ab3a4ad85d48ea4c1ac714136733918ad04bdc068878602d5b0eb0db5f4')
+  await checked(join(web,'deepguide.js'),'8f1d34404e047af44251aa0466fbd5f5f4b773e44e53a6bfd0754d265b9b4356')
   await checked(join(web,'operationflight.js'),'b1b013538d35505f55a86189615cbab97dc0acb49a87c471637e7c4a99e5163b')
   const roster=await checked(join(files,'sorties.json.gz'),'63130cb36242025264527053e5af35848ff9b4c32a78a64c583475ef76c5c3e9')
   const seed=join(root,'tests/fixtures.mjs'), wire=join(web,'stream.js')
   await checked(seed,'2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa')
-  await checked(wire,'49458d1790b67f734eafdbf4fbdc26b1e333e1896ae291f1027c48a1af01cc5e')
+  await checked(wire,'96bfa7fc862194682ae5a656977e3209fdb0b924be53f537aa9c6b7084d93d9c')
   const {fixtures}=await import(pathToFileURL(seed).href)
   const {sceneDecoder}=await import(pathToFileURL(wire).href)
   const inventory=JSON.parse(gunzipSync(roster))

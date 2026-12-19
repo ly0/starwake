@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.214.0" />
+    <meta name="application-version" content="0.215.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -108,6 +108,7 @@
     <link rel="stylesheet" href="powerdesk.css" />
     <link rel="stylesheet" href="workforce.css" />
     <link rel="stylesheet" href="sovereignty.css" />
+    <link rel="stylesheet" href="mandate.css" />
     <link rel="stylesheet" href="shipboard.css" />
     <link rel="stylesheet" href="traits.css" />
     <link rel="stylesheet" href="magazine.css" />
@@ -259,6 +260,7 @@
         </button>
         <div id="subject"></div>
         <div id="commands"></div>
+        <div id="claim-readout" hidden><div></div><button type="button" data-act="claimCourse" aria-label="打开主权接管链"></button></div>
         <div id="threat-readout" role="group" aria-label="选中对象的交战条件" hidden></div>
       </div>
       <div class="heading">
@@ -464,6 +466,7 @@
     <section id="incident"></section>
     <section id="rendezvous"></section>
     <div id="locks"></div>
+    <button id="claim-glance" type="button" data-act="claimCourse" aria-label="接管链状态与操作" hidden></button>
     <div id="bearing"></div>
     <div id="context" class="glass" hidden></div>
     <div id="body-tip" hidden></div>

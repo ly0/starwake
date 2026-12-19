@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	InTrust     bool                 `json:"inTrust,omitempty"`
 	Transport   *workforcePlan       `json:"transport,omitempty"`
 	Profile     int64                `json:"profile,omitempty"`
 	Pump        *lunarPump           `json:"pump,omitempty"`
@@ -153,7 +154,7 @@ func (v *article) deployable() bool {
 func (x *stead) received(now int64) bool { return x.Retirement > 0 && x.Retirement <= now }
 func (x *stead) expired(now int64) bool  { return x.MaxAge != 0 && x.MaxAge <= now }
 func (x *stead) built(now int64) bool {
-	return now >= x.Finish && (x.model().Role != "customs" || x.Connected) && (!x.fixed() || x.Kernel != 0) && x.Ready <= now && !x.received(now) && !x.expired(now)
+	return !x.InTrust && now >= x.Finish && (x.model().Role != "customs" || x.Connected) && (!x.fixed() || x.Kernel != 0) && x.Ready <= now && !x.received(now) && !x.expired(now)
 }
 func (x *stead) warm() bool {
 	if x.starbase() || x.Pump != nil {
@@ -188,6 +189,8 @@ func (x *stead) phase(now int64) string {
 		return "部署易损期"
 	case now < x.Finish:
 		return "锚定中"
+	case x.InTrust:
+		return "中立待接管"
 	case x.model().Role == "customs" && !x.Connected:
 		return "等待海关改造"
 	case x.fixed() && x.Kernel == 0:
@@ -209,6 +212,9 @@ func (x *stead) phase(now int64) string {
 	}
 }
 func (x *stead) management(h *clearingHouse, id string) bool {
+	if x.InTrust {
+		return false
+	}
 	if x.Corporation == 0 {
 		return id == x.Owner
 	}
