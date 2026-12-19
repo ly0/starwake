@@ -1,5 +1,6 @@
 import { dist, icon, escapeHTML as esc, num } from './icons.js'
 import { objectiveGuard } from './mandate.js'
+import { outcomeCard, reportLine, resultFor } from './debrief.js'
 
 export function operationPulse(s, send) {
   const field = s.scene?.rift?.objective
@@ -285,16 +286,7 @@ function nearbyWreck(s) {
   }
   return best
 }
-export function debrief(s,q) {
-  const status=s.operationStatus?.id===q.id?s.operationStatus:null
-  if (!status?.settled) return '<span class="op-personal">正在核对个人记录…</span>'
-  const r=status.receipt
-  if (!r) return `<span class="op-personal">${esc(status.pending||'未参与本次结算')}</span>`
-  const income=r.income?'+'+num(r.income)+' CR':''
-  const loyalty=r.lp?(q.family==='front'?'战役暂存 ':'+')+num(r.lp)+' LP':''
-  const tally=[income,loyalty].filter(Boolean).join('　')
-  return `<span class="op-personal"><b>${esc(r.status)}</b>${tally?'　'+tally:r.points?'　贡献 '+num(r.points):''}</span>`
-}
+export const debrief = reportLine
 export function fieldPin(s,star=s.scene.sector.id,way=s.scene.sector.orbit) {
   return (s.brief?.career?.markers||[]).findIndex(m=>m.id===star&&m.orbit===way)
 }
@@ -327,7 +319,7 @@ export function operationTracker(s) {
   const common={kind:'battle',title:r.name,label:shortTime(age),op:'opWatch',key:'Shift + Y'}
   if (q.outcome) return {
     ...common, detail:q.outcome,
-    extra:'撤场倒计时　·　'+(status?.settled ? status.receipt?.status||status.pending||'未参与结算' : '正在核对个人记录'),
+    extra:'撤场倒计时　·　'+resultFor(s,q).label,
     progress:Math.min(100,Math.max(0,age*100/60)), hint:'查看战果'
   }
   const credit=status?.pending || (status?.personal ? '贡献 '+num(status.personal.points||0) : '')
@@ -344,8 +336,7 @@ export function fieldConsole(s,r,hazard) {
   const age=fieldClock(s,r)
   const isAtRisk=personal?.sabotage||age<60&&!q.outcome
   const head=fieldButton(q,null,'desk',`${icon('battle',15)}<strong>${esc(r.name)}</strong><span>${esc(q.phase)}</span><time>${shortTime(age)}</time>`,'op-hud-title')
-  if (q.outcome) return `<div class="echo-bridge op-hud complete" data-key="op-${q.id}">${head}
-    <div class="op-done"><span>${esc(q.outcome)}</span>${salvageButton(s,q)}${fieldButton(q,null,'return','返港','op-sky')}</div>${debrief(s,q)}</div>`
+  if (q.outcome) return outcomeCard(s,q,age,head,salvageButton(s,q)+fieldButton(q,null,'return','返港','op-sky'))
   const chosen=priorityMark(s,rows)
   const targets=markStrip(s,q,rows,chosen)
   const side=s.operationLayout?.side()

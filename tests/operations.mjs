@@ -78,8 +78,8 @@ await game(async (pilot,errors)=>{
  const card='#deep-card [data-act=opWatch]'
  await wait(el=>document.querySelector(el)?.innerText.includes('行动详情'),card)
  const checkTracker=async(completed=false)=>{
-   // The wide cockpit moves live objectives to the left rail. Once
-   // settled, the compact guide becomes visible again.
+   // A wide cockpit keeps the report on the same rail during recovery.
+   // Narrow or bottom layouts retain a compact guide.
    const rail='#incident[data-rail] .op-hud-title'
    const entry=await p.locator(rail).isVisible()?rail:card
    const el=p.locator(entry)
@@ -148,6 +148,9 @@ await game(async (pilot,errors)=>{
  const feedback=await p.locator('#incident .op-personal').textContent()
  assert(feedback.includes(record.status))
  assert.equal(feedback.includes('CR'),!agent)
+ assert.equal(await p.locator('#incident .op-personal').getAttribute('data-record'),agent?'deliver':'paid')
+ assert.equal(await p.locator('#incident .debrief-award').count(),agent?0:1)
+ assert.equal(await p.locator('#incident .debrief-result').count(),1)
  await wait(status=>document.querySelector('#deep-card .dg-note')?.textContent.includes(status),record.status)
  await checkTracker(true)
  await click('#incident [data-op-action=mark]')

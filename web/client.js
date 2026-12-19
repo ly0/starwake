@@ -820,6 +820,7 @@ function connect() {
           (s.self?.pilotage && /^已抵达 |^已离港$/.test(m.text))
         )
           line('log', '系统', m.text)
+        else if (s.operationLayout?.notice(m.text, () => toast(m.text, false))) line('log', '系统', m.text)
         else if (!/^折航校准 · /.test(m.text)) toast(m.text, true, m.text.endsWith(' 正在攻击你的舰船'))
         if (/赏金|报酬已到账|制造成功|已升级/.test(m.text)) audio.cue('reward')
         break
