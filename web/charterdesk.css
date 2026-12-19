@@ -1178,6 +1178,7 @@
 .ct-casting canvas:active {
   cursor: grabbing;
 }
+.ct-fieldbook { margin-left:auto; text-decoration:none; color:var(--ct-link,#a6def9); }
 .ct-inspect .ct-panelrow {
   flex-shrink: 0;
 }

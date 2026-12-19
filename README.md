@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.203.0　个人设施图鉴
+
+[使用说明](docs/equipment-203.md)　·　[拆开补给坞](https://ly0.github.io/starwake/web/fieldbook.html#5005/parts)　·　[四款监听站](https://ly0.github.io/starwake/web/fieldbook.html#5009/compare)
+
+63 款设施各有一套模型。总览选中设备按 **V**，从该型号的作业面看过去。市场里点 **查看模型 → 设施图鉴** 可比较同类、拆分部件、切换剪影或核对部署条件。
+
 ## 0.202.0　货舰和采矿船
 
 [实机图解](docs/merchant-202.md)　·　[四艘货舰](https://ly0.github.io/starwake/web/flightline.html#FT)　·　[采矿船同屏](https://ly0.github.io/starwake/web/flightline.html#MB-32+EX-32+MB-53+EX-53/orbit/0/0)

@@ -622,6 +622,14 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch = .89
       wantRange = (2.85 + 1.92*portrait)*station.obj.scale.x
     }
+    if (station.kind === 'depot' && !axis) {
+      // Give a small machine its own three-quarter view on V. Keep the
+      // real installation radius for the flight and approach cameras.
+      const [x, y, z] = station.obj.userData.solid.userData.eye || [5.3, -6.7, 3.4]
+      wantYaw = -station.obj.rotation.y - Math.atan2(x, -y)
+      wantPitch = Math.atan2(z, Math.hypot(x, y))
+      wantRange = Math.max(.135, (3.18 + .16 * portrait) * station.obj.scale.x)
+    }
     if (station.kind === 'habitat' && hasDock(station.prior.variant) && !axis) {
       // Use the casting's three-quarter view, even when the approach
       // comes in on the narrow edge of a civil ring. Only V sets this.

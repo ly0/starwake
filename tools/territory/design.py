@@ -568,7 +568,7 @@ for item in folio:
             variation = (stats.get('bay'), next((k for k in ['arc','impact','heat','pulse'] if k in stats), ''))
         else:
             variation = stats.get('bw')
-    elif tag == 'haven':
+    elif tag in ('haven', 'mobile'):
         variation = item['id']
     elif tag in ('works','foundry','heart'):
         variation = stats.get('key')

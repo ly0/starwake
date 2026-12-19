@@ -63,8 +63,10 @@ def casting(x):
         else:look=battery(k,role,paint,vein,glow)
     else:look = draw[catalog](k, branch, role, q, paint, vein, glow)
     width = bound(look)
-    bake = harbor_shadows() if branch in ('haven','works','foundry') or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
-    if branch in ('haven','works','foundry') and os.getenv('SW_BLENDER_SOURCES'):
+    field = branch == 'mobile'
+    dock = branch in ('haven','works','foundry')
+    bake = harbor_shadows() if field or dock or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
+    if (field or dock) and os.getenv('SW_BLENDER_SOURCES'):
         folder = Path(os.environ['SW_BLENDER_SOURCES']).resolve()
         folder.mkdir(parents=True, exist_ok=True)
         # Keep the actual view, layers and materials editable outside the game.
@@ -72,7 +74,8 @@ def casting(x):
         face(cam)
         cam.data.ortho_scale = width
         bpy.context.preferences.filepaths.save_version=0
-        bpy.ops.wm.save_as_mainfile(filepath=str(folder / ('Citadel-%d.blend' % k)), compress=True, copy=True)
+        stem = 'Citadel' if dock else 'Deployable'
+        bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{stem}-{k}.blend'), compress=True, copy=True)
     export(k, look, high, base=10000, occlusion=bake)
     render(k, look, width)
     for mesh in list(bpy.data.meshes):
@@ -108,6 +111,9 @@ def sector(radius, width, start, length, z, thick, metal):
     build(metal, min(.016,thick*.19))
 
 def facility(k, b, r, q, paint, vein, glow):
+    if b == 'mobile':
+        from outframes import deployable
+        return deployable(k, r)
     if b == 'haven':
         from ramparts import RAMPARTS
         return RAMPARTS[k]()

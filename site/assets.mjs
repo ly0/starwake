@@ -155,6 +155,13 @@ export async function assets(){
     if(!raw.equals(Buffer.from(rearrange(packed,true))))throw Error('Incorrect hull packet '+model)
     put('web/media/hulls/'+model+'.swh',gzipSync(packed,{level:9}))
   }
+  for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.css','fieldbook.json','fieldmetal.js'])copy('web/'+f)
+  const decks='web/fieldbook.html'
+  put(decks,adapt(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
+  for(const {id} of JSON.parse(get('web/fieldbook.json'))){
+    const base='web/art/mill/'+id
+    put(base+'.swd',gzipSync(readFileSync(source(base+'.bin')),{level:9}))
+  }
   for(let id=5332;id<=5345;id++){
     put('docs/ramparts-197/'+id+'.swd',gzipSync(readFileSync(source('web/art/mill/'+id+'.bin')),{level:9}))
   }

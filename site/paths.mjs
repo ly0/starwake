@@ -25,6 +25,7 @@ export const external=key=>repo+'/blob/main/'+key.split('/').map(encodeURICompon
 export const displays=['白鹿径-初次出击','星潮-空间站尺度','星潮-星港分级','星潮-星港改型试验','曙光-星港实景','星潮-作战实测']
 export const photos={
  'harbours-172-paid':'docs/harbours-172/paid.jpg',
+ 'gear-203':'docs/equipment-203/ears.jpg',
  'line-202':'docs/merchant-202/sand.jpg',
  'line-200':'docs/broadside-200/garden.jpg',
  'line-199':'docs/lineup-199/flight.jpg',
@@ -92,7 +93,7 @@ export function resolveLink(origin,raw){
   if(articles.has(key))return {url:guide(articles.get(key).key)+suffix}
   if(clips[key])return {url:movie(clips[key])+suffix,kind:'film'}
   if(key==='output/'||key==='output')return {url:guide('welcome')}
-  if(key==='web/flightline.html')return {url:href(key)+suffix}
+  if(key==='web/flightline.html'||key==='web/fieldbook.html')return {url:href(key)+suffix}
   if(key==='output/白鹿径-作战行动.html')return {url:href('docs/operations-171/index.html')+suffix}
   if(key==='output/Starwake-145-field.html')return {url:href('docs/field-145.html')+suffix}
   if(key in modelAlias)return {url:external(modelAlias[key]),kind:'model'}

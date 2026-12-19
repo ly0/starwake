@@ -43,6 +43,10 @@ jobs:
             /web/vendor/three.core.js
             /web/vendor/three.module.js
             /web/vendor/three.LICENSE
+            /web/fieldbook.*
+            /web/fieldmetal.js
+            /web/art/mill/50[0-5][0-9].bin
+            /web/art/mill/506[0-2].bin
             /web/art/mill/533[2-9].bin
             /web/art/mill/534[0-5].bin
             /web/ship.js

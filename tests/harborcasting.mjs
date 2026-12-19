@@ -78,7 +78,11 @@ for (const a of entries) {
 }
 assert.equal(devices.size,367)
 assert.equal(crowns.size, 14)
-assert.equal(seen.size, 933)
+const field = entries.filter(a=>a.branch==='mobile')
+assert.equal(field.length,63)
+assert.equal(new Set(field.map(a=>a.role)).size,19)
+assert(field.every(a=>a.art===a.id))
+assert.equal(seen.size, 977)
 assert.equal(entries.filter(a=>a.branch==='drillGlass').length,48)
 console.log('PASS linked geometry / article cover', seen.size, entries.length, faces, bytes)
 

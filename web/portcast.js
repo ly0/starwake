@@ -7,6 +7,8 @@ import { linkage, template, positionParts, unpackCasting, castingBounds } from '
 import { installScreen } from './vesselscreen.js'
 import { plateStock } from './rolledplate.js'
 import { quayMetal } from './quaymetal.js'
+import { fieldMetal } from './fieldmetal.js'
+import { distantFrame } from './fieldrange.js'
 let catalogue
 export function harborPlates() {
   if (!catalogue)
@@ -28,6 +30,7 @@ function prune() {
     if (f.use || !f.bank) continue
     pool.delete(id)
     for (const geo of f.bank.geometries) geo.dispose()
+    f.bank.distant?.dispose()
   }
 }
 function casting(key) {
@@ -224,6 +227,7 @@ export function ruinMetal(tone) {
 const steel = alloy(true),
   skin = alloy(false)
 const core = new T.IcosahedronGeometry(0.7, 0)
+const matte = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
 const coaming = new T.MeshStandardMaterial({
   color: 0x849aa5,
   metalness: 0.6,
@@ -298,16 +302,18 @@ export function postCasting(e, scale) {
       }
       links = linkage(b.parts)
       const ports = large && b.parts[0]?.ports
+      const field = article.branch === 'mobile'
+      if (ports?.length || field) root.userData.eye = b.eye
       if (ports?.length) {
-        root.userData.eye = b.eye
         // Express the service emitters in the same unit sphere as the
         // casting. The parent carries the installation yaw and radius.
         root.userData.ports = (b.parts[0].emitters || ports).map(([x, y, z]) =>
           new T.Vector3(x - b.center.x, z - b.center.z, b.center.y - y).divideScalar(b.radius),
         )
       }
+      const finish = ports?.length ? quayMetal() : field ? fieldMetal() : large ? steel : skin
       for (const [i, geometry] of b.geometries.entries()) {
-        const node = new T.Mesh(geometry, ports?.length ? quayMetal() : large ? steel : skin)
+        const node = new T.Mesh(geometry, finish)
         node.name = b.parts[i].role
         body.add(node)
         live.push([node, links.get(node.name)])
@@ -317,7 +323,10 @@ export function postCasting(e, scale) {
       pedestal.scale.setScalar(1 / b.radius)
       lod.removeLevel(0)
       lod.addLevel(pedestal, 0)
-      lod.addLevel(envelope, Math.max(5, scale * 134), 0.11)
+      if (field) {
+        b.distant ??= distantFrame(b)
+        lod.addLevel(new T.Mesh(b.distant, matte), Math.max(5, scale * 139), 0.11)
+      } else lod.addLevel(envelope, Math.max(5, scale * 134), 0.11)
       root.userData.cast = article.art
       if (ports?.length) root.userData.fortressVisible = () => pedestal.visible
     })
