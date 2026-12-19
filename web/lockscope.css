@@ -268,7 +268,7 @@
   #locks .sight-orders button { font-size: 10px; height: 18px; padding-inline: 2px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #locks .sight-layer path:last-child, #locks .sight-scan { transition: stroke-dashoffset .16s linear }
+  #locks .sight-layer path:last-child { transition: stroke-dashoffset .16s linear }
   #locks .chosen .sight-cursor { animation: sight-focus .2s ease-out; transform-origin: center }
   #locks [data-locked] .sight-rim { animation: sight-confirm .42s ease-out }
 }
@@ -440,7 +440,7 @@ body:not(.tactical) #markers .marker.selected.pinned .lock::after {
   font-size: 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.tactical) #markers .marker.selected:is(.acquiring,.pinned) .lock {
+  body:not(.tactical) #markers .marker.selected.pinned .lock {
     transition: width .16s linear, height .16s linear;
   }
   body:not(.tactical) #markers .marker.selected.pinned .lock::after { animation: acquired-contact .28s ease-out }

@@ -54,6 +54,7 @@ function sensorHub(root, center) {
     if (!active) return
     const fraction = t?.left && !t.waiting && t.total ? clampDial(1 - t.left / t.total, 0, 1) : 0
     sweep.style.strokeDasharray = fraction * 100 + ' 100'
+    root.style.setProperty('--scan-end', String(fraction))
     const data = state === 'locked' ? t.layers : null
     for (const [i, band] of rings.entries()) {
       const full = data?.max?.[i]
@@ -126,6 +127,7 @@ export function roseView(s, root, opener, cue) {
     opener.setAttribute('aria-expanded', 'true')
     root.hidden = false
     refresh(entry)
+    s.alignScans?.()
     if (stay) root.focus({ preventScroll: true })
   }
   function hide() {
@@ -303,6 +305,13 @@ export function roseView(s, root, opener, cue) {
     show,
     hide,
     refresh,
+    // Keep the centre on the owner's clock without reassigning wedges
+    // underneath a held pointer. Order validation stays in commandRose.
+    sample() {
+      if (!data?.field) return
+      hub.refresh(s, data)
+      paint()
+    },
     move,
     aim,
     change,

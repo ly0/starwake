@@ -336,5 +336,5 @@ export function commandRose(s, handlers) {
   document.getElementById('rows').addEventListener('scroll', clear)
   for (const name of ['blur', 'resize', 'pagehide']) window.addEventListener(name, () => close())
   document.addEventListener('visibilitychange', () => close())
-  return { close, preview: menu.preview, active: () => !!session }
+  return { close, preview: menu.preview, active: () => !!session, sample: menu.sample }
 }

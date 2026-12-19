@@ -1,4 +1,5 @@
 import { portActivity, portWorker } from './harborcraft.js'
+import { scanFraction } from './scanclock.js'
 import { renderScale, reportDisplay } from './displaybudget.js'
 import { layerNames } from './plating.js'
 import { contactPressure, attentionText, paintPressure, paintIdentity, warrant } from './mandate.js'
@@ -417,7 +418,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       n = document.createElement('button')
       n.className = 'marker'
       n.innerHTML =
-        '<div class="lock"></div><span class="symbol"></span><div class="tag"><b></b><small></small><div></div><em class="scan-clock"></em></div><i class="glance" aria-hidden="true"></i>'
+        '<div class="lock"><span class="scan-index" aria-hidden="true"></span></div><span class="symbol"></span><div class="tag"><b></b><small></small><div></div><em class="scan-clock"></em></div><i class="glance" aria-hidden="true"></i>'
       n.onclick = () => select(e.id, s.overviewDesk?.independent())
       n.dataset.entity = e.id
       markers.append(n)
@@ -465,17 +466,16 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     n.toggleAttribute('data-linked', !!p.traced)
     if (tracking?.left || tracking?.waiting) {
       const countdown = tracking.waiting ? '等待靠近' : (tracking.left / 5).toFixed(1) + ' s'
-      if (n.dataset.scan !== countdown) {
+      if (n.dataset.scan !== countdown || n._sweepTotal !== tracking.total) {
         n.dataset.scan = countdown
-        const progress = tracking.waiting || !tracking.total ? 0 : Math.max(0, 1 - tracking.left / tracking.total)
-        n.style.setProperty('--sweep', progress + 'turn')
-        n.style.setProperty('--aperture', (1 - progress) * 17 + 'px')
+        n._sweepTotal = tracking.total
+        n.style.setProperty('--scan-end', String(scanFraction(tracking)))
         n.querySelector('.scan-clock').textContent = tracking.waiting ? '等待进入锁距' : '锁定中 ' + countdown
       }
     } else if (n.dataset.scan) {
       delete n.dataset.scan
-      n.style.removeProperty('--aperture')
-      n.style.removeProperty('--sweep')
+      delete n._sweepTotal
+      n.style.removeProperty('--scan-end')
       n.querySelector('.scan-clock').textContent = ''
     }
     if (tracking?.channel) {

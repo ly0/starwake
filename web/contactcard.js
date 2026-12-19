@@ -36,7 +36,7 @@ function channel(t) {
 function scan(t) {
   if (!t?.left || t.waiting || !t.total) return ''
   return (
-    '<i class="cc-meter" style="--done:' +
+    '<i class="cc-meter" data-meter="' + esc(t.id) + '" style="--done:' +
     Math.max(0, Math.min(100, 100 - (100 * t.left) / t.total)).toFixed(1) +
     '%"></i>'
   )

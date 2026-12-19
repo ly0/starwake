@@ -15,6 +15,7 @@ import { vesselID } from './vessels.js'
 import { anchors, hasTarget } from './ui.js'
 import { instrument, readInstrument, reportHit, positionControls } from './lockscope.js'
 import { dialOrder } from './lockorder.js'
+import { scanClock, scanFraction as progress } from './scanclock.js'
 import { priorityMark, sceneMarks } from './operationflight.js'
 import { icon, kinds, color, dist, escapeHTML as esc } from './icons.js'
 
@@ -23,6 +24,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     menu = document.querySelector('#context')
   const entity = (id) => s.entities.find((e) => e.id === id && e.action !== 'cross')
   const contacts = new Map()
+  const clock = scanClock()
   let firstBox = null
   const order = dialOrder(s, box, toast, ev=>!!held || blocked(ev))
   positionControls(box, order.reset)
@@ -75,8 +77,6 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   const label = (id) => (has(id) ? '解除锁定' : acquiring(id) ? '取消锁定' : '锁定目标')
   const countdown = (track) =>
     track.waiting ? '等待进入射程' : '锁定中 ' + (track.left / 5).toFixed(1) + ' s'
-  const progress = (track) => !pending(track) ? 1 : track.waiting || !track.total ? 0 :
-    Math.max(0, Math.min(1, 1 - track.left / track.total))
   const hint = (id) => {
     const w=s.self?.waves
     const r = w?{resolution:w.resolution,range:w.range/1000}:s.brief?.stats?.receiver
@@ -96,6 +96,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     const tracks = m.docked
       ? []
       : m.sensors?.tracks?.flatMap((c, i) => (c?.id ? [{ ...c, channel: i + 1 }] : [])) || []
+    clock.read(tracks, s.saver)
     let changed = tracks.length !== contacts.size
     const added = []
     const tones = new Set()
@@ -111,6 +112,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     for (const name of tones) cue(name)
     contacts.clear()
     for (const t of tracks) contacts.set(t.id, t)
+    s.commandRose?.sample?.()
     s.fireControl?.acquired(added)
     // Only focus a live mission contact from this batch once the server
     // has assigned a channel. Never replace a pilot's existing selection.
@@ -132,6 +134,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   }
   function refresh(reset = false) {
     if (reset) {
+      clock.reset()
       contacts.clear()
       firstBox = null
       s.fireControl?.reset()
@@ -231,11 +234,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         ['通道 ' + track.channel, directed === id && '火控目标', e.name, d, detail,
           attentionText[legal?.pressure], job].filter(Boolean).join(' · '),
       )
-      n.style.setProperty('--sweep', progress(track) + 'turn')
       n.querySelector('i').style.width =
         (pending(track) ? 100 * progress(track) : e.maxHp ? (100 * e.hp) / e.maxHp : 100) + '%'
     }
     order.sync()
+    clock.align()
   }
   function pin(id, toggle = false) {
     const e = entity(id)
@@ -685,6 +688,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     label,
     hint,
     countdown,
+    alignScans: clock.align,
     recall,
     cycle,
     track: (id) => contacts.get(id),

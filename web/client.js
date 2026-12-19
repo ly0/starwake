@@ -17,6 +17,7 @@ import { interference } from './riftbridge.js'
 import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
+import { scanFraction } from './scanclock.js'
 import { combatSubject } from './contactcard.js'
 import { combatLinks } from './crosslight.js'
 import { fieldMenu } from './fieldmenu.js'
@@ -1761,12 +1762,11 @@ function paintContacts(rows, sections, filter, plan, addresses, asc, cards) {
           n.dataset.sensor = track.channel
           n.children[1].dataset.track = track.channel
         }
-        if (targets.acquiring(e.id)) n.style.setProperty('--sweep',
-          (track.waiting || !track.total ? 0 : 1 - track.left / track.total) + 'turn')
+        if (targets.acquiring(e.id)) n.style.setProperty('--scan-end', String(scanFraction(track)))
       } else if (n.dataset.sensor) {
         delete n.dataset.sensor
         delete n.children[1].dataset.track
-        n.style.removeProperty('--sweep')
+        n.style.removeProperty('--scan-end')
       }
       let card = cards.get(e.id)
       if (!card) {
@@ -2970,6 +2970,7 @@ const paintReceivers=receiverStrip(s,select)
 s.pinned = targets.has
 s.acquiring = targets.acquiring
 s.sensorTrack = targets.track
+s.alignScans = targets.alignScans
 const route = autopilot(s, send, toast)
 s.route = route
 s.readBands = packet => authenticated && socket?.readyState === 1 && transmitOrder('fireBands',packet)

@@ -1,0 +1,87 @@
+/* The underlying value is the latest confirmed sample. The animated
+   fraction can only shorten that sweep, never take it past the server. */
+@property --scan-phase {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@property --sweep {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+#locks > [data-acquiring],
+#markers .marker.acquiring,
+:is(#rows,.aux-rows) .row.acquiring {
+  --scan-value: min(var(--scan-phase), var(--scan-end,0));
+  --sweep: calc(var(--scan-value) * 1turn);
+}
+#markers .marker.acquiring {
+  --aperture: calc((1 - var(--scan-value)) * 17px);
+}
+#locks [data-acquiring] .sight-scan {
+  stroke-dashoffset: calc(100 - 100 * var(--scan-value));
+}
+#helm-rose[data-sensor="acquiring"] .cr-sweep {
+  stroke-dashoffset: calc(100 * max(0, var(--scan-end,0) - var(--scan-phase)));
+}
+#mission-contact .cc-meter {
+  --read: min(var(--done),calc(100% * var(--scan-phase)));
+  background: linear-gradient(90deg,#ee9e57,#ffd293 var(--read),#96663d4d var(--read));
+}
+#incident .op-quick .op-scanning span::after {
+  --read: min(var(--op-scan),calc(100% * var(--scan-phase)));
+  background: linear-gradient(90deg,#8edfff var(--read),#5890aa36 var(--read));
+}
+
+/* A single index follows the leading edge on the dial and the selected
+   contact. The hull remains visible underneath the travelling scan. */
+#locks .sight-index { display: none }
+@media (min-width: 900px) {
+  #locks [data-acquiring]:not([data-waiting]) .sight-index {
+    display: block;
+    transform-origin: 50px 50px;
+    transform: rotate(var(--sweep));
+    opacity: min(1, calc(90 * var(--scan-value)));
+    filter: drop-shadow(0 0 1.6px #ff9f43);
+  }
+  body.tracking > #locks [data-acquiring]:not([data-waiting]) .lockThumb::after {
+    display: block;
+    width: 74%;
+    aspect-ratio: 1;
+    background: linear-gradient(to bottom, transparent calc(var(--line) - 25%),
+      #ffcb711c calc(var(--line) - 6%), #ffc66154 calc(var(--line) - 1px),
+      #ffedb9be var(--line), transparent calc(var(--line) + 1px));
+    --line: calc(105% * var(--scan-value));
+    clip-path: circle(49%);
+    mask: linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);
+  }
+}
+body:not(.tactical) #markers .marker.selected.acquiring:not(.bearing) .symbol::after {
+  display: none;
+}
+body:not(.tactical) #markers .marker.selected.acquiring:not(.bearing) .lock::after {
+  background: conic-gradient(currentColor max(0turn,calc(var(--sweep) - 0.055turn)),
+    #fff5da var(--sweep), #ffc9773d 0);
+}
+body:not(.tactical) #markers .marker.selected.acquiring:not(.bearing) .scan-index {
+  position: absolute;
+  display: block;
+  inset: 0;
+  transform: rotate(var(--sweep));
+  opacity: min(1, calc(90 * var(--scan-value)));
+  pointer-events: none;
+}
+#markers .scan-index::after {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 8px;
+  background: #fff9df;
+  margin: 1px auto;
+  box-shadow: 0 0 4px #ffae65;
+}
+#markers .scan-index { display: none }
+@media (prefers-reduced-motion:reduce) {
+  body.tracking > #locks [data-acquiring]:not([data-waiting]) .lockThumb::after { display: none }
+}

@@ -16,7 +16,8 @@ const optics =
     '<circle class="sight-rim" cx="50" cy="50" r="45"/>' +
     '<circle class="sight-ticks" cx="50" cy="50" r="42" pathLength="120" stroke-dasharray=".36 1.64"/>' +
     '<path class="sight-cross" d="M2 50h8m80 0h8M50 2v8m0 80v8M15 15l5 5m60 60 5 5M15 85l5-5m60-60 5-5"/>' +
-    '<circle class="sight-scan" cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)"/>' +
+    '<circle class="sight-scan" cx="50" cy="50" r="45" pathLength="100" stroke-dashoffset="100" transform="rotate(-90 50 50)"/>' +
+    '<path class="sight-index" fill="#fffade" d="M48.7 .8h2.6v10h-2.6z"/>' +
     layers +
     '<path class="sight-threat" d="M11 41l7 9-7 9zM18 43l6 7-6 7z"/>' +
     '<path class="sight-cursor" d="M1 40l5 10-5 10zM99 40l-5 10 5 10zM44 1h12l-6 4z"/>' +
@@ -86,7 +87,7 @@ function dash(rail, percent) {
 
 export function readInstrument(node, track, fraction, groups) {
   const plate = node.querySelector('.sight-dial')
-  dash(plate.querySelector('.sight-scan'), fraction * 100)
+  node.style.setProperty('--scan-end', String(fraction))
   node.toggleAttribute('data-waiting', !!track.waiting)
   const data = track.layers
   plate.querySelectorAll('.sight-layer').forEach((rail, index) => {

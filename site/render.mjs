@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>把锁定目标分成两排</h2><p>把主攻目标拖到手边，长按仍能发令。看两座供电枢纽换位后，F1 和 F2 各在打谁。</p></div>${linkArrow(guide('lockorder-194'),'试试拖动肖像')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>维修舰还要多久才能锁定？</h2><p>对照轮盘、肖像和太空标记上的 4.4 秒。跟着实机画面切换四个目标，完成一次作战结算。</p></div>${linkArrow(guide('scanclock-195'),'跟看一场战斗')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
