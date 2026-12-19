@@ -263,6 +263,7 @@ func (w *World) dissolve(a *alliance, now int64) {
 		g.note(now, g.Home, "联盟因逾期未支付月费解散 · "+a.Name, 0)
 		w.bulletin(g)
 	}
+	w.hub.removeAffiliation(a.ID, now)
 	delete(s.Alliances, a.ID)
 	w.discardDiplomacy(a.ID, now)
 }

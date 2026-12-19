@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	Permits      permissionSet               `json:"permits,omitzero"`
 	Conversions  map[int]portConversion      `json:"conversions,omitempty"`
 	Battles      map[areaID]*operationRecord `json:"battles,omitempty"`
 	Fronts       map[int]*operationFront     `json:"fronts,omitempty"`
@@ -111,6 +112,9 @@ func (l *ledger) validate(known map[string]string) error {
 		return errors.New("invalid world sequence")
 	}
 	if err := l.Network.validate(known); err != nil {
+		return err
+	}
+	if err := l.validatePermissions(known); err != nil {
 		return err
 	}
 	if err := l.Network.validateAlliances(l.Serial); err != nil {
@@ -295,6 +299,7 @@ func copyMap[K comparable, T any](input map[K]*T) map[K]*T {
 
 func (h *clearingHouse) frozen() ledger {
 	l := h.ledger
+	l.Permits.freeze()
 	l.Conversions = maps.Clone(l.Conversions)
 	l.BerthCargo = maps.Clone(l.BerthCargo) // Cargo bundles are immutable after sealing.
 	l.Adrift = copyMap(l.Adrift)

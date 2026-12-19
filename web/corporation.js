@@ -1,5 +1,6 @@
 import { harborLabel } from './berthspec.js'
 import { enroll, staffing, rosterTools, pages } from './establishment.js'
+import {accessAction,accessBoard,accessSubmit} from './access.js'
 import { assembly, assemblyAction, assemblySubmit } from './assembly.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
 import { citadel, sizeName } from './citadel.js'
@@ -107,6 +108,7 @@ function properties(s) {
     const rename = admin(s) && citadel(s, x.id)?.owner
       ? `<button type="button" class="btn small text rename-berth" data-rename-berth="${x.id}" aria-label="改名 · ${esc(x.name)}">${icon('rename', 14)}改名</button>`
       : ''
+    const fee=x.policy==='profile'?'按服务分别计费':'服务费率 ' + x.fee + '%'
     const energy = left > 0
       ? '<span title="按当前服务耗量估算，供能至 ' + day(x.powerUntil) + ' ' + clock(x.powerUntil) + '"' +
         (left <= 24 ? ' class="gold"' : '') + '>燃料约 ' + (left < 48 ? left + ' 小时' : Math.floor(left/24) + ' 天') + '</span>'
@@ -116,8 +118,8 @@ function properties(s) {
       <div><strong>${esc(x.name)}</strong>${rename}<small>${x.size || x.xl ? sizeName(x.size) + ' · ' : ''}${esc(x.model)}</small></div>
       <div>${locationOf(x)}<small>${local ? '本星系' : x.realm < 4096 ? '异地' : '未知空间'}</small></div>
       <div><span class="${x.phase === '正常运行' ? 'gain' : 'gold'}">${esc(x.phase)}</span>
-        <small>${energy || '服务费率 ' + x.fee + '%'}</small></div>
-      <div>${x.allowed ? esc(status[x.policy] || x.policy) : '未获准'}<small>${energy ? '服务费率 ' + x.fee + '%' : admin(s) ? '可管理' : '成员'}</small></div>
+        <small>${energy || fee}</small></div>
+      <div>${x.allowed ? esc(x.policy==='profile'?(x.caption||'军团配置'):status[x.policy]||x.policy) : '未获准'}<small>${energy ? fee : admin(s) ? '可管理' : '成员'}</small></div>
       ${postDetails(x, '查看设施', local ? 'small primary' : 'small')}
     </section>`
   }).join('')
@@ -318,11 +320,13 @@ function zone(s) {
   )
 }
 export function corporation(s, v) {
+  if (v.tab === 'access') return accessBoard(s,v)
   if (v.tab === 'alliance') return assembly(s,v,crest)
   return { home, premises: properties, browse, frontier: zone, roles: manage }[v.tab](s, v)
 }
 
 export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
+  if (op.startsWith('gate')) return accessAction(op,d,{s,v,update,confirm,commit,toast})
   if (op.startsWith('pact')) return assemblyAction(op,d,{s,v,update,confirm,commit,toast})
   if (op==='rollPage') return update({query:v.query||'',rollPage:+d.index})
   if (op==='allRanks') return update({query:'',rolerank:0,presence:0,rollPage:0})
@@ -380,6 +384,7 @@ export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
   }
 }
 export function guildSubmit(form, { s, v, commit, confirm, update, toast, submitted }) {
+  if (form?.startsWith('gate')) return accessSubmit(form,{s,v,commit,confirm,update,toast,submitted})
   if (form?.startsWith('pact')) return assemblySubmit(form,{s,v,commit,confirm,update,toast,submitted})
   if (form==='roll') {
     const data = new FormData($('#content form[data-form=roll]'))

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从军团到联盟</h2><p>看清入盟生效时间、执行席票数和金库账期。</p></div>${linkArrow(guide('assembly-210'),'查阅联盟治理')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>给外部船队开放港口</h2><p>为盟友开放停靠和交易，生产线仍由本团使用。按驾驶员预览每一项权限。</p></div>${linkArrow(guide('harborpass-211'),'核对授权与费率')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

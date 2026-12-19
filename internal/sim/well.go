@@ -161,7 +161,7 @@ type wellWindow struct {
 
 func (x *stead) wellInfo(t *workTx, manager bool) *wellWindow {
 	o := &wellWindow{Limit: x.model().n("wellCap") * 1000}
-	if !x.allows(t.h, t.p.ID) || !x.built(t.now) || x.Reinforced > t.now {
+	if !x.permitted(t.h, t.p.ID, "lunar") && !manager || !x.built(t.now) || x.Reinforced > t.now {
 		return o
 	}
 	if x.Pump == nil {

@@ -427,7 +427,7 @@ func (t *workTx) holdPlan() string {
 			from = "本站仓库"
 		case "vault":
 			site := t.h.yard(p.Citadel, t.now)
-			if !t.atCitadel(site) || !site.built(t.now) || !site.allows(t.h, p.ID) {
+			if !t.atCitadel(site) || !site.built(t.now) || !site.permitted(t.h, p.ID, "store") {
 				return "当前没有使用泊位私仓的权限"
 			}
 			x = site.clone()

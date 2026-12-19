@@ -382,7 +382,7 @@ func (z *sector) contact(p *pilot, c Command, now int64) {
 }
 
 func (z *sector) networkCommand(p *pilot, c Command, now int64) bool {
-	if c.Op != "contact" && c.Op != "guild" && c.Op != "claimZone" && c.Op != "alliance" {
+	if c.Op != "contact" && c.Op != "guild" && c.Op != "claimZone" && c.Op != "alliance" && c.Op != "access" {
 		return false
 	}
 	h := &z.world.hub
@@ -390,6 +390,8 @@ func (z *sector) networkCommand(p *pilot, c Command, now int64) bool {
 	defer h.Unlock()
 	z.world.settleAlliances(now)
 	switch c.Op {
+	case "access":
+		p.notice(z.world.editPermissions(p, c, now))
 	case "alliance":
 		z.assembly(p, c, now)
 	case "contact":
@@ -490,8 +492,9 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 	data, _ := json.Marshal(map[string]any{
 		"type": "social", "rev": p.updates.Load(), "time": now, "guild": visible, "book": b, "lookup": lookup, "directory": list[start:end],
 		"roll": roll, "count": len(list), "offset": start, "origin": c.Origin,
-		"treaty": diplomacy,
-		"people": people, "sites": sites[:min(64, len(sites))], "query": c.Note,
+		"treaty":  diplomacy,
+		"permits": h.permissionsView(p, g, c),
+		"people":  people, "sites": sites[:min(64, len(sites))], "query": c.Note,
 		"premises": h.corporateAssets(g, p.ID, now),
 	})
 	return data

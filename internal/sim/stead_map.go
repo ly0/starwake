@@ -143,6 +143,8 @@ func (h *clearingHouse) dismissPost(x *stead) {
 }
 
 type yardCard struct {
+	Profile     int64   `json:"profile,omitempty"`
+	Caption     string  `json:"caption,omitempty"`
 	Moon        int     `json:"moon,omitempty"`
 	Attached    bool    `json:"attached,omitempty"`
 	Indoor      bool    `json:"indoor,omitempty"`
@@ -176,49 +178,60 @@ type yardCard struct {
 	MobileRef   string  `json:"ref"`
 }
 type yardDetails struct {
-	Records     []conversionRow `json:"archives,omitempty"`
-	Check       *siteSurvey     `json:"survey,omitempty"`
-	Well        *wellWindow     `json:"well,omitempty"`
-	Moon        *lunarTable     `json:"moon,omitempty"`
-	Lease       *denChart       `json:"lease,omitempty"`
-	Job         *postProgress   `json:"progress,omitempty"`
-	Field       fieldStrength   `json:"waves"`
-	Key         fieldAccess     `json:"relayKey"`
-	Beacons     beaconDesk      `json:"beacons"`
-	Claims      []safetyLot     `json:"claims,omitempty"`
-	List        []yardCard      `json:"list"`
-	Current     *yardCard       `json:"current,omitempty"`
-	Settings    *stead          `json:"settings,omitempty"`
-	Private     stockpile       `json:"private,omitempty"`
-	Locker      stockpile       `json:"locker,omitempty"`
-	Jobs        []factoryJob    `json:"jobs,omitempty"`
-	Load        *facilityLoad   `json:"stats,omitempty"`
-	Storage     int             `json:"storage"`
-	Barge       stockpile       `json:"barge"`
-	Member      string          `json:"member"`
-	Level       int             `json:"level"`
-	Earliest    int64           `json:"earliest"`
-	Moons       []int           `json:"moons"`
-	Worlds      [][3]int        `json:"worlds"`
-	Broken      bool            `json:"broken"`
-	Supply      []worldFlux     `json:"supply,omitempty"`
-	Disorder    int             `json:"disorder,omitempty"`
-	Overview    *hubBudget      `json:"budget,omitempty"`
-	Customs     stockpile       `json:"customs"`
-	Sovereign   bool            `json:"sovereign"`
-	Chair       string          `json:"chair,omitempty"`
-	Here        int             `json:"here"`
-	System      int             `json:"system"`
-	Available   []string        `json:"available,omitempty"`
-	Flux        *worldFlux      `json:"flux,omitempty"`
-	Rate        int             `json:"rate,omitempty"`
-	Destination string          `json:"destination,omitempty"`
-	Tech        *assemblyPlan   `json:"plan,omitempty"`
+	Profiles    []permissionCard          `json:"profiles,omitempty"`
+	Decisions   map[string]permitDecision `json:"decisions,omitempty"`
+	Permissions []permitService           `json:"permissions,omitempty"`
+	Records     []conversionRow           `json:"archives,omitempty"`
+	Check       *siteSurvey               `json:"survey,omitempty"`
+	Well        *wellWindow               `json:"well,omitempty"`
+	Moon        *lunarTable               `json:"moon,omitempty"`
+	Lease       *denChart                 `json:"lease,omitempty"`
+	Job         *postProgress             `json:"progress,omitempty"`
+	Field       fieldStrength             `json:"waves"`
+	Key         fieldAccess               `json:"relayKey"`
+	Beacons     beaconDesk                `json:"beacons"`
+	Claims      []safetyLot               `json:"claims,omitempty"`
+	List        []yardCard                `json:"list"`
+	Current     *yardCard                 `json:"current,omitempty"`
+	Settings    *stead                    `json:"settings,omitempty"`
+	Private     stockpile                 `json:"private,omitempty"`
+	Locker      stockpile                 `json:"locker,omitempty"`
+	Jobs        []factoryJob              `json:"jobs,omitempty"`
+	Load        *facilityLoad             `json:"stats,omitempty"`
+	Storage     int                       `json:"storage"`
+	Barge       stockpile                 `json:"barge"`
+	Member      string                    `json:"member"`
+	Level       int                       `json:"level"`
+	Earliest    int64                     `json:"earliest"`
+	Moons       []int                     `json:"moons"`
+	Worlds      [][3]int                  `json:"worlds"`
+	Broken      bool                      `json:"broken"`
+	Supply      []worldFlux               `json:"supply,omitempty"`
+	Disorder    int                       `json:"disorder,omitempty"`
+	Overview    *hubBudget                `json:"budget,omitempty"`
+	Customs     stockpile                 `json:"customs"`
+	Sovereign   bool                      `json:"sovereign"`
+	Chair       string                    `json:"chair,omitempty"`
+	Here        int                       `json:"here"`
+	System      int                       `json:"system"`
+	Available   []string                  `json:"available,omitempty"`
+	Flux        *worldFlux                `json:"flux,omitempty"`
+	Rate        int                       `json:"rate,omitempty"`
+	Destination string                    `json:"destination,omitempty"`
+	Tech        *assemblyPlan             `json:"plan,omitempty"`
 }
 
 func (x *stead) public(h *clearingHouse, p *pilot, now int64) yardCard {
 	z := p.grid
 	c := yardCard{Indoor: x.Indoor, ID: x.ID, Item: x.Item, Title: x.Title, Owner: x.Owner, Banner: h.names[x.Owner], Realm: x.Realm, Name: realmName(x.Realm), Way: x.Way, Planet: x.Planet, Mobile: x.mobile(), Here: x.Realm == z.realm() && x.Way == z.info.Orbit, Gap: x.distance(z, p), Allowed: x.allows(h, p.ID), Admin: x.management(h, p.ID), Policy: x.Policy, Fee: x.Fee, Phase: x.phase(now), Ready: x.built(now), Warm: x.warm(), Weld: x.Finish, Online: x.Ready, Left: max(x.Retirement, x.MaxAge), Frozen: x.Reinforced, Layers: x.hullLayers(), Wounds: x.Wounds, MobileRef: postID(x.ID)}
+	if x.Profile != 0 {
+		c.Policy = "profile"
+		if c.Admin {
+			c.Profile = x.Profile
+			c.Caption = h.Permits.Profiles[x.Profile].Name
+		}
+		c.Fee = 0
+	}
 	c.Moon = x.satellite()
 	c.Attached = x.managedDen()
 	if x.Indoor {
@@ -244,6 +257,9 @@ func (t *workTx) listYards() {
 	if g := h.Network.member(p.ID); g != nil {
 		v.Member = g.Name
 		v.Level = g.Members[p.ID]
+		if v.Level >= 2 {
+			v.Profiles = h.corporateProfiles(g)
+		}
 		v.Earliest = g.Founded + anchorWeek
 		if f := h.Network.Frontier[v.System]; f != nil && f.Owner == g.ID {
 			v.Sovereign = true
@@ -275,6 +291,17 @@ func (t *workTx) listYards() {
 			continue
 		}
 		v.Current = &card
+		if x.Profile != 0 {
+			v.Decisions = map[string]permitDecision{}
+			v.Permissions = permitServices
+			for _, s := range permitServices {
+				decision := x.access(h, p.ID, s.Key)
+				if !owned {
+					decision.List = 0
+				}
+				v.Decisions[s.Key] = decision
+			}
+		}
 		if x.well() {
 			v.Well = x.wellInfo(t, owned)
 		}
@@ -311,7 +338,7 @@ func (t *workTx) listYards() {
 		copy.Den = outpost{}
 		copy.Lunar = nil
 		copy.Pump = nil
-		if !x.allows(h, p.ID) {
+		if !x.permitted(h, p.ID, "exchange") {
 			copy.Stalls = slices.DeleteFunc(slices.Clone(copy.Stalls), func(o floorOrder) bool { return o.Pilot != p.ID })
 		}
 		copy.Vault = nil
@@ -327,6 +354,11 @@ func (t *workTx) listYards() {
 			}
 		}
 		if !owned {
+			if x.Profile != 0 {
+				copy.Fee = 0
+				copy.Profile = 0
+				copy.Policy = "profile"
+			}
 			copy.Guests = nil
 			copy.Fuel = 0
 			copy.Parts = slices.DeleteFunc(slices.Clone(copy.Parts), func(m hardpoint) bool { return !m.On || product(m.Item).Branch != "service" })

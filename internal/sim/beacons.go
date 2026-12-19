@@ -129,7 +129,7 @@ func (t *workTx) mayLocate(x *stead) bool {
 	case "flare":
 		return x.built(t.now) && slices.Contains(t.party, x.Owner) && slices.Contains(t.party, t.p.ID) && !t.h.Network.muted(t.p.ID, x.Owner) && !t.h.Network.muted(x.Owner, t.p.ID)
 	case "beacon":
-		return x.allows(t.h, t.p.ID) && t.h.yard(x.ID, t.now).service("beacon", t.now)
+		return x.permitted(t.h, t.p.ID, "beacon") && t.h.yard(x.ID, t.now).service("beacon", t.now)
 	}
 	return false
 }

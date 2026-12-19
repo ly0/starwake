@@ -8,6 +8,8 @@ import (
 // Only sent to members of the owning corporation, separate from the public
 // directory and from the pilot's personal vault and market orders.
 type corporateSite struct {
+	Profile    int64   `json:"profile,omitempty"`
+	Caption    string  `json:"caption,omitempty"`
 	Art        int     `json:"art"`
 	ID         int64   `json:"id"`
 	Item       int     `json:"item"`
@@ -40,6 +42,14 @@ func (h *clearingHouse) corporateAssets(g *charter, id string, now int64) []corp
 			Realm: x.Realm, System: realmName(x.Realm), Security: territorySecurity(x.Realm),
 			Phase: x.phase(now), Policy: x.Policy, Allowed: x.allows(h, id),
 			Fee: x.Fee, XL: x.xlCitadel(), Size: x.citadelSize(),
+		}
+		if x.Profile != 0 {
+			view.Policy = "profile"
+			view.Fee = 0
+			if g.Members[id] >= 2 {
+				view.Caption = h.Permits.Profiles[x.Profile].Name
+				view.Profile = x.Profile
+			}
 		}
 		if g.Members[id] >= 2 && x.PaidTo > now {
 			if rate := x.rate(); rate > 0 {

@@ -80,7 +80,7 @@ export function automatedWell(s, v, b, y, d, source, stock, shop) {
       empty('旧版外置服务', 'equipment', '请先在总览收回旧批次，再去装配页拆下全部附属模块。') +
       pads(tab('postTab', '总览', { k: 'home' }), tab('postTab', '装配', { k: 'rack' }))
     )
-  const reason = !d.allowed
+  const reason = !(d.admin||(y.decisions?.lunar?.granted??d.allowed))
     ? '未获授权'
     : !d.ready
       ? '锚定中 · ' + when(s, d.anchor)

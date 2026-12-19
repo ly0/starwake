@@ -154,7 +154,7 @@ const screens = {
     '军团',
     'guild',
     social,
-    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', roles: '组织管理', alliance: '联盟' },
+    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', roles: '组织管理', alliance: '联盟', access: '港务权限' },
   ],
   fleet: [
     '舰队',
@@ -389,8 +389,8 @@ export function panels(s, api) {
             : {}),
       })
     if (socialPages.includes(v.page)) {
-      const origin = v.page === 'guild' ? ({ roles: 1, browse: 2, alliance: 3 }[v.tab] || 0) : 0
-      s.socialParams = origin ? {
+      const origin = v.page === 'guild' ? ({ roles: 1, browse: 2, alliance: 3, access: 4 }[v.tab] || 0) : 0
+      s.socialParams = origin===4 ? {origin,slot:v.gateSlot||0,ref:v.gateRef||0,value:v.rollPage||0,target:v.gatePilot||''} : origin ? {
         origin, value: v.rollPage || 0, slot: origin === 3 ? v.council || 0 : v.rolerank || 0,
         item: v.presence || 0,
       } : {}
@@ -516,6 +516,7 @@ export function panels(s, api) {
       packet.op === 'contact' ||
       packet.op === 'guild' ||
       packet.op === 'alliance' ||
+      packet.op === 'access' ||
       packet.op === 'haul' ||
       packet.op === 'outpost' ||
       packet.op === 'claimZone'

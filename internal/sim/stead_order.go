@@ -111,9 +111,23 @@ func (t *workTx) yardPlan() string {
 	direct := x.inRange(z, p, 5) || t.atCitadel(x)
 	local := t.local >= 0 && p.sector == x.Realm && !x.mobile()
 	manager := x.management(h, p.ID)
-	allowed := x.allows(h, p.ID)
-	if !manager && !allowed && r.Action != "yardTake" && r.Action != "yardCancel" && r.Action != "yardDeliver" {
-		return "没有此设施的访问权限"
+	// A revoked tenant can still retrieve personal goods, cancel a listing
+	// and collect paid work. Management remains independent from service use.
+	required := ""
+	switch r.Action {
+	case "yardKeep":
+		if !(manager && r.Mode == "shared") {
+			required = "store"
+		}
+	case "yardList", "yardDeal":
+		required = "exchange"
+	case "yardRefit":
+		required = "refit"
+	case "yardSalt":
+		required = "lunar"
+	}
+	if required != "" && !x.permitted(h, p.ID, required) {
+		return "没有此设施的访问权限 · " + serviceSpec(required).Label
 	}
 	if !manager && !slices.Contains([]string{"yardTake", "yardKeep", "yardBuild", "yardDeliver", "yardList", "yardDeal", "yardCancel", "yardRefit", "yardSalt"}, r.Action) {
 		return "需要所有者或军团管理权限"
@@ -173,6 +187,9 @@ func (t *workTx) yardPlan() string {
 			}
 		}
 	case "yardPermit":
+		if x.Profile != 0 {
+			return "当前使用军团配置，请先在军团访问管理中解除关联"
+		}
 		if !slices.Contains([]string{"public", "private", "corp"}, r.Mode) || r.Price > 100 || r.Slot < 0 || r.Slot > 23 {
 			return "请检查访问策略、税率与防护时区"
 		}
@@ -181,7 +198,16 @@ func (t *workTx) yardPlan() string {
 		x.Timer = r.Slot
 		x.addRecord(now, p.ID, r.Action, 0, 0, r.Mode)
 		q.Label = "保存访问策略"
+	case "yardClock":
+		if x.Profile == 0 || r.Slot < 0 || r.Slot > 23 {
+			return "请核对军团配置和防护时区"
+		}
+		x.Timer = r.Slot
+		q.Label = fmt.Sprintf("设定防护时区 · %02d 时 UTC", x.Timer)
 	case "yardGuest":
+		if x.Profile != 0 {
+			return "当前使用军团配置，请编辑访问名单"
+		}
 		id := r.Aim
 		if h.names[id] == "" || x.management(h, id) || r.Slot < -1 || r.Slot > 1 {
 			return "请选择已登记驾驶员和访问等级"
@@ -473,6 +499,9 @@ func (t *workTx) anchorPlan() string {
 		name = v.Name
 	}
 	x := &stead{Title: name, Owner: p.ID, Realm: z.realm(), Item: v.ID, Planet: r.Planet, Policy: r.Mode, Fee: r.Price, Born: now, Timer: r.Slot}
+	if (x.mobile() || v.Placement != nil && v.Placement.Station) && r.Profile != 0 {
+		return "个人部署物不能使用军团配置"
+	}
 	if v.Placement != nil && v.Placement.Station {
 		return t.placeCabinet(x)
 	}
@@ -491,6 +520,13 @@ func (t *workTx) anchorPlan() string {
 			return fmt.Sprintf("军团成立满 7 天后方可部署，还需 %d 小时", (g.Founded+anchorWeek-now+3599)/3600)
 		}
 		x.Corporation = g.ID
+		if r.Profile != 0 {
+			profile := h.Permits.Profiles[r.Profile]
+			if profile == nil || profile.Corporation != g.ID || profile.Revision != r.ProfileRevision {
+				return "选中的军团配置已过期或不属于本团"
+			}
+			x.Profile = profile.ID
+		}
 		delay = h.anchorSeconds(x)
 		if why := t.placePermanent(x, r.Moon); why != "" {
 			return why
@@ -527,8 +563,15 @@ func (t *workTx) anchorPlan() string {
 	} else if !conversion {
 		q.Warning = fmt.Sprintf("资产登记到军团名下（%d），委托同星系驳运时包含运输费", x.Corporation)
 	}
+	if x.Profile != 0 {
+		q.Warning += "。使用军团配置 · " + h.Permits.Profiles[x.Profile].Name
+	}
 	t.apply = func(_ *holding) {
 		x.ID = h.next()
+		if x.Profile != 0 {
+			h.Permits.Profiles[x.Profile].record(now, p.ID, "部署 · "+x.Title)
+			z.world.bulletin(h.Network.Charters[x.Corporation])
+		}
 		if conversion {
 			t.recordConversion(x)
 		}

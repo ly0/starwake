@@ -52,6 +52,17 @@ import { outerDigits, seaName } from './reach.js'
 import { exitPath } from './signalroom.js'
 import { fitted, unpack } from './fitdata.js'
 import { stationName } from './galaxy.js'
+const entitled=(y,d,key)=>y.decisions?.[key]?.granted ?? d.allowed
+const serviceFee=(y,d,key)=>entitled(y,d,key)?((y.decisions?.[key]?.basis??d.fee*100)/100)+'%':'未获授权'
+const profileDesk=(d,slot=5)=>go('guild',slot===5?'管理军团配置':'核对授权名单',{tab:'access',gateSlot:slot,gateRef:d?.profile||0},'small')
+function permissions(y,d){
+  if (!y.decisions) return ''
+  const rows=(y.permissions||[]).filter(row=>y.decisions[row.key].granted)
+  return title('我的服务许可',rows.length+' 项') +
+    (rows.map(row=>pair(row.label,row.tax?serviceFee(y,d,row.key):'准许','ct-good')).join('')||note('未获此建筑的服务许可。','caution'))+
+    note('授权范围与设备状态分开显示。已获准的服务仍需要对应的设备在线。')+
+    (d.admin?pads(profileDesk(d,6)):'')
+}
 const policies = { public: '公开使用', corp: '本军团', private: '仅限授权' }
 const bays = ['', '低槽', '中槽', '高槽', '服务槽', '改装件', '核心']
 const phases = ['护盾', '装甲', '结构']
@@ -110,8 +121,8 @@ const byDefault = (s, v, y) =>
 const selectedType = (s, v) => (item(s, v.product) ? v.product : 5006)
 const forecast = (m) => (m.burn ? rowItems(m.burn) : [])
 const disabled = (b, y, d) =>
-  d && !d.allowed
-    ? '没有访问权限'
+  d && !entitled(y,d,'store')
+    ? '没有仓储权限'
     : d?.indoor
       ? d.here && b.docked
         ? ''
@@ -337,6 +348,13 @@ function deploy(s, v, b, y) {
         ? '本地空间站驳船'
         : '舰船货舱或远岫建筑货架'
   const r = { moon: orbit, planet: mob ? 0 : c.i, ...perm.r, aim: field(v, 'naming', '').trim() }
+  const pick=mob?0:+field(v,'deployProfile',0)
+  const linked=pick&&y.profiles?.find(row=>row.id===pick)
+  if(pick){
+    r.profile=pick
+    r.profileRevision=linked?.revision||0
+  }
+  const profileControl=!mob&&rank?form('港务配置',option(v,'deployProfile',[[0,'独立策略'],...(y.profiles||[]).map(f=>[f.id,f.name])],0,'港务配置'))+pads(profileDesk(null,4)):''
   return `<div class="ct-dual">
  <div>
  <div class="ct-card">
@@ -356,7 +374,8 @@ function deploy(s, v, b, y) {
  ${mob ? '' : c.html}
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
- ${mob ? '' : perm.html}
+ ${profileControl}
+ ${mob?'':linked?note('使用军团配置「'+esc(linked.name)+'」，解除后恢复独立策略。')+form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')):perm.html}
  ${conversionForm(a,permit,r)}
  ${a.id>=5335&&a.id<=5339?title('成品部署','消耗库存 1 件'):''}
  ${pair('运输方式', at)}
@@ -382,7 +401,7 @@ function floorList(s, v, b, y, d) {
  ${title('设施目录', list.length + ' 处')}
  ${input(v, 'ys', '', '搜索建筑、星系或业主', 'maxlength="32"')}
  <div class="ct-ports" data-key="yards">
- ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.admin ? '管理' : x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
+ ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.admin ? '管理' : x.policy==='profile'? x.allowed?'可停靠':'分项授权': x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
  </div>
  </div>`
 }
@@ -418,8 +437,8 @@ function bodyCard(s, v, b, y, d) {
  ${title('设施状态', '编号 ' + d.id)}
  ${badge(s, a, true)}
  <div class="ct-facts">
- ${pair(d.corp ? '所属军团' : '所属', esc((d.tag ? '[' + d.tag + '] ' : '') + (d.banner || d.owner)))}${pair('访问策略', d.attached ? '仅管理者' : policies[d.policy])}
- ${d.indoor ? pair('柜内物资', rowsOf(y.locker).length + ' 种') : pair('服务费率', d.fee + '%')}${pair('登记时间', stamp(x.born))}
+ ${pair(d.corp ? '所属军团' : '所属', esc((d.tag ? '[' + d.tag + '] ' : '') + (d.banner || d.owner)))}${pair('访问策略', d.attached ? '仅管理者' : d.policy==='profile'?esc(d.caption||'军团配置'):policies[d.policy])}
+ ${d.indoor ? pair('柜内物资', rowsOf(y.locker).length + ' 种') : pair('服务费率', y.decisions?'按服务计费':d.fee + '%')}${pair('登记时间', stamp(x.born))}
  ${d.corp ? pair('服务收入', '军团金库') : ''}
  ${pair('运行阶段', esc(d.phase), live ? 'ct-good' : 'ct-gold')}${pair('坐标', d.indoor ? esc(stationName(d.realm, d.way)) : esc(d.name) + (d.mobile && !d.attached ? '' : ' ' + outerDigits[d.planet] + (d.moon ? '-' + d.moon : '')))}
  ${whenText}${count ? pair(x.decay ? '自动失效' : '解除锚定', when(s, count), 'ct-gold') : ''}
@@ -437,6 +456,7 @@ function bodyCard(s, v, b, y, d) {
  ${d.admin && d.wounds.some((n) => n) ? pads(work('检修', 'yardRepair', d, {}, 0, 'small', (d.attached || y.well) && d.freeze > s.now() ? '强化期间不能检修' : accessAt(b, y, d))) : ''}
  </div>
  <div class="ct-card">
+ ${permissions(y,d)}
  ${title('可用服务', live ? '在线' : esc(d.phase))}
  ${a.placement ? note(esc(a.placement.station && !d.indoor ? '旧外置存证柜回收后只可在空间站内组装。' : a.placement.text)) : ''}
 ${a.role === 'leap' ? pads(work('启动转接', 'yardLeap', d, {}, a.id, 'primary', s.self.slingMS ? '正在预热' : !live ? '尚未就绪' : !canVisit(s, b, d, 5) ? '请接近至 5 km' : '')) : ''}
@@ -469,7 +489,7 @@ function bridge(s, v, b, y, d) {
            'bridge',
            { ref: d.id },
            'primary',
-           canVisit(s, b, d, 2.5) && d.allowed ? '' : '请靠近已授权跃桥至 2,500 m',
+           canVisit(s, b, d, 2.5) && entitled(y,d,'passage') ? '' : '请靠近已授权跃桥至 2,500 m',
            '通行将消耗本侧的储备燃料，按舰船实际质量结算。',
          ),
          d.admin ? work('断开连接', 'yardUnpair', d) : '',
@@ -533,7 +553,7 @@ function civic(s, v, b, y, d) {
   const old = a.role === 'customs' && !x.connected
   return `<div class="ct-card">
  ${title(old ? '海关改造' : '行星海关', esc(d.name) + ' ' + outerDigits[d.planet])}
- ${old ? (d.admin ? materials(s, v, b, y, y.customs) + pads(work('建成海关', 'yardComplete', d, {}, 0, 'primary', need || (d.anchor > s.now() && '等待锚定'))) : note('等待所有者完成改造')) : pair('行星服务税率', d.fee + '%')}
+ ${old ? (d.admin ? materials(s, v, b, y, y.customs) + pads(work('建成海关', 'yardComplete', d, {}, 0, 'primary', need || (d.anchor > s.now() && '等待锚定'))) : note('等待所有者完成改造')) : pair('行星服务税率', serviceFee(y,d,'customs'))}
  ${f ? orbital(s, v, { supply: [f] }, 1) : ''}
  ${y.disorder ? pair('栖舱动荡 · 人力损失', '−' + y.disorder + '%', 'ct-gold') : ''}
  ${
@@ -778,7 +798,7 @@ function refit(s, v, b, y, d) {
  }
  ${form('指定装配码', input(v, 'designCode', '', 'SW2-…', 'maxlength="48"'))}
  ${note('在补给坞 2,500 m 内更换配置，使用随船设备。请先关闭在用设备并召回无人机。')}
- ${d.allowed ? pads(jump('survey', '装配勘探仪器', { signalPane: 'gear' }), jump('wing', '整备无人机')) : ''}
+ ${entitled(y,d,'refit') ? pads(jump('survey', '装配勘探仪器', { signalPane: 'gear' }), jump('wing', '整备无人机')) : ''}
 ${pads(work('应用装配', 'yardRefit', d, { aim }, 0, 'primary', why), go('ship', '舰船装配', { tab: 'outfit' }))}
  </div>`
 }
@@ -835,7 +855,7 @@ function custody(s, v, b, y, d) {
  ${title('保管与提取', d.indoor ? '站内交接' : stationStock(b) ? '站内驳运' : b.docked ? '城塞内交接' : '现场交接')}
  ${a ? badge(s, a, true) : ''}
  <div class="ct-stats">${stat('设施保管', num(stored))}${stat(stationStock(b) ? '空间站' : '货舱', num(numIn))}${stat('本批体积', cubic((a?.volume || 0) * req.count))}</div>
- ${pads(form('交割数量', qty(v, 'storeLots')), work('存入', 'yardKeep', d, req, current, 'primary', access || disabled(b, y, d) || (!d.warm ? '未供能' : numIn < req.count ? '可用数不足' : '')), work('取出', 'yardTake', d, req, current, '', why || (canTake < req.count ? (frozen ? '锁定物资需先解锁' : '可用数不足') : '')))}
+ ${pads(form('交割数量', qty(v, 'storeLots')), work('存入', 'yardKeep', d, req, current, 'primary', access || (d.admin&&shared?accessAt(b,y,d):disabled(b, y, d)) || (!d.warm ? '未供能' : numIn < req.count ? '可用数不足' : '')), work('取出', 'yardTake', d, req, current, '', why || (canTake < req.count ? (frozen ? '锁定物资需先解锁' : '可用数不足') : '')))}
  ${sealing ? sealPanel(s, v, b, y, d, { why, current, frozen, canTake, req }) : ''}
  ${note(why || (sealing ? '有权限的驾驶员可以取走未锁定的物资。只有柜主可以变更锁定数量。' : !quota ? '此设施没有可用储物空间' : shared ? '管理员共用库存。主权中枢的试剂会从这里消耗。' : '挂牌占用个人仓库容量，成交时释放。拥有者关闭访问权限后仍可取回存货。'))}
  ${pads(jump('cargo', '物资库存', { product: current }), !shared && offer(y, 'exchange') ? tab('postTab', '挂牌出售', { k: 'deals', product: current }) : '', a ? learn(a.id, '区域市场') : '')}
@@ -854,7 +874,7 @@ function deals(s, v, b, y, d) {
   const n = number(v, 'sellLots', 1, 1, 10000),
     price = number(v, 'askPrice', a?.price || 1)
   const why = accessAt(b, y, d)
-  const closed = why || (!d.allowed ? '无访问权' : !offer(y, 'exchange') ? '交易所未上线' : '')
+  const closed = why || (!entitled(y,d,'exchange') ? '无访问权' : !offer(y, 'exchange') ? '交易所未上线' : '')
   const days = number(v, 'span', 7)
   const results = sales
     .filter((x) => [x.item, titleOf(s, x.item), x.name].join(' ').toLowerCase().includes(term))
@@ -869,7 +889,7 @@ function deals(s, v, b, y, d) {
        const owns = x.pilot === s.id
        const count = owns ? x.count : number(v, 'buy' + x.ref, 1, 1, x.count)
        return `<div class="ct-offer" data-key="sale-${x.ref}">
-  ${line(s, item(s, x.item), '<b>' + credit(x.price) + '</b>', esc(x.name) + '　·　剩余 ' + num(x.count) + ' 件')}
+  ${line(s, item(s, x.item), '<b>' + credit(x.price) + '</b>', esc(x.name) + '　·　剩余 ' + num(x.count) + ' 件' + (owns&&x.postedFee?'　·　签约费率 '+(x.postedFee-1)/100+'%':''))}
   ${pads(note(when(s, x.until, '等待清算')), owns ? '' : qty(v, 'buy' + x.ref, 1, x.count), work(owns ? '撤销挂牌' : '购买 · ' + credit(x.price * count), owns ? 'yardCancel' : 'yardDeal', d, { node: x.ref, count, price: x.price }, x.item, owns ? 'small' : 'small primary', owns ? why : closed))}
   </div>`
      })
@@ -878,7 +898,7 @@ function deals(s, v, b, y, d) {
  </div>
  <div>
  <div class="ct-card">
- ${title('挂牌出售', '成交费率 ' + d.fee + '%')}
+ ${title('挂牌出售', '成交费率 ' + serviceFee(y,d,'exchange'))}
  ${
    a
      ? `${form(
@@ -936,7 +956,7 @@ function workshop(s, v, b, y, d) {
  ${pair('安装费用', credit(m.fee))}${pair('产出体积', cubic(m.units * a.volume))}
  </div>`}
  ${note(esc(m.why || guard), 'caution')}
- ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count: n, ...(fromStation?{mode:'barge'}:{}) }, a.id, 'primary', guard || m.why || (!d.allowed ? '缺少访问权限' : '')))}`
+ ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count: n, ...(fromStation?{mode:'barge'}:{}) }, a.id, 'primary', guard || m.why || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
      : note(b.item === k && b.request.count === n ? '该商品无法通过本设施制造。' : '正在计算材料需求…')
  }
  </div>
@@ -995,9 +1015,13 @@ function policy(s, v, b, y, d) {
  <div>
  ${titleEditor(s, v, d)}
  <div class="ct-card">
- ${title(sealed ? '访问权限' : '访问与费用', d.attached ? '仅管理者' : policies[d.policy])}
+ ${d.profile?title('军团配置',esc(d.caption))+
+   note('每项服务的访问名单和费率由军团统一维护。切换配置不改变防护时区。')+
+   pads(profileDesk(d),profileDesk(d,6))+
+   pads(form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')),work('更改防护时区','yardClock',d,{slot:perm.r.slot},0,'primary')):
+   (d.corp?pads(profileDesk(d)):'')+` ${title(sealed ? '访问权限' : '访问与费用', d.attached ? '仅管理者' : policies[d.policy])}
  ${sealed ? form('访问策略', option(v, 'policy', policies, perm.r.mode, '访问策略')) + note('驾驶员名单优先于访问策略。开放访问后，对方可以取走全部未锁定库存。', 'caution') : perm.html + pair('防护时段', String(x.timer).padStart(2, '0') + ':00 UTC')}
- ${pads(work('保存访问策略', 'yardPermit', d, perm.r, 0, 'primary'))}
+ ${pads(work('保存访问策略', 'yardPermit', d, perm.r, 0, 'primary'))}`}
  </div>
  <div class="ct-card">
  ${title(d.indoor ? '重新包装' : '设施回收', esc(d.phase))}
@@ -1007,7 +1031,7 @@ function policy(s, v, b, y, d) {
  ${item(s, d.item).placement?.spent ? '' : pads(d.mobile || (x.retire && x.retire <= s.now()) ? work(d.indoor ? '重新包装' : '回收设施', 'yardScoop', d, {}, d.item, '', d.indoor ? at || (repackAt > s.now() ? '最近一条记录不足 21 天' : rowsOf(y.locker).length ? '请先清空存货' : '') : d.mobile && !canVisit(s, b, d, 2.5) ? '接近至 2,500 m' : at) : x.retire ? work('中止解锚', 'yardAbort', d) : work('开始解锚', 'yardRemoveAll', d, {}, 0, '', item(s, d.item).branch === 'orbit' && d.ready ? '运营中的海关或吊港无法解锚' : ''))}
  </div>
  </div><div class="ct-card">
- ${title('驾驶员访问名单', users.length + ' / 64')}
+ ${d.profile?permissions(y,d):` ${title('驾驶员访问名单', users.length + ' / 64')}
  ${input(v, 'permit', '', '驾驶员 ID', 'maxlength="32"')}
  ${pads(
    ...[
@@ -1017,7 +1041,7 @@ function policy(s, v, b, y, d) {
      work(name, 'yardGuest', d, { aim, slot }, 0, slot === 1 ? 'primary' : '', aim ? '' : '请输入驾驶员 ID'),
    ),
  )}
- ${users.map(([id, n]) => pair(esc(id), pads(note(n === 1 ? '允许' : '拒绝', n === 1 ? 'ct-good' : 'ct-bad'), work('移除', 'yardGuest', d, { aim: id, slot: 0 }, 0, 'small')))).join('') || note('未单独指定权限的驾驶员按默认策略访问。')}
+ ${users.map(([id, n]) => pair(esc(id), pads(note(n === 1 ? '允许' : '拒绝', n === 1 ? 'ct-good' : 'ct-bad'), work('移除', 'yardGuest', d, { aim: id, slot: 0 }, 0, 'small')))).join('') || note('未单独指定权限的驾驶员按默认策略访问。')}`}
  </div></div>`
 }
 function safety(s, v, b, y) {

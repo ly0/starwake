@@ -6,13 +6,15 @@ import (
 )
 
 type floorOrder struct {
-	Ref   int64  `json:"ref"`
-	Pilot string `json:"pilot"`
-	Name  string `json:"name"`
-	Item  int    `json:"item"`
-	Count int    `json:"count"`
-	Price int    `json:"price"`
-	Until int64  `json:"until"`
+	// One plus the contracted seller rate. Zero identifies a pre-contract order.
+	PostedFee int    `json:"postedFee,omitempty"`
+	Ref       int64  `json:"ref"`
+	Pilot     string `json:"pilot"`
+	Name      string `json:"name"`
+	Item      int    `json:"item"`
+	Count     int    `json:"count"`
+	Price     int    `json:"price"`
+	Until     int64  `json:"until"`
 }
 
 func (x *stead) floorSpace(id string) int {
@@ -67,9 +69,10 @@ func (t *workTx) floorTrade(x *stead) string {
 		}
 		q.Charge = max(1, total*(100-p.subject(70)*8)/10000)
 		q.Label = fmt.Sprintf("建筑挂牌 · %s × %d", v.Name, n)
-		q.Warning = "出售后货款进入市场待结算，撤单可回收剩余货物"
+		rate := x.workBasis(t, "exchange")
+		q.Warning = "挂牌锁定成交费率 " + formatTariff(rate) + "，出售后货款进入市场待结算，撤单可回收剩余货物"
 		t.apply = func(_ *holding) {
-			x.Stalls = append(x.Stalls, floorOrder{h.next(), p.ID, p.ship.Name, v.ID, n, r.Price, t.now + int64(86400*r.Days)})
+			x.Stalls = append(x.Stalls, floorOrder{rate + 1, h.next(), p.ID, p.ship.Name, v.ID, n, r.Price, t.now + int64(86400*r.Days)})
 		}
 	case "yardDeal", "yardCancel":
 		i := slices.IndexFunc(x.Stalls, func(a floorOrder) bool { return a.Ref == int64(r.Node) })
@@ -98,7 +101,11 @@ func (t *workTx) floorTrade(x *stead) string {
 		if listing.Pilot == p.ID || listing.Until <= t.now {
 			return "该委托已过期或属于自己"
 		}
-		commission := total * x.Fee / 100
+		rate := listing.PostedFee - 1
+		if rate < 0 {
+			rate = x.Fee * 100
+		}
+		commission := serviceLevy(total, rate)
 		seller := h.Markets.Investors[listing.Pilot]
 		due := total - commission
 		if x.Corporation == 0 && x.Owner == listing.Pilot {

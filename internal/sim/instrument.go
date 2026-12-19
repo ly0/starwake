@@ -416,7 +416,7 @@ func rackOrder(action string) bool {
 func (t *workTx) privateFitting() string {
 	p, q, r := t.p, t.q, t.req
 	home := t.h.yard(p.Citadel, t.now)
-	if !t.atCitadel(home) || r.Ticket != p.Citadel || !home.built(t.now) || home.Reinforced > t.now || home.Retirement > 0 || !home.allows(t.h, p.ID) {
+	if !t.atCitadel(home) || r.Ticket != p.Citadel || !home.built(t.now) || home.Reinforced > t.now || home.Retirement > 0 || !home.permitted(t.h, p.ID, "refit") {
 		return "当前无法使用此设施的私人整备服务"
 	}
 	if r.Mode == "buy" {

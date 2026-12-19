@@ -2462,3 +2462,102 @@
  .pact-tabs { gap:0 }
  .pact-overview>div,.pact-register {padding:10px}
 }
+
+/* Corporation facilities. Keep the selected file and the decision in view. */
+.seal-board {
+  --edge:#80b3cd30; --tint:#243b49a1; --ink:#d4e7f1; --muted:#91acbf;
+  font-size:13px; font-variant-numeric:tabular-nums; color:var(--ink); line-height:1.55;
+  width:100%; container-type:inline-size; container-name:seal;
+}
+.seal-board :is(h3,b,strong,span,small,time,label) {overflow-wrap:anywhere; min-width:0}
+.seal-board :is(select,input,textarea) {min-width:0; max-width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #6e91a64a; background:#060e19b0; color:#d9e9ef; box-sizing:border-box}
+.seal-board :is(select,input,textarea):focus {border-color:#8ccbe9}
+.seal-board .btn {flex:none; letter-spacing:.03em; cursor:pointer}
+.seal-board .btn[disabled] {cursor:default}
+.seal-board .here {border:1px solid #67bad355; background:#34799545; color:#bcf4ff}
+.seal-board small {font-size:12px; color:var(--muted)}
+.seal-board .permit {color:#8bdcc8}
+.seal-board .ban {color:#ffaa97}
+.seal-bar,.seal-title,.seal-tabs,.seal-top,.seal-person,.seal-person form,.seal-find,.seal-batch label,.seal-service>button,.seal-bound,.seal-bound form,.seal-info form,.seal-proof,.seal-whole {
+ display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+}
+.seal-bar {
+ padding:10px 12px; border:1px solid var(--edge);
+ background:linear-gradient(105deg,#2b485b94,#10233592 65%,#213f5155);
+}
+.seal-bar>b {letter-spacing:.08em; margin-right:14px; font-size:16px}
+.seal-bar>span {flex:1}
+.seal-bar>.icon,.seal-person>.icon,.seal-folder>.icon {color:#91c7de;flex:none}
+.seal-body {display:grid; grid-template-columns:minmax(176px,26%) minmax(0,1fr); gap:18px; margin-top:14px}
+.seal-files {border-right:1px solid var(--edge); padding-right:12px; min-width:0}
+.seal-files>.seal-top {margin:0 0 5px; padding:0 0 6px; border-bottom:1px solid var(--edge)}
+.seal-files>.seal-folders {max-height:265px; overflow:auto}
+.seal-files .seal-folder {
+ display:flex; align-items:center; text-align:left; gap:8px; width:100%; padding:10px 8px;
+ background:transparent; color:inherit; font:inherit; border:0; border-left:2px solid transparent; cursor:pointer;
+}
+.seal-folder b,.seal-person b,.seal-batch b,.seal-bound b,.seal-person small,.seal-batch small,.seal-bound small,.seal-folder small {display:block}
+.seal-folder[aria-pressed="true"],.seal-folder:hover {background:var(--tint);border-left-color:#79cdec}
+.seal-new {display:grid; gap:9px; margin:12px 0}
+.seal-new :is(input,select){width:100%; display:block; margin-top:4px}
+.seal-default {margin:16px 0 4px; padding:8px 0 0; border-top:1px solid var(--edge)}
+.seal-files>small {display:block; margin-top:10px;line-height:1.7}
+.seal-main {min-width:0}
+.seal-title>div,.seal-person>span,.seal-person>b,.seal-batch label span:first-of-type,.seal-bound>span,.seal-info :is(input,textarea) {flex:1 1 105px}
+.seal-title h3 {margin:0; font-size:17px; font-weight:600; color:#e6f2fa}
+.seal-info {padding:12px; background:#1f334355}
+.seal-info form {margin-bottom:8px}
+.seal-note {line-height:1.7; color:#9fb8ca; margin:10px 0;overflow-wrap:anywhere}
+.seal-top,.seal-whole {justify-content:space-between; margin:14px 0 8px}
+.seal-whole {padding:10px 12px; background:var(--tint)}
+.seal-whole>span>span {font-size:12px; color:var(--muted)}
+.seal-tabs {margin:12px 0; gap:5px; padding:7px 0; border-block:1px solid var(--edge)}
+.seal-find {margin:12px 0;gap:6px}
+.seal-find input {flex:1 1 120px}
+.seal-person,.seal-batch label,.seal-event,.seal-service {border-bottom:1px solid var(--edge)}
+.seal-person,.seal-batch label,.seal-event {padding:10px 5px}
+.seal-person:hover,.seal-batch label:hover,.seal-service>button:hover {background:#5e8eaa19}
+.seal-person em,.seal-proof em {font-style:normal; font-size:12px; padding:1px 5px; background:#52718319}
+.seal-person form {margin-left:auto}
+.seal-batch input {accent-color:#8adcf1}
+.seal-batch label {cursor:pointer}
+.seal-event {display:grid; grid-template-columns:125px minmax(65px,1fr) 2fr;gap:10px}
+.seal-event time {font-size:12px; color:var(--muted)}
+.seal-service>button {padding:9px; width:100%; border:0; background:transparent; cursor:pointer; text-align:left; font:inherit; color:inherit}
+.seal-service>button i {color:#95bad0; font-style:normal}
+.seal-service>button span {margin-left:auto;color:#9cb5c6}
+.seal-service.expanded {background:#0c1d2e92; border-left:2px solid #7dd8ea}
+.seal-service.expanded>button {background:var(--tint)}
+.seal-grants,.seal-proof {padding:6px 12px}
+.seal-proof {padding-block:10px;font-size:12px}
+.seal-proof strong {margin-left:auto; color:#9edec9}
+.seal-bound {padding:8px 0; gap:6px}
+.seal-bound>select {flex:1 1 135px}
+.seal-bound form {flex-wrap:nowrap;gap:6px}
+.seal-rate {white-space:nowrap}
+.seal-rate input {width:83px;margin-right:4px}
+@container seal (max-width:645px) {
+ .seal-body {grid-template-columns:minmax(0,1fr); gap:14px}
+ .seal-files {border-right:0; padding-right:0}
+ .seal-files>.seal-folders {max-height:110px;display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:4px}
+ .seal-default,.seal-files>small {display:none}
+ .seal-new {display:flex;flex-wrap:wrap;align-items:end; margin-bottom:0}
+ .seal-new>* {flex:1 1 100px}
+ .seal-bar {padding:6px;gap:4px}
+ .seal-bar>b {font-size:13px;margin-right:2px}
+ .seal-tabs .btn,.seal-bar .btn {padding-inline:5px}
+ .seal-tabs {gap:3px}
+}
+@container seal (max-width:410px) {
+ .seal-bar>.icon,.seal-bar>b {display:none}
+ .seal-board .btn {font-size:12px}
+ .seal-find small {display:none}
+ .seal-info form {align-items:stretch}
+ .seal-event {grid-template-columns:1fr 1fr}
+ .seal-event b {grid-column:1/-1}
+ .seal-service>button {padding-inline:5px}
+}
+@media(max-width:590px){
+ #dialog[data-page='guild'] .paneTabs {display:flex;flex-wrap:wrap;height:auto;min-height:34px;justify-content:flex-start}
+ #dialog[data-page='guild'] .paneTabs button {flex:1 0 auto; height:31px; font-size:12px; padding:0 4px}
+}

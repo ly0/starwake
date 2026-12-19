@@ -217,6 +217,7 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 				w.revoke(g.Applications[0])
 			}
 			w.discardDiplomacy(g.ID, now)
+			h.removeAffiliation(g.ID, now)
 			delete(s.Charters, g.ID)
 		}
 		w.affiliate(g, p.ID, 0)

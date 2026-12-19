@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Profile     int64                `json:"profile,omitempty"`
 	Pump        *lunarPump           `json:"pump,omitempty"`
 	Lunar       *lunarOperation      `json:"lunar,omitempty"`
 	Den         outpost              `json:"lease,omitzero"`
@@ -201,7 +202,7 @@ func (x *stead) management(h *clearingHouse, id string) bool {
 	g := h.Network.member(id)
 	return g != nil && g.ID == x.Corporation && g.Members[id] >= 2
 }
-func (x *stead) allows(h *clearingHouse, id string) bool {
+func (x *stead) legacyAccess(h *clearingHouse, id string) bool {
 	if x.management(h, id) {
 		return true
 	}
@@ -507,7 +508,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 		return false
 	}
 	for _, b := range x.Stalls {
-		if b.Ref < 1 || b.Ref > l.Serial || b.Until <= 0 || b.Until > 1<<52 || b.Count < 1 || b.Count > maxOrderSize || b.Price < 1 || b.Price > tradeCeiling || known[b.Pilot] == "" || product(b.Item) == nil || !x.tenantSize(b.Pilot, true) {
+		if b.PostedFee < 0 || b.PostedFee > 10001 || b.Ref < 1 || b.Ref > l.Serial || b.Until <= 0 || b.Until > 1<<52 || b.Count < 1 || b.Count > maxOrderSize || b.Price < 1 || b.Price > tradeCeiling || known[b.Pilot] == "" || product(b.Item) == nil || !x.tenantSize(b.Pilot, true) {
 			return false
 		}
 	}

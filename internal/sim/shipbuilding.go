@@ -173,10 +173,10 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 		}
 		m.Inputs[v.ID] = 1
 	}
-	cost, duration, material, fee := 1., 1., 1., 2
+	cost, duration, material, fee := 1., 1., 1., 200
 	if x != nil {
 		cost, duration, material = x.productionBonuses(v, m.Domain)
-		fee += x.Fee
+		fee += x.workBasis(t, m.Service)
 		m.LaunchOnly = x.factoryLaunch(r.Hull)
 	}
 	for k, per := range r.Inputs {
@@ -190,7 +190,7 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 	if r.Hull != 0 {
 		base = codex.Hulls[r.Hull].Price
 	}
-	m.Fee = max(1, int(math.Ceil(float64(base)*cost*float64(fee)/100)))
+	m.Fee = max(1, int(math.Ceil(float64(base)*cost*float64(fee)/10000)))
 	switch {
 	case n < 1 || n > m.Ceiling || m.Units > maxDeposit:
 		m.Why = "超出生产批次上限"
@@ -212,6 +212,9 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 		m.Why = "该设施没有整舰交付泊位"
 	case supercapital(r.Hull):
 		m.Why = t.h.superYard(x.Realm, t.now)
+	}
+	if x != nil && !x.workOffered(t, m.Service) {
+		m.Why = "该建筑未向你开放" + serviceSpec(m.Service).Label
 	}
 	if m.Why == "" && x != nil && !x.service(m.Service, t.now) {
 		m.Why = map[string]string{"forge": "制造服务未上线", "yard": "重载船台未上线", "drydock": "巨构船台未上线"}[m.Service]

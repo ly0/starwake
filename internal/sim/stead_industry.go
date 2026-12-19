@@ -169,7 +169,7 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	}
 	duration *= t.p.mind.less("factory")
 	m.Seconds = max(1, int(math.Ceil(duration*float64(n*m.Seconds))))
-	m.Fee = max(1, int(math.Ceil(float64(v.Price*m.Units)*cost*float64(2+x.Fee)/100)))
+	m.Fee = max(1, int(math.Ceil(float64(v.Price*m.Units)*cost*float64(200+x.workBasis(t, key))/10000)))
 	ingredients := []int{}
 	stored := func(k string) int { return pickArticle("stores", k) }
 	prize := func(k string) int { return pickArticle("prize", k) }
@@ -221,7 +221,9 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	if v.n("dies") > 0 {
 		sealInputs(m, v, material)
 	}
-	if !x.service(key, t.now) {
+	if !x.workOffered(t, key) {
+		m.Why = "该建筑未向你开放" + serviceSpec(key).Label
+	} else if !x.service(key, t.now) {
 		m.Why = "对应的建筑服务未上线"
 	} else if n > m.Ceiling || m.Units > maxDeposit {
 		m.Why = "超过单批生产上限"
@@ -251,6 +253,9 @@ func (t *workTx) facilityOperation(x *stead) string {
 		if m.Why != "" {
 			return m.Why
 		}
+		if !x.permitted(h, p.ID, m.Service) {
+			return "没有使用生产线的权限"
+		}
 		if len(x.Jobs) >= 128 {
 			return "设施生产线已满"
 		}
@@ -274,7 +279,8 @@ func (t *workTx) facilityOperation(x *stead) string {
 			total += n
 		}
 		q.Charge += m.Fee
-		pay := m.Fee * x.Fee / (2 + x.Fee)
+		rate := x.workBasis(t, m.Service)
+		pay := m.Fee/(200+rate)*rate + m.Fee%(200+rate)*rate/(200+rate)
 		if why := x.checkIncome(h, pay); why != "" {
 			return why
 		}
@@ -293,6 +299,9 @@ func (t *workTx) facilityOperation(x *stead) string {
 		}
 		if m.BaseSeconds > 0 && len(q.Changes) > 0 && t.local < 0 {
 			q.Warning += fmt.Sprintf("。从本星系主站个人仓库驳运缺料，运费 %d CR 已计入", q.Charge-m.Fee)
+		}
+		if x.Profile != 0 {
+			q.Warning += "。服务费率 " + formatTariff(rate) + "，另计基础费用"
 		}
 		t.apply = func(_ *holding) {
 			p.consumeFrame(m.Parent)

@@ -6,10 +6,10 @@ import (
 )
 
 type customsPolicy struct {
-	NPC    int    `json:"npc"`
-	Owner  string `json:"owner,omitempty"`
-	Fee    int    `json:"fee"`
-	Open   bool   `json:"open"`
+	NPC    int     `json:"npc"`
+	Owner  string  `json:"owner,omitempty"`
+	Fee    float64 `json:"fee"`
+	Open   bool    `json:"open"`
 	source *stead
 }
 
@@ -31,8 +31,9 @@ func (t *workTx) taxPolicy(id, no int) customsPolicy {
 				}
 				pol.Owner = y.Title
 				pol.source = y
-				pol.Open = y.allows(t.h, t.p.ID)
-				pol.Fee = y.Fee
+				rule := y.access(t.h, t.p.ID, "customs")
+				pol.Open = rule.Granted
+				pol.Fee = float64(rule.Basis) / 100
 			}
 			break
 		}
@@ -124,7 +125,8 @@ func (t *workTx) dispatch(c *colony, f *installationPin) string {
 			return "请选择指挥中心发射，或通过发射台进出口"
 		}
 		pol := t.taxPolicy(c.Sector, c.Planet)
-		percent := pol.NPC + pol.Fee
+		ownerBasis := int(pol.Fee*100 + .5)
+		percent := pol.NPC*100 + ownerBasis
 		if !pol.Open && r.Action != "piLaunch" {
 			return "没有可用海关或海关所有者不允许通行"
 		}
@@ -145,7 +147,7 @@ func (t *workTx) dispatch(c *colony, f *installationPin) string {
 			f.Store.add(k, -n)
 			q.Label = "指挥中心发射 · " + label
 			q.Warning = "发射箱在主轨道保留 5 天，需亲自驾驶舰船取回"
-			percent = 10
+			percent = 1000
 			scale = 3
 			pol.source = nil
 		case "piImport":
@@ -164,9 +166,9 @@ func (t *workTx) dispatch(c *colony, f *installationPin) string {
 			c.Office.add(k, n)
 			q.Label = "出口至海关 · " + label
 		}
-		q.Charge = int((reference*int64(percent*scale) + 19999) / 20000)
+		q.Charge = int((reference*int64(percent*scale) + 1999999) / 2000000)
 		if pol.source != nil && pol.Fee > 0 {
-			pay := int(reference * int64(pol.Fee*scale) / 20000)
+			pay := int(reference * int64(ownerBasis*scale) / 2000000)
 			if why := pol.source.checkIncome(t.h, pay); why != "" {
 				return why
 			}

@@ -13,28 +13,30 @@ import (
 // current grid + ledger. A report is also the only source of a signature for
 // the second click. State-affecting closures only run on the latter path.
 type workRequest struct {
-	Moon     int              `json:"moon,omitempty"`
-	Sequence uint32           `json:"sequence,omitempty"`
-	Action   string           `json:"action,omitempty"`
-	Page     string           `json:"page,omitempty"`
-	Mode     string           `json:"mode,omitempty"`
-	Count    int              `json:"count,omitempty"`
-	Price    int              `json:"price,omitempty"`
-	Days     int              `json:"days,omitempty"`
-	Ticket   int64            `json:"ticket,omitempty"`
-	Port     int              `json:"port,omitempty"`
-	Node     int              `json:"node,omitempty"`
-	Slot     int              `json:"slot,omitempty"`
-	Link     int              `json:"link,omitempty"`
-	Sector   int              `json:"sector,omitempty"`
-	Planet   int              `json:"planet,omitempty"`
-	Course   int              `json:"course,omitempty"`
-	Aim      string           `json:"aim,omitempty"`
-	X        int              `json:"x,omitempty"`
-	Y        int              `json:"y,omitempty"`
-	Z        int              `json:"z,omitempty"`
-	Path     []int            `json:"path,omitempty"`
-	Birth    EnrollmentChoice `json:"birth,omitzero"`
+	Profile         int64            `json:"profile,omitempty"`
+	ProfileRevision int64            `json:"profileRevision,omitempty"`
+	Moon            int              `json:"moon,omitempty"`
+	Sequence        uint32           `json:"sequence,omitempty"`
+	Action          string           `json:"action,omitempty"`
+	Page            string           `json:"page,omitempty"`
+	Mode            string           `json:"mode,omitempty"`
+	Count           int              `json:"count,omitempty"`
+	Price           int              `json:"price,omitempty"`
+	Days            int              `json:"days,omitempty"`
+	Ticket          int64            `json:"ticket,omitempty"`
+	Port            int              `json:"port,omitempty"`
+	Node            int              `json:"node,omitempty"`
+	Slot            int              `json:"slot,omitempty"`
+	Link            int              `json:"link,omitempty"`
+	Sector          int              `json:"sector,omitempty"`
+	Planet          int              `json:"planet,omitempty"`
+	Course          int              `json:"course,omitempty"`
+	Aim             string           `json:"aim,omitempty"`
+	X               int              `json:"x,omitempty"`
+	Y               int              `json:"y,omitempty"`
+	Z               int              `json:"z,omitempty"`
+	Path            []int            `json:"path,omitempty"`
+	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
 	Host    string           `json:"host,omitempty"`
@@ -236,7 +238,7 @@ func (t *workTx) populate(c Command) {
 	}
 	v.Service = t.nearestService()
 	if p.Citadel != 0 && (t.req.Page == "systems" || rackOrder(t.req.Action)) {
-		if x := t.h.yard(p.Citadel, t.now); t.atCitadel(x) && x.allows(t.h, p.ID) {
+		if x := t.h.yard(p.Citadel, t.now); t.atCitadel(x) && x.permitted(t.h, p.ID, "refit") {
 			v.Stock = x.Vault[p.ID]
 			v.Vendor, v.Reclaim = 0, 0
 		}
@@ -267,7 +269,7 @@ func (t *workTx) prepare() {
 	if r.Action == "yardRename" {
 		aimLimit = 24 * 4 // 24 Unicode code points, including supplementary characters.
 	}
-	if len(r.Action) > 32 || len(r.Aim) > aimLimit || len(r.Mode) > 32 || len(r.Path) > 48 || len(r.Page) > 24 || r.Ticket < 0 || r.Ticket > 1<<52 || r.Price < 0 || r.Price > tradeCeiling || r.Count < 0 || r.Count > maxDeposit || r.Days < 0 || r.Days > 90 {
+	if r.Profile < 0 || r.Profile > 1<<52 || r.ProfileRevision < 0 || r.ProfileRevision > 1<<52 || len(r.Action) > 32 || len(r.Aim) > aimLimit || len(r.Mode) > 32 || len(r.Path) > 48 || len(r.Page) > 24 || r.Ticket < 0 || r.Ticket > 1<<52 || r.Price < 0 || r.Price > tradeCeiling || r.Count < 0 || r.Count > maxDeposit || r.Days < 0 || r.Days > 90 {
 		q.Blocked = "参数超出范围"
 		return
 	}

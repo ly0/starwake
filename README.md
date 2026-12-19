@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.211.0　港务权限
+
+[访问名单和建筑配置](docs/harborpass-211.md)　按 **G → 港务权限** 指定名单、逐项定价、预览一名驾驶员的许可并应用到多座建筑。**Shift+O → 部署** 可直接选配置。已有建筑保留独立策略。
+
 ## 0.210.0　联盟治理
 
 [军团怎样加入和管理联盟](docs/assembly-210.md)　团长可创立联盟或提出申请。24 小时审批等待期结束，成员取得表决席与联盟频道。执行军团管理外交、审批和月费，换届后须重新授权扣款。
@@ -490,6 +494,7 @@ M 城塞接纳常规舰船和货舰，L 还接纳普通旗舰，XL 还接纳泰�
 | 查看物品属性、货源、先修和挂牌条件 | B、Shift+R | [2,585 种商品](https://ly0.github.io/starwake/docs/field-145.html#items) |
 | 注入专业教材、安装植入体和使用增效剂 | K → 专业技能、Shift+N | [克隆与训练](https://ly0.github.io/starwake/docs/field-145.html#guide/body) |
 | 编组无人机、调度舰载机 | Shift+A | [随舰设备](https://ly0.github.io/starwake/docs/field-145.html#guide/mining) |
+| 访问名单、授权和费率 | G → 港务权限 | [给外部船队开放港口](docs/harborpass-211.md) |
 | 部署建筑与改装、开通服务 | Shift+O | [远港设施](https://ly0.github.io/starwake/docs/field-145.html#guide/base) |
 | 勘探卫星，管理月岩开采和自动月井 | Shift+X、Shift+O | [月面取样](https://ly0.github.io/starwake/docs/field-145.html#guide/moon) |
 | 部署行星设施、采集、管线、生产与海关进出 | Shift+P | [配方试算](https://ly0.github.io/starwake/docs/field-145.html#planet) |

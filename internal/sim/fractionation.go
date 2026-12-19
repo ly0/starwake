@@ -92,7 +92,7 @@ func (t *workTx) refineSite() *stead {
 		return nil
 	}
 	x := t.h.yard(t.req.Ticket, t.now)
-	if x == nil || x.mobile() || x.Realm != t.p.sector || x.Retirement > 0 || x.Reinforced > t.now || !x.service("refine", t.now) || !x.allows(t.h, t.p.ID) {
+	if x == nil || x.mobile() || x.Realm != t.p.sector || x.Retirement > 0 || x.Reinforced > t.now || !x.service("refine", t.now) || !x.permitted(t.h, t.p.ID, "refine") {
 		return nil
 	}
 	return x
@@ -115,7 +115,7 @@ func (t *workTx) millTerms(x *stead) *millWindow {
 	if x == nil {
 		m.Base, m.Standing, m.Duty = t.refiningTerms()
 	} else {
-		m.Name, m.Facility, m.Duty, m.Base = x.Title, x.ID, x.Fee*100, x.millQuality(t.now)
+		m.Name, m.Facility, m.Duty, m.Base = x.Title, x.ID, x.workBasis(t, "refine"), x.millQuality(t.now)
 	}
 	m.Bonus = int(math.Round(10000 * (p.mind.mult("refine") - 1)))
 	mult := (1 + .03*float64(p.subject(102))) * (1 + .02*float64(p.subject(112))) * (1 + .02*float64(p.subject(m.Track))) * p.mind.mult("refine")
@@ -290,11 +290,13 @@ func (t *workTx) reactionSheet(x *stead, v *article, n int) *assemblyPlan {
 	m := &assemblyPlan{Area: "粗矿反应 · 配方随成品返还", Measured: true, Batches: n, Ceiling: v.Batch[3], Units: v.Batch[1] * n, Domain: 3, Service: "alloy",
 		Inputs: stockpile{rainbowCake: n * v.Batch[1], upperAir: max(n, int(math.Ceil(float64(bill*n)*material))), chartFirst + i: 1}}
 	m.Seconds = max(1, int(math.Ceil(float64(v.Batch[0]*n)*duration*t.p.mind.less("factory")*(1-.04*float64(t.p.subject(116))))))
-	m.Fee = max(1, m.Units*v.Price*(2+x.Fee)/100)
+	m.Fee = max(1, serviceLevy(m.Units*v.Price, 200+x.workBasis(t, "alloy")))
 	if n < 1 || n > m.Ceiling {
 		m.Why = "超出反应批次上限"
 	} else if why := t.p.unmet(v.Need); why != "" {
 		m.Why = why
+	} else if !x.workOffered(t, "alloy") {
+		m.Why = "未获得复合反应服务许可"
 	} else if !x.service("alloy", t.now) || x.security() >= .5 {
 		m.Why = "需要低安、零安或渊海的复合反应服务"
 	}
