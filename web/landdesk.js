@@ -246,6 +246,10 @@ function distribution(s, v, q) {
  ${pads(jump('course', '行星学', { course: 56 }), jump('course', '高级行星学', { course: 57 }), arc(s, v, q))}
  </div>`
 }
+function inspectCenter(q) {
+  if (!Number.isInteger(q.center) || q.center < 6825 || q.center > 6832) return ''
+  return '<a class="btn small ct-fieldbook" href="fieldbook.html#' + q.center + '" target="_blank" rel="noopener noreferrer">指挥中心外观 ↗</a>'
+}
 function establish(s, v, b, q, m) {
   const cc = item(s, q.center)
   if (!cc) return distribution(s, v, q)
@@ -274,7 +278,7 @@ function establish(s, v, b, q, m) {
   const [x, y] = m.pos
   return `<div class="ct-card">
   ${title('建立殖民地', q.survey ? '可测绘' : '无测绘信号')}
-  ${badge(s, cc)}
+  <div class="ct-panelrow">${badge(s, cc)}${inspectCenter(q)}</div>
   ${note(esc(reason), reason ? 'caution' : '')}
   ${path ? pads(tab('outSchool', '前往 ' + esc(stars[path.at(-1)].name) + ' · ' + (path.length - 1) + ' 跳', { path }, 'primary')) : ''}
   <div class="ct-stats">${stat('本站', b.docked ? n : '—')}${stat('随舰', cargo + (s.self.class === 5 ? rack : 0))}${stat('地表坐标', x + ' / ' + y)}${q.survey ? stat('本地丰度', dots(density(q, x, y), 0) + '%') : ''}</div>
@@ -374,7 +378,7 @@ function manage(s, v, b, q, m) {
   return `<div class="ct-card">
  ${title('设施管理', '指挥中心 ' + rank)}
  ${stationPicker(v, q, f)}
- ${f.kind === 'center' ? pads(quote(q.next ? '升级 ' + grade[c.level + 1] + ' · ' + credit(q.next) : '已满级', 'piUpgrade', {}, 0, '', !q.next ? '达到等级上限' : b.ranks[54] <= c.level ? '需要更高技能' : ''), jump('course', '扩容技能', { course: 54 }, 'small'), modify('建造', { landTab: 'build' }, 'primary')) : `<div class="ct-stats">${stat('占用 CPU', num(k.cpu + 110 * (f.heads?.length || 0)) + ' tf')}${stat('能量栅格', num(k.mw + 550 * (f.heads?.length || 0)) + ' MW')}${stat('下一周期', later)}</div>`}
+ ${f.kind === 'center' ? pads(inspectCenter(q), quote(q.next ? '升级 ' + grade[c.level + 1] + ' · ' + credit(q.next) : '已满级', 'piUpgrade', {}, 0, '', !q.next ? '达到等级上限' : b.ranks[54] <= c.level ? '需要更高技能' : ''), jump('course', '扩容技能', { course: 54 }, 'small'), modify('建造', { landTab: 'build' }, 'primary')) : `<div class="ct-stats">${stat('占用 CPU', num(k.cpu + 110 * (f.heads?.length || 0)) + ' tf')}${stat('能量栅格', num(k.mw + 550 * (f.heads?.length || 0)) + ' MW')}${stat('下一周期', later)}</div>`}
  ${f.item ? pair('正在生产', out) + pair('累计交付 / 丢失', num(f.moved || 0) + ' / ' + num(f.lost || 0), f.lost ? 'ct-gold' : '') : ''}
  ${f.kind === 'ecu' && f.item ? pair('程序结束', stamp(f.end)) + pair('起始产量 / 周期', num(f.rate) + ' / ' + remaining(f.step)) : ''}
  ${k.space ? pair('库存', cubic(stock) + ' / ' + num(k.space) + ' m³') + meter(pct(stock, k.space * 1000)) + goodsList(s, f.store) : ''}

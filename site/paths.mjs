@@ -25,6 +25,7 @@ export const external=key=>repo+'/blob/main/'+key.split('/').map(encodeURICompon
 export const displays=['白鹿径-初次出击','星潮-空间站尺度','星潮-星港分级','星潮-星港改型试验','曙光-星港实景','星潮-作战实测']
 export const photos={
  'harbours-172-paid':'docs/harbours-172/paid.jpg',
+ 'rig-204':'docs/meridian-204/arch.jpg',
  'gear-203':'docs/equipment-203/ears.jpg',
  'line-202':'docs/merchant-202/sand.jpg',
  'line-200':'docs/broadside-200/garden.jpg',

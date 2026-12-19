@@ -8,7 +8,9 @@ await game(
     const p = a.p
     const landing = p.url()
     await a.shortcut('market', 'r')
-    for (const id of [5007, 5024, 5030, 5020, 5054, 5332]) {
+    for (const id of [
+      5007, 5024, 5030, 5020, 5054, 5069, 5129, 5347, 5348, 5349, 6833, 6834, 6827, 5332,
+    ]) {
       await a.input('match', id)
       await a.click('.ct-lot[data-id="' + id + '"]')
       await a.wait((k) => messages.workshop?.item === k, id)
@@ -23,6 +25,7 @@ await game(
       else {
         assert.equal(await link.getAttribute('href'), 'fieldbook.html#' + id)
         assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+        if ([5349, 6827, 6834].includes(id)) await a.stable('market-' + id)
         if (id === 5007) {
           await a.stable('depot-market')
           const opened = p.context().waitForEvent('page')

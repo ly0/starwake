@@ -58,6 +58,7 @@ clinic-168|潮线救援|了解辅助旗舰的远程维修与救援窗口。
 flightdeck-165|航母飞行甲板|编组、出动与收回舰载机。
 titans-164|近看八艘泰坦|比较八座舰桥与舰体轮廓，观察真实尺度。
 #ports|星港与停靠|在出发前确认回程的泊位
+meridian-204|军团设施和行星基地|检查双线圈跃桥、三翼吊港、海关扩建和八种指挥中心。
 equipment-203|个人设施图鉴|转动 63 款设备，拆开补给坞，对照监听站、牵滞界标和收集架。
 merchant-202|货舰和采矿船|沿船腹找货舱，辨认压力罐和成排的升降机。再到矿带看铄金的两台采集头如何分工。
 exhaust-201|从舰尾认船|从四艘船的翼根和机舱找出不同的推进器布局，比较修整前后的舰尾。
@@ -141,7 +142,7 @@ export const repo = 'https://github.com/ly0/starwake'
 export const exhibits = [
   ['docs/operations-171/index.html','作战行动','26 场战术回放','逐波切换敌情与任务节点，查看阵容、处置顺序和回执。','operations-171','gallery-mothership'],
   ['output/星潮-作战实测.html','PvE 实测用时','26 场结算截图','按时间、舰型和人数比较每场行动的单次实测。','operations-171','harbours-172-paid'],
-  ['web/fieldbook.html','设施图鉴','63 款个人设施','并排查看同类设备，转动、拆分或单独检查一个部件。','equipment-203','gear-203'],
+  ['web/fieldbook.html','设施图鉴','79 款设施','对照军团建筑、行星指挥中心和个人设施，查看海关改造前后。','meridian-204','rig-204'],
   ['web/flightline.html','舰型辨识','142 艘舰船','挑出两至四艘，同步转动模型、看剪影或比较实际尺寸。','merchant-202','line-202'],
   ['docs/berth-197.html','远港巡检','14 种军团建筑','从外观找到接驳廊，切换进港视角，检查停靠位置。','ramparts-197','fort-197'],
   ['docs/portwalk-196.html','星港巡礼','25 种站体','拖动分隔线查看新旧造型，切换到进港驾驶视角。','quays-196','portwalk-196'],

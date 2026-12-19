@@ -1,9 +1,12 @@
+import { customsModule } from './fieldtypes.js'
 import { fieldStudio } from './fieldbook.studio.js'
 
 const by = (id) => document.getElementById(id)
 const compact = matchMedia('(max-width:1080px)')
 const quiet = matchMedia('(prefers-reduced-motion:reduce)')
 const family = [
+  ['军团设施', '主权与辖区', '导航与采收', '行星轨道'],
+  ['行星基地', '指挥中心'],
   ['补给与作业', 'depot', 'tractor', 'siphon', 'pin', 'assay'],
   ['航行与干扰', 'leap', 'flare', 'quiet', 'snare', 'veil'],
   ['巡察与警戒', 'lens', 'ear', 'radio', 'proxy', 'observer'],
@@ -29,8 +32,9 @@ function image(id) {
   return img
 }
 const portrait = (id) => 'art/mill/' + id + '.webp'
-const full = (a) => a.maker + ' ' + a.label + ' ' + a.serial
-const mark = (a) => a.maker + ' ' + a.serial
+const groupOf = (a) => a.family || a.role
+const full = (a) => [a.maker, a.label, a.serial].filter(Boolean).join(' ')
+const mark = (a) => (a.family ? a.label.replace('指挥中心', '') : a.maker + ' ' + a.serial)
 const amount = (n) => n.toLocaleString('zh-CN', { maximumFractionDigits: 3 })
 const distance = (m) => (m >= 1000 ? amount(m / 1000) + ' km' : amount(m) + ' m')
 function span(n) {
@@ -45,10 +49,12 @@ function span(n) {
 }
 function card(a) {
   const { stats: q, placement: v } = a
-  const retired = !v.station && !v.life && a.role !== 'proxy'
+  const retired = !a.family && !v.station && !v.life && a.role !== 'proxy'
   by('series').textContent =
-    (v.station ? '仅限站内组装' : retired ? '已退役 · 收藏交易' : '个人设施') + '　/　' + a.id
-  by('title').textContent = a.label + ' ' + a.serial
+    (a.family || (v.station ? '仅限站内组装' : retired ? '已退役 · 收藏交易' : '个人设施')) +
+    '　/　' +
+    a.id
+  by('title').textContent = (a.label + ' ' + a.serial).trim()
   by('factory').textContent = a.maker + '　·　' + a.parts.length + ' 个部件'
   by('usage').textContent = v.text
   by('facts').replaceChildren()
@@ -61,6 +67,32 @@ function card(a) {
       dl.append(line)
     }
     if (dl.childElementCount) by('facts').append(tag('h3', title), dl)
+  }
+  if (a.family) {
+    const ground = a.role === 'center'
+    const customs = a.role === 'customs'
+    const well = a.role === 'derrick'
+    section(ground ? '建造条件' : '锚定条件', [
+      ['使用区域', a.zone],
+      ['部署人', ground ? '殖民者' : '军团执行官'],
+      ['军团年龄', !ground && '满 7 天'],
+      ['锚定用时', !ground && span(v.wait)],
+      ['改造启动', customs && span(900)],
+      ['委托送达', ground && '250 CR'],
+      ['控制运算量', ground && amount(q.cpu) + ' tf'],
+      ['电力输出', ground && amount(q.mw) + ' MW'],
+      ['存储容量', ground && amount(q.storage) + ' m³'],
+    ])
+    section('作业参数', [
+      ['单位体积', amount(a.volume / 1000) + ' m³'],
+      ['采收周期', well && span(q.wellCycle)],
+      ['每周期耗气', well && amount(q.gasUse) + ' 单位'],
+      ['井口容量', well && amount(q.wellCap) + ' m³'],
+      ['服务位', q.services > 0 && String(q.services)],
+      ['使用距离', a.role === 'passage' && '≤ 2,500 m'],
+      ['工程规模', customs && '4 种材料 × 8'],
+    ])
+    return
   }
   if (!retired && !v.station)
     section('部署条件', [
@@ -113,7 +145,9 @@ async function start() {
   const roster = await fetch('fieldbook.json').then((r) => r.json())
   const records = new Map(roster.map((a) => [a.id, a]))
   const groups = new Map(
-    family.flatMap(([, ...roles]) => roles.map((role) => [role, roster.filter((a) => a.role === role)])),
+    family.flatMap(([, ...roles]) =>
+      roles.map((role) => [role, roster.filter((a) => groupOf(a) === role)]),
+    ),
   )
   const modes = ['model', 'parts', 'compare']
   const angles = ['orbit', 'side', 'top', 'front']
@@ -127,7 +161,7 @@ async function start() {
   const options = { mode: 'model', part: 0, only: false, spread: 0.82, ink: false, run: !quiet.matches }
   let issue = false
   function path() {
-    const base = [active.id, options.mode, axis, +options.ink]
+    const base = [active.id, options.bare ? 'frame' : options.mode, axis, +options.ink]
     if (options.mode === 'parts')
       base.push(options.part, +options.only, Math.round(options.spread * 100))
     while (
@@ -202,7 +236,7 @@ async function start() {
         btn.dataset.id = best.id
         btn.append(
           image(best.id),
-          tag('span', hits.length === 1 && text[0] ? full(best) : best.label),
+          tag('span', hits.length === 1 && text[0] ? full(best) : best.family || best.label),
           tag('b', hits.length),
         )
         if (best === active) current = btn
@@ -228,6 +262,15 @@ async function start() {
       button.disabled = true
   }
   function toggle() {
+    const before = options.bare === true
+    by('conversion').hidden = active.id !== 6834 || options.mode !== 'model'
+    if (active.id === 6834) {
+      by('frame').setAttribute('aria-pressed', String(before))
+      by('office').setAttribute('aria-pressed', String(!before))
+      const count = active.parts.filter((p) => !before || !customsModule(p)).length
+      by('factory').textContent = active.maker + '　·　' + count + ' 个部件'
+    }
+    by('play').disabled = before || options.mode === 'parts'
     by('stage').dataset.ink = String(options.ink)
     by('ink').setAttribute('aria-pressed', String(options.ink))
     const pause = options.run ? '暂停运动' : '恢复运动'
@@ -302,10 +345,11 @@ async function start() {
     if (!options.part) options.only = false
     toggle()
   }
-  function select(a, mode, part = 0, only = false, view = null) {
+  function select(a, mode, part = 0, only = false, view = null, bare = false) {
     const prev = active
     active = a
-    const variants = groups.get(a.role)
+    const variants = groups.get(groupOf(a))
+    options.bare = bare && a.id === 6834 && mode === 'model'
     if (mode === 'compare' && variants.length === 1) mode = 'model'
     options.mode = mode
     options.only = !!only
@@ -391,8 +435,11 @@ async function start() {
       mode === 'parts' ? +part : 0,
       only === '1',
       angles.includes(view) ? view : 'orbit',
+      mode === 'frame',
     )
   }
+  by('frame').onclick = () => select(active, 'model', 0, false, null, true)
+  by('office').onclick = () => select(active, 'model')
   by('query').oninput = () => list(false)
   for (const b of nodes('modes')) b.onclick = () => select(active, b.dataset.mode)
   for (const b of nodes('axes')) b.onclick = () => studio.pointAt(b.dataset.axis)

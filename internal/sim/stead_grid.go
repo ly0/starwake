@@ -62,6 +62,19 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 	}
 	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now)}
 	a.disabled = !x.built(now) || !x.warm()
+	// Use the same clock and state as the grid. A converted office keeps
+	// its new exterior even while commissioning or under reinforcement.
+	model := x.model()
+	if model.Branch == "orbit" || model.Branch == "frontier" || x.regional() || x.starbase() {
+		switch {
+		case model.Role == "customs" && !x.Connected:
+			e.Machinery = "frame"
+		case a.disabled || e.Immortal || e.HP <= 0 || x.well() && x.Reinforced != 0:
+			e.Machinery = "standby"
+		default:
+			e.Machinery = "active"
+		}
+	}
 	a.protect = 0
 	if x.model().Role == "veil" {
 		a.veilFrom, a.veilTo = x.Finish, x.MaxAge

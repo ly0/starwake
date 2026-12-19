@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.204.0　军团设施和行星基地
+
+[图解](docs/meridian-204.md)　·　[海关改造](https://ly0.github.io/starwake/web/fieldbook.html#6834/frame)　·　[八类指挥中心](https://ly0.github.io/starwake/web/fieldbook.html#6825/compare)
+
+八种军团设施和八种行星指挥中心加入设施图鉴，可从市场或行星管理查看。部署后，海关按实际改造状态显示舷廊和仓库。锚定、强化或低功率时设施暂停运动。拉远镜头时，城塞和军团建筑保留主要外形和灯带。
+
 ## 0.203.0　个人设施图鉴
 
 [使用说明](docs/equipment-203.md)　·　[拆开补给坞](https://ly0.github.io/starwake/web/fieldbook.html#5005/parts)　·　[四款监听站](https://ly0.github.io/starwake/web/fieldbook.html#5009/compare)

@@ -155,7 +155,7 @@ export async function assets(){
     if(!raw.equals(Buffer.from(rearrange(packed,true))))throw Error('Incorrect hull packet '+model)
     put('web/media/hulls/'+model+'.swh',gzipSync(packed,{level:9}))
   }
-  for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.css','fieldbook.json','fieldmetal.js'])copy('web/'+f)
+  for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.css','fieldbook.json','fieldmetal.js','fieldtypes.js'])copy('web/'+f)
   const decks='web/fieldbook.html'
   put(decks,adapt(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
   for(const {id} of JSON.parse(get('web/fieldbook.json'))){

@@ -7,6 +7,7 @@ import { linkage, template, positionParts, unpackCasting, castingBounds } from '
 import { installScreen } from './vesselscreen.js'
 import { plateStock } from './rolledplate.js'
 import { quayMetal } from './quaymetal.js'
+import { inFieldbook, inhabited, customsModule } from './fieldtypes.js'
 import { fieldMetal } from './fieldmetal.js'
 import { distantFrame } from './fieldrange.js'
 let catalogue
@@ -31,6 +32,7 @@ function prune() {
     pool.delete(id)
     for (const geo of f.bank.geometries) geo.dispose()
     f.bank.distant?.dispose()
+    f.bank.frame?.dispose()
   }
 }
 function casting(key) {
@@ -38,15 +40,18 @@ function casting(key) {
   if (c) pool.delete(key)
   else {
     c = { use: 0 }
-    c.ready = modelRequest((key >= 7600 ? '/art/soundings/' : '/art/mill/') + key + '.bin', async (r) => {
-      if (!r.ok) throw Error('模型读取失败')
-      const { parts, eye } = unpackCasting(await r.arrayBuffer(), 10000 + key)
-      const geometries = parts.map(template)
-      const { center, radius } = castingBounds(geometries)
-      c.bank = { geometries, parts, center, radius, eye }
-      prune()
-      return c.bank
-    }).catch((e) => {
+    c.ready = modelRequest(
+      (key >= 7600 ? '/art/soundings/' : '/art/mill/') + key + '.bin',
+      async (r) => {
+        if (!r.ok) throw Error('模型读取失败')
+        const { parts, eye } = unpackCasting(await r.arrayBuffer(), 10000 + key)
+        const geometries = parts.map(template)
+        const { center, radius } = castingBounds(geometries)
+        c.bank = { geometries, parts, center, radius, eye }
+        prune()
+        return c.bank
+      },
+    ).catch((e) => {
       pool.delete(key)
       throw e
     })
@@ -275,6 +280,9 @@ export function postCasting(e, scale) {
   let closed = false,
     handle,
     links,
+    convertedParts,
+    gearClock = 0,
+    gearTick,
     still = false
   const live = []
   const pedestal = new T.Group()
@@ -302,7 +310,7 @@ export function postCasting(e, scale) {
       }
       links = linkage(b.parts)
       const ports = large && b.parts[0]?.ports
-      const field = article.branch === 'mobile'
+      const field = inFieldbook(article.id)
       if (ports?.length || field) root.userData.eye = b.eye
       if (ports?.length) {
         // Express the service emitters in the same unit sphere as the
@@ -311,7 +319,14 @@ export function postCasting(e, scale) {
           new T.Vector3(x - b.center.x, z - b.center.z, b.center.y - y).divideScalar(b.radius),
         )
       }
-      const finish = ports?.length ? quayMetal() : field ? fieldMetal() : large ? steel : skin
+      const finish =
+        ports?.length || inhabited(article.id)
+          ? quayMetal()
+          : field
+            ? fieldMetal()
+            : large
+              ? steel
+              : skin
       for (const [i, geometry] of b.geometries.entries()) {
         const node = new T.Mesh(geometry, finish)
         node.name = b.parts[i].role
@@ -323,9 +338,22 @@ export function postCasting(e, scale) {
       pedestal.scale.setScalar(1 / b.radius)
       lod.removeLevel(0)
       lod.addLevel(pedestal, 0)
-      if (field) {
-        b.distant ??= distantFrame(b)
-        lod.addLevel(new T.Mesh(b.distant, matte), Math.max(5, scale * 139), 0.11)
+      if (field || ports?.length) {
+        b.distant ??= distantFrame(b, large)
+        const far = new T.Mesh(b.distant, matte)
+        lod.addLevel(far, Math.max(5, scale * 139), 0.11)
+        if (article.id === 6834) {
+          // The same anchorage can change from frame to office while it
+          // remains on screen. Only this instance changes visibility.
+          const addOns = body.children.filter((mesh) => customsModule(mesh.name))
+          b.frame ??= distantFrame({ ...b, parts: b.parts.filter((p) => !customsModule(p.role)) }, true)
+          convertedParts = () => {
+            const on = actor.machinery !== 'frame'
+            for (const mesh of addOns) mesh.visible = on
+            far.geometry = on ? b.distant : b.frame
+          }
+          convertedParts()
+        }
       } else lod.addLevel(envelope, Math.max(5, scale * 134), 0.11)
       root.userData.cast = article.art
       if (ports?.length) root.userData.fortressVisible = () => pedestal.visible
@@ -334,17 +362,30 @@ export function postCasting(e, scale) {
       if (!closed) root.userData.cast = -1
     })
   root.userData.read = (entity, reduced) => {
-    actor = entity
-    squad?.read(entity)
+    // Berth previews only set the motion preference, with no live entity.
     still = reduced
+    if (!entity) return
+    actor = entity
+    convertedParts?.()
+    squad?.read(entity)
   }
   root.userData.animate = (t, power) => {
     if (squad) {
       squad.thrust(power)
       return
     }
-    if (!links || !pedestal.visible) return
-    positionParts(links, (still ? 0 : t * 0.65) + at * 0.00004, 0)
+    if (!links) return
+    // No jumps in phase on startup or when the operator stops the machine.
+    // The clock survives both zooming out and a temporary reinforcement.
+    if (actor.machinery) {
+      if (gearTick !== undefined && !still && actor.machinery === 'active') {
+        gearClock += Math.max(0, t - gearTick)
+      }
+      gearTick = t
+      t = gearClock
+    }
+    if (!pedestal.visible) return
+    positionParts(links, (still && !actor.machinery ? 0 : t * 0.65) + at * 0.00004, 0)
     for (const [mesh, joint] of live) {
       mesh.position.copy(joint.offset)
       mesh.quaternion.copy(joint.q)

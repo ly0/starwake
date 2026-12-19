@@ -22,6 +22,12 @@ await game(
     await stable('colony')
     const q = await data()
     assert.equal(q.field.length, 640)
+    const centerLink=p.locator('.ct-rightland .ct-fieldbook')
+    const checkLink=async()=>{
+      assert.equal(await centerLink.getAttribute('href'), 'fieldbook.html#' + q.center)
+      assert.equal(await centerLink.getAttribute('rel'), 'noopener noreferrer')
+    }
+    await checkLink()
     await pick('resource', q.resources[2])
     await wait((i) => messages.workshop?.pages.planet?.raw === i, q.resources[2])
     await set('轨道')
@@ -30,6 +36,8 @@ await game(
     await set('地表')
     await trade('dealer')
     await trade('piStart')
+    await checkLink()
+    await stable('center')
     await trade('piUpgrade')
     await trade('piPreset')
     const farm = (await data()).colony

@@ -52,6 +52,7 @@ type Entity struct {
 	RimM      int      `json:"rimM,omitempty"`
 	Principal string   `json:"principal,omitempty"`
 	Immortal  bool     `json:"immortal,omitempty"`
+	Machinery string   `json:"machinery,omitempty"` // Visible plant only. No fittings or fuel totals.
 	Flag      string   `json:"flag,omitempty"`
 	Wake      wake     `json:"wake,omitzero"`
 	Touch     [3]int16 `json:"touch,omitzero"` // Coarse 10 m cell. Only during a deflection.

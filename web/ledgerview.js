@@ -1,3 +1,4 @@
+import { inFieldbook } from './fieldtypes.js'
 import { pressSource, pressLink, pressData } from './pressmenu.js'
 import {
   icon,
@@ -506,7 +507,7 @@ function inspection(s, v, a) {
   const live = v.castReady && !s.saver
   const drawer = modify('返回商品', { inspect: 0 }, 'small')
   // Public, read-only view. Never carry a pilot or a price into the new tab.
-  const fieldbook = a.branch === 'mobile'
+  const fieldbook = inFieldbook(a.id)
     ? `<a href="fieldbook.html#${a.id}" class="btn small ct-fieldbook" target="_blank" rel="noopener noreferrer">设施图鉴 ↗</a>`
     : ''
   return `<div class="ct-read ct-inspect" data-key="view-${a.id}">

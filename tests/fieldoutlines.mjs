@@ -6,9 +6,13 @@ import { survey } from '../tools/ship/plating.mjs'
 import { mask, score, summary } from '../tools/ship/outlines.mjs'
 import { template, castingBounds, unpackCasting } from '../web/partsweep.js'
 import { distantFrame } from '../web/fieldrange.js'
+import { infrastructure, commandCenter, customsModule } from '../web/fieldtypes.js'
+import { hasDock } from '../web/berthspec.js'
+const network = process.argv.includes('--network')
+const docks = process.argv.includes('--docks')
 const verbose = process.argv.includes('--report')
-const items = JSON.parse(readFileSync('internal/sim/territory.json')).articles.filter(
-  (a) => a.branch === 'mobile',
+const items = JSON.parse(readFileSync('internal/sim/territory.json')).articles.filter((a) =>
+  docks ? hasDock(a.id) : network ? infrastructure(a.id) || commandCenter(a.id) : a.branch === 'mobile',
 )
 const pairs = [],
   detail = [],
@@ -32,18 +36,32 @@ for (const { id, role, art } of items) {
   )
   const geometries = parts.map(template)
   const { center, radius } = castingBounds(geometries)
-  const far = distantFrame({ parts, center, radius })
+  const far = distantFrame({ parts, center, radius }, network || docks)
   assert(far.boundingSphere.radius > 0.56 && far.boundingSphere.radius < 1.2)
   assert([...far.attributes.color.array].every((x) => x >= 0 && Number.isFinite(x)))
   const count = geometries.reduce((sum, g) => sum + g.index.count, 0)
   total += count / 3
   small += far.index.count / 3
   assert(far.index.count > 120 && far.index.count < count, id)
+  // template() shares the decoded position array. Build both remote
+  // variants before the near geometry is centred for comparison.
+  const frame =
+    id === 6834
+      ? distantFrame({ parts: parts.filter((p) => !customsModule(p.role)), center, radius }, true)
+      : null
   for (const g of geometries) {
     g.translate(-center.x, -center.y, -center.z)
     g.scale(1 / radius, 1 / radius, 1 / radius)
   }
   far.rotateX(Math.PI / 2)
+  if (frame) {
+    assert(frame.index.count < far.index.count)
+    frame.rotateX(Math.PI / 2)
+    const bare = project(geometries.filter((_, i) => !customsModule(parts[i].role)))
+    console.log('gantry', score(bare, project([frame])), score(bare, project(geometries)))
+    assert(score(bare, project([frame])) > 0.69)
+    assert(score(bare, project(geometries)) < 0.965)
+  }
   const model = project(geometries)
   const d = project([far])
   detail.push({ first: id, second: 'distant', score: score(model, d) })
@@ -52,12 +70,17 @@ for (const { id, role, art } of items) {
       first: id,
       second: p.id,
       score: score(model, p.model),
-      same: role === p.role,
+      same: network ? commandCenter(id) === commandCenter(p.id) : role === p.role,
       distant: score(d, p.d),
     })
   near.push({ id, model, role, d })
 }
 const kin = pairs.filter((x) => x.same)
+if (network)
+  for (const ground of [true, false]) {
+    const group = kin.filter((row) => commandCenter(row.first) === ground)
+    console.log(ground ? 'ground' : 'orbit', summary(group))
+  }
 console.log('kin', summary(kin))
 console.log('across roles', summary(pairs.filter((x) => !x.same)))
 console.log('kin distant', summary(kin, 'distant'))
@@ -72,9 +95,9 @@ if (verbose) {
 // Only guard against substitution or large losses of detail. A separation
 // score alone says nothing about the aesthetics of an individual model.
 if (!verbose) {
-  assert.equal(near.length, 63)
-  assert.equal(kin.length, 113)
+  assert.equal(near.length, docks ? 14 : network ? 16 : 63)
+  assert.equal(kin.length, docks ? 40 : network ? 56 : 113)
   for (const row of pairs) assert(Math.max(row.score, row.distant) < 0.85, JSON.stringify(row))
-  for (const row of detail) assert(row.score > 0.69, JSON.stringify(row))
+  for (const row of detail) assert(row.score > (network || docks ? 0.82 : 0.69), JSON.stringify(row))
   assert(small < total * 0.4)
 }

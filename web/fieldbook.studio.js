@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { template, unpackCasting, linkage, positionParts, castingBounds } from './partsweep.js'
+import { customsModule, inhabited } from './fieldtypes.js'
+import { quayMetal } from './quaymetal.js'
 import { fieldMetal } from './fieldmetal.js'
 import { plateStock } from './casttextures.js'
 
@@ -59,6 +61,7 @@ function kit({ parts, eye, model }, material) {
   }
   return {
     model,
+    material,
     eye: baseView(eye),
     rig,
     body,
@@ -119,6 +122,7 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
   const plane = new T.OrthographicCamera(-1, 1, 1, -1, 0.025, 160)
   const pointer = new T.Raycaster()
   const steel = fieldMetal()
+  const decks = quayMetal()
   const ink = new T.MeshBasicMaterial({ color: 0xc4e9fb, toneMapped: false, side: T.DoubleSide })
   const quiet = new T.MeshStandardMaterial({ color: 0x273848, roughness: 0.62, metalness: 0.38 })
   scene.add(new T.HemisphereLight(0xc9dfff, 0x968275, 1.19))
@@ -228,14 +232,15 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
     const pick = flags.mode === 'parts' ? flags.part : 0
     // Separating a rotor in motion can let its blades sweep a neighbour.
     // Stop the bench clock while examining the individual mechanisms.
-    positionParts(d.rig, elapsed, apart)
+    const before = d.model.id === 6834 && flags.bare
+    positionParts(d.rig, before ? 0 : elapsed, apart)
     for (const node of d.body.children) {
       const { part, bearing: joint } = node.userData
       const dim = pick && pick !== part
-      node.visible = !(dim && flags.only)
+      node.visible = !(dim && flags.only) && !(before && customsModule(node.name))
       node.position.copy(joint.offset)
       node.quaternion.copy(joint.q)
-      node.material = dim ? quiet : flags.ink ? ink : steel
+      node.material = dim ? quiet : flags.ink ? ink : d.material
     }
   }
   function draw(now) {
@@ -398,7 +403,7 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
       const data = await Promise.all(models.map((d) => load(d, signal)))
       signal.throwIfAborted()
       for (const d of devices) d.dispose()
-      devices = data.map((d) => kit(d, steel))
+      devices = data.map((d) => kit(d, inhabited(d.model.id) ? decks : steel))
       baseline = devices[0].eye
       loading = false
       if (!keep) pointAt()

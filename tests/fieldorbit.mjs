@@ -4,9 +4,15 @@ import { game } from './harness.mjs'
 import { chartworld } from './chartworld.mjs'
 import registry from '../internal/sim/territory.json' with { type: 'json' }
 
-for (const id of [5006, 5020, 5009, 5048, 5056, 5042]) {
-  const fixture = await chartworld(id === 5020 ? 'leap' : 'depot')
-  const post = Object.values(fixture.universe.yards).find((x) => x.item === (id === 5020 ? 5020 : 5006))
+const facilities = [5069, 5129, 5346, 5347, 5348, 5349, 6833, 6834, '6834-built']
+const small = [5006, 5020, 5009, 5048, 5056, 5042]
+for (const form of process.argv.includes('--network') ? facilities : [...small, ...facilities]) {
+  const id = parseInt(form, 10)
+  const permanent = facilities.includes(form)
+  const key = permanent ? id : id === 5020 ? 5020 : 5006
+  const fixture = await chartworld(permanent ? 'plant' + form : id === 5020 ? 'leap' : 'depot')
+  const post = Object.values(fixture.universe.yards).find((x) => x.item === key)
+  assert(post)
   const item = registry.articles.find((x) => x.id === id)
   // Test other shapes at this same location, including those with very
   // different security conditions. This does not exercise placement rules.
@@ -18,30 +24,44 @@ for (const id of [5006, 5020, 5009, 5048, 5056, 5042]) {
   await game(
     async (pilot, errors) => {
       const { p, wait, snapshot } = await pilot(1490, 930, 0)
-      await wait((k) => messages.scene?.entities.some((e) => e.kind === 'depot' && e.variant === k), id)
-      const entity = await p.evaluate(
-        (k) => messages.scene.entities.find((e) => e.kind === 'depot' && e.variant === k),
+      await wait(
+        (k) =>
+          messages.scene?.entities.some(
+            (e) => e.kind === (k > 5062 ? 'habitat' : 'depot') && e.variant === k,
+          ),
         id,
       )
+      const entity = await p.evaluate(
+        (k) =>
+          messages.scene.entities.find(
+            (e) => e.kind === (k > 5062 ? 'habitat' : 'depot') && e.variant === k,
+          ),
+        id,
+      )
+      if (permanent) {
+        assert.equal(entity.rimM, 650)
+        const state = form === 6834 ? 'frame' : [5346, 5347, 5349].includes(id) ? 'standby' : 'active'
+        assert.equal(entity.machinery, state)
+      }
       const row = p.locator('#rows [data-select="' + entity.id + '"]').first()
       await row.click({ timeout: 9000 })
       await p.keyboard.press('v')
       await wait((k) => document.querySelector('#world').dataset.casting === String(k), id, 13000)
       await p.mouse.move(749, 371)
       await p.waitForTimeout(1380)
-      await snapshot('pilot-' + id)
+      await snapshot('pilot-' + form)
       await p.keyboard.press('Control+F9')
       await wait(() => document.body.classList.contains('clean-view'))
       await p.waitForTimeout(430)
-      await snapshot('field-' + id)
+      await snapshot('field-' + form)
       await p.mouse.move(564, 466)
       await p.mouse.down()
       await p.mouse.move(913, 611, { steps: 17 })
       await p.mouse.up()
       await p.waitForTimeout(640)
-      await snapshot('stern-' + id)
+      await snapshot('stern-' + form)
       assert.deepEqual(errors, [])
-      console.log('PASS in-world model', id, entity.name, entity.rimM)
+      console.log('PASS in-world model', id, entity.name, entity.rimM, entity.machinery || '')
     },
     { ...fixture, serverBinary: process.env.SW_SYSTEM_SERVER },
   )

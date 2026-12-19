@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>拆开一座移动补给坞</h2><p>从换装臂找到进给台，再把四款监听站放到一起转动。</p></div>${linkArrow(guide('equipment-203'),'查看 63 款设施')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从中继跃桥到行星基地</h2><p>从桥中央看穿两排线圈，或从侧面看海关桁架装上查验舷廊。</p></div>${linkArrow(guide('meridian-204'),'查看军团和行星设施')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

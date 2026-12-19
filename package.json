@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.203.0",
+  "version": "0.204.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -204,7 +204,7 @@
     "test:citadel": "node tests/portticket.mjs && node tests/inbound.mjs && node tests/fortlanding.mjs && node tests/fortlanding.mjs --flat && node tests/standrange.mjs && node tests/stayoutside.mjs && node tests/stayoutside.mjs --small && npm run test:tether && go test -count=1 -run '^Test(Citadel|Corporate|Passenger)' ./internal/sim && node tests/corpsites.mjs && node tests/citadelmenu.mjs && node tests/fittedhud.mjs && node tests/citadel.mjs && node tests/quayfleet.mjs",
     "test:pioneer": "go test -count=1 -run '^TestPioneer' ./internal/sim && python3 -B tools/ship/pioneer/shiplog.py --check && python3 -B tools/ship/pioneer/register.py --check && python3 -B tools/ship/pioneer/directory.py --check && node tests/apronfit.mjs && node tests/pioneer.mjs && node tests/capitalexit.mjs",
     "test:parcel": "go test -count=1 -run '^TestParcel' ./internal/sim && node tests/parcel.mjs && node tests/parcelcatalog.mjs && node tests/parcelregional.mjs && node tests/parcelproduction.mjs && node tests/parcelrestart.mjs && node tests/pickup.mjs && node tests/sisters.mjs",
-    "test:fieldbook": "node tools/ship/fieldbook.mjs --check && node tests/fieldoutlines.mjs && node tests/fieldbook.mjs && node tests/fieldmarket.mjs && node tests/fieldorbit.mjs",
+    "test:fieldbook": "node tools/ship/fieldbook.mjs --check && node tests/fieldoutlines.mjs && node tests/fieldoutlines.mjs --network && node tests/fieldoutlines.mjs --docks && node tests/fieldrange.mjs && node tests/fieldbook.mjs && node tests/fieldmarket.mjs && node tests/fieldorbit.mjs",
     "test:coasts": "python3 -B tools/territory/design.py --check && python3 -B tools/territory/nuages.py --check && node tests/harborcasting.mjs && node tests/inspectmill.mjs",
     "test:backgrounds": "node tests/enrollment.mjs",
     "test:estates": "node tests/landline.mjs && node tests/harbour.mjs && node tests/cradle.mjs && node tests/leap.mjs && node tests/jumplights.mjs && node tests/lightbend.mjs && node tests/broadsignal.mjs && node tests/cabinet.mjs && node tests/prismwalk.mjs && node tests/millfloor.mjs && node tests/pier.mjs && node tests/lunascope.mjs && node tests/moonworks.mjs && node tests/autowell.mjs",

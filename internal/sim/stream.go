@@ -14,6 +14,7 @@ type signature struct {
 	RimM      int    `json:"rimM,omitempty"`
 	Principal string `json:"principal,omitempty"`
 	Immortal  bool   `json:"immortal,omitempty"`
+	Machinery string `json:"machinery,omitempty"`
 	Flag      string `json:"flag,omitempty"`
 	ID        string `json:"id"`
 	Kind      string `json:"kind"`
@@ -26,7 +27,7 @@ type signature struct {
 }
 
 func signatureOf(e *Entity) signature {
-	return signature{e.RimM, e.Principal, e.Immortal, e.Flag, e.ID, e.Kind, e.Name, e.Badge, e.MaxHP, e.Class, e.Variant, e.Livery}
+	return signature{e.RimM, e.Principal, e.Immortal, e.Machinery, e.Flag, e.ID, e.Kind, e.Name, e.Badge, e.MaxHP, e.Class, e.Variant, e.Livery}
 }
 
 type sectorStream struct {

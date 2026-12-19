@@ -65,8 +65,9 @@ def casting(x):
     width = bound(look)
     field = branch == 'mobile'
     dock = branch in ('haven','works','foundry')
-    bake = harbor_shadows() if field or dock or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
-    if (field or dock) and os.getenv('SW_BLENDER_SOURCES'):
+    grid = branch in ('relay', 'orbit', 'center') or role in ('claim', 'hub')
+    bake = harbor_shadows() if field or dock or grid or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
+    if (field or dock or grid) and os.getenv('SW_BLENDER_SOURCES'):
         folder = Path(os.environ['SW_BLENDER_SOURCES']).resolve()
         folder.mkdir(parents=True, exist_ok=True)
         # Keep the actual view, layers and materials editable outside the game.
@@ -74,7 +75,7 @@ def casting(x):
         face(cam)
         cam.data.ortho_scale = width
         bpy.context.preferences.filepaths.save_version=0
-        stem = 'Citadel' if dock else 'Deployable'
+        stem = 'Citadel' if dock else 'Infrastructure' if grid else 'Deployable'
         bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{stem}-{k}.blend'), compress=True, copy=True)
     export(k, look, high, base=10000, occlusion=bake)
     render(k, look, width)
@@ -120,10 +121,14 @@ def facility(k, b, r, q, paint, vein, glow):
     if b in ('works','foundry'):
         from ironworks import INDUSTRIES
         return INDUSTRIES[k]()
-    if b == 'relay' or r in ('hub','bastion','tower','civic','customs'):
+    if b in ('relay', 'orbit') or r in ('claim','hub'):
+        from backbone import NETWORK
+        return NETWORK[k]()
+    if b == 'center':
+        from colonies import CENTERS
+        return CENTERS[k]()
+    if r in ('bastion','tower','civic'):
         return harbor_city(k, b, r, q, paint, vein, glow)
-    if b=='center':
-        paint,vein,glow=colors[[0,3,9,8,6,2,4,7,1][q['world']]]
     frame = (k//3)%3
     n = 3 + k%4
     layer('骨架', (0,0,-.65))
@@ -132,7 +137,7 @@ def facility(k, b, r, q, paint, vein, glow):
     disk(-.68, .64, .15, vein, n*2)
     disk(-.84, .34, .29, lead)
     rim((0,0,-.88),.32,.045,glow)
-    if frame==1 or b=='center':
+    if frame==1:
         disk(-.32, .89, .14, steel)
         rim((0,0,-.25), .79, .042, glow)
     layer('承运架', (0,0,-.3))
@@ -140,10 +145,7 @@ def facility(k, b, r, q, paint, vein, glow):
         rot=(0,0,a)
         box((.76*c,.76*s,-.04),(1,.19,.17),steel,rot)
         box((1.1*c,1.1*s,-.03),(.37,.35,.6),carbon,rot)
-        if b=='center':
-            strip((c*.86,s*.86,-.27),(c*1.37,s*1.37,-.98),.14,steel)
-            box((1.37*c,1.37*s,-.98),(.37,.38,.13),vein,rot)
-        elif frame==0:
+        if frame==0:
             rod((1.12*c,1.12*s,.26), .17, 1.35, lead, n=12)
             rod((1.12*c,1.12*s,.96), .091, .12, glow,n=12)
         elif frame==1:
@@ -162,11 +164,7 @@ def facility(k, b, r, q, paint, vein, glow):
     layer('信标', (0,0,1.06), spin=.052)
     disk(.52,.54,.18,vein,n*2)
     disk(.63,.44,.13,steel)
-    if b=='center':
-        orb((0,0,.69),(.46,.46,.37),paint)
-        rim((0,0,.67),.48,.05,glow)
-        disk(1,.18,.18,steel)
-    elif r in ('lens','ear','radio','observer','pin','labs','assay','weather','lookout','static','guide','flare','quiet','light','finder'):
+    if r in ('lens','ear','radio','observer','pin','labs','assay','weather','lookout','static','guide','flare','quiet','light','finder'):
         rod((0,0,.92),.083,.69,silver)
         for sz,height in [(.48,1.05),(.32,1.28)]:
             rim((0,0,height),sz,.064,paint,(0,.37,0))

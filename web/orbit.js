@@ -1,3 +1,4 @@
+import { infrastructure } from './fieldtypes.js'
 import { hasDock } from './berthspec.js'
 import { shipModel } from './shipkeys.js'
 import { localDeck } from './runway.js'
@@ -630,7 +631,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch = Math.atan2(z, Math.hypot(x, y))
       wantRange = Math.max(.135, (3.18 + .16 * portrait) * station.obj.scale.x)
     }
-    if (station.kind === 'habitat' && hasDock(station.prior.variant) && !axis) {
+    if (station.kind === 'habitat' && (hasDock(station.prior.variant) || infrastructure(station.prior.variant)) && !axis) {
       // Use the casting's three-quarter view, even when the approach
       // comes in on the narrow edge of a civil ring. Only V sets this.
       const [x, y, z] = station.obj.userData.solid.userData.eye || [3.2, -6.9, 2.7]

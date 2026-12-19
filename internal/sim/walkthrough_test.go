@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -35,6 +36,15 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if stage, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "plant"); ok {
+		code, converted := strings.CutSuffix(stage, "-built")
+		item, err := strconv.Atoi(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plantChart(t, w, clock, path, ids, item, converted)
+		return
+	}
 	if operationFixture(t, w, clock, path, ids[0], os.Getenv("SW_TEST_STAGE")) {
 		return
 	}

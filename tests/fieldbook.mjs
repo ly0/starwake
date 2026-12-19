@@ -4,8 +4,9 @@ import { resolve, sep } from 'node:path'
 import { chromium } from 'playwright'
 const root = resolve('web')
 const records = JSON.parse(await readFile('web/fieldbook.json'))
-const families = [...new Set(records.map((a) => a.role))].map((role) =>
-  records.filter((a) => a.role === role),
+const groupOf = (a) => a.family || a.role
+const families = [...new Set(records.map(groupOf))].map((role) =>
+  records.filter((a) => groupOf(a) === role),
 )
 const local = 'http://models.invalid'
 const entry = process.env.SW_FIELDBOOK || local + '/fieldbook.html'
@@ -147,6 +148,32 @@ try {
     if (first.role === 'snare' || first.role === 'tractor') await check(p, first.role)
   }
   if (!entry.startsWith('file:')) assert.equal(seen.size, records.length)
+  await p.goto(entry + '#6834/frame')
+  await ready(p, 6834)
+  assert.equal(await p.locator('#frame').getAttribute('aria-pressed'), 'true')
+  assert.match(await p.innerText('#factory'), /5 个部件/)
+  assert(await p.locator('#play').isDisabled())
+  await check(p, 'gantry')
+  await p.locator('#office').click()
+  assert.equal(await p.locator('#office').getAttribute('aria-pressed'), 'true')
+  assert.match(await p.innerText('#factory'), /8 个部件/)
+  assert(p.url().endsWith('#6834'))
+  await p.locator('#frame').click()
+  await p.locator('[data-mode=parts]').click()
+  assert(await p.locator('#conversion').isHidden())
+  await p.waitForSelector('#pins button')
+  assert.equal(await p.locator('#pins button').count(), 8)
+  await p.goto(entry + '#6829/compare')
+  await ready(p, [6825, 6826, 6827, 6828, 6829, 6830, 6831, 6832])
+  await check(p, 'colony')
+  assert.match(await p.innerText('#facts'), /气态行星/)
+  await p.locator('#variants [data-id="6832"]').click()
+  assert.match(await p.innerText('#facts'), /等离子行星/)
+  await p.goto(entry + '#5349/parts')
+  await ready(p, 5349)
+  await check(p, 'passage')
+  assert.match(await p.innerText('#usage'), /配对/)
+  assert.doesNotMatch(await p.innerText('#facts'), /undefined|NaN/)
   if (!process.env.SW_FIELDBOOK) {
     broken = true
     await p.goto(entry + '#5002')
