@@ -33,6 +33,19 @@ node site/recordings.mjs --check FA-32-stroke.mp4
 
 命令同时接受发布文件名和清单中登记的项目路径。省略文件名会处理全部录像，当前共 159 段，约 6.63 GB。准备完整便携包时可运行 `node site/recordings.mjs --restore`，已有正确文件会跳过。文件内容有变化时，命令会报告冲突并保留原件。
 
+## 检查展厅资源
+
+0.197.0 的远港巡检需要浏览器端的模型读取、金属着色和纹理脚本，Three.js 与许可，以及编号 5332 至 5345 的 14 份原始网格。工作流先排除游戏二进制文件，再逐项取回展厅用到的文件。构建程序把这 14 份网格压缩成 `.swd`，供浏览器按需读取。
+
+若增加展厅内容，同时更新 `site/assets.mjs` 和 `.github/workflows/pages.yml` 的取件范围。以下命令可从仓库根目录检查 Git 实际选中的模型。该版本应恰好列出上述 14 份网格。
+
+```sh
+rules=$(mktemp)
+sed -n 's/^            \([!\/].*\)$/\1/p' .github/workflows/pages.yml > "$rules"
+git ls-files '*.bin' | git sparse-checkout check-rules --no-cone --rules-file "$rules"
+rm "$rules"
+```
+
 ## 增补内容
 
 - **手册**　把 Markdown 放在 `docs/`，并在 `site/catalog.mjs` 的所属分组加一行 `文件名去掉后缀|标题|简介`。文件名决定网址。更新段落时，检查指向该标题的链接。

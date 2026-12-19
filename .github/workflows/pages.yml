@@ -36,6 +36,15 @@ jobs:
             /web/art/
             /web/media/
             !*.bin
+            /web/partsweep.js
+            /web/pressmetal.js
+            /web/quaymetal.js
+            /web/casttextures.js
+            /web/vendor/three.core.js
+            /web/vendor/three.module.js
+            /web/vendor/three.LICENSE
+            /web/art/mill/533[2-9].bin
+            /web/art/mill/534[0-5].bin
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
