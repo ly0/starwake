@@ -18,6 +18,7 @@ import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
 import { combatSubject } from './contactcard.js'
+import { combatLinks } from './crosslight.js'
 import { receiverStrip } from './receiverstrip.js'
 import { oreCaption } from './moonore.js'
 import { personalLabel } from './relations.js'
@@ -229,7 +230,7 @@ const state = {
 const s = state
 // Training seats retain their bootstrap and asset list until they exit.
 // Load optional flight panels and their styles from the same revision.
-for (const href of ['missionrail.css', 'rackmeter.css', 'contactcard.css']) {
+for (const href of ['missionrail.css', 'rackmeter.css', 'contactcard.css', 'crosslight.css']) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = href
@@ -1531,6 +1532,7 @@ function updateModules() {
   if (!m) return
   const root = $('#modules')
   s.rackMeter?.refresh()
+  s.combatLinks?.refresh()
   if (pilotingPod(s)) {
     root.classList.remove('independent')
     updateDOM(root, podFlight(s))
@@ -3003,6 +3005,7 @@ s.fireControl = missionGuns(s, {
   local: () => !directory.selected() && !s.landing && !targets.movingKey(),
 })
 s.contactCard = combatSubject(s, { targets, act, select, toast })
+s.combatLinks = combatLinks(s)
 s.reports = casualtyDesk(s, { send, select, act, toast })
 const lifeSupport = capsuleActions(s,{send,toast,panel,route,select})
 $('#services').addEventListener('contextmenu', (ev) => {

@@ -41,6 +41,13 @@ for(const plan of plans) {
         window.outgoing=[]
         proto.send=function(data){
           const packet=JSON.parse(data)
+          // The local simulation and Chrome share a clock. Datalink
+          // refreshes the brief as each 20-minute offer period ends.
+          // Only exempt the unparameterized read across that boundary.
+          if (packet.op==='brief' && packet.mode==='' && Object.keys(packet).length===2 &&
+            Math.floor(messages.brief?.time/1200)<Math.floor(Date.now()/1200000)) {
+            return send.call(this,data)
+          }
           outgoing.push([packet.op,packet.mode||''])
           return send.call(this,data)
         }

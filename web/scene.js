@@ -14,7 +14,7 @@ import { flightStrip } from './flightstrip.js'
 import { drawTiming } from './linecaption.js'
 import { lineState } from './racepath.js'
 import { arrivalCard } from './arrivalcard.js'
-import { contactLabels } from './contactlabels.js'
+import { contactLabels, fieldBearing, maskedPoint } from './contactlabels.js'
 import { lockBox } from './lockbox.js'
 import { rocketTrace } from './rockettrack.js'
 import { flightPhase, pigments } from './plasma.js'
@@ -415,7 +415,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       n = document.createElement('button')
       n.className = 'marker'
       n.innerHTML =
-        '<div class="lock"></div><span class="symbol"></span><div class="tag"><b></b><small></small><div></div><em class="scan-clock"></em></div>'
+        '<div class="lock"></div><span class="symbol"></span><div class="tag"><b></b><small></small><div></div><em class="scan-clock"></em></div><i class="glance" aria-hidden="true"></i>'
       n.onclick = () => select(e.id, s.overviewDesk?.independent())
       n.dataset.entity = e.id
       markers.append(n)
@@ -443,7 +443,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
     }
     const tracking = s.sensorTrack?.(e.id)
-    const large = active || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
+    const large = active || (p.traced && !s.tactical) || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
     const markerClass =
       'marker ' +
       e.kind +
@@ -459,6 +459,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       (p.direction !== undefined ? ' bearing' : '') +
       (x > w * 0.63 ? ' flip' : '')
     if (n.className !== markerClass) n.className = markerClass
+    n.toggleAttribute('data-linked', !!p.traced)
     if (tracking?.left || tracking?.waiting) {
       const countdown = tracking.waiting ? '等待靠近' : (tracking.left / 5).toFixed(1) + ' s'
       if (n.dataset.scan !== countdown) {
@@ -515,6 +516,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         x: Math.round(x),
         y: Math.round(y),
         selected: active,
+        // Never slide a clickable name away from the cursor that raised it.
+        traced: p.traced && !s.combatLinks?.onMarker(),
         covered: p.covered,
         flip: x > w * 0.63,
       })
@@ -856,6 +859,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       cy = mid + shift - (shift ? me.y * chart() : 0)
     }
     const assay=s.assay?.active()&&!s.minimal
+    const linked = !s.minimal && s.combatLinks?.current()
     const points = [],
       seen = new Set(),
       k = chart()
@@ -873,11 +877,12 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         d: e.distance,
         important,
         label,
+        traced: e.id === linked,
         mineral,
       })
       seen.add(e.id)
     }
-    let relay
+    let relay, optical
     let origin = { x: cx + me.x * k, y: cy + me.y * k },
       nose = origin
     s.bodyMenu?.frame(t)
@@ -949,6 +954,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         return
       }
       origin = camera.origin
+      optical = camera.optical
       if (canvas.dataset.watchLane === 'berths' && s.gateWatch?.open())
         berthContacts = s.gateWatch.berths.overlay(ctx, points, s.id, origin, camera.gateScale)
       s.soundings?.draw(ctx, points)
@@ -971,8 +977,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     if (field) {
       const subject = s.engagement?.subject()
       const survey = canvas.dataset.encounter === 'field'
-      if (subject || survey) for (const p of points) {
-        if (subject === p.e.id || s.sensorTrack?.(p.e.id) ||
+      if (subject || survey || linked) for (const p of points) {
+        if (p.traced || subject === p.e.id || s.sensorTrack?.(p.e.id) ||
             (survey && field.marks?.some(m => m.id === p.e.id))) {
           p.engaged = p.label = true
         }
@@ -1014,7 +1020,11 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       )
     }
     const taken = []
-    const indicators = []
+    const windows = field && optical && !field.outcome && !document.body.classList.contains('cinema')
+      ? arrange.panels(t, w, h) : null
+    const indicators = windows
+      ? points.filter(p => !p.back && (p.important || p.engaged) && !maskedPoint(p.x,p.y,windows))
+      : []
     captions.length = 0
     let card = false
     const crewInFrame = s.aidWatch?.optic.members(pairFocus)
@@ -1058,14 +1068,23 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         continue
       }
       if (
-        !p.show &&
+        (!p.show || (windows && maskedPoint(x,y,windows))) &&
         !s.tactical &&
         !longExposure &&
         e.id !== pairFocus && !crewInFrame?.has(e.id) &&
         (e.id === s.selected || e.id === s.route?.selected() ||
-          (!s.minimal && field && s.sensorTrack?.(e.id))) &&
+          (!s.minimal && field && (s.sensorTrack?.(e.id) || p.traced))) &&
         !self.docked
       ) {
+        if (windows) {
+          const place = fieldBearing(p, optical, w, h, right, windows, indicators)
+          if (place) {
+            const edge = { ...p, ...place, covered: false, show: true }
+            indicators.push(edge)
+            marker(edge)
+            continue
+          }
+        }
         const dx = (x - w * 0.46) * (p.back ? -1 : 1),
           dy = (y - h * 0.5) * (p.back ? -1 : 1)
         const edgeX = dx < 0 ? w * 0.46 - (w >= 900 ? 114 : 55) : right - w * 0.46 - 39

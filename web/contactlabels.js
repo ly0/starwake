@@ -9,9 +9,9 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
     y = Math.round(p.y)
   const locked = !!p.selected
   const sign = p.flip ? -1 : 1
-  const r = locked ? 28 : 16
+  const r = p.traced ? (locked ? 34 : 26) : locked ? 28 : 16
   const side = (d) => (d > 0 ? r : -r - width)
-  const above = locked ? -r - height : -height - 17
+  const above = locked || p.traced ? -r - height : -height - 17
   const middle = -width / 2
   const near = [
     [middle, r],
@@ -70,7 +70,7 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
 }
 
 const frames =
-  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,#underfire,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#bearing,#drive-console,#incident,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
+  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,#underfire,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#bearing,#drive-console,#incident,#rack-meter,#course-settings,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
 
 // Controls such as the inclinometer and the deep-space sights can be
 // mounted after the scene. Sample them together at the HUD refresh rate.
@@ -88,16 +88,22 @@ export function contactLabels() {
   const display = (el, k, v) => {
     if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v)
   }
-  return function resolve(labels, now, w, h, tactical = null, spanLabel = null, marks = null) {
-    if (!labels.length || document.body.classList.contains('cinema')) return
+  function panels(now, w, h) {
     const helm = document.getElementById('drive-console')?.hidden
-    if (now >= until || lastW !== w || lastH !== h || helm !== lastHelm) {
+    if (now >= until || now < until - 0.2 || lastW !== w || lastH !== h || helm !== lastHelm) {
       lastHelm = helm
       lastW = w
       lastH = h
       until = now + 0.13
       fixed = panelBounds()
     }
+    return fixed
+  }
+  resolve.panels = panels
+  return resolve
+  function resolve(labels, now, w, h, tactical = null, spanLabel = null, marks = null) {
+    if (!labels.length || document.body.classList.contains('cinema')) return
+    panels(now, w, h)
     const bounds = { left: w >= 900 ? 65 : 8, top: w >= 900 ? 8 : 61, right: w - 9, bottom: h - 10 }
     const reserved = fixed.slice()
     if (spanLabel) reserved.push(spanLabel)
@@ -108,13 +114,13 @@ export function contactLabels() {
       for (const p of tactical) if (p.show) reserved.push(at(p.x - 10, p.y - 10, 20, 20))
     }
     const visible = labels
-      .sort((a, b) => Number(b.selected) - Number(a.selected))
+      .sort((a, b) => Number(b.selected) - Number(a.selected) || Number(!!b.traced) - Number(!!a.traced))
       .map((p) => {
         const { offsetWidth: width, offsetHeight: height } = p.node.querySelector('.tag')
         return { p, width, height }
       })
     for (const { p } of visible) {
-      const d = p.selected ? 20 : 10
+      const d = p.traced ? (p.selected ? 27 : 20) : p.selected ? 20 : 10
       reserved.push(at(p.x - d, p.y - d, d * 2, d * 2))
     }
     for (const { p, width, height } of visible) {
@@ -130,7 +136,7 @@ export function contactLabels() {
       display(el, '--tag-x', result.ox + 'px')
       display(el, '--tag-y', result.oy + 'px')
       display(el, '--tag-side', result.align)
-      const gap = p.selected ? 22 : 10
+      const gap = p.traced ? (p.selected ? 28 : 20) : p.selected ? 22 : 10
       const line = result.d - gap - 4
       el.toggleAttribute('data-leader', line > 4)
       if (line > 4) {
@@ -140,4 +146,61 @@ export function contactLabels() {
       }
     }
   }
+}
+
+// A sight can be hidden by the mission rail even when its projection is
+// inside the canvas. Treat the actual opaque HUD as part of the edge.
+export function maskedPoint(x, y, windows, gap = 8) {
+  return windows.some(
+    (b) => x > b.left - gap && x < b.right + gap && y > b.top - gap && y < b.bottom + gap,
+  )
+}
+
+// Slide an arrow along its ray to the nearest free point. If several ships
+// share a bearing, slide subsequent arrows into the adjacent lane, keeping
+// their direction, original object and world-space coordinates untouched.
+export function fieldBearing(point, axis, w, h, right, windows, occupied) {
+  const sign = point.back ? -1 : 1
+  const dx = (point.x - axis.x) * sign
+  const dy = (point.y - axis.y) * sign
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null
+  const direction = Math.atan2(dy, dx)
+  const ux = Math.cos(direction),
+    uy = Math.sin(direction)
+  const left = w >= 900 ? 98 : 34
+  const maxX = Math.max(left + 60, right - 31)
+  const top = Math.max(35, h * 0.2)
+  const bottom = h * 0.79
+  const cx = clamp(axis.x, left + 24, maxX - 24)
+  const cy = clamp(axis.y, top + 24, bottom - 24)
+  const rx = (ux < 0 ? left - cx : maxX - cx) / (ux || 1e-12)
+  const ry = (uy < 0 ? top - cy : bottom - cy) / (uy || 1e-12)
+  const vertical = rx < ry
+  const radius = Math.min(rx, ry)
+  const edgeX = cx + ux * radius,
+    edgeY = cy + uy * radius
+  for (const shift of [0, 48, -48, 96, -96, 144, -144, 192, -192, 240, -240]) {
+    const ax = edgeX + (vertical ? 0 : shift)
+    const ay = edgeY + (vertical ? shift : 0)
+    if (ax < left - 1 || ax > maxX + 1 || ay < top - 1 || ay > bottom + 1) continue
+    // Each clipping step leaves one entire rectangle behind, even where
+    // two windows overlap. Round only after solving the intersection.
+    let x = ax,
+      y = ay
+    for (let i = 0; i <= windows.length; i++) {
+      const b = windows.find(
+        (b) => x > b.left - 26 && x < b.right + 26 && y > b.top - 26 && y < b.bottom + 26,
+      )
+      if (!b) break
+      const tx = ax === cx ? -1 : ((ax > cx ? b.left - 27 : b.right + 27) - cx) / (ax - cx)
+      const ty = ay === cy ? -1 : ((ay > cy ? b.top - 27 : b.bottom + 27) - cy) / (ay - cy)
+      const t = Math.max(tx, ty)
+      x = cx + (ax - cx) * Math.max(0, t)
+      y = cy + (ay - cy) * Math.max(0, t)
+    }
+    if (Math.hypot(x - cx, y - cy) < 44 || maskedPoint(x, y, windows, 25)) continue
+    if (occupied.some((p) => p !== point && Math.hypot(p.x - x, p.y - y) < 44)) continue
+    return { x, y, direction }
+  }
+  return null
 }

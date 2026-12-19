@@ -2696,6 +2696,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         ? gateRange(inbound.gate, inbound.span, (x, y, z) => place({}, aim.set(x, y, z)))
         : null,
       origin,
+      // Projection of the optical axis after the combat camera has made
+      // room for the HUD. A bearing must follow the lens when it shifts.
+      optical: {
+        x: (1 - cam.projectionMatrix.elements[8]) * w / 2,
+        y: (1 + cam.projectionMatrix.elements[9]) * h / 2,
+      },
       nose,
       horizon,
       curve,

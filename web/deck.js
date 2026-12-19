@@ -565,6 +565,7 @@ export function deck(s, { route, send }) {
     s.operationLayout?.sync()
     updateDOM($('#incident'), waveConsole(s) + flightCard(s) + weather(s))
     s.operationLayout?.coalesce()
+    s.combatLinks?.refresh()
     fill('#bearing', bearing(s))
     syncTimes(s)
   }

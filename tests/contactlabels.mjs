@@ -1,4 +1,4 @@
-import { placeContact } from '../web/contactlabels.js'
+import { placeContact, fieldBearing, maskedPoint } from '../web/contactlabels.js'
 import assert from 'node:assert/strict'
 const boxes = [
   [320, 568],
@@ -67,3 +67,47 @@ assert.equal(
 )
 assert(adjusted && free > n * 0.75 && blocked)
 console.log('PASS caption layout', { n, free, adjusted, blocked })
+
+// Exercise off-axis projections and rear contacts. The tiny arrow still
+// has to point toward the target after the badge moves out from under a
+// sidebar or a second badge reserves the closest place.
+let placed = 0
+for (const [w, h] of boxes) {
+  const axis = { x: w * (w >= 900 ? 0.429 : 0.51), y: h * 0.448 }
+  const right = w >= 900 ? w - Math.min(358, w * 0.27) : w - 22
+  const rail = w >= 1100 && h >= 680
+  const panels =
+    w >= 900
+      ? [
+          { left: right + 12, right: w - 8, top: 10, bottom: h * 0.84 },
+          { left: 70, right: rail ? 327 : 236, top: 88, bottom: h * (rail ? 0.56 : 0.32) },
+          { left: w * 0.37, right: right - 5, top: 4, bottom: h * 0.163 },
+          { left: w * 0.32, right: w * 0.66, top: h * 0.82, bottom: h },
+        ]
+      : [{ left: 18, right: w - 18, top: h * 0.72, bottom: h }]
+  if (rail) panels.push({ left: 70, right: 309, top: h * 0.55, bottom: h * 0.71 })
+  for (let degree = 0; degree < 360; degree++) {
+    const angle = (degree * Math.PI) / 180
+    const goal = { x: Math.cos(angle), y: Math.sin(angle) }
+    for (const back of [false, true]) {
+      const s = back ? -5000 : 5000
+      const point = Object.freeze({ x: axis.x + s * goal.x, y: axis.y + s * goal.y, back })
+      const p = fieldBearing(point, axis, w, h, right, panels, [])
+      assert(p, [w, h, degree, back].join(' '))
+      assert(Math.abs(Math.sin(p.direction) - goal.y) < 1e-8)
+      assert(Math.abs(Math.cos(p.direction) - goal.x) < 1e-8)
+      assert(p.x >= 24 && p.x <= right - 24 && p.y >= 24 && p.y <= h - 24)
+      assert(!maskedPoint(p.x, p.y, panels, 24))
+      placed++
+      if (rail) {
+        const other = fieldBearing(point, axis, w, h, right, panels, [p])
+        assert(other, [w, h, degree, back, 'adjacent'].join(' '))
+        assert.equal(other.direction, p.direction)
+        assert(Math.hypot(p.x - other.x, p.y - other.y) >= 44)
+        assert(!maskedPoint(other.x, other.y, panels, 24))
+        placed++
+      }
+    }
+  }
+}
+console.log('PASS directions and adjacent bearings', placed)
