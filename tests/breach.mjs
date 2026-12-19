@@ -67,6 +67,11 @@ await game(async (pilot, errors) => {
     assert.equal((await inspect(b.p)).self.observed, top.self.observed)
     await b.snapshot('held-contact')
     if (!top.breach) {
+      // The gunner has 40 frame points. With no shield the delayed F2
+      // gets a bonus and can destroy that hull in one shot. Wait for
+      // real recharge so this case opens the frame and leaves it alive.
+      // The loss and capsule transition are exercised by rupturepod.
+      await b.wait(() => messages.self.shield >= 16, null, 12000)
       await fire(2)
       await a.wait(() => messages.battle?.rows?.some((r) => r.fire?.group === 2), null, 12000)
       await fire(2)
@@ -75,6 +80,8 @@ await game(async (pilot, errors) => {
     await b.wait(() => +document.querySelector('#world').dataset.plating?.split('/')[1] > 0)
     await b.snapshot('opened')
     const damage = await inspect(b.p)
+    assert.equal(damage.self.ship, before.self.ship)
+    assert(damage.hull > 0 && damage.hull < before.hull && damage.breach > 0)
     assert.ok(damage.self.observed > 0)
     assert.equal(damage.others, undefined)
     assert.equal((await inspect(a.p)).fx, undefined)

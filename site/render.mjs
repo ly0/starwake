@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>F1 还在打谁？</h2><p>两门炮分头射击，你又选中了维修舰。把鼠标放到 F1 上，沿线看清目标，再从肖像反查槽位。</p></div>${linkArrow(guide('trace-187'),'看分射实机图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>结构还剩 68%，全舰还剩多少？</h2><p>一艘护卫舰被打空了护盾和装甲。对照表盘和整舰余量，再为自己的舰船设好告警。</p></div>${linkArrow(guide('vitals-188'),'看懂损管读数')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

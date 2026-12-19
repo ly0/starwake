@@ -1,12 +1,12 @@
 {
- "ver": "0.187.0",
- "source": "ea6f2b017b67c395a920af657bf51e010b04fe4439973f49d240dc9b1a541390",
+ "ver": "0.188.0",
+ "source": "2005cfedbde57b31a06064b3a9270a3da282063b56a68efe24183c4029f3453f",
  "stock": "90d7bc557b54f4d1d52c551a7db582e40c9b04ba32c4ca7ecd23e0b3ff43b525",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "8e7dd4c7576b31bbf7f33f2f80e7029053ac876c782e8f26cf7ab64e3e443a33",
   "web/orbit.js": "971bcd9c9ab6db31c9836c774efcdf61465fa27e2993e11c36efaab8a58b4a55",
-  "web/client.js": "fbbf3091f34edfb4057b71f53aeffc991d5adb578ce25997ff279504462ce32e",
+  "web/client.js": "589c2d17dcc3c630929680f0dd093b009b4863127b6ba7b6c8a6a82cc8f1fca2",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "06825771c54a66e7eec2f6abf139253f69a0f797b7140d58ce0d3e3cddd51f4c",
   "web/approachplanes.js": "d7457ce0064e8fc0cd96a941c6270db8b477afc477cfaa3c10eaaa2b657338f1",

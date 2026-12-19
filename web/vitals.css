@@ -1,0 +1,212 @@
+/* The tick shares its scale with the exact fill, behind a thin 10% grid.
+   The shadow keeps each threshold visible over filled and empty regions. */
+.vitals .stats .meter div {
+  position: relative;
+  height: 5px;
+  transform: none;
+  mask: none;
+  background: #172d3e;
+  box-shadow: 0 0 0 1px #9cdbff12;
+}
+.vitals .stats .meter div::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(10% - 1px),
+    #06121fd9 calc(10% - 1px) 10%
+  );
+}
+.vitals .stats .meter b {
+  background-image: linear-gradient(180deg, #ffffff33, transparent 55%, #02162244);
+  transition: none;
+}
+.vitals .stats .reserve-limit:not([hidden]) {
+  display: block;
+  z-index: 1;
+  position: absolute;
+  pointer-events: none;
+  bottom: -3px;
+  width: 6px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: #e9f4fe;
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+}
+.vitals .stats .meter.critical {
+  color: #ff9483;
+  background: linear-gradient(90deg, #fd553421, transparent 68%);
+}
+.vitals .stats .meter.critical .reserve-limit {
+  background: #ff9b71;
+}
+.vitals .stats .meter.critical div {
+  background: repeating-linear-gradient(125deg, #64252a 0 4px, #3a1926 4px 7px);
+}
+.vitals .stats .meter.critical div b {
+  background-color: #ff6257;
+}
+.vitals .stats .meter.critical span {
+  color: #ffb19f;
+  text-shadow: 0 0 6px #f64731a6;
+}
+.vitals .stats .meter.critical i[data-icon] {
+  color: #ff9483;
+}
+.vitals .stats #energy.damped i[data-icon] {
+  color: #e6acff;
+}
+.vitals .stats #energy.damped div b {
+  background: repeating-linear-gradient(115deg, #da99ef 0 4px, #9f72ac 4px 6px);
+}
+.vitals .stats .shipname {
+  position: relative;
+}
+.vitals .shipname:has(.reserve-alarm:not([hidden])) > :not(.reserve-alarm) {
+  visibility: hidden;
+}
+.reserve-alarm:not([hidden]) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  inset: 0;
+  background: linear-gradient(100deg, #581b19e8, #24141de6 70%, transparent);
+  box-shadow: inset 2px 0 #ff855b;
+  padding-left: 4px;
+  color: #ffb49a;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.reserve-alarm em {
+  margin-left: auto;
+  font: 600 12px var(--digits);
+  color: white;
+}
+.reserve-alarm[data-layer='hull'] {
+  color: #ffdbcf;
+  background: linear-gradient(100deg, #a33824, #511614f5 70%, #120a0fd6);
+}
+#reserve-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+#reserve-meter:not([hidden]) {
+  display: block;
+  position: fixed;
+  pointer-events: none;
+  z-index: 58;
+  width: 318px;
+  max-width: calc(100vw - 12px);
+  padding: 10px 11px 6px;
+  color: #e4f0fa;
+  background: linear-gradient(117deg, #10273bee, #06101cf7 64%), #060f1dcb;
+  border: 1px solid #42637a;
+  border-top-color: #9bd3ed;
+  box-shadow: 0 10px 27px #0009;
+  font:
+    12px/1.45 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#reserve-meter header,
+#reserve-meter footer,
+#reserve-meter b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#reserve-meter header {
+  color: #dff2ff;
+  font-size: 13px;
+}
+#reserve-meter strong {
+  margin-left: auto;
+  font: 600 12px var(--digits);
+  color: white;
+}
+#reserve-meter .hp-pool {
+  display: flex;
+  gap: 2px;
+  margin: 8px 0 9px;
+  height: 7px;
+}
+#reserve-meter .hp-pool div {
+  flex: 0 1 0;
+  background: color-mix(in srgb, var(--layer) 24%, #030d19);
+}
+#reserve-meter .hp-pool b {
+  display: block;
+  height: 100%;
+  background: var(--layer);
+}
+#reserve-meter :is(.hp-columns, .hp-row) {
+  display: grid;
+  grid-template-columns: 75px 1fr 47px;
+  align-items: center;
+}
+#reserve-meter :is(.hp-columns, .hp-row) > :not(:first-child) {
+  text-align: right;
+}
+#reserve-meter .hp-columns {
+  color: #9eb5c8;
+  font-size: 11px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #acc9e530;
+}
+#reserve-meter .hp-row {
+  padding: 4px 0;
+  border-bottom: 1px solid #c1def210;
+}
+#reserve-meter .hp-row b {
+  font-weight: 500;
+  color: var(--layer);
+}
+#reserve-meter .hp-row span {
+  font: 500 12px var(--digits);
+}
+#reserve-meter .hp-row em {
+  font-style: normal;
+  color: #b1c6d8;
+}
+#reserve-meter .hp-row[data-low] {
+  background: linear-gradient(95deg, #ca4e2536, #7c291534);
+}
+#reserve-meter .hp-row[data-low] :is(span, em) {
+  color: #ffaf93;
+}
+#reserve-meter .hp-row[data-low] em {
+  font-weight: 700;
+}
+#reserve-meter .hp-row[data-focus] {
+  background-color: #6399af33;
+  box-shadow: -3px 0 var(--layer);
+  padding-left: 5px;
+}
+#reserve-meter .hp-row[data-layer='energy'] {
+  border-top: 1px solid #b7d5e834;
+}
+#reserve-meter p {
+  color: #ffceb7;
+  font-size: 11px;
+  margin: 5px 0 0;
+}
+#reserve-meter footer {
+  justify-content: space-between;
+  color: #9bbbcc;
+  padding-top: 6px;
+  font-size: 11px;
+}
+#reserve-meter footer span {
+  font: 500 11px var(--digits);
+}

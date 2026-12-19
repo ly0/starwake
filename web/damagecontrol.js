@@ -1,5 +1,7 @@
 import { capsuleClass, capsuleHull } from './capspec.js'
 import { icon } from './icons.js'
+import { vitals } from './vitals.js'
+import { lowReserve, reserveNumber } from './health.js'
 import { chart } from './breakchart.js'
 import { bands, guards, levels, settings, tracks, voices } from './damagefeed.js'
 import { serviceLeft, shoreReading } from './tether.js'
@@ -62,6 +64,7 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
   const readings = [...root.querySelectorAll('.dc-reading')]
   const rules = [...root.querySelectorAll('.dc-watch')]
   const watch = guards()
+  const hud = vitals(s)
   let serviced = '',
     servicedGear = false
   let id = '',
@@ -110,9 +113,14 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
       saved = false
     }
     syncControls()
+    if (value) {
+      hud.receive(value, alarms)
+      render()
+    }
   }
   function bind(next) {
     watch.reset()
+    hud.clear()
     observed = []
     ship = -1
     value = null
@@ -140,6 +148,7 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
     resume = !root.hidden
     close()
     watch.reset()
+    hud.clear()
     observed = []
     value = null
     open.hidden = true
@@ -167,6 +176,7 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
       observed = observed.filter((m) => value.left[m.core ? 2 : 1] < value.max[m.core ? 2 : 1])
     }
     const alerts = watch.sample(v, value, alarms, performance.now())
+    hud.receive(value, alarms)
     if (alerts.length) {
       const names = alerts.map((a) => bands[a.index] + ' ' + a.percent + '%')
       lastWarning = '上次告警 · ' + names[0]
@@ -178,7 +188,7 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
         !document.hidden &&
         !document.body.classList.contains('cinema')
       ) {
-        toast('舰体告警 · ' + names.join('　'), false)
+        if (!hud.alert(alerts, names)) toast('舰体告警 · ' + names.join('　'), false)
       }
       // Non-modal and static for reduced motion.
       if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
@@ -250,17 +260,14 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
       const has = value.max[i] > 0
       const steps = work?.[tracks[i]]
       const queued = i === 1 && steps && work.frame && work.frame < steps
-      text(row.children[1], has ? pct + '%' : '—')
+      text(row.children[1], reserveNumber(value, alarms, i))
       text(
         row.children[2],
         has ? value.left[i].toLocaleString('en-US') + ' / ' + value.max[i].toLocaleString('en-US') : '无此层',
       )
       text(row.children[3], (queued ? '待 ' : '') + left(steps))
       row.title = steps ? (queued ? '先修复结构，预计 ' : '预计 ') + left(steps) + ' 后完成' : ''
-      row.classList.toggle(
-        'dc-low',
-        has && alarms[i].enabled && value.left[i] * 100 <= alarms[i].level * value.max[i],
-      )
+      row.classList.toggle('dc-low', lowReserve(value, alarms, i))
       row.style.setProperty('--amount', pct + '%')
       row.style.setProperty('--guard', alarms[i].level + '%')
       row.classList.toggle('dc-set', has && alarms[i].enabled)
@@ -334,6 +341,7 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
   }
   function show(tab = false) {
     if (!value || !id) return
+    hud.dismiss()
     if (root.hidden) prior = document.activeElement
     root.hidden = false
     open.setAttribute('aria-expanded', 'true')

@@ -8,7 +8,7 @@ import { receivePassage } from './portticket.js'
 import { editionWatcher } from './edition.js'
 import { battleDesk } from './battle.js'
 import { casualtyDesk } from './casualties.js'
-import { condition, layerSummary, layerTitle, reserve } from './plating.js'
+import { condition, layerSummary } from './plating.js'
 import { berthDistance, shelter, shoreIndicator } from './tether.js'
 import { publicMode, privateMode } from './capitalstate.js'
 import { damageDesk } from './damagecontrol.js'
@@ -1303,34 +1303,6 @@ function receiveSelf(m) {
   s.assay.refresh()
   s.passing.refresh()
   $('#arc').setAttribute('stroke-dasharray', Math.min(322, 322 * arcRatio) + ' 450')
-  const layers = condition(s,m)
-  $('.stats').setAttribute('aria-label', '查看舰船和货舱 · ' + layerTitle(layers) + ' · 电容 ' + m.energy)
-  for (const [key, value, max, label] of [
-    ['shield', layers.left[0], layers.max[0], '护盾'],
-    ['armor', layers.left[1], layers.max[1], '装甲'],
-    ['hull', layers.left[2], layers.max[2], '结构'],
-    ['energy', m.energy, 100, '电容'],
-  ]) {
-    const pct = reserve(value,max) + '%'
-    const meter = $('#ring-' + key)
-    const critical = key !== 'energy' && max > 0 && value < max * .25
-    meter.classList.toggle('critical', critical)
-    $('#' + key).classList.toggle('critical',critical)
-    meter.setAttribute('stroke-dasharray', meter.dataset.length * (max ? Math.min(1,value / max) : 0) + ' 500')
-    set('#' + key + ' span', pct)
-    $('#' + key + ' b').style.width = pct
-    const inhibited = key === 'energy' && m.combat?.jam > 0
-    $('#' + key).classList.toggle('damped', inhibited)
-    $('#' + key).title =
-      label +
-      ' ' +
-      value +
-      ' / ' +
-      max +
-      (key==='hull'&&value<max?' · 结构破损，可停靠维修或使用纳米封胶':'') +
-      (inhibited ? ' · 受到干扰，回充减缓 ' + (m.combat.jam / 5).toFixed(1) + ' s' : '') +
-      ' · 右键查看损管 [Alt+S]'
-  }
   updateModules()
   objective()
   flights.refresh()

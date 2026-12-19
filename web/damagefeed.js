@@ -1,3 +1,4 @@
+import { lowReserve } from './health.js'
 import { condition, layerNames, reserve } from './plating.js'
 
 export const bands = [...layerNames, '电容']
@@ -22,7 +23,7 @@ export function settings(raw) {
 export function levels(s, ship = s.self) {
   if (!ship) return null
   const { left, max } = condition(s, ship)
-  left.push(ship.energy)
+  left.push(Math.min(100, (ship.energy || 0) + (ship.cellFraction || 0)))
   max.push(100)
   return { left, max, percent: left.map((x, i) => reserve(x, max[i])) }
 }
@@ -61,7 +62,7 @@ export function guards() {
         continue
       }
       if (x >= Math.min(100, level + 3) * max[i]) raised[i] = false
-      if (x <= at && before.left[i] * 100 > at && !raised[i]) {
+      if (lowReserve(value, rules, i) && before.left[i] * 100 > at && !raised[i]) {
         raised[i] = true
         if (now - last[i] >= 4000) {
           last[i] = now
