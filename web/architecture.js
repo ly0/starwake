@@ -720,6 +720,9 @@ function docks({ metal: m, light: l, lamp, rand }) {
 export function createStation(type = 0) {
   const family = stationFamilies[type] ?? type
   const b = yard(833442 + family * 79231)
+  // Later yards have their own load paths starting at the sill. They
+  // inherit a physical gauge, never the district of an older design.
+  if (type >= 13) return b.finish('port' + type)
   if (harbour(b, family) || district(b, family)) return b.finish('port' + type)
   habitat(b)
   spokes(b)

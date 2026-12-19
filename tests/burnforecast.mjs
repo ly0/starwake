@@ -32,7 +32,10 @@ const models = Array.from({ length: yardCount + 3 }, (_, k) => {
   faces += n
   return chart
 })
-assert.equal(faces, 2018092)
+// The independently baked opaque stream stores four corners per quad.
+const yards = JSON.parse(file('../web/media/yards/index.json'))
+assert.equal(yards.length, models.length)
+assert.equal(faces, yards.reduce((total, asset) => total + asset.vertices / 2, 0))
 assert.equal(source.length - offset, models.length * 98 * 4)
 let sites = 0,
   burns = 0,

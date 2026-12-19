@@ -1,5 +1,5 @@
-import {shelterAt} from './reach.js'
-import { compactSites } from './stationgauge.js'
+import { shelterAt } from './reach.js'
+import { compactSites, stationDistricts } from './stationgauge.js'
 import { regions } from './galaxy.js'
 // Architecture is independent of the services and of the server-side
 // anchor. One design code addresses the in-world model and its radar plate.
@@ -22,24 +22,40 @@ export const silhouettes = [
   ['月面炉场', '四组隔热叶片围住矿石升降机，橙色灯带标出高温区。'],
   ['远洋修造坞', '进港塔两侧伸出成对的桁架船台，起重臂沿轨道分段排列。'],
   ['分区冷库', '三组扇形散热翼给储罐遮阳，蓝色导光条沿叶面排布。'],
+  ['回流冶炼环', '高温金属沿圆形流道回炉，六道进料桥从转运井引出。'],
+  ['日珥双炉', '两座垂直熔池之间架着输矿管，炉底的红光沿导流鳍向外散开。'],
+  ['鲸肋船坞', '两排弧形肋架抱住敞开的装配航道，龙骨在贯通的底轨上合拢。'],
+  ['桅港船台', '偏置的三座高桅张开悬臂，重载索道跨过露天检修泊位。'],
+  ['冰冠储运站', '细长的低温塔向外倾斜，冰料经中央保温塔转运。'],
+  ['尖岬要塞', '前伸的装甲岬掩护后方补给区。两侧的监听翼沿斜脊展开。'],
+  ['分光镜场', '多层曲面镜将恒星光汇入热交换塔，背面的辐射板排出余热。'],
 ]
-const offices = [0, 0, 2, 9, 8, 7, 6]
+const forges = [2, 18, 19],
+  slips = [9, 20, 21]
 export function portDesign(star, way, regional) {
-  const o=shelterAt(star.id,way)
-  if(o)return o.hull
+  const o = shelterAt(star.id, way)
+  if (o) return o.hull
+  // The ordinal replaces only the mesh. Gauge, services and berths
+  // continue to belong to the address. See tools/yard/districts.py.
+  const sites = stationDistricts[star.id] || 0
   if (way) {
     const office = star.ways[way][5]
     const mask = compactSites[star.id] || 0
-    if (office === 6 && (mask & 3)) return mask & 1 ? 13 : 14
-    if (office === 2 && (mask & 4)) return 15
-    if (office === 3 && (mask & 8)) return 16
-    if (office === 4 && (mask & 16)) return 17
-    return offices[office] ?? regional
+    if (office === 6 && mask & 3) return mask & 1 ? 13 : 14
+    if (office === 2 && mask & 4) return 15
+    if (office === 3 && mask & 8) return 16
+    if (office === 4 && mask & 16) return 17
+    if (office === 2) return forges[sites & 3]
+    if (office === 3) return slips[(sites >> 2) & 3]
+    if (office === 4) return sites & 16 ? 22 : 8
+    if (office === 5) return sites & 32 ? 24 : 7
+    return office === 6 ? 6 : regional
   }
-  if (star.id === regions[star.region].capital) return regional
-  if (star.star === 5 || star.star === 6) return 12
-  if (star.links.length === 1) return 11
-  if (star.links.length >= 4) return 5
-  if (star.security < 0.5) return 10
-  return regional
+  if (star.id !== regions[star.region].capital) {
+    if (star.star === 5 || star.star === 6) return 12
+    if (star.links.length === 1) return 11
+    if (star.links.length >= 4) return 5
+    if (star.security < 0.5) return sites & 64 ? 23 : 10
+  }
+  return regional === 2 ? forges[sites >> 6] : regional
 }

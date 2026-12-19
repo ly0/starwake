@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
+import * as zlib from 'node:zlib'
 import assert from 'node:assert/strict'
 import { createStation, createGate } from '../../web/architecture.js'
 import { structure, structureType } from '../../web/dimensions.js'
@@ -21,6 +22,43 @@ import { acquire, measureDeck } from '../../web/macroview.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const folder = join(root, 'web/media/yards')
+// Blender keeps the original path of each packed image in addition to
+// its relative link, and remembers a file browser directory. Only touch
+// known null-terminated names. Fixed record sizes and offsets must survive.
+function portableStudio(file, out) {
+  const encoded = readFileSync(file)
+  const zstd = (bytes, flag) => {
+    const r = spawnSync('zstd', ['-q', '-c', flag], { input: bytes, maxBuffer: 512 * 1024 * 1024 })
+    if (r.error) throw r.error
+    assert.equal(r.status, 0)
+    return r.stdout
+  }
+  const decode = (bytes) => zlib.zstdDecompressSync?.(bytes) ?? zstd(bytes, '-d')
+  const data = decode(encoded)
+  assert.equal(data.toString('ascii', 0, 7), 'BLENDER')
+  const swap = (original, relative) => {
+    const source = Buffer.from(original + '\0')
+    const name = Buffer.from(relative)
+    for (let pos = data.indexOf(source); pos >= 0; pos = data.indexOf(source, pos + source.length)) {
+      assert(name.length < source.length)
+      data.fill(0, pos, pos + source.length)
+      name.copy(data, pos)
+    }
+  }
+  for (const image of ['basalt.png', 'service.png', 'windows.png', 'precincts.png']) {
+    swap(join(folder, image), '//../../web/media/yards/' + image)
+  }
+  const home = homedir()
+  if (home.length > 1) swap(home, '//')
+  for (const prefix of [root, work, home]) {
+    if (prefix.length > 3) assert(!data.includes(prefix), 'Absolute path in studio metadata')
+  }
+  const bytes =
+    zlib.zstdCompressSync?.(data, { params: { [zlib.constants.ZSTD_c_compressionLevel]: 6 } }) ??
+    zstd(data, '-6')
+  assert(decode(bytes).equals(data))
+  writeFileSync(out, bytes)
+}
 const catalog = JSON.parse(readFileSync(join(root, 'internal/sim/catalog.json')))
 const templates = JSON.parse(readFileSync(join(folder, 'index.json')))
 const work = mkdtempSync(join(tmpdir(), 'starwake-metres-'))
@@ -73,12 +111,7 @@ function sample({ name, scale }, index) {
     const f = new Float32Array(n * channels)
     let press
     if (metal) {
-      press = readStamp(
-        readFileSync(join(folder, name + '.bin')),
-        n,
-        index,
-        layoutCode(position.array),
-      )
+      press = readStamp(readFileSync(join(folder, name + '.bin')), n, index, layoutCode(position.array))
       wallCoordinates(geo, scale)
     }
     const p = new T.Vector3()
@@ -130,7 +163,8 @@ try {
   console.log(jobs.map((s) => s.name + ' ' + s.id + '/' + s.way + ' ' + s.label).join(', '))
   const out = resolve(process.env.YARD_FILE || join(root, 'tools/yard/Anchorage.blend'))
   const previews = process.env.YARD_PROOFS ? resolve(process.env.YARD_PROOFS) : ''
-  writeFileSync(join(work, 'drawings.json'), JSON.stringify({ jobs, folder, out, previews }))
+  const draft = join(work, 'Anchorage.blend')
+  writeFileSync(join(work, 'drawings.json'), JSON.stringify({ jobs, folder, out: draft, previews }))
   const app = '/Applications/Blender.app/Contents/MacOS/Blender'
   const exec = process.env.BLENDER || (existsSync(app) ? app : 'blender')
   const program = join(root, 'tools/yard/studio.py')
@@ -149,6 +183,7 @@ try {
     })
     if (build.error) throw build.error
     assert.equal(build.status, 0, 'Export')
+    portableStudio(draft, out)
   }
   const read = spawnSync(exec, [...args, out, '--python', program, '--', work, 'inspect'], {
     stdio: 'inherit',

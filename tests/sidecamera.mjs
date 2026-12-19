@@ -13,7 +13,19 @@ const kinds = new Set()
 let n = 0,
   count = 0
 const crop = [1, 0, 1, 0]
-for (const id of [0, 1, 3, 4, 16, 54, 148, 403, 705, 841, 1971, 2642, 4095]) {
+// Keep the original inclined routes, then fill any newly commissioned
+// designs straight from the public chart.
+const sites = new Set([0, 1, 3, 4, 16, 54, 148, 403, 705, 841, 1971, 2642, 4095])
+const present = new Set()
+for (const id of [...sites, ...stars.map(s=>s.id)]) {
+  for (const way of [...portList(id), ...stars[id].gates]) {
+    const { key } = structure(id, way, catalog)
+    if (!present.has(key)) sites.add(id)
+    present.add(key)
+  }
+  if (present.size === yardCount + 3) break
+}
+for (const id of sites) {
   for (const way of [...portList(id), ...stars[id].gates]) {
     const { points, key } = structure(id, way, catalog)
     kinds.add(key)

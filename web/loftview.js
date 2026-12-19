@@ -51,7 +51,7 @@ export function slipView(renderer, game, source) {
       n.material?.dispose()
     })
   }
-  function select(plates) {
+  function select(plates, waitForSurfaces = false) {
     for (const [key, item] of depot)
       if (!plates.some((p) => key === p.code)) {
         depot.delete(key)
@@ -60,7 +60,10 @@ export function slipView(renderer, game, source) {
     return Promise.all(
       plates.map((plate) => {
         const { code, index, site, span } = plate
-        if (depot.has(code)) return depot.get(code).ready
+        if (depot.has(code)) {
+          const record = depot.get(code)
+          return waitForSurfaces && site && !site.yard ? record.m.userData.detail : record.ready
+        }
         const m = site?.yard
           ? postCasting(site.e, objectScale(site.e))
           : site
@@ -82,7 +85,10 @@ export function slipView(renderer, game, source) {
             record.ready = m.userData.loaded.then(() => !disposed && m.userData.cast === site.item)
             return record.ready
           }
-          return (record.ready = Promise.resolve(true))
+          // Interactive fitting can show the casting immediately. A single
+          // exported frame must wait for the same baked finish as the pilot.
+          record.ready = Promise.resolve(true)
+          return waitForSurfaces ? m.userData.detail : record.ready
         }
         m.scale.setScalar(span / 10)
         const d = m.userData

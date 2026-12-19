@@ -148,6 +148,8 @@ func portModel(id, way, regional int) int {
 		return shelterSites[n].Hull
 	}
 	a := &geo.Stars[id]
+	district := stationDistricts[id]
+	forges := [...]int{2, 18, 19}
 	if way > 0 {
 		// Satellites share their service code and beacon with the original
 		// office. The profile selects the actual mesh and approach planes.
@@ -163,12 +165,20 @@ func portModel(id, way, regional int) int {
 			return 16
 		case office == 4 && mask&16 != 0:
 			return 17
+		case office == 2:
+			return forges[district&3]
+		case office == 3:
+			return [...]int{9, 20, 21}[(district>>2)&3]
+		case office == 4 && district&16 != 0:
+			return 22
+		case office == 5 && district&32 != 0:
+			return 24
 		}
 		return [7]int{0, 0, 2, 9, 8, 7, 6}[office]
 	}
 	switch {
 	case id == geo.Regions[a.Region].Capital:
-		return regional
+		// Regional capitals use the regional design even at junctions.
 	case a.Star == 5 || a.Star == 6:
 		return 12
 	case len(a.Links) == 1:
@@ -176,7 +186,13 @@ func portModel(id, way, regional int) int {
 	case len(a.Links) >= 4:
 		return 5
 	case a.Security < .5:
+		if district&64 != 0 {
+			return 23
+		}
 		return 10
+	}
+	if regional == 2 {
+		return forges[district>>6]
 	}
 	return regional
 }

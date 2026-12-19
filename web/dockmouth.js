@@ -2,7 +2,7 @@
 // measured in metres even on terminals with very different superstructures.
 // Everything is batched into the normal yard casting, including collision
 // faces. No painted-on door or screen-space substitution for distant bays.
-import { satelliteWorks } from './satelliteworks.js'
+import { districtWorks } from './portcrowns.js'
 import * as T from 'three'
 import { stationFamilies, stationRadii, serviceBay } from './stationgauge.js'
 
@@ -94,7 +94,8 @@ export function fitTerminal(yard, profile) {
   const design = stationFamilies[profile]
   const { metal, light, lamp, runner, loading } = yard
   const radius = stationRadii[profile]
-  const core = alignCore(yard, radius)
+  const core = yard.metal.pos.length ? alignCore(yard, radius)
+    : { rear: -radius, face: radius - setback - depth - 300 }
   // The approach deck faces the system plane. A vessel crosses above
   // the city, then enters vertically between the two traffic galleries.
   yard.assembly.rotation.x = -Math.PI / 2
@@ -305,8 +306,11 @@ export function fitTerminal(yard, profile) {
     [4230, 205],
     [4360, 370],
     [4360, 1160],
-    [4040, 1620],
-    [3940, depth - 630],
+    // The district lifts seat against a continuous casing. Fill the old
+    // recess between the lining and the shafts so that a small hull
+    // cannot enter a dead-end pocket behind an air bridge on restore.
+    [profile ? 4240 : 4040, 1620],
+    [profile ? 4140 : 3940, depth - 630],
     [4450, depth + 270],
     [4280, seat],
     [1900, anchor],
@@ -362,6 +366,7 @@ export function fitTerminal(yard, profile) {
       }
       lamp(point(angle + 0.037, 3730, 66), l ? pearl : red, l ? 8 : 16, l === 0 ? 0.8 : 0)
     }
+    if (profile !== 0) continue
     // Broad tapering ribs with spaced service catwalks, inset guideway
     // lamps and running numbers made from an ordered row of light bars.
     sweep(
@@ -398,6 +403,11 @@ export function fitTerminal(yard, profile) {
         lamp(point(t, 4440, -6), beacon, 18, j === 0 ? 1 : 0)
       }
     }
+  }
+  if (profile !== 0) {
+    districtWorks(profile, yard, { lip: 4360*unit, top: sill*unit, base: (sill-depth)*unit, unit })
+    chamberLights(loading, sill, unit)
+    return
   }
   // The orbital interchange links the airlock to the old city. Model
   // full-height transit spans, suspended galleries and their support
@@ -562,8 +572,10 @@ export function fitTerminal(yard, profile) {
     }
   }
 
-  if (profile !== design) satelliteWorks(profile, yard, { unit, point, band, paint, sweep })
+  chamberLights(loading, sill, unit)
+}
 
+function chamberLights(loading, sill, unit) {
   // A soft pool on the interior responds to the same timer as the traffic
   // lights. The normal yard shader has a fixed six-emitter budget.
   for (let i = 0; i < 2; i++) {

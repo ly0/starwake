@@ -10,7 +10,7 @@ import { structure } from '../web/dimensions.js'
 import catalog from '../internal/sim/catalog.json' with { type: 'json' }
 import reference from '../tools/yard/haven.json' with { type: 'json' }
 
-const spans = [52486,49229,58934,57671,38266,65072,57240,48303,43624,54070,71385,27082,83536,30681,27039,47028,34871,38539]
+const spans = [52486, 49229, 58934, 57671, 38266, 65072, 57240, 48303, 43624, 54070, 71385, 27082, 83536, 31058, 26733, 46667, 34745, 36026, 59094, 57956, 51706, 51147, 42323, 67594, 46298]
 const counts = spans.map(() => 0)
 const referenceRadius = new Map(reference.stations.map(([type, metres]) => [type, metres]))
 for (const [i, span] of spans.entries()) {
@@ -39,7 +39,7 @@ for (const sector of stars) {
     if (span > 50) large++
     if (spans[stationFamilies[style]] > 50000) prior++
     if (stationRadii[style] < 20000) lighter++
-    if (style < 13) continue
+    if (style < 13 || style >= 18) continue
     assert(way !== 0)
     assert(span * 1000 < spans[stationFamilies[style]])
     assert.equal(sector.ways[way][5], [6,6,2,3,4][style - 13])
@@ -49,13 +49,13 @@ for (const sector of stars) {
   if (mask) hubs++
   for (const way of sector.gates) assert.equal(stationReadout(s, way), '')
 }
-assert.deepEqual(counts, [352,219,3610,221,451,397,150,811,1821,3106,1357,159,383,80,99,1043,504,443])
+assert.deepEqual(counts, [352, 219, 1204, 221, 451, 397, 150, 406, 911, 1036, 679, 159, 383, 80, 99, 1043, 504, 443, 1203, 1203, 1035, 1035, 910, 678, 405])
 assert.deepEqual({hubs, prior, large, lighter}, {hubs:1622, prior:11302, large:9576, lighter:1285})
 s.scene.sector = { id: 0, orbit: 6 }
-assert.match(stationNote(s), /经纬学宫 · 站体跨度 30,681 m/)
-assert.match(stationNote(s, 12), /远洋修造坞 · 站体跨度 34,871 m/)
-assert.match(stationNote(s, 18), /月面炉场 · 站体跨度 47,028 m/)
-assert.match(stationNote(s, 20), /分区冷库 · 站体跨度 38,539 m/)
+assert.match(stationNote(s), /经纬学宫 · 站体跨度 31,058 m/)
+assert.match(stationNote(s, 12), /远洋修造坞 · 站体跨度 34,745 m/)
+assert.match(stationNote(s, 18), /月面炉场 · 站体跨度 46,667 m/)
+assert.match(stationNote(s, 20), /分区冷库 · 站体跨度 36,026 m/)
 assert(!stationReadout(s, 48) && !stationReadout(s, -1))
 delete s.self.class
 assert.equal(stationBrief(s).hull, catalog.hulls[0])

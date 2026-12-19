@@ -106,13 +106,13 @@ try {
     window.showSites = async () => {
       for (const s of sites) {
         const row = { code: 'p' + s.style, site: s }
-        if (!(await view.select([row]))) throw Error('no site')
+        if (!(await view.select([row], true))) throw Error('no site')
         const width = s.style === 5 ? 2240 : 1280
         const side = ((2 * stationRadii[s.style]) / 1000) * 1.04
         draw(row, width, width, width / side, 0.09 - s.yaw, 0.315)
         await axis(row.code)
         const ship = { index: 0, span: 0.164, code: 'seed' }
-        if (!(await view.select([row, ship]))) throw Error('no bore')
+        if (!(await view.select([row, ship], true))) throw Error('no bore')
         for (const axial of [false, true]) {
           const w = s.style === 5 ? 1664 : 832
           view.resize(w, w)

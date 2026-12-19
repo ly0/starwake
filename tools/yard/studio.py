@@ -8,6 +8,7 @@ import numpy as np
 from pathlib import Path
 import json
 import math
+from itertools import product
 import os
 import sys
 
@@ -43,19 +44,20 @@ def node(graph, kind, x, y, label=''):
 
 def images():
     bank = {}
-    for name in ['basalt', 'service', 'windows']:
+    for name in ['basalt', 'service', 'windows', 'precincts']:
         image = bpy.data.images.load(str(folder / (name + '.png')))
         image.name = 'SW · ' + name
         image.colorspace_settings.name = 'Non-Color'
         image.alpha_mode = 'CHANNEL_PACKED'
+        # The exporter rewrites both path fields after packing. Assigning
+        # a shorter path here would leave part of the old name in padding.
         image.pack()
-        image.filepath = '//../../web/media/yards/' + name + '.png'
         bank[name] = image
     return bank
 
 
 def make_materials():
-    mat = new_material('01 • Sealed steel | 256 m / 512 m')
+    mat = new_material('01 • Sealed steel | 256 m / 512 m / 8192 m')
     graph = mat.node_tree
     bank = images()
 
@@ -99,6 +101,13 @@ def make_materials():
     orange, white, marker, shadow = texture(xy.outputs[0], 'service', -1560, 1090)
     warm, cold, glass, paint = texture(uv.outputs[0], 'windows', -1560, -80)
 
+    level = node(graph, 'VectorMath', -1880, -951, '8192 m · precincts')
+    level.operation = 'SCALE'
+    level.inputs['Scale'].default_value = 1. / 16.
+    wire(graph, uv.outputs[0], level.inputs[0])
+    plate, sodium, arc, relief = texture(level.outputs[0], 'precincts', -1530, -950)
+    districts = attr('Precinct', -1010, -1370, 2)
+
     # Display the two Cycles sky samples as editable per-corner channels.
     near = attr('Clear14m', -1540, 1510, 2)
     far = attr('Clear96m', -1540, 1790, 2)
@@ -134,15 +143,30 @@ def make_materials():
     lit = coat('MULTIPLY', lit, dist, 58, -91, 'Habitation only')
     rail = coat('MULTIPLY', marker, (.92, 1.81, 2.32, 1), -169, -436)
     lit = coat('ADD', lit, rail, 316, -120, 'Task lights', ink)
-    surface = node(graph, 'BsdfPrincipled', 1100, 870, 'Starwake / installation')
+    plate = op('MULTIPLY', plate, 1.72, -757, -785)
+    base = coat('MULTIPLY', base, plate, 1034, 1170, 'District metal', districts)
+    work = coat('MULTIPLY', sodium, (2.31, 1.09, .37, 1.), -747, -1019)
+    habitat = coat('MULTIPLY', arc, (.71, 1.63, 2.46, 1.), -745, -1276)
+    zone = coat('ADD', work, habitat, -460, -1014)
+    gain = op('MULTIPLY_ADD', dist, .56, -454, -1375, 'District lamps')
+    gain.node.inputs[2].default_value = .44
+    gain = op('MULTIPLY', gain, districts, -208, -1350)
+    gain = op('DIVIDE', gain, 1.5, 12, -1332)
+    lit = coat('ADD', lit, zone, 593, -192, 'Street lights', gain)
+    steps = node(graph, 'Bump', 1003, 105, 'Elevated cargo streets')
+    wire(graph, districts, steps.inputs['Strength'])
+    steps.inputs['Distance'].default_value = 19.2
+    wire(graph, relief, steps.inputs['Height'])
+    wire(graph, bump.outputs[0], steps.inputs['Normal'])
+    surface = node(graph, 'BsdfPrincipled', 1343, 870, 'Starwake / installation')
     wire(graph, base, surface.inputs['Base Color'])
-    wire(graph, bump.outputs[0], surface.inputs['Normal'])
+    wire(graph, steps.outputs[0], surface.inputs['Normal'])
     wire(graph, lit, surface.inputs['Emission Color'])
     surface.inputs['Emission Strength'].default_value = 1.5
     wire(graph, op('MULTIPLY', exposed, .82, 510, 544), surface.inputs['Metallic'])
     wire(graph, op('SUBTRACT', .54, op('MULTIPLY', pane, .23, 515, 284), 795, 393),
          surface.inputs['Roughness'])
-    output = node(graph, 'OutputMaterial', 1472, 835)
+    output = node(graph, 'OutputMaterial', 1772, 835)
     wire(graph, surface.outputs[0], output.inputs[0])
 
     lamps = new_material('02 • Guide strips')
@@ -182,6 +206,10 @@ def steel(job, layer, scene, material):
     if layer == 'structure':
         uv = m.uv_layers.new(name='Metres', do_init=False)
         uv.uv.foreach_set('vector', points[:, 6:8].flatten())
+        dimensions = np.abs(points[2::4, 6:8] - points[::4, 6:8]) * 512
+        gain = np.clip((np.min(dimensions, axis=1) - 24.) / 84., 0., 1.)
+        attr = m.attributes.new('Precinct', 'FLOAT', 'FACE')
+        attr.data.foreach_set('value', gain * gain * (3. - 2. * gain))
         for title, values in [
                 ('Glazing', points[:, 6] >= 0),
                 ('Clear14m', points[:, 8]), ('Clear96m', points[:, 9])]:
@@ -201,7 +229,9 @@ def camera(job, mode, scene):
     data.sensor_height = 24
     data.lens = 12 / math.tan(math.radians(row['angle']) / 2)
     data.clip_start = 3.
-    data.clip_end = 100000.
+    # Both cameras can stand over 130 km off a single face. The farthest
+    # surface is at most one surveyed diameter beyond the reticle.
+    data.clip_end = max(100000., job['range'] + job['span'] + 500.)
     data.display_size = 130.
     obj = bpy.data.objects.new(name, data)
     scene.collection.objects.link(obj)
@@ -222,6 +252,31 @@ def mark(scene, title, point, size):
     obj.location = point
     obj.show_name = True
     obj.hide_render = True
+
+
+def surface_marker(job):
+    # Blender stores both the eye and the marker as float32. Rounding
+    # these independently can bias the measured separation by millimetres.
+    # Fit the local lattice to the point and both surveyed distances.
+    # The short leg to the beacon has twice the precision of the long leg.
+    target = job['point']
+    eye = Vector(job['detail']['eye'])
+    cell = np.asarray(target, dtype=np.float32)
+    offsets = [cell]
+    for limit in [np.float32(-np.inf), np.float32(np.inf)]:
+        v = cell
+        for _ in range(3):
+            v = np.nextafter(v, limit)
+            offsets.append(v)
+
+    def residual(q):
+        return max(math.dist(q, target),
+                   abs(math.dist(q, eye) - job['range']),
+                   2 * abs(math.hypot(*q) - job['beacon']))
+
+    point = min(product(*zip(*offsets)), key=residual)
+    assert residual(point) < .004, (job['name'], residual(point), list(eye), target)
+    return point
 
 
 def light(scene, name, direction, rgb, energy):
@@ -271,7 +326,7 @@ def make_scene(number, job, materials):
     camera(job, 'wide', s)
     camera(job, 'detail', s)
     mark(s, key + (' · 门心' if job['gate'] else ' · 接驳信标'), (0, 0, 0), 45)
-    mark(s, key + ' · 8×', job['point'], 5)
+    mark(s, key + ' · 8×', surface_marker(job), 5)
     light(s, key + ' • primary', job['sun'], (1, .867, .74), 4.65)
     eye = Vector(job['wide']['eye']).normalized()
     light(s, key + ' • inspection', eye + Vector((.51, -.13, .6)), (.56, .77, 1), 1.07)
@@ -309,7 +364,7 @@ def prepare():
                 continue
             view = area.spaces.active
             view.clip_start = 2.
-            view.clip_end = 120000.
+            view.clip_end = 260000.
             view.region_3d.view_distance = 8600.
             view.region_3d.view_perspective = 'CAMERA'
             view.overlay.show_overlays = False
@@ -327,7 +382,11 @@ def prepare():
 
 def inspect():
     assert len(bpy.data.scenes) == len(jobs) and len(jobs) >= 16
-    assert len([i for i in bpy.data.images if i.packed_file]) == 3
+    assert len([i for i in bpy.data.images if i.packed_file]) == 4
+    for image in bpy.data.images:
+        if image.packed_file:
+            assert image.filepath.startswith('//../../web/media/yards/')
+            assert all(p.filepath == image.filepath for p in image.packed_files)
     n = lamps = 0
     worst = 0.
     for scene, job in zip(sorted(bpy.data.scenes, key=lambda s: s.name), jobs):
@@ -350,12 +409,15 @@ def inspect():
                 lamps += len(reference)
         for mode in ['wide', 'detail']:
             ob = scene.objects[key + ' • ' + mode]
+            assert ob.data.clip_end > job['range'] + job['span']
             assert (ob.location - Vector(job[mode]['eye'])).length < .003
             assert abs(math.degrees(2 * math.atan(12 / ob.data.lens)) - job[mode]['angle']) < 1e-5
         focus = scene.objects[key + ' · 8×'].location
         origin = ob.location
-        assert abs((focus - origin).length - job['range']) < .004
-        assert abs(focus.length - job['beacon']) < .002
+        # Subtracting two mathutils vectors would round to float32 again.
+        assert math.dist(focus, job['point']) < .004, key
+        assert abs(math.dist(focus, origin) - job['range']) < .004, key
+        assert abs(math.hypot(*focus) - job['beacon']) < .002, key
         # The targeting reticle is 8% of the half height above the centre.
         loc = ob.rotation_quaternion.inverted() @ (focus - origin)
         u = -loc.x * ob.data.lens / (12. * loc.z)
@@ -369,7 +431,7 @@ def inspect():
         dest = Path(info['previews'])
         dest.mkdir(exist_ok=True, parents=True)
         for s in bpy.data.scenes:
-            if s['model'] not in ('port0', 'gate0'):
+            if s['model'] not in ('port0', 'port12', 'port13', 'port15', 'port21', 'gate0'):
                 continue
             bpy.context.window.scene = s
             s.cycles.samples = 5

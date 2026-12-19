@@ -4,6 +4,7 @@ import { game } from './harness.mjs'
 import { structure } from '../web/dimensions.js'
 import { pairedProjection } from '../web/yardlens.js'
 import { stars, portList } from '../web/galaxy.js'
+import { stationRadii } from '../web/stationgauge.js'
 import catalog from '../internal/sim/catalog.json' with { type: 'json' }
 
 const all = new Map()
@@ -12,9 +13,9 @@ for (const sector of stars) {
     const m = structure(sector.id, way, catalog)
     if (!all.has(m.key)) all.set(m.key, m)
   }
-  if (all.size === 21) break
+  if (all.size === stationRadii.length + 3) break
 }
-assert.equal(all.size, 21)
+assert.equal(all.size, stationRadii.length + 3)
 let frames = 0
 for (const left of all.values()) for (const right of all.values()) {
   for (const [w,h] of [[1390,930],[790,455],[366,530],[305,206]]) {
@@ -62,7 +63,7 @@ const run = async (pilot, errors) => {
   }
   await read('along')
   const initial = await check('port0', 'port13', 'dawn')
-  assert.match(await viewer.locator('.yard-choice').innerText(), /1\.71 倍/)
+  assert.match(await viewer.locator('.yard-choice').innerText(), /1\.69 倍/)
   await read('plus')
   const zoom = await check('port0', 'port13')
   assert(Math.abs(+zoom.scale - 1.32 * initial.scale) < 0.001)

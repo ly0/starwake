@@ -1,6 +1,6 @@
 # 空间站与星门工坊
 
-直接打开 [Anchorage.blend](Anchorage.blend)。本次使用 Blender 5.2.2。一个场景里只有一处真实星表地址，单位为米。右上角选择世界场景。01 场景是曙光 III 岚港，14 场景是曙光 VI 高轨的信风门，15 和 16 展示另外两种门架。
+直接打开 [Anchorage.blend](Anchorage.blend)。本次使用 Blender 5.2.2。一个场景里只有一处真实星表地址，单位为米。右上角选择世界场景。01 至 25 是常规星港，01 场景为曙光 III 岚港。26 至 28 是三种星门。
 
 ## 复核外景机位
 
@@ -12,10 +12,11 @@
 
 源码中的三维结构从 `web/architecture.js` 进入。按照 `web/proportions.js` 恢复不同设施的米制尺寸。控制几何由各港型、门架和 `inductors.js` 给出，`reliefs.js` 选择 336 块可开槽的面板，保留外角，加入斜百叶、框体和嵌入式窗墙。每个面保留独立的顶点，便于在硬边处断开法线和分配各自的颜色、UV 与环境遮挡。请在副本上手工编辑。此工程是由客户端几何和离线采样生成的可编辑输出，游戏启动时不会自动导入对工程的改动。
 
-- `build.mjs` 在独立的 Blender 后台进程运行 `shade.py`。两种半径的天光遮蔽分别以 96 次采样计算。覆盖长度按米给定，烘焙时网格和射程统一除以 10。输出 16 个 SWM2 文件。每个文件有 20 字节的头部和每四角面 11 字节的数据，包含八个天光样本、四条折边的类型和两项对数尺寸。
+- `build.mjs` 在独立的 Blender 后台进程运行 `shade.py`。两种半径的天光遮蔽分别以 96 次采样计算。覆盖长度按米给定，烘焙时网格和射程统一除以 10。输出 28 个 SWM2 文件。每个文件有 20 字节的头部和每四角面 11 字节的数据，包含八个天光样本、四条折边的类型和两项对数尺寸。
 - `windows.mjs` 生成 512 米窗带。红绿通道为暖冷发光，蓝为玻璃覆盖，透明度通道为底漆。每层楼约四米高。
-- `plating.mjs` 生成 256 米检修墙。basalt 的通道依次为切线法线 X、Y、金属暴露度、明暗。service 保存橙漆、白漆、检修灯和近处阴影。三个贴图都是线性数据，独立通道打包。UV 展开由 `web/rolledplate.js` 完成。
-- `studio.mjs` 和 `studio.py` 把同一组位置、楼层坐标、材料、近远遮挡、摄影机和读数输出为 16 个场景。模型、位姿、视角和测量点都从当前星表重算。工程已打包三张纹理。
+- `plating.mjs` 生成 256 米检修墙。basalt 的通道依次为切线法线 X、Y、金属暴露度、明暗。service 保存橙漆、白漆、检修灯和近处阴影。
+- `precincts.mjs` 生成 8,192 米的工业区。每个像素覆盖 8 米，四个通道依次保存反射率、暖色街灯、冷色工位和相对高度。四张贴图都是线性数据，独立通道打包。UV 展开由 `web/rolledplate.js` 完成。
+- `studio.mjs` 和 `studio.py` 把同一组位置、楼层坐标、材料、近远遮挡、摄影机和读数输出为 28 个场景。模型、位姿、视角和测量点都从当前星表重算。工程已打包四张纹理，纹理源位置使用相对路径。
 
 ## 从项目根目录运行
 
@@ -24,13 +25,17 @@ npm run test:foundry
 npm run test:studio
 ```
 
-第一项不调用 Blender。第二项以独立进程重开已有工程，逐个场景检查所有金属和导光条顶点、金属 UV、镜头和准星位置。要输出两个代表场景的检查图，可以设置 `YARD_PROOFS` 为目录路径。可用 `BLENDER` 指向其他 Blender 可执行文件。
+第一项不调用 Blender。第二项以独立进程重开已有工程，逐个场景检查所有金属和导光条顶点、金属 UV、镜头和准星位置。要输出六个代表场景的检查图，可以设置 `YARD_PROOFS` 为目录路径。可用 `BLENDER` 指向其他 Blender 可执行文件。
 
-以下命令会覆盖相应的生成文件。只重新生成工程可以指定新的 `YARD_FILE` 路径。全量命令会重新烘焙并更新运行资源。
+常规站的入口由 `web/dockmouth.js` 构造。升降井和空桥在 `web/portdistricts.js` 中，卫星分站与大型工业港分别在 `web/satelliteworks.js` 和 `web/industrialports.js` 中。更改外形时同步检查进港净空、机位、碰撞和图鉴。以下命令会覆盖相应的生成文件。只重新生成工程可以指定新的 `YARD_FILE` 路径。全量命令会重新烘焙并更新运行资源。
 
 ```sh
 YARD_FILE=/tmp/Starwake-yard.blend npm run art:studio
 npm run art:yards
+node tools/ship/colliders.mjs
+node tools/ship/fairways.mjs
+node tools/yard/terminal.mjs
+npm run test:terminal
 ```
 
 Cycles 采样的结果在不同 Blender 版本和平台上可能有细微差别。校验命令使用提交的采样结果，独立比对模型顶点、尺寸、数据长度、校验码和文件摘要。

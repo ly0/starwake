@@ -16,13 +16,17 @@ export function wallCoordinates(geometry, scale) {
     )
   for (let i = 0; i < position.count; i += 4) {
     const inhabited = uv.getY(i) < 0.49
-    const v = ((Math.imul(i + 1, 16749103) >>> 0) % 128) / 128
+    // Whole repeats preserve phase at 256 m and 512 m, while addressing
+    // different precincts within the 8.192 km sheet on neighbouring faces.
+    const district = Math.imul(i / 4 + 1, 0x9e3779b1) >>> 24
+    const tile = 1 + (district & 15)
+    const v = (district >> 4) + ((Math.imul(i + 1, 16749103) >>> 0) % 128) / 128
     const width = ((length(i, i + 1) + length(i + 3, i + 2)) * 0.5 * scale) / 512
     const height = ((length(i, i + 3) + length(i + 1, i + 2)) * 0.5 * scale) / 512
     // Repetition preserves the texture phase after a whole-tile shift.
     // Keep the entire face on one side of the shader's glass boundary,
     // including armour panels wider than 32 repeated tiles (16.384 km).
-    const anchor = uv.getX(i) + (inhabited ? 1 : -Math.ceil(width + uv.getX(i)) - 1)
+    const anchor = uv.getX(i) + (inhabited ? tile : -Math.ceil(width + uv.getX(i)) - tile)
     // Round the endpoint of larger magnitude first. The small endpoint
     // can absorb its rounding error at much finer Float32 resolution.
     const u = inhabited ? Math.fround(anchor + width) - width : Math.fround(anchor)
@@ -33,10 +37,23 @@ export function wallCoordinates(geometry, scale) {
     uv.setXY(i + 3, u, top)
   }
 }
-let task, texture, cabin, street, lanes, label
+let task, texture, cabin, street, lanes, label, precinct, blocks
 export function foundry(group, mesh, key) {
   if (typeof document === 'undefined' || !key) return
   ensureStock()
+  if (!blocks) {
+    blocks = new Promise((resolve) => {
+      precinct = new T.TextureLoader().load(
+        new URL('./media/yards/precincts.png', import.meta.url).href,
+        () => resolve(true),
+        undefined,
+        () => resolve(false),
+      )
+      precinct.wrapS = precinct.wrapT = T.RepeatWrapping
+      precinct.anisotropy = 4
+      precinct.name = 'Industrial decks and service corridors, 8 m'
+    })
+  }
   applyFixture(group, mesh, key)
 }
 function ensureStock() {
@@ -90,12 +107,13 @@ function applyFixture(group, mesh, key) {
   mat.emissiveMap = cabin
   mat.normalMap = texture
   mat.roughnessMap = label
-  mat.customProgramCacheKey = () => 'SWRigid2'
+  mat.customProgramCacheKey = () => 'SWRigid3'
   const state = {
     plate: { value: 0 },
     baked: { value: 0 },
     district: { value: 0 },
     trim: { value: 0 },
+    blocks: { value: 0 },
   }
   const rays = plateStream(group, mesh, key, stationDesignCount).then((ok) => {
     state.baked.value = Number(ok)
@@ -113,16 +131,21 @@ function applyFixture(group, mesh, key) {
     state.trim.value = Number(ok)
     return ok
   })
-  group.userData.detail = Promise.all([rays, metal, lamps, trim]).then((values) => values.every(Boolean))
+  const streets = blocks.then((ok) => {
+    state.blocks.value = Number(ok)
+    return ok
+  })
+  group.userData.detail = Promise.all([rays, metal, lamps, trim, streets]).then((values) => values.every(Boolean))
   params.set(mat, state)
 }
 // A successful load can make a plate available well before its first
-// visible draw. Let the current renderer stagger the three GPU uploads.
+// visible draw. Let the current renderer stagger the GPU uploads.
 export function preparePlates(queue) {
   if (!task) return
   task.then((ok) => ok && queue(texture))
   street.then((ok) => ok && queue(cabin))
   lanes.then((ok) => ok && queue(label))
+  blocks?.then((ok) => ok && queue(precinct))
 }
 const params = new WeakMap()
 const surface = `
@@ -155,6 +178,17 @@ const fragment = `
   vec4 plateInfo=texture2D(normalMap,vNormalMapUv*2.);
   vec4 stripe=texture2D(roughnessMap,vRoughnessMapUv*2.);
   vec4 cabins=texture2D(emissiveMap,vEmissiveMapUv);
+  vec2 blockUV=vNormalMapUv*(1./16.);
+  vec4 block=texture2D(precinctAtlas,blockUV);
+  vec2 pixel=fwidth(blockUV);
+  float coverage=pressedBlocks*pressedSurface*smoothstep(24.,108.,rib)
+        *(1.-smoothstep(.009,.066,length(pixel)));
+  // Use the same mip footprint for the height gradient. At distance it
+  // integrates to a flat surface, with no unresolved one-texel highlights.
+  vec2 pitch=max(vec2(1./1024.),pixel*.64);
+  vec2 roof=vec2(texture2D(precinctAtlas,blockUV+vec2(pitch.x,0.)).a,
+                 texture2D(precinctAtlas,blockUV+vec2(0.,pitch.y)).a);
+  vec2 bevel=(block.a-roof)*coverage*2.4/(1024.*pitch);
   float deck=facingGlass*pressedDistrict;
   float glass=cabins.b*deck;
   float exposed=plateInfo.b*pressedAtlas;
@@ -166,7 +200,7 @@ const fragment = `
   diffuseColor.rgb*=mix(1.,cabins.a*1.1,deck);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.266,.054),stripe.r*ground*.91);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.87,.92),stripe.g*ground*.81);
-  diffuseColor.rgb*=damage;
+  diffuseColor.rgb*=damage*mix(1.,1.72*block.r,coverage);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.017,.046,.071),glass*.84);
 `
 export function press(shader, material) {
@@ -176,13 +210,16 @@ export function press(shader, material) {
   shader.uniforms.pressedAtlas = state.plate
   shader.uniforms.pressedDistrict = state.district
   shader.uniforms.pressedTrim = state.trim
+  shader.uniforms.pressedBlocks = state.blocks
+  shader.uniforms.precinctAtlas = { value: precinct }
   shader.vertexShader =
     surface +
     'attribute vec3 swPress;\n' +
     shader.vertexShader.replace('#include <project_vertex>', vertex + '\n#include <project_vertex>')
   shader.fragmentShader =
     surface +
-    'uniform float pressedSurface,pressedAtlas,pressedDistrict,pressedTrim;\n' +
+    'uniform float pressedSurface,pressedAtlas,pressedDistrict,pressedTrim,pressedBlocks;\n' +
+    'uniform sampler2D precinctAtlas;\n' +
     shader.fragmentShader
       .replace(
         '#include <roughnessmap_fragment>',
@@ -198,12 +235,14 @@ export function press(shader, material) {
         '#include <normal_fragment_maps>',
         `
    vec2 detail=(plateInfo.xy-vec2(128./255.))*1.9*pressedAtlas*(1.-deck*.54);
-   vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface+detail,1.));
+   vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface+detail+bevel,1.));
    normal=normalize(mapped);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `totalEmissiveRadiance*=deck*(vec3(.91,.455,.172)*cabins.r+vec3(.353,.762,1.)*cabins.g)+ground*stripe.b*vec3(.92,1.81,2.32);`,
+        `totalEmissiveRadiance*=deck*(vec3(.91,.455,.172)*cabins.r+vec3(.353,.762,1.)*cabins.g)+ground*stripe.b*vec3(.92,1.81,2.32);
+   totalEmissiveRadiance+=coverage*mix(.44,1.,deck)*
+     (vec3(2.31,1.09,.37)*block.g+vec3(.71,1.63,2.46)*block.b);`,
       )
       .replace(
         '#include <aomap_fragment>',

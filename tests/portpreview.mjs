@@ -24,8 +24,8 @@ await game(async (pilot, errors) => {
     sent.length = 0
     if (i) {
       await wait(() => document.querySelector('#services .stationInsignia .st-portrait')?.naturalWidth > 0)
-      assert.match(await p.locator('.stationInsignia').getAttribute('title'), /经纬学宫 · 跨度 30\.7 km/)
-      assert.match(await p.locator('#services [data-act=stationSection]').getAttribute('title'), /30,681 m/)
+      assert.match(await p.locator('.stationInsignia').getAttribute('title'), /经纬学宫 · 跨度 31\.1 km/)
+      assert.match(await p.locator('#services [data-act=stationSection]').getAttribute('title'), /31,058 m/)
       await click('[data-act=stationSection]')
       await wait(() => document.querySelector('.loft')?.dataset.section === 'long')
       await closeLoft()
@@ -35,7 +35,7 @@ await game(async (pilot, errors) => {
       await click(local)
       await wait(() => document.querySelector('#subject .st-portrait')?.naturalWidth > 0)
       const text = await p.locator('#subject small').innerText()
-      assert.match(text, /距引航标 .*跨 30\.7 km/)
+      assert.match(text, /距引航标 .*跨 31\.1 km/)
       await p.locator(local).click({button:'right'})
       await click('#context [data-context=compareSites]')
       await wait(() => document.querySelector('.yardview[data-site=port13]')?.dataset.peer === 'port0')
@@ -45,8 +45,8 @@ await game(async (pilot, errors) => {
       const card = p.locator('#context .st-card')
       assert.match(await card.innerText(), /航程 .*AU/)
       assert.match(await card.innerText(), /月面炉场/)
-      assert.match(await card.innerText(), /47,028 m/)
-      assert.doesNotMatch(await card.innerText(), /30,681 m/)
+      assert.match(await card.innerText(), /46,667 m/)
+      assert.doesNotMatch(await card.innerText(), /31,058 m/)
       assert.match(await p.locator('#subject').getAttribute('title'), /月面炉场/)
       await snapshot('satellite-remote')
       await click('#context [data-flyto=dockProfile]')
@@ -60,7 +60,7 @@ await game(async (pilot, errors) => {
       await p.setViewportSize({width:1024, height:720})
       await p.locator('#rows [data-hop="o12-port"]').click({button:'right'})
       await wait(() => document.querySelector('#context .st-card img')?.naturalWidth > 0)
-      assert.match(await card.innerText(), /34,871 m/)
+      assert.match(await card.innerText(), /34,745 m/)
       const fit = await p.locator('#context').evaluate(el => {
         const action = el.querySelector('[data-flyto=dockProfile]').getBoundingClientRect()
         return el.scrollWidth <= el.clientWidth && action.bottom <= el.getBoundingClientRect().bottom &&

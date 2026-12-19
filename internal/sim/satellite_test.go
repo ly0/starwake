@@ -1,9 +1,43 @@
 package sim
 
 import (
+	"bytes"
 	"math"
+	"os"
+	"os/exec"
 	"testing"
 )
+
+// Decode every address independently with the bridge rules. Matching a
+// frequency histogram alone would miss a pair of transposed systems.
+func TestStationLayout(t *testing.T) {
+	node := `import { portList, stars } from '../../web/galaxy.js'
+	import { structureType } from '../../web/dimensions.js'
+	import catalog from './catalog.json' with {type:'json'}
+	process.stdout.write(Buffer.from(stars.flatMap(s => portList(s.id).map(w => structureType(s.id,w,catalog).style))))`
+	bridge, err := exec.Command("node", "--input-type=module", "-e", node).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var designs []byte
+	for id, star := range geo.Stars {
+		seen := [len(stationRadii)]bool{}
+		for way := range star.Ways {
+			if !hasStation(id, way) {
+				continue
+			}
+			k := portModel(id, way, codex.Sectors[id%len(codex.Sectors)].PortClass)
+			if seen[k] {
+				t.Fatalf("duplicate style %d in system %d", k, id)
+			}
+			seen[k] = true
+			designs = append(designs, byte(k))
+		}
+	}
+	if len(designs) != 15206 || !bytes.Equal(designs, bridge) {
+		t.Fatalf("wrong port designs server %d bridge %d", len(designs), len(bridge))
+	}
+}
 
 // A modelling regression on a rotated or sub-metre-offset surface can
 // escape a test which looks at one representative per model. Check both
@@ -11,6 +45,7 @@ import (
 // The legal test deliberately uses low-security eligibility so we check
 // physical clearance independently of the local privilege.
 func TestSatellitePassage(t *testing.T) {
+	full := os.Getenv("SW_STATION_FLEET") == "full"
 	var totals [5]int
 	survey, systems, passages := 0, 0, 0
 	library := portLibrary()
@@ -44,15 +79,16 @@ func TestSatellitePassage(t *testing.T) {
 			if s.model != &library.models[k] || math.Abs((s.center.z-h.Z)*1000+float64(stationRadii[k]+stationLeadM-stationSetbackM)) > 1e-6 {
 				t.Fatal("mismatched station", id, way, k)
 			}
-			if k < 13 {
+			if k >= 13 && k < 18 {
+				j := k - 13
+				if way == 0 || w[5] != [5]int{6, 6, 2, 3, 4}[j] || applied&(1<<j) != 0 {
+					t.Fatal("incorrect service", id, way, k)
+				}
+				applied |= 1 << j
+				totals[j]++
+			} else if !full {
 				continue
 			}
-			j := k - 13
-			if way == 0 || w[5] != [5]int{6, 6, 2, 3, 4}[j] || applied&(1<<j) != 0 {
-				t.Fatal("incorrect service", id, way, k)
-			}
-			applied |= 1 << j
-			totals[j]++
 			c := flightCenter(&h)
 			dest := c.sub(axis3{z: (stationLeadM + 0.5*stationDepthM) / 1000})
 			for _, r := range clear {
@@ -72,7 +108,11 @@ func TestSatellitePassage(t *testing.T) {
 		}
 	}
 	t.Log("NPC ports", survey, "systems with replacements", systems, "coverage", totals, "bidirectional sweeps", passages)
-	if totals != [5]int{80, 99, 1043, 504, 443} || systems != 1622 || survey != 15206 || passages != 871938 {
+	wanted := 871938
+	if full {
+		wanted = survey * len(clear) * 2
+	}
+	if totals != [5]int{80, 99, 1043, 504, 443} || systems != 1622 || survey != 15206 || passages != wanted {
 		t.Fatal("incomplete coverage")
 	}
 }
@@ -83,7 +123,7 @@ func TestSatellitePassage(t *testing.T) {
 func TestSatelliteRejoin(t *testing.T) {
 	w := New()
 	examples := physicalExamples(t, w)
-	for k := 13; k < gateModelStart; k++ {
+	for k := 0; k < gateModelStart; k++ {
 		z := examples[k]
 		body := z.solid()
 		near := flightCenter(&z.port).add(axis3{z: 2.8})
