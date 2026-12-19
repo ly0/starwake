@@ -245,7 +245,7 @@ function markButton(s,q,m,chosen,rows) {
   const thumb='<span aria-hidden="true" class="op-portrait">'+(s.contactPortrait?.(e)||'')+'</span>'
   const slot=track ? '<em aria-hidden="true" class="op-channel" style="--advance:'+(100*progress).toFixed(1)+'%">'+channel+'</em>' : ''
   return fieldButton(q,m,'select',thumb+detail+health+slot,state,'',0,
-    'data-signal="'+signal+'" data-armed="'+!!firing+'" title="'+esc(who)+' · Ctrl 锁定 · Ctrl + Shift 解锁" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
+    'data-signal="'+signal+'" data-armed="'+!!firing+'" data-shootable="'+(m.act==='attack')+'" title="'+esc(who)+' · Ctrl 锁定 · Ctrl + Shift 解锁" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
 }
 
 export function contactPage(rows, chosen) {
@@ -343,11 +343,12 @@ export function fieldConsole(s,r,hazard) {
   const actions=chosen?taskTools(s,q,chosen,true):''
   const status=s.operationStatus?.id===q.id?s.operationStatus:null
   const earned=status?.pending||'贡献 '+num(personal?.points||0)
+  const direction=s.fireControl?.strip()
   return `<div class="echo-bridge op-hud ${isAtRisk?'op-danger':''}" data-key="op-${q.id}">
     <div class="op-action-bar">${head}${fieldCameras(s,q)}</div><i class="op-meter"><i style="width:${progressFraction(q)}%"></i></i>
     <div class="op-goal"><span>${esc(q.instruction)}</span><b>${progressText(q)}</b></div>
     ${targets}
     ${chosen?`<div class="op-quick">${count}${fieldButton(q,chosen,'select',`<span>${esc(chosen.e.name.split(' · ').at(-1))}</span><small>${dist(chosen.e.distance)}</small>`,'op-who')}${actions}</div>`:''}
-    <div class="op-eta"><span>${esc(hint)}${hint?'　':''}${esc(earned)}</span><span>Shift + Y · 行动详情</span></div>${hazard}
+    ${direction||`<div class="op-eta"><span>${esc(hint)}${hint?'　':''}${esc(earned)}</span><span>Shift + Y · 行动详情</span></div>`}${hazard}
   </div>`
 }

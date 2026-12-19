@@ -142,7 +142,7 @@ function cell(s, v, i) {
   ]
     .filter(Boolean)
     .join('\n')
-  return `<button type="button" data-key="live${i}-${id}" data-flight="${i}" ${op ? 'data-act="' + op + '"' : ''} class="fc-cell${x.ready ? ' executing' : ''}${x.pending ? ' pending' : ''}${off(raw) ? ' offline' : ''}${burn ? ' burning' : ''}${!g.active ? ' passive' : ''}" style="--arc:${(x.fraction * 360).toFixed(2)}deg" draggable="${!!(groupable(g) && !off(raw))}" aria-haspopup="menu" ${key ? 'aria-keyshortcuts="' + key + '"' : ''} aria-label="${esc(tip.split('\n')[0])}" title="${esc(tip)}">
+  return `<button type="button" data-key="live${i}-${id}" data-flight="${i}" ${op ? 'data-act="' + op + '"' : ''} class="fc-cell${s.fireControl?.primed(i) ? ' primed' : ''}${x.ready ? ' executing' : ''}${x.pending ? ' pending' : ''}${off(raw) ? ' offline' : ''}${burn ? ' burning' : ''}${!g.active ? ' passive' : ''}" style="--arc:${(x.fraction * 360).toFixed(2)}deg" draggable="${!!(groupable(g) && !off(raw))}" aria-haspopup="menu" ${key ? 'aria-keyshortcuts="' + key + '"' : ''} aria-label="${esc(tip.split('\n')[0])}" title="${esc(tip)}">
     ${tile(id)}<i class="fc-bezel"></i>
     ${x.channel ? '<i class="fc-track">' + x.channel + '</i>' : ''}
     ${selected ? '<i class="fc-lead"></i>' : ''}
@@ -301,6 +301,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (g.active === 'emitter') {
       const target = runAt(s, i)
       if (target) return cease(i, target)
+      if (s.fireControl?.activate(i)) return
       if (invalidTarget() || !s.target()) return toast('先选择本地目标，再启动 ' + g.name, false)
       return law.fire('cycle', s.target(), channel(i))
     }
@@ -651,7 +652,27 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!plan() || !id || !Number.isInteger(i) || (i !== 27 && (i < 0 || i > 7))) return
     if (runAt(s, i) === id) cease(i, id)
   }
-  return { line, html, plan, key, mainToggle, primaryTarget, ordersFor, stopGroup, menuKey: (ev) => !!menu && key(ev) }
+  // A primed group is a local intention, never a reservation. Resolve
+  // the live head and all members again on the actual target click.
+  function gun(i) {
+    const v = plan()
+    if (!v) {
+      if (i !== -1 || primaryTarget() || !s.self || s.self.docked) return
+      return { slot: -1, key: 'F1', stamp: [s.id,s.self.class || 0,s.self.id].join('/') }
+    }
+    if (!Number.isInteger(i) || i < 0 || i > 7 || s.self.docked || carried(s,v.hull)[i]) return
+    const group = teammates(s,v,i)
+    const slot = group[0], raw = v.slots[slot]
+    if (!raw || off(raw) || s.catalog.hardware[idOf(raw)]?.active !== 'emitter' ||
+        group.some(n=>runAt(s,n))) return
+    return { slot, key: hotkey(slot), stamp: fingerprint() + '/' + group.join(',') }
+  }
+  function startGun(request, target) {
+    const live = gun(request.slot)
+    if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
+    return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
+  }
+  return { line, html, plan, key, mainToggle, primaryTarget, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {

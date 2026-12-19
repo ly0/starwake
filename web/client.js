@@ -51,6 +51,7 @@ import {
 import { enterSea, seaAtlas, isolated, night, reachClass, reachKind, realmOf } from './reach.js'
 import { quickCircuit, activeCore } from './resonators.js'
 import { incomingFire } from './underfire.js'
+import { missionGuns } from './designation.js'
 import { isGateway, companionWay } from './orbitaddress.js'
 import { encounter } from './relative.js'
 import { trackedVessel, velocitySample } from './passcourse.js'
@@ -673,6 +674,7 @@ function connect() {
         break
       case 'fireBands':
         s.rangeDial?.receive(m)
+        s.fireControl.receive(m)
         break
       case 'fleetServices':
       case 'systemReadings':
@@ -1573,6 +1575,7 @@ function updateModules() {
             (op === 'attack' && hasTarget(s, s.target()) && !warrant(s, s.target())?.risk))
         return (
           '<button class="module ' +
+          (op === 'attack' && s.fireControl?.primed(-1) ? 'primed ' : '') +
           (on ? 'on' : pending ? 'scanning' : suggest ? 'suggest' : '') +
           '" data-act="' +
           op +
@@ -2708,6 +2711,7 @@ function act(op, subject, offsetKM = 0) {
     // F1 toggles its own active cycle even when the pilot is inspecting a
     // different contact. A chosen contact's action menu may retarget.
     if (activeTarget && (subject === 'module' || activeTarget === s.selected)) return send('cease')
+    if (subject === 'module' && !circuits.plan() && s.fireControl?.activate(-1)) return
   }
   if (op === 'module-3' && s.features?.safety && s.target()?.kind === 'player')
     return law.safety.review(s.target())
@@ -2718,6 +2722,7 @@ function act(op, subject, offsetKM = 0) {
     if (s.self.docked) return act('battery')
     if (directory.selected() || s.landing) return toast('请先选择本地航区的目标', false)
     if (!s.target()) {
+      if (s.scene.rift?.objective) return toast('先选择行动目标，再下达攻击指令', false)
       const closest = s.entities
         .filter((e) => enemies.includes(e.kind))
         .sort((a, b) => a.distance - b.distance)[0]
@@ -2961,6 +2966,11 @@ const circuits = fittedControls(s, {
   invalidTarget: () => directory.selected() || s.landing,
   render: updateModules,
   cue: audio.cue,
+})
+s.fireControl = missionGuns(s, {
+  gun: circuits.gun, start: circuits.startGun, select, cue: audio.cue,
+  redraw: () => { updateModules(); hud.redraw() },
+  local: () => !directory.selected() && !s.landing && !targets.movingKey(),
 })
 s.reports = casualtyDesk(s, { send, select, act, toast })
 const lifeSupport = capsuleActions(s,{send,toast,panel,route,select})

@@ -17,7 +17,7 @@ const serverHash='1f56c6d779ab5faa4f7ce28c781a581ec914a1a435cbdcc93faf873108999b
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.177.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.178.0 文件。')
   return bytes
 }
 
@@ -36,9 +36,9 @@ export async function loadGame(root=resolve(files,'../..'),binary=join(root,'.bu
       {cwd:root,stdio:'inherit',env:{...process.env,GOWORK:'off'}})
     buildHash=sha(await readFile(binary))
   } else await checked(binary,serverHash)
-  const client=await checked(join(web,'client.js'),'6d9c1ed81f64298fa9a67683c92264cde14f5da5d830ffc2e5e458ebc430b3c0')
+  const client=await checked(join(web,'client.js'),'6852b5f4779be61f39ac396b7d3e95dd9c6fea7b0638118ec7b79f5f9817b928')
   await checked(join(web,'deepguide.js'),'343b30dd0d28eb69929846e53d1586a237f911bb15a8acf4819cd5446955e4b0')
-  await checked(join(web,'operationflight.js'),'34087ba0c6bfe298e59b1e4447bf1deaca4447323976e68dd2840b8f56b2f688')
+  await checked(join(web,'operationflight.js'),'cc51e8f7219253dd7dd7222df77fcdd28624a7c9abf9cc7557e94d69a0038ef6')
   const roster=await checked(join(files,'sorties.json.gz'),'63130cb36242025264527053e5af35848ff9b4c32a78a64c583475ef76c5c3e9')
   const seed=join(root,'tests/fixtures.mjs'), wire=join(web,'stream.js')
   await checked(seed,'2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa')

@@ -128,7 +128,9 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (reset) {
       contacts.clear()
       firstBox = null
+      s.fireControl?.reset()
     } else if (firstBox && !focusFree()) firstBox = null
+    const directed = s.fireControl?.track()
     document.body.classList.toggle('tracking', contacts.size > 0)
     if (!menu.hidden && (reset || (!menu.dataset.remote && !entity(menu.dataset.id)))) menu.hidden = true
     if (!menu.hidden && !menu.dataset.remote) {
@@ -166,6 +168,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       }
       const freshChoice = s.selected === id && !n.classList.contains('chosen')
       n.classList.toggle('chosen', s.selected === id)
+      n.toggleAttribute('data-directed', directed === id)
       const job = duty(id, track)
       n.dataset.channelSlot = track.channel
       n.dataset.job = job
@@ -187,6 +190,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       setBands(bars,track.layers)
       n.querySelector('i').hidden = !bars.hidden
       subject.title = [
+        directed === id && '火控目标 · 新启动的高槽武器将指向这里',
         '通道 ' + track.channel + (shortcut?' ['+shortcut+']':'')+' · Shift+[ / ] 循环选择',
         e.name,
         dist(e.distance),
@@ -381,6 +385,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     'dblclick',
     (ev) => {
       const id = entityID(ev)
+      if (id && s.fireControl?.consumeDouble(id)) {
+        ev.preventDefault()
+        ev.stopImmediatePropagation()
+        return
+      }
       if (
         held ||
         !id ||
@@ -430,6 +439,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
           if (chord ? press.release : ev.shiftKey) release(id)
           else pin(id)
         } else pin(id, true)
+        return
+      }
+      if (id && !held && !modified(ev) && !blocked(ev) && s.fireControl?.assign(id,ev)) {
+        ev.preventDefault()
+        ev.stopImmediatePropagation()
         return
       }
       if (!b.dataset.context) return

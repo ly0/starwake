@@ -3,8 +3,10 @@
 // never reserves a channel or issues orders on the pilot's behalf.
 import { spanText } from './rangeframe.js'
 
-export function bandReader(send) {
-  let serial = 0,
+// Separate readers on the tactical plot and flight HUD can have a
+// request outstanding at once. Give each a distinct serial range.
+export function bandReader(send, firstSerial = 0) {
+  let serial = firstSerial,
     pending = null,
     last = -Infinity,
     received = -Infinity,

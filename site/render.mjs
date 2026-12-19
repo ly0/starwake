@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一次锁住母舰和护航队</h2><p>框住六个目标，在各自的扫描倒计时里找到第一座供电节点。</p></div>${linkArrow(guide('box-177'),'看框选图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>先按 F1，再点敌舰</h2><p>把准星移到供电枢纽，查看射程，再让两组炮各打一座。</p></div>${linkArrow(guide('director-178'),'看火控图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
