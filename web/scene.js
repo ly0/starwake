@@ -202,6 +202,10 @@ export function startScene(s, select, move, tacticalSpace) {
         return
       }
       if (type === 'click') {
+        if (press?.sensorDone) {
+          ev.preventDefault()
+          return
+        }
         const dismiss = dismissal !== null && ev.pointerId === dismissal
         dismissal = null
         if (ev.detail < 2 || dismiss) dismissedFirstClick = dismiss
@@ -236,14 +240,16 @@ export function startScene(s, select, move, tacticalSpace) {
         return
       }
       ev.preventDefault()
+      if (type === 'contextmenu' && ev.button === 0 && press?.sensor)
+        press.sensorDone = true
       node.dispatchEvent(
         new MouseEvent(type, {
           bubbles: true,
           cancelable: true,
           clientX: ev.clientX,
           clientY: ev.clientY,
-          ctrlKey: ev.ctrlKey,
-          shiftKey: ev.shiftKey,
+          ctrlKey: ev.ctrlKey || (type === 'click' && !!press?.sensor),
+          shiftKey: type === 'click' && press?.sensor ? press.release : ev.shiftKey,
           metaKey: ev.metaKey,
           button: ev.button,
         }),
@@ -305,7 +311,8 @@ export function startScene(s, select, move, tacticalSpace) {
       viewport.setPointerCapture(ev.pointerId)
       return
     }
-    press = { x: ev.clientX, y: ev.clientY, pointerType: ev.pointerType }
+    press = { x: ev.clientX, y: ev.clientY, pointerType: ev.pointerType,
+      sensor: ev.ctrlKey || ev.metaKey, release: ev.shiftKey }
     drag = [ev.clientX, ev.clientY]
     viewport.setPointerCapture(ev.pointerId)
   })
@@ -425,12 +432,14 @@ export function startScene(s, select, move, tacticalSpace) {
         n._tone = mark.tone
       }
     }
-    const large = p.label || active || s.route?.selected() === e.id
+    const tracking = s.sensorTrack?.(e.id)
+    const large = active || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
     const markerClass =
       'marker ' +
       e.kind +
       (s.route?.selected() === e.id ? ' plotted' : '') +
       (active ? ' selected' : '') +
+      (p.minuscule ? ' point-contact' : '') +
       (s.pinned?.(e.id) ? ' pinned' : s.acquiring?.(e.id) ? ' acquiring' : '') +
       (p.projection ? ' showing-projection' : '') +
       (p.berth ? ' berth-contact' : '') +
@@ -440,26 +449,31 @@ export function startScene(s, select, move, tacticalSpace) {
       (p.direction !== undefined ? ' bearing' : '') +
       (x > w * 0.63 ? ' flip' : '')
     if (n.className !== markerClass) n.className = markerClass
-    const tracking = s.sensorTrack?.(e.id)
-    if (tracking?.left) {
-      n.style.setProperty('--sweep', 1 - tracking.left / tracking.total + 'turn')
+    if (tracking?.left || tracking?.waiting) {
       const countdown = tracking.waiting ? '等待靠近' : (tracking.left / 5).toFixed(1) + ' s'
       if (n.dataset.scan !== countdown) {
         n.dataset.scan = countdown
+        const progress = tracking.waiting || !tracking.total ? 0 : Math.max(0, 1 - tracking.left / tracking.total)
+        n.style.setProperty('--sweep', progress + 'turn')
+        n.style.setProperty('--aperture', (1 - progress) * 17 + 'px')
         n.querySelector('.scan-clock').textContent = tracking.waiting ? '等待进入锁距' : '锁定中 ' + countdown
       }
     } else if (n.dataset.scan) {
       delete n.dataset.scan
+      n.style.removeProperty('--aperture')
+      n.style.removeProperty('--sweep')
       n.querySelector('.scan-clock').textContent = ''
     }
     if (tracking?.channel) {
       if (Number(n.dataset.channelSlot) !== tracking.channel) {
         n.dataset.channelSlot = tracking.channel
         n.querySelector('.symbol').dataset.channelSlot = tracking.channel
+        n.querySelector('.tag').dataset.channelSlot = tracking.channel
       }
     } else if (n.dataset.channelSlot) {
       delete n.dataset.channelSlot
       delete n.querySelector('.symbol').dataset.channelSlot
+      delete n.querySelector('.tag').dataset.channelSlot
     }
     if (p.direction !== undefined) n.style.setProperty('--dir', p.direction + 'rad')
     if (n.hidden !== !p.show) n.hidden = !p.show
@@ -946,7 +960,8 @@ export function startScene(s, select, move, tacticalSpace) {
       const subject = s.engagement?.subject()
       const survey = canvas.dataset.encounter === 'field'
       if (subject || survey) for (const p of points) {
-        if (subject === p.e.id || (survey && field.marks?.some(m => m.id === p.e.id))) {
+        if (subject === p.e.id || s.sensorTrack?.(p.e.id) ||
+            (survey && field.marks?.some(m => m.id === p.e.id))) {
           p.engaged = p.label = true
         }
       }
@@ -987,6 +1002,7 @@ export function startScene(s, select, move, tacticalSpace) {
       )
     }
     const taken = []
+    const indicators = []
     captions.length = 0
     let card = false
     const crewInFrame = s.aidWatch?.optic.members(pairFocus)
@@ -1034,7 +1050,8 @@ export function startScene(s, select, move, tacticalSpace) {
         !s.tactical &&
         !longExposure &&
         e.id !== pairFocus && !crewInFrame?.has(e.id) &&
-        (e.id === s.selected || e.id === s.route?.selected()) &&
+        (e.id === s.selected || e.id === s.route?.selected() ||
+          (!s.minimal && field && s.sensorTrack?.(e.id))) &&
         !self.docked
       ) {
         const dx = (x - w * 0.46) * (p.back ? -1 : 1),
@@ -1042,13 +1059,26 @@ export function startScene(s, select, move, tacticalSpace) {
         const edgeX = dx < 0 ? w * 0.46 - (w >= 900 ? 114 : 55) : right - w * 0.46 - 39
         const factor = Math.min(edgeX / Math.max(1, Math.abs(dx)), (h * 0.238) / Math.max(1, Math.abs(dy)))
         if (Number.isFinite(dx) && Number.isFinite(dy)) {
-          marker({
+          // Keep real points for beams and impacts. Only a duplicate used
+          // by the edge indicator may move into an adjacent free lane.
+          const edge = {
             ...p,
             x: w * 0.46 + dx * factor,
             y: h * 0.5 + dy * factor,
             direction: Math.atan2(dy, dx),
             show: true,
-          })
+          }
+          const vertical = Math.abs(dx * factor) >= edgeX - 1
+          const axis = vertical ? 'y' : 'x'
+          const base = edge[axis]
+          for (const shift of [0, 46, -46, 92, -92, 138, -138]) {
+            const next = base + shift
+            if (vertical ? next < h * .23 || next > h * .77 : next < 90 || next > right - 20) continue
+            edge[axis] = next
+            if (!indicators.some(t => Math.hypot(t.x-edge.x,t.y-edge.y) < 44)) break
+          }
+          indicators.push(edge)
+          marker(edge)
           continue
         }
       }
@@ -1194,6 +1224,7 @@ export function startScene(s, select, move, tacticalSpace) {
         const col = fx.effect === 'link' ? '#7dffce' : fx.effect === 'supply' ? '#ffde68' : inc ? '#ff7861' : pigments[fx.effect] ? '#'+pigments[fx.effect].toString(16).padStart(6,'0') : '#ffc881'
         if (s.tactical && fx.effect!=='tide' && age < 0.35 && from && to) beam(from, to, col, 0.84 - age * 1.95)
         if (!to || to.back || (!mine && !inc) || s.minimal || !fx.amount ||
+            (inc && fx.effect !== 'link' && s.incoming?.shown(fx.source)) ||
             (pigments[fx.effect]==null && !(fx.effect==='nova' && fx.parts)))
           continue
         const delay=fx.bloom??(fx.effect==='tide'||fx.effect==='link'?0:.17)

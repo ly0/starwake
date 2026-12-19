@@ -135,7 +135,9 @@ export function commandRose(s, handlers) {
     const button = node.closest('button')
     if (button && !button.disabled) {
       const d = button.dataset
-      if (button.closest('#markers,#rows,.aux-rows,#locks') && (d.entity || d.select))
+      if (d.opTarget && !button.disabled && button.matches('.op-pins .op-act:not(.op-cycle),.op-who'))
+        return { id: d.opTarget }
+      if (button.closest('#markers,#rows,.aux-rows,#locks,#underfire') && (d.entity || d.select))
         return { id: d.entity || d.select, preserve: !!button.closest('.aux-rows') ||
           (!!button.closest('#markers') && !!s.overviewDesk?.independent()) }
       if (button.closest('#rows,.aux-rows') && d.hop != null) return { data: { hop: d.hop, navRef: d.navRef } }

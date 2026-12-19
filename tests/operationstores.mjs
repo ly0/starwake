@@ -150,6 +150,13 @@ export async function checkMagazines(pilot, index, short) {
     assert.match(panel(small),/锁定剩余 3\.4 s/)
   }
   tracks[1].left = 0
-  assert.match(panel(false),/已锁定/)
+  assert.match(panel(false),/解除锁定/)
   assert.doesNotMatch(panel(true),/op-scanning/)
+  s.self.sensors.runs = ['other','chosen']
+  s.primaryTarget = () => s.self.sensors.runs[0]
+  assert.match(panel(true),/主组转火/)
+  s.self.sensors.runs[0] = ''
+  assert.match(panel(true),/主组攻击/)
+  s.self.sensors.runs[0] = 'chosen'
+  assert.match(panel(true),/停火/)
 }

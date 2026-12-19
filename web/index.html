@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.173.0" />
+    <meta name="application-version" content="0.174.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -118,6 +118,7 @@
     <link rel="stylesheet" href="overviewshare.css" />
     <link rel="stylesheet" href="fleetguide.css" />
     <link rel="stylesheet" href="operations.css" />
+    <link rel="stylesheet" href="lockscope.css" />
     <script type="importmap">
       { "imports": { "three": "/vendor/three.module.js" } }
     </script>
@@ -209,6 +210,7 @@
         <i data-icon="rescue"></i><span>鲸灯搜救</span><b></b><i data-icon="right"></i>
       </button>
     </section>
+    <aside id="underfire" aria-label="最近五秒的来袭火力" hidden></aside>
     <div id="itinerary"></div>
     <section id="rescue" role="region" aria-label="鲸灯搜救" hidden></section>
     <section id="launch-window" aria-label="雁灯领航" role="dialog" hidden></section>

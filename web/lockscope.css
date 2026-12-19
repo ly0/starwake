@@ -1,0 +1,631 @@
+/* Airborne fire-control instruments. Keep the narrow touch strip in the
+   overview. Everything on a dial is read from the owner's sensor channel. */
+#locks .sight-dial,
+#locks .sight-orders { display: none }
+@media (min-width: 900px) {
+  body.tracking {
+    --sight-size: clamp(66px, 9.8vh, 94px);
+    --sight-base: calc(var(--top) + var(--sight-size) + 57px);
+  }
+  body.tracking > #locks {
+    top: calc(var(--top) + 8px + var(--sight-y,0px));
+    left: auto;
+    right: calc(var(--right-edge) + var(--sight-x,0px));
+    transform: none;
+    width: max-content;
+    gap: 3px;
+    flex-direction: row-reverse;
+    overflow: visible;
+    align-items: flex-start;
+  }
+  body.tracking > #locks > [data-contact] {
+    --sensor: #c4e2f3;
+    width: 139px;
+    flex: 0 1 139px;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    color: var(--sensor);
+    isolation: isolate;
+    text-shadow: 0 1px 3px #000, 0 0 5px #000;
+  }
+  body.tracking > #locks > [data-contact].chosen {
+    --sensor: #9ef9ff;
+  }
+  body.tracking > #locks > [data-acquiring] {
+    --sensor: #ffcd81;
+  }
+  body.tracking > #locks > [data-channel-slot]::before {
+    top: 4px;
+    left: 5px;
+    height: 17px;
+    width: 16px;
+    font: 600 11px/16px var(--digits);
+    border: 0;
+    border-left: 1px solid var(--sensor);
+    background: linear-gradient(95deg,#07121de8,#06182186);
+  }
+  body.tracking > #locks [data-unlock] {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    right: 0;
+    top: 0;
+    padding: 1px;
+    z-index: 2;
+    color: #c7dce9;
+    background: radial-gradient(#03121ed9, transparent 72%);
+    filter: drop-shadow(0 1px 2px #000);
+  }
+  body.tracking > #locks [data-unlock]:is(:focus-visible,:hover) {
+    color: #ff9d83;
+    background: #35181bcb;
+  }
+  body.tracking > #locks > [data-channel-slot] .subject {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    height: calc(var(--sight-size) + 42px);
+    padding: 0;
+    text-align: center;
+    box-shadow: none;
+    border: none;
+    border-radius: 0;
+    text-shadow: inherit;
+    background: radial-gradient(ellipse at 50% 53%, #040c15bf, #02081254 53%, transparent 73%);
+  }
+  body.tracking > #locks > [data-channel-slot] .subject:focus-visible {
+    outline: 1px solid var(--sensor);
+    outline-offset: -2px;
+  }
+  body.tracking > #locks > [data-contact] .subject .lockThumb {
+    flex: none;
+    width: min(var(--sight-size), 100%);
+    height: var(--sight-size);
+    padding: 0;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+    color: var(--t);
+    pointer-events: none;
+  }
+  body.tracking > #locks .lockThumb::before {
+    content: '';
+    width: 91%;
+    aspect-ratio: 1;
+    position: absolute;
+    border-radius: 50%;
+    background:
+      linear-gradient(164deg, transparent 17%, color-mix(in srgb,var(--t) 32%, transparent), transparent 53%),
+      radial-gradient(ellipse at 42% 38%, #486074, #0e1b29 58%, #030914 83%);
+    box-shadow: inset 0 -6px 14px #000b, 0 0 9px #010915aa;
+    z-index: -1;
+  }
+  body.tracking > #locks .lockThumb::after { display: none }
+  body.tracking > #locks .lockThumb > :is(img,svg,.pict):not(.sight-dial) {
+    width: 78%;
+    height: 78%;
+    object-fit: contain;
+    filter: brightness(1.38) contrast(1.1) drop-shadow(0 2px 2px #0009);
+    clip-path: circle(50%);
+  }
+  body.tracking > #locks .lockThumb > .sight-dial {
+    position: absolute;
+    display: block;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--sensor);
+    filter: drop-shadow(0 1px 2px #030b17);
+  }
+  #locks .sight-rim { stroke: currentColor; stroke-width: 1.15; stroke-opacity: .63 }
+  #locks .sight-ticks { stroke: #daeaf8; stroke-width: 3; stroke-opacity: .72 }
+  #locks .sight-cross { stroke: currentColor; stroke-width: 1.35 }
+  #locks .sight-cursor { fill: none }
+  #locks .chosen .sight-cursor { fill: #d7fcff }
+  #locks [data-contact]:is(.chosen,:hover) .sight-rim { stroke-width: 1.7; stroke-opacity: 1 }
+  #locks [data-acquiring] .sight-rim { stroke-width: 3; stroke-opacity: .22 }
+  #locks [data-acquiring]:not([data-waiting]) .sight-scan {
+    stroke: currentColor;
+    stroke-width: 3.8;
+    stroke-dasharray: 100;
+  }
+  #locks .sight-layer { display: none; stroke: var(--guard-blue) }
+  #locks .sight-layer:nth-of-type(2) { stroke: var(--plate-silver) }
+  #locks .sight-layer:nth-of-type(3) { stroke: var(--frame-copper) }
+  #locks .sight-layer.available { display: inline }
+  #locks .sight-layer path:first-child { stroke-width: 6; stroke: #06111e }
+  #locks .sight-layer.depleted path:first-child { stroke: #722831; stroke-dasharray: 2 2 }
+  #locks .sight-layer path:last-child { stroke-width: 4; stroke-dasharray: 100 }
+  #locks [data-contact] .sight-info {
+    display: block;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(90deg, transparent, #030d18aa 24% 76%, transparent);
+  }
+  body.tracking > #locks > [data-contact] .subject .sight-info b {
+    padding: 0 3px;
+    display: block;
+    font-size: 12px;
+    font-weight: 540;
+    line-height: 18px;
+    color: #f0f7ff;
+  }
+  body.tracking > #locks > .chosen .subject .sight-info b { color: #a1f6ff }
+  body.tracking > #locks > [data-contact] .subject .sight-info small {
+    font-size: 12px;
+    line-height: 16px;
+    margin: 0;
+    font-weight: 500;
+    color: var(--sensor);
+    letter-spacing: .015em;
+  }
+  body.tracking > #locks .subject i { display: none }
+  body.tracking > #locks .subject .contact-bands:not([hidden]) {
+    left: 19%;
+    right: 19%;
+    height: 2px;
+    bottom: 3px;
+    background: #030b13;
+  }
+  body.tracking > #locks > [data-channel-slot] .subject:not([data-job=''])::after {
+    display: block;
+    bottom: 43px;
+    width: max-content;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--sensor);
+    padding: 1px 5px;
+    background: #06111aeb;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  body.tracking > #locks > [data-contact]:has(.sight-orders:not([hidden])) .subject::after { display: none }
+  #locks .sight-orders:not([hidden]) {
+    position: absolute;
+    bottom: 42px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    pointer-events: none;
+  }
+  #locks .sight-orders button {
+    --order: #8ef4de;
+    background: linear-gradient(90deg, var(--order) var(--cycle), #45627766 var(--cycle)) left bottom/100% 2px no-repeat,
+      #031420f5;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    justify-content: center;
+    color: var(--order);
+    font: 600 11px/16px var(--digits);
+    padding: 0 4px 2px 3px;
+    box-shadow: 0 1px 4px #010610aa, inset 0 0 0 1px #c4e7f32e;
+  }
+  #locks .sight-orders [data-state=pending] { --order: #ffce8d }
+  #locks .sight-orders [data-state=outside] { --order: #ff8873 }
+  #locks .sight-orders .fit-pic { width: 19px; height: 19px; object-fit: contain }
+  #locks .sight-orders.cluster .fit-pic { display: none }
+  #locks .sight-orders button:is(:hover,:focus-visible) {
+    color: #ffe7da;
+    background-color: #711e19;
+    outline: 1px solid #ffa184;
+  }
+  #locks .sight-orders button:is(:hover,:focus-visible) .fit-pic { opacity: .45 }
+  body.tracking:not(.range-open) > #banner { top: var(--sight-base) }
+  body.tracking:not(.range-open) > #toasts { top: calc(var(--sight-base) + 43px) }
+}
+@container slot (max-width: 121px) {
+  body.tracking > #locks > [data-contact] .subject .sight-info small[data-brief]::after { content: none }
+  body.tracking > #locks > [data-contact] .subject .sight-info small[data-brief] { font-size: 11px }
+  #locks .sight-orders:has(> :nth-child(2)) .fit-pic { display: none }
+}
+@container slot (max-width: 88px) {
+  body.tracking > #locks > [data-contact] .subject .sight-info small[data-brief] { font-size: 0 }
+  body.tracking > #locks > [data-contact] .subject .sight-info small[data-brief]::after {
+    content: attr(data-brief);
+    font-size: 11px;
+  }
+  body.tracking > #locks > [data-contact] .subject .sight-info b { font-size: 10px }
+  body.tracking > #locks > [data-channel-slot]::before { left: 0; top: 0 }
+  #locks .sight-orders button { font-size: 10px; height: 18px; padding-inline: 2px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #locks .sight-layer path:last-child, #locks .sight-scan { transition: stroke-dashoffset .16s linear }
+  #locks .chosen .sight-cursor { animation: sight-focus .2s ease-out; transform-origin: center }
+  #locks [data-locked] .sight-rim { animation: sight-confirm .42s ease-out }
+}
+@keyframes sight-focus { from { transform: scale(1.26); opacity: .25 } }
+@keyframes sight-confirm { from { stroke: #fff; stroke-opacity: 1; stroke-width: 5 } }
+
+/* The centre stays open between the ship and the subject. */
+#locks .sight-hit { display: none }
+#banner .fire-summary,
+#banner:has(.fire-summary) { display: flex; gap: 8px; align-items: center; min-width: 0 }
+#banner .fire-summary b { font-weight: 500; color: #9dffdf; white-space: nowrap }
+#banner .fire-summary[data-pending=true] b { color: #ffcc84 }
+#banner .fire-summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#banner .fire-summary > svg { flex: none; color: #ff987e }
+#banner .fire-summary + button { white-space: nowrap; margin: 0; flex: none }
+#commands button[data-act=attack][data-issued] {
+  color: #ffbb84;
+  background: linear-gradient(0deg,#77482488,transparent);
+  box-shadow: inset 0 -2px #ffb378;
+}
+@media (min-width: 900px) {
+  body.tracking > #locks > [data-contact][data-acquiring] { --sensor: #ffd18e }
+  #locks [data-contact] .sight-hit:not([hidden]) {
+    pointer-events: none;
+    position: absolute;
+    display: block;
+    left: 0;
+    top: 25%;
+    padding: 1px 4px;
+    color: #fff2c7;
+    background: linear-gradient(90deg,#140e0de0,#28160fd1 75%,transparent);
+    font: 650 13px/17px var(--digits);
+  }
+  #locks [data-contact] .sight-hit[data-hit=repair] { color: #8bf8d6 }
+  #locks [data-contact] .sight-hit[data-hit=blocked] { color: #ff9980; font: 500 11px/15px system-ui }
+  body.tracking:not(.range-open) > #banner:has(.fire-summary) {
+    top: calc(var(--sight-base) - 3px + var(--sight-y,0px));
+    left: auto;
+    right: calc(var(--right) + 25px + var(--sight-x,0px));
+    transform: none;
+    padding: 0 0 0 13px;
+    margin: 0;
+    background: linear-gradient(90deg,transparent,#04111cdc 11%,#081622a8);
+    border-radius: 0;
+    border: 0;
+    color: #d7e4ec;
+    font-size: 12px;
+    max-width: min(365px, calc(100vw - var(--right) - 395px));
+    box-shadow: none;
+    text-shadow: 0 1px 3px #000;
+  }
+  #banner .fire-summary + button {
+    border-inline-start: 1px solid #fa9b7561;
+    color: #ffb294;
+    padding: 4px 8px;
+    background: #3e151359;
+  }
+  #banner .fire-summary + button:hover { background: #502723; color: white }
+  body:not(.range-open) > #toasts > div {
+    margin: 0 auto 4px;
+    border: 0;
+    border-radius: 0;
+    width: fit-content;
+    max-width: 100%;
+    line-height: 1.6;
+    padding: 4px 36px;
+    font-size: 13px;
+    font-weight: 500;
+    line-break: strict;
+    background: linear-gradient(90deg, transparent, #111b29a1 14%, #08162990 86%, transparent);
+    box-shadow: none;
+    text-shadow: 0 0 2px black, 1px 1px 3px #000, 0 0 5px black;
+  }
+  body.tracking:not(.range-open):has(> #banner:is(:empty,:has(.fire-summary))) > #toasts {
+    top: calc(var(--sight-base) + 28px);
+  }
+  @media (min-width: 1380px) {
+    body.tracking:not(.range-open):has(> #banner:is(:empty,:has(.fire-summary))):has(> #locks:not(:has(> div:nth-child(3)))) > #toasts {
+      top: calc(var(--top) + 60px);
+      left: 45%;
+      max-width: calc(100vw - 1084px);
+    }
+  }
+}
+
+/* A contracted aperture means a measured scan. The open centre leaves
+   the actual target mesh and hit effects in view at all times. */
+body:not(.tactical) #markers .marker.selected:is(.acquiring,.pinned) .lock {
+  --bracket: calc(44px + var(--aperture, 0px));
+  width: var(--bracket);
+  height: var(--bracket);
+  color: #a1f6ff;
+  background-size: 7px 1.5px, 1.5px 7px;
+  filter: drop-shadow(0 1px 2px #010917);
+}
+body:not(.tactical) #markers .marker.selected.acquiring .lock { color: #ffd18e }
+body:not(.tactical) #markers .marker.selected:is(.acquiring,.pinned) .lock::before {
+  animation: none;
+  inset: 2px;
+  border: none;
+  background: repeating-conic-gradient(from 2deg, currentColor 0deg 1deg, transparent 1deg 9deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+  opacity: .84;
+}
+body:not(.tactical) #markers .marker.selected:is(.acquiring,.pinned) .lock::after {
+  animation: none;
+  inset: 6px;
+  border: none;
+  background: conic-gradient(currentColor var(--sweep,1turn), #ffbc6f31 0);
+  mask: radial-gradient(closest-side,transparent calc(100% - 2px), black calc(100% - 1.5px));
+}
+body:not(.tactical) #markers .marker.selected.pinned .lock::after {
+  background: repeating-conic-gradient(from -17deg, currentColor 0 34deg, transparent 34deg 90deg);
+}
+#markers .selected .tag[data-channel-slot]::before {
+  content: attr(data-channel-slot);
+  position: absolute;
+  right: 100%;
+  top: 0;
+  margin-right: 4px;
+  padding: 1px 4px;
+  border-left: 1px solid currentColor;
+  color: #a1f6ff;
+  background: #020e1dcc;
+  font: 550 11px/15px var(--digits);
+}
+#markers .selected.acquiring .tag[data-channel-slot]::before { color: #ffcf90 }
+#markers .acquiring.selected .scan-clock {
+  font-weight: 600;
+  background: linear-gradient(90deg,transparent,#332018d4 22% 78%,transparent);
+  padding: 1px 10px;
+  border: 0;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.tactical) #markers .marker.selected:is(.acquiring,.pinned) .lock {
+    transition: width .16s linear, height .16s linear;
+  }
+  body:not(.tactical) #markers .marker.selected.pinned .lock::after { animation: acquired-contact .28s ease-out }
+  #locks .sight-hit:not([hidden]) { animation: hit-report 1.32s ease-out both }
+}
+@keyframes acquired-contact { from { transform: scale(1.54); opacity: .4 } }
+@keyframes hit-report {
+  from { transform: translateY(5px); opacity: .4 }
+  15%, 81% { opacity: 1; transform: translateY(0) }
+  to { opacity: 0; transform: translateY(-4px) }
+}
+
+/* Field orders. The row stays in mission order even when ships cross. */
+#incident .op-portrait, #incident .op-channel { display: none }
+#incident .op-hud .op-quick .op-cease { color: #ffca8b; border-color: #eaa8618a }
+#incident .op-hud .op-quick .op-release { color: #a6eee9 }
+#incident .op-hud .op-quick button:not(.op-who) { flex-shrink: 0 }
+#incident .op-hud .op-quick .op-who { text-align: left }
+@media (max-width: 1099px), (max-height: 610px) {
+  #incident .op-quick .op-act > svg { display: none }
+}
+@media (min-width: 1100px) and (min-height: 620px) {
+  #incident .op-hud:not(.complete) {
+    width: clamp(438px, 35vw, 546px);
+    border: 0;
+    background: linear-gradient(90deg,#0b1723a8,#071421e8 17% 83%,#071523a8);
+    box-shadow: 0 0 26px #01081457;
+    text-shadow: 0 1px 3px #000;
+  }
+  #incident .op-hud .op-action-bar { background: linear-gradient(90deg,#28415144,transparent) }
+  #incident .op-hud .op-hud-title { padding: 3px 10px; background: none }
+  #incident .op-hud-title strong { letter-spacing: .05em; font-weight: 550 }
+  #incident .op-hud-title time { font: 500 13px var(--digits) }
+  #incident .op-hud .op-hud-title span { font-size: 11px; color: #9eb5c3 }
+  #incident .op-hud .op-camera button { padding: 3px 8px; font-size: 11px }
+  #incident .op-hud .op-meter { height: 1px; background: #85a7c23d }
+  #incident .op-hud .op-goal { font-size: 12px; padding: 4px 9px; line-height: 1.42; color: #dae5ed }
+  #incident .op-hud .op-goal b { color: #a7edff }
+  #incident .op-eta { padding: 0 9px 4px }
+  body:has(#deep-card:not([hidden]):not(:empty)) #incident .op-hud .op-eta { display: none }
+  #incident .op-hud .op-quick { padding: 5px 6px; gap: 4px }
+  #incident .op-hud .op-quick .op-act {
+    color: #d8edfb;
+    font-size: 12px;
+    line-height: 1.15;
+    padding: 4px 10px;
+    border: 0;
+    box-shadow: inset 0 0 0 1px #9cc0d426;
+    background: #678ead25;
+  }
+  #incident .op-hud .op-quick .op-who { background: none; box-shadow: none; padding-inline: 4px }
+  #incident .op-hud .op-quick .op-who span { font-weight: 550; color: #ecf8ff }
+  #incident .op-hud .op-quick .op-who small { font-size: 11px }
+  #incident .op-hud .op-quick .op-attack { color: #ffc4b0; background: #b4443345; box-shadow: inset 0 0 0 1px #ed836f57 }
+  #incident .op-hud .op-quick .op-cease { color: #ffdaa2; background: #b4782140 }
+  #incident .op-hud .op-quick .op-release { color: #adf7ec }
+  #incident .op-hud .op-quick .op-scanning { color: #f8d494; opacity: 1 }
+  #incident .op-hud .op-quick .op-act:is(:hover,:focus-visible):not(:disabled) {
+    background: #5d879168;
+    box-shadow: inset 0 -1px currentColor;
+  }
+}
+@container contacts (min-width: 408px) {
+  @media (min-height: 620px) {
+    #incident .op-hud .op-pins button:not(.op-cycle) {
+      height: 46px;
+      display: grid;
+      grid-template: 18px 15px / minmax(22px, 35px) minmax(0, auto);
+      place-content: center;
+      align-items: center;
+      justify-items: start;
+      text-align: left;
+      gap: 0 5px;
+      padding: 4px 3px 6px;
+      background: linear-gradient(120deg,#83a7bb20,#8ebee209);
+      border: none;
+      box-shadow: inset 0 1px #98bad128;
+    }
+    #incident .op-hud .op-pins .op-portrait {
+      display: grid;
+      grid-row: 1 / 3;
+      width: 100%;
+      aspect-ratio: 1;
+      place-items: center;
+      background: radial-gradient(#66809655,transparent 70%);
+      pointer-events: none;
+    }
+    #incident .op-hud .op-pins .op-portrait > :is(img,svg,.pict) {
+      width: 100%;
+      height: 34px;
+      object-fit: contain;
+      filter: brightness(1.33) drop-shadow(1px 2px 3px #000a);
+    }
+    #incident .op-pins button small { font: 11px/14px var(--digits); color: #c8d9e6 }
+    #incident .op-pins button .op-portrait + span { font-size: 12px; font-weight: 550 }
+    #incident .op-hud .op-pins button.in-channel::before { display: none }
+    #incident .op-hud .op-pins .op-channel {
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 15px;
+      font: 600 10px/15px var(--digits);
+      display: block;
+      text-align: center;
+      background: linear-gradient(90deg,currentColor var(--advance),#384857 var(--advance)) left bottom/100% 2px no-repeat,#06111ed9;
+      color: #ffce92;
+    }
+    #incident .op-pins button[data-signal=ready] .op-channel { color: #96f8f3 }
+    #incident .op-hud .op-pins button[data-armed=true] { background: linear-gradient(120deg,#de896735,#9b433722) }
+    #incident .op-hud .op-pins button[aria-pressed=true] {
+      box-shadow: inset 0 1px #b5f7ff, inset 0 0 0 1px #86cde560;
+      background: linear-gradient(105deg,#285063d6,#36677b4f);
+    }
+    #incident .op-hud .op-pins button:not(.op-cycle):is(:hover,:focus-visible) {
+      background-color: #44738973;
+      box-shadow: inset 0 0 0 1px #adf3ffba;
+    }
+    #incident .op-hud .op-pins button .op-durability { inset: auto 4px 2px; height: 2px }
+  }
+}
+
+#locks .sight-handle { display: none }
+@media (min-width: 900px) {
+  body.tracking:not(.range-open) > #locks > :last-child .sight-handle {
+    position: absolute;
+    display: block;
+    left: -17px;
+    top: calc(var(--sight-size) * .5 - 13px);
+    width: 18px;
+    height: 26px;
+    touch-action: none;
+    cursor: grab;
+    opacity: .6;
+    background: radial-gradient(circle at 2px 2px,#cfefff 1px,transparent 1.32px) 5px 5px/4px 4px;
+    background-clip: content-box;
+    padding: 5px;
+    filter: drop-shadow(0 1px 2px #000);
+  }
+  body.tracking:not(.range-open) > #locks:is(:hover,:focus-within,[data-dragging]) > :last-child .sight-handle {
+    opacity: 1;
+    background-color: #13354e;
+  }
+  body.tracking > #locks[data-dragging] {
+    cursor: grabbing;
+    outline: 1px dashed #a6f6ff99;
+    background: #06202b60;
+  }
+  body.tracking > #locks[data-dragging] * { pointer-events: none }
+  :is(#rows,.aux-rows) .row[data-sensor] > :nth-child(2)::before {
+    content: attr(data-track);
+    display: inline-block;
+    margin-right: 4px;
+    color: #abf2ff;
+    font: 600 10px/13px var(--digits);
+    text-align: center;
+    min-width: 12px;
+    border-left: 1px solid;
+    background: #0a1a29bf;
+  }
+  :is(#rows,.aux-rows) .row.acquiring[data-sensor] > :nth-child(2)::before { color: #ffd28e }
+}
+body:not(.tactical) #markers .marker.bearing[data-channel-slot] .symbol::after {
+  mask: none;
+  inset: 0;
+  height: auto;
+  width: auto;
+  aspect-ratio: auto;
+  background: var(--sensor,#a4edfe);
+  transform: rotate(var(--dir)) scale(1.8);
+}
+body:not(.tactical) #markers .marker.acquiring.bearing { --sensor: #ffcf87 }
+
+/* The latest five seconds of actual damage, grouped by its source. */
+#underfire { display: none }
+@media (min-width: 1100px) and (min-height: 660px) {
+  body:not(.cinema,.moored,.sighting) > #underfire:not([hidden]) {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    text-shadow: 0 1px 2px #020813, 0 0 5px #020813;
+    font-variant-numeric: tabular-nums;
+  }
+  #underfire > div {
+    color: #ffa486;
+    font-size: 12px;
+    line-height: 22px;
+    font-weight: 540;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    border-inline-start: 1px solid;
+    background: linear-gradient(90deg, #452025a1, transparent);
+  }
+  #underfire small { color: #bbccdc; font-size: 11px; font-weight: 400 }
+  #underfire > div small { margin-left: auto; padding-right: 4px }
+  #underfire > button {
+    width: 100%;
+    height: 39px;
+    border-left: 1px solid #fa89698c;
+    border-top: 1px solid #fac3b321;
+    text-shadow: inherit;
+    padding: 2px 9px 2px 6px;
+    display: grid;
+    grid-template-columns: 30px minmax(0,1fr) max-content;
+    grid-template-rows: 18px 15px;
+    justify-items: start;
+    text-align: left;
+    column-gap: 6px;
+    align-items: center;
+    background: linear-gradient(90deg,#070f1bd9,#08121ea8 57%,transparent);
+  }
+  #underfire > button:is(:hover,:focus-visible) { background-color: #32648073 }
+  #underfire > button[aria-pressed=true] { background-color: #18405189; border-left-color: #9bf5ff }
+  #underfire > button b {
+    color: #e5f3ff;
+    font-size: 12px;
+    font-weight: 510;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  #underfire > button strong {
+    color: #ff9979;
+    font: 550 14px var(--digits);
+    grid-area: 1/3/3/4;
+    padding-right: 2px;
+  }
+  #underfire .incoming-portrait { grid-row: span 2 }
+  #underfire .incoming-portrait :is(img,svg) { display: block; width: 30px; height: 30px; object-fit: contain; filter: brightness(1.38) }
+  body.tracking > #locks > [data-channel-slot] .subject:focus-visible {
+    outline: none;
+    background: radial-gradient(ellipse at 50% 53%, #173d51ad, #04192d5e 54%, transparent 73%);
+  }
+  body.tracking > #locks .subject:focus-visible .sight-info {
+    box-shadow: inset 0 -1px var(--sensor);
+  }
+}
+
+#locks .sight-orders button:disabled { opacity:.64; pointer-events:auto; cursor:default }
+body:not(.tactical) #markers .marker.selected.point-contact:not(.bearing) .symbol {
+  display: grid;
+  place-items: center;
+  color: var(--c);
+  filter: drop-shadow(0 1px 2px black);
+  pointer-events: none;
+}
+#markers .marker.selected.point-contact:not(.bearing) .symbol:is([data-channel-slot])::before,
+#markers .marker.selected.point-contact:not(.bearing) .symbol::after { display:none }

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>交战取景与目标切换</h2><p>从单舰首战到母舰交锋，学会跟住敌舰，沿供能线找到护盾节点。</p></div>${linkArrow(guide('engagement-173'),'查看实机图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>多目标锁定与分组开火</h2><p>在第三场演习锁定两座供电枢纽，让 F1 和 F2 分别开火。</p></div>${linkArrow(guide('targeting-174'),'查看实机图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

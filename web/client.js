@@ -49,7 +49,8 @@ import {
   enrollment,
 } from './origins.js'
 import { enterSea, seaAtlas, isolated, night, reachClass, reachKind, realmOf } from './reach.js'
-import { quickCircuit, statusLine, activeCore } from './resonators.js'
+import { quickCircuit, activeCore } from './resonators.js'
+import { incomingFire } from './underfire.js'
 import { isGateway, companionWay } from './orbitaddress.js'
 import { encounter } from './relative.js'
 import { trackedVessel, velocitySample } from './passcourse.js'
@@ -1205,6 +1206,7 @@ function receiveSelf(m) {
   s.lift.sync()
   const noticesChanged = receiveNotices(s, m)
   if ((targets.sync(m) || noticesChanged) && s.scene) overview()
+  s.incoming.refresh()
   s.keelPanel.sample(m)
   if (m.wing && !old?.wing && $('#dialog[open][data-page=fleet][data-tab=wing]')) panel.close()
   s.skyMenu?.sync()
@@ -1438,20 +1440,23 @@ function receiveSelf(m) {
     const focus = active.includes(s.selected) ? s.selected : m.fire || m.sensors?.fire || m.target
     const e = s.entities.find((e) => e.id === focus)
     const current = targets.track(focus)
-    if (e)
-      banner =
-        esc(e.name) +
-        (active.length > 1 ? ' 等 ' + active.length + ' 个目标' : '') +
-        (current?.left || current?.waiting ? '　' + targets.countdown(current) : '') +
-        (e.immortal
-          ? '　不可损坏'
-          : current?.layers && e.flag !== 'police'
-            ? '　' + current.layers.left.map((n,i)=>['护盾','装甲','结构'][i]+' '+n).join('　')
-            : '　护盾 ' + (e.shield || 0) + (e.flag === 'police' ? '　舰体受保护' : '　舰体 ' + (e.hp || 0))) +
-        (active.length ? circuits.line(e) : statusLine(s) + (e.distance > m.reach ? '　射程外' : '')) +
+    if (e) {
+      const circuit = active.length ? circuits.line(e) : (e.distance > m.reach ? '射程外' : '')
+      const pending = current?.left || current?.waiting
+      const status = current?.waiting ? '接近中' : pending ? '武器待发' :
+        e.immortal ? '不可损坏' : circuit.includes('射程外') ? '射程外' : '交战中'
+      const detail = current?.layers && e.flag !== 'police' ? current.layers.left
+        .map((n,i)=>['护盾','装甲','结构'][i]+' '+n).join(' · ') :
+        e.flag === 'police' ? '舰体受保护' : '护盾 ' + (e.shield || 0) + ' · 舰体 ' + (e.hp || 0)
+      const title = [e.name, pending && targets.countdown(current), detail, circuit].filter(Boolean).join(' · ')
+      banner = '<span class="fire-summary" data-pending="' + !!pending + '" title="' + esc(title) + '">' +
+        icon('attack',14) + '<b>' + status + '</b><span>' +
+        (active.length > 1 ? active.length + ' 个目标' : esc(e.name.split(' · ').at(-1))) +
+        '</span></span>' +
         '<button data-act="cease">' +
         (active.length > 1 ? '全部停火' : !m.fire && m.sensors?.fire ? '取消攻击' : '停火') +
         '</button>'
+    }
   }
   if (!banner && s.coast && m.action === 'idle' && m.speed > 0 && s.brief?.stats?.drive) {
     const rest = coasting(s).drift
@@ -1727,9 +1732,18 @@ function paintContacts(rows, sections, filter, plan, addresses, asc, cards) {
         (plan ? ' watch-grid' : '') +
         (plotted === e.id ? ' plotted' : '')
       if (n.className !== cls) n.className = cls
-      if (targets.acquiring(e.id)) {
-        const track = targets.track(e.id)
-        n.style.setProperty('--sweep', 1 - track.left / track.total + 'turn')
+      const track = targets.track(e.id)
+      if (track) {
+        if (n.dataset.sensor !== String(track.channel)) {
+          n.dataset.sensor = track.channel
+          n.children[1].dataset.track = track.channel
+        }
+        if (targets.acquiring(e.id)) n.style.setProperty('--sweep',
+          (track.waiting || !track.total ? 0 : 1 - track.left / track.total) + 'turn')
+      } else if (n.dataset.sensor) {
+        delete n.dataset.sensor
+        delete n.children[1].dataset.track
+        n.style.removeProperty('--sweep')
       }
       let card = cards.get(e.id)
       if (!card) {
@@ -1973,7 +1987,19 @@ function commands() {
   // The receiver can finish a scan between pointerdown and pointerup on
   // another command. Only the lock button's presentation changes here.
   const engage = $('#commands [data-act="attack"]')
-  if (engage && legal) engage.title = '主组 [1] · ' + legal.note
+  if (engage && e) {
+    const main = circuits.primaryTarget()
+    const issued = main === e.id
+    const status = issued ? (targets.acquiring(e.id) ? '取消攻击' : '停火') :
+      legal?.risk ? '交战…' : main ? '转火' : '攻击'
+    const verb = issued ? status : '主组' + status
+    const tip = verb + ' [' + (circuits.plan() ? '1' : 'F1') + ']' + (legal?.note ? ' · ' + legal.note : '')
+    const label = issued ? (targets.acquiring(e.id) ? '撤回' : '停火') : status
+    if (engage.lastChild?.nodeValue !== label) engage.lastChild.nodeValue = label
+    if (engage.title !== tip) engage.title = tip
+    if (engage.getAttribute('aria-label') !== status) engage.setAttribute('aria-label',status)
+    engage.toggleAttribute('data-issued',issued)
+  }
   const jump = gateInfo && $('#commands [data-act="useGate"]')
   if (jump) {
     const tip = '过门 [D] · ' + gateInfo.detail
@@ -2891,7 +2917,13 @@ density.addEventListener('click', () => {
   compact(on)
 })
 const windows = installWindows()
-const targets = targeting(s, { act, select, send, cue: audio.cue, toast })
+const targets = targeting(s, { act, select, send, cue: audio.cue, toast,
+  groupsFor: e => circuits.ordersFor(e), stopGroup: (...args) => circuits.stopGroup(...args) })
+s.primaryTarget = () => circuits.primaryTarget()
+s.contactPortrait = cargoIcon
+s.releaseLock = targets.release
+s.hitTrack = targets.hit
+s.incoming = incomingFire(s)
 const paintShore = shoreIndicator(s, select, line)
 const paintReceivers=receiverStrip(s,select)
 s.pinned = targets.has

@@ -56,9 +56,9 @@ export function missionLock(s,id) {
 // Only the pilot's actual 5 Hz sensor channel advances this indicator.
 // Waiting for range has no completion time until acquisition starts.
 function lockButton(btn,t,small) {
-  if (!t) return btn('lock','锁定')
+  if (!t) return btn('lock',(small?icon('target',14):'')+'锁定')
   if (t.waiting) return btn('lock','接近中','','进入锁定距离后开始扫描')
-  if (!t.left) return btn('lock','已锁定','','已在锁定通道中')
+  if (!t.left) return btn('release','解除锁定','op-release')
   const time=(t.left/5).toFixed(1)+' s'
   const fraction=Math.max(0,1-t.left/Math.max(1,t.total||t.left))
   const label=small?icon('lock',12):'锁定中'
@@ -89,6 +89,10 @@ export function orderInSpace(d,ctx) {
     return act('salvage')
   }
   if (!m || !s.entities.some(e=>e.id===m.id)) return toast('目标已离场',false)
+  if (op==='release') {
+    if (missionLock(s,m.id)==='ready') s.releaseLock?.(m.id)
+    return
+  }
   if (op==='view') {
     ctx.close?.()
     select(m.id,true)
@@ -105,6 +109,9 @@ export function orderInSpace(d,ctx) {
   if (['approach','lock','attack','mine','stop','orbit'].includes(op)) {
     if ((op==='attack'||op==='mine') && m.act!==op) return toast('目标状态已变化',false)
     if (op==='lock'&&missionLock(s,m.id)!=='none') return
+    // Never turn a late cancellation into a fresh attack (or vice versa).
+    if (op==='attack' && d.opOrder && s.primaryTarget &&
+        (d.opOrder==='stop') !== (s.primaryTarget()===m.id)) return refresh()
     if (op!=='lock'&&op!=='stop')ctx.close?.()
     select(m.id,true)
     act(op)
@@ -135,7 +142,8 @@ export function taskTools(s,q,m,small=false) {
   const btn=(op,name,cls='',why='',lane)=>fieldButton(q,m,op,name,cls,why,lane)
   const track=contact(s,m.id)
   const ready=lockState(track)==='ready'
-  const firing=s.self?.fire===m.id||s.self.sensors?.fire===m.id
+  const main=s.primaryTarget ? s.primaryTarget() : s.self?.fire||s.self.sensors?.fire
+  const firing=main===m.id
   const pinned=(s.operationStatus?.id===q.id?s.operationStatus:null)
   const captain=pinned?.creator||q.owner
   const seconds=Math.max(0,Math.ceil((pinned?.personal?.cool||0)-(s.now?.()||pinned?.now||0)))
@@ -147,9 +155,10 @@ export function taskTools(s,q,m,small=false) {
   if (m.role==='cargo' && m.step) return btn('inspect','查验中 '+(m.step/5).toFixed(1)+'s','','保持锁定与 10 km 距离')
   if (m.role==='ore') return btn('mine',s.self.target===m.id&&s.self.action==='mine'?'采集中':'开始采矿','op-sky')+(!small?movement+acquiring:'')
   if (!isService(m)) {
-    const action=s.self?.fire===m.id?'停火':firing?'取消攻击':'攻击'
-    const order=m.act?btn('attack',action,firing?'':'op-attack'):btn('attack','防护中','','先解除保护')
-    return order+acquiring+btn('orbit','环绕')+(small?'':movement)
+    const action=firing ? ready?'停火':'取消攻击' : main?'主组转火':s.self.sensors?.runs?.includes(m.id)?'主组攻击':'攻击'
+    const order=m.act ? fieldButton(q,m,'attack',(small?icon(firing?'cease':'attack',14):'')+action,firing?'op-cease':'op-attack','',0,
+      'data-op-order="'+(firing?'stop':'start')+'"') : btn('attack','防护中','','先解除保护')
+    return order+acquiring+btn('orbit',(small?icon('orbit',14):'')+'环绕')+(small?'':movement)
   }
   if (!m.act) return btn('select','已破解','','本轮已接通')
   const lockRequired=!['load','deliver','link'].includes(m.act)
@@ -224,13 +233,19 @@ function markButton(s,q,m,chosen,rows) {
   const suffix=number || (peers.length>1?String(peers.indexOf(m)+1):'')
   const role=impactRole(m.role)
   const track=contact(s,m.id)
-  const intent=s.self?.fire===m.id?'射击中':track?track.waiting?'等待锁距':track.left?'锁定中':'已锁定':''
+  const channel=track ? s.self.sensors.tracks.indexOf(track)+1 : 0
+  const firing=s.self?.sensors?.runs?.includes(m.id) || s.self?.fire===m.id || s.self?.sensors?.fire===m.id
+  const intent=track ? track.waiting?'等待锁距':track.left?(firing?'锁定中 · 武器待发':'锁定中'):firing?'交战中':'已锁定' : ''
+  const signal=track ? track.waiting?'waiting':track.left?'search':'ready' : ''
+  const progress=!track||track.waiting?0:track.left?Math.max(0,1-track.left/Math.max(1,track.total||track.left)):1
   const who=[e.name,role,dist(e.distance),work,e.shield!=null?'护盾 '+e.shield:'',hp!=null?'耐久 '+hp+'%':'',intent].filter(Boolean).join(' · ')
   const state=(chosen?'is-active ':'')+(isService(m)?'op-safe':'op-hostile')+(track?' in-channel':'')
   const detail='<span>'+role+(suffix?'<b>'+suffix+'</b>':'')+'</span><small>'+esc(work||dist(e.distance))+'</small>'
   const health=hp!=null?'<i class="op-durability"><i style="width:'+Math.max(0,Math.min(hp,100))+'%"></i></i>':''
-  return fieldButton(q,m,'select',detail+health,state,'',0,
-    'title="'+esc(who)+'" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
+  const thumb='<span aria-hidden="true" class="op-portrait">'+(s.contactPortrait?.(e)||'')+'</span>'
+  const slot=track ? '<em aria-hidden="true" class="op-channel" style="--advance:'+(100*progress).toFixed(1)+'%">'+channel+'</em>' : ''
+  return fieldButton(q,m,'select',thumb+detail+health+slot,state,'',0,
+    'data-signal="'+signal+'" data-armed="'+!!firing+'" title="'+esc(who)+' · Ctrl 锁定 · Ctrl + Shift 解锁" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
 }
 
 export function contactPage(rows, chosen) {

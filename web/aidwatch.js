@@ -540,8 +540,10 @@ export function fleetAid(s, { windows, targets, select, send, read, panel, toast
       if (!local(id)) return toast('尚未在同一航区发现这名队友', false)
       if (right && !ev.ctrlKey && !ev.metaKey) return targets.popup(id, ev, true)
       // Ctrl+click is idempotent. Never unlock a device in mid-cycle.
-      if (action === 'lock') targets.pin(id, true)
-      else if (ev.ctrlKey || ev.metaKey) targets.pin(id)
+      if (ev.ctrlKey || ev.metaKey) {
+        if (ev.shiftKey) targets.release(id)
+        else targets.pin(id)
+      } else if (action === 'lock') targets.pin(id, true)
       else {
         select(id, true)
         refresh()

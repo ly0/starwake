@@ -2,7 +2,7 @@ import { hullAxes } from './hullaxes.js'
 import { duelPose, firingWindow, surveyPose, linkPose } from './engagement.js'
 import { sceneMarks, priorityMark } from './operationflight.js'
 
-const panels = '#overview,#incident,#deep-card,#drive-console,#banner,#locks,#toasts,.location'
+const panels = '#overview,#incident,#deep-card,#underfire,#drive-console,#banner,#locks,#toasts,.location'
 const angles = ['duel','field','free']
 
 function viewport(w,h,bare) {

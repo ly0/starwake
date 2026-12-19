@@ -70,7 +70,7 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
 }
 
 const frames =
-  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#bearing,#drive-console,#incident,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
+  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,#underfire,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#bearing,#drive-console,#incident,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
 
 // Controls such as the inclinometer and the deep-space sights can be
 // mounted after the scene. Sample them together at the HUD refresh rate.

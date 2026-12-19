@@ -548,6 +548,13 @@ export function synth(ctx, withScore = true) {
         note(fx, 'sine', t, 670, 0.02, 0.005, 0.18, 820, -0.15)
         note(fx, 'sine', t + 0.043, 1010, 0.012, 0.004, 0.2, 995, 0.18)
         break
+      case 'sweepStart':
+        wind(fx, t, 360, 1480, 0.009, 0.022, 0.29, -0.14)
+        note(fx, 'sine', t, 470, 0.012, 0.012, 0.25, 705, -0.1)
+        break
+      case 'sweepClose':
+        note(fx, 'sine', t, 817, 0.009, 0.004, 0.088, 826, 0.08)
+        break
       case 'lock':
         for (const [i, p] of [1, 1.5, 2].entries())
           note(fx, 'felt', t + i * 0.073, 410 * p, 0.021, 0.005, 0.29, 410 * p, (i - 1) * 0.4)

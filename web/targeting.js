@@ -12,14 +12,20 @@ import { slipBlock } from './flightbounds.js'
 import { activity } from './astrometry.js'
 import { stars } from './galaxy.js'
 import { vesselID } from './vessels.js'
-import { anchors, hasTarget, cargoIcon } from './ui.js'
+import { anchors, hasTarget } from './ui.js'
+import { instrument, readInstrument, reportHit, positionControls } from './lockscope.js'
 import { icon, kinds, color, dist, escapeHTML as esc } from './icons.js'
 
-export function targeting(s, { act, select, send, cue, toast }) {
+export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGroup }) {
   const box = document.querySelector('#locks'),
     menu = document.querySelector('#context')
   const entity = (id) => s.entities.find((e) => e.id === id && e.action !== 'cross')
   const contacts = new Map()
+  positionControls(box)
+  function hit(id, sum, label) {
+    const plate = [...box.children].find(n => n.dataset.contact === id)
+    if (plate) reportHit(plate, sum, label)
+  }
   // Reusing an empty sensor channel must never renumber the other keys.
   function recall(number) {
     for (const [id, track] of contacts) {
@@ -48,12 +54,14 @@ export function targeting(s, { act, select, send, cue, toast }) {
       return owner.sensors?.extracting ? '采集中' : '采集待命'
     return ''
   }
-  const has = (id) => contacts.has(id) && !contacts.get(id).left
-  const acquiring = (id) => !!contacts.get(id)?.left
+  const pending = (track) => !!(track?.left || track?.waiting)
+  const has = (id) => contacts.has(id) && !pending(contacts.get(id))
+  const acquiring = (id) => pending(contacts.get(id))
   const label = (id) => (has(id) ? '解除锁定' : acquiring(id) ? '取消锁定' : '锁定目标')
   const countdown = (track) =>
     track.waiting ? '等待进入射程' : '锁定中 ' + (track.left / 5).toFixed(1) + ' s'
-  const progress = (track) => (track.total - track.left) / track.total
+  const progress = (track) => !pending(track) ? 1 : track.waiting || !track.total ? 0 :
+    Math.max(0, Math.min(1, 1 - track.left / track.total))
   const hint = (id) => {
     const w=s.self?.waves
     const r = w?{resolution:w.resolution,range:w.range/1000}:s.brief?.stats?.receiver
@@ -74,11 +82,16 @@ export function targeting(s, { act, select, send, cue, toast }) {
       ? []
       : m.sensors?.tracks?.flatMap((c, i) => (c?.id ? [{ ...c, channel: i + 1 }] : [])) || []
     let changed = tracks.length !== contacts.size
+    const tones = new Set()
     for (const t of tracks) {
       const old = contacts.get(t.id)
-      if (!old || old.channel !== t.channel || !!old.left !== !!t.left) changed = true
-      if (old?.left && !t.left) cue('lock')
+      if (!old || old.channel !== t.channel || pending(old) !== pending(t) ||
+          !!old?.waiting !== !!t.waiting) changed = true
+      if (pending(old) && !pending(t)) tones.add('lock')
+      else if (!t.waiting && t.left && (!old || old.waiting)) tones.add('sweepStart')
+      else if (!t.waiting && t.left > 0 && t.left <= 3 && old?.left > 3) tones.add('sweepClose')
     }
+    for (const name of tones) cue(name)
     contacts.clear()
     for (const t of tracks) contacts.set(t.id, t)
     if (!changed) refresh()
@@ -111,25 +124,16 @@ export function targeting(s, { act, select, send, cue, toast }) {
         n = document.createElement('div')
         n.dataset.contact = id
         n.style.setProperty('--t', color[e.kind])
-        n.innerHTML =
-          '<button class="subject" data-select="' +
-          id +
-          '">' +
-          '<span class="lockThumb">' +
-          cargoIcon(e) +
-          '</span>' +
-          '<span><b></b><small></small></span><i></i><u class="contact-bands" hidden aria-hidden="true"><em></em><em></em><em></em></u></button><button data-unlock="' +
-          id +
-          '">' +
-          icon('close', 14) +
-          '</button>'
+        n.innerHTML = instrument(e)
         const next = [...box.children].find((item) => Number(item.dataset.channelSlot) > track.channel)
         box.insertBefore(n, next || null)
       }
       const legal = warrant(s, e)
       n.style.setProperty('--t', legal?.tone || color[e.kind])
-      delete n.dataset[track.left ? 'locked' : 'acquiring']
-      n.dataset[track.left ? 'acquiring' : 'locked'] = id
+      if (pending(track) !== !!n.dataset.acquiring || !n.dataset.locked && !n.dataset.acquiring) {
+        delete n.dataset[pending(track) ? 'locked' : 'acquiring']
+        n.dataset[pending(track) ? 'acquiring' : 'locked'] = id
+      }
       const freshChoice = s.selected === id && !n.classList.contains('chosen')
       n.classList.toggle('chosen', s.selected === id)
       const job = duty(id, track)
@@ -146,6 +150,8 @@ export function targeting(s, { act, select, send, cue, toast }) {
       close.title = label(id)
       close.setAttribute('aria-label', label(id) + ' · ' + e.name)
       const detail = layerTitle(track.layers)
+      const groups = groupsFor(e)
+      readInstrument(n, track, progress(track), groups)
       const bars = n.querySelector('.contact-bands')
       setBands(bars,track.layers)
       n.querySelector('i').hidden = !bars.hidden
@@ -155,20 +161,19 @@ export function targeting(s, { act, select, send, cue, toast }) {
         dist(e.distance),
         detail,
         job,
-        s.self.sensors?.runs
-          ?.flatMap((target, j) => (target === id ? [j === 8 ? '无人机' : 'F' + (j + 1)] : []))
-          .join(' / '),
+        groups.map(g => g.key).join(' / '),
         hint(id),
         legal?.note,
       ]
         .filter(Boolean)
         .join(' · ')
-      if (b.textContent !== e.name) b.textContent = e.name
-      const d = track.left
+      const short = targetTag(e) ? e.name.split(' · ').at(-1) : e.name
+      if (b.textContent !== short) b.textContent = short
+      const d = pending(track)
         ? countdown(track)
         : dist(e.distance) + (detail ? '' : e.kind === 'asteroid' ? ' · ' + e.hp : e.maxHp ? ' · ' + e.hp + ' HP' : '')
       if (small.textContent !== d) small.textContent = d
-      small.dataset.brief = track.left
+      small.dataset.brief = pending(track)
         ? track.waiting
           ? '等待靠近'
           : (track.left / 5).toFixed(1) + ' s'
@@ -179,7 +184,7 @@ export function targeting(s, { act, select, send, cue, toast }) {
       )
       n.style.setProperty('--sweep', progress(track) + 'turn')
       n.querySelector('i').style.width =
-        (track.left ? 100 * progress(track) : e.maxHp ? (100 * e.hp) / e.maxHp : 100) + '%'
+        (pending(track) ? 100 * progress(track) : e.maxHp ? (100 * e.hp) / e.maxHp : 100) + '%'
     }
   }
   function pin(id, toggle = false) {
@@ -195,6 +200,9 @@ export function targeting(s, { act, select, send, cue, toast }) {
       origin: s.scene.sector.id + 1,
       item: s.scene.sector.orbit || 0,
     })
+  }
+  function release(id) {
+    if (contacts.has(id)) pin(id, true)
   }
   // Release a tapped key to act on the selection. A pointer press while
   // holding it consumes the gesture, even if keyup happens before mouseup.
@@ -212,11 +220,45 @@ export function targeting(s, { act, select, send, cue, toast }) {
     (!!ev?.target?.closest?.('#markers') && !!s.overviewDesk?.independent())
   const entityID = (ev) => {
     const b = ev.target.closest('button')
-    return b?.dataset.select || b?.dataset.entity
+    if (!b || b.disabled) return
+    if (b.matches('#receivers .ew-row[data-source]'))
+      return s.self?.waves?.in?.find(x => x.id === b.dataset.source)?.id
+    return b.dataset.select || b.dataset.entity ||
+      (b.matches('.op-pins .op-act:not(.op-cycle),.op-who') && b.dataset.opTarget)
   }
+  // A single modifier gesture can be a tap, a mouse order or a shortcut.
+  // In particular, releasing Ctrl before mouseup must not also lock the selection.
+  let sensorKey = null, sensorPress = null
+  const clearSensor = () => { sensorKey = null }
+  const canTap = (ev) => !blocked(ev) && !!s.scene?.sector && !s.self.docked && menu.hidden && !ev.altKey &&
+    !ev.metaKey && !held && s.selected && s.selected !== s.id
+  document.addEventListener('keydown', (ev) => {
+    if (ev.repeat && ev.key === 'Control') return
+    if (ev.key === 'Shift' && sensorKey) {
+      sensorKey.release = true
+      return
+    }
+    clearSensor()
+    if (ev.key === 'Control' && canTap(ev)) {
+      sensorKey = { id: s.selected, release: ev.shiftKey, grid: s.scene.sector.orbit,
+        sector: s.scene.sector.id, at: ev.timeStamp }
+    }
+  }, true)
+  window.addEventListener('keyup', (ev) => {
+    if (ev.key !== 'Control' || !sensorKey) return
+    const press = sensorKey
+    clearSensor()
+    if (!canTap(ev) || press.id !== s.selected || press.grid !== s.scene.sector.orbit ||
+        press.sector !== s.scene.sector.id || ev.timeStamp - press.at > 600) return
+    if (press.release) release(press.id)
+    else pin(press.id)
+  }, true)
+  for (const type of ['pointerdown', 'wheel', 'contextmenu', 'dragstart', 'compositionstart'])
+    document.addEventListener(type, clearSensor, { capture: true, passive: true })
   let held = null
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
+      sensorPress = null
       if (s.pointHelm?.cancel() || !menu.hidden) {
         ev.preventDefault()
         ev.stopPropagation()
@@ -253,9 +295,12 @@ export function targeting(s, { act, select, send, cue, toast }) {
     }
   })
   const cancelHeld = () => {
+    clearSensor()
+    sensorPress = null
     held = null
   }
   window.addEventListener('blur', cancelHeld)
+  window.addEventListener('pointercancel', () => { sensorPress = null })
   document.addEventListener('visibilitychange', cancelHeld)
   document.addEventListener('focusin', (ev) => {
     if (ev.target.closest?.('dialog, input, textarea, select, [contenteditable], #light-desk')) cancelHeld()
@@ -263,6 +308,13 @@ export function targeting(s, { act, select, send, cue, toast }) {
   document.addEventListener(
     'pointerdown',
     (ev) => {
+      // Some pilots lift Ctrl a frame before releasing the mouse. Bind
+      // the chord to the actual contact under the original press.
+      sensorPress = null
+      if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && !blocked(ev)) {
+        const id = entityID(ev)
+        if (id) sensorPress = { id, pointer: ev.pointerId, release: ev.shiftKey }
+      }
       if (!menu.contains(ev.target)) menu.hidden = true
       const picked = s.pointHelm?.press(ev,entityID(ev))
       if (picked) {
@@ -310,15 +362,31 @@ export function targeting(s, { act, select, send, cue, toast }) {
     (ev) => {
       const b = ev.target.closest('button')
       if (!b) return
-      const id = b.dataset.select || b.dataset.entity
-      if (b.dataset.unlock) {
-        pin(b.dataset.unlock, true)
-        return
-      }
-      if (id && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+      const id = entityID(ev)
+      const press = sensorPress
+      sensorPress = null
+      const chord = id && press?.id === id && ev.pointerId === press.pointer
+      if (b.dataset.stopGroup != null && box.contains(b)) {
         ev.preventDefault()
         ev.stopPropagation()
-        pin(id, true)
+        const contact = b.closest('[data-contact]')?.dataset.contact
+        if (contacts.has(contact)) stopGroup(Number(b.dataset.stopGroup), contact, Number(b.dataset.serial))
+        return
+      }
+      if (b.dataset.unlock) {
+        release(b.dataset.unlock)
+        return
+      }
+      if (id && (chord || ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+        ev.preventDefault()
+        ev.stopPropagation()
+        // On macOS the contextmenu can precede mouseup. Releasing Ctrl
+        // between them also generates a click for that same press.
+        if (chord && press.handled) return
+        if (chord || ev.ctrlKey || ev.metaKey) {
+          if (chord ? press.release : ev.shiftKey) release(id)
+          else pin(id)
+        } else pin(id, true)
         return
       }
       if (!b.dataset.context) return
@@ -345,15 +413,19 @@ export function targeting(s, { act, select, send, cue, toast }) {
       ev.preventDefault()
       return popup(s.id, ev)
     }
-    const el = ev.target.closest('[data-select],[data-entity]')
-    if (!el || !s.self) return
+    const id = entityID(ev)
+    if (!id || !s.self) return
     ev.preventDefault()
-    const id = el.dataset.select || el.dataset.entity,
-      e = entity(id)
+    const e = entity(id)
     if (!e) return
     // macOS can translate Control-click to a contextmenu without a click.
     if (ev.ctrlKey || ev.metaKey) {
-      pin(id, true)
+      if (sensorPress?.id === id && ev.pointerId === sensorPress.pointer) {
+        if (sensorPress.handled) return
+        sensorPress.handled = true
+      }
+      if (ev.shiftKey) release(id)
+      else pin(id)
       return
     }
     popup(id, ev)
@@ -522,6 +594,8 @@ export function targeting(s, { act, select, send, cue, toast }) {
     popup,
     movingKey: () => !!held,
     pin,
+    release,
+    hit,
     sync,
     refresh,
     has,

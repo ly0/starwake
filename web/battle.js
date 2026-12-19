@@ -168,6 +168,7 @@ export function battleDesk(s) {
     priorFocus
   function bind(id) {
     if (id === pilot) return
+    s.incoming?.clear()
     close()
     save()
     pilot = id
@@ -232,20 +233,32 @@ export function battleDesk(s) {
         : '回看'
   }
   function receive(batch) {
-    if (!pilot || !append(data, batch)) return
+    const count = pilot && append(data, batch)
+    if (!count) return
     // Split a grouped weapon flash over the firing sockets. A witness has
     // only the public colour and trajectory, never the private slot mask.
-    for (const r of batch.rows) {
+    const receipts = new Map()
+    const fresh = data.rows.slice(-count)
+    s.incoming?.receive(fresh)
+    for (const r of fresh) {
       if (
-        !r.fire?.group ||
         r.way !== 1 ||
         s.scene?.sector.id !== r.system ||
         (s.scene.sector.orbit || 0) !== r.orbit
       )
         continue
+      // Combine hits from multiple sockets delivered in a single report.
+      // No public beam, ricochet or shot sound counts as a hit.
+      const key = r.peer
+      const hit = receipts.get(key) || { peer: key, sum: 0, labels: [] }
+      hit.sum += (r.effect === 'link' ? -1 : 1) * amount(r)
+      hit.labels.push(direction(r) + (amount(r) ? ' ' + layerSummary(r.hp) : ''))
+      receipts.set(key, hit)
+      if (!r.fire?.group) continue
       const fx = s.impacts?.findLast((b) => b.seq === r.n && b.source === s.id && b.victim === r.peer)
       if (fx) fx.bank = r.fire.group
     }
+    for (const hit of receipts.values()) s.hitTrack?.(hit.peer, hit.sum, hit.labels.join(' · '))
     if (!flushing) flushing = setTimeout(save, 600)
     if (root.hidden) {
       open.classList.add('new-hit')

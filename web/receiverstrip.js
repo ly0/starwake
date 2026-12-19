@@ -49,13 +49,13 @@ function rows(s,w,groups) {
     return sources.map((r,j)=>{
       const seen=s.entities.some(e=>e.id===r.id)
       const selected=s.selected===r.id
-      return `<button type="button" data-source="${esc(r.id)}" data-key="${role}-${esc(r.id)}-${j}" class="ew-row" style="--ink:${color};--left:${100*r.left/r.span}%" ${seen?'':'disabled'} aria-pressed="${selected}" title="选择干扰源 · ${esc(r.name)}">
+      return `<button type="button" data-source="${esc(r.id)}" data-key="${role}-${esc(r.id)}-${j}" class="ew-row" style="--ink:${color};--left:${100*r.left/r.span}%" ${seen?'':'disabled'} aria-pressed="${selected}" title="选择干扰源 · Ctrl 锁定 · Ctrl + Shift 解锁 · ${esc(r.name)}">
         ${glyph(role)}<span><b>${name}</b><small>${esc(r.name)}</small></span>
         <span><b>${strength(r)}</b><small>${selected?'已选中':seen?'选中来源':'失去信号'}</small></span>
         <time>${period(r.left)}</time></button>`
     }).join('')
   }).join('')
-  return `${incoming?`<h4>接收　·　${w.count} 路<small>点击选中来源</small></h4>${incoming}`:''}
+  return `${incoming?`<h4>接收　·　${w.count} 路<small>点击选中 · Ctrl 锁定</small></h4>${incoming}`:''}
     ${w.count>(w.in?.length||0)?'<p>仅列出部分来源，合计效果已全部计入。</p>':''}
     ${outgoing?`<h4>本舰　·　${w.out.length} 路<small>点击中槽控制</small></h4>${outgoing}`:''}`
 }
@@ -68,8 +68,8 @@ function instruments(w){
   return `<div class="ew-tel">${cells.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`
 }
 
-// Available on a hull without any electronic equipment as well. This is
-// a private viewer. It cannot issue an attack, lock, stop or safety change.
+// Also available on a hull without electronic equipment. The report only
+// selects. Explicit modifier orders on a local source use targeting.js.
 export function receiverStrip(s,select){
   const root=document.getElementById('receivers')
   let open=false,scope=''

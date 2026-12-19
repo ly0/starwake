@@ -2652,6 +2652,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       // The marker is the control point used by the helm. Looking at
       // the station still orbits its true visual centre.
       place(p, p.e.kind === 'station' ? portSight(obj) : obj.position)
+      if (p.e.id === s.selected && s.scene?.rift?.objective) {
+        // Preserve the true hull scale. Add a recognition symbol only if
+        // a selected contact would fit inside the central 14 pixels.
+        const range = obj.position.distanceTo(cam.position)
+        const diameter = (p.e.rimM || 0) * h * cam.projectionMatrix.elements[5] / (1000 * Math.max(.001,range))
+        p.minuscule = diameter < 14
+      }
     }
     const bursts = []
     while (debris.length && t - debris[0].start > 1.8) debris.shift()

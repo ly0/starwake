@@ -1,6 +1,6 @@
 // Bind controls to the server's installed drawing. A simulation, saved
 // design, or catalogue selection must never replace a live flight order.
-import { onboard, waveCell, waveRun, waveMetric, emitterRoles, period } from './waves.js'
+import { onboard, waveCell, waveRun, waveItem, waveMetric, emitterRoles, period } from './waves.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import {
   carried,
@@ -560,7 +560,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (ev.metaKey || !plan()) return false
     if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && ev.code === 'KeyR') {
       ev.preventDefault()
-      refillAll()
+      if (!ev.repeat) refillAll()
       return true
     }
     if (ev.altKey && ev.shiftKey && !ev.ctrlKey && ev.code === 'KeyS') {
@@ -573,40 +573,85 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     const r = ev.ctrlKey ? 2 : ev.altKey ? 1 : 0
     const i = 8 * r + Number(n[1]) - 1
     ev.preventDefault()
+    if (ev.repeat) return true
     if (i % 8 >= s.catalog.frames[current.hull].slots[r]) toast('当前舰船没有 ' + labelOf(i), false)
-    else if (carried(s, current.hull)[i]) {
-      if (!ev.repeat) activate(i, ev.shiftKey)
-    } else if (!current.slots[i]) toast(labelOf(i) + ' 为空 · Alt + F 装配', false)
+    else if (!carried(s, current.hull)[i] && !current.slots[i]) toast(labelOf(i) + ' 为空 · Alt + F 装配', false)
     else activate(i, ev.shiftKey)
     return true
   }
   let cachedPlan, measured, baseReach
-  function line(e) {
+  // Only the live drawing and the owner's private assignments identify a
+  // weapon group. The legacy fire summaries omit all but the first target.
+  function groupsFor(e) {
     const v = plan()
-    if (!v) return ''
+    if (!v) return []
     const runs = s.self.sensors?.runs || []
-    const keys = []
+    if (!runs.includes(e.id)) return []
+    const groups = []
     if (v !== cachedPlan || measured !== s.brief.stats) {
       cachedPlan = v
       measured = s.brief.stats
       baseReach = numbers(s, v).reach
     }
-    const reach = baseReach
-    let within = false
     for (const [j, id] of runs.entries()) {
       if (id !== e.id) continue
       const i = j === 8 ? 27 : j
       const d = s.catalog.emitters[partNo(v.slots[i])]
       if (!d) continue
-      if (Math.round((reach * d.span * s.catalog.lenses[v.lens].span) / 1000) / 10 >= e.distance)
-        within = true
       const group = teammates(s, v, i)
-      if (group[0] === i)
-        keys.push((i === 27 ? '无人机' : hotkey(i)) + (group.length > 1 ? '×' + group.length : ''))
+      if (group[0] !== i) continue
+      const range = Math.round((baseReach * d.span * s.catalog.lenses[v.lens].span) / 1000) / 10
+      const state = reading(s, v, i, group)
+      groups.push({
+        slot: i,
+        key: (i === 27 ? '无人机' : hotkey(i)) + (group.length > 1 ? '×' + group.length : ''),
+        graphic: tile(idOf(v.slots[i])),
+        name: s.catalog.hardware[idOf(v.slots[i])].name,
+        within: e.distance <= range, range, state,
+      })
     }
-    return (keys.length ? '　' + keys.join(' / ') : '') + (!within && keys.length ? '　射程外' : '')
+    return groups
   }
-  return { line, html, plan, key, mainToggle, menuKey: (ev) => !!menu && key(ev) }
+  function line(e) {
+    const groups = groupsFor(e)
+    if (!groups.length) return ''
+    return '　' + groups.map(g => g.key).join(' / ') + (groups.some(g => g.within) ? '' : '　射程外')
+  }
+  function primaryTarget() {
+    const v = plan()
+    return v ? v.primary && runAt(s, v.primary - 1) : s.self?.fire || s.self?.sensors?.fire
+  }
+  function ordersFor(e) {
+    const groups = groupsFor(e)
+    for (const wave of s.self?.waves?.out || []) {
+      const part = waveItem(s,wave.item)
+      if (!part || wave.target !== e.id || wave.state === 'cooling' || onboard(part)) continue
+      const pending = wave.state === 'acquire'
+      const t = pending && s.sensorTrack?.(wave.target)
+      const remaining = t ? t.left : wave.left
+      const span = t ? t.total : wave.span
+      groups.push({
+        slot: wave.slot, serial: wave.serial, key: '中' + (wave.slot - 7), name: part.name,
+        graphic: '<img class="fit-pic" alt="" draggable="false" src="/art/mill/' + part.art + '.webp">',
+        within: true, last: !pending && !wave.repeat,
+        state: { pending, remaining, fraction: t?.waiting || !span ? 0 : 1 - Math.min(1,remaining/span),
+          label: pending ? '锁定中' : wave.state === 'miss' ? '干扰未命中' : !wave.repeat ? '末轮' : '循环中' },
+      })
+    }
+    return groups
+  }
+  function stopGroup(i, id, serial) {
+    if (serial) {
+      const run = waveRun(s.self,i)
+      if (run?.serial !== serial || run.target !== id) return
+      const part = waveItem(s,run.item)
+      if (part && !onboard(part)) pulse(i,part,1,serial)
+      return
+    }
+    if (!plan() || !id || !Number.isInteger(i) || (i !== 27 && (i < 0 || i > 7))) return
+    if (runAt(s, i) === id) cease(i, id)
+  }
+  return { line, html, plan, key, mainToggle, primaryTarget, ordersFor, stopGroup, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {
