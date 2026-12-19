@@ -3,6 +3,17 @@
   const $=q=>document.querySelector(q), all=q=>Array.from(document.querySelectorAll(q))
   const script=new URL(document.currentScript.src)
   const root=new URL('./',script)
+  // GitHub Pages serves the custom 404 for direct old figure bookmarks.
+  // Resolve a known, single filename locally. Leave unrelated 404s alone.
+  if(document.body.classList.contains('missing')&&location.pathname.startsWith(root.pathname)){
+    const key=location.pathname.slice(root.pathname.length)
+    if(/^docs\/[\w-]+\.jpg$/i.test(key)){
+      const next=new URL(key.slice(0,-4)+'.avif',root)
+      fetch(next,{method:'HEAD',redirect:'error'}).then(r=>{
+        if(r.ok && r.headers.get('Content-Type')?.startsWith('image/'))location.replace(next.href)
+      }).catch(()=>{})
+    }
+  }
   const finder=$('#finder'),input=$('#query'),result=$('#results'),light=$('#lightbox')
   let searchData,selection=0,displayed=[],timer
   const notify=s=>{clearTimeout(timer);$('#snack').textContent=s;timer=setTimeout(()=>$('#snack').textContent='',2300)}

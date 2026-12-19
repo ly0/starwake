@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.200.0　沿着舷侧看战列舰
+
+[四艘重装舰](https://ly0.github.io/starwake/web/flightline.html#MR)　·　[从舰艏看远征舰](https://ly0.github.io/starwake/web/flightline.html#PX/bow)　·　[白鹿庭外的实机图解](docs/broadside-200.md)
+
+28 艘战列舰换上独立船体。铁潮的散热帆上下展开，赫日的炮廊垂在金色舰首下方，静海花园的两道外弧围住了实验舱。机库里选一艘战列舰，点「同级」可以同步转动四艘船。舰型辨识现有 30 组、120 艘船。
+
 ## 0.199.0　巡洋舰、战巡与自选对照
 
 [实机图解](docs/lineup-199.md)　·　[四艘攻击战巡](https://ly0.github.io/starwake/web/flightline.html#BA)　·　[自选剪影](https://ly0.github.io/starwake/web/flightline.html#CL-53+HX-53+BC-53+RE-53/top/0/1)

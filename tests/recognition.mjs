@@ -146,7 +146,28 @@ try {
     )
     assert.equal(new Set(scales.map(([, scale]) => scale)).size, 1)
     assert.equal(await p.locator('#tree [aria-current="true"]').count(), 1)
-    if (['CD', 'PF', 'CL', 'HX', 'BC', 'BA', 'CO', 'RE', 'LL', 'IC'].includes(line)) await shot(p, line)
+    if (
+      [
+        'CD',
+        'PF',
+        'CL',
+        'HX',
+        'BC',
+        'BA',
+        'CO',
+        'RE',
+        'LL',
+        'IC',
+        'BS',
+        'BL',
+        'BH',
+        'NV',
+        'MR',
+        'BO',
+        'PX',
+      ].includes(line)
+    )
+      await shot(p, line)
     await layout(p)
   }
   if (!entry.startsWith('file:')) assert.deepEqual(responses, new Set(models))

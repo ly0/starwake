@@ -56,8 +56,8 @@ jobs:
             /web/flightline.*
             /web/media/hulls/2[2-9].bin
             /web/media/hulls/[3-9][0-9].bin
-            /web/media/hulls/10[0-9].bin
-            /web/media/hulls/11[0-3].bin
+            /web/media/hulls/1[0-3][0-9].bin
+            /web/media/hulls/14[0-1].bin
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

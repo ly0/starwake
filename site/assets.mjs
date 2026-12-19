@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {rearrange} from '../web/profilemesh.js'
-import {out,project,source,get,href,resource,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
+import {out,project,source,get,href,resource,guide,figurePath,photos,displays,home,external,filmURL,clips} from './paths.mjs'
 
 const stage=path.resolve(project,'.build/library-assets')
 export function target(name){
@@ -84,14 +84,18 @@ async function picture(key,name,small){
   const original=source(key)
   const bytes=readFileSync(original)
   const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
-  const sig=createHash('sha256').update('v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
-  const stored=path.join(stage,sig+'.jpg')
+  const dest=figurePath(name), avif=dest!==name
+  const sig=createHash('sha256').update(avif?'avif-v1-60-444':'v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
+  const stored=path.join(stage,sig+(avif?'.avif':'.jpg'))
   if(!existsSync(stored)){
-    const buf=await sharp(bytes,{limitInputPixels:80000000}).resize({...options,withoutEnlargement:true})
-      .jpeg({quality:small?82:84,mozjpeg:true}).toBuffer()
-    writeFileSync(stored,buf.length<bytes.length?buf:bytes)
+    const image=sharp(bytes,{limitInputPixels:80000000}).resize({...options,withoutEnlargement:true})
+    // Fine coloured text and in-world ranging marks need full resolution
+    // chroma. Encode once from the original, never from a web thumbnail.
+    const buf=await (avif?image.avif({quality:60,effort:2,chromaSubsampling:'4:4:4'}):
+      image.jpeg({quality:small?82:84,mozjpeg:true})).toBuffer()
+    writeFileSync(stored,avif||buf.length<bytes.length?buf:bytes)
   }
-  copyFileSync(stored,target(name))
+  copyFileSync(stored,target(dest))
 }
 export async function assets(){
   const pending=[]

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.199.0",
+  "version": "0.200.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "test:foundry": "node tools/yard/windows.mjs --check && node tools/yard/plating.mjs --check && node tools/yard/precincts.mjs --check && node tools/yard/build.mjs --check && node tests/pieroptic.mjs && node tests/platesurvey.mjs && node tests/portglass.mjs && node tests/portglass.mjs --phone && node tests/quayglass.mjs",
     "art:steel": "node tools/ship/plates.mjs && node tools/ship/axes.mjs",
     "test:quay": "node tests/quayframe.mjs && node tests/quay.mjs --sizes && node tests/quay.mjs --gate && node tests/quay.mjs --small && node tests/quay.mjs --solo && node tests/quay.mjs --flat && node tests/approachslots.mjs --optics",
-    "test:flightline": "node tools/ship/pioneer/flightline.mjs --check && node tests/hulloutlines.mjs && node tests/workshoporbit.mjs && node tests/recognition.mjs",
+    "test:flightline": "node tools/ship/pioneer/flightline.mjs --check && node tests/hulloutlines.mjs && node tests/exhaust.mjs && node tests/workshoporbit.mjs && node tests/recognition.mjs",
     "test:exteriors": "node tests/exteriors.mjs && node tests/keelshade.mjs && node tests/renderquality.mjs && node tests/edition.mjs",
     "test:loft": "node tools/ship/plates.mjs --check && node tools/ship/axes.mjs --check && node tools/ship/shoal_axes.mjs --check && node tests/loftframe.mjs && node tests/loft.mjs --sizes && node tests/loft.mjs --small && node tests/slipway.mjs",
     "test:shipfocus": "node tests/shipfocus.mjs && node tests/profilelens.mjs && node tests/gaterange.mjs && node tests/docklens.mjs && node tests/solorange.mjs --sizes && node tests/solorange.mjs --touch",

@@ -101,7 +101,7 @@ try {
       view.release()
     }
     return samples
-  }, [88, 89, 90, 71, 80, 57].map(shipModel))
+  }, [88, 89, 90, 71, 80, 57, 106, 109, 115, 116, 117, 122, 124, 125, 126, 127].map(shipModel))
   for (const report of reports) {
     assert.deepEqual(report.first.rect, report.restored.rect, JSON.stringify(report))
     assert(report.enlarged.count > 1.1 * report.first.count, JSON.stringify(report))

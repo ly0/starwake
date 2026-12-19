@@ -20,7 +20,9 @@ await game(async (pilot, errors) => {
         (key) =>
           document.querySelector('.model-holder canvas') &&
           document.querySelector('.model-holder')?.dataset.model === String(key) &&
-          performance.getEntriesByType('resource').some((r) => r.name.endsWith('/media/hulls/' + key + '.bin')),
+          performance
+            .getEntriesByType('resource')
+            .some((r) => r.name.endsWith('/media/hulls/' + key + '.bin')),
         key,
       )
       await p.waitForFunction(async () => !(await import('/hulls.js')).modelUsage().pending)
@@ -40,7 +42,10 @@ await game(async (pilot, errors) => {
     const tourLink = async () => {
       const link = p.locator('#dialog .titan-look')
       assert.ok(await link.isVisible())
-      assert.match(await link.getAttribute('href'), /^\/showroom\.html#XT-74\/5334\/ship\/[012]\/\d+\/tour$/)
+      assert.match(
+        await link.getAttribute('href'),
+        /^\/showroom\.html#XT-74\/5334\/ship\/[012]\/\d+\/tour$/,
+      )
       assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
       const visible = await link.evaluate((el) => {
         const b = el.getBoundingClientRect()
@@ -91,7 +96,20 @@ await game(async (pilot, errors) => {
       assert.equal(await shelf.count(), 1)
       await view(100)
       await report('battleship')
-      assert.equal(await p.locator('.titan-look').count(), 0)
+      assert.equal(await compare.getAttribute('href'), '/flightline.html#BS')
+      assert.equal(await compare.innerText(), '同级')
+      const [battleships] = await Promise.all([p.context().waitForEvent('page'), compare.click()])
+      await battleships.waitForSelector('body[data-ready="yes"] .tile[data-model="114"]')
+      assert.deepEqual(
+        await battleships
+          .locator('.tile[data-model]')
+          .evaluateAll((cells) => cells.map((c) => Number(c.dataset.model))),
+        [100, 101, 102, 103].map(shipModel),
+      )
+      assert.equal(await battleships.evaluate(() => !!window.opener), false)
+      await battleships.close()
+      assert(await p.evaluate(() => messages.self.docked))
+      assert.equal(await filter('Text').inputValue(), '天阙')
       await filter('Text').fill('')
       await choice('Type', 'all', 214)
       await filter('Text').fill('白鹿径')
@@ -104,7 +122,10 @@ await game(async (pilot, errors) => {
         .locator('dialog.loft select')
         .evaluateAll((els) =>
           els.map((sel) =>
-            [...sel.querySelectorAll('optgroup')].map((g) => [g.label, [...g.children].map((o) => o.value)]),
+            [...sel.querySelectorAll('optgroup')].map((g) => [
+              g.label,
+              [...g.children].map((o) => o.value),
+            ]),
           ),
         )
       assert.equal(lists.length, 2)
@@ -170,7 +191,10 @@ await game(async (pilot, errors) => {
     assert.equal(await p.evaluate(() => messages.survey.seats), 0)
     await p.locator('#content [data-cmd="set"]').filter({ hasText: '深渊' }).first().click()
     await wait(() => document.querySelector('#content')?.textContent.includes('此舰型无深渊通行资质'))
-    assert.equal(await p.locator('#content').getByText('当前舰型不能进入', { exact: true }).isDisabled(), true)
+    assert.equal(
+      await p.locator('#content').getByText('当前舰型不能进入', { exact: true }).isDisabled(),
+      true,
+    )
     await snapshot(k ? 'titan-survey' : 'bs-survey')
     assert.deepEqual(errors, [])
     console.log('PASS board and undock', n, model)

@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {posix as path} from 'node:path'
 import {articles,repo,rootURL} from './catalog.mjs'
@@ -25,6 +25,7 @@ export const external=key=>repo+'/blob/main/'+key.split('/').map(encodeURICompon
 export const displays=['白鹿径-初次出击','星潮-空间站尺度','星潮-星港分级','星潮-星港改型试验','曙光-星港实景','星潮-作战实测']
 export const photos={
  'harbours-172-paid':'docs/harbours-172/paid.jpg',
+ 'line-200':'docs/broadside-200/garden.jpg',
  'line-199':'docs/lineup-199/flight.jpg',
  'fort-197':'docs/ramparts-197/rampart.jpg',
  'portwalk-196':'docs/quays-196/split.jpg',
@@ -47,6 +48,27 @@ const modelAlias={
  'output/Starwake-151/Blender/Citadel-5334.blend':'tools/yard/Anchorage.blend',
  'output/Starwake-162/CI-11.blend':'tools/ship/hangar/CI-11.blend',
  'output/Starwake-162/SC-74.blend':'tools/ship/hangar/SC-74.blend'
+}
+// Old interactive documents own their image URLs, including those
+// inside inline scripts. Re-encode only loose figures used by the reader.
+let fixedNames
+export function figurePath(key){
+  if(!/^docs\/[a-z0-9_-]+\.jpg$/i.test(key))return key
+  // helm-140, loyalty-140 and market-142 concatenate the prefix and
+  // selected slide ID at runtime. These filenames have no literal URL.
+  if(/^docs\/(?:helm-140|market-142)-/.test(key))return key
+  if(!fixedNames){
+    fixedNames=new Set()
+    for(const name of readdirSync(source('docs'))){
+      if(!/\.(html|css|js|json)$/.test(name))continue
+      const page=get('docs/'+name)
+      for(const ref of page.matchAll(/\.jpg\b/ig)){
+        const stem=page.slice(Math.max(0,ref.index-255),ref.index).match(/[\w-]+$/)?.[0]
+        if(stem)fixedNames.add('docs/'+stem+'.jpg')
+      }
+    }
+  }
+  return fixedNames.has(key)?key:key.slice(0,-4)+'.avif'
 }
 export function resolveLink(origin,raw){
   if(raw.startsWith(rootURL)){
@@ -75,7 +97,7 @@ export function resolveLink(origin,raw){
   if(key in modelAlias)return {url:external(modelAlias[key]),kind:'model'}
   if(key.endsWith('.blend'))return {url:external(key)+suffix,kind:'model'}
   if(key.endsWith('.md'))throw Error('Missing article '+key)
-  if(/\.(?:jpg|jpeg|webp|png)$/i.test(key))return {url:href(key)+suffix,kind:'photo'}
+  if(/\.(?:jpg|jpeg|webp|png)$/i.test(key))return {url:href(figurePath(key))+suffix,kind:'photo'}
   if(key.startsWith('docs/')&&/\.(?:html|css|csv|vtt|txt|sha256|json)$/.test(key))return {url:href(key)+suffix}
   if(key.startsWith('output/')&&key.endsWith('.html'))return {url:href(key)+suffix}
   return {url:external(key)+suffix,kind:'source'}

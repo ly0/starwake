@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {readFile,stat,realpath} from 'node:fs/promises'
 import {posix as path} from 'node:path'
 import {home,out} from './paths.mjs'
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'}
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.jpg':'image/jpeg','.avif':'image/avif','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'}
 const port=Number(process.argv[2]??4191)
 const server=createServer(async(req,res)=>{
   if(!['HEAD','GET'].includes(req.method)){res.writeHead(405);res.end();return}

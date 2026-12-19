@@ -35,6 +35,29 @@ try{
   await page.waitForSelector('.prose')
   console.log('Home, search and first flight OK')
 
+  await open('read/abyss/')
+  const figure=page.locator('.prose img[src$="/abyss-array.avif"]').first()
+  await figure.scrollIntoViewIfNeeded()
+  const width=await figure.evaluate(async img=>{await img.decode();return img.naturalWidth})
+  assert(width>0)
+  await figure.click()
+  const zoom=page.locator('#lightbox[open] img')
+  assert.equal(await zoom.evaluate(async img=>{await img.decode();return img.naturalWidth}),width)
+  await zoom.click()
+  await page.locator('#lightbox.zoomed').waitFor()
+  await page.keyboard.press('Escape')
+  await zoom.waitFor({state:'detached'})
+
+  // The old bookmark initially receives the custom 404, not the chapter.
+  const bookmark=await context.newPage()
+  try{
+    const old=await bookmark.goto(new URL('docs/abyss-array.jpg',base).href,{waitUntil:'commit'})
+    assert.equal(old.status(),404)
+    await bookmark.waitForURL(new URL('docs/abyss-array.avif',base).href)
+    assert.equal(await bookmark.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),width)
+    console.log('Figure, zoom, old bookmark OK',width)
+  }finally{await bookmark.close()}
+
   for(const path of ['read/welcome/','docs/helm-140.html','output/Starwake-151.html','output/Starwake-158/index.html','output/白鹿径-星门实测.html']){
     await open(path)
     const link=page.locator('a[href^="http://127.0.0.1:"]').first()
