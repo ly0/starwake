@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>看清最后一击</h2><p>按 V 观察供电枢纽的外环断开。在上一艘敌舰解体前，先给下一座节点分配锁定通道。</p></div>${linkArrow(guide('rupture-184'),'看近距离交战图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>下一炮打谁？</h2><p>锁住两座供电枢纽，分开 F1 和 F2。查看维修舰时，两门炮继续射击各自的目标。</p></div>${linkArrow(guide('reticle-185'),'看分射图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

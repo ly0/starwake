@@ -275,6 +275,7 @@
   body.tracking > #locks > [data-contact][data-acquiring] { --sensor: #ffd18e }
   #locks [data-contact] .sight-hit:not([hidden]) {
     pointer-events: none;
+    z-index: 1;
     position: absolute;
     display: block;
     left: 0;

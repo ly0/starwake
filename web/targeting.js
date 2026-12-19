@@ -41,7 +41,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   }
   function cycle(step) {
     const bank=[...contacts].filter(([id])=>entity(id))
-    const current=bank.findIndex(([id])=>id===s.selected)
+    const from = s.fireControl?.directed() || s.selected
+    const current=bank.findIndex(([id])=>id===from)
     if (!bank.length) {
       if(s.self&&!s.self.docked)toast('尚未锁定目标', false)
       return
@@ -94,9 +95,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       ? []
       : m.sensors?.tracks?.flatMap((c, i) => (c?.id ? [{ ...c, channel: i + 1 }] : [])) || []
     let changed = tracks.length !== contacts.size
+    const added = []
     const tones = new Set()
     for (const t of tracks) {
       const old = contacts.get(t.id)
+      if (!old) added.push(t.id)
       if (!old || old.channel !== t.channel || pending(old) !== pending(t) ||
           !!old?.waiting !== !!t.waiting) changed = true
       if (pending(old) && !pending(t)) tones.add('lock')
@@ -106,6 +109,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     for (const name of tones) cue(name)
     contacts.clear()
     for (const t of tracks) contacts.set(t.id, t)
+    s.fireControl?.acquired(added)
     // Only focus a live mission contact from this batch once the server
     // has assigned a channel. Never replace a pilot's existing selection.
     if (firstBox) {
@@ -173,6 +177,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       n.dataset.channelSlot = track.channel
       n.dataset.job = job
       const subject = n.querySelector('.subject')
+      if (directed === id) subject.setAttribute('aria-current', 'true')
+      else subject.removeAttribute('aria-current')
       subject.dataset.job = job
       subject.setAttribute('aria-pressed', String(s.selected === id))
       const shortcut=track.channel<=10?'Shift+'+(track.channel%10):''
@@ -215,7 +221,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         : dist(e.distance)
       subject.setAttribute(
         'aria-label',
-        ['通道 ' + track.channel, e.name, d, detail, job].filter(Boolean).join(' · '),
+        ['通道 ' + track.channel, directed === id && '火控目标', e.name, d, detail, job].filter(Boolean).join(' · '),
       )
       n.style.setProperty('--sweep', progress(track) + 'turn')
       n.querySelector('i').style.width =
@@ -230,11 +236,12 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (s.self.docked || e.docked) return toast('离港后方可锁定在航目标')
     if (contacts.has(id) && !toggle) return
     if (!contacts.has(id) && shelter(s,id)) return toast(shelter(s,id) + ' · 目标不可锁定')
-    send(contacts.has(id) ? 'unlock' : 'lock', {
+    const sent = send(contacts.has(id) ? 'unlock' : 'lock', {
       target: id,
       origin: s.scene.sector.id + 1,
       item: s.scene.sector.orbit || 0,
     })
+    if (sent && !contacts.has(id)) s.fireControl?.requested([id])
   }
   function release(id) {
     if (contacts.has(id)) pin(id, true)
@@ -247,6 +254,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       ref:frame, value:(s.self.class||0)+1, targets:ids,
     })
     const q = rift?.objective
+    if (sent && !drop) s.fireControl?.requested(ids)
     firstBox = sent && !drop && !contacts.size && q && !q.outcome && focusFree()
       ? { ids, site:q.id, hull:s.self.class||0, until:performance.now()+3000 }
       : null

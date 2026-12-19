@@ -33,6 +33,9 @@ export function missionTarget(s, id) {
 export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
   const reports = bandReader((packet) => s.readBands?.(packet), 2 ** 48)
   const waiting = new Map()
+  // A sensor request is not a lock. Only look for the requested IDs in a
+  // fresh owner report on this grid. This list never carries a gun order.
+  const scans = new Map()
   let current = '',
     site = '',
     end = 0,
@@ -72,6 +75,7 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
   }
   function reset() {
     clear()
+    scans.clear()
     site = current = ''
     rejected = handledClick = null
   }
@@ -92,11 +96,43 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
         }))
     )
       clear()
-    // Only explicit selection of a sensor channel can transfer this focus.
-    // Losing a channel never transfers fire to its next occupant.
-    if (s.selected && s.sensorTrack(s.selected)) current = s.selected
     if (current && (!s.sensorTrack(current) || !missionTarget(s, current))) current = ''
     return current
+  }
+  function choose(id) {
+    sync()
+    if (!site || !s.sensorTrack(id)) return
+    scans.clear()
+    current = missionTarget(s, id) ? id : ''
+  }
+  function requested(ids) {
+    sync()
+    if (!site || current || waiting.size) return
+    const until = performance.now() + 3000
+    for (const id of ids) {
+      if (!s.sensorTrack(id) && missionTarget(s, id)) scans.set(id, until)
+    }
+  }
+  function acquired(added) {
+    sync()
+    if (!site) return
+    const now = performance.now()
+    for (const [id, until] of scans) if (until < now || !missionTarget(s, id)) scans.delete(id)
+    if (!added.length || waiting.size) return
+    const selected = s.selected
+    const direct = added.includes(selected) && missionTarget(s, selected)
+    const aiming = s.self.sensors
+    // An attack from the contact card can start a lock of its own. A
+    // Ctrl-click on an inspected, untracked row must not steal the reticle
+    // from another channel, even if that row was already selected.
+    if (
+      direct &&
+      (aiming?.runs?.includes(selected) || aiming?.fire === selected || s.self.fire === selected)
+    )
+      return choose(selected)
+    if (current) return
+    const first = [...scans.keys()].find((id) => added.includes(id))
+    if (first) choose(first)
   }
   function stopEvent(e) {
     e.preventDefault()
@@ -306,8 +342,12 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
   }
   return {
     track: sync,
+    choose,
+    requested,
+    acquired,
+    aimsAt: (id) => current === id && !!s.sensorTrack(id) && !!missionTarget(s, id),
     inOperation: () => !!activeSite(s),
-    directed: () => current && s.sensorTrack(current) && missionTarget(s,current) ? current : '',
+    directed: () => (current && s.sensorTrack(current) && missionTarget(s, current) ? current : ''),
     reset,
     strip,
     activate,

@@ -444,6 +444,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     const tracking = s.sensorTrack?.(e.id)
     const large = active || (p.traced && !s.tactical) || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
+    n.toggleAttribute('data-aimed', !!tracking && !!s.fireControl?.aimsAt(e.id))
     const markerClass =
       'marker ' +
       e.kind +

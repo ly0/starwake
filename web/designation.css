@@ -5,27 +5,72 @@
 }
 #locks [data-directed] .sight-firing {
   display: inline;
-  color: #c4fcff;
   transform-origin: 50px 50px;
-  filter: drop-shadow(0 0 1.6px #082039);
-}
-#locks [data-directed] .sight-firing circle {
-  stroke: currentColor;
-  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px #041120) drop-shadow(0 0 1.8px #061629);
 }
 #locks [data-directed] .sight-firing path {
-  fill: currentColor;
+  paint-order: stroke fill;
+  stroke: #021320;
+  stroke-width: 2.5;
+  fill: #7ffafa;
+}
+#locks [data-directed] .sight-firing .sight-tip {
+  fill: #efffff;
 }
 #locks [data-directed] .sight-cursor {
   display: none;
 }
-body.tracking > #locks > [data-channel-slot][data-directed]::before {
-  color: #e7ffff;
-  border-left: 2px solid #9afffa;
-  background: linear-gradient(100deg, #175865, #063743bb);
+@media (min-width: 900px) {
+  body.tracking > #locks > [data-directed] .lockThumb .sight-dial {
+    overflow: visible;
+  }
+  body.tracking > #locks > [data-directed] .subject {
+    overflow: visible;
+    background: radial-gradient(ellipse at 50% 50%, #227a8382, #09172624 61%, transparent 73%);
+  }
+  body.tracking > #locks > [data-contact][data-directed] .subject .sight-info b {
+    background: linear-gradient(90deg, transparent, #083342f7 17%, #113c4cff 84%, transparent);
+    color: #deffff;
+  }
 }
-body.tracking > #locks [data-directed] .subject b {
-  color: #b9fcff;
+/* A solid pennant means a new weapon would point here. Assigned groups
+   retain their own rectangular badges and cycle clocks. */
+body.tracking > #locks > [data-channel-slot][data-directed]::before,
+body #incident .op-hud .op-pins .op-act .op-channel[data-aimed],
+:is(#rows, .aux-rows) .row[data-sensor][data-aimed] > :nth-child(2)::before,
+body #markers .marker[data-aimed] .symbol[data-channel-slot]::before,
+body #markers .marker.selected[data-aimed] .tag[data-channel-slot]::before,
+#modules .fc-cell .fc-aim {
+  color: #031623;
+  text-shadow: none;
+  font-style: normal;
+  font-weight: 700;
+  border: none;
+  padding-right: 4px;
+  background: linear-gradient(110deg, #ebffff 14%, #75e7e8);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 0 100%);
+}
+body.tracking > #locks > [data-channel-slot][data-directed]::before {
+  width: 20px;
+  box-shadow: none;
+}
+body #markers .marker[data-aimed] .symbol[data-channel-slot]::before {
+  width: 18px;
+}
+body #markers .marker.selected[data-aimed] .tag[data-channel-slot]::before {
+  padding-inline: 4px 7px;
+}
+:is(#rows, .aux-rows) .row[data-sensor][data-aimed] > :nth-child(2)::before {
+  min-width: 16px;
+}
+#modules .fc-cell .fc-aim {
+  pointer-events: none;
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  min-width: 16px;
+  text-align: center;
+  font: 700 10px/13px var(--digits);
 }
 #modules .fc-cell.primed,
 #modules .module.primed .disc {

@@ -140,6 +140,12 @@ export function lockBox(s, viewport, nodes, { enabled, pick, tap, submit }) {
   }
   let shot = null,
     blocked = null
+  // The mission panel is patched between animation frames. Repaint the
+  // existing proposal by contact ID without resampling, steering, or
+  // issuing a second command. Cancel drops the proposal with the gesture.
+  s.restoreBoxMarks = () => {
+    if (shot?.drag && shot.proposal?.length && same()) highlight(shot.proposal, shot.drop)
+  }
   let readoutHint,
     readoutHeight
   const accessible = () =>
@@ -222,6 +228,7 @@ export function lockBox(s, viewport, nodes, { enabled, pick, tap, submit }) {
       const tag = node.querySelector('.tag').getBoundingClientRect()
       if (tag.width > 0 && tag.height > 0) avoid.push(tag)
     }
+    shot.proposal = targets
     highlight(targets, drop)
     let count = 0
     for (const { id, reason } of rows) {

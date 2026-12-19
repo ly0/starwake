@@ -97,6 +97,21 @@ await game(
     assert(planned.every((id) => roles.includes(id)))
     assert((await p.locator('#rows [data-pending-lock=lock]').count()) > 0)
     assert((await p.locator('#incident [data-pending-lock=lock]').count()) > 0)
+    // A new owner or HUD report in the middle of a gesture used to
+    // remove the proposal until the next animation frame.
+    const stable = await p.evaluate(async () => {
+      const rail = document.querySelector('#incident')
+      let patches = 0, missing = false
+      const observer = new MutationObserver(() => {
+        patches++
+        if (!rail.querySelector('[data-pending-lock=lock]')) missing = true
+      })
+      observer.observe(rail, {childList:true,characterData:true,subtree:true,attributes:true})
+      await new Promise(resolve=>setTimeout(resolve,680))
+      observer.disconnect()
+      return !missing && patches>0
+    })
+    assert(stable, 'rail preview lost while the button is still down')
     const starting = await p.locator('#incident .op-pins .is-active').getAttribute('data-op-target')
     assert.equal((await active()).length, 0)
     assert.deepEqual(await orders(), [])

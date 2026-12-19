@@ -18,8 +18,10 @@ const optics =
     '<circle class="sight-scan" cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)"/>' +
     layers +
     '<path class="sight-cursor" d="M1 40l5 10-5 10zM99 40l-5 10 5 10zM44 1h12l-6 4z"/>' +
-    '<g class="sight-firing"><circle cx="50" cy="50" r="48" pathLength="120" stroke-dasharray="11 .8 1 27.2" stroke-dashoffset="4.8"/>' +
-    '<path d="M50 5l-4-5h8z" transform="rotate(120 50 50)"/><path d="M50 5l-4-5h8z" transform="rotate(240 50 50)"/><path d="M50 5l-4-5h8z"/></g>' +
+    '<g class="sight-firing">' +
+    [0,120,240].map(a => '<g transform="rotate(' + a + ' 50 50)">' +
+      '<path class="sight-vane" d="M22 7a51 51 0 0 1 19-7l.5 2A49 49 0 0 0 25 8zm56 0A51 51 0 0 0 59 0l-.5 2A49 49 0 0 1 75 8z"/>' +
+      '<path class="sight-tip" d="M42-4l8 2 8-2-8 9z"/></g>').join('') + '</g>' +
   '</svg>'
 
 export function instrument(e) {

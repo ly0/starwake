@@ -252,7 +252,7 @@ function markButton(s,q,m,chosen,rows) {
     : '<span>'+role+(suffix?'<b>'+suffix+'</b>':'')+'</span><small>'+esc(work||dist(e.distance))+'</small>'
   const health=hp!=null?'<i class="op-durability"><i style="width:'+Math.max(0,Math.min(hp,100))+'%"></i></i>':''
   const thumb='<span aria-hidden="true" class="op-portrait">'+(s.contactPortrait?.(e)||'')+'</span>'
-  const slot=track ? '<em aria-hidden="true" class="op-channel" style="--advance:'+(100*progress).toFixed(1)+'%">'+channel+'</em>' : ''
+  const slot=track ? '<em aria-hidden="true" class="op-channel" '+(s.fireControl?.directed()===e.id?'data-aimed ':'')+'style="--advance:'+(100*progress).toFixed(1)+'%">'+channel+'</em>' : ''
   return fieldButton(q,m,'select',thumb+detail+health+slot,state,'',0,
     'data-signal="'+signal+'" data-armed="'+!!firing+'" data-shootable="'+(m.act==='attack')+'" title="'+esc(who)+' · Ctrl 锁定 · Ctrl + Shift 解锁" aria-label="'+esc(who)+'" aria-pressed="'+chosen+'"')
 }

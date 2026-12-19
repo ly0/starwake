@@ -1775,6 +1775,7 @@ function paintContacts(rows, sections, filter, plan, addresses, asc, cards) {
         (plotted === e.id ? ' plotted' : '')
       if (n.className !== cls) n.className = cls
       const track = targets.track(e.id)
+      n.toggleAttribute('data-aimed', !!track && e.id === s.fireControl?.directed())
       if (track) {
         if (n.dataset.sensor !== String(track.channel)) {
           n.dataset.sensor = track.channel
@@ -2092,10 +2093,12 @@ function select(id, retainFilter = false) {
   directory.clear()
   s.landing = null
   s.selected = id
+  s.fireControl?.choose(id)
   audio.cue('select')
   if (!retainFilter) sections.reveal(s.entities.find(e => e.id === id))
   if (!retainFilter && !s.watchlist.current() && !$('#rows [data-select="' + id + '"]')) s.filter = 'all'
   overview()
+  if (s.scene?.rift?.objective && s.me && s.self && s.brief && s.catalog) hud.refreshContacts()
   s.vertical.render()
   if (!retainFilter) $('#rows .active')?.scrollIntoView({ block: 'nearest' })
 }

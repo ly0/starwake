@@ -86,6 +86,14 @@ await game(
       await wait(() => messages.self.sensors?.tracks?.filter((t) => t.id).length === 6)
       await settle(500)
       const locked = await channels()
+      // The first deliberate lock now establishes the director. Merely
+      // scanning the inspected row later must not move it. Set the actual
+      // director before checking that six independent hover paths preserve it.
+      const first = await p.evaluate(ids => ids.find(id =>
+        messages.scene.rift.objective.marks.some(m => m.id === id && m.act === 'attack')),ids)
+      assert.equal(await p.locator('#locks [data-directed]').getAttribute('data-contact'), first)
+      await click(portrait(focus) + ' .subject')
+      await wait(id => document.querySelector('#locks [data-directed]')?.dataset.contact === id, focus)
       assert.deepEqual(
         await orders(),
         ids.map(() => 'lock'),

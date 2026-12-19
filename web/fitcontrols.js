@@ -125,6 +125,9 @@ function cell(s, v, i) {
     damage = Math.max(...group.map((j) => wear(s, v, j)))
   const selected = group.includes(v.primary - 1)
   const op = !off(raw) && { emitter: 'attack', boost: 'boost', ...settings }[g.active]
+  const next = op === 'attack' && i < 8 && !x.target && !s.fireControl?.primed(i) && s.fireControl?.directed()
+  const aim = next && s.sensorTrack?.(next)?.channel
+  const subject = aim && s.entities.find(e => e.id === next)?.name
   const tip = [
     name +
       ' · ' +
@@ -134,6 +137,7 @@ function cell(s, v, i) {
     [x.label, x.remaining && ticks(x.remaining), x.targetName, selected && '主组', burn && '超载']
       .filter(Boolean)
       .join(' · '),
+    subject && '启动后指向通道 ' + aim + ' · ' + subject,
     g.active &&
       '每轮 ' + loadNumber(g, v, s) * group.length + ' GJ · ' + fmt(timeNumber(g, burn ? 3 : 1)) + ' s',
     g.active==='repair' && (x.remaining ? '本轮结束时修复装甲' : '启动时扣电，周期结束时修复装甲'),
@@ -146,6 +150,7 @@ function cell(s, v, i) {
   return `<button type="button" data-key="live${i}-${id}" data-flight="${i}" ${op ? 'data-act="' + op + '"' : ''} class="fc-cell${s.fireControl?.primed(i) ? ' primed' : ''}${x.ready ? ' executing' : ''}${x.pending ? ' pending' : ''}${off(raw) ? ' offline' : ''}${burn ? ' burning' : ''}${!g.active ? ' passive' : ''}" style="--arc:${(x.fraction * 360).toFixed(2)}deg" draggable="${!!(groupable(g) && !off(raw))}" aria-haspopup="menu" ${key ? 'aria-keyshortcuts="' + key + '"' : ''} aria-label="${esc(tip.split('\n')[0])}" title="${esc(tip)}">
     ${tile(id)}<i class="fc-bezel"></i>
     ${x.channel ? '<i class="fc-track">' + x.channel + '</i>' : ''}
+    ${subject ? '<i class="fc-aim" aria-hidden="true">' + aim + '</i>' : ''}
     ${selected ? '<i class="fc-lead"></i>' : ''}
     ${key ? '<kbd>' + fKey(i) + '</kbd>' : ''}
     ${group.length > 1 ? '<b>×' + group.length + '</b>' : ''}

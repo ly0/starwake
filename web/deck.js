@@ -562,12 +562,18 @@ export function deck(s, { route, send }) {
     )
     raceReadout(s, $('#raceReadout'))
     fill('#rendezvous', puzzle(s))
-    s.operationLayout?.sync()
-    updateDOM($('#incident'), waveConsole(s) + flightCard(s) + weather(s))
-    s.operationLayout?.coalesce()
-    s.combatLinks?.refresh()
+    refreshContacts()
     fill('#bearing', bearing(s))
     syncTimes(s)
   }
-  return { redraw }
+  // A local selection can change halfway between owner snapshots. Keep
+  // the visible action buttons attached to that same contact immediately.
+  function refreshContacts() {
+    s.operationLayout?.sync()
+    updateDOM($('#incident'), waveConsole(s) + flightCard(s) + weather(s))
+    s.restoreBoxMarks?.()
+    s.operationLayout?.coalesce()
+    s.combatLinks?.refresh()
+  }
+  return { redraw, refreshContacts }
 }
