@@ -257,6 +257,7 @@ let socket,
   blocked = false
 const audio = createAudio()
 s.levels = audio.levels
+s.breakSound = (sample) => audio.cue('rupture', sample)
 const channels = { chat: [], log: [], team: [], union: [] }
 const mods = [
   ['attack', '攻击', '自动接近至当前主回路射程'],
@@ -904,6 +905,10 @@ function connect() {
     s.lift.clear()
     s.stow.disconnect()
     sampledAt = 0
+    s.ruptures = []
+    s.seq = 0
+    s.impacts = []
+    s.vents = []
     s.passage = null
     s.gateWatch.clear()
     s.foldWatch.clear()
@@ -977,7 +982,7 @@ function receiveScene(m) {
   if (systemChanged) speakers = []
   if (beyond && !abyss) m.local = speakers
   const rosterChanged = systemChanged || s.scene?.local !== m.local
-  ingest(s, m, changed)
+  ingest(s, m, changed, previous)
   if (rosterChanged) syncLocalBadges(m.local)
   s.keelPanel.receive(m, changed)
   const me = m.entities.find((e) => e.id === s.id)
@@ -995,7 +1000,23 @@ function receiveScene(m) {
   for (const e of s.entities) {
     const measured = range3(e, s.me)
     e.distance = e.kind === 'habitat' ? berthDistance(m.owner, s.me, e, measured) : measured
-    const prior = previous?.get(e.id)
+    const lastBody = previous?.get(e.id)
+    // A capsule can immediately reuse the dead ship's pilot id. Retire
+    // its selection and any open weapon orders with the original vessel.
+    const replaced = e.kind === 'player' && lastBody?.kind === 'player' &&
+      (lastBody.class || 0) !== (e.class || 0)
+    if (replaced) {
+      if (s.selected === e.id) {
+        s.selected = ''
+        law.safety.cancelReview()
+      }
+      const menu = $('#context')
+      if (menu?.dataset.id === e.id) {
+        menu.hidden = true
+        delete menu.dataset.id
+      }
+    }
+    const prior = replaced ? undefined : lastBody
     if (e.id !== s.id && trackedVessel(e))
       e.flightVector = velocitySample(e, prior, elapsed, s.features?.wakes)
     if (prior && before && !!before.docked === !!s.me.docked && !!prior.docked === !!e.docked) {

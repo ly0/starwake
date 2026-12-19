@@ -7,6 +7,7 @@ import { rocketTrace } from './rockettrack.js'
 import { batteries } from './batteries.js'
 import { aidSignals } from './aidsignal.js'
 import { breaches } from './ablation.js'
+import { destruction, storeRupture, stillBurning } from './rupture.js'
 import { novaMesh, novaRadius } from './surge.js'
 
 const quad = new T.PlaneGeometry(1, 1)
@@ -29,7 +30,6 @@ export const pigments = {
   limit: 0x75c8e6,
   link: 0x45ffc7,
   supply: 0xffde68,
-  shatter: 0xffad6b,
   miss: 0x8db6c9,
 }
 export const flightPhase = (s, t, signal) =>
@@ -238,22 +238,6 @@ export function pulses(scene, prepare, canvas) {
       const src = lookup(b.source)
       const target = b.detached ? null : lookup(b.victim)
       let end = target?.position || fallback.set(b.x, b.z || 0, -b.y)
-      if (b.effect === 'shatter') {
-        // The pilot keeps the same id after launch into a new escape pod.
-        // Destruction is anchored to the impact's world coordinates.
-        if (Number.isFinite(b.x) && Number.isFinite(b.y)) end = fallback.set(b.x, b.z || 0, -b.y)
-        spark(end, pigments.shatter, (1 - age / 0.9) * 1.5, 1 + age * 3)
-        if (!quiet.matches && !s.saver && age < 0.64) {
-          for (let j = 0; j < 6; j++) {
-            const theta = b.seq * 0.23 + j * 2.39996
-            dir.set(Math.cos(theta), Math.sin(theta * 3.5) * 0.73, Math.sin(theta))
-            pos.copy(end).addScaledVector(dir, 0.013 + age * 0.5)
-            source.copy(end).addScaledVector(dir, age * 0.39)
-            line(source, pos, pigments.shatter, age * 0.68)
-          }
-        }
-        continue
-      }
       if (!src && b.effect !== 'tide') continue
       if (src && src !== target) dir.subVectors(src.position, end).normalize()
       else if (target) dir.set(0.3, 1, 0.2).normalize().applyQuaternion(target.quaternion)
@@ -463,13 +447,14 @@ export function pulses(scene, prepare, canvas) {
   }
 }
 
-export function ingest(state, scene, changed) {
+export function ingest(state, scene, changed, previous) {
   const start = performance.now() / 1000
   if (changed) {
     state.impacts = []
     state.vents = []
     state.seq = 0
   }
+  state.ruptures = changed ? [] : (state.ruptures || []).filter((q) => stillBurning(q, start))
   state.vents = (state.vents || []).filter((v) => start - v.start < 4)
   state.impacts = (state.impacts || []).filter((v) => start - v.start < 1.55)
   for (const e of scene.effects || []) {
@@ -480,6 +465,7 @@ export function ingest(state, scene, changed) {
       state.impacts.push({ ...e, start, x: r.x, y: r.y, z: r.z || 0, radius: r.radius })
     } else {
       if (e.effect === 'shatter') {
+        if (!changed) storeRupture(state.ruptures, destruction(state, e, previous, start))
         // Stamp the last volley in space before the same pilot id starts
         // representing a pod. Hits after this event belong to the new hull.
         for (const fx of state.impacts) if (fx.victim === e.victim) fx.detached = true

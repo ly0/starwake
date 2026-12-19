@@ -78,7 +78,11 @@ await game(async (pilot,errors)=>{
  const card='#deep-card [data-act=opWatch]'
  await wait(el=>document.querySelector(el)?.innerText.includes('行动详情'),card)
  const checkTracker=async(completed=false)=>{
-   const el=p.locator(card)
+   // The wide cockpit moves live objectives to the left rail. Once
+   // settled, the compact guide becomes visible again.
+   const rail='#incident[data-rail] .op-hud-title'
+   const entry=await p.locator(rail).isVisible()?rail:card
+   const el=p.locator(entry)
    assert(await el.isVisible())
    const data=await p.evaluate(sel=>{
      const q=messages.scene.rift.objective,box=document.querySelector(sel)
@@ -91,7 +95,12 @@ await game(async (pilot,errors)=>{
    assert.match(data.label,/^\d+:\d\d$/)
    assert(!data.bad)
    assert(data.step.includes(completed?data.outcome:data.phase))
-   await click(card)
+   if(entry===rail){
+     assert.equal(await el.locator('strong').innerText(),data.actual)
+     assert.equal(await el.locator('span').innerText(),data.phase)
+     assert.match(await el.locator('time').innerText(),/^\d+:\d\d$/)
+   }
+   await click(entry)
    await wait(complete=>messages.operations?.local?.id===messages.scene.rift.objective.id
     && document.querySelector(complete?'.op-center .op-clear':'.op-center .op-local'),completed)
    await close()

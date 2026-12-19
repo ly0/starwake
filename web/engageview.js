@@ -1,3 +1,4 @@
+import { lossInView } from './rupture.js'
 import { hullAxes } from './hullaxes.js'
 import { duelPose, firingWindow, surveyPose, linkPose } from './engagement.js'
 import { sceneMarks, priorityMark } from './operationflight.js'
@@ -47,9 +48,10 @@ export function engagementView(canvas, reduced, command) {
     mode = 'free'
     clear()
   }
-  const sync = s => {
+  const sync = (s, t = performance.now() / 1000) => {
     const q = s.scene?.rift?.objective
-    const here = q && !q.outcome && !s.self?.docked
+    const finale = q?.outcome && mode === 'duel' && lossInView(s, oldSubject, t, reduced.matches)
+    const here = q && (!q.outcome || finale) && !s.self?.docked
       ? s.scene.sector.id+'/'+s.scene.sector.orbit+'/'+q.id : ''
     if (here !== field) {
       field = here
@@ -66,7 +68,7 @@ export function engagementView(canvas, reduced, command) {
     mode = next
   }
   function frame(s, actors, ship, vehicle, length, yaw, w, h, t, available, manual) {
-    sync(s)
+    sync(s, t)
     if (!field || mode === 'free') return null
     if (manual) {
       handOver()
@@ -75,6 +77,12 @@ export function engagementView(canvas, reduced, command) {
     if (!available) {
       clear()
       return null
+    }
+    // Hold the last firing line just long enough to see the confirmed
+    // loss. The retired contact must leave the UI and targeting immediately.
+    if (mode === 'duel' && last && !actors.has(oldSubject) && lossInView(s, oldSubject, t, reduced.matches)) {
+      select(mode, '')
+      return last
     }
     const bare = document.body.classList.contains('cinema')
     const layout = w+'/'+h+'/'+bare

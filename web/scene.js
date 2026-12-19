@@ -793,40 +793,6 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     ctx.restore()
   }
 
-  function explosion({ x, y, back, age, size }) {
-    if (back || x < -size || x > w + size || y < -size || y > h + size) return
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.globalCompositeOperation = 'lighter'
-    const fall = Math.exp(-age * 3.6)
-    const heat = ctx.createRadialGradient(0, 0, 0, 0, 0, size * (1.2 + age))
-    heat.addColorStop(0, '#fffbee')
-    heat.addColorStop(0.27, '#ffb55c')
-    heat.addColorStop(1, '#f93d0000')
-    ctx.globalAlpha = Math.min(1, fall * 1.8)
-    ctx.fillStyle = heat
-    ctx.fillRect(-size * 3, -size * 3, size * 6, size * 6)
-    ctx.globalAlpha = fall
-    ctx.scale(1, 0.16)
-    ctx.fillStyle = '#ffba62'
-    ctx.fillRect(-size * 4, -4, size * 8, 8)
-    ctx.scale(1, 6.25)
-    ctx.globalAlpha = (1 - age / 1.8) ** 2
-    ctx.strokeStyle = '#ffd090'
-    ctx.lineWidth = 1.38
-    ctx.beginPath()
-    for (let i = 0; i < 74; i++) {
-      const [a, v, u] = dust[i]
-      const r = size * (u * 0.41 + v * (1 - fall) * 2.7)
-      const dx = Math.cos(tau * a),
-        dy = Math.sin(tau * a)
-      ctx.moveTo(dx * r, dy * r)
-      ctx.lineTo(dx * r * (0.98 - fall * 0.21), dy * r * (0.98 - fall * 0.21))
-    }
-    ctx.stroke()
-    ctx.restore()
-  }
-
   const drawRescue = rescuePlot()
   const tracks = flightPaths()
   let oldTime = -1
@@ -961,10 +927,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (camera.judging && !document.body.classList.contains('cinema'))
         drawTiming(ctx, camera.judging, origin, w, h)
       nose = camera.nose
-      if (!s.saver) {
-        transit(camera, t)
-        camera.bursts.forEach(explosion)
-      }
+      if (!s.saver) transit(camera, t)
     }
     if (s.lightDesk?.active() && !s.tactical) {
       readout.hide()

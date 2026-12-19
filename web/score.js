@@ -363,7 +363,7 @@ export function synth(ctx, withScore = true) {
   const last = new Map()
   function cue(name, sample) {
     const time = now()
-    const cooldown = name === 'glance' ? 0.28 : ['incoming','plateHit','keelHit','restored'].includes(name) ? 0.32 : name === 'reward' ? 0.55 : 0.055
+    const cooldown = name === 'rupture' ? 0.33 : name === 'glance' ? 0.28 : ['incoming','plateHit','keelHit','restored'].includes(name) ? 0.32 : name === 'reward' ? 0.55 : 0.055
     if (time - (last.get(name) ?? -100) < cooldown) return
     last.set(name, time)
     const t = time + 0.012
@@ -577,6 +577,25 @@ export function synth(ctx, withScore = true) {
         for (const [i,r] of [685,1170,907].entries())
           note(fx,'sine',t+.018*i,r,.012,.003,.38-i*.061,r*.76,(i-1)*.37)
         break
+      case 'rupture': {
+        // One cue for a cluster of synchronous kills. Retain some of the
+        // attack on small speakers and keep the tail off the warning bus.
+        const { pan = 0, level = 1, size = 0.16, type = 'ship' } = sample || {}
+        const mass = Math.min(1, Math.sqrt(size * 0.78))
+        const light = type === 'scrap' || type === 'light'
+        const amp = level * (light ? 0.38 : 1)
+        const decay = light ? 0.42 : 1.04 + mass * 1.16
+        wind(fx, t, 3260, 480, 0.087 * amp, 0.007, 0.32, pan, 0.83)
+        note(fx, 'engine', t + 0.018, 168 - 61 * mass, amp * 0.094, 0.013, decay, 39, pan * 0.55)
+        wind(fx, t + 0.065, 580, 72, 0.156 * amp, 0.06, decay, pan * 0.6, 1.25)
+        if (type === 'node') {
+          note(fx, 'sine', t + 0.022, 1308, amp * 0.043, 0.011, 0.48, 132, pan)
+          wind(fx, t + 0.127, 2840, 245, 0.059 * amp, 0.011, 0.83, pan * 0.7, 4)
+        } else if (!light) {
+          wind(fx, t + 0.16 + mass * 0.12, 962, 184, 0.09 * amp, 0.018, 0.84, pan * 0.87)
+        }
+        break
+      }
       case 'keelHit':
         wind(fx,t,1760,119,.13,.017,.84,.2,.94)
         note(fx,'engine',t,152,.08,.009,1.08,33,-.16)
@@ -947,8 +966,8 @@ export function createAudio() {
       }
       if (running && alive()) engine.update(ship)
     },
-    cue(name) {
-      if (engine && alive() && (running || pending)) engine.cue(name)
+    cue(name, sample) {
+      if (engine && alive() && (running || pending)) engine.cue(name, sample)
     },
     dispose() {
       if (disposed) return

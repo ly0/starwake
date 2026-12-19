@@ -71,6 +71,8 @@ import { trafficFlare } from './trafficflare.js'
 import { shippingWakes } from './flightwake.js'
 import { finch } from './finch.js'
 import { pulses } from './plasma.js'
+import { lossInView, lossEnd, lossPosition } from './rupture.js'
+import { breakLight } from './breaklight.js'
 import { shotField } from './shotfield.js'
 import { warning as shotWarning } from './shotwarning.js'
 import { mineralClock, excavation } from './excavation.js'
@@ -337,6 +339,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const rule = volumeField(scene)
   const drawPulses = pulses(scene, prepare, canvas)
   const siteSignals = operationEffects(scene,canvas)
+  const breakup = breakLight(scene, canvas, prepare)
   const salvos = shotField(scene,canvas,shotWarning(document.querySelector('#firing-zone')))
   const mineralTime = mineralClock()
   const drawMining = excavation(scene)
@@ -462,8 +465,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     return staticModels.get(key)
   })
   let track
-  const debris = [],
-    fields = new Map()
+  const fields = new Map()
   let grid = -1,
     field,
     energy = 0
@@ -1043,6 +1045,37 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     dispatch()
   }
+  function retireFrame(s, t, id, a) {
+    const departing =
+      follow === id &&
+      !s.saver &&
+      !reduced.matches &&
+      s.gateWatch.events().some((q) => q.ship === id && !q.quiet && !q.arriving && t - q.at < 0.8)
+    const fading =
+      follow === id &&
+      !first &&
+      !s.saver &&
+      !reduced.matches &&
+      s.foldWatch?.events().find((q) => q.ship === id && !q.arriving && !q.quiet && q.until > t)
+    const loss = follow === id && !first && !watchLane && !paired.active() && lossInView(s, id, t, reduced.matches)
+    const linger = loss ? lossEnd(loss) - t : fading ? fading.until - t : departing ? 0.87 : liners.leave(s, t, a, first)
+    // Retain only the last focus point. The craft already left the
+    // grid, so release its mesh and targeting immediately.
+    if (follow === id) {
+      if (linger) {
+        afterglow = {
+          position: fading ? vec().fromArray(fading.anchor) : a.obj.position.clone(),
+          until: t + linger,
+          loss,
+          wing: !!fading && paired.wing(),
+          rotation: a.obj.rotation.clone(),
+          scale: a.obj.scale.clone(),
+        }
+        escort = false
+        follow = ''
+      } else reset()
+    }
+  }
   function entities(s, t, dt, points, spin) {
     if (canvas.dataset.squadron && !actors.get(follow)?.obj.userData.solid.userData.squadronSize)
       delete canvas.dataset.squadron
@@ -1074,6 +1107,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
           actor.model !== vesselID(e) ||
           (['drone', 'depot', 'habitat'].includes(e.kind) && actor.prior?.variant !== e.variant))
       ) {
+        if (actor.kind === 'player' && follow === e.id) retireFrame(s, t, e.id, actor)
         release(actor.obj)
         actors.delete(e.id)
         actor = null
@@ -1250,37 +1284,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     for (const [id, a] of actors)
       if (!seen.has(id)) {
-        // Pirates vanish from the current sector only on destruction.
-        // Departures of human players can mean a disconnect or a jump.
-        if (['pirate', 'raider', 'warden'].includes(a.kind))
-          debris.push({ start: t, position: a.obj.position.clone() })
-        const departing =
-          follow === id &&
-          !s.saver &&
-          !reduced.matches &&
-          s.gateWatch.events().some((q) => q.ship === id && !q.quiet && !q.arriving && t - q.at < 0.8)
-        const fading =
-          follow === id &&
-          !first &&
-          !s.saver &&
-          !reduced.matches &&
-          s.foldWatch?.events().find((q) => q.ship === id && !q.arriving && !q.quiet && q.until > t)
-        const linger = fading ? fading.until - t : departing ? 0.87 : liners.leave(s, t, a, first)
-        // Retain only the last focus point. The craft already left the
-        // grid, so release its mesh and targeting immediately.
-        if (follow === id) {
-          if (linger) {
-            afterglow = {
-              position: fading ? vec().fromArray(fading.anchor) : a.obj.position.clone(),
-              until: t + linger,
-              wing: !!fading && paired.wing(),
-              rotation: a.obj.rotation.clone(),
-              scale: a.obj.scale.clone(),
-            }
-            escort = false
-            follow = ''
-          } else reset()
-        }
+        retireFrame(s, t, id, a)
         release(a.obj)
         actors.delete(id)
       }
@@ -1342,9 +1346,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       first = true
       for (const { obj } of actors.values()) release(obj)
       actors.clear()
-      debris.length = 0
     }
     drawShoals(s, t, id, orbit, plate || m.docked || m.action === 'cross', reduced.matches, s.saver)
+    if (m.docked) breakup.clear()
+    else if (s.ruptures?.length) breakup.snapshot(s, actors, ship, vehicle)
     board(shipModel(m.class || 0), s.catalog)
     if (m.docked && !s.exterior) {
       clearSkin(active)
@@ -1435,7 +1440,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (action !== lastAction) {
       sweep = null
       if (busy || action === 'jump' || (action === 'dock' && !docking) || m.docked) reset()
-      else if (localOrder && !localLook && !aimed) {
+      else if (localOrder && !localLook && !aimed &&
+          !(action === 'attack' && follow && [m.target, m.fire, m.sensors?.fire].includes(follow))) {
         // An order in the same volume need not replace the pilot's chosen
         // lens. A detached inspection still returns to the piloted ship.
         if (follow || manual || afterglow || paired.active() || watchLane) reset()
@@ -1682,6 +1688,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     // Keep the dolly relative to the moving hull even during rapid
     // acceleration. Only the switch of subject should lag the camera.
     if (afterglow && (t >= afterglow.until || s.saver)) reset()
+    if (afterglow?.loss) {
+      const loss = afterglow.loss
+      if (lossInView(s, loss.victim, t, reduced.matches) !== loss) reset()
+      else lossPosition(afterglow.position, loss)
+    }
     if (!follow && !afterglow) pivot.add(aim.subVectors(center, lastCenter))
     else if (paired.wing()) pivot.addScaledVector(aim.subVectors(center, lastCenter), 0.5)
     // Changes of the cinematic frame must not bend the trajectory or
@@ -2598,6 +2609,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const mountPixels = (.5 * h * cam.projectionMatrix.elements[5]) / Math.max(.001, cam.position.distanceTo(ship.position))
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches)
+    if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
+    else breakup.draw(s, cam, t, h, reduced.matches || s.saver)
     drawPulses(s, actors, ship, t, active, mountPixels)
     if (plate || guideLens?.active?.()) hullDamage.clear()
     else hullDamage.draw(s, actors, ship, active, cam, h, t, keyLight.position, follow, reduced.matches || s.saver)
@@ -2660,12 +2673,6 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         p.minuscule = diameter < 14
       }
     }
-    const bursts = []
-    while (debris.length && t - debris[0].start > 1.8) debris.shift()
-    for (const part of debris) {
-      const depth = part.position.distanceTo(cam.position)
-      bursts.push(place({ age: t - part.start, size: clamp((h * 0.31) / depth, 12, 220) }, part.position))
-    }
     const origin = frame.longExposure ? { x: w * 0.5, y: h * 0.5, back: true } : place({}, center)
     const nose = place({}, ship.localToWorld(aim.set(4.07, 0.25, 0)))
     const horizon = place(
@@ -2706,7 +2713,6 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       horizon,
       curve,
       flash,
-      bursts,
       yaw: swing ? Math.atan2(forward.x, -forward.z) : yaw,
       distant,
       sightScreen,
