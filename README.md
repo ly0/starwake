@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.202.0　货舰和采矿船
+
+[实机图解](docs/merchant-202.md)　·　[四艘货舰](https://ly0.github.io/starwake/web/flightline.html#FT)　·　[采矿船同屏](https://ly0.github.io/starwake/web/flightline.html#MB-32+EX-32+MB-53+EX-53/orbit/0/0)
+
+22 艘工业舰换上独立船体。货运船有外露的吊臂、侧挂压力罐或成排的装卸口，采矿船的双采集头各有安装面。舰型辨识现有 36 组、142 艘船。
+
 ## 0.201.0　从舰尾认船
 
 [四艘船的推进器](https://ly0.github.io/starwake/web/flightline.html#ID-11+RE-53+BA-74+CO-11/astern/0/0)　·　[舰尾修整前后](docs/exhaust-201.md)

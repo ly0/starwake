@@ -7262,9 +7262,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 182026,
-      "beam": 136.19,
-      "height": 115.39
+      "radiusMM": 191726,
+      "beam": 135.59,
+      "height": 138.11
     },
     {
       "name": "铁篷",
@@ -7320,9 +7320,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 211083,
-      "beam": 162.28,
-      "height": 124.82
+      "radiusMM": 217766,
+      "beam": 233.78,
+      "height": 187.33
     },
     {
       "name": "苇舟",
@@ -7378,9 +7378,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 221260,
-      "beam": 185.02,
-      "height": 121.51
+      "radiusMM": 242575,
+      "beam": 181.67,
+      "height": 205.2
     },
     {
       "name": "舱格",
@@ -7436,9 +7436,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 203094,
-      "beam": 148.59,
-      "height": 120.26
+      "radiusMM": 227344,
+      "beam": 150.66,
+      "height": 204.05
     },
     {
       "name": "方舟",
@@ -7494,9 +7494,9 @@
       "cargoAux": 50000,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 292146,
-      "beam": 235.21,
-      "height": 185.19
+      "radiusMM": 293597,
+      "beam": 315.01,
+      "height": 274.55
     },
     {
       "name": "驮岭",
@@ -7552,9 +7552,9 @@
       "cargoAux": 50000,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 273551,
-      "beam": 222.4,
-      "height": 172.74
+      "radiusMM": 306719,
+      "beam": 280.29,
+      "height": 303.12
     },
     {
       "name": "木棉",
@@ -7610,9 +7610,9 @@
       "cargoAux": 50000,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 325856,
-      "beam": 272.48,
-      "height": 178.95
+      "radiusMM": 331234,
+      "beam": 349.29,
+      "height": 309.99
     },
     {
       "name": "重链",
@@ -7668,9 +7668,9 @@
       "cargoAux": 50000,
       "hangar": 0,
       "industrialPayload": true,
-      "radiusMM": 299349,
-      "beam": 242.09,
-      "height": 177.25
+      "radiusMM": 315306,
+      "beam": 350.9,
+      "height": 261.2
     },
     {
       "name": "巨辇",
@@ -7726,9 +7726,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1110870,
-      "beam": 1026.26,
-      "height": 904.89
+      "radiusMM": 1125107,
+      "beam": 1106.53,
+      "height": 1095.78
     },
     {
       "name": "河床",
@@ -7784,9 +7784,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 940639,
-      "beam": 831.88,
-      "height": 606.53
+      "radiusMM": 1148608,
+      "beam": 1001.91,
+      "height": 1171.03
     },
     {
       "name": "漂洲",
@@ -7842,9 +7842,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1023472,
-      "beam": 1050.36,
-      "height": 730.16
+      "radiusMM": 1080409,
+      "beam": 1555.63,
+      "height": 1659.25
     },
     {
       "name": "堆栈",
@@ -7900,9 +7900,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1093694,
-      "beam": 982.49,
-      "height": 726.65
+      "radiusMM": 1214931,
+      "beam": 1482.77,
+      "height": 1145.65
     },
     {
       "name": "朝贡",
@@ -7958,9 +7958,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1245217,
-      "beam": 1342.31,
-      "height": 1342.31
+      "radiusMM": 1281150,
+      "beam": 1541.84,
+      "height": 1445.91
     },
     {
       "name": "商旅",
@@ -8016,9 +8016,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1075378,
-      "beam": 1094.74,
-      "height": 1094.74
+      "radiusMM": 1095426,
+      "beam": 1533.68,
+      "height": 1246.29
     },
     {
       "name": "远林",
@@ -8074,9 +8074,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1155305,
-      "beam": 1297.51,
-      "height": 1297.51
+      "radiusMM": 1257112,
+      "beam": 1650.06,
+      "height": 1681.28
     },
     {
       "name": "星仓",
@@ -8132,9 +8132,9 @@
       "cargoAux": 0,
       "hangar": 0,
       "noLock": true,
-      "radiusMM": 1251380,
-      "beam": 1301.26,
-      "height": 1301.26
+      "radiusMM": 1333194,
+      "beam": 2024.86,
+      "height": 1431.35
     },
     {
       "name": "铄金",
@@ -8191,9 +8191,9 @@
       "hangar": 0,
       "miningHold": 9000,
       "industrialPayload": true,
-      "radiusMM": 189517,
-      "beam": 163.19,
-      "height": 117.25
+      "radiusMM": 208840,
+      "beam": 201.92,
+      "height": 131.88
     },
     {
       "name": "钻沙",
@@ -8250,9 +8250,9 @@
       "hangar": 0,
       "miningHold": 27500,
       "industrialPayload": true,
-      "radiusMM": 173872,
-      "beam": 179.42,
-      "height": 100.28
+      "radiusMM": 187762,
+      "beam": 179.24,
+      "height": 168.59
     },
     {
       "name": "采露",
@@ -8309,9 +8309,9 @@
       "hangar": 0,
       "miningHold": 16000,
       "industrialPayload": true,
-      "radiusMM": 205129,
-      "beam": 192.39,
-      "height": 109.94
+      "radiusMM": 226912,
+      "beam": 276.68,
+      "height": 163.34
     },
     {
       "name": "赤金",
@@ -8368,9 +8368,9 @@
       "hangar": 0,
       "miningHold": 11500,
       "industrialPayload": true,
-      "radiusMM": 226500,
-      "beam": 226.99,
-      "height": 139.96
+      "radiusMM": 244836,
+      "beam": 275.62,
+      "height": 194.69
     },
     {
       "name": "寻铁",
@@ -8427,9 +8427,9 @@
       "hangar": 0,
       "miningHold": 31500,
       "industrialPayload": true,
-      "radiusMM": 217213,
-      "beam": 224.15,
-      "height": 125.28
+      "radiusMM": 248789,
+      "beam": 272.7,
+      "height": 303.56
     },
     {
       "name": "玉脉",
@@ -8486,9 +8486,9 @@
       "hangar": 0,
       "miningHold": 18500,
       "industrialPayload": true,
-      "radiusMM": 245627,
-      "beam": 246.16,
-      "height": 131.49
+      "radiusMM": 277144,
+      "beam": 386.46,
+      "height": 213.3
     },
     {
       "name": "矿潮",

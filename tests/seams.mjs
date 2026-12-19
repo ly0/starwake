@@ -57,6 +57,7 @@ await game(
       )
       const slot = 'o' + way + '-a5'
       await click('#rows [data-select="' + slot + '"]')
+      const cargo = await p.evaluate(() => messages.self.cargo + (messages.self.freight || 0))
       await act('F2')
       await wait((id) => messages.self.action === 'mine' && messages.self.target === id, slot)
       const start = (await ore()).find((e) => e.id === slot)
@@ -64,9 +65,14 @@ await game(
       await p.waitForTimeout(1650)
       await still('approach')
       await wait(
-        ({ slot, hp }) => messages.scene.entities.some((e) => e.id === slot && e.hp < hp),
-        { slot, hp: start.hp },
-        28000,
+        // Tenders also mine. A falling reserve does not identify the miner.
+        ({ slot, cargo }) =>
+          messages.self.mining?.target === slot &&
+          messages.self.mining.taken > 0 &&
+          messages.self.mining.held >= messages.self.mining.taken &&
+          messages.self.cargo + (messages.self.freight || 0) > cargo,
+        { slot, cargo },
+        63000,
       )
       await p.waitForTimeout(800)
       const now = (await ore()).find((e) => e.id === slot)

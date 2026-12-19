@@ -165,6 +165,12 @@ try {
         'MR',
         'BO',
         'PX',
+        'HA',
+        'DT',
+        'FT',
+        'JF',
+        'MB',
+        'EX',
       ].includes(line)
     )
       await shot(p, line)
@@ -172,6 +178,22 @@ try {
   }
   if (!entry.startsWith('file:')) assert.deepEqual(responses, new Set(models))
   console.log('Three-dimensional comparisons', lines.length, 'groups', models.length, 'hulls')
+  await p.goto(entry + '#FT-53+JF-53/side/1/0')
+  await ready(p, '02')
+  await layout(p)
+  await shot(p, 'tanks')
+  await p.goto(entry + '#MB-32+EX-32+MB-53+EX-53/orbit/0/0')
+  await ready(p, '04')
+  await layout(p)
+  await shot(p, 'quarry')
+  for (const width of [320, 390, 744, 936, 1480]) {
+    await p.setViewportSize({ width, height: width === 1480 ? 940 : 730 })
+    await p.goto(entry + '#EX/top/1/0')
+    await ready(p, 'EX')
+    assert.equal(await p.locator('.tile').count(), 3)
+    await layout(p)
+    if (width === 390) await shot(p, 'ore-phone')
+  }
   await p.goto(entry + '#TS/top/0/1')
   await ready(p, 'TS')
   await silhouette(p)

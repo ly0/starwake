@@ -128,7 +128,7 @@ const root = 'web/media/hulls/'
 const manifest = JSON.parse(readFileSync(root + 'manifest.json'))
 const { hulls } = JSON.parse(readFileSync('internal/sim/catalog.json'))
 let tested = 0
-for (let hull = 8; hull <= 127; hull++) {
+for (let hull = 8; hull <= 149; hull++) {
   const model = shipModel(hull)
   const { drives } = manifest[model]
   assert(drives.length)

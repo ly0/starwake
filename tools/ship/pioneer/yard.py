@@ -92,6 +92,10 @@ class Yard:
   self.fine=.87 if self.size<170 else .97 if self.size<530 else 1.09 if self.size<1550 else 1.25
  def build(self):
   prepare(self)
+  if 128 <= self.k < 150:
+   from merchant import freight
+   freight(self)
+   return
   if 100 <= self.k < 128:
    from linewar import battleship
    battleship(self)

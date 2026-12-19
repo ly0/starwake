@@ -168,18 +168,22 @@ npm run test:terminalbook
 
 0.200.0 的 28 艘战列舰由 `pioneer/linewar.py` 逐艘指定甲板和主结构。`pioneer/capitol.py` 负责装甲带、采光夹层、光学底座和舷侧炮廊。只重建战列舰时，将下列命令中的两个建模区间都改成 `100-127`，同步将复制帧图的循环改成 `seq 100 127`。
 
+0.202.0 的 22 艘运输舰、货舰和采矿船来自 `pioneer/merchant.py`。装卸舱口、货架、压力罐、输矿槽、吊臂和跳跃设备的外部导轨在 `pioneer/tonnage.py`。输矿槽固定在船体上，`tools/ship/collectors.mjs` 会在船体上重新寻找成对的工作面。可转向的采集头和采矿光束由 `web/collectors.js` 按当前目标绘制。只重建这批船时使用 `128-149` 和 `seq 128 149`。
+
+用 `node tests/workingholds.mjs` 逐船核对双采集头的位置、服务端光束事件、本船采集量和专用矿物舱存量。接近矿体期间，同一区域的 NPC 也可能在采矿。自动测试必须单独核对本船收到的矿量。
+
 使用干净的工作目录重建时，先确认手工编辑过的 Blender 文件已有副本。下列流程覆盖对应源文件、游戏网格、图鉴和目录，并重算炮座、矿机、货运、穿透投影与服务端包络。
 
 ```sh
 work=$(mktemp -d)
-blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ship/pioneer/yard.py -- --ids 8-127 --blend tools/ship/hangar --out "$work"
-node tools/ship/pioneer/portraits.mjs 8-127 "$work"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ship/pioneer/yard.py -- --ids 8-149 --blend tools/ship/hangar --out "$work"
+node tools/ship/pioneer/portraits.mjs 8-149 "$work"
 python3 -B tools/ship/pioneer/shiplog.py "$work"
 python3 -B tools/ship/pioneer/directory.py
 node tools/ship/pioneer/flightline.mjs
 node tools/yard/terminal.mjs
 node tools/yard/terminal-plates.mjs --render "$work/plates"
-for id in $(seq 8 127); do
+for id in $(seq 8 149); do
   cp "$work/plates/v$id.webp" "$work/plates/v$id-nose.webp" docs/terminal-170/
 done
 npm run test:flightline
@@ -188,6 +192,6 @@ npm run test:exteriors
 
 运行 `node tests/hulloutlines.mjs` 会在三个正交方向上以每船长 400 个采样间隔栅格化金属外壳，校正投影外框的平移，比较近景和远景的轮廓交并比。较高的同船近远景得分表示切换网格后更容易识别。跨船比较只用来提示过度重复，不能评价美感。Chrome 用例覆盖对照、比例、检索、单舰、自选两至四艘、视角链接、加载失败和重试。设置 `SW_FLIGHTLINE` 可复查部署后的同一展台。
 
-运行 `node tests/exhaust.mjs` 复查从护卫舰到战列舰的每个喷口。测试分别从近、远景自发光网格提取两圈边缘，检验轴线、半径和轴向间隔。再把金属三角面裁到喷口后方，取它到轴线的最小距离。远景发光盘是半径为喷口半径 0.664 倍的正十二边形，检查的圆柱半径取 0.64 倍，略小于内切圆。该检查针对发光盘前的遮挡，不评价辉光亮度。
+运行 `node tests/exhaust.mjs` 复查舰型辨识中所有战斗舰和工业舰的推进口。测试分别从近、远景自发光网格提取两圈边缘，检验轴线、半径和轴向间隔。再把金属三角面裁到喷口后方，取它到轴线的最小距离。远景发光盘是半径为喷口半径 0.664 倍的正十二边形，检查的圆柱半径取 0.64 倍，略小于内切圆。该检查针对发光盘前的遮挡，不评价辉光亮度。
 
 军团建筑在 `cityworks.py` 中启用 `dockplate.py` 的边缘处理。同一活动部件内，按实际导出的坐标匹配相反方向的边。小于 32 度的折角共用连续反光，较大的折角保留分界。灯带、门缝和独立运动的组件分别处理。按上节步骤重建建筑并校验接驳廊。

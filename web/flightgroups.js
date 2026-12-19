@@ -8,6 +8,8 @@ group('驱逐舰', 'DS TS CD ID')
 group('巡洋舰', 'CL CA LL HX RE MX IC')
 group('战列巡洋舰', 'BC BA CO BN')
 group('战列舰', 'BS BL BH NV MR BO PX')
+group('工业运输', 'HA DT FT JF')
+group('矿业', 'MB EX')
 
 export const flightGroup = (line) => lines.get(line)
 export const flightUrl = (hull) =>

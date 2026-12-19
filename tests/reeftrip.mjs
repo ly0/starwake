@@ -82,13 +82,19 @@ await game(
         await hold(1000)
         const hp = () => p.evaluate(() => messages.scene.entities.find((e) => e.id === 'o2-a5').hp)
         const before = await hp()
+        const loaded = () => p.evaluate(() => messages.self.cargo + (messages.self.freight || 0))
+        const initial = await loaded()
         mark('接近矿脉 · 两公里采集圈')
         await key('F2')
         await wait(() => messages.self.action === 'mine')
         await wait(
-          (q) => messages.scene.entities.find((e) => e.id === 'o2-a5').hp < q,
-          before,
-          32000,
+          (cargo) =>
+            messages.self.mining?.target === 'o2-a5' &&
+            messages.self.mining.taken > 0 &&
+            messages.self.mining.held >= messages.self.mining.taken &&
+            messages.self.cargo + (messages.self.freight || 0) > cargo,
+          initial,
+          63000,
         )
         await scene('dig')
         mark('装载蓝冰')
@@ -97,6 +103,7 @@ await game(
         await hold(1230)
         await click('#banner [data-act=stop]')
         await wait(() => messages.self.action === 'idle')
+        assert.ok((await loaded()) > initial)
         assert.ok((await hp()) < before)
         mark('飞往 IV-1 凝霜冰库 · 659,760 km')
         await tab('base')
