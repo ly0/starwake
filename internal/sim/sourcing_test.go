@@ -260,6 +260,43 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 		add("compacted", stockpile{k: 1})
 	}
+	// Claim a real historic port for each of the five limited models, let
+	// its construction and retirement complete, then recover a tradable kit.
+	for _, realm := range historicPorts {
+		k := portRegister[realm]
+		if have[k] != "" {
+			continue
+		}
+		world := New()
+		clock := justiceClock(world)
+		officer, _ := archivedPort(t, world, "test-officer", realm)
+		*clock += anchorWeek
+		r := workRequest{Action: "yardRebuild", Page: "stead", Planet: 1, Mode: "corp", Slot: 12}
+		site := authorizeYard(t, world, officer, k, r)
+		*clock = site.Finish
+		doDeck(t, world, officer, 0, workRequest{Action: "yardRemoveAll", Ticket: site.ID})
+		*clock += anchorWeek
+		v := doDeck(t, world, officer, 0, workRequest{Action: "yardScoop", Ticket: site.ID})
+		if v.Stock[k] != 1 || world.hub.Conversions[realm].Yard != site.ID {
+			t.Fatal("missing limited kit", realm, k)
+		}
+		denyDeck(t, world, officer, k, r)
+		add("archive", stockpile{k: v.Stock[k]})
+	}
+	// The manufacturing line uses obtainable components, not a dealer item.
+	xl := *x
+	xl.Item = 5343
+	xl.Parts = []hardpoint{{5405, true, *now}}
+	plan := tx.productionSheet(&xl, product(sovereignCitadel), 1)
+	if plan == nil || plan.Service != "drydock" || plan.Why != "" || plan.Units != 1 || len(plan.Inputs) != 23 {
+		t.Fatal("singular production", plan)
+	}
+	for k := range plan.Inputs {
+		if have[k] == "" {
+			t.Fatal("unobtainable citadel material", k)
+		}
+	}
+	add("drydock", stockpile{sovereignCitadel: plan.Units})
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -269,7 +306,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 308 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 314 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

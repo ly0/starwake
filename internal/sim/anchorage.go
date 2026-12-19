@@ -92,6 +92,8 @@ type siteSurvey struct {
 }
 
 type sitePermission struct {
+	Rebuild bool   `json:"rebuild,omitempty"`
+	Refusal string `json:"refusal,omitempty"`
 	Item    int    `json:"item"`
 	Seconds int64  `json:"seconds"`
 	Haul    int    `json:"haul,omitempty"`
@@ -151,6 +153,11 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 		trial.view = &workView{Ref: t.view.Ref, Item: a.ID, Port: t.local}
 		trial.prepare()
 		row.Why = trial.q.Blocked
+		if legacyCitadel(a.ID) && portRegister[x.Realm] == a.ID {
+			trial.req.Action = "yardRebuild"
+			trial.prepare()
+			row.Rebuild, row.Refusal = true, trial.q.Blocked
+		}
 		info.Checks = append(info.Checks, row)
 		if !info.Complete {
 			break

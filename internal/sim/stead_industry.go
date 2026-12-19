@@ -27,6 +27,9 @@ type assemblyPlan struct {
 }
 
 func factoryDomain(v *article) (string, int) {
+	if legacyCitadel(v.ID) {
+		return "", 0
+	}
 	switch v.Group {
 	case "planet":
 		return "forge", 11

@@ -1,4 +1,4 @@
-import { registerPermits, surveyParameters, permitLine, verdict } from './anchorage.js'
+import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
@@ -154,14 +154,14 @@ export function source(s, v) {
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
-    ...(inspect ? surveyParameters(v) : {}),
+    ...(inspect ? surveyParameters(v) : v.yardTab==='archives'?{mode:'archives'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
   }
 }
 function modes(y, d, model) {
-  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可' }
+  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案' }
   if (d && !d.attached) {
     if (model?.role === 'derrick') {
       base.well = '自动月井'
@@ -357,6 +357,8 @@ function deploy(s, v, b, y) {
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
  ${mob ? '' : perm.html}
+ ${conversionForm(a,permit,r)}
+ ${a.id>=5335&&a.id<=5339?title('成品部署','消耗库存 1 件'):''}
  ${pair('运输方式', at)}
  ${permitLine(permit)}
  ${!mob ? pair('军团', esc(y.member || '未加入')) + pair('最早锚定', when(s, y.earliest, '已满足')) : ''}
@@ -914,6 +916,7 @@ function workshop(s, v, b, y, d) {
   const valid = (a) =>
     a.group !== 'study' &&
     a.role !== 'heart' &&
+    !(a.id >= 5335 && a.id <= 5339) &&
     !(a.group === 'supply' && !hasKeel(a) && !['stores', 'partial'].includes(a.branch)) &&
     a.branch !== 'prize' &&
     a.branch !== 'seal' &&
@@ -1063,6 +1066,7 @@ function safety(s, v, b, y) {
 const lunar = (s, v, b, y, d) => lunarWorks(s, v, b, y, d, accessAt(b, y, d))
 const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), fieldStock, localSale)
 const panes = {
+  archives: archiveRoll,
   anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
   well,
   lunar,
@@ -1111,7 +1115,7 @@ export function signed(c, m) {
     setTimeout(() => {
       if (c.v === v && v.receipt?.text === m.message) c.close()
     }, 400)
-  if (m.done === 'yardDeploy') {
+  if (m.done === 'yardDeploy' || m.done === 'yardRebuild') {
     const owned = (y?.list || [])
       .filter((x) => x.owner === c.s.id && x.item === m.item)
       .sort((a, b) => b.id - a.id)
@@ -1195,7 +1199,14 @@ export function action(cmd, x, c) {
     document.querySelector('.ct-window')?.scrollTo(0,0)
     return
   }
+  if (cmd==='rollKind') {
+    v.fields ||= {}
+    v.fields.archiveKind=+field(v,'archiveKind',v.archiveKind||0)===x.id?0:x.id
+    c.refresh()
+    return
+  }
   if (cmd === 'postTab') {
+    if(x.k==='archives')v.archiveKind=x.model||0
     v.yardTab = x.k
     v.historyPage = 0
     v.moonPage = 0
@@ -1378,6 +1389,7 @@ function airwaves(s, b, y, a, d) {
 
 const registryEvents = {
   yardDeploy: '组装',
+  yardRebuild: '旧港改建',
   yardTake: '取出',
   yardKeep: '存入',
   yardLock: '锁定',

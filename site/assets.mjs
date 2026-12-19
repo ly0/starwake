@@ -1,4 +1,4 @@
-import {readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
+import {constants,readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
@@ -14,7 +14,10 @@ export function target(name){
   return dest
 }
 export function put(name,data){writeFileSync(target(name),data)}
-export function copy(src,name=src){copyFileSync(source(src),target(name))}
+// Allow independent preview builds to share immutable media blocks on
+// copy-on-write filesystems. Other hosts fall back to a normal copy.
+function publishAsset(src,dest){copyFileSync(src,target(dest),constants.COPYFILE_FICLONE)}
+export function copy(src,name=src){publishAsset(source(src),name)}
 export function list(dir){
   return readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en')).flatMap(item=>{
     const p=path.join(dir,item.name)
@@ -95,7 +98,7 @@ async function picture(key,name,small){
       image.jpeg({quality:small?82:84,mozjpeg:true})).toBuffer()
     writeFileSync(stored,avif||buf.length<bytes.length?buf:bytes)
   }
-  copyFileSync(stored,target(dest))
+  publishAsset(stored,dest)
 }
 export async function assets(){
   const pending=[]

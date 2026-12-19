@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.207.0　旧港档案
+
+[军团旧港改建与限量城塞](docs/portroll-207.md)覆盖 16 个星域、147 处原址和五款限量高垒。旧港改建、库存部署、玩家交易分别核对，星髓天垒由巨构船台制造。
+
 ## 0.206.0　军团锚定许可
 
 [使用说明与实机截图](docs/anchorage-206.md)　·　[港口剖面](https://ly0.github.io/starwake/docs/terminal-170.html)

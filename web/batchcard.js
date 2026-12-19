@@ -63,7 +63,7 @@ export function plate(a, cls = '', lazy = true) {
   return `<img src="/art/mill/${a.art}.webp" alt="" class="ct-art ${cls}" width="46" height="46" decoding="async" ${lazy ? 'loading="lazy"' : ''}>`
 }
 export function badge(s, a, large = false) {
-  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? '勘探与生产' : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
+  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? (a.id >= 5335 && a.id <= 5340 ? originOf(s.products,a).headline : '勘探与生产') : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
 }
 export const preflight = (s, b, a) =>
   a?.need?.length

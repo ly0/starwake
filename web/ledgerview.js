@@ -273,6 +273,7 @@ function sellPanel(s, v, b, a) {
     )
   return `<div class="ct-orders">
    <div>
+   ${a.id >= 5335 && a.id <= 5339 ? pads(jump('stead','旧港档案',{yardTab:'archives',archiveKind:a.id,product:a.id},'small'),note('历史限量，未提供生产配方。')):a.id===5340?note('由巨构船台生产。全服同时只能锚定一座。'):''}
    ${title(b.reclaim ? '港务收购' : '港务现货', npc ? credit(npc) + ' / 件' : '由玩家供应')}
    <div class="ct-pads">${stock || note('在下方查找玩家委托，也可以自行报价。')}<b class="ct-gold">${npc ? credit(npc * count) : ''}</b></div>
    ${b.assay && !b.reclaim ? pads('<small>轨道学宫收购 · ' + credit(b.assay.price) + ' / 件</small>', delivery(b.assay.port, esc(portName(b.assay.port)) + ' · ' + b.assay.hops + ' 跳')) : ''}

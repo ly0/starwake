@@ -71,6 +71,13 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "archives" {
+		a, _ := archivedPort(t, w, ids[0], 316)
+		b := slotPilot(t, w, ids[1], 316, 0)
+		*clock = time.Now().Unix() - 3
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	a := slotPilot(t, w, ids[0], 0, 0)
 	sectorB := 0
 	if os.Getenv("SW_TEST_STAGE") == "signal" || os.Getenv("SW_TEST_STAGE") == "prism" {

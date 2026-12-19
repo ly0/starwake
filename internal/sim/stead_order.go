@@ -81,6 +81,11 @@ func (t *workTx) yardPlan() string {
 		q.Changes = stockpile{v.ID: -n}
 		q.Bulk = stockpile{v.ID: n}
 		return ""
+	case "yardRebuild":
+		if v == nil || !legacyCitadel(v.ID) {
+			return "请选择旧港对应的改建型城塞"
+		}
+		return t.anchorPlan()
 	case "yardDeploy":
 		return t.anchorPlan()
 	case "yardRelease":
@@ -501,10 +506,17 @@ func (t *workTx) anchorPlan() string {
 	if why := h.newSiteCheck(x, now); why != "" {
 		return why
 	}
-	if why := t.supplyStead(x, x.Item, -1); why != "" {
+	conversion := r.Action == "yardRebuild"
+	if conversion {
+		if why := t.conversionTerms(x); why != "" {
+			return why
+		}
+	} else if why := t.supplyStead(x, x.Item, -1); why != "" {
 		return why
 	}
-	q.Label = "部署 · " + x.Title
+	if !conversion {
+		q.Label = "部署 · " + x.Title
+	}
 	q.Wait = int(delay)
 	q.Scale = x.Way
 	if x.mobile() {
@@ -512,11 +524,14 @@ func (t *workTx) anchorPlan() string {
 		if v.Placement.Spent {
 			q.Warning += " 该设施为一次性，投放后不可回收。"
 		}
-	} else {
-		q.Warning = "资产登记到军团名下，委托同星系驳运时包含运输费"
+	} else if !conversion {
+		q.Warning = fmt.Sprintf("资产登记到军团名下（%d），委托同星系驳运时包含运输费", x.Corporation)
 	}
 	t.apply = func(_ *holding) {
 		x.ID = h.next()
+		if conversion {
+			t.recordConversion(x)
+		}
 		if x.faction() >= 0 {
 			x.Field = monitorSite{Linked: x.Finish, Last: x.Finish}
 		}

@@ -83,7 +83,14 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if (a.role==='denseGoods') {
+  if (a.id >= 5335 && a.id <= 5339) {
+    headline = '旧港改建 · 历史限量'
+    hint = '在远港设施的「旧港档案」中查看原址和接管记录。取得当地控制权后，由军团执行官在中心港改建。每处限一次，解锚后可回收交易。没有生产配方。'
+  } else if (a.id === 5340) {
+    headline = '工业制造 · 全服同时限一座'
+    hint = '从玩家取得成品，或在已上线巨构船台的设施内下达工业订单。锚定、运营和解锚期间均占用全服名额。'
+    kit = [5343, 5405]
+  } else if (a.role==='denseGoods') {
     const gas=a.id===7712
     const press=gas?'pressGas':a.id===7710?'pressIce':'pressRock'
     const source=a.name.replace(/^压缩/,'')

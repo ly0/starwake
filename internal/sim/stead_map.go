@@ -176,43 +176,44 @@ type yardCard struct {
 	MobileRef   string  `json:"ref"`
 }
 type yardDetails struct {
-	Check       *siteSurvey   `json:"survey,omitempty"`
-	Well        *wellWindow   `json:"well,omitempty"`
-	Moon        *lunarTable   `json:"moon,omitempty"`
-	Lease       *denChart     `json:"lease,omitempty"`
-	Job         *postProgress `json:"progress,omitempty"`
-	Field       fieldStrength `json:"waves"`
-	Key         fieldAccess   `json:"relayKey"`
-	Beacons     beaconDesk    `json:"beacons"`
-	Claims      []safetyLot   `json:"claims,omitempty"`
-	List        []yardCard    `json:"list"`
-	Current     *yardCard     `json:"current,omitempty"`
-	Settings    *stead        `json:"settings,omitempty"`
-	Private     stockpile     `json:"private,omitempty"`
-	Locker      stockpile     `json:"locker,omitempty"`
-	Jobs        []factoryJob  `json:"jobs,omitempty"`
-	Load        *facilityLoad `json:"stats,omitempty"`
-	Storage     int           `json:"storage"`
-	Barge       stockpile     `json:"barge"`
-	Member      string        `json:"member"`
-	Level       int           `json:"level"`
-	Earliest    int64         `json:"earliest"`
-	Moons       []int         `json:"moons"`
-	Worlds      [][3]int      `json:"worlds"`
-	Broken      bool          `json:"broken"`
-	Supply      []worldFlux   `json:"supply,omitempty"`
-	Disorder    int           `json:"disorder,omitempty"`
-	Overview    *hubBudget    `json:"budget,omitempty"`
-	Customs     stockpile     `json:"customs"`
-	Sovereign   bool          `json:"sovereign"`
-	Chair       string        `json:"chair,omitempty"`
-	Here        int           `json:"here"`
-	System      int           `json:"system"`
-	Available   []string      `json:"available,omitempty"`
-	Flux        *worldFlux    `json:"flux,omitempty"`
-	Rate        int           `json:"rate,omitempty"`
-	Destination string        `json:"destination,omitempty"`
-	Tech        *assemblyPlan `json:"plan,omitempty"`
+	Records     []conversionRow `json:"archives,omitempty"`
+	Check       *siteSurvey     `json:"survey,omitempty"`
+	Well        *wellWindow     `json:"well,omitempty"`
+	Moon        *lunarTable     `json:"moon,omitempty"`
+	Lease       *denChart       `json:"lease,omitempty"`
+	Job         *postProgress   `json:"progress,omitempty"`
+	Field       fieldStrength   `json:"waves"`
+	Key         fieldAccess     `json:"relayKey"`
+	Beacons     beaconDesk      `json:"beacons"`
+	Claims      []safetyLot     `json:"claims,omitempty"`
+	List        []yardCard      `json:"list"`
+	Current     *yardCard       `json:"current,omitempty"`
+	Settings    *stead          `json:"settings,omitempty"`
+	Private     stockpile       `json:"private,omitempty"`
+	Locker      stockpile       `json:"locker,omitempty"`
+	Jobs        []factoryJob    `json:"jobs,omitempty"`
+	Load        *facilityLoad   `json:"stats,omitempty"`
+	Storage     int             `json:"storage"`
+	Barge       stockpile       `json:"barge"`
+	Member      string          `json:"member"`
+	Level       int             `json:"level"`
+	Earliest    int64           `json:"earliest"`
+	Moons       []int           `json:"moons"`
+	Worlds      [][3]int        `json:"worlds"`
+	Broken      bool            `json:"broken"`
+	Supply      []worldFlux     `json:"supply,omitempty"`
+	Disorder    int             `json:"disorder,omitempty"`
+	Overview    *hubBudget      `json:"budget,omitempty"`
+	Customs     stockpile       `json:"customs"`
+	Sovereign   bool            `json:"sovereign"`
+	Chair       string          `json:"chair,omitempty"`
+	Here        int             `json:"here"`
+	System      int             `json:"system"`
+	Available   []string        `json:"available,omitempty"`
+	Flux        *worldFlux      `json:"flux,omitempty"`
+	Rate        int             `json:"rate,omitempty"`
+	Destination string          `json:"destination,omitempty"`
+	Tech        *assemblyPlan   `json:"plan,omitempty"`
 }
 
 func (x *stead) public(h *clearingHouse, p *pilot, now int64) yardCard {
@@ -234,6 +235,9 @@ func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
 func (t *workTx) listYards() {
 	h, p, z, now := t.h, t.p, t.z, t.now
 	v := yardDetails{Field: h.Airwaves[z.realm()], Key: p.RelayKey, Beacons: t.listBeacons(), Customs: officeParts(), Barge: p.Truss, Worlds: outerSystem(z.realm()), Broken: shattered(z.realm()), Here: z.info.Orbit, System: z.realm(), Chair: z.operator}
+	if t.req.Page == "stead" && t.req.Action == "" && t.req.Mode == "archives" {
+		v.Records = t.portRecords()
+	}
 	if t.req.Page == "stead" && t.req.Action == "" && (t.req.Mode == "anchorage" || t.req.Mode == "license") {
 		v.Check = t.deploymentSurvey()
 	}

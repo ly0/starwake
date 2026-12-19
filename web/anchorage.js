@@ -7,6 +7,10 @@ import {
   esc,
   field,
   form,
+  go,
+  quote,
+  portName,
+  stamp,
   input,
   item,
   learn,
@@ -24,6 +28,8 @@ import {
 import { plate, preflight } from './batchcard.js'
 import { hangarName, hasDock, sizeName } from './berthspec.js'
 import { outerDigits, seaName } from './reach.js'
+import { portRegion } from './galaxy.js'
+import { hops } from './parceldata.js'
 
 const kinds = {
   haven: '城塞',
@@ -114,8 +120,9 @@ function detail(s, v, b, y, row) {
   const sub = [scale(a), kinds[a.branch], tenure(a)].filter(Boolean).join('　·　')
   return `<aside class="permit-detail" data-permit-item="${a.id}">
   <header>${plate(a, '', false)}<div><small>${sub}　/　${a.id}</small><strong>${esc(a.name)}</strong></div></header>
-  <div class="permit-actions">${pads(tab('usePermit', '部署设置', { id: a.id }, 'primary'), learn(a.id, '前往市场'))}</div>
+  <div class="permit-actions">${pads(tab('usePermit', '部署设置', { id: a.id }, 'primary'), legacy(a) ? tab('postTab', '旧港档案', { k: 'archives', model: a.id }) : '', learn(a.id, '前往市场'))}</div>
   <div class="permit-issues" role="status">${blocked.length ? blocked.map((why, i) => `<div>${i + 1}　${esc(why)}</div>`).join('') : '核验通过，确认部署前将再次检查'}</div>
+  ${r.rebuild ? note('本地改建　' + esc(r.refusal || '可办理，无需消耗库存。进入部署设置查看费用。'), r.refusal ? 'caution' : '') : ''}
   ${note(duties[a.role])}
   ${pair('适用区域', area(a))}
   ${pair('选定位置', location + '　' + compartment(a))}
@@ -215,5 +222,111 @@ export function registerPermits(s, v, b, y, where) {
  </div>`
        : empty('没有符合条件的设施', 'habitat', '更换类别或清空检索词')
  }
+ </section>`
+}
+
+const legacy = (a) => a?.id >= 5335 && a.id <= 5339
+const redeemed = (r) =>
+  r.receipt ? '已改建' : r.disputed ? '争夺中' : r.ours ? '己方控制' : r.owner ? '他方控制' : '待接管'
+const titleOf = (a) => a.name.split(' ')[0]
+
+export function conversionForm(a, r, order) {
+  if (!legacy(a)) return ''
+  const use = r?.rebuild
+  return `<section class="roll-contract" data-conversion="${a.id}">
+    ${title('旧港改建', use ? '限用一次' : '历史限量')}
+    ${note(use ? '按上方选址和访问设置改建。改建费由驾驶员支付，不消耗库存。解锚或战损均不恢复档案。' : '接管指定中心港可直接改建。持有成品也可以按通常方式部署。')}
+    ${use ? pair('改建费', credit(a.price)) + note(esc(r.refusal || ''), 'caution') : ''}
+    ${pads(use ? quote('核对改建', 'yardRebuild', order, a.id, 'primary', r.refusal || '') : '', tab('postTab', '查阅原址', { k: 'archives', model: a.id }))}
+  </section>`
+}
+
+export function archiveRoll(s, v, b, y) {
+  const entries = y.archives
+  if (!entries) return empty('正在调取原址档案', 'habitat')
+  const portfolio = s.products.articles.filter(legacy)
+  const model = +field(v, 'archiveKind', v.archiveKind || 0)
+  const state = field(v, 'archiveState', 'all')
+  const q = String(field(v, 'archiveQuery', ''))
+    .trim()
+    .toLowerCase()
+  const recs = entries
+    .map((r) => {
+      const port = portName(r.port),
+        region = portRegion(r.port),
+        a = item(s, r.item)
+      const n = y.system >= 4096 ? Infinity : hops(y.system, r.port)
+      return { ...r, portName: port, region, a, n, here: y.system === r.port }
+    })
+    .sort((x, y) => x.n - y.n || x.port - y.port)
+  const local = recs.find((x) => x.here)
+  const open = entries.filter((r) => !r.receipt)
+  const tally = portfolio.map((a) => ({
+    a,
+    total: entries.filter((r) => r.item === a.id).length,
+    left: open.filter((r) => r.item === a.id).length,
+  }))
+  const rows = recs.filter((r) => {
+    if (model && model !== r.item) return false
+    if (
+      q &&
+      ![r.port, r.portName, r.region, r.owner, r.receipt?.by, r.a.name, r.item].some(
+        (t) => t != null && String(t).toLowerCase().includes(q),
+      )
+    )
+      return false
+    switch (state) {
+      case 'open':
+        return !r.receipt && !r.disputed
+      case 'sealed':
+        return !!r.receipt
+      case 'ours':
+        return r.ours && !r.receipt
+      case 'free':
+        return !r.receipt && !r.owner && !r.disputed
+      case 'war':
+        return !!r.disputed && !r.receipt
+      default:
+        return true
+    }
+  })
+  const place = (r) => tab('usePermit', '改建设置', { id: r.item }, 'primary small')
+  return `<section class="port-roll" aria-label="旧港档案">
+ <div class="roll-band">
+  <div><strong>零安旧港　/　迁址档案</strong><small>每座旧港仅可改建一次。军团成立满 7 天且控制当地时，由执行官在中心港办理。争夺期间暂停。</small></div>
+  <div><strong>${open.length} <small>/ ${entries.length}</small></strong><small>尚未改建</small></div>
+ </div>
+ <div class="roll-types">${tally.map(({ a, total, left }) => `<div data-legacy-type="${a.id}">${tab('rollKind', `${plate(a, '', false)}<span>${esc(titleOf(a))}<small>${left} / ${total}</small></span>`, { id: a.id }, model === a.id ? 'selected' : '')}</div>`).join('')}</div>
+ ${
+   local
+     ? `<div class="roll-here" data-here="${local.port}">
+   <span>本星系　<b>${esc(stars[local.port].name)}</b>　·　${esc(titleOf(local.a))} 高垒　·　${redeemed(local)}</span>
+   ${local.receipt ? note(esc(local.receipt.by) + '　' + stamp(local.receipt.at) + '　登记号 ' + local.receipt.yard) : local.ours && !local.disputed && b.port === local.port ? place(local) : go('map', '定位中心港', { item: local.port, berth: true }, 'small')}
+ </div>`
+     : ''
+ }
+ <div class="roll-filter">
+ ${form('型号', option(v, 'archiveKind', [[0, '全部型号'], ...portfolio.map((a) => [a.id, titleOf(a) + '　' + a.id])], model, '改建型号'))}
+ ${form('状态', option(v, 'archiveState', { all: '全部状态', open: '未改建 · 休战', free: '无主权 · 休战', ours: '己方未改建', war: '争夺中', sealed: '已改建' }, 'all', '改建状态'))}
+ ${form('查找', input(v, 'archiveQuery', '', '星域、中心港或军团', 'maxlength="48"'))}
+ </div>
+ ${title('中心港及管辖权', rows.length + ' 条　·　按星门跳数排序')}
+ <div class="roll-grid" data-key="roll-table">
+ ${
+   rows
+     .map(
+       (
+         r,
+       ) => `<article data-roll="${r.port}" class="${r.here ? 'current' : ''} ${r.receipt ? 'sealed' : ''}">
+ <div><strong>${esc(r.portName)}</strong><small>${esc(r.region)}　·　${r.here ? '本星系' : Number.isFinite(r.n) ? r.n + ' 跳' : '无连续星门'}</small></div>
+ <div><strong>${esc(titleOf(r.a))} 高垒</strong><small>${r.item}　·　${credit(r.a.price)}</small></div>
+ <div><strong>${redeemed(r)}</strong><small>${r.receipt ? esc(r.receipt.by) + '　' + stamp(r.receipt.at) : r.owner ? '[' + esc(r.owner) + ']' : '未登记主权'}</small></div>
+ <div>${r.receipt ? learn(r.item, '查看成品', 'small') : r.here && b.port === r.port && r.ours && !r.disputed ? place(r) : go('map', '中心港', { item: r.port, berth: true }, 'small')}</div>
+ </article>`,
+     )
+     .join('') || empty('没有符合条件的原址', 'habitat', '清空搜索或选择其他状态。')
+ }
+ </div>
+ ${note('改建后只登记军团资产。经营需安装核心并完成启动。玩家回收的成品仍可交易，旧址记录永久保留。')}
  </section>`
 }

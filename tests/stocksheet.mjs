@@ -43,7 +43,13 @@ for (const a of book.articles) {
 }
 // The far-harbour, lunar ore and research releases each add distinct
 // sources. Check exact counts and missing/extra branches independently.
-assert.equal(verified, 308)
+assert.equal(verified, 314)
+for (const id of [5335,5336,5337,5338,5339]) {
+  assert(lookup(id).field&&!lookup(id).batch)
+  assert.match(originOf(book,lookup(id)).headline,/旧港改建/)
+}
+assert(lookup(5340).field&&lookup(5340).batch)
+assert.deepEqual(originOf(book,lookup(5340)).kit,[5343,5405])
 // The nine new specialty manuals are market stock. Verify that each SKU
 // opens the matching course, without changing the 308 gathered resources.
 const manuals = book.articles.filter((a) => a.id >= 8099 && a.id <= 8107)
@@ -58,7 +64,7 @@ for (const [i, a] of manuals.entries()) {
   assert.equal(course.item, a.id)
   assert.equal(a.name, '教材 · ' + course.name)
 }
-assert.equal(book.articles.length - verified - manuals.length, 2791)
+assert.equal(book.articles.length - verified - manuals.length, 2785)
 const sourceCounts = Object.create(null)
 for (const a of book.articles) {
   if (a.field) sourceCounts[a.branch] = (sourceCounts[a.branch] || 0) + 1
@@ -66,6 +72,7 @@ for (const a of book.articles) {
 assert.deepEqual(
   { ...sourceCounts },
   {
+    haven: 6,
     lunarFeed: 60,
     lunarPress: 60,
     filament: 25,

@@ -555,6 +555,12 @@ for x in folio:
         examples=batches[key]
         x['batch']=examples[cursor[key]%len(examples)]
         cursor[key]+=1
+# The five archived conversions and the singular XL citadel circulate
+# outside the port dealer. Keep stock numbers and existing items intact.
+for old in folio[335:341]:
+    assert old['branch']=='haven' and 5335 <= old['id'] <= 5340
+    old['field']=True
+    assert ('batch' in old)==(old['id']==5340)
 # Physical models are shared within a tooling family. The id is the
 # original stock number of the first casting, never an array index in UI.
 molds = {}

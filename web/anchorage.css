@@ -243,3 +243,206 @@
     padding: 8px;
   }
 }
+
+/* An archival roll is a compact, sortable-by-distance station list. */
+.port-roll {
+  container: roll / inline-size;
+  padding: 12px 15px 18px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.port-roll small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #95adbc;
+  line-height: 1.5;
+}
+.roll-band,
+.roll-here {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  padding: 12px 15px;
+}
+.roll-band {
+  border-block: 1px solid #c7a86e4a;
+  background: linear-gradient(102deg, #422d153d, #1733485c);
+}
+.roll-band strong {
+  font-weight: 500;
+  color: #ebd5a3;
+  letter-spacing: 1.1px;
+  font-size: 15px;
+}
+.roll-band > div:last-child {
+  text-align: right;
+  flex: none;
+}
+.roll-band > div:last-child strong {
+  font-size: 21px;
+}
+.roll-band strong small {
+  display: inline;
+}
+.roll-types {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-block: 9px 11px;
+}
+.roll-types button {
+  width: 100%;
+  height: auto;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  background: #1725318c;
+  border: 1px solid #86b8d433;
+  padding: 5px 8px;
+}
+.roll-types button.selected,
+.roll-types button:hover {
+  background: #17374bc4;
+  border-color: #73c3da;
+}
+.roll-types button.selected {
+  box-shadow: inset 0 -2px #60cce0;
+}
+.roll-types button .ct-plate,
+.roll-types button img {
+  height: 46px;
+  width: 46px;
+  object-fit: contain;
+  flex: none;
+}
+.roll-types button span {
+  line-height: 1.32;
+}
+.roll-types button small {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.roll-here,
+.roll-contract {
+  border-left: 2px solid #59bac4;
+  background: #153f4a61;
+  color: #bddbe3;
+}
+.roll-here {
+  padding: 7px 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.roll-contract {
+  padding: 9px 12px;
+  margin: 8px 0 16px;
+}
+.roll-filter {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 12px;
+  margin: 11px 0;
+}
+.roll-filter > * {
+  min-width: 0;
+}
+.roll-filter :is(select, input) {
+  max-width: 100%;
+  min-width: 0;
+}
+.roll-grid {
+  overflow: auto;
+  max-height: min(41vh, 520px);
+  scrollbar-gutter: stable;
+}
+.roll-grid article {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.5fr 1fr 1fr 88px;
+  gap: 11px;
+  padding: 9px 11px;
+  border-bottom: 1px solid #91b7d123;
+}
+.roll-grid article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.roll-grid article > div:last-child {
+  text-align: right;
+}
+.roll-grid article:nth-child(odd) {
+  background: #a2bfd008;
+}
+.roll-grid article.current {
+  background: #153c4a73;
+}
+.roll-grid article:hover {
+  background: #3a4f5d66;
+}
+.roll-grid article strong {
+  font-weight: 500;
+  color: #d7e5ea;
+}
+.roll-grid article > div:nth-child(3) strong {
+  color: #75d2d4;
+}
+.roll-grid article.sealed > div:nth-child(3) strong {
+  color: #e2c389;
+}
+@container roll (max-width:730px) {
+  .roll-types button {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    padding: 6px 2px;
+  }
+  .roll-filter {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 9px;
+  }
+  .roll-filter > *:last-child {
+    grid-column: 1/-1;
+  }
+  .roll-grid article {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 7px;
+  }
+  .roll-grid article > div:nth-child(even) {
+    text-align: right;
+  }
+  .roll-grid {
+    max-height: 51vh;
+  }
+}
+@container roll (max-width:490px) {
+  .roll-types {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .roll-types button small {
+    font-size: 10px;
+  }
+  .roll-band {
+    flex-wrap: wrap;
+    padding: 9px;
+    gap: 7px;
+  }
+  .roll-band > div:last-child {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .roll-band > div:last-child strong {
+    font-size: 14px;
+  }
+  .roll-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roll-grid article {
+    grid-template-columns: minmax(0, 1fr) minmax(95px, 0.85fr);
+    padding: 8px 5px;
+    gap: 6px;
+  }
+}
