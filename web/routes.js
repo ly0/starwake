@@ -42,7 +42,7 @@ import { compareFlights, journeyTime } from './fastest.js'
 import { lookup, via, preferences, optimize, maxStops } from './graph.js'
 import { solarGuide } from './atlasfocus.js'
 import { sectionGauge } from './viewdepth.js'
-import { mountStars, mapThemes, laborSummary } from './starmap.js'
+import { mountStars, mapThemes, laborSummary, watchSummary } from './starmap.js'
 import { rangeSelection, rangeMap, rangePair, rangeStep, rangePanel, rangeRows } from './stationrange.js'
 import { corridor, corridorSheet } from './corridor.js'
 import { terminatorSearch } from './terminatorindex.js'
@@ -453,6 +453,8 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
     sheet.querySelector(`[data-link="${action}"]`)?.focus({ preventScroll: true })
   })
   function head(a, r, g, live) {
+    const defenseTheme = $('.route-controls select').value==='sovereignty'
+    const watch = defenseTheme && chartData?.watches?.find(row=>row.realm===a.id)
     const crewTheme = $('.route-controls select').value==='workforce'
     const labor = crewTheme && chartData?.workforce?.nodes?.find(hub=>hub.realm===a.id)
     const owned = chartData?.ownership?.[a.id]
@@ -488,6 +490,7 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
    <div class="galactic-meta"><span>${isStar ? starKinds[a.star] + '　·　' + physical : sky.members.length + ' 星系 · 跨度 ' + sky.extent.ly.toFixed(2) + ' 光年'}</span>
     ${link('inspect', isStar ? '星系轨道 ' + icon('right', 13) : '查看' + a.name + '轨道 ' + icon('right', 13), a.id, 'map-go')}</div>
    ${isStar ? systemMeta : ''}${extra}
+   ${defenseTheme && isStar?'<div class="galactic-industry" data-defense-star="'+a.id+'">'+(watch?esc(watch.tag)+' · '+watchSummary(watch,true)+'<br>战略 '+watch.strategic+'　军事 '+watch.military+'　工业 '+watch.industry+'　窗口锁定 '+(watch.clock.factor/10).toFixed(1)+'×':'本星系没有已启用的主权中枢')+'</div>':''}
    ${crewTheme && isStar?'<div class="galactic-industry" data-labor-star="'+a.id+'">'+ (labor?esc(labor.tag)+' · '+laborSummary(labor):'本星系没有可见的联盟中枢') +'</div>':''}
   </div>`
   }

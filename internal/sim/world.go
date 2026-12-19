@@ -1273,6 +1273,7 @@ func (w *World) Capture() *Image {
 	wg.Wait()
 	taken := time.Now()
 	w.hub.Lock()
+	w.hub.refreshDefense(w.now())
 	snapshot := w.hub.frozen()
 	w.hub.Unlock()
 	w.mu.Unlock()

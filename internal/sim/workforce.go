@@ -321,6 +321,8 @@ func (h *clearingHouse) revokeTransport(league, corp, site, now int64) {
 	}
 }
 func (h *clearingHouse) removeSectorRoutes(system int, now int64) {
+	// The territorial entry is removed or transferred immediately after the routes.
+	h.nextWatch = 0
 	for _, x := range h.Yards {
 		if x.Realm == system && x.Item == 5129 {
 			h.revokeTransport(h.workforceOwner(x), 0, x.ID, now)

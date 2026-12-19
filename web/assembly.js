@@ -2,6 +2,7 @@ import { icon, num, escapeHTML as esc } from './icons.js'
 import { timer } from './ui.js'
 import { button, go, empty, KV, notice, inset, actions, section } from './controls.js'
 import { pages } from './establishment.js'
+import { defenseBoard, seatOrder, changeWatch } from './sovereignty.js'
 
 const money = (n) => num(n) + ' CR'
 const stamp = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
@@ -15,6 +16,7 @@ const labels = [
   '设定关系',
   '创立联盟',
   '联盟简介',
+  '主权防御',
 ]
 const marks = ['敌对', '不友好', '中立', '友好', '盟友']
 const mood = (n) => marks[n + 2] + '　' + (n > 0 ? '+' : '') + n * 5
@@ -235,7 +237,7 @@ export function assembly(s, v, crest) {
   if (!a || s.social.origin !== 3 || a.kind !== (v.council || 0) || s.social.query !== (v.query || ''))
     return empty('正在更新联盟名录')
   const topics = a.id
-    ? [0, 1, ...(a.executive ? [2, 3] : []), 4, 5, ...(a.executive ? [6] : [])]
+    ? [0, 1, 9, ...(a.executive ? [2, 3] : []), 4, 5, ...(a.executive ? [6] : [])]
     : [0, 7]
   const order = topics
     .map((i) =>
@@ -248,7 +250,8 @@ export function assembly(s, v, crest) {
     )
     .join('')
   let body
-  if (a.kind === 7 && !a.id) body = registration(s, a, chief)
+  if (a.kind === 9 && a.id) body = defenseBoard(a, v)
+  else if (a.kind === 7 && !a.id) body = registration(s, a, chief)
   else if (a.kind === 8 && a.executive)
     body = `<form data-form="pactAbout" class="pact-register">${section(labels[8])}<textarea name="about" aria-label="联盟简介" maxlength="240" rows="3" placeholder="公开展示的联盟简介，限 240 字">${esc(a.about)}</textarea><button class="btn primary">发布简介</button></form>`
   else if (!topics.includes(a.kind))
@@ -280,6 +283,7 @@ export function assemblyAction(op, d, ctx) {
   const { s, v, update } = ctx
   const { treaty: a, guild: g } = s.social
   const id = +d.id
+  if (op === 'pactSector') return update({ sovRealm: id })
   if (op === 'pactJump') return turn(update, +d.kind)
   if (op === 'pactCompose') return update({ invitation: v.invitation === id ? 0 : id })
   if (!a || !g || op !== 'pactAct') return
@@ -287,6 +291,9 @@ export function assemblyAction(op, d, ctx) {
   const run = (label, message, params = {}, next) =>
     issue(ctx, d.mode, label, message, { value: id, ...params }, next)
   switch (d.mode) {
+    case 'capital':
+    case 'rescind':
+      return seatOrder(a, d.mode, id, run)
     case 'withdraw': {
       const x = a.applicant
       if (x?.id === id)
@@ -360,6 +367,7 @@ export function assemblySubmit(form, ctx) {
   const value = (k) => String(f.get(k) || '').trim()
   if (form === 'pactSearch') return turn(update, a.kind, value('q'))
   if (!g || !a) return
+  if (form === 'pactWatch') return changeWatch(ctx, issue, f, a)
   if (form === 'pactFound') {
     const note = value('name'),
       target = value('tag').toUpperCase()

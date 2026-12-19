@@ -33,6 +33,7 @@ type allianceMinute struct {
 	Cost  int    `json:"cost,omitempty"`
 }
 type alliance struct {
+	Seat      senateSeat           `json:"seat,omitzero"`
 	ID        int64                `json:"id"`
 	Name      string               `json:"name"`
 	Tag       string               `json:"tag"`
@@ -221,6 +222,7 @@ func (w *World) cancelApplication(g *charter, now int64, why string) {
 func (w *World) admitCorporation(a *alliance, g *charter, now int64) {
 	delete(a.Petitions, g.ID)
 	g.Alliance, g.Petition = a.ID, 0
+	w.hub.recheckDefense(now)
 	// Each new seat backs the sitting executor until its CEO votes otherwise.
 	a.Members[g.ID] = delegation{now, a.Executor}
 	g.note(now, g.Home, "正式加入联盟 · "+a.Name, 0)
@@ -234,6 +236,7 @@ func (w *World) removeSignatory(a *alliance, g *charter, now int64, why string) 
 	w.hub.revokeTransport(a.ID, g.ID, 0, now)
 	delete(a.Members, g.ID)
 	g.Alliance = 0
+	w.hub.recheckDefense(now)
 	for id, seat := range a.Members {
 		if seat.Supports == g.ID {
 			seat.Supports = 0
@@ -267,6 +270,7 @@ func (w *World) dissolve(a *alliance, now int64) {
 	}
 	w.hub.removeAffiliation(a.ID, now)
 	delete(s.Alliances, a.ID)
+	w.hub.recheckDefense(now)
 	w.discardDiplomacy(a.ID, now)
 }
 func (w *World) chargeDues(a *alliance, at int64, automatic bool) bool {
@@ -303,6 +307,7 @@ func (a *alliance) next() int64 {
 // counted in the new monthly invoice, not added retroactively to the old one.
 func (w *World) settleAlliances(now int64) {
 	h := &w.hub
+	defer h.refreshDefense(now)
 	if h.nextAlliance > now || len(h.Network.Alliances) == 0 {
 		return
 	}

@@ -421,7 +421,7 @@ func (t *workTx) yardPlan() string {
 				h.meterGrid(x.Realm, now)
 				defer h.meterGrid(x.Realm, now)
 			}
-			h.dismissPost(x)
+			h.dismissPost(x, now)
 			z.removePost(x.ID)
 		}
 		return ""
@@ -489,6 +489,9 @@ func (t *workTx) yardPlan() string {
 			h.stopDrydocks(x.Realm, now)
 		}
 		h.publishYard(x)
+		if x.Item == 5129 {
+			h.refreshDefense(now)
+		}
 		z.fresh = true
 	}
 	return ""
@@ -548,7 +551,7 @@ func (t *workTx) anchorPlan() string {
 			}
 			x.Profile = profile.ID
 		}
-		delay = h.anchorSeconds(x)
+		delay = h.anchorSeconds(x, now)
 		if why := t.placePermanent(x, r.Moon); why != "" {
 			return why
 		}

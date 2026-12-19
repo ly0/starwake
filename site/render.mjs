@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>经过两跳，把人力送到警戒阵列</h2><p>从三座中枢查看收发与中转，在线路断开时检查哪些设备会进入待机。</p></div>${linkArrow(guide('workforce-213'),'查看运输图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>联盟首都和防御窗口</h2><p>天琴城现在是 5.6 倍防御，昨天锁定的窗口仍按 3.9 倍执行。查看联盟排班、星图和外盟施工条件。</p></div>${linkArrow(guide('sovereignty-214'),'看六张实机图')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

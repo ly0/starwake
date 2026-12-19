@@ -63,7 +63,7 @@ func (z *sector) hitPirate(e *Entity, damage int) {
 	z.finishPirate(e, damage, nil)
 }
 func (z *sector) finishPirate(e *Entity, damage int, finisher *pilot) {
-	if !absorb(&e.Shield, &e.HP, damage) {
+	if e.HP <= 0 || !absorb(&e.Shield, &e.HP, damage) {
 		return
 	}
 	z.wreck(e)
@@ -90,6 +90,9 @@ func (z *sector) finishPirate(e *Entity, damage int, finisher *pilot) {
 		if p == finisher || p.covering(e) {
 			count++
 		}
+	}
+	if count > 0 {
+		z.systemActivity(1, 0, 0)
 	}
 	for _, p := range z.pilots {
 		if p == finisher || p.contactFor(e.ID) != nil || p.Fire == e.ID {

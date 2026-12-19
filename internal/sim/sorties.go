@@ -468,6 +468,7 @@ func (z *sector) moveCraft(p *pilot, u *airUnit, d *sortie, frame uint64) {
 				p.progress("salvage", 1)
 			} else {
 				p.progress("mine", take)
+				z.systemActivity(0, d.haul, take)
 			}
 			d.amount -= take
 			if d.amount > 0 {

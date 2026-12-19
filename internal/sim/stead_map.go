@@ -124,7 +124,7 @@ func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
 	}
 	return ""
 }
-func (h *clearingHouse) dismissPost(x *stead) {
+func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 	if x.Item == 6833 {
 		for _, sat := range h.Yards {
 			if sat.Den.Host == x.ID {
@@ -135,6 +135,14 @@ func (h *clearingHouse) dismissPost(x *stead) {
 		}
 	}
 	delete(h.Yards, x.ID)
+	if x.Item == 5129 {
+		h.nextWatch = 0
+		if len(at) > 0 {
+			h.refreshDefense(at[0])
+		} else if d := h.Watches[x.Realm]; d != nil {
+			h.refreshDefense(d.At)
+		}
+	}
 	if y := h.Yards[x.Bridge]; y != nil && y.Bridge == x.ID {
 		a := y.clone()
 		a.Bridge = 0

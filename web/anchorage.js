@@ -93,9 +93,12 @@ function current(v, y) {
 export function verdict(v, y, a) {
   return current(v, y)?.checks?.find((x) => x.item === a.id)
 }
+function sovereigntyFee(r) {
+  return r.factor ? note('外盟锚定　当地倍率 ' + (r.factor/10).toFixed(1) + '×　战略 ' + (r.delay||0) + ' 级，工期已计入额外 ' + (r.delay||0) + ' 天。') : ''
+}
 export function permitLine(r) {
   if (!r) return ''
-  return `<div class="permit-strip">${pair('锚定工期', clock(r.seconds))}${pair('本地驳运费', r.haul ? credit(r.haul) : '无需驳运')}${r.site && r.site !== r.why ? note(esc(r.site), 'caution') : ''}${r.hull ? note('返泊限制　' + esc(r.hull), 'caution') : ''}</div>`
+  return `<div class="permit-strip">${sovereigntyFee(r)}${pair('锚定工期', clock(r.seconds))}${pair('本地驳运费', r.haul ? credit(r.haul) : '无需驳运')}${r.site && r.site !== r.why ? note(esc(r.site), 'caution') : ''}${r.hull ? note('返泊限制　' + esc(r.hull), 'caution') : ''}</div>`
 }
 function compartment(a) {
   return lunar(a)
@@ -124,6 +127,7 @@ function detail(s, v, b, y, row) {
   <div class="permit-issues" role="status">${blocked.length ? blocked.map((why, i) => `<div>${i + 1}　${esc(why)}</div>`).join('') : '核验通过，确认部署前将再次检查'}</div>
   ${r.rebuild ? note('本地改建　' + esc(r.refusal || '可办理，无需消耗库存。进入部署设置查看费用。'), r.refusal ? 'caution' : '') : ''}
   ${note(duties[a.role])}
+  ${sovereigntyFee(r)}
   ${pair('适用区域', area(a))}
   ${pair('选定位置', location + '　' + compartment(a))}
   ${pair('锚定工期', clock(r.seconds))}

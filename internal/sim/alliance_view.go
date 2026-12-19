@@ -24,6 +24,7 @@ type assemblyRecord struct {
 }
 
 type councilView struct {
+	Defense *defenseSheet `json:"defense,omitempty"`
 	*assemblyRecord
 	Applicant    *assemblyRecord  `json:"applicant,omitempty"`
 	StandingList int              `json:"standingList,omitempty"`
@@ -160,6 +161,11 @@ func (w *World) treatyView(p *pilot, g *charter, c Command, now int64) *councilV
 		v.Rows = append(v.Rows, r)
 	}
 	switch c.Slot {
+	case 9:
+		if a != nil {
+			v.Defense = w.hub.defenseReport(a, now)
+		}
+		return v
 	case 0:
 		for id, item := range s.Alliances {
 			if len(item.Members) > 0 {

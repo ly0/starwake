@@ -265,6 +265,9 @@ func (g *operationGrid) shoot(z *sector, p *pilot, e *Entity, n int) {
 	if !absorb(&e.Shield, &e.HP, n) {
 		return
 	}
+	if len(m.Damage) > 0 && m.Role != "core" && m.Role != "node" && m.Role != "anchor" && m.Role != "cargo" {
+		z.systemActivity(1, 0, 0)
+	}
 	v := g.record
 	switch m.Role {
 	case "wanted":

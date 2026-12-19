@@ -14,11 +14,12 @@ func (h *clearingHouse) holdsSystem(corp int64, realm int) bool {
 	return f != nil && f.Owner == corp
 }
 
-func (h *clearingHouse) anchorSeconds(x *stead) int64 {
+func (h *clearingHouse) anchorSeconds(x *stead, now int64) int64 {
 	v := x.model()
 	switch {
 	case x.fixed():
-		return 900 + 86400
+		extra, _ := h.foreignWatch(x, now)
+		return 900 + int64(1+extra)*sovDay
 	case x.starbase():
 		return int64(max(5, v.n("anchor")/1000))
 	case v.Role == "customs":
@@ -38,6 +39,9 @@ func (h *clearingHouse) anchorSeconds(x *stead) int64 {
 func (t *workTx) placePermanent(x *stead, moon int) string {
 	z, h, now := t.z, t.h, t.now
 	v := x.model()
+	if _, factor := h.foreignWatch(x, now); factor > 40 && v.n("size") == 2 {
+		return "本地防御倍率超过 4.0，仅主权联盟可新锚定中型建筑"
+	}
 	if shattered(x.Realm) {
 		return "破碎星系不允许锚定永久设施"
 	}
@@ -92,6 +96,8 @@ type siteSurvey struct {
 }
 
 type sitePermission struct {
+	Delay   int    `json:"delay,omitempty"`
+	Factor  int    `json:"factor,omitempty"`
 	Rebuild bool   `json:"rebuild,omitempty"`
 	Refusal string `json:"refusal,omitempty"`
 	Item    int    `json:"item"`
@@ -118,7 +124,8 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 			continue
 		}
 		x := &stead{Item: a.ID, Owner: p.ID, Corporation: corp, Realm: z.realm(), Planet: r.Planet}
-		row := sitePermission{Item: a.ID, Seconds: h.anchorSeconds(x), Skills: p.unmet(a.Need)}
+		row := sitePermission{Item: a.ID, Seconds: h.anchorSeconds(x, t.now), Skills: p.unmet(a.Need)}
+		row.Delay, row.Factor = h.foreignWatch(x, t.now)
 		order := workRequest{Action: "yardDeploy", Page: "stead", Mode: "corp", Planet: r.Planet, Slot: 12}
 		if x.lunarSeat() {
 			order.Moon = r.Moon

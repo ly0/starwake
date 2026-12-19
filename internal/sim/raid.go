@@ -189,6 +189,9 @@ func (z *sector) shareInvaderHit(r *encounter, p *pilot, e *Entity, damage int) 
 	if !absorb(&e.Shield, &e.HP, damage) {
 		return
 	}
+	if p != nil && e.Kind != "warden" {
+		z.systemActivity(1, 0, 0)
+	}
 	r.Remaining--
 	if e.Kind == "warden" {
 		r.Pulse = 0

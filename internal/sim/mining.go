@@ -258,19 +258,25 @@ func (z *sector) cutOre(p *pilot, e *Entity) {
 	if work.Lunar != 0 {
 		n = z.mineMoon(p, e, yield, room, false)
 		if n > 0 {
-			p.storeMined(work.Lunar, n)
+			if p.storeMined(work.Lunar, n) {
+				z.systemActivity(0, work.Lunar, n)
+			}
 		}
 	} else if work.Stone {
 		n = z.prismCut(e, yield, room, false)
 		if n > 0 {
-			p.storeMined(rainbowStone, n)
+			if p.storeMined(rainbowStone, n) {
+				z.systemActivity(0, rainbowStone, n)
+			}
 		}
 	} else {
 		n = z.extract(e, min(yield, room))
 		if n == 0 {
 			return
 		}
-		p.storeMined(e.Variant, n)
+		if p.storeMined(e.Variant, n) {
+			z.systemActivity(0, e.Variant, n)
+		}
 		z.operationMined(p, e, n)
 	}
 	p.Sensors.Extracting = true

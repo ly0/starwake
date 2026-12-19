@@ -6,6 +6,7 @@ import (
 )
 
 type territory struct {
+	Claimed   int64  `json:"claimed,omitempty"`
 	Sector    int    `json:"sector"`
 	Owner     int64  `json:"owner"`
 	Name      string `json:"name"`
@@ -52,6 +53,7 @@ func (z *sector) claimZone(p *pilot, c Command, now int64) {
 			h.removeSectorRoutes(f.Sector, now)
 			h.stopDrydocks(f.Sector, now)
 			z.removeRelay()
+			h.recheckDefense(now)
 			g.note(now, z.info.ID, p.ship.Name+" 放弃本地中继", 0)
 			w.bulletin(g)
 			z.announce("领地中继已拆除")
@@ -129,7 +131,9 @@ func (z *sector) runBorder() {
 			h.stopDrydocks(f.Sector, now)
 			owner.note(now, z.info.ID, "失去中继控制权", 0)
 		}
+		f.Claimed = now
 		f.Owner, f.Name = by.ID, by.Tag
+		h.recheckDefense(now)
 		f.Safe = now + 3600
 		by.Points += 400
 		by.note(now, z.info.ID, "占领 "+z.info.Name, 0)
@@ -169,6 +173,9 @@ func (w *World) atlas(now int64, viewer ...string) json.RawMessage {
 	w.hub.Lock()
 	defer w.hub.Unlock()
 	info := map[string]any{"type": "atlas", "time": now, "live": occupied, "ownership": w.hub.Network.Frontier, "phasings": w.hub.surveyLights(now)}
+	if rows := w.hub.publicWatches(now); len(rows) > 0 {
+		info["watches"] = rows
+	}
 	if len(viewer) == 1 {
 		if g := w.hub.Network.member(viewer[0]); g != nil && g.Alliance != 0 {
 			info["workforce"] = w.hub.workforceWindow(nil, g.Alliance, now)

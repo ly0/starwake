@@ -61,6 +61,7 @@ func (z *sector) assembly(p *pilot, c Command, now int64) {
 			Cycle: 1, Billed: 1, Due: billDate(now, 1)}
 		s.Alliances[a.ID] = a
 		g.Alliance = a.ID
+		h.recheckDefense(now)
 		g.note(now, z.info.ID, "创立联盟 · "+name, -formationCost)
 		a.note(now, g.Name+" 注册联盟并担任执行军团", formationCost)
 		h.nextAlliance = 0
@@ -124,6 +125,12 @@ func (z *sector) assembly(p *pilot, c Command, now int64) {
 	}
 	executive := g.ID == a.Executor
 	switch c.Mode {
+	case "capital", "rescind", "prime", "localPrime":
+		if !executive {
+			p.notice("只有执行军团的执行官能更改首都或防御时段")
+			return
+		}
+		p.notice(h.defenseOrder(a, c, now))
 	case "accept", "decline", "revoke":
 		offer, ok := a.Petitions[target]
 		candidate := s.Charters[target]

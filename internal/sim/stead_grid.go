@@ -151,7 +151,7 @@ func (z *sector) checkYards(frame uint64) {
 		}
 		if f.expired(now) {
 			z.removePost(id)
-			h.dismissPost(f)
+			h.dismissPost(f, now)
 			continue
 		}
 		x := h.yard(id, now)
@@ -418,7 +418,7 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		if x.heavyGrid() {
 			h.stopDrydocks(x.Realm, now)
 		}
-		h.dismissPost(x)
+		h.dismissPost(x, now)
 		z.removePost(x.ID)
 		z.announce(x.Title + " 已解体")
 		if p != nil {

@@ -117,6 +117,9 @@ func (h *clearingHouse) publishYard(x *stead) {
 	if h.Yards == nil {
 		h.Yards = map[int64]*stead{}
 	}
+	if prev := h.Yards[x.ID]; x.Item == 5129 && (prev == nil || x.Retirement != prev.Retirement || x.Corporation != prev.Corporation || x.Finish != prev.Finish) {
+		h.nextWatch = 0
+	}
 	x.Rev++
 	h.Yards[x.ID] = x
 }

@@ -149,7 +149,7 @@ func (s *society) validate(known map[string]string) error {
 		}
 	}
 	for i, f := range s.Frontier {
-		if !validSector(i) || f == nil || f.Sector != i || f.Owner != 0 && s.Charters[f.Owner] == nil || f.Contender != 0 && s.Charters[f.Contender] == nil ||
+		if !validSector(i) || f == nil || f.Claimed < 0 || f.Claimed >= 1<<44 || f.Sector != i || f.Owner != 0 && s.Charters[f.Owner] == nil || f.Contender != 0 && s.Charters[f.Contender] == nil ||
 			f.Control < 0 || f.Control > 100 || f.Owner == f.Contender && f.Owner != 0 {
 			return errors.New("invalid orbital charter")
 		}

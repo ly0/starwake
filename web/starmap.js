@@ -92,6 +92,7 @@ export const mapThemes = {
   footprints: '个人航迹',
   activity: '在线与领地',
   workforce: '联盟人力运输',
+  sovereignty: '主权防御窗口',
   trade: '空间站密度',
   mileage: '站门航程',
 }
@@ -107,7 +108,16 @@ const policy = {
   footprints: '青环 近期经过　蓝色 已到访',
   activity: '青色 在线舰长　橙色 领地',
   workforce: '金色 输出　紫色 中转　绿色 输入',
+  sovereignty: '橙色 窗口开放　蓝色 保护中　金环 首都',
   trade: '空间站　2 → 6 座',
+}
+function watchTint(row,now) {
+  return !row ? '#476175' : now >= row.clock.mid-Math.round(324000/row.clock.factor) && now < row.clock.mid+Math.round(324000/row.clock.factor) ? '#ff9661' : '#82d3ff'
+}
+export function watchSummary(q,full=false) {
+  const half=Math.round(324000/q.clock.factor)
+  const clock=t=>new Date(t*1000).toISOString().slice(full?5:11,full?19:16).replace('T',' ')
+  return (q.capital?'首都 · ':'')+(q.factor/10).toFixed(1)+'×　'+clock(q.clock.mid-half)+' – '+clock(q.clock.mid+half)+' UTC'
 }
 const laborTint = {export:'#ffd189',import:'#7de6bd',transit:'#c69aff',local:'#9acbe1'}
 export function laborSummary(hub) {
@@ -136,6 +146,8 @@ function pigment(a, meta, theme) {
       return customs.has(a.id) ? '#eda7ff' : a.links.length >= 4 ? '#72f9f4' : '#5986a6'
     case 'activity':
       return meta.online.get(a.id) ? frost : meta.owners[a.id] ? '#ff9466' : '#4f647a'
+    case 'sovereignty':
+      return watchTint(meta.watches.get(a.id),meta.snapshot?.time)
     case 'workforce':
       return laborTint[meta.crew.get(a.id)?.mode] || '#446076'
     case 'trade':
@@ -170,6 +182,8 @@ function magnitude(a, meta, theme) {
       return meta.visited.has(a.id) ? 2.45 : 0.62
     case 'activity':
       return meta.online.get(a.id) ? 2.6 : meta.owners[a.id] ? 2.1 : 0.7
+    case 'sovereignty':
+      return meta.watches.has(a.id) ? 1.7 + meta.watches.get(a.id).factor / 55 : 0.55
     case 'workforce':
       return meta.crew.has(a.id) ? 2.25 : 0.6
     case 'lanes':
@@ -255,6 +269,7 @@ export function mountStars(host, home, options) {
     online: new Map(),
     owners: {},
     crew: new Map(),
+    watches: new Map(),
     transfers: [],
     phasings: {},
     visited: new Set(),
@@ -436,9 +451,10 @@ export function mountStars(host, home, options) {
     if (scope === 'detail' && options.catalog) {
       const restore = !duration && options.atlas?.id === a.id ? options.atlas : null
       atlas.activate(a.id, restore?.way, 0, duration ? Math.max(880, duration) : 0, cam, restore)
-    } else if (scope === 'workforce' && meta.crew.size) {
-      const b = extents(Array.from(meta.crew.keys(), n => project(stars[n])))
-      const zoom = meta.crew.size === 1 ? groupZoom(w, h) : Math.min(48,Math.max(128,w-216)/b.w,Math.max(84,h-205)/b.h)
+    } else if ((scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
+      const markers=scope==='workforce'?meta.crew:meta.watches
+      const b = extents(Array.from(markers.keys(), n => project(stars[n])))
+      const zoom = markers.size === 1 ? groupZoom(w, h) : Math.min(48,Math.max(128,w-216)/b.w,Math.max(84,h-205)/b.h)
       cam.fly(b.x,b.y,zoom,duration)
     } else if (scope === 'trail') {
       // The whole galaxy can collapse two nearby systems into one dot.
@@ -913,6 +929,7 @@ export function mountStars(host, home, options) {
         p = locations[id],
         [x, y] = p
       const labor = theme === 'workforce' && meta.crew.get(id)
+      const watch = theme === 'sovereignty' && meta.watches.get(id)
       const flown = theme === 'footprints' && meta.recent.has(id)
       const checking = !!pin && (id === pin.a || id === pin.b)
       const selectedLeg = ranging && checking ? pin.ends[id === pin.a ? 0 : 1].selected : null
@@ -922,7 +939,7 @@ export function mountStars(host, home, options) {
         large = root || hl || key || id === reference,
         hub = hubs.has(id)
       const backup = otherStars.has(id) && !key
-      const foreground = labor || large || backup || direct.has(id) || inField(src)
+      const foreground = labor || watch || large || backup || direct.has(id) || inField(src)
       const col = blocked.has(id)
         ? '#ffa7a7'
         : selectedLeg
@@ -935,7 +952,7 @@ export function mountStars(host, home, options) {
       const boost = magnitude(src, meta, theme)
       let r = size * boost * (hub ? 1.47 : 1)
       if (large) r = Math.max(r, universe ? 2.1 : regional ? 3.25 : 5)
-      const unusual = !!labor || (eclipseView && boost > 2)
+      const unusual = !!labor || !!watch || (eclipseView && boost > 2)
       const trunk = customs.has(id) && !eclipseView
       if (universe && trunk) r *= 1.49
       if (
@@ -986,6 +1003,15 @@ export function mountStars(host, home, options) {
         line(c, x - 5, y - 5, x + 5, y + 5, '#ff6767', 2)
         line(c, x - 5, y + 5, x + 5, y - 5, '#ff6767', 2)
       }
+      if(watch){
+        c.save()
+        c.strokeStyle=watch.capital?'#ffe09a':watchTint(watch,meta.snapshot?.time)
+        c.lineWidth=watch.capital?2.2:1.4
+        c.beginPath()
+        c.arc(x,y,r+5,-Math.PI/2,-Math.PI/2+Math.PI*2*watch.factor/60)
+        c.stroke()
+        c.restore()
+      }
       if(labor){
         c.save()
         c.strokeStyle=labor.available?laborTint[labor.mode]:'#e68a76'
@@ -1026,7 +1052,7 @@ export function mountStars(host, home, options) {
         hl ||
         root ||
         flown ||
-        labor ||
+        (labor || watch) ||
         rare ||
         (close && foreground) ||
         (!universe && hub) ||
@@ -1052,7 +1078,7 @@ export function mountStars(host, home, options) {
                       ? ink
                       : '#7992a8',
           name: src.name,
-          sub: labor ? laborSummary(labor) : selectedLeg
+          sub: watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
             ? '站门 ' + rangeDistance(selectedLeg.au)
             : ranging && meta.range.tone[id] && (detail || rare || large)
               ? rangeDistance(meta.range.sites[id].au)
@@ -1063,7 +1089,7 @@ export function mountStars(host, home, options) {
           size: large ? 13.5 : close ? 12.5 : 12,
           gap: r + (large ? 11 : 7),
           priority:
-            labor ? 107 : rare && !checking
+            watch || labor ? 107 : rare && !checking
               ? 93
               : checking
                 ? 109
@@ -1254,7 +1280,9 @@ export function mountStars(host, home, options) {
             sub,
             px,
             v + 9,
-            theme === 'workforce' && kind === 'system' && meta.crew.has(id)
+            theme==='sovereignty' && kind==='system' && meta.watches.has(id)
+            ? watchTint(meta.watches.get(id),meta.snapshot?.time)
+            : theme === 'workforce' && kind === 'system' && meta.crew.has(id)
               ? laborTint[meta.crew.get(id).mode]
               : ranging && sub.startsWith('站门 ')
               ? ink
@@ -1353,6 +1381,7 @@ export function mountStars(host, home, options) {
                     .map((e) => `<small>${e.label} · ${e.site}</small>`)
                     .join('')
                 : ''
+    const watch = theme==='sovereignty' && p.kind==='system' && meta.watches.get(p.id)
     const labor = theme==='workforce' && p.kind==='system' && meta.crew.get(p.id)
     const lode=p.kind==='system'&&meta.phasings[p.id]
     const html = `<b>${subject}</b> ${p.kind === 'system' ? '<em style="color:' + gradeTint(s.security) + '">' + s.security.toFixed(1) + '</em>' : ''}<small>${details}</small>${summary}${lode?`<small style="color:#ffc188">虹析裂隙　·　前沿 ${lode.stage}/4　·　公开</small>`:""}`
@@ -1360,7 +1389,7 @@ export function mountStars(host, home, options) {
       tip,
       x,
       y,
-      html + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
+      html + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
     )
   }
   function leave() {
@@ -1433,6 +1462,7 @@ export function mountStars(host, home, options) {
       if (atlas.locked()) return atlas.resize(cam)
       if (mode === 'range') focus('range', target, 0, cam)
       if (mode === 'trail') focus('trail', home, 0, cam)
+      if (mode === 'sovereignty' && meta.watches.size) focus('sovereignty',home,0,cam)
       if (mode === 'workforce' && meta.crew.size) focus('workforce',home,0,cam)
       if (mode === 'region' || mode === 'group') focus(mode, target, 0, cam)
       if (mode === 'corridor' && pin) focus('corridor', pin.a, 0, cam)
@@ -1486,6 +1516,7 @@ export function mountStars(host, home, options) {
       meta.range = range
       leave()
       theme = v
+      if(theme==='sovereignty'&&meta.watches.size) focus('sovereignty',home)
       if(theme==='workforce'&&meta.crew.size) focus('workforce',home)
       lens.redraw()
     },
@@ -1513,6 +1544,9 @@ export function mountStars(host, home, options) {
       meta.files = charts
       meta.online = new Map((traffic?.live || []).map((r) => [r.id, r.total]))
       meta.owners = traffic?.ownership || {}
+      const fitDefense = !meta.watches.size && theme==='sovereignty'
+      meta.watches = new Map((traffic?.watches||[]).map(d=>[d.realm,d]))
+      if(fitDefense && meta.watches.size) focus('sovereignty',home)
       const fitCrew = !meta.crew.size && theme==='workforce'
       meta.crew = new Map((traffic?.workforce?.nodes||[]).map(hub=>[hub.realm,hub]))
       meta.transfers = traffic?.workforce?.lines || []
