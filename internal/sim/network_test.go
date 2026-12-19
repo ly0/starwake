@@ -14,6 +14,7 @@ func found(t testing.TB, w *World, p *pilot, tag string) *charter {
 	z := &w.sectors[p.sector]
 	z.dock(p)
 	p.Credits = 200000
+	qualifyFounder(p, w.now())
 	w.Command(p.ID, Command{Op: "guild", Mode: "create", Target: tag, Note: "群星" + tag})
 	g := w.hub.Network.member(p.ID)
 	if g == nil {

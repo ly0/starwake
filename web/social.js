@@ -369,7 +369,7 @@ export function render(s, v) {
 export function submit(form, ctx) {
   const { s, v, update, commit, toast, send } = ctx
   if (form === 'fleet') return send('fleet', { text: $('#fleetName').value.trim() })
-  if (form === 'lookup') return update({ query: $('#searchPeople').value.trim() })
+  if (form === 'lookup') return update({ query: $('#searchPeople').value.trim(), rollPage: 0 })
   if (form === 'write') {
     const note = $('#mailCopy').value.trim()
     if (!v.target || !note) return toast('请确认收件人与正文')

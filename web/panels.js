@@ -388,7 +388,11 @@ export function panels(s, api) {
             ? { note: 'regional' }
             : {}),
       })
-    if (socialPages.includes(v.page)) s.request('social', { note: s.search || '' })
+    if (socialPages.includes(v.page)) {
+      const origin = v.page === 'guild' ? ({ roles: 1, browse: 2 }[v.tab] || 0) : 0
+      s.socialParams = origin ? {origin,value:v.rollPage||0,slot:v.rolerank||0,item:v.presence||0} : {}
+      s.request('social', { ...s.socialParams, note: s.search || '' })
+    }
     if (v.page === 'inspect' && v.target) s.request('inspect', { target: v.target })
     if (v.page === 'map' && ['atlas', 'nearby', 'planner'].includes(v.tab)) s.request('atlas')
     if (v.tab === 'regatta') s.request('regatta')

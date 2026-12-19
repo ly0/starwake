@@ -24,6 +24,7 @@ func TestWardOffice(t *testing.T) {
 	if !strings.Contains(x.Message, shelterSites[2].Name) || p.homePort() != office || p.Institute.Reassign != 0 {
 		t.Fatal(x.Message)
 	}
+	qualifyFounder(p, w.now())
 	w.Command(p.ID, Command{Op: "guild", Mode: "create", Note: "守望社", Target: "VW"})
 	if g := w.hub.Network.member(p.ID); g == nil || g.officePort() != office {
 		t.Fatal("founding berth", g)

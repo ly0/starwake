@@ -1,4 +1,5 @@
 import { harborLabel } from './berthspec.js'
+import { enroll, staffing, rosterTools, pages } from './establishment.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
 import { citadel, sizeName } from './citadel.js'
 import { $, loc, price, clock, day, bar, timer, at, skillLabel, cargo } from './ui.js'
@@ -29,7 +30,6 @@ const projects = [
   ['领地中继', 'relay', '争夺占优时每次控制进度 +1'],
 ]
 const rank = (s) => s.social.guild?.members[s.id] || 0
-const members = (g) => Object.keys(g.members)
 const admin = (s) => rank(s) >= 2
 const pack = (s, mode, other = {}) => ({ op: 'guild', mode, ref: s.social.guild?.id || 0, ...other })
 const course = (id) => go('map', at(id) + icon('right', 13), { item: id }, 'text')
@@ -54,14 +54,15 @@ export function crest(tag) {
 }
 function start(s) {
   const pending = s.social.book?.applied
-  const can = funding(s, 12000)
+  const can = !s.social.roll?.levels[0] ? '需组织管理 I' : funding(s, 12000)
   return `<div class="charter-new"><div class="guild-hero">${crest('星潮')}<div><h3>在星海中建立据点</h3><p>军团网络　/　星际合作与共同投资</p></div></div>
   ${inset(
     section('加入军团', tab('browse', '查找军团 ' + icon('right', 15), 'primary')) +
       (pending
         ? notice('加入申请待处理。' + cmd('撤回申请', { op: 'guild', mode: 'retract' }, 'small'))
-        : `<p>查找招募中的军团，或以当前星港为总部创建新军团。军团可容纳 80 名飞行员，拥有独立频道、项目、金库与领地。</p>`) +
+        : `<p>可以申请加入军团，也可以将当前星港登记为总部。军团拥有独立频道、项目、金库与领地。</p>`) +
       section('登记新军团', price(12000)) +
+      enroll(s.social.roll) +
       `<form data-form="create" class="line guild-form">
     <label>军团名称<input id="guildName" required maxlength="18" placeholder="1–18 个字符" autocomplete="off"></label>
     <label>军团标识<input id="guildTag" required maxlength="5" placeholder="1–5 个文字或数字" autocomplete="off"></label>
@@ -129,15 +130,15 @@ function properties(s) {
 function home(s) {
   const g = s.social.guild
   if (!g) return start(s)
-  const team = members(g),
+  const team = s.social.roll,
     here = s.scene.sector.id
-  const online = team.filter((id) => s.social.lookup[id]?.active).length
+  const online = team.online
   const sites = s.social.sites?.filter((z) => z.owner === g.id) || []
   const premises = s.social.premises || []
   const landing = premises.filter((x) => (x.size || x.xl) && x.allowed)
     .sort((a, b) => Number(b.realm === here) - Number(a.realm === here) || (b.size || 4) - (a.size || 4))[0]
   const info = `<div class="guild-ledger">
-    ${section('组织档案')}${KV('已登记成员', team.length + ' / 80')}${KV('当前在线', online + ' 人')}${KV('军团积分', num(g.points))}
+    ${section('组织档案')}${KV('已登记成员', tab('roles',num(team.total) + ' / ' + num(team.limit),'text small'))}${KV('当前在线', online + ' 人')}${KV('军团积分', num(g.points))}
     ${KV('总部', course(g.home))}${KV('集结点', course(g.rally))}${KV('中继控制', sites.length + ' 座')}
     ${admin(s) ? actions(cmd('在此星系集结', pack(s, 'rally', { value: here }), 'small', here === g.rally ? '当前集结点' : '')) : ''}
     ${section('军团建筑', tab('premises', premises.length + ' 座 ' + icon('right', 13), 'text small'))}
@@ -196,9 +197,9 @@ function browse(s, v) {
                 '申请加入',
                 { op: 'guild', mode: 'apply', ref: g.id },
                 'primary small',
-                g.members >= 80 ? '编制已满' : '',
+                g.members >= g.seats ? '编制已满' : '',
               )
-      return `<div class="charter-listing">${row(crest(g.tag), '[' + esc(g.tag) + '] ' + esc(g.name), esc(g.about) || '总部 · ' + loc(g.home))}<div>${g.members} / 80<small>成员</small></div>
+      return `<div class="charter-listing">${row(crest(g.tag), '[' + esc(g.tag) + '] ' + esc(g.name), esc(g.about) || '总部 · ' + loc(g.home))}<div>${num(g.members)} / ${num(g.seats)}<small>成员</small></div>
     <div>${num(g.points)}<small>积分</small></div><div>${g.owns}<small>中继</small></div>${act}</div>`
     })
     .join('')
@@ -206,6 +207,7 @@ function browse(s, v) {
     section('军团名录', button('reload', icon('reset', 14) + ' 刷新', {}, 'text')) +
       `<form class="line" data-form="lookup"><input id="searchPeople" maxlength="30" value="${esc(v.query || '')}" placeholder="按军团名称或标识查找" aria-label="查找军团"><button class="btn primary">搜索</button></form>` +
       (applied ? notice('当前已有加入申请。申请其他军团将自动撤回此前的申请。', 'warning') : '') +
+      pages(net.count, net.offset) +
       (options ||
         empty(
           '没有匹配的军团',
@@ -215,7 +217,7 @@ function browse(s, v) {
         )),
   )
 }
-function manage(s) {
+function manage(s, v) {
   const { guild: g, lookup: who } = s.social
   if (!g) return start(s)
   const power = rank(s)
@@ -225,8 +227,8 @@ function manage(s) {
    ${cmd('拒绝', pack(s, 'decline', { target: id }), 'small')}${cmd('通过', pack(s, 'approve', { target: id }), 'primary small')}</div>`,
     )
     .join('')
-  const list = members(g)
-    .sort((a, b) => g.members[b] - g.members[a] || a.localeCompare(b))
+  const roll = s.social.roll
+  const list = roll.rows
     .map((id) => {
       const u = who[id],
         role = g.members[id],
@@ -248,14 +250,14 @@ function manage(s) {
     })
     .join('')
   return inset(
-    (admin(s)
+    staffing(roll, power===3) + (admin(s)
       ? section('公告') +
         `<form class="line" data-form="about"><input aria-label="军团公告" maxlength="120" placeholder="发布团内公告" id="charterText" value="${esc(g.about)}"><button class="btn primary">发布公告</button></form>` +
         section('入团申请', (g.applications?.length || 0) + ' / 30') +
         (applications || '<p>暂无待处理申请</p>')
       : '') +
-      section('成员名册', members(g).length + ' / 80') +
-      list +
+      rosterTools(v,roll) +
+      (list || '<p>没有符合筛选条件的成员。</p>') +
       actions(button('leaveGuild', power === 3 ? '解散军团' : '退出军团', {}, 'red')),
   )
 }
@@ -317,7 +319,9 @@ export function corporation(s, v) {
   return { home, premises: properties, browse, frontier: zone, roles: manage }[v.tab](s, v)
 }
 
-export function guildAction(op, d, { s, confirm, commit, toast }) {
+export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
+  if (op==='rollPage') return update({query:v.query||'',rollPage:+d.index})
+  if (op==='allRanks') return update({query:'',rolerank:0,presence:0,rollPage:0})
   const g = s.social.guild
   if (!g) return
   const risky = (title, txt, mode, fields = {}, submit) => {
@@ -327,9 +331,10 @@ export function guildAction(op, d, { s, confirm, commit, toast }) {
         : pack(s, mode, fields)
     confirm(title, txt, () => commit(packet), submit)
   }
+  if (op==='expandRanks') return risky('登记军团编制','名额从 '+num(+d.limit)+' 扩充至 '+num(+d.target)+'，不会扣除金库资金。','establishment',{price:+d.limit,value:+d.target},'登记')
   const name = s.social.lookup[d.id]?.name
   if (op === 'leaveGuild') {
-    if (rank(s) === 3 && (members(g).length > 1 || g.bank > 0))
+    if (rank(s) === 3 && (s.social.roll.total > 1 || g.bank > 0))
       return toast('请移交团长，或先清空金库和其他成员。')
     if (rank(s) === 3 && s.social.premises?.length) return toast('请先回收军团名下的建筑。')
     risky(rank(s) === 3 ? '解散军团' : '退出军团', '你将离开「' + g.name + '」。', 'leave')
@@ -369,7 +374,11 @@ export function guildAction(op, d, { s, confirm, commit, toast }) {
     })
   }
 }
-export function guildSubmit(form, { s, commit, confirm }) {
+export function guildSubmit(form, { s, commit, confirm, update }) {
+  if (form==='roll') {
+    const data = new FormData($('#content form[data-form=roll]'))
+    return update({query:data.get('call').trim(),rolerank:+data.get('rank'),presence:+data.get('presence'),rollPage:0})
+  }
   if (form === 'create') {
     const note = $('#guildName').value.trim(),
       target = $('#guildTag').value.trim()

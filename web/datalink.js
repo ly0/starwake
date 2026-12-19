@@ -68,7 +68,7 @@ export function datalink(s, send, redraw) {
     if ((s.self.manifest || 0) !== (s.freight?.active?.id || 0) && idle('freight', 1300))
       request('freight', { value: herePort(s) })
     if (idle('social', 750) && (s.self.comms || 0) !== (s.social?.rev || 0))
-      request('social', { note: s.search || '' })
+      request('social', { ...s.socialParams, note: s.search || '' })
   }
   function connect(on) {
     connected = on

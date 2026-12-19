@@ -1,17 +1,34 @@
 import { game } from './harness.mjs'
+import { charter } from './chartpilot.mjs'
 import { strict as assert } from 'node:assert'
 
 await game(
   async (pilot) => {
-    const [a, b] = await Promise.all([pilot(), pilot()])
+    const [a, b] = await Promise.all([charter((w, h) => pilot(w, h)), pilot()])
     const yes = (u) => u.click('#checkAction [data-do=yes]')
     await Promise.all([a.dock(), b.dock()])
     await a.open('guild')
+    assert(await a.p.locator('[data-form=create] button').isDisabled())
+    await a.snapshot('eligibility')
+    await a.click('.cert-intro button')
+    await a.wait(() => messages.workshop?.item === 6906)
+    const order = await a.trade('dealer')
+    assert.equal(order.stock[6906], 1)
+    assert((await a.trade('inject')).pages.academic.file.injected[80])
+    const learned = await a.trade('award')
+    assert.equal(learned.ranks[80], 1)
+    await a.close()
+    await a.open('guild')
+    await a.wait(() => messages.social?.roll?.available === 20)
     await a.p.fill('#guildName', '穹顶远征队')
     await a.p.fill('#guildTag', 'ZEN')
     await a.click('[data-form=create] button')
     await yes(a)
-    await a.wait(() => messages.social?.guild?.tag === 'ZEN' && messages.self.credits === 16500)
+    await a.wait(
+      (n) => messages.social?.guild?.tag === 'ZEN' && messages.self.credits === n,
+      order.balance - 12000,
+    )
+    assert.equal(await a.read(() => messages.social.roll.limit), 20)
     await a.p.fill('#fundQty', '5000')
     await a.action('donate')
     await yes(a)
@@ -28,6 +45,13 @@ await game(
     await a.p.getByRole('button', { name: '通过', exact: true }).click()
     await b.wait(() => messages.social.guild?.tag === 'ZEN')
     await a.wait(() => Object.keys(messages.social.guild.members).length === 2)
+    await a.snapshot('staffing')
+    await a.p.selectOption('.member-search select[name=rank]', '1')
+    await a.click('.member-search button[type=submit],.member-search .primary')
+    await a.wait(() => messages.social.roll.matched === 1)
+    assert.equal(await a.p.locator('.recruit[data-key]').count(), 1)
+    await a.action('allRanks')
+    await a.wait(() => messages.social.roll.matched === 2)
     await b.tab('home')
     assert.equal(await b.p.locator('#content stars').count(), 0)
     assert.match(await b.p.locator('.guild-hero').innerText(), /<stars>/)

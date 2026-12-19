@@ -13,7 +13,7 @@ import (
 const (
 	inboxLimit       = 64
 	contactLimit     = 64
-	memberLimit      = 80
+	legacySeats      = 80
 	applicationLimit = 30
 )
 
@@ -116,7 +116,7 @@ func (s *society) validate(known map[string]string) error {
 	}
 	for key, g := range s.Charters {
 		if g == nil || g.ID != key || g.ID <= 0 || !validSector(g.Home) || g.Office < 0 || !validPort(g.officePort()) || g.officePort()%SectorCount != g.Home || !validSector(g.Rally) || !validTag(g.Tag) || clean(g.Name, 18) == "" ||
-			g.Bank < 0 || g.Bank > maxBalance || len(g.Members) > memberLimit || len(g.Applications) > applicationLimit || len(g.Records) > 40 {
+			g.Bank < 0 || g.Bank > maxBalance || !g.validEstablishment() || len(g.Applications) > applicationLimit || len(g.Records) > 40 {
 			return errors.New("invalid guild charter")
 		}
 		directors := 0
@@ -427,6 +427,7 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 		Points  int    `json:"points"`
 		Home    int    `json:"home"`
 		Owns    int    `json:"owns"`
+		Seats   int    `json:"seats"`
 	}
 	var list []listing
 	owns := make(map[int64]int)
@@ -443,7 +444,7 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 		if search != "" && !strings.Contains(strings.ToLower(fmt.Sprint(u.Name, " ", u.Tag)), search) && b.Applied != u.ID {
 			continue
 		}
-		list = append(list, listing{u.ID, u.Name, u.Tag, u.About, len(u.Members), u.Points, u.Home, owns[u.ID]})
+		list = append(list, listing{u.ID, u.Name, u.Tag, u.About, len(u.Members), u.Points, u.Home, owns[u.ID], u.capacity()})
 	}
 	slices.SortFunc(list, func(a, b listing) int {
 		if a.Points == b.Points {
@@ -452,16 +453,11 @@ func (z *sector) networkDetails(p *pilot, c Command, now int64) json.RawMessage 
 		return cmp.Compare(b.Points, a.Points)
 	})
 	slices.SortFunc(sites, func(a, b territory) int { return cmp.Compare(b.Until, a.Until) })
-	if g != nil {
-		for id := range g.Members {
-			include(id)
-		}
-		for _, id := range g.Applications {
-			include(id)
-		}
-	}
+	roll, visible := w.guildRoll(p, g, c, include)
+	start, end := spanOf(len(list), c.Value, c.Origin == directorySearch)
 	data, _ := json.Marshal(map[string]any{
-		"type": "social", "rev": p.updates.Load(), "time": now, "guild": g, "book": b, "lookup": lookup, "directory": list[:min(48, len(list))],
+		"type": "social", "rev": p.updates.Load(), "time": now, "guild": visible, "book": b, "lookup": lookup, "directory": list[start:end],
+		"roll": roll, "count": len(list), "offset": start, "origin": c.Origin,
 		"people": people, "sites": sites[:min(64, len(sites))], "query": c.Note,
 		"premises": h.corporateAssets(g, p.ID, now),
 	})

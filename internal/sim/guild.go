@@ -7,20 +7,21 @@ import (
 )
 
 type charter struct {
-	Office       int            `json:"office,omitempty"`
-	ID           int64          `json:"id"`
-	Founded      int64          `json:"founded"`
-	Name         string         `json:"name"`
-	Tag          string         `json:"tag"`
-	About        string         `json:"about"`
-	Home         int            `json:"home"`
-	Rally        int            `json:"rally"`
-	Bank         int            `json:"bank"`
-	Points       int            `json:"points"`
-	Members      map[string]int `json:"members"`
-	Applications []string       `json:"applications,omitempty"`
-	Projects     [3]int         `json:"projects"`
-	Records      []entry        `json:"records,omitempty"`
+	Establishment [4]int         `json:"establishment,omitzero"`
+	Office        int            `json:"office,omitempty"`
+	ID            int64          `json:"id"`
+	Founded       int64          `json:"founded"`
+	Name          string         `json:"name"`
+	Tag           string         `json:"tag"`
+	About         string         `json:"about"`
+	Home          int            `json:"home"`
+	Rally         int            `json:"rally"`
+	Bank          int            `json:"bank"`
+	Points        int            `json:"points"`
+	Members       map[string]int `json:"members"`
+	Applications  []string       `json:"applications,omitempty"`
+	Projects      [3]int         `json:"projects"`
+	Records       []entry        `json:"records,omitempty"`
 }
 
 func (g *charter) note(now int64, id int, title string, amount int) {
@@ -88,10 +89,16 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 				return
 			}
 		}
+		qualifications := p.management()
+		if qualifications[0] < 1 {
+			p.notice("注册需先完成组织管理 I，可在专业技能中购买并注入教材")
+			return
+		}
 		p.Credits -= 12000
 		p.write(now, "军团注册 · "+name, -12000)
 		w.revoke(p.ID)
 		g = &charter{ID: h.next(), Name: name, Tag: tag, Office: z.berth() + 1, Home: id, Rally: id, Founded: now, Members: make(map[string]int)}
+		g.Establishment = qualifications
 		s.Charters[g.ID] = g
 		w.affiliate(g, p.ID, 3)
 		g.note(now, id, p.ship.Name+" 创立军团", 0)
@@ -99,7 +106,7 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 		return
 	case "apply":
 		other := s.Charters[c.Ref]
-		if g != nil || other == nil || len(other.Members) >= memberLimit || len(other.Applications) >= applicationLimit {
+		if g != nil || other == nil || len(other.Members) >= other.capacity() || len(other.Applications) >= applicationLimit {
 			p.notice("军团不存在、名额已满或你已有军团")
 			return
 		}
@@ -125,12 +132,30 @@ func (z *sector) corporate(p *pilot, c Command, now int64) {
 	rankOf := g.Members[target]
 	name := p.ship.Name
 	switch c.Mode {
+	case "establishment":
+		plan := p.management()
+		if rank != 3 || plan[0] == 0 {
+			p.notice("仅已完成组织管理 I 的团长可以更新军团编制")
+			return
+		}
+		limit := seats(plan)
+		if c.Value != limit || c.Price != g.capacity() {
+			p.notice("登记编制或团长技能已有变动，请重新确认")
+			return
+		}
+		if limit <= g.capacity() {
+			p.notice("现有登记编制较高或相同，保留原有名额")
+			return
+		}
+		g.Establishment = plan
+		g.note(now, id, fmt.Sprintf("%s 更新编制至 %d 人", name, limit), 0)
+		p.notice(fmt.Sprintf("军团编制已扩充至 %d 人", limit))
 	case "approve", "decline":
 		if !admin || !slices.Contains(g.Applications, target) || s.Rosters[target] != 0 {
 			p.notice("无审批权限或申请已失效")
 			return
 		}
-		if c.Mode == "approve" && len(g.Members) >= memberLimit {
+		if c.Mode == "approve" && len(g.Members) >= g.capacity() {
 			p.notice("编制已满")
 			return
 		}

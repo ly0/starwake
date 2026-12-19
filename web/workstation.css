@@ -2328,3 +2328,53 @@
   #content .premise > :nth-child(4) { grid-column: auto; }
   #content .premise > .btn { grid-column: 1 / -1; }
 }
+
+/* Corporation registration and the staffing certificate */
+.cert, .cert-intro, .cert-pager, .member-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.cert-intro, .member-search { margin: 8px 0 14px }
+.cert-intro span, .cert small, .cert-pager small {font-size: 12px; color: #a0b6c4}
+.cert {
+  align-items: stretch;
+  background: linear-gradient(112deg, #21445677, #14253635 47%, #162b3880);
+  border: 1px solid #6891a742;
+  margin: 0 0 12px;
+  padding: 12px;
+}
+.cert-strength, .cert-apply { display:flex; flex-direction:column; justify-content:center; gap:6px; flex:1 0 136px; padding: 3px 6px }
+.cert-strength > div { color:#ebfbff; font-size: 25px; font-weight: 500 }
+.cert-strength span { color:#b1c6d4; font-size:15px }
+.cert-ruler {background:#05101bb0;height:5px;margin:4px 0 6px}
+.cert-ruler i {display:block; min-width:2px;height:5px;background:#89d9f3}
+.cert-grades {flex: 2 1 286px}
+.cert-grades > div {display:grid; grid-template-columns: minmax(86px,1fr) 22px 56px 74px; align-items: center; gap: 6px; border-bottom:1px solid #83afc630; height:30px}
+.cert-grades > div:last-child {border:0}
+.cert-grades strong {font-size:13px; font-weight:500; color:#cadfea}
+.cert-grades small {text-align:right}
+.cert-grades .btn {justify-self:start}
+.cert-level {display:flex;gap:2px}
+.cert-level i {flex:1;height:6px;background:#608da24d}
+.cert-level .learned {background:#afdeec}
+.cert-apply {align-items:flex-start;flex:0 0 145px;padding-left:14px;border-left:1px solid #7ea9bf40}
+.cert-apply b {font-size: 17px; line-height:1.1; font-weight:500; color:#f6dca1}
+.cert-pager {margin: 12px 0; gap:4px; justify-content:flex-end}
+.cert-pager small {margin-right:auto}
+.cert-pager span {font-size:12px; padding:0 6px}
+#content .member-search input {flex: 2 1 174px;min-width: 100px}
+#content .member-search select {flex: 1 0 96px;max-width:145px}
+.charter-listing > div:not(.lineitem) { white-space:nowrap; font-variant-numeric:tabular-nums }
+@media(max-width:680px) {
+  .cert { padding: 8px; gap:6px }
+  .cert-grades {order:3;flex-basis:100%}
+  .cert-grades > div { gap:4px;grid-template-columns:minmax(89px,1fr) 16px minmax(32px,54px) 69px }
+  .cert-strength, .cert-apply {flex:1 0 108px}
+  .cert-apply {padding-left: 7px}
+  .cert-strength > div {font-size: 20px}
+  .cert-grades small {font-size:11px}
+  .member-search {gap:5px}
+}

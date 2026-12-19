@@ -645,6 +645,20 @@ import auxiliaries
 auxiliaries.install(offer,courses,folio,systems)
 import pressrange
 pressrange.install(offer,courses,folio,systems)
+# Append so older education records retain the same course and manual IDs.
+for level,(label,factor,price,seats,prior) in enumerate([
+    ('多部制管理',3,400_000,100,80),
+    ('跨域统筹',5,10_000_000,400,276),
+    ('星域治理',8,500_000_000,2000,277),
+]):
+    index=len(courses)
+    assert index==276+level
+    req=[[prior,5]]
+    manual=offer('教材 · '+label,'piloting','manual',price,10,need=req,
+                 stats={'course':index,'seats':seats,**({'federation':5} if index==277 else {})})
+    assert manual==8108+level
+    folio[-1]['art']=6839
+    courses.append(dict(name=label,factor=factor,primary=2,secondary=0,need=req,item=manual))
 edition = dict(version=143,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'

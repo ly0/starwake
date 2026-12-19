@@ -36,6 +36,21 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if os.Getenv("SW_TEST_STAGE") == "officers" {
+		*clock = time.Now().Unix() - 60
+		a := slotPilot(t, w, ids[0], 0, 0)
+		b := slotPilot(t, w, ids[1], 0, 0)
+		g := found(t, w, a, "TIDE")
+		w.affiliate(g, b.ID, 2)
+		g.Establishment = [4]int{}
+		for _, k := range managerCourses {
+			a.Institute.Injected[k] = true
+			a.Institute.Points[k] = courseThreshold(k, 5)
+		}
+		b.Credits = 1_000_000_000
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "plant"); ok {
 		code, converted := strings.CutSuffix(stage, "-built")
 		item, err := strconv.Atoi(code)

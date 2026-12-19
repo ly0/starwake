@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>卫星旁的控制塔</h2><p>查看 42 款轨月控制塔的实机外观，把同系列的三型放在一起比较尺寸和消耗。</p></div>${linkArrow(guide('watchtower-208'),'对照控制塔')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>军团如何扩编</h2><p>从组织管理 I 开始，查阅四门课程的编制、先修条件与团长登记步骤。</p></div>${linkArrow(guide('officers-209'),'查看管理手册')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
