@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从轮廓认出星港</h2><p>从钛湾的两座精炼站出发，同尺比较环形炉区和双塔。</p></div>${linkArrow(guide('stations-175'),'看 25 种站型')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>这发打中了哪里？</h2><p>看舰首护盾挡下来火，再核对主炮给供电枢纽造成的 133 点伤害。</p></div>${linkArrow(guide('deflection-176'),'看实战图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

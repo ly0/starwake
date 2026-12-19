@@ -17,6 +17,7 @@ import { arrivalCard } from './arrivalcard.js'
 import { contactLabels } from './contactlabels.js'
 import { rocketTrace } from './rockettrack.js'
 import { flightPhase, pigments } from './plasma.js'
+import { effects as firingLabels } from './salvos.js'
 import { arrivalTime, contactStyle, paintContactIcon, writeReading } from './ui.js'
 import { lightSection } from './lighttape.js'
 import { keelOnGrid } from './keelglow.js'
@@ -1222,12 +1223,13 @@ export function startScene(s, select, move, tacticalSpace) {
         const from = targets.get(fx.source),
           to = targets.get(fx.victim)
         const col = fx.effect === 'link' ? '#7dffce' : fx.effect === 'supply' ? '#ffde68' : inc ? '#ff7861' : pigments[fx.effect] ? '#'+pigments[fx.effect].toString(16).padStart(6,'0') : '#ffc881'
-        if (s.tactical && fx.effect!=='tide' && age < 0.35 && from && to) beam(from, to, col, 0.84 - age * 1.95)
-        if (!to || to.back || (!mine && !inc) || s.minimal || !fx.amount ||
+        const denied = fx.effect==='miss'||fx.effect==='immune'||fx.effect==='limit'
+        if (s.tactical && fx.effect!=='tide' && fx.effect!=='miss' && age < 0.35 && from && to) beam(from, to, col, 0.84 - age * 1.95)
+        if (!to || to.back || fx.detached || (!mine && !inc) || s.minimal || (!fx.amount && !denied) ||
             (inc && fx.effect !== 'link' && s.incoming?.shown(fx.source)) ||
             (pigments[fx.effect]==null && !(fx.effect==='nova' && fx.parts)))
           continue
-        const delay=fx.bloom??(fx.effect==='tide'||fx.effect==='link'?0:.17)
+        const delay=fx.bloom??0
         if(age<delay)continue
         const last=recent.get(fx.victim)
         const y=Math.min(to.y-44-(quietKeels.matches?0:(age-delay)*45),last ? last.y-27 : Infinity)
@@ -1235,12 +1237,12 @@ export function startScene(s, select, move, tacticalSpace) {
         recent.set(fx.victim,{y,count:(last?.count||0)+1})
         const band=fx.parts?.[2]?2:fx.parts?.[1]?1:0
         const x=to.x+(inc?89:-49)
-        ctx.fillStyle=col
+        ctx.fillStyle=denied?'#cedded':col
         ctx.globalAlpha=clamp((age-delay)*14,0,1)*clamp((1.33-age)*2.7,0,1)
-        ctx.font='600 15px ui-monospace, Menlo, monospace'
-        const quantity=(fx.effect==='link'?'+':'−')+fx.amount
+        ctx.font=denied?'500 13px system-ui,sans-serif':'600 15px ui-monospace, Menlo, monospace'
+        const quantity=denied?firingLabels[fx.effect]:(fx.effect==='link'||fx.effect==='supply'?'+':'−')+fx.amount
         ctx.fillText(quantity,x,y)
-        if(fx.parts) {
+        if(fx.parts && !denied) {
           const w=ctx.measureText(quantity).width*.5
           ctx.font='500 11px system-ui,sans-serif'
           ctx.fillStyle=['#96e2ff','#e3eaf3','#ffa07a'][band]

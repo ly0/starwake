@@ -1,10 +1,10 @@
 {
- "ver": "0.175.0",
- "source": "6e358fece636b1b16929938371494b187dc061562f527c2ea2e710af6cd22801",
+ "ver": "0.176.0",
+ "source": "53aa23307d2db3725c04ce354c71141e033eabc251181e1b37804004c2ce8386",
  "stock": "864ce7e7f31dc7982fc2ad909beb0a8f764477eb84b1de5a619a2d4f3977107c",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
-  "web/scene.js": "9cafbe62b7fbaf34134f6395c662fea73d15e70a438467c7c645cd058e549a60",
+  "web/scene.js": "afd3a2462d60b6de5a03a5d83158f12f85ec6847a8be4e01445f3b162448fbc3",
   "web/orbit.js": "682346eb71c0bac13c1bad0d0ecabdba92591c910d00feb0e80a34197452d340",
   "web/client.js": "a36b87091a5c67f92a5968a22b42ac7505fdb0107fb85c427fe90145c4d94488",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",

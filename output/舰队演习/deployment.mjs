@@ -17,7 +17,7 @@ const serverHash='864ce7e7f31dc7982fc2ad909beb0a8f764477eb84b1de5a619a2d4f397710
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.175.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.176.0 文件。')
   return bytes
 }
 
