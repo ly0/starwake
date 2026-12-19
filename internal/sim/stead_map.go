@@ -366,9 +366,12 @@ func (t *workTx) listYards() {
 			v.Locker = x.Locker
 		}
 		if x.model().Role == "hub" {
-			v.Overview = h.energyAccount(x, now)
 			if owned {
+				v.Overview = h.energyAccount(x, now)
 				v.Overview.Fields = detectorPlans(x, now)
+			} else {
+				v.Load = nil
+				copy.Turn = 0
 			}
 		}
 		if !owned {

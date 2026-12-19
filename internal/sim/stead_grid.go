@@ -391,6 +391,11 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 	if p != nil {
 		p.Combat.Last = paid.sum()
 	}
+	supplyChange := (x.Item == 6833 && depleted) || (x.managedDen() && (depleted || x.Den.Tick != raw.Den.Tick))
+	if supplyChange {
+		h.meterGrid(x.Realm, now)
+		defer h.meterGrid(x.Realm, now)
+	}
 	if depleted {
 		z.impact(source, e, "shatter", 0)
 		if x.model().Branch == "orbit" && x.built(now) {

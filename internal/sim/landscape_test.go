@@ -99,7 +99,7 @@ func TestDetectorSupply(t *testing.T) {
 		}
 		h.publishYard(&stead{ID: h.next(), Item: pickArticle("orbit", "anchor"), Realm: home, Planet: j, Corporation: 16, Finish: now, Ready: now})
 	}
-	x := &stead{Item: pickArticle("frontier", "hub"), ID: h.next(), Realm: home, Corporation: 16, Turn: now + 3600, Parts: []hardpoint{{5068, true, now}, {5082, true, now}}}
+	x := &stead{Item: pickArticle("frontier", "hub"), ID: h.next(), Realm: home, Corporation: 16, Turn: now + 3600, Parts: []hardpoint{{Item: 5068, On: true, Done: now}, {Item: 5082, On: true, Done: now}}}
 	h.publishYard(x)
 	var sites []surveySite
 	for j, leg := range surveyBoundsOf(home) {
@@ -146,7 +146,7 @@ func TestDetectorPlans(t *testing.T) {
 	hub := &stead{Item: pickArticle("frontier", "hub"), ID: h.next(), Realm: home}
 	deposits := map[[6]int]bool{}
 	for item := 5080; item <= 5109; item++ {
-		hub.Parts = []hardpoint{{item, true, now}}
+		hub.Parts = []hardpoint{{Item: item, On: true, Done: now}}
 		plans := detectorPlans(hub, now)
 		if len(plans) == 0 {
 			t.Fatal("no plans", item)

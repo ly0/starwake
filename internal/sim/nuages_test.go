@@ -198,7 +198,7 @@ func TestSteadHubPower(t *testing.T) {
 	if v.n("workerYield") <= 0 {
 		t.Fatal("workforce")
 	}
-	x := &stead{Item: k, Realm: id, Turn: *clock + 3600, Locker: stockpile{7084: 2 * v.n("upkeep")}, Parts: []hardpoint{{v.ID, true, *clock}}}
+	x := &stead{Item: k, Realm: id, Turn: *clock + 3600, Locker: stockpile{7084: 2 * v.n("upkeep")}, Parts: []hardpoint{{Item: v.ID, On: true, Done: *clock}}}
 	u := w.hub.energyAccount(x, *clock)
 	if u.Labor != v.n("workerYield") || len(u.Excluded) != 0 {
 		t.Fatal(u)

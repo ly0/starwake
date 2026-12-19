@@ -151,9 +151,9 @@ func TestLunarGear(t *testing.T) {
 		{5345, []int{5429}, lunarRig{240, 13392, 345600, 76}},
 		{5345, []int{5435}, lunarRig{200, 12960, 259200, 80}},
 	} {
-		x := &stead{Item: row.size, Realm: 240, Planet: 1, Kernel: 1, Parts: []hardpoint{{5404, true, 0}}, ID: 1}
+		x := &stead{Item: row.size, Realm: 240, Planet: 1, Kernel: 1, Parts: []hardpoint{{Item: 5404, On: true, Done: 0}}, ID: 1}
 		for _, id := range row.gear {
-			x.Parts = append(x.Parts, hardpoint{id, true, 0})
+			x.Parts = append(x.Parts, hardpoint{Item: id, On: true, Done: 0})
 		}
 		if _, why := x.calculate(); why != "" || x.rigSet() != row.want {
 			t.Fatal(why, x.rigSet())

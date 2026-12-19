@@ -1,3 +1,4 @@
+import { powerDesk } from './powerdesk.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
 import { hasDock, harborName } from './berthspec.js'
@@ -119,7 +120,6 @@ const byDefault = (s, v, y) =>
         ? 'home'
         : 'deploy')
 const selectedType = (s, v) => (item(s, v.product) ? v.product : 5006)
-const forecast = (m) => (m.burn ? rowItems(m.burn) : [])
 const disabled = (b, y, d) =>
   d && !entitled(y,d,'store')
     ? '没有仓储权限'
@@ -180,7 +180,7 @@ function modes(y, d, model) {
       if (d.admin) base.policy = '管理'
     } else {
       if (model?.branch === 'foundry') base.lunar = '卫星采集'
-      if (d.admin && !d.indoor) base.rack = '装配'
+      if (d.admin && !d.indoor) base.rack = model?.role === 'hub' ? '装配与供能' : '装配'
       if (d.admin && model?.role === 'log') base.register = '存证'
       base.custody = '仓库'
       if (!d.mobile) {
@@ -463,7 +463,7 @@ ${a.role === 'leap' ? pads(work('启动转接', 'yardLeap', d, {}, a.id, 'primar
 ${a.role === 'depot' && d.admin ? pads(jump('survey', '勘探装配', { signalPane: 'gear' }), jump('wing', '无人机舱')) : ''}
  ${active.length ? `<div class="ct-servicepills">${active.map((k) => '<span>' + esc(services[k] || { dock: '现场整备', depot: '移动补给', siphon: '虹吸收集', extract: '月岩开采' }[k] || k) + '</span>').join('')}</div>` : a.placement ? '' : note(live ? '当前仅提供基础服务' : '请检查锚定、供能及服务模块。')}
  ${free ? pair('储物空间', num(free) + ' m³') : ''}
- ${pads(y.well ? tab('postTab', '自动月井', { k: 'well' }, 'primary') : d.admin && hasBays(a) ? tab('postTab', '管理装配', { k: 'rack' }, 'primary') : '', free ? tab('postTab', '仓库', { k: 'custody' }) : '', offer(y, 'exchange') ? tab('postTab', '市场', { k: 'deals' }) : '', !d.mobile && !y.well ? tab('postTab', '生产', { k: 'workshop' }) : '', offer(y, 'clones') ? jump('clinic', '克隆中心') : '', d.admin && !d.attached ? tab('postTab', '访问策略', { k: 'policy' }) : '', learn(d.item, '查看型号'))}
+ ${pads(y.well ? tab('postTab', '自动月井', { k: 'well' }, 'primary') : d.admin && hasBays(a) ? tab('postTab', a.role === 'hub' ? '供能调度' : '管理装配', { k: 'rack' }, 'primary') : '', free ? tab('postTab', '仓库', { k: 'custody' }) : '', offer(y, 'exchange') ? tab('postTab', '市场', { k: 'deals' }) : '', !d.mobile && !y.well ? tab('postTab', '生产', { k: 'workshop' }) : '', offer(y, 'clones') ? jump('clinic', '克隆中心') : '', d.admin && !d.attached ? tab('postTab', '访问策略', { k: 'policy' }) : '', learn(d.item, '查看型号'))}
  </div>`
 }
 function bridge(s, v, b, y, d) {
@@ -625,53 +625,27 @@ function fitChoice(a, m) {
   return a.group === 'module' && !['passage', 'beacon', 'barrier'].includes(a.role)
 }
 function loadSheet(s, v, y, m) {
-  const u = y.stats,
-    f = y.budget
+  const u = y.stats
   const bars = [
     [u.cpu, u.cap, 'CPU', 'tf'],
     [u.power, u.grid, '能量栅格', 'MW'],
     [u.calibration, u.budget, '校准', ''],
     [u.hard, u.limit, '固定挂点', ''],
   ]
-  if (f) bars.push([f.drain, f.power, '供电', ''], [f.jobs, f.labor, '人力', ''])
   return `<div class="ct-card">
  ${title('机架负载', m.stats?.size ? ['', '小型', '中型', '大型', '超大型'][m.stats.size] : esc(caption(s, m)))}
  <div class="ct-sockets">${[3, 2, 1, 4, 5]
    .filter((k) => u.slots[k])
    .map(
      (k) =>
-       `<button data-do="ct" data-cmd="postSlot" data-meta='{"k":${k}}' class="${v.frame === k ? 'selected' : ''}"><small>${k === 4 && ['tower', 'hub'].includes(m.role) ? '组件' : bays[k]}</small><b>${u.used[k]} / ${u.slots[k]}</b><span>${Array.from({ length: Math.min(u.slots[k], 12) }, (_, j) => '<i class="' + (j < u.used[k] ? 'powered' : '') + '"></i>').join('')}</span></button>`,
+       `<button data-do="ct" data-cmd="postSlot" data-meta='{"k":${k}}' class="${v.frame === k ? 'selected' : ''}"><small>${k === 4 && m.role === 'tower' ? '组件' : bays[k]}</small><b>${u.used[k]} / ${u.slots[k]}</b><span>${Array.from({ length: Math.min(u.slots[k], 12) }, (_, j) => '<i class="' + (j < u.used[k] ? 'powered' : '') + '"></i>').join('')}</span></button>`,
    )
    .join('')}</div>
  ${bars
    .filter((q) => q[1])
    .map(([a, b, n, k]) => fillBar(n, a, b, k))
    .join('')}
- ${
-   f
-     ? forecast(f)
-         .map(([id, n]) => pair(names(s, id), num(loadOf(y.locker, id)) + ' · ' + n + ' / h'))
-         .join('') +
-       note('上方组件优先供能。装填试剂和后续消耗均由公共储罐支付。') +
-       (f.fields?.length
-         ? title('勘探覆盖', f.fields.length + ' 处') +
-           f.fields
-             .map((loc) =>
-               pair(
-                 loc.group + ' · ' + loc.pause / 60 + ' 分钟补充',
-                 loc.jumps
-                   ? go('map', loc.name + ' · ' + loc.jumps + ' 跳', { item: loc.realm }, 'small')
-                   : esc(loc.name) + ' · 本地',
-               ),
-             )
-             .join('') +
-           note(
-             '表示阵列覆盖范围。坐标需要自行探测，其他舰长也可进入。断供后停止补充，当前地点保留至自然消散。',
-           )
-         : '') +
-       pads(tab('postTab', '管理储罐', { k: 'custody', bucket: 'shared' }))
-     : ''
- }
+
  </div>`
 }
 function generator(s, v, b, y, d, m) {
@@ -712,6 +686,9 @@ function rack(s, v, b, y, d) {
         : d.freeze > s.now()
           ? '强化保护中'
           : '')
+  if (m.role === 'hub') {
+    return powerDesk(s,v,b,y,d,why,{work,shopChoice,fieldStock,localSale,fits:(type)=>fitChoice(type,m)})
+  }
   const lock = a && (why || (!fieldStock(b, y, a.id) ? '没有可安装的库存' : ''))
   const fitting = a && a.role !== 'heart'
   return `<div class="ct-dual">
@@ -728,7 +705,6 @@ function rack(s, v, b, y, d) {
          s,
          i,
          pads(
-           m.role === 'hub' && node ? work('置顶', 'yardPrioritize', d, { node }, i.id, 'small', busy) : '',
            i.slot !== 5
              ? work(
                  p.on ? '离线' : '上线',
@@ -763,7 +739,7 @@ function rack(s, v, b, y, d) {
  <div class="ct-card">
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
  ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件')}
- ${a ? badge(s, a, true) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 && m.role !== 'hub' ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', lock) : '') + note(esc((fitting ? why : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${a ? badge(s, a, true) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', lock) : '') + note(esc((fitting ? why : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 
@@ -1124,6 +1100,7 @@ export function render(s, v, b) {
 function changePost(c, n, tab) {
   const { v } = c
   v.focusPost = n
+  delete v.upgradeRow
   v.moonPage = 0
   v.yardTab = tab || 'home'
   v.frame = 0
@@ -1147,6 +1124,8 @@ export function signed(c, m) {
     v.yardTab = 'home'
     v.fields = {}
   }
+  if (m.done === 'yardPrioritize') v.upgradeRow = m.request.link || 0
+  if (m.done === 'yardRemove') delete v.upgradeRow
   if (m.done === 'yardScoop') {
     v.focusPost = 0
     v.yardTab = ''
@@ -1202,6 +1181,29 @@ export function action(cmd, x, c) {
     return
   }
   if (cmd === 'choosePost') return changePost(c, x.id)
+  if (cmd === 'dispatchBack') {
+    const active = document.querySelector('.dispatch-row[aria-pressed=true]') || document.querySelector('.dispatch-order')
+    active?.scrollIntoView({ block: 'center' })
+    return
+  }
+  if (cmd === 'dispatchSelect' || cmd === 'dispatchOpen') {
+    if (cmd === 'dispatchSelect') {
+      v.product = x.product
+      v.upgradeRow = x.node
+      v.yardTab = 'rack'
+      v.fields = {}
+      c.need()
+      c.refresh()
+    }
+    const panel = document.querySelector('.dispatch-console')
+    if (panel && panel.offsetTop > panel.previousElementSibling.offsetTop + 60) {
+      panel.scrollIntoView({ block: 'start' })
+    } else if (panel) {
+      const visible = panel.parentElement.getBoundingClientRect().top
+      if (visible < panel.closest('.ct-window').getBoundingClientRect().top) panel.scrollIntoView({ block: 'start' })
+    }
+    return
+  }
   if (cmd === 'postSlot') {
     v.frame = v.frame === x.k ? 0 : x.k
     delete v.fields?.['part:select']

@@ -119,7 +119,8 @@ func (x *stead) calculate() (facilityLoad, string) {
 	b := x.model()
 	u := facilityLoad{Slots: [6]int{0, b.n("low"), b.n("mid"), b.n("high"), b.n("services"), b.n("rigs")}, Cap: b.n("cpu"), Grid: b.n("mw"), Budget: b.n("cal"), Limit: b.n("hard"), Signal: b.n("reach"), Gain: 1, Speed: 1}
 	if b.Role == "hub" {
-		u.Slots[4] = 8
+		// Hub upgrades have no service slot cap. Family exclusivity is checked on installation.
+		u.Slots[4] = 0
 	}
 	if x.starbase() {
 		u.Slots[4] = 128
@@ -142,7 +143,7 @@ func (x *stead) calculate() (facilityLoad, string) {
 			slot = 4
 		}
 		u.Used[slot]++
-		if u.Used[slot] > u.Slots[slot] {
+		if b.Role != "hub" && u.Used[slot] > u.Slots[slot] {
 			return u, "当前类别的建筑槽位不足"
 		}
 		key := a.Branch + "." + a.Role
@@ -226,10 +227,13 @@ func (t *workTx) adjustPlant(x *stead) string {
 		if v.Slot == 5 {
 			online = true
 		}
+		if why := x.upgradeConflict(v); why != "" {
+			return why
+		}
 		if len(x.Parts) >= 256 {
 			return "设施设备数量已满"
 		}
-		x.Parts = append(x.Parts, hardpoint{v.ID, online, now + int64((v.n("anchor")+999)/1000)})
+		x.Parts = append(x.Parts, hardpoint{Item: v.ID, On: online, Done: now + int64((v.n("anchor")+999)/1000)})
 		if why := t.supplyStead(x, v.ID, -1); why != "" {
 			return why
 		}
@@ -251,7 +255,13 @@ func (t *workTx) adjustPlant(x *stead) string {
 				return "请先让服务离线"
 			}
 			q.Label = "拆卸 · " + v.Name
-			if v.Slot == 5 {
+			if x.model().Role == "hub" {
+				if r.Mode != "destroy" {
+					return "已安装的中枢升级只能自毁，无法回收"
+				}
+				q.Label = "自毁中枢升级 · " + v.Name
+				q.Warning = "升级件和已投入的启动试剂不返还。依赖该升级的设施可能停机。"
+			} else if v.Slot == 5 {
 				q.Warning = "此改装件将损毁，无法回收"
 			} else if why := t.supplyStead(x, v.ID, 1); why != "" {
 				return why
@@ -262,7 +272,7 @@ func (t *workTx) adjustPlant(x *stead) string {
 			}
 		case "yardEnable", "yardDisable":
 			next := r.Action == "yardEnable"
-			if part.On == next || v.Slot == 5 {
+			if part.enabled() == next || v.Slot == 5 {
 				return "无需变更或此设备不可离线"
 			}
 			if next && v.Role == "drydock" {
@@ -271,6 +281,8 @@ func (t *workTx) adjustPlant(x *stead) string {
 				}
 			}
 			part.On = next
+			part.Cut = ""
+			part.Arrears = false
 			if next {
 				if v.Branch == "service" {
 					fuel := x.fuelNeed(v, true)

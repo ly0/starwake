@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"sync"
 )
 
@@ -71,52 +70,6 @@ func (h *clearingHouse) loseCustoms(x *stead) {
 	}
 }
 
-type hubBudget struct {
-	Fields   []detectorPlan `json:"fields,omitempty"`
-	Power    int            `json:"power"`
-	Labor    int            `json:"labor"`
-	Drain    int            `json:"drain"`
-	Jobs     int            `json:"jobs"`
-	Excluded []int          `json:"excluded,omitempty"`
-	Burn     stockpile      `json:"burn,omitempty"`
-}
-
-func (h *clearingHouse) energyAccount(x *stead, now int64) *hubBudget {
-	v := &hubBudget{Power: planetFlux(x.Realm, 0).Power}
-	for _, m := range h.Yards {
-		if m.Realm != x.Realm || m.Corporation != x.Corporation || m.model().Role != "anchor" || !m.built(now) {
-			continue
-		}
-		f := planetFlux(m.Realm, m.Planet)
-		v.Power += f.Power
-		people, _ := h.headcount(m, now)
-		v.Labor += people
-	}
-	families := [32]bool{}
-	for i, m := range x.Parts {
-		if !m.On || m.Done > now {
-			continue
-		}
-		a := product(m.Item)
-		kind := a.n("exclusive")
-		if kind == 0 {
-			continue
-		}
-		if families[kind] || v.Drain+a.n("powerUse") > v.Power || v.Jobs+a.n("workerUse") > v.Labor {
-			v.Excluded = append(v.Excluded, i)
-			continue
-		}
-		families[kind] = true
-		v.Drain += a.n("powerUse")
-		v.Jobs += a.n("workerUse")
-		v.Power += a.n("powerYield")
-		v.Labor += a.n("workerYield")
-		if k := a.n("reagent"); k != 0 {
-			v.Burn.add(k, a.n("upkeep"))
-		}
-	}
-	return v
-}
 func (h *clearingHouse) updateResources(x *stead, now int64) *stead {
 	return h.settleResources(x, now, nil)
 }
@@ -148,66 +101,7 @@ func (h *clearingHouse) settleResources(x *stead, now int64, outage *int64) *ste
 		y.Turn = d + period*count
 		return y
 	case "hub":
-		if len(x.Parts) == 0 {
-			return x
-		}
-		u := h.energyAccount(x, now)
-		if len(u.Excluded) == 0 && (len(u.Burn) == 0 || x.Turn > now) {
-			return x
-		}
-		y := x.clone()
-		for _, i := range u.Excluded {
-			y.Parts[i].On = false
-		}
-		// Skip spans of identical full cycles. At a shortage honour priority
-		// order and recalculate dependants rather than creating negative fuel.
-		if y.Turn == 0 {
-			y.Turn = now + 3600
-		}
-		for y.Turn <= now {
-			u = h.energyAccount(y, now)
-			for _, i := range u.Excluded {
-				y.Parts[i].On = false
-			}
-			if len(u.Burn) == 0 {
-				y.Turn = 0
-				break
-			}
-			due := 1 + int((now-y.Turn)/3600)
-			paid := due
-			for k, n := range u.Burn {
-				paid = min(paid, y.Locker[k]/n)
-			}
-			if paid > 0 {
-				for k, n := range u.Burn {
-					y.Locker.add(k, -paid*n)
-				}
-				y.Turn += int64(paid) * 3600
-			}
-			if paid == due {
-				break
-			}
-			for i, m := range y.Parts {
-				a := product(m.Item)
-				k := a.n("reagent")
-				if !m.On || k == 0 {
-					continue
-				}
-				if y.Locker[k] < a.n("upkeep") {
-					if m.Item == superYardGrid && outage != nil {
-						*outage = y.Turn
-					}
-					y.Parts[i].On = false
-					continue
-				}
-				y.Locker.add(k, -a.n("upkeep"))
-			}
-			y.Turn += 3600
-		}
-		for _, i := range h.energyAccount(y, now).Excluded {
-			y.Parts[i].On = false
-		}
-		return y
+		return h.settleHub(x, now, outage)
 	}
 	return x
 }
@@ -253,50 +147,7 @@ func (t *workTx) orbitalPlan(x *stead) string {
 		*bin -= r.Count
 		q.Label = fmt.Sprintf("提取 · %s × %d", t.item.Name, r.Count)
 	case "yardPrioritize":
-		if x.model().Role != "hub" || r.Node < 1 || r.Node >= len(x.Parts) {
-			return "请选择要提高优先级的升级件"
-		}
-		a := x.Parts[r.Node]
-		copy(x.Parts[1:r.Node+1], x.Parts[:r.Node])
-		x.Parts[0] = a
-		q.Label = "优先供能 · " + product(a.Item).Name
-		t.trimBudget(x)
+		return t.reorderUpgrade(x)
 	}
-	return ""
-}
-func (t *workTx) trimBudget(x *stead) {
-	u := t.h.energyAccount(x, t.now)
-	if len(u.Excluded) > 0 {
-		for _, i := range u.Excluded {
-			x.Parts[i].On = false
-		}
-		t.q.Warning += fmt.Sprintf(" 供给减少，%d 件低优先级升级将离线。", len(u.Excluded))
-	}
-}
-func (t *workTx) powerUpgrade(x *stead, v *article) string {
-	if x.model().Role != "hub" {
-		return ""
-	}
-	action := t.req.Action
-	if action != "yardEnable" {
-		t.trimBudget(x)
-		return ""
-	}
-	budget := t.h.energyAccount(x, t.now)
-	if slices.Contains(budget.Excluded, t.req.Node) {
-		return "电力、人力不足或高优先级升级已占用同一互斥组"
-	}
-	k, n := v.n("reagent"), v.n("firstFill")
-	if k != 0 {
-		if x.Locker[k] < n {
-			return fmt.Sprintf("请存入公共储罐 · %s 还差 %d", product(k).Name, n-x.Locker[k])
-		}
-		x.Locker.add(k, -n)
-		if x.Turn == 0 || x.Turn <= t.now {
-			x.Turn = t.now + 3600
-		}
-		t.q.Warning = fmt.Sprintf("从公共储罐取用 %s × %d，之后每小时消耗 %d。", product(k).Name, n, v.n("upkeep"))
-	}
-	t.trimBudget(x)
 	return ""
 }

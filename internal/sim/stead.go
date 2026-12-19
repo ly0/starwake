@@ -69,9 +69,13 @@ type stead struct {
 	Timer       int                  `json:"timer"`
 }
 type hardpoint struct {
-	Item int   `json:"item"`
-	On   bool  `json:"on"`
-	Done int64 `json:"done,omitempty"`
+	// External shortages suspend demand without revoking the initial charge.
+	// Arrears denotes a suspended upgrade that skipped the current hourly bill.
+	Cut     string `json:"cut,omitempty"`
+	Arrears bool   `json:"arrears,omitempty"`
+	Item    int    `json:"item"`
+	On      bool   `json:"on"`
+	Done    int64  `json:"done,omitempty"`
 }
 type factoryJob struct {
 	ID      int64  `json:"id"`
@@ -361,7 +365,10 @@ func (h *clearingHouse) yard(id, now int64) *stead {
 	}
 	outage := now
 	y := h.settleResources(x.settleFloor(now).advance(now), now, &outage)
-	if x != y && x.heavyGrid() && !y.heavyGrid() {
+	if x != y && x.managedDen() && x.Den.Tick != y.Den.Tick {
+		h.meterGrid(x.Realm, now)
+	}
+	if x != y && x.heavyGrid() && (!y.heavyGrid() || outage < now) {
 		h.stopDrydocks(x.Realm, outage)
 	}
 	if x != y {
@@ -492,7 +499,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 		}
 	}
 	for _, q := range x.Parts {
-		if product(q.Item) == nil || q.Done < 0 || q.Done > 1<<52 {
+		if product(q.Item) == nil || !q.validSupply(x) || q.Done < 0 || q.Done > 1<<52 {
 			return false
 		}
 	}

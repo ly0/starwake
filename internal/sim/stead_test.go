@@ -269,7 +269,7 @@ func TestSteadCoverage(t *testing.T) {
 					found = true
 					break
 				}
-				y.Parts = []hardpoint{{v.ID, true, *now}}
+				y.Parts = []hardpoint{{Item: v.ID, On: true, Done: *now}}
 				if _, reason := y.calculate(); reason == "" {
 					found = true
 					break

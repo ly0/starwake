@@ -1,6 +1,7 @@
 import {constants,readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
+import {spawnSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {rearrange} from '../web/profilemesh.js'
@@ -16,7 +17,16 @@ export function target(name){
 export function put(name,data){writeFileSync(target(name),data)}
 // Allow independent preview builds to share immutable media blocks on
 // copy-on-write filesystems. Other hosts fall back to a normal copy.
-function publishAsset(src,dest){copyFileSync(src,target(dest),constants.COPYFILE_FICLONE)}
+function publishAsset(src,dest){
+  const to=target(dest)
+  // libuv can silently fall back to copying on Darwin even on APFS.
+  // Let the native utility request a clone for large first writes only.
+  if(process.platform==='darwin'&&statSync(src).size>=32768&&!existsSync(to)){
+    const result=spawnSync('/bin/cp',['-c',src,to])
+    if(result.status===0)return
+  }
+  copyFileSync(src,to,constants.COPYFILE_FICLONE)
+}
 export function copy(src,name=src){publishAsset(source(src),name)}
 export function list(dir){
   return readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en')).flatMap(item=>{

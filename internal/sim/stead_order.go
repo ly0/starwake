@@ -411,7 +411,14 @@ func (t *workTx) yardPlan() string {
 		if x.Indoor {
 			q.Label = "重新包装 · " + x.Title
 		}
-		t.apply = func(_ *holding) { h.dismissPost(x); z.removePost(x.ID) }
+		t.apply = func(_ *holding) {
+			if x.Item == 6833 || x.managedDen() {
+				h.meterGrid(x.Realm, now)
+				defer h.meterGrid(x.Realm, now)
+			}
+			h.dismissPost(x)
+			z.removePost(x.ID)
+		}
 		return ""
 	case "yardChair":
 		if !x.inRange(z, p, 30) || !x.built(now) || !x.warm() || x.model().n("tubes") <= 0 {
@@ -463,6 +470,10 @@ func (t *workTx) yardPlan() string {
 	t.apply = func(a *holding) {
 		if extra != nil {
 			extra(a)
+		}
+		if x.managedDen() && original.Den.Disorder != x.Den.Disorder {
+			h.meterGrid(x.Realm, now)
+			defer h.meterGrid(x.Realm, now)
 		}
 		if original.heavyGrid() && (!x.heavyGrid() || x.Retirement != 0) {
 			h.stopDrydocks(x.Realm, now)

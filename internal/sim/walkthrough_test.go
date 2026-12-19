@@ -36,6 +36,11 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if os.Getenv("SW_TEST_STAGE") == "substation" {
+		p, _ := dispatchPort(t, w, clock, ids[0])
+		saveChartFixture(t, w, path, p)
+		return
+	}
 	if scene, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "treaty-"); ok {
 		allianceChart(t, w, clock, path, ids, scene)
 		return

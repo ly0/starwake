@@ -70,7 +70,7 @@ func TestSupplyOrigins(t *testing.T) {
 	p := &pilot{sector: 240}
 	p.Docked = true
 	tx := workTx{p: p, h: h, z: &w.sectors[240], local: 0, now: *now, q: &workQuote{}}
-	x := &stead{ID: h.next(), Item: 5344, Realm: 240, Planet: 1, Kernel: 1, Policy: "public", Parts: []hardpoint{{pickArticle("service", "refine"), true, *now}}}
+	x := &stead{ID: h.next(), Item: 5344, Realm: 240, Planet: 1, Kernel: 1, Policy: "public", Parts: []hardpoint{{Item: pickArticle("service", "refine"), On: true, Done: *now}}}
 	h.publishYard(x)
 	families := 0
 	compressLunar := moonPressForAssay(t)
@@ -80,7 +80,7 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 		for no := 1; no <= numWorlds(realm) && families < 60; no++ {
 			for moon := 1; moon <= moonCensus(realm, no) && families < 60; moon++ {
-				f := &stead{ID: int64(1 + realm*5000 + no*250 + moon), Item: 5344, Realm: realm, Planet: no, Way: arcWay(realm, no, moon, false), Kernel: 1, Parts: []hardpoint{{5404, true, *now}}}
+				f := &stead{ID: int64(1 + realm*5000 + no*250 + moon), Item: 5344, Realm: realm, Planet: no, Way: arcWay(realm, no, moon, false), Kernel: 1, Parts: []hardpoint{{Item: 5404, On: true, Done: *now}}}
 				op := workTx{now: *now, q: &workQuote{}, req: workRequest{Action: "yardMine", Days: 6}}
 				if why := op.facilityOperation(f); why != "" {
 					t.Fatal(why)
@@ -185,7 +185,7 @@ func TestSupplyOrigins(t *testing.T) {
 	tx.p.Institute.Injected[116] = true
 	tx.p.Institute.Points[116] = courseThreshold(116, 2)
 	x.Realm = 240
-	x.Parts = []hardpoint{{pickArticle("service", "alloy"), true, *now}}
+	x.Parts = []hardpoint{{Item: pickArticle("service", "alloy"), On: true, Done: *now}}
 	tx.z = &w.sectors[240]
 	tx.p.sector = 240
 	for k := impureFirst; k < chartFirst; k++ {
@@ -230,7 +230,7 @@ func TestSupplyOrigins(t *testing.T) {
 			add("barter", stockpile{k: barter.q.Cargo[k]})
 		}
 	}
-	x.Parts = []hardpoint{{pickArticle("service", "forge"), true, *now}}
+	x.Parts = []hardpoint{{Item: pickArticle("service", "forge"), On: true, Done: *now}}
 	for k := lensFirst; k < copyFirst; k++ {
 		plan := tx.productionSheet(x, product(k), 1)
 		if plan == nil || plan.Why != "" || plan.Inputs[k-6] != 1 {
@@ -286,7 +286,7 @@ func TestSupplyOrigins(t *testing.T) {
 	// The manufacturing line uses obtainable components, not a dealer item.
 	xl := *x
 	xl.Item = 5343
-	xl.Parts = []hardpoint{{5405, true, *now}}
+	xl.Parts = []hardpoint{{Item: 5405, On: true, Done: *now}}
 	plan := tx.productionSheet(&xl, product(sovereignCitadel), 1)
 	if plan == nil || plan.Service != "drydock" || plan.Why != "" || plan.Units != 1 || len(plan.Inputs) != 23 {
 		t.Fatal("singular production", plan)
