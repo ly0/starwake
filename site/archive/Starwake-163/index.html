@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>航迹盘与定点飞行 · 星潮 0.163</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="flight.css" />
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="sig" href="#lesson"
+        ><img src="logo.svg" width="34" height="32" alt="" />星潮 <span>STARWAKE</span></a
+      >
+      <div class="series">飞行学校 <i>/</i> 轨道机动</div>
+      <a class="resume" href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 <span>↗</span></a>
+    </header>
+    <main id="lesson">
+      <div class="title">
+        <h1>航迹盘与定点飞行</h1>
+        <div class="edition"><b>0.163</b> &nbsp; CHROME · 1600 × 900 · 60 FPS</div>
+      </div>
+      <section class="player" aria-label="实机教学">
+        <div class="film">
+          <div class="reel">
+            <video
+              id="tape"
+              src="arc.mp4"
+              controls
+              playsinline
+              muted
+              preload="metadata"
+              poster="nearTitan-near.jpg"
+              aria-label="从旗舰近景到三维定点航行的无声实录"
+              aria-describedby="hint"
+            >
+              <a href="./arc.mp4">打开飞行实录</a>
+            </video>
+            <button class="start" aria-label="播放实录">
+              <svg viewBox="0 0 26 28" width="19" height="21" fill="currentColor" aria-hidden="true">
+                <path d="M3 1L25 14 3 27Z" />
+              </svg>
+            </button>
+          </div>
+          <div class="progress" aria-hidden="true"></div>
+          <div class="strip"><span id="time"></span><span id="hint"></span></div>
+        </div>
+        <aside>
+          <div class="shelf">
+            <h2>演练章节</h2>
+            <span>00:54</span>
+          </div>
+          <nav aria-label="跳转到章节"></nav>
+          <a class="download" href="arc.mp4" download="Starwake-tactical-163.mp4"
+            >保存实录 <small>40.6 MiB · MP4 ↓</small></a
+          >
+        </aside>
+      </section>
+      <section class="plates">
+        <div class="platehead">
+          <div>
+            <div class="pretitle">实机读数</div>
+            <h2>一艘目标，两种装药</h2>
+          </div>
+          <div class="switch" role="group" aria-label="静帧对照"></div>
+        </div>
+        <div class="comparison"></div>
+        <p id="detail"></p>
+        <div class="filmstrip" aria-label="全部实机截帧"></div>
+      </section>
+      <section class="help">
+        <h2>继续驾驶</h2>
+        <div>
+          <p>
+            用原来的 Chrome 个人资料，点右上角「选择驾驶员」。误关窗口后也可以按 <kbd>⌘</kbd> +
+            <kbd>Shift</kbd> + <kbd>T</kbd> 恢复。
+          </p>
+          <p>
+            出港后按 <kbd>Ctrl</kbd> + <kbd>D</kbd> 或 <kbd>Shift</kbd> +
+            <kbd>G</kbd>。拖动调整视角，滚轮缩放。展开菜单可以切换装备。悬停临时预览，移开恢复。
+          </p>
+          <p>
+            按住 <kbd>Q</kbd> 在空白处点一次定方位和距离，上下移动选仰角，再点一次启航。第二次点击前，松开
+            Q、按 Esc 或右键取消。触屏可先点「定点」。
+          </p>
+        </div>
+      </section>
+    </main>
+    <dialog aria-label="查看实机静帧">
+      <div class="large">
+        <img alt="" />
+        <div class="bottom">
+          <strong></strong> <button aria-label="上一张" data-step="-1">←</button
+          ><button aria-label="下一张" data-step="1">→</button>
+          <a target="_blank" rel="noopener" class="original">查看原图 ↗</a>
+          <button class="close" aria-label="关闭大图">×</button>
+        </div>
+      </div>
+    </dialog>
+    <footer><span>星潮 · 0.163.0</span><span>独立测试服双人演练 · 不读取个人存档</span></footer>
+  </body>
+</html>

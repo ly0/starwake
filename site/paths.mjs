@@ -1,0 +1,70 @@
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {posix as path} from 'node:path'
+import {articles,repo,rootURL} from './catalog.mjs'
+
+export const project=fileURLToPath(new URL('../',import.meta.url))
+export const source=k=>path.join(project,k)
+export const out=source('_site')
+export const get=k=>readFileSync(source(k),'utf8')
+export const json=k=>JSON.parse(get(k))
+export const {release,clips}=json('site/films.json')
+export const edition=json('package.json').version
+export const home=new URL(rootURL).pathname
+export const href=path=>home+path.replace(/^\/+/,'')
+export const guide=id=>href('read/'+id+'/')
+export const movie=v=>href('films/'+v.file.slice(0,-4)+'/')
+export const filmURL=v=>repo+'/releases/download/'+(v.release||release)+'/'+v.file
+export const text=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+export const time=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0')
+export const slug=s=>s.trim().toLowerCase().normalize('NFC')
+  .replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu,'').replace(/\s/g,'-')
+export const external=key=>repo+'/blob/main/'+key.split('/').map(encodeURIComponent).join('/')
+export const displays=['白鹿径-初次出击','星潮-空间站尺度','星潮-星港分级','星潮-星港改型试验','曙光-星港实景','星潮-作战实测']
+export const photos={
+ 'harbours-172-paid':'docs/harbours-172/paid.jpg',
+ 'terminal-170-01-face':'docs/terminal-170/01-face.jpg',
+ 'terminal-170-04-compare':'docs/terminal-170/04-compare.jpg',
+ 'harbours-172-pair':'docs/harbours-172/pair.jpg',
+ 'field-145-plates-back':'docs/field-145/plates/back.jpg',
+ 'market-142-berth':'docs/market-142-berth.jpg',
+ 'armada-fleet-55':'docs/armada-fleet-55.jpg',
+ 'fleet-148-battleship':'docs/fleet-148-battleship.jpg',
+ 'foundry-hull':'docs/foundry-hull.jpg',
+ 'foundry-port-view':'docs/foundry-port-view.jpg',
+ 'helm-140-arrival':'docs/helm-140-arrival.jpg',
+ 'circuit-137-port':'docs/circuit-137-port.jpg'
+}
+export const thumb=k=>href('covers/'+k+'.jpg')
+export const cover=id=>thumb(id==='clinic'?'FA-11-stroke':id)
+const modelAlias={
+ 'output/Starwake-151/Blender/TT-11.blend':'tools/ship/hangar/TT-11.blend',
+ 'output/Starwake-151/Blender/Citadel-5334.blend':'tools/yard/Anchorage.blend',
+ 'output/Starwake-162/CI-11.blend':'tools/ship/hangar/CI-11.blend',
+ 'output/Starwake-162/SC-74.blend':'tools/ship/hangar/SC-74.blend'
+}
+export function resolveLink(origin,raw){
+  if(raw.startsWith(rootURL))return {url:href(raw.slice(rootURL.length))}
+  if(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?=[:/]|$)/i.test(raw)){
+    const local=new URL(raw)
+    if(!['8791','8793','8787'].includes(local.port)||local.username||local.password)throw Error('Unknown local link in '+origin)
+    return {url:raw,kind:'local'}
+  }
+  if(/^(?:https?:|mailto:)/.test(raw))return {url:raw,kind:'web'}
+  const [_,filename,suffix]=raw.match(/^([^?#]*)(.*)$/)
+  const part=decodeURIComponent(filename||'')
+  const key=part?path.normalize(path.join(path.dirname(origin),part)):origin
+  if(key.startsWith('../')||key.startsWith('/')||key.includes(':'))throw Error('Invalid link in '+origin+' '+raw)
+  if(key==='tools/ship/hangar/')return {url:repo+'/tree/main/tools/ship/hangar',kind:'source'}
+  if(articles.has(key))return {url:guide(articles.get(key).key)+suffix}
+  if(clips[key])return {url:movie(clips[key])+suffix,kind:'film'}
+  if(key==='output/'||key==='output')return {url:guide('welcome')}
+  if(key==='output/白鹿径-作战行动.html')return {url:href('docs/operations-171/index.html')+suffix}
+  if(key==='output/Starwake-145-field.html')return {url:href('docs/field-145.html')+suffix}
+  if(key in modelAlias)return {url:external(modelAlias[key]),kind:'model'}
+  if(key.endsWith('.md'))throw Error('Missing article '+key)
+  if(/\.(?:jpg|jpeg|webp|png)$/i.test(key))return {url:href(key)+suffix,kind:'photo'}
+  if(key.startsWith('docs/')&&/\.(?:html|css|csv|vtt|txt|sha256|json)$/.test(key))return {url:href(key)+suffix}
+  if(key.startsWith('output/')&&key.endsWith('.html'))return {url:href(key)+suffix}
+  return {url:external(key)+suffix,kind:'source'}
+}

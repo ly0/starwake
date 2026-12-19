@@ -1,0 +1,202 @@
+(() => {
+  'use strict'
+  const $=q=>document.querySelector(q), all=q=>Array.from(document.querySelectorAll(q))
+  const root=new URL('./',document.currentScript.src)
+  const finder=$('#finder'),input=$('#query'),result=$('#results'),light=$('#lightbox')
+  let searchData,selection=0,displayed=[],timer
+  const notify=s=>{clearTimeout(timer);$('#snack').textContent=s;timer=setTimeout(()=>$('#snack').textContent='',2300)}
+  const fold=s=>s.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ')
+  const terms=q=>fold(q).trim().split(' ').filter(Boolean)
+  const el=(name,text)=>{const e=document.createElement(name);e.textContent=text;return e}
+  const menu=$('#menu')
+  const toggle=on=>{
+    menu.setAttribute('aria-expanded',String(on));$('#nav').classList.toggle('open',on)
+    menu.querySelector('use').setAttribute('href',on?'#i-cross':'#i-menu')
+  }
+  menu.addEventListener('click',()=>toggle(!$('#nav').classList.contains('open')))
+  document.addEventListener('click',e=>{if(!menu.contains(e.target)&&$('#nav').classList.contains('open'))toggle(false)})
+  function highlight(parent,raw,match){
+    if(!match||!raw){parent.textContent=raw;return}
+    const pos=raw.toLowerCase().indexOf(match)
+    if(pos<0){parent.textContent=raw;return}
+    parent.append(raw.slice(0,pos),el('mark',raw.slice(pos,pos+match.length)),raw.slice(pos+match.length))
+  }
+  function choose(i,scroll){
+    if(!displayed.length)return
+    selection=(i+displayed.length)%displayed.length
+    displayed.forEach((x,n)=>x.classList.toggle('active',n===selection))
+    if(scroll)displayed[selection].scrollIntoView({block:'nearest'})
+  }
+  function search(){
+    if(!searchData)return
+    const parts=terms(input.value)
+    const seen=new Set(),items=[]
+    for(const r of searchData){
+      if(!parts.every(t=>r.key.includes(t)))continue
+      const [url,name,label,body,category]=r.value
+      if(!parts.length&&(category!=='手册'||url.includes('#')||seen.has(url)))continue
+      seen.add(url)
+      const rank=parts.reduce((total,t)=>total+(r.title===t?115:r.title.startsWith(t)?76:r.title.includes(t)?58:r.meta.includes(t)?28:7),0)+(url.includes('#')?0:4)
+      items.push({url,name,label,body,rank,category})
+    }
+    items.sort((a,b)=>b.rank-a.rank)
+    const shown=items.slice(0,parts.length?60:7)
+    $('#search-hint').textContent=!parts.length?'从这里开始':items.length?('找到 '+items.length+' 条结果'+(items.length>60?'，显示最相关的 60 条':'')):'没有找到匹配内容。试试「巡灯艇」「母舰」或「停靠」。'
+    displayed=shown.map(({url,name,label,body,category},i)=>{
+      const link=el('a','')
+      link.href=url
+      link.append(el('span',category+'　/　'+label))
+      const title=el('strong','')
+      highlight(title,name,parts[0]);link.append(title)
+      if(body){
+        const at=parts.length?Math.max(0,body.toLowerCase().indexOf(parts[0])-21):0
+        const sample=(at?'…':'')+body.substring(at,at+82)+(body.length>at+82?'…':'')
+        const cut=el('p','');highlight(cut,sample,parts[0]);link.append(cut)
+      }
+      link.addEventListener('pointermove',()=>choose(i,false))
+      link.addEventListener('click',()=>finder.close())
+      return link
+    })
+    result.replaceChildren(...displayed);result.scrollTop=0;choose(0,false)
+  }
+  async function openSearch(){
+    if(finder.open)return
+    toggle(false)
+    finder.showModal();input.focus();input.select()
+    if(!searchData){
+      $('#search-hint').textContent='正在载入手册索引…'
+      try{
+        const response=await fetch(new URL('search.json',root))
+        if(!response.ok)throw Error('Index unavailable')
+        searchData=(await response.json()).map(value=>({value,key:fold(value.slice(1).join(' ')),title:fold(value[1]),meta:fold(value[2])}))
+      }catch{
+        $('#search-hint').textContent='暂时无法读取索引。请从航行手册的分类目录进入。'
+        return
+      }
+    }
+    search()
+  }
+  $('#find').addEventListener('click',openSearch)
+  input.addEventListener('input',search)
+  finder.addEventListener('keydown',e=>{
+    if(e.isComposing)return
+    if(e.key==='Escape'){e.preventDefault();finder.close();return}
+    if(['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();choose(selection+(e.key==='ArrowDown'?1:-1),true)
+    }
+    if(e.key==='Enter'&&e.target===input){e.preventDefault();displayed[selection]?.click()}
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing||document.querySelector('dialog[open]'))return
+    if(e.key==='Escape'){toggle(false);return}
+    if(e.target.closest('input,textarea,[contenteditable]'))return
+    if((e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)||(e.key.toLowerCase()==='k'&&(e.metaKey||e.ctrlKey))){
+      e.preventDefault();openSearch()
+    }
+  })
+  for(const d of [light,finder])d.addEventListener('click',e=>{
+    if(e.target!==d)return
+    const box=d.getBoundingClientRect()
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)d.close()
+  })
+  const zoom=light.querySelector('img')
+  function openPhoto(node){
+    const img=node.matches('img')?node:node.querySelector('img')
+    const src=node.matches('a')?node.href:node.src
+    const caption=img?.alt||node.textContent.trim()||node.getAttribute('aria-label')||'实机截图'
+    zoom.src=src;zoom.alt=caption
+    light.querySelector('div').textContent=caption+'　·　点击图片切换原始尺寸'
+    light.showModal()
+  }
+  zoom.addEventListener('click',()=>light.classList.toggle('zoomed'))
+  light.addEventListener('close',()=>{light.classList.remove('zoomed');zoom.removeAttribute('src')})
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches('.prose img')&&[' ','Enter'].includes(e.key)){
+      e.preventDefault();openPhoto(e.target)
+    }
+  })
+  document.addEventListener('click',async e=>{
+    const node=e.target.closest('[data-copy-link],[data-copy-code],.anchor')
+    if(node){
+      const code=node.hasAttribute('data-copy-code')
+      const s=code?node.parentElement.querySelector('code').innerText.trimEnd():node.href||location.href
+      try{await navigator.clipboard.writeText(s);notify(code?'命令已复制':'链接已复制')}
+      catch{if(!node.href)window.prompt('复制以下内容',s)}
+      return
+    }
+    const picture=e.target.closest('a[data-kind=photo],.prose img')
+    if(picture&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){
+      e.preventDefault();openPhoto(picture)
+    }
+  })
+  const filter=$('#filter')
+  if(filter){
+    const options=all('[data-filter]'),buttons=all('[data-family]')
+    let family=''
+    const refresh=()=>{
+      const words=terms(filter.value)
+      let n=0
+      for(const x of options){
+        const raw=x.dataset.filter
+        x.hidden=!!((family&&!raw.includes(family))||!words.every(t=>fold(raw).includes(t)))
+        if(!x.hidden)n++
+      }
+      for(const s of all('.archived'))s.hidden=!s.querySelector('[data-filter]:not([hidden])')
+      for(const s of all('.shelf')){
+        s.hidden=!s.querySelector('[data-filter]:not([hidden])')
+        const link=$('.library-grid aside a[href="#'+s.id+'"]')
+        if(link){link.hidden=s.hidden;link.querySelector('b').textContent=s.querySelectorAll('[data-filter]:not([hidden])').length}
+      }
+      buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.family===family)))
+      if($('#listed'))$('#listed').textContent=n+' / '+options.length
+      $('.empty').hidden=!!n
+    }
+    filter.addEventListener('input',refresh)
+    buttons.forEach(b=>b.addEventListener('click',()=>{family=b.dataset.family;refresh()}))
+    $('[data-clear]').addEventListener('click',()=>{filter.value='';family='';refresh();filter.focus()})
+    refresh()
+  }
+  const nav=all('.article-jump nav a,.library-grid aside nav a')
+  const headings=nav.map(x=>[x,document.getElementById(decodeURIComponent(x.hash.slice(1)))]).filter(x=>x[1])
+  if(document.querySelector('.prose')||headings.length){
+    let active,raf
+    function track(){
+      raf=0
+      const doc=document.documentElement
+      const ratio=Math.min(1,Math.max(0,scrollY/Math.max(1,doc.scrollHeight-innerHeight)))
+      $('#progress').style.transform='scaleX('+ratio+')'
+      let here
+      for(const [a,target] of headings)if(!target.hidden&&(!here||target.getBoundingClientRect().top<139||ratio>.999))here=a
+      if(active===here)return
+      active?.removeAttribute('aria-current');active=here
+      if(active){
+        active.setAttribute('aria-current','location')
+        if(active.closest('.article-jump')){
+          const parent=active.parentNode,box=active.getBoundingClientRect(),cap=parent.getBoundingClientRect()
+          if(box.top<cap.top||box.bottom>cap.bottom)parent.scrollTop+=box.top-cap.top-54
+        }
+      }
+    }
+    const run=()=>{if(!raf)raf=requestAnimationFrame(track)}
+    document.addEventListener('scroll',run,{passive:true})
+    window.addEventListener('resize',run);window.addEventListener('load',run);track()
+  }
+  const player=$('video')
+  if(player){
+    const status=$('#media-state')
+    const seek=()=>{
+      const mark=/^#t=(\d+(?:\.\d+)?)$/.exec(location.hash)
+      if(!mark)return
+      const second=Number(mark[1])
+      const place=()=>{if(second<player.duration)player.currentTime=second}
+      status.textContent='影片将从第 '+second+' 秒开始。点击播放后加载。'
+      if(player.readyState>=1)place()
+      else player.addEventListener('loadedmetadata',place,{once:true})
+    }
+    seek()
+    window.addEventListener('hashchange',seek)
+    player.addEventListener('error',()=>{status.textContent='当前网络无法直接播放，请使用右侧的原片下载链接。'})
+    player.addEventListener('playing',()=>{status.textContent='正在播放实飞记录。'})
+    player.addEventListener('ended',()=>{status.textContent='本段播放结束。'})
+  }
+})()

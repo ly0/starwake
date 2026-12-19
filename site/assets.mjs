@@ -1,0 +1,141 @@
+import {readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
+import {posix as path} from 'node:path'
+import {createHash} from 'node:crypto'
+import sharp from 'sharp'
+import {out,project,source,get,href,guide,photos,displays,home,external,filmURL,clips} from './paths.mjs'
+
+const stage=path.resolve(project,'.build/library-assets')
+export function target(name){
+  const dest=path.resolve(out,name)
+  if(!dest.startsWith(out+'/'))throw Error('Invalid path '+name)
+  mkdirSync(path.dirname(dest),{recursive:true})
+  return dest
+}
+export function put(name,data){writeFileSync(target(name),data)}
+export function copy(src,name=src){copyFileSync(source(src),target(name))}
+export function list(dir){
+  return readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en')).flatMap(item=>{
+    const p=path.join(dir,item.name)
+    if(item.isSymbolicLink())throw Error('Symlink '+p)
+    return item.isDirectory()?list(p):[p]
+  })
+}
+function filmPrefix(key){
+  const v=clips[Object.keys(clips).find(k=>k.startsWith('output/'+key+'/'))]
+  if(!v)throw Error('No recordings for '+key)
+  return filmURL(v).slice(0,-v.file.length)+'gallery-'+key+'-'
+}
+function script(name,js){
+  if(name==='output/Starwake-156-approach/phase.js')
+    js=js.replace("video.src=root+key+'.mp4'",`video.src='${filmPrefix('Starwake-156-approach')}'+key+'.mp4'`)
+  if(name.endsWith('/catalogue.js'))js=js.replace(/"models\/([A-Z]+-\d+\.blend)"/g,(_,file)=>JSON.stringify(external('tools/ship/hangar/'+file)))
+  if(name==='output/Starwake-162/album.js')
+    js=js.replace("e.blend + '.blend'",`'${external('tools/ship/hangar/')}' + e.blend + '.blend'`)
+  return js
+}
+function adapt(name,html){
+  const from=path.dirname(name)
+  // Preserve each self-contained exhibit's original event handlers and hashes.
+  const bridge=`<link rel="icon" href="${href('web/logo.svg')}"><script src="${href('bridge.js')}" defer></script>`
+  html=html.replace(/<\/head>/i,bridge+'</head>')
+    .replaceAll("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'")
+    .replaceAll('img-src data:', "img-src 'self' data:")
+    .replaceAll("img-src 'self' data: 'self'", "img-src 'self' data:")
+    .replaceAll("Starwake-155-docking/'+d.name+'.mp4",filmPrefix('Starwake-155-docking')+"'+d.name+'.mp4")
+    .replaceAll("Starwake-157/'+clip.key+'.mp4",filmPrefix('Starwake-157')+"'+clip.key+'.mp4")
+    .replaceAll('href="./白鹿径.html"', 'href="'+href('')+'"')
+    .replaceAll('href="白鹿径.html"', 'href="'+href('')+'"')
+    .replaceAll('href="'+href('')+'">白鹿径</a>', 'href="'+href('')+'">手册首页</a>')
+    .replace(/((?:\.\.\/)+docs\/)([\w-]+)\.md/g,(_,path,id)=>guide(id))
+    .replaceAll('ballistics.html',href('docs/ballistics-160.html'))
+  if(name.startsWith('output/Starwake-156-')){
+    html=html.replace("url('../Starwake-156-approach/mist.jpg')",`url('${href('output/Starwake-156-approach/mist.jpg')}')`)
+     .replace(/url\('(deer01-coast|wavefilm01-emitter)\.jpg'\)/g,(_,img)=>`url('${href('output/Starwake-156/'+img+'.jpg')}')`)
+  }
+  html=html.replaceAll('../tools/ship/hangar/',external('tools/ship/hangar/'))
+    .replaceAll('白鹿径-作战行动.html',href('docs/operations-171/index.html'))
+  html=html.replace(/(\bhref=["'])([a-z0-9-]+)\.md(?=[#?"'])/g,(_,q,id)=>q+guide(id))
+  html=html.replace(/\b(src|href)=("|')([a-zA-Z0-9./_-]+\.mp4)\2/g,(full,attr,q,file)=>{
+    const video=clips[path.join(from,file)]
+    if(!video)throw Error('Unknown clip '+file)
+    return attr+'='+q+filmURL(video)+q
+  })
+  // These three viewers assemble the film name after a ship has been selected.
+  if(name==='docs/siege-167.html'){
+    const root=filmURL(clips['docs/siege-167/XD-11-stroke.mp4']).replace(/[^/]+$/,'')
+    const pattern="const base=(row,suffix)=>'siege-167/'+row.code+'-'+suffix"
+    if(!html.includes(pattern))throw Error(name+' changed')
+    html=html.replace(pattern,`const base=(row,suffix)=>(suffix==='stroke.mp4'?'${root}':'siege-167/')+row.code+'-'+suffix`)
+  }
+  if(name==='docs/foundry-169.html'||name==='docs/clinic-168.html'){
+    const clip=Object.keys(clips).find(k=>k.startsWith(name.slice(0,-5)+'/')&&k.endsWith('stroke.mp4'))
+    const root=filmURL(clips[clip]).replace(/[^/]+$/,'')
+    const next=html.replace(/film\.src\s*=\s*root\s*\+\s*s\.code\s*\+\s*'-stroke\.mp4'/g,`film.src='${root}'+s.code+'-stroke.mp4'`)
+    if(next===html)throw Error(name+' changed')
+    html=next
+  }
+  return html
+}
+async function picture(key,name,small){
+  const original=source(key)
+  const bytes=readFileSync(original)
+  const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
+  const sig=createHash('sha256').update('v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
+  const stored=path.join(stage,sig+'.jpg')
+  if(!existsSync(stored)){
+    const buf=await sharp(bytes,{limitInputPixels:80000000}).resize({...options,withoutEnlargement:true})
+      .jpeg({quality:small?82:84,mozjpeg:true}).toBuffer()
+    writeFileSync(stored,buf.length<bytes.length?buf:bytes)
+  }
+  copyFileSync(stored,target(name))
+}
+export async function assets(){
+  const pending=[]
+  mkdirSync(stage,{recursive:true})
+  for(const f of list(source('docs'))){
+    const k=path.relative(project,f), ext=path.extname(k)
+    if(k.includes('-src/')||k.includes('-template-')||k.includes('/.'))continue
+    if(ext==='.html')put(k,adapt(k,get(k)))
+    else if(ext==='.jpg')pending.push([k,k,false])
+    else if(/\.(?:js|css|json|csv|png|webp|svg|sha256|vtt|txt)$/.test(k))copy(k)
+  }
+  for(const f of list(source('site/archive'))){
+    const sub=path.relative(source('site/archive'),f), name='output/'+sub, key='site/archive/'+sub
+    if(path.extname(name)==='.html')put(name,adapt(name,get(key)))
+    else if(path.extname(name)==='.js')put(name,script(name,get(key)))
+    else if(path.extname(name)==='.jpg')pending.push([key,name,false])
+    else copy(key,name)
+  }
+  for(const name of displays){
+    const k='output/'+name+'.html'
+    put(k,adapt(k,get(k)))
+  }
+  for(const pattern of ['Starwake-151/Chrome-8791','Starwake-153/flight','Starwake-154','Starwake-155']){
+    const dir=source('output/'+pattern)
+    for(const name of readdirSync(dir)){
+      if(!name.endsWith('.jpg'))continue
+      if(pattern==='Starwake-153/flight'&&!['03-ferry.jpg','04-orders.jpg'].includes(name))continue
+      if(pattern==='Starwake-154'&&name!=='menu.jpg')continue
+      if(pattern==='Starwake-155'&&!/^(live|lock|parallel|settings|titan-.+)\.jpg$/.test(name))continue
+      const k='output/'+pattern+'/'+name
+      pending.push([k,k,false])
+    }
+  }
+  copy('output/Starwake-157-scale.jpg')
+  for(const [key,p] of Object.entries(photos))pending.push([p,'covers/'+key+'.jpg',true])
+  for(const f of Object.values(clips)){
+    const img=f.file.slice(0,-4)+'.jpg'
+    copy('site/posters/'+img,'covers/'+img)
+  }
+  for(const dir of ['web/media','web/art']){
+    for(const f of list(source(dir))){
+      if(/\.(webp|png|jpg|svg)$/.test(f))copy(path.relative(project,f))
+    }
+  }
+  for(const f of ['web/logo.svg','tools/ship/Courier.png'])copy(f)
+  for(const f of ['theme.css','reader.js','bridge.js'])copy('site/'+f,f)
+  let next=0
+  const jobs=async()=>{while(next<pending.length){const i=next++;await picture(...pending[i]);if((i+1)%300===0)console.log('Figures',i+1,'/',pending.length)}}
+  await Promise.all(Array.from({length:4},jobs))
+  console.log('Figures',pending.length,'· webp, application assets and film covers copied')
+}

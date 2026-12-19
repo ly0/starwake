@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星潮 · 舰船专精实录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 38% -190px,#203d57,#0b1521 53%,#070e17);min-height:100vh;color:#e4f1f8;font:14px/1.65 system-ui,-apple-system,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums}main{width:min(1640px,100%);margin:auto;padding:20px clamp(12px,3vw,50px)}h1,h2,p,figure{margin:0}h1{font-size:clamp(21px,2.2vw,32px);font-weight:580;letter-spacing:.06em}h2{font-size:18px;font-weight:550}small{display:block;color:#88b4ca;font-size:11px;letter-spacing:.3em}a{color:#84e5f0;text-decoration:none}a:hover{text-decoration:underline}a,button{touch-action:manipulation}header,nav,footer,.title,.turns,.top{display:flex;align-items:center;gap:15px}header{margin-bottom:20px}header h1{margin-right:auto}a.play{color:#081421;font-weight:600;background:linear-gradient(115deg,#efd39b,#ffb667);padding:8px 14px}nav{border-block:1px solid #385262;gap:4px;margin-bottom:16px;background:#0b1522a1}button{font:inherit;cursor:pointer;border:1px solid transparent;background:none;color:#bfd5e0}button:hover,button:focus-visible{color:white;background:#1c3548}button:focus-visible,a:focus-visible{outline:2px solid #f6ca8b;outline-offset:2px}nav button{padding:10px clamp(13px,1.7vw,28px);border-bottom:2px solid transparent}nav button[aria-pressed=true]{background:#1d3749;color:#b9ecff;border-bottom-color:#86d5ec}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(226px,20%);gap:16px;align-items:start}
+figure,aside{border:1px solid #243b4b;background:#0c1724;min-width:0}
+#picture{display:grid;background:#030810;min-height:220px;place-items:center;cursor:zoom-in}
+#picture img{width:100%;height:auto;max-height:calc(100svh - 300px);min-height:260px;object-fit:contain}
+figcaption{border-top:1px solid #243b4b;padding:15px 18px}figcaption p{color:#b0c6d4;line-height:1.85;margin-top:5px}#position,.step{font:13px ui-monospace,Menlo,monospace;color:#8bb7cd;white-space:nowrap}
+#detail{margin-left:auto;font-size:13px}#detail[hidden]{display:none}.turns{gap:3px;margin-left:auto}.turns button{width:36px;line-height:28px;background:#102233;border:1px solid #30485d;color:#ade0f7}.turns button:hover{background:#26435d}.title{gap:10px}.top{padding:8px 12px;color:#91afc5;border-bottom:1px solid #243b4b}#list button{width:100%;padding:10px 9px;border-bottom:1px solid #243b4b;display:flex;align-items:center;gap:10px;font-size:13px;text-align:left}#list button img{width:40%;max-width:130px;object-fit:cover;aspect-ratio:1.65;background:#07101c;flex:none}#list button[aria-pressed=true]{color:#f1c487;box-shadow:inset 2px 0 #f1c487;background:linear-gradient(100deg,#254253,#163042)}#list button b{font-weight:510}.step{font-size:10px;color:#819eae;display:block;letter-spacing:.1em;margin-bottom:6px}
+footer{border-top:1px solid #243b4b;margin-top:20px;padding-top:13px;flex-wrap:wrap;justify-content:space-between;color:#8eaabb;font-size:12px}
+@media(max-width:988px){article{grid-template-columns:1fr}#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#list button{border-right:1px solid #243b4b}#list button img{width:36%}#picture img{max-height:78vh;min-height:0}}
+@media(max-width:705px){header a:nth-child(3){display:none}header{gap:9px}header small{font-size:9px}header a{font-size:12px}nav{flex-wrap:wrap;gap:2px}nav button{font-size:13px;padding:7px 10px}#list{grid-template-columns:repeat(2,minmax(0,1fr))}#picture{min-height:0}.title{flex-wrap:wrap}figcaption{padding:10px 13px}figcaption p{font-size:13px}#detail{font-size:12px}#position{font-size:11px}#list button{gap:7px;font-size:12px;padding:9px 6px}a.play{padding:6px 8px}h2{font-size:16px}}
+@media(max-width:460px){header a:nth-child(2){display:none}.step{display:none}#list button img{width:35%}}
+</style></head>
+<body><main>
+<header><h1><small>STARWAKE　/　161</small>舰船专精实录</h1><a href="traits-161.html">舰型对照</a><a href="../Starwake-160/index.html">旗舰火控</a><a href="http://127.0.0.1:8791/?pilots=1" class="play">选择驾驶员　↗</a></header>
+<nav aria-label="场景"></nav>
+<article>
+ <figure><a id="picture" target="_blank" rel="noopener"><img id="frame" alt=""></a>
+ <figcaption><div class="title"><span id="position"></span><h2 aria-live="polite"></h2><a id="detail">对照两舰 →</a></div><p id="caption"></p></figcaption></figure>
+ <aside><div class="top">场景选择<div class="turns"><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></div></div><div id="list"></div></aside>
+</article>
+<footer><span>Chrome 测试角色实机画面。点图片可查看原图，用 ← → 翻页。</span><a href="traits-161.csv">特性清单</a><a href="../Starwake-159/index.html">舰载设备</a><a href="../../docs/ports-158.html">按舰型查泊位</a><a href="../Starwake-158/index.html">找回驾驶员</a></footer>
+</main><script>
+const records=[{"k": "后勤支援", "t": "本舰特性", "b": "在 Chrome 进入驾驶舱，按 Shift + F，选「本舰特性」。晨雪的维修无人机耐久与单轮维修量都有固定加成。", "f": "play-responder-owned.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "后勤支援", "t": "从 III 到 V", "b": "选择翡港航空母舰 V。右侧显示试算的远程护盾回充量增幅从 15% 提高到 25%。点击「当前等级」可回到已学状态。", "f": "play-responder-1616.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "后勤支援", "t": "设备标称输出", "b": "同样的晨雪，按已学 III 级计算。标称 1,104 HP 是设备的单轮输出，实际收益还需换算到目标的防护层。", "f": "play-responder-gain.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "后勤支援", "t": "机库的实时参数", "b": "这名驾驶员已训练维修无人机技能。330 HP 是这一架机体每轮的维修量，另有耐久倍率，机体受到的零星损伤也会保留。", "f": "play-responder-flight.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "后勤支援", "t": "锁定受援舰船", "b": "换到守夜人，选中队友并等待锁定完成。当前无锁定时，设备不会给出对这艘船的维修预报。", "f": "play-relay-acquire.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "后勤支援", "t": "受援方预计修复量", "b": "已锁定后看右侧的距离系数、换算后上限与预计修复。实际结算以生效时的防护缺口和距离为准。", "f": "play-relay-armed.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "指挥航母", "t": "微跳与集群跳跃", "b": "云上都的微跳力场常规舰名额由船体决定。集群跳跃则另有前置课程与随等级变化的名额。", "f": "play-carrier-compare.jpg", "u": "traits-161.html?a=173&b=177"}, {"k": "指挥航母", "t": "指挥航母的投送范围", "b": "微跳力场最多携带 60 艘常规舰和 4 艘旗舰。该名驾驶员已学指挥航母专精 II 级，蓄能时间为 9 秒。", "f": "play-carrier-field.jpg", "u": "traits-161.html?a=173&b=177"}, {"k": "指挥航母", "t": "支援舰载机", "b": "本舰训练会影响对应支援机体的减速网、速度与护盾。城防发射管的机体由建筑提供支持。", "f": "play-carrier-squadron.jpg", "u": "traits-161.html?a=173&b=177"}, {"k": "工业指挥", "t": "矿潮的专精", "b": "工业指挥舰从 II 级提高至 V 级时，专用采矿舱与基础货舱会同时扩大。固定与每级无人机伤害按各自倍率相乘。", "f": "play-mining-compare.jpg", "u": "traits-161.html?a=150&b=152"}, {"k": "工业指挥", "t": "直达技能书", "b": "从技能卡点击「技能书」，检查本地库存、前置条件与报价。在港购买后还需要注入。", "f": "play-mining-skillbook.jpg", "u": "traits-161.html?a=150&b=152"}, {"k": "工业指挥", "t": "太阳熔炉", "b": "工业旗舰的工业核心消耗、采矿无人机与采矿指挥受不同技能控制。未启动工业核心时，远程护盾设备最佳射程也享受固定加成。", "f": "play-gallery-152.jpg", "u": "traits-161.html?a=150&b=152"}, {"k": "学习与应用", "t": "先查前置", "b": "从舰船特性页进入训练计划，选择对应的课程。无须购买船体即可了解相关训练要求。", "f": "play-before-skill.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "学习与应用", "t": "加入训练队列", "b": "从本站购入并注入教材，先为 I 级分配技能点，再把 II 级加入训练队列。", "f": "play-after-skill.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "学习与应用", "t": "检查已学等级", "b": "切回特性页，当前增幅已经反映 I 级。只有完成排队中的 II 级，新的增幅才会生效。", "f": "play-learned.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "学习与应用", "t": "两种专精同时生效", "b": "空海游牧接受两条航空母舰专精的伤害加成。两项分别模拟，联合效果列在同一行。", "f": "play-gallery-190.jpg", "u": "traits-161.html?a=190&b=191"}, {"k": "小屏幕", "t": "横向窗口", "b": "宽度 820 像素时保留三个区域。舰型列表与特性表可分别滚动。", "f": "play-responder-820.jpg", "u": "traits-161.html?a=180&b=185"}, {"k": "小屏幕", "t": "窄窗口", "b": "宽度 390 像素时上方舰型列表可以横向滑动，下方顺序排列模型、技能和试算结果。", "f": "play-responder-390.jpg", "u": "traits-161.html?a=180&b=185"}],groups=[...new Set(records.map(x=>x.k))]
+const $=k=>document.getElementById(k),nav=document.querySelector('nav')
+const pad=n=>String(n).padStart(2,'0')
+let current=-1
+function add(node,i,label,mini=false){
+ const b=document.createElement('button')
+ b.type='button'
+ if(!mini)b.textContent=label
+ else{
+   const image=document.createElement('img')
+   image.src=records[i].f
+   image.alt=''
+   const wrap=document.createElement('b'),index=document.createElement('span')
+   index.className='step';index.textContent=pad(i+1)
+   wrap.append(index,document.createTextNode(label))
+   b.append(image,wrap)
+ }
+ b.onclick=()=>display(i)
+ b.dataset.index=i
+ node.append(b)
+}
+for(const k of groups)add(nav,records.findIndex(x=>x.k===k),k)
+function display(k){
+ k=(k+records.length)%records.length
+ const v=records[k]
+ if(v.k!==records[current]?.k){
+   for(const n of nav.children)n.setAttribute('aria-pressed',n.textContent===v.k)
+   $('list').replaceChildren()
+   records.forEach((x,i)=>{if(x.k===v.k)add($('list'),i,x.t,true)})
+ }
+ current=k
+ for(const n of $('list').children)n.setAttribute('aria-pressed',+n.dataset.index===k)
+ $('frame').alt=v.t
+ $('frame').src=$('picture').href=v.f
+ $('position').textContent=pad(k+1)+' / '+records.length
+ document.querySelector('h2').textContent=v.t
+ $('caption').textContent=v.b
+ $('detail').hidden=!v.u
+ $('detail').href=v.u||'traits-161.html'
+}
+$('next').onclick=()=>display(current+1)
+$('prev').onclick=()=>display(current-1)
+window.addEventListener('keydown',e=>{if(e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowRight')display(current+1)
+ if(e.key==='ArrowLeft')display(current-1)
+})
+const initial=new URLSearchParams(location.search).get('view')
+display(Math.max(0,records.findIndex(x=>x.f===initial+'.jpg')))
+</script></body></html>

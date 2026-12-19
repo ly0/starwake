@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>在白鹿天垒外停船 · 星潮</title><link rel="stylesheet" href="Starwake-156/guide.css"></head>
+<body id="top" data-log="landing" style="--cover:url('deer01-coast.jpg')"><header>
+<div class="frame nav"><a class="brand" href="http://127.0.0.1:8791/?v=156"><svg width="31" height="30" viewBox="0 0 32 30" fill="none" stroke="currentColor"><path d="M2 25L16 3l14 22-14-7zM10 27l6-5 6 5M16 10v5" stroke-width="1.6"/></svg><b>星潮 <i>STARWAKE</i></b></a>
+<nav><a href="Starwake-156-landing.html" aria-current="page">城塞进场</a><a href="Starwake-156-spectrum.html" >电子战</a></nav><a class="join" href="http://127.0.0.1:8791/?v=156">进入试玩服<span>↗</span></a></div></header>
+<main class="frame"><section class="intro first"><div><div class="meta">01　/　白鹿径　 /　 白鹿庭医研院 → 白鹿天垒</div><h1>在白鹿天垒外停船</h1></div><p>选中白鹿天垒，点「落点」，将距离设为 30 km，再点「仅折航」。抵达后会继续滑行，船留在太空。</p></section>
+<section class="record" aria-label="城塞进场实录"><div class="media">
+ <div class="screen"><video controls muted playsinline preload="metadata" poster="Starwake-156/deer01-coast.jpg" src="Starwake-156/arrival.mp4" aria-label="城塞进场，Chrome 实录，无声"></video></div>
+ <div class="legendbar"><b>最后 19.75 秒　/　原速</b><a href="Starwake-156/arrival.mp4">打开录像 ↗</a></div></div>
+ <aside>
+ <div class="kicker"><span>航行记录</span><time id="time">00.00 s</time></div>
+ <div class="logline"><h2 id="phase"></h2><p id="read"></p></div>
+ <div class="telemetry"><div><span>距外缘</span><b></b></div><div><span>航速</span><b></b></div><div><span>进库回执</span><b></b></div></div>
+ <div id="moments" aria-label="跳到指定画面"></div>
+ <div class="actions"><button id="play">播放实录</button><a href="#explore">试算落点 ↓</a></div>
+ </aside>
+</section>
+<p class="footnote">太阳熔炉从白鹿庭医研院出发，飞行约 136.8 秒。画面从最后一段减速开始。 摄录对象均为隔离服测试角色。点时间标记可逐段查看。</p>
+<section class="section" id="explore">
+ <div class="intro"><div><div class="meta">02　/　落点预览</div><h2>给滑行留多远？</h2></div>
+ <p>用太阳熔炉的参数试算。拖动城塞可换视角，滑条调整距外缘的落点。这里的操作不会向游戏发出指令。</p></div>
+ <div class="survey"><div class="observatory">
+ <div class="metadata top"><span>XL　白鹿天垒</span><span data-surface>静态缩略图</span></div>
+ <div class="glass"><div class="globe">
+ <div class="object" data-mode="still" data-size="xl"><img alt="三维模型预览" src="Starwake-156/still/5334.webp"><canvas tabindex="-1" aria-label="用鼠标拖动或方向键旋转模型，Home 键复位"></canvas></div>
+ <svg viewBox="0 0 460 360" class="rings" role="img" aria-label="按城塞外缘计算的预计退出距离">
+ <g transform="translate(175 177)">
+ <path d="M-165 0H270M0 -165V165" stroke="#a2c4d942" stroke-dasharray="3 5"/>
+ <circle r="151" stroke="#75dfcd" fill="none" stroke-width="1.35"/>
+ <circle r="160" stroke="#8faebf" fill="none" stroke-dasharray="4 5" stroke-width="1.35"/>
+ <path d="M150 0H250" stroke="#e7b76c" stroke-width="1.2"/>
+ <path d="M150 -4v8M160 -4v8M170 -4v8M180 -4v8M190 -4v8M200 -4v8M210 -4v8M220 -4v8M230 -4v8M240 -4v8M250 -4v8" stroke="#b5905a"/>
+ <g id="marker" transform="translate(180)"><circle r="8" fill="#f5aa5e45"/><circle r="2.5" fill="#ffcb7f"/><path d="M0 -7V-34L-12 -46h-8" fill="none" stroke="#ffcb82"/><text x="-2" y="-55" font-size="16" fill="#ffe5b9" text-anchor="middle">30 km</text></g>
+ </g></svg></div></div>
+ <div class="rotation"><button data-turn aria-pressed="true">暂停旋转</button><button data-reset>复位</button></div>
+ </div>
+ <div class="tune">
+ <div class="datum"><div><h3>距外缘</h3><small>城塞半径 150 km</small></div><output for="distance" id="km">30 <i>km</i></output></div>
+ <input type="range" id="distance" min="10" max="100" step="1" value="30" aria-label="预设站外距离，公里">
+ <div class="steps"><button data-km="10">10</button><button data-km="20">20</button><button data-km="30">30</button><button data-km="50">50</button><button data-km="70">70</button><button data-km="100">100</button></div>
+ <dl class="specs"><div><dt>预计退出范围</dt><dd id="band">27.5 – 32.5 km</dd></div><div><dt>退出速度</dt><dd>30 m/s</dd></div><div><dt>预计继续滑行</dt><dd>1.68 km</dd></div></dl>
+ <p class="advice" id="protect"></p>
+ <div class="legend"><span>停靠 1 km</span><span>系留 10 km</span></div>
+ </div></div>
+ </section>
+ <section class="section">
+ <div class="intro"><div><div class="meta">03　/　同一落点对照</div><h2>为什么一到就进机库？</h2></div>
+ <p>三次独立测试都在距外缘 667 m、速度 100 m/s 时退出折航。这里已经在 1 km 停靠圈内，是否进库由停靠指令和权限决定。</p></div>
+ <div class="table"><table><thead><tr><th>飞行指令</th><th>折航段</th><th>服务端结果</th></tr></thead>
+ <tbody><tr><th>折航并停靠</th><td>16.8 秒</td><td>0.2 秒后入港</td></tr>
+ <tr><th>途中点「留在站外」</th><td>16.8 秒</td><td>留在站外</td></tr>
+ <tr><th>仅折航</th><td>16.8 秒</td><td>留在站外</td></tr></tbody></table></div>
+ <p class="footnote">这组是独立的服务端对照，与上方工业旗舰的实飞分开计时。途中取消停靠不会改变已确定的落点。要进港时，选中城塞按 D。</p>
+ </section>
+<section class="section"><div class="meta">04　/　操作截图</div><div class="gallery"><button class="slide" data-full="deer01-order"><img loading="lazy" src="Starwake-156/deer01-order.jpg" alt="在空间总览右键选择"><span><i>01</i><b>在空间总览右键选择</b><em>↗</em></span></button><button class="slide" data-full="deer01-plan"><img loading="lazy" src="Starwake-156/deer01-plan.jpg" alt="确认距离与预计滑行"><span><i>02</i><b>确认距离与预计滑行</b><em>↗</em></span></button><button class="slide" data-full="deer01-held"><img loading="lazy" src="Starwake-156/deer01-held.jpg" alt="查看站外减速读数"><span><i>03</i><b>查看站外减速读数</b><em>↗</em></span></button></div></section>
+<footer><span>星潮　/　0.156.0　 ·　Chrome 实录</span><a href="#top">返回顶部 ↑</a></footer>
+</main>
+<dialog id="light"><form method="dialog"><strong></strong><button>关闭　×</button></form><img alt=""></dialog>
+<script src="Starwake-156/samples.js"></script><script src="Starwake-156/catalog.js"></script><script src="Starwake-156/cast.js"></script><script src="Starwake-156/guide.js"></script></body></html>

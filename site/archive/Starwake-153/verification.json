@@ -1,0 +1,220 @@
+{
+  "title": "星潮　·　白鹿天垒进港与战场回收",
+  "version": "0.153.0",
+  "verifiedUTC": "2026-12-17T11:38:44.829365+00:00",
+  "services": [
+    {
+      "port": 8787,
+      "version": "0.153.0",
+      "switchSeconds": 2.045,
+      "matching": true,
+      "saveErrors": 0
+    },
+    {
+      "port": 8791,
+      "version": "0.153.0",
+      "switchSeconds": 1.944,
+      "matching": true,
+      "saveErrors": 0
+    }
+  ],
+  "scope": "Chrome 隔离角色实飞，独立主服与试玩服核对实际发布文件和存档。未在真实角色上测试弹射、爆船或换乘。",
+  "release": {
+    "server": "347bda727bafd8fede731b9ea05403bdbffce2a6f622d94f469d8d1bb8b5c1bd",
+    "files": "7094313ed1cd96d4fc5671fdfa871336c0c475d20d39c4622e3abe8cde57ef41",
+    "code": "4690c5d9f41c491b84b9a9980abbf8de3aa5555b333507f762063189c4e1c048",
+    "filesChecked": 6295,
+    "changed": 97,
+    "delivery": "local"
+  },
+  "warmReload": {
+    "browser": "Chrome 159.0.8154.60",
+    "pages": 12,
+    "scope": "单独的只读浏览器，跨版本重载两个端口入口与 5 个脚本，逐文件核对。此检查禁用网页脚本，实飞另在隔离服进行。"
+  },
+  "tests": [
+    {
+      "command": "npm test",
+      "seconds": 579.71,
+      "passed": true,
+      "logSHA256": "d50a8839002f9b383887b8d8dce8265e95ebc723da01c52b41f85d2b04b5b650"
+    },
+    {
+      "command": "npm run test:browser",
+      "seconds": 583.87,
+      "passed": true,
+      "logSHA256": "192e08b09c477a2ce7e44c7dd379dd7d08d3f8b37b319eba37156dc24399f0f3"
+    },
+    {
+      "command": "npm run test:citadel",
+      "seconds": 497.03,
+      "passed": true,
+      "logSHA256": "d9bf3321324476c95df2fedd74e2d5c2f6a02ec02e20e08004d0d6a1df8688a7"
+    },
+    {
+      "command": "npm run test:outfit",
+      "seconds": 445.41,
+      "passed": true,
+      "logSHA256": "8205542955b27de83e31686b4ad706f0b5d429290266cd18b9c4f93a11ad0bbf"
+    },
+    {
+      "command": "npm run test:rescue",
+      "seconds": 348.83,
+      "passed": true,
+      "logSHA256": "5b6da4bd88af569ab2ae59c92aacbe66855fbedffd0898310c300955cd4c1987"
+    },
+    {
+      "command": "npm run test:safety",
+      "seconds": 174.79,
+      "passed": true,
+      "logSHA256": "0e125dd795245a1df66c6e014d4bcbd2305fb1ace9704944ff8dd84daf910f9a"
+    },
+    {
+      "command": "npm run test:casualties",
+      "seconds": 27.62,
+      "passed": true,
+      "logSHA256": "32d864c8bc9de2ea2ddd3b22609f5722eb9a740e09749e5e61fc9064a15d8e60"
+    },
+    {
+      "command": "npm run test:capsule",
+      "seconds": 75.65,
+      "passed": true,
+      "logSHA256": "af0cf3a91dba5907137d79877caf60ba2da7d2c2e4ddd5cb10024a5779946a03"
+    },
+    {
+      "command": "npm run test:wreckmodels",
+      "seconds": 22.01,
+      "passed": true,
+      "logSHA256": "0997919e2e3124e967b30541cb5d7b74ef1a4bba8063324449e0293f41fb5733"
+    },
+    {
+      "command": "npm run test:cartographers",
+      "seconds": 122.65,
+      "passed": true,
+      "logSHA256": "af7157877cad0c0345cd0e4ebaa3405511a81fa0580ffdf57d960f62a3988806"
+    },
+    {
+      "command": "npm run test:jurisdiction",
+      "seconds": 227.45,
+      "passed": true,
+      "logSHA256": "766eacde0e731f4a3e33d47b62820417108700966b18e62cdedb34451e307b10"
+    },
+    {
+      "command": "npm run test:gunnery",
+      "seconds": 91.45,
+      "passed": true,
+      "logSHA256": "44e09b5798915a3d5ad035a775b2fd87ea728a52f152c2098a470a09227254c3"
+    },
+    {
+      "command": "npm run test:discovery",
+      "seconds": 114.82,
+      "passed": true,
+      "logSHA256": "bf66bbd77c7a02cddb0fd53a3635d3b9ecc293d9bebc549afc83f53f1e340d9d"
+    },
+    {
+      "command": "npm run test:targeting",
+      "seconds": 48.26,
+      "passed": true,
+      "logSHA256": "78b300f2d70d536644c6bdf3cc9a38351acb107fc1d6138423d0e810f73705ea"
+    },
+    {
+      "command": "npm run test:shipfocus",
+      "seconds": 94.15,
+      "passed": true,
+      "logSHA256": "047320f9e4e0c8c6017cb8e33cc9cbb16408fc0a49d42315e8282b9205629d88"
+    },
+    {
+      "command": "npm run test:formation",
+      "seconds": 193.4,
+      "passed": true,
+      "logSHA256": "0573c53bddf830b33b83ab322aea0377d76b5b922098d445c92c6977a4cc8058"
+    },
+    {
+      "command": "npm run test:stowage",
+      "seconds": 297.11,
+      "passed": true,
+      "logSHA256": "e03a859078ad6dee376bea0f6980980de22715c9efcbcb16ceb4d008440642cb"
+    },
+    {
+      "command": "npm run test:instruments",
+      "seconds": 147.65,
+      "passed": true,
+      "logSHA256": "51232e6e8f777e8c30470656b303fa79ef51d4c9899f2aa47058c68ca5563cb9"
+    },
+    {
+      "command": "npm run test:neuroscience",
+      "seconds": 27.21,
+      "passed": true,
+      "logSHA256": "5309517ba9e50754405ebacccea12ac1cae976b663d56c594128d7f510f7d765"
+    },
+    {
+      "command": "npm run test:gallery",
+      "seconds": 40.3,
+      "passed": true,
+      "logSHA256": "b6847438633d13ae381e6ec19bb682c49a395898cf8e5d73bf461d1dc32fe22d"
+    }
+  ],
+  "raceChecks": "Go 竞态检测覆盖本次城塞、客运、战损、存读档及相关传输用例。未对全部用例开启竞态检测。",
+  "scenario": "白鹿径　·　白鹿庭医研院 → 白鹿天垒，2.37412118 AU，CI-11 太阳熔炉，单舰直接折航并停靠",
+  "priorSimulation": {
+    "version": "0.152.0",
+    "alignSeconds": 58.4,
+    "warpSeconds": 6.2,
+    "exitGapM": 540,
+    "dockSeconds": 0.2
+  },
+  "flight": {
+    "alignSeconds": 58.4,
+    "warpSeconds": 58.6,
+    "exitSpeedMS": 36,
+    "exitGapM": 2983,
+    "firstGridGapM": 2976,
+    "exitToDockSeconds": 80.8,
+    "elapsedSeconds": 197.8,
+    "samples": 1010,
+    "repeatedFrames": 0,
+    "frameRate": 25,
+    "simulationHz": 5,
+    "format": "1600×1000 H.264 无声录像，默认 5 倍速，时间由服务器模拟步计数。跃迁段航速按服务端下发曲线计算。",
+    "videoSHA256": "c00855503c91c67b643f8304c2a90362b7b56f6c5bf7145f0efa75092d861cb4",
+    "coastOnly": [
+      {
+        "seconds": 0.0,
+        "speedMS": 36,
+        "state": "idle"
+      },
+      {
+        "seconds": 6.3,
+        "speedMS": 31,
+        "state": "idle"
+      },
+      {
+        "seconds": 14.1,
+        "speedMS": 26,
+        "state": "idle"
+      }
+    ],
+    "manualDockAfterGlide": true,
+    "capsuleHeldOutside": true,
+    "passengerPilotOnly": "到站为太空舱，两船位置、舰船数量和余额不变"
+  },
+  "testsWithAllHulls": {
+    "fittedLossChecks": 200,
+    "arrivalFixSamples": 2412,
+    "arrivalClassCountIncludingCapsule": 201,
+    "wreckModels": 200
+  },
+  "meshComparison": {
+    "subject": "TT-11 测试场景",
+    "baseline": "本轮优化前的残骸原型",
+    "before": 726576,
+    "after": 299874,
+    "submittedTriangleReductionPercent": 58.73,
+    "note": "只统计该视角绘制的三角形数，不能用来推断实际帧率或其他设备表现。"
+  },
+  "rollback": "隔离主服与试玩服各完成一次升级，并分别模拟交换文件后、启动后回退。上线前核对两代源码重建和存档。",
+  "bounds": [
+    "本次跃迁物理覆盖单舰直达城塞。停靠线为城塞外缘 1 km。实际时间随舰船、装配和落点变化。",
+    "本地功能、仿真与 Chrome 验证。未验证十万并发或所有客户端。"
+  ]
+}

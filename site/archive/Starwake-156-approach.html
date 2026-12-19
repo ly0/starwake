@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>白鹿天垒 · 入港对照 ｜ 星潮</title>
+<link rel="stylesheet" href="Starwake-156/guide.css">
+<link rel="stylesheet" href="Starwake-156-approach/phase.css">
+</head>
+<body data-log="approach" style="--cover:url('../Starwake-156-approach/mist.jpg')">
+<header>
+ <div class="frame nav">
+  <a class="brand" href="http://127.0.0.1:8791/?v=156"><svg width="31" height="30" viewBox="0 0 32 30" fill="none" stroke="currentColor"><path d="M2 25L16 3l14 22-14-7zM10 27l6-5 6 5M16 3v15"/></svg>星潮<i>STARWAKE</i></a>
+  <nav><a aria-current="page" href="#top">入港对照</a><a href="Starwake-156-landing.html">预选落点</a><a href="Starwake-156-spectrum.html">电子战</a></nav>
+  <a class="join" href="http://127.0.0.1:8791/?v=156">进入试玩服<span>↗</span></a>
+ </div>
+</header>
+<main class="frame">
+ <section class="intro first">
+  <div><div class="meta">01　/　白鹿径　 ·　 白鹿庭医研院 → 白鹿天垒</div><h1>为什么一到就进库？</h1></div>
+  <p>距外缘 <strong>1 km</strong> 内，已申请停靠且获准的船最快 <strong>0.2 秒</strong> 就能入港。对照同一落点的两次飞行，再看看工业旗舰如何靠近泊位。</p>
+ </section>
+ <div class="voyages" aria-label="选择实飞录像" role="group">
+  <button type="button" data-voyage="ring" aria-pressed="true"><i>01</i><span>折航并停靠<small>巡光者　·　854 m</small></span></button>
+  <button type="button" data-voyage="hold" aria-pressed="false"><i>02</i><span>中途撤销停靠<small>巡光者　·　854 m</small></span></button>
+  <button type="button" data-voyage="sun" aria-pressed="false"><i>03</i><span>圈外自动接近<small>太阳熔炉　·　2,819 m</small></span></button>
+ </div>
+ <div class="record">
+  <div class="media">
+   <div class="screen"><video id="film" preload="auto" playsinline muted controls aria-label="Chrome 实飞录像"></video></div>
+   <div class="legendbar"><span>实录　/　从折航减速段开始</span><a download id="download">保存录像　↘</a></div>
+  </div>
+  <aside class="ledger">
+   <div class="kicker"><span>进场读数</span><time id="offset"></time></div>
+   <div class="logline"><h2 id="phase"></h2><p id="explain"></p></div>
+   <div class="telemetry">
+    <div><span id="range-label">退出落点</span><b id="gap"></b></div>
+    <div><span id="speed-label">退出航速</span><b id="velocity"></b></div>
+    <div><span>停靠申请</span><b id="intent"></b></div>
+   </div>
+   <div id="cue"></div>
+   <div class="actions"><button id="start" type="button">播放实录</button><button id="rate" type="button" title="切换 1 倍、0.25 倍和 2 倍播放速度">原速 1×</button></div>
+  </aside>
+ </div>
+ <section class="receipt">
+  <div class="r-title"><b id="result"></b><span id="sum"></span></div>
+  <div class="r-line" aria-hidden="true"></div>
+  <ol class="slices"></ol>
+  <p id="reason"></p>
+ </section>
+ <p class="footnote">录像来自隔离服上的三次实际飞行。时间条采用整趟航程的服务端步数。录像保留了最后一段折航和后续动作，入库镜头从获准停靠后开始。位置以当时收到的测量值为准。</p>
+
+ <section class="section" id="hulls">
+  <div class="intro"><div><div class="meta">02　/　200 艘舰船及太空舱</div><h2>换一艘船，落点会变吗？</h2></div>
+   <p>每种载具在同一条 2.37 AU 航线上取 8,192 个出发时刻。选一艘船，对比近端折航和指定 30 km 时的落点。</p></div>
+  <div class="sample-bench">
+   <div class="chooser">
+    <label for="pick">测试载具</label>
+    <select id="pick" aria-controls="headline"></select>
+    <div class="portrait"><img id="ship" alt=""><span id="family"></span></div>
+    <div class="quick"><button type="button" data-index="0">巡光者</button><button type="button" data-index="152">太阳熔炉</button><button type="button" data-index="192">永昼王座</button><button type="button" data-index="200">太空舱</button></div>
+   </div>
+   <div class="measurements">
+    <div class="kicker"><span>距外缘　/　km</span><b id="count"></b></div>
+    <h3 id="headline"></h3>
+    <div class="gauge" role="img" aria-label="近端折航的落点范围">
+     <div class="scale"><div class="inner"></div><div class="ringmark"><span>1 km</span></div><div class="interval"><b></b></div></div>
+     <div class="units"></div>
+    </div>
+    <dl class="specs">
+     <div><dt>近端落点范围</dt><dd id="window"></dd></div>
+     <div><dt>近端落点中位数</dt><dd id="mid"></dd></div>
+     <div><dt>退出航速</dt><dd id="exit"></dd></div>
+     <div><dt>无推力滑行估算</dt><dd id="coast"></dd></div>
+     <div><dt>指定 30 km 的落点</dt><dd id="stand"></dd></div>
+    </dl>
+    <p class="advice">绿色区间表示 1 km 停靠圈，金色横线表示退出落点范围，白线为中位数。只选「仅折航」时，落进圈内也不申请停靠。</p>
+   </div>
+  </div>
+  <details><summary>这些读数是怎样得到的？</summary><p>本页用《星潮》0.156.0 服务端的落点计算，固定起点、目标城塞和测试驾驶员，让指令在连续的模拟步发出。近端指直接飞到入口，30 km 按城塞外缘到舰船表面的距离计算。圈内次数按未取整的距离统计，包含恰好在边界上的读数。展示数据仅代表这些样本。</p><p>下方查表使用测试驾驶员的基础配置。上方太阳熔炉录像采用另一组技能，退出速度 36 m/s。装备、技能、临时效果和出发时刻都会影响实际飞行。滑行估算取退出速度乘以惯性时间常数，未计入主动转向、碰撞、推进或电子战。</p></details>
+ </section>
+ <section class="section how">
+  <div class="meta">03　/　飞行指令</div>
+  <h2>想在外面看城塞</h2>
+  <ol>
+   <li><b>出发前</b><p>在同星系另一航区，选中白鹿天垒，点「落点」，再点「仅折航 · 30 km」。此距离通常在系留圈外，留意附近威胁。</p></li>
+   <li><b>折航中</b><p>已经点了「折航并停靠」时，在折航结束前点上方的「留在站外」。保留这次落点和退出速度。</p></li>
+   <li><b>到达后</b><p>需要进库时选中城塞，按 D 申请停靠。进库后点「入港记录」，查看三段用时。仅在同一条自动进港指令中显示完整三段。</p></li>
+  </ol>
+  <a class="more" href="Starwake-156-landing.html">查看 30 km 实飞，拖动城塞预览落点　↗</a>
+ </section>
+ <footer><span>星潮　/　0.156.0　 ·　Chrome 实录</span><a href="#top">返回顶部 ↑</a></footer>
+</main>
+<script src="Starwake-156-approach/measure.js"></script>
+<script src="Starwake-156-approach/phase.js"></script>
+</body></html>

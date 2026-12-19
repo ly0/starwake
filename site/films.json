@@ -1,0 +1,1436 @@
+{
+ "clips": {
+  "docs/abyss.mp4": {
+   "bytes": 76273490,
+   "duration": 68.95,
+   "file": "abyss.mp4",
+   "h": 1000,
+   "sha256": "f396e9bad584f0be3abfd363fe8f28251f2e9e97232efdadca6d59adcb305b0b",
+   "title": "失联观测站 · 深渊行动",
+   "w": 1760
+  },
+  "docs/airwaves.mp4": {
+   "bytes": 53336642,
+   "duration": 74.61,
+   "file": "airwaves.mp4",
+   "h": 1000,
+   "sha256": "c0711c128dfcf7c5ee114170447ed4be6ea6c2993c5e7a4e1e4edbac2361d59f",
+   "title": "随航的第一天",
+   "w": 1760
+  },
+  "docs/alidade.mp4": {
+   "bytes": 67497638,
+   "duration": 96.4,
+   "file": "alidade.mp4",
+   "h": 1080,
+   "sha256": "bf4dfe080d32c60b456aa179e8faeb875fbbd550c59c747fcde3d80be34bbb9c",
+   "title": "两座星门，一颗主星",
+   "w": 1920
+  },
+  "docs/along-the-axis.mp4": {
+   "bytes": 65841305,
+   "duration": 61.92,
+   "file": "along-the-axis.mp4",
+   "h": 1080,
+   "sha256": "376f32fe558be27dd197fcf1888d052fb61363f88b6ac391bbbaf32a8597af13",
+   "title": "岚港到凝霜冰库",
+   "w": 1920
+  },
+  "docs/altitudes.mp4": {
+   "bytes": 67020448,
+   "duration": 71.03,
+   "file": "altitudes.mp4",
+   "h": 1080,
+   "sha256": "7eea19c130487b4f81c9a58cc0f253262098b036a104ff1ad868a154aeeb9f68",
+   "title": "立体进场 · 从岚港到信风 IX",
+   "w": 1920
+  },
+  "docs/annuli.mp4": {
+   "bytes": 46733555,
+   "duration": 75.41,
+   "file": "annuli.mp4",
+   "h": 1080,
+   "sha256": "5017b6cd45469ffc753f8463dab010441f05e7994fb95a660bce3df94a05a768",
+   "title": "两座潮镜光学城",
+   "w": 1920
+  },
+  "docs/approach-arc.mp4": {
+   "bytes": 11704651,
+   "duration": 24.26,
+   "file": "approach-arc.mp4",
+   "h": 1080,
+   "sha256": "59eb2ebc26fc657c22f09a1bae79e4658563ecc2c0ed2e8657a0b623d5f2fac9",
+   "title": "门心上方十公里",
+   "w": 1920
+  },
+  "docs/approaches.mp4": {
+   "bytes": 61668567,
+   "duration": 70.42,
+   "file": "approaches.mp4",
+   "h": 1080,
+   "sha256": "931852f796665b0646654d06fdc4ad94440383e4aadf443f6be67f8dfa5ff418",
+   "title": "同一座星门的两次进场",
+   "w": 1920
+  },
+  "docs/armillary.mp4": {
+   "bytes": 17296472,
+   "duration": 70.78,
+   "file": "armillary.mp4",
+   "h": 1080,
+   "sha256": "692288b3b56e7ee66fc7148a115319b542e43994505af020ae23151356894655",
+   "title": "旋转星系看门距",
+   "w": 1920
+  },
+  "docs/berthing.mp4": {
+   "bytes": 33093666,
+   "duration": 33.9,
+   "file": "berthing.mp4",
+   "h": 960,
+   "sha256": "f771b558ed6ececdcd08d20926aa1e1baa67f1cd68b454dba7b1da7fbf014c1b",
+   "title": "返航灯列",
+   "w": 1664
+  },
+  "docs/beyondlimb.mp4": {
+   "bytes": 73980349,
+   "duration": 89.16,
+   "file": "beyondlimb.mp4",
+   "h": 1080,
+   "sha256": "e2cca7104bb6ee9c75054beb2c851af94197e2ce34629e8c1400d938995c6df6",
+   "title": "主星和门址 · 越过曙光 I",
+   "w": 1920
+  },
+  "docs/bill-of-lading.mp4": {
+   "bytes": 27902733,
+   "duration": 71.8,
+   "file": "bill-of-lading.mp4",
+   "h": 1080,
+   "sha256": "15f83007b939bf6fc8b906f0421f32349725f374f54bb43b01e36e083d097c3d",
+   "title": "一张运单的航程",
+   "w": 1920
+  },
+  "docs/bluehour.mp4": {
+   "bytes": 41034926,
+   "duration": 40.81,
+   "file": "bluehour.mp4",
+   "h": 1080,
+   "sha256": "bc35642b001f43c1943bf922a4cfad20177ab6af65e99dad92d531c4c0eac6e6",
+   "title": "双岸 · 从曙光 III 到信风 IV-1",
+   "w": 1920
+  },
+  "docs/bow.mp4": {
+   "bytes": 49246757,
+   "duration": 49.11,
+   "file": "bow.mp4",
+   "h": 1080,
+   "sha256": "f6c03f0fc6597936ea5fc0acc7a94f03c2150aef71f95c464ae09170254c38ef",
+   "title": "定向与转向",
+   "w": 1920
+  },
+  "docs/bullion.mp4": {
+   "bytes": 103239649,
+   "duration": 93.88,
+   "file": "bullion.mp4",
+   "h": 1080,
+   "sha256": "7805335d4ee3c4597c840215bbd85724723872263f7dc25b180de93a7ad3c575",
+   "title": "夜铱商路 · 从岚港到北极滨",
+   "w": 1920
+  },
+  "docs/castoff.mp4": {
+   "bytes": 42062993,
+   "duration": 34.53,
+   "file": "castoff.mp4",
+   "h": 1000,
+   "sha256": "8b0201d0f2140c8f3eda72bd771fbc685243349d4114ddaa9847a8be55ed6163",
+   "title": "巡光者的第一趟采集",
+   "w": 1760
+  },
+  "docs/circuit-137.mp4": {
+   "bytes": 24214531,
+   "duration": 60.58,
+   "file": "circuit-137.mp4",
+   "h": 1080,
+   "sha256": "8bb2242061bc0cdc46dc4353cf107a36da558e8aa012dfe1af2aa4b2f23a3b7d",
+   "title": "岚港的红名和信风门的来船",
+   "w": 1920
+  },
+  "docs/clinic-168/FA-11-stroke.mp4": {
+   "bytes": 2138034,
+   "duration": 4.83,
+   "file": "FA-11-stroke.mp4",
+   "h": 900,
+   "sha256": "69c623f28b34b2e4a932884ea2dd8c3aaa0188c8d1d3cf8ab4cc530cc63c1287",
+   "title": "救援 · 辅助旗舰 FA-11",
+   "w": 1600
+  },
+  "docs/clinic-168/FA-32-stroke.mp4": {
+   "bytes": 1972330,
+   "duration": 4.83,
+   "file": "FA-32-stroke.mp4",
+   "h": 900,
+   "sha256": "f036e1e2ea40852aa9bd717eaafda05252a3a135df804fcdb96ab672bd73a7f9",
+   "title": "救援 · 辅助旗舰 FA-32",
+   "w": 1600
+  },
+  "docs/clinic-168/FA-53-stroke.mp4": {
+   "bytes": 2202673,
+   "duration": 4.83,
+   "file": "FA-53-stroke.mp4",
+   "h": 900,
+   "sha256": "bb8273f1765ade76329aad0e3d9a17cfce3e397e501ff63a787f8f5565608317",
+   "title": "救援 · 辅助旗舰 FA-53",
+   "w": 1600
+  },
+  "docs/clinic-168/FA-74-stroke.mp4": {
+   "bytes": 1986079,
+   "duration": 4.83,
+   "file": "FA-74-stroke.mp4",
+   "h": 900,
+   "sha256": "2e510936a86ea3200aec3f55c25030031ef4fa59654f4786e80a91c46d747f49",
+   "title": "救援 · 辅助旗舰 FA-74",
+   "w": 1600
+  },
+  "docs/clinic-168/FX-11-stroke.mp4": {
+   "bytes": 2037517,
+   "duration": 4.83,
+   "file": "FX-11-stroke.mp4",
+   "h": 900,
+   "sha256": "3cfecbfe5cb703d593d9970a92ae497b0755a4d0c38da3bd8af087861396904f",
+   "title": "救援 · 辅助旗舰 FX-11",
+   "w": 1600
+  },
+  "docs/clinic-168/FX-72-stroke.mp4": {
+   "bytes": 2160422,
+   "duration": 4.83,
+   "file": "FX-72-stroke.mp4",
+   "h": 900,
+   "sha256": "d281f82ec2448428f77da9a8bd9f23fdc8deaa65f9c5f2938f09e7cc8835ebee",
+   "title": "救援 · 辅助旗舰 FX-72",
+   "w": 1600
+  },
+  "docs/coldchain.mp4": {
+   "bytes": 50540864,
+   "duration": 66.34,
+   "file": "coldchain.mp4",
+   "h": 1000,
+   "sha256": "795850ffab07f2211c7f12deb03cf87fb38baab85d68bd189c67aaa1fe56ec32",
+   "title": "前往凝霜冰库",
+   "w": 1760
+  },
+  "docs/continuum.mp4": {
+   "bytes": 33757618,
+   "duration": 76.5,
+   "file": "continuum.mp4",
+   "h": 1080,
+   "sha256": "46b4d7d01655277fdc6c0c221ce1121753933b77cf5e1b4a824f42e435fa730c",
+   "title": "星座之下",
+   "w": 1920
+  },
+  "docs/course.mp4": {
+   "bytes": 33646171,
+   "duration": 81.25,
+   "file": "course.mp4",
+   "h": 1080,
+   "sha256": "395f8a2d1705a48ef1b25ab9b3648b0da3e6ece91d50c88f5af0973e6db77675",
+   "title": "折航测距 · 最后一百万公里",
+   "w": 1920
+  },
+  "docs/crosscut.mp4": {
+   "bytes": 44239024,
+   "duration": 73.23,
+   "file": "crosscut.mp4",
+   "h": 1080,
+   "sha256": "74e1906821a8d5ffade7c98427e1ef6b1897055ec2a6c0cecc105d364a6eef8d",
+   "title": "两次掠过信风门",
+   "w": 1920
+  },
+  "docs/daybreak.mp4": {
+   "bytes": 67655409,
+   "duration": 75.32,
+   "file": "daybreak.mp4",
+   "h": 1080,
+   "sha256": "2591664bd092ad6056bbd35b23803274585fc22fea3e5130259abb0138488783",
+   "title": "从低轨飞到外缘深空",
+   "w": 1920
+  },
+  "docs/depthpass.mp4": {
+   "bytes": 33519001,
+   "duration": 60.77,
+   "file": "depthpass.mp4",
+   "h": 1080,
+   "sha256": "ade69da97be077ede3d8b7f27a8e04f67f3d2b2dd2f6685c6c405a8bb363c188",
+   "title": "旋转星图再过门",
+   "w": 1920
+  },
+  "docs/dispatchfit.mp4": {
+   "bytes": 24656427,
+   "duration": 60.07,
+   "file": "dispatchfit.mp4",
+   "h": 1000,
+   "sha256": "bdbd63b4e3b8ad67c1e04e4dd0ed76eb5a295f7c90fcea7beb002850e69e8aaf",
+   "title": "轻装快线",
+   "w": 1760
+  },
+  "docs/drive.mp4": {
+   "bytes": 16720156,
+   "duration": 38.96,
+   "file": "drive.mp4",
+   "h": 1080,
+   "sha256": "a9be0e33b3d4d7e21da316d2f044b378cfdc9a6d9e415285a3c42393c35bfff1",
+   "title": "巡光者的推力与惯性",
+   "w": 1920
+  },
+  "docs/eclipse-pass.mp4": {
+   "bytes": 38826676,
+   "duration": 61.78,
+   "file": "eclipse-pass.mp4",
+   "h": 1080,
+   "sha256": "fc097309cbc27e2659d5ad23a6f7a79f4e57d8bb11cabedcd856f1571103cd53",
+   "title": "同一座门与两条折航线",
+   "w": 1920
+  },
+  "docs/eightgates.mp4": {
+   "bytes": 202502443,
+   "duration": 178.12,
+   "file": "eightgates.mp4",
+   "h": 1080,
+   "sha256": "92c278df11b990fe45554507cea3ee228ede5f8bfbbba77e1085172d6f12ffc1",
+   "title": "八次过门",
+   "w": 1920
+  },
+  "docs/embersea.mp4": {
+   "bytes": 70374005,
+   "duration": 62.8,
+   "file": "embersea.mp4",
+   "h": 1000,
+   "sha256": "80a3cc6be99e037e6819bc2e6ccb64c0e7a936ed26b06e700fa3ffe4e3dc77b1",
+   "title": "从烬海岚港飞往内侧观测点",
+   "w": 1760
+  },
+  "docs/estuary.mp4": {
+   "bytes": 23110768,
+   "duration": 50.45,
+   "file": "estuary.mp4",
+   "h": 1080,
+   "sha256": "8b8e3bc4de63270c6af878fc3bd428d0adb7e7d3ab367b23596d0c3d379dff71",
+   "title": "从海洋行星到绿洲高轨",
+   "w": 1920
+  },
+  "docs/feeder.mp4": {
+   "bytes": 55532343,
+   "duration": 78.5,
+   "file": "feeder.mp4",
+   "h": 1080,
+   "sha256": "df7f5e59b6d6da90fbd4d81af676103f2a2944c41ae529010e89655111175997",
+   "title": "墨玉要塞至绯红城",
+   "w": 1920
+  },
+  "docs/finishline.mp4": {
+   "bytes": 68785617,
+   "duration": 77.14,
+   "file": "finishline.mp4",
+   "h": 1080,
+   "sha256": "35c26097adeadebe082ac57643ae71296d51c33ad50c28d6f9e1aadeb1e74aaf",
+   "title": "折光杯 · 信风门前的两次落点",
+   "w": 1920
+  },
+  "docs/first-order-141.mp4": {
+   "bytes": 66587186,
+   "duration": 119.92,
+   "file": "first-order-141.mp4",
+   "h": 1080,
+   "sha256": "71531c58425fe7163dfbe481bac54e733766e8d68d108969b418bfbb1f2c0b8d",
+   "title": "岚港首单",
+   "w": 1920
+  },
+  "docs/flight-school.mp4": {
+   "bytes": 71270122,
+   "duration": 121.27,
+   "file": "flight-school.mp4",
+   "h": 1000,
+   "sha256": "27deda4086c818f103d0a287b135e85639ebc12d6aefaa256674610577e502bc",
+   "title": "两分钟飞行课",
+   "w": 1760
+  },
+  "docs/flight.mp4": {
+   "bytes": 33627072,
+   "duration": 28.92,
+   "file": "flight.mp4",
+   "h": 900,
+   "sha256": "8fff362eec50cac3f96732c6526e6cd87bf2834633509ddf4294d99c098a7c68",
+   "title": "早期驾驶舱记录",
+   "w": 1600
+  },
+  "docs/flightpath.mp4": {
+   "bytes": 34721845,
+   "duration": 51.57,
+   "file": "flightpath.mp4",
+   "h": 1080,
+   "sha256": "68c88cd5e57a56aaadfa2569f0fb743fd028a13c2e8f5ea37776ce74d37fd865",
+   "title": "双队会合",
+   "w": 1920
+  },
+  "docs/foldcharge.mp4": {
+   "bytes": 49795627,
+   "duration": 63.98,
+   "file": "foldcharge.mp4",
+   "h": 1080,
+   "sha256": "5509d7f52a45aa32a852ce1ef7343da36d2d8b859cbee2ee966ad6dd2154c7bb",
+   "title": "从零电量出发",
+   "w": 1920
+  },
+  "docs/foundry-169/CI-11-stroke.mp4": {
+   "bytes": 10418946,
+   "duration": 20.83,
+   "file": "CI-11-stroke.mp4",
+   "h": 900,
+   "sha256": "fd642d799f47bb7c7c4b606ff725b998aa8e432a40b56d017bf713617f69503a",
+   "title": "工场 · 工业舰 CI-11",
+   "w": 1600
+  },
+  "docs/foundry-169/CI-32-stroke.mp4": {
+   "bytes": 10470240,
+   "duration": 20.83,
+   "file": "CI-32-stroke.mp4",
+   "h": 900,
+   "sha256": "d9e6e7809631f1bfa519b6617820b367b31c2ca00664604a30273a00f7c2f04b",
+   "title": "工场 · 工业舰 CI-32",
+   "w": 1600
+  },
+  "docs/foundry-169/CI-53-stroke.mp4": {
+   "bytes": 10413750,
+   "duration": 20.83,
+   "file": "CI-53-stroke.mp4",
+   "h": 900,
+   "sha256": "1ff0413084d96ec89c6b92019a794c1b068746666169b9f591f75bc8fb175118",
+   "title": "工场 · 工业舰 CI-53",
+   "w": 1600
+  },
+  "docs/foundry-169/CI-74-stroke.mp4": {
+   "bytes": 8891664,
+   "duration": 20.83,
+   "file": "CI-74-stroke.mp4",
+   "h": 900,
+   "sha256": "444745d6ac1d1d646cdc696d9b93af940e1dff5a2957bb00731db4097932c459",
+   "title": "工场 · 工业舰 CI-74",
+   "w": 1600
+  },
+  "docs/foundry-169/IT-31-stroke.mp4": {
+   "bytes": 10886240,
+   "duration": 20.83,
+   "file": "IT-31-stroke.mp4",
+   "h": 900,
+   "sha256": "e463b31ff5b39f7bb84b226c1cbd31fd3dc9034bd4fdd42c076cae177b0a2ac7",
+   "title": "工场 · 工业舰 IT-31",
+   "w": 1600
+  },
+  "docs/foundry-169/IT-72-stroke.mp4": {
+   "bytes": 10195772,
+   "duration": 20.83,
+   "file": "IT-72-stroke.mp4",
+   "h": 900,
+   "sha256": "4f6fe1eb33d0a6d973b290f3a2f7c050dca6af3537e8dc6e211e29665733a5d2",
+   "title": "工场 · 工业舰 IT-72",
+   "w": 1600
+  },
+  "docs/foundry.mp4": {
+   "bytes": 71079914,
+   "duration": 95.99,
+   "file": "foundry.mp4",
+   "h": 1080,
+   "sha256": "56c633251b90182686a1442bb264b8fb9537b6d5c247cbd090ecb2676c335bcb",
+   "title": "熔潮工场 · 工业舰与舰队压缩",
+   "w": 1920
+  },
+  "docs/frost-run.mp4": {
+   "bytes": 82541734,
+   "duration": 70.95,
+   "file": "frost-run.mp4",
+   "h": 1080,
+   "sha256": "164e02b0116bec1a50b08e886501c496dd6bf13b71139b72b1290cdf8733ac6f",
+   "title": "霜环作业",
+   "w": 1920
+  },
+  "docs/gatelight.mp4": {
+   "bytes": 35126756,
+   "duration": 45.25,
+   "file": "gatelight.mp4",
+   "h": 1080,
+   "sha256": "854e808233e9d61603ab19f9a5880a422013ab093ba57ea210b35b00a284aaee",
+   "title": "孤灯双门",
+   "w": 1920
+  },
+  "docs/gatepass.mp4": {
+   "bytes": 128243202,
+   "duration": 113.99,
+   "file": "gatepass.mp4",
+   "h": 1080,
+   "sha256": "a2be21c6a1603efc044e486bdfcfaf4f3b6bf0932a6d6ba0ab294c7b625fa9ea",
+   "title": "三次过门，从曙光到雁归",
+   "w": 1920
+  },
+  "docs/glassgate.mp4": {
+   "bytes": 9447875,
+   "duration": 24.85,
+   "file": "glassgate.mp4",
+   "h": 1080,
+   "sha256": "6f873faa4701e69be7986acb797bfe84656aaba62a845e342f362a8d5dfa0b9b",
+   "title": "观测双弧门",
+   "w": 1920
+  },
+  "docs/guide-lights.mp4": {
+   "bytes": 63145066,
+   "duration": 56.97,
+   "file": "guide-lights.mp4",
+   "h": 1080,
+   "sha256": "76b8f4a7f86ca0ce749925863c9e68827001d794cb092e635920e736c7fc421f",
+   "title": "雁灯领航",
+   "w": 1920
+  },
+  "docs/helm-140.mp4": {
+   "bytes": 44386017,
+   "duration": 70.5,
+   "file": "helm-140.mp4",
+   "h": 1080,
+   "sha256": "8b3fbdc4dab4b6c62f63c92531ac71d9585cca62d30a9130de9a02652be52f7e",
+   "title": "鹞风首航",
+   "w": 1920
+  },
+  "docs/helm-burn.mp4": {
+   "bytes": 31236217,
+   "duration": 39.67,
+   "file": "helm-burn.mp4",
+   "h": 1000,
+   "sha256": "6258f3c1b78b10cab52eb93d36b95d21e2245897ab0dd2db70adbc7eddea9e5f",
+   "title": "岚港前的两次收油选择",
+   "w": 1760
+  },
+  "docs/helm-contact.mp4": {
+   "bytes": 40226866,
+   "duration": 33.9,
+   "file": "helm-contact.mp4",
+   "h": 1080,
+   "sha256": "6eb05561586b06da6652cd1290078e53ec9e0f1364c3ea39eea8b6b905fce2dd",
+   "title": "近港收油与擦碰",
+   "w": 1920
+  },
+  "docs/helm-crew.mp4": {
+   "bytes": 40566795,
+   "duration": 40.21,
+   "file": "helm-crew.mp4",
+   "h": 1080,
+   "sha256": "602a26e35b21a7ee550bafb921e598fc7bd878d483bfba4a7c9e6c0ab74109b3",
+   "title": "跟拍岚港商船",
+   "w": 1920
+  },
+  "docs/helm-drift.mp4": {
+   "bytes": 21775281,
+   "duration": 30.97,
+   "file": "helm-drift.mp4",
+   "h": 1080,
+   "sha256": "531904957fcd315a2de2a044ff4500eb95a9f26a6e613b08fbf84d13936af454",
+   "title": "反推与滑行",
+   "w": 1920
+  },
+  "docs/helm-forecast.mp4": {
+   "bytes": 11938068,
+   "duration": 33.59,
+   "file": "helm-forecast.mp4",
+   "h": 944,
+   "sha256": "4160dcdc829e96e48f9b48d152ed880bc1f84ec518fabdcdb402732c610fe236",
+   "title": "六秒航速预报",
+   "w": 1600
+  },
+  "docs/helm-orbit.mp4": {
+   "bytes": 59455210,
+   "duration": 52.13,
+   "file": "helm-orbit.mp4",
+   "h": 1080,
+   "sha256": "a4ae67047ad19ff7052e244f546e98c3da8cc84fc5d3f9b2c8d8f056434e7606",
+   "title": "环绕与收油",
+   "w": 1920
+  },
+  "docs/helm-trial.mp4": {
+   "bytes": 19615962,
+   "duration": 45.61,
+   "file": "helm-trial.mp4",
+   "h": 1080,
+   "sha256": "509ba15b1493204faa597214fa575bd9b287f6c8074c9d70e66f5b14fd28a003",
+   "title": "手动操舵和试航",
+   "w": 1920
+  },
+  "docs/helm-twins.mp4": {
+   "bytes": 19498360,
+   "duration": 44.73,
+   "file": "helm-twins.mp4",
+   "h": 1080,
+   "sha256": "225bc630219761dc54e81229444b81198755aabdfaca0af851c9deb492df8c5b",
+   "title": "反推和双舰试飞",
+   "w": 1920
+  },
+  "docs/helm-wake.mp4": {
+   "bytes": 33149441,
+   "duration": 44.05,
+   "file": "helm-wake.mp4",
+   "h": 1080,
+   "sha256": "456f7c9bf5bf468d8b9422dd20e108f1f920313a8a3c120d39681fdd1ec16c34",
+   "title": "僚舰视角看反推",
+   "w": 1920
+  },
+  "docs/helm.mp4": {
+   "bytes": 41208490,
+   "duration": 62.58,
+   "file": "helm.mp4",
+   "h": 1080,
+   "sha256": "50306295cdb0df05cc95e11474ae748fcd4ef7b6375cb60927133e6e39bc1e7b",
+   "title": "从岚港飞往信风",
+   "w": 1920
+  },
+  "docs/homeward.mp4": {
+   "bytes": 31024930,
+   "duration": 40.43,
+   "file": "homeward.mp4",
+   "h": 1080,
+   "sha256": "4d074be9bfaf57f17e8968650048499369ccac5cc5f63ea0455d3776c99b9f8f",
+   "title": "归阵 · 星门接应",
+   "w": 1920
+  },
+  "docs/horizon.mp4": {
+   "bytes": 56059361,
+   "duration": 97.4,
+   "file": "horizon.mp4",
+   "h": 1080,
+   "sha256": "ced8bf252590ee6f8ef3cf82d15299344d170649c29bb73c9399fcf7dbab0720",
+   "title": "冰库外的一公里",
+   "w": 1920
+  },
+  "docs/intertide.mp4": {
+   "bytes": 83790731,
+   "duration": 94.51,
+   "file": "intertide.mp4",
+   "h": 1080,
+   "sha256": "39316a073baafa0c5ff88906eda141ac5bfc54376b32dde6c351cbb936b33c4e",
+   "title": "从燧海到黑曜柱",
+   "w": 1920
+  },
+  "docs/journey.mp4": {
+   "bytes": 130716938,
+   "duration": 112.28,
+   "file": "journey.mp4",
+   "h": 1080,
+   "sha256": "cd09012c75022ee271cd9224fa67a83b81ab0014e9239c0c6606c5a2881b7e45",
+   "title": "五跳直达双泽自由港",
+   "w": 1920
+  },
+  "docs/keel.mp4": {
+   "bytes": 30445082,
+   "duration": 39.18,
+   "file": "keel.mp4",
+   "h": 1000,
+   "sha256": "a0e0f83deac2f7864e9a068490df888023da9a5eece45650ea4b158f9e9d5e99",
+   "title": "交会后 · 两次交会",
+   "w": 1760
+  },
+  "docs/landfall.mp4": {
+   "bytes": 29281291,
+   "duration": 58.71,
+   "file": "landfall.mp4",
+   "h": 1080,
+   "sha256": "c1594dc43b03eddf884132224b52b952edbb6f753cd793e7e880bee475f657be",
+   "title": "从岚港的夜面飞到信风门",
+   "w": 1920
+  },
+  "docs/lanes.mp4": {
+   "bytes": 11157481,
+   "duration": 39.33,
+   "file": "lanes.mp4",
+   "h": 1080,
+   "sha256": "f0fdf3ec1dc0525fc16f74aeab8b3c803a8e714f9247578f372f3562734e0620",
+   "title": "航道两端",
+   "w": 1920
+  },
+  "docs/lantern.mp4": {
+   "bytes": 59660138,
+   "duration": 65.5,
+   "file": "lantern.mp4",
+   "h": 1080,
+   "sha256": "fb93c8884195cd78a72388084edf310dd22ac3493444b8a5d23aab8e1f75b1c1",
+   "title": "归航灯",
+   "w": 1920
+  },
+  "docs/lengths.mp4": {
+   "bytes": 28920069,
+   "duration": 40.51,
+   "file": "lengths.mp4",
+   "h": 1080,
+   "sha256": "3b4b355f0503f9e612edc6659f8e61003da831598379b97ccdcecb71d679c1ba",
+   "title": "一把尺",
+   "w": 1920
+  },
+  "docs/logflight.mp4": {
+   "bytes": 38978803,
+   "duration": 60.05,
+   "file": "logflight.mp4",
+   "h": 1080,
+   "sha256": "eee636a5b8f91f868f0dd5901e5520c1a78d851a8b8f4eba2cc89ba7fbdd933c",
+   "title": "两次折航，一次过门",
+   "w": 1920
+  },
+  "docs/longglass.mp4": {
+   "bytes": 12525763,
+   "duration": 25.32,
+   "file": "longglass.mp4",
+   "h": 1080,
+   "sha256": "3e6054acdab9b4d1b5749309474088f3ee5b004815e2ffe91da6e7ad91546645",
+   "title": "百公里舷窗",
+   "w": 1920
+  },
+  "docs/longlook.mp4": {
+   "bytes": 42374760,
+   "duration": 59.7,
+   "file": "longlook.mp4",
+   "h": 1080,
+   "sha256": "ac38bfb6726ac15d3d7df172e33a6b76710f5d2d63ddf21129fb223e61e2ce6e",
+   "title": "从岚港看信风门",
+   "w": 1920
+  },
+  "docs/longwave.mp4": {
+   "bytes": 22430858,
+   "duration": 56.2,
+   "file": "longwave.mp4",
+   "h": 1080,
+   "sha256": "7fa55ce9e75ebf6b381bc94ac93ececabdd02cb35b4b50c14bd66f78033b4feb",
+   "title": "从信风门传来的信号",
+   "w": 1920
+  },
+  "docs/lookout.mp4": {
+   "bytes": 38395967,
+   "duration": 41.98,
+   "file": "lookout.mp4",
+   "h": 1080,
+   "sha256": "97cba5c16c996f5b1b51cd6cd9ffbc78f5282e26fa32775d6451f1b1f9e2482a",
+   "title": "在两端等同一艘船",
+   "w": 1920
+  },
+  "docs/mechanism.mp4": {
+   "bytes": 29187733,
+   "duration": 79.24,
+   "file": "mechanism.mp4",
+   "h": 1000,
+   "sha256": "eca73d8a364489470dc80af964eb85ceb624ee325ddb842ef2b48d7b018676d6",
+   "title": "双环试车",
+   "w": 1760
+  },
+  "docs/meridian.mp4": {
+   "bytes": 47069438,
+   "duration": 91.93,
+   "file": "meridian.mp4",
+   "h": 1080,
+   "sha256": "aae0c93355ae5a053b28f94758a7de0b3400b6d749becba5375457ebd8481ed5",
+   "title": "相隔 39.71 AU 看同一颗星",
+   "w": 1920
+  },
+  "docs/moonlight.mp4": {
+   "bytes": 29030334,
+   "duration": 53.81,
+   "file": "moonlight.mp4",
+   "h": 1080,
+   "sha256": "5c74a5ac40b3c81a452eef7ccf1ff6104605b34057890045fe75c028d271e68b",
+   "title": "月影之下 · 冰库至星门",
+   "w": 1920
+  },
+  "docs/near-and-far.mp4": {
+   "bytes": 24792778,
+   "duration": 48.25,
+   "file": "near-and-far.mp4",
+   "h": 1080,
+   "sha256": "32cb275d6cc85e76ddab84f8f504fb852ec7558b18d596e62a0ddd524e65ae6d",
+   "title": "在空间站外测量星门",
+   "w": 1920
+  },
+  "docs/nearspace.mp4": {
+   "bytes": 34910764,
+   "duration": 93.75,
+   "file": "nearspace.mp4",
+   "h": 1080,
+   "sha256": "8765a3a1b97f53ec369c1fa816a2014d2315f6b8eb606927064fd03d61d82fb4",
+   "title": "从星系轨道到星门近场",
+   "w": 1920
+  },
+  "docs/observatory.mp4": {
+   "bytes": 10449801,
+   "duration": 61.26,
+   "file": "observatory.mp4",
+   "h": 1080,
+   "sha256": "a3271ffe9d03c5f94f9b21b4e0218a4b9ba6774a49d2d858573e2c307d252b1c",
+   "title": "天体观测",
+   "w": 1920
+  },
+  "docs/orbital-homes.mp4": {
+   "bytes": 63148303,
+   "duration": 63.73,
+   "file": "orbital-homes.mp4",
+   "h": 1080,
+   "sha256": "2b532a43f54ec75fa1d6072366c5f7614f989c0fcb0c0733d2024a7db3c4c7a7",
+   "title": "分别绕行的星港与门",
+   "w": 1920
+  },
+  "docs/orbits.mp4": {
+   "bytes": 90515117,
+   "duration": 86.53,
+   "file": "orbits.mp4",
+   "h": 1080,
+   "sha256": "a221dab725fa60b72b245784436247e304d181e58c154bd87f8b467a71802fc0",
+   "title": "星港与行星的三维航行",
+   "w": 1920
+  },
+  "docs/outerrange.mp4": {
+   "bytes": 53140259,
+   "duration": 64.08,
+   "file": "outerrange.mp4",
+   "h": 1080,
+   "sha256": "cc728a2f9934aeb336e13243a06927336d3123fdb8fee7a7f955ef9231aa37ae",
+   "title": "门顶百公里",
+   "w": 1920
+  },
+  "docs/overrun.mp4": {
+   "bytes": 54665426,
+   "duration": 71.87,
+   "file": "overrun.mp4",
+   "h": 1000,
+   "sha256": "ff8b6960a152a6e28a973d197228fb67b8a582d34d44e52c77690a011c32fe47",
+   "title": "双舰越过三十公里",
+   "w": 1760
+  },
+  "docs/packets.mp4": {
+   "bytes": 53752910,
+   "duration": 60.02,
+   "file": "packets.mp4",
+   "h": 1080,
+   "sha256": "78aba8caaed86c64400ca707e76e7e0638152dd9bfde395c191213fb46700cf5",
+   "title": "跟船去月面精炼所",
+   "w": 1920
+  },
+  "docs/parade.mp4": {
+   "bytes": 40559083,
+   "duration": 51.7,
+   "file": "parade.mp4",
+   "h": 1080,
+   "sha256": "1781f0a6a0d61c0838743fda7f019576b1232db61f4d6cbbd131c6ca49345ae2",
+   "title": "同向三处",
+   "w": 1920
+  },
+  "docs/parallax.mp4": {
+   "bytes": 16697974,
+   "duration": 59.97,
+   "file": "parallax.mp4",
+   "h": 1080,
+   "sha256": "4fd96be832b094f192f8241a43be2b97e548a11714de577dc082f67d2eefc5f5",
+   "title": "从岚港望向信风门",
+   "w": 1920
+  },
+  "docs/parallel.mp4": {
+   "bytes": 28626807,
+   "duration": 33.98,
+   "file": "parallel.mp4",
+   "h": 1000,
+   "sha256": "c2fbd2905b59e0558fb6e0f1afc20797dcc1cfabad7217713eeb097ab6e2e9c7",
+   "title": "在岚港外与焚星并航",
+   "w": 1760
+  },
+  "docs/piers.mp4": {
+   "bytes": 71980680,
+   "duration": 87.89,
+   "file": "piers.mp4",
+   "h": 1080,
+   "sha256": "ec39662b372825adbba3d6d1a388a9245864983031838915f9767794489f53f9",
+   "title": "换港后的最近星门",
+   "w": 1920
+  },
+  "docs/planetshine.mp4": {
+   "bytes": 21875655,
+   "duration": 54.97,
+   "file": "planetshine.mp4",
+   "h": 1080,
+   "sha256": "8a19df3297cc81fed07cce7946d9fbe34ff279be210ff5bf6dac3d3db93abdfe",
+   "title": "看同一名飞行员从岚港飞到信风门",
+   "w": 1920
+  },
+  "docs/polarflight.mp4": {
+   "bytes": 15660257,
+   "duration": 21.19,
+   "file": "polarflight.mp4",
+   "h": 1080,
+   "sha256": "0594d2f4f9bf8600d11aba52e3ced5ca8063c0d689958b4df44bd94ab220140b",
+   "title": "门底到门顶",
+   "w": 1920
+  },
+  "docs/radials.mp4": {
+   "bytes": 63661683,
+   "duration": 90.06,
+   "file": "radials.mp4",
+   "h": 1080,
+   "sha256": "353e9bdc8eab34ae6c692bbbf51be1fd2aba348283f332bb9f3c8a59d7db9531",
+   "title": "信风门的两侧",
+   "w": 1920
+  },
+  "docs/regatta.mp4": {
+   "bytes": 72215339,
+   "duration": 54.01,
+   "file": "regatta.mp4",
+   "h": 1080,
+   "sha256": "19acc33751fdf1800fa9f2a4f0fb7ae9f8bf98fe7cfcb23aaa0125bdc047b8bf",
+   "title": "一跳和两跳谁先到",
+   "w": 2400
+  },
+  "docs/relay-survey.mp4": {
+   "bytes": 69649409,
+   "duration": 89.93,
+   "file": "relay-survey.mp4",
+   "h": 1080,
+   "sha256": "3c223eaf8e9d27e762abeefe552af83c96da8c9219bc72b12fcbbc8d0fa74a45",
+   "title": "勘测委托 · 从岚港接单到回港交付",
+   "w": 1920
+  },
+  "docs/relay.mp4": {
+   "bytes": 57372612,
+   "duration": 60.73,
+   "file": "relay.mp4",
+   "h": 1080,
+   "sha256": "8e68251b0cf073689de41812384b34f983cf947b7146fdca006b772aa7dc455c",
+   "title": "从曙光到信风",
+   "w": 1920
+  },
+  "docs/returnpoint.mp4": {
+   "bytes": 60560233,
+   "duration": 75.6,
+   "file": "returnpoint.mp4",
+   "h": 1080,
+   "sha256": "ebe52606f86a22804d0a1802c4b5eab43150a9c211927ba9e812443b197c0b61",
+   "title": "回到信风门上方八公里",
+   "w": 1920
+  },
+  "docs/ringpass.mp4": {
+   "bytes": 52473551,
+   "duration": 44.93,
+   "file": "ringpass.mp4",
+   "h": 1080,
+   "sha256": "0ba795e24a736f0538a55c0dd3b8d50d071f558b6015b14fcb6d971454482bdc",
+   "title": "穿环 · 航行镜头",
+   "w": 1920
+  },
+  "docs/runway.mp4": {
+   "bytes": 63236628,
+   "duration": 110.02,
+   "file": "runway.mp4",
+   "h": 1000,
+   "sha256": "57cdce64c04696dca72a2fb95ed58d0328edcb12e97a92280838fdc4758d1fa4",
+   "title": "岚港试航",
+   "w": 1760
+  },
+  "docs/shortway.mp4": {
+   "bytes": 98931765,
+   "duration": 112.42,
+   "file": "shortway.mp4",
+   "h": 1080,
+   "sha256": "6528207f9f59a21bf9239a64c2e6ccdc9cf5d93b33d422c5dee1b7f1d2392ee6",
+   "title": "最短航线与返航",
+   "w": 1920
+  },
+  "docs/siege-167/DN-11-stroke.mp4": {
+   "bytes": 2410133,
+   "duration": 4.83,
+   "file": "DN-11-stroke.mp4",
+   "h": 900,
+   "sha256": "0b4e6f063d7516b9af49180c500f9a250f7d82b7c994a85806790a49a337e941",
+   "title": "无畏舰 · 会战 DN-11",
+   "w": 1600
+  },
+  "docs/siege-167/DN-32-stroke.mp4": {
+   "bytes": 2132169,
+   "duration": 4.83,
+   "file": "DN-32-stroke.mp4",
+   "h": 900,
+   "sha256": "dc9773810ae7aaaf7ee0087f6343e6258e50b7c79497cb2b5193aa2ae400a4e0",
+   "title": "无畏舰 · 会战 DN-32",
+   "w": 1600
+  },
+  "docs/siege-167/DN-53-stroke.mp4": {
+   "bytes": 2291298,
+   "duration": 4.83,
+   "file": "DN-53-stroke.mp4",
+   "h": 900,
+   "sha256": "05a92b25ed64ce613968c2d2a63f773583622237c80d8bea6a42be2046bc6a70",
+   "title": "无畏舰 · 会战 DN-53",
+   "w": 1600
+  },
+  "docs/siege-167/DN-74-stroke.mp4": {
+   "bytes": 2113316,
+   "duration": 4.83,
+   "file": "DN-74-stroke.mp4",
+   "h": 900,
+   "sha256": "cfa4947aca1c03f30c2b0d3c0fb908a297aae8e9fb21cefa8beb47a9fc19a150",
+   "title": "无畏舰 · 会战 DN-74",
+   "w": 1600
+  },
+  "docs/siege-167/LC-11-stroke.mp4": {
+   "bytes": 2388826,
+   "duration": 4.83,
+   "file": "LC-11-stroke.mp4",
+   "h": 900,
+   "sha256": "e94fce99eb84fcb15886b955c092d22507ffba2d4334f3efc27dc00ee904f811",
+   "title": "无畏舰 · 会战 LC-11",
+   "w": 1600
+  },
+  "docs/siege-167/LC-32-stroke.mp4": {
+   "bytes": 2100607,
+   "duration": 4.83,
+   "file": "LC-32-stroke.mp4",
+   "h": 900,
+   "sha256": "fc6b13aecc4fca0ff4d60d410a073274a0b10dedeb99ec06ddabb46f1cae4edf",
+   "title": "无畏舰 · 会战 LC-32",
+   "w": 1600
+  },
+  "docs/siege-167/LC-53-stroke.mp4": {
+   "bytes": 2242223,
+   "duration": 4.83,
+   "file": "LC-53-stroke.mp4",
+   "h": 900,
+   "sha256": "c596dd98e0e3e75cf6256ac13d9050e03b11c0b298cf7a786e9dfa4071754e1c",
+   "title": "无畏舰 · 会战 LC-53",
+   "w": 1600
+  },
+  "docs/siege-167/LC-74-stroke.mp4": {
+   "bytes": 2365510,
+   "duration": 4.83,
+   "file": "LC-74-stroke.mp4",
+   "h": 900,
+   "sha256": "aae4f0126ab871a722525a354d578f11831a378c5622723557d292b19233ec4e",
+   "title": "无畏舰 · 会战 LC-74",
+   "w": 1600
+  },
+  "docs/siege-167/ND-11-stroke.mp4": {
+   "bytes": 2443784,
+   "duration": 4.83,
+   "file": "ND-11-stroke.mp4",
+   "h": 900,
+   "sha256": "a1301e149afefd00c2a881f1479cd47ad053f2f6c223511f814ea6b362d00ad7",
+   "title": "无畏舰 · 会战 ND-11",
+   "w": 1600
+  },
+  "docs/siege-167/ND-32-stroke.mp4": {
+   "bytes": 2021914,
+   "duration": 4.83,
+   "file": "ND-32-stroke.mp4",
+   "h": 900,
+   "sha256": "094e88dda63b33a9cc8faca9888a854744861605ffb6adfddd7830f9b88cc1cf",
+   "title": "无畏舰 · 会战 ND-32",
+   "w": 1600
+  },
+  "docs/siege-167/ND-53-stroke.mp4": {
+   "bytes": 2447240,
+   "duration": 4.83,
+   "file": "ND-53-stroke.mp4",
+   "h": 900,
+   "sha256": "d99e33b93cb019226b094ea4bbce1dbb1a8f9c90012ede6e09fa507c12d9327c",
+   "title": "无畏舰 · 会战 ND-53",
+   "w": 1600
+  },
+  "docs/siege-167/ND-74-stroke.mp4": {
+   "bytes": 2329087,
+   "duration": 4.83,
+   "file": "ND-74-stroke.mp4",
+   "h": 900,
+   "sha256": "a89f622e33970f9cda4067f19df2f08f76c9084c99b75972771a7236311ca689",
+   "title": "无畏舰 · 会战 ND-74",
+   "w": 1600
+  },
+  "docs/siege-167/XD-11-stroke.mp4": {
+   "bytes": 2141094,
+   "duration": 4.83,
+   "file": "XD-11-stroke.mp4",
+   "h": 900,
+   "sha256": "2288ce406f5f738af11ba799b92eca377b78bed30afc81aea8913402334a8190",
+   "title": "无畏舰 · 会战 XD-11",
+   "w": 1600
+  },
+  "docs/siege-167/XD-32-stroke.mp4": {
+   "bytes": 2350845,
+   "duration": 4.83,
+   "file": "XD-32-stroke.mp4",
+   "h": 900,
+   "sha256": "93c8f7484dcd9cae99f175de3d6facf4c3c0040c01770cfab7f80fb20dfd1eed",
+   "title": "无畏舰 · 会战 XD-32",
+   "w": 1600
+  },
+  "docs/siege-167/XD-53-stroke.mp4": {
+   "bytes": 2636873,
+   "duration": 4.83,
+   "file": "XD-53-stroke.mp4",
+   "h": 900,
+   "sha256": "476a0cdd9ca759d3681aa1055b7d45e693cbd14d09922583e65e2c4433302469",
+   "title": "无畏舰 · 会战 XD-53",
+   "w": 1600
+  },
+  "docs/siege-167/XD-74-stroke.mp4": {
+   "bytes": 2004607,
+   "duration": 4.83,
+   "file": "XD-74-stroke.mp4",
+   "h": 900,
+   "sha256": "26ceced85b053c313162a6d3fa3b05fd63bde37086a5df2947088e006d983e4e",
+   "title": "无畏舰 · 会战 XD-74",
+   "w": 1600
+  },
+  "docs/silver-sails.mp4": {
+   "bytes": 56390523,
+   "duration": 70.64,
+   "file": "silver-sails.mp4",
+   "h": 1080,
+   "sha256": "a3485e4828cc468f18c3a650ca5fbc310ec246c0ae2b69b809717fc810619fd1",
+   "title": "银帆",
+   "w": 1920
+  },
+  "docs/sisterports.mp4": {
+   "bytes": 53721061,
+   "duration": 72.91,
+   "file": "sisterports.mp4",
+   "h": 1080,
+   "sha256": "a4c0642d19b9b2fc3321348216262a514247eae6dc8515e57bc4f5e34ddc9835",
+   "title": "同月两港与远方的星门",
+   "w": 1920
+  },
+  "docs/skybridge.mp4": {
+   "bytes": 64427288,
+   "duration": 84.77,
+   "file": "skybridge.mp4",
+   "h": 1080,
+   "sha256": "b047c1fe05e2efcbf7ab2615a9d16495cfd6bd9011312eb5c0708d91250e48bc",
+   "title": "从风筝座到落灰峡",
+   "w": 1920
+  },
+  "docs/squadron.mp4": {
+   "bytes": 33295411,
+   "duration": 31.56,
+   "file": "squadron.mp4",
+   "h": 1080,
+   "sha256": "042c98b4d26471fb80e13dc502dd51ded461183302354e70c100f80a2ee9e8a6",
+   "title": "追星者",
+   "w": 1920
+  },
+  "docs/stowage.mp4": {
+   "bytes": 32727110,
+   "duration": 61.01,
+   "file": "stowage.mp4",
+   "h": 1000,
+   "sha256": "95d4918969d45c13654aea0982bfa03f299ac35995b741f59dbe7566cd634ff6",
+   "title": "岚港换装",
+   "w": 1760
+  },
+  "docs/sundial.mp4": {
+   "bytes": 59546254,
+   "duration": 83.96,
+   "file": "sundial.mp4",
+   "h": 1080,
+   "sha256": "a8d9c10913dd9d889bdb5b09acaa6fafba4acb5153b83b3e986af369d9ba228e",
+   "title": "跨过船坞的影界",
+   "w": 1920
+  },
+  "docs/sunpass.mp4": {
+   "bytes": 48686539,
+   "duration": 62.63,
+   "file": "sunpass.mp4",
+   "h": 1080,
+   "sha256": "9af88694b61dc19e7d3d83b59cd79684890e447bd04a7e91853cd36e7447a4b5",
+   "title": "月面港与深空门",
+   "w": 1920
+  },
+  "docs/sunrise.mp4": {
+   "bytes": 35461651,
+   "duration": 61.27,
+   "file": "sunrise.mp4",
+   "h": 1080,
+   "sha256": "c1c82620830f8b05852a03e8e4d074456227d86950f21323ac49d19528cb055d",
+   "title": "偏食与凌日",
+   "w": 1920
+  },
+  "docs/terminal-170/harbor.mp4": {
+   "bytes": 23619356,
+   "duration": 51.12,
+   "file": "harbor.mp4",
+   "h": 1080,
+   "sha256": "0129ea82ffa8fddda3184bf9998fdf925f0b23b9ee13990f9d45b2f47b5da307",
+   "title": "白鹿径的旗舰泊位",
+   "w": 1920
+  },
+  "docs/threelights.mp4": {
+   "bytes": 59888253,
+   "duration": 66.96,
+   "file": "threelights.mp4",
+   "h": 1080,
+   "sha256": "23ae4d59c8c7eedbe6c05e9eb1dc0f38dda643fa3ec0d2f2dd3a5d9e500ebefb",
+   "title": "三座门 · 从曙光到白鹿径",
+   "w": 1920
+  },
+  "docs/towers.mp4": {
+   "bytes": 32488992,
+   "duration": 50.42,
+   "file": "towers.mp4",
+   "h": 1080,
+   "sha256": "6869f980af636ffbc25ed735374b29b2c50a3218238474a18e30f438b748f45d",
+   "title": "六座港、两道门和对侧设施",
+   "w": 1920
+  },
+  "docs/traffic.mp4": {
+   "bytes": 19993572,
+   "duration": 35.26,
+   "file": "traffic.mp4",
+   "h": 1080,
+   "sha256": "bf75ffc3b086c0a30f91fa99f6bc160f1d6913fa9c8865429140eb5dd62341b0",
+   "title": "门区中的旁观视角",
+   "w": 1920
+  },
+  "docs/transits.mp4": {
+   "bytes": 35948147,
+   "duration": 50.62,
+   "file": "transits.mp4",
+   "h": 1080,
+   "sha256": "825c8c310a32423391535424db36aa9629097fafabf2022a075afcbe6f807a67",
+   "title": "一个星系，两种门址",
+   "w": 1920
+  },
+  "docs/twinpass.mp4": {
+   "bytes": 13353234,
+   "duration": 24.99,
+   "file": "twinpass.mp4",
+   "h": 1028,
+   "sha256": "c775345b08b9f3d5b970aa8931c787163c2f9f7230aa70d48e522bee6256a58b",
+   "title": "碧涛坞与雷鸣场 · 两座门同步观察",
+   "w": 2800
+  },
+  "docs/twoharbors.mp4": {
+   "bytes": 67639122,
+   "duration": 84.74,
+   "file": "twoharbors.mp4",
+   "h": 1080,
+   "sha256": "11c07bc083294720b59060a93b4caa48541976be947310e88e910882fe307b42",
+   "title": "两座月港的舷窗",
+   "w": 1920
+  },
+  "docs/umbra.mp4": {
+   "bytes": 46822620,
+   "duration": 84.05,
+   "file": "umbra.mp4",
+   "h": 1080,
+   "sha256": "da283c8ab6391f9a33081861530081f9fc4acfa0d69310364bf0c2cb77df0169",
+   "title": "月缘之后的流萤塔星门",
+   "w": 1920
+  },
+  "docs/voyage.mp4": {
+   "bytes": 19841428,
+   "duration": 52.5,
+   "file": "voyage.mp4",
+   "h": 1080,
+   "sha256": "1230a53e9e46f71604f62736155913baf493c46c62c0acbfa54543d730bf27c4",
+   "title": "岚港到信风的航线巡览",
+   "w": 1920
+  },
+  "docs/wayfinder.mp4": {
+   "bytes": 40663600,
+   "duration": 50.88,
+   "file": "wayfinder.mp4",
+   "h": 1080,
+   "sha256": "379caab0207344fb8d028d735d779dc2a6414cb2b5905b6af3c0f2f74dfb6f51",
+   "title": "从行星到接收门",
+   "w": 1920
+  },
+  "docs/whalelight.mp4": {
+   "bytes": 56818310,
+   "duration": 70.03,
+   "file": "whalelight.mp4",
+   "h": 1000,
+   "sha256": "b4d2296a78016e4682181708515ebd20f78d43122dddaa7ec315abee4ca5f579",
+   "title": "鲸灯搜救 · 三舰协同",
+   "w": 1760
+  },
+  "docs/zenith.mp4": {
+   "bytes": 45526037,
+   "duration": 69.57,
+   "file": "zenith.mp4",
+   "h": 1080,
+   "sha256": "9600f3bc1bbe60b25c9f8bd6d372ee28c6982c053af458ca1ca77e93313ade4b",
+   "title": "门顶的航迹簿",
+   "w": 1920
+  },
+  "output/Starwake-129.mp4": {
+   "bytes": 31520990,
+   "duration": 33.77,
+   "file": "gallery-output-Starwake-129.mp4",
+   "h": 960,
+   "sha256": "6a80a8273ad1c7b74895fd28c9519e0ff25938285a3b1c6974e42f0f7cdd641e",
+   "title": "岚港外，六舰同采",
+   "w": 1664
+  },
+  "output/Starwake-153/flight/whitestag.mp4": {
+   "bytes": 72665790,
+   "duration": 40.4,
+   "file": "gallery-flight-whitestag.mp4",
+   "h": 1000,
+   "sha256": "c00855503c91c67b643f8304c2a90362b7b56f6c5bf7145f0efa75092d861cb4",
+   "title": "白鹿天垒 · 抵达与入港",
+   "w": 1600
+  },
+  "output/Starwake-154/approach.mp4": {
+   "bytes": 77231141,
+   "duration": 42.62,
+   "file": "gallery-Starwake-154-approach.mp4",
+   "h": 1000,
+   "sha256": "d05516f808697f09b6bf338d0fb1f7015d602d95f00fa0b09bbdc44754921def",
+   "title": "进场途中留在站外",
+   "w": 1600
+  },
+  "output/Starwake-155-docking/berth.mp4": {
+   "bytes": 27438301,
+   "duration": 14.83,
+   "file": "gallery-Starwake-155-docking-berth.mp4",
+   "h": 1000,
+   "sha256": "8edcd9dcf51244e0d72941018098e7cda9dc8abad193b88505da030a86253c2d",
+   "title": "星港停靠 · 进港记录",
+   "w": 1600
+  },
+  "output/Starwake-155-docking/hold.mp4": {
+   "bytes": 27903540,
+   "duration": 20.62,
+   "file": "gallery-Starwake-155-docking-hold.mp4",
+   "h": 1000,
+   "sha256": "5ca9e210b137a953062602bad83036020b5e139cc0e9ecb78cbf98ed141b44af",
+   "title": "星港停靠 · 中止停靠",
+   "w": 1600
+  },
+  "output/Starwake-155-docking/sun.mp4": {
+   "bytes": 80808015,
+   "duration": 116.92,
+   "file": "gallery-Starwake-155-docking-sun.mp4",
+   "h": 1000,
+   "sha256": "ec4dc742a74daad6b0276b71f295fc8cce500969847b5864f8a12e2557638d81",
+   "title": "星港停靠 · 太阳熔炉",
+   "w": 1600
+  },
+  "output/Starwake-155/repair.mp4": {
+   "bytes": 16927017,
+   "duration": 38.42,
+   "file": "gallery-Starwake-155-repair.mp4",
+   "h": 1000,
+   "sha256": "1c999b7890e079f50eede247c2bc826f9b687fd305ae8a2ad9aa93f14f4f7430",
+   "title": "站外维修与损管",
+   "w": 1600
+  },
+  "output/Starwake-156-approach/hold.mp4": {
+   "bytes": 28000245,
+   "duration": 20.58,
+   "file": "gallery-Starwake-156-approach-hold.mp4",
+   "h": 1000,
+   "sha256": "c0ac6f82cd039669fe759fa9d3ec2c1d85564690d6bc2add9124ee3f5fe8534f",
+   "title": "城塞进场 · 站外待命",
+   "w": 1600
+  },
+  "output/Starwake-156-approach/ring.mp4": {
+   "bytes": 27513014,
+   "duration": 14.83,
+   "file": "gallery-Starwake-156-approach-ring.mp4",
+   "h": 1000,
+   "sha256": "5abfbe455c21cde047bc835a53ea084d13a6e602bd2a02b9034078e2727ba302",
+   "title": "城塞进场 · 停靠圈",
+   "w": 1600
+  },
+  "output/Starwake-156-approach/sun.mp4": {
+   "bytes": 70402833,
+   "duration": 92.88,
+   "file": "gallery-Starwake-156-approach-sun.mp4",
+   "h": 1000,
+   "sha256": "67c0bec0a9a456f22f51521b2b5fb1d4ff0b48380faab522f92683458f713633",
+   "title": "城塞进场 · 太阳熔炉",
+   "w": 1600
+  },
+  "output/Starwake-156/arrival.mp4": {
+   "bytes": 17971867,
+   "duration": 19.75,
+   "file": "gallery-Starwake-156-arrival.mp4",
+   "h": 1000,
+   "sha256": "a47e76bde3aa4cb447d5c0dde1273e23fc1f2c00ce589285dcf9360b96b414b5",
+   "title": "白鹿天垒 · 进场落点",
+   "w": 1600
+  },
+  "output/Starwake-156/signals.mp4": {
+   "bytes": 4087645,
+   "duration": 17.12,
+   "file": "gallery-Starwake-156-signals.mp4",
+   "h": 900,
+   "sha256": "c05100c8a8b58e2b53177982386e3ae890355bf34cd1d7a94320c0a771663259",
+   "title": "电子战与反制",
+   "w": 1440
+  },
+  "output/Starwake-157/gate.mp4": {
+   "bytes": 29006680,
+   "duration": 27.33,
+   "file": "gallery-Starwake-157-gate.mp4",
+   "h": 1000,
+   "sha256": "80ade23015430786c5128886b396dd3f29e99e34cb8417e166e3cb860fc5b07d",
+   "title": "星门附近的交通",
+   "w": 1600
+  },
+  "output/Starwake-157/pier.mp4": {
+   "bytes": 18470100,
+   "duration": 14.04,
+   "file": "gallery-Starwake-157-pier.mp4",
+   "h": 1000,
+   "sha256": "46d48d7d96d8a0caa5c5fd4af360b1502449f98cc31aa989b9f39c8f8374c759",
+   "title": "停靠点与港务船",
+   "w": 1600
+  },
+  "output/Starwake-157/yard.mp4": {
+   "bytes": 25047925,
+   "duration": 13.17,
+   "file": "gallery-Starwake-157-yard.mp4",
+   "h": 1000,
+   "sha256": "bfc995e643b864ec1668327950be4ae89d5cc50e5d48b3f0ee937d9f991aa76e",
+   "title": "船坞外的交通",
+   "w": 1600
+  },
+  "output/Starwake-163/arc.mp4": {
+   "bytes": 42605607,
+   "duration": 53.78,
+   "file": "gallery-Starwake-163-arc.mp4",
+   "h": 900,
+   "sha256": "b63561c9477a37e5cfbc8ac359e721a40900c6f2591acf7905f0385075f27785",
+   "title": "航迹盘与定点飞行",
+   "w": 1600
+  },
+  "output/Starwake-164/titans.mp4": {
+   "bytes": 212641578,
+   "duration": 72.0,
+   "file": "gallery-Starwake-164-titans.mp4",
+   "h": 1080,
+   "sha256": "0401a6c0557d6acc1b4caf34ac133bf3a64acfccc0a8a327ffdd2b8a6b300054",
+   "title": "近看八艘泰坦",
+   "w": 1920
+  },
+  "output/Starwake-165/carriers.mp4": {
+   "bytes": 301253848,
+   "duration": 112.0,
+   "file": "gallery-Starwake-165-carriers.mp4",
+   "h": 1080,
+   "sha256": "d35882acb0359cb8f3f9c77f528bdc367216ef89f68d234fdac7ae82b7cc51e4",
+   "title": "航母飞行甲板",
+   "w": 1920
+  },
+  "output/星潮-白鹿径母舰战.mp4": {
+   "bytes": 91080700,
+   "duration": 92.52,
+   "file": "gallery-mothership.mp4",
+   "h": 1080,
+   "sha256": "c6fc606f2a31a7149716bf41e6e6ccc0d554f4922f7faa12c2d808d5b298ff64",
+   "title": "白鹿径 · 决战黯星母舰",
+   "w": 1920
+  }
+ },
+ "release": "v0.172.0"
+}

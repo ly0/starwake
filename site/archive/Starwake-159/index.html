@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星潮 · 舰队出航实录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 38% -190px,#203d57,#0b1521 53%,#070e17);min-height:100vh;color:#e4f1f8;font:14px/1.65 system-ui,-apple-system,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums}main{width:min(1640px,100%);margin:auto;padding:20px clamp(12px,3vw,50px)}h1,h2,p,figure{margin:0}h1{font-size:clamp(21px,2.2vw,32px);font-weight:580;letter-spacing:.06em}h2{font-size:18px;font-weight:550}small{display:block;color:#88b4ca;font-size:11px;letter-spacing:.3em}a{color:#84e5f0;text-decoration:none}a:hover{text-decoration:underline}a,button{touch-action:manipulation}header,nav,footer,.title,.turns,.top{display:flex;align-items:center;gap:15px}header{margin-bottom:20px}header h1{margin-right:auto}a.play{color:#081421;font-weight:600;background:linear-gradient(115deg,#efd39b,#ffb667);padding:8px 14px}nav{border-block:1px solid #385262;gap:4px;margin-bottom:16px;background:#0b1522a1}button{font:inherit;cursor:pointer;border:1px solid transparent;background:none;color:#bfd5e0}button:hover,button:focus-visible{color:white;background:#1c3548}button:focus-visible,a:focus-visible{outline:2px solid #f6ca8b;outline-offset:2px}nav button{padding:10px clamp(13px,1.7vw,28px);border-bottom:2px solid transparent}nav button[aria-pressed=true]{background:#1d3749;color:#b9ecff;border-bottom-color:#86d5ec}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(226px,20%);gap:16px;align-items:start}
+figure,aside{border:1px solid #243b4b;background:#0c1724;min-width:0}
+#picture{display:grid;background:#030810;min-height:220px;place-items:center;cursor:zoom-in}
+#picture img{width:100%;height:auto;max-height:calc(100svh - 300px);min-height:260px;object-fit:contain}
+figcaption{border-top:1px solid #243b4b;padding:15px 18px}figcaption p{color:#b0c6d4;line-height:1.85;margin-top:5px}#position,.step{font:13px ui-monospace,Menlo,monospace;color:#8bb7cd;white-space:nowrap}
+#detail{margin-left:auto;font-size:13px}#detail[hidden]{display:none}.turns{gap:3px;margin-left:auto}.turns button{width:36px;line-height:28px;background:#102233;border:1px solid #30485d;color:#ade0f7}.turns button:hover{background:#26435d}.title{gap:10px}.top{padding:8px 12px;color:#91afc5;border-bottom:1px solid #243b4b}#list button{width:100%;padding:10px 9px;border-bottom:1px solid #243b4b;display:flex;align-items:center;gap:10px;font-size:13px;text-align:left}#list button img{width:40%;max-width:130px;object-fit:cover;aspect-ratio:1.65;background:#07101c;flex:none}#list button[aria-pressed=true]{color:#f1c487;box-shadow:inset 2px 0 #f1c487;background:linear-gradient(100deg,#254253,#163042)}#list button b{font-weight:510}.step{font-size:10px;color:#819eae;display:block;letter-spacing:.1em;margin-bottom:6px}
+footer{border-top:1px solid #243b4b;margin-top:20px;padding-top:13px;flex-wrap:wrap;justify-content:space-between;color:#8eaabb;font-size:12px}
+@media(max-width:988px){article{grid-template-columns:1fr}#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#list button{border-right:1px solid #243b4b}#list button img{width:36%}#picture img{max-height:78vh;min-height:0}}
+@media(max-width:705px){header a:nth-child(3){display:none}header{gap:9px}header small{font-size:9px}header a{font-size:12px}nav{flex-wrap:wrap;gap:2px}nav button{font-size:13px;padding:7px 10px}#list{grid-template-columns:repeat(2,minmax(0,1fr))}#picture{min-height:0}.title{flex-wrap:wrap}figcaption{padding:10px 13px}figcaption p{font-size:13px}#detail{font-size:12px}#position{font-size:11px}#list button{gap:7px;font-size:12px;padding:9px 6px}a.play{padding:6px 8px}h2{font-size:16px}}
+@media(max-width:460px){header a:nth-child(2){display:none}.step{display:none}#list button img{width:35%}}
+</style></head>
+<body><main>
+<header><h1><small>STARWAKE　/　159</small>舰队出航实录</h1><a href="../../docs/systems-159.html">舰载系统图鉴</a><a href="../Starwake-158/index.html">舰船与港口</a><a href="http://127.0.0.1:8791/?pilots=1" class="play">选择驾驶员　↗</a></header>
+<nav aria-label="场景"></nav>
+<article>
+ <figure><a id="picture" target="_blank" rel="noopener"><img id="frame" alt=""></a>
+ <figcaption><div class="title"><span id="position"></span><h2 aria-live="polite"></h2><a id="detail">查设备参数 →</a></div><p id="caption"></p></figcaption></figure>
+ <aside><div class="top">场景选择<div class="turns"><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></div></div><div id="list"></div></aside>
+</article>
+<footer><span>Chrome 测试角色实机画面。点图片可查看原图，用 ← → 翻页。</span><a href="../../docs/systems-159.html">全部设备</a><a href="shipboard.jpg">建模预览</a><a href="../../docs/ports-158.html">按舰型查泊位</a><a href="../Starwake-158/index.html">找回驾驶员</a></footer>
+</main><script>
+const records=[{"k": "交战", "t": "长矛照射", "b": "泰坦在零安航区释放长矛。光束的轴线在启动时确定，离开照射范围就能避开后续伤害。", "f": "launchBeam-impact.jpg", "u": 7652}, {"k": "交战", "t": "预警时的敌舰视角", "b": "另一端的驾驶员会看到预警、剩余时间和射束范围。预警只说明几何位置，实际伤害还要经过交战授权和防护计算。", "f": "launchBeam-received.jpg", "u": 7652}, {"k": "交战", "t": "扫掠航向", "b": "选取两个参照物，光束将沿两者之间的短弧扫过。预警和已经照射的区域分开显示。", "f": "launchSweep-warning.jpg", "u": 7656}, {"k": "交战", "t": "锥形火力", "b": "观察目标和舰首的相对位置。这一型从近到远展开，游戏采用 30° 半角。", "f": "launchCone-impact.jpg", "u": 7660}, {"k": "交战", "t": "会战与干扰长矛", "b": "枪骑无畏舰先启用会战，再向前方发射长矛。命中会限制跳跃与停靠，并降低远程维修效力。", "f": "lance-impact.jpg", "u": 7644}, {"k": "交战", "t": "超级航母的电子干扰", "b": "选择投射中心。驱动器在预警结束时结算干扰，以释放时的位置为准。", "f": "pulse-warning.jpg", "u": 7665}, {"k": "定向武器", "t": "先锁定目标", "b": "目标尚在锁定时不能开火。大型舰船的扫描分辨率和对方信号半径都会影响锁定耗时。", "f": "launchStar-acquire.jpg", "u": 7648}, {"k": "定向武器", "t": "核对燃料与授权", "b": "确认目标、燃料和电容。测试舰已训练影响周期的技能，面板按驾驶员实际数值显示。", "f": "launchStar-armed.jpg", "u": 7648}, {"k": "定向武器", "t": "目标端的预警", "b": "同一场交战中，另一艘船收到定向锁定预警。这时攻击方若失去锁定，本轮就会落空。", "f": "launchStar-received.jpg", "u": 7648}, {"k": "定向武器", "t": "武器释放", "b": "服务端确认锁定仍有效后才广播释放事件。没有收到释放事件，客户端不会补播命中。", "f": "launchStar-impact.jpg", "u": 7648}, {"k": "定向武器", "t": "舰船损失", "b": "这次测试里的无畏舰被击毁，驾驶员进入太空舱。可飞往有准入权的空间站或城塞。", "f": "launchStar-struck.jpg", "u": 7648}, {"k": "投送", "t": "工业跳桥", "b": "太阳熔炉开启一条工业跳桥。本舰停在原处，舰队成员从各自的舰载系统选择是否通过。", "f": "industrial-bridge.jpg", "u": 7635}, {"k": "投送", "t": "乘员端的通行确认", "b": "检查距离、目的地和开桥方的燃料用量。通过跳桥不要求成员自己也装备跳跃引擎。", "f": "bridge-pass.jpg", "u": 7635}, {"k": "投送", "t": "集群跳跃", "b": "引导舰和同意同行的舰船同时转场。成员需要在 10 km 内，60 秒内可以撤销许可。", "f": "conduit-lead.jpg", "u": 0}, {"k": "投送", "t": "旗舰微跳蓄能", "b": "引擎蓄能时可以转向。结束时沿舰首移动 250 km，受扰频或落点受阻会中断。", "f": "micro-spool.jpg", "u": 7632}, {"k": "投送", "t": "微跳后", "b": "服务器核对了起点和终点间距。设备随后进入冷却，其他舰载系统仍有各自的时钟。", "f": "leap.jpg", "u": 7632}, {"k": "维护与克隆", "t": "打开移动克隆舱", "b": "母舰条件满足时，舰队成员在 5 km 内可以登记一具空白克隆。", "f": "clone-deck.jpg", "u": 7636}, {"k": "维护与克隆", "t": "登记与撤销", "b": "母舰驾驶员可查看登记席位，撤销后对方无法再转存至该舰。", "f": "clone-bay.jpg", "u": 7636}, {"k": "维护与克隆", "t": "访客查看席位", "b": "普通空间站安全离舰后，用太空舱等待换乘冷却结束。此时无须让母舰回港。", "f": "pod-transfer.jpg", "u": 7636}, {"k": "维护与克隆", "t": "克隆中心", "b": "移动克隆单独列出母舰与驾驶员。成功转存后，原躯体和植入体留在空间站。", "f": "mobile-clinic.jpg", "u": 7636}, {"k": "维护与克隆", "t": "授权移交", "b": "舰队机库与维护舱分别授权。在 2.5 km 内可按权限存取货物和登舰。移交资产前请核对收件人。", "f": "visitor-warehouse.jpg", "u": 0}, {"k": "维护与克隆", "t": "从维护舱登舰", "b": "驾驶太空舱接近已授权的母舰，确认后接收舰船和随舰装配。", "f": "pod-boarding.jpg", "u": 0}, {"k": "维护与克隆", "t": "辅助旗舰", "b": "先在操作与补给页锁定支援目标，检查能耗和距离。舰船机动会改变远程维修效率。", "f": "relay-armed.jpg", "u": 7639}, {"k": "装配与工业", "t": "泰坦的高槽", "b": "停靠自有权限的 XL 城塞后，使用本地库存装配。此处可核对技能、槽位、CPU 和电网。", "f": "titan-fitted.jpg", "u": 7648}, {"k": "装配与工业", "t": "查看内部结构", "b": "打开拆解视图，拖动预览模型检查装甲、内构和接口。", "f": "core-assembly.jpg", "u": 7625}, {"k": "装配与工业", "t": "工业核心展开", "b": "矿潮在空间站外启动工业核心，舰身保持固定。配合压缩机可以给队友提供舰载压缩。", "f": "industrial-core.jpg", "u": 7625}, {"k": "装配与工业", "t": "随舰压缩", "b": "系统会在原舱完成转换。测试中 85,000 份星砂矿取出 3,000 份压缩，原矿余量为 82,000。", "f": "compressed.jpg", "u": 7678}, {"k": "装配与工业", "t": "采矿晶体", "b": "选对应矿种、切型和技术等级。逐个采集器装入，已磨损的晶体不能当作新品回收。", "f": "crystal.jpg", "u": 7717}, {"k": "装配与工业", "t": "指挥脉冲", "b": "部分指挥脉冲有多种装药。状态栏会显示当前增益的范围和持续时间。", "f": "broadcast.jpg", "u": 0}, {"k": "装配与工业", "t": "紧凑布局", "b": "在窄屏幕上使用相同的装备槽、设备目录和操作入口。", "f": "station-0-390.jpg", "u": 0}],groups=[...new Set(records.map(x=>x.k))]
+const $=k=>document.getElementById(k),nav=document.querySelector('nav')
+const pad=n=>String(n).padStart(2,'0')
+let current=-1
+function add(node,i,label,mini=false){
+ const b=document.createElement('button')
+ b.type='button'
+ if(!mini)b.textContent=label
+ else{
+   const image=document.createElement('img')
+   image.src=records[i].f
+   image.alt=''
+   const wrap=document.createElement('b'),index=document.createElement('span')
+   index.className='step';index.textContent=pad(i+1)
+   wrap.append(index,document.createTextNode(label))
+   b.append(image,wrap)
+ }
+ b.onclick=()=>display(i)
+ b.dataset.index=i
+ node.append(b)
+}
+for(const k of groups)add(nav,records.findIndex(x=>x.k===k),k)
+function display(k){
+ k=(k+records.length)%records.length
+ const v=records[k]
+ if(v.k!==records[current]?.k){
+   for(const n of nav.children)n.setAttribute('aria-pressed',n.textContent===v.k)
+   $('list').replaceChildren()
+   records.forEach((x,i)=>{if(x.k===v.k)add($('list'),i,x.t,true)})
+ }
+ current=k
+ for(const n of $('list').children)n.setAttribute('aria-pressed',+n.dataset.index===k)
+ $('frame').alt=v.t
+ $('frame').src=$('picture').href=v.f
+ $('position').textContent=pad(k+1)+' / '+records.length
+ document.querySelector('h2').textContent=v.t
+ $('caption').textContent=v.b
+ $('detail').hidden=!v.u
+ $('detail').href='../../docs/systems-159.html?id='+v.u
+}
+$('next').onclick=()=>display(current+1)
+$('prev').onclick=()=>display(current-1)
+window.addEventListener('keydown',e=>{if(e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowRight')display(current+1)
+ if(e.key==='ArrowLeft')display(current-1)
+})
+const initial=new URLSearchParams(location.search).get('view')
+display(Math.max(0,records.findIndex(x=>x.f===initial+'.jpg')))
+</script></body></html>

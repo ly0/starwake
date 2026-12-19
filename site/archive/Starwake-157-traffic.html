@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>星潮 · 港务船航行实录</title>
+<style>:root {
+  --body:#d8e6ee;--dim:#96abbb;--ice:#8ae4de;--cold:#273d50;--warm:#f8c581;
+  --mono:"SFMono-Regular","Cascadia Mono","Menlo",monospace;--cn:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}body{margin:0;font:15px/1.63 var(--cn);color:var(--body);background:radial-gradient(950px 580px at 28% 3%,#122639,transparent),#060c14;font-variant-numeric:tabular-nums}
+.frame{width:min(calc(100% - 7.5vw),1344px);margin-inline:auto}
+header{border-bottom:1px solid #1a2d3d;background:#080f19b0}
+.head,.brand,.heading,.play,.cap,.reading,.idcard,.limits,.methods,dl div,footer,.how h2,h3,#cues,nav button{display:flex;align-items:center}
+.head{height:65px;gap:28px}.brand{gap:10px;color:#bde9ed}.brand b{font-size:19px;letter-spacing:.17em;font-weight:600;color:white}.brand span{font-size:12px;letter-spacing:.26em;font-weight:600}
+.issue{color:var(--dim);border-left:1px solid #335064;padding-left:28px;font-size:13px;letter-spacing:.12em}
+a,button{color:inherit;text-decoration:none}button{background:transparent;border:none;font:inherit;cursor:pointer;padding:0}
+a:focus-visible,button:focus-visible,video:focus-visible,#track:focus-within{outline:2px solid var(--warm);outline-offset:3px}
+.play{margin-left:auto;padding:4px 15px;color:var(--ice);border:1px solid #345964;font-size:13px;gap:14px}.play span{font-size:16px}.play:hover{background:#1b454c}
+.heading{justify-content:space-between;padding:27px 0 19px;align-items:flex-end}
+h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{font-weight:550;color:#f1f7fb}
+h1{font-size:clamp(25px,2.1vw,33px);letter-spacing:.07em;line-height:1.4}.heading p{margin-top:4px;color:#a7bac8;font-size:14px}
+.mono,.format,nav time,.reading time,em,dd{font-family:var(--mono),var(--cn)}
+.format{font-size:11px;color:var(--dim);letter-spacing:.06em}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:13px;scroll-margin-top:15px}
+nav button{text-align:left;gap:15px;padding:0 18px 0 0;height:72px;background:#101d2a;border:1px solid #233546;line-height:1.45;position:relative}
+nav button:hover,#cues button:hover{border-color:#538c98;background-color:#1a303d}
+nav button[aria-pressed=true]{border-color:#68c4c1;background:#152d3a}
+nav img{height:100%;width:33%;max-width:126px;object-fit:cover;opacity:.88}
+nav button[aria-pressed=true] img,nav button:hover img{opacity:1}
+nav b{display:block;font-size:16px;font-weight:550}nav small{color:var(--dim);font-size:12px;display:block;margin-top:2px}
+nav time{margin-left:auto;color:#a5b9c8;font-size:12px}
+nav [aria-pressed=true] time,nav [aria-pressed=true] b{color:var(--ice)}
+.console{display:grid;grid-template-columns:minmax(0,1fr) clamp(312px,26vw,382px);background:#03070d;border:1px solid var(--cold)}
+.screen{position:relative;display:flex;align-items:center}video{width:100%;aspect-ratio:1.6;max-height:78vh;background:#02050b;display:block}
+#problem{position:absolute;inset:0;margin:auto;width:75%;height:fit-content;color:var(--warm)}
+#panel{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;padding:clamp(17px,1.55vw,26px);background:linear-gradient(145deg,#122633 0%,#0b1623 55%,#0d1925);border-left:1px solid var(--cold)}
+.cap,.methods,dl div,.limits,footer{justify-content:space-between}.cap,.limits,.methods,footer{color:var(--dim)}
+.cap{font-size:12px;padding-bottom:10px;border-bottom:1px solid #274052}
+.cap>span:first-child{letter-spacing:.12em}.cap>span:first-child::before{content:"";display:inline-block;height:7px;width:7px;transform:rotate(45deg);background:var(--ice);margin:0 9px 1px 1px}
+.idcard{justify-content:space-between;gap:6px;margin-top:4px}
+.idcard h2{font-size:clamp(19px,1.63vw,24px);letter-spacing:.015em}
+#state{background:#193d42;color:var(--ice);font-size:12px;padding:2px 9px;white-space:nowrap}
+[data-phase=dock] #state,[data-phase=hold] #state{color:var(--warm);background:#403425}
+[data-phase=inside] #state{color:#d7e2ea;background:#2e4050}
+#port{color:var(--dim);margin-top:-6px;font-size:13px}
+.reading{gap:9px;color:#a6bacc;font-size:13px;align-items:baseline}
+.reading strong{line-height:1.25;color:var(--ice);font:500 clamp(29px,2.75vw,43px)/1.25 var(--mono)}
+.reading time{color:var(--warm);margin-left:auto;font-size:13px}
+#track{position:relative;cursor:crosshair}
+#track svg{width:100%;height:clamp(53px,5.1vw,79px);display:block;overflow:visible}
+#scrub{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.limits{font-size:11px;margin-top:-4px}
+dl div{border-top:1px solid #213445;gap:5px;min-height:32px;font-size:13px}dt{color:var(--dim)}
+dd{font-size:13px;color:#dcebf6}#xyz{font-size:12px}
+.caption{font-size:13px;color:#b6cad6;line-height:1.62;min-height:54px;padding:9px 11px;border-left:2px solid #47787f;background:#112431}
+#cues{gap:7px;flex-wrap:wrap;margin:13px 0}
+#cues button{padding:6px 12px;border:1px solid #24394a;background:#0f1b29;color:#c5d3de;font-size:13px}
+#cues button[aria-current=true]{border-color:#9c7b50;background:#292523;color:#ffdeae}
+#cues time{color:#a4bac9;font:12px var(--mono);margin-right:8px}
+#cues [aria-current=true] time{color:var(--warm)}
+.methods{align-items:baseline;font-size:13px;gap:18px}.methods p{max-width:860px}.methods button,.tip kbd,footer a{color:var(--ice);white-space:nowrap}
+.methods button:hover,footer a:hover{text-decoration:underline}
+.how{padding-top:32px;border-top:1px solid #233242;margin-top:39px}
+.how h2{gap:14px;font-size:clamp(19px,1.7vw,26px);letter-spacing:.01em}
+.how h2 small{font:14px var(--mono);color:var(--ice);border-right:1px solid #355769;padding:5px 14px 5px 0}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+article{background:#0e1926;border:1px solid #233546}article a{display:block;cursor:zoom-in}article img{display:block;width:100%;aspect-ratio:1.6;object-fit:contain;background:#050a0e}article a:hover{outline:1px solid #61acae}
+article div{padding:17px 22px 21px}h3{font-size:18px;gap:12px;margin-bottom:6px}h3 em{font:15px var(--mono);color:var(--warm)}
+article p,.tip,.lead{font-size:14px;line-height:1.83;color:#abbdcd}
+.tip{margin-top:17px}.lead{margin-top:9px}
+kbd{border:1px solid #30475b;line-height:1.3;border-radius:3px;padding:1px 5px;font:13px var(--mono);color:#d0e5ea;background:#152433}
+table{font-size:14px;border-collapse:collapse;margin-top:18px;width:100%;background:#0d1926}
+th,td{text-align:center;border-bottom:1px solid #213443;padding:12px 11px}th:first-child{text-align:left;padding-left:20px}
+th{font-weight:500}thead{background:#142332;color:#aec0d2}td{color:var(--ice)}
+footer{padding:22px 0 36px;margin-top:42px;border-top:1px solid #253848;font-size:13px}
+@media(max-width:1150px){
+.frame{width:calc(100% - 44px)}nav button{gap:11px;padding-right:12px}.console{grid-template-columns:minmax(0,1fr) 302px}
+#panel{padding:14px 17px;gap:5px}.idcard h2{font-size:18px}.cap{padding-bottom:7px}dl div{min-height:29px}#track svg{height:47px}.caption{padding:7px 10px}nav img{width:31%}
+}
+@media(max-width:960px){
+nav time{display:none}.console{grid-template-columns:1fr}#panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,.83fr);gap:4px 28px;align-content:start;border-left:0;border-top:1px solid var(--cold);padding:18px 22px}
+.cap{grid-column:1/-1;padding-bottom:9px;margin-bottom:6px}.idcard{margin-top:0}#port{margin-top:0}
+dl{grid-column:2;grid-row:2/6;align-self:center}.caption{grid-column:1/-1;min-height:0;margin-top:7px}
+dl div{min-height:34px}dl div:first-child{border:0}.reading{margin:0}#track svg{height:47px}
+}
+@media(max-width:695px){
+.frame{width:calc(100% - 26px)}.head{height:56px;gap:8px}.issue,.format{display:none}.brand b{font-size:16px}.brand span{font-size:10px}.brand{gap:6px}.brand svg{width:31px}
+.play{padding:3px 9px;gap:7px;font-size:12px}
+.heading{padding:19px 0 14px}.heading p{font-size:13px}.methods{display:block;font-size:12px}.methods button{margin-top:10px}
+nav{gap:6px;margin-bottom:9px}nav button{display:block;padding:0;height:auto}nav img{width:100%;max-width:none;aspect-ratio:2;height:auto;display:block}
+nav button span{display:block;padding:7px 8px}nav b{font-size:14px}nav small{font-size:11px}
+#panel{display:flex;gap:6px;padding:14px 16px}.cap{padding-bottom:7px;margin:0}.idcard h2{font-size:20px}.caption{margin-top:0}
+#port{margin-top:-4px}.reading strong{font-size:31px}dl{align-self:stretch}dl div{min-height:30px}#track svg{height:54px}
+#cues{gap:5px;margin:10px 0}#cues button{font-size:12px;padding:6px 8px}#cues time{font-size:11px;margin-right:6px}
+.how{margin-top:25px;padding-top:22px}.how h2,.how h2 small{gap:9px}.how h2 small{padding-right:9px}
+.duo{grid-template-columns:1fr;gap:11px;margin-top:14px}article div{padding:14px 15px 16px}h3{font-size:16px}article p,.tip,.lead{font-size:13px}
+table{font-size:12px}th,td{padding:10px 3px}thead th{white-space:nowrap}th:first-child{width:34%;padding-left:8px}footer{margin-top:26px}
+}
+@media (max-width:355px){nav b{font-size:12px}nav small{font-size:10px}#panel{padding:12px}.how h2{font-size:17px}#xyz{font-size:11px}table{font-size:11px}}
+@media (prefers-reduced-motion: no-preference){nav button,.play,#cues button{transition:background-color .18s,border-color .18s}}
+details{padding:13px 18px;border:1px solid #284154;margin-top:16px}summary{cursor:pointer;color:var(--ice);font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="frame head">
+  <div class="brand">
+    <svg width="38" height="38" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M22 2 2 39l20-11 20 11z" stroke="currentColor" stroke-width="1.2"/><path d="m22 10 10 20-10-6-10 6z" fill="#7aebe2"/><path d="M1 28c2 3 11 2 23-3s20-11 18-14c-1-2-7-1-12 0M16 17C8 20 0 25 1 28" stroke="#ffc688" stroke-width="1.2"/></svg>
+    <b>星潮</b><span>STARWAKE</span>
+  </div>
+  <span class="issue">港务档案　/　157</span>
+  <a class="play" href="http://127.0.0.1:8791/?v=157" target="_blank" rel="noopener">进入试玩 <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="frame">
+<section class="heading">
+  <div><h1>港务船航行实录</h1><p>选一段航程，跟着船看出港、作业和返泊。</p></div>
+  <div class="format">CHROME　/　1600 × 1000　/　24 FPS</div>
+</section>
+<nav id="places" aria-label="选择一段实录">
+  <button type="button" data-clip="gate" aria-pressed="true"><img alt="" src="Starwake-157/gate.jpg"><span><b>星门 · 信风</b><small>接驳艇往返</small></span><time>27.3 s</time></button>
+  <button type="button" data-clip="yard" aria-pressed="false"><img alt="" src="Starwake-157/yard.jpg"><span><b>白鹿天垒</b><small>城塞货船出港</small></span><time>13.2 s</time></button>
+  <button type="button" data-clip="pier" aria-pressed="false"><img alt="" src="Starwake-157/pier.jpg"><span><b>岚港空间站</b><small>跟随与锁定</small></span><time>14.0 s</time></button>
+</nav>
+<section class="console" aria-label="影像与对应服务器数据">
+ <div class="screen">
+  <video id="film" playsinline controls muted preload="auto" aria-label="航程实录"></video>
+  <div id="problem" role="alert" hidden>无法读取影片。请保留 HTML 旁的 Starwake-157 文件夹，并使用 Chrome 打开。</div>
+ </div>
+ <aside id="panel">
+   <div class="mono cap"><span>服务器采样</span><span id="tick"></span></div>
+   <div class="idcard"><h2 id="name"></h2><span id="state"></span></div>
+   <div id="port"></div>
+   <div class="reading"><span>航速</span><strong id="speed"></strong><span>m/s</span><time id="clock"></time></div>
+   <div id="track">
+     <svg viewBox="0 0 480 99" preserveAspectRatio="none" role="img" aria-label="整段实录的航速变化">
+       <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#53d8d5" stop-opacity=".38"/><stop offset="1" stop-color="#53d8d5" stop-opacity=".02"/></linearGradient></defs>
+       <path d="M0 12h480M0 50h480M0 89h480M120 4v93M240 4v93M360 4v93" stroke="#406472" stroke-width=".7" stroke-dasharray="3 4"/>
+       <path id="tint" fill="url(#fade)"/><path id="line" fill="none" stroke="#79e5e3" stroke-width="2.1" vector-effect="non-scaling-stroke"/>
+       <path id="beam" stroke="#ffd595" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+     </svg>
+     <input id="scrub" type="range" min="0" step="1" value="0" aria-label="拖动航速曲线定位影片">
+   </div>
+   <div class="limits mono"><span>0 s</span><span>拖动定位</span><span id="duration"></span></div>
+   <dl>
+     <div><dt>站外编号</dt><dd id="entity"></dd></div>
+     <div><dt>护盾 / 舰体</dt><dd id="health"></dd></div>
+     <div><dt>在外港务船</dt><dd id="count"></dd></div>
+     <div class="axis"><dt>坐标 / km</dt><dd id="xyz"></dd></div>
+   </dl>
+   <div class="caption" id="remark"></div>
+ </aside>
+</section>
+<div id="cues" aria-label="跳至关键时刻"></div>
+<div class="methods"><p>以上为隔离服实录，使用测试角色。按画面时间显示客户端最近收到的服务器数据。船只入泊期间没有站外读数，曲线留空。</p><button id="export" type="button">导出本段采样 ↓</button></div>
+<section class="how">
+ <h2><small>01</small>在游戏里跟船</h2>
+ <div class="duo">
+  <article><a href="Starwake-157/scope.jpg" target="_blank" rel="noopener"><img loading="lazy" src="Starwake-157/scope.jpg" alt="总览中的港务船分组和选中目标，点击打开原图"></a>
+   <div><h3>找到一艘港务船</h3><p>离港后，在空间总览的「全部」里展开「港务船」。右键船名能看到母港、泊位和当前任务。你看到的数量会随船只进出港改变。</p></div></article>
+  <article><a href="Starwake-157/worker.jpg" target="_blank" rel="noopener"><img loading="lazy" src="Starwake-157/worker.jpg" alt="跟随模式下看到的真实港务船，点击打开原图"></a>
+   <div><h3>靠近观察</h3><p>选中后按 <kbd>V</kbd> 跟随船只，再按一次返回本舰。<kbd>Ctrl</kbd> + <kbd>F9</kbd> 隐藏或恢复界面。观察无需锁定。高安区非法攻击民船会引来执法。</p></div></article>
+ </div>
+</section>
+<section class="how">
+ <h2><small>02</small>「太阳熔炉」如何进入白鹿天垒</h2>
+ <p class="lead">停靠看距城塞外缘的距离。驾驶同一型号的工业旗舰，下面两次申请的起点不同。</p>
+ <div class="duo">
+  <article><a href="Starwake-157/approach.jpg" target="_blank" rel="noopener"><img loading="lazy" src="Starwake-157/approach.jpg" alt="退出折航后航行 58.8 秒进入停靠圈的到港记录，点击打开原图"></a>
+  <div><h3>圈外接近 <em>58.8 s</em></h3><p>这次退出折航时距离外缘 2,163 m，航速 36 m/s。接近到 1,000 m 才入港。计入对准和折航，全程 175.8 秒。</p></div></article>
+  <article><a href="Starwake-157/direct.jpg" target="_blank" rel="noopener"><img loading="lazy" src="Starwake-157/direct.jpg" alt="距离外缘 667 米时申请直接停靠的到港记录，点击打开原图"></a>
+  <div><h3>圈内接入 <em>0.2 s</em></h3><p>这次停船时距外缘只有 667 m，满足进港条件。申请后一个服务器步长就已入港。想留在站外观察，可以选「仅折航」。</p></div></article>
+ </div>
+ <p class="tip">到港后按 <kbd>Alt</kbd> + <kbd>M</kbd>，在「航迹簿 → 到港记录」中查看自己的入港航速和距离。回放不会移动当前舰船。</p>
+</section>
+<section class="how">
+ <h2><small>03</small>旗舰能停在哪里</h2>
+ <p class="lead">适用于低安、零安有旗舰泊位的 NPC 站和获准停靠的城塞。白鹿天垒属于 XL 城塞。</p>
+ <details><summary>查看「无垠雪原」与白鹿庭医研院的同尺对照</summary>
+ <p class="tip">超级航母全长 8,040 m，这座普通站最大跨度约 5,825 m。两者共用一个正交比例尺。右键空间站，选择「本舰与空间站同尺对照」也能转动模型自行测量。</p>
+ <a href="Starwake-157/scale.jpg" rel="noopener" target="_blank"><img style="display:block;width:100%;max-width:1080px;margin:20px auto 0" src="Starwake-157/scale.jpg" loading="lazy" alt="同尺侧视下，超级航母长于空间站最大跨度约 38%"></a>
+ </details>
+ <table>
+   <thead><tr><th>舰种</th><th>NPC 站</th><th>M 城塞</th><th>L 城塞</th><th>XL 城塞</th></tr></thead>
+   <tbody>
+    <tr><th>航空母舰、指挥航母</th><td>可以</td><td>—</td><td>可以</td><td>可以</td></tr>
+    <tr><th>工业旗舰「太阳熔炉」</th><td>可以</td><td>—</td><td>可以</td><td>可以</td></tr>
+    <tr><th>超级航母、泰坦</th><td>—</td><td>—</td><td>—</td><td>可以</td></tr>
+   </tbody>
+ </table>
+ <p class="tip">要从超级旗舰转去普通站，先把船停进 XL 城塞，在机库选择「离舰 · 进入太空舱」。站外弹射会把船留在太空。</p>
+</section>
+</main>
+<footer class="frame"><span>星潮　·　0.157.0</span><a href="#places">返回影片 ↑</a></footer>
+<noscript>开启 JavaScript 即可使用同步数据和影片播放。</noscript>
+<script id="feed" type="application/json">[{"key":"gate","port":"星门 · 信风","name":"雁灯 · 接驳 972","badge":"03 号泊位","ms":27333,"marks":[{"ms":0,"label":"母港"},{"ms":1632,"label":"选中"},{"ms":2550,"label":"跟随"},{"ms":4098,"label":"开始锁定"},{"ms":7229,"label":"锁定完成"},{"ms":8451,"label":"外景"},{"ms":16019,"label":"入泊"},{"ms":16030,"label":"舰桥"},{"ms":23638,"label":"再次出港"}],"steps":[{"ms":-1959,"frame":8,"count":4,"id":"hv0-22-8-3","job":"move","v":124,"xyz":[-6.8,12.13,0.29],"hull":54,"shield":38},{"ms":-1762,"frame":9,"count":4,"id":"hv0-22-8-3","job":"move","v":230,"xyz":[-6.78,12.16,0.3],"hull":54,"shield":38},{"ms":-1584,"frame":10,"count":4,"id":"hv0-22-8-3","job":"move","v":321,"xyz":[-6.75,12.21,0.3],"hull":54,"shield":38},{"ms":-1380,"frame":11,"count":4,"id":"hv0-22-8-3","job":"move","v":399,"xyz":[-6.72,12.27,0.31],"hull":54,"shield":38},{"ms":-1186,"frame":12,"count":4,"id":"hv0-22-8-3","job":"move","v":466,"xyz":[-6.67,12.35,0.33],"hull":54,"shield":38},{"ms":-986,"frame":13,"count":4,"id":"hv0-22-8-3","job":"move","v":523,"xyz":[-6.62,12.43,0.34],"hull":54,"shield":38},{"ms":-784,"frame":14,"count":4,"id":"hv0-22-8-3","job":"move","v":572,"xyz":[-6.57,12.52,0.36],"hull":54,"shield":38},{"ms":-586,"frame":15,"count":4,"id":"hv0-22-8-3","job":"move","v":615,"xyz":[-6.51,12.63,0.37],"hull":54,"shield":38},{"ms":-386,"frame":16,"count":4,"id":"hv0-22-8-3","job":"move","v":651,"xyz":[-6.45,12.73,0.39],"hull":54,"shield":38},{"ms":-186,"frame":17,"count":4,"id":"hv0-22-8-3","job":"move","v":682,"xyz":[-6.38,12.85,0.41],"hull":54,"shield":38},{"ms":15,"frame":18,"count":4,"id":"hv0-22-8-3","job":"move","v":709,"xyz":[-6.31,12.97,0.43],"hull":54,"shield":38},{"ms":215,"frame":19,"count":4,"id":"hv0-22-8-3","job":"move","v":732,"xyz":[-6.24,13.09,0.45],"hull":54,"shield":38},{"ms":415,"frame":20,"count":4,"id":"hv0-22-8-3","job":"move","v":738,"xyz":[-6.17,13.22,0.47],"hull":54,"shield":38},{"ms":614,"frame":21,"count":4,"id":"hv0-22-8-3","job":"move","v":744,"xyz":[-6.1,13.34,0.49],"hull":54,"shield":38},{"ms":815,"frame":22,"count":4,"id":"hv0-22-8-3","job":"move","v":748,"xyz":[-6.02,13.47,0.52],"hull":54,"shield":38},{"ms":1014,"frame":23,"count":4,"id":"hv0-22-8-3","job":"move","v":752,"xyz":[-5.95,13.6,0.54],"hull":54,"shield":38},{"ms":1214,"frame":24,"count":4,"id":"hv0-22-8-3","job":"move","v":756,"xyz":[-5.87,13.73,0.56],"hull":54,"shield":38},{"ms":1415,"frame":25,"count":4,"id":"hv0-22-8-3","job":"move","v":759,"xyz":[-5.8,13.86,0.58],"hull":54,"shield":38},{"ms":1616,"frame":26,"count":4,"id":"hv0-22-8-3","job":"move","v":761,"xyz":[-5.72,13.99,0.6],"hull":54,"shield":38},{"ms":1814,"frame":27,"count":4,"id":"hv0-22-8-3","job":"move","v":764,"xyz":[-5.65,14.12,0.62],"hull":54,"shield":38},{"ms":2014,"frame":28,"count":4,"id":"hv0-22-8-3","job":"move","v":766,"xyz":[-5.57,14.25,0.65],"hull":54,"shield":38},{"ms":2214,"frame":29,"count":4,"id":"hv0-22-8-3","job":"move","v":767,"xyz":[-5.5,14.38,0.67],"hull":54,"shield":38},{"ms":2413,"frame":30,"count":4,"id":"hv0-22-8-3","job":"move","v":769,"xyz":[-5.42,14.51,0.69],"hull":54,"shield":38},{"ms":2621,"frame":31,"count":4,"id":"hv0-22-8-3","job":"move","v":770,"xyz":[-5.34,14.65,0.71],"hull":54,"shield":38},{"ms":2814,"frame":32,"count":4,"id":"hv0-22-8-3","job":"move","v":565,"xyz":[-5.28,14.76,0.73],"hull":54,"shield":38},{"ms":3014,"frame":33,"count":4,"id":"hv0-22-8-3","job":"move","v":390,"xyz":[-5.23,14.84,0.75],"hull":54,"shield":38},{"ms":3214,"frame":34,"count":4,"id":"hv0-22-8-3","job":"move","v":240,"xyz":[-5.2,14.89,0.75],"hull":54,"shield":38},{"ms":3414,"frame":35,"count":4,"id":"hv0-22-8-3","job":"move","v":111,"xyz":[-5.18,14.92,0.76],"hull":54,"shield":38},{"ms":3613,"frame":36,"count":4,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":3815,"frame":37,"count":4,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":4014,"frame":38,"count":4,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":4215,"frame":39,"count":4,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":4413,"frame":40,"count":4,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":4614,"frame":41,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":4813,"frame":42,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":5014,"frame":43,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":5214,"frame":44,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":5414,"frame":45,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":5614,"frame":46,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":5815,"frame":47,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":6013,"frame":48,"count":3,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":6214,"frame":49,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":6414,"frame":50,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":6615,"frame":51,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":6813,"frame":52,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":7014,"frame":53,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":7213,"frame":54,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":7414,"frame":55,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":7614,"frame":56,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":7814,"frame":57,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":8014,"frame":58,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":8214,"frame":59,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":8414,"frame":60,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":8614,"frame":61,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":8814,"frame":62,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":9016,"frame":63,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":9217,"frame":64,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":9414,"frame":65,"count":2,"id":"hv0-22-8-3","job":"hold","v":0,"xyz":[-5.18,14.93,0.76],"hull":54,"shield":38},{"ms":9616,"frame":66,"count":2,"id":"hv0-22-8-3","job":"dock","v":124,"xyz":[-5.18,14.92,0.76],"hull":54,"shield":38},{"ms":9814,"frame":67,"count":2,"id":"hv0-22-8-3","job":"dock","v":230,"xyz":[-5.2,14.89,0.75],"hull":54,"shield":38},{"ms":10013,"frame":68,"count":2,"id":"hv0-22-8-3","job":"dock","v":321,"xyz":[-5.23,14.84,0.75],"hull":54,"shield":38},{"ms":10214,"frame":69,"count":2,"id":"hv0-22-8-3","job":"dock","v":399,"xyz":[-5.26,14.78,0.74],"hull":54,"shield":38},{"ms":10413,"frame":70,"count":2,"id":"hv0-22-8-3","job":"dock","v":466,"xyz":[-5.31,14.71,0.72],"hull":54,"shield":38},{"ms":10614,"frame":71,"count":2,"id":"hv0-22-8-3","job":"dock","v":523,"xyz":[-5.36,14.62,0.71],"hull":54,"shield":38},{"ms":10814,"frame":72,"count":2,"id":"hv0-22-8-3","job":"dock","v":572,"xyz":[-5.41,14.53,0.69],"hull":54,"shield":38},{"ms":11014,"frame":73,"count":2,"id":"hv0-22-8-3","job":"dock","v":615,"xyz":[-5.47,14.43,0.68],"hull":54,"shield":38},{"ms":11215,"frame":74,"count":2,"id":"hv0-22-8-3","job":"dock","v":651,"xyz":[-5.53,14.32,0.66],"hull":54,"shield":38},{"ms":11414,"frame":75,"count":2,"id":"hv0-22-8-3","job":"dock","v":682,"xyz":[-5.6,14.21,0.64],"hull":54,"shield":38},{"ms":11614,"frame":76,"count":2,"id":"hv0-22-8-3","job":"dock","v":709,"xyz":[-5.67,14.09,0.62],"hull":54,"shield":38},{"ms":11814,"frame":77,"count":2,"id":"hv0-22-8-3","job":"dock","v":732,"xyz":[-5.74,13.96,0.6],"hull":54,"shield":38},{"ms":12016,"frame":78,"count":2,"id":"hv0-22-8-3","job":"dock","v":751,"xyz":[-5.81,13.84,0.58],"hull":54,"shield":38},{"ms":12214,"frame":79,"count":2,"id":"hv0-22-8-3","job":"dock","v":768,"xyz":[-5.89,13.71,0.55],"hull":54,"shield":38},{"ms":12414,"frame":80,"count":2,"id":"hv0-22-8-3","job":"dock","v":783,"xyz":[-5.96,13.57,0.53],"hull":54,"shield":38},{"ms":12614,"frame":81,"count":2,"id":"hv0-22-8-3","job":"dock","v":795,"xyz":[-6.04,13.44,0.51],"hull":54,"shield":38},{"ms":12813,"frame":82,"count":2,"id":"hv0-22-8-3","job":"dock","v":797,"xyz":[-6.12,13.3,0.49],"hull":54,"shield":38},{"ms":13014,"frame":83,"count":2,"id":"hv0-22-8-3","job":"dock","v":798,"xyz":[-6.2,13.16,0.46],"hull":54,"shield":38},{"ms":13214,"frame":84,"count":1,"id":"hv0-22-8-3","job":"dock","v":800,"xyz":[-6.28,13.03,0.44],"hull":54,"shield":38},{"ms":13414,"frame":85,"count":1,"id":"hv0-22-8-3","job":"dock","v":801,"xyz":[-6.36,12.89,0.42],"hull":54,"shield":38},{"ms":13613,"frame":86,"count":1,"id":"hv0-22-8-3","job":"dock","v":802,"xyz":[-6.44,12.75,0.39],"hull":54,"shield":38},{"ms":13814,"frame":87,"count":1,"id":"hv0-22-8-3","job":"dock","v":803,"xyz":[-6.52,12.62,0.37],"hull":54,"shield":38},{"ms":14014,"frame":88,"count":1,"id":"hv0-22-8-3","job":"dock","v":803,"xyz":[-6.6,12.48,0.35],"hull":54,"shield":38},{"ms":14214,"frame":89,"count":1,"id":"hv0-22-8-3","job":"dock","v":804,"xyz":[-6.68,12.34,0.33],"hull":54,"shield":38},{"ms":14414,"frame":90,"count":1,"id":"hv0-22-8-3","job":"dock","v":805,"xyz":[-6.76,12.2,0.3],"hull":54,"shield":38},{"ms":14614,"frame":91,"count":1,"id":"hv0-22-8-3","job":"dock","v":805,"xyz":[-6.84,12.07,0.28],"hull":54,"shield":38},{"ms":14814,"frame":92,"count":2,"id":"hv0-22-8-3","job":"dock","v":805,"xyz":[-6.92,11.93,0.26],"hull":54,"shield":38},{"ms":15013,"frame":93,"count":2,"id":"hv0-22-8-3","job":"dock","v":806,"xyz":[-7,11.79,0.23],"hull":54,"shield":38},{"ms":15213,"frame":94,"count":2,"id":"hv0-22-8-3","job":"dock","v":592,"xyz":[-7.06,11.67,0.21],"hull":54,"shield":38},{"ms":15414,"frame":95,"count":2,"id":"hv0-22-8-3","job":"dock","v":408,"xyz":[-7.11,11.58,0.2],"hull":54,"shield":38},{"ms":15614,"frame":96,"count":2,"id":"hv0-22-8-3","job":"dock","v":251,"xyz":[-7.15,11.53,0.19],"hull":54,"shield":38},{"ms":15814,"frame":97,"count":2,"id":"hv0-22-8-3","job":"dock","v":116,"xyz":[-7.16,11.5,0.18],"hull":54,"shield":38},{"ms":16014,"frame":98,"count":2},{"ms":16214,"frame":99,"count":2},{"ms":16415,"frame":100,"count":2},{"ms":16615,"frame":101,"count":2},{"ms":16813,"frame":102,"count":2},{"ms":17014,"frame":103,"count":2},{"ms":17217,"frame":104,"count":2},{"ms":17414,"frame":105,"count":2},{"ms":17614,"frame":106,"count":2},{"ms":17814,"frame":107,"count":2},{"ms":18014,"frame":108,"count":2},{"ms":18215,"frame":109,"count":2},{"ms":18414,"frame":110,"count":2},{"ms":18613,"frame":111,"count":2},{"ms":18814,"frame":112,"count":2},{"ms":19014,"frame":113,"count":2},{"ms":19214,"frame":114,"count":2},{"ms":19414,"frame":115,"count":2},{"ms":19614,"frame":116,"count":2},{"ms":19814,"frame":117,"count":2},{"ms":20014,"frame":118,"count":2},{"ms":20213,"frame":119,"count":2},{"ms":20414,"frame":120,"count":2},{"ms":20614,"frame":121,"count":2},{"ms":20815,"frame":122,"count":2},{"ms":21014,"frame":123,"count":2},{"ms":21213,"frame":124,"count":2},{"ms":21414,"frame":125,"count":2},{"ms":21614,"frame":126,"count":2},{"ms":21814,"frame":127,"count":2},{"ms":22014,"frame":128,"count":2},{"ms":22214,"frame":129,"count":2},{"ms":22413,"frame":130,"count":2},{"ms":22615,"frame":131,"count":2},{"ms":22814,"frame":132,"count":2},{"ms":23014,"frame":133,"count":2},{"ms":23214,"frame":134,"count":2},{"ms":23413,"frame":135,"count":2},{"ms":23614,"frame":136,"count":3,"id":"hv0-22-88-7","job":"move","v":0,"xyz":[-7.17,11.49,0.18],"hull":54,"shield":38},{"ms":23814,"frame":137,"count":3,"id":"hv0-22-88-7","job":"move","v":124,"xyz":[-7.16,11.5,0.18],"hull":54,"shield":38},{"ms":24013,"frame":138,"count":3,"id":"hv0-22-88-7","job":"move","v":230,"xyz":[-7.15,11.53,0.19],"hull":54,"shield":38},{"ms":24214,"frame":139,"count":3,"id":"hv0-22-88-7","job":"move","v":321,"xyz":[-7.12,11.58,0.2],"hull":54,"shield":38},{"ms":24414,"frame":140,"count":3,"id":"hv0-22-88-7","job":"move","v":399,"xyz":[-7.08,11.64,0.21],"hull":54,"shield":38},{"ms":24614,"frame":141,"count":3,"id":"hv0-22-88-7","job":"move","v":466,"xyz":[-7.04,11.71,0.22],"hull":54,"shield":38},{"ms":24815,"frame":142,"count":3,"id":"hv0-22-88-7","job":"move","v":523,"xyz":[-6.99,11.8,0.23],"hull":54,"shield":38},{"ms":25014,"frame":143,"count":3,"id":"hv0-22-88-7","job":"move","v":572,"xyz":[-6.94,11.89,0.25],"hull":54,"shield":38},{"ms":25220,"frame":144,"count":3,"id":"hv0-22-88-7","job":"move","v":615,"xyz":[-6.88,11.99,0.27],"hull":54,"shield":38},{"ms":25413,"frame":145,"count":3,"id":"hv0-22-88-7","job":"move","v":651,"xyz":[-6.82,12.1,0.29],"hull":54,"shield":38},{"ms":25614,"frame":146,"count":3,"id":"hv0-22-88-7","job":"move","v":682,"xyz":[-6.75,12.22,0.3],"hull":54,"shield":38},{"ms":25814,"frame":147,"count":3,"id":"hv0-22-88-7","job":"move","v":709,"xyz":[-6.68,12.33,0.32],"hull":54,"shield":38},{"ms":26014,"frame":148,"count":4,"id":"hv0-22-88-7","job":"move","v":732,"xyz":[-6.61,12.46,0.35],"hull":54,"shield":38},{"ms":26214,"frame":149,"count":4,"id":"hv0-22-88-7","job":"move","v":751,"xyz":[-6.54,12.59,0.37],"hull":54,"shield":38},{"ms":26419,"frame":150,"count":4,"id":"hv0-22-88-7","job":"move","v":768,"xyz":[-6.46,12.72,0.39],"hull":54,"shield":38},{"ms":26614,"frame":151,"count":4,"id":"hv0-22-88-7","job":"move","v":783,"xyz":[-6.38,12.85,0.41],"hull":54,"shield":38},{"ms":26813,"frame":152,"count":4,"id":"hv0-22-88-7","job":"move","v":795,"xyz":[-6.3,12.98,0.43],"hull":54,"shield":38},{"ms":27014,"frame":153,"count":4,"id":"hv0-22-88-7","job":"move","v":797,"xyz":[-6.23,13.12,0.46],"hull":54,"shield":38},{"ms":27214,"frame":154,"count":4,"id":"hv0-22-88-7","job":"move","v":798,"xyz":[-6.15,13.26,0.48],"hull":54,"shield":38}]},{"key":"yard","port":"白鹿天垒","name":"泊潮 · 货运 349","badge":"01 号泊位","ms":13167,"marks":[{"ms":0,"label":"母港"},{"ms":2594,"label":"选中"},{"ms":3512,"label":"跟随"},{"ms":6300,"label":"外景"},{"ms":11797,"label":"舰桥"}],"steps":[{"ms":-2119,"frame":7,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":11,"xyz":[-9.54,137.18,-11.99],"hull":180,"shield":110},{"ms":-1767,"frame":8,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":22,"xyz":[-9.54,137.18,-11.99],"hull":180,"shield":110},{"ms":-1625,"frame":9,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":32,"xyz":[-9.54,137.19,-11.99],"hull":180,"shield":110},{"ms":-1538,"frame":10,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":42,"xyz":[-9.54,137.19,-11.99],"hull":180,"shield":110},{"ms":-1334,"frame":11,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":52,"xyz":[-9.54,137.2,-11.99],"hull":180,"shield":110},{"ms":-1147,"frame":12,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":62,"xyz":[-9.54,137.21,-11.99],"hull":180,"shield":110},{"ms":-945,"frame":13,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":71,"xyz":[-9.54,137.23,-11.99],"hull":180,"shield":110},{"ms":-738,"frame":14,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":80,"xyz":[-9.54,137.24,-11.98],"hull":180,"shield":110},{"ms":-546,"frame":15,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":88,"xyz":[-9.54,137.26,-11.98],"hull":180,"shield":110},{"ms":-349,"frame":16,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":97,"xyz":[-9.54,137.28,-11.98],"hull":180,"shield":110},{"ms":-147,"frame":17,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":105,"xyz":[-9.54,137.3,-11.98],"hull":180,"shield":110},{"ms":53,"frame":18,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":113,"xyz":[-9.54,137.32,-11.97],"hull":180,"shield":110},{"ms":253,"frame":19,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":120,"xyz":[-9.54,137.34,-11.97],"hull":180,"shield":110},{"ms":453,"frame":20,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":128,"xyz":[-9.54,137.37,-11.96],"hull":180,"shield":110},{"ms":654,"frame":21,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":135,"xyz":[-9.54,137.39,-11.96],"hull":180,"shield":110},{"ms":853,"frame":22,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":142,"xyz":[-9.54,137.42,-11.96],"hull":180,"shield":110},{"ms":1053,"frame":23,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":148,"xyz":[-9.55,137.45,-11.95],"hull":180,"shield":110},{"ms":1253,"frame":24,"count":18,"id":"hv1-a25b060-0-1","job":"move","v":155,"xyz":[-9.55,137.48,-11.95],"hull":180,"shield":110},{"ms":1453,"frame":25,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":161,"xyz":[-9.55,137.51,-11.94],"hull":180,"shield":110},{"ms":1654,"frame":26,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":167,"xyz":[-9.55,137.54,-11.94],"hull":180,"shield":110},{"ms":1853,"frame":27,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":173,"xyz":[-9.55,137.57,-11.93],"hull":180,"shield":110},{"ms":2053,"frame":28,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":179,"xyz":[-9.55,137.61,-11.93],"hull":180,"shield":110},{"ms":2255,"frame":29,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":185,"xyz":[-9.55,137.65,-11.92],"hull":180,"shield":110},{"ms":2454,"frame":30,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":190,"xyz":[-9.55,137.68,-11.91],"hull":180,"shield":110},{"ms":2653,"frame":31,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":195,"xyz":[-9.55,137.72,-11.91],"hull":180,"shield":110},{"ms":2855,"frame":32,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":200,"xyz":[-9.56,137.76,-11.9],"hull":180,"shield":110},{"ms":3053,"frame":33,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":205,"xyz":[-9.56,137.8,-11.89],"hull":180,"shield":110},{"ms":3254,"frame":34,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":210,"xyz":[-9.56,137.84,-11.89],"hull":180,"shield":110},{"ms":3454,"frame":35,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":215,"xyz":[-9.56,137.88,-11.88],"hull":180,"shield":110},{"ms":3662,"frame":36,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":219,"xyz":[-9.56,137.93,-11.87],"hull":180,"shield":110},{"ms":3855,"frame":37,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":224,"xyz":[-9.56,137.97,-11.87],"hull":180,"shield":110},{"ms":4054,"frame":38,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":228,"xyz":[-9.56,138.01,-11.86],"hull":180,"shield":110},{"ms":4263,"frame":39,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":232,"xyz":[-9.56,138.06,-11.85],"hull":180,"shield":110},{"ms":4455,"frame":40,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":236,"xyz":[-9.57,138.11,-11.85],"hull":180,"shield":110},{"ms":4653,"frame":41,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":240,"xyz":[-9.57,138.15,-11.84],"hull":180,"shield":110},{"ms":4853,"frame":42,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":243,"xyz":[-9.57,138.2,-11.83],"hull":180,"shield":110},{"ms":5054,"frame":43,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":247,"xyz":[-9.57,138.25,-11.82],"hull":180,"shield":110},{"ms":5253,"frame":44,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":250,"xyz":[-9.57,138.3,-11.82],"hull":180,"shield":110},{"ms":5454,"frame":45,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":254,"xyz":[-9.57,138.35,-11.81],"hull":180,"shield":110},{"ms":5655,"frame":46,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":257,"xyz":[-9.58,138.4,-11.8],"hull":180,"shield":110},{"ms":5853,"frame":47,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":260,"xyz":[-9.58,138.45,-11.79],"hull":180,"shield":110},{"ms":6053,"frame":48,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":263,"xyz":[-9.58,138.5,-11.78],"hull":180,"shield":110},{"ms":6254,"frame":49,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":266,"xyz":[-9.58,138.55,-11.77],"hull":180,"shield":110},{"ms":6452,"frame":50,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":269,"xyz":[-9.58,138.61,-11.77],"hull":180,"shield":110},{"ms":6652,"frame":51,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":272,"xyz":[-9.58,138.66,-11.76],"hull":180,"shield":110},{"ms":6852,"frame":52,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":275,"xyz":[-9.59,138.71,-11.75],"hull":180,"shield":110},{"ms":7053,"frame":53,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":277,"xyz":[-9.59,138.77,-11.74],"hull":180,"shield":110},{"ms":7253,"frame":54,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":280,"xyz":[-9.59,138.82,-11.73],"hull":180,"shield":110},{"ms":7452,"frame":55,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":282,"xyz":[-9.59,138.88,-11.72],"hull":180,"shield":110},{"ms":7657,"frame":56,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":285,"xyz":[-9.59,138.93,-11.71],"hull":180,"shield":110},{"ms":7858,"frame":57,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":287,"xyz":[-9.59,138.99,-11.7],"hull":180,"shield":110},{"ms":8056,"frame":58,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":289,"xyz":[-9.6,139.05,-11.7],"hull":180,"shield":110},{"ms":8252,"frame":59,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":291,"xyz":[-9.6,139.1,-11.69],"hull":180,"shield":110},{"ms":8452,"frame":60,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":294,"xyz":[-9.6,139.16,-11.68],"hull":180,"shield":110},{"ms":8652,"frame":61,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":296,"xyz":[-9.6,139.22,-11.67],"hull":180,"shield":110},{"ms":8852,"frame":62,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":298,"xyz":[-9.6,139.28,-11.66],"hull":180,"shield":110},{"ms":9053,"frame":63,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":300,"xyz":[-9.61,139.34,-11.65],"hull":180,"shield":110},{"ms":9252,"frame":64,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":301,"xyz":[-9.61,139.4,-11.64],"hull":180,"shield":110},{"ms":9453,"frame":65,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":303,"xyz":[-9.61,139.46,-11.63],"hull":180,"shield":110},{"ms":9657,"frame":66,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":305,"xyz":[-9.61,139.52,-11.62],"hull":180,"shield":110},{"ms":9853,"frame":67,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":307,"xyz":[-9.61,139.58,-11.61],"hull":180,"shield":110},{"ms":10052,"frame":68,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":308,"xyz":[-9.61,139.64,-11.6],"hull":180,"shield":110},{"ms":10253,"frame":69,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":310,"xyz":[-9.62,139.7,-11.59],"hull":180,"shield":110},{"ms":10451,"frame":70,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":311,"xyz":[-9.62,139.76,-11.58],"hull":180,"shield":110},{"ms":10652,"frame":71,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":313,"xyz":[-9.62,139.82,-11.57],"hull":180,"shield":110},{"ms":10852,"frame":72,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":314,"xyz":[-9.62,139.88,-11.56],"hull":180,"shield":110},{"ms":11052,"frame":73,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":316,"xyz":[-9.62,139.95,-11.55],"hull":180,"shield":110},{"ms":11253,"frame":74,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":317,"xyz":[-9.63,140.01,-11.54],"hull":180,"shield":110},{"ms":11452,"frame":75,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":318,"xyz":[-9.63,140.07,-11.53],"hull":180,"shield":110},{"ms":11652,"frame":76,"count":16,"id":"hv1-a25b060-0-1","job":"move","v":320,"xyz":[-9.63,140.13,-11.52],"hull":180,"shield":110},{"ms":11852,"frame":77,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":321,"xyz":[-9.63,140.2,-11.51],"hull":180,"shield":110},{"ms":12053,"frame":78,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":322,"xyz":[-9.63,140.26,-11.5],"hull":180,"shield":110},{"ms":12253,"frame":79,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":323,"xyz":[-9.64,140.32,-11.49],"hull":180,"shield":110},{"ms":12453,"frame":80,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":324,"xyz":[-9.64,140.39,-11.48],"hull":180,"shield":110},{"ms":12654,"frame":81,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":326,"xyz":[-9.64,140.45,-11.47],"hull":180,"shield":110},{"ms":12854,"frame":82,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":327,"xyz":[-9.64,140.52,-11.46],"hull":180,"shield":110},{"ms":13055,"frame":83,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":328,"xyz":[-9.64,140.58,-11.45],"hull":180,"shield":110},{"ms":13254,"frame":84,"count":17,"id":"hv1-a25b060-0-1","job":"move","v":329,"xyz":[-9.65,140.65,-11.44],"hull":180,"shield":110}]},{"key":"pier","port":"岚港空间站","name":"泊潮 · 货运 100","badge":"01 号泊位","ms":14042,"marks":[{"ms":0,"label":"母港"},{"ms":2690,"label":"选中"},{"ms":3642,"label":"跟随"},{"ms":5209,"label":"开始锁定"},{"ms":6925,"label":"锁定完成"},{"ms":8149,"label":"外景"}],"steps":[{"ms":-1812,"frame":7,"count":45,"id":"hv0-0-7-1","job":"move","v":11,"xyz":[-6.06,4.75,-2.41],"hull":180,"shield":110},{"ms":-1539,"frame":8,"count":45,"id":"hv0-0-7-1","job":"move","v":22,"xyz":[-6.06,4.75,-2.41],"hull":180,"shield":110},{"ms":-1395,"frame":9,"count":45,"id":"hv0-0-7-1","job":"move","v":32,"xyz":[-6.05,4.74,-2.41],"hull":180,"shield":110},{"ms":-1303,"frame":10,"count":45,"id":"hv0-0-7-1","job":"move","v":42,"xyz":[-6.05,4.74,-2.41],"hull":180,"shield":110},{"ms":-1103,"frame":11,"count":45,"id":"hv0-0-7-1","job":"move","v":52,"xyz":[-6.04,4.74,-2.42],"hull":180,"shield":110},{"ms":-903,"frame":12,"count":45,"id":"hv0-0-7-1","job":"move","v":62,"xyz":[-6.03,4.73,-2.43],"hull":180,"shield":110},{"ms":-703,"frame":13,"count":44,"id":"hv0-0-7-1","job":"move","v":71,"xyz":[-6.03,4.73,-2.43],"hull":180,"shield":110},{"ms":-503,"frame":14,"count":44,"id":"hv0-0-7-1","job":"move","v":80,"xyz":[-6.01,4.72,-2.44],"hull":180,"shield":110},{"ms":-302,"frame":15,"count":42,"id":"hv0-0-7-1","job":"move","v":88,"xyz":[-6,4.71,-2.45],"hull":180,"shield":110},{"ms":-102,"frame":16,"count":42,"id":"hv0-0-7-1","job":"move","v":97,"xyz":[-5.99,4.71,-2.46],"hull":180,"shield":110},{"ms":98,"frame":17,"count":41,"id":"hv0-0-7-1","job":"move","v":105,"xyz":[-5.98,4.7,-2.48],"hull":180,"shield":110},{"ms":298,"frame":18,"count":40,"id":"hv0-0-7-1","job":"move","v":113,"xyz":[-5.96,4.69,-2.49],"hull":180,"shield":110},{"ms":498,"frame":19,"count":40,"id":"hv0-0-7-1","job":"move","v":120,"xyz":[-5.94,4.68,-2.5],"hull":180,"shield":110},{"ms":698,"frame":20,"count":40,"id":"hv0-0-7-1","job":"move","v":128,"xyz":[-5.93,4.67,-2.52],"hull":180,"shield":110},{"ms":897,"frame":21,"count":40,"id":"hv0-0-7-1","job":"move","v":135,"xyz":[-5.91,4.66,-2.53],"hull":180,"shield":110},{"ms":1097,"frame":22,"count":38,"id":"hv0-0-7-1","job":"move","v":142,"xyz":[-5.89,4.65,-2.55],"hull":180,"shield":110},{"ms":1297,"frame":23,"count":38,"id":"hv0-0-7-1","job":"move","v":149,"xyz":[-5.87,4.63,-2.57],"hull":180,"shield":110},{"ms":1498,"frame":24,"count":38,"id":"hv0-0-7-1","job":"move","v":155,"xyz":[-5.85,4.62,-2.58],"hull":180,"shield":110},{"ms":1698,"frame":25,"count":37,"id":"hv0-0-7-1","job":"move","v":161,"xyz":[-5.83,4.61,-2.6],"hull":180,"shield":110},{"ms":1899,"frame":26,"count":36,"id":"hv0-0-7-1","job":"move","v":167,"xyz":[-5.8,4.59,-2.62],"hull":180,"shield":110},{"ms":2103,"frame":27,"count":36,"id":"hv0-0-7-1","job":"move","v":173,"xyz":[-5.78,4.58,-2.64],"hull":180,"shield":110},{"ms":2298,"frame":28,"count":36,"id":"hv0-0-7-1","job":"move","v":179,"xyz":[-5.76,4.57,-2.66],"hull":180,"shield":110},{"ms":2498,"frame":29,"count":35,"id":"hv0-0-7-1","job":"move","v":185,"xyz":[-5.73,4.55,-2.68],"hull":180,"shield":110},{"ms":2698,"frame":30,"count":34,"id":"hv0-0-7-1","job":"move","v":190,"xyz":[-5.7,4.54,-2.71],"hull":180,"shield":110},{"ms":2897,"frame":31,"count":34,"id":"hv0-0-7-1","job":"move","v":195,"xyz":[-5.68,4.52,-2.73],"hull":180,"shield":110},{"ms":3098,"frame":32,"count":34,"id":"hv0-0-7-1","job":"move","v":200,"xyz":[-5.65,4.5,-2.75],"hull":180,"shield":110},{"ms":3306,"frame":33,"count":33,"id":"hv0-0-7-1","job":"move","v":205,"xyz":[-5.62,4.49,-2.78],"hull":180,"shield":110},{"ms":3497,"frame":34,"count":33,"id":"hv0-0-7-1","job":"move","v":210,"xyz":[-5.59,4.47,-2.8],"hull":180,"shield":110},{"ms":3713,"frame":35,"count":32,"id":"hv0-0-7-1","job":"move","v":214,"xyz":[-5.56,4.45,-2.83],"hull":180,"shield":110},{"ms":3899,"frame":36,"count":32,"id":"hv0-0-7-1","job":"move","v":219,"xyz":[-5.53,4.43,-2.85],"hull":180,"shield":110},{"ms":4100,"frame":37,"count":32,"id":"hv0-0-7-1","job":"move","v":223,"xyz":[-5.5,4.42,-2.88],"hull":180,"shield":110},{"ms":4298,"frame":38,"count":32,"id":"hv0-0-7-1","job":"move","v":227,"xyz":[-5.47,4.4,-2.9],"hull":180,"shield":110},{"ms":4497,"frame":39,"count":31,"id":"hv0-0-7-1","job":"move","v":231,"xyz":[-5.44,4.38,-2.93],"hull":180,"shield":110},{"ms":4697,"frame":40,"count":31,"id":"hv0-0-7-1","job":"move","v":235,"xyz":[-5.41,4.36,-2.96],"hull":180,"shield":110},{"ms":4897,"frame":41,"count":31,"id":"hv0-0-7-1","job":"move","v":239,"xyz":[-5.37,4.34,-2.99],"hull":180,"shield":110},{"ms":5098,"frame":42,"count":31,"id":"hv0-0-7-1","job":"move","v":243,"xyz":[-5.34,4.32,-3.01],"hull":180,"shield":110},{"ms":5306,"frame":43,"count":30,"id":"hv0-0-7-1","job":"move","v":246,"xyz":[-5.31,4.3,-3.04],"hull":180,"shield":110},{"ms":5497,"frame":44,"count":30,"id":"hv0-0-7-1","job":"move","v":250,"xyz":[-5.27,4.28,-3.07],"hull":180,"shield":110},{"ms":5698,"frame":45,"count":29,"id":"hv0-0-7-1","job":"move","v":253,"xyz":[-5.24,4.26,-3.1],"hull":180,"shield":110},{"ms":5897,"frame":46,"count":29,"id":"hv0-0-7-1","job":"move","v":257,"xyz":[-5.2,4.24,-3.13],"hull":180,"shield":110},{"ms":6097,"frame":47,"count":29,"id":"hv0-0-7-1","job":"move","v":260,"xyz":[-5.16,4.22,-3.16],"hull":180,"shield":110},{"ms":6297,"frame":48,"count":28,"id":"hv0-0-7-1","job":"move","v":263,"xyz":[-5.13,4.2,-3.19],"hull":180,"shield":110},{"ms":6497,"frame":49,"count":28,"id":"hv0-0-7-1","job":"move","v":266,"xyz":[-5.09,4.17,-3.22],"hull":180,"shield":110},{"ms":6697,"frame":50,"count":28,"id":"hv0-0-7-1","job":"move","v":269,"xyz":[-5.05,4.15,-3.25],"hull":180,"shield":110},{"ms":6897,"frame":51,"count":28,"id":"hv0-0-7-1","job":"move","v":271,"xyz":[-5.02,4.13,-3.29],"hull":180,"shield":110},{"ms":7098,"frame":52,"count":29,"id":"hv0-0-7-1","job":"move","v":274,"xyz":[-4.98,4.11,-3.32],"hull":180,"shield":110},{"ms":7298,"frame":53,"count":29,"id":"hv0-0-7-1","job":"move","v":277,"xyz":[-4.94,4.08,-3.35],"hull":180,"shield":110},{"ms":7497,"frame":54,"count":29,"id":"hv0-0-7-1","job":"move","v":279,"xyz":[-4.9,4.06,-3.38],"hull":180,"shield":110},{"ms":7697,"frame":55,"count":26,"id":"hv0-0-7-1","job":"move","v":282,"xyz":[-4.86,4.04,-3.42],"hull":180,"shield":110},{"ms":7897,"frame":56,"count":26,"id":"hv0-0-7-1","job":"move","v":284,"xyz":[-4.82,4.01,-3.45],"hull":180,"shield":110},{"ms":8097,"frame":57,"count":25,"id":"hv0-0-7-1","job":"move","v":286,"xyz":[-4.78,3.99,-3.48],"hull":180,"shield":110},{"ms":8299,"frame":58,"count":26,"id":"hv0-0-7-1","job":"move","v":289,"xyz":[-4.74,3.97,-3.52],"hull":180,"shield":110},{"ms":8497,"frame":59,"count":26,"id":"hv0-0-7-1","job":"move","v":291,"xyz":[-4.7,3.94,-3.55],"hull":180,"shield":110},{"ms":8697,"frame":60,"count":25,"id":"hv0-0-7-1","job":"move","v":293,"xyz":[-4.66,3.92,-3.59],"hull":180,"shield":110},{"ms":8899,"frame":61,"count":25,"id":"hv0-0-7-1","job":"move","v":295,"xyz":[-4.62,3.9,-3.62],"hull":180,"shield":110},{"ms":9099,"frame":62,"count":25,"id":"hv0-0-7-1","job":"move","v":297,"xyz":[-4.58,3.87,-3.65],"hull":180,"shield":110},{"ms":9297,"frame":63,"count":25,"id":"hv0-0-7-1","job":"move","v":299,"xyz":[-4.54,3.85,-3.69],"hull":180,"shield":110},{"ms":9497,"frame":64,"count":25,"id":"hv0-0-7-1","job":"move","v":301,"xyz":[-4.5,3.82,-3.73],"hull":180,"shield":110},{"ms":9698,"frame":65,"count":25,"id":"hv0-0-7-1","job":"move","v":303,"xyz":[-4.45,3.8,-3.76],"hull":180,"shield":110},{"ms":9898,"frame":66,"count":25,"id":"hv0-0-7-1","job":"move","v":304,"xyz":[-4.41,3.77,-3.8],"hull":180,"shield":110},{"ms":10097,"frame":67,"count":25,"id":"hv0-0-7-1","job":"move","v":306,"xyz":[-4.37,3.75,-3.83],"hull":180,"shield":110},{"ms":10297,"frame":68,"count":26,"id":"hv0-0-7-1","job":"move","v":308,"xyz":[-4.33,3.72,-3.87],"hull":180,"shield":110},{"ms":10498,"frame":69,"count":26,"id":"hv0-0-7-1","job":"move","v":309,"xyz":[-4.28,3.7,-3.9],"hull":180,"shield":110},{"ms":10698,"frame":70,"count":26,"id":"hv0-0-7-1","job":"move","v":311,"xyz":[-4.24,3.67,-3.94],"hull":180,"shield":110},{"ms":10898,"frame":71,"count":26,"id":"hv0-0-7-1","job":"move","v":312,"xyz":[-4.2,3.64,-3.98],"hull":180,"shield":110},{"ms":11102,"frame":72,"count":25,"id":"hv0-0-7-1","job":"move","v":314,"xyz":[-4.15,3.62,-4.01],"hull":180,"shield":110},{"ms":11299,"frame":73,"count":26,"id":"hv0-0-7-1","job":"move","v":315,"xyz":[-4.11,3.59,-4.05],"hull":180,"shield":110},{"ms":11499,"frame":74,"count":25,"id":"hv0-0-7-1","job":"move","v":316,"xyz":[-4.07,3.57,-4.09],"hull":180,"shield":110},{"ms":11698,"frame":75,"count":25,"id":"hv0-0-7-1","job":"move","v":318,"xyz":[-4.02,3.54,-4.13],"hull":180,"shield":110},{"ms":11898,"frame":76,"count":26,"id":"hv0-0-7-1","job":"move","v":319,"xyz":[-3.98,3.51,-4.16],"hull":180,"shield":110},{"ms":12098,"frame":77,"count":26,"id":"hv0-0-7-1","job":"move","v":320,"xyz":[-3.93,3.49,-4.2],"hull":180,"shield":110},{"ms":12297,"frame":78,"count":27,"id":"hv0-0-7-1","job":"move","v":321,"xyz":[-3.89,3.46,-4.24],"hull":180,"shield":110},{"ms":12500,"frame":79,"count":27,"id":"hv0-0-7-1","job":"move","v":323,"xyz":[-3.84,3.44,-4.28],"hull":180,"shield":110},{"ms":12697,"frame":80,"count":27,"id":"hv0-0-7-1","job":"move","v":303,"xyz":[-3.8,3.41,-4.31],"hull":180,"shield":110},{"ms":12898,"frame":81,"count":29,"id":"hv0-0-7-1","job":"move","v":283,"xyz":[-3.76,3.39,-4.35],"hull":180,"shield":110},{"ms":13099,"frame":82,"count":29,"id":"hv0-0-7-1","job":"move","v":265,"xyz":[-3.72,3.36,-4.38],"hull":180,"shield":110},{"ms":13302,"frame":83,"count":29,"id":"hv0-0-7-1","job":"move","v":246,"xyz":[-3.69,3.34,-4.41],"hull":180,"shield":110},{"ms":13498,"frame":84,"count":30,"id":"hv0-0-7-1","job":"move","v":229,"xyz":[-3.65,3.32,-4.44],"hull":180,"shield":110},{"ms":13698,"frame":85,"count":30,"id":"hv0-0-7-1","job":"move","v":212,"xyz":[-3.62,3.3,-4.46],"hull":180,"shield":110},{"ms":13897,"frame":86,"count":31,"id":"hv0-0-7-1","job":"move","v":195,"xyz":[-3.59,3.29,-4.49],"hull":180,"shield":110},{"ms":14103,"frame":87,"count":29,"id":"hv0-0-7-1","job":"move","v":179,"xyz":[-3.57,3.27,-4.51],"hull":180,"shield":110}]}]</script>
+<script>(() => {
+  'use strict'
+  const $ = id => document.getElementById(id)
+  const feed = JSON.parse($('feed').textContent)
+  const film = $('film'), scrub = $('scrub')
+  const choices = [...document.querySelectorAll('[data-clip]')]
+  const elapsed = ms => (ms / 1000).toFixed(1) + ' s'
+  const line = (id,value) => {
+    const node = $(id)
+    if (node.textContent !== String(value)) node.textContent = String(value)
+  }
+  const toScreen = (ms) => (480 * ms / clip.ms).toFixed(2)
+  let clip, playFrame, latest, cues
+  function sample(ms) {
+    let a = 0, b = clip.steps.length
+    while (a+1 < b) {
+      const mid = (a+b) >> 1
+      if (clip.steps[mid].ms <= ms) a=mid
+      else b=mid
+    }
+    return clip.steps[a]
+  }
+  function dimensions() {
+    const records = [{...sample(0),ms:0},...clip.steps.filter(t=>t.ms>0 && t.ms<clip.ms),{...sample(clip.ms),ms:clip.ms}]
+    const scale = 79/Math.max(1,...records.map(f=>f.v||0))
+    let paths='', tints='', path='', start, end
+    function close() {
+      if (path) {
+        paths += path
+        tints += path+'L'+end+' 89L'+start+' 89Z'
+        path=''
+      }
+    }
+    for (const f of records) {
+      if (f.v == null) {close(); continue}
+      end = toScreen(f.ms)
+      if (!path) start=end
+      path += (path?'L':'M')+end+' '+(89-f.v*scale).toFixed(2)
+    }
+    close()
+    $('tint').setAttribute('d',tints)
+    $('line').setAttribute('d',paths)
+  }
+  function point(time) {
+    const ms = Math.max(0,Math.min(clip.ms,Math.round(time*1000)))
+    const rec = sample(ms)
+    scrub.value=ms
+    scrub.setAttribute('aria-valuetext',elapsed(ms))
+    $('beam').setAttribute('d','M'+toScreen(ms)+' 4v92')
+    line('clock',elapsed(ms))
+    let active=0
+    cues.forEach((q,i)=>{if(q.ms<=ms)active=i})
+    for(let i=0;i<cues.length;i++) {
+      const key = i===active ? 'true':'false'
+      if (cues[i].el.getAttribute('aria-current')!==key) cues[i].el.setAttribute('aria-current',key)
+    }
+    if (rec===latest) return
+    latest=rec
+    const stage=rec.job||'inside'
+    $('panel').dataset.phase=stage
+    line('state',({move:'出港',hold:'作业',dock:'返泊',inside:'在泊'})[stage])
+    line('speed',rec.v??'—')
+    line('tick','帧 '+String(rec.frame).padStart(3,'0'))
+    line('entity',rec.id||'—')
+    line('health',rec.id ? rec.shield+' / '+rec.hull : '—')
+    line('count',rec.count+' 艘')
+    line('xyz',rec.xyz ? rec.xyz.map(v=>v.toFixed(2)).join('　') : '—')
+    let note
+    if (clip.key==='gate') {
+      if (stage==='inside') note='艇已入泊，原锁定已解除。再次离港时，核对呼号与站外编号。'
+      else if (rec.id!==clip.steps[0].id) note='同一呼号再次离港，站外编号已更新。需要重新锁定。'
+      else if (stage==='hold') note='接驳艇在作业点停稳，仍是能被锁定的站外实体。'
+      else if (stage==='dock') note='返回 03 号泊位，入泊前减速。留意编号和锁定图标。'
+      else note='留意站外编号。它在整个航次中保持不变，入泊后失效。'
+    } else if (clip.key==='yard') note='观察城塞舱门里的货船。镜头跟随目标时，本舰保持原位。'
+    else note='观察总览中的货船与锁定读秒。舰桥下方的速度表显示本舰航速。'
+    line('remark',note)
+  }
+  function refresh() {
+    cancelAnimationFrame(playFrame)
+    point(film.currentTime)
+    if (!film.paused && !film.ended) playFrame=requestAnimationFrame(refresh)
+  }
+  function seek(ms) {
+    const dest = Math.max(0,Math.min(ms,clip.ms))
+    film.currentTime=dest/1000
+    point(dest/1000)
+  }
+  function chapters() {
+    let items=clip.marks.filter(m=>['母港','跟随','开始锁定','锁定完成','外景','舰桥'].includes(m.label))
+    if (clip.key==='gate') {
+      items=items.filter(m=>m.label!=='舰桥' && m.label!=='外景')
+      let prior='move'
+      for (const rec of clip.steps) {
+        if (rec.job===prior) continue
+        prior=rec.job
+        items.push({ms:rec.ms,label:({move:'再次出港',hold:'停稳',dock:'返泊'})[rec.job] || '入泊'})
+      }
+    }
+    $('cues').replaceChildren()
+    cues=items.sort((a,b)=>a.ms-b.ms).map(({ms,label})=>{
+      const el=document.createElement('button'), t=document.createElement('time')
+      el.type='button'
+      el.dataset.ms=ms
+      t.textContent=elapsed(ms)
+      el.append(t,document.createTextNode(label))
+      el.addEventListener('click',()=>seek(ms===0?0:ms+80))
+      $('cues').append(el)
+      return {ms,label,el}
+    })
+  }
+  function show(key) {
+    film.pause()
+    cancelAnimationFrame(playFrame)
+    clip=feed.find(c=>c.key===key)||feed[0]
+    latest=null
+    for (const t of choices) t.setAttribute('aria-pressed',String(t.dataset.clip===clip.key))
+    film.setAttribute('aria-label',clip.port+' · '+clip.name+'航行实录')
+    film.src='Starwake-157/'+clip.key+'.mp4'
+    $('problem').hidden=true
+    line('name',clip.name)
+    line('port',clip.port+'　/　'+clip.badge)
+    line('duration',elapsed(clip.ms))
+    scrub.max=clip.ms
+    dimensions()
+    chapters()
+    point(0)
+  }
+  choices.forEach(t=>t.addEventListener('click',()=>show(t.dataset.clip)))
+  film.addEventListener('error',()=>{$('problem').hidden=false})
+  for (const evt of ['loadedmetadata','playing','pause','timeupdate','seeking','seeked','ended']) film.addEventListener(evt,refresh)
+  scrub.addEventListener('input',()=>seek(Number(scrub.value)))
+  scrub.addEventListener('keydown',ev=>{
+    if (!['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(ev.key)) return
+    ev.preventDefault()
+    const delta=(ev.key==='ArrowLeft'||ev.key==='ArrowDown'?-1:1)*(ev.shiftKey?1000:200)
+    seek(Number(scrub.value)+delta)
+  })
+  $('export').addEventListener('click',()=>{
+    const payload = { units:{ms:'ms relative to recording start',v:'m/s',xyz:'km',count:'working ships in space'},...clip }
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'})
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='starwake-157-'+clip.key+'.json'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  })
+  show(location.hash.slice(1))
+})()
+</script>
+</body>
+</html>

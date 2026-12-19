@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>八舰巡览 · 星潮</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="hangar.css" />
+    <script defer src="catalogue.js"></script>
+    <script defer src="hangar.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="logo"><img width="31" src="logo.svg" alt="" />STARWAKE</div>
+      <h1>泰坦巡览</h1>
+      <a class="bridge" href="#gauge">同尺对照</a>
+      <a href="http://127.0.0.1:8791/?pilots=1" rel="noopener noreferrer" target="_blank">选择驾驶员 ↗</a>
+    </header>
+    <main>
+      <div class="show">
+        <div class="cinema">
+          <div class="movie">
+            <video
+              src="titans.mp4"
+              id="reel"
+              preload="metadata"
+              poster="opening.jpg"
+              controls
+              playsinline
+              aria-label="星潮实机展厅，八艘泰坦巡览，无声"
+            ></video>
+            <p role="alert" id="damaged" hidden>无法读取影片。请保留本页旁的 titans.mp4 文件。</p>
+          </div>
+          <div class="switch">
+            <div>
+              <button type="button" class="cut" id="wide">全景</button
+              ><button type="button" class="cut" id="macro">特写</button>
+            </div>
+            <span>1080p　60 FPS</span>
+            <a href="titans.mp4" download>保存影片 ↓</a>
+          </div>
+        </div>
+        <aside>
+          <div class="rail">
+            <h2>选舰</h2>
+            <span>数字键 1 – 8</span>
+          </div>
+          <nav aria-label="按舰名播放" id="list"></nav>
+        </aside>
+      </div>
+      <article>
+        <div class="intro">
+          <div class="tag" id="maker"></div>
+          <h2 id="title" aria-live="polite"></h2>
+          <p id="line"></p>
+        </div>
+        <div class="sheet">
+          <dl class="data">
+            <div>
+              <dt>舰体全长</dt>
+              <dd id="length"></dd>
+            </div>
+            <div>
+              <dt>舷宽</dt>
+              <dd id="beam"></dd>
+            </div>
+            <div>
+              <dt>高度</dt>
+              <dd id="height"></dd>
+            </div>
+            <div>
+              <dt>主机</dt>
+              <dd id="jets"></dd>
+            </div>
+          </dl>
+          <div class="launch">
+            <a class="tour" id="tour" rel="noopener noreferrer" target="_blank">进入三维展厅 ↗</a>
+            <a id="blend" download>Blender 工程 ↓</a>
+            <a id="berth" rel="noopener noreferrer" target="_blank">查看泊位 ↗</a>
+          </div>
+        </div>
+      </article>
+      <section class="decks">
+        <h2>甲板近看</h2>
+        <div id="angles"></div>
+        <p>展厅需开启本机试玩服。按 T 巡览，E 点火，F 隐藏界面。</p>
+      </section>
+      <section id="gauge" aria-label="舰体全长对照">
+        <div class="scope">
+          <div>
+            <h2>同尺对照</h2>
+            <p id="ratio"></p>
+          </div>
+          <div class="scale">
+            <label for="mate">参照舰</label
+            ><select id="mate"></select>
+          </div>
+        </div>
+        <div class="board">
+          <div id="tape"><div class="axis"></div></div>
+          <div class="deck" id="primary">
+            <div class="read"></div>
+            <div class="grid"><img alt="" /><i></i></div>
+          </div>
+          <div class="deck" id="secondary">
+            <div class="read"></div>
+            <div class="grid"><img alt="" /><i></i></div>
+          </div>
+        </div>
+        <p class="fine">
+          两舰均为正上方投影，每格 1
+          公里。标尺按不含尾焰和外挂的舰体全长绘制。尺寸无法代替停靠许可，请在出发前核实目的地。
+        </p>
+      </section>
+    </main>
+    <footer>
+      <span>星潮 / 0.164.0</span><span>Chrome 实机逐帧录制　·　无声</span><a href="#">回到影片 ↑</a>
+    </footer>
+    <noscript>请在 Chrome 中启用 JavaScript 以选择章节和查看舰体数据。</noscript>
+  </body>
+</html>

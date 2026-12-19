@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>星潮　舰港图册</title>
+    <meta
+      name="description"
+      content="白鹿径舰船与港口同尺对照、舰艇细节、舰港展厅实机画面和可编辑的 Blender 场景。"
+    />
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
+    <link rel="stylesheet" href="album.css" />
+    <script defer src="entries.js"></script>
+    <script defer src="album.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="logo.svg" width="31" alt="" /><strong>STARWAKE</strong>
+        <h1>舰港图册</h1>
+      </div>
+      <nav aria-label="图册章节"></nav>
+      <a class="profile" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:8791/?pilots=1"
+        >选择驾驶员 <span>↗</span></a
+      >
+    </header>
+    <main>
+      <figure>
+        <button id="enlarge" type="button" title="查看大图 [F]" aria-label="查看大图">
+          <img id="frame" alt="" draggable="false" />
+        </button>
+        <figcaption>
+          <span id="type"></span><a target="_blank" rel="noopener" id="original">原始画面 ↗</a>
+        </figcaption>
+      </figure>
+      <section aria-label="画面说明">
+        <div class="number">
+          <span id="count"></span>
+          <div class="progress"><i></i></div>
+          <span id="total"></span>
+        </div>
+        <article aria-live="polite">
+          <div id="subject"></div>
+          <h2></h2>
+          <p id="note"></p>
+        </article>
+        <div class="act">
+          <a id="blender" hidden download>获取 .blend <b>↓</b></a>
+          <a id="live" target="_blank" rel="noopener noreferrer">在展厅中查看 <b>↗</b></a>
+        </div>
+        <div class="pager">
+          <button type="button" data-turn="-1" aria-label="上一张">← <span>上一张</span></button>
+          <button type="button" data-turn="1" aria-label="下一张"><span>下一张</span> →</button>
+        </div>
+      </section>
+      <aside aria-label="本章缩略图"></aside>
+    </main>
+    <footer>
+      <span>星潮 · 0.162.0</span><span>← → 换图　　↑ ↓ 换章　　F 放大</span
+      ><span>图册可离线阅读，三维展厅使用本机 8791 端口</span>
+    </footer>
+    <dialog aria-label="检查原图">
+      <div id="stage"><img id="plate" alt="" draggable="false" /></div>
+      <div class="float">
+        <button data-turn="-1" aria-label="上一张">←</button><button id="magnify">放大</button
+        ><button data-turn="1" aria-label="下一张">→</button>
+      </div>
+      <button id="close" aria-label="关闭大图">×</button>
+    </dialog>
+    <noscript>使用 Chrome 打开此页并允许 JavaScript，即可浏览全册。</noscript>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>从锁定到脱离干扰 · 星潮</title><link rel="stylesheet" href="Starwake-156/guide.css"></head>
+<body id="top" data-log="spectrum" style="--cover:url('wavefilm01-emitter.jpg')"><header>
+<div class="frame nav"><a class="brand" href="http://127.0.0.1:8791/?v=156"><svg width="31" height="30" viewBox="0 0 32 30" fill="none" stroke="currentColor"><path d="M2 25L16 3l14 22-14-7zM10 27l6-5 6 5M16 10v5" stroke-width="1.6"/></svg><b>星潮 <i>STARWAKE</i></b></a>
+<nav><a href="Starwake-156-landing.html" >城塞进场</a><a href="Starwake-156-spectrum.html" aria-current="page">电子战</a></nav><a class="join" href="http://127.0.0.1:8791/?v=156">进入试玩服<span>↗</span></a></div></header>
+<main class="frame"><section class="intro first"><div><div class="meta">01　/　曙光星系　 /　 星弦与寒露</div><h1>从锁定到脱离干扰</h1></div><p>两名飞行员相距 5 km。星弦先锁定寒露，再同时开启三种设备。观察寒露的速度上限和锁定距离如何恢复。</p></section>
+<section class="record" aria-label="电子战实录"><div class="media">
+ <div class="screen"><video controls muted playsinline preload="metadata" poster="Starwake-156/wavefilm01-held.jpg" src="Starwake-156/signals.mp4" aria-label="电子战，Chrome 实录，无声"></video></div>
+ <div class="legendbar"><b>17.13 秒　/　原速</b><a href="Starwake-156/signals.mp4">打开录像 ↗</a></div></div>
+ <aside>
+ <div class="kicker"><span>航行记录</span><time id="time">00.00 s</time></div>
+ <div class="logline"><h2 id="phase"></h2><p id="read"></p></div>
+ <div class="telemetry"><div><span>速度上限</span><b></b></div><div><span>锁定距离</span><b></b></div><div><span>扰断点数</span><b></b></div></div>
+ <div id="moments" aria-label="跳到指定画面"></div>
+ <div class="actions"><button id="play">播放实录</button><a href="#explore">查看设备 ↓</a></div>
+ </aside>
+</section>
+<p class="footnote">录像来自寒露的驾驶舱，双方有交战许可。数据栏中的速度上限与当前航速分别计算。 摄录对象均为隔离服测试角色。点时间标记可逐段查看。</p>
+<section class="section" id="explore">
+ <div class="intro"><div><div class="meta">02　/　电子战图鉴</div><h2>挑选中槽设备</h2></div>
+ <p>停靠后打开「舰船整备 → 电子战」。先选槽位，再比对型号。下方可查 30 种设备的基础属性与技能，拖动模型查看各个部件。</p></div>
+ <div id="families" class="family" role="group" aria-label="设备类别"></div>
+ <div class="survey"><div class="observatory">
+ <div class="metadata top"><span>中槽设备</span><span data-surface>静态缩略图</span></div>
+ <div class="glass"><div class="object" data-mode="still" data-size="module"><img alt="三维模型预览" src="Starwake-156/still/7345.webp"><canvas tabindex="-1" aria-label="用鼠标拖动或方向键旋转模型，Home 键复位"></canvas></div></div>
+ <div class="rotation"><button data-apart aria-pressed="false">展开部件</button><button data-turn aria-pressed="true">暂停旋转</button><button data-reset>复位</button></div>
+ </div>
+ <div class="tune inventory">
+ <div class="steps" id="grades" role="group" aria-label="设备型号"></div>
+ <div class="partid"></div><h3 id="item"></h3>
+ <div class="part-info"></div><p id="benefit"></p>
+ <dl class="specs" id="stats"></dl>
+ <div class="qualification"></div>
+ </div></div>
+ </section>
+ <section class="section">
+ <div class="intro"><div><div class="meta">03　/　对抗与脱离</div><h2>先看哪个效果会结束</h2></div>
+ <p>选中合法目标后点击中槽，或按 Alt + 对应功能键启动。右键可只运行一轮。受影响时，点击「电子战监视」查看来源和剩余时间。</p></div>
+ <div class="table"><table><thead><tr><th>效果</th><th>本次强度</th><th>本次持续</th></tr></thead>
+ <tbody><tr><th>近距扰频</th><td>3 点</td><td>5.0 秒</td></tr><tr><th>停滞缠绕</th><td>−60%</td><td>5.0 秒</td></tr><tr><th>感应抑制</th><td>−32%</td><td>10.0 秒</td></tr></tbody></table></div>
+ <p class="footnote">本次目标的核心稳定为 0 点。微型推进关闭后，速度上限降低，实际速度仍由舰体惯性和推力决定。离开干扰范围、断锁或他人续转都会影响下一轮结果。</p>
+ </section>
+<section class="section"><div class="meta">04　/　操作截图</div><div class="gallery"><button class="slide" data-full="bench01-bank"><img loading="lazy" src="Starwake-156/bench01-bank.jpg" alt="核对中槽与技能"><span><i>01</i><b>核对中槽与技能</b><em>↗</em></span></button><button class="slide" data-full="bench01-orderbook"><img loading="lazy" src="Starwake-156/bench01-orderbook.jpg" alt="查看本站玩家订单"><span><i>02</i><b>查看本站玩家订单</b><em>↗</em></span></button><button class="slide" data-full="wavefilm01-emitter"><img loading="lazy" src="Starwake-156/wavefilm01-emitter.jpg" alt="查看投射方的驾驶舱"><span><i>03</i><b>查看投射方的驾驶舱</b><em>↗</em></span></button></div></section>
+<footer><span>星潮　/　0.156.0　 ·　Chrome 实录</span><a href="#top">返回顶部 ↑</a></footer>
+</main>
+<dialog id="light"><form method="dialog"><strong></strong><button>关闭　×</button></form><img alt=""></dialog>
+<script src="Starwake-156/samples.js"></script><script src="Starwake-156/catalog.js"></script><script src="Starwake-156/cast.js"></script><script src="Starwake-156/guide.js"></script></body></html>

@@ -1,0 +1,165 @@
+// Keep article links stable when a heading, category or chapter order changes.
+const contents = `
+#start|初次启航|从创建驾驶员到完成第一笔委托
+welcome|第一次进入星潮|从源码启动游戏，分清演习与会保存进度的航程。
+gameplay|基础飞行与指令|从第一次离港开始，学习选中、接近、停船与折航。
+training|作战训练|用临时舰队试完一场战斗，熟悉发令、换场与续战。
+expansion|航行手册|了解起点、技能、航区与远行前的准备。
+overview-166|总览与舰型识别|从繁忙的航道里找出目标，设置分栏与过滤条件。
+search|全域搜索|用名称、位置与货物类型追踪一船蓝冰。
+first-order-141|岚港首单|从选择第一份工作到回港交付。
+helm-140|鹞风首航|在第一段航程里读懂速度、距离与落点。
+runway|岚港试航|熟悉港区标记和前往信风门的航路。
+capsule-152|太空舱与医疗克隆|离开当前舰船、处理舰毁，并安全回到港内。
+#combat|作战与探索|了解敌情，选择战位，带着战利品返航
+operations-171|作战行动|逐步完成首战，查阅 26 场行动的目标与结算条件。
+field-145|深空航行|从探测信号出发，识别虫洞、死亡空间和特殊航区。
+abyss|失联观测站|辨认三波信号，把结晶带回港。
+gunnery-151|火力与损管|判断射程、命中与防御，选择合适的武器。
+spectrum-156|电子战与反制|辨认干扰来源，安排反制与脱离时机。
+jurisdiction|有执法舰，为什么还有红名？|区分身份、危险程度和交战许可。
+circuit-137|岚港的红名和信风门的来船|回看两处现场，判断哪些目标可以接战。
+flight-wrecks-153|舰毁、战损报告与回收|查阅损失，留下残骸的坐标并组织回收。
+damage-155|在白鹿天垒外维修|留在站外，观察损伤与维修进度。
+rescue|鲸灯搜救|跟随三舰的飞行记录到达搜救现场。
+#ships|舰船与配装|选择船体，核对装备，指挥旗舰
+fleet-148|舰船选用指南|按任务挑选舰型，对照尺寸和操纵特性。
+fitting-139|从买到装备，到装上舰船|检查技能、槽位、能源栅格和处理器。
+designs|轻装快线|保存多套配置，和同伴分享装配方案。
+stowage|岚港换装|从舰库调出舰船，在港内更换装备。
+mechanism|双环试车|在船坞对照曲线，查看组件并实飞。
+shipboard-159|在白鹿径整备旗舰|登舰前查阅旗舰的补给和泊位要求。
+armament-160|旗舰武器与弹仓|了解武器循环、弹药与补给。
+specialties-161|本舰特性和舰队支援|核对船体加成与协同能力。
+siege-167|无畏舰与会战|对照会战状态下的火力与航行限制。
+clinic-168|潮线救援|了解辅助旗舰的远程维修与救援窗口。
+flightdeck-165|航母飞行甲板|编组、出动与收回舰载机。
+titans-164|近看八艘泰坦|比较八座舰桥与舰体轮廓，观察真实尺度。
+#ports|星港与停靠|在出发前确认回程的泊位
+harbours-172|星港与舰船的尺度|看懂站体跨度和入港净空，对照曙光的改造前后。
+terminal-170|白鹿径的旗舰泊位|按船型核对空间站和城塞的停靠许可。
+trial|曙光星港试飞|在临时航区比较三种站体方案。
+yardscale-162|舰港展厅与进港许可|将舰船与泊位放在同一把尺上。
+shipyards-158|出港前选好回港地点|根据舰型和目的地筛查停靠选项。
+harbor-157|港务船与到港记录|阅读港区交通与自己的入港回执。
+shore-150|白鹿天垒驻港手册|从白鹿径找到城塞，安排舰库与返航。
+arrival-153|白鹿天垒进港指南|从远处发出停靠指令，观察退出折航后的接近。
+approach-154|在白鹿天垒外停船|中止后续停靠，在站外保留操控。
+stand-156|城塞外的最后一段进场|对照落点、停靠圈和最后的航速。
+berthing|返航灯列|沿入港航路观察接近与滑行。
+#navigation|星图与驾驶|规划跨星系航线与最后几公里
+cartography|星图与轨道航行|在星图上找星座、行星、港口和星门。
+tactical-163|航迹盘与定点飞行|把空间位置变成可执行的飞行指令。
+propulsion|巡光者的推力与惯性|读懂推力、加速、转向与减速曲线。
+ranging|收油后会停在哪里？|在岚港外实测滑行距离。
+scale|从岚港到长夜之冠|比较航程与落点，回看一次远行。
+quay|航区全景|把数百米到十几亿公里放在同一幅航区图里。
+loft|舰船、星门与空间站|用同一比例判断三者的距离与尺寸。
+gate-flight|信风门前的最后一段|观察出跃迁后的距离怎样影响过门。
+midcourse|在岚港和信风门间停船|为航路中段留下可返回的位置。
+outerrange|门顶百公里|从门顶高位看进场与门心。
+starcourse|八次过门|沿一条连续航线检查每一次交接。
+camera|穿环与航行镜头|选择跟随视角，观察穿环时舰船的姿态。
+#industry|工业与市场|从采集第一批矿石到生产、交易
+market-142|星港市场|查找可交易物品、订单与成交地点。
+castoff|巡光者的第一趟采集|从离港、采集到带货返航。
+minerals|霜环作业|在冰区寻找合适的作业位置。
+assay|岚港外的第一炉玻璃|从原料开采到工业下单。
+foundry-169|熔潮工场|理解工业舰、舰队压缩和作业范围。
+#fleet|舰队与协同|从同向伴飞到跨星系会合
+airwaves|随航的第一天|认识同伴的航行状态与消息。
+squadron|追星者|从岚港编队出发。
+orient|先转向，等队友，再离港|用定向和队友的状态把握出发时间。
+pilotage|雁灯领航|由先导舰指引队友前进。
+watch|近点监视与并航|比较两艘船的运动，判断是否正在靠近。
+overrun|越过三十公里|沿双舰航迹回看交错和超越。
+keel|交会后|通过两次交会读懂相对速度。
+crewchart|从岚港看队友过门|在航区图上跟进同伴的进度。
+lookout|在两端等同一艘船|从两处视角对照同一次航行。
+receiving|归阵与星门接应|在接收门准备会合并恢复队形。
+meeting|从邻星赴约|在岚港和星门之间完成会合。
+#studio|美术与开发|查阅素材、数据来源与测试边界
+flights|实飞影像索引|按场景查找录像、实测节点和说明。
+art|原创美术|查阅游戏场景、素材出处和光照设计。
+lensing|烬海的光|观察天体、视角和光影。
+sculpture-151|近看舰船与城塞|从泊位观察外壳、结构与尺度。
+ship-workshop|舰船模型工坊|用 Blender 检查模型并导出舰体。
+yard-workshop|空间站与星门工坊|生成和核对站体、门架与材质。
+visual-study|画面与操作调研|从公开资料和实机画面追溯设计选择。
+protocol|服务端与客户端协议|查阅客户端发令、状态同步和服务端规则。
+load|同服压测记录|了解负载模型、测试条件与局限。
+tcp|十万角色混合负载测试|在限定的负载下分析连接、吞吐与时延。
+tcp-legacy|早期 Linux TCP 验证|查阅早期环境与历史结果。
+`
+export const sections = []
+for (const row of contents.trim().split('\n')){
+  const [key,name,deck]=row.split('|')
+  if(key.startsWith('#'))sections.push({key:key.slice(1),name,deck,entries:[]})
+  else sections.at(-1).entries.push({key,name,deck,category:sections.at(-1).key})
+}
+export const other = {
+  welcome:'site/welcome.md', training:'output/作战训练/说明.md', trial:'output/星港试飞/说明.md',
+  'ship-workshop':'tools/ship/README.md', 'yard-workshop':'tools/yard/README.md', changes:'README.md'
+}
+export const entries = [...sections.flatMap(s=>s.entries),{key:'changes',name:'版本记录',deck:'各版本的更新、操作与验证方法。',category:'changes'}]
+export const articles = new Map(entries.map(a=>[other[a.key]||'docs/'+a.key+'.md',a]))
+export const chapters = Object.fromEntries(entries.map(a=>[a.key,a]))
+export const rootURL = 'https://ly0.github.io/starwake/'
+export const repo = 'https://github.com/ly0/starwake'
+export const exhibits = [
+  ['docs/operations-171/index.html','作战行动','26 场战术回放','逐波切换敌情与任务节点，查看阵容、处置顺序和回执。','operations-171','gallery-mothership'],
+  ['output/星潮-作战实测.html','PvE 实测用时','26 场结算截图','按时间、舰型和人数比较每场行动的单次实测。','operations-171','harbours-172-paid'],
+  ['output/星潮-空间站尺度.html','星港检索','15,206 座星港','搜索站名、星系或舰型，检查航线终点的进港净空。','harbours-172','terminal-170-01-face'],
+  ['output/曙光-星港实景.html','曙光星港实景','同一视角的改造对照','拖动分界线，从同一架次、同一位置比较尺度。','harbours-172','harbours-172-pair'],
+  ['docs/terminal-170.html','旗舰泊位','舰船与港口','同时选定一艘船和一座港，查阅停靠条件。','terminal-170','terminal-170-04-compare'],
+  ['docs/field-145.html','深空信号','探测与航行','查看信号、探针位置和航标。','field-145','field-145-plates-back'],
+  ['docs/market-142.html','星港市场','货架与市场分类','查询物品分类与历史参考价。','market-142','market-142-berth'],
+  ['docs/fitting-139.html','舰船装配','从获取到启用','拆解配装门槛与物品去向。','fitting-139','stowage'],
+  ['docs/overview-166.html','总览识别','舰型与标记','对照舰型、标记及筛选条件。','overview-166','armada-fleet-55'],
+  ['docs/siege-167.html','无畏舰','会战状态','逐舰切换观察会战机构的展开。','siege-167','XD-11-stroke'],
+  ['docs/clinic-168.html','辅助旗舰','救援窗口','观察支援构件与救援作业。','clinic-168','clinic'],
+  ['docs/foundry-169.html','工业舰','舰队压缩','对照舰体与压缩机构。','foundry-169','foundry'],
+  ['docs/squadrons-165.html','航母飞行甲板','舰载机编组','切换不同母舰的甲板与中队。','flightdeck-165','gallery-Starwake-165-carriers'],
+  ['docs/ballistics-160.html','旗舰武器','弹仓与循环','按武器、船体和目标查看交战条件。','armament-160','gallery-Starwake-164-titans'],
+  ['docs/traits-161.html','舰船特性','本舰与编队','比较舰体能力与舰队加成。','specialties-161','fleet-148-battleship'],
+  ['docs/systems-159.html','出港整备','旗舰系统','检查系统与装配条件。','shipboard-159','foundry-hull'],
+  ['docs/ports-158.html','返航指南','舰型与目的地','查阅各类设施的接收限制。','shipyards-158','foundry-port-view'],
+  ['docs/distances.html','航行距离','航路与门距','查看站点、星门和天体间的距离。','cartography','orbits'],
+  ['docs/first-order-141.html','岚港首单','任务交付','回看第一份委托的实飞流程。','first-order-141','first-order-141'],
+  ['docs/helm-140.html','鹞风首航','驾驶训练','跟随航行记录熟悉操作。','helm-140','helm-140'],
+  ['docs/loyalty-140.html','第一件势力装备','忠诚点与兑换','对照收益和兑换条件。','helm-140','helm-140-arrival'],
+  ['docs/circuit-137.html','信风门','交战许可','从实际现场判断身份和风险。','circuit-137','circuit-137'],
+  ['docs/circuit-137-replay.html','信风门回放','门区动态','切换时间点观察门区战况。','circuit-137','circuit-137-port'],
+  ['docs/castoff.html','离港灯带','采集与返航','将飞行轨迹、录像与航速对齐。','castoff','castoff'],
+  ['docs/flight-school.html','两分钟飞行课','飞行实录','从离港开始学习基础指令。','gameplay','flight-school']
+]
+
+// Published companion galleries from earlier versions, distinct from current guides.
+export const archives=[
+  ['白鹿径-安保晋阶','委托','安保晋阶 · 从一级到五级','operations-171'],
+  ['白鹿径-星门实测','航行','白鹿径星门通行实测','gate-flight'],
+  ['白鹿庭医研院-同尺实测','尺度','白鹿庭医研院同尺实测','harbours-172'],
+  ['Starwake-165/index','旗舰','航母甲板与中队起降','flightdeck-165'],
+  ['Starwake-164/index','旗舰','八艘泰坦巡览','titans-164'],
+  ['Starwake-163/index','驾驶','航迹盘与定点飞行','tactical-163'],
+  ['Starwake-162/index','图册','舰港图册','yardscale-162'],
+  ['Starwake-161/index','舰队','舰船专精实录','specialties-161'],
+  ['Starwake-160/index','武器','旗舰武器实录','armament-160'],
+  ['Starwake-159/index','整备','舰队出航实录','shipboard-159'],
+  ['Starwake-158/index','泊位','重返驾驶舱','shipyards-158'],
+  ['Starwake-157-traffic','星港','港务船航行实录','harbor-157'],
+  ['Starwake-156-approach','城塞','白鹿天垒入港对照','stand-156'],
+  ['Starwake-156-landing','城塞','在白鹿天垒外停船','approach-154'],
+  ['Starwake-156-spectrum','电子战','从锁定到脱离干扰','spectrum-156'],
+  ['Starwake-155-docking','停靠','白鹿天垒最后一公里','arrival-153'],
+  ['Starwake-155-repairs','损管','白鹿天垒外的 38 秒','damage-155'],
+  ['Starwake-154-flight','进港','白鹿天垒进港实录','approach-154'],
+  ['Starwake-153-arrival','进港','太阳熔炉抵达白鹿天垒','arrival-153'],
+  ['Starwake-153','回收','太空舱与战场回收','flight-wrecks-153'],
+  ['Starwake-152','克隆','归鸟 SP-01 与医疗克隆','capsule-152'],
+  ['Starwake-151','作战','白鹿天垒与舰炮实战','gunnery-151'],
+  ['Starwake-151-3D','三维','舰体观测室','sculpture-151'],
+  ['Starwake-150','城塞','白鹿天垒城塞手册','shore-150'],
+  ['Starwake-boarding','舰库','购买舰船后怎样驾驶','shipboard-159'],
+  ['Starwake-return','驾驶员','回到驾驶舱','welcome'],
+].map(([file,...rest])=>['output/'+file+'.html',...rest])

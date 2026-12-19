@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星潮 · 旗舰武器实录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 38% -190px,#203d57,#0b1521 53%,#070e17);min-height:100vh;color:#e4f1f8;font:14px/1.65 system-ui,-apple-system,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums}main{width:min(1640px,100%);margin:auto;padding:20px clamp(12px,3vw,50px)}h1,h2,p,figure{margin:0}h1{font-size:clamp(21px,2.2vw,32px);font-weight:580;letter-spacing:.06em}h2{font-size:18px;font-weight:550}small{display:block;color:#88b4ca;font-size:11px;letter-spacing:.3em}a{color:#84e5f0;text-decoration:none}a:hover{text-decoration:underline}a,button{touch-action:manipulation}header,nav,footer,.title,.turns,.top{display:flex;align-items:center;gap:15px}header{margin-bottom:20px}header h1{margin-right:auto}a.play{color:#081421;font-weight:600;background:linear-gradient(115deg,#efd39b,#ffb667);padding:8px 14px}nav{border-block:1px solid #385262;gap:4px;margin-bottom:16px;background:#0b1522a1}button{font:inherit;cursor:pointer;border:1px solid transparent;background:none;color:#bfd5e0}button:hover,button:focus-visible{color:white;background:#1c3548}button:focus-visible,a:focus-visible{outline:2px solid #f6ca8b;outline-offset:2px}nav button{padding:10px clamp(13px,1.7vw,28px);border-bottom:2px solid transparent}nav button[aria-pressed=true]{background:#1d3749;color:#b9ecff;border-bottom-color:#86d5ec}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(226px,20%);gap:16px;align-items:start}
+figure,aside{border:1px solid #243b4b;background:#0c1724;min-width:0}
+#picture{display:grid;background:#030810;min-height:220px;place-items:center;cursor:zoom-in}
+#picture img{width:100%;height:auto;max-height:calc(100svh - 300px);min-height:260px;object-fit:contain}
+figcaption{border-top:1px solid #243b4b;padding:15px 18px}figcaption p{color:#b0c6d4;line-height:1.85;margin-top:5px}#position,.step{font:13px ui-monospace,Menlo,monospace;color:#8bb7cd;white-space:nowrap}
+#detail{margin-left:auto;font-size:13px}#detail[hidden]{display:none}.turns{gap:3px;margin-left:auto}.turns button{width:36px;line-height:28px;background:#102233;border:1px solid #30485d;color:#ade0f7}.turns button:hover{background:#26435d}.title{gap:10px}.top{padding:8px 12px;color:#91afc5;border-bottom:1px solid #243b4b}#list button{width:100%;padding:10px 9px;border-bottom:1px solid #243b4b;display:flex;align-items:center;gap:10px;font-size:13px;text-align:left}#list button img{width:40%;max-width:130px;object-fit:cover;aspect-ratio:1.65;background:#07101c;flex:none}#list button[aria-pressed=true]{color:#f1c487;box-shadow:inset 2px 0 #f1c487;background:linear-gradient(100deg,#254253,#163042)}#list button b{font-weight:510}.step{font-size:10px;color:#819eae;display:block;letter-spacing:.1em;margin-bottom:6px}
+footer{border-top:1px solid #243b4b;margin-top:20px;padding-top:13px;flex-wrap:wrap;justify-content:space-between;color:#8eaabb;font-size:12px}
+@media(max-width:988px){article{grid-template-columns:1fr}#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#list button{border-right:1px solid #243b4b}#list button img{width:36%}#picture img{max-height:78vh;min-height:0}}
+@media(max-width:705px){header a:nth-child(3){display:none}header{gap:9px}header small{font-size:9px}header a{font-size:12px}nav{flex-wrap:wrap;gap:2px}nav button{font-size:13px;padding:7px 10px}#list{grid-template-columns:repeat(2,minmax(0,1fr))}#picture{min-height:0}.title{flex-wrap:wrap}figcaption{padding:10px 13px}figcaption p{font-size:13px}#detail{font-size:12px}#position{font-size:11px}#list button{gap:7px;font-size:12px;padding:9px 6px}a.play{padding:6px 8px}h2{font-size:16px}}
+@media(max-width:460px){header a:nth-child(2){display:none}.step{display:none}#list button img{width:35%}}
+</style></head>
+<body><main>
+<header><h1><small>STARWAKE　/　160</small>旗舰武器实录</h1><a href="ballistics.html">火力试算</a><a href="../Starwake-159/index.html">舰队投送</a><a href="http://127.0.0.1:8791/?pilots=1" class="play">选择驾驶员　↗</a></header>
+<nav aria-label="场景"></nav>
+<article>
+ <figure><a id="picture" target="_blank" rel="noopener"><img id="frame" alt=""></a>
+ <figcaption><div class="title"><span id="position"></span><h2 aria-live="polite"></h2><a id="detail">试算这套搭配 →</a></div><p id="caption"></p></figcaption></figure>
+ <aside><div class="top">场景选择<div class="turns"><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></div></div><div id="list"></div></aside>
+</article>
+<footer><span>Chrome 测试角色实机画面。点图片可查看原图，用 ← → 翻页。</span><a href="ballistics-160.csv">武器清单</a><a href="../../docs/systems-159.html">舰载设备</a><a href="../../docs/ports-158.html">按舰型查泊位</a><a href="../Starwake-158/index.html">找回驾驶员</a></footer>
+</main><script>
+const records=[{"k":"配装与炮位","t":"舰背炮座","b":"装配视图里点「炮位近看」。画面中的炮塔来自高槽 1，安装在恒火舰体的上方。","f":"mount-back.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"舰腹炮座","b":"切换到舰腹，检查同一槽位的另一座炮。两座炮共享一个弹仓和射击周期。","f":"mount-belly.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"整舰视角","b":"点「全舰」退出近看。资源读数列出已用挂点、CPU、电网和当前装填后的输出。","f":"mount-ship.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"单独选槽","b":"按 Shift + F，选择空高槽和武器。安装前核对适配舰型与技能，查看右侧的可用库存。","f":"purchase.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"采购到港","b":"在「操作与补给」选择兼容晶体。购买后本地库存增加一枚，武器仍然空仓。","f":"in-store.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"装入货舱","b":"把晶体从当地仓库装入随舰货舱。弹药现在可以随船离港，仍需给选中的炮位装填。","f":"in-hold.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"配装与炮位","t":"装填完成","b":"高槽 1 变为 1 / 1。这枚晶体已装入武器，不能同时作为随舰备弹出售。","f":"loaded.jpg","u":"ballistics.html?id=7766&ship=156&charge=7884"},{"k":"交战与换弹","t":"并列炮组","b":"同一艘无畏舰可以在高槽 1 和高槽 2 分别装填弹药。切换炮位时，F1、F2 标识跟随槽位。","f":"double.jpg","u":"ballistics.html?id=7792&ship=157&charge=7881"},{"k":"交战与换弹","t":"等待锁定","b":"已选目标和已锁定是两种状态。锁定进行中不能开火，目标脱离距离也会中断锁定。","f":"locking-battery.jpg","u":"ballistics.html?id=7792&ship=157&charge=7876"},{"k":"交战与换弹","t":"看火控预报","b":"锁定完成后，表面间距、角速度、跟踪和目标信号半径共同影响命中率。","f":"solution.jpg","u":"ballistics.html?id=7792&ship=157&charge=7876"},{"k":"交战与换弹","t":"第二槽开火","b":"用 F2 操作第二门炮，查看交战记录中的炮组、弹种与实伤。第一门炮不消耗这一仓的弹药。","f":"report.jpg","u":"ballistics.html?id=7792&ship=157&charge=7881"},{"k":"交战与换弹","t":"保留旧弹","b":"先选好目标弹种。需要足够的货舱空间来接收原来的 18 发弹药。","f":"change-rounds.jpg","u":"ballistics.html?id=7792&ship=157&charge=7881"},{"k":"交战与换弹","t":"太空换弹","b":"旧弹已退回随舰货舱。武器在重新装填，倒计时结束前不能重复换弹或射击。","f":"reloading.jpg","u":"ballistics.html?id=7792&ship=157&charge=7881"},{"k":"交战与换弹","t":"交战许可","b":"安全等级不允许此次攻击，开火按钮停用。按热键同样要通过服务端检查。","f":"safety.jpg","u":"ballistics.html?id=7792&ship=157&charge=7876"},{"k":"鱼雷追击","t":"锁定中的发射器","b":"检查剩余鱼雷、锁定进度和射击周期。在高速目标旁边，进入标称射程也可能追不上。","f":"locking-fish.jpg","u":"ballistics.html?id=7841&ship=159&charge=7892"},{"k":"鱼雷追击","t":"发射前预报","b":"目标距离约 9.3 km，预计可以追及。爆炸半径和爆炸速度决定命中后有多少伤害能够生效。","f":"launch-preview.jpg","u":"ballistics.html?id=7841&ship=159&charge=7892"},{"k":"鱼雷追击","t":"飞行中的弹体","b":"火控面板显示在途状态。服务端按目标的实际运动更新飞行方向，直到命中或耗尽航时。","f":"torpedo-flight.jpg","u":"ballistics.html?id=7841&ship=159&charge=7892"},{"k":"鱼雷追击","t":"命中后的记录","b":"查看鱼雷的飞行耗时、基础伤害和此次实伤。战报中的实际扣减还经过本作战斗换算和目标防护。","f":"impact.jpg","u":"ballistics.html?id=7841&ship=159&charge=7892"},{"k":"增幅与损耗","t":"增幅起点","b":"首次射击前可查看单轮输出。相变增幅炮持续攻击同一目标会逐轮增幅。","f":"first-volley.jpg","u":"ballistics.html?id=7838&ship=165&charge=8038"},{"k":"增幅与损耗","t":"确认连射","b":"连续射击会消耗弹药和电容，每轮都需要满足锁定、许可和装备条件。","f":"repeat-confirm.jpg","u":"ballistics.html?id=7838&ship=165&charge=8038"},{"k":"增幅与损耗","t":"增幅已生效","b":"面板列出当前增幅和上限。点「本轮后停止」结束射击，再开火将从基础倍率开始。","f":"spooled.jpg","u":"ballistics.html?id=7838&ship=165&charge=8038"},{"k":"增幅与损耗","t":"检查晶体磨损","b":"这枚晶体仍能继续射击。已经磨损的晶体无法当作新品卸回货舱，换弹按钮随之停用。","f":"worn.jpg","u":"ballistics.html?id=7766&ship=156&charge=7896"},{"k":"增幅与损耗","t":"销毁前确认","b":"确认弹种、槽位和磨损比例。点确认会永久移除这枚晶体。测试在临时角色中进行。","f":"discard.jpg","u":"ballistics.html?id=7766&ship=156&charge=7896"},{"k":"编队机动","t":"指挥驱逐舰蓄能","b":"蓄能时调整舰首。释放瞬间以自身为中心，检查 6 km 内的乘员、免疫舰型与数量限制。","f":"escort-spool.jpg","u":""},{"k":"编队机动","t":"编队跃出","b":"释放后检查新位置和重启倒计时。指挥驱逐舰的力场前进 100 km，不能带动大型工业指挥舰和旗舰。","f":"escort-arrival.jpg","u":""},{"k":"窄屏火控","t":"紧凑型火控面板","b":"宽度 390 像素下，依次选择槽位、补给和射击方式。点图看原始尺寸。","f":"turret-390.jpg","u":"ballistics.html?id=7792&ship=157&charge=7876"},{"k":"窄屏火控","t":"横向窗口","b":"宽度 960 像素下，展开当前炮位，查看单轮齐射和弹量。","f":"turret-960.jpg","u":"ballistics.html?id=7792&ship=157&charge=7876"}],groups=[...new Set(records.map(x=>x.k))]
+const $=k=>document.getElementById(k),nav=document.querySelector('nav')
+const pad=n=>String(n).padStart(2,'0')
+let current=-1
+function add(node,i,label,mini=false){
+ const b=document.createElement('button')
+ b.type='button'
+ if(!mini)b.textContent=label
+ else{
+   const image=document.createElement('img')
+   image.src=records[i].f
+   image.alt=''
+   const wrap=document.createElement('b'),index=document.createElement('span')
+   index.className='step';index.textContent=pad(i+1)
+   wrap.append(index,document.createTextNode(label))
+   b.append(image,wrap)
+ }
+ b.onclick=()=>display(i)
+ b.dataset.index=i
+ node.append(b)
+}
+for(const k of groups)add(nav,records.findIndex(x=>x.k===k),k)
+function display(k){
+ k=(k+records.length)%records.length
+ const v=records[k]
+ if(v.k!==records[current]?.k){
+   for(const n of nav.children)n.setAttribute('aria-pressed',n.textContent===v.k)
+   $('list').replaceChildren()
+   records.forEach((x,i)=>{if(x.k===v.k)add($('list'),i,x.t,true)})
+ }
+ current=k
+ for(const n of $('list').children)n.setAttribute('aria-pressed',+n.dataset.index===k)
+ $('frame').alt=v.t
+ $('frame').src=$('picture').href=v.f
+ $('position').textContent=pad(k+1)+' / '+records.length
+ document.querySelector('h2').textContent=v.t
+ $('caption').textContent=v.b
+ $('detail').hidden=!v.u
+ $('detail').href=v.u||'ballistics.html'
+}
+$('next').onclick=()=>display(current+1)
+$('prev').onclick=()=>display(current-1)
+window.addEventListener('keydown',e=>{if(e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowRight')display(current+1)
+ if(e.key==='ArrowLeft')display(current-1)
+})
+const initial=new URLSearchParams(location.search).get('view')
+display(Math.max(0,records.findIndex(x=>x.f===initial+'.jpg')))
+</script></body></html>
