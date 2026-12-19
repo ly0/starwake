@@ -9,7 +9,7 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
     y = Math.round(p.y)
   const locked = !!p.selected
   const sign = p.flip ? -1 : 1
-  const r = p.traced ? (locked ? 34 : 26) : locked ? 28 : 16
+  const r = p.clearance ?? (p.traced ? (locked ? 34 : 26) : locked ? 28 : 16)
   const side = (d) => (d > 0 ? r : -r - width)
   const above = locked || p.traced ? -r - height : -height - 17
   const middle = -width / 2
@@ -145,6 +145,7 @@ export function contactLabels() {
         display(el, '--tag-dir', result.angle.toFixed(3) + 'rad')
       }
     }
+    return reserved
   }
 }
 

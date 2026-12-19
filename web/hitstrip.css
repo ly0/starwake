@@ -95,6 +95,13 @@ body.cinema #hit-strip {
 .hit-row[data-part='2'] small {
   color: var(--frame-copper);
 }
+.hit-row[data-destroyed] small {
+  color: #ffd9aa;
+  font-weight: 600;
+  border-bottom: 1px solid #ffbe76b3;
+  text-align: center;
+  line-height: 16px;
+}
 .hit-row > span {
   position: absolute;
   bottom: 2px;
@@ -247,5 +254,79 @@ body.cinema #hit-strip {
   }
   #battle .war-top button[data-war='records'] {
     padding-inline: 5px;
+  }
+}
+
+/* A terminal return is not a sensor channel. Its origin is the actual
+   breakup location, with no active button or focusable descendants. */
+#markers .lost-contact {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  width: 0;
+  height: 0;
+  top: 0;
+  left: 0;
+  color: #ffd6a1;
+  text-shadow: 0 1px 2px #000, 0 0 5px #080a0f;
+  font-variant-numeric: tabular-nums;
+}
+.lost-contact > i {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  left: -21px;
+  top: -21px;
+  border-radius: 50%;
+  border: 1px solid #fec78a;
+  mask: repeating-conic-gradient(transparent 0deg 25deg, black 25deg 65deg, transparent 65deg 90deg);
+  box-shadow: inset 0 0 3px #ffaf6f96;
+}
+.lost-contact > em {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1px;
+  transform-origin: left center;
+  background: linear-gradient(90deg,#ffb86f7a,#ffdeacbf);
+  box-shadow: 0 1px 1px #120e0ea6;
+}
+.lost-contact > div {
+  position: absolute;
+  width: max-content;
+  max-width: min(260px, 76vw);
+  color: #ebf4ff;
+  font-size: 13px;
+  padding: 3px 11px;
+  line-height: 19px;
+  background: linear-gradient(94deg, #271a1bda, #09131ee0 44%, #0b111983);
+  border-left: 2px solid #ffbb75;
+  border-image: linear-gradient(#ffedbe, #e78c46 64%, transparent) 1;
+}
+.lost-contact > div > div, .lost-contact small {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.lost-contact b { overflow: hidden; text-overflow: ellipsis; font-weight: 540 }
+.lost-contact > div i {
+  color: #bfcee2;
+  font: 500 11px var(--digits), monospace;
+  letter-spacing: .06em;
+}
+.lost-contact strong { color: #ffc788; font-size: 12px; font-weight: 560 }
+.lost-contact small { color: #adbbc8; font-size: 11px; font-weight: 400; line-height: 17px }
+.lost-contact small b { font: 600 12px var(--digits), monospace }
+.lost-contact [data-layer="0"] { color: #93ddff }
+.lost-contact [data-layer="1"] { color: #e0e9f4 }
+.lost-contact [data-layer="2"] { color: #ffa37a }
+@media (prefers-reduced-motion: no-preference) {
+  .lost-contact:not(.steady) > i { animation: loss-fade .86s ease-out forwards }
+  @keyframes loss-fade {
+    from { transform: scale(.66); opacity: 1 }
+    68% { opacity: .82 }
+    to { transform: scale(1.45); opacity: 0 }
   }
 }

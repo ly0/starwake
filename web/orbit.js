@@ -835,7 +835,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       .set(p.x, p.z || 0, -p.y, 1)
       .applyMatrix4(cam.matrixWorldInverse)
       .applyMatrix4(cam.projectionMatrix)
-    return { x: (v.x + v.w) * w * 0.5, y: (v.w - v.y) * h * 0.5, depth: v.w }
+    return { x: (v.x + v.w) * w * 0.5, y: (v.w - v.y) * h * 0.5, depth: v.w,
+      focal: h * 0.5 * cam.projectionMatrix.elements[5] }
   }
   function pointAlong(axis) {
     // A point at infinity is independent of the zoom distance.

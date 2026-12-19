@@ -15,11 +15,12 @@ import { drawTiming } from './linecaption.js'
 import { lineState } from './racepath.js'
 import { arrivalCard } from './arrivalcard.js'
 import { contactLabels, fieldBearing, maskedPoint } from './contactlabels.js'
+import { lossNotices } from './targetloss.js'
 import { lockBox } from './lockbox.js'
 import { rocketTrace } from './rockettrack.js'
 import { flightPhase, pigments } from './plasma.js'
 import { effects as firingLabels } from './salvos.js'
-import { arrivalTime, contactStyle, paintContactIcon, writeReading } from './ui.js'
+import { arrivalTime, bracketName, contactStyle, paintContactIcon, writeReading } from './ui.js'
 import { lightSection } from './lighttape.js'
 import { keelOnGrid } from './keelglow.js'
 import { rescuePlot } from './lifeboats.js'
@@ -76,6 +77,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     saver, crisp, density
   const readout = arrivalCard(markers)
   const arrange = contactLabels()
+  const ending = lossNotices(s, markers)
   const captions = []
   const nodes = new Map(),
     r = seeded(565),
@@ -498,7 +500,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     n.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)'
     const label = n.querySelector('b'),
       range = n.querySelector('small')
-    if (label.textContent !== e.name) label.textContent = e.name
+    const name = bracketName(e)
+    if (label.textContent !== name) label.textContent = name
     const remaining = arrivalTime(s, e)
     const height = s.me ? altitude(e, s.me) : 0
     let extra = portWorker(e) ? ' · ' + portActivity(e) : ''
@@ -808,6 +811,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     if (saver!==s.saver||crisp!==s.crisp||density!==(devicePixelRatio||1)) resize()
     tracks.receive(s.scene, ms, s.features?.inertia ? s.self : null, s.brief?.stats?.drive)
     if (gl && s.vista?.active()) {
+      ending.clear()
       dial.close(true)
       s.vista.render(gl, ms / 1000)
       return
@@ -865,6 +869,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     if (self.action === 'spool' || self.action === 'standby') flight.prepare(s)
     if (!flying && flight.clear()) oldTime = -1
     if (s.quay?.prepare(w, h, me, points)) {
+      ending.clear()
       dial.close(true)
       meter.reset()
       if (!s.tactical) gl.draw(s, t, dt, points, me)
@@ -879,6 +884,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         strip.render(s, t, { course })
         for (const node of nodes.values()) if (!node.hidden) node.hidden = true
         readout.hide()
+        ending.clear()
         return
       }
       strip.render(s, t, null)
@@ -886,6 +892,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (trial) {
         for (const node of nodes.values()) if (!node.hidden) node.hidden = true
         readout.hide()
+        ending.clear()
         lightSection(s, trial, me, ctx, w, h, t)
         return
       }
@@ -920,6 +927,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (s.finder?.active()) s.finder.frame(camera, w, h)
       if (camera.inside) {
         readout.hide()
+        ending.clear()
         for (const node of nodes.values()) if (!node.hidden) node.hidden = true
         return
       }
@@ -935,6 +943,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     if (s.lightDesk?.active() && !s.tactical) {
       readout.hide()
+      ending.clear()
       return
     }
     // A repair ship or an ally can cross a node while we watch it. Give the
@@ -1100,6 +1109,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       marker(p)
     }
     if (!card) readout.hide()
+    let occupiedLabels
     if (!s.tactical || halfGrid > 48) {
       const marks = dial.reserve(origin) || []
       if (!s.tactical && ruler.labels.length) marks.push(...ruler.labels)
@@ -1108,8 +1118,13 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         if (hull && hull.right - hull.left < w * .78 && hull.bottom - hull.top < h * .78)
           marks.push(hull)
       }
-      arrange(captions, t, w, h, s.tactical ? points : null, spanLabel, marks)
+      occupiedLabels = arrange(captions, t, w, h, s.tactical ? points : null, spanLabel, marks)
     }
+    if (s.ruptures?.length) {
+      const project = s.tactical ? (p) => ({ x: cx + p.x * k, y: cy + p.y * k, focal: k }) : gl.projectLocal
+      ending.draw(t, w, h, project, () => occupiedLabels || arrange.panels(t, w, h), points,
+        quietKeels.matches || s.saver)
+    } else ending.clear()
     for (const [id, n] of nodes)
       if (!seen.has(id)) {
         n.remove()

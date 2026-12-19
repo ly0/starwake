@@ -1,6 +1,7 @@
 import { escapeHTML as esc, icon, num } from './icons.js'
 import { amount, channels, direction, flow } from './salvos.js'
-import { layerNames } from './plating.js'
+import { layerNames, layerSummary } from './plating.js'
+import { matchesHit, closingDamage, sameLoss } from './targetloss.js'
 
 const clamp = (v, max = 1) => Math.max(0, Math.min(max, v))
 const lifetime = 4100
@@ -222,6 +223,16 @@ export function combatStrip(s) {
       for (const [i, node] of nodes.entries())
         if (live.children[i] !== node) live.insertBefore(node, live.children[i] || null)
     }
+    // Battle and scene packets may arrive in either order. Annotate only
+    // the newest matching receipt, keeping its original timer and node.
+    for (const loss of s.ruptures || []) {
+      if (!sameLoss(s, loss)) continue
+      const hit = showing.findLast(({ r }) => matchesHit(loss, r))
+      if (!hit || hit.node.hasAttribute('data-destroyed')) continue
+      hit.node.setAttribute('data-destroyed', '')
+      hit.node.querySelector('small').textContent = '已毁'
+      hit.node.setAttribute('aria-label', hit.r.name + '已毁，本舰造成 ' + layerSummary(hit.r.hp))
+    }
     live.hidden = false
   }
   function receive(fresh) {
@@ -388,5 +399,6 @@ export function combatStrip(s) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clear()
   })
-  return { bind, clear, receive, refresh, disconnect, shown, start }
+  const damage = (loss) => (zone === here() && flying() ? closingDamage(loss, queue) : undefined)
+  return { bind, clear, receive, refresh, disconnect, shown, start, damage }
 }

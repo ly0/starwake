@@ -207,6 +207,16 @@ export function contactStyle(s, e, legal = warrant(s, e)) {
   return { glyph, tone: e?.remote?.tone || legal?.tone || color[e?.kind], vessel }
 }
 
+// In a narrow overview, truncating a call sign at the right can make a
+// wreck look like a living enemy. Keep the canonical name in the tooltip.
+export function bracketName(e) {
+  if (!(e.livery & 4) || (e.kind !== 'wreck' && e.kind !== 'flotsam')) return e.name
+  const parts = e.name.split(' · ')
+  const type = e.kind === 'wreck' ? '残骸' : '货柜'
+  if (parts.length < 2 || parts.at(-1) !== type) return e.name
+  return type + ' · ' + parts.at(-2)
+}
+
 // Hull, crew and identity can change without an entity ID change. Keep
 // pointer capture, channel numbers and incoming-fire pins on the same host.
 export function paintContactIcon(host, mark, size) {

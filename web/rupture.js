@@ -1,4 +1,5 @@
 import { shipLength, vesselID } from './vessels.js'
+import { lostContact } from './targetloss.js'
 import { capsuleModel } from './capspec.js'
 import { objectScale } from './proportions.js'
 import { operationModel } from './sortietags.js'
@@ -56,6 +57,7 @@ export function destruction(state, effect, previous, start) {
   return {
     seq,
     victim,
+    contact: lostContact(state, e, seq, start),
     model,
     type,
     size,

@@ -137,6 +137,7 @@ import {
   cargo,
   cargoIcon,
   contactStyle,
+  bracketName,
   paintContactIcon,
   writeReading,
   anchors,
@@ -1642,8 +1643,10 @@ function overview() {
 function contactCard(e, plotted) {
   const legal = warrant(s, e)
   const mark = contactStyle(s, e, legal)
+  const name = bracketName(e)
   const title =
     (plotted === e.id ? '航线指引 · ' : '') +
+    (name === e.name ? '' : e.name + ' · ') +
     (targetTag(e) || (e.kind === 'beacon'
       ? '港区货运接驳，星门距离见选中对象'
       : e.kind === 'ferry'
@@ -1654,7 +1657,7 @@ function contactCard(e, plotted) {
     (portWorker(e) ? ' · ' + portSignal(e, s.entities) : oreDetail(s, e)) +
     (legal?.note ? ' · ' + legal.note : '')
   const cover = shelter(s,e.id)
-  const shown = (cover ? (cover === '城塞系留' ? '[系留] ' : '[保护] ') : '') + (e.badge && !portWorker(e) ? '[' + e.badge + '] ' : '') + e.name
+  const shown = (cover ? (cover === '城塞系留' ? '[系留] ' : '[保护] ') : '') + (e.badge && !portWorker(e) ? '[' + e.badge + '] ' : '') + name
   const grace = arrivalTime(s, e)
   const d = e.docked ? '已停靠' : grace ? '保护 ' + grace + 's' : dist(e.distance)
   return { legal, mark, title, shown, d }
