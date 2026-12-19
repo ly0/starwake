@@ -557,7 +557,7 @@ body:not(.tactical) #markers .marker.selected.pinned .lock::after {
 
 #locks .sight-handle { display: none }
 @media (min-width: 900px) {
-  body.tracking:not(.range-open) > #locks > :last-child .sight-handle {
+  body.tracking:not(.range-open) > #locks > :is(:last-child,[data-handle]) .sight-handle {
     position: absolute;
     display: block;
     left: -17px;
@@ -572,7 +572,7 @@ body:not(.tactical) #markers .marker.selected.pinned .lock::after {
     padding: 5px;
     filter: drop-shadow(0 1px 2px #000);
   }
-  body.tracking:not(.range-open) > #locks:is(:hover,:focus-within,[data-dragging]) > :last-child .sight-handle {
+  body.tracking:not(.range-open) > #locks:is(:hover,:focus-within,[data-dragging]) > :is(:last-child,[data-handle]) .sight-handle {
     opacity: 1;
     background-color: #13354e;
   }
@@ -731,3 +731,104 @@ body:not(.tactical) #markers .marker.selected.point-contact:not(.bearing) .symbo
   .pressure-echo:not(.steady) { animation: pressure-ring .52s ease-out both }
   #underfire > button::after { transition: width .22s ease-out }
 }
+
+/* The same channel nodes own all the controls in either arrangement.
+   Let the existing height observer reserve the actual wrapped rows. */
+@media (min-width: 900px) and (height < 670px) {
+  body.tracking:not(.range-open) > #locks[data-split] > [data-handle]:not(:last-child) .sight-handle {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (min-height: 670px) {
+  body.tracking:not(.range-open) > #locks[data-split] {
+    display: grid;
+    grid-template-columns: repeat(var(--lock-count), minmax(0, 1fr));
+    grid-template-rows: max-content max-content;
+    gap: 13px 3px;
+    width: calc(var(--lock-count) * 142px - 3px);
+    align-items: start;
+  }
+  body.tracking:not(.range-open) > #locks[data-split] > [data-contact] {
+    width: 100%;
+    min-width: 0;
+  }
+  body.tracking:not(.range-open) > #locks[data-split] > :not([data-handle]) .sight-handle {
+    display: none;
+  }
+  body.tracking:not(.range-open) > #locks[data-split] > [data-handle] .sight-handle {
+    display: block;
+  }
+}
+@media (min-width: 900px) {
+  body.tracking:not(.range-open) > #locks[data-fixed] .sight-handle {
+    cursor: context-menu;
+    opacity: .9;
+    color: #ffda9b;
+    background: none;
+  }
+  #locks[data-fixed] .sight-handle::before,
+  #locks[data-fixed] .sight-handle::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 11px;
+    width: 10px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 1px;
+  }
+  #locks[data-fixed] .sight-handle::after {
+    left: 6px;
+    top: 6px;
+    width: 6px;
+    height: 6px;
+    border: 1px solid;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    background: none;
+  }
+  body.tracking > #locks[data-sorting] { cursor: grabbing }
+  #locks[data-sorting] > * { pointer-events: none }
+  #locks [data-moving] > .subject {
+    opacity: .5;
+    outline: 1px dashed #9beaff94;
+    outline-offset: -2px;
+  }
+}
+#dial-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 94;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+#dial-drop > * { position: absolute; top: 0; left: 0 }
+#dial-drop i {
+  width: 2px;
+  background: linear-gradient(transparent, #a1fcff 18%, #a1fcff 82%, transparent);
+  filter: drop-shadow(0 0 3px #44edff);
+}
+#dial-drop span {
+  border: 1px dashed #86cedfa8;
+  background: linear-gradient(90deg, #0c2a394f, #1048589e);
+}
+#dial-drop > div {
+  width: max-content;
+  max-width: 196px;
+  padding: 6px 16px 6px 11px;
+  background: linear-gradient(93deg, #0a1c2bfa, #09131ef2);
+  border-left: 2px solid #80f3f7;
+  color: #f4fafc;
+  font-size: 13px;
+  line-height: 19px;
+  box-shadow: 0 3px 18px #0008;
+}
+#dial-drop b, #dial-drop small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+}
+#dial-drop small { color: #92e8f1; font-size: 12px }

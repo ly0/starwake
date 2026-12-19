@@ -133,7 +133,7 @@ export function readInstrument(node, track, fraction, groups) {
 
 // Offsets are measured from the normal top-right anchorage. Re-clamp them
 // on every change of viewport or channel count, without storing contact IDs.
-export function positionControls(box) {
+export function positionControls(box, restoreOrder) {
   const storage = 'sw.sight-position.1'
   let saved = [0, 0]
   try {
@@ -157,7 +157,12 @@ export function positionControls(box) {
     saved = offset.slice()
     try { localStorage.setItem(storage, JSON.stringify(saved)) } catch { /* optional */ }
   }
-  const reset = () => { move([0, 0]); save() }
+  const reset = () => {
+    if (box.hasAttribute('data-fixed')) return
+    restoreOrder?.()
+    move([0, 0])
+    save()
+  }
   function end(commit) {
     if (!drag) return
     const { id } = drag
@@ -168,7 +173,7 @@ export function positionControls(box) {
     else move(saved)
   }
   box.addEventListener('pointerdown', ev => {
-    if (drag || ev.button !== 0 || !ev.target.closest('.sight-handle')) return
+    if (drag || ev.button !== 0 || box.hasAttribute('data-fixed') || !ev.target.closest('.sight-handle')) return
     ev.stopPropagation()
     ev.preventDefault()
     if (ev.detail > 1) return
@@ -195,6 +200,7 @@ export function positionControls(box) {
     if (!delta && !['Home','Enter',' '].includes(ev.key)) return
     ev.stopPropagation()
     ev.preventDefault()
+    if (box.hasAttribute('data-fixed')) return
     if (!delta) return reset()
     move([offset[0] + delta[0], offset[1] + delta[1]])
     save()

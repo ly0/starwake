@@ -14,6 +14,7 @@ import { stars } from './galaxy.js'
 import { vesselID } from './vessels.js'
 import { anchors, hasTarget } from './ui.js'
 import { instrument, readInstrument, reportHit, positionControls } from './lockscope.js'
+import { dialOrder } from './lockorder.js'
 import { priorityMark, sceneMarks } from './operationflight.js'
 import { icon, kinds, color, dist, escapeHTML as esc } from './icons.js'
 
@@ -23,7 +24,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   const entity = (id) => s.entities.find((e) => e.id === id && e.action !== 'cross')
   const contacts = new Map()
   let firstBox = null
-  positionControls(box)
+  const order = dialOrder(s, box, toast, ev=>!!held || blocked(ev))
+  positionControls(box, order.reset)
   function hit(id, volley) {
     const plate = [...box.children].find(n => n.dataset.contact === id)
     if (plate?.hasAttribute('data-locked')) reportHit(plate, volley, s.saver)
@@ -40,15 +42,15 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (s.self && !s.self.docked) toast('通道 ' + number + ' 空闲', false)
   }
   function cycle(step) {
-    const bank=[...contacts].filter(([id])=>entity(id))
+    const bank=order.order().filter(id=>contacts.has(id) && entity(id))
     const from = s.fireControl?.directed() || s.selected
-    const current=bank.findIndex(([id])=>id===from)
+    const current=bank.indexOf(from)
     if (!bank.length) {
       if(s.self&&!s.self.docked)toast('尚未锁定目标', false)
       return
     }
     const next=current<0?(step===1?0:bank.length-1):(current+step+bank.length)%bank.length
-    recall(bank[next][1].channel)
+    recall(contacts.get(bank[next]).channel)
   }
   function reveal(item) {
     const a = item.getBoundingClientRect(),
@@ -186,7 +188,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       subject.dataset.job = job
       subject.setAttribute('aria-pressed', String(s.selected === id))
       const shortcut=track.channel<=10?'Shift+'+(track.channel%10):''
-      subject.setAttribute('aria-keyshortcuts', (shortcut?shortcut+' ':'')+'Shift+[ Shift+]')
+      subject.setAttribute('aria-keyshortcuts', (shortcut?shortcut+' ':'')+'Shift+[ Shift+] Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown')
       if (freshChoice) reveal(n)
       const b = n.querySelector('b'),
         small = n.querySelector('small'),
@@ -208,6 +210,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         job,
         groups.map(g => g.key).join(' / '),
         hint(id),
+        contacts.size > 1 && innerWidth >= 900 && order.hint(),
         legal?.note,
       ]
         .filter(Boolean)
@@ -232,6 +235,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       n.querySelector('i').style.width =
         (pending(track) ? 100 * progress(track) : e.maxHp ? (100 * e.hp) / e.maxHp : 100) + '%'
     }
+    order.sync()
   }
   function pin(id, toggle = false) {
     const e = entity(id)

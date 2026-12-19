@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一轮齐射之后</h2><p>锁定目标解体时，看清自己打穿了哪几层。换到队友视角，核对同一场战斗里各自能看到的记录。</p></div>${linkArrow(guide('targetloss-193'),'跟看一轮齐射')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>把锁定目标分成两排</h2><p>把主攻目标拖到手边，长按仍能发令。看两座供电枢纽换位后，F1 和 F2 各在打谁。</p></div>${linkArrow(guide('lockorder-194'),'试试拖动肖像')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
