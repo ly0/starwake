@@ -109,6 +109,23 @@ copy_library() {
   sed 's|go run ./cmd/vault|./starwake-vault|g;s|go run ./cmd/server|./starwake|g' docs/expansion.md > "$out/docs/expansion.md"
 }
 
+# Reconnect the portable manuals only to films actually present in this edition.
+link_recordings() {
+  local dir="$1" rules="$work/recordings.sed" movie key article
+  : > "$rules"
+  for movie in "$dir"/*.mp4; do
+    [[ -f "$movie" ]] || continue
+    key="${movie##*/}"
+    key="${key%.mp4}"
+    [[ "$key" =~ ^[a-zA-Z0-9_-]+$ ]] || continue
+    printf 's|](https://ly0\\.github\\.io/starwake/films/%s/|](%s.mp4|g\n' "$key" "$key" >> "$rules"
+  done
+  for article in "$dir"/*.md; do
+    sed -f "$rules" "$article" > "$work/article.md"
+    mv "$work/article.md" "$article"
+  done
+}
+
 for pair in darwin-arm64 linux-amd64 linux-arm64; do
   name="starwake-$pair"
   out="$work/$name"
@@ -146,6 +163,7 @@ for pair in darwin-arm64 linux-amd64 linux-arm64; do
       copy_library "$out"
       ;;
   esac
+  link_recordings "$out/docs"
   cp "$license" "$out/gorilla.LICENSE"
   go_license="$(go env GOROOT)/LICENSE"
   if [[ ! -f "$go_license" ]]; then go_license="$(go env GOROOT)/../LICENSE"; fi

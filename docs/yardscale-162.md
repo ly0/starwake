@@ -1,10 +1,10 @@
 # 舰港展厅与进港许可
 
-[在 Chrome 打开舰港展厅](http://127.0.0.1:8791/showroom.html)　·　[选择本机驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[查看实机图集](../output/Starwake-162/index.html)
+[在 Chrome 打开舰港展厅](http://127.0.0.1:8791/showroom.html)　·　[选择本机驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[查看实机图集](https://ly0.github.io/starwake/output/Starwake-162/index.html)
 
 ## 关了 Chrome 窗口，怎样继续
 
-[跟着实机画面练习选择驾驶员、备份与返航](../output/Starwake-return.html)。练习中的角色和资料来自独立测试服。练习页可以离线打开，不读取凭证，也不发送航行指令。
+[跟着实机画面练习选择驾驶员、备份与返航](https://ly0.github.io/starwake/output/Starwake-return.html)。练习中的角色和资料来自独立测试服。练习页可以离线打开，不读取凭证，也不发送航行指令。
 
 刚关闭窗口时，回到 Mac 的 Chrome，按 **⌘ ⇧ T** 恢复。也可以在原来的 Chrome 个人资料里打开驾驶员列表，选择头像和 ID 都匹配的驾驶员。要同时保留两个角色，分别用两个标签页选择。
 

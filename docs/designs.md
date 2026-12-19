@@ -1,6 +1,6 @@
 # 轻装快线
 
-[拆开动力设备](mechanism.md)　·　[60 秒试装和实飞](dispatchfit.mp4)　·　[手机上的三槽巡光者](dispatchfit-phone-fast.jpg)　·　[核对授权](dispatchfit-phone-bill.jpg)
+[拆开动力设备](mechanism.md)　·　[60 秒试装和实飞](https://ly0.github.io/starwake/films/dispatchfit/)　·　[手机上的三槽巡光者](dispatchfit-phone-fast.jpg)　·　[核对授权](dispatchfit-phone-bill.jpg)
 
 在岚港按 **I**，打开 **整套配装 → 方案库 → 轻装快线**。先观察右侧的「起步」，再点「制动」。这艘船更快达到 75% 极速，也更早停稳，但从满速开始刹车时会多滑行约 120 米。开进港区前，记得把这段距离留出来。
 
@@ -59,7 +59,7 @@ SW1-00-HJ3000-01
 - 请求中 `origin` 为实际港口地址加一。`target` 是新方案码。`refit.current` 和 `refit.destination` 分别描述本舰与目标舰原有设备，两者都使用当前阵列。`refit.unlock` 逐位指明仍须采购的设备，`price` 是相应总价。任何一项变动都会要求重新核对。客户端不能指定真实航速或舰船属性。
 - 在旧主机上，可以本地试装和复制方案码。服务器未提供方案功能时，保存和整套换装不可用，仍可通过单件装配操作。
 
-[出港实飞](dispatchfit.mp4#t=34.7)　·　[接近巡航上限](dispatchfit-limit.jpg)　·　[断推后的余速](dispatchfit-coast.jpg)
+[出港实飞](https://ly0.github.io/starwake/films/dispatchfit/#t=34.7)　·　[接近巡航上限](dispatchfit-limit.jpg)　·　[断推后的余速](dispatchfit-coast.jpg)
 
 ## 设计参考和取值
 

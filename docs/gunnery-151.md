@@ -1,6 +1,6 @@
 # 火力与损管手册
 
-[打开离线实战图解](../output/Starwake-151.html)　·　[城塞停靠和改名](shore-150.md)　·　[回到游戏说明](../README.md)
+[打开离线实战图解](https://ly0.github.io/starwake/output/Starwake-151.html)　·　[城塞停靠和改名](shore-150.md)　·　[回到游戏说明](../README.md)
 
 ## 先看船，再选目标
 

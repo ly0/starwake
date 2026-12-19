@@ -165,6 +165,7 @@ else {
       for (const path of assets)
         assert.ok((await readFile(join(folder, 'web', path))).equals(await bytes(join('web', path))), path)
       const intro = await readFile(join(folder, 'README.txt'))
+      const included = new Set(await readdir(join(folder, 'docs')))
       const lite = intro.equals(illustrated('docs/play.txt'))
       const compact = lite || intro.equals(await bytes('docs/play.txt'))
       if (!compact) assert(intro.equals(await bytes('docs/quickstart.txt')), 'unexpected quick start')
@@ -219,7 +220,13 @@ else {
         if (lite && file.endsWith('.mp4') && !liteFilms.includes(file)) continue
         const data = await readFile(join(folder, 'docs', file))
         const source = join('docs', file)
-        const expected = lite && file.endsWith('.md') && !['circuit-137.md','jurisdiction.md','gate-flight.md','berthing.md','castoff.md','stowage.md'].includes(file) ? illustrated(source) : await bytes(source)
+        let expected = lite && file.endsWith('.md') && !['circuit-137.md','jurisdiction.md','gate-flight.md','berthing.md','castoff.md','stowage.md'].includes(file) ? illustrated(source) : await bytes(source)
+        if (file.endsWith('.md')) {
+          expected = Buffer.from(expected.toString().replace(
+            /\]\(https:\/\/ly0\.github\.io\/starwake\/films\/([\w-]+)\//g,
+            (match, name) => included.has(name + '.mp4') ? '](' + name + '.mp4' : match,
+          ))
+        }
         assert.ok(data.equals(expected), file)
       }
       const native = process.platform + '-' + (process.arch === 'x64' ? 'amd64' : process.arch)

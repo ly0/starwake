@@ -1,8 +1,8 @@
 # 越过三十公里
 
-[双舰实飞](overrun.mp4)　·　[手机回航](overrun-outside.jpg)　·　[战术视图](overrun-chart.jpg)　·　[失联观测站](abyss.md)
+[双舰实飞](https://ly0.github.io/starwake/films/overrun/)　·　[手机回航](overrun-outside.jpg)　·　[战术视图](overrun-chart.jpg)　·　[失联观测站](abyss.md)
 
-[![俯视琉璃塔向下方的观测站加速](overrun-under.jpg)](overrun.mp4)
+[![俯视琉璃塔向下方的观测站加速](overrun-under.jpg)](https://ly0.github.io/starwake/films/overrun/)
 
 空格已经按下，速度表仍然显示 **2,647 m/s**。离观测站还有 24.26 km，看上去足够停下。2.8 秒后，舰船却滑出了金圈。
 
@@ -61,7 +61,7 @@
 
 ## 最后一艘敌舰倒下时
 
-[![第三波的守望者与远处的观测站](overrun-eye.jpg)](overrun.mp4#t=54.007)
+[![第三波的守望者与远处的观测站](overrun-eye.jpg)](https://ly0.github.io/starwake/films/overrun/#t=54.007)
 
 在这场一级会战里，琉璃塔靠一次投射获得 62 点贡献。两艘船的余额各从 28,500 CR 变为 43,300 CR，各得一枚潮汐结晶。另一次试飞中，支援舰同样贡献了 62 点，但结算时距外圈还差 8,171 m，余额留在 28,500 CR。点击下方两张结算图对照。
 
@@ -73,7 +73,7 @@
 
 ## 按章节看实飞
 
-[出发](overrun.mp4#t=0)　·　[首次投射](overrun.mp4#t=7.149)　·　[垂直离站](overrun.mp4#t=12.484)　·　[收油](overrun.mp4#t=21.68)　·　[带速回航](overrun.mp4#t=27.754)　·　[第三波](overrun.mp4#t=54.007)
+[出发](https://ly0.github.io/starwake/films/overrun/#t=0)　·　[首次投射](https://ly0.github.io/starwake/films/overrun/#t=7.149)　·　[垂直离站](https://ly0.github.io/starwake/films/overrun/#t=12.484)　·　[收油](https://ly0.github.io/starwake/films/overrun/#t=21.68)　·　[带速回航](https://ly0.github.io/starwake/films/overrun/#t=27.754)　·　[第三波](https://ly0.github.io/starwake/films/overrun/#t=54.007)
 
 ![会战结束，两艘船留在星云前](overrun-quiet.jpg)
 

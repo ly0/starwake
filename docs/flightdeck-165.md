@@ -1,6 +1,6 @@
 # 航母飞行甲板
 
-[选择驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[离线配队](squadrons-165.html)　·　[94 款机型数据](squadrons-165.csv)　·　[十四艘航母、同尺图和 Blender 工程](../output/Starwake-165/index.html)
+[选择驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[离线配队](squadrons-165.html)　·　[94 款机型数据](squadrons-165.csv)　·　[十四艘航母、同尺图和 Blender 工程](https://ly0.github.io/starwake/output/Starwake-165/index.html)
 
 ## 关掉 Chrome 后回到原角色
 
@@ -57,7 +57,7 @@
 
 展厅按 **T** 播放或暂停 64 秒巡览，**V** 切机位，**G** 切换发射、回收和常亮，**E** 点火，**F** 看全景，**C** 同尺比较。实飞中，青色表示出动，琥珀色表示回收。不同发射管可同时处在不同阶段。展厅独立运行，打开它不会登录或切换驾驶员。
 
-[离线图鉴](../output/Starwake-165/index.html)附带 [112 秒无声实机影片](../output/Starwake-165/carriers.mp4)、14 份可编辑的 Blender 文件和 62 组发射与回收对照。打开工程后在第 1、27、72、98 帧观察两扇舱门的开合。游戏运行时根据出动和回收状态独立驱动各管，服务器使用同一组出口方向计算航线。
+[离线图鉴](https://ly0.github.io/starwake/output/Starwake-165/index.html)附带 [112 秒无声实机影片](https://ly0.github.io/starwake/films/gallery-Starwake-165-carriers/)、14 份可编辑的 Blender 文件和 62 组发射与回收对照。打开工程后在第 1、27、72、98 帧观察两扇舱门的开合。游戏运行时根据出动和回收状态独立驱动各管，服务器使用同一组出口方向计算航线。
 
 ## 数据和核验
 

@@ -22,11 +22,22 @@ node site/browser.mjs http://127.0.0.1:4191/starwake/
 
 影片来自 GitHub Releases，回放测试需要联网。预览结束后，在启动预览的终端按 Ctrl+C。
 
+## 恢复历史录像
+
+玩游戏和阅读在线手册都无需预先下载影片。需要在本地打开旧版图鉴时，用 Node.js 在项目根目录按文件名恢复录像。以[救援 · 辅助旗舰 FA-32](https://ly0.github.io/starwake/films/FA-32-stroke/)为例，先下载原片，再核对文件。
+
+```sh
+node site/recordings.mjs --restore FA-32-stroke.mp4
+node site/recordings.mjs --check FA-32-stroke.mp4
+```
+
+命令同时接受发布文件名和清单中登记的项目路径。省略文件名会处理全部录像，当前共 159 段，约 6.63 GB。准备完整便携包时可运行 `node site/recordings.mjs --restore`，已有正确文件会跳过。文件内容有变化时，命令会报告冲突并保留原件。
+
 ## 增补内容
 
 - **手册**　把 Markdown 放在 `docs/`，并在 `site/catalog.mjs` 的所属分组加一行 `文件名去掉后缀|标题|简介`。文件名决定网址。更新段落时，检查指向该标题的链接。
 - **图鉴**　把独立页面记入 `exhibits`。如引用历史图册，在 `archives` 写入入口和关联章节。用相对路径引用图片，让构建程序处理站点前缀。
-- **实飞影像**　把原片放在对应版本的 [GitHub Releases](https://github.com/ly0/starwake/releases)。在 `site/films.json` 中登记来源、发布标签、文件名、大小、尺寸、时长、标题和 SHA-256。新版本的影片用各自的 `release` 字段指定标签，保留旧片的地址。把同名 JPG 封面放进 `site/posters/`。
+- **实飞影像**　把原片放在对应版本的 [GitHub Releases](https://github.com/ly0/starwake/releases)。在 `site/films.json` 中登记来源、发布标签、文件名、大小、尺寸、时长、标题和 SHA-256。新版本的影片用各自的 `release` 字段指定标签，保留旧片的地址。把同名 JPG 封面放进 `site/posters/`。文章中链接到在线播放器，方便从仓库直接观看。便携包会把已随包分发的影片链接转回本地路径。
 - **版本记录**　维护仓库根目录的 [README](../README.md)。手册从 `package.json` 读取版本号。发布新素材时，检查工作流是否取到了对应路径。
 
 `_site/` 是预览产物，`.build/library-assets/` 缓存已压缩的图片。两者都能从源文件重新生成。发布前检查暂存区和图片、视频、模型中的元数据，避免包含本机路径、驾驶员身份、登录凭据、存档或私人入口。

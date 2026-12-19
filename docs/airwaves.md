@@ -1,6 +1,6 @@
 # 随航的第一天
 
-[看 75 秒连续实飞](airwaves.mp4)　·　[手机上的收油读数](airwaves-phone.jpg)　·　[短屏横握](airwaves-wide.jpg)
+[看 75 秒连续实飞](https://ly0.github.io/starwake/films/airwaves/)　·　[手机上的收油读数](airwaves-phone.jpg)　·　[短屏横握](airwaves-wide.jpg)
 
 在「任务追踪」点 **随航**，或按 **Alt+X**。如果身处船坞或横屏手机，在 **J → 寂海航篇** 选当前章节，点「随航提示」。联络人会根据你的船、货舱和所在航区更新建议。点头像看完整来信，点带准星的目标行只会选中它。
 

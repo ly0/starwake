@@ -1,8 +1,8 @@
 # 归鸟 SP-01　·　太空舱与医疗克隆
 
-[打开独立试玩服](http://127.0.0.1:8791/?v=152)　·　[打开本机主服](http://127.0.0.1:8787/?v=152)　·　[实飞图解和三维舱体](../output/Starwake-152.html)
+[打开独立试玩服](http://127.0.0.1:8791/?v=152)　·　[打开本机主服](http://127.0.0.1:8787/?v=152)　·　[实飞图解和三维舱体](https://ly0.github.io/starwake/output/Starwake-152.html)
 
-[城塞折航与站间客运](arrival-153.md)　·　[白鹿天垒实飞](../output/Starwake-153-arrival.html)　·　[战损与回收](flight-wrecks-153.md)
+[城塞折航与站间客运](arrival-153.md)　·　[白鹿天垒实飞](https://ly0.github.io/starwake/output/Starwake-153-arrival.html)　·　[战损与回收](flight-wrecks-153.md)
 
 ## 开着泰坦，如何进普通站
 

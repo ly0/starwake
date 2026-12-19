@@ -1,6 +1,6 @@
 # 在白鹿径整备旗舰
 
-[选择驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[按型号查设备、技能和备货量](systems-159.html)　·　[按舰型查泊位](ports-158.html)　·　[查看实机画面](../output/Starwake-159/index.html)
+[选择驾驶员](http://127.0.0.1:8791/?pilots=1)　·　[按型号查设备、技能和备货量](systems-159.html)　·　[按舰型查泊位](ports-158.html)　·　[查看实机画面](https://ly0.github.io/starwake/output/Starwake-159/index.html)
 
 ## 先回到驾驶舱
 

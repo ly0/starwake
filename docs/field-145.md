@@ -1,6 +1,6 @@
 # 星潮 0.145 · 深空航行
 
-[带图航行手册](field-145.html)　[单文件离线版](../output/Starwake-145-field.html)　[商品 CSV](field-145.csv)
+[带图航行手册](field-145.html)　[单文件离线版](https://ly0.github.io/starwake/docs/field-145.html)　[商品 CSV](field-145.csv)
 
 ## 第一次出航
 

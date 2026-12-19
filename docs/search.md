@@ -4,7 +4,7 @@
 
 搜 **方案:轻装** 查自己的[已保存配装](designs.md)。也可以搜设备名，在「我的」中查看用到它的配装。点开只进入试装状态。
 
-[观看实飞 · 去凝霜冰库](coldchain.mp4)　·　[用手机查鲸灯的舰影](coldchain-phone-whale.jpg)
+[观看实飞 · 去凝霜冰库](https://ly0.github.io/starwake/films/coldchain/)　·　[用手机查鲸灯的舰影](coldchain-phone-whale.jpg)
 
 ## 一船蓝冰去了哪里
 

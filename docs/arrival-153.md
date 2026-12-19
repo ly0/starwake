@@ -1,6 +1,6 @@
 # 白鹿天垒进港指南
 
-[打开试玩服](http://127.0.0.1:8791/?v=153)　·　[看一趟完整的实飞和读数](../output/Starwake-153-arrival.html)　·　[回看右键菜单](../output/Starwake-153/flight/04-orders.jpg)
+[打开试玩服](http://127.0.0.1:8791/?v=153)　·　[看一趟完整的实飞和读数](https://ly0.github.io/starwake/output/Starwake-153-arrival.html)　·　[回看右键菜单](../output/Starwake-153/flight/04-orders.jpg)
 
 ## 开着自己的船去白鹿天垒
 

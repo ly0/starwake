@@ -1,6 +1,6 @@
 # 双环试车
 
-[79 秒演示与实飞](mechanism.mp4)　·　[放大设备](mechanism-gyroscope.jpg)　·　[手机上的结构](mechanism-touch-intro.jpg)　·　[手机上的性能](mechanism-touch-plating.jpg)　·　[试装整艘船](designs.md)
+[79 秒演示与实飞](https://ly0.github.io/starwake/films/mechanism/)　·　[放大设备](mechanism-gyroscope.jpg)　·　[手机上的结构](mechanism-touch-intro.jpg)　·　[手机上的性能](mechanism-touch-plating.jpg)　·　[试装整艘船](designs.md)
 
 **装上分段装甲后，收油要多留多少距离？** 在岚港用初始巡光者全速起步，六秒后松推力，原装还会滑 **3.12 km**。装上分段装甲，第六秒时速度反而低了 80 m/s，接下来却要滑 **3.93 km**。舰体更重，收油后速度降得更慢。
 
@@ -30,7 +30,7 @@
 
 ## 从岚港出发
 
-[实飞第 50 秒](mechanism.mp4#t=50)选用一级均衡核心、未学习航行技能的巡光者。只有一件分段装甲，授权费 5,500 CR。出港后等船停稳，按 **Alt+A** 选 100%，沿空旷方向[加速](mechanism-launch.jpg)。看到 1,656 m/s 时按空格[断推](mechanism-coast.jpg)。再过 19.4 秒[完全停稳](mechanism-stop.jpg)。手动操作时间和网络延迟会影响收油时刻，偏差一个服务端模拟步就可能多走数百米。
+[实飞第 50 秒](https://ly0.github.io/starwake/films/mechanism/#t=50)选用一级均衡核心、未学习航行技能的巡光者。只有一件分段装甲，授权费 5,500 CR。出港后等船停稳，按 **Alt+A** 选 100%，沿空旷方向[加速](mechanism-launch.jpg)。看到 1,656 m/s 时按空格[断推](mechanism-coast.jpg)。再过 19.4 秒[完全停稳](mechanism-stop.jpg)。手动操作时间和网络延迟会影响收油时刻，偏差一个服务端模拟步就可能多走数百米。
 
 | 从静止全推力六秒 | 原装 | 加装分段装甲 |
 | --- | ---: | ---: |

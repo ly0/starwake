@@ -1,6 +1,6 @@
 # 失联观测站
 
-[69 秒连续实飞](abyss.mp4)　·　[手机驾驶舱](abyss-phone.jpg)　·　[战术图](abyss-chart.jpg)　·　[船坞试装](designs.md)
+[69 秒连续实飞](https://ly0.github.io/starwake/films/abyss/)　·　[手机驾驶舱](abyss-phone.jpg)　·　[战术图](abyss-chart.jpg)　·　[船坞试装](designs.md)
 
 ![观测站的经线环开裂，两道发光的气流穿过空心的阵列](abyss-array.jpg)
 
@@ -27,13 +27,13 @@
 
 表中用基础船体、一级核心、无技能和装配加成，从预警球心起步。假设航线畅通、能量足够、推力立即生效。你的实际数据见行动面板。两栏都来不及时，第三波前应先让船动起来。若想比较装甲和惯性设备的影响，可在[设备剖视](mechanism.md)和[港外试航](runway.md)里做对照。
 
-[看出航试算](abyss.mp4#t=6.39)　·　[从外侧观察阵列](abyss-array-west.jpg)　·　[穿过残环](abyss-transit.jpg)　·　[残环近景](abyss-wings.jpg)
+[看出航试算](https://ly0.github.io/starwake/films/abyss/#t=6.39)　·　[从外侧观察阵列](abyss-array-west.jpg)　·　[穿过残环](abyss-transit.jpg)　·　[残环近景](abyss-wings.jpg)
 
 ## 三波信号
 
 **第一波**的两艘游弋舰会绕过你的正面。航速环上方的按钮固定在各自的位置，下沿显示舰体余量。点上方计时条可以选中最近的来袭舰。
 
-**第二波**留意带紫色标记的相移修复体。它会在同伴受损后靠近并修复舰体。用 **V** 可以看见它从旁边穿过。[近看修复体](abyss.mp4#t=28.07)　·　[修复舰细节](abyss-mender.jpg)
+**第二波**留意带紫色标记的相移修复体。它会在同伴受损后靠近并修复舰体。用 **V** 可以看见它从旁边穿过。[近看修复体](https://ly0.github.io/starwake/films/abyss/#t=28.07)　·　[修复舰细节](abyss-mender.jpg)
 
 **第三波**的门阙会在选中的舰船所在位置留下橙色预警球。位置一旦确定，预警球就留在原地。球面刻度显示倒计时，明亮的横圈是预警球在你当前高度的截面。在战术图上，虚线标出整个球的投影，实线标出这一高度的危险范围。
 
@@ -47,7 +47,7 @@
 - 「预计余」或「预计差」假定你现在执行向外全速，计算结算时的位置。预览计入三维速度、质量、惯性和已经开启的增压余时。若正向球心飞，舰船可能先穿过球心再从另一边出去。
 - 预测不会代你发出指令。网络延迟、临时转向和其他船的[挤碰](keel.md)都会改变结果。贴在球面上仍在影响范围内，尽量留出余量。
 
-[守望者出现](abyss.mp4#t=40.07)　·　[向外全速](abyss.mp4#t=46.79)　·　[脉冲消散](abyss-nova.jpg)　·　[返回战场](abyss-return.jpg)
+[守望者出现](https://ly0.github.io/starwake/films/abyss/#t=40.07)　·　[向外全速](https://ly0.github.io/starwake/films/abyss/#t=46.79)　·　[脉冲消散](abyss-nova.jpg)　·　[返回战场](abyss-return.jpg)
 
 ## 把结晶带回港
 

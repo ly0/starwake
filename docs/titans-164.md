@@ -1,6 +1,6 @@
 # 近看八艘泰坦
 
-[打开三维展厅](http://127.0.0.1:8791/showroom.html#XT-74/5334/ship/0/0/tour)　·　[离线图鉴与 Blender 工程](../output/Starwake-164/index.html)　·　[72 秒影片](../output/Starwake-164/titans.mp4)　·　[回到驾驶员列表](http://127.0.0.1:8791/?pilots=1)
+[打开三维展厅](http://127.0.0.1:8791/showroom.html#XT-74/5334/ship/0/0/tour)　·　[离线图鉴与 Blender 工程](https://ly0.github.io/starwake/output/Starwake-164/index.html)　·　[72 秒影片](https://ly0.github.io/starwake/films/gallery-Starwake-164-titans/)　·　[回到驾驶员列表](http://127.0.0.1:8791/?pilots=1)
 
 ## 看船与登舰
 

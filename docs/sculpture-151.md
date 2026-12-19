@@ -1,6 +1,6 @@
 # 在太空里看舰船与城塞
 
-[本机试玩服](http://127.0.0.1:8791/?v=151)　·　[图解](../output/Starwake-151.html#exterior-1)　·　[离线三维对照](../output/Starwake-151-3D.html)
+[本机试玩服](http://127.0.0.1:8791/?v=151)　·　[图解](https://ly0.github.io/starwake/output/Starwake-151.html#exterior-1)　·　[离线三维对照](https://ly0.github.io/starwake/output/Starwake-151-3D.html)
 
 ## 从泊位看起
 
@@ -50,5 +50,5 @@ cmp "$scratch/mill/5334.bin" web/art/mill/5334.bin
 npm run test:exteriors
 ```
 
-本机交付目录含 [TT-11.blend](../output/Starwake-151/Blender/TT-11.blend) 与 [Citadel-5334.blend](../output/Starwake-151/Blender/Citadel-5334.blend) 等工程。前八种舰型另见 `tools/ship/Courier.blend` 和 `tools/ship/hangar`。程序化造型入口保留在 `tools/ship` 和 `tools/ship/pioneer`。修改尺寸后需要重新核对装配锚点、碰撞外壳、机库净空和离港路径。
+本机交付目录含 [TT-11.blend](../tools/ship/hangar/TT-11.blend) 与 [Citadel-5334.blend](../tools/yard/Anchorage.blend) 等工程。前八种舰型另见 `tools/ship/Courier.blend` 和 `tools/ship/hangar`。程序化造型入口保留在 `tools/ship` 和 `tools/ship/pioneer`。修改尺寸后需要重新核对装配锚点、碰撞外壳、机库净空和离港路径。
 

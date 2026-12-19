@@ -1,6 +1,6 @@
 # 旗舰武器与弹仓
 
-[从 Chrome 进入试玩服](http://127.0.0.1:8791/?pilots=1)　·　[试算火力与备弹](ballistics-160.html)　·　[武器和弹药清单](ballistics-160.csv)　·　[实机操作图](../output/Starwake-160/index.html)
+[从 Chrome 进入试玩服](http://127.0.0.1:8791/?pilots=1)　·　[试算火力与备弹](ballistics-160.html)　·　[武器和弹药清单](ballistics-160.csv)　·　[实机操作图](https://ly0.github.io/starwake/output/Starwake-160/index.html)
 
 ## 先试一门脉冲炮
 

@@ -1,12 +1,12 @@
 # 岚港换装
 
-[观看 61 秒实录](stowage.mp4)　·　[市场同屏](stowage.mp4#t=8.556)　·　[蓝图配货](stowage.mp4#t=12.310)　·　[货梯出舱](stowage.mp4#t=22.139)　·　[装回原料](stowage.mp4#t=37.741)　·　[收取成品](stowage.mp4#t=54.916)
+[观看 61 秒实录](https://ly0.github.io/starwake/films/stowage/)　·　[市场同屏](https://ly0.github.io/starwake/films/stowage/#t=8.556)　·　[蓝图配货](https://ly0.github.io/starwake/films/stowage/#t=12.310)　·　[货梯出舱](https://ly0.github.io/starwake/films/stowage/#t=22.139)　·　[装回原料](https://ly0.github.io/starwake/films/stowage/#t=37.741)　·　[收取成品](https://ly0.github.io/starwake/films/stowage/#t=54.916)
 
 停靠后按 **Alt+C**。在「随舰货舱」选一件物资，把数量改成 **1**，点「存入本港」。再点工具栏的 **货梯**，跟着箱子从舰腹降到轨道。想取回物资时，选中「港内仓库」里的同一件货物，点「装船」。
 
 如果新角色还没有货，先离港，按 **2**、**S** 到矿带，选好星砂矿脉再按 **Shift+M** 定量采集星砂矿，按 **5** 返港。别把任务要求随身携带的原料都留在站里。
 
-[![巡光者舰腹的升降台](stowage-hoist.jpg)](stowage.mp4#t=22.139)
+[![巡光者舰腹的升降台](stowage-hoist.jpg)](https://ly0.github.io/starwake/films/stowage/#t=22.139)
 
 ## 核对委托件
 
@@ -51,11 +51,11 @@
 
 在空间站的私人机库或货舱工具栏点「货梯」。三维视图可在跟箱和全景之间切换，支持拖动环视、滚轮缩放、暂停、拖动进度和 0.5 至 4 倍速回放。减少动态效果模式默认暂停。没有 WebGL 的设备仍可正常装卸。
 
-[![货箱在两端升降台之间横移](stowage-bridge.jpg)](stowage.mp4#t=28.375)
+[![货箱在两端升降台之间横移](stowage-bridge.jpg)](https://ly0.github.io/starwake/films/stowage/#t=28.375)
 
 货梯显示这次停靠期间自己最近一笔确认的装卸。每箱最多 120 m³，先卸后装。连续同向运送时空车会返回。橙色代表卸入港仓，青色代表装入舰船。
 
-[![第二箱装载星砂矿和蓝冰](stowage-rail.jpg)](stowage.mp4#t=37.741)
+[![第二箱装载星砂矿和蓝冰](stowage-rail.jpg)](https://ly0.github.io/starwake/films/stowage/#t=37.741)
 
 货物在服务端确认后就能使用。录像里生产已经开始，货梯仍在回放上一笔备料。暂停或重播不会改变库存和生产进度。离港、换舰或连接中断后，回放会清空，重新登录后以服务器上的库存为准。
 

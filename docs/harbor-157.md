@@ -1,6 +1,6 @@
 # 港务船与到港记录
 
-[开始试玩](http://127.0.0.1:8791/?v=157)　·　[查看岚港、白鹿天垒和星门的实录](../output/Starwake-157-traffic.html)
+[开始试玩](http://127.0.0.1:8791/?v=157)　·　[查看岚港、白鹿天垒和星门的实录](https://ly0.github.io/starwake/output/Starwake-157-traffic.html)
 
 ## 找到一艘船
 

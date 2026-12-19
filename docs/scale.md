@@ -8,7 +8,7 @@
 
 **站旁边的引航标通向哪里？**　在总览点「出港引航标」。[新飞行员的选中对象](soundings-buoy.jpg)会同时显示本舰到港区补给标 **24.2 km**，以及岚港到最近星门 **11.55 AU**。前者随船位变化，货运队在这里接驳。后者是两处设施航标间的直距。点「最近星门」可[查看两端所在的轨道](soundings-inner.jpg)，船会继续原先的动作。
 
-想亲自飞到更远的一座门，可以看[48 秒连续实飞](near-and-far.mp4)，或按[沿程测向](#沿程测向)的步骤自己操作。
+想亲自飞到更远的一座门，可以看[48 秒连续实飞](https://ly0.github.io/starwake/films/near-and-far/)，或按[沿程测向](#沿程测向)的步骤自己操作。
 
 在站外按 **Alt+V → 站距**。标线一端是本舰，另一端是停靠信标。点右上角的「最近星门」看轨道图。抵达信风门后，重新打开[航区全景](quay.md)，右上角会换成最近的空间站「IV-1 凝霜冰库」，距门心 **9.50 AU**。
 
@@ -24,7 +24,7 @@
 
 ## 两座门在同一颗行星上空
 
-[墨玉要塞至绯红城实飞](feeder.mp4)　·　[高轨门近景](feeder-after.jpg)　·　[手机画面](feeder-phone-after.jpg)　·　[站门距离统计](#哪些门靠近行星)
+[墨玉要塞至绯红城实飞](https://ly0.github.io/starwake/films/feeder/)　·　[高轨门近景](feeder-after.jpg)　·　[手机画面](feeder-phone-after.jpg)　·　[站门距离统计](#哪些门靠近行星)
 
 按 **M** 搜「墨玉要塞 新旧门址」，回车后在[轨道图](feeder-chart.jpg)点「外景」。用 **A** 在[原址](feeder-before.jpg)和[现址](feeder-after.jpg)间切换。北极坞门原来在深空，离藻庭生态园 27.2605 AU。现在它绕墨玉要塞 III 运行，距地表 15,661 km。空间站仍在 IV 号行星上空，距门 **1,208,970,646 km**。
 
@@ -41,7 +41,7 @@
 
 ## 从岚港窗带量到信风月港
 
-[观看实飞](foundry.mp4)　·　[岚港](foundry-sighting.jpg)　·　[门端](foundry-port-view.jpg)　·　[航迹簿](foundry-journal.jpg)
+[观看实飞](https://ly0.github.io/starwake/films/foundry/)　·　[岚港](foundry-sighting.jpg)　·　[门端](foundry-port-view.jpg)　·　[航迹簿](foundry-journal.jpg)
 
 停靠时点[机库的外景](foundry-hangar.jpg)。在外景中按 **F**，或双击想看的舱壁。近摄保持机位，拖动或用方向键瞄准，滚轮、双指捏合或 **+ / −** 在 1.5 倍到 64 倍之间调节光学倍率。**H** 隐藏读数，再按一次恢复。**F** 返回原来角度，**R** 恢复初始构图。
 
@@ -62,7 +62,7 @@
 
 ## 从船坞的阴影到另一颗主星
 
-[观看 84 秒实飞](sundial.mp4)　·　[船坞](sundial-normal.jpg)　·　[星门](sundial-other.jpg)　·　[站门测距](sundial-leg.jpg)　·　[到港航迹簿](sundial-log.jpg)
+[观看 84 秒实飞](https://ly0.github.io/starwake/films/sundial/)　·　[船坞](sundial-normal.jpg)　·　[星门](sundial-other.jpg)　·　[站门测距](sundial-leg.jpg)　·　[到港航迹簿](sundial-log.jpg)
 
 按 **M** 搜「跨影界」。第一项是观星盘星座的云雀渡口 IX 远洋船坞。回车后点「外景」。行星表面离船坞信标约 **5,940 公里**。按空格，画面切到 **55.52 亿公里** 外的止水桥门。门架下方是第七颗行星。两个地方都能见到很大的行星，分别绕着不同的天体。
 
@@ -106,7 +106,7 @@
 
 ### 两座晨钟疗养港
 
-[70 秒实飞与航迹簿](zenith.mp4)从玉簪座的静水岛出发，沿途换了三次航区。开头在机库查看外景时，飞船保持停靠。21 秒时选择「只到门前」，37 秒时过门，51 秒时按 **5** 返航。
+[70 秒实飞与航迹簿](https://ly0.github.io/starwake/films/zenith/)从玉簪座的静水岛出发，沿途换了三次航区。开头在机库查看外景时，飞船保持停靠。21 秒时选择「只到门前」，37 秒时过门，51 秒时按 **5** 返航。
 
 | 航段 | 飞行方式 | 距离 |
 | --- | --- | ---: |
@@ -120,7 +120,7 @@
 
 ## 从岚港看信风门
 
-[整段往返实录](longlook.mp4)　·　[触屏入口](long-touch-entry.jpg)　·　[小屏同框](long-touch-host.jpg)
+[整段往返实录](https://ly0.github.io/starwake/films/longlook/)　·　[触屏入口](long-touch-entry.jpg)　·　[小屏同框](long-touch-host.jpg)
 
 在[岚港外](long-port.jpg)点左上角的星系速查，选 **[信风门 → 长焦](long-entry.jpg)**。也可以[右键总览里的信风门](long-menu-entry.jpg)选择「舰外长焦」。第一次观测高轨门时，镜头会尝试把行星和门址一起收入画面。图中的圆形图标指向信风门的航标。门体比一个屏幕像素还小。
 
@@ -174,7 +174,7 @@
 
 ## 星环两侧的两座城
 
-[两座潮镜光学城实飞](annuli.mp4)　·　[星图搜索结果](annuli-search.jpg)　·　[手机剖面](annuli-mobile-scale.jpg)
+[两座潮镜光学城实飞](https://ly0.github.io/starwake/films/annuli/)　·　[星图搜索结果](annuli-search.jpg)　·　[手机剖面](annuli-mobile-scale.jpg)
 
 在任何地方都能试。按 **M** 搜「狮心渡口 环影」回车，在[轨道图](annuli-orbit.jpg)选中白沙桥门，点距离旁的紫色「环影」。手机上轻点观测目标旁的详情按钮。切换观测点不改变船位。
 
@@ -212,7 +212,7 @@
 
 ![朝雾洲 IV-1 上空，精炼所至学宫的实距](sister-orbit.jpg)
 
-[观看从月面精炼所到云海灯的连续实飞](sisterports.mp4)　·　[三个量级的距离分布](distances.html#station-shared-moon-km)
+[观看从月面精炼所到云海灯的连续实飞](https://ly0.github.io/starwake/films/sisterports/)　·　[三个量级的距离分布](distances.html#station-shared-moon-km)
 
 | 从哪里量到哪里 | 实距 | 怎样验证 |
 | --- | ---: | --- |
@@ -257,7 +257,7 @@
 
 ### 两座月港
 
-[85 秒连续实飞](twoharbors.mp4)　·　[沉船泉 IV-1 的环行星](portlight-refinery.jpg)　·　[沉船灯 I 的日食](portlight-corona.jpg)
+[85 秒连续实飞](https://ly0.github.io/starwake/films/twoharbors/)　·　[沉船泉 IV-1 的环行星](portlight-refinery.jpg)　·　[沉船灯 I 的日食](portlight-corona.jpg)
 
 1. 在最北壁星座的[长松海 IV-1 月面精炼所](portlight-rings.jpg)，点[冰卫星](portlight-near.jpg)和[巨行星](portlight-far.jpg)。两个交点分别约在 1,500 km 和 39 万 km 外。回到[窗心](portlight-origin.jpg)，量得 1,705 km。分别点[金缕岬门](portlight-gate.jpg)和[金缕岬主星](portlight-star.jpg)，看看它们在天空中的方向。
 2. 点「最近星门 → 剖面」，核对[5.67 AU 的折航](portlight-cut.jpg)。只到门前，先停在[长松海 VI 高轨的星门](portlight-threshold.jpg)外 7.8 km。日志的过门里程仍为零。
@@ -268,7 +268,7 @@
 
 ## 从风筝座到落灰峡
 
-[观看实飞](skybridge.mp4)　·　[从舰上看星座](cartography.md#从舰上看星座)
+[观看实飞](https://ly0.github.io/starwake/films/skybridge/)　·　[从舰上看星座](cartography.md#从舰上看星座)
 
 1. [曙光 III 岚港站外](hemisphere-station.jpg)只有本站的港务目标。按 **逗号 → 全天 → 直达**，选择「烬海」。从这里看两地主星相隔约 **2.05 光年**。看六边形门址，可知第一段只需飞 **18.22 AU**。
 2. 点六边形，回到寻星镜看[曙光 VII 高轨的烬海门](hemisphere-gate.jpg)。点「标记」，再在航线里点「仅飞一跳」。接近[出发星门](hemisphere-entrance.jpg)后过门。
@@ -279,7 +279,7 @@
 
 ## 从曙光到信风
 
-[看一次完整的测距与过门](depthpass.mp4)。三个读数分别回答一趟航程里的三个问题。
+[看一次完整的测距与过门](https://ly0.github.io/starwake/films/depthpass/)。三个读数分别回答一趟航程里的三个问题。
 
 | 航段 | 量取的两端 | 距离 |
 | --- | --- | ---: |
@@ -331,7 +331,7 @@
 
 ## 航标正下方
 
-[从岚港的夜面飞到信风门](landfall.mp4)　·　[航程表](landfall-distance.jpg)　·　[到门前](landfall-arrival.jpg)
+[从岚港的夜面飞到信风门](https://ly0.github.io/starwake/films/landfall/)　·　[航程表](landfall-distance.jpg)　·　[到门前](landfall-arrival.jpg)
 
 从一座设施的航标向母天体中心画一条直线，最先碰到参考球面的地方就是星下点。太空中的航标和地表上的标记可以相距数万公里。深空门没有母行星，升降航仪直接量到主星中心。
 
@@ -358,7 +358,7 @@
 
 ## 从海洋行星到绿洲高轨
 
-[连续实飞](estuary.mp4)　·　[冶炼厂外](estuary-sea.jpg)　·　[站门航程表](estuary-board.jpg)　·　[墨玉院门](estuary-gate.jpg)
+[连续实飞](https://ly0.github.io/starwake/films/estuary/)　·　[冶炼厂外](estuary-sea.jpg)　·　[站门航程表](estuary-board.jpg)　·　[墨玉院门](estuary-gate.jpg)
 
 静水港 III 的荒烬冶炼厂在海洋上方约 5,772 km。想去墨玉院，需先飞到静水港 V 的高轨。飞船仍在静水港星系，邻近天体已换成一颗绿洲行星。
 
@@ -377,7 +377,7 @@
 
 ## 同一颗主星的两种大小
 
-[63 秒实飞](sunpass.mp4)从曙光 III-1 月面精炼所出发，驶往长夜之冠门。**16 秒**时固定倍率，约 **18 秒**换到门区视点。直到 **28 秒**点「到门前」，舰船才实际出发。最后一章可以看到它[停在门前](sunpass-stopped.jpg)，仍在曙光星系。
+[63 秒实飞](https://ly0.github.io/starwake/films/sunpass/)从曙光 III-1 月面精炼所出发，驶往长夜之冠门。**16 秒**时固定倍率，约 **18 秒**换到门区视点。直到 **28 秒**点「到门前」，舰船才实际出发。最后一章可以看到它[停在门前](sunpass-stopped.jpg)，仍在曙光星系。
 
 | 观测点 | 到主星中心 | 主星视直径 | 日面可见 | 直射光 |
 |---|---:|---:|---:|---:|
@@ -399,7 +399,7 @@
 
 ## 从岚港飞到凝霜冰库
 
-[连续实飞 · 62 秒](along-the-axis.mp4)从岚港外开始。**第 26 秒**切到两个观察者，左侧在曙光星系，右侧在长夜之冠。两艘前景船一直留在各自的星门外。第 31 秒回到飞行员视角，继续前往空间站。
+[连续实飞 · 62 秒](https://ly0.github.io/starwake/films/along-the-axis/)从岚港外开始。**第 26 秒**切到两个观察者，左侧在曙光星系，右侧在长夜之冠。两艘前景船一直留在各自的星门外。第 31 秒回到飞行员视角，继续前往空间站。
 
 | 航段 | 距离 | 怎样飞 |
 | --- | ---: | --- |
@@ -417,7 +417,7 @@
 
 ## 同一座星门与两座空间站
 
-[62 秒实飞 · 从远洋船坞经信风门回到岚港](eclipse-pass.mp4)　·　[离港](passfilm-wharf.jpg)　·　[抵达门前](passfilm-gate.jpg)　·　[回到岚港](passfilm-home.jpg)
+[62 秒实飞 · 从远洋船坞经信风门回到岚港](https://ly0.github.io/starwake/films/eclipse-pass/)　·　[离港](passfilm-wharf.jpg)　·　[抵达门前](passfilm-gate.jpg)　·　[回到岚港](passfilm-home.jpg)
 
 同一颗恒星下，第八颗行星和第三颗行星各有一座空间站。第六颗行星的高轨上有通向信风星系的门。飞到这座门前仍在曙光。只有接近并过门，才会抵达信风的接收门。
 
@@ -438,7 +438,7 @@
 
 ## 折航电容
 
-[64 秒实飞 · 从零电量出发](foldcharge.mp4)　·　[出发预报](drawfilm-plan.jpg)　·　[返港确认](drawfilm-free.jpg)　·　[入账读数](drawfilm-drive-log.jpg)
+[64 秒实飞 · 从零电量出发](https://ly0.github.io/starwake/films/foldcharge/)　·　[出发预报](drawfilm-plan.jpg)　·　[返港确认](drawfilm-free.jpg)　·　[入账读数](drawfilm-drive-log.jpg)
 
 在曙光的岚港站外，选择总览中的一个折航航点。点目标栏的「电容」，可以查看到达这个航标需要多少电。巡光者和雨燕的能耗不同，搭乘同一艘船时，较远的星门也更费电。
 
@@ -462,7 +462,7 @@
 
 ## 站门对照
 
-[看同一名飞行员从岚港飞到信风门](planetshine.mp4)。先在岚港预测星门方向的视野，再飞到门前重新测量。一路都在曙光星系，途中不穿门。
+[看同一名飞行员从岚港飞到信风门](https://ly0.github.io/starwake/films/planetshine/)。先在岚港预测星门方向的视野，再飞到门前重新测量。一路都在曙光星系，途中不穿门。
 
 1. 在岚港附近按 **/**。在天体观测中选「曙光星系 III」，按 **C** 或点「站门对照」。手机上先打开目标右侧的详情。
 2. 保持「固定倍率」点 **B 信风门**。小图中的十字标出行星中心。此处行星的像小到不足一个像素。按 **R** 或点「取景」，用更高的倍率看清同一颗行星。关闭「固定倍率」后，每次切换都会自动取景。
@@ -718,7 +718,7 @@
 
 ### 实飞复盘和返航
 
-从岚港看，蜜蜡群礁是同星域内最近的星系，但两地之间要飞四跳。[从头看这段实机航行](shortway.mp4)，或到[驾驶舱里自己选路](cartography.md#最近的星系要飞几跳)。这条示例航线经过低安星系。出发前请注意货舱和安全等级。
+从岚港看，蜜蜡群礁是同星域内最近的星系，但两地之间要飞四跳。[从头看这段实机航行](https://ly0.github.io/starwake/films/shortway/)，或到[驾驶舱里自己选路](cartography.md#最近的星系要飞几跳)。这条示例航线经过低安星系。出发前请注意货舱和安全等级。
 
 完成至少一段折航或过门后，按 **Alt+M**，点上方的 **行程复盘**。触屏上选「星图 → 航迹簿 → 复盘」。右边的「起」「止」选择航程范围，单击某行查看这段的距离。窄屏上，航段表在图下方。点「最新连续航段」回到最近的一组记录。
 
@@ -941,7 +941,7 @@
 
 ### 中继选址
 
-[从岚港接单到回港交付的游戏录像](relay-survey.mp4)　·　[委托页](siting-offer.jpg)　·　[手机测向](siting-phone.jpg)
+[从岚港接单到回港交付的游戏录像](https://ly0.github.io/starwake/films/relay-survey/)　·　[委托页](siting-offer.jpg)　·　[手机测向](siting-phone.jpg)
 
 在曙光 III 的岚港按 **J → 中继选址**。深空测绘员萨伊需要找到一个位置，能用同一套接收设备分别听到港口和本地星门。站端和门端各按 **12 AU** 的覆盖半径来算，测绘船的阵列最远能听到 **24 AU**。这些是星潮的委托参数。距离从三维坐标计算。
 
@@ -1369,7 +1369,7 @@
 
 ### 从近日能源站去晨星湾
 
-[完整实飞](beyondlimb.mp4)　·　[出发站](beam-harbour.jpg)　·　[深空门](beam-gate.jpg)　·　[接收门](beam-orbit.jpg)　·　[进港后回望](beam-back.jpg)
+[完整实飞](https://ly0.github.io/starwake/films/beyondlimb/)　·　[出发站](beam-harbour.jpg)　·　[深空门](beam-gate.jpg)　·　[接收门](beam-orbit.jpg)　·　[进港后回望](beam-back.jpg)
 
 在曙光星系打开星系总览，选第一颗行星旁的「近日能源站」，先飞到站外。按逗号选择「晨星湾」。能看到主星，门址却在行星背后，观测镜里显示[遮挡](beam-optic.jpg)。
 

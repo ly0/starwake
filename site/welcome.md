@@ -4,7 +4,7 @@
 
 ## 先在网页上看看
 
-[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](../output/星潮-白鹿径母舰战.mp4)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
+[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](https://ly0.github.io/starwake/films/gallery-mothership/)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
 
 ## 准备源码
 

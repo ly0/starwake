@@ -40,6 +40,7 @@ __pycache__/
 
 # Films are versioned as verified release assets.
 *.mp4
+.starwake-video-*/
 /.cache/
 /_site/
 

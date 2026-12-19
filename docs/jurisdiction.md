@@ -4,7 +4,7 @@
 
 ![岚港执法舰和刑事目标同场](circuit-137-contact.jpg)
 
-[观看岚港事件实录](circuit-137.mp4)或[按画面对照](circuit-137.md)。[CCP 关于 CONCORD 的说明](https://support.eveonline.com/hc/en-us/articles/203208902-CONCORD)明确说明，违法行为可能在响应前造成损失。常规巡防、安等巡缉和刑事响应在游戏里有各自的条件。
+[观看岚港事件实录](https://ly0.github.io/starwake/films/circuit-137/)或[按画面对照](circuit-137.md)。[CCP 关于 CONCORD 的说明](https://support.eveonline.com/hc/en-us/articles/203208902-CONCORD)明确说明，违法行为可能在响应前造成损失。常规巡防、安等巡缉和刑事响应在游戏里有各自的条件。
 
 **Alt+I** 打开「本地飞行员」。全星系列出在线呼号和刑事、嫌疑等临时标记。点击标签旁的信息图标，查看标记来源和交战许可。只有呼号时，身份说明不提供位置。切换到「同场」才会列出本航区可见的其他舰船。进港后点「同站」查看停在同一座空间站的访客。其他站的访客、处于门后隐匿的飞行员仍在全星系名单中。点击只有呼号的记录可以发信，不能以此选中一艘船。详见[本地频道与侦察](https://wiki.eveuniversity.org/Scouting)、[站内访客](https://wiki.eveuniversity.org/Alternate_characters)与[总览颜色](https://wiki.eveuniversity.org/Overview_settings#Colortag)。
 
@@ -191,7 +191,7 @@ EVE 的[刑事响应说明](https://support.eveonline.com/hc/en-us/articles/2032
 
 ## 远离港区的矿带
 
-首次操作可从浏览器打开[岚港初航](flight-school.html)，跟随 13 步[实录](flight-school.mp4)试一遍。
+首次操作可从浏览器打开[岚港初航](flight-school.html)，跟随 13 步[实录](https://ly0.github.io/starwake/films/flight-school/)试一遍。
 
 在曙光岚港离港后按 **2**，总览会选中远方矿带。按 **S** 折航。抵达后，在总览「资源」中找星砂矿，再按 **2** 自动接近、锁定并采集。需要指定数量时按 **Shift + M**。按 **5** 带货折航返港，停稳后用 **Alt + C** 分装。前往其他星系见[星门进场](gate-flight.md)。
 

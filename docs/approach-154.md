@@ -1,6 +1,6 @@
 # 星潮 0.154.0　如何在白鹿天垒外停船
 
-[用 Chrome 进入试玩服](http://127.0.0.1:8791/?v=154)　·　[查看原速录像和航迹图](../output/Starwake-154-flight.html)　·　[看右键菜单](../output/Starwake-154/menu.jpg)
+[用 Chrome 进入试玩服](http://127.0.0.1:8791/?v=154)　·　[查看原速录像和航迹图](https://ly0.github.io/starwake/output/Starwake-154-flight.html)　·　[看右键菜单](../output/Starwake-154/menu.jpg)
 
 在白鹿径，先离港。在总览里找到远处的白鹿天垒，右键选择相应指令。若已经停在天垒里，离港后就在它旁边。要体验完整航程，可以驾驶能进普通空间站的船或太空舱飞到白鹿庭医研院，然后返回。
 
@@ -24,7 +24,7 @@
 
 ## 两次返回白鹿天垒的实飞记录
 
-[拖动时间轴，对照入港距离与速度](../output/Starwake-154-flight.html#compare)
+[拖动时间轴，对照入港距离与速度](https://ly0.github.io/starwake/output/Starwake-154-flight.html#compare)
 
 两次都从白鹿庭医研院出发，使用隔离服务器、Chrome 和测试角色。CI-11「太阳熔炉」飞越 2.374 AU。两次都从静止开始，定向加速 58.4 秒，折航 58.6 秒。以下时间按服务端的 0.2 秒模拟步计算。
 

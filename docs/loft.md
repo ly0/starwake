@@ -1,6 +1,6 @@
 # 一把尺 · 舰船、星门与空间站
 
-[实飞录像](lengths.mp4)　·　[站门间距](scale.md)　·　[过门后测距](receiving.md)　·　[星图手册](cartography.md)
+[实飞录像](https://ly0.github.io/starwake/films/lengths/)　·　[站门间距](scale.md)　·　[过门后测距](receiving.md)　·　[星图手册](cartography.md)
 
 在[舰船整备 → 装配模拟](loft-fitting.jpg)打开模型右下角的「同尺对照」。对照页借用整备台的三维视窗。节能模式或缺少 WebGL 2 时仍能用星图测距。试车和切换舰型只影响预览，不会改变驾驶中的船。航行和服务端计时照常继续。
 

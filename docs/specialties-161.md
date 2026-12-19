@@ -1,6 +1,6 @@
 # 本舰特性和舰队支援
 
-[用 Chrome 打开驾驶员列表](http://127.0.0.1:8791/?pilots=1)　·　[舰型对照与训练计划](traits-161.html)　·　[加成明细表](traits-161.csv)　·　[实机操作图](../output/Starwake-161/index.html)
+[用 Chrome 打开驾驶员列表](http://127.0.0.1:8791/?pilots=1)　·　[舰型对照与训练计划](traits-161.html)　·　[加成明细表](traits-161.csv)　·　[实机操作图](https://ly0.github.io/starwake/output/Starwake-161/index.html)
 
 ## 查看当前驾驶员
 

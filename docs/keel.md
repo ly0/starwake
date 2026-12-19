@@ -1,6 +1,6 @@
 # 交会后
 
-[39 秒实飞，含两次交会](keel.mp4)　·　[手机仪表](keel-phone.jpg)　·　[战术视图](keel-chart.jpg)　·　[并航操作](watch.md)
+[39 秒实飞，含两次交会](https://ly0.github.io/starwake/films/keel/)　·　[手机仪表](keel-phone.jpg)　·　[战术视图](keel-chart.jpg)　·　[并航操作](watch.md)
 
 青岚和松弦相距两公里多时，已同时松开推进器。青岚的船却还在以每秒一公里多的速度前进。约一秒后，两艘「巡光者」的护盾边缘相遇，青岚偏转了 **78.6°**。
 
@@ -20,7 +20,7 @@
 
 ## 断推以后
 
-[从第一次收油看起](keel.mp4#t=10.44)　·　[打开航行日志](keel-record.jpg)
+[从第一次收油看起](https://ly0.github.io/starwake/films/keel/#t=10.44)　·　[打开航行日志](keel-record.jpg)
 
 青岚的「巡光者」质量 **1,200 吨**，松弦安装了分段装甲，重 **1,584 吨**。这次两舰沿相反方向飞行，分别用 84% 和 49% 推力。两艘船运动平面相差 54 米，水平侧向错开 62 米。接触后青岚继续滑行，一边向侧面偏，一边降低高度。
 
@@ -34,7 +34,7 @@
 
 ## 在另一艘船上观察
 
-[从切换视角看起](keel.mp4#t=21.32)　·　[琉璃塔侧后方](keel-heavy.jpg)　·　[飞离](keel-release.jpg)
+[从切换视角看起](https://ly0.github.io/starwake/films/keel/#t=21.32)　·　[琉璃塔侧后方](keel-heavy.jpg)　·　[飞离](keel-release.jpg)
 
 ![琉璃塔与雨燕相遇，近处的护盾掠过一道淡蓝色波纹](keel-outside.jpg)
 

@@ -2,7 +2,7 @@
 
 > 操作影像留存了早期港区布局。当前版本在岚港外按 **2** 选矿带，按 **S** 折航。抵达后从「资源」选星砂矿，再按 **2** 采集。见[航点与矿带](jurisdiction.md)。
 
-[打开交互飞行记录](castoff.html)　·　[观看 34.5 秒实飞](castoff.mp4)　·　[港外制动](castoff.mp4#t=11.27)　·　[锁定星砂矿](castoff.mp4#t=17.88)　·　[返航](castoff.mp4#t=25.32)
+[打开交互飞行记录](castoff.html)　·　[观看 34.5 秒实飞](https://ly0.github.io/starwake/films/castoff/)　·　[港外制动](https://ly0.github.io/starwake/films/castoff/#t=11.27)　·　[锁定星砂矿](https://ly0.github.io/starwake/films/castoff/#t=17.88)　·　[返航](https://ly0.github.io/starwake/films/castoff/#t=25.32)
 
 在岚港停靠后，点「引导离港」或按 **Shift+E**。让巡光者沿着青色灯带驶出环城。再按一次 **Shift+E**，从舰艏看两排灯柱先慢后快地向两侧掠过。灯带末端是等候位，飞船会在那里停稳。
 
@@ -29,7 +29,7 @@
 
 抵达矿带后选中「星砂矿 · 09」，点「采矿」。目标卡片开始倒计时，飞船同时向矿石靠近。等锁定完成并进入采集距离，采集器才开始工作。看见星砂入舱后按 **5**，点「镜头」跟随进港。
 
-[![矿石仍在锁定，巡光者以每秒 55 米接近](castoff-lock.jpg)](castoff.mp4#t=18.31)
+[![矿石仍在锁定，巡光者以每秒 55 米接近](castoff-lock.jpg)](https://ly0.github.io/starwake/films/castoff/#t=18.31)
 
 [交互飞行记录](castoff.html)可在本机浏览器中打开。点「锁定」后，用 **→** 一次前进一条读数。也可以拖动航速曲线、切换至 0.25 倍速，逐步核对画面中的速度表。下表是这次实飞的读数。
 

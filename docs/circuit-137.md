@@ -1,6 +1,6 @@
 # 岚港的红名和信风门的来船
 
-[打开双视角记录](circuit-137.html)　·　[操作治安回放](circuit-137-replay.html)　·　[播放一分钟实录](circuit-137.mp4)　·　[本地规约](jurisdiction.md)　·　[星门进场](gate-flight.md)
+[打开双视角记录](circuit-137.html)　·　[操作治安回放](circuit-137-replay.html)　·　[播放一分钟实录](https://ly0.github.io/starwake/films/circuit-137/)　·　[本地规约](jurisdiction.md)　·　[星门进场](gate-flight.md)
 
 在港口看见警察，仍然可能同时看见红名。先分清你在读**本地名单**，还是在读**太空总览**。再看标记来自公共记录，还是你自己的联系人设置。
 

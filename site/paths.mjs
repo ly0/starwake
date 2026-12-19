@@ -46,7 +46,12 @@ const modelAlias={
  'output/Starwake-162/SC-74.blend':'tools/ship/hangar/SC-74.blend'
 }
 export function resolveLink(origin,raw){
-  if(raw.startsWith(rootURL))return {url:href(raw.slice(rootURL.length))}
+  if(raw.startsWith(rootURL)){
+    const path=raw.slice(rootURL.length)
+    const route={url:href(path)}
+    if(/^films\/[\w-]+\/(?:#|$)/.test(path))route.kind='film'
+    return route
+  }
   if(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?=[:/]|$)/i.test(raw)){
     const local=new URL(raw)
     if(!['8791','8793','8787'].includes(local.port)||local.username||local.password)throw Error('Unknown local link in '+origin)
@@ -64,6 +69,7 @@ export function resolveLink(origin,raw){
   if(key==='output/白鹿径-作战行动.html')return {url:href('docs/operations-171/index.html')+suffix}
   if(key==='output/Starwake-145-field.html')return {url:href('docs/field-145.html')+suffix}
   if(key in modelAlias)return {url:external(modelAlias[key]),kind:'model'}
+  if(key.endsWith('.blend'))return {url:external(key)+suffix,kind:'model'}
   if(key.endsWith('.md'))throw Error('Missing article '+key)
   if(/\.(?:jpg|jpeg|webp|png)$/i.test(key))return {url:href(key)+suffix,kind:'photo'}
   if(key.startsWith('docs/')&&/\.(?:html|css|csv|vtt|txt|sha256|json)$/.test(key))return {url:href(key)+suffix}

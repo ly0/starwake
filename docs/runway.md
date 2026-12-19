@@ -1,6 +1,6 @@
 # 岚港试航
 
-[播放三科连续实飞，1 分 50 秒](runway.mp4)　·　[战术视图](runway-chart.jpg)　·　[手机成绩单](runway-touch-score.jpg)　·　[增压和滑行读数](runway-log.jpg)
+[播放三科连续实飞，1 分 50 秒](https://ly0.github.io/starwake/films/runway/)　·　[战术视图](runway-chart.jpg)　·　[手机成绩单](runway-touch-score.jpg)　·　[增压和滑行读数](runway-log.jpg)
 
 ![巡光者从岚港出发，白色菱形标出现在收油的预计停点](runway-light.jpg)
 
@@ -18,9 +18,9 @@
 
 | 科目 | 怎么飞 | 过灯速度 | 断推时刻与实速 | 断推后滑行 | 相对停船线 | 本次收入 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [初灯](runway.mp4#t=5.22) | 全推力通过第一道蓝灯 | 1,586 m/s | 6.0 s · 1,736 m/s | 3,123.58 m · 14.8 s | 提前 0.839 m | 1,200 CR |
-| [慢行水道](runway.mp4#t=35.67) | 通过 1 号灯，约一秒后降到 45% | 1,528 和 936 m/s | 11.2 s · 829 m/s | 1,491.46 m · 13.4 s | 提前 0.873 m | 2,200 CR |
-| [越潮](runway.mp4#t=71.74) | 启动六秒增压，结束后保持全推力 | 3,039 m/s | 9.6 s · 2,002 m/s | 3,602.61 m · 15.0 s | 提前 0.916 m | 3,200 CR |
+| [初灯](https://ly0.github.io/starwake/films/runway/#t=5.22) | 全推力通过第一道蓝灯 | 1,586 m/s | 6.0 s · 1,736 m/s | 3,123.58 m · 14.8 s | 提前 0.839 m | 1,200 CR |
+| [慢行水道](https://ly0.github.io/starwake/films/runway/#t=35.67) | 通过 1 号灯，约一秒后降到 45% | 1,528 和 936 m/s | 11.2 s · 829 m/s | 1,491.46 m · 13.4 s | 提前 0.873 m | 2,200 CR |
+| [越潮](https://ly0.github.io/starwake/films/runway/#t=71.74) | 启动六秒增压，结束后保持全推力 | 3,039 m/s | 9.6 s · 2,002 m/s | 3,602.61 m · 15.0 s | 提前 0.916 m | 3,200 CR |
 
 **慢行水道**　在[两道测速门](runway-twins.jpg)之间按 **4** 或点 [45%](runway-trim.jpg)。需要再加速时按 **1** 恢复全推力。先通过 1 号灯，再在 2 号灯处达到规定速度。在本次[起步简报](runway-limits.jpg)里，第二道灯要求 774 至 1,099 m/s。[第二次测速](runway-second.jpg)　·　[两次过灯的速度](runway-falling.jpg)　·　[成绩单](runway-quiet.jpg)
 

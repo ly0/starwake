@@ -1,5 +1,6 @@
 # Match links to older recordings by name. The portable edition keeps
 # their illustrated chapters, with a real frame at each linked position.
+s|\]\(https://ly0\.github\.io/starwake/films/([[:alnum:]_-]+)/|](\1.mp4|g
 s|^飞行包( .*)?$|轻量飞行包\1 · 完整游戏、图文手册和本期实飞|
 /docs\/berthing\.mp4/!s|(\.md) 和[^/]*docs/[-a-z]+\.mp4|\1|g
 s|飞行包包含本版实飞说明。|轻量飞行包保留本期录像，往期实飞用对应的实拍画面标注。|

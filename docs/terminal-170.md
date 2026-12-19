@@ -1,6 +1,6 @@
 # 白鹿径的旗舰泊位
 
-[打开舰港图鉴](terminal-170.html)　·　[在 Chrome 看三维剖面](http://127.0.0.1:8791/showroom.html?scale=cut#XD-53/NPC/ship/0/0/home)　·　[观看出港与返泊实录](terminal-170/harbor.mp4)
+[打开舰港图鉴](terminal-170.html)　·　[在 Chrome 看三维剖面](http://127.0.0.1:8791/showroom.html?scale=cut#XD-53/NPC/ship/0/0/home)　·　[观看出港与返泊实录](https://ly0.github.io/starwake/films/harbor/)
 
 **「荆棘花」能进白鹿径的白鹿庭医研院。** 站体最大跨度约 65.07 千米，舰长 3.97 千米。站外摄影机跟着本舰飞，离镜头很近的舰船有时会遮住远处的大半座站。把两者放到同一把尺上，本站跨度约为舰长的 16.39 倍。
 

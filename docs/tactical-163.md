@@ -1,6 +1,6 @@
 # 航迹盘与定点飞行
 
-[继续本机试玩](http://127.0.0.1:8791/?pilots=1)　·　[实机演练](../output/Starwake-163/index.html)　·　[旗舰武器与备弹](armament-160.md)　·　[停靠与舰型](yardscale-162.md)
+[继续本机试玩](http://127.0.0.1:8791/?pilots=1)　·　[实机演练](https://ly0.github.io/starwake/output/Starwake-163/index.html)　·　[旗舰武器与备弹](armament-160.md)　·　[停靠与舰型](yardscale-162.md)
 
 ## 先试一段安全的航线
 

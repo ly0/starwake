@@ -1,6 +1,6 @@
 # 航区全景 · 从几百米到十几亿公里
 
-[实飞录像](flightpath.mp4)　·　[星系尺度](scale.md)　·　[编队折航](squadron.md)　·　[过门接收区](receiving.md)
+[实飞录像](https://ly0.github.io/starwake/films/flightpath/)　·　[星系尺度](scale.md)　·　[编队折航](squadron.md)　·　[过门接收区](receiving.md)
 
 ## 一个人也能量
 

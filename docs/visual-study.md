@@ -25,9 +25,9 @@
 
 ## 在本机复查
 
-以下保留早期版本的开发对比。用同一条航线看[起飞视角](cockpit.webp)、[舰身细节](close.webp)、[目标观察](observe.webp)、[滑跃](tunnel.webp)和[近港视角](city.webp)。[实机演示](flight.mp4)保留了视角的连续变化。首版画面在[旧驾驶舱](cockpit-v1.webp)。
+以下保留早期版本的开发对比。用同一条航线看[起飞视角](cockpit.webp)、[舰身细节](close.webp)、[目标观察](observe.webp)、[滑跃](tunnel.webp)和[近港视角](city.webp)。[实机演示](https://ly0.github.io/starwake/films/flight/)保留了视角的连续变化。首版画面在[旧驾驶舱](cockpit-v1.webp)。
 
-当前版本请看[从港口出发，再折航到门](orbits.mp4)。主星的光年距离、行星轨道的 AU、进入门区后的公里数见[实测表](scale.md)。
+当前版本请看[从港口出发，再折航到门](https://ly0.github.io/starwake/films/orbits/)。主星的光年距离、行星轨道的 AU、进入门区后的公里数见[实测表](scale.md)。
 
 港区运输编队用于表现尺度，不能作为战斗或交易目标。总览列出的巡防官、掠袭者和商旅才是服务端实体。本地航区内可在三维空间中升降，距离按可交互的信标计算，巨构的视觉中心可以高于或偏离信标。客户端没有按舰壳网格计算碰撞。游戏有 4,096 个相连星系，同一套基础几何按星系改变行星位置、天气纹理朝向、色调和星环。
 

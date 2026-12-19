@@ -1,6 +1,7 @@
 import {parse} from 'parse5'
+import MarkdownIt from 'markdown-it'
 import {readFileSync,statSync,lstatSync} from 'node:fs'
-import {relative,extname,join} from 'node:path'
+import {relative,extname,join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {out,home,href,project,source,clips,filmURL,edition,guide,resource} from './paths.mjs'
 import {list} from './assets.mjs'
@@ -17,6 +18,21 @@ const clipsSeen=new Set()
 const recorded=new Set(Object.values(clips).map(f=>filmURL(f)))
 let links=0,pages=0,local=0
 const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:project,encoding:'utf8',maxBuffer:8*1024*1024}).split('\0'))
+// A successful Pages build can mask broken links in the repository's Markdown.
+const markdown=new MarkdownIt()
+const directories=new Set()
+for(const file of tracked)for(let dir=dirname(file);dir!=='.';dir=dirname(dir))directories.add(dir)
+let repositoryLinks=0
+for(const file of articles.keys()){
+  const tokens=markdown.parse(readFileSync(source(file),'utf8'),{})
+  for(const node of tokens.flatMap(t=>t.children||[])){
+    const url=node.attrGet('href')||node.attrGet('src')
+    if(!url||/^(?:https?:|mailto:|#)/.test(url))continue
+    const key=join(dirname(file),decodeURIComponent(url.split(/[?#]/,1)[0])).replace(/\/$/,'')
+    repositoryLinks++
+    if(!tracked.has(key)&&!directories.has(key))errors.push([file,'missing in Git',key])
+  }
+}
 function check(base,url,anchor){
   if(!url||url==='#'||url.startsWith('data:'))return
   links++
@@ -89,7 +105,7 @@ for(const [base,file,hash] of anchors){
   if(!ids.get(file)?.has(hash))errors.push([base,'section',file+'#'+hash])
 }
 assert.equal(clipsSeen.size,recorded.size)
-console.log({edition,pages,files:files.size,siteSize,links,sections:anchors.length,local,search:search.length,clips:clipsSeen.size,issues:errors.length})
+console.log({edition,pages,files:files.size,siteSize,links,repositoryLinks,sections:anchors.length,local,search:search.length,clips:clipsSeen.size,issues:errors.length})
 if(errors.length){
   const unique=new Map(errors.map(e=>[JSON.stringify(e),e]))
   for(const e of [...unique.values()].slice(0,80))console.error(e.join('  '))

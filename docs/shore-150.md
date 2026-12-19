@@ -1,6 +1,6 @@
 # 白鹿天垒 · 驻港手册
 
-适用于星潮 0.150.0　[图解与九座城塞](../output/Starwake-150.html)　[本机独立试玩服](http://127.0.0.1:8791/)
+适用于星潮 0.150.0　[图解与九座城塞](https://ly0.github.io/starwake/output/Starwake-150.html)　[本机独立试玩服](http://127.0.0.1:8791/)
 
 ## 改名
 

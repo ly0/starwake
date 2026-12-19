@@ -2,9 +2,9 @@
 
 > 操作影像留存了早期港区布局。当前版本在岚港外按 **2** 选矿带，按 **S** 折航。抵达后从「资源」选星砂矿，再按 **2** 采集。见[航点与矿带](jurisdiction.md)。
 
-[34 秒实飞](berthing.mp4)　·　[按蓝图采矿](assay.md)　·　[航迹与锁定](ranging.md)　·　[手机上的制动读数](berthing-phone.jpg)
+[34 秒实飞](https://ly0.github.io/starwake/films/berthing/)　·　[按蓝图采矿](assay.md)　·　[航迹与锁定](ranging.md)　·　[手机上的制动读数](berthing-phone.jpg)
 
-[![岚港塔楼外，蓝灯沿进港方向依次亮起，另一艘船从左舷掠过](berthing-clear.jpg)](berthing.mp4#t=22.866)
+[![岚港塔楼外，蓝灯沿进港方向依次亮起，另一艘船从左舷掠过](berthing-clear.jpg)](https://ly0.github.io/starwake/films/berthing/#t=22.866)
 
 在岚港外按 **5**，点顶部的 **镜头**。看舰尾的光焰先收短，速度表上的数字还会继续下降。最后一对灯在泊位信标两侧。舰船在那里停稳，才会转入机库。
 
@@ -25,11 +25,11 @@
 
 本次录像用巡光者 I 和两名测试飞行员在同一台本地服务器录制。下面的时间对应这次飞行。装备、训练、目标特征和原有速度都会改变下一次实飞。
 
-1. [锁定友舰](berthing.mp4#t=1.19)。选中附近的船，按 **L**。越澜的锁定从 17 个时步倒数至零，用时 **3.4 秒**。转选矿体后，第一条锁定仍保留。
-2. [接近星砂矿](berthing.mp4#t=6.286)。点 **接近**。前 1 秒的速度依次为 **5、21、55、108、180 m/s**。
-3. [收油](berthing.mp4#t=9.656)。在 1,256 m/s 时按空格，下一次读数为 1,124 m/s。滑行 2.8 秒后还有 265 m/s。点[环绕](berthing.mp4#t=12.421)时会从剩余速度接着转弯。
-4. [采矿](berthing.mp4#t=16.635)。按 **2**，第二条通道锁定矿体用了 1 秒。锁定完成且进入 2 km 后才会有产出。录下的两轮共入舱 10 份。
-5. [返港](berthing.mp4#t=22.866)。收油后按 **5** 再点 **镜头**。本次返航开始时仍有侧向速度，舰船先转向，随后加速到 1,395 m/s。距泊位约 2.62 km 时进入[末段制动](berthing.mp4#t=26.742)。
+1. [锁定友舰](https://ly0.github.io/starwake/films/berthing/#t=1.19)。选中附近的船，按 **L**。越澜的锁定从 17 个时步倒数至零，用时 **3.4 秒**。转选矿体后，第一条锁定仍保留。
+2. [接近星砂矿](https://ly0.github.io/starwake/films/berthing/#t=6.286)。点 **接近**。前 1 秒的速度依次为 **5、21、55、108、180 m/s**。
+3. [收油](https://ly0.github.io/starwake/films/berthing/#t=9.656)。在 1,256 m/s 时按空格，下一次读数为 1,124 m/s。滑行 2.8 秒后还有 265 m/s。点[环绕](https://ly0.github.io/starwake/films/berthing/#t=12.421)时会从剩余速度接着转弯。
+4. [采矿](https://ly0.github.io/starwake/films/berthing/#t=16.635)。按 **2**，第二条通道锁定矿体用了 1 秒。锁定完成且进入 2 km 后才会有产出。录下的两轮共入舱 10 份。
+5. [返港](https://ly0.github.io/starwake/films/berthing/#t=22.866)。收油后按 **5** 再点 **镜头**。本次返航开始时仍有侧向速度，舰船先转向，随后加速到 1,395 m/s。距泊位约 2.62 km 时进入[末段制动](https://ly0.github.io/starwake/films/berthing/#t=26.742)。
 
 ![一号通道正在解析越澜的信号](berthing-scan.jpg)
 

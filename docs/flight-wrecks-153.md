@@ -1,8 +1,8 @@
 # 星潮 0.153.0　爆船、战损报告与回收
 
-[进入独立试玩服](http://127.0.0.1:8791/?v=153)　·　[Chrome 实拍图解](../output/Starwake-153.html)　·　[太空舱与医疗克隆](capsule-152.md)
+[进入独立试玩服](http://127.0.0.1:8791/?v=153)　·　[Chrome 实拍图解](https://ly0.github.io/starwake/output/Starwake-153.html)　·　[太空舱与医疗克隆](capsule-152.md)
 
-[城塞折航与站间客运](arrival-153.md)　·　[白鹿天垒实飞](../output/Starwake-153-arrival.html)
+[城塞折航与站间客运](arrival-153.md)　·　[白鹿天垒实飞](https://ly0.github.io/starwake/output/Starwake-153-arrival.html)
 
 ## 想进普通空间站时
 

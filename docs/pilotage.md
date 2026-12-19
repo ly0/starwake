@@ -1,6 +1,6 @@
 # 雁灯领航
 
-[观看 57 秒航程](guide-lights.mp4)　·　[星系总览](cartography.md)　·　[与其他玩家同行](squadron.md)
+[观看 57 秒航程](https://ly0.github.io/starwake/films/guide-lights/)　·　[星系总览](cartography.md)　·　[与其他玩家同行](squadron.md)
 
 从岚港望向曙光 VI，能看见星门的方位标记。门远在 **11.55 AU** 外，想看清门环，得先飞过去。第一次走这条航线，可以请当地的领航员带路。
 
