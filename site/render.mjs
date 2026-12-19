@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>结构还剩 68%，全舰还剩多少？</h2><p>一艘护卫舰被打空了护盾和装甲。对照表盘和整舰余量，再为自己的舰船设好告警。</p></div>${linkArrow(guide('vitals-188'),'看懂损管读数')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>连射时，第三轮打中了吗？</h2><p>锁定肖像上的三次命中，各有 44 点。用战斗记录查出其中多少穿过了护盾。</p></div>${linkArrow(guide('volley-189'),'看实战与战报对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

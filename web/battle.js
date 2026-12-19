@@ -1,5 +1,6 @@
 import { icon, escapeHTML as esc, dist, num } from './icons.js'
 import { stars } from './galaxy.js'
+import { volleys } from './volley.js'
 import { condition, layerNames, layerSummary, layerTitle, reserve } from './plating.js'
 import {
   amount,
@@ -237,7 +238,7 @@ export function battleDesk(s) {
     if (!count) return
     // Split a grouped weapon flash over the firing sockets. A witness has
     // only the public colour and trajectory, never the private slot mask.
-    const receipts = new Map()
+    const outgoing = []
     const fresh = data.rows.slice(-count)
     s.incoming?.receive(fresh)
     for (const r of fresh) {
@@ -247,18 +248,14 @@ export function battleDesk(s) {
         (s.scene.sector.orbit || 0) !== r.orbit
       )
         continue
-      // Combine hits from multiple sockets delivered in a single report.
-      // No public beam, ricochet or shot sound counts as a hit.
-      const key = r.peer
-      const hit = receipts.get(key) || { peer: key, sum: 0, labels: [] }
-      hit.sum += (r.effect === 'link' ? -1 : 1) * amount(r)
-      hit.labels.push(direction(r) + (amount(r) ? ' ' + layerSummary(r.hp) : ''))
-      receipts.set(key, hit)
-      if (!r.fire?.group) continue
-      const fx = s.impacts?.findLast((b) => b.seq === r.n && b.source === s.id && b.victim === r.peer)
-      if (fx) fx.bank = r.fire.group
+      // A public effect may already be detached from a lost hull.
+      // Its journal entry stays valid, but the new pod is a different target.
+      const fx = s.impacts?.findLast((b) => b.seq === r.n && b.victim === r.peer)
+      if (fx?.detached) continue
+      outgoing.push(r)
+      if (fx?.source === s.id && r.fire?.group) fx.bank = r.fire.group
     }
-    for (const hit of receipts.values()) s.hitTrack?.(hit.peer, hit.sum, hit.labels.join(' · '))
+    for (const v of volleys(outgoing)) s.hitTrack?.(v.first.peer, v)
     if (!flushing) flushing = setTimeout(save, 600)
     if (root.hidden) {
       open.classList.add('new-hit')

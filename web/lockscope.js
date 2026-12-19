@@ -1,6 +1,7 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { cargoIcon } from './ui.js'
 import { reserve } from './plating.js'
+import { shortReason } from './volley.js'
 
 // The right-hand scales run from one to five o'clock. An absent layer
 // has no rail. Never infer private armour from a public hull total.
@@ -37,15 +38,46 @@ export function instrument(e) {
       'title="拖动或用方向键移动锁定栏 · 双击或按 Home 复位"></button>'
 }
 
-export function reportHit(node, sum, label) {
+const quietHits = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)')
+export function reportHit(node, volley, saver = false) {
   const hit = node.querySelector('.sight-hit')
-  hit.hidden = false
-  hit.textContent = sum ? (sum > 0 ? '−' : '+') + Math.abs(sum) : label
-  hit.dataset.hit = sum > 0 ? 'loss' : sum < 0 ? 'repair' : 'blocked'
-  hit.title = label
   clearTimeout(hit._timer)
-  hit._timer = setTimeout(() => { hit.hidden = true }, 1320)
+  hit._flash?.cancel()
+  hit.replaceChildren()
+  const add = (key, text) => {
+    if (!text) return
+    const n = document.createElement('span')
+    n.className = 'hit-' + key
+    n.textContent = text
+    hit.append(n)
+  }
+  if (volley.loss) add('loss', '−' + volley.loss)
+  if (volley.repair) add('repair', '+' + volley.repair)
+  add('blocked', shortReason(volley))
+  hit.title = volley.details.join(' · ')
+  hit.setAttribute('aria-label', hit.title)
+  hit.dataset.hit = volley.loss ? 'loss' : volley.repair ? 'repair' : 'blocked'
+  hit.hidden = false
+  // A fast cycle may replace a previous report before its 1.32 s timer.
+  // Always start from visible text, even after a quiet-mode change.
+  if (!saver && !quietHits?.matches) {
+    hit._flash = hit.animate(
+      [
+        { transform: 'translateY(1px)', opacity: 0.86 },
+        { offset: 0.12, transform: 'translateY(0)', opacity: 1 },
+        { offset: 0.78, transform: 'translateY(0)', opacity: 1 },
+        { transform: 'translateY(-3px)', opacity: 0 },
+      ],
+      { duration: 1320, fill: 'forwards' },
+    )
+  }
+  hit._timer = setTimeout(() => {
+    hit.hidden = true
+    hit._flash?.cancel()
+    hit._flash = null
+  }, 1320)
 }
+
 function dash(rail, percent) {
   const remaining = String(100 - Math.round(percent))
   if (rail.style.strokeDashoffset !== remaining) rail.style.strokeDashoffset = remaining

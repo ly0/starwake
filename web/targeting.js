@@ -24,9 +24,9 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
   const contacts = new Map()
   let firstBox = null
   positionControls(box)
-  function hit(id, sum, label) {
+  function hit(id, volley) {
     const plate = [...box.children].find(n => n.dataset.contact === id)
-    if (plate) reportHit(plate, sum, label)
+    if (plate?.hasAttribute('data-locked')) reportHit(plate, volley, s.saver)
   }
   // Reusing an empty sensor channel must never renumber the other keys.
   function recall(number) {

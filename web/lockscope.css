@@ -277,16 +277,51 @@
     pointer-events: none;
     z-index: 1;
     position: absolute;
-    display: block;
     left: 0;
-    top: 25%;
-    padding: 1px 4px;
-    color: #fff2c7;
-    background: linear-gradient(90deg,#140e0de0,#28160fd1 75%,transparent);
-    font: 650 13px/17px var(--digits);
+    top: clamp(20px, calc(var(--sight-size) * 0.26), 25px);
+    display: grid;
+    grid-auto-flow: column;
+    max-width: calc(100% - 3px);
+    column-gap: 4px;
+    background: linear-gradient(90deg, #10171ff5, #081521db 75%, transparent);
+    box-shadow: inset 1.5px 0 currentColor;
+    color: #fff1b9;
+    padding: 0 5px;
+    font: 650 13px/14px var(--digits, monospace);
+    font-variant-numeric: tabular-nums;
   }
-  #locks [data-contact] .sight-hit[data-hit=repair] { color: #8bf8d6 }
-  #locks [data-contact] .sight-hit[data-hit=blocked] { color: #ff9980; font: 500 11px/15px system-ui }
+  #locks .sight-hit span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #locks .sight-hit .hit-repair,
+  #locks [data-contact] .sight-hit[data-hit='repair'] {
+    color: #8bf8d6;
+  }
+  #locks .sight-hit .hit-blocked,
+  #locks [data-contact] .sight-hit[data-hit='blocked'] {
+    color: #ffad92;
+    font: 500 11px/13px system-ui;
+  }
+  #locks .sight-hit span + .hit-blocked {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  #locks .sight-hit:has(.hit-loss + .hit-repair) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  @media (max-height: 810px) {
+    #locks [data-contact] .sight-hit:not([hidden]) {
+      font-size: 11px;
+      line-height: 11px;
+    }
+    #locks .sight-hit .hit-blocked {
+      font-size: 10px;
+      line-height: 11px;
+    }
+  }
   body.tracking:not(.range-open) > #banner:has(.fire-summary) {
     top: calc(var(--sight-base) - 3px + var(--sight-y,0px));
     left: auto;
@@ -391,15 +426,8 @@ body:not(.tactical) #markers .marker.selected.pinned .lock::after {
     transition: width .16s linear, height .16s linear;
   }
   body:not(.tactical) #markers .marker.selected.pinned .lock::after { animation: acquired-contact .28s ease-out }
-  #locks .sight-hit:not([hidden]) { animation: hit-report 1.32s ease-out both }
 }
 @keyframes acquired-contact { from { transform: scale(1.54); opacity: .4 } }
-@keyframes hit-report {
-  from { transform: translateY(5px); opacity: .4 }
-  15%, 81% { opacity: 1; transform: translateY(0) }
-  to { opacity: 0; transform: translateY(-4px) }
-}
-
 /* Field orders. The row stays in mission order even when ships cross. */
 #incident .op-portrait, #incident .op-channel { display: none }
 #incident .op-hud .op-quick .op-cease { color: #ffca8b; border-color: #eaa8618a }

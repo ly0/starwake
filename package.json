@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.188.0",
+  "version": "0.189.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -141,7 +141,8 @@
     "test:jurisdiction": "node tests/arearules.mjs && node tests/arearules.mjs --touch && node tests/arearules.mjs --frontier && node tests/patrolreport.mjs && node tests/patrolreport.mjs --outlaw && node tests/justiceflight.mjs && node tests/justiceflight.mjs --low && node tests/justiceflight.mjs --phone && node tests/marshalflight.mjs && node tests/marshalflight.mjs --outlaw && node tests/marshalflight.mjs --travel && node tests/incoming.mjs && node tests/incoming.mjs --flat",
     "test:resonance": "node tests/resonators.mjs && node tests/resonators.mjs --flat && node tests/resonancesound.mjs && node tests/resonanceflight.mjs && node tests/resonanceflight.mjs --flat && node tests/wingflight.mjs && node tests/wingflight.mjs --flat",
     "test:belts": "node tests/firstvoyage.mjs && node tests/beltflight.mjs && node tests/beltwatch.mjs && node tests/beltwatch.mjs --quiet --flat",
-    "test:lockscope": "node tests/lockscope.mjs && node tests/lockscope.mjs --reduced",
+    "test:volley": "node tests/volley.mjs && node tests/volleyflight.mjs && node tests/volleyflight.mjs --reduced",
+    "test:lockscope": "npm run test:volley && node tests/lockscope.mjs && node tests/lockscope.mjs --reduced",
     "test:lockbox": "node tests/lockbox.mjs && node tests/boxflight.mjs && node tests/boxflight.mjs --flat",
     "test:designation": "node tests/designation.mjs && node tests/designation.mjs --flat && node tests/squadfire.mjs && node tests/reticle.mjs && node tests/reticle.mjs --flat",
     "test:contactcard": "node tests/contactcard.mjs && node tests/contactcard.mjs --flat && node tests/contactfit.mjs",
