@@ -146,7 +146,7 @@ try {
     )
     assert.equal(new Set(scales.map(([, scale]) => scale)).size, 1)
     assert.equal(await p.locator('#tree [aria-current="true"]').count(), 1)
-    if (line === 'CD' || line === 'PF') await shot(p, line)
+    if (['CD', 'PF', 'CL', 'HX', 'BC', 'BA', 'CO', 'RE', 'LL', 'IC'].includes(line)) await shot(p, line)
     await layout(p)
   }
   if (!entry.startsWith('file:')) assert.deepEqual(responses, new Set(models))
@@ -245,6 +245,88 @@ try {
   await settled(p)
   assert.equal(await p.locator('#power').textContent(), '120%')
   assert.equal(await p.locator('#listButton').getAttribute('aria-expanded'), 'false')
+  for (const viewport of [{ width: 320, height: 660 }, desktop]) {
+    await p.setViewportSize(viewport)
+    const phone = viewport.width < 500
+    await p.goto(entry + '#CL-53/orbit/0/0')
+    await ready(p, 'CL-53')
+    await p.click('#mix')
+    assert(await p.locator('#picker').isVisible())
+    assert(await p.locator('#compare').isDisabled())
+    assert.equal(await p.locator('#basket button').count(), 1)
+    await p.selectOption('#builders', '3')
+    await p.selectOption('#families', 'HX')
+    assert.equal(await p.locator('#choices button').count(), 1)
+    await p.click('[data-code=HX-53]')
+    await p.selectOption('#families', '')
+    await p.fill('#needle', 'bc53')
+    await p.press('#needle', 'Enter')
+    await p.fill('#needle', 'not found')
+    await p.click('#choices p button')
+    await p.click('[data-code=RE-53]')
+    assert(await p.locator('[data-code=RE-32]').isDisabled())
+    assert(
+      await p.evaluate(() =>
+        Array.from(
+          document.querySelectorAll('#picker,#basket,#choices,.filters,.pick-foot,#choices button'),
+        ).every((n) => n.scrollWidth <= n.clientWidth + 2),
+      ),
+    )
+    await shot(p, phone ? 'select-mini' : 'select')
+    await p.click('#compare')
+    await ready(p, '04')
+    const codes = ['CL-53', 'HX-53', 'BC-53', 'RE-53']
+    const ids = codes.map((code) => ships.find((s) => s.code === code).model)
+    assert.deepEqual(
+      (await measure(p)).map(([model]) => model),
+      ids,
+    )
+    await layout(p)
+    assert(p.url().endsWith('#' + codes.join('+') + '/orbit/0/0/1'))
+    await shot(p, phone ? 'mixed-mini' : 'mixed')
+    await p.click('[data-angle=top]')
+    await p.click('#outline')
+    await settled(p)
+    await silhouette(p)
+    await shot(p, phone ? 'mix-ink-mini' : 'mix-ink')
+    await p.click('#edit')
+    await p.click('#resetSelection')
+    await p.selectOption('#builders', '1')
+    assert.equal(await p.locator('#choices button').count(), ships.filter((s) => s.yard === 1).length)
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('#picker', { state: 'hidden' })
+    await ready(p, '04')
+    await p.click('#edit')
+    await p.locator('#basket button').last().click()
+    await p.click('#compare')
+    await ready(p, '03')
+    await layout(p)
+    await p.locator('.tile button').first().click()
+    await ready(p, codes[0])
+    await p.click('#previous')
+    await ready(p, codes[2])
+    assert(p.url().endsWith('#' + codes.slice(0, 3).join('+') + '/top/0/1/1/' + codes[2]))
+    await p.reload()
+    await ready(p, codes[2])
+    await p.click('#back')
+    await ready(p, '03')
+    assert.deepEqual(
+      (await measure(p)).map(([model]) => model),
+      ids.slice(0, 3),
+    )
+    await p.goto(entry + '#LL-11+IC-11/side/1/0')
+    await ready(p, '02')
+    await layout(p)
+    await shot(p, phone ? 'duo-mini' : 'duo')
+    const pair = await measure(p)
+    assert.equal(pair[0][1], pair[1][1])
+    await p.goto(entry + '#LL-11+LL-11')
+    await ready(p, 'KF')
+    assert.equal(await p.locator('.tile').count(), 4)
+  }
+  console.log(
+    'PASS formation selection, filtering, edit and cancel, 2/3/4-ship layouts, share and restore',
+  )
   await p.close()
   if (!publicURL) {
     const q = await open({ viewport: { width: 390, height: 844 }, hasTouch: true })

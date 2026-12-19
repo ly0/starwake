@@ -21,6 +21,12 @@
         舰型目录
       </button>
       <nav>
+        <button id="mix" type="button" aria-haspopup="dialog" aria-controls="picker" disabled>
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <path d="M2 2h6v6H2ZM12 2h6v6h-6ZM2 12h6v6H2ZM12 15h6M15 12v6" />
+          </svg>
+          自选对照
+        </button>
         <button id="copy" type="button">
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M8 6 11 3A4 4 0 0 1 17 9L14 12M6 8 3 11A4 4 0 0 0 9 17L12 14M7 13 13 7" /></svg
@@ -61,6 +67,9 @@
             <h1 id="title" aria-live="polite">装载中</h1>
             <span id="role"></span>
           </div>
+          <button id="edit" type="button" aria-haspopup="dialog" aria-controls="picker" hidden>
+            更换舰船
+          </button>
           <div class="pair">
             <button id="previous" type="button" aria-label="上一组" title="上一组（←）">
               <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M13 4 7 10l6 6" /></svg>
@@ -116,6 +125,45 @@
         </div>
       </section>
     </main>
+    <dialog id="picker" aria-labelledby="mixLabel" aria-describedby="mixNote">
+      <section class="pick-top">
+        <h2 id="mixLabel">自选对照</h2>
+        <span id="mixNote">任意选择 2 至 4 艘舰船</span>
+        <button type="button" id="dismiss" aria-label="取消并关闭">×</button>
+      </section>
+      <div class="picked">
+        <div id="basket" aria-label="已选舰船"></div>
+        <button type="button" id="resetSelection">清空</button>
+      </div>
+      <div class="filters">
+        <label class="search">
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <circle cx="8" cy="8" r="5.7" />
+            <path d="m12 12 5 5" />
+          </svg>
+          <input
+            type="search"
+            id="needle"
+            aria-label="查找舰船"
+            placeholder="舰名、型号或用途"
+            maxlength="60"
+            autocomplete="off"
+          />
+        </label>
+        <select id="builders" aria-label="按船厂筛选">
+          <option value="">全部船厂</option>
+        </select>
+        <select id="families" aria-label="按舰型筛选">
+          <option value="">全部舰型</option>
+        </select>
+      </div>
+      <div id="choices" aria-label="候选舰船" role="group"></div>
+      <div class="pick-foot">
+        <span id="pickedCount" role="status"></span>
+        <button type="button" id="cancelSelection">取消</button>
+        <button type="button" id="compare" disabled>同屏对照</button>
+      </div>
+    </dialog>
     <div id="message" role="status" hidden></div>
     <noscript>请启用 JavaScript 查看舰型。</noscript>
   </body>

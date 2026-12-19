@@ -92,6 +92,14 @@ class Yard:
   self.fine=.87 if self.size<170 else .97 if self.size<530 else 1.09 if self.size<1550 else 1.25
  def build(self):
   prepare(self)
+  if 84 <= self.k < 100:
+   from battleline import battlecruiser
+   battlecruiser(self)
+   return
+  if 56 <= self.k < 84:
+   from cruisers import cruiser
+   cruiser(self)
+   return
   if 40 <= self.k < 56:
    from destroyers import destroyer
    destroyer(self)

@@ -1,3 +1,4 @@
+import { match, formation, picker } from './flightline.choice.js'
 import { flightGroup } from './flightgroups.js'
 const get = (id) => document.getElementById(id)
 const buttons = Array.from(document.querySelectorAll('[data-angle]'))
@@ -67,17 +68,19 @@ async function run() {
   get('count').textContent = ships.length + ' 艘'
   const ledger = () => chosen[0]
   const index = () => list.indexOf(chosen)
+  const custom = () => index() === -1
   const portrait = (s) => 'media/hulls/' + s.model + '.webp'
   const link = (s) => fromGame + 'showroom.html#' + s.code
   function record() {
     const view =
       state.angle === 'custom' ? state.yaw.toFixed(4) + ',' + state.pitch.toFixed(4) : state.angle
     const hash = [
-      solo?.code || ledger().line,
+      custom() ? chosen.map((s) => s.code).join('+') : solo?.code || ledger().line,
       view,
       state.same ? 1 : 0,
       state.ink ? 1 : 0,
       +state.zoom.toFixed(3),
+      ...(custom() && solo ? [solo.code] : []),
     ].join('/')
     if (location.hash === '#' + hash) return
     history.replaceState(null, '', '#' + hash)
@@ -90,12 +93,8 @@ async function run() {
       count = 0
     for (const rows of list) {
       const s = rows[0]
-      const match = rows.filter((h) =>
-        [h.name, h.code, h.family, h.role, labels[h.yard - 1]].some((k) =>
-          k.toLowerCase().includes(value),
-        ),
-      )
-      if (!match.length) continue
+      const found = rows.filter((h) => match(h, labels, value))
+      if (!found.length) continue
       const group = flightGroup(s.line)
       if (last !== group) {
         const head = document.createElement('p')
@@ -107,14 +106,14 @@ async function run() {
       btn.type = 'button'
       btn.dataset.line = s.line
       btn.title = rows.map((r) => r.name).join('　')
-      btn.innerHTML = `<i>${s.line}</i><span>${s.family}<small>${value ? match.map((h) => h.name).join(' · ') : s.role}</small></span><span>${match.length}</span>`
+      btn.innerHTML = `<i>${s.line}</i><span>${s.family}<small>${value ? found.map((h) => h.name).join(' · ') : s.role}</small></span><span>${found.length}</span>`
       btn.setAttribute('aria-current', String(chosen === rows))
       btn.onclick = () => {
-        pick(rows, match.length === 1 ? match[0] : null)
+        pick(rows, found.length === 1 ? found[0] : null)
         drawer(false)
       }
       panel.append(btn)
-      count += match.length
+      count += found.length
     }
     tree.replaceChildren(panel)
     if (!count) {
@@ -213,7 +212,7 @@ async function run() {
     const label = labels[s.yard - 1]
     const caption = `${s.name}　${s.code}　${label}　全长 ${s.length} 米，宽 ${s.beam} 米，高 ${s.height} 米`
     tile.innerHTML = `<div><span class="yard">${label}</span><code>${s.code}</code>
-    <div class="actions2"><button type="button" aria-label="${solo ? '对照同型舰' : '单独查看' + s.name}">${solo ? '对照' : '放大'}</button>
+    <div class="actions2"><button type="button" aria-label="${solo ? '返回对照' : '单独查看' + s.name}">${solo ? '对照' : '放大'}</button>
     <a href="${link(s)}" target="_blank" rel="noopener noreferrer" title="${publicSite ? '前往本机试玩服的' : '打开'}舰港展厅" aria-label="在舰港展厅查看${s.name}">展厅↗</a></div></div>
     <div class="spinfield" role="img" aria-label="${caption}"><img src="${portrait(s)}" alt=""></div>
     <div class="readout"><b>${s.name}</b><small><span>长<i>${s.length} m</i></span><span>宽<i>${compact(s.beam)}</i></span><span>高<i>${compact(s.height)}</i></span></small></div>`
@@ -341,9 +340,13 @@ async function run() {
     document.body.classList.toggle('single', Boolean(solo))
     get('back').hidden = !solo
     const heading = ledger()
-    get('title').textContent = solo ? solo.name : heading.family
-    get('prefix').textContent = solo ? solo.code : heading.line
-    get('role').textContent = solo ? solo.family : heading.role
+    const mixed = custom() && !solo
+    get('title').textContent = solo ? solo.name : mixed ? '自选对照' : heading.family
+    get('prefix').textContent = solo ? solo.code : mixed ? pair(rows.length) : heading.line
+    get('role').textContent = solo ? solo.family : mixed ? '跨舰型 · 同步视角' : heading.role
+    get('edit').hidden = !mixed
+    document.querySelector('.pair').hidden = mixed
+    active = null
     document.title = get('title').textContent + ' · 舰型辨识 · 星潮'
     get('num').textContent = solo
       ? pair(chosen.indexOf(solo) + 1) + ' / ' + pair(chosen.length)
@@ -364,13 +367,28 @@ async function run() {
     layer.after(...selections.map((s) => s.tile))
     dock.dataset.cards = items.length
     for (const el of get('tree').querySelectorAll('button')) {
-      const on = el.dataset.line === heading.line
+      const on = !custom() && el.dataset.line === heading.line
       el.setAttribute('aria-current', String(on))
       if (on) active = el
     }
     if (active?.isConnected && !mobile.matches) active.scrollIntoView({ block: 'nearest' })
     if (save) record()
     load()
+  }
+  const showPicks = picker({
+    ships,
+    labels,
+    list,
+    portrait,
+    apply(rows) {
+      state.zoom = 1
+      pick(rows)
+    },
+  })
+  get('mix').onclick = get('edit').onclick = () => {
+    drawer(false)
+    if (state.spin) rotate()
+    showPicks(custom() ? chosen : solo ? [solo] : [], solo || ledger())
   }
   async function copy() {
     if (state.spin) rotate()
@@ -388,15 +406,22 @@ async function run() {
     if (solo) {
       const i = chosen.indexOf(solo)
       pick(chosen, chosen[(i + n + chosen.length) % chosen.length])
-    } else pick(list[(index() + n + list.length) % list.length])
+    } else if (!custom()) pick(list[(index() + n + list.length) % list.length])
   }
   get('previous').onclick = () => step(-1)
   get('next').onclick = () => step(1)
   function route() {
-    const [token, viewName, size, ink, zoom] = location.hash.slice(1).split('/')
+    clearTimeout(hint)
+    get('message').hidden = true
+    get('picker').close()
+    const [token, viewName, size, ink, zoom, focus] = location.hash.slice(1).split('/')
     const name = token.toUpperCase()
-    const selected = ships.find((s) => s.code === name)
-    const rows = list.find((r) => r[0].line === (selected?.line || name)) || list[0]
+    const flight = formation(ships, name)
+    const selected = flight
+      ? flight.find((s) => s.code === focus?.toUpperCase())
+      : ships.find((s) => s.code === name)
+    const rows = flight || list.find((r) => r[0].line === (selected?.line || name)) || list[0]
+    if (!flight && name.includes('+')) say('对照链接无效，已返回舰型目录')
     state.same = size !== '0'
     state.ink = ink === '1'
     if (Object.hasOwn(shots, viewName)) view(viewName, false)
@@ -415,7 +440,7 @@ async function run() {
   route()
   window.addEventListener('hashchange', route)
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+    if (get('picker').open || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
     if (e.code === 'Escape') {
       if (document.body.classList.contains('open')) drawer(false)
       else if (solo) pick(chosen)

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从舰影认出 48 艘轻型舰</h2><p>把四家船厂的同级舰放在一起，转到舰艏、俯视或尾随视角。关掉涂装，试着从剪影认出它们。</p></div>${linkArrow(guide('recognition-198'),'进入舰型辨识')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>驭光的弧翼高过船长</h2><p>看四艘攻击战巡的侧影，再自选一组，从同一角度辨认不同船厂的舰船。</p></div>${linkArrow(guide('lineup-199'),'对照巡洋舰与战巡')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

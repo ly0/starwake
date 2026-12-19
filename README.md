@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.199.0　巡洋舰、战巡与自选对照
+
+[实机图解](docs/lineup-199.md)　·　[四艘攻击战巡](https://ly0.github.io/starwake/web/flightline.html#BA)　·　[自选剪影](https://ly0.github.io/starwake/web/flightline.html#CL-53+HX-53+BC-53+RE-53/top/0/1)
+
+28 艘巡洋舰和 16 艘战巡换装独立的近远景船体。按船厂区分推进口，修正高翼船在整备窗口转动时翼尖出画的问题。舰型辨识支持从 92 艘船中自选两至四艘同屏比较，分享链接会保留单舰和整组视角。互动图鉴增加舰型辨识和 14 种军团建筑的远港巡检。
+
 ## 0.198.0 舰型辨识 · 轻型舰
 
 [四艘护卫舰同屏](https://ly0.github.io/starwake/web/flightline.html#KF)　·　[战术驱逐舰剪影](https://ly0.github.io/starwake/web/flightline.html#TS/top/0/1)　·　[识别手册](docs/recognition-198.md)

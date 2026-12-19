@@ -82,6 +82,8 @@ def assemble(root,check):
    for field in ('rotors','locks','shutters','vanes','distantVanes','projectors','distantProjectors','kilns','distantKilns'):
     if field in raw:manifest[model][field]=raw[field]
   meta=manifest[model]
+  if not check:meta['yard']=h['yard']
+  assert meta['yard']==h['yard'] and meta['yard'] in (1,2,3,4)
   assert meta['length']==h['length']
   row={}
   for suffix in FILES:

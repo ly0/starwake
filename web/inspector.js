@@ -4,6 +4,7 @@ import { wovenForms, vesselInfo } from './vessels.js'
 import {batteries} from './batteries.js'
 import { hull, rememberModel } from './hulls.js'
 import { flightUrl } from './flightgroups.js'
+import { orbitFramer, workshopAxis, workshopRoll } from './turnfit.js'
 import { icon } from './icons.js'
 
 // One additional transparent renderer for all workshop pages. The same
@@ -55,6 +56,7 @@ export function studio(canvas, options = {}) {
   ]
   let room = 0
   const ships = new Map()
+  const frameDistance = orbitFramer()
   const mounts=batteries(scene)
   let previewRack
   let id = -1,
@@ -101,14 +103,18 @@ export function studio(canvas, options = {}) {
         4.21, 4.87, 4.13, 5.18, 4.58,
       ][id] ??
       ([4.13, 5.52, 5.57, 6.33][id - 7615] || 4.21)
-    const d = (Math.max(size, 6.42 / cam.aspect) / Math.tan(view)) * zoom
+    const nominal = Math.max(size, 6.42 / cam.aspect) / Math.tan(view)
+    const safe = previewRack?.close ? 0 : frameDistance(model.children[0], cam, pitch)
+    const d = Math.max(nominal, safe) * zoom
     const near = previewRack?.close ? .003 : .08
-    if (cam.near !== near) {
+    const far = Math.max(175, d + 15)
+    if (cam.near !== near || cam.far !== far) {
       cam.near = near
+      cam.far = far
       cam.updateProjectionMatrix()
     }
     cam.up.set(0,1,0)
-    cam.position.set(-0.59, 0.09, 1).normalize().multiplyScalar(d)
+    cam.position.set(...workshopAxis).normalize().multiplyScalar(d)
     cam.lookAt(0, 0, 0)
     model.rotation.order = 'YXZ'
     model.rotation.set(
@@ -131,7 +137,7 @@ export function studio(canvas, options = {}) {
           20: -0.16,
           21: -1.13,
         }[id] || 0),
-      0.072,
+      workshopRoll,
     )
     model.userData.animate(t, 0)
     mounts.inspect(model,previewRack,t)

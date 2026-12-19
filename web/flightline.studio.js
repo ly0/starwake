@@ -125,7 +125,7 @@ export function studio(canvas) {
     const root = new T.Group()
     layers[0].setAttribute('stripe', new T.BufferAttribute(wear, 1, true))
     const jet = plumes(ship.drives, ship.color)
-    const running = driveLights(layers[1], jet, ship.drives)
+    const running = driveLights(layers[1], jet, ship.drives, ship.yard)
     root.add(new T.Mesh(layers[0], coat(ship.length)), new T.Mesh(layers[1], running))
     const scale = calibrate(root)
     jet.scale.setScalar(scale)

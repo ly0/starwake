@@ -278,7 +278,7 @@ function assemble(id, proxy) {
         const cfg = fleet[id]
         // All capital flight decks have deep multi-engine banks.
         jet = cfg.length >= 11000 || cfg.locks?.length ? ionDrive(cfg.drives, cfg.color) : plumes(cfg.drives, cfg.color)
-        glow.material = drive = driveLights(glow.geometry, jet, cfg.drives)
+        glow.material = drive = driveLights(glow.geometry, jet, cfg.drives, cfg.yard)
         if (cfg.locks?.length) {
           controls.flightLocks = cfg.locks
           guideDecks(drive, glow.geometry, cfg.locks)

@@ -21,6 +21,7 @@ for (const i of ids) {
   if (!manifest[shipModel(i)] || resolve(meshes) !== resolve('web/media/hulls'))
     manifest[shipModel(i)] = await json(resolve(meshes, shipModel(i) + '.json'))
   manifest[shipModel(i)].length = hulls[i].length
+  manifest[shipModel(i)].yard = hulls[i].yard
 }
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({

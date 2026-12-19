@@ -160,28 +160,30 @@ npm run test:terminalbook
 
 `docs/ramparts-197` 下的两组 WebP 记载 0.196 和 0.197 的同机位实景。互动展厅读取当前飞行模型，构建在线手册时压缩，按所选型号加载。
 
-## 轻型舰与舰型辨识
+## 轻型舰、中型舰与舰型辨识
 
 0.198.0 的 48 艘轻型舰来自 `pioneer/escorts.py` 和 `pioneer/destroyers.py`。每艘都有单独的船体截面、主梁、驾驶舱和推进口位置。`pioneer/hullsmith.py` 提供铆接桁架、曲面蒙皮、分段装甲和望远镜座等构件。Blender 文件在 [机库](hangar/) 内，以舰船型号命名。
+
+0.199.0 的 44 艘中型舰使用 `pioneer/cruisers.py` 和 `pioneer/battleline.py` 的独立截面。`pioneer/medium.py` 和 `pioneer/heavy.py` 负责曲面装甲、机舱、导轨和动力部件。`web/torch.js` 根据推进口位置和所属船厂控制发光，模型本体仍然包含实物喷口。整备窗口通过 `web/turnfit.js` 求出整圈旋转时能容纳外缘的镜头距离。下列命令可把区间改为 `56-99` 单独重建本批中型舰，同步调整复制帧图的区间。
 
 使用干净的工作目录重建时，先确认手工编辑过的 Blender 文件已有副本。下列流程覆盖对应源文件、游戏网格、图鉴和目录，并重算炮座、矿机、货运、穿透投影与服务端包络。
 
 ```sh
 work=$(mktemp -d)
-blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ship/pioneer/yard.py -- --ids 8-55 --blend tools/ship/hangar --out "$work"
-node tools/ship/pioneer/portraits.mjs 8-55 "$work"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ship/pioneer/yard.py -- --ids 8-99 --blend tools/ship/hangar --out "$work"
+node tools/ship/pioneer/portraits.mjs 8-99 "$work"
 python3 -B tools/ship/pioneer/shiplog.py "$work"
 python3 -B tools/ship/pioneer/directory.py
 node tools/ship/pioneer/flightline.mjs
 node tools/yard/terminal.mjs
 node tools/yard/terminal-plates.mjs --render "$work/plates"
-for id in $(seq 8 55); do
+for id in $(seq 8 99); do
   cp "$work/plates/v$id.webp" "$work/plates/v$id-nose.webp" docs/terminal-170/
 done
 npm run test:flightline
 npm run test:exteriors
 ```
 
-运行 `node tests/hulloutlines.mjs` 会在三个正交方向上以每船长 400 个采样间隔栅格化金属外壳，校正投影外框的平移，比较近景和远景的轮廓交并比。较高的同船近远景得分表示切换网格后更容易识别。跨船比较只用来提示过度重复，不能评价美感。Chrome 用例覆盖对照、比例、检索、单舰、视角链接、加载失败和重试。设置 `SW_FLIGHTLINE` 可复查部署后的同一展台。
+运行 `node tests/hulloutlines.mjs` 会在三个正交方向上以每船长 400 个采样间隔栅格化金属外壳，校正投影外框的平移，比较近景和远景的轮廓交并比。较高的同船近远景得分表示切换网格后更容易识别。跨船比较只用来提示过度重复，不能评价美感。Chrome 用例覆盖对照、比例、检索、单舰、自选两至四艘、视角链接、加载失败和重试。设置 `SW_FLIGHTLINE` 可复查部署后的同一展台。
 
 军团建筑在 `cityworks.py` 中启用 `dockplate.py` 的边缘处理。同一活动部件内，按实际导出的坐标匹配相反方向的边。小于 32 度的折角共用连续反光，较大的折角保留分界。灯带、门缝和独立运动的组件分别处理。按上节步骤重建建筑并校验接驳廊。

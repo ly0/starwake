@@ -14,6 +14,7 @@ for (const [i, hull] of data.hulls.entries()) {
   const { name, code, yard, line, role, family, length, beam, height } = hull
   const model = shipModel(i)
   const { drives, triangles, color } = fleet[model]
+  assert.equal(fleet[model].yard, yard)
   assert.equal(fleet[model].length, length)
   assert.ok(drives.length && labels[yard - 1])
   ships.push({
