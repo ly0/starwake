@@ -1,4 +1,6 @@
 import { icon } from './icons.js'
+import { cargoIcon } from './ui.js'
+import { reserve } from './plating.js'
 import { rosePrediction } from './roseorders.js'
 import {
   clampDial,
@@ -17,6 +19,59 @@ const put = (node, text) => {
 }
 const symbolOf = (entry) => entry.local?.kind || entry.remote?.symbol || 'location'
 const kmText = (n) => (n === 0 ? '引航' : String(n) + ' km')
+
+// A second view of the same sensor channel. Never extrapolate lock time
+// or expose public-model health before the pilot's scan has completed.
+function sensorHub(root, center) {
+  const scope = document.createElement('div')
+  scope.className = 'cr-instrument'
+  scope.setAttribute('aria-hidden', 'true')
+  scope.innerHTML =
+    '<svg viewBox="0 0 100 100" fill="none"><circle class="cr-dots" cx="50" cy="50" r="48" pathLength="120" stroke-dasharray=".24 1.76"/>' +
+    '<circle class="cr-sweep" cx="50" cy="50" r="48" pathLength="100" transform="rotate(-90 50 50)"/>' +
+    [0, 1, 2]
+      .map(
+        (i) =>
+          '<g class="cr-band" transform="rotate(' +
+          i * 120 +
+          ' 50 50)"><path d="M10.83 22.25a48 48 0 0 1 78.34 0" /><path pathLength="100" d="M10.83 22.25a48 48 0 0 1 78.34 0" /></g>',
+      )
+      .join('') +
+    '</svg>'
+  center.before(scope)
+  const sweep = scope.querySelector('.cr-sweep')
+  const rings = [...scope.querySelectorAll('.cr-band')]
+  let portrait = '',
+    lastGlyph
+  function refresh(s, entry) {
+    const entity = entry.local
+    const active = entity && entry.field
+    const t = active && s.sensorTrack?.(entity.id)
+    const state = !active ? '' : !t ? 'contact' : t.waiting ? 'waiting' : t.left ? 'acquiring' : 'locked'
+    root.dataset.sensor = state
+    scope.hidden = !active
+    portrait = active ? cargoIcon(entity) : ''
+    if (!active) return
+    const fraction = t?.left && !t.waiting && t.total ? clampDial(1 - t.left / t.total, 0, 1) : 0
+    sweep.style.strokeDasharray = fraction * 100 + ' 100'
+    const data = state === 'locked' ? t.layers : null
+    for (const [i, band] of rings.entries()) {
+      const full = data?.max?.[i]
+      band.style.display = full ? '' : 'none'
+      band.lastChild.style.strokeDasharray = (full ? reserve(data.left[i], full) : 0) + ' 100'
+    }
+  }
+  function draw(order, glyph) {
+    const image = order?.range ? '' : portrait
+    const id = image || glyph
+    if (lastGlyph !== id) {
+      center.firstChild.innerHTML = image || icon(glyph, 22)
+      center.dataset.icon = glyph
+      lastGlyph = id
+    }
+  }
+  return { refresh, draw }
+}
 
 export function roseView(s, root, opener, cue) {
   root.innerHTML = roseMarkup()
@@ -43,6 +98,7 @@ export function roseView(s, root, opener, cue) {
     tap,
     input,
     wheel = 0
+  const hub = sensorHub(root, center)
   const order = () => data?.choices[slot]
   function show(entry, point, stay, touch) {
     data = entry
@@ -105,6 +161,7 @@ export function roseView(s, root, opener, cue) {
       textKey = sig
       fillRose(root, data.choices)
     }
+    hub.refresh(s, entry)
     put(name, data.name)
     put(distance, data.distance)
     paint()
@@ -115,7 +172,15 @@ export function roseView(s, root, opener, cue) {
     const range = !a?.reason && a?.range
     if (range && km == null) km = range.initial
     const value = range ? kmText(km) : ''
-    const title = a ? value || a.label : data.place
+    const contact = data.field && s.sensorTrack?.(data.local.id)
+    const state = !contact
+      ? '未锁定'
+      : contact.waiting
+        ? '等待进入射程'
+        : contact.left
+          ? (contact.left / 5).toFixed(1) + ' s'
+          : '已锁定 ' + contact.channel
+    const title = a ? value || a.label : data.field ? state : data.place
     const advice = a
       ? rosePrediction(s, data, a, km)
       : edge
@@ -145,14 +210,25 @@ export function roseView(s, root, opener, cue) {
                 : '回车执行 · Esc 取消'
               : '松开执行 · 回到中心取消'
     const shape = a?.glyph || symbolOf(data)
-    if (center.dataset.icon !== shape) {
-      center.firstChild.innerHTML = icon(shape, 22)
-      center.dataset.icon = shape
-    }
+    hub.draw(a, shape)
     put(center.children[1], title)
     put(
       center.lastChild,
-      range ? a.label : a?.reason ? '不可用' : a ? (pinned ? '已选' : '松开执行') : '航行',
+      range
+        ? a.label
+        : a?.reason
+          ? '不可用'
+          : a
+            ? pinned
+              ? tap
+                ? '点选执行'
+                : '回车执行'
+              : '松开执行'
+            : data.field
+              ? contact?.left && !contact.waiting
+                ? '锁定中'
+                : data.distance
+              : '航行',
     )
     put(detail, advice)
     if (pinned) put(live, [a?.label || data.name, value, advice].filter(Boolean).join(' '))
@@ -232,7 +308,8 @@ export function roseView(s, root, opener, cue) {
     change,
     scroll,
     pin,
-    shortcut: (code) => (code.startsWith('Key') ? roseShortcuts(data.choices)[code.slice(3)] : undefined),
+    shortcut: (code) =>
+      code.startsWith('Key') ? roseShortcuts(data.choices)[code.slice(3)] : undefined,
     slot: () => slot,
     dial: () => dial,
     km: () => km,
@@ -241,10 +318,18 @@ export function roseView(s, root, opener, cue) {
     edge: () => edge,
     slider,
     inSlot: (x, y) =>
-      Math.hypot(x - dial.x, y - dial.y) <= dial.radius ? dialSlot(x - dial.x, y - dial.y, dial.radius) : -1,
+      Math.hypot(x - dial.x, y - dial.y) <= dial.radius
+        ? dialSlot(x - dial.x, y - dial.y, dial.radius)
+        : -1,
     preview() {
       const a = order()
-      if (!data?.local || !a || a.reason || edge || !['orbit', 'hold', 'slip', 'approach'].includes(a.op))
+      if (
+        !data?.local ||
+        !a ||
+        a.reason ||
+        edge ||
+        !['orbit', 'hold', 'slip', 'approach'].includes(a.op)
+      )
         return
       return { ...dial, id: data.local.id, op: a.op, km: km ?? (a.op === 'slip' ? 2 : 1) }
     },

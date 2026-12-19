@@ -99,7 +99,7 @@
   stroke-width: 1.15;
 }
 .cr-blade {
-  fill: #12293c;
+  fill: url(#helm-alloy);
   stroke: #295266;
   stroke-width: 0.72;
 }
@@ -163,7 +163,8 @@
   cursor: pointer;
 }
 #helm-rose .cr-main button:not(.cr-center):focus-visible {
-  outline: 1px dashed #b8efff;
+  outline: 1px solid #b8efff94;
+  outline-offset: -1px;
 }
 .cr-main button > span {
   display: flex;
@@ -383,5 +384,165 @@
 @media (max-width: 340px) {
   body:not(.moored) #overview:not(.collapsed) > .heading #count {
     display: none;
+  }
+}
+
+/* The command ring wraps the pilot's sensor state. Its centre remains
+   a cancel target and all new marks are transparent to pointer events. */
+.cr-instrument {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: 35%;
+  aspect-ratio: 1;
+}
+.cr-instrument svg {
+  width: 100%;
+  height: 100%;
+}
+.cr-instrument .cr-dots {
+  stroke: #90d1ec99;
+  stroke-width: 2;
+}
+.cr-instrument .cr-sweep {
+  stroke: #ffcb7e;
+  stroke-width: 3;
+}
+.cr-band path:first-child {
+  stroke: #648a9e52;
+  stroke-width: 4;
+}
+.cr-band path:last-child {
+  stroke-width: 3.4;
+  stroke: var(--guard-blue);
+}
+.cr-band:nth-of-type(2) path:last-child {
+  stroke: var(--plate-silver);
+}
+.cr-band:nth-of-type(3) path:last-child {
+  stroke: var(--frame-copper);
+}
+#helm-rose:not([data-sensor='']) .cr-center {
+  background: radial-gradient(ellipse at 44% 30%, #234962, #081522 68%);
+  gap: 2px;
+  overflow: hidden;
+}
+#helm-rose[data-sensor='acquiring'] .cr-center small {
+  color: var(--cr-gold);
+}
+#helm-rose[data-sensor='locked'] .cr-center small {
+  color: #a1f4d5;
+}
+#helm-rose:not([data-sensor='']) .cr-center img {
+  width: 47px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px #0008);
+}
+#helm-rose:not([data-sensor='']):not(.aiming) .cr-center b {
+  font-size: 12px;
+  max-width: 86%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#helm-rose
+  .cr-slot:is([data-op='fieldStart'], [data-op='fieldShift']):not([aria-disabled='true'])
+  .icon {
+  color: #ffca97;
+}
+#helm-rose .cr-slot[data-op='fieldCease'] .icon {
+  color: var(--cr-gold);
+}
+#helm-rose .cr-wheel [data-field='attack'] .cr-edge {
+  fill: #ffa16d;
+}
+#helm-rose .cr-wheel [data-field='attack'] .cr-blade {
+  fill: #382729;
+}
+#helm-rose .cr-wheel .hot[data-field='attack'] .cr-edge {
+  fill: #ffdea7;
+}
+#helm-rose .cr-wheel .hot[data-field='attack'] .cr-blade {
+  fill: #94522e;
+}
+#helm-rose .cr-wheel [data-field='cease'] .cr-edge {
+  fill: #ffe0a3;
+}
+#helm-rose .cr-wheel .hot[data-field='cease'] .cr-blade {
+  fill: #695331;
+}
+#helm-rose
+  .cr-slot:is(
+    [data-op='fieldStep'],
+    [data-op='fieldShift'],
+    [data-op='fieldCease'],
+    [data-op='fieldStart']
+  )
+  b {
+  letter-spacing: 0;
+}
+
+.cr-vernier {
+  fill: none;
+  stroke: #b9dff540;
+  stroke-width: 3.2;
+}
+.cr-lip {
+  fill: none;
+  stroke: #acd5f056;
+  stroke-width: 0.65;
+}
+.cr-wheel [data-arc].hot .cr-edge {
+  filter: drop-shadow(0 0 3px #90c8e478);
+}
+#helm-rose .cr-slot.hot .icon {
+  filter: drop-shadow(0 0 4px #effeff45);
+}
+#helm-rose:not([data-sensor='']) .cr-center img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+#helm-rose:not([data-sensor='']) .cr-center small {
+  text-shadow: 0 1px 2px #000;
+  letter-spacing: 0;
+}
+#helm-rose:not([data-sensor='']) .cr-center b {
+  font-size: 13px;
+  max-width: 84%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#helm-rose:not([data-sensor='']).short .cr-center b {
+  font-size: 11px;
+}
+#helm-rose:not([data-sensor='']).tiny .cr-center b {
+  font-size: 10px;
+}
+#helm-rose .cr-wheel [data-field='attack'].hot .cr-blade {
+  stroke: #ffdb97;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #helm-rose .cr-blade,
+  #helm-rose .cr-edge {
+    transition:
+      stroke 90ms,
+      fill 90ms;
+  }
+}
+
+/* Show focus on the whole sector the pointer or key will activate. */
+#helm-rose .cr-main button.cr-slot.hot:focus-visible {
+  outline: none;
+}
+.cr-main:has(.cr-slot.hot:focus-visible) .cr-wheel [data-arc].hot .cr-blade {
+  stroke: #dbfbff;
+  stroke-width: 1.75px;
+}
+@media (forced-colors: active) {
+  #helm-rose .cr-main button.cr-slot.hot:focus-visible {
+    outline: 2px solid Highlight;
   }
 }

@@ -645,6 +645,15 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     const v = plan()
     return v ? v.primary && runAt(s, v.primary - 1) : s.self?.fire || s.self?.sensors?.fire
   }
+  function primaryGroup() {
+    const v = plan()
+    if (!v) return { key: 'F1', stamp: 'default' }
+    if (!v.primary) return null
+    const i = v.primary - 1
+    const slots = teammates(s, v, i)
+    const key = (i === 27 ? '无人机' : hotkey(i)) + (slots.length > 1 ? '×' + slots.length : '')
+    return { key, stamp: [fingerprint(), i, slots.join(',')].join('/') }
+  }
   function ordersFor(e) {
     const groups = groupsFor(e)
     for (const wave of s.self?.waves?.out || []) {
@@ -695,7 +704,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
     return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
   }
-  return { line, html, plan, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
+  return { line, html, plan, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, primaryGroup, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {

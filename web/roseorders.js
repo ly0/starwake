@@ -1,5 +1,7 @@
 // A hold is a preview. Retain only a grid address and target identity,
 // never a row index or a live selection that can change during a drag.
+import { fieldSubject } from './fieldmenu.js'
+import { missionTarget } from './designation.js'
 import { targetTag } from './sortietags.js'
 import { anchors } from './ui.js'
 import { dist, kinds } from './icons.js'
@@ -71,6 +73,63 @@ export function rosePrediction(s, entry, order, km) {
   )
 }
 
+// A press on a protected core is always a selection, even if the final
+// relay falls during the gesture. No targeting or firing on service ships,
+// players or legally ambiguous contacts follows from this option.
+function fieldOrder(s, e, sensor, primaryGroup) {
+  const state = fieldSubject(s, e.id)
+  if (!state) return
+  const { q, m, law, scope, guard } = state
+  const main = s.primaryTarget?.() || ''
+  const weapon = primaryGroup?.()
+  const stopping = main === e.id
+  if (!stopping && guard) {
+    const choices = guard.prerequisites.filter((p) =>
+      s.entities.some((x) => x.id === p.id && !x.docked && x.action !== 'cross'),
+    )
+    const next = choices.find((p) => p.id === s.selected) || choices[0]
+    if (!next) return option('opWatch', '防护中', 'battle', guard.reason)
+    const name = s.entities
+      .find((x) => x.id === next.id)
+      .name.split(' · ')
+      .at(-1)
+    const relay = q.rule === 'hack'
+    return {
+      ...option(
+        'fieldStep',
+        relay ? '看发射器' : '看节点',
+        'supplyGrid',
+        '只选中 ' + name + ' · ' + guard.short,
+      ),
+      step: next.id,
+      stamp: JSON.stringify([scope, next.id, next.role]),
+    }
+  }
+  if (!stopping && (law.blocked || m.act !== 'attack' || !missionTarget(s, e.id))) return
+  if (!weapon) return option('opWatch', '行动', 'battle', '查看现场目标和可用操作')
+  const mode = stopping ? 'fieldCease' : main ? 'fieldShift' : 'fieldStart'
+  const label = stopping ? '主组停火' : main ? '主组转火' : '主组攻击'
+  const scan = !sensor
+    ? '先锁定'
+    : sensor.waiting
+      ? '等待进入射程'
+      : sensor.left
+        ? '锁定中 ' + (sensor.left / 5).toFixed(1) + ' s'
+        : '已锁定'
+  const status = stopping
+    ? '仅停止该组 · 保留锁定'
+    : scan +
+      (q.rule === 'hack' && m.role === 'core'
+        ? ' · 窗口 ' + q.window + ' s'
+        : main
+          ? ' · 替换原目标'
+          : ' · 自动交战')
+  return {
+    ...option(mode, label, stopping ? 'cease' : 'salvo', weapon.key + ' · ' + status),
+    stamp: JSON.stringify([scope, mode, main, weapon.stamp]),
+  }
+}
+
 function primary(s, e) {
   if (s.scene.rift?.objective && targetTag(e))
     return option('opWatch', '行动', 'battle', '查看现场目标和可用操作')
@@ -128,21 +187,22 @@ function primary(s, e) {
   }
 }
 
-function localOrders(s, e, targets, view) {
+function localOrders(s, e, targets, view, primaryGroup) {
   const supported = anchors.includes(e.kind)
   const noSlip = supported ? slipBlock(e, s.self.energy, orbitOf(s)) : '请选固定航标或矿脉'
   const sensor = targets.track(e.id)
-  const lock = sensor ? (sensor.left ? '取消锁定' : '解锁') : '锁定'
+  const lock = sensor ? (sensor.left || sensor.waiting ? '取消锁定' : '解锁') : '锁定'
   const config = s.brief?.stats?.receiver
   const offset = e.kind === 'gate' && e.rimM ? '距门缘 ' : ''
   const slip = s.features?.rangeSlip ? range(2, maxArrivalKM, s.slipRange || 2) : null
   return {
     name: e.name,
     local: e,
+    field: !!(s.fireControl?.inOperation() && s.scene.rift.objective.marks?.some(m=>m.id===e.id)),
     place: targetTag(e) || kinds[e.kind] || '本地目标',
     distance: offset + dist(e.distance),
     choices: [
-      primary(s, e),
+      fieldOrder(s, e, sensor, primaryGroup) || primary(s, e),
       option('approach', '接近', 'approach', '常规推进 · 靠近至 1 km'),
       extra,
       option('orbit', '环绕', 'orbit', offset + '环绕距离', '', range(1, 24, s.orbit)),
@@ -238,7 +298,7 @@ function remoteOrders(s, item, directory) {
   }
 }
 
-export function roseOrders(s, { targets, directory, view, select, act, send, route, toast }) {
+export function roseOrders(s, { primaryGroup, targets, directory, view, select, act, send, route, toast }) {
   function at(ref) {
     if (!s.me || !s.scene || !s.self || s.self.docked || underway(s) || !s.catalog) return
     if (
@@ -254,7 +314,14 @@ export function roseOrders(s, { targets, directory, view, select, act, send, rou
     const id = ref?.local || (site ? site.here && site.target?.id : !ref?.key && s.selected)
     if (id) {
       const e = s.entities.find((a) => a.id === id && a.action !== 'cross' && !a.docked && a.id !== s.id)
-      if (e && (!ref?.kind || e.kind === ref.kind)) return localOrders(s, e, targets, view)
+      if (e && (!ref?.kind || e.kind === ref.kind)) {
+        const entry = localOrders(s, e, targets, view, primaryGroup)
+        // Capture at pointer-down, before the delay to open. Scanning
+        // progress can change, but a press cannot acquire a new meaning.
+        if (ref && Object.hasOwn(ref, 'field') && ref.field !== entry.choices[0].stamp)
+          entry.choices[0] = option('fieldChanged', '已变化', 'battle', '', '现场有变化，请重新打开轮盘')
+        return entry
+      }
     }
     if (site && site.system === s.scene.sector.id) {
       const key = [site.system, site.i, site.exit ?? '-', site.here].join('/') + (site.site ? '/' + site.site.id : '')
@@ -277,6 +344,7 @@ export function roseOrders(s, { targets, directory, view, select, act, send, rou
     if (entry.local) {
       ref.data = null
       ref.local = entry.local.id
+      ref.field = entry.choices[0].stamp
       ref.kind = entry.local.kind
     }
     ref.key = entry.key
@@ -300,9 +368,11 @@ export function roseOrders(s, { targets, directory, view, select, act, send, rou
     }
     const id = current.local.id
     if (op === 'more') return targets.popup(id, point, ref.preserve)
+    if (op === 'fieldStep') return select(order.step, true)
     select(id, ref.preserve)
     if (s.selected !== id) return
     if (op === 'lock' || op === 'unlock') return targets.pin(id, op === 'unlock')
+    if (op === 'fieldStart' || op === 'fieldShift' || op === 'fieldCease') return act('attack')
     if (order.range) {
       const data = op === 'slip' ? { rangeKm: km } : { value: km }
       route.interrupt()

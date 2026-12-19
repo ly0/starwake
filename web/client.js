@@ -3102,7 +3102,7 @@ s.pilotage = pilotage(s, { send, act, view, select, route, toast })
 s.lensDesk = lensDesk(s, { panel, audio })
 s.lightDesk = lightDesk(s, { view, act, send, toast, panel, route, audio })
 s.rescue = rescueDesk(s, { view, send, select, act, toast, route, makeSpace, audio, panel })
-s.commandRose = commandRose(s, { targets, directory, view, select, act, send, route, toast, cue: audio.cue })
+s.commandRose = commandRose(s, { primaryGroup: circuits.primaryGroup, targets, directory, view, select, act, send, route, toast, cue: audio.cue })
 const data = datalink(s, send, (source) => {
   if (
     source === 'brief' &&

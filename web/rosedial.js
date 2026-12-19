@@ -168,11 +168,14 @@ export function roseMarkup() {
   return (
     '<canvas class="cr-ruler" hidden aria-hidden="true"></canvas>' +
     '<div class="cr-main"><svg aria-hidden="true" class="cr-wheel" viewBox="-145 -145 290 290">' +
+    '<defs><radialGradient id="helm-alloy" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="127"><stop offset=".4" stop-color="#0c1e2d"/><stop offset=".49" stop-color="#112535"/><stop offset=".83" stop-color="#183040"/><stop offset=".97" stop-color="#0c1c2c"/><stop offset="1" stop-color="#1c354a"/></radialGradient></defs>' +
     '<circle class="cr-face" r="129"/><circle class="cr-hub" r="51"/>' +
     '<path d="' +
     marks +
     '" class="cr-marks"/>' +
     slices +
+    '<circle r="119" class="cr-vernier" pathLength="240" stroke-dasharray=".23 1.77"/>' +
+    '<circle r="131" class="cr-lip" pathLength="160" stroke-dasharray="17 3" transform="rotate(26 0 0)"/>' +
     '</svg>' +
     buttons +
     '<button type="button" class="cr-center" tabindex="-1" aria-label="收起航行轮盘">' +
@@ -205,6 +208,12 @@ export function fillRose(root, orders) {
     }
     if (el.lastChild.textContent !== a.label) el.lastChild.textContent = a.label
     el.dataset.op = a.op
+    if (i === 0)
+      bars[0].dataset.field = ['fieldStart', 'fieldShift'].includes(a.op)
+        ? 'attack'
+        : a.op === 'fieldCease'
+          ? 'cease'
+          : ''
     const hotkey = shortcuts
       .filter(([, n]) => i === n)
       .map(([k]) => k)

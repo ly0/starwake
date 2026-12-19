@@ -12,7 +12,7 @@
 @media (min-width: 900px) {
   body {
     --sight-size: clamp(66px, 9.8vh, 94px);
-    --sight-base: calc(var(--top) + var(--sight-size) + 57px);
+    --sight-base: calc(var(--top) + var(--sight-size) + 57px + var(--sight-extra,0px));
     --sight-clearance: calc(var(--sight-base) + 38px);
   }
   body.tracking > #locks {
@@ -28,6 +28,7 @@
   }
   body.tracking > #locks > [data-contact] {
     --sensor: #c4e2f3;
+    flex-direction: column;
     width: 139px;
     flex: 0 1 139px;
     border: 0;
@@ -79,7 +80,9 @@
     align-items: center;
     justify-content: flex-start;
     gap: 0;
+    position: relative;
     height: calc(var(--sight-size) + 42px);
+    flex: none;
     padding: 0;
     text-align: center;
     box-shadow: none;
@@ -197,8 +200,9 @@
   }
   body.tracking > #locks > [data-contact]:has(.sight-orders:not([hidden])) .subject::after { display: none }
   #locks .sight-orders:not([hidden]) {
-    position: absolute;
-    bottom: 42px;
+    /* Never put an individual stop control over the selection target. */
+    position: relative;
+    margin-top: 1px;
     width: 100%;
     display: flex;
     justify-content: center;

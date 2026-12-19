@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>把伤害数字移出瞄准区</h2><p>两门炮在打不同目标。试着把炮位、命中部位和敌方来袭放到同一处，看清母舰脉冲前的最后一轮。</p></div>${linkArrow(guide('hitstrip-190'),'调整战斗提示')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>长按敌舰，锁定与转火</h2><p>往下锁定，往上操作主组。对准受保护的母舰，还能先找出该拆的节点。</p></div>${linkArrow(guide('rose-191'),'打开轮盘实战图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

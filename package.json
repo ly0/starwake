@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.190.0",
+  "version": "0.191.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -164,7 +164,8 @@
     "test:first-loyalty": "node tests/loyaltymine.mjs --wait",
     "test:gallery": "node tests/comparegallery.mjs && node tests/comparegallery.mjs --flat",
     "test:qualification": "node tests/partstandby.mjs --wait && node tests/compareprogress.mjs --wait",
-    "test:rose": "go test ./internal/sim -run '^TestSlipStandoff' -count=1 && node tests/rosegeometry.mjs && node tests/rosewheel.mjs && node tests/rosewheel.mjs --flat && node tests/rosecontact.mjs && node tests/rosetouch.mjs --gpu && node tests/rosetouch.mjs && node tests/roseflight.mjs && node tests/roserange.mjs --flat && node tests/rosefield.mjs && node tests/rosehandling.mjs",
+    "test:rosecombat": "node tests/rosecombat.mjs && node tests/rosecombat.mjs --flat && node tests/rosecombat.mjs --crew --flat && node tests/rosecombat.mjs --relay --flat",
+    "test:rose": "npm run test:rosecombat && go test ./internal/sim -run '^TestSlipStandoff' -count=1 && node tests/rosegeometry.mjs && node tests/rosewheel.mjs && node tests/rosewheel.mjs --flat && node tests/rosecontact.mjs && node tests/rosetouch.mjs --gpu && node tests/rosetouch.mjs && node tests/roseflight.mjs && node tests/roserange.mjs --flat && node tests/rosefield.mjs && node tests/rosehandling.mjs",
     "test:chandlery": "node tests/partlocations.mjs && SW_TOUCH=1 node tests/partlocations.mjs && node tests/partupgrade.mjs && node tests/partstandby.mjs && SW_GPU=1 node tests/partsmarket.mjs && SW_TOUCH=1 node tests/partsmarket.mjs && node tests/partorders.mjs && SW_TOUCH=1 node tests/partorders.mjs && node tests/partlp.mjs && SW_TOUCH=1 node tests/partlp.mjs && node tests/fitpath.mjs && SW_TOUCH=1 node tests/fitpath.mjs && node tests/partsupply.mjs && SW_TOUCH=1 node tests/partsupply.mjs && node tests/partlayout.mjs && SW_TOUCH=1 node tests/partlayout.mjs && node tests/partindustry.mjs && SW_TOUCH=1 node tests/partindustry.mjs && SW_GPU=1 node tests/partmotion.mjs && SW_TOUCH=1 node tests/partmotion.mjs",
     "test:outfit": "SW_GPU=1 node tests/outfit.mjs && SW_TOUCH=1 node tests/outfit.mjs && SW_GPU=1 node tests/academy.mjs && SW_TOUCH=1 node tests/academy.mjs && SW_GPU=1 node tests/studyplan.mjs && SW_TOUCH=1 node tests/studyplan.mjs && node tests/skillledger.mjs && SW_TOUCH=1 node tests/skillledger.mjs && node tests/bookroute.mjs && node tests/bookupgrade.mjs && node tests/slotflight.mjs && npm run test:chandlery",
     "test:designs": "go test ./internal/sim -run '^TestDesign' -count=1 && node tests/designupgrade.mjs && node tests/designs.mjs && node tests/designs.mjs --touch && node tests/designs.mjs --flat && node tests/designfleet.mjs && node tests/designlayout.mjs && node tests/designlayout.mjs --flat && node tests/designreel.mjs",

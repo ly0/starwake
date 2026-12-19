@@ -198,7 +198,19 @@ export function positionControls(box) {
     move([offset[0] + delta[0], offset[1] + delta[1]])
     save()
   }, true)
-  const adjust = () => { if (!drag) move(saved) }
+  let extra = 0
+  const adjust = () => {
+    // Groups can wrap on a six-contact rack. Make room for the tallest
+    // actual device row, including the space it needs after a resize.
+    const subject =
+      innerWidth >= 900 && box.parentNode === document.body && box.querySelector('.subject')
+    const height = subject ? Math.max(0, box.offsetHeight - subject.offsetHeight) : 0
+    if (height !== extra) {
+      extra = height
+      document.body.style.setProperty('--sight-extra', extra + 'px')
+    }
+    if (!drag) move(saved)
+  }
   window.addEventListener('resize', adjust)
   new ResizeObserver(adjust).observe(box)
 }

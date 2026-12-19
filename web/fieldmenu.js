@@ -23,7 +23,7 @@ const button = (op, label, graphic, key = '', disabled = false) =>
   '</button>'
 const target = (s, id) => s.entities.find((e) => e.id === id && !e.docked && e.action !== 'cross')
 const name = (e) => e.name.split(' · ').at(-1)
-const subject = (s, id) => {
+export const fieldSubject = (s, id) => {
   if (!s.fireControl?.inOperation() || pilotingPod(s)) return
   const q = s.scene.rift.objective
   const e = target(s, id)
@@ -86,7 +86,7 @@ export function fieldMenu(s, { targets, select, toast }) {
   let session, press
   function open(e, options) {
     session = press = null
-    const state = subject(s, e.id)
+    const state = fieldSubject(s, e.id)
     if (!state) return false
     const available = new Map(options.map((o) => [o[0], o]))
     const take = (op, text, glyph, key) => {
@@ -133,7 +133,7 @@ export function fieldMenu(s, { targets, select, toast }) {
   const active = () => session && session.head.parentNode === root
   const read = () => {
     if (!active() || root.dataset.id !== session.id) return
-    const state = subject(s, session.id)
+    const state = fieldSubject(s, session.id)
     if (state?.scope !== session.scope) return
     const track = targets.track(session.id)
     const main = s.primaryTarget?.()
@@ -340,5 +340,5 @@ export function fieldMenu(s, { targets, select, toast }) {
     select(current, true)
     return true
   }
-  return { open, refresh, intercept, place, handles: (id) => !!subject(s, id) }
+  return { open, refresh, intercept, place, handles: (id) => !!fieldSubject(s, id) }
 }
