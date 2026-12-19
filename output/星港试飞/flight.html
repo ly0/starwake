@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>曙光星港试飞 · 星潮</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/bay.css">
+<script type="module" src="/panel.js"></script>
+</head>
+<body>
+<header id="bar">
+  <div id="brand"><img src="/logo.svg" width="30" height="30" alt=""><b>星潮</b><span>曙光星港试飞</span></div>
+  <div id="temp">独立航区　0.172.0</div>
+  <button type="button" id="exit">结束试飞</button>
+</header>
+<main id="hangar" hidden>
+  <h1>曙光星系</h1>
+  <nav id="ports" aria-label="星港"></nav>
+  <div id="roster">
+    <section id="sample">
+      <div id="photo">
+        <img id="view" alt="">
+        <div id="caption"><span id="portname"></span><strong id="distance"></strong></div>
+        <span id="imageLabel">外侧远景　·　实机画面</span>
+        <div id="traveller"><b>残阳快帆</b><span>PX-32　远征战列舰　1,518 m</span></div>
+      </div>
+      <div id="facts">
+        <div><span>最大跨度</span><strong id="span"></strong></div>
+        <div><span>相当于本舰全长</span><strong id="ratio"></strong></div>
+        <div><span>坞口直径 / 净深</span><strong>6.4 / 8.2 <small>km</small></strong></div>
+      </div>
+    </section>
+    <aside id="chooser">
+      <h2>选择站体 <span>最大跨度</span></h2>
+      <div id="sizes" role="group" aria-label="站体"></div>
+      <p id="comp"></p>
+      <h2>出发位置</h2>
+      <div id="views" role="group" aria-label="出发位置"></div>
+      <p id="detail" aria-live="polite"></p>
+      <button id="go" class="accent">进入试飞 <span aria-hidden="true">↗</span></button>
+    </aside>
+  </div>
+  <div id="tips">
+    <div><b>看尺寸</b><span>在相同起点切换站体。拖动转向，滚轮缩放，按 H 切换仪表。</span></div>
+    <div><b>试停靠</b><span>在「入口近观」点「停靠」，入港后试试「引导离港」。途中可切换港侧镜头。</span></div>
+    <div><b>试战斗</b><span>点「首战」或按 Shift + Y，选择「失联的巡灯艇」。等武器锁定后清理两波敌舰。</span></div>
+  </div>
+  <footer>试飞舰船使用预设装备。每次换场都会重新开始，所有收益和损失都留在临时航区。「现役」采用共享服当前的站型。切换对照组只影响这次试飞。</footer>
+</main>
+<section id="arena" hidden>
+  <nav id="tools" aria-label="试飞控制">
+    <button type="button" id="back" title="重新选择星港和出发位置">‹ 选站</button>
+    <strong id="place"></strong>
+    <div id="choices" role="group" aria-label="从同一起点换站体，重置本场"></div>
+    <button type="button" id="restart">重飞</button>
+    <span id="fill"></span>
+    <button type="button" id="resetView">机位复原</button>
+    <button type="button" id="hud">显示仪表</button>
+    <button type="button" id="berth">停靠</button>
+    <button type="button" id="mission">首战</button>
+    <button type="button" id="info" aria-label="试飞说明" title="试飞说明">?</button>
+    <button type="button" id="full" aria-label="全屏" title="全屏">⛶</button>
+    <button type="button" id="done">退出</button>
+  </nav>
+  <div id="field"></div>
+  <div id="track" aria-live="off">
+    <span class="lamp"></span><span id="readout"></span><span id="notice"></span>
+  </div>
+</section>
+<div id="boot" role="status">正在接入本机航区…</div>
+<dialog id="sheet">
+  <h2 id="title"></h2>
+  <div id="details"></div>
+  <div class="buttons"><button id="cancel">取消</button><button class="accent" id="accept">继续</button></div>
+</dialog>
+<div id="pending" hidden><span id="loading"></span><button type="button" id="restore" hidden>返回选站</button></div>
+</body>
+</html>

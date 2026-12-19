@@ -1,0 +1,252 @@
+import { icon } from './icons.js'
+import { rosePrediction } from './roseorders.js'
+import {
+  clampDial,
+  dialScale,
+  dialSize,
+  dialSlot,
+  dragDistance,
+  drawRuler,
+  fillRose,
+  roseMarkup,
+  roseShortcuts,
+} from './rosedial.js'
+
+const put = (node, text) => {
+  if (node.textContent !== text) node.textContent = text
+}
+const symbolOf = (entry) => entry.local?.kind || entry.remote?.symbol || 'location'
+const kmText = (n) => (n === 0 ? '引航' : String(n) + ' km')
+
+export function roseView(s, root, opener, cue) {
+  root.innerHTML = roseMarkup()
+  const $ = (q) => root.querySelector(q)
+  const ruler = $('.cr-ruler'),
+    name = $('#cr-name'),
+    distance = $('.cr-info header span')
+  const main = $('.cr-main'),
+    center = $('.cr-center'),
+    live = $('.cr-a11y')
+  const slider = $('input'),
+    controls = $('.cr-set')
+  const detail = $('.cr-detail'),
+    hint = $('.cr-hint')
+  const keys = [...main.querySelectorAll('[data-slot]')]
+  const bars = [...main.querySelectorAll('[data-arc]')]
+  let dial,
+    data,
+    slot = -1,
+    km,
+    pinned,
+    edge,
+    textKey = '',
+    tap,
+    input,
+    wheel = 0
+  const order = () => data?.choices[slot]
+  function show(entry, point, stay, touch) {
+    data = entry
+    dial = dialSize(innerWidth, innerHeight, point.x, point.y)
+    pinned = stay
+    edge = !pinned && Math.hypot(point.x - dial.x, point.y - dial.y) > dial.radius * 0.28
+    tap = touch
+    slot = -1
+    km = input = undefined
+    wheel = 0
+    root.style.setProperty('--cr-x', dial.x + 'px')
+    root.style.setProperty('--cr-y', dial.y + 'px')
+    root.style.setProperty('--cr-r', dial.radius + 'px')
+    const middle = clampDial(
+      dial.x,
+      Math.min(145, innerWidth / 2),
+      Math.max(innerWidth - 145, innerWidth / 2),
+    )
+    root.style.setProperty('--cr-readout', middle + 'px')
+    root.classList.toggle('up', dial.up)
+    root.classList.toggle('short', dial.radius < 121)
+    root.classList.toggle('tiny', dial.radius < 97)
+    root.dataset.mode = edge ? 'edge' : stay ? 'click' : 'hold'
+    root.dataset.target = entry.local?.id || 'way-' + entry.remote.i
+    opener.setAttribute('aria-expanded', 'true')
+    root.hidden = false
+    refresh(entry)
+    if (stay) root.focus({ preventScroll: true })
+  }
+  function hide() {
+    root.hidden = true
+    opener.setAttribute('aria-expanded', 'false')
+    data = dial = null
+    textKey = ''
+    live.textContent = ''
+    slot = -1
+    wheel = 0
+    delete root.dataset.target
+    delete root.dataset.active
+    delete root.dataset.km
+  }
+  function pin() {
+    pinned = true
+    edge = false
+    root.dataset.mode = 'click'
+    root.focus({ preventScroll: true })
+    paint()
+  }
+  function refresh(entry) {
+    const prev = order()
+    data = entry
+    const next = order()
+    // Do not turn an unavailable gesture into a live order mid-drag,
+    // e.g. when a ship crosses the minimum warp distance.
+    if (prev && (prev.op !== next.op || (!pinned && !!prev.reason !== !!next.reason))) return false
+    const sig = data.choices
+      .map((a) => [a.op, a.label, a.detail, a.reason, a.range?.initial].join('/'))
+      .join('|')
+    if (sig !== textKey) {
+      textKey = sig
+      fillRose(root, data.choices)
+    }
+    put(name, data.name)
+    put(distance, data.distance)
+    paint()
+    return true
+  }
+  function paint() {
+    const a = order()
+    const range = !a?.reason && a?.range
+    if (range && km == null) km = range.initial
+    const value = range ? kmText(km) : ''
+    const title = a ? value || a.label : data.place
+    const advice = a
+      ? rosePrediction(s, data, a, km)
+      : edge
+        ? '松开后点选指令'
+        : pinned
+          ? '点选指令 · 点击圆心收起'
+          : '拖向指令，松开执行'
+    const how = edge
+      ? '点击空白处取消'
+      : !a
+        ? pinned
+          ? tap
+            ? '带金色刻度的指令可调整距离'
+            : '← → 选择　↑ ↓ 调距　回车执行'
+          : tap
+            ? '轻触可点选 · 向外拖动调距'
+            : '向外拖动调距 · 回到中心取消'
+        : a.reason
+          ? '当前无法执行'
+          : range
+            ? tap
+              ? '滑动选距 · 松手执行'
+              : '向外拖动或滚轮调距 · 松手执行'
+            : pinned
+              ? tap
+                ? '点选执行 · 点击空白处取消'
+                : '回车执行 · Esc 取消'
+              : '松开执行 · 回到中心取消'
+    const shape = a?.glyph || symbolOf(data)
+    if (center.dataset.icon !== shape) {
+      center.firstChild.innerHTML = icon(shape, 22)
+      center.dataset.icon = shape
+    }
+    put(center.children[1], title)
+    put(
+      center.lastChild,
+      range ? a.label : a?.reason ? '不可用' : a ? (pinned ? '已选' : '松开执行') : '航行',
+    )
+    put(detail, advice)
+    if (pinned) put(live, [a?.label || data.name, value, advice].filter(Boolean).join(' '))
+    const op = a?.op || ''
+    if (root.dataset.active !== op) root.dataset.active = op
+    root.classList.toggle('unavailable', !!a?.reason)
+    root.classList.toggle('aiming', !!a)
+    for (let i = 0; i < 8; i++) {
+      const chosen = slot === i
+      bars[i].classList.toggle('hot', chosen)
+      keys[i].classList.toggle('hot', chosen)
+      const tab = pinned && (chosen || (slot < 0 && i === 0)) ? 0 : -1
+      if (keys[i].tabIndex !== tab) keys[i].tabIndex = tab
+    }
+    if (range && root.dataset.km !== String(km)) root.dataset.km = String(km)
+    else if (!range && root.dataset.km != null) delete root.dataset.km
+    const adjust = pinned && !!range
+    controls.hidden = !adjust
+    hint.hidden = !!adjust
+    if (adjust) {
+      if (slider.min !== String(range.min)) slider.min = String(range.min)
+      if (slider.max !== String(range.max)) slider.max = String(range.max)
+      if (slider.value !== String(km)) slider.value = String(km)
+      if (slider.getAttribute('aria-valuetext') !== value) slider.setAttribute('aria-valuetext', value)
+      put($('.cr-confirm'), a.label)
+      $('[data-delta="-1"]').disabled = km <= range.min
+      $('[data-delta="1"]').disabled = km >= range.max
+    } else put(hint, how)
+    drawRuler(ruler, dial, slot, range, km, !!range && !pinned && !edge)
+  }
+  function aim(next, focus = false) {
+    if (slot !== next) {
+      slot = next
+      km = input = undefined
+      wheel = 0
+      if (slot >= 0) cue('select')
+    }
+    if (slot >= 0 && focus) keys[slot].focus({ preventScroll: true })
+    paint()
+  }
+  function change(next) {
+    const a = order()
+    if (!a?.range || a.reason || !Number.isFinite(next)) return
+    km = clampDial(Math.round(next), a.range.min, a.range.max)
+    paint()
+  }
+  function move(point) {
+    if (edge) return
+    const x = point.x - dial.x,
+      y = point.y - dial.y
+    const k = dialSlot(x, y, dial.radius, slot)
+    if (k !== slot) aim(k)
+    const a = order()
+    if (!a?.range || a.reason || pinned) return
+    const radius = Math.hypot(x, y)
+    if (input != null && Math.abs(input - radius) < 5) return
+    input = null
+    const scale = dialScale(dial, k, innerWidth, innerHeight)
+    const value = dragDistance(a.range, scale, radius)
+    if (km !== value) change(value)
+  }
+  function scroll(ev) {
+    if (!order()?.range || !ev.deltaY) return
+    input = Math.hypot(ev.clientX - dial.x, ev.clientY - dial.y)
+    wheel += ev.deltaY * (ev.deltaMode ? 34 : 1)
+    if (Math.abs(wheel) >= 12) {
+      change(km - Math.sign(wheel))
+      wheel = 0
+    }
+  }
+  return {
+    show,
+    hide,
+    refresh,
+    move,
+    aim,
+    change,
+    scroll,
+    pin,
+    shortcut: (code) => (code.startsWith('Key') ? roseShortcuts(data.choices)[code.slice(3)] : undefined),
+    slot: () => slot,
+    dial: () => dial,
+    km: () => km,
+    order,
+    pinned: () => pinned,
+    edge: () => edge,
+    slider,
+    inSlot: (x, y) =>
+      Math.hypot(x - dial.x, y - dial.y) <= dial.radius ? dialSlot(x - dial.x, y - dial.y, dial.radius) : -1,
+    preview() {
+      const a = order()
+      if (!data?.local || !a || a.reason || edge || !['orbit', 'hold', 'slip', 'approach'].includes(a.op))
+        return
+      return { ...dial, id: data.local.id, op: a.op, km: km ?? (a.op === 'slip' ? 2 : 1) }
+    },
+  }
+}

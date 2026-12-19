@@ -1,0 +1,45 @@
+import {shelterAt} from './reach.js'
+import { compactSites } from './stationgauge.js'
+import { regions } from './galaxy.js'
+// Architecture is independent of the services and of the server-side
+// anchor. One design code addresses the in-world model and its radar plate.
+export const silhouettes = [
+  ['环城', '沿圆环布置的居住区，中央是航务塔。'],
+  ['生命舱', '舱段分开供气，医疗设施由两组空桥相连。'],
+  ['熔炉群', '吊架围绕熔炉和矿石转运塔。'],
+  ['双温室', '两组生态温室共用轴端的动力站。'],
+  ['晶格阵列', '围绕主轴安装的晶格桁架。'],
+  ['飞翼转运港', '多条航线在此交汇。两座进港栈桥分列中央塔两侧。'],
+  ['天球讲堂', '星仪的经圈围绕中央观测厅。'],
+  ['向阳电场', '太阳能电池翼分布在主干两端，栖居舱留在遮阳罩下。'],
+  ['霜柱冰库', '多层保温罐分组供冷，背光一侧装有散热片。'],
+  ['长坞', '贯通式船台分段装配，起重轨沿两侧主梁移动。'],
+  ['岩脊哨港', '低安航线上的补给港。围绕塔楼群修筑了厚重的装甲层。'],
+  ['风帆驿', '航路末端的停靠站。三张集能帆分摊主机的电力需求。'],
+  ['引潮观测台', '靠近致密天体，使用三处分离的长基线接收阵列。'],
+  ['经纬学宫', '双层星仪环环绕进港塔。外环的长刻度标出测天方位。'],
+  ['巡星分院', '开口式测角环的两端设有光学接收台。'],
+  ['月面炉场', '四组隔热叶片围住矿石升降机，橙色灯带标出高温区。'],
+  ['远洋修造坞', '进港塔两侧伸出成对的桁架船台，起重臂沿轨道分段排列。'],
+  ['分区冷库', '三组扇形散热翼给储罐遮阳，蓝色导光条沿叶面排布。'],
+]
+const offices = [0, 0, 2, 9, 8, 7, 6]
+export function portDesign(star, way, regional) {
+  const o=shelterAt(star.id,way)
+  if(o)return o.hull
+  if (way) {
+    const office = star.ways[way][5]
+    const mask = compactSites[star.id] || 0
+    if (office === 6 && (mask & 3)) return mask & 1 ? 13 : 14
+    if (office === 2 && (mask & 4)) return 15
+    if (office === 3 && (mask & 8)) return 16
+    if (office === 4 && (mask & 16)) return 17
+    return offices[office] ?? regional
+  }
+  if (star.id === regions[star.region].capital) return regional
+  if (star.star === 5 || star.star === 6) return 12
+  if (star.links.length === 1) return 11
+  if (star.links.length >= 4) return 5
+  if (star.security < 0.5) return 10
+  return regional
+}

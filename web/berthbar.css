@@ -1,0 +1,145 @@
+/* The local station pilot occupies the existing status channel. The
+   same controls follow the banner into a narrow overview drawer. */
+#banner:has(.berth-bar):not(:empty) {
+  container-type: inline-size;
+  width: 404px;
+  padding: 0;
+  border-radius: 2px;
+  line-height: 1.2;
+  box-shadow: 0 5px 20px #0005;
+  background: linear-gradient(180deg, #102738f5, #081321f5);
+}
+.berth-bar {
+  --berth: #8cedec;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  color: #daeaf7;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 430;
+  font-variant-numeric: tabular-nums;
+}
+.berth-bar[data-phase='brake'],
+.berth-bar[data-phase='clear'] {
+  --berth: #ffcd84;
+}
+.berth-bar[data-phase='via'] {
+  --berth: #b4c9ff;
+}
+.berth-bar > span,
+.berth-bar > div,
+#banner .berth-bar > button {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  gap: 5px;
+  height: 34px;
+  min-width: 0;
+}
+#banner .berth-bar > button {
+  border-left: 1px solid var(--edge);
+  margin: 0;
+  color: #bcd9ea;
+  font-size: inherit;
+}
+#banner .berth-bar > button:hover,
+#banner .berth-bar > button[aria-pressed='true'] {
+  color: white;
+  background: #49839a55;
+}
+#banner .berth-bar > button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--aqua);
+}
+#banner .berth-bar > [data-act='stop']:hover {
+  color: #ffd99a;
+  background: #f4952521;
+}
+.berth-bar > .apron-call {
+  color: var(--berth);
+  border-left: 2px solid currentColor;
+  background: linear-gradient(90deg, #77cee313, transparent);
+}
+.apron-call b {
+  font-weight: 570;
+  letter-spacing: 0.045em;
+}
+.berth-bar > .apron-rate {
+  color: #abc4d4;
+}
+.berth-bar[data-away] > .apron-rate {
+  color: #ffcd84;
+}
+.berth-bar > .apron-clock {
+  color: var(--berth);
+}
+.berth-bar > .apron-clock:empty {
+  display: none;
+}
+@media (max-width: 899px) {
+  #overview > #banner:has(.berth-bar):not(:empty) {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+  body > #banner:has(.berth-bar):not(:empty) {
+    max-width: 96vw;
+  }
+  .berth-bar > span,
+  .berth-bar > div,
+  #banner .berth-bar > button {
+    height: 30px;
+  }
+}
+@container (max-width:365px) {
+  .berth-bar > span,
+  .berth-bar > div,
+  #banner .berth-bar > button {
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .berth-bar .apron-call .icon,
+  .berth-bar > button > span {
+    display: none;
+  }
+}
+@container (max-width:308px) {
+  .berth-bar[data-timed] > .apron-rate {
+    display: none;
+  }
+  .berth-bar {
+    font-size: 11px;
+  }
+}
+@container (max-width:233px) {
+  .berth-bar > .apron-rate {
+    display: none;
+  }
+  .berth-bar > span,
+  .berth-bar > div,
+  #banner .berth-bar > button {
+    padding: 0 2px;
+  }
+}
+
+/* In a narrow landscape view the location strip and folded overview
+   occupy the first row. Leave both controls clickable during flight. */
+@media (min-width: 650px) and (max-width: 899px) {
+  body:not(.tracking) > #banner:has(.berth-bar):not(:empty) {
+    top: calc(var(--top) + 54px);
+    max-width: calc(100% - 370px);
+  }
+  body:not(.tracking) > #banner:has(.berth-bar) ~ #toasts {
+    top: calc(var(--top) + 94px);
+  }
+}
+@media (min-width: 900px) and (max-width: 1659px) {
+  body:not(.tracking) > #banner:has(.berth-bar):not(:empty) {
+    top: calc(var(--top) + 76px);
+  }
+  body:not(.tracking) > #banner:has(.berth-bar) ~ #toasts {
+    top: calc(var(--top) + 121px);
+  }
+}

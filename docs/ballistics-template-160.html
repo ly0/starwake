@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星潮 · 旗舰火力试算</title>
+<style>
+:root{--bg:#060e17;--line:#253849;--ice:#9ce7f4;--muted:#91a9bd;--text:#e5f2fa;--au:#f5c076;--slab:#0b1622;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+*{box-sizing:border-box}
+body{color:var(--text);background:radial-gradient(ellipse at 25% 0,#13293a 0,transparent 54%),var(--bg);font:13px/1.55 system-ui,"PingFang SC",sans-serif;margin:0;min-height:100vh}
+main{max-width:1530px;margin:auto;padding:0 clamp(12px,2.8vw,52px) 36px}
+h1,h2,h3,b,strong,p,ul{margin:0}
+h1{font-weight:580;letter-spacing:.07em;font-size:20px}
+h2{font-size:clamp(17px,1.6vw,23px);font-weight:550;letter-spacing:.02em}
+h3{font-size:14px;letter-spacing:.05em;font-weight:520}
+a{color:var(--ice);text-decoration:none}
+a:hover{text-decoration:underline}
+small,label,p{color:var(--muted);font-size:12px}
+button,input,select{color:inherit;font:inherit}
+button,select{cursor:pointer}
+button{background:#112335;border:1px solid #365166;border-radius:3px;padding:5px 11px}
+button:hover{background-color:#1a3648;color:#bdedff}
+:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+input,select{background:#060f1ac9;border:1px solid #314455;border-radius:3px;padding:6px 8px;width:100%;min-width:0;height:35px;text-overflow:ellipsis}
+label select,label input{color:var(--text);margin-top:5px;font-size:13px}
+label{display:block;min-width:0}
+input[type=range]{height:17px;padding:0;margin:9px 0 0;accent-color:#90dce8;cursor:ew-resize}
+.top,.logo,nav,.row,.left,.value{display:flex;align-items:center}
+.top,.row,.value{justify-content:space-between;gap:9px}
+.top{border-bottom:1px solid #284252;min-height:82px;margin-bottom:19px;flex-wrap:wrap;padding:12px 0}
+.logo{gap:14px}.logo img{width:37px}.logo small{display:block;letter-spacing:.18em;font:10px/1.8 var(--mono);color:var(--ice)}
+nav{flex-wrap:wrap;gap:18px;font-size:12px}
+nav a:last-child{border:1px solid #3b6e7c;padding:6px 12px;background:#103342;color:#c1f7fa;border-radius:2px}
+.shell{display:grid;grid-template-columns:minmax(248px,22%) minmax(0,1fr);gap:14px;align-items:start}
+aside,.box{background:var(--slab);border:1px solid var(--line);border-radius:4px;min-width:0;overflow:hidden}
+aside{position:sticky;top:10px}
+.head{padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(115deg,#172c3e99,#0e1c2c69)}
+.head span,.id,.units{font:12px/1.5 var(--mono);font-variant-numeric:tabular-nums;color:var(--ice)}
+.filters{padding:11px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+#weapons{max-height:clamp(420px,calc(100vh - 324px),960px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#334c60 #0d1826}
+.pick{display:flex;align-items:center;width:100%;border:none;border-bottom:1px solid #1e3143;border-radius:0;padding:8px 10px;gap:11px;background:transparent;text-align:left}
+.pick img,.tiny{width:48px;height:48px;flex:none;border:1px solid #2e4154;border-radius:3px;object-fit:contain;background:radial-gradient(#1d3349,#0a1221)}
+.pick span{min-width:0;overflow-wrap:anywhere}
+.pick small{display:block;font-size:11px;margin-top:3px}
+.pick[aria-pressed=true]{background:linear-gradient(100deg,#1e4358,#132638);box-shadow:inset 3px 0 0 var(--ice);color:#c2f8ff}
+#empty{padding:24px 14px}
+.content{display:grid;gap:14px;min-width:0}
+.banner{display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+.portrait{display:grid;place-items:center;min-height:214px;position:relative;isolation:isolate;background:radial-gradient(ellipse at 44% 36%,#223e5355,#0d1d2b99 65%,#060e17),linear-gradient(#51829b16 1px,transparent 1px),linear-gradient(90deg,#51829b16 1px,transparent 1px);background-size:auto,30px 30px,30px 30px}
+.portrait::before,.portrait::after{content:"";position:absolute;width:69%;aspect-ratio:1;border:1px solid #85c0df29;border-radius:100%;z-index:-1}
+.portrait::after{width:53%;border-style:dashed}
+.portrait img{display:block;position:absolute;max-width:94%;max-height:88%;object-fit:contain;filter:drop-shadow(0 12px 22px #0008)}
+.portrait .id{position:absolute;bottom:10px;left:13px;font-size:10px;letter-spacing:.16em;color:#a8c0cf}
+.hardware{min-width:0;padding:20px;display:grid;gap:14px}
+.type{font-size:11px;color:var(--au);margin-bottom:3px;letter-spacing:.09em}
+.mix{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.load{display:grid;align-items:center;grid-template-columns:48px 1fr;gap:11px;min-width:0}
+.load strong{font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.load small{display:block;margin-top:2px;font-size:11px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:#0a1320}
+.stats>div{padding:15px 18px;border-right:1px solid var(--line)}
+.stats>div:last-child{border:0}
+.stats b{display:block;font:600 clamp(16px,1.64vw,23px)/1.5 var(--mono);letter-spacing:-.045em;overflow-wrap:anywhere}
+.stats b em{font:11px var(--mono);color:var(--muted);letter-spacing:0}
+.stats>div:first-child b{color:var(--ice)}
+.stats>div:nth-child(2) b{color:var(--au)}
+.plot{display:grid;grid-template-columns:minmax(0,1fr) minmax(256px,31%);background:linear-gradient(125deg,#0c1a29 50%,#08121c)}
+.chart,.sliders,.details{min-width:0;padding:17px 19px}
+.sliders{display:grid;gap:12px;border-left:1px solid var(--line);background:#0e1e2d}
+.sliders .row>span{font-size:13px;color:var(--text)}
+.sliders button{font-size:11px;padding:3px 9px}
+.plotter{margin-top:12px}
+#scope{position:relative;isolation:isolate;margin:23px 12px 28px 35px;height:178px;background:linear-gradient(to bottom,#20344577 1px,transparent 1px),linear-gradient(to right,#20344577 1px,transparent 1px);background-size:20% 25%;border-right:1px solid #203445;border-bottom:1px solid #203445;cursor:crosshair;touch-action:pan-y}
+#scope svg{display:block;width:100%;height:100%}
+#scope .axis{position:absolute;font:10px/1 var(--mono);white-space:nowrap;color:#8ea7bb;pointer-events:none}
+.y{right:calc(100% + 5px);transform:translateY(-50%)}.x{top:calc(100% + 8px);transform:translateX(-50%)}
+#flag{position:absolute;height:100%;top:0;background:#f0b96c;width:1px;pointer-events:none}
+#flag i{width:10px;height:10px;position:absolute;transform:translate(-45%,-50%);border:2px solid #ffdfac;background:#db9849;border-radius:100%;box-shadow:0 0 16px #ffbe72}
+#cap{border-left:1px dashed #9dbdd2a6;height:100%;position:absolute;top:0;pointer-events:none}
+.badge{color:var(--ice);font:12px var(--mono)}
+.readout{font:12px/1.5 var(--mono);color:#f8ca87;text-align:right}
+#finding{min-height:37px;color:#bfced8;margin-top:12px;line-height:1.7}
+#charge{margin-top:9px}
+.tagline{display:flex;flex-wrap:wrap;gap:8px 17px;padding:5px 0 0;color:#9fb4c4;font-size:11px}
+.tagline span::before{content:"";display:inline-block;width:16px;margin-right:5px;vertical-align:middle;border-bottom:2px solid var(--ice)}
+.tagline span:nth-child(2)::before{border-color:var(--au)}
+.tagline span:last-child::before{border-bottom:1px dashed #8aa2b5}
+.bins{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rows{margin-top:10px}.value{border-top:1px solid #1b3142;font-size:12px;padding:7px 0}
+.value:first-child{border:none}.value span{color:#9fb6c9}
+.value b{font-weight:480;font-variant-numeric:tabular-nums;text-align:right}
+.damage{display:flex;margin:11px 0 5px;gap:2px;height:5px;border-radius:3px;overflow:hidden}
+.channels{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px}
+.channels b{display:block;font:13px var(--mono)}
+#need,#power,#funds{margin:10px 0 1px;line-height:1.8}
+#need{color:#c2d4df}
+#stocking{max-width:85px}
+footer{padding:18px 3px;font-size:12px;color:var(--muted);line-height:1.9}
+footer a{display:inline-block}
+@media(max-width:1110px){.hardware,.sliders,.details,.chart{padding:13px}.banner{grid-template-columns:minmax(0,27%) minmax(0,1fr)}.load{grid-template-columns:37px 1fr;gap:7px}.tiny{width:37px;height:37px}.stats>div{padding:12px}.tagline{gap:8px}.plot{grid-template-columns:minmax(0,1fr) 224px}}
+@media(max-width:920px){.shell{grid-template-columns:minmax(0,1fr)}aside{position:relative;top:0}#weapons{display:flex;overflow:auto;max-height:96px;min-height:68px;scroll-snap-type:x proximity}.pick{flex:0 0 224px;scroll-snap-align:start;border-right:1px solid var(--line)}.filters{grid-template-columns:1fr 1fr 1fr}.top{min-height:0}.portrait::before{max-width:180px}.portrait::after{max-width:152px}.banner{grid-template-columns:minmax(0,32%) minmax(0,1fr)}}
+@media(max-width:675px){.top{margin-bottom:11px}.top nav{gap:12px}.shell,.content,.bins{gap:10px}.head{padding:9px 12px}.plot,.bins{grid-template-columns:100%}.sliders{border-left:none;border-top:1px solid var(--line);grid-template-columns:1fr 1fr}.sliders .row{grid-column:1/-1}.sliders label .row{gap:5px}.sliders label:first-of-type{grid-column:1/-1}.banner{grid-template-columns:minmax(0,1fr)}.portrait{min-height:172px}.hardware{padding-top:6px}.stats{grid-template-columns:1fr 1fr}.stats>div{padding:9px 12px;border-bottom:1px solid var(--line)}#scope{height:161px}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.tiny{width:32px;height:32px}.load{grid-template-columns:32px 1fr}.hardware h2{font-size:18px}}
+@media(max-width:425px){.sliders,.mix{grid-template-columns:minmax(0,1fr)}.mix.visual{grid-template-columns:1fr 1fr}.load{grid-template-columns:1fr}.tiny{display:none}.row{flex-wrap:wrap;gap:4px}h1{font-size:17px}.stats b{font-size:16px}.chart,.details{padding:11px}#scope{margin-right:15px}.channels b{font-size:11px}.tagline{font-size:10px}.tagline span::before{width:9px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="logo"><img src="../web/logo.svg" alt=""><div><h1>星潮 · 旗舰火力试算</h1><small>STARWAKE / BALLISTICS &nbsp; 160</small></div></div>
+<nav><a href="systems-159.html">舰载系统</a><a href="ports-158.html">停靠指南</a><a href="ballistics-160.csv">装备清单</a><a href="http://127.0.0.1:8791/?pilots=1">驾驶员入口 ↗</a></nav></header>
+<div class="shell">
+<aside>
+  <div class="head row"><h3>武器库</h3><span id="count"></span></div>
+  <div class="filters">
+    <input id="search" type="search" placeholder="搜索名称、编号或弹药" aria-label="搜索武器及兼容弹药">
+    <select id="type" aria-label="武器类型"></select>
+    <select id="shipfilter" aria-label="按舰船筛选"></select>
+  </div>
+  <div id="weapons"></div>
+</aside>
+<div class="content">
+<section class="box">
+ <div class="banner">
+  <div class="portrait"><img id="unit" alt=""><span class="id" id="code"></span></div>
+  <div class="hardware">
+   <div><div class="type" id="line"></div><h2 id="name"></h2></div>
+   <div class="mix">
+    <label>搭载舰船<select id="ship"></select></label>
+    <label>装填弹药<select id="round"></select></label>
+   </div>
+   <div class="mix visual">
+    <div class="load"><img id="vessel" class="tiny" alt=""><div><strong id="klass"></strong><small id="size"></small></div></div>
+    <div class="load"><img id="munition" class="tiny" alt=""><div><strong id="chargeText"></strong><small id="typeText"></small></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="stats" aria-live="polite">
+  <div><small>理论输出</small><b id="dps"></b></div>
+  <div><small>预计有效输出</small><b id="expected"></b></div>
+  <div><small id="chanceName">预计命中率</small><b id="chance"></b></div>
+  <div><small id="reachName">最佳射程</small><b id="range"></b></div>
+ </div>
+</section>
+<section class="box plot">
+ <div class="chart">
+  <div class="row"><h3 id="axisTitle">命中率与交战距离</h3><span class="badge" id="motion"></span></div>
+  <div class="plotter">
+   <div id="scope" role="img" aria-label="射程曲线">
+    <svg viewBox="0 0 500 160" preserveAspectRatio="none" aria-hidden="true">
+     <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#51b9ca" stop-opacity=".35"/><stop offset="1" stop-color="#3c9fb2" stop-opacity=".02"/></linearGradient></defs>
+     <path id="area" fill="url(#fade)"/><path id="curve" fill="none" stroke="#8adce4" stroke-width="2.3" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <span id="cap"></span><span id="flag"><i></i></span><div id="ticks"></div>
+   </div>
+   <div class="tagline"><span id="series">预计命中率</span><span>当前距离</span><span id="nominal">最佳射程</span></div>
+  </div>
+  <p id="finding"></p>
+ </div>
+ <div class="sliders">
+  <div class="row"><span>目标运动</span><button id="reset">重置</button></div>
+  <label>目标舰船<select id="target"></select></label>
+  <label><span class="row">表面间距<output class="readout" for="distance"></output></span><input id="distance" type="range" min="0" max="350" step=".1" value="24"></label>
+  <label><span class="row">横向速度<output class="readout" for="cross"></output></span><input id="cross" type="range" min="0" max="3200" step="5" value="90"></label>
+  <label><span class="row">径向速度<output class="readout" for="radial"></output></span><input id="radial" type="range" min="-2600" max="2600" step="10" value="0"></label>
+  <label><span class="row">信号半径<output class="readout" for="signal"></output></span><input id="signal" type="range" min="1" max="40000" step="1" value="11100"></label>
+ </div>
+</section>
+<div class="bins">
+ <section class="box details">
+  <div class="row"><h3>点火参数</h3><small>单座 · 满技能 · 首轮</small></div>
+  <div id="charge"></div><div id="performance" class="rows"></div><p id="power"></p>
+ </section>
+ <section class="box details">
+  <div class="row"><h3>装配与补给</h3><label>弹仓数　<input id="stocking" type="number" min="1" max="100" value="1" aria-label="备货弹仓数"></label></div>
+  <div id="bill" class="rows"></div><p id="funds"></p><p id="need"></p>
+ </section>
+</div>
+</div>
+</div>
+<footer>按实装数据试算，单座连续工作，所有相关技能 V 级。发射舰静止，目标保持当前速度，未扣除抗性、装填间隔和外部干扰，未开启会战。正径向速度表示远离。命中结果以服务器每 0.2 秒的结算为准。速度滑块可以超出舰船能力，方便对比不同场景。<br>
+装备数值参考 <a href="https://developers.eveonline.com/docs/services/static-data/">CCP 静态数据</a>，构建 3857798。另见 <a href="https://wiki.eveuniversity.org/Turret_mechanics">炮塔命中</a> 与 <a href="https://wiki.eveuniversity.org/Missile_mechanics">导弹伤害</a>。型号、外观、战区和市场价格采用星潮设定。</footer>
+</main>
+<script>
+const db=/* tables */
+
+
+const $=id=>document.getElementById(id)
+const num=(v,d=2)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:d})
+const pc=x=>num(x*100,2)+'%'
+const text=(id,s)=>$(id).textContent=s
+const png=(id,url)=>{if($(id).getAttribute('src')!==url)$(id).src=url}
+const range=m=>m>=1000?num(m/1000)+' km':num(m,1)+' m'
+const chargeAmount=v=>v.slice(0,4).reduce((s,x)=>s+x,0)
+const options=(id,rows,v)=>{
+  $(id).replaceChildren(...rows.map(([k,n])=>new Option(n,k)))
+  $(id).value=v
+  if($(id).selectedIndex===-1)$(id).selectedIndex=0
+  return +$(id).value
+}
+const listPairs=(id,rows)=>{
+  $(id).replaceChildren(...rows.map(([k,n])=>{
+    const div=document.createElement('div'),l=document.createElement('span'),r=document.createElement('b')
+    div.className='value';l.textContent=k;r.textContent=n
+    div.append(l,r)
+    return div
+  }))
+}
+const names=({i,name,code})=>[i,(code?code+' · ':'')+name]
+const guns=Object.keys(db.guns).map(Number)
+const usable=db.ships.filter(h=>guns.some(k=>db.guns[k].hulls[h.i]))
+const init=new URLSearchParams(location.search)
+let id=db.guns[+init.get('id')]?+init.get('id'):7792
+let hull=+init.get('ship')||157, round=+init.get('charge')||7876, aim, settings, solution, extent, flight
+options('type',[['','全部武器类型'],...Object.entries(db.roles)],'')
+options('shipfilter',[['','全部适配舰型'],...usable.map(names)],'')
+options('target',db.ships.map(names),156)
+const hits=(a,term)=>(''+a.i+' '+a.n+' '+a.type).toLowerCase().includes(term)
+function library(reveal=false){
+  const term=$('search').value.trim().toLowerCase()
+  const kind=$('type').value, filter=$('shipfilter').value
+  const picks=guns.filter(k=>{
+    const a=db.units[k]
+    if(kind&&kind!==a.kind||filter&&!db.guns[k].hulls[filter])return false
+    return !term || hits(a,term) || db.guns[k].rounds.some(n=>hits(db.units[n],term))
+  })
+  text('count',picks.length+' / '+guns.length)
+  if(!picks.length){
+    $('weapons').innerHTML='<p id="empty">当前条件没有匹配武器。请清空搜索框或切换舰型。</p>'
+    return
+  }
+  if(!picks.includes(id)){
+    id=picks[0]
+    reveal=true
+  }
+  if(filter)hull=Number(filter)
+  const root=$('weapons')
+  root.replaceChildren(...picks.map(k=>{
+    const a=db.units[k]
+    const node=document.createElement('button')
+    node.className='pick'
+    node.dataset.id=k
+    node.setAttribute('aria-pressed',id===k)
+    const image=document.createElement('img')
+    image.alt='';image.src=a.art;image.loading='lazy'
+    const label=document.createElement('span'),caption=document.createElement('small')
+    label.textContent=a.n
+    caption.textContent=a.type+'　'+num(a.cost,0)+' CR'
+    label.append(caption)
+    node.append(image,label)
+    return node
+  }))
+  if(reveal){
+    const picked=root.querySelector('[aria-pressed=true]')
+    if(root.scrollWidth>root.clientWidth+1)root.scrollLeft=picked.offsetLeft-root.offsetLeft
+    else root.scrollTop=picked.offsetTop-root.offsetTop-root.clientHeight*.35
+  }
+  loadGun(term)
+}
+function loadGun(term=''){
+  const w=db.units[id], map=db.guns[id]
+  const matched=term && !hits(w,term) && map.rounds.filter(k=>hits(db.units[k],term))
+  if(matched?.length&&!matched.includes(round))round=matched[0]
+  hull=options('ship',Object.keys(map.hulls).map(k=>names(db.ships[k])),hull)
+  round=options('round',map.rounds.map(k=>[k,db.units[k].n]),round)
+  text('name',w.n)
+  text('code','SW  /  '+id)
+  text('line','高槽　/　'+w.type+'　/　'+map.rounds.length+' 种弹药')
+  png('unit',w.art)
+  firing()
+}
+function firing(){
+  const w=db.units[id], h=db.ships[hull], a=db.units[round]
+  const map=db.guns[id]
+  solution=db.values[map.hulls[hull][map.rounds.indexOf(round)]]
+  flight=solution[11]>0
+  png('vessel',h.art)
+  png('munition',a.art)
+  text('klass',h.role+' · '+num(h.len,0)+' m')
+  text('size',(w.seat?'发射器':'炮台')+'挂点 '+h.mounts[w.seat]+' 个')
+  text('chargeText',a.type+' · '+num(a.volume)+' m³')
+  text('typeText',a.info)
+  text('chanceName',flight?'预计伤害比例':'预计命中率')
+  text('axisTitle',flight?'伤害比例与交战距离':'命中率与交战距离')
+  text('series',flight?'伤害比例':'预计命中率')
+  text('reachName',flight?'理论射程':'最佳射程')
+  text('nominal',flight?'理论射程':'最佳射程')
+  const [,,, ,steps,draw,reload,cap,reach,fall,track,velocity,life,blast,exp,drf,limit,fuse]=solution
+  const total=chargeAmount(solution)
+  const tint=['#74baf3','#f08d6c','#b5addd','#ecc068'],types=['电磁','热能','动能','爆炸']
+  $('charge').innerHTML='<div class="damage">'+tint.map((c,i)=>solution[i]?`<span style="background:${c};flex:${solution[i]}"></span>`:'').join('')+
+    '</div><div class="channels">'+tint.map((c,i)=>`<span style="color:${c}">${types[i]}<b>${solution[i]?num(solution[i],1):'—'}</b></span>`).join('')+'</div>'
+  const rows=[['单轮基础伤害',num(total)+' HP'],['射击周期',num(steps/5)+' s'],['每轮用电',num(draw)+' GJ'],
+    ['重新装填',reload?num(reload/5)+' s':'即时']]
+  if(flight)rows.push(['飞行速度',num(velocity)+' m/s'],['最长航时',num(life,3)+' s'],['爆炸半径',range(blast)],['爆炸速度',num(exp)+' m/s'])
+  else rows.push(['失准距离',range(fall)],['跟踪速度',num(track,4)],['每秒耗电',num(draw*5/steps,3)+' GJ/s'])
+  if(limit)rows.push(['连续射击增幅上限','+'+pc(limit)])
+  listPairs('performance',rows)
+  text('power',limit?'每个连续周期增加 '+pc(w.build)+'。中断或换目标后从首轮计算。':a.wear?
+    '每次激活独立判定晶体磨损。每轮有 '+pc(a.wear[0])+' 概率磨损 '+pc(a.wear[1])+'。磨损晶体无法卸回货舱。':
+    a.kind==='laserCell'?'标准晶体可以重复使用，不会产生磨损。':'每次激活消耗一发，未命中仍然消耗弹药。')
+  text('need','直接前置技能　'+[...new Set([...w.skills,...a.skills])].join('　'))
+  billing()
+  plot()
+}
+function billing(){
+  const w=db.units[id], a=db.units[round]
+  const n=Math.max(1,Math.min(100,Math.floor(+$('stocking').value)||1))
+  const amount=solution[7]*n
+  listPairs('bill',[
+    ['CPU · 满技能',num(w.draw[0])+' tf'],['能量栅格 · 满技能',num(w.draw[1])+' MW'],
+    ['弹仓容量',num(solution[7])+' 件'],['备货总数',num(amount)+' 件'],['弹药体积',num(amount*a.volume,3)+' m³'],
+    ['武器单价',num(w.cost)+' CR'],['弹药单价',num(a.cost)+' CR'],['采购合计',num(w.cost+a.cost*amount)+' CR']])
+  text('funds','合计包含 1 座武器及 '+n+' 仓弹药，按基础价估算。实际成交、库存和装配资格请在客户端确认。')
+}
+
+
+function forecast(d) {
+  const [,,,,,,,,reach,fall,tracking,speed,life,blast,exp,drf,,fuse]=solution
+  const {r1,r2,lateral,radial,signature}=settings
+  if(!flight){
+    const angular=Math.abs(lateral)/Math.max(.001,d+r1+r2)
+    const over=Math.max(0,d-reach)
+    const t=angular*40000/Math.max(1e-9,tracking*signature)
+    const chance=!fall&&over>0?0:Math.pow(.5,t*t+(over/Math.max(1,fall))**2)
+    const regular=Math.max(0,chance-.01)
+    return {chance,mult:Math.min(.01,chance)*3+regular*(.50+.5*regular),angular}
+  }
+  // Coordinates are in metres. Start on the firing ship's surface.
+  // Track the next sample of the target before advancing the missile.
+  const ratio=signature/blast
+  const application=Math.min(1,ratio,Math.pow(ratio*exp/Math.max(1e-6,Math.hypot(lateral,radial)),drf))
+  let x=d+r2,y=0,flown=0
+  for(let tick=1;tick<=Math.ceil(Math.ceil(life*1000)/200);tick++){
+    const dt=Math.min(.2,life-flown)
+    if(dt<=0)break
+    x+=radial*.2
+    y+=lateral*.2
+    const slant=Math.hypot(x,y)
+    const travel=speed*dt
+    if(slant-r2-fuse<=travel+1e-6)return {chance:application,mult:application,time:tick/5}
+    const f=1-travel/slant
+    x*=f
+    y*=f
+    flown+=dt
+  }
+  return {chance:0,mult:0,time:0}
+}
+const metric=(id,v,unit)=>$(id).innerHTML=num(v)+' <em>'+unit+'</em>'
+const val=id=>+$(id).value
+const readout=(id,v)=>document.querySelector('output[for="'+id+'"]').textContent=v
+function plot(){
+  const current=val('distance')*1000
+  aim=db.ships[val('target')]
+  settings={r1:db.ships[hull].rim,r2:aim.rim,signature:val('signal'),lateral:val('cross'),radial:val('radial')}
+  const shot=forecast(current)
+  const dps=chargeAmount(solution)*5/solution[4]
+  const nominal=solution[8]
+  const beyond=solution[9]*2
+  extent=Math.max(10000,Math.ceil(Math.max((nominal+beyond)*1.19,current)/10000)*10000)
+  $('distance').max=Math.max(350,Math.ceil(1.25*(nominal+beyond)/100000)*100,val('distance'))
+  metric('dps',dps,'DPS')
+  metric('expected',dps*shot.mult,'DPS')
+  text('chance',pc(shot.chance))
+  text('range',range(nominal))
+  readout('distance',num(current*.001,1)+' km')
+  readout('cross',num(settings.lateral)+' m/s')
+  readout('radial',(settings.radial>0?'+':'')+num(settings.radial)+' m/s')
+  readout('signal',num(settings.signature)+' m')
+  text('motion',flight?(shot.time?'预计 '+num(shot.time,1)+' s 后命中':'预计无法追及'):num(shot.angular,6)+' rad/s')
+  const label=flight?(shot.time?
+    '预计命中，目标速度和信号半径使有效伤害约为基础伤害的 '+pc(shot.chance)+'。':
+    '按目标当前速度追击，飞行时间不足。尝试缩短距离或减小目标远离速度。'):
+    (shot.chance<.01?'当前命中率低于 1%。试试压低相对角速度，或改用跟踪更快的炮台。':
+      '按同一次随机结果判定命中与伤害。预计有效输出包含暴击和普通命中的伤害波动。')
+  text('finding',label)
+  const v=Array.from({length:201},(_,i)=>[2.5*i,160*(1-forecast(extent*i/200).chance)])
+  const path='M'+v.map(x=>numPair(...x)).join('L')
+  $('curve').setAttribute('d',path)
+  $('area').setAttribute('d',path+'V160H0Z')
+  $('flag').style.left=100*current/extent+'%'
+  $('flag').firstElementChild.style.top=100*(1-shot.chance)+'%'
+  $('cap').style.left=100*nominal/extent+'%'
+  const ticks=[]
+  for(let i=0;i<=4;i++)ticks.push(`<span class="axis y" style="top:${i*25}%">${100-i*25}%</span>`)
+  for(let i=0;i<=5;i++)ticks.push(`<span class="axis x" style="left:${i*20}%">${i===0?'km':num(extent*i/5000,0)}</span>`)
+  $('ticks').innerHTML=ticks.join('')
+  $('scope').setAttribute('aria-label',$('axisTitle').textContent+'，当前 '+range(current)+'，'+pc(shot.chance))
+}
+const numPair=(x,y)=>x.toFixed(2)+' '+y.toFixed(3)
+$('weapons').addEventListener('click',e=>{
+  const node=e.target.closest('[data-id]')
+  if(!node)return
+  id=+node.dataset.id
+  for(const child of $('weapons').querySelectorAll('button'))child.setAttribute('aria-pressed',child===node)
+  loadGun($('search').value.trim().toLowerCase())
+})
+$('search').addEventListener('input',()=>library(true))
+for(const key of ['type','shipfilter'])$(key).addEventListener('change',()=>library(true))
+$('ship').addEventListener('change',()=>{
+  hull=val('ship')
+  if($('shipfilter').value){
+    $('shipfilter').value=hull
+    library(true)
+  }else firing()
+})
+$('round').addEventListener('change',()=>{round=val('round');firing()})
+for(const id of ['distance','cross','radial','signal'])$(id).addEventListener('input',plot)
+$('stocking').addEventListener('input',billing)
+$('stocking').addEventListener('change',()=>{$('stocking').value=Math.min(100,Math.max(1,Math.floor(val('stocking'))||1));billing()})
+$('target').addEventListener('change',()=>{
+  $('signal').value=db.ships[val('target')].sig
+  plot()
+})
+$('reset').addEventListener('click',()=>{
+  $('target').value=156
+  $('signal').value=db.ships[156].sig
+  $('distance').value=24
+  $('cross').value=90
+  $('radial').value=0
+  plot()
+})
+$('scope').addEventListener('click',e=>{
+  const box=$('scope').getBoundingClientRect()
+  $('distance').value=(extent*.001*(e.clientX-box.left)/box.width).toFixed(1)
+  plot()
+})
+library(true)
+</script>
+</body>
+</html>

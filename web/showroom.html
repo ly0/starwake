@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#071019" />
+    <meta name="referrer" content="no-referrer" />
+    <title>舰港展厅 · 星潮</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="preload" as="image" href="media/dawn.webp" />
+    <link rel="stylesheet" href="loft.css" />
+    <link rel="stylesheet" href="showroom.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <div class="exhibit">
+      <header class="skybar">
+        <div class="signature"><img src="logo.svg" alt="" width="33" /><span>STARWAKE</span></div>
+        <strong>舰港展厅</strong>
+        <span class="guest">免登录预览</span>
+        <nav>
+          <button id="browse" type="button" aria-expanded="false" aria-controls="hangar" data-icon="fleet">
+            目录
+          </button>
+          <button id="share" type="button" data-icon="chain" title="复制当前舰型与港口的链接">复制链接</button>
+          <a href="/?pilots=1" title="返回当前地址的驾驶员列表">选择驾驶员 <span aria-hidden="true">↗</span></a>
+        </nav>
+      </header>
+      <aside id="hangar" aria-label="型号目录">
+        <div class="shelves">
+          <button type="button" data-library="ship" aria-pressed="true">舰船 <span></span></button>
+          <button type="button" data-library="port" aria-pressed="false">港口 <span></span></button>
+          <button id="hideList" type="button" data-icon="close" aria-label="关闭目录"></button>
+        </div>
+        <div class="filters">
+          <label
+            ><i data-icon="search"></i
+            ><input
+              id="search"
+              aria-label="按名称、型号或类别搜索"
+              type="search"
+              placeholder="名称、型号或类别"
+              autocomplete="off"
+              maxlength="52"
+          /></label>
+          <select id="family" aria-label="按类别筛选"></select>
+        </div>
+        <div id="entries" aria-label="选择三维模型" tabindex="-1"></div>
+        <div class="legend"><span id="tally"></span><span>↑ ↓　切换型号</span></div>
+      </aside>
+      <button type="button" id="shade" aria-label="收起目录"></button>
+      <main class="house" aria-label="三维展台">
+        <div id="sky" data-sky="0"></div>
+        <div id="floor">
+          <div class="rail">
+            <div class="heading" aria-live="polite">
+              <div class="eyebrow"><b id="number">—</b><span id="kind"></span></div>
+              <h1 id="name"></h1>
+            </div>
+            <div class="measure">
+              <label id="dimension">舰体全长</label>
+              <div><b id="metres"></b> m</div>
+            </div>
+          </div>
+          <div id="space">
+            <canvas
+              id="model"
+              tabindex="0"
+              aria-label="拖动旋转模型，右键或按住 Shift 拖动平移，滚轮缩放，双击复位"
+            ></canvas>
+            <div id="tourRail" role="group" aria-label="舰体巡览" hidden>
+              <button type="button" id="tour" aria-pressed="false" title="沿舰体巡览 [T]">
+                <span id="tourMark"></span><span id="tourAction">巡览</span>
+              </button>
+              <button type="button" id="tubeTest" title="切换发射、回收和常亮 [G]" hidden>试灯 · 发射</button>
+              <button type="button" id="siegeTest" aria-pressed="false" aria-keyshortcuts="G" title="演示会战散热翼 [G]" hidden>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true">
+                  <g class="optics"><circle cx="10" cy="10" r="2.6"/><path d="M7.2 4A6.6 6.6 0 0 0 4 7.2M12.8 4A6.6 6.6 0 0 1 16 7.2M4 12.8a6.6 6.6 0 0 0 3.2 3.2M16 12.8a6.6 6.6 0 0 1-3.2 3.2M10 1v4m0 10v4M1 10h4m10 0h4"/></g>
+                  <g class="furnace"><circle cx="10" cy="10" r="2.6"/><circle cx="10" cy="10" r="6.1"/><path d="M4 8 1 5l2 7 3 3m10-7 3-3-2 7-3 3M10 1v4m0 10v4"/></g>
+                  <path class="wings" d="M10 2.5 12 10l-2 7.5L8 10zM7 9 2 5l2 6 3 2m6-4 5-4-2 6-3 2"/>
+                </svg>
+                <span id="siegeAction">展开热翼</span>
+              </button>
+              <div id="tourGauge" hidden>
+                <span id="tourName"></span>
+                <input
+                  id="tourClock"
+                  type="range"
+                  min="0"
+                  max="64"
+                  step="0.05"
+                  value="0"
+                  aria-label="巡览进度"
+                />
+                <time id="tourTime"></time>
+              </div>
+            </div>
+            <img hidden id="fallback" alt="" />
+            <div id="wait" role="status">
+              <span>正在载入三维展台</span><button id="retry" type="button" hidden>重新载入</button>
+            </div>
+            <button type="button" class="step" data-step="-1" aria-label="上一型号" data-icon="left"></button>
+            <button type="button" class="step" data-step="1" aria-label="下一型号" data-icon="right"></button>
+          </div>
+          <div class="instruments">
+            <div class="tools">
+              <button id="spin" type="button" data-icon="repeat" aria-pressed="false" title="自动旋转 [空格]">
+                旋转
+              </button>
+              <button id="drive" type="button" data-icon="boost" aria-pressed="false" title="预览引擎点火 [E]">
+                点火
+              </button>
+              <button id="sun" type="button" data-icon="flare" title="切换照明 [L]">晨光</button>
+              <select id="coat" aria-label="预览舰体涂装" title="在展厅中试色，不改变机库涂装"></select>
+              <select id="view" title="选择机位 [V]，右键拖动平移" aria-label="选择机位">
+                <option value="home">机位</option>
+                <option value="side">侧视</option>
+                <option value="bow">正视</option>
+                <option value="stern">后视</option>
+                <option value="plan">俯视</option>
+                <option value="keel">仰视</option>
+                <option value="port">反侧</option>
+                <option value="angled">后斜</option>
+              </select>
+              <button
+                id="reset"
+                type="button"
+                data-icon="reset"
+                title="镜头复位 [0]"
+                aria-label="镜头复位"
+              ></button>
+              <button
+                id="full"
+                type="button"
+                data-icon="expand"
+                title="切换全景 [F]"
+                aria-label="切换全景"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <dl id="numbers"></dl>
+          </div>
+        </div>
+        <div class="bridge">
+          <button class="pocket" id="pickShip" type="button" title="选择要对照的舰型"></button>
+          <div class="axis" aria-hidden="true">×</div>
+          <button class="pocket" id="pickPort" type="button" title="选择标准设施或白鹿庭医研院"></button>
+          <div class="ruling" aria-live="polite"><b id="verdict"></b><small id="reason"></small></div>
+          <button type="button" id="compare" data-icon="ruler" title="用同一把标尺对照舰船与港口 [C]">
+            同尺对照
+          </button>
+        </div>
+      </main>
+      <output id="note" hidden></output>
+    </div>
+    <noscript>请使用支持 JavaScript 与 WebGL 2 的 Chrome 查看舰港展厅。</noscript>
+    <script type="module" src="showroom.js"></script>
+  </body>
+</html>

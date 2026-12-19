@@ -1,0 +1,730 @@
+/* The same viewport holds the stellar graph and the orbits. No modal
+   or titlebar is added as the map crosses into the selected system. */
+.route-sky {
+  container: solar / size;
+}
+.route-sky .atlas-navigation[hidden],
+.atlas-choices[hidden] {
+  display: none;
+}
+.focus-levels button {
+  padding-inline: 10px;
+}
+.atlas-depth .star-ruler,
+.atlas-depth [data-nav='measure'] {
+  display: none;
+}
+.atlas-depth .galactic-scale {
+  bottom: 64px;
+  left: 16px;
+  color: #d7e8f0;
+  z-index: 1;
+}
+.atlas-depth .chart-address {
+  top: 12px;
+  left: 17px;
+}
+.atlas-depth .sky-tools {
+  z-index: 2;
+  width: auto;
+  height: auto;
+  display: flex;
+  flex-flow: column nowrap;
+}
+.atlas-steps,
+.atlas-dock,
+.atlas-object,
+.atlas-buttons,
+.solar-name,
+.solar-tap,
+.atlas-choices header {
+  display: flex;
+  align-items: center;
+}
+.atlas-navigation button {
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.27;
+  border: none;
+  color: #bfd3e5;
+  background: transparent;
+  padding: 0;
+  letter-spacing: 0.15px;
+}
+.atlas-navigation button:focus-visible {
+  outline: 1px solid #91ddff;
+  outline-offset: -1px;
+}
+.atlas-navigation button:is(:hover, :focus-visible) {
+  background-color: #30537270;
+  color: #e5fbff;
+}
+.atlas-steps {
+  position: absolute;
+  top: 16px;
+  right: 59px;
+  gap: 2px;
+  background: linear-gradient(90deg, #060f1840, #060f18a8);
+}
+.atlas-steps button {
+  height: 27px;
+  font-size: 11.5px;
+  padding: 0 9px;
+  box-shadow: inset 0 -1px #7e9db553;
+}
+.atlas-steps .solar-on {
+  background: #214863b8;
+  box-shadow: inset 0 -2px #8ce5fb;
+  color: #d8f9ff;
+}
+.atlas-dock {
+  position: absolute;
+  inset: auto 0 0;
+  justify-content: space-between;
+  border-top: 1px solid #96cffb43;
+  background: linear-gradient(90deg, #0c1f2ef7, #091521ee 53%, #0c1b2df5);
+  box-shadow: 0 -4px 17px #05101f33;
+  min-height: 54px;
+  padding: 4px 10px 4px 4px;
+  gap: 6px;
+  z-index: 2;
+}
+.atlas-object {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 360px;
+}
+.atlas-object .solar-name {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 5px 7px;
+  text-align: left;
+  font-size: 13px;
+}
+.solar-name > span {
+  min-width: 0;
+  flex: auto;
+}
+.atlas-navigation .solar-name .icon {
+  color: #92bacb;
+  flex: none;
+}
+.atlas-navigation .solar-name .icon:first-child {
+  color: #ffdb97;
+}
+#content .solar-name :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+#content .solar-name strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffdea1;
+}
+#content .solar-name small {
+  color: #b6cddd;
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+.atlas-navigation .solar-tap {
+  flex: none;
+  width: 25px;
+  height: 34px;
+  justify-content: center;
+  color: #a8c6d7;
+}
+.atlas-buttons {
+  gap: 4px;
+  flex: none;
+}
+.atlas-buttons button {
+  height: 30px;
+  font-size: 12px;
+  padding: 0 10px;
+  background: #162939ad;
+  border: 1px solid #9ac0d538;
+}
+.atlas-buttons .solar-plan {
+  color: #c6f3ff;
+  background: #1145679e;
+  border-color: #7fd4ee64;
+}
+.atlas-choices {
+  position: absolute;
+  width: min(325px, calc(100% - 44px));
+  left: 8px;
+  bottom: 56px;
+  max-height: calc(100% - 68px);
+  background: #071626fa;
+  border: 1px solid #7ba9c48a;
+  box-shadow: 0 8px 26px #02080e9c;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+}
+.atlas-choices header {
+  padding-inline: 10px 4px;
+  justify-content: space-between;
+  background: #163045ad;
+  min-height: 32px;
+  font-size: 12px;
+}
+.atlas-choices > section {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: relative;
+}
+#content .atlas-choices h4 {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #a4c5da;
+  background: #122335;
+  padding: 6px 10px;
+  margin: 0;
+  border-bottom: 1px solid #80a7bf38;
+}
+.atlas-choices section button {
+  width: 100%;
+  padding: 6px 10px;
+  min-height: 33px;
+  text-align: left;
+  border-bottom: 1px solid #85b0cf17;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.atlas-choices section span {
+  flex: 1;
+}
+.atlas-choices section b {
+  font-weight: 500;
+  color: #9ecbe3;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-choices [aria-pressed='true'] {
+  color: #ffda91;
+  background: #31465280;
+}
+@container workstation (max-width:860px) {
+  .focus-levels button {
+    min-width: 0;
+    padding-inline: 7px;
+  }
+}
+@container workstation (max-width:480px) {
+  .focus-levels {
+    gap: 1px;
+    flex: 1;
+  }
+  .focus-levels button {
+    font-size: 11px;
+    flex: 1;
+    min-width: 0;
+    padding-inline: 3px;
+  }
+  #content .route-controls select {
+    width: 75px;
+    font-size: 10.5px;
+  }
+  .route-controls .grow {
+    display: none;
+  }
+}
+@container workstation (max-width:345px) {
+  .focus-levels button {
+    padding-inline: 1px;
+    letter-spacing: 0;
+  }
+  #content .route-controls select {
+    width: 63px;
+  }
+  .route-controls label {
+    letter-spacing: 0;
+    gap: 1px;
+  }
+}
+@container solar (max-width:650px) {
+  .atlas-steps {
+    top: 12px;
+    right: 46px;
+    gap: 1px;
+  }
+  .atlas-steps button {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .atlas-buttons button {
+    padding-inline: 7px;
+    font-size: 11.5px;
+  }
+  .atlas-object .solar-name {
+    gap: 5px;
+    padding-inline: 3px;
+  }
+  .atlas-object .solar-tap {
+    width: 21px;
+  }
+  #content .atlas-depth .chart-address h3 {
+    font-size: 17px;
+  }
+  #content .atlas-depth .chart-address small {
+    font-size: 10px;
+    letter-spacing: 0.2px;
+  }
+}
+@container solar (max-width:504px) {
+  .atlas-depth .chart-address {
+    top: 9px;
+    left: 10px;
+  }
+  #content .atlas-depth .chart-address small {
+    display: none;
+  }
+  #content .atlas-depth .chart-address h3 {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .atlas-steps {
+    top: 7px;
+    right: 42px;
+  }
+  .atlas-steps button {
+    font-size: 10px;
+    height: 23px;
+    padding-inline: 4px;
+  }
+  .atlas-dock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 6px 5px;
+    min-height: 72px;
+  }
+  .atlas-object {
+    max-width: none;
+  }
+  .atlas-object .solar-tap {
+    width: 27px;
+  }
+  .atlas-buttons button {
+    height: 25px;
+    flex: 1;
+  }
+  .atlas-buttons button:last-child {
+    flex: 1.2;
+  }
+  #content .solar-name small {
+    font-size: 11px;
+    margin-top: 1px;
+  }
+  #content .solar-name strong {
+    font-size: 12px;
+  }
+  .atlas-depth .galactic-scale {
+    bottom: 79px;
+    left: 10px;
+    font-size: 10px;
+    gap: 5px;
+  }
+  .atlas-choices {
+    bottom: 75px;
+    max-height: calc(100% - 85px);
+  }
+  .atlas-depth .sky-tools {
+    top: 6px;
+    right: 7px;
+    gap: 2px;
+  }
+  .atlas-depth .sky-tools button {
+    height: 26px;
+    width: 27px;
+  }
+}
+@container solar (max-width:372px) {
+  .atlas-steps button {
+    padding-inline: 3px;
+  }
+  .atlas-steps button:first-child {
+    display: none;
+  }
+  #content .atlas-depth .chart-address h3 {
+    font-size: 13px;
+  }
+}
+@container solar (max-height:340px) {
+  .atlas-depth .sky-tools {
+    top: 6px;
+    right: 7px;
+    gap: 2px;
+  }
+  .atlas-depth .sky-tools button {
+    height: 25px;
+    width: 26px;
+  }
+}
+
+.atlas-range[hidden],
+.atlas-range button[hidden] {
+  display: none;
+}
+.atlas-range {
+  position: absolute;
+  z-index: 1;
+  top: 69px;
+  left: 17px;
+  display: flex;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-range button {
+  border: 1px solid #689dba50;
+  background: #0a1926dd;
+  font-size: 12px;
+  letter-spacing: 0.2px;
+  padding: 0 8px;
+}
+.atlas-range .solar-range {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 6px 9px;
+}
+.atlas-range.paired button {
+  background: #0d1c27ef;
+  border-color: #dfbb745c;
+}
+.atlas-range .solar-range > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.atlas-range b {
+  color: #ffdb9e;
+  font-weight: 500;
+}
+.atlas-range .icon {
+  color: #9ac7e3;
+}
+#content .atlas-range small {
+  display: block;
+  color: #abc2d5;
+  font-size: 11.5px;
+}
+@container solar (max-width:650px) {
+  .atlas-range {
+    top: 65px;
+    left: 16px;
+  }
+  .atlas-range .solar-range {
+    padding: 5px 6px;
+    gap: 2px;
+  }
+  .atlas-range button {
+    font-size: 11.5px;
+    padding-inline: 6px;
+  }
+}
+@container solar (max-width:504px) {
+  .atlas-range {
+    top: 34px;
+    left: 9px;
+    gap: 2px;
+  }
+  .atlas-range .solar-range {
+    padding: 4px 5px;
+    gap: 0;
+  }
+  .atlas-range button,
+  #content .atlas-range small {
+    font-size: 10.5px;
+  }
+  .atlas-range .icon {
+    display: none;
+  }
+  #content .atlas-range:not(.paired) small {
+    display: none;
+  }
+  .atlas-range .solar-range > span {
+    gap: 4px;
+  }
+}
+
+/* A phone rotated to landscape must still expose both the chart and
+   the route controls. Let the title and search strip scroll out of view. */
+@media (max-height: 460px) {
+  @container workstation (max-width:820px) {
+    .route-sky:has(.atlas-navigation) {
+      flex-basis: clamp(200px, calc(100dvh - 116px), 318px) !important;
+    }
+  }
+}
+@container solar (max-height:300px) {
+  #content .atlas-depth .chart-address small {
+    display: none;
+  }
+  #content .atlas-depth .chart-address h3 {
+    font-size: 13px;
+    letter-spacing: 0.2px;
+  }
+  .atlas-depth .chart-address {
+    top: 8px;
+    left: 9px;
+  }
+  .atlas-depth .sky-tools {
+    top: 5px;
+    right: 6px;
+    gap: 1px;
+  }
+  .atlas-depth .sky-tools button {
+    width: 23px;
+    height: 22px;
+    margin: 0;
+  }
+  .atlas-depth .sky-tools button .icon {
+    height: 13px;
+    width: 13px;
+  }
+  .atlas-range {
+    left: 9px;
+    top: 30px;
+  }
+  .atlas-range .solar-range {
+    padding: 4px 6px;
+    gap: 1px;
+  }
+  .atlas-range button,
+  #content .atlas-range small {
+    font-size: 10.5px;
+  }
+  #content .atlas-range:not(.paired) small {
+    display: none;
+  }
+  .atlas-steps {
+    right: 34px;
+    top: 5px;
+  }
+  .atlas-steps button {
+    height: 22px;
+    font-size: 10px;
+    padding-inline: 4px;
+  }
+  .atlas-depth .galactic-scale {
+    bottom: 54px;
+    left: 11px;
+    gap: 5px;
+    font-size: 10.5px;
+  }
+  .atlas-dock {
+    padding-block: 1px;
+    min-height: 47px;
+  }
+  .atlas-buttons button {
+    height: 28px;
+  }
+  .atlas-choices {
+    bottom: 48px;
+    max-height: calc(100% - 55px);
+  }
+}
+@container solar (max-height:300px) and (max-width:504px) {
+  .atlas-depth .galactic-scale {
+    bottom: 70px;
+  }
+  .atlas-choices {
+    bottom: 68px;
+    max-height: calc(100% - 74px);
+  }
+  .atlas-dock {
+    gap: 0;
+    padding-bottom: 3px;
+  }
+  .atlas-buttons button {
+    height: 22px;
+  }
+  .atlas-depth .sky-tools button {
+    height: 19px;
+  }
+  .atlas-range .icon {
+    display: none;
+  }
+}
+
+.solar-inspector[hidden] {
+  display: none;
+}
+.solar-inspector {
+  background: #0a1827;
+  border-block: 1px solid #7197b43b;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-plate {
+  position: relative;
+  isolation: isolate;
+  min-height: 97px;
+  padding: 12px 14px 9px;
+  text-shadow: 0 1px 3px #02060c;
+  background:
+    linear-gradient(95deg, #030b14f7, #06121fcb 50%, #0b1d3257),
+    var(--astro) center/cover;
+}
+.atlas-plate img {
+  width: 43%;
+  height: 94%;
+  object-fit: contain;
+  position: absolute;
+  right: 0;
+  top: -5%;
+  z-index: -1;
+  filter: drop-shadow(0 6px 8px #0009);
+}
+#content .atlas-plate small {
+  font-size: 11px;
+  color: #a8c2dc;
+  display: block;
+}
+.atlas-plate > b {
+  display: block;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #ffdc9e;
+}
+.atlas-plate > span {
+  display: block;
+  font-size: 11.5px;
+  color: #d8ecfa;
+  margin-top: 8px;
+}
+.atlas-nearby > button,
+.atlas-landing,
+.atlas-reference,
+.atlas-reference button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.45;
+}
+.solar-inspector button {
+  border: none;
+  cursor: pointer;
+  color: #c3daed;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  letter-spacing: 0.1px;
+}
+.solar-inspector button:is(:hover, :focus-visible) {
+  color: #dff8ff;
+  background: #1d435c;
+}
+.solar-inspector button .icon {
+  color: #90c7e9;
+  flex: none;
+}
+.atlas-nearby button,
+.atlas-landing {
+  padding: 5px 10px 5px 15px;
+  width: 100%;
+  min-height: 31px;
+}
+.atlas-nearby b {
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+  color: #b2def8;
+  white-space: nowrap;
+}
+.atlas-nearby [data-atlas-action='peer'] {
+  background: #16303f78;
+  min-height: 33px;
+  color: #9ddedb;
+  border-block: 1px solid #5c969648;
+}
+.atlas-nearby [data-atlas-action='peer'] b {
+  color: #9ddedb;
+}
+.atlas-nearby [data-atlas-action='return'] {
+  color: #aadbe8;
+  border-top: 1px solid #7ec3d438;
+}
+.atlas-landing {
+  color: #bfcee1;
+  padding-right: 29px;
+  font-size: 12px;
+}
+#content .atlas-nearby small {
+  display: block;
+  margin: 7px 15px 0;
+  font-size: 10.5px;
+  color: #86a4bb;
+  letter-spacing: 0.2px;
+}
+.atlas-reference {
+  background: #0f2334;
+  border-block: 1px solid #4b779151;
+  color: #829eb3;
+  font-size: 11px;
+  gap: 3px;
+}
+.atlas-reference button {
+  padding: 5px 11px;
+  min-height: 32px;
+  font-size: 11.5px;
+}
+.atlas-reference button:first-child {
+  color: #9ee1ff;
+  flex: none;
+}
+.atlas-reference button + button {
+  color: #eece96;
+}
+@container workstation (max-width:820px) {
+  .atlas-reference button {
+    min-height: 36px;
+  }
+}
+
+.atlas-inspector[data-atlas-role]::before,
+.atlas-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 25px;
+  padding: 4px 14px;
+  font-size: 11.5px;
+  color: #a2bed6;
+  background: #15283a;
+  letter-spacing: 0.4px;
+}
+.atlas-inspector[data-atlas-role]::before {
+  content: attr(data-atlas-role);
+}
+.atlas-preview {
+  background: #123138;
+  color: #8bc8c5;
+}
+.atlas-preview strong {
+  color: #aff2e9;
+  font-weight: 500;
+}
+.atlas-origin-name {
+  display: none;
+}
+.route-scroll:has(.solar-inspector:not([hidden])) .map-caption .atlas-origin-name {
+  display: inline;
+  color: inherit;
+  margin-right: 0;
+  margin-left: 0;
+}
+.solar-inspector[inert] {
+  opacity: 0.73;
+}

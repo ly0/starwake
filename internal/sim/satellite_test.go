@@ -1,0 +1,126 @@
+package sim
+
+import (
+	"math"
+	"testing"
+)
+
+// A modelling regression on a rotated or sub-metre-offset surface can
+// escape a test which looks at one representative per model. Check both
+// directions and leave the full manoeuvring allowance at each real pier.
+// The legal test deliberately uses low-security eligibility so we check
+// physical clearance independently of the local privilege.
+func TestSatellitePassage(t *testing.T) {
+	var totals [5]int
+	survey, systems, passages := 0, 0, 0
+	library := portLibrary()
+	var clear []float64
+	for i, r := range library.radius {
+		if !stationFits(i) {
+			if !supercapital(i) || berthRule(i, 1) == "" {
+				t.Fatal("unexpected exclusion", i)
+			}
+			continue
+		}
+		if berthRule(i, 1) != "" || supercapital(i) {
+			t.Fatal("unexpected admission", i)
+		}
+		clear = append(clear, r)
+	}
+	if len(clear) != 201 || len(library.radius)-len(clear) != 14 {
+		t.Fatal("incomplete hull register")
+	}
+	for id, star := range geo.Stars {
+		var applied uint8
+		for way, w := range star.Ways {
+			if !hasStation(id, way) {
+				continue
+			}
+			survey++
+			h := radialAnchor(id, way)
+			h.Variant = codex.Sectors[id%len(codex.Sectors)].PortClass
+			k := portModel(id, way, h.Variant)
+			s := portBody(id, way, &h)
+			if s.model != &library.models[k] || math.Abs((s.center.z-h.Z)*1000+float64(stationRadii[k]+stationLeadM-stationSetbackM)) > 1e-6 {
+				t.Fatal("mismatched station", id, way, k)
+			}
+			if k < 13 {
+				continue
+			}
+			j := k - 13
+			if way == 0 || w[5] != [5]int{6, 6, 2, 3, 4}[j] || applied&(1<<j) != 0 {
+				t.Fatal("incorrect service", id, way, k)
+			}
+			applied |= 1 << j
+			totals[j]++
+			c := flightCenter(&h)
+			dest := c.sub(axis3{z: (stationLeadM + 0.5*stationDepthM) / 1000})
+			for _, r := range clear {
+				start := c.add(axis3{z: r + .58})
+				guard := r + stationMarginM*.001 + hullPadding
+				if s.occupied(start, guard) || s.occupied(dest, guard) || s.cast(start, dest.sub(start), guard).hit() || s.cast(dest, start.sub(dest), guard).hit() {
+					t.Fatal("blocked", id, way, k, r)
+				}
+				passages += 2
+			}
+		}
+		if applied != compactSites[id] {
+			t.Fatal("expected local service missing", id, applied)
+		}
+		if applied != 0 {
+			systems++
+		}
+	}
+	t.Log("NPC ports", survey, "systems with replacements", systems, "coverage", totals, "bidirectional sweeps", passages)
+	if totals != [5]int{80, 99, 1043, 504, 443} || systems != 1622 || survey != 15206 || passages != 871938 {
+		t.Fatal("incomplete coverage")
+	}
+}
+
+// A saved position may now sit inside a crane. Only an obstructed fix
+// may move. Check a newly blocked point and a clear one on every variant
+// through the actual save, disconnect and reconnect operations.
+func TestSatelliteRejoin(t *testing.T) {
+	w := New()
+	examples := physicalExamples(t, w)
+	for k := 13; k < gateModelStart; k++ {
+		z := examples[k]
+		body := z.solid()
+		near := flightCenter(&z.port).add(axis3{z: 2.8})
+		// Use a vertex of the actual collision mesh. Prefer vertices in
+		// the working band outside the loading collar.
+		var inside axis3
+		for j := 0; j < body.model.count; j++ {
+			v := vertexAt(body.model.faces[18*j:], body.model.unit)
+			if v.z > 0 && math.Hypot(v.x, v.y) > 6 && v.z < body.model.scale-4 {
+				inside = body.center.add(body.world(v))
+				break
+			}
+		}
+		if inside == (axis3{}) || !body.occupied(inside, .01) {
+			t.Fatal("no test fixture", k)
+		}
+		for _, pos := range []axis3{inside, near} {
+			old := profile{Version: 1, Sector: z.info.ID, Orbit: z.info.Orbit, Level: 1, Hull: 76, Shield: 99, Energy: 57, Credits: 234567, X: pos.x, Y: pos.y, Z: pos.z}
+			blob := old.encode()
+			var final axis3
+			for attempt := 0; attempt < 2; attempt++ {
+				if err := w.JoinSession("approach", "approach", 0, blob, "s3"); err != nil {
+					t.Fatal(err)
+				}
+				p := w.registry["approach"]
+				f := p.flightSpace()
+				if p.Docked || p.grid.info.ID != old.Sector || p.grid.info.Orbit != old.Orbit || p.Credits != old.Credits || p.Hull != old.Hull || p.Energy != old.Energy || p.Shield != old.Shield {
+					t.Fatal("unexpected save changes", k, old.Orbit, p.grid.info.Orbit)
+				}
+				actual := p.position()
+				if f.body.occupied(actual, f.radius) || f.body.inPlating(actual) || (attempt > 0 && final != actual) || (pos == near) != (actual == pos) {
+					t.Fatal("wrong clearance", k, attempt, pos, actual, final)
+				}
+				final = actual
+				blob = w.Leave(p.ID)
+			}
+			t.Logf("station %d correction %.2f m", k, 1000*pos.sub(final).length())
+		}
+	}
+}

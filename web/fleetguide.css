@@ -1,0 +1,599 @@
+#fleet-guide,
+#fleet-hint {
+  --fi-edge: #91bfde28;
+  --fi-muted: #91aec3;
+  --fi-hot: #98eef3;
+  --fi-line: #a7c2d34a;
+  color: #dfedf8;
+  background: radial-gradient(ellipse at 80% -30%, #1b455981, transparent 66%), #07121ff7;
+  border: 1px solid #88b5cd78;
+  border-top-color: #8acbdc;
+  box-shadow: 0 24px 88px #000b;
+  text-align: left;
+  letter-spacing: 0.02em;
+  font: 13px/1.5 system-ui;
+  overflow: hidden;
+}
+#fleet-guide {
+  position: fixed;
+  margin: auto;
+  inset: 0;
+  width: min(1040px, 100vw - 26px);
+  height: min(732px, 100dvh - 26px);
+  max-width: none;
+  max-height: none;
+  backdrop-filter: blur(18px);
+}
+#fleet-guide[open] {
+  display: grid;
+  grid-template-rows: 44px 48px minmax(0, 1fr) 40px;
+}
+#fleet-guide::backdrop {
+  background: #02091481;
+}
+#fleet-guide
+  :is(header, footer, .fi-command, label, .fi-sizebar, button, .fi-compare, .fi-heading, .fi-modes) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#fleet-guide .grow {
+  flex: 1;
+}
+#fleet-guide small,
+#fleet-hint small {
+  color: var(--fi-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+#fleet-guide :is(header, footer, .fi-command) {
+  padding: 0 14px;
+  gap: 12px;
+  border-bottom: 1px solid var(--fi-edge);
+}
+#fleet-guide header {
+  color: #e0f3ff;
+  background: #324b631f;
+  font-size: 15px;
+}
+#fleet-guide header > svg {
+  color: var(--fi-hot);
+}
+#fleet-guide button,
+#fleet-guide a {
+  color: #bccee0;
+  font-size: 12px;
+  white-space: nowrap;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  gap: 5px;
+  border: 1px solid var(--fi-edge);
+}
+#fleet-guide :is(button, a):not(:disabled):hover {
+  background: #548eb33d;
+  color: #e2faff;
+}
+#fleet-guide :is(input, a, button):focus-visible {
+  outline: 1px solid var(--fi-hot);
+  outline-offset: -2px;
+}
+#fleet-guide button:is([aria-pressed='true'], [aria-current='true']) {
+  color: var(--fi-hot);
+  background: #368c9d3d;
+  box-shadow: inset 0 -1px #7ef0e3b0;
+}
+#fleet-guide button:disabled {
+  opacity: 0.46;
+}
+#fleet-guide .fi-modes {
+  gap: 0;
+  border: 1px solid var(--fi-edge);
+}
+#fleet-guide .fi-modes button {
+  border: 0;
+  min-width: 49px;
+}
+#fleet-guide .fi-command label {
+  flex: 0 1 295px;
+  border: 1px solid var(--fi-line);
+  height: 30px;
+  padding: 0 9px;
+  min-width: 80px;
+  background: #02091480;
+  color: #aac9dc;
+}
+#fleet-guide .fi-command label:focus-within {
+  border-color: var(--fi-hot);
+}
+#fleet-guide input[type='search'] {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 13px;
+  color: white;
+  outline: 0;
+}
+#fleet-guide input::placeholder {
+  color: #8fa8ba;
+}
+#fleet-guide .fi-desk {
+  display: grid;
+  grid-template-columns: 16% 25% minmax(0, 1fr);
+  min-height: 0;
+}
+#fleet-guide :is(.fi-types, .fi-models) {
+  display: grid;
+  grid-template-rows: 35px 1fr;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--fi-line);
+}
+#fleet-guide .fi-heading {
+  font-size: 12px;
+  padding: 0 10px;
+  background: #59758813;
+  color: #9ebdcd;
+  border-bottom: 1px solid var(--fi-edge);
+}
+#fleet-guide .fi-heading button {
+  height: 24px;
+  border: 0;
+  padding: 0 3px;
+}
+#fleet-guide .fi-scroll {
+  overflow: auto;
+  scroll-padding: 3px;
+}
+#fleet-guide .fi-scroll button {
+  padding: 0 10px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  width: 100%;
+  height: 35px;
+  border: none;
+  border-bottom: 1px solid #8facbe12;
+}
+#fleet-guide .fi-scroll button:is([aria-current='true'], [aria-pressed='true']) {
+  box-shadow: inset 2px 0 var(--fi-hot);
+}
+#fleet-guide .fi-scroll .hull-symbol {
+  flex-shrink: 0;
+}
+#fleet-guide .fi-roles button small,
+#fleet-guide .fi-choices button b {
+  margin-left: auto;
+  font: 12px/1.2 var(--digits);
+  font-variant-numeric: tabular-nums;
+}
+#fleet-guide .fi-roles button span {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#fleet-guide .fi-choices button[data-idmodel] {
+  height: 48px;
+  background-image: linear-gradient(100deg, #274b6033, transparent);
+}
+#fleet-guide .fi-choices button span {
+  font-size: 13px;
+  color: #e1edf8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fleet-guide .fi-choices button small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fleet-guide .fi-choices button i {
+  color: #86edd0;
+  font-size: 10px;
+  font-style: normal;
+  padding-inline-start: 6px;
+}
+#fleet-guide .fi-choices p {
+  margin: 18px;
+  color: var(--fi-muted);
+}
+#fleet-guide .fi-reading {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-rows: minmax(112px, 1fr) 44px minmax(210px, 1.23fr) auto auto;
+}
+#fleet-guide .fi-picture {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 68% 62%, #32597677, #07172780 71%), linear-gradient(125deg, #0b1729, #122333);
+}
+#fleet-guide .fi-picture img {
+  z-index: -2;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 74%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 78% 50%;
+  mask-image: linear-gradient(90deg, transparent, #000 19%);
+}
+#fleet-guide .fi-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #081422 5%, #0b1b2ce3 21%, transparent 68%),
+    linear-gradient(0deg, #071728e8, transparent 28%, transparent 95%, #0c1d2d80);
+}
+#fleet-guide .fi-picture div {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  padding-left: 20px;
+  text-shadow: 0 1px 4px #030a11;
+}
+#fleet-guide .fi-picture :is(small, a) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fi-hot);
+}
+#fleet-guide .fi-picture strong {
+  font-size: clamp(19px, 2vw, 26px);
+  letter-spacing: 0.08em;
+  font-weight: 540;
+  line-height: 1.7;
+}
+#fleet-guide .fi-picture span {
+  font-size: 12px;
+  color: #c1d9ed;
+}
+#fleet-guide .fi-picture b {
+  margin-top: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #e5c58c;
+}
+#fleet-guide .fi-picture a {
+  text-decoration: none;
+  position: absolute;
+  right: 14px;
+  bottom: 11px;
+  background: #0b1e29cc;
+}
+#fleet-guide .fi-sizebar,
+#fleet-guide .fi-compare {
+  padding: 6px 14px;
+  border-block: 1px solid var(--fi-edge);
+}
+#fleet-guide .fi-sizebar strong {
+  font-weight: 500;
+  font-size: 13px;
+  color: #d9effa;
+}
+#fleet-guide .fi-drawing {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+#fleet-guide canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+#fleet-guide .fi-state:not([hidden]) {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  color: var(--fi-muted);
+}
+#fleet-guide .fi-compare {
+  font-size: 12px;
+  color: #bbd4df;
+}
+#fleet-guide .fi-compare button {
+  min-width: max-content;
+}
+#fleet-guide .fi-docks {
+  padding: 12px 14px;
+  color: var(--fi-muted);
+  font-size: 12px;
+}
+#fleet-guide .fi-capacity {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 5px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, 1fr);
+}
+#fleet-guide .fi-capacity span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #91b5cd0a;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+#fleet-guide .fi-capacity b {
+  font-weight: 450;
+  color: #9facc1;
+}
+#fleet-guide .fi-grade-2 b {
+  color: #f5ca8c;
+}
+#fleet-guide .fi-grade-1 b {
+  color: #8ce5cb;
+}
+#fleet-guide .fi-docks small {
+  display: block;
+  margin-top: 8px;
+}
+#fleet-guide footer {
+  border-bottom: 0;
+  border-top: 1px solid var(--fi-line);
+  font-size: 11px;
+  color: var(--fi-muted);
+}
+#fleet-guide footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#fleet-guide footer svg {
+  color: #cae3ee;
+}
+#fleet-guide footer label {
+  cursor: pointer;
+  color: #ccddea;
+  white-space: nowrap;
+}
+#fleet-guide footer input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--fi-hot);
+  cursor: pointer;
+}
+#fleet-hint {
+  z-index: 137;
+  position: fixed;
+  padding: 12px;
+  width: 260px;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 6px 25px #000b;
+}
+#fleet-hint:not([hidden]) {
+  display: grid;
+  grid-template-columns: 44% minmax(0, 1fr);
+  gap: 8px;
+}
+#fleet-hint img {
+  width: 100%;
+  height: 68px;
+  object-fit: contain;
+  align-self: center;
+}
+#fleet-hint img + div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#fleet-hint img + div b {
+  font-size: 15px;
+  font-weight: 540;
+}
+#fleet-hint img + div span {
+  color: var(--fi-hot);
+}
+#fleet-hint .fi-compare-bars,
+#fleet-hint > small {
+  grid-column: 1/-1;
+}
+#fleet-hint .fi-compare-bars {
+  border-block: 1px solid var(--fi-edge);
+  padding: 5px 0;
+}
+#fleet-hint .fi-compare-bars span {
+  display: grid;
+  grid-template-columns: 30px 1fr 71px;
+  align-items: center;
+  color: #9eeaf5;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#fleet-hint .fi-compare-bars i {
+  background: #889fa522;
+  height: 3px;
+  margin-left: 7px;
+}
+#fleet-hint .fi-compare-bars b {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+#fleet-hint .fi-compare-bars span + span {
+  color: #f0cd95;
+}
+#fleet-hint > small {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+@media (max-width: 930px) {
+  #fleet-guide .fi-desk {
+    grid-template-columns: 150px 210px minmax(0, 1fr);
+  }
+  #fleet-guide .fi-choices button[data-idmodel],
+  #fleet-guide .fi-roles button {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 805px) {
+  #fleet-guide {
+    width: calc(100vw - 10px);
+    height: calc(100dvh - 10px);
+  }
+  #fleet-guide[open] {
+    grid-template-rows: 40px auto minmax(0, 1fr) auto;
+  }
+  #fleet-guide .fi-command {
+    flex-wrap: wrap;
+    padding: 6px;
+    gap: 4px;
+  }
+  #fleet-guide .fi-command label {
+    flex: 1 0 100%;
+    order: 0;
+  }
+  #fleet-guide .fi-command .fi-modes button {
+    min-width: 36px;
+    padding: 0 4px;
+  }
+  #fleet-guide .fi-command > button {
+    padding: 0 6px;
+  }
+  #fleet-guide .fi-desk {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    grid-template-rows: minmax(182px, 36dvh) auto;
+    overflow-y: auto;
+  }
+  #fleet-guide .fi-reading {
+    grid-column: 1/-1;
+    grid-template-rows: 142px 43px 216px auto auto;
+    overflow: visible;
+    border-top: 1px solid var(--fi-line);
+  }
+  #fleet-guide .fi-picture div {
+    padding-left: 12px;
+  }
+  #fleet-guide .fi-roles button {
+    gap: 5px;
+  }
+  #fleet-guide .fi-choices button i {
+    display: none;
+  }
+  #fleet-guide .fi-choices button[data-idmodel] span {
+    font-size: 12px;
+  }
+  #fleet-guide .fi-sizebar,
+  #fleet-guide .fi-compare,
+  #fleet-guide .fi-docks {
+    padding: 6px;
+    gap: 4px;
+  }
+  #fleet-guide .fi-compare button,
+  #fleet-guide .fi-modes button {
+    min-width: 35px;
+    padding: 0 5px;
+  }
+  #fleet-guide .fi-capacity {
+    gap: 2px;
+  }
+  #fleet-guide .fi-capacity span {
+    padding: 2px 3px;
+    gap: 0;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  #fleet-guide footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px;
+  }
+  #fleet-guide footer > span.grow {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  #fleet-guide .fi-total,
+  #fleet-guide .fi-types .fi-heading small,
+  #fleet-guide .fi-command > button svg {
+    display: none;
+  }
+  #fleet-guide .fi-roles button span {
+    font-size: 11px;
+  }
+  #fleet-guide .fi-roles button {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  #fleet-guide .fi-choices button[data-idmodel] {
+    gap: 5px;
+    padding-inline: 5px;
+  }
+  #fleet-guide .fi-choices button b {
+    font-size: 11px;
+  }
+  #fleet-guide .fi-compare {
+    font-size: 11px;
+  }
+  #fleet-guide .fi-capacity {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+@media (max-height: 495px) and (max-width: 805px) {
+  #fleet-guide footer > span {
+    display: none;
+  }
+  #fleet-guide .fi-command label {
+    flex: 1 1 100px;
+  }
+  #fleet-guide[open] {
+    grid-template-rows: 32px auto minmax(0, 1fr) auto;
+  }
+}
+@media (min-width: 806px) and (max-height: 650px) {
+  #fleet-guide {
+    height: calc(100dvh - 10px);
+  }
+  #fleet-guide[open] {
+    grid-template-rows: 36px 40px minmax(0, 1fr) 29px;
+  }
+  #fleet-guide .fi-reading {
+    grid-template-rows: minmax(93px, 1fr) 36px minmax(162px, 1.45fr) auto auto;
+  }
+  #fleet-guide .fi-picture b {
+    margin-top: 2px;
+  }
+  #fleet-guide .fi-picture strong {
+    font-size: 18px;
+  }
+  #fleet-guide .fi-sizebar,
+  #fleet-guide .fi-compare,
+  #fleet-guide .fi-docks {
+    padding: 3px 8px;
+  }
+  #fleet-guide .fi-docks small {
+    margin-top: 3px;
+  }
+  #fleet-guide .fi-capacity span {
+    padding-block: 0;
+  }
+  #fleet-guide .fi-picture img {
+    object-position: 52% 50%;
+  }
+  #fleet-guide .fi-picture a {
+    bottom: 6px;
+    right: 8px;
+  }
+}

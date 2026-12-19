@@ -1,0 +1,175 @@
+go version go1.27.1 darwin/arm64
+Apple M5 Ultra
+67c68979d59a3628b7a9a431b0ebc89314b78ee3c2916e8f5cae94218ad0eaaa  /Applications/Docker.app/Contents/Resources/linuxkit/kernel
+QEMU emulator version 11.1.2
+Copyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers
+linux=7.0.14-linuxkit vcpu=16 ram=16351516 kB n=100000 rate=2100 hold=300s interval=5s
+server [GOMAXPROCS=10 GOMEMLIMIT=7GiB]
+2026/12/12 20:52:51 http://127.0.0.1:18788/
+2026/12/12 20:52:51 http://127.0.0.1:18789/
+2026/12/12 20:52:51 http://127.0.0.1:18790/
+2026/12/12 20:52:51 http://127.0.0.1:18791/
+2026/12/12 20:52:51 http://127.0.0.1:18792/
+2026/12/12 20:52:51 http://127.0.0.1:18793/
+2026/12/12 20:52:51 http://127.0.0.1:18794/
+2026/12/12 20:52:51 http://127.0.0.1:18795/
+2026/12/12 20:52:51 http://127.0.0.1:18796/
+2026/12/12 20:52:51 http://127.0.0.1:18797/
+2026/12/12 20:52:51 http://127.0.0.1:18798/
+2026/12/12 20:52:51 http://127.0.0.1:18799/
+2026/12/12 20:52:51 http://127.0.0.1:18800/
+2026/12/12 20:52:51 http://127.0.0.1:18801/
+2026/12/12 20:52:51 http://127.0.0.1:18802/
+2026/12/12 20:52:51 http://127.0.0.1:18803/
+2026/12/12 20:52:51 workload=career compact=true bundled=true
+TCP endpoints in ESTABLISHED=21024, peak RSS server=534776 kB load=184368 kB, free+reclaimable=15310424 kB
+2026/12/12 20:52:56 online=10499 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=42016, peak RSS server=1122864 kB load=344156 kB, free+reclaimable=14493680 kB
+2026/12/12 20:53:01 online=21000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=63020, peak RSS server=1624220 kB load=520624 kB, free+reclaimable=13728316 kB
+2026/12/12 20:53:06 online=31497 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=84016, peak RSS server=2325484 kB load=690884 kB, free+reclaimable=12789488 kB
+2026/12/12 20:53:11 online=41998 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=105020, peak RSS server=3024388 kB load=967468 kB, free+reclaimable=11729108 kB
+2026/12/12 20:53:16 online=52498 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=126016, peak RSS server=3828436 kB load=1021224 kB, free+reclaimable=10810564 kB
+2026/12/12 20:53:21 online=62772 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=146990, peak RSS server=4416828 kB load=1356288 kB, free+reclaimable=9775512 kB
+2026/12/12 20:53:26 online=73499 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=167976, peak RSS server=4592932 kB load=1364316 kB, free+reclaimable=9517564 kB
+2026/12/12 20:53:31 online=83999 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=188992, peak RSS server=5102320 kB load=1624028 kB, free+reclaimable=8695588 kB
+2026/12/12 20:53:36 online=94499 failed=0 disconnected=0
+2026/12/12 20:53:39 ramp=47.619743398s joined=100000 online=100000 failed=0 server={GCCycles:18 LiveMiB:2025 GCMs:9993 SaveMs:642 StepMs:66.748 PhysicsMs:11.102 DispatchMs:55.645 Capture:{ProfilesMs:34 LedgerMs:0 EncodeMs:173} Service:starwake Online:100000 Ticks:238 TickMs:200 SnapshotEvery:2 Overruns:2 SlowConsumers:0 Commands:526917 Checkpoints:1 SaveErrors:0 MaxTickMs:213.858}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=5643580 kB load=1854444 kB, free+reclaimable=7889644 kB
+2026/12/12 20:53:41 online=100000 tick=250 late=2 step=61.7ms (sim/dispatch 13.2/48.5ms) peak=213.9ms gc=18 gcCPU=9993ms live=2025MiB save=642ms capture={ProfilesMs:34 LedgerMs:0 EncodeMs:173}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6075444 kB load=1854508 kB, free+reclaimable=7459848 kB
+2026/12/12 20:53:46 online=100000 tick=275 late=2 step=65.8ms (sim/dispatch 12.6/53.2ms) peak=213.9ms gc=19 gcCPU=11662ms live=2074MiB save=642ms capture={ProfilesMs:34 LedgerMs:0 EncodeMs:173}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6735300 kB load=1854520 kB, free+reclaimable=6805720 kB
+2026/12/12 20:53:51 online=100000 tick=300 late=2 step=56.2ms (sim/dispatch 14.4/41.8ms) peak=213.9ms gc=20 gcCPU=13289ms live=2085MiB save=642ms capture={ProfilesMs:34 LedgerMs:0 EncodeMs:173}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6934208 kB load=1854552 kB, free+reclaimable=6587148 kB
+2026/12/12 20:53:56 online=100000 tick=325 late=3 step=66.8ms (sim/dispatch 12.4/54.5ms) peak=236.1ms gc=21 gcCPU=14810ms live=2084MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6935940 kB load=1854588 kB, free+reclaimable=6593320 kB
+2026/12/12 20:54:01 online=100000 tick=350 late=3 step=63.2ms (sim/dispatch 23.3/39.8ms) peak=236.1ms gc=22 gcCPU=16544ms live=2098MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6935884 kB load=1854620 kB, free+reclaimable=6602308 kB
+2026/12/12 20:54:06 online=100000 tick=375 late=3 step=69.1ms (sim/dispatch 11.4/57.7ms) peak=236.1ms gc=22 gcCPU=16544ms live=2098MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6936284 kB load=1854656 kB, free+reclaimable=6604408 kB
+2026/12/12 20:54:11 online=100000 tick=400 late=3 step=63.9ms (sim/dispatch 12.0/51.9ms) peak=236.1ms gc=23 gcCPU=18189ms live=2119MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6936324 kB load=1854728 kB, free+reclaimable=6609844 kB
+2026/12/12 20:54:16 online=100000 tick=425 late=4 step=67.9ms (sim/dispatch 11.7/56.2ms) peak=238.7ms gc=24 gcCPU=19885ms live=2099MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6935332 kB load=1854940 kB, free+reclaimable=6643572 kB
+2026/12/12 20:54:21 online=100000 tick=450 late=5 step=71.6ms (sim/dispatch 14.2/57.4ms) peak=259.1ms gc=25 gcCPU=21646ms live=2077MiB save=966ms capture={ProfilesMs:71 LedgerMs:0 EncodeMs:82}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6946184 kB load=1855832 kB, free+reclaimable=6309052 kB
+2026/12/12 20:54:26 online=100000 tick=475 late=6 step=66.2ms (sim/dispatch 11.8/54.3ms) peak=259.1ms gc=26 gcCPU=23283ms live=2084MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=6967764 kB load=1856800 kB, free+reclaimable=6249536 kB
+2026/12/12 20:54:31 online=100000 tick=500 late=6 step=66.5ms (sim/dispatch 12.0/54.5ms) peak=259.1ms gc=27 gcCPU=25125ms live=2147MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7085924 kB load=1857680 kB, free+reclaimable=6248008 kB
+2026/12/12 20:54:36 online=100000 tick=525 late=6 step=37.4ms (sim/dispatch 11.4/26.0ms) peak=259.1ms gc=28 gcCPU=27041ms live=2140MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7085924 kB load=1864712 kB, free+reclaimable=6246796 kB
+2026/12/12 20:54:41 online=100000 tick=550 late=7 step=70.7ms (sim/dispatch 10.9/59.8ms) peak=259.1ms gc=29 gcCPU=28813ms live=2140MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7085924 kB load=1904552 kB, free+reclaimable=6210732 kB
+2026/12/12 20:54:46 online=100000 tick=575 late=8 step=62.7ms (sim/dispatch 11.1/51.6ms) peak=259.1ms gc=30 gcCPU=30464ms live=2122MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7085924 kB load=1944408 kB, free+reclaimable=6171364 kB
+2026/12/12 20:54:51 online=100000 tick=600 late=8 step=67.7ms (sim/dispatch 13.2/54.5ms) peak=259.1ms gc=31 gcCPU=32511ms live=2181MiB save=1175ms capture={ProfilesMs:49 LedgerMs:0 EncodeMs:120}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1982552 kB, free+reclaimable=5951060 kB
+2026/12/12 20:54:56 online=100000 tick=625 late=9 step=64.1ms (sim/dispatch 10.3/53.8ms) peak=272.7ms gc=33 gcCPU=36086ms live=2204MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1996148 kB, free+reclaimable=6204756 kB
+2026/12/12 20:55:01 online=100000 tick=650 late=10 step=64.0ms (sim/dispatch 12.1/51.9ms) peak=272.7ms gc=34 gcCPU=37845ms live=2111MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1996156 kB, free+reclaimable=6222192 kB
+2026/12/12 20:55:06 online=100000 tick=675 late=11 step=64.7ms (sim/dispatch 11.5/53.1ms) peak=272.7ms gc=35 gcCPU=39646ms live=2147MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1996176 kB, free+reclaimable=6178232 kB
+2026/12/12 20:55:11 online=100000 tick=700 late=11 step=36.7ms (sim/dispatch 12.9/23.7ms) peak=272.7ms gc=36 gcCPU=41403ms live=2166MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1996208 kB, free+reclaimable=5879744 kB
+2026/12/12 20:55:16 online=100000 tick=725 late=12 step=66.7ms (sim/dispatch 11.7/55.1ms) peak=272.7ms gc=37 gcCPU=42979ms live=2156MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7253212 kB load=1996304 kB, free+reclaimable=5906740 kB
+2026/12/12 20:55:21 online=100000 tick=750 late=13 step=94.6ms (sim/dispatch 41.1/53.6ms) peak=272.7ms gc=38 gcCPU=44793ms live=2160MiB save=1468ms capture={ProfilesMs:59 LedgerMs:0 EncodeMs:148}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996340 kB, free+reclaimable=5734716 kB
+2026/12/12 20:55:26 online=100000 tick=775 late=15 step=63.6ms (sim/dispatch 11.2/52.5ms) peak=272.7ms gc=40 gcCPU=48228ms live=2137MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996376 kB, free+reclaimable=5769888 kB
+2026/12/12 20:55:31 online=100000 tick=800 late=16 step=63.8ms (sim/dispatch 12.2/51.6ms) peak=272.7ms gc=41 gcCPU=49882ms live=2146MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996412 kB, free+reclaimable=5822276 kB
+2026/12/12 20:55:36 online=100000 tick=825 late=17 step=49.8ms (sim/dispatch 11.5/38.3ms) peak=272.7ms gc=42 gcCPU=51912ms live=2189MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996448 kB, free+reclaimable=5822696 kB
+2026/12/12 20:55:41 online=100000 tick=850 late=18 step=65.8ms (sim/dispatch 11.5/54.3ms) peak=272.7ms gc=43 gcCPU=53697ms live=2150MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996544 kB, free+reclaimable=5832736 kB
+2026/12/12 20:55:46 online=100000 tick=875 late=19 step=65.2ms (sim/dispatch 12.0/53.2ms) peak=272.8ms gc=44 gcCPU=55527ms live=2184MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996580 kB, free+reclaimable=5817244 kB
+2026/12/12 20:55:51 online=100000 tick=900 late=20 step=62.0ms (sim/dispatch 13.5/48.5ms) peak=272.8ms gc=45 gcCPU=57153ms live=2149MiB save=1686ms capture={ProfilesMs:15 LedgerMs:0 EncodeMs:286}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996612 kB, free+reclaimable=5224244 kB
+2026/12/12 20:55:56 online=100000 tick=924 late=21 step=68.1ms (sim/dispatch 11.7/56.3ms) peak=272.8ms gc=48 gcCPU=62134ms live=2150MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996652 kB, free+reclaimable=5628736 kB
+2026/12/12 20:56:01 online=100000 tick=950 late=23 step=63.2ms (sim/dispatch 11.4/51.8ms) peak=272.8ms gc=49 gcCPU=63836ms live=2182MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996688 kB, free+reclaimable=5662116 kB
+2026/12/12 20:56:06 online=100000 tick=975 late=23 step=36.4ms (sim/dispatch 10.0/26.4ms) peak=272.8ms gc=50 gcCPU=65573ms live=2193MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996724 kB, free+reclaimable=5683668 kB
+2026/12/12 20:56:11 online=100000 tick=1000 late=24 step=70.5ms (sim/dispatch 11.2/59.2ms) peak=272.8ms gc=51 gcCPU=67324ms live=2177MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=1996760 kB, free+reclaimable=5531360 kB
+2026/12/12 20:56:16 online=100000 tick=1025 late=24 step=67.7ms (sim/dispatch 10.4/57.3ms) peak=272.8ms gc=52 gcCPU=69067ms live=2234MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7306652 kB load=2007768 kB, free+reclaimable=5507056 kB
+2026/12/12 20:56:21 online=100000 tick=1050 late=25 step=72.1ms (sim/dispatch 15.4/56.7ms) peak=272.8ms gc=53 gcCPU=70757ms live=2214MiB save=1990ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:461}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007784 kB, free+reclaimable=5089500 kB
+2026/12/12 20:56:26 online=100000 tick=1075 late=28 step=63.3ms (sim/dispatch 12.2/51.1ms) peak=317.0ms gc=56 gcCPU=75685ms live=2192MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007792 kB, free+reclaimable=5158000 kB
+2026/12/12 20:56:31 online=100000 tick=1100 late=29 step=65.2ms (sim/dispatch 11.9/53.3ms) peak=317.0ms gc=57 gcCPU=77871ms live=2161MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007824 kB, free+reclaimable=5258288 kB
+2026/12/12 20:56:36 online=100000 tick=1125 late=31 step=61.2ms (sim/dispatch 11.3/49.9ms) peak=317.0ms gc=59 gcCPU=81303ms live=2180MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007860 kB, free+reclaimable=5158644 kB
+2026/12/12 20:56:41 online=100000 tick=1150 late=31 step=63.1ms (sim/dispatch 11.9/51.3ms) peak=317.0ms gc=60 gcCPU=83325ms live=2257MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007896 kB, free+reclaimable=5146244 kB
+2026/12/12 20:56:46 online=100000 tick=1175 late=31 step=51.5ms (sim/dispatch 11.4/40.2ms) peak=317.0ms gc=61 gcCPU=85135ms live=2274MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7342636 kB load=2007932 kB, free+reclaimable=5138056 kB
+2026/12/12 20:56:51 online=100000 tick=1200 late=31 step=105.7ms (sim/dispatch 35.1/70.7ms) peak=317.0ms gc=62 gcCPU=86904ms live=2276MiB save=2278ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:558}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2007968 kB, free+reclaimable=4925820 kB
+2026/12/12 20:56:56 online=100000 tick=1225 late=34 step=67.0ms (sim/dispatch 11.4/55.6ms) peak=317.0ms gc=65 gcCPU=91989ms live=2239MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008004 kB, free+reclaimable=4868360 kB
+2026/12/12 20:57:01 online=100000 tick=1250 late=36 step=74.8ms (sim/dispatch 12.1/62.7ms) peak=317.0ms gc=66 gcCPU=93859ms live=2204MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008040 kB, free+reclaimable=4978328 kB
+2026/12/12 20:57:06 online=100000 tick=1275 late=37 step=74.3ms (sim/dispatch 14.0/60.3ms) peak=317.0ms gc=68 gcCPU=97522ms live=2217MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008076 kB, free+reclaimable=4884280 kB
+2026/12/12 20:57:11 online=100000 tick=1300 late=37 step=73.8ms (sim/dispatch 11.7/62.1ms) peak=317.0ms gc=69 gcCPU=99251ms live=2234MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008112 kB, free+reclaimable=4917784 kB
+2026/12/12 20:57:16 online=100000 tick=1325 late=38 step=64.5ms (sim/dispatch 11.6/52.8ms) peak=317.0ms gc=70 gcCPU=101080ms live=2219MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008148 kB, free+reclaimable=4934872 kB
+2026/12/12 20:57:21 online=100000 tick=1349 late=38 step=67.5ms (sim/dispatch 12.1/55.5ms) peak=317.0ms gc=72 gcCPU=104768ms live=2306MiB save=2290ms capture={ProfilesMs:18 LedgerMs:0 EncodeMs:665}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008184 kB, free+reclaimable=4515336 kB
+2026/12/12 20:57:26 online=100000 tick=1375 late=42 step=64.8ms (sim/dispatch 11.7/53.1ms) peak=317.0ms gc=74 gcCPU=108156ms live=2562MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008280 kB, free+reclaimable=4791852 kB
+2026/12/12 20:57:31 online=100000 tick=1400 late=43 step=66.0ms (sim/dispatch 11.5/54.4ms) peak=317.0ms gc=76 gcCPU=111935ms live=2231MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2008316 kB, free+reclaimable=4857812 kB
+2026/12/12 20:57:36 online=100000 tick=1425 late=44 step=30.0ms (sim/dispatch 11.3/18.7ms) peak=317.0ms gc=77 gcCPU=113736ms live=2273MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016776 kB, free+reclaimable=4885300 kB
+2026/12/12 20:57:41 online=100000 tick=1449 late=44 step=77.1ms (sim/dispatch 12.8/64.3ms) peak=317.0ms gc=79 gcCPU=117810ms live=2299MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016776 kB, free+reclaimable=4898184 kB
+2026/12/12 20:57:46 online=100000 tick=1475 late=46 step=66.1ms (sim/dispatch 11.9/54.2ms) peak=317.0ms gc=80 gcCPU=119510ms live=2266MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016776 kB, free+reclaimable=4904380 kB
+2026/12/12 20:57:51 online=100000 tick=1500 late=47 step=72.9ms (sim/dispatch 13.8/59.1ms) peak=317.0ms gc=81 gcCPU=121228ms live=2280MiB save=2667ms capture={ProfilesMs:260 LedgerMs:2 EncodeMs:406}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016776 kB, free+reclaimable=4311768 kB
+2026/12/12 20:57:56 online=100000 tick=1525 late=49 step=67.0ms (sim/dispatch 12.6/54.4ms) peak=317.0ms gc=85 gcCPU=128087ms live=2300MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016776 kB, free+reclaimable=4541264 kB
+2026/12/12 20:58:01 online=100000 tick=1550 late=50 step=64.1ms (sim/dispatch 11.4/52.7ms) peak=317.0ms gc=86 gcCPU=130076ms live=2272MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016780 kB, free+reclaimable=4633068 kB
+2026/12/12 20:58:06 online=100000 tick=1575 late=52 step=69.3ms (sim/dispatch 12.5/56.7ms) peak=317.0ms gc=88 gcCPU=133649ms live=2258MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016828 kB, free+reclaimable=4663164 kB
+2026/12/12 20:58:11 online=100000 tick=1600 late=53 step=64.1ms (sim/dispatch 12.1/51.9ms) peak=317.0ms gc=89 gcCPU=135488ms live=2285MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016904 kB, free+reclaimable=4636040 kB
+2026/12/12 20:58:16 online=100000 tick=1625 late=54 step=16.7ms (sim/dispatch 11.2/5.6ms) peak=317.0ms gc=90 gcCPU=137369ms live=2283MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016904 kB, free+reclaimable=4609292 kB
+2026/12/12 20:58:21 online=100000 tick=1650 late=55 step=75.2ms (sim/dispatch 14.5/60.7ms) peak=317.0ms gc=92 gcCPU=141023ms live=2307MiB save=2968ms capture={ProfilesMs:70 LedgerMs:0 EncodeMs:707}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016912 kB, free+reclaimable=4321864 kB
+2026/12/12 20:58:26 online=100000 tick=1675 late=57 step=69.9ms (sim/dispatch 12.3/57.6ms) peak=317.0ms gc=95 gcCPU=146454ms live=2333MiB save=2796ms capture={ProfilesMs:72 LedgerMs:0 EncodeMs:435}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016948 kB, free+reclaimable=4464196 kB
+2026/12/12 20:58:31 online=100000 tick=1700 late=57 step=70.0ms (sim/dispatch 12.1/57.9ms) peak=317.0ms gc=97 gcCPU=150119ms live=2334MiB save=2796ms capture={ProfilesMs:72 LedgerMs:0 EncodeMs:435}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=7347460 kB load=2016984 kB, free+reclaimable=4581916 kB
+2026/12/12 20:58:36 online=100000 tick=1725 late=58 step=55.1ms (sim/dispatch 12.0/43.1ms) peak=317.0ms gc=98 gcCPU=151881ms live=2285MiB save=2796ms capture={ProfilesMs:72 LedgerMs:0 EncodeMs:435}
+2026/12/12 20:58:39 hold=300.000s online=100000 unique scene/self=100000/100000 disconnected=0 errors=0 server={GCCycles:99 LiveMiB:2264 GCMs:153769 SaveMs:2796 StepMs:66.485 PhysicsMs:11.58 DispatchMs:54.904 Capture:{ProfilesMs:72 LedgerMs:0 EncodeMs:435} Service:starwake Online:100000 Ticks:1738 TickMs:200 SnapshotEvery:2 Overruns:59 SlowConsumers:0 Commands:6527056 Checkpoints:11 SaveErrors:0 MaxTickMs:316.999}
+2026/12/12 20:58:39 ticks=1500 late=57 commands sent=6000008 server commands=6000139 scenes=79005928 self=79005928 rx=349.2MB/s
+2026/12/12 20:58:39 clients with a measured pong=100000
+2026/12/12 20:58:39 command + ping RTT samples=6000001 p50=1ms p95=50ms p99=148ms max=424ms
+2026/12/12 20:58:39 step start through scene receive samples=79005928 p50=47ms p95=110ms p99=243ms max=350ms
+2026/12/12 20:58:39 per pilot inter-scene interval samples=78905928 p50=398ms p95=494ms p99=591ms max=722ms
+2026/12/12 20:58:39 career all phases: clients with profile=100000 training receipts=100000 order receipts=522839 with fills=182672; steady extra queries=3106103
+2026/12/12 20:58:39 Draining sessions and saving pilot profiles
+profile count after server shutdown=100000
+VERIFIED pilots=100000 bytes=341648894 sealed=true sha256=5e8bfe8afa31dff7e3224e95009ff2da19a3f89bc0297faa9c6d71f378319e67
+VMTEST PASS
+[  356.159479] reboot: Power down

@@ -1,0 +1,441 @@
+/* Homecoming. Flight controls stay in the cockpit after undocking. */
+#dialog[data-tab='convoy'] {
+  --width: 975px;
+  --height: 677px;
+}
+.dock-call {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 7px;
+  background: #1c38525c;
+  color: #c0dbe8;
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.dock-call small {
+  font-size: 11px;
+  margin-left: auto;
+  color: var(--aqua);
+}
+.dock-call:hover {
+  background: #3d75965c;
+  color: white;
+}
+.crossing-poster {
+  position: relative;
+  isolation: isolate;
+  padding: 22px 12px;
+  background:
+    linear-gradient(0deg, #071220, #0f2e4266 68%, #06131d),
+    url('media/aurora.webp') 24% 50% / cover;
+  border-top: 1px solid var(--wire);
+  overflow: hidden;
+}
+.crossing-poster img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 12px 14px #0009);
+}
+.crossing-poster strong,
+.crossing-poster small {
+  display: block;
+  margin: 4px 7px;
+  letter-spacing: 2px;
+}
+.crossing-poster strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+.crossing-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 640/251;
+  display: grid;
+  place-items: center;
+  max-height: 43vh;
+  color: #d2ebff;
+  background:
+    radial-gradient(ellipse at 35% 40%, #2d5b7052, #00051570),
+    linear-gradient(158deg, #060f19ee, #172b3eb0 42%, #061420ed),
+    url(media/vela.webp) 29% 50% / cover;
+  border-bottom: 1px solid var(--wire);
+}
+.crossing-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  font-family: inherit;
+}
+.crossing-map text {
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #0d1b26;
+  stroke-width: 3px;
+}
+.crossing-label,
+.countdown,
+.map-state,
+.map-key {
+  position: absolute;
+  z-index: 1;
+}
+.crossing-label {
+  left: 20px;
+  top: 18px;
+}
+#content .crossing-label h3 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  margin-top: 3px;
+}
+.crossing-label small,
+.countdown small {
+  font-size: 11px;
+  color: #9dbbd1;
+  letter-spacing: 1.2px;
+}
+.countdown {
+  top: 14px;
+  right: 17px;
+  display: grid;
+  text-align: right;
+  gap: 5px;
+  font: 15px var(--digits);
+}
+.map-state {
+  right: 16px;
+  bottom: 13px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #88e3d2;
+}
+.map-key {
+  left: 16px;
+  bottom: 13px;
+  color: #faaf65;
+}
+.map-key i,
+.map-key em {
+  font-style: normal;
+  margin-left: 7px;
+  color: #91e8ff;
+}
+.map-key em {
+  color: #ff987c;
+}
+.convoys .inset {
+  padding-top: 0;
+}
+.escort-story,
+.crossing-goods,
+.escort-live {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+}
+.crossing-goods {
+  border-bottom: 1px solid var(--wire);
+}
+.crossing-goods > div,
+.escort-live > div,
+.convoy-log span {
+  display: grid;
+  gap: 4px;
+}
+.crossing-goods > div:nth-child(3),
+.escort-live > div:nth-child(3) {
+  margin-left: auto;
+}
+.crossing-goods > div:nth-child(3),
+.crossing-goods > div:nth-child(4) {
+  text-align: right;
+  min-width: 87px;
+  margin-right: 8px;
+}
+.crossing-goods > div b,
+.escort-live > div b,
+.escort-story b {
+  font-weight: 540;
+  font-size: 14px;
+  color: #e0ecf3;
+}
+.crossing-goods > div:nth-child(n + 3) b {
+  color: var(--gold);
+}
+.crossing-goods .goods {
+  width: 38px;
+  height: 38px;
+}
+.escort-story {
+  gap: 15px;
+}
+.escort-story .face {
+  width: 62px;
+  height: 62px;
+}
+.escort-story b small {
+  margin-left: 6px;
+}
+#content .escort-story p {
+  margin: 4px 0 0;
+  line-height: 1.65;
+  font-size: 13px;
+  color: #b8cfdf;
+}
+.escort-live {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.escort-live > .vessel {
+  width: 110px;
+  height: 66px;
+  object-fit: contain;
+}
+.escort-live .crossing-bars {
+  width: 132px;
+}
+.escort-live > div:nth-child(4) {
+  margin-left: 18px;
+  text-align: right;
+}
+.crossing-bars {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  width: 72px;
+}
+.crossing-bars .strip {
+  height: 4px;
+  background: #44648255;
+  overflow: hidden;
+}
+.crossing-bars .strip i {
+  background: #68c6f1;
+}
+.crossing-bars .strip.hull i {
+  background: #f3d6ac;
+}
+#incident .convoy-hud {
+  width: 300px;
+  border: 1px solid #a5cce237;
+  background: #06101ee6;
+  box-shadow: 0 4px 18px #0106103d;
+}
+#incident .convoy-hud button {
+  color: #c3daeb;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  justify-content: center;
+}
+#incident .convoy-hud button:disabled {
+  color: #627d92;
+}
+#incident .convoy-hud .convoy-log {
+  gap: 9px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 11px;
+}
+#incident .convoy-hud .convoy-log .vessel {
+  width: 57px;
+  height: 36px;
+  object-fit: contain;
+}
+.convoy-log small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #90b0c6;
+}
+.convoy-log .crossing-bars {
+  margin-left: auto;
+}
+.escort-ops {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--wire);
+}
+#incident .convoy-hud .escort-ops button {
+  font-size: 12px;
+  padding: 7px 5px;
+  gap: 5px;
+}
+#incident .convoy-hud.interdicted button[data-act='intercept'],
+.interdicted .convoy-log small {
+  color: #ffb094;
+}
+#incident .convoy-hud.interdicted button[data-act='intercept'] {
+  background: #79372452;
+}
+#incident .convoy-hud button:hover:not(:disabled) {
+  background: #367cac45;
+  color: #fff;
+}
+@container workstation (max-width:790px) {
+  .crossing-poster {
+    display: none;
+  }
+  .crossing-map {
+    aspect-ratio: 640/314;
+  }
+  .crossing-label {
+    top: 8px;
+    left: 10px;
+  }
+  #content .crossing-label h3 {
+    font-size: 16px;
+  }
+  .map-key {
+    left: 10px;
+    bottom: 7px;
+  }
+  .map-state {
+    bottom: 7px;
+    right: 10px;
+  }
+  .escort-live {
+    gap: 6px;
+  }
+  .escort-live > .vessel {
+    display: none;
+  }
+  .escort-live > div:nth-child(4) {
+    margin-left: auto;
+  }
+  .crossing-goods {
+    gap: 9px;
+  }
+  .crossing-goods > div:nth-child(n + 3) {
+    min-width: 0;
+    margin-right: 0;
+  }
+}
+@container workstation (max-width:545px) {
+  .crossing-map {
+    aspect-ratio: 640/416;
+  }
+  .crossing-map svg {
+    font-size: 17px;
+  }
+  .crossing-label small,
+  .countdown small {
+    font-size: 10px;
+  }
+  .countdown {
+    top: 9px;
+    right: 9px;
+    font-size: 13px;
+  }
+  .crossing-goods {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    gap: 8px 10px;
+    padding: 9px 0;
+  }
+  .crossing-goods > div:nth-child(2) {
+    grid-column: span 2;
+  }
+  .crossing-goods > div:nth-child(3) {
+    grid-column: 2;
+  }
+  .crossing-goods > div:nth-child(n + 3) {
+    text-align: left;
+    margin: 0;
+  }
+  .escort-story {
+    align-items: flex-start;
+  }
+  .escort-live {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px 18px;
+    padding: 10px 0;
+  }
+  .escort-live > div:nth-child(4) {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+  .escort-live > div:nth-child(3) {
+    max-width: 116px;
+  }
+  .escort-live .crossing-bars {
+    width: 100%;
+  }
+  .escort-story .face {
+    width: 48px;
+    height: 48px;
+  }
+}
+@media (max-width: 660px) {
+  #incident .convoy-hud {
+    width: min(288px, 90vw);
+  }
+  #incident .convoy-hud .convoy-log {
+    padding: 3px 9px;
+  }
+  .convoy-log .crossing-bars {
+    max-width: 58px;
+  }
+}
+
+.dock-call.passenger-inflight {
+  text-align: left;
+  background-image: linear-gradient(90deg, #81d8c8 var(--progress), #639aad38 var(--progress));
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+  background-position: bottom;
+}
+.passenger-inflight span {
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.passenger-inflight span small {
+  display: block;
+  color: #a3c5d3;
+}
+.passenger-inflight > small {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.passenger-receipt {
+  margin: 8px 0;
+  padding: 8px 11px;
+  border-inline-start: 2px solid #77cdbf;
+  background: linear-gradient(110deg, #1555645c, #13293970);
+  color: #d9eced;
+  line-height: 1.5;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.passenger-receipt header {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #9de6d7;
+  margin-bottom: 3px;
+}
+.passenger-receipt header b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: #cffff6;
+}
+.passenger-receipt small {
+  display: block;
+  color: #a3c5d3;
+  font-size: 11px;
+}

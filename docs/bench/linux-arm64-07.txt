@@ -1,0 +1,36 @@
+linux=7.0.14-linuxkit vcpu=8 ram=2016336 kB n=400 rate=200 hold=8s interval=2s
+server [GOMAXPROCS=2 GOMEMLIMIT=4GiB]
+2026/12/12 21:18:38 http://127.0.0.1:18788/
+2026/12/12 21:18:38 http://127.0.0.1:18789/
+2026/12/12 21:18:38 http://127.0.0.1:18790/
+2026/12/12 21:18:38 http://127.0.0.1:18791/
+2026/12/12 21:18:38 http://127.0.0.1:18792/
+2026/12/12 21:18:38 http://127.0.0.1:18793/
+2026/12/12 21:18:38 http://127.0.0.1:18794/
+2026/12/12 21:18:38 http://127.0.0.1:18795/
+2026/12/12 21:18:38 http://127.0.0.1:18796/
+2026/12/12 21:18:38 http://127.0.0.1:18797/
+2026/12/12 21:18:38 http://127.0.0.1:18798/
+2026/12/12 21:18:38 http://127.0.0.1:18799/
+2026/12/12 21:18:38 http://127.0.0.1:18800/
+2026/12/12 21:18:38 http://127.0.0.1:18801/
+2026/12/12 21:18:38 http://127.0.0.1:18802/
+2026/12/12 21:18:38 http://127.0.0.1:18803/
+2026/12/12 21:18:38 workload=career compact=true bundled=true
+2026/12/12 21:18:40 ramp=1.997572251s joined=400 online=400 failed=0 server={GCCycles:2 LiveMiB:20 GCMs:5 SaveMs:0 StepMs:1.56 PhysicsMs:1.357 DispatchMs:0.203 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:400 Ticks:10 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:400 Checkpoints:0 SaveErrors:0 MaxTickMs:1.56}
+TCP endpoints in ESTABLISHED=832, peak RSS server=60524 kB load=20688 kB, free+reclaimable=1834972 kB
+2026/12/12 21:18:43 online=400 tick=25 late=0 step=0.9ms (sim/dispatch 0.8/0.1ms) peak=1.6ms gc=2 gcCPU=5ms live=20MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+TCP endpoints in ESTABLISHED=832, peak RSS server=65120 kB load=20692 kB, free+reclaimable=1833312 kB
+2026/12/12 21:18:48 online=400 failed=0 disconnected=0
+2026/12/12 21:18:48 hold=8.001s online=400 unique scene/self=400/400 disconnected=0 errors=0 server={GCCycles:3 LiveMiB:25 GCMs:10 SaveMs:0 StepMs:1.413 PhysicsMs:1.265 DispatchMs:0.148 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:400 Ticks:50 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:2001 Checkpoints:0 SaveErrors:0 MaxTickMs:2.206}
+2026/12/12 21:18:48 ticks=40 late=0 commands sent=1600 server commands=1601 scenes=16000 self=16000 rx=1.3MB/s
+2026/12/12 21:18:48 clients with a measured pong=400
+2026/12/12 21:18:48 command + ping RTT samples=1600 p50=0ms p95=1ms p99=1ms max=4ms
+2026/12/12 21:18:48 step start through scene receive samples=16000 p50=2ms p95=3ms p99=5ms max=6ms
+2026/12/12 21:18:48 per pilot inter-scene interval samples=15600 p50=200ms p95=201ms p99=203ms max=204ms
+2026/12/12 21:18:48 career all phases: clients with profile=400 training receipts=400 order receipts=98 with fills=3; steady extra queries=830
+2026/12/12 21:18:48 Draining sessions and saving pilot profiles
+profile count after server shutdown=400
+VERIFIED pilots=400 bytes=539694 sealed=true sha256=6e1c33f22e4f16ba5bcd9d7d9d3cfa24bafd15547953667de503212f8decdd6b
+VMTEST PASS
+[   10.268505] reboot: Power down

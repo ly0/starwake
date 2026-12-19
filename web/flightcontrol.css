@@ -1,0 +1,244 @@
+/* The ship and station galleries have independent tube numbers. */
+.flight-members {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  margin: 5px 0 0;
+  height: 5px;
+}
+.flight-members > i {
+  flex: 1;
+  background: linear-gradient(90deg, currentColor var(--survival), #304452 var(--survival));
+  transform: skewX(-16deg);
+  color: #77dfc2;
+}
+.flight-members > i[data-health='warn'] {
+  color: #f0bd5c;
+}
+.flight-members > i[data-health='danger'] {
+  color: #fc785b;
+  box-shadow: 0 0 0 1px #d6523da6;
+}
+.flight-members > i[data-health='gone'] {
+  background: #0a1016;
+  box-shadow: inset 0 0 0 1px #465462;
+}
+.ct-wing .ct-tubes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(93px, 100%), 1fr));
+  gap: 4px;
+  margin: 4px 0 10px;
+  align-items: stretch;
+}
+.ct-wing .ct-tubes > :is(button, span, strong) {
+  min-width: 0;
+  display: block;
+  padding: 7px 6px;
+  background: #102435;
+  border: 1px solid #2b495b;
+  border-radius: 0;
+  font-size: 12px;
+  color: #daedf4;
+  text-align: center;
+  line-height: 1.5;
+}
+.ct-wing .ct-tubes > strong {
+  font-weight: 500;
+  align-content: center;
+  background: transparent;
+  border: 0;
+  color: #84a1b6;
+}
+.ct-wing .ct-tubes > .empty-tube {
+  color: #8495a6;
+  align-content: center;
+  border-color: #233541;
+  background: #111a2491;
+}
+.ct-wing .ct-tubes em {
+  color: #80ccde;
+  font:
+    500 12px ui-monospace,
+    monospace;
+  margin-right: 5px;
+}
+.ct-wing .ct-tubes button:is(:hover, [aria-pressed='true']) {
+  background: #1d485d;
+  border-color: #74c7e3;
+}
+.ct-wing .ct-flight-members {
+  margin: 8px 0;
+  padding: 7px 10px 10px;
+  background: #122432;
+  border-left: 2px solid #5ba4be;
+}
+.ct-wing .ct-flight-members .flight-members {
+  height: 8px;
+  gap: 4px;
+}
+#flight-tubes {
+  position: fixed;
+  z-index: 8;
+  width: 288px;
+  display: flex;
+  flex-direction: column;
+  color: #daecf7;
+  background: linear-gradient(105deg, #0a1825eb, #071522ce);
+  border: 1px solid #48607599;
+  border-top: 1px solid #7598aaab;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+#flight-tubes[hidden],
+body.moored #flight-tubes,
+body.cinema #flight-tubes {
+  display: none;
+}
+#flight-tubes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  cursor: pointer;
+  color: #b9d2e4;
+  font: inherit;
+  min-height: 32px;
+  min-width: 28px;
+  border: none;
+  border-radius: 0;
+  padding: 5px;
+}
+#flight-tubes button:hover:enabled {
+  color: white;
+  background: #41749557;
+}
+#flight-tubes button:focus-visible {
+  outline: 1px solid #94def6;
+  outline-offset: -1px;
+}
+#flight-tubes button:disabled {
+  color: #748795;
+  cursor: default;
+}
+#flight-tubes .sqctrl-head {
+  flex: none;
+  display: flex;
+  padding: 0 3px;
+  background: #1e34444f;
+}
+#flight-tubes .sqctrl-head [data-flight-grip] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  min-width: 18px;
+  padding: 2px;
+  color: #82a4b6;
+}
+#flight-tubes .sqctrl-head [data-flight-grip]:active {
+  cursor: grabbing;
+}
+#flight-tubes .sqctrl-head [data-flight-grip][aria-pressed='true'] {
+  color: #93e8d1;
+}
+#flight-tubes [data-flight-grip] i {
+  display: block;
+  width: 10px;
+  height: 18px;
+  background: radial-gradient(circle at center, currentColor 1px, transparent 1.5px) 0 0 / 5px 6px;
+}
+#flight-tubes .sqctrl-head [data-flight='orders'] {
+  flex: 1;
+  justify-content: start;
+  gap: 7px;
+  color: #a4e5f9;
+}
+#flight-tubes b {
+  font-weight: 500;
+  color: #ecf6ff;
+}
+#flight-tubes .sqctrl-flights {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#flight-tubes .sqctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  border-top: 1px solid #4051647f;
+  padding: 0 3px;
+}
+#flight-tubes .sqctrl-unit {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr minmax(52px, auto);
+  gap: 8px;
+  height: 47px;
+  align-items: center;
+  text-align: left;
+}
+#flight-tubes .sqctrl-unit strong {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: #82c4d8;
+}
+#flight-tubes .sqctrl-unit b {
+  white-space: nowrap;
+}
+#flight-tubes .sqctrl-unit small {
+  text-align: right;
+  color: #b8d7e2;
+  font-size: 11px;
+  line-height: 1.44;
+}
+#flight-tubes .sqctrl-unit em {
+  display: block;
+  color: #89a5b7;
+  font-style: normal;
+}
+#flight-tubes .sqctrl-ammo {
+  margin-left: 5px;
+  color: #daba83;
+  font-size: 10px;
+}
+@media (max-width: 1049px) {
+  #flight-tubes {
+    display: none;
+  }
+}
+#flight-tubes .sqctrl-row[data-selected] {
+  box-shadow: inset 2px 0 #9af4d1;
+  background: linear-gradient(90deg, #28636166, transparent);
+}
+#flight-tubes button[data-flight='vector']:enabled {
+  color: #9be6cc;
+  font:
+    600 12px ui-monospace,
+    monospace;
+  padding-inline: 2px;
+  min-width: 22px;
+}
+#flight-tubes .sqctrl-unit > span {
+  min-width: 0;
+}
+#flight-tubes .sqctrl-unit b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#flight-tubes .sqctrl-unit > span:has(.sqctrl-ammo) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+#flight-tubes .sqctrl-unit .flight-members {
+  grid-column: 1/-1;
+}
+#flight-tubes .sqctrl-head button[data-flight='scramble']:enabled {
+  color: #90ebc7;
+}

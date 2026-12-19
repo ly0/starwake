@@ -1,0 +1,462 @@
+/* The optical field spans the same viewport as the existing renderer.
+   No artificial backdrop, contact or ship model lives in this panel. */
+body.quay-open > :not(#viewport, #quay, dialog, #disconnected),
+body.quay-open #markers,
+body.quay-open #flightLens,
+#quay[hidden] {
+  display: none;
+}
+body.quay-open #quay:not([hidden]) {
+  --rd-white: #f1f8ff;
+  --rd-dim: #afc4d8;
+  --rd-edge: #a4c4de43;
+  --rd-accent: #8cecdf;
+  --rd-gold: #fad49b;
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+  outline: none;
+  color: var(--rd-white);
+  background: linear-gradient(
+    #020911ed,
+    #02091195 62px,
+    transparent 145px,
+    transparent calc(100% - 170px),
+    #030911b3 94%,
+    #030911f2
+  );
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 6px #030910;
+}
+#quay button,
+#quay label {
+  min-width: 0;
+  background: transparent;
+  line-height: 1.35;
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+#quay button:focus-visible,
+#quay label:focus-within {
+  outline: 2px solid #79e6ee;
+  outline-offset: 0;
+}
+#quay button:enabled:hover,
+#quay label:hover {
+  background: #689dc421;
+  color: white;
+  border-color: var(--rd-edge);
+}
+#quay button:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+#quay :is(small, b, strong) {
+  display: block;
+  line-height: 1.5;
+}
+#quay :is(small, b, strong, [data-rd-text='hint']) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#quay small {
+  color: var(--rd-dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+#quay
+  :is(.rd-head, .rd-rail, .rd-meta, .rd-panel, .rd-pilot, .rd-tools, .rd-home, .rd-far, .rd-port),
+#quay [data-rd] {
+  display: flex;
+  align-items: center;
+}
+#quay [data-rd] {
+  justify-content: center;
+}
+#quay [data-rd='chart'][hidden] {
+  display: none;
+}
+#quay .rd-head {
+  justify-content: space-between;
+  padding: clamp(12px, 2.45vh, 32px) clamp(15px, 3vw, 80px) 0;
+  gap: clamp(16px, 1.65vw, 42px);
+}
+.rd-port {
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+}
+.rd-port i {
+  display: flex;
+  align-items: center;
+  color: var(--rd-accent);
+}
+.rd-port span,
+.rd-far span {
+  min-width: 0;
+}
+#quay .rd-port strong {
+  font-weight: 550;
+  font-size: clamp(15px, 1.15vw, 21px);
+  letter-spacing: 0.065em;
+}
+#quay .rd-port small {
+  letter-spacing: 0.11em;
+}
+#quay .rd-far {
+  text-align: right;
+  gap: 10px;
+  padding-inline: 12px 5px;
+  max-width: 44vw;
+  flex: 0 1 auto;
+}
+#quay .rd-far b {
+  color: var(--rd-gold);
+  font: 560 clamp(16px, 1.44vw, 23px)/1.3 var(--digits, system-ui);
+  letter-spacing: 0.05em;
+}
+#quay [data-rd='close'] {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-color: var(--rd-edge);
+  background: #07131ec7;
+}
+.rd-rail {
+  width: fit-content;
+  margin: 0 auto;
+  gap: 2px;
+  padding: 1px;
+  background: #06111dbd;
+  border: 1px solid var(--rd-edge);
+}
+#quay .rd-rail button {
+  width: clamp(68px, 7vw, 92px);
+  height: 33px;
+  color: #d2e3f0;
+}
+#quay .rd-rail [aria-pressed='true'] {
+  background: #428eaa4a;
+  color: #b0fafe;
+  border-bottom-color: #96e0eb;
+}
+#quay .rd-controls {
+  position: absolute;
+  bottom: clamp(12px, 3vh, 42px);
+  width: min(92vw, 875px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#quay .rd-meta {
+  justify-content: space-between;
+  color: var(--rd-dim);
+  gap: 10px;
+  margin-bottom: 8px;
+}
+#quay .rd-meta button {
+  height: 32px;
+  min-width: 34px;
+  border-color: var(--rd-edge);
+  background: #03131fcd;
+  color: var(--rd-dim);
+  font-size: 12px;
+}
+#quay .rd-meta [aria-pressed='true'] {
+  color: var(--rd-accent);
+  border-color: #88c5c685;
+}
+#quay [data-rd='filter'] {
+  gap: 9px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+#quay [data-rd='filter'] b {
+  color: var(--rd-white);
+}
+#quay [data-rd-text='hint'] {
+  font-size: 12px;
+}
+.rd-tools {
+  gap: 4px;
+}
+#quay .rd-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(112px, 0.68fr) minmax(0, 1.02fr) 88px;
+  background: linear-gradient(112deg, #0e2433ea, #06111ee6 42%, #0c1824eb);
+  border: 1px solid var(--rd-edge);
+  box-shadow:
+    0 8px 30px #0004,
+    inset 0 1px #82f0ff09;
+  min-height: 78px;
+  padding: 10px;
+  gap: 9px;
+}
+#quay .rd-pilot {
+  min-width: 0;
+  justify-content: space-between;
+}
+#quay .rd-pilot label {
+  position: relative;
+  text-align: center;
+  padding: 4px 6px;
+  flex: 1;
+}
+#quay .rd-pilot b,
+#quay .rd-related b {
+  font-size: 15px;
+  font-weight: 530;
+}
+#quay :is(.rd-match, .rd-pilot) select {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  color-scheme: dark;
+}
+.rd-pilot button {
+  width: 34px;
+  height: 46px;
+  flex: none;
+}
+#quay .rd-reading {
+  text-align: center;
+  border-inline: 1px solid var(--rd-edge);
+  min-width: 0;
+  padding: 0 4px;
+}
+#quay .rd-reading strong {
+  font: 550 clamp(19px, 1.5vw, 25px)/1.35 var(--digits, system-ui);
+  color: var(--rd-gold);
+}
+#quay .rd-related {
+  display: block;
+  text-align: left;
+  padding: 4px 9px;
+}
+#quay .rd-related small {
+  color: var(--rd-accent);
+}
+#quay [data-rd='self'] {
+  width: 100%;
+  gap: 6px;
+  height: 42px;
+  color: var(--rd-accent);
+  border-color: #80c4da57;
+  background: #31869b17;
+}
+@media (max-width: 850px) {
+  #quay .rd-controls {
+    width: 96vw;
+  }
+  #quay .rd-panel {
+    grid-template-columns: minmax(0, 1.31fr) minmax(103px, 0.76fr) minmax(0, 1fr) 68px;
+    gap: 3px;
+    padding: 5px;
+    min-height: 63px;
+  }
+  #quay .rd-pilot button {
+    width: 26px;
+  }
+  #quay .rd-head {
+    gap: 9px;
+  }
+  #quay .rd-pilot b,
+  #quay .rd-related b {
+    font-size: 13px;
+  }
+  #quay small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 670px) {
+  #quay .rd-port i {
+    display: none;
+  }
+  #quay .rd-head {
+    padding: 12px 10px 0;
+    gap: 4px;
+  }
+  #quay .rd-rail {
+    margin: 10px auto 0;
+  }
+  #quay .rd-head .rd-far {
+    max-width: 41vw;
+    gap: 1px;
+    padding-inline: 4px 0;
+  }
+  #quay .rd-port strong {
+    font-size: 14px;
+  }
+  #quay .rd-head .rd-port small {
+    letter-spacing: 0.04em;
+  }
+  #quay .rd-panel {
+    grid-template-columns: minmax(0, 1.5fr) minmax(96px, 0.8fr) 63px;
+    gap: 2px;
+    padding: 4px;
+  }
+  #quay .rd-pilot {
+    grid-column: 1/3;
+  }
+  #quay .rd-pilot label {
+    padding: 1px 4px;
+  }
+  #quay .rd-reading {
+    grid-row: 2;
+    grid-column: 2/4;
+    border-right: none;
+  }
+  #quay .rd-reading strong {
+    font-size: 18px;
+  }
+  #quay .rd-related {
+    grid-area: 2/1/3/2;
+    text-align: center;
+    padding: 1px 4px;
+  }
+  #quay .rd-meta {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  #quay [data-rd-text='hint'] {
+    display: none;
+  }
+  #quay .rd-tools [data-rd] {
+    width: 40px;
+    height: 35px;
+  }
+  #quay .rd-controls {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  #quay [data-rd='self'] {
+    height: 36px;
+  }
+  #quay .rd-rail button {
+    width: min(18vw, 76px);
+  }
+  #quay .rd-pilot button {
+    width: 32px;
+    height: 36px;
+  }
+}
+@media (max-height: 570px) {
+  #quay .rd-head {
+    padding-top: 6px;
+    padding-inline: 10px;
+  }
+  #quay .rd-rail {
+    margin-top: 4px;
+  }
+  #quay .rd-rail button {
+    height: 28px;
+  }
+  #quay .rd-controls {
+    bottom: 4px;
+  }
+  #quay .rd-meta {
+    margin-bottom: 3px;
+  }
+  #quay .rd-meta button,
+  #quay .rd-tools [data-rd] {
+    height: 27px;
+  }
+  #quay .rd-panel {
+    padding: 2px 5px;
+    min-height: 47px;
+  }
+  #quay .rd-pilot button {
+    height: 36px;
+  }
+  #quay .rd-pilot label {
+    padding: 0 4px;
+  }
+  #quay .rd-related {
+    padding-block: 0;
+  }
+  #quay .rd-reading strong {
+    font-size: 16px;
+  }
+  #quay .rd-port strong {
+    font-size: 13px;
+  }
+  #quay [data-rd='self'] {
+    height: 35px;
+  }
+}
+@media (max-height: 420px) and (min-width: 520px) and (max-width: 670px) {
+  #quay .rd-panel {
+    grid-template-columns: minmax(0, 1.4fr) minmax(86px, 0.83fr) minmax(0, 1fr) 44px;
+  }
+  #quay .rd-pilot,
+  #quay .rd-reading,
+  #quay .rd-related {
+    grid-area: auto;
+  }
+  #quay .rd-related {
+    padding: 0 3px;
+  }
+  #quay .rd-reading {
+    border-right: 1px solid var(--rd-edge);
+  }
+  #quay [data-rd='self'] .icon {
+    display: none;
+  }
+  #quay [data-rd-text='hint'] {
+    display: block;
+  }
+  #quay .rd-meta {
+    gap: 7px;
+  }
+}
+
+body:not(.cinema) .viewtools [data-act='quay'],
+.moored .viewtools [data-act='quay'] {
+  display: none;
+}
+body.cinema:not(.moored) .viewtools button[data-act='quay'] {
+  display: grid;
+  place-items: center;
+}
+
+#quay .rd-match {
+  position: relative;
+  cursor: pointer;
+}
+#quay [data-rd='unity'][hidden],
+#quay .rd-related[hidden] {
+  display: none;
+}
+@media (max-width: 519px) and (max-height: 420px) {
+  #quay .rd-controls {
+    bottom: 2px;
+  }
+  #quay .rd-head small {
+    font-size: 10px;
+  }
+  #quay .rd-pilot button {
+    height: 31px;
+  }
+  #quay .rd-panel {
+    row-gap: 0;
+  }
+  #quay .rd-panel small {
+    font-size: 10px;
+  }
+  #quay .rd-related,
+  #quay .rd-pilot b {
+    font-size: 12px;
+  }
+  #quay [data-rd='self'] {
+    height: 30px;
+  }
+}

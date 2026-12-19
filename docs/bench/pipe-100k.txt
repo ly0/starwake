@@ -1,0 +1,22 @@
+2026/12/13 02:01:49 IN-PROCESS NET.PIPE - excludes TCP, TLS and network devices
+2026/12/13 02:01:54 online=12998 failed=0 disconnected=0
+2026/12/13 02:01:59 online=25998 failed=0 disconnected=0
+2026/12/13 02:02:04 online=38998 failed=0 disconnected=0
+2026/12/13 02:02:09 online=51998 failed=0 disconnected=0
+2026/12/13 02:02:14 online=64998 failed=0 disconnected=0
+2026/12/13 02:02:19 online=77998 failed=0 disconnected=0
+2026/12/13 02:02:24 online=90998 failed=0 disconnected=0
+2026/12/13 02:02:27 ramp=38.473501792s joined=100000 online=100000 failed=0 server={Service:starwake Online:100000 Ticks:192 TickMs:200 SnapshotEvery:5 Overruns:2 SlowConsumers:0 Commands:336217 Checkpoints:1 SaveErrors:0 MaxTickMs:265.675}
+2026/12/13 02:02:29 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:34 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:39 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:44 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:49 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:54 online=100000 failed=0 disconnected=0
+2026/12/13 02:02:59 online=100000 failed=0 disconnected=0
+2026/12/13 02:03:04 online=100000 failed=0 disconnected=0
+2026/12/13 02:03:09 online=100000 failed=0 disconnected=0
+2026/12/13 02:03:12 hold=45.000s online=100000 unique scene/self=100000/100000 disconnected=0 errors=0 server={Service:starwake Online:100000 Ticks:416 TickMs:200 SnapshotEvery:5 Overruns:8 SlowConsumers:0 Commands:1236039 Checkpoints:2 SaveErrors:0 MaxTickMs:346.631}
+2026/12/13 02:03:12 ticks=224 late=6 commands sent=899816 server commands=899822 scenes=5276325 self=5276284 rx=599.2MB/s
+2026/12/13 02:03:12 clients with a measured pong=100000
+2026/12/13 02:03:12 command + ping RTT samples=899689 p50=0ms p95=4ms p99=29ms

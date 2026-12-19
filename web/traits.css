@@ -1,0 +1,138 @@
+/* Shipboard training comparison. The exhibit and whichever section the
+   pilot is reading keep their own scroll position between new readings. */
+.ht-body{
+  --ht-draft:#ffcf91;
+  display:grid;grid-template-columns:clamp(178px,18%,230px) minmax(285px,.91fr) minmax(317px,1.09fr);
+  grid-template-rows:minmax(0,1fr);flex:1;min-height:0;background:#081521a3;
+}
+.ht-body :is(.ht-library,.ht-lab,.ht-matrix){min-height:0;min-width:0}
+.ht-body :is(.ht-lab,.ht-matrix,.ht-vessels){overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.ht-body header,.ht-caption,.ht-class>:is(div,footer),.ht-label,.ht-instrument{
+  display:flex;align-items:center;justify-content:space-between;gap:5px
+}
+.ht-body header{font-size:13px;color:var(--ss-paper);min-height:42px;padding:0 1px}
+.ht-body header strong{font-weight:600;letter-spacing:.04em}
+.ht-body header span,.ht-body header small,.ht-body p,.ht-body small{
+  font-size:12px;color:#9db7ca;line-height:1.5
+}
+.ht-body p{margin:12px 0}
+.ht-library{display:flex;flex-direction:column;border-right:var(--ss-rule);background:#06101a9e}
+.ht-library>header{padding:0 12px;border-bottom:var(--ss-rule)}
+.ht-vessels{min-height:0}
+.ht-vessels h5{background:#13283a;position:sticky;top:0;z-index:1;margin:0;
+  padding:7px 13px;color:#b0cde1;font-weight:500;font-size:12px;letter-spacing:.1em}
+.ht-body .btn.ht-pick{
+  display:flex;justify-content:flex-start;align-items:center;gap:9px;border:none;min-height:54px;
+  margin:0;width:100%;background:transparent;box-shadow:none;text-align:left;
+  padding:5px 10px;border-left:2px solid transparent;border-bottom:1px solid #a8d5ed0e
+}
+.ht-pick .vessel{object-fit:contain;width:34%;height:44px;filter:drop-shadow(0 2px 4px #0009)}
+.ht-pick strong,.ht-pick small{display:block;white-space:normal;line-height:1.4}
+.ht-body .ht-pick strong{font-size:13px;font-weight:500;color:#c8def0}
+.ht-body .ht-pick small{font-size:11px;margin-top:3px}
+.ht-body .btn.ht-pick:hover{background:#33729426}
+.ht-body .btn.ht-pick.selected{
+  background:linear-gradient(92deg,#47869a69,#26537421);border-left-color:#9bf4ff
+}
+.ht-body .ht-pick.selected strong{color:#fff}
+.ht-lab{padding:0 12px 9px}
+.ht-photo{
+  isolation:isolate;position:relative;min-height:216px;height:clamp(224px,34vh,372px);
+  margin:0 -12px;overflow:hidden;box-shadow:inset 0 -1px #84c9da28;
+  background:radial-gradient(ellipse at 54% 56%,color-mix(in srgb,var(--hull-color) 22%,#101f2b),#05101b 76%)
+}
+.ht-photo .model-holder{inset:18% 3% 11%;z-index:1}
+.ht-grid{position:absolute;inset:0;opacity:.64;mask-image:radial-gradient(ellipse,#fff 16%,transparent 83%);
+  background-image:linear-gradient(#86c5ec13 1px,transparent 1px),linear-gradient(90deg,#86c5ec13 1px,transparent 1px);
+  background-size:20px 20px;background-position:center}
+.ht-grid::after,.ht-grid::before{content:"";position:absolute;height:73%;aspect-ratio:1;
+  left:50%;top:54%;transform:translate(-50%,-50%);border:1px solid #99dcff3d;border-radius:50%}
+.ht-grid::before{height:78%;border-style:dashed;opacity:.67}
+.ht-caption,.ht-scale{position:absolute;left:14px;right:14px;pointer-events:none;z-index:2}
+.ht-caption{top:11px;align-items:flex-start;text-shadow:0 2px 6px #00162e}
+.ht-caption>span{color:#a0deed;font-size:11px;padding:3px 7px;background:#277aa333;border:1px solid #70cee644}
+.ht-caption h3{margin:2px 0;font-weight:500;font-size:clamp(18px,1.4vw,23px);color:#f2f7ff;letter-spacing:.085em}
+.ht-scale{bottom:8px;display:flex;gap:10px;align-items:center}
+.ht-scale i{flex:1;height:8px;background:linear-gradient(#89bece65,#89bece65) 0 50%/100% 1px no-repeat;border-left:1px solid #8bc5d692}
+.ht-scale i:last-child{transform:rotate(180deg)}
+.ht-scale small,.ht-caption small{letter-spacing:.045em}
+.ht-open{display:flex;padding:9px 0;gap:6px;border-bottom:var(--ss-rule)}
+.ht-open .btn{flex:1}
+.ht-lab>header{margin:6px 0 2px}
+.ht-lab>header>div{display:flex;gap:3px}
+.ht-body .btn.small{font-size:12px;min-height:27px;padding:3px 7px}
+.ht-body .btn.selected{background:#23567387;color:#c9f6ff;border-color:#5896ab91}
+.ht-class{border-top:var(--ss-rule);background:linear-gradient(#142c4077,transparent);padding:10px 9px 6px}
+.ht-class strong{font-weight:500;font-size:13px;color:var(--ss-paper)}
+.ht-class span{color:#b2d4e3;font-size:11px}
+.ht-grade{margin:10px 0 4px}
+.ht-body .btn.ht-step{font:500 13px/1.3 ui-monospace,monospace;min-height:29px;
+  flex:1;margin:0;background:#061724;color:#b1c6d7;border:1px solid #83bee73d;padding:0}
+.ht-body .btn.ht-step:hover{background:#28678b77}
+.ht-body .btn.ht-step.selected{color:var(--ht-draft);background:#e3a8561a;border-color:#ffde9277}
+.ht-body .btn.ht-step.ht-trained{box-shadow:inset 0 -2px var(--ss-glow)}
+.ht-body .btn.ht-step.ht-trained.selected{color:#d5f6ff;background:#1e475f;border-color:#49788a}
+.ht-class footer small{margin-right:auto;font-size:11px}
+.ht-matrix{padding:0 14px 12px;border-left:var(--ss-rule);background:#0815219e}
+.ht-body .ht-diff{color:var(--ht-draft)}
+.ht-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 12px}
+.ht-figure{padding:8px 12px;border-left:2px solid #76c6da88;background:linear-gradient(100deg,#21475c92,#19304355)}
+.ht-figure b{display:block;font-size:19px;color:#c3f3ff;line-height:1.64;font-weight:500}
+.ht-figure span{color:#8eacbf;font-size:11px}
+.ht-row,.ht-label{
+  display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(60px,18%));align-items:center;gap:5px;
+  padding:7px 6px;border-bottom:1px solid #8dcae519;font-size:13px;color:#dcebf6;
+}
+.ht-label{position:sticky;top:0;z-index:2;background:#13283a;color:#a2c0d5;font-size:12px}
+.ht-label strong{font-weight:500;letter-spacing:.08em}
+.ht-row small{display:block;color:#89a9bf;margin-top:3px;line-height:1.45;font-size:11px}
+.ht-row b,.ht-label span{font-weight:500;text-align:right}
+.ht-row b:nth-of-type(1){color:#b2dfe9}
+.ht-row:hover{background:#529ac114}
+.ht-body .btn.ht-instrument{display:flex;width:100%;justify-content:space-between;font-size:12px;margin-bottom:3px}
+.ht-instrument b{font-weight:500;color:#90dce5}
+.ct-wing-stats{padding-top:7px;border-top:1px solid #80bada25}
+@media(max-width:960px){
+  .ht-body{grid-template-columns:minmax(148px,.47fr) minmax(231px,.8fr) minmax(282px,1fr)}
+  .ht-matrix{padding-inline:8px}
+  .ht-row,.ht-label{font-size:12px;grid-template-columns:minmax(0,1fr) repeat(2,50px);padding-inline:4px}
+  .ht-body .btn.ht-pick{padding-inline:6px;gap:5px}
+  .ht-class{padding-inline:6px}
+  .ht-class strong{font-size:12px}
+  .ht-body .btn.small{font-size:11px}
+  .ht-figure{padding-inline:7px}
+}
+@media(max-width:780px),(max-height:490px){
+  .ht-body{display:flex;flex:0 0 auto;flex-direction:column}
+  .ht-body :is(.ht-lab,.ht-matrix){overflow:visible}
+  .ht-library{flex-direction:row;border:none;min-height:64px;align-items:center;border-bottom:var(--ss-rule)}
+  .ht-vessels{display:flex;align-items:center;overflow:auto}
+  .ht-vessels h5,.ht-library header{display:none}
+  .ht-body .btn.ht-pick{width:144px;flex:none}
+  .ht-lab,.ht-matrix{padding-inline:12px}
+  .ht-photo{height:230px}
+  .ht-body .ht-open .btn{min-height:33px}
+  .ht-body .ht-step.btn{min-height:34px}
+  .ht-row,.ht-label{grid-template-columns:minmax(0,1fr) repeat(2,minmax(52px,17%))}
+  .ht-matrix .ht-label{position:static}
+}
+@media(max-width:585px){
+  .ss-top .ss-nav .btn{min-width:0;line-height:1.3;white-space:normal;padding-inline:3px;letter-spacing:0}
+  .ss-top .ss-nav .btn svg{display:none}
+}
+@media(max-width:405px){
+  .ss-top .ss-nav .btn{font-size:11px;padding-inline:2px;gap:0}
+  .ss-top .ss-nav{min-height:41px}
+}
+.ht-body .ht-inherent{grid-template-columns:minmax(0,1fr) auto;min-height:32px;column-gap:14px}
+.ht-body .ht-inherent b{min-width:68px}
+.ht-body .ht-inherent span{grid-column:auto}
+.ht-body .ht-inherent b:first-of-type{color:#c3edf5}
+@media(max-width:960px){
+ .ht-body .ht-row:not(.ht-inherent){column-gap:9px;grid-template-columns:minmax(0,1fr) 53px 53px}
+}
+.ht-aid{margin-top:10px;padding:11px 12px;border-left:2px solid #6ce1cb;
+  background:linear-gradient(110deg,#1b514d73,#1739446b);font-size:12px}
+.ht-aid>div:first-child{display:flex;align-items:baseline;justify-content:space-between;color:#bcefe2}
+.ht-aid>div>strong{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.ht-aid small{color:#accccf;font-size:11px;line-height:1.5}

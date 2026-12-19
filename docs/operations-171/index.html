@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta name="color-scheme" content="dark">
+<title>星潮 · 作战档案</title>
+<link rel="stylesheet" href="archive.css">
+</head>
+<body>
+<header class="top">
+  <svg width="41" height="41" viewBox="-24 -24 48 48" fill="none" stroke="currentColor" aria-hidden="true">
+    <circle r="16.5" stroke-width=".75" stroke-dasharray="55 8 35 6"/>
+    <path d="M-23 7C-23 2 14-14 21-8S-9 14-18 11" stroke-width="1"/>
+    <path d="M-12 18L1-19L8 2L2 0L0-7L-5 10Z M-3 8L11 5L5 11Z" stroke="none" fill="currentColor"/>
+  </svg>
+  <div class="brand">星潮 <small>STARWAKE</small></div>
+  <span class="divider"></span>
+  <h1>作战档案</h1>
+  <small class="version">回放 0.171</small>
+  <span class="spacer"></span>
+  <button id="browse" aria-controls="drawer" aria-expanded="false">选择行动</button>
+  <a id="launch" href="http://127.0.0.1:8791/?pilots=1" target="_blank" rel="noopener noreferrer">进入试玩服 <span aria-hidden="true">↗</span></a>
+</header>
+<div class="layout">
+<div id="shade" hidden></div>
+<aside id="drawer" aria-label="筛选行动">
+  <div class="find">
+    <div class="railHead"><h2>行动目录</h2><span id="total"></span><button id="close" aria-label="关闭行动目录">×</button></div>
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/>
+      </svg>
+      <input id="query" type="search" placeholder="检索行动、目标、舰船" aria-label="检索行动、目标、舰船">
+    </label>
+    <div id="families" aria-label="行动分类"></div>
+    <div class="filters">
+      <select id="party" aria-label="建议人数">
+        <option value="">所有人数</option><option value="one">单人</option>
+        <option value="small">2 – 5 人</option><option value="fleet">6 人以上</option>
+      </select>
+      <select id="security" aria-label="可发起区域">
+        <option value="">全部区域</option>
+        <option value="high">可在高安发起</option><option value="low">可在低安发起</option>
+        <option value="null">可在零安发起</option>
+      </select>
+    </div>
+  </div>
+  <nav id="catalog" aria-label="行动列表"></nav>
+  <div class="railFoot">建议人数与难度 · 按活动类型排列</div>
+</aside>
+<main>
+  <div id="mission">
+    <section class="hero">
+      <img id="cover" alt="">
+      <div class="heroText">
+        <div id="sector"></div>
+        <h2 id="name"></h2>
+        <div id="summary"></div>
+      </div>
+      <span id="number"></span>
+    </section>
+    <nav id="tabs" aria-label="切换档案">
+      <button data-page="viewer" class="on" aria-pressed="true">战术回放</button>
+      <button data-page="brief" aria-pressed="false">行动简报</button>
+      <button data-page="guide" aria-pressed="false">飞行手册</button>
+      <span class="spacer"></span>
+      <span class="stream" id="stream"></span>
+      <a id="playOp" target="_blank" rel="noopener noreferrer" hidden>开始演习 <span aria-hidden="true">↗</span></a>
+    </nav>
+    <div id="fail" role="alert" hidden></div>
+    <div id="viewer">
+      <div class="theatre">
+        <div id="display">
+          <canvas id="scope" aria-label="演习位置投影图。点选标记检查目标，也可在右侧列表选择。"></canvas>
+          <div id="bar">
+            <div class="projection">
+              <button id="tilt" title="切换俯视和斜视">切换俯视</button>
+              <button id="tags" aria-pressed="true" title="开关标注">标注</button>
+              <button id="physical" aria-pressed="false" title="按实际比例显示可测量舰体的包围球">尺度</button>
+            </div>
+            <div class="spacer"></div>
+            <div class="projection">
+              <button id="shrink" aria-label="缩小">−</button>
+              <button id="fit" title="适应全场，复位视角">全场</button>
+              <button id="grow" aria-label="放大">＋</button>
+            </div>
+          </div>
+          <div id="callout" hidden></div>
+          <div id="legend"><span>我方</span><span>敌舰</span><span>任务物件</span><span>打击预警</span></div>
+        </div>
+        <div id="telemetry">
+          <section id="task">
+            <div class="micro"><b>实时目标</b><span id="wave"></span></div>
+            <div id="phase"></div>
+            <div class="meter"><div id="fill"></div></div>
+            <div id="order"></div>
+          </section>
+          <section id="object">
+            <div class="micro"><b>追踪对象</b><span id="kind"></span></div>
+            <select id="actor" aria-label="切换追踪对象"></select>
+            <div id="detail"></div>
+          </section>
+          <section id="events">
+            <div class="micro"><b>最近交互</b><span id="packet"></span></div>
+            <div id="log"></div>
+          </section>
+        </div>
+      </div>
+      <div id="slider">
+        <div class="scrub">
+          <div id="chapters" aria-hidden="true"></div>
+          <input type="range" id="time" aria-label="回放时间" min="0" value="0" step="1">
+        </div>
+        <div class="transport">
+          <button id="play" title="空格播放或暂停" aria-label="播放回放">▶</button>
+          <button id="start" title="从头查看">回到起点</button>
+          <span class="clock" id="now"></span>
+          <span class="spacer"></span>
+          <select id="points" aria-label="跳转至关键时刻"></select>
+          <select id="speed" aria-label="回放速度">
+            <option value=".25">0.25 ×</option><option value=".5">0.5 ×</option>
+            <option value="1">1 ×</option><option value="2">2 ×</option><option value="4">4 ×</option>
+            <option value="8">8 ×</option><option value="16">16 ×</option><option value="32">32 ×</option>
+          </select>
+        </div>
+      </div>
+      <div id="foot"><span>服务端测试舰队 · 每秒 5 帧 · 图标大小仅作区分</span><span>拖动画面平移　空格播放　← → 逐帧</span></div>
+      <div id="result"></div>
+    </div>
+    <div id="brief" hidden></div>
+    <div id="guide" hidden></div>
+  </div>
+</main>
+</div>
+<dialog id="photo" aria-label="试玩截图">
+  <img alt="" id="large">
+  <div>
+    <span id="caption" aria-live="polite"></span>
+    <button id="previous" title="上一张  ←" aria-label="上一张">←</button>
+    <button id="next" title="下一张  →" aria-label="下一张">→</button>
+    <button id="done">关闭</button>
+  </div>
+</dialog>
+<noscript>请在启用了 JavaScript 的 Chrome 中打开本地档案。</noscript>
+<script src="examples.js"></script>
+<script src="scope.js"></script>
+<script src="archive.js"></script>
+</body>
+</html>

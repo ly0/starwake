@@ -1,0 +1,741 @@
+/* Compact, independent flight window. All coordinates live in the same
+   panel manager as the overview and chat, including resize and snapping. */
+#aidwatch {
+  position: fixed;
+  z-index: 6;
+  overflow: hidden;
+  inset: 30% auto auto calc(var(--rail) + 10px);
+  width: min(326px, calc(100vw - 20px));
+  border: 1px solid #9ec8df55;
+  border-radius: 2px;
+  background: linear-gradient(115deg, #0c2032f2, #071421ef 65%, #091a2aee);
+  box-shadow: 0 6px 24px #0005;
+  font:
+    12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #deedf6;
+  --aw-line: #aed9f225;
+  --aw-dark: #05121e88;
+  --aw-teal: #79e3d2;
+  --aw-col: #8ed6f6;
+  container-type: inline-size;
+  text-align: left;
+}
+#aidwatch[hidden],
+#aidwatch [hidden],
+#open-aid[hidden],
+#aidwatch.collapsed .aw-content {
+  display: none !important;
+}
+#aidwatch::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40%;
+  height: 1px;
+  background: linear-gradient(to right, #78dec7, transparent);
+  pointer-events: none;
+}
+#aidwatch :is(button, b, small, em) {
+  font-size: inherit;
+  line-height: 1.35;
+}
+#aidwatch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  white-space: nowrap;
+  text-shadow: none;
+  touch-action: manipulation;
+}
+#aidwatch button svg {
+  flex: none;
+  pointer-events: none;
+}
+#aidwatch :is(button:not(:disabled):hover, button:focus-visible) {
+  color: #edfdff;
+  background: #67d0ef24;
+}
+#aidwatch button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+#aidwatch [data-kind='shield'] {
+  --aw-col: #77ccff;
+}
+#aidwatch [data-kind='armor'] {
+  --aw-col: #ffe0ab;
+}
+#aidwatch [data-kind='hull'] {
+  --aw-col: #ff9889;
+}
+#aidwatch [data-kind='power'] {
+  --aw-col: #ffd66c;
+}
+#aidwatch [data-kind='triage'] {
+  --aw-col: var(--aw-teal);
+}
+#aidwatch :is(.aw-head, .aw-call > div, .aw-tabs, .aw-main, .aw-signal, footer, .aw-rack) {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+#aidwatch :is(.aw-head, .aw-call, .aw-tabs) {
+  border-bottom: 1px solid var(--aw-line);
+}
+#aidwatch .aw-head {
+  height: 30px;
+  padding: 0 5px 0 10px;
+  color: var(--aw-teal);
+  background: linear-gradient(95deg, #64c0c114, #12405c0d);
+}
+#aidwatch .aw-head strong {
+  margin: 0 0 0 7px;
+  color: #edf7ff;
+  font-size: 13px;
+  letter-spacing: 1px;
+  font-weight: 590;
+}
+#aidwatch .aw-head output {
+  color: var(--dim);
+  margin: 0 auto 0 10px;
+  font-size: 11px;
+}
+#aidwatch .aw-head output.aw-demand,
+#radio .tabs #open-aid.aw-demand {
+  color: var(--gold);
+}
+#aidwatch .aw-head button {
+  width: 24px;
+  height: 24px;
+  color: #abc4d8;
+  font: 16px/1 var(--digits);
+}
+#aidwatch .aw-call {
+  padding: 5px 9px 8px;
+  background: linear-gradient(90deg, #142c3a50, #172b431a);
+}
+#aidwatch .aw-call > div {
+  height: 21px;
+  gap: 4px;
+}
+#aidwatch .aw-call b {
+  font-size: 11px;
+  color: #acc5d4;
+  font-weight: 500;
+  flex: none;
+}
+#aidwatch
+  :is(.aw-status, .aw-crew, .aw-title b, .aw-title small, .aw-signal small, .aw-caption, .aw-event b) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  white-space: nowrap;
+}
+#aidwatch .aw-status {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--dim);
+}
+#aidwatch [data-aw='clear'] {
+  height: 20px;
+  padding: 0 5px;
+  color: var(--aw-teal);
+  flex-shrink: 0;
+}
+#aidwatch .aw-call .aw-kind {
+  height: 27px;
+  margin-top: 3px;
+}
+#aidwatch .aw-kind button {
+  flex: 1;
+  position: relative;
+  height: 100%;
+  color: var(--aw-col);
+  background: #13293a;
+  border: 1px solid #8daec82f;
+  font-size: 12px;
+}
+#aidwatch .aw-kind button i,
+#aidwatch .aw-rack i {
+  position: absolute;
+  pointer-events: none;
+  inset: auto auto -1px -1px;
+  height: 2px;
+  width: var(--reserve);
+  background: var(--aw-col);
+  opacity: 0.72;
+}
+#aidwatch .aw-kind button[aria-pressed='true'],
+#aidwatch .aw-rack .matching {
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--aw-col) 13%, transparent);
+  border-color: var(--aw-col);
+}
+#aidwatch .aw-tabs {
+  height: 27px;
+  gap: 1px;
+  background: var(--aw-dark);
+}
+#aidwatch .aw-tabs button {
+  color: #a7bacb;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 11px;
+  gap: 6px;
+}
+#aidwatch .aw-tabs button b {
+  font-size: 12px;
+  color: #b7d3e4;
+  font-weight: 500;
+}
+#aidwatch .aw-tabs button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--aqua);
+  color: #dbf8ff;
+  background: #79d6ff10;
+}
+#aidwatch .aw-tabs :is([data-aw='priority'], [data-aw='prune']) {
+  margin-left: auto;
+}
+#aidwatch :is([data-aw='star'], [data-aw='priority'])[aria-pressed='true'] svg {
+  fill: var(--gold);
+  color: var(--gold);
+}
+#aidwatch .aw-stream {
+  max-height: clamp(86px, 24vh, 308px);
+  min-height: 49px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+#aidwatch .aw-placeholder {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--dim);
+}
+#aidwatch article {
+  margin: 0;
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--aw-line);
+}
+#aidwatch article:last-child {
+  border-bottom: 0;
+}
+#aidwatch .aw-people article {
+  border-left: 2px solid transparent;
+}
+#aidwatch .aw-people .aw-called {
+  border-left-color: var(--aw-col);
+}
+#aidwatch .aw-main {
+  height: 46px;
+  padding: 0 5px 0 0;
+}
+#aidwatch .aw-current .aw-main {
+  background: #4799b330;
+}
+#aidwatch [data-aw='star'] {
+  color: #6f879f;
+  width: 22px;
+  height: 100%;
+  flex: none;
+}
+#aidwatch .aw-pilot {
+  height: 100%;
+  flex: 1;
+  text-align: left;
+  gap: 7px;
+  justify-content: flex-start;
+}
+#aidwatch .aw-face {
+  flex: none;
+  display: grid;
+  width: 36px;
+  height: 33px;
+  place-items: center;
+  overflow: hidden;
+}
+#aidwatch .aw-face img {
+  width: 36px !important;
+  height: 33px !important;
+  max-width: none;
+  object-fit: cover;
+  margin: 0;
+  padding: 0;
+  border-radius: 1px;
+  background: #091420;
+}
+#aidwatch :is(.aw-title, .aw-right) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+#aidwatch .aw-title {
+  flex: 1;
+  min-width: 0;
+}
+#aidwatch .aw-title b {
+  font-size: 12px;
+  color: #e4f1ff;
+  font-weight: 500;
+}
+#aidwatch .aw-title small {
+  font-size: 11px;
+  color: var(--dim);
+}
+#aidwatch .aw-title small.aw-busy {
+  color: var(--aw-teal);
+}
+#aidwatch .aw-title small.aw-blocked {
+  color: var(--gold);
+}
+#aidwatch .aw-right {
+  width: 26%;
+  max-width: 102px;
+  gap: 4px;
+  text-align: right;
+  padding: 0 3px;
+  font: 12px var(--digits);
+}
+#aidwatch .aw-hp {
+  display: grid;
+  gap: 2px;
+}
+#aidwatch .aw-hp i {
+  display: block;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(to right, var(--color) var(--reserve), #472d32 var(--reserve));
+}
+#aidwatch .aw-hp i:first-child {
+  --color: #82cdf7;
+}
+#aidwatch .aw-hp i:nth-child(2) {
+  --color: #ffe1b6;
+}
+#aidwatch .aw-hp i:last-child {
+  --color: #ff958c;
+}
+#aidwatch .aw-hp i.aw-low {
+  background: linear-gradient(to right, #ff7369 var(--reserve), #622c32 var(--reserve));
+}
+#aidwatch .aw-alarm .aw-title b {
+  color: #ffaaa2;
+}
+#aidwatch [data-aw='lock'] {
+  width: 30px;
+  height: 36px;
+  margin-left: 4px;
+  color: #b7d6e5;
+  gap: 0;
+  flex-direction: column;
+  flex: none;
+}
+#aidwatch [data-aw='lock'] small {
+  font-size: 10px;
+  line-height: 1.17;
+}
+#aidwatch [data-aw='lock'] svg {
+  width: 16px;
+  height: 16px;
+}
+#aidwatch .aw-ready [data-aw='lock'] {
+  color: var(--aw-teal);
+}
+#aidwatch .aw-seeking [data-aw='lock'] {
+  color: var(--gold);
+}
+#aidwatch .aw-seeking .aw-main::after {
+  content: '';
+  height: 1px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--scan);
+  background: var(--gold);
+}
+#aidwatch .aw-signal {
+  padding: 0 8px 0 10px;
+  height: 27px;
+  gap: 8px;
+  background: #183041bd;
+  white-space: nowrap;
+  color: var(--aw-col);
+}
+#aidwatch .aw-signal span {
+  flex: none;
+}
+#aidwatch .aw-signal time {
+  font: 12px var(--digits);
+}
+#aidwatch .aw-signal small {
+  color: #c5d5e1;
+  font-size: 11px;
+}
+#aidwatch .aw-signal button {
+  margin-left: auto;
+  min-width: 42px;
+  height: 21px;
+  color: #b5f1ea;
+  font-size: 11px;
+  background: #27605980;
+  border: 1px solid #80e5cd50;
+}
+#aidwatch .aw-signal button[aria-pressed='true'] {
+  color: var(--gold);
+  background: transparent;
+  border-color: #dcad5f50;
+}
+#aidwatch .aw-events .aw-event {
+  display: grid;
+  grid-template-columns: 52px 16px 1fr 30px 48px;
+  padding: 0 9px;
+  width: 100%;
+  gap: 5px;
+  height: 32px;
+  text-align: left;
+}
+#aidwatch .aw-event > :is(svg, em) {
+  color: var(--aw-col);
+  font-style: normal;
+}
+#aidwatch .aw-event time {
+  color: #9eb7cc;
+  font: 11px var(--digits);
+}
+#aidwatch .aw-event small {
+  text-align: right;
+  font-size: 11px;
+}
+#aidwatch .aw-event b {
+  font-weight: 480;
+}
+#aidwatch .aw-event.aw-past {
+  opacity: 0.62;
+}
+#aidwatch .aw-tools {
+  padding: 6px 9px 8px;
+  background: var(--aw-dark);
+  border-top: 1px solid var(--aw-line);
+}
+#aidwatch .aw-caption {
+  color: #b7d8e7;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+#aidwatch .aw-rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(53px, 1fr));
+  gap: 4px;
+}
+#aidwatch .aw-rack button {
+  position: relative;
+  flex-wrap: wrap;
+  row-gap: 1px;
+  height: 38px;
+  padding: 3px 0 4px;
+  background: #21395180;
+  border: 1px solid #bbd0e828;
+  color: var(--aw-col);
+}
+#aidwatch .aw-rack button b {
+  font: 11px var(--digits);
+}
+#aidwatch .aw-rack button small {
+  width: 100%;
+  font-size: 10px;
+  color: #c9d8e3;
+}
+#aidwatch .aw-rack button.running {
+  border-color: var(--aw-teal);
+}
+#aidwatch .aw-rack button i {
+  width: var(--progress);
+  background: var(--aw-teal);
+}
+#aidwatch .aw-rack button.offline {
+  opacity: 0.55;
+}
+#aidwatch footer {
+  height: 25px;
+  font-size: 10px;
+  color: var(--dim);
+  gap: 5px;
+  padding: 0 9px;
+  border-top: 1px solid var(--aw-line);
+}
+#aidwatch footer button {
+  margin-left: auto;
+  height: 100%;
+  color: #c2ddec;
+}
+#radio .tabs #open-aid {
+  position: relative;
+}
+#radio .tabs #open-aid[aria-expanded='true'] {
+  color: var(--aw-teal, #79e3d2);
+}
+#radio .tabs #open-aid.aw-demand::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+nav [data-page='fleet'][data-distress] {
+  position: relative;
+}
+nav [data-page='fleet'][data-distress]::after {
+  content: attr(data-distress);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  color: #162634;
+  font: 600 10px var(--digits);
+  background: var(--gold);
+  border-radius: 9px;
+  width: 15px;
+  height: 15px;
+}
+@container (width < 270px) {
+  #aidwatch .aw-face {
+    display: none;
+  }
+  #aidwatch .aw-kind button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  #aidwatch .aw-kind svg {
+    height: 12px;
+    width: 12px;
+  }
+}
+@media (max-width: 899px) {
+  #aidwatch {
+    z-index: 19;
+    top: calc(env(safe-area-inset-top, 0px) + 52px);
+    left: 8px;
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #091828fa;
+  }
+  #aidwatch .aw-stream {
+    max-height: 30dvh;
+  }
+  #aidwatch .aw-head,
+  #aidwatch .aw-tabs,
+  #aidwatch .aw-call .aw-kind {
+    height: 34px;
+  }
+  #aidwatch .aw-head button {
+    width: 31px;
+    height: 30px;
+  }
+  #aidwatch .aw-main {
+    height: 51px;
+  }
+  #aidwatch [data-aw='star'] {
+    width: 28px;
+  }
+  #aidwatch [data-aw='lock'] {
+    width: 34px;
+  }
+  #aidwatch .aw-signal {
+    height: 32px;
+  }
+  #aidwatch .aw-signal button {
+    height: 26px;
+    min-width: 50px;
+  }
+  #aidwatch footer span {
+    font-size: 0;
+  }
+  #aidwatch footer span::before {
+    content: '点选队友，轻触准星锁定';
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aidwatch * {
+    transition: none !important;
+  }
+}
+/* On small displays the standard notification stack used to land on
+   top of the answer button. Keep the most recent notice below the panel. */
+@media (max-width: 669px) {
+  body:has(> #aidwatch:not([hidden], .collapsed)) > #toasts {
+    top: var(--aw-notice, 56dvh) !important;
+    max-width: calc(100vw - 24px);
+    pointer-events: none;
+  }
+  body:has(> #aidwatch:not([hidden], .collapsed)) > #toasts > :not(:last-child) {
+    display: none;
+  }
+  #radio.collapsed:has(#open-aid:not([hidden])) {
+    max-width: 164px;
+    width: 164px;
+  }
+  #radio:has(#open-aid:not([hidden])) .tabs {
+    gap: 1px;
+    padding: 0 3px;
+  }
+  #radio:has(#open-aid:not([hidden])) .tabs button.square {
+    width: 24px;
+    flex: none;
+  }
+  #radio:has(#open-aid:not([hidden])) .tabs button[data-channel] {
+    padding-inline: 4px;
+  }
+}
+@media (min-width: 670px) and (max-width: 899px) {
+  body:has(> #aidwatch:not([hidden], .collapsed)) > #toasts {
+    left: calc(50vw + 170px) !important;
+    max-width: calc(100vw - 360px);
+  }
+}
+
+#aidwatch footer {
+  min-height: 26px;
+  white-space: nowrap;
+}
+#aidwatch footer button {
+  flex: none;
+  padding-inline: 4px;
+}
+#aidwatch footer button[aria-pressed='true'] {
+  color: var(--aw-teal);
+  background: #5fccc31f;
+}
+#aidwatch footer button:disabled {
+  opacity: 0.46;
+}
+#aidwatch footer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (width < 284px) {
+  #aidwatch footer span {
+    display: none;
+  }
+}
+.aw-labels {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aw-labels span {
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  left: 0;
+  top: 0;
+  text-shadow: 0 1px 3px #000;
+  font:
+    11px/20px -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  text-align: center;
+  color: #d7edf8;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  border-bottom: 1px solid #a6cdee79;
+  background: linear-gradient(90deg, #152a331f, #08101dbc 32%, #08101dbc 68%, #152a331f);
+}
+.aw-labels span.focus {
+  color: #b0fff3;
+  border-bottom-color: #90efdc;
+}
+.aw-labels span[data-kind='armor'] {
+  color: #fad496;
+  border-bottom-color: #e5bf80;
+}
+.aw-labels span[data-kind='hull'] {
+  color: #ffb19e;
+  border-bottom-color: #f8977d;
+}
+.aw-labels span[data-kind='shield'] {
+  color: #b1e4ff;
+  border-bottom-color: #83cffe;
+}
+.aw-labels span[data-kind='power'] {
+  color: #f9e393;
+  border-bottom-color: #fbd965;
+}
+.aw-labels span[hidden],
+.cinema .aw-labels,
+.cinema #aidwatch,
+.cinema #clinicTag,
+.tactical .aw-labels {
+  display: none !important;
+}
+@media (max-width: 669px) {
+  #aidwatch footer {
+    height: 32px;
+    font-size: 11px;
+  }
+  .aw-labels span {
+    font-size: 10px;
+    line-height: 17px;
+  }
+}
+
+.aw-labels i:not([hidden]) {
+  position: absolute;
+  padding: 1px 8px;
+  color: #affeef;
+  font:
+    550 11px/16px system-ui,
+    sans-serif;
+  background: linear-gradient(90deg, #0b262c38, #0b2229cf, #0b262c38);
+  text-shadow: 0 1px 3px black;
+  letter-spacing: 0.1em;
+  border-top: 1px solid #8fe8d580;
+}
+.aw-labels i::before {
+  content: '';
+  position: absolute;
+  background: #9cffe6;
+  box-shadow: 0 0 6px #82ffc0;
+  left: 50%;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.aw-labels i.above {
+  border-top: 0;
+  border-bottom: 1px solid #8fe8d580;
+}
+.aw-labels i.above::before {
+  top: 100%;
+}

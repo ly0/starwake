@@ -1,0 +1,13 @@
+2026/12/13 05:57:52 workload=career compact=true bundled=true packed=true
+2026/12/13 05:57:53 ramp=740.699708ms joined=8 online=8 failed=0 server={Timing:{DuringSave:0 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:4 At:1797112672764 SimUs:1638 DispatchUs:7 TimerUs:1547 Save:false} TimerDelayUs:20145 Steps:[7 0 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[7 0 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[7 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:1 LiveMiB:14 GCMs:19 SaveMs:0 StepMs:0.105 PhysicsMs:0.101 DispatchMs:0.003 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:8 Ticks:7 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:8 Checkpoints:0 SaveErrors:0 MaxTickMs:1.645}
+2026/12/13 05:57:57 online=8 tick=28 late=0 step=0.1ms (sim/dispatch 0.1/0.0ms) peak=1.6ms gc=1 gcCPU=19ms live=14MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:57:58 hold=5.002s online=8 unique scene/self=8/8 disconnected=0 errors=0 server={Timing:{DuringSave:0 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:4 At:1797112672764 SimUs:1638 DispatchUs:7 TimerUs:1547 Save:false} TimerDelayUs:20145 Steps:[32 0 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[32 0 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[32 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:1 LiveMiB:14 GCMs:19 SaveMs:0 StepMs:0.109 PhysicsMs:0.098 DispatchMs:0.01 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:8 Ticks:32 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:24 Checkpoints:0 SaveErrors:0 MaxTickMs:1.645}
+2026/12/13 05:57:58 ticks=25 late=0 commands sent=16 server commands=16 scenes=200 self=200 rx=0.0MB/s
+2026/12/13 05:57:58 clients with a measured pong=8
+2026/12/13 05:57:58 MB/s sector frames=0.01 owner=0.00 scope=0.00 other=0.01; monotonically increasing frames checked, private owner ID checked=true
+2026/12/13 05:57:58 steady steps overlapping checkpoint=0 late=0; dropped ticker periods=0
+2026/12/13 05:57:58 steady <=25,50,75,100,125,150,175,200,250,300,400,600,1000,over ms; step=[25 0 0 0 0 0 0 0 0 0 0 0 0 0] sim=[25 0 0 0 0 0 0 0 0 0 0 0 0 0] dispatch=[25 0 0 0 0 0 0 0 0 0 0 0 0 0]
+2026/12/13 05:57:58 command + ping RTT samples=16 p50=0ms p95=3ms p99=3ms max=3ms
+2026/12/13 05:57:58 step start through scene receive samples=200 p50=0ms p95=2ms p99=7ms max=7ms
+2026/12/13 05:57:58 per pilot inter-scene interval samples=192 p50=200ms p95=217ms p99=222ms max=223ms
+2026/12/13 05:57:58 career all phases: clients with profile=8 training receipts=8 order receipts=0 with fills=0; steady extra queries=8

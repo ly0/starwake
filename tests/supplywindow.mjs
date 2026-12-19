@@ -1,0 +1,75 @@
+import { game } from './harness.mjs'
+import { charter } from './chartpilot.mjs'
+import assert from 'node:assert/strict'
+const start = 1000000000
+await game(
+  async (pilot) => {
+    const a = await charter(pilot),
+      b = await charter(pilot, 1, 1280, 800)
+    const k = 7067
+    for (const c of [a, b]) {
+      await c.shortcut('market', 'r')
+      await c.wait((k) => messages.workshop?.item === k && !!document.querySelector('.ct-orders'), k)
+    }
+    await a.stable('market')
+    await a.input('units', 4)
+    const buy = await a.quote('dealer')
+    assert(buy.charge > 0 && buy.changes[k] === 4)
+    await a.stable('quote')
+    await a.sign('dealer')
+    await a.input('unitPrice', 23237)
+    await a.pick('life', '90')
+    await a.trade('ask')
+    await a.wait(() => messages.workshop?.open?.length === 1)
+    await a.stable('sell')
+    assert.equal((await a.peek()).open[0].units, 4)
+    await b.hit('refresh')
+    await b.wait(() => messages.workshop?.orders?.some((o) => o.price === 23237 && !o.mine))
+    await b.input('units', 3)
+    await b.stable('buy')
+    const take = await b.quote('takeAsk')
+    assert.equal(take.charge, 3 * 23237)
+    await b.sign('takeAsk')
+    assert.equal((await b.peek()).stock[k], 3)
+    assert.equal((await b.peek()).balance, start - 3 * 23237)
+    await a.hit('refresh')
+    await a.wait(() => messages.workshop?.proceeds === 3 * 23237 && messages.workshop.open?.[0].units === 1)
+    await a.trade('cancel')
+    await a.trade('settle')
+    const x = await a.peek()
+    assert.equal(x.balance, start - buy.charge + 3 * 23237)
+    assert.equal(x.stock[k], 1)
+    await b.input('units', 2)
+    await b.trade('load')
+    await b.hit('jump', '库存')
+    await b.arrive('cargo')
+    await b.wait(() => messages.workshop?.cargo?.[7067] === 2)
+    await b.set('随舰货舱')
+    await b.stable('cargo')
+    await b.trade('store')
+    await b.close()
+    await b.p.keyboard.press('b')
+    await b.tab('desk')
+    await b.p.locator('#findGoods').fill('温带指挥中心')
+    await b.p.locator('.shelf-item').filter({ hasText: '温带指挥中心' }).first().click()
+    await b.arrive('market')
+    await b.wait(() => messages.workshop?.item === 6825)
+    await b.set('属性')
+    await b.stable('center')
+    await b.set('买卖')
+    for (const width of [1440, 1000, 840, 660, 390, 320]) {
+      await b.p.setViewportSize({ width, height: Math.min(900, width + 430) })
+      await b.stable('width' + width)
+    }
+    await b.hit('set', '选择商品')
+    await b.input('match', '投影')
+    await b.input('match', '深渊引线')
+    await b.wait(() => document.querySelectorAll('.ct-lot').length === 35)
+    await b.stable('list')
+    await b.click('.ct-lot')
+    await b.wait(() => messages.workshop?.item === 7030)
+    await b.stable('detail')
+    console.log('PASS market, holdings and two-player transfer with 90 day escrow and cancellation')
+  },
+  { states: Array.from({ length: 2 }, () => ({ Docked: true, Credits: start })) },
+)

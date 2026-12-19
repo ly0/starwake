@@ -1,0 +1,39 @@
+
+> starwake@0.8.0 test:campaign
+> node tests/campaign.mjs
+
+5s 01 离开阴影 曙光星系 33500 CR
+13s 02 归航灯 曙光星系 35150 CR
+24s 03 铸成星光 曙光星系 39170 CR
+30s 04 第七个波峰 曙光星系 42570 CR
+34s 05 沉睡的邮筒 曙光星系 49070 CR
+45s 06 迟到的人 曙光星系 57070 CR
+48s 07 新坐标 朔望-033 62670 CR
+54s 08 无声的交换 朔望-033 73010 CR
+65s 09 断裂的舱段 朔望-033 81810 CR
+71s 10 造船的人 朔望-033 17110 CR
+86s 11 接力 鎏金-033 33910 CR
+113s 12 在远方点灯 鎏金-033 31310 CR
+143s 13 灰烬通告 鎏金-033 49310 CR
+165s wave 1 空鸣游弋体 shield 260 hull 175
+167s wave 1 空鸣破片 shield 255 hull 175
+173s wave 2 相移修复体 shield 239 hull 175
+178s wave 2 潜光护卫 shield 191 hull 175
+193s wave 3 门阙 · 寂海守望者 shield 35 hull 175
+193s 14 越过静线 鎏金-033 83610 CR
+216s 15 寂海回声 鎏金-033 110110 CR
+216s PASS live campaign and two restarts {
+  mined: 50,
+  defeats: 10,
+  sorties: 5,
+  losses: 0,
+  battles: 1,
+  scans: 2,
+  recoveries: 3,
+  salvages: 1,
+  jumps: 2,
+  sold: 30,
+  produced: 1,
+  couriers: 1,
+  assists: 0
+}

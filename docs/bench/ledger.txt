@@ -1,0 +1,17 @@
+=== RUN   TestStreamingWorldParity
+--- PASS: TestStreamingWorldParity (0.01s)
+=== RUN   TestJournalMultipleReadersAcrossRollover
+--- PASS: TestJournalMultipleReadersAcrossRollover (0.01s)
+=== RUN   TestExchangeCutVsDisconnect
+--- PASS: TestExchangeCutVsDisconnect (0.02s)
+goos: darwin
+goarch: arm64
+pkg: starwake/internal/sim
+cpu: Apple M5 Ultra
+BenchmarkLedgerEncoding
+BenchmarkLedgerEncoding/whole
+BenchmarkLedgerEncoding/whole-36         	      30	  36741490 ns/op	 529.84 MB/s	23027808 B/op	    8199 allocs/op
+BenchmarkLedgerEncoding/stream
+BenchmarkLedgerEncoding/stream-36        	      37	  34301276 ns/op	 567.54 MB/s	  300675 B/op	   16390 allocs/op
+PASS
+ok  	starwake/internal/sim	2.764s

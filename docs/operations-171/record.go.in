@@ -1,0 +1,115 @@
+// Installed by capture.py only in the test overlay. No live session, save
+// file, transport, bypass or alternate simulation loop participates.
+package sim
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+type trackBook struct {
+	Plan                                                                               operationPlan
+	Enemy                                                                              *enemyDoctrine
+	Office, Contact, Place, Group, Outcome                                             string
+	Security                                                                           float64
+	Star, Damage, Received, Seconds, Effects, Contributors, Settled, Lost, Credits, LP int
+	Actors                                                                             map[string]trackActor
+	Frames                                                                             []trackFrame
+	Bursts                                                                             []trackBurst
+	seq                                                                                uint64
+}
+type trackActor struct {
+	Name                  string
+	Hull, HP, Shield, Rim int
+}
+type trackBurst struct {
+	At                     int
+	Source, Victim, Effect string
+	Amount                 int
+	Where                  [3]int
+}
+type trackFrame struct {
+	Time, Wave, Count, Max, Next, Contact, Window int
+	Phase, Instruction                            string
+	Pulse                                         int
+	Blast                                         [3]int
+	Actors                                        []trackContact
+}
+type trackContact struct {
+	ID, Role, Action                      string
+	XYZ                                   [3]int
+	HP, Shield, Step, Units, Score, Power int
+	Protected                             bool
+}
+
+func mPosition(x, y, z float64) [3]int {
+	return [3]int{int(math.Round(x * 1000)), int(math.Round(y * 1000)), int(math.Round(z * 1000))}
+}
+func trackBegin(g *operationGrid) *trackBook {
+	v := g.record
+	a := v.plan()
+	sys := geo.Stars[v.Star]
+	return &trackBook{Plan: *a, Enemy: a.doctrine(v.Star), Office: codex.Agents[a.Agent].Network, Contact: codex.Agents[a.Agent].Name, Place: sys.Name, Group: geo.Groups[sys.Group].Name, Star: v.Star, Security: float64(sys.Security), Actors: map[string]trackActor{}}
+}
+func (d *trackBook) note(z *sector, g *operationGrid, team []*pilot) {
+	v := g.record
+	r := g.goal(nil, z.world.now())
+	f := trackFrame{Time: len(d.Frames), Wave: r.Wave, Count: r.Count, Max: r.Total, Phase: r.Phase, Instruction: r.Instruction, Next: r.Next, Contact: r.Contact, Window: r.Window, Pulse: v.Pulse, Blast: mPosition(v.Blast[0], v.Blast[1], v.Blast[2]), Actors: []trackContact{}}
+	friendly := map[string]bool{}
+	for i, u := range team {
+		friendly[u.ID] = true
+		if u.grid != z || u.crossing() || u.inCapsule() {
+			continue
+		}
+		name := fmt.Sprintf("%02d · %s", i+1, codex.Hulls[u.Active].Name)
+		d.Actors[u.ID] = trackActor{name, u.Active, u.MaxHull, u.MaxShield, u.ship.RimM}
+		f.Actors = append(f.Actors, trackContact{ID: u.ID, Role: "pilot", XYZ: mPosition(u.ship.X, u.ship.Y, u.ship.Z), HP: u.Hull, Shield: u.Shield, Power: u.Energy, Action: u.Action, Score: v.Crew[u.ID].Points})
+	}
+	for _, m := range r.Marks {
+		e := z.objects[m.ID]
+		if e == nil {
+			continue
+		}
+		prior := d.Actors[e.ID]
+		peak := max(prior.Shield, e.Shield, e.peakShield, g.meta[e].Peak)
+		d.Actors[e.ID] = trackActor{e.Name, e.Class, max(prior.HP, e.MaxHP, e.HP), peak, e.RimM}
+		f.Actors = append(f.Actors, trackContact{ID: e.ID, Role: m.Role, XYZ: mPosition(e.X, e.Y, e.Z), HP: e.HP, Shield: e.Shield, Step: m.Step, Units: m.Units, Action: m.Act, Protected: e.Immortal || m.Role == "core" && m.Act == ""})
+	}
+	for _, a := range z.effects {
+		if a.Seq <= d.seq {
+			continue
+		}
+		d.seq = a.Seq
+		d.Bursts = append(d.Bursts, trackBurst{f.Time, a.Source, a.Victim, a.Effect, a.Amount, mPosition(a.X, a.Y, a.Z)})
+		switch a.Effect {
+		case "pulse", "tide", "prism", "shard", "kite", "nova", "null":
+			if friendly[a.Source] && !friendly[a.Victim] {
+				d.Damage += a.Amount
+			}
+			if !friendly[a.Source] && friendly[a.Victim] {
+				d.Received += a.Amount
+			}
+		}
+	}
+	d.Frames = append(d.Frames, f)
+}
+func (d *trackBook) finish(t *testing.T, v *operationRecord, paid, loss, points, budget, totalLP int) {
+	t.Helper()
+	d.Settled, d.Lost, d.Contributors, d.Credits, d.LP = paid, loss, points, budget, totalLP
+	d.Seconds, d.Outcome, d.Effects = (len(d.Frames)+3)/5, v.Outcome, len(d.Bursts)
+	data, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := os.Getenv("OPERATION_TRACKS")
+	if root == "" {
+		t.Fatal("missing private destination")
+	}
+	if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%02d.json", d.Plan.ID)), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}

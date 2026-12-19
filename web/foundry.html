@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#060e16" />
+    <meta name="referrer" content="no-referrer" />
+    <title>熔潮工场 · 星潮飞行学院</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="foundry.css" />
+    <link rel="preload" as="image" href="media/nocturne.webp" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/?pilots=1"><img src="/logo.svg" alt="" />STARWAKE</a>
+      <span>飞行学院</span>
+      <nav aria-label="导航">
+        <a href="./clinic.html">潮线救援</a><a href="./showroom.html#CI-11" id="exhibit">舰港展厅</a
+        ><a href="/?pilots=1">选择驾驶员 ↗</a>
+      </nav>
+    </header>
+    <main>
+      <section class="bay" aria-label="工业舰预览">
+        <div id="hangar">
+          <canvas id="preview" tabindex="0" aria-label="工业舰模型，拖动旋转，滚轮缩放"></canvas>
+          <img id="still" hidden alt="" />
+          <span id="status" role="status">正在打开机库</span>
+        </div>
+        <div class="identity">
+          <small><i></i> <b id="code"></b> <span id="family"></span></small>
+          <h2 id="name"></h2>
+        </div>
+        <div id="tools">
+          <button id="open" disabled aria-keyshortcuts="G" aria-pressed="true">
+            <i></i><span>收拢集能翼</span> <kbd>G</kbd>
+          </button>
+          <button id="detail" disabled aria-pressed="false">近看炉心</button>
+          <button id="reset" disabled aria-keyshortcuts="R">复位 <kbd>R</kbd></button>
+        </div>
+        <div class="figures">
+          <div><small>舰体全长</small><b id="length">—</b></div>
+          <div><small>核心周期</small><b id="cycle">—</b></div>
+          <div title="平台驾驶员已训练舰队压缩后勤 V"><small>压缩半径 · V</small><b id="reach">—</b></div>
+        </div>
+      </section>
+      <aside>
+        <small class="series">工业演练　 /　 三舰编队</small>
+        <h1>熔潮工场</h1>
+        <p>两名队友和你一起，把原料压缩在各自的矿物舱内。由服务器演算每笔货单。</p>
+        <fieldset>
+          <legend>选择你的岗位</legend>
+          <div class="seats">
+            <button data-seat="host" aria-pressed="true">
+              <b>工业平台</b><small id="craft">提供压缩服务</small>
+            </button>
+            <button data-seat="miner" aria-pressed="false"><b>采矿驳船</b><small>铄金 · MB-11</small></button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>选择矿石以外的原料</legend>
+          <div id="feeds"></div>
+        </fieldset>
+        <div class="task" aria-live="polite">
+          <small id="loadout"></small>
+          <p id="objective"></p>
+        </div>
+        <a id="start" aria-disabled="true">进入演练 <span>→</span></a>
+        <small class="info">免登录 · 每次 12 分钟 · 不消耗角色资产</small>
+      </aside>
+      <section class="fleet">
+        <div>
+          <h3>选择工业舰</h3>
+          <small id="position">01 / 06</small>
+        </div>
+        <div id="ships" role="group" aria-label="演练工业舰，可用左右方向键切换"></div>
+      </section>
+    </main>
+    <script type="module" src="./foundry.js"></script>
+  </body>
+</html>

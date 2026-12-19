@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>十六艘无畏舰 · 星潮舰册</title>
+<style>
+*{box-sizing:border-box}
+:root{--sky:#85e9fb;--line:#263847;--weak:#90a8b7;--text:#e4eef3;--warm:#ffcd8a;--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;--body:-apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+body{margin:0;background:#050b12;color:var(--text);font:14px/1.53 var(--body);-webkit-font-smoothing:antialiased}
+a,button{color:inherit;text-decoration:none;border:none;background:none;cursor:pointer;font:inherit;padding:0}
+a:hover,button:hover{color:white}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--warm);outline-offset:-2px}
+svg{display:block;flex-shrink:0}
+[hidden]{display:none!important}
+small{font-size:12px;color:var(--weak)}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.12em}
+.hbar,.mark,nav,.sep,.break,.tool,.keys,.reading,.viewTitle,.button,.rail,.line,.pair,.slot,.heading,.control,.mini,.status,.caption,.mark a,.notice,.dock,.brand{display:flex;align-items:center}
+header{border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b1824,#070d16)}
+.hbar,main,footer{width:min(100% - 64px,1710px);margin:auto}
+.hbar{height:65px;gap:14px}
+.mark{font-weight:700;letter-spacing:.24em;gap:12px}
+.mark svg{width:32px}
+.mark b{font-size:14px;color:#f9fbff}
+.mark span{border-left:1px solid var(--line);padding-left:18px;margin-left:5px;letter-spacing:.16em;font-size:13px;color:#a3b9cc}
+nav{margin-left:auto;gap:23px}
+nav a{color:#b1c2d3;font-size:13px}
+nav a:hover,.docs a:hover,.slot:hover{color:var(--sky)}
+.button{justify-content:center;gap:8px;padding:8px 15px;color:#ccf6ff;background:#123444;border:1px solid #31586c;white-space:nowrap;font-weight:550}
+.button:hover{background:#1a485a}
+.notice{height:44px;gap:9px;font-size:12px;color:var(--weak)}
+.notice b{color:var(--sky);font-weight:500}
+.notice span:last-child{margin-left:auto;color:#7d91a1;letter-spacing:.045em}
+main{padding-bottom:26px}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) clamp(298px,23vw,356px);gap:22px}
+figure{margin:0;background:#02050a}
+.view{aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;container-type:inline-size}
+.view>img,.view>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.viewTitle{position:absolute;top:22px;left:28px;gap:17px;align-items:flex-end;text-shadow:0 2px 13px #000,1px 1px 3px #000}
+.viewTitle h1{font-size:clamp(26px,3.3cqw,50px);font-weight:650;margin:0;line-height:1.12;letter-spacing:.06em}
+.viewTitle h1 a{padding-right:2px}
+.viewTitle h1 a:hover{color:var(--sky)}
+.viewTitle span{color:#b4cedc;padding-bottom:3px}
+.viewTitle .nameplate{font-size:12px;letter-spacing:.105em;color:var(--sky);margin-bottom:6px}
+.caption{position:absolute;right:26px;top:22px;text-align:right;gap:10px;font-size:12px;letter-spacing:.11em;color:#bed7e6;filter:drop-shadow(1px 1px 4px #000)}
+.caption i{height:7px;width:7px;border:1px solid var(--sky);transform:rotate(45deg)}
+.caption.active i{background:var(--warm);border-color:var(--warm);box-shadow:0 0 8px #ee9141ae}
+.ruler{position:absolute;width:calc(100% - 60px);left:30px;bottom:23px;display:flex;justify-content:space-between;align-items:center}
+.ruler:before,.ruler:after{content:"";border-top:1px solid #8da7bf64;height:5px;flex:1;background:repeating-linear-gradient(90deg,#8da7bf64 0 1px,transparent 1px 19px)}
+.ruler span{font:11px var(--mono);color:#bfccd7;letter-spacing:.13em;display:block;padding:0 14px}
+.control{height:58px;border:1px solid var(--line);background:linear-gradient(90deg,#101f2b,#09121e);padding:0 17px;gap:17px}
+.control button{height:32px;gap:9px;white-space:nowrap}
+.control .main-action{font-weight:540;color:var(--sky);min-width:85px;justify-content:flex-start}
+#play[aria-pressed=true]{color:var(--warm)}
+.control .end{padding:0 6px;color:var(--weak)}
+.control .end:hover{color:white;background:#152534}
+.mini{margin-left:auto;color:var(--weak);gap:8px}
+#scrub{margin:0;min-width:28px;flex:1;height:36px;-webkit-appearance:none;appearance:none;background:none;cursor:ew-resize;border-radius:0}
+#scrub::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,var(--sky) 0 var(--p),#2f4658 var(--p) 100%)}
+#scrub::-webkit-slider-thumb{width:12px;height:12px;appearance:none;background:#09131e;border:2px solid var(--sky);margin-top:-4.5px;transform:rotate(45deg);box-shadow:0 0 9px #39cfff70}
+#scrub:hover::-webkit-slider-thumb{background:#deffff}
+.reading{width:105px;gap:7px;justify-content:center;font:13px var(--mono)}
+.reading small{font-size:12px;letter-spacing:.04em}
+#details{flex:1;color:var(--weak);display:flex;align-items:center;gap:14px}
+#details strong{color:var(--sky);font-size:15px;font-weight:530}
+.keys{margin-left:auto;gap:7px}
+kbd{font:11px var(--mono);padding:3px 6px;border:1px solid #394856;color:#b3c7d7;background:#0a1520;border-radius:3px}
+.views{margin-top:12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.slot{display:block;min-width:0;text-align:left;position:relative;background:#0b1621;border:1px solid #263744;overflow:hidden}
+.slot img{width:100%;aspect-ratio:2.6;object-fit:cover;object-position:center;opacity:.69;display:block}
+.slot:hover img,.slot[aria-current=true] img{opacity:1}
+.slot .line{padding:8px 10px;font-size:12px;gap:10px;white-space:nowrap}
+.slot .line b{font-weight:520;text-overflow:ellipsis;overflow:hidden}
+.slot del{text-decoration:none;font:11px var(--mono);color:var(--weak)}
+.slot[aria-current=true]{color:#d9faff;border-color:#5995a7;background:#102a38}
+.slot[aria-current=true] del{color:var(--sky)}
+aside{display:flex;flex-direction:column;min-width:0;gap:17px}
+.choose{background:#0a131e;border:1px solid var(--line)}
+.heading{font-size:14px;font-weight:580;letter-spacing:.04em;gap:12px;padding:14px 15px}
+.heading .mono{color:var(--sky);margin-left:auto;font-size:11px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.tabs button{color:var(--weak);padding:9px 0;background:#0a121c}
+.tabs button[aria-pressed=true]{color:var(--sky);background:#11313d;box-shadow:inset 0 -2px var(--sky)}
+.tabs button:hover{background:#122332;color:white}
+.hulls{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line)}
+.hulls button{min-width:0;text-align:left;position:relative;background:#08101a;padding-bottom:9px}
+.hulls button:hover{background:#101f2a}
+.hulls button[aria-current=true]{color:var(--sky);background:#123344}
+.hulls button[aria-current=true]:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #67bed6;pointer-events:none}
+.hulls img{width:100%;aspect-ratio:1.92;object-fit:cover;display:block}
+.hulls .pair{padding:7px 10px 0;gap:5px}
+.hulls strong{font-size:13px;font-weight:540;letter-spacing:.033em}
+.hulls small{font:11px var(--mono);margin-left:auto;letter-spacing:.025em}
+.hulls button[aria-current=true] small{color:#a6d3e6}
+aside .rail{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
+aside .rail button{background:#101d29;padding:8px 4px;gap:8px;justify-content:center;font-size:12px;color:#bed2df}
+aside .rail button:hover{color:var(--sky);background:#102d3b}
+.specs{flex:1;display:flex;flex-direction:column;min-height:0}
+.specs h2{font-weight:580;font-size:17px;display:flex;align-items:center;gap:6px;margin:3px 0 0}
+.specs h2 span{margin-left:auto;color:var(--warm);font-size:12px;font-weight:510}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px;margin:15px 0 0;color:#ccdbe8;padding:14px 0;border-block:1px solid var(--line)}
+dt{color:var(--weak);font-size:12px}
+dd{font:18px/1.35 var(--mono);letter-spacing:-.03em;margin:2px 0 0}
+dd small{font-size:12px;letter-spacing:.03em;color:#acbfd2}
+p{color:#adc0ce;margin:13px 0;line-height:1.78}
+#story{font-size:13px}
+.dock{gap:13px;margin-top:auto}
+.dock .button{flex:1}
+.dock a:last-child{color:#93b5c7;font-size:13px;border-bottom:1px solid var(--line)}
+.break{margin:29px 0 0;gap:13px;padding-top:16px;border-top:1px solid var(--line)}
+.break strong{font-size:16px;letter-spacing:.06em}
+.break .mono{color:var(--sky)}
+.notes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;font-size:13px}
+.notes h3{font-size:14px;margin:18px 0 0;color:#cde6ef;font-weight:550}
+.notes p{margin:7px 0 0}
+.notes a,.notes b{color:var(--sky);font-weight:540}
+.notes b{color:var(--warm)}
+footer{color:#8095a9;border-top:1px solid var(--line);padding:16px 0 24px;display:flex;gap:12px;font-size:12px}
+footer span:last-child{margin-left:auto}
+@media(max-width:1240px){
+  .hbar,main,footer{width:calc(100% - 42px)}
+  .frame{gap:16px;grid-template-columns:minmax(0,1fr) 280px}
+  .hulls img{aspect-ratio:2.2}
+  .hulls .pair{padding:6px 8px 0}
+  .hulls button{padding-bottom:6px}
+  .heading{padding:10px 13px}
+  .control{padding-inline:13px;gap:12px}
+  .keys{display:none}
+  .views{gap:7px}.slot .line{padding:8px;gap:7px}
+  #story{margin-block:12px}
+  dl{row-gap:8px;padding:10px 0;margin-top:10px}
+}
+@media(max-width:985px){
+  .frame{display:block}
+  aside{margin-top:19px;display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:21px}
+  .notes{grid-template-columns:1fr 1fr}
+  .hulls img{aspect-ratio:2.9}
+  .hulls strong{font-size:14px}
+  .mark span{display:none}
+  #story{margin-block:15px}
+  dl{margin:13px 0 0;row-gap:14px}
+  .notice{height:39px}
+}
+@media(max-width:665px){
+  .hbar,main,footer{width:calc(100% - 26px)}
+  .hbar{height:53px;gap:8px}
+  .mark{gap:8px}.mark svg{width:26px}.mark b{font-size:12px;letter-spacing:.17em}
+  nav{gap:10px}
+  nav a{font-size:12px}
+  nav a:first-child,.notice span:last-child,.caption,.ruler,.viewTitle span,.keys,footer span:last-child{display:none}
+  .button{padding:6px 9px}
+  .viewTitle{left:13px;top:11px}
+  .viewTitle h1{font-size:21px;letter-spacing:.03em}
+  .viewTitle .nameplate{font-size:10px;letter-spacing:.06em;margin-bottom:2px}
+  .control{padding:0 10px;height:46px;gap:11px}
+  .control .main-action{font-size:12px;min-width:69px;gap:7px}
+  .control .end{padding:0}
+  .reading{width:auto;font-size:12px}
+  .reading small,.slot del,.hulls small{display:none}
+  .views{gap:4px;margin-top:6px}
+  .slot .line{padding:5px 2px;display:block;text-align:center;font-size:11px}
+  .slot .line b{display:block}
+  .slot img{aspect-ratio:1.6}
+  aside{display:flex;margin-top:16px;gap:13px}
+  .hulls{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hulls img{aspect-ratio:1.7}
+  .hulls .pair{padding:4px 0 0;justify-content:center}
+  .hulls strong{font-size:12px}
+  .notes{display:block}
+  .specs h2{margin:4px 0}
+  dl{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  dt{font-size:11px}dd{font-size:15px}dd small{font-size:10px}
+  #details{gap:6px;font-size:11px}#details strong{font-size:12px}
+  .notice{font-size:11px;gap:7px}
+}
+@media(max-width:365px){
+  .hbar,main,footer{width:calc(100% - 18px)}
+  nav .button svg,.end svg,.notice b{display:none}
+  .control .end{width:18px}
+  .end:after{content:"↺"}
+  .slot .line{font-size:10px}
+  .viewTitle h1{font-size:16px}
+  dd{font-size:13px}
+}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true" width="0" height="0">
+<symbol id="ext" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M6 3v18l15-9Z" stroke="currentColor" stroke-width="1.7" fill="currentColor" fill-opacity=".16"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke="currentColor" stroke-width="3"/></symbol>
+<symbol id="restart" viewBox="0 0 24 24"><path d="M3.5 10A9 9 0 1 1 5 17M3 3v8h8" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
+<symbol id="l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+<header><div class="hbar">
+<div class="mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48" fill="none">
+<path d="M28 1 54 45 32 36 29 30 42 35 28 11 14 35 27 30 24 36 2 45Z" fill="#edf8ff"/>
+<path d="M28 16 35 29 28 26 21 29Z" fill="#68efff"/>
+<path d="M28 32 30 36 28 47 26 36Z" fill="#68efff"/>
+</svg>
+<b>STARWAKE</b><span>星潮舰册</span></div>
+<nav aria-label="星港">
+ <a data-berth href="ports-158.html">泊位查询</a>
+ <a data-fit href="systems-159.html?id=7619">会战设备</a>
+ <a class="button" rel="noreferrer" target="_blank" href="http://127.0.0.1:8791/?pilots=1">选择驾驶员<svg width="13" height="13"><use href="#ext"/></svg></a>
+</nav></div></header>
+<main>
+<div class="notice"><b>无畏舰</b><span>舰体与会战热翼</span><span>16 艘舰船　·　64 个近景　·　离线浏览</span></div>
+<div class="frame">
+<div class="studio">
+<figure>
+<div class="view" id="screen">
+<video muted playsinline preload="metadata" id="flight" aria-label="热翼动作" disablePictureInPicture></video>
+<img id="still" alt="">
+<div class="viewTitle"><div><div class="nameplate" id="serial"></div><h1><a title="前往本机 3D 展厅" rel="noreferrer" target="_blank" id="vessel"></a></h1></div><span id="shipclass"></span></div>
+<div class="caption"><i></i><span id="angle"></span></div>
+<div class="ruler"><span id="span"></span></div>
+</div>
+<figcaption class="control">
+<button class="tool main-action" id="play" type="button" aria-keyshortcuts="G"><svg width="15" height="15"><use href="#go"/></svg><span>展开热翼</span></button>
+<div id="details" hidden><strong></strong><span>舰体特写</span></div>
+<input id="scrub" type="range" aria-label="会战热翼演示进度" min="0" max="144" step="1" value="0">
+<div class="reading" id="read"><span>0.00</span><small>/ 4.80 s</small></div>
+<button title="回到收拢状态" type="button" class="tool end" aria-label="回到收拢状态" id="zero"><svg height="17" width="17"><use href="#restart"/></svg></button>
+<div class="keys"><kbd>G</kbd><small>演示</small></div>
+</figcaption></figure>
+<div class="views" id="locations" role="group" aria-label="机位"></div>
+</div>
+<aside aria-label="舰型">
+<section class="choose">
+<div class="heading">选择舰型<span class="mono" id="number"></span></div>
+<div role="group" aria-label="系列" class="tabs"></div>
+<div class="hulls" role="group" aria-label="舰船"></div>
+<div class="rail">
+<button id="prev" class="tool" aria-keyshortcuts="ArrowLeft" title="上一艘 [←]"><svg width="15" height="15"><use href="#l"/></svg>上一艘</button>
+<button id="next" class="tool" aria-keyshortcuts="ArrowRight" title="下一艘 [→]">下一艘<svg width="15" height="15"><use href="#r"/></svg></button>
+</div>
+</section>
+<section class="specs">
+<h2 id="subhead"><b></b><span></span></h2>
+<dl>
+ <div><dt>舰体全长</dt><dd id="metres"></dd></div>
+ <div><dt>基础航速</dt><dd id="speed"></dd></div>
+ <div><dt>活动热翼</dt><dd id="fin"></dd></div>
+ <div><dt>喷口总数</dt><dd id="drive"></dd></div>
+</dl>
+<p id="story"></p>
+<div class="dock"><a class="button" id="tour" rel="noreferrer" target="_blank">进入 3D 展厅<svg height="14" width="14"><use href="#ext"/></svg></a><a id="source">Blender 源文件</a></div>
+</section>
+</aside>
+</div>
+<div class="break"><strong>出港前</strong><span class="mono">01 — 03</span></div>
+<section class="notes">
+<div><h3>先看动作</h3><p>按 <b>G</b> 预览，拖动滑杆看每一帧。用数字键 1 至 5 换机位，左右方向键换舰。这一页离线播放，不会接管驾驶员或消耗燃料。打开本机展厅后，按 T 可自由巡览。</p></div>
+<div><h3>先减速，再开会战</h3><p>按 <b>Shift + F</b> 选择<a data-fit href="systems-159.html?id=7619">会战模块</a>。启动时切断推进，质量变为 10 倍，舰船沿原方向滑行。热翼用 4.8 秒展开，按 <b>Alt + A</b> 看停点。单轮 300 秒内无法停靠、跃迁或接受外部维修和供电。</p></div>
+<div><h3>回到同一位驾驶员</h3><p>在原来的 Chrome 个人资料里按 <b>⌘ ⇧ T</b>，或打开<a rel="noreferrer" target="_blank" href="http://127.0.0.1:8791/?pilots=1">白鹿径驾驶员列表</a>。在驾驶员的「备份与恢复」中打开专属选择页，按 ⌘D 收藏。</p></div>
+</section>
+</main>
+<footer><span>星潮　/　0.167.0　·　舰港展厅</span><span>外观按各自画幅取景。比较实际大小请进入 3D 展厅，选择同尺对照。</span></footer>
+<script>
+const fleet=[{"index": 156, "code": "DN-11", "name": "恒火", "group": "旗舰", "family": "无畏舰", "length": 3470, "panel": 4, "drives": 5, "model": 170, "steps": [["lookout", "上下颚板"], ["core", "悬吊熔室"], ["bays", "鎏金翼架"], ["engine", "五联主机"]], "text": "沿着上颚的弧形装甲看向舰艏，两条内梁夹住了金色熔室。展开时，舰桥后方的热翼会露出整排陶瓷散热片。", "speed": 75, "job": "轴向攻坚"}, {"index": 157, "code": "DN-32", "name": "天锤", "group": "旗舰", "family": "无畏舰", "length": 3115, "panel": 4, "drives": 6, "model": 171, "steps": [["lookout", "横锤重甲"], ["core", "承力桁架"], ["bays", "外侧吊架"], ["engine", "方阵喷口"]], "text": "双肩向两侧扩展，舰艏的大口径开口两旁各有一对圆孔。从翼架向前看，可以透过外露的桁架看到远侧甲板。", "speed": 80, "job": "轴向攻坚"}, {"index": 158, "code": "DN-53", "name": "山崩", "group": "旗舰", "family": "无畏舰", "length": 3340, "panel": 4, "drives": 5, "model": 172, "steps": [["lookout", "鲸艏流片"], ["core", "腹下舰坞"], ["bays", "陶瓷鳍架"], ["engine", "环流主机"]], "text": "三道青色甲片沿着鲸首向后掠过，发光带藏在甲片下方。切到核心机位，能看到腹部的检修廊。", "speed": 75, "job": "轴向攻坚"}, {"index": 159, "code": "DN-74", "name": "雪线", "group": "旗舰", "family": "无畏舰", "length": 3690, "panel": 4, "drives": 5, "model": 173, "steps": [["lookout", "右舷弹井"], ["core", "冰脊舰桥"], ["bays", "侧翼枢轴"], ["engine", "偏置主机"]], "text": "上层指挥舱和下层双体相互错开，深蓝护板间有一排细长的暖色灯窗。后方的热翼从偏置主机旁斜向展开。", "speed": 70, "job": "轴向攻坚"}, {"index": 160, "code": "ND-11", "name": "圣坛", "group": "旗舰", "family": "舰队无畏舰", "length": 3810, "panel": 6, "drives": 6, "model": 174, "steps": [["lookout", "礼堂穹顶"], ["core", "悬空长廊"], ["bays", "三层铰座"], ["engine", "竖列喷口"]], "text": "暗红上甲板向前收尖，底部的金色肋条向内弯成一道拱门。会战时，六块热翼在主机前方分三对张开。", "speed": 75, "job": "主阵攻坚"}, {"index": 161, "code": "ND-32", "name": "沉山", "group": "旗舰", "family": "舰队无畏舰", "length": 3270, "panel": 4, "drives": 6, "model": 175, "steps": [["lookout", "上层装甲"], ["core", "双层舰台"], ["bays", "斜撑横梁"], ["engine", "阵列主机"]], "text": "舰首外壳由数层斜甲咬合而成。沿着舷侧一直看到舰艉，可以看见桁架和两列推进器之间的通道。", "speed": 80, "job": "主阵攻坚"}, {"index": 162, "code": "ND-53", "name": "断岭", "group": "旗舰", "family": "舰队无畏舰", "length": 3695, "panel": 6, "drives": 6, "model": 176, "steps": [["lookout", "双峰陶甲"], ["core", "舰底叉臂"], ["bays", "冷却支架"], ["engine", "分层尾焰"]], "text": "两片弧形额甲在中间分开，露出下方的圆形主轴。从舰侧看，上下甲板之间留有一条贯通的空隙。", "speed": 75, "job": "主阵攻坚"}, {"index": 163, "code": "ND-74", "name": "天平", "group": "旗舰", "family": "舰队无畏舰", "length": 3975, "panel": 6, "drives": 5, "model": 177, "steps": [["lookout", "重型弹井"], ["core", "横跨舰桥"], ["bays", "侧舷铰座"], ["engine", "中轴主机"]], "text": "一对深蓝装甲舱分立在中轴两侧。先看舰首内壁的暖色灯列，再转到舰艉，能看清热翼铰链和主机的位置。", "speed": 70, "job": "主阵攻坚"}, {"index": 164, "code": "XD-11", "name": "夜航颂", "group": "旗舰", "family": "远征无畏舰", "length": 4105, "panel": 4, "drives": 6, "model": 178, "steps": [["lookout", "黄道斜环"], ["core", "交叠弧刃"], ["bays", "反照翼座"], ["engine", "暗红尾焰"]], "text": "两根向前伸出的弯梁穿过一圈铜红色骨架。外圈嵌着一整排发光舱室，从核心机位能看清舱室之间的间隔。", "speed": 80, "job": "纵深突破"}, {"index": 165, "code": "XD-32", "name": "乌金脊", "group": "旗舰", "family": "远征无畏舰", "length": 3636, "panel": 6, "drives": 6, "model": 179, "steps": [["lookout", "双列锯齿"], ["core", "骨架环带"], ["bays", "下翼阵列"], ["engine", "乌金环座"]], "text": "一排宽大的金属脊板包覆上层甲板，舷侧露出并行管线。机身下方还有一条细长的护梁，沿轴线伸向舰首。", "speed": 75, "job": "纵深突破"}, {"index": 166, "code": "XD-53", "name": "荆棘花", "group": "旗舰", "family": "远征无畏舰", "length": 3970, "panel": 4, "drives": 4, "model": 180, "steps": [["lookout", "六瓣陶甲"], ["core", "弯曲热管"], ["bays", "热翼转轴"], ["engine", "三角焰心"]], "text": "弯曲的外甲围成花萼，细肋交错穿过中心的环形开口。展开时，四块短翼从尾部的支座向外翻起。", "speed": 80, "job": "纵深突破"}, {"index": 167, "code": "XD-74", "name": "逆温层", "group": "旗舰", "family": "远征无畏舰", "length": 4168, "panel": 4, "drives": 4, "model": 181, "steps": [["lookout", "层叠冰盾"], ["core", "弧面舷窗"], ["bays", "后部翼座"], ["engine", "非对称尾舱"]], "text": "一条高拱的背板越过前舱，尖端悬在双叉舰首上方。从侧面可以看见上下两层之间的横向撑杆。", "speed": 75, "job": "纵深突破"}, {"index": 168, "code": "LC-11", "name": "贯日", "group": "旗舰", "family": "长轴无畏舰", "length": 4460, "panel": 4, "drives": 5, "model": 182, "steps": [["lookout", "六爪日冕"], ["core", "聚光棱圈"], ["bays", "舰腹热翼"], ["engine", "五联尾座"]], "text": "金色纵梁环绕长轴，几层白色装甲在舰首交错合拢。切到尾座，可以沿中心喷口找到左右两对辅机。", "speed": 75, "job": "突破封锁"}, {"index": 169, "code": "LC-32", "name": "长矛", "group": "旗舰", "family": "长轴无畏舰", "length": 3912, "panel": 4, "drives": 4, "model": 183, "steps": [["lookout", "长轴线圈"], ["core", "开式导轨"], ["bays", "悬臂接头"], ["engine", "十字主机"]], "text": "两道暗红色长梁围住笔直的发射轴，梁下的横向支架一直延伸至炮口。舰艉的四个喷口排成十字。", "speed": 80, "job": "突破封锁"}, {"index": 170, "code": "LC-53", "name": "贯枝", "group": "旗舰", "family": "长轴无畏舰", "length": 4388, "panel": 4, "drives": 5, "model": 184, "steps": [["lookout", "分支导体"], ["core", "三向主环"], ["bays", "冷却支架"], ["engine", "涡流喷口"]], "text": "三支狭长的翠色护臂环绕主轴，外层铸件带有浅色的包边。翼架机位能看到成对外翻的热翼。", "speed": 75, "job": "突破封锁"}, {"index": 171, "code": "LC-74", "name": "抛物线", "group": "旗舰", "family": "长轴无畏舰", "length": 4528, "panel": 6, "drives": 6, "model": 185, "steps": [["lookout", "弧面馈源"], ["core", "分片反射面"], ["bays", "翼片锁座"], ["engine", "四联主机"]], "text": "六片热翼装在舰艉。舰艏的分片反射面保持固定，中心馈源由径向撑杆托住。切到核心机位可以沿接缝看清每块面板。", "speed": 70, "job": "突破封锁"}]
+const get=id=>document.getElementById(id)
+const video=get('flight'),still=get('still'),scrub=get('scrub'),play=get('play'),views=get('locations')
+const list=document.querySelector('.hulls'),tabs=document.querySelector('.tabs')
+const classes=['标准','舰队','远征','长轴']
+const makers=['烛塔','游弋','翡港','衡枢']
+const plates=['全景','舰艏','核心','翼架','主机']
+const frameCount=144
+const base=(row,suffix)=>'siege-167/'+row.code+'-'+suffix
+const control=(box,attr,items,click)=>{
+ items.forEach((html,i)=>{
+   const el=document.createElement('button')
+   el.dataset[attr]=i
+   if(box===views)el.className="slot"
+   el.type='button'
+   el.innerHTML=html
+   el.onclick=()=>click(i)
+   box.append(el)
+ })
+}
+let current=-1, place=0, frame=0, selected, playing=false, token=0, stamp=-1
+
+function status(n) {
+ frame=Math.max(0,Math.min(frameCount,n))
+ if(stamp===frame)return
+ stamp=frame
+ scrub.value=frame
+ scrub.style.setProperty('--p',frame/frameCount*100+'%')
+ const seconds=(frame/30).toFixed(2)
+ get('read').firstElementChild.textContent=seconds
+ scrub.setAttribute('aria-valuetext','展开进度 '+Math.round(frame*100/frameCount)+'%，第 '+frame+' 帧，'+seconds+' 秒')
+ get('angle').textContent=frame===0?'热翼收拢':frame===frameCount?'热翼展开':'动作进度 '+Math.round(frame/frameCount*100)+'%'
+ get('angle').parentElement.classList.toggle('active',frame>0)
+}
+function caption() {
+ play.querySelector('use').setAttribute('href',playing?'#stop':'#go')
+ play.setAttribute('aria-pressed',String(playing))
+ play.lastElementChild.textContent=place?'返回全景':playing?'暂停':frame===frameCount?'重新演示':frame?'继续':'展开热翼'
+}
+function pause(){
+ token++
+ if(!video.paused)video.pause()
+ playing=false
+ caption()
+}
+function poster(suffix,title){
+ still.hidden=false
+ const asset=base(selected,suffix+'.webp')
+ if(still.getAttribute('src')!==asset)still.src=asset
+ still.alt=selected.name+'号 · '+title
+}
+function seek(n){
+ if(place)return
+ pause()
+ status(n)
+ if(video.readyState>0)video.currentTime=frame/30
+ else video.preload='auto'
+ if(!frame||frame===frameCount)poster(frame?'open':'closed',get('angle').textContent)
+ else still.hidden=true
+ caption()
+}
+video.onloadedmetadata=()=>{
+ if(!playing&&video.getAttribute('src')===base(selected,'stroke.mp4'))
+   video.currentTime=frame/30
+}
+function update(key){
+ if(key!==token||place||!playing)return
+ status(Math.round(video.currentTime*30))
+ if(!video.ended)requestAnimationFrame(()=>update(key))
+}
+video.onended=()=>{
+ if(place||!playing||!video.ended)return
+ seek(frameCount)
+}
+async function toggle(){
+ if(place){pick(0);return}
+ if(playing){
+   pause()
+   seek(Math.round(video.currentTime*30))
+   return
+ }
+ if(frame===frameCount)seek(0)
+ const key=++token
+ playing=true
+ caption()
+ try{
+   if(video.readyState>0)video.currentTime=frame/30
+   await video.play()
+   if(key!==token)return
+   still.hidden=true
+   update(key)
+ }catch{
+   if(key!==token)return
+   pause()
+   seek(frameCount)
+   get('angle').textContent='可查看静态机位'
+ }
+}
+
+function pick(index){
+ pause()
+ place=index
+ for(const el of views.children)el.setAttribute('aria-current',String(Number(el.dataset.stop)===place))
+ for(const el of [get('read'),scrub,get('zero')])el.hidden=Boolean(place)
+ get('details').hidden=!place
+ get('span').parentElement.hidden=!!place
+ stamp=-1
+ if(!place){
+    seek(frame)
+ }else{
+    const [key,name]=selected.steps[place-1]
+    poster(key,name)
+    get('details').firstElementChild.textContent=name
+    get('angle').textContent='近景 · '+plates[place]
+    get('angle').parentElement.classList.remove('active')
+ }
+ const target=place?selected.steps[place-1][0]:'tour'
+ get('tour').href=get('vessel').href='http://127.0.0.1:8791/showroom.html#'+selected.code+'/5334/ship/0/0/'+target
+ get('tour').firstChild.nodeValue=place?'查看 3D 近景':'进入 3D 展厅'
+ history.replaceState(null,'','#'+selected.code+'/'+target)
+ caption()
+}
+function show(index,shot=0){
+ pause()
+ current=(index+fleet.length)%fleet.length
+ selected=fleet[current]
+ const v=selected
+ const family=Math.floor(current/4)
+ const familyStart=family*4
+ for(const el of tabs.children)el.setAttribute('aria-pressed',String(Number(el.dataset.family)===family))
+ for(const el of list.children){
+   const i=familyStart+Number(el.dataset.row)
+   const row=fleet[i]
+   el.setAttribute('aria-current',String(i===current))
+   el.querySelector('img').src=base(row,'open.webp')
+   el.querySelector('strong').textContent=row.name
+   el.querySelector('small').textContent=row.code
+   el.title=row.code+' · '+row.name
+ }
+ for(const el of views.children){
+   const pos=Number(el.dataset.stop)
+   const [key,label]=pos?v.steps[pos-1]:['closed','全景与动作']
+   el.querySelector('img').src=base(v,key+'.webp')
+   el.querySelector('b').textContent=label
+   el.title=plates[pos]+' · '+label+' ['+(pos+1)+']'
+   el.setAttribute('aria-label',el.title)
+ }
+ get('vessel').textContent=v.name
+ get('serial').textContent=v.code+'　/　'+makers[current%4]
+ get('shipclass').textContent=v.family
+ get('span').textContent=v.length.toLocaleString('zh-CN')+' m'
+ get('number').textContent=String(current+1).padStart(2,'0')+' / 16'
+ get('story').textContent=v.text
+ get('subhead').firstElementChild.textContent=v.family
+ get('subhead').lastElementChild.textContent=v.job
+ for(const [id,value,unit] of [['metres',v.length,'m'],['speed',v.speed,'m/s'],['fin',v.panel,'片'],['drive',v.drives,'个']]){
+   const node=get(id),u=document.createElement('small')
+   u.textContent=' '+unit
+   node.replaceChildren(document.createTextNode(value.toLocaleString('zh-CN')),u)
+ }
+ document.querySelector('[data-berth]').href='ports-158.html?ship='+v.index
+ for(const a of document.querySelectorAll('[data-fit]'))a.href='systems-159.html?ship='+v.index+'&id=7619'
+ get('source').href='../tools/ship/hangar/'+v.code+'.blend'
+ get('source').download=v.code+'.blend'
+ get('source').title='下载 '+v.code+' 的可编辑模型与会战动作'
+ const changed=video.getAttribute('src')!==base(v,'stroke.mp4')
+ if(changed){
+   frame=0
+   video.src=base(v,'stroke.mp4')
+   video.load()
+ }
+ document.title=v.name+' · '+v.code+' · 星潮舰册'
+ pick(shot)
+}
+function fromLink(){
+ const [code,station]=location.hash.slice(1).split('/')
+ const i=Math.max(0,fleet.findIndex(h=>h.code===code))
+ const where=fleet[i].steps.findIndex(([k])=>k===station)
+ show(i,where+1)
+}
+control(tabs,'family',classes,i=>show(i*4+current%4))
+control(list,'row',classes.map(()=>'<img alt=""><span class="pair"><strong></strong><small></small></span>'),i=>show(4*Math.floor(current/4)+i))
+control(views,'stop',plates.map((label,i)=>'<img alt=""><span class="line"><del>0'+(i+1)+'</del><b>'+label+'</b></span>'),pick)
+play.onclick=toggle
+scrub.oninput=()=>seek(+scrub.value)
+get('zero').onclick=()=>seek(0)
+get('prev').onclick=()=>show(current-1)
+get('next').onclick=()=>show(current+1)
+window.addEventListener('hashchange',fromLink)
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.shiftKey||e.ctrlKey||e.metaKey||e.repeat||e.defaultPrevented)return
+ if(e.code==='KeyG')toggle()
+ else if(e.target===scrub)return
+ else if(e.key==='ArrowLeft')show(current-1)
+ else if(e.key==='ArrowRight')show(current+1)
+ else if(/^[1-5]$/.test(e.key))pick(Number(e.key)-1)
+ else if(e.key==='Escape'&&place)pick(0)
+ else return
+ e.preventDefault()
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()})
+fromLink()
+</script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+import {battery, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
+// Both the trading window and the offline guide read the public subset of the
+// server catalogue. A route is an acquisition hint, never a live site location.
+const sources = new WeakMap()
+const factories = ['开采控制单元', '初级加工厂', '高级加工厂', '高级加工厂', '高精制造厂']
+const fieldGuide = {
+  dust: ['燃冰云海 · 常规星系', '找 1 至 5 级云气，锁定气团，接近至 1.5 km 内后启动采集。', [7070]],
+  vapour: [
+    '燃冰云海 · 深层云气',
+    '前往虫洞星系，或寻找 6 级及以上的云气。清除警戒后在 1.5 km 内采集。',
+    [7070],
+  ],
+  index: [
+    '白银机房 · 数据站',
+    '定位并锁定独立容器，破解后靠近至 2.5 km 内回收。静默实验场也有出产。',
+    [7069],
+  ],
+  plate: ['沉没的回廊 · 遗迹', '逐个锁定遗迹容器并破解，靠近至 2.5 km 内回收。', [7068]],
+  rune: ['余烬船坞 · 防卫秘库', '清除警戒后破解容器。每个容器只有一次机会。也可在静默实验场取得。', [7071]],
+  shell: ['失守的灯塔 · 常规星系', '在常规星系清理前哨异常或死亡空间，靠近并回收现场补给。'],
+  blue: [
+    '虫洞星系 · 警戒区',
+    '在渊海清理前哨异常，回收现场补给。这里没有警戒赏金，可运回常规星系卖给轨道学宫，或挂玩家委托。',
+    [7067, 7065],
+  ],
+  permit: [
+    '前哨异常 · 门禁补给',
+    '从学区外的前哨异常、或受限加速门前的现场补给中回收。部分门会消耗通行码，同行者请分别携带。',
+  ],
+  glass: ['深渊 · 主储藏舱', '每层各有一处。击破主舱后靠近残体至 2.5 km 内回收，队员共享同一份物资。'],
+  alpha: ['深渊 · 残体与节点', '取空储藏舱后回收残体。T1 以上的附加节点也可能产出。'],
+  moon: [
+    '月岩牵引 · 采集',
+    '提炼月矿或提取自动月井产物后，经材料烧结合成为月壤精华。转输浮标可执行一小时采集。',
+    [5404, 5348, 5041],
+  ],
+  magma: [
+    '零安 · 熔岩行星',
+    '由掌握主权的军团部署轨道吊港，建成后按小时积累。在轨道吊港的行星海关页提取。',
+    [6833],
+  ],
+  frost: [
+    '零安 · 冰封行星',
+    '由掌握主权的军团部署轨道吊港，建成后按小时积累。在轨道吊港的行星海关页提取。',
+    [6833],
+  ],
+}
+function index(book) {
+  if (sources.has(book)) return sources.get(book)
+  const mines = new Map(),
+    turns = new Map(),
+    users = new Map(),
+    sourcesByID = new Map()
+  const raw = book.articles.filter((x) => x.branch === 'raw')
+  for (const [i, row] of (book.rawSet || []).entries())
+    for (const k of row) {
+      const id = raw[k].id
+      if (!mines.has(id)) mines.set(id, [])
+      mines.get(id).push(book.worlds[i])
+    }
+  for (const r of book.recipes) {
+    turns.set(r.item, r)
+    for (const [id] of r.need) {
+      if (!users.has(id)) users.set(id, [])
+      users.get(id).push(r.item)
+    }
+  }
+  const catalog = { mines, turns, users, sourcesByID }
+  sources.set(book, catalog)
+  return catalog
+}
+export const researchEffects = [
+  '每级提高回声和风候探针强度 2%，为寻海探测阵增加 3 个百分点的强度加成。',
+  '每级使晨星分析仪的解析强度增加 1 点、完整度增加 4 点。',
+  '每级为望朔测样台额外缩短基础取样耗时的 2%。',
+  '每级增加离雾重型采气机的单循环采集体积 4%。',
+]
+export function originOf(book, a) {
+  const { mines, turns, users, sourcesByID } = index(book)
+  if (sourcesByID.has(a.id)) return sourcesByID.get(a.id)
+  const next = [...(users.get(a.id) || [])]
+  let headline = '港务采购',
+    hint = '停靠空间站后直接购买，也可查询玩家委托。',
+    kit = [],
+    cycle = turns.get(a.id)
+  if (a.role==='denseGoods') {
+    const gas=a.id===7712
+    const press=gas?'pressGas':a.id===7710?'pressIce':'pressRock'
+    const source=a.name.replace(/^压缩/,'')
+    headline=gas?'气云 · 舰载压缩':'矿物 · 工业设施或舰载压缩'
+    hint='将'+source+'放入货舱或采矿舱，在「舰载系统 → 采矿与压缩」使用同舰队已开启的压缩机。'+
+      (gas?'只可在太空压缩。停靠有提炼服务的建筑后可解压。回收率为 80% 至 95%，确认前会列出损耗。':
+       '也可在开放提炼服务的工业建筑内压缩。停靠后可等量拆包。')
+    kit=book.articles.filter(x=>x.role===press).map(x=>x.id)
+    if(gas)kit.push(7137,7764)
+  } else if(a.branch==='drillGlass'){
+    headline='港务采购 · 采矿晶体'
+    hint='适用于'+a.name.split(' · ')[0]+'。购买后放入随舰货舱。在采矿与压缩页装入辉脉采集器 II 或其衍生型。已有磨损的晶体只能销毁。'
+  } else if(a.group==='capital'){
+    const fuel=a.stats?.fuelItem
+    const matching=fn=>book.articles.filter(fn).map(x=>x.id)
+    if(ordnance(a)){
+      headline='港务采购 · '+stockTypes[a.role]
+      hint='先将补给装入随舰货舱，再在舰载系统选择对应的武器槽位装填。'
+      if(crystal(a)) hint+=a.flight.flags.crystalsGetDamaged?' 已磨损的晶体只能继续使用或销毁。':' 这种晶体可以重复使用。'
+      kit=matching(x=>fitsCharge(x,a))
+    }else if(battery(a)){
+      headline='港务采购 · '+chamberTypes[a.role]
+      hint='占用一个高槽和一个'+(a.stats.mount===1?'炮塔':'发射器')+'挂点。携带下方列出的适用弹药，在舰载系统中装填。'
+      kit=matching(x=>fitsCharge(a,x))
+    }else if(a.branch==='orderAmmo'){
+      headline='港务采购 · 指挥装药'
+      hint='采购并装船后，在对应指挥脉冲的操作页选择装药。每次启动消耗一件。'
+      kit=matching(x=>x.branch==='commandHead'&&x.stats.chargeType===a.flight.family)
+    }else if(a.branch==='reservoir'){
+      headline='港务采购 · 随舰补给'
+      hint='采购后将物资装船。可在舰载系统的操作与补给页查看当前技能下的消耗和剩余轮数。'
+      kit=matching(x=>x.stats?.fuelItem===a.id)
+    }else{
+      headline='港务采购 · 舰载系统'
+      hint='在「舰船整备 → 舰载系统」核对舰型、槽位、电网和技能。离港后才可启动。'
+      if(fuel)kit.push(fuel)
+      if(a.branch==='commandHead')kit.push(...matching(x=>x.branch==='orderAmmo'&&x.flight.family===a.stats.chargeType))
+      if(a.branch==='millHead'){
+        hint+=' 先启动同舰工业核心，舰队成员可在作用范围内使用。'
+        kit.push(...matching(x=>x.role==='core'&&x.flight.ships.some(h=>a.flight.ships.includes(h))))
+      }
+    }
+  } else if (a.stats?.assay) {
+    const clue=['','渊海各类守卫','渊海各类守卫','重型守卫与守望者','C3 及更深处的守望者'][a.stats.assay]
+    headline='残骸货物 · '+clue
+    hint='靠近至 2.5 km 内即可提取。已打捞的残骸会留下货柜。可在轨道学宫按鉴定价出售，或通过市场交易。'
+    kit=[7067,7065]
+  } else if (a.role==='reclaimer') {
+    if (a.field) headline=a.id===7338?'渊海 · 守望者残骸':'高阶渊海 · C4 至 C6 守望者残骸'
+    hint=(a.field?'偶尔在回收物中发现，也可购买玩家挂单。':'停靠后可向港务采购。')+'安装在高槽，锁定渊海残骸后启动。自动重试，技能提高成功率。'
+    kit=[6873]
+  } else if (a.id === 5348) {
+    headline = '港务采购 · 建筑制造'
+    hint =
+      '内置开采服务。可在低安、零安或渊海的卫星锚地部署，制造时每座消耗一件预装支架。投产前备好启动燃料和熔核气。'
+    kit = [7175, 7017, 7083, 7170]
+  } else if (a.id === 7175) {
+    headline = '港务采购 · 月井残体'
+    hint = '每座自动月井预装一件。摧毁时完整掉落，也可直接向港务采购。'
+    next.push(5348)
+  } else if (a.branch === 'filament') {
+    const grade = a.stats.grade,
+      name = a.name
+        .split(' · ')
+        .pop()
+        .replace(/深渊引线$/, '')
+    if (grade > 0) {
+      kit = [a.id - 1]
+      headline = '深渊 · ' + name + ' T' + (grade - 1) + ' 或 T' + grade
+      hint = '回收相同环境的主储藏舱，有机会取得同级或高一级引线。也能在发明设施制造。'
+      if (grade === 1) hint += ' 港务亦有供货。'
+    } else hint = '可直接向港务购买。每次进入都要消耗引线，数量与船型有关。'
+  } else if (a.branch === 'raw') {
+    headline = '行星开采 · ' + (mines.get(a.id) || []).join(' / ')
+    hint = '部署匹配的指挥中心，设置开采控制单元和采集头，再向仓储设施建立运输路线。'
+    kit = book.articles
+      .filter((x) => x.branch === 'center' && mines.get(a.id)?.includes(book.worlds[x.stats.world - 1]))
+      .map((x) => x.id)
+  } else if (cycle) {
+    headline = '行星生产 · ' + factories[a.stats.level]
+    hint =
+      '每轮 ' +
+      cycle.seconds / 60 +
+      ' 分钟，产出 ' +
+      cycle.units +
+      ' 件。' +
+      (a.stats.level === 4 ? '高精制造厂仅限温带或荒原行星。' : '通过运输路线送入原料、移出产物。')
+  } else if (a.role === 'lunarOre') {
+    const packed = a.branch === 'lunarPress'
+    headline = 'R' + a.stats.rarity + ' 月矿 · ' + (packed ? '无损压缩' : '卫星矿带')
+    hint = packed
+      ? '在本星系内有提炼服务的授权建筑压缩。每份 10 m³ 缩至 0.1 m³，保留品相和分选产出。'
+      : '在卫星信标建造精炼环厂，启动 6 至 56 天的月岩牵引。碎裂后矿带对外开放，可亲自驾驶矿船采集。'
+    kit = packed ? [a.id - 60, 5413] : [5344, 5404, 7170, 7172]
+    next.push(...book.lunar[a.stats.composition].map((row) => row[0]))
+  } else if (a.branch === 'salts') {
+    headline = '卫星矿带 · 月矿分选'
+    hint = '原矿和压缩矿均可在站内分选。也可用潮涌月井自动提取。部分低阶材料也会在高阶矿的伴生产物中出现。'
+    kit = book.lunar.flatMap((rows, i) => (i % 3 === 0 && rows.some((r) => r[0] === a.id) ? [7195 + i] : []))
+    kit.push(5348)
+    next.push(7018)
+  } else if (a.role === 'annals') {
+    headline = '考古 · 遗迹及防卫秘库'
+    hint =
+      '在学区外破解遗迹或防卫秘库，回收容器后可随舰带往云海之眼的考古馆。每只容器的发现概率为 3% 加难度等级的百分点。'
+    kit = [7068, 7071]
+  } else if (a.stats?.keys) {
+    headline = '云海之眼 · 现场兑换'
+    hint = '边卫馆接受密存凭证，考古馆接受旧历星简。选择其一，接近 5 km 内交割。'
+    kit = [7164, 7315]
+    if (a.branch === 'seal') {
+      hint += '将蓝图匣送至开通制造服务的建筑。每匣消耗一次，制造 ' + a.stats.lotSize + ' 件。'
+      next.push(a.stats.imprint)
+    } else {
+      hint += ' 注入后训练。' + researchEffects[a.stats.course - 124]
+      next.push(...book.articles.filter((x) => x.stats?.apprentice === a.stats.course).map((x) => x.id))
+    }
+  } else if (a.stats?.dies) {
+    headline = '云海交换所 · 单批制造'
+    hint = '每批消耗一件蓝图匣，可在开放制造的工程建筑生产。' + researchEffects[a.stats.apprentice - 124]
+    kit = [a.stats.dies, book.courses[a.stats.apprentice].item]
+  } else if (a.role === 'archiveKey') {
+    headline = '零安温带行星 · 边卫栖舱'
+    hint =
+      '在运行中的轨道吊港 10 km 内部署栖舱，管理者可提取密存凭证。完成边卫委托能提升发展，满级时额外获得 350 份。'
+    kit = [5034, 5035, 6833, 7163]
+  } else if (a.id === 7135) {
+    headline = '低安与零安 · 虹析裂隙'
+    hint = '探针定位相位矿场。裂隙穿过矿体后可采，工业舰连接相位锚可以提高采集效率。推进过半将公开位置。'
+    kit = [7067, 7065, 5033]
+  } else if (a.id === 7136) {
+    headline = '虹析岩 · 无损压缩'
+    hint = '选择本星系内已授权并提供提炼服务的设施，在矿物加工页免费压缩。每单位体积从 40 降至 0.4 m³。'
+    kit = [7135]
+  } else if (a.id === 7137) {
+    headline = '深层氖雾 · 分馏'
+    hint = '在矿物加工页将采自云海的深层氖雾分馏为天穹气团。每单位得到 25 份。也可从含气月矿分选获得。'
+    kit = [7074, 7070, 5348]
+  } else if (a.branch === 'crystal') {
+    headline = '矿物加工 · 随机或定向提炼'
+    hint = '每 100 单位虹析岩或压缩虹析岩独立随机得到一种矿物。先做粗矿反应可指定类型，实际产量会波动。'
+    kit = [7135, 7136, a.id + 8]
+  } else if (a.branch === 'partial') {
+    headline = '复合反应 · 定向提炼'
+    hint =
+      '在低安、零安或渊海启动复合反应。每批压缩虹析岩 100 单位与天穹气团 ' +
+      a.stats.gasBill +
+      ' 份，耗时基准 6 分钟。配方随产物退回。'
+    kit = [7136, 7137, a.id + 8, 7134]
+  } else if (a.branch === 'recipe') {
+    headline = '港务采购 · 可复用配方'
+    hint = '在复合反应服务下达定向粗矿订单前，先学习复合反应 II。配方随成品退还。'
+    kit = [7134]
+  } else if (a.field) {
+    const route = fieldGuide[a.role]
+    if (!route) throw Error('Missing source for ' + a.id)
+    ;[headline, hint, kit = []] = route
+  }
+  if (a.role === 'annals' || a.role === 'archiveKey')
+    next.push(...book.articles.filter((v) => v.stats?.keys).map((v) => v.id))
+  if (a.id === 7083 || a.id === 7017) next.push(5348)
+  const record = { headline, hint, kit, next, cycle }
+  sourcesByID.set(a.id, record)
+  return record
+}
+
+// All parents have a greater item ID than their inputs. Visiting in descending
+// order joins common inputs before rounding to whole production batches.
+export function plantPlan(book, goal, qty, stock = {}) {
+  const { turns } = index(book)
+  const needed = new Map([[goal, qty]]),
+    rows = []
+  for (let id = goal; id >= 5000; id--) {
+    if (!needed.has(id)) continue
+    const target = needed.get(id),
+      available = id === goal ? 0 : Math.min(target, stock[id] || 0)
+    const lack = target - available
+    const r = turns.get(id),
+      steps = r ? Math.ceil(lack / r.units) : 0
+    const a = book.articles[id - 5000]
+    rows.push({
+      id,
+      target,
+      available,
+      lack,
+      steps,
+      level: a.stats.level,
+      seconds: steps * (r?.seconds || 0),
+      extra: r ? r.units * steps - lack : 0,
+    })
+    if (!r || !steps) continue
+    for (const [k, n] of r.need) needed.set(k, (needed.get(k) || 0) + n * steps)
+  }
+  return rows
+}

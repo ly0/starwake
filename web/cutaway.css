@@ -1,0 +1,956 @@
+#dialog .inspect-drive {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  flex-direction: column;
+  flex: none;
+  cursor: pointer;
+  color: #a3d8ee;
+  background: #102538;
+  border: 1px solid #599ab281;
+  letter-spacing: 0.03em;
+  padding: 0 0 2px;
+  font-size: 11px;
+  line-height: 16px;
+}
+#dialog .inspect-drive .pict {
+  border: none;
+  display: block;
+  width: 62px;
+  height: 56px;
+}
+#dialog .inspect-drive:hover,
+#dialog .inspect-drive:focus-visible {
+  color: #fff2d6;
+  background: #513b26;
+  border-color: #d8b475;
+}
+#dialog .bf-fine .inspect-drive .pict {
+  width: 54px;
+  height: 42px;
+}
+#dialog .inspect-drive span:last-child {
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+
+dialog.cutaway {
+  --dv-cell: #0c1b2b;
+  --dv-line: #89bbdc31;
+  --dv-main: #dcecf6;
+  --dv-sub: #9bb5ca;
+  --dv-light: #9fe6ff;
+  --dv-gold: #ffcc89;
+  --dv-gutter: clamp(14px, 1.37vw, 36px);
+  color: var(--dv-main);
+  width: 100vw;
+  height: 100dvh;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  z-index: 50;
+  overflow: hidden;
+  background: #07111d;
+  font: 13px/1.5 var(--font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+dialog.cutaway[open] {
+  display: grid;
+  grid-template-columns: clamp(197px, 15.6vw, 252px) minmax(0, 1fr) clamp(315px, 23.7vw, 420px);
+  grid-template-rows: 60px minmax(0, 1fr) 61px;
+  grid-template-areas: 'head head head' 'left model read' 'foot foot foot';
+}
+.cutaway::backdrop {
+  background: #06111b;
+}
+.cutaway :where(section, aside, div, .dv-nav) {
+  min-height: 0;
+  min-width: 0;
+}
+.cutaway :is(p, h3, h2) {
+  margin: 0;
+}
+.cutaway :is(header, footer, h3, button, .dv-nav) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cutaway button {
+  border: 1px solid var(--dv-line);
+  background: #0b1928;
+  color: #b3c9d9;
+  justify-content: center;
+  padding: 0 13px;
+  min-height: 34px;
+  cursor: pointer;
+  white-space: nowrap;
+  font: inherit;
+  letter-spacing: 0.02em;
+  border-radius: 0;
+}
+.cutaway [hidden] {
+  display: none !important;
+}
+.cutaway button:not(:disabled):is(:hover, :focus-visible) {
+  color: white;
+  background: #1b3b53;
+  border-color: #81bdd861;
+}
+.cutaway button:focus-visible {
+  outline: 1px solid #93daf8;
+  outline-offset: -2px;
+}
+.cutaway button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.cutaway button[aria-pressed='true'] {
+  background: linear-gradient(#30517060, #275773aa);
+  color: var(--dv-light);
+  border-color: #9de1f876;
+  box-shadow: inset 0 -2px #95d3ee;
+}
+.cutaway .dv-nav {
+  gap: 0;
+}
+.cutaway .dv-nav button + button {
+  margin-left: -1px;
+}
+.cutaway i,
+.cutaway em {
+  font-style: normal;
+}
+.cutaway small {
+  font-size: 12px;
+  color: var(--dv-sub);
+}
+.cutaway .dv-head,
+.cutaway .dv-foot {
+  gap: 20px;
+  background: linear-gradient(100deg, #10243a 0%, #0c1928 55%, #091521);
+  padding: 0 var(--dv-gutter);
+}
+.cutaway .dv-head {
+  grid-area: head;
+  border-bottom: 1px solid var(--dv-line);
+}
+.cutaway .dv-head > div,
+.cutaway .dv-head > span,
+.cutaway .dv-foot > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cutaway .dv-head > div {
+  color: var(--dv-light);
+  font-size: 17px;
+  letter-spacing: 0.12em;
+}
+.cutaway .dv-head b {
+  color: #ecf9ff;
+  font-weight: 560;
+}
+.cutaway .dv-head > span {
+  color: #b2c3d2;
+  border-left: 1px solid var(--dv-line);
+  padding-left: 17px;
+}
+.cutaway .dv-head em {
+  color: var(--dv-gold);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+}
+.cutaway .dv-head .dv-nav {
+  display: none;
+}
+.cutaway [data-dv='quit'] {
+  margin-left: auto;
+  flex-direction: row-reverse;
+  gap: 11px;
+}
+.cutaway .dv-foot {
+  grid-area: foot;
+  border-top: 1px solid var(--dv-line);
+}
+.cutaway .dv-foot > div {
+  color: #bfd4e1;
+}
+.cutaway [data-dv='use'] {
+  margin-left: auto;
+  flex: none;
+  min-width: 146px;
+  background: #285c78;
+  color: white;
+  border-color: #78c3e995;
+  letter-spacing: 0.04em;
+}
+.cutaway .dv-list {
+  grid-area: left;
+  overflow: auto;
+  background: linear-gradient(120deg, #102036, #0b1825 58%, #07131e);
+  border-right: 1px solid var(--dv-line);
+}
+.cutaway h3 {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.cutaway h3 span {
+  margin-left: auto;
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--dv-sub);
+}
+.cutaway .dv-list h3 {
+  padding: 20px var(--dv-gutter) 14px;
+}
+.cutaway [data-unit] {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--dv-line);
+  padding: 14px 12px 14px var(--dv-gutter);
+  justify-content: start;
+  gap: 11px;
+  background: #10233b38;
+  text-align: left;
+}
+.cutaway [data-unit][aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--dv-light);
+  background: linear-gradient(90deg, #205774b8, #1d425a85);
+  color: #cdf0ff;
+}
+.cutaway [data-unit] .pict {
+  width: 45px;
+  height: 45px;
+  flex: none;
+}
+.cutaway [data-unit] b {
+  font-weight: 500;
+  font-size: 14px;
+}
+.cutaway [data-unit] > div > div {
+  font-size: 11px;
+  color: #98b3c7;
+  margin-top: 2px;
+  letter-spacing: 0.01em;
+}
+.cutaway [data-unit] em {
+  margin-left: auto;
+  color: #f6ca8c;
+  font-size: 11px;
+}
+.cutaway .dv-model {
+  grid-area: model;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(ellipse at 35% 38%, #233b4d 0%, #152836 27%, #08121e 69%, #07111a);
+  overflow: hidden;
+  isolation: isolate;
+}
+.cutaway .dv-model:before,
+.cutaway .dv-model:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.cutaway .dv-model:before {
+  background-image:
+    linear-gradient(90deg, #91b4cd16 1px, transparent 1px), linear-gradient(#91b4cd16 1px, transparent 1px);
+  background-size: 58px 58px;
+  background-position: center;
+  mask-image: linear-gradient(150deg, #000, transparent 68%, #000a);
+}
+.cutaway .dv-model:after {
+  background: linear-gradient(0deg, #08131e, transparent 26%, transparent 76%, #0a1624a6);
+}
+.cutaway .dv-top {
+  padding: var(--dv-gutter) calc(var(--dv-gutter) * 1.25) 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cutaway .dv-index {
+  font-size: 11.5px;
+  letter-spacing: 0.11em;
+  color: var(--dv-sub);
+}
+.cutaway .dv-top h2 {
+  font-weight: 470;
+  color: #f2f8ff;
+  letter-spacing: 0.093em;
+  font-size: clamp(20px, 1.72vw, 31px);
+}
+.cutaway .dv-modes button {
+  min-width: 71px;
+}
+.cutaway .dv-room {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  container-type: size;
+  overflow: hidden;
+}
+.cutaway .dv-shade,
+.cutaway .dv-guide {
+  position: absolute;
+  pointer-events: none;
+}
+.cutaway .dv-shade {
+  width: min(86cqw, 97cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #86b5d526;
+  box-shadow:
+    0 0 0 11px #75b3d507,
+    0 0 0 12px #82aacf17;
+}
+.cutaway .dv-shade:before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#aad9fa44 0deg 0.19deg, transparent 0.19deg 3deg);
+  mask-image: radial-gradient(transparent 67%, black 67.1% 69.8%, transparent 70%);
+}
+.cutaway .dv-shade:after {
+  content: '';
+  position: absolute;
+  inset: 14.8%;
+  border: 1px dashed #8bbeea20;
+  border-radius: 50%;
+}
+.cutaway .dv-guide {
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(90deg, transparent 9%, #aad9fa1c 9% 91%, transparent 91%) center/100% 1px no-repeat,
+    linear-gradient(transparent 8%, #aad9fa1c 8% 92%, transparent 92%) center/1px 100% no-repeat;
+}
+.cutaway .dv-pane,
+.cutaway .dv-tags,
+.cutaway .dv-ink,
+.cutaway .dv-surface,
+.cutaway .dv-pane img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cutaway .dv-pane {
+  touch-action: none;
+  cursor: grab;
+}
+.cutaway .dv-pane:active {
+  cursor: grabbing;
+}
+.cutaway .dv-pane img {
+  object-fit: contain;
+}
+.cutaway :is(.dv-ink, .dv-tags, .dv-pane img, .dv-surface) {
+  pointer-events: none;
+}
+.cutaway .dv-tags button {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: auto;
+  padding: 0;
+  width: 28px;
+  min-height: 28px;
+  background: #0c1d2ef0;
+  color: var(--dv-light);
+  font:
+    12px ui-monospace,
+    monospace;
+  border-color: #79c1e59c;
+}
+.cutaway .dv-tags button[aria-pressed='true'] {
+  color: var(--dv-gold);
+  border-color: currentColor;
+  box-shadow: none;
+}
+.cutaway .dv-busy {
+  position: relative;
+  pointer-events: none;
+  letter-spacing: 0.1em;
+}
+
+.cutaway .dv-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 0 var(--dv-gutter) 14px;
+}
+.cutaway .dv-tools button {
+  padding: 0 10px;
+}
+.cutaway label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 354px;
+  min-width: 0;
+  gap: 11px;
+  color: var(--dv-sub);
+  white-space: nowrap;
+}
+.cutaway label output {
+  width: 36px;
+  flex: none;
+  color: var(--dv-main);
+  text-align: right;
+}
+.cutaway input[type='range'] {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  max-width: none;
+  width: 40px;
+  margin: 0;
+  height: 28px;
+  accent-color: #8ed4ee;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: none;
+}
+.cutaway .dv-flat {
+  display: none;
+}
+.cutaway[data-render='still'] .dv-pane {
+  cursor: auto;
+}
+.cutaway[data-render='still']
+  :is(.dv-tools .dv-nav, .dv-tools label, .dv-tools [data-dv='solo'], .dv-cuts, .dv-tags) {
+  display: none;
+}
+.cutaway[data-render='still'] .dv-flat {
+  display: block;
+  margin: auto;
+}
+.cutaway .dv-cuts {
+  display: flex;
+  gap: 7px;
+  margin-inline: var(--dv-gutter);
+}
+.cutaway .dv-cuts button {
+  flex: 1;
+  gap: 7px;
+  padding: 0 5px;
+  min-height: 40px;
+}
+.cutaway .dv-cuts i {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: #88acbe;
+}
+.cutaway .dv-cuts [aria-pressed='true'] i {
+  color: var(--dv-gold);
+}
+.cutaway .dv-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 var(--dv-gutter);
+  padding: 14px 0;
+  min-height: 73px;
+  color: #a4bdcf;
+}
+.cutaway .dv-note > span {
+  color: var(--dv-light);
+  line-height: 1px;
+}
+
+.cutaway .dv-read {
+  grid-area: read;
+  border-left: 1px solid var(--dv-line);
+  background: linear-gradient(165deg, #102336, #071421 80%);
+  overflow: auto;
+}
+.cutaway .dv-flow {
+  padding: 0 var(--dv-gutter) var(--dv-gutter);
+}
+.cutaway .dv-flow h3 {
+  padding: 17px 0 12px;
+}
+.cutaway .dv-flow .dv-nav button {
+  flex: 1;
+}
+.cutaway .dv-watch {
+  display: flex;
+  gap: 8px;
+  margin: 17px 0 7px;
+}
+.cutaway .dv-watch div {
+  flex: 1;
+}
+.cutaway .dv-watch small {
+  font-size: 11px;
+}
+.cutaway .dv-watch b {
+  display: block;
+  color: #ffcf93;
+  font-weight: 490;
+  font-size: clamp(17px, 1.22vw, 23px);
+  letter-spacing: 0.016em;
+  white-space: nowrap;
+}
+.cutaway .dv-plot {
+  height: clamp(125px, 16vh, 222px);
+}
+.cutaway .dv-plot canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cutaway .dv-ctrl {
+  display: flex;
+  align-items: center;
+  margin-top: 9px;
+  gap: 10px;
+}
+.cutaway .dv-ctrl button {
+  padding: 0;
+  width: 32px;
+  min-height: 30px;
+}
+.cutaway .dv-ctrl output {
+  min-width: 43px;
+  text-align: right;
+}
+.cutaway .dv-time-note {
+  font-size: 12px;
+  color: #b3c5d6;
+  padding: 6px 0 14px;
+}
+.cutaway .dv-line {
+  display: grid;
+  grid-template-columns: 1.37fr 1fr 1fr;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  min-height: clamp(27px, 3.55vh, 39px);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #51778e25;
+}
+.cutaway .dv-line span:first-child {
+  text-align: left;
+  color: #a7bece;
+}
+.cutaway .dv-line span:nth-child(2) {
+  color: #b7d5e4;
+}
+.cutaway .dv-headings {
+  height: 36px;
+  padding: 0 1px;
+  border-block: 1px solid var(--dv-line);
+  color: #a0bacb;
+  font-size: 12px;
+}
+.cutaway .dv-headings span:not(:first-child):before {
+  content: '';
+  width: 12px;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 5px;
+  border-top: 2px dashed #9bdcf5;
+}
+.cutaway .dv-headings span:last-child:before {
+  border-top: 2px solid #fbc17f;
+}
+.cutaway .dv-plus {
+  color: #95e4c9;
+}
+.cutaway .dv-minus {
+  color: #f99a7e;
+}
+.cutaway .dv-rating {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94aec3;
+}
+.cutaway .dv-rating b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: #afd5e9;
+}
+.cutaway .dv-rating b.dv-minus {
+  color: #ff976f;
+}
+.cutaway .dv-rating p {
+  line-height: 1.75;
+  margin-top: 6px;
+}
+
+@media (max-width: 1270px) {
+  .cutaway .dv-cuts button {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 54px;
+    font-size: 12px;
+  }
+  .cutaway [data-unit] {
+    padding: 13px 10px;
+    gap: 8px;
+  }
+  .cutaway [data-unit] b {
+    font-size: 13px;
+  }
+  .cutaway [data-unit] .pict {
+    width: 37px;
+    height: 37px;
+  }
+}
+@media (max-width: 1100px) {
+  dialog.cutaway[open] {
+    grid-template-columns: 83px minmax(0, 1fr) 302px;
+  }
+  .cutaway .dv-list h3 {
+    font-size: 12px;
+    text-align: center;
+    padding: 12px 0;
+    display: block;
+  }
+  .cutaway [data-unit] {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0;
+  }
+  .cutaway [data-unit] b {
+    font-size: 11px;
+  }
+  .cutaway .dv-list h3 span,
+  .cutaway [data-unit] > div > div,
+  .cutaway [data-unit] em {
+    display: none;
+  }
+  .cutaway .dv-line {
+    font-size: 12px;
+  }
+  .cutaway .dv-tools {
+    gap: 9px;
+  }
+  .cutaway .dv-tools button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 965px) {
+  .cutaway .dv-note {
+    font-size: 12px;
+    min-height: 53px;
+    padding: 7px 0;
+  }
+  .cutaway .dv-cuts {
+    gap: 4px;
+  }
+  .cutaway .dv-cuts button {
+    font-size: 11px !important;
+    padding: 0 2px;
+  }
+  .cutaway .dv-tools [data-dv='rotate'] span,
+  .cutaway .dv-tools [data-dv='solo'] span {
+    display: none;
+  }
+  .cutaway .dv-list h3 {
+    padding: 12px 0;
+  }
+  .cutaway .dv-tools label {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 795px) {
+  dialog.cutaway[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'head' 'left' 'model' 'foot';
+    grid-template-rows: 49px 67px minmax(0, 1fr) 51px;
+    --dv-gutter: 12px;
+  }
+  .cutaway .dv-head {
+    gap: 10px;
+  }
+  .cutaway .dv-head > div {
+    gap: 6px;
+    font-size: 15px;
+  }
+  .cutaway .dv-head > span,
+  .cutaway .dv-head em,
+  .cutaway [data-dv='quit'] span,
+  .cutaway .dv-list h3 {
+    display: none;
+  }
+  .cutaway .dv-head .dv-nav {
+    display: flex;
+    margin-left: auto;
+  }
+  .cutaway .dv-head .dv-nav button {
+    padding: 0 11px;
+  }
+  .cutaway [data-dv='quit'] {
+    padding: 0 9px;
+    margin-left: 0;
+  }
+  .cutaway .dv-list {
+    display: flex;
+    border-bottom: 1px solid var(--dv-line);
+    border-right: none;
+  }
+  .cutaway [data-unit] {
+    flex: 1 0 auto;
+    width: 16.666%;
+    padding: 0;
+    gap: 3px;
+    border: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .cutaway [data-unit] .pict {
+    width: 32px;
+    height: 32px;
+  }
+  .cutaway [data-unit][aria-pressed='true'] {
+    box-shadow: inset 0 -2px var(--dv-light);
+  }
+  .cutaway .dv-read {
+    grid-area: model;
+    border: none;
+  }
+  .cutaway[data-tab='model'] .dv-read,
+  .cutaway[data-tab='stats'] .dv-model {
+    display: none;
+  }
+  .cutaway .dv-flow {
+    max-width: 530px;
+    margin: auto;
+  }
+  .cutaway .dv-line {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .cutaway .dv-watch b {
+    font-size: 19px;
+  }
+  .cutaway .dv-note {
+    min-height: 62px;
+  }
+  .cutaway .dv-tools {
+    margin-bottom: 9px;
+  }
+  .cutaway .dv-top {
+    padding: 11px var(--dv-gutter) 0;
+  }
+  .cutaway .dv-top h2 {
+    font-size: 18px;
+  }
+  .cutaway .dv-modes button {
+    padding: 0 8px;
+    min-width: 53px;
+  }
+  .cutaway .dv-tools button {
+    padding: 0;
+    width: 31px;
+  }
+  .cutaway .dv-tools [data-dv='solo'] {
+    width: 38px;
+  }
+  .cutaway .dv-tools .dv-nav [data-dv='in'],
+  .cutaway .dv-tools .dv-nav [data-dv='out'] {
+    display: none;
+  }
+  .cutaway .dv-foot {
+    gap: 7px;
+  }
+  .cutaway .dv-foot > div {
+    font-size: 12px;
+  }
+  .cutaway [data-dv='use'] {
+    min-width: 0;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .cutaway .dv-cuts button {
+    min-width: 0;
+  }
+}
+@media (max-width: 370px) {
+  .cutaway .dv-head > div svg,
+  .cutaway .dv-foot svg,
+  .cutaway .dv-note > span {
+    display: none;
+  }
+  .cutaway .dv-head .dv-nav button {
+    padding: 0 8px;
+  }
+  .cutaway .dv-index {
+    letter-spacing: 0.035em;
+    font-size: 11px;
+  }
+  .cutaway .dv-cuts {
+    margin-inline: 6px;
+  }
+  .cutaway .dv-cuts button {
+    padding: 0;
+  }
+  .cutaway .dv-cuts span {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+@media (max-height: 680px) {
+  dialog.cutaway[open] {
+    grid-template-rows: 45px minmax(0, 1fr) 45px;
+  }
+  .cutaway .dv-cuts button {
+    flex-direction: row;
+    min-height: 31px;
+  }
+  .cutaway .dv-note {
+    min-height: 0;
+    padding: 9px 0;
+  }
+  .cutaway .dv-top {
+    padding-top: 8px;
+  }
+  .cutaway .dv-tools {
+    margin-bottom: 7px;
+  }
+  .cutaway .dv-head {
+    height: 45px;
+  }
+  .cutaway .dv-list [data-unit] {
+    padding-block: 6px;
+  }
+  .cutaway .dv-tools button,
+  .cutaway .dv-modes button {
+    min-height: 31px;
+  }
+}
+@media (max-height: 680px) and (max-width: 1040px) {
+  .cutaway .dv-cuts i {
+    display: none;
+  }
+}
+@media (max-height: 680px) and (max-width: 795px) {
+  dialog.cutaway[open] {
+    grid-template-rows: 45px 56px minmax(0, 1fr) 45px;
+  }
+  .cutaway .dv-list [data-unit] {
+    gap: 0;
+    padding: 0;
+  }
+  .cutaway .dv-list [data-unit] .pict {
+    width: 27px;
+    height: 27px;
+  }
+}
+@media (max-height: 495px) {
+  .cutaway .dv-note,
+  .cutaway .dv-index {
+    display: none;
+  }
+  .cutaway .dv-tools {
+    margin-bottom: 4px;
+  }
+  .cutaway .dv-top {
+    padding-top: 5px;
+  }
+  .cutaway .dv-cuts {
+    margin-bottom: 4px;
+  }
+  .cutaway .dv-top h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .cutaway [data-unit] b {
+    font-size: 0;
+  }
+  .cutaway [data-unit] b:after {
+    content: attr(data-compact);
+    font-size: 11.5px;
+  }
+  .cutaway [data-unit] .pict {
+    margin-bottom: 1px;
+  }
+  .cutaway .dv-list [data-unit] {
+    flex: 1 1 16.666%;
+  }
+}
+@media (max-height: 485px) and (min-width: 796px) and (max-width: 900px) {
+  .cutaway .dv-tools [data-dv='in'],
+  .cutaway .dv-tools [data-dv='out'] {
+    display: none;
+  }
+}
+
+/* Landscape phones use both sides of the model for component selection. */
+@media (min-width: 455px) and (max-width: 795px) and (max-height: 495px) {
+  dialog.cutaway[open] {
+    grid-template-areas: 'head head' 'left model' 'foot foot';
+    grid-template-rows: 40px minmax(0, 1fr) 40px;
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+  .cutaway .dv-head {
+    height: 40px;
+  }
+  .cutaway .dv-list {
+    flex-direction: column;
+    border-right: 1px solid var(--dv-line);
+  }
+  .cutaway .dv-list [data-unit] {
+    flex: 1 0 51px;
+    width: auto;
+    min-height: 51px;
+  }
+  .cutaway .dv-list [data-unit] b {
+    font-size: 0;
+  }
+  .cutaway .dv-list [data-unit] b:after {
+    content: attr(data-compact);
+    font-size: 11px;
+  }
+  .cutaway .dv-model {
+    grid-template-columns: minmax(0, 1fr) 73px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'bar pieces' 'display pieces' 'control pieces';
+  }
+  .cutaway .dv-top {
+    grid-area: bar;
+  }
+  .cutaway .dv-room {
+    grid-area: display;
+  }
+  .cutaway .dv-tools {
+    grid-area: control;
+  }
+  .cutaway .dv-cuts {
+    grid-area: pieces;
+    flex-direction: column;
+    margin: 6px 4px 6px 0;
+  }
+  .cutaway[data-render='still'] .dv-model {
+    grid-template-columns: minmax(0, 1fr) 0;
+  }
+}

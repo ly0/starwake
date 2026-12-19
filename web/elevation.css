@@ -1,0 +1,311 @@
+.moored .viewtools [data-act='elevation'],
+.sighting #inclination,
+body:has(> dialog[open]:not(.folded)) #inclination {
+  display: none;
+}
+.viewtools [data-act='elevation'][aria-pressed='true'] {
+  background: #113647;
+  border-color: #83d9ed;
+  color: #a0eaff;
+}
+#inclination {
+  position: fixed;
+  z-index: 18;
+  bottom: calc(12px + clamp(148px, 20vh, 205px));
+  left: 68px;
+  width: 302px;
+  max-width: calc(100vw - 16px);
+  border: 1px solid #83aac74d;
+  border-top-color: #95ccdc90;
+  background: linear-gradient(140deg, #15354970, transparent 35%), #060e19ea;
+  color: #b9cdd7;
+  font-weight: 400;
+  box-shadow: 0 12px 35px #01060d52;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  --tint: #a1e6fc;
+  --sand: #ffcf88;
+}
+#inclination [hidden] {
+  display: none;
+}
+#inclination header,
+#inclination footer,
+#inclination .level-name,
+#inclination .lift-legs,
+#inclination .lift-park,
+#inclination .lift-acts {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#inclination header {
+  border-bottom: 1px solid #7598ab4d;
+  height: 29px;
+  padding: 0 3px 0 11px;
+  color: #e0f3fb;
+  font-weight: 500;
+  letter-spacing: 1.2px;
+}
+#inclination button {
+  border-radius: 0;
+  height: 25px;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  color: #bdced7;
+  letter-spacing: 0.25px;
+  padding: 0 6px;
+  border: 1px solid #9db7cb31;
+  background: #0d202dc7;
+}
+#inclination button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+#inclination .level-name button,
+#inclination header button {
+  border-color: transparent;
+  background: none;
+}
+#inclination header button[data-lift='close'] {
+  font-size: 17px;
+  width: 25px;
+}
+#inclination .discreet {
+  font:
+    9px Menlo,
+    monospace;
+  letter-spacing: 0.55px;
+  color: #87a9b9;
+  margin: 1px auto 0 4px;
+}
+#inclination .level-name {
+  padding: 3px 6px;
+}
+#inclination .level-name [data-lift='target'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+  color: #f2e6d1;
+  font-size: 12px;
+  text-align: left;
+}
+#inclination canvas {
+  display: block;
+  width: 100%;
+  height: 106px;
+  background: linear-gradient(90deg, #07111f70, #00121a4a, #08111e80);
+  border-block: 1px solid #46647d4d;
+}
+#inclination .lift-legs {
+  padding: 8px 10px 7px;
+  align-items: start;
+  justify-content: space-between;
+  color: #8faab6;
+  font-size: 11px;
+  line-height: 16px;
+}
+#inclination .lift-legs b {
+  display: block;
+  font:
+    14px Menlo,
+    monospace;
+  color: #d5e7f0;
+}
+#inclination .lift-legs b:after {
+  content: 'km';
+  font-size: 10px;
+  color: #8ca5b4;
+  margin-left: 2px;
+}
+#inclination [data-leg='z'] {
+  color: var(--tint);
+}
+#inclination [data-leg='range'],
+#inclination footer button {
+  color: var(--sand);
+}
+#inclination[data-within='true'] [data-leg='range'],
+#inclination[data-within='true'] footer button {
+  color: #84ecd3;
+}
+#inclination .lift-park,
+#inclination .lift-acts {
+  padding: 0 8px 5px;
+}
+#inclination .lift-acts button,
+#inclination .lift-park button {
+  flex: 1 1 0;
+}
+#inclination .lift-park button:is([data-lift='less'], [data-lift='more']) {
+  font-size: 16px;
+  flex: none;
+  width: 23px;
+  line-height: 1;
+}
+#inclination .lift-park output {
+  font:
+    12px Menlo,
+    monospace;
+  width: 46px;
+  text-align: center;
+  color: var(--tint);
+}
+#inclination footer {
+  padding: 2px 8px 8px 10px;
+  font-size: 11px;
+  justify-content: space-between;
+}
+#inclination footer button {
+  border-color: #f7c97845;
+  padding-inline: 10px;
+}
+#inclination button:not(:disabled):is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: #193949;
+  color: #c2f4ff;
+  border-color: #69cfe281;
+}
+@media (min-width: 900px) and (max-height: 752px) {
+  #inclination {
+    bottom: 166px;
+  }
+  #inclination canvas {
+    height: 86px;
+    object-fit: contain;
+  }
+  #inclination .lift-legs {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 899px) {
+  #inclination {
+    bottom: clamp(211px, 23.4vh, 219px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #inclination button {
+    height: 30px;
+    font-size: 12px;
+  }
+  #inclination header {
+    height: 32px;
+  }
+}
+@media (max-height: 690px) {
+  #inclination {
+    bottom: 146px;
+  }
+  #inclination canvas {
+    height: 76px;
+    object-fit: contain;
+  }
+  #inclination .lift-legs {
+    padding-block: 3px;
+  }
+}
+@media (max-height: 472px) {
+  #inclination {
+    bottom: 8px;
+    left: 9px;
+    transform: none;
+    max-height: 94dvh;
+    overflow: auto;
+  }
+}
+
+@media (max-height: 753px) and (min-width: 900px) {
+  #inclination {
+    bottom: 176px;
+  }
+  body:has(> #inclination:not([hidden])) #mission {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (min-height: 754px) and (max-height: 820px) {
+  #inclination {
+    bottom: 174px;
+  }
+}
+@media (max-width: 899px) and (max-height: 740px) and (min-height: 473px) {
+  #inclination {
+    /* Leave a touch gap above the folded radio and its fleet indicator. */
+    bottom: 211px;
+    max-height: calc(100dvh - var(--top) - 273px);
+    overflow-y: auto;
+  }
+  body:has(> #inclination:not([hidden], .level-compact)) #mission.collapsed {
+    display: none;
+  }
+}
+
+#inclination.level-compact :is(.level-name, canvas, .lift-park, .lift-acts, footer) {
+  display: none;
+}
+#inclination.level-compact .lift-legs {
+  padding: 4px 11px 7px;
+}
+@media (max-width: 899px) and (min-height: 473px) {
+  #inclination.level-compact {
+    top: calc(var(--top, 42px) + 112px);
+    bottom: auto;
+  }
+  body:has(> #overview:not(.collapsed), > #radio:not(.collapsed), > #mission:not(.collapsed))
+    #inclination {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  body:not(.cinema) .viewtools {
+    gap: 2px;
+    right: 9px;
+  }
+  body:not(.cinema) .viewtools button {
+    width: 21px;
+    height: 22px;
+  }
+}
+
+/* Leave room for the camera controls and dial beside chat. */
+@media (min-width: 1161px) and (max-width: 1390px) {
+  body:not(.cinema) .viewtools {
+    gap: 2px;
+    transform: translateX(calc(-100% - clamp(125px, 15.9vh, 190px) / 2 - 27px));
+  }
+  body:not(.cinema) :is(.vitals, .viewtools) {
+    left: max(
+      50%,
+      calc(var(--rail) + var(--pad) + 233px + clamp(125px, 15.9vh, 190px) / 2 + var(--chat-fit))
+    );
+  }
+  .chat {
+    max-width: var(--chat-fit);
+  }
+  body {
+    --chat-fit: clamp(205px, calc(21vw - 11px), 274px);
+  }
+}
+
+/* Fold the real altitude into the first column while the section is
+   collapsed. Keep the upper sky clear when looking along the radius. */
+#inclination .lift-alt,
+#inclination.level-compact[data-frame='radius'] .lift-legs > div:has([data-axis='run']) {
+  display: none;
+}
+#inclination.level-compact[data-frame='radius'] .lift-alt {
+  display: block;
+}
+#inclination.level-compact[data-frame='radius'] .lift-alt b {
+  font-size: 12px;
+  line-height: 16px;
+}
+#inclination .lift-alt b::after {
+  content: attr(data-unit);
+}
+@media (max-width: 899px) and (min-height: 473px) {
+  #inclination.level-compact[data-frame='radius'] {
+    top: auto;
+    bottom: clamp(211px, 23.4vh, 219px);
+  }
+}

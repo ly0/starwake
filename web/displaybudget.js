@@ -1,0 +1,48 @@
+// Rendering is independent of the CSS-pixel camera, HUD and hit boxes.
+// Keep the offscreen allocation bounded on HiDPI and ultrawide displays.
+export function renderScale(width, height, ratio, saver, crisp) {
+  const dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1
+  const wanted = saver
+    ? Math.min(dpr, 1)
+    : crisp
+      ? Math.min(3, 1.5 * Math.max(1, dpr))
+      : Math.min(dpr, 2)
+  const area = crisp && !saver ? 12582912 : 8847360
+  return Math.min(
+    wanted,
+    8192 / Math.max(width, height, 1),
+    Math.sqrt(area / Math.max(1, width * height)),
+  )
+}
+
+export function renderReport(canvas, mode, subject, focus) {
+  const details = subject?.userData
+  const name = focus === 'citadel' ? '城塞' : focus === 'inspect' ? '目标' : '本舰'
+  let state = '读取模型中'
+  if (details?.cast === -1 || details?.modelState === 'failed')
+    state = '临时外形 · 模型加载失败，请刷新'
+  else if (details?.cast > 0) state = details.fortressVisible?.() === false ? '远景外形' : '精细模型'
+  else if (details?.detailed?.()) state = '精细模型'
+  else if (details?.modelState === 'ready') state = details.detailed ? '远景外形' : '精细模型'
+  else if (!subject || (!details?.detail && focus !== 'citadel')) state = '场景视图'
+  const u = details?.siegeTravel?.()
+  const key = details?.industrial ? 'kilns' : details?.medical ? 'projectors' : 'radiators'
+  for (const name of ['projectors', 'radiators', 'kilns']) {
+    if (name !== key || !Number.isFinite(u)) {
+      if (canvas.dataset[name]) delete canvas.dataset[name]
+      continue
+    }
+    const percent = Math.round(u * 100)
+    state += (details?.industrial ? ' · 工业核心 ' : details?.medical ? ' · 分诊阵列 ' : ' · 热翼 ') + percent + '%'
+    const reading = focus + '/' + percent
+    if (canvas.dataset[name] !== reading) canvas.dataset[name] = reading
+  }
+  return 'WebGL 2　' + canvas.width + ' × ' + canvas.height + '　' + mode + '　' + name + ' · ' + state
+}
+
+export function reportDisplay(s, info) {
+  if (s.renderInfo === info) return
+  s.renderInfo = info
+  const line = document.getElementById('sw-render-info')
+  if (line) line.textContent = info
+}

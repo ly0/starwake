@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>白鹿径 · 旗舰与空间站｜星潮</title>
+    <link rel="stylesheet" href="terminal-170/terminal.css" />
+    <script defer src="terminal-170/directory.js"></script>
+    <script defer src="terminal-170/terminal.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="#home" aria-label="返回白鹿径医研院"
+          ><svg viewBox="0 0 56 56" width="42" height="42" fill="none" aria-hidden="true">
+            <path d="M28 3 52 50 28 35 4 50Z" stroke="currentColor" stroke-width="2" />
+            <path d="M28 15 38 35 28 27 18 35Z" fill="currentColor" />
+            <path d="M11 28h34" stroke="currentColor" /></svg
+          ><b>星潮</b><span>舰港图鉴</span></a
+        >
+        <nav>
+          <a href="#compat">泊位一览</a><a href="#refs">数据说明</a
+          ><a class="join" href="http://127.0.0.1:8791/" target="_blank" rel="noopener noreferrer"
+            >打开试玩服 ↗</a
+          >
+        </nav>
+      </header>
+      <section id="home" class="title">
+        <div class="eyebrow">设施测绘　 /　 01　　NPC 空间站</div>
+        <div class="crumb">
+          <span id="security"></span>
+          <h1 id="name">白鹿径 · 白鹿庭医研院</h1>
+        </div>
+        <div class="source"><span id="designation"></span><span id="system"></span><span>正交视图</span></div>
+        <div class="tools">
+          <button id="ports" aria-haspopup="dialog">查找空间站 <span>⌕</span></button
+          ><button id="reset" aria-label="恢复白鹿径和荆棘花">复位</button>
+        </div>
+      </section>
+      <div class="board">
+        <div class="frame">
+          <div class="modes" role="group" aria-label="视图">
+            <button id="scale" aria-pressed="true">全站同尺</button
+            ><button id="cut" aria-pressed="false">纵剖面</button
+            ><button id="face" aria-pressed="false">正视坞口</button>
+            <a
+              class="three-view"
+              id="portal"
+              title="用试玩服打开这个组合，可旋转三维模型，无需登录"
+              target="_blank"
+              rel="noopener noreferrer"
+              >三维展厅 ↗</a
+            >
+          </div>
+          <div class="glass">
+            <canvas id="image" role="img" aria-label="同一比例下的空间站和舰船"></canvas>
+            <div id="hint" aria-live="polite"></div>
+          </div>
+          <div id="transport">
+            <button id="show" class="iris">查看进坞过程　→</button>
+            <div id="scrub" hidden>
+              <button id="play">演示</button
+              ><input type="range" id="time" min="0" max="1000" value="0" aria-label="进坞位置" /><output
+                id="location"
+                for="time"
+              ></output>
+            </div>
+            <span id="caption"></span>
+          </div>
+        </div>
+        <aside class="read">
+          <div class="eyebrow">本次测量　 /　 舰体</div>
+          <button id="vessels" aria-haspopup="dialog">
+            <span><b id="ship"></b><small id="series"></small></span><span>换船　⌕</span>
+          </button>
+          <div class="strip" id="quick" aria-label="常用舰型"></div>
+          <div id="decision" role="status"><b id="allowed"></b><span id="reason"></span></div>
+          <dl id="lines"></dl>
+          <div class="gauge">
+            <div id="meter"><span></span></div>
+            <div class="ends"><span>回转直径</span><span id="ratio"></span></div>
+          </div>
+          <p id="rule"></p>
+        </aside>
+      </div>
+      <section id="compat">
+        <div class="eyebrow">设施测绘　 /　 02　　停靠规则</div>
+        <h2>这艘船还能停在哪儿？</h2>
+        <div class="matrix" id="matrix"></div>
+        <p class="foot">
+          表中按舰型与设施规格判断。实际停靠还要满足航区准入、访问权限和设施在线状态。「仅出港」指可在此建造交付，首次出港后不能返泊。高安
+          NPC 站允许货舰等大型运输舰停靠。
+        </p>
+      </section>
+      <section id="registry">
+        <div class="eyebrow">设施测绘　 /　 03　　舰级与设施</div>
+        <h2>按舰型查停靠许可</h2>
+        <p class="lead">先选设施，查看各类舰船能否返泊。选中舰型可对照本站与该组回转直径最大的舰船。</p>
+        <div class="filters">
+          <label
+            >目标设施
+            <select id="where"></select
+          ></label>
+          <label
+            >舰型
+            <select id="which">
+              <option value="large">旗舰与货舰</option>
+              <option value="all">全部舰型</option>
+              <option value="permitted">可停靠</option>
+              <option value="out">仅出港</option>
+              <option value="blocked">不可停</option>
+            </select></label
+          >
+          <span id="summary" role="status"></span>
+        </div>
+        <div class="sheet">
+          <table aria-label="舰型尺寸与停靠许可">
+            <thead>
+              <tr>
+                <th scope="col">星潮舰型</th>
+                <th scope="col">型号数</th>
+                <th scope="col">本作舰长</th>
+                <th scope="col">最小单侧余量 <small>NPC 坞口</small></th>
+                <th scope="col">停靠许可 <small id="target"></small></th>
+                <th scope="col">EVE 类型数</th>
+                <th scope="col">EVE 数据半径</th>
+              </tr>
+            </thead>
+            <tbody id="families"></tbody>
+          </table>
+          <p id="none" hidden>当前所选设施没有符合这个条件的舰型。</p>
+        </div>
+        <p class="foot">
+          舰长和余量来自星潮模型。余量取同组最严的回转要求，只针对 NPC 站的 6,400 米坞口。右侧列出 EVE
+          公开类型的半径范围，供比较量级。两边的型号数各自统计，不作逐舰对应。
+        </p>
+        <details id="bases">
+          <summary>军团设施　·　14 种模型的几何半径与信号半径</summary>
+          <p class="lead">
+            几何半径决定本站的模型比例及接近距离。信号半径影响传感器锁定。点击设施名可在三维展厅对照本舰。
+          </p>
+          <div class="sheet">
+            <table aria-label="军团设施尺寸与信号">
+              <thead>
+                <tr>
+                  <th scope="col">本作设施</th>
+                  <th scope="col">类别</th>
+                  <th scope="col">本作最大跨度</th>
+                  <th scope="col">几何半径</th>
+                  <th scope="col">信号半径</th>
+                  <th scope="col">本舰许可</th>
+                  <th scope="col">参考类型</th>
+                </tr>
+              </thead>
+              <tbody id="works"></tbody>
+            </table>
+          </div>
+          <p class="foot">
+            这 14
+            种设施分别按参考类型的物理半径和信号半径标定。设施外壳是本作模型。实际停靠还需核对军团权限、运营状态和航区。
+          </p>
+        </details>
+      </section>
+      <section id="refs">
+        <div class="eyebrow">设施测绘　 /　 04　　口径与出处</div>
+        <h2>半径、跨度与停靠许可</h2>
+        <div class="notes">
+          <article>
+            <h3>外形尺寸</h3>
+            <p id="reference"></p>
+            <p>
+              同尺图用同一投影比例，箭头和文字不计入舰体。最大跨度按模型最远两点的三维距离计算，投影长度会随观察方向改变。
+            </p>
+          </article>
+          <article>
+            <h3>坞内净空</h3>
+            <p>
+              本作 NPC 站的坞口内径 6,400 米，有效净深 8,200
+              米。服务器按完整舰体的回转范围检验，两侧和首尾均至少保留 250 米。中央的虚线圆表示回转范围。
+            </p>
+            <p>纵剖面展示泊位的几何关系，演示进度可手动拖动。航速、停靠用时和权限以游戏服务端为准。</p>
+            <p>
+              <a href="terminal-170/harbor.mp4" target="_blank" rel="noopener" id="footage"
+                >观看「荆棘花」出港与返泊实录　▷</a
+              >　51 秒
+            </p>
+          </article>
+          <article>
+            <h3>停靠规则</h3>
+            <p>
+              普通无畏舰、航母和旗舰辅助舰可使用低安及零安 NPC 空间站。超级航母与泰坦需要获得 XL
+              城塞的停靠许可。舰船能否从某地出港与能否返回该地是两项判断。
+            </p>
+            <p>
+              <a href="https://wiki.eveuniversity.org/Capital_ships#Docking" target="_blank" rel="noreferrer"
+                >EVE University 停靠表 ↗</a
+              >　<a
+                href="https://support.eveonline.com/hc/en-us/articles/213021829-Upwell-Structures"
+                target="_blank"
+                rel="noreferrer"
+                >CCP 建筑说明 ↗</a
+              >
+            </p>
+          </article>
+        </div>
+        <p class="foot">
+          <a
+            href="https://developers.eveonline.com/docs/services/static-data/"
+            target="_blank"
+            rel="noreferrer"
+            >CCP 静态数据 ↗</a
+          >　<a href="https://wiki.eveuniversity.org/Station_Geometry" target="_blank" rel="noreferrer"
+            >空间站几何和停靠距离 ↗</a
+          >　<a href="https://wiki.eveuniversity.org/Signature_radius" target="_blank" rel="noreferrer"
+            >信号半径 ↗</a
+          >　参考批次 3857798。星潮使用原创舰船、设施和星系，坞口结构及安全余量为本作设计。
+        </p>
+      </section>
+      <footer>
+        <span>星潮　 /　 0.170.0　　离线图鉴</span><span>214 艘舰船与太空舱　·　15,206 座空间站</span>
+      </footer>
+    </main>
+    <dialog id="picker" aria-labelledby="what">
+      <div class="picker-head">
+        <h2 id="what">查找</h2>
+        <button id="close" aria-label="关闭">×</button>
+      </div>
+      <input id="needle" type="search" aria-label="检索舰船或空间站" autocomplete="off" spellcheck="false" />
+      <div id="segments" class="strip"></div>
+      <div id="count" role="status"></div>
+      <div id="choices"></div>
+    </dialog>
+    <noscript>请使用启用了 JavaScript 的 Chrome 打开离线图鉴。</noscript>
+  </body>
+</html>

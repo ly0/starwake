@@ -1,0 +1,18 @@
+linux amd64
+2026/12/12 21:19:18 http://127.0.0.1:18788/
+read 9256 bytes at /
+read 34101 bytes at /client.js
+read 2691016 bytes at /media/hulls/15.bin
+2026/12/12 21:19:18 workload=career compact=true bundled=true
+2026/12/12 21:19:20 ramp=1.977716293s joined=64 online=64 failed=0 server={GCCycles:1 LiveMiB:13 GCMs:705 SaveMs:0 StepMs:0.489 PhysicsMs:0.46 DispatchMs:0.029 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:64 Ticks:10 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:64 Checkpoints:0 SaveErrors:0 MaxTickMs:3.384}
+2026/12/12 21:19:23 online=64 tick=25 late=0 step=0.5ms (sim/dispatch 0.5/0.0ms) peak=3.4ms gc=1 gcCPU=705ms live=13MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/12 21:19:26 hold=6.006s online=64 unique scene/self=64/64 disconnected=0 errors=0 server={GCCycles:1 LiveMiB:13 GCMs:705 SaveMs:0 StepMs:0.644 PhysicsMs:0.599 DispatchMs:0.045 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:64 Ticks:40 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:256 Checkpoints:0 SaveErrors:0 MaxTickMs:3.384}
+2026/12/12 21:19:26 ticks=30 late=0 commands sent=191 server commands=192 scenes=1920 self=1920 rx=0.2MB/s
+2026/12/12 21:19:26 clients with a measured pong=64
+2026/12/12 21:19:26 command + ping RTT samples=191 p50=0ms p95=1ms p99=1ms max=3ms
+2026/12/12 21:19:26 step start through scene receive samples=1920 p50=1ms p95=2ms p99=2ms max=2ms
+2026/12/12 21:19:26 per pilot inter-scene interval samples=1856 p50=200ms p95=204ms p99=206ms max=207ms
+2026/12/12 21:19:26 career all phases: clients with profile=64 training receipts=64 order receipts=8 with fills=0; steady extra queries=102
+2026/12/12 21:19:26 Draining sessions and saving pilot profiles
+VERIFIED pilots=64 bytes=82978 sealed=true sha256=f68f450dfc00c5e4785f7ffb338ee1f45649c2c6fb86f55ef7decf8bce532606
+PACKAGE PASS

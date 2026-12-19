@@ -1,0 +1,126 @@
+{
+  "format": "starwake-overview/2",
+  "library": {
+    "plans": [
+      {
+        "name": "矿脉余量",
+        "types": [
+          "asteroid"
+        ],
+        "fields": [
+          "stock",
+          "height"
+        ],
+        "sort": "stock",
+        "ascending": false,
+        "range": 0,
+        "relation": "all",
+        "marks": "match",
+        "destination": "belts",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "残骸回收",
+        "types": [
+          "flotsam",
+          "wreck"
+        ],
+        "fields": [
+          "kind",
+          "action"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "邻域警戒",
+        "types": [
+          "raider",
+          "warden",
+          "player",
+          "drone",
+          "guard",
+          "pirate"
+        ],
+        "fields": [
+          "identity",
+          "permit",
+          "attention"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 150,
+        "relation": "all",
+        "shading": "incoming",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "对我行动",
+        "types": [
+          "raider",
+          "warden",
+          "vacant",
+          "player",
+          "drone",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "attention",
+          "identity",
+          "permit"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "interest": "incoming",
+        "shading": "incoming",
+        "marks": "focus",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      }
+    ],
+    "active": 0
+  },
+  "layout": {
+    "main": {
+      "compact": false,
+      "locked": false
+    },
+    "windows": [
+      {
+        "id": 1,
+        "tabs": [
+          "p:邻域警戒",
+          "p:对我行动"
+        ],
+        "active": "p:邻域警戒",
+        "compact": true,
+        "locked": false,
+        "collapsed": false,
+        "ascending": true,
+        "rate": "",
+        "directory": 0,
+        "folded": {
+          "local": false,
+          "far": false,
+          "port": true
+        }
+      }
+    ],
+    "marker": ""
+  }
+}

@@ -1,0 +1,700 @@
+/* The crew briefing shares its window and type scale with the roster. */
+nav [data-page='fleet'].wing-on {
+  box-shadow: inset 2px 0 #89e7ec;
+  color: #a1f7f0;
+  background: linear-gradient(90deg, #32c0bf2b, transparent);
+}
+#banner .helm-turn.wing-count strong {
+  color: #ffd38a;
+}
+.wing-room {
+  min-width: 0;
+  height: 100%;
+  min-height: 424px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(120deg, #18304338, #040c1617);
+  font-variant-numeric: tabular-nums;
+  --seam: 1px solid #94d1fc2b;
+  --cyan: #94edee;
+  container-type: inline-size;
+}
+.wing-cover {
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: var(--seam);
+  padding: 15px 22px;
+  background:
+    linear-gradient(90deg, #061321ed 10%, #0c1c2ab3 46%, #101d2733 95%),
+    linear-gradient(0deg, #091221b3, transparent),
+    var(--sky) center 55% / cover;
+}
+.wing-cover img {
+  position: absolute;
+  right: 0;
+  top: -21%;
+  height: 144%;
+  width: 40%;
+  object-fit: contain;
+  z-index: -1;
+  opacity: 0.96;
+  filter: drop-shadow(-14px 16px 15px #030a14cc);
+}
+#content .wing-cover > small {
+  color: #a3c8e0;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.wing-floor,
+.wing-member,
+.wing-status > header,
+.wing-names,
+.wing-measures,
+.wing-note,
+.wing-foot,
+.wing-tabs,
+.wing-note span,
+.wing-foot > div {
+  display: flex;
+  align-items: center;
+}
+.wing-names {
+  gap: 14px;
+  margin: 11px 0 8px;
+  max-width: 75%;
+  line-height: 1.3;
+}
+.wing-names > div {
+  min-width: 0;
+}
+.wing-names strong,
+.wing-names i {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wing-names i,
+.wing-port i,
+.wing-member i,
+.wing-member em {
+  font-style: normal;
+}
+.wing-names i {
+  color: #acc2d3;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.wing-names strong {
+  font-size: 22px;
+  letter-spacing: 1px;
+  margin-top: 3px;
+}
+#content .wing-names > div:last-child strong {
+  color: #ffe2a6;
+}
+.wing-names .icon {
+  flex: none;
+  color: #90b8ce;
+  margin-top: 16px;
+}
+.wing-measures {
+  gap: 16px;
+  font-size: 12px;
+  color: #bdd0df;
+}
+#content .wing-measures b {
+  color: var(--cyan);
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: 0.7px;
+}
+.wing-floor {
+  min-height: 0;
+  flex: 1;
+  align-items: stretch;
+}
+.wing-choice,
+.wing-status {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wing-choice {
+  width: 46%;
+  border-right: var(--seam);
+  background: #07101d4a;
+}
+.wing-status {
+  flex: 1;
+}
+.wing-status > header,
+.wing-tabs {
+  height: 41px;
+  padding: 0 13px;
+  gap: 10px;
+  border-bottom: var(--seam);
+  background: #90cfe807;
+  flex: none;
+  color: #a5d8e9;
+}
+.wing-status > header span {
+  margin-left: auto;
+  color: #a7c0d0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.wing-status > header b,
+.wing-member b,
+.wing-member small,
+.wing-port b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wing-ports,
+.wing-people {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.wing-tabs {
+  gap: 1px;
+  padding: 0 6px;
+}
+.wing-tabs .btn {
+  height: 100%;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  color: #afc1d3;
+}
+.wing-tabs .btn.highlight {
+  color: #b0f5fa;
+  box-shadow: inset 0 -2px var(--cyan);
+  background: linear-gradient(0deg, #6cddff20, transparent);
+}
+.wing-ports .btn.wing-port {
+  border: none;
+  border-bottom: 1px solid #98cae914;
+  display: grid;
+  grid-template-columns: minmax(60px, 1fr) auto auto;
+  gap: 9px;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  padding: 9px 15px;
+  min-height: 39px;
+  background: transparent;
+}
+.wing-ports .btn.wing-port:hover {
+  background-color: #80cbf10f;
+}
+.wing-ports .btn.wing-port.current {
+  background: linear-gradient(90deg, #299aa447, #20567942);
+  box-shadow: inset 2px 0 var(--cyan);
+}
+.wing-port i {
+  color: #9ad5e5;
+  min-width: 70px;
+  text-align: right;
+  font-size: 12px;
+}
+.wing-member {
+  gap: 12px;
+  border-bottom: 1px solid #b8deff1c;
+  color: #b0ccdc;
+  min-height: 54px;
+  padding: 4px 15px;
+  line-height: 1.32;
+}
+.wing-member i {
+  color: #97b1c4;
+  min-width: 24px;
+  font-size: 11px;
+}
+.wing-member:first-child:not(.waiting) i {
+  color: #ffd18a;
+}
+.wing-member b {
+  flex: 1;
+}
+.wing-member img.vessel {
+  width: 74px;
+  height: 43px;
+  object-fit: contain;
+}
+.wing-member em {
+  color: #efc284;
+  font-size: 12px;
+  min-width: 42px;
+  text-align: right;
+}
+.wing-member .lit {
+  color: #7bedca;
+}
+.wing-member.waiting em {
+  color: #90aaba;
+}
+.wing-member.waiting img {
+  opacity: 0.72;
+}
+.wing-member.waiting b {
+  opacity: 0.81;
+}
+.wing-note {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: #a1bbcf;
+  border-top: var(--seam);
+  gap: 2px 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.wing-note span {
+  gap: 7px;
+}
+.wing-note .icon {
+  color: #93ceda;
+}
+.wing-foot {
+  padding: 11px 16px;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: var(--seam);
+  background: #5facca0b;
+}
+.wing-foot > div {
+  margin-left: auto;
+  gap: 8px;
+}
+#content .wing-foot strong {
+  font-size: 13px;
+  color: #bfd4e2;
+}
+#content .ticking .wing-foot strong {
+  color: #ffda9b;
+}
+.wing-foot .btn {
+  min-height: 34px;
+}
+@container (max-width:750px) {
+  .wing-choice {
+    width: 50%;
+  }
+  .wing-member {
+    gap: 7px;
+    padding: 4px 11px;
+  }
+  .wing-member img.vessel {
+    width: 54px;
+  }
+  .planning .wing-member small {
+    display: none;
+  }
+  .wing-note {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .wing-names strong {
+    font-size: 19px;
+  }
+}
+@container (max-width:620px) {
+  .wing-foot,
+  .wing-note {
+    padding: 8px 11px;
+  }
+  .wing-foot {
+    gap: 5px;
+  }
+  .wing-foot > div {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .wing-foot .btn {
+    flex: 1;
+  }
+  .wing-member small {
+    display: none;
+  }
+  .planning .wing-member img.vessel,
+  .planning .wing-member i {
+    display: none;
+  }
+  .wing-ports .btn.wing-port {
+    padding: 9px;
+    gap: 5px;
+    grid-template-columns: minmax(40px, 1fr) auto;
+  }
+  .wing-port small {
+    grid-row: 2;
+  }
+  .wing-port i {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  .wing-status > header {
+    gap: 6px;
+    padding: 0 9px;
+  }
+  .wing-tabs .btn {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .wing-cover {
+    padding: 11px 14px;
+  }
+  .wing-cover img {
+    right: 0;
+    opacity: 0.76;
+  }
+  .wing-status > header .icon {
+    display: none;
+  }
+}
+@container (max-width:444px) {
+  .wing-member {
+    min-height: 44px;
+  }
+  .wing-measures {
+    gap: 10px;
+  }
+  .wing-names {
+    max-width: 95%;
+    gap: 7px;
+    margin: 8px 0;
+  }
+  .wing-names strong {
+    font-size: 17px;
+  }
+  .wing-cover img {
+    opacity: 0.42;
+  }
+  .wing-names .icon {
+    width: 16px;
+  }
+  .wing-cover {
+    padding: 10px;
+  }
+  .wing-tabs .btn {
+    padding: 0 4px;
+    flex: 1;
+  }
+  .wing-note {
+    font-size: 11px;
+    line-height: 1.42;
+  }
+  .planning .wing-floor {
+    display: block;
+    overflow: auto;
+  }
+  .planning .wing-choice {
+    width: 100%;
+    border-right: none;
+  }
+  .planning .wing-ports {
+    max-height: 158px;
+  }
+  .planning .wing-people {
+    overflow: visible;
+  }
+  .planning .wing-member img.vessel,
+  .planning .wing-member i {
+    display: block;
+  }
+  .wing-ports .btn.wing-port {
+    grid-template-columns: minmax(40px, 1fr) auto auto;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .wing-port small,
+  .wing-port i {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .wing-foot .btn {
+    min-height: 38px;
+    padding: 5px;
+  }
+  .wing-status > header {
+    border-top: var(--seam);
+  }
+  #content .wing-foot strong {
+    font-size: 12px;
+  }
+}
+@media (max-height: 590px) {
+  .wing-room {
+    min-height: 402px;
+  }
+  .wing-names {
+    margin: 4px 0;
+  }
+  .wing-cover {
+    padding: 7px 12px;
+  }
+  .wing-note {
+    padding: 5px 10px;
+  }
+  .wing-foot {
+    padding: 7px 10px;
+  }
+}
+
+#dialog[data-tab='wing'] #panelNotice {
+  bottom: auto;
+  top: 78px;
+}
+#dialog[data-tab='wing'] #panelNotice div {
+  margin-top: 0;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.wing-track {
+  display: flex;
+  flex-direction: column;
+  width: 46%;
+  min-height: 0;
+  border-right: var(--seam);
+  overflow: auto;
+}
+.wing-track header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 41px;
+  padding: 0 14px;
+  border-bottom: var(--seam);
+  color: #c7e4f1;
+  background: #90cfe807;
+}
+.wing-track header .btn {
+  margin-left: auto;
+  font-size: 12px;
+  color: #9cdfed;
+}
+.wing-track .wing-profile {
+  flex: 1;
+  position: relative;
+  min-height: 139px;
+  background: #050c18;
+}
+.wing-profile canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.wing-site {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  flex-wrap: wrap;
+  flex: none;
+  padding: 8px 15px;
+  border-top: var(--seam);
+  font-size: 11px;
+  color: #97b4c7;
+}
+.wing-site b {
+  display: block;
+  font-size: 13px;
+}
+@container (max-width:750px) {
+  .wing-track {
+    width: 50%;
+  }
+  .wing-member small {
+    display: none;
+  }
+  .wing-site {
+    padding: 7px;
+  }
+}
+@container (max-width:610px) {
+  .wing-room:not(.planning) .wing-floor {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .wing-track {
+    width: 100%;
+    height: 218px;
+    flex: none;
+    border-bottom: var(--seam);
+    border-right: 0;
+  }
+  .wing-track header {
+    height: 30px;
+  }
+  .wing-status {
+    width: 100%;
+    min-height: max-content;
+  }
+  .wing-room:not(.planning) .wing-status {
+    order: -1;
+    flex: none;
+    min-height: 0;
+    max-height: 180px;
+  }
+  .wing-track .wing-site {
+    padding: 6px 12px;
+    flex-wrap: nowrap;
+  }
+  .wing-site b {
+    font-size: 12px;
+  }
+  .planning .wing-status {
+    min-height: 0;
+  }
+}
+@media (max-height: 580px) {
+  .wing-track header {
+    height: 31px;
+  }
+  .wing-track .wing-site {
+    display: none;
+  }
+  .wing-track .wing-profile {
+    min-height: 136px;
+  }
+}
+
+/* In short windows keep the consent and withdrawal controls on-screen.
+   The two lists scroll independently inside the remaining space. */
+@media (max-height: 518px) {
+  .wing-room {
+    min-height: 0;
+  }
+  .wing-cover {
+    padding: 5px 11px;
+  }
+  .wing-cover img {
+    opacity: 0.4;
+  }
+  .wing-names {
+    margin: 1px 0;
+    max-width: 100%;
+    gap: 7px;
+  }
+  #content .wing-names strong {
+    font-size: 16px;
+    margin-top: 0;
+  }
+  .wing-names .icon {
+    margin-top: 10px;
+  }
+  .wing-note {
+    padding: 4px 9px;
+    gap: 1px 7px;
+    line-height: 1.3;
+  }
+  .wing-foot {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .wing-tabs,
+  .wing-status > header {
+    height: 33px;
+  }
+  .wing-track .wing-profile {
+    min-height: 132px;
+  }
+  .wing-track {
+    min-height: 165px;
+  }
+  .wing-port i {
+    min-width: 0;
+  }
+  .wing-member {
+    min-height: 35px;
+    padding: 2px 9px;
+  }
+  .wing-member img.vessel {
+    height: 31px;
+  }
+  .wing-ports .btn.wing-port {
+    min-height: 31px;
+    padding: 5px 8px;
+  }
+  @container (min-width:445px) {
+    .wing-cover {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 51px;
+      gap: 8px;
+    }
+    #content .wing-cover > small {
+      display: none;
+    }
+    .wing-names {
+      min-width: 0;
+    }
+    .wing-measures {
+      display: grid;
+      flex: none;
+      grid-template-columns: auto auto;
+      gap: 0 9px;
+      line-height: 1.35;
+    }
+    #content .wing-measures b {
+      grid-column: span 2;
+      font-size: 16px;
+    }
+    .wing-measures span {
+      font-size: 11px;
+    }
+    .wing-foot > div {
+      width: auto;
+      gap: 4px;
+    }
+    .wing-foot .btn {
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
+    .wing-foot strong {
+      min-width: 0;
+      flex: 1;
+      line-height: 1.25;
+    }
+    .wing-room:not(.planning) .wing-floor {
+      flex-direction: row;
+    }
+    .wing-room:not(.planning) .wing-status {
+      order: 0;
+      max-height: none;
+      width: 50%;
+    }
+    .wing-room:not(.planning) .wing-track {
+      min-height: 0;
+      height: 100%;
+      border-right: var(--seam);
+    }
+  }
+  @container (max-width:444px) {
+    .wing-room:not(.planning) .wing-status {
+      min-height: 121px;
+    }
+    .wing-foot .btn {
+      min-height: 33px;
+      padding: 4px;
+    }
+    #content .wing-cover > small {
+      display: none;
+    }
+    .wing-measures {
+      gap: 8px;
+      line-height: 1.28;
+    }
+    .wing-measures b {
+      font-size: 15px;
+    }
+  }
+}

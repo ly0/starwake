@@ -1,0 +1,1272 @@
+/* The large cargo workspace and its detached companion use the same DOM. */
+#dialog[data-page='cargo']:is([data-tab='hold'], [data-tab='vault']):has(#cargoDesk) {
+  --width: 1008px;
+  --height: 668px;
+}
+#holdWindow,
+#holdConfirm {
+  color: #dfeef7;
+  border: 1px solid #95c3df70;
+  background: linear-gradient(148deg, #112839f7, #0a1826f7 35%, #0b1625f5);
+  box-shadow:
+    0 16px 60px #0105119e,
+    inset 0 1px #d3f8ff21;
+  backdrop-filter: blur(24px) saturate(1.08);
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  font-size: 13px;
+}
+#holdWindow {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  z-index: 18;
+  overflow: hidden;
+}
+#holdWindow[open] {
+  display: flex;
+  flex-direction: column;
+}
+#holdWindow.hold-back {
+  z-index: 16;
+}
+#holdWindow.hold-small .hold-seat,
+.hold-small .hold-size {
+  display: none;
+}
+body.cinema #holdWindow {
+  visibility: hidden;
+}
+.hold-size {
+  position: absolute;
+  touch-action: none;
+  z-index: 2;
+}
+.hold-grip,
+#holdConfirm header {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(96deg, #264e6547, #1926325e);
+  border-bottom: 1px solid var(--wire);
+  padding: 0 5px 0 10px;
+  cursor: move;
+  touch-action: none;
+  white-space: nowrap;
+}
+.hold-grip strong {
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--ice);
+}
+.hold-grip > svg,
+#holdConfirm header > svg {
+  color: var(--aqua);
+}
+.hold-grip output {
+  flex: 1;
+  color: #b5cbdb;
+  font: 12px var(--digits);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hold-grip button:not([hidden]),
+#holdConfirm header button {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 26px;
+  place-items: center;
+}
+.hold-grip button:hover,
+#holdConfirm header button:hover {
+  background: #7dd5ff1a;
+}
+.hold-grip [data-frame='close']:hover {
+  color: #ff9696;
+  background: #ec696a26;
+}
+.hold-small .hold-grip [data-frame='fold'] {
+  color: var(--aqua);
+  transform: rotate(90deg);
+}
+@media (max-width: 859px) {
+  .hold-grip {
+    cursor: auto;
+  }
+  .hold-size {
+    display: none;
+  }
+}
+.hold-along #dialog:not(.moved, .folded, .wide) {
+  right: var(--hold-span);
+  width: min(var(--width), calc(100vw - var(--rail, 0px) - var(--hold-span) - 22px));
+}
+.hold-bar #dialog:not(.moved, .folded, .wide) {
+  top: var(--hold-top, 48px);
+  height: min(var(--height), calc(100dvh - var(--hold-top, 48px) - 8px));
+}
+#cargoDesk,
+.hold-seat {
+  container: store-room / size;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+.hold-seat {
+  flex: 1;
+}
+.hold-board {
+  --steel: #96b2c7;
+  --rim: #89b1cf36;
+  --well: #06101b99;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  min-height: 410px;
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.15px;
+  color: #c9ddeb;
+  background: linear-gradient(125deg, #13314830, transparent 36%);
+}
+.hold-tools,
+.hold-tools label,
+.hold-tools button,
+.hold-status,
+.hold-link,
+.hold-caption,
+.hold-summary,
+.hold-command,
+.hold-command label,
+.hold-product,
+.hold-pieces,
+.hold-return,
+.hold-primary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hold-tools {
+  padding: 9px 14px;
+  gap: 8px;
+  background: #050f197a;
+  border-bottom: 1px solid var(--rim);
+}
+.hold-tools label {
+  border: 1px solid #8fbed250;
+  color: #8db7c9;
+  min-width: 62px;
+  max-width: 288px;
+  padding-left: 9px;
+  background: #020b1680;
+  flex: 1;
+}
+.hold-tools label:focus-within {
+  border-color: #72c8e8;
+}
+:is(#cargoDesk, #holdWindow) .hold-tools input {
+  flex: 1;
+  color: #ddecfa;
+  padding: 5px;
+  min-width: 0;
+  height: 28px;
+  width: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+}
+.hold-tools input::placeholder {
+  color: #8ca8ba;
+}
+.hold-tools select,
+.hold-tools button,
+.hold-pieces button,
+.hold-command [data-store='full'] {
+  font: inherit;
+  color: #bad3df;
+  background: #364e612b;
+  padding: 0 10px;
+  border: 1px solid #95bbd139;
+  min-width: 0;
+  justify-content: center;
+  height: 30px;
+  flex: none;
+  white-space: nowrap;
+}
+.hold-tools select,
+#content .hold-tools #holdSort {
+  cursor: pointer;
+  height: 30px;
+  min-width: 0;
+  width: 74px;
+  font-size: 12px;
+  padding: 0 3px 0 8px;
+  border: 1px solid #95bbd139;
+  color: #bad3df;
+  background-color: #112231;
+}
+.hold-tools button[aria-pressed='true'],
+.hold-tools button:hover,
+.hold-pieces button:hover,
+.hold-command [data-store='full']:hover {
+  background: #348aa72d;
+  color: #94f0ff;
+  border-color: #83e5fe83;
+}
+.hold-tools [data-store='detach'] {
+  margin-left: auto;
+  color: #94dcec;
+}
+.hold-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.hold-bin {
+  --tint: #84e4ff;
+  --wash: #267a9859;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  border: 1px solid var(--rim);
+  background: var(--well);
+  display: flex;
+  flex-direction: column;
+  container: bin / inline-size;
+}
+.hold-bin[data-bin='vault'] {
+  --tint: #ffcf87;
+  --wash: #b97d302e;
+}
+.hold-active {
+  border-color: color-mix(in srgb, var(--tint) 42%, transparent);
+}
+.hold-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 82px;
+  gap: 10px;
+  padding: 5px 14px 7px 6px;
+  border-bottom: 1px solid #8cc5ea2e;
+  background:
+    linear-gradient(96deg, var(--wash), transparent 85%), linear-gradient(135deg, #1a36474d, #121e2d54);
+}
+.hold-head::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 18%;
+  height: 2px;
+  background: var(--tint);
+}
+.hold-head img {
+  display: block;
+  flex: none;
+  width: 24%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 6px #010614ad);
+}
+.hold-head img.store-yard {
+  filter: sepia(0.9) brightness(1.35) saturate(1.6) drop-shadow(0 3px 6px #110d06);
+  opacity: 0.94;
+}
+.hold-head button {
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  color: var(--tint);
+}
+.hold-head button > span {
+  font-size: 11.5px;
+  letter-spacing: 0.8px;
+}
+.hold-head button strong {
+  display: block;
+  color: #e2edf6;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 550;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.hold-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+  font: 12px var(--digits);
+  color: #a3bccd;
+}
+.hold-amount strong {
+  color: #e8f5fd;
+  font-size: 16px;
+  font-weight: 500;
+}
+.hold-amount small {
+  font-size: 11px;
+  color: #9fb4c3;
+}
+.hold-meter {
+  height: 5px;
+  overflow: hidden;
+  background: #51728a49;
+  position: relative;
+}
+.hold-head .hold-meter {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+}
+.hold-meter i,
+.hold-meter u {
+  display: block;
+  height: 100%;
+  position: absolute;
+  bottom: 0;
+}
+.hold-meter i {
+  background: linear-gradient(90deg, #278ab5, #76dcf5);
+}
+.hold-meter u {
+  background: #77f3ba;
+}
+.hold-meter u.out {
+  background: repeating-linear-gradient(115deg, #fbc878 0 4px, #976934 4px 8px);
+}
+.hold-meter u.bad,
+.over .hold-meter i,
+.over .hold-meter u {
+  background: var(--red);
+}
+.hold-caption {
+  flex: none;
+  padding: 0 10px;
+  gap: 11px;
+  min-height: 32px;
+  color: #9ab2c7;
+  font-size: 11.5px;
+  border-bottom: 1px solid #a7ceed20;
+  white-space: nowrap;
+}
+.hold-caption span:nth-child(2) {
+  margin-right: auto;
+}
+.hold-caption button,
+.hold-link {
+  color: #8ad8ec;
+  font-size: 12px;
+  min-height: 27px;
+}
+.hold-caption button:hover,
+.hold-link:hover {
+  color: #c3f6ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hold-rack {
+  display: grid;
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  background-image: radial-gradient(#6a91ad19 0.7px, transparent 0.9px);
+  background-size: 13px 13px;
+}
+.hold-rack .hold-stack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  background: linear-gradient(130deg, #2c485938, #0b162560), #0c192880;
+  padding: 6px 3px 5px;
+  gap: 5px;
+  color: #cbddeb;
+  border-color: #819eb338;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.hold-stack > * {
+  pointer-events: none;
+}
+.hold-rack .hold-stack.vacant {
+  opacity: 0.62;
+}
+.hold-rack .hold-stack:hover {
+  background-color: #294b6075;
+  border-color: var(--tint);
+  color: #e1f7ff;
+}
+.hold-rack .hold-stack.chosen {
+  opacity: 1;
+  background: linear-gradient(146deg, var(--wash), #2d435742);
+  box-shadow: inset 0 1px var(--tint);
+  color: var(--tint);
+  border-color: color-mix(in srgb, var(--tint) 68%, transparent);
+}
+.hold-rack .hold-stack .pict {
+  width: 58px;
+  height: 58px;
+  background-color: transparent;
+}
+.hold-rack .hold-stack b {
+  color: #f1f7ff;
+  padding: 1px 5px;
+  top: 46px;
+  right: 4px;
+  border: 1px solid #739ab638;
+  font: 13px var(--digits);
+  background: #040d18eb;
+}
+.hold-rack .hold-stack i {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  color: #ffd475;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  font: 11px var(--digits);
+  background: #081523d1;
+}
+.hold-loads {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.hold-loads .hold-link {
+  color: #efc887;
+}
+.hold-seal {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
+  gap: 4px 7px;
+  align-items: center;
+  padding: 7px 9px;
+  border: 1px solid #e6b26a47;
+  border-left: 2px solid #e2b26c;
+  text-align: left;
+  color: #f4ce91;
+  background: linear-gradient(100deg, #ae78332a, #17202b85);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.hold-seal:hover, .hold-seal:focus-visible {
+  border-color: #edbf7c;
+  background-color: #7048204d;
+}
+.hold-seal > svg {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.hold-seal strong {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  font-weight: 500;
+  color: #deebf8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hold-seal span { white-space: normal; }
+.hold-seal time { font-size: 11px; font-variant-numeric: tabular-nums; }
+.hold-seal time.ready { color: var(--red); }
+.hold-rack.hold-table {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+}
+.hold-table .hold-stack,
+.hold-labels {
+  display: grid;
+  grid-template-columns: 32px minmax(56px, 1fr) minmax(44px, 0.7fr) minmax(44px, 0.55fr) minmax(
+      70px,
+      0.9fr
+    );
+  text-align: left;
+  justify-content: normal;
+  align-items: center;
+  padding: 4px 10px;
+  flex: none;
+  min-height: 40px;
+  gap: 5px;
+  border-width: 0 0 1px;
+  border-color: #89b5d528;
+  background: none;
+}
+.hold-labels {
+  display: grid;
+  min-height: 25px;
+  font-size: 11px;
+  color: var(--steel);
+  background: #112335;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.hold-labels span:first-child {
+  grid-column: span 2;
+}
+.hold-labels span:nth-last-child(-n + 2),
+.hold-table .hold-stack :is(b, em) {
+  text-align: right;
+}
+.hold-table .hold-stack .pict {
+  width: 30px;
+  height: 30px;
+}
+.hold-table .hold-stack b {
+  position: static;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.hold-table .hold-stack em {
+  font: 12px var(--digits);
+  color: #dfbd84;
+}
+.hold-table .hold-stack small {
+  font-weight: 400;
+  font-size: 11px;
+  color: #9db4c5;
+}
+.hold-table .hold-stack.chosen {
+  box-shadow: inset 2px 0 var(--tint);
+}
+.hold-table .hold-loads {
+  padding: 0 10px;
+}
+.hold-vacant,
+.hold-sync {
+  color: var(--steel);
+  gap: 7px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+}
+.hold-sync {
+  grid-row: 1/-1;
+}
+.hold-vacant {
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  border: 1px dashed #84b5d62b;
+  background: radial-gradient(ellipse at center, #29527326, transparent 76%);
+}
+.hold-loads ~ .hold-vacant {
+  position: static;
+  grid-column: 1 / -1;
+  padding: 12px 2px;
+  flex: none;
+}
+.hold-vacant > svg {
+  color: var(--tint);
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+.hold-vacant strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: #c8ddeb;
+}
+.hold-vacant button,
+.hold-sync button {
+  pointer-events: auto;
+  color: var(--tint, #79ddef);
+}
+.hold-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rim);
+  background: #10263a66;
+  gap: 3px 15px;
+}
+.hold-summary {
+  gap: 12px;
+  min-width: 0;
+}
+.hold-summary > div:first-of-type {
+  min-width: 0;
+}
+.hold-summary > div:first-of-type > span {
+  display: block;
+  color: #9db8cd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hold-summary strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 550;
+  color: #e9f5fa;
+}
+.hold-icons {
+  display: flex;
+  align-items: center;
+}
+.hold-icons > .pict {
+  width: 42px;
+  height: 42px;
+  background-color: #040f18;
+}
+.hold-icons > .pict + .pict {
+  margin-left: -18px;
+}
+.hold-stock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--steel);
+}
+.hold-stock b {
+  font: 14px var(--digits);
+  color: #f0f8ff;
+}
+.hold-command {
+  justify-content: flex-end;
+  color: var(--steel);
+}
+.hold-command strong {
+  font: 15px var(--digits);
+  margin-right: 10px;
+}
+:is(#cargoDesk, #holdWindow) .hold-command #moveQty,
+#holdConfirm #splitUnits {
+  margin: 0;
+  font: 14px var(--digits);
+  padding: 4px 7px;
+  text-align: right;
+  height: 32px;
+  width: 78px;
+  min-width: 0;
+  background: #050e19a6;
+  border: 1px solid #7498b773;
+  color: #e9f7ff;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.hold-pieces input::-webkit-inner-spin-button,
+.hold-command input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+.hold-command [data-store='full'] {
+  height: 32px;
+}
+.hold-primary {
+  line-height: 1.35;
+  min-height: 32px;
+  min-width: 96px;
+  justify-content: center;
+  border: 1px solid #82dbee9c;
+  background: linear-gradient(110deg, #215772d6, #16445bcb);
+  color: #d1f6ff;
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 0 10px;
+}
+.hold-primary:not(:disabled):hover {
+  background: #316d86;
+  color: white;
+}
+.hold-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #9cb4c5;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.hold-actions {
+  display: flex;
+  gap: 5px 18px;
+  flex-wrap: wrap;
+  min-width: 0;
+  grid-row: 3;
+  grid-column: 1;
+}
+.hold-actions:empty {
+  display: none;
+}
+.hold-info .hold-next {
+  color: #a6c7d8;
+  text-align: right;
+  font-size: 12px;
+  grid-row: 2;
+  grid-column: 2;
+}
+.hold-status {
+  font-size: 11.5px;
+  color: #92adc2;
+  gap: 7px;
+  background: #050f1aab;
+  padding: 3px 12px;
+  min-height: 30px;
+}
+.hold-status button {
+  margin-left: auto;
+  padding: 4px;
+  flex: none;
+}
+.hold-status > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hold-status.hold-success {
+  color: var(--green);
+}
+.hold-status.hold-error,
+.hold-info .hold-error {
+  color: #ff9991;
+}
+.hold-target {
+  display: none;
+}
+.hold-dragging {
+  cursor: grabbing;
+}
+.hold-dragging .in-drag {
+  opacity: 0.56 !important;
+}
+.hold-dest {
+  outline: 1px dashed var(--tint);
+  outline-offset: -2px;
+}
+.hold-over {
+  outline: 2px solid var(--tint);
+  box-shadow: inset 0 0 75px var(--wash);
+}
+.hold-bad {
+  --tint: #fb9992 !important;
+}
+.hold-dest .hold-target {
+  display: block;
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #0c2130f5;
+  border: 1px solid currentColor;
+  color: var(--tint);
+  padding: 4px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#holdGhost {
+  top: 0;
+  left: 0;
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 1px solid #95ddec9e;
+  box-shadow: 0 9px 24px #030711a8;
+  background: #102536f2;
+  padding: 5px 12px 5px 6px;
+  font-size: 13px;
+  color: #bdedff;
+}
+#holdGhost .pict {
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+}
+#holdGhost.impossible {
+  color: #ff9991;
+}
+#holdConfirm {
+  width: min(495px, calc(100vw - 18px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto;
+}
+#holdConfirm::backdrop {
+  background: #01081187;
+}
+#holdConfirm header {
+  cursor: auto;
+  height: 42px;
+  touch-action: auto;
+}
+#holdConfirm h2 {
+  font-size: 15px;
+  letter-spacing: 0.7px;
+  font-weight: 550;
+}
+#holdConfirm header button {
+  margin-left: auto;
+}
+#holdConfirm .transfer-body {
+  padding: 12px 16px;
+}
+#holdConfirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 10px 16px;
+  background: #0714219e;
+  border-top: 1px solid var(--line);
+}
+#holdConfirm .hold-product {
+  font-size: 14px;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+#holdConfirm .hold-product :is(img, .pict) {
+  height: 40px;
+  width: 40px;
+  object-fit: contain;
+}
+.hold-product strong + span {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 12px;
+}
+.hold-pieces {
+  gap: 8px;
+}
+.hold-pieces label {
+  flex: 1;
+}
+.hold-product,
+.hold-return,
+.hold-pieces {
+  min-height: 33px;
+}
+.hold-return input {
+  accent-color: var(--aqua);
+  width: 15px;
+  height: 15px;
+}
+#holdConfirm small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.hold-calculation {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 5px;
+}
+.hold-calculation b,
+.hold-lines .supply {
+  color: var(--green);
+}
+.hold-lines .release {
+  color: var(--gold);
+}
+.hold-calculation.over b,
+.hold-lines .short,
+.hold-warning.is-bad {
+  color: #ff9286;
+}
+.hold-lines {
+  max-height: min(40vh, 285px);
+  overflow: auto;
+  background: #060f1a6e;
+}
+.hold-lines > div {
+  display: grid;
+  grid-template-columns: minmax(106px, 1fr) 65px 75px minmax(93px, auto);
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  min-height: 32px;
+  font-size: 12px;
+}
+.hold-lines > div:first-child {
+  position: sticky;
+  top: 0;
+  background: #142a3c;
+  color: #afc2d2;
+}
+.hold-lines span:not(:first-child) {
+  text-align: right;
+}
+.hold-lines span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hold-lines .pict {
+  width: 25px;
+  height: 25px;
+}
+.hold-warning {
+  color: #abdae9;
+  margin-top: 6px;
+  display: block;
+}
+@container store-room (max-width:760px) {
+  .hold-tools {
+    padding: 6px;
+    gap: 5px;
+  }
+  .hold-tools button {
+    padding: 0 6px;
+  }
+  .hold-pair {
+    padding: 7px;
+    gap: 7px;
+  }
+  .hold-info {
+    gap: 5px 8px;
+    padding: 9px;
+  }
+  .hold-info .hold-stock {
+    display: none;
+  }
+  .hold-summary {
+    gap: 7px;
+  }
+  .hold-info .hold-detail {
+    display: none;
+  }
+  .hold-info .hold-actions {
+    grid-row: 2;
+    gap: 8px;
+  }
+  .hold-info .hold-next {
+    font-size: 11px;
+  }
+}
+@container store-room (max-width:620px) {
+  .hold-board {
+    min-height: 452px;
+  }
+  .hold-tools select,
+  #content .hold-tools #holdSort {
+    padding: 0 3px;
+    font-size: 11px;
+    width: 62px;
+  }
+  .hold-tools label {
+    padding-left: 5px;
+    gap: 1px;
+  }
+  .hold-tools button:has(svg) span {
+    display: none;
+  }
+  .hold-tools button {
+    padding: 0 5px;
+  }
+  .hold-pair {
+    grid-template-columns: 100%;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    padding: 5px 6px;
+    gap: 6px;
+  }
+  .hold-head {
+    height: 46px;
+    gap: 6px;
+    padding: 3px 9px 4px 4px;
+  }
+  .hold-head img {
+    width: 16%;
+  }
+  .hold-head button strong {
+    font-size: 13px;
+    line-height: 1.3;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hold-head button > span {
+    font-size: 10px;
+  }
+  .hold-amount {
+    gap: 1px;
+    font-size: 11px;
+  }
+  .hold-amount strong {
+    font-size: 13px;
+  }
+  .hold-caption {
+    min-height: 24px;
+    font-size: 11px;
+    gap: 7px;
+    padding-inline: 7px;
+  }
+  .hold-caption button {
+    min-height: 23px;
+    font-size: 11.5px;
+  }
+  .hold-info {
+    grid-template-columns: 100%;
+    padding: 5px 9px;
+    gap: 4px;
+  }
+  .hold-summary {
+    gap: 7px;
+  }
+  .hold-summary strong {
+    font-size: 12px;
+  }
+  .hold-summary > div:first-of-type > span {
+    display: none;
+  }
+  .hold-icons > .pict {
+    width: 26px;
+    height: 26px;
+  }
+  .hold-info .hold-stock {
+    display: flex;
+    gap: 7px;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .hold-stock b {
+    font-size: 12px;
+  }
+  .hold-command {
+    grid-row: 2;
+    grid-column: 1;
+    justify-content: space-between;
+  }
+  .hold-command .hold-primary {
+    flex: 1;
+  }
+  .hold-command strong {
+    padding-left: 6px;
+  }
+  .hold-info .hold-actions {
+    grid-row: 3;
+    grid-column: 1;
+    gap: 3px 9px;
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  .hold-info .hold-actions button {
+    font-size: 11.5px;
+    white-space: nowrap;
+    min-height: 22px;
+  }
+  .hold-actions button > svg {
+    display: none;
+  }
+  .hold-info .hold-next {
+    grid-column: 1;
+    grid-row: 4;
+    text-align: left;
+  }
+  .hold-status {
+    font-size: 11px;
+    min-height: 24px;
+    padding: 0 7px;
+  }
+  .hold-rack {
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    gap: 4px;
+    padding: 4px;
+  }
+  .hold-rack:not(.hold-table) .hold-stack {
+    padding: 4px 1px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .hold-rack:not(.hold-table) .hold-stack .pict {
+    width: 45px;
+    height: 45px;
+  }
+  .hold-rack:not(.hold-table) .hold-stack b {
+    top: 30px;
+    right: 2px;
+    font-size: 12px;
+  }
+  .hold-rack.hold-table {
+    gap: 0;
+    padding: 0;
+  }
+  .hold-vacant {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    inset: 4px;
+  }
+  .hold-vacant strong {
+    font-size: 12px;
+  }
+  .hold-vacant > span {
+    display: none;
+  }
+  .hold-vacant > svg {
+    width: 20px;
+    height: 20px;
+    margin-bottom: 0;
+  }
+  .hold-loads ~ .hold-vacant {
+    padding-block: 3px;
+  }
+  .hold-seal { padding: 4px 7px; gap: 2px 6px; }
+}
+@container store-room (max-width:360px) {
+  .hold-tools {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .hold-tools select,
+  #content .hold-tools #holdSort {
+    width: 57px;
+  }
+  .hold-tools button {
+    padding: 0 4px;
+  }
+  .hold-tools label {
+    min-width: 45px;
+  }
+  .hold-tools label svg {
+    display: none;
+  }
+  .hold-icons .pict + .pict {
+    display: none;
+  }
+  .hold-info .hold-stock {
+    gap: 3px;
+  }
+}
+@container bin (max-width:356px) {
+  .hold-table .hold-stack,
+  .hold-labels {
+    grid-template-columns: 30px minmax(58px, 1fr) minmax(55px, auto) minmax(69px, auto);
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .hold-table .hold-stack small,
+  .hold-labels span:nth-child(2) {
+    display: none;
+  }
+  .hold-caption {
+    gap: 6px;
+  }
+}
+@container store-room (max-height:475px) {
+  .hold-head {
+    height: 51px;
+  }
+  .hold-vacant {
+    gap: 3px;
+  }
+  .hold-vacant > svg {
+    display: none;
+  }
+  .hold-info {
+    padding-block: 5px;
+  }
+  .hold-info .hold-detail {
+    display: none;
+  }
+  .hold-board {
+    min-height: 400px;
+  }
+  .hold-seat .hold-board {
+    overflow: auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(235px, 1fr) auto auto;
+  }
+}
+@container store-room (max-height:475px) and (max-width:620px) {
+  .hold-head {
+    height: 36px;
+    min-height: 36px;
+  }
+  .hold-head button > span,
+  .hold-amount span {
+    display: none;
+  }
+  .hold-rack:not(.hold-table) .hold-stack .pict {
+    width: 32px;
+    height: 32px;
+  }
+  .hold-rack:not(.hold-table) .hold-stack b {
+    top: 19px;
+  }
+  .hold-info .hold-next {
+    display: none;
+  }
+  .hold-info .hold-next.hold-error {
+    display: block;
+  }
+}
+@media (max-width: 500px) {
+  .hold-lines > div {
+    grid-template-columns: minmax(82px, 1fr) 54px 57px 88px;
+    padding: 5px 4px;
+    font-size: 11px;
+  }
+  .hold-lines .pict {
+    width: 18px;
+    height: 18px;
+  }
+  .hold-lines span:first-child {
+    gap: 4px;
+  }
+  #holdConfirm .transfer-body {
+    padding: 9px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hold-board *,
+  .hold-grip *,
+  #holdConfirm * {
+    transition: none;
+  }
+}
+
+/* Book stacks occupy actual cargo volume and use injection actions.
+   Keep them out of multi-select and bulk goods transfers. */
+.hold-loads .hold-book {
+ display: grid;
+ grid-template-columns: 21px minmax(0,1fr) auto 13px;
+ gap: 9px;
+ border: 1px solid #7ba6c244;
+ border-left: 2px solid #75d2e2;
+ background: linear-gradient(110deg,#18405775,#1726317a);
+ width: 100%;
+ padding: 5px 10px;
+ color: #c4e8f6;
+ line-height: 1.35;
+ font-size: 12px;
+ align-items: center;
+ text-align: left;
+}
+.hold-loads .hold-book small{display:block;color:#90afc7}
+.hold-loads .hold-book:hover,.hold-loads .hold-book:focus-visible{background-color:#22547079;color:white}
+.hold-loads .hold-book b{font-variant-numeric:tabular-nums}

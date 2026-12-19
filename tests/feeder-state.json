@@ -1,0 +1,258 @@
+{
+  "face": [
+    32366,
+    0
+  ],
+  "Orbit": 23,
+  "Career": {
+    "travel": {
+      "folds": 1,
+      "jumps": 0,
+      "au": 25.05975930999283,
+      "ly": 0,
+      "started": 1797233806498,
+      "seen": [
+        701
+      ],
+      "legs": [
+        {
+          "currentHub": true,
+          "charge": {
+            "v": 1,
+            "spent": 43,
+            "reserve": 57,
+            "arrival": 100
+          },
+          "from": 701,
+          "to": 94909,
+          "at": 1797233806498,
+          "hull": 0,
+          "au": 25.05975930999283
+        }
+      ],
+      "first": [
+        null,
+        null,
+        {
+          "currentHub": true,
+          "charge": {
+            "v": 1,
+            "spent": 43,
+            "reserve": 57,
+            "arrival": 100
+          },
+          "from": 701,
+          "to": 94909,
+          "at": 1797233806498,
+          "hull": 0,
+          "au": 25.05975930999283
+        },
+        null,
+        null,
+        null,
+        null
+      ],
+      "longFold": {
+        "currentHub": true,
+        "charge": {
+          "v": 1,
+          "spent": 43,
+          "reserve": 57,
+          "arrival": 100
+        },
+        "from": 701,
+        "to": 94909,
+        "at": 1797233806498,
+        "hull": 0,
+        "au": 25.05975930999283
+      }
+    },
+    "exposure": {
+      "system": 701,
+      "star": 557,
+      "a": [
+        1,
+        1048,
+        940
+      ],
+      "b": [
+        24,
+        462,
+        628
+      ],
+      "currentHub": true,
+      "ref": 1
+    },
+    "owned": 0,
+    "active": 0,
+    "devices": 0,
+    "installed": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "ranks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "serial": 1,
+    "items": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "chapter": 0,
+    "achieved": 0,
+    "standing": 0,
+    "history": {
+      "mined": 0,
+      "defeats": 0,
+      "sorties": 0,
+      "losses": 0,
+      "battles": 0,
+      "scans": 0,
+      "recoveries": 0,
+      "salvages": 0,
+      "jumps": 0,
+      "sold": 0,
+      "produced": 0,
+      "couriers": 0,
+      "assists": 0
+    },
+    "task": {
+      "event": "",
+      "agent": 0,
+      "origin": 0,
+      "dest": 0,
+      "units": 0,
+      "cost": 0,
+      "required": 0,
+      "count": 0,
+      "pay": 0,
+      "until": 0
+    },
+    "emblem": 0,
+    "title": 0,
+    "reserve": 0,
+    "insured": false,
+    "reuse": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "markers": [
+      {
+        "orbit": 66773010,
+        "id": 701,
+        "name": "远离星落",
+        "x": -0.732179,
+        "y": 0.948609
+      }
+    ]
+  },
+  "Version": 1,
+  "Sector": 701,
+  "X": -3.1788467556038724,
+  "Y": 4.116295464313496,
+  "Credits": 28500,
+  "Level": 1,
+  "Cargo": 0,
+  "Hull": 100,
+  "Shield": 100,
+  "Energy": 100,
+  "Fit": 0,
+  "Blueprints": 1,
+  "Docked": false,
+  "Contract": 0,
+  "Progress": 0,
+  "Active": true,
+  "RegenDelay": 0,
+  "Cooldown": 0
+}

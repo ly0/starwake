@@ -1,0 +1,78 @@
+/* Ordnance silhouettes use their real castings. Channel labels and
+   values stay visible even if no colour can be distinguished. */
+.sw-loaded,.sw-ammo {
+  display:grid;
+  grid-template-columns:43px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  margin:7px 0;
+  min-width:0;
+  color:var(--ss-paper)
+}
+.sw-loaded {padding:3px 2px 3px 0}
+.sw-loaded.empty {color:#eeb583}
+.sw-loaded>i {display:grid;place-items:center;width:38px;height:34px;border:1px dashed #bc855c73;color:#eeb583}
+.sw-loaded>strong {font:600 19px/1.25 SFMono-Regular,Consolas,monospace;color:#afe5ee;text-align:right}
+.sw-loaded>strong>small {display:inline-block}
+:is(.sw-loaded,.sw-ammo) .ct-art {width:43px;height:43px;max-width:100%;object-fit:contain;filter:brightness(1.17) drop-shadow(0 3px 4px #02040ac9)}
+:is(.sw-loaded,.sw-ammo) :is(small,b) {display:block;line-height:1.5;overflow-wrap:anywhere;font-size:12px}
+:is(.sw-loaded,.sw-ammo) small {font-weight:400;color:#9ab9d2}
+.sw-ammo {margin:6px 0;grid-template-columns:48px minmax(0,1fr);background:linear-gradient(110deg,#618aa914,transparent)}
+.sw-chamber select {margin:8px 0 0;max-width:100%;height:31px}
+.sw-chamber .sw-discard {color:#ffb199;border-color:#ffc1a555}
+.sw-chamber .ct-request {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.sw-loaded + .ct-meter {display:block;height:3px;margin:0 0 8px}
+.sw-plot,.sw-guncard {
+  border-top:1px solid #79d1ef26;
+  background:linear-gradient(175deg,#14486435,#07141f38 76%);
+  padding:12px 16px;
+  min-width:0;
+  color:#afc4d6;
+  font-variant-numeric:tabular-nums
+}
+.sw-guncard {padding:10px;margin:8px 0;border:1px solid #84bcd328}
+.sw-plot .ct-heading span,.sw-guncard .ct-heading span {color:#def4ff}
+.sw-yield {margin:8px 0}
+.sw-channels {height:5px;display:flex;gap:2px}
+.sw-channels i {background:var(--element);box-shadow:inset 0 1px 0 0 #ffffff60}
+.sw-powers {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:5px}
+.sw-powers span {display:grid;gap:3px;overflow-wrap:anywhere}
+.sw-powers b {font-size:13px;font-weight:500;color:#dcebf6;line-height:1.3}
+.sw-powers small {font-size:11px;color:var(--element)}
+.sw-ch0 {--element:#73c5f9}
+.sw-ch1 {--element:#ff857d}
+.sw-ch2 {--element:#bbbacf}
+.sw-ch3 {--element:#ffc071}
+.sw-focus {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:baseline;
+  gap:3px 12px;
+  padding:9px 12px;
+  border-left:2px solid currentColor;
+  background:linear-gradient(90deg,#2c8a9b31,#328fa107);
+  color:#86dae8
+}
+.sw-focus.sw-miss {color:#ffac82;background:linear-gradient(90deg,#d560302b,transparent)}
+.sw-focus small {font-size:12px}
+.sw-focus b,.sw-focus strong {text-align:right;font-weight:500;overflow-wrap:anywhere}
+.sw-focus strong {font:500 22px/1.2 SFMono-Regular,Consolas,monospace}
+.sw-focus b {font-size:13px}
+.sw-plot .sw-rate {margin:6px 0 10px}
+.sw-envelope {margin-top:7px;min-width:0}
+.sw-envelope svg {display:block;width:100%;height:65px;overflow:visible}
+.sw-envelope path {vector-effect:non-scaling-stroke;fill:none;stroke-width:1}
+.sw-envelope .sw-grad {stroke:#7aa6d022}
+.sw-envelope .sw-curve {stroke:#7bc9dd;stroke-width:1.35}
+.sw-envelope .sw-tick {stroke:#9cdbf8b3;stroke-dasharray:3 3}
+.sw-envelope .sw-crosshair {stroke:#fac17b;fill:#fac17b}
+.sw-envelope .sw-fill {fill:#3f9bc320}
+.sw-envelope>div:first-of-type {display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:#88a9c0}
+.sw-envelope>div:first-of-type small {font-size:inherit}
+.sw-plot .sw-contact-range b {color:#ffca8e}
+.ct-systems .ss-cast .sw-plot p {font-size:11px;color:#95b3c4;line-height:1.6;margin:9px 0 1px}
+@media (max-width:480px) {
+  .sw-plot {padding:12px}
+  .sw-powers b {font-size:12px}
+  .sw-guncard {padding:8px}
+}

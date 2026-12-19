@@ -1,0 +1,173 @@
+{
+  "assay": {
+    "wait": 60,
+    "life": 3600,
+    "gate": 50,
+    "gap": 100,
+    "spent": true,
+    "sensor": 20,
+    "text": "低安或零安 · 连接分析台，保护采样过程并收取研究品。"
+  },
+  "bin": {
+    "wait": 1,
+    "life": 7200,
+    "gate": 5,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "临时储存货物，回收前请先清空。"
+  },
+  "depot": {
+    "wait": 60,
+    "life": 2592000,
+    "gate": 50,
+    "gap": 10,
+    "spent": false,
+    "sensor": 0,
+    "text": "仅本人可用，2,500 m 内可整备和调拨机体。使用后延寿 30 天。"
+  },
+  "ear": {
+    "wait": 60,
+    "life": 3600,
+    "gate": 50,
+    "gap": 100,
+    "spent": true,
+    "sensor": 20,
+    "text": "争夺区 · 监听敌方播报，降低对方在本地的影响力。"
+  },
+  "flare": {
+    "wait": 60,
+    "life": 3600,
+    "gate": 50,
+    "gap": 10,
+    "spent": true,
+    "sensor": 20,
+    "text": "舰队集结信标，仅限已组队驾驶员在常规低安、零安投放。"
+  },
+  "hold": {
+    "wait": 1,
+    "life": 7200,
+    "gate": 5,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "集装保管，使用时注意随舰货架和货舱的剩余容积。"
+  },
+  "leap": {
+    "wait": 60,
+    "life": 172800,
+    "gate": 20,
+    "gap": 10,
+    "spent": true,
+    "sensor": 5,
+    "text": "每艘质量小于 10 亿 kg 的舰船均可使用。5 km 内启动，12 秒后沿舰首前移 100 km。"
+  },
+  "lens": {
+    "wait": 600,
+    "life": 7200,
+    "gate": 50,
+    "gap": 10,
+    "spent": true,
+    "sensor": 20,
+    "text": "低安或零安 · 每 10 分钟一次全星系巡察，不影响过门保护。"
+  },
+  "log": {
+    "wait": 60,
+    "life": 2592000,
+    "gate": 5,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "带出入记录的物资保管柜，可核对交割人、种类、时间和库存。"
+  },
+  "observer": {
+    "wait": 0,
+    "life": 0,
+    "gate": 0,
+    "gap": 0,
+    "spent": false,
+    "sensor": 50,
+    "text": "退役型号，仅供收藏和交易，无法部署。"
+  },
+  "pin": {
+    "wait": 60,
+    "life": 144000,
+    "gate": 50,
+    "gap": 10,
+    "spent": true,
+    "sensor": 100,
+    "text": "在相位矿场的矿体 50 km 内投放，接入工业舰电容维持稳定。"
+  },
+  "proxy": {
+    "wait": 3600,
+    "life": 2592000,
+    "gate": 50,
+    "gap": 10,
+    "spent": false,
+    "sensor": 50,
+    "text": "在零安人口行星的轨道吊港旁布置，经营驻地并提取服务收益。"
+  },
+  "quiet": {
+    "wait": 120,
+    "life": 3600,
+    "gate": 50,
+    "gap": 200,
+    "spent": true,
+    "sensor": 20,
+    "text": "常规低安、零安 · 阻止 100 km 内的新普通集结信标点亮，不中断现有信标。"
+  },
+  "radio": {
+    "wait": 60,
+    "life": 3600,
+    "gate": 50,
+    "gap": 100,
+    "spent": true,
+    "sensor": 20,
+    "text": "争夺区 · 完成广播后增加所属文明的本地影响力。"
+  },
+  "siphon": {
+    "wait": 60,
+    "life": 172800,
+    "gate": 50,
+    "gap": 5,
+    "spent": false,
+    "sensor": 75,
+    "text": "安等 0.4 及以下。转输附近卫星的逸散矿料，供回站精炼。"
+  },
+  "snare": {
+    "wait": 0,
+    "life": 172800,
+    "gate": 5,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "仅限无管制区域。牵滞范围内无法进入跃迁。"
+  },
+  "tractor": {
+    "wait": 10,
+    "life": 172800,
+    "gate": 50,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "依次牵引范围内的残骸，将回收件存入保管仓。"
+  },
+  "vault": {
+    "wait": 60,
+    "life": 2592000,
+    "gate": 5,
+    "gap": 5,
+    "spent": false,
+    "sensor": 0,
+    "text": "长期保管与授权访问。使用 30 天后需续期。"
+  },
+  "veil": {
+    "wait": 60,
+    "life": 3600,
+    "gate": 75,
+    "gap": 100,
+    "spent": true,
+    "sensor": 5,
+    "text": "距虫洞、星门及空间站至少 75 km。遮断 30 km 内外的远场探测，灯塔本身仍然可见。"
+  }
+}

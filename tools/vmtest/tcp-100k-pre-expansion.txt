@@ -1,0 +1,73 @@
+go version go1.27.1 darwin/arm64
+Apple M5 Ultra
+67c68979d59a3628b7a9a431b0ebc89314b78ee3c2916e8f5cae94218ad0eaaa  /Applications/Docker.app/Contents/Resources/linuxkit/kernel
+QEMU emulator version 11.1.2
+Copyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers
+linux=7.0.14-linuxkit vcpu=16 ram=16351516 kB n=100000 rate=2100 hold=60s interval=5s
+2026/12/12 18:27:15 http://127.0.0.1:18788/
+2026/12/12 18:27:15 http://127.0.0.1:18789/
+2026/12/12 18:27:15 http://127.0.0.1:18790/
+2026/12/12 18:27:15 http://127.0.0.1:18791/
+2026/12/12 18:27:15 http://127.0.0.1:18792/
+2026/12/12 18:27:15 http://127.0.0.1:18793/
+2026/12/12 18:27:15 http://127.0.0.1:18794/
+2026/12/12 18:27:15 http://127.0.0.1:18795/
+2026/12/12 18:27:15 http://127.0.0.1:18796/
+2026/12/12 18:27:15 http://127.0.0.1:18797/
+2026/12/12 18:27:15 http://127.0.0.1:18798/
+2026/12/12 18:27:15 http://127.0.0.1:18799/
+2026/12/12 18:27:15 http://127.0.0.1:18800/
+2026/12/12 18:27:15 http://127.0.0.1:18801/
+2026/12/12 18:27:15 http://127.0.0.1:18802/
+2026/12/12 18:27:15 http://127.0.0.1:18803/
+TCP endpoints in ESTABLISHED=21010, peak RSS server=405728 kB load=189972 kB, free+reclaimable=15445384 kB
+2026/12/12 18:27:20 online=10499 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=42026, peak RSS server=763012 kB load=364324 kB, free+reclaimable=14836192 kB
+2026/12/12 18:27:25 online=21000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=63024, peak RSS server=1178332 kB load=582332 kB, free+reclaimable=14130260 kB
+2026/12/12 18:27:30 online=31499 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=84024, peak RSS server=1710024 kB load=710872 kB, free+reclaimable=13406392 kB
+2026/12/12 18:27:35 online=41996 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=105028, peak RSS server=2053128 kB load=829248 kB, free+reclaimable=12864496 kB
+2026/12/12 18:27:40 online=52498 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=126014, peak RSS server=2450144 kB load=1147220 kB, free+reclaimable=12072132 kB
+2026/12/12 18:27:45 online=63000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=146996, peak RSS server=3176408 kB load=1153144 kB, free+reclaimable=11265780 kB
+2026/12/12 18:27:50 online=73500 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=167998, peak RSS server=3663896 kB load=1441992 kB, free+reclaimable=10427224 kB
+2026/12/12 18:27:55 online=84000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=188992, peak RSS server=3961484 kB load=1604196 kB, free+reclaimable=9908844 kB
+2026/12/12 18:28:00 online=94500 failed=0 disconnected=0
+2026/12/12 18:28:03 ramp=47.620313897s joined=100000 online=100000 failed=0 server={Service:starwake Online:100000 Ticks:238 TickMs:200 SnapshotEvery:5 Overruns:1 SlowConsumers:0 Commands:427511 Checkpoints:1 SaveErrors:0 MaxTickMs:219.723}
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4560020 kB load=1611408 kB, free+reclaimable=9257384 kB
+2026/12/12 18:28:05 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4891968 kB load=1611444 kB, free+reclaimable=8921356 kB
+2026/12/12 18:28:10 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4919668 kB load=1616208 kB, free+reclaimable=8897444 kB
+2026/12/12 18:28:15 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4927312 kB load=1651836 kB, free+reclaimable=8860028 kB
+2026/12/12 18:28:20 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4927312 kB load=1687472 kB, free+reclaimable=8829960 kB
+2026/12/12 18:28:25 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200002, peak RSS server=4928488 kB load=1718960 kB, free+reclaimable=8801252 kB
+2026/12/12 18:28:30 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4928488 kB load=1754632 kB, free+reclaimable=8762944 kB
+2026/12/12 18:28:35 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4929216 kB load=1845484 kB, free+reclaimable=8676064 kB
+2026/12/12 18:28:40 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4942292 kB load=1845492 kB, free+reclaimable=8660452 kB
+2026/12/12 18:28:45 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4942292 kB load=1845520 kB, free+reclaimable=8657656 kB
+2026/12/12 18:28:50 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4942412 kB load=1845604 kB, free+reclaimable=8655352 kB
+2026/12/12 18:28:55 online=100000 failed=0 disconnected=0
+TCP endpoints in ESTABLISHED=200000, peak RSS server=4942548 kB load=1845636 kB, free+reclaimable=8654768 kB
+2026/12/12 18:29:00 online=100000 failed=0 disconnected=0
+2026/12/12 18:29:03 hold=60.001s online=100000 unique scene/self=100000/100000 disconnected=0 errors=0 server={Service:starwake Online:100000 Ticks:538 TickMs:200 SnapshotEvery:5 Overruns:8 SlowConsumers:0 Commands:1627542 Checkpoints:3 SaveErrors:0 MaxTickMs:275.528}
+2026/12/12 18:29:03 ticks=300 late=7 commands sent=1200008 server commands=1200031 scenes=7061375 self=7061375 rx=589.1MB/s
+2026/12/12 18:29:03 clients with a measured pong=100000
+2026/12/12 18:29:03 command + ping RTT samples=1200000 p50=1ms p95=68ms p99=116ms
+2026/12/12 18:29:03 Draining sessions and saving pilot profiles
+profile count after server shutdown=100000
+VMTEST PASS
+[  108.533731] reboot: Power down

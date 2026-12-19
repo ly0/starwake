@@ -1,0 +1,235 @@
+// Test overlay for tools/duty-cases.mjs. Sample one observer's **delivered**
+// scene, never an invented flight path. Server-side legality is evaluated
+// from this observer's seat and is independent of the chase pairing.
+package sim
+
+import (
+	"encoding/json"
+	"os"
+	"sort"
+	"testing"
+)
+
+type caseShip struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Class int    `json:"class,omitempty"`
+}
+type caseReel struct {
+	Key      string     `json:"key"`
+	Zone     string     `json:"zone"`
+	Security float64    `json:"security"`
+	Interval int        `json:"interval"`
+	Ships    []caseShip `json:"ships"`
+	Frames   [][][]any  `json:"frames"`
+}
+
+func TestRecordDutyCases(t *testing.T) {
+	var reels []caseReel
+	for _, key := range []string{"patrol", "crime", "sentry", "expire"} {
+		w := New()
+		ms := int64(1928880000000)
+		w.now = func() int64 { return ms / 1000 }
+		w.millis = func() int64 { return ms }
+		system := 0
+		if key == "sentry" {
+			system = 1
+		}
+		spawn := func(id, name string, class int, x, y, z float64, grade int) *pilot {
+			saved, err := json.Marshal(map[string]any{"Version": 1, "Active": true, "Sector": system, "Level": 1, "X": x, "Y": y, "Z": z, "Energy": 100,
+				"Credits": 28500, "Hull": 1000, "Shield": 1000, "Career": map[string]int{"active": class, "owned": 254, "chapter": 3}, "Law": justice{Standing: grade}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = w.Join(id, name, -1, saved); err != nil {
+				t.Fatal(err)
+			}
+			return w.registry[id]
+		}
+		a, b := 0, 0
+		if key == "patrol" {
+			a, b = -494, -495
+		}
+		first := spawn("ship-a", "归澜", 4, 15, -17, 2, a)
+		second := spawn("ship-b", "雪岫", 3, 18, -16, 3, b)
+		z := first.grid
+		viewer := second
+		duration := 85
+		if key == "patrol" {
+			viewer = spawn("eye", "观测席", 1, 11, -22, 2, 0)
+			duration = 105
+		} else if key == "expire" {
+			first.Law.Suspect = w.now() + 8
+			duration = 60
+		} else {
+			safety := safetyOff
+			if key == "sentry" {
+				safety = safetyPartial
+			}
+			setSafetyForTest(t, first, safety)
+			duration = 115
+		}
+		reel := caseReel{Key: key, Interval: TickMS, Zone: z.info.Name, Security: z.info.Security}
+		names := map[string]int{}
+		events := map[string]int{}
+		note := func(k string, step int) {
+			if _, known := events[k]; !known {
+				events[k] = step
+			}
+		}
+		ordered, fired, stopped := false, false, false
+		lockedAt := -1
+		for step := 0; step <= duration; step++ {
+			if key == "crime" || key == "sentry" {
+				if step == 4 {
+					w.Command(first.ID, Command{Op: "lock", Target: second.ID, Origin: system + 1, Item: z.info.Orbit})
+					ordered = true
+				}
+				if lockedAt >= 0 && !fired && step-lockedAt >= 12 {
+					risk := z.liability(first, &second.ship, w.now())
+					if key == "crime" && risk != criminal || key == "sentry" && risk != suspect {
+						t.Fatal("unexpected legal outcome", risk)
+					}
+					w.Command(first.ID, actionOn(first, &second.ship, risk))
+					fired = true
+				}
+			}
+			var public Scene
+			w.Tick(func(id string, raw []byte) {
+				if id != viewer.ID {
+					return
+				}
+				var packet struct {
+					Type string `json:"type"`
+				}
+				if err := json.Unmarshal(raw, &packet); err != nil {
+					t.Fatal(err)
+				}
+				if packet.Type == "scene" {
+					if err := json.Unmarshal(raw, &public); err != nil {
+						t.Fatal(err)
+					}
+				}
+			})
+			if public.Type != "scene" {
+				t.Fatalf("%s missing frame %d", key, step)
+			}
+			if ordered && lockedAt < 0 {
+				if c := first.contactFor(second.ID); c != nil && c.Left == 0 && !c.Waiting {
+					lockedAt = step
+					note("lock", step)
+				}
+			}
+			if !stopped && fired && first.Law.tag(w.now()) != "" {
+				w.Command(first.ID, Command{Op: "cease"})
+				stopped = true
+			}
+			sort.Slice(public.Entities, func(i, j int) bool { return public.Entities[i].ID < public.Entities[j].ID })
+			entries := []Entity{}
+			for _, e := range public.Entities {
+				if e.Docked {
+					continue
+				}
+				switch {
+				case e.ID == first.ID, e.ID == second.ID:
+				case e.Kind == "guard" && (e.Flag == "marshal" || e.Flag == "police" || e.Flag == "sentry"):
+				default:
+					continue
+				}
+				// A pilot keeps their id in a capsule. A second reel slot
+				// avoids interpolating the destroyed hull into the new vehicle.
+				if k, ok := names[e.ID]; !ok || reel.Ships[k].Class != e.Class {
+					names[e.ID] = len(reel.Ships)
+					reel.Ships = append(reel.Ships, caseShip{e.Name, e.Kind, e.Class})
+				}
+				entries = append(entries, e)
+			}
+			frame := [][]any{}
+			for _, e := range entries {
+				target := -1
+				if public.Watch != nil && e.ID == public.Watch.ID {
+					// The shared tape uses -2 for confirmed post-incident duty.
+					// A missing target by itself is not evidence of that role.
+					if first.Docked || !first.inCapsule() || e.Kind != "guard" || e.Flag != "police" || e.Target != "" || e.Action != "idle" {
+						t.Fatal("invalid watch state", key, step)
+					}
+					target = -2
+					note("watch", step)
+				} else if e.Kind == "guard" {
+					to, found := names[e.Target]
+					if !found {
+						t.Fatal("officer without a visible suspect", key, step)
+					}
+					target = to
+				}
+				role := ""
+				if e.ID == viewer.ID {
+					role = "own"
+				} else {
+					// Use the grid's authority, never reconstruct the verdict from colour.
+					peer := z.objects[e.ID]
+					if peer == nil {
+						t.Fatal("unpublished contact", e.ID)
+					}
+					role = z.liability(viewer, peer, w.now())
+				}
+				pressure := ""
+				if viewer.Incoming != nil {
+					for _, observation := range *viewer.Incoming {
+						if observation.Source == e.ID {
+							pressure = "lock"
+							if observation.Active {
+								pressure = "active"
+							}
+						}
+					}
+				}
+				if first.inCapsule() && !first.Docked {
+					note("resolved", step)
+				}
+				if e.Flag != "" {
+					note(e.Flag, step)
+				}
+				if key == "patrol" && e.ID == first.ID && (role != criminal || e.Flag != "") {
+					t.Fatal("neutral was exposed")
+				}
+				if key == "patrol" && e.ID == second.ID && (role != "" || e.Flag != "outlaw") {
+					t.Fatal("outlaw missing")
+				}
+				if key == "expire" && e.ID == first.ID && e.Flag == "" {
+					note("clear", step)
+				}
+				frame = append(frame, []any{names[e.ID], e.X, e.Y, e.Z, e.Face[0], e.Face[1], e.Shield, e.HP, e.Flag, target, role, pressure})
+			}
+			reel.Frames = append(reel.Frames, frame)
+			ms += TickMS
+		}
+		switch key {
+		case "patrol":
+			if len(reel.Ships) != 6 || events["marshal"] < 20 || !first.inCapsule() || !second.inCapsule() || first.Docked || second.Docked {
+				t.Fatal("simultaneous marshals missing", events)
+			}
+		case "crime":
+			if !stopped || events["criminal"] <= events["lock"] || events["police"] <= events["criminal"] || events["resolved"] <= events["police"] || events["watch"] != events["resolved"] {
+				t.Fatal("criminal sequence", events)
+			}
+		case "sentry":
+			if !stopped || events["suspect"] < 1 || events["sentry"] < 1 {
+				t.Fatal("sentry sequence", events)
+			}
+		case "expire":
+			if events["clear"] != 40 || len(reel.Ships) != 2 {
+				t.Fatal("expiry", events)
+			}
+		}
+		t.Log(key, reel.Zone, reel.Security, reel.Ships, events)
+		reels = append(reels, reel)
+	}
+	raw, err := json.Marshal(reels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(os.Getenv("STARWAKE_CASE_FILE"), append(raw, '\n'), 0600); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星港市场手册 · 星潮</title>
+<style>
+:root{
+ --paper:#071018;--ink:#e0eef7;--dim:#9db4c4;--cyan:#8cddfa;--ice:#baf1ff;
+ --warm:#f2cd92;--wire:#84bcdc34;--mint:#8de6c7;--line:1px solid var(--wire);
+ font:15px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ letter-spacing:.035em;color:var(--ink);scroll-behavior:smooth;background:var(--paper);scroll-padding-top:12px
+}
+*{box-sizing:border-box}body,h1,h2,h3,p,figure{margin:0}
+a,button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+a{color:var(--cyan);text-decoration:none}
+button,select{cursor:pointer}
+input,select{background:#07131e;border:1px solid #83c9ea4f;border-radius:3px;padding:8px 12px;min-width:0}
+input:focus,select:focus{border-color:var(--cyan)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+a:hover{color:white;text-decoration:underline;text-underline-offset:.32em}
+button{padding:0;border:0;background:none}
+img{max-width:100%;display:block}
+header,footer{color:var(--dim);background:#07121af2}
+header{border-bottom:var(--line)}
+main,nav,footer>div,.deck-inner{max-width:1280px;margin:auto;width:92%}
+nav,nav>a,nav>div,.title,.heading,.links,.look,.controls,.pager,.caption,footer>div,.tally{
+ display:flex;align-items:center;gap:18px;flex-wrap:wrap
+}
+nav{min-height:70px;justify-content:space-between;font-size:13px}
+nav>a{gap:12px;color:var(--ink);font-size:17px;letter-spacing:.12em;font-weight:600}
+nav>a svg{width:30px;color:var(--cyan)}
+nav a small{font-size:11px;letter-spacing:.2em;color:var(--dim);font-weight:500}
+nav>div{gap:28px}
+nav>div>a{color:#bfd1e1}
+nav .play,.cta{border:1px solid #87d8f28c;padding:6px 14px;border-radius:3px;color:#c2efff;background:#15456060}
+nav .play:hover,.cta:hover{color:white;background:#2264806b;text-decoration:none}
+.deck{position:relative;isolation:isolate;overflow:hidden;border-bottom:var(--line);background:#0c2131}
+.deck:before{position:absolute;content:"";inset:0;z-index:-2;
+ background:linear-gradient(90deg,#081520 2%,#0a1924da 35%,#0a172448 78%),linear-gradient(180deg,#07151f44 70%,#06141cdd),url(../web/media/intertide.webp) center 43%/cover}
+.deck-inner{position:relative;display:grid;grid-template-columns:58% 1fr;align-items:center;padding:45px 0 43px;gap:16px;}
+.art{position:absolute;right:0;top:0;width:44%;height:100%;display:grid;place-items:center;pointer-events:none}
+.art img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 17px 16px #0007);transform:scale(1.09) rotate(-5deg)}
+.art span{position:absolute;right:8px;bottom:16px;color:#e5f3ffe6;font-size:11px;letter-spacing:.2em}
+.art:before{content:"";position:absolute;width:74%;aspect-ratio:1;border:1px dashed #c1daea54;border-radius:50%;box-shadow:0 0 0 12px #8ed4f00a,0 0 0 38px #8ed4f006}
+h1{font-size:clamp(31px,3.7vw,52px);font-weight:610;line-height:1.3;letter-spacing:.045em;margin:7px 0 14px}
+.deck p{color:#becfdc;max-width:40em;line-height:1.9}
+.sub{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}
+.links{gap:22px;margin-top:20px;font-size:14px}
+kbd{border:1px solid #85c9ef7a;background:#102a3a;color:#bdeefe;font:600 13px/1.6 system-ui;padding:1px 6px;border-radius:3px}
+main>section{margin-top:42px}
+.heading{margin-bottom:16px;justify-content:space-between;gap:8px}
+h2{font-size:24px;font-weight:580;letter-spacing:.055em}
+h3{font-size:17px;font-weight:550}
+small,.fine{font-size:13px;color:var(--dim)}
+.heading p{font-size:14px;color:var(--dim)}
+.heading a{font-size:13px}
+.store{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);background:#0a1722;border:var(--line);border-radius:4px;overflow:hidden}
+.directory{min-width:0;display:flex;flex-direction:column;border-right:var(--line)}
+.look{padding:15px;display:grid;grid-template-columns:minmax(150px,1fr) 148px 152px;gap:10px;background:#0e1f2d;font-size:14px;border-bottom:var(--line)}
+.look input{letter-spacing:.025em}
+.look label{border:var(--line);background:#07131e;display:flex;align-items:center;min-width:0;padding:0 12px;gap:4px;border-radius:3px}
+.look label:focus-within{border-color:var(--cyan)}
+.look label svg{height:18px;flex:none;stroke:var(--dim);fill:none;stroke-width:1.5}
+.look label input{background:none;border:0;outline:0;flex:1;width:100%;padding-inline:6px}
+.item{display:grid;grid-template-columns:54px 1fr 15% 23%;align-items:center;gap:10px;padding:7px 18px;text-align:left;border-bottom:var(--line);width:100%;font-variant-numeric:tabular-nums;min-height:59px}
+.item.head{background:#112536;min-height:31px;padding-block:6px;color:var(--dim);font-size:12px}
+.item.head>:first-child{grid-column:1 / span 2}
+.item>:last-child{text-align:right}
+button.item:hover{background:#152f42}
+button.item[aria-pressed=true]{background:linear-gradient(90deg,#1f526a8c,#12334898);box-shadow:inset 3px 0 var(--cyan)}
+.item b{font-weight:530;font-size:14px}
+.item small,.item b,.item>span{min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item>span{font-size:13px}
+.item>span:nth-child(3),.item small{font-size:12px;color:var(--dim)}
+.item .rate{color:var(--warm)}
+.item span.artwork{display:grid;place-items:center;width:52px;height:44px}
+.item .artwork>*{width:44px;height:44px;object-fit:contain}
+.artwork img.ship{width:100%;transform:scale(1.18)}
+.book{stroke:var(--cyan);fill:#102939;stroke-width:1.2;padding:5%}
+.pager{padding:10px 16px;justify-content:space-between;min-height:50px;font-size:13px;color:var(--dim);margin-top:auto}
+.pager button{border:var(--line);padding:4px 12px;color:var(--ice);border-radius:3px}
+.pager button:hover:not(:disabled){background:#16446175}
+.pager button:disabled{opacity:.37;cursor:default}
+.controls{gap:8px}
+#detail{min-width:0;scroll-margin-top:8px}
+.big{position:relative;display:grid;min-height:205px;place-items:center;border-bottom:var(--line);isolation:isolate;overflow:hidden}
+.big:before{position:absolute;content:"";inset:0;z-index:-2;background:radial-gradient(circle at center,#26516a7a,#06121d52),linear-gradient(#122a3cdd,#0b1c2acc),url(../web/media/intertide.webp) center center/cover}
+.big:after{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#a1d5fa19 1px,transparent 1px),linear-gradient(90deg,#a1d5fa19 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(to right,#000,transparent 45%,#000)}
+.big .artwork{display:grid;place-items:center;width:100%;height:100%}
+.big .artwork>*{width:148px;height:148px;object-fit:contain;filter:drop-shadow(2px 13px 9px #03090f88)}
+.big .artwork img.ship{width:100%;height:201px}
+.big .sub,.big .ident{position:absolute;top:13px;left:16px;font-size:11px;text-shadow:1px 1px 3px #000}
+.big .ident{left:auto;right:16px;color:#aac1d2;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.info{padding:19px 24px 23px}
+.info h3{font-size:22px;line-height:1.45}
+.info>small{display:block;margin:3px 0 13px}
+.tally{border-block:var(--line);padding:11px 0;margin:13px 0 16px;justify-content:space-between;gap:6px}
+.tally b{font-variant-numeric:tabular-nums;font-weight:500;color:var(--warm)}
+.info p{font-size:14px;color:#bed0dc;margin:9px 0;line-height:1.8}
+.path{margin:16px 0 0;border-left:2px solid var(--mint);padding-left:12px;font-size:14px;color:var(--mint)}
+.back{font-size:13px;color:var(--cyan);margin-top:14px;display:none}
+.empty{display:grid;min-height:260px;align-content:center;text-align:center;padding:24px;gap:9px}
+.empty button{color:var(--cyan)}
+.caption{justify-content:space-between;gap:6px;margin-top:8px;color:var(--dim);font-size:12px}
+.eligibility{padding:22px;border:var(--line);border-radius:4px;display:grid;grid-template-columns:minmax(0,1fr) 1.42fr;gap:32px;background:linear-gradient(110deg,#132d3e,#0b1824)}
+#inputs{display:flex;flex-direction:column;gap:13px;font-size:14px}
+#inputs label{display:grid;grid-template-columns:6em 1fr;align-items:center;gap:12px}
+#inputs select{width:100%;font-size:14px}
+#result{border-left:var(--line);padding-left:28px}
+#result b{color:var(--mint);font-size:19px;font-weight:550}
+#result b.individual{color:var(--warm)}
+#result p{font-size:14px;margin:8px 0;color:#c9dae4}
+#result a{font-size:13px}
+#result small{display:block;margin:13px 0 3px;color:var(--cyan)}
+.exhibits{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(292px,1fr);gap:0;background:#0b1a27;border:var(--line);border-radius:4px}
+#tour{min-width:0}
+#tour .control{padding:16px;border-bottom:var(--line);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+#tour select{width:100%;padding:8px;font-size:13px}
+#tour .control button{background:#103047;color:var(--cyan);border:var(--line);border-radius:3px;width:38px;height:38px}
+#tour .control button:not(:disabled):hover{background:#255574}
+#tour .control button:disabled{opacity:.35;cursor:default}
+#tour .meter{display:flex;gap:3px;padding:0 16px}
+#tour .meter button{flex:1;height:22px;display:flex;align-items:center}
+#tour .meter button:after{content:"";height:3px;background:#224459;width:100%}
+#tour .meter button.done:after{background:#679bb4}
+#tour .meter button:hover:after,#tour .meter button[aria-current=step]:after{background:var(--cyan);height:5px}
+#receipt{padding:14px 20px 18px}
+#receipt h3{font-size:22px;letter-spacing:.05em;margin:7px 0 6px}
+#receipt p{color:#c2d5e2;font-size:14px;min-height:5em}
+#receipt em{color:var(--warm);font-style:normal}
+#receipt .card{padding:12px 14px;background:#081521;border-radius:3px;border-left:2px solid #386887;margin:20px 0 12px}
+#receipt .card div{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:13px;gap:9px}
+#receipt .card b{color:var(--ice);font-weight:540;font-size:15px;font-variant-numeric:tabular-nums}
+#receipt .card div+div{margin-top:7px}
+#receipt .card b.pending{color:var(--warm)}
+#receipt>a{font-size:13px}
+#photo{display:grid;align-self:center;overflow:hidden;min-width:0;background:#050d15}
+#photo img{width:100%;height:auto}
+#examples .caption{align-items:baseline}
+#examples .caption span{flex:1;max-width:870px}
+@media(max-width:1060px){
+ .exhibits{grid-template-columns:minmax(0,1.4fr) minmax(306px,1fr)}
+ #receipt{padding:6px 14px 14px}
+ #receipt .card{margin-top:10px}
+ #receipt p{min-height:0}
+}
+@media(max-width:860px){
+ .exhibits{grid-template-columns:1fr}
+ #tour .control{padding:12px 14px}
+ #tour{display:contents}
+ #tour .control,#tour .meter{grid-row:1}
+ #tour .meter{grid-row:2}
+ #photo{grid-row:3}
+ #receipt{grid-row:4;padding:17px}
+ #receipt h3{font-size:19px}
+ #receipt .card{margin-top:12px}
+}
+.chart{border:var(--line);background:#0c1925;border-radius:4px;overflow:hidden}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;line-height:1.6}
+th,td{padding:11px 17px}
+tr:not(:last-child),thead{border-bottom:var(--line)}
+tbody tr:nth-child(even){background:#11233088}
+th{font-weight:500;background:#142a3a;color:#cbe4f6}
+td:first-child{width:19%;white-space:nowrap}
+td:nth-child(2){width:37%;color:#b8cad5}
+td:last-child{color:#d7e1e7}
+.facts{padding:14px 18px;background:#0d1b27;border-top:var(--line);font-size:13px;color:var(--dim)}
+#sources{display:flex;gap:5px 17px;flex-wrap:wrap;font-size:13px;margin-top:17px}
+footer{margin-top:44px;border-top:var(--line);padding:22px 0}
+footer>div{font-size:13px;justify-content:space-between;gap:10px}
+@media(max-width:1030px){
+ .look{grid-template-columns:1fr 1fr}.look label{grid-column:span 2}
+ .item{grid-template-columns:42px minmax(0,1fr) 18% 25%;padding-inline:11px;gap:6px}
+ .item span.artwork{width:42px}
+ .info{padding:16px 18px}
+ nav>div{gap:15px}.art{width:40%}.deck-inner{padding:32px 0}
+}
+@media(max-width:820px){
+ nav{padding:14px 0;gap:9px}nav a small{display:none}
+ .store{grid-template-columns:1fr}
+ .directory{border-right:none}.back{display:inline-block}
+ #detail{border-top:var(--line)}
+ .eligibility{grid-template-columns:1fr;gap:18px;padding:18px}
+ #result{padding:16px 0 0;border-top:var(--line);border-left:none}
+ .look{grid-template-columns:minmax(0,1fr) 128px 145px}.look label{grid-column:auto}
+ .deck-inner{grid-template-columns:65% 1fr}.art{width:33%}
+ .art span{display:none}
+ .big .artwork img.ship{width:90%}
+ .caption{display:block}
+}
+@media(max-width:645px){
+ :root{font-size:14px}
+ nav{justify-content:center}nav>div{justify-content:center;font-size:12px;gap:12px}
+ nav .play{padding:4px 9px}
+ nav>a{font-size:15px}
+ .deck-inner{display:block;padding:24px 0 20px}
+ .deck-inner>div:first-child{position:relative;z-index:1}
+ .deck p{max-width:69%;text-shadow:0 1px 4px #071018}
+ .art{width:34%;right:-2%;top:20px;height:42%}
+ .art img{transform:rotate(-9deg) scale(1.16)}
+ .art:before{width:112%}
+ .deck h1{font-size:clamp(21px,7.1vw,28px)}
+ .deck .sub{letter-spacing:.08em;font-size:clamp(9px,2.6vw,11px)}
+ .links{gap:14px;margin-top:12px}
+ main>section{margin-top:27px}.heading h2{font-size:20px}
+ .look{grid-template-columns:1fr 1fr;gap:7px;padding:10px}
+ .look label{grid-column:span 2}
+ .look input,.look select{font-size:13px;padding:7px}
+ .item{grid-template-columns:38px minmax(0,1fr) minmax(85px,27%);padding:6px 10px;min-height:56px}
+ .item>span:nth-child(3),.item.head>:nth-child(2){display:none}
+ .item span.artwork,.item .artwork>*{width:34px;height:34px}
+ .item b{font-size:13px}.item small{font-size:11px}
+ .item>.rate{font-size:12px}.pager{padding-inline:10px;gap:4px}
+ .pager button{padding:3px 9px}.controls{gap:6px}.exhibits{grid-template-columns:1fr}
+ #inputs label{grid-template-columns:minmax(54px,5em) 1fr;gap:5px}
+ table,tbody,td,tr{display:block}
+ thead{display:none}td,td:first-child,td:nth-child(2){padding:0;width:100%}
+ tbody tr{padding:13px}td:first-child{font-weight:560;font-size:15px}
+ td:nth-child(2){margin:3px 0 5px}td:last-child:before{content:'星潮　';color:var(--warm)}
+ footer>div{justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<header>
+<nav aria-label="手册导航">
+<a href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 2 29l14-8 14 8L16 2Z" stroke="currentColor" stroke-width="1.7"/><path d="m16 11-5 10 5-3 5 3Z" fill="currentColor"/><path d="M4 13h7M21 13h7" stroke="currentColor"/></svg>星潮 <small>STARWAKE</small></a>
+<div><a href="#catalog">查商品</a><a href="#check">判断状态</a><a href="#compare">EVE 对照</a><a class="play" href="http://127.0.0.1:8791/">本机试玩 ↗</a></div>
+</nav>
+</header>
+<div class="deck">
+<div class="deck-inner">
+<div>
+<span class="sub">星潮　 /　 交易与工业　 /　 <span id="release">0.142.0</span></span>
+<h1>星港市场手册</h1>
+<p>同一艘船，打包后能挂卖单，保留装配就走合同。查一件实物的出售条件，找到它的交易入口。</p>
+<div class="links"><a href="#check" class="cta">我手里的这件能卖吗？</a><a href="#examples">看两名玩家成交 ↓</a></div>
+</div>
+<div class="art"><img src="../web/media/hulls/5.webp" alt="远岫级远洋货轮"><span>M-33　/　远岫　·　465 m</span></div>
+</div>
+</div>
+<main>
+<section id="catalog">
+<div class="heading"><div><h2>标准商品目录</h2>
+<p>在游戏内按 <kbd>B</kbd> → 区域行情 → 全部商品，即可查看实时玩家报价。</p></div>
+<a href="market-142.csv" download="星潮商品目录.csv">下载 245 种商品清单 ↓</a></div>
+<div class="store">
+<div class="directory">
+<div class="look">
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input type="search" id="search" placeholder="搜雨燕、改装件、势力或型号…" aria-label="搜索商品" maxlength="55" autocomplete="off"></label>
+<select id="family" aria-label="按分类筛选"></select>
+<select id="origin" aria-label="按来源筛选"></select>
+</div>
+<div class="item head"><span>商品　/　型号</span><span>分类</span><span>参考价　CR</span></div>
+<div id="results"></div>
+<div class="pager"><span id="status" aria-live="polite"></span>
+<div class="controls"><button id="prev">上一页</button><button id="next">下一页</button></div></div>
+</div>
+<aside id="detail" tabindex="-1" aria-label="所选商品"></aside>
+</div>
+<div class="caption"><span>这是离线目录。参考价来自本作设定，未计入站点折扣和玩家报价。势力兑换还需忠诚点。</span><a href="market-142.md">查看详细规则与范围 ↗</a></div>
+</section>
+<section id="check">
+<div class="heading"><div><h2>这一件能卖吗？</h2><p>选择物品和现在的状态，分别查看 EVE 的规则与《星潮》的处理方式。</p></div></div>
+<div class="eligibility">
+<div id="inputs">
+<label>物品<select id="category"></select></label><label>当前状态<select id="condition"></select></label>
+</div>
+<div id="result" aria-live="polite"></div>
+</div>
+</section>
+<section id="examples">
+<div class="heading"><div><h2>一艘雨燕，两种卖法</h2><p>两名独立测试角色的交易实拍。切换步骤可看双方各自的视角，点击截图打开原图。</p></div>
+<a href="#examples" id="skipToShip">直接看玩家挂单 ↓</a></div>
+<div class="exhibits">
+<a id="photo" target="_blank" rel="noopener"><img id="frame" src="market-142-directory.jpg" width="1480" height="938" loading="lazy" alt="查询市场中的可交易商品"></a>
+<div id="tour">
+<div class="control">
+<button type="button" aria-label="上一步" title="上一步" id="before">←</button>
+<select id="minute" aria-label="查看交易步骤"></select>
+<button type="button" aria-label="下一步" title="下一步" id="after">→</button>
+</div>
+<div class="meter" id="meter" aria-label="选择步骤"></div>
+<div id="receipt" aria-live="polite"></div>
+</div>
+</div>
+<div class="caption"><span>两人各有 500,000 CR。结清以后，钱包合计 952,400 CR，另有 47,600 CR 支付给船厂。两艘雨燕都回到了远航制造手里。示例价格由测试角色填写，不代表实时行情。</span><a href="#compare">继续看市场分类 ↓</a></div>
+</section>
+<section id="compare">
+<div class="heading"><div><h2>EVE 的 19 个市场大类</h2>
+<p>分类链接来自 EVE Ref。商品类型有条目时，仍要检查这一件的状态和交割地点。</p></div><a href="https://everef.net/market-groups" target="_blank" rel="noopener">查看分类树 ↗</a></div>
+<div class="chart">
+<table aria-label="EVE 市场大类和本作对应内容"><thead><tr><th>EVE 大类</th><th>目录示例</th><th>《星潮》已开放的范围</th></tr></thead><tbody id="compareBody"></tbody></table>
+<div class="facts">分类存在不保证当前有人供货。订单只能出售可交付的实物。异地买入要到交割站提货。本作的普通订单采用在簿价格，EVE 的新订单立即成交时按新提交的价格结算。</div>
+</div>
+<div id="sources" aria-label="规则依据"></div>
+</section>
+</main>
+<footer><div><span>星潮　·　星港市场手册　/　离线参考</span><a href="first-order-141.html">查看制造流程</a><a href="#top">返回顶部 ↑</a></div></footer>
+<noscript>请打开同目录的 market-142.md 阅读文字版指南。</noscript>
+<script id="market-copy" type="application/json">{"release":"0.142.0","records":[{"id":2001,"label":"雨燕","family":"舰船","tag":"V-04 · 截击舰","asset":"media/hulls/1.webp","origin":"船厂现货","cost":23800,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"快速响应，包装后占用 80 m³。可以在蓝图库选择打包交付。"},{"id":2002,"label":"凿岩鲸","family":"舰船","tag":"H-12 · 采掘驳船","asset":"media/hulls/2.webp","origin":"船厂现货","cost":38500,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"重型采矿，包装后占用 220 m³。可以在蓝图库选择打包交付。"},{"id":2003,"label":"折镜","family":"舰船","tag":"P-07 · 勘探舰","asset":"media/hulls/3.webp","origin":"船厂现货","cost":48000,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"深空测绘，包装后占用 160 m³。可以在蓝图库选择打包交付。"},{"id":2004,"label":"望潮","family":"舰船","tag":"A-19 · 驱逐舰","asset":"media/hulls/4.webp","origin":"船厂现货","cost":73500,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"远程压制，包装后占用 200 m³。可以在蓝图库选择打包交付。"},{"id":2005,"label":"远岫","family":"舰船","tag":"M-33 · 远洋货轮","asset":"media/hulls/5.webp","origin":"船厂现货","cost":93500,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"星际贸易，包装后占用 620 m³。可以在蓝图库选择打包交付。"},{"id":2006,"label":"琉璃塔","family":"舰船","tag":"C-28 · 巡洋舰","asset":"media/hulls/6.webp","origin":"船厂现货","cost":154000,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"舰队后勤，包装后占用 320 m³。可以在蓝图库选择打包交付。"},{"id":2007,"label":"焚星","family":"舰船","tag":"B-61 · 战列舰","asset":"media/hulls/7.webp","origin":"制造或玩家转售","cost":0,"criteria":"包装船按型号挂单。已装配的船要先换乘、维修并重新包装，保留装配应使用整装合同。","path":"B → 舰船市场 → 舰船","more":"会战旗舰，包装后占用 460 m³。可以在蓝图库选择打包交付。"},{"id":1001,"label":"扩容桁架","family":"低槽装备","tag":"扩充货柜舱","asset":"media/modules/1.webp","origin":"经销商现货","cost":3400,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1002,"label":"低温分选器","family":"低槽装备","tag":"采矿激光提升器","asset":"media/modules/2.webp","origin":"经销商现货","cost":5800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1003,"label":"磁轨推进环","family":"低槽装备","tag":"辅助推进组件","asset":"media/drive/3-whole.webp","origin":"经销商现货","cost":5100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1004,"label":"屏障投影阵","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/4.webp","origin":"经销商现货","cost":6400,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1005,"label":"分段装甲","family":"低槽装备","tag":"装甲附甲板","asset":"media/drive/5-whole.webp","origin":"经销商现货","cost":5500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1006,"label":"聚焦透镜","family":"低槽装备","tag":"损伤增强组件","asset":"media/modules/6.webp","origin":"经销商现货","cost":8200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1007,"label":"观测长基线","family":"中槽装备","tag":"跟踪计算机","asset":"media/modules/7.webp","origin":"经销商现货","cost":6600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1008,"label":"谐振探针","family":"高槽装备","tag":"探针发射器","asset":"media/modules/8.webp","origin":"经销商现货","cost":7300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1009,"label":"超导线圈","family":"中槽装备","tag":"电容回充器","asset":"media/modules/9.webp","origin":"经销商现货","cost":7700,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1010,"label":"折返增压泵","family":"低槽装备","tag":"维修增效组件","asset":"media/modules/10.webp","origin":"经销商现货","cost":8400,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1011,"label":"日冕谐振器","family":"低槽装备","tag":"输出强化器","asset":"media/modules/11.webp","origin":"经销商现货","cost":10500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1012,"label":"白昼屏障","family":"中槽装备","tag":"主动护盾力场","asset":"media/modules/12.webp","origin":"经销商现货","cost":11800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1013,"label":"回声链路","family":"高槽装备","tag":"远程护盾回充器","asset":"media/modules/13.webp","origin":"经销商现货","cost":9300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1014,"label":"星潮整流器","family":"低槽装备","tag":"多相供能系统","asset":"media/modules/14.webp","origin":"制造或玩家转售","cost":0,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"没有 NPC 现货，可在工业蓝图库制造实物。"},{"id":1015,"label":"跃迁货舱","family":"低槽装备","tag":"折叠货柜舱","asset":"media/modules/15.webp","origin":"制造或玩家转售","cost":0,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"没有 NPC 现货，可在工业蓝图库制造实物。"},{"id":1016,"label":"辉光准直仪","family":"低槽装备","tag":"精密跟踪组件","asset":"media/modules/16.webp","origin":"制造或玩家转售","cost":0,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"没有 NPC 现货，可在工业蓝图库制造实物。"},{"id":1017,"label":"惯性调节鳍","family":"低槽装备","tag":"惯性稳定器","asset":"media/drive/17-whole.webp","origin":"经销商现货","cost":3600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1018,"label":"轻质动力骨架","family":"低槽装备","tag":"纳米纤维内部构架","asset":"media/drive/18-whole.webp","origin":"经销商现货","cost":4900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1019,"label":"脉冲增压器","family":"中槽装备","tag":"微型跃迁推进器","asset":"media/drive/19-whole.webp","origin":"经销商现货","cost":9400,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1020,"label":"巡航整流翼","family":"低槽装备","tag":"超载喷注系统","asset":"media/drive/20-whole.webp","origin":"经销商现货","cost":4300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1022,"label":"长虹棱镜","family":"高槽装备","tag":"炮台","asset":"media/resonance/1.webp","origin":"经销商现货","cost":6200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1023,"label":"溯潮星核","family":"高槽装备","tag":"发射器","asset":"media/resonance/2.webp","origin":"经销商现货","cost":7800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1024,"label":"碎霞晶簇","family":"高槽装备","tag":"炮台","asset":"media/resonance/3.webp","origin":"经销商现货","cost":5100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1025,"label":"镜雀机群","family":"无人机","tag":"轻型无人机","asset":"media/resonance/4.webp","origin":"经销商现货","cost":9300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1026,"label":"寂光涟漪","family":"高槽装备","tag":"能量干扰","asset":"media/resonance/5.webp","origin":"经销商现货","cost":7100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1028,"label":"深脉采矿激光器","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/28.webp","origin":"经销商现货","cost":4200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1029,"label":"回流打捞器","family":"高槽装备","tag":"打捞器","asset":"media/modules/29.webp","origin":"经销商现货","cost":2700,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1030,"label":"阵列式勘探仪","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/30.webp","origin":"经销商现货","cost":4100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1031,"label":"冰川露天采矿器","family":"高槽装备","tag":"露天采矿器","asset":"media/modules/31.webp","origin":"经销商现货","cost":9200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1034,"label":"涌泉护盾回充增量器","family":"中槽装备","tag":"护盾回充增量器","asset":"media/modules/34.webp","origin":"经销商现货","cost":3950,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1035,"label":"舱段损伤控制","family":"低槽装备","tag":"损伤控制","asset":"media/modules/35.webp","origin":"经销商现货","cost":4150,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1036,"label":"并行协处理器","family":"低槽装备","tag":"协处理器","asset":"media/modules/36.webp","origin":"经销商现货","cost":2350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1037,"label":"反应堆控制单元","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/37.webp","origin":"经销商现货","cost":2490,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1038,"label":"微型辅助能源核心","family":"低槽装备","tag":"辅助能源核心","asset":"media/modules/38.webp","origin":"经销商现货","cost":3290,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1039,"label":"长距信号放大器","family":"低槽装备","tag":"信号放大器","asset":"media/modules/39.webp","origin":"经销商现货","cost":2680,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1040,"label":"多谱式护盾增效器","family":"中槽装备","tag":"护盾抗性","asset":"media/modules/40.webp","origin":"经销商现货","cost":4600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1041,"label":"多谱式装甲附甲","family":"低槽装备","tag":"装甲抗性","asset":"media/modules/41.webp","origin":"经销商现货","cost":4600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1042,"label":"折叠式护盾扩展装置","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/42.webp","origin":"经销商现货","cost":7600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1043,"label":"紧凑型微冷散热槽","family":"低槽装备","tag":"散热槽","asset":"media/modules/43.webp","origin":"经销商现货","cost":3250,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1044,"label":"舰队护盾传输阵列","family":"高槽装备","tag":"远程护盾回充器","asset":"media/modules/44.webp","origin":"经销商现货","cost":10600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1045,"label":"舰载数据处理器","family":"中槽装备","tag":"感应增强","asset":"media/modules/45.webp","origin":"经销商现货","cost":3600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1046,"label":"聚合电容通量线圈","family":"低槽装备","tag":"电容通量线圈","asset":"media/modules/46.webp","origin":"经销商现货","cost":3500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1047,"label":"小型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/47.webp","origin":"经销商现货","cost":2900,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1048,"label":"小型处理器超频组件","family":"改装件","tag":"改装件","asset":"media/modules/48.webp","origin":"经销商现货","cost":2450,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1049,"label":"小型核心防御力场扩张装置","family":"改装件","tag":"改装件","asset":"media/modules/49.webp","origin":"经销商现货","cost":3100,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1050,"label":"小型三角装甲聚合器","family":"改装件","tag":"改装件","asset":"media/modules/50.webp","origin":"经销商现货","cost":3150,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1051,"label":"小型货柜舱优化改装件","family":"改装件","tag":"改装件","asset":"media/modules/51.webp","origin":"经销商现货","cost":2250,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1052,"label":"小型辅助推进器","family":"改装件","tag":"改装件","asset":"media/modules/52.webp","origin":"经销商现货","cost":2880,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1053,"label":"小型低摩擦喷嘴接头","family":"改装件","tag":"改装件","asset":"media/modules/53.webp","origin":"经销商现货","cost":3320,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1054,"label":"小型电容器控制电路","family":"改装件","tag":"改装件","asset":"media/modules/54.webp","origin":"经销商现货","cost":2600,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1055,"label":"小型强化型聚焦阵列","family":"改装件","tag":"改装件","asset":"media/modules/55.webp","origin":"经销商现货","cost":4760,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1056,"label":"小型增强型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/56.webp","origin":"经销商现货","cost":6390,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1057,"label":"中型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/47.webp","origin":"经销商现货","cost":5800,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1058,"label":"中型处理器超频组件","family":"改装件","tag":"改装件","asset":"media/modules/48.webp","origin":"经销商现货","cost":4900,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1059,"label":"中型核心防御力场扩张装置","family":"改装件","tag":"改装件","asset":"media/modules/49.webp","origin":"经销商现货","cost":6200,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1060,"label":"中型三角装甲聚合器","family":"改装件","tag":"改装件","asset":"media/modules/50.webp","origin":"经销商现货","cost":6300,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1061,"label":"中型货柜舱优化改装件","family":"改装件","tag":"改装件","asset":"media/modules/51.webp","origin":"经销商现货","cost":4500,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1062,"label":"中型辅助推进器","family":"改装件","tag":"改装件","asset":"media/modules/52.webp","origin":"经销商现货","cost":5760,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1063,"label":"中型低摩擦喷嘴接头","family":"改装件","tag":"改装件","asset":"media/modules/53.webp","origin":"经销商现货","cost":6640,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1064,"label":"中型电容器控制电路","family":"改装件","tag":"改装件","asset":"media/modules/54.webp","origin":"经销商现货","cost":5200,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1065,"label":"中型强化型聚焦阵列","family":"改装件","tag":"改装件","asset":"media/modules/55.webp","origin":"经销商现货","cost":9520,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1066,"label":"中型增强型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/56.webp","origin":"经销商现货","cost":12780,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1067,"label":"大型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/47.webp","origin":"经销商现货","cost":11600,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1068,"label":"大型处理器超频组件","family":"改装件","tag":"改装件","asset":"media/modules/48.webp","origin":"经销商现货","cost":9800,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1069,"label":"大型核心防御力场扩张装置","family":"改装件","tag":"改装件","asset":"media/modules/49.webp","origin":"经销商现货","cost":12400,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1070,"label":"大型三角装甲聚合器","family":"改装件","tag":"改装件","asset":"media/modules/50.webp","origin":"经销商现货","cost":12600,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1071,"label":"大型货柜舱优化改装件","family":"改装件","tag":"改装件","asset":"media/modules/51.webp","origin":"经销商现货","cost":9000,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1072,"label":"大型辅助推进器","family":"改装件","tag":"改装件","asset":"media/modules/52.webp","origin":"经销商现货","cost":11520,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1073,"label":"大型低摩擦喷嘴接头","family":"改装件","tag":"改装件","asset":"media/modules/53.webp","origin":"经销商现货","cost":13280,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1074,"label":"大型电容器控制电路","family":"改装件","tag":"改装件","asset":"media/modules/54.webp","origin":"经销商现货","cost":10400,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1075,"label":"大型强化型聚焦阵列","family":"改装件","tag":"改装件","asset":"media/modules/55.webp","origin":"经销商现货","cost":19040,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1076,"label":"大型增强型辅助电流路由器","family":"改装件","tag":"改装件","asset":"media/modules/56.webp","origin":"经销商现货","cost":25560,"criteria":"只出售未安装的改装件。已安装的改装件在拆除时销毁，可以随整装合同交割。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1077,"label":"导流加力燃烧器 I","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/77.webp","origin":"经销商现货","cost":2650,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1078,"label":"紧凑型导流加力燃烧器","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/78.webp","origin":"经销商现货","cost":4300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1079,"label":"持久型导流加力燃烧器","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/79.webp","origin":"经销商现货","cost":4500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1080,"label":"导流加力燃烧器 II","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/80.webp","origin":"经销商现货","cost":8700,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1081,"label":"鹞风 · 导流加力燃烧器","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/81.webp","origin":"势力兑换","cost":15800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"星潮领航局，兑换还需 160 LP。玩家转售时以实际订单为准。"},{"id":1082,"label":"白帆 · 导流加力燃烧器","family":"中槽装备","tag":"加力燃烧器","asset":"media/modules/82.webp","origin":"势力兑换","cost":14600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"无垠救助会，兑换还需 110 LP。玩家转售时以实际订单为准。"},{"id":1083,"label":"蜂巢附甲板 I","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/83.webp","origin":"经销商现货","cost":4600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1084,"label":"紧凑型蜂巢附甲板","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/84.webp","origin":"经销商现货","cost":6350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1085,"label":"轻量型蜂巢附甲板","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/85.webp","origin":"经销商现货","cost":6900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1086,"label":"蜂巢附甲板 II","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/86.webp","origin":"经销商现货","cost":12200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1087,"label":"砧星 · 蜂巢附甲板","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/87.webp","origin":"势力兑换","cost":22500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"环港重工，兑换还需 160 LP。玩家转售时以实际订单为准。"},{"id":1088,"label":"曙光 · 蜂巢附甲板","family":"低槽装备","tag":"装甲附甲板","asset":"media/modules/88.webp","origin":"势力兑换","cost":24600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"曙光守备队，兑换还需 200 LP。玩家转售时以实际订单为准。"},{"id":1089,"label":"弧光护盾扩展装置 I","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/89.webp","origin":"经销商现货","cost":6200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1090,"label":"紧凑型弧光护盾扩展装置","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/90.webp","origin":"经销商现货","cost":7600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1091,"label":"低辐射型弧光护盾扩展装置","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/91.webp","origin":"经销商现货","cost":8150,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1092,"label":"弧光护盾扩展装置 II","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/92.webp","origin":"经销商现货","cost":13600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1093,"label":"白帆 · 弧光护盾扩展装置","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/93.webp","origin":"势力兑换","cost":22600,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"无垠救助会，兑换还需 140 LP。玩家转售时以实际订单为准。"},{"id":1094,"label":"曙光 · 弧光护盾扩展装置","family":"中槽装备","tag":"护盾扩展装置","asset":"media/modules/94.webp","origin":"势力兑换","cost":25200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"曙光守备队，兑换还需 210 LP。玩家转售时以实际订单为准。"},{"id":1095,"label":"波谱测绘阵列 I","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/95.webp","origin":"经销商现货","cost":3750,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1096,"label":"紧凑型波谱测绘阵列","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/96.webp","origin":"经销商现货","cost":5900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1097,"label":"聚焦型波谱测绘阵列","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/97.webp","origin":"经销商现货","cost":6100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1098,"label":"波谱测绘阵列 II","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/98.webp","origin":"经销商现货","cost":11400,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1099,"label":"回声 · 波谱测绘阵列","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/99.webp","origin":"势力兑换","cost":20800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"回声学会，兑换还需 150 LP。玩家转售时以实际订单为准。"},{"id":1100,"label":"鹞风 · 波谱测绘阵列","family":"高槽装备","tag":"测量扫描器","asset":"media/modules/100.webp","origin":"势力兑换","cost":19100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"星潮领航局，兑换还需 120 LP。玩家转售时以实际订单为准。"},{"id":1101,"label":"辉脉采集器 I","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/101.webp","origin":"经销商现货","cost":4050,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1102,"label":"紧凑型辉脉采集器","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/102.webp","origin":"经销商现货","cost":5300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1103,"label":"增效型辉脉采集器","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/103.webp","origin":"经销商现货","cost":7200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1104,"label":"辉脉采集器 II","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/104.webp","origin":"经销商现货","cost":12800,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1105,"label":"砧星 · 辉脉采集器","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/105.webp","origin":"势力兑换","cost":21200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"环港重工，兑换还需 150 LP。玩家转售时以实际订单为准。"},{"id":1106,"label":"远岫 · 辉脉采集器","family":"高槽装备","tag":"采矿激光器","asset":"media/modules/106.webp","origin":"势力兑换","cost":20750,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"远岫商盟，兑换还需 125 LP。玩家转售时以实际订单为准。"},{"id":1107,"label":"矢量惯性稳定器 I","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/107.webp","origin":"经销商现货","cost":3350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1108,"label":"紧凑型矢量惯性稳定器","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/108.webp","origin":"经销商现货","cost":4700,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1109,"label":"低辐射型矢量惯性稳定器","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/109.webp","origin":"经销商现货","cost":6100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1110,"label":"矢量惯性稳定器 II","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/110.webp","origin":"经销商现货","cost":9350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1111,"label":"鹞风 · 矢量惯性稳定器","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/111.webp","origin":"势力兑换","cost":18900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"星潮领航局，兑换还需 145 LP。玩家转售时以实际订单为准。"},{"id":1112,"label":"远岫 · 矢量惯性稳定器","family":"低槽装备","tag":"惯性稳定器","asset":"media/modules/112.webp","origin":"势力兑换","cost":17350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"远岫商盟，兑换还需 120 LP。玩家转售时以实际订单为准。"},{"id":1113,"label":"磁流反应堆控制单元 I","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/113.webp","origin":"经销商现货","cost":2900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1114,"label":"紧凑型磁流反应堆控制单元","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/114.webp","origin":"经销商现货","cost":4180,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1115,"label":"增效型磁流反应堆控制单元","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/115.webp","origin":"经销商现货","cost":6000,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1116,"label":"磁流反应堆控制单元 II","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/116.webp","origin":"经销商现货","cost":13500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1117,"label":"砧星 · 磁流反应堆控制单元","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/117.webp","origin":"势力兑换","cost":24300,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"环港重工，兑换还需 195 LP。玩家转售时以实际订单为准。"},{"id":1118,"label":"回声 · 磁流反应堆控制单元","family":"低槽装备","tag":"反应堆控制单元","asset":"media/modules/118.webp","origin":"势力兑换","cost":21200,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"回声学会，兑换还需 165 LP。玩家转售时以实际订单为准。"},{"id":1119,"label":"星标信号放大器 I","family":"低槽装备","tag":"信号放大器","asset":"media/modules/119.webp","origin":"经销商现货","cost":3350,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1120,"label":"紧凑型星标信号放大器","family":"低槽装备","tag":"信号放大器","asset":"media/modules/120.webp","origin":"经销商现货","cost":4900,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1121,"label":"远距型星标信号放大器","family":"低槽装备","tag":"信号放大器","asset":"media/modules/121.webp","origin":"经销商现货","cost":6100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1122,"label":"星标信号放大器 II","family":"低槽装备","tag":"信号放大器","asset":"media/modules/122.webp","origin":"经销商现货","cost":11700,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"购买和装配分开判断。装配前请核对对应技能与槽位。"},{"id":1123,"label":"回声 · 星标信号放大器","family":"低槽装备","tag":"信号放大器","asset":"media/modules/123.webp","origin":"势力兑换","cost":18100,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"回声学会，兑换还需 145 LP。玩家转售时以实际订单为准。"},{"id":1124,"label":"曙光 · 星标信号放大器","family":"低槽装备","tag":"信号放大器","asset":"media/modules/124.webp","origin":"势力兑换","cost":19500,"criteria":"本港装备机库中未占用的实物可交易。已装配的实物要先卸回机库。配发和旧授权无法变成可售件。","path":"B → 舰船装备","more":"曙光守备队，兑换还需 175 LP。玩家转售时以实际订单为准。"},{"id":2010,"label":"航行学 · 技能书","family":"技能书","tag":"舰船","asset":"book","origin":"学宫基准价","cost":500,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2011,"label":"深舱设计 · 技能书","family":"技能书","tag":"舰船","asset":"book","origin":"学宫基准价","cost":540,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2012,"label":"力场工程 · 技能书","family":"技能书","tag":"防御","asset":"book","origin":"学宫基准价","cost":680,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2013,"label":"损管 · 技能书","family":"技能书","tag":"防御","asset":"book","origin":"学宫基准价","cost":630,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2014,"label":"聚能理论 · 技能书","family":"技能书","tag":"战术","asset":"book","origin":"学宫基准价","cost":880,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2015,"label":"长距感知 · 技能书","family":"技能书","tag":"战术","asset":"book","origin":"学宫基准价","cost":780,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2016,"label":"晶簇分选 · 技能书","family":"技能书","tag":"工业","asset":"book","origin":"学宫基准价","cost":750,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2017,"label":"装配工艺 · 技能书","family":"技能书","tag":"工业","asset":"book","origin":"学宫基准价","cost":640,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2018,"label":"谱线解码 · 技能书","family":"技能书","tag":"勘探","asset":"book","origin":"学宫基准价","cost":580,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2019,"label":"设备集成 · 技能书","family":"技能书","tag":"舰船","asset":"book","origin":"学宫基准价","cost":950,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2020,"label":"护航链接 · 技能书","family":"技能书","tag":"战术","asset":"book","origin":"学宫基准价","cost":860,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2021,"label":"星港经纪 · 技能书","family":"技能书","tag":"贸易","asset":"book","origin":"学宫基准价","cost":720,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2022,"label":"姿态控制 · 技能书","family":"技能书","tag":"舰船","asset":"book","origin":"学宫基准价","cost":620,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2023,"label":"喷注调校 · 技能书","family":"技能书","tag":"舰船","asset":"book","origin":"学宫基准价","cost":860,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2024,"label":"CPU 管理学 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":640,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2025,"label":"能量栅格管理学 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":720,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"属于起始技能，无需为学习再次购买。"},{"id":2026,"label":"护盾提升研究 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":850,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2027,"label":"改装件研究 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":720,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2028,"label":"武器升级研究 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":860,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2029,"label":"高级武器升级研究 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":1050,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2030,"label":"热力学 · 技能书","family":"技能书","tag":"工程","asset":"book","origin":"学宫基准价","cost":850,"criteria":"本港书库和包装仓库中的未注入实物可出售。已注入的技能和等级留在角色身上。","path":"B → 舰船市场 → 技能书","more":"买入后存入书库，按 K 注入并排入训练。学宫站点可能有价格优惠。"},{"id":2101,"label":"扩容桁架 · 蓝图原件","family":"蓝图原件","tag":"扩充货柜舱","asset":"media/modules/1.webp","origin":"制图所现货","cost":4500,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2102,"label":"低温分选器 · 蓝图原件","family":"蓝图原件","tag":"采矿激光提升器","asset":"media/modules/2.webp","origin":"制图所现货","cost":7700,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2103,"label":"磁轨推进环 · 蓝图原件","family":"蓝图原件","tag":"辅助推进组件","asset":"media/drive/3-whole.webp","origin":"制图所现货","cost":6750,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2104,"label":"屏障投影阵 · 蓝图原件","family":"蓝图原件","tag":"护盾扩展装置","asset":"media/modules/4.webp","origin":"制图所现货","cost":8450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2105,"label":"分段装甲 · 蓝图原件","family":"蓝图原件","tag":"装甲附甲板","asset":"media/drive/5-whole.webp","origin":"制图所现货","cost":7300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2106,"label":"聚焦透镜 · 蓝图原件","family":"蓝图原件","tag":"损伤增强组件","asset":"media/modules/6.webp","origin":"制图所现货","cost":10850,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2107,"label":"观测长基线 · 蓝图原件","family":"蓝图原件","tag":"跟踪计算机","asset":"media/modules/7.webp","origin":"制图所现货","cost":8750,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2108,"label":"谐振探针 · 蓝图原件","family":"蓝图原件","tag":"探针发射器","asset":"media/modules/8.webp","origin":"制图所现货","cost":9650,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2109,"label":"超导线圈 · 蓝图原件","family":"蓝图原件","tag":"电容回充器","asset":"media/modules/9.webp","origin":"制图所现货","cost":10200,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2110,"label":"折返增压泵 · 蓝图原件","family":"蓝图原件","tag":"维修增效组件","asset":"media/modules/10.webp","origin":"制图所现货","cost":11100,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2111,"label":"日冕谐振器 · 蓝图原件","family":"蓝图原件","tag":"输出强化器","asset":"media/modules/11.webp","origin":"制图所现货","cost":13900,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2112,"label":"白昼屏障 · 蓝图原件","family":"蓝图原件","tag":"主动护盾力场","asset":"media/modules/12.webp","origin":"制图所现货","cost":15600,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2113,"label":"回声链路 · 蓝图原件","family":"蓝图原件","tag":"远程护盾回充器","asset":"media/modules/13.webp","origin":"制图所现货","cost":12300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2117,"label":"惯性调节鳍 · 蓝图原件","family":"蓝图原件","tag":"惯性稳定器","asset":"media/drive/17-whole.webp","origin":"制图所现货","cost":4800,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2118,"label":"轻质动力骨架 · 蓝图原件","family":"蓝图原件","tag":"纳米纤维内部构架","asset":"media/drive/18-whole.webp","origin":"制图所现货","cost":6500,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2119,"label":"脉冲增压器 · 蓝图原件","family":"蓝图原件","tag":"微型跃迁推进器","asset":"media/drive/19-whole.webp","origin":"制图所现货","cost":12450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2120,"label":"巡航整流翼 · 蓝图原件","family":"蓝图原件","tag":"超载喷注系统","asset":"media/drive/20-whole.webp","origin":"制图所现货","cost":5700,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2122,"label":"长虹棱镜 · 蓝图原件","family":"蓝图原件","tag":"炮台","asset":"media/resonance/1.webp","origin":"制图所现货","cost":8200,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2123,"label":"溯潮星核 · 蓝图原件","family":"蓝图原件","tag":"发射器","asset":"media/resonance/2.webp","origin":"制图所现货","cost":10300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2124,"label":"碎霞晶簇 · 蓝图原件","family":"蓝图原件","tag":"炮台","asset":"media/resonance/3.webp","origin":"制图所现货","cost":6750,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2125,"label":"镜雀机群 · 蓝图原件","family":"蓝图原件","tag":"轻型无人机","asset":"media/resonance/4.webp","origin":"制图所现货","cost":12300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2126,"label":"寂光涟漪 · 蓝图原件","family":"蓝图原件","tag":"能量干扰","asset":"media/resonance/5.webp","origin":"制图所现货","cost":9400,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2128,"label":"深脉采矿激光器 · 蓝图原件","family":"蓝图原件","tag":"采矿激光器","asset":"media/modules/28.webp","origin":"制图所现货","cost":5550,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2129,"label":"回流打捞器 · 蓝图原件","family":"蓝图原件","tag":"打捞器","asset":"media/modules/29.webp","origin":"制图所现货","cost":3600,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2130,"label":"阵列式勘探仪 · 蓝图原件","family":"蓝图原件","tag":"测量扫描器","asset":"media/modules/30.webp","origin":"制图所现货","cost":5450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2131,"label":"冰川露天采矿器 · 蓝图原件","family":"蓝图原件","tag":"露天采矿器","asset":"media/modules/31.webp","origin":"制图所现货","cost":12150,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2134,"label":"涌泉护盾回充增量器 · 蓝图原件","family":"蓝图原件","tag":"护盾回充增量器","asset":"media/modules/34.webp","origin":"制图所现货","cost":5250,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2135,"label":"舱段损伤控制 · 蓝图原件","family":"蓝图原件","tag":"损伤控制","asset":"media/modules/35.webp","origin":"制图所现货","cost":5500,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2136,"label":"并行协处理器 · 蓝图原件","family":"蓝图原件","tag":"协处理器","asset":"media/modules/36.webp","origin":"制图所现货","cost":3150,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2137,"label":"反应堆控制单元 · 蓝图原件","family":"蓝图原件","tag":"反应堆控制单元","asset":"media/modules/37.webp","origin":"制图所现货","cost":3300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2138,"label":"微型辅助能源核心 · 蓝图原件","family":"蓝图原件","tag":"辅助能源核心","asset":"media/modules/38.webp","origin":"制图所现货","cost":4350,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2139,"label":"长距信号放大器 · 蓝图原件","family":"蓝图原件","tag":"信号放大器","asset":"media/modules/39.webp","origin":"制图所现货","cost":3550,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2140,"label":"多谱式护盾增效器 · 蓝图原件","family":"蓝图原件","tag":"护盾抗性","asset":"media/modules/40.webp","origin":"制图所现货","cost":6100,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2141,"label":"多谱式装甲附甲 · 蓝图原件","family":"蓝图原件","tag":"装甲抗性","asset":"media/modules/41.webp","origin":"制图所现货","cost":6100,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2142,"label":"折叠式护盾扩展装置 · 蓝图原件","family":"蓝图原件","tag":"护盾扩展装置","asset":"media/modules/42.webp","origin":"制图所现货","cost":10050,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2143,"label":"紧凑型微冷散热槽 · 蓝图原件","family":"蓝图原件","tag":"散热槽","asset":"media/modules/43.webp","origin":"制图所现货","cost":4300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2144,"label":"舰队护盾传输阵列 · 蓝图原件","family":"蓝图原件","tag":"远程护盾回充器","asset":"media/modules/44.webp","origin":"制图所现货","cost":14000,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2145,"label":"舰载数据处理器 · 蓝图原件","family":"蓝图原件","tag":"感应增强","asset":"media/modules/45.webp","origin":"制图所现货","cost":4800,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2146,"label":"聚合电容通量线圈 · 蓝图原件","family":"蓝图原件","tag":"电容通量线圈","asset":"media/modules/46.webp","origin":"制图所现货","cost":4650,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2147,"label":"小型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/47.webp","origin":"制图所现货","cost":3850,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2148,"label":"小型处理器超频组件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/48.webp","origin":"制图所现货","cost":3250,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2149,"label":"小型核心防御力场扩张装置 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/49.webp","origin":"制图所现货","cost":4100,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2150,"label":"小型三角装甲聚合器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/50.webp","origin":"制图所现货","cost":4200,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2151,"label":"小型货柜舱优化改装件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/51.webp","origin":"制图所现货","cost":3000,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2152,"label":"小型辅助推进器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/52.webp","origin":"制图所现货","cost":3850,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2153,"label":"小型低摩擦喷嘴接头 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/53.webp","origin":"制图所现货","cost":4400,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2154,"label":"小型电容器控制电路 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/54.webp","origin":"制图所现货","cost":3450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2155,"label":"小型强化型聚焦阵列 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/55.webp","origin":"制图所现货","cost":6300,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2156,"label":"小型增强型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/56.webp","origin":"制图所现货","cost":8450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2157,"label":"中型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/47.webp","origin":"制图所现货","cost":7700,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2158,"label":"中型处理器超频组件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/48.webp","origin":"制图所现货","cost":6500,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2159,"label":"中型核心防御力场扩张装置 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/49.webp","origin":"制图所现货","cost":8200,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2160,"label":"中型三角装甲聚合器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/50.webp","origin":"制图所现货","cost":8350,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2161,"label":"中型货柜舱优化改装件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/51.webp","origin":"制图所现货","cost":5950,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2162,"label":"中型辅助推进器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/52.webp","origin":"制图所现货","cost":7650,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2163,"label":"中型低摩擦喷嘴接头 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/53.webp","origin":"制图所现货","cost":8800,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2164,"label":"中型电容器控制电路 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/54.webp","origin":"制图所现货","cost":6900,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2165,"label":"中型强化型聚焦阵列 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/55.webp","origin":"制图所现货","cost":12600,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2166,"label":"中型增强型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/56.webp","origin":"制图所现货","cost":16900,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2167,"label":"大型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/47.webp","origin":"制图所现货","cost":15350,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2168,"label":"大型处理器超频组件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/48.webp","origin":"制图所现货","cost":12950,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2169,"label":"大型核心防御力场扩张装置 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/49.webp","origin":"制图所现货","cost":16400,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2170,"label":"大型三角装甲聚合器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/50.webp","origin":"制图所现货","cost":16650,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2171,"label":"大型货柜舱优化改装件 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/51.webp","origin":"制图所现货","cost":11900,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2172,"label":"大型辅助推进器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/52.webp","origin":"制图所现货","cost":15250,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2173,"label":"大型低摩擦喷嘴接头 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/53.webp","origin":"制图所现货","cost":17550,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2174,"label":"大型电容器控制电路 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/54.webp","origin":"制图所现货","cost":13750,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2175,"label":"大型强化型聚焦阵列 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/55.webp","origin":"制图所现货","cost":25150,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2176,"label":"大型增强型辅助电流路由器 · 蓝图原件","family":"蓝图原件","tag":"改装件","asset":"media/modules/56.webp","origin":"制图所现货","cost":33750,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2177,"label":"导流加力燃烧器 I · 蓝图原件","family":"蓝图原件","tag":"加力燃烧器","asset":"media/modules/77.webp","origin":"制图所现货","cost":3500,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2183,"label":"蜂巢附甲板 I · 蓝图原件","family":"蓝图原件","tag":"装甲附甲板","asset":"media/modules/83.webp","origin":"制图所现货","cost":6100,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2189,"label":"弧光护盾扩展装置 I · 蓝图原件","family":"蓝图原件","tag":"护盾扩展装置","asset":"media/modules/89.webp","origin":"制图所现货","cost":8200,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2195,"label":"波谱测绘阵列 I · 蓝图原件","family":"蓝图原件","tag":"测量扫描器","asset":"media/modules/95.webp","origin":"制图所现货","cost":4950,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2201,"label":"辉脉采集器 I · 蓝图原件","family":"蓝图原件","tag":"采矿激光器","asset":"media/modules/101.webp","origin":"制图所现货","cost":5350,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2207,"label":"矢量惯性稳定器 I · 蓝图原件","family":"蓝图原件","tag":"惯性稳定器","asset":"media/modules/107.webp","origin":"制图所现货","cost":4450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2213,"label":"磁流反应堆控制单元 I · 蓝图原件","family":"蓝图原件","tag":"反应堆控制单元","asset":"media/modules/113.webp","origin":"制图所现货","cost":3850,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2219,"label":"星标信号放大器 I · 蓝图原件","family":"蓝图原件","tag":"信号放大器","asset":"media/modules/119.webp","origin":"制图所现货","cost":4450,"criteria":"仅限可核验的原封原件。已使用的原件和副本通过蓝图合同转让。","path":"B → 舰船市场 → 蓝图原件","more":"登记至档案不会破坏原封状态。首次开工、研究或复制后将保留独立使用记录。"},{"id":2042,"label":"溯潮星核 · 补给包","family":"补给包","tag":"每包 8 单位","asset":"media/resonance/2.webp","origin":"补给处现货","cost":420,"criteria":"整包挂单。备舱的未装填余量够一整包时可以封装。","path":"B → 舰船市场 → 补给包","more":"每包占用 2 m³。装入设备的部分不会同时记作可售库存。"},{"id":2043,"label":"碎霞晶簇 · 补给包","family":"补给包","tag":"每包 12 单位","asset":"media/resonance/3.webp","origin":"补给处现货","cost":270,"criteria":"整包挂单。备舱的未装填余量够一整包时可以封装。","path":"B → 舰船市场 → 补给包","more":"每包占用 2 m³。装入设备的部分不会同时记作可售库存。"},{"id":2044,"label":"镜雀机群 · 补给包","family":"补给包","tag":"每包 3 单位","asset":"media/resonance/4.webp","origin":"补给处现货","cost":1350,"criteria":"整包挂单。备舱的未装填余量够一整包时可以封装。","path":"B → 舰船市场 → 补给包","more":"每包占用 2 m³。装入设备的部分不会同时记作可售库存。"},{"id":0,"label":"星砂矿","family":"原料及组件","tag":"原矿","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":1,"label":"钛辉石","family":"原料及组件","tag":"原矿","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":2,"label":"蓝冰","family":"原料及组件","tag":"原矿","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":3,"label":"夜铱","family":"原料及组件","tag":"原矿","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":4,"label":"残骸零件","family":"原料及组件","tag":"打捞","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":5,"label":"星图密钥","family":"原料及组件","tag":"遗物","asset":"good","origin":"星港仅收购","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。这类货物需自行取得或向玩家购买。"},{"id":6,"label":"折光玻璃","family":"原料及组件","tag":"精炼","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":7,"label":"钛合金","family":"原料及组件","tag":"精炼","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":8,"label":"超流冷剂","family":"原料及组件","tag":"精炼","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":9,"label":"光子回路","family":"原料及组件","tag":"中间件","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":10,"label":"相位骨架","family":"原料及组件","tag":"中间件","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":11,"label":"深空矩阵","family":"原料及组件","tag":"中间件","asset":"good","origin":"星港仅收购","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。这类货物需自行取得或向玩家购买。"},{"id":12,"label":"藻类口粮","family":"贸易货物","tag":"民生","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":13,"label":"复苏凝胶","family":"贸易货物","tag":"民生","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":14,"label":"晶格电池","family":"贸易货物","tag":"消耗品","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":15,"label":"纳米封胶","family":"贸易货物","tag":"消耗品","asset":"good","origin":"随空间站变化","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。查看本地行情时可比较星港和玩家报价。"},{"id":17,"label":"轨道锚","family":"原料及组件","tag":"中间件","asset":"good","origin":"星港仅收购","cost":0,"criteria":"可以选择随舰货舱或本港仓库作为来源。托管中的数量不能再次挂单。","path":"B → 玩家订单 → 卖出","more":"本星域异地买入后须到卖方所在站提货。这类货物需自行取得或向玩家购买。"}],"categories":[["舰船","https://everef.net/market-groups/4","护卫舰、巡洋舰、工业舰、采矿驳船、穿梭机、旗舰和特别版船","7 种包装舰船。配发巡光者除外。整装船按合同交割"],["舰船装备","https://everef.net/market-groups/9","推进、工程、护盾、装甲、采集、扫描、感应设备等","高槽 23 种、中槽 21 种、低槽 45 种。实物按型号交易"],["舰船与模块改装","https://everef.net/market-groups/955","改装件、子系统、突变质体","30 种未安装的改装件。没有随机突变交易系统"],["无人机","https://everef.net/market-groups/157","采矿、后勤、打捞等无人机及舰载机","1 种实物无人机设备，补给另计"],["弹药及装填物","https://everef.net/market-groups/11","电容注入器装料、采矿晶体、探针、脚本、纳米修复剂等","3 种完整补给包。已装载部分与零散余量不能直接挂整包"],["蓝图及反应","https://everef.net/market-groups/2","舰船、装备、无人机、建筑等蓝图及反应配方","77 种可核实的原封装备蓝图原件。其他有编号图纸由蓝图合同处理"],["制造与研究","https://everef.net/market-groups/475","生产组件、材料、研究设备","原矿、精炼物、组件等共 13 种。部分只由玩家或探索供应"],["技能","https://everef.net/market-groups/150","航行、生产、工业、贸易等技能书","21 种未注入的实体书，角色自身的等级和队列不可转让"],["贸易货物","https://everef.net/market-groups/19","工业品、消费品、钥匙、数据、象征物等","4 种民生与消耗品。与 13 种原料及组件合计 17 种散货"],["植入体与增效剂","https://everef.net/market-groups/24","植入体、增效剂、脑加速器","未单独开放这类市场"],["飞行员服务","https://everef.net/market-groups/1922","PLEX、技能交易道具、专家系统等","未开放角色服务或技能点交易"],["服饰","https://everef.net/market-groups/1396","服装、配饰、肖像背景","未开放服饰交易"],["舰船涂装","https://everef.net/market-groups/1954","各船型及多船型的涂装许可","现有涂装随角色保存，不能随船出售"],["个性化材料","https://everef.net/market-groups/3628","设计元素与序列化粘合剂","未开放设计材料交易"],["行星基础设施","https://everef.net/market-groups/1320","指挥中心及轨道基础设施","可交易轨道锚物品，已部署设施不进入普通市场"],["建筑","https://everef.net/market-groups/477","堡垒、工业复合体、精炼厂、可部署建筑","未开放整座建筑交易"],["建筑装备","https://everef.net/market-groups/2202","服务模块、量子核心、工程设备","未开放建筑装备订单"],["建筑改装","https://everef.net/market-groups/2203","工程、资源处理等建筑改装件","未开放建筑改装件订单"],["特别版资产","https://everef.net/market-groups/1659","特别版收藏品、卡片、节庆物品","未单列。绑定的潮汐结晶不可交易"]],"counts":{"舰船":7,"低槽装备":45,"中槽装备":21,"高槽装备":23,"无人机":1,"改装件":30,"技能书":21,"蓝图原件":77,"补给包":3,"原料及组件":13,"贸易货物":4},"refs":[["https://wiki.eveuniversity.org/Assembling_and_repackaging","EVE University 的包装说明"],["https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders","CCP 的买卖单规则"],["https://wiki.eveuniversity.org/New_Player_Index","UniWiki 新人指南"],["https://wiki.eveuniversity.org/Economics","经济说明"],["https://wiki.eveuniversity.org/Trading","UniWiki 交易条目"],["https://support.eveonline.com/hc/en-us/articles/14142146096412-Direct-Trade","CCP 的直接交易说明"],["https://support.eveonline.com/hc/en-us/articles/206758389-Item-Exchange-Contract","CCP 的物品交换合同说明"],["https://wiki.eveuniversity.org/Contracts","UniWiki 合同条目"],["https://wiki.eveuniversity.org/Killmarks","击杀标记"],["https://wiki.eveuniversity.org/Corvettes","UniWiki 的新手船说明"],["https://everef.net/types/601","Ibis 的数据页"],["https://wiki.eveuniversity.org/Blueprints","UniWiki 蓝图说明"],["https://wiki.eveuniversity.org/Skills_and_learning","技能与学习"],["https://wiki.eveuniversity.org/Skill_Injector","技能交易"],["https://wiki.eveuniversity.org/Implants","植入体"],["https://wiki.eveuniversity.org/Containers","容器操作限制"],["https://wiki.eveuniversity.org/Crystal_damage","晶体损耗"],["https://wiki.eveuniversity.org/Buyback","校园回购说明"],["https://wiki.eveuniversity.org/Abyssal_modules","突变装备"],["https://support.eveonline.com/hc/en-us/articles/14280655446300-Using-SKINR-to-Create-Ship-SKINs","玩家设计的 SKINR 涂装许可"],["https://www.eveonline.com/news/view/global-plex-market-now-live","CCP 的全球 PLEX 市场公告"]],"flow":{"directory":{"credits":500000,"proceeds":0,"stock":0,"held":0,"owned":false,"stored":0,"book":0},"catalog":{"credits":500000,"proceeds":0,"stock":0,"held":0,"owned":false,"stored":0,"book":0},"sell":{"credits":452400,"proceeds":0,"stock":2,"held":0,"requested":"ask","owned":false,"stored":0,"book":0},"listed":{"credits":452400,"proceeds":0,"stock":0,"held":2,"owned":false,"stored":0,"book":2},"orders":{"credits":500000,"proceeds":0,"stock":0,"held":0,"owned":false,"stored":0,"book":2},"delivered":{"credits":482700,"proceeds":0,"stock":1,"held":0,"owned":false,"stored":0,"book":1},"use":{"credits":482700,"proceeds":0,"stock":0,"held":0,"owned":true,"stored":0,"book":1},"contract":{"credits":482700,"proceeds":0,"stock":0,"held":0,"requested":"offer","owned":true,"stored":0,"book":1},"contracts":{"credits":452400,"proceeds":17300,"stock":0,"held":1,"owned":false,"stored":0,"book":1},"berth":{"credits":424500,"proceeds":17300,"stock":0,"held":1,"owned":false,"stored":1,"book":1},"rest":{"credits":424500,"proceeds":17300,"stock":0,"held":1,"owned":true,"stored":0,"book":1},"withdraw":{"credits":424500,"proceeds":17300,"stock":1,"held":0,"owned":true,"stored":0,"book":0},"settled":{"credits":441800,"proceeds":0,"stock":1,"held":0,"owned":true,"stored":0,"book":0},"payable":{"credits":482700,"proceeds":27900,"stock":0,"held":0,"owned":false,"stored":0,"book":0},"received":{"credits":510600,"proceeds":0,"stock":0,"held":0,"owned":false,"stored":0,"book":0}}}</script>
+<script>
+const el=id=>document.getElementById(id)
+const {records,counts,release,refs,categories,flow}=JSON.parse(el('market-copy').textContent)
+const txt=t=>String(t).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+const outer=(href,title)=>`<a href="${txt(href)}" rel="noopener" target="_blank">${txt(title)} ↗</a>`
+const n=k=>k.toLocaleString('en-US')
+const option=(e,key,name)=>el(e).add(new Option(name,key))
+el('release').textContent=release
+el('compareBody').innerHTML=categories.map(([title,href,example,ours])=>`<tr><td>${outer(href,title)}</td><td>${txt(example)}</td><td>${txt(ours)}</td></tr>`).join('')
+el('sources').innerHTML=refs.map(([href,title])=>outer(href,title)).join('')
+option('family','','全部分类')
+for(const [key,count] of Object.entries(counts))option('family',key,key+'　'+count)
+option('origin','','所有来源')
+for(const category of new Set(records.map(o=>o.origin)))option('origin',category,category)
+function picture(o){
+ let image
+ if(o.asset==='book') image='<svg class="book" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 25V8q0-4 4-4h17v24H9q-4 0-4-3t4-3h17M10 4v18m4-13h8m-8 4h6M7 25h16"/></svg>'
+ else if(o.asset==='good')image=`<span style="background:url(../web/media/freight.webp) ${o.id%6*20}% ${Math.floor(o.id/6)*50}% / 600% 300%"></span>`
+ else image=`<img alt="" class="${o.family==='舰船'?'ship':''}" src="../web/${txt(o.asset)}">`
+ return `<span class="artwork">${image}</span>`
+}
+let page=0,selected=2001
+const limit=8
+function pick(record){
+ const target=el('detail')
+ if(!record){
+ target.innerHTML='<div class="empty"><h3>没有找到标准商品</h3><p class="fine">已安装的改装件、使用过的原件和绑定物品不会作为单独商品显示。</p><a href="#check">检查当前状态 ↓</a></div>'
+ return
+ }
+ const o=record
+ const cost=o.cost?n(o.cost)+' CR':o.origin
+ target.innerHTML=`<div class="big"><span class="sub">${txt(o.family)}</span>
+ <span class="ident">№ ${String(o.id).padStart(4,'0')}</span>${picture(o)}</div>
+ <div class="info"><h3>${txt(o.label)}</h3><small>${txt(o.tag)}</small>
+ <div class="tally"><span>${o.cost?txt(o.origin):'获得方式'}</span><b>${txt(cost)}</b></div>
+ <p>${txt(o.criteria)}</p><p>${txt(o.more)}</p><div class="path">${txt(o.path)}</div>
+ <a href="#catalog" class="back">↑ 返回商品目录</a></div>`
+}
+function render(){
+ const q=el('search').value.toLowerCase().trim().split(/\s+/)
+ const cat=el('family').value, origin=el('origin').value
+ const rows=records.filter(o=>{const label=[o.id,o.label,o.tag,o.family,o.origin,o.more,o.family==='蓝图原件'?'BPO 原封':'',o.family==='舰船'?'飞船 船体':''].join(' ').toLowerCase()
+ return (!cat||o.family===cat)&&(!origin||origin===o.origin)&&q.every(term=>label.includes(term))})
+ const end=Math.ceil(rows.length/limit)
+ page=Math.max(0,Math.min(end-1,page))
+ const show=rows.slice(limit*page,limit*(page+1))
+ const current=show.find(o=>o.id===selected)||show[0]
+ selected=current?.id
+ el('results').innerHTML=show.map(o=>`<button class="item" data-sku="${o.id}" aria-pressed="${o.id===selected}" title="${txt(o.label)}">${picture(o)}<span><b>${txt(o.label)}</b><small>${txt(o.tag)}</small></span><span>${txt(o.family)}</span><span class="rate">${o.cost?n(o.cost)+(o.origin==='势力兑换'?' + LP':''):o.origin==='星港仅收购'?'仅收购':o.origin==='制造或玩家转售'?'制造或转售':'随站变化'}</span></button>`).join('')||'<div class="empty"><b>没有符合条件的商品</b><button data-clear>清空搜索和筛选</button></div>'
+ el('status').textContent=rows.length+' 种'+(rows.length?'　·　第 '+(page+1)+' / '+end+' 页':'')
+ el('prev').disabled=page===0
+ el('next').disabled=page+1>=end
+ pick(current)
+}
+function fresh(){page=0;selected=undefined;render()}
+el('results').onclick=e=>{
+ if(e.target.closest('[data-clear]')){
+ for(const id of ['origin','family','search'])el(id).value=''
+ fresh();el('search').focus();return
+ }
+ const b=e.target.closest('[data-sku]')
+ if(!b)return
+ selected=Number(b.dataset.sku)
+ el('results').querySelectorAll('button').forEach(node=>node.setAttribute('aria-pressed',String(node===b)))
+ pick(records.find(r=>r.id===selected))
+ if(matchMedia('(max-width:820px)').matches)el('detail').scrollIntoView({block:'start'})
+}
+el('next').onclick=()=>{page++;render()}
+el('prev').onclick=()=>{page--;render()}
+el('family').onchange=el('origin').onchange=el('search').oninput=fresh
+render()
+
+const rules={
+'舰船':[
+ ['已组装，想保留装配','物品交换合同','在合同中列出准备交付的具体舰船。若想保留改装件和舰体击杀标记，就不要重新包装。合同不能要求接单人提供指定装配。','先换乘并维修，在舰船市场点「整装寄售」。买家逐项查看装配和改装件后签收，启用时再检查技能。','Item-Exchange-Contract','Killmarks'],
+ ['已包装的标准船体','普通市场','型号有对应的市场条目，船体已在站内完成包装时，可按型号、价格和数量挂牌。','除配发巡光者外，共 7 种包装船可挂卖单，包括只能由制造或转售取得的焚星。','Buy-and-Sell-Orders'],
+ ['正在驾驶，想卖裸船','先换船再包装','在站内先换下这艘船。需要时先修理，重新包装将卸下可拆卸装备、销毁改装件并终止船体保险。','在船库换乘。本港有可用泊位记录且舰船状态允许时，选择「重新包装」，阅读退回和销毁清单再确认。','Assembling_and_repackaging'],
+ ['受损，想卖裸船','先维修再包装','损伤会阻止重新包装。先到站内修理，并检查船上装配。修好后再决定是保留整船还是包装出售。','换乘后检查损伤，完成维修再处理。重新包装后会按标准型号出售，货运保险不会交给买家。','Assembling_and_repackaging'],
+ ['起始发放的船','按型号核对','免费取得不代表没有市场条目。例如标准新手船 Ibis 有舰船市场分类，不应依靠来源一概判断。','本作的配发巡光者不能出售。可以另行制造或购买雨燕等型号再挂牌。','Corvettes','types/601'],
+ ['同一艘船已有卖单','先处理现有委托','订单占用的数量无法再次交付。需要先处理现有委托，取回未成交部分。','打开「我的委托」查看剩余数量。撤单后未成交的包装船退回原站，已有成交不撤销。','Trading']
+],
+'装备与补给':[
+ ['已包装的标准装备','普通市场','有市场条目的标准装备可以按型号出售。先核对具体版本，再比较同站及外站的报价。','B → 舰船装备。本港装备机库中未占用的实体件能挂卖单，配发件和旧授权不可转卖。','Buy-and-Sell-Orders'],
+ ['装在船上，想单独卖','先拆下再包装','把可拆卸模块卸回站内机库。损坏的先修理，需要重新包装的模块完成包装后再上架。','先将可拆卸的实体装备卸回本港机库。要连同船体一起卖，可保留装配并用整装合同。','Assembling_and_repackaging','Buy-and-Sell-Orders'],
+ ['已安装的改装件','随整装船转让','安装后的常规改装件不能拆回包装商品。重新包装船体会销毁已安装的改装件。','想保留改装件就用整装合同。未安装的 30 种实体改装件可以单独挂卖单。','Assembling_and_repackaging'],
+ ['突变后的装备','按件签合同','突变质体有市场条目。突变成品的属性各异，不能重新包装或在普通市场出售，合同可显示实际属性。','没有随机突变成品。势力兑换来的标准实物可按型号转售，兑换与转售分开计价。','Abyssal_modules'],
+ ['标准装填物与消耗品','普通市场','先确认该类型有市场条目，并持有可交付的标准商品。已经消耗的数量无法出售。','本作有 3 种标准补给包。备舱余量满整包时可以封装，已装入设备的部分不计入可售量。','Buy-and-Sell-Orders']
+],
+'蓝图':[
+ ['全新原件 BPO','普通市场','尚未用于生产、研究或复制的原件，若有对应市场条目，可按标准蓝图出售。','本作有 77 种可售原件。档案中的原封图纸可以「原封入库」。单纯登记不影响原封状态。','Buy-and-Sell-Orders','Blueprints'],
+ ['用过，效率仍为零','按件签合同','判断依据包括使用记录。材料和时间效率均为零，也不能证明一份原件未使用。','只要启动过作业就不再保留原封状态。旧版本没有原封记录的原件也保留使用和合同转让能力。','Buy-and-Sell-Orders'],
+ ['已研究的原件','按件签合同','在卖方提供的物品中列出研究过的原件，买家可以检查实际属性。创建求购合同不能要求对方提供研究过的图纸。','按 Shift+U → 持有，核对编号和效率，结束在途作业后通过蓝图合同转让。','Item-Exchange-Contract','Blueprints'],
+ ['蓝图副本 BPC','按件签合同','副本的可用次数有限，不能作为原件上普通市场。签收前核对剩余次数、材料效率和时间效率。','有剩余次数的副本按具体编号签订蓝图合同。复制或生产占用期间不能再交付同一张图纸。','Buy-and-Sell-Orders','Blueprints']
+],
+'技能与植入体':[
+ ['多余的实体技能书','普通市场','许多技能书由 NPC 出售，另一些来自忠诚点商店或探索。只要是有市场条目的未注入实物，就可以转卖。','有 21 种实体书可交易。已学会该技能也能出售手里多余的书。买家可先存入书库，再按 K 注入。','Skills_and_learning'],
+ ['已注入的技能','已消耗','注入后得到可训练的技能。原来那本书已经消耗，不能从角色身上取下转售。技能提取器和注入器是另一种商品。','已注入的技能和已有等级跟随角色保存。可训练技能点不在本作商品目录中。','Skills_and_learning','Skill_Injector'],
+ ['已装入的植入体','无法取回转售','植入前先核对市场条目。装入的植入体在移除时会被销毁，不能拔出后再挂牌。','本作没有开放植入体或增效剂市场。','Implants']
+],
+'货物与库存':[
+ ['标准货物在本港机库','普通市场','有市场条目并能按标准品交付的实物可挂卖单。买家异地购买后需前往成交站提货，或另行安排运输。','17 种可交易散货可从本港仓库或货舱挂单。已部署的轨道设施和绑定的潮汐结晶不计入可售量。','Trading','Buy-and-Sell-Orders'],
+ ['物品在容器内','先移出容器','单独出售容器内一件物品时，先将它移到物品机库，再检查包装状态。','玩家订单中可切换本港仓库与随舰货舱，无须额外打开容器。已被托管的数量不能重用。','Containers'],
+ ['已损耗的晶体','不能按新品挂牌','已受损的晶体不能重新包装成标准新品。另请区分某个组织的回购条件与普通玩家交易规则。','本作没有独立的晶体磨损交易。查看备舱余量，按完整补给包计数。','Crystal_damage','Buyback']
+],
+'专用市场与许可':[
+ ['PLEX','全球订单簿','自 2025 年 7 月 7 日起，PLEX 采用全球订单簿，深渊空间除外。这个例外不适用于普通船体。','本作没有 PLEX 市场。常规订单仍按交割站登记，异地直接买入限于同星域。','global-plex-market'],
+ ['SKINR 自制涂装许可','Paragon Hub','未激活的玩家自制涂装许可可以通过 Paragon Hub 出售。普通涂装和设计材料在各自的市场分类中查询。','本作涂装随角色保存，重新包装或整装出售不会把涂装许可交给买家。','Using-SKINR']
+]
+}
+function explain(){
+ const entry=rules[el('category').value][el('condition').selectedIndex]
+ const [,route,eve,our,...sources]=entry
+ const links=sources.map(key=>{
+ const match=refs.find(([url])=>url.includes(key))
+ if(!match)throw new Error('Missing source '+key)
+ return outer(...match)
+ })
+ el('result').innerHTML=`<b class="${route==='普通市场'?'':'individual'}">EVE　·　${txt(route)}</b><p>${txt(eve)}</p><div>${links.join('　')}</div><small>《星潮》中的处理</small><p>${txt(our)}</p>`
+}
+function update(){
+ el('condition').replaceChildren()
+ rules[el('category').value].forEach(([name],i)=>option('condition',i,name))
+ explain()
+}
+for(const key of Object.keys(rules))option('category',key,key)
+el('category').onchange=update
+el('condition').onchange=explain
+update()
+const journey=[
+ ['directory',0,'先查区域行情','按 B 打开区域行情，点「全部商品」。从玩家卖价、收购价和 NPC 现货三列分清报价，选中雨燕。'],
+ ['catalog',0,'找不到卖家时','本例的星域里暂时没有玩家出售。远航制造选择了单价 23,800 CR 的船厂包装船，购入两艘。也可以自己制造。'],
+ ['sell',0,'挂两艘包装船','打开「挂卖单」，数量填 2，每艘填 17,300 CR。核对托管数量和立即成交数量，再确认。'],
+ ['listed',0,'查看卖单余量','两艘已由市场托管，包装库存变为 0。货还没卖出去，钱包里也没有相应的货款。'],
+ ['orders',1,'比较同型号报价','切换到寒港行商。能看到远航制造挂出的两艘，单价低于船厂报价。买家只买一艘。'],
+ ['delivered',1,'只买其中一艘','寒港行商支付 17,300 CR，在交割站得到一艘包装雨燕。卖家尚有一艘挂在订单簿上。'],
+ ['use',1,'从包装仓库组装','点击「组装入机库」，包装库存减一，舰船出现在船库。此时要按标准品卖出，需要重新包装。'],
+ ['contract',1,'想保留装配时','改用「整装寄售」。寒港行商填写 27,900 CR，核对将交割的装配后发布合同。这是卖家自行定的价格。'],
+ ['contracts',0,'逐项检查合同','回到远航制造，打开「整装合同」。核对合同上的具体装配和价格。先前卖船的 17,300 CR 仍在待清算中。'],
+ ['berth',0,'签收后先寄存','支付 27,900 CR 后，整船进入本站寄存处。需要入库时，再检查同型船占用、核心和技能条件。'],
+ ['rest',0,'检查余下的一艘','整装雨燕已经入库。切换到「我的委托」，之前挂出的第二艘包装雨燕仍在托管。'],
+ ['withdraw',0,'撤回未成交部分','只撤回剩下的一艘。它回到本港包装仓库，原有的组装船不变，已成交部分的 17,300 CR 仍可提取。'],
+ ['settled',0,'提取普通订单货款','远航制造把 17,300 CR 从待清算转入钱包。此时有一艘组装船和一艘包装船，钱包为 441,800 CR。'],
+ ['payable',1,'核对合同收入','切换到寒港行商。此前交付的整装雨燕已不在名下，27,900 CR 合同款可以提取。'],
+ ['received',1,'双方都已结清','寒港行商的钱包为 510,600 CR。两名角色之间的买卖相抵，双方合计支出只有最初给船厂的 47,600 CR。']
+]
+for(const [idx,[id,who,title]] of journey.entries()){
+ const titleWithNumber=String(idx+1).padStart(2,'0')+'　'+title
+ option('minute',String(idx),titleWithNumber)
+ const b=document.createElement('button')
+ b.type='button'
+ b.title=titleWithNumber
+ b.setAttribute('aria-label',titleWithNumber)
+ b.onclick=()=>tour(idx)
+ el('meter').appendChild(b)
+}
+function tour(idx){
+ const [id,who,title,summary]=journey[idx]
+ const actor=who?'寒港行商':'远航制造'
+ const d=flow[id]
+ const src='market-142-'+id+'.jpg'
+ el('minute').selectedIndex=idx
+ el('before').disabled=idx===0
+ el('after').disabled=idx===journey.length-1
+ for(const [k,b] of Array.from(el('meter').children).entries()){
+ b.classList.toggle('done',k<idx)
+ if(k===idx)b.setAttribute('aria-current','step')
+ else b.removeAttribute('aria-current')
+ }
+ el('photo').href=src
+ el('frame').src=src
+ el('frame').alt=actor+'　'+title
+ el('receipt').innerHTML=`<span class="sub">${idx+1} / ${journey.length}　·　${actor}</span><h3>${title}</h3><p>${summary}</p>
+ <div class="card">
+ <div>可用钱包<b>${n(d.credits)} CR</b></div>
+ <div>待清算<b class="${d.proceeds?'pending':''}">${n(d.proceeds)} CR</b></div>
+ <div>包装库存　/　卖单托管<b>${d.stock}　/　${d.held} 艘</b></div>
+ <div>组装雨燕　/　整装寄存<b>${Number(d.owned)}　/　${d.stored} 艘</b></div>
+ </div><a href="${src}" target="_blank" rel="noopener">打开本步实拍图 ↗</a>`
+}
+el('before').onclick=()=>tour(el('minute').selectedIndex-1)
+el('after').onclick=()=>tour(el('minute').selectedIndex+1)
+el('minute').onchange=()=>tour(el('minute').selectedIndex)
+el('skipToShip').onclick=()=>tour(4)
+tour(0)
+</script>
+</body>
+</html>

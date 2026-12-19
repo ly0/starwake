@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>星潮 · 岚港与信风门 | 双视角航行记录</title>
+<style>
+:root{color-scheme:dark;--a:#8fe1ea;--f:#e7eef6;--d:#99afc2;--t:#182735;--line:#243645;--accent:#eed7a9;--back:#09131e;--m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+html{min-height:100%;background:#060d15}
+body{margin:0;color:var(--f);min-height:100vh;background:radial-gradient(ellipse at 8% 4%,#17253691 0,transparent 55%),linear-gradient(0deg,#060c1400 0%,#0a131f 96%)}
+a{color:var(--a);text-decoration:none}
+button,input{font:inherit}
+button{display:inline-flex;gap:.55em;justify-content:center;align-items:center;color:inherit;border:0;padding:0;background:none;border-radius:0;cursor:pointer}
+button:disabled{opacity:.43;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #a4e8ff;outline-offset:2px}
+button:hover:not(:disabled),a:hover{color:white}
+[hidden]{display:none!important}
+svg{display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+nav{border-bottom:1px solid var(--line);background:#070f19db}
+.top,.introduction,.card,footer,.readout,.controls,.heading,.ref,.legend,.sight{display:flex;align-items:center}
+.top,main{width:min(calc(100% - 96px),1700px);margin:auto}
+.top{height:64px;gap:24px}
+.brand{display:flex;gap:11px;align-items:center;margin-right:auto;font-weight:590;font-size:17px;white-space:nowrap}
+.brand svg{width:30px;height:34px;stroke:none}
+.brand small{font:11px var(--m);letter-spacing:.22em;color:#cfe3f0;padding-top:3px}
+.top button{color:var(--d);font-size:13px}
+.top a{height:34px;padding:0 15px;border:1px solid #7198ad55;display:flex;align-items:center;gap:10px;color:#c2e9f2;background:linear-gradient(100deg,#153143,#102635);font-size:13px}
+.top svg:not(.emblem){width:16px;height:16px}
+.top a:hover{border-color:#8fe1ea}
+.introduction{justify-content:space-between;gap:20px;padding:27px 0 22px}
+.kicker{font:11px/1.4 var(--m);display:flex;align-items:center;gap:10px;color:var(--a);letter-spacing:.18em;margin:0 0 7px}
+.kicker:before{content:"";display:block;width:22px;height:1px;background:currentColor}
+h1,h2,h3,p{margin:0}
+h1{font-weight:510;font-size:clamp(24px,2.2vw,37px);line-height:1.36;letter-spacing:.055em}
+.introduction p{color:var(--d);font-size:14px;letter-spacing:.03em;margin-top:5px}
+.ref{gap:10px;align-self:flex-end;padding-bottom:4px;flex:none}
+.ref button,.ref a{display:flex;gap:8px;align-items:center;border:1px solid #38516488;font-size:13px;padding:8px 13px;background:#14223366;color:#b6cbd9}
+.ref button:first-child{color:#c8f1f6}
+.ref :is(button,a):hover{background:#233949;border-color:#71939e;color:white}
+.content{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,23vw,356px);gap:18px}
+.player,.log{background:#0b1521;border:1px solid var(--line);min-width:0}
+.player{display:flex;flex-direction:column;position:relative;box-shadow:0 15px 40px #0002}
+.stage{position:relative;aspect-ratio:16/9;width:100%;background:#020508;overflow:hidden;margin:auto;touch-action:manipulation}
+.stage video,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#start{position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(0deg,#01091560 0,transparent 24%);transition:background-color .2s ease}
+#start .hero{display:flex;align-items:center;justify-content:center;gap:14px;direction:ltr;padding:12px 23px 12px 12px;border:1px solid #accada7d;background:#051220db;backdrop-filter:blur(14px);color:#f3faff;box-shadow:0 14px 44px #03050b55}
+#start:hover .hero{background:#153345f0;border-color:#ddd}
+.hero i{display:grid;place-items:center;border-radius:100%;width:46px;height:46px;background:#ade5e7;color:#0a1b22}
+.hero i svg{width:22px;height:22px;margin-left:2px}
+.hero b{display:block;text-align:left;font-size:16px;line-height:1.45;font-weight:500;letter-spacing:.08em}
+.hero small{display:block;font:11px var(--m);line-height:1.7;color:#b9cdd6;letter-spacing:.08em}
+#start[data-open] {background:none}
+#start[data-open] .hero{display:none}
+#start:focus-visible{outline-offset:-4px}
+.noMedia .hero{display:none!important}
+.track{height:16px;position:relative;margin:0 15px;--p:0%;flex:none}
+.track:before,.track:after{content:"";background:#254052;position:absolute;left:0;right:0;top:7px;height:3px;pointer-events:none}
+.track:after{right:auto;background:var(--a);width:var(--p)}
+#ticks i{position:absolute;width:1px;height:8px;top:5px;background:#accde492;pointer-events:none;z-index:1}
+#ticks i.split{background:var(--accent);top:2px;height:14px;width:2px}
+input[type=range]{appearance:none;-webkit-appearance:none;position:absolute;z-index:2;top:-3px;left:0;height:24px;width:100%;margin:0;cursor:pointer;background:none;accent-color:var(--a)}
+input::-webkit-slider-runnable-track{height:3px;background:transparent}
+input::-webkit-slider-thumb{-webkit-appearance:none;height:12px;width:12px;margin-top:-5px;background:#c4f5ff;border-radius:50%;box-shadow:0 0 8px #36c2e799}
+input::-moz-range-track{background:transparent}
+input::-moz-range-thumb{height:12px;width:12px;border:0;background:#c4f5ff;border-radius:50%}
+.transport{padding:5px 0 1px;background:#09121c;border-top:1px solid #203341}
+.controls{padding:0 7px 4px;gap:1px}
+.controls button{color:#c0d5e6;min-width:36px;min-height:34px}
+.controls button:hover{background:#1b2f3c}
+.controls button svg{width:17px;height:17px}
+.controls #play{color:var(--a)}
+.controls #play svg{height:20px;width:20px}
+.controls .clock{margin-left:6px;color:#8ea7b9;font:12px var(--m)}
+#elapsed{color:#e0f1fb}
+#quality{margin-inline:auto 7px;font:10px var(--m);letter-spacing:.07em;color:#92adbd}
+.readout{border-top:1px solid var(--line);padding:16px 20px;align-items:flex-start;gap:19px;background:linear-gradient(110deg,#112231,#0c1724);min-height:102px}
+.sight{align-items:center;justify-content:center;flex:none;gap:7px;padding:3px 8px;background:#0d202d;border:1px solid #8fe1ea40;color:var(--a);font:13px/1.45 -apple-system,"PingFang SC",sans-serif;white-space:nowrap}
+.sight svg{width:15px;height:15px}
+.readout h2{font-size:16px;letter-spacing:.035em;font-weight:540;margin:0 0 4px}
+.readout p{color:#aec4d4;font-size:13px;line-height:1.78}
+.player:fullscreen{height:100dvh;justify-content:center;background:#010509}
+.player:fullscreen .stage{aspect-ratio:auto;flex:1}
+.player:fullscreen .readout{min-height:0;padding-block:10px}
+.log{display:flex;flex-direction:column;position:relative}
+.heading{flex:none;justify-content:space-between;padding:16px 18px 13px}
+.heading h2{font-size:15px;letter-spacing:.07em;font-weight:520}
+.heading small{font:11px var(--m);color:#829dad}
+.groups{display:grid;grid-template-columns:1fr 1fr;flex:none;margin:0 12px 7px;background:#07101b}
+.groups button{position:relative;height:39px;font-size:13px;color:#94adbe;border-bottom:1px solid #304151}
+.groups button[aria-pressed=true]{background:linear-gradient(0deg,#79dded19,#87dbfc08);border-bottom:2px solid var(--a);color:var(--a)}
+.list{flex:1;position:relative;min-height:180px}
+#scenes{position:absolute;inset:0;overflow-y:auto;padding:2px 12px 5px;scrollbar-width:thin;scrollbar-color:#31495b #0a141d}
+.cue{display:grid;gap:12px;grid-template-columns:39px 1fr 16px;padding:10px 10px;width:100%;text-align:left;align-items:center;border-left:2px solid transparent;min-height:54px;position:relative}
+.cue:not(:last-child):after{display:block;position:absolute;content:"";height:1px;bottom:0;background:#7b9eb51c;left:11px;right:8px}
+.cue[aria-current=true]{border-color:var(--a);background:linear-gradient(100deg,#163340,#0d2230)}
+.cue:hover{background:#132330}
+.cue time{font:12px var(--m);color:#8ca4b5}
+.cue[aria-current=true] time,.cue[aria-current=true] svg{color:var(--a)}
+.cue span{display:block;min-width:0}
+.cue b,.cue small{font-weight:400;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.cue b{font-size:13.5px;line-height:1.55;color:#d8e5ee}
+.cue[aria-current=true] b{color:#e0fbff}
+.cue small{font-size:11px;color:#89a4b8;margin-top:1px}
+.cue svg{color:#364f60;width:14px;height:14px}
+.next{border-top:1px solid var(--line);padding:13px 17px;display:flex;flex:none;justify-content:space-between;font-size:12px;color:#b4d4e8}
+.next svg{height:14px;width:14px}
+footer{justify-content:space-between;margin:19px 0 0 0;padding-bottom:25px;color:#8098a9;font-size:12px}
+footer p:last-child{font:11px var(--m);letter-spacing:.085em}
+#missing{background:#391f13;padding:8px 16px;font-size:12px;color:#fadab8}
+dialog{color:var(--f);padding:0;background:#0c1824;max-height:90dvh;width:min(970px,94vw);border:1px solid #436074;box-shadow:0 15px 98px #000b}
+dialog::backdrop{background:#010813ce;backdrop-filter:blur(6px)}
+dialog .heading{position:sticky;top:0;background:#0e1c29fb;z-index:2;border-bottom:1px solid #243645;padding:10px 14px 10px 22px}
+dialog .heading button{width:36px;height:34px;background:#193042}
+dialog h2{font-weight:450}
+.legend{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:start}
+.legend .photo{padding:18px;display:flex;flex-direction:column;gap:15px}
+#example{width:100%;display:block;max-height:54dvh;object-fit:contain;background:#070d14}
+.legend .zoom{cursor:zoom-in}
+.legend p{color:#b5c9d8;font-size:14px;line-height:1.85}
+#types{background:#08121d;align-self:stretch;padding:12px;display:grid;align-content:start}
+#types button{display:block;text-align:left;padding:12px 14px;border-inline-start:2px solid transparent}
+#types button[aria-pressed=true]{border-color:var(--a);background:#183144}
+#types button:hover{background:#1c3547}
+#types small{color:var(--d);font-size:12px;display:block;margin-top:4px}
+#types b{font-weight:500}
+#zoom{width:96vw;height:auto;max-height:96dvh}
+#zoom img{display:block;max-width:100%;max-height:calc(96dvh - 57px);object-fit:contain;margin:auto}
+#zoom .full{display:block;width:100%;cursor:zoom-out}
+#references{width:min(640px,94vw)}
+.text{padding:17px 23px 23px}
+.text h3{font-weight:510;margin-top:13px;color:#cfedf8}
+.text h3:first-child{margin:0}
+.text p{font-size:14px;color:#adc5d7;line-height:1.85;margin:6px 0}
+.text a{white-space:nowrap;display:inline-block;margin-right:10px;font-size:13px}
+@media(min-width:1850px){.cue{min-height:70px}.readout{min-height:104px}.readout p{font-size:14px}}
+@media(max-width:1180px){.top,main{width:calc(100% - 48px)}.content{gap:12px;grid-template-columns:minmax(0,1fr) 276px}.cue{min-height:49px;padding-block:7px}.readout{padding:12px 14px;gap:14px}}
+@media(max-width:980px){
+ .top,main{width:calc(100% - 32px)}.top{height:55px;gap:16px}.content{grid-template-columns:1fr}.introduction{padding:18px 0}
+ .list{min-height:0}.log{display:block}#scenes{position:static;display:grid;grid-template-columns:1fr 1fr;gap:1px;max-height:none}
+ .readout{min-height:0}.ref button{padding:7px 10px}.ref button svg{display:none}.next{width:100%}
+ .legend{grid-template-columns:1fr}.legend .photo{padding:14px;gap:12px}.legend p{font-size:13px}
+ #types{grid-template-columns:1fr 1fr;padding:8px}#types button{padding:8px}
+}
+@media(max-width:692px){
+ .top,main{width:calc(100% - 24px)}.top{gap:12px;height:50px}.brand{gap:6px;font-size:15px}.brand svg{width:25px}.brand small{display:none}.top a{padding:0 9px;gap:5px;font-size:12px}.top button{font-size:12px}
+ .introduction{display:block;padding:17px 2px 13px}.introduction p{font-size:12.5px;margin-top:3px}.kicker{font-size:10px;letter-spacing:.15em;margin-bottom:3px}.ref{padding:0;margin-top:10px;gap:9px}.ref button,.ref a{padding:6px 10px;font-size:12px}
+ h1{font-size:22px}.transport{padding:2px 0}.controls{padding:0 2px;gap:0}.controls button{min-width:32px;min-height:31px}.controls .clock{margin-inline:2px auto;font-size:11px}#quality{display:none}.controls button svg{width:16px;height:16px}
+ .readout{display:block;padding:12px 14px}.sight{display:inline-flex;padding:1px 5px;font-size:11.5px;float:left;margin:0 8px 3px 0}.sight svg{width:13px;height:13px}.readout h2{font-size:15px;line-height:1.55}.readout p{font-size:12.5px;line-height:1.65;clear:both}
+ #start .hero{padding:6px 12px 6px 6px;gap:9px}.hero i{width:32px;height:32px}.hero i svg{width:16px;height:16px}.hero b{font-size:13px}.hero small{font-size:9px}
+ #scenes{display:block;padding:0 8px}.groups{margin:0 8px 5px}.cue{grid-template-columns:46px 1fr 12px;min-height:45px;padding:9px;gap:6px}.cue span{display:flex;gap:8px;align-items:center;justify-content:space-between}.cue small{margin:0}.heading{padding:12px 16px}
+ footer{display:block;margin-top:12px;font-size:11px}footer p:last-child{margin-top:6px;font-size:10px}
+}
+@media(max-width:360px){.top button svg{display:none}.controls button{min-width:28px}#types small{font-size:11px}.ref{gap:6px}.ref button,.ref a{padding:6px}}
+@media(max-height:430px){.player:fullscreen .readout{display:none}.player:fullscreen .transport{height:46px;padding-top:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Leave the explanation visible below the recording on laptop screens. */
+@media(min-width:981px){
+  :root{--rail:clamp(276px,23vw,356px);--reserve:356px}
+  .top,main{width:min(calc(100% - 68px),1700px,calc(max(645px,(100dvh - var(--reserve))*16/9) + var(--rail) + 18px))}
+  .content{grid-template-columns:minmax(0,1fr) var(--rail)}
+  .top{height:56px}.introduction{padding-block:20px 18px}h1{font-size:clamp(24px,2.05vw,34px)}
+  .readout{min-height:96px;padding-block:12px}
+  .cue{padding-block:8px;min-height:52px}
+}
+@media(min-width:981px) and (max-height:830px){
+  :root{--reserve:300px}
+  .top{height:48px}.introduction{padding-block:12px 14px}.kicker{display:none}
+  .introduction p{font-size:13px;margin-top:2px}
+  .readout{min-height:86px;padding-block:10px}
+  .heading{padding-block:11px 9px}
+  .cue{min-height:45px;padding-block:7px}
+  .cue small{line-height:1.25;margin-top:0}
+  .next{padding-block:10px}
+}
+@media(max-width:980px){
+  #types{position:relative}
+  #example{max-height:42dvh}
+}
+#zoom .full{cursor:zoom-in;min-height:0;position:relative;background:#020913}
+#zoom .loupe{max-width:100%;max-height:calc(94dvh - 60px);overflow:auto;overscroll-behavior:contain}
+#zoom .loupe[data-large] .full{width:max-content;min-width:100%;cursor:zoom-out}
+#zoom .loupe[data-large] img{max-width:none;max-height:none;width:auto;height:auto}
+#zoom .heading small{margin-inline:auto 12px;font:12px/1.4 -apple-system,"PingFang SC",sans-serif}
+#zoom .heading h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#zoom .heading small,#zoom .heading button{flex:none}
+@media(max-width:570px){#zoom .heading small{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3 21 12 6 21Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4h5v16H5zM14 4h5v16h-5z"/></symbol>
+<symbol id="i-last" viewBox="0 0 24 24"><path d="M5 4v16M19 5 8 12l11 7Z" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M19 4v16M5 5l11 7-11 7Z" fill="currentColor"/></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M15 8c2 2 2 6 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="i-quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9l5 6m0-6-5 6"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4h6M15 4h6v5m0 6v5h-6M9 20H3v-5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.3M12 11v5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="i-off" viewBox="0 0 24 24"><path d="M6 18 18 6 M7 6h11v11"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-paper" viewBox="0 0 24 24"><path d="M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v14"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M4 7h16v13H4zm3-3h10M7 16l4-4 3 3 2-2 3 3"/><circle cx="16" cy="10" r=".8"/></symbol>
+</svg>
+<nav aria-label="航行记录">
+  <div class="top">
+    <div class="brand">
+      <svg class="emblem" viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="#d6f6fb" d="M18 1 35 33 18 26l-9 3 2.7-5.6L18 21l7 3L18 10 7 30 1 33Z"/>
+        <path fill="#77cedd" d="M18 15 20.5 20 18 19 15.5 20zM12 31 18 29 24 31 18 33Z"/>
+      </svg>
+      星潮 <small>STARWAKE</small>
+    </div>
+    <button type="button" data-dialog="references"><svg aria-hidden="true"><use href="#i-paper"/></svg>规则与来源</button>
+    <a href="http://127.0.0.1:8787/" target="_blank" rel="noreferrer" title="在本机启动游戏后，打开驾驶舱">本机驾驶舱 <svg aria-hidden="true"><use href="#i-off"/></svg></a>
+  </div>
+</nav>
+<main>
+  <div class="introduction">
+    <header>
+      <div class="kicker">FLIGHT LOG　/　137</div>
+      <h1>岚港与信风门</h1>
+      <p>两名驾驶员的联机实录，观察同一时刻双方能看见什么。</p>
+    </header>
+    <div class="ref">
+      <button type="button" data-dialog="labels"><svg aria-hidden="true"><use href="#i-info"/></svg>读懂红名</button>
+      <button type="button" id="freeze"><svg aria-hidden="true"><use href="#i-open"/></svg>本节原图</button>
+      <a id="replay" href="circuit-137-replay.html" target="_blank" rel="noreferrer" title="打开可旋转视角的港区值守回放">治安回放 <svg aria-hidden="true"><use href="#i-off"/></svg></a>
+    </div>
+  </div>
+  <div class="content">
+    <section class="player" aria-label="实录播放器">
+      <div class="stage">
+        <video id="record" playsinline preload="auto" aria-label="岚港执法与信风门过门实录" src="circuit-137.mp4"></video>
+        <img id="still" alt="岚港外的日常巡防">
+        <button id="start" type="button" aria-label="播放实录">
+          <span class="hero"><i><svg aria-hidden="true"><use href="#i-play"/></svg></i>
+            <span><b>播放实录</b><small>01:01　/　16 节</small></span>
+          </span>
+        </button>
+      </div>
+      <div class="transport">
+        <div class="track">
+          <div id="ticks" aria-hidden="true"></div>
+          <input id="scrub" type="range" min="0" max="60.583" step="0.01" value="0" aria-label="播放位置">
+        </div>
+        <div class="controls">
+          <button type="button" id="play" aria-label="播放" title="播放或暂停 [空格]"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+          <button type="button" id="prev" aria-label="前一节" title="前一节 [←]"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
+          <button type="button" id="next" aria-label="后一节" title="后一节 [→]"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          <span class="clock"><span id="elapsed">00:00</span>　/　<span id="total">01:01</span></span>
+          <span id="quality">1080P　60 FPS</span>
+          <button type="button" id="mute" aria-label="静音" title="静音 [M]"><svg aria-hidden="true"><use href="#i-audio"/></svg></button>
+          <button type="button" id="full" aria-label="进入全屏" title="全屏 [F]"><svg aria-hidden="true"><use href="#i-full"/></svg></button>
+        </div>
+      </div>
+      <div id="missing" hidden>当前无法播放视频，仍可按章节查看现场原图和解说。</div>
+      <div class="readout" aria-live="polite" aria-atomic="true">
+        <div class="sight"><svg aria-hidden="true"><use href="#i-eye"/></svg><span id="view"></span></div>
+        <div><h2 id="topic"></h2><p id="note"></p></div>
+      </div>
+    </section>
+    <aside class="log" aria-label="章节选择">
+      <div class="heading"><h2>航行记录</h2><small id="number"></small></div>
+      <div class="groups">
+        <button type="button" data-part="0">岚港出警</button>
+        <button type="button" data-part="1">信风门接应</button>
+      </div>
+      <div class="list"><div id="scenes"></div></div>
+      <button type="button" class="next" id="switchPart"><span>下一段　信风门接应</span><svg aria-hidden="true"><use href="#i-go"/></svg></button>
+    </aside>
+  </div>
+  <footer>
+    <p>实录取自独立服务器，观看不会影响你的角色。　<a id="download" href="circuit-137.mp4" target="_blank" rel="noreferrer" title="用播放器打开带章节和中文字幕的实录">打开视频文件 ↗</a></p>
+    <p>STARWAKE　/　0.137.0</p>
+  </footer>
+  <noscript>打开页面上的视频文件即可观看实录。按章节查看图片需要启用 JavaScript。</noscript>
+</main>
+<dialog id="labels" aria-labelledby="read-labels">
+  <div class="heading"><h2 id="read-labels">本地飞行员　/　读懂标记</h2>
+    <button type="button" data-close aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="legend">
+    <div class="photo">
+      <button type="button" id="expand" class="zoom" aria-label="查看大图"><img id="example" alt=""></button>
+      <p id="why" aria-live="polite"></p>
+    </div>
+    <div id="types"></div>
+  </div>
+</dialog>
+<dialog id="references" aria-labelledby="ref-title">
+  <div class="heading"><h2 id="ref-title">资料与项目规则</h2><button type="button" data-close aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="text">
+    <h3>有警察，为什么还有红名？</h3>
+    <p>违法后到执法处置有一段时间。常规巡防、因个人安等而追缉、因刑事事件出警是三种不同的情形。执法结束后，临时记录还可能继续计时。</p>
+    <a href="https://support.eveonline.com/hc/en-us/articles/203208902-CONCORD">CCP 执法说明 ↗</a>
+    <a href="https://wiki.eveuniversity.org/CONCORD#Response_times">响应时间 ↗</a>
+    <a href="https://wiki.eveuniversity.org/Security_status#Outlaw">个人安等 ↗</a>
+    <a href="https://wiki.eveuniversity.org/Overview_settings#Colortag">标记与颜色 ↗</a>
+    <h3>为什么有名字，却找不到船？</h3>
+    <p>本地名单覆盖整个星系，同场仅列可见的其他舰船。接收门发出的光波不带位置。对方显形后，才能在总览中选中。</p>
+    <a href="https://wiki.eveuniversity.org/Scouting">本地名单 ↗</a>
+    <a href="https://wiki.eveuniversity.org/Cloaking#Jump_cloak">离门隐匿 ↗</a>
+    <a href="https://wiki.eveuniversity.org/Timers">计时器 ↗</a>
+    <a href="https://wiki.eveuniversity.org/Stargates">星门 ↗</a>
+    <h3>这次实飞的条件</h3>
+    <p>《星潮》在 0.9 的曙光星系进行联机实测。事件中的角色、救援回港、结案后留守 120 秒以及响应表的补充档位由本作设定。两段内容分别来自独立航程，使用原速实录与游戏内声音。</p>
+    <p>打开本机驾驶舱需先启动游戏。离线查看画面和视频无需登录。</p>
+  </div>
+</dialog>
+<dialog id="zoom" aria-labelledby="zoom-title">
+  <div class="heading"><h2 id="zoom-title">现场记录</h2><small>点击切换实际大小</small><button type="button" data-close aria-label="关闭原图"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="loupe"><button type="button" class="full" aria-label="切换原图大小" aria-pressed="false"><img id="photo" alt=""></button></div>
+</dialog>
+<script>
+'use strict'
+const images = {
+  "anchor": "circuit-137-anchor.jpg",
+  "confirm": "circuit-137-confirm.jpg",
+  "contact": "circuit-137-contact.jpg",
+  "directory": "circuit-137-directory.jpg",
+  "flag": "circuit-137-flag.jpg",
+  "gate": "circuit-137-gate.jpg",
+  "guests": "circuit-137-guests.jpg",
+  "locals": "circuit-137-locals.jpg",
+  "mobile": "circuit-137-mobile.jpg",
+  "neutral": "circuit-137-neutral.jpg",
+  "personal": "circuit-137-personal.jpg",
+  "port": "circuit-137-port.jpg",
+  "post": "circuit-137-post.jpg",
+  "released": "circuit-137-released.jpg",
+  "reveal": "circuit-137-reveal.jpg",
+  "risk": "circuit-137-risk.jpg",
+  "roster": "circuit-137-roster.jpg",
+  "tape": "circuit-137-tape.jpg",
+  "timers": "circuit-137-timers.jpg",
+  "upstream": "circuit-137-upstream.jpg",
+  "visible": "circuit-137-visible.jpg",
+  "watch": "circuit-137-watch.jpg"
+}
+const data = [
+  {
+    "t": 0.0,
+    "until": 2.984,
+    "view": "渡鸦",
+    "title": "岚港 · 巡防在场",
+    "caption": "岚港 · 渡鸦视角　日常巡防已经在场",
+    "image": "port",
+    "heading": "岚港的日常巡防",
+    "note": "岚港外已经有巡防舰。此时晴屿仍是中立飞行员。在场执勤和正在追缉是两种不同状态。"
+  },
+  {
+    "t": 2.984,
+    "until": 7.256,
+    "view": "晴屿",
+    "title": "晴屿 · 违法预警",
+    "caption": "晴屿视角　对受保护的设施启动回路前，系统发出警告",
+    "image": "confirm",
+    "heading": "受保护设施发出预警",
+    "note": "晴屿已放宽交战保护。仅仅锁定设施不会触发执法。即使空间站不会受损，确认违法指令仍会留下记录。"
+  },
+  {
+    "t": 7.256,
+    "until": 8.738,
+    "view": "晴屿",
+    "title": "晴屿 · 获得刑事标记",
+    "caption": "违法指令生效，晴屿获得刑事标记",
+    "image": "risk",
+    "heading": "刑事标记生效",
+    "note": "本舰出现刑事记录。处置结束和刑事标记到期由不同条件决定。"
+  },
+  {
+    "t": 8.738,
+    "until": 12.231,
+    "view": "渡鸦",
+    "title": "渡鸦 · 现场观察",
+    "caption": "渡鸦视角　涉事舰仍然在场",
+    "image": "flag",
+    "heading": "旁观者看到了什么",
+    "note": "从渡鸦的驾驶舱看，晴屿的舰船仍在港外。公开身份已经改变，响应此案的联防执法舰还在途中。"
+  },
+  {
+    "t": 12.231,
+    "until": 15.219,
+    "view": "渡鸦",
+    "title": "执法到场 · 两舰同场",
+    "caption": "联防执法舰到场，与刑事目标同时出现在总览中",
+    "image": "contact",
+    "heading": "执法舰和红名同时在场",
+    "note": "长衡到场时，带有刑事标记的晴屿仍在总览中。这次实测里，两艘船同时可见约 3 秒。"
+  },
+  {
+    "t": 15.219,
+    "until": 18.631,
+    "view": "渡鸦",
+    "title": "救援回港 · 长衡转为值守",
+    "caption": "晴屿获救回港，执法舰长衡留守",
+    "image": "post",
+    "heading": "获救回港，长衡留守",
+    "note": "晴屿回港后，港外总览不再显示这艘船。同一艘长衡解除追踪，减速并转入值守。"
+  },
+  {
+    "t": 18.631,
+    "until": 22.765,
+    "view": "渡鸦",
+    "title": "名单 · 刑事标记仍在",
+    "caption": "本地仍有刑事标记，港外总览已没有晴屿的船",
+    "image": "roster",
+    "heading": "船已回港，名字仍在",
+    "note": "按 Alt+I 查看本地名单。点刑事标签可查明原因。此时只有呼号，无法定位或锁定对方。"
+  },
+  {
+    "t": 22.765,
+    "until": 28.619,
+    "view": "渡鸦",
+    "title": "辖区 · 有效值守",
+    "caption": "治安规约分别显示基础响应时间和本地值守",
+    "image": "watch",
+    "heading": "查看现场值守",
+    "note": "曙光 0.9 的基础响应约 6 秒。此处结案后长衡值守 120 秒，期间新案预计约 2 秒首次处置。"
+  },
+  {
+    "t": 28.619,
+    "until": 34.633,
+    "view": "渡鸦",
+    "title": "本地记录 · 结案",
+    "caption": "打开本地记录，从另一个角度查看现场",
+    "image": "tape",
+    "heading": "从本地记录回看",
+    "note": "点击安等数字，进入治安回放。本地记录用这位观察者实际收到的数据重建现场。回看期间线上游戏继续。"
+  },
+  {
+    "t": 34.633,
+    "until": 37.493,
+    "view": "晴屿",
+    "title": "信风 · 启动星门",
+    "caption": "信风 · 晴屿视角　选择通往曙光的星门",
+    "image": "upstream",
+    "heading": "从信风启程",
+    "note": "晴屿在距门缘 2.5 km 内启动星门。下一站是曙光 VI 的信风门，渡鸦已经在对面等候。"
+  },
+  {
+    "t": 37.493,
+    "until": 40.673,
+    "view": "晴屿",
+    "title": "曙光 · 离门保护",
+    "caption": "曙光 · 晴屿视角　船在接收门缘外 12 公里隐匿",
+    "image": "anchor",
+    "heading": "抵达接收门",
+    "note": "晴屿出现在门缘外 12 km。这个偏移量从门架外缘起算，每次接收的方向都可能不同。"
+  },
+  {
+    "t": 40.673,
+    "until": 45.488,
+    "view": "渡鸦",
+    "title": "接应方 · 名单与总览",
+    "caption": "接应者渡鸦看得见本地呼号，暂时看不到来船",
+    "image": "directory",
+    "heading": "看得见呼号，看不见舰船",
+    "note": "渡鸦能在本地名单里找到晴屿。此刻太空总览中还没有这艘船。星门只公开启动信号。"
+  },
+  {
+    "t": 45.488,
+    "until": 50.945,
+    "view": "晴屿",
+    "title": "两只时钟 · 返跳放行",
+    "caption": "晴屿视角　返跳等待先结束，离门保护还在",
+    "image": "timers",
+    "heading": "两个倒计时同时开始",
+    "note": "返跳等待 10 秒，离门隐匿最长 60 秒。等第一个时钟归零后，继续静止观察仍能保留隐匿。"
+  },
+  {
+    "t": 50.945,
+    "until": 52.816,
+    "view": "晴屿",
+    "title": "飞行员 · 解除隐匿",
+    "caption": "确认原地显形，船仍然停在原处",
+    "image": "reveal",
+    "heading": "原地显形",
+    "note": "晴屿确认原地显形，舰船仍然停在接收位置。返跳放行、显形和推进分别处理。"
+  },
+  {
+    "t": 52.816,
+    "until": 56.716,
+    "view": "渡鸦",
+    "title": "接应方 · 同场可见",
+    "caption": "渡鸦视角　现在可以在总览中选中晴屿",
+    "image": "visible",
+    "heading": "接应方选中来船",
+    "note": "同一位接应者现在能选中晴屿。本地名单显示同场，太空总览开始报告从渡鸦到晴屿的实际直距。"
+  },
+  {
+    "t": 56.716,
+    "until": 60.583,
+    "view": "晴屿",
+    "title": "曙光六 · 星门外景",
+    "caption": "曙光 VI · 信风门",
+    "image": "gate",
+    "heading": "曙光 VI 的信风门",
+    "note": "两艘船都在信风门的航区内。返回曙光 III 的岚港空间站，还要折航约 11.55 AU。"
+  }
+]
+const cases = [
+  ['roster', '刑事', '回港后仍在本地', '临时违法标记会继续计时。执法舰已经解除追踪，港外总览不再显示当事人的船。本地名单只能说明这个呼号仍在本星系。', '#ffa09a'],
+  ['neutral', '中立', '被巡缉，仍受保护', '往来旅人的个人安等已触发当地巡缉。旁观者点开标记可以看到“受保护”。另一位飞行员已经被公开通缉，两者的许可不同。', '#cce5f7'],
+  ['personal', '私·避让', '自己设置的红色虚线', '在档案里把一名联系人标成“避让”，只会改变你看到的颜色。中立飞行员仍受保护。按 Alt+I，点击每一行的身份标签查看来源。', '#f38692'],
+  ['locals', '嫌疑', '有临时记录，也可能没船', '嫌疑标记在有效期内公开。若仅见呼号，不会提供方位、船型或所在空间站。等舰船出现在同场总览，再查实时交战许可。', '#efc078'],
+  ['guests', '同站', '同一座空间站内的访客', '进入港口后，按 Alt+I 切到“同站”查看访客。点击呼号打开档案。其他空间站中的飞行员仍可能出现在“全星系”名单中。', '#87dbed'],
+  ['mobile', '触屏', '轻点标签看说明', '标签旁的小圆圈可以直接点开。接触状态变化时，下方说明会跟随当前可见信息更新。点右上角关闭说明。', '#96dec2']
+]
+const $ = s => document.querySelector(s)
+const all = s => [...document.querySelectorAll(s)]
+const video = $('#record'), still = $('#still'), player = $('.player')
+const bar = $('#scrub'), lengthSec = Number(bar.max)
+const fmt = n => [Math.floor(n / 60),Math.floor(n % 60)].map(v=>String(v).padStart(2,'0')).join(':')
+const span = i => i < 9 ? 0 : 1
+let item = -1, lastPart = -1, offline = false, open = false, locationSec = 0, frame = 0
+function at(t) {
+  let n=0
+  while (n < data.length-1 && t >= data[n+1].t) n++
+  return n
+}
+const glyph = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>'
+function action(id,name,symbol) {
+  const b=$(id)
+  b.setAttribute('aria-label',name)
+  b.querySelector('use').setAttribute('href','#i-'+symbol)
+}
+function labels() {
+  const playing=!video.paused && !video.ended
+  const word=playing?'暂停':video.ended?'重新播放':'播放'
+  action('#play',word,playing?'pause':'play')
+  $('#start').setAttribute('aria-label',offline?'查看原图':word)
+  $('#start').toggleAttribute('data-open',open)
+  action('#mute',video.muted?'开启声音':'静音',video.muted?'quiet':'audio')
+  $('#mute').title=video.muted?'开启声音 [M]':'静音 [M]'
+}
+function mark(i) {
+  if (i === item) return
+  item=i
+  const d=data[i], group=span(i)
+  if (group !== lastPart) {
+    lastPart=group
+    for (const b of all('[data-part]')) b.setAttribute('aria-pressed',Number(b.dataset.part)===group)
+    for (const b of all('.cue')) b.hidden=span(Number(b.dataset.n))!==group
+    $('#switchPart span').textContent=group?'回看　岚港出警':'下一段　信风门接应'
+  }
+  for (const b of all('.cue')) b.setAttribute('aria-current',Number(b.dataset.n)===i)
+  const list=$('#scenes'), focus=list.children[i]
+  if (list.scrollHeight>list.clientHeight) {
+    if (focus.offsetTop<list.scrollTop) list.scrollTop=Math.max(0,focus.offsetTop-5)
+    else if (focus.offsetTop+focus.offsetHeight>list.scrollTop+list.clientHeight)
+      list.scrollTop=focus.offsetTop+focus.offsetHeight-list.clientHeight+5
+  }
+  $('#number').textContent=String(item+1).padStart(2,'0')+'　/　16'
+  $('#view').textContent=d.view+'视角'
+  $('#topic').textContent=d.heading
+  $('#note').textContent=d.note
+  $('#prev').disabled=i===0
+  $('#next').disabled=i===data.length-1
+  if(!still.hidden) setStill()
+}
+function setStill() {
+  still.src=images[data[item].image]
+  still.alt=data[item].caption
+  still.hidden=false
+}
+function paint(t) {
+  locationSec=Math.min(lengthSec,Math.max(0,t))
+  mark(at(locationSec))
+  bar.value=String(locationSec)
+  $('.track').style.setProperty('--p',100*locationSec/lengthSec+'%')
+  const stamp=fmt(locationSec >= lengthSec-.012 ? Math.ceil(lengthSec) : locationSec)
+  $('#elapsed').textContent=stamp
+  bar.setAttribute('aria-valuetext',stamp+'　'+data[item].heading)
+}
+function seek(t,photo) {
+  open=true
+  paint(t)
+  labels()
+  if(offline) return setStill()
+  if(video.paused && photo) setStill()
+  else still.hidden=true
+  if(video.readyState) video.currentTime=locationSec
+}
+function select(i) {
+  if(i<0 || i>=data.length) return
+  seek(data[i].t+.035,true)
+}
+function moving() {
+  if(video.paused || offline) return
+  paint(video.currentTime)
+  frame=requestAnimationFrame(moving)
+}
+function failure() {
+  offline=true
+  $('body').classList.add('noMedia')
+  $('#missing').hidden=false
+  $('#download').hidden=true
+  for (const sel of ['#play','#mute']) $(sel).disabled=true
+  $('#quality').textContent='STILLS'
+  setStill()
+  labels()
+}
+function play() {
+  if(offline)return zoom(data[item].image,data[item].heading)
+  if(video.ended||locationSec>=lengthSec-.02) seek(0,true)
+  else if(!video.paused)return video.pause()
+  open=true
+  video.play().catch(e=>{
+    if(e.name==='NotSupportedError'||video.error)failure()
+    else if(e.name!=='AbortError') labels()
+  })
+}
+function silence() {if(!offline)video.muted=!video.muted}
+function full() {
+  if(document.fullscreenElement)return document.exitFullscreen()
+  if(player.requestFullscreen)player.requestFullscreen().catch(()=>{})
+  else if(video.webkitEnterFullscreen && !offline)video.webkitEnterFullscreen()
+}
+function zoom(im,title) {
+  $('#zoom-title').textContent=title
+  $('#photo').src=images[im]
+  $('#photo').alt=title
+  const pane=$('.loupe')
+  pane.removeAttribute('data-large')
+  $('.loupe button').setAttribute('aria-pressed','false')
+  modal('zoom')
+  pane.scrollTop=pane.scrollLeft=0
+}
+$('.loupe button').onclick=event=>{
+  const img=$('#photo'), pane=$('.loupe'), r=img.getBoundingClientRect()
+  const x=event.detail?(event.clientX-r.x)/r.width:0.5
+  const y=event.detail?(event.clientY-r.y)/r.height:0.5
+  const big=pane.toggleAttribute('data-large')
+  event.currentTarget.setAttribute('aria-pressed',String(big))
+  pane.scrollLeft=big?img.clientWidth*x-pane.clientWidth/2:0
+  pane.scrollTop=big?img.clientHeight*y-pane.clientHeight/2:0
+}
+function modal(id) {
+  video.pause()
+  $('#'+id).showModal()
+}
+let activeExample=0
+function showExample(idx) {
+  activeExample=idx
+  const [key,title,label,text]=cases[idx]
+  $('#example').src=images[key]
+  $('#example').alt=title+' · '+label
+  $('#why').textContent=text
+  for(const b of all('[data-ex]'))b.setAttribute('aria-pressed',Number(b.dataset.ex)===idx)
+}
+for(const [i,d] of data.entries()){
+  const b=document.createElement('button')
+  b.className='cue'
+  b.dataset.n=String(i)
+  b.type='button'
+  b.innerHTML='<time>'+fmt(d.t+.001)+'</time><span><b>'+d.heading+'</b><small>'+d.view+'视角</small></span>'+glyph('go')
+  b.onclick=()=>{
+    select(i)
+    if(matchMedia('(max-width:980px)').matches && player.getBoundingClientRect().top<0)player.scrollIntoView({block:'start'})
+  }
+  $('#scenes').append(b)
+  if(i){
+    const x=document.createElement('i')
+    if(i===9)x.className='split'
+    x.style.left=d.t*100/lengthSec+'%'
+    $('#ticks').append(x)
+  }
+}
+for (const [i,d] of cases.entries()){
+  const b=document.createElement('button')
+  b.type='button'
+  b.dataset.ex=i
+  b.innerHTML='<b style="color:'+d[4]+'">'+d[1]+'</b><small>'+d[2]+'</small>'
+  b.onclick=()=>showExample(i)
+  $('#types').append(b)
+}
+const jumpGroup = group => {
+  select(group?9:0)
+  if(matchMedia('(max-width:980px)').matches && player.getBoundingClientRect().top<0)player.scrollIntoView({block:'start'})
+}
+for(const b of all('[data-part]'))b.onclick=()=>jumpGroup(Number(b.dataset.part))
+for(const b of all('[data-dialog]'))b.onclick=()=>{
+  if(b.dataset.dialog==='labels')showExample(0)
+  modal(b.dataset.dialog)
+}
+for(const a of all('#references a')){
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+}
+for(const b of all('[data-close]'))b.onclick=()=>b.closest('dialog').close()
+for(const d of all('dialog'))d.addEventListener('click',e=>{
+  if(e.target!==d)return
+  const r=d.getBoundingClientRect()
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)d.close()
+})
+$('#expand').onclick=()=>zoom(cases[activeExample][0],cases[activeExample][1]+' · '+cases[activeExample][2])
+$('#freeze').onclick=()=>zoom(data[item].image,data[item].heading)
+$('#switchPart').onclick=()=>jumpGroup(!span(item))
+$('#play').onclick=$('#start').onclick=play
+$('#prev').onclick=()=>select(item-1)
+$('#next').onclick=()=>select(item+1)
+$('#full').onclick=full
+$('#mute').onclick=silence
+bar.oninput=()=>seek(Number(bar.value),false)
+function ready(){
+  for (const track of video.textTracks) track.mode='disabled'
+  if(locationSec>0 && video.currentTime<.01)video.currentTime=locationSec
+}
+video.addEventListener('loadedmetadata',ready)
+video.addEventListener('error',failure)
+video.addEventListener('playing',()=>{
+  still.hidden=true
+  labels()
+  cancelAnimationFrame(frame)
+  moving()
+})
+video.addEventListener('volumechange',labels)
+video.addEventListener('play',labels)
+video.addEventListener('pause',()=>{
+  cancelAnimationFrame(frame)
+  if(!still.hidden)labels()
+  else {paint(video.currentTime);labels()}
+})
+video.addEventListener('ended',()=>{paint(lengthSec);labels()})
+document.addEventListener('fullscreenchange',()=>{
+  $('#full').setAttribute('aria-label',document.fullscreenElement?'退出全屏':'进入全屏')
+})
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || $('dialog[open]') || e.target===bar)return
+  if(e.code==='Space' && (e.target===document.body || e.target===$('#start')))play()
+  else if(e.code==='ArrowLeft')select(item-1)
+  else if(e.code==='ArrowRight')select(item+1)
+  else if(e.code==='KeyM')silence()
+  else if(e.code==='KeyF')full()
+  else return
+  e.preventDefault()
+})
+function hash(){
+  const start=Number(location.hash.slice(1))
+  if(Number.isInteger(start) && start>0 && start<=16)select(start-1)
+}
+paint(0)
+labels()
+if(video.error)failure()
+else if(video.readyState)ready()
+if(!player.requestFullscreen && !video.webkitEnterFullscreen)$('#full').hidden=true
+hash()
+addEventListener('hashchange',hash)
+</script>
+</body>
+</html>

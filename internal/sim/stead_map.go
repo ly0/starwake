@@ -1,0 +1,435 @@
+package sim
+
+import (
+	"fmt"
+	"math"
+	"slices"
+)
+
+func sublunar(id, no int) int {
+	if !planetOK(id, no) || id >= SectorCount {
+		return 0
+	}
+	s := geo.Stars[id]
+	for way := 5 + s.Planets; way < 5+len(s.Bodies); way++ {
+		if s.Ways[way][2] == no && s.Ways[way][3] > 0 {
+			return way
+		}
+	}
+	return 0
+}
+func hasSublunar(id, no int) bool { return moonCensus(id, no) > 0 }
+
+// Bits in the grid address make it possible to recover the same chart point
+// on both sides without exposing or retaining a list of removed structures.
+func anchorageAt(id, way int) axis3 {
+	seed := (way >> 8) & (tokenMod - 1)
+	no := (seed & 7) + 1
+	if !planetOK(id, no) {
+		return waySpace(id, 4)
+	}
+	base := 4 + no
+	if seed&8 != 0 {
+		if t := sublunar(id, no); t != 0 {
+			base = t
+		}
+	}
+	angle := float64(seed>>4%360) * math.Pi / 180
+	radius := float64(24000 + riftMix(seed, id)%96000)
+	return waySpace(id, base).add(axis3{math.Cos(angle) * radius, math.Sin(angle) * radius, float64(13000 + riftMix(id, seed)%83000)})
+}
+func (h *clearingHouse) placeStead(x *stead, now int64) bool {
+	grid := geo.Stars[hostStar(x.Realm)]
+	salt := int(riftMix(int(pilotPhase(x.Owner)), x.Item+x.Planet))
+	mask := x.Planet - 1
+	stride := 16
+	if x.Realm >= SectorCount {
+		stride = 32
+	}
+	if x.starbase() || x.model().Role == "derrick" || x.model().Branch == "foundry" {
+		mask |= stride / 2
+	}
+trials:
+	for i := 0; i < 512; i++ {
+		seed := ((salt+i*479)%(tokenMod/stride))*stride + mask
+		x.Way = farWay(x.Realm, moored, seed, 0)
+		pt := x.dot()
+		if x.Realm < SectorCount {
+			for way := range grid.Ways {
+				if pt.sub(waySpace(x.Realm, way)).length() < 2048 {
+					continue trials
+				}
+			}
+		}
+		for _, f := range h.Yards {
+			if f.Indoor || x.Realm != f.Realm || f.expired(now) {
+				continue
+			}
+			if x.Way == f.Way || pt.sub(f.dot()).length() < 2048 {
+				continue trials
+			}
+		}
+		return true
+	}
+	return false
+}
+func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
+	owned, local := 0, 0
+	v := x.model()
+	for _, f := range h.Yards {
+		if f.expired(now) || f.Indoor {
+			continue
+		}
+		if x.Corporation == f.Corporation && (x.Corporation != 0 || f.Owner == x.Owner) {
+			owned++
+		}
+		if f.Realm != x.Realm {
+			continue
+		}
+		local++
+		if x.mobile() {
+			if x.managedDen() && f.ID == x.Den.Host {
+				continue
+			}
+			if x.Way == f.Way {
+				gap := x.dot().sub(f.dot()).length()
+				if gap < 5 || !f.mobile() && gap < 40 {
+					return "附近已有部署设施，请保持足够间隔"
+				}
+				if f.model().Role == v.Role && gap < float64(v.Placement.Gap) {
+					return fmt.Sprintf("同类设施至少间隔 %d km", v.Placement.Gap)
+				}
+			}
+			continue
+		}
+		if f.Planet == x.Planet {
+			if v.Branch == "orbit" && f.model().Branch == "orbit" {
+				return "该行星已经设有海关"
+			}
+			if x.lunarSeat() && f.lunarSeat() && x.starbase() == f.starbase() && x.satellite() == f.satellite() {
+				return "该卫星的专用泊位已被占用"
+			}
+		}
+		if f.model().Role == v.Role && (v.Role == "hub" || v.Role == "claim" || v.Role == "barrier" || v.Role == "passage") {
+			return "此星系已有同类唯一设施"
+		}
+	}
+	if owned >= 128 || local >= 512 {
+		return "当前设施登记数量已满"
+	}
+	return ""
+}
+func (h *clearingHouse) dismissPost(x *stead) {
+	if x.Item == 6833 {
+		for _, sat := range h.Yards {
+			if sat.Den.Host == x.ID {
+				v := sat.clone()
+				v.Den.Detached = true
+				h.publishYard(v)
+			}
+		}
+	}
+	delete(h.Yards, x.ID)
+	if y := h.Yards[x.Bridge]; y != nil && y.Bridge == x.ID {
+		a := y.clone()
+		a.Bridge = 0
+		h.publishYard(a)
+	}
+}
+
+type yardCard struct {
+	Moon        int     `json:"moon,omitempty"`
+	Attached    bool    `json:"attached,omitempty"`
+	Indoor      bool    `json:"indoor,omitempty"`
+	ID          int64   `json:"id"`
+	Item        int     `json:"item"`
+	Owner       string  `json:"owner"`
+	Corporation int64   `json:"corp,omitempty"`
+	Tag         string  `json:"tag,omitempty"`
+	Banner      string  `json:"banner"`
+	Title       string  `json:"title"`
+	Realm       int     `json:"realm"`
+	Name        string  `json:"name"`
+	Way         int     `json:"way"`
+	Planet      int     `json:"planet"`
+	Mobile      bool    `json:"mobile"`
+	Here        bool    `json:"here"`
+	Gap         float64 `json:"distance"`
+	Allowed     bool    `json:"allowed"`
+	Admin       bool    `json:"admin"`
+	Policy      string  `json:"policy"`
+	Fee         int     `json:"fee"`
+	Phase       string  `json:"phase"`
+	Ready       bool    `json:"ready"`
+	Warm        bool    `json:"warm"`
+	Weld        int64   `json:"anchor"`
+	Online      int64   `json:"online"`
+	Left        int64   `json:"left,omitempty"`
+	Frozen      int64   `json:"freeze,omitempty"`
+	Layers      [3]int  `json:"layers"`
+	Wounds      [3]int  `json:"wounds"`
+	MobileRef   string  `json:"ref"`
+}
+type yardDetails struct {
+	Well        *wellWindow   `json:"well,omitempty"`
+	Moon        *lunarTable   `json:"moon,omitempty"`
+	Lease       *denChart     `json:"lease,omitempty"`
+	Job         *postProgress `json:"progress,omitempty"`
+	Field       fieldStrength `json:"waves"`
+	Key         fieldAccess   `json:"relayKey"`
+	Beacons     beaconDesk    `json:"beacons"`
+	Claims      []safetyLot   `json:"claims,omitempty"`
+	List        []yardCard    `json:"list"`
+	Current     *yardCard     `json:"current,omitempty"`
+	Settings    *stead        `json:"settings,omitempty"`
+	Private     stockpile     `json:"private,omitempty"`
+	Locker      stockpile     `json:"locker,omitempty"`
+	Jobs        []factoryJob  `json:"jobs,omitempty"`
+	Load        *facilityLoad `json:"stats,omitempty"`
+	Storage     int           `json:"storage"`
+	Barge       stockpile     `json:"barge"`
+	Member      string        `json:"member"`
+	Level       int           `json:"level"`
+	Earliest    int64         `json:"earliest"`
+	Moons       []int         `json:"moons"`
+	Worlds      [][3]int      `json:"worlds"`
+	Broken      bool          `json:"broken"`
+	Supply      []worldFlux   `json:"supply,omitempty"`
+	Disorder    int           `json:"disorder,omitempty"`
+	Overview    *hubBudget    `json:"budget,omitempty"`
+	Customs     stockpile     `json:"customs"`
+	Sovereign   bool          `json:"sovereign"`
+	Chair       string        `json:"chair,omitempty"`
+	Here        int           `json:"here"`
+	System      int           `json:"system"`
+	Available   []string      `json:"available,omitempty"`
+	Flux        *worldFlux    `json:"flux,omitempty"`
+	Rate        int           `json:"rate,omitempty"`
+	Destination string        `json:"destination,omitempty"`
+	Tech        *assemblyPlan `json:"plan,omitempty"`
+}
+
+func (x *stead) public(h *clearingHouse, p *pilot, now int64) yardCard {
+	z := p.grid
+	c := yardCard{Indoor: x.Indoor, ID: x.ID, Item: x.Item, Title: x.Title, Owner: x.Owner, Banner: h.names[x.Owner], Realm: x.Realm, Name: realmName(x.Realm), Way: x.Way, Planet: x.Planet, Mobile: x.mobile(), Here: x.Realm == z.realm() && x.Way == z.info.Orbit, Gap: x.distance(z, p), Allowed: x.allows(h, p.ID), Admin: x.management(h, p.ID), Policy: x.Policy, Fee: x.Fee, Phase: x.phase(now), Ready: x.built(now), Warm: x.warm(), Weld: x.Finish, Online: x.Ready, Left: max(x.Retirement, x.MaxAge), Frozen: x.Reinforced, Layers: x.hullLayers(), Wounds: x.Wounds, MobileRef: postID(x.ID)}
+	c.Moon = x.satellite()
+	c.Attached = x.managedDen()
+	if x.Indoor {
+		c.Here = c.Here && p.Docked
+		c.Gap = 0
+		c.MobileRef = ""
+	}
+	if g := h.Network.Charters[x.Corporation]; g != nil {
+		c.Corporation, c.Banner, c.Tag = g.ID, g.Name, g.Tag
+	}
+	return c
+}
+func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
+func (t *workTx) listYards() {
+	h, p, z, now := t.h, t.p, t.z, t.now
+	v := yardDetails{Field: h.Airwaves[z.realm()], Key: p.RelayKey, Beacons: t.listBeacons(), Customs: officeParts(), Barge: p.Truss, Worlds: outerSystem(z.realm()), Broken: shattered(z.realm()), Here: z.info.Orbit, System: z.realm(), Chair: z.operator}
+	if g := h.Network.member(p.ID); g != nil {
+		v.Member = g.Name
+		v.Level = g.Members[p.ID]
+		v.Earliest = g.Founded + anchorWeek
+		if f := h.Network.Frontier[v.System]; f != nil && f.Owner == g.ID {
+			v.Sovereign = true
+		}
+	}
+	{
+		for j := 1; j <= numWorlds(z.realm()); j++ {
+			v.Supply = append(v.Supply, planetFlux(z.realm(), j))
+			if hasSublunar(z.realm(), j) {
+				v.Moons = append(v.Moons, j)
+			}
+		}
+	}
+	for id, f := range h.Yards {
+		if f.expired(now) {
+			continue
+		}
+		owned := f.management(h, p.ID)
+		if f.Indoor && !owned && (!f.inRoom(t) || !f.canShare(h, p.ID)) {
+			continue
+		}
+		if !owned && !(f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
+			continue
+		}
+		x := h.yard(id, now)
+		card := x.public(h, p, now)
+		v.List = append(v.List, card)
+		if t.req.Ticket != id {
+			continue
+		}
+		v.Current = &card
+		if x.well() {
+			v.Well = x.wellInfo(t, owned)
+		}
+		if x.refinery() {
+			v.Moon = x.moonInfo(t, owned)
+		}
+		if x.broadcast() {
+			d := x.reading()
+			v.Job = &d
+		}
+		stats, _ := x.calculate()
+		v.Load = &stats
+		v.Storage = x.room()
+		for _, key := range []string{"forge", "yard", "drydock", "serum", "alloy", "polymer", "invent", "refine", "library", "exchange", "clones", "drill", "passage", "barrier", "beacon", "dock", "depot", "siphon", "extract"} {
+			if x.service(key, now) {
+				v.Available = append(v.Available, key)
+			}
+		}
+		if twin := h.Yards[x.Bridge]; twin != nil && twin.Bridge == x.ID {
+			v.Destination = realmName(twin.Realm) + " · " + twin.Title
+		}
+		if owned {
+			if x.managedDen() && x.Owner == p.ID {
+				v.Lease = h.denChart(x, now)
+			}
+			v.Rate = x.rate()
+		}
+		if x.model().Role == "anchor" {
+			b := planetFlux(x.Realm, x.Planet)
+			b.People, v.Disorder = h.headcount(x, now)
+			v.Flux = &b
+		}
+		copy := *x
+		copy.Den = outpost{}
+		copy.Lunar = nil
+		copy.Pump = nil
+		if !x.allows(h, p.ID) {
+			copy.Stalls = slices.DeleteFunc(slices.Clone(copy.Stalls), func(o floorOrder) bool { return o.Pilot != p.ID })
+		}
+		copy.Vault = nil
+		copy.Locker = nil
+		copy.Jobs = nil
+		if !owned {
+			copy.Register = nil
+			if x.canShare(h, p.ID) {
+				v.Locker = x.Locker
+			} else {
+				copy.Seals = nil
+				copy.AutoLock = false
+			}
+		}
+		if !owned {
+			copy.Guests = nil
+			copy.Fuel = 0
+			copy.Parts = slices.DeleteFunc(slices.Clone(copy.Parts), func(m hardpoint) bool { return !m.On || product(m.Item).Branch != "service" })
+		} else {
+			v.Locker = x.Locker
+		}
+		if x.model().Role == "hub" {
+			v.Overview = h.energyAccount(x, now)
+			if owned {
+				v.Overview.Fields = detectorPlans(x, now)
+			}
+		}
+		if !owned {
+			copy.Secured = 0
+		}
+		v.Settings = &copy
+		v.Private = x.Vault[p.ID]
+		for _, j := range x.Jobs {
+			if j.User == p.ID || owned {
+				v.Jobs = append(v.Jobs, j)
+			}
+		}
+		if t.item != nil {
+			v.Tech = t.productionSheet(x, t.item, max(1, min(1000, t.req.Count)))
+		}
+	}
+	slices.SortFunc(v.List, func(a, b yardCard) int {
+		if a.Here != b.Here {
+			if a.Here {
+				return -1
+			}
+			return 1
+		}
+		if a.Admin != b.Admin {
+			if a.Admin {
+				return -1
+			}
+			return 1
+		}
+		return int(a.ID - b.ID)
+	})
+	for id, b := range h.Safety {
+		if b.Free && b.Drop+7200 <= now {
+			delete(h.Safety, id)
+			continue
+		}
+		if !b.Free && b.entitled(h, p.ID) || b.Free && b.Realm == v.System && b.Way == v.Here {
+			v.Claims = append(v.Claims, b)
+		}
+	}
+	t.view.Pages["stead"] = v
+}
+func (z *sector) callOnYard(p *pilot, id, now int64, km int) string {
+	h := &z.world.hub
+	x := h.yard(id, now)
+	if x == nil || x.Indoor || x.Realm != z.realm() || x.expired(now) || x.received(now) || x.mobile() && !x.broadcast() && x.Owner != p.ID {
+		return "设施已迁出或不在当前航区"
+	}
+	if x.Way != z.info.Orbit && !z.pathAllowed(p, x.Way) {
+		return "当前没有可用航线"
+	}
+	if p.Docked || p.crossing() {
+		return "请先离港并结束折航"
+	}
+	if km != 0 && (km < 10 || km > maxArrivalKM || x.citadelSize() == 0 || sealedWay(x.Way)) {
+		return "城塞站外落距可选 10 至 100 km"
+	}
+	if km != 0 && x.Way == z.info.Orbit {
+		return "已在城塞航区，请使用接近或保持距离"
+	}
+	mark := &bookmark{x.Way, p.sector, x.Title, x.Pad[0], x.Pad[1], x.Pad[2]}
+	if x.citadelSize() != 0 {
+		mark = x.apronMark(p)
+	}
+	if x.Way == z.info.Orbit {
+		z.command(p, Command{Op: "move", Origin: p.sector + 1, Item: z.info.Orbit, X: mark.X, Y: mark.Y, Z: mark.Z})
+		return ""
+	}
+	if p.foldHeld() {
+		return p.heldReason()
+	}
+	if km > 0 {
+		// Validate before touching any active flight. A failed request
+		// cannot substitute a near-berth exit or cancel an accepted route.
+		f, fix := z.citadelAim(p, x, false, km)
+		if f == nil {
+			return "该距离没有安全落点，请调整落距"
+		}
+		if z.crossingKM(p, x.Way, fix) < slipMinKM {
+			return "折航需要至少 150 km，请选择更远的航点"
+		}
+		if !z.routeSignal(p, x.Way, 0) {
+			return "当前不能前往设施"
+		}
+		p.setCitadelFix(f, fix)
+		z.aimDeparture(p, 0)
+		p.notice(fmt.Sprintf("仅折航 · %s · 距外缘 %d km · 留在站外", x.Title, km))
+		return ""
+	}
+	if sealedWay(x.Way) {
+		if !z.departSignal(p, farOrigin(x.Way), 0) {
+			return "当前无法到达死亡空间入口"
+		}
+		p.notice("死亡空间干涉 · 设施航线已改道至入口")
+		return ""
+	}
+	if !z.routeSignal(p, x.Way, 0) {
+		return "当前不能前往设施"
+	}
+	if x.citadelSize() != 0 {
+		z.citadelInbound(p, x, false)
+		p.notice("仅折航 · " + x.Title + " · 抵达后留在城塞外")
+	} else {
+		p.Fix = mark
+		p.notice("校准航向 · " + x.Title)
+	}
+	z.aimDeparture(p, 0)
+	return ""
+}

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang=zh-CN>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>空间站有多大 · 星潮航测</title>
+<style>
+:root{color-scheme:dark;--sea:#85e2ef;--dark:#07111a;--ink:#edfafc;--fog:#a1b9c7;--line:#263c4c;--sun:#ffc580}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(80vw 60vh at 70% 30%,#1128369c,transparent),var(--dark);color:var(--ink);font:15px/1.65 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:26px clamp(14px,3.2vw,52px) 42px}
+header,footer,.bar,.track,.caption,.switches{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header,footer,.bar,.caption{justify-content:space-between}
+header{padding-bottom:13px;border-bottom:1px solid var(--line);font-size:13px;letter-spacing:.12em;color:var(--sea)}header b{display:flex;align-items:center;gap:10px}
+a{color:var(--sea);text-decoration:none}a:hover{text-decoration:underline}small,.dim,h4,p{color:var(--fog)}
+h1{font-size:clamp(26px,3.4vw,39px);line-height:1.3;margin:23px 0 10px;font-weight:650}
+p{margin:8px 0 16px;font-size:14px}strong{color:var(--sun);font-weight:550}h2{margin:0;font-size:19px;font-weight:580}
+button,select{font:inherit;font-size:13px;color:var(--ink);background:#0e202d;border:1px solid #32505e;border-radius:3px;padding:6px 11px;cursor:pointer;max-width:100%}
+button.active{color:#91ecfb;border-color:#4e9cb3;background:#173747}select:hover,button:hover{border-color:var(--sea)}
+.switches{gap:6px}#ruler{width:100%;height:clamp(248px,27vw,332px);background:radial-gradient(ellipse at 84% 45%,#284a63a1,transparent 59%),#081522;border-block:1px solid #26465e;position:relative;overflow:hidden}
+.bar{margin:14px 0 12px;gap:8px}
+#art{position:absolute;inset:0;width:100%;height:100%}
+.caption{gap:9px;font-size:13px;color:var(--fog);margin:10px 0 25px}
+#models{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));align-items:stretch;gap:4px}
+#models button{padding:10px 0 6px;font-size:12px;line-height:1.45;word-break:keep-all}
+#models img{display:block;margin:0 auto 4px;width:87%;height:auto;aspect-ratio:1;object-fit:contain}
+#models button small{display:block;font-size:11px}
+.analysis{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;margin:24px 0}
+.analysis>div{min-width:0;border-top:1px solid var(--line)}
+.track{gap:12px;font-size:13px;align-items:center;padding:5px 0}
+.track span{width:94px;text-align:right;font-size:12px}.track i{display:block;background:#162a37;flex:1;height:13px}.track em{display:block;height:100%;background:#519eaf;min-width:1px}
+.track.current em{background:var(--sun)}
+.track b{min-width:49px;color:#d1e6ef;text-align:right;font-weight:530}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:8px 0}
+td:first-child,th:first-child{text-align:left}th{font-weight:500;color:var(--fog)}
+footer{border-top:1px solid var(--line);padding-top:17px;font-size:12px;color:var(--fog);gap:8px}
+@media(max-width:980px){#models{grid-template-columns:repeat(7,1fr)}.analysis{grid-template-columns:1fr;gap:13px}#models img{width:56px}}
+@media(max-width:630px){#models{grid-template-columns:repeat(4,1fr)}.bar{align-items:flex-start}header{letter-spacing:0}h2{font-size:17px}#ruler{height:340px}.switches{flex-wrap:wrap}select{max-width:94vw}p{font-size:13px}}
+
+[hidden]{display:none!important}
+#controls{gap:10px;margin:19px 0 11px}
+#place{letter-spacing:.02em;line-height:1.38;overflow-wrap:anywhere}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #e8ba7b;outline-offset:2px}
+.wayfinder,.where,.modes,.local-picks,.goto,.word,#sectorline,#legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wayfinder{border-bottom:1px solid var(--line);padding-bottom:16px}
+.where{min-width:0;flex:1}
+.locate{display:flex;align-items:center;gap:7px;color:#a7eff6;border-color:#488599;background:linear-gradient(120deg,#163749,#0b2433)}
+.local-picks button{background:transparent;color:#b3cdda;border-color:var(--line);padding:6px 10px}
+.local-picks button[aria-pressed=true]{color:#a9f2fc;border-color:#4e8fa2}
+#sec{display:inline-block;border:1px solid currentColor;padding:1px 5px;font:12px/1.38 system-ui;font-variant-numeric:tabular-nums}
+#ship{background:#0e1d28;color:#f8d6a6}
+.modes{gap:0;flex-wrap:nowrap}
+.modes button{padding-inline:10px;border-radius:0}
+.modes button+button{margin-left:-1px}
+.modes button.active{position:relative;z-index:1;box-shadow:0 -2px #66d8e6 inset}
+#system,.scene{min-width:0;display:flex;flex-direction:column}
+.scene{background:#0b1925;border:1px solid #273e51}
+.composite{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,29%);gap:10px;align-items:stretch}
+#ruler{border:0;min-height:342px;flex:auto}
+#system{background:#0b1823;border-block:1px solid var(--line);padding:11px 13px;gap:8px}
+#sectorline,.word,#legend{justify-content:space-between}
+#sectorline b{font-size:15px;line-height:1.35}
+#sectorline span,.word.results,.guide,.seam,#legend{font-size:12px;color:var(--fog)}
+#legend{min-height:41px;border-top:1px solid var(--line);padding:8px 12px;gap:3px 8px}
+#metres{color:#b3d4e6}
+#scheme{color:var(--sea)}
+#docks{display:grid;grid-auto-rows:auto;gap:4px}
+#docks button{padding:7px 8px 8px;text-align:left;display:grid;gap:5px 6px;grid-template-columns:1fr auto;border:1px solid transparent;background:#10202d;border-radius:0;align-items:center}
+#docks button span{min-width:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#docks button em,.item em{font:12px/1.4 ui-monospace,monospace;color:#b3cedf;white-space:nowrap}
+#docks button i{display:block;grid-column:1/3;height:5px;background:#243b4c;position:relative}
+#docks button i:after{position:absolute;content:"";background:#e0b976;left:55.5555556%;top:-3px;bottom:-3px;width:1px}
+#docks button b{display:block;height:100%;background:#5c91ac}
+#docks button:hover,.item:hover{background:#142f42;border-color:#498299}
+#docks button.active{background:#15384a;border:1px solid #4999b3}
+#docks button.active b{background:#83e1ed}
+#docks button.active em{color:var(--sea)}
+.scale-label{margin:0 9px 5px;position:relative;font:11px ui-monospace,monospace;color:var(--fog);height:13px}
+.scale-label span{position:absolute;top:0}
+.scale-label span:nth-child(2){left:55.5555556%;transform:translateX(-50%);color:var(--sun)}
+.scale-label span:nth-child(3){right:0}
+#panes{align-content:center;flex:auto;display:grid;gap:1px;background:#1f3648;grid-template-columns:repeat(3,minmax(0,1fr));isolation:isolate}
+#panes button{min-width:0;padding:2px 4px 8px;display:grid;grid-template-rows:auto auto;gap:3px;justify-items:center;border-radius:0;border-color:transparent;align-content:center;position:relative;background:radial-gradient(ellipse at 50% 50%,#163348,#091927 72%)}
+#panes button:focus-visible{z-index:1;outline-offset:-2px}
+#panes button.active{border-color:#559db5;color:#a8f2fc;background:radial-gradient(ellipse at 50% 48%,#245275,#0c2536 78%)}
+#panes button:hover{border-color:#7de5f1}
+#panes .tile-scale{height:var(--cell,150px);width:var(--cell,150px);display:grid;place-items:center;position:relative;background-size:10% 10%;background-image:linear-gradient(#9ccce718 1px,transparent 1px),linear-gradient(90deg,#9ccce718 1px,transparent 1px)}
+.tile-scale img{display:block;aspect-ratio:1;pointer-events:none}
+.tile-scale svg{position:absolute;inset:0;width:100%;height:100%}
+.card-text{font-size:12px;text-wrap:balance;display:block;line-height:1.38}
+.card-text b{display:block;color:#8bafc5;font-size:11px;font-weight:500;letter-spacing:.012em}
+.active .card-text b{color:#91dfef}
+#details{flex:auto;font-size:13px;max-width:100%}
+.goto{gap:17px;font-size:13px}
+.seam{letter-spacing:.01em;padding:14px 0 10px;border-top:1px solid var(--line)}
+.seam b{color:#b7dae9}
+#locator{padding:18px 20px 14px;width:min(570px,94vw);color:var(--ink);background:#0b1b28;border:1px solid #48718b;box-shadow:0 28px 120px #0009;max-width:96vw;max-height:95dvh}
+#locator::backdrop{background:#020910c4;backdrop-filter:blur(3px)}
+#needle{margin:13px 0;display:block;width:100%;font:15px system-ui;background:#09131c;color:#eaf6ff;padding:10px;border:1px solid #35566e;outline-offset:1px}
+.results{margin-bottom:10px}
+#locator button:disabled{opacity:.42;cursor:default}
+#choices{display:flex;flex-direction:column;gap:2px;max-height:min(495px,60vh);overflow-y:auto;padding:2px}
+.item{display:grid;width:100%;grid-template-columns:1fr auto;gap:5px;align-items:center;min-height:45px;padding:8px 10px;text-align:left;border-radius:0;border-color:#1f3644;background:#0d2130}
+.item small{display:block;font-size:11px;line-height:1.45}
+.item[aria-current=true]{border-left:3px solid #86ddef}
+.guide{margin:10px 0 0}
+@media(max-width:1030px){.composite{grid-template-columns:1fr}#docks{grid-template-columns:repeat(2,minmax(0,1fr))}.scale-label{display:none}#system{gap:9px}#ruler{min-height:345px}.where{flex-basis:100%}}
+@media(max-width:575px){.where{flex-wrap:wrap}.local-picks{gap:5px}.local-picks button{padding:5px 7px;font-size:12px}#controls{margin-top:12px}#ship{max-width:100%}.modes button{font-size:12px;padding-inline:9px}#docks{grid-template-columns:1fr}.scale-label{display:block}#panes{grid-template-columns:repeat(2,minmax(0,1fr))}#ruler{min-height:302px}#locator{padding:11px}.item{padding-inline:6px}#system{padding-inline:9px}.where h2{font-size:16px}.where{gap:6px}#sectorline{gap:4px}.card-text b{font-size:10px}#ruler{height:310px}}
+@media(max-height:520px){#choices{max-height:none}#locator{overflow-y:auto}}
+
+.item{min-height:50px;flex:0 0 auto}
+#choices{overscroll-behavior:contain}
+#vesselLength{padding:6px 9px 5px;display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;color:var(--sun);font-size:12px}
+#vesselLength i{display:block;grid-column:1/3;background:#273744;height:5px}
+#vesselLength b{display:block;height:100%;background:#ffbd75}
+#vesselLength em{font:12px/1.4 ui-monospace,monospace}
+#models .model-frame{display:grid;place-items:center;aspect-ratio:1;width:100%;max-width:98px;margin:0 auto 5px}
+#models .model-frame img{margin:auto;width:var(--diam);max-width:100%;height:auto}
+#models button{padding-top:2px}
+@media(max-width:1030px) and (min-width:576px){#vesselLength{width:calc(50% - 2px)}}
+@media(max-width:365px){#models button{font-size:11px}#models button small{font-size:10px}.modes button{padding-inline:8px}}
+
+
+@media(max-width:1040px) and (min-width:668px){#models{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:667px){#models{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header><b><svg width="29" height="26" viewBox="0 0 28 26" fill="none" stroke="currentColor"><path d="M1 24 14 2 27 24 14 17ZM7 19 14 8l7 11-7-8Z"/></svg>星潮　/　舰港测绘</b><span class="dim">本机图鉴 0.172　·　<span data-kinds>18</span> 种站型　·　15,206 个泊港</span></header>
+<h1>空间站真有五万米吗？</h1>
+<p id="finding"></p>
+<div class="wayfinder">
+ <button class="locate" id="openSearch" title="在 4,096 个星系中查找星港" aria-haspopup="dialog">
+  <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="5.9"/><path d="M12.6 12.6L18 18"/></svg>查找空间站
+ </button>
+ <div class="local-picks" role="group" aria-label="示例舰港组合">
+ <button data-sample="0/6/PX-32/map">曙光 · 轨道学宫</button>
+ <button data-sample="1/0/XD-53/scale">白鹿径 · 医研院</button>
+ <button data-sample="17/0/XD-53/scale">药师 · 医研院</button>
+ </div>
+</div>
+<div class="bar" id="controls">
+ <div class="where"><h2 id="place"></h2><span id="sec"></span></div>
+ <div class="switches"><select aria-label="选择舰船" id="ship"></select>
+ <div class="modes" role="group" aria-label="比较角度"><button id="map">同星系同尺</button><button id="extent" class="active">站体全貌</button><button id="cut">纵向剖面</button></div></div>
+</div>
+<div class="composite">
+ <section class="scene" aria-label="等比例图">
+ <div id="ruler"><canvas id="art" role="img" aria-label="空间站、舰船与比例尺"></canvas></div>
+ <div id="panes" hidden></div>
+ <div id="legend"><span id="scheme"></span><span id="metres"></span></div>
+ </section>
+ <section id="system" aria-label="本星系的空间站">
+  <div id="sectorline"><b id="sysname"></b><span id="syscount"></span></div>
+  <div id="docks"></div>
+  <div id="vesselLength"><span id="shipCaption"></span><em id="shipSize"></em><i aria-hidden="true"><b></b></i></div>
+  <div class="scale-label"><span>0</span><span>50</span><span>90 km</span></div>
+ </section>
+</div>
+<div class="caption">
+ <span id="details" aria-live="polite"></span>
+ <span class="goto"><a id="tour" href="#">查看停靠许可 ↗</a><a id="live" target="_blank" rel="noreferrer noopener" title="打开本机试玩服的三维展厅，无需登录角色">三维展厅 ↗</a></span>
+</div>
+<div class="seam"><b><span data-kinds>18</span> 种站型</b>　同一比例下按最大跨度排列，选择站型查看对应的星港</div>
+<dialog id="locator" aria-labelledby="seektitle">
+ <div class="word"><h2 id="seektitle">查找空间站</h2><button id="closeSearch" aria-label="关闭查找">关闭</button></div>
+ <input id="needle" type="search" autocomplete="off" placeholder="星系、站名或站型" aria-label="搜索星系、站名或站型">
+ <div class="word results"><span id="found" role="status"></span><span><button id="backPage" aria-label="上一页">上一页</button> <button id="forePage" aria-label="下一页">下一页</button></span></div>
+ <div id="choices"></div>
+ <div class="guide">支持用空格分隔多个词。可用上下方向键选择，回车确认。</div>
+</dialog>
+<div id="models"></div>
+<div class="analysis">
+<div>
+<div class="bar"><h2>多少座站超过 50 km</h2><select aria-label="筛选站点" id="zone"><option value="all">全部星系</option><option value="high">高安</option><option value="low">低安</option><option value="null">零安</option></select></div>
+<p id="stats"></p><div id="bars"></div>
+<p>按实际站点数统计。每行包含下界，橙色条对应选中的站型。点击上方模型可切换。</p>
+</div>
+<div><div class="bar"><h2>与 EVE 的公开数据怎样比</h2></div>
+<p>这里仅比较两边的<strong>参考半径</strong>，按 NPC 站点加权。EVE 公开表包含 44 种站型、5,211 座站。星潮采用其中 <span id="radii"></span> 个不同半径值，为原创站体确定外廓。</p>
+<table><thead><tr><th>半径</th><th>星潮</th><th>EVE 公开表</th></tr></thead><tbody id="quants"></tbody></table>
+<p id="small-count"></p>
+<p>参考半径用于控制站体外廓。最大跨度按三维模型最远两点之间的直线距离计算，投影长度随方向变化。EVE 的表中半径也不能直接换算成可见建筑长度或坞门宽度。</p>
+<p>使用熔炉群或长坞的站共有 <strong id="typical"></strong>，两种跨度都落在 50–60 km 内。</p>
+</div>
+</div>
+<footer><span>星潮航测　·　数据批次 20261217T111834Z　·　不连接游戏账号</span><span><a href="https://developers.eveonline.com/docs/services/static-data/">CCP 数据说明</a>　<a href="https://wiki.eveuniversity.org/Station_Geometry">EVE University 空间站几何</a>　<a href="https://everef.net/types/2500">研究站半径</a></span></footer>
+</main>
+<script src="../docs/terminal-170/directory.js"></script>
+<script>
+"use strict"
+
+const d=window.terminalDirectory
+const $=id=>document.getElementById(id)
+const n=x=>Number(x).toLocaleString('zh-CN'),km=x=>(x/1000).toFixed(2)+' km'
+const path=root=>'../docs/terminal-170/'+root+'.webp'
+const src=[[54, 15351, 47], [56, 23836, 129], [57, 27072, 209], [1529, 45734, 572], [1530, 26782, 149], [1531, 33413, 507], [1926, 42489, 132], [1927, 48492, 137], [1928, 24276, 257], [1929, 20081, 264], [1930, 22283, 114], [1931, 29162, 152], [1932, 13887, 113], [2496, 33811, 49], [2497, 27681, 113], [2498, 36902, 117], [2499, 30592, 36], [2500, 33481, 84], [2501, 19714, 236], [2502, 15733, 149], [3865, 45151, 349], [3866, 24871, 32], [3867, 29746, 338], [3868, 17876, 112], [3869, 37560, 52], [3870, 28083, 302], [3871, 24657, 11], [3872, 47854, 31], [4023, 47854, 115], [4024, 55741, 249], [9868, 60432, 1], [10795, 47270, 2], [29323, 52868, 1], [29387, 42489, 2], [29388, 48532, 2], [29389, 13887, 2], [34325, 37560, 2], [34326, 29746, 2], [52678, 100000, 1], [59956, 17876, 24], [71361, 20000, 12], [74397, 15733, 1], [78334, 100000, 1], [92885, 70000, 1]]
+const models=[...d.models].sort((a,b)=>a.span-b.span)
+for(const el of document.querySelectorAll('[data-kinds]'))el.textContent=n(models.length)
+$('radii').textContent=n(new Set(models.map(m=>m.radius)).size)
+const biggest=models.at(-1),smallest=models[0]
+const tall=d.ports.filter(p=>d.models[p[2]].span>50000).length
+$('finding').innerHTML='在 '+n(d.ports.length)+' 座常规站中，<strong>'+n(tall)+' 座（'+(100*tall/d.ports.length).toFixed(1)+'%）的站体跨度超过 50 km</strong>。最小的'+smallest.design+'跨度为 '+km(smallest.span)+'，最大的'+biggest.design+'为 '+km(biggest.span)+'。能否进港还取决于坞口和停靠许可。'
+const ctx=$('art').getContext('2d')
+let chosen=5,cut=false,visit=0
+$('ship').replaceChildren(...d.ships.map(x=>new Option(x.name+'　'+x.code,x.i)))
+$('ship').value=d.ships.find(x=>x.code==='XD-53').i
+const pcts=[.1,.25,.5,.75,.9]
+const order=(a,b)=>a-b
+const radii=src.flatMap(([id,r,len])=>Array(len).fill(r)).sort(order)
+const ours=d.ports.map(x=>d.models[x[2]].radius).sort(order)
+const pct=(a,p)=>a[Math.ceil(a.length*p)-1]
+$('quants').innerHTML=pcts.map(p=>'<tr><td>'+(p===.5?'中位数':Math.round(p*100)+'% 分位')+'</td><td>'+km(pct(ours,p))+'</td><td>'+km(pct(radii,p))+'</td></tr>').join('')
+$('typical').textContent=n(d.ports.filter(x=>[2,9].includes(x[2])).length)+' 座'
+function stats(){
+ const a=d.ports.filter(x=>$('zone').value==='all'||$('zone').value===(x[3]>=.5?'high':x[3]>0?'low':'null')).map(x=>d.models[x[2]].span).sort(order)
+ const c=a.filter(x=>x>50000).length
+ $('stats').innerHTML='在 '+n(a.length)+' 座站中，有 <strong>'+n(c)+' 座</strong>超过 50 km，占 <strong>'+(c/a.length*100).toFixed(1)+'%</strong>。跨度中位数为 '+km(pct(a,.5))+'。'
+ const counts=Array(7).fill(0)
+ a.forEach(x=>counts[Math.floor(x/10000)-2]++)
+ $('bars').innerHTML=counts.map((v,i)=>'<div class="track '+(Math.floor(d.models[chosen].span/10000)-2===i?'current':'')+'"><span>'+(i+2)*10+'–'+(i+3)*10+' km</span><i>'+(v?'<em style="width:'+v/Math.max(...counts)*100+'%"></em>':'')+'</i><b>'+n(v)+'</b></div>').join('')
+}
+const bySystem=new Map(), byKey=new Map()
+for(const p of d.ports){
+ if(!bySystem.has(p[0]))bySystem.set(p[0],[])
+ bySystem.get(p[0]).push(p)
+ byKey.set(p[0]+'/'+p[1],p)
+}
+const width=p=>d.models[p[2]].span
+const fullName=p=>p[5].startsWith(p[4])?p[5]:p[4]+' · '+p[5]
+const shortName=p=>p[5].startsWith(p[4])?p[5].slice(p[4].length).replace(/^[ ·]+/u,'')||p[5]:p[5]
+const zone=p=>p[3]>=.5?'高安':p[3]>0?'低安':'零安'
+const color=p=>p[3]>=.5?'#6ad8b9':p[3]>0?'#feb36c':'#ff8d9a'
+const rowId=p=>p[0]+'/'+p[1]
+const byCode=new Map(d.ships.map(s=>[s.code,s]))
+const tidy=raw=>raw.normalize('NFKC').trim().toLowerCase()
+const finder=d.ports.map(p=>tidy(fullName(p)+' '+d.models[p[2]].design+' '+zone(p)+' '+p[3].toFixed(1)))
+const search=$('locator')
+const choose=v=>{
+ site=v
+ chosen=v[2]
+ show()
+}
+let site=byKey.get('1/0'),compare=false,subset=d.ports,page=0,prevSystem=-1,prevPort=''
+const setTitle=(v,t)=>v.textContent=t
+const shipOf=() => d.ships[+$('ship').value]
+function mode(){
+ return compare?'map':cut?'cut':'scale'
+}
+function parsePath(value){
+ const [s,y,code,preset]=value.split('/')
+ const v=byCode.get(code),p=byKey.get(s+'/'+y)
+ if(!v||!p||!['map','cut','scale'].includes(preset))return false
+ $('ship').value=String(v.i)
+ compare=preset==='map';cut=preset==='cut'
+ site=p;chosen=p[2]
+ return true
+}
+function newPath(){
+ const next='#'+rowId(site)+'/'+shipOf().code+'/'+mode()
+ if(location.hash!==next)history.replaceState(null,'',next)
+}
+addEventListener('hashchange',()=>{if(parsePath(location.hash.slice(1)))show()})
+for(const b of document.querySelectorAll('[data-sample]'))b.onclick=()=>{
+ parsePath(b.dataset.sample)
+ show()
+}
+function runQuery(){
+ const words=tidy($('needle').value).split(/\s+/).filter(Boolean)
+ subset=words.length?d.ports.filter((p,i)=>words.every(w=>finder[i].includes(w))):d.ports
+ page=0
+ drawResults()
+}
+function drawResults(){
+ const from=page*12,to=Math.min(from+12,subset.length)
+ setTitle($('found'),subset.length?n(from+1)+'–'+n(to)+' / '+n(subset.length)+' 座':'没有匹配的星港')
+ $('backPage').disabled=!page
+ $('forePage').disabled=to===subset.length
+ const entries=[]
+ for(const p of subset.slice(from,to)){
+  const row=document.createElement('button')
+  row.type='button';row.className='item';row.dataset.address=rowId(p)
+  row.setAttribute('aria-current',String(p===site))
+  const left=document.createElement('span'),right=document.createElement('em'),details=document.createElement('small')
+  setTitle(left,fullName(p))
+  setTitle(details,d.models[p[2]].design+'　·　'+zone(p)+'　'+p[3].toFixed(1))
+  left.append(details);setTitle(right,km(width(p)));row.append(left,right)
+  row.onclick=()=>{
+    search.close();choose(p)
+    $('openSearch').focus({preventScroll:true})
+  }
+  entries.push(row)
+ }
+ if(!entries.length){
+  const none=document.createElement('p')
+  setTitle(none,'试试「白鹿庭医研院」，或清空搜索框查看全部站点。')
+  entries.push(none)
+ }
+ $('choices').replaceChildren(...entries)
+ $('choices').scrollTop=0
+}
+$('openSearch').onclick=()=>{
+ $('needle').value=''
+ runQuery()
+ search.showModal()
+ $('needle').focus()
+}
+$('needle').oninput=runQuery
+$('backPage').onclick=()=>{if(page>0){page--;drawResults()}}
+$('forePage').onclick=()=>{if((page+1)*12<subset.length){page++;drawResults()}}
+$('closeSearch').onclick=()=>search.close()
+search.addEventListener('keydown',e=>{
+ if(e.isComposing||e.altKey||e.ctrlKey||e.shiftKey||e.metaKey)return
+ const needle=$('needle')
+ if(e.target===needle&&e.key==='Enter'){
+   e.preventDefault()
+   $('choices').querySelector('button')?.click()
+ }else if(['ArrowUp','ArrowDown'].includes(e.key)&&(e.target===needle||e.target.closest('.item'))){
+   const all=[needle,...$('choices').querySelectorAll('button')]
+   e.preventDefault()
+   all[Math.max(0,Math.min(all.length-1,all.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)))].focus()
+ }
+})
+const specs=[[$('map'),'map'],[$('extent'),'scale'],[$('cut'),'cut']]
+for(const [b,k]of specs)b.onclick=()=>{
+ cut=k==='cut';compare=k==='map';show()
+}
+function renderHarbors(){
+ const bays=bySystem.get(site[0]),at=rowId(site),v=shipOf()
+ if(prevSystem!==site[0]){
+  $('sysname').textContent=site[4]
+  const above=bays.filter(p=>width(p)>50000).length
+  $('syscount').textContent=bays.length+' 座　·　'+above+' 座超过 50 km'
+  const dockList=[],tiles=[]
+  for(const p of bays){
+   const m=d.models[p[2]],val=km(m.span),title=shortName(p)
+   const b=document.createElement('button')
+   b.dataset.port=rowId(p);b.title=fullName(p)+'　·　'+m.design
+   b.innerHTML='<span></span><em></em><i aria-hidden="true"><b></b></i>'
+   setTitle(b.querySelector('span'),title);setTitle(b.querySelector('em'),val)
+   b.querySelector('b').style.width=(m.span/900)+'%'
+   b.onclick=()=>choose(p)
+   dockList.push(b)
+   const c=document.createElement('button')
+   c.dataset.port=rowId(p);c.title='对照舰船与'+fullName(p)
+   c.innerHTML='<div class="tile-scale"><img alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M41 96H59" stroke="#364e62" stroke-width=".6"/><path stroke="#b9e4f2" stroke-width=".8" d="M45 94V98 M45 96H55 M55 94V98"/></svg></div><span class="card-text"><span></span><b></b></span>'
+   const thumb=c.querySelector('img')
+   thumb.style.width=(m.radius*2*1.04/1000)+'%';thumb.src=path('p'+p[2])
+   setTitle(c.querySelector('.card-text span'),title.split(' · ').at(-1))
+   setTitle(c.querySelector('.card-text b'),m.design+'　'+val)
+   c.onclick=()=>{compare=false;cut=false;choose(p)}
+   tiles.push(c)
+  }
+  $('docks').replaceChildren(...dockList)
+  $('panes').replaceChildren(...tiles)
+  $('panes').style.setProperty('--count',bays.length)
+  prevSystem=site[0]
+ }
+ if(prevPort!==at){
+  setTitle($('place'),fullName(site))
+  setTitle($('sec'),zone(site)+' '+site[3].toFixed(1));$('sec').style.color=color(site)
+  for(const b of document.querySelectorAll('[data-port]')){
+   b.classList.toggle('active',at===b.dataset.port)
+   b.setAttribute('aria-pressed',String(at===b.dataset.port))
+  }
+  prevPort=at
+ }
+ for(const [b,k]of specs){
+  const active=mode()===k
+  b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))
+ }
+ for(const b of document.querySelectorAll('[data-sample]')){
+  b.setAttribute('aria-pressed',String(b.dataset.sample.startsWith(at+'/')&&b.dataset.sample.split('/')[2]===v.code))
+ }
+ const portCode=at==='1/0'?'NPC':'NPC-'+site[0]+'-'+site[1]
+ $('live').href='http://127.0.0.1:8791/showroom.html?scale='+(cut?'cut':'1')+'#'+v.code+'/'+portCode+'/ship/0/0/home'
+ const selected=d.models[chosen]
+ $('scheme').textContent=compare?'每格 10 km　·　下方标尺长 10 km':'网格间距 '+(cut?'1':'5')+' km　·　'+(cut?'剖面与回转包络':'同尺正投影')
+ $('metres').textContent=selected.design+'　·　最大跨度 '+n(Math.round(selected.span))+' m'
+ $('panes').hidden=!compare;$('ruler').hidden=compare
+ if(compare){
+  $('details').textContent='各港按同一比例展示，选中图像可与'+v.name+'对照。条形表示最大跨度，金线标出 50 km。'
+  fitCells()
+ }
+ $('shipCaption').textContent=v.name+' · 舰长'
+ $('shipSize').textContent=km(v.length)
+ $('vesselLength').querySelector('b').style.width=(v.length/900)+'%'
+ newPath()
+}
+function fitCells(){
+ if(!compare)return
+ const count=bySystem.get(site[0]).length
+ const w=$('panes').clientWidth
+ const cols=Math.max(1,Math.min(count,matchMedia('(max-width:575px)').matches?2:count===4?2:3))
+ $('panes').style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))'
+ const target=Math.max(10,Math.min(Math.floor(w/cols)-16,count>3?152:236))
+ $('panes').style.setProperty('--cell',target+'px')
+}
+addEventListener('resize',fitCells)
+parsePath(location.hash.slice(1))
+const lesser20=a=>(a.filter(x=>x<20000).length/a.length*100).toFixed(2)+'%'
+$('small-count').textContent='参考半径不足 20 km 的站，在星潮占 '+lesser20(ours)+'，在公开表中占 '+lesser20(radii)+'。这里的大中型站更集中。'
+
+for(const m of models){
+ const b=document.createElement('button')
+ b.dataset.style=m.style
+ b.innerHTML='<span class="model-frame"><img alt="" src="'+path('p'+m.style)+'" style="--diam:'+m.radius*2*1.04/1000+'%"></span>'+m.design+'<small>'+(m.span/1000).toFixed(2)+' km</small>'
+ b.onclick=()=>{
+   const target=bySystem.get(site[0]).find(p=>p[2]===m.style)||d.ports.find(x=>x[2]===m.style)
+   choose(target)
+ }
+ $('models').append(b)
+}
+const load=async src=>{const i=new Image;i.src=src;await i.decode();return i}
+
+async function show(){
+ const gen=++visit
+ stats()
+ const m=d.models[chosen],v=d.ships[+$('ship').value]
+ const range=v.name+'　'+km(v.length)
+ const ready=v.fits&&v.capital!==2
+
+ $('tour').href='../docs/terminal-170.html#'+v.code+'/'+site[0]+'/'+site[1]+'/'+(cut?'cut':'scale')
+ $('details').textContent=cut?'净深 8.20 km　·　坞口内径 6.40 km　·　所选舰回转直径 '+km(v.span)+'　·　'+(ready?'几何净空足够，另查航区许可':'该舰不能停靠普通站'):range+'　·　站体跨度约为舰长的 '+(m.span/v.length).toFixed(2)+' 倍'
+ for(const b of document.querySelectorAll('#models button')) {
+    const selected=+b.dataset.style===chosen
+    b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected))
+ }
+ renderHarbors()
+ if(compare){
+   $('art').dataset.ready=chosen+'/'+v.i+'/map'
+   return
+ }
+ const [port,hull]=await Promise.all([load(path('p'+chosen+(cut?'-cut':''))),load(path('v'+v.i))])
+ if(gen!==visit)return
+ const w=$('ruler').clientWidth,h=$('ruler').clientHeight,D=devicePixelRatio
+ if(w<60||h<60)return
+ $('art').width=w*D;$('art').height=h*D
+ const g=ctx
+ g.setTransform(D,0,0,D,0,0)
+ function label(x,y,text,col='#b6d6e5',align='center'){g.fillStyle=col;g.font='13px system-ui';g.textAlign=align;g.fillText(text,x,y)}
+ function line(x,y,x1,y1,c){g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(x1,y1);g.stroke()}
+ function paint(o,x,y,size){g.drawImage(o,x-size/2,y-size/2,size,size)}
+ const narrow=w<600&&!cut, frame=cut?Math.max(10000,v.span*1.068):Math.max(m.radius*2*1.04,v.span*1.068)
+ const scale=cut?Math.min((w-34)/frame,(h-58)/frame):Math.min((h-(narrow?118:56))/frame,(w-38)/(frame+(narrow?0:Math.max(frame*.4,v.span*1.08))),narrow?72/(v.span*1.068):Infinity)
+ const cx=w*(cut||narrow?.5:.615),cy=narrow?(h-77)/2:h*.5
+ const sx=cut?cx:narrow?cx:cx-Math.max(frame*.722,v.span*.54+frame*.5)*scale
+ const sy=narrow?h-64:cy
+ const pitch=scale*(cut?1000:5000)
+ for(let x=cx%pitch;x<w;x+=pitch)line(x,0,x,h,'#3a5a6d40')
+ for(let y=cy%pitch;y<h;y+=pitch)line(0,y,w,y,'#3a5a6d40')
+ const right=w-18,low=h-18
+ paint(port,cx,cy,(cut?10000:m.radius*2*1.04)*scale)
+ if(cut){
+    const rim=d.bay.bore/2*scale
+    g.setLineDash([5,5])
+    for(const s of [-1,1])line(cx-4100*scale,cy+rim*s,cx+4100*scale,cy+rim*s,'#aaffffaa')
+    g.strokeStyle=ready?'#84ebc8':'#ffa28e';g.beginPath();g.arc(cx,cy,scale*v.span/2,0,Math.PI*2);g.stroke()
+    g.setLineDash([])
+ }
+ if(!cut){
+    const a=Math.max(12,scale*v.span*.74)
+    const halo=g.createRadialGradient(sx,sy,1,sx,sy,a*1.35)
+    halo.addColorStop(0,'#a1dbff83');halo.addColorStop(1,'#454f6d00')
+    g.fillStyle=halo;g.fillRect(sx-2*a,sy-2*a,4*a,4*a)
+    for(const s of [-1,1]){
+      line(sx+s*a,sy-6,sx+s*a,sy+6,'#ffc580')
+      line(sx+s*a,sy-6,sx+s*(a-3),sy-6,'#ffc580')
+      line(sx+s*a,sy+6,sx+s*(a-3),sy+6,'#ffc580')
+    }
+    if(!narrow&&sx>79){
+      const offset=Math.max(19,a*.87)
+      line(sx,sy-offset+7,sx,sy-offset-18,'#fbc57899')
+      label(sx,sy-offset-25,v.name,'#ffda9c')
+    }
+ }
+ paint(hull,sx,sy,scale*v.span*1.068)
+ const note=v.name+'　'+km(v.length)
+ if(!narrow)label(18,23,note,'#ffd494','left')
+ else label(14,low,note,'#ffd494','left')
+ label(right,23,cut?(w<430?'回转包络':'纵剖面　·　回转包络'):m.design+'　'+km(m.span),'#9cecf8','right')
+ const block=cut?1000:scale*10000>w*.34?5000:10000
+ const left=right-block*scale
+ line(left,low,right,low,'#9acfdc')
+ for(const p of [left,right])line(p,low-4,p,low+4,'#9acfdc')
+ label(right,low-8,(block/1000)+' km','#bcddea','right')
+ $('art').dataset.ready=chosen+'/'+v.i+'/'+cut
+}
+
+$('zone').onchange=stats
+$('ship').onchange=show
+new ResizeObserver(show).observe($('ruler'))
+show()
+</script></body></html>

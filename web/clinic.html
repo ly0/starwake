@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#081321" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/logo.svg" />
+    <link rel="preload" as="image" href="media/nocturne.webp" />
+    <link rel="stylesheet" href="clinichangar.css" />
+    <title>潮线救援 · 星潮飞行学院</title>
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="logo" href="/?pilots=1"><img src="/logo.svg" alt="" />STARWAKE</a>
+      <span>飞行学院</span>
+      <nav>
+        <a id="exhibit" href="./showroom.html#FA-11/5334/ship/0/0/tour">舰港展厅</a
+        ><a href="/?pilots=1">选择驾驶员 <b>↗</b></a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div id="hangar">
+          <canvas id="preview" tabindex="0" aria-label="辅助舰模型，拖动旋转，滚轮缩放"></canvas>
+          <img id="still" hidden alt="" />
+          <span id="status" role="status">正在载入机库</span>
+          <div class="camera">
+            <button id="open" aria-pressed="true" title="展开或收拢分诊阵列 [G]">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="10" r="6.6" stroke-dasharray="6.2 4.16" stroke-dashoffset="-2.1" />
+                <circle cx="10" cy="10" r="2.5" />
+                <path d="M10 1v4m0 10v4M1 10h4m10 0h4" /></svg
+              ><span>收拢阵列</span>
+            </button>
+            <button id="reset" title="重置视角 [R]" aria-label="重置视角">↺</button>
+          </div>
+          <div class="ident">
+            <span id="code"></span><strong id="name"></strong><small id="length"></small>
+          </div>
+        </div>
+        <section class="brief">
+          <div class="unit"><i></i>辅助旗舰　／　单人演练</div>
+          <h1>潮线救援</h1>
+          <p class="story">
+            白鹿径的磁暴切断了护航编队的补给线。驾驶辅助旗舰，展开分诊阵列，让两艘受损的友舰安全返航。
+          </p>
+          <div class="modes" role="group" aria-label="训练模式">
+            <button data-mode="0" aria-pressed="true">分步引导 <small>4 次支援</small></button>
+            <button data-mode="1" aria-pressed="false">紧急救援 <small>90 秒</small></button>
+          </div>
+          <p id="objective" aria-live="polite"></p>
+          <a id="start" aria-disabled="true"
+            >进入驾驶舱
+            <svg
+              width="25"
+              height="18"
+              viewBox="0 0 25 18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M1 9h21m-7-7 7 7-7 7" />
+            </svg>
+          </a>
+          <div class="safe">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="m10 1 7 3v5q0 6-7 10-7-4-7-10V4zM6.5 9.5l2.4 2.3L14 7" />
+            </svg>
+            免登录，每场最多 12 分钟。学院提供舰船和燃料，不改动驾驶员存档。
+          </div>
+        </section>
+      </div>
+      <section class="line">
+        <div class="mark">
+          <h2>选择演练舰</h2>
+          <span id="position"></span><i></i><span>旗舰辅助舰</span>
+        </div>
+        <div id="ships" role="group" aria-label="舰型"></div>
+      </section>
+    </main>
+    <noscript>请使用支持 JavaScript 和 WebGL 2 的 Chrome。</noscript>
+    <script type="module" src="clinichangar.js"></script>
+  </body>
+</html>

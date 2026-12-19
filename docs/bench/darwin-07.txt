@@ -1,0 +1,10 @@
+2026/12/13 05:18:30 workload=career compact=true bundled=true
+2026/12/13 05:18:31 ramp=703.106208ms joined=8 online=8 failed=0 server={GCCycles:1 LiveMiB:13 GCMs:3 SaveMs:0 StepMs:0.123 PhysicsMs:0.115 DispatchMs:0.007 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:8 Ticks:7 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:8 Checkpoints:0 SaveErrors:0 MaxTickMs:0.301}
+2026/12/13 05:18:35 online=8 tick=28 late=0 step=0.1ms (sim/dispatch 0.1/0.0ms) peak=0.3ms gc=1 gcCPU=3ms live=13MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:18:36 hold=5.001s online=8 unique scene/self=8/8 disconnected=0 errors=0 server={GCCycles:1 LiveMiB:13 GCMs:3 SaveMs:0 StepMs:0.091 PhysicsMs:0.083 DispatchMs:0.007 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:8 Ticks:32 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:24 Checkpoints:0 SaveErrors:0 MaxTickMs:0.301}
+2026/12/13 05:18:36 ticks=25 late=0 commands sent=16 server commands=16 scenes=200 self=200 rx=0.0MB/s
+2026/12/13 05:18:36 clients with a measured pong=8
+2026/12/13 05:18:36 command + ping RTT samples=16 p50=0ms p95=1ms p99=1ms max=1ms
+2026/12/13 05:18:36 step start through scene receive samples=200 p50=0ms p95=1ms p99=1ms max=1ms
+2026/12/13 05:18:36 per pilot inter-scene interval samples=192 p50=200ms p95=202ms p99=202ms max=202ms
+2026/12/13 05:18:36 career all phases: clients with profile=8 training receipts=8 order receipts=0 with fills=0; steady extra queries=8

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>星潮 · 回港图鉴</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#d6e7ed;--dim:#8faeba;--rule:#223643;--cyan:#86e7ea;--amber:#f0c990;--panel:#0c1720}
+body{margin:0;background:radial-gradient(ellipse at 65% -180px,#163444 0,transparent 780px),#070e15;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1520px;padding:16px clamp(14px,3vw,52px) 36px}
+header,.titlebar,.heading,.stripe,footer,.nav{display:flex;align-items:center;gap:12px}
+nav{margin-left:auto;display:flex;gap:24px;align-items:center}
+header{padding:0 0 18px;border-bottom:1px solid var(--rule)}
+header svg{color:var(--cyan);width:44px;height:44px}
+.name{font-weight:650;letter-spacing:.2em}
+small,.micro,em{display:block;font:11px/1.6 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-style:normal}
+a,summary{color:var(--cyan);text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}
+aside,.block{min-width:0;background:linear-gradient(127deg,#10202b99,#0a131cba);border:1px solid var(--rule)}
+.block{padding:20px 22px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,2.45vw,36px);letter-spacing:.04em;line-height:1.28}
+h2{font-size:17px;letter-spacing:.035em}
+h3{font-size:14px}
+button,input,select{font:inherit;color:inherit;background:#0a141c;border:1px solid #314855;border-radius:3px;padding:8px 11px;min-width:0}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:#58aab2;background:#17313d}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.selectors{display:flex;gap:10px;padding:15px 0;flex-wrap:wrap}
+.selectors label{display:flex;gap:8px;align-items:center;min-width:0}
+.selectors label>span{white-space:nowrap}.selectors label:first-child{flex:1}
+select{width:100%}
+input{width:100%;padding:9px 11px}
+#fleet{max-width:380px}
+main>div.grid{display:grid;grid-template-columns:minmax(244px,23%) 1fr;gap:18px;align-items:start}
+aside{position:sticky;top:10px}
+.finder{padding:14px;display:grid;gap:8px}
+.finder .heading,#readout .heading{justify-content:space-between}
+.finder .micro{letter-spacing:.04em}
+#results{overflow:auto;height:clamp(290px,calc(100vh - 366px),750px);overscroll-behavior-y:contain;scrollbar-width:thin}
+.pick,.berth{display:flex;align-items:center;width:100%;gap:12px;text-align:left;padding:10px;border:0;border-top:1px solid var(--rule);border-radius:0;background:transparent}
+.pick[aria-current=true],.berth[aria-pressed=true]{box-shadow:inset 3px 0 var(--cyan);background:#173643;color:#edffff}
+.pick img,.berth img{display:block;width:64px;height:44px;object-fit:contain}
+.pick b,.berth b{display:block;font-size:14px}
+.pick small,.berth small{letter-spacing:.015em;font-size:11px}
+#results strong,.berth strong{margin-left:auto}
+strong{font-size:16px}
+.ok,.tone1{color:#89e4df}
+.tone2{color:var(--amber)}
+.tone0{color:#dca8a2}
+.right{display:grid;gap:16px;min-width:0}
+.titlebar{justify-content:space-between}
+.titlebar small{color:var(--cyan);margin-bottom:4px}
+.tag{font-size:13px;color:#c8dae1;letter-spacing:.04em}
+.art{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin:12px 0 10px}
+.art>div{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 50%,#24425566,transparent 74%),repeating-linear-gradient(#708ba20d 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#708ba20d 0 1px,transparent 1px 32px);border:1px solid #233945}
+.art img{display:block;width:100%;height:clamp(175px,17vw,274px);object-fit:contain;padding:13px 12px 20px}
+.art small{position:absolute;left:12px;top:8px}
+.art span{position:absolute;right:12px;bottom:5px;font-size:12px;color:#c2d8de}
+.stripe{font-size:13px;background:#09141d;border:1px solid #203440;border-left:3px solid currentColor;padding:13px 16px;gap:16px}
+.stripe b{font-size:17px;white-space:nowrap}
+.stripe div{color:#b3cbd6}
+.note,.empty{font-size:13px;line-height:1.7;color:var(--dim)}
+.note{margin-top:11px}
+.empty{padding:22px 14px}
+.tabs{display:flex;gap:24px;box-shadow:inset 0 -1px var(--rule)}
+.tabs button{padding:10px 2px;border:none;border-radius:0;background:none;color:var(--dim);font-weight:500}
+.tabs button[aria-pressed=true]{color:var(--cyan);box-shadow:inset 0 -2px var(--cyan)}
+.spec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px;background:#0b151d;border:1px solid var(--rule)}
+.value{border:1px solid #182b36;background:var(--panel);padding:11px 13px}
+.value span{font-size:12px;color:var(--dim)}
+.value b{font-size:16px;font-weight:530;display:block;overflow-wrap:anywhere}
+.ports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--rule);gap:0 14px;margin:14px 0}
+.berth{padding:11px 9px;gap:8px}
+.berth img{width:48px;height:41px}
+.berth b{font-size:13px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.lines{margin-top:12px}
+.line,.lines summary{padding:10px 2px;border-bottom:1px solid var(--rule)}
+.line b,summary b{float:right;font-weight:500;color:#cedde4}
+.details{padding-left:14px;border-left:1px solid var(--rule);color:#abc1cc}
+.details .line{font-size:13px}
+#readout .heading,.products{margin-top:15px}
+button.slim{padding:4px 10px;color:var(--cyan)}
+footer{font-size:12px;margin-top:24px;padding-top:14px;border-top:1px solid var(--rule);color:var(--dim);flex-wrap:wrap}
+@media(max-width:1120px){
+ .ports{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spec{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .block{padding:15px}
+ main>div.grid{grid-template-columns:minmax(225px,25%) 1fr;gap:12px}
+ .pick{gap:6px}.pick img{width:55px}
+}
+@media(max-width:800px){
+ main>div.grid{display:block}
+ aside{position:static;margin-bottom:12px}
+ #results{display:flex;height:auto;max-height:100px;overflow:auto}
+ .pick{width:auto;min-width:155px;flex:none;padding:6px 8px}
+ .pick img{width:43px}.pick b{font-size:13px}
+ .finder{padding:9px;grid-template-columns:1fr 1fr}
+ .finder .heading{display:none}
+ .selectors label:first-child{flex-basis:100%}
+ #fleet{max-width:none}
+ .selectors label:nth-child(2){flex:1}
+ .selectors label span{white-space:nowrap}
+ header{padding-bottom:9px}header svg{width:32px;height:32px}
+ nav{gap:10px;font-size:13px}nav a:first-child{display:none}
+ .stripe{padding:10px 12px}
+ .selectable{width:100%}.tabs{gap:16px}
+ .products{grid-template-columns:1fr}
+}
+@media(max-width:585px){
+ .art img{height:138px;padding:21px 1px}
+ .art small{left:6px;top:4px;font-size:10px}
+ .art span{right:6px;font-size:11px}
+ .tags,.tag{font-size:12px}
+ .stripe,.titlebar{display:block}
+ .titlebar .tag{margin-top:4px}
+ .spec{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .value{padding:9px 8px}.value b{font-size:14px}
+ .ports{grid-template-columns:1fr}
+ .stripe b{font-size:16px}
+ .block{padding:11px}.tabs{gap:11px}.tabs button{font-size:13px}
+ .selectors{gap:7px;font-size:13px}
+ .selectors label:first-child span,.selectors label:nth-child(2) span{width:30px}
+ .selectors label:nth-child(3) span{display:none}
+ .name small{font-size:9px}.heading{flex-wrap:wrap}
+ nav a{white-space:nowrap}
+}
+</style>
+</head>
+<body><main>
+<header>
+<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m24 2 20 35-20-10L4 37Zm0 12v13m-12 8 12 9 12-9M7 15l3-5 5-2m18 0 5 2 3 5"/></svg>
+<div class="name">星潮 · 回港图鉴<small>Starwake &nbsp; / &nbsp; 167</small></div>
+<nav><a href="fleet-158.csv">舰船数据表</a><a href="http://127.0.0.1:8791/?pilots=1">打开试玩服 ↗</a></nav>
+</header>
+<div class="selectors">
+<label><span>舰船</span><select id="fleet"></select></label>
+<label><span>港口</span><select id="dock"></select></label>
+<label><span>安等</span><select id="sec" aria-label="安等"><option>低安</option><option>零安</option><option>高安</option></select></label>
+</div>
+<div class="grid">
+<aside>
+<div class="finder"><div class="heading"><h2>舰船名录</h2><small id="count"></small></div>
+<input type="search" placeholder="舰名或型号" id="find" aria-label="搜索舰船"><select id="grade" aria-label="舰种"></select>
+</div>
+<div id="results"></div>
+</aside>
+<div class="right">
+<div class="block" id="focus" aria-live="polite"></div>
+<div class="block">
+<div class="tabs" aria-label="资料类型"><button data-tab="0">可用泊位</button><button data-tab="1">船体与舱容</button><button data-tab="2">船台用料</button></div>
+<div id="readout"></div>
+</div>
+</div></div>
+<footer>《星潮》0.167.0 · 本地查询，不连接角色或存档。<a href="https://wiki.eveuniversity.org/Capital_ships">舰种分类参考 ↗</a><a href="https://sde.evetech.net/tranquility/20261217T111834Z/">配方数值来源 ↗</a></footer>
+</main>
+<script>
+const {ships,terminals,types,recipes,names}={:STARWAKE:}
+const $=id=>document.getElementById(id)
+const url=new URLSearchParams(location.search)
+const initial=(key,max,d)=>url.has(key)&&/^\d+$/.test(url.get(key))&&Number(url.get(key))<max?Number(url.get(key)):d
+let i=initial('ship',ships.length,189),j=initial('port',terminals.length,0),tab=initial('tab',3,0)
+const num=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2})
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const choices=['—','✓','↑']
+const actions=['无法停靠','可申请停靠','只能首次出港']
+const opts=(list,fn)=>list.map((e,k)=>`<option value="${k}">${safe(fn(e,k))}</option>`).join('')
+$('fleet').innerHTML=opts(ships,h=>h.code+'　'+h.name+' · '+h.family)
+$('dock').innerHTML=opts(terminals,x=>x.item?x.label+' · '+x.name:x.name)
+$('grade').innerHTML='<option value="-1">全部舰种</option>'+opts(types,s=>s)
+$('sec').selectedIndex=initial('sec',3,0)
+const high=()=> $('sec').selectedIndex===2
+const rating=(h,p)=>high()&&h.capital?0:h.ratings[p]
+const dot=r=>`<strong class="tone${r}" aria-label="${actions[r]}">${choices[r]}</strong>`
+function center(){
+ const selected=document.querySelector('#results [aria-current="true"]'),list=$('results')
+ if(!selected)return
+ const a=selected.getBoundingClientRect(),b=list.getBoundingClientRect()
+ if(a.top<b.top||a.bottom>b.bottom)list.scrollTop+=a.top-b.top-(b.height-a.height)/2
+ if(a.left<b.left||a.right>b.right)list.scrollLeft+=a.left-b.left-(b.width-a.width)/2
+}
+function matches(reset=false){
+ const q=$('find').value.trim().toLowerCase(),g=Number($('grade').value)
+ let seen=0
+ $('results').innerHTML=ships.map((h,k)=>{
+   if(g!==-1&&g!==h.grade||![h.code,h.name,h.family,h.group,h.role].some(s=>(s||"").toLowerCase().includes(q)))return ''
+   seen++
+   return `<button class="pick" data-ship="${k}" aria-current="${k===i}"><img loading="lazy" alt="" src="../web/${h.art}"><span><b>${safe(h.name)}</b><small>${safe(h.code)} · ${safe(h.family)}</small></span>${dot(rating(h,j))}</button>`
+ }).join('')||'<div class="empty">没有匹配的舰船，试试其他舰名或舰种。</div>'
+ $('count').textContent=seen+' / '+ships.length
+ if(reset){$('results').scrollTop=0;$('results').scrollLeft=0}
+}
+function explain(h,p,r){
+ if(high()&&h.capital)return '高安禁止常规旗舰和超级旗舰进入。这里显示的是航行限制，切换到低安或零安可查泊位。'
+ if(r===2)return '此坞能交付新造舰，离港后不能再开回来。'+(h.capital===2?'建造还须满足主权零安条件。请先安排 XL 城塞。':'可换普通空间站、L 或 XL 城塞、XL 工程坞。')
+ if(h.capital===2)return r?'已满足超级旗舰泊位要求。停好后可在机库内安全离舰，驾驶太空舱去普通空间站。':'超级航母和泰坦只能停靠 XL 城塞。前往普通空间站时，可先在城塞内换成太空舱。'
+ if(!r)return j===14?'L 精炼厂只接受工业旗舰与较小舰船。':'此设施没有适配的旗舰泊位。请从下方寻找可用港口。'
+ if(h.line==='CI'&&j===14)return '工业旗舰可使用 L 精炼厂的专用泊位。'
+ if(h.line==='JF')return '跳跃货舰可以通过星门进入高安。此表只判断停靠条件。'
+ if(!h.capital)return '所有尺寸的泊位都能接纳此舰种。进港前请核对设施状态和使用权。'
+ return '普通旗舰可回到低安或零安的普通空间站、L 或 XL 城塞和 XL 工程坞。'
+}
+function image(x,side,stamp){
+ return `<div><img src="../web/${x.art}" alt="${safe(x.name)}"><small>${safe(side)}</small><span>${safe(stamp)}</span></div>`
+}
+function focus(){
+ const h=ships[i],p=terminals[j],r=rating(h,j)
+ $('focus').innerHTML=`<div class="titlebar"><div><small>${safe(h.code)} &nbsp; / &nbsp; ${safe(h.family)}</small><h1>${safe(h.name)}</h1></div><div class="tag">前往　${safe(p.name)}${p.item?' · '+safe(p.label):''}</div></div><div class="art">${image(h,'舰船','全长 '+num(h.length)+' m')}${image(p,'泊位',p.item?p.services+' 个服务槽':'空间站 · 代表外形')}</div>
+ <div class="stripe tone${r}"><b>${choices[r]}　${actions[r]}</b><div>${explain(h,p,r)}</div></div><p class="note">两幅预览分别取景。最终许可取决于安等、设施状态、军团授权、计时和实际距离。</p>
+ ${['DN','ND','XD','LC'].includes(h.line)?`<p class="note"><a data-book href="siege-167.html#${safe(h.code)}/tour">查看${safe(h.name)}的热翼动作</a>　·　<a data-furnace href="systems-159.html?ship=${i}&amp;id=7619">会战设备与补给</a></p>`:''}`
+}
+function ports(h){
+ return `<div class="ports">`+terminals.map((x,n)=>`<button class="berth" aria-pressed="${j===n}" data-port="${n}"><img loading="lazy" alt="" src="../web/${x.art}"><span><b>${safe(x.label)}</b><small>${safe(n?x.name:'NPC')}</small></span>${dot(rating(h,n))}</button>`).join('')+
+ '</div><p class="note">✓ 可提交停靠申请　　 ↑ 可交付新舰，出港后无法返泊　　 — 当前条件下无法停靠</p>'
+}
+function facts(data){
+ return '<div class="spec">'+data.filter(([,v])=>v!=null).map(([k,v,u])=>`<div class="value"><span>${safe(k)}</span><b>${safe(typeof v==='string'?v:num(v))}${u?' '+u:''}</b></div>`).join('')+'</div>'
+}
+function stats(h){
+ return facts([['全长',h.length,'m'],['宽度',h.beam,'m'],['高度',h.height,'m'],['质量',h.mass,'kg'],['最大速度',h.speed,'m/s'],['跃迁速度',h.warp,'AU/s'],['高 / 中 / 低 / 改装槽',h.slots.join(' / ')],['炮台 / 发射器',h.turrets+' / '+h.launchers],['普通货舱',h.hold,'m³'],['舰船维护舱',h.hangar,'m³'],['舰队机库',h.cargoAux,'m³'],['基础设施舱',h.infrastructure,'m³'],['矿物舱',h.miningHold,'m³'],['无人机舱',h.bay||null,'m³'],['舰载机舱',h.fighterBay||null,'m³'],['舰载机弹射管',h.tubes||null,'条']])+
+ '<p class="note">表中列出空船基础值。实际航速、舱容与装配能力还会受到驾驶员技能和装备影响。</p>'
+}
+function parts(m,amount=1){
+ return Object.entries(m.inputs).map(([key,n])=>{
+  const v=recipes[key],count=n*amount
+  const head=`${safe(names[key])} <b>× ${num(count)}</b>`
+  if(!v)return '<div class="line">'+head+'</div>'
+  const runs=Math.ceil(count/v.units)
+  return `<details><summary>${head}</summary><div class="details"><div class="note">${num(runs)} 批，每批 ${num(v.units)} 件</div>${parts(v,runs)}</div></details>`
+ }).join('')
+}
+function work(h){
+ if(!h.plan)return `<div class="empty">${h.code==='SP-01'?'太空舱随驾驶员使用，无需购买整舰图匣。':'该舰不使用本页的旗舰部件工单。可在游戏内打开「舰船整备 → 机库与采购」查看获取方式。'}</div>`
+ const plan=recipes[h.plan],pm=plan.parent?ships[plan.parent]:null
+ return `<div class="heading"><h2>${safe(names[h.plan])}</h2><small>单舰用料</small></div>
+ <p class="note">${safe(h.how)}。每次使用一份图匣。下列是基础用料，结算前以所选工厂的实际报价为准。</p>
+ <div class="products"><div><div class="lines"><h3>开工条件</h3>${plan.skills.map(([k,v])=>`<div class="line">${safe(k)}<b>${['','I','II','III','IV','V'][v]}</b></div>`).join('')}<div class="line">基础工时<b>${num(plan.seconds)} 秒</b></div>
+ ${pm?`<p class="note">本单还会消耗一艘已准备好的基础舰。</p><button class="slim" data-ship="${plan.parent}">查看 ${safe(pm.name)} ↗</button>`:''}</div></div><div class="lines"><h3>部件清单 · 展开查看原料</h3>${parts(plan)}</div></div>`
+}
+function section(){
+ for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(Number(b.dataset.tab)===tab))
+ $('readout').innerHTML=[ports,stats,work][tab](ships[i])
+}
+function update(){
+ $('fleet').value=String(i)
+ $('dock').value=String(j)
+ matches()
+ center()
+ focus()
+ section()
+}
+$('find').addEventListener('input',()=>matches(true))
+$('grade').addEventListener('change',()=>matches(true))
+$('fleet').addEventListener('change',e=>{i=Number(e.target.value);$('grade').value='-1';$('find').value='';update()})
+$('dock').addEventListener('change',e=>{j=Number(e.target.value);update()})
+$('sec').addEventListener('change',update)
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button')
+ if(!button)return
+ const {ship,port,tab:t}=button.dataset
+ if(t!==undefined){tab=Number(t);section();return}
+ if(port!==undefined)j=Number(port)
+ if(ship!==undefined){
+  if(button.closest('#readout')){$('grade').value='-1';$('find').value=''}
+  i=Number(ship)
+ }
+ update()
+ if(button.classList.contains('berth'))$('focus').scrollIntoView({block:'nearest'})
+ if(ship!==undefined)document.querySelector('#results [aria-current="true"]')?.focus({preventScroll:true})
+})
+update()
+requestAnimationFrame(center)
+</script></body></html>

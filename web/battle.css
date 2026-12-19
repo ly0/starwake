@@ -1,0 +1,656 @@
+/* Upper to lower tracks match the direction of penetration. */
+:root {
+  --guard-blue: #85e0fc;
+  --plate-silver: #e4eaf4;
+  --frame-copper: #ff9469;
+}
+.vitals .stats .shipname {
+  margin-bottom: 5px;
+}
+.vitals .stats .meter {
+  height: clamp(14px, 1.93vh, 17px);
+}
+.vitals .stats .meter .icon {
+  height: 14px;
+}
+#shield.meter {
+  color: var(--guard-blue);
+}
+#armor.meter {
+  color: var(--plate-silver);
+}
+#hull.meter {
+  color: var(--frame-copper);
+}
+#gauge .critical {
+  stroke: #ff5964;
+}
+.stats .meter.critical span {
+  color: #ff9090;
+}
+.stats .meter.critical div {
+  background: #71303b;
+}
+.stats .meter.critical b {
+  background: #ff5964;
+}
+#locks .subject .contact-bands:not([hidden]) {
+  display: flex;
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  gap: 1px;
+  height: 4px;
+  background: #070e14;
+}
+.contact-bands > em {
+  flex: 1;
+  color: var(--guard-blue);
+  background: linear-gradient(to right, currentColor var(--level), #344456 var(--level));
+}
+.contact-bands > em:nth-child(2) {
+  color: var(--plate-silver);
+}
+.contact-bands > em:nth-child(3) {
+  color: var(--frame-copper);
+}
+.contact-bands > em.broken {
+  background: repeating-linear-gradient(-50deg, #903937 0 1px, #3f2028 1px 4px);
+}
+body > #locks > [data-locked] .subject:not([data-job=''])::after {
+  bottom: 4px;
+}
+
+#radio .tabs #battle-open {
+  flex: none;
+  color: #a8dce8;
+  width: 27px;
+  padding: 0;
+  border-inline-start: 1px solid #cde6ff20;
+}
+#radio .tabs :is(#battle-open, #local-open) .icon {
+  width: 16px;
+  height: 16px;
+}
+#radio .tabs #battle-open:is(:hover, [aria-expanded='true']) {
+  color: white;
+  background: #719ac23b;
+}
+#radio .tabs #battle-open.new-hit {
+  color: #fbc789;
+  box-shadow: inset 0 -2px #fbc789;
+}
+#radio {
+  container-name: war-radio;
+  container-type: inline-size;
+}
+@container war-radio (max-width:330px) {
+  #radio .tabs button[data-channel] {
+    padding-inline: 2px;
+  }
+  #radio .tabs :is(#local-open, #battle-open) {
+    width: 22px;
+  }
+  #radio .tabs .grow {
+    display: none;
+  }
+  #radio .tabs .move-handle {
+    flex: 0 0 12px;
+  }
+  #radio #locals {
+    margin-left: 2px;
+  }
+}
+@container war-radio (max-width:275px) {
+  #radio .tabs .journal-long {
+    display: none;
+  }
+  #radio .tabs button:not(.square) {
+    font-size: 11px;
+  }
+  #radio .tabs button.square {
+    width: 22px;
+  }
+}
+@container war-radio (max-width:226px) {
+  #radio #locals {
+    display: none;
+  }
+  #radio .tabs button[data-channel] {
+    padding-inline: 0;
+  }
+  #radio .tabs .move-handle {
+    display: none;
+  }
+}
+#battle {
+  --war-out: #83e7ff;
+  --war-into: #ff9373;
+  --war-aid: #79e5bb;
+  --war-hair: #bfe3ff21;
+  --war-dim: #97adbf;
+  --war-type: #e2ebf5;
+  --war-grid: 60px 56px minmax(90px, 1fr) repeat(3, minmax(48px, 0.34fr)) minmax(58px, 0.4fr);
+  --war-face: var(--digits), monospace;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 32;
+  left: clamp(12px, 6vw, 84px);
+  top: clamp(6px, 13vh, 129px);
+  width: min(var(--war-w, 590px), calc(100vw - 8px));
+  height: min(var(--war-h, clamp(410px, 63vh, 640px)), calc(100dvh - 8px));
+  container: war / size;
+  border: 1px solid #7595a975;
+  border-top: 1px solid #70c4d4;
+  box-shadow:
+    0 12px 46px #0008,
+    0 0 0 1px #030a1299,
+    inset 0 1px #a3edfe29;
+  background: linear-gradient(155deg, #102332f5, #08111df5 56%, #091321fa);
+  backdrop-filter: blur(16px);
+  color: var(--war-type);
+  font-size: 12px;
+  line-height: 1.42;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+#battle[hidden],
+body.cinema #battle,
+#battle [hidden] {
+  display: none !important;
+}
+#battle :is(button, select, input) {
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  min-width: 0;
+}
+#battle :is(button, select):enabled {
+  cursor: pointer;
+}
+#battle :is(button, select, option):enabled:hover {
+  background-color: #70ceff19;
+  color: white;
+}
+#battle :focus-visible {
+  outline: 1px solid var(--war-out);
+  outline-offset: -1px;
+}
+#battle :is(select, button):disabled {
+  opacity: 0.45;
+}
+#battle :is(.war-top, .war-select, .war-figures, .war-filter, .war-confirm, footer) {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+#battle .war-top {
+  height: 36px;
+  padding: 0 5px 0 13px;
+  gap: 14px;
+  background: linear-gradient(102deg, #29526b76, transparent);
+  border-bottom: 1px solid var(--war-hair);
+  touch-action: none;
+  cursor: grab;
+}
+#battle .war-top:active {
+  cursor: grabbing;
+}
+#battle .war-top :is(b, div, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#battle .war-top b {
+  gap: 9px;
+  letter-spacing: 1px;
+  font-size: 14px;
+  font-weight: 550;
+}
+#battle .war-top b svg {
+  color: var(--war-out);
+}
+#battle .war-top div {
+  margin-left: auto;
+}
+#battle .war-top button {
+  height: 29px;
+  width: 30px;
+  color: #a8bfd2;
+}
+#battle .war-live {
+  font-size: 11px;
+  color: #8cd7c5;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#battle .war-live::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+}
+#battle.is-still :is(.war-live, [data-war='freeze']) {
+  color: #ffd08a;
+}
+#battle .war-select {
+  padding: 9px 12px 0;
+  gap: 9px;
+}
+#battle .war-select :is(label, select) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b7d1e5;
+  border: 1px solid var(--war-hair);
+  height: 27px;
+  padding: 0 7px;
+  background: #0004;
+}
+#battle .war-select select {
+  flex: 1;
+  text-overflow: ellipsis;
+}
+#battle .war-select option {
+  background: #14232f;
+  color: white;
+}
+#battle .war-select label {
+  width: 37%;
+  box-sizing: border-box;
+}
+#battle .war-select :is(input, input:focus-visible) {
+  width: 100%;
+  flex: 1;
+  height: 100%;
+  outline: none;
+  appearance: auto;
+}
+#battle .war-select label:focus-within {
+  border-color: #7cbac9;
+}
+#battle .war-select input::placeholder {
+  font-size: 12px;
+  color: #8097aa;
+}
+#battle :is(.war-out, .war-all) {
+  --ink: var(--war-out);
+}
+#battle .war-into {
+  --ink: var(--war-into);
+}
+#battle .war-aid {
+  --ink: var(--war-aid);
+}
+#battle .war-denied {
+  --ink: #c0c9dc;
+}
+#battle .war-figures {
+  margin: 13px 0 7px;
+}
+#battle .war-figures div {
+  padding: 0 14px;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#battle .war-figures div + div {
+  border-left: 1px solid var(--war-hair);
+}
+#battle .war-figures span {
+  color: #cfe0ef;
+}
+#battle .war-figures strong {
+  color: var(--ink);
+  font: 500 clamp(16px, 4.3cqw, 25px)/1.3 var(--war-face);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#battle .war-figures small {
+  font-size: 11px;
+  color: var(--war-dim);
+}
+#battle .war-curve {
+  flex: none;
+  padding: 0 13px 5px;
+}
+#battle .war-curve svg {
+  display: block;
+  height: clamp(32px, 9cqh, 57px);
+  width: 100%;
+}
+#battle .war-focus {
+  fill: transparent;
+}
+#battle .war-curve g:hover .war-focus {
+  fill: #acdafa2d;
+}
+#battle .war-curve div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 10.5px var(--war-face);
+  color: var(--war-dim);
+}
+#battle .war-filter {
+  border-block: 1px solid var(--war-hair);
+  background: #09162288;
+  padding: 0 5px;
+  gap: 2px;
+}
+#battle .war-filter button {
+  color: #afc4d1;
+  line-height: 30px;
+  flex: 1;
+  position: relative;
+  white-space: nowrap;
+  text-align: center;
+}
+#battle .war-filter button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--ink);
+  color: var(--ink);
+  background-color: #cef6ff0d;
+}
+#battle .war-filter button span {
+  margin-left: 6px;
+  font: 11px var(--war-face);
+  color: #97acbf;
+}
+#battle .war-grid {
+  display: grid;
+  grid-template-columns: var(--war-grid);
+  align-items: center;
+  width: 100%;
+  padding-inline: 13px;
+  box-sizing: border-box;
+  gap: 4px;
+}
+#battle .war-grid > :nth-child(n + 4) {
+  text-align: right;
+}
+#battle .war-head {
+  flex: none;
+  height: 26px;
+  color: var(--war-dim);
+  font-size: 11px;
+}
+#battle .war-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #52708077 #07131a;
+  overflow-anchor: none;
+}
+#battle .war-grid.war-hit {
+  height: 43px;
+  min-height: 43px;
+  background: linear-gradient(90deg, #87b9d209, transparent);
+  border-bottom: 1px solid #a4dfff0f;
+  box-shadow: inset 2px 0 color-mix(in srgb, var(--ink) 75%, transparent);
+  font: 12px var(--war-face);
+}
+#battle .war-grid.war-hit[aria-expanded='true'] {
+  background-color: #23537066;
+}
+#battle .war-grid.war-hit > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#battle .war-grid.war-hit > b {
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 450;
+}
+#battle .war-grid.war-hit > :is(b, strong) {
+  color: var(--ink);
+}
+#battle .war-grid.war-hit bdi {
+  font:
+    13px system-ui,
+    sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+#battle .war-grid.war-hit :is(time, small) {
+  font-size: 11px;
+  color: var(--war-dim);
+}
+#battle .war-grid.war-hit small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.44;
+}
+#battle .war-grid.war-hit strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+#battle .war-l0 {
+  color: var(--guard-blue);
+}
+#battle .war-l1 {
+  color: var(--plate-silver);
+}
+#battle .war-l2 {
+  color: var(--frame-copper);
+}
+#battle .war-facts {
+  padding: 7px 16px 9px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  background: #050f19b8;
+  color: #abc1d2;
+  border-bottom: 1px solid var(--war-hair);
+  user-select: text;
+}
+#battle .war-facts b {
+  color: var(--war-type);
+  font-size: 13px;
+}
+#battle :is(.war-quiet button, .war-more) {
+  color: var(--war-out);
+  width: 100%;
+  line-height: 32px;
+  text-align: center;
+}
+#battle .war-confirm {
+  gap: 8px;
+  padding: 5px 12px;
+  justify-content: flex-end;
+  background: #382426;
+}
+#battle .war-confirm span {
+  flex: 1;
+}
+#battle .war-confirm button {
+  padding: 3px 6px;
+  white-space: nowrap;
+}
+#battle .war-confirm [data-war='erase'] {
+  background: #aa4b3b;
+  color: white;
+}
+#battle footer {
+  padding: 0 24px 0 12px;
+  gap: 8px;
+  border-top: 1px solid var(--war-hair);
+  height: 31px;
+}
+#battle footer span {
+  flex: 1;
+  color: var(--war-dim);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#battle footer button {
+  color: #b6cee1;
+  line-height: 24px;
+  padding-inline: 5px;
+}
+#battle .war-grip {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    #97b1c6 4px 5px,
+    transparent 5px 8px,
+    #97b1c6 8px 9px,
+    transparent 9px
+  );
+}
+#battle .war-quiet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--war-dim);
+  gap: 6px;
+  padding: 9px;
+}
+#battle .war-quiet b {
+  font-weight: 500;
+  color: var(--war-type);
+  font-size: 13px;
+}
+#battle .war-readout {
+  display: grid;
+  gap: 9px;
+  width: min(91%, 369px);
+  margin-bottom: 16px;
+}
+#battle .war-readout div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#battle .war-readout i {
+  flex: 1;
+  height: 4px;
+  transform: skew(-19deg);
+  background: linear-gradient(to right, currentColor var(--left), #334252 var(--left));
+}
+#battle .war-readout b {
+  font: 12px var(--war-face);
+  color: inherit;
+  width: 107px;
+  text-align: right;
+}
+#battle.is-empty :is(.war-head, .war-filter, .war-figures, .war-curve, .war-select) {
+  display: none;
+}
+#battle.war-mini {
+  width: min(var(--war-w, 382px), calc(100vw - 8px));
+  height: min(208px, calc(100dvh - 8px));
+}
+#battle.war-mini
+  :is(.war-select, .war-grip, .war-curve, .war-filter, .war-figures small, footer, .war-readout) {
+  display: none;
+}
+#battle.war-mini .war-figures {
+  margin: 7px 0 4px;
+}
+#battle.war-mini .war-figures strong {
+  font-size: 16px;
+}
+@container war (max-height:435px) {
+  #battle .war-curve {
+    display: none;
+  }
+  #battle .war-figures {
+    margin: 7px 0;
+  }
+  #battle .war-figures small {
+    display: none;
+  }
+  #battle .war-figures strong {
+    font-size: 17px;
+  }
+}
+@container war (max-height:335px) {
+  #battle .war-figures div {
+    padding-inline: 8px;
+  }
+  #battle .war-figures span {
+    font-size: 11px;
+  }
+  #battle .war-readout {
+    display: none;
+  }
+}
+@container war (max-width:498px) {
+  #battle .war-grid {
+    grid-template-columns: 47px 40px minmax(72px, 1fr) repeat(3, minmax(25px, 0.32fr)) 47px;
+    gap: 3px;
+    padding-inline: 7px;
+  }
+  #battle .war-grid.war-hit {
+    font-size: 11px;
+  }
+  #battle .war-grid.war-hit time {
+    font-size: 10px;
+    letter-spacing: -0.5px;
+  }
+  #battle .war-grid.war-hit bdi {
+    font-size: 12px;
+  }
+  #battle .war-grid.war-hit strong {
+    font-size: 12px;
+  }
+  #battle .war-filter button {
+    font-size: 11px;
+  }
+  #battle .war-filter button span {
+    font-size: 10px;
+    margin-left: 3px;
+  }
+  #battle .war-figures div {
+    padding-inline: 9px;
+  }
+  #battle .war-figures small {
+    font-size: 10px;
+    letter-spacing: -0.4px;
+  }
+}
+@container war (max-width:365px) {
+  #battle .war-grid {
+    grid-template-columns: 40px minmax(64px, 1fr) repeat(3, minmax(28px, 0.36fr)) 44px;
+  }
+  #battle .war-grid > :first-child {
+    display: none;
+  }
+  #battle .war-filter button span {
+    display: none;
+  }
+}

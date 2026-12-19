@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星潮 · 舰载系统图鉴</title>
+<style>
+:root{--sky:#07101a;--line:#264052;--fg:#e0edf5;--dim:#96adbd;--ice:#7fdce6;--gold:#f1c486;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 55% -140px,#16344b 0,transparent 790px),linear-gradient(125deg,#060f18,#091724 50%,#070f17);color:var(--fg);font:14px/1.66 system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
+main{width:min(1660px,100%);margin:auto;padding:18px clamp(14px,3vw,52px) 40px}
+a{text-decoration:none;color:var(--ice)}a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit;background:#0a1722;border:1px solid #344e61;border-radius:3px;padding:7px 10px;min-width:0;max-width:100%}
+button,select,summary,label{cursor:pointer}
+button:hover,select:hover{color:#fff;background:#183242;border-color:#70c6cc}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header,header a,.row,nav,footer,.badge,.art-head,.actions,.notes,.tabbar{display:flex;align-items:center;gap:14px}
+header{padding-bottom:13px;border-bottom:1px solid var(--line)}
+header strong{letter-spacing:.24em;font-size:15px}
+header strong small,.micro,header small,.stat small{display:block;letter-spacing:.17em;text-transform:uppercase;color:var(--dim);font:11px/1.6 var(--mono)}
+header svg{width:41px;color:var(--ice)}header a{gap:6px}
+nav{margin-left:auto;gap:clamp(10px,2vw,30px);font-size:13px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(25px,2.1vw,34px);letter-spacing:.045em;font-weight:590}
+h2{font-weight:580;font-size:clamp(19px,1.5vw,24px);line-height:1.4}
+h3{font-size:14px;font-weight:630;letter-spacing:.025em}
+em{font-style:normal;color:var(--ice)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0 17px;gap:14px}
+.top p,footer,p.dim,small,#shipFacts{color:var(--dim)}
+.metrics{display:flex;align-items:center;gap:24px}
+.metrics div{border-left:1px solid var(--line);padding:0 0 0 20px;white-space:nowrap}
+.metrics b{display:block;color:var(--ice);font:24px/1.4 var(--mono)}
+.panel,.index{background:linear-gradient(119deg,#1125359c,#09141fde);border:1px solid var(--line);min-width:0}
+.panel{padding:18px 20px}
+.cols{display:grid;align-items:start;gap:15px;grid-template-columns:minmax(245px,24%) minmax(310px,1fr) minmax(275px,28.5%)}
+.stack{display:grid;gap:15px;min-width:0}
+.index{position:sticky;top:10px;overflow:hidden}
+.search{display:grid;grid-template-columns:1fr auto;gap:7px;padding:13px}
+.search input{width:100%;grid-column:1/-1}
+.search select{width:100%}
+#count{color:var(--dim);font:12px var(--mono);align-self:center}
+.gridlist{height:clamp(450px,calc(100svh - 316px),940px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#386177 transparent}
+.pick{display:flex;align-items:center;gap:8px;background:none;width:100%;border:0;border-radius:0;padding:8px 9px;text-align:left;border-top:1px solid #203545;min-height:76px}
+.pick:hover{background:#193141}
+.pick[aria-current=true]{box-shadow:inset 2px 0 var(--gold);background:linear-gradient(90deg,#24465a,#153242);color:white}
+.pick img{width:clamp(49px,4vw,67px);aspect-ratio:1;flex:none;object-fit:contain}
+.pick b{font-size:14px;font-weight:560}.pick small{display:block;color:var(--dim);font-size:11.5px}
+label>span{display:block;color:var(--dim);font-size:12px;letter-spacing:.045em;margin-bottom:5px}
+.filters{display:flex;align-items:center;gap:8px;padding:1px 13px 13px;color:var(--dim)}
+.filters input{accent-color:#65c9d6;margin:0}
+.link{background:none;border:none;color:var(--ice);padding:4px 0}
+.empty{padding:23px 20px;color:var(--dim);display:grid;gap:12px}
+.sheet{padding:0}
+.art-head{justify-content:space-between;padding:18px 20px 14px}
+#label{color:var(--gold);margin-bottom:5px}
+figure{position:relative;overflow:hidden;display:grid;place-items:center;height:clamp(220px,29vh,350px);border-block:1px solid var(--line);background:
+ linear-gradient(#89deff08 1px,transparent 1px) 50% 50% / 34px 34px,
+ linear-gradient(90deg,#89deff08 1px,transparent 1px) 50% 50% / 34px 34px,
+ radial-gradient(ellipse at 50% 42%,#264961,#0b1c2d 62%,#081522)}
+figure svg{position:absolute;width:min(98%,420px);height:105%;pointer-events:none;opacity:.41;color:#76b9c9}
+#unit{width:100%;height:100%;object-fit:contain;position:absolute;filter:drop-shadow(0 13px 15px #03070d)}
+figure aside{position:absolute;inset:14px;display:flex;justify-content:space-between;pointer-events:none;color:#9db9c9;font:11px var(--mono);letter-spacing:.14em}
+figure aside span{align-self:end}
+#sku{color:var(--dim);font:13px var(--mono)}
+#blurb{padding:15px 20px 0;line-height:1.8}
+#modifiers{display:flex;flex-wrap:wrap;gap:6px;padding:11px 20px 16px}
+#modifiers:empty{padding-top:2px}
+.chip{font-size:12px;background:#122e3d;color:#afe6e6;padding:4px 8px;border:1px solid #264452}
+#stats,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#213748;border-top:1px solid var(--line)}
+.stat{background:#0c1a28;padding:10px 18px}
+.stat small{font:12px/1.7 system-ui,sans-serif;letter-spacing:.02em}
+.stat:last-child:nth-child(odd){grid-column:1/-1}
+.stat b{display:block;font-weight:560;overflow-wrap:anywhere}
+.heading{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:12px}
+.heading small{font-size:12px}
+.badge{gap:8px;background:radial-gradient(ellipse at 28% 50%,#17364e,transparent 70%);margin:2px 0}
+.badge img{width:46%;height:106px;object-fit:contain}
+.badge b{display:block;font-size:17px;line-height:1.4}
+.tag{color:var(--gold);font-size:13px}
+.row{justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-top:1px solid #223644;font-size:13px}
+.row>span{color:var(--dim)}.row strong{text-align:right;font-weight:510;overflow-wrap:anywhere}
+.tight{font-size:12px;line-height:1.7;color:var(--dim);margin:8px 0}
+#vessel,#charge,select#ammo{width:100%}
+#result{margin:10px 0;padding:9px 12px;background:#153443;color:var(--ice);font-size:13px;border-left:2px solid var(--ice)}
+#result[data-no=true]{color:var(--gold);background:#382d1e84;border-left-color:var(--gold)}
+#travel,#heatBook:not([hidden]){display:block;padding-top:8px}
+.action{color:#b9e8ea;font-size:13px;padding:5px 8px;text-align:left}
+.actions{gap:6px;flex-wrap:wrap}
+#links .action{display:flex;align-items:center;gap:6px}
+#links img{width:28px;height:28px;object-fit:contain}
+#shipList{max-height:265px;overflow-y:auto;gap:5px;margin-top:10px}
+#shipList [aria-pressed=true]{color:var(--gold);border-color:#977a4d}
+#supply label{display:block;margin:9px 0}#supply .row strong{color:var(--ice)}
+#supply #bill{background:#071522;border:1px solid #203949;padding:5px 10px;margin-top:12px}
+#supply #bill .row:first-child{border:0}
+#skills:empty:after{content:'无独立技能门槛';color:var(--dim);font-size:13px}
+#links:empty{display:none}
+[hidden]{display:none!important}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:15px;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}
+@media(max-width:1110px){.cols{grid-template-columns:minmax(225px,26%) 1fr minmax(235px,27%);gap:10px}.panel{padding:14px}.sheet{padding:0}.stat{padding:8px 12px}.pick b{font-size:13px}.metrics{gap:13px}.metrics div{padding-left:13px}.metrics b{font-size:20px}.art-head{padding:14px}}
+@media(max-width:915px){.cols{grid-template-columns:minmax(215px,30%) minmax(0,1fr)}.stack:last-child{grid-column:2}.metrics{display:none}.index{grid-row:span 2}.gridlist{height:clamp(320px,calc(100svh - 310px),840px)}nav a:nth-child(2){display:none}}
+@media(max-width:680px){main{padding:12px 11px 24px}.cols{display:flex;flex-direction:column;gap:12px;align-items:stretch}.index{position:static}.top{padding:14px 0}.top p{font-size:12px}.gridlist{height:164px}.pick{min-height:59px;padding:4px 9px}.pick img{width:44px}.pick b{font-size:14px}.pick small{font-size:11px}.filters{padding-bottom:9px}.search{padding:10px}.search input{grid-column:auto}.search{grid-template-columns:minmax(105px,1fr) minmax(110px,40%) auto}#count{font-size:10px}nav{gap:12px}header strong{font-size:12px}header small{font-size:9px}header svg{width:30px}header{gap:7px}nav a:nth-child(3){display:none}.stack{display:contents}.sheet{order:1}#craft{order:2}#fits{order:3}#supply{order:4}#related{order:5}.stack>section:not([id]):not(.sheet){order:6}figure{height:214px}.heading{margin-bottom:8px}.art-head{padding:12px}.art-head h2{font-size:18px}.micro{font-size:10px}#blurb{font-size:13px;padding:12px 14px 0}#modifiers{padding:8px 14px 12px}.stat{padding:9px 12px}.tag{font-size:12px}.action{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <svg viewBox="0 0 44 42" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M22 4L5 35L22 26L39 35L22 4Z M22 13L22 21M16 37L22 33L28 37"/></svg>
+ <strong>星潮<small>STARWAKE</small></strong>
+ <nav><a id="allPorts" href="ports-158.html">回港图鉴</a><a href="systems-159.csv" download>数据表 ↓</a><a href="../output/Starwake-159/index.html">实机画面</a><a href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 ↗</a></nav>
+</header>
+<div class="top"><div><h1>舰载系统图鉴</h1><p>按舰型查设备，按设备查补给。游戏内按 Shift + F 打开舰载系统。</p></div>
+<div class="metrics"><div><b>70</b>舰载设备</div><div><b>72</b>耗材与货物</div><div><b>805</b>适配组合</div></div></div>
+<div class="cols">
+  <aside class="index" aria-label="设备和物资">
+    <div class="search"><input id="find" type="search" placeholder="设备、编号或舰名" aria-label="搜索设备、物品编号或舰名" autocomplete="off" maxlength="60"><select id="types" aria-label="设备分类"></select><span id="count" aria-live="polite"></span></div>
+    <label class="filters"><input id="only" type="checkbox"><span id="filterName">只看适配设备</span></label>
+    <div id="pick" class="gridlist"></div>
+  </aside>
+  <div class="stack">
+    <section class="panel sheet" aria-labelledby="name">
+      <div class="art-head"><div><div id="label" class="micro"></div><h2 id="name"></h2></div><span id="sku"></span></div>
+      <figure>
+        <svg viewBox="0 0 400 360" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true">
+          <circle cx="200" cy="180" r="164" stroke-dasharray="1,6.15"/><circle cx="200" cy="180" r="147" stroke-dasharray="34,83"/><circle cx="200" cy="180" r="120" stroke-dasharray="5,31"/>
+          <path d="M2 180H26 M374 180H398 M200 2V10 M200 350V358 M61 57V45H73 M327 45H339V57 M61 303V315H73 M327 315H339V303"/>
+        </svg>
+        <img id="unit" alt=""><aside><b id="mark"></b><span>01 / SYSTEMS</span></aside>
+      </figure>
+      <p id="blurb"></p><div id="modifiers"></div><div id="stats"></div>
+    </section>
+    <section class="panel" id="fits">
+      <div class="heading"><h3>可装配舰型</h3><small id="fleet"></small></div>
+      <p class="tight">点舰名查看该船的装配与停靠条件。</p>
+      <div id="shipList" class="actions"></div>
+    </section>
+    <section class="panel"><div class="heading"><h3>技能要求</h3><small>直接前置</small></div><div id="skills"></div></section>
+  </div>
+  <div class="stack">
+    <section id="craft" class="panel">
+      <div class="heading"><h3>选定舰船</h3><small id="position"></small></div>
+      <select aria-label="选择舰型" id="vessel"></select>
+      <div class="badge"><img alt="" id="hull"><div><small id="code"></small><b id="shipName"></b><small id="model"></small></div></div>
+      <div id="result"></div>
+      <div id="shipFacts"></div>
+      <div class="tight" id="home"></div>
+      <a id="travel" href="ports-158.html">查看该舰停靠与建造条件 →</a>
+      <a id="heatBook" href="siege-167.html" hidden>查看该舰热翼动作与会战操作 →</a>
+    </section>
+    <section id="supply" class="panel">
+      <div class="heading"><h3>备货计算</h3><small>基础用量</small></div>
+      <label><span>每轮使用</span><select id="ammo"></select></label>
+      <label><span>计划轮数</span><input type="number" id="charge" value="1" min="1" max="1000" step="1"></label>
+      <div id="bill" aria-live="polite"></div>
+      <p class="tight">按未加成用量与港务单价估算。技能会降低部分设备的消耗，实际备货量以本舰操作页为准。过桥舰船的通行燃料另计。</p>
+    </section>
+    <section class="panel" id="related">
+      <div class="heading"><h3>配套物资和设备</h3></div>
+      <div id="links" class="actions"></div>
+    </section>
+  </div>
+</div>
+<footer><span>星潮 0.167.0　·　图鉴仅显示基础参数。能否上线还受剩余槽位、技能、CPU、电网和空间安全等级限制。</span>
+ <a href="https://developers.eveonline.com/docs/services/static-data/">数据参考 · CCP 静态数据 ↗</a>
+</footer>
+</main>
+<script>
+'use strict'
+const {objects,ships,kinds,docks}=/* data-tables */
+const by=new Map(objects.map(a=>[a.i,a]))
+const $=k=>document.getElementById(k),num=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:3})
+const esc=u=>String(u).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const g=k=>by.get(+k)
+const label=h=>h.code+' · '+h.name, rows=pairs=>pairs.map(([a,b])=>`<div class="row"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('')
+const art=x=>'../web/'+x.art
+const stat=(key,value)=>`<div class="stat"><small>${esc(key)}</small><b>${esc(value)}</b></div>`
+const url=new URLSearchParams(location.search)
+let a=g(url.get('id'))||g(7648),h=ships[+url.get('ship')]&&url.has('ship')?ships[+url.get('ship')]:ships[a.ships[0]??192]
+const search=x=>[x.i,x.name,x.type,kinds[x.type],x.text,...x.info,...x.ships.map(i=>label(ships[i])+' '+ships[i].type)].join(' ').toLocaleLowerCase()
+const terms=new Map(objects.map(x=>[x,search(x)]))
+$('types').innerHTML='<option value="">全部物品</option><option value="fittings">仅舰载设备</option>'+Object.entries(kinds).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')
+$('vessel').innerHTML=ships.map(x=>`<option value="${x.i}">${esc(label(x)+'　'+x.type)}</option>`).join('')
+function filtered(){
+ const text=$('find').value.trim().toLocaleLowerCase().split(/\s+/),kind=$('types').value
+ return objects.filter(x=>(!kind||(kind==='fittings'?x.rack:x.type===kind))&&(!$('only').checked||x.ships.includes(h.i))&&text.every(word=>terms.get(x).includes(word)))
+}
+function list(focus=false,auto=false){
+ const found=filtered()
+ if(auto&&found.length&&!found.includes(a)){a=found[0];details()}
+ $('count').textContent=found.length+' / '+objects.length
+ $('pick').innerHTML=found.map(o=>`<button type="button" class="pick" data-id="${o.i}" aria-current="${a===o}"><img alt="" loading="lazy" src="${art(o)}"><span><b>${esc(o.name)}</b><small>${esc(kinds[o.type])} · ${o.rack||'#'+o.i}</small></span></button>`).join('')||'<div class="empty">未找到匹配项。<button type="button" id="reset">清除筛选</button></div>'
+ if(focus){
+   const pane=$('pick'),b=pane.querySelector('[aria-current=true]')
+   if(b)pane.scrollTop=b.offsetTop-pane.offsetTop-(pane.clientHeight-b.offsetHeight)/2
+ }else if(auto)$('pick').scrollTop=0
+}
+function vessel(){
+ $('vessel').value=h.i
+ $('filterName').textContent='只看'+h.name+'可用设备'
+ $('position').textContent=h.count+' 款适配'
+ $('shipName').textContent=h.name
+ $('code').textContent=h.code
+ $('model').textContent=h.type+' · '+num(h.m)+' m'
+ $('hull').src=art(h)
+ const valid=a.ships.includes(h.i)
+ $('result').dataset.no=!!a.rack&&!valid
+ $('result').textContent=!a.rack?'货物或耗材，无需占用装备槽':valid?'可装配　·　'+a.rack+'　× 1':h.count?'该设备不适配此舰型':'该舰型没有可装配的旗舰设备'
+ const metrics=[]
+ if(h.charge)metrics.push(['基础电容',num(h.charge)+' GJ'])
+ if(h.places)metrics.push(['移动克隆席位',h.places])
+ if(h.fuel)metrics.push(['跳跃燃料',h.fuel])
+ $('shipFacts').innerHTML=rows(metrics)
+ const places=docks.filter((x,i)=>h.scores[i]===1)
+ $('home').textContent='可回港　'+places.join('、')+'。另需满足安等和准入要求。'
+ $('allPorts').href=$('travel').href='ports-158.html?ship='+h.i
+ $('heatBook').hidden=!['DN','ND','XD','LC'].includes(h.code.split('-')[0])
+ $('heatBook').href='siege-167.html#'+h.code+'/tour'
+ for(const el of $('shipList').children)el.setAttribute('aria-pressed',String(+el.dataset.ship===h.i))
+}
+function supply(){
+ const list=a.material
+ $('supply').hidden=!list.length
+ if(!list.length)return
+ $('ammo').innerHTML=list.map(x=>`<option value="${x.id}">${esc(x.name)} × ${num(a.burn)}</option>`).join('')
+ bill()
+}
+function bill(){
+ const x=a.material.find(k=>k.id===+$('ammo').value)
+ if(!x)return
+ const n=Math.max(1,Math.min(1000,Math.floor(+$('charge').value||1))),quantity=n*a.burn
+ $('bill').innerHTML=rows([['总用量',num(quantity)+' 件'],['载货体积',num(quantity*x.volume/1000)+' m³'],['预计采购额',num(quantity*x.price)+' CR'],['最少采购笔数',num(Math.ceil(quantity/10000))+' 笔']])
+}
+function details(){
+ $('label').textContent=kinds[a.type]+(a.rack?' · '+a.rack:'')
+ $('name').textContent=a.name
+ $('sku').textContent='#'+a.i
+ $('unit').alt=a.name
+ $('unit').src=art(a)
+ $('mark').textContent=a.rack?'MODULE':'CARGO'
+ $('blurb').textContent=a.text
+ $('modifiers').innerHTML=a.info.map(x=>`<span class="chip">${esc(x)}</span>`).join('')
+ $('stats').innerHTML=stat('采购参考',a.price?num(a.price)+' CR':'玩家供应')+stat('单件体积',num(a.volume/1000)+' m³')+a.stats.map(x=>stat(...x)).join('')
+ $('skills').innerHTML=rows(a.skills.map(([n,l,i])=>[n+(i?'　#'+i:''),l]))
+ $('links').innerHTML=a.related.map(k=>g(k)).filter(Boolean).map(x=>`<button type="button" class="action" data-id="${x.i}"><img alt="" loading="lazy" src="${art(x)}">${esc(x.name)}</button>`).join('')
+ $('related').hidden=!$('links').children.length
+ $('fits').hidden=!a.ships.length
+ $('fleet').textContent=num(a.ships.length)+' 艘'
+ $('shipList').innerHTML=a.ships.map(k=>`<button type="button" class="action" data-ship="${k}">${esc(label(ships[k]))}</button>`).join('')
+ supply()
+ vessel()
+}
+function reset(){ $('types').value='';$('find').value='';$('only').checked=false }
+function changeHull(i){
+ h=ships[i]
+ vessel()
+ list(true,true)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.id==='reset'){reset();list(true);return}
+ if(b.dataset.ship!=null){changeHull(+b.dataset.ship);return}
+ if(!b.dataset.id)return
+ const related=b.closest('#links')
+ if(related)reset()
+ a=g(b.dataset.id)
+ details()
+ list(!!related)
+ if(!related)$('pick').querySelector('[aria-current=true]')?.focus({preventScroll:true})
+ if(related||matchMedia('(max-width:680px)').matches)$('name').closest('section').scrollIntoView({block:'nearest'})
+})
+for(const k of ['find','types','only'])$(k).addEventListener('input',()=>list(false,true))
+$('vessel').addEventListener('change',e=>changeHull(+e.target.value))
+$('ammo').addEventListener('change',bill)
+$('charge').addEventListener('input',bill)
+$('charge').addEventListener('change',()=>{$('charge').value=Math.max(1,Math.min(1000,Math.floor(+$('charge').value||1)));bill()})
+details()
+list(true)
+</script>
+</body>
+</html>

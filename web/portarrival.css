@@ -1,0 +1,201 @@
+.dock-memo {
+  margin: 0 10px 5px;
+  border-top: 1px solid #9ecee325;
+  border-bottom: 1px solid #9ecee31a;
+  background: linear-gradient(104deg, #367a8327, #0b1a2321);
+  font-size: 12px;
+  color: #c8d8e1;
+  font-variant-numeric: tabular-nums;
+}
+#services .dock-memo > button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 27px;
+  padding: 4px 7px;
+  font-size: inherit;
+}
+.dock-memo > button b {
+  font-weight: 500;
+  color: #dceff5;
+}
+.dock-memo svg {
+  color: #9cd7e8;
+  flex-shrink: 0;
+}
+.dock-memo small {
+  color: #91decd;
+  margin-left: auto;
+  font-size: 11px;
+}
+.dock-memo > div {
+  padding: 5px 9px 8px;
+  border-top: 1px solid #aedbea23;
+  text-align: left;
+}
+.dock-memo > div strong {
+  color: #f1cb88;
+  font-weight: 500;
+}
+.dock-memo > div span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 5px;
+  color: #a6b7c2;
+}
+.dock-memo > div span b {
+  font-weight: 500;
+  color: #e0eef2;
+}
+.dock-memo p {
+  margin: 6px 0;
+  font-size: 11px;
+  color: #bbd3dc;
+  line-height: 1.55;
+}
+#services .dock-memo > div button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  width: 100%;
+  color: #a8dff6;
+  background: #8ccbe311;
+  border: 1px solid #9dcddd38;
+  font-size: 12px;
+}
+#services .dock-memo button:hover,
+#services .dock-memo button:focus-visible {
+  background: #8ccbe323;
+}
+#services .sliphead.stowed ~ .dock-memo {
+  display: none;
+}
+@media (max-width: 740px) {
+  .dock-memo {
+    margin-left: 5px;
+    margin-right: 5px;
+  }
+  #services .dock-memo > button {
+    min-height: 32px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  #services .dock-memo > div button {
+    min-height: 32px;
+  }
+}
+#services .dock-memo > button[data-act='bay-services'] {
+  display: none;
+}
+@media (max-width: 740px) {
+  /* For the few seconds the berth is in motion, show the control strip
+     and leave the view over the keel open. All services are one tap away. */
+  body.moored:not(.exterior):has(#world[data-mooring])
+    #services:has(.dock-memo:not(.expanded)):not(:has(.stowed))
+    > :not(.dock-memo, .sliphead, .portbuttons) {
+    display: none;
+  }
+  body.moored:not(.exterior):has(#world[data-mooring])
+    #services:not(:has(.stowed))
+    .dock-memo:not(.expanded) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin: 0 7px;
+  }
+  body:has(#world[data-mooring])
+    #services:not(:has(.stowed))
+    .dock-memo:not(.expanded)
+    > button[data-act='bay-services'] {
+    display: flex;
+    padding-inline: 9px;
+    border-left: 1px solid #aad8ff2e;
+    color: #bde5f9;
+  }
+  .dock-memo > div {
+    grid-column: 1/-1;
+  }
+  .dock-memo > button b {
+    white-space: nowrap;
+  }
+  #services .dock-memo small {
+    white-space: nowrap;
+  }
+  body.moored:not(.exterior):has(#services .dock-memo) #toasts:not(#overview > #toasts) {
+    top: auto;
+    bottom: 145px;
+    max-width: calc(100vw - 25px);
+  }
+  body.moored:not(.exterior):has(#services .dock-memo) #toasts > div:not(:last-child) {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  body:has(#world[data-mooring])
+    #services
+    .dock-memo:not(.expanded)
+    > button[data-act='bay-memo']
+    svg:first-child {
+    display: none;
+  }
+}
+
+/* Keep tiny approaches legible in the numbers below the proportional bar. */
+.dock-clock {
+  --align-color: #a7bacd;
+  --leg-color: #71c0eb;
+  --arrival-color: #84e1ce;
+  margin-top: 5px;
+  padding: 6px 0;
+  border-bottom: 1px solid #95adc226;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dock-clock header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #b2cad8;
+}
+.dock-clock header b {
+  color: #eff9ff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dock-clock div {
+  display: flex;
+  height: 3px;
+  margin: 5px 0 6px;
+}
+.dock-clock div i {
+  background: currentColor;
+}
+.dock-clock ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dock-clock :is(i, li):nth-child(1) {
+  color: var(--align-color);
+}
+.dock-clock :is(i, li):nth-child(2) {
+  color: var(--leg-color);
+  text-align: center;
+}
+.dock-clock :is(i, li):nth-child(3) {
+  color: var(--arrival-color);
+  text-align: right;
+}
+.dock-clock li b {
+  display: block;
+  white-space: nowrap;
+  margin-top: 2px;
+  color: #e2eff5;
+  font-weight: 500;
+}

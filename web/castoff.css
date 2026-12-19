@@ -1,0 +1,83 @@
+#services .portbuttons:has([data-act='castoff']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.67fr);
+  gap: 5px;
+  container-type: inline-size;
+}
+#services .portbuttons:has([data-act='castoff']) [data-act='undock'] {
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  gap: 4px;
+}
+#services .portbuttons:has([data-act='castoff']) kbd {
+  position: static;
+  padding: 0 3px;
+}
+#services .portbuttons [data-act='castoff'] {
+  border: 1px solid #ddba795b;
+  color: #f5d695;
+  background: linear-gradient(108deg, #392e21e8, #262528e0);
+  box-shadow: inset 0 1px #f6dbb012;
+  font-size: 13px;
+  font-weight: 530;
+  letter-spacing: 0.5px;
+  gap: 5px;
+}
+#services [data-act='castoff'] small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0;
+  color: #d4bd96;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+}
+#services [data-act='castoff'] small i {
+  font-style: normal;
+}
+@container (max-width:326px) {
+  #services [data-act='castoff'] small i {
+    display: none;
+  }
+}
+#services .portbuttons [data-act='castoff']:hover {
+  background: #493921;
+  border-color: #f5d695;
+}
+@container (max-width:310px) {
+  #services .portbuttons:has([data-act='castoff']) kbd {
+    display: none;
+  }
+}
+@container (max-width:255px) {
+  #services .portbuttons:has([data-act='castoff']) button svg {
+    display: none;
+  }
+  #services .portbuttons:has([data-act='castoff']) button {
+    letter-spacing: 0;
+  }
+}
+@container (max-width:199px) {
+  #services .portbuttons:has([data-act='castoff']) button {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+}
+.castoff-bar {
+  position: relative;
+}
+.castoff-bar::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: var(--covered);
+  height: 2px;
+  pointer-events: none;
+  background: var(--berth);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .castoff-bar::after {
+    transition:
+      width 0.22s linear,
+      background-color 0.22s;
+  }
+}

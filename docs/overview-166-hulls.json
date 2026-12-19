@@ -1,0 +1,132 @@
+{
+  "format": "starwake-overview/2",
+  "library": {
+    "plans": [
+      {
+        "name": "舰体全长",
+        "types": [
+          "raider",
+          "warden",
+          "vacant",
+          "player",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "family",
+          "model",
+          "length"
+        ],
+        "sort": "length",
+        "ascending": false,
+        "range": 0,
+        "relation": "all",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "航站与泊位",
+        "types": [
+          "habitat",
+          "landmark",
+          "beacon",
+          "ferry",
+          "station",
+          "gate",
+          "trader"
+        ],
+        "fields": [
+          "height",
+          "radial"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "marks": "normal",
+        "destination": "ports",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "驾驶员与空舰",
+        "types": [
+          "vacant",
+          "player"
+        ],
+        "fields": [
+          "model",
+          "driveSpeed",
+          "action"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "shading": "identity",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "损管监视",
+        "types": [
+          "raider",
+          "warden",
+          "vacant",
+          "player",
+          "drone",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "shield",
+          "integrity",
+          "action"
+        ],
+        "sort": "integrity",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      }
+    ],
+    "active": 0
+  },
+  "layout": {
+    "main": {
+      "compact": false,
+      "locked": false
+    },
+    "windows": [
+      {
+        "id": 1,
+        "tabs": [
+          "p:驾驶员与空舰",
+          "p:损管监视"
+        ],
+        "active": "p:驾驶员与空舰",
+        "compact": true,
+        "locked": false,
+        "collapsed": false,
+        "ascending": true,
+        "rate": "",
+        "directory": 0,
+        "folded": {
+          "local": false,
+          "far": false,
+          "port": true
+        }
+      }
+    ],
+    "marker": ""
+  }
+}

@@ -1,0 +1,39 @@
+linux=7.0.14-linuxkit vcpu=8 ram=2016336 kB n=400 rate=200 hold=8s interval=2s
+server [GOMAXPROCS=2 GOMEMLIMIT=4GiB]
+2026/12/12 22:02:02 http://127.0.0.1:18788/
+2026/12/12 22:02:02 http://127.0.0.1:18789/
+2026/12/12 22:02:02 http://127.0.0.1:18790/
+2026/12/12 22:02:02 http://127.0.0.1:18791/
+2026/12/12 22:02:02 http://127.0.0.1:18792/
+2026/12/12 22:02:02 http://127.0.0.1:18793/
+2026/12/12 22:02:02 http://127.0.0.1:18794/
+2026/12/12 22:02:02 http://127.0.0.1:18795/
+2026/12/12 22:02:02 http://127.0.0.1:18796/
+2026/12/12 22:02:02 http://127.0.0.1:18797/
+2026/12/12 22:02:02 http://127.0.0.1:18798/
+2026/12/12 22:02:02 http://127.0.0.1:18799/
+2026/12/12 22:02:02 http://127.0.0.1:18800/
+2026/12/12 22:02:02 http://127.0.0.1:18801/
+2026/12/12 22:02:02 http://127.0.0.1:18802/
+2026/12/12 22:02:02 http://127.0.0.1:18803/
+2026/12/12 22:02:02 workload=career compact=true bundled=true packed=true
+2026/12/12 22:02:04 ramp=1.996996626s joined=400 online=400 failed=0 server={Timing:{DuringSave:0 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:5 At:1797112923590 SimUs:3047 DispatchUs:70 TimerUs:172 Save:false} TimerDelayUs:1194 Steps:[10 0 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[10 0 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[10 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:2 LiveMiB:21 GCMs:11 SaveMs:0 StepMs:1.064 PhysicsMs:0.97 DispatchMs:0.093 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:400 Ticks:10 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:400 Checkpoints:0 SaveErrors:0 MaxTickMs:3.118}
+TCP endpoints in ESTABLISHED=832, peak RSS server=58396 kB load=22924 kB, free+reclaimable=1829808 kB
+2026/12/12 22:02:07 online=400 tick=25 late=0 step=1.1ms (sim/dispatch 1.0/0.2ms) peak=3.1ms gc=2 gcCPU=11ms live=21MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+TCP endpoints in ESTABLISHED=832, peak RSS server=65052 kB load=22928 kB, free+reclaimable=1833328 kB
+2026/12/12 22:02:12 online=400 failed=0 disconnected=0
+2026/12/12 22:02:12 hold=8.000s online=400 unique scene/self=400/400 disconnected=0 errors=0 server={Timing:{DuringSave:0 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:5 At:1797112923590 SimUs:3047 DispatchUs:70 TimerUs:172 Save:false} TimerDelayUs:1396 Steps:[50 0 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[50 0 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[50 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:3 LiveMiB:25 GCMs:17 SaveMs:0 StepMs:1.213 PhysicsMs:1.089 DispatchMs:0.123 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:400 Ticks:50 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:2000 Checkpoints:0 SaveErrors:0 MaxTickMs:3.118}
+2026/12/12 22:02:12 ticks=40 late=0 commands sent=1600 server commands=1600 scenes=16000 self=16000 rx=0.8MB/s
+2026/12/12 22:02:12 clients with a measured pong=400
+2026/12/12 22:02:12 MB/s sector frames=0.26 owner=0.18 scope=0.03 other=0.36; monotonically increasing frames checked, private owner ID checked=true
+2026/12/12 22:02:12 steady steps overlapping checkpoint=0 late=0; dropped ticker periods=0
+2026/12/12 22:02:12 steady <=25,50,75,100,125,150,175,200,250,300,400,600,1000,over ms; step=[40 0 0 0 0 0 0 0 0 0 0 0 0 0] sim=[40 0 0 0 0 0 0 0 0 0 0 0 0 0] dispatch=[40 0 0 0 0 0 0 0 0 0 0 0 0 0]
+2026/12/12 22:02:12 command + ping RTT samples=1600 p50=0ms p95=2ms p99=4ms max=11ms
+2026/12/12 22:02:12 step start through scene receive samples=16000 p50=2ms p95=3ms p99=4ms max=7ms
+2026/12/12 22:02:12 per pilot inter-scene interval samples=15600 p50=200ms p95=201ms p99=202ms max=204ms
+2026/12/12 22:02:12 career all phases: clients with profile=400 training receipts=400 order receipts=98 with fills=3; steady extra queries=830
+2026/12/12 22:02:12 Draining sessions and saving pilot profiles
+profile count after server shutdown=400
+VERIFIED pilots=400 bytes=539689 sealed=true sha256=8e817c7d77d949b244b755c1c012fd3d93138c58bfc1ad6a4ee95f2a63745a3e
+VMTEST PASS
+[   10.314251] reboot: Power down

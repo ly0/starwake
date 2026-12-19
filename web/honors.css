@@ -1,0 +1,405 @@
+/* Starwake's enamel and brass insignia atlas, one quarter per side. */
+.insignia {
+  display: inline-block;
+  aspect-ratio: 1;
+  flex: none;
+  background: url(media/insignia.webp) no-repeat;
+  background-size: 400% 400%;
+  mix-blend-mode: screen;
+  filter: contrast(1.17) brightness(0.98) saturate(1.16);
+  mask-image: radial-gradient(ellipse, #000 63%, transparent 73%);
+  vertical-align: middle;
+  width: 100%;
+}
+.insignia.undiscovered {
+  filter: saturate(0.21) contrast(1.2);
+  opacity: 0.52;
+}
+#dialog[data-tab='medals'] {
+  --width: 1024px;
+  --height: 720px;
+}
+.award-room {
+  display: grid;
+  grid-template-columns: 61% minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: linear-gradient(115deg, #081420d9, #0a1524b9);
+}
+.cabinet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.cabinet > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 19px;
+  min-height: 52px;
+  color: var(--quiet);
+  font-size: 12px;
+  background: #09131e5e;
+  border-bottom: 1px solid var(--line);
+}
+.cabinet > div:first-child b {
+  color: #d4dfe9;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.cabinet > div:first-child svg,
+.medal-case small svg {
+  display: inline-block;
+}
+.cabinet > div:first-child svg {
+  color: var(--gold);
+  vertical-align: middle;
+}
+.cabinet strong {
+  font: 16px var(--digits);
+  color: var(--gold);
+}
+.trays {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(126px, 1fr);
+  gap: 6px;
+  padding: 12px;
+  flex: 1;
+  overflow: auto;
+}
+.trays .btn.medal-case {
+  position: relative;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 3px 9px;
+  background: radial-gradient(ellipse at 50% 0%, #6d9dc014, #7396b404 80%), #081220;
+  box-shadow: inset 0 1px #adcdee0b;
+  color: #95aabb;
+  border: 1px solid #93b9e01c;
+  white-space: normal;
+}
+.medal-case .insignia {
+  width: auto;
+  height: min(73%, 91px);
+  max-width: 95%;
+  transition:
+    filter 0.2s,
+    transform 0.2s;
+}
+.trays .btn.earned {
+  color: #e6ddcc;
+  background: radial-gradient(ellipse at 50% -25%, #b8986340, transparent 75%), #0c1723;
+  border-color: #ffdf9438;
+}
+#content .medal-case.earned small {
+  color: #d2b586;
+}
+.trays .btn.medal-case:hover {
+  border-color: #a5d3df7d;
+}
+.trays .btn.medal-case.selected {
+  border-color: #efd596b5;
+  color: #ffebbc;
+  box-shadow:
+    inset 0 -2px #f4d694,
+    inset 0 0 18px #e6c18214;
+  background: linear-gradient(160deg, #94734434, #553a2330);
+}
+.medal-case:where(.selected, :hover) .insignia {
+  opacity: 0.96;
+  filter: contrast(1.17);
+  transform: translateY(-2px);
+}
+.medal-case small svg {
+  vertical-align: -1px;
+}
+.decoration {
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: auto;
+  text-align: center;
+  padding: 0 32px 26px;
+  border-left: 1px solid var(--wire);
+  background:
+    linear-gradient(0deg, #07101bf7 3%, #07121eea 54%, #0a1522b5 100%),
+    url('media/aurora.webp') 50% 0% / cover;
+}
+.decoration > * {
+  flex: none;
+}
+.medal-crown {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 214px;
+  background: radial-gradient(closest-side, #fff0c323, transparent);
+}
+.medal-crown > div {
+  width: min(66%, 209px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: showDecoration 0.41s ease-out;
+}
+.medal-crown > div:before,
+.medal-crown > div:after {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  z-index: -1;
+  border: 1px solid #e5cf973d;
+  box-shadow:
+    0 0 0 6px #e5cf9709,
+    0 0 0 7px #e5cf9715;
+}
+.medal-crown > div:after {
+  inset: -12%;
+  border: 0;
+  box-shadow: none;
+  background: repeating-conic-gradient(#e7cc8f78 0 0.37deg, transparent 0.37deg 4.5deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), black calc(100% - 4px));
+}
+@keyframes showDecoration {
+  from {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+}
+#content .caption-medal small {
+  color: #e0be85;
+  letter-spacing: 2px;
+}
+.caption-medal h2 {
+  font-size: 25px;
+  letter-spacing: 4px;
+  margin: 6px 0 9px;
+  color: #fff2d2;
+  font-weight: 550;
+}
+#content .caption-medal p {
+  min-height: 49px;
+  color: #a3b5c6;
+  font-size: 13px;
+}
+.target-medal {
+  border-top: 1px solid #d9c49133;
+  padding: 16px 0 2px;
+  margin-top: 10px;
+}
+.target-medal .strip {
+  display: block;
+  width: 100%;
+  margin: 11px 0 6px;
+}
+.target-medal .strip.success i {
+  background: #cdb481;
+}
+.target-medal b {
+  line-height: 1.6;
+}
+.gift-medal {
+  margin: 8px 0 10px;
+}
+.gift-medal .btn.text {
+  color: #e7decc;
+}
+.gift-medal i {
+  width: 35px;
+  height: 16px;
+  display: block;
+  background: linear-gradient(
+    118deg,
+    var(--primer) 45%,
+    var(--tone) 45% 68%,
+    var(--fine) 68% 74%,
+    var(--primer) 74%
+  );
+  box-shadow: 0 0 0 1px #b5cbe355;
+}
+.decoration .actionline {
+  justify-content: center;
+  margin: 0;
+}
+.decoration .btn.primary {
+  width: 100%;
+  min-height: 37px;
+}
+.titles .insignia {
+  width: 36px;
+}
+.titles .btn {
+  padding-block: 4px;
+  flex-wrap: wrap;
+}
+.titles .btn span {
+  min-width: 68px;
+}
+#content .titles .btn small {
+  text-align: right;
+  white-space: normal;
+  max-width: 100%;
+}
+#accolade {
+  position: fixed;
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 18px);
+}
+#accolade button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 5px 20px 5px 12px;
+  pointer-events: auto;
+  background: linear-gradient(130deg, #775c374a, transparent 79%), #071523ee;
+  color: #ffdda0;
+  border: 1px solid #ebcb927d;
+  box-shadow:
+    0 8px 32px #01050c70,
+    inset 0 2px #e7c68473;
+  animation: decorationNotice 7.2s both;
+}
+#accolade .insignia {
+  width: 70px;
+}
+#accolade button:hover {
+  border-color: #ffe3b9;
+}
+#accolade button span {
+  display: grid;
+  gap: 4px;
+  min-width: 123px;
+}
+#accolade b {
+  font-size: 17px;
+  letter-spacing: 1.3px;
+  font-weight: 560;
+  color: #fff0c9;
+}
+#accolade small {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+@keyframes decorationNotice {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  5%,
+  93% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@container workstation (max-width:870px) {
+  .decoration {
+    padding: 0 20px 20px;
+  }
+  .trays {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container workstation (max-width:685px) {
+  .award-room {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(191px, 39%) minmax(0, 1fr);
+  }
+  .trays {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px;
+    grid-auto-rows: 109px;
+    gap: 4px;
+  }
+  .trays .btn.medal-case {
+    font-size: 12px;
+    gap: 1px;
+  }
+  .medal-case .insignia {
+    height: min(59px, 16cqi);
+  }
+  #content .medal-case small {
+    font-size: 10px;
+  }
+  .cabinet > div:first-child {
+    min-height: 35px;
+    padding: 0 11px;
+  }
+  .cabinet > div:first-child b {
+    font-size: 12px;
+  }
+  .decoration {
+    border-left: none;
+    border-top: 1px solid var(--wire);
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr);
+    align-content: start;
+    padding: 12px 15px 19px;
+    gap: 6px 14px;
+  }
+  .medal-crown {
+    min-height: 0;
+  }
+  .medal-crown > div {
+    width: min(95%, 105px);
+  }
+  .caption-medal {
+    text-align: left;
+    align-self: center;
+  }
+  .caption-medal h2 {
+    margin: 3px 0;
+    font-size: 19px;
+  }
+  #content .caption-medal p {
+    min-height: 0;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .decoration :is(.target-medal, .gift-medal, .actionline) {
+    grid-column: span 2;
+    margin: 0;
+  }
+  .target-medal {
+    padding: 8px 0 0;
+    margin-top: 5px !important;
+  }
+  .target-medal .strip {
+    margin: 5px 0;
+  }
+}
+@container workstation (max-width:392px) {
+  .trays {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .award-room {
+    grid-template-rows: minmax(160px, 44%) minmax(0, 1fr);
+  }
+  .cabinet > div:first-child span {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medal-crown > div,
+  #accolade button {
+    animation: none;
+  }
+}

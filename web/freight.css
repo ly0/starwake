@@ -1,0 +1,337 @@
+#content .dispatchDesk {
+  --shelf: 221px;
+}
+.freightBrand {
+  position: relative;
+  min-height: 138px;
+  overflow: hidden;
+  background:
+    linear-gradient(130deg, #030e20b5, #11293bb3),
+    url('media/aurora.webp') 58% 36% / cover;
+}
+.freightBrand > div {
+  position: relative;
+  padding: 15px 17px;
+  z-index: 1;
+  pointer-events: none;
+  text-shadow: 0 2px 5px #071421;
+}
+#content .freightBrand h3 {
+  font-size: 19px;
+  letter-spacing: 1.4px;
+}
+#content .freightBrand .vessel {
+  position: absolute;
+  right: -41px;
+  bottom: -57px;
+  width: 265px;
+  height: 217px;
+  filter: drop-shadow(0 5px 12px #0009);
+}
+.freightMenu {
+  min-height: 0;
+  overflow: auto;
+}
+.freightNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 16px;
+  margin-top: auto;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.freightNote svg {
+  flex: none;
+}
+.dispatchDesk .inset {
+  padding-top: 10px;
+}
+#content .dispatchDesk .section-head {
+  margin: 9px 0;
+}
+#content .dispatchDesk .section-head h3 {
+  font-size: 15px;
+}
+.portPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-block: 5px 10px;
+}
+#content .portPills .btn {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  padding: 5px 8px;
+  min-height: 28px;
+  background: #95cbff0c;
+  border-color: #b1d9f419;
+}
+#content .portPills .btn:is(:hover, .selected) {
+  color: #c2efff;
+  background: #42779450;
+  border-color: #95dfff57;
+}
+.freightEmpty {
+  margin: 14px auto 0;
+  text-align: center;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.freightEmpty strong {
+  font-size: 17px;
+}
+#content .freightEmpty .vessel {
+  height: 167px;
+  width: 100%;
+  object-fit: cover;
+  filter: drop-shadow(0 18px 10px #01071487);
+}
+.freightTable {
+  max-height: 137px;
+  overflow: auto;
+  background: #06111d68;
+  margin: 9px 0 16px;
+}
+#content .freightTable > div,
+#content .freightTable > .btn {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.25fr) minmax(85px, 1fr) minmax(66px, 0.7fr) minmax(55px, 0.55fr);
+  text-align: left;
+  gap: 5px;
+  font-size: 12px;
+  padding: 8px 11px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #a3daea21;
+  letter-spacing: 0;
+}
+.freightTable > div {
+  color: var(--quiet);
+  position: sticky;
+  top: 0;
+  background: #112333;
+  z-index: 1;
+}
+.freightTable span:nth-child(n + 3) {
+  text-align: right;
+}
+#content .freightTable .btn {
+  background: #08172562;
+}
+#content .freightTable .btn:hover,
+#content .freightTable .btn.chosen {
+  background: #73d5f526;
+  box-shadow: inset 2px 0 0 #83e1fb;
+}
+#content .freightTable .btn span:nth-child(3) {
+  color: var(--gold);
+}
+#content .freightReceipt .title-block {
+  margin-bottom: 9px;
+}
+#content .freightReceipt .title-block > small {
+  text-align: right;
+}
+.courierPath {
+  display: grid;
+  grid-template-columns: 1fr minmax(120px, 1.2fr) 1fr;
+  position: relative;
+  padding: 18px 21px;
+  border: 1px solid #8ac6f02b;
+  background:
+    linear-gradient(90deg, #0d2439ce, #0c142f99, #0a2036ce),
+    url(media/nocturne.webp) 52% 22% / cover;
+  margin: 10px 0 13px;
+  gap: 12px;
+}
+.courierPath > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.courierPath > div:last-child {
+  justify-items: end;
+}
+.courierPath b {
+  font-size: 15px;
+  text-shadow: 0 1px 3px #020d18;
+}
+.courierPath .leg {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  font-size: 11px;
+  color: var(--blue);
+  justify-content: center;
+  align-items: center;
+}
+.courierPath .leg > span {
+  height: 1px;
+  width: 94%;
+  background: #76dff6bf;
+  display: flex;
+  justify-content: center;
+  position: relative;
+  align-items: center;
+  margin: 7px 0;
+  gap: 2px;
+}
+.courierPath .leg > span:before,
+.courierPath .leg > span:after {
+  content: '';
+  position: absolute;
+  background-color: #9be7fd;
+  width: 7px;
+  height: 7px;
+  left: -5px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 7px #76dff6;
+}
+.courierPath .leg > span:after {
+  left: auto;
+  right: -5px;
+}
+.courierPath .leg i {
+  width: 5px;
+  min-width: 0;
+  max-width: 5px;
+  flex: 1;
+  height: 5px;
+  border-radius: 50%;
+  background: #8ee6ea;
+}
+.courierPath .leg i.risk {
+  background-color: #ff8684;
+}
+.freightFees,
+.bondBox {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+}
+.invoice {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.3fr) minmax(80px, 0.7fr) minmax(95px, 1fr);
+  gap: 9px;
+  margin: 14px 0;
+}
+#content .invoice .field {
+  display: block;
+  min-width: 0;
+}
+#content .invoice .field span {
+  color: var(--quiet);
+}
+#content .invoice :is(input, select) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#content #haulDest {
+  max-width: 53%;
+}
+#content .bondBox .actionline {
+  margin: 0;
+}
+#content .dispatchDesk .advice {
+  margin: 10px 0;
+}
+#content .dispatchDesk .kv {
+  padding-block: 6px;
+}
+#content .dispatchDesk .actionline {
+  margin-top: 13px;
+}
+#content .dispatchDesk .reading .inset > .void {
+  min-height: 295px;
+}
+@container workstation (max-width:780px) {
+  .freightBrand {
+    display: none;
+  }
+  .freightNote {
+    display: none;
+  }
+  .courierPath {
+    padding: 13px 12px;
+  }
+  .freightFees,
+  .bondBox {
+    gap: 12px;
+  }
+  .courierPath b {
+    font-size: 13px;
+  }
+}
+@container workstation (max-width:650px) {
+  #content .dispatchDesk {
+    display: block;
+    height: auto;
+  }
+  #content .dispatchDesk .shelf {
+    max-height: none;
+  }
+  #content .freightMenu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+  #content .freightMenu .lineitem {
+    gap: 8px;
+  }
+  #content .freightMenu .lineitem small {
+    font-size: 11px;
+  }
+  #content .dispatchDesk .reading {
+    overflow: visible;
+  }
+  #content .dispatchDesk .inset {
+    padding-inline: 12px;
+  }
+  .invoice {
+    grid-template-columns: 1fr 1fr;
+  }
+  .invoice > .field:first-child {
+    grid-column: 1/-1;
+  }
+  .bondBox,
+  .freightFees {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .courierPath {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .courierPath .leg {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  #content .courierPath b {
+    font-size: 12px;
+  }
+  #content .freightTable .btn,
+  #content .freightTable > div {
+    font-size: 11px;
+    min-width: 320px;
+    padding-inline: 6px;
+    grid-template-columns: minmax(96px, 1.25fr) minmax(75px, 1fr) 56px 52px;
+    gap: 4px;
+  }
+  #content .freightReceipt > .title-block {
+    flex-wrap: wrap;
+  }
+  #content .freightReceipt > .title-block .grow {
+    display: none;
+  }
+  #content .freightEmpty .vessel {
+    height: 130px;
+  }
+}

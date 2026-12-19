@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070e19" />
+    <meta name="application-version" content="0.172.0" />
+    <title>星潮 · STARWAKE</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="preload" as="image" crossorigin href="media/vela.webp" />
+    <link rel="stylesheet" href="cockpit.css" />
+    <link rel="stylesheet" href="panels.css" />
+    <link rel="stylesheet" href="routes.css" />
+    <link rel="stylesheet" href="horizon.css" />
+    <link rel="stylesheet" href="deck.css" />
+    <link rel="stylesheet" href="riftbridge.css" />
+    <link rel="stylesheet" href="elevation.css" />
+    <link rel="stylesheet" href="soundings.css" />
+    <link rel="stylesheet" href="longwave.css" />
+    <link rel="stylesheet" href="mooring.css" />
+    <link rel="stylesheet" href="meeting.css" />
+    <link rel="stylesheet" href="wing.css" />
+    <link rel="stylesheet" href="workstation.css" />
+    <link rel="stylesheet" href="berthlist.css" />
+    <link rel="stylesheet" href="dockguide.css" />
+    <link rel="stylesheet" href="relations.css" />
+    <link rel="stylesheet" href="loft.css" />
+    <link rel="stylesheet" href="postal.css" />
+    <link rel="stylesheet" href="surface.css" />
+    <link rel="stylesheet" href="freight.css" />
+    <link rel="stylesheet" href="convoy.css" />
+    <link rel="stylesheet" href="accord.css" />
+    <link rel="stylesheet" href="paint.css" />
+    <link rel="stylesheet" href="honors.css" />
+    <link rel="stylesheet" href="orbits.css" />
+    <link rel="stylesheet" href="portgrid.css" />
+    <link rel="stylesheet" href="finder.css" />
+    <link rel="stylesheet" href="heavens.css" />
+    <link rel="stylesheet" href="observatory.css" />
+    <link rel="stylesheet" href="shineview.css" />
+    <link rel="stylesheet" href="skywatch.css" />
+    <link rel="stylesheet" href="gatewatch.css" />
+    <link rel="stylesheet" href="packets.css" />
+    <link rel="stylesheet" href="nearspace.css" />
+    <link rel="stylesheet" href="relay.css" />
+    <link rel="stylesheet" href="voyage.css" />
+    <link rel="stylesheet" href="yardview.css" />
+    <link rel="stylesheet" href="courser.css" />
+    <link rel="stylesheet" href="bodymenu.css" />
+    <link rel="stylesheet" href="skymenu.css" />
+    <link rel="stylesheet" href="travel.css" />
+    <link rel="stylesheet" href="portbook.css" />
+    <link rel="stylesheet" href="wayglass.css" />
+    <link rel="stylesheet" href="finalrange.css" />
+    <link rel="stylesheet" href="drivecheck.css" />
+    <link rel="stylesheet" href="plateoffice.css" />
+    <link rel="stylesheet" href="relaydesk.css" />
+    <link rel="stylesheet" href="regatta.css" />
+    <link rel="stylesheet" href="flightstrip.css" />
+    <link rel="stylesheet" href="claimband.css" />
+    <link rel="stylesheet" href="merchant.css" />
+    <link rel="stylesheet" href="atlasboard.css" />
+    <link rel="stylesheet" href="shipmap.css" />
+    <link rel="stylesheet" href="starlens.css" />
+    <link rel="stylesheet" href="standby.css" />
+    <link rel="stylesheet" href="pilotage.css" />
+    <link rel="stylesheet" href="quay.css" />
+    <link rel="stylesheet" href="vista.css" />
+    <link rel="stylesheet" href="propulsion.css" />
+    <link rel="stylesheet" href="trialdesk.css" />
+    <link rel="stylesheet" href="watchlist.css" />
+    <link rel="stylesheet" href="aidwatch.css" />
+    <link rel="stylesheet" href="clinicdesk.css" />
+    <link rel="stylesheet" href="passing.css" />
+    <link rel="stylesheet" href="rescue.css" />
+    <link rel="stylesheet" href="lightdesk.css" />
+    <link rel="stylesheet" href="airwaves.css" />
+    <link rel="stylesheet" href="keelpanel.css" />
+    <link rel="stylesheet" href="lensdesk.css" />
+    <link rel="stylesheet" href="pansearch.css" />
+    <link rel="stylesheet" href="bluefit.css" />
+    <link rel="stylesheet" href="cutaway.css" />
+    <link rel="stylesheet" href="pursuit.css" />
+    <link rel="stylesheet" href="rangedesk.css" />
+    <link rel="stylesheet" href="channels.css" />
+    <link rel="stylesheet" href="assay.css" />
+    <link rel="stylesheet" href="berthbar.css" />
+    <link rel="stylesheet" href="stowage.css" />
+    <link rel="stylesheet" href="lift.css" />
+    <link rel="stylesheet" href="castoff.css" />
+    <link rel="stylesheet" href="resonators.css" />
+    <link rel="stylesheet" href="safety.css" />
+    <link rel="stylesheet" href="dutyroom.css" />
+    <link rel="stylesheet" href="localdesk.css" />
+    <link rel="stylesheet" href="outfit.css" />
+    <link rel="stylesheet" href="tether.css" />
+    <link rel="stylesheet" href="academy.css" />
+    <link rel="stylesheet" href="partsmarket.css" />
+    <link rel="stylesheet" href="compareparts.css" />
+    <link rel="stylesheet" href="loyalty.css" />
+    <link rel="stylesheet" href="press.css" />
+    <link rel="stylesheet" href="shipmarket.css" />
+    <link rel="stylesheet" href="commandrose.css" />
+    <link rel="stylesheet" href="flightcontrol.css" />
+    <link rel="stylesheet" href="origins.css" />
+    <link rel="stylesheet" href="charterdesk.css" />
+    <link rel="stylesheet" href="shipboard.css" />
+    <link rel="stylesheet" href="traits.css" />
+    <link rel="stylesheet" href="magazine.css" />
+    <link rel="stylesheet" href="holdbay.css" />
+    <link rel="stylesheet" href="pressbay.css" />
+    <link rel="stylesheet" href="battle.css" />
+    <link rel="stylesheet" href="damagecontrol.css" />
+    <link rel="stylesheet" href="portarrival.css" />
+    <link rel="stylesheet" href="casualties.css" />
+    <link rel="stylesheet" href="electronic.css" />
+    <link rel="stylesheet" href="overviewdesk.css" />
+    <link rel="stylesheet" href="overviewshare.css" />
+    <link rel="stylesheet" href="fleetguide.css" />
+    <link rel="stylesheet" href="operations.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <main id="viewport" aria-label="太空航行视图">
+      <div id="sky"></div>
+      <canvas id="world" aria-label="拖动环视，滚轮缩放，右键行星或卫星查看轨道设施"></canvas>
+      <canvas id="effects"></canvas>
+      <div id="shade"></div>
+      <div id="markers"></div>
+      <button id="flightLens" type="button" hidden>自动跟飞</button>
+    </main>
+    <header>
+      <button class="brand" data-page="cockpit" aria-label="星潮 · 驾驶舱">
+        <img src="/logo.svg" alt="" /><span>STARWAKE</span>
+      </button>
+      <button type="button" id="pan-launch" aria-haspopup="dialog" aria-expanded="false" aria-controls="pan-search" aria-label="全域搜索" title="全域搜索 [Ctrl / ⌘ + K]">
+        <i data-icon="search"></i><span>搜索</span>
+      </button>
+      <nav aria-label="主导航">
+        <button data-page="cockpit" class="active"><i data-icon="cockpit"></i>驾驶舱</button>
+        <button data-page="map" title="航路星图 [M]"><i data-icon="map"></i>星图</button>
+        <button data-page="tasks" title="任务中心 [J] · 作战行动 [Shift+Y]"><i data-icon="tasks"></i>任务</button>
+        <button data-page="scan" title="探测与裂隙 [X]"><i data-icon="scan"></i>扫描</button>
+        <button class="division" data-page="ship" title="装配 [Alt+F] · 舰船整备 [I]">
+          <i data-icon="ship"></i>舰船
+        </button>
+        <button data-page="cargo" title="舰船货舱 [Alt+C] · Shift 点击分离窗口"><i data-icon="cargo"></i>货舱</button>
+        <button data-page="market" title="市场行情 [B]"><i data-icon="market"></i>市场</button>
+        <button data-page="industry" title="工业与制造 [U] · 装备蓝图 [Shift+U]">
+          <i data-icon="industry"></i>工业
+        </button>
+        <button data-page="skills" title="技能研习 [K]"><i data-icon="skills"></i>技能</button>
+        <button class="division" data-page="fleet" title="舰队协同 [F] · 舰队支援 [Shift+L]">
+          <i data-icon="fleet"></i>舰队
+        </button>
+        <button data-page="guild" title="军团与领地 [G]"><i data-icon="guild"></i>军团</button>
+        <button data-page="mail" title="通讯录和信件 [N]"><i data-icon="mail"></i>信箱</button>
+      </nav>
+      <div class="tools">
+        <button class="wallet" data-page="wallet" title="账户余额">
+          <i data-icon="wallet"></i><b id="credits">—</b><span>CR</span>
+        </button>
+        <button class="square" id="sound" data-act="sound" aria-label="音效"></button>
+        <button class="square" data-page="settings" title="设置与操作指南" aria-label="设置">
+          <i data-icon="settings"></i>
+        </button>
+        <button id="pilot" data-page="profile" title="飞行员档案" aria-label="飞行员档案">
+          <img src="media/pilot.webp" alt="" /><span class="status"></span>
+        </button>
+      </div>
+    </header>
+    <section class="location">
+      <div class="system-heading">
+        <div class="title">
+          <button type="button" data-page="map" title="打开星图 [M]"><b id="system">连接星域</b></button>
+          <button type="button" id="security" data-page="map" aria-haspopup="dialog" aria-label="星系安全等级"></button>
+        </div>
+        <button id="sky-index" aria-controls="sky-menu" aria-haspopup="dialog" aria-expanded="false" aria-label="星系速查" title="星系速查 · 右键空白处或 Shift+F10">
+          <i data-icon="down"></i>
+        </button>
+        <button id="call-launch" type="button" aria-controls="launch-window" aria-expanded="false" aria-haspopup="dialog" title="雁灯领航艇 · 选择星门或空间站 [Alt+P]" aria-label="呼叫领航艇" hidden><i data-icon="fleet"></i><span>领航</span></button>
+        <button id="near-route" type="button" aria-haspopup="dialog" hidden></button>
+      </div>
+      <div class="where" role="group" aria-label="星域、星座和当前航区">
+        <i data-icon="location"></i>
+        <button type="button" data-chart-at="region" id="region" aria-haspopup="dialog">星潮共同体</button>
+        <span class="slash" aria-hidden="true">/</span>
+        <button type="button" data-chart-at="group" id="constellation" aria-haspopup="dialog"></button>
+        <span class="slash" aria-hidden="true">/</span>
+        <button type="button" data-chart-at="site" aria-haspopup="dialog"><span id="zone">—</span><i data-icon="right"></i></button>
+      </div>
+    </section>
+    <div id="jurisdiction" role="group" aria-label="交战状态与邀请" hidden></div>
+    <section class="mission glass" id="mission">
+      <button class="heading" data-act="collapseMission">
+        <i data-icon="mission"></i><span id="missionTitle">任务追踪</span><span class="grow"></span><i data-icon="up"></i>
+      </button>
+      <button type="button" id="air-call" hidden aria-controls="air-live" aria-pressed="false" aria-keyshortcuts="Alt+X"><i data-icon="scan"></i>随航</button>
+      <div class="body" id="raceReadout"></div>
+      <div class="body" id="air-live" role="region" aria-label="随航提示"></div>
+      <div class="body" id="deep-card" hidden></div>
+      <div class="body" id="distortions" aria-label="本舰干扰状态" hidden></div>
+      <div class="body" id="dossier"></div>
+      <div class="body" id="objective"></div>
+      <div class="body" id="tracked"></div>
+      <button id="call-rescue" class="body" data-act="rescue" aria-controls="rescue" aria-expanded="false" title="打开搜救信道 [Alt+K]" hidden>
+        <i data-icon="rescue"></i><span>鲸灯搜救</span><b></b><i data-icon="right"></i>
+      </button>
+    </section>
+    <div id="itinerary"></div>
+    <section id="rescue" role="region" aria-label="鲸灯搜救" hidden></section>
+    <section id="launch-window" aria-label="雁灯领航" role="dialog" hidden></section>
+    <section id="quay" role="dialog" tabindex="-1" aria-label="航区全景" hidden></section>
+    <section id="gateWatch" hidden aria-label="星门动态"></section>
+    <div id="accolade" role="status" aria-live="polite"></div>
+    <section id="services" class="glass" aria-label="空间站服务"></section>
+    <aside id="way-glass" aria-label="远距航标" hidden></aside>
+    <section id="overview" class="glass">
+      <button type="button" id="tray-security" aria-haspopup="dialog">
+        <b></b><span></span><small></small><i data-icon="right"></i>
+      </button>
+      <section id="passage" aria-label="折航进度" hidden></section>
+      <div class="selection">
+        <div class="heading">
+          <i data-icon="target"></i>选中对象<button type="button" id="rose-open"
+            aria-label="打开航行轮盘" aria-haspopup="dialog" aria-controls="helm-rose" aria-expanded="false"
+            aria-keyshortcuts="`" title="航行轮盘 [`] · 也可长按总览、锁定目标或太空中的标记">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55">
+              <circle cx="12" cy="12" r="8.7"/><circle cx="12" cy="12" r="3.5"/>
+              <path d="M12 0v8m0 8v8M0 12h8m8 0h8M5.8 5.8 9.5 9.5m5 5 3.7 3.7m0-12.4-3.7 3.7m-5 5-3.7 3.7"/>
+            </svg>轮盘</button><span class="grow"></span
+          ><button
+            class="square"
+            data-display="density"
+            title="切换紧凑视图"
+            aria-label="切换紧凑视图"
+          >
+            <i data-icon="tune"></i>
+          </button>
+        </div>
+        <button id="sight-follow" type="button" data-act="followSight" aria-pressed="false" hidden
+          title="留在本舰，跟随选中对象 [Shift+C]" aria-label="跟随选中对象" aria-keyshortcuts="Shift+C">
+          <i data-icon="chase"></i><span>跟镜</span>
+        </button>
+        <div id="subject"></div>
+        <div id="commands"></div>
+        <div id="threat-readout" role="group" aria-label="选中对象的交战条件" hidden></div>
+      </div>
+      <div class="heading">
+        <button id="open-watch" title="总览方案 · 筛选、数据列与空间标记 [Alt+O]" aria-label="空间总览方案" aria-haspopup="dialog" aria-controls="watch-editor"><i data-icon="overview"></i><i data-icon="down"></i></button>空间总览<span id="count"></span><span class="grow"></span
+        ><button id="assay-back" type="button" hidden aria-label="关闭测矿仪" title="关闭测矿仪 [Esc]">测矿仪 <i data-icon="close"></i></button
+        ><button id="pass-back" type="button" hidden aria-label="关闭并航仪" title="关闭并航仪 [Esc]">并航仪 <i data-icon="close"></i></button><button data-act="directory" class="serviceBack">返回站内</button
+        ><button id="range-toggle" class="square" type="button" data-act="rangeDial"
+          aria-label="航迹盘" aria-controls="range-console" aria-pressed="false" aria-keyshortcuts="Control+D Shift+G"
+          title="航迹盘 · 悬停装备看射程、失准与命中估计 [Ctrl+D / Shift+G]" hidden><i data-icon="rangeDisc"></i></button
+        ><button class="square" data-act="wayGlass" title="远距航标 [Alt+N]" aria-label="远距航标" aria-controls="way-glass" aria-pressed="false"><i data-icon="gateSpan"></i></button
+        ><button class="square" data-act="longwave" title="长波测向 [Shift+D]" aria-label="长波测向"><i data-icon="radar"></i></button
+        ><button class="square" data-act="sort" title="切换距离排序" aria-label="距离排序">
+          <i data-icon="sort"></i></button
+        ><button
+          class="square"
+          data-act="collapseList"
+          title="收起或展开总览"
+          aria-label="收起或展开总览"
+        >
+          <i data-icon="minus"></i>
+        </button>
+      </div>
+      <section id="assay" aria-label="测矿仪" hidden></section>
+      <section id="passing" aria-label="并航仪" hidden></section>
+      <div class="body">
+        <div class="tabs" id="tabs">
+          <button class="active" data-filter="all">全部</button
+          ><button data-filter="pirate">敌对</button><button data-filter="asteroid">资源</button
+          ><button data-filter="base">设施</button><button data-filter="other">舰船</button
+          ><button data-filter="signal">信号</button
+          ><button data-filter="system" title="本星系所有星门、空间站与天体 [;]">星系</button>
+          <button id="overview-add" type="button" class="square" title="添加标签或打开独立总览 · 拖到聊天区可预览整套分享" aria-label="总览标签和窗口" aria-haspopup="menu" aria-expanded="false"><i data-icon="plus"></i></button>
+        </div>
+        <div id="watch-tabs" aria-label="我的总览方案" hidden></div>
+        <div id="directory-tabs"></div>
+        <div class="columns">
+          <span>类型</span><span>名称</span
+          ><button data-act="sort">距离 <i data-icon="up"></i></button
+          ><span id="motion-column" title="本地物体的相对速度">m/s</span>
+        </div>
+        <div id="watch-fields" class="watch-grid" hidden></div>
+        <div class="rows" id="rows"></div>
+      </div>
+    </section>
+    <aside id="flight-tubes" aria-label="舰载机中队" hidden></aside>
+    <section class="chat glass" id="radio">
+      <div class="tabs">
+        <button class="active" data-channel="chat">本地<span id="locals"></span></button>
+        <button data-channel="team">舰队</button><button data-channel="union">军团</button>
+        <button data-channel="log" aria-label="航行日志"><span class="journal-long">航行</span>日志</button><span class="grow"></span>
+        <button type="button" class="square" id="open-aid" title="舰队支援 [Shift+L]" aria-label="舰队支援"
+          aria-controls="aidwatch" aria-keyshortcuts="Shift+L" aria-expanded="false" hidden><i data-icon="rescue"></i></button>
+        <button type="button" class="square" id="battle-open"
+          title="战斗记录 [Shift+K]" aria-label="战斗记录" aria-keyshortcuts="Shift+K"
+          aria-controls="battle" aria-haspopup="dialog" aria-expanded="false"><i data-icon="battle"></i></button>
+        <button type="button" class="square" id="local-open" data-veil="local" hidden
+          title="查看本地飞行员 [Alt+I]" aria-label="本地飞行员" aria-keyshortcuts="Alt+I"
+          aria-controls="shade-panel" aria-haspopup="dialog" aria-expanded="false"><i data-icon="locals"></i></button>
+        <button
+          class="square"
+          data-act="collapseChat"
+          title="收起或展开通讯"
+          aria-label="收起或展开通讯"
+        >
+          <i data-icon="minus"></i>
+        </button>
+      </div>
+      <div class="body">
+        <div id="messages" aria-live="polite"></div>
+        <form id="say">
+          <input
+            name="text"
+            placeholder="发送到本地频道…"
+            aria-label="消息"
+            maxlength="120"
+            autocomplete="off"
+          /><button aria-label="发送"><i data-icon="send"></i></button>
+        </form>
+      </div>
+    </section>
+    <div id="shore-link" hidden>
+      <button type="button" aria-label="城塞系留状态"><i></i><b></b><em></em></button>
+      <aside role="tooltip"><b></b><span></span><p></p><p></p></aside>
+    </div>
+    <section class="vitals">
+      <button class="stats" data-page="ship" aria-label="查看舰船和货舱" aria-description="右键或按 Alt+S 查看舰体损管和告警" title="查看舰船和货舱 · 右键打开舰体损管 [Alt+S]">
+        <div class="shipname">
+          <i data-icon="ship"></i><span id="hullLabel">巡光者</span> <span id="tier">I</span
+          ><span class="class">护卫舰</span>
+        </div>
+        <div class="meter" id="shield">
+          <i data-icon="shield"></i>
+          <div><b></b></div>
+          <span>—</span>
+        </div>
+        <div class="meter" id="armor">
+          <i data-icon="armor"></i>
+          <div><b></b></div>
+          <span>—</span>
+        </div>
+        <div class="meter" id="hull">
+          <i data-icon="hull"></i>
+          <div><b></b></div>
+          <span>—</span>
+        </div>
+        <div class="meter" id="energy">
+          <i data-icon="energy"></i>
+          <div><b></b></div>
+          <span>—</span>
+        </div>
+      </button>
+      <button class="speed" data-act="stop" title="停止航行 [空格]" aria-label="停止航行" aria-description="中心停车，点击或拖动外圈调速。按 Alt+A 打开航速控制。">
+        <svg viewBox="0 0 160 160" id="gauge" aria-hidden="true"></svg>
+        <span id="speed">0</span><small id="speed-unit">m/s</small>
+        <div id="motion">接入中</div>
+      </button>
+      <button type="button" id="safety-button" hidden aria-keyshortcuts="Alt+F1" aria-haspopup="dialog" aria-controls="safety-settings" aria-expanded="false">
+        <i data-icon="shield"></i><b>完全保护</b><i data-icon="down"></i>
+      </button>
+      <button type="button" id="dc-open" hidden aria-keyshortcuts="Alt+S" aria-haspopup="dialog" aria-controls="damage-desk" aria-expanded="false" title="舰体损管与告警 [Alt+S]"><i data-icon="repair"></i><span>损管</span></button>
+      <div class="modules" id="modules"></div>
+      <div id="equipment"></div>
+      <aside id="receivers" aria-label="本舰电子战" hidden></aside>
+      <div id="keel-readout" role="status" hidden></div>
+    </section>
+    <section class="radar">
+      <button data-act="tactical" title="打开战术视图 [T]" aria-label="战术视图">
+        <canvas id="radar" width="480" height="300"></canvas>
+      </button>
+      <button type="button" id="flight-grid" aria-label="三维航迹盘" aria-keyshortcuts="Control+D Shift+G"
+        aria-controls="range-console" title="三维航迹盘 · 悬停装备看射程 [Ctrl+D / Shift+G]" data-act="rangeDial"
+        aria-pressed="false" hidden><i data-icon="rangeDisc"></i>航迹</button>
+      <div class="network">
+        <span class="status"></span><span id="online">连接中</span><span id="latency"></span
+        ><i data-icon="link"></i>
+      </div>
+    </section>
+    <section id="finder" aria-label="寻星镜" hidden>
+      <canvas aria-hidden="true"></canvas>
+      <div data-points></div>
+      <aside class="glass"></aside>
+    </section>
+    <dialog id="duty-room" aria-labelledby="dt-title" aria-modal="true"></dialog>
+    <dialog id="safety-settings" aria-labelledby="safety-title" aria-describedby="safety-context" aria-modal="true"></dialog>
+    <dialog id="consequences" aria-labelledby="judge-title" aria-modal="true"></dialog>
+    <dialog id="longwave" aria-label="长波测向"></dialog>
+    <dialog id="trial-desk" aria-labelledby="trial-title"></dialog>
+    <dialog id="drive-check" aria-label="折航电容"></dialog>
+    <dialog id="approach-plan" aria-label="选择折航落点"></dialog>
+    <dialog id="vista" aria-label="轨道外景"></dialog>
+    <dialog id="lens-desk" aria-label="黑洞观测"></dialog>
+    <dialog id="observatory" aria-label="天体观测"></dialog>
+    <section id="skywatch" aria-label="星表视角" hidden></section>
+    <aside id="flightStrip" aria-label="航程简报" hidden>
+      <div class="strip-trace">
+        <div class="strip-origin"><span data-label="sky"></span><div class="strip-line"><b data-label="star"></b><em data-label="grade"></em></div></div>
+        <div class="strip-speed"><span data-label="status"></span><b data-label="clock"></b></div>
+      </div>
+      <div class="strip-panel">
+        <div class="strip-left"><span data-label="leftSite"></span><strong data-label="left"></strong><small data-label="leftRange"></small></div>
+        <div class="strip-centre"><span data-label="sub"></span><strong data-label="main"></strong></div>
+        <div class="strip-right"><span data-label="rightSite"></span><strong data-label="right"></strong><small data-label="rightRange"></small></div>
+        <div class="strip-rule"><div><i></i></div></div>
+        <div class="strip-actions"></div>
+      </div>
+    </aside>
+    <aside id="range-console" aria-label="航迹盘" hidden></aside>
+    <aside id="soundings" aria-label="空间标尺" hidden></aside>
+    <aside id="inclination" aria-label="升降航仪" hidden></aside>
+    <div class="viewtools">
+      <button class="square" data-act="elevation" title="升降航仪 [Alt+Z] · 升降 [Page Up / Page Down]" aria-label="升降航仪" aria-controls="inclination" aria-pressed="false">
+        <svg viewBox="0 0 24 24" class="icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 8l5-5 5 5M7 16l5 5 5-5M12 3v18M2 12h6m8 0h6"/></svg>
+      </button>
+      <button class="square" data-act="quay" title="航区全景 [Alt+V]" aria-label="航区全景"><i data-icon="fleet"></i></button>
+      <button class="square" data-act="reel" title="航行镜头 [Alt+H]" aria-label="航行镜头" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><path d="M10 8.3 16 12l-6 3.7z" fill="currentColor"/>
+        </svg>
+      </button>
+      <button class="square" data-act="flightStrip" title="航程简报 [Shift+H]" aria-label="航程简报" aria-pressed="false"><i data-icon="orbit"></i></button>
+      <button class="square" data-act="skyScale" aria-label="星表视角" title="星表视角 [反斜杠]" aria-pressed="false"><i data-icon="planet"></i></button>
+      <button class="square" data-act="optical" title="天体观测 [/]" aria-label="天体观测"><i data-icon="optical"></i></button>
+      <button
+        class="square"
+        data-act="sight"
+        aria-label="寻星镜"
+        aria-pressed="false"
+        title="寻星镜 [,]"
+      >
+        <i data-icon="orbit"></i>
+      </button>
+      <button class="square" data-act="reset" title="重置视角 [R]" aria-label="重置视角">
+        <i data-icon="focus"></i>
+      </button>
+      <button class="square" data-act="tactical" title="战术视图 [T]" aria-label="切换战术视图">
+        <i data-icon="radar"></i>
+      </button>
+      <button class="square" data-act="hide" title="隐藏界面 [H] · 航程简报 [Shift+H] · 航行镜头 [Alt+H]" aria-label="隐藏界面">
+        <i data-icon="expand"></i>
+      </button>
+    </div>
+    <section id="incident"></section>
+    <section id="rendezvous"></section>
+    <div id="locks"></div>
+    <div id="bearing"></div>
+    <div id="context" class="glass" hidden></div>
+    <div id="body-tip" hidden></div>
+    <section id="sky-menu" aria-label="星系速查" role="dialog" tabindex="-1" hidden>
+      <div class="sk-top">
+        <div class="sk-area"></div>
+        <button type="button" class="sk-pin-index" data-sky-op="places" aria-label="本地航标" title="本地航标 · Shift+L 打开航标库"><i data-icon="flag"></i></button>
+        <button type="button" data-sky-op="close" aria-label="关闭速查" title="关闭 [Esc]"><i data-icon="close"></i></button>
+      </div>
+      <div class="sk-tabs" role="group" aria-label="航点分类"></div>
+      <div class="sk-ruler"></div>
+      <div class="sk-list" role="group" aria-label="航点"></div>
+      <div class="sk-detail"></div>
+    </section>
+    <section id="body-menu" tabindex="-1" aria-label="轨道设施" hidden></section>
+    <dialog id="shade-panel" aria-labelledby="veil-title"></dialog>
+    <div id="banner"></div>
+    <div id="firing-zone" hidden><strong role="status"></strong><span></span><time></time><i></i></div>
+    <div id="toasts" role="status"></div>
+    <dialog id="dialog"><div id="window"></div></dialog>
+    <section id="helm-rose" role="dialog" tabindex="-1" aria-label="航行轮盘" aria-describedby="cr-name" hidden></section>
+    <div id="disconnected" hidden></div>
+    <script type="module" src="client.js"></script>
+  </body>
+</html>

@@ -1,0 +1,255 @@
+{
+  "face": [
+    32366,
+    0
+  ],
+  "Orbit": 17,
+  "Career": {
+    "travel": {
+      "folds": 1,
+      "jumps": 0,
+      "au": 6.491697822041992,
+      "ly": 0,
+      "started": 1797227168897,
+      "seen": [
+        2505
+      ],
+      "legs": [
+        {
+          "charge": {
+            "v": 1,
+            "spent": 20,
+            "reserve": 80,
+            "arrival": 100
+          },
+          "from": 2505,
+          "to": 72137,
+          "at": 1797227168897,
+          "hull": 0,
+          "au": 6.491697822041992
+        }
+      ],
+      "first": [
+        null,
+        {
+          "charge": {
+            "v": 1,
+            "spent": 20,
+            "reserve": 80,
+            "arrival": 100
+          },
+          "from": 2505,
+          "to": 72137,
+          "at": 1797227168897,
+          "hull": 0,
+          "au": 6.491697822041992
+        },
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "longFold": {
+        "charge": {
+          "v": 1,
+          "spent": 20,
+          "reserve": 80,
+          "arrival": 100
+        },
+        "from": 2505,
+        "to": 72137,
+        "at": 1797227168897,
+        "hull": 0,
+        "au": 6.491697822041992
+      }
+    },
+    "exposure": {
+      "system": 2505,
+      "star": 2329,
+      "a": [
+        1,
+        270,
+        778
+      ],
+      "b": [
+        18,
+        462,
+        628
+      ],
+      "revised": true,
+      "ref": 1
+    },
+    "owned": 0,
+    "active": 0,
+    "devices": 0,
+    "installed": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "ranks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "serial": 1,
+    "items": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "chapter": 0,
+    "achieved": 0,
+    "standing": 0,
+    "history": {
+      "mined": 0,
+      "defeats": 0,
+      "sorties": 0,
+      "losses": 0,
+      "battles": 0,
+      "scans": 0,
+      "recoveries": 0,
+      "salvages": 0,
+      "jumps": 0,
+      "sold": 0,
+      "produced": 0,
+      "couriers": 0,
+      "assists": 0
+    },
+    "task": {
+      "event": "",
+      "agent": 0,
+      "origin": 0,
+      "dest": 0,
+      "units": 0,
+      "cost": 0,
+      "required": 0,
+      "count": 0,
+      "pay": 0,
+      "until": 0
+    },
+    "emblem": 0,
+    "title": 0,
+    "reserve": 0,
+    "insured": false,
+    "reuse": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "markers": [
+      {
+        "orbit": 33693707,
+        "id": 2505,
+        "name": "离开晨钟",
+        "x": -0.01172,
+        "y": 0.015184
+      }
+    ]
+  },
+  "Version": 1,
+  "Sector": 2505,
+  "X": -3.1788467556038724,
+  "Y": 4.116295464313496,
+  "Credits": 28500,
+  "Level": 1,
+  "Cargo": 0,
+  "Hull": 100,
+  "Shield": 100,
+  "Energy": 100,
+  "Fit": 0,
+  "Blueprints": 1,
+  "Docked": false,
+  "Contract": 0,
+  "Progress": 0,
+  "Active": true,
+  "RegenDelay": 0,
+  "Cooldown": 0
+}

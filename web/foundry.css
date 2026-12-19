@@ -1,0 +1,549 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --line: #b9dfff30;
+  --steel: #a3b7c9;
+  --gold: #ffd193;
+  --ink: #edf6ff;
+  --digits: 'SFMono-Regular', Menlo, monospace;
+  --pad: clamp(20px, 3.7vw, 80px);
+  --bar: 72px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  background: #050d14;
+}
+body:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(110deg, #0b172794 0%, #020a1394 52%, #050910ed),
+    url('media/nocturne.webp') 50% 35% / cover;
+  z-index: -1;
+}
+a,
+button {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+button {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #051321aa;
+}
+button:hover {
+  border-color: #ffca8599;
+}
+button:disabled,
+[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+button[aria-pressed='true'] {
+  color: var(--gold);
+  background: linear-gradient(124deg, #59381dc7, #2d221cba);
+  border-color: #ffcc80b3;
+}
+:focus-visible {
+  outline: 2px solid #94edf7;
+  outline-offset: 3px;
+}
+small {
+  color: var(--steel);
+  font-size: 12px;
+}
+[hidden] {
+  display: none !important;
+}
+header,
+nav,
+.brand,
+.fleet > div:first-child,
+#tools,
+.figures,
+#start,
+.identity small {
+  display: flex;
+  align-items: center;
+}
+header {
+  height: var(--bar);
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+  background: #040e17ce;
+  color: var(--steel);
+}
+.brand {
+  gap: 10px;
+  font: 600 14px var(--digits);
+  letter-spacing: 3px;
+  color: #fff;
+}
+.brand img {
+  width: 32px;
+}
+header > span {
+  border-left: 1px solid var(--line);
+  padding-left: 21px;
+  margin-left: 20px;
+  letter-spacing: 0.15em;
+}
+nav {
+  margin-left: auto;
+  gap: clamp(16px, 2.6vw, 36px);
+  font-size: 13px;
+}
+nav a:hover {
+  color: #fff;
+}
+main {
+  max-width: 2200px;
+  margin: auto;
+  min-height: calc(100svh - var(--bar));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(338px, 25vw, 450px);
+  grid-template-rows: 1fr auto;
+  grid-template-areas: 'bay settings' 'fleet settings';
+  gap: 0 2vw;
+  padding: clamp(16px, 4vh, 42px) var(--pad);
+}
+.bay {
+  position: relative;
+  isolation: isolate;
+  grid-area: bay;
+  min-height: 425px;
+}
+#hangar {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 52% 54%, #ad7e4c43 0%, #68c7ff13 48%, transparent 70%);
+  z-index: -1;
+}
+#preview,
+#still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  object-fit: contain;
+}
+#preview:active {
+  cursor: grabbing;
+}
+#status {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 6px 12px;
+  background: #071422d6;
+  border-left: 2px solid var(--gold);
+}
+.identity {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  pointer-events: none;
+  text-shadow:
+    0 3px 14px #02070c,
+    0 0 5px black;
+}
+.identity h2 {
+  font-size: clamp(30px, 3.3vw, 72px);
+  font-weight: 450;
+  letter-spacing: 0.075em;
+  margin: 4px 0;
+  line-height: 1.28;
+}
+.identity small {
+  gap: 12px;
+}
+.identity b {
+  font: 500 14px var(--digits);
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 12px #eb983599;
+}
+#tools,
+.figures {
+  position: absolute;
+  bottom: 18px;
+  gap: 6px;
+}
+#tools button {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+#tools i {
+  margin: 0 7px 1px 0;
+}
+#open {
+  background-image: linear-gradient(to right, var(--gold) var(--level), transparent var(--level));
+  background-position: left bottom;
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+}
+kbd {
+  color: #b4c0cb;
+  margin-left: 3px;
+}
+.figures {
+  right: 0;
+  gap: clamp(16px, 1.6vw, 34px);
+  text-align: right;
+  pointer-events: none;
+  text-shadow: 0 1px 5px black;
+}
+.figures b {
+  display: block;
+  font: 500 clamp(13px, 1vw, 18px) var(--digits);
+  margin-top: 3px;
+}
+aside {
+  align-self: center;
+  grid-area: settings;
+  padding: clamp(20px, 2.15vw, 42px);
+  background: linear-gradient(150deg, #1d2c3bdd, #07131ff5 43%);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--gold);
+  box-shadow: 0 24px 82px #02050965;
+}
+.series {
+  color: var(--gold);
+  letter-spacing: 0.14em;
+}
+h1 {
+  font-size: clamp(28px, 2.1vw, 39px);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  margin: 6px 0 7px;
+}
+p {
+  margin: 0;
+  color: #c4d1db;
+  line-height: 1.8;
+}
+fieldset {
+  margin: clamp(15px, 3vh, 33px) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+legend {
+  margin-bottom: 9px;
+  padding: 0;
+}
+.seats,
+#feeds {
+  display: flex;
+  gap: 6px;
+}
+.seats button,
+#feeds button {
+  flex: 1;
+  padding: 9px 3px;
+}
+.seats b,
+.seats small {
+  display: block;
+}
+.seats b {
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+.seats small {
+  font-size: 11px;
+}
+.seats [aria-pressed='true'] small {
+  color: #e6cbab;
+}
+#feeds button {
+  font-size: 13px;
+}
+.task {
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  margin: 23px 0;
+}
+.task small {
+  color: #9aceed;
+}
+.task p {
+  font-size: 13px;
+  margin-top: 7px;
+  min-height: 5.4em;
+}
+#start {
+  background: linear-gradient(110deg, #ffdda1, #edb16f);
+  padding: 14px 21px;
+  font-size: 16px;
+  color: #291909;
+  font-weight: 600;
+  justify-content: space-between;
+  letter-spacing: 0.11em;
+}
+#start span {
+  font-size: 25px;
+  line-height: 1;
+}
+#start:hover {
+  filter: brightness(1.1);
+}
+.info {
+  display: block;
+  text-align: center;
+  margin-top: 13px;
+  font-size: 11.5px;
+}
+.fleet {
+  grid-area: fleet;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.fleet > div:first-child {
+  justify-content: space-between;
+  margin-bottom: 11px;
+}
+h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+#position {
+  font: 12px var(--digits);
+}
+#ships {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+#ships button {
+  display: grid;
+  justify-items: center;
+  padding: 5px 0 9px;
+  gap: 3px;
+}
+#ships img {
+  display: block;
+  width: 100%;
+  height: clamp(52px, 7.4vh, 111px);
+  object-fit: contain;
+}
+#ships b {
+  font-weight: 500;
+}
+#ships small {
+  font: 11px var(--digits);
+}
+@media (max-width: 1200px) {
+  :root {
+    --pad: 23px;
+    --bar: 60px;
+  }
+  #tools {
+    gap: 4px;
+  }
+  #tools kbd {
+    display: none;
+  }
+  #ships {
+    gap: 5px;
+  }
+  #ships b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 990px) {
+  :root {
+    --pad: 17px;
+  }
+  .figures {
+    bottom: auto;
+    top: 15px;
+    display: grid;
+    gap: 7px;
+  }
+  aside {
+    padding: 19px;
+  }
+  #tools {
+    bottom: 14px;
+  }
+}
+@media (max-width: 865px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'bay' 'fleet' 'settings';
+    grid-template-rows: auto auto auto;
+    padding-top: 13px;
+  }
+  .bay {
+    min-height: 0;
+    height: clamp(312px, 55svh, 580px);
+  }
+  #tools {
+    bottom: 8px;
+  }
+  .figures {
+    top: auto;
+    bottom: 9px;
+    display: flex;
+  }
+  aside {
+    width: 100%;
+    margin-top: 21px;
+  }
+  .task p {
+    min-height: 0;
+  }
+  fieldset {
+    margin-top: 17px;
+  }
+}
+@media (max-width: 650px) {
+  :root {
+    --bar: 54px;
+    --pad: 14px;
+  }
+  .brand {
+    letter-spacing: 1.8px;
+    font-size: 12px;
+    gap: 7px;
+  }
+  .brand img {
+    width: 25px;
+  }
+  header > span {
+    display: none;
+  }
+  nav {
+    font-size: 12px;
+    gap: 14px;
+  }
+  .identity h2 {
+    font-size: 25px;
+  }
+  .identity small,
+  .identity b {
+    font-size: 11px;
+  }
+  #tools button {
+    padding: 5px 8px;
+  }
+  .bay {
+    height: clamp(304px, 44svh, 430px);
+  }
+  #hangar {
+    inset: 19px -7px 26px;
+  }
+  .figures {
+    bottom: auto;
+    top: 6px;
+    display: grid;
+    gap: 5px;
+  }
+  .figures small {
+    font-size: 10px;
+  }
+  .figures b {
+    font-size: 12px;
+    margin: 0;
+  }
+  .fleet {
+    padding-top: 10px;
+  }
+  #ships {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #ships button {
+    grid-template-columns: 39% 61%;
+    align-items: center;
+    gap: 0;
+    padding: 8px 0;
+  }
+  #ships b {
+    font-size: 12px;
+  }
+  #ships img {
+    grid-row: 1/3;
+    height: 37px;
+  }
+  #ships small {
+    font-size: 10px;
+  }
+  aside {
+    margin-top: 15px;
+    padding: 17px;
+  }
+  h1 {
+    font-size: 23px;
+    margin: 4px 0;
+  }
+  p,
+  legend {
+    font-size: 13px;
+  }
+  .task {
+    margin: 14px 0;
+    padding-top: 14px;
+  }
+}
+@media (max-width: 432px) {
+  #exhibit {
+    display: none;
+  }
+  #ships b {
+    font-size: 11px;
+  }
+  #ships img {
+    height: 33px;
+  }
+}
+@media (max-width: 351px) {
+  .brand {
+    letter-spacing: 1px;
+  }
+  nav {
+    gap: 10px;
+  }
+  :root {
+    --pad: 10px;
+  }
+  aside {
+    padding: 13px;
+  }
+  #ships {
+    gap: 4px;
+  }
+  #ships b {
+    font-size: 10.5px;
+  }
+  .seats small {
+    font-size: 10px;
+  }
+}

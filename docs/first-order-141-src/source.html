@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>岚港首单 · 星潮</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header>
+ <nav aria-label="页内导航">
+  <a href="#start" class="mark" aria-label="星潮">
+  <svg width="32" height="33" viewBox="0 0 32 33" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 30 16 3l14 27-14-6Z" stroke-width="2.2"/><path d="M4 23 16 18l12 5M16 4v16"/><circle cx="16" cy="17" r="2" fill="currentColor"/></svg>
+  星潮 <span>STARWAKE</span></a>
+  <a href="#voyage">实录</a>
+  <a href="#desk">查装备</a>
+  <a href="#budget">算成本</a>
+  <a class="launch" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">驾驶舱 ↗</a>
+ </nav>
+</header>
+<main id="start">
+ <section id="voyage">
+  <div class="lead">
+   <div><div class="kicker">曙光星系　/　岚港空间站　·　工业与制造</div><h1>岚港首单</h1>
+   <p>从一张蓝图开始。两名飞行员，两个加力燃烧器，一笔成交。</p></div>
+   <a href="#desk" class="down">跳到装舰预览 <span>↓</span></a>
+  </div>
+  <div class="cinema">
+   <div class="monitor">
+    <video id="movie" controls playsinline preload="metadata" poster="first-order-141-heads.jpg" aria-label="岚港首单，两位测试飞行员的游戏实录">
+     <source src="first-order-141.mp4" type="video/mp4">
+     <track default kind="captions" label="简体中文" srclang="zh">
+    </video>
+    <div class="detail"><strong id="now"></strong><span id="hint"></span></div>
+   </div>
+   <div class="chapters">
+    <div class="minor"><span>实录分段</span><a href="first-order-141.mp4" download>下载 MP4 ↓</a></div>
+    <div id="cuts"></div>
+    <div class="minor end"><span>实机录制　·　隔离存档</span><span id="length"></span></div>
+   </div>
+  </div>
+  <div class="account">
+   <div><span>初始余额</span><b>28,500</b></div>
+   <div><span>注入技能书</span><b>− 1,118</b></div>
+   <div><span>蓝图原件</span><b>− 3,500</b></div>
+   <div><span>两件材料及工位</span><b>− 4,720</b></div>
+   <div><span>出售一件并结算</span><b class="ok">+ 2,490</b></div>
+   <div><span>结余</span><b class="gold">21,652 CR</b></div>
+  </div>
+  <details><summary>看看另一位买家收到了什么</summary>
+   <div class="evidence">
+    <figure><a href="first-order-141-buyer.jpg" target="_blank"><img loading="lazy" src="first-order-141-buyer.jpg" width="1320" height="820" alt="买家从岚港现货中选择了这张 2490 CR 玩家卖单"></a><figcaption>北轮商社在岚港买 1 件。玩家价 2,490 CR，供应处 2,650 CR。</figcaption></figure>
+    <figure><a href="first-order-141-bought.jpg" target="_blank"><img loading="lazy" src="first-order-141-bought.jpg" width="1320" height="820" alt="买家支付 2490 后机库有一件实物，余款 26010 CR"></a><figcaption>成交后机库多了 1 件，余额为 26,010 CR。装舰还需喷注调校 I。</figcaption></figure>
+   </div>
+  </details>
+ </section>
+
+ <section id="desk">
+  <div class="kicker">01　/　舰船装备　·　117 种生产方案</div>
+  <h2>先看这艘船能不能装</h2>
+  <p class="sub">在同一艘船上切换型号。换装前后使用同一组技能，箭头右侧是试装结果。</p>
+  <div class="lookup">
+   <label>筛选型号<input id="search" type="search" autocomplete="off" placeholder="名称、类别、机构或编号"></label>
+   <label><span id="matches">装备</span><select id="gear"></select></label>
+   <label>舰型<select id="ship"></select></label>
+   <label>装舰技能预设<select id="grade"><option value="0">全技能 0 级</option><option value="1">全技能 V 级</option></select></label>
+  </div>
+  <div id="shortcuts" aria-label="常用例子">
+   <button data-id="77">导流 I</button><button data-id="80">导流 II</button>
+   <button data-id="81">鹞风</button><button data-id="83">蜂巢附甲板 I</button>
+   <button data-id="87">砧星</button><button data-id="47">改装件</button>
+  </div>
+  <div id="notFound" hidden>没有匹配的方案。下方保留上次选择。<button id="clear">清空筛选</button></div>
+  <div class="work">
+   <div class="object">
+    <div class="minor"><span id="tag"></span><span id="code"></span></div>
+    <button id="inspect" aria-pressed="false" aria-label="切换成品和拆解图"><img id="model" alt=""><span id="caption">拆解</span></button>
+    <div><h3 id="title"></h3><div id="volume"></div></div>
+   </div>
+   <div class="right">
+    <div id="siblings" aria-label="同系列型号"></div>
+    <div class="minor"><strong id="mount"></strong><span id="where"></span></div>
+    <div id="readouts"></div>
+    <div id="condition" role="status"></div>
+    <dl id="specs"></dl>
+   </div>
+  </div>
+  <div class="note">使用各舰型的默认装配，优先替换同系列，其他情况优先选空槽。静态质量包括常驻增重，推进质量再计入正在工作的推进装置。货舱按体积计算。数值只用于试算，条件不满足时无法按这套参数实飞。</div>
+ </section>
+ <section id="budget">
+  <div class="kicker">02　/　制造与采购　·　离线试算</div>
+  <h2 id="costTitle">买成品，还是自己造</h2>
+  <p class="sub" id="source"></p>
+  <div class="lookup rates">
+   <label>制造件数<select id="batch"></select></label>
+   <label>材料效率 ME<select id="me"></select></label>
+   <label>时间效率 TE<select id="te"></select></label>
+   <label>装配工艺<select id="maker"></select></label>
+  </div>
+  <div class="ledger">
+   <section class="inputs">
+    <div class="minor"><strong>本批用料</strong><div class="tools"><button id="owned">全用库存</button><button id="defaults">还原港价</button></div></div>
+    <div class="grid labels"><span>物料</span><span>需用</span><span>库存</span><span>单价 CR</span><span>待付 CR</span></div>
+    <div id="lines"></div>
+    <div class="fee" id="fee"></div>
+    <div class="peer"><label>玩家成品单价<input id="peer" type="number" min="1" max="1000000" inputmode="numeric" placeholder="无卖单"></label>
+    <label>卖单件数<select id="lots"></select></label>
+    <button id="example">试算混合采购</button></div>
+    <div id="book"></div>
+   </section>
+   <section class="summary">
+    <div class="minor"><strong>整批对照</strong><span>CR</span></div>
+    <div id="bars"></div>
+    <div id="take" aria-live="polite"></div>
+    <div id="extra"></div>
+   </section>
+  </div>
+  <div id="rules" class="note">默认采用空白存档的岚港供应价，不会读取你的存档或实时卖单。试算假设普通工位、已有蓝图、库存可用，无运输费与工位加速。补货额按输入单价计，供应量不足时只作估值。势力装备兑换的忠诚点单独显示。</div>
+  <details><summary>如何核对这笔账</summary>
+    <p>现付金额包含缺料采购和工位费。重购成本还包括把已经用掉的库存原样买回所需的金额。手里有原料可以少付现金，但会消耗相应资产。</p>
+    <p>同一行材料按整批用量应用 ME，向上取整。每件至少消耗一份该材料。基础装备按一换一计算。工时按整批应用 TE 和装配工艺的减时后向上取整。蓝图购买、研发和技能学习的投入另算。</p>
+    <p>混合采购示例中，玩家以 1,800 CR 卖一件，另一件向供应处买。合计 4,450 CR，比重购全部材料再制造少 270 CR。进游戏后，按 <kbd>Shift</kbd> + <kbd>U</kbd> 打开装备蓝图，在本港比价里查看成品。</p>
+  </details>
+ </section>
+ <footer><span>星潮　·　0.141.0</span><a href="helm-140.html">鹞风首航 ↗</a><a href="loyalty-140.html">忠诚点钱包 ↗</a><a href="#start">返回页首 ↑</a></footer>
+</main>
+<script type="application/json" id="data">@DATA@</script>
+<script>@CLIENT@</script>
+</body>
+</html>

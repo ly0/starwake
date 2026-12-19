@@ -1,0 +1,244 @@
+/* The rift lives in the action strip, outside sorted and pinned overview rows. */
+#incident .echo-bridge {
+  width: min(336px, calc(100vw - 20px));
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(103deg, #151828eb, #091722d6);
+  border-top: 1px solid #eeb577aa;
+  box-shadow: 0 5px 25px #0003;
+}
+#incident .echo-clock {
+  padding: 4px 10px;
+  background: linear-gradient(96deg, #87423b50, #18243840);
+  border: 0;
+}
+.echo-clock time {
+  font-size: 11px;
+}
+.echo-contacts {
+  display: flex;
+}
+#incident .echo-vessel {
+  position: relative;
+  color: #eaf2fa;
+  border: 1px solid #9a789143;
+  background: #0c1e2e47;
+  justify-content: center;
+  padding: 4px 3px 5px;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.18;
+  text-align: left;
+  --echo: #ff8774;
+}
+#incident .echo-vessel.mender {
+  --echo: #d5a4ff;
+}
+#incident .echo-vessel svg {
+  color: var(--echo);
+  flex: none;
+}
+.echo-vessel span,
+.echo-pulse span {
+  display: grid;
+  gap: 2px;
+}
+.echo-vessel strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+.echo-vessel small,
+.echo-pulse small {
+  font-size: 10px;
+  color: #c5d7e6;
+}
+#incident .echo-vessel:hover,
+#incident .echo-vessel[aria-pressed='true'] {
+  background: #71cfff1c;
+  border-color: #7be9ffc9;
+}
+#incident .echo-vessel[aria-pressed='true'] strong {
+  color: #a4ecff;
+}
+.echo-vessel i,
+.echo-pulse i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--echo);
+}
+#incident .echo-pulse {
+  position: relative;
+  padding: 6px 8px 8px;
+  gap: 7px;
+  line-height: 1.2;
+  --echo: var(--green);
+}
+#incident .echo-pulse.hot {
+  --echo: #ff8556;
+}
+#incident .echo-pulse > svg {
+  flex: none;
+}
+#incident .echo-pulse b {
+  font-size: 12px;
+  font-weight: 550;
+}
+#incident .echo-pulse button {
+  justify-content: center;
+  margin-inline: auto;
+  background: #fdd7a116;
+  border: 1px solid #ffcc8b88;
+  color: #ffe3b8;
+  width: auto;
+  gap: 4px;
+  padding: 7px 8px;
+}
+#incident .echo-pulse button:hover {
+  background: #ffdaab33;
+  border-color: #ffdaab;
+}
+#incident .echo-pulse .escape-readout {
+  text-align: right;
+}
+@media (min-width: 900px) and (max-width: 1160px) {
+  #incident .echo-bridge {
+    width: clamp(266px, calc(100vw - 660px), 330px);
+  }
+}
+@media (max-width: 420px), (min-width: 900px) and (max-width: 970px) {
+  #incident .echo-vessel {
+    gap: 3px;
+  }
+  #incident .echo-pulse {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #incident .echo-pulse > svg {
+    display: none;
+  }
+  #incident .echo-pulse button {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 525px) {
+  #incident:has(.echo-bridge) {
+    bottom: 116px;
+  }
+  #incident .echo-clock {
+    padding-block: 2px;
+  }
+  #incident .echo-vessel {
+    padding-block: 3px;
+  }
+  #incident .echo-bridge:has(.echo-pulse) .echo-clock {
+    display: none;
+  }
+}
+@media (max-height: 525px) and (max-width: 650px) {
+  #incident:has(.echo-bridge) {
+    bottom: 101px;
+  }
+}
+@media (max-height: 525px) and (min-width: 900px) {
+  #incident:has(.echo-bridge) {
+    bottom: 146px;
+  }
+}
+/* Briefing: current fitting, same distance scale on both rows. */
+.pulse-study {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  color: #b1c8d8;
+  line-height: 1.4;
+  font-size: 12px;
+  background: linear-gradient(114deg, #19304390, #111f2c50);
+  border: 1px solid #4a6b8052;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-study > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.pulse-study strong {
+  font-weight: 550;
+  color: #edf7ff;
+}
+.pulse-study em {
+  margin-left: auto;
+  line-height: 1.3;
+  font-style: normal;
+  color: #ffcb7d;
+  font-size: 11px;
+}
+.pulse-study svg {
+  color: #e2b270;
+}
+.pulse-study footer {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #99b7c8;
+}
+.escape-example {
+  --wake: #ffad7e;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 60px 1fr 70px 81px;
+  gap: 6px;
+  height: 22px;
+}
+.escape-example b,
+.escape-example small {
+  text-align: right;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.escape-example b {
+  color: #dae7ee;
+}
+#content .escape-example small {
+  color: var(--wake);
+  font-size: 11px;
+}
+.escape-example.outside {
+  --wake: #68e1dc;
+}
+.escape-example > div {
+  height: 4px;
+  position: relative;
+  background: #26394afa;
+}
+.escape-example > div:after {
+  content: '';
+  position: absolute;
+  left: var(--perimeter);
+  top: -6px;
+  height: 16px;
+  width: 1px;
+  background: #ffd494;
+  box-shadow: 0 0 5px #fdc17b88;
+}
+.escape-example i {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #8198ac66, var(--wake));
+}
+@container workstation (max-width:460px) {
+  .pulse-study {
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+  .pulse-study > div:first-child {
+    gap: 5px;
+  }
+  .pulse-study svg {
+    display: none;
+  }
+  .escape-example {
+    grid-template-columns: 52px 1fr 59px 69px;
+    gap: 3px;
+  }
+}

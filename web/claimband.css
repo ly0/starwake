@@ -1,0 +1,302 @@
+#incident .claim-strip {
+  --ink: #edc38a;
+  background: linear-gradient(90deg, #152332e8, #0a1829e6);
+  position: relative;
+  color: #aec3d3;
+  padding: 4px 9px 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-top: 1px solid #89bad72a;
+  font-size: 11px;
+  min-height: 23px;
+}
+#incident .claim-strip.in-band {
+  --ink: var(--green);
+}
+#incident .claim-strip.close-limit {
+  --ink: #ffae82;
+}
+#incident .claim-strip:hover {
+  background: #203447;
+}
+.claim-strip b,
+.claim-strip strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.claim-strip b {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.claim-strip small {
+  font-size: 10px;
+  color: #8babc4;
+}
+.claim-strip i {
+  display: block;
+  background: var(--ink);
+  opacity: 0.8;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+}
+@media (max-width: 356px), (min-width: 900px) and (max-width: 970px) {
+  #incident .claim-strip {
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+  #incident .claim-strip svg {
+    display: none;
+  }
+}
+.claim-scope {
+  color: #d4e8f5;
+  background:
+    linear-gradient(172deg, #101d2bde, #071624d4 45%, #051422ec),
+    url(media/ember.webp) center/cover;
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--wire);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px clamp(11px, 2cqw, 22px);
+}
+.claim-scope header > small {
+  color: #8eb3c9;
+  letter-spacing: 1.4px;
+  font-size: 11px;
+}
+.claim-scope header > div:not(.claim-score) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.claim-scope header b {
+  font-size: 25px;
+  font-weight: 480;
+}
+.claim-scope header b small {
+  font-size: 13px;
+  color: #abc5d5;
+}
+.claim-scope header strong {
+  font-size: 12px;
+  color: #ffbb7e;
+  font-weight: 500;
+}
+.claim-scope header strong[data-state='ready'] {
+  color: #8ef1cd;
+}
+.claim-score {
+  height: 3px;
+  background: #7aaad43b;
+  margin: 5px 0 8px;
+}
+.claim-score i {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #5faacd, #88e8d4);
+}
+.claim-scope header span {
+  font-size: 11px;
+  color: #b3cddd;
+}
+.claim-scope footer,
+.claim-crew > small {
+  display: block;
+  line-height: 1.6;
+  font-size: 11px;
+  color: #97adbf;
+}
+.claim-orbit {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 288px;
+  filter: drop-shadow(0 0 5px #3c97ca45);
+}
+.claim-measure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #8fbad51a;
+  gap: 6px;
+  padding: 6px 0;
+  font-size: 12px;
+}
+.claim-measure span {
+  color: #8fc9f9;
+}
+.claim-measure.main span {
+  color: #f6c489;
+}
+.claim-measure b {
+  font-weight: 500;
+}
+.claim-measure.prediction b {
+  color: #9eefd6;
+}
+.claim-crew {
+  padding: 10px 12px;
+  background: #0d1f30a8;
+  border: 1px solid #789fba3b;
+  margin: 10px 0;
+}
+.claim-crew header {
+  color: #addde2;
+  letter-spacing: 1px;
+  font-size: 12px;
+}
+.claim-crew header small {
+  color: #adc5da;
+  float: right;
+}
+.claim-ally {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+  align-items: center;
+  gap: 9px;
+  margin: 6px 0;
+  padding: 6px 0;
+  border-top: 1px solid #b6d1e524;
+  font-size: 12px;
+}
+.claim-ally b,
+.claim-ally small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.claim-ally small {
+  color: #93afc0;
+  margin-top: 2px;
+  font-size: 11px;
+}
+.claim-ally span,
+.claim-ally svg {
+  color: #98d7ff;
+  vertical-align: middle;
+}
+.claim-ally svg {
+  margin-right: 3px;
+}
+@container workstation (min-width:621px) and (max-width:810px) {
+  .claim-scope header > small {
+    letter-spacing: 0.3px;
+  }
+  .claim-scope .claim-measure,
+  .claim-scope header span {
+    font-size: 10px;
+  }
+  .claim-scope header b {
+    font-size: 20px;
+  }
+}
+@container workstation (max-width:620px) {
+  .claim-scope {
+    padding: 12px 15px;
+    gap: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--wire);
+  }
+  .claim-slice:has(.claim-orbit) {
+    display: grid;
+    grid-template-columns: 1fr minmax(145px, 1.15fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .claim-measure {
+    font-size: 10.5px;
+    padding-block: 5px;
+  }
+  .claim-orbit {
+    max-height: 155px;
+  }
+}
+@container workstation (max-width:400px) {
+  .claim-ally {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 4px;
+  }
+  .claim-scope {
+    padding-inline: 11px;
+  }
+  .claim-ally .btn {
+    min-height: 32px;
+  }
+}
+
+/* The mission tab sits just above the strip on short portrait phones. */
+@media (max-height: 565px) and (max-width: 535px) {
+  #incident .echo-bridge:has(.claim-strip):has(.echo-pulse) .echo-clock {
+    display: none;
+  }
+}
+
+@container workstation (min-width:621px) {
+  .claim-scope {
+    align-self: start;
+    min-height: min(538px, calc(100dvh - 166px));
+    justify-content: flex-start;
+    padding-block: 14px;
+  }
+  .claim-orbit {
+    max-height: clamp(112px, calc(100dvh - 466px), 223px);
+  }
+  .claim-scope footer {
+    margin-top: auto;
+  }
+  .claim-measure {
+    padding-block: 4px;
+  }
+}
+@media (min-height: 694px) {
+  @container workstation (min-width:621px) {
+    .claim-scope {
+      position: sticky;
+      top: 0;
+    }
+  }
+}
+.claim-ally span svg {
+  display: inline-block;
+}
+
+.claim-measure.prediction.high b {
+  color: #ffb687;
+}
+#incident .claim-return {
+  border: 1px solid #ecc4895e;
+  justify-content: center;
+  color: #f4d6a6;
+  min-height: 33px;
+  background: linear-gradient(100deg, #87533448, #1a304451);
+}
+#incident .claim-return span {
+  font-size: 10.5px;
+  color: #c5d6e5;
+  margin-left: auto;
+}
+#incident .claim-return:not(:disabled):hover {
+  background: #73472870;
+}
+#incident .claim-return:disabled {
+  color: #a3d7e6;
+  border-color: #8db5da6f;
+  background: #143d554f;
+  opacity: 1;
+}
+
+@media (max-width: 620px) and (min-height: 631px) {
+  #incident .claim-strip {
+    min-height: 30px;
+  }
+}

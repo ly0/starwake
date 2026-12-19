@@ -1,0 +1,347 @@
+/* Two independent server timers. Numbers keep the same advance so a
+   returning pilot does not have to chase the reveal control. */
+#radio .tabs #local-open {
+  color: #abd8eb;
+  border-inline-start: 1px solid #cde6ff20;
+  width: 29px;
+  padding: 0;
+}
+#radio .tabs #local-open:hover,
+#radio .tabs #local-open[aria-expanded='true'] { color: white; background:#719ac23b }
+#radio .tabs #local-open[hidden] { display:none }
+#radio .tabs #local-open .icon { width:16px;height:16px }
+#banner:has(#veil-open):not(:empty) {
+  padding:0;
+  background:linear-gradient(102deg,#142f43eb,#091726f5 57%,#111e2bee);
+  border:1px solid #8ac8e95c;
+  border-radius:3px;
+}
+#banner #veil-open, #veil-handoff, .veil-wait,
+#shade-panel button, #shade-panel .veil-tools, #shade-panel .veil-top,
+#shade-panel .veil-filters, #shade-panel .veil-timers > div,
+#shade-panel .veil-site, #shade-panel .veil-foot, #shade-panel .veil-member,
+#shade-panel .veil-channel, #shade-panel .veil-channel label, #shade-panel .veil-place {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+#banner #veil-open {
+  margin:0;
+  justify-content:center;
+  color:#e0f1fc;
+  letter-spacing:.025em;
+  width:100%;
+  padding:5px 10px;
+  min-height:36px;
+}
+#banner #veil-open:hover { background:#8dd6ee18 }
+#banner #veil-open > .icon {color:#7da5b9;width:13px}
+#banner #veil-open, #banner #veil-handoff, #shade-panel {
+  font-variant-numeric:tabular-nums;
+  font-size:12px;
+  line-height:1.5;
+  white-space:nowrap;
+}
+#banner #veil-open b {color:white;font-weight:500;display:inline-block;min-width:1.32em}
+#banner #veil-open .veil-wait b {min-width:2.1em;color:#fdd497}
+#banner .veil-state { color:#7bede5;letter-spacing:.1em }
+#banner .veil-wait {margin-left:4px;padding-left:10px;border-left:1px solid #b3d4e331;gap:5px;color:#d2dde4}
+#banner[data-unsealed] .veil-wait {display:none}
+#banner[data-fading] #veil-open :is(.veil-duration b, .veil-state, .veil-ring) { color:#ffd08b }
+#banner #veil-handoff {display:inline-flex;gap:5px;vertical-align:middle}
+#banner #veil-handoff b {color:#ffcf8c;font-weight:500;min-width:2em}
+.veil-ring {
+  color:#82ebf4;
+  width:25px;
+  height:25px;
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  flex:none;
+}
+.veil-ring[data-dial="gate"] {color:#f3c689}
+.veil-ring svg:first-child {position:absolute;inset:0;transform:rotate(-90deg);width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
+.veil-ring circle:first-child {opacity:.21}
+.veil-ring circle:last-child {stroke-dashoffset:calc(1 - var(--left,1))}
+#shade-panel {
+  inset:0;
+  margin:auto;
+  padding:0;
+  width:min(382px,calc(100vw - 20px));
+  max-width:calc(100vw - 20px);
+  max-height:calc(100dvh - 24px);
+  color:#dcecf8;
+  background:linear-gradient(147deg,#132a3bf7,#0c1928f7 47%,#06121efc);
+  border:1px solid #729ab071;
+  border-radius:3px;
+  box-shadow:0 15px 54px #0009,0 0 36px #34566a26,inset 0 1px #b5dbed2e;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#shade-panel[open] {display:flex;flex-direction:column}
+#shade-panel::backdrop {background:rgba(0,5,11,.26)}
+#shade-panel > * {flex:none}
+#shade-panel [hidden] {display:none}
+#shade-panel button {
+  font-size:inherit;
+  border:1px solid #8fb8cf37;
+  background:#9ed8fa0a;
+  padding:6px 10px;
+  color:#d2e9f7;
+  justify-content:center;
+  border-radius:2px;
+  min-height:32px;
+  flex:none;
+}
+#shade-panel .icon {color:#9bd5ed;flex:none}
+#shade-panel button:focus-visible {outline:1px solid #96e8f6;outline-offset:-2px}
+#shade-panel .veil-top {
+  padding:4px 6px 4px 16px;
+  background:linear-gradient(106deg,#5290b332,transparent);
+  border-bottom:1px solid #97c5e030;
+}
+#shade-panel h2 {
+  flex:auto;
+  margin:0;
+  font-size:14px;
+  letter-spacing:.09em;
+  font-weight:500;
+}
+#shade-panel .veil-top button {border:0;background:none}
+#shade-panel .veil-site {
+  padding:13px 16px 5px;
+  justify-content:space-between;
+  color:#b4cbdc;
+  overflow:hidden;
+  white-space:normal;
+}
+#shade-panel .veil-site b {color:#efd49f;white-space:nowrap;font-weight:400}
+#shade-panel .veil-timers {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 14px 0}
+#shade-panel .veil-timers > div {padding:9px 11px;background:#0414219c;color:#acc6d7;border-top:1px solid #79dbe748}
+#shade-panel .veil-timers > div + div {border-color:#e2b66d59}
+#shade-panel .veil-timers .veil-ring {width:36px;height:36px}
+#shade-panel .veil-timers .icon {width:18px;height:18px;color:currentColor}
+#shade-panel .veil-timers strong {display:block;font-size:15px;color:#91f9eb;letter-spacing:.04em;font-weight:400}
+#shade-panel .veil-timers strong b {font-weight:500}
+#shade-panel[data-fading] .veil-timers strong, #shade-panel:not([data-unsealed]) .veil-timers [data-gate-status] {color:#ffcf8b}
+#shade-panel[data-unsealed] [data-dial="gate"] {color:#91f9eb}
+#shade-panel .veil-info {margin:4px 16px 7px;white-space:normal;color:#bdd2df;font-size:13px}
+#shade-panel .veil-info b {color:#e2f2fa;font-weight:500}
+#shade-panel p {margin:10px 0}
+#shade-panel .veil-tools {padding:0 14px 15px}
+#shade-panel .veil-tools button {flex:1 1 auto}
+#shade-panel .veil-foot {
+  background:#030e1b70;
+  border-top:1px solid #98c1d82b;
+  padding:10px 14px;
+  color:#9cb7cb;
+}
+#shade-panel .veil-foot span {flex:auto;white-space:normal}
+#shade-panel [data-confirm],#shade-panel [data-veil=reveal] {color:#ffcf90}
+#shade-panel [data-veil=reveal] {border-color:#e9be7473;background:#d090331c}
+#shade-panel [data-veil=reveal] .icon {color:inherit}
+#shade-panel .veil-channel {margin:12px 14px;justify-content:space-between;font-size:13px}
+#shade-panel .veil-channel label {flex:1;max-width:55%;min-width:64px;background:#040f1c99;padding:0 7px;border:1px solid #7298b351}
+#shade-panel .veil-channel label:focus-within {border-color:#80d5da}
+#shade-panel .veil-channel input {height:30px;border:0;padding:0;background:none;min-width:0;width:100%;outline:0;font-size:12px;color:#f0faff}
+#shade-panel .veil-filters {padding-inline:8px;gap:1px;border-bottom:1px solid #6ebade36}
+#shade-panel .veil-filters button {flex:1;padding-inline:3px;border:0;border-radius:0;background:none;color:#adc2d3;gap:6px}
+#shade-panel .veil-filters button[hidden] {display:none}
+@media(max-width:470px){
+  #shade-panel .veil-filters {padding-inline:3px}
+  #shade-panel .veil-filters button {font-size:11px;padding-inline:1px;gap:3px}
+}
+#shade-panel .veil-filters button b {font-size:11px;font-weight:400;font-variant-numeric:tabular-nums}
+#shade-panel .veil-filters [aria-pressed=true] {color:#a4eef4;background:linear-gradient(transparent,#66c4d31d);box-shadow:inset 0 -2px #8ce9ed}
+#shade-panel .veil-list {overflow:auto;flex:1 1 auto;min-height:60px;max-height:min(47dvh,430px);overscroll-behavior:contain}
+#shade-panel .veil-list p {font-size:13px;color:#aac3d6;text-align:center;padding:11px 0}
+#shade-panel .veil-member {gap:0;min-height:45px;border-bottom:1px solid #9ccdf110}
+#shade-panel .veil-member:nth-child(odd) {background:#86afc406}
+#shade-panel .veil-member button {border:0;background:none;min-height:44px;border-radius:0;gap:11px}
+#shade-panel .veil-member button:first-child {flex:1;text-align:left;padding:6px 5px 6px 14px;min-width:0}
+#shade-panel .veil-place {gap:5px;font-size:11px;color:#9ab2c5;flex:none}
+#shade-panel .veil-place .icon {color:inherit}
+#shade-panel .veil-place[data-here=yes] {color:#87d9f3}
+#shade-panel .veil-place[data-here=own] {color:#85e9c8}
+#shade-panel .veil-identity {flex:auto;min-width:0;font-size:13px;color:#e1f4ff}
+#shade-panel .veil-identity > * {display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#shade-panel .veil-identity small {color:#a1bccf;font-size:11px}
+#shade-panel .veil-identity [data-attn=lock] {color:#f5c678}
+#shade-panel .veil-identity :is([data-attn=active],[data-attn=inbound]) {color:#ffada4}
+#shade-panel .veil-tags {display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex:none;max-width:106px;font-size:11px}
+#shade-panel .veil-tags em {font-style:normal}
+#shade-panel .veil-member .veil-basis {gap:5px;padding:3px 6px;min-width:45px;justify-content:flex-end}
+#shade-panel .veil-basis .icon {opacity:.72}
+#shade-panel .veil-basis[aria-expanded=true] {background:#81d3e41f;box-shadow:inset 0 -2px #8bdef4}
+#local-reason {position:relative;background:linear-gradient(110deg,#193448,#102231);border-top:1px solid #8ad9f151;padding:11px 14px}
+#shade-panel #local-reason button {position:absolute;right:4px;top:3px;width:32px;padding:0;background:none;border:0}
+#shade-panel #local-reason button:hover {background:#80b5d31f}
+#local-reason .local-basis {display:flex;gap:9px;align-items:center;line-height:17px;padding-right:26px}
+#local-reason b {min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:13px;color:#edf8ff}
+#local-reason span, #local-reason strong {white-space:nowrap;font-size:12px;font-weight:500}
+#local-reason strong {color:#c0e6f7;margin-left:auto}
+#shade-panel #local-reason p {margin:6px 0 0;line-height:1.6;color:#bad1df;font-size:12px;white-space:normal}
+@media(max-height:430px){
+  #shade-panel #local-reason {padding-block:6px}
+  #shade-panel #local-reason p {margin-top:3px;line-height:1.45}
+  #shade-panel .veil-channel {margin-block:5px}
+}
+#shade-panel button:hover {color:white;background-color:#619abb3d;border-color:#8adbe2aa}
+@media(max-width:1120px){
+  #banner #veil-open {gap:6px;padding:4px 8px;letter-spacing:0}
+  #banner .veil-wait {padding-left:6px;margin-left:0}
+}
+@media(max-width:899px){
+  #banner .veil-ring {height:20px;width:20px}
+  #banner .veil-ring .icon {height:12px;width:12px}
+  #banner #veil-open {min-height:30px;padding:4px 6px}
+  #overview #veil-open .veil-state {display:none}
+  #radio:not(.collapsed) .tabs button[data-channel] {padding-inline:4px}
+  #radio:not(.collapsed) .tabs .grow {flex:0}
+}
+@media(max-width:560px){
+  #radio .tabs #local-open {width:25px}
+  #radio:not(.collapsed) .tabs button[data-channel] {padding-inline:2px;font-size:11px}
+  #radio:not(.collapsed) .tabs {padding-inline:0}
+}
+@media(max-width:390px),(max-height:450px){
+  #shade-panel .veil-tools {gap:4px;padding:0 8px 9px}
+  #shade-panel .veil-tools button,#shade-panel .veil-foot button {gap:4px;padding-inline:6px}
+  #shade-panel .veil-timers {margin-inline:8px}
+  #shade-panel .veil-timers > div {padding:6px 8px}
+  #shade-panel .veil-info {font-size:12px;margin-inline:10px}
+  #shade-panel p {margin:7px 0}
+  #shade-panel .veil-foot {gap:5px;padding:7px 9px}
+  #shade-panel .veil-member button:first-child {gap:6px;padding-left:9px}
+  #shade-panel .veil-tags {max-width:57px}
+}
+
+/* Keep the numerical range and the entry verdict individually intact.
+   The narrow panel may wrap between the two readings, never inside km. */
+#overview #subject:has(+ #commands [data-clearance]) {
+  gap: 6px;
+  padding-inline: 7px;
+}
+#overview #subject:has(+ #commands [data-clearance]) > div > small {
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.36;
+}
+#overview #subject:has(+ #commands [data-clearance]) > div > small span {
+  white-space: nowrap;
+  display: inline-block;
+}
+#overview #subject:has(+ #commands [data-clearance]) > div > small span + span {
+  color:#bbdfee;
+}
+@container facility-info (max-width:250px) {
+  #overview #subject:has(+ #commands [data-clearance]) > div > small {font-size:11px}
+  #overview #subject:has(+ #commands [data-clearance]) .local-route {padding-left:4px}
+  #overview #subject:has(+ #commands [data-clearance]) .local-route svg {display:none}
+}
+#commands [data-clearance="inside"] {color:#8bedd4;box-shadow:inset 0 -2px #75d7bf99}
+#commands [data-clearance="waiting"] {color:#f1ca87;box-shadow:inset 0 -2px #f2bf7599}
+
+#messages .local-offence {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  vertical-align: 1px;
+}
+
+/* The expanded portrait tray overlaps the normal system heading. Its
+   first row is a second, accessible entry to the same rules and counts. */
+#tray-security {display:none}
+@media(max-width:619px) and (min-height:461px) {
+  #overview:not(.collapsed) > #tray-security {
+    display:flex;
+    align-items:center;
+    flex:none;
+    gap:7px;
+    width:100%;
+    padding:4px 9px;
+    min-height:29px;
+    text-align:left;
+    font-size:12px;
+    line-height:17px;
+    border:0;
+    border-bottom:1px solid #829fba44;
+    background:linear-gradient(100deg,#0f3438eb,#0c2233de 50%,#0b1927);
+    color:#e3f4fa;
+    --level:#72e3c4;
+  }
+  #overview:not(.collapsed) > #tray-security.danger {
+    background:linear-gradient(100deg,#38241bec,#14212ecc 55%,#101b28);
+    --level:#ffbc83;
+  }
+  #overview > #tray-security b {
+    color:var(--level);font-weight:600;white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  #overview > #tray-security span {
+    flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    letter-spacing:.06em;
+  }
+  #overview > #tray-security small {
+    font-size:11px;color:#b4ccda;white-space:nowrap
+  }
+  #overview > #tray-security .icon {width:13px;height:13px;color:#97b0c1}
+  #overview:not(.collapsed) > #tray-security:is(:hover,:focus-visible) {background-color:#2c4c62}
+}
+
+/* Let the list scroll on its own. The countdown and an acknowledgement
+   occupy real rows above the chat bar during a mobile arrival. */
+@media(max-width:619px) and (min-height:550px) {
+  #overview:not(.collapsed, .passing, .assaying):has(> #banner :is(#veil-open, #veil-handoff)) {
+    max-height:max(331px,calc(100dvh - var(--top) - 217px));
+    display:flex;
+    flex-direction:column;
+  }
+  #overview:has(> #banner :is(#veil-open,#veil-handoff)) > :not(.body) {flex:none}
+  #overview:not(.passing, .assaying):has(> #banner :is(#veil-open,#veil-handoff)) > .body {
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+  #overview:has(> #banner :is(#veil-open,#veil-handoff)) .body > :not(.rows) {flex:none}
+  #overview:has(> #banner :is(#veil-open,#veil-handoff)) .body .rows {min-height:31px}
+}
+
+/* The system strip and its nearest-station control stay clickable.
+   On a narrow display the landing shortcut keeps the name, clearance
+   and port distance. Its chart contains the full system information. */
+@media(max-width:899px) and (min-height:461px) {
+  body > #banner:has(#veil-open, #veil-handoff) {
+    top:calc(var(--top) + 111px);
+    max-width:96vw;
+    margin-top:0;
+  }
+  body > #banner:has(#veil-open, #veil-handoff) ~ #toasts {
+    top:calc(var(--top) + 147px);
+    max-width:90vw;
+  }
+}
+@media(max-width:569px) {
+  .arrival-card[data-subject="arrived"] :is(p, section) {display:none}
+  .arrival-card[data-subject="arrived"] footer {margin-top:4px;padding-top:4px}
+}
+@media(min-width:1280px) and (max-width:1699px) {
+  body > #banner:has(#veil-open, #veil-handoff) {
+    left:max(50%,calc(50% - var(--right)*.5 + 313px));
+  }
+}
+@media(min-width:900px) and (max-width:1279px) {
+  body > #banner:has(#veil-open, #veil-handoff) {
+    top:79px;
+    max-width:calc(100vw - var(--right) - 296px);
+    left:calc(50% - var(--right)*.5 + 132px);
+  }
+  body > #banner:has(#veil-open, #veil-handoff) ~ #toasts {top:118px}
+  body > #banner #veil-open {gap:4px;padding-inline:5px}
+  body > #banner #veil-open .veil-state {display:none}
+}

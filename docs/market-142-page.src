@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星港市场手册 · 星潮</title>
+<style>
+:root{
+ --paper:#071018;--ink:#e0eef7;--dim:#9db4c4;--cyan:#8cddfa;--ice:#baf1ff;
+ --warm:#f2cd92;--wire:#84bcdc34;--mint:#8de6c7;--line:1px solid var(--wire);
+ font:15px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ letter-spacing:.035em;color:var(--ink);scroll-behavior:smooth;background:var(--paper);scroll-padding-top:12px
+}
+*{box-sizing:border-box}body,h1,h2,h3,p,figure{margin:0}
+a,button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+a{color:var(--cyan);text-decoration:none}
+button,select{cursor:pointer}
+input,select{background:#07131e;border:1px solid #83c9ea4f;border-radius:3px;padding:8px 12px;min-width:0}
+input:focus,select:focus{border-color:var(--cyan)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+a:hover{color:white;text-decoration:underline;text-underline-offset:.32em}
+button{padding:0;border:0;background:none}
+img{max-width:100%;display:block}
+header,footer{color:var(--dim);background:#07121af2}
+header{border-bottom:var(--line)}
+main,nav,footer>div,.deck-inner{max-width:1280px;margin:auto;width:92%}
+nav,nav>a,nav>div,.title,.heading,.links,.look,.controls,.pager,.caption,footer>div,.tally{
+ display:flex;align-items:center;gap:18px;flex-wrap:wrap
+}
+nav{min-height:70px;justify-content:space-between;font-size:13px}
+nav>a{gap:12px;color:var(--ink);font-size:17px;letter-spacing:.12em;font-weight:600}
+nav>a svg{width:30px;color:var(--cyan)}
+nav a small{font-size:11px;letter-spacing:.2em;color:var(--dim);font-weight:500}
+nav>div{gap:28px}
+nav>div>a{color:#bfd1e1}
+nav .play,.cta{border:1px solid #87d8f28c;padding:6px 14px;border-radius:3px;color:#c2efff;background:#15456060}
+nav .play:hover,.cta:hover{color:white;background:#2264806b;text-decoration:none}
+.deck{position:relative;isolation:isolate;overflow:hidden;border-bottom:var(--line);background:#0c2131}
+.deck:before{position:absolute;content:"";inset:0;z-index:-2;
+ background:linear-gradient(90deg,#081520 2%,#0a1924da 35%,#0a172448 78%),linear-gradient(180deg,#07151f44 70%,#06141cdd),url(../web/media/intertide.webp) center 43%/cover}
+.deck-inner{position:relative;display:grid;grid-template-columns:58% 1fr;align-items:center;padding:45px 0 43px;gap:16px;}
+.art{position:absolute;right:0;top:0;width:44%;height:100%;display:grid;place-items:center;pointer-events:none}
+.art img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 17px 16px #0007);transform:scale(1.09) rotate(-5deg)}
+.art span{position:absolute;right:8px;bottom:16px;color:#e5f3ffe6;font-size:11px;letter-spacing:.2em}
+.art:before{content:"";position:absolute;width:74%;aspect-ratio:1;border:1px dashed #c1daea54;border-radius:50%;box-shadow:0 0 0 12px #8ed4f00a,0 0 0 38px #8ed4f006}
+h1{font-size:clamp(31px,3.7vw,52px);font-weight:610;line-height:1.3;letter-spacing:.045em;margin:7px 0 14px}
+.deck p{color:#becfdc;max-width:40em;line-height:1.9}
+.sub{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}
+.links{gap:22px;margin-top:20px;font-size:14px}
+kbd{border:1px solid #85c9ef7a;background:#102a3a;color:#bdeefe;font:600 13px/1.6 system-ui;padding:1px 6px;border-radius:3px}
+main>section{margin-top:42px}
+.heading{margin-bottom:16px;justify-content:space-between;gap:8px}
+h2{font-size:24px;font-weight:580;letter-spacing:.055em}
+h3{font-size:17px;font-weight:550}
+small,.fine{font-size:13px;color:var(--dim)}
+.heading p{font-size:14px;color:var(--dim)}
+.heading a{font-size:13px}
+.store{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);background:#0a1722;border:var(--line);border-radius:4px;overflow:hidden}
+.directory{min-width:0;display:flex;flex-direction:column;border-right:var(--line)}
+.look{padding:15px;display:grid;grid-template-columns:minmax(150px,1fr) 148px 152px;gap:10px;background:#0e1f2d;font-size:14px;border-bottom:var(--line)}
+.look input{letter-spacing:.025em}
+.look label{border:var(--line);background:#07131e;display:flex;align-items:center;min-width:0;padding:0 12px;gap:4px;border-radius:3px}
+.look label:focus-within{border-color:var(--cyan)}
+.look label svg{height:18px;flex:none;stroke:var(--dim);fill:none;stroke-width:1.5}
+.look label input{background:none;border:0;outline:0;flex:1;width:100%;padding-inline:6px}
+.item{display:grid;grid-template-columns:54px 1fr 15% 23%;align-items:center;gap:10px;padding:7px 18px;text-align:left;border-bottom:var(--line);width:100%;font-variant-numeric:tabular-nums;min-height:59px}
+.item.head{background:#112536;min-height:31px;padding-block:6px;color:var(--dim);font-size:12px}
+.item.head>:first-child{grid-column:1 / span 2}
+.item>:last-child{text-align:right}
+button.item:hover{background:#152f42}
+button.item[aria-pressed=true]{background:linear-gradient(90deg,#1f526a8c,#12334898);box-shadow:inset 3px 0 var(--cyan)}
+.item b{font-weight:530;font-size:14px}
+.item small,.item b,.item>span{min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item>span{font-size:13px}
+.item>span:nth-child(3),.item small{font-size:12px;color:var(--dim)}
+.item .rate{color:var(--warm)}
+.item span.artwork{display:grid;place-items:center;width:52px;height:44px}
+.item .artwork>*{width:44px;height:44px;object-fit:contain}
+.artwork img.ship{width:100%;transform:scale(1.18)}
+.book{stroke:var(--cyan);fill:#102939;stroke-width:1.2;padding:5%}
+.pager{padding:10px 16px;justify-content:space-between;min-height:50px;font-size:13px;color:var(--dim);margin-top:auto}
+.pager button{border:var(--line);padding:4px 12px;color:var(--ice);border-radius:3px}
+.pager button:hover:not(:disabled){background:#16446175}
+.pager button:disabled{opacity:.37;cursor:default}
+.controls{gap:8px}
+#detail{min-width:0;scroll-margin-top:8px}
+.big{position:relative;display:grid;min-height:205px;place-items:center;border-bottom:var(--line);isolation:isolate;overflow:hidden}
+.big:before{position:absolute;content:"";inset:0;z-index:-2;background:radial-gradient(circle at center,#26516a7a,#06121d52),linear-gradient(#122a3cdd,#0b1c2acc),url(../web/media/intertide.webp) center center/cover}
+.big:after{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#a1d5fa19 1px,transparent 1px),linear-gradient(90deg,#a1d5fa19 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(to right,#000,transparent 45%,#000)}
+.big .artwork{display:grid;place-items:center;width:100%;height:100%}
+.big .artwork>*{width:148px;height:148px;object-fit:contain;filter:drop-shadow(2px 13px 9px #03090f88)}
+.big .artwork img.ship{width:100%;height:201px}
+.big .sub,.big .ident{position:absolute;top:13px;left:16px;font-size:11px;text-shadow:1px 1px 3px #000}
+.big .ident{left:auto;right:16px;color:#aac1d2;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.info{padding:19px 24px 23px}
+.info h3{font-size:22px;line-height:1.45}
+.info>small{display:block;margin:3px 0 13px}
+.tally{border-block:var(--line);padding:11px 0;margin:13px 0 16px;justify-content:space-between;gap:6px}
+.tally b{font-variant-numeric:tabular-nums;font-weight:500;color:var(--warm)}
+.info p{font-size:14px;color:#bed0dc;margin:9px 0;line-height:1.8}
+.path{margin:16px 0 0;border-left:2px solid var(--mint);padding-left:12px;font-size:14px;color:var(--mint)}
+.back{font-size:13px;color:var(--cyan);margin-top:14px;display:none}
+.empty{display:grid;min-height:260px;align-content:center;text-align:center;padding:24px;gap:9px}
+.empty button{color:var(--cyan)}
+.caption{justify-content:space-between;gap:6px;margin-top:8px;color:var(--dim);font-size:12px}
+.eligibility{padding:22px;border:var(--line);border-radius:4px;display:grid;grid-template-columns:minmax(0,1fr) 1.42fr;gap:32px;background:linear-gradient(110deg,#132d3e,#0b1824)}
+#inputs{display:flex;flex-direction:column;gap:13px;font-size:14px}
+#inputs label{display:grid;grid-template-columns:6em 1fr;align-items:center;gap:12px}
+#inputs select{width:100%;font-size:14px}
+#result{border-left:var(--line);padding-left:28px}
+#result b{color:var(--mint);font-size:19px;font-weight:550}
+#result b.individual{color:var(--warm)}
+#result p{font-size:14px;margin:8px 0;color:#c9dae4}
+#result a{font-size:13px}
+#result small{display:block;margin:13px 0 3px;color:var(--cyan)}
+.exhibits{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(292px,1fr);gap:0;background:#0b1a27;border:var(--line);border-radius:4px}
+#tour{min-width:0}
+#tour .control{padding:16px;border-bottom:var(--line);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+#tour select{width:100%;padding:8px;font-size:13px}
+#tour .control button{background:#103047;color:var(--cyan);border:var(--line);border-radius:3px;width:38px;height:38px}
+#tour .control button:not(:disabled):hover{background:#255574}
+#tour .control button:disabled{opacity:.35;cursor:default}
+#tour .meter{display:flex;gap:3px;padding:0 16px}
+#tour .meter button{flex:1;height:22px;display:flex;align-items:center}
+#tour .meter button:after{content:"";height:3px;background:#224459;width:100%}
+#tour .meter button.done:after{background:#679bb4}
+#tour .meter button:hover:after,#tour .meter button[aria-current=step]:after{background:var(--cyan);height:5px}
+#receipt{padding:14px 20px 18px}
+#receipt h3{font-size:22px;letter-spacing:.05em;margin:7px 0 6px}
+#receipt p{color:#c2d5e2;font-size:14px;min-height:5em}
+#receipt em{color:var(--warm);font-style:normal}
+#receipt .card{padding:12px 14px;background:#081521;border-radius:3px;border-left:2px solid #386887;margin:20px 0 12px}
+#receipt .card div{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:13px;gap:9px}
+#receipt .card b{color:var(--ice);font-weight:540;font-size:15px;font-variant-numeric:tabular-nums}
+#receipt .card div+div{margin-top:7px}
+#receipt .card b.pending{color:var(--warm)}
+#receipt>a{font-size:13px}
+#photo{display:grid;align-self:center;overflow:hidden;min-width:0;background:#050d15}
+#photo img{width:100%;height:auto}
+#examples .caption{align-items:baseline}
+#examples .caption span{flex:1;max-width:870px}
+@media(max-width:1060px){
+ .exhibits{grid-template-columns:minmax(0,1.4fr) minmax(306px,1fr)}
+ #receipt{padding:6px 14px 14px}
+ #receipt .card{margin-top:10px}
+ #receipt p{min-height:0}
+}
+@media(max-width:860px){
+ .exhibits{grid-template-columns:1fr}
+ #tour .control{padding:12px 14px}
+ #tour{display:contents}
+ #tour .control,#tour .meter{grid-row:1}
+ #tour .meter{grid-row:2}
+ #photo{grid-row:3}
+ #receipt{grid-row:4;padding:17px}
+ #receipt h3{font-size:19px}
+ #receipt .card{margin-top:12px}
+}
+.chart{border:var(--line);background:#0c1925;border-radius:4px;overflow:hidden}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;line-height:1.6}
+th,td{padding:11px 17px}
+tr:not(:last-child),thead{border-bottom:var(--line)}
+tbody tr:nth-child(even){background:#11233088}
+th{font-weight:500;background:#142a3a;color:#cbe4f6}
+td:first-child{width:19%;white-space:nowrap}
+td:nth-child(2){width:37%;color:#b8cad5}
+td:last-child{color:#d7e1e7}
+.facts{padding:14px 18px;background:#0d1b27;border-top:var(--line);font-size:13px;color:var(--dim)}
+#sources{display:flex;gap:5px 17px;flex-wrap:wrap;font-size:13px;margin-top:17px}
+footer{margin-top:44px;border-top:var(--line);padding:22px 0}
+footer>div{font-size:13px;justify-content:space-between;gap:10px}
+@media(max-width:1030px){
+ .look{grid-template-columns:1fr 1fr}.look label{grid-column:span 2}
+ .item{grid-template-columns:42px minmax(0,1fr) 18% 25%;padding-inline:11px;gap:6px}
+ .item span.artwork{width:42px}
+ .info{padding:16px 18px}
+ nav>div{gap:15px}.art{width:40%}.deck-inner{padding:32px 0}
+}
+@media(max-width:820px){
+ nav{padding:14px 0;gap:9px}nav a small{display:none}
+ .store{grid-template-columns:1fr}
+ .directory{border-right:none}.back{display:inline-block}
+ #detail{border-top:var(--line)}
+ .eligibility{grid-template-columns:1fr;gap:18px;padding:18px}
+ #result{padding:16px 0 0;border-top:var(--line);border-left:none}
+ .look{grid-template-columns:minmax(0,1fr) 128px 145px}.look label{grid-column:auto}
+ .deck-inner{grid-template-columns:65% 1fr}.art{width:33%}
+ .art span{display:none}
+ .big .artwork img.ship{width:90%}
+ .caption{display:block}
+}
+@media(max-width:645px){
+ :root{font-size:14px}
+ nav{justify-content:center}nav>div{justify-content:center;font-size:12px;gap:12px}
+ nav .play{padding:4px 9px}
+ nav>a{font-size:15px}
+ .deck-inner{display:block;padding:24px 0 20px}
+ .deck-inner>div:first-child{position:relative;z-index:1}
+ .deck p{max-width:69%;text-shadow:0 1px 4px #071018}
+ .art{width:34%;right:-2%;top:20px;height:42%}
+ .art img{transform:rotate(-9deg) scale(1.16)}
+ .art:before{width:112%}
+ .deck h1{font-size:clamp(21px,7.1vw,28px)}
+ .deck .sub{letter-spacing:.08em;font-size:clamp(9px,2.6vw,11px)}
+ .links{gap:14px;margin-top:12px}
+ main>section{margin-top:27px}.heading h2{font-size:20px}
+ .look{grid-template-columns:1fr 1fr;gap:7px;padding:10px}
+ .look label{grid-column:span 2}
+ .look input,.look select{font-size:13px;padding:7px}
+ .item{grid-template-columns:38px minmax(0,1fr) minmax(85px,27%);padding:6px 10px;min-height:56px}
+ .item>span:nth-child(3),.item.head>:nth-child(2){display:none}
+ .item span.artwork,.item .artwork>*{width:34px;height:34px}
+ .item b{font-size:13px}.item small{font-size:11px}
+ .item>.rate{font-size:12px}.pager{padding-inline:10px;gap:4px}
+ .pager button{padding:3px 9px}.controls{gap:6px}.exhibits{grid-template-columns:1fr}
+ #inputs label{grid-template-columns:minmax(54px,5em) 1fr;gap:5px}
+ table,tbody,td,tr{display:block}
+ thead{display:none}td,td:first-child,td:nth-child(2){padding:0;width:100%}
+ tbody tr{padding:13px}td:first-child{font-weight:560;font-size:15px}
+ td:nth-child(2){margin:3px 0 5px}td:last-child:before{content:'星潮　';color:var(--warm)}
+ footer>div{justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<header>
+<nav aria-label="手册导航">
+<a href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 2 29l14-8 14 8L16 2Z" stroke="currentColor" stroke-width="1.7"/><path d="m16 11-5 10 5-3 5 3Z" fill="currentColor"/><path d="M4 13h7M21 13h7" stroke="currentColor"/></svg>星潮 <small>STARWAKE</small></a>
+<div><a href="#catalog">查商品</a><a href="#check">判断状态</a><a href="#compare">EVE 对照</a><a class="play" href="http://127.0.0.1:8791/">本机试玩 ↗</a></div>
+</nav>
+</header>
+<div class="deck">
+<div class="deck-inner">
+<div>
+<span class="sub">星潮　 /　 交易与工业　 /　 <span id="release">0.142.0</span></span>
+<h1>星港市场手册</h1>
+<p>同一艘船，打包后能挂卖单，保留装配就走合同。查一件实物的出售条件，找到它的交易入口。</p>
+<div class="links"><a href="#check" class="cta">我手里的这件能卖吗？</a><a href="#examples">看两名玩家成交 ↓</a></div>
+</div>
+<div class="art"><img src="../web/media/hulls/5.webp" alt="远岫级远洋货轮"><span>M-33　/　远岫　·　465 m</span></div>
+</div>
+</div>
+<main>
+<section id="catalog">
+<div class="heading"><div><h2>标准商品目录</h2>
+<p>在游戏内按 <kbd>B</kbd> → 区域行情 → 全部商品，即可查看实时玩家报价。</p></div>
+<a href="market-142.csv" download="星潮商品目录.csv">下载 245 种商品清单 ↓</a></div>
+<div class="store">
+<div class="directory">
+<div class="look">
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input type="search" id="search" placeholder="搜雨燕、改装件、势力或型号…" aria-label="搜索商品" maxlength="55" autocomplete="off"></label>
+<select id="family" aria-label="按分类筛选"></select>
+<select id="origin" aria-label="按来源筛选"></select>
+</div>
+<div class="item head"><span>商品　/　型号</span><span>分类</span><span>参考价　CR</span></div>
+<div id="results"></div>
+<div class="pager"><span id="status" aria-live="polite"></span>
+<div class="controls"><button id="prev">上一页</button><button id="next">下一页</button></div></div>
+</div>
+<aside id="detail" tabindex="-1" aria-label="所选商品"></aside>
+</div>
+<div class="caption"><span>这是离线目录。参考价来自本作设定，未计入站点折扣和玩家报价。势力兑换还需忠诚点。</span><a href="market-142.md">查看详细规则与范围 ↗</a></div>
+</section>
+<section id="check">
+<div class="heading"><div><h2>这一件能卖吗？</h2><p>选择物品和现在的状态，分别查看 EVE 的规则与《星潮》的处理方式。</p></div></div>
+<div class="eligibility">
+<div id="inputs">
+<label>物品<select id="category"></select></label><label>当前状态<select id="condition"></select></label>
+</div>
+<div id="result" aria-live="polite"></div>
+</div>
+</section>
+<section id="examples">
+<div class="heading"><div><h2>一艘雨燕，两种卖法</h2><p>两名独立测试角色的交易实拍。切换步骤可看双方各自的视角，点击截图打开原图。</p></div>
+<a href="#examples" id="skipToShip">直接看玩家挂单 ↓</a></div>
+<div class="exhibits">
+<a id="photo" target="_blank" rel="noopener"><img id="frame" src="market-142-directory.jpg" width="1480" height="938" loading="lazy" alt="查询市场中的可交易商品"></a>
+<div id="tour">
+<div class="control">
+<button type="button" aria-label="上一步" title="上一步" id="before">←</button>
+<select id="minute" aria-label="查看交易步骤"></select>
+<button type="button" aria-label="下一步" title="下一步" id="after">→</button>
+</div>
+<div class="meter" id="meter" aria-label="选择步骤"></div>
+<div id="receipt" aria-live="polite"></div>
+</div>
+</div>
+<div class="caption"><span>两人各有 500,000 CR。结清以后，钱包合计 952,400 CR，另有 47,600 CR 支付给船厂。两艘雨燕都回到了远航制造手里。示例价格由测试角色填写，不代表实时行情。</span><a href="#compare">继续看市场分类 ↓</a></div>
+</section>
+<section id="compare">
+<div class="heading"><div><h2>EVE 的 19 个市场大类</h2>
+<p>分类链接来自 EVE Ref。商品类型有条目时，仍要检查这一件的状态和交割地点。</p></div><a href="https://everef.net/market-groups" target="_blank" rel="noopener">查看分类树 ↗</a></div>
+<div class="chart">
+<table aria-label="EVE 市场大类和本作对应内容"><thead><tr><th>EVE 大类</th><th>目录示例</th><th>《星潮》已开放的范围</th></tr></thead><tbody id="compareBody"></tbody></table>
+<div class="facts">分类存在不保证当前有人供货。订单只能出售可交付的实物。异地买入要到交割站提货。本作的普通订单采用在簿价格，EVE 的新订单立即成交时按新提交的价格结算。</div>
+</div>
+<div id="sources" aria-label="规则依据"></div>
+</section>
+</main>
+<footer><div><span>星潮　·　星港市场手册　/　离线参考</span><a href="first-order-141.html">查看制造流程</a><a href="#top">返回顶部 ↑</a></div></footer>
+<noscript>请打开同目录的 market-142.md 阅读文字版指南。</noscript>
+<script id="market-copy" type="application/json">__MARKET_DATA__</script>
+<script>
+const el=id=>document.getElementById(id)
+const {records,counts,release,refs,categories,flow}=JSON.parse(el('market-copy').textContent)
+const txt=t=>String(t).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+const outer=(href,title)=>`<a href="${txt(href)}" rel="noopener" target="_blank">${txt(title)} ↗</a>`
+const n=k=>k.toLocaleString('en-US')
+const option=(e,key,name)=>el(e).add(new Option(name,key))
+el('release').textContent=release
+el('compareBody').innerHTML=categories.map(([title,href,example,ours])=>`<tr><td>${outer(href,title)}</td><td>${txt(example)}</td><td>${txt(ours)}</td></tr>`).join('')
+el('sources').innerHTML=refs.map(([href,title])=>outer(href,title)).join('')
+option('family','','全部分类')
+for(const [key,count] of Object.entries(counts))option('family',key,key+'　'+count)
+option('origin','','所有来源')
+for(const category of new Set(records.map(o=>o.origin)))option('origin',category,category)
+function picture(o){
+ let image
+ if(o.asset==='book') image='<svg class="book" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 25V8q0-4 4-4h17v24H9q-4 0-4-3t4-3h17M10 4v18m4-13h8m-8 4h6M7 25h16"/></svg>'
+ else if(o.asset==='good')image=`<span style="background:url(../web/media/freight.webp) ${o.id%6*20}% ${Math.floor(o.id/6)*50}% / 600% 300%"></span>`
+ else image=`<img alt="" class="${o.family==='舰船'?'ship':''}" src="../web/${txt(o.asset)}">`
+ return `<span class="artwork">${image}</span>`
+}
+let page=0,selected=2001
+const limit=8
+function pick(record){
+ const target=el('detail')
+ if(!record){
+ target.innerHTML='<div class="empty"><h3>没有找到标准商品</h3><p class="fine">已安装的改装件、使用过的原件和绑定物品不会作为单独商品显示。</p><a href="#check">检查当前状态 ↓</a></div>'
+ return
+ }
+ const o=record
+ const cost=o.cost?n(o.cost)+' CR':o.origin
+ target.innerHTML=`<div class="big"><span class="sub">${txt(o.family)}</span>
+ <span class="ident">№ ${String(o.id).padStart(4,'0')}</span>${picture(o)}</div>
+ <div class="info"><h3>${txt(o.label)}</h3><small>${txt(o.tag)}</small>
+ <div class="tally"><span>${o.cost?txt(o.origin):'获得方式'}</span><b>${txt(cost)}</b></div>
+ <p>${txt(o.criteria)}</p><p>${txt(o.more)}</p><div class="path">${txt(o.path)}</div>
+ <a href="#catalog" class="back">↑ 返回商品目录</a></div>`
+}
+function render(){
+ const q=el('search').value.toLowerCase().trim().split(/\s+/)
+ const cat=el('family').value, origin=el('origin').value
+ const rows=records.filter(o=>{const label=[o.id,o.label,o.tag,o.family,o.origin,o.more,o.family==='蓝图原件'?'BPO 原封':'',o.family==='舰船'?'飞船 船体':''].join(' ').toLowerCase()
+ return (!cat||o.family===cat)&&(!origin||origin===o.origin)&&q.every(term=>label.includes(term))})
+ const end=Math.ceil(rows.length/limit)
+ page=Math.max(0,Math.min(end-1,page))
+ const show=rows.slice(limit*page,limit*(page+1))
+ const current=show.find(o=>o.id===selected)||show[0]
+ selected=current?.id
+ el('results').innerHTML=show.map(o=>`<button class="item" data-sku="${o.id}" aria-pressed="${o.id===selected}" title="${txt(o.label)}">${picture(o)}<span><b>${txt(o.label)}</b><small>${txt(o.tag)}</small></span><span>${txt(o.family)}</span><span class="rate">${o.cost?n(o.cost)+(o.origin==='势力兑换'?' + LP':''):o.origin==='星港仅收购'?'仅收购':o.origin==='制造或玩家转售'?'制造或转售':'随站变化'}</span></button>`).join('')||'<div class="empty"><b>没有符合条件的商品</b><button data-clear>清空搜索和筛选</button></div>'
+ el('status').textContent=rows.length+' 种'+(rows.length?'　·　第 '+(page+1)+' / '+end+' 页':'')
+ el('prev').disabled=page===0
+ el('next').disabled=page+1>=end
+ pick(current)
+}
+function fresh(){page=0;selected=undefined;render()}
+el('results').onclick=e=>{
+ if(e.target.closest('[data-clear]')){
+ for(const id of ['origin','family','search'])el(id).value=''
+ fresh();el('search').focus();return
+ }
+ const b=e.target.closest('[data-sku]')
+ if(!b)return
+ selected=Number(b.dataset.sku)
+ el('results').querySelectorAll('button').forEach(node=>node.setAttribute('aria-pressed',String(node===b)))
+ pick(records.find(r=>r.id===selected))
+ if(matchMedia('(max-width:820px)').matches)el('detail').scrollIntoView({block:'start'})
+}
+el('next').onclick=()=>{page++;render()}
+el('prev').onclick=()=>{page--;render()}
+el('family').onchange=el('origin').onchange=el('search').oninput=fresh
+render()
+
+const rules={
+'舰船':[
+ ['已组装，想保留装配','物品交换合同','在合同中列出准备交付的具体舰船。若想保留改装件和舰体击杀标记，就不要重新包装。合同不能要求接单人提供指定装配。','先换乘并维修，在舰船市场点「整装寄售」。买家逐项查看装配和改装件后签收，启用时再检查技能。','Item-Exchange-Contract','Killmarks'],
+ ['已包装的标准船体','普通市场','型号有对应的市场条目，船体已在站内完成包装时，可按型号、价格和数量挂牌。','除配发巡光者外，共 7 种包装船可挂卖单，包括只能由制造或转售取得的焚星。','Buy-and-Sell-Orders'],
+ ['正在驾驶，想卖裸船','先换船再包装','在站内先换下这艘船。需要时先修理，重新包装将卸下可拆卸装备、销毁改装件并终止船体保险。','在船库换乘。本港有可用泊位记录且舰船状态允许时，选择「重新包装」，阅读退回和销毁清单再确认。','Assembling_and_repackaging'],
+ ['受损，想卖裸船','先维修再包装','损伤会阻止重新包装。先到站内修理，并检查船上装配。修好后再决定是保留整船还是包装出售。','换乘后检查损伤，完成维修再处理。重新包装后会按标准型号出售，货运保险不会交给买家。','Assembling_and_repackaging'],
+ ['起始发放的船','按型号核对','免费取得不代表没有市场条目。例如标准新手船 Ibis 有舰船市场分类，不应依靠来源一概判断。','本作的配发巡光者不能出售。可以另行制造或购买雨燕等型号再挂牌。','Corvettes','types/601'],
+ ['同一艘船已有卖单','先处理现有委托','订单占用的数量无法再次交付。需要先处理现有委托，取回未成交部分。','打开「我的委托」查看剩余数量。撤单后未成交的包装船退回原站，已有成交不撤销。','Trading']
+],
+'装备与补给':[
+ ['已包装的标准装备','普通市场','有市场条目的标准装备可以按型号出售。先核对具体版本，再比较同站及外站的报价。','B → 舰船装备。本港装备机库中未占用的实体件能挂卖单，配发件和旧授权不可转卖。','Buy-and-Sell-Orders'],
+ ['装在船上，想单独卖','先拆下再包装','把可拆卸模块卸回站内机库。损坏的先修理，需要重新包装的模块完成包装后再上架。','先将可拆卸的实体装备卸回本港机库。要连同船体一起卖，可保留装配并用整装合同。','Assembling_and_repackaging','Buy-and-Sell-Orders'],
+ ['已安装的改装件','随整装船转让','安装后的常规改装件不能拆回包装商品。重新包装船体会销毁已安装的改装件。','想保留改装件就用整装合同。未安装的 30 种实体改装件可以单独挂卖单。','Assembling_and_repackaging'],
+ ['突变后的装备','按件签合同','突变质体有市场条目。突变成品的属性各异，不能重新包装或在普通市场出售，合同可显示实际属性。','没有随机突变成品。势力兑换来的标准实物可按型号转售，兑换与转售分开计价。','Abyssal_modules'],
+ ['标准装填物与消耗品','普通市场','先确认该类型有市场条目，并持有可交付的标准商品。已经消耗的数量无法出售。','本作有 3 种标准补给包。备舱余量满整包时可以封装，已装入设备的部分不计入可售量。','Buy-and-Sell-Orders']
+],
+'蓝图':[
+ ['全新原件 BPO','普通市场','尚未用于生产、研究或复制的原件，若有对应市场条目，可按标准蓝图出售。','本作有 77 种可售原件。档案中的原封图纸可以「原封入库」。单纯登记不影响原封状态。','Buy-and-Sell-Orders','Blueprints'],
+ ['用过，效率仍为零','按件签合同','判断依据包括使用记录。材料和时间效率均为零，也不能证明一份原件未使用。','只要启动过作业就不再保留原封状态。旧版本没有原封记录的原件也保留使用和合同转让能力。','Buy-and-Sell-Orders'],
+ ['已研究的原件','按件签合同','在卖方提供的物品中列出研究过的原件，买家可以检查实际属性。创建求购合同不能要求对方提供研究过的图纸。','按 Shift+U → 持有，核对编号和效率，结束在途作业后通过蓝图合同转让。','Item-Exchange-Contract','Blueprints'],
+ ['蓝图副本 BPC','按件签合同','副本的可用次数有限，不能作为原件上普通市场。签收前核对剩余次数、材料效率和时间效率。','有剩余次数的副本按具体编号签订蓝图合同。复制或生产占用期间不能再交付同一张图纸。','Buy-and-Sell-Orders','Blueprints']
+],
+'技能与植入体':[
+ ['多余的实体技能书','普通市场','许多技能书由 NPC 出售，另一些来自忠诚点商店或探索。只要是有市场条目的未注入实物，就可以转卖。','有 21 种实体书可交易。已学会该技能也能出售手里多余的书。买家可先存入书库，再按 K 注入。','Skills_and_learning'],
+ ['已注入的技能','已消耗','注入后得到可训练的技能。原来那本书已经消耗，不能从角色身上取下转售。技能提取器和注入器是另一种商品。','已注入的技能和已有等级跟随角色保存。可训练技能点不在本作商品目录中。','Skills_and_learning','Skill_Injector'],
+ ['已装入的植入体','无法取回转售','植入前先核对市场条目。装入的植入体在移除时会被销毁，不能拔出后再挂牌。','本作没有开放植入体或增效剂市场。','Implants']
+],
+'货物与库存':[
+ ['标准货物在本港机库','普通市场','有市场条目并能按标准品交付的实物可挂卖单。买家异地购买后需前往成交站提货，或另行安排运输。','17 种可交易散货可从本港仓库或货舱挂单。已部署的轨道设施和绑定的潮汐结晶不计入可售量。','Trading','Buy-and-Sell-Orders'],
+ ['物品在容器内','先移出容器','单独出售容器内一件物品时，先将它移到物品机库，再检查包装状态。','玩家订单中可切换本港仓库与随舰货舱，无须额外打开容器。已被托管的数量不能重用。','Containers'],
+ ['已损耗的晶体','不能按新品挂牌','已受损的晶体不能重新包装成标准新品。另请区分某个组织的回购条件与普通玩家交易规则。','本作没有独立的晶体磨损交易。查看备舱余量，按完整补给包计数。','Crystal_damage','Buyback']
+],
+'专用市场与许可':[
+ ['PLEX','全球订单簿','自 2025 年 7 月 7 日起，PLEX 采用全球订单簿，深渊空间除外。这个例外不适用于普通船体。','本作没有 PLEX 市场。常规订单仍按交割站登记，异地直接买入限于同星域。','global-plex-market'],
+ ['SKINR 自制涂装许可','Paragon Hub','未激活的玩家自制涂装许可可以通过 Paragon Hub 出售。普通涂装和设计材料在各自的市场分类中查询。','本作涂装随角色保存，重新包装或整装出售不会把涂装许可交给买家。','Using-SKINR']
+]
+}
+function explain(){
+ const entry=rules[el('category').value][el('condition').selectedIndex]
+ const [,route,eve,our,...sources]=entry
+ const links=sources.map(key=>{
+ const match=refs.find(([url])=>url.includes(key))
+ if(!match)throw new Error('Missing source '+key)
+ return outer(...match)
+ })
+ el('result').innerHTML=`<b class="${route==='普通市场'?'':'individual'}">EVE　·　${txt(route)}</b><p>${txt(eve)}</p><div>${links.join('　')}</div><small>《星潮》中的处理</small><p>${txt(our)}</p>`
+}
+function update(){
+ el('condition').replaceChildren()
+ rules[el('category').value].forEach(([name],i)=>option('condition',i,name))
+ explain()
+}
+for(const key of Object.keys(rules))option('category',key,key)
+el('category').onchange=update
+el('condition').onchange=explain
+update()
+const journey=[
+ ['directory',0,'先查区域行情','按 B 打开区域行情，点「全部商品」。从玩家卖价、收购价和 NPC 现货三列分清报价，选中雨燕。'],
+ ['catalog',0,'找不到卖家时','本例的星域里暂时没有玩家出售。远航制造选择了单价 23,800 CR 的船厂包装船，购入两艘。也可以自己制造。'],
+ ['sell',0,'挂两艘包装船','打开「挂卖单」，数量填 2，每艘填 17,300 CR。核对托管数量和立即成交数量，再确认。'],
+ ['listed',0,'查看卖单余量','两艘已由市场托管，包装库存变为 0。货还没卖出去，钱包里也没有相应的货款。'],
+ ['orders',1,'比较同型号报价','切换到寒港行商。能看到远航制造挂出的两艘，单价低于船厂报价。买家只买一艘。'],
+ ['delivered',1,'只买其中一艘','寒港行商支付 17,300 CR，在交割站得到一艘包装雨燕。卖家尚有一艘挂在订单簿上。'],
+ ['use',1,'从包装仓库组装','点击「组装入机库」，包装库存减一，舰船出现在船库。此时要按标准品卖出，需要重新包装。'],
+ ['contract',1,'想保留装配时','改用「整装寄售」。寒港行商填写 27,900 CR，核对将交割的装配后发布合同。这是卖家自行定的价格。'],
+ ['contracts',0,'逐项检查合同','回到远航制造，打开「整装合同」。核对合同上的具体装配和价格。先前卖船的 17,300 CR 仍在待清算中。'],
+ ['berth',0,'签收后先寄存','支付 27,900 CR 后，整船进入本站寄存处。需要入库时，再检查同型船占用、核心和技能条件。'],
+ ['rest',0,'检查余下的一艘','整装雨燕已经入库。切换到「我的委托」，之前挂出的第二艘包装雨燕仍在托管。'],
+ ['withdraw',0,'撤回未成交部分','只撤回剩下的一艘。它回到本港包装仓库，原有的组装船不变，已成交部分的 17,300 CR 仍可提取。'],
+ ['settled',0,'提取普通订单货款','远航制造把 17,300 CR 从待清算转入钱包。此时有一艘组装船和一艘包装船，钱包为 441,800 CR。'],
+ ['payable',1,'核对合同收入','切换到寒港行商。此前交付的整装雨燕已不在名下，27,900 CR 合同款可以提取。'],
+ ['received',1,'双方都已结清','寒港行商的钱包为 510,600 CR。两名角色之间的买卖相抵，双方合计支出只有最初给船厂的 47,600 CR。']
+]
+for(const [idx,[id,who,title]] of journey.entries()){
+ const titleWithNumber=String(idx+1).padStart(2,'0')+'　'+title
+ option('minute',String(idx),titleWithNumber)
+ const b=document.createElement('button')
+ b.type='button'
+ b.title=titleWithNumber
+ b.setAttribute('aria-label',titleWithNumber)
+ b.onclick=()=>tour(idx)
+ el('meter').appendChild(b)
+}
+function tour(idx){
+ const [id,who,title,summary]=journey[idx]
+ const actor=who?'寒港行商':'远航制造'
+ const d=flow[id]
+ const src='market-142-'+id+'.jpg'
+ el('minute').selectedIndex=idx
+ el('before').disabled=idx===0
+ el('after').disabled=idx===journey.length-1
+ for(const [k,b] of Array.from(el('meter').children).entries()){
+ b.classList.toggle('done',k<idx)
+ if(k===idx)b.setAttribute('aria-current','step')
+ else b.removeAttribute('aria-current')
+ }
+ el('photo').href=src
+ el('frame').src=src
+ el('frame').alt=actor+'　'+title
+ el('receipt').innerHTML=`<span class="sub">${idx+1} / ${journey.length}　·　${actor}</span><h3>${title}</h3><p>${summary}</p>
+ <div class="card">
+ <div>可用钱包<b>${n(d.credits)} CR</b></div>
+ <div>待清算<b class="${d.proceeds?'pending':''}">${n(d.proceeds)} CR</b></div>
+ <div>包装库存　/　卖单托管<b>${d.stock}　/　${d.held} 艘</b></div>
+ <div>组装雨燕　/　整装寄存<b>${Number(d.owned)}　/　${d.stored} 艘</b></div>
+ </div><a href="${src}" target="_blank" rel="noopener">打开本步实拍图 ↗</a>`
+}
+el('before').onclick=()=>tour(el('minute').selectedIndex-1)
+el('after').onclick=()=>tour(el('minute').selectedIndex+1)
+el('minute').onchange=()=>tour(el('minute').selectedIndex)
+el('skipToShip').onclick=()=>tour(4)
+tour(0)
+</script>
+</body>
+</html>

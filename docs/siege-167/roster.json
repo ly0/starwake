@@ -1,0 +1,466 @@
+[
+  {
+    "index": 156,
+    "code": "DN-11",
+    "name": "恒火",
+    "group": "旗舰",
+    "family": "无畏舰",
+    "length": 3470,
+    "panel": 4,
+    "drives": 5,
+    "model": 170,
+    "steps": [
+      [
+        "lookout",
+        "上下颚板"
+      ],
+      [
+        "core",
+        "悬吊熔室"
+      ],
+      [
+        "bays",
+        "鎏金翼架"
+      ],
+      [
+        "engine",
+        "五联主机"
+      ]
+    ]
+  },
+  {
+    "index": 157,
+    "code": "DN-32",
+    "name": "天锤",
+    "group": "旗舰",
+    "family": "无畏舰",
+    "length": 3115,
+    "panel": 4,
+    "drives": 6,
+    "model": 171,
+    "steps": [
+      [
+        "lookout",
+        "横锤重甲"
+      ],
+      [
+        "core",
+        "承力桁架"
+      ],
+      [
+        "bays",
+        "外侧吊架"
+      ],
+      [
+        "engine",
+        "方阵喷口"
+      ]
+    ]
+  },
+  {
+    "index": 158,
+    "code": "DN-53",
+    "name": "山崩",
+    "group": "旗舰",
+    "family": "无畏舰",
+    "length": 3340,
+    "panel": 4,
+    "drives": 5,
+    "model": 172,
+    "steps": [
+      [
+        "lookout",
+        "鲸艏流片"
+      ],
+      [
+        "core",
+        "腹下舰坞"
+      ],
+      [
+        "bays",
+        "陶瓷鳍架"
+      ],
+      [
+        "engine",
+        "环流主机"
+      ]
+    ]
+  },
+  {
+    "index": 159,
+    "code": "DN-74",
+    "name": "雪线",
+    "group": "旗舰",
+    "family": "无畏舰",
+    "length": 3690,
+    "panel": 4,
+    "drives": 5,
+    "model": 173,
+    "steps": [
+      [
+        "lookout",
+        "右舷弹井"
+      ],
+      [
+        "core",
+        "冰脊舰桥"
+      ],
+      [
+        "bays",
+        "侧翼枢轴"
+      ],
+      [
+        "engine",
+        "偏置主机"
+      ]
+    ]
+  },
+  {
+    "index": 160,
+    "code": "ND-11",
+    "name": "圣坛",
+    "group": "旗舰",
+    "family": "舰队无畏舰",
+    "length": 3810,
+    "panel": 6,
+    "drives": 6,
+    "model": 174,
+    "steps": [
+      [
+        "lookout",
+        "礼堂穹顶"
+      ],
+      [
+        "core",
+        "悬空长廊"
+      ],
+      [
+        "bays",
+        "三层铰座"
+      ],
+      [
+        "engine",
+        "竖列喷口"
+      ]
+    ]
+  },
+  {
+    "index": 161,
+    "code": "ND-32",
+    "name": "沉山",
+    "group": "旗舰",
+    "family": "舰队无畏舰",
+    "length": 3270,
+    "panel": 4,
+    "drives": 6,
+    "model": 175,
+    "steps": [
+      [
+        "lookout",
+        "上层装甲"
+      ],
+      [
+        "core",
+        "双层舰台"
+      ],
+      [
+        "bays",
+        "斜撑横梁"
+      ],
+      [
+        "engine",
+        "阵列主机"
+      ]
+    ]
+  },
+  {
+    "index": 162,
+    "code": "ND-53",
+    "name": "断岭",
+    "group": "旗舰",
+    "family": "舰队无畏舰",
+    "length": 3695,
+    "panel": 6,
+    "drives": 6,
+    "model": 176,
+    "steps": [
+      [
+        "lookout",
+        "双峰陶甲"
+      ],
+      [
+        "core",
+        "舰底叉臂"
+      ],
+      [
+        "bays",
+        "冷却支架"
+      ],
+      [
+        "engine",
+        "分层尾焰"
+      ]
+    ]
+  },
+  {
+    "index": 163,
+    "code": "ND-74",
+    "name": "天平",
+    "group": "旗舰",
+    "family": "舰队无畏舰",
+    "length": 3975,
+    "panel": 6,
+    "drives": 5,
+    "model": 177,
+    "steps": [
+      [
+        "lookout",
+        "重型弹井"
+      ],
+      [
+        "core",
+        "横跨舰桥"
+      ],
+      [
+        "bays",
+        "侧舷铰座"
+      ],
+      [
+        "engine",
+        "中轴主机"
+      ]
+    ]
+  },
+  {
+    "index": 164,
+    "code": "XD-11",
+    "name": "夜航颂",
+    "group": "旗舰",
+    "family": "远征无畏舰",
+    "length": 4105,
+    "panel": 4,
+    "drives": 6,
+    "model": 178,
+    "steps": [
+      [
+        "lookout",
+        "黄道斜环"
+      ],
+      [
+        "core",
+        "交叠弧刃"
+      ],
+      [
+        "bays",
+        "反照翼座"
+      ],
+      [
+        "engine",
+        "暗红尾焰"
+      ]
+    ]
+  },
+  {
+    "index": 165,
+    "code": "XD-32",
+    "name": "乌金脊",
+    "group": "旗舰",
+    "family": "远征无畏舰",
+    "length": 3636,
+    "panel": 6,
+    "drives": 6,
+    "model": 179,
+    "steps": [
+      [
+        "lookout",
+        "双列锯齿"
+      ],
+      [
+        "core",
+        "骨架环带"
+      ],
+      [
+        "bays",
+        "下翼阵列"
+      ],
+      [
+        "engine",
+        "乌金环座"
+      ]
+    ]
+  },
+  {
+    "index": 166,
+    "code": "XD-53",
+    "name": "荆棘花",
+    "group": "旗舰",
+    "family": "远征无畏舰",
+    "length": 3970,
+    "panel": 4,
+    "drives": 4,
+    "model": 180,
+    "steps": [
+      [
+        "lookout",
+        "六瓣陶甲"
+      ],
+      [
+        "core",
+        "弯曲热管"
+      ],
+      [
+        "bays",
+        "热翼转轴"
+      ],
+      [
+        "engine",
+        "三角焰心"
+      ]
+    ]
+  },
+  {
+    "index": 167,
+    "code": "XD-74",
+    "name": "逆温层",
+    "group": "旗舰",
+    "family": "远征无畏舰",
+    "length": 4168,
+    "panel": 4,
+    "drives": 4,
+    "model": 181,
+    "steps": [
+      [
+        "lookout",
+        "层叠冰盾"
+      ],
+      [
+        "core",
+        "弧面舷窗"
+      ],
+      [
+        "bays",
+        "后部翼座"
+      ],
+      [
+        "engine",
+        "非对称尾舱"
+      ]
+    ]
+  },
+  {
+    "index": 168,
+    "code": "LC-11",
+    "name": "贯日",
+    "group": "旗舰",
+    "family": "长轴无畏舰",
+    "length": 4460,
+    "panel": 4,
+    "drives": 5,
+    "model": 182,
+    "steps": [
+      [
+        "lookout",
+        "六爪日冕"
+      ],
+      [
+        "core",
+        "聚光棱圈"
+      ],
+      [
+        "bays",
+        "舰腹热翼"
+      ],
+      [
+        "engine",
+        "五联尾座"
+      ]
+    ]
+  },
+  {
+    "index": 169,
+    "code": "LC-32",
+    "name": "长矛",
+    "group": "旗舰",
+    "family": "长轴无畏舰",
+    "length": 3912,
+    "panel": 4,
+    "drives": 4,
+    "model": 183,
+    "steps": [
+      [
+        "lookout",
+        "长轴线圈"
+      ],
+      [
+        "core",
+        "开式导轨"
+      ],
+      [
+        "bays",
+        "悬臂接头"
+      ],
+      [
+        "engine",
+        "十字主机"
+      ]
+    ]
+  },
+  {
+    "index": 170,
+    "code": "LC-53",
+    "name": "贯枝",
+    "group": "旗舰",
+    "family": "长轴无畏舰",
+    "length": 4388,
+    "panel": 4,
+    "drives": 5,
+    "model": 184,
+    "steps": [
+      [
+        "lookout",
+        "分支导体"
+      ],
+      [
+        "core",
+        "三向主环"
+      ],
+      [
+        "bays",
+        "冷却支架"
+      ],
+      [
+        "engine",
+        "涡流喷口"
+      ]
+    ]
+  },
+  {
+    "index": 171,
+    "code": "LC-74",
+    "name": "抛物线",
+    "group": "旗舰",
+    "family": "长轴无畏舰",
+    "length": 4528,
+    "panel": 6,
+    "drives": 6,
+    "model": 185,
+    "steps": [
+      [
+        "lookout",
+        "弧面馈源"
+      ],
+      [
+        "core",
+        "分片反射面"
+      ],
+      [
+        "bays",
+        "翼片锁座"
+      ],
+      [
+        "engine",
+        "四联主机"
+      ]
+    ]
+  }
+]

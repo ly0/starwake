@@ -1,0 +1,10 @@
+2026/12/13 02:01:05 online=4000 failed=0 disconnected=0
+2026/12/13 02:01:07 ramp=6.250756291s joined=5000 online=5000 failed=0 server={Service:starwake Online:5000 Ticks:35 TickMs:200 SnapshotEvery:2 Overruns:0 SlowConsumers:0 Commands:1000 Checkpoints:0 SaveErrors:0 MaxTickMs:19.346}
+2026/12/13 02:01:10 online=5000 failed=0 disconnected=0
+2026/12/13 02:01:15 online=5000 failed=0 disconnected=0
+2026/12/13 02:01:20 online=5000 failed=0 disconnected=0
+2026/12/13 02:01:25 online=5000 failed=0 disconnected=0
+2026/12/13 02:01:30 online=5000 failed=0 disconnected=0
+2026/12/13 02:01:32 hold=25.000s online=5000 unique scene/self=5000/5000 disconnected=0 errors=0 server={Service:starwake Online:5000 Ticks:160 TickMs:200 SnapshotEvery:2 Overruns:0 SlowConsumers:0 Commands:26001 Checkpoints:1 SaveErrors:0 MaxTickMs:23.725}
+2026/12/13 02:01:32 ticks=125 late=0 commands sent=25000 server commands=25001 scenes=325034 self=325034 rx=24.0MB/s
+2026/12/13 02:01:32 command + ping RTT samples=24999 p50=0ms p95=10ms p99=21ms

@@ -1,0 +1,959 @@
+/* Shared speed scale for the fitting bench and live instruments. */
+.drive-profile {
+  grid-column: 1/-1;
+  padding: 11px 14px 10px;
+  background: linear-gradient(103deg, #20496523, transparent);
+  border-bottom: 1px solid var(--wire);
+  font-size: 12px;
+  color: #b9cdd9;
+}
+.d-heading,
+.d-key,
+#drive-console :is(header, .helm-heading, .helm-scale, .helm-order, .helm-foot),
+#drive-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+#content .drive-profile b,
+.drive-profile dd {
+  font: 13px var(--digits);
+  letter-spacing: 0;
+  color: #e0eff7;
+}
+#content .drive-profile b {
+  color: #8fe8ff;
+  font-size: 15px;
+}
+#content .drive-profile em {
+  font: 11px var(--digits);
+  margin-right: 6px;
+}
+.drive-profile svg,
+.helm-trace {
+  width: 100%;
+  display: block;
+  margin: 4px 0 1px;
+  overflow: visible;
+}
+.drive-profile svg {
+  max-height: 108px;
+}
+.drive-profile svg text,
+.helm-trace text {
+  fill: #9eb4c6;
+  font: 9px var(--digits);
+}
+.drive-profile svg text:nth-last-of-type(2) {
+  fill: #ffcc82;
+}
+.d-proposal,
+.d-old,
+.d-grid,
+.d-ref {
+  fill: none;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.d-grid {
+  stroke: #8fcbe325;
+}
+.d-fill {
+  fill: #56dcff19;
+}
+.d-ref {
+  stroke: #f4c47e;
+  stroke-dasharray: 2 3;
+}
+.d-proposal {
+  stroke: #76e3ff;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+}
+.d-old {
+  stroke: #d1dce7bc;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.drive-profile circle,
+.helm-trace circle {
+  fill: #ffd38c;
+  stroke: #1f3135;
+  stroke-width: 1;
+}
+.d-key {
+  color: #9fb9c9;
+  font: 10px var(--digits);
+  padding: 5px 0 7px;
+}
+.d-key span:before {
+  content: '';
+  display: inline-block;
+  margin: 0 5px 3px 0;
+  width: 14px;
+  border-top: 1.5px dashed #bac7cf;
+}
+.d-key span:first-child:before {
+  border-top: 2px solid #76e3ff;
+}
+.drive-profile dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 5px;
+}
+.drive-profile dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.drive-profile dt {
+  font-size: 11px;
+  align-self: center;
+}
+#drive-tab,
+#drive-console {
+  position: absolute;
+  color: #c1deec;
+  pointer-events: auto;
+}
+#drive-tab[hidden],
+#drive-console[hidden] {
+  display: none;
+}
+#drive-tab {
+  z-index: 2;
+  transform: translateX(-35%);
+  min-width: 49px;
+  min-height: 23px;
+  padding: 3px 6px;
+  gap: 3px;
+  justify-content: center;
+  background: linear-gradient(110deg, #102231eb, #132d3edd);
+  color: #b5e8fc;
+  font: 11px var(--digits);
+  border: 1px solid #8bd6f15c;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+}
+#drive-tab:hover,
+#drive-tab[aria-expanded='true'] {
+  color: #e0faff;
+  border-color: #9aebffb3;
+  background: #164461;
+}
+#drive-console {
+  z-index: 6;
+  width: min(316px, calc(100vw - 18px));
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  padding: 0 14px 10px;
+  max-height: calc(100dvh - 184px);
+  overflow: auto;
+  font: 12px/1.4 var(--ui, system-ui);
+  background: linear-gradient(160deg, #142a3bf7, #06101af7 65%);
+  box-shadow:
+    0 15px 42px #0008,
+    inset 0 1px #d5f0ff14;
+  border: 1px solid #8dc8df67;
+  border-top-color: #98dffaaa;
+  backdrop-filter: blur(14px);
+}
+#drive-console header {
+  margin: 0 -14px 8px;
+  padding: 5px 6px 5px 13px;
+  border-bottom: 1px solid var(--wire);
+  color: #d8ecfa;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+#drive-console header span {
+  margin-left: auto;
+  letter-spacing: 0.5px;
+  font-size: 11px;
+  color: #9ddbf2;
+}
+#drive-console button {
+  background: #29415662;
+  border: 1px solid #87bcd932;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 29px;
+  color: #cbdee9;
+  gap: 6px;
+  padding: 2px;
+  font-size: 12px;
+}
+#drive-console [data-close-helm] {
+  width: 24px;
+  min-height: 24px;
+  background: none;
+  border: 0;
+}
+#drive-console button[aria-pressed='true'] {
+  background: #1e5b71;
+  border-color: #77d7ec95;
+  color: #dcfaff;
+}
+#drive-console button:hover:enabled {
+  background: #203f55;
+  border-color: #8ac5df88;
+}
+/* The ship can still be moving at high speed with the engine cut.
+   Keep the actual throttle legible while the pointer is over another preset. */
+#drive-console [data-thrust][aria-pressed='true'] {
+  box-shadow: inset 0 -2px #81ebff;
+  border-color: #77d7ecab;
+  background: #1b5265;
+}
+#drive-console [data-thrust='0'][aria-pressed='true'] {
+  box-shadow: inset 0 -2px #ffd08e;
+  border-color: #f3b5698a;
+  color: #ffe4bb;
+  background: #573d28bf;
+}
+#drive-console button:disabled {
+  opacity: 0.46;
+}
+#drive-console button:focus-visible,
+#drive-tab:focus-visible,
+#drive-slider:focus-visible {
+  outline: 1px solid #ffcf81;
+  outline-offset: 1px;
+}
+.helm-heading b {
+  font: 22px var(--digits);
+  color: #ecfaff;
+  margin: 0 3px;
+}
+.helm-heading span:last-child {
+  color: #ffcf8e;
+}
+.helm-scale,
+.helm-advice,
+.helm-foot {
+  font-size: 11px;
+  color: #9eb8cb;
+}
+.helm-scale {
+  font-family: var(--digits);
+  margin-bottom: 4px;
+}
+#drive-console:has([data-forecast]:not([hidden])) header {
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+#drive-console:has([data-forecast]:not([hidden])) header span {
+  letter-spacing: 0;
+}
+@media (max-width: 360px) {
+  #drive-console:has([data-forecast]:not([hidden])) header {
+    font-size: 12px;
+    padding-left: 7px;
+    gap: 3px;
+  }
+  #drive-console:has([data-forecast]:not([hidden])) header > svg {
+    display: none;
+  }
+}
+.helm-trace .d-future rect {
+  fill: #f2a8550d;
+}
+.helm-trace .d-division {
+  stroke: #9edff579;
+  stroke-width: 0.9;
+}
+.helm-trace .d-expiry {
+  stroke: #87bcff;
+  stroke-dasharray: 1 3;
+}
+.helm-trace .d-reaction {
+  fill: none;
+  stroke: #78e6d4;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.helm-trace .d-terminal {
+  stroke: #ff916d;
+  stroke-width: 1.4;
+}
+.helm-trace .d-end {
+  fill: #11283a;
+  stroke: #ffca82;
+  stroke-width: 1.6;
+}
+.helm-trace .d-forecast {
+  fill: none;
+  stroke: #ffcc88;
+  stroke-width: 1.65;
+  stroke-dasharray: 4 2;
+  stroke-linejoin: round;
+}
+.helm-trace:not(.forecasting) .d-future {
+  display: none;
+}
+.helm-trace.forecasting .d-ref {
+  stroke: #d9e6ef72;
+}
+.helm-trace text {
+  paint-order: stroke;
+  stroke: #0e1e2e;
+  stroke-width: 2;
+}
+#drive-console [data-helm='forecast'],
+.helm-trace .d-future text {
+  color: #ffcc88;
+  fill: #ffcc88;
+}
+.helm-scale span:first-child,
+.helm-order output {
+  color: #8ce4fa;
+}
+.helm-order output {
+  font: 14px var(--digits);
+  min-width: 40px;
+  text-align: right;
+}
+.helm-order label {
+  font-size: 11px;
+}
+#drive-slider {
+  flex: 1;
+  min-width: 40px;
+  margin: 0 4px;
+  height: 28px;
+  appearance: none;
+  background: transparent;
+  accent-color: #84e0ff;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#drive-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  background: linear-gradient(to right, #80dffc var(--setting), #365164 var(--setting));
+}
+#drive-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 7px;
+  height: 16px;
+  background: #cdf6ff;
+  border-radius: 1px;
+  box-shadow: 0 0 6px #56dfff9e;
+  margin-top: -5.5px;
+}
+#drive-slider::-moz-range-track {
+  height: 5px;
+  background: #365164;
+}
+#drive-slider::-moz-range-progress {
+  height: 5px;
+  background: #80dffc;
+}
+.helm-steps,
+.helm-rudder {
+  display: grid;
+  gap: 4px;
+  margin: 3px 0 5px;
+  grid-template-columns: repeat(5, 1fr);
+}
+.helm-rudder {
+  grid-template-columns: 1fr 1fr;
+}
+.helm-foot {
+  padding-top: 7px;
+  margin-top: 9px;
+  border-top: 1px solid var(--wire);
+}
+.helm-foot b,
+.helm-foot i {
+  font: 12px var(--digits);
+  color: #e4f3fb;
+}
+.helm-foot i {
+  color: #adc4d2;
+}
+.helm-advice {
+  margin-top: 5px;
+}
+@media (max-width: 899px) {
+  #drive-tab {
+    min-height: 24px;
+    min-width: 40px;
+    transform: translateX(-56%);
+    padding: 2px 4px;
+  }
+  #drive-tab .icon {
+    display: none;
+  }
+  #drive-console {
+    max-height: calc(100dvh - 146px);
+  }
+  #drive-console button {
+    min-height: 34px;
+  }
+}
+.vitals:has(#drive-console:not([hidden])) {
+  z-index: 10;
+}
+@media (max-width: 899px) {
+  #drive-console {
+    bottom: calc(100% + 42px);
+    max-height: calc(100dvh - 196px);
+  }
+}
+@media (max-height: 590px) {
+  #drive-console {
+    bottom: calc(100% + 3px);
+    max-height: calc(100dvh - 130px);
+  }
+  #drive-console .helm-trace {
+    max-height: 34px;
+  }
+}
+
+/* On the gauge, keep the centre an immediate cut-thrust button. */
+.speed {
+  touch-action: none;
+}
+/* A mass cycle disables orders. The speedometer remains live. */
+.speed:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.speed[data-setting] {
+  cursor: crosshair;
+}
+#throttle-pointer {
+  filter: drop-shadow(0 0 2px #fca94b);
+  pointer-events: none;
+}
+.speed .thrust-readout {
+  position: absolute;
+  z-index: 15;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 13px/1.4 var(--digits);
+  color: #ffdb9c;
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 4px 10px;
+  background: #0a131cee;
+  border: 1px solid #dcb47577;
+  border-bottom-color: #ffca73;
+  box-shadow: 0 4px 20px #060b18aa;
+}
+.speed .thrust-readout[hidden] {
+  display: none;
+}
+.speed .thrust-readout::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 4px);
+  top: 100%;
+  border: 4px solid transparent;
+  border-top-color: #ffca73;
+}
+#drive-console button:is([data-coast], [data-forecast]) {
+  min-height: 24px;
+  padding: 2px 7px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+#drive-console button:is([data-coast], [data-forecast])[hidden] {
+  display: none;
+}
+@media (max-width: 899px) {
+  #drive-console button:is([data-coast], [data-forecast]) {
+    min-height: 30px;
+    min-width: 44px;
+  }
+}
+
+#drive-console.coast-wall [data-helm='drift'],
+#drive-console.coast-wall [data-helm='distance'] {
+  color: #ffc082;
+}
+
+#drive-console .helm-track:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 2px;
+  margin-top: 6px;
+  background: linear-gradient(to right, #539bc338, #539bc310);
+  border-block: 1px solid #6b9dbd3a;
+}
+#drive-console .helm-track span {
+  color: #93aebf;
+  font-size: 10px;
+  white-space: nowrap;
+  padding: 4px 7px;
+  background: #06121f9c;
+}
+#drive-console .helm-track b {
+  display: block;
+  font: 15px/1.26 var(--digits);
+  font-variant-numeric: tabular-nums;
+  color: #dbf4fa;
+  letter-spacing: 0.4px;
+}
+#drive-console #bearing:not(:empty) {
+  display: flex;
+  margin-top: 5px;
+  transform: none;
+  position: static;
+  width: 100%;
+}
+#drive-console #bearing button {
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  font-size: 11px;
+  gap: 5px;
+}
+:is(#overview #motion-column, .aux-overview .velocity-head) .rate-select {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  color: #93d4ec;
+  height: 24px;
+  padding: 0;
+  width: 100%;
+  overflow: visible;
+}
+:is(#overview #motion-column, .aux-overview .velocity-head) .rate-select:disabled {
+  color: #b6bdcd;
+}
+:is(#rate-select, .rate-select):not(:disabled):after {
+  content: '';
+  width: 0;
+  height: 0;
+  border: 3px solid transparent;
+  border-bottom: 0;
+  border-top-color: currentColor;
+  margin-left: 2px;
+}
+:is(#rate-select, .rate-select):hover:not(:disabled),
+:is(#rate-select, .rate-select)[aria-expanded='true'] {
+  filter: brightness(1.45);
+}
+:is(#rate-menu, .rate-menu) {
+  position: fixed;
+  z-index: 200;
+  width: min(272px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  background: linear-gradient(145deg, #112638f9, #06111efb);
+  backdrop-filter: blur(16px);
+  border: 1px solid #61829caa;
+  border-top-color: #a1d3e9;
+  box-shadow: 0 10px 25px #000a;
+  padding: 5px;
+}
+:is(#rate-menu, .rate-menu) header {
+  color: #91acbd;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  padding: 4px 9px 7px;
+}
+:is(#rate-menu, .rate-menu) button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  border-left: 2px solid transparent;
+  text-align: left;
+  color: #c5d8df;
+  font-size: 13px;
+}
+:is(#rate-menu, .rate-menu) b {
+  font-weight: 500;
+}
+:is(#rate-menu, .rate-menu) small {
+  grid-row: 2;
+  font-size: 11px;
+  color: #95b2c4;
+}
+:is(#rate-menu, .rate-menu) i {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font: 13px var(--digits);
+  color: #c0dfea;
+}
+:is(#rate-menu, .rate-menu) button:hover,
+:is(#rate-menu, .rate-menu) button:focus-visible {
+  background: #5493af35;
+  outline-offset: -2px;
+}
+:is(#rate-menu, .rate-menu) button[aria-pressed='true'] {
+  background: #38718b52;
+  color: #c0f1fc;
+  border-left-color: #85e5ff;
+}
+@media (max-width: 899px) {
+  :is(#overview #motion-column, .aux-overview .velocity-head) .rate-select {
+    font-size: 10px;
+  }
+  #drive-console #bearing button {
+    padding-block: 3px;
+    min-height: 26px;
+  }
+}
+
+@media (max-width: 899px) {
+  body.tracking:has(> :where(.vitals) > #drive-console:not([hidden])) #locks {
+    top: calc(var(--top) + 69px);
+    left: auto;
+    right: 10px;
+    max-width: calc(100vw - 160px);
+    transform: none;
+  }
+  #drive-console .helm-track span {
+    padding: 2px 5px;
+  }
+  #drive-console .helm-track b {
+    font-size: 14px;
+  }
+}
+
+#dialog[data-page='distance']:has(.circle-bench) {
+  --height: 642px;
+  --width: 572px;
+}
+.circle-bench {
+  padding: 12px 14px 9px;
+  margin-top: 12px;
+  background: linear-gradient(145deg, #112333bd, #07131ed9);
+  border: 1px solid #6e9abd40;
+  border-top-color: #8ed9ff69;
+  color: #98adbf;
+  font-size: 12px;
+}
+.circle-bench :is(header, footer, .cv-rule) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.circle-bench header b {
+  font-size: 14px;
+  color: #deebf8;
+}
+.circle-bench header span {
+  color: #8ee2ff;
+}
+.circle-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-block: 10px 7px;
+}
+.circle-values span {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.circle-values strong {
+  display: inline;
+  vertical-align: baseline;
+  font: 22px var(--digits);
+  font-variant-numeric: tabular-nums;
+  color: #eaf4fb;
+}
+.circle-values strong::before {
+  content: '';
+  display: block;
+  height: 2px;
+}
+.circle-meter {
+  position: relative;
+  height: 92px;
+}
+.circle-meter svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.circle-meter path {
+  fill: none;
+  stroke: #8fb7d33b;
+  vector-effect: non-scaling-stroke;
+}
+.circle-meter .cv-line {
+  stroke: #91e2fe;
+  stroke-width: 2.6;
+}
+.circle-meter .cv-area {
+  stroke: none;
+  fill: #4ab6da1c;
+}
+.circle-meter .cv-base {
+  stroke: #ffcd95;
+  stroke-width: 1.1;
+  stroke-dasharray: 5 4;
+}
+.circle-meter .cv-pointer {
+  stroke: #f7faffc9;
+  stroke-dasharray: 3 3;
+}
+.circle-meter circle {
+  fill: #e3faff;
+  stroke: #276493;
+  stroke-width: 1;
+}
+#content #cv-rehearse {
+  position: absolute;
+  inset: 0 0 15%;
+  width: 100%;
+  height: 85%;
+  opacity: 0;
+  cursor: ew-resize;
+  margin: 0;
+  padding: 0;
+}
+.circle-meter:focus-within {
+  outline: 1px solid #7ed9ff;
+}
+.cv-marks {
+  position: relative;
+  margin: -21px 6px 6px;
+  height: 25px;
+}
+.cv-marks button {
+  position: absolute;
+  color: #b5cbdb;
+  font: 12px var(--digits);
+  white-space: nowrap;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  transform: translateX(-50%);
+}
+.cv-marks button:first-child {
+  transform: translateX(-35%);
+}
+.cv-marks button:last-child {
+  transform: translateX(-90%);
+}
+.cv-marks button:hover {
+  background: #538ca333;
+  color: white;
+}
+.circle-bench footer {
+  padding: 5px 0 8px;
+  font-size: 11px;
+}
+.circle-bench footer span:before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  border-top: 2px solid #91e2fe;
+  margin: 0 5px 3px 0;
+}
+.circle-bench footer span:last-child:before {
+  border-top: 1px dashed #ffcd95;
+}
+.cv-rule {
+  border-top: 1px solid #8aadc724;
+  min-height: 32px;
+  padding-top: 6px;
+  font-size: 11px;
+}
+.cv-rule button {
+  font-size: 11px;
+  min-height: 26px;
+}
+.cv-rule button[hidden] {
+  display: none;
+}
+.cv-invalid header span {
+  color: #f2b880;
+}
+.cv-invalid .circle-meter svg {
+  opacity: 0.25;
+}
+@container workstation (max-width:440px) {
+  .circle-bench {
+    padding: 10px 9px 7px;
+  }
+  .circle-bench header span,
+  .circle-bench footer {
+    font-size: 10.5px;
+  }
+  .circle-bench footer span:before {
+    width: 9px;
+    margin-right: 3px;
+  }
+  .circle-values {
+    gap: 3px;
+  }
+  .circle-values strong {
+    font-size: 19px;
+  }
+  .circle-values span,
+  .cv-rule {
+    font-size: 10px;
+  }
+  .circle-meter {
+    height: 85px;
+  }
+}
+
+#drive-tab.glancing {
+  background: #693d24;
+  color: #ffe2b9;
+  border-color: #ffb679;
+}
+.helm-trace .d-impact {
+  stroke: #452618;
+  stroke-width: 0.9;
+  fill: #ffc47d;
+}
+#drive-console.glancing [data-helm='mode'],
+#drive-console.coast-strike [data-helm='drift'],
+#drive-console.coast-strike [data-helm='distance'],
+#drive-console.coast-strike .helm-advice {
+  color: #ffc08c;
+}
+
+/* Velocity match and translating-centre preview. */
+.helm-advice.shortfall,
+.cv-stalled [data-cv='rule'] {
+  color: #ffc27f;
+}
+.cv-follow:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  border-top: 1px solid #8aadc724;
+  padding: 8px 0;
+  font-size: 11px;
+}
+.cv-follow div {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.cv-follow b {
+  color: #e0f3fb;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cv-follow span {
+  color: #a6cfe1;
+  white-space: nowrap;
+}
+.cv-follow button {
+  flex-shrink: 0;
+  padding-inline: 7px;
+  font-size: 11px;
+  min-height: 28px;
+}
+.cv-follow button[aria-pressed='true'] {
+  border-color: #8bcce365;
+  color: #a9e8ff;
+}
+.cv-stalled .circle-meter svg {
+  opacity: 0.36;
+}
+
+#drive-console.burn-strike [data-helm='forecast'],
+#drive-console.burn-strike .helm-advice {
+  color: #ffae87;
+}
+#drive-console.burn-strike .d-forecast {
+  stroke: #ffab78;
+}
+#drive-console.burn-wait [data-helm='forecast'] {
+  color: #b7c7d3;
+}
+
+/* Fold the short landscape helm into two columns. Keep all command
+   centres inside the scrollport, including at the desktop HUD break. */
+@media (max-height: 590px) {
+  #drive-console {
+    max-height: var(--helm-room, calc(100dvh - 155px));
+  }
+}
+@media (min-width: 498px) and (max-height: 438px) {
+  #drive-console:not([hidden]) {
+    width: min(554px, calc(100vw - 18px));
+    display: grid;
+    grid-template-columns: minmax(0, 1.23fr) minmax(200px, 1fr);
+    align-items: center;
+    grid-template-rows: auto auto auto auto;
+    column-gap: 13px;
+    padding-inline: 10px;
+    padding-bottom: 7px;
+    scrollbar-width: thin;
+  }
+  #drive-console header {
+    grid-column: 1/-1;
+    margin: 0 -10px 3px;
+    padding-block: 2px;
+  }
+  #drive-console .helm-heading {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #drive-console .helm-heading b {
+    font-size: 17px;
+  }
+  #drive-console .helm-trace {
+    grid-column: 1;
+    grid-row: 3;
+    max-height: 32px;
+  }
+  #drive-console .helm-scale {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  #drive-console .helm-order {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #drive-console .helm-steps {
+    grid-column: 2;
+    grid-row: 3;
+    gap: 2px;
+    margin: 1px 0 2px;
+  }
+  #drive-console .helm-rudder {
+    grid-column: 2;
+    grid-row: 4;
+    gap: 2px;
+    margin: 1px 0;
+  }
+  #drive-console .helm-rudder button {
+    gap: 4px;
+  }
+  #drive-console button:is([data-thrust], [data-aim], [data-forecast], [data-coast], [data-lights]) {
+    min-height: 29px;
+    font-size: 12px;
+  }
+  #drive-console .helm-foot {
+    grid-column: 1/-1;
+    margin-top: 4px;
+    padding-top: 3px;
+  }
+  #drive-console .helm-advice,
+  #drive-console .helm-track,
+  #drive-console #bearing {
+    grid-column: 1/-1;
+  }
+  #drive-console .helm-advice {
+    margin-top: 2px;
+  }
+  #drive-console .helm-scale span {
+    font-size: 10px;
+  }
+}

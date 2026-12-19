@@ -1,0 +1,88 @@
+{
+  "format": "starwake-overview/2",
+  "library": {
+    "plans": [
+      {
+        "name": "港务动态",
+        "types": [
+          "habitat",
+          "landmark",
+          "beacon",
+          "ferry",
+          "station",
+          "gate",
+          "player",
+          "guard",
+          "trader"
+        ],
+        "fields": [
+          "action",
+          "radial",
+          "driveSpeed"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "shading": "identity",
+        "marks": "normal",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "航站与泊位",
+        "types": [
+          "habitat",
+          "landmark",
+          "beacon",
+          "ferry",
+          "station",
+          "gate",
+          "trader"
+        ],
+        "fields": [
+          "height",
+          "radial"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "marks": "normal",
+        "destination": "ports",
+        "showDocked": false,
+        "keepLocks": true
+      }
+    ],
+    "active": 0
+  },
+  "layout": {
+    "main": {
+      "compact": false,
+      "locked": false
+    },
+    "windows": [
+      {
+        "id": 1,
+        "tabs": [
+          "system",
+          "base"
+        ],
+        "active": "system",
+        "compact": true,
+        "locked": false,
+        "collapsed": false,
+        "ascending": true,
+        "rate": "",
+        "directory": 1,
+        "folded": {
+          "local": false,
+          "far": false,
+          "port": true
+        }
+      }
+    ],
+    "marker": ""
+  }
+}

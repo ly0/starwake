@@ -1,0 +1,11 @@
+live ready-0 0 0
+live travel-0 0 0
+live defend-1 0 0
+live travel-1 84 16
+live defend-2 84 32
+live travel-2 177 48
+live travel-3 177 80
+live defend-4 177 80
+live travel-4 424 174
+live safe-5 424 296
+PASS two-browser convoy: full route, 3 waves, hotkeys and buttons, repair, live map, settlement.

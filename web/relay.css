@@ -1,0 +1,184 @@
+.arrival-card {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  z-index: 3;
+  width: 214px;
+  background: linear-gradient(120deg, rgba(9, 24, 40, 0.93), rgba(6, 14, 24, 0.87));
+  text-align: left;
+  padding: 11px 13px 10px;
+  color: #cadbe7;
+  border: 1px solid #7693af57;
+  border-left: 2px solid var(--relay);
+  font-weight: 400;
+  box-shadow: 0 9px 30px #03081043;
+  font-variant-numeric: tabular-nums;
+}
+.arrival-card[hidden] {
+  display: none;
+}
+.arrival-card:focus-visible,
+.arrival-card:hover {
+  outline: none;
+  background: #0e2336f5;
+  border-color: var(--relay);
+}
+.arrival-card :is(div, section, footer) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.arrival-card b,
+.arrival-card strong {
+  font-weight: 500;
+}
+.arrival-card :is(strong, small, footer b) {
+  margin-left: auto;
+}
+.arrival-card div {
+  color: #f1f7fb;
+  font-size: 14px;
+}
+.arrival-card .icon {
+  color: var(--relay);
+}
+.arrival-card strong {
+  color: #e7ca88;
+  font-size: 12px;
+}
+.arrival-card p {
+  font-size: 12px;
+  margin: 7px 0 3px;
+  white-space: nowrap;
+}
+.arrival-card p span {
+  color: var(--relay);
+  margin-right: 8px;
+}
+.arrival-card section {
+  flex-wrap: wrap;
+  row-gap: 1px;
+  font-size: 11px;
+  color: #9fb6cb;
+}
+.arrival-card small {
+  font-size: inherit;
+}
+.arrival-card em {
+  font-style: normal;
+}
+.arrival-card footer {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid #8cbbd42e;
+  font-size: 12px;
+  gap: 4px;
+  color: #abc9d6;
+}
+.arrival-card footer b {
+  color: #adeafa;
+}
+.marker.showing-projection .tag,
+.marker.showing-projection .lock,
+.marker.showing-projection .symbol {
+  visibility: hidden;
+}
+@media (max-width: 1160px), (max-height: 680px) {
+  .arrival-card {
+    width: 192px;
+    padding: 7px 8px;
+  }
+  .arrival-card div {
+    font-size: 12px;
+  }
+  .arrival-card p,
+  .arrival-card footer,
+  .arrival-card section,
+  .arrival-card strong {
+    font-size: 11px;
+  }
+  .arrival-card p {
+    margin: 4px 0 1px;
+  }
+  .arrival-card footer {
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  .arrival-card {
+    width: 161px;
+    padding: 6px;
+  }
+  .arrival-card :is(div, section, footer) {
+    gap: 3px;
+    font-size: 10px;
+  }
+  .arrival-card p,
+  .arrival-card strong {
+    font-size: 10px;
+  }
+  .arrival-card footer .icon:first-child {
+    display: none;
+  }
+}
+
+.arrival-card aside {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  margin: 9px 0 2px;
+  padding-bottom: 8px;
+  position: relative;
+  color: #acc6e2;
+  background: linear-gradient(#334151, #334151) bottom / 100% 2px no-repeat;
+}
+.arrival-card aside[hidden] {
+  display: none;
+}
+.arrival-card aside output {
+  color: #ffda8f;
+}
+.arrival-card aside i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--relay);
+  box-shadow: 0 0 8px #98deff86;
+  transform-origin: left;
+  transform: scaleX(var(--ready));
+}
+@media (max-width: 640px), (max-height: 480px) {
+  .arrival-card aside {
+    margin: 5px 0 0;
+    font-size: 10px;
+  }
+}
+
+.arrival-card p.relay-origin span {
+  color: #a8bdcf;
+}
+.arrival-card p.relay-image {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  margin-top: 3px;
+}
+.arrival-card p.relay-image b {
+  font-size: inherit;
+  font-weight: 400;
+  white-space: normal;
+}
+.arrival-card p.relay-image i {
+  display: inline-block;
+  font-style: normal;
+  white-space: nowrap;
+  color: #d4e4f1;
+}

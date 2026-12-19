@@ -1,0 +1,200 @@
+[
+  {
+    "index": 150,
+    "code": "IT-31",
+    "name": "矿潮",
+    "group": "工业",
+    "family": "工业指挥舰",
+    "length": 965,
+    "panel": 4,
+    "periods": [
+      8,
+      -8
+    ],
+    "drives": 5,
+    "model": 164,
+    "steps": [
+      [
+        "lookout",
+        "引航台"
+      ],
+      [
+        "core",
+        "双级分离鼓"
+      ],
+      [
+        "bays",
+        "破碎钳"
+      ],
+      [
+        "engine",
+        "尾喷护架"
+      ]
+    ]
+  },
+  {
+    "index": 151,
+    "code": "IT-72",
+    "name": "司衡",
+    "group": "工业",
+    "family": "工业指挥舰",
+    "length": 589,
+    "panel": 4,
+    "periods": [
+      -8,
+      8
+    ],
+    "drives": 5,
+    "model": 165,
+    "steps": [
+      [
+        "lookout",
+        "双体瞭望廊"
+      ],
+      [
+        "core",
+        "水平分选环"
+      ],
+      [
+        "bays",
+        "磁导钩"
+      ],
+      [
+        "engine",
+        "分舷主机"
+      ]
+    ]
+  },
+  {
+    "index": 152,
+    "code": "CI-11",
+    "name": "太阳熔炉",
+    "group": "旗舰",
+    "family": "工业旗舰",
+    "length": 2920,
+    "panel": 6,
+    "periods": [
+      -8,
+      16
+    ],
+    "drives": 8,
+    "model": 166,
+    "steps": [
+      [
+        "lookout",
+        "日冕舰桥"
+      ],
+      [
+        "core",
+        "双轴磁环"
+      ],
+      [
+        "bays",
+        "集能翼内侧"
+      ],
+      [
+        "engine",
+        "八联推进器"
+      ]
+    ]
+  },
+  {
+    "index": 153,
+    "code": "CI-32",
+    "name": "千帆锚地",
+    "group": "旗舰",
+    "family": "工业旗舰",
+    "length": 2576,
+    "panel": 6,
+    "periods": [
+      -16,
+      8
+    ],
+    "drives": 7,
+    "model": 167,
+    "steps": [
+      [
+        "lookout",
+        "风标台"
+      ],
+      [
+        "core",
+        "竖井轴承"
+      ],
+      [
+        "bays",
+        "主帆滚轮"
+      ],
+      [
+        "engine",
+        "牵引主机"
+      ]
+    ]
+  },
+  {
+    "index": 154,
+    "code": "CI-53",
+    "name": "移动森林",
+    "group": "旗舰",
+    "family": "工业旗舰",
+    "length": 3108,
+    "panel": 6,
+    "periods": [
+      -8,
+      16
+    ],
+    "drives": 7,
+    "model": 168,
+    "steps": [
+      [
+        "lookout",
+        "水庭观测厅"
+      ],
+      [
+        "core",
+        "再生池"
+      ],
+      [
+        "bays",
+        "叶脉采集器"
+      ],
+      [
+        "engine",
+        "萼片引擎"
+      ]
+    ]
+  },
+  {
+    "index": 155,
+    "code": "CI-74",
+    "name": "远洋工场",
+    "group": "旗舰",
+    "family": "工业旗舰",
+    "length": 2815,
+    "panel": 4,
+    "periods": [
+      -8,
+      8
+    ],
+    "drives": 9,
+    "model": 169,
+    "steps": [
+      [
+        "lookout",
+        "悬挑调度室"
+      ],
+      [
+        "core",
+        "双列升降轨"
+      ],
+      [
+        "bays",
+        "装卸工位"
+      ],
+      [
+        "engine",
+        "深舱推力室"
+      ]
+    ]
+  }
+]

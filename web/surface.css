@@ -1,0 +1,480 @@
+/* The survey map occupies its own viewport, independent of cockpit zoom. */
+#dialog[data-tab='surface'],
+#dialog[data-tab='holdings'] {
+  --width: 1008px;
+  --height: 674px;
+}
+#content .surveyPlate {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(344px, 39%);
+  min-height: 400px;
+}
+.planetDesk {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 42% 46%, #1d3e57, #020816 76%);
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+}
+.planetDesk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#07172590, #030b19aa),
+    var(--world) 43% 45% / cover;
+  filter: saturate(0.67) brightness(0.78);
+  z-index: -1;
+}
+.planetDesk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse, transparent 26%, #0c1c271e 60%, #020711bf),
+    linear-gradient(0deg, #050911ab, transparent 25%, transparent 84%, #020712b8);
+  z-index: -1;
+}
+.geoHead,
+.geoLegend,
+.surveyTitle,
+.geoCount,
+.surfaceModes,
+.colonyAsset,
+.geoRun,
+.buildings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.geoHead,
+.geoLegend {
+  justify-content: space-between;
+  padding: 18px 21px 0;
+  line-height: 1.75;
+}
+#content .geoHead h3 {
+  font-size: 19px;
+  letter-spacing: 1.8px;
+  text-shadow: 0 1px 6px #000;
+}
+#content .geoHead small,
+.geoLegend {
+  letter-spacing: 1px;
+  text-shadow: 0 1px 4px #000;
+}
+.geoHead em {
+  color: var(--quiet);
+}
+.sensorLED {
+  font-size: 12px;
+  color: #99e3d1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sensorLED i {
+  width: 6px;
+  height: 6px;
+  background: #8be4c7;
+  border-radius: 50%;
+  box-shadow: 0 0 11px #66ffcaaa;
+}
+.geoLegend {
+  padding: 0 21px 9px;
+  color: #cce4f3;
+  font-size: 12px;
+  border-bottom: 1px solid var(--wire);
+}
+.geoLegend > span {
+  font-family: var(--mono);
+  letter-spacing: 0;
+  font-size: 11px;
+  color: #92b5ce;
+}
+.surveySurface {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.surveySurface:active {
+  cursor: grabbing;
+}
+.surveySurface canvas,
+.sitePins {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.orbitHalo {
+  border: 1px solid #beeaff42;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 108%;
+  height: 41%;
+  transform: translate(-50%, -50%) rotate(-20deg);
+  border-radius: 100%;
+}
+.orbitHalo.flipped {
+  width: 95%;
+  height: 60%;
+  border-style: dashed;
+  opacity: 0.45;
+  transform: translate(-50%, -50%) rotate(28deg);
+}
+.geoPin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #e6f6ff;
+  font: 11px/1 var(--mono);
+  width: 27px;
+  height: 27px;
+  background: #0a1c2ed6;
+  box-shadow: 0 1px 8px #020e23;
+  border: 1px solid #addbffb0;
+  border-radius: 100%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.geoPin {
+  outline: 1px solid #bce6ff60;
+  outline-offset: 3px;
+}
+.geoPin.chosen,
+.geoPin:hover {
+  background: #09213ae0;
+  border-color: #8bdeff;
+  color: white;
+  z-index: 2;
+}
+.geoPin.chosen {
+  outline-offset: 5px;
+  outline: 2px dashed #9be6ff;
+  box-shadow:
+    inset 0 0 8px #54ccffa8,
+    0 0 16px #64b2ff;
+}
+.geoPin.occupied {
+  color: #ffdc9d;
+  border-color: #ffcb6a;
+  background: #372a1ddd;
+}
+.geoPin.occupied {
+  outline-color: #ffd695;
+}
+.siteSelector {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  padding: 11px 14px 14px;
+  gap: 4px;
+  background: #050f1db3;
+}
+#content .siteSelector .btn,
+#content .geoCount .btn {
+  min-width: 0;
+  min-height: 29px;
+  padding: 0;
+  border-color: transparent;
+  background-color: #a2daf00d;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+#content .siteSelector .btn.ownedSite {
+  color: var(--gold);
+  box-shadow: inset 0 -2px #ffd180;
+}
+#content .siteSelector .btn:is(:hover, .active),
+#content .geoCount .btn:is(:hover, .chosen) {
+  background: #72d6f238;
+  color: #dcfaff;
+  border-color: #8bdeff9c;
+}
+#content .surfaceReadout {
+  min-width: 0;
+  overflow: auto;
+  min-height: 0;
+  padding: 18px 21px 17px;
+  border-left: 1px solid var(--wire);
+  background: linear-gradient(145deg, #17304680, #0d1a26a6);
+}
+#content .surveyTitle {
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--wire);
+}
+#content .surveyTitle > svg {
+  color: var(--blue);
+}
+#content .surveyTitle > div {
+  flex: 1;
+}
+#content .surveyTitle h3 {
+  font-size: 19px;
+  letter-spacing: 1.25px;
+}
+#content .geoFlavor {
+  font-size: 12.5px;
+  line-height: 1.7;
+  margin: 12px 0 6px;
+}
+#content .forecast > div {
+  padding: 5px 3px;
+  border-bottom: 1px solid #9bddff19;
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  grid-template-columns: auto 1fr auto 46px;
+}
+#content .forecast .pict,
+#content .surfaceReadout .pict {
+  width: 34px;
+  height: 34px;
+}
+.forecast small {
+  display: block;
+}
+.forecast em {
+  text-align: right;
+  color: var(--quiet);
+  font: 12px var(--mono);
+}
+#content .surfaceReadout .section-head {
+  margin: 14px 0 3px;
+}
+#content .surfaceReadout .section-head h3 {
+  font-size: 14px;
+}
+#content .surfaceReadout .kv {
+  padding: 6px 1px;
+}
+#content .surfaceReadout .advice {
+  padding: 7px 9px;
+  margin: 9px 0;
+}
+#content .surfaceReadout .actionline {
+  margin: 12px 0 0;
+  align-items: center;
+  justify-content: space-between;
+}
+#content .surfaceReadout .shelf-item {
+  padding: 7px 8px;
+}
+#content .surfaceReadout .shelf-item:disabled {
+  opacity: 0.72;
+}
+.surfaceMeters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  padding: 9px 0 14px;
+}
+.surfaceMeters .strip {
+  margin-top: 2px;
+}
+.surfaceModes {
+  gap: 0;
+  margin-bottom: 8px;
+}
+#content .surfaceModes > .btn {
+  flex: 1 1 auto;
+  padding: 5px;
+  min-width: 0;
+  min-height: 30px;
+  border-color: #a7d4e922;
+  border-width: 1px 0;
+  background-color: #0c1624;
+  color: #a9c3d6;
+}
+#content .surfaceModes .now {
+  color: #d0f5ff;
+  background: #65ccff21;
+  box-shadow: inset 0 -2px var(--blue);
+}
+.geoCount {
+  font-size: 12px;
+  color: var(--quiet);
+  margin: 11px 0 4px;
+  gap: 5px;
+}
+#content .geoCount .btn {
+  width: 31px;
+}
+.inputFlow {
+  font-size: 12px;
+  color: var(--amber);
+  padding-top: 8px;
+}
+#content .buildings {
+  display: block;
+  padding-bottom: 6px;
+}
+#content .buildings .section-head {
+  margin-top: 6px;
+}
+#content .buildings .actionline {
+  margin-top: 4px;
+}
+.geoRun {
+  display: block;
+  margin: 13px 0 4px;
+}
+.geoRun .kv {
+  border: 0;
+}
+#content .geoRun time {
+  color: var(--aqua);
+}
+.colonyLedger {
+  margin: auto;
+  max-width: 940px;
+  padding: 19px 25px;
+}
+#content .colonyLedger > p {
+  margin: 9px 0;
+}
+.myBases {
+  display: grid;
+  margin: 15px auto;
+  gap: 6px;
+}
+.colonyAsset {
+  display: grid;
+  grid-template-columns: 66px minmax(140px, 1fr) minmax(130px, 23%) minmax(0, 25%);
+  align-items: center;
+  border: 1px solid #aacdff26;
+  background: linear-gradient(95deg, #0a151a66, #428db420);
+  padding: 12px 18px;
+  gap: 18px;
+}
+#content .colonyAsset .actionline {
+  margin: 0;
+}
+#content .colonyAsset .kv {
+  padding-block: 2px;
+}
+.planetIcon,
+.colonyDisc,
+.sphereFallback {
+  display: block;
+  width: 60px;
+  height: 60px;
+  background-size: cover;
+  background-position: 55% 60%;
+  border-radius: 100%;
+  box-shadow:
+    inset -13px -7px 15px 3px #030914c7,
+    inset 0 0 3px #c0dcffeb,
+    0 0 14px #528bd370;
+}
+.sphereFallback {
+  position: absolute;
+  box-shadow:
+    inset -68px -36px 58px 10px #020611bc,
+    inset 0 0 20px #83c1ff,
+    0 0 25px #528bd370;
+}
+.biomes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 15px;
+}
+#content .biomes button {
+  padding: 15px 5px;
+  display: flex;
+  flex-direction: column;
+  background: #040e1969;
+  border: 1px solid #a5cde62b;
+}
+#content .biomes button:hover {
+  border-color: #a5cde6ab;
+}
+#content .planetIcon {
+  margin-bottom: 4px;
+}
+@container workstation (max-width:835px) {
+  #content .surfaceReadout {
+    padding: 13px 12px;
+  }
+  .geoHead,
+  .geoLegend {
+    padding-inline: 12px;
+  }
+  #content .geoHead h3 {
+    font-size: 16px;
+  }
+  .siteSelector {
+    gap: 2px;
+    padding-inline: 9px;
+  }
+  #content .siteSelector .btn {
+    font-size: 11px;
+  }
+  .colonyAsset {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+  }
+  .colonyAsset .actionline {
+    grid-column: 2/-1;
+  }
+}
+@container workstation (max-width:705px) {
+  #content .surveyPlate {
+    display: block;
+    height: auto;
+  }
+  .planetDesk {
+    min-height: 417px;
+    grid-template-rows: auto 300px auto auto;
+  }
+  .siteSelector {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-block: 8px;
+  }
+  #content .surfaceReadout {
+    overflow: visible;
+    border-left: 0;
+  }
+  #content .geoLegend {
+    font-size: 11px;
+    letter-spacing: 0;
+    padding-bottom: 7px;
+  }
+  #content .geoLegend > span {
+    font-size: 10px;
+  }
+  .colonyLedger {
+    padding: 14px;
+  }
+  .biomes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .colonyAsset {
+    grid-template-columns: auto 1fr;
+    padding-inline: 12px;
+  }
+  .colonyAsset > div:nth-child(3),
+  .colonyAsset .actionline {
+    grid-column: 1/-1;
+  }
+}
+.geoPin[hidden] {
+  display: none !important;
+}
+#content .surveySurface .geoPin.chosen {
+  background-color: #173a53;
+  color: #fff;
+  box-shadow: 0 0 10px #8bdeffcc;
+}
+#content .surveySurface .geoPin.occupied {
+  background-color: #492e13;
+}

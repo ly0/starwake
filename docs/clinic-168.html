@@ -1,0 +1,1607 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark" />
+    <title>潮线救援 · 星潮舰册</title>
+    <style>
+      :root {
+        --sea: #07111a;
+        --edge: #29404d;
+        --bright: #ecf5ff;
+        --mist: #a0b5c6;
+        --ice: #8ceae2;
+        --sun: #efd09b;
+        --char: #edcc94;
+        --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+        color: var(--bright);
+        background: #060d14;
+        font:
+          15px/1.55 -apple-system,
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+        letter-spacing: 0.02em;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 68% -18%, #163140 0, transparent 49%),
+          radial-gradient(ellipse at -20% 66%, #102433 0, transparent 45%);
+      }
+      a,
+      button {
+        color: inherit;
+        text-decoration: none;
+        font: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        padding: 0;
+        text-align: left;
+      }
+      a,
+      button,
+      input {
+        touch-action: manipulation;
+      }
+      a:hover,
+      button:hover {
+        color: #fff;
+        background-color: #203341;
+      }
+      :focus-visible {
+        outline: 2px solid var(--sun);
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      strong {
+        font-weight: 530;
+      }
+      p {
+        line-height: 1.9;
+        color: #bbceda;
+        text-wrap: pretty;
+      }
+      .wrap {
+        width: min(1504px, 92%);
+        margin: auto;
+      }
+      header,
+      .top,
+      .brand,
+      nav,
+      .vital,
+      .controls,
+      .bottom,
+      .chapter,
+      .resolve,
+      .heading,
+      .read,
+      .diagram,
+      .media-buttons {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        border-bottom: 1px solid #3a56668c;
+        background: #0710189e;
+      }
+      .top,
+      .bottom,
+      .heading,
+      .chapter,
+      .read {
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .top {
+        min-height: 76px;
+      }
+      .brand,
+      .mark,
+      .id,
+      small,
+      .micro,
+      output,
+      time {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .brand {
+        gap: 14px;
+        font:
+          610 16px/1 -apple-system,
+          system-ui;
+        letter-spacing: 0.24em;
+        white-space: nowrap;
+      }
+      .brand svg {
+        width: 36px;
+      }
+      .brand b {
+        padding-left: 18px;
+        border-left: 1px solid #57707c;
+        letter-spacing: 0.18em;
+        color: #a9c2d0;
+        font-size: 14px;
+        font-weight: 450;
+      }
+      nav,
+      footer {
+        font-size: 14px;
+        gap: 27px;
+        color: #c4d7e3;
+      }
+      nav a,
+      footer a {
+        padding: 8px 0;
+      }
+      nav a:hover,
+      footer a:hover {
+        background: none;
+        color: var(--ice);
+      }
+      nav a:last-child {
+        color: var(--ice);
+      }
+      .intro {
+        display: flex;
+        align-items: flex-end;
+        gap: clamp(16px, 3vw, 60px);
+        padding: clamp(22px, 3.6vw, 54px) 0 23px;
+      }
+      .mark {
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        color: var(--ice);
+      }
+      .mark::before {
+        content: '';
+        display: inline-block;
+        width: 23px;
+        height: 1px;
+        background: currentColor;
+        vertical-align: middle;
+        margin-right: 10px;
+      }
+      h1,
+      h2 {
+        letter-spacing: 0.12em;
+      }
+      h1 {
+        font-size: clamp(32px, 3.2vw, 52px);
+        line-height: 1.24;
+        margin-top: 8px;
+      }
+      .intro p {
+        max-width: 36em;
+        margin-right: auto;
+        margin-bottom: 3px;
+      }
+      .micro {
+        color: var(--mist);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+      }
+      .vital {
+        gap: 11px;
+        margin-bottom: 5px;
+        white-space: nowrap;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border: 1px solid var(--sun);
+        transform: rotate(45deg);
+      }
+      .viewer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(290px, 26.5vw, 393px);
+        background: #07121b;
+        border: 1px solid var(--edge);
+        box-shadow: 0 18px 52px #01060d66;
+      }
+      .screen {
+        position: relative;
+        aspect-ratio: 16/9;
+        background: #03070c;
+        overflow: hidden;
+      }
+      .screen img,
+      .screen video {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        box-shadow: inset 0 0 0 1px #718b9a24;
+      }
+      .pin {
+        position: absolute;
+        top: 5%;
+        left: 3.5%;
+        color: #ddf3ff;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font: 13px var(--mono);
+        letter-spacing: 0.12em;
+        text-shadow:
+          0 1px 7px #000,
+          0 1px 16px #000;
+      }
+      .pin::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        background: var(--char);
+        box-shadow: 0 0 8px var(--char);
+      }
+      .corner {
+        position: absolute;
+        bottom: 5%;
+        right: 3.5%;
+        width: 18px;
+        height: 18px;
+        border-right: 1px solid #cce6ffad;
+        border-bottom: 1px solid #cce6ffad;
+      }
+      .controls {
+        gap: 18px;
+        padding: 0 clamp(13px, 2vw, 26px);
+        min-height: 60px;
+        border-top: 1px solid var(--edge);
+        background: #0b1722;
+      }
+      .controls button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        white-space: nowrap;
+        font-size: 14px;
+      }
+      .controls svg {
+        width: 18px;
+        height: 18px;
+        color: var(--ice);
+      }
+      #play {
+        width: 79px;
+        flex-shrink: 0;
+      }
+      #play:disabled {
+        color: #7e94a3;
+      }
+      #bar {
+        flex: 1;
+        min-width: 38px;
+        height: 32px;
+        appearance: none;
+        background: transparent;
+        cursor: ew-resize;
+        margin: 0;
+      }
+      #bar::-webkit-slider-runnable-track {
+        height: 4px;
+        background: linear-gradient(90deg, var(--char) var(--f, 100%), #334856 var(--f, 100%));
+      }
+      #bar::-webkit-slider-thumb {
+        appearance: none;
+        width: 9px;
+        height: 14px;
+        border-radius: 1px;
+        margin-top: -5px;
+        background: #eff9ff;
+        box-shadow: 0 0 12px #ccf9ff70;
+      }
+      output {
+        font-size: 13px;
+        color: var(--char);
+        text-align: right;
+        min-width: 7ch;
+        white-space: nowrap;
+      }
+      .info {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        border-left: 1px solid var(--edge);
+        padding: clamp(18px, 2.1vw, 36px);
+        background: linear-gradient(135deg, #132430 0, #0b1925 60%, #0d1b27);
+      }
+      .frame {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        background: #03070c;
+      }
+      .id {
+        color: var(--char);
+        font-size: 14px;
+        letter-spacing: 0.16em;
+      }
+      .info h2 {
+        font-size: clamp(26px, 2.5vw, 42px);
+        margin: 2px 0 6px;
+      }
+      .info .summary {
+        font-size: 14px;
+        line-height: 1.78;
+      }
+      .arrows {
+        display: flex;
+        gap: 6px;
+      }
+      .arrows button {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #3f5667;
+      }
+      .arrows svg {
+        width: 16px;
+        height: 16px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px 12px;
+      }
+      dt {
+        color: var(--mist);
+        font-size: 13px;
+        margin-bottom: 3px;
+      }
+      dd {
+        font: 500 clamp(17px, 1.5vw, 24px)/1.3 var(--mono);
+      }
+      small {
+        color: #91a7b9;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+      .actions {
+        margin-top: auto;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: 1fr 1fr;
+      }
+      .actions a,
+      .resolve a {
+        padding: 11px 8px;
+        border: 1px solid #375064;
+        text-align: center;
+        font-size: 14px;
+      }
+      .actions .wide,
+      .resolve .strong {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        background: #98eade;
+        border-color: transparent;
+        color: #06161c;
+        font-weight: 610;
+        grid-column: 1/-1;
+      }
+      .actions .wide:hover,
+      .resolve .strong:hover {
+        background: #c2fff7;
+      }
+      .wide span,
+      .strong span {
+        font-size: 21px;
+        line-height: 18px;
+      }
+      #models,
+      .details {
+        display: grid;
+        gap: 10px;
+      }
+      #models {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        margin: 14px 0 0;
+      }
+      #models button,
+      .details button {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--edge);
+        align-items: stretch;
+        background: #0b151f;
+        min-width: 0;
+        position: relative;
+        overflow: hidden;
+      }
+      #models button:hover,
+      .details button:hover {
+        border-color: #8295a8;
+      }
+      #models button[aria-pressed='true'],
+      .details button[aria-pressed='true'] {
+        border-color: var(--char);
+        background: #152331;
+      }
+      #models button[aria-pressed='true']::after,
+      .details button[aria-pressed='true']::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 14px;
+        height: 14px;
+        background: linear-gradient(135deg, var(--char) 50%, transparent 52%);
+      }
+      #models img,
+      .details img {
+        display: block;
+        aspect-ratio: 16/9;
+        width: 100%;
+        object-fit: cover;
+        background: #05080c;
+      }
+      #models span,
+      .details span {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 8px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+      }
+      #models button[aria-pressed='true'] small,
+      .details button[aria-pressed='true'] small {
+        color: var(--char);
+      }
+      .sub {
+        padding-top: 44px;
+      }
+      .heading {
+        margin-bottom: 16px;
+        align-items: baseline;
+      }
+      .heading h2 {
+        font-size: clamp(19px, 1.7vw, 26px);
+      }
+      .heading h2 b {
+        font: 400 13px var(--mono);
+        color: var(--ice);
+        letter-spacing: 0.06em;
+        padding-right: 13px;
+        vertical-align: middle;
+      }
+      .heading a,
+      .heading span {
+        color: var(--mist);
+        font-size: 14px;
+      }
+      .heading a:hover {
+        color: var(--ice);
+        background: none;
+      }
+      .details {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .chapter {
+        margin-top: 64px;
+        padding: 30px 0 22px;
+        border-top: 1px solid var(--edge);
+        align-items: flex-end;
+      }
+      .chapter h2 {
+        font-size: clamp(26px, 2.2vw, 36px);
+        margin-top: 6px;
+      }
+      .chapter p {
+        font-size: 14px;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1px;
+      }
+      #steps button {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 16px 18px;
+        background: #0d1c29;
+        border-bottom: 2px solid #334755;
+        color: #c0d2df;
+      }
+      #steps button:hover {
+        background: #182b3b;
+      }
+      #steps button[aria-pressed='true'] {
+        border-color: var(--ice);
+        background: #15323e;
+        color: #edfffc;
+      }
+      #steps small {
+        color: var(--ice);
+      }
+      .lesson {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(292px, 27vw, 390px);
+        align-items: stretch;
+        border: 1px solid var(--edge);
+        margin-top: 12px;
+        background: #07111a;
+      }
+      .guide {
+        padding: clamp(18px, 2vw, 32px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+      }
+      h3 {
+        font-size: clamp(21px, 1.8vw, 30px);
+      }
+      .guide p {
+        font-size: 15px;
+        line-height: 1.88;
+      }
+      #zoom {
+        align-self: center;
+        cursor: zoom-in;
+        position: relative;
+        line-height: 0;
+      }
+      #zoom img {
+        width: 100%;
+      }
+      #zoom b {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        padding: 10px 14px;
+        line-height: 1.3;
+        background: #081525e8;
+        border: 1px solid #64849891;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .media-buttons {
+        gap: 12px;
+        border-top: 1px solid #2d4353;
+        padding-top: 16px;
+      }
+      .media-buttons button {
+        background: #122534;
+        border: 1px solid #405666;
+        padding: 9px 14px;
+        font-size: 14px;
+      }
+      .media-buttons button:hover {
+        background: #214254;
+      }
+      #tip {
+        color: var(--sun);
+        font-size: 14px;
+      }
+      .bind {
+        margin: 26px 0 0;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--edge);
+        border-top: 1px solid var(--edge);
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .bind div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #c1d0dc;
+        font-size: 14px;
+      }
+      kbd {
+        color: #dcefff;
+        font: 13px var(--mono);
+        padding: 5px 10px;
+        border-radius: 4px;
+        background: #122432;
+        border: 1px solid #3e5263;
+        border-bottom-width: 2px;
+        white-space: nowrap;
+      }
+      .resolve {
+        gap: 14px;
+        justify-content: space-between;
+        padding: 48px 0;
+        flex-wrap: wrap;
+      }
+      .resolve h2 {
+        font-size: 22px;
+        margin-bottom: 5px;
+      }
+      .resolve p {
+        font-size: 14px;
+      }
+      .resolve .strong {
+        width: min(274px, 100%);
+      }
+      footer {
+        border-top: 1px solid var(--edge);
+        padding: 24px 0 32px;
+      }
+      dialog {
+        width: min(98vw, 2400px);
+        max-width: 98vw;
+        max-height: 98dvh;
+        background: #071019;
+        border: 1px solid #506675;
+        color: var(--bright);
+        padding: 8px;
+      }
+      dialog::backdrop {
+        background: #02060be8;
+      }
+      dialog img {
+        display: block;
+        width: 100%;
+        max-height: calc(96dvh - 62px);
+        object-fit: contain;
+        cursor: zoom-out;
+      }
+      .read {
+        padding: 0 10px 10px;
+        font-size: 14px;
+      }
+      #close {
+        padding: 7px 13px;
+        background: #213749;
+        border: 1px solid #485f71;
+      }
+      @media (max-width: 1200px) {
+        .info {
+          gap: 14px;
+        }
+        .vital {
+          display: none;
+        }
+        #models span,
+        .details span {
+          padding: 8px 10px;
+        }
+        .controls {
+          gap: 12px;
+        }
+        .lesson {
+          grid-template-columns: minmax(0, 1fr) 317px;
+        }
+        .bind {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      @media (max-width: 960px) {
+        .wrap {
+          width: 94%;
+        }
+        .intro {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .intro p {
+          max-width: none;
+          font-size: 14px;
+        }
+        .viewer,
+        .lesson {
+          display: block;
+        }
+        .info {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px 30px;
+          border-left: 0;
+          border-top: 1px solid var(--edge);
+        }
+        .actions {
+          grid-column: 1/-1;
+          grid-template-columns: 1.4fr 1fr 1fr;
+        }
+        .actions .wide {
+          grid-column: auto;
+        }
+        dl {
+          align-content: center;
+          gap: 13px;
+        }
+        .controls {
+          min-height: 52px;
+        }
+        #models small,
+        .details small {
+          font-size: 11px;
+        }
+        .details {
+          gap: 6px;
+        }
+        .details span,
+        #models span {
+          font-size: 14px;
+        }
+        #steps button {
+          font-size: 14px;
+          padding: 13px;
+          gap: 8px;
+        }
+        #zoom {
+          display: block;
+        }
+        .brand b {
+          display: none;
+        }
+        .bottom {
+          flex-wrap: wrap;
+        }
+        .guide {
+          gap: 10px;
+        }
+        .chapter {
+          margin-top: 44px;
+        }
+        .guide p {
+          max-width: 65em;
+        }
+      }
+      @media (max-width: 690px) {
+        .top {
+          min-height: 61px;
+        }
+        .brand {
+          font-size: 13px;
+          gap: 8px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        nav {
+          gap: 14px;
+          font-size: 13px;
+        }
+        nav a:first-child {
+          display: none;
+        }
+        .intro {
+          padding: 23px 0 16px;
+        }
+        .info {
+          display: flex;
+          padding: 15px;
+          gap: 16px;
+        }
+        .actions {
+          grid-template-columns: 1fr 1fr;
+        }
+        .actions .wide {
+          grid-column: 1/-1;
+        }
+        .actions a {
+          padding: 10px;
+        }
+        dl {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+        }
+        dt {
+          font-size: 12px;
+        }
+        dd {
+          font-size: 16px;
+        }
+        .info h2 {
+          margin-top: 0;
+        }
+        .id {
+          font-size: 13px;
+        }
+        .controls {
+          gap: 10px;
+          min-height: 48px;
+        }
+        .controls button {
+          font-size: 13px;
+        }
+        .controls #shut,
+        .controls #open {
+          font-size: 12px;
+        }
+        #play {
+          width: auto;
+          gap: 5px;
+        }
+        .details {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        #models {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 6px;
+        }
+        .sub {
+          padding-top: 28px;
+        }
+        .heading,
+        .chapter {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .chapter {
+          padding-top: 23px;
+        }
+        .heading span {
+          display: none;
+        }
+        #steps {
+          grid-template-columns: 1fr 1fr;
+        }
+        .resolve {
+          padding: 26px 0;
+        }
+        .resolve h2 {
+          font-size: 20px;
+        }
+        .media-buttons {
+          flex-wrap: wrap;
+        }
+        .pin {
+          font-size: 11px;
+        }
+        .bind div {
+          font-size: 13px;
+          gap: 7px;
+        }
+        .bind {
+          gap: 10px;
+        }
+        .bottom {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 490px) {
+        .wrap {
+          width: calc(100% - 24px);
+        }
+        .brand {
+          letter-spacing: 0.13em;
+        }
+        .brand svg {
+          width: 24px;
+        }
+        nav {
+          gap: 10px;
+        }
+        nav a:nth-child(2) {
+          display: none;
+        }
+        .mark {
+          font-size: 11px;
+        }
+        .vital {
+          display: none;
+        }
+        .heading {
+          margin-bottom: 11px;
+        }
+        .intro p {
+          font-size: 13px;
+        }
+        .controls {
+          padding: 0 9px;
+          gap: 9px;
+        }
+        .controls svg {
+          width: 14px;
+        }
+        .controls button {
+          font-size: 12px;
+        }
+        #open {
+          display: none;
+        }
+        output {
+          font-size: 12px;
+          min-width: 5ch;
+        }
+        dl {
+          grid-template-columns: 1fr 1fr;
+          gap: 9px 20px;
+        }
+        .info {
+          gap: 12px;
+        }
+        .actions {
+          gap: 8px;
+        }
+        .actions a {
+          font-size: 13px;
+        }
+        .details span,
+        #models span {
+          padding: 8px;
+          font-size: 13px;
+        }
+        .details small,
+        #models small {
+          width: 100%;
+          font-size: 10px;
+        }
+        .guide {
+          padding: 15px;
+        }
+        .guide p {
+          font-size: 14px;
+        }
+        .heading a {
+          font-size: 13px;
+        }
+        .chapter h2 {
+          font-size: 24px;
+        }
+        #steps button {
+          font-size: 13px;
+          padding: 12px;
+          gap: 8px;
+        }
+        .media-buttons button {
+          font-size: 13px;
+        }
+        .bind {
+          grid-template-columns: 1fr 1fr;
+        }
+        kbd {
+          font-size: 11px;
+          padding: 4px 6px;
+        }
+        .bind div {
+          flex-wrap: wrap;
+        }
+        .resolve .strong {
+          width: 100%;
+        }
+        .corner {
+          width: 12px;
+          height: 12px;
+        }
+        .read {
+          padding-left: 3px;
+          font-size: 12px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        a,
+        button {
+          transition:
+            color 0.16s,
+            border-color 0.16s,
+            background-color 0.16s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="brand">
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48" fill="none">
+            <path d="M28 1 54 45 32 36 29 30 42 35 28 11 14 35 27 30 24 36 2 45Z" fill="#edf8ff" />
+            <path d="M28 16 35 29 28 26 21 29Z" fill="#68efff" />
+            <path d="M28 32 30 36 28 47 26 36Z" fill="#68efff" /></svg
+          >STARWAKE <b>星潮舰册</b>
+        </div>
+        <nav aria-label="章节">
+          <a href="#hangar">舰体巡览</a><a href="#school">支援训练</a
+          ><a href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <section aria-labelledby="subject" id="hangar">
+        <div class="intro">
+          <div>
+            <div class="mark">飞行学院　/　辅助旗舰</div>
+            <h1 id="subject">潮线救援</h1>
+          </div>
+          <p>
+            护航编队与补给船失联。无畏舰「雁回」和航母「飞霜」正在求援。选择一艘辅助旗舰，接管白鹿径的战场救护。
+          </p>
+          <div class="vital">
+            <i class="dot"></i>
+            <div class="micro">舰体档案　06 艘</div>
+          </div>
+        </div>
+        <div class="viewer">
+          <div class="frame">
+            <div class="screen" id="screen">
+              <video
+                id="film"
+                muted
+                playsinline
+                preload="metadata"
+                hidden
+                aria-label="分诊阵列展开过程"
+              ></video>
+              <img id="still" alt="" />
+              <div class="overlay">
+                <div class="pin" id="pin"></div>
+                <div class="corner"></div>
+              </div>
+            </div>
+            <div class="controls">
+              <button id="play" title="播放或暂停分诊阵列展开过程">
+                <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                  <path id="symbol" d="M4 2L16 9L4 16Z" /></svg
+                ><span>回放</span>
+              </button>
+              <button id="shut">收拢</button>
+              <input
+                type="range"
+                id="bar"
+                min="0"
+                max="144"
+                step="1"
+                value="144"
+                aria-label="逐帧查看阵列行程"
+              />
+              <button id="open">展开</button>
+              <output for="bar">100%</output>
+            </div>
+          </div>
+          <div class="info">
+            <div>
+              <div class="read">
+                <b class="id" id="number"></b>
+                <div class="arrows">
+                  <button id="prev" aria-label="上一艘" title="上一艘 [←]">
+                    <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none">
+                      <path d="M10 2 4 8l6 6" />
+                    </svg>
+                  </button>
+                  <button id="next" aria-label="下一艘" title="下一艘 [→]">
+                    <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none">
+                      <path d="m6 2 6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <h2 id="name" aria-live="polite"></h2>
+              <p id="remarks" class="summary"></p>
+            </div>
+            <dl>
+              <div>
+                <dt>全长</dt>
+                <dd><span id="length"></span> <small>m</small></dd>
+              </div>
+              <div>
+                <dt>聚焦臂</dt>
+                <dd><span id="arms"></span> <small>支</small></dd>
+              </div>
+              <div>
+                <dt>基础锁定距离</dt>
+                <dd><span id="range"></span> <small>km</small></dd>
+              </div>
+              <div>
+                <dt>基础扫描分辨率</dt>
+                <dd><span id="scan"></span> <small>mm</small></dd>
+              </div>
+            </dl>
+            <div class="actions">
+              <a class="wide" id="start">分步引导 <span>↗</span></a>
+              <a id="timed">90 秒挑战 ↗</a>
+              <a id="tour">3D 巡览 ↗</a>
+            </div>
+          </div>
+        </div>
+        <div id="models" role="group" aria-label="选择辅助旗舰"></div>
+        <div class="sub">
+          <div class="heading">
+            <h2><b>01</b>近看舰体</h2>
+            <span>点击切换镜头，拖动进度条查看阵列开合</span>
+            <a id="source" download>Blender 工程 ↓</a>
+          </div>
+          <div id="points" class="details" role="group" aria-label="选择镜头"></div>
+        </div>
+      </section>
+      <section id="school" aria-labelledby="topic">
+        <div class="chapter">
+          <div>
+            <div class="mark">02　/　实飞图解</div>
+            <h2 id="topic">从锁定到施救</h2>
+          </div>
+          <p>学院提供演练舰和燃料。单人演练不会消耗正式驾驶员的资产。</p>
+        </div>
+        <div id="steps" role="group" aria-label="图解步骤"></div>
+        <div class="lesson">
+          <button id="zoom" title="查看大图"><img id="training" alt="" /><b>放大画面 ⤢</b></button>
+          <div class="guide">
+            <div class="mark" id="badge"></div>
+            <h3 id="cue" aria-live="polite"></h3>
+            <p id="procedure"></p>
+            <p id="tip"></p>
+            <div class="media-buttons">
+              <button id="back">上一步</button><button id="ahead">下一步 →</button
+              ><small id="counter"></small>
+            </div>
+          </div>
+        </div>
+        <div class="bind">
+          <div><kbd>F</kbd>打开舰队</div>
+          <div><kbd>⇧ J</kbd>舰队支援</div>
+          <div><kbd>⌘ + 单击</kbd>请求锁定</div>
+          <div><kbd>⇧ V</kbd>演练双舰同框</div>
+        </div>
+        <div class="resolve">
+          <div>
+            <h2>回到白鹿径</h2>
+            <p>误关标签页时，先在原 Chrome 个人资料中按 ⌘ ⇧ T。若提示已在线，按 ⌘ ⇧ A 搜索 8791。</p>
+          </div>
+          <a class="strong" href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 <span>↗</span></a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap bottom">
+        <div><a href="siege-167.html">无畏舰舰册</a>　·　<a href="overview-166.html">总览手册</a></div>
+        <small>STARWAKE　0.168.0　/　离线舰册　·　飞行和展厅需启动本机试玩服</small>
+      </div>
+    </footer>
+    <dialog id="viewer" aria-labelledby="caption">
+      <div class="read"><span id="caption"></span><button id="close">关闭</button></div>
+      <img id="detail" alt="" />
+    </dialog>
+    <script>
+      const ships = [
+        {
+          index: 180,
+          code: 'FA-11',
+          name: '守夜人',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 4640,
+          panel: 4,
+          drives: 5,
+          model: 194,
+          steps: [
+            ['lookout', '双叉观测台'],
+            ['core', '上层聚焦镜'],
+            ['bays', '环形枢座'],
+            ['engine', '五联主机'],
+          ],
+          grade: '常规',
+          color: '#efcb94',
+          resolution: 60,
+          range: 110,
+        },
+        {
+          index: 181,
+          code: 'FA-32',
+          name: '补星',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 4330,
+          panel: 4,
+          drives: 7,
+          model: 195,
+          steps: [
+            ['lookout', '悬臂舰桥'],
+            ['core', '上层聚焦镜'],
+            ['bays', '冷却环带'],
+            ['engine', '七联主机'],
+          ],
+          grade: '常规',
+          color: '#ffa982',
+          resolution: 65,
+          range: 100,
+        },
+        {
+          index: 182,
+          code: 'FA-53',
+          name: '寿木',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 4850,
+          panel: 6,
+          drives: 5,
+          model: 196,
+          steps: [
+            ['lookout', '叶状舰艏'],
+            ['core', '翼尖聚焦镜'],
+            ['bays', '穹拱舰桥'],
+            ['engine', '弧列主机'],
+          ],
+          grade: '常规',
+          color: '#9fe5cd',
+          resolution: 60,
+          range: 105,
+        },
+        {
+          index: 183,
+          code: 'FA-74',
+          name: '至净',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 4920,
+          panel: 4,
+          drives: 5,
+          model: 197,
+          steps: [
+            ['lookout', '偏置双艏'],
+            ['core', '背脊聚焦镜'],
+            ['bays', '复合船台'],
+            ['engine', '错列主机'],
+          ],
+          grade: '常规',
+          color: '#a0cbff',
+          resolution: 55,
+          range: 115,
+        },
+        {
+          index: 184,
+          code: 'FX-11',
+          name: '灯塔群',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 4980,
+          panel: 4,
+          drives: 6,
+          model: 198,
+          steps: [
+            ['lookout', '感应环廊'],
+            ['core', '外舷聚焦镜'],
+            ['bays', '高塔基座'],
+            ['engine', '六联主机'],
+          ],
+          grade: '外环',
+          color: '#f1bc8a',
+          resolution: 65,
+          range: 110,
+        },
+        {
+          index: 185,
+          code: 'FX-72',
+          name: '晨雪',
+          group: '旗舰',
+          family: '旗舰辅助舰',
+          length: 5330,
+          panel: 6,
+          drives: 6,
+          model: 199,
+          steps: [
+            ['lookout', '龙骨前缘'],
+            ['core', '翼尖聚焦镜'],
+            ['bays', '掠翼侧缘'],
+            ['engine', '锥列主机'],
+          ],
+          grade: '外环',
+          color: '#b4d6fa',
+          resolution: 60,
+          range: 115,
+        },
+      ]
+      const lessons = [
+        [
+          '分诊',
+          'academy-confirm',
+          '先确认五分钟承诺',
+          '在演练中点击左侧支援窗的 F1 分诊，选「启动一轮」并确认。阵列展开后，扫描和远程支援得到强化，同时锁定本舰的推进系统。',
+          '分诊一轮持续 300 秒。实战开启前，请先检查位置、燃料和敌情。',
+        ],
+        [
+          '护盾',
+          'academy-1-shield',
+          '锁定「雁回」',
+          '按住 ⌘ 或 Ctrl 点击「雁回」的舰名，等待锁定完成。选中它，再点支援窗内的 F2 护盾。检查绿色恢复数字和舰队列表中的护盾条。',
+          '护盾在周期开始时恢复。看见计时器后，已经可以准备下一个目标。',
+        ],
+        [
+          '装甲',
+          'academy-2-armor',
+          '等到周期结束',
+          '锁定并选中「飞霜」，点击 F3 装甲。计时期间保留目标锁定。等到本轮结束，装甲恢复才会记入训练成绩。',
+          '修复结构用 F4，同样在周期结束时结算。',
+        ],
+        [
+          '电容',
+          'aid-watch-triage-run-power',
+          '把能量送到友舰',
+          '切回已经锁定的「雁回」，点击 F5 电容，为它补充能量。最后一项是用 F4 修复「飞霜」的结构。',
+          '电容传输在周期开始时生效，单独计次，不增加修复的 HP。',
+        ],
+        [
+          '应答',
+          'aid-watch-triage-answered',
+          '把意图告诉队友',
+          '多人舰队收到求援后，可以在广播中接手。队友能看到你的回应。仍需自行锁定目标、选择装备并施救。',
+          '退出应答不会停用运转中的设备。支援广播保留 60 秒。',
+        ],
+        [
+          '编队',
+          'fleet-total',
+          '观察整支编队',
+          '按 Shift + J 打开支援监看，给重点目标标星。用「编队同框」把附近的队友纳入画面。观察三条防护读数，优先处理正在快速掉血的舰船。',
+          '监看不提供武器锁定。跨区域或不可见的队友不能直接接受远程维修。',
+        ],
+        [
+          '并行',
+          'timed-1-armor',
+          '一次照顾两艘舰',
+          '选择紧急救援。启动分诊后开始计时，每轮两个请求。先锁定两舰，再按各自的求援类型分配设备。可以在第一台设备运行时，选中另一艘舰并启动第二台。',
+          '90 秒内完成四轮、八次支援。不同舰型的扫描分辨率和维修加成会改变节奏。',
+        ],
+        [
+          '复盘',
+          'timed-rescued',
+          '检查救护记录',
+          '结算页分开显示有效支援、恢复防护、输电和用时。只有服务端确认对应目标获得所需支援，才会计入本轮。',
+          '重试将创建新的独立演练。正式驾驶员仍可在原来的 Chrome 标签页中继续飞行。',
+        ],
+      ]
+      const note = [
+        '沿着双叉观测台往后看，四支聚焦臂分列长脊两侧，尾部是五联主机。',
+        '冷却环绕过舰桥，七台主机沿铜色机体后缘排开。注意聚焦臂如何收进两舷。',
+        '六支聚焦臂从宽阔的叶状舰体向外翻开。切到翼尖，可以近看末端的聚焦镜。',
+        '两侧的舰艏长短不同。沿着银蓝色脊线，可以找到分诊阵列的背部枢座。',
+        '两座高塔从环廊后方升起。靠近高塔基座，可以看见长脊下方的六联主机。',
+        '六支聚焦臂环绕宽阔的掠翼。上方的聚焦镜打开后，主龙骨仍留在两翼之间。',
+      ]
+      const el = (id) => document.getElementById(id)
+      const origin = 'http://127.0.0.1:8791/'
+      const root = 'clinic-168/'
+      const rel = (s, k) => root + s.code + '-' + k + '.webp'
+      const still = el('still'),
+        film = el('film'),
+        bar = el('bar'),
+        play = el('play')
+      const pad = (n) => String(n).padStart(2, '0')
+      let current = -1,
+        lens = 'open',
+        step = -1,
+        ticket = 0,
+        raf = 0,
+        resume = false
+      const initial = () =>
+        Math.max(
+          0,
+          ships.findIndex((s) => s.code === location.hash.slice(1)),
+        )
+      function image(src, alt) {
+        const img = new Image()
+        img.src = src
+        img.alt = alt
+        return img
+      }
+      function btn(label, fn) {
+        const item = document.createElement('button')
+        item.type = 'button'
+        item.setAttribute('aria-label', label)
+        item.onclick = fn
+        return item
+      }
+      function cell(parent, src, name, label, fn) {
+        const b = btn(name, fn)
+        const line = document.createElement('span')
+        const small = document.createElement('small')
+        small.textContent = label
+        line.append(name, small)
+        b.append(image(src, ''), line)
+        parent.append(b)
+      }
+      const press = (p, i) =>
+        Array.from(el(p).children).forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)))
+      ships.forEach((s, i) => cell(el('models'), rel(s, 'open'), s.name, s.code, () => select(i)))
+      function meter(n) {
+        n = Math.round(Math.min(144, Math.max(n, 0)))
+        bar.value = String(n)
+        const val = Math.round((n / 144) * 100) + '%'
+        bar.style.setProperty('--f', val)
+        document.querySelector('output').textContent = val
+        bar.setAttribute('aria-valuetext', val + ' · 第 ' + (n + 1) + ' 帧')
+      }
+      function pause() {
+        cancelAnimationFrame(raf)
+        film.pause()
+        resume = false
+        el('symbol').setAttribute('d', 'M4 2L16 9L4 16Z')
+        play.querySelector('span').textContent = +bar.value === 144 ? '回放' : '播放'
+      }
+      function point(i) {
+        if (!el('points').children[i]) return
+        const s = ships[current]
+        ticket++
+        pause()
+        lens = i === 0 ? 'open' : s.steps[i - 1][0]
+        still.src = rel(s, lens)
+        still.alt = s.name + ' · ' + (i === 0 ? '阵列展开' : s.steps[i - 1][1])
+        el('pin').textContent = s.code + '　/　' + (i === 0 ? '分诊展开' : s.steps[i - 1][1])
+        still.hidden = false
+        film.hidden = true
+        press('points', i)
+        meter(144)
+        play.querySelector('span').textContent = '回放'
+      }
+      function seek(n) {
+        ticket++
+        pause()
+        meter(n)
+        press('points', 0)
+        lens = 'stroke'
+        const s = ships[current]
+        const end = n === 144 || n === 0
+        el('pin').textContent =
+          s.code + '　/　' + (n === 144 ? '分诊展开' : n === 0 ? '分诊收拢' : '阵列行程')
+        if (end) {
+          still.src = rel(s, n === 144 ? 'open' : 'closed')
+          still.alt = s.name + (n === 144 ? ' · 阵列展开' : ' · 阵列收拢')
+          still.hidden = false
+          film.hidden = true
+        } else {
+          film.hidden = false
+          still.hidden = true
+        }
+        if (film.readyState >= 1) film.currentTime = (n + 0.15) / 30
+        play.querySelector('span').textContent = n === 144 ? '回放' : '播放'
+      }
+      async function run() {
+        if (resume || !film.paused) {
+          pause()
+          return
+        }
+        const n = +bar.value < 144 ? +bar.value : 0
+        seek(n)
+        const order = ticket
+        resume = true
+        if (!film.readyState) film.load()
+        film.hidden = false
+        still.hidden = true
+        el('pin').textContent = ships[current].code + '　/　阵列展开'
+        el('symbol').setAttribute('d', 'M3 2H7V16H3Z M11 2H15V16H11Z')
+        play.querySelector('span').textContent = '暂停'
+        try {
+          await film.play()
+          if (order !== ticket || !resume) return
+          const tick = () => {
+            if (order !== ticket || !resume || film.ended) return
+            meter(Math.floor(film.currentTime * 30))
+            raf = requestAnimationFrame(tick)
+          }
+          tick()
+        } catch (e) {
+          if (order === ticket && resume) {
+            point(0)
+            el('pin').textContent = '请在 Chrome 中打开舰册播放'
+          }
+        }
+      }
+      film.onloadedmetadata = () => {
+        if (lens === 'stroke' && !film.ended) film.currentTime = (+bar.value + 0.15) / 30
+      }
+      film.onended = () => {
+        if (film.ended && resume) point(0)
+      }
+      play.onclick = run
+      bar.oninput = () => seek(+bar.value)
+      el('shut').onclick = () => seek(0)
+      el('open').onclick = () => point(0)
+      function select(i, save = true) {
+        current = (i + ships.length) % ships.length
+        const s = ships[current]
+        pause()
+        press('models', current)
+        document.title = s.name + ' · 潮线救援 · 星潮舰册'
+        document.documentElement.style.setProperty('--char', s.color)
+        el('number').textContent = s.code + '　/　' + s.grade
+        el('name').textContent = s.name
+        el('remarks').textContent = note[current]
+        el('length').textContent = s.length.toLocaleString('en-US')
+        el('arms').textContent = s.panel
+        el('range').textContent = s.range
+        el('scan').textContent = s.resolution
+        el('start').href = origin + 'clinic.html#' + s.code
+        el('timed').href = origin + 'clinic.html#' + s.code + '/timed'
+        el('tour').href = origin + 'showroom.html#' + s.code + '/5334/ship/0/0/tour'
+        el('source').href = '../tools/ship/hangar/' + s.code + '.blend'
+        el('points').replaceChildren()
+        ;[['open', '全舰'], ...s.steps].forEach(([k, name], j) =>
+          cell(el('points'), rel(s, k), name, pad(j + 1), () => {
+            point(j)
+            if (el('screen').getBoundingClientRect().top < 0) el('screen').scrollIntoView({ block: 'center' })
+          }),
+        )
+        point(0)
+        film.poster = still.src
+        film.src = root + s.code + '-stroke.mp4'
+        film.load()
+        if (save) history.replaceState(null, '', '#' + s.code)
+      }
+      function guide(n) {
+        step = (n + lessons.length) % lessons.length
+        const [tag, img, cue, action, tip] = lessons[step]
+        const number = pad(step + 1) + ' / ' + pad(lessons.length)
+        el('badge').textContent = (step < 4 ? '分步引导' : step < 6 ? '舰队支援' : '紧急救援') + '　·　' + tag
+        el('cue').textContent = cue
+        el('procedure').textContent = action
+        el('tip').textContent = tip
+        el('training').src = root + img + '.jpg'
+        el('training').alt = '实飞截图 · ' + cue
+        el('caption').textContent = number + '　' + cue
+        el('counter').textContent = number
+        press('steps', step)
+        if (el('viewer').open) large()
+      }
+      function large() {
+        el('detail').src = el('training').src
+        el('detail').alt = el('training').alt
+        if (!el('viewer').open) el('viewer').showModal()
+      }
+      lessons.forEach(([tag], i) => {
+        const b = btn('第 ' + (i + 1) + ' 步 · ' + tag, () => guide(i))
+        const a = document.createElement('small')
+        a.textContent = pad(i + 1)
+        b.append(a, tag)
+        el('steps').append(b)
+      })
+      el('zoom').onclick = large
+      el('close').onclick = el('detail').onclick = () => el('viewer').close()
+      el('ahead').onclick = () => guide(step + 1)
+      el('back').onclick = () => guide(step - 1)
+      el('prev').onclick = () => select(current - 1)
+      el('next').onclick = () => select(current + 1)
+      document.addEventListener('keydown', (e) => {
+        if (
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey ||
+          e.target === bar ||
+          (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')
+        )
+          return
+        e.preventDefault()
+        const n = e.key === 'ArrowRight' ? 1 : -1
+        if (el('viewer').open || el('school').getBoundingClientRect().top < innerHeight * 0.5) guide(step + n)
+        else select(current + n)
+      })
+      addEventListener('hashchange', () => {
+        if (ships.some((s) => '#' + s.code === location.hash)) select(initial(), false)
+      })
+      addEventListener('pagehide', pause)
+      select(initial(), false)
+      guide(0)
+    </script>
+  </body>
+</html>

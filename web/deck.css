@@ -1,0 +1,1827 @@
+/* Flight instrumentation. The sidebars live on the screen edges to
+   keep the flight line and the station apron open to the camera. */
+:root {
+  --ice: #cce2f0;
+  --wire: #a9d5ee3b;
+  --quiet: #9eb3c4;
+  --tray: #081422ed;
+  --blue: #72d6f2;
+  --amber: #ffd08c;
+  --rail: 0px;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --glass: linear-gradient(112deg, #0b1a2adb, #091320c7 53%, #080f1bd9);
+  --digits: 'DIN Alternate', 'Bahnschrift', 'Arial', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pict,
+.vessel {
+  display: inline-block;
+  flex: none;
+  height: 40px;
+  width: 40px;
+  vertical-align: middle;
+  object-fit: contain;
+  background-repeat: no-repeat;
+}
+.pict {
+  border: 1px solid var(--edge);
+  background-color: #07111d;
+  background-clip: padding-box;
+}
+.pict.face {
+  height: 46px;
+  width: 46px;
+}
+.pict.vacant {
+  display: inline-grid;
+  place-items: center;
+  color: var(--quiet);
+  border: 1px dashed var(--wire);
+  background: #0b1b2580;
+}
+.strip {
+  height: 3px;
+  background: #b1d6eb29;
+  display: block;
+  position: relative;
+  overflow: hidden;
+}
+.strip i {
+  height: 100%;
+  display: block;
+  background: #70cde6;
+  transition: width 0.2s;
+}
+.strip.accent i {
+  background: #e4bb73;
+}
+.ready {
+  color: var(--green);
+}
+.ready .strip i,
+.strip.success i {
+  background: var(--green);
+}
+.strip.danger i {
+  background: var(--red);
+}
+.rating {
+  padding: 2px 4px;
+  color: var(--green);
+  background: #0c8f7330;
+  font: 600 12px var(--digits);
+}
+.rating.low {
+  color: var(--red);
+  background: #af58382e;
+}
+.piprow {
+  display: inline-flex;
+  gap: 3px;
+}
+.piprow i {
+  width: 11px;
+  height: 5px;
+  background: #4e687867;
+}
+.piprow i.on {
+  background: var(--blue);
+}
+#pilot .pict {
+  width: 38px;
+  height: 42px;
+}
+nav button {
+  position: relative;
+}
+nav button[data-badge]:before {
+  content: attr(data-badge);
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  min-width: 12px;
+  color: #061321;
+  background: #edbf68;
+  box-shadow: 0 0 0 1px #0a1629;
+  font: 700 10px/12px var(--digits);
+  border-radius: 8px;
+  padding: 0 1px;
+  letter-spacing: 0;
+}
+nav button[data-page='skills']:before {
+  width: 6px;
+  height: 6px;
+  top: 15%;
+  right: 20%;
+  font-size: 0;
+  min-width: 0;
+  background: #9ac4da;
+}
+#subject .subjectThumb,
+.lockThumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+#subject .subjectThumb {
+  width: 44px;
+  height: 44px;
+  background: #081320;
+  border: 1px solid var(--edge);
+}
+#subject .subjectThumb .pict,
+#subject .subjectThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+}
+#subject .subjectThumb img {
+  width: 42px;
+  max-height: 42px;
+}
+.lockThumb {
+  color: var(--t);
+}
+#locks .lockThumb :is(img, svg, .pict) {
+  width: 28px;
+  height: 28px;
+}
+#locks .lockThumb:is(:has(img)) {
+  width: 36px;
+}
+#locks .lockThumb img {
+  width: 38px;
+}
+#locks > div .subject {
+  gap: 6px;
+  padding: 7px 10px 7px 6px;
+}
+#locks > div {
+  min-width: 142px;
+}
+#locks .subject b {
+  padding-right: 14px;
+}
+#locks .subject i {
+  background: var(--t);
+}
+#overview .tabs {
+  gap: 0;
+  padding: 0 4px;
+}
+#overview .tabs button {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  padding: 0;
+  letter-spacing: 0.35px;
+  font-size: 12px;
+}
+#commands button {
+  min-width: 0;
+}
+#commands button:not(:last-child) {
+  border-right: 1px solid #a7d8ea0f;
+}
+#radio .tabs {
+  gap: 0;
+}
+#radio .tabs button[data-channel] {
+  padding-inline: 6px;
+  white-space: nowrap;
+  flex: 1;
+}
+#radio .tabs .grow {
+  flex: 0.2;
+}
+#radio .tabs .square {
+  flex: none;
+}
+#radio .tabs .move-handle {
+  flex: 0 0 19px;
+}
+#radio #locals {
+  margin-left: 4px;
+}
+#radio .tabs [data-channel='log'] {
+  letter-spacing: 0;
+}
+#radio:not(.collapsed) .tabs {
+  padding-inline: 5px;
+}
+#radio .tabs button:not(.square) {
+  font-size: 12px;
+}
+#radio .body {
+  min-height: 0;
+}
+#radio .tabs .unread:not(.active):after {
+  background: #fac47a;
+  opacity: 1;
+  height: 2px;
+}
+#radio .tabs button.active {
+  color: var(--aqua);
+}
+#dossier button,
+#tracked button {
+  text-align: left;
+  width: 100%;
+  display: block;
+  padding: 7px 10px 11px 11px;
+  text-shadow: inherit;
+  border-bottom: 1px solid var(--line);
+}
+#dossier button > div,
+#tracked button > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+#dossier button > div > div {
+  flex: 1;
+}
+#dossier b,
+#tracked b {
+  font-weight: 600;
+}
+#dossier button > div b {
+  display: block;
+  letter-spacing: 0.8px;
+  font-size: 14px;
+}
+#dossier .face {
+  width: 39px;
+  height: 39px;
+  box-shadow: 0 0 0 1px #061422b8;
+  border-color: #d7c8ac69;
+}
+#dossier small,
+#tracked em {
+  letter-spacing: 0.4px;
+  font-size: 11px;
+  color: #ecca94;
+  font-style: normal;
+}
+#tracked em {
+  margin-left: auto;
+}
+#dossier button > span:not(.strip),
+#tracked button > span:not(.strip) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 7px 0 5px;
+  font-size: 12px;
+  color: #ccd9e6;
+}
+#dossier button.ready > span:not(.strip),
+#tracked button.ready > span:not(.strip) {
+  color: var(--green);
+}
+#dossier button:hover,
+#tracked button:hover,
+#objective button:hover {
+  background: linear-gradient(90deg, #78c8f41c, transparent);
+}
+#dossier .strip,
+#tracked .strip {
+  height: 2px;
+}
+#objective .reward {
+  display: none;
+}
+#objective button strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+#objective {
+  padding-top: 6px;
+}
+#objective > button {
+  display: block;
+  width: 100%;
+}
+#objective .track div {
+  background: #7bd5e8;
+}
+#itinerary {
+  display: none;
+}
+#services,
+#incident,
+#rendezvous,
+#bearing {
+  position: absolute;
+}
+#services {
+  display: none;
+}
+.moored:not(.exterior) #services:not(:empty) {
+  top: var(--pad);
+  right: var(--pad);
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--right);
+  max-height: calc(100dvh - var(--pad) * 2 - 25px);
+  overflow: auto;
+  background: linear-gradient(101deg, #121e2beb, #09121ee6 65%), #09132360;
+  border-color: #a5bfd753;
+  box-shadow:
+    0 6px 30px #03081485,
+    inset 0 1px #acc7df1f;
+}
+.moored:not(.exterior):has(#overview.is-system) #services:not(:empty),
+.moored:not(.exterior):has(#services:not(:empty)) #overview:not(.is-system),
+.moored #radar,
+.moored #locks {
+  display: none;
+}
+.moored #services > * {
+  flex: none;
+}
+.sliphead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 19px 9px 14px 15px;
+  background:
+    linear-gradient(94deg, #161c23dd, #0c121c9c),
+    url('media/vela.webp') 46% 37%/210%;
+}
+.sliphead strong,
+.sliphead small,
+.slipShip small,
+.slipAgents small {
+  display: block;
+}
+.sliphead strong {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+.sliphead small {
+  color: #c6cfd7;
+  font-size: 11px;
+  letter-spacing: 0.7px;
+}
+.sliphead button {
+  margin-left: auto;
+}
+.stationInsignia {
+  width: 42px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  color: #f8c57c;
+  border-bottom: 2px solid #e5b36e;
+  background: #ffd2850f;
+}
+.portbuttons {
+  padding: 9px 13px 13px;
+}
+.portbuttons button {
+  display: flex;
+  width: 100%;
+  height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #191613;
+  letter-spacing: 2px;
+  font-size: 14px;
+  font-weight: 650;
+  background: linear-gradient(103deg, #deb16d, #fbd591 70%, #e3b977);
+  box-shadow:
+    inset 0 1px #fff9,
+    0 0 18px #fdc36e12;
+}
+.portbuttons button:hover {
+  filter: brightness(1.11);
+}
+.portbuttons kbd {
+  position: absolute;
+  right: 24px;
+  border: 1px solid #4a33145e;
+  padding: 1px 5px;
+  font: 12px var(--digits);
+}
+.slipLabel {
+  background: #91b1d10e;
+  border-block: 1px solid var(--line);
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 13px;
+  font-size: 12px;
+  color: #bdcee1;
+  letter-spacing: 0.75px;
+}
+.slipLabel small {
+  letter-spacing: 0;
+  color: var(--quiet);
+  font-size: 11px;
+}
+.slipServices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 6px;
+  gap: 1px;
+}
+.slipServices button {
+  height: clamp(44px, 6.8vh, 76px);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: #cad9e7;
+  border: 1px solid transparent;
+  background: linear-gradient(40deg, #61778a08, #788ca00a);
+}
+.slipServices .icon {
+  color: #c7d5e1;
+  stroke-width: 1.45;
+}
+.slipServices button:hover,
+.slipAgents button:hover,
+.slipShip:hover,
+.slipCargo:hover,
+.slipWallet:hover {
+  background: #5094b620;
+  color: var(--aqua);
+  border-color: #4381a652;
+}
+.slipServices button:hover .icon {
+  color: inherit;
+  filter: drop-shadow(0 0 6px #79deff6c);
+}
+.slipShip,
+.slipAgents button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 4px 15px;
+  width: 100%;
+}
+.slipShip > span,
+.slipAgents button > span:nth-child(2) {
+  flex: 1;
+}
+.slipShip b,
+.slipAgents b {
+  font-weight: 550;
+  font-size: 13px;
+}
+.slipShip .vessel {
+  width: 84px;
+  height: 59px;
+  object-fit: cover;
+}
+.slipShip small,
+.slipAgents small {
+  color: var(--quiet);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.slipCargo,
+.slipWallet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #b5c8db;
+  padding: 4px 15px 13px;
+  font-size: 12px;
+}
+.slipCargo .strip {
+  height: 4px;
+  flex: 1;
+}
+.slipCargo b,
+.slipWallet b {
+  font: 13px var(--digits);
+}
+.slipAgents {
+  padding: 5px 0;
+}
+.slipAgents button {
+  padding: 6px 15px;
+}
+.slipAgents .face {
+  width: 38px;
+  height: 38px;
+}
+.slipWallet {
+  border-top: 1px solid var(--wire);
+  height: 43px;
+  padding-block: 0;
+}
+.slipWallet b {
+  margin-left: auto;
+  color: #ffcf88;
+  font-size: 16px;
+}
+.slipWallet small {
+  font-size: 11px;
+}
+.module .disc > .pict {
+  width: 94%;
+  height: 94%;
+  border-radius: 50%;
+  border: 1px solid #020708;
+  filter: contrast(1.04) brightness(1.18);
+}
+.module .disc {
+  position: relative;
+}
+.module .disc:after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #c0e2ff29, transparent 43%);
+  box-shadow: inset 0 0 4px #071319;
+}
+.module:hover .disc,
+.module.suggest .disc {
+  box-shadow:
+    0 0 8px #75d9f94d,
+    inset 0 0 0 2px #58d3eb;
+}
+.module:hover .disc .pict {
+  filter: brightness(1.4);
+}
+.module.on .disc:after {
+  inset: -4px;
+  border: 2px solid transparent;
+  border-top-color: #beffdf;
+  border-bottom-color: #86dfaa;
+  animation: cycle 1.5s linear infinite;
+}
+@keyframes cycle {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#equipment {
+  position: absolute;
+  left: calc(100% + 3px);
+  bottom: 16%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: max-content;
+}
+#equipment:empty {
+  display: none;
+}
+.aux {
+  position: relative;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--wire);
+}
+.aux .pict {
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+}
+.aux.active {
+  box-shadow: 0 0 0 2px #6ff9cc;
+}
+.aux small,
+.aux kbd {
+  font: 10px/12px var(--digits);
+  position: absolute;
+  background: #071323ea;
+  padding: 0 3px;
+  right: -3px;
+}
+.aux kbd {
+  top: -4px;
+  color: #bed3e3;
+}
+.aux small {
+  bottom: -3px;
+  color: var(--amber);
+}
+.aux b {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  background: #021121ad;
+  color: #c4e7ff;
+  border-radius: 50%;
+  font: 600 14px var(--digits);
+}
+.aux.active b {
+  color: var(--green);
+}
+.moored .module:not([data-act='undock']) {
+  filter: grayscale(0.8);
+  opacity: 0.5;
+}
+.moored .module[data-act='undock'] .disc {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#bearing,
+#incident,
+#rendezvous {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(22px + clamp(125px, 15.9vh, 190px));
+  font-size: 12px;
+}
+#bearing button,
+#incident button,
+#incident .hazard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 13px;
+  white-space: nowrap;
+  background: #06111eda;
+  border: 1px solid var(--wire);
+  color: var(--ice);
+}
+#bearing button:hover,
+#incident button:hover {
+  color: var(--aqua);
+}
+#bearing .strip {
+  width: 85px;
+}
+#incident {
+  bottom: calc(61px + clamp(125px, 15.9vh, 190px));
+}
+#incident button {
+  width: 100%;
+  color: #fed399;
+  background: linear-gradient(90deg, #351c1ce8, #0b1c2cdd);
+}
+#incident time {
+  margin-left: auto;
+  color: var(--ice);
+}
+#incident .hazard {
+  justify-content: center;
+  color: var(--green);
+  border-top: 0;
+}
+#incident .hot {
+  color: #ffae86;
+  background: #5b1b1ddf;
+}
+#rendezvous {
+  bottom: auto;
+  top: 41%;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+}
+.decoder {
+  width: min(390px, 93vw);
+  padding: 0 13px 12px;
+  background: var(--tray);
+  box-shadow: 0 16px 48px #02091594;
+}
+.decoder .heading {
+  height: 41px;
+  padding-inline: 0;
+}
+.decoder .heading span:not(.grow) {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.wave {
+  display: grid;
+  justify-items: center;
+  background: repeating-linear-gradient(0deg, #69bbf20b 0 1px, transparent 1px 12px), #06202a;
+  color: #61f3d3;
+  border: 1px solid #6bd7be40;
+}
+.wave svg {
+  width: 66%;
+  height: 84px;
+}
+.waveHint {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ice);
+  font-size: 13px;
+  margin: 10px 0;
+  align-items: center;
+}
+.waveHint small {
+  color: var(--quiet);
+}
+.tones {
+  display: flex;
+  gap: 6px;
+}
+.tones button {
+  color: #e4c089;
+  background: #de9a4f0c;
+  border: 1px solid #edc69447;
+  padding: 9px 5px 4px;
+  flex: 1;
+}
+.tones button svg {
+  width: 100%;
+  height: auto;
+}
+.tones button:hover {
+  background: #f5d68617;
+  border-color: currentColor;
+  color: #fff0cc;
+}
+@media (prefers-reduced-motion: reduce) {
+  .module.on .disc:after {
+    animation: none;
+  }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --rail: 52px;
+    --right: clamp(285px, 20.9vw, 395px);
+  }
+  :where(body) > header {
+    gap: 0;
+  }
+  :where(body) > header #pilot {
+    left: 6px;
+  }
+  :where(body) > header .brand {
+    height: 48px;
+    flex: none;
+  }
+  nav {
+    margin-top: 56px;
+    padding-top: 1px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    max-height: calc(100dvh - 224px);
+    flex: none;
+  }
+  nav button {
+    height: clamp(32px, calc((100dvh - 235px) / 12), 58px);
+    flex: none;
+    gap: 2px;
+    letter-spacing: 0.45px;
+    font-size: 10px;
+  }
+  nav button.division {
+    border-top: 1px solid #b9d5ee2e;
+  }
+  :where(body) > header .tools {
+    margin-top: auto;
+    gap: 1px;
+    margin-bottom: 7px;
+    flex: none;
+  }
+  :where(body) > header .tools .wallet {
+    bottom: 74px;
+    left: 10px;
+    display: flex;
+  }
+  nav .icon {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.6;
+  }
+  .mission {
+    width: 213px;
+    max-height: calc(100dvh - 338px);
+    overflow: auto;
+    scrollbar-width: none;
+    background: linear-gradient(90deg, #07111cd6, #0c14229c 74%, #0a111d73 94%, #080e1600);
+    text-shadow: 0 1px 3px #000e;
+  }
+  .mission .heading {
+    height: 29px;
+    border: 0;
+  }
+  .mission .body {
+    padding-right: 14px;
+  }
+  #objective .progress {
+    font-size: 11px;
+    letter-spacing: 0.2px;
+  }
+  .modules {
+    gap: 12px;
+    padding-right: 0;
+  }
+  .module:nth-child(n + 4) {
+    transform: none;
+  }
+  .shipname .class {
+    white-space: nowrap;
+    margin-left: 0;
+  }
+  #hullLabel {
+    white-space: nowrap;
+  }
+  #itinerary:not(:empty) {
+    position: absolute;
+    display: block;
+    top: 381px;
+    left: calc(var(--rail) + 18px);
+    width: 204px;
+    background: linear-gradient(90deg, #07101ddb, #0c172866);
+    border-left: 1px solid #85cdff6b;
+    padding: 6px 10px;
+  }
+  #mission.collapsed + #itinerary {
+    top: 128px;
+  }
+  #mission:has(#tracked:empty):not(.collapsed) + #itinerary {
+    top: 302px;
+  }
+  #itinerary button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    font-size: 12px;
+  }
+  #itinerary div {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: wrap;
+    margin: 6px 0;
+  }
+  #itinerary i {
+    width: 6px;
+    height: 6px;
+    background: #66ddbc;
+  }
+  #itinerary i.risk {
+    background: #fa8279;
+  }
+  body.moored:not(.exterior) .vitals {
+    filter: drop-shadow(0 0 10px #01060f);
+  }
+}
+@media (min-width: 900px) and (max-height: 705px) {
+  nav button {
+    font-size: 0;
+    gap: 0;
+  }
+  .slipAgents button:nth-child(n + 2) {
+    display: none;
+  }
+  .sliphead {
+    padding: 8px;
+  }
+  .slipShip img {
+    height: 44px;
+  }
+  .slipServices button {
+    gap: 1px;
+  }
+  #itinerary:not(:empty) {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1160px) {
+  #radio .tabs button[data-channel] {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  .vitals,
+  #bearing,
+  #incident {
+    left: 53%;
+  }
+  .viewtools {
+    left: 53%;
+  }
+  #equipment {
+    left: auto;
+    right: 0;
+    bottom: calc(100% + 12px);
+    display: flex;
+  }
+  .aux {
+    width: 27px;
+  }
+  .vitals:has(.aux) ~ #bearing {
+    bottom: calc(56px + clamp(125px, 15.9vh, 190px));
+  }
+  #incident {
+    bottom: calc(88px + clamp(125px, 15.9vh, 190px));
+  }
+}
+@media (max-width: 899px) {
+  :root {
+    --right: min(320px, 83vw);
+  }
+  :where(body) > header {
+    gap: 5px;
+    padding: 0 7px 0 2px;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  :where(body) > header .brand {
+    display: none;
+  }
+  :where(body) > header nav {
+    position: static;
+    transform: none;
+    flex-direction: row;
+    min-width: 0;
+    max-width: none;
+    overflow-x: auto;
+    flex: 1;
+    scrollbar-width: none;
+    gap: 0;
+    mask-image: linear-gradient(90deg, #000 96%, transparent);
+  }
+  nav button,
+  nav button[data-page='cargo'] {
+    display: flex;
+    flex: none;
+    width: 52px;
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+  nav button[data-page='cockpit'] {
+    display: none;
+  }
+  :where(body) > header .tools {
+    flex: none;
+    gap: 5px;
+  }
+  :where(body) > header .tools .wallet,
+  :where(body) > header #sound {
+    display: none;
+  }
+  :where(body) > header .tools #pilot .pict {
+    width: 30px;
+    height: 33px;
+  }
+  .mission:not(.collapsed) {
+    background: #050e19e8;
+    width: 222px;
+    z-index: 6;
+    max-height: 54dvh;
+    overflow: auto;
+  }
+  .moored:not(.exterior) #services:not(:empty) {
+    top: calc(var(--top) + 43px);
+    max-height: calc(100dvh - var(--top) - 170px);
+    width: min(305px, 74vw);
+    z-index: 2;
+  }
+  .sliphead {
+    padding: 6px 8px;
+  }
+  .sliphead strong {
+    font-size: 15px;
+  }
+  .sliphead small,
+  .slipLabel .grow ~ small {
+    font-size: 10px;
+  }
+  .slipServices button {
+    height: 46px;
+    font-size: 11px;
+    gap: 1px;
+  }
+  .slipServices .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .portbuttons {
+    padding: 6px 9px;
+  }
+  .portbuttons button {
+    height: 34px;
+    font-size: 12px;
+  }
+  .slipAgents button {
+    padding-block: 4px;
+  }
+  .slipAgents button:not(:first-child) {
+    display: none;
+  }
+  #bearing,
+  #incident {
+    bottom: 171px;
+  }
+  #incident {
+    bottom: 210px;
+  }
+  #equipment {
+    left: auto;
+    right: 69px;
+    bottom: 105%;
+    display: flex;
+  }
+  .moored #bearing {
+    left: auto;
+    bottom: auto;
+    top: calc(var(--top) + 6px);
+    right: 9px;
+    transform: none;
+  }
+  .moored.exterior #bearing {
+    top: auto;
+    bottom: 165px;
+  }
+  #incident button,
+  #bearing button {
+    padding: 5px 8px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  #bearing button {
+    max-width: 87vw;
+    overflow: hidden;
+  }
+  #radio .tabs button[data-channel] {
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  .module .disc {
+    width: clamp(31px, 9.8vw, 43px);
+  }
+  .modules {
+    gap: clamp(4px, 1.6vw, 11px);
+  }
+  .module {
+    font-size: 11px;
+  }
+  #bearing .strip {
+    width: 59px;
+  }
+}
+@media (max-width: 600px) {
+  #locks > div {
+    min-width: 130px;
+  }
+  .moored:not(.exterior) .mission,
+  .moored:not(.exterior) .chat.collapsed,
+  .moored:not(.exterior) .stats,
+  .moored:not(.exterior) .viewtools {
+    display: none;
+  }
+  .moored:not(.exterior) #services:not(:empty) {
+    width: calc(100% - 2 * var(--pad));
+    max-height: calc(100dvh - var(--top) - 155px);
+  }
+  #equipment {
+    right: 9px;
+    bottom: 150%;
+  }
+  .aux {
+    width: 30px;
+  }
+  #bearing {
+    bottom: 209px;
+  }
+  #incident {
+    bottom: 249px;
+  }
+  #rendezvous {
+    top: 46%;
+  }
+  .chat.collapsed {
+    max-width: 122px;
+  }
+  #radio .tabs button[data-channel] {
+    flex: none;
+  }
+}
+@media (max-height: 470px) {
+  #incident {
+    bottom: 80px;
+  }
+  #bearing {
+    bottom: 46px;
+  }
+  #rendezvous {
+    top: 51%;
+  }
+  .moored:not(.exterior) #services:not(:empty) {
+    top: calc(var(--top) + 4px);
+    max-height: calc(100dvh - var(--top) - 90px);
+  }
+}
+
+#itinerary .plan-dest span,
+#itinerary .plan-next {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+#itinerary .plan-dest {
+  color: #f9d194;
+}
+#itinerary .plan-dest b {
+  font-weight: 500;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#itinerary .plan-dest svg {
+  flex-shrink: 0;
+}
+#itinerary footer {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  color: #a9c2d9;
+  margin-top: 5px;
+}
+#itinerary footer button {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 2px 6px;
+  color: #8ee3ff;
+  background: #21527266;
+  border: 1px solid #78b4c933;
+}
+#itinerary footer button:hover {
+  background: #366485;
+}
+#itinerary footer button:last-child {
+  color: #c0cfdb;
+  margin-left: auto;
+}
+#itinerary .plan-next {
+  color: #95b0c4;
+  font-size: 11.5px;
+}
+#itinerary:not(:empty) {
+  border-color: #e6bd7f75;
+}
+#itinerary div {
+  max-height: 10px;
+  overflow: hidden;
+}
+@media (min-width: 900px) and (min-height: 706px) {
+  #itinerary:not(:empty) {
+    width: 235px;
+    background: linear-gradient(90deg, #061122e8, #0c192897);
+  }
+}
+@media (max-width: 899px), (max-height: 705px) {
+  #itinerary:not(:empty) {
+    display: block;
+    position: absolute;
+    z-index: 6;
+    left: calc(var(--rail) + 12px);
+    top: calc(var(--top) + 70px);
+    padding: 6px 8px;
+    background: #071628ee;
+    border-left: 1px solid #ffd17788;
+    width: 198px;
+  }
+  #itinerary .plan-dest {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    width: 100%;
+    font-size: 11.5px;
+  }
+  #itinerary .plan-next {
+    margin-top: 4px;
+  }
+  #itinerary div {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  #mission:has(+ #itinerary:not(:empty)) {
+    display: none;
+  }
+}
+
+/* Leave a clear strip between the instrument cluster and communications. */
+@media (min-width: 900px) and (max-width: 1160px) {
+  .vitals,
+  .viewtools {
+    left: max(55%, 540px);
+  }
+  .viewtools {
+    gap: 2px;
+    transform: translateX(calc(-100% - clamp(125px, 15.9vh, 190px) / 2 - 27px));
+  }
+  .chat {
+    width: clamp(205px, calc(55vw - 318px), 244px);
+  }
+}
+@media (max-width: 899px) {
+  .viewtools {
+    gap: 5px;
+  }
+  .viewtools button {
+    width: 27px;
+    height: 27px;
+  }
+  body:has(> #overview:not(.collapsed), > #radio:not(.collapsed), > #mission:not(.collapsed)) .viewtools {
+    display: none;
+  }
+}
+@media (max-width: 395px) {
+  .viewtools {
+    gap: 3px;
+  }
+  .viewtools button {
+    width: 23px;
+    height: 23px;
+  }
+  .stats {
+    left: 9px;
+    width: 137px;
+  }
+}
+body.moored.cinema #services:not(:empty) {
+  display: none;
+}
+.berth-address {
+  color: #b9cbd6;
+  border-bottom: 1px solid #9fdcf41c;
+  margin: 0 13px;
+}
+.bay-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 0 9px;
+  color: #adc6d8;
+  font-size: 11px;
+  line-height: 1.15;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.bay-line span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bay-line span:first-child {
+  color: var(--beam);
+}
+.bay-line:hover span {
+  color: white;
+}
+.bay-lens {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  padding-bottom: 5px;
+}
+.bay-lens button {
+  flex: 1;
+  white-space: nowrap;
+  color: #9eb6c6;
+  letter-spacing: 1px;
+  font-size: 12px;
+  padding: 6px 0 7px;
+  background: #85cafe09;
+}
+.bay-lens button[aria-pressed='true'] {
+  color: var(--beam);
+  box-shadow: inset 0 -1px var(--beam);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--beam) 14%, transparent), transparent);
+}
+.bay-lens button:hover {
+  background: #35566e8f;
+  color: #f2fbff;
+}
+.stationInsignia {
+  flex-shrink: 0;
+}
+.sliphead > div:nth-child(2) {
+  min-width: 0;
+}
+.sliphead strong,
+.sliphead small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 890px), (max-height: 730px) {
+  .berth-address {
+    margin: 0 7px;
+  }
+  .bay-lens button,
+  .bay-line {
+    font-size: 11px;
+    padding: 4px 0;
+    letter-spacing: 0;
+  }
+  .bay-lens {
+    padding-bottom: 3px;
+  }
+}
+@media (max-width: 395px) {
+  .bay-line {
+    font-size: 10px;
+  }
+  .bay-line .icon {
+    display: none;
+  }
+}
+
+.sliphead button + button {
+  margin: 0 0 0 -8px;
+}
+.sliphead:not(.stowed) [data-act='bay-collapse'] .icon {
+  transform: rotate(180deg);
+}
+#services .sliphead.stowed ~ :not(.berth-address) {
+  display: none;
+}
+#services .bay-route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 0 8px;
+  line-height: 18px;
+  color: #b0c2d4;
+}
+.bay-route .icon {
+  color: #90b5d3;
+  flex: none;
+}
+.bay-route b {
+  font-weight: 450;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bay-route small {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #efdab6;
+  font:
+    12px/1.1 Menlo,
+    'PingFang SC',
+    monospace;
+}
+#services .bay-adjacent {
+  border-bottom: 1px solid #8bdbd926;
+  color: #b9dcd9;
+}
+.bay-adjacent small,
+.bay-adjacent .icon {
+  color: #9ee2d2;
+}
+#services .bay-special {
+  border-bottom: 1px solid #b6ddff28;
+}
+.bay-special .icon,
+.bay-special small {
+  color: var(--beam);
+}
+#services .bay-route:hover {
+  background: #85bfff15;
+  color: white;
+}
+.bay-route:hover small {
+  color: white;
+}
+#services .bay-fit {
+  color: #86b2d4;
+  line-height: 1.7;
+  letter-spacing: 0.25px;
+}
+@media (max-width: 890px), (max-height: 730px) {
+  #services .bay-route {
+    font-size: 11px;
+    padding: 5px 0 6px;
+    gap: 5px;
+  }
+  .bay-route small {
+    font-size: 11px;
+  }
+  .bay-fit {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .sliphead.stowed {
+    padding-block: 6px;
+  }
+  #services:has(.stowed) .bay-line {
+    display: none;
+  }
+  #services:has(.stowed) .bay-lens button {
+    padding: 7px 0;
+  }
+}
+@media (max-width: 375px) {
+  .sliphead {
+    gap: 6px;
+  }
+  .sliphead button + button {
+    margin: 0;
+  }
+}
+
+#services .sliphead > div:nth-child(2) {
+  flex: 1;
+}
+#services .sliphead strong {
+  white-space: normal;
+  line-height: 1.3;
+  text-wrap: balance;
+  font-size: clamp(14px, 1vw, 17px);
+}
+#services .sliphead .stationInsignia {
+  flex: none;
+}
+@media (max-width: 1199px) {
+  #services .sliphead {
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  #services .sliphead .stationInsignia {
+    width: 30px;
+    height: 35px;
+  }
+  #services .sliphead .stationInsignia .icon {
+    width: 24px;
+  }
+  #services .sliphead button + button {
+    margin-left: -3px;
+  }
+  #services .sliphead strong {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+@media (min-width: 601px) and (max-width: 899px) and (max-height: 620px) {
+  #services .sliphead.stowed .stationInsignia,
+  #services .sliphead.stowed small:not(.bay-route small) {
+    display: none;
+  }
+  #services .sliphead.stowed {
+    padding-block: 3px;
+  }
+}
+
+/* Between the desktop side panels, place camera tools and optional gear
+   on the upper row. Reserve the full lower row for actual ship controls. */
+@media (min-width: 900px) and (max-width: 1160px) {
+  body {
+    --helm-chat: clamp(205px, 21vw - 11px, 233px);
+    --helm-panel: var(--right);
+    --helm-axis: calc((100vw + var(--rail) + var(--helm-chat) - var(--helm-panel)) / 2);
+    --helm-size: clamp(106px, 100vw - 794px, 125px);
+  }
+  .chat {
+    width: var(--helm-chat);
+  }
+  .vitals {
+    left: var(--helm-axis);
+    width: max-content;
+    gap: 10px;
+  }
+  .vitals .speed {
+    width: var(--helm-size);
+  }
+  .vitals .stats {
+    width: 105px;
+  }
+  .shipname .class {
+    display: none;
+  }
+  .modules {
+    gap: 9px;
+    padding-inline-end: 8px;
+  }
+  .module .disc {
+    width: 37px;
+  }
+  body:not(.cinema) .viewtools {
+    left: var(--helm-axis);
+    bottom: calc(26px + var(--helm-size));
+    transform: translateX(calc(-100% - 5px));
+  }
+  #equipment {
+    right: 1px;
+  }
+  body:not(.moored) :is(#bearing, #incident, #rendezvous) {
+    left: var(--helm-axis);
+  }
+  #bearing {
+    bottom: calc(58px + var(--helm-size));
+  }
+  body.sounding {
+    --helm-axis: max(491px, calc((100vw + var(--rail) + var(--helm-chat) - var(--helm-panel)) / 2));
+  }
+}
+@media (min-width: 900px) and (max-width: 1060px) {
+  body {
+    --helm-panel: 244px;
+  }
+}
+@media (min-width: 1161px) and (max-width: 1390px) and (max-height: 620px) {
+  #equipment {
+    display: flex;
+    left: auto;
+    right: 4px;
+    bottom: calc(100% + 12px);
+  }
+  .aux {
+    width: 27px;
+  }
+  .vitals:has(.aux) ~ #bearing {
+    bottom: calc(56px + clamp(125px, 15.9vh, 190px));
+  }
+}
+@media (min-width: 601px) and (max-width: 899px) and (min-height: 541px) {
+  #equipment {
+    left: auto;
+    right: 6px;
+    bottom: calc(100% + 55px);
+  }
+  .aux {
+    width: 30px;
+  }
+}
+/* Sight through the dock. A single local reading and two chart comparisons. */
+#services .bay-probe {
+  border-bottom: 1px solid #aeeaff20;
+  color: #d1e6f5;
+}
+#services .bay-probe :is(.icon, small) {
+  color: var(--beam);
+}
+#port-meter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(267px, calc(100vw - 26px));
+  background: linear-gradient(120deg, #0f2130f5, #061322ee);
+  box-shadow:
+    0 7px 27px #02081070,
+    inset 0 2px #94d6e9;
+  border: 1px solid #aacfe54f;
+  color: #c6dce9;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.cinema #port-meter,
+.tactical #port-meter,
+body:not(.moored) #port-meter,
+.exterior #port-meter {
+  display: none;
+}
+.pm-top,
+.pm-reading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 0 11px;
+  width: 100%;
+}
+.pm-top {
+  color: #a7d6e9;
+  height: 32px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  background: #75c3e310;
+}
+.pm-top small {
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: #8eabbe;
+}
+.pm-top button {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+}
+.pm-reading {
+  text-align: left;
+  border-top: 1px solid #bcdff41f;
+  min-height: 46px;
+  line-height: 1.4;
+}
+.pm-reading span {
+  min-width: 0;
+  flex: 1;
+}
+.pm-reading b,
+.pm-reading small {
+  display: block;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pm-reading small {
+  font-size: 10.5px;
+  color: #8facbf;
+}
+.pm-reading strong {
+  font-size: 12px;
+  font-weight: 500;
+  font-family: Menlo, 'PingFang SC', monospace;
+  color: #ffe0ad;
+  white-space: nowrap;
+}
+.pm-reading .icon {
+  color: #a8cbde;
+}
+.pm-reading[data-pm='body'] :is(strong, .icon:first-child) {
+  color: #a3e1ff;
+}
+.pm-reading[data-pm='neighbour'] :is(strong, .icon:first-child) {
+  color: #9ee2d2;
+}
+.pm-reading[data-pm='gate'] :is(strong, .icon:first-child) {
+  color: #80ead3;
+}
+.pm-reading[data-pm='star'] .icon:first-child {
+  color: #ffe0ad;
+}
+#port-meter button:hover {
+  background-color: #79bee81f;
+  color: white;
+}
+@media (max-width: 1000px), (max-height: 630px) {
+  #port-meter {
+    width: min(239px, calc(100vw - 24px));
+    font-size: 11px;
+  }
+  .pm-top {
+    height: 28px;
+  }
+  .pm-reading {
+    min-height: 39px;
+    gap: 5px;
+  }
+  .pm-reading small {
+    font-size: 10px;
+  }
+  .pm-reading strong {
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) {
+  .pm-reading {
+    min-height: 31px;
+  }
+  .pm-reading small {
+    font-size: 9px;
+  }
+}
+@media (max-height: 520px) and (max-width: 844px) {
+  #port-meter {
+    width: clamp(152px, 32vw - 29px, 236px);
+  }
+  .pm-top,
+  .pm-reading {
+    padding-left: 7px;
+    gap: 3px;
+  }
+  .pm-reading .icon:first-child,
+  .pm-top > .icon {
+    display: none;
+  }
+  .pm-top {
+    letter-spacing: 0;
+  }
+  .pm-top small {
+    font-size: 10px;
+  }
+  .pm-reading strong {
+    font-size: 10px;
+  }
+}
+@media (max-width: 360px) and (max-height: 620px) {
+  .pm-reading {
+    min-height: 32px;
+  }
+  .pm-reading small {
+    font-size: 9px;
+  }
+}
+@media (max-height: 520px) and (max-width: 600px) and (orientation: landscape) {
+  .moored:not(.exterior) #services:not(:empty):has(.bay-probe) {
+    width: min(44vw, 245px);
+    max-height: calc(100dvh - 174px);
+  }
+  #services:has(.bay-probe) .sliphead.stowed {
+    padding-block: 3px;
+  }
+  #services:has(.bay-probe) .sliphead.stowed :is(.stationInsignia, small) {
+    display: none;
+  }
+  #port-meter .pm-top span {
+    display: none;
+  }
+  .pm-reading .icon:last-child {
+    display: none;
+  }
+  #port-meter .pm-top small {
+    margin-left: 1px;
+  }
+  #port-meter .pm-top button {
+    margin-left: auto;
+  }
+}
+@media (max-width: 600px) and (max-height: 520px) and (orientation: portrait) {
+  #port-meter {
+    width: min(240px, 100vw - 20px);
+  }
+}
+#port-meter[data-occulted] .pm-top {
+  color: #ffcb80;
+}
+@media (max-height: 520px) and (max-width: 600px) and (orientation: landscape) {
+  #port-meter[data-occulted] .pm-top span {
+    display: inline;
+  }
+  #port-meter[data-occulted] .pm-top small {
+    display: none;
+  }
+}
+
+/* The berth and flight controls share the personal capsule. */
+#services .pod-service {
+  display:flex; align-items:center; gap:7px; width:100%; min-height:34px;
+  background:linear-gradient(98deg,#35607744,#0d263665);
+  border-block:1px solid #71caed38; padding:3px 10px; color:#bfeafa;
+}
+#services .pod-service strong {font-weight:500;font-size:12px;white-space:nowrap}
+#services .pod-service small {margin-left:auto; color:#93b4c5; overflow:hidden; text-overflow:ellipsis;white-space:nowrap}
+#services .pod-service .vessel {height:26px; width:37px; object-fit:contain}
+#services .pod-service:enabled:hover {background-color:#205069}
+#services .pod-crew {padding:7px 11px;font-size:11px; color:#8ba6b4}
+#services :is(.portbuttons button,.pod-service):disabled {opacity:.76;cursor:wait}
+#capsule-confirm {
+  --edge:#88dcff; --ink:#bcecff; margin:auto; position:fixed; inset:0;
+  background:linear-gradient(125deg, #172d3bea, #0b141efc 58%),#08151e;
+  width:min(443px,94vw);max-height:93vh;color:#d6e2eb; padding:0;border:1px solid #638697;
+  border-top:2px solid var(--edge);box-shadow:0 18px 68px #000c,0 1px 16px #000b;
+}
+#capsule-confirm.danger {--edge:#ffad71; --ink:#ffc390}
+#capsule-confirm::backdrop {background:#02070c94;backdrop-filter:blur(3px)}
+#capsule-confirm header {display:flex;align-items:center;gap:9px;min-height:41px;color:var(--ink);padding:0 16px;border-bottom:1px solid #c7ebfe21}
+#capsule-confirm header b {font-size:14px;font-weight:500}
+.pod-review {display:flex; align-items:center;gap:12px;padding:18px 18px 14px 8px;}
+.pod-review .vessel {width:min(108px,22vw);height:86px;object-fit:contain;filter:drop-shadow(0 4px 13px #449bc868)}
+.pod-review p {font-size:13px; line-height:1.65; color:#b0c0cc; margin:7px 0 0;}
+.pod-review strong {font-size:15px; color:#ecf8ff;font-weight:500;}
+#capsule-confirm footer {display:flex;justify-content:end;gap:9px;padding:4px 18px 16px}
+#capsule-confirm footer button {border:1px solid #526671;background:#97cbe40f;color:#d5e1e8;min-width:83px;padding:7px 14px;}
+#capsule-confirm footer [data-accept] {border-color:var(--edge);color:var(--ink);background:color-mix(in srgb,var(--edge) 12%,transparent);}
+#capsule-confirm footer button:hover {background:#a1dbff35}
+#capsule-confirm.danger [data-accept]:hover {background:#9b4d2d82}
+
+#life-support { position:fixed;top:94px;z-index:34;left:44%;transform:translateX(-50%);width:min(369px,79vw);
+  padding:10px 10px 8px; color:#ccf1ff;background:linear-gradient(112deg,#142d3ef7,#091321f2);border:1px solid #5a829588;
+  border-top:2px solid #9ddafe;box-shadow:0 6px 24px #0006;backdrop-filter:blur(9px); }
+#life-support[data-mode="loss"],#life-support[data-mode="eject"] {border-top-color:#efb17a}
+#life-support > div { display:flex;align-items:center;gap:9px; }
+#life-support b {font-size:14px; font-weight:500;line-height:1.5}
+#life-support .vessel { width:54px;height:46px;object-fit:contain }
+#life-support small {display:block;line-height:1.56;color:#b3c8d3;font-size:12px}
+#life-support > div button {align-self:flex-start;margin-left:auto;padding:4px}
+#life-support footer {display:flex;align-items:center;gap:8px;margin-top:7px}
+#life-support footer span {color:#91bdca;font-size:11px;flex:1;padding-left:5px}
+#life-support footer button {padding:4px 10px;border:1px solid #668596;color:#ccf2ff;font-size:12px}
+#life-support button:hover {background:#42698588}
+#life-support button:disabled {opacity:.48}
+body.clean-view #life-support,body.cinema #life-support {display:none}
+@media(max-width:935px){#life-support{left:50%;top:64px}}
+
+#life-support[data-mode="timer"] { border-top-color: #ff745a; }
+#life-support[data-mode="timer"] footer span { color: #ffa482; font: 16px var(--mono,monospace); letter-spacing: .1em; }
+#life-support[data-mode="timer"] footer button { background: #264351; border-color: #61bcd5; }
+body:has(> #life-support) #toasts { top: 242px; left:44%; max-width: min(380px,77vw); }
+@media(max-width:935px){
+  body:has(> #life-support) #toasts { top: 216px; left:50%; }
+}
+

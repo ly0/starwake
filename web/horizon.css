@@ -1,0 +1,1034 @@
+/* Flight panels. Keep the sky visible through the windows and the middle clear. */
+:root {
+  --aqua: #89e0f9;
+  --edge: rgba(184, 215, 233, 0.26);
+  --line: rgba(166, 201, 218, 0.16);
+  --digits: 'DIN Alternate', 'Bahnschrift', Arial, sans-serif;
+}
+#shade {
+  background:
+    linear-gradient(0deg, #020711bd, transparent 22%, transparent 83%, #06091042),
+    radial-gradient(ellipse at 46% 48%, transparent 46%, #02061173);
+}
+.cinema #shade {
+  background: radial-gradient(ellipse, transparent 51%, #02040a63);
+}
+.glass,
+.selection {
+  background: linear-gradient(105deg, #060d16d9, #0c1722ba);
+  backdrop-filter: blur(5px);
+  border-radius: 1px;
+  box-shadow: 0 6px 17px #0002;
+}
+.selection {
+  border-bottom: 1px solid var(--edge);
+  background: #07111c2e;
+}
+#overview .heading,
+.chat .tabs {
+  height: 32px;
+  background: linear-gradient(90deg, #809ca720, #8eabba0b);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  padding: 0 9px;
+}
+#overview .square,
+.chat .square {
+  height: 26px;
+  width: 26px;
+}
+#overview .heading .icon,
+.chat .square .icon {
+  width: 16px;
+  height: 16px;
+}
+#subject {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 7px 12px 5px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#subject > svg {
+  width: 40px;
+  height: 40px;
+  padding: 6px;
+  background: radial-gradient(#61768149, #10141e80);
+  border: 1px solid #b4cde23a;
+}
+#subject b {
+  font-weight: 550;
+  letter-spacing: 0.7px;
+}
+#subject small {
+  display: block;
+  color: #c0d0db;
+  font-size: 12px;
+}
+#commands {
+  padding: 3px 6px 7px;
+  gap: 2px;
+  border: none;
+}
+#commands button {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0;
+  border-radius: 1px;
+  white-space: nowrap;
+  height: 41px;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.1;
+  flex-direction: column;
+}
+#commands button .icon,
+#commands button[data-act='lock'] .icon {
+  width: 19px;
+  height: 19px;
+}
+#commands button[data-act='lock'] {
+  max-width: unset;
+}
+#commands button[data-act='lock']:after {
+  content: '锁定';
+}
+#commands button[data-act='lock'].acquiring:after {
+  content: '取消';
+}
+#commands button[data-act='lock'].pinned:after {
+  content: '解锁';
+}
+#commands button:last-child {
+  color: #a0edff;
+  background: #5daaca20;
+  border-color: #8ed8ff3a;
+}
+#commands button.hostile {
+  color: #ef8580;
+  background: #d9545212;
+}
+#commands button:hover {
+  background: #abc6d044;
+  border-color: var(--aqua);
+}
+#overview .tabs {
+  padding: 0 6px;
+  background: #0a141e33;
+}
+#overview .tabs button,
+.chat .tabs button:not(.square) {
+  font-size: 12px;
+  height: 30px;
+}
+#overview .tabs .active:after,
+.chat .tabs .active:after {
+  height: 1px;
+  box-shadow: 0 -2px 7px var(--aqua);
+}
+.columns,
+.row {
+  padding: 0 11px 0 7px;
+  gap: 8px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+.columns {
+  font-size: 11px;
+  height: 24px;
+  color: #abbcc9;
+}
+.columns button,
+.row .range {
+  width: 61px;
+  justify-content: flex-end;
+  text-align: right;
+}
+.columns > span:last-child,
+.row .velocity {
+  width: 42px;
+  color: #97afc0;
+  text-align: right;
+}
+.row .range,
+.row .velocity {
+  font: 13px/1 var(--digits);
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+.row .range {
+  color: #e1e9f0;
+}
+.row .icon {
+  width: 15px;
+  height: 15px;
+}
+.row i,
+.columns span:first-child {
+  width: 24px;
+}
+.row {
+  height: clamp(25px, 3.21vh, 33px);
+  border-bottom: 1px solid #bbcbdd0f;
+}
+.row:nth-child(even):not(.active, :hover) {
+  background: #8aaec00a;
+}
+.row.active {
+  box-shadow: inset 2px 0 #96e6f7;
+  background: linear-gradient(90deg, #3698ba56, #439abd31);
+}
+#overview.collapsed .selection {
+  display: none;
+}
+.dense .row {
+  height: 21px;
+}
+.dense #overview .heading,
+.dense #overview .tabs button,
+.dense .chat .tabs,
+.dense .chat .tabs button {
+  height: 24px;
+}
+.dense #commands button {
+  height: 26px;
+  font-size: 0;
+  gap: 0;
+}
+.dense #subject {
+  padding: 3px 10px;
+}
+.dense #subject > svg {
+  width: 25px;
+  height: 25px;
+  padding: 3px;
+}
+.dense #subject small {
+  display: inline;
+  margin-left: 12px;
+}
+.dense [data-display='density'] {
+  color: var(--aqua);
+}
+#messages {
+  height: clamp(88px, 11vh, 158px);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+#messages time {
+  color: #a5b8c6;
+}
+#say {
+  height: 31px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+#say input {
+  font-size: 12px;
+}
+#say .icon {
+  width: 16px;
+  height: 16px;
+}
+#locks > div {
+  border-radius: 1px;
+  background: #0b1521bc;
+}
+#locks .subject > svg {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+#context {
+  background: #07101af5;
+}
+body:not(.tactical) .marker .symbol {
+  padding: 3px;
+  background: #07152548;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 2px #000);
+}
+body:not(.tactical) .marker .symbol .icon {
+  width: 13px;
+  height: 13px;
+}
+body:not(.tactical) .marker.selected .lock {
+  width: 42px;
+  height: 42px;
+  background-size:
+    7px 1px,
+    1px 7px;
+  color: #d6faff;
+  filter: drop-shadow(0 0 2px #061d2c);
+}
+body:not(.tactical) .marker.selected .lock:after {
+  inset: 4px;
+  border-left-color: #8edfff;
+  border-right-color: #8edfff;
+}
+body:not(.tactical) .marker.selected .tag {
+  top: 27px;
+}
+body:not(.tactical) .marker .tag b,
+body:not(.tactical) .marker .tag small {
+  font-size: 11px;
+  letter-spacing: 0.45px;
+  line-height: 1.55;
+  text-shadow:
+    0 1px 3px #001,
+    1px 0 2px #001;
+}
+body:not(.tactical) .marker.station.labeled:not(.selected) .tag {
+  left: 14px;
+  top: -50px;
+}
+body:not(.tactical) .marker.gate.labeled:not(.selected) .tag {
+  left: 20px;
+  top: -40px;
+}
+body:not(.tactical) .marker.gate.labeled:not(.selected) .symbol {
+  bottom: 23px;
+}
+@media (min-width: 900px) {
+  :root {
+    --top: 0px;
+    --pad: 11px;
+    --right: clamp(276px, 20.7vw, 365px);
+    --rail: 50px;
+  }
+  :where(body) > header {
+    left: 0;
+    inset-block: 0;
+    width: var(--rail);
+    height: 100%;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    backdrop-filter: blur(9px);
+    border: 0;
+    border-right: 1px solid #b3cbd140;
+    background: linear-gradient(175deg, #061320df, #080e17c7 52%, #060d17d6);
+  }
+  :where(body) > header .brand {
+    height: 52px;
+    justify-content: center;
+  }
+  .brand img {
+    width: 33px;
+  }
+  .brand span {
+    display: none;
+  }
+  :where(body) > header #pilot {
+    position: absolute;
+    left: 5px;
+    top: 53px;
+    width: 38px;
+    margin: 0;
+  }
+  #pilot img {
+    width: 38px;
+    height: 42px;
+    border-radius: 0;
+    border: 1px solid #d2e3f050;
+  }
+  #pilot .status {
+    width: 8px;
+    height: 8px;
+    right: -2px;
+    bottom: -2px;
+  }
+  nav {
+    position: static;
+    transform: none;
+    height: auto;
+    width: 100%;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 47px;
+    border-top: 1px solid var(--line);
+  }
+  nav button {
+    height: clamp(42px, 6.7vh, 56px);
+    width: 100%;
+    justify-content: center;
+    padding: 0;
+    font-size: 10px;
+    gap: 4px;
+    flex-direction: column;
+    color: #c8d6dc;
+    letter-spacing: 0.8px;
+  }
+  nav .icon,
+  .tools .icon {
+    width: 21px;
+    height: 21px;
+  }
+  nav button.active,
+  nav button:hover {
+    background: linear-gradient(90deg, #65c3e329, transparent);
+  }
+  nav button.active:after {
+    left: 0;
+    top: 1px;
+    bottom: 1px;
+    height: auto;
+    width: 2px;
+  }
+  :where(body) > header .tools {
+    flex-direction: column;
+    margin: auto 0 11px;
+    height: auto;
+    gap: 9px;
+  }
+  :where(body) > header .tools .wallet {
+    position: absolute;
+    bottom: 106px;
+    left: 8px;
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+  }
+  .wallet:after,
+  .wallet b,
+  .wallet span {
+    display: none;
+  }
+  :where(body) > header .tools .wallet:is(:focus-visible, :hover) {
+    width: 166px;
+    background: #121822f5;
+    justify-content: flex-start;
+    padding: 5px;
+    z-index: 6;
+  }
+  .wallet:hover b,
+  .wallet:hover span,
+  .wallet:focus-visible b,
+  .wallet:focus-visible span {
+    display: block;
+  }
+  .location {
+    left: calc(var(--rail) + 20px);
+    top: 21px;
+    filter: drop-shadow(0 1px 4px #020915ab);
+  }
+  .location .title b {
+    font-size: 23px;
+    letter-spacing: 1.3px;
+  }
+  .location .title {
+    gap: 8px;
+  }
+  .where {
+    font-size: 12px;
+    margin-top: 3px;
+    color: #d6e5f0;
+  }
+  #security {
+    padding: 0 6px;
+    font: 600 15px/1.45 var(--digits);
+    border-radius: 1px;
+  }
+  .mission {
+    left: calc(var(--rail) + 18px);
+    top: 90px;
+    width: 207px;
+    background: linear-gradient(90deg, #0714209c, #0c152439 83%, transparent);
+    border: none;
+    border-left: 1px solid #d5e9ee56;
+    box-shadow: none;
+    backdrop-filter: none;
+    text-shadow: 0 1px 4px #000;
+  }
+  .mission .heading {
+    height: 27px;
+    padding: 0 10px;
+    gap: 7px;
+    color: #f8da95;
+    font-size: 12px;
+    text-shadow: inherit;
+  }
+  .mission .heading .icon {
+    width: 14px;
+    height: 14px;
+  }
+  #objective {
+    padding: 2px 12px 9px;
+    color: #dbe7f1;
+    font-size: 12px;
+  }
+  #objective button {
+    border: none;
+    padding: 0;
+    text-shadow: inherit;
+  }
+  #objective strong {
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+  #objective .progress {
+    margin-top: 2px;
+  }
+  #objective .track {
+    height: 2px;
+    margin-top: 3px;
+    background: #bcdae440;
+  }
+  #objective .reward {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  #objective .reward span:first-child {
+    color: #c5d3e5;
+    font-size: 11px;
+  }
+  .chat {
+    left: calc(var(--rail) + var(--pad));
+    width: clamp(260px, 22.5vw, 430px);
+  }
+  .chat .tabs {
+    gap: 18px;
+  }
+  #overview {
+    top: var(--pad);
+    right: var(--pad);
+  }
+  .rows {
+    max-height: clamp(86px, calc(100dvh - 411px), 550px);
+  }
+  .radar {
+    bottom: 13px;
+    right: 18px;
+  }
+  #radar {
+    width: clamp(165px, 13vw, 252px);
+  }
+  .vitals {
+    bottom: 12px;
+    gap: 14px;
+    left: 50%;
+    padding: 0;
+  }
+  .vitals:before {
+    background: radial-gradient(ellipse, #041324bc, transparent 68%);
+  }
+  .vitals .speed {
+    width: clamp(125px, 15.9vh, 190px);
+    background: radial-gradient(
+      circle at center,
+      #101921d9 29%,
+      #06111de8 51%,
+      #03070dc2 66%,
+      transparent 68%
+    );
+    box-shadow: 0 0 30px #0006;
+  }
+  #speed {
+    font-size: clamp(22px, 3.05vh, 36px);
+    margin-top: -1px;
+  }
+  .speed small {
+    font-size: 11px;
+  }
+  #motion {
+    bottom: 15%;
+    font-size: 11px;
+  }
+  .vitals .stats {
+    width: clamp(120px, 10.35vw, 174px);
+  }
+  .meter {
+    height: 18px;
+    gap: 6px;
+  }
+  .meter div {
+    height: 4px;
+  }
+  .meter span {
+    font-size: 11px;
+    width: 31px;
+  }
+  .shipname {
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .shipname .class {
+    font-size: 11px;
+  }
+  .shipname i .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .modules {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 11px 12px;
+    padding-inline-end: 13px;
+  }
+  .module {
+    font-size: 0;
+    gap: 0;
+  }
+  .module .disc {
+    width: clamp(38px, 5.1vh, 57px);
+    background: radial-gradient(ellipse at 50% 110%, #58646eab, #121924f0 70%);
+    border-color: #aabecc95;
+  }
+  .module[data-act='attack']:not(.on, .suggest) .disc {
+    color: #ffbd9b;
+  }
+  .module[data-act='boost']:not(.on) .disc {
+    color: #f6d499;
+  }
+  .module[data-act='repair']:not(.on) .disc {
+    color: #abedc7;
+  }
+  .module.on .disc {
+    border: 2px solid #9affcd;
+    box-shadow:
+      inset 0 0 16px #4bdfb461,
+      0 0 8px #39e3a94a;
+  }
+  .module:nth-child(n + 4) {
+    transform: translateX(57%);
+  }
+  .module kbd {
+    font-size: 10px;
+    line-height: 13px;
+    top: -4px;
+    right: -5px;
+    padding: 0 2px;
+    border-radius: 1px;
+  }
+  .module kbd:before {
+    content: 'F';
+  }
+  .viewtools {
+    left: 50%;
+    bottom: calc(13px + clamp(125px, 15.9vh, 190px) / 2 - 71px);
+    transform: translateX(calc(-100% - clamp(125px, 15.9vh, 190px) / 2 - 30px));
+    gap: 4px;
+  }
+  .viewtools button {
+    width: 23px;
+    height: 23px;
+  }
+  .viewtools button .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .cinema .viewtools {
+    transform: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1120px) {
+  .vitals {
+    left: 56%;
+  }
+  .vitals .stats {
+    width: 105px;
+  }
+  .shipname .class {
+    display: none;
+  }
+  .viewtools {
+    left: 56%;
+  }
+  .chat {
+    width: 244px;
+  }
+  .module .disc {
+    width: 37px;
+  }
+  #radar {
+    width: 146px;
+  }
+  .modules {
+    gap: 9px;
+  }
+}
+@media (max-width: 899px) {
+  #overview:not(.collapsed) {
+    width: min(318px, 94vw);
+    max-height: calc(100dvh - var(--top) - 16px);
+    overflow: auto;
+    background: #050d18f2;
+  }
+  #overview:not(.collapsed) .heading {
+    height: 29px;
+  }
+  #overview .rows {
+    max-height: clamp(96px, calc(100dvh - 410px), 330px);
+  }
+  #overview .selection .heading {
+    display: none;
+  }
+  #subject {
+    padding: 5px 10px;
+  }
+  #subject > svg {
+    width: 32px;
+    height: 32px;
+  }
+  #overview .columns {
+    height: 21px;
+  }
+  #commands button {
+    height: 38px;
+    font-size: 11px;
+  }
+  .row {
+    height: 29px;
+  }
+  nav [data-page='cargo'] {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-height: 620px) {
+  :where(body) > header .tools .wallet {
+    display: none;
+  }
+  nav button {
+    height: 36px;
+    font-size: 0;
+    gap: 0;
+  }
+  .rows {
+    max-height: calc(100dvh - 246px);
+  }
+  .radar {
+    display: none;
+  }
+  .viewtools {
+    display: none;
+  }
+}
+#ring-energy,
+#ring-shield,
+#ring-hull {
+  transition: stroke-dasharray 0.18s linear;
+}
+.speed #speed {
+  margin-top: 2px;
+  font-size: clamp(18px, 2.5vh, 32px);
+}
+.speed small {
+  font-size: 10px;
+}
+.speed #motion {
+  bottom: 12%;
+}
+body:not(.tactical) .marker.bearing {
+  z-index: 1;
+}
+body:not(.tactical) .marker.bearing .lock {
+  display: none;
+}
+body:not(.tactical) .marker.bearing .symbol {
+  display: flex;
+  filter: drop-shadow(0 2px 3px #000);
+  color: #9cecff;
+  background: rgba(7, 18, 27, 0.7);
+  padding: 4px;
+}
+body:not(.tactical) .marker.bearing .symbol:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-right: 3px solid #b9efff;
+  clip-path: polygon(85% 14%, 100% 50%, 85% 86%);
+  background: #b9efff;
+  transform: rotate(var(--dir)) scale(1.8);
+}
+body:not(.tactical) .marker.bearing .tag {
+  top: 16px;
+}
+@media (max-width: 899px) {
+  .speed #speed {
+    font-size: 16px;
+  }
+  .speed small {
+    font-size: 8px;
+  }
+  .speed #motion {
+    bottom: 10%;
+    font-size: 10px;
+  }
+}
+@media (min-width: 900px) {
+  #overview,
+  #radio {
+    z-index: 4;
+  }
+  #context {
+    z-index: 9;
+  }
+  .selection {
+    backdrop-filter: none;
+  }
+  .selection .heading {
+    border-bottom: 1px solid #c8d6ec12;
+  }
+  .mission .reward {
+    color: #ffd698;
+  }
+  .heading,
+  .chat .tabs {
+    user-select: none;
+  }
+}
+
+#flightLens {
+  position: absolute;
+  width: max-content;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  height: 28px;
+  padding: 0 15px;
+  color: #89f2f6;
+  font-size: 12px;
+  letter-spacing: 1px;
+  background: #071c29bf;
+  border: 1px solid #64d7eb61;
+}
+#flightLens[aria-pressed='true'] {
+  color: #ffd397;
+  border-color: #ffc77880;
+}
+#flightLens:hover,
+#flightLens:focus-visible {
+  background: #204255;
+  border-color: #88efff;
+}
+body:not(.tactical) #flightLens,
+:is(.cinema, .minimal) #flightLens,
+#flightLens[hidden] {
+  display: none;
+}
+#radar[data-view] {
+  outline: 1px solid #87b6cb4d;
+  outline-offset: -1px;
+  background: #030914ae;
+  margin-bottom: 6px;
+}
+
+/* Keep the bracket on the model. Only text is allowed to move around
+   windows, with a hairline back to its origin when space permits. */
+#markers {
+  isolation: isolate;
+}
+body.tactical #markers .marker.selected.remote-grid .tag,
+body:not(.tactical) #markers .marker.labeled:not(.showing-projection) .tag {
+  left: var(--tag-x, 17px);
+  right: auto;
+  top: var(--tag-y, -17px);
+  transform: none;
+  text-align: var(--tag-side, left);
+}
+body:not(.tactical) #markers .marker.labeled:not(.selected) .symbol {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+body.tactical #markers .marker.remote-grid[data-leader]:not([data-stow])::after,
+body:not(.tactical)
+  #markers
+  .marker.labeled[data-leader]:not(.showing-projection, [data-stow])::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1px;
+  width: var(--tag-span);
+  transform-origin: left center;
+  transform: rotate(var(--tag-dir)) translateX(var(--tag-from));
+  opacity: 0.57;
+  background: currentColor;
+  box-shadow: 0 0 2px #000;
+}
+body:not(.tactical) .marker.labeled[data-mask] :is(.lock, .symbol),
+body.tactical #markers .marker.remote-grid[data-stow] .tag,
+body:not(.tactical) .marker.labeled[data-stow] .tag {
+  visibility: hidden;
+}
+body:not(.tactical) .marker.labeled:not(.showing-projection, .selected) .tag::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px -5px;
+  background: linear-gradient(95deg, #06162977, #06162930);
+  border-radius: 1px;
+}
+
+/* Measurements stay on the local pair when the camera leaves the ship. */
+.local-pair {
+  position: absolute;
+  z-index: 4;
+  top: var(--pair-top,9px);
+  left: var(--pair-x, 46%);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: var(--pair-max, 60vw);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #d4e0ec;
+  border: 1px solid #b4d0e42f;
+  border-top-color: #a6d1dfa0;
+  background: linear-gradient(105deg,#0a121dde,#102338d9 63%,#0a1624d4);
+  padding: 7px 12px;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.local-pair span {min-width:0;display:grid;gap:1px}
+.local-pair b,.local-pair small {overflow:hidden;text-overflow:ellipsis;font-weight:normal}
+.local-pair b {font-size:13px;letter-spacing:.05em;color:#eef7ff}
+.local-pair i {height:24px;width:1px;background:#9dd1ed4d}
+.local-pair strong {font-weight:normal;color:#b2eccd;font-variant-numeric:tabular-nums}
+.local-pair svg {color:#95c9da;flex:none}
+.local-pair:hover {border-color:#80d4e999}
+.local-pair small {color:#a5bacd;font-size:11px}
+
+.local-pair.compact {
+  display: grid;
+  padding: 4px 7px;
+  font-size:11px;
+  grid-template-columns: minmax(0,auto) 1px minmax(0,auto) 13px;
+  gap: 1px 7px;
+  line-height: 15px;
+}
+.local-pair.compact b {font-size:12px}
+.local-pair.compact i {height: 11px}
+.local-pair.compact small,.local-pair.compact svg:first-child {display:none}
+.local-pair.compact strong {grid-area:2/1/3/4}
+.local-pair.compact svg:last-child {grid-area:1/4/3/5;width:13px;height:13px}
+.local-pair.compact.narrow {column-gap:4px;padding:4px}
+.local-pair.compact.narrow b {font-size:11px}
+.cinema .local-pair,.tactical .local-pair,.local-pair[hidden]{display:none}
+@media(max-width:899px) {
+  body:has(> #overview:not(.collapsed), > #mission:not(.collapsed), > #radio:not(.collapsed)) .local-pair {display:none}
+}
+
+/* Expanded narrow views have no safe central space for transient notices.
+   A single receipt sits below the list alongside the live action control. */
+#overview > :is(#banner, #toasts) {
+  position: static;
+  transform: none;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+  line-height: 1.5;
+}
+#overview > #toasts > div:not(:last-child),
+#overview.in-transit > #banner:not(:has(button)) {
+  display: none;
+}
+#overview > #toasts > div,
+#overview > #banner:not(:empty) {
+  padding: 5px 6px;
+  font-size: 11px;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--edge);
+  box-shadow: none;
+  background: #081724;
+  color: #d6e8f4;
+  border-radius: 0;
+}
+#overview > #banner button {
+  margin-left: 9px;
+  padding: 2px 6px;
+}
+#overview > #banner:not(:empty) {
+  background: #122334;
+}
+#overview > #toasts:empty, #overview > #banner:empty { display:none }
+
+
+/* Very short landscape handsets. Give the two status lines a real slot,
+   keeping the action, object and a working scroll area in the same view. */
+@media (max-width: 899px) and (max-height: 460px) {
+  #overview:not(.collapsed):has(> #toasts) {
+    display: flex;
+    flex-direction: column;
+  }
+  #overview:has(> #toasts) > :not(.body) { flex: none; }
+  #overview:not(.passing):has(> #toasts) > .body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #overview:has(> #toasts) .body > :not(.rows) { flex: none; }
+  #overview:not(.collapsed):has(> #toasts) .rows {
+    max-height: 156px;
+    min-height: 31px;
+  }
+}
+@media (max-width: 899px) and (max-height: 387px) {
+  #overview #subject { padding: 2px 6px; gap: 6px; }
+  #overview #subject .subjectThumb,
+  #overview #subject > svg { width: 27px; height: 27px; }
+  #overview #subject .subjectThumb img { width: 25px; max-height: 25px; }
+  #overview #subject > div:not(.subjectThumb) {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  #overview #subject :is(small, b) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+  }
+  #overview #subject b { flex-shrink: 0; max-width: 54%; }
+  #overview #commands { padding: 1px 5px 3px; }
+  #overview #commands button { height: 28px; }
+  #overview #commands button .icon { display: none; }
+  #overview > #toasts > div,
+  #overview > #banner:not(:empty) { padding: 3px 5px; }
+}
+
+
+/* A small pair of brackets floats over a working vessel. Preserve the
+   full hit target and the standard locked, tactical and hover readouts. */
+body:not(.tactical) #markers .marker[data-port-ship]:not(.labeled,.selected,.acquiring,.pinned,:hover,:focus-visible) .symbol {
+  background: transparent;
+  filter: none;
+  box-shadow: none;
+  position: relative;
+}
+body:not(.tactical) #markers .marker[data-port-ship]:not(.labeled,.selected,.acquiring,.pinned,:hover,:focus-visible) .symbol .icon {
+  visibility: hidden;
+}
+body:not(.tactical) #markers .marker[data-port-ship]:not(.labeled,.selected,.acquiring,.pinned,:hover,:focus-visible) .symbol::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  width: 8px;
+  height: 3px;
+  border-inline: 1px solid;
+  opacity: .62;
+  filter: drop-shadow(0 1px 1px #00101c);
+}
+
+
+body:not(.tactical) #markers .marker[data-port-ship] .tag {
+  max-width: min(226px, 56vw);
+}
+body:not(.tactical) #markers .marker[data-port-ship] .tag small {
+  display: block;
+  text-wrap: balance;
+  word-break: keep-all;
+}

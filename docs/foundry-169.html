@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>熔潮工场 · 星潮舰册</title>
+<style>
+:root{--sea:#07111a;--edge:#29404d;--bright:#ecf5ff;--mist:#a0b5c6;--ice:#ffca94;--sun:#efd09b;--char:#edcc94;--mono:ui-monospace,'SF Mono',Menlo,monospace;color:var(--bright);background:#060d14;font:15px/1.55 -apple-system,'PingFang SC',system-ui,sans-serif;letter-spacing:.02em}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 68% -18%,#422d21 0,transparent 49%),radial-gradient(ellipse at -20% 66%,#102433 0,transparent 45%)}
+a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+button{border:0;background:transparent;padding:0;text-align:left}
+a,button,input{touch-action:manipulation}
+a:hover,button:hover{color:#fff;background-color:#203341}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2,h3,p,ol,figure,dl,dd{margin:0}
+h1,h2,h3,strong{font-weight:530}
+p{line-height:1.9;color:#bbceda;text-wrap:pretty}
+.wrap{width:min(1504px,92%);margin:auto}
+header,.top,.brand,nav,.vital,.controls,.bottom,.chapter,.resolve,.heading,.read,.diagram,.media-buttons{display:flex;align-items:center}
+header{border-bottom:1px solid #3a56668c;background:#0710189e}
+.top,.bottom,.heading,.chapter,.read{justify-content:space-between;gap:16px}
+.top{min-height:76px}
+.brand,.mark,.id,small,.micro,output,time{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.brand{gap:14px;font:610 16px/1 -apple-system,system-ui;letter-spacing:.24em;white-space:nowrap}
+.brand svg{width:36px}
+.brand b{padding-left:18px;border-left:1px solid #57707c;letter-spacing:.18em;color:#a9c2d0;font-size:14px;font-weight:450}
+nav,footer{font-size:14px;gap:27px;color:#c4d7e3}
+nav a,footer a{padding:8px 0}nav a:hover,footer a:hover{background:none;color:var(--ice)}
+nav a:last-child{color:var(--ice)}
+.intro{display:flex;align-items:flex-end;gap:clamp(16px,3vw,60px);padding:clamp(22px,3.6vw,54px) 0 23px}
+.mark{font-size:12px;letter-spacing:.16em;color:var(--ice)}
+.mark::before{content:'';display:inline-block;width:23px;height:1px;background:currentColor;vertical-align:middle;margin-right:10px}
+h1,h2{letter-spacing:.12em}
+h1{font-size:clamp(32px,3.2vw,52px);line-height:1.24;margin-top:8px}
+.intro p{max-width:36em;margin-right:auto;margin-bottom:3px}
+.micro{color:var(--mist);font-size:12px;letter-spacing:.1em}
+.vital{gap:11px;margin-bottom:5px;white-space:nowrap}
+.dot{width:7px;height:7px;border:1px solid var(--sun);transform:rotate(45deg)}
+.viewer{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,26.5vw,393px);background:#07121b;border:1px solid var(--edge);box-shadow:0 18px 52px #01060d66}
+.screen{position:relative;aspect-ratio:16/9;background:#03070c;overflow:hidden}
+.screen img,.screen video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.overlay{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #718b9a24}
+.pin{position:absolute;top:5%;left:3.5%;color:#ddf3ff;display:flex;gap:12px;align-items:center;font:13px var(--mono);letter-spacing:.12em;text-shadow:0 1px 7px #000,0 1px 16px #000}
+.pin::before{content:"";width:6px;height:6px;background:var(--char);box-shadow:0 0 8px var(--char)}
+.corner{position:absolute;bottom:5%;right:3.5%;width:18px;height:18px;border-right:1px solid #cce6ffad;border-bottom:1px solid #cce6ffad}
+.controls{gap:18px;padding:0 clamp(13px,2vw,26px);min-height:60px;border-top:1px solid var(--edge);background:#0b1722}
+.controls button{display:inline-flex;align-items:center;gap:8px;min-height:36px;white-space:nowrap;font-size:14px}
+.controls svg{width:18px;height:18px;color:var(--ice)}
+#play{width:79px;flex-shrink:0}#play:disabled{color:#7e94a3}
+#bar{flex:1;min-width:38px;height:32px;appearance:none;background:transparent;cursor:ew-resize;margin:0}
+#bar::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--char) var(--f,100%),#334856 var(--f,100%))}
+#bar::-webkit-slider-thumb{appearance:none;width:9px;height:14px;border-radius:1px;margin-top:-5px;background:#eff9ff;box-shadow:0 0 12px #ccf9ff70}
+output{font-size:13px;color:var(--char);text-align:right;min-width:7ch;white-space:nowrap}
+.info{display:flex;flex-direction:column;gap:20px;border-left:1px solid var(--edge);padding:clamp(18px,2.1vw,36px);background:linear-gradient(135deg,#132430 0,#0b1925 60%,#0d1b27)}
+.frame{min-width:0;display:flex;flex-direction:column;justify-content:center;background:#03070c}
+.id{color:var(--char);font-size:14px;letter-spacing:.16em}
+.info h2{font-size:clamp(26px,2.5vw,42px);margin:2px 0 6px}
+.info .summary{font-size:14px;line-height:1.78}
+.arrows{display:flex;gap:6px}
+.arrows button{width:34px;height:34px;display:grid;place-items:center;border:1px solid #3f5667}
+.arrows svg{width:16px;height:16px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 12px}
+dt{color:var(--mist);font-size:13px;margin-bottom:3px}
+dd{font:500 clamp(17px,1.5vw,24px)/1.3 var(--mono)}
+small{color:#91a7b9;font-size:12px;letter-spacing:.02em}
+.actions{margin-top:auto;display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.actions a,.resolve a{padding:11px 8px;border:1px solid #375064;text-align:center;font-size:14px}
+.actions .wide,.resolve .strong{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#98eade;border-color:transparent;color:#06161c;font-weight:610;grid-column:1/-1}
+.actions .wide:hover,.resolve .strong:hover{background:#c2fff7}
+.wide span,.strong span{font-size:21px;line-height:18px}
+#models,.details{display:grid;gap:10px}
+#models{grid-template-columns:repeat(6,minmax(0,1fr));margin:14px 0 0}
+#models button,.details button{display:flex;flex-direction:column;border:1px solid var(--edge);align-items:stretch;background:#0b151f;min-width:0;position:relative;overflow:hidden}
+#models button:hover,.details button:hover{border-color:#8295a8}
+#models button[aria-pressed=true],.details button[aria-pressed=true]{border-color:var(--char);background:#152331}
+#models button[aria-pressed=true]::after,.details button[aria-pressed=true]::after{content:'';position:absolute;left:0;top:0;width:14px;height:14px;background:linear-gradient(135deg,var(--char) 50%,transparent 52%)}
+#models img,.details img{display:block;aspect-ratio:16/9;width:100%;object-fit:cover;background:#05080c}
+#models span,.details span{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;padding:10px 14px}
+#models button[aria-pressed=true] small,.details button[aria-pressed=true] small{color:var(--char)}
+.sub{padding-top:44px}
+.heading{margin-bottom:16px;align-items:baseline}
+.heading h2{font-size:clamp(19px,1.7vw,26px)}
+.heading h2 b{font:400 13px var(--mono);color:var(--ice);letter-spacing:.06em;padding-right:13px;vertical-align:middle}
+.heading a,.heading span{color:var(--mist);font-size:14px}
+.heading a:hover{color:var(--ice);background:none}
+.details{grid-template-columns:repeat(5,minmax(0,1fr))}
+.chapter{margin-top:64px;padding:30px 0 22px;border-top:1px solid var(--edge);align-items:flex-end}
+.chapter h2{font-size:clamp(26px,2.2vw,36px);margin-top:6px}
+.chapter p{font-size:14px}
+#steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px}
+#steps button{display:flex;gap:12px;align-items:center;padding:16px 18px;background:#0d1c29;border-bottom:2px solid #334755;color:#c0d2df}
+#steps button:hover{background:#182b3b}
+#steps button[aria-pressed=true]{border-color:var(--ice);background:#15323e;color:#edfffc}
+#steps small{color:var(--ice)}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,27vw,390px);align-items:stretch;border:1px solid var(--edge);margin-top:12px;background:#07111a}
+.guide{padding:clamp(18px,2vw,32px);display:flex;flex-direction:column;justify-content:center;gap:16px}
+h3{font-size:clamp(21px,1.8vw,30px)}
+.guide p{font-size:15px;line-height:1.88}
+#zoom{align-self:center;cursor:zoom-in;position:relative;line-height:0}
+#zoom img{width:100%}
+#zoom b{position:absolute;right:12px;bottom:12px;padding:10px 14px;line-height:1.3;background:#081525e8;border:1px solid #64849891;font-size:13px;font-weight:500}
+.media-buttons{gap:12px;border-top:1px solid #2d4353;padding-top:16px}
+.media-buttons button{background:#122534;border:1px solid #405666;padding:9px 14px;font-size:14px}
+.media-buttons button:hover{background:#214254}
+#tip{color:var(--sun);font-size:14px}
+.bind{margin:26px 0 0;padding:18px 0;border-bottom:1px solid var(--edge);border-top:1px solid var(--edge);display:grid;gap:16px;grid-template-columns:repeat(4,1fr)}
+.bind div{display:flex;align-items:center;gap:12px;color:#c1d0dc;font-size:14px}
+kbd{color:#dcefff;font:13px var(--mono);padding:5px 10px;border-radius:4px;background:#122432;border:1px solid #3e5263;border-bottom-width:2px;white-space:nowrap}
+.resolve{gap:14px;justify-content:space-between;padding:48px 0;flex-wrap:wrap}
+.resolve h2{font-size:22px;margin-bottom:5px}
+.resolve p{font-size:14px}
+.resolve .strong{width:min(274px,100%)}
+footer{border-top:1px solid var(--edge);padding:24px 0 32px}
+dialog{width:min(98vw,2400px);max-width:98vw;max-height:98dvh;background:#071019;border:1px solid #506675;color:var(--bright);padding:8px}
+dialog::backdrop{background:#02060be8}
+dialog img{display:block;width:100%;max-height:calc(96dvh - 62px);object-fit:contain;cursor:zoom-out}
+.read{padding:0 10px 10px;font-size:14px}
+#close{padding:7px 13px;background:#213749;border:1px solid #485f71}
+@media(max-width:1200px){.info{gap:14px}.vital{display:none}#models span,.details span{padding:8px 10px}.controls{gap:12px}.lesson{grid-template-columns:minmax(0,1fr) 317px}.bind{grid-template-columns:1fr 1fr}}
+@media(max-width:960px){.wrap{width:94%}.intro{align-items:flex-start;flex-direction:column;gap:10px}.intro p{max-width:none;font-size:14px}.viewer,.lesson{display:block}.info{display:grid;grid-template-columns:1fr 1fr;gap:20px 30px;border-left:0;border-top:1px solid var(--edge)}.actions{grid-column:1/-1;grid-template-columns:1.4fr 1fr 1fr}.actions .wide{grid-column:auto}dl{align-content:center;gap:13px}.controls{min-height:52px}#models small,.details small{font-size:11px}.details{gap:6px}.details span,#models span{font-size:14px}#steps button{font-size:14px;padding:13px;gap:8px}#zoom{display:block}.brand b{display:none}.bottom{flex-wrap:wrap}.guide{gap:10px}.chapter{margin-top:44px}.guide p{max-width:65em}}
+@media(max-width:690px){.top{min-height:61px}.brand{font-size:13px;gap:8px}.brand svg{width:27px}nav{gap:14px;font-size:13px}nav a:first-child{display:none}.intro{padding:23px 0 16px}.info{display:flex;padding:15px;gap:16px}.actions{grid-template-columns:1fr 1fr}.actions .wide{grid-column:1/-1}.actions a{padding:10px}dl{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}dt{font-size:12px}dd{font-size:16px}.info h2{margin-top:0}.id{font-size:13px}.controls{gap:10px;min-height:48px}.controls button{font-size:13px}.controls #shut,.controls #open{font-size:12px}#play{width:auto;gap:5px}.details{grid-template-columns:repeat(3,1fr)}#models{grid-template-columns:repeat(3,1fr);gap:6px}.sub{padding-top:28px}.heading,.chapter{flex-wrap:wrap;gap:8px}.chapter{padding-top:23px}.heading span{display:none}#steps{grid-template-columns:1fr 1fr}.resolve{padding:26px 0}.resolve h2{font-size:20px}.media-buttons{flex-wrap:wrap}.pin{font-size:11px}.bind div{font-size:13px;gap:7px}.bind{gap:10px}.bottom{font-size:13px}}
+@media(max-width:490px){.wrap{width:calc(100% - 24px)}.brand{letter-spacing:.13em}.brand svg{width:24px}nav{gap:10px}nav a:nth-child(2){display:none}.mark{font-size:11px}.vital{display:none}.heading{margin-bottom:11px}.intro p{font-size:13px}.controls{padding:0 9px;gap:9px}.controls svg{width:14px}.controls button{font-size:12px}#open{display:none}output{font-size:12px;min-width:5ch}dl{grid-template-columns:1fr 1fr;gap:9px 20px}.info{gap:12px}.actions{gap:8px}.actions a{font-size:13px}.details span,#models span{padding:8px;font-size:13px}.details small,#models small{width:100%;font-size:10px}.guide{padding:15px}.guide p{font-size:14px}.heading a{font-size:13px}.chapter h2{font-size:24px}#steps button{font-size:13px;padding:12px;gap:8px}.media-buttons button{font-size:13px}.bind{grid-template-columns:1fr 1fr}kbd{font-size:11px;padding:4px 6px}.bind div{flex-wrap:wrap}.resolve .strong{width:100%}.corner{width:12px;height:12px}.read{padding-left:3px;font-size:12px}}
+@media(prefers-reduced-motion:no-preference){a,button{transition:color .16s,border-color .16s,background-color .16s}}
+
+.lab{display:grid;grid-template-columns:minmax(320px,40%) 1fr;border:1px solid var(--edge);overflow:hidden;background:#0d1924;border-radius:2px}
+.sliders,.bay{padding:clamp(20px,2.2vw,36px);display:flex;flex-direction:column;justify-content:center;gap:17px;min-width:0}
+.sliders{border-right:1px solid var(--edge);background:linear-gradient(110deg,#14212c,#111e28);font-size:14px;color:#b5c9d7}
+.sliders select,.sliders input[type=number],.caps button{font:inherit;color:var(--bright);border:1px solid #527187;background:#091521;min-height:37px;width:100%;padding:6px 10px;border-radius:0;display:block;margin-top:7px}
+.sliders select{cursor:pointer;text-overflow:ellipsis}
+.sliders label{min-width:0;display:block}
+.sliders .picklevel{display:grid;grid-template-columns:1fr minmax(83px,24%);align-items:center;gap:8px}
+.sliders .picklevel select{margin:0}
+.duet{display:grid;grid-template-columns:1.7fr 1fr;gap:12px}
+.distance strong{float:right;color:var(--bright);font:15px var(--mono)}
+#apart{display:block;cursor:ew-resize;width:100%;height:22px;margin:10px 0 0;accent-color:var(--ice)}
+.caps{display:flex;gap:8px;flex-wrap:wrap}
+.caps button{margin:0;width:auto;cursor:pointer;text-align:center}
+.caps button:hover{border-color:var(--ice)}
+.caps button:disabled{opacity:.45;cursor:default}
+.bay{color:#c1d7e4;font-size:14px;background:linear-gradient(132deg,#36271750,#061625cc);--state:#a2ead9;--limit:1%;--d:0%;--after:1%}
+.bay[data-allowed=no]{--state:#ffbb8b}
+.rig,.arrival,#coverage,#return{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 14px}
+#capsule{font-size:13px;color:#99b7cb}
+#equipment{font-weight:500;color:var(--bright);font-size:16px}
+.span-beam,.tank{height:6px;background:#38536a59;position:relative}
+.span-beam>div,.tank>div{width:var(--limit);height:100%;background:linear-gradient(90deg,#d68340b3,#ffe0b3)}
+.span-beam b,.span-beam i{position:absolute;top:50%;transform:translate(-50%,-50%) rotate(45deg);background:#ffd695;box-shadow:0 0 11px #301e12;width:12px;height:12px;border:2px solid #121e2d}
+.span-beam i{background:var(--state);left:var(--d);border:1px solid #101e27;box-shadow:0 0 12px var(--state)}
+.span-beam b{left:0}
+#signal{color:var(--state);font-weight:500}
+#coverage{border-bottom:1px solid var(--edge);padding-bottom:14px}
+.arrival strong,.bay #return b{font-weight:500;color:#a1eadb}
+.tank{height:10px;background:repeating-linear-gradient(115deg,#627e9445 0 3px,#00688829 3px 5px)}
+.tank>div{width:var(--after);background:#a1eadb}
+#result{font-size:13px;line-height:1.72;color:#a7bfcd}
+@media(max-width:840px){.lab{grid-template-columns:100%}.sliders{border-right:0;border-bottom:1px solid var(--edge)}}
+@media(max-width:530px){.sliders,.bay{padding:16px 13px;gap:13px}.sliders,.bay,#equipment{font-size:13px}.duet{grid-template-columns:1.3fr 1fr}.caps{gap:6px}.caps button{padding:5px 9px}.sliders .picklevel{grid-template-columns:1fr 92px}.sliders input[type=number]{padding-right:3px}}
+
+
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48" fill="none">
+<path d="M28 1 54 45 32 36 29 30 42 35 28 11 14 35 27 30 24 36 2 45Z" fill="#edf8ff"/>
+<path d="M28 16 35 29 28 26 21 29Z" fill="#68efff"/>
+<path d="M28 32 30 36 28 47 26 36Z" fill="#68efff"/>
+</svg>STARWAKE <b>星潮舰册</b></div>
+<nav aria-label="章节"><a href="#hangar">舰体巡览</a><a href="#school">作业训练</a><a href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 ↗</a></nav>
+</div></header>
+<main class="wrap">
+<section aria-labelledby="subject" id="hangar">
+<div class="intro">
+<div><div class="mark">飞行学院　/　工业舰</div><h1 id="subject">熔潮工场</h1></div>
+<p>白鹿径的三艘船正在矿带外集结。选择一艘工业舰，打开核心，为队友压缩货物。也可以驾驶驳船，借用平台的设备。</p>
+<div class="vital"><i class="dot"></i><div class="micro">舰体档案　06 艘</div></div>
+</div>
+<div class="viewer">
+<div class="frame">
+<div class="screen" id="screen">
+<video id="film" muted playsinline preload="metadata" hidden aria-label="集能翼和转子运行过程"></video>
+<img id="still" alt="">
+<div class="overlay"><div class="pin" id="pin"></div><div class="corner"></div></div>
+</div>
+<div class="controls">
+<button id="play" title="播放或暂停集能翼和转子运行过程"><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path id="symbol" d="M4 2L16 9L4 16Z"/></svg><span>回放</span></button>
+<button id="shut">收拢</button>
+<input type="range" id="bar" min="0" max="624" step="1" value="144" aria-label="逐帧查看机械行程">
+<button id="open">展开</button>
+<output for="bar">100%</output>
+</div>
+</div>
+<div class="info">
+<div>
+<div class="read"><b class="id" id="number"></b>
+<div class="arrows">
+<button id="prev" aria-label="上一艘" title="上一艘 [←]"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M10 2 4 8l6 6"/></svg></button>
+<button id="next" aria-label="下一艘" title="下一艘 [→]"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="m6 2 6 6-6 6"/></svg></button>
+</div></div>
+<h2 id="name" aria-live="polite"></h2>
+<p id="remarks" class="summary"></p>
+</div>
+<dl>
+<div><dt>全长</dt><dd><span id="length"></span> <small>m</small></dd></div>
+<div><dt>集能翼</dt><dd><span id="arms"></span> <small>支</small></dd></div>
+<div><dt>服务半径 · V</dt><dd><span id="range"></span> <small>km</small></dd></div>
+<div><dt>核心周期</dt><dd><span id="scan"></span> <small>s</small></dd></div>
+</dl>
+<div class="actions">
+<a class="wide" id="start">驾驶工业舰 <span>↗</span></a>
+<a id="timed">驾驶驳船 ↗</a>
+<a id="tour">3D 巡览 ↗</a>
+</div>
+</div>
+</div>
+<div id="models" role="group" aria-label="选择工业舰"></div>
+<div class="sub">
+<div class="heading">
+<h2><b>01</b>近看舰体</h2><span>点击切换镜头，拖动进度条观察集能翼与双轴转子</span>
+<a id="source" download>Blender 工程 ↓</a>
+</div>
+<div id="points" class="details" role="group" aria-label="选择镜头"></div>
+</div>
+</section>
+<section aria-labelledby="planning" class="sub" id="work">
+ <div class="heading"><h2 id="planning"><b>02</b>配载计算</h2><span>按上方所选舰型预估，使用演练配置的 I 型工业核心</span></div>
+ <div class="lab">
+  <div class="sliders">
+   <div class="duet"><label>装载原料<select id="feed"></select></label><label>数量 · 份<input id="qty" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="100"></label></div>
+   <label class="picklevel">平台驾驶员的「舰队压缩后勤」<select id="level" aria-label="技能等级"><option value="0">未学习</option><option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option><option value="5" selected>V</option></select></label>
+   <label class="distance">两舰表面间距 <strong id="distance"></strong>
+    <input type="range" id="apart" min="0" max="225000" step="1" value="50000">
+   </label>
+   <div class="caps"><button id="edge">移至服务边界</button><button id="outside">再远 1 m</button></div>
+  </div>
+  <section class="bay" aria-labelledby="equipment">
+   <div class="rig"><span id="equipment"></span><span id="capsule"></span></div>
+   <div class="span-beam" aria-hidden="true"><div></div><b></b><i></i></div>
+   <div class="duet" id="coverage"><span id="zone"></span><span id="signal"></span></div>
+   <div class="arrival"><span id="orig"></span><strong id="packed"></strong></div>
+   <div class="tank" aria-hidden="true"><div></div></div>
+   <div class="duet" id="return"><span id="release"></span><b id="rate"></b></div>
+   <p id="result" role="status"></p>
+  </section>
+ </div>
+</section>
+
+
+<section id="school" aria-labelledby="topic">
+<div class="chapter"><div><div class="mark">03　/　实飞图解</div><h2 id="topic">从启动到交单</h2></div>
+<p>前五步使用演练舰和练习货物。最后三步来自独立测试服中的舰队与设施交易。</p></div>
+<div id="steps" role="group" aria-label="图解步骤"></div>
+<div class="lesson">
+<button id="zoom" title="查看大图"><img id="training" alt=""><b>放大画面 ⤢</b></button>
+<div class="guide">
+<div class="mark" id="badge"></div><h3 id="cue" aria-live="polite"></h3>
+<p id="procedure"></p><p id="tip"></p>
+<div class="media-buttons"><button id="back">上一步</button><button id="ahead">下一步 →</button><small id="counter"></small></div>
+</div>
+</div>
+<div class="bind">
+<div><kbd>F</kbd>打开舰队</div><div><kbd>⇧ F</kbd>舰载系统</div><div><kbd>右键</kbd>矿物舱原料</div><div><kbd>G</kbd>展厅收放集能翼</div>
+</div>
+<div class="resolve">
+<div><h2>回到白鹿径</h2>
+<p>误关标签页时，先在原 Chrome 个人资料中按 ⌘ ⇧ T。若提示已在线，按 ⌘ ⇧ A 搜索 8791。</p></div>
+<a class="strong" href="http://127.0.0.1:8791/?pilots=1">选择驾驶员 <span>↗</span></a>
+</div>
+</section>
+</main>
+<footer><div class="wrap bottom"><div><a href="clinic-168.html">辅助旗舰舰册</a>　·　<a href="siege-167.html">无畏舰舰册</a></div><small>STARWAKE　0.169.0　/　离线舰册　·　飞行和展厅需启动本机试玩服</small></div></footer>
+<dialog id="viewer" aria-labelledby="caption"><div class="read"><span id="caption"></span><button id="close">关闭</button></div><img id="detail" alt=""></dialog>
+<script>
+const ships = [{"index": 150, "code": "IT-31", "name": "矿潮", "group": "工业", "family": "工业指挥舰", "length": 965, "panel": 4, "periods": [8, -8], "drives": 5, "model": 164, "steps": [["lookout", "引航台"], ["core", "双级分离鼓"], ["bays", "破碎钳"], ["engine", "尾喷护架"]], "grade": "常规", "color": "#ffbd79", "heads": {"pressRock": {"id": 7678, "name": "大型矿石压缩机 I", "reach": 83000}, "pressGas": {"id": 7681, "name": "大型气云压缩机 I", "reach": 83000}, "pressIce": {"id": 7683, "name": "大型冰体压缩机 I", "reach": 83000}, "pressLunar": {"id": 7685, "name": "大型月矿压缩机 I", "reach": 83000}, "pressRare": {"id": 7706, "name": "大型虹析岩压缩机 I", "reach": 83000}}, "cycle": 150, "core": "脉井 · 大型工业核心 I", "range": 83.0}, {"index": 151, "code": "IT-72", "name": "司衡", "group": "工业", "family": "工业指挥舰", "length": 589, "panel": 4, "periods": [-8, 8], "drives": 5, "model": 165, "steps": [["lookout", "双体瞭望廊"], ["core", "水平分选环"], ["bays", "磁导钩"], ["engine", "分舷主机"]], "grade": "常规", "color": "#86dce3", "heads": {"pressRock": {"id": 7677, "name": "中型矿石压缩机 I", "reach": 44000}, "pressGas": {"id": 7680, "name": "中型气云压缩机 I", "reach": 44000}}, "cycle": 75, "core": "潮床 · 中型工业核心 I", "range": 44.0}, {"index": 152, "code": "CI-11", "name": "太阳熔炉", "group": "旗舰", "family": "工业旗舰", "length": 2920, "panel": 6, "periods": [-8, 16], "drives": 8, "model": 166, "steps": [["lookout", "日冕舰桥"], ["core", "双轴磁环"], ["bays", "集能翼内侧"], ["engine", "八联推进器"]], "grade": "常规", "color": "#fdd395", "heads": {"pressRock": {"id": 7679, "name": "旗舰矿石压缩机 I", "reach": 144000}, "pressGas": {"id": 7682, "name": "旗舰气云压缩机 I", "reach": 144000}, "pressIce": {"id": 7684, "name": "旗舰冰体压缩机 I", "reach": 144000}, "pressLunar": {"id": 7686, "name": "旗舰月矿压缩机 I", "reach": 144000}, "pressRare": {"id": 7707, "name": "旗舰虹析岩压缩机 I", "reach": 144000}}, "cycle": 300, "core": "黑曜 · 旗舰工业核心 I", "range": 144.0}, {"index": 153, "code": "CI-32", "name": "千帆锚地", "group": "旗舰", "family": "工业旗舰", "length": 2576, "panel": 6, "periods": [-16, 8], "drives": 7, "model": 167, "steps": [["lookout", "风标台"], ["core", "竖井轴承"], ["bays", "主帆滚轮"], ["engine", "牵引主机"]], "grade": "常规", "color": "#ff907f", "heads": {"pressRock": {"id": 7679, "name": "旗舰矿石压缩机 I", "reach": 144000}, "pressGas": {"id": 7682, "name": "旗舰气云压缩机 I", "reach": 144000}, "pressIce": {"id": 7684, "name": "旗舰冰体压缩机 I", "reach": 144000}, "pressLunar": {"id": 7686, "name": "旗舰月矿压缩机 I", "reach": 144000}, "pressRare": {"id": 7707, "name": "旗舰虹析岩压缩机 I", "reach": 144000}}, "cycle": 300, "core": "黑曜 · 旗舰工业核心 I", "range": 144.0}, {"index": 154, "code": "CI-53", "name": "移动森林", "group": "旗舰", "family": "工业旗舰", "length": 3108, "panel": 6, "periods": [-8, 16], "drives": 7, "model": 168, "steps": [["lookout", "水庭观测厅"], ["core", "再生池"], ["bays", "叶脉采集器"], ["engine", "萼片引擎"]], "grade": "常规", "color": "#9fe3c4", "heads": {"pressRock": {"id": 7679, "name": "旗舰矿石压缩机 I", "reach": 144000}, "pressGas": {"id": 7682, "name": "旗舰气云压缩机 I", "reach": 144000}, "pressIce": {"id": 7684, "name": "旗舰冰体压缩机 I", "reach": 144000}, "pressLunar": {"id": 7686, "name": "旗舰月矿压缩机 I", "reach": 144000}, "pressRare": {"id": 7707, "name": "旗舰虹析岩压缩机 I", "reach": 144000}}, "cycle": 300, "core": "黑曜 · 旗舰工业核心 I", "range": 144.0}, {"index": 155, "code": "CI-74", "name": "远洋工场", "group": "旗舰", "family": "工业旗舰", "length": 2815, "panel": 4, "periods": [-8, 8], "drives": 9, "model": 169, "steps": [["lookout", "悬挑调度室"], ["core", "双列升降轨"], ["bays", "装卸工位"], ["engine", "深舱推力室"]], "grade": "常规", "color": "#afcafa", "heads": {"pressRock": {"id": 7679, "name": "旗舰矿石压缩机 I", "reach": 144000}, "pressGas": {"id": 7682, "name": "旗舰气云压缩机 I", "reach": 144000}, "pressIce": {"id": 7684, "name": "旗舰冰体压缩机 I", "reach": 144000}, "pressLunar": {"id": 7686, "name": "旗舰月矿压缩机 I", "reach": 144000}, "pressRare": {"id": 7707, "name": "旗舰虹析岩压缩机 I", "reach": 144000}}, "cycle": 300, "core": "黑曜 · 旗舰工业核心 I", "range": 144.0}]
+const lessons=[["准备", "board", "先确认核心的运行时间", "在演练机库选择「工业舰」，进入后点左上角的作业台。找到工业核心，选「启动一轮」。先核对重水消耗，再确认。", "实战中，工业核心会限制推进和跃迁。离开站壁和交通线，确认剩余滑行距离，再启动设备。"], ["展开", "refinery", "让两种服务都上线", "先启动矿石压缩机，再启动任务指定的第二台压缩机。合上面板，观察反向旋转的转子和集能翼。", "集能翼的机械行程为 4.8 秒。实际可用时间以服务端的设备读数为准。"], ["备货", "batch", "一次选择三种原料", "按 Shift + F 回到「采矿与压缩」。选择「批量压缩」和「矿物舱」，点「选择可用原料」。核对货物数量、预计体积和服务舰。", "原料和成品留在同一舱位。压缩机可以来自多艘队友的船，矿物无需交给操作员。"], ["复核", "review", "签发整批货单", "点「批量压缩」。确认窗口列出本次原料、成品和服务来源。试着取消一次，回到货单核对数量，再提交。", "只要一项超出服务范围、设备停机或原料不足，整批都不会扣料。刷新作业台后可以重新选择。"], ["结算", "success", "核对三艘船的合计", "队友会自己交单。最后一项完成后，检查本舰和全队节省的舱容。选择「驾驶驳船」可从另一端再试一次。", "演练结束或退出时释放练习舱位。演练货物和重水不会带回正式角色。"], ["借用", "menu", "从矿物舱直接办理", "实飞时按 F 加入同一舰队。在货舱打开「专用舱」，右键矿物舱里的原料，选择压缩。若有多艘平台可用，可在订单中切换。", "只有提供服务的驾驶员需要运行核心和相应压缩机。服务范围取决于对方的技能。"], ["监看", "meter", "查看平台本轮产量", "在平台打开「采矿与压缩」，查看设备本轮已处理的批次和份数。队友进入服务范围后可以自己选择是否使用。", "切换到下一轮时计数会重置。发现没有可用设备时，先检查原料类别、舰队和实际间距。"], ["返港", "yield", "解压气云前先看收率", "停靠具备相应服务的设施，选择压缩气云，在确认前核对取回数量和剩余舱容。图中这次作业的收率为 89%。", "压缩可把气云体积降到原来的十分之一。解压可能损耗原料，设施类型和解压技能都会影响结果。"]]
+const note=["环绕中段的双级分离鼓持续反转。沿赤铜色外壳向前，可以找到四支带有破碎钳的采集臂。", "双侧船体夹着悬挂式加工舱。司衡可以同时提供矿石与气云服务，适合在小型编队中机动作业。", "从日冕舰桥下方向内看，双轴磁环围绕熔炉反转。六片集能翼收拢时，炉心仍然可见。", "两条承力弧梁围成深井。分层卷筒向相反方向牵引，主帆滚轮位于外侧的六条支臂末端。", "叶脉状的采集器向外展开，在再生池上方形成六道弧线。舰艉推进器藏在成对的萼片下。", "由悬挑调度室俯视两列升降轨。四个装卸工位避开下沉式主机，轮轴之间留有货运通道。"]
+const materials=[{"name": "星砂矿", "id": 0, "result": "压缩星砂矿", "role": "pressRock", "raw": 1000, "packed": 10}, {"name": "钛辉石", "id": 1, "result": "压缩钛辉石", "role": "pressRock", "raw": 1000, "packed": 10}, {"name": "夜铱", "id": 3, "result": "压缩夜铱", "role": "pressRock", "raw": 1000, "packed": 10}, {"name": "天穹气团", "id": 7137, "result": "压缩天穹气团", "role": "pressGas", "raw": 50, "packed": 5}, {"name": "蓝冰", "id": 2, "result": "压缩蓝冰", "role": "pressIce", "raw": 1000, "packed": 100}, {"name": "虹析岩", "id": 7135, "result": "压缩虹析岩", "role": "pressRare", "raw": 40000, "packed": 400}, {"name": "水湾岩", "id": 7195, "result": "压缩 · 水湾岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集水湾岩", "id": 7196, "result": "压缩 · 富集水湾岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀水湾岩", "id": 7197, "result": "压缩 · 辉耀水湾岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "白蒿岩", "id": 7198, "result": "压缩 · 白蒿岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集白蒿岩", "id": 7199, "result": "压缩 · 富集白蒿岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀白蒿岩", "id": 7200, "result": "压缩 · 辉耀白蒿岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "风蚀页岩", "id": 7201, "result": "压缩 · 风蚀页岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集风蚀页岩", "id": 7202, "result": "压缩 · 富集风蚀页岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀风蚀页岩", "id": 7203, "result": "压缩 · 辉耀风蚀页岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "琴礁石", "id": 7204, "result": "压缩 · 琴礁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集琴礁石", "id": 7205, "result": "压缩 · 富集琴礁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀琴礁石", "id": 7206, "result": "压缩 · 辉耀琴礁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "琥珀砂岩", "id": 7207, "result": "压缩 · 琥珀砂岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集琥珀砂岩", "id": 7208, "result": "压缩 · 富集琥珀砂岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀琥珀砂岩", "id": 7209, "result": "压缩 · 辉耀琥珀砂岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "岛弧岩", "id": 7210, "result": "压缩 · 岛弧岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集岛弧岩", "id": 7211, "result": "压缩 · 富集岛弧岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀岛弧岩", "id": 7212, "result": "压缩 · 辉耀岛弧岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "锈纹岩", "id": 7213, "result": "压缩 · 锈纹岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集锈纹岩", "id": 7214, "result": "压缩 · 富集锈纹岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀锈纹岩", "id": 7215, "result": "压缩 · 辉耀锈纹岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "镜磁石", "id": 7216, "result": "压缩 · 镜磁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集镜磁石", "id": 7217, "result": "压缩 · 富集镜磁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀镜磁石", "id": 7218, "result": "压缩 · 辉耀镜磁石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "裂霜石", "id": 7219, "result": "压缩 · 裂霜石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集裂霜石", "id": 7220, "result": "压缩 · 富集裂霜石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀裂霜石", "id": 7221, "result": "压缩 · 辉耀裂霜石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "闪脉岩", "id": 7222, "result": "压缩 · 闪脉岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集闪脉岩", "id": 7223, "result": "压缩 · 富集闪脉岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀闪脉岩", "id": 7224, "result": "压缩 · 辉耀闪脉岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "极夜岩", "id": 7225, "result": "压缩 · 极夜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集极夜岩", "id": 7226, "result": "压缩 · 富集极夜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀极夜岩", "id": 7227, "result": "压缩 · 辉耀极夜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "海芒榴石", "id": 7228, "result": "压缩 · 海芒榴石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集海芒榴石", "id": 7229, "result": "压缩 · 富集海芒榴石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀海芒榴石", "id": 7230, "result": "压缩 · 辉耀海芒榴石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "灯心石", "id": 7231, "result": "压缩 · 灯心石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集灯心石", "id": 7232, "result": "压缩 · 富集灯心石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀灯心石", "id": 7233, "result": "压缩 · 辉耀灯心石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "飞焰石", "id": 7234, "result": "压缩 · 飞焰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集飞焰石", "id": 7235, "result": "压缩 · 富集飞焰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀飞焰石", "id": 7236, "result": "压缩 · 辉耀飞焰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "羽铜岩", "id": 7237, "result": "压缩 · 羽铜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集羽铜岩", "id": 7238, "result": "压缩 · 富集羽铜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀羽铜岩", "id": 7239, "result": "压缩 · 辉耀羽铜岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "乌霰石", "id": 7240, "result": "压缩 · 乌霰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集乌霰石", "id": 7241, "result": "压缩 · 富集乌霰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀乌霰石", "id": 7242, "result": "压缩 · 辉耀乌霰石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "虹梭矿", "id": 7243, "result": "压缩 · 虹梭矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集虹梭矿", "id": 7244, "result": "压缩 · 富集虹梭矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀虹梭矿", "id": 7245, "result": "压缩 · 辉耀虹梭矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "金雾石", "id": 7246, "result": "压缩 · 金雾石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集金雾石", "id": 7247, "result": "压缩 · 富集金雾石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀金雾石", "id": 7248, "result": "压缩 · 辉耀金雾石", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "墨日矿", "id": 7249, "result": "压缩 · 墨日矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集墨日矿", "id": 7250, "result": "压缩 · 富集墨日矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀墨日矿", "id": 7251, "result": "压缩 · 辉耀墨日矿", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "帘星岩", "id": 7252, "result": "压缩 · 帘星岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "富集帘星岩", "id": 7253, "result": "压缩 · 富集帘星岩", "role": "pressLunar", "raw": 10000, "packed": 100}, {"name": "辉耀帘星岩", "id": 7254, "result": "压缩 · 辉耀帘星岩", "role": "pressLunar", "raw": 10000, "packed": 100}]
+const rangeBonus=10
+const el=id=>document.getElementById(id)
+const origin='http://127.0.0.1:8791/'
+const root='foundry-169/'
+const rel=(s,k)=>root+s.code+'-'+k+'.webp'
+const still=el('still'),film=el('film'),bar=el('bar'),play=el('play')
+const pad=n=>String(n).padStart(2,'0')
+let current=-1, lens='open', step=-1, ticket=0, raf=0, resume=false
+const initial=()=>{const n=ships.findIndex(s=>s.code===location.hash.slice(1));return n<0?2:n}
+function image(src,alt){
+ const img=new Image()
+ img.src=src
+ img.alt=alt
+ return img
+}
+function btn(label,fn){
+ const item=document.createElement('button')
+ item.type='button'
+ item.setAttribute('aria-label',label)
+ item.onclick=fn
+ return item
+}
+function cell(parent,src,name,label,fn) {
+ const b=btn(name,fn)
+ const line=document.createElement('span')
+ const small=document.createElement('small')
+ small.textContent=label
+ line.append(name,small)
+ b.append(image(src,''),line)
+ parent.append(b)
+}
+const press=(p,i)=>Array.from(el(p).children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ships.forEach((s,i)=>cell(el('models'),rel(s,'open'),s.name,s.code,()=>select(i)))
+function meter(n) {
+ n=Math.round(Math.min(624,Math.max(n,0)))
+ bar.value=String(n)
+ const val=(n/30).toFixed(1)+' s'
+ if(lens==='stroke')el('pin').textContent=ships[current].code+'　/　'+(n===0||n===624?'收拢':n<144?'展开中':n<=480?'双轴运行':'收拢中')
+ bar.style.setProperty('--f',n/624*100+'%')
+ document.querySelector('output').textContent=val
+ bar.setAttribute('aria-valuetext',val+' · 第 '+(n+1)+' 帧')
+}
+function pause(){
+ cancelAnimationFrame(raf)
+ film.pause()
+ resume=false
+ el('symbol').setAttribute('d','M4 2L16 9L4 16Z')
+ play.querySelector('span').textContent=+bar.value===624?'回放':'播放'
+}
+function point(i) {
+ if(!el('points').children[i])return
+ const s=ships[current]
+ ticket++
+ pause()
+ lens=i===0?'open':s.steps[i-1][0]
+ still.src=rel(s,lens)
+ still.alt=s.name+' · '+(i===0?'集能翼展开':s.steps[i-1][1])
+ el('pin').textContent=s.code+'　/　'+(i===0?'双轴运行':s.steps[i-1][1])
+ still.hidden=false
+ film.hidden=true
+ press('points',i)
+ meter(144)
+ play.querySelector('span').textContent='回放'
+}
+function seek(n) {
+ ticket++
+ pause()
+ press('points',0)
+ const s=ships[current]
+ const end=n===144||n===0||n===624
+ lens='stroke'
+ meter(n)
+ if(end){
+   still.src=rel(s,n===144?'open':'closed')
+   still.alt=s.name+(n===144?' · 集能翼展开':' · 集能翼收拢')
+   still.hidden=false
+   film.hidden=true
+ }else{
+   film.hidden=false
+   still.hidden=true
+ }
+ if(film.readyState>=1) film.currentTime=(n+.15)/30
+ play.querySelector('span').textContent=n===624?'回放':'播放'
+}
+async function run() {
+ if(resume||!film.paused){pause();return}
+ const n=lens==='stroke'&&+bar.value<624?+bar.value:0
+ seek(n)
+ const order=ticket
+ resume=true
+ if(!film.readyState)film.load()
+ film.hidden=false
+ still.hidden=true
+ meter(n)
+ el('symbol').setAttribute('d','M3 2H7V16H3Z M11 2H15V16H11Z')
+ play.querySelector('span').textContent='暂停'
+ try{
+   await film.play()
+   if(order!==ticket||!resume)return
+   const tick=()=>{
+     if(order!==ticket||!resume||film.ended)return
+     meter(Math.floor(film.currentTime*30))
+     raf=requestAnimationFrame(tick)
+   }
+   tick()
+ }catch(e){
+   if(order===ticket&&resume){point(0);el('pin').textContent='请在 Chrome 中打开舰册播放'}
+ }
+}
+film.onloadedmetadata=()=>{if(lens==='stroke'&&!film.ended)film.currentTime=(+bar.value+.15)/30}
+film.onended=()=>{if(film.ended&&resume)seek(624)}
+play.onclick=run
+bar.oninput=()=>seek(+bar.value)
+el('shut').onclick=()=>seek(0)
+el('open').onclick=()=>point(0)
+
+const km=m=>(m/1000).toLocaleString('zh-CN',{maximumFractionDigits:3})+' km'
+const bay=document.querySelector('.bay')
+const feed=el('feed'),quantity=el('qty'),apart=el('apart'),level=el('level')
+const unit=l=>(l/1000).toLocaleString('zh-CN',{maximumFractionDigits:3})+' m³'
+for(const row of materials)feed.add(new Option(row.name,String(row.id)))
+function recalc(){
+ const s=ships[current]
+ const raw=materials[feed.selectedIndex]
+ const u=s.heads[raw.role]
+ const valid=quantity.validity.valid&&quantity.value!==''&&Number.isSafeInteger(quantity.valueAsNumber)
+ const n=valid?quantity.valueAsNumber:0
+ const distance=+apart.value
+ const limit=u?u.reach*(100+rangeBonus*(+level.value))/100:0
+ const inside=!!u&&distance<=limit
+ el('edge').disabled=!u
+ el('outside').disabled=!u
+ el('edge').onclick=()=>{apart.value=limit;recalc()}
+ el('outside').onclick=()=>{apart.value=limit+1;recalc()}
+ bay.dataset.allowed=inside?'yes':'no'
+ bay.style.setProperty('--limit',(limit/apart.max*100)+'%')
+ bay.style.setProperty('--d',(distance/apart.max*100)+'%')
+ bay.style.setProperty('--after',valid?(100*raw.packed/raw.raw)+'%':'0%')
+ el('distance').textContent=km(distance)
+ apart.setAttribute('aria-valuetext',km(distance))
+ el('equipment').textContent=s.name+'　/　'+(u?u.name:'无匹配设备')
+ el('capsule').textContent=s.core
+ el('zone').textContent=u?'可用半径 '+km(limit):'本舰无法处理这种原料'
+ el('signal').textContent=!u?'更换舰型':inside?(distance===limit?'边界内 · 可用':'可用 · 余 '+km(limit-distance)):'超出 '+km(distance-limit)
+ el('orig').textContent=raw.name+'　'+(valid?unit(n*raw.raw):'—')
+ el('packed').textContent=raw.result+'　'+(valid?unit(n*raw.packed):'—')
+ el('release').textContent=valid?'节省 '+unit(n*(raw.raw-raw.packed)):'请输入 1 到 1,000,000 的整数'
+ el('rate').textContent=valid?'减少 '+Math.round(100-raw.packed*100/raw.raw)+'%':'—'
+ el('result').textContent=(!u?'这里只显示理论体积。试试更大型的平台。':raw.role==='pressGas'?'气云解压有损耗。此处只计算压缩后的体积。':'实际作业还要满足同舰队、同一处空间、核心和压缩机运行等条件。')
+}
+for(const input of [feed,quantity,apart,level])input.addEventListener('input',recalc)
+
+
+function select(i,save=true){
+ current=(i+ships.length)%ships.length
+ const s=ships[current]
+ pause()
+ press('models',current)
+ document.title=s.name+' · 熔潮工场 · 星潮舰册'
+ document.documentElement.style.setProperty('--char',s.color)
+ el('number').textContent=s.code+'　/　'+s.grade
+ el('name').textContent=s.name
+ el('remarks').textContent=note[current]
+ el('length').textContent=s.length.toLocaleString('en-US')
+ el('arms').textContent=s.panel
+ el('range').textContent=s.range*(1+rangeBonus*5/100)
+ recalc()
+ el('scan').textContent=s.cycle
+ el('start').href=origin+'foundry.html#'+s.code+'/host/gas'
+ el('timed').href=origin+'foundry.html#'+s.code+'/miner/gas'
+ el('tour').href=origin+'showroom.html#'+s.code+'/5334/ship/0/0/tour'
+ el('source').href='../tools/ship/hangar/'+s.code+'.blend'
+ el('points').replaceChildren()
+ ;[['open','全舰'],...s.steps].forEach(([k,name],j)=>cell(el('points'),rel(s,k),name,pad(j+1),()=>{
+  point(j)
+  if(el('screen').getBoundingClientRect().top<0)el('screen').scrollIntoView({block:'center'})
+ }))
+ point(0)
+ film.poster=still.src
+ film.src=root+s.code+'-stroke.mp4'
+ film.load()
+ if(save)history.replaceState(null,'','#'+s.code)
+}
+function guide(n){
+ step=(n+lessons.length)%lessons.length
+ const [tag,img,cue,action,tip]=lessons[step]
+ const number=pad(step+1)+' / '+pad(lessons.length)
+ el('badge').textContent=(step<5?'演练':step<7?'编队实飞':'设施服务')+'　·　'+tag
+ el('cue').textContent=cue
+ el('procedure').textContent=action
+ el('tip').textContent=tip
+ el('training').src=root+img+'.jpg'
+ el('training').alt='实飞截图 · '+cue
+ el('caption').textContent=number+'　'+cue
+ el('counter').textContent=number
+ press('steps',step)
+ if(el('viewer').open)large()
+}
+function large(){
+ el('detail').src=el('training').src
+ el('detail').alt=el('training').alt
+ if(!el('viewer').open)el('viewer').showModal()
+}
+lessons.forEach(([tag],i)=>{
+ const b=btn('第 '+(i+1)+' 步 · '+tag,()=>guide(i))
+ const a=document.createElement('small')
+ a.textContent=pad(i+1)
+ b.append(a,tag)
+ el('steps').append(b)
+})
+el('zoom').onclick=large
+el('close').onclick=el('detail').onclick=()=>el('viewer').close()
+el('ahead').onclick=()=>guide(step+1)
+el('back').onclick=()=>guide(step-1)
+el('prev').onclick=()=>select(current-1)
+el('next').onclick=()=>select(current+1)
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('select,input')||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('select,input')||e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
+ e.preventDefault()
+ const n=e.key==='ArrowRight'?1:-1
+ if(el('viewer').open||el('school').getBoundingClientRect().top<innerHeight*.5)guide(step+n)
+ else select(current+n)
+})
+addEventListener('hashchange',()=>{if(ships.some(s=>'#'+s.code===location.hash))select(initial(),false)})
+addEventListener('pagehide',pause)
+select(initial(),false)
+guide(0)
+</script>
+</body></html>

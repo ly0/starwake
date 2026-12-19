@@ -1,0 +1,455 @@
+.ship-filters {
+  padding: 8px 10px 10px;
+  display: grid;
+  gap: 7px;
+  border-bottom: 1px solid var(--wire);
+  background: #0a1625b3;
+}
+.ship-filters label,
+.ship-filters > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.ship-filters label {
+  background: #040e19;
+  border: 1px solid #779db239;
+  padding-inline: 8px;
+  color: #84abbe;
+}
+.ship-filters label:focus-within {
+  border-color: #8fecffb3;
+}
+#content .ship-filters input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  outline: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: 12px;
+  color: #ceebf7;
+  height: 29px;
+}
+.ship-filters input::placeholder {
+  color: #8da4b4;
+}
+.ship-filters label span {
+  font: 11px var(--digits);
+  color: #85d5e8;
+}
+#content .ship-filters select {
+  min-width: 0;
+  flex: 1.26;
+  height: 28px;
+  font-size: 12px;
+  color: #bbdce9;
+  padding: 2px 4px;
+  background: #0e1d2c;
+  border: 1px solid var(--wire);
+  border-radius: 0;
+}
+#content .ship-filters select + select {
+  flex: 1;
+}
+#content .fleet-yard {
+  --shelf: 263px;
+}
+#content .berth-track {
+  position: relative;
+  overscroll-behavior: contain;
+}
+#content .berth-track .shelf-item {
+  padding: 6px 11px 6px 6px;
+  display: block;
+}
+#content .berth-track .lineitem {
+  gap: 8px;
+}
+#content .berth-track .shelf-item .vessel {
+  height: 48px;
+  width: 73px;
+  object-fit: contain;
+}
+.berth-track .shelf-item .identity {
+  min-width: 0;
+  display: grid;
+  text-align: left;
+}
+.berth-track .shelf-item .identity > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.berth-track .shelf-item em {
+  flex-shrink: 0;
+  letter-spacing: 0;
+}
+.berth-track .berth-away {
+  color: #ecc386;
+}
+.berth-empty {
+  display: grid;
+  text-align: center;
+  place-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #bdd7e8;
+  padding: 22px 8px;
+  min-width: 140px;
+}
+.berth-destination,
+.berth-ordnance,
+.berth-features {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #97b2c6;
+}
+.berth-destination {
+  padding: 7px 10px;
+  gap: 7px;
+  border-left: 2px solid #ffbf6f;
+  color: #ffdb9e;
+  background: #ffbf6f0b;
+  margin-bottom: 10px;
+}
+.berth-destination em {
+  margin-left: auto;
+  font: 12px var(--digits);
+}
+.berth-features {
+  justify-content: space-between;
+}
+.berth-power {
+  color: #87ded7;
+}
+.berth-ordnance {
+  margin-top: 5px;
+  font-size: 11px;
+}
+.berth-ordnance b {
+  font-weight: 500;
+  color: #d8e9f1;
+}
+.fleet-yard .fitcard .lore {
+  margin: 10px 0;
+}
+.fleet-yard .fitcard .shipload {
+  gap: 10px;
+}
+.fleet-yard .fitcard .section-head > .gold {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 65%;
+}
+@container workstation (max-width:1000px) {
+  #content .fleet-yard {
+    --shelf: 217px;
+  }
+  #content .berth-track .shelf-item .vessel {
+    width: 54px;
+    height: 39px;
+  }
+  #content .berth-track .lineitem {
+    gap: 5px;
+  }
+}
+@container workstation (max-width:678px) {
+  .ship-filters {
+    display: flex;
+    gap: 6px;
+  }
+  .ship-filters label {
+    flex: 1;
+  }
+  .ship-filters > div {
+    flex: 1.2;
+  }
+  #content .berth-track .shelf-item {
+    padding: 5px 9px;
+  }
+  #content .berth-track .lineitem {
+    gap: 5px;
+  }
+  #content .berth-track .shelf-item .vessel {
+    width: 62px;
+  }
+  .berth-track .identity {
+    max-width: 117px;
+  }
+  .berth-track .berth-away {
+    display: block;
+  }
+}
+@container workstation (max-width:504px) {
+  .ship-filters {
+    display: grid;
+    gap: 4px;
+    padding: 5px 9px;
+  }
+  .berth-track .berth-away {
+    display: none;
+  }
+}
+
+/* A docked pilot should see the boarding command before scrolling a long dossier. */
+#content .fleet-yard .fitcard > .actionline:has(> :is([data-do="shuttle"], [data-do="passage"]), > [data-do="board"]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 10px -19px -18px;
+  padding: 9px 16px 10px;
+  gap: 6px;
+  border-top: 1px solid #304658;
+  background: #0a1826;
+}
+#content .fleet-yard .fitcard > .actionline :is(:is([data-do="shuttle"], [data-do="passage"]), [data-do="board"]):not(:hover):not(:disabled) {
+  border-color: #5399b2;
+  color: #b8f2ff;
+}
+@container workstation (max-width: 650px) {
+  #content .fleet-yard .fitcard > .actionline:has(> :is([data-do="shuttle"], [data-do="passage"]), > [data-do="board"]) {
+    margin: 9px -11px -11px;
+    padding: 7px 10px;
+  }
+}
+
+/* Keep structure actions readable over the fitting or corporation window. */
+.berth-menu {
+  position: fixed;
+  z-index: 2048;
+  width: min(246px, calc(100vw - 12px));
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  background: #08141ffb;
+  border: 1px solid #48758a;
+  border-top: 2px solid #81decf;
+  box-shadow: 0 6px 36px #000a;
+  padding: 5px;
+  color: #e2f4ff;
+  overflow-wrap: anywhere;
+}
+.berth-menu > div {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.berth-menu b { font-size: 14px; font-weight: 540; color: #9ee7dc; }
+.berth-menu small { display: block; color: #9eb5c7; font-size: 12px; margin-top: 3px; }
+.berth-menu > small { color: #dfbd8a; padding: 0 10px 7px; margin-top: -2px; }
+.berth-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  width: 100%;
+  font-size: 13px;
+}
+.berth-menu button:enabled:is(:hover, :focus-visible) { background: #194457; }
+.berth-menu button:disabled { color: #93a8b6; }
+.berth-menu [data-berth-op="citadelDock"]:enabled,
+#context [data-context="citadelDock"]:enabled,
+#context [data-flyto="depart"][data-site]:enabled {
+  background-color: #16363f;
+  color: #b3fff0;
+}
+.berth-menu [data-berth-op="citadelDock"]:enabled:hover,
+#context [data-context="citadelDock"]:enabled:hover,
+#context [data-flyto="depart"][data-site]:enabled:hover {
+  background-color: #23545d;
+}
+#context button:disabled { text-align: left; white-space: normal; }
+.ct-card.title-editor .ct-ctrl { margin-top: 8px; }
+.ct-card.title-editor .ct-ctrl input { width: 100%; min-width: 0; }
+.ct-sheet :is(.ct-heading, .ct-note), .ct-posthead strong { overflow-wrap: anywhere; }
+
+#commands button[data-site][data-flyto="citadelRename"]:not(:hover),
+#context[data-remote] button[data-site][data-flyto="citadelRename"]:not(:hover) {
+  color: #c3d2df;
+  background-color: transparent;
+  border-color: transparent;
+}
+#commands button[data-site][data-flyto="depart"]:enabled {
+  color: #b3fff0;
+  background: #47cfc328;
+  border-color: #88efda61;
+}
+#commands button[data-site][data-flyto="depart"]:enabled:hover {
+  background: #47cfc353;
+}
+#context:has([data-context="citadelDock"], [data-site]) { width: min(248px, calc(100vw - 16px)); }
+
+
+/* The route is a ticket for one pilot. Both hull portraits stay beside their own port. */
+.berth-class {
+  display:flex; gap:7px; align-items:center; color:#addbd8;
+  margin:4px 0 7px; font-size:12px; line-height:1.5;
+}
+.berth-class svg { flex-shrink:0 }
+#port-ticket {
+  color:#d7e9ef; border:1px solid #527588; border-top:2px solid #94e6e4;
+  background:linear-gradient(119deg,#102b39,#08121e 59%); box-shadow:0 18px 72px #000c;
+  width:min(472px,94vw); max-height:94dvh; overflow:auto; padding:0;
+  margin:auto; position:fixed; inset:0; box-sizing:border-box;
+}
+#port-ticket::backdrop { background:#01070dc2; backdrop-filter:blur(3px) }
+#port-ticket header {
+  display:flex; align-items:center; padding:0 9px 0 18px; gap:10px;
+  height:46px; color:#a8e5ef; border-bottom:1px solid #87bec733;
+}
+#port-ticket b { font-size:15px; color:#e8f6fa; font-weight:550 }
+#port-ticket header span { color:#9bdbc9; font-size:12px; margin-left:auto }
+#port-ticket header button { display:grid; place-items:center; color:#b0c7d1; width:30px; height:30px }
+#port-ticket header button:hover { background:#a4dee824 }
+#port-ticket .passage-route {
+  padding:5px 19px; background:linear-gradient(90deg,transparent 60%,#517c9320);
+}
+#port-ticket section { display:grid; grid-template-columns:40px 1fr 104px; align-items:center; gap:9px; padding:10px 0; position:relative }
+#port-ticket section:first-child::after {
+  content:''; position:absolute; left:12px; top:calc(50% + 18px); height:calc(100% - 36px);
+  width:1px; background:linear-gradient(#436980,#7ccfc6);
+}
+#port-ticket section+section::before {
+  content:''; position:absolute; left:9px; top:calc(50% - 23px); width:6px; height:6px;
+  border:solid #7ccfc6; border-width:0 1px 1px 0; transform:rotate(45deg);
+}
+#port-ticket section > span { color:#86b5c4; font-size:12px; letter-spacing:.08em }
+#port-ticket section+section > span, #port-ticket section+section small { color:#94dcca }
+#port-ticket section h3 { color:#f4fafa; font-size:15px; font-weight:500; line-height:1.5; margin:0; overflow-wrap:anywhere }
+#port-ticket em { margin-right:8px; font-style:normal; font-size:13px; font-variant-numeric:tabular-nums }
+#port-ticket section p { font-size:13px; line-height:1.55; color:#cbdae0; margin:3px 0 }
+#port-ticket small { display:block; font-size:12px; line-height:1.55; color:#a2bbcc }
+#port-ticket section .vessel { width:100%; height:78px; object-fit:contain; filter:drop-shadow(0 4px 8px #020b16) }
+#port-ticket-detail { font-size:13px; line-height:1.6; margin:0; color:#b7cbd5; padding:10px 18px; border-top:1px solid #8cb8c52b }
+#port-ticket .passage-choice { display:grid; gap:8px; padding:4px 18px 18px }
+#port-ticket [data-arrive] {
+  text-align:left; padding:7px 10px; border:1px solid #4a7587; background:#18445957;
+  display:grid; grid-template-columns:60px 1fr 18px; gap:11px; align-items:center; color:#a3d7e8;
+  white-space:normal; min-height:64px;
+}
+#port-ticket [data-arrive] small {margin-top:3px}
+#port-ticket [data-arrive] .vessel {object-fit:contain; width:100%; height:50px}
+#port-ticket [data-arrive]:is(:hover,:focus-visible) {background:#21596a9e; border-color:#88dedb}
+#port-ticket [data-arrive]:is(:hover,:focus-visible) b {color:#acfbf0}
+#port-ticket button:focus-visible { outline:2px solid #c0faf5; outline-offset:1px }
+@media(max-width:465px) {
+  #port-ticket section { grid-template-columns:29px 1fr 64px; gap:6px; padding:12px 0 }
+  #port-ticket .passage-route { padding:3px 12px }
+  #port-ticket section h3, #port-ticket b { font-size:14px }
+  #port-ticket .passage-choice { padding:2px 11px 13px }
+  #port-ticket [data-arrive] { grid-template-columns:39px 1fr 14px; padding:10px 7px; gap:8px }
+  #port-ticket-detail { padding:9px 12px }
+}
+
+
+/* Keep each distance beside the intent it inherits. Choosing a number
+   launches a warp-only flight, never the docking action above it. */
+:is(#context, .berth-menu, #sky-menu) .stand-off {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  color: #9dbecc;
+  padding: 5px 4px 9px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid #50728769;
+  font-size: 12px;
+}
+.stand-off > span { grid-column: 1 / -1; padding: 0 0 3px 3px; }
+:is(#context, .berth-menu, #sky-menu) .stand-off button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  height: 29px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: #102a38;
+  color: #c2e3ed;
+  border: 1px solid #48758794;
+}
+:is(#context, .berth-menu, #sky-menu) .stand-off button:is(:hover, :focus-visible) {
+  color: white;
+  border-color: #82c8de;
+  background: #22546b;
+}
+#sky-menu .stand-off {
+  grid-template-columns: max-content repeat(6, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+#sky-menu .stand-off > span { grid-column: auto; white-space: nowrap; padding: 0 3px 0 0; }
+#sky-menu .stand-off button { height: 26px; }
+@media (max-height: 540px) {
+  #sky-menu .stand-off button { height: 21px; }
+}
+
+:is(#context,.berth-menu) .stand-off button.stand-plot {
+  grid-column:1/-1;
+  justify-content:flex-start;
+  gap:6px;
+  font-size:12px;
+  padding:0 4px;
+  border:0;
+  color:#a6c9d8;
+  background:none;
+}
+:is(#context,.berth-menu) .stand-off button.stand-plot small {
+  margin-left:auto;
+  font-size:11px;
+  color:#73d8cd;
+}
+:is(#context,.berth-menu) .stand-off button.stand-plot:is(:hover,:focus-visible) {
+  background:#163543;
+  color:#fff;
+}
+#sky-menu .stand-off button.stand-plot {
+  background:none;
+  border:0;
+  color:#83e2d6;
+  padding-right:4px;
+  gap:4px;
+}
+#sky-menu .stand-off button.stand-plot:hover { color:white; text-decoration:underline; }
+
+#port-ticket .passage-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 15px;
+  padding: 10px 18px;
+  background: linear-gradient(100deg, #1b4f5942, #12384257);
+  color: #abccd4;
+  border-top: 1px solid #84b7c226;
+  font-size: 12px;
+}
+#port-ticket .passage-time span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#port-ticket .passage-time b {
+  color: #bef6ec;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 440px) {
+  #port-ticket .passage-time {
+    padding-inline: 12px;
+    column-gap: 8px;
+  }
+  #port-ticket .passage-time svg {
+    display: none;
+  }
+}

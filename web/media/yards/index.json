@@ -1,0 +1,191 @@
+[
+  {
+    "name": "port0",
+    "layout": 2311610228,
+    "vertices": 157672,
+    "scale": 27.072,
+    "geometry": "f55fb82066c5473ea185a54450f9a86e76819a1f3fa592ec9855565a8acde127",
+    "asset": "f5d9da7700f88ba580cda4b20546c3af078e76d60a701a9dd135aed790314bf7",
+    "bytes": 433618
+  },
+  {
+    "name": "port1",
+    "layout": 2685350609,
+    "vertices": 268704,
+    "scale": 26.782,
+    "geometry": "4713b3b2d0d30fe2bfcfb11f9ec78e1fd7fc7216ec161a9cdd27f396f3a12620",
+    "asset": "3f392cff3998f1ed7952891104f9cbeb31d75cbf66f95329220516616138bfa5",
+    "bytes": 738956
+  },
+  {
+    "name": "port2",
+    "layout": 2422543378,
+    "vertices": 142608,
+    "scale": 30.592000000000002,
+    "geometry": "025e92b48c0fecaa9b27d68b083ccf7ad9d8a7bdc256e9aa74dd7b73574714e1",
+    "asset": "e73df6c758296c4630665bda23eae9a7cc40873af15a19b80daca198baf4d7e0",
+    "bytes": 392192
+  },
+  {
+    "name": "port3",
+    "layout": 453505716,
+    "vertices": 237668,
+    "scale": 29.746000000000002,
+    "geometry": "c637ec7971252155708293af92824ecdb21e573aee89318a2af7ef7ecf8e0287",
+    "asset": "fd2c2202fefafa2e097917c4f0d6f4f736f93cc27f1bee853c216cfbb4ef97dc",
+    "bytes": 653607
+  },
+  {
+    "name": "port4",
+    "layout": 2238906693,
+    "vertices": 226200,
+    "scale": 20.081,
+    "geometry": "9d7aea1d0f4d11990bda15ad63f93cebc0e11bc6c1474e4e1859506712e73165",
+    "asset": "1e3d89b50f563d5313285fa48a27902a5d00e42dd0832d6eff9b63a0ed065a7d",
+    "bytes": 622070
+  },
+  {
+    "name": "port5",
+    "layout": 368281384,
+    "vertices": 206432,
+    "scale": 33.481,
+    "geometry": "92aae39098980ca1cad0f76b9971bc15e8ae4126c8804e823eeb177e38a55b82",
+    "asset": "73aa472a0a8d76f9ca4559e5cd4926f590b6c6b53904809017fedfbbc58a5116",
+    "bytes": 567708
+  },
+  {
+    "name": "port6",
+    "layout": 2625216810,
+    "vertices": 239112,
+    "scale": 29.162,
+    "geometry": "19d5a2f9904241346e42f1b2d93b88570eabcc9e787e74f6f12acce0e608183a",
+    "asset": "9bfe90c9710e78400dca65487208e8db6fbd83e4b4541cedfc6b5ee042ae2783",
+    "bytes": 657578
+  },
+  {
+    "name": "port7",
+    "layout": 3144386867,
+    "vertices": 136812,
+    "scale": 24.276,
+    "geometry": "639e349c0c095c120482e752bb7dbb5bb27fca9dc4ec419e61aaec0475a493da",
+    "asset": "24f157a99bcd5bacc955f4deec3db6b4c2f3df250bd9844e46501e89b4aad132",
+    "bytes": 376253
+  },
+  {
+    "name": "port8",
+    "layout": 3564442330,
+    "vertices": 250308,
+    "scale": 22.283,
+    "geometry": "3c9e8bb945c3c8aa20b59a10458597d88d1e175dfcfc995734cad52ffc784e01",
+    "asset": "b944f8ffe9a23ec554a73f98b015945e65adcc07ce4048e1d158560328613981",
+    "bytes": 688367
+  },
+  {
+    "name": "port9",
+    "layout": 737485787,
+    "vertices": 178772,
+    "scale": 27.681,
+    "geometry": "0064f23e5548a4ee270085002be79379b797b2589d1793d39d6ac307c5b0feb0",
+    "asset": "e63c04bef0e79dfccb46c6d266858a3b4f7ff873fff84d3ff63ea3d3ebf2d499",
+    "bytes": 491643
+  },
+  {
+    "name": "port10",
+    "layout": 418444861,
+    "vertices": 256072,
+    "scale": 36.902,
+    "geometry": "f067531df59e25bc3d2ec4ddeea231b5c11e36c488c37236a7d6167d8b4a6f5c",
+    "asset": "c258d86650fb9091f10ab28b9f98a8df8963b97af9f2f131b7ed6c4ed89ab332",
+    "bytes": 704218
+  },
+  {
+    "name": "port11",
+    "layout": 3038336234,
+    "vertices": 144068,
+    "scale": 13.887,
+    "geometry": "9f597b8ad814adfd876045a24dfddf5cfa596694814a218213cd045a5655ee1e",
+    "asset": "3ee29f9a82dfb55b3340a9ff0da98525540854c778bcb4e9245a0f49b72d3e99",
+    "bytes": 396207
+  },
+  {
+    "name": "port12",
+    "layout": 3891644287,
+    "vertices": 198944,
+    "scale": 45.151,
+    "geometry": "f32e009b9e3cdc9e1d6c65dc22e0b39f4883937d7cdc103881879f88bc58071a",
+    "asset": "035d59f9c874bc3c1826ba22738fc2b8c03c4b5dbdee0fb2d93524b57f789c95",
+    "bytes": 547116
+  },
+  {
+    "name": "port13",
+    "layout": 1290776337,
+    "vertices": 243840,
+    "scale": 15.733,
+    "geometry": "970951cf71aac640f24c471abf21780493d92b70af36cf298a28f72ad3da2fe7",
+    "asset": "c86105240e5857542f6bf3c610745ee7c06c4de56ac8dfc71cf8093ca1fd32ae",
+    "bytes": 670580
+  },
+  {
+    "name": "port14",
+    "layout": 4062129113,
+    "vertices": 235136,
+    "scale": 13.887,
+    "geometry": "88d8e491be66381b22b335311daf410b3adc1b23caac87940afde8b4afd5fc99",
+    "asset": "2944df63a5e6c634ae6e2d449c33923e56096c54fa28606450a0e9178846ceb9",
+    "bytes": 646644
+  },
+  {
+    "name": "port15",
+    "layout": 695434709,
+    "vertices": 149664,
+    "scale": 24.276,
+    "geometry": "e6f47bef99cc3967d01eb0029f574d8d3eedb4b656e8990b7f94a31ab9bf03a0",
+    "asset": "1f667db22b020e3ec1354036b862429e899366346b391f9e3d0a4aef738e36ac",
+    "bytes": 411596
+  },
+  {
+    "name": "port16",
+    "layout": 4250123112,
+    "vertices": 176016,
+    "scale": 17.876,
+    "geometry": "9d3652b627dd5dee57cc1bc83376e641f00e57b54a5b2875c87e7d51eefae3a6",
+    "asset": "9f9263c291a3878f2450b8186b207caa0faf9b0d5db3d519cdabb5985feac99c",
+    "bytes": 484064
+  },
+  {
+    "name": "port17",
+    "layout": 1065070090,
+    "vertices": 271020,
+    "scale": 19.714,
+    "geometry": "309df0649628634becd3254f80ac7d526e9c789037886d5f7101201a5b8f7a25",
+    "asset": "f38c052c13cebde9d85a4eb7d76e007ef451c177314b89347bbc711333e98a14",
+    "bytes": 745325
+  },
+  {
+    "name": "gate0",
+    "layout": 350659043,
+    "vertices": 94988,
+    "scale": 1.3398,
+    "geometry": "89031160b19619c7ef6c8df6e934fd96b245fd94ac5a0df38ada098010221dd9",
+    "asset": "3eecbec41fdf60566af3feea9278cb19ccbcbcee1582dd73347b918b4325c3b0",
+    "bytes": 261237
+  },
+  {
+    "name": "gate1",
+    "layout": 2586110094,
+    "vertices": 106900,
+    "scale": 1.5848499999999999,
+    "geometry": "ac042375d6462278a4f8bd1f6426ad92b08a76a795e2bd3aa68acf2ee8355d5f",
+    "asset": "838b98b54c24b77ed7dd42183ee0d7790057182843c709545e9a2f0ff84df4e5",
+    "bytes": 293995
+  },
+  {
+    "name": "gate2",
+    "layout": 2519200218,
+    "vertices": 115248,
+    "scale": 1.6877999999999997,
+    "geometry": "6ae4ffdc5cbcfd3d91448fe3677f87ea2486ac0b24dff7a61d8ec2f9b5ff2bc8",
+    "asset": "bddabe5e859ea456570e497d284cf242a7042af031c0289cc3e89d38b1b7429f",
+    "bytes": 316952
+  }
+]

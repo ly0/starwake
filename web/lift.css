@@ -1,0 +1,316 @@
+.slipStores {
+  display: flex;
+  align-items: center;
+  padding: 0 11px 9px 0;
+  gap: 3px;
+}
+.slipStores .slipCargo {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px 5px 15px;
+}
+.dock-lift {
+  color: #a8e4f7;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  border-left: 1px solid #86bad33d;
+  padding: 5px 8px;
+}
+.dock-lift:hover {
+  background: #8fd7ff1c;
+  color: #fff;
+}
+.hold-tools [data-store='lift'] {
+  color: #edc482;
+}
+body.lift-view
+  > :is(
+    #services,
+    .mission,
+    .location,
+    .vitals,
+    .radar,
+    #itinerary,
+    #objective,
+    #bearing,
+    #incident,
+    #banner,
+    #overview,
+    .viewtools
+  ) {
+  display: none !important;
+}
+#liftDesk {
+  --lift: #f2bc75;
+  --margin: 0px;
+  position: fixed;
+  inset: 0 var(--margin) 0 var(--rail, 0px);
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(14px, 3vh, 34px) 15px clamp(20px, 4.4vh, 60px);
+  color: #ddeef9;
+  font-size: 13px;
+}
+#liftDesk.lift-loading {
+  --lift: #7ee7ed;
+}
+.hold-along #liftDesk {
+  --margin: var(--hold-span);
+}
+#liftDesk[hidden],
+#liftDesk [hidden] {
+  display: none;
+}
+#liftDesk > div {
+  pointer-events: auto;
+  width: min(508px, 100%);
+  background: linear-gradient(102deg, #091721f5, #0a1a28dd 70%, #0b1a24ed);
+  border: 1px solid #a3cce54f;
+  box-shadow: 0 8px 34px #0006;
+  backdrop-filter: blur(11px);
+  border-radius: 3px;
+}
+.lift-heading,
+.lift-caption,
+.lift-line,
+.lift-track,
+#liftDesk button,
+.lift-emblem {
+  display: flex;
+  align-items: center;
+}
+.lift-heading {
+  gap: 8px;
+  padding: 9px 10px;
+}
+.lift-heading > span:nth-child(2) {
+  flex: 1;
+}
+.lift-heading b {
+  font-size: 14px;
+  font-weight: 530;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.lift-heading small {
+  display: block;
+  color: #a2b8cb;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.lift-heading output {
+  font: 14px var(--digits);
+  font-variant-numeric: tabular-nums;
+  color: var(--lift);
+  padding-right: 8px;
+}
+.lift-emblem {
+  justify-content: center;
+  width: 37px;
+  height: 37px;
+  color: var(--lift);
+  border: 1px solid #849da947;
+  background: #66859a1f;
+}
+#liftDesk button {
+  gap: 5px;
+  justify-content: center;
+  border-radius: 2px;
+  min-width: 31px;
+  height: 31px;
+  padding: 0 8px;
+  color: #bfd5e2;
+  border: 1px solid #8db5c637;
+  font-size: 12px;
+  background: #6d9abb11;
+  white-space: nowrap;
+}
+#liftDesk button:hover,
+#liftDesk button:focus-visible {
+  color: #fff;
+  background: #77b9cd33;
+  border-color: #85cbe5;
+}
+.lift-caption {
+  flex-direction: column;
+  padding: 0 13px;
+  gap: 3px;
+}
+.lift-line,
+.lift-track {
+  width: 100%;
+  gap: 10px;
+}
+.lift-line {
+  padding: 12px 0;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.lift-line strong {
+  color: var(--lift);
+  font-weight: 500;
+}
+.lift-line span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #cedce6;
+}
+.lift-line b {
+  font-weight: 400;
+  color: #afc9d7;
+}
+.lift-track {
+  border-top: 1px solid #799eb638;
+  padding: 9px 0;
+}
+#liftDesk [data-hoist='play'] {
+  color: var(--lift);
+}
+#liftDesk [data-hoist='rate'] {
+  min-width: 42px;
+}
+.lift-track span {
+  color: #c4d6e4;
+  font: 13px var(--digits);
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.lift-track label {
+  position: relative;
+  flex: 1;
+}
+#liftDesk input[type='range'] {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  min-width: 0;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  outline-offset: 2px;
+  touch-action: none;
+  background: linear-gradient(to right, var(--lift) var(--done, 0%), #455b69 var(--done, 0%)) center/100%
+    3px no-repeat;
+}
+#liftDesk input::-webkit-slider-thumb {
+  appearance: none;
+  width: 6px;
+  height: 15px;
+  background: #e5f9ff;
+  border: 0;
+  box-shadow: 0 0 7px #98f3ff87;
+}
+#liftDesk input::-moz-range-thumb {
+  width: 6px;
+  height: 15px;
+  background: #e5f9ff;
+  border: 0;
+}
+.lift-track i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lift-track em {
+  position: absolute;
+  top: calc(50% - 4px);
+  height: 8px;
+  width: 2px;
+  background: #9bb8c9;
+}
+@media (max-width: 1779px) {
+  .hold-along body.lift-view #radio {
+    display: none !important;
+  }
+}
+body.lift-view #radio {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+body.lift-view #radio:hover,
+body.lift-view #radio:focus-within {
+  opacity: 1;
+}
+@media (max-width: 1429px) {
+  body.lift-view #radio {
+    display: none !important;
+  }
+}
+@media (min-width: 900px) and (max-width: 1280px) {
+  body:has(> #holdWindow[open].hold-small:not(.hold-floating)) #liftDesk {
+    padding-top: 52px;
+  }
+}
+@media (max-width: 899px) {
+  #liftDesk {
+    padding: 64px 8px 19px;
+  }
+  body:has(> #holdWindow[open].hold-small) #liftDesk {
+    padding-top: calc(var(--hold-top) + 6px);
+  }
+}
+@media (max-width: 570px) {
+  #liftDesk {
+    font-size: 12px;
+  }
+  .lift-heading,
+  .lift-line,
+  .lift-track {
+    gap: 6px;
+  }
+  .lift-caption {
+    padding: 0 9px;
+  }
+  #liftDesk .lift-heading button span,
+  .lift-emblem {
+    display: none;
+  }
+  .lift-heading output {
+    font-size: 12px;
+    padding-right: 2px;
+  }
+  #liftDesk button {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 6px;
+  }
+  .lift-heading b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 366px) {
+  .lift-heading output {
+    font-size: 11px;
+  }
+  .lift-heading small {
+    max-width: 102px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-height: 575px) {
+  .lift-heading {
+    padding: 5px 7px;
+  }
+  .lift-heading small,
+  .lift-emblem {
+    display: none;
+  }
+  .lift-line,
+  .lift-track {
+    padding: 5px 0;
+  }
+  #liftDesk {
+    padding-bottom: 8px;
+  }
+}

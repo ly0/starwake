@@ -1,0 +1,720 @@
+/* A shared workshop viewport moves into the orthographic comparison. */
+#dialog .open-loft {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  border: 1px solid #91cde150;
+  background: #06121ff2;
+  height: 29px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+  cursor: pointer;
+  color: #c5eefa;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#dialog .open-loft:is(:hover, :focus-visible) {
+  background: #24475c;
+  color: white;
+}
+dialog.loft {
+  --lf-cool: #99ddec;
+  --lf-faint: #9dbece;
+  --line: #81b5d83b;
+  --pad: clamp(16px, 2.4vw, 52px);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  font: 13px/1.4 var(--font, system-ui, sans-serif);
+  color: #ebf7ff;
+  background: #060d14;
+  border: none;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+dialog.loft[open] {
+  display: grid;
+}
+dialog.loft::backdrop {
+  background: #03070b;
+}
+.loft
+  :where(header, footer, .lf-info, .lf-foot, .lf-slot, .lf-tabs, .lf-poses, .lf-options, .lf-zoom) {
+  display: flex;
+  align-items: center;
+}
+.loft [hidden] {
+  display: none !important;
+}
+.loft header,
+.loft footer {
+  gap: 20px;
+  padding: 0 var(--pad);
+  height: 57px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(110deg, #0f1e2c, #07111bf0);
+}
+.loft header strong {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 16px;
+  letter-spacing: 2px;
+  font-weight: 500;
+}
+.loft header .icon {
+  color: var(--lf-cool);
+}
+.loft .lf-tabs,
+.loft .lf-poses,
+.loft .lf-options {
+  gap: 3px;
+}
+.loft .lf-tabs {
+  margin-right: auto;
+}
+.loft .lf-sector,
+.loft .lf-info span,
+.loft .lf-foot,
+.loft .lf-slot small,
+.loft .lf-extent span {
+  font-size: 12px;
+  color: var(--lf-faint);
+  letter-spacing: 0.55px;
+}
+.loft button,
+.loft select {
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 33px;
+  min-width: 34px;
+  background: #98b6db09;
+  border: 1px solid transparent;
+  color: #b4c9da;
+  padding: 0 13px;
+  white-space: nowrap;
+  border-radius: 0;
+}
+.loft button[aria-pressed='true'] {
+  background: linear-gradient(#66b5ce1c, #62d6ed2b);
+  color: #d7f9ff;
+  box-shadow: inset 0 -2px 0 #a0e9f4;
+}
+.loft button:is(:hover, :focus-visible):enabled,
+.loft select:is(:hover, :focus-visible) {
+  border-color: #b5edff55;
+  color: #fff;
+  background-color: #76bad42c;
+}
+.loft :is(button, select):focus-visible {
+  outline: 1px solid #9bdfec;
+  outline-offset: -2px;
+}
+.loft button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.loft button:is([data-bench='out'], [data-bench='in'], [data-bench='close']) {
+  padding: 0;
+}
+.loft .lf-info,
+.loft .lf-foot {
+  background: #07111bef;
+  justify-content: space-between;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+  letter-spacing: 0.3px;
+}
+.loft .lf-info b {
+  font-size: 12px;
+  font-weight: 500;
+  color: #f2d49b;
+}
+.loft .lf-glass {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  background:
+    radial-gradient(ellipse at 47% 47%, #19395654, #06121fb8 75%),
+    linear-gradient(106deg, #061121cc, #071426a8 63%, #0a192aa6),
+    url('media/vela.webp') center 48% / cover;
+  cursor: grab;
+}
+.loft .lf-glass:active {
+  cursor: grabbing;
+}
+.loft .lf-glass canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  touch-action: none;
+}
+.loft .lf-glass .lf-surface {
+  z-index: 0;
+}
+.loft .lf-grid {
+  z-index: -1;
+}
+.loft .lf-marks {
+  z-index: 1;
+}
+.loft .lf-loading {
+  color: #b5dae8;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+.loft .lf-slot {
+  --mark: #9bdcf4;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36px;
+  z-index: 2;
+  gap: 12px;
+  padding: 0 var(--pad);
+  cursor: default;
+  border-top: 1px solid #6598b859;
+  background: linear-gradient(90deg, #0e2334d9, #07152782 55%, #0c2132a1);
+}
+.loft .lf-slot[data-row='1'] {
+  --mark: #f2c985;
+}
+.loft .lf-slot > span {
+  border-left: 2px solid var(--mark);
+  padding-left: 9px;
+  color: var(--mark);
+  font: 500 15px var(--digits);
+}
+.loft .lf-slot select {
+  padding: 0 22px 0 9px;
+  outline-offset: 1px;
+  border-color: var(--line);
+  color: #f4fdff;
+  max-width: 44vw;
+  min-width: 152px;
+  height: min(88%, 32px);
+  font-size: 14px;
+  letter-spacing: 1px;
+  background-color: #0a1b2f;
+  color-scheme: dark;
+}
+.loft select option,
+.loft select optgroup {
+  color: #e2f1fe;
+  background: #0b1825;
+}
+.loft .lf-extent {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.loft .lf-extent b {
+  color: var(--mark);
+  font: 500 18px var(--digits);
+  letter-spacing: 0.2px;
+}
+.loft .lf-foot {
+  border-top: 1px solid var(--line);
+  gap: 22px;
+  justify-content: start;
+}
+.loft .lf-hint {
+  margin-left: auto;
+}
+.loft .lf-scale {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c6edff;
+}
+.loft .lf-scale i {
+  display: block;
+  height: 6px;
+  position: relative;
+  border: 1px solid #c6edff;
+  border-top: none;
+}
+.loft .lf-scale i:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 4px;
+  bottom: 0;
+  border-left: 1px solid #c6edff;
+}
+.loft .lf-scale b {
+  font: 500 13px var(--digits);
+}
+.loft .lf-power {
+  color: #f0c486;
+}
+.loft footer {
+  justify-content: space-between;
+  border-bottom: none;
+}
+.loft .lf-zoom {
+  gap: 2px;
+}
+.loft .lf-zoom [data-bench='fit'] {
+  min-width: 60px;
+}
+@media (max-width: 940px) {
+  .loft :is(header, footer) {
+    gap: 10px;
+  }
+  .loft button {
+    padding: 0 8px;
+  }
+  .loft .lf-foot {
+    gap: 12px;
+  }
+  .loft .lf-hint {
+    display: none;
+  }
+  .loft .lf-power {
+    margin-left: auto;
+  }
+  .loft .lf-slot small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .loft .lf-extent b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 795px) {
+  .loft .lf-sector,
+  .loft .lf-slot small {
+    display: none;
+  }
+  .loft button {
+    padding: 0 6px;
+    height: 30px;
+  }
+  .loft .lf-options .icon {
+    display: none;
+  }
+  .loft .lf-zoom [data-bench='fit'] {
+    padding: 0;
+    min-width: 47px;
+  }
+  .loft footer {
+    height: 46px;
+  }
+  .loft .lf-info {
+    min-height: 33px;
+    gap: 3px;
+  }
+  .loft .lf-info span {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  .loft header {
+    height: 44px;
+  }
+}
+@media (max-width: 620px) {
+  dialog.loft {
+    --pad: 10px;
+    font-size: 12px;
+  }
+  #dialog .open-loft {
+    bottom: 7px;
+    padding: 0 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .loft header strong {
+    font-size: 13px;
+    gap: 5px;
+    letter-spacing: 1px;
+  }
+  .loft .lf-tabs {
+    margin: 0 auto;
+  }
+  .loft .lf-info {
+    display: grid;
+    gap: 0;
+    align-content: center;
+    min-height: 40px;
+    padding: 2px var(--pad);
+  }
+  .loft .lf-info b {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .loft .lf-extent {
+    gap: 6px;
+  }
+  .loft .lf-slot {
+    gap: 7px;
+  }
+  .loft .lf-slot select {
+    min-width: 0;
+    max-width: 47vw;
+    padding: 0 3px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .loft .lf-extent span {
+    font-size: 10px;
+  }
+  .loft .lf-extent b {
+    font-size: 14px;
+  }
+  .loft .lf-slot > span {
+    font-size: 13px;
+    padding-left: 6px;
+  }
+  .loft footer {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 5px var(--pad) max(5px, env(safe-area-inset-bottom));
+    height: auto;
+    gap: 4px 8px;
+  }
+  .loft .lf-poses {
+    grid-column: 1/-1;
+  }
+  .loft .lf-options button,
+  .loft .lf-poses button {
+    flex: 1;
+    height: 32px;
+  }
+  .loft .lf-foot {
+    gap: 8px;
+    min-height: 27px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .loft .lf-zoom button {
+    height: 32px;
+  }
+  .loft .lf-scale b {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .loft header strong .icon {
+    display: none;
+  }
+  .loft .lf-extent span {
+    font-size: 0;
+  }
+  .loft .lf-extent span::after {
+    content: attr(data-short);
+    font-size: 10px;
+  }
+  .loft .lf-slot select {
+    max-width: 50vw;
+  }
+  .loft .lf-scale {
+    gap: 5px;
+  }
+  .loft .lf-foot {
+    gap: 6px;
+  }
+}
+@media (max-height: 520px) and (min-width: 621px) {
+  dialog.loft {
+    --pad: 12px;
+  }
+  .loft header,
+  .loft footer {
+    height: 37px;
+  }
+  .loft .lf-info,
+  .loft .lf-foot {
+    min-height: 23px;
+    font-size: 11px;
+  }
+  .loft .lf-slot select {
+    font-size: 12px;
+  }
+  .loft .lf-options .icon {
+    display: none;
+  }
+  .loft button {
+    height: 29px;
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .loft .lf-extent b {
+    font-size: 14px;
+  }
+}
+.loft .lf-slot button {
+  min-width: 28px;
+  width: 30px;
+  padding: 0;
+  height: min(32px, 92%);
+  color: var(--mark);
+}
+@media (max-width: 450px) {
+  .loft .lf-slot select {
+    min-width: 0;
+    flex: 1;
+  }
+  .loft .lf-slot {
+    gap: 5px;
+  }
+}
+.loft .lf-info > span {
+  margin-left: auto;
+}
+.loft .lf-info [data-bench='chart'] {
+  margin-left: 14px;
+  gap: 6px;
+  color: #bef5ff;
+  background: #81cae720;
+  border-color: #81cae737;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .loft .lf-info {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr 1fr;
+  }
+  .loft .lf-info > span {
+    margin-left: 0;
+    grid-column: 1;
+  }
+  .loft .lf-info [data-bench='chart'] {
+    grid-column: 2;
+    grid-row: 1/3;
+    margin-left: 3px;
+    padding: 0 8px;
+    height: 30px;
+  }
+}
+@media (max-width: 375px) {
+  .loft .lf-info b {
+    font-size: 11px;
+  }
+  .loft .lf-info [data-bench='chart'] .icon {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (min-width: 621px) {
+  .loft .lf-info [data-bench='chart'] {
+    height: 22px;
+    font-size: 11px;
+  }
+}
+
+/* A preview of hull eligibility never replaces the server's docking order. */
+.loft .lf-permit {
+  --signal: #87e6c2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px var(--pad);
+  min-height: 33px;
+  border-bottom: 1px solid var(--line);
+  color: #cadae2;
+  background: linear-gradient(95deg, color-mix(in srgb, var(--signal) 7%, #08111b), #070f17 78%);
+  font-size: 12px;
+}
+.loft[data-berth] {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+}
+.loft[data-berth='no'] .lf-permit { --signal: #ffa38f }
+.loft[data-berth='out'] .lf-permit { --signal: #fac782 }
+.loft .lf-permit strong {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+  color: var(--signal);
+  font-weight: 500;
+}
+.loft .lf-permit strong::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid var(--signal);
+  background: color-mix(in srgb, var(--signal) 24%, transparent);
+}
+.loft .lf-permit small {
+  margin-left: auto;
+  color: #9cbdce;
+  letter-spacing: 1px;
+}
+.loft .lf-permit span { overflow-wrap: anywhere }
+.loft .lf-zoom [data-bench='fit'] { font-variant-numeric: tabular-nums }
+@media (max-width: 760px) {
+  .loft .lf-permit small { display:none }
+}
+@media (max-width: 620px) {
+  .loft .lf-permit {
+    gap: 10px;
+    min-height: 28px;
+    font-size: 11px;
+  }
+  .loft .lf-info span, .loft .lf-info b { white-space: normal }
+  .loft .lf-tabs button { padding-inline: 7px }
+  .loft header { gap: 8px }
+}
+@media (max-width: 440px) {
+  .loft header strong .icon { display: none }
+  .loft .lf-tabs button { padding-inline: 5px }
+  .loft header strong { letter-spacing: 0 }
+}
+@media (max-height: 520px) {
+  .loft .lf-permit { min-height: 23px; padding-block: 2px; font-size: 11px }
+}
+
+
+/* The model holder stays interactive between the two actions. */
+#dialog .titan-look {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 2;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  color: #b6eaff;
+  background: #06121ff2;
+  border: 1px solid #91cde150;
+  cursor: pointer;
+}
+#dialog .titan-look:is(:hover, :focus-visible) {
+  color: #fff;
+  background: #24475c;
+}
+#dialog .ft-well .model-holder:has(.titan-look) .open-loft {
+  transform: translateX(calc(-100% - 2px));
+}
+#dialog .ft-well .titan-look {
+  left: calc(50% + 2px);
+  bottom: 11%;
+  height: 24px;
+  padding: 0 7px;
+  color: #bfe4f4;
+  font-size: 11px;
+  border-color: #88bed643;
+  background: #091726aa;
+}
+@media (max-width: 620px) {
+  #dialog .titan-look {
+    bottom: 7px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+@container disk (max-height: 387px) {
+  #dialog .ft-well .titan-look {
+    bottom: 9%;
+    height: 21px;
+    font-size: 10px;
+  }
+}
+
+/* An optical section uses the installed model in the existing viewer. */
+.loft [data-bench="section"]{
+  flex:0 0 auto;min-width:88px;padding:5px 12px;
+  background:#133345;border-color:#75c7e67d;color:#ceefff;
+}
+.loft .lf-permit small:has(+[data-bench="section"]:not([hidden])) { color:#87b9cd }
+.loft[data-section] { grid-template-rows:auto auto auto minmax(0,1fr) }
+.loft[data-section] :is(.lf-slot,.lf-foot,footer){display:none}
+.loft[data-section] .lf-glass{cursor:default}
+.loft .lf-station-section{
+ position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;align-items:flex-end;
+ color:#b6cedd;font:13px/1.5 var(--font,system-ui,sans-serif)
+}
+.loft .lf-dimensions{
+ position:absolute;top:0;bottom:0;left:var(--bay-width);right:0;
+ background:linear-gradient(158deg,#0b1d2bf5,#060f1bf5);border-left:1px solid var(--line);
+ padding:clamp(15px,2vw,32px);overflow:auto;pointer-events:auto;touch-action:pan-y;
+ display:flex;flex-direction:column;justify-content:safe center
+}
+.loft .lf-dimensions strong{font-weight:500;font-size:clamp(16px,1.45vw,22px);color:#eefbff}
+.loft .lf-dimensions strong small{margin-left:10px;color:#7abbd3;font-size:12px}
+.loft .lf-dimensions p{margin:6px 0 16px;font-size:12px;line-height:1.68}
+.loft .lf-dimensions dl{display:grid;margin:12px 0;gap:0}
+.loft .lf-dimensions dl div{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #b4e1ff19}
+.loft .lf-dimensions dd{margin:0;color:#f0f8ff;font-size:14px}
+.loft .lf-dimensions dl div:nth-of-type(5) dd{color:#8ef4d2}
+.loft[data-berth=no] .lf-dimensions dl div:nth-of-type(5) dd{color:#ffa38f}
+.loft .lf-dimensions small{font-size:11px;color:#739db3}
+.loft .lf-section-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:#b8d6e6;margin:12px 0}
+.loft .lf-section-legend i{width:16px;border-top:1px dashed #8bf6d5}
+.loft[data-berth=no] .lf-section-legend i:first-child{border-color:#ff9686}
+.loft .lf-section-legend i+i{margin-left:6px;border-color:#ffd197}
+.loft .lf-rehearse{
+ position:absolute;bottom:0;height:54px;left:0;width:var(--bay-width);background:#071523f2;
+ border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;
+ padding:0 var(--pad);pointer-events:auto
+}
+.loft .lf-rehearse button{white-space:nowrap;padding:4px 10px;gap:5px;display:flex;align-items:center;justify-content:center}
+.loft .lf-rehearse output{font-size:12px;color:#c0eaff;white-space:nowrap;min-width:min(17vw,170px)}
+.loft .lf-rehearse input{width:0;min-width:30px;flex:1;height:24px;cursor:pointer;accent-color:#89d6ed}
+.loft .lf-station-section.across .lf-dimensions{
+ top:var(--bay-height);left:0;bottom:50px;display:block;padding:4px 10px;border-top:1px solid var(--line);overflow:auto
+}
+.loft .lf-station-section.across .lf-dimensions :is(strong,.lf-section-legend,p,small){display:none}
+.loft .lf-station-section.across dl{margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px}
+.loft .lf-station-section.across dl div{font-size:11px;padding:2px;white-space:nowrap}
+.loft .lf-station-section.across dd{font-size:12px}
+.loft .lf-station-section.across .lf-rehearse{height:50px}
+@media(max-width:760px){
+ .loft .lf-permit [data-bench="section"]{margin-left:auto}
+ .loft .lf-rehearse{gap:6px;padding-inline:12px}
+ .loft .lf-rehearse output{min-width:auto}
+ .loft .lf-rehearse button{font-size:12px;padding:5px}
+}
+@media(max-width:520px){
+ .loft .lf-permit [data-bench="section"]{min-width:70px;padding:5px 6px}
+ .loft .lf-station-section.across dl{gap:2px 6px}
+ .loft .lf-station-section.across dl div{padding:2px 0;gap:3px;font-size:10px}
+ .loft .lf-station-section.across dd{font-size:10px}
+ .loft .lf-rehearse button svg{display:none}
+ .loft .lf-rehearse{padding-inline:6px;gap:4px}
+ .loft .lf-rehearse output{font-size:10px}
+}
+@media(max-height:525px) and (max-width:780px){
+ .loft .lf-station-section.across dl {display:flex;gap:18px}
+ .loft .lf-station-section.across dl div{gap:4px}
+}
+

@@ -1,0 +1,176 @@
+[
+  {
+    "index": 180,
+    "code": "FA-11",
+    "name": "守夜人",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 4640,
+    "panel": 4,
+    "drives": 5,
+    "model": 194,
+    "steps": [
+      [
+        "lookout",
+        "双叉观测台"
+      ],
+      [
+        "core",
+        "上层聚焦镜"
+      ],
+      [
+        "bays",
+        "环形枢座"
+      ],
+      [
+        "engine",
+        "五联主机"
+      ]
+    ]
+  },
+  {
+    "index": 181,
+    "code": "FA-32",
+    "name": "补星",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 4330,
+    "panel": 4,
+    "drives": 7,
+    "model": 195,
+    "steps": [
+      [
+        "lookout",
+        "悬臂舰桥"
+      ],
+      [
+        "core",
+        "上层聚焦镜"
+      ],
+      [
+        "bays",
+        "冷却环带"
+      ],
+      [
+        "engine",
+        "七联主机"
+      ]
+    ]
+  },
+  {
+    "index": 182,
+    "code": "FA-53",
+    "name": "寿木",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 4850,
+    "panel": 6,
+    "drives": 5,
+    "model": 196,
+    "steps": [
+      [
+        "lookout",
+        "叶状舰艏"
+      ],
+      [
+        "core",
+        "翼尖聚焦镜"
+      ],
+      [
+        "bays",
+        "穹拱舰桥"
+      ],
+      [
+        "engine",
+        "弧列主机"
+      ]
+    ]
+  },
+  {
+    "index": 183,
+    "code": "FA-74",
+    "name": "至净",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 4920,
+    "panel": 4,
+    "drives": 5,
+    "model": 197,
+    "steps": [
+      [
+        "lookout",
+        "偏置双艏"
+      ],
+      [
+        "core",
+        "背脊聚焦镜"
+      ],
+      [
+        "bays",
+        "复合船台"
+      ],
+      [
+        "engine",
+        "错列主机"
+      ]
+    ]
+  },
+  {
+    "index": 184,
+    "code": "FX-11",
+    "name": "灯塔群",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 4980,
+    "panel": 4,
+    "drives": 6,
+    "model": 198,
+    "steps": [
+      [
+        "lookout",
+        "感应环廊"
+      ],
+      [
+        "core",
+        "外舷聚焦镜"
+      ],
+      [
+        "bays",
+        "高塔基座"
+      ],
+      [
+        "engine",
+        "六联主机"
+      ]
+    ]
+  },
+  {
+    "index": 185,
+    "code": "FX-72",
+    "name": "晨雪",
+    "group": "旗舰",
+    "family": "旗舰辅助舰",
+    "length": 5330,
+    "panel": 6,
+    "drives": 6,
+    "model": 199,
+    "steps": [
+      [
+        "lookout",
+        "龙骨前缘"
+      ],
+      [
+        "core",
+        "翼尖聚焦镜"
+      ],
+      [
+        "bays",
+        "掠翼侧缘"
+      ],
+      [
+        "engine",
+        "锥列主机"
+      ]
+    ]
+  }
+]

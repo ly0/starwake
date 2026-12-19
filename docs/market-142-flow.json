@@ -1,0 +1,139 @@
+{
+  "directory": {
+    "credits": 500000,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 0
+  },
+  "catalog": {
+    "credits": 500000,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 0
+  },
+  "sell": {
+    "credits": 452400,
+    "proceeds": 0,
+    "stock": 2,
+    "held": 0,
+    "requested": "ask",
+    "owned": false,
+    "stored": 0,
+    "book": 0
+  },
+  "listed": {
+    "credits": 452400,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 2,
+    "owned": false,
+    "stored": 0,
+    "book": 2
+  },
+  "orders": {
+    "credits": 500000,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 2
+  },
+  "delivered": {
+    "credits": 482700,
+    "proceeds": 0,
+    "stock": 1,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 1
+  },
+  "use": {
+    "credits": 482700,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "owned": true,
+    "stored": 0,
+    "book": 1
+  },
+  "contract": {
+    "credits": 482700,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "requested": "offer",
+    "owned": true,
+    "stored": 0,
+    "book": 1
+  },
+  "contracts": {
+    "credits": 452400,
+    "proceeds": 17300,
+    "stock": 0,
+    "held": 1,
+    "owned": false,
+    "stored": 0,
+    "book": 1
+  },
+  "berth": {
+    "credits": 424500,
+    "proceeds": 17300,
+    "stock": 0,
+    "held": 1,
+    "owned": false,
+    "stored": 1,
+    "book": 1
+  },
+  "rest": {
+    "credits": 424500,
+    "proceeds": 17300,
+    "stock": 0,
+    "held": 1,
+    "owned": true,
+    "stored": 0,
+    "book": 1
+  },
+  "withdraw": {
+    "credits": 424500,
+    "proceeds": 17300,
+    "stock": 1,
+    "held": 0,
+    "owned": true,
+    "stored": 0,
+    "book": 0
+  },
+  "settled": {
+    "credits": 441800,
+    "proceeds": 0,
+    "stock": 1,
+    "held": 0,
+    "owned": true,
+    "stored": 0,
+    "book": 0
+  },
+  "payable": {
+    "credits": 482700,
+    "proceeds": 27900,
+    "stock": 0,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 0
+  },
+  "received": {
+    "credits": 510600,
+    "proceeds": 0,
+    "stock": 0,
+    "held": 0,
+    "owned": false,
+    "stored": 0,
+    "book": 0
+  }
+}

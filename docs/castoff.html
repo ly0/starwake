@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>巡光者 · 岚港飞行记录 | 星潮</title>
+<style>
+:root {
+ color-scheme:dark; --ink:#e4eff5; --quiet:#97b1c0; --line:#253945;
+ --tide:#85e2ef; --gold:#ffd28e; --region:#0b1923; --mono:"SFMono-Regular",Consolas,monospace;
+ font:14px/1.42 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif
+}
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; color:var(--ink); background:radial-gradient(ellipse at 50% -20%,#132b39 1%,transparent 65%),#060e15 }
+main { width:min(1440px,96vw,max(980px,calc(180vh - 383px))); margin:auto; padding-bottom:18px }
+header,.head,nav,footer,.tools,.stat,.ruler,.facts,.film h1,#clock,.brand,.ident,.jump {display:flex; align-items:center}
+header { gap:22px; height:64px }
+.brand { color:var(--ink); letter-spacing:.2em; font:600 15px var(--mono); gap:10px; }
+.brand svg {width:37px;height:36px;color:var(--tide)}
+.ident { border-left:1px solid #354d5e; padding-left:22px; gap:14px }
+.ident h1 { font-size:17px;margin:0; letter-spacing:.06em; font-weight:500 }
+em,small,label,footer,.unit {font-style:normal;color:var(--quiet);font-size:12px}
+em,.num,.detail,output,.scale,#clock,.measure,.numline {font-family:var(--mono);font-variant-numeric:tabular-nums}
+em {letter-spacing:.09em}
+a { color:var(--tide);text-decoration:none }
+a:hover {text-decoration:underline}
+header a { margin-left:auto; font-size:13px;display:flex;gap:9px;align-items:center;white-space:nowrap}
+a svg,button svg,.playBig svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button {color:var(--ink);background:transparent; border:1px solid transparent; font-size:13px; font-family:inherit;cursor:pointer; padding:5px 9px; min-height:32px;border-radius:3px;display:inline-flex;justify-content:center;align-items:center;gap:7px; white-space:nowrap;touch-action:manipulation}
+button:hover,button.active {background:#183544; color:#a4f6ff}
+button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.view {display:grid; grid-template-columns:minmax(0,1fr) clamp(253px,22%,310px);border:1px solid #344851;background:var(--region)}
+.film { min-width:0; position:relative; background:#000;display:flex;align-items:center;overflow:hidden }
+video {display:block; width:100%; aspect-ratio:1.76;cursor:pointer }
+#cover { position:absolute;inset:0;cursor:pointer; width:100%;height:100%;display:flex;justify-content:flex-start;align-items:flex-end; padding:4% 5%; background:linear-gradient(0deg,#020c18cf,transparent 34%);border:0; border-radius:0;text-align:left;gap:16px;white-space:normal }
+#cover:focus-visible{outline-offset:-3px}
+#cover strong {font-size:clamp(18px,2.2vw,34px);letter-spacing:.09em;font-weight:500;line-height:1.6;display:block}
+#cover small {display:block;color:#d4e7ed; font-size:13px}
+.playBig {height:54px;aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--tide);border-radius:50%; background:#081a27a8;color:var(--tide);flex-shrink:0}
+.playBig svg {width:23px;height:23px;margin-left:3px;fill:currentColor; stroke-width:.8}
+#cover:hover .playBig {color:#102331;background:var(--tide)}
+aside {border-left:1px solid var(--line);padding:clamp(12px,1.35vw,21px);display:flex;flex-direction:column;justify-content:space-between;gap:11px;min-width:0;background:linear-gradient(155deg,#102634,transparent 65%)}
+.head,.stat,.ruler,footer,.facts {justify-content:space-between}
+.head b {font-size:16px;font-weight:500;letter-spacing:.055em}
+.head em,.status {font-size:11px}
+.head em::before{content:"";display:inline-block;background:var(--tide);height:6px;width:6px;border-radius:50%;margin-right:7px;vertical-align:1px;box-shadow:0 0 9px #85e2ef5c}
+.stat {align-items:baseline;gap:6px;border-bottom:1px solid var(--line);padding:2px 0 8px}
+#speed {font:400 clamp(31px,3.6vw,58px)/1 var(--mono);letter-spacing:-.065em;color:var(--tide)}
+#change {font-size:11px;margin-left:auto;letter-spacing:0}
+#phase {color:var(--gold);letter-spacing:.06em;white-space:nowrap}
+.facts {gap:6px;min-height:23px;font-size:13px;}
+.facts output {font-size:13px}
+.cluster {display:grid;gap:5px}
+.dim {color:var(--quiet)}
+.plot {display:grid;grid-template-rows:1fr auto;min-height:94px;flex:1;max-height:225px;overflow:hidden;border-block:1px solid var(--line);padding-block:5px}
+#plan { width:100%;height:100%;min-height:0;display:block }
+.detail{font-size:11px;letter-spacing:.02em;color:var(--quiet)}
+svg text {font-family:inherit}
+nav {padding:9px 9px; background:#0a151f;border:1px solid var(--line);border-top:0;gap:2px;min-width:0}
+#go { background:var(--tide);color:#0a1821;min-width:48px;margin-right:5px }
+#go:hover { background:white }
+#clock {font-size:13px; gap:9px; padding:0 12px}
+#clock span {color:var(--quiet)}
+#rate {font-family:var(--mono); min-width:60px; border-color:#2c4654; margin-right:4px}
+.tools {margin-left:auto;gap:3px}
+.jump {gap:3px;margin-left:10px}
+.jump button { color:#bcdae6; gap:8px }
+.jump button.active {color:#aff7ff}
+.jump b {width:6px;height:6px;transform:rotate(45deg);background:var(--mark);display:block}
+.chart { border:1px solid var(--line);border-top:0;background:#0b1821;padding:11px 19px 9px }
+.ruler {gap:15px;margin-bottom:8px}
+.ruler strong {font-weight:500;font-size:13px}
+.ruler em {font-size:11px;margin-left:9px}
+#readout {font-size:12px;color:var(--gold);min-width:0;white-space:nowrap}
+#trace {position:relative;height:clamp(102px,15vh,164px);padding-left:42px;touch-action:pan-y}
+#trace canvas {width:100%;height:100%; position:absolute;inset:0; display:block;pointer-events:none}
+#seek {position:absolute;inset:0 0 0 35px;width:calc(100% - 35px);height:100%;cursor:crosshair;opacity:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;touch-action:pan-y}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:20px}
+#seek::-moz-range-thumb{width:14px;height:20px;border:0}
+#trace:focus-within{outline:1px solid var(--gold);outline-offset:2px}
+footer {padding:13px 0 0;gap:20px;font-size:11px}
+kbd {font:12px var(--mono);border:1px solid #334e5c;border-radius:3px;padding:1px 4px;color:#b3cad5}
+[hidden]{display:none!important}
+#err {color:var(--gold);padding:8px 12px;border-inline:1px solid var(--line)}
+@media(max-height:810px) and (min-width:961px){
+ main{width:min(95vw,max(1015px,calc(160vh - 80px)))}
+ header{height:50px} aside {padding:13px 16px;gap:7px}.cluster{gap:2px}.plot{min-height:82px}
+ .chart{padding-block:9px 5px}nav{padding:6px}.ruler{margin-bottom:4px}#trace{height:98px}
+}
+@media(max-width:1160px){.jump{margin-left:auto}.jump button{padding-inline:7px}.jump button b{display:none} #clock{padding:0 5px}.tools{margin-left:auto}}
+@media(max-width:960px),(max-aspect-ratio:1/1){
+ main{width:96vw}header{height:56px;gap:14px}.view{display:flex;flex-direction:column}
+ .film{order:0}aside{display:grid;border-left:none;border-top:1px solid var(--line);grid-template-columns:1fr 1.1fr 1fr; gap:4px 23px; align-items:center;padding:12px 16px}
+ .plot{grid-column:3;grid-row:1/4;height:122px}.stat{border:0;padding:3px 0}.head{grid-column:1}.cluster{grid-column:2;grid-row:1/4}
+ .facts.heading{grid-row:2}.stat{grid-row:3}.brand{font-size:13px}
+ .jump{order:3;width:100%;justify-content:space-between;margin:5px 5px 0;border-top:1px solid var(--line);padding-top:5px}
+ .jump button{flex:1}.jump button b{display:inline-block}nav{flex-wrap:wrap;padding:7px 9px}
+ .tools{margin-left:auto}#clock{padding-inline:12px}.ident{padding-left:14px}.ident em{display:none}
+ footer span+span{display:none}#trace{height:115px}
+}
+@media(max-width:655px){
+ main{width:100%}header{padding:0 12px;height:48px;gap:12px}.brand{font-size:0;gap:0}.brand svg{width:32px}.ident{padding-left:11px}.ident h1{font-size:14px}
+ header a{font-size:12px;gap:4px}#cover small{font-size:10px}.playBig{height:39px}#cover{gap:11px}
+ aside{grid-template-columns:1fr 1.1fr;gap:0 14px;padding:10px 12px}.plot{display:none}
+ .head b{font-size:14px}.head em{font-size:10px}.facts output,.facts span{font-size:12px}.cluster{gap:1px}
+ #change{font-size:10px}.stat{flex-wrap:wrap}.facts{min-height:22px}
+ #clock{font-size:11px;padding:0 2px;gap:4px}.tools{gap:1px}#rate{min-width:45px;padding:4px 5px}
+ nav{padding:6px;gap:0}nav button{padding:5px;min-width:29px}#go{min-width:35px;margin-right:1px}.jump button b{display:none}.jump button{font-size:12px; padding:4px 2px}
+ .chart{padding:10px 12px 7px}.ruler em{display:none}.ruler{gap:6px}.ruler strong,#readout{font-size:11px}#trace{height:99px}
+ footer{padding:10px 12px}.facts.heading{gap:3px}#phase{letter-spacing:0}
+}
+@media(max-width:370px){#clock span,#change,.head em{display:none}.head b{font-size:13px}.cluster output,.facts span{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 44 42" fill="none" aria-hidden="true"><path fill="currentColor" d="m42 2-15 34-5-12-17-4 19-2zM1 36l17-10 3 3z"/><path d="M5 14 21 6m-5 33 8-7" stroke="#ecc28d" stroke-width="2"/></svg>STARWAKE</div>
+  <div class="ident"><h1>岚港飞行记录</h1><em>FLIGHT LOG　/　01</em></div>
+  <a href="http://127.0.0.1:8787/" target="_blank" rel="noopener">进入本机驾驶舱 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
+<section class="view" aria-label="实飞和遥测">
+  <div class="film">
+    <video id="movie" src="castoff.mp4" preload="metadata" playsinline aria-label="巡光者从岚港离港、采矿和返回的实录"></video>
+    <button id="cover" aria-label="播放巡光者的飞行记录">
+      <span class="playBig"><svg viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z"/></svg></span>
+      <span><strong>巡光者的第一趟采集</strong><small>岚港　/　出港灯带　/　星砂矿　/　返航</small></span>
+    </button>
+  </div>
+  <aside>
+    <div class="head"><b>巡光者</b><em id="tick">5 Hz</em></div>
+    <div class="facts heading"><span id="phase">停靠</span><small id="stage">岚港</small></div>
+    <div class="stat"><output id="speed">0</output><span class="unit">m/s</span><em id="change" title="相邻两次速度表读数之差，单位为米每秒"></em></div>
+    <div class="plot">
+      <svg id="plan" viewBox="0 0 243 133" aria-label="港外航迹在星系平面上的投影，竖直方向为正 Y 轴">
+        <defs>
+          <pattern id="grid" x="52" y="66.5" width="25" height="25" patternUnits="userSpaceOnUse"><path stroke="#203745" d="M25 0H0v25" fill="none" stroke-width=".9"/></pattern>
+          <linearGradient id="pathTint"><stop stop-color="#5cabbc"/><stop offset="1" stop-color="#aeeef3"/></linearGradient>
+        </defs>
+        <rect width="243" height="133" fill="url(#grid)"/>
+        <g fill="none">
+          <circle r="50" stroke="#365261" stroke-dasharray="3 4" cx="52" cy="66.5"/>
+          <path d="M0 66.5H236 M52 0V133" stroke="#2b4959" stroke-width=".8"/>
+          <path id="path" fill="none" stroke="#607e91" stroke-dasharray="3 3"/>
+          <path id="progress" stroke="url(#pathTint)" stroke-width="1.9"/>
+          <path d="M46 60.5H58V72.5H46Z" stroke="#e2f1f4" fill="#102737"/>
+        </g>
+        <g font-size="11" fill="#96b4c3"><text x="13" y="61">岚港</text><text x="177" y="27">星砂矿</text><text x="153" y="127">等候位</text></g>
+        <g id="cursor" transform="translate(52 66.5)"><circle r="9" fill="#f6bf73" fill-opacity=".22" stroke="#fdca84" stroke-opacity=".6"/><circle r="3.6" fill="#ffda98" stroke="#422c0c"/></g>
+      </svg>
+      <div class="facts"><small>平面航迹</small><span class="detail">1 格 · 1 km</span></div>
+    </div>
+    <div class="cluster">
+      <div class="facts"><span id="measure" class="dim">距泊位</span><output id="distance">0 m</output></div>
+      <div class="facts"><span class="dim">相对高度</span><output id="elevation">0 m</output></div>
+      <div class="facts"><span class="dim">目标锁定</span><output id="lock">—</output></div>
+      <div class="facts"><span class="dim">星砂入舱</span><output id="cargo">0 份</output></div>
+    </div>
+  </aside>
+</section>
+<div id="err" role="status" hidden>在同一文件夹中找不到可播放的录像。仍可拖动下方曲线查看本次飞行的记录。</div>
+<nav aria-label="播放控制">
+  <button id="go" aria-label="播放" title="空格 · 播放"><svg viewBox="0 0 24 24"><path id="goIcon" d="M6 3 20 12 6 21Z" fill="currentColor"/></svg></button>
+  <button id="prev" aria-label="上一次读数" title="← 上一次读数"><svg viewBox="0 0 24 24"><path d="M5 5v14 M19 5 9 12l10 7Z"/></svg></button>
+  <button id="next" aria-label="下一次读数" title="→ 下一次读数"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+  <div id="clock"><output id="elapsed">00:00.0</output><span>/</span><span id="duration"></span></div>
+  <div class="jump" aria-label="跳至关键阶段"></div>
+  <div class="tools">
+    <button id="rate" title="调整播放速度" aria-label="播放速度">1×</button>
+    <button id="audio" aria-label="静音" title="静音"><svg viewBox="0 0 24 24"><path d="M4 8h4l6-5v18l-6-5H4Z"/><path id="soundIcon" d="M17 8q4 4 0 8m3-11q6 7 0 14"/></svg></button>
+    <button id="full" aria-label="全屏录像" title="全屏录像"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+</nav>
+<section class="chart">
+  <div class="ruler">
+    <strong>航速曲线 <em>m/s</em></strong><output id="readout">拖动查看本次航程</output>
+  </div>
+  <div id="trace"><canvas aria-hidden="true"></canvas><input type="range" value="0" id="seek" min="0" max="1" step="1" aria-label="拖动查看航程，使用左右键逐次查看速度读数"></div>
+</section>
+<footer>
+  <span>游戏实录 · 每 0.2 秒一次服务端更新，按速度表刷新时间对齐画面。读数切换与录像可能相差数帧。</span>
+  <span><kbd>空格</kbd> 播放或暂停　 <kbd>←</kbd> <kbd>→</kbd> 逐次查看</span>
+</footer>
+</main>
+<script type="application/json" id="telemetry">{"version":1,"video":"castoff.mp4","videoHash":"8b0201d0f2140c8f3eda72bd771fbc685243349d4114ddaa9847a8be55ed6163","fps":60,"frames":2070,"hz":5,"samples":[{"f":0,"frame":17,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":5,"frame":18,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":17,"frame":19,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":29,"frame":20,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":41,"frame":21,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":53,"frame":22,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":65,"frame":23,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":77,"frame":24,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":89,"frame":25,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":101,"frame":26,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":113,"frame":27,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":0},{"f":127,"frame":28,"action":"castoff","phase":"push","speed":1,"pos":[0.1,-0.1,0],"cargo":0,"remaining":3799.9},{"f":137,"frame":29,"action":"castoff","phase":"push","speed":5,"pos":[0.6,-0.4,-0.1],"cargo":0,"remaining":3799.2},{"f":149,"frame":30,"action":"castoff","phase":"push","speed":14,"pos":[2.2,-1.5,-0.4],"cargo":0,"remaining":3797.3},{"f":161,"frame":31,"action":"castoff","phase":"push","speed":27,"pos":[5.4,-3.9,-1],"cargo":0,"remaining":3793.2},{"f":173,"frame":32,"action":"castoff","phase":"push","speed":45,"pos":[11.3,-8.1,-2],"cargo":0,"remaining":3786},{"f":185,"frame":33,"action":"castoff","phase":"push","speed":68,"pos":[20.4,-14.6,-3.7],"cargo":0,"remaining":3774.7},{"f":197,"frame":34,"action":"castoff","phase":"push","speed":95,"pos":[33.5,-24,-6.1],"cargo":0,"remaining":3758.4},{"f":209,"frame":35,"action":"castoff","phase":"push","speed":124,"pos":[51.1,-36.6,-9.3],"cargo":0,"remaining":3736.4},{"f":221,"frame":36,"action":"castoff","phase":"push","speed":155,"pos":[73.6,-52.7,-13.3],"cargo":0,"remaining":3708.5},{"f":233,"frame":37,"action":"castoff","phase":"push","speed":185,"pos":[101,-72.3,-18.3],"cargo":0,"remaining":3674.4},{"f":245,"frame":38,"action":"castoff","phase":"push","speed":213,"pos":[133.1,-95.3,-24.1],"cargo":0,"remaining":3634.5},{"f":257,"frame":39,"action":"castoff","phase":"push","speed":238,"pos":[169.4,-121.3,-30.7],"cargo":0,"remaining":3589.4},{"f":269,"frame":40,"action":"castoff","phase":"push","speed":260,"pos":[209.5,-150,-37.9],"cargo":0,"remaining":3539.5},{"f":281,"frame":41,"action":"castoff","phase":"push","speed":280,"pos":[253,-181.2,-45.8],"cargo":0,"remaining":3485.4},{"f":293,"frame":42,"action":"castoff","phase":"push","speed":298,"pos":[299.6,-214.5,-54.2],"cargo":0,"remaining":3427.6},{"f":305,"frame":43,"action":"castoff","phase":"push","speed":314,"pos":[348.8,-249.8,-63.2],"cargo":0,"remaining":3366.3},{"f":317,"frame":44,"action":"castoff","phase":"push","speed":328,"pos":[400.5,-286.8,-72.5],"cargo":0,"remaining":3302.1},{"f":329,"frame":45,"action":"castoff","phase":"push","speed":341,"pos":[454.4,-325.4,-82.3],"cargo":0,"remaining":3235.1},{"f":341,"frame":46,"action":"castoff","phase":"push","speed":353,"pos":[510.2,-365.3,-92.4],"cargo":0,"remaining":3165.7},{"f":353,"frame":47,"action":"castoff","phase":"push","speed":363,"pos":[567.8,-406.6,-102.8],"cargo":0,"remaining":3094.1},{"f":365,"frame":48,"action":"castoff","phase":"push","speed":372,"pos":[626.9,-448.9,-113.5],"cargo":0,"remaining":3020.6},{"f":377,"frame":49,"action":"castoff","phase":"push","speed":380,"pos":[687.4,-492.2,-124.5],"cargo":0,"remaining":2945.4},{"f":389,"frame":50,"action":"castoff","phase":"push","speed":388,"pos":[749.2,-536.5,-135.7],"cargo":0,"remaining":2868.6},{"f":401,"frame":51,"action":"castoff","phase":"push","speed":394,"pos":[812.1,-581.5,-147],"cargo":0,"remaining":2790.4},{"f":413,"frame":52,"action":"castoff","phase":"push","speed":400,"pos":[876,-627.2,-158.6],"cargo":0,"remaining":2711},{"f":425,"frame":53,"action":"castoff","phase":"push","speed":405,"pos":[940.7,-673.6,-170.3],"cargo":0,"remaining":2630.5},{"f":437,"frame":54,"action":"castoff","phase":"push","speed":410,"pos":[1006.3,-720.6,-182.2],"cargo":0,"remaining":2548.9},{"f":449,"frame":55,"action":"castoff","phase":"push","speed":414,"pos":[1072.6,-768,-194.2],"cargo":0,"remaining":2466.5},{"f":461,"frame":56,"action":"castoff","phase":"push","speed":418,"pos":[1139.6,-816,-206.3],"cargo":0,"remaining":2383.3},{"f":473,"frame":57,"action":"castoff","phase":"push","speed":421,"pos":[1207.1,-864.3,-218.6],"cargo":0,"remaining":2299.4},{"f":485,"frame":58,"action":"castoff","phase":"push","speed":424,"pos":[1275.1,-913,-230.9],"cargo":0,"remaining":2214.8},{"f":497,"frame":59,"action":"castoff","phase":"push","speed":427,"pos":[1343.6,-962.1,-243.3],"cargo":0,"remaining":2129.7},{"f":509,"frame":60,"action":"castoff","phase":"push","speed":429,"pos":[1412.5,-1011.4,-255.8],"cargo":0,"remaining":2044},{"f":521,"frame":61,"action":"castoff","phase":"push","speed":432,"pos":[1481.7,-1061,-268.3],"cargo":0,"remaining":1957.9},{"f":533,"frame":62,"action":"castoff","phase":"run","speed":434,"pos":[1551.3,-1110.8,-280.9],"cargo":0,"remaining":1871.4},{"f":545,"frame":63,"action":"castoff","phase":"run","speed":435,"pos":[1621.2,-1160.9,-293.6],"cargo":0,"remaining":1784.5},{"f":558,"frame":64,"action":"castoff","phase":"run","speed":437,"pos":[1691.4,-1211.1,-306.3],"cargo":0,"remaining":1697.3},{"f":569,"frame":65,"action":"castoff","phase":"run","speed":438,"pos":[1761.8,-1261.5,-319],"cargo":0,"remaining":1609.8},{"f":581,"frame":66,"action":"castoff","phase":"run","speed":439,"pos":[1832.3,-1312,-331.8],"cargo":0,"remaining":1522.1},{"f":593,"frame":67,"action":"castoff","phase":"run","speed":440,"pos":[1903.1,-1362.7,-344.6],"cargo":0,"remaining":1434.1},{"f":605,"frame":68,"action":"castoff","phase":"run","speed":441,"pos":[1974,-1413.5,-357.4],"cargo":0,"remaining":1346},{"f":617,"frame":69,"action":"castoff","phase":"run","speed":442,"pos":[2045,-1464.3,-370.3],"cargo":0,"remaining":1257.7},{"f":629,"frame":70,"action":"castoff","phase":"run","speed":442,"pos":[2116.1,-1515.2,-383.2],"cargo":0,"remaining":1169.3},{"f":641,"frame":71,"action":"castoff","phase":"run","speed":443,"pos":[2187.3,-1566.2,-396.1],"cargo":0,"remaining":1080.8},{"f":653,"frame":72,"action":"castoff","phase":"run","speed":444,"pos":[2258.6,-1617.3,-409],"cargo":0,"remaining":992.1},{"f":665,"frame":73,"action":"castoff","phase":"run","speed":444,"pos":[2330,-1668.4,-421.9],"cargo":0,"remaining":903.3},{"f":677,"frame":74,"action":"castoff","phase":"brake","speed":441,"pos":[2401.2,-1719.4,-434.8],"cargo":0,"remaining":814.9},{"f":689,"frame":75,"action":"castoff","phase":"brake","speed":430,"pos":[2471.2,-1769.5,-447.5],"cargo":0,"remaining":727.8},{"f":701,"frame":76,"action":"castoff","phase":"brake","speed":414,"pos":[2539.1,-1818.1,-459.8],"cargo":0,"remaining":643.4},{"f":713,"frame":77,"action":"castoff","phase":"brake","speed":393,"pos":[2604,-1864.6,-471.5],"cargo":0,"remaining":562.8},{"f":725,"frame":78,"action":"castoff","phase":"brake","speed":369,"pos":[2665.2,-1908.4,-482.6],"cargo":0,"remaining":486.6},{"f":737,"frame":79,"action":"castoff","phase":"brake","speed":342,"pos":[2722.3,-1949.3,-492.9],"cargo":0,"remaining":415.6},{"f":749,"frame":80,"action":"castoff","phase":"brake","speed":313,"pos":[2774.9,-1987,-502.5],"cargo":0,"remaining":350.3},{"f":761,"frame":81,"action":"castoff","phase":"brake","speed":282,"pos":[2822.7,-2021.2,-511.1],"cargo":0,"remaining":290.8},{"f":773,"frame":82,"action":"castoff","phase":"brake","speed":252,"pos":[2865.6,-2051.9,-518.9],"cargo":0,"remaining":237.5},{"f":785,"frame":83,"action":"castoff","phase":"brake","speed":221,"pos":[2903.6,-2079.1,-525.8],"cargo":0,"remaining":190.3},{"f":797,"frame":84,"action":"castoff","phase":"brake","speed":191,"pos":[2936.7,-2102.8,-531.7],"cargo":0,"remaining":149.1},{"f":809,"frame":85,"action":"castoff","phase":"brake","speed":162,"pos":[2965,-2123.1,-536.9],"cargo":0,"remaining":113.9},{"f":821,"frame":86,"action":"castoff","phase":"brake","speed":134,"pos":[2988.8,-2140.1,-541.2],"cargo":0,"remaining":84.4},{"f":833,"frame":87,"action":"castoff","phase":"brake","speed":108,"pos":[3008.2,-2154,-544.7],"cargo":0,"remaining":60.2},{"f":845,"frame":88,"action":"castoff","phase":"brake","speed":85,"pos":[3023.7,-2165.1,-547.5],"cargo":0,"remaining":41},{"f":857,"frame":89,"action":"castoff","phase":"brake","speed":63,"pos":[3035.6,-2173.6,-549.7],"cargo":0,"remaining":26.2},{"f":869,"frame":90,"action":"castoff","phase":"brake","speed":45,"pos":[3044.2,-2179.8,-551.2],"cargo":0,"remaining":15.4},{"f":881,"frame":91,"action":"castoff","phase":"brake","speed":29,"pos":[3050.2,-2184.1,-552.3],"cargo":0,"remaining":8.1},{"f":893,"frame":92,"action":"castoff","phase":"brake","speed":17,"pos":[3053.8,-2186.7,-553],"cargo":0,"remaining":3.5},{"f":905,"frame":93,"action":"castoff","phase":"brake","speed":8,"pos":[3055.8,-2188.1,-553.3],"cargo":0,"remaining":1.1},{"f":917,"frame":94,"action":"castoff","phase":"brake","speed":2,"pos":[3056.5,-2188.6,-553.4],"cargo":0,"remaining":0.2},{"f":929,"frame":95,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":941,"frame":96,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":953,"frame":97,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":965,"frame":98,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":977,"frame":99,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":989,"frame":100,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1001,"frame":101,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1013,"frame":102,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1025,"frame":103,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1037,"frame":104,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1049,"frame":105,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1061,"frame":106,"action":"idle","phase":"","speed":0,"pos":[3056.7,-2188.7,-553.5],"cargo":0},{"f":1073,"frame":107,"action":"mine","phase":"","speed":5,"pos":[3056.8,-2188.3,-553.4],"cargo":0,"left":5},{"f":1085,"frame":108,"action":"mine","phase":"","speed":21,"pos":[3057.4,-2185.8,-553.2],"cargo":0,"left":4},{"f":1097,"frame":109,"action":"mine","phase":"","speed":55,"pos":[3059.1,-2178.4,-552.4],"cargo":0,"left":3},{"f":1109,"frame":110,"action":"mine","phase":"","speed":108,"pos":[3062.9,-2162.6,-550.8],"cargo":0,"left":2},{"f":1121,"frame":111,"action":"mine","phase":"","speed":180,"pos":[3069.7,-2134.6,-547.9],"cargo":0,"left":1},{"f":1133,"frame":112,"action":"mine","phase":"","speed":272,"pos":[3080.2,-2090.7,-543.4],"cargo":0,"locked":true},{"f":1145,"frame":113,"action":"mine","phase":"","speed":379,"pos":[3095.3,-2027.5,-536.9],"cargo":0,"locked":true},{"f":1157,"frame":114,"action":"mine","phase":"","speed":497,"pos":[3115.7,-1942.6,-528.2],"cargo":0,"locked":true},{"f":1169,"frame":115,"action":"mine","phase":"","speed":619,"pos":[3141.7,-1834.5,-517.1],"cargo":0,"locked":true},{"f":1181,"frame":116,"action":"mine","phase":"","speed":728,"pos":[3173,-1704.1,-503.7],"cargo":0,"locked":true},{"f":1193,"frame":117,"action":"mine","phase":"","speed":825,"pos":[3209.1,-1553.6,-488.2],"cargo":0,"locked":true},{"f":1205,"frame":118,"action":"mine","phase":"","speed":913,"pos":[3249.5,-1385.3,-470.9],"cargo":0,"locked":true},{"f":1217,"frame":119,"action":"mine","phase":"","speed":991,"pos":[3293.7,-1200.9,-452],"cargo":0,"locked":true},{"f":1229,"frame":120,"action":"mine","phase":"","speed":1061,"pos":[3341.4,-1002.2,-431.6],"cargo":0,"locked":true},{"f":1241,"frame":121,"action":"mine","phase":"","speed":1124,"pos":[3392.2,-790.7,-409.9],"cargo":0,"locked":true},{"f":1253,"frame":122,"action":"mine","phase":"","speed":1180,"pos":[3445.7,-567.7,-387],"cargo":0,"locked":true},{"f":1265,"frame":123,"action":"mine","phase":"","speed":1215,"pos":[3501.4,-335.9,-363.2],"cargo":0,"locked":true},{"f":1277,"frame":124,"action":"mine","phase":"","speed":1219,"pos":[3557.9,-100.3,-339],"cargo":0,"locked":true},{"f":1289,"frame":125,"action":"mine","phase":"","speed":1197,"pos":[3614,133.5,-315],"cargo":0,"locked":true},{"f":1301,"frame":126,"action":"mine","phase":"","speed":1154,"pos":[3668.6,360.9,-291.6],"cargo":0,"locked":true},{"f":1313,"frame":127,"action":"mine","phase":"","speed":1093,"pos":[3720.7,578.2,-269.3],"cargo":0,"locked":true},{"f":1325,"frame":128,"action":"mine","phase":"","speed":1020,"pos":[3769.8,782.5,-248.3],"cargo":0,"locked":true},{"f":1337,"frame":129,"action":"mine","phase":"","speed":936,"pos":[3815.2,971.6,-228.9],"cargo":0,"locked":true},{"f":1349,"frame":130,"action":"mine","phase":"","speed":846,"pos":[3856.5,1143.9,-211.2],"cargo":0,"locked":true},{"f":1362,"frame":131,"action":"mine","phase":"","speed":752,"pos":[3893.6,1298.4,-195.3],"cargo":5,"locked":true,"extracting":true},{"f":1373,"frame":132,"action":"mine","phase":"","speed":657,"pos":[3926.3,1434.5,-181.3],"cargo":5,"locked":true,"extracting":true},{"f":1385,"frame":133,"action":"mine","phase":"","speed":562,"pos":[3954.5,1552.2,-169.2],"cargo":5,"locked":true,"extracting":true},{"f":1397,"frame":134,"action":"mine","phase":"","speed":470,"pos":[3978.4,1651.9,-159],"cargo":5,"locked":true,"extracting":true},{"f":1409,"frame":135,"action":"mine","phase":"","speed":382,"pos":[3998.2,1734.1,-150.6],"cargo":5,"locked":true,"extracting":true},{"f":1421,"frame":136,"action":"mine","phase":"","speed":300,"pos":[4014,1800,-143.8],"cargo":10,"locked":true,"extracting":true},{"f":1433,"frame":137,"action":"mine","phase":"","speed":226,"pos":[4026.2,1850.8,-138.6],"cargo":10,"locked":true,"extracting":true},{"f":1445,"frame":138,"action":"mine","phase":"","speed":161,"pos":[4035.1,1888.1,-134.7],"cargo":10,"locked":true,"extracting":true},{"f":1457,"frame":139,"action":"mine","phase":"","speed":105,"pos":[4041.3,1913.8,-132.1],"cargo":10,"locked":true,"extracting":true},{"f":1469,"frame":140,"action":"mine","phase":"","speed":60,"pos":[4045.1,1929.7,-130.5],"cargo":10,"locked":true,"extracting":true},{"f":1481,"frame":141,"action":"mine","phase":"","speed":27,"pos":[4047.2,1938.2,-129.6],"cargo":15,"locked":true,"extracting":true},{"f":1493,"frame":142,"action":"mine","phase":"","speed":7,"pos":[4047.9,1941.5,-129.3],"cargo":15,"locked":true,"extracting":true},{"f":1505,"frame":143,"action":"mine","phase":"","speed":0,"pos":[4048.1,1942.2,-129.2],"cargo":15,"locked":true,"extracting":true},{"f":1517,"frame":144,"action":"dock","phase":"approach","speed":5,"pos":[4047.7,1942,-129.2],"cargo":15,"remaining":4491.3,"locked":true},{"f":1529,"frame":145,"action":"dock","phase":"approach","speed":21,"pos":[4045.3,1940.8,-129.1],"cargo":15,"remaining":4488.7,"locked":true},{"f":1541,"frame":146,"action":"dock","phase":"approach","speed":55,"pos":[4038.5,1937.5,-128.9],"cargo":15,"remaining":4481,"locked":true},{"f":1553,"frame":147,"action":"dock","phase":"approach","speed":108,"pos":[4023.8,1930.5,-128.4],"cargo":15,"remaining":4464.7,"locked":true},{"f":1565,"frame":148,"action":"dock","phase":"approach","speed":180,"pos":[3997.7,1918,-127.6],"cargo":15,"remaining":4435.8,"locked":true},{"f":1577,"frame":149,"action":"dock","phase":"approach","speed":272,"pos":[3956.8,1898.3,-126.3],"cargo":15,"remaining":4390.4,"locked":true},{"f":1589,"frame":150,"action":"dock","phase":"approach","speed":379,"pos":[3898,1870.1,-124.4],"cargo":15,"remaining":4325.2,"locked":true},{"f":1601,"frame":151,"action":"dock","phase":"approach","speed":497,"pos":[3818.9,1832.2,-121.9],"cargo":15,"remaining":4237.4,"locked":true},{"f":1613,"frame":152,"action":"dock","phase":"approach","speed":620,"pos":[3718.1,1783.8,-118.7],"cargo":15,"remaining":4125.6,"locked":true},{"f":1625,"frame":153,"action":"dock","phase":"approach","speed":741,"pos":[3595.3,1724.9,-114.7],"cargo":15,"remaining":3989.3,"locked":true},{"f":1637,"frame":154,"action":"dock","phase":"approach","speed":847,"pos":[3452,1656.2,-110.2],"cargo":15,"remaining":3830.4,"locked":true},{"f":1649,"frame":155,"action":"dock","phase":"approach","speed":942,"pos":[3290.7,1578.8,-105],"cargo":15,"remaining":3651.4,"locked":true},{"f":1661,"frame":156,"action":"dock","phase":"approach","speed":1026,"pos":[3113.2,1493.6,-99.4],"cargo":15,"remaining":3454.4,"locked":true},{"f":1673,"frame":157,"action":"dock","phase":"approach","speed":1102,"pos":[2921.2,1401.5,-93.2],"cargo":15,"remaining":3241.4,"locked":true},{"f":1685,"frame":158,"action":"dock","phase":"approach","speed":1170,"pos":[2716.3,1303.2,-86.7],"cargo":15,"remaining":3014,"locked":true},{"f":1697,"frame":159,"action":"dock","phase":"approach","speed":1231,"pos":[2499.8,1199.3,-79.8],"cargo":15,"remaining":2773.7,"locked":true},{"f":1709,"frame":160,"action":"dock","phase":"approach","speed":1286,"pos":[2272.9,1090.5,-72.5],"cargo":15,"remaining":2522,"locked":true},{"f":1721,"frame":161,"action":"dock","phase":"approach","speed":1316,"pos":[2038.4,977.9,-65.1],"cargo":15,"remaining":2261.8,"locked":true},{"f":1733,"frame":162,"action":"dock","phase":"brake","speed":1310,"pos":[1801.7,864.4,-57.5],"cargo":15,"remaining":1999.2,"locked":true},{"f":1745,"frame":163,"action":"dock","phase":"brake","speed":1272,"pos":[1569.1,752.8,-50.1],"cargo":15,"remaining":1741.1,"locked":true},{"f":1757,"frame":164,"action":"dock","phase":"brake","speed":1211,"pos":[1345.4,645.5,-42.9],"cargo":15,"remaining":1492.8,"locked":true},{"f":1769,"frame":165,"action":"dock","phase":"brake","speed":1131,"pos":[1134.5,544.3,-36.2],"cargo":15,"remaining":1258.8,"locked":true},{"f":1781,"frame":166,"action":"dock","phase":"brake","speed":1036,"pos":[939.3,450.7,-30],"cargo":15,"remaining":1042.3,"locked":true},{"f":1793,"frame":167,"action":"dock","phase":"brake","speed":932,"pos":[762.1,365.6,-24.3],"cargo":15,"remaining":845.6,"locked":true},{"f":1805,"frame":168,"action":"dock","phase":"brake","speed":822,"pos":[604.2,289.9,-19.3],"cargo":15,"remaining":670.4,"locked":true},{"f":1817,"frame":169,"action":"dock","phase":"brake","speed":709,"pos":[466.4,223.8,-14.9],"cargo":15,"remaining":517.5,"locked":true},{"f":1829,"frame":170,"action":"dock","phase":"brake","speed":598,"pos":[348.8,167.3,-11.1],"cargo":15,"remaining":387,"locked":true},{"f":1841,"frame":171,"action":"dock","phase":"brake","speed":489,"pos":[251,120.4,-8],"cargo":15,"remaining":278.5,"locked":true},{"f":1853,"frame":172,"action":"dock","phase":"brake","speed":387,"pos":[172.1,82.6,-5.5],"cargo":15,"remaining":191,"locked":true},{"f":1865,"frame":173,"action":"dock","phase":"brake","speed":293,"pos":[111,53.2,-3.5],"cargo":15,"remaining":123.2,"locked":true},{"f":1877,"frame":174,"action":"dock","phase":"brake","speed":209,"pos":[65.8,31.6,-2.1],"cargo":15,"remaining":73.1,"locked":true},{"f":1889,"frame":175,"action":"dock","phase":"brake","speed":138,"pos":[34.7,16.6,-1.1],"cargo":15,"remaining":38.5,"locked":true},{"f":1901,"frame":176,"action":"dock","phase":"brake","speed":79,"pos":[15.2,7.3,-0.5],"cargo":15,"remaining":16.9,"locked":true},{"f":1913,"frame":177,"action":"dock","phase":"brake","speed":36,"pos":[4.9,2.3,-0.2],"cargo":15,"remaining":5.4,"locked":true},{"f":1925,"frame":178,"action":"dock","phase":"brake","speed":9,"pos":[0.8,0.4,0],"cargo":15,"remaining":0.9,"locked":true},{"f":1938,"frame":179,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":1949,"frame":180,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":1961,"frame":181,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":1973,"frame":182,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":1985,"frame":183,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":1997,"frame":184,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2009,"frame":185,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2021,"frame":186,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2033,"frame":187,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2045,"frame":188,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2057,"frame":189,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15},{"f":2069,"frame":190,"action":"docked","phase":"","speed":0,"pos":[0,0,0],"cargo":15}]}</script>
+<script>
+;(() => {
+'use strict'
+const $=id=>document.getElementById(id)
+const data=JSON.parse($('telemetry').textContent)
+const {fps,frames,samples}=data
+const movie=$('movie')
+movie.poster='castoff-hull.jpg'
+const last=frames-1
+const pad=x=>String(x).padStart(2,'0')
+const clock=f=> {
+  const n=Math.floor((f*10+.001)/fps)
+  return pad(Math.floor(n/600))+':'+pad(Math.floor(n/10)%60)+'.'+n%10
+}
+const point=p=>[52+p[0]/40,66.5-p[1]/40]
+const mapXY=a=>point(a.pos).map(x=>x.toFixed(2)).join(' ')
+const chartLine=samples.map(mapXY)
+$('path').setAttribute('d','M'+chartLine.join('L'))
+$('duration').textContent=clock(frames)
+$('seek').max=last
+const stages=[
+ ['起步','#89dfec',a=>a.action==='castoff'],
+ ['制动','#ffcc86',a=>a.phase==='brake'],
+ ['锁定','#f2bc79',a=>a.left>0],
+ ['采集','#93debb',a=>a.extracting],
+ ['返航','#89b7f1',a=>a.action==='dock'],
+ ['停稳','#d4e1e9',a=>a.action==='docked'&&a.cargo>0],
+].map(([title,color,test])=>({title,color,f:samples.find(test).f}))
+for(const step of stages) {
+ const b=document.createElement('button')
+ b.textContent=step.title
+ const mark=document.createElement('b')
+ b.prepend(mark)
+ b.style.setProperty('--mark',step.color)
+ b.title=clock(step.f)+' · '+step.title
+ b.dataset.label=step.title
+ b.addEventListener('click',()=>move(step.f,true))
+ document.querySelector('.jump').append(b)
+ step.button=b
+}
+function find(f) {
+ let lo=0,hi=samples.length
+ while(lo+1<hi){
+   const mid=(lo+hi)>>1
+   if(samples[mid].f<=f)lo=mid
+   else hi=mid
+ }
+ return lo
+}
+function describe(a) {
+ if(a.action==='castoff')return [{push:'离港起步',run:'限速巡航',brake:'出港制动'}[a.phase]||'离港','灯带 01']
+ if(a.action==='mine')return [a.extracting?'正在采集':a.locked?'接近矿石':'正在锁定','星砂矿']
+ if(a.action==='dock')return [a.phase==='brake'?'进港制动':'自动返航','岚港']
+ if(a.action==='idle')return ['港外停稳','等候位']
+ return [a.cargo?'返港停靠':'泊位待命','岚港']
+}
+function meters(x) {
+ if(Math.abs(x)<1000)return (Math.abs(x)<10?x.toFixed(1):Math.round(x))+' m'
+ return (x/1000).toFixed(2)+' km'
+}
+const text=(id,s)=>{const el=$(id);if(el.textContent!==String(s))el.textContent=s}
+const sign=x=>x>0?'+':''
+let index=-1,frame=0,hover=-1
+function locate(f) {
+ frame=Math.max(0,Math.min(last,f))
+ $('seek').value=frame
+ text('elapsed',clock(frame===last?frames:frame))
+ const i=find(frame)
+ if(index!==i) {
+   index=i
+   const a=samples[i]
+   const delta=a.speed-(samples[i-1]?.speed??a.speed)
+   const [phase,stage]=describe(a)
+   text('speed',a.speed)
+   text('change','Δ '+sign(delta)+delta)
+   text('tick','#'+String(a.frame).padStart(4,'0'))
+   text('phase',phase)
+   text('stage',stage)
+   text('measure',a.action==='castoff'?'距等候位':'距泊位')
+   text('distance',meters(a.remaining??Math.hypot(...a.pos)))
+   text('elevation',sign(a.pos[2])+meters(a.pos[2]))
+   text('lock',a.left?(a.left/data.hz).toFixed(1)+' s':a.locked?'已锁定':'—')
+   $('lock').style.color=a.left?'var(--gold)':a.locked?'var(--tide)':''
+   text('cargo',a.cargo+' 份')
+   $('cursor').setAttribute('transform','translate('+mapXY(a)+')')
+   $('progress').setAttribute('d','M'+chartLine.slice(0,i+1).join('L'))
+   const current=a.action==='idle'?null:stages.findLast(s=>frame>=s.f)
+   for(const {button} of stages)button.classList.toggle('active',current?.button===button)
+   $('seek').setAttribute('aria-valuetext',clock(frame)+' '+phase+' '+a.speed+'米每秒')
+   $('prev').disabled=i===0
+   $('next').disabled=i===samples.length-1
+ }
+ draw()
+}
+const canvas=document.querySelector('#trace canvas'),ctx=canvas.getContext('2d')
+const grid=document.createElement('canvas'),pen=grid.getContext('2d')
+let w,h,ratio,x,y,base
+const peak=Math.max(...samples.map(a=>a.speed))
+const top=Math.ceil(peak/300)*300
+function line(c,l,t,r,b,color,width=1) {
+ c.beginPath(); c.moveTo(l,t); c.lineTo(r,b); c.lineWidth=width; c.strokeStyle=color; c.stroke()
+}
+function paint() {
+ ratio=Math.min(3,window.devicePixelRatio||1)
+ w=canvas.clientWidth;h=canvas.clientHeight
+ if(!w||!h)return
+ for(const el of [canvas,grid]){
+   el.width=Math.round(w*ratio)
+   el.height=Math.round(h*ratio)
+   el.getContext('2d').scale(ratio,ratio)
+ }
+ base=h-20
+ x=f=>42+(w-49)*f/last
+ y=s=>base-(base-10)*s/top
+ pen.font="10px Menlo,Consolas,monospace"
+ pen.textAlign='right'
+ pen.fillStyle='#8daab8'
+ for(let j=0;j<4;j++){
+  const speed=top*j/3
+  pen.fillText(Math.round(speed),32,y(speed)+3)
+  line(pen,x(0),y(speed),x(last),y(speed),'#243a48')
+ }
+ pen.textAlign='center'
+ for(let s=0;s*fps<=last;s+=w<520?10:5){
+  line(pen,x(s*fps),6,x(s*fps),base,'#203643')
+  pen.fillText(s+'s',x(s*fps),h-3)
+ }
+ for(const {f,color} of stages){
+   const l=x(f)
+   pen.setLineDash([2,4]);line(pen,l,9,l,base,color+'8f')
+   pen.setLineDash([]);pen.fillStyle=color
+   pen.beginPath();pen.moveTo(l-3,3);pen.lineTo(l,8);pen.lineTo(l+3,3);pen.fill()
+ }
+ const g=pen.createLinearGradient(0,0,0,base)
+ g.addColorStop(0,'#77dce957');g.addColorStop(1,'#77dce902')
+ pen.beginPath()
+ let prev=0
+ for(const a of samples) {
+  pen.lineTo(x(a.f),y(prev))
+  pen.lineTo(x(a.f),y(a.speed))
+  prev=a.speed
+ }
+ pen.lineTo(x(last),base)
+ pen.strokeStyle='#86d9e8';pen.lineWidth=w<640?1.15:1.55;pen.lineJoin='round';pen.stroke()
+ pen.closePath();pen.fillStyle=g;pen.fill()
+ draw()
+}
+function draw() {
+ if(!w||!h)return
+ ctx.clearRect(0,0,w,h);ctx.drawImage(grid,0,0,w,h)
+ const probe=(f,color)=>{
+  const px=x(f),py=y(samples[find(f)].speed)
+  line(ctx,px,3,px,base+2,color,1.2)
+  ctx.beginPath();ctx.arc(px,py,3.7,0,Math.PI*2);ctx.fillStyle=color;ctx.strokeStyle='#07131e';ctx.lineWidth=1.25;ctx.fill();ctx.stroke()
+ }
+ probe(frame,'#ffcf84')
+ const f=hover>=0?hover:frame
+ if(hover>=0)probe(f,'#ecf6ff')
+ const a=samples[find(f)]
+ text('readout',clock(f)+'　'+describe(a)[0]+'　'+a.speed+' m/s')
+}
+const seek=$('seek')
+seek.onpointermove=e=>{
+ if(e.pointerType!=='mouse'||e.buttons){hover=-1;draw();return}
+ const r=canvas.getBoundingClientRect()
+ hover=Math.max(0,Math.min(last,Math.round(last*(e.clientX-r.left-42)/(w-49))))
+ draw()
+}
+seek.onpointerleave=()=>{hover=-1;draw()}
+seek.oninput=()=>move(Number(seek.value))
+seek.onpointerdown=()=>{hover=-1;movie.pause()}
+let request
+function display(t,info) {
+ if(movie.paused||movie.ended)return
+ locate(Math.floor((info?.mediaTime??movie.currentTime)*fps+.001))
+ schedule()
+}
+function schedule(){
+ if(movie.requestVideoFrameCallback)request=movie.requestVideoFrameCallback(display)
+ else request=requestAnimationFrame(display)
+}
+function stop(){
+ if(movie.cancelVideoFrameCallback)movie.cancelVideoFrameCallback(request)
+ else cancelAnimationFrame(request)
+}
+function move(f,resume=false) {
+ const playing=resume&&!movie.paused
+ movie.pause()
+ hover=-1
+ locate(f)
+ if(movie.error)return
+ $('cover').hidden=true
+ movie.currentTime=(frame+.45)/fps
+ if(playing)start()
+}
+function setStatus(playing) {
+ const s=playing?'暂停':'播放'
+ $('go').setAttribute('aria-label',s)
+ $('go').title='空格 · '+s
+ $('goIcon').setAttribute('d',playing?'M6 4h3v16H6ZM15 4h3v16h-3Z':'M6 3 20 12 6 21Z')
+}
+function start(){
+ $('cover').hidden=true
+ if(frame===last||movie.ended)move(0)
+ movie.play().catch(e=>{if(e.name!=='AbortError')$('err').hidden=false})
+}
+function toggle() {if(movie.paused)start();else movie.pause()}
+movie.onplay=()=>{stop();setStatus(true);schedule()}
+movie.onpause=()=>{stop();setStatus(false)}
+movie.onended=()=>locate(last)
+movie.onseeked=()=>{if(movie.paused && document.fullscreenElement===movie)locate(Math.floor(movie.currentTime*fps))}
+movie.onerror=()=>{ $('err').hidden=false;$('go').disabled=true;$('cover').hidden=true }
+if(movie.error)movie.onerror()
+movie.onclick=$('go').onclick=$('cover').onclick=toggle
+function step(n) {move(samples[Math.max(0,Math.min(samples.length-1,index+n))].f)}
+$('prev').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+$('audio').onclick=()=>{
+ movie.muted=!movie.muted
+ $('audio').title=movie.muted?'开启声音':'静音'
+ $('audio').setAttribute('aria-label',$('audio').title)
+ $('soundIcon').setAttribute('d',movie.muted?'M17 9l6 6m0-6-6 6':'M17 8q4 4 0 8m3-11q6 7 0 14')
+}
+$('rate').onclick=()=>{
+ const rates=[1,.5,.25,1.5,2]
+ movie.playbackRate=rates[(rates.indexOf(movie.playbackRate)+1)%rates.length]
+ text('rate',movie.playbackRate+'×')
+}
+$('full').onclick=async()=>{
+ $('cover').hidden=true
+ if(movie.requestFullscreen)await movie.requestFullscreen().catch(()=>{})
+ else movie.webkitEnterFullscreen?.()
+}
+document.addEventListener('fullscreenchange',()=>{movie.controls=document.fullscreenElement===movie})
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||document.fullscreenElement)return
+ switch(e.code){
+  case 'Space':
+   if(e.target.matches('button:focus-visible')&&e.target.id!=='go')return
+   if(!e.repeat)toggle()
+   break
+  case 'ArrowLeft':step(-1);break
+  case 'ArrowRight':step(1);break
+  case 'Home':move(0);break
+  case 'End':move(last);break
+  default:return
+ }
+ e.preventDefault()
+})
+locate(0)
+new ResizeObserver(paint).observe(canvas)
+paint()
+})()
+</script>
+</body>
+</html>

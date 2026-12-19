@@ -1,0 +1,561 @@
+/* Inspection takes over the display without taking over the ship. */
+#services .sliphead .stationInsignia {
+  margin: 0;
+  align-content: center;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  gap: 2px;
+}
+#services .sliphead .stationInsignia:hover {
+  background: #ffe2a31c;
+  color: #ffe7af;
+}
+dialog.yardview {
+  --ice: #91deed;
+  --rule: #91bfdb36;
+  --small: #a6bdcb;
+  --pad: clamp(16px, 1.6vw, 32px);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  background: #030a12;
+  color: #e1edf7;
+  border: none;
+  outline: none;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.yardview[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(329px, 25.75vw, 475px);
+  grid-template-rows: 54px minmax(0, 1fr) 52px;
+}
+.yardview::backdrop {
+  background: #010712;
+}
+.yardview header,
+.yardview header strong,
+.yard-bread,
+.yard-tools,
+.yardview button,
+.yard-record h3,
+.yard-neighbours h4 {
+  display: flex;
+  align-items: center;
+}
+.yardview header {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(100deg, #162738, #0c1926 46%, #0b1724);
+  padding: 0 var(--pad);
+  gap: 18px;
+}
+.yardview header strong {
+  font-size: 16px;
+  letter-spacing: 2px;
+  gap: 8px;
+  flex: none;
+}
+.yardview header strong svg {
+  color: #ecbc7c;
+}
+.yardview [data-read] {
+  height: 32px;
+  min-width: 31px;
+  flex: none;
+  color: #b6cede;
+  font: inherit;
+  white-space: nowrap;
+  padding: 0 8px;
+  gap: 6px;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+.yardview [data-read]:disabled {
+  opacity: 0.34;
+}
+.yardview [data-read='map'] {
+  color: #aadce6;
+  background: #5aaac012;
+  border-color: #a3d0e53b;
+}
+.yardview [data-read][aria-pressed='true'] {
+  background: #4ad5ec12;
+  color: var(--ice);
+  border-color: #78dbec4d;
+}
+.yardview [data-read]:hover:not(:disabled) {
+  background: #629bb827;
+  border-color: #99c9e554;
+  color: #fff;
+}
+.yardview [data-read='close']:hover {
+  background: #de856f30;
+}
+.yard-bread {
+  min-width: 0;
+  gap: 10px;
+  color: #a2c1d7;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.yard-bread span:last-child {
+  color: #d4edf9;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.yard-bread svg {
+  color: #7490a4;
+  flex: none;
+}
+.yard-paper {
+  background: #081728;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.yard-paper canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.yard-paper canvas:active {
+  cursor: grabbing;
+}
+.yard-identity,
+.yard-angle {
+  pointer-events: none;
+  position: absolute;
+  top: var(--pad);
+  filter: drop-shadow(0 1px 6px #03080e);
+  line-height: 1.3;
+}
+.yard-identity {
+  max-width: 74%;
+  left: var(--pad);
+}
+.yard-identity small {
+  color: #eed19d;
+  font-size: 12px;
+  letter-spacing: 1.2px;
+  font-weight: 500;
+}
+.yard-identity h2 {
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(20px, 1.65vw, 34px);
+  font-weight: 500;
+  letter-spacing: 1.5px;
+  color: #f1f7fc;
+}
+.yard-angle {
+  right: var(--pad);
+  font-size: 12px;
+  color: #afc9dc;
+}
+.yard-tools {
+  background: #0d1b2a;
+  border-top: 1px solid var(--rule);
+  grid-column: 1;
+  grid-row: 3;
+  padding: 0 var(--pad);
+  gap: 6px;
+}
+.yard-tools i {
+  width: 1px;
+  height: 18px;
+  background: var(--rule);
+  margin: 0 8px;
+}
+.yard-tools small {
+  font-size: 12px;
+  color: #8faabe;
+  margin-left: 10px;
+}
+.yardview .yard-tools [data-read='minus'] {
+  margin-left: auto;
+}
+.yard-tools output {
+  min-width: 36px;
+  text-align: center;
+  color: #bdd6e4;
+}
+.yard-side {
+  --x: clamp(17px, 1.34vw, 25px);
+  grid-row: 2/4;
+  grid-column: 2;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(165deg, #0f2032, #091420 70%);
+  border-left: 1px solid var(--rule);
+}
+.yard-side small,
+.yard-side p,
+.yard-side dt {
+  color: var(--small);
+  font-weight: 400;
+  font-size: 12px;
+}
+.yard-record {
+  padding: var(--x) var(--x) 0;
+}
+.yard-record h3 {
+  gap: 10px;
+  font-weight: 500;
+  font-size: 18px;
+  color: #e8f5fc;
+  letter-spacing: 1px;
+}
+.yard-record h3 small {
+  margin-left: auto;
+  letter-spacing: 2px;
+}
+.yard-record h3 svg {
+  color: var(--ice);
+}
+.yard-side p {
+  margin: 8px 0 13px;
+  line-height: 1.7;
+  letter-spacing: 0.35px;
+}
+.yard-record dl {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto auto;
+  gap: 6px 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.yard-record dt {
+  overflow-wrap: anywhere;
+}
+.yard-record dd {
+  text-align: right;
+  color: #d4eaf4;
+}
+.yard-record .yard-size {
+  color: var(--ice);
+}
+.yard-neighbours h4,
+.yard-neighbours button {
+  width: 100%;
+  padding: 0 var(--x);
+  border-top: 1px solid #8fb7d21c;
+  background: #1938540a;
+}
+.yard-neighbours h4 {
+  position: sticky;
+  top: 0;
+  height: 41px;
+  font-weight: 500;
+  font-size: 13px;
+  background: #14283b;
+  color: #bbd9e9;
+  border-bottom: 1px solid #89b6cf24;
+}
+.yard-neighbours h4 span {
+  margin-left: auto;
+  color: #a0cbe0;
+  font-size: 12px;
+}
+.yard-neighbours button {
+  font: inherit;
+  text-align: left;
+  gap: 10px;
+  min-height: 57px;
+  padding-right: 11px;
+}
+.yard-neighbours button svg {
+  flex: none;
+  color: #80cde1;
+}
+.yard-neighbours button span {
+  min-width: 0;
+  flex: 1;
+}
+.yard-neighbours button span + span {
+  margin-left: auto;
+  flex: none;
+  text-align: right;
+}
+.yard-neighbours button b,
+.yard-neighbours button small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.yard-neighbours button b {
+  font-weight: 500;
+}
+.yard-neighbours button small {
+  margin-top: 2px;
+  color: #96b3c8;
+}
+.yard-neighbours button svg:last-child {
+  color: #7796ab;
+}
+.yard-neighbours button.yard-gate svg:first-child {
+  color: #beb4f1;
+}
+.yard-neighbours button.yard-local {
+  border-top: 1px solid var(--rule);
+  background: #3d9abb14;
+  color: #c4eefb;
+}
+.yard-neighbours button.yard-pair {
+  color: #f7d399;
+  background: linear-gradient(92deg, #cb935020, #c9974810);
+  border-color: #d1aa684c;
+}
+.yard-neighbours button.yard-pair svg:first-child {
+  color: #f0c98b;
+}
+.yard-neighbours button:is(.yard-local, .yard-pair):hover,
+.yard-neighbours button:hover {
+  background: #70cde323;
+  color: #c5f7ff;
+}
+.yard-neighbours p {
+  padding: 7px var(--x);
+  border-top: 1px solid var(--rule);
+}
+@media (max-width: 1160px) {
+  .yard-tools small {
+    display: none;
+  }
+  .yard-tools {
+    gap: 1px;
+  }
+  .yard-tools i {
+    margin: 0 3px;
+  }
+}
+@media (max-width: 950px), (max-height: 590px) {
+  .yardview[open] {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 304px);
+    grid-template-rows: 42px minmax(0, 1fr) 42px;
+    --pad: 10px;
+  }
+  .yard-identity small,
+  .yard-angle {
+    font-size: 11px;
+    letter-spacing: 0.3px;
+  }
+  .yard-identity h2 {
+    font-size: 17px;
+    margin-top: 2px;
+  }
+  .yardview header {
+    gap: 9px;
+  }
+  .yardview header strong {
+    font-size: 14px;
+  }
+  .yard-bread {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .yard-side {
+    --x: 12px;
+  }
+  .yard-record dt,
+  .yard-side small {
+    font-size: 11px;
+  }
+  .yard-tools {
+    padding: 0 6px;
+  }
+  .yard-tools i {
+    display: none;
+  }
+  .yardview .yard-tools [data-read] {
+    padding: 0 5px;
+    font-size: 12px;
+    gap: 4px;
+    min-width: 28px;
+  }
+  .yard-neighbours button {
+    gap: 6px;
+    min-height: 50px;
+    font-size: 12px;
+    padding-right: 8px;
+  }
+  .yard-record h3 {
+    font-size: 15px;
+  }
+  .yard-record dl {
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .yard-record p {
+    margin: 6px 0;
+  }
+}
+@media (max-width: 825px), (max-height: 530px) {
+  .yard-tools [data-read] span:not(:only-child) {
+    display: none;
+  }
+  .yard-angle {
+    display: none;
+  }
+  .yard-identity {
+    max-width: 96%;
+  }
+}
+@media (max-width: 680px) and (min-height: 485px), (max-width: 570px) {
+  .yardview[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 43px minmax(0, 1fr) 40px 36dvh;
+    font-size: 12px;
+  }
+  .yard-side {
+    grid-column: 1;
+    grid-row: 4;
+    border-top: 1px solid var(--rule);
+    border-left: none;
+  }
+  .yardview header {
+    gap: 4px;
+  }
+  .yardview header strong {
+    letter-spacing: 1px;
+  }
+  .yard-bread span:not(:last-child),
+  .yard-bread svg {
+    display: none;
+  }
+  .yard-bread {
+    margin: 0 4px;
+  }
+  .yardview .yard-tools [data-read] {
+    padding: 0 3px;
+  }
+  .yardview [data-read] {
+    min-width: 26px;
+    padding: 0 5px;
+  }
+  .yard-tools output {
+    min-width: 30px;
+  }
+  .yard-identity h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .yardview header strong svg,
+  .yard-tools output {
+    display: none;
+  }
+}
+@media (max-width: 1199px) {
+  #services .sliphead .stationInsignia .icon {
+    height: 18px;
+  }
+}
+
+/* The labels are in CSS pixels. The two projected meshes and their
+   measuring lines are drawn by the same kilometre-scaled camera. */
+.yardview.along :is(.yard-identity, .yard-angle) { display: none; }
+.yard-captions:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  pointer-events: none;
+  text-shadow: 0 1px 8px #000;
+  font-variant-numeric: tabular-nums;
+  container-type: size;
+}
+.stacked .yard-captions:not([hidden]) {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.yard-captions > div {
+  --paint: #90eff7;
+  min-width: 0;
+  padding: min(2cqw, 3cqh, 26px);
+  border-top: 2px solid var(--paint);
+  background: linear-gradient(180deg, #06121ed9, transparent 25%, transparent 78%, #03111b42);
+}
+.yard-captions > div + div { --paint: #f5c58c; }
+.yard-captions :is(small, b, span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yard-captions small {
+  color: var(--paint);
+  letter-spacing: .08em;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.yard-captions b {
+  font-weight: 500;
+  margin-block: 2px 4px;
+  font-size: clamp(15px, 2.14cqw, 24px);
+  color: #f4fbff;
+}
+.yard-captions span { font-size: 13px; color: #c4d7e9; }
+.yard-choice {
+  padding: 12px var(--pad);
+  background: linear-gradient(155deg, #263c52a8, #111e2d80);
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.yard-choice label, .yard-arithmetic, .yard-side-measure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.yard-choice label {
+  color: #f5c58c;
+  margin-bottom: 11px;
+}
+.yard-choice select {
+  background-color: #0a1522;
+  color-scheme: dark;
+  border: 1px solid #b6dbff54;
+  color: #e7f5ff;
+  cursor: pointer;
+  padding: 5px;
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.yard-choice select:is(:hover, :focus-visible) { border-color: var(--ice); }
+.yard-arithmetic b { color: var(--ice); font-weight: 500; }
+.yard-side-measure { margin-top: 4px; color: #a5bbd1; }
+@container (max-width: 619px) or (max-height: 395px) {
+  .yard-captions > div { padding: 7px 9px; }
+  .yard-captions b { font-size: 14px; margin-block: 0 1px; }
+  .yard-captions :is(small, span) { font-size: 10px; line-height: 12px; }
+}
+@media (max-width: 550px) {
+  .yardview [data-read='along'] svg { display: none; }
+  .yardview .yard-bread { display: none; }
+  .yardview header [data-read='along'] { margin-left: auto; }
+  .yard-choice { padding-block: 8px; }
+  .yard-choice label { margin-bottom: 5px; }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>连接演习舱</title>
+<style>body{color:#9bc6d4;background:#07111c;font:14px/2 system-ui;margin:8vw}</style>
+<body>正在核对演习席位…
+<script>
+'use strict'
+const room=__PARENT_ORIGIN__
+if (window.parent!==window) {
+  const request=()=>parent.postMessage({type:'flight-ready'},room)
+  const clock=setInterval(request,500)
+  addEventListener('message',function admit(event){
+    if (event.origin!==room || event.source!==parent || event.data?.type!=='flight-seat') return
+    if (!/^[a-zA-Z0-9_-]{43}$/.test(event.data.key)) return
+    clearInterval(clock)
+    removeEventListener('message',admit)
+    // This child origin is newly allocated. The temporary pilot is a guest, so the
+    // game does not add them to the regular pilot picker or localStorage.
+    delete sessionStorage.swPending
+    sessionStorage.swGuest=event.data.key
+    location.replace('/?quick=1')
+  })
+  request()
+} else document.body.textContent='请从本地舰队演习入口打开。'
+</script>
+</body></html>

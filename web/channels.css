@@ -1,0 +1,223 @@
+/* The number is the owner's actual sensor channel. It remains in place
+   through acquisition, selection changes and vacant neighbouring slots. */
+#locks > [data-channel-slot] {
+  --sensor: #a9d4de;
+  background: linear-gradient(104deg, #1d3a4bcf, #081423ed 56%);
+  border-radius: 1px;
+}
+#locks > [data-channel-slot].chosen {
+  --sensor: #8fffee;
+  background: linear-gradient(104deg, #14545bec, #0b1d29ea 70%);
+  box-shadow: inset 0 2px #87fff260;
+}
+#locks > [data-channel-slot][data-acquiring] {
+  --sensor: #ffda96;
+  background: linear-gradient(104deg, #423020ed, #111824ee 73%);
+  box-shadow: inset 0 1px #ffdaa367;
+}
+#locks > [data-channel-slot]::before,
+#markers .symbol[data-channel-slot]::before {
+  content: attr(data-channel-slot);
+  position: absolute;
+  font: 600 10px/14px var(--digits);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+  text-align: center;
+  background: #081521ed;
+  color: var(--sensor, #a5f7f6);
+  border: 1px solid #7bbbcc5e;
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  text-shadow: none;
+  z-index: 1;
+}
+#locks > [data-channel-slot]::before {
+  top: 0;
+  left: 0;
+  border-left: 0;
+  border-top: 0;
+}
+/* Keep the four-character duty tag on the thumbnail. It must never
+   cover a leading digit of the range or lock countdown. */
+@container slot (min-width: 122px) {
+  body > #locks > [data-channel-slot] .subject:not([data-job='']) .lockThumb {
+    flex: 0 0 38px;
+  }
+}
+body > #locks > [data-channel-slot] .subject:not([data-job=''])::after {
+  content: attr(data-job);
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  width: 42px;
+  letter-spacing: 0;
+  box-sizing: border-box;
+  padding: 1px 0;
+  background: #020e18ed;
+  color: var(--sensor);
+  text-align: center;
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: none;
+}
+#markers .symbol[data-channel-slot] {
+  position: relative;
+}
+#markers .symbol[data-channel-slot]::before {
+  left: -12px;
+  top: -10px;
+}
+#markers .acquiring .symbol[data-channel-slot]::before {
+  --sensor: #ffda96;
+  top: -14px;
+  left: -15px;
+}
+#markers .scan-clock {
+  display: none;
+}
+#markers .acquiring.selected .scan-clock {
+  display: block;
+  width: max-content;
+  padding: 1px 5px;
+  margin: 3px auto 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-style: normal;
+  color: #ffdb96;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  background: #1a150fe8;
+  border-bottom: 1px solid #eab95280;
+}
+#markers .marker.acquiring.selected .lock {
+  color: #ffdc8e;
+}
+@media (max-width: 899px) {
+  #overview #locks > [data-channel-slot] .subject {
+    padding-left: 18px;
+  }
+  #overview #locks > [data-channel-slot]::before {
+    height: 13px;
+    line-height: 12px;
+    width: 13px;
+  }
+}
+
+/* Fit all four when there is room, preserving a usable close button.
+   In the narrowest side pocket use the existing horizontal scroll. */
+body > #locks {
+  gap: 4px;
+}
+body > #locks > [data-channel-slot] {
+  container: slot / inline-size;
+  width: 148px;
+  flex: 0 1 148px;
+  min-width: 58px;
+}
+@media (min-width: 900px) and (max-width: 1060px) {
+  body.tracking > #locks {
+    --right-edge: 268px;
+  }
+}
+@media (max-width: 899px) and (min-height: 541px) {
+  body:not(.range-open) > #locks {
+    top: calc(var(--top) + 112px);
+    max-width: calc(100vw - 20px);
+  }
+  body:not(.range-open).tracking > #banner {
+    top: calc(var(--top) + 166px);
+  }
+  body:not(.range-open).tracking > #toasts {
+    top: calc(var(--top) + 204px);
+  }
+}
+@container slot (max-width:135px) {
+  body > #locks > [data-channel-slot] .subject {
+    gap: 5px;
+    padding-inline: 6px 4px;
+    height: 49px;
+  }
+  body > #locks .subject :is(b, small) {
+    font-size: 11px;
+  }
+  body > #locks .lockThumb {
+    width: 29px;
+  }
+  body > #locks .lockThumb img {
+    width: 29px;
+  }
+  body > #locks > [data-channel-slot] .subject:not([data-job=''])::after {
+    width: 37px;
+    font-size: 9px;
+    padding: 0;
+    left: 2px;
+  }
+  body > #locks > [data-channel-slot] .subject:not([data-job='']) .lockThumb {
+    flex-basis: 32px;
+  }
+}
+@container slot (max-width:121px) {
+  body > #locks .lockThumb {
+    display: none;
+  }
+  body > #locks > [data-channel-slot] .subject:not([data-job=''])::after {
+    display: none;
+  }
+  body > #locks > [data-channel-slot] .subject {
+    text-align: center;
+    justify-content: center;
+    padding: 6px 2px;
+  }
+  body > #locks > [data-channel-slot] .subject b {
+    padding-inline: 14px 17px;
+  }
+  body > #locks > [data-channel-slot] .subject small {
+    display: block;
+    line-height: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@container slot (max-width:98px) {
+  body > #locks > [data-channel-slot] .subject small[data-brief] {
+    font-size: 0;
+  }
+  body > #locks > [data-channel-slot] .subject small[data-brief]::after {
+    content: attr(data-brief);
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  body > #locks > [data-channel-slot] .subject > span:not(.lockThumb) {
+    width: 100%;
+  }
+}
+@container slot (max-width:80px) {
+  body > #locks > [data-channel-slot] .subject {
+    display: block;
+    padding: 0 0 3px;
+  }
+  body > #locks > [data-channel-slot] .subject b {
+    display: none;
+  }
+  body > #locks > [data-channel-slot] .subject small[data-brief] {
+    margin-top: 0;
+  }
+  body > #locks > [data-channel-slot] .subject small[data-brief]::after {
+    font-size: 10px;
+  }
+  body > #locks > [data-channel-slot] .lockThumb {
+    display: grid;
+    margin: 2px auto 0;
+    width: 24px;
+    height: 25px;
+  }
+  body > #locks > [data-channel-slot] .lockThumb :is(img, svg, .pict) {
+    width: 22px;
+    height: 22px;
+  }
+  body > #locks > [data-channel-slot] .lockThumb::after {
+    width: 26px;
+  }
+}

@@ -1,0 +1,84 @@
+
+> starwake@0.8.0 test:all
+> npm test && npm run test:browser && npm run test:regions
+
+
+> starwake@0.8.0 test
+> go test ./... && node tests/routes.mjs && node tests/motion.mjs && node tests/stream.mjs
+
+ok  	starwake/cmd/load	0.133s
+?   	starwake/cmd/server	[no test files]
+?   	starwake/cmd/vault	[no test files]
+ok  	starwake/internal/sim	0.629s
+ok  	starwake/internal/transport	3.855s
+Routes verified for 24,576 directed links and 8,192 home-to-destination cases.
+PASS visual trajectories at 5, 2.5 and 1 Hz including stops, docking, jumps, stale tracks and respawns
+PASS JSON/S1/S2/S3 scene parity over 53 frames, 6 scope changes, reload, bytes incl. scope 21440 vs 106481
+
+> starwake@0.8.0 test:browser
+> node tests/routes.mjs --browser && node tests/browser.mjs && npm run test:systems && node tests/layout.mjs
+
+Routes verified for 24,576 directed links and 8,192 home-to-destination cases.
+Planner interactions passed at 1280 px.
+Planner interactions passed at 360 px.
+PASS WebGL, Blender mesh, HUD toggle, 3D camera, custom panel layout, compact mode and persistence
+PASS cargo, Ctrl click, Q/W/S hold and tap, Ctrl+Space, D gate, double-click approach, slip arrival and sampled velocity
+PASS two browsers, chat, fleet, broadcast
+PASS right click, multi-target lock, manufacture, fitting and module persistence
+PASS mining, claim, docking, player listing, partial fill, NPC sale, upgrade, reconnect
+PASS NPC combat, bounty, tactical display, gate transit and sector isolation
+PASS galaxy search and two-hop server-confirmed autopilot
+PASS mobile controls, no uncaught page errors or failed assets
+
+> starwake@0.8.0 test:systems
+> node tests/fieldguide.mjs && node tests/workshop.mjs && node tests/market.mjs && node tests/network.mjs && node tests/passport.mjs && node tests/chapters.mjs && node tests/surface.mjs && node tests/haul.mjs && node tests/accord.mjs && node tests/paint.mjs && node tests/honors.mjs
+
+PASS 8 NPC vessels, 3 entry points, relative scale, real-time telemetry, orbit, LOD, focus, rift
+PASS real 3D workshop, 8 ships, equipment installation, power, core upgrade, live vs preview stats, training queue and batch calculator
+PASS two clients, live quote protection, partial fills, refund, cancel, clearing, warehouse, vendor, reload, input focus
+PASS two pilots: guild charter, application, escaped announcement, donation, investment, role authorization, mail, contacts, union chat and reload
+PASS identity export, invalid phrase rejection, import in a fresh browser and restoration of the prior identity
+PASS first five campaign chapters through real mining, docking, industry, scanner, three reference waveform matches and durable rewards
+PASS 4096 worlds, globe rotation, construction, power, expansion, production, cancel and dismantle WebGL
+PASS two browsers: escrow, reload sealed cargo, autoroute, docking, delivery, settlement, destination warehouse [
+  {
+    id: 64,
+    items: [
+      0, 0, 0, 0, 0,  0, 0,
+      0, 0, 0, 0, 0, 25, 0,
+      0, 0, 0, 0
+    ]
+  }
+]
+PASS accord: 3 browser profiles from isolated fixtures, selection, revision, cancel, two signatures, shared express pay, 900 CR policy, archive, final vote, title, renewal, 9s production, 30 responsive checks
+PASS paint: 18 finishes, 8 hulls, 3 light rigs, locked preview, S3 peers, dock, flight, observer, switch and reload
+PASS honors: mined 400+, notification, title, paint, reload, 14/16 including exclusivity, 63 layout checks
+pages {
+  map: 4,
+  tasks: 6,
+  scan: 3,
+  ship: 5,
+  cargo: 3,
+  market: 4,
+  industry: 4,
+  skills: 2,
+  fleet: 2,
+  guild: 4,
+  mail: 4,
+  wallet: 3,
+  settings: 3,
+  profile: 4
+} checked 408 overflows 0 potential clipping 0
+[]
+
+> starwake@0.8.0 test:regions
+> node tests/regions.mjs
+
+Rendered 0 海洋行星 vela
+Rendered 1 气态巨行星 aurora
+Rendered 2 冰封行星 aurora
+Rendered 7 熔岩行星 nocturne
+Rendered 9 气态巨行星 vela
+Rendered 11 熔岩行星 aurora
+Rendered 14 冰封行星 nocturne
+Rendered 15 熔岩行星 nocturne

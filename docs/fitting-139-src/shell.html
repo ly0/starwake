@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>星潮 · 装配图鉴</title>
+<style><!--@style--></style>
+</head>
+<body>
+<a href="#family" class="skip">跳至装备目录</a>
+<header class="mast"><div class="body">
+  <a class="brand" href="#family" aria-label="星潮装配图鉴">
+    <svg width="37" height="36" viewBox="0 0 40 38" aria-hidden="true"><path d="M2 33 19 2l18 32-18-10zm8-7 9-6 10 6-10-17z" fill="currentColor" fill-rule="evenodd"/><path d="M1 26 39 14" stroke="#cbe9fa" stroke-width="1.1"/></svg>
+    <span>星潮<small>STARWAKE</small></span></a>
+  <nav aria-label="图鉴索引"><a href="#family">装备</a><a href="#loadout">实装模拟</a><a href="#training">技能</a><a href="#transfer">导入与导出</a></nav>
+  <div class="spacer"></div>
+  <span class="edition">离线图鉴　0.140.0</span>
+  <a class="launch" href="http://127.0.0.1:8787/" rel="noopener" target="_blank">进入游戏 <span>↗</span></a>
+</div></header>
+
+<main class="body">
+<div class="top" id="family">
+ <div><p class="eyebrow">舰船装备　/　124 个型号</p><h1>装配图鉴</h1></div>
+ <div class="shipbar">
+  <label>试装舰体<select id="ship" aria-label="选择试装舰体"></select></label>
+  <label>技能基准<select id="skills"><option value="path">完成所需训练</option><option value="start">起始技能</option><option value="max">全部 V</option></select></label>
+ </div>
+</div>
+<div class="series" id="series" aria-label="衍生型系列"></div>
+<div class="work">
+ <div class="visual">
+   <div class="instrument"><div class="grid"></div>
+    <div id="legend"></div>
+    <button id="model" type="button" aria-label="切换拆解或组装视图" aria-pressed="false"><img id="hero" alt="" width="448" height="448"></button>
+    <div class="artfoot"><span id="tag"></span><button data-do="explode" id="explode">拆解视图</button></div>
+   </div>
+   <div id="detail"></div>
+ </div>
+
+ <section class="catalog plane" aria-label="查找装备">
+   <div class="head"><span id="sectionName">衍生型</span><small id="count"></small></div>
+   <div class="filters"><input type="search" id="query" aria-label="搜索全部型号" placeholder="搜索装备、机构或技能"><select id="rack" aria-label="筛选槽位"></select></div>
+   <div class="tablehead row"><span>型号</span><span>技能</span><span>tf</span><span>MW</span></div>
+   <div class="list" id="choices"></div>
+   <div class="smallnote">行内列出基础 CPU 和栅格需求。实际数值随试装和技能基准变化。</div>
+ </section>
+
+ <section class="report plane" aria-label="替换前后比较">
+  <div class="head">装配效果 <small>当前方案　→　试装</small></div>
+  <div id="preview"></div>
+  <div class="commit">
+   <label for="destination">目标槽位</label><select id="destination"></select>
+   <div class="actions"><button data-do="fit" id="fit" class="primary">加入方案</button><button data-do="park" id="park">停用装入</button></div>
+   <div id="explain"></div>
+  </div>
+ </section>
+</div>
+<section id="loadout">
+ <div class="subhead"><div><p class="eyebrow">01　/　实装模拟</p><h2 id="shipname">巡光者</h2></div>
+  <div class="actions"><button data-do="undo" id="undo">撤销</button><button data-do="reset">恢复原装</button><button data-do="preset" class="light">试试勘探方案</button></div>
+ </div>
+ <div class="plane">
+  <div id="shipStats"></div>
+  <div id="racks"></div>
+  <div class="smallnote" id="flags"></div>
+ </div>
+</section>
+<div class="double">
+ <section id="training">
+  <p class="eyebrow">02　/　按起始角色估算</p><h2>要学哪些技能</h2>
+  <div class="box plane" id="courses"></div>
+ </section>
+ <section id="basket">
+  <p class="eyebrow">03　/　按空机库估算</p><h2>需要采购什么</h2>
+  <div class="box plane" id="bill"></div>
+ </section>
+</div>
+<section id="transfer">
+ <div class="subhead"><div><p class="eyebrow">04　/　方案码</p><h2>带回游戏</h2></div><a class="launch" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">进入游戏 <span>↗</span></a></div>
+ <div class="plane transfer">
+  <div><p>复制方案码，进入游戏按 <kbd>Alt</kbd> + <kbd>F</kbd>，在「装配方案 → 导入 / 导出」粘贴并点「导入并模拟」。</p>
+   <div class="export"><input id="code" readonly aria-label="当前 SW2 方案码" spellcheck="false"><button data-do="copy" class="primary">复制方案码</button></div>
+   <details><summary>展开装配清单</summary><textarea aria-label="装配清单" id="words" readonly rows="8" spellcheck="false"></textarea><button data-do="listcopy">复制清单</button></details>
+  </div>
+  <div><p>也可粘贴游戏的 SW2 码回到图鉴继续试装。图鉴按空机库估价。回到游戏后，点装备可分别核对本舰已装、本港机库和试装缺口。图鉴不读取存档或提交订单。</p>
+   <div class="export"><input id="from" placeholder="SW2-…" maxlength="64" spellcheck="false" aria-label="从游戏导入方案码"><button data-do="load">导入方案</button></div>
+   <div aria-live="polite" id="importNote"></div>
+  </div>
+ </div>
+</section>
+<section class="walk">
+ <p class="eyebrow">05　/　驾驶舱实录</p><h2>进港后，从哪里开始</h2>
+ <div class="double">
+  <figure><button data-do="image" data-i="0"><img src="<!--@family-->" alt="市场中比较六种导流加力燃烧器" loading="lazy"></button>
+    <figcaption><strong><kbd>B</kbd> 舰船装备 → 衍生型</strong>点型号核对售价、前置技能与交割站。异地交割的实物留在当地，按 Alt+C 查看装备机库。</figcaption></figure>
+  <figure><button data-do="image" data-i="1"><img src="<!--@study-->" alt="训练计划提供用时较短和书费较低的路线" loading="lazy"></button>
+    <figcaption><strong><kbd>K</kbd> 技能书与训练队列</strong>每种技能只需注入一次。达到要求后，右键或长按槽位，启用之前停用的设备。</figcaption></figure>
+ </div>
+</section>
+<footer>星潮　/　离线装配图鉴　<span>飞行员等级 1 · 无现有库存和排队训练 · 最终结果以游戏服务器为准</span></footer>
+</main>
+<dialog id="zoom"><button data-do="dismiss" autofocus>关闭 ×</button><div><img id="enlarged" alt=""></div></dialog>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<script id="catalog" type="application/json"><!--@data--></script>
+<script><!--@engine--></script>
+<script><!--@app--></script>
+</body>
+</html>

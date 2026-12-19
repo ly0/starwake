@@ -1,0 +1,735 @@
+/* Freight desk. A fixed heading and an independently scrolling bid sheet
+   keep live repricing from separating a batch from its destination. */
+#dialog[data-tab='merchant'] {
+  --width: 1150px;
+  --height: 736px;
+}
+.merchant-desk {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  --stroke: #91b9d332;
+  font-variant-numeric: tabular-nums;
+}
+.merchant-desk > header,
+.merchant-desk > header > div,
+.merchant-desk > footer,
+.trade-buttons,
+.trade-sums,
+.trade-check,
+.trade-range,
+.trade-track,
+.trade-passage,
+.merchant-foot,
+.trade-receipt,
+.merchant-stamp,
+.freight-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.merchant-desk > header {
+  padding: 9px 15px;
+  gap: 18px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--stroke);
+  background: #4c709513;
+}
+.merchant-desk > header b {
+  letter-spacing: 0.5px;
+}
+.merchant-desk > header .icon {
+  color: #eaca96;
+}
+.merchant-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(400px, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.merchant-board,
+.merchant-sheet {
+  min-width: 0;
+  min-height: 0;
+}
+.merchant-board {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--stroke);
+}
+.merchant-scroll,
+.merchant-sheet {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.merchant-scroll {
+  flex: 1;
+  background: #01091645;
+}
+.merchant-scroll:has(.void) {
+  display: grid;
+  align-items: center;
+}
+.freight-sort {
+  padding: 10px 12px 11px;
+  gap: 9px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.freight-sort label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 72px;
+}
+.freight-sort label:first-child {
+  flex-grow: 2;
+  min-width: 94px;
+}
+.freight-sort select {
+  min-width: 0;
+  width: 100%;
+  color: #d4e2f2;
+  background: #080f18a3;
+  border: 1px solid #7496ac75;
+  height: 29px;
+  border-radius: 0;
+  padding: 0 5px;
+  font-size: 12.5px;
+}
+.freight-sort .btn {
+  height: 29px;
+}
+.freight-sort .secure {
+  color: #95ebc4;
+  border-color: #7ed7b760;
+}
+.freight-sort .danger {
+  color: #ff9b83;
+  border-color: #ff916262;
+}
+.freight-sort .current {
+  color: #87d2ed;
+  border-color: #80d2ed66;
+}
+.market-line {
+  width: 100%;
+  display: grid;
+  grid-template-columns:
+    1.08fr minmax(168px, 1.98fr) minmax(66px, 0.94fr) minmax(56px, 0.75fr)
+    minmax(50px, 0.66fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #dce8ef;
+  border-bottom: 1px solid #8fb4d01a;
+}
+.market-line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-line > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.market-line > span:nth-child(n + 3) {
+  text-align: right;
+}
+.market-line b,
+.market-line small {
+  display: block;
+}
+.freight-sort select[data-orderby],
+.market-line small.mer-unit {
+  display: none;
+}
+.market-line .pict {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.market-line i {
+  color: #ffa28a;
+  font-style: normal;
+}
+.market-line:nth-child(2n) {
+  background: #839dc006;
+}
+button.market-line:hover {
+  background: #568ca222;
+}
+button.market-line.chosen {
+  background: linear-gradient(90deg, #3082a345, #4892ab29);
+  box-shadow: inset 2px 0 #70ddff;
+}
+button.market-line:focus-visible {
+  outline: 1px solid #73d6fe;
+  outline-offset: -1px;
+}
+.market-legend {
+  background: #9dbfd80f;
+  border-top: 1px solid var(--stroke);
+  color: #acc4d5;
+  font-size: 11.7px;
+  padding: 4px 19px 4px 12px;
+}
+.market-legend .btn.small {
+  padding: 0 1px;
+  min-height: 22px;
+  font-size: 11.5px;
+}
+.market-legend > span:nth-child(3) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.merchant-foot {
+  padding: 6px 12px;
+  justify-content: space-between;
+  border-top: 1px solid var(--stroke);
+  font-size: 12px;
+  color: #a8c6d7;
+}
+.merchant-desk > footer {
+  border-top: 1px solid var(--stroke);
+  padding: 7px 14px;
+}
+.merchant-sheet {
+  padding: 7px 14px 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  background: #18283a36;
+}
+.merchant-sheet > * {
+  flex-shrink: 0;
+}
+.trade-buttons {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trade-buttons .btn.small {
+  padding: 2px 6px;
+}
+.trade-buttons > *:last-child {
+  margin-left: auto;
+}
+.trade-buttons .trade-back {
+  display: none;
+}
+.trade-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 101px;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  background:
+    linear-gradient(90deg, #08111efa 0%, #0d192aea 36%, #141e363b),
+    url(media/winterfire.webp) 63% 47% / cover;
+  border: 1px solid #a2c2de2e;
+}
+.trade-cover img {
+  z-index: -1;
+  position: absolute;
+  right: 0;
+  width: 42%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.76;
+  filter: drop-shadow(0 0 9px #0e1523);
+}
+.trade-cover > div {
+  max-width: 82%;
+  text-shadow:
+    1px 1px 2px #040911,
+    0 0 5px #0a0d15;
+}
+#content .trade-cover h3 {
+  font-size: 16px;
+  margin: 5px 0;
+  line-height: 1.45;
+}
+#content .trade-cover small {
+  color: #f1cd91;
+  letter-spacing: 0.8px;
+}
+.trade-cover b {
+  color: #badaec;
+}
+.trade-sums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 1px 0 9px;
+  border-bottom: 1px solid var(--stroke);
+}
+.trade-sums b {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.trade-sums span:nth-child(2) > b,
+.trade-range strong {
+  color: #91e1ff;
+}
+.trade-sums > span:last-child {
+  text-align: right;
+}
+.trade-range {
+  justify-content: space-between;
+}
+.trade-range strong {
+  font-size: 16px;
+}
+.trade-meter {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  margin: -4px 0 0;
+}
+.trade-meter i {
+  background: var(--dye);
+  min-width: 1px;
+}
+.merchant-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.merchant-steps li {
+  padding: 8px 2px;
+  border-bottom: 1px solid #a5bdd625;
+}
+.merchant-steps li:first-child {
+  padding-top: 2px;
+}
+.trade-track {
+  font-size: 12.8px;
+  letter-spacing: 0.21px;
+}
+.trade-track span:first-child {
+  flex: 1;
+}
+.trade-track span:last-child {
+  min-width: 68px;
+  text-align: right;
+  color: #abd7f4;
+}
+.trade-passage {
+  justify-content: space-between;
+  gap: 3px 7px;
+  flex-wrap: wrap;
+  color: #9ab3c8;
+  margin-top: 4px;
+  font-size: 11.8px;
+}
+.trade-passage span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d7b990;
+  margin-left: auto;
+}
+.trade-check {
+  margin-top: auto;
+  flex-direction: column;
+  align-items: stretch;
+  font-size: 12px;
+  gap: 11px;
+}
+.trade-receipt,
+.merchant-stamp {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.merchant-stamp {
+  justify-content: flex-start;
+  color: #a2e4bc;
+  padding: 17px 10px;
+  gap: 15px;
+  background: #5bb4980e;
+  border-block: 1px solid #a8dbd02f;
+}
+.trade-receipt small {
+  margin-right: 8px;
+}
+@container workstation (max-width:1030px) {
+  .merchant-body {
+    grid-template-columns: minmax(0, 1.3fr) minmax(357px, 1fr);
+  }
+  .market-line {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .market-line .pict {
+    width: 25px;
+    height: 25px;
+  }
+  .merchant-sheet {
+    padding-inline: 10px;
+  }
+  .freight-sort {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .freight-sort .btn.small {
+    padding-inline: 6px;
+  }
+}
+@container workstation (max-width:865px) {
+  .merchant-desk > header {
+    gap: 5px 11px;
+    padding: 7px 10px;
+  }
+  .merchant-desk > header > div:first-child {
+    flex: auto;
+  }
+  .merchant-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .merchant-board,
+  .merchant-sheet {
+    flex: 1;
+    border: 0;
+  }
+  .merchant-sheet,
+  .show-sheet .merchant-board {
+    display: none;
+  }
+  .show-sheet .merchant-sheet,
+  .trade-buttons .trade-back {
+    display: flex;
+  }
+  .trade-cover img {
+    object-position: 86% 50%;
+  }
+  .market-line {
+    grid-template-columns: 1.18fr 2fr 0.94fr 0.86fr 0.8fr;
+  }
+}
+@container workstation (max-width:565px) {
+  .merchant-desk > header .grow,
+  .merchant-desk > header > div:nth-child(2),
+  .merchant-desk > footer {
+    display: none;
+  }
+  .merchant-desk > header > div:first-child {
+    width: 100%;
+  }
+  .merchant-desk > header {
+    font-size: 12px;
+  }
+  .merchant-desk > header .btn:last-child {
+    margin-left: auto;
+    padding-inline: 3px;
+  }
+  .freight-sort {
+    padding-block: 5px;
+    gap: 6px;
+  }
+  .freight-sort label {
+    flex-basis: 65px;
+    gap: 1px;
+  }
+  .freight-sort label:first-child {
+    min-width: 80px;
+  }
+  .market-line {
+    padding: 6px 6px;
+  }
+  .market-line > span:nth-child(4) {
+    display: none;
+  }
+  .market-line .pict {
+    display: none;
+  }
+  .market-line > span:nth-child(3) {
+    font-size: 11.5px;
+  }
+  .market-line .rating {
+    font-size: 10px;
+    padding: 0 3px;
+  }
+  .market-legend > span:nth-child(3),
+  .market-legend > span:nth-child(5) {
+    display: block;
+    font-size: 0;
+  }
+  .market-legend .btn.small {
+    display: none;
+  }
+  .market-legend > span:nth-child(2) {
+    font-size: 0;
+  }
+  .market-legend > span:nth-child(2)::after {
+    font-size: 11px;
+    content: '收货港';
+  }
+  .market-legend > span:nth-child(3)::after {
+    font-size: 11px;
+    content: '航时 / 航距';
+  }
+  .market-legend > span:nth-child(5)::after {
+    font-size: 11px;
+    content: '每分 / 单趟';
+  }
+  .market-line {
+    grid-template-columns: minmax(56px, 1.1fr) minmax(82px, 2.2fr) minmax(62px, 1.13fr) minmax(
+        58px,
+        0.99fr
+      );
+  }
+  .freight-sort select[data-orderby] {
+    display: block;
+    height: 25px;
+    color: #8fd9f1;
+    font-size: 12px;
+  }
+  .market-line small.mer-unit {
+    display: block;
+  }
+  .market-line small {
+    line-height: 1.31;
+  }
+  .trade-sums b {
+    font-size: 14px;
+    white-space: normal;
+  }
+  .trade-buttons {
+    gap: 3px;
+  }
+  .trade-buttons .btn.small {
+    padding: 3px 5px;
+  }
+  #content .trade-cover h3 {
+    font-size: 14px;
+  }
+  .trade-cover {
+    padding: 7px 9px;
+  }
+  .trade-cover img {
+    width: 36%;
+  }
+  .trade-range {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .trade-range strong {
+    font-size: 14px;
+  }
+  .trade-sums {
+    grid-template-columns: 1.15fr 1.07fr 1fr;
+    gap: 3px;
+  }
+  .merchant-desk .trade-receipt {
+    font-size: 12px;
+  }
+}
+
+.merchant-pages {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.merchant-pages .btn.small {
+  padding-inline: 8px;
+}
+#dialog[data-tab='merchant'] .merchant-sheet:has(.trade-receipt) {
+  gap: 8px;
+}
+@container workstation (max-width:565px) {
+  .freight-sort {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr 1fr;
+  }
+  .freight-sort button {
+    justify-content: center;
+  }
+  .freight-sort .btn.small {
+    font-size: 11.8px;
+    height: 25px;
+  }
+  .merchant-foot {
+    gap: 3px;
+    padding: 3px 5px;
+    font-size: 11px;
+  }
+  .merchant-pages {
+    gap: 4px;
+  }
+  .merchant-foot .btn.small {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+
+.freight-deck {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--stroke);
+  background: #07101d5e;
+}
+.freight-helm,
+.freq-fine {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0 16px;
+  padding: 11px 0;
+  flex-wrap: wrap;
+}
+.freight-helm > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 1px;
+  color: #c4e4f4;
+}
+.freight-helm .freq-summary {
+  display: none;
+}
+.freight-charts {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.btn.freq-card {
+  position: relative;
+  flex: 1;
+  flex-basis: 0;
+  min-height: 132px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  white-space: normal;
+  gap: 6px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--stroke);
+}
+.btn.freq-card:hover:not(:disabled) {
+  background: linear-gradient(90deg, #367da031, #29638118);
+}
+.freq-marks,
+.freq-titles {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+}
+.freq-titles > span,
+.freq-marks > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.freq-marks {
+  color: #a2d6f1;
+  font-size: 12px;
+}
+.freq-titles > span:first-child {
+  color: #ebf3fb;
+}
+.freq-marks > span:last-child,
+.freq-fine span {
+  color: #e9c892;
+}
+.freq-titles > span:last-child {
+  color: #c0dae8;
+  letter-spacing: 0.4px;
+}
+.freq-titles > span:last-child .icon {
+  color: #82def9;
+}
+.freight-segment {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 102px;
+  min-height: 46px;
+  flex: 1;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, #1239572e, #17437330 68%, #43638218),
+    repeating-linear-gradient(90deg, #afd7ff08 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(0deg, #a3ccf60a 0 1px, transparent 1px 24px);
+}
+.freq-fine {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--stroke);
+}
+@container workstation (max-width:865px) {
+  .freight-deck {
+    display: none;
+    flex: 1;
+    border-right: none;
+  }
+  .show-chart .freight-deck,
+  .freight-helm .freq-summary {
+    display: flex;
+  }
+  .show-chart .merchant-sheet {
+    display: none;
+  }
+}
+@container workstation (max-width:565px) {
+  .btn.freq-card {
+    padding: 6px 9px;
+    min-height: 155px;
+    gap: 4px;
+  }
+  .freq-titles {
+    font-size: 12px;
+  }
+  .freq-titles > small {
+    width: 100%;
+    order: 3;
+    text-align: left;
+  }
+  .freq-marks {
+    font-size: 11px;
+  }
+  .freq-marks > span:last-child {
+    margin-left: auto;
+  }
+  .freight-helm {
+    gap: 4px;
+    margin-inline: 9px;
+  }
+  .freight-helm > .grow {
+    display: none;
+  }
+  .freight-helm > span:first-child {
+    width: 100%;
+    font-size: 12px;
+  }
+  .freq-fine {
+    padding: 5px 9px;
+  }
+  .freight-helm .btn.small {
+    font-size: 11.4px;
+  }
+}

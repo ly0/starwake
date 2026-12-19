@@ -1,0 +1,16 @@
+=== RUN   TestPackedOwnerParity
+    owner_test.go:34: owner 108 bytes, JSON 373
+    owner_test.go:93: Verified 67 private records against JSON and rejected truncated or corrupted frames
+        
+--- PASS: TestPackedOwnerParity (0.05s)
+goos: darwin
+goarch: arm64
+pkg: starwake/internal/sim
+cpu: Apple M5 Ultra
+BenchmarkOwner
+BenchmarkOwner/json
+BenchmarkOwner/json-36         	  972495	      1424 ns/op	    1282 B/op	       3 allocs/op
+BenchmarkOwner/packed
+BenchmarkOwner/packed-36       	12752774	        90.31 ns/op	     128 B/op	       1 allocs/op
+PASS
+ok  	starwake/internal/sim	2.870s

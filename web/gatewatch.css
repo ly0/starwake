@@ -1,0 +1,764 @@
+/* The local watch temporarily occupies the objective column. */
+#gateWatch {
+  --gw-ink: #a2b8ca;
+  --gw-edge: #789bb335;
+  position: absolute;
+  z-index: 4;
+  width: min(254px, 100vw - 20px);
+  left: calc(var(--rail, 0px) + 18px);
+  top: calc(var(--top, 48px) + 89px);
+  max-height: calc(100dvh - var(--top, 48px) - 110px);
+  overflow: auto;
+  scrollbar-width: thin;
+  color: #deebf2;
+  background: linear-gradient(110deg, #07101ded, #0c1925da);
+  box-shadow: 0 6px 25px #01091636;
+  border: 1px solid var(--gw-edge);
+  border-left-color: #b2dee69a;
+  font: 12px/1.3 var(--font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+#gateWatch[hidden],
+.sighting #gateWatch,
+body:has(> #gateWatch:not([hidden])) .mission,
+body:has(> #dialog[open]:not(.folded)) #gateWatch {
+  display: none;
+}
+#gateWatch button {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 29px;
+  padding: 0 10px;
+}
+#gateWatch button:enabled:is(:hover, :focus-visible) {
+  background-color: #81d4fd20;
+  color: #fff;
+}
+#gateWatch button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#gateWatch .icon {
+  flex-shrink: 0;
+}
+.gw-heading,
+.gw-strip,
+.gw-range,
+.gw-event {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+}
+.gw-heading {
+  height: 31px;
+  background: linear-gradient(95deg, #17324488, #203c5644);
+  color: #b5ebe8;
+  border-bottom: 1px solid var(--gw-edge);
+  letter-spacing: 0.08em;
+}
+.gw-heading span {
+  margin-left: auto;
+  letter-spacing: 0;
+  color: var(--gw-ink);
+  font-size: 11px;
+}
+#gateWatch .gw-heading button {
+  width: 29px;
+  justify-content: center;
+  padding: 0;
+  margin-right: -9px;
+}
+#gateWatch .gw-axis {
+  height: 49px;
+  position: relative;
+  padding-bottom: 18px;
+  gap: 4px;
+}
+.gw-axis-info {
+  display: flex;
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 5px;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--gw-ink);
+  font-variant-numeric: tabular-nums;
+}
+.gw-axis-info b {
+  color: #deebf2;
+}
+.gw-axis-info output {
+  margin-left: auto;
+  color: #8edbd9;
+}
+.tactical .gw-axis-info output {
+  visibility: hidden;
+}
+body > :where(#viewport):has(> #world[data-watch-lane='mouth']) ~ #gateWatch .gw-axis {
+  background: #1b3b4a8c;
+  box-shadow: inset 0 -1px #9febee;
+}
+.gw-axis b {
+  font-weight: 500;
+}
+.gw-axis i {
+  color: #87c4dd;
+  font-style: normal;
+}
+.gw-axis span {
+  margin-left: auto;
+  color: #aacee7;
+  font-size: 11px;
+}
+.gw-axis .icon {
+  color: #92b2c7;
+}
+.gw-gauge {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 0 10px;
+}
+.gw-range {
+  color: var(--gw-ink);
+  font-size: 11px;
+  padding: 0 12px 8px;
+}
+.gw-range b {
+  color: #e8f3fc;
+  font-weight: 500;
+}
+.gw-range span:last-child {
+  margin-left: auto;
+  color: #7ecbc8;
+}
+.gw-sailing {
+  border-top: 1px solid var(--gw-edge);
+  padding: 4px 0;
+}
+.gw-sailing .icon,
+.gw-timing span,
+.gw-near span,
+.gw-strip {
+  color: var(--gw-ink);
+  font-size: 11px;
+}
+.gw-timing b,
+.gw-event b {
+  font-weight: 500;
+}
+.gw-timing strong,
+.gw-follow b,
+.gw-strip span {
+  margin-left: auto;
+}
+#gateWatch .gw-follow {
+  height: 23px;
+  font-size: 11px;
+  color: #b5dfee;
+}
+#gateWatch .gw-follow:disabled {
+  color: var(--gw-ink);
+  padding-left: 30px;
+}
+.gw-follow b {
+  font-weight: 400;
+}
+#gateWatch .inbound {
+  color: #76e2d7;
+}
+#gateWatch .outbound {
+  color: #ffcc8c;
+}
+.gw-strip {
+  height: 24px;
+  background: #789bb315;
+  border-block: 1px solid var(--gw-edge);
+}
+.gw-records {
+  max-height: 99px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.gw-records p {
+  font-size: 11px;
+  text-align: center;
+  color: var(--gw-ink);
+  margin: 13px 0;
+}
+.gw-event {
+  height: 31px;
+  font-size: 11px;
+  gap: 5px;
+  padding: 0 8px;
+}
+.gw-event + .gw-event {
+  border-top: 1px solid #8bc0ea11;
+}
+.gw-event time {
+  font-size: 10px;
+  color: var(--gw-ink);
+}
+.gw-event span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #d8e7ef;
+}
+.gw-event strong {
+  font-weight: 500;
+  white-space: nowrap;
+  margin-left: auto;
+}
+#gateWatch .gw-near {
+  border-top: 1px solid var(--gw-edge);
+  height: 34px;
+  gap: 5px;
+}
+.gw-near span {
+  white-space: nowrap;
+}
+.gw-near b {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.gw-near strong {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 500;
+  color: #eee1c0;
+}
+body:has(> #gateWatch:not([hidden])) #mission + #itinerary:not(:empty) {
+  top: calc(var(--top, 0px) + 513px);
+}
+@media (max-height: 755px) {
+  .gw-records {
+    max-height: 63px;
+  }
+  body:has(> #gateWatch:not([hidden])) #mission + #itinerary:not(:empty) {
+    top: calc(var(--top, 0px) + 476px);
+  }
+}
+@media (max-width: 899px), (max-height: 580px) {
+  #gateWatch {
+    top: calc(var(--top, 48px) + 63px);
+    left: 10px;
+    z-index: 9;
+    max-height: calc(100dvh - var(--top, 48px) - 78px);
+    background-color: #061423f7;
+  }
+  body:has(> #gateWatch:not([hidden])) #mission + #itinerary:not(:empty) {
+    display: none;
+  }
+}
+
+.gw-angles {
+  display: flex;
+  border-top: 1px solid var(--gw-edge);
+}
+.tactical .gw-angles {
+  display: none;
+}
+#gateWatch .gw-angles button {
+  flex: 1 0 auto;
+  width: auto;
+  min-width: 0;
+  padding: 0 6px;
+  white-space: nowrap;
+  justify-content: center;
+  color: #b4d7ec;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+/* Leave the aperture visible below the instruments on small screens.
+   All records stay available by scrolling the instrument. */
+@media (max-width: 899px) and (orientation: portrait) {
+  body > :where(#viewport):has(> #world[data-watch-lane='mouth']) ~ #gateWatch {
+    max-height: clamp(82px, calc(39dvh - var(--top, 48px) - 63px), 27dvh);
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 899px) and (max-height: 645px) and (orientation: portrait) {
+  body > :where(#viewport):has(> #world[data-watch-lane='mouth']) ~ #gateWatch {
+    max-height: 82px;
+  }
+}
+.gw-angles button + button {
+  border-left: 1px solid var(--gw-edge);
+}
+body > :where(#viewport):has(> #world[data-watch-lane='liner']) ~ :where(#gateWatch) .gw-angles [data-gw-angle='liner'],
+body > :where(#viewport):has(> #world[data-watch-lane='arrival']) ~ :where(#gateWatch) .gw-angles [data-gw-angle='arrival'] {
+  background: #1b3b4a8c;
+  box-shadow: inset 0 -1px #9febee;
+}
+
+#gateWatch .gw-heading [data-gw-fold] {
+  margin-right: -6px;
+}
+#gateWatch.gw-compact
+  :is(
+    .gw-gauge,
+    .gw-range,
+    .gw-angles,
+    .gw-axis,
+    .gw-strip,
+    .gw-near,
+    .gw-follow,
+    .gw-event:not(:first-child),
+    .gw-records p
+  ) {
+  display: none;
+}
+.gw-compact [data-gw-fold] .icon {
+  transform: rotate(180deg);
+}
+.gw-compact .gw-sailing {
+  padding: 0;
+}
+.gw-compact .gw-records {
+  max-height: 34px;
+}
+body:has(> #gateWatch.gw-compact:not([hidden])) #mission + #itinerary:not(:empty) {
+  top: calc(var(--top, 0px) + 197px);
+}
+#gateWatch .gw-heading [data-gw-look] {
+  color: #8fc4d9;
+  margin-right: -5px;
+}
+#gateWatch .gw-heading:has([data-gw-look]) {
+  gap: 4px;
+  letter-spacing: 0.02em;
+}
+#gateWatch .gw-heading:has([data-gw-look]) strong {
+  white-space: nowrap;
+}
+
+#gateWatch.gw-compact :is(.gw-pair, .gw-orbit-row) {
+  display: none;
+}
+.gw-pair {
+  background: linear-gradient(110deg, #0d1d2a8f, #14283d91);
+  border-top: 1px solid var(--gw-edge);
+}
+#gateWatch .gw-inset {
+  height: auto;
+  text-align: left;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.gw-inset svg {
+  width: 42%;
+  flex: none;
+}
+.gw-inset span {
+  line-height: 1.5;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b4d7ec;
+}
+.gw-inset b {
+  display: block;
+  color: #8dedde;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gw-inset small {
+  display: block;
+  color: var(--gw-ink);
+  font-size: 11px;
+}
+.gw-orbit-row {
+  display: flex;
+  border-top: 1px solid var(--gw-edge);
+}
+#gateWatch .gw-orbit-row button {
+  flex: 1 0 auto;
+  justify-content: center;
+  width: auto;
+  color: #bfdaee;
+  font-size: 11px;
+  padding: 0 4px;
+}
+#gateWatch .gw-orbit-row button + button {
+  border-left: 1px solid var(--gw-edge);
+}
+#gateWatch [data-gw-transfer]:enabled {
+  color: #91e8ee;
+  background-color: #4fafbe1c;
+}
+#gateWatch [data-gw-transfer]:disabled {
+  color: #a4becc;
+}
+
+#gateWatch.gw-in-flight
+  :is(.gw-gauge, .gw-range, .gw-angles, .gw-strip, .gw-records, .gw-sailing, .gw-near) {
+  display: none;
+}
+
+/* Gate-end projection. The same controls work with or without a 3D view. */
+#gateWatch .gw-angles [data-gw-angle='berths'] {
+  gap: 4px;
+}
+#gateWatch .gw-angles em {
+  color: #8cf2e3;
+  font: inherit;
+}
+#gateWatch .gw-angles [aria-pressed='true'] {
+  background-color: #154254cc;
+  box-shadow: inset 0 -1px #92dfec;
+  color: #fff;
+}
+.tactical .gw-angles {
+  display: flex;
+}
+.tactical #gateWatch .gw-angles button:not([data-gw-angle='berths']) {
+  display: none;
+}
+#gateWatch.gw-berth-mode
+  :is(
+    .gw-pair,
+    .gw-orbit-row,
+    .gw-sailing,
+    .gw-strip,
+    .gw-records,
+    .gw-gauge,
+    .gw-range,
+    .gw-axis,
+    .gw-axis-info
+  ),
+#gateWatch.gw-compact .gw-berths,
+#gateWatch.gw-in-flight .gw-berths,
+#gateWatch .gw-berths[hidden],
+#gateWatch .gb-idle :is(.gb-contact, .gb-fact, .gb-peer, .gb-actions),
+#gateWatch .gb-chart .gb-actions {
+  display: none;
+}
+.gb-title,
+.gb-fact,
+#gateWatch .gb-peer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 26px;
+  font-size: 11px;
+  padding: 0 9px;
+  color: #aac7d3;
+}
+.gb-title {
+  background: #19374a55;
+}
+.gb-title b,
+.gb-fact b,
+.gb-peer strong {
+  font-weight: 500;
+  color: #e5eff6;
+  white-space: nowrap;
+}
+#gateWatch .gb-peer span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#gateWatch .gb-peer strong {
+  color: #ffd99a;
+}
+.gb-plot {
+  width: 100%;
+  position: relative;
+  aspect-ratio: 252/150;
+  background: radial-gradient(ellipse at 50% 40%, #12354caa, #070e18bb 86%);
+  overflow: hidden;
+}
+.gb-plot svg,
+.gb-plot [data-gb='pins'],
+.gb-plot [data-gb='empty'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gb-plot [data-gb='empty']:not([hidden]) {
+  display: grid;
+  place-items: center;
+  letter-spacing: 2px;
+  color: #bfdcec;
+  font-size: 11px;
+}
+#gateWatch .gb-pin {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: none;
+  border-radius: 50%;
+  --light: #98e9db;
+  box-shadow: none;
+}
+#gateWatch .gb-pin i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #112d38;
+  background: var(--light);
+  box-shadow: 0 0 5px var(--light);
+  transform: rotate(45deg);
+}
+#gateWatch .gb-pin[data-depth='low'] {
+  --light: #8ebdff;
+}
+#gateWatch .gb-pin.gb-own {
+  --light: #fff;
+}
+#gateWatch .gb-pin.gb-own i {
+  width: 8px;
+  height: 8px;
+}
+#gateWatch .gb-pin.gb-next {
+  --light: #ffe1aa;
+}
+#gateWatch .gb-pin:is(.gb-picked, :hover, :focus-visible) {
+  outline: 1px solid #c3fbff;
+  outline-offset: -2px;
+  z-index: 3;
+  background: #19728355;
+}
+#gateWatch .gb-pin.gb-picked {
+  --light: #ffcc76;
+  outline-color: #ffd58a;
+  pointer-events: auto;
+  z-index: 2;
+}
+#gateWatch .gb-contact,
+#gateWatch .gb-actions {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--gw-edge);
+}
+#gateWatch .gb-contact {
+  min-height: 48px;
+  border-bottom: 1px solid var(--gw-edge);
+}
+#gateWatch .gb-contact button {
+  width: 32px;
+  min-width: 32px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+.gb-contact > span {
+  flex: auto;
+  min-width: 0;
+  text-align: center;
+}
+.gb-contact b,
+.gb-contact small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.gb-contact small {
+  font-size: 10px;
+  color: #92b5c7;
+  margin-top: 3px;
+}
+#gateWatch .gb-actions button {
+  padding: 0 2px;
+  justify-content: center;
+  color: #bbe3eb;
+  height: 32px;
+  font-size: 11px;
+}
+#gateWatch .gb-actions button + button {
+  border-left: 1px solid var(--gw-edge);
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #gateWatch.gw-berth-mode:not(.gw-compact) {
+    width: min(272px, 100vw - 20px);
+    max-height: min(41dvh, 341px);
+    overscroll-behavior: contain;
+  }
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gw-near {
+    display: none;
+  }
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-plot {
+    width: 76%;
+    margin: 0 auto;
+  }
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-fact {
+    height: 22px;
+  }
+}
+@media (max-height: 580px) {
+  #gateWatch.gw-berth-mode {
+    max-height: calc(100dvh - var(--top, 48px) - 76px);
+  }
+}
+
+.marker.berth-contact:not(:hover, :focus-visible) {
+  opacity: 0;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-actions button {
+    height: 29px;
+  }
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-peer,
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-title {
+    height: 23px;
+  }
+}
+
+@media (max-width: 490px) and (max-height: 660px) {
+  #gateWatch.gw-berth-mode:not(.gw-compact) {
+    width: min(47vw, 201px);
+    max-height: calc(100dvh - 221px);
+    top: calc(var(--top, 48px) + 60px);
+  }
+  #gateWatch.gw-berth-mode .gw-heading {
+    background: #132636;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    gap: 1px;
+    padding: 0 4px;
+  }
+  #gateWatch.gw-berth-mode .gw-heading span,
+  #gateWatch.gw-berth-mode .gw-heading > .icon,
+  #gateWatch.gw-berth-mode .gw-angles button .icon {
+    display: none;
+  }
+  #gateWatch.gw-berth-mode .gw-heading strong {
+    margin-right: auto;
+    font-size: 11px;
+  }
+  #gateWatch.gw-berth-mode .gw-heading button,
+  #gateWatch.gw-berth-mode .gw-heading button[data-gw-fold] {
+    width: 22px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+  }
+  #gateWatch.gw-berth-mode .gw-angles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #gateWatch.gw-berth-mode .gw-angles button {
+    height: 24px;
+    font-size: 10px;
+    padding: 0;
+    letter-spacing: 0;
+  }
+  #gateWatch.gw-berth-mode:not(.gw-compact) .gb-plot {
+    width: 100%;
+  }
+  #gateWatch.gw-berth-mode .gb-contact button {
+    min-width: 20px;
+    width: 20px;
+  }
+  #gateWatch.gw-berth-mode .gb-contact small {
+    font-size: 9px;
+  }
+  #gateWatch.gw-berth-mode :is(.gb-peer, .gb-title, .gb-fact) {
+    font-size: 10px;
+    padding: 0 5px;
+    gap: 2px;
+  }
+  #gateWatch.gw-berth-mode .gb-actions button {
+    font-size: 10px;
+    white-space: nowrap;
+    padding: 0;
+  }
+  #gateWatch.gw-berth-mode .gb-actions button .icon {
+    display: none;
+  }
+}
+@media (max-width: 899px) and (max-height: 530px) {
+  #gateWatch.gw-berth-mode:not(.gw-compact) {
+    max-height: calc(100dvh - 218px);
+  }
+  #gateWatch.gw-berth-mode .gw-heading {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: #142938;
+  }
+}
+
+/* Leave room for the actual hull on small screens while following one.
+   The step buttons, nearest neighbour and full view remain available. */
+@media (max-width: 899px) {
+  #gateWatch.gw-berth-mode .gb-close .gb-plot {
+    display: none;
+  }
+}
+
+#gateWatch .gb-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 5px;
+}
+#gateWatch .gb-actions button[aria-pressed='true'] {
+  color: #f5fffe;
+  background: linear-gradient(0deg, #19606c9e, #1c424f5e);
+  box-shadow: inset 0 -1px #80e4e0aa;
+}
+
+/* On a narrow bridge, the watch occupies the standalone message slot.
+   Keep the live clock in view without duplicating the underlying warning. */
+#gateWatch .gw-grace {
+  display: none;
+}
+@media (max-width: 1120px) {
+  body:not(.sighting):not(:has(> #dialog[open]:not(.folded))):has(
+      #gateWatch:not([hidden]) .gw-grace:not([hidden])
+    )
+    > #banner[data-receiving] {
+    display: none;
+  }
+  #gateWatch .gw-heading:has(.gw-grace:not([hidden])) {
+    position: sticky;
+    background-color: #0b2030;
+    top: 0;
+    z-index: 6;
+  }
+  #gateWatch .gw-grace:not([hidden]) {
+    display: block;
+    white-space: nowrap;
+    color: #98f8dd;
+    font-size: 11px;
+    margin-left: auto;
+    letter-spacing: 0;
+  }
+  #gateWatch .gw-grace:not([hidden]):before {
+    content: '离门';
+  }
+  #gateWatch .gw-grace:not([hidden]) + span {
+    display: none;
+  }
+}
+@media (max-width: 490px) and (max-height: 660px) {
+  #gateWatch.gw-berth-mode .gw-heading:has(.gw-grace:not([hidden])) strong {
+    display: none;
+  }
+  #gateWatch.gw-berth-mode .gw-grace:not([hidden]) {
+    margin-left: 0;
+    margin-right: auto;
+    font-size: 10px;
+  }
+}

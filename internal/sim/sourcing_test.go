@@ -1,0 +1,275 @@
+package sim
+
+import (
+	"slices"
+	"testing"
+)
+
+// Track drop paths, rather than seeding players with items bought from other
+// players. In particular a high-tier line must be reachable from a lower one.
+func TestSupplyOrigins(t *testing.T) {
+	w := New()
+	now := justiceClock(w)
+	h := &w.hub
+	have := map[int]string{}
+	add := func(from string, items stockpile) {
+		for id, n := range items {
+			if n < 1 || product(id) == nil || !marketItem(id) {
+				t.Fatal(from, id, n)
+			}
+			if have[id] == "" {
+				have[id] = from
+			}
+		}
+	}
+	for _, a := range harbors.Articles {
+		if !a.Field {
+			add("vendor", stockpile{a.ID: 1})
+		}
+	}
+	var soils, flux int
+	for id := 0; id < SectorCount; id++ {
+		for no := 1; no <= numWorlds(id); no++ {
+			for _, k := range landMaterials(id, no) {
+				add("extractor", stockpile{k: 1})
+			}
+			soils++
+			yield := planetFlux(id, no)
+			if yield.Material == 0 || yield.Output <= 0 {
+				continue
+			}
+			if territorySecurity(id) != 0 {
+				t.Fatal(id, no, yield)
+			}
+			x := &stead{Item: pickArticle("orbit", "anchor"), Realm: id, Planet: no, Finish: *now, Ready: *now}
+			x = h.updateResources(x, *now+3600*8)
+			if x.Secured <= 0 {
+				t.Fatal("no collection", id, no)
+			}
+			tx := workTx{p: &pilot{sector: id}, local: 0, item: product(yield.Material), q: &workQuote{}, now: *now + 3600*8, req: workRequest{Action: "yardGather", Count: 1}}
+			if err := tx.orbitalPlan(x); err != "" {
+				t.Fatal(id, no, err)
+			}
+			add("skyhook", tx.q.Changes)
+			flux++
+		}
+	}
+	if flux == 0 {
+		t.Fatal("no flux producers")
+	}
+	for _, r := range harbors.Recipes {
+		for _, q := range r.Need {
+			if have[q[0]] == "" || q[1] < 1 {
+				t.Fatal("missing input", q, r)
+			}
+		}
+		add("factory", stockpile{r.Item: r.Units})
+	}
+	// Use live ore fields, then the real compaction and joint assays.
+	// A rare strike provides the third quality for each geological family.
+	p := &pilot{sector: 240}
+	p.Docked = true
+	tx := workTx{p: p, h: h, z: &w.sectors[240], local: 0, now: *now, q: &workQuote{}}
+	x := &stead{ID: h.next(), Item: 5344, Realm: 240, Planet: 1, Kernel: 1, Policy: "public", Parts: []hardpoint{{pickArticle("service", "refine"), true, *now}}}
+	h.publishYard(x)
+	families := 0
+	compressLunar := moonPressForAssay(t)
+	for realm := 0; realm < SectorCount && families < 60; realm++ {
+		if territorySecurity(realm) >= .5 || schoolSpace(realm) {
+			continue
+		}
+		for no := 1; no <= numWorlds(realm) && families < 60; no++ {
+			for moon := 1; moon <= moonCensus(realm, no) && families < 60; moon++ {
+				f := &stead{ID: int64(1 + realm*5000 + no*250 + moon), Item: 5344, Realm: realm, Planet: no, Way: arcWay(realm, no, moon, false), Kernel: 1, Parts: []hardpoint{{5404, true, *now}}}
+				op := workTx{now: *now, q: &workQuote{}, req: workRequest{Action: "yardMine", Days: 6}}
+				if why := op.facilityOperation(f); why != "" {
+					t.Fatal(why)
+				}
+				op.req.Action = "yardCut"
+				op.now = f.Cultivation
+				if why := op.facilityOperation(f); why != "" {
+					t.Fatal(why)
+				}
+				for _, d := range f.Lunar.Belt.Beds {
+					if have[d.Ore] != "" {
+						continue
+					}
+					add("moon", stockpile{d.Ore: d.Left})
+					families++
+					tx.item = product(d.Ore)
+					n := min(d.Total, 100)
+					add("compressed", stockpile{compressLunar(d.Ore, n): n})
+					add("salts", tx.millTerms(x).draw(1))
+				}
+			}
+		}
+	}
+	if families != 60 {
+		t.Fatal("missing variants", families)
+	}
+	for id := 7176; id < lunarFeed; id++ {
+		if have[id] == "" {
+			t.Fatal("unavailable salt", id)
+		}
+		tx.item = product(id)
+		tx.q = &workQuote{}
+		tx.req = workRequest{Action: "sinter", Count: 1}
+		if why := tx.fractionate(); why != "" {
+			t.Fatal(why)
+		}
+		delete(tx.q.Changes, id)
+		add("sinter", tx.q.Changes)
+	}
+	x = x.clone()
+	realms := []int{0}
+	for i := SectorCount; i < SectorCount+reachCount; i++ {
+		if !slices.Contains(ambientFields(i, *now), nebula) {
+			continue
+		}
+		realms = append(realms, i)
+		break
+	}
+	for _, realm := range realms {
+		for _, s := range h.sitesIn(realm, "", *now) {
+			switch farKind(s.Way) {
+			case nebula:
+				if s.Ore > 0 {
+					add("cloud", stockpile{s.cloudProduct(): 1})
+				}
+			case derelict, dataVault, artifact:
+				if s.Caches&1 != 0 {
+					add("cipher", s.contents(0))
+				}
+			case skirmish:
+				if s.guards(s.Way) {
+					add("patrol", s.patrolCache(1))
+				}
+			}
+		}
+	}
+	for weather := range 5 {
+		for grade := 0; grade < 6; grade++ {
+			src := byBranch["filament"][weather*7+grade]
+			if have[src] == "" {
+				t.Fatal("missing entry line", src)
+			}
+			for range 13 {
+				s := h.createSite(0, abyss, grade, *now)
+				s.Weather, s.Capacity = weather, 3
+				for at := range s.Rooms {
+					add("primary", s.primaryHold(at))
+					add("recovery", s.reclaimYield())
+				}
+			}
+		}
+	}
+	// Real fissure discovery and all eight directed outputs are exercised
+	// in TestPrismDiscovery, TestFractionation and TestFractionationResponse.
+	if have[7074] == "" {
+		t.Fatal("no gas source")
+	}
+	add("fractionation", stockpile{upperAir: 25})
+	var deposit surveySite
+	for i := range SectorCount {
+		if slices.Contains(ambientFields(i, *now), prismField) {
+			deposit = h.createSite(i, prismField, 4, *now)
+			break
+		}
+	}
+	if deposit.ID == 0 || deposit.Frontier.Veins[0] <= 0 {
+		t.Fatal("no crystals")
+	}
+	add("phase", stockpile{rainbowStone: 1})
+	add("compression", stockpile{rainbowCake: 1})
+	tx.p.Institute = newFaculty(*now)
+	tx.p.Institute.Injected[116] = true
+	tx.p.Institute.Points[116] = courseThreshold(116, 2)
+	x.Realm = 240
+	x.Parts = []hardpoint{{pickArticle("service", "alloy"), true, *now}}
+	tx.z = &w.sectors[240]
+	tx.p.sector = 240
+	for k := impureFirst; k < chartFirst; k++ {
+		v := product(k)
+		plan := tx.productionSheet(x, v, 1)
+		if plan == nil || plan.Why != "" || plan.Units != 100 || plan.Inputs[k+8] != 1 {
+			t.Fatalf("reaction %v", plan)
+		}
+		for id := range plan.Inputs {
+			if have[id] == "" {
+				t.Fatal("source missing for", id)
+			}
+		}
+		add("reaction", stockpile{k: plan.Units})
+		tx.item = v
+		add("refining", tx.millTerms(x).draw(1))
+	}
+	den := (&stead{Item: 5034, Finish: *now, Den: outpost{Host: 1, Tick: *now + growthPeriod}}).evolve(*now + hourDen)
+	add("outpost", den.Locker)
+	for j := 0; j < 1000 && have[annals] == ""; j++ {
+		relic := h.createSite(consulateRealm, artifact, 4, *now)
+		for i := range 3 {
+			add("antiquity", relic.contents(i))
+		}
+	}
+	for i, tender := range exchanges {
+		if have[tender.Item] == "" {
+			t.Fatal("no currency", i)
+		}
+		z := w.sectors[consulateRealm].deepArrival(kioskWay(i))
+		worker := &pilot{sector: consulateRealm, grid: z}
+		for k := sealFirst; k < copyFirst+4; k++ {
+			a := product(k)
+			if a.n(tender.Rate) == 0 {
+				continue
+			}
+			worker.Load = stockpile{tender.Item: a.n(tender.Rate)}
+			barter := workTx{z: z, p: worker, item: a, q: &workQuote{}, req: workRequest{Slot: i, Count: 1}}
+			if why := barter.barter(); why != "" || barter.q.Cargo[k] != 1 {
+				t.Fatal("barter", k, why)
+			}
+			add("barter", stockpile{k: barter.q.Cargo[k]})
+		}
+	}
+	x.Parts = []hardpoint{{pickArticle("service", "forge"), true, *now}}
+	for k := lensFirst; k < copyFirst; k++ {
+		plan := tx.productionSheet(x, product(k), 1)
+		if plan == nil || plan.Why != "" || plan.Inputs[k-6] != 1 {
+			t.Fatal("die", k, plan)
+		}
+		for id := range plan.Inputs {
+			if have[id] == "" {
+				t.Fatal("die input", k, id)
+			}
+		}
+		add("die", stockpile{k: plan.Units})
+	}
+	for j := 0; j < 640; j++ {
+		s := h.createSite(SectorCount+1524, skirmish, 4, *now)
+		for k := 1; k <= 4; k++ {
+			items, _ := s.recoveryDrop(k, k)
+			add("remains", items)
+		}
+	}
+	for _, input := range []int{ore, titanium, ice, iridium, upperAir} {
+		kind, k := pressRecipe(input)
+		if input == upperAir && have[input] == "" {
+			t.Fatal("no harvested gas")
+		}
+		if kind == "" || product(k) == nil || !product(k).Field {
+			t.Fatal("missing in-space compression source", k)
+		}
+		add("compacted", stockpile{k: 1})
+	}
+	counts := map[string]int{}
+	for _, a := range harbors.Articles {
+		if have[a.ID] == "" {
+			t.Errorf("no source for %d %s", a.ID, a.Name)
+			continue
+		}
+		counts[have[a.ID]]++
+	}
+	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 308 || counts["compacted"] != 5 {
+		t.Fatal(counts)
+	}
+}

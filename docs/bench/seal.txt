@@ -1,0 +1,23 @@
+=== RUN   TestStreamedCheckpointExactBytes
+    checkpoint_test.go:88: exact sealed rows=0 bytes=0
+    checkpoint_test.go:88: exact sealed rows=1 bytes=451
+    checkpoint_test.go:88: exact sealed rows=2 bytes=831
+    checkpoint_test.go:88: exact sealed rows=17 bytes=10499
+    checkpoint_test.go:88: exact sealed rows=4096 bytes=7091437
+--- PASS: TestStreamedCheckpointExactBytes (0.10s)
+=== RUN   TestCheckpointDuringNewSession
+--- PASS: TestCheckpointDuringNewSession (0.01s)
+=== RUN   TestCheckpointLegacyBodyNormalization
+--- PASS: TestCheckpointLegacyBodyNormalization (0.00s)
+PASS
+ok  	starwake/internal/transport	0.422s
+goos: darwin
+goarch: arm64
+pkg: starwake/internal/transport
+cpu: Apple M5 Ultra
+BenchmarkSeal/double-36         	      16	  72646531 ns/op	 3163224 B/op	      19 allocs/op
+BenchmarkSeal/double-36         	      19	  73536669 ns/op	 3162743 B/op	      18 allocs/op
+BenchmarkSeal/stream-36         	      91	  13085174 ns/op	  262941 B/op	      11 allocs/op
+BenchmarkSeal/stream-36         	      81	  13272543 ns/op	  262887 B/op	      11 allocs/op
+PASS
+ok  	starwake/internal/transport	6.174s

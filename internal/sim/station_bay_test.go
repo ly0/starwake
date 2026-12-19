@@ -1,0 +1,128 @@
+package sim
+
+import (
+	"encoding/json"
+	"math"
+	"os/exec"
+	"testing"
+)
+
+func TestStationBaySweeps(t *testing.T) {
+	// Compare the independently decoded browser hull dimensions, including
+	// calibrated legacy vessels and the capsule, against the flight solids.
+	node := `import {readFileSync} from 'node:fs'
+    import {capsuleHull} from '../../web/capspec.js'
+    import {stationFit} from '../../web/stationfit.js'
+    const vessels=JSON.parse(readFileSync('catalog.json')).hulls.concat(capsuleHull)
+    console.log(JSON.stringify(vessels.map((h,id)=>stationFit(h,id))))`
+	raw, err := exec.Command("node", "--input-type=module", "-e", node).CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(raw))
+	}
+	var read []struct {
+		Fits              bool
+		Radius, Side, End float64
+	}
+	if err := json.Unmarshal(raw, &read); err != nil || len(read) != vehicleCount {
+		t.Fatal(err, len(read))
+	}
+	if stationFits(-1) || stationFits(vehicleCount) || stationClearance(-1) == "" {
+		t.Fatal("unknown hull authorised")
+	}
+	r := (stationBoreM - 2.*stationMarginM) / 2.
+	if !throughBay(2*r, 2*r, 2*r, r) || throughBay(4500, 1380, 1770, r+.001) || throughBay(2*r+1, 40, 46, 2) || throughBay(40, 2*r+1, 40, 2) || throughBay(90, 45, 2*r+1, 2) {
+		t.Fatal("outside clearance margin")
+	}
+	sites := physicalExamples(t, New())
+	passed, denied, samples := 0, 0, 0
+	minimum := math.Inf(1)
+	for i, spec := range read {
+		actual := portLibrary().radius[i]
+		if spec.Fits != stationFits(i) || math.Abs(spec.Radius-actual*1000) > .00001 {
+			t.Fatal("client and server disagree", i, spec, actual)
+		}
+		if berthRule(i, 1) != "" {
+			if !supercapital(i) {
+				t.Fatal(i, berthRule(i, 1))
+			}
+			denied++
+			continue
+		}
+		if !stationFits(i) || spec.Side < stationMarginM || spec.End < stationMarginM {
+			t.Fatal(i, spec)
+		}
+		minimum = min(minimum, spec.Side)
+		passed++
+		for n, z := range sites[:len(stationRadii)] {
+			body := z.solid()
+			c := axis3{z.port.X, z.port.Y, z.port.Z}
+			begin := c.add(axis3{z: actual + .58})
+			middle := c.sub(axis3{z: (stationLeadM + .5*stationDepthM) / 1000})
+			// The beacon may round to a different position at 10-metre
+			// broadcast resolution. Inflate the entire path by the reserve.
+			full := actual + float64(stationMarginM)/1000 + hullPadding
+			if body.occupied(begin, full) || body.cast(begin, middle.sub(begin), full).hit() || body.cast(middle, begin.sub(middle), full).hit() || body.occupied(middle, full) {
+				t.Fatalf("blocked bore %d hull %d r %.4f", n, i, full)
+			}
+			samples += 2
+		}
+	}
+	if passed != 201 || denied != 14 || minimum < stationMarginM {
+		t.Fatal(passed, denied, minimum)
+	}
+	// Look for physical geometry on all four walls, along the length of
+	// the bore, and across the aft stop. A painted ring cannot pass.
+	beams := 0
+	for n, z := range sites[:len(stationRadii)] {
+		body := z.solid()
+		sill := body.center.add(axis3{z: body.model.scale - stationSetbackM*.001})
+		if hit := body.cast(sill, axis3{z: -10}, .005); !hit.hit() || hit.fraction < .819 || hit.fraction > .85 {
+			t.Fatal("missing rear structure", n, hit)
+		}
+		for _, level := range []float64{.48, 1.72, 3.38, 5.12, 6.71, 8.04} {
+			at := sill.sub(axis3{z: level})
+			for j := 0; j < 96; j++ {
+				sn, cs := math.Sincos(math.Pi * float64(j) / 48)
+				hit := body.cast(at, axis3{4 * sn, 4 * cs, 0}, .001)
+				if !hit.hit() || hit.fraction*4 < 3.196 || hit.fraction*4 > 3.56 {
+					t.Fatal("wall", n, j, level, hit)
+				}
+				beams++
+			}
+		}
+	}
+	t.Logf("admitted %d, denied %d, %d bidirectional sweeps, %d wall beams, smallest remaining half-width %.3f m", passed, denied, samples, beams, minimum)
+}
+
+func TestStationServicePiers(t *testing.T) {
+	// Check all local high-speed passages. The quay offsets used for
+	// scheduled departures have to clear both the workers and the liner.
+	var z sector
+	checks := 0
+	reserve := portLibrary().traffic[2] + hullPadding
+	for id, star := range geo.Stars {
+		for way := range star.Ways {
+			if !hasStation(id, way) {
+				continue
+			}
+			z.info = SectorInfo{ID: id, Orbit: way}
+			z.port = radialAnchor(id, way)
+			z.port.Variant = codex.Sectors[id%len(codex.Sectors)].PortClass
+			z.port.Kind = "station"
+			hub := axis3{z.port.X, z.port.Y, z.port.Z}
+			body := z.solid()
+			for _, lane := range z.packetLanes() {
+				a := hub.add(lane.start)
+				leg := lane.axis.mul(packetApronKM)
+				if math.Hypot(lane.start.x, lane.start.y) < 4.7+reserve || body.occupied(a, reserve) || body.cast(a, leg, reserve).hit() {
+					t.Fatal(id, way, a, leg)
+				}
+				checks++
+			}
+		}
+	}
+	if checks == 0 {
+		t.Fatal("no scheduled lines")
+	}
+	t.Log(checks, "swept interstellar berths")
+}

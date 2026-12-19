@@ -1,0 +1,163 @@
+package transport
+
+import (
+	"strings"
+	"sync"
+	"time"
+
+	"starwake/internal/sim"
+)
+
+// A public temporary squad, keyed by exact name across all sectors.
+// Joining a code gives nobody the right to fly another pilot’s ship.
+type fleets struct {
+	mu         sync.Mutex
+	teams      map[string]map[*peer]bool
+	nextInvite int64
+	nextSignal int64
+	monitoring map[string]bool // fleets with an open watch or a live call
+	nextFlight int64
+	flights    map[string]*departure
+	rallies    rallyBook
+}
+
+func (f *fleets) change(p *peer, code string) {
+	code = strings.TrimSpace(code)
+	if code != "" && !validName(code) {
+		p.problem("舰队代号限 1–14 个文字、数字、空格、短横线或下划线")
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.enlist(p, code)
+}
+
+// Caller holds f.mu. Both code entry and Finder admission assign seats here.
+func (f *fleets) enlist(p *peer, code string) {
+	if code == p.team {
+		f.roster(code, p)
+		return
+	}
+	if len(f.teams[code]) >= sim.FleetLimit {
+		p.problem("舰队已满，最多容纳 12 人")
+		return
+	}
+	f.remove(p)
+	if code == "" {
+		f.roster(code, p)
+		return
+	}
+	if f.teams == nil {
+		f.teams = make(map[string]map[*peer]bool)
+	}
+	if f.teams[code] == nil {
+		f.teams[code] = make(map[*peer]bool)
+	}
+	var used [sim.FleetLimit + 1]bool
+	for member := range f.teams[code] {
+		used[member.seat] = true
+	}
+	for p.seat = 1; used[p.seat]; p.seat++ {
+	}
+	p.team = code
+	f.teams[code][p] = true
+	f.roster(code, nil)
+}
+
+func (f *fleets) leave(p *peer) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.remove(p)
+}
+
+func (f *fleets) remove(p *peer) {
+	if code := p.team; code != "" {
+		f.rallies.depart(p)
+		f.stopSupport(p)
+		f.stepOut(p)
+		p.team = ""
+		p.seat = 0
+		p.invitations = nil
+		for other := range f.teams[code] {
+			delete(other.invitations, p)
+		}
+		delete(f.teams[code], p)
+		if len(f.teams[code]) == 0 {
+			delete(f.teams, code)
+		} else {
+			f.roster(code, nil)
+		}
+	}
+}
+
+func (f *fleets) refresh(p *peer, notifyAll bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if notifyAll {
+		f.roster(p.team, nil)
+	} else {
+		f.roster(p.team, p)
+	}
+}
+
+// Called with f.mu held. The requesting pilot can poll to refresh locations.
+func (f *fleets) roster(code string, recipient *peer) {
+	members := make([]map[string]any, 0, len(f.teams[code]))
+	for p := range f.teams[code] {
+		a := p.pilot
+		a.mu.Lock()
+		name := a.Name
+		a.mu.Unlock()
+		sector, orbit, moving, leg := p.server.world.FormationPosition(a.ID)
+		member := map[string]any{"id": a.ID, "name": name, "sector": sector, "orbit": orbit}
+		if moving {
+			member["moving"] = true
+		}
+		if leg != nil {
+			member["leg"] = leg
+		}
+		members = append(members, member)
+	}
+	now := time.Now()
+	var common []byte
+	deliver := func(p *peer) {
+		offers := f.pending(p, now)
+		if len(offers) == 0 && common != nil {
+			p.enqueue(common)
+			return
+		}
+		msg := map[string]any{"type": "fleet", "code": code, "members": members}
+		if d := f.flights[code]; d != nil {
+			msg["wing"] = d
+		}
+		if len(offers) > 0 {
+			msg["meet"] = offers
+		}
+		data := encode(msg)
+		if len(offers) == 0 {
+			common = data
+		}
+		p.enqueue(data)
+	}
+	if recipient != nil {
+		deliver(recipient)
+		return
+	}
+	for p := range f.teams[code] {
+		deliver(p)
+	}
+}
+
+func (f *fleets) publish(sender *peer, payload []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if sender.team == "" {
+		sender.problem("请先加入舰队")
+		return
+	}
+	for p := range f.teams[sender.team] {
+		if p.server.world.Audible(p.pilot.ID, sender.pilot.ID) {
+			p.enqueue(payload)
+		}
+	}
+}

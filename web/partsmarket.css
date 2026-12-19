@@ -1,0 +1,1561 @@
+#dialog[data-tab='parts'] {
+  --width: 1186px;
+  --height: 744px;
+}
+#dialog[data-tab='parts'] #content:has(.parts-market) {
+  overflow: hidden;
+}
+/* The catalog, item analysis and ticket have independent scroll positions. */
+.parts-market {
+  --line: #719cc039;
+  --pale: #a5bdcd;
+  --accent: #98d9ed;
+  --well: #08141f;
+  --muted: #8faabd;
+  display: grid;
+  grid-template-columns: 24.5% minmax(0, 1fr) 23.5%;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  container: shops / inline-size;
+  position: relative;
+  background: #091623e8;
+  color: #d2e3ef;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.parts-market * {
+  min-width: 0;
+}
+.parts-market button {
+  font: inherit;
+  letter-spacing: 0.1px;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+}
+.parts-market button:not(:disabled):is(:hover, :focus-visible) {
+  background-color: #669dc332;
+  color: #f3faff;
+}
+.parts-market button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.parts-market button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.parts-market svg {
+  flex: none;
+}
+.parts-market :is(h2, small, b, strong, em, i) {
+  margin: 0;
+}
+.parts-market :is(b, strong) {
+  font-weight: 530;
+}
+.parts-market small {
+  font-size: 11px;
+  color: var(--pale);
+}
+.parts-market :is(em, i) {
+  font-style: normal;
+}
+.parts-market .plus {
+  color: #7fdcc7;
+}
+.parts-market .minus {
+  color: #f1a486;
+}
+.parts-market .loyal {
+  color: #9ddac7;
+}
+.parts-market .gold {
+  color: #edc68c;
+}
+.parts-market .pm-btn {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  color: #c7ddeb;
+  background-color: #223e535f;
+  border: 1px solid #688cab4f;
+}
+.parts-market .pm-btn.small {
+  font-size: 11.5px;
+  padding: 2px 9px;
+  min-height: 24px;
+}
+.parts-market .pm-btn.plain {
+  background: transparent;
+  border-color: transparent;
+  padding: 0 4px;
+  min-height: 20px;
+}
+.parts-market .pm-btn.blue,
+.parts-market button.active {
+  background-color: #29557185;
+  color: #dbf7ff;
+  border-color: #6fc6df63;
+}
+.parts-market .pm-btn.blue {
+  background: linear-gradient(115deg, #286078, #234960);
+  border-color: #7cbdd597;
+}
+.parts-market .pm-btn.blue:not(:disabled):hover {
+  background: #326981;
+}
+.parts-market .pm-btn.loyal {
+  color: #83e1d4;
+  background: #244b4a87;
+  border-color: #63cebe66;
+}
+.pm-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #42657a99 transparent;
+}
+.pm-mobile,
+.pm-bottom {
+  display: none;
+}
+.pm-catalog,
+.pm-center,
+.pm-terminal {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pm-catalog,
+.pm-terminal {
+  background: linear-gradient(#162c3e8f, transparent 220px), #0b1a28;
+}
+.pm-catalog {
+  border-right: 1px solid var(--line);
+}
+.pm-terminal {
+  border-left: 1px solid var(--line);
+}
+.pm-terminal > * {
+  flex: none;
+}
+.pm-search,
+.pm-racks,
+.pm-filter,
+.pm-heading,
+.pm-line,
+.pm-actions,
+.pm-port,
+.pm-qty,
+.pm-counters,
+.pm-clear,
+.pm-direct,
+.pm-listhead,
+.pm-tabs,
+.pm-cartfoot,
+.pm-seat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pm-search {
+  margin: 11px 10px 8px;
+  padding: 0 4px 0 9px;
+  border: 1px solid #6696b64d;
+  background: #040d16af;
+  color: #8abbcf;
+  min-height: 32px;
+}
+.pm-search:focus-within,
+.pm-qty input:focus {
+  border-color: #6cacbf;
+}
+.parts-market input {
+  border-radius: 0;
+  letter-spacing: normal;
+  width: 100%;
+  height: 29px;
+  outline: none;
+  font-size: 12px;
+  color: #deedf7;
+  box-shadow: none;
+  padding: 1px 8px;
+  line-height: 20px;
+}
+.parts-market .pm-search input {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.pm-search input::placeholder {
+  color: #8aa3b7;
+}
+.pm-filter,
+.pm-racks {
+  gap: 2px;
+  padding: 0 10px;
+}
+.pm-racks {
+  margin: 4px 0 9px;
+}
+.parts-market :is(.pm-racks, .pm-filter) .pm-btn {
+  flex: 1 1 0;
+  padding: 2px 0;
+  font-size: 11px;
+  min-height: 26px;
+  background-color: #6e93ae0f;
+  border-color: #72a3c016;
+}
+.parts-market .pm-filter .pm-btn:nth-child(4) {
+  flex-grow: 1.25;
+}
+.parts-market :is(.pm-racks, .pm-filter) .pm-btn.active {
+  border-bottom-color: #91d1df;
+  background-color: #4b788b66;
+  color: #dff9ff;
+}
+.pm-listhead,
+.pm-heading {
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 4px 11px;
+  background: #20374ac7;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid #80b9d524;
+}
+.pm-heading > b {
+  font-size: 12px;
+  color: #ddebf5;
+  font-weight: 550;
+}
+.pm-listhead > span,
+.pm-heading > span {
+  font-size: 11px;
+  letter-spacing: 0.1px;
+  color: #a6bccc;
+}
+.pm-shelf {
+  position: relative;
+  flex: 1 1 auto;
+  background: #08142082;
+}
+.parts-market .pm-part {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 9px;
+  padding: 5px 10px 5px 9px;
+  min-height: 53px;
+  border-bottom: 1px solid #63859f21;
+}
+.parts-market .pm-part.active,
+.parts-market .pm-offer.active,
+.parts-market .pm-stockrow.active,
+.parts-market .pm-cartrow.active,
+.parts-market .pm-alt.active {
+  box-shadow: inset 2px 0 0 var(--brand);
+  background: linear-gradient(100deg, #3465819c, #294f6759);
+}
+.pm-tile {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #6485a22c;
+  position: relative;
+  background: radial-gradient(ellipse at 76% 90%, #36526955, transparent), #040e1b;
+}
+.pm-part .fit-pic {
+  height: 37px;
+  width: 37px;
+  object-fit: contain;
+}
+.pm-tile:not(.core):before {
+  position: absolute;
+  content: '';
+  top: -1px;
+  left: -1px;
+  width: 9px;
+  height: 9px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  background: #82b6d6;
+}
+.pm-tile.two:before {
+  background: #ffb458;
+}
+.pm-tile.fleet:before {
+  background: #79d7b4;
+}
+.pm-part b,
+.pm-part small,
+.pm-item b,
+.pm-item small,
+.pm-loaded small,
+.pm-offer b,
+.pm-offer small,
+.pm-bookrow small,
+.pm-bookrow > div b,
+.pm-port > b,
+.pm-ledger > span,
+.pm-ledger small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm-part small,
+.pm-item small,
+.pm-offer small,
+.pm-bookrow small,
+.pm-ledger small {
+  margin-top: 2px;
+  font-size: 10.5px;
+}
+.pm-part em {
+  font: 11px var(--digits);
+  color: #afc5d5;
+  text-align: right;
+  white-space: nowrap;
+}
+.pm-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  align-items: stretch;
+  flex: none;
+  min-height: 190px;
+  background: linear-gradient(120deg, #1d374a88, transparent 65%), #10233481;
+  border-bottom: 1px solid var(--line);
+}
+.pm-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 45% 46%, #548eae4d, transparent 68%);
+}
+.pm-art:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, #a5cad208 1px, transparent 1px), linear-gradient(#a5cad20a 1px, transparent 1px);
+  background-size: 19px 19px;
+  mask-image: radial-gradient(ellipse at center, #000, transparent 83%);
+}
+.pm-scale {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(85%, 170px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -51%);
+  border: 1px solid #94cce02b;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 12px #3158741a,
+    inset 0 0 22px #050b2066;
+}
+.pm-scale:after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, #85a6c175 0deg 0.5deg, transparent 0.5deg 6deg);
+  mask: radial-gradient(closest-side, transparent 94%, black 96%);
+}
+.parts-market .pm-art .fit-specimen {
+  inset: 6px 7px 8px;
+}
+.parts-market .pm-art .pm-explode {
+  position: absolute;
+  left: 9px;
+  bottom: 7px;
+  z-index: 2;
+  font-size: 11px;
+  min-height: 23px;
+  padding: 1px 7px;
+  background: #0d2132ba;
+  backdrop-filter: blur(4px);
+}
+.pm-meta {
+  padding: 16px 17px 13px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+.pm-crumb {
+  color: var(--pale);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.pm-crumb > svg {
+  color: var(--rack);
+}
+.pm-crumb > span:not(.pm-flag) {
+  color: #607d94;
+}
+.pm-flag {
+  padding: 1px 6px;
+  color: #b1cce5;
+  background: #446b823d;
+  border: 1px solid #8db6c940;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.pm-flag.fleet {
+  background: #39867542;
+  border-color: #7ac8af69;
+  color: #88ddbd;
+}
+.pm-flag.two {
+  background: #98682d3b;
+  border-color: #e1af5c73;
+  color: #f5c47b;
+}
+.pm-flag.named {
+  color: #93c4f7;
+  background: #335c8942;
+}
+.pm-hero h2 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.8px;
+  margin: 5px 0 2px;
+  color: #f0f7fb;
+}
+.pm-properties {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #bad3e3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.pm-properties i {
+  color: #6796af;
+}
+.pm-nums {
+  display: grid;
+  grid-template-columns: 0.86fr 1fr 1fr;
+  margin: 11px 0 12px;
+}
+.pm-nums > span {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.pm-nums > span:first-child {
+  border: 0;
+  padding: 0;
+}
+.pm-nums b {
+  display: block;
+  font: 14px var(--digits);
+  letter-spacing: 0.2px;
+  margin-top: 1px;
+}
+.parts-market .pm-skill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  min-height: 29px;
+  color: #92deca;
+  background: #75b6b10c;
+  border: 1px solid #60809142;
+  justify-content: flex-start;
+}
+.pm-skill em {
+  margin-left: auto;
+  font-size: 11px;
+}
+.parts-market .pm-skill.missing {
+  color: #efbf88;
+  border-color: #aa845e55;
+  background: #8969371c;
+}
+.parts-market .pm-skill.neutral {
+  padding-left: 7px;
+  color: var(--muted);
+}
+.pm-tabs {
+  position: relative;
+  flex: none;
+  min-height: 39px;
+  gap: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  background: #102233;
+  border-bottom: 1px solid var(--line);
+}
+.parts-market .pm-tabs .pm-btn {
+  flex: 1 0 auto;
+  background: none;
+  border: 0;
+  min-height: 38px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.parts-market .pm-tabs button.active {
+  color: #a9e3fa;
+  box-shadow: inset 0 -2px #7cc1dd;
+  background: #23455e60;
+}
+.pm-body {
+  padding: 10px 13px 22px;
+  flex: 1 1 auto;
+}
+.pm-body .pm-heading {
+  margin-top: 10px;
+}
+.pm-body > .pm-heading:first-child {
+  margin-top: 0;
+}
+.pm-note {
+  color: var(--pale);
+  font-size: 11.5px;
+  line-height: 1.7;
+  padding: 10px;
+}
+.pm-note.warning {
+  color: #e7af84;
+  background: #b45d1911;
+}
+.pm-note.good {
+  color: #8cdac6;
+  background: #26cbb410;
+}
+.pm-scope {
+  font-size: 12px;
+  margin: 0 0 8px;
+  min-height: 27px;
+}
+.pm-scope b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  color: #d7e6ee;
+}
+.pm-scope b svg {
+  color: #89b8cc;
+}
+.pm-direct {
+  line-height: 1.5;
+  background: #16303488;
+  padding: 7px 11px;
+  gap: 10px;
+  color: #99dfd1;
+}
+.pm-direct > div {
+  flex: 1;
+}
+.pm-direct small {
+  display: block;
+}
+
+.parts-market :is(.pm-bookrow, .pm-stockrow, .pm-cartrow, .pm-ledger, .pm-alt, .pm-offer),
+.pm-loaded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15% 24% 63px;
+  align-items: center;
+  padding: 6px 9px;
+  text-align: right;
+  width: 100%;
+  gap: 7px;
+  min-height: 44px;
+  border-bottom: 1px solid #7eaabd20;
+}
+.pm-bookrow > div,
+.pm-item,
+.pm-ledger > span,
+.pm-offer > span:nth-child(2) {
+  text-align: left;
+}
+.pm-bookrow:not(.npc) > div b {
+  color: #d9ebf6;
+}
+.pm-bookrow strong {
+  font: 13px var(--digits);
+}
+.pm-bookrow.npc {
+  background: #19324740;
+}
+.parts-market .pm-btn.pm-place {
+  padding: 0;
+  display: block;
+  font-size: 10.5px;
+  min-height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+  color: #96b7ca;
+  text-align: left;
+  background: none;
+  border: none;
+}
+.parts-market .pm-btn.pm-place:hover {
+  text-decoration: underline;
+}
+.pm-chart {
+  padding: 7px 4px 8px;
+}
+.pm-chart svg {
+  width: 100%;
+  height: 77px;
+}
+.pm-chart small {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.parts-market .pm-alt {
+  grid-template-columns: minmax(0, 1fr) 9% 9% 9% 23%;
+}
+.parts-market .pm-alt > span:not(.pm-item) {
+  font-size: 11.5px;
+}
+.parts-market :is(.pm-stockrow, .pm-cartrow) {
+  grid-template-columns: minmax(0, 1fr) 12% 12% 23%;
+}
+.parts-market .legend {
+  font-size: 11px;
+  color: #a7bece;
+  min-height: 28px;
+  padding-block: 4px;
+  background: #162838a3;
+}
+.legend > span:first-child {
+  text-align: left;
+}
+.pm-item,
+.parts-market .pm-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: flex-start;
+}
+.parts-market .pm-item .fit-pic,
+.pm-offer .fit-pic {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  object-fit: contain;
+}
+.pm-corps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.parts-market .pm-corps button {
+  justify-content: flex-start;
+  text-align: left;
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  gap: 10px;
+}
+.pm-corps b {
+  display: block;
+  font: 12px var(--digits);
+  margin-top: 2px;
+  color: var(--accent);
+}
+.pm-corps svg {
+  color: var(--accent);
+}
+.parts-market .pm-corps button.active {
+  border-color: var(--accent);
+  background: #2142549e;
+}
+.parts-market .pm-offer {
+  grid-template-columns: 36px minmax(0, 1fr) 24% 14px;
+}
+.pm-seat {
+  margin: 9px 0;
+  flex-wrap: wrap;
+}
+.pm-impact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+  margin: 5px 0 10px;
+}
+.pm-change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+  padding: 3px 4px;
+}
+.pm-change > span {
+  color: var(--pale);
+  margin-right: auto;
+}
+.pm-change small {
+  color: #829eaf;
+  font: 10.5px var(--digits);
+}
+.pm-change strong {
+  font: 12px var(--digits);
+}
+.parts-market .pm-ledger {
+  grid-template-columns: 43px 14% minmax(0, 1fr) 24%;
+  font-size: 11.5px;
+}
+.pm-ledger > span:first-child {
+  color: var(--pale);
+}
+.pm-ledger > b {
+  text-align: left;
+}
+.pm-loaded {
+  grid-template-columns: 1fr auto;
+}
+.pm-loaded .vessel {
+  width: 34px;
+  height: 32px;
+  object-fit: contain;
+}
+.pm-cartfoot {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.pm-cartfoot b {
+  color: #ebc389;
+  margin-right: 10px;
+}
+.pm-pad {
+  padding: 9px 13px 12px;
+}
+.pm-pad .pm-note {
+  font-size: 11px;
+  padding: 6px 4px;
+}
+.pm-pad .pm-actions {
+  margin-top: 8px;
+}
+.pm-pad .pm-actions button {
+  flex: 1;
+  min-height: 30px;
+  padding-inline: 6px;
+}
+.pm-actions .pm-btn.blue {
+  flex-grow: 1.5;
+}
+.pm-port {
+  color: #c7dce8;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.pm-port svg {
+  color: #76b7d1;
+}
+.pm-qty,
+.pm-fact,
+.pm-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  color: var(--pale);
+  font-size: 11.5px;
+}
+.pm-qty {
+  margin-bottom: 5px;
+}
+.pm-qty > div {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: #071421;
+}
+.parts-market .pm-qty .pm-btn {
+  width: 30px;
+  height: 28px;
+  font-size: 16px;
+  color: var(--accent);
+}
+.parts-market .pm-qty input {
+  background: #06121daa;
+  max-width: 133px;
+  text-align: right;
+  border: 1px solid #76aac851;
+  font: 13px var(--digits);
+  appearance: textfield;
+}
+.parts-market #pm-count {
+  max-width: 72px;
+  border-width: 0 1px;
+  text-align: center;
+  height: 27px;
+}
+.pm-qty input::-webkit-inner-spin-button,
+.pm-qty input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.pm-fact b {
+  color: #d5e6f3;
+  text-align: right;
+}
+.pm-total {
+  margin-top: 4px;
+  border-top: 1px solid #7b94aa38;
+  padding-top: 8px;
+}
+.pm-total b {
+  font: 16px var(--digits);
+  color: #f2ce90;
+  line-height: 1.4;
+  text-align: right;
+}
+.pm-counters {
+  justify-content: space-around;
+  text-align: center;
+  gap: 0;
+  margin: 2px 0 7px;
+}
+.pm-counters span {
+  flex: 1;
+  font-size: 11px;
+  color: var(--pale);
+  border-right: 1px solid var(--line);
+}
+.pm-counters span:last-child {
+  border: 0;
+}
+.pm-counters b {
+  display: block;
+  color: #d2e3ef;
+  font: 15px var(--digits);
+  margin-top: 2px;
+}
+.pm-hold {
+  height: 4px;
+  display: flex;
+  background: #3652696b;
+  overflow: hidden;
+  margin-bottom: 11px;
+}
+.pm-hold span,
+.pm-hold i {
+  flex: none;
+  background: #85c9e4;
+}
+.pm-hold i {
+  background: #96e5bd66;
+}
+.pm-hold i.full {
+  background: #de795179;
+}
+.pm-clear {
+  justify-content: space-between;
+  background: #1c354a7d;
+  border-top: 1px solid var(--line);
+  padding: 9px 13px;
+}
+.pm-clear .pm-fact {
+  flex: 1;
+  margin-right: 4px;
+}
+.pm-clear .pm-fact b {
+  color: #8addcd;
+}
+.pm-terminal .pm-heading {
+  min-height: 32px;
+}
+.parts-market .pm-btn:focus-visible,
+.parts-market input:focus-visible {
+  outline: 1px solid #8acada;
+  outline-offset: -1px;
+}
+.outfit .ft-footer button.ft-total {
+  color: #acc8d9;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #26465a8c;
+  border: 1px solid #658caa77;
+  min-height: 30px;
+  padding: 4px 8px;
+  gap: 6px;
+}
+.outfit .ft-footer button.ft-total small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a3d7ec;
+}
+.outfit .ft-footer button.ft-total:hover {
+  background-color: #3b617890;
+}
+.outfit .ft-info .ft-line .ft-choose {
+  padding-inline: 7px;
+  gap: 3px;
+}
+@container workstation (max-width:1240px) {
+  .outfit .ft-info .ft-line .ft-choose {
+    padding-inline: 5px;
+  }
+  .ft-info [data-do='ftMarket'] svg {
+    display: none;
+  }
+}
+@container workstation (max-width:660px) {
+  .outfit .ft-footer button.ft-total {
+    padding: 1px 4px;
+    gap: 0;
+    align-items: flex-start;
+  }
+  .outfit .ft-footer button.ft-total b {
+    font-size: 11px;
+  }
+  .outfit .ft-footer button.ft-total small {
+    font-size: 10px;
+  }
+  .outfit .ft-footer button.ft-total svg {
+    display: none;
+  }
+}
+@container shops (max-width:1060px) {
+  .parts-market .pm-part {
+    padding: 5px;
+    gap: 6px;
+    grid-template-columns: 33px minmax(0, 1fr) auto;
+  }
+  .pm-part b {
+    font-size: 11.5px;
+  }
+  .pm-tile {
+    width: 33px;
+    height: 33px;
+  }
+  .pm-part .fit-pic {
+    width: 31px;
+    height: 31px;
+  }
+  .pm-pad,
+  .pm-clear {
+    padding: 8px 9px;
+  }
+  .pm-filter,
+  .pm-racks {
+    padding: 0 6px;
+  }
+  .pm-meta {
+    padding-right: 10px;
+  }
+  .pm-hero h2 {
+    font-size: 18px;
+  }
+  .pm-nums > span {
+    padding-left: 8px;
+  }
+  .pm-body {
+    padding: 8px;
+  }
+  .pm-crumb {
+    font-size: 10px;
+  }
+  .pm-clear .pm-fact {
+    display: block;
+  }
+  .pm-clear .pm-fact b {
+    display: block;
+    text-align: left;
+  }
+  .pm-impact {
+    grid-template-columns: 1fr;
+  }
+  .parts-market .pm-corps button {
+    padding: 6px;
+    gap: 7px;
+  }
+  .parts-market .pm-tabs .pm-btn {
+    padding: 0 7px;
+  }
+}
+@container shops (max-width:880px) {
+  .pm-mobile {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    background: #091724;
+    border-bottom: 1px solid var(--line);
+    height: 39px;
+    padding: 4px 7px;
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .parts-market .pm-mobile .pm-btn {
+    flex: 1;
+    min-height: 29px;
+  }
+  .parts-market :is(.pm-catalog, .pm-center, .pm-terminal) {
+    position: absolute;
+    inset: 39px 0 0 0;
+    display: none;
+    border: 0;
+  }
+  .parts-market[data-mode='catalog'] .pm-catalog,
+  .parts-market[data-mode='details'] .pm-center,
+  .parts-market[data-mode='trade'] .pm-terminal {
+    display: flex;
+  }
+  .pm-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #102232;
+    border-top: 1px solid var(--line);
+  }
+  .parts-market .pm-bottom button {
+    flex: 1;
+    min-height: 32px;
+  }
+  .pm-pad {
+    padding-inline: 15px;
+  }
+  .pm-clear .pm-fact,
+  .pm-clear .pm-fact b {
+    display: flex;
+  }
+  .pm-hero {
+    grid-template-columns: min(34%, 220px) minmax(0, 1fr);
+    min-height: 158px;
+  }
+  .pm-meta {
+    padding-block: 9px;
+  }
+  .pm-nums {
+    margin-block: 7px;
+  }
+  .pm-hero h2 {
+    margin: 3px 0;
+  }
+  .pm-skill .ed-pips {
+    display: none;
+  }
+  .pm-shelf .pm-part {
+    grid-template-columns: 43px 1fr auto;
+    padding-inline: 12px;
+    min-height: 56px;
+    gap: 10px;
+  }
+  .pm-shelf .pm-tile {
+    width: 42px;
+    height: 42px;
+  }
+  .pm-shelf .fit-pic {
+    width: 40px;
+    height: 40px;
+  }
+  .pm-shelf .pm-part b {
+    font-size: 12.5px;
+  }
+  .pm-filter,
+  .pm-racks {
+    padding-inline: 10px;
+  }
+  .pm-catalog .pm-btn {
+    min-height: 31px;
+  }
+  .pm-terminal .pm-heading {
+    min-height: 31px;
+  }
+  .parts-market .pm-qty input {
+    font-size: 16px;
+    max-width: 152px;
+  }
+  .parts-market .pm-qty .pm-btn {
+    width: 39px;
+  }
+  .pm-search input {
+    font-size: 16px;
+  }
+}
+@container shops (max-width:540px) {
+  .pm-meta {
+    padding: 9px 9px 8px 3px;
+  }
+  .pm-hero {
+    grid-template-columns: 31% 1fr;
+  }
+  .pm-crumb {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pm-hero h2 {
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+  .pm-properties {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .pm-nums b {
+    font-size: 12px;
+  }
+  .pm-nums small {
+    font-size: 10px;
+  }
+  .pm-nums > span {
+    padding-left: 5px;
+  }
+  .parts-market .pm-skill {
+    padding: 2px 5px;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .pm-skill em {
+    font-size: 10px;
+  }
+  .pm-body {
+    padding: 6px 7px 16px;
+  }
+  .parts-market .pm-tabs .pm-btn {
+    padding: 0 10px;
+  }
+  .parts-market .pm-bookrow {
+    grid-template-columns: minmax(0, 1fr) 14% 23% 48px;
+    padding: 6px 5px;
+    gap: 5px;
+  }
+  .pm-bookrow strong {
+    font-size: 12px;
+  }
+  .pm-bookrow strong small {
+    display: none;
+  }
+  .parts-market :is(.pm-stockrow, .pm-cartrow, .pm-alt, .pm-ledger) {
+    padding: 6px 4px;
+    gap: 4px;
+  }
+  .parts-market .pm-alt {
+    grid-template-columns: minmax(0, 1fr) 8% 8% 9% 26%;
+  }
+  .parts-market .pm-alt > span:not(.pm-item) {
+    font-size: 10.5px;
+  }
+  .parts-market .pm-alt .pm-item {
+    gap: 5px;
+  }
+  .parts-market .pm-alt .fit-pic,
+  .parts-market :is(.pm-stockrow, .pm-cartrow) .fit-pic {
+    width: 25px;
+    height: 25px;
+  }
+  .pm-body :is(.pm-alt, .pm-cartrow, .pm-stockrow) b {
+    font-size: 11px;
+  }
+  .pm-body .pm-item small {
+    font-size: 10px;
+  }
+  .pm-corps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pm-loaded .vessel {
+    width: 23px;
+    height: 23px;
+  }
+  .parts-market .pm-ledger {
+    grid-template-columns: 38px 16% 1fr 25%;
+    font-size: 11px;
+  }
+  .pm-clear .pm-fact {
+    display: flex;
+  }
+}
+@media (max-height: 590px) {
+  .pm-center {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .pm-center .pm-body {
+    overflow: visible;
+    flex: auto;
+    min-height: min-content;
+  }
+  .parts-market .pm-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: #0d2031;
+  }
+  .pm-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+  .pm-catalog .pm-search {
+    margin-block: 4px;
+  }
+  .pm-catalog .pm-racks {
+    margin-block: 2px;
+  }
+}
+
+.pm-trade-name {
+  display: none;
+}
+.hold-loads .hold-gear {
+  border-left-color: #96dacf;
+}
+.hold-loads .hold-gear .fit-pic,
+.shelf-item.gear-item .fit-pic {
+  width: 27px;
+  height: 27px;
+  object-fit: contain;
+}
+.hold-loads .hold-gear span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-left: 4px;
+}
+@container shops (max-width:880px) {
+  .pm-trade-name {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    background: #152c3d99;
+    padding: 7px 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pm-trade-name .fit-pic {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+  }
+  .pm-trade-name b {
+    font-size: 14px;
+    display: block;
+  }
+}
+
+/* One quoted cart, delivered to one port. */
+.pm-depots,
+.pm-supply .pm-actions {
+  padding: 8px;
+}
+.pm-depots {
+  display: grid;
+  gap: 6px;
+}
+.parts-market .pm-destination {
+  display: grid;
+  gap: 5px;
+  background: #0e2233ba;
+  border: 1px solid #38506773;
+  padding: 10px 11px;
+  text-align: left;
+  white-space: normal;
+  color: #c8dce9;
+  line-height: 1.45;
+  font-size: 12px;
+  width: 100%;
+}
+.parts-market .pm-destination:is(:hover, :focus-visible) {
+  background: #214157;
+  color: white;
+}
+.parts-market .pm-destination.active {
+  background: linear-gradient(95deg, #2c5268, #182d407a);
+  border-color: #739db7;
+  box-shadow: inset 2px 0 #9dcfeb;
+}
+.pm-destination b,
+.pm-destination .pm-summary,
+.pm-arrival {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pm-destination b svg,
+.pm-arrival svg {
+  flex: none;
+  color: #9dbfd3;
+}
+.pm-destination .pm-summary {
+  justify-content: space-between;
+}
+.pm-destination strong {
+  color: #dfbe88;
+  font-weight: 500;
+}
+.pm-destination small {
+  font-size: 11px;
+  color: #adc9da;
+}
+.pm-arrival {
+  padding: 8px 10px;
+  background: #13273878;
+  color: #9ebbcf;
+  line-height: 1.5;
+}
+.pm-arrival b {
+  font-weight: 500;
+  color: #e1eef5;
+}
+.pm-arrival span {
+  flex: 1;
+}
+.pm-arrival.distant {
+  color: #e3b879;
+  background: #382d2166;
+  border-left: 2px solid #e6b471;
+}
+.parts-market .pm-multiline .pm-item small {
+  white-space: normal;
+}
+.parts-market .pm-cartfoot {
+  position: sticky;
+  bottom: 0;
+  background: #102336f5;
+  padding: 9px 12px;
+  border-block: 1px solid #6597aa42;
+  gap: 9px;
+  flex-wrap: wrap;
+  z-index: 2;
+}
+.parts-market .pm-cartfoot span {
+  margin-right: auto;
+}
+.parts-market .pm-cartfoot b {
+  font-size: 14px;
+}
+@container shops (max-width:540px) {
+  .parts-market .pm-cartfoot {
+    gap: 5px;
+    padding: 6px;
+  }
+  .parts-market .pm-cartfoot b {
+    margin-right: 3px;
+    font-size: 12px;
+  }
+  .parts-market .pm-cartfoot .pm-btn {
+    padding-inline: 7px;
+  }
+}
+
+#dialog[data-tab='parts'] #checkAction:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#dialog[data-tab='parts'] #checkAction > div {
+  max-height: 94%;
+  width: min(454px, 94%);
+  display: grid;
+  gap: 14px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 19px;
+  border-top: 2px solid #80b8d0;
+  background: linear-gradient(150deg, #162d41, #0c1928 85%);
+}
+#dialog[data-tab='parts'] #checkAction p {
+  white-space: pre-line;
+  overflow: auto;
+}
+#dialog[data-tab='parts'] #checkAction h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pm-slip {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pm-slip-lines {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: #07142165;
+}
+.pm-slip-lines:focus-visible {
+  outline: 1px solid #73afc5;
+  outline-offset: -2px;
+}
+.pm-slip .pm-note {
+  color: #a5c1d5;
+  padding: 5px 10px;
+  text-align: left;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.pm-slip .pm-note.warning {
+  color: #e3bd89;
+}
+.pm-slip .pm-arrival {
+  background: #2e4b5f73;
+  color: #adcedc;
+}
+.pm-slip .pm-arrival.distant {
+  color: #efc586;
+}
+.pm-purchase {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 43px minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 8px;
+  border-bottom: 1px solid #6394ad33;
+  color: #e3eff7;
+}
+.pm-purchase .fit-pic {
+  width: 43px;
+  height: 43px;
+  object-fit: contain;
+}
+.pm-purchase span {
+  display: grid;
+  line-height: 1.55;
+}
+.pm-purchase b,
+.pm-purchase strong {
+  font-weight: 500;
+}
+.pm-purchase small {
+  font-size: 11.5px;
+  color: #9bb9cf;
+}
+.pm-slip-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1a374980;
+  padding: 10px 12px;
+  gap: 10px;
+}
+.pm-slip-total strong {
+  color: #f0cb8b;
+  font-size: 15px;
+  font-weight: 550;
+}
+@media (max-width: 510px), (max-height: 510px) {
+  #dialog[data-tab='parts'] #checkAction > div {
+    padding: 13px;
+    gap: 10px;
+  }
+  .pm-purchase {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .pm-purchase .fit-pic {
+    width: 34px;
+    height: 34px;
+  }
+  .pm-slip-total strong {
+    font-size: 13px;
+  }
+  .pm-slip .pm-note {
+    font-size: 12px;
+  }
+}
+
+:is(.outfit, .parts-market) .ft-motionplot {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(78px, 32%) minmax(0, 1fr) auto;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.5;
+  border: 1px solid #65869e45;
+  background: linear-gradient(110deg, #0a1925, #16354a9e);
+  color: #b0c5d5;
+  border-radius: 1px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+:is(.outfit, .parts-market) .ft-motionplot:hover,
+.ft-motionplot:focus-visible {
+  background-color: #214761;
+  border-color: #79a8bf;
+}
+.ft-motionplot > svg {
+  width: 100%;
+  height: auto;
+  max-height: 68px;
+}
+.ft-motionplot > span {
+  display: grid;
+  gap: 1px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+.ft-motionplot > span b {
+  color: #95dfeb;
+  font: 13px var(--digits);
+}
+.ft-motionplot > span em {
+  color: #e0be8e;
+  font-style: normal;
+}
+.ft-motionplot > strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  font-size: 12px;
+  font-weight: 500;
+  color: #abdfed;
+}
+.outfit .ft-motionplot.ft-compact {
+  grid-template-columns: 34% 1fr;
+  gap: 4px 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+}
+.ft-motionplot.ft-compact > strong {
+  grid-column: 1 / -1;
+  border-top: 1px solid #85a0b831;
+  padding-top: 3px;
+  font-size: 11px;
+}
+.ft-motionplot.ft-compact > span b {
+  font-size: 11px;
+}
+@container shops (max-width:1040px) {
+  .parts-market .ft-motionplot {
+    grid-template-columns: 33% 1fr;
+    gap: 5px 10px;
+  }
+  .parts-market .ft-motionplot > strong {
+    grid-column: 1 / -1;
+    border-top: 1px solid #85a0b831;
+    padding-top: 3px;
+  }
+}

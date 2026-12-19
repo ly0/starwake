@@ -1,0 +1,776 @@
+{
+ "intake": {
+  "trial": "character2",
+  "frame": "origin0",
+  "sha256": "3af3ebd66bbbea1a0c6e3cb70674c353ccac7c6abce2fba222bc4e579a4c1515",
+  "capture": "0.143–0.144"
+ },
+ "academy": {
+  "trial": "character2",
+  "frame": "school0",
+  "sha256": "262b7aa8371cc209dfeee6d1157cdaf7d50bc0436fcaf54102f2be5abff02d9b",
+  "capture": "0.143–0.144"
+ },
+ "status": {
+  "trial": "character2",
+  "frame": "registry0",
+  "sha256": "52485c5bb7c5858108abce6d68ad7a85d164a608eb07487465b39730ce999873",
+  "capture": "0.143–0.144"
+ },
+ "field": {
+  "trial": "lens2",
+  "frame": "mouth-arrival",
+  "sha256": "8a8c463b86b6db56700e92fe0cd6843441b39f7e36471f8c18e6cfabf0793c73",
+  "capture": "0.143–0.144"
+ },
+ "mouth": {
+  "trial": "lens2",
+  "frame": "mouth",
+  "sha256": "5780af34098591248afd1b875e648382dd7f7fa2ea0935577b84b2cd74ba4397",
+  "capture": "0.143–0.144"
+ },
+ "sky": {
+  "trial": "skyArtB2",
+  "frame": "look2",
+  "sha256": "44e75f8cbb7bf624e4a3ca8201eb6d3ed65cd1273ca24226e227641b2174411a",
+  "capture": "0.143–0.144"
+ },
+ "signal": {
+  "trial": "arrayMove2",
+  "frame": "tune1440",
+  "sha256": "4512642742d9185eb8fd7b28b2afb9421117fe36fde0a298212a71e4197f106c",
+  "capture": "0.143–0.144"
+ },
+ "array": {
+  "trial": "arrayMove2",
+  "frame": "edge",
+  "sha256": "cc68ba585ff710b22b8aa34050da75650786187b9908396831e4dc5122ca8625",
+  "capture": "0.143–0.144"
+ },
+ "echo": {
+  "trial": "traceFly4",
+  "frame": "fix",
+  "sha256": "9ecffdf4ff5fbd0dc4784bef7567395363ff61710c388d1acccd9146539307f4",
+  "capture": "0.143–0.144"
+ },
+ "cone": {
+  "trial": "coneFly2",
+  "frame": "speakers",
+  "sha256": "cf435027345e0fac484d42468add1224f7d1c6ec7545a6babcb8b70c1311aca1",
+  "capture": "0.143–0.144"
+ },
+ "chart": {
+  "trial": "sky2",
+  "frame": "map1440",
+  "sha256": "e99d0b3eaa5150e8031fc71b6305e89979c7c5f7d28838ec3214691f4e476d8a",
+  "capture": "0.143–0.144"
+ },
+ "book": {
+  "trial": "fleetMap2",
+  "frame": "granted",
+  "sha256": "b967d32113b610cf5c7590aeb91aa300091b757e89af9570847e9c14d55738a7",
+  "capture": "0.143–0.144"
+ },
+ "diary": {
+  "trial": "journeyView3",
+  "frame": "journal",
+  "sha256": "03d7b3b7ec6f53a8487d9686607e01d9175fcb94069e890dfecf4f27bccd768e",
+  "capture": "0.143–0.144"
+ },
+ "dock": {
+  "trial": "shelterDock4",
+  "frame": "docked",
+  "sha256": "b33f8b03b6d10b4aa9a5504454ed6fa8dd6ba24f10e8cd27c9de14d7b9cefadb",
+  "capture": "0.143–0.144"
+ },
+ "rail": {
+  "trial": "tracks2",
+  "frame": "rail",
+  "sha256": "1339c5da8a6ae05214fff347003915ab559d7b5047ff59f234908714faea2ebe",
+  "capture": "0.143–0.144"
+ },
+ "room": {
+  "trial": "wardRail",
+  "frame": "wave-1",
+  "sha256": "3fb7aa5908632d5c71683bbac32a1c9592af0ebf3e081955f0063356a1938fda",
+  "capture": "0.143–0.144"
+ },
+ "next": {
+  "trial": "wardRail",
+  "frame": "loot-2",
+  "sha256": "53cd17385a2a668d60cdef20073272feaa666915bfb83749be4bba764a53fbc2",
+  "capture": "0.143–0.144"
+ },
+ "vault": {
+  "trial": "cipher2",
+  "frame": "open",
+  "sha256": "14e2de09186e8115ac256e37f14ba643a4779b8f57ef1310136a57c9aadf4aee",
+  "capture": "0.143–0.144"
+ },
+ "hex": {
+  "trial": "cipher2",
+  "frame": "lattice",
+  "sha256": "239b4a657d28bd1820dd99284ce1e426b3e7d1cce27b59a9fe2f64d67b3c38e5",
+  "capture": "0.143–0.144"
+ },
+ "warning": {
+  "trial": "danger2",
+  "frame": "alarm-desk",
+  "sha256": "46d6e734ce04a2ad70a40bc4a132c22a5291aaf2d6c8405ac479164ff9addea3",
+  "capture": "0.143–0.144"
+ },
+ "rift": {
+  "trial": "lightB",
+  "frame": "electric-arrival",
+  "sha256": "de175ba383d0f85ef6004a811971927f627a513e25d7de8ff95fe3fed5b8818f",
+  "capture": "0.143–0.144"
+ },
+ "run": {
+  "trial": "wardDive",
+  "frame": "wave-2",
+  "sha256": "0b5cbf2cf6dfc16e811d3c71891782b97c2a7c8c07177f02ba40bb1be47e6952",
+  "capture": "0.143–0.144"
+ },
+ "ret": {
+  "trial": "wardDive",
+  "frame": "return",
+  "sha256": "5007b2800ac0506c70671dc8702eb381f381345675d40da534e6ff996449f95d",
+  "capture": "0.143–0.144"
+ },
+ "storm": {
+  "trial": "lightB",
+  "frame": "mist",
+  "sha256": "c89c3bdef4dfcb9d7d09b17d5960d8eca1e6a9a755eca715bc8ab019c33c6084",
+  "capture": "0.143–0.144"
+ },
+ "night": {
+  "trial": "skyArtB2",
+  "frame": "look1",
+  "sha256": "c170604c22938fd2a3c6936d964ed1f9fc177e678b2a7fdc72c82dccb1f0d395",
+  "capture": "0.143–0.144"
+ },
+ "twin": {
+  "trial": "skyArtB2",
+  "frame": "look4",
+  "sha256": "5371e950c8e1759fa905fc69ee5aa4a01068419fa130c6f7a2776c62d36100da",
+  "capture": "0.143–0.144"
+ },
+ "nav": {
+  "trial": "shelterDock4",
+  "frame": "ports",
+  "sha256": "c66f39991a187c2ef1d99de6c19567937fe3a7ad00fa8c0fbe6b8615e8703d83",
+  "capture": "0.143–0.144"
+ },
+ "market": {
+  "trial": "marketGenerationB2",
+  "frame": "all",
+  "sha256": "144f25c6601764be08c30a05224f8551e37f562f9505ad7c808144274dced331",
+  "capture": "0.143–0.144"
+ },
+ "visit": {
+  "trial": "sailFerry3",
+  "frame": "customs",
+  "sha256": "adacece504d1f5f57c50b00c35238c0a878802ea9ed937e8e84fc2a3bd906ca8",
+  "capture": "0.143–0.144"
+ },
+ "study": {
+  "trial": "sailFerry3",
+  "frame": "study",
+  "sha256": "097f5b20157a2067d17f1e2f77d2ba30f848dabd1151342984c8fbe19cabe25e",
+  "capture": "0.143–0.144"
+ },
+ "hall": {
+  "trial": "sailFerry3",
+  "frame": "library",
+  "sha256": "3e89402e21644378e6c66ff200e176fcde5a83179aacfc5de4e2ecc20ba62d08",
+  "capture": "0.143–0.144"
+ },
+ "offer": {
+  "trial": "sailFerry3",
+  "frame": "barter-1440",
+  "sha256": "01b36b012862a64c9e6f7cc8f7a17f8e8fb137fdd24f0498303b177fc0bff77a",
+  "capture": "0.143–0.144"
+ },
+ "fit": {
+  "trial": "fitGearA",
+  "frame": "dial",
+  "sha256": "d97c7a8f42eb608dd62c900d6b5991c77e9069b013d673a90a35a16c7d3d8b69",
+  "capture": "0.143–0.144"
+ },
+ "clinic": {
+  "trial": "clinic1",
+  "frame": "risk",
+  "sha256": "9cae559fd612551ad783a13711c8dded7fb35ff335de8a6bbfdc05ef74140ea4",
+  "capture": "0.143–0.144"
+ },
+ "tube": {
+  "trial": "clinic1",
+  "frame": "socket",
+  "sha256": "202ed5b081639ee45c8f836d9ce3c455cfbc33d5f467ac9e127522d11b0077b0",
+  "capture": "0.143–0.144"
+ },
+ "plan": {
+  "trial": "clinic1",
+  "frame": "training",
+  "sha256": "bcc084bb89296ddc6b1afeb44f6972148e6bc03436d7d2daa52652f78ffdc998",
+  "capture": "0.143–0.144"
+ },
+ "ward": {
+  "trial": "homeWard1",
+  "frame": "home",
+  "sha256": "0ebde6b4bafaefe32cbd5f85c18ecd1a37c47b571acd1c3ab635164ea9568463",
+  "capture": "0.143–0.144"
+ },
+ "air": {
+  "trial": "bay3",
+  "frame": "active",
+  "sha256": "66d5c84946e5fa8914a6cc1865cd2b17e41e5c18a666e3b6554443abf81db251",
+  "capture": "0.143–0.144"
+ },
+ "carrier": {
+  "trial": "squad1",
+  "frame": "relay",
+  "sha256": "8d68dbcb89f61b6a6674f811c5f13deac0e1777d7f77ccce30b72f03db18fef7",
+  "capture": "0.143–0.144"
+ },
+ "colony": {
+  "trial": "land2",
+  "frame": "globe",
+  "sha256": "568245309efcf7fdc945ddf61fb77511f5da15396cde88dd3f1620b624a507ac",
+  "capture": "0.143–0.144"
+ },
+ "industrial": {
+  "trial": "land2",
+  "frame": "logistics",
+  "sha256": "f2c81e9a9b886ba28955aa45e5e201830beeae4314b905f54953c745dbdd727a",
+  "capture": "0.143–0.144"
+ },
+ "bill": {
+  "trial": "stockB1",
+  "frame": "bill",
+  "sha256": "0542ed83ab7019c7bad5189703ecec38ed127882ef6b6e77bddb5061dfe4feb6",
+  "capture": "0.143–0.144"
+ },
+ "port": {
+  "trial": "portArtB",
+  "frame": "quay",
+  "sha256": "fb0e10daa88d4185a136884a1728204e273c9417dd41e1bdffa753138b008015",
+  "capture": "0.143–0.144"
+ },
+ "spire": {
+  "trial": "moorPop1",
+  "frame": "moor",
+  "sha256": "5a1e8dc44fe6488a609fb00c1d366abf1eff0523a7a11ea4698c983ce575abe4",
+  "capture": "0.143–0.144"
+ },
+ "pier": {
+  "trial": "pierChrome1",
+  "frame": "pier",
+  "sha256": "b53632142f202d86c9e6d7c79b3c24b888c3346473fb11e0f2d64393f41527eb",
+  "capture": "0.143–0.144"
+ },
+ "injury": {
+  "trial": "beamLine1",
+  "frame": "motes",
+  "sha256": "4aa7ad54155fc87955ba4e8eb13a5360e46b33891fae753defc9cc732185d4eb",
+  "capture": "0.143–0.144"
+ },
+ "signalpost": {
+  "trial": "lightFly2",
+  "frame": "land",
+  "sha256": "d766992038f599ec151ed3ffca869096de9118254c66254133dc7c4756e4f532",
+  "capture": "0.143–0.144"
+ },
+ "jump": {
+  "trial": "leapB",
+  "frame": "cycle",
+  "sha256": "c6f89b2d22c191129c58fa193f5e533f87e07c3e79ec9bcf44b52802d5f5f58f",
+  "capture": "0.143–0.144"
+ },
+ "cloud": {
+  "trial": "lens2",
+  "frame": "cloud",
+  "sha256": "7664dd421e6a3e09934ecf87b287aa39a9eba1341471733bc2de8560c1357179",
+  "capture": "0.143–0.144"
+ },
+ "cab": {
+  "trial": "cab1",
+  "frame": "history",
+  "sha256": "3f84618197f289e9efd1a6aa63b0be4f1638a2e36bf95b350d28c99f4d6a5f4d",
+  "capture": "0.143–0.144"
+ },
+ "stone": {
+  "trial": "prism3",
+  "frame": "quarry",
+  "sha256": "6a18916ca7b476905200efdfb66953b5c86f8235c841ec6cf2bff06939537430",
+  "capture": "0.143–0.144"
+ },
+ "focus": {
+  "trial": "prism3",
+  "frame": "focus",
+  "sha256": "83eb477e3d936d7565972eeb54474759fc33695598e776bd7112e7ba38eea193",
+  "capture": "0.143–0.144"
+ },
+ "mine": {
+  "trial": "prism3",
+  "frame": "active",
+  "sha256": "8c7c7d8da183f155fba2b179cd9e94bd38f16c79704e3eefd29e601e4a376a4d",
+  "capture": "0.143–0.144"
+ },
+ "shatter": {
+  "trial": "prism3",
+  "frame": "arrival",
+  "sha256": "4e853e74bc50cc74a6770689cdd4a4bfe3587a7c1cef2be0cf2dbce979a33f3a",
+  "capture": "0.143–0.144"
+ },
+ "mills": {
+  "trial": "millMoon1",
+  "frame": "directed",
+  "sha256": "51a1cab0222f9a219c0d1d50fb4e0017908aa8ac326201545bc25e09ee6eeaee",
+  "capture": "0.143–0.144"
+ },
+ "survey": {
+  "trial": "scopeLive1",
+  "frame": "report",
+  "sha256": "50fd661f4925bd7e514f86a7e613e96ab81557d2f6eb6bf6acc84037076862b2",
+  "capture": "0.143–0.144"
+ },
+ "tow": {
+  "trial": "lunaLive4",
+  "frame": "lift",
+  "sha256": "9712adfce3c878a203ef7abe115576e7f6879d77e5572a2c3cbcbd61804e524a",
+  "capture": "0.143–0.144"
+ },
+ "sliver": {
+  "trial": "lunaLive4",
+  "frame": "release",
+  "sha256": "a25e29e64dfa8b77d077ffcd4fdcb9ce3fdac4fe28ef33c30938cd2cbeac8ade",
+  "capture": "0.143–0.144"
+ },
+ "ore": {
+  "trial": "lunaLive4",
+  "frame": "ore",
+  "sha256": "59e378645acfb665813b6d847e4de0d73c9fc83bf140abce9bc8b34b5d0385a2",
+  "capture": "0.143–0.144"
+ },
+ "auto": {
+  "trial": "autoView1",
+  "frame": "automatic",
+  "sha256": "5500d4cc35e878f6163228eff03a244890604f9d9468c48d8e6e1ffb990117b0",
+  "capture": "0.143–0.144"
+ },
+ "starter": {
+  "trial": "firstB",
+  "frame": "kit",
+  "sha256": "6315746163d6e29b125c55ed99de7017f684674eaa1dc62efff954041ee734ed",
+  "capture": "0.145"
+ },
+ "school": {
+  "trial": "firstB",
+  "frame": "kitboard",
+  "sha256": "9e2f721865bb27b4cdd175eab28f794972872c40271cf2b5e5397fe48bb82880",
+  "capture": "0.145"
+ },
+ "layover": {
+  "trial": "firstB",
+  "frame": "veilscan",
+  "sha256": "304ea17443201657dc1fd98eda4c503685e4e2875b3686d9f9a84e92aca0a2fb",
+  "capture": "0.145"
+ },
+ "curtain": {
+  "trial": "firstB",
+  "frame": "protection",
+  "sha256": "e39aa8b04c01ea6d081fd55ab0de0754eefc3815bc65ff706abbd7d863f80c2c",
+  "capture": "0.145"
+ },
+ "arrival": {
+  "trial": "firstB",
+  "frame": "inside",
+  "sha256": "4b4e9cb3b6d8a89a71c124482c46d4516d6058979b555f3950a485fe38439590",
+  "capture": "0.145"
+ },
+ "beyond": {
+  "trial": "firstB",
+  "frame": "beyond",
+  "sha256": "c51ecf1b7466ee2a509955cfc1abf8c6b75ecbab7da8ddf6c26276c6969a671c",
+  "capture": "0.145"
+ },
+ "starmap": {
+  "trial": "firstB",
+  "frame": "exit",
+  "sha256": "6552bd7d4c4ddf82c38327fb99c5732eb64c6023df61f8f298a25ad527eeaf8c",
+  "capture": "0.145"
+ },
+ "shoal": {
+  "trial": "bayD8",
+  "frame": "yard",
+  "sha256": "033a08b5019d1a8f775f89ec3b02d702960d5460a8e696febc76076da57fd7d7",
+  "capture": "0.145"
+ },
+ "shoal9": {
+  "trial": "bayD9",
+  "frame": "yard",
+  "sha256": "7377843154e44c3f91e3d761bfabb5201b4ba3a7f1b28e1fd7c3bc5fc71d946b",
+  "capture": "0.145"
+ },
+ "mandate": {
+  "trial": "bayA6",
+  "frame": "orders",
+  "sha256": "0296604211ff9a372224366cf7c86ceffe6bdbac8bd9b95c1c5f77752845ff4c",
+  "capture": "0.145"
+ },
+ "fourth": {
+  "trial": "wreckSail5",
+  "frame": "watch-4",
+  "sha256": "4eb6698e3944bd108d76589eca909b6b8507471fb93df4229fbf33db5e518a22",
+  "capture": "0.145"
+ },
+ "waive": {
+  "trial": "wreckSail5",
+  "frame": "unsealed",
+  "sha256": "c0352d550dc75e32dc73d8b22a0e5353f13a416754e6ebfa520f3507d0ffeba6",
+  "capture": "0.145"
+ },
+ "relief": {
+  "trial": "wreckSail5",
+  "frame": "effect",
+  "sha256": "3f580359d297017edeef7bfc8ea00b1f2f9717725a029ada63010bbf420415fd",
+  "capture": "0.145"
+ },
+ "shuttle": {
+  "trial": "loomLive",
+  "frame": "subject",
+  "sha256": "ea63aa1cb3407953e093367843a28f460d0709ddfc4f54516e7ffa38c0d9a1d1",
+  "capture": "0.145"
+ },
+ "sketch": {
+  "trial": "loomLive",
+  "frame": "profile",
+  "sha256": "7fad79287fb3865f3f29095a3ee734f8dc9480db482d15740a1b68da997bc19d",
+  "capture": "0.145"
+ },
+ "shipyard": {
+  "trial": "woven2",
+  "frame": "loom-scale",
+  "sha256": "8263f3a0faa09d37b39dcbe969faf4c5fbffaa82c3afdf298f3021f9857137e5",
+  "capture": "0.145"
+ },
+ "grave": {
+  "trial": "loomWreck",
+  "frame": "scrapping",
+  "sha256": "3c7bdf5e0baa908d84e41b9d0755acc946141001995b1a4e679d4c825e5c92ae",
+  "capture": "0.145"
+ },
+ "prize": {
+  "trial": "crate3",
+  "frame": "inspect",
+  "sha256": "d8c0a19f17bbd5070f03c4f7b9b08fc606acb36e4f5bb6d8830c41b7bf78d73f",
+  "capture": "0.145"
+ },
+ "tool": {
+  "trial": "crate3",
+  "frame": "f3",
+  "sha256": "6e8c4b090d849b368aabf014a993a4d04f11b92c6c8f8617c6316324854eeafb",
+  "capture": "0.145"
+ },
+ "cycle": {
+  "trial": "crate3",
+  "frame": "stripping",
+  "sha256": "d899a16d1eb21d5b66a4a1a38b51073ec9f5bdd95cf99311131ed2d6f574132b",
+  "capture": "0.145"
+ },
+ "owner": {
+  "trial": "crate3",
+  "frame": "foreign",
+  "sha256": "c822f251dc095fea5f14aedf6a54ca7bd3510c27057a82b42c9008c3b97975a0",
+  "capture": "0.145"
+ },
+ "crate": {
+  "trial": "crate3",
+  "frame": "crate",
+  "sha256": "e3d5566a34707fd442d51521939365386066e75e67f4b0a8d26270d85440617a",
+  "capture": "0.145"
+ },
+ "back": {
+  "trial": "wreckSail5",
+  "frame": "offsite",
+  "sha256": "fdb9305008381950dd8cb037752cfe5dc787b8ed5ca582c27d4f7bb099c262b0",
+  "capture": "0.145"
+ },
+ "rail2": {
+  "trial": "railGateA",
+  "frame": "rail-start",
+  "sha256": "a2dd97f612f6772517d79cb4e0bee0f414d524092b2620002f90062a5a8e7a4f",
+  "capture": "0.145"
+ },
+ "chamber": {
+  "trial": "railGateA",
+  "frame": "loot-2",
+  "sha256": "4e062c7f27e77e2ee1f037c7170f9fa16375a38dabd18f42a5d06c86f134752e",
+  "capture": "0.145"
+ },
+ "operation": {
+  "trial": "pierChrome1",
+  "frame": "case",
+  "sha256": "6d399eea8b7f5918621ad7841eaa568e1660f3c5f0af6216dfd19b0b8e9af451",
+  "capture": "0.143–0.144"
+ },
+ "broadcast": {
+  "trial": "pierChrome1",
+  "frame": "beacon",
+  "sha256": "ebdb9bced0302ff2179ad0109b9183cf55eba2cd0a12dcc552f5b28508176805",
+  "capture": "0.143–0.144"
+ },
+ "member": {
+  "trial": "pierChrome1",
+  "frame": "other",
+  "sha256": "a7719218e0340ce43ec5f04e25615f9c0c1d70fdc142895e4a7bfacb2c1e6fe2",
+  "capture": "0.143–0.144"
+ },
+ "tender": {
+  "trial": "moorPop1",
+  "frame": "drones",
+  "sha256": "574927d8f675009596c70bfe17c9efdf7fdbf53fbe3eabb6b36569a1b9453cf1",
+  "capture": "0.143–0.144"
+ },
+ "approach": {
+  "trial": "portArtB",
+  "frame": "quay-arrival",
+  "sha256": "2a973952e17dc5a2841b0876519aabc7d7d6d29a797aa6e208fa900499f42197",
+  "capture": "0.143–0.144"
+ },
+ "charge": {
+  "trial": "prism3",
+  "frame": "feeding",
+  "sha256": "eb87558d3df91bc8b176a9334823a65704d5c6f525fe5ace6eda9bada0deffd1",
+  "capture": "0.143–0.144"
+ },
+ "atlas": {
+  "trial": "prism3",
+  "frame": "atlas",
+  "sha256": "653f63e2d5008fbc8afa9f2b08eb291d30bb1db6611ed75a5c7fd16e11eb54d1",
+  "capture": "0.143–0.144"
+ },
+ "otherwell": {
+  "trial": "autoView1",
+  "frame": "shared",
+  "sha256": "aa82105425b602a0e5370b5258608756bab7657dec57292a3e124788ed7b916c",
+  "capture": "0.143–0.144"
+ },
+ "star1": {
+  "trial": "skybridge",
+  "frame": "look1",
+  "sha256": "bd5ae9745f2c2a9ac4b8bc241760b080ea78105f6d6ca3bfe9a912d464e33dc7",
+  "capture": "0.145"
+ },
+ "star2": {
+  "trial": "skybridge",
+  "frame": "look2",
+  "sha256": "03d01528f22c654b25af5931590c32dc96999fb95a30ba73bbc18bef61e11f9e",
+  "capture": "0.145"
+ },
+ "star3": {
+  "trial": "skybridge",
+  "frame": "look3",
+  "sha256": "d7f1a79b03b9a3cbf9f7de27d59d37b329acd2bc5bf85ba97a8a47ac6cdc4b2f",
+  "capture": "0.145"
+ },
+ "star4": {
+  "trial": "skybridge",
+  "frame": "look4",
+  "sha256": "22f444aa73ca01d394b91e74e8e1025a9ee50430925bd567e28b2d192df0a9fb",
+  "capture": "0.145"
+ },
+ "star5": {
+  "trial": "skybridge",
+  "frame": "look5",
+  "sha256": "d2da2fb3794493df63f1650929170d4517e1e98a36f76e7f047083ccea6c1fd6",
+  "capture": "0.145"
+ },
+ "star6": {
+  "trial": "skybridge",
+  "frame": "look6",
+  "sha256": "2aa14d50230b1867e805b97252fbc9b312c3a9062889e08b45bba684dce46d35",
+  "capture": "0.145"
+ },
+ "near1": {
+  "trial": "lookout",
+  "frame": "picture1",
+  "sha256": "6d5f449f58ed34d2e727dbc05139c72db53b2857376871d2df90a1e78fe4a0e2",
+  "capture": "0.145"
+ },
+ "yard1": {
+  "trial": "orchard",
+  "frame": "range1550s1",
+  "sha256": "594bea5ae2569647145bca3e71ecc0bbc6f0be269db35c09e44c6f54983e453a",
+  "capture": "0.145"
+ },
+ "near2": {
+  "trial": "lookout",
+  "frame": "picture2",
+  "sha256": "ac2fbcaaa9629994fff78e6cb9458388e98c8d8492cdd3ac81037772700e007f",
+  "capture": "0.145"
+ },
+ "yard2": {
+  "trial": "orchard",
+  "frame": "range1120s2",
+  "sha256": "c7e07664a27f5ecf61174bf2d5b9c436332c9294062ae3705c707f2206f36f77",
+  "capture": "0.145"
+ },
+ "near3": {
+  "trial": "lookout",
+  "frame": "picture3",
+  "sha256": "d80cdd1041901ff491bc3d98ea137a958694e758ba7189c6cf3397bfc46c2b2b",
+  "capture": "0.145"
+ },
+ "yard3": {
+  "trial": "orchard",
+  "frame": "range1900s3",
+  "sha256": "9d8daaa7ad0d61512040138c83301b628a6147bae03875b156dc6370d1d5d04d",
+  "capture": "0.145"
+ },
+ "near4": {
+  "trial": "lookout",
+  "frame": "picture4",
+  "sha256": "6a8e142d410323b9629dd54761b41d98bc683a41cf7a5b68e7c373f89b78efcc",
+  "capture": "0.145"
+ },
+ "yard4": {
+  "trial": "orchard",
+  "frame": "range1900s4",
+  "sha256": "598acbdbfec3c9dd14bbaff85505df46992ae108acab0c480370a0bcf9851360",
+  "capture": "0.145"
+ },
+ "near5": {
+  "trial": "lookout",
+  "frame": "picture5",
+  "sha256": "121de54f6cd0a6b92d62a55b5dc46693e6fb30f85714f9bb53d696cd1b1d58ab",
+  "capture": "0.145"
+ },
+ "yard5": {
+  "trial": "orchard",
+  "frame": "range1550s5",
+  "sha256": "d77d3ee51174ebad0683dddfe415266cdef68800fd91c8ce48631d70491d1f8c",
+  "capture": "0.145"
+ },
+ "near6": {
+  "trial": "lookout",
+  "frame": "picture6",
+  "sha256": "81ff0df7a8de394aae9e900f13eb22bdbebe2f8bb2762ef92d431374df9db0f6",
+  "capture": "0.145"
+ },
+ "yard6": {
+  "trial": "orchard",
+  "frame": "range1900s6",
+  "sha256": "2cc4d78b60764e6f64fae1842b3107a955b96f1f06aab949fb4badf8e99e4082",
+  "capture": "0.145"
+ },
+ "near7": {
+  "trial": "lookout",
+  "frame": "picture7",
+  "sha256": "e8a37c9fd946866cd845945a9b070c64ea38c6b000e5b4d8d7e6ecd0879d6018",
+  "capture": "0.145"
+ },
+ "yard7": {
+  "trial": "orchard",
+  "frame": "range1900s7",
+  "sha256": "f26ef3922a1bd96777b261539deac25cf2ff06fd0bdb2097e4821bcc0b9b4df7",
+  "capture": "0.145"
+ },
+ "near8": {
+  "trial": "lookout",
+  "frame": "picture8",
+  "sha256": "f41dc5deb9a8512c7b2e4c4857e8bb3908d384a157e6c6fa7477952707de2cdf",
+  "capture": "0.145"
+ },
+ "yard8": {
+  "trial": "orchard",
+  "frame": "range1550s8",
+  "sha256": "2b8a3ec04e64fb61ddf99134a2c102f30cfe126e8ffbf5a820d383b4182d407a",
+  "capture": "0.145"
+ },
+ "near9": {
+  "trial": "lookout",
+  "frame": "picture9",
+  "sha256": "452826eed6b233e9208f6bae152283699b59dd27efc5e7f2f7651f3353ec85ab",
+  "capture": "0.145"
+ },
+ "yard9": {
+  "trial": "orchard",
+  "frame": "range1550s9",
+  "sha256": "019b889ad9b75504bab728f0dcb2dc293d3d15e8294f60187c848069342a21ef",
+  "capture": "0.145"
+ },
+ "viewnight": {
+  "trial": "lookout",
+  "frame": "picturenight",
+  "sha256": "2bf77bf84f09db06dc8e90258764c2d1cd919ecf94bd32639856315bec5c7c27",
+  "capture": "0.145"
+ },
+ "viewelectric": {
+  "trial": "lookout",
+  "frame": "pictureelectric",
+  "sha256": "144c6e9e58372ca7b62472c307851b23216454465c5ae7a862c3b1d8feecafeb",
+  "capture": "0.145"
+ },
+ "viewfire": {
+  "trial": "lookout",
+  "frame": "picturefire",
+  "sha256": "3625df7ef546c7fb19201e1d183b55f2626f50b76dcd934b8e7aba47162d8769",
+  "capture": "0.145"
+ },
+ "viewquay": {
+  "trial": "lookout",
+  "frame": "picturequay",
+  "sha256": "46a292e3ac821550840648a4ce9ec722d6e3d97281f7e1ef5ec17d08c9239f79",
+  "capture": "0.145"
+ },
+ "viewcloud": {
+  "trial": "lookout",
+  "frame": "picturecloud",
+  "sha256": "27c6d1ab9aabed80bb4ff04c7699c70ea1417c21b91d8c101977f929d73e7bd3",
+  "capture": "0.145"
+ },
+ "viewrail": {
+  "trial": "lookout",
+  "frame": "picturerail",
+  "sha256": "1b5404ebd4ab3adf17eec4333a4e8050b408d2f83f4e93600f4cd27603c3aa8b",
+  "capture": "0.145"
+ },
+ "viewarchive": {
+  "trial": "lookout",
+  "frame": "picturearchive",
+  "sha256": "b979c2f18fc0e42f2e0dab5caaab907595579e59a3323cddd4d45fc6c0019650",
+  "capture": "0.145"
+ },
+ "viewmist": {
+  "trial": "lookout",
+  "frame": "picturemist",
+  "sha256": "89a89926d4f2aa7b33d2a912c7dccd0e6b6cc274cc49e5d467ad0006a7b87131",
+  "capture": "0.145"
+ },
+ "viewgravity": {
+  "trial": "lookout",
+  "frame": "picturegravity",
+  "sha256": "f6b13bafc31977018cc4e9442a1011db5750bd0724a01361b635d471098ecee6",
+  "capture": "0.145"
+ },
+ "viewdark": {
+  "trial": "lookout",
+  "frame": "picturedark",
+  "sha256": "da070701ed917e40c7784825727d23c8ee39837aa7eb24b6fb171b51c8ede0fd",
+  "capture": "0.145"
+ },
+ "viewshatter": {
+  "trial": "lookout",
+  "frame": "pictureshatter",
+  "sha256": "5d56436753d421388c190ea4fd7611db13ae1eb9a506dd00325ec3db4e19a74d",
+  "capture": "0.145"
+ },
+ "viewmouth": {
+  "trial": "lookout",
+  "frame": "farmouth",
+  "sha256": "b7988c85de2f4b0675035f491bf87058e20fec8c4463b7fa9b8868c9bf00629b",
+  "capture": "0.145"
+ }
+}

@@ -1,0 +1,71 @@
+// go test overlay loaded only by docs/verify-ballistics-160.mjs.
+package sim
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"testing"
+)
+
+// Compare all legal configurations at a mixture of near, nominal and extreme
+// ranges, with crossing, escaping and closing targets. Use the sector's own
+// target motion, signature and contact calculations as the independent oracle.
+func TestBallisticPublication(t *testing.T) {
+	w, p, _ := systemHull(t, 156)
+	systemsAway(t, w, p, -60, 72)
+	z := p.grid
+	q := systemsMate(t, w, p, "reference", 156, 16)
+	q.battle, p.battle = nil, nil
+	cases := make([][12]float64, 0, 46000)
+	for k := 7766; k < 7858; k++ {
+		a := product(k)
+		for _, h := range a.Flight.Ships {
+			p.Active = h
+			p.setEquipment(fittedShip{Hull: h})
+			p.setStats()
+			p.ship.RimM = (codex.Hulls[h].RadiusMM + 999) / 1000
+			p.velocity = axis3{}
+			for n := 7858; n <= 8042; n++ {
+				b := product(n)
+				if !chargeMatches(a, b) {
+					continue
+				}
+				s := p.heavyProfile(a, b, 0)
+				i := len(cases)
+				target := i * 23 % len(codex.Hulls)
+				q.ship.RimM = (codex.Hulls[target].RadiusMM + 999) / 1000
+				q.stats.Receiver.Signature = codex.Hulls[target].Receiver.Signature
+				ratio := [...]float64{.01, .18, .6, .92, 1.03, 1.2, 2.8, 0}[i%8]
+				metres := math.Round(ratio*s.Reach/100) * 100
+				radial := [...]float64{0, -90, 410, 1990, -780, 1480, 0}[i%7]
+				cross := [...]float64{0, 25, 95, 3200, 180, 0, 615, 980, 0}[i%9]
+				q.ship.X = p.ship.X + p.ship.rim() + q.ship.rim() + metres*.001
+				q.ship.Y, q.ship.Z = p.ship.Y, p.ship.Z
+				q.velocity = axis3{radial * .001, cross * .001, 0}
+				result := z.predictHeavy(p, &q.ship, s)
+				if math.Abs(result.Range-metres) > 1e-6 || math.Abs(result.Speed-math.Hypot(cross, radial)) > 1e-6 || int(result.Signature) != q.stats.Receiver.Signature {
+					t.Fatal("preconditions", k, h, n, result, metres, radial, cross, q.stats.Receiver.Signature)
+				}
+				chance := result.Chance
+				if s.Velocity > 0 {
+					chance = result.Applied
+				}
+				cases = append(cases, [12]float64{float64(k), float64(h), float64(n), float64(target), metres, cross, radial, chance, result.Applied, result.Time, result.Angular, s.total() * 5 / float64(s.Steps)})
+			}
+		}
+	}
+	if len(cases) != 45733 {
+		t.Fatal("unexpected configuration count", len(cases))
+	}
+	f, err := os.OpenFile(os.Getenv("SW_FORECAST"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(f).Encode(cases); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}

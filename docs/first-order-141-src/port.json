@@ -1,0 +1,20 @@
+[
+  { "bid": 128, "ask": 140, "stock": 120 },
+  { "bid": 178, "ask": 224, "stock": 1200 },
+  { "bid": 304, "ask": 382, "stock": 600 },
+  { "bid": 619, "ask": 778, "stock": 64 },
+  { "bid": 394, "ask": 495, "stock": 600 },
+  { "bid": 1631, "ask": 0, "stock": 0 },
+  { "bid": 557, "ask": 700, "stock": 600 },
+  { "bid": 1015, "ask": 1275, "stock": 600 },
+  { "bid": 1309, "ask": 1645, "stock": 600 },
+  { "bid": 3213, "ask": 4035, "stock": 64 },
+  { "bid": 5515, "ask": 6925, "stock": 64 },
+  { "bid": 11635, "ask": 0, "stock": 0 },
+  { "bid": 126, "ask": 159, "stock": 600 },
+  { "bid": 586, "ask": 737, "stock": 600 },
+  { "bid": 828, "ask": 1041, "stock": 600 },
+  { "bid": 1456, "ask": 1829, "stock": 600 },
+  { "bid": 0, "ask": 0, "stock": 0 },
+  { "bid": 14040, "ask": 0, "stock": 0 }
+]

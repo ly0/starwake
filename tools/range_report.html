@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>站与门隔多远 · 星潮测距报告</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #e8f1f8;
+        --low: #a3b4c8;
+        --line: #253648;
+        --gold: #ffd18b;
+        --sea: #69e4dc;
+        background: #080f19;
+        font:
+          15px/1.6 system-ui,
+          'PingFang SC',
+          sans-serif;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      a {
+        color: var(--sea);
+        text-underline-offset: 4px;
+      }
+      select,
+      button {
+        border: 1px solid #34475d;
+        border-radius: 5px;
+        cursor: pointer;
+        padding: 5px 11px;
+        background: #101f2e;
+      }
+      button:hover,
+      select:hover {
+        background: #18394a;
+      }
+      button[aria-pressed='true'] {
+        background: #174048;
+        border-color: #447e83;
+        color: #99ffed;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 4px;
+      }
+      main {
+        width: min(100% - 60px, 1210px);
+        margin: auto;
+        padding: 0 0 53px;
+      }
+      header {
+        position: relative;
+        isolation: isolate;
+        padding: 39px 0 30px;
+      }
+      header:before {
+        content: '';
+        position: absolute;
+        inset: 0 -16px 0 auto;
+        width: 58%;
+        z-index: -1;
+        background:
+          linear-gradient(90deg, #080f19, transparent 31%, transparent 87%, #080f19),
+          linear-gradient(0deg, #080f19, transparent 31%),
+          url(pairview-ring-clear.jpg) center 53% / cover no-repeat;
+      }
+      .eyebrow {
+        color: #8dcbc8;
+        letter-spacing: 0.18em;
+        font-size: 12px;
+        font-weight: 580;
+      }
+      h1 {
+        font-size: clamp(28px, 3.3vw, 44px);
+        font-weight: 560;
+        letter-spacing: 0.035em;
+        margin: 5px 0 7px;
+      }
+      header p {
+        max-width: 535px;
+        width: 51%;
+        color: #c5d3e0;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 8px auto 16px;
+      }
+      nav select {
+        max-width: 100%;
+        margin-left: auto;
+        font-size: 15px;
+        padding-block: 7px;
+      }
+      article {
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: #0b1522;
+        overflow: hidden;
+      }
+      .bar {
+        padding: 20px 23px 15px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 {
+        font-size: 20px;
+        font-weight: 520;
+      }
+      #explain {
+        color: var(--low);
+        font-size: 14px;
+      }
+      .modes {
+        display: flex;
+        margin-left: auto;
+        gap: 6px;
+      }
+      .modes button {
+        font-size: 13px;
+        padding: 4px 10px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(350px, 1fr) 320px;
+      }
+      .plot {
+        padding: 15px 22px 20px;
+      }
+      .plothead {
+        font-size: 13px;
+        color: var(--low);
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: 282px;
+        overflow: visible;
+        touch-action: pan-y;
+        cursor: crosshair;
+      }
+      svg text {
+        fill: #a3b4c8;
+        font-size: 12px;
+        font-family: system-ui, sans-serif;
+      }
+      .axis {
+        stroke: #26394b;
+        stroke-width: 1;
+      }
+      .axis.v {
+        stroke-dasharray: 3 6;
+      }
+      .trace {
+        fill: none;
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .pin {
+        fill: #0b1522;
+        stroke-width: 2.2;
+      }
+      #slide {
+        width: 100%;
+        accent-color: var(--sea);
+        margin: 0;
+        height: 22px;
+        vertical-align: middle;
+        cursor: ew-resize;
+      }
+      .stops {
+        display: flex;
+        justify-content: space-between;
+        gap: 5px;
+        align-items: center;
+      }
+      .stops button {
+        border: none;
+        padding: 3px 6px;
+        font-size: 13px;
+        color: var(--low);
+        background: transparent;
+      }
+      .stops button:hover,
+      .stops button[aria-pressed='true'] {
+        color: var(--sea);
+        background: #15303d;
+      }
+      .result {
+        border-left: 1px solid var(--line);
+        background: #0e1927;
+        padding: 19px 22px 14px;
+      }
+      #rank {
+        font-size: 16px;
+      }
+      #rank small {
+        font-size: 13px;
+        color: var(--low);
+        display: block;
+        margin-top: 3px;
+      }
+      .measure {
+        padding: 14px 0 11px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .measure strong {
+        display: block;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        font-size: clamp(22px, 2.4vw, 30px);
+        line-height: 1.4;
+        margin-top: 5px;
+      }
+      .measure .n {
+        float: right;
+        color: var(--low);
+      }
+      .measure .convert {
+        color: #b1c0d0;
+      }
+      .ref {
+        color: var(--gold);
+      }
+      .game {
+        color: var(--sea);
+      }
+      .measure .key:before {
+        content: '';
+        display: inline-block;
+        border-top: 2px solid currentColor;
+        width: 19px;
+        vertical-align: middle;
+        margin-right: 7px;
+      }
+      .measure.ref .key:before {
+        border-top-style: dashed;
+      }
+      #rangeNote {
+        margin-top: 11px;
+        font-size: 13px;
+        color: #b2c3d5;
+      }
+      section {
+        margin: 25px auto;
+      }
+      section p {
+        color: var(--low);
+        font-size: 14px;
+      }
+      table {
+        width: 100%;
+        margin: 12px auto;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      td,
+      th {
+        text-align: right;
+        border-bottom: 1px solid var(--line);
+        padding: 8px 15px;
+      }
+      th {
+        font-weight: 480;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      .qty {
+        color: var(--low);
+        display: inline-block;
+        min-width: 7.5em;
+      }
+      th small {
+        margin-left: 8px;
+        font-size: 13px;
+        color: #a8b8c8;
+      }
+      footer {
+        font-size: 13px;
+        color: var(--low);
+        line-height: 1.85;
+      }
+      footer p + p {
+        margin-top: 7px;
+      }
+      @media (max-width: 960px) {
+        .columns {
+          grid-template-columns: minmax(300px, 1fr) 265px;
+        }
+        main {
+          width: calc(100% - 34px);
+        }
+        .result {
+          padding: 16px;
+        }
+        .bar {
+          padding: 15px;
+        }
+        .plot {
+          padding-inline: 15px;
+        }
+        .qty {
+          min-width: 6em;
+        }
+        .measure .n {
+          font-size: 12px;
+        }
+        header p {
+          font-size: 14px;
+          max-width: 419px;
+        }
+      }
+      @media (max-width: 760px) {
+        .columns {
+          display: flex;
+          flex-direction: column;
+        }
+        .result {
+          border: 0;
+          border-top: 1px solid var(--line);
+          padding: 13px 14px;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px 12px;
+        }
+        #rank,
+        #rangeNote {
+          grid-column: span 2;
+        }
+        #rank small {
+          display: inline;
+          margin-left: 12px;
+        }
+        .measure {
+          padding: 3px 0 9px;
+        }
+        .measure strong {
+          font-size: clamp(17px, 4.6vw, 24px);
+        }
+        .measure .n {
+          display: block;
+          float: none;
+        }
+        .measure .convert {
+          font-size: 12px;
+        }
+        #rangeNote {
+          margin-top: 2px;
+        }
+        header:before {
+          width: 70%;
+          right: -9px;
+          opacity: 0.55;
+        }
+        header {
+          padding: 20px 0;
+        }
+        header p {
+          width: 100%;
+          text-shadow: 0 1px 5px #080f19;
+        }
+        nav {
+          gap: 5px;
+        }
+        nav select {
+          width: 100%;
+          margin-top: 4px;
+        }
+        nav button {
+          flex: 1;
+          font-size: 14px;
+          padding: 5px 1px;
+        }
+        svg {
+          height: 225px;
+        }
+        .bar {
+          gap: 10px;
+        }
+        .modes {
+          margin-left: 0;
+        }
+        .plot {
+          padding: 10px;
+        }
+        .plothead,
+        svg text {
+          font-size: 12px;
+        }
+        .stops button {
+          font-size: 12px;
+          min-height: 32px;
+          padding: 4px 5px;
+        }
+        .stops {
+          gap: 0;
+        }
+        #slide {
+          height: 28px;
+        }
+        .qty {
+          display: block;
+          font-size: 12px;
+        }
+        td,
+        th {
+          padding: 5px 3px;
+          font-size: 13px;
+        }
+        th small {
+          display: none;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        main {
+          width: calc(100% - 22px);
+        }
+      }
+      @media (max-width: 400px) {
+        .measure strong {
+          font-size: 16px;
+        }
+        .measure .convert {
+          font-size: 11px;
+        }
+        #rank small {
+          display: block;
+          margin: 0;
+        }
+        .result {
+          padding-inline: 10px;
+          column-gap: 7px;
+        }
+        nav button {
+          font-size: 13px;
+        }
+        .plothead {
+          font-size: 11px;
+        }
+        .stops button {
+          padding-inline: 3px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        #explain {
+          font-size: 13px;
+        }
+        .key {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="eyebrow">星潮　 /　深空测量　 01</div>
+        <h1>空间站与星门隔多远？</h1>
+        <p>
+          在岚港起飞，最近的信风门在 11.55 AU
+          外。把这段路与全星表的航程放在一起，看看从其他港口出发会遇到什么。
+        </p>
+      </header>
+      <nav aria-label="距离类别">
+        <select id="metric" aria-label="选择测距对象"></select>
+      </nav>
+      <article aria-labelledby="heading">
+        <div class="bar">
+          <div>
+            <h2 id="heading"></h2>
+            <p id="explain"></p>
+          </div>
+          <div class="modes">
+            <button id="log" aria-pressed="true">对数轴</button
+            ><button id="linear" aria-pressed="false">等距轴</button>
+          </div>
+        </div>
+        <div class="columns">
+          <div class="plot">
+            <div class="plothead"><span id="distance"></span><span>按距离从近到远排列 →</span></div>
+            <svg id="plot" role="img" aria-labelledby="heading explain"></svg>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="50"
+              id="slide"
+              aria-label="查看百分位"
+            />
+            <div class="stops"></div>
+          </div>
+          <div class="result" aria-live="polite">
+            <div id="rank"></div>
+            <div class="measure ref">
+              <span class="key">EVE 公开快照</span><span class="n"></span><strong></strong
+              ><span class="convert"></span>
+            </div>
+            <div class="measure game">
+              <span class="key">星潮</span><span class="n"></span><strong></strong
+              ><span class="convert"></span>
+            </div>
+            <p id="rangeNote"></p>
+          </div>
+        </div>
+      </article>
+      <section>
+        <h2 id="thresholds">有多少距离低于这个值？</h2>
+        <p>表中为严格小于该值的样本数和占比。每一行都包含上面各行的样本。</p>
+        <table aria-labelledby="thresholds">
+          <thead>
+            <tr>
+              <th>小于</th>
+              <th class="ref">公开快照<small></small></th>
+              <th class="game">星潮<small></small></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <footer>
+        <p>
+          测算依据为
+          <a href="https://developers.eveonline.com/docs/guides/map-data/">CCP 坐标说明</a>及
+          <a href="https://sde.evetech.net/tranquility/20261211T110725Z/"
+            >EVE Online 2026-12-11 公开静态数据</a
+          >。选取 30,000,000 ≤ 星系编号 &lt; 31,000,000 中有星门的星系。公开站点仅含 NPC
+          站。无法确定母体时只参与不依赖母体的统计。星潮一列来自本作 4,096 个星系的独立星表。
+        </p>
+        <p>
+          同星系采用固定时刻的三维直线距离。星系间以主星间距衡量，星座跨度取其中最远的一对主星。1 AU
+          约 1.496 亿公里，1 光年约 63,241 AU。参见<a href="scale.md#距离参考">测量范围与复算方法</a
+          >。
+        </p>
+        <p>
+          每条曲线连接 101
+          个百分位值。先将一组数据从小到大排序，在首尾之间按百分比定位，夹在两个样本之间时线性插值。对数轴适合观察近端的层次，等距轴适合比较远端。个别极端值按原坐标保留。此页独立于游戏运行。
+        </p>
+      </footer>
+    </main>
+    <script type="application/json" id="study">
+      <!-- REPLACE_WITH_SUMMARIES -->
+    </script>
+    <script>
+      'use strict'
+      const el = (q) => document.querySelector(q),
+        all = (q) => [...document.querySelectorAll(q)]
+      const { limits, metrics } = JSON.parse(el('#study').textContent)
+      const groups = [
+        [
+          '站与门',
+          [
+            [
+              'station to nearest gate AU',
+              '从每座空间站看最近的星门',
+              '每座站只计一次。无论本星系有几座门，都取最近的出发端。',
+              '星潮的星门和空间站各占一处独立航区。全部站门组合至少相隔 1.26 AU。',
+            ],
+            [
+              'station gate pairs AU',
+              '同星系的全部站门组合',
+              '每座站与每座门逐一配对。枢纽星系在这组数据中权重较高。',
+              '公开快照中有少数近距离组合，最短约 3,379 km。这不代表存在统一的最短门距。',
+            ],
+            [
+              'gate to nearest station AU',
+              '从每座星门看最近的空间站',
+              '每个本地门端只计一次。没有空间站的星系不参与。',
+              '抵达信风 IX 后，最近的凝霜冰库在 30.29 AU 外。要到中心港还需飞 31.94 AU。',
+            ],
+            [
+              'gate pairs AU',
+              '同星系两座星门之间',
+              '不含跨门穿越。每一对本地门只计一次。',
+              '同一行星可以容纳多个门端。两座门可能只隔几万公里，也可能位于主星两侧。',
+            ],
+            [
+              'gate to nearest planet km',
+              '星门与最近行星的球心',
+              '每个本地门端取最近的一颗行星。缺少行星坐标时跳过。',
+              '高轨门和深空门的距离有明显差异。图中包含两类门，未减去行星半径。',
+            ],
+            [
+              'gate to star AU',
+              '星门与主星',
+              '每个门端各量一次，使用所在星系的原点。',
+              '离主星很远的星门，仍可能紧挨一颗外围行星。',
+            ],
+          ],
+        ],
+        [
+          '按目的地看门址',
+          [
+            [
+              'gate internal to planet km',
+              '同星座门至最近行星',
+              '出发和抵达星系属于同一星座。各端分别取本星系距离最近的行星球心，排除没有行星的端点。',
+              '公开样本中有 11,319 个门端距行星球心不到 100 万公里。星潮有 8,210 个。球心距离包含行星半径。',
+            ],
+            [
+              'gate internal to station AU',
+              '同星座门至最近空间站',
+              '按门端计数，只统计本星系有空间站的门端。公开样本限 NPC 空间站。',
+              '即使高轨门头顶的行星占满视野，空间站仍可在数亿公里以外。这里量的是同一端的站与门。',
+            ],
+            [
+              'gate regional to planet km',
+              '跨星座门至最近行星',
+              '目的地仍在同一星域，但进入不同星座。量门端至本星系行星球心。',
+              '公开样本中只有 24 个端点距最近行星不到 100 万公里。试着切到同星座门，比较两个中位数。',
+            ],
+            [
+              'gate regional to station AU',
+              '跨星座门至最近空间站',
+              '同星域跨星座航线的每端各取一座最近站。没有空间站的星系不参与此项。',
+              '出港前往星座边界，需要先飞到本地的星门。另一端到目的地站的距离要另算。',
+            ],
+            [
+              'gate external to planet km',
+              '跨星域门至最近行星',
+              '只统计往来两个不同星域的星门。逐端取最近行星球心，计入深空门。',
+              '在公开样本中，740 个门端里只有 11 个距最近行星不到 100 万公里。星潮的 124 个门端都设在深空。',
+            ],
+            [
+              'gate external to station AU',
+              '跨星域门至最近空间站',
+              '跨星域航线的端点到本地最近站，跳过没有空间站的星系。',
+              '此处量的是抵达或出发前后在星系内飞行的航段。跨星域的主星间距可以在「星座与星域」里查看。',
+            ],
+          ],
+        ],
+        [
+          '邻港',
+          [
+            [
+              'station to nearest station AU',
+              '从每座空间站看最近的另一座站',
+              '只考虑至少有两座站的星系。每座站只取一次最近邻，两个互为近邻的港各计一次。',
+              '同一颗卫星周围的工业区、同一行星的不同卫星与另一颗行星的港口，距离可相差好几个数量级。试试对数轴。',
+            ],
+            [
+              'station pairs AU',
+              '同星系内的全部站间距离',
+              '对每一对不同空间站测一次三维直线距离。港口密集的枢纽占更大的比重。',
+              '先看母天体编号。相邻码头可能几分钟内往返，跨行星航线经常长达数 AU。',
+            ],
+            [
+              'station shared planet km',
+              '围绕同一颗行星的两座站',
+              '仅计直接绕同一行星的站对。绕其卫星的港口另行统计。',
+              '两座站可处在不同高度和不同方向。球心距之差只给出站间距离的下限。',
+            ],
+            [
+              'station shared moon km',
+              '围绕同一颗卫星的两座站',
+              '只配对直接围绕同一颗卫星的两座站。每一对计一次，单位为公里。',
+              '在朝雾洲 IV-1，两座站相隔约 1,259 km，各有独立停靠区。去最近的星门还要飞 15 AU 以上。',
+            ],
+          ],
+        ],
+        [
+          '港口轨道',
+          [
+            [
+              'station to parent km',
+              '空间站与所绕天体的球心',
+              '有明确母体的空间站各计一次，行星与卫星一起统计。',
+              '绕卫星的站通常离球心更近。两份星表中卫星港的比例不同。',
+            ],
+            ...['planet', 'moon'].flatMap((body, i) => {
+              const name = i ? '卫星' : '行星'
+              return [
+                [
+                  `station to ${body} km`,
+                  `空间站与${name}的球心`,
+                  `仅选直接绕${name}的站，按三维距离测量。`,
+                  '从站心到球心的直线距离包含母体半径。',
+                ],
+                [
+                  `station above ${body} km`,
+                  `空间站距${name}表面的高度`,
+                  `仅选直接绕${name}的站，距离从站心量至母体球面。`,
+                  '本地航区里的停靠距离另算。轨道高度以空间站参考点为准。',
+                ],
+                [
+                  `station ${body} range in radii`,
+                  `用${name}半径量轨道`,
+                  `取空间站与母体球心的距离，除以这一颗${name}的半径。`,
+                  '读数为 2 时，轨道高度恰好等于母体半径。',
+                ],
+                [
+                  `parent ${body} radius km`,
+                  `港口所绕${name}的半径`,
+                  `以空间站为单位。同一颗${name}有多座站时重复计入。`,
+                  '这个分布有助于解释，为什么相近的轨道半径比会对应很不一样的公里数。',
+                ],
+              ]
+            }),
+          ],
+        ],
+        [
+          '行星系统',
+          [
+            [
+              'moon to planet km',
+              '卫星与母行星',
+              '每颗卫星至所绕行星的球心间距。',
+              '从岚港到月面精炼所的航程另计两处空间站相对于母体球心的偏移。',
+            ],
+            [
+              'planet pairs AU',
+              '同星系的两颗行星',
+              '每一对行星的球心间距只计一次。',
+              '实际航程取决于出发点和落点。两颗行星位于主星不同方向时，不能直接相减轨道半径。',
+            ],
+            [
+              'inner planet AU',
+              '最内侧行星与主星',
+              '每个有行星的星系只计一次，取距主星最近的行星。',
+              '曙光 I 到主星的距离为 0.278 AU。',
+            ],
+            [
+              'outer planet AU',
+              '最外侧行星与主星',
+              '每个有行星的星系只计一次，取距主星最远的行星。',
+              '曙光 VIII 到主星的距离为 36.884 AU。',
+            ],
+          ],
+        ],
+        [
+          '星座与星域',
+          [
+            [
+              'linked stars internal ly',
+              '同星座的直连主星',
+              '门对连接同一星座内的两个星系。双向通行只计一次。',
+              '从曙光到信风的星际跨度约 0.894 光年。星系内到门前的航段以 AU 另计。',
+            ],
+            [
+              'constellation spread ly',
+              '星座内最远两颗主星',
+              '每个至少含两个合格星系的星座，只取最远的一对主星。',
+              '星座由一组星系组成。跨度描述这组主星覆盖的范围，与门的数量无直接关系。',
+            ],
+            [
+              'linked stars regional ly',
+              '跨星座的直连主星',
+              '只统计同一星域内分属两个星座的门对。双向通行只计一次。',
+              '相邻星座的边界可能很近。主星间直线距离与规划航线的跳数是两个量。',
+            ],
+            [
+              'linked stars external ly',
+              '跨星域的直连主星',
+              '仅取跨越星域的门对。双向通行只计一次。',
+              '跨星域的直连航道较少，远端的少量长航道会明显影响最大值。',
+            ],
+          ],
+        ],
+      ]
+
+      const AU = 149597870.7,
+        LY = 9460730472580.8
+      const label = { ly: '光年', km: 'km', AU: 'AU', radii: '倍' }
+      const pretty = (v, dp = 0) => v.toLocaleString('zh-CN', { maximumFractionDigits: dp })
+      const value = (v, key) =>
+        pretty(
+          v,
+          key === 'km' && v >= 1000 ? 0 : v >= 1 ? 2 : Math.min(9, 2 - Math.floor(Math.log10(v))),
+        )
+      function otherUnit(v, key) {
+        if (key === 'radii') return '高度为 ' + value(v - 1, key) + ' 倍母体半径'
+        const km = key === 'km' ? v : v * (key === 'ly' ? LY : AU)
+        if (key === 'ly') return '约 ' + pretty(km / AU) + ' AU'
+        if (key === 'km' && km > 1e6) return '约 ' + value(km / AU, 'AU') + ' AU'
+        if (key === 'km') return '光程 ' + value(km / 299792.458, 's') + ' 秒'
+        return (
+          '约 ' +
+          (km >= 1e8
+            ? pretty(km / 1e8, 2) + ' 亿'
+            : km >= 1e5
+              ? pretty(km / 1e4, 2) + ' 万'
+              : pretty(km)) +
+          ' km'
+        )
+      }
+      const plot = el('#plot'),
+        select = el('#metric'),
+        slide = el('#slide')
+      let unit = 'AU',
+        samples,
+        metric,
+        log = true,
+        chart
+      function category(g, i = 0) {
+        all('nav button').forEach((b, k) => b.setAttribute('aria-pressed', String(g === k)))
+        select.replaceChildren(...groups[g][1].map(([k, n]) => new Option(n, k)))
+        select.selectedIndex = i
+        display()
+      }
+      function display() {
+        metric = select.value
+        const [, name, note, more] = groups.flatMap((g) => g[1]).find((d) => d[0] === metric)
+        samples = metrics[metric]
+        unit = metric.split(' ').at(-1)
+        el('#heading').textContent = name
+        el('#explain').textContent = note
+        el('#rangeNote').textContent = more
+        el('#distance').textContent =
+          (unit === 'radii' ? '球心距 ÷ 半径' : '距离 · ' + label[unit]) +
+          (log ? '　对数' : '　等距')
+        all('.measure .n').forEach((n, j) => {
+          n.textContent = el(j ? 'th.game small' : 'th.ref small').textContent =
+            pretty(samples[j].n) + ' 个样本'
+        })
+        el('tbody').innerHTML = limits[unit]
+          .map(
+            (v, i) =>
+              '<tr><th scope="row">' +
+              value(v, unit) +
+              ' ' +
+              label[unit] +
+              '</th>' +
+              samples
+                .map(({ n, below }, j) => {
+                  const count = below[i],
+                    pc = (count * 100) / n
+                  const s =
+                    count && pc < 0.01
+                      ? '&lt;0.01'
+                      : count < n && pc > 99.99
+                        ? '&gt;99.99'
+                        : pretty(pc, 2)
+                  return `<td class="${j ? 'game' : 'ref'}">${s}% <span class="qty">${pretty(count)} 个</span></td>`
+                })
+                .join('') +
+              '</tr>',
+          )
+          .join('')
+        const code = metric.replaceAll(' ', '-')
+        if (location.hash !== '#' + code) history.replaceState(null, '', '#' + code)
+        axes()
+      }
+      function jump() {
+        const code = location.hash.slice(1)
+        for (const [i, [, list]] of groups.entries()) {
+          const j = list.findIndex(([key]) => key.replaceAll(' ', '-') === code)
+          if (j >= 0) return category(i, j)
+        }
+        category(0)
+      }
+      function tick(v) {
+        if (!v) return '0'
+        for (const [k, f] of [
+          [1e8, '亿'],
+          [1e4, '万'],
+        ])
+          if (v >= k) return pretty(v / k, 2) + f
+        return v >= 1 ? pretty(v, 2) : pretty(v, Math.min(8, 2 - Math.floor(Math.log10(v))))
+      }
+      function axes() {
+        const width = plot.clientWidth,
+          height = plot.clientHeight
+        if (!width || !height) return
+        const lo = Math.min(...samples.map((s) => s.p[0])),
+          hi = Math.max(...samples.map((s) => s.p[100]))
+        let ticks = [],
+          a,
+          b
+        if (log) {
+          const gap = Math.log10(hi) - Math.log10(lo)
+          const step = gap <= 1.6 ? 0.25 : gap <= 3.6 ? 0.5 : 1
+          const margin = gap * 0.04
+          a = Math.log10(lo) - margin
+          b = Math.log10(hi) + margin
+          for (let d = Math.ceil(a / step) * step; d <= b; d += step) ticks.push(10 ** d)
+        } else {
+          const scale = 10 ** Math.floor(Math.log10(hi / 5))
+          const spacing =
+            scale * [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((v) => v * scale >= hi / 5 - 1e-12)
+          a = 0
+          b = spacing * Math.ceil(hi / spacing)
+          for (let i = 0; i <= Math.round(b / spacing); i++) ticks.push(spacing * i)
+        }
+        const left = Math.max(
+          36,
+          11 + Math.max(...ticks.map((q) => tick(q).replace(/[万亿]/g, 'WW').length)) * 7,
+        )
+        const right = width - 20,
+          H = height - 47
+        const x = (p) => left + (p * (right - left)) / 100
+        const y = (v) => 17 + H * (1 - ((log ? Math.log10(v) : v) - a) / (b - a))
+        chart = { x, y, left, right }
+        let svg = ticks
+          .map(
+            (v) =>
+              `<path class="axis" d="M ${left},${y(v)} H ${right}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${tick(v)}</text>`,
+          )
+          .join('')
+        for (const p of [0, 25, 50, 75, 100])
+          svg += `<path class="axis v" d="M ${x(p)},17 v ${H}"/><text x="${x(p)}" y="${height - 7}" text-anchor="middle">${p}%</text>`
+        samples.forEach(({ p }, j) => {
+          svg += `<path class="trace" stroke="var(--${j ? 'sea' : 'gold'})" ${j ? '' : 'stroke-dasharray="6 5"'} d="M ${p.map((v, i) => x(i) + ',' + y(v)).join(' L ')}"/>`
+        })
+        plot.innerHTML = svg + '<g id="markers"></g>'
+        slide.style.marginLeft = left - 8 + 'px'
+        slide.style.width = right - left + 16 + 'px'
+        update()
+      }
+      const names = {
+        0: '最短',
+        5: '5%',
+        25: '25%',
+        50: '中位数',
+        75: '75%',
+        95: '95%',
+        100: '最长',
+      }
+      function update() {
+        const i = Number(slide.value)
+        const descr =
+          i === 0 || i === 100 ? names[i] + '距离' : i === 50 ? '中位数' : '第 ' + i + ' 百分位'
+        el('#rank').innerHTML =
+          descr +
+          '<small>' +
+          (i === 0
+            ? '各自最小的观测值'
+            : i === 100
+              ? '各自最大的观测值'
+              : '由近及远，取排序后 ' + i + '% 处') +
+          '</small>'
+        slide.setAttribute('aria-valuetext', descr)
+        all('.stops button').forEach((b) =>
+          b.setAttribute('aria-pressed', String(+b.dataset.value === i)),
+        )
+        all('.measure').forEach((m, j) => {
+          const v = samples[j].p[i]
+          m.querySelector('strong').textContent = value(v, unit) + ' ' + label[unit]
+          m.querySelector('.convert').textContent = otherUnit(v, unit)
+        })
+        const { x, y } = chart
+        el('#markers').innerHTML =
+          `<path stroke="#92abbf" stroke-width="1.15" d="M ${x(i)},12 V ${plot.clientHeight - 26}"/>` +
+          samples
+            .map(
+              ({ p }, j) =>
+                `<circle class="pin" stroke="var(--${j ? 'sea' : 'gold'})" cx="${x(i)}" cy="${y(p[i])}" r="${j ? 4 : 6}"/>`,
+            )
+            .join('')
+      }
+      function readPointer(e) {
+        const t =
+          (e.clientX - plot.getBoundingClientRect().left - chart.left) / (chart.right - chart.left)
+        slide.value = Math.round(Math.min(1, Math.max(0, t)) * 100)
+        update()
+      }
+      plot.addEventListener('pointerdown', (e) => {
+        if (e.button === 0) {
+          plot.setPointerCapture(e.pointerId)
+          readPointer(e)
+        }
+      })
+      plot.addEventListener('pointermove', (e) => {
+        if (plot.hasPointerCapture(e.pointerId)) readPointer(e)
+      })
+      for (const [i, [group]] of groups.entries()) {
+        const b = document.createElement('button')
+        b.textContent = group
+        b.onclick = () => category(i)
+        el('nav').insertBefore(b, select)
+      }
+      for (const [v, n] of Object.entries(names)) {
+        const b = document.createElement('button')
+        b.textContent = n
+        b.dataset.value = v
+        b.onclick = () => {
+          slide.value = v
+          update()
+        }
+        el('.stops').append(b)
+      }
+      all('.modes button').forEach(
+        (b) =>
+          (b.onclick = () => {
+            log = b.id === 'log'
+            all('.modes button').forEach((t) => t.setAttribute('aria-pressed', String(b === t)))
+            display()
+          }),
+      )
+      select.addEventListener('change', display)
+      slide.addEventListener('input', update)
+      window.addEventListener('hashchange', jump)
+      jump()
+      new ResizeObserver(axes).observe(plot)
+    </script>
+  </body>
+</html>

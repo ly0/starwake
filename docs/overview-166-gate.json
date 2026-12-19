@@ -1,0 +1,145 @@
+{
+  "format": "starwake-overview/2",
+  "library": {
+    "plans": [
+      {
+        "name": "通行身份",
+        "types": [
+          "beacon",
+          "raider",
+          "warden",
+          "gate",
+          "vacant",
+          "player",
+          "drone",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "identity",
+          "permit",
+          "attention"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "shading": "permit",
+        "marks": "normal",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "追缉关系",
+        "types": [
+          "raider",
+          "warden",
+          "player",
+          "drone",
+          "guard",
+          "pirate"
+        ],
+        "fields": [
+          "permit",
+          "pursuit",
+          "attention"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "interest": "police",
+        "shading": "permit",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "接近预报",
+        "types": [
+          "raider",
+          "warden",
+          "vacant",
+          "player",
+          "drone",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "radial",
+          "passTime",
+          "passRange"
+        ],
+        "sort": "passTime",
+        "ascending": true,
+        "range": 250,
+        "relation": "all",
+        "marks": "match",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      },
+      {
+        "name": "对我行动",
+        "types": [
+          "raider",
+          "warden",
+          "vacant",
+          "player",
+          "drone",
+          "guard",
+          "pirate",
+          "trader"
+        ],
+        "fields": [
+          "attention",
+          "identity",
+          "permit"
+        ],
+        "sort": "distance",
+        "ascending": true,
+        "range": 0,
+        "relation": "all",
+        "interest": "incoming",
+        "shading": "incoming",
+        "marks": "focus",
+        "destination": "none",
+        "showDocked": false,
+        "keepLocks": true
+      }
+    ],
+    "active": 0
+  },
+  "layout": {
+    "main": {
+      "compact": false,
+      "locked": false
+    },
+    "windows": [
+      {
+        "id": 1,
+        "tabs": [
+          "p:接近预报",
+          "p:对我行动"
+        ],
+        "active": "p:接近预报",
+        "compact": true,
+        "locked": false,
+        "collapsed": false,
+        "ascending": true,
+        "rate": "",
+        "directory": 0,
+        "folded": {
+          "local": false,
+          "far": false,
+          "port": true
+        }
+      }
+    ],
+    "marker": ""
+  }
+}

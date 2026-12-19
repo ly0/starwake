@@ -1,0 +1,116 @@
+#shore-link {
+  position: fixed;
+  top: calc(100% - 194px);
+  left: calc(46% - 66px);
+  z-index: 14;
+  line-height: 1.25;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  --link: #ffd096;
+  --mist: #411f10;
+}
+#shore-link[hidden],
+body:is(.cinema, .moored) #shore-link {
+  display: none;
+}
+#shore-link:is([data-state='active'], [data-state='arrival']) {
+  --link: #89f3ff;
+  --mist: #0e374c;
+}
+#shore-link[data-state='repair'] {
+  --link: #84ffce;
+  --mist: #0e3836;
+}
+#shore-link[data-state='edge'] {
+  --link: #ffb15e;
+  --mist: #50270f;
+}
+#shore-link button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-width: 94px;
+  min-height: 28px;
+  white-space: nowrap;
+  color: var(--link);
+  background: linear-gradient(105deg, var(--mist), #081725eb 72%);
+  border: 1px solid color-mix(in srgb, var(--link) 50%, transparent);
+  border-left: 2px solid var(--link);
+  box-shadow: 0 2px 9px #0006;
+  opacity: 1;
+}
+#shore-link button:disabled {
+  cursor: help;
+}
+#shore-link button:is(:hover, :focus-visible) {
+  border-color: var(--link);
+  background: var(--mist);
+}
+#shore-link :is(i, em) {
+  display: flex;
+  align-items: center;
+  font-style: normal;
+}
+#shore-link b {
+  font-weight: 550;
+  letter-spacing: 0.5px;
+}
+#shore-link button em {
+  padding-left: 6px;
+  border-left: 1px solid #c0e3ff4a;
+  color: #fff3e6;
+}
+#shore-link aside {
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(100% + 7px);
+  width: min(256px, 90vw);
+  padding: 11px 12px;
+  border: 1px solid #7cabc066;
+  border-top-color: var(--link);
+  color: #e4eff8;
+  background: linear-gradient(155deg, #112838fa, #06101cfa);
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.56;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px #0007;
+}
+#shore-link:is(:hover, :has(button:focus-visible)) aside {
+  visibility: visible;
+}
+#shore-link :is(b, span, p) {
+  display: block;
+}
+#shore-link aside b {
+  font-size: 14px;
+  color: var(--link);
+}
+#shore-link aside p {
+  margin: 5px 0 0;
+  color: #c0d1de;
+}
+#shore-link aside p:last-child {
+  color: #99f7d4;
+}
+#shore-link :is(em, p, span):empty {
+  display: none;
+}
+#commands [data-act='lock'].sheltered:disabled {
+  color: #91cedd;
+}
+@media (max-width: 899px), (max-height: 660px) {
+  #shore-link button {
+    min-width: 79px;
+    min-height: 23px;
+    padding: 2px 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  #shore-link b {
+    letter-spacing: 0;
+  }
+}

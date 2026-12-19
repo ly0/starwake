@@ -1,0 +1,551 @@
+/* Keep quoted distances and clock readings aligned across the dispatch
+   board and the pilot's in-flight task, independent of panel drags. */
+#dialog[data-page='tasks']:is([data-tab='offers'], [data-tab='active']) {
+  --width: 1056px;
+  --height: 749px;
+  --shelf: 275px;
+}
+.post-switch {
+  display: flex;
+  background: #081523;
+  border-block: 1px solid #8ca9c32b;
+  padding-inline: 6px;
+}
+.post-switch .btn {
+  flex: 1;
+  padding: 1px 5px;
+  letter-spacing: 0.3px;
+  min-height: 34px;
+  color: #9fb5c6;
+  border: 0;
+  background: none;
+}
+.post-switch .post-current {
+  color: #bcf4ff;
+  box-shadow: inset 0 -2px #97ebfb;
+  background: #629cbe17;
+}
+#content .offerlist .shelf-item[data-mail-row] {
+  padding: 9px 14px;
+  min-height: 66px;
+}
+.post-agent {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+#content .post-agent .face {
+  width: 45px;
+  height: 45px;
+  border: 1px solid #97c8d034;
+  border-radius: 1px;
+  flex: none;
+}
+.post-agent > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.post-agent b {
+  color: #e4f1ff;
+  font-size: 13.5px;
+  display: block;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.43;
+}
+#content .post-agent small {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #94adbf;
+  font-variant-numeric: tabular-nums;
+}
+#content .post-agent small em {
+  display: block;
+  color: #e9c888;
+  font-style: normal;
+  font-size: 11.5px;
+}
+.post-order {
+  position: relative;
+  container-type: inline-size;
+  container-name: post;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  font-variant-numeric: tabular-nums;
+  --mint: #8fe7dc;
+  --blue: #a8dcff;
+  --faint: #9bb2c6;
+  --gold: #ebc787;
+}
+.post-cover {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 144px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #8bbad635;
+  background:
+    linear-gradient(95deg, #060f19f7 0%, #0a1523cc 40%, #1021374a 81%, #17243299),
+    var(--plate) 40% 53% / cover;
+}
+.post-cover:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #09142188, transparent 30%);
+  z-index: -1;
+}
+.post-cover img {
+  width: 43%;
+  height: 123%;
+  position: absolute;
+  right: 1%;
+  top: -11%;
+  object-fit: contain;
+  z-index: -2;
+  filter: drop-shadow(4px 4px 8px #0813209e);
+}
+.post-cover > div {
+  max-width: 65%;
+  text-shadow: 0 2px 4px #03080f;
+}
+#content .post-cover small {
+  color: #acd1eb;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+#content .post-cover h3 {
+  display: flex;
+  align-items: center;
+  margin: 7px 0;
+  gap: 10px;
+  line-height: 1.28;
+  font-size: clamp(19px, 3.15cqw, 25px);
+  font-weight: 500;
+  color: #f3f9ff;
+}
+.post-cover b,
+.post-cover span {
+  font-weight: 400;
+}
+.post-cover b {
+  color: #cce6f8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.post-cover > div > span {
+  display: block;
+  color: #b2c3d7;
+  font-size: 12px;
+  margin-top: 11px;
+}
+.post-order > section {
+  padding: 15px 24px 10px;
+  flex: 1;
+}
+.post-brief {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  font-size: 13px;
+  color: #dfedfd;
+}
+.post-brief .face {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #9fc5df38;
+}
+.post-brief b {
+  font-size: 14px;
+  font-weight: 500;
+  margin-right: 6px;
+}
+#content .post-brief small {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+#content .post-brief p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+  color: #c3d4e1;
+}
+#content .post-divert p {
+  color: #ffca81;
+}
+.post-fees {
+  margin: 16px 0 14px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 1fr;
+  gap: 8px;
+  background: #08121db0;
+  border-block: 1px solid #87aaca29;
+  padding: 13px 0;
+}
+.post-fees > div {
+  padding-left: 16px;
+  border-left: 1px solid #759cb62e;
+}
+.post-fees > div:first-child {
+  border: 0;
+}
+.post-fees b {
+  display: block;
+  margin-top: 5px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.25px;
+  color: #e5f0fb;
+}
+.post-fees .post-pay b,
+.post-fees .post-pay b small {
+  color: var(--gold);
+}
+#content .post-fees small {
+  font-size: 12px;
+  color: var(--faint);
+}
+#content .post-fees b small {
+  font-size: 11px;
+  color: inherit;
+}
+.post-path,
+.post-total {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 33px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.post-path b {
+  font-weight: 500;
+  color: #d6e8f9;
+  font-size: 14px;
+}
+.post-path .btn {
+  margin-left: auto;
+  color: var(--blue);
+  padding-inline: 0;
+}
+.post-steps {
+  background: #08142170;
+}
+.btn.post-leg {
+  position: relative;
+  border: none;
+  border-top: 1px solid #87acc628;
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 7px 10px;
+  white-space: normal;
+  background: linear-gradient(90deg, #558bb519, transparent);
+  min-height: 51px;
+  letter-spacing: 0.2px;
+  --signal: var(--blue);
+}
+.post-leg.post-door {
+  background: linear-gradient(90deg, #4caaa41f, transparent);
+  --signal: var(--mint);
+}
+.post-leg:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  height: 100%;
+  border-left: 1px solid #628b9e76;
+}
+.post-leg > .icon {
+  color: var(--faint);
+}
+.post-sign {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #0a1a2a;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: var(--signal);
+  border: 1px solid #94b6c553;
+  flex: none;
+}
+.post-line {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.post-measure {
+  color: var(--signal);
+  text-align: right;
+  flex: none;
+}
+.post-leg b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.post-measure b {
+  justify-content: flex-end;
+  font-size: 14px;
+}
+#content .post-leg small {
+  display: block;
+  color: #a5bbce;
+  margin-top: 3px;
+  font-size: 11.5px;
+}
+.post-total {
+  border-top: 1px solid #87acc62b;
+  justify-content: space-between;
+  padding: 3px 9px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.post-total b {
+  color: #e4eef7;
+  font-weight: 500;
+}
+.post-order > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #0c1927fa;
+  border-top: 1px solid #a2c9df37;
+  box-shadow: 0 -10px 14px #06111d4d;
+}
+.post-note,
+.post-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.post-note {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.post-note .icon {
+  color: #c3def7;
+  flex: none;
+}
+.post-note b {
+  font-weight: 400;
+  color: #ffbd83;
+}
+.post-controls {
+  flex: none;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.post-controls .btn {
+  min-height: 35px;
+  padding-inline: 13px;
+}
+#dialog:has(.post-order) #panelNotice {
+  bottom: auto;
+  top: 81px;
+}
+.btn.post-drawing {
+  flex-wrap: wrap;
+}
+.post-strip {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: block;
+}
+.post-strip > span {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 5.6%;
+  gap: 12px;
+}
+.post-strip > span b {
+  font-size: 12px;
+  color: var(--blue);
+}
+.post-strip > span b:last-child {
+  color: #ffda9c;
+  text-align: right;
+}
+.post-order[data-received='true'] .post-total b {
+  color: var(--mint);
+}
+
+@container workstation (max-width:790px) {
+  #content .offerlist .shelf-item[data-mail-row] {
+    padding: 7px;
+  }
+  #content .post-agent .face {
+    width: 34px;
+    height: 34px;
+  }
+  .post-agent {
+    gap: 7px;
+  }
+  .post-agent b {
+    font-size: 12.5px;
+  }
+  #content .post-agent small {
+    gap: 2px 5px;
+  }
+}
+@container workstation (max-width:620px) {
+  #content .offerlist .shelf .shelf-track > .shelf-item[data-mail-row] {
+    width: 184px;
+    padding: 6px 8px;
+    min-height: 61px;
+  }
+  #content .tracking-board:has(.post-order) {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .post-order {
+    min-height: auto;
+  }
+  .offerlist .shelf > .btn {
+    margin: 5px;
+  }
+}
+@container post (max-width:540px) {
+  .post-cover {
+    min-height: 118px;
+    padding: 12px 14px;
+  }
+  .post-cover img {
+    width: 40%;
+    right: 0;
+  }
+  .post-cover > div {
+    max-width: 76%;
+  }
+  .post-order > section {
+    padding: 12px;
+  }
+  .post-order > footer {
+    padding: 9px 12px;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .post-controls {
+    width: 100%;
+    gap: 5px;
+  }
+  .post-controls .btn {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .post-note {
+    font-size: 11.5px;
+  }
+  .post-fees {
+    gap: 4px;
+    margin: 12px 0;
+  }
+  .post-fees > div {
+    padding-left: 8px;
+  }
+  .post-fees b {
+    font-size: 13.5px;
+    letter-spacing: 0;
+  }
+  .post-path {
+    gap: 6px;
+  }
+  .btn.post-leg {
+    gap: 7px;
+    padding-inline: 5px;
+  }
+  .post-leg:not(:last-child)::before {
+    left: 19px;
+  }
+}
+@container post (max-width:398px) {
+  .post-cover > div {
+    max-width: 86%;
+  }
+  .post-cover img {
+    opacity: 0.74;
+  }
+  .post-cover b {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .post-brief {
+    gap: 8px;
+  }
+  .post-brief .face {
+    width: 40px;
+    height: 40px;
+  }
+  .post-fees {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px 0;
+    padding: 8px 0;
+  }
+  .post-fees > div:nth-child(3) {
+    border: none;
+  }
+  .post-fees > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    flex-wrap: wrap;
+    padding: 0 6px;
+  }
+  .post-fees b {
+    margin-top: 0;
+  }
+  .post-path b {
+    font-size: 13px;
+  }
+  .post-path .btn {
+    gap: 2px;
+  }
+  .post-leg b,
+  .post-measure b {
+    font-size: 12.5px;
+  }
+  .post-leg .post-sign {
+    width: 21px;
+    height: 21px;
+  }
+  .post-leg .post-sign .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .post-leg:not(:last-child)::before {
+    left: 15px;
+  }
+  .post-leg > .icon {
+    display: none;
+  }
+  .post-order > footer {
+    position: relative;
+  }
+}

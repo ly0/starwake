@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星潮 · 舰型对照与训练计划</title>
+<style>
+:root{font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;--bg:#060f19;--ink:#dfedf2;--dim:#9bb4c6;--line:#244052;--p:#93ebfe;--q:#ffc183;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse 72vw 480px at 24vw -60px,#14384e80,transparent),var(--bg);margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;background:#102333;border:1px solid #34536a;border-radius:3px;min-height:36px;padding:5px 12px}
+button,a,select{cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid white;outline-offset:3px}
+button:hover,button[aria-pressed=true],select:hover{color:#cbf7ff;background:#17405a;border-color:#68bad6}
+a{color:var(--p);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#46718c}
+a:hover{color:white}
+header,main,footer{width:min(1220px,94vw);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:22px 0;border-bottom:1px solid var(--line)}
+header b{font:700 15px var(--mono);letter-spacing:.23em;color:var(--p)}
+header b::before{content:"";display:inline-block;transform:rotate(-20deg);width:4px;height:12px;background:var(--p);box-shadow:7px 0 var(--p);margin-right:20px}
+nav{display:flex;gap:9px 22px;flex-wrap:wrap;font-size:13px}
+.intro{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:25px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(22px,3vw,31px);font-weight:590;letter-spacing:.06em}
+h2{font-size:19px;font-weight:580;letter-spacing:.03em}
+p,small{font-size:13px;color:var(--dim)}
+.intro p{margin-top:4px}
+.quick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.a{--colour:var(--p)}
+.b{--colour:var(--q)}
+.card{background:linear-gradient(122deg,#132a3a,#081725 83%);position:relative;min-width:0;border:1px solid var(--line);border-top:2px solid var(--colour);padding:14px 20px 17px}
+.row,.details,.spec{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.card select{width:100%;min-width:0;font-size:14px;color:var(--ink);border-color:#304e60;background:#061725bf}
+.cap{font:500 11px var(--mono);letter-spacing:.08em;white-space:nowrap;color:var(--colour)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,53%);align-items:center;gap:10px;min-height:212px}
+.hero h2{font-size:clamp(22px,2.3vw,29px);line-height:1.3;margin:6px 0 7px;color:white;letter-spacing:.07em}
+.hero b{font:500 14px var(--mono);color:var(--colour)}
+.hero div{position:relative;z-index:1}
+.visual{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--colour) 10%,transparent),transparent 71%);height:100%}
+.visual::before,.visual::after{content:"";position:absolute;border:1px solid #9bc9da25;width:min(185px,73%);aspect-ratio:1;border-radius:50%}
+.visual::after{width:min(165px,65%);border-style:dashed}
+.visual img{position:relative;z-index:3;width:100%;height:206px;object-fit:contain;filter:drop-shadow(0 9px 16px #0108139e)}
+.facts,.ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.facts{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.facts b,.ledger b{display:block;font-weight:560;color:#eaf8ff;font-size:17px;line-height:1.35}
+.specialties{margin-top:9px}
+.spec{min-height:49px;gap:5px;flex-wrap:wrap}
+.spec strong{font-size:14px;font-weight:490;min-width:126px}
+.spec button{width:36px;font:13px var(--mono);margin:2px;min-height:32px;padding:0}
+.card button[aria-pressed=true]{border-color:var(--colour);color:var(--colour);background:color-mix(in srgb,var(--colour) 12%,transparent)}
+.tools{display:flex;gap:18px;justify-content:space-between;align-items:baseline;margin-top:29px;margin-bottom:12px}
+.tools label{font-size:13px;color:#c7d7e2}
+input{accent-color:var(--p)}
+.slab{background:#091929bd;border:1px solid var(--line);min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+td,th{border-bottom:1px solid #1c36479e;vertical-align:middle;padding:11px 18px;text-align:left;overflow-wrap:anywhere}
+th{background:#122739;font-size:13px;color:var(--dim);font-weight:520}
+tr:last-child td{border:0}
+td:not(:first-child) b,th:not(:first-child){color:var(--colour)}
+td b{font-weight:570}
+td small{display:block;line-height:1.5;font-size:12px;color:#99b4c7}
+td .none{color:#597589}
+tr:hover td{background:#14304787}
+.effects th{position:sticky;top:0;z-index:4}
+.effects td:first-child,.effects th:first-child{width:28%}
+.empty{text-align:center;color:var(--dim)}
+.tag{font:12px var(--mono);color:#8daabe}
+.hint{margin:9px 0;color:#a4bac9;font-size:13px}
+details{background:#0b1d2a;border:1px solid var(--line);padding:11px 16px;font-size:13px}
+summary{cursor:pointer;color:#cfe8f7}
+details p{margin:9px 0 3px}
+.ticket{border:1px solid var(--line);background:#0b1c2c;min-width:0;padding:17px 17px 12px;border-top:2px solid var(--colour)}
+.ticket h3{font-size:17px;font-weight:500;color:var(--colour)}
+.ledger{margin:11px 0 15px}
+.ledger b{font-size:15px}
+.ticket details{margin-top:13px;padding:9px 12px}
+.ticket table{margin-top:10px}
+.ticket td,.ticket th{padding:6px 9px;font-size:12px}
+.ticket td:first-child,.ticket th:first-child{width:46%;padding-left:0}
+.ticket td:last-child,.ticket th:last-child{text-align:right;padding-right:0}
+.ticket td small{font-size:11px}
+footer{display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);margin-top:30px;padding:25px 0 40px;flex-wrap:wrap}
+@media(max-width:905px){
+ .card,.ticket{padding:12px 13px}
+ .intro{align-items:flex-start;flex-direction:column}
+ .quick{justify-content:flex-start}
+ .hero{min-height:168px;grid-template-columns:minmax(0,1fr) 50%;gap:0}
+ .visual img{height:165px}
+ .facts b,.ledger b{font-size:14px}
+ .spec{margin-bottom:8px}
+ .ledger{grid-template-columns:1fr 1fr}
+ .ledger>div:last-child{grid-column:span 2}
+ .facts small{font-size:11px}
+ td,th{padding:8px 10px}
+}
+@media(max-width:650px){
+ header{display:grid;gap:13px;padding:15px 0}
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .intro{margin:17px 0}
+ .spec strong{font-size:13px}
+ .spec button{width:32px}
+ .facts{gap:6px}
+ .hero{min-height:143px}
+ .visual img{height:138px}
+ table{font-size:13px}
+ td,th{padding:7px}
+ .effects th:first-child,.effects td:first-child{width:31%}
+ td small{font-size:11px}
+ .tools{gap:6px;flex-wrap:wrap}
+ .ticket{padding:13px}
+ .ticket td,.ticket th{padding:6px}
+ .card select{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><b>STARWAKE　/　161</b><nav><a href="#changes">对比加成</a><a href="#training">训练用时</a><a href="http://127.0.0.1:8791/?pilots=1">打开本机驾驶舱 ↗</a></nav></header>
+<main>
+<div class="intro"><div><h1>舰型对照与训练计划</h1><p>选择两艘船，再分别调整专精等级。这里的改动只用于试算。</p></div>
+<div class="quick"><button data-pair="180,185">战地后勤</button><button data-pair="173,177">微跳与支援</button><button data-pair="150,152">采矿作业</button><button data-pair="190,191">超级航母</button></div></div>
+<section class="grid" id="shipcards" aria-label="选择舰船和技能等级"></section>
+<div id="changes" class="tools"><h2>船体与技能加成</h2><label><input type="checkbox" id="distinct"> 只看差异</label></div>
+<section class="slab"><table class="effects" aria-label="两艘船的加成"><thead></thead><tbody></tbody></table></section>
+<p class="hint">百分比相对未加成的基础参数。负数表示用量、周期或承受伤害下降。横线表示该舰没有此项特性。</p>
+<details><summary>为什么有时合计值不同于直接相加</summary><p>同一技能的每级增幅按等级相加。独立来源分别算成倍率后相乘。矿潮的无人机伤害固定增加 100%，工业指挥舰 V 级再增加 75%，合计为 2 × 1.75 倍，即增加 250%。</p>
+<p>本表列出 26 种舰型的指挥、机群和后勤特性。常规装配、植入体、临时效果与受援方的生命值换算会另外影响战斗读数。</p></details>
+<div id="training" class="tools"><h2>从基础档案开始训练</h2><button id="reset">重置两侧等级</button></div>
+<section class="grid" id="bills" aria-live="polite"></section>
+<p class="hint">两边独立计算，所需等级取各前置课程的最高要求。总时长按逐级串行累加，包含基础课程，实际队列可并行。SP 只统计专业课程。价格采用本站教材基础报价，已取得的初始教材不再计费。</p>
+<details><summary>训练基准和限制</summary>
+<p>专业课程取系统初始等级，基础课程按零级计算。初始教材按已注入处理。魅力 19，智力、记忆力、感知力、意志力各 20。未使用可分配技能点、地区优惠、增效剂和植入体。</p>
+<p>试算只考虑选中的船体专精和相关前置。旧驾驶员的登舰资格不变。实际装配、操作设备与舰载机各自有技能要求，请在游戏内按 Shift + F 检查。</p>
+</details>
+</main>
+<footer><span id="edition"></span><nav><a href="https://developers.eveonline.com/docs/services/static-data/">CCP 静态数据</a><a href="https://wiki.eveuniversity.org/Capital_ships">旗舰类别与停靠</a></nav></footer>
+<script>
+const data=/* data-table */
+
+const by=id=>document.getElementById(id)
+const {ships,lessons,labels,attributes,chars}=data
+const num=(n,d=2)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d})
+const pct=n=>(n<0?'−':n>0?'+':'')+num(Math.abs(n),4)+'%'
+const roman=['0','I','II','III','IV','V']
+const fmt=seconds=>{
+  const minutes=Math.ceil(seconds/60),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60)
+  return (days?days+' 天 ':'')+(hours?hours+' 时 ':'')+minutes%60+' 分'
+}
+const picks=[180,185],draft=[{},{}]
+const palette=i=>i?'b':'a'
+const courseAt=(k,level)=>level===0?0:Math.ceil(250*lessons[k].factor*2**(2.5*(level-1)))
+const icons=Object.values(ships).map(ship=>{const thumb=new Image();thumb.src=ship.model;return thumb})
+function level(i,k){return draft[i][k]??5}
+function plan(i){
+  const ship=ships[picks[i]],met=new Map()
+  let sec=0,sp=0,total=0,steps=0
+  function visit(k,n){
+    const c=lessons[k],before=c.initial||0
+    if(n<=Math.max(before,met.get(k)||0))return
+    for(const [prev,needed] of c.need)visit(prev,needed)
+    met.set(k,n)
+  }
+  for(const k of ship.courses)visit(k,level(i,k))
+  const rows=[]
+  for(const [k,n] of met){
+    const c=lessons[k],start=c.initial||0
+    let points=0,seconds=0
+    const rate=2*chars[c.primary]+chars[c.secondary]
+    for(let j=start+1;j<=n;j++){
+      const gap=c.bridge?0:courseAt(k,j)-courseAt(k,j-1)
+      seconds+=c.bridge?c.seconds*j*j:Math.ceil(120*gap/rate)
+      points+=gap
+      steps++
+    }
+    const price=start||c.starter?0:c.price
+    rows.push({k,name:c.name,start,n,points,price,seconds})
+    total+=price
+    sp+=points
+    sec+=seconds
+  }
+  return {sec,sp,total,steps,rows}
+}
+function slot(top,bottom){return `<div><small>${top}</small><b>${bottom}</b></div>`}
+function card(i){
+  const ship=ships[picks[i]]
+  const options=Object.values(ships).map(h=>`<option value="${h.id}" ${ship===h?'selected':''}>${h.code}　${h.name} · ${h.family}</option>`).join('')
+  const courses=ship.courses.map(k=>{
+    const text=lessons[k].name
+    return `<div class="spec"><strong>${text}</strong><div role="group" aria-label="${text}等级">${roman.map((r,j)=>
+     `<button data-i="${i}" data-course="${k}" data-level="${j}" aria-label="${text} ${r}" aria-pressed="${j===level(i,k)}">${r}</button>`).join('')}</div></div>`
+  }).join('')
+  return `<article class="card ${palette(i)}">
+    <div class="row"><span class="cap">SHIP　${i?'B':'A'}</span><select data-i="${i}" aria-label="舰型 ${i?'B':'A'}">${options}</select></div>
+    <div class="hero">
+    <div><b>${ship.code}</b><h2>${ship.name}</h2><p>${ship.family}<br>${ship.role}</p></div>
+    <div class="visual"><img alt="${ship.name}" src="${ship.model}"></div></div>
+    <div class="facts">${slot('舰体全长',num(ship.length)+' m')}${slot('基础货舱',num(ship.hold)+' m³')}${slot('电容量',num(ship.engine)+' GJ')}</div>
+    <div class="specialties">${courses}</div></article>`
+}
+function ticket(i){
+  const ship=ships[picks[i]]
+  const p=plan(i)
+  return `<article class="ticket ${palette(i)}">
+    <div class="row"><h3>${ship.name}</h3><span class="tag">${p.rows.length} 门　${p.steps} 级</span></div>
+    <div class="ledger">${slot('专业技能点',num(p.sp)+' SP')}${slot('教材总价',num(p.total)+' CR')}${slot('逐级累计用时',fmt(p.sec))}</div>
+    ${p.rows.length?`<details ${by('bills').children[i]?.querySelector('details')?.open?'open':''}><summary>查看先修顺序与费用</summary>
+      <table><thead><tr><th>课程与目标</th><th>教材 CR</th><th>逐级用时</th></tr></thead><tbody>
+      ${p.rows.map(r=>{
+        const c=lessons[r.k]
+        const text=c.bridge?'基础课程':(num(r.points)+' SP')
+        return `<tr><td>${r.name} ${roman[r.n]}<small>${text} · ${r.start?'从 '+roman[r.start]+' 级开始':c.item?'教材 '+c.item:'基础教材'}</small></td>
+        <td>${r.price?num(r.price):'已注入'}</td><td>${fmt(r.seconds)}</td></tr>`
+      }).join('')}</tbody></table>
+      </details>`:'<p>当前选择无需额外训练。</p>'}</article>`
+}
+function effect(i,stat){
+  const group=ships[picks[i]].traits.filter(t=>t.stat===stat)
+  if(!group.length)return null
+  const value=group.reduce((x,t)=>x*(1+t.percent*.01*(t.course?level(i,t.course):1)),1)
+  const sources=group.map(t=>t.course?lessons[t.course].name+' '+roman[level(i,t.course)]+' × '+pct(t.percent):'舰体自带 '+pct(t.percent))
+  return {value:Math.round((value-1)*1e6)/1e4,sources}
+}
+function refresh(){
+  const [a,b]=picks.map(id=>ships[id])
+  const keys=Array.from(new Set([...a.traits,...b.traits].map(t=>t.stat)))
+  document.querySelector('thead').innerHTML=`<tr><th>特性</th><th class="a">${a.name}</th><th class="b">${b.name}</th></tr>`
+  const row=k=>{
+    const pair=[effect(0,k),effect(1,k)]
+    if(by('distinct').checked&&pair[0]?.value===pair[1]?.value)return ''
+    return `<tr data-stat="${k}"><td>${labels[k]}</td>${pair.map((x,i)=>`<td class="${palette(i)}">${x?`<b>${pct(x.value)}</b><small>${x.sources.join('<br>')}</small>`:'<span class="none">—</span>'}</td>`).join('')}</tr>`
+  }
+  document.querySelector('.effects tbody').innerHTML=keys.map(row).join('')||'<tr><td colspan="3" class="empty">两艘船在所选等级下特性相同</td></tr>'
+  by('bills').innerHTML=ticket(0)+ticket(1)
+}
+function render(){
+  by('shipcards').innerHTML=card(0)+card(1)
+  refresh()
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('button')
+  if(!btn)return
+  const {i,pair,course,level:grade}=btn.dataset
+  if(pair||btn.id==='reset'){
+    if(pair)[picks[0],picks[1]]=pair.split(',').map(Number)
+    draft[0]={};draft[1]={};render()
+  } else if(course){
+    draft[i][course]=Number(grade)
+    for(const key of btn.parentElement.querySelectorAll('button'))key.setAttribute('aria-pressed',key===btn)
+    refresh()
+  }
+})
+document.addEventListener('change',e=>{
+  if(e.target.matches('select')){
+    const i=e.target.dataset.i
+    picks[i]=Number(e.target.value);draft[i]={}
+    render()
+    by('shipcards').querySelector('select[data-i="'+i+'"]').focus({preventScroll:true})
+  }else if(e.target===by('distinct'))refresh()
+})
+const query=new URLSearchParams(location.search)
+for(const i of [0,1]){
+  const id=Number(query.get(i?'b':'a'))
+  if(ships[id])picks[i]=id
+}
+by('edition').textContent='星潮　·　26 艘舰船　/　181 条特性　/　数据版本 '+data.build
+render()
+</script></body></html>

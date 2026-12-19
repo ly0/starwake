@@ -1,0 +1,409 @@
+/* The key and the right-click action are available on every layout.
+   A separate button fits beside the safety control on wide consoles. */
+#dc-open,
+#damage-desk[hidden],
+#damage-desk [hidden],
+.cinema #damage-desk {
+  display: none !important;
+}
+@media (min-width: 1231px) and (min-height: 601px) {
+  #safety-button {
+    anchor-name: --dc-safety;
+  }
+  @supports (position-anchor: --dc-safety) {
+    .vitals:has(#modules.independent):has(#safety-button:not([hidden])) #dc-open:not([hidden]) {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: absolute;
+      position-anchor: --dc-safety;
+      top: anchor(top);
+      left: calc(anchor(right) + 4px);
+      height: anchor-size(height);
+      padding: 0 5px;
+      white-space: nowrap;
+      background: #071624ee;
+      border: 1px solid #487189;
+      color: #a8e0ee;
+      font-size: 12px;
+      pointer-events: auto;
+    }
+  }
+}
+#dc-open i,
+#dc-open svg {
+  width: 14px;
+  height: 14px;
+}
+#dc-open:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background-color: #14374c !important;
+  outline: 1px solid #89dbed;
+}
+#damage-desk {
+  --dc-ink: #dbebf4;
+  --dc-note: #9dbacc;
+  --dc-spot: #8ee9f6;
+  --dc-edge: #98b9cb3b;
+  position: fixed;
+  z-index: 31;
+  width: min(358px, calc(100vw - 8px));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 8px);
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--dc-ink);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(156deg, #101f2bf5, #05101bee 75%);
+  border: 1px solid #51667a;
+  outline: none;
+  isolation: isolate;
+  box-shadow:
+    0 12px 48px #0006,
+    inset 0 1px #b3eff328;
+  backdrop-filter: blur(11px);
+  text-align: left;
+}
+#damage-desk * {
+  box-sizing: border-box;
+}
+#damage-desk :is(b, strong) {
+  font-weight: 550;
+}
+#damage-desk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  height: 25px;
+  font: inherit;
+  background: transparent;
+  padding: 2px 7px;
+  color: #b1ccda;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 0;
+}
+#damage-desk button:is(:enabled:hover, :focus-visible, [aria-pressed='true']) {
+  color: #deffff;
+  background: #64cdee22;
+  border-color: #8ce8f46b;
+}
+#damage-desk :is(input, button):focus-visible {
+  outline: 2px solid var(--dc-spot);
+  outline-offset: -2px;
+}
+#damage-desk header,
+#damage-desk .dc-tabs,
+#damage-desk header b,
+#damage-desk footer,
+#damage-desk .dc-hull,
+#damage-desk .dc-plate div,
+#damage-desk .dc-job > div,
+#damage-desk :is(.dc-reading, .dc-watch) span,
+#damage-desk .dc-watch label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#damage-desk header {
+  cursor: move;
+  background: linear-gradient(90deg, #183243d9, #1629396e);
+  height: 34px;
+  flex: none;
+  padding: 0 4px 0 11px;
+  border-bottom: 1px solid var(--dc-edge);
+  touch-action: none;
+  user-select: none;
+}
+#damage-desk header b {
+  letter-spacing: 1px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#damage-desk header b svg {
+  color: var(--dc-spot);
+}
+#damage-desk header span {
+  font-size: 11px;
+  letter-spacing: 0.28px;
+  color: #acccda;
+  flex: 1;
+  text-align: right;
+  padding-right: 8px;
+  white-space: nowrap;
+}
+#damage-desk header button {
+  width: 26px;
+  padding: 0;
+}
+#damage-desk.dc-mini .dc-scroll {
+  display: none;
+}
+#damage-desk .dc-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#damage-desk .dc-tabs {
+  gap: 0;
+  border-bottom: 1px solid var(--dc-edge);
+  background: #020d1966;
+  padding: 0 11px 0 5px;
+}
+#damage-desk .dc-tabs button {
+  height: 31px;
+  min-width: 56px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 3px 12px;
+}
+#damage-desk .dc-tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--dc-spot);
+  color: var(--dc-spot);
+  background: linear-gradient(transparent, #7ad7fc1c);
+}
+#damage-desk .dc-tabs small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--dc-note);
+  letter-spacing: 1.5px;
+}
+#damage-desk .dc-hull {
+  margin: 8px 10px 5px 12px;
+  gap: 4px;
+}
+#damage-desk .dc-hull b {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#damage-desk .dc-hull span {
+  font-size: 11px;
+  color: #a4c3d2;
+  margin-right: auto;
+  margin-left: 5px;
+  white-space: nowrap;
+}
+#damage-desk .dc-hull button {
+  height: 23px;
+  font-size: 11px;
+  border: 1px solid var(--dc-edge);
+}
+#damage-desk .dc-plate {
+  margin: 0 10px;
+  border: 1px solid var(--dc-edge);
+  isolation: isolate;
+  background:
+    linear-gradient(#8bf2fc0d 1px, transparent 1px) 50% 50% /20px 20px,
+    linear-gradient(90deg, #8bf2fc0d 1px, transparent 1px) 50% 50% /20px 20px,
+    radial-gradient(ellipse at 50% 44%, #193c51, #04111b 81%);
+}
+#damage-desk .dc-plate canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  margin: 4px 0;
+}
+#damage-desk .dc-plate div {
+  margin: 0 8px 4px;
+  justify-content: space-between;
+  color: #afcfdf;
+  white-space: pre;
+  font-size: 11px;
+  line-height: 17px;
+}
+#damage-desk em {
+  font-style: normal;
+}
+#damage-desk .dc-plate em {
+  color: #ffaf78;
+}
+#damage-desk .dc-plate .dc-welding {
+  color: #76f5d0;
+}
+#damage-desk .dc-levels {
+  padding: 3px 12px 9px;
+}
+#damage-desk .dc-reading {
+  display: grid;
+  grid-template-columns: 55px 39px 1fr 60px;
+  align-items: center;
+  gap: 3px 2px;
+  padding-top: 7px;
+  text-align: right;
+}
+#damage-desk :is(.dc-reading, .dc-watch) span {
+  gap: 5px;
+  color: var(--band);
+  white-space: nowrap;
+}
+#damage-desk .dc-reading small {
+  font-size: 11px;
+  color: #afc5d6;
+  white-space: nowrap;
+}
+#damage-desk .dc-reading em {
+  font-size: 11px;
+  color: #89edcf;
+  white-space: nowrap;
+}
+#damage-desk .dc-reading div {
+  height: 4px;
+  background: #4d677977;
+  grid-column: 1/-1;
+  position: relative;
+}
+#damage-desk .dc-reading div i {
+  display: block;
+  height: 100%;
+  width: var(--amount);
+  background-color: var(--band);
+}
+#damage-desk .dc-low b {
+  color: #ff8c80;
+}
+#damage-desk .dc-low div {
+  background: #973f496b;
+}
+#damage-desk .dc-low div i {
+  background: #ff776a;
+}
+#damage-desk .dc-job {
+  margin: 3px 10px 10px;
+  border-left: 2px solid var(--link);
+  background: #8dcaf50e;
+  --link: #adc0d3;
+  padding: 7px 9px;
+}
+#damage-desk .dc-job[data-state='active'] {
+  --link: #8cf2d4;
+  background: #21997d1c;
+}
+#damage-desk .dc-job[data-state='pending'] {
+  --link: #ffd287;
+  background: #d98a3321;
+}
+#damage-desk .dc-job > div {
+  gap: 8px;
+}
+#damage-desk .dc-job :is(b, strong) {
+  color: var(--link);
+  white-space: nowrap;
+}
+#damage-desk .dc-job span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#damage-desk p {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #b5c9d4;
+  margin: 5px 0 0;
+}
+#damage-desk .dc-job small:not(:empty) {
+  display: block;
+  font-size: 11px;
+  margin-top: 5px;
+  color: var(--link);
+}
+#damage-desk footer {
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 2px 5px 2px 12px;
+  border-top: 1px solid var(--dc-edge);
+  color: #abcdde;
+  font-size: 11px;
+}
+#damage-desk footer button {
+  font-size: 12px;
+  color: var(--dc-spot);
+}
+#damage-desk .dc-alarms {
+  padding: 16px 12px;
+}
+#damage-desk .dc-alarms > b {
+  font-size: 14px;
+}
+#damage-desk .dc-alarms p {
+  margin: 7px 0 12px;
+  line-height: 1.7;
+}
+#damage-desk .dc-watch {
+  display: grid;
+  grid-template-columns: 77px 1fr 35px 28px;
+  gap: 5px;
+  align-items: center;
+  border-top: 1px solid var(--dc-edge);
+  height: 40px;
+}
+#damage-desk .dc-watch label {
+  cursor: pointer;
+}
+#damage-desk .dc-watch input {
+  height: 18px;
+  accent-color: var(--band);
+  margin: 0;
+  cursor: pointer;
+}
+#damage-desk .dc-watch input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+#damage-desk .dc-watch input[type='checkbox'] {
+  width: 15px;
+}
+#damage-desk .dc-watch output {
+  text-align: right;
+  color: var(--band);
+}
+#damage-desk .dc-watch button {
+  padding: 0;
+}
+#damage-desk .dc-off :is(output, span, input[type='range']) {
+  opacity: 0.48;
+}
+#damage-desk .dc-alarms aside {
+  color: #9bdddf;
+  margin-top: 9px;
+}
+#damage-desk [data-dc='defaults'] {
+  background: #113043;
+  border-color: #97cde743;
+  height: 28px;
+}
+@media (max-width: 342px) {
+  #damage-desk .dc-reading {
+    grid-template-columns: 48px 33px 1fr 54px;
+  }
+  #damage-desk .dc-reading small {
+    font-size: 10px;
+  }
+  #damage-desk header span {
+    letter-spacing: 0;
+    padding: 0;
+  }
+  #damage-desk .dc-hull span {
+    margin-left: 0;
+  }
+}
+#damage-desk .dc-reading.dc-set div::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  height: 6px;
+  left: var(--guard);
+  width: 1px;
+  background: #ffe3b2;
+  box-shadow: 0 0 0 1px #07161d99;
+  pointer-events: none;
+}

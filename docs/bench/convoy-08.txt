@@ -1,0 +1,28 @@
+
+> starwake@0.8.0 test:convoy
+> node tests/convoy.mjs && node tests/escort.mjs
+
+0s ready-0 wave 0 pilots 3 points 0 0
+12s travel-0 wave 0 pilots 3 points 0 0
+23s defend-1 wave 1 pilots 3 points 0 0
+35s travel-1 wave 1 pilots 3 points 190 88
+47s defend-2 wave 2 pilots 3 points 190 144
+59s travel-2 wave 2 pilots 3 points 402 232
+73s travel-3 wave 2 pilots 3 points 402 304
+85s defend-4 wave 3 pilots 3 points 402 304
+111s travel-4 wave 3 pilots 3 points 849 542
+122s safe-5 wave 3 pilots 3 points 849 686
+S3 combined frames while escorting 612
+earned [ 10250, 9549 ] idle bystander 0 link attempts 12
+PASS multiplayer escort, JSON/S1/S3, reconnect, rewards, idle pilot exclusion, server restart
+live ready-0 0 0
+live travel-0 0 0
+live defend-1 0 0
+live travel-1 84 16
+live defend-2 84 32
+live travel-2 177 48
+live travel-3 177 80
+live defend-4 177 80
+live travel-4 424 174
+live safe-5 424 296
+PASS two-browser convoy: full route, 3 waves, hotkeys and buttons, repair, live map, settlement.

@@ -1,0 +1,343 @@
+/* Directed, temporary invitations sit alongside a pilot's own chart. */
+nav [data-offers]::before {
+  content: attr(data-offers);
+  position: absolute;
+  right: 1px;
+  top: 0;
+  z-index: 2;
+  background: #d19943;
+  color: #071526;
+  min-width: 15px;
+  font-weight: 650;
+  line-height: 15px;
+  font-size: 10px;
+  border: 1px solid #ffda96;
+  border-radius: 9px;
+}
+.meet-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(302px, 36%);
+  height: 100%;
+  min-height: 488px;
+  background: linear-gradient(160deg, #162f413d, transparent 58%);
+}
+.meet-book,
+.meet-inbox {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.meet-inbox {
+  border-left: 1px solid #a7d4ea32;
+  background: #05122277;
+}
+.meet-head,
+.meet-who,
+.meet-destination,
+.meet-offer footer,
+.meet-send,
+.meet-send label,
+.meet-source > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.meet-head {
+  min-height: 44px;
+  flex: none;
+  padding: 0 14px;
+  background: #9ad6fe08;
+  border-bottom: 1px solid #afd8ed20;
+  color: #d2f1fd;
+  letter-spacing: 0.65px;
+}
+.meet-head > svg,
+.meet-who > svg {
+  color: #87d7ed;
+}
+.meet-head > span {
+  font-size: 12px;
+  color: #9aafc3;
+  margin-right: auto;
+}
+.meet-source,
+.meet-send {
+  padding: 11px 15px 9px;
+  min-width: 0;
+  flex: none;
+}
+.meet-source > div {
+  margin-top: 9px;
+  justify-content: space-between;
+}
+.meet-source > div > b {
+  white-space: nowrap;
+}
+.meet-room select {
+  font: inherit;
+  background: #071524;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #93bada50;
+  color: #d4edf7;
+  white-space: nowrap;
+  padding: 6px 28px 6px 10px;
+  text-overflow: ellipsis;
+}
+.meet-source select {
+  width: 100%;
+  color: #ffe6ae;
+  letter-spacing: 0.5px;
+}
+.meet-book .pin-graphic {
+  flex: 1;
+  min-height: 205px;
+  border-block: 1px solid #a9dcff24;
+}
+.meet-send label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #a4bed4;
+}
+.meet-send select {
+  flex: 1;
+}
+.meet-send > .btn {
+  min-height: 34px;
+}
+.meet-note {
+  display: block;
+  padding: 0 15px 12px;
+  line-height: 1.65;
+}
+.meet-queue {
+  flex: 1;
+  overflow: auto;
+  min-height: 140px;
+  overscroll-behavior: contain;
+}
+.meet-inbox > .meet-note {
+  padding-top: 10px;
+  border-top: 1px solid #9bd1fc20;
+}
+.meet-offer {
+  border-bottom: 1px solid #a6ddff24;
+  padding: 14px 16px 13px;
+  background: linear-gradient(106deg, #30608035, transparent 76%);
+}
+.meet-who {
+  font-size: 12px;
+  color: #a9d7ee;
+}
+.meet-offer.saved .meet-who {
+  color: #96e6c0;
+}
+.meet-who time {
+  margin-left: auto;
+  color: #f5cb85;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.meet-offer strong,
+.meet-who b,
+.meet-source small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meet-offer strong {
+  font-size: 15px;
+  margin: 10px 0 5px;
+  letter-spacing: 0.6px;
+}
+.meet-destination {
+  font-size: 12px;
+  flex-wrap: wrap;
+  color: #cae3f7;
+  gap: 6px;
+}
+.meet-destination em {
+  color: #ff9e88;
+}
+.meet-offer footer {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.meet-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 22px;
+  text-align: center;
+  min-height: 174px;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 30%, #79bbdf0a, transparent 66%);
+}
+.meet-empty > .icon {
+  color: #63b8d7;
+  opacity: 0.77;
+}
+.meet-empty b {
+  font-size: 14px;
+  color: #d2eafa;
+}
+.meet-empty small {
+  max-width: 270px;
+  line-height: 1.75;
+}
+.meet-book:has(.meet-empty) {
+  background:
+    linear-gradient(#0613287a, #061222c9),
+    url('media/nocturne.webp') center/cover;
+}
+@container workstation (width < 804px) {
+  .meet-room {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+  }
+  .meet-inbox {
+    border-left: 0;
+    border-bottom: 1px solid #a7d4ea32;
+  }
+  .meet-inbox:has(.in),
+  .meet-inbox:has(.saved) {
+    order: -1;
+  }
+  .meet-book .pin-graphic {
+    min-height: clamp(224px, 58cqw, 320px);
+  }
+  .meet-book > .meet-empty {
+    min-height: 155px;
+  }
+  .meet-queue {
+    overflow: visible;
+    min-height: 0;
+  }
+  .meet-queue .meet-empty {
+    min-height: 84px;
+    padding: 12px;
+    gap: 4px;
+  }
+  .meet-queue .meet-empty > .icon {
+    display: none;
+  }
+  .meet-source,
+  .meet-send {
+    padding-inline: 10px;
+  }
+  .meet-note {
+    padding: 0 11px 9px;
+  }
+  .meet-head {
+    padding: 0 10px;
+    min-height: 38px;
+    gap: 6px;
+  }
+}
+@container workstation (width < 360px) {
+  .meet-send {
+    flex-wrap: wrap;
+  }
+  .meet-send label {
+    min-width: 100%;
+  }
+  .meet-send > .btn {
+    width: 100%;
+  }
+  .meet-head > span {
+    font-size: 10px;
+  }
+}
+
+.meet-offset {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: #a5dff2;
+}
+.meet-offer footer {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.meet-offer footer > .btn.small {
+  padding-inline: 10px;
+}
+@container workstation (width<340px) {
+  .meet-offer {
+    padding-inline: 10px;
+  }
+  .meet-offer footer > .btn.small {
+    padding-inline: 6px;
+  }
+}
+
+.meet-source.public {
+  display: flex;
+  align-items: center;
+  column-gap: 15px;
+  row-gap: 9px;
+  min-height: 56px;
+  flex-wrap: wrap;
+}
+.meet-source.public b {
+  font-size: 16px;
+  letter-spacing: 0.6px;
+}
+.meet-source.public select {
+  margin-left: auto;
+  max-width: min(100%, 280px);
+  color: #beefff;
+  font-size: 12px;
+  width: auto;
+}
+.meet-chart {
+  position: relative;
+  flex: 1;
+  min-height: 212px;
+  border-block: 1px solid #b7dbf526;
+  overflow: hidden;
+  background: #020919;
+}
+.meet-chart canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.meet-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px 9px;
+}
+.meet-legend b {
+  font-size: 13px;
+  color: #ddeff3;
+}
+.meet-destination .btn.preview {
+  padding: 0 3px;
+  line-height: 21px;
+  min-height: 20px;
+  color: #87d9ee;
+  margin-left: auto;
+}
+.meet-destination .btn.preview.active {
+  color: #ffdc95;
+}
+@container workstation (width <804px) {
+  .meet-chart {
+    min-height: clamp(222px, 54cqw, 296px);
+  }
+}

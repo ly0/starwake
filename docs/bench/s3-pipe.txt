@@ -1,0 +1,20 @@
+2026/12/13 05:55:49 workload=career compact=true bundled=true packed=true
+2026/12/13 05:55:49 IN-PROCESS NET.PIPE - excludes TCP, TLS and network devices
+2026/12/13 05:55:51 ramp=1.666357125s joined=2000 online=2000 failed=0 server={Timing:{DuringSave:0 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:1 At:1797112549554 SimUs:4448 DispatchUs:141 TimerUs:126 Save:false} TimerDelayUs:1662 Steps:[8 0 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[8 0 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[8 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:5 LiveMiB:75 GCMs:183 SaveMs:0 StepMs:3.218 PhysicsMs:2.602 DispatchMs:0.615 Capture:{ProfilesMs:0 LedgerMs:0 EncodeMs:0} Service:starwake Online:2000 Ticks:8 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:2000 Checkpoints:0 SaveErrors:0 MaxTickMs:4.589}
+2026/12/13 05:55:54 online=2000 tick=24 late=0 step=3.8ms (sim/dispatch 2.4/1.5ms) peak=7.1ms gc=5 gcCPU=183ms live=75MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:55:59 online=2000 tick=49 late=0 step=4.4ms (sim/dispatch 2.6/1.8ms) peak=7.1ms gc=6 gcCPU=247ms live=80MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:56:04 online=2000 tick=74 late=0 step=2.8ms (sim/dispatch 1.3/1.5ms) peak=11.7ms gc=7 gcCPU=290ms live=82MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:56:09 online=2000 tick=99 late=0 step=2.5ms (sim/dispatch 1.3/1.3ms) peak=39.9ms gc=8 gcCPU=353ms live=82MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:56:14 online=2000 tick=124 late=0 step=2.4ms (sim/dispatch 1.4/1.1ms) peak=39.9ms gc=10 gcCPU=509ms live=82MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:56:19 online=2000 tick=149 late=0 step=3.0ms (sim/dispatch 1.3/1.7ms) peak=39.9ms gc=11 gcCPU=572ms live=83MiB save=0ms capture={ProfilesMs:0 LedgerMs:0 EncodeMs:0}
+2026/12/13 05:56:24 online=2000 tick=174 late=0 step=4.0ms (sim/dispatch 1.8/2.2ms) peak=39.9ms gc=12 gcCPU=634ms live=83MiB save=27ms capture={ProfilesMs:1 LedgerMs:0 EncodeMs:12}
+2026/12/13 05:56:27 hold=36.006s online=2000 unique scene/self=2000/2000 disconnected=0 errors=0 server={Timing:{DuringSave:1 LateDuringSave:0 MissedPeriods:0 Worst:{Tick:79 At:1797112565161 SimUs:32302 DispatchUs:7625 TimerUs:7633 Save:false} TimerDelayUs:15389 Steps:[187 1 0 0 0 0 0 0 0 0 0 0 0 0] Sim:[187 1 0 0 0 0 0 0 0 0 0 0 0 0] Dispatch:[188 0 0 0 0 0 0 0 0 0 0 0 0 0]} GCCycles:12 LiveMiB:83 GCMs:634 SaveMs:27 StepMs:2.201 PhysicsMs:1.638 DispatchMs:0.563 Capture:{ProfilesMs:1 LedgerMs:0 EncodeMs:12} Service:starwake Online:2000 Ticks:188 TickMs:200 SnapshotEvery:1 Overruns:0 SlowConsumers:0 Commands:37999 Checkpoints:1 SaveErrors:0 MaxTickMs:39.927}
+2026/12/13 05:56:27 ticks=180 late=0 commands sent=35999 server commands=35999 scenes=360000 self=360000 rx=4.3MB/s
+2026/12/13 05:56:27 clients with a measured pong=2000
+2026/12/13 05:56:27 MB/s sector frames=1.28 owner=0.92 scope=0.06 other=2.08; monotonically increasing frames checked, private owner ID checked=true
+2026/12/13 05:56:27 steady steps overlapping checkpoint=1 late=0; dropped ticker periods=0
+2026/12/13 05:56:27 steady <=25,50,75,100,125,150,175,200,250,300,400,600,1000,over ms; step=[179 1 0 0 0 0 0 0 0 0 0 0 0 0] sim=[179 1 0 0 0 0 0 0 0 0 0 0 0 0] dispatch=[180 0 0 0 0 0 0 0 0 0 0 0 0 0]
+2026/12/13 05:56:27 command + ping RTT samples=35999 p50=0ms p95=1ms p99=1ms max=21ms
+2026/12/13 05:56:27 step start through scene receive samples=360000 p50=3ms p95=7ms p99=17ms max=41ms
+2026/12/13 05:56:27 per pilot inter-scene interval samples=358000 p50=200ms p95=205ms p99=222ms max=245ms
+2026/12/13 05:56:27 career all phases: clients with profile=2000 training receipts=2000 order receipts=2740 with fills=18; steady extra queries=18638

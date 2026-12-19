@@ -1,0 +1,130 @@
+// Build local-space collision trees from the opaque structure meshes.
+// The luminous disk and thruster plumes are deliberately not physical.
+// Every triangle is kept. Station positions use a signed 16-bit axis
+// with finer quantisation than the original smaller gate assemblies.
+// The runtime expands the fitted sphere to compensate for quantisation.
+import * as T from 'three'
+import { createStation, createGate } from '../../web/architecture.js'
+import { stationDesignCount } from '../../web/harbours.js'
+import { hullAxes } from '../../web/hullaxes.js'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
+import { strict as assert } from 'node:assert'
+const out = new URL('../../internal/sim/solids.bin', import.meta.url)
+const catalogue = JSON.parse(readFileSync(new URL('../../internal/sim/catalog.json', import.meta.url)))
+const precision = id => id < stationDesignCount ? 32760 : 8192
+const leafSize = 8
+const chunks = []
+function integers(list, bytes) {
+  const dst = Buffer.alloc(bytes * list.length)
+  list.forEach((x, i) => dst.writeIntLE(x, bytes * i, bytes))
+  chunks.push(dst)
+}
+function radius(xyz, length) {
+  let r = 0
+  for (let i = 0; i < xyz.length; i += 3) r = Math.max(r, Math.hypot(xyz[i], xyz[i + 1], xyz[i + 2]))
+  return Math.ceil(r * 1e-8 * length * 1000)
+}
+const spheres = catalogue.hulls.slice(0, 8).map(({ length }, i) => radius(hullAxes[i], length))
+assert.equal(spheres.length, 8)
+console.log('Hull radii in mm', spheres.join(', '))
+integers(spheres, 4)
+const traffic = catalogue.npcHulls.map(({ length }, i) => radius(hullAxes[i + spheres.length], length))
+assert.equal(traffic.length, 14)
+console.log('NPC radii in mm', traffic.join(', '))
+integers(traffic, 4)
+// Store leaves in the order of a binary median split so the Go binary
+// builds only integer bounding boxes, without an index or a sort per load.
+function partition(tris) {
+  if (tris.length <= leafSize) return tris
+  const lo = [Infinity, Infinity, Infinity],
+    hi = lo.map(() => -Infinity)
+  for (const t of tris)
+    for (let j = 0; j < 3; j++) {
+      lo[j] = Math.min(lo[j], t.center[j])
+      hi[j] = Math.max(hi[j], t.center[j])
+    }
+  let axis = 0
+  for (let j = 1; j < 3; j++) if (hi[j] - lo[j] > hi[axis] - lo[axis]) axis = j
+  tris.sort((a, b) => a.center[axis] - b.center[axis])
+  const mid = tris.length >> 1
+  return partition(tris.slice(0, mid)).concat(partition(tris.slice(mid)))
+}
+// Use the same physical faces to supply the navigation desk with a
+// small, conservative landing envelope. Directions are local and their
+// supports are in metres, rounded away from the structure.
+import { objectScale } from '../../web/proportions.js'
+const planes = []
+for (let x = -2; x <= 2; x++)
+  for (let y = -2; y <= 2; y++)
+    for (let z = -2; z <= 2; z++) {
+      if (x % 2 || y % 2 || z % 2) planes.push([x, y, z])
+    }
+assert.equal(planes.length, 98)
+const fills = []
+function guide(body) {
+  const id = fills.length
+  const scale = (1000 * objectScale({ kind: id < stationDesignCount ? 'station' : 'gate' }, id < stationDesignCount ? id : id - stationDesignCount)) / precision(id)
+  const margin = id < stationDesignCount ? Math.sqrt(3) * .5 * scale + .01 : .31
+  assert(margin < 1.4)
+  const pos = new Int16Array(body.buffer, body.byteOffset, body.length / 2)
+  const radii = planes.map(([x, y, z]) => {
+    let max = 0
+    for (let i = 0; i < pos.length; i += 3) max = Math.max(max, pos[i] * x + pos[i + 1] * y + pos[i + 2] * z)
+    return Math.ceil((max * scale) / Math.hypot(x, y, z) + margin)
+  })
+  fills.push(radii)
+}
+function geometry(root) {
+  const unit = precision(fills.length)
+  const triangles = []
+  root.updateMatrixWorld(true)
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material?.isMeshStandardMaterial) return
+    const g = obj.geometry,
+      v = new T.Vector3()
+    const vertex = (i) => {
+      v.fromBufferAttribute(g.attributes.position, g.index ? g.index.getX(i) : i).applyMatrix4(
+        obj.matrixWorld,
+      )
+      return v.toArray().map((x) => Math.round(x * unit))
+    }
+    for (let i = 0; i < (g.index || g.attributes.position).count; i += 3) {
+      const p = vertex(i),
+        q = vertex(i + 1),
+        r = vertex(i + 2)
+      const center = p.map((c, k) => c + q[k] + r[k])
+      triangles.push({ points: p.concat(q, r), center })
+    }
+  })
+  assert(triangles.length > 10000)
+  integers([triangles.length], 4)
+  const body = Buffer.alloc(triangles.length * 18)
+  let off = 0
+  for (const row of partition(triangles)) for (const p of row.points) off = body.writeInt16LE(p, off)
+  chunks.push(body)
+  guide(body)
+  return triangles.length
+}
+let count = 0
+for (let id = 0; id < stationDesignCount + 3; id++) count += geometry(id < stationDesignCount ? createStation(id) : createGate(id - stationDesignCount))
+integers(fills.flat(), 4)
+const guides = new URL('../../web/approachplanes.js', import.meta.url)
+const js =
+  '// Generated by tools/ship/colliders.mjs. Outward supports in m.\nexport const supports=[\n' +
+  fills.map((a) => '  ' + JSON.stringify(a) + ',').join('\n') +
+  '\n]\n'
+const blob = Buffer.concat(chunks)
+if (process.argv.includes('--check')) {
+  assert.equal(readFileSync(guides, 'utf8'), js)
+  assert(
+    inflateRawSync(readFileSync(out)).equals(blob),
+    'Rebuild physical meshes with node tools/ship/colliders.mjs',
+  )
+  console.log('PASS', stationDesignCount, 'stations, 3 gates,', count, 'triangles')
+} else {
+  const coded = deflateRawSync(blob, { level: 9 })
+  writeFileSync(out, coded)
+  writeFileSync(guides, js)
+  console.log(count, 'triangles', blob.length, 'raw bytes,', coded.length, 'compressed')
+}

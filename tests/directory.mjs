@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { game } from './harness.mjs'
+import { stars, gateWay, gateKey } from '../web/galaxy.js'
+await game(async (pilot) => {
+  const { p, click, wait, close, snapshot } = await pilot(1536, 900)
+  await wait(() => document.querySelector('[data-entity=port]'))
+  await p.waitForTimeout(1200)
+  await snapshot('before-directory')
+  await click('#tabs [data-filter=system]')
+  const sheet = (j) => click('[data-directory="' + j + '"]')
+  const row = (n) => p.locator('#rows [data-address="' + n + '"]')
+  const count = () => p.locator('#rows .remote').count()
+  const action = (op) => click('#commands [data-flyto=' + op + ']')
+  assert.equal(await count(), stars[0].links.length)
+  await row(224).click()
+  await snapshot('directory-gates')
+  await row(64).click({ button: 'right' })
+  await click('#context [data-flyto=other]')
+  await wait(() => document.querySelector('.chart-crumb b')?.innerText === '烬海')
+  await p.waitForTimeout(400)
+  await snapshot('opposite')
+  await close()
+  await sheet(2)
+  assert.equal(await count(), stars[0].bodies.length)
+  await row(17).click()
+  await action('ephemeris')
+  await wait(() => document.querySelector('.orbital-row.chosen')?.dataset.way === '17')
+  await close()
+  await sheet(3)
+  assert.equal(await count(), 4)
+  await sheet(1)
+  assert.equal(await count(), 6)
+  await row(18).click()
+  await snapshot('directory-ports')
+  await p.keyboard.press('d')
+  await wait(() => messages.self.action === 'spool')
+  await wait(() => messages.scene.sector.orbit === 18 && messages.self.docked, null, 26000)
+  await p.keyboard.press(';')
+  await sheet(0)
+  await row(224).dblclick()
+  await wait(() => messages.scene.sector.id === 224, null, 38000)
+  assert.equal(await p.evaluate(() => messages.scene.sector.orbit || 0), gateWay(224, 0))
+  const key = gateKey(224, 0)
+  await wait((g) => document.querySelector('#rows [data-select="' + g + '"]'), key)
+  await p.waitForTimeout(900)
+  const protection = () => p.evaluate(() => messages.scene.reception?.[messages.self.id] || 0)
+  const checkArrival = async (gate) => {
+    await wait(() => document.querySelector('#banner')?.textContent.includes('离门保护'))
+    assert.ok((await protection()) > 0 && (await protection()) <= 300)
+    const distance = await p.evaluate((id) => {
+      const { entities } = messages.scene
+      const me = entities.find((e) => e.id === messages.self.id),
+        other = entities.find((e) => e.id === id)
+      return Math.hypot(me.x - other.x, me.y - other.y, (me.z || 0) - (other.z || 0)) - other.rimM / 1000
+    }, gate)
+    assert.ok(Math.abs(distance - 12) < 0.012)
+  }
+  await checkArrival(key)
+  await snapshot('directory-arrival')
+  const steps = await protection()
+  await p.reload()
+  await wait(() => messages.self && messages.scene)
+  await checkArrival(key)
+  assert.ok((await protection()) < steps)
+  await click('#tabs [data-filter=system]')
+  await row(0).dblclick()
+  await wait(() => messages.scene.sector.id === 0)
+  assert.equal(await p.evaluate(() => messages.scene.sector.orbit), gateWay(0, 224))
+  await checkArrival(gateKey(0, 224))
+  await click('#tabs [data-filter=all]')
+  assert.ok((await p.locator('#rows [data-select]').count()) > 0)
+  await click('#modules [data-act=dock]')
+  await wait(
+    () => !messages.scene.reception?.[messages.self.id] && messages.self.action === 'spool',
+  )
+  const start = Date.now()
+  // Gate-to-port travel includes alignment, an AU leg and a decelerating
+  // final approach. Verify entry and the docking receipt separately.
+  await wait(() => !messages.scene.sector.orbit && !messages.self.docked, null, 30000)
+  const approach = Date.now()
+  await wait(() => messages.self.docked && !messages.scene.sector.orbit, null, 20000)
+  console.log('Return to port, ms', { transit: approach - start, approach: Date.now() - approach })
+  console.log(
+    'PASS cockpit navigation, endpoint preview, direct docking, outer gate to 224 and reciprocal arrival in deep space and separate flight to port',
+  )
+})

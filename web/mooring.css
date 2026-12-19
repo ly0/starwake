@@ -1,0 +1,475 @@
+/* A personal log shares the map window. Keep the telescope visible while
+   the desk scrolls through the 32 possible fixes. */
+.pinboard {
+  display: grid;
+  height: 100%;
+  min-height: 452px;
+  grid-template-columns: clamp(294px, 32%, 390px) minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  background: #091524;
+}
+.pin-desk {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--edge);
+  background: linear-gradient(167deg, #11253999, #050e19 55%);
+}
+.pin-current,
+.pin-list .markerrow {
+  width: 100%;
+  text-align: left;
+  border-left: 2px solid transparent;
+  color: #e1edf7;
+}
+.pin-current {
+  display: grid;
+  gap: 3px;
+  padding: 15px 15px 10px;
+  min-width: 0;
+}
+.pin-current > span,
+.pin-bank,
+.pin-bank b,
+.pin-entry,
+.pin-actions,
+.pin-info,
+.pin-edit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pin-current > span,
+.pin-bank b,
+.pin-list i {
+  color: #8fd1ea;
+}
+.pin-current > span small,
+.pin-bank small {
+  margin-left: auto;
+}
+.pin-current > strong {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.pin-entry {
+  padding: 10px 14px 15px;
+}
+#content :is(.pin-entry, .pin-edit) input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 34px;
+  font-size: 13px;
+}
+.pin-entry .btn {
+  padding-inline: 10px;
+  min-height: 34px;
+}
+.pin-bank {
+  padding: 10px 16px;
+  border-block: 1px solid var(--line);
+  background: #2639514f;
+}
+.pin-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pin-list .markerrow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 11px 15px 11px 13px;
+}
+.pin-list .markerrow > span,
+.pin-title > div,
+.pin-info > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.pin-list .markerrow > span:last-child {
+  text-align: right;
+}
+.pin-list .markerrow em {
+  font: 500 13px/1.55 var(--digits);
+  color: #aad6ee;
+  white-space: nowrap;
+}
+.pin-list .markerrow:is(:focus-visible, :hover),
+.pin-current:is(:focus-visible, :hover) {
+  background-color: #76ccff12;
+}
+.pin-list .markerrow[aria-pressed='true'],
+.pin-current[aria-pressed='true'] {
+  background: linear-gradient(95deg, #28799d61, #377da729);
+  border-left-color: #70defb;
+}
+.pin-list .markerrow[aria-pressed='true'] i {
+  color: #f5cb81;
+}
+.pin-list .markerrow i {
+  display: grid;
+  place-items: center;
+}
+.pin-list .markerrow :is(b, small),
+.pin-current > strong,
+.pin-current > small,
+.pin-title :is(h3, small, b) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pin-empty {
+  max-width: 320px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 36px 27px;
+  margin: auto;
+  color: #bbd2e9;
+}
+.pin-empty .icon {
+  color: #e6ba78;
+}
+.pin-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(190px, 1fr) auto auto;
+  background: linear-gradient(113deg, #11243a, #0b1726 50%);
+}
+.pin-detail > .pin-empty {
+  grid-row: 1/-1;
+}
+.pin-title {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 43%);
+  gap: 12px;
+  padding: 13px 19px;
+  border-bottom: 1px solid var(--edge);
+}
+.pin-title > span {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+.pin-title > div:last-child {
+  text-align: right;
+}
+.pin-title b {
+  color: #bde5f9;
+}
+.pin-graphic {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #040b18;
+}
+.pin-lens {
+  position: absolute;
+  inset: 0;
+}
+.pin-lens canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.pin-lenses,
+.pin-zoom {
+  display: flex;
+  align-items: stretch;
+  position: absolute;
+  border: 1px solid #7594b65c;
+  background: #071320de;
+  box-shadow: 0 3px 8px #0208113b;
+}
+.pin-lenses {
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pin-zoom {
+  flex-direction: column;
+  bottom: 33px;
+  right: 12px;
+}
+.pin-lenses button {
+  width: 54px;
+  height: 28px;
+  font-size: 12px;
+}
+.pin-zoom button {
+  width: 30px;
+  height: 30px;
+  font-size: 17px;
+}
+.pin-lenses button + button {
+  border-left: 1px solid var(--line);
+}
+.pin-zoom button + button {
+  border-top: 1px solid var(--line);
+}
+.pin-lens button:hover {
+  background: #95d3ff1a;
+}
+.pin-lenses button[aria-pressed='true'] {
+  background: #24769566;
+  color: #a6ebff;
+  box-shadow: inset 0 -1px #80dff0;
+}
+.pin-stats {
+  display: grid;
+  grid-template-columns: 1.23fr 1.04fr 1fr 0.95fr;
+  background: #07122080;
+  border-block: 1px solid var(--line);
+}
+.pin-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 10px 12px 16px;
+  align-content: start;
+}
+.pin-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+.pin-stats strong {
+  font: 500 clamp(16px, 1.65cqw, 22px)/1.4 var(--digits);
+  color: #d9e9fb;
+  white-space: nowrap;
+}
+.pin-stats > div:first-child strong {
+  color: #ffcf87;
+}
+.pin-stats > div:nth-child(3) strong {
+  color: #8de3ee;
+}
+.pin-stats span {
+  color: #9cb4cc;
+  font-size: 11.5px;
+}
+.pin-info {
+  padding: 12px 16px;
+  justify-content: space-between;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.pin-info > div:first-child {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.pin-info span {
+  color: #dce5f1;
+  white-space: nowrap;
+}
+.pin-actions,
+.pin-edit {
+  max-width: 100%;
+  gap: 6px;
+}
+.pin-edit {
+  flex: 1;
+  min-width: min(295px, 100%);
+}
+.pin-actions .btn {
+  min-height: 33px;
+}
+.pin-actions [data-do='removeMark']:hover:not(:disabled) {
+  color: #ff9684;
+}
+#content .pin-warning {
+  display: block;
+  color: #eac488;
+  padding: 1px 8px 8px;
+}
+@container workstation (width < 1020px) {
+  .pin-title {
+    padding: 10px 12px;
+    gap: 9px;
+  }
+  .pin-stats > div {
+    padding: 9px;
+  }
+  .pin-info {
+    padding: 9px 12px;
+  }
+  .pin-info > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pin-actions,
+  .pin-edit {
+    flex: 1;
+    min-width: min(315px, 100%);
+  }
+  .pin-actions .pin-go {
+    flex: 1;
+  }
+}
+@container workstation (width < 818px) {
+  .pinboard {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pin-desk {
+    grid-template-rows: auto auto auto auto;
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .pin-current {
+    padding: 9px 13px 7px;
+  }
+  .pin-current strong {
+    margin: 0;
+  }
+  .pin-entry {
+    padding: 4px 11px 10px;
+  }
+  .pin-bank {
+    padding: 6px 12px;
+  }
+  .pin-list {
+    max-height: 161px;
+  }
+  .pin-list .markerrow {
+    padding: 6px 12px;
+  }
+  .pin-empty {
+    padding: 12px 22px;
+    gap: 4px;
+    max-width: 450px;
+  }
+  .pin-empty .icon {
+    display: none;
+  }
+  .pin-detail {
+    grid-template-rows: auto clamp(266px, 54cqw, 388px) auto auto;
+  }
+  .pin-title {
+    padding: 7px 11px;
+  }
+  .pin-info {
+    padding: 11px;
+  }
+  .pin-lenses button {
+    height: 32px;
+  }
+  .pin-zoom button {
+    width: 34px;
+    height: 34px;
+  }
+}
+@container workstation (width < 530px) {
+  .pin-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pin-stats > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .pin-info > div:first-child {
+    display: grid;
+    gap: 1px;
+  }
+  .pin-actions .btn {
+    padding-inline: 7px;
+  }
+  .pin-actions {
+    gap: 3px;
+  }
+  .pin-title {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+  }
+  .pin-title > span {
+    display: none;
+  }
+  .pin-lenses button {
+    width: 44px;
+  }
+}
+@container workstation (width < 380px) {
+  .pin-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .pin-actions .pin-go {
+    grid-column: 1/-1;
+  }
+  .pin-lenses {
+    top: 5px;
+    left: 44%;
+  }
+  .pin-lenses button {
+    width: 38px;
+  }
+  .pin-stats > div {
+    padding: 7px;
+  }
+  .pin-stats span {
+    font-size: 11px;
+  }
+}
+
+/* Keep the transient notification away from the recorded coordinates and buttons. */
+#dialog:has(.pinboard, .meet-room) #panelNotice {
+  bottom: auto;
+  top: 3px;
+}
+#dialog:has(.pinboard, .meet-room) #panelNotice div {
+  padding: 4px 14px;
+}
+@container workstation (width<710px) {
+  #dialog:has(.pinboard, .meet-room) #panelNotice {
+    top: 86px;
+  }
+}
+
+.pin-lens .pin-zoom[hidden],
+.pin-lenses [hidden] {
+  display: none;
+}
+@media (max-width: 500px) {
+  .pin-lenses:has([data-pin-mode='leg']:not([hidden])) button {
+    width: 40px;
+  }
+}
+
+.pin-actions.pin-direct {
+  flex-wrap: wrap;
+}
+.pin-cost {
+  display: block;
+  color: #f3cc90;
+  white-space: nowrap;
+}
+@container workstation (width < 1180px) {
+  .pin-info:has(.pin-direct) > div:first-child {
+    flex-wrap: wrap;
+    gap: 5px 12px;
+  }
+  .pin-actions.pin-direct {
+    flex-basis: 100%;
+  }
+}
+@container workstation (width < 525px) {
+  .pin-actions.pin-direct {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pin-actions.pin-direct .pin-go {
+    grid-column: 1/-1;
+  }
+  .pin-actions.pin-direct .btn {
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+  .pin-actions.pin-direct:has([data-go='fleet']) [data-do='moveMark'] {
+    grid-column: 1/-1;
+  }
+}

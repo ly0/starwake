@@ -1,0 +1,456 @@
+/* The same hull and finish render in the workbench, in port and in flight. */
+#dialog[data-tab='paint'] {
+  --height: 735px;
+  --width: 1120px;
+  --shelf: 210px;
+}
+.atelier .paint-sample {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  font-size: 13px;
+  border: 0;
+  border-bottom: 1px solid #bdd9fe10;
+  padding: 9px 13px;
+  background: none;
+}
+.paint-sample > span {
+  min-width: 0;
+}
+.paint-sample small {
+  display: block;
+  margin-top: 4px;
+}
+.paint-sample .swatch {
+  display: block;
+  width: 53px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--edge);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 91% 100%, 0 100%);
+}
+.paint-sample .swatch svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.paint-sample .swatch:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #0007, transparent 23%, #fffffe4a 46%, transparent 75%, #0003);
+}
+.paint-sample > svg {
+  margin-left: auto;
+  color: var(--dim);
+}
+.atelier .paint-sample.on {
+  box-shadow: inset 2px 0 var(--aqua);
+  background: #6098ba29;
+  color: white;
+}
+.paint-studio {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+  height: 100%;
+  overflow: auto;
+}
+.paint-lineup {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  flex-shrink: 0;
+  background: #0a121ee6;
+  border-bottom: 1px solid var(--edge);
+}
+.paint-lineup .paint-ship {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  padding: 8px 4px 9px;
+  gap: 3px;
+  color: var(--dim);
+}
+.paint-ship .vessel {
+  width: 100%;
+  max-width: 95px;
+  height: 43px;
+  object-fit: contain;
+  filter: grayscale(0.55);
+  opacity: 0.66;
+}
+.paint-lineup .owned .vessel,
+.paint-lineup .trial .vessel,
+.paint-lineup .paint-ship:hover .vessel {
+  opacity: 1;
+  filter: none;
+}
+.paint-lineup .trial {
+  box-shadow: inset 0 -2px var(--aqua);
+  background: linear-gradient(0deg, #6ddff323, transparent);
+  color: var(--aqua);
+}
+.paint-world {
+  flex: 1;
+  isolation: isolate;
+  position: relative;
+  min-height: 298px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #08112070, transparent 32%, #0613267e),
+    radial-gradient(ellipse 70% 100% at 52% 55%, #48709054, #091220d1),
+    url('media/aurora.webp') 50% 32% / cover;
+}
+.paint-world:before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 56%,
+    color-mix(in srgb, var(--tin) 17%, transparent),
+    transparent 69%
+  );
+  pointer-events: none;
+}
+.paint-world.light-1 {
+  background:
+    linear-gradient(155deg, #320e0ad1, #220f1654 55%, #050e1ec4),
+    url('media/vela.webp') center/cover;
+}
+.paint-world.light-2 {
+  background:
+    linear-gradient(205deg, #09112d99, #0a152084 60%, #020718c7),
+    url('media/nocturne.webp') center/cover;
+}
+.paint-top,
+.paint-bottom,
+.paint-caption,
+.apply-paint,
+.paint-top > div,
+.apply-paint small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.paint-top,
+.paint-bottom {
+  position: absolute;
+  left: 23px;
+  right: 23px;
+  z-index: 1;
+  justify-content: space-between;
+  pointer-events: none;
+  text-shadow: 0 2px 5px #03050e;
+}
+.paint-top {
+  top: 17px;
+}
+.paint-top > div {
+  pointer-events: auto;
+  gap: 0;
+}
+.paint-top .btn {
+  background: #0c1829b3;
+  border-color: var(--line);
+  padding: 6px 13px;
+}
+.paint-top .btn.selected {
+  border-color: #e6f4ff70;
+  background: #2a4869ac;
+  color: #fff;
+}
+.paint-top span {
+  font-size: 19px;
+  letter-spacing: 2px;
+}
+#content .paint-top small {
+  margin-left: 10px;
+  font: 13px var(--digits);
+  color: #c1d3e1;
+}
+.paint-bottom {
+  bottom: 14px;
+  font-size: 12px;
+}
+.paint-bottom > span {
+  display: flex;
+  align-items: center;
+  color: var(--tin);
+}
+.paint-world:has(canvas) .still-tag,
+.paint-world:not(:has(canvas)) .rotate-tag {
+  display: none;
+}
+.paint-world .model-holder {
+  inset: 0 2%;
+}
+.swatch-notes {
+  padding: 16px 25px 22px;
+  border-top: 1px solid var(--edge);
+  background: #091522dc;
+}
+#content .paint-caption h3 {
+  font-size: 24px;
+  font-weight: 450;
+  letter-spacing: 3px;
+  margin: 3px 0;
+}
+#content .paint-caption small {
+  color: var(--gold);
+  letter-spacing: 1.5px;
+}
+.glaze {
+  display: flex;
+  gap: 3px;
+  transform: skew(-24deg);
+}
+.glaze i {
+  background: linear-gradient(120deg, #ffffff2b, transparent 60%), var(--tin);
+  width: 29px;
+  height: 22px;
+  border: 1px solid #ffffff25;
+}
+.apply-paint {
+  margin-top: 13px;
+  flex-wrap: wrap;
+}
+.apply-paint small svg {
+  color: var(--green);
+}
+#content .atelier > .reading {
+  overflow: hidden;
+}
+.bio-hull .btn.text {
+  margin: 1px auto 0;
+  color: var(--aqua);
+}
+@container workstation (max-width:860px) {
+  .atelier .paint-sample {
+    gap: 7px;
+    padding: 9px;
+  }
+  .paint-sample .swatch {
+    width: 36px;
+  }
+  .paint-lineup .paint-ship {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .paint-ship .vessel {
+    height: 35px;
+  }
+}
+@container workstation (max-width:695px) {
+  #content .atelier.workarea {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  #content .atelier .shelf {
+    flex: 0 0 auto;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #content .atelier .shelf .section-head {
+    display: none;
+  }
+  #content .atelier .shelf-track {
+    display: flex;
+    gap: 0;
+    flex: auto;
+    overflow: auto;
+    width: 100%;
+    scrollbar-gutter: auto;
+  }
+  #content .atelier .shelf-track .paint-sample {
+    display: flex;
+    overflow: visible;
+    flex-shrink: 0;
+    width: auto;
+    min-width: 118px;
+    padding: 8px 10px;
+    min-height: 45px;
+    border-right: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .atelier .paint-sample small {
+    display: none;
+  }
+  .paint-lineup {
+    display: flex;
+    overflow: auto;
+  }
+  .paint-lineup .paint-ship {
+    flex: 0 0 72px;
+  }
+  .paint-world {
+    min-height: 249px;
+  }
+  .swatch-notes {
+    padding: 13px;
+  }
+  .paint-top,
+  .paint-bottom {
+    left: 11px;
+    right: 11px;
+    flex-wrap: wrap;
+  }
+  .paint-top span {
+    font-size: 16px;
+  }
+  #content .paint-top small,
+  .paint-bottom small {
+    display: none;
+  }
+  .paint-top .btn {
+    padding: 4px 9px;
+  }
+  .paint-caption .glaze i {
+    width: 18px;
+    height: 14px;
+  }
+  #content .atelier > .reading {
+    overflow: auto;
+  }
+  .apply-paint {
+    gap: 7px;
+  }
+  .apply-paint small {
+    width: 100%;
+  }
+}
+
+.paint-filter,
+.paint-filter > label,
+.paint-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.paint-filter {
+  padding: 8px 12px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--edge);
+  background: #0c1726;
+}
+.paint-filter > label {
+  flex: 1;
+  color: var(--dim);
+  background: #050d17;
+  border: 1px solid #283e50;
+  padding-left: 8px;
+}
+.paint-filter input,
+.paint-filter select {
+  font-size: 12px;
+  height: 29px;
+  min-width: 0;
+}
+.paint-filter input {
+  flex: 1;
+  border: 0;
+  background: none;
+  width: 100%;
+  padding-left: 0;
+}
+.paint-filter select {
+  width: 111px;
+  padding: 3px 7px;
+}
+.paint-pages .btn {
+  min-width: 29px;
+  width: 29px;
+  padding: 0;
+  height: 29px;
+  display: grid;
+  place-items: center;
+}
+.paint-pages small {
+  white-space: nowrap;
+  min-width: 73px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.paint-lineup .paint-ship {
+  min-width: 0;
+}
+.paint-ship > span {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container workstation (max-width: 695px) {
+  .paint-lineup {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .paint-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 98px;
+    padding: 6px 8px;
+  }
+  .paint-filter select {
+    width: 100%;
+  }
+  .paint-pages {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .paint-pages .btn {
+    height: 26px;
+    width: 56px;
+  }
+  .paint-lineup .paint-ship {
+    padding: 4px 1px;
+    gap: 1px;
+  }
+  .paint-ship .vessel {
+    height: 29px;
+  }
+}
+
+.paint-studio .paint-world .paint-bottom {
+  right: 125px;
+}
+.paint-studio .paint-away {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #dbb87f;
+  font-size: 12px;
+}
+@container workstation (max-width: 695px) {
+  .paint-filter input,
+  .paint-filter select {
+    font-size: 13px;
+  }
+  .paint-studio .paint-world .paint-bottom {
+    right: 105px;
+  }
+  .paint-world .paint-top span {
+    max-width: 100%;
+  }
+}
+
+.paint-caption .glaze {
+  margin-right: 6px;
+}
+.paint-caption {
+  row-gap: 4px;
+  flex-wrap: wrap;
+}
+.paint-bottom > span {
+  color: color-mix(in srgb, var(--tin) 50%, #e1f0ff);
+  background: #08121dcc;
+  padding: 3px 7px;
+  border-radius: 2px;
+}

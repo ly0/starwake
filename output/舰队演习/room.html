@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111a">
+<title>舰队演习 · 星潮</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/chart.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="store" aria-hidden="true">
+  <symbol id="reticle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m11 6h-5M12 23v-5M1 12h5"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="formation" viewBox="0 0 24 24"><path d="m12 2 4 12-4-2-4 2Zm-7 9 3 10-4-2-3 2Zm14 0 4 10-3-2-4 2Z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 4l8 8-8 8"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M14 4H4v16h10M8 12h13m-5-5 5 5-5 5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M2 8h18l-5-5m7 13H4l5 5"/></symbol>
+</svg>
+<div id="splash"><img src="/logo.svg" alt=""><p>正在校验临时机库…</p></div>
+<main id="base" hidden>
+  <header>
+    <div class="brand"><img src="/logo.svg" alt=""><strong>星潮</strong><span></span><h1>舰队演习</h1></div>
+    <div class="online"><i></i>本机独立演习</div>
+    <button id="off" class="link"><svg><use href="#exit"/></svg>退出</button>
+  </header>
+  <section class="deck">
+    <aside id="catalog">
+      <div class="title"><h2>行动目录</h2><span id="total"></span></div>
+      <label class="search"><svg><use href="#reticle"/></svg><input id="search" type="search" placeholder="名称、编号或舰种" aria-label="查找演习" autocomplete="off" maxlength="40"></label>
+      <nav id="tracks" aria-label="筛选行动"></nav>
+      <div id="roster" aria-label="选择行动"></div>
+    </aside>
+    <article id="brief">
+      <div class="cover">
+        <img id="image" alt="">
+        <div class="stamp"><span id="sector"></span><b id="security"></b></div>
+        <div class="legend">
+          <div class="folio"><svg><use href="#reticle"/></svg><span id="track"></span><small id="index"></small></div>
+          <h2 id="name"></h2>
+          <div id="tags"></div>
+        </div>
+      </div>
+      <div class="inset">
+        <div class="column">
+          <p id="story"></p>
+          <div class="order">
+            <div class="label"><svg><use href="#formation"/></svg><strong id="post"></strong></div>
+            <p id="mission"></p>
+            <p id="action"></p>
+          </div>
+        </div>
+        <div class="hulls">
+          <div class="title"><h3>出击编组</h3><span id="count"></span></div>
+          <div id="ships"></div>
+          <div class="tagsmall" id="extra"></div>
+        </div>
+      </div>
+      <footer><div id="notice"></div><button id="embark" class="accent">进入演习舱 <svg><use href="#arrow"/></svg></button></footer>
+    </article>
+  </section>
+  <div class="bottom"><span>临时角色与配装　·　换场即清空　·　资产和奖励仅限本场</span><span>STARWAKE　/　0.172.0</span></div>
+</main>
+<section id="arena" hidden>
+  <div class="toolbar">
+    <img src="/logo.svg" alt="">
+    <span class="lab">演习</span>
+    <button id="show" title="打开本场作战行动"><svg><use href="#reticle"/></svg><span>行动</span></button>
+    <div class="readout">
+      <strong id="battle"></strong><span id="hint"></span>
+    </div>
+    <span id="flock" role="status"></span>
+    <div id="modes" class="switch">
+      <button data-order="cover" title="分火拦截，执行分配的任务">掩护</button>
+      <button data-order="focus" title="跟随主舰已下令攻击的敌舰">集火</button>
+      <button data-order="wait" title="僚舰仍会抵达现场，停止自动开火和作业">待命</button>
+    </div>
+    <button id="details" title="打开分工和实时进度"><svg><use href="#formation"/></svg>分工</button>
+    <button id="back" title="重开本场或返回行动目录"><svg><use href="#swap"/></svg>换场</button>
+  </div>
+  <div id="space"></div>
+  <span id="indicator">正在接入驾驶舱…</span>
+</section>
+<dialog id="book" aria-label="演习分工">
+  <div class="title"><h2>指挥与分工</h2><button data-close="book" class="link" aria-label="关闭分工"><svg><use href="#close"/></svg></button></div>
+  <div class="book-view">
+    <span id="loc"></span><h3 id="case"></h3>
+    <div id="task"></div>
+    <p id="hintfull"></p>
+    <div class="telem" id="points"></div>
+    <div id="crewops">
+      <p id="aim">掩护时僚舰自行分工，主目标留给你。集火时僚舰跟随你已下令攻击的敌方目标，目标消失后恢复分工。待命会停止僚舰交战与作业，航行仍会继续。</p>
+      <button id="rejoin" hidden>重新加入演习编队</button>
+      <div id="wingdata"></div>
+    </div>
+    <button class="accent" id="guide">打开本场行动 <svg><use href="#arrow"/></svg></button>
+  </div>
+</dialog>
+<dialog id="confirm">
+  <h2>离开本场演习</h2>
+  <p>当前演习的舰船、行动进度与临时报酬会一起清空。主服与试玩服存档不受影响。</p>
+  <div class="choices"><button data-close="confirm">继续演习</button><button id="again">重开本场</button><button id="leave" class="accent">返回目录</button></div>
+</dialog>
+<dialog id="busy" aria-label="准备演习">
+  <img src="/logo.svg" alt=""><h2 id="loadTitle">正在调度舰队</h2><p id="loadNote"></p>
+</dialog>
+<aside id="problem" role="status" hidden><span></span><button id="dismiss">知道了</button></aside>
+<script type="module" src="/helm.js"></script>
+</body></html>

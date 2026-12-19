@@ -1,0 +1,550 @@
+/* Fleet overlay in the existing chart. The route editor is retained
+   intact, including the pilot's selection, zoom and vertical position. */
+.route-legend .chart-fleet {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
+  color: #a5e7f1;
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.chart-fleet[aria-pressed='true'] .icon {
+  color: #77ffcf;
+  filter: drop-shadow(0 0 6px #3aefc3);
+}
+.route-legend .chart-fleet:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: #c1ffed;
+}
+.route-legend .chart-fleet[hidden],
+.ship-detail[hidden],
+.watch-scale[hidden],
+.ship-meter[hidden],
+.ship-live .atlas-navigation:not(.watch-nav),
+.ship-live .galactic-scale:not(.watch-scale),
+.ship-live .route-aside > :is(.route-scroll, .route-summary),
+.ship-live .pair-address {
+  display: none;
+}
+.ship-live .route-aside {
+  background: #0b1723;
+  min-height: 0;
+}
+.ship-live .chart-address h3 {
+  color: #eaf8fa;
+}
+.ship-readout {
+  position: absolute;
+  top: 69px;
+  left: 17px;
+  display: grid;
+  gap: 3px;
+  padding: 6px 10px;
+  color: #96aec5;
+  font-size: 11px;
+  border-left: 2px solid #c1a5f4;
+  background: linear-gradient(90deg, #071624e8, #07162489);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.ship-readout strong {
+  color: #d9bdfe;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ship-readout[data-own='true'] {
+  border-color: #69f3d4;
+}
+.ship-readout[data-own='true'] strong {
+  color: #99f3da;
+}
+.ship-meter,
+.run-thread b {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  height: 2px;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #3e8f9a, #94f9ec);
+  box-shadow: 0 0 7px #54c4c999;
+  pointer-events: none;
+}
+.ship-detail {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-flow: column nowrap;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.45;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  color: #adc6da;
+}
+.ship-detail header {
+  position: relative;
+  isolation: isolate;
+  min-height: 105px;
+  padding: 14px 15px;
+  border-bottom: 1px solid #77a8cf35;
+  background:
+    linear-gradient(88deg, #0a1827f2, #07131fba 50%, #0817222b),
+    var(--sky) center/cover;
+  text-shadow: 0 1px 4px #000;
+}
+.ship-detail header img {
+  position: absolute;
+  width: 47%;
+  height: 100%;
+  top: 0;
+  right: -1px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 6px #07111e92);
+  z-index: -1;
+}
+#content .ship-detail header small {
+  display: block;
+  color: #adc5da;
+  font-size: 11px;
+  letter-spacing: 0.38px;
+}
+.ship-detail header strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0.7px;
+  font-weight: 500;
+  color: #f0f7ff;
+  margin-block: 8px;
+}
+.ship-detail [data-out='state'] {
+  color: #9cdedd;
+  font-size: 11.5px;
+}
+.ship-run {
+  padding: 11px 16px 10px;
+}
+.ship-run :is(.run-head, .run-point, .run-stat, .ship-passage) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 25px;
+}
+.ship-run strong {
+  color: #e7f6ff;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ship-run :is(.run-head span, b) {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.run-head span {
+  color: #a5c8dd;
+  font-size: 11px;
+}
+.run-head {
+  margin-bottom: 7px;
+}
+.run-point {
+  color: #cee1ee;
+}
+.run-point .icon {
+  color: #9bd5ff;
+  flex: none;
+}
+.run-point + .run-point .icon {
+  color: #efd29b;
+}
+.run-point b {
+  color: #f6d398;
+}
+.run-thread {
+  height: 2px;
+  background: #43617f5e;
+  margin: 5px 0 5px 21px;
+  position: relative;
+}
+.run-thread b {
+  top: 0;
+}
+.run-stat {
+  font-size: 11.5px;
+  color: #90d6e6;
+}
+.ship-passage {
+  font-size: 11px;
+  border-top: 1px solid #4666805c;
+  margin-top: 5px;
+  padding-block: 4px;
+  color: #8db4d6;
+}
+.ship-passage .icon {
+  flex: none;
+  color: #ceacfe;
+}
+#content .ship-run small {
+  font-size: 11px;
+  display: block;
+  line-height: 1.5;
+  margin-top: 4px;
+  color: #99b1c1;
+}
+.ship-detail button {
+  color: #b6cde1;
+  border: none;
+  background: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 6px 13px;
+  min-height: 40px;
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid #1c2f40;
+}
+.ship-detail button[data-ship-action='orders'] {
+  min-height: 34px;
+  background: #142f40;
+  color: #a2e5ed;
+}
+.ship-detail button:is(:hover, :focus-visible) {
+  background: #1c3e54;
+  color: #e0f4ff;
+}
+.ship-detail [aria-pressed='true'] {
+  background: #173448;
+  box-shadow: inset 2px 0 #77e8cd;
+  color: #c0f6ee;
+}
+.ship-detail [data-ship-code] > .icon {
+  color: #b59cda;
+  flex: none;
+}
+.ship-detail [data-ship-code='me'] > .icon {
+  color: #83efcf;
+}
+.ship-detail [data-ship-code] > span,
+.watch-nav [data-ship-code] > span {
+  min-width: 0;
+  flex: auto;
+  display: block;
+}
+#content :is(.ship-detail, .watch-nav) [data-ship-code] small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.32;
+  color: #8ca9c2;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ship-detail button > b {
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 11.5px;
+  color: #a4d3e8;
+}
+.ship-detail button > .icon:last-child {
+  margin-left: auto;
+}
+.ship-detail .map-caption {
+  flex: none;
+}
+.ship-roster {
+  flex: 1 0 132px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.watch-nav .atlas-choices [data-ship-code] {
+  height: auto;
+  min-height: 43px;
+}
+@container workstation (max-width:1260px) {
+  .route-legend:has(.chart-fleet:not([hidden])) {
+    gap: 10px;
+    padding-inline: 9px;
+  }
+  .chart-fleet b {
+    display: none;
+  }
+}
+@container workstation (max-width:862px) {
+  .ship-roster {
+    max-height: 290px;
+  }
+  .ship-detail {
+    overflow: visible;
+    flex: none;
+  }
+  .ship-roster {
+    flex: 1 0 auto;
+  }
+}
+@container workstation (max-width:650px) {
+  .route-legend:has(.chart-fleet:not([hidden])) {
+    gap: 6px;
+    padding-inline: 5px;
+    justify-content: space-between;
+  }
+  .route-legend:has(.chart-fleet:not([hidden])) span:nth-child(6) {
+    display: none;
+  }
+}
+@container workstation (max-width:395px) {
+  .route-legend:has(.chart-fleet:not([hidden])) {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .route-legend .chart-fleet {
+    gap: 3px;
+  }
+  .route-legend .grow {
+    display: none;
+  }
+  .route-legend .route-voyage .icon {
+    display: none;
+  }
+}
+@container workstation (max-width:345px) {
+  .route-legend .chart-fleet .icon {
+    display: none;
+  }
+  .route-legend .lane-code .icon {
+    width: 10px;
+  }
+  .route-legend .lane-code [data-nav='filter'] {
+    gap: 2px;
+  }
+  .ship-run {
+    padding-inline: 10px;
+  }
+}
+@container solar (max-width:650px) {
+  .ship-readout {
+    left: 12px;
+    top: 60px;
+  }
+}
+@container solar (max-width:504px) {
+  .ship-readout {
+    left: 10px;
+    top: 34px;
+    font-size: 10px;
+    padding: 3px 6px;
+    gap: 1px;
+  }
+  .ship-readout strong {
+    font-size: 11px;
+  }
+}
+@container solar (max-width:372px) {
+  .watch-nav .atlas-steps button:first-child {
+    display: inline-flex;
+    align-items: center;
+  }
+  .watch-nav .atlas-steps button {
+    padding-inline: 3px;
+  }
+}
+@container solar (max-width:346px) {
+  .watch-nav .atlas-steps button[data-watch-mode='orbit'] {
+    display: none;
+  }
+}
+@container solar (max-height:300px) {
+  .ship-readout {
+    top: 36px;
+  }
+}
+
+.ship-detail .cargo-view .pict {
+  position: absolute;
+  right: 17px;
+  top: 18px;
+  width: 66px;
+  height: 66px;
+  border-radius: 3px;
+  border: 1px solid #fdc78148;
+  box-shadow: 0 0 22px #58342877;
+}
+.ship-detail .cargo-view strong {
+  color: #ffe1ac;
+}
+
+/* Fleet reports use ice blue. Mint belongs to the local pilot,
+   lilac to public services. */
+.ship-readout[data-crew='true'] {
+  border-color: #76c5f2;
+  max-width: min(242px, 75%);
+}
+.ship-readout[data-crew='true'] strong {
+  color: #a2ddff;
+}
+.ship-detail .watch-crew {
+  background:
+    linear-gradient(112deg, #081a2bf9, #0f2a40a0 66%, #0e203747),
+    var(--sky) center/cover;
+}
+.ship-detail .watch-crew strong {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  text-shadow:
+    0 2px 5px #052038,
+    0 0 4px #052038;
+}
+.ship-detail .watch-crew > .icon {
+  position: absolute;
+  right: 18px;
+  top: 26px;
+  z-index: -1;
+  color: #9de6ff72;
+}
+.ship-detail .watch-distance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-left: 2px solid #71c1f5;
+  background: linear-gradient(90deg, #132d41, #0e2134);
+  color: #a3c3de;
+  margin: -2px -3px 11px;
+  gap: 4px;
+}
+.ship-detail .watch-distance b {
+  color: #b5eaff;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ship-detail [data-ship-code^='crew-'] > .icon:first-child,
+.watch-nav [data-ship-code^='crew-'] > .icon {
+  color: #8bcff9;
+}
+:is(.ship-detail, .watch-nav) [data-ship-code^='crew-'] > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch-nav [data-watch-mode]:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.crew-list .crew-track {
+  display: block;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  min-width: 0;
+  width: 100%;
+}
+.crew-list .crew-track:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, #5398c40a, #5898c923);
+  box-shadow: inset 2px 0 #78c9ef;
+}
+.crew-list .crew-track .lineitem .track-symbol {
+  color: #87b4cf;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  margin-right: 7px;
+}
+.crew-list .crew-track:is(:hover, :focus-visible) .lineitem .track-symbol {
+  color: #b3ecff;
+}
+.crew-list .crew-track .lineitem .vessel {
+  object-fit: cover;
+}
+@container squad (max-width:580px) {
+  .crew-list .squadron > .crew-track {
+    grid-area: 1/1/2/-1;
+  }
+  .crew-list .crew-track .lineitem .track-symbol {
+    margin-right: 2px;
+    gap: 3px;
+  }
+}
+@container squad (max-width:410px) {
+  .crew-list .crew-track .track-symbol > span {
+    display: none;
+  }
+}
+
+.ship-run .run-stat[hidden] {
+  display: none;
+}
+.watch-supply {
+  border-top: 1px solid #5b809539;
+  margin-top: 6px;
+  padding: 8px 0 5px;
+  font-size: 11px;
+  color: #95b0c5;
+}
+.watch-supply > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  color: #c6e0ef;
+  font-size: 12px;
+}
+.watch-supply b {
+  color: #ffda91;
+}
+
+.ship-run .watch-height {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 5px 0;
+  min-height: 26px;
+  color: #93b7d2;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ship-run .watch-height b {
+  color: #c4e4f8;
+}
+.ship-run .watch-height .icon {
+  color: #99d5f5;
+}
+.ship-run button.watch-side {
+  padding: 5px 8px;
+  margin: 6px 0;
+  min-height: 31px;
+  justify-content: space-between;
+  border: 1px solid #30516b;
+  color: #94b8d5;
+  font-size: 11px;
+  background: #102639;
+  white-space: nowrap;
+}
+.watch-side b {
+  color: #e0efff;
+}
+.watch-side > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.watch-side > span:last-child {
+  color: #84e0fa;
+  gap: 1px;
+}
