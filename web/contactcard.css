@@ -1,0 +1,517 @@
+/* The selection is still the original command strip. The suggestion is
+   a separate, explicit action with no selected-object commands. */
+#overview .selection[data-contact-mode='suggest'] :is(#subject, #commands, #rose-open) {
+  display: none;
+}
+#overview .selection[data-contact-mode='suggest'] > .heading {
+  color: #a9c9df;
+  background: linear-gradient(105deg, #32618835, transparent);
+}
+#mission-contact[hidden],
+#course-settings[hidden] {
+  display: none;
+}
+#mission-contact {
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #dfedf5;
+  --cc-muted: #9fb9cc;
+  --cc-ink: #ccf6ff;
+  --cc-gold: #ffd292;
+}
+#mission-contact .cc-suggest {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px 8px 8px;
+  background: radial-gradient(ellipse at 5% 70%, #23456586, transparent 75%);
+}
+#mission-contact .cc-pick {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  padding: 2px 5px 2px 2px;
+  border: 1px solid #74b9d52b;
+  box-shadow: inset 2px 0 #6ac5de8a;
+  background: linear-gradient(88deg, #618fb92e, #36506022);
+  color: #f2faff;
+}
+#mission-contact .cc-lock,
+#mission-contact .cc-existing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 49px;
+  padding: 4px 5px;
+  border: 1px solid #7cbec740;
+  color: #b2edfb;
+  background: linear-gradient(#35627747, #1025323d);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+#mission-contact .cc-existing {
+  position: relative;
+  gap: 1px;
+}
+#mission-contact .cc-name :is(small, b) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#mission-contact .cc-name b {
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: 0.025em;
+}
+#mission-contact .cc-name small {
+  font-size: 11.5px;
+  color: #bbcfdd;
+  margin-top: 3px;
+}
+#mission-contact .cc-name i::after {
+  content: '·';
+  margin: 0 5px;
+  color: #6c98b1;
+}
+#mission-contact .cc-mode {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cc-ink);
+  font-size: 11px;
+  gap: 1px;
+}
+#mission-contact .cc-image {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  background: radial-gradient(ellipse, #82c5ed33, transparent 72%);
+}
+#mission-contact .cc-image :is(img, svg) {
+  width: 100%;
+  height: 46px;
+  object-fit: contain;
+  filter: brightness(1.12) drop-shadow(0 3px 5px #0009);
+}
+#mission-contact .cc-suggest button:hover,
+#mission-contact button:focus-visible {
+  background: #35657d80;
+  border-color: #97e9ff8f;
+}
+#mission-contact .cc-suggest[data-armed] .cc-pick {
+  border-color: #ffd49884;
+  background: linear-gradient(90deg, #55412a80, #44383155);
+  box-shadow: inset 2px 0 #ffd28e;
+}
+#mission-contact .cc-suggest[data-armed] .cc-mode {
+  color: #ffce8c;
+}
+#mission-contact .cc-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.33;
+  padding: 4px 9px;
+  margin: 0 8px 4px;
+  color: #bdd7e8;
+  position: relative;
+  min-height: 24px;
+  background: linear-gradient(90deg, #243f558f, transparent 96%);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+#mission-contact .cc-channel,
+#mission-contact .cc-state b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#mission-contact .cc-channel {
+  color: #c7edff;
+}
+#mission-contact strong {
+  color: #072734;
+  min-width: 15px;
+  text-align: center;
+  background: #9de6ed;
+  font: 12px/15px var(--digits);
+}
+#mission-contact .cc-state[data-scan] {
+  background: linear-gradient(90deg, #6f4f276b, transparent);
+}
+#mission-contact .cc-state[data-scan] strong {
+  background: #ffd498;
+}
+#mission-contact .cc-state[data-scan] .cc-channel {
+  color: var(--cc-gold);
+}
+#mission-contact .cc-state b {
+  color: #88eee0;
+  font-weight: 500;
+}
+#mission-contact .cc-move {
+  margin-left: auto;
+  color: #bbe8ff;
+}
+#mission-contact .cc-meter {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #ee9e57, #ffd293 var(--done), #96663d4d var(--done));
+}
+#mission-contact .cc-bands {
+  flex: 1;
+  margin-left: auto;
+  max-width: 92px;
+  display: grid;
+  gap: 2px;
+}
+#mission-contact .cc-bands i {
+  --light: #8addf9;
+  height: 3px;
+  background: linear-gradient(90deg, var(--light) var(--hp), #afdaff29 var(--hp));
+}
+#mission-contact .cc-bands [data-layer='1'] {
+  --light: #ebf2f4;
+}
+#mission-contact .cc-bands [data-layer='2'] {
+  --light: #f5a077;
+}
+
+#overview [data-contact-mode='selected'] #subject {
+  padding: 5px 9px;
+  gap: 8px;
+  line-height: 1.45;
+}
+#overview [data-contact-mode='selected'] #subject .subjectThumb {
+  height: 46px;
+  width: 50px;
+  background: radial-gradient(ellipse, #587e9c58, #07141f6b 80%);
+  border: 1px solid #87b4cf3d;
+}
+#overview [data-contact-mode='selected'] #subject .subjectThumb img {
+  width: 47px;
+  height: 43px;
+  object-fit: contain;
+}
+#overview [data-contact-mode='selected'] #subject b {
+  font-size: 13px;
+  letter-spacing: 0.025em;
+}
+#overview [data-contact-mode='selected'] #subject small {
+  font-size: 11.5px;
+  color: #bfd3e2;
+}
+#overview [data-contact-mode='selected'] #commands {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 1px;
+  padding: 0 7px 6px;
+}
+#overview [data-contact-mode='selected'] #commands button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  height: 43px;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #e0eef7;
+  background: linear-gradient(180deg, #526e8726, #172b4028);
+  border: 1px solid #59748a38;
+}
+#overview [data-contact-mode='selected'] #commands button .icon {
+  color: #b9dff7;
+  width: 18px;
+  height: 18px;
+}
+#overview [data-contact-mode='selected'] #commands button[data-act='attack'] {
+  color: #ffaba1;
+  background: #652c323d;
+  border-color: #d4777469;
+}
+#overview [data-contact-mode='selected'] #commands button[data-act='attack'] .icon {
+  color: inherit;
+}
+#overview [data-contact-mode='selected'] #commands button[data-issued],
+#overview [data-contact-mode='selected'] #commands button.acquiring {
+  color: #ffce93;
+  background: #70401f6b;
+  border-color: #efa15666;
+}
+#overview [data-contact-mode='selected'] #commands button.pinned,
+#overview [data-contact-mode='selected'] #commands button[data-steering] {
+  color: #95f3dd;
+  background: #1d655953;
+  border-color: #65dbca66;
+}
+#overview
+  [data-contact-mode='selected']
+  #commands
+  button:is([data-issued], .acquiring, .pinned, [data-steering])
+  .icon {
+  color: inherit;
+}
+#overview [data-contact-mode='selected'] #commands button[aria-haspopup='dialog']::before {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  border-left: 4px solid transparent;
+  border-bottom: 4px solid #9ad5e7;
+}
+#overview
+  [data-contact-mode='selected']
+  #commands
+  button:is([aria-expanded='true'], :enabled:hover, :focus-visible) {
+  background-color: #35678080;
+  border-color: #a4defc9c;
+  color: white;
+}
+#course-settings {
+  width: min(285px, 100vw - 12px);
+  position: fixed;
+  pointer-events: auto;
+  z-index: 64;
+  padding: 8px 11px 11px;
+  background: linear-gradient(121deg, #132b40fc, #050f1dfc);
+  box-shadow:
+    0 18px 45px #000a,
+    0 2px 8px #0007;
+  border: 1px solid #80b6d667;
+  border-top-color: #8ce2ff;
+  font-size: 12px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: #ddecf8;
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+}
+#course-settings :is(header, footer, .cc-for, .cc-tune, label) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#course-settings header,
+#course-settings .cc-for {
+  justify-content: space-between;
+}
+#course-settings header b {
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0.03em;
+}
+#course-settings .cc-for {
+  margin-block: 6px 10px;
+  color: #b0cadc;
+}
+#course-settings .cc-for span {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#course-settings .cc-for small {
+  color: #d5f5ff;
+  font: 13px/1.3 var(--digits);
+  white-space: nowrap;
+}
+#course-settings button {
+  padding: 3px;
+  text-align: center;
+  font-size: 12px;
+  background: #4d729427;
+  color: #cae7f7;
+  border: 1px solid #8cb7cc33;
+  min-height: 28px;
+}
+#course-settings header button {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  width: 24px;
+  background: none;
+  border-color: transparent;
+}
+#course-settings .cc-ranges {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+#course-settings .cc-ranges button {
+  position: relative;
+  font: 13px/1 var(--digits);
+}
+#course-settings .cc-ranges button[data-current]::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 1px;
+  height: 1px;
+  background: #91c5dd;
+}
+#course-settings .cc-ranges button[aria-pressed='true'] {
+  color: #ddfcff;
+  background: #2c6c82a6;
+  border-color: #8bdee9ab;
+}
+#course-settings .cc-tune {
+  margin-top: 10px;
+  gap: 12px;
+}
+#course-settings input {
+  min-width: 0;
+  accent-color: #77e4eb;
+}
+#course-settings input[type='range'] {
+  width: 100%;
+  margin: 0;
+  flex: 1;
+}
+#course-settings input[type='number'] {
+  background: #071322;
+  color: white;
+  padding: 3px 6px;
+  width: 55px;
+  text-align: right;
+  font: 14px/1.4 var(--digits);
+  border: 1px solid #85b6d36b;
+}
+#course-settings .cc-prediction {
+  color: #abc5da;
+  margin: 7px 0 13px;
+}
+#course-settings footer button {
+  flex: 1;
+  min-height: 30px;
+}
+#course-settings [data-route-key='fly'] {
+  color: #a2f8e0;
+  background: #1858507a;
+  border-color: #7dddd078;
+}
+#course-settings button:enabled:is(:hover, :focus-visible) {
+  background: #39627e85;
+  color: white;
+  border-color: #9ad8e6ba;
+}
+#course-settings button:disabled {
+  opacity: 0.35;
+}
+@media (max-width: 1150px), (max-height: 740px) {
+  #mission-contact .cc-suggest {
+    padding: 4px 6px 5px;
+  }
+  #mission-contact .cc-pick {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #mission-contact .cc-name b {
+    font-size: 12px;
+  }
+  #mission-contact .cc-lock {
+    min-width: 36px;
+  }
+  #mission-contact .cc-image,
+  #mission-contact .cc-image :is(img, svg) {
+    height: 34px;
+  }
+  #mission-contact .cc-state {
+    min-height: 22px;
+    margin: 0 5px 3px;
+    gap: 6px;
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+  #overview [data-contact-mode='selected'] #commands {
+    padding-inline: 5px;
+  }
+  #overview [data-contact-mode='selected'] #commands button {
+    height: 35px;
+    font-size: 11px;
+    gap: 2px;
+  }
+  #overview [data-contact-mode='selected'] #commands button .icon {
+    width: 15px;
+    height: 15px;
+  }
+  #overview [data-contact-mode='selected'] #subject {
+    padding: 4px 6px;
+  }
+  #overview [data-contact-mode='selected'] #subject .subjectThumb {
+    width: 36px;
+    height: 35px;
+  }
+  #overview [data-contact-mode='selected'] #subject .subjectThumb img {
+    width: 34px;
+    height: 33px;
+  }
+}
+@media (max-width: 899px), (max-height: 545px) {
+  #overview [data-contact-mode='selected'] #commands button .icon {
+    display: none;
+  }
+  #overview [data-contact-mode='selected'] #commands button {
+    height: 30px;
+  }
+}
+#mission-contact .cc-bands {
+  min-width: 32px;
+}
+#course-settings input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 26px;
+  background: transparent;
+  border: none;
+  cursor: ew-resize;
+  padding-inline: 3px;
+}
+#course-settings input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background:
+    repeating-linear-gradient(90deg, #04121f55 0 1px, transparent 1px calc(100% / 23)),
+    linear-gradient(90deg, #4c99c1, #76e3e0 var(--course), #355269 var(--course));
+}
+#course-settings input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  margin-top: -3.5px;
+  border: 1px solid #071826;
+  background: #b8fbff;
+  box-shadow: 0 0 8px #7cdae6a4;
+}
+@media (max-width: 1020px), (max-height: 590px) {
+  #mission-contact .cc-state b .icon {
+    display: none;
+  }
+  #mission-contact .cc-state {
+    gap: 4px;
+    padding: 3px;
+  }
+  #mission-contact .cc-name b {
+    font-size: 11px;
+  }
+  #mission-contact .cc-mode .icon {
+    display: none;
+  }
+  #mission-contact .cc-move {
+    font-size: 10.5px;
+  }
+  #mission-contact .cc-channel {
+    gap: 2px;
+  }
+}

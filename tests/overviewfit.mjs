@@ -87,7 +87,18 @@ await game(
           if (!r.width) continue
           const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
           if (!b.contains(hit)) issues.push(['lost lock', hit?.closest('section')?.id])
+          for (const panel of document.querySelectorAll('.aux-overview')) {
+            const box = panel.getBoundingClientRect()
+            if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)
+              issues.push(['occluded dial', panel.id])
+          }
           checked++
+        }
+        const kit = document.querySelector('#modules').getBoundingClientRect()
+        for (const panel of document.querySelectorAll('.aux-overview')) {
+          const box = panel.getBoundingClientRect()
+          if (kit.left < box.right && kit.right > box.left && kit.top < box.bottom && kit.bottom > box.top)
+            issues.push(['occluded modules', panel.id])
         }
         return { issues, checked }
       })

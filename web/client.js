@@ -17,6 +17,7 @@ import { interference } from './riftbridge.js'
 import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
+import { combatSubject } from './contactcard.js'
 import { receiverStrip } from './receiverstrip.js'
 import { oreCaption } from './moonore.js'
 import { personalLabel } from './relations.js'
@@ -228,7 +229,7 @@ const state = {
 const s = state
 // Training seats retain their bootstrap and asset list until they exit.
 // Load optional flight panels and their styles from the same revision.
-for (const href of ['missionrail.css', 'rackmeter.css']) {
+for (const href of ['missionrail.css', 'rackmeter.css', 'contactcard.css']) {
   const sheet = document.createElement('link')
   sheet.rel = 'stylesheet'
   sheet.href = href
@@ -1806,7 +1807,10 @@ function commands() {
   const chase = $('#sight-follow')
   if (chase.hidden === !!canFollow) chase.hidden = !canFollow
   if (!canFollow && view.isFollowing()) view.followSight(false)
-  if (far) return law.safety.readout()
+  if (far) {
+    s.contactCard?.clear()
+    return law.safety.readout()
+  }
   const grace = arrivalTime(s, e)
   const officerHull = (e?.kind === 'guard' || portWorker(e)) && s.features?.safety ? vesselInfo(vesselID(e), s.catalog) : null
   const label =
@@ -1915,6 +1919,7 @@ function commands() {
   ]
     .filter(Boolean)
     .join(' · ')
+  const field = s.contactCard?.present(e)
   const options = []
   if (s.self?.docked) {
     options.push(['market', '市场', 'B'], ['ship', '整备', 'I'], ['undock', '离港', 'D'])
@@ -1923,6 +1928,7 @@ function commands() {
     options.push(['lock', '', 'L', 'target'], ['focusTarget', '查看', 'V', 'focus'])
     if (!e.docked) {
       options.push(['approach', '接近', 'Q'], ['orbit', '环绕', 'W'])
+      if (field) options.push(['hold', '保持', 'E'])
       if (anchors.includes(e.kind)) options.push(['slip', '滑跃', 'S'])
       if (nearVerb(e)) {
         const berth = e.kind === 'habitat' && citadel(s, ticketOf(e))
@@ -1960,7 +1966,7 @@ function commands() {
     if(replace>=0)options.splice(replace,1)
     // Keep attack available on hostile vessels. Flight instruments open the
     // local task view for logistics hulls, relays and cargo.
-    if (options.length<6 || !['raider','warden'].includes(e.kind))
+    if (options.length<(field?7:6) || !['raider','warden'].includes(e.kind))
       options.push(['opWatch','行动','A','battle'])
   }
   if (e?.kind === 'trader' && e.id.startsWith('pc')) {
@@ -2011,10 +2017,14 @@ function commands() {
       legal?.risk ? '交战…' : main ? '转火' : '攻击'
     const verb = issued ? status : '主组' + status
     const tip = verb + ' [' + (circuits.plan() ? '1' : 'F1') + ']' + (legal?.note ? ' · ' + legal.note : '')
-    const label = issued ? (targets.acquiring(e.id) ? '撤回' : '停火') : status
+    const protectedMark = !issued && !!field?.shielded
+    const label = protectedMark ? '防护' : issued ? (targets.acquiring(e.id) ? '撤回' : '停火') : status
+    const detail = protectedMark ? '目标受保护 · 先完成当前行动步骤' : tip
+    const action = protectedMark ? '目标受保护' : status
+    if (engage.disabled!==protectedMark) engage.disabled=protectedMark
     if (engage.lastChild?.nodeValue !== label) engage.lastChild.nodeValue = label
-    if (engage.title !== tip) engage.title = tip
-    if (engage.getAttribute('aria-label') !== status) engage.setAttribute('aria-label',status)
+    if (engage.title !== detail) engage.title = detail
+    if (engage.getAttribute('aria-label') !== action) engage.setAttribute('aria-label',action)
     engage.toggleAttribute('data-issued',issued)
   }
   const jump = gateInfo && $('#commands [data-act="useGate"]')
@@ -2050,6 +2060,7 @@ function commands() {
     if (lock.title !== title) lock.title = title
     if (lock.getAttribute('aria-label') !== name) lock.setAttribute('aria-label', name)
   }
+  if (field) s.contactCard.update(e)
 }
 function select(id, retainFilter = false) {
   law.safety.cancelReview()
@@ -2830,6 +2841,8 @@ function act(op, subject, offsetKM = 0) {
     route.interrupt()
   if (op === 'slip' && s.features?.rangeSlip && s.slipRange)
     return send(op, flightCommand(s.scene.sector, { target: s.selected, rangeKm: s.slipRange }))
+  if ((op === 'orbit' || op === 'hold') && offsetKM)
+    return send(op, flightCommand(s.scene.sector, { target: s.selected, value: offsetKM }))
   return send(op, { target: s.selected, ...(op === 'orbit' || op === 'hold' ? { value: s[op] } : {}) })
 }
 function processAction(ev) {
@@ -2989,6 +3002,7 @@ s.fireControl = missionGuns(s, {
   redraw: () => { updateModules(); hud.redraw() },
   local: () => !directory.selected() && !s.landing && !targets.movingKey(),
 })
+s.contactCard = combatSubject(s, { targets, act, select, toast })
 s.reports = casualtyDesk(s, { send, select, act, toast })
 const lifeSupport = capsuleActions(s,{send,toast,panel,route,select})
 $('#services').addEventListener('contextmenu', (ev) => {

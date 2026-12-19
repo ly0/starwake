@@ -112,9 +112,12 @@ export function overviewDesk(s, controls) {
   function initial(panel) {
     const rect = main.getBoundingClientRect()
     const width = Math.min(368, Math.max(278, rect.width || innerWidth * 0.218))
-    const height = Math.round(Math.min(347, Math.max(168, (innerHeight - 246) / 2 - 3)))
-    // Reserve the tracking strip even before the first lock starts.
-    const top = Math.max(76, Math.min(90, rect.top))
+    // Use the dial size even for an empty channel list. Only automatic
+    // panes use this space. Explicitly dragged windows keep their origin.
+    const top = Math.ceil(parseFloat(getComputedStyle(document.body).getPropertyValue('--sight-clearance')) || 188)
+    const rack = document.querySelector('.vitals')?.getBoundingClientRect()
+    const limit = Math.min(innerHeight-130, rack?.height ? rack.top-8 : innerHeight-186)
+    const height = Math.min(347, Math.max(168, Math.floor((limit - top - 4) / 2)))
     const right = rect.width ? rect.left - 4 : innerWidth - width - 18
     const base = { w: width, h: height, x: right - width, y: top }
     const peers = [...panes.values()]
@@ -123,7 +126,7 @@ export function overviewDesk(s, controls) {
     const free = (x, y) =>
       peers.every((p) => x + width <= p.left || x >= p.right || y + height <= p.top || y >= p.bottom)
     for (let x = base.x; x > 46; x -= width + 4) {
-      for (let y = top; y + height <= innerHeight - 120; y += height + 4)
+      for (let y = top; y + height <= limit; y += height + 4)
         if (free(x, y)) return { ...base, x, y }
     }
     const delta = (peers.length % 8) * 27

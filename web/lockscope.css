@@ -2,10 +2,18 @@
    overview. Everything on a dial is read from the owner's sensor channel. */
 #locks .sight-dial,
 #locks .sight-orders { display: none }
+/* Obtain a computed pixel length before the first sensor starts.
+   The automatic overview panes reserve both the dials and cease-fire bar. */
+@property --sight-clearance {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 188px;
+}
 @media (min-width: 900px) {
-  body.tracking {
+  body {
     --sight-size: clamp(66px, 9.8vh, 94px);
     --sight-base: calc(var(--top) + var(--sight-size) + 57px);
+    --sight-clearance: calc(var(--sight-base) + 38px);
   }
   body.tracking > #locks {
     top: calc(var(--top) + 8px + var(--sight-y,0px));

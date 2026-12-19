@@ -184,7 +184,7 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
       if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return cancel()
       if (
         !ev.target.closest(
-          '#viewport,#rows [data-select],.aux-rows [data-select],#locks .subject,#underfire [data-select],#receivers [data-source],#incident .op-pins [data-op-target]:not(.op-cycle),#incident .op-who[data-op-action=select],#modules [data-act=attack],#incident [data-gun-cancel]',
+          '#viewport,#rows [data-select],.aux-rows [data-select],#locks .subject,#underfire [data-select],#receivers [data-source],#incident .op-pins [data-op-target]:not(.op-cycle),#incident .op-who[data-op-action=select],#modules [data-act=attack],#incident [data-gun-cancel],#mission-contact [data-select]',
         )
       )
         cancel()
@@ -208,7 +208,7 @@ export function missionGuns(s, { gun, start, local, select, redraw, cue }) {
   )
   function pickHint() {
     const b = document.querySelector(
-      '#rows [data-select]:hover,.aux-rows [data-select]:hover,#underfire [data-select]:hover,#markers [data-entity]:hover,#incident .op-pins [data-op-target]:not(.op-cycle):hover,#incident .op-who[data-op-action=select]:hover,#locks .subject:hover,#receivers [data-source]:hover',
+      '#rows [data-select]:hover,.aux-rows [data-select]:hover,#underfire [data-select]:hover,#markers [data-entity]:hover,#incident .op-pins [data-op-target]:not(.op-cycle):hover,#incident .op-who[data-op-action=select]:hover,#locks .subject:hover,#receivers [data-source]:hover,#mission-contact [data-select]:hover',
     )
     const id = b && (b.dataset.select || b.dataset.entity || b.dataset.opTarget || b.dataset.source)
     const raw = id && contact(s, id)

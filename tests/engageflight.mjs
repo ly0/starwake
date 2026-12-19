@@ -46,6 +46,10 @@ for(const plan of plans) {
         }
       })
       const rows=await marks()
+      await wait(()=>document.querySelector('#mission-contact .cc-pick')?.dataset.select===
+          document.querySelector('#incident .op-pins .is-active')?.dataset.opTarget)
+      assert.equal(await p.locator('#mission-contact .cc-pick').count(),1)
+      assert.equal(await p.locator('#commands:visible').count(),0)
       assert.equal(await p.locator(pin+'[aria-pressed=true]').count(),1)
       assert.equal(await p.locator('#incident[data-rail]').count(),1)
       assert.equal(await p.locator(pin+'button:not(.op-cycle)').count(),Math.min(6,rows.length))
@@ -70,6 +74,7 @@ for(const plan of plans) {
           const actor=rows.find(m=>m.id===id)
           assert(actor)
           if(actor.role==='core')assert(await p.locator('#incident .op-quick [data-op-action=attack]').isDisabled())
+          if(actor.role==='core'&&i>0)assert(await p.locator('#commands [data-act=attack]').isDisabled())
           const forward=p.locator(pin+'.op-next')
           const next=await forward.getAttribute('data-op-target')
           await forward.click()
