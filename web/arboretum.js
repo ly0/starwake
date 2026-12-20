@@ -1,6 +1,7 @@
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
 import * as T from 'three'
+import { fadeSunShadow } from './shadowfade.js'
 import { conifer, treeBark } from './evergreen.js'
 import { groundCover, plantingFrame } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
@@ -8,6 +9,11 @@ import { gravel } from './gravel.js'
 import { jitter, saturate, rangeBearing } from './crust.js'
 import { treeStride, apron, reach } from './stand.js'
 import { morphLo, morphHi } from './heightfield.js'
+// Hold the most expensive branch and rock geometry through a turn
+// without submitting the full 4 km survey as near-field triangles.
+const detailMargin = Math.min(apron, 228)
+const nearSquared = (399 + detailMargin) ** 2
+const middleSquared = (832 + detailMargin) ** 2
 const { sin, cos, PI } = Math
 const vec = (...p) => new T.Vector3(...p)
 const color = (h) => new T.Color(h)
@@ -105,12 +111,15 @@ function stamp(c, kind, lod, variety) {
       stack(
         lod === 2 ? 6 : 10,
         [
-          [-0.425, 0.67],
-          [0.16, 0.924, 0, 0, 0.171],
-          [0.64, 0.76, x, z, 0.178],
-          [0.891, 0.39, x, z, 0.121],
+          // Carry the base of an outcrop down into a steep face even
+          // where the downhill edge is much lower than the centre.
+          [-1.56, 0.52],
+          [-0.14, 0.859],
+          [0.22, 0.84, 0, 0, 0.162],
+          [0.69, 0.655, x * 0.78, z * 0.78, 0.168],
+          [0.923, 0.36, x, z, 0.075],
         ],
-        [base, base, sediment],
+        [base, base, base, sediment],
         0.143,
       )
       if (lod === 0)
@@ -139,6 +148,28 @@ function stamp(c, kind, lod, variety) {
   g.computeVertexNormals()
   return g
 }
+const branchVisibility = `
+      // Overlapping branches share a trunk. Retire only the branches
+      // that are becoming sub-pixel. Use an intact crown behind them
+      // instead of alternating full tree meshes pixel by pixel.
+      bool fine=upperRoot.w<.5;
+      bool medium=upperRoot.w==1.||upperRoot.w==4.;
+      float spread=1.;
+      if(fine)spread=1.-smoothstep(194.,354.,distanceToEye+bough*43.);
+      else if(medium)spread=1.-smoothstep(424.,760.,distanceToEye+max(-1.,bough)*70.);
+      else if(upperRoot.w<3.)spread=smoothstep(202.,571.,distanceToEye);
+      transformed.xz*=spread;
+      coverage=vec2(0.,spread>0.?fade:0.);
+`
+const rockVisibility = `
+      float lo=1.-smoothstep(301.,399.,distanceToEye);
+      float mid=1.-smoothstep(690.,832.,distanceToEye);
+      coverage=upperRoot.w<.5?vec2(0.,lo):(upperRoot.w<1.5?vec2(lo,mid):vec2(mid,fade));
+      // Upper tiers can be missing after a long worker delay or a
+      // sudden reversal. Keep drawing the best available silhouette.
+      if(upperRoot.w>2.5)coverage=vec2(0.,fade);
+      if(upperRoot.w==4.)coverage=vec2(0.,mid);
+`
 function stoneLayer(c, center, wood = false, coastal = false) {
   const m = wood
     ? new T.MeshLambertMaterial({
@@ -152,6 +183,7 @@ function stoneLayer(c, center, wood = false, coastal = false) {
   m.customProgramCacheKey = () => (wood ? 'crown' : 'rock')
   const clearScope = (m.userData.clearScope = { value: false })
   m.onBeforeCompile = (s) => {
+    fadeSunShadow(s)
     s.uniforms.clearScope = clearScope
     s.uniforms.clipCenter = center
     s.uniforms.planRadius = { value: c.R }
@@ -165,8 +197,9 @@ function stoneLayer(c, center, wood = false, coastal = false) {
       if(pattern<coverage.x||pattern>=coverage.y)discard;
     `,
       )
-    s.uniforms.chips = { value: gravel() }
+    if (!wood) s.uniforms.chips = { value: gravel() }
     s.vertexShader =
+      (wood ? 'attribute float bough;\n' : '') +
       `uniform bool clearScope;
        uniform vec2 clipCenter;
        uniform float planRadius;
@@ -197,11 +230,9 @@ function stoneLayer(c, center, wood = false, coastal = false) {
       vec3 under=(modelMatrix*vec4(mount,1.)).xyz;
       float groundDistance=length(under.xz);
       float distanceToEye=max(groundDistance,abs(under.y)*.71);
-      float lo=1.-smoothstep(301.,399.,distanceToEye);
-      float mid=1.-smoothstep(690.,832.,distanceToEye);
       float fade=1.-smoothstep(2990.,${reach}.0,distanceToEye);
-      coverage=upperRoot.w<.5?vec2(0.,lo):(upperRoot.w<1.5?vec2(lo,mid):vec2(mid,fade));
-      if(upperRoot.w>2.5)coverage=vec2(0.,fade);
+      ${wood ? branchVisibility : rockVisibility}
+
     `,
         )
         .replace(
@@ -222,10 +253,22 @@ function stoneLayer(c, center, wood = false, coastal = false) {
         )
     if (wood) {
       s.fragmentShader = s.fragmentShader
+        .replace('#include <map_fragment>', 'diffuseColor*=texture2D(map,vMapUv,vMapUv.x>.5 ? 1.23 : .78);')
+        .replace(
+          '#include <alphatest_fragment>',
+          `
+          #ifdef ALPHA_TO_COVERAGE
+            diffuseColor.a=smoothstep(.192,.677,diffuseColor.a);
+            if(diffuseColor.a<.01)discard;
+          #else
+            if(diffuseColor.a<alphaTest)discard;
+          #endif
+        `,
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-        diffuseColor.rgb*=1.17+.22*instancePoint.y;`,
+        diffuseColor.rgb*=(1.17+.22*instancePoint.y)*(vMapUv.x>.5 ? .86 : 1.);`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -274,11 +317,11 @@ export function wilderness(c) {
     for (const list of groups.values()) list.length = 0
     for (let i = 0; i < items.length; i += treeStride) {
       const kind = items[i + 3],
-        d = Math.hypot(items[i] - cx, items[i + 2] - cz)
+        d2 = (items[i] - cx) ** 2 + (items[i + 2] - cz) ** 2
       const key = kind * 100 + Math.floor(items[i + 6] * 3.9999)
       for (let lod = 0; lod <= 2; lod++) {
         if (kind === 4 && lod !== 0) continue
-        if (kind !== 4 && ((lod === 0 && d > 399 + apron) || (lod === 1 && d > 832 + apron))) continue
+        if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
         const k = key + lod * 10
         if (!groups.has(k)) groups.set(k, [])
         groups.get(k).push(i)
@@ -305,7 +348,7 @@ export function wilderness(c) {
         geom.setAttribute('upperRoot', new T.InstancedBufferAttribute(new Float32Array(size * 4), 4))
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = lod === 0
-        layer.receiveShadow = lod === 0
+        layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
         layer.frustumCulled = false
         root.add(layer)
         table.set(key, layer)
@@ -324,7 +367,12 @@ export function wilderness(c) {
         const matrix = trees.place(x, y, z, seed * PI * 2, w, h)
         const attrs = layer.geometry.attributes
         attrs.lowerRoot.setXYZ(j, items[i + 7], items[i + 8], items[i + 9])
-        attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], kind === 4 ? 3 : lod)
+        // 0..2 are the regular tiers, 3 the unchanging sample deposit.
+        // 4/5 mark mid or distant instances with no finer neighbour.
+        const d2 = (x - cx) ** 2 + (z - cz) ** 2
+        const tier =
+          kind === 4 ? 3 : lod === 1 && d2 > nearSquared ? 4 : lod === 2 && d2 > middleSquared ? 5 : lod
+        attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], tier)
         layer.setMatrixAt(j, matrix)
         const shade = 0.76 + seed * 0.42
         tone.setRGB(shade, shade * (0.95 + 0.14 * seed), shade * (0.98 + 0.096 * seed))

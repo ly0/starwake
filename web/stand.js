@@ -5,7 +5,7 @@ import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './hei
 // Radius is an actual extra apron behind the last visible trees. The
 // 160 m placement grid is not also a border for altitude or visibility.
 export const standSize = 160,
-  apron = 212,
+  apron = 350,
   reach = 3650,
   horizon = reach + apron,
   surveyRadius = horizon + 835,

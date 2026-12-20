@@ -51,7 +51,16 @@ await game(
         if (ctx.getError() !== ctx.NO_ERROR) throw Error('WebGL read failed')
         return pixels
       }
-      function frame(x, z, h, force = false, yaw = 1.185, time = 130, moving = false) {
+      function frame(
+        x,
+        z,
+        h,
+        force = false,
+        yaw = 1.185,
+        time = 130,
+        moving = false,
+        speed = moving ? 422 : 116,
+      ) {
         const at = offsetPoint(home.at, x, z, chart.radius)
         view.render(
           {
@@ -63,7 +72,7 @@ await game(
             bank: 0,
             gear: 0,
             tilt: 0,
-            groundSpeed: moving ? 422 : 116,
+            groundSpeed: speed,
             thrust: 0.47,
             lift: 0.32,
           },
@@ -92,6 +101,54 @@ await game(
         }
       }
       window.walk = {
+        camera() {
+          const beta = []
+          for (let speed = 10; speed <= 70; speed++) {
+            frame(0, 0, view.c.level(home.at) + 92, false, 3.51, 130, false, speed)
+            const v = view.cam.position
+            beta.push((Math.asin(v.y / v.length()) * 180) / Math.PI)
+          }
+          return {
+            hold: beta[0],
+            flight: beta.at(-1),
+            maxStep: Math.max(...beta.slice(1).map((q, i) => Math.abs(q - beta[i]))),
+            reversed: beta.slice(1).some((q, i) => q > beta[i] + 1e-6),
+          }
+        },
+        // Shift the viewport, keeping the terrain, lighting and aircraft
+        // still. The half-pixel sample should be close to the midpoint of
+        // its neighbours. Report the error separately for X and Y.
+        detail(x, z, height, yaw, region) {
+          const w = innerWidth,
+            h = innerHeight
+          const [left, bottom, width, tall] = region.map((f, i) => Math.floor(f * (i % 2 ? h : w)))
+          const altitude = view.c.level(offsetPoint(home.at, x, z, chart.radius)) + height
+          frame(x, z, altitude, true, yaw, 221.1)
+          const capture = (u, v) => {
+            view.cam.setViewOffset(w, h, u, v, w, h)
+            frame(x, z, altitude, false, yaw, 224.2)
+            const a = new Uint8Array(width * tall * 4)
+            ctx.readPixels(left, bottom, width, tall, ctx.RGBA, ctx.UNSIGNED_BYTE, a)
+            if (ctx.getError() !== ctx.NO_ERROR) throw Error('Detail read failed')
+            const luma = new Float32Array(width * tall)
+            for (let i = 0; i < luma.length; i++)
+              luma[i] = 0.213 * a[4 * i] + 0.715 * a[4 * i + 1] + 0.072 * a[4 * i + 2]
+            return luma
+          }
+          const base = capture(0, 0)
+          const errors = [
+            [1, 0],
+            [0, 1],
+          ].map(([a, b]) => {
+            const end = capture(a, b),
+              mid = capture(a * 0.5, b * 0.5)
+            let sum = 0
+            for (let i = 0; i < base.length; i++) sum += Math.abs(mid[i] - (base[i] + end[i]) * 0.5)
+            return sum / base.length
+          })
+          view.cam.clearViewOffset()
+          return errors
+        },
         // Move only the renderer's origin. Read back the same camera and
         // simulation pose on both sides, then follow the entire material fade.
         crossing(long, h) {
@@ -230,6 +287,18 @@ await game(
         },
       }
     }, chart)
+    const viewStep = await p.evaluate(() => window.walk.camera())
+    console.log(viewStep)
+    assert.ok(viewStep.maxStep < 1.5 && viewStep.hold > 70 && viewStep.flight < 20 && !viewStep.reversed)
+    for (const [name, args, max] of [
+      ['cliff', [-1140, -740, 701, 4.556, [0.75, 0.32, 0.17, 0.37]], 1.23],
+      ['ridge', [-700, -860, 412, 4.56, [0.72, 0.57, 0.2, 0.31]], 1.55],
+      ['conifers', [-80, -178, 72, 3.51, [0.02, 0.2, 0.26, 0.6]], 3.4],
+    ]) {
+      const error = await p.evaluate((args) => window.walk.detail(...args), args)
+      console.log({ name, error })
+      assert.ok(error.every((q) => q > 0.02 && q < max))
+    }
     for (const [x, step, prior, alt] of [
       [0, 44, 0, 259],
       [32, 5, 5, 166],

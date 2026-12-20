@@ -91,22 +91,38 @@ export function treeBark(coastal) {
     ctx.fillStyle = i % 3 ? '#54453755' : '#fff9d133'
     ctx.fillRect(x, y, 6 + 5 * jitter(++k), max(0, min(169 + 126 * jitter(++k), 1024 - y)))
   }
-  ctx.fillStyle = '#776b60'
-  ctx.fillRect(759, 88, 18, 911)
-  for (let j = 0; j < 138; j++) {
-    const theta = j * 2.39996,
-      t = j / 138
-    const span = coastal ? 0.51 + sin(t * 3.14) * 0.42 : 0.1 + 0.91 * (1 - t) ** 0.68
-    const x = 768 + sin(theta) * 129 * span,
-      y = (coastal ? 650 : 830) - t * (coastal ? 519 : 745)
-    const r = span * (138 + 54 * jitter(++k))
+  // Paint the long-range crown from the same needle fans. Stagger
+  // their droop and span so the horizon keeps individual boughs.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(523, 10, 490, 1005)
+  ctx.clip()
+  ctx.fillStyle = '#7b6351'
+  ctx.beginPath()
+  ctx.moveTo(757, 1014)
+  ctx.lineTo(780, 1014)
+  ctx.lineTo(768, 70)
+  ctx.fill()
+  for (let j = 0; j < 139; j++) {
+    const t = j / 139,
+      theta = j * 2.39996
+    const arm = coastal ? 1.03 - 0.36 * t : 0.094 + 0.915 * (1 - t) ** 0.66
+    const span = arm * (0.916 + 0.16 * jitter(++k)) * (0.91 + 0.09 * sin(t * 38))
+    const baseY = (coastal ? 559 : 817) - t * (coastal ? 450 : 727) + 16 * jitter(++k)
+    const reach = 213 * span
+    const dx = sin(theta) * reach
+    const dy =
+      ((coastal ? 0.138 : -0.066) + t * 0.118 + 0.061 * jitter(++k)) * 911 + cos(theta) * 0.18 * reach
+    const depth = Math.hypot(dx, dy) + 17 + 12 * span
+    const wide = span * (coastal ? 156 : 117) + 20
     ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate((1.1 + (0.46 - 0.38 * t) + jitter(++k) * 0.57) * sin(theta))
-    ctx.globalAlpha = 0.76 + 0.24 * t
-    ctx.drawImage(twig, -r * 0.54, -1.21 * r, 1.08 * r, 1.46 * r)
+    ctx.translate(768 + 4 * jitter(++k), baseY)
+    ctx.rotate(Math.atan2(dx, dy))
+    ctx.globalAlpha = 0.87 + 0.13 * t
+    ctx.drawImage(twig, -wide * 0.5, -depth, wide, depth * 1.07)
     ctx.restore()
   }
+  ctx.restore()
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
@@ -130,7 +146,10 @@ export function conifer(c, lod, v) {
     colors = [],
     uv = [],
     ix = []
+  const rank = []
+  let closeRank = -2
   function put(p, q, n, a, b, bright = 1) {
+    rank.push(closeRank)
     positions.push(...p)
     normals.push(...n)
     colors.push(q.r * bright, q.g * bright, q.b * bright)
@@ -140,34 +159,36 @@ export function conifer(c, lod, v) {
     const k = positions.length / 3
     ix.push(k, k + 1, k + 2, k + 2, k + 3, k)
   }
-  const trees = lod === 2 ? 1 : lod === 1 ? 0.674 : 0
-  if (trees) {
+  if (lod === 2) {
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI) / 3,
-        r = 1.09 * (coastal ? 1 : 0.86)
-      const n = pt(a - Math.PI * 0.5, 0.021, 0.995)
+        r = 1.083 * (coastal ? 1 : 0.974)
+      const n = pt(a - Math.PI * 0.5, 0.166, 0.986)
       quad()
       put(pt(a, -r, -0.086), shade, n, 0.505, 0.01, 0.66)
       put(pt(a, r, -0.086), shade, n, 0.995, 0.01, 0.66)
-      put(pt(a, r, 1.02), sun, n, 0.995, 0.99, 1.18)
-      put(pt(a, -r, 1.02), sun, n, 0.505, 0.99, 1.18)
+      put(pt(a, r, 1.02), sun, n, 0.995, 0.99, 1.13)
+      put(pt(a, -r, 1.02), sun, n, 0.505, 0.99, 1.13)
     }
   }
-  if (lod < 2) {
-    const sides = lod === 0 ? 7 : 4
+  if (lod === 1) {
+    const sides = 6
     for (let j = 0; j < sides; j++) {
       const a = (j * tau) / sides,
         b = ((j + 1) * tau) / sides
       const va = pt(a, 1, 0.06),
         vb = pt(b, 1, 0.06)
       quad()
-      put(pt(a, 0.078, -0.186), trunk, va, 0.05, 0.062, 0.57)
-      put(pt(b, 0.078, -0.186), trunk, vb, 0.37, 0.062, 0.57)
-      put(pt(b, 0.016, 0.954), trunk, vb, 0.37, 0.43, 1.19)
-      put(pt(a, 0.016, 0.954), trunk, va, 0.05, 0.43, 1.19)
+      put(pt(a, 0.086, -0.326), trunk, va, 0.05, 0.062, 0.57)
+      put(pt(b, 0.086, -0.326), trunk, vb, 0.37, 0.062, 0.57)
+      put(pt(b, 0.026, 0.954), trunk, vb, 0.37, 0.43, 1.19)
+      put(pt(a, 0.026, 0.954), trunk, va, 0.05, 0.43, 1.19)
     }
   }
-  const limbs = lod === 0 ? (coastal ? 92 : 139) : lod === 1 ? 46 : 0
+  // Split a single crown into two sets. A common branch and trunk
+  // must not change orientation, colour, or seed when the detail
+  // worker replaces the other set.
+  const limbs = lod === 2 ? 0 : coastal ? 92 : 139
   for (let i = 0; i < limbs; i++) {
     const a = i * 2.39996 + next() * 0.29,
       t = i / limbs
@@ -181,6 +202,8 @@ export function conifer(c, lod, v) {
       root = pt(a, 0.015, base)
     const leaves = shade.clone().lerp(sun, saturate(t * 0.68 + 0.13 + next() * 0.139))
     const side = new T.Color().copy(leaves).lerp(sun, 0.35 + 0.27 * next())
+    if ((i % (coastal ? 2 : 3) === 0) !== (lod === 1)) continue
+    closeRank = jitter(88719 + i * 21 + 1341 * v)
     for (const sign of [-1, 1]) {
       const u = a + (sign * Math.PI) / 2
       const mid = pt(a + drift * 0.36, length * 0.043, base + 0.019)
@@ -200,6 +223,7 @@ export function conifer(c, lod, v) {
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('bough', new T.Float32BufferAttribute(rank, 1))
   g.setIndex(ix)
   return g
 }

@@ -6,6 +6,7 @@ import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
 import { chartSpan, gridBasis, morphLo, morphHi } from './heightfield.js'
 import { rangeSheets } from './contours.js'
+import { fadeSunShadow } from './shadowfade.js'
 import { localFrame } from './lowerair.js'
 
 const reliefVertex = `
@@ -51,10 +52,17 @@ uniform float kind,starTime,heightEye,dust,groundAir,baseLight;
 float ramp(float v){return clamp(v,0.,1.);}
 float ridge(vec2 p){return texture2D(grain,p/256.).r;}
 float soil(vec2 p){return texture2D(rockMap,p).r;}
-float layers(vec2 p){
+vec3 layers(vec2 p){
  vec2 r=mat2(.8,.6,-.6,.8)*p;
- float x=soil(p*.00243),y=soil(r*.02071+vec2(.217,.13)),m=soil(p*.13351);
+ vec3 x=texture2D(rockMap,p*.00243,1.32).rgb;
+ vec3 y=texture2D(rockMap,r*.02071+vec2(.217,.13),1.32).rgb;
+ vec3 m=texture2D(rockMap,p*.13351,1.32).rgb;
  return x*.51+y*.31+m*.18;
+}
+// Suppress beds too narrow to be sampled at the current angle. In a
+// fast pass, unfiltered thin layers shimmer even on a fixed mesh.
+float reliefWave(float a){
+ return sin(a)*(1.-smoothstep(.58,2.8,fwidth(a)));
 }
 float serviceRoad(vec2 p, vec2 a, vec2 b){
   vec2 step=b-a;
@@ -79,15 +87,28 @@ Surface readGround(vec3 spot) {
   vec2 st=spot.xz;
   float longWave=ridge(st*.0195);
   float slope=1.-ramp(n.y);
-  float w=layers(st)*cliff.y+layers(spot.xy)*cliff.z+layers(spot.zy)*cliff.x;
-  float line=sin(spot.y*1.91+3.*w+bed.w*1.7);
+  vec3 deposit=layers(st)*cliff.y+layers(spot.xy)*cliff.z+layers(spot.zy)*cliff.x;
+  float w=deposit.r;
+  // A tilted bed is cut at two different angles by erosion. Domain
+  // distortion is in metres, locked to the ground even in a bank.
+  float strata=spot.y+dot(st,vec2(.127,-.112))+bed.y*25.+bed.z*8.+bed.w*15.;
+  vec2 face=vec2(dot(st,vec2(.652,.813)),strata);
+  vec2 run=vec2(dot(st,vec2(-.84,.617)),spot.y);
+  vec3 slips=texture2D(rockMap,(face+vec2(18.*bed.w,7.*longWave))*vec2(.00074,.0019),1.32).rgb;
+  vec3 cuts=texture2D(rockMap,(run+vec2(57.*slips.b,19.*bed.z))*vec2(.00158,.00065),1.32).rgb;
+  float vein=reliefWave(strata*.77+7.*longWave+3.4*deposit.b);
+  float rift=smoothstep(.25,.7,slips.r-.14*slips.g);
+  float line=(slips.r-.5)*.84+(cuts.b-.5)*.64+vein*.098;
+  float joint=deposit.g*.74+cuts.g*.18+slips.g*.13;
+  float talus=smoothstep(.18,.83,deposit.b*.26+slips.b*.4+cuts.r*.34-.28*joint+.087*line);
   float stones=mix(longWave,ridge(st*.34),.36)*.38+w*.97;
   float grit=ridge(st*47.);
   float veins=ridge(spot.zx*.081)*.37+ridge(st*.375)*.27+w*.36;
   float h=bed.x;
   vec3 pigment=vec3(.38,.349,.286);
-  vec3 crag=vec3(.44,.394,.331)*(.64+.44*w+.069*line);
-  float chalk=smoothstep(.075,.57,slope+bed.w*.07+w*.127);
+  vec3 crag=mix(vec3(.247,.278,.292),vec3(.508,.448,.367),talus);
+  crag*=.67+.48*w+.18*line-.24*joint+.102*rift;
+  float chalk=smoothstep(.086,.535,slope+bed.w*.079+w*.111+.17*(deposit.b-.5));
   if(kind==7.||kind==0.){
      vec3 turf=mix(vec3(.165,.277,.206),vec3(.47,.532,.267),smoothstep(-.19,.98,bed.y*.56+longWave*.72+bed.w*.48));
      float edge=smoothstep(-.6,.58,bed.y+bed.w*.19);
@@ -97,7 +118,9 @@ Surface readGround(vec3 spot) {
      vec3 strand=mix(vec3(.55,.453,.315),vec3(.836,.759,.579),ramp(h*.21+w*.33));
      float grown=smoothstep(4.,14.,h+bed.z*11.+(longWave-.5)*5.);
      pigment=mix(strand,turf,grown);
-     crag=mix(crag,vec3(.202,.206,.183),.31*edge);
+     float moss=smoothstep(.52,.82,veins*.74+deposit.b*.26+.11*bed.y)*(1.-smoothstep(.44,.81,slope));
+     crag=mix(crag,vec3(.212,.291,.169),.61*moss);
+     crag=mix(crag,vec3(.206,.239,.215),.17*edge);
      pigment=mix(pigment,crag,chalk);
      pigment=mix(pigment,vec3(.854,.865,.809),smoothstep(675.,1124.,h+bed.z*125.+bed.y*104.)*(1.-smoothstep(.28,.71,slope)));
      pigment*=.79+.34*veins;
@@ -115,11 +138,11 @@ Surface readGround(vec3 spot) {
      pigment=mix(vec3(.132,.12,.12),vec3(.435,.333,.288),smoothstep(.32,.69,veins+bed.y*.06));
      pigment=mix(pigment,crag*.66,.75*chalk);
   }else{
-     float layer=sin(h*.102+sin(h*.491)*.33+bed.y*4.47+w*2.2+sin(st.x*.012)*.55);
+     float layer=reliefWave(h*.102+reliefWave(h*.491)*.33+bed.y*4.47+w*2.2+sin(st.x*.012)*.55);
      vec3 bank=mix(vec3(.476,.211,.118),vec3(.769,.467,.286),ramp(stones*.59+layer*.104+bed.z*.46));
      vec3 loess=mix(vec3(.642,.412,.297),vec3(.893,.652,.419),longWave*.57+bed.w*.43);
      pigment=mix(loess,bank,smoothstep(.09,.25,slope+bed.z*.163));
-     float ribs=sin(spot.x*4.38+spot.z*2.98+4.*veins+bed.w*3.);
+     float ribs=reliefWave(spot.x*4.38+spot.z*2.98+4.*veins+bed.w*3.);
      pigment*=1.+.055*ribs*(1.-smoothstep(0.,74.,length(vViewPosition)));
   }
   float minerals=.72+stones*.38+.21*(grit-.5);
@@ -155,7 +178,7 @@ Surface readGround(vec3 spot) {
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
-  float relief=mix(.192,.82,chalk)*(w*.72+.28*veins+grit*.022);
+  float relief=mix(.192,.76,chalk)*(w*.72+.28*veins+grit*.022)+chalk*(.29*line+.08*deposit.b-.19*joint+.23*rift);
   float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
   return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave));
 }
@@ -175,12 +198,13 @@ const perturb = `
   vec3 tu=cross(py,normal),tv=cross(normal,px);
   float det=dot(px,tu);
   float relief=soilColor.relief;
-  vec3 bump=dFdx(relief)*tu+dFdy(relief)*tv;
+  vec3 bump=(dFdx(relief)*tu+dFdy(relief)*tv)*(1.-.71*smoothstep(90.,791.,length(vViewPosition)));
   normal=normalize(abs(det)*normal-sign(det)*bump);
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   m.onBeforeCompile = (s) => {
+    fadeSunShadow(s)
     Object.assign(s.uniforms, shared)
     s.vertexShader =
       stoneVertex +

@@ -199,10 +199,12 @@ export async function landscape(canvas, chart, kin) {
     offset += (park * -0.098 - offset) * adjust
     const surfaceHeight = h < 900 ? Math.max(0, h - c.level(a) - skidHeight) : h
     const nearGround = state.phase === 'settle' || state.phase === 'air' || state.phase === 'entry'
-    const over =
-      nearGround && (state.groundSpeed || 0) < 39
-        ? (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
-        : 0
+    // Crossfade the belly view into trail view over the take-off run.
+    // A single threshold lets a gust at cruise toggle the entire camera.
+    const overheadSpeed = 1 - smooth(((state.groundSpeed || 0) - 11) / 56)
+    const over = nearGround
+      ? overheadSpeed * (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
+      : 0
     overhead += (over - overhead) * adjust
     standoff += (park * (1 - overhead) - standoff) * adjust
     const beta = state.yaw + look + extra * (1 - overhead)
