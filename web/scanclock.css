@@ -10,6 +10,7 @@
   inherits: true;
   initial-value: 0deg;
 }
+#local-scope [data-scanning],
 #locks > [data-acquiring],
 #markers .marker.acquiring,
 :is(#rows,.aux-rows) .row.acquiring {

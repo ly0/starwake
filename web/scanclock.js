@@ -31,6 +31,7 @@ export function sampleScan(t, old, time, quiet = false) {
 // the same row may appear in multiple overviews and a slot can be reused.
 const selectors = [
   '#locks > [data-acquiring]',
+  '#local-scope [data-scanning]',
   '#markers .marker.acquiring',
   ':is(#rows,.aux-rows) .row.acquiring',
   '#mission-contact .cc-meter',
@@ -66,7 +67,8 @@ export function scanClock() {
       old?.animation?.cancel()
       // Private sensor updates may arrive before the next world snapshot.
       // Don't wait for an overview sort to bring its icon up to date.
-      if (node.classList.contains('row')) node.style.setProperty('--scan-end', String(snap.to))
+      if (node.classList.contains('row') || node.matches('#local-scope [data-scanning]'))
+        node.style.setProperty('--scan-end', String(snap.to))
       let animation
       if (
         !reduce.matches &&

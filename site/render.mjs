@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>掠过海岸林</h2><p>从雾杉谷向北偏东，越过树梢再转向海湾。用同一条航线的六趟飞行，比较密林更新时的停顿。</p></div>${linkArrow(guide('forest-282'),'查看低空试飞')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>用航区雷达分配目标</h2><p>在右下角跟踪三路锁定，辨认圈外威胁。把两组炮分别交给两座枢纽，再看维修舰从哪边靠近。</p></div>${linkArrow(guide('compass-283'),'查看雷达图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -1,61 +1,24 @@
-// Parallel projection of the live local grid. Distances are Euclidean,
-// including the vertical component. No distant contacts are snapped to a
-// common radius. Expand the scale instead, even for an off-plane ship.
-import { altitude, range3 } from './spatial.js'
+import { altitude, rim } from './spatial.js'
 import { coursePlane } from './coursehalo.js'
 import { normalFor } from './wingpace.js'
-import { jumpRange } from './fastest.js'
-import { flightDistance } from './course.js'
-import { color } from './icons.js'
-import { light, disc, line, label } from './skycontrol.js'
-const k = 0.49,
-  height = Math.sqrt(1 - k * k),
-  radius = 184,
-  tau = Math.PI * 2
-const ice = '#80deee',
-  gold = '#ffcd85'
-const levels = [30, 45, 60, 90, 120, 150, 180, 240, 300]
-export function localProjection(s, me = s.me, prior = 0) {
-  const contacts = []
-  const proposal = s.commandRose?.preview()
-  let focus,
-    hub,
-    need = 0
-  for (const e of s.entities) {
-    if (e.id === s.id || e.docked || e.action === 'cross' || s.self?.action === 'cross') continue
-    const dx = e.x - me.x,
-      dy = e.y - me.y,
-      dz = altitude(e, me)
-    const range = range3(e, me)
-    const service = e.kind === 'gate' ? jumpRange : e.kind === 'station' ? 1 : 0
-    const ref = proposal ? e.id === proposal.id : e.id === s.selected || e.id === s.self?.target
-    const point = { e, range, dx, dy, dz, service, ref }
-    if (service && (!hub || range < hub.range)) hub = point
-    if (ref && (!focus || e.id === s.selected)) focus = point
-    const floor = dy * k,
-      elevated = floor - dz * height
-    need = Math.max(need, range+(e.rimM||0)/1000, Math.abs(elevated) / k)
-    if (proposal && ref && (proposal.op === 'orbit' || proposal.op === 'hold')) {
-      const form = coursePlane(me, e, proposal.km, normalFor({ self: s.self, me }, e, proposal.km))
-      const offset = (p) => ((p.y - e.y) * k - altitude(p, e) * height)
-      const half = Math.hypot(offset(form.at(0)), offset(form.at(Math.PI / 2)))
-      need = Math.max(need, Math.abs(dx) + form.radius, (Math.abs(elevated) + half) / k)
-    }
-    contacts.push(point)
-  }
-  // Put a dead band on the downward change, so small corrections in
-  // the received positions cannot alternate between adjacent scales.
-  const requested = levels.find((r) => r >= need) || 30 * Math.ceil(need / 30)
-  const extent =
-    prior > requested && prior <= requested * 1.5 && need > requested * 0.91 ? prior : requested
-  const px = radius / extent
-  for (const p of contacts) {
-    p.x = p.dx * px
-    p.base = p.dy * k * px
-    p.y = p.base - height * p.dz * px
-  }
-  return { contacts, focus: focus || hub, extent, px, k, radius }
-}
+import { light, disc, line } from './skycontrol.js'
+import {
+  localProjection,
+  positionContacts,
+  projected,
+  scopeZoom,
+  radius,
+  tilt as k,
+  outsideBearing,
+  scopeIdentity,
+} from './scopeframe.js'
+import { scopePanel, scopeColor } from './scopepanel.js'
+import { ownMark } from './gridnorth.js'
+
+export { localProjection } from './scopeframe.js'
+const tau = Math.PI * 2
+const gold = '#ffcd85'
+
 function ring(c, x, y, r, tint, n = 1.5) {
   c.beginPath()
   c.ellipse(x, y, r, k * r, 0, 0, tau)
@@ -98,9 +61,30 @@ function ticks(c) {
     )
   }
 }
-function blip(c, p, active, px) {
+function bearingCue(c, p) {
+  const a = outsideBearing(p)
+  if (a === undefined) return
+  const x = Math.cos(a),
+    y = Math.sin(a) * k
+  c.save()
+  c.translate(x * (radius + 13), y * (radius + 13))
+  c.rotate(Math.atan2(y, x))
+  c.beginPath()
+  c.moveTo(11, 0)
+  c.lineTo(-6, -9)
+  c.lineTo(-3, 0)
+  c.lineTo(-6, 9)
+  c.closePath()
+  c.strokeStyle = '#031423'
+  c.lineWidth = 3
+  c.stroke()
+  c.fillStyle = p.pressure ? '#ff816b' : '#a6eff9'
+  c.fill()
+  c.restore()
+}
+function blip(c, p, active, px, own, mark) {
   const { e, x, y, base, service } = p
-  const shade = color[e.kind] || ice
+  const shade = scopeColor(p)
   if (Math.abs(y - base) > 1) {
     disc(c, x, base, 3, '#a1dff788')
     line(c, x, base, x, y, shade + 'bd', active ? 2 : 1.4)
@@ -108,7 +92,7 @@ function blip(c, p, active, px) {
   if (service) {
     // A sphere remains circular under orthographic projection. The
     // equator is only a depth cue, never the docking computation.
-    const r = (service+(e.rimM||0)/1000) * px
+    const r = (service + rim(e) + own) * px
     disc(c, x, y, r, shade + '23')
     disc(c, x, y, r, shade + '9b', 1.4)
     if (r > 8) ring(c, x, y, r, shade + '91', 1)
@@ -119,7 +103,7 @@ function blip(c, p, active, px) {
     line(c, 0, 0, x, y, shade + 'ee', 1.7)
     c.restore()
     light(c, x, y, 24, shade, 0.68)
-    const r = Math.max(13, (service+(e.rimM||0)/1000) * px + 4)
+    const r = service ? Math.max(13, (service + rim(e) + own) * px + 4) : 14
     c.strokeStyle = '#beeaffd5'
     c.lineWidth = 1.9
     for (let i = 0; i < 4; i++) {
@@ -128,6 +112,13 @@ function blip(c, p, active, px) {
       c.arc(x, y, r, t - 0.41, t + 0.41)
       c.stroke()
     }
+  }
+  if (mark) {
+    if (mark.offset) {
+      line(c, x, y, mark.x, mark.y, shade + 'bf', 1.9)
+      disc(c, x, y, 4, shade)
+    }
+    return
   }
   c.save()
   c.translate(x, y)
@@ -148,56 +139,16 @@ function blip(c, p, active, px) {
   } else disc(c, 0, 0, active ? 6 : 4.5, shade)
   c.restore()
 }
-function readout(c, plan) {
-  const { focus: p, extent } = plan
-  const service = p?.service
-  const z = p?.dz
-  const showZ = service && Math.abs(z) > 0.03
-  label(
-    c,
-    showZ ? (z > 0 ? '↑ ' : '↓ ') + flightDistance(Math.abs(z)) : 'N',
-    0,
-    -117,
-    '#abcbdc',
-    showZ ? 21 : 19,
-    600,
-    'center',
-  )
-  const name = !p
-    ? '本地航区'
-    : p.e.kind === 'gate'
-      ? '距星门'
-      : p.e.kind === 'station'
-        ? '距引航标'
-        : '距目标'
-  label(c, name, -220, -118, ice, 24, 550)
-  if (p) label(c, flightDistance(p.range), 220, -118, '#f0fbff', 25, 600, 'right')
-  const status = service
-    ? (p.e.kind === 'gate' ? '过门 ' : '停靠 ') + service + ' km'
-    : p?.dz
-      ? (p.dz > 0 ? '上方 ' : '下方 ') + flightDistance(Math.abs(p.dz))
-      : '本地'
-  label(c, '外圈 ' + extent + ' km', -220, 119, '#b0ceda', 23, 500)
-  label(
-    c,
-    status,
-    220,
-    119,
-    service ? (p.range <= service ? '#84f6bd' : gold) : ice,
-    23,
-    500,
-    'right',
-  )
-}
 function proposed(c, s, plan, preview) {
   const point = plan.focus
   if (!preview || !point || !s.me || point.e.id !== preview.id) return
   const plane = coursePlane(s.me, point.e, preview.km, normalFor(s, point.e, preview.km))
   const position = (p) => [
     (p.x - s.me.x) * plan.px,
-    ((p.y - s.me.y) * k - altitude(p, s.me) * height) * plan.px,
+    projected(p.x - s.me.x, p.y - s.me.y, altitude(p, s.me)).elevated * plan.px,
   ]
-  const orbit = preview.op === 'orbit', ink = orbit ? '#9bfbed' : gold
+  const orbit = preview.op === 'orbit',
+    ink = orbit ? '#9bfbed' : gold
   const [x, y] = position(orbit ? plane.at(0) : plane.stop)
   c.save()
   c.beginPath()
@@ -209,7 +160,7 @@ function proposed(c, s, plan, preview) {
     if (orbit) c.setLineDash([])
     c.beginPath()
     for (let i = 0; i <= 80; i++) {
-      const at = position(plane.at(tau * i / 80))
+      const at = position(plane.at((tau * i) / 80))
       if (!i) c.moveTo(...at)
       else c.lineTo(...at)
     }
@@ -221,46 +172,64 @@ function proposed(c, s, plan, preview) {
   disc(c, x, y, 7, ink, 2.3)
   c.restore()
 }
+
 export function localDial(c) {
   const canvas = c.canvas
+  const ui = scopePanel(canvas)
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
   let key,
-    scale = 0
-  return (s, me, timing, paintLine) => {
-    const grid = s.scene?.sector
-    if (!grid) return
-    const id = grid.id + '/' + (grid.orbit || 0)
-    const plan = localProjection(s, s.me || me, key === id ? scale : 0)
-    key = id
-    scale = plan.extent
+    zoom,
+    last = -Infinity,
+    mode
+  function clear() {
+    if (key === undefined) return
+    key = undefined
+    last = -Infinity
+    ui.clear()
+    for (const name of ['range', 'contact', 'localKm', 'proposed', 'outside', 'rangeMode'])
+      delete canvas.dataset[name]
+  }
+  function draw(s, me, points, now, timing, paintLine) {
+    const id = scopeIdentity(s)
+    if (!id) return clear()
+    if (key !== id) {
+      clear()
+      key = id
+      zoom = scopeZoom()
+    }
+    if (now - last < (s.saver ? 125 : ui.large() || zoom.moving() ? 32 : 64) && !ui.dirty()) return
+    last = now
+    const next = ui.mode()
+    const plan = localProjection(s, me, mode === next ? zoom.goal() : 0, next, points)
+    mode = next
+    const goal = plan.extent
+    const shown = zoom.step(goal, now, s.saver || reduce.matches || !!plan.proposal)
+    if (shown !== goal) positionContacts(plan, shown)
+    const markers = ui.display(s, plan, goal, id)
+    const highlight = plan.reading || plan.focus
+    const own = rim(s.me)
+    const paint = (p) => {
+      if (p.outside) bearingCue(c, p)
+      else blip(c, p, p === highlight, plan.px, own, markers.get(p.e.id))
+    }
     c.save()
     c.clearRect(0, 0, 480, 300)
     c.translate(240, 150)
     ticks(c)
-    if (timing) paintLine(c, timing, s.me || me, plan.px, radius, k, true)
-    for (const p of plan.contacts) if (p !== plan.focus) blip(c, p, false, plan.px)
-    if (plan.focus) blip(c, plan.focus, true, plan.px)
-    const preview = s.commandRose?.preview()
-    proposed(c, s, plan, preview)
-    const label = preview && preview.op + ':' + preview.km
-    if (canvas.dataset.proposed !== label) {
-      if (label) canvas.dataset.proposed = label
-      else delete canvas.dataset.proposed
-    }
-    c.beginPath()
-    c.moveTo(0, -13)
-    c.lineTo(9, 9)
-    c.lineTo(0, 5)
-    c.lineTo(-9, 9)
-    c.closePath()
-    c.lineWidth = 3
-    c.strokeStyle = '#05212d'
-    c.stroke()
-    c.fillStyle = '#ceffff'
-    c.fill()
-    readout(c, plan)
+    if (timing) paintLine(c, timing, me, plan.px, radius, k, true)
+    for (const p of plan.contacts) if (p !== highlight) paint(p)
+    if (highlight) paint(highlight)
+    proposed(c, s, plan, plan.proposal)
+    ownMark(c, s.me.face, k, false, ui.large() ? 0.73 : 1.03)
     c.restore()
-    canvas.dataset.range = plan.extent
+    const preview = plan.proposal
+    if (preview) canvas.dataset.proposed = preview.op + ':' + preview.km
+    else delete canvas.dataset.proposed
+    canvas.dataset.range = shown
+    canvas.dataset.rangeMode = typeof mode === 'number' ? 'fixed' : mode
+    canvas.dataset.outside = plan.outside
     canvas.dataset.contact = plan.focus?.e.id || ''
     canvas.dataset.localKm = plan.focus?.range ?? ''
   }
+  return { draw, clear }
 }

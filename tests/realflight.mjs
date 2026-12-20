@@ -48,6 +48,8 @@ await game(
     assert.equal(start.to, '34')
     assert.equal(start.range, undefined)
     assert.equal(start.contact, undefined)
+    assert(await p.isHidden('#ls-panel'))
+    assert.equal(await p.locator('#local-scope [data-select]').count(), 0)
     assert(Math.abs(+start.km - leg(0, 0, 34).au * KM_AU) < 0.001)
     if (!flat) {
       await p.keyboard.press('t')

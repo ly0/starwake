@@ -1,3 +1,4 @@
+import { northY } from './gridnorth.js'
 import * as T from 'three'
 import { vesselID } from './vessels.js'
 
@@ -167,8 +168,8 @@ export function keelOnGrid(ctx, s, t, cx, cy, k) {
     const age = t - e.start - (e.delay ?? 0.09)
     if (age < 0 || age > 1) continue
     const x = cx + e.point[0] * 0.01 * k,
-      y = cy + e.point[1] * 0.01 * k
-    const a = Math.atan2(e.axis[1], e.axis[0])
+      y = northY(cy, e.point[1] * 0.01, k)
+    const a = Math.atan2(-e.axis[1], e.axis[0])
     ctx.strokeStyle = '#8de3ff'
     ctx.lineWidth = 1.45
     ctx.globalAlpha = 0.9 * (1 - age)

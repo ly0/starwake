@@ -1,3 +1,4 @@
+import { northY } from './gridnorth.js'
 // Render the rescue broadcast in the native km frame. Pilots do not
 // send motion, connection status, or capsule positions to one another.
 import * as T from 'three'
@@ -356,15 +357,15 @@ export function rescuePlot() {
       const col = q.back ? '#ffad67' : '#' + tints[i].toString(16)
       ctx.strokeStyle = col
       ctx.beginPath()
-      ctx.moveTo(cx + source.x * k, cy + source.y * k)
-      if (p) ctx.lineTo(cx + p.x * k, cy + p.y * k)
-      if (peer) ctx.lineTo(cx + peer.x * k, cy + peer.y * k)
+      ctx.moveTo(cx + source.x * k, northY(cy, source.y, k))
+      if (p) ctx.lineTo(cx + p.x * k, northY(cy, p.y, k))
+      if (peer) ctx.lineTo(cx + peer.x * k, northY(cy, peer.y, k))
       ctx.setLineDash([4, 4])
       ctx.stroke()
       ctx.setLineDash([])
       if (!p) continue
       const x = cx + p.x * k,
-        y = cy + p.y * k
+        y = northY(cy, p.y, k)
       const altitude = Math.round(((p.z || 0) - (s.me.z || 0)) * 1000)
       ctx.beginPath()
       ctx.arc(x, y, 6, 0, tau)

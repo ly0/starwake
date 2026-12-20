@@ -9,6 +9,7 @@ const entries = [
   '.aux-rows .row[data-select]',
   '#locks > [data-contact]',
   '#underfire [data-select]',
+  '#local-scope [data-select]',
   '#receivers .ew-row[data-source]',
   '#incident .op-pins [data-op-target]:not(.op-cycle)',
   '#incident .op-who[data-op-target]',

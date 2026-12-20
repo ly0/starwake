@@ -21,6 +21,9 @@ await game(
     assert.match(await p.innerText('#deep-card'), /7,964 km/)
     assert.match(await p.innerText('#deep-card'), /净空确认后按 F/)
     await shot('above', 950)
+    assert(await p.isVisible('#ls-mode'))
+    await click('#ls-size')
+    await wait(() => document.querySelector('#ls-detail:not([hidden])'))
     await click('#deep-card [data-act=landingDesk]')
     await wait(() => document.querySelector('#sw-landing.da-ready'))
     await act('close')
@@ -42,6 +45,9 @@ await game(
     await shot('veil', 2880)
     await wait(() => messages.self.descent.phase === 'air', null, 20500)
     await shot('hold', 1950)
+    assert(await p.isHidden('#ls-panel'))
+    assert.equal(await p.locator('#local-scope [data-select]').count(), 0)
+    assert.equal(await p.locator('#radar').getAttribute('data-range'), null)
     await p.keyboard.press('f')
     await wait(() => messages.self.descent.phase === 'settle')
     await shot('skids', 1740)
@@ -78,6 +84,8 @@ await game(
     })
     await wait(() => document.querySelector('#deep-card .dg-note')?.innerText.includes('已交接'))
     await shot('return', 870)
+    assert(await p.isVisible('#ls-mode'))
+    assert(await p.isHidden('#ls-detail'))
     await p.reload()
     await wait(
       () =>

@@ -1,3 +1,4 @@
+import { northY } from './gridnorth.js'
 // A local survey display over the public deposit readings. The pulse is a
 // visual aid only. Neither the ore reserve nor targeting is gated by it.
 // Use the same physical origin for its tactical section and its intersection
@@ -28,7 +29,7 @@ export function surveyPulse() {
 export function drawSurvey(c, wave, x, y, k) {
   if (!wave) return
   x += wave.x * k
-  y += wave.y * k
+  y = northY(y, wave.y, k)
   const r = wave.radius * k
   if (r <= 0 || r > Math.hypot(c.canvas.width, c.canvas.height) * 2) return
   const inner = Math.max(0, r - 36)

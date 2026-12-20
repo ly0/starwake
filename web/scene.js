@@ -9,6 +9,7 @@ import { liftOf, altitude, levelText, crossRadius, rim } from './spatial.js'
 import { foldClock } from './foldspeed.js'
 import { rangeDesk } from './rangedesk.js'
 import { localDial } from './localdial.js'
+import { northY, gridPoint, gridDestination, ownMark } from './gridnorth.js'
 import { pointHelm } from './pointhelm.js'
 import { flightPlate } from './flightplate.js'
 import { flightStrip } from './flightstrip.js'
@@ -162,7 +163,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   function fly(ev) {
     if (s.lightDesk?.active()) return
     const [x, y] = s.tactical
-      ? [(ev.clientX - cx) / chart(), (ev.clientY - cy) / chart()]
+      ? gridDestination(ev.clientX, ev.clientY, cx, cy, chart())
       : gl.dest(ev.clientX, ev.clientY)
     move(clamp(x, -localLimitKM, localLimitKM), clamp(y, -localLimitKM, localLimitKM))
   }
@@ -540,7 +541,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   function timingLine(c, timing, me, scale, radius, k, mini) {
     if (timing) {
       const x = timing.x - me.x,
-        y = timing.y - me.y,
+        y = me.y - timing.y,
         r = timing.radius
       const ink = timing.passed ? '#70fce1' : timing.armed ? '#83dcff' : '#fbc77f'
       c.save()
@@ -639,7 +640,13 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
           -size - 18,
         )
       }
-      c.translate(me.x * scale, me.y * scale)
+      c.save()
+      c.fillStyle = '#b6eaf3'
+      c.textAlign = 'center'
+      c.font = '600 11px system-ui'
+      c.fillText('N', 0, 14 - size)
+      c.restore()
+      c.translate(me.x * scale, northY(0, me.y, scale))
     }
     const radius = 24 * scale,
       k = 1
@@ -655,7 +662,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         dy = e.y - me.y,
         dz = altitude(e, me),
         x = dx * scale,
-        y = dy * scale
+        y = northY(0, dy, scale)
       const link = s.self?.tether
       if (link?.source === e.id && (link.active || link.block === 'range')) {
         const cut = crossRadius(rim(e) + rim(s.me) + 10, dz)
@@ -747,19 +754,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (masked) dial(20, masked/300, masked <= 25 ? '#ffd18f' : '#89f4fb')
       if (gateWait) dial(25, gateWait/50, '#f3bc76')
     }
-    c.fillStyle = masked ? '#68dfef21' : '#b6fcff'
-    c.beginPath()
-    c.moveTo(0, -14)
-    c.lineTo(10, 10)
-    c.lineTo(0, 6)
-    c.lineTo(-10, 10)
-    c.closePath()
-    c.fill()
-    if (masked) {
-      c.lineWidth = 1.4
-      c.strokeStyle = '#a5f8ff'
-      c.stroke()
-    }
+    ownMark(c, s.me?.face, 1, masked)
     c.restore()
   }
   function transit({ origin, horizon, curve, flash, course }, t) {
@@ -802,16 +797,16 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
 
   const drawRescue = rescuePlot()
   const tracks = flightPaths()
-  let oldTime = -1
   function frame(ms) {
     requestAnimationFrame(frame)
-    if (s.descent?.active()) return
+    if (s.descent?.active()) return plotLocal.clear()
     if (ms - stamp < (s.scope?.active() ? 250 : s.saver ? 32 : 15)) return
     const dt = clamp((ms - stamp) / 1000, 0, 0.1)
     stamp = ms
     if (saver!==s.saver||crisp!==s.crisp||density!==(devicePixelRatio||1)) resize()
     tracks.receive(s.scene, ms, s.features?.inertia ? s.self : null, s.brief?.stats?.drive)
     if (gl && s.vista?.active()) {
+      plotLocal.clear()
       ending.clear()
       dial.close(true)
       s.vista.render(gl, ms / 1000)
@@ -831,7 +826,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       // Shift both the tactical projection and its inverse together. An
       // open helm must leave the ship visible on a portrait bridge.
       const shift = s.throttle?.shift(w, h, cx, mid) || 0
-      cy = mid + shift - (shift ? me.y * chart() : 0)
+      cy = mid + shift + (shift ? me.y * chart() : 0)
     }
     const assay=s.assay?.active()&&!s.minimal
     const linked = !s.minimal && s.combatLinks?.current()
@@ -848,7 +843,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         e,
         plot,
         x: cx + plot.x * k,
-        y: cy + plot.y * k,
+        y: northY(cy, plot.y, k),
         d: e.distance,
         important,
         label,
@@ -858,7 +853,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       seen.add(e.id)
     }
     let relay, optical
-    let origin = { x: cx + me.x * k, y: cy + me.y * k },
+    const topDown = (p) => gridPoint(p.x, p.y, cx, cy, k)
+    let origin = topDown(me),
       nose = origin
     s.bodyMenu?.frame(t)
     let pairFocus = '',
@@ -868,8 +864,10 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     // time. No sequence of paints may advance a server handover.
     if (!flying) s.flightSample = null
     if (self.action === 'spool' || self.action === 'standby') flight.prepare(s)
-    if (!flying && flight.clear()) oldTime = -1
+    if (flying || self.docked || !s.me) plotLocal.clear()
+    if (!flying) flight.clear()
     if (s.quay?.prepare(w, h, me, points)) {
+      plotLocal.clear()
       ending.clear()
       dial.close(true)
       meter.reset()
@@ -891,6 +889,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       strip.render(s, t, null)
       const trial = s.lightDesk?.sight()
       if (trial) {
+        plotLocal.clear()
         for (const node of nodes.values()) if (!node.hidden) node.hidden = true
         readout.hide()
         ending.clear()
@@ -977,14 +976,14 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     if (!dial.active() && !s.soundings?.current() && !pairFocus && !s.wayGlass?.active() && !s.finder?.active()) {
       if (!s.tactical) s.throttle?.draw(ctx, gl.pointAlong, w, h, right)
-      const local = s.tactical ? (p) => ({ x: cx + p.x * k, y: cy + p.y * k }) : gl.projectLocal
+      const local = s.tactical ? topDown : gl.projectLocal
       s.throttle?.coast(ctx, local, origin, w, h, right)
       const preview = s.commandRose?.preview()
       if (preview) courseHalo(ctx, s, preview, me, points, local, w, h)
     }
     let spanLabel
     if (s.passing?.active() && !s.soundings?.current() && !s.wayGlass?.active() && !s.finder?.active()) {
-      const project = s.tactical ? (p) => ({ x: cx + p.x * k, y: cy + p.y * k }) : gl.projectLocal
+      const project = s.tactical ? topDown : gl.projectLocal
       spanLabel = s.passing.draw(
         ctx,
         project,
@@ -1122,7 +1121,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       occupiedLabels = arrange(captions, t, w, h, s.tactical ? points : null, spanLabel, marks)
     }
     if (s.ruptures?.length) {
-      const project = s.tactical ? (p) => ({ x: cx + p.x * k, y: cy + p.y * k, focal: k }) : gl.projectLocal
+      const project = s.tactical ? topDown : gl.projectLocal
       ending.draw(t, w, h, project, () => occupiedLabels || arrange.panels(t, w, h), points,
         quietKeels.matches || s.saver)
     } else ending.clear()
@@ -1161,12 +1160,12 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if(!end)continue
       if(signal.unit){
         const {head,tail}=rocketTrace(signal,t-s.received,s.scene.frame)
-        const loc=p=>({x:cx+p[0]*k,y:cy+p[1]*k})
+        const loc = (p) => gridPoint(p[0], p[1], cx, cy, k)
         beam(loc(tail),loc(head),'#ffb242',.94)
         continue
       }
       const phase=flightPhase(s,t,signal)
-      const x=cx+signal.from[0]*k,y=cy+signal.from[1]*k
+      const { x, y } = gridPoint(signal.from[0], signal.from[1], cx, cy, k)
       const at=a=>({x:x+(end.x-x)*a,y:y+(end.y-y)*a})
       beam(at(Math.max(0,phase-1.16/(signal.end-signal.start))),at(phase),'#ffb242',.94)
     }
@@ -1176,7 +1175,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         const section = crossRadius(f.radius, altitude(s.me, f))
         const outer = f.radius * k
         ctx.save()
-        ctx.translate(cx + f.x * k, cy + f.y * k)
+        ctx.translate(cx + f.x * k, northY(cy, f.y, k))
         ctx.setLineDash([3, 3])
         ctx.beginPath()
         ctx.arc(0, 0, outer, 0, tau)
@@ -1227,7 +1226,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
             ctx.strokeStyle = '#ffa553'
             ctx.lineWidth = 2
             ctx.beginPath()
-            ctx.arc(cx + fx.x * k, cy + fx.y * k, projected * k, 0, tau)
+            ctx.arc(cx + fx.x * k, northY(cy, fx.y, k), projected * k, 0, tau)
             ctx.stroke()
             ctx.restore()
           }
@@ -1273,10 +1272,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       ctx.restore()
     }
-    if (!flying && t - oldTime > 0.1) {
-      oldTime = t
-      plotLocal(s, me, lineState(s), timingLine)
-    }
+    if (!flying) plotLocal.draw(s, me, points, ms, lineState(s), timingLine)
   }
   requestAnimationFrame(frame)
   return {

@@ -1,3 +1,4 @@
+import { northY } from './gridnorth.js'
 import { altitude, crossRadius } from './spatial.js'
 import { speedForecast } from './speedforecast.js'
 import { step } from './propulsion.js'
@@ -251,7 +252,7 @@ export function bandRings(ctx, s, me, cx, cy, k, halfGrid) {
   ctx.beginPath()
   ctx.rect(cx - span, cy - span, span * 2, span * 2)
   ctx.clip()
-  ctx.translate(cx + site.x * k, cy + site.y * k)
+  ctx.translate(cx + site.x * k, northY(cy, site.y, k))
   const ring = (R, colour, dashed) => {
     if (!(R > 0)) return
     const r = R * k

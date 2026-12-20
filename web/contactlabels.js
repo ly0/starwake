@@ -70,7 +70,7 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
 }
 
 const frames =
-  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,#underfire,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#bearing,#drive-console,#incident,#rack-meter,#course-settings,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
+  'body>header,.location,#mission,#itinerary,#radio,#overview,.aux-overview,#locks,#underfire,.vitals,.vitals .stats,#safety-button,#equipment,.viewtools,.radar,#local-scope[data-open],#bearing,#drive-console,#incident,#rack-meter,#course-settings,#rendezvous,#gateWatch,#inclination,#toasts,#banner,#firing-zone,#range-console,#soundings,.watch-head,.wg-shelf,.wg-link,.wg-compare'
 
 // Controls such as the inclinometer and the deep-space sights can be
 // mounted after the scene. Sample them together at the HUD refresh rate.
@@ -84,13 +84,16 @@ export function contactLabels() {
     lastW,
     lastH,
     lastHelm,
+    lastPlot,
     until = -1
   const display = (el, k, v) => {
     if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v)
   }
   function panels(now, w, h) {
     const helm = document.getElementById('drive-console')?.hidden
-    if (now >= until || now < until - 0.2 || lastW !== w || lastH !== h || helm !== lastHelm) {
+    const plot = document.getElementById('local-scope')?.hasAttribute('data-open')
+    if (now >= until || now < until - 0.2 || lastW !== w || lastH !== h || helm !== lastHelm || plot !== lastPlot) {
+      lastPlot = plot
       lastHelm = helm
       lastW = w
       lastH = h

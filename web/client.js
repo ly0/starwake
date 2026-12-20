@@ -3021,7 +3021,7 @@ function processAction(ev) {
     hud.redraw()
     return
   }
-  if (d.select) return select(d.select, !!el.closest('.aux-rows'))
+  if (d.select) return select(d.select, !!el.closest('.aux-rows,#local-scope'))
   if (d.channel) {
     if (d.channel === 'union' && !s.social?.guild) return panel.open('guild')
     if (d.channel === 'coalition' && !s.social?.guild?.alliance) return panel.open('guild',{tab:'alliance'})
@@ -3257,7 +3257,7 @@ $('#say').onsubmit = (ev) => {
 window.addEventListener('keydown', (ev) => {
   if (document.getElementById('port-ticket')?.open || document.getElementById('capsule-confirm')?.open || document.getElementById('casualties')?.open) return
   if ((ev.code === 'Enter' || ev.code === 'Space') &&
-      ev.target.closest?.('#overview-add, .overview-link:focus-visible, .aux-overview button:focus-visible')) return
+      ev.target.closest?.('#overview-add, .overview-link:focus-visible, .aux-overview button:focus-visible, #local-scope button:focus-visible')) return
   if (circuits.menuKey(ev)) return
   if (
     !ev.repeat &&

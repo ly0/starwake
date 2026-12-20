@@ -231,7 +231,7 @@ article h1{font-size:clamp(29px,2.8vw,42px);font-weight:650;line-height:1.37;mar
 .prose code,.digest code{font:14px/1.7 var(--mono);color:#a1e8eb;padding:.08em .34em;background:#112631;border-radius:4px;white-space:break-spaces;overflow-wrap:anywhere}
 .code{position:relative}
 .code button{position:sticky;float:right;right:8px;top:8px;background:#223442dd;color:#c7dce6;padding:2px 8px;border-radius:3px;font-size:12px;letter-spacing:.06em}
-.prose .comparison{margin:1.45em 0 1.9em;overflow:hidden;background:#0a1620;border:1px solid var(--line);border-radius:9px}
+.prose .comparison{width:fit-content;max-width:100%;margin:1.45em auto 1.9em;overflow:hidden;background:#0a1620;border:1px solid var(--line);border-radius:9px}
 .compare-frame{display:grid;grid-template-columns:minmax(0,1fr);position:relative;overflow:hidden;user-select:none;touch-action:pan-y pinch-zoom}
 .prose .compare-frame img{grid-area:1/1;width:100%;margin:0;border:none;border-radius:0;align-self:center;outline-offset:-3px}
 .compare-frame img:first-child{clip-path:inset(0 calc(100% - var(--split)) 0 0)}

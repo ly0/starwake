@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.282.0" />
+    <meta name="application-version" content="0.283.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -83,6 +83,7 @@
     <link rel="stylesheet" href="cutaway.css" />
     <link rel="stylesheet" href="pursuit.css" />
     <link rel="stylesheet" href="rangedesk.css" />
+    <link rel="stylesheet" href="scopepanel.css" />
     <link rel="stylesheet" href="channels.css" />
     <link rel="stylesheet" href="assay.css" />
     <link rel="stylesheet" href="berthbar.css" />
@@ -469,9 +470,33 @@
       <div id="keel-readout" role="status" hidden></div>
     </section>
     <section class="radar">
-      <button data-act="tactical" title="打开战术视图 [T]" aria-label="战术视图">
-        <canvas id="radar" width="480" height="300"></canvas>
-      </button>
+      <div id="local-scope" role="group" aria-label="航区雷达，北向上">
+        <div class="ls-frame">
+          <button type="button" data-act="tactical" title="战术俯视图 [T] · 滚轮调整雷达量程" aria-label="战术视图">
+            <canvas id="radar" width="480" height="300"></canvas>
+          </button>
+          <div id="ls-panel" hidden>
+            <button type="button" id="ls-mode"><span></span><b></b></button>
+            <button type="button" id="ls-out" hidden></button>
+            <button type="button" id="ls-size" aria-expanded="false" aria-controls="ls-detail" aria-label="展开航区雷达" title="展开航区雷达"><i data-icon="expand"></i></button>
+            <span class="ls-north" aria-hidden="true">N</span>
+            <div id="ls-targets" role="group" aria-label="圈内目标"></div>
+            <div id="ls-read"><span></span><b></b></div>
+          </div>
+        </div>
+        <section id="ls-detail" aria-label="航区接触报告" hidden>
+          <div class="ls-tools">
+            <button type="button" data-span="auto">自动</button>
+            <button type="button" data-span="all">全域</button>
+            <button type="button" data-span="out" title="拉远一档" aria-label="拉远一档"><i data-icon="minus"></i></button>
+            <button type="button" data-span="in" title="拉近一档" aria-label="拉近一档"><i data-icon="plus"></i></button>
+            <span></span>
+          </div>
+          <div class="ls-head"><span>本地目标</span><span>方位</span><span>高差</span><span>距离</span></div>
+          <div id="ls-list"></div>
+          <footer>点击选中　Ctrl / ⌘ 锁定　右键查看指令</footer>
+        </section>
+      </div>
       <button type="button" id="flight-grid" aria-label="三维航迹盘" aria-keyshortcuts="Control+D Shift+G"
         aria-controls="range-console" title="三维航迹盘 · 悬停装备看射程 [Ctrl+D / Shift+G]" data-act="rangeDial"
         aria-pressed="false" hidden><i data-icon="rangeDisc"></i>航迹</button>

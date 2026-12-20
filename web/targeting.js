@@ -284,7 +284,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     ev.target.closest?.('input,textarea,select,[contenteditable]') ||
     ev.isComposing
   const modified = (ev) => ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey
-  const auxiliary = (ev) => !!ev?.target?.closest?.('.aux-rows') ||
+  const auxiliary = (ev) => !!ev?.target?.closest?.('.aux-rows,#local-scope') ||
     (!!ev?.target?.closest?.('#markers') && !!s.overviewDesk?.independent())
   const entityID = (ev) => {
     const b = ev.target.closest('button')
@@ -495,6 +495,17 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     },
     true,
   )
+  // Chrome on macOS opens a native Ctrl menu during mousedown. On a
+  // moving plot, wait for release so dragging away remains a cancellation.
+  document.addEventListener('pointerup', (ev) => {
+    const press = sensorPress
+    if (!press?.menu || press.pointer !== ev.pointerId || press.handled) return
+    press.handled = true
+    if (ev.defaultPrevented || blocked(ev) || !press.menu.isConnected ||
+        press.menu !== ev.target.closest('button') || press.id !== entityID(ev)) return
+    if (press.release) release(press.id)
+    else pin(press.id)
+  }, true)
   document.addEventListener('contextmenu', (ev) => {
     if (s.features?.capsule && s.self && ev.target.closest('button.speed')) {
       ev.preventDefault()
@@ -509,6 +520,10 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (ev.ctrlKey || ev.metaKey) {
       if (sensorPress?.id === id && ev.pointerId === sensorPress.pointer) {
         if (sensorPress.handled) return
+        if (ev.button === 0 && ev.buttons === 1 && ev.target.closest('#local-scope')) {
+          sensorPress.menu = ev.target.closest('button')
+          return
+        }
         sensorPress.handled = true
       }
       if (ev.shiftKey) release(id)

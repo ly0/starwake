@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.282.0",
+  "version": "0.283.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -166,7 +166,8 @@
     "test:neighborhood": "node tests/neighborhood.mjs && node tests/wayhome.mjs && node tests/wayhome.mjs --flat && node tests/wayhome.mjs --tap",
     "test:vicinity": "node tests/vicinity.mjs && node tests/corner.mjs --fly && node tests/corner.mjs --flat && node tests/cornerfit.mjs --flat && node tests/berthscreen.mjs",
     "test:skyindex": "node tests/skyindex.mjs && node tests/skymenu.mjs --fly && node tests/skymenu.mjs --flat && node tests/access.mjs",
-    "test:flightfield": "node tests/flightfield.mjs && node tests/localdial.mjs && node tests/realflight.mjs && node tests/realflight.mjs --phone && node tests/realflight.mjs --flat && node tests/realflight.mjs --reduced && node tests/rangeflight.mjs",
+    "test:scope": "node tests/scopeframe.mjs && node tests/gridnorth.mjs && node tests/gridnorth.mjs --touch && node tests/gridnorth.mjs --flat && node tests/scopepanel.mjs && node tests/scopepanel.mjs --crew --flat && node tests/scopepanel.mjs --touch",
+    "test:flightfield": "npm run test:scope && node tests/flightfield.mjs && node tests/localdial.mjs && node tests/realflight.mjs && node tests/realflight.mjs --phone && node tests/realflight.mjs --flat && node tests/realflight.mjs --reduced && node tests/rangeflight.mjs",
     "test:interchange": "node tests/twinorbit.mjs && node tests/surveyhistory.mjs && node tests/twinflight.mjs && node tests/twinrun.mjs",
     "test:aperture": "node tests/framecard.mjs && node tests/axismath.mjs && node tests/aperturefit.mjs --all && node tests/aperturefit.mjs --compact && node tests/axisview.mjs && node tests/axisview.mjs --phone && node tests/axisturn.mjs && node tests/axishandoff.mjs && node tests/axisfilm.mjs",
     "test:relaySurvey": "node tests/relaycatalog.mjs && node tests/relaylayout.mjs && node tests/relayorder.mjs && node tests/relayorder.mjs --phone && node tests/relayorder.mjs --manual",

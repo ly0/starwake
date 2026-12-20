@@ -54,6 +54,7 @@ await game(
         const values = {
           contact: 1 - num(val(circle, 'stroke-dashoffset')) / 100,
           marker: angle(marker),
+          radar: angle(select('#ls-targets [data-scanning][data-select="' + id + '"]')),
           overview: angle(row),
           card: fraction(card, num(val(card, '--done')) / 100),
           quick: fraction(lane, num(val(lane, '--op-scan')) / 100),
@@ -135,7 +136,7 @@ await game(
     assert(counts >= 16)
     if (reduced) assert.equal(values.size, counts)
     else if (!flat) assert(values.size >= 2 * counts)
-    for (const key of ['contact', 'overview', 'card', 'quick', ...(!flat ? ['marker', 'wheel'] : [])])
+    for (const key of ['contact', 'overview', 'card', 'quick', 'radar', ...(!flat ? ['marker', 'wheel'] : [])])
       assert(seen[key] > 3, key)
     assert.deepEqual(orders, [['lock', id]])
     assert.deepEqual(errors, [])
