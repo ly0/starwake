@@ -61,6 +61,9 @@ func (z *sector) removePost(id int64) {
 				z.coldStore = nil
 			}
 		}
+		if z.district == &d.Entity {
+			z.district = nil
+		}
 		z.unstaff(&d.Entity)
 		delete(z.objects, d.ID)
 		delete(z.posts, id)
@@ -93,6 +96,11 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 	}
 	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now) || z.world.hub.titled(x)}
 	e.Face = x.installedFace()
+	if x.Item == jurisdictionHub {
+		z.district = e
+	} else if z.district == e {
+		z.district = nil
+	}
 	if x.InTrust {
 		e.Principal = ""
 		e.Chain = z.world.hub.claimInfo(x, now)

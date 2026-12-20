@@ -35,6 +35,7 @@ type World struct {
 
 type sector struct {
 	linkNode          *Entity
+	district          *Entity
 	coldStore         *Entity
 	linkTicket        int64
 	battle            *operationGrid

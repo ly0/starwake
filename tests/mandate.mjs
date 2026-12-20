@@ -28,7 +28,8 @@ await game(
     try {
       await a.wait(() => messages.scene?.entities?.some((e) => e.variant === 5129 && e.chain))
       const e = await contact()
-      console.log('Neutral hub', e.id, e.chain)
+      console.log('Neutral hub', e.id, e.rimM, e.chain)
+      assert.equal(e.rimM, 45000)
       await a.shortcut('stead', 'o')
       const post = (await a.peek()).pages.stead.list.find((d) => d.item === 5129)
       assert(post.chain && !post.admin && !post.allowed && !post.corp)
@@ -98,6 +99,8 @@ await game(
       await observe(a, 'mandate', 'exterior', 1300)
       assert((await device()).repeat)
       assert.match(await a.p.locator(signal).innerText(), /本舰校准/)
+      await a.wait(() => document.querySelector('#claim-readout [data-beacon="tune"]'))
+      assert.match(await a.p.locator(signal+' [data-beacon]').getAttribute('aria-label'),/校准白灯/)
       await a.click(panel + ' button')
       await a.wait(() => document.querySelector('.ss-control .ss-onair'))
       await check(a, 'flight')
@@ -122,8 +125,14 @@ await game(
         await a.snapshot('tuned')
         await a.wait(() => messages.scene.entities.some((e) => e.chain?.factions === 2), null, 75000)
         const partial = (await contact()).chain.done
+        await a.wait(() => document.querySelector('#claim-readout [data-beacon="halt"]'))
+        await peer.wait(() => document.querySelector('#claim-readout [data-beacon="halt"]'))
         await a.snapshot('standoff')
         await peer.snapshot('second')
+        await peer.p.keyboard.press('v')
+        await peer.wait(() => document.querySelector('#world').dataset.casting === '5129')
+        await peer.p.waitForTimeout(1500)
+        await peer.snapshot('stalemate')
         await a.p.waitForTimeout(1350)
         assert.equal((await contact()).chain.done, partial)
         console.log('Contest', partial)
@@ -132,8 +141,15 @@ await game(
           (n) => messages.scene.entities.some((e) => e.chain?.done > n && e.chain?.factions === 1),
           partial,
         )
+        await a.wait(() => document.querySelector('#claim-readout [data-beacon="claim"]'))
         if (process.argv.includes('--duel')) {
-          await a.wait(() => messages.scene.entities.some((e) => e.chain?.done >= 115))
+          // Recovery runs at five steps per second. A fast second pilot
+          // can freeze the link with almost all 115 steps still to go.
+          await a.wait(
+            () => messages.scene.entities.some((e) => e.chain?.done >= 115),
+            null,
+            15000 + 200 * Math.max(0, 115 - partial),
+          )
           await a.snapshot('resuming')
           await a.click(panel + ' button')
           await a.wait(() => document.querySelector('.ss-control .ss-onair'))
@@ -147,6 +163,11 @@ await game(
         }
         for (const n of [400, 1380, 2560]) {
           await a.wait((n) => messages.scene.entities.some((e) => e.chain?.done >= n), n, 350000)
+          if (n === 400) {
+            await a.p.keyboard.press('v')
+            await a.wait(() => document.querySelector('#world').dataset.casting === '5129')
+            await a.p.waitForTimeout(1550)
+          }
           await a.snapshot('take-' + n)
           console.log('Connected', n, (await contact()).chain)
         }

@@ -26,7 +26,6 @@ from crownworks import (
     ember,
     flare,
     glaze,
-    ion,
     jade,
     lamp,
     lapis,
@@ -42,7 +41,6 @@ from instrumentation import (
     around,
     bearing,
     collar,
-    loom,
     pitch,
 )
 
@@ -1094,174 +1092,454 @@ def claim():
 
 
 def precinct():
-    """南泉. A long sealed data court. A sharp offset prow leaves the
-    switching hall and its lifts visible behind the folded blast wall."""
-    w = Plant(5129, slate, claret, ion)
-    f = w.part('辖区母城')
+    """南泉. A sheltered avenue inside the concave face, and the stacks
+    and heat exchangers behind it. The long public frieze is visible from
+    both approaches. Keep its x extent in sync with the in-space shader."""
+    w = Plant(5129, slate, sienna, aqua)
+    f = w.part('南泉城脊')
+
+    def wall(x):
+        return 0.334 - 0.083 * x**2
+
+    def roof(x):
+        # Two heights linked by an inclined parapet. Eaves overhang the
+        # east entrance; the floor steps back from the load on the left.
+        return 1.412 - 0.036 * (x + 1.74) ** 2 - 0.338 * max(0, -1.92 - x)
+
+    def floor(x):
+        return -1.324 + 0.082 * (x + 0.493) ** 2 + 0.173 * max(0, -x - 2.13)
+
+    def station(x):
+        return 1 + (0.166 * x) ** 2 * 0.5
+
+    def terrace(f, x):
+        # A facade bay measured in the local plane tangent to the street.
+        return f.on(x, wall(x), 0, a=-0.166 * x)
+
+    xs = [j * 0.375 for j in range(-8, 9)]
+    body = [(x, wall(x), (roof(x) + floor(x)) / 2, 0.382, roof(x) - floor(x)) for x in xs]
+    f.skin(iron, body, b=(0.315, 0.07), panels=(0, 4), trim=tin, step=0.315)
+    for x in (-3.004, 3.004):
+        g = terrace(f, x).on(a=pi if x < 0 else 0)
+        h = roof(x) - floor(x)
+        g.hatch(steel, 0.063, 0, roof(x) - 0.52 * h, 0.388, h * 0.717, depth=0.058, n=4)
+        for sign in D:
+            g.box(sienna, -0.029, sign * 0.191, floor(x) + 0.48 * h, 0.114, 0.058, h * 0.911)
+            g.box(lamp, 0.017, sign * 0.215, floor(x) + 0.224 * h, 0.011, 0.016, 0.213 * h)
+    for z in (-0.313, 0.328):
+        f.skin(slate, [(x, wall(x), z, 0.726, 0.118) for x in xs], b=0.525, panels=(0, 4), step=0.49)
     f.skin(
         steel,
-        [
-            (-2.958, 0.095, 0.233, 0.468, 1.28),
-            (-2.798, 0.057, 0.198, 0.945, 1.872),
-            (-1.562, 0.071, 0.178, 1.239, 2.157),
-            (0.569, 0.04, 0.035, 1.279, 2.229),
-            (1.787, -0.144, -0.112, 1.268, 2.294),
-            (2.37, -0.222, -0.21, 0.993, 2.193),
-            (2.608, -0.256, -0.421, 0.669, 1.696),
-        ],
-        panels=(0, 2, 4, 6),
-        step=0.361,
+        [(x, wall(x) - 0.044, roof(x) - 0.014, 0.654, 0.126) for x in xs],
+        b=0.376,
+        panels=(4,),
+        step=0.368,
         trim=slate,
-        tint=tin,
-        b=0.139,
+        welt=tin,
     )
-    # The service edge on the right contains most of the exposed machinery.
+    f.skin(
+        slate,
+        [(x, wall(x) - 0.025, floor(x) + 0.036, 0.645, 0.144) for x in xs],
+        b=0.31,
+        panels=(0,),
+        step=0.352,
+        welt=sienna,
+    )
+
+    f = w.part('外弧挡墙', (0, -0.934, 0.064))
+    for i in range(16):
+        x = xs[i] + 0.1875
+        g = terrace(f, x)
+        length = 0.36 * station(x)
+        high = roof(x)
+        low = floor(x)
+        for sign, end in ((1, high), (-1, low)):
+            z0 = 0.281 * sign
+            h = (end - z0) * sign
+            m = g.on(0, -0.192, z0, p=sign * Q)
+            # Rolled coping. Dark vertical joints carry lifts down through
+            # the wall instead of an exposed forest of scaffolding.
+            m.skin(
+                steel if (i % 7) else tin,
+                [
+                    (0, -0.026, 0, 0.081, 0.91 * length),
+                    (0.12 * h, -0.086, 0, 0.161, length),
+                    (0.82 * h, -0.068, 0, 0.151, length),
+                    (0.97 * h, -0.041, 0, 0.094, 0.946 * length),
+                ],
+                b=(0.298, 0.128),
+                panels=(6,),
+                step=0.295,
+                trim=slate,
+                tint=tin,
+                welt=iron,
+            )
+            m.box(basalt, 0.54 * h, -0.126, 0.429 * length, 0.76 * h, 0.116, 0.047)
+            m.strip(
+                lamp if i % 4 == 1 else opal, 0.556 * h, -0.185, 0.429 * length, 0.651 * h, 7, 0.011, 0.57
+            )
+            if i in (0, 1, 7, 10, 14):
+                m.box(sienna, 0.292 * h, -0.168, -0.273 * length, 0.252 * h, 0.03, 0.169 * length)
+        g.panel(tin if i % 5 else sienna, -0.023, -0.151, high + 0.053, length, 0.249, 0.129, 0.18, 0.898)
+        if 2 <= i <= 11 and i != 5:
+            g.skyline(0, 0.092, high + 0.042, length * 0.84, 0.199, 0.127 if i % 3 else 0.206, 4)
+        for s in D:
+            g.box(char, -0.052, -0.321, s * 0.177, length, 0.179, 0.101)
+            g.strip(day if i % 6 == 0 else aqua, -0.05, -0.413, s * 0.17, length, 6, 0.009)
+            g.panel(steel, 0, -0.287, s * 0.368, length * 0.86, 0.209, 0.063, 0.229)
+
+    f = w.part('内城梯街', (-0.162, -1.364, -0.498))
+    # The front terraces step down in three flights. Long inhabited
+    # sections disappear under the customs hall at the west end.
+    for j in range(3):
+        top = -0.48 - 0.186 * j
+        run = xs[1 + j : 15 - j]
+        road = [(x, wall(x) - 0.436 - 0.151 * j, top, 0.284, 0.142) for x in run]
+        f.skin(slate, road, b=0.28, panels=(0, 4), step=0.515, trim=steel, welt=tin)
+        f.skin(basalt, [(x, y - 0.14, t, 0.021, 0.066) for x, y, t, _, _ in road], b=0.136)
+        for u in run[:-1]:
+            g = terrace(f, u + 0.1875)
+            g.strip(lamp if j != 1 else day, 0, -0.59 - 0.151 * j, top, 0.294, 9, 0.011, 0.64)
+            if j == 2 or u >= 0:
+                g.skyline(
+                    0, -0.448 - 0.151 * j, top + 0.065, 0.309, 0.179, 0.075 + 0.076 * (j == 2), 3, tin
+                )
+        if j > 0:
+            for x in run[::2]:
+                g = terrace(f, x)
+                g.tie(steel, (0, -0.259, top - 0.207), (0, -0.48 - 0.151 * j, top - 0.05), 0.057, 0.091)
     f.skin(
         iron,
-        [
-            (2.173, -0.219, -0.27, 1.016, 2.045),
-            (2.441, -0.291, -0.249, 1.232, 2.253),
-            (2.722, -0.34, -0.373, 1.059, 2.274),
-            (2.968, -0.395, -0.57, 0.661, 1.943),
-        ],
-        panels=(0, 2, 4, 6),
-        step=0.227,
-        trim=tin,
-        tint=sienna,
-        b=0.109,
-    )
-    f.hatch(frost, 3.102, -0.375, -0.801, 0.591, 0.705, 0.132)
-    f.skin(
-        basalt,
-        [(-3.191, 0, 0.137, 0.311, 0.581), (-2.816, 0.026, 0.193, 0.852, 0.814), (-2.661, 0.014, 0.191, 1.374, 0.914)],
-        panels=(2, 4, 6),
+        [(x, wall(x) - 0.33, -0.909 - 0.042 * x, 0.617, 0.317) for x in xs[3:12]],
+        panels=(0, 6),
+        b=0.448,
         trim=steel,
-    )
-    f = w.part('西段折甲', (-1.191, -0.53, 0.049))
-    for j in range(8):
-        x = 0.364 - j * 0.434
-        h = 1.391 - 0.051 * j
-        y = -0.731 - 0.027 * min(j, 3) + 0.018 * max(j - 3, 0)
-        z = 0.143 + j * 0.028
-        v = f.on(x, y, z, p=Q)
-        v.skin(
-            slate if j != 6 else iron,
-            [
-                (-h, 0.046, 0, 0.391, 0.346),
-                (-h + 0.261, -0.084, 0.005, 0.48, 0.394),
-                (0.26, -0.073, 0.052, 0.451, 0.425),
-                (h - 0.142, 0.037, 0.121, 0.39, 0.408),
-                (h + 0.028, 0.212, 0.13, 0.311, 0.33),
-            ],
-            panels=(0, 4, 6),
-            step=0.24,
-            trim=steel if j in (4, 5) else slate,
-            welt=iron,
-            b=0.243,
-        )
-        v.skin(
-            steel,
-            [
-                (-h + 0.06, -0.18, 0.124, 0.144, 0.065),
-                (-0.741, -0.312, 0.116, 0.112, 0.068),
-                (0.684, -0.258, 0.171, 0.108, 0.074),
-                (h - 0.085, -0.107, 0.171, 0.103, 0.079),
-            ],
-            welt=tin,
-        )
-        v.tie(ion, (-h + 0.11, -0.179, -0.068), (-0.21, -0.309, 0.049), 0.021)
-        v.box(lamp if j in (1, 6) else aqua, 0.126, -0.311, 0.021, 0.083, 0.025, 0.172)
-        if j in (0, 7):
-            v.box(claret, 0.177, -0.274, 0.002, 0.755, 0.12, 0.351, 0.168)
-            v.strip(lamp, 0.186, -0.353, 0.006, 0.496, 11, 0.019)
-    f = w.part('上层议事厅', (0.65, -1.087, 0.79))
-    f.skin(
-        iron,
-        [
-            (0.532, -0.427, 0.391, 1.011, 1.297),
-            (0.937, -0.479, 0.467, 1.349, 1.292),
-            (1.421, -0.472, 0.54, 1.461, 1.466),
-            (2.264, -0.441, 0.438, 1.366, 1.436),
-            (2.757, -0.438, 0.244, 1.112, 1.246),
-        ],
-        panels=(0, 2, 4, 6),
-        trim=slate,
-        tint=oxide,
-        step=0.317,
-        b=0.129,
+        step=0.394,
     )
     for i in range(5):
-        z = 0.286 + 0.127 * i
-        f.panel(opal, 1.641, -1.162, z, 1.957, 0.392, 0.105, 0.16)
-        f.panel(tin if i == 4 else steel, 1.631, -1.19, z + 0.052, 2.001, 0.425, 0.045, 0.15)
-        f.strip(day if i == 3 else aqua, 1.624, -1.357, z, 1.712, 41, 0.019, 0.649)
-        f.strip(lamp, 1.624, -1.35, z - 0.028, 1.471, 27, 0.015, 0.334)
-    f.skyline(1.616, -0.289, 1.119, 1.195, 0.521, 0.264, 35)
-    for j in range(4):
-        f.mast(1.943 + 0.064 * j, -0.413, 1.187, 0.673 - 0.126 * j, 0.019)
-    f = w.part('东段避弹檐', (0.831, -0.531, -0.84))
+        x = -1.438 + 0.609 * i
+        g = terrace(f, x)
+        g.truss(sienna, 0, -0.492, -1.071, 0.503, 0.161, 0.197, n=4, rail_width=0.015)
+        g.box(steel, 0, -0.254, -1.223, 0.403, 0.251, 0.164, 0.286)
+        g.strip(lamp, 0, -0.389, -1.195, 0.321, 7, 0.011)
+    f = w.part('承政议院', (-1.061, -0.636, 0.728))
+    g = terrace(f, -1.46)
+
+    # An asymmetrical overhanging roof, curved in two planes. The narrow
+    # lit clerestories are recessed between the structural courses.
+    def chamber(g, c, y, z, extent, depth, h, cut, panels=(), trim=None):
+        spine = []
+        for q in (-1.0, -0.89, -0.77, -0.54, -0.23, 0.174, 0.469, 0.731, 0.872, 1.0):
+            cap = 1 - abs(q) ** 3.6 * 0.81
+            spine.append(
+                (
+                    q * extent,
+                    y + 0.113 * q**2,
+                    z + 0.113 * q - 0.07 * q**2,
+                    depth * cap,
+                    h * (1 - 0.382 * abs(q) ** 2),
+                )
+            )
+        g.skin(c, spine, b=cut, panels=panels, trim=trim, step=0.438, welt=tin if panels else None)
+
+    chamber(g, iron, -0.356, 1.466, 0.962, 1.159, 0.252, 0.447, (0, 4), slate)
+    for i in range(4):
+        y = -0.635 - 0.053 * i
+        z = 0.709 + 0.188 * i
+        chamber(g, basalt, y, z, 0.812 + i * 0.051, 0.677 + i * 0.035, 0.148, (0.131, 0.513))
+        chamber(g, opal, y - 0.007, z + 0.02, 0.811 + i * 0.05, 0.681 + i * 0.035, 0.051, 0.316)
+        chamber(
+            g,
+            lamp if i == 2 else aqua,
+            y - 0.008,
+            z + 0.029,
+            0.766 + i * 0.05,
+            0.688 + i * 0.035,
+            0.011,
+            0.137,
+        )
+        chamber(
+            g, sienna if i == 3 else steel, y, z + 0.09, 0.861 + i * 0.051, 0.742 + i * 0.035, 0.061, 0.34
+        )
+    chamber(g, tin, -0.733, 1.526, 1.103, 1.075, 0.186, 0.608, (4, 6), steel)
+    chamber(g, steel, -0.622, 1.625, 0.834, 0.761, 0.142, 0.607, (4,), slate)
+    g.skyline(-0.21, -0.57, 1.663, 0.822, 0.297, 0.121, 10)
+    g.mast(-0.459, -0.501, 1.714, 0.252, 0.009)
+    for x in (-0.723, -0.453, 0.318, 0.622):
+        g.tie(steel, (x, -0.311, 0.322), (x, -0.879, 1.158), 0.11, 0.122)
+    g.panel(slate, 0.021, -0.511, 0.602, 1.622, 0.938, 0.253, 0.628, 0.983)
+    g.hatch(tin, 0.835, -0.532, 0.644, 0.349, 0.146, 0.032, n=5)
+
+    f = w.part('东侧穹廊', (0.91, -0.657, 0.386))
+    # Projecting gallery overlooking the shelter; routed back into the
+    # east parapet in one curve without an exposed support at either end.
+    arch = []
+    for x in xs[6:]:
+        u = (x + 0.75) / 3.75
+        arch.append(
+            (
+                x,
+                wall(x) - 0.247 - 0.443 * sin(pi * u),
+                roof(x) - 0.084 + 0.147 * sin(pi * u),
+                0.421 + 0.277 * sin(pi * u),
+                0.111 + 0.128 * (1.0 - sin(pi * u)),
+            )
+        )
+    f.skin(steel, arch, b=0.313, panels=(0, 4), trim=frost, step=0.39, welt=tin)
+    f.skin(basalt, [(x, y, z - 0.137, w * 0.88, 0.13) for x, y, z, w, h in arch], b=0.18)
+    f.skin(lamp, [(x, y, z - 0.126, w * 0.905, 0.017) for x, y, z, w, h in arch], b=0.24)
     f.skin(
-        steel,
-        [
-            (0.419, -0.737, -0.652, 0.639, 1.528),
-            (0.991, -0.774, -0.705, 0.973, 1.519),
-            (1.883, -0.721, -0.667, 1.072, 1.578),
-            (2.371, -0.682, -0.566, 0.919, 1.336),
-            (2.788, -0.644, -0.692, 0.793, 1.158),
-        ],
-        panels=(0, 2, 4, 6),
-        trim=slate,
-        tint=claret,
-        step=0.213,
+        iron,
+        [(x, y, z - 0.247, w * 1.025, 0.121) for x, y, z, w, h in arch],
+        b=0.49,
+        panels=(6,),
+        step=0.298,
     )
-    for j in range(7):
-        x = 0.86 + 0.193 * j
-        u = f.on(x, -1.171, -0.47, p=Q)
-        u.skin(
-            iron,
+    for i, (x, y, z, b, h) in enumerate(arch[1:-1]):
+        f.tie(steel, (x, wall(x) - 0.167, z - 0.315), (x, y, z - 0.238), 0.12, 0.125)
+        if i in (0, 3, 4, 7):
+            f.skyline(x, y, z + 0.047, 0.252, 0.216, 0.094, 4)
+
+    f = w.part('并联供能区', (-0.476, 1.024, 0.038))
+    f.skin(
+        slate,
+        [(x, wall(x) + 0.348, -0.067, 0.551, 1.028 - 0.062 * x * x) for x in xs[2:15]],
+        panels=(0, 4),
+        b=0.316,
+        step=0.525,
+        welt=tin,
+    )
+    for i in range(10):
+        x = -2.111 + 0.468 * i
+        g = terrace(f, x)
+        h = roof(x) - floor(x)
+        g.skin(
+            steel,
             [
-                (-1.163, 0.053, 0.174, 0.157, 0.158),
-                (-0.734, -0.125, 0.114, 0.369, 0.148),
-                (0.248, -0.136, 0.008, 0.362, 0.151),
-                (0.632, -0.014, -0.072, 0.338, 0.148),
+                (-0.213, 0.27, 0.078, 0.202, 0.824 * h),
+                (-0.157, 0.4, 0.027, 0.421, 0.907 * h),
+                (0.141, 0.4, 0.027, 0.421, 0.886 * h),
+                (0.204, 0.292, 0, 0.24, 0.791 * h),
             ],
-            panels=(0, 6),
-            trim=tin,
-            tint=sienna,
-            step=0.191,
+            panels=(2,),
+            b=0.173,
+            trim=slate,
+            step=0.434,
         )
-        u.box(w.paint, -0.321, -0.303, 0.089, 0.743, 0.074, 0.113, 0.19)
-        u.strip(lamp, -0.142, -0.361, 0.089, 0.418, 6, 0.041)
-    f = w.part('内侧并联堆区', (-0.68, 0.918, -0.257))
-    f.truss(tin, -0.026, 0.603, -0.68, 5.167, 0.33, 0.433, 21, 0.042)
-    for k in range(5):
-        v = f.on(-2.027 + 0.857 * k, 0.637, 0.121, p=Q)
-        v.skin(
-            iron,
-            [
-                (-0.697, 0, -0.169, 0.718, 0.697),
-                (-0.487, 0.118, -0.096, 0.937, 0.779),
-                (0.543, 0.097, 0.078, 0.796, 0.839),
-                (0.969, -0.121, 0.215, 0.671, 0.754),
-            ],
-            panels=(0, 2, 4, 6),
-            trim=tin,
-            tint=claret,
-            step=0.241,
-        )
-        for j in range(5):
-            v.box(slate, j * 0.182 - 0.403, 0.564, 0.002, 0.164, 0.139, 0.575, 0.123)
-            v.box(ion, j * 0.182 - 0.403, 0.641, 0.135, 0.045, 0.017, 0.213)
-        v.truss(steel, 0.293, 0.349, 0.369, 1.031, 0.29, 0.172, 7, 0.018)
-    f = w.carriage('外墙维护升降厅', (-0.273, -0.88, -0.481), (0, 0, 1.427), 26)
-    f.panel(tin, -1.587, -1.137, -0.696, 0.586, 0.21, 0.237)
-    f.strip(lamp, -1.587, -1.241, -0.646, 0.428, 14, 0.016)
-    f.box(claret, -1.587, -1.226, -0.73, 0.475, 0.088, 0.061, 0.16)
-    f = w.part('升降导槽', (-0.417, -0.469, 0.298))
+        for s in D:
+            m = g.on(0.014, 0.531, s * 0.37, p=s * Q)
+            m.skin(
+                iron,
+                [
+                    (0, 0.089, 0, 0.368, 0.339),
+                    (0.138, 0.119, 0, 0.366, 0.332),
+                    (0.38 * h - 0.118, -0.022, 0, 0.258, 0.299),
+                    (0.408 * h + 0.016, -0.169, 0, 0.145, 0.223),
+                ],
+                b=(0.124, 0.14),
+                panels=(2,),
+                trim=steel,
+                step=0.306,
+            )
+            m.box(tin, 0.176, 0.312, 0, 0.211, 0.039, 0.239, 0.147)
+            m.box(opal, 0.172, 0.337, 0, 0.139, 0.017, 0.221)
+            m.box(ember if i % 3 else lamp, 0.112, 0.349, 0, 0.014, 0.018, 0.195)
+        g.box(char, 0, 0.683, 0.021, 0.334, 0.293, 0.696, 0.251)
+        g.box(slate, 0, 0.839, 0.021, 0.347, 0.107, 0.734, 0.287)
+        for k in range(9):
+            g.box(steel if k % 3 else tin, 0, 0.902, 0.074 * (k - 4), 0.309, 0.073, 0.032)
+        for sign in D:
+            g.box(sienna, sign * 0.188, 0.667, 0.02, 0.045, 0.286, 0.916)
+            g.box(lamp, sign * 0.19, 0.811, 0.038, 0.019, 0.013, 0.466)
+
+    f = w.part('长堤车站', (0.285, 1.326, -0.278))
     for s in D:
-        f.box(iron, -1.587 + s * 0.191, -1.069, 0.018, 0.11, 0.176, 1.939, 0.261)
-        f.box(tin, -1.587 + s * 0.191, -1.157, 0.015, 0.047, 0.051, 1.863)
-    return w.finish((5.12, -9.333, 3.637))
+        f.skin(
+            iron,
+            [(x, wall(x) + 0.893, s * 0.091, 0.179, 0.113) for x in xs[2:15]],
+            panels=(2,),
+            b=0.2,
+            step=0.413,
+            trim=steel,
+        )
+        f.skin(opal, [(x, wall(x) + 0.985, s * 0.094, 0.035, 0.044) for x in xs[2:15]], b=0.16)
+    for i in range(-5, 6):
+        x = 0.39 * i
+        terrace(f, x).strip(day, 0, 1.018, 0.077, 0.367, 9, 0.01, 0.621)
+    for x in (-1.62, 0.981):
+        g = terrace(f, x)
+        g.box(slate, 0, 1.003, -0.038, 0.585, 0.37, 0.434, 0.468)
+        g.on(a=Q).hatch(tin, 1.252, 0, 0, 0.48, 0.218, 0.085, n=7)
+        g.skyline(0, 0.971, 0.153, 0.42, 0.203, 0.106, 5)
+        g.truss(steel, 0, 0.996, -0.28, 0.482, 0.18, 0.112, n=5, rail_width=0.012)
+    f = w.part('南墙防护闸', (-0.142, -0.118, -1.289))
+
+    # A continuous internal keel and sixteen offset buttresses. Profiles
+    # descend farther beneath the administrative end of the district.
+    def undercroft(x):
+        return -2.698 + 0.181 * (x + 1.74) + 0.238 * max(0, x - 0.33) + 0.569 * max(0, x - 1.87)
+
+    f.skin(
+        iron,
+        [
+            (x, wall(x), 0.5 * (undercroft(x) + floor(x)) + 0.233, 0.376, floor(x) - undercroft(x) + 0.171)
+            for x in xs
+        ],
+        b=0.076,
+        panels=(0,),
+        trim=sienna,
+        step=0.546,
+    )
+    for i, x0 in enumerate(xs[:-1]):
+        x = x0 + 0.1875
+        lo = undercroft(x)
+        hi = floor(x) + 0.44
+        d = hi - lo
+        span = 0.365 * station(x)
+        g = terrace(f, x).on(0, -0.004, lo, p=Q)
+        g.skin(
+            steel if i % 3 else slate,
+            [
+                (0, -0.023, 0.021, 0.24, span * 0.719),
+                (0.113, 0.018, 0.011, 0.518, span * 0.931),
+                (0.344 * d, 0.021, 0.006, 0.652, span * 0.984),
+                (0.738 * d, -0.009, 0.001, 0.604, span),
+                (d, 0.015, 0, 0.451, span * 0.85),
+            ],
+            b=(0.135, 0.139),
+            panels=(2, 6),
+            step=0.538,
+            trim=slate,
+            tint=tin,
+            welt=iron,
+        )
+        g.box(tin if i % 4 else sienna, 0.539 * d, -0.298, span * 0.336, d * 0.801, 0.133, 0.062)
+        g.box(basalt, 0.408 * d, -0.317, -0.063, d * 0.527, 0.105, 0.122)
+        g.strip(lamp if i % 4 == 0 else aqua, 0.412 * d, -0.375, -0.061, d * 0.367, 9, 0.008)
+        g.box(sienna, 0.277 * d, 0.339, 0.142, d * 0.313, 0.05, 0.037)
+        g.box(basalt, 0.415 * d, 0.317, 0.022, d * 0.513, 0.077, 0.135)
+        for k in range(4):
+            g.box(steel, (0.286 + 0.074 * k) * d, 0.371, 0.022, 0.044, 0.073, 0.134)
+        if i in (0, 1, 6, 7, 8, 13):
+            g.box(tin, 0.177, -0.153, 0.017, 0.181, 0.447, 0.29, 0.418)
+            g.box(sienna, 0.147, -0.389, 0.013, 0.114, 0.032, 0.24)
+            g.box(lamp, 0.176, -0.408, 0.009, 0.012, 0.018, 0.165)
+        for side in D:
+            g.box(char, 0.117, side * 0.228, 0.01, 0.082, 0.097, 0.227)
+            g.box(day, 0.115, side * 0.281, 0.01, 0.016, 0.018, 0.116)
+    f.skin(
+        tin,
+        [(x, wall(x) - 0.329, undercroft(x) + 0.594, 0.115, 0.144) for x in xs[0:14]],
+        b=0.231,
+        panels=(6,),
+        step=0.367,
+        trim=steel,
+        tint=sienna,
+    )
+    f.skin(basalt, [(x, wall(x) - 0.373, undercroft(x) + 0.492, 0.068, 0.071) for x in xs[0:14]], b=0.22)
+    f.skin(lamp, [(x, wall(x) - 0.417, undercroft(x) + 0.502, 0.017, 0.011) for x in xs[0:14]], b=0.23)
+    f = w.part('西翼升降厅', (-0.935, -0.334, -0.142))
+    g = terrace(f, -2.729)
+    g.skin(
+        slate,
+        [
+            (-0.308, -0.357, -0.357, 0.328, 3.915),
+            (-0.222, -0.33, -0.597, 0.668, 3.964),
+            (0.119, -0.297, -0.621, 0.768, 3.163),
+            (0.278, -0.182, -0.561, 0.618, 2.679),
+        ],
+        b=(0.161, 0.098),
+        panels=(4, 6),
+        trim=steel,
+        tint=tin,
+        step=0.516,
+    )
+    g.on(0, -0.514, -0.432, p=Q).skin(
+        iron,
+        [
+            (-1.871, -0.027, 0, 0.3, 0.125),
+            (-1.779, -0.032, -0.059, 0.399, 0.261),
+            (1.428, -0.031, -0.059, 0.4, 0.292),
+            (1.611, -0.015, -0.023, 0.295, 0.184),
+        ],
+        b=0.317,
+        panels=(2, 6),
+        step=0.251,
+    )
+    for side in D:
+        g.box(sienna, side * 0.152, -0.615, -0.319, 0.055, 0.166, 2.978)
+        g.box(tin, side * 0.114, -0.718, -0.643, 0.077, 0.088, 2.718)
+        g.strip(lamp, 0.012, -0.72, 0.877 * side, 0.198, 5, 0.016)
+    g.box(char, 0.012, -0.745, -0.367, 0.157, 0.061, 2.964)
+    g.on(p=Q).strip(lamp, -0.358, -0.784, 0.004, 2.916, 54, 0.012, 0.394)
+    g.panel(steel, -0.109, -0.323, 1.399, 0.393, 0.356, 0.179, 0.389, 0.876)
+    g.skyline(-0.12, -0.365, 1.456, 0.248, 0.242, 0.204, 6)
+    for z in (-1.766, -0.463, 0.846):
+        g.on(a=-Q).hatch(steel, 0.868, 0.034, z, 0.287, 0.233, 0.081, n=6)
+        g.box(tin, 0.008, -0.713, z, 0.433, 0.142, 0.374, 0.306)
+
+    def race(x, s):
+        if s > 0:
+            return 1.331 - 0.617 * (x / 3) ** 6
+        v = min(1.0, max(0.0, (-x - 1.315) / 1.23))
+        return -0.512 - 0.574 * (3 * v**2 - 2 * v**3)
+
+    f = w.part('长明信标基座', (0.004, -0.341, 0.026))
+    for s in D:
+        f.skin(basalt, [(x, wall(x) + race(x, s), 0, 0.093, 0.176) for x in xs], b=0.165)
+        for side in D:
+            f.skin(sienna, [(x, wall(x) + race(x, s), 0.091 * side, 0.124, 0.028) for x in xs], b=0.342)
+        for x in xs:
+            rail = race(x, s)
+            g = f.on(x, wall(x), 0)
+            g.box(slate, 0, rail * 0.5, 0, 0.084, abs(rail) + 0.03, 0.114)
+            g.box(tin, 0, rail, 0, 0.044, 0.137, 0.23)
+            g.box(lamp, 0, rail + s * 0.065, 0.086, 0.033, 0.016, 0.031)
+            if abs(x) > 2.619:
+                g.box(iron, 0, 0.241 * s, 0, 0.073, 0.493, 0.173, 0.346)
+    # Terminal rooms connect the inner street and the service deck.
+    for s in D:
+        g = f.on(3 * s, wall(3), 0, a=pi if s < 0 else 0)
+        length = 1.081 if s < 0 else 0.537
+        center = 0.5 * s * (0.713 - length)
+        width = 0.716 + length
+        g.skin(
+            iron,
+            [
+                (-0.238, 0, 0, 0.513, 0.688),
+                (-0.066, center, 0, 0.877 * width, 0.49),
+                (0.021, center, 0, width, 0.411),
+                (0.133, center, 0, 0.966 * width, 0.297),
+            ],
+            panels=(0, 4),
+            b=(0.114, 0.22),
+            trim=tin,
+            step=0.298,
+            welt=steel,
+        )
+        g.box(steel, 0.015, s * (-length + 0.068), 0, 0.151, 0.163, 0.342, 0.221)
+        g.box(sienna, 0.055, 0.654 * s, 0, 0.089, 0.235, 0.298, 0.214)
+        g.hatch(tin, 0.213, center, 0.003, width * 0.569, 0.237, 0.089, n=8)
+        g.strip(aqua, 0.06, s * 0.524, 0.115, 0.163, 4, 0.011, 0.6)
+        for k in D:
+            g.box(steel, -0.078, s * 0.118, k * 0.218, 0.198, 0.414, 0.133, 0.246)
+            g.box(lamp, 0.024, s * 0.118, k * 0.218, 0.014, 0.241, 0.014)
+    f = w.part('辖区信标', (0.014, -1.772, 0.027))
+    # Ninety-six paired strips. Both sides, including the bezels, must
+    # remain readable with the reduced-detail exterior.
+    for s in D:
+        for i in range(96):
+            x = -3 + (i + 0.5) / 16
+            a, b = x - 0.025, x + 0.025
+            f.skin(
+                aqua if i % 12 else day,
+                [
+                    (u, wall(u) + race(u, s) + s * 0.064, 0, 0.033, 0.091 if i % 6 else 0.119)
+                    for u in (a, b)
+                ],
+                b=0.259,
+            )
+    return w.finish((4.67, -10.127, 3.056))
 
 
 def anchor():

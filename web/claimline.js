@@ -1,4 +1,5 @@
 import { escapeHTML as esc } from './icons.js'
+import { districtSignal } from './fieldbook.signal.js'
 import { siloIndicator } from './silo.js'
 import { carriedAt, hotkey } from './fitdata.js'
 
@@ -20,6 +21,63 @@ export function claimCourse(s) {
   return { tab: 'shipSystems', sysTab: 'rack', ...own(s) }
 }
 const sign = `<svg width="23" height="23" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M5 17V8l9-5 9 5v9m-18 2 9 6 9-6M9 17l5-9 5 9-5 3z"/><path d="M14 8V2m-5 15-8 4m18-4 8 4"/><circle cx="14" cy="15" r="1.3" fill="currentColor"/></svg>`
+
+function seal(c) {
+  if (c.war?.node) return sign
+  const info = districtSignal(c)
+  const title = esc('辖区信标 · ' + info.key + '　' + info.hint)
+  const x = info.amount || 0
+  const palette = info.frozen ? 'halt' : info.warm ? 'tune' : info.reverse ? 'back' : info.mode
+  const blue = '#67daed',
+    amber = '#f6a06a',
+    white = '#deecf7'
+  let ink = ''
+  for (let i = 0; i < 8; i++) {
+    const v = (i + 0.5) / 8
+    let fill =
+      palette === 'halt'
+        ? i % 2
+          ? blue
+          : amber
+        : palette === 'tune'
+          ? i % 2
+            ? white
+            : '#629bb2'
+          : palette === 'safe'
+            ? i % 4 === 1
+              ? white
+              : '#318090'
+            : palette === 'building'
+              ? i % 2
+                ? '#84502b'
+                : amber
+              : palette === 'fortified'
+                ? i % 4 < 2
+                  ? '#c4a7ff'
+                  : '#644b91'
+                : palette === 'score'
+                  ? v < 1 - x
+                    ? amber
+                    : blue
+                  : palette === 'contest'
+                    ? x > 0 && v < 0.5 && v >= 0.5 - x / 2
+                      ? amber
+                      : x < 0 && v > 0.5 && v < 0.5 - x / 2
+                        ? blue
+                        : i === 3 || i === 4
+                          ? white
+                          : '#435c6e'
+                    : v < x
+                      ? info.reverse
+                        ? amber
+                        : blue
+                      : !x && i % 2 === 0
+                        ? white
+                        : '#385e76'
+    ink += `<path fill="${fill}" d="M${2 + i * 3} 12h2v5h-2z"/>`
+  }
+  return `<svg class="mt-district" role="img" aria-label="${title}" data-beacon="${palette}" viewBox="0 0 28 28" fill="none" width="23" height="23"><title>${title}</title><path d="M2 10V5l7-2 17 3v4M2 19v6l15-1 9-4v-1M6 7l4-1 11 2" stroke="currentColor" stroke-width="1.6"/>${ink}</svg>`
+}
 
 export function relayPlate(s, chain, run) {
   if (!chain?.need) return ''
@@ -54,7 +112,7 @@ export function relayPlate(s, chain, run) {
         : '本轮停机'
       : tag || '无人控制'
   return `<div class="mt-signal" data-tone="${stalled || reverse || lost ? 'alert' : chain.factions ? 'live' : 'hold'}" data-done="${done}">
- <div class="mt-caption">${sign}<strong>${status}</strong><span>${eta}</span><b>${stalled ? '—' : timing}</b></div>
+ <div class="mt-caption">${seal(chain)}<strong>${status}</strong><span>${eta}</span><b>${stalled ? '—' : timing}</b></div>
  <div class="mt-segments" role="progressbar" aria-label="${tag}接管进度" aria-valuemin="0" aria-valuemax="${chain.need}" aria-valuenow="${done}"><i style="width:${pct}%"></i></div>
  <div class="mt-facts"><span>${desc}</span><span>${detail}</span><b>${pct.toFixed(1)}%</b></div></div>`
 }
@@ -103,8 +161,9 @@ export function claimIndicator(s, selected) {
   glance.style.setProperty('--claim-pct', pct + '%')
   glance.dataset.act = button.dataset.act
   glance.dataset.id = button.dataset.id
-  glance.title = button.title
-  glance.setAttribute('aria-label', button.title)
+  const badge = c.war?.node ? null : districtSignal(c)
+  glance.title = button.title + (badge ? '　辖区信标 · ' + badge.key + '　' + badge.hint : '')
+  glance.setAttribute('aria-label', glance.title)
   if (glance.hidden) glance.hidden = false
 }
 
@@ -154,7 +213,7 @@ function campaignPlate(s, c, run) {
         ? esc(c.holding)
         : '攻 ' + (w.attack || 0) + ' / 守 ' + (w.guard || 0)
   return `<div class="mt-signal wc-signal" data-tone="${w.attack || clash ? 'alert' : w.guard ? 'live' : 'hold'}" data-done="${c.done || 0}" data-phase="${w.phase}">
- <div class="mt-caption">${sign}<strong>${esc(c.status)}</strong><span>${subject}</span><b>${clash ? '—' : t > 0 ? span(t) : hint}</b></div>
+ <div class="mt-caption">${seal(c)}<strong>${esc(c.status)}</strong><span>${subject}</span><b>${clash ? '—' : t > 0 ? span(t) : hint}</b></div>
  ${w.phase === 'battle' ? `<div class="wc-score"><i style="width:${w.score}%"></i></div>` : locked ? '' : `<div class="wc-bend" data-side="${w.bias > 0 ? 'push' : 'guard'}" role="meter" aria-label="指挥权" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${(w.bias || 0) / 100}"><i style="width:${value / 200}%"></i></div>`}
  <div class="mt-facts"><span>${data}</span><span>${hint}</span><b>${read}</b></div></div>`
 }

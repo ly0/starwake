@@ -566,7 +566,7 @@ func (z *sector) callOnYard(p *pilot, id, now int64, km int) string {
 	mark := &bookmark{x.Way, p.sector, x.Title, x.Pad[0], x.Pad[1], x.Pad[2]}
 	if x.citadelSize() != 0 {
 		mark = x.apronMark(p)
-	} else if x.plotType() {
+	} else if !x.mobile() {
 		// Cross-grid arrival must clear the installation's external surface.
 		// Choose the near side of the actual fixture, not its parent orbit.
 		at := x.plotCenter()

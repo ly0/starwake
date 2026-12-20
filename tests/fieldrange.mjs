@@ -84,6 +84,75 @@ try {
       read(source, false)
       animate(0, 0)
       ctx.clearRect(0, 0, wide * 2, wide)
+      if (id === 5129) {
+        const second = postCasting(source, 1)
+        second.userData.read({ ...source, chain: { war: { phase: 'battle', score: 53 } } }, true)
+        await second.userData.loaded
+        const one = obj.getObjectByName('辖区信标')
+        const spare = second.getObjectByName('辖区信标')
+        if (
+          !one ||
+          !spare ||
+          one.geometry !== spare.geometry ||
+          one.material === spare.material ||
+          spare.material.uniforms.amount.value !== 0.53
+        )
+          throw Error('district light ownership')
+        const phase = (dist, side, chain) => {
+          read({ ...source, chain }, true)
+          animate(6, 0)
+          ctx.clearRect(0, 0, wide * 2, wide)
+          snap(dist, 0, 0, side, 0)
+          if (lod.getCurrentLevel() !== (dist === 100 ? 0 : 1)) throw Error('district range')
+          return ctx.getImageData(0, 0, wide, wide).data
+        }
+        const counts = (a, b) => {
+          const result = [0, 0]
+          for (let k = 0; k < a.length; k += 4) {
+            if (Math.abs(a[k] - b[k]) > 55 || Math.abs(a[k + 2] - b[k + 2]) > 55)
+              result[(k / 4) % wide < wide / 2 ? 0 : 1]++
+          }
+          return result
+        }
+        for (const range of [100, 180])
+          for (const side of [-1, 1]) {
+            const sample = (bias) => phase(range, side, { war: { phase: 'assault', bias } })
+            const clear = sample(0)
+            const [attackL, attackR] = counts(clear, sample(8000))
+            const [guardL, guardR] = counts(clear, sample(-8000))
+            const [claimL, claimR] = counts(
+              phase(range, side, { need: 200 }),
+              phase(range, side, { need: 200, done: 80 }),
+            )
+            if (
+              attackL < 45 ||
+              guardR < 45 ||
+              claimL < 45 ||
+              attackL <= attackR * 3 ||
+              guardR <= guardL * 3 ||
+              claimL <= claimR * 3
+            )
+              throw Error(
+                'incorrect district direction ' +
+                  [range, side, attackL, attackR, guardL, guardR, claimL, claimR],
+              )
+            const score = (score) => phase(range, side, { war: { phase: 'battle', score } })
+            const [left, right] = counts(score(0), score(40))
+            if (right < 45 || right <= left * 3)
+              throw Error('inverted battle readout ' + [range, side, left, right])
+            const half = phase(range, side, { need: 200, done: 98, factions: 2 })
+            if (counts(half, clear).reduce((x, y) => x + y) < 100) throw Error('missing standoff')
+            animate(24, 0)
+            snap(range, 0, 0, side, 0)
+            if (counts(half, ctx.getImageData(0, 0, wide, wide).data).some(Boolean))
+              throw Error('frozen progress advanced')
+          }
+        if (spare.material.uniforms.amount.value !== 0.53) throw Error('leaked score')
+        second.userData.release()
+        read(source, false)
+        animate(0, 0)
+        ctx.clearRect(0, 0, wide * 2, wide)
+      }
       if (id === 5346 || id === 5347) {
         // Power must be per installation even though the browser shares
         // geometry. Exercise read() while assets are still being attached.

@@ -81,7 +81,7 @@ func primeCharter(t *testing.T, w *World, tm *int64, realm int, prepare func(*cl
 		w.shiftRealm(q, mouth{realm, x.Way}, 10)
 		z := q.grid
 		e := z.syncPost(x, *tm)
-		q.ship.X, q.ship.Y, q.ship.Z = e.X+15+float64(i), e.Y+float64(i)*5, e.Z
+		q.ship.X, q.ship.Y, q.ship.Z = e.X+e.rim()+q.ship.rim()+14+float64(i), e.Y+float64(i)*5, e.Z
 		q.face = q.face.turned(axis3{-1, 0, 0})
 		q.dirty()
 	}
@@ -196,7 +196,7 @@ func TestMandateInterrupt(t *testing.T) {
 	no(order)
 	r.lock(t, 0)
 	start := p.ship.X
-	p.ship.X = e.X + 65
+	p.ship.X = e.X + e.rim() + 65
 	no(order)
 	p.ship.X = start
 	p.velocityAt(axis3{4.1, 0, 0})
@@ -310,9 +310,9 @@ func TestMandateFuelAndConsent(t *testing.T) {
 	supplyShip(t, p, 7689, 4)
 	run = r.link(t, 0)
 	steps(w, run.Length+7)
-	p.ship.X = r.hubTarget().X + 64
+	p.ship.X = r.hubTarget().X + r.hubTarget().rim() + 64
 	steps(w, 1)
-	p.ship.X = r.hubTarget().X + 18
+	p.ship.X = r.hubTarget().X + r.hubTarget().rim() + 18
 	steps(w, 1)
 	if !run.Cold || run.Repeat || !p.dockLocked() || r.hubTarget().Chain.Done != 7 {
 		t.Fatal("lost signal", *run, r.hubTarget().Chain)

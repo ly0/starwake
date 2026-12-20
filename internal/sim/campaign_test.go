@@ -477,7 +477,7 @@ func campaignChart(t *testing.T, w *World, tm *int64, path, mode string) {
 	x := w.hub.Yards[r.yard]
 	if mode == "hub" {
 		for i, p := range r.p {
-			p.ship.X = x.Pad[0] + 13 + float64(i)
+			p.ship.X = x.Pad[0] + x.rim() + p.ship.rim() + 13 + float64(i)
 		}
 	} else {
 		s := r.newSiege(t)

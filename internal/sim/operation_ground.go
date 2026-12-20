@@ -45,6 +45,23 @@ var siloHull = sync.OnceValue(func() *metalMesh {
 	return m
 })
 
+// A claimed district retains its metal even during reinforcement or
+// transfer of control. Only one district can occupy this star system.
+// Build with node tools/ship/sortiecolliders.mjs --district.
+//
+//go:embed district.bin
+var districtMetal []byte
+
+const districtRadiusM = 45000
+
+var districtHull = sync.OnceValue(func() *metalMesh {
+	m := &metalMesh{}
+	if len(readSiteMesh(m, unpackSite(districtMetal), districtRadiusM)) != 0 {
+		panic("extra district geometry")
+	}
+	return m
+})
+
 //go:embed control.bin
 var controlMetal []byte
 

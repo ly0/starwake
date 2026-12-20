@@ -375,7 +375,7 @@ nav button[aria-pressed='true'] {
   background: #16425ad6;
 }
 #status,
-output {
+#notice {
   position: absolute;
   bottom: 18px;
   left: 50%;
@@ -787,4 +787,92 @@ dd {
 #variants span {
   white-space: normal;
   line-height: 1.35;
+}
+
+.district-study {
+  --core: #75dced;
+  --rust: #ea9363;
+  --night: #233949;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 16px;
+  padding: 12px;
+  border: 1px solid #6a97b857;
+  background: linear-gradient(116deg,#192b3aed,#101c28);
+}
+.district-study label {
+  color: #b9d2e3;
+  font-size: 12px;
+}
+.district-study select {
+  min-width: 0;
+  width: 100%;
+  background: #0c161f;
+  border: 1px solid #577283;
+  color: #dceef8;
+  font-size: 13px;
+  padding: 5px 4px;
+}
+.district-study output {
+  font: 13px/1.25 ui-monospace, monospace;
+  color: #b7e9ff;
+  text-align: right;
+  min-width: 4ch;
+}
+.district-study p {
+  grid-column: 1/-1;
+  font-size: 12px;
+  line-height: 1.72;
+  color: #cbdae5;
+  margin: 0;
+}
+.district-set {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.district-set input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  accent-color: #81cfed;
+}
+.district-meter {
+  grid-column: 1/-1;
+  height: 9px;
+  background: linear-gradient(90deg,var(--core) var(--point),var(--night) var(--point));
+  mask-image: repeating-linear-gradient(90deg,#000 0 calc(100% / 48 - 1px),transparent calc(100% / 48 - 1px) calc(100% / 48));
+}
+.district-meter[data-sample='score'] {
+  background: linear-gradient(270deg,var(--core) var(--point),var(--rust) var(--point));
+}
+.district-meter[data-sample='open'] {
+  background: linear-gradient(270deg,var(--night) 50%,var(--rust) 50% calc(50% + var(--gain)), var(--night) calc(50% + var(--gain)));
+}
+.district-meter[data-sample='guard'] {
+  background: linear-gradient(90deg,var(--night) 50%,var(--core) 50% calc(50% + var(--gain)), var(--night) calc(50% + var(--gain)));
+}
+.district-meter[data-sample='tuning'] {
+  background: repeating-linear-gradient(90deg,#e8f9ff 0 2.08333%,var(--night) 2.08333% 8.33333%);
+}
+.district-meter[data-sample='halt'] {
+  background: repeating-linear-gradient(90deg,var(--core) 0 3.125%,var(--rust) 3.125% 6.25%);
+}
+.district-meter[data-sample='erase'] {
+  background: linear-gradient(90deg,var(--rust) var(--point),var(--night) var(--point));
+}
+.district-meter[data-sample='fortified'] {
+  background: repeating-linear-gradient(90deg,#bb9cff 0 2.08333%,#453d65 2.08333% 6.25%);
+}
+.district-meter[data-sample='safe'] {
+  background: repeating-linear-gradient(90deg,#e3ecff 0 2.08333%,#24667c 2.08333% 12.5%);
+}
+.district-meter[data-sample='build'] {
+  background: repeating-linear-gradient(90deg,var(--rust) 0 3.125%,var(--night) 3.125% 12.5%);
+}
+.district-meter[data-sample='neutral'] {
+  background: repeating-linear-gradient(90deg,#e3ecff 0 2.08333%,var(--night) 2.08333% 25%);
 }

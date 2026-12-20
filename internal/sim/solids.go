@@ -248,6 +248,9 @@ func (z *sector) solid() structure {
 	if e := z.coldStore; e != nil {
 		return structure{siloHull(), axis3{e.X, e.Y, e.Z}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
 	}
+	if e := z.district; e != nil {
+		return structure{districtHull(), flightCenter(e), axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
+	}
 	if z.linkNode != nil {
 		return structure{nodeHull(), axis3{}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
 	}

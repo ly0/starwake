@@ -7,9 +7,10 @@ import assert from 'node:assert/strict'
 import { sortieDesign } from '../../web/sortieshape.js'
 import { initialYaw } from '../../web/proportions.js'
 
+const district=process.argv.includes('--district')
 const silo=process.argv.includes('--silo')
-const single=silo||process.argv.includes('--array')
-const to = new URL('../../internal/sim/'+(silo?'silo.bin':single?'control.bin':'sortie.bin'), import.meta.url)
+const single=district||silo||process.argv.includes('--array')
+const to = new URL('../../internal/sim/'+(district?'district.bin':silo?'silo.bin':single?'control.bin':'sortie.bin'), import.meta.url)
 const parts=[]
 const unit=32760
 const c=Math.cos(initialYaw),s=Math.sin(initialYaw)
@@ -24,9 +25,26 @@ function group(list) {
   list.sort((a,b)=>a.mid[axis]-b.mid[axis])
   return group(list.slice(0,list.length>>1)).concat(group(list.slice(list.length>>1)))
 }
+// Sample the same centred, normalised casting as the in-flight rig.
+// The district is a fixed installation, including its two luminous rails.
+async function districtPoints() {
+  const { template, castingBounds, unpackCasting } = await import('../../web/partsweep.js')
+  const bin = new URL('../../web/art/mill/5129.bin', import.meta.url)
+  const { parts } = unpackCasting(new Uint8Array(readFileSync(bin)).buffer, 15129)
+  const { center, radius } = castingBounds(parts.map(template))
+  const points = []
+  for (const part of parts) {
+    assert(!part.spin && !part.motion && !part.strokePeriod && !part.travel?.some(Boolean), 'moving parts need their own transformation')
+    const xyz = part.position
+    for (const j of part.faces) {
+      points.push((xyz[3*j]-center.x)/radius, (xyz[3*j+1]-center.y)/radius, (xyz[3*j+2]-center.z)/radius)
+    }
+  }
+  return {points}
+}
 let total=0, maxError=0
 for(let id=1;id<=(single?1:26);id++){
-  const {points}=sortieDesign(silo?9181:single?9180:9140+id).skin
+  const {points}=district?await districtPoints():sortieDesign(silo?9181:single?9180:9140+id).skin
   assert.equal(points.length%9,0)
   const triangles=[]
   let furthest=0

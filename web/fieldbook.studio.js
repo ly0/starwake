@@ -4,6 +4,7 @@ import { customsModule, inhabited } from './fieldtypes.js'
 import { quayMetal } from './quaymetal.js'
 import { fieldMetal } from './fieldmetal.js'
 import { plateStock } from './casttextures.js'
+import { districtBeacon } from './fieldbook.beacon.js'
 
 // Standalone catalogue, flight scene and the market consume the same SWD1
 // mesh. Only the transport differs between the game and static hosting.
@@ -59,8 +60,10 @@ function kit({ parts, eye, model }, material) {
     body.add(mesh)
     extra = Math.max(extra, mesh.userData.bearing.delta.length() / radius)
   }
+  const beacon = model.id === 5129 && districtBeacon(parts, body)
   return {
     model,
+    beacon,
     material,
     eye: baseView(eye),
     rig,
@@ -68,6 +71,7 @@ function kit({ parts, eye, model }, material) {
     pivot,
     extra,
     dispose() {
+      if (beacon) beacon.close()
       for (const g of geo) g.dispose()
     },
   }
@@ -234,13 +238,18 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
     // Stop the bench clock while examining the individual mechanisms.
     const before = d.model.id === 6834 && flags.bare
     positionParts(d.rig, before ? 0 : elapsed, apart)
+    if (d.beacon) {
+      d.beacon.read({ chain: flags.example, machinery: 'active' })
+      d.beacon.update(null, elapsed, !flags.run)
+    }
     for (const node of d.body.children) {
       const { part, bearing: joint } = node.userData
       const dim = pick && pick !== part
       node.visible = !(dim && flags.only) && !(before && customsModule(node.name))
       node.position.copy(joint.offset)
       node.quaternion.copy(joint.q)
-      node.material = dim ? quiet : flags.ink ? ink : d.material
+      node.material = dim ? quiet : flags.ink ? ink
+        : d.beacon && d.beacon.index + 1 === part ? d.beacon.emitter : d.material
     }
   }
   function draw(now) {

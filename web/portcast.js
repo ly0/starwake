@@ -11,6 +11,7 @@ import { quayMetal } from './quaymetal.js'
 import { inFieldbook, inhabited, customsModule } from './fieldtypes.js'
 import { fieldMetal } from './fieldmetal.js'
 import { commissionOptics } from './aperture.js'
+import { districtBeacon } from './fieldbook.beacon.js'
 import { distantFrame } from './fieldrange.js'
 let catalogue
 export function harborPlates() {
@@ -337,7 +338,10 @@ export function postCasting(e, scale) {
         body.add(node)
         live.push([node, links.get(node.name)])
       }
-      if (large && (article.id === 5346 || article.id === 5347)) {
+      if (large && article.id === 5129) {
+        optics = districtBeacon(b.parts,body)
+        optics?.read(actor)
+      } else if (large && (article.id === 5346 || article.id === 5347)) {
         optics = commissionOptics(article.id, b.parts, body)
         optics?.update(actor.machinery, 0, still)
       }
@@ -377,6 +381,7 @@ export function postCasting(e, scale) {
     still = reduced
     if (!entity) return
     actor = entity
+    optics?.read?.(entity)
     if(large&&actor.variant>=5346&&actor.variant<=5349&&actor.immortal&&actor.badge==='强化防护') {
       screen ||= breakwater(root)
     } else if(screen){

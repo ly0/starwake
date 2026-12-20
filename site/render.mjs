@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>让港口朝向常用航线</h2><p>调整城塞和工程坞的方位，逐个查看 64 个开口。舰台会预告离港方向，返航时沿编号灯带接近。</p></div>${linkArrow(guide('quayline-228'),'查看进出港图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从外墙读出星座战况</h2><p>绕过南泉议院和供能舱，观察两面的接管灯带。在图鉴中切换十一种信号，练习分辨攻守。</p></div>${linkArrow(guide('district-229'),'查看中枢与战况')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

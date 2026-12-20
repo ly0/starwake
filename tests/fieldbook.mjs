@@ -69,6 +69,20 @@ async function check(p, shot) {
       .map((e) => e.id || e.tagName),
   )
   assert.deepEqual(bad, [], shot)
+  const readout = p.locator('.district-set output')
+  if (await readout.isVisible()) {
+    const out = await readout.boundingBox()
+    const container = await p.locator('.district-set').boundingBox()
+    assert(
+      out &&
+        container &&
+        out.x >= container.x &&
+        out.y >= container.y &&
+        out.x + out.width <= container.x + container.width + 1 &&
+        out.y + out.height <= container.y + container.height + 1,
+      'detached control score',
+    )
+  }
   if (shot && folder) await p.screenshot({ path: resolve(folder, shot + '.jpg'), quality: 95 })
 }
 try {
@@ -195,6 +209,49 @@ try {
   assert.match(await p.innerText('#facts'), /气态行星/)
   await p.locator('#variants [data-id="6832"]').click()
   assert.match(await p.innerText('#facts'), /等离子行星/)
+  await p.goto(entry + '#5129')
+  await ready(p, 5129)
+  assert.match(await p.innerText('#facts'), /45 km/)
+  assert.match(await p.innerText('#facts'), /4 km/)
+  const desk = p.locator('.district-study')
+  assert.equal(await desk.locator('option').count(), 11)
+  await check(p, 'council')
+  for (const [id, text] of [
+    ['safe', '蓝白间灯'],
+    ['claim', '接管进度'],
+    ['tuning', '正在校准'],
+    ['erase', '清除'],
+    ['halt', '冻结'],
+    ['build', '锚定'],
+    ['neutral', '托管'],
+    ['fortified', '强化'],
+    ['open', '攻方控制'],
+    ['guard', '守方控制'],
+    ['score', '左攻右守'],
+  ]) {
+    await p.selectOption('#watch-mode', id)
+    assert((await desk.innerText()).includes(text), id)
+    assert.equal(
+      await p.locator('#watch-amount').isVisible(),
+      ['open', 'guard', 'claim', 'erase', 'score'].includes(id),
+    )
+    await ready(p, 5129)
+    if (['halt', 'open', 'guard'].includes(id)) await check(p, 'council-' + id)
+  }
+  await p.locator('#watch-amount').focus()
+  await p.keyboard.press('ArrowLeft')
+  await ready(p, 5129)
+  assert.equal(await desk.locator('output').textContent(), '59%')
+  assert.match(await desk.innerText(), /59%/)
+  await p.locator('[data-mode=parts]').click()
+  const band = records.find((r) => r.id === 5129).parts.indexOf('辖区信标') + 1
+  assert(band)
+  await p.selectOption('#part', String(band))
+  await p.waitForTimeout(760)
+  await check(p, 'council-parts')
+  await p.locator('#solo').click()
+  await p.waitForTimeout(440)
+  await check(p, 'council-signal')
   await p.goto(entry + '#5346/compare')
   await ready(p, [5346, 5347, 5348, 5349])
   await check(p, 'channel')
@@ -248,6 +305,11 @@ try {
     reducedMotion: 'reduce',
     viewport: { width: 390, height: 844 },
   })
+  await m.goto(entry + '#5129')
+  await ready(m, 5129)
+  await m.selectOption('#watch-mode', 'open')
+  await m.locator('.district-study').scrollIntoViewIfNeeded()
+  await check(m, 'compact-council')
   await m.goto(entry + '#5020')
   await ready(m, 5020)
   assert.equal(await m.locator('#play').getAttribute('aria-label'), '恢复运动')

@@ -490,6 +490,11 @@ func installationRadius(item int) int {
 }
 
 func (x *stead) rim() float64 {
+	// Physical radius in km. The sensor signature in territory.json
+	// (4,000 metres) is independent of the district's 45 km envelope.
+	if x.Item == jurisdictionHub {
+		return districtRadiusM / 1000.
+	}
 	if x.well() {
 		return 25
 	}

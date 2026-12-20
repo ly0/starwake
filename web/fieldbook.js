@@ -1,5 +1,6 @@
 import { customsModule } from './fieldtypes.js'
 import { fieldStudio } from './fieldbook.studio.js'
+import { signalDesk } from './fieldbook.court.js'
 
 const by = (id) => document.getElementById(id)
 const compact = matchMedia('(max-width:1080px)')
@@ -52,7 +53,7 @@ function span(n) {
   }
   return n ? n + ' 秒' : '立即'
 }
-function card(a) {
+function card(a, sendExample) {
   const { stats: q, placement: v } = a
   const retired = !a.family && !v.station && !v.life && a.role !== 'proxy'
   by('series').textContent =
@@ -75,6 +76,15 @@ function card(a) {
   }
   if (a.family) {
     const ground = a.role === 'center'
+    if (a.role === 'hub') {
+      signalDesk(by('facts'), sendExample)
+      section('辖区中枢', [
+        ['外缘半径', distance(45000)],
+        ['信号半径', distance(q.radius)],
+        ['进入机库', '无泊位'],
+        ['接管入口', '远港设施 → 接管链'],
+      ])
+    }
     const customs = a.role === 'customs'
     const well = a.role === 'derrick'
     const manual=well||a.role==='passage'
@@ -438,7 +448,10 @@ async function start() {
     by('variants').hidden = variants.length < 2
     by('part').replaceChildren(...['全部部件', ...a.parts].map((name, i) => new Option(name, String(i))))
     if (prev !== a) {
-      card(a)
+      card(a, (example) => {
+        options.example = example
+        studio?.update(options)
+      })
       list(true)
       by('card').scrollTop = 0
     }
