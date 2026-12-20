@@ -213,7 +213,9 @@ func (s surveySite) reclaimYield() stockpile {
 func (s surveySite) primaryHold(at int) stockpile {
 	nGlass := s.Capacity * (1 + s.Tier/2)
 	next := min(6, s.Tier+int(riftMix(int(s.ID), at+1)%2))
-	return stockpile{pickArticle("prize", "glass"): nGlass, byBranch["filament"][s.Weather*7+next]: 1}
+	goods := stockpile{pickArticle("prize", "glass"): nGlass, byBranch["filament"][s.Weather*7+next]: 1}
+	s.prismLoot(goods, at)
+	return goods
 }
 func (h *clearingHouse) takeHold(p *pilot, c Command, s surveySite) string {
 	z := p.grid

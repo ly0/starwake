@@ -8,15 +8,16 @@ import "fmt"
 // RetailHeads distinguishes permission to restock a magazine from a legacy
 // entitlement to fit one emitter for free on each hull.
 type equipmentStore struct {
-	Instruments mountTable[meterRack] `json:"instruments,omitzero"`
-	Paid        mountTable[uint32]    `json:"paid,omitzero"`
-	RetailHeads int                   `json:"retailHeads,omitempty"`
-	Cargo       [hardwareCount]uint16 `json:"cargo,omitzero"`
-	Loyalty     [workshopCount]int    `json:"loyalty,omitzero"`
-	Wear        mountTable[wearMap]   `json:"wear,omitzero"`
-	Order       int64                 `json:"order"`
-	Ships       mountTable[string]    `json:"ships"`
-	Copies      [hardwareCount]uint8  `json:"copies,omitzero"`
+	Prismatic   mountTable[*prismRack] `json:"prismatic,omitzero"`
+	Instruments mountTable[meterRack]  `json:"instruments,omitzero"`
+	Paid        mountTable[uint32]     `json:"paid,omitzero"`
+	RetailHeads int                    `json:"retailHeads,omitempty"`
+	Cargo       [hardwareCount]uint16  `json:"cargo,omitzero"`
+	Loyalty     [workshopCount]int     `json:"loyalty,omitzero"`
+	Wear        mountTable[wearMap]    `json:"wear,omitzero"`
+	Order       int64                  `json:"order"`
+	Ships       mountTable[string]     `json:"ships"`
+	Copies      [hardwareCount]uint8   `json:"copies,omitzero"`
 }
 type fittingBid struct {
 	Current     string `json:"current"`

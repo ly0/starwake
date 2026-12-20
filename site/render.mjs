@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>开火前，先看看谁在波及范围里</h2><p>用高槽震波器清除拦截探针。核对设施净距、友舰、无人机和高槽温度。</p></div>${linkArrow(guide('radial-237'),'查看震波器实测')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>同型号，六项属性各有不同</h2><p>实测一件小型震波器。看清改造后的电网、半径和伤害，在两个驾驶员之间完成交割。</p></div>${linkArrow(guide('refraction-238'),'打开深渊重构台')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

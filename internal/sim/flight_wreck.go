@@ -14,19 +14,20 @@ import (
 const hulkMark = 64
 
 type flightWreck struct {
-	Reagent  int         `json:"reagent,omitempty"`
-	Mission  int64       `json:"mission,omitempty"`
-	Plan     int         `json:"plan,omitempty"`
-	Call     string      `json:"call,omitempty"`
-	ID       int64       `json:"id"`
-	System   int         `json:"system"`
-	Orbit    int         `json:"orbit"`
-	Born     int64       `json:"born"`
-	Hull     int         `json:"hull"`
-	Face     heading     `json:"face"`
-	Lot      recoveryLot `json:"lot"`
-	Revision int64       `json:"rev"`
-	Stacks   map[int]int `json:"stacks,omitempty"`
+	Pieces   map[int]prismPiece `json:"pieces,omitempty"`
+	Reagent  int                `json:"reagent,omitempty"`
+	Mission  int64              `json:"mission,omitempty"`
+	Plan     int                `json:"plan,omitempty"`
+	Call     string             `json:"call,omitempty"`
+	ID       int64              `json:"id"`
+	System   int                `json:"system"`
+	Orbit    int                `json:"orbit"`
+	Born     int64              `json:"born"`
+	Hull     int                `json:"hull"`
+	Face     heading            `json:"face"`
+	Lot      recoveryLot        `json:"lot"`
+	Revision int64              `json:"rev"`
+	Stacks   map[int]int        `json:"stacks,omitempty"`
 }
 
 func (v *flightWreck) entityID() string {
@@ -65,7 +66,22 @@ func (v *flightWreck) valid(id int64, known map[string]string) bool {
 	if f.Index != 0 || f.Role != role || known[f.Claim] == "" || f.Expiry > 1<<52 || f.Expiry < v.Born+wreckLifetime || f.Expiry > v.Born+2*wreckLifetime || !f.Packed && f.Expiry != v.Born+wreckLifetime || f.Scrap < 0 || f.Scrap > 64 || v.Hull == 0 && f.Scrap != 0 || f.HP < 1 || f.HP > 30 || !fitsChart(v.System, v.Orbit, f.Rest[0], f.Rest[1], f.Rest[2]) || f.Packed && f.Taken || len(f.Contents) > 0 || f.Taken != (len(v.Stacks) == 0) || len(v.Stacks) > maxLossLines {
 		return false
 	}
+	if len(v.Pieces) > 0 {
+		if v.Mission != 0 || v.Reagent != 0 {
+			return false
+		}
+		seen := map[int64]bool{}
+		for k, f := range v.Pieces {
+			if k < wreckPieceKey || k >= wreckPieceKey+maxLossLines || v.Stacks[k] != 1 || !f.valid() || seen[f.Serial] || f.Serial >= id {
+				return false
+			}
+			seen[f.Serial] = true
+		}
+	}
 	for k, n := range v.Stacks {
+		if _, ok := v.Pieces[k]; ok {
+			continue
+		}
 		if !transferable(k) || n < 1 || n > 4*maxDeposit {
 			return false
 		}
@@ -129,7 +145,7 @@ func (z *sector) archiveLoss(r *lossLog, at axis3, face heading) {
 			// Civilian replacement hulls can never be recycled for profit.
 			scrap = tier*tier + int(riftMix(int(r.Wreck), r.Hull+159)%uint32(2+tier*2))
 		}
-		w := &flightWreck{ID: r.Wreck, System: r.System, Orbit: r.Orbit, Hull: r.Hull, Face: face, Born: r.At, Revision: 1, Stacks: goods,
+		w := &flightWreck{ID: r.Wreck, System: r.System, Orbit: r.Orbit, Hull: r.Hull, Face: face, Born: r.At, Revision: 1, Stacks: goods, Pieces: r.fragments(),
 			Lot: recoveryLot{Taken: len(goods) == 0, HP: 30, Scrap: scrap, Role: role, Claim: r.Owner, Expiry: r.At + wreckLifetime,
 				Rest: [3]float64{z.clamp(at.x), z.clamp(at.y), z.clamp(at.z)}}}
 		if h.Wrecks == nil {
@@ -168,6 +184,7 @@ func (z *sector) saveRecovery(h *clearingHouse, v *site, s surveySite, f recover
 	w.Lot = f
 	if f.Taken {
 		w.Stacks = nil
+		w.Pieces = nil
 	}
 	h.Wrecks[s.ID] = &w
 }
@@ -182,9 +199,19 @@ func (w *flightWreck) read(k *salvageEntry, p *pilot) {
 		return
 	}
 	k.Revision = w.Revision
-	_, _, k.Blocked = p.planManifest(w.Stacks)
+	_, _, k.Blocked = p.planWreck(w.Stacks, w.Pieces)
 	for _, id := range slices.Sorted(maps.Keys(w.Stacks)) {
 		n := w.Stacks[id]
+		if f, ok := w.Pieces[id]; ok {
+			card := recoveryCard(f.Base)
+			card.Name, card.Litres = f.name(), f.space()*1000
+			take := 0
+			if !p.inCapsule() && p.room() >= f.space() {
+				take = 1
+			}
+			k.Items = append(k.Items, wreckItem{card, id, 1, take})
+			continue
+		}
 		k.Items = append(k.Items, wreckItem{recoveryCard(id), id, n, p.collectable(id, n)})
 	}
 }
@@ -196,6 +223,7 @@ func (w *flightWreck) transfer(p *pilot, c Command) (*flightWreck, string) {
 	next := *w
 	next.Revision++
 	next.Stacks = nil
+	next.Pieces = nil
 	// Omission of a quantity means all only with the explicit all token.
 	// The item key may be zero (ore).
 	switch c.Note {
@@ -210,6 +238,8 @@ func (w *flightWreck) transfer(p *pilot, c Command) (*flightWreck, string) {
 		}
 		give = map[int]int{k: n}
 		next.Stacks = maps.Clone(w.Stacks)
+		next.Pieces = maps.Clone(w.Pieces)
+		delete(next.Pieces, k)
 		if w.Stacks[k] == n {
 			delete(next.Stacks, k)
 		} else {
@@ -218,7 +248,7 @@ func (w *flightWreck) transfer(p *pilot, c Command) (*flightWreck, string) {
 	default:
 		return nil, "请在残骸清单中指定货物"
 	}
-	if why := p.takeManifest(give); why != "" {
+	if why := p.takeWreck(give, w.Pieces); why != "" {
 		return nil, why
 	}
 	next.Lot.Taken = len(next.Stacks) == 0

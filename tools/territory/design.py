@@ -26,7 +26,7 @@ lines = {
     'study': '进阶技能书 piloting/航行与指挥 fab/工业与工程 biology/生体与克隆 flying/无人机控制 cosmos/深空勘探 geology/行星开发',
     'supply': '行星物资与燃料 raw/原生物质 primary/一次加工 compound/复合材料 advanced/精制部件 system/高阶设施 stores/站务物料 isotopes/跳跃燃料 phaseOre/裂隙原料 drillGlass/采矿晶体 crystal/基础矿物 partial/定向粗矿 recipe/反应配方 dispatch/边卫情报 lunarFeed/月矿原料 lunarPress/压缩月矿 salts/月矿产物 wellParts/月井组件 keelMaterials/船台材料 keelPieces/旗舰部件 keelPatterns/船台图匣',
     'electronic': '舰载电子战 restraint/推进干扰 exposure/感应与标记 scramble/火控干扰 counter/反制与推进',
-    'rift': '深空勘探 filament/深渊引线 kit/探测与分析 prize/深空产物 seal/单批蓝图匣',
+    'rift': '深空勘探 refraction/深渊重构剂 filament/深渊引线 kit/探测与分析 prize/深空产物 seal/单批蓝图匣',
 }
 families = []
 for group, text in lines.items():
@@ -669,6 +669,8 @@ import sphere_bay
 sphere_bay.install(offer, folio, courses, json.loads((sim / "catalog.json").read_bytes()))
 import radial_pulse
 radial_pulse.install(offer, folio, courses, json.loads((sim / "catalog.json").read_bytes()))
+import refraction
+refraction.install(offer, folio, courses)
 edition = dict(version=143,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'

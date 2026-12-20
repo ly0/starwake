@@ -428,6 +428,7 @@ func (z *sector) abyssLoss(p *pilot, now int64, attacker *Entity) {
 			p.printCargo = 0
 		}
 		p.Insured = false
+		p.Prisms = nil
 		p.Load = nil
 		p.Books.Hold = shelf{}
 		p.Crates = parcelHold{}

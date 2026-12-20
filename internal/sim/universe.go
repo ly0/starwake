@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	PrismBank    map[int64]prismDeposit      `json:"refractions,omitempty"`
 	Probes       map[int64]freeProbe         `json:"probes,omitempty"`
 	Verdicts     []verdict                   `json:"campaignHistory,omitempty"`
 	Campaigns    map[int64]*siege            `json:"sieges,omitempty"`
@@ -42,6 +43,7 @@ type ledger struct {
 	Markets      markets                     `json:"markets"`
 }
 type clearingHouse struct {
+	optics       *prismIndex
 	nets         netIndex
 	alarms       []siloAlarm
 	thefts       map[int64]*raidBeam
@@ -100,7 +102,7 @@ func (l *ledger) validate(known map[string]string) error {
 		}
 	}
 	for id, x := range l.Safety {
-		if id != x.ID || id < 1 || id > l.Serial || known[x.Owner] == "" || x.Corporation != 0 && (x.Free || l.Network.Charters[x.Corporation] == nil) || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || !x.Sealed.valid(maxDeposit) || len(x.Sealed) == 0 || x.Drop <= 0 || x.Drop > 1<<52 {
+		if id != x.ID || id < 1 || id > l.Serial || known[x.Owner] == "" || x.Corporation != 0 && (x.Free || l.Network.Charters[x.Corporation] == nil) || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || !x.Sealed.valid(maxDeposit) || len(x.Sealed) == 0 && x.Piece.Serial == 0 || x.Drop <= 0 || x.Drop > 1<<52 {
 			return errors.New("invalid escrow")
 		}
 	}
@@ -235,6 +237,9 @@ func (l *ledger) validate(known map[string]string) error {
 			}
 		}
 	}
+	if err := l.checkPrismBank(known, tickets); err != nil {
+		return err
+	}
 	if err := l.validateDeeds(tickets, known); err != nil {
 		return err
 	}
@@ -269,6 +274,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	}
 	l.FleetEdition = fleetEdition
 	w.hub.ledger = l
+	w.hub.optics = nil
 	w.hub.opSlots, w.hub.opPrune, w.hub.opRegions = nil, 0, nil
 	w.hub.promoted = fieldIndex{}
 	w.hub.nets.reset(l.Yards)
@@ -358,6 +364,7 @@ func (h *clearingHouse) frozen() ledger {
 	l.Airwaves = maps.Clone(l.Airwaves)
 	l.Yards = maps.Clone(l.Yards)
 	l.Safety = maps.Clone(l.Safety)
+	l.PrismBank = maps.Clone(l.PrismBank)
 	l.Packages = maps.Clone(l.Packages)
 	m := &l.Markets
 	m.Venues = maps.Clone(m.Venues)

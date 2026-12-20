@@ -108,6 +108,12 @@ export function originOf(book, a) {
     headline=a.field?'稀有敌舰、领航舰残骸 · 玩家货源':'港务采购 · 高槽接管链'
     hint=(a.field?'在行动中回收稀有敌舰或领航舰的残骸，也可以购买玩家挂单。':'')+'装配一件，携带锶包合物。锁定零安辖区中枢，连续运转，首轮校准。需正式联盟成员。'
     kit=[7689,5129,6898]
+  } else if(a.role==='prismDose'){
+    const sky=['电暴','霜雾','星火','暗潮','引力'][a.stats.weather],tier=[0,2,4][a.stats.phaseRank]
+    headline='深渊 · '+sky+' T'+tier+' 及以上'
+    hint='回收对应环境的主储藏舱。与同尺寸、同频段的普通震波器一起使用，六项参数独立变化。成品按序号签发合同。'
+    kit=[7030+a.stats.weather*7+tier]
+    next.push(...a.pattern.accepted)
   } else if(a.role==='ringPulse'){
     const source=ringSource(a)
     headline=source[0]

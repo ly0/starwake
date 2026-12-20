@@ -199,7 +199,11 @@ func (t *workTx) mobileFit() string {
 func (x *stead) tenantFits(id string) bool { return x.tenantSize(id, false) }
 func (x *stead) tenantSize(id string, allowOld bool) bool {
 	used := x.Vault[id].copy()
+	room := x.room() - x.PrismLoads[id]
 	names := map[string]struct{}{}
+	for user := range x.PrismLoads {
+		names[user] = struct{}{}
+	}
 	for user := range x.Vault {
 		names[user] = struct{}{}
 	}
@@ -209,7 +213,7 @@ func (x *stead) tenantSize(id string, allowOld bool) bool {
 			used.add(sale.Item, sale.Count)
 		}
 	}
-	return len(names) <= 256 && used.valid(maxDeposit) && (used.space() <= x.room() || allowOld && used.fitsSavedRoom(x.room()))
+	return len(names) <= 256 && used.valid(maxDeposit) && (used.space() <= room || allowOld && used.fitsSavedRoom(room))
 }
 func (x *stead) settleFloor(now int64) *stead {
 	if !slices.ContainsFunc(x.Stalls, func(o floorOrder) bool { return o.Until <= now }) {

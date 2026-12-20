@@ -13,6 +13,7 @@ import (
 type meterRack [firstRig]int
 
 type instrumentPanel struct {
+	Pieces *prismRack `json:"pieces,omitempty"`
 	rackUse
 	Hull     int             `json:"hull"`
 	Revision int64           `json:"revision"`
@@ -47,6 +48,9 @@ func (k meterRack) reserve(v fittedShip, p *pilot, use *rackUse) string {
 			continue
 		}
 		a := mounted(id)
+		if p != nil {
+			a = p.projectedUnit(v.Hull, i, a)
+		}
 		if a == nil || a.n("rack") != position(i)+1 || i%8 >= f.Slots[position(i)] {
 			return "请核对仪器和槽位"
 		}
@@ -174,7 +178,7 @@ func (p *pilot) scienceView() instrumentPanel {
 	k := p.Equipment.Instruments[p.Active]
 	v, ok := parseEquipment(p.Equipment.Ships[p.Active])
 	f := codex.Frames[p.Active]
-	x := instrumentPanel{Hull: p.Active, Revision: p.Equipment.Order, Fitted: ok, Slots: k, Width: [3]int{f.Slots[0], f.Slots[1], f.Slots[2]}, Total: f.Turrets}
+	x := instrumentPanel{Pieces: p.Equipment.Prismatic[p.Active], Hull: p.Active, Revision: p.Equipment.Order, Fitted: ok, Slots: k, Width: [3]int{f.Slots[0], f.Slots[1], f.Slots[2]}, Total: f.Turrets}
 	if ok {
 		x.rackUse, _ = p.inspectShip(v, p.mind)
 		copy(x.Base[:], v.Slots[:firstRig])
@@ -338,6 +342,9 @@ func (t *workTx) instrumentPlan() string {
 			return "该槽位已有常规装备，请先在装配窗口卸下"
 		}
 		prior := mounted(k[i])
+		if u := p.Equipment.Prismatic[p.Active].at(i); u.Serial > 0 && r.Action != "rackOff" && r.Action != "rackOn" {
+			return "请在深渊重构中按序号卸下 " + u.name()
+		}
 		if w := p.Equipment.Wear[p.Active][i]; w > 0 && r.Action != "rackOff" && (r.Action != "rackOn" || w >= 100) {
 			return "请先停靠维修该槽位的热损伤"
 		}

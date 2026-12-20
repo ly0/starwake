@@ -371,7 +371,7 @@ func (t *workTx) yardPlan() string {
 		if x.mobile() || now < x.Finish || x.Reinforced > now || x.Recover > now || x.Retirement > 0 {
 			return "当前无法解除锚定"
 		}
-		if len(x.Stalls) > 0 || len(x.Jobs) > 0 || len(x.Locker) != 0 || len(x.Vault) > 0 || x.Cultivation != 0 {
+		if len(x.Stalls) > 0 || len(x.Jobs) > 0 || len(x.Locker) != 0 || len(x.Vault) > 0 || len(x.PrismLoads) > 0 || x.Cultivation != 0 {
 			return "请先清空仓库，交付在制项目"
 		}
 		if x.surgeShell() && (x.Wounds != [3]int{} || x.warm()) {
@@ -420,7 +420,7 @@ func (t *workTx) yardPlan() string {
 		if !x.mobile() && !x.received(now) || x.mobile() && !x.inRoom(t) && !x.inRange(z, p, 2.5) {
 			return "需等待解锚完成，移动设施请接近至 2,500 m"
 		}
-		if len(x.Locker) > 0 || len(x.Jobs) > 0 || len(x.Vault) > 0 {
+		if len(x.Locker) > 0 || len(x.Jobs) > 0 || len(x.Vault) > 0 || len(x.PrismLoads) > 0 {
 			return "设施仍有存货或订单"
 		}
 		if why := t.supplyStead(x, x.Item, 1); why != "" {

@@ -15,7 +15,7 @@ func TerritoryData() []byte { return harborData }
 const (
 	articleStart = 5000
 	tradeCeiling = 999_999_999
-	subjectCount = 279
+	subjectCount = 283
 )
 
 type preflight [][2]int
@@ -26,6 +26,7 @@ type shipSystemSpec struct {
 }
 
 type article struct {
+	Pattern   *prismRule `json:"pattern,omitempty"`
 	Flight    *shipSystemSpec
 	Placement *fieldPermit       `json:"placement,omitempty"`
 	Art       int                `json:"art"`
@@ -129,7 +130,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 143 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3258 || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 143 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3298 || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}
@@ -143,6 +144,7 @@ func init() {
 		names[a.Name] = true
 		byBranch[a.Branch] = append(byBranch[a.Branch], a.ID)
 	}
+	validatePrisms()
 	checkKeelRecipes()
 	checkHullTraits()
 	checkCoreBonuses()

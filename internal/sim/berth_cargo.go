@@ -33,7 +33,7 @@ func (d *driftHold) volume() int {
 }
 func (d *driftHold) ordinarySpace(p *pilot) int {
 	gear := equipmentStore{Cargo: d.Parts}
-	n := d.Books.total() + gear.cargoSpace() + d.Parcels.space() + p.holdSpace(d.Kits)
+	n := d.Prisms.space() + d.Books.total() + gear.cargoSpace() + d.Parcels.space() + p.holdSpace(d.Kits)
 	for _, v := range d.Goods {
 		n += v
 	}

@@ -162,6 +162,17 @@ function standardGoods(s,v,d,side){
   }
   return {html:items.join(''),total,count:items.length}
 }
+function serialStock(v,d,ship){
+  const q=d.filter.trim().toLowerCase()
+  let total=0
+  const items=(v.prisms||[]).filter(f=>f.ship===ship).filter(f=>{
+    total+=f.volume
+    return f.name.toLowerCase().includes(q)
+  })
+  const html=items.map(f=>`<button type="button" class="hold-book hold-gear" data-store="refraction" data-serial="${f.serial}" title="${esc(f.name)} · 检视实际属性">
+  <img width="32" height="32" src="/art/mill/${f.art}.webp" alt=""><span>${esc(f.name)}<small>${f.locked?'合同封存':'重构设备'}　·　${num(f.volume)} m³</small></span><b>× 1</b>${icon('right',13)}</button>`).join('')
+  return {html,count:items.length,total}
+}
 export function holdPane(s, v, d, side) {
   const ship = side === 'ship'
   const active = side === d.side
@@ -176,15 +187,15 @@ export function holdPane(s, v, d, side) {
   )
   const books = skillStacks(s, v, d, ship),
     parts = partStacks(s, v, d, ship),
-    packs = standardGoods(s,v,d,side)
-  const total = ship ? v.used : sum(v.vault) + books.total + parts.total + packs.total
+    packs = standardGoods(s,v,d,side),serials=serialStock(v,d,ship)
+  const total = ship ? v.used : sum(v.vault) + books.total + parts.total + packs.total + serials.total
   const worth = sum(v[side].map((n, i) => n * v.bid[i]))
   const name = ship ? vehicleSpec(s.catalog, v.class).name : portName(v.port)
   const way = gridOf(v.port),
     star = stars[systemOf(v.port)]
   const model = !ship && portDesign(star, way, installation(star, way, s.catalog).variant)
   const photo = ship ? shipImg(v.class) : `<img class="store-yard" src="media/plan/port${model}.webp" alt="">`
-  const loads = (ship ? protectedLoads(s, v) : '') + books.html + parts.html + packs.html
+  const loads = (ship ? protectedLoads(s, v) : '') + serials.html + books.html + parts.html + packs.html
   const sealed = ship && (s.self.manifest || s.brief.career.task?.units)
   const amount = ship ? num(total) + ' / ' + num(v.capacity) : num(total)
   const label = ship ? '随舰货舱' : '港内仓库'
@@ -195,7 +206,7 @@ export function holdPane(s, v, d, side) {
         <span title="按本港收购价估算可交易物资，不含装备、包装商品、技能书、密封快件和保税货箱">≈ ${num(worth)} CR</span></div>
       ${ship ? `<div class="hold-meter" aria-label="已用舱位 ${amount} m³"><i style="width:${pct(total, v.capacity)}"></i><u></u></div>` : ''}
     </div>
-    <div class="hold-caption"><span>${d.filter ? '筛选出 ' : ''}${rows.filter((r) => r.count).length + books.count + parts.count + packs.count} 种${sealed ? '散货' : ''}</span>
+    <div class="hold-caption"><span>${d.filter ? '筛选出 ' : ''}${rows.filter((r) => r.count).length + books.count + parts.count + packs.count + serials.count} 种${sealed ? '散货' : ''}</span>
       <span>${ship ? '可用舱位 ' + num(v.capacity - v.used) + ' m³' : v.docked ? '已停靠' : '仅查看'}</span>
       ${rows.some((r) => r.available > 0) ? shortcut('all', '全选', null) : ''}
       ${ship && !d.filter ? `<button type="button" data-store="unload" data-do="warehouse" title="仅卸下可转移的散货，技能书与装备单独存取" ${!v.docked || !v.ship.some((n, i) => freeUnits(v, 'ship', i) > 0) ? 'disabled' : ''}>全部卸货</button>` : ''}
@@ -204,7 +215,7 @@ export function holdPane(s, v, d, side) {
     <div class="hold-rack${d.list ? ' hold-table' : ''}" data-rack="${side}">
       ${loads ? `<div class="hold-loads">${loads}</div>` : ''}
       ${rows.length && d.list ? '<div class="hold-labels"><span>货品</span><span>类别</span><span>数量</span><span>估价 · CR</span></div>' : ''}
-      ${rows.length ? rows.map((row) => tile(row, active && d.ids.includes(row.i), side, d.list)).join('') : books.count || parts.count || packs.count || (sealed && !d.filter) ? '' : vacant(v, side, !!d.filter)}
+      ${rows.length ? rows.map((row) => tile(row, active && d.ids.includes(row.i), side, d.list)).join('') : serials.count || books.count || parts.count || packs.count || (sealed && !d.filter) ? '' : vacant(v, side, !!d.filter)}
     </div><div class="hold-target"></div>
   </section>`
 }

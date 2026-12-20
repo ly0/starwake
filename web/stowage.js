@@ -476,6 +476,8 @@ export function stowage(s, { panel, send, act, toast, cue, line }) {
     switch (op) {
       case 'drawings':
         return go('cargo', { tab: 'press', listKind: 'own', smallView: 'list' })
+      case 'refraction':
+        return go('ship',{tab:'shipSystems',sysTab:'prism',psMode:'vault',psId:+b.dataset.serial})
       case 'standard':
         return go('cargo',{tab:'parcel',parcelKey:+b.dataset.product,section:'assets',small:'trade'})
       case 'gear':

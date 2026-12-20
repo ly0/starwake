@@ -1,6 +1,7 @@
 import { esc, grade, dots, credit, cubic, caption, pair, num, tab } from './chartkit.js'
 import { ring, ringStat, ringFacts } from './projectors.js'
 import { moduleMarks, waveUnit } from './waves.js'
+import { waveNames,phaseNames,sizeNames } from './prismatic.js'
 import { originOf } from './provenance.js'
 import { installationRadius } from './stationgauge.js'
 const slugs = {
@@ -46,6 +47,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          a.role==='prismDose'?'深渊 重构剂 突变质 抗性 震波器 mutaplasmid '+weatherShort[a.stats.weather]:
           a.role==='ringPulse'?'震波器 智能炸弹 炸弹 范围武器 范围杀伤 反导 弹幕 smartbomb smart bomb '+ringStat(a,'pulseOrigin',a.stats.pulseOrigin):
           a.role==='sphereBay'?'拦截驱逐舰 拦截探针发射器 泡泡弹 interdiction sphere launcher':
             a.branch==='sphereRound'?'拦截驱逐舰 拦截探针 泡泡弹 '+(a.role==='webSeed'?'网子 减速波 webification':'牵滞场 warp disrupt probe'):'',
@@ -67,7 +69,7 @@ export function plate(a, cls = '', lazy = true) {
   return `<img src="/art/mill/${a.art}.webp" alt="" class="ct-art ${cls}" width="46" height="46" decoding="async" ${lazy ? 'loading="lazy"' : ''}>`
 }
 export function badge(s, a, large = false) {
-  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? (ring(a) || (a.id >= 5335 && a.id <= 5340) ? originOf(s.products,a).headline : '勘探与生产') : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
+  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? (ring(a) || a.role==='prismDose' || (a.id >= 5335 && a.id <= 5340) ? originOf(s.products,a).headline : '勘探与生产') : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
 }
 export const preflight = (s, b, a) =>
   a?.need?.length
@@ -80,7 +82,7 @@ export const statNames = {
   dronePenalty: '无人机带宽修正',
   glassBand:'适用矿石',glassForm:'晶体切型',cutGain:'产量倍率',cutTime:'周期倍率',cutDraw:'额外电容',
   fragility:'磨损概率',fracture:'每次损耗',residueOdds:'残渣概率加值',residueMass:'残渣倍率加值',wasteBase:'基础残渣概率',wasteMass:'基础残渣倍率',
-  pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
+  phaseRank:'重构强度',waveType:'损伤频段',pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
   cycleMS:'启用周期',recastMS:'重启间隔',drawGJ:'电容消耗',reachM:'最佳射程',lossM:'失准距离',
   fuelItem:'燃料',fuelCount:'每周期消耗',chargeType:'所需装药',
   body: '交付舰船',
@@ -290,6 +292,7 @@ export const statNames = {
 }
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 export function statValue(s, a, key, n) {
+  if(a.role==='prismDose'&&['phaseRank','waveType','pulseSize'].includes(key))return ({phaseRank:phaseNames,waveType:waveNames,pulseSize:sizeNames})[key][n]
   if(ring(a)&&ringStat(a,key,n))return ringStat(a,key,n)
   if (key === 'scramble' && a.role === 'snare') return dots(n / 1000, 2) + ' km'
   if (key === 'mount') return n === 1 ? '炮塔' : '发射器'

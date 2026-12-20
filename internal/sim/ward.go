@@ -163,6 +163,7 @@ func (p *pilot) checkPower(i int) {
 // stay in an immutable dockside record. Consumables return to the existing
 // pilot supply pool via removeHull (the same accounting as repackaging).
 type retainedHull struct {
+	Prismatic   *prismRack  `json:"prismatic,omitempty"`
 	Magazines   gunDeck     `json:"magazines,omitzero"`
 	Cutters     cuttingTray `json:"cutters,omitzero"`
 	Quay        int64       `json:"quay,omitempty"`
@@ -216,7 +217,7 @@ func (v retainedHull) summary() securedBerth {
 }
 func (p *pilot) reserveHull(port, h int) retainedHull {
 	e, b := &p.Equipment, &p.Rack
-	frame := retainedHull{Magazines: p.Magazines[h], Cutters: p.Cutters[h], Quay: p.Quays[h], Hull: h, Port: port, Serial: e.Order + 1, Fit: e.Ships[h], Paid: e.Paid[h], Instruments: e.Instruments[h], Wear: e.Wear[h], Legacy: p.Installed[h], Paint: p.Paints[h], Head: b.Head[h], Lens: b.Lens[h], Groups: b.Groups[h]}
+	frame := retainedHull{Magazines: p.Magazines[h], Cutters: p.Cutters[h], Quay: p.Quays[h], Hull: h, Port: port, Serial: e.Order + 1, Fit: e.Ships[h], Paid: e.Paid[h], Instruments: e.Instruments[h], Prismatic: e.Prismatic[h], Wear: e.Wear[h], Legacy: p.Installed[h], Paint: p.Paints[h], Head: b.Head[h], Lens: b.Lens[h], Groups: b.Groups[h]}
 	for _, u := range p.Bay.Units {
 		if u.Ship == h {
 			frame.Craft = append(frame.Craft, u)
@@ -239,6 +240,7 @@ func (p *pilot) restoreHull(v retainedHull) {
 	if h != p.Active {
 		p.Berths[h], p.Quays[h] = v.Port+1, v.Quay
 	}
+	e.Prismatic[h] = v.Prismatic
 	e.Ships[h], e.Paid[h], e.Instruments[h], e.Wear[h] = v.Fit, v.Paid, v.Instruments, v.Wear
 	p.Installed[h], p.Paints[h] = v.Legacy, v.Paint
 	b.Head[h], b.Lens[h], b.Groups[h] = v.Head, v.Lens, v.Groups

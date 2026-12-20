@@ -164,6 +164,7 @@ func (p *pilot) removeHull(i int) {
 	p.Rack.Order++
 	p.Equipment.Ships[i] = ""
 	p.Equipment.Instruments[i] = meterRack{}
+	p.Equipment.Prismatic[i] = nil
 	p.Equipment.Wear[i] = wearMap{}
 	p.Equipment.Paid[i] = 0
 	p.Equipment.Order++

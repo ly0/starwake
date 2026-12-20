@@ -1,4 +1,5 @@
 import { esc, num, tab, icon, empty, meter, item, modify } from './chartkit.js'
+import { refraction, prismSigned, prismAct } from './refraction.js'
 import { features } from './traitpanel.js'
 import { shipImg } from './ui.js'
 import { vehicleSpec, pilotingPod } from './capspec.js'
@@ -11,16 +12,16 @@ import { team, bay, fleetAction } from './fleetdesk.js'
 import { pressAction, pressChange } from './pressbay.js'
 import { industry, industryAction } from './cutdeck.js'
 
-const tabs={rack:['tune','装备'],team:['convoy','跳桥与集群'],bay:['depot','维护与克隆'],industry:['quarry','采矿与压缩'],features:['hull','本舰特性']}
-const page=(s,v)=>pilotingPod(s)?'bay':tabs[v.sysTab]?v.sysTab:'rack'
-export function source(s,v){return {item:v.product||0}}
+const tabs={rack:['tune','装备'],prism:['depot','深渊重构'],team:['convoy','跳桥与集群'],bay:['depot','维护与克隆'],industry:['quarry','采矿与压缩'],features:['hull','本舰特性']}
+const page=(s,v)=>pilotingPod(s)&&v.sysTab!=='prism'?'bay':tabs[v.sysTab]?v.sysTab:'rack'
+export function source(s,v){return {item:v.product||0,...(page(s,v)==='prism'?{page:'prism'}:{})}}
 export function request(c,force=false){
   const {s,v,readShip}=c
   if(!readShip||!s.products||!s.scene)return
   const now=performance.now(),p=page(s,v)
   const panel=v.board?.pages?.instruments
   const active=v.product||Math.abs(panel?.slots?.[v.sysSlot]||0)
-  const services=p!=='features'&&(p!=='rack'||bridge(item(s,active))||(!active&&panel?.slots.some(id=>bridge(item(s,Math.abs(id))))))
+  const services=p!=='features'&&p!=='prism'&&(p!=='rack'||bridge(item(s,active))||(!active&&panel?.slots.some(id=>bridge(item(s,Math.abs(id))))))
   const marker=[s.id,s.scene.sector.id,s.scene.sector.orbit,body(s),s.selected,services,s.self.docked,panel?.revision].join('/')
   const fast=p==='rack'&&!s.self.docked&&chamberDevice(item(s,active))
   if(!force&&v.lastSystems&&now-v.lastSystems<(v.lastMarker===marker?(fast?600:1250):250))return
@@ -37,7 +38,7 @@ export function receive(c,m){
 }
 function header(s,v,p){
   const h=body(s),ship=vehicleSpec(s.catalog,h),d=readings(s)
-  const nav=Object.entries(tabs).filter(([key])=>!pilotingPod(s)||key==='bay').map(([to,[glyph,name]])=>tab('pan',icon(glyph,16)+name,{to},p===to?'selected':'')).join('')
+  const nav=Object.entries(tabs).filter(([key])=>!pilotingPod(s)||key==='bay'||key==='prism').map(([to,[glyph,name]])=>tab('pan',icon(glyph,16)+name,{to},p===to?'selected':'')).join('')
   return `<header class="ss-top"><div class="ss-ship">${shipImg(h)}<div><strong>${esc(ship.name)}</strong><small>${esc([ship.code,ship.family].filter(Boolean).join(' · '))}</small></div></div>
     <div class="ss-nav" role="group" aria-label="舰载系统分区">${nav}</div>
     <div class="ss-energy">${d?.capacity?`<div><small>电容</small><span>${num(Math.floor(capacitor(s,d)))} / ${num(d.capacity)} GJ</span></div>${meter(s.self.energy)}`:'<small>舰载系统　Shift + F</small>'}</div></header>`
@@ -46,7 +47,7 @@ export function render(s,v,b){
   const p=page(s,v)
   if(b.pages?.instruments?.hull!==body(s))return empty('等待本舰装配数据','tune')
   const head=header(s,v,p)
-  if(p!=='rack')return head+({team,bay,industry,features}[p])(s,v,b)
+  if(p!=='rack')return head+({team,bay,industry,features,prism:refraction}[p])(s,v,b)
   const k=bank(s,v,b)
   const live=v.sysMode?v.sysMode==='control':k.installed&&!b.docked||(k.a.branch==='commandHead'||chamberDevice(k.a))&&k.installed
   const switcher=`<div class="ss-switch">${modify('设备目录',{sysMode:'browse'},live?'':'selected')}${modify('操作与补给',{sysMode:'control'},live?'selected':'')}</div>`
@@ -76,6 +77,7 @@ export function change(key,el,c){
   }
 }
 export function signed(c,m){
+  prismSigned(c.v,m)
   if(['rackMount','rackDark'].includes(m.done)){
     c.v.product=m.item
     c.v.sysSlot=m.request.slot||0
@@ -85,8 +87,11 @@ export function signed(c,m){
 export function action(op,x,c){
   const {v,s}=c
   if(v.board?.pages?.instruments?.hull!==body(s))return
+  if(op==='prism')return prismAct(x,c)
   if(op==='pan'||op==='equip'){
+    const prior=v.sysTab
     v.sysTab=x.to||'rack'
+    if(prior==='prism'||v.sysTab==='prism')c.need()
     if(x.id){v.product=x.id;v.sysMode='browse';delete v.sysSlot}
     if(v.fields)delete v.fields.zoneRisk
     request(c,true)

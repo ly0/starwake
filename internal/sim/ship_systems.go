@@ -176,7 +176,7 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 			return false
 		}
 		if ringDevice(a) {
-			limit = systemSteps(a.n("cycleMS"))
+			limit = systemSteps(int(math.Ceil(p.projectedUnit(p.Active, r.Slot, a).Stats["cycleMS"])))
 			if !r.Cold || r.Charge != 0 || r.Delay != 0 || r.Gate != 0 || r.System != 0 || r.Cool != 0 || r.Reloading {
 				return false
 			}
@@ -504,7 +504,8 @@ func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
 	return z.igniteSystemClock(p, c, a, 0)
 }
 func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) string {
-	if why := p.unmet(a.Need); why != "" {
+	effective := p.projectedUnit(p.Active, c.Slot, a)
+	if why := p.unmet(effective.Need); why != "" {
 		return why
 	}
 	if a.factor("disallowInHighSec") != 0 && z.info.Security >= .5 {
@@ -535,7 +536,7 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 	}
 	need := float64(draw)
 	if ringDevice(a) {
-		need = a.Stats["drawGJ"]
+		need = effective.Stats["drawGJ"]
 	}
 	cost := need * p.systemGJ(1)
 	if cost > float64(p.Energy)+p.remainderGJ+1e-9 {
@@ -545,7 +546,7 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 	r := systemRun{runRecord: runRecord{ID: a.ID, Slot: c.Slot, Target: c.Target, Charge: c.Charge, Length: cycle, Left: cycle, Cool: p.systemCooldown(a), Repeat: c.Pulse == 2 && canLoop(a)}, risk: c.Mode, mode: c.Note}
 	if ringDevice(a) {
 		r.Heated = c.Note == "hot"
-		interval := p.ringCycleMS(a, r.Heated) - carry
+		interval := p.ringCycleMS(effective, r.Heated) - carry
 		r.Length = systemSteps(interval)
 		r.Left = r.Length
 		r.carryMS = r.Length*TickMS - interval

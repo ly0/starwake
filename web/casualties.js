@@ -69,7 +69,10 @@ function goodsView(d, filter) {
   const r = d.detail
   const list = (r.goods || []).slice()
   if (r.prints) list.push({ item: -1, from: 'cargo', count: r.prints, status: r.printStatus })
-  const lookup = (g) => d.items?.[g.item] || { name: '已登记蓝图', price: 0 }
+  const lookup = (g) => {
+    const card = d.items?.[g.item] || { name: '已登记蓝图', price: 0 }
+    return g.piece ? { ...card, name:'重构 · '+card.name+' #'+g.piece.serial } : card
+  }
   if (!list.length) return '<div class="ls-blank">没有随舰物资或装配记录</div>'
   const chips = Object.entries({ all: '全部', ...outcomes })
     .map(([id, label]) => {

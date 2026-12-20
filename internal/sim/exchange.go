@@ -27,17 +27,18 @@ type receipt struct {
 	Amount int    `json:"amount"`
 }
 type holding struct {
-	Vacated  map[int64]string `json:"vacated,omitempty"`
-	Lands    []*colony        `json:"lands,omitempty"`
-	Deals    int64            `json:"deals,omitempty"`
-	Deeds    []shipDeed       `json:"deeds,omitempty"`
-	Press    *printStore      `json:"press,omitempty"`
-	Lot      *merchantLot     `json:"lot,omitempty"`
-	epoch    uint64
-	Proceeds int             `json:"proceeds"`
-	Vaults   map[int]*locker `json:"vaults"`
-	Open     map[int64]int   `json:"open"`
-	Tape     []receipt       `json:"tape,omitempty"`
+	Transfers []prismReceipt   `json:"transfers,omitempty"`
+	Vacated   map[int64]string `json:"vacated,omitempty"`
+	Lands     []*colony        `json:"lands,omitempty"`
+	Deals     int64            `json:"deals,omitempty"`
+	Deeds     []shipDeed       `json:"deeds,omitempty"`
+	Press     *printStore      `json:"press,omitempty"`
+	Lot       *merchantLot     `json:"lot,omitempty"`
+	epoch     uint64
+	Proceeds  int             `json:"proceeds"`
+	Vaults    map[int]*locker `json:"vaults"`
+	Open      map[int64]int   `json:"open"`
+	Tape      []receipt       `json:"tape,omitempty"`
 }
 type order struct {
 	ID      int64  `json:"id"`

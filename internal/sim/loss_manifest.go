@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 )
 
 // The same numeric namespaces are used at the clearing house and on a
@@ -12,11 +13,12 @@ import (
 const maxLossLines = 8192
 
 type lossLine struct {
-	Item   int    `json:"item"`
-	Count  int    `json:"count"`
-	From   string `json:"from"`
-	Status string `json:"status"`
-	Slot   int    `json:"slot,omitempty"` // one-based physical position
+	Piece  *prismPiece `json:"piece,omitempty"`
+	Item   int         `json:"item"`
+	Count  int         `json:"count"`
+	From   string      `json:"from"`
+	Status string      `json:"status"`
+	Slot   int         `json:"slot,omitempty"` // one-based physical position
 }
 type itemCard struct {
 	Art    int    `json:"art,omitempty"`
@@ -50,6 +52,9 @@ func recoveryCard(k int) itemCard {
 	}
 }
 func (g lossLine) valid() bool {
+	if g.Piece != nil && (!g.Piece.valid() || g.Piece.Base != g.Item || g.Count != 1 || g.From != "instrument" && g.From != "cargo" || g.Status != "space" && g.Status != "lost") {
+		return false
+	}
 	if !cargoKey(g.Item) || g.Count < 1 || g.Count > maxDeposit || g.Slot < 0 || g.Slot > equipmentSlots {
 		return false
 	}
@@ -76,7 +81,7 @@ func (g lossLine) valid() bool {
 }
 func (r *lossLog) line(k, n int, src, outcome string, slot int) {
 	if n > 0 {
-		r.Goods = append(r.Goods, lossLine{k, n, src, outcome, slot})
+		r.Goods = append(r.Goods, lossLine{nil, k, n, src, outcome, slot})
 	}
 }
 func (r *lossLog) estimate() int64 {
@@ -102,6 +107,10 @@ func (r *lossLog) roll(k, n int, src string, slot int) {
 		status = "space"
 	}
 	r.line(k, n, src, status, slot)
+}
+func (r *lossLog) rollPiece(f prismPiece, src string, slot int) {
+	r.roll(f.Base, 1, src, slot)
+	r.Goods[len(r.Goods)-1].Piece = &f
 }
 func (r *lossLog) implants(p *pilot) {
 	if p.Institute == nil {
@@ -160,7 +169,9 @@ func (r *lossLog) equipment(k retainedHull, fuel [4]int) {
 		}
 	}
 	for j, v := range k.Instruments {
-		if v != 0 {
+		if f := k.Prismatic.at(j); f.Serial > 0 {
+			r.rollPiece(f, "instrument", j+1)
+		} else if v != 0 {
 			r.roll(max(v, -v), 1, "instrument", j+1)
 		}
 	}
@@ -179,6 +190,9 @@ func (r *lossLog) equipment(k retainedHull, fuel [4]int) {
 // Uncrewed and abyssal losses have no rescue operator. Do not merge a
 // stack in a dedicated bay with a different stack in the hold before rolls.
 func (r *lossLog) unprotected(d *driftHold) {
+	for _, u := range d.Prisms {
+		r.rollPiece(u, "cargo", 0)
+	}
 	r.roll(ore, d.Ore, "cargo", 0)
 	for i, n := range d.Goods {
 		r.roll(i, n, "cargo", 0)
@@ -203,16 +217,37 @@ func (r *lossLog) unprotected(d *driftHold) {
 		r.PrintStatus = "lost"
 	}
 }
+
+// An index in the destruction report is stable when other cargo is removed.
+// It is never a product ID or accepted as one by the exchange.
+const wreckPieceKey = 60000
+
+func (r *lossLog) fragments() map[int]prismPiece {
+	var a map[int]prismPiece
+	for i, g := range r.Goods {
+		if g.Piece != nil && g.Status == "space" {
+			if a == nil {
+				a = map[int]prismPiece{}
+			}
+			a[wreckPieceKey+i] = *g.Piece
+		}
+	}
+	return a
+}
 func (r *lossLog) remaining() map[int]int {
 	var a map[int]int
-	for _, g := range r.Goods {
+	for i, g := range r.Goods {
 		if g.Status != "space" {
 			continue
 		}
 		if a == nil {
 			a = make(map[int]int)
 		}
-		a[g.Item] += g.Count
+		if g.Piece != nil {
+			a[wreckPieceKey+i] = 1
+		} else {
+			a[g.Item] += g.Count
+		}
 	}
 	return a
 }
@@ -258,15 +293,26 @@ func (p *pilot) collectable(k, n int) int {
 		return max(0, min(n, maxDeposit-p.balance(k), p.room()))
 	}
 }
-func (p *pilot) planManifest(items map[int]int) (driftHold, int, string) {
+func (p *pilot) planWreck(items map[int]int, pieces map[int]prismPiece) (driftHold, int, string) {
 	if p.inCapsule() || len(items) == 0 {
 		return driftHold{}, 0, "太空舱没有货舱，请驾驶舰船回收"
 	}
 	d := p.looseCargo()
 	d.Kits = d.Kits.copy()
+	if len(pieces) > 0 {
+		d.Prisms = slices.Clone(d.Prisms)
+	}
 	load := 0
 	litres := p.holdLitres(p.Load)
 	for k, n := range items {
+		if f, ok := pieces[k]; ok {
+			if n != 1 || !f.valid() {
+				return driftHold{}, 0, "重构序号已变化"
+			}
+			d.Prisms = append(d.Prisms, f)
+			load += f.space()
+			continue
+		}
 		if n < 1 || n > p.collectable(k, n) {
 			return driftHold{}, 0, "货舱空间或堆叠上限不足，请分批取走"
 		}
@@ -294,11 +340,12 @@ func (p *pilot) planManifest(items map[int]int) (driftHold, int, string) {
 
 	return d, load, ""
 }
-func (p *pilot) takeManifest(items map[int]int) string {
-	d, load, why := p.planManifest(items)
+func (p *pilot) takeWreck(items map[int]int, pieces map[int]prismPiece) string {
+	d, load, why := p.planWreck(items, pieces)
 	if why != "" {
 		return why
 	}
+	p.Prisms = d.Prisms
 	p.Freight += load - (d.Ore - p.Cargo)
 	p.Cargo, p.Items, p.Crates, p.Equipment.Cargo, p.Load = d.Ore, d.Goods, d.Parcels, d.Parts, d.Kits
 	p.dirty()

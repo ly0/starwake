@@ -18,6 +18,7 @@ import {
 import { realmOf } from './reach.js'
 import * as sky from './signalroom.js'
 import * as spectrum from './sciencerack.js'
+import {prismSheet} from './refraction.js'
 import * as shipboard from './shipboard.js'
 import {clearReadings} from './shipdevices.js'
 import * as bearings from './bearings.js'
@@ -210,7 +211,7 @@ function sheet(s, v) {
       .join('')
   return `<div class="ct-veil"><div class="ct-sheet" role="alertdialog" aria-modal="true" aria-labelledby="ct-title">
     <div class="ct-heading"><strong id="ct-title">${esc(q.label || (q.blocked ? '未满足操作条件' : '确认交割'))}</strong><span>${icon(q.blocked ? 'info' : 'wallet', 19)}</span></div>
-    ${q.office ? orbitalSheet(s,q) : ''}
+    ${q.office ? orbitalSheet(s,q) : ''}${prismSheet(s,w)}
     ${note(esc(q.warning), 'caution')}${note(esc(q.blocked), 'alert')}
     ${q.fills?.length ? `<div class="ct-facts">${q.fills.map((f) => stat('订单 #' + f.id, num(f.units) + ' × ' + credit(f.price))).join('')}</div>` : ''}
     ${q.left ? note((q.action === 'cancel' ? '退回库存　' : '未成交，继续挂单　') + num(q.left) + ' 件') : ''}
@@ -219,7 +220,7 @@ function sheet(s, v) {
     ${lines('个人仓库', q.vault)}${lines(w.port<0 && q.port>=0?'主站驳运':'本站', q.changes)} ${lines('货舱', q.cargo)}${lines('外置货架', q.bulk)}
     ${q.wait > 0 ? note((q.action === 'dose' ? '持续时间　' : q.action === 'swap' ? '跨站冷却　' : '预计耗时　') + remaining(q.wait)) : ''}
     ${q.charge || q.credit ? `<div class="ct-stats">${stat('付出', credit(q.charge), 'ct-gold')}${stat('收入', credit(q.credit), 'ct-good')}${stat('结算后', credit(w.balance - q.charge + q.credit))}</div>` : ''}
-    <div class="ct-confirm">${tab('abort', q.blocked ? '知道了' : '取消', {}, '', v.sending ? '正在处理' : '')}${q.blocked ? '' : tab('commit', v.sending ? '正在处理…' : q.office ? (q.office.mode==='scrap'?'永久拆毁':'付款并接收') : '确认执行', { sequence: w.request.sequence }, q.office?.mode==='scrap'?'red':'primary', v.sending ? '正在处理' : '')}</div>
+    <div class="ct-confirm">${tab('abort', q.blocked ? '知道了' : '取消', {}, '', v.sending ? '正在处理' : '')}${q.blocked ? '' : tab('commit', v.sending ? '正在处理…' : q.office ? (q.office.mode==='scrap'?'永久拆毁':'付款并接收') : ({prismCreate:'确认永久重构',prismMelt:'确认拆解',prismBuy:'接受并交割',prismOffer:'签发合同'})[q.action]||'确认执行', { sequence: w.request.sequence }, q.office?.mode==='scrap'||q.action==='prismMelt'?'red':'primary', v.sending ? '正在处理' : '')}</div>
   </div></div>`
 }
 export function render(s, v) {

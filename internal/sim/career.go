@@ -68,6 +68,7 @@ type assignment struct {
 }
 
 type career struct {
+	Prisms        prismPack                `json:"prisms,omitempty"`
 	Recon         reconArchive             `json:"recon,omitempty"`
 	ServiceLog    operationLog             `json:"serviceLog,omitzero"`
 	Magazines     map[int]gunDeck          `json:"magazines,omitempty"`
@@ -173,6 +174,7 @@ func (p *pilot) copyCareer() *career {
 	}
 	c := p.career
 	p.preserveAir(&c)
+	c.Prisms = slices.Clone(c.Prisms)
 	c.Lockers = slices.Clone(c.Lockers) // Immutable sealed frames have immutable wing lists.
 	c.Passbook = slices.Clone(c.Passbook)
 	c.Polar = slices.Clone(c.Polar)
@@ -243,7 +245,7 @@ func (c *career) loadoutPower(class int, slots loadout) (int, bool) {
 }
 
 func (c *career) valid() bool {
-	if !c.Recon.valid() || !c.ServiceLog.valid() {
+	if !c.validPrisms() || !c.Recon.valid() || !c.ServiceLog.valid() {
 		return false
 	}
 	if !c.Escape.valid() || c.PodDeaths < 0 || c.PodDeaths > maxBalance || c.NoStarter && c.Owned&1 != 0 || c.LastShip < 0 || c.LastShip > hullCount || c.TransferUntil < 0 || c.TransferUntil > 1<<52 || c.Active != capsuleClass && c.LastShip != 0 {

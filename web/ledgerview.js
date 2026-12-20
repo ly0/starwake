@@ -73,8 +73,9 @@ function routeFor(a) {
   return (a.stats?.keys||a.stats?.dies||a.branch==='dispatch'?jump('consulate','云海交换所',{certificate:a.stats?.dies||a.id, ...(a.role==='annals'?{tender:1}:{})},'small'):'')+destinationFor(a)
 }
 function destinationFor(a) {
+  if(a.role==='prismDose')return jump('systems','深渊重构',{sysTab:'prism',psMode:'make',psDose:a.id,psOnly:0,product:a.id})
   if(a.branch==='drillGlass'||a.branch==='phaseOre')return jump('systems','采矿与压缩',{product:a.id,sysTab:'industry'})
-  if(a.group==='capital')return jump('systems',a.stats?.rack?'舰载系统装配':'操作与补给',{
+  if(a.group==='capital')return (a.role==='ringPulse'&&a.stats.pulseSize!==1&&a.id!==8210?jump('systems','重构',{sysTab:'prism',psMode:'make',psBase:a.id,psOnly:a.id,psDose:0},'small'):'')+jump('systems',a.stats?.rack?'舰载系统装配':'操作与补给',{
     product:a.stats?.rack?a.id:0,sysAmmo:a.id,sysMode:a.stats?.rack?'browse':'control'
   })
   if (hasKeel(a)) return jump('stead','设施生产',{product:a.id,yardTab:'workshop'})

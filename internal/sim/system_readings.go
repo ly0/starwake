@@ -235,6 +235,7 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			if a == nil || a.Flight == nil {
 				continue
 			}
+			a = p.projectedUnit(p.Active, slot, a)
 			unit := p.systemPrice(slot, id, a)
 			if a.Role == linkRole && id > 0 {
 				unit.Link = z.checkMandate(p, a, &systemRun{runRecord: runRecord{Target: target}}, true)
@@ -266,6 +267,9 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			if ringDevice(a) {
 				var why string
 				unit.Ring, why = z.ringRead(p, a, slot)
+				if f := p.Equipment.Prismatic[p.Active].at(slot); f.Serial > 0 && unit.Ring != nil {
+					unit.Ring.Piece = &f
+				}
 				if unit.Block == "" {
 					unit.Block = why
 				}

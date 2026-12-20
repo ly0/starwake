@@ -1,3 +1,4 @@
+import { mountedPrism } from './prismatic.js'
 // Slot numbering and the shareable format mirror internal/sim/fitting.go.
 // A fitting contains no pilot identifier, market prices, skill levels or ammunition inventory.
 import { decode as legacy, codeOf, installed } from './coredata.js'
@@ -19,7 +20,7 @@ export const partNo = (n) => (n >= 21 && n <= 26 ? n - 21 : -1)
 export const off = (n) => n >= 128
 export const fitted = (s, h = s.self.class || 0) => s.brief.career.equipment?.ships?.[h] || ''
 export const carried = (s, h) => s.brief?.career?.equipment?.instruments?.[h] || []
-export const carriedAt = (s, h, i) => s.products?.articles?.[Math.abs(carried(s, h)[i]) - 5000]
+export const carriedAt = (s, h, i) => mountedPrism(s.products?.articles?.[Math.abs(carried(s, h)[i]) - 5000],s.brief?.career?.equipment?.prismatic?.[h]?.[i])
 export const fittedKey = (s, h) => fitted(s, h) || codeOf(installed(s, h))
 export const wearFee = (s, h) => 3 * (s.brief.career.equipment?.wear?.[h] || []).reduce((a, b) => a + b, 0)
 export const currentFrame = (s, h) => s.catalog.frames[h]

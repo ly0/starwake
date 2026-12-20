@@ -191,15 +191,15 @@ func TestPlayerWreckCargoNamespaces(t *testing.T) {
 	start := p.room()
 	other := maps.Clone(cases)
 	other[ore] = start
-	if why := p.takeManifest(other); why == "" || p.loaded() != 0 || len(p.Load) > 0 || p.Equipment.Cargo[80] != 0 {
+	if why := p.takeWreck(other, nil); why == "" || p.loaded() != 0 || len(p.Load) > 0 || p.Equipment.Cargo[80] != 0 {
 		t.Fatal("failed transfer was not atomic")
 	}
 	for _, id := range []int{-1, 999, 1000, 10000000, partOffset + 21} {
-		if p.takeManifest(map[int]int{id: 1}) == "" || p.loaded() != 0 {
+		if p.takeWreck(map[int]int{id: 1}, nil) == "" || p.loaded() != 0 {
 			t.Fatal("invalid transfer", id)
 		}
 	}
-	if why := p.takeManifest(cases); why != "" {
+	if why := p.takeWreck(cases, nil); why != "" {
 		t.Fatal(why)
 	}
 	expected := 4 + 6 + codex.Hardware[80].Volume + 1 + (product(k).Volume*2+999)/1000

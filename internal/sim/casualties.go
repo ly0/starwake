@@ -177,6 +177,12 @@ func (l *ledger) checkLosses(known map[string]string, tickets map[int64]string) 
 				references[r.Wreck] = r.ID
 				if v := l.Wrecks[r.Wreck]; v != nil && shared[r.ID] == nil {
 					full := r.remaining()
+					pieces := r.fragments()
+					for k, f := range v.Pieces {
+						if f != pieces[k] {
+							return fmt.Errorf("unexpected wreck refraction %d", r.Wreck)
+						}
+					}
 					// Removing cargo is irreversible. The live container must
 					// always be a subset of the archived drop.
 					for k, n := range v.Stacks {
@@ -221,7 +227,14 @@ func (r *lossLog) valid(known map[string]string) bool {
 		}
 		total += b.Applied
 	}
+	seen := map[int64]bool{}
 	for _, g := range r.Goods {
+		if f := g.Piece; f != nil {
+			if seen[f.Serial] || f.Serial >= r.ID || r.Mode == "abyss" && g.Status == "space" {
+				return false
+			}
+			seen[f.Serial] = true
+		}
 		if !g.valid() {
 			return false
 		}

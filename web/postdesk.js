@@ -1092,6 +1092,7 @@ function safety(s, v, b, y) {
        return `<div class="ct-card">
   ${title((o.corp ? '军团 · ' : '') + esc(o.title), o.free ? '剩余 ' + when(s, o.drop + 7200) : when(s, end, '可以领取'))}
   ${pair('原星系', esc(o.realm < 4096 ? stars[o.realm].name : seaName(o.realm)))}
+  ${o.piece?.serial?line(s,item(s,o.piece.base),pads(jump('systems','序号 #'+o.piece.serial,{sysTab:'prism',psMode:'vault',psId:o.piece.serial},'small'),quote(o.free?'拾取':'提取','prismClaim',{ticket:o.id,profile:o.piece.serial},0,'small',why)),'重构'):' '}
   ${rowsOf(o.sealed)
     .map(([id, n]) => {
       const key = 'lot' + o.id + '-' + id,

@@ -42,6 +42,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, p, q)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "refraction" {
+		*clock = time.Now().Unix()
+		a, b := atelierPair(t, w, ids)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "radial" || stage == "radialDock" || stage == "radialWear" || stage == "radialBan" {
 		*clock = time.Now().Unix()
 		sys := 1090

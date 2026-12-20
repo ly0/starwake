@@ -13,6 +13,7 @@ const boardingKM = 6.5
 // Only the hull, bay and physical cargo change custody. A pilot's wallet,
 // work queue, faction status, licences, jump fatigue and implants never do.
 type driftHold struct {
+	Prisms  prismPack             `json:"prisms,omitempty"`
 	Deck    *shipDeck             `json:"deck,omitempty"`
 	Plates  []blueprint           `json:"prints,omitempty"`
 	Ore     int                   `json:"ore,omitempty"`
@@ -41,9 +42,10 @@ type adriftHull struct {
 
 func emptyShipID(n int64) string { return "vacant-" + strconv.FormatInt(n, 36) }
 func (p *pilot) looseCargo() driftHold {
-	return driftHold{Ore: p.Cargo, Goods: p.Items, Parts: p.Equipment.Cargo, Kits: p.Load, Shelves: p.sleeves, Books: p.Books.Hold, Parcels: p.Crates}
+	return driftHold{Prisms: p.Prisms, Ore: p.Cargo, Goods: p.Items, Parts: p.Equipment.Cargo, Kits: p.Load, Shelves: p.sleeves, Books: p.Books.Hold, Parcels: p.Crates}
 }
 func (p *pilot) clearLooseCargo() {
+	p.Prisms = nil
 	p.Cargo, p.Freight, p.Items = 0, 0, inventory{}
 	clear(p.Equipment.Cargo[:])
 	p.Load, p.sleeves, p.Books.Hold, p.Crates = nil, compactCases{}, shelf{}, parcelHold{}
@@ -61,6 +63,7 @@ func (p *pilot) unloadHull() driftHold {
 	return d
 }
 func (d *driftHold) install(p *pilot) {
+	p.Prisms = slices.Clone(d.Prisms)
 	p.Cargo, p.Items, p.Equipment.Cargo = d.Ore, d.Goods, d.Parts
 	p.Load, p.sleeves, p.Books.Hold, p.Crates = d.Kits.copy(), d.Shelves, d.Books, d.Parcels
 	p.Engine.Tanks[p.Active] = d.Fuel
@@ -70,7 +73,7 @@ func (d *driftHold) install(p *pilot) {
 	p.Freight = d.ordinarySpace(p)
 }
 func (d *driftHold) valid(id int) bool {
-	if d.Ore < 0 || d.Ore > maxDeposit || d.Goods[ore] != 0 || !d.Kits.valid(maxDeposit) || d.Kits.space() > maxDeposit || len(d.Truss) != 0 && id != 5 {
+	if !d.Prisms.valid(map[int64]bool{}) || d.Ore < 0 || d.Ore > maxDeposit || d.Goods[ore] != 0 || !d.Kits.valid(maxDeposit) || d.Kits.space() > maxDeposit || len(d.Truss) != 0 && id != 5 {
 		return false
 	}
 	for _, n := range d.Goods {
@@ -122,7 +125,7 @@ func (v *adriftHull) valid(serial int64, names map[string]string) bool {
 	return e.Livery == int(k.Paint) && validEmptyFrame(k)
 }
 func validEmptyFrame(k retainedHull) bool {
-	if !k.Magazines.valid(k.Instruments) || k.Fit == "" && k.Magazines != (gunDeck{}) {
+	if !k.Prismatic.valid(k.Instruments, map[int64]bool{}) || !k.Magazines.valid(k.Instruments) || k.Fit == "" && k.Magazines != (gunDeck{}) {
 		return false
 	}
 	if !k.Cutters.valid(k.Hull) || k.Fit == "" && k.Cutters != (cuttingTray{}) {

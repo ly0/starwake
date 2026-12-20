@@ -28,21 +28,22 @@ func (c Command) UsesRoster() bool {
 }
 
 type ringView struct {
-	Cost    float64 `json:"cost"`
-	Cycle   int     `json:"cycle"`
-	Fast    int     `json:"fast"`
-	Shell   int     `json:"shell"`
-	Cutoff  int     `json:"cutoff"`
-	Nearest string  `json:"nearest,omitempty"`
-	Gap     int     `json:"gap"`
-	Heat    float64 `json:"heat"`
-	Chance  float64 `json:"chance"`
-	Wear    int     `json:"wear"`
-	Hot     bool    `json:"hot"`
-	Count   int     `json:"count"`
-	Risk    int     `json:"risk"`
-	Drones  int     `json:"drones"`
-	Charges int     `json:"charges"`
+	Piece   *prismPiece `json:"piece,omitempty"`
+	Cost    float64     `json:"cost"`
+	Cycle   int         `json:"cycle"`
+	Fast    int         `json:"fast"`
+	Shell   int         `json:"shell"`
+	Cutoff  int         `json:"cutoff"`
+	Nearest string      `json:"nearest,omitempty"`
+	Gap     int         `json:"gap"`
+	Heat    float64     `json:"heat"`
+	Chance  float64     `json:"chance"`
+	Wear    int         `json:"wear"`
+	Hot     bool        `json:"hot"`
+	Count   int         `json:"count"`
+	Risk    int         `json:"risk"`
+	Drones  int         `json:"drones"`
+	Charges int         `json:"charges"`
 }
 
 func (p *pilot) ringCycleMS(a *article, hot bool) int {

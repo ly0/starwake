@@ -182,12 +182,16 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 	}
 	for weather := range 5 {
-		for grade := 0; grade < 6; grade++ {
+		for grade := 0; grade <= 6; grade++ {
 			src := byBranch["filament"][weather*7+grade]
 			if have[src] == "" {
 				t.Fatal("missing entry line", src)
 			}
-			for range 13 {
+			tries := 13
+			if grade == 6 {
+				tries = 720
+			}
+			for range tries {
 				s := h.createSite(0, abyss, grade, *now)
 				s.Weather, s.Capacity = weather, 3
 				for at := range s.Rooms {
@@ -340,7 +344,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 419 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 455 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

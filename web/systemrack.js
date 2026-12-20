@@ -1,3 +1,4 @@
+import { mountedPrism } from './prismatic.js'
 import { fieldSettings } from './fieldguard.js'
 import { esc, num, input, field, option, dots, icon, tab, modify, pair, title, note, pads, meter, pct, go, jump, learn, item, quote, credit, cubic, empty } from './chartkit.js'
 import { slots, hotkey, labelOf } from './fitdata.js'
@@ -38,12 +39,12 @@ export function bank(s,v,b){
   const q=field(v,'sysSearch','').trim().toLocaleLowerCase()
   const group=restrict==='ready'?local:restrict==='fitted'?all.filter(x=>installed.includes(x)):restrict==='mine'?all.filter(x=>held(b,x)):all
   const list=group.filter(x=>(!kind||x.branch===kind)&&(kind!=='radialPulse'||ringMatches(v,x))&&(!q||[x.name,x.id,branches[x.branch],useText(x)].join(' ').toLocaleLowerCase().includes(q)))
-  return {m,a,slot,all,local,list,restrict,kind,installed:Math.abs(m.slots[slot])===a.id}
+  return {m,a:mountedPrism(a,m.pieces?.[slot]),slot,all,local,list,restrict,kind,installed:Math.abs(m.slots[slot])===a.id}
 }
 function socket(s,m,i,slot){
-  const id=m.slots[i],legacy=m.base[i]&127,unit=item(s,Math.abs(id)),part=s.catalog.hardware[legacy]
+  const id=m.slots[i],legacy=m.base[i]&127,unit=mountedPrism(item(s,Math.abs(id)),m.pieces?.[i]),part=s.catalog.hardware[legacy]
   const run=at(s,i),off=id<0||m.base[i]>=128,label=labelOf(i)+' · '+(unit?.name||(legacy?part?.name:'空槽'))
-  const cls=(i===slot?' selected':'')+(off?' dark':'')+(run?' lit':'')+(!legacy&&!unit?' free':'')
+  const cls=(unit?.piece?' ps-seat':'')+(i===slot?' selected':'')+(off?' dark':'')+(run?' lit':'')+(!legacy&&!unit?' free':'')
   const state=off?'离线':run?phase(run)+' '+clockText(run.delay||run.left||run.cool):''
   const art=unit?plate(unit,'',false):legacy?tile(legacy):icon('plus',13)
   const title=label+'　'+hotkey(i)+(state?' · '+state:'')
@@ -51,7 +52,7 @@ function socket(s,m,i,slot){
   return `<button type="button" class="ss-seat${cls}" data-key="mount-${i}-${id}-${legacy}" data-do="ct" data-cmd="socket" data-meta="${esc(JSON.stringify({i,cmd,product:unit?.id||0}))}" title="${esc(title)}" aria-label="${esc(title)}" aria-pressed="${i===slot}" style="--progress:${duration(run,unit,m.hull)*100}%">${art}<span>${i%8+1}</span>${off?'<i>停</i>':''}</button>`
 }
 function fitDelta(s,m,a,slot,b) {
-  const prior=m.slots[slot]>0?item(s,m.slots[slot]):null
+  const prior=m.slots[slot]>0?mountedPrism(item(s,m.slots[slot]),m.pieces?.[slot]):null
   const old=instrumentUse(s,m.hull,prior,b.ranks)
   const next=instrumentUse(s,m.hull,a,b.ranks)
   return k=>{
@@ -125,6 +126,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const loaded = wear?'请先在舰船装配中维修热损伤':!chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
   const why=!m.fitted?'请先在常规装配启用槽位':!carriers(a,m.hull)?'当前舰型无法使用此设备':slot<0?'当前舰船没有'+rack:
     conflict?'请在常规装配中先卸下'+esc(s.catalog.hardware[conflict].name):
+    !installed&&m.pieces?.[slot]?.serial?'请先按序号卸下重构设备':
     !installed&&limits.physical?limits.physical:
     !installed&&loaded?loaded:
     b.docked?'':b.service?esc(b.service.blocked||''):'请停靠或靠近授权的维护舱至 2,500 m 内'
@@ -136,7 +138,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const installedUI=()=>{
     if(b.docked || b.service) return pads(
       action(toggle?'设为离线':'上线',toggle?'rackOff':'rackOn',toggle?'small':'small primary',toggle?'':wear>=100?'先维修热损伤':enough),
-      action(b.docked?'卸入机库':'卸入货舱','rackLeave','small',loaded),learn(a.id,'市场','small'))
+      a.piece?quote(b.docked?'卸入机库':'卸入货舱','prismRemove',{slot,ticket,profile:a.piece.serial,profileRevision:m.revision,mode:b.docked?'vault':'cargo'},a.id,'small',why||loaded):action(b.docked?'卸入机库':'卸入货舱','rackLeave','small',loaded),learn(a.id,'市场','small'))
     return pads(learn(a.id,'市场','small'),tab('pan','现场维护',{to:'bay'},'small'))
   }
   const installUI=()=>{
@@ -186,7 +188,7 @@ export function casting(s,v,b,k){
   return `<article class="ss-cast" data-key="details-${a.id}">
     <header><h3>${esc(a.name)}</h3><span class="${installed&&m.slots[slot]>0?'ct-good':''}">${head}</span></header>${mount}
     <div class="ss-bill">${base.join('<i></i>')}</div>
-    ${fitting(s,v,b,k)}${plot}
+    ${fitting(s,v,b,k)}${a.piece?modify('核对重构属性　#'+a.piece.serial,{sysTab:'prism',psMode:'vault',psId:a.piece.serial,request:true},'small ps-link'):ring(a)&&s.products.articles.some(x=>x.pattern?.accepted.includes(a.id))?modify('查看适配的重构剂',{sysTab:'prism',psMode:'make',psBase:a.id,psOnly:a.id,psDose:0,request:true},'small ps-link'):''}${plot}
     <div class="ss-spec">
       <p>${esc(useText(a,u))}</p>
       <div class="ss-stats">${timing.map(([name,value])=>pair(name,value)).join('')}</div>

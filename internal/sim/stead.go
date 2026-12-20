@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	PrismLoads  map[string]int       `json:"prismLoads,omitempty"`
 	Azimuth     int                  `json:"azimuth,omitempty"`
 	Radio       radioService         `json:"radio,omitzero"`
 	Drive       relayDrive           `json:"drive,omitzero"`
@@ -107,6 +108,7 @@ func (x *stead) clone() *stead {
 	y.Lunar = x.Lunar.copy()
 	y.Pump = x.Pump.copy()
 	y.Guests = maps.Clone(x.Guests)
+	y.PrismLoads = maps.Clone(x.PrismLoads)
 	y.Stalls = slices.Clone(x.Stalls)
 	y.Jobs = slices.Clone(x.Jobs)
 	y.Locker = x.Locker.copy()

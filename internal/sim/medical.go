@@ -204,6 +204,11 @@ func (z *sector) recoverFreight(p *pilot, r *escapeReport, log *lossLog) {
 			}
 		}
 		stash(p.Load, "cargo")
+		for _, f := range p.Prisms {
+			log.rollPiece(f, "cargo", 0)
+			r.Lost++
+		}
+		p.Prisms = nil
 		if p.Active == 5 {
 			stash(p.Truss, "truss")
 			p.Truss = nil

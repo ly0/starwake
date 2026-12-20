@@ -1,3 +1,4 @@
+import { mountedPrism } from './prismatic.js'
 import { ringHotkey } from './projectors.js'
 import { fieldSettings } from './fieldguard.js'
 import { battery, chamberDevice, chamber, probeDescription, fitsCharge } from './gunstock.js'
@@ -47,6 +48,7 @@ export const duration = (r,a,h) => {
 }
 export const rackState = (s,i) => ({tab:'shipSystems',sysSlot:i,product:carriedAt(s,body(s),i)?.id||0,sysTab:'rack'})
 export function deviceButton(s,i,id,a) {
+  a=mountedPrism(a,readUnit(s,i)?.ring?.piece||s.brief?.career?.equipment?.prismatic?.[body(s)]?.[i])
   const r=at(s,i),off=id<0, state=off?'离线':phase(r), name=labelOf(i)+' · '+a.name, key=hotkey(i)
   const time=remaining(r)
   const pack=chamberDevice(a)?chamber(s,i):null

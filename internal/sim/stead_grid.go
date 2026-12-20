@@ -502,15 +502,16 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 }
 
 type safetyLot struct {
-	Corporation int64     `json:"corp,omitempty"`
-	ID          int64     `json:"id"`
-	Owner       string    `json:"owner"`
-	Realm       int       `json:"realm"`
-	Way         int       `json:"way"`
-	Drop        int64     `json:"drop"`
-	Sealed      stockpile `json:"sealed"`
-	Title       string    `json:"title"`
-	Free        bool      `json:"free"`
+	Piece       prismPiece `json:"piece,omitzero"`
+	Corporation int64      `json:"corp,omitempty"`
+	ID          int64      `json:"id"`
+	Owner       string     `json:"owner"`
+	Realm       int        `json:"realm"`
+	Way         int        `json:"way"`
+	Drop        int64      `json:"drop"`
+	Sealed      stockpile  `json:"sealed"`
+	Title       string     `json:"title"`
+	Free        bool       `json:"free"`
 }
 
 func (h *clearingHouse) evacuate(x *stead, now int64) {
@@ -528,6 +529,16 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 		h.Safety[k] = safetyLot{ID: k, Owner: owner, Corporation: corp, Realm: x.Realm, Way: x.Way, Drop: now, Sealed: b, Title: x.Title, Free: free}
 	}
 	lost := x.Realm >= SectorCount || x.stripped(now) || x.mobile() || x.starbase()
+	if len(x.PrismLoads) > 0 {
+		for id, b := range h.PrismBank {
+			if b.Yard != x.ID {
+				continue
+			}
+			k := h.next()
+			h.Safety[k] = safetyLot{ID: k, Owner: b.Owner, Realm: x.Realm, Way: x.Way, Drop: now, Title: x.Title, Free: lost, Piece: b.Piece}
+			h.leaveShelf(id)
+		}
+	}
 	for _, o := range x.Stalls {
 		pack(o.Pilot, 0, stockpile{o.Item: o.Count}, lost)
 	}
@@ -587,6 +598,9 @@ func (t *workTx) releaseLot() string {
 		if b.Realm != t.p.sector && b.Drop+20*86400 > now {
 			return "前 20 天只能在原星系取回"
 		}
+	}
+	if b.Piece.Serial != 0 || r.Action == "prismClaim" {
+		return t.claimPrism(b)
 	}
 	v := t.item
 	if v == nil || r.Count <= 0 || b.Sealed[v.ID] < r.Count {

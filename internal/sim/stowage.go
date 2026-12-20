@@ -28,7 +28,16 @@ type storedParcel struct {
 	Vault int `json:"vault"`
 }
 
+type stowedPrism struct {
+	Serial int64  `json:"serial"`
+	Name   string `json:"name"`
+	Art    int    `json:"art"`
+	Volume int    `json:"volume"`
+	Ship   bool   `json:"ship"`
+	Locked bool   `json:"locked"`
+}
 type storeView struct {
+	Prisms   []stowedPrism  `json:"prisms,omitempty"`
 	Parcels  []storedParcel `json:"parcels,omitempty"`
 	Parts    moduleStack    `json:"parts,omitzero"`
 	Type     string         `json:"type"`
@@ -62,6 +71,7 @@ func (z *sector) storeView(p *pilot, now int64) storeView {
 	id := z.berth()
 	v := storeView{Type: "stores", Time: now, Port: id, Docked: p.Docked, Revision: p.Revision,
 		Class: p.Class, Capacity: p.Capacity, Used: p.loaded(), Reserved: p.ship.Units, Limit: maxDeposit, Ship: p.Items}
+	v.Prisms = z.world.hub.prismCargo(p, id, now)
 	v.Ship[ore] = p.Cargo
 	if a := m.Investors[p.ID]; a != nil && a.Vaults[id] != nil {
 		v.Vault = a.Vaults[id].Items

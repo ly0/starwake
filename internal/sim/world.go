@@ -385,7 +385,7 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 			}
 			p.career = *s.Career
 			p.mind = p.Institute.effects()
-			p.Freight = p.Task.Units + p.Books.Hold.total() + p.Equipment.cargoSpace() + p.Crates.space() + p.Load.space()
+			p.Freight = p.Prisms.space() + p.Task.Units + p.Books.Hold.total() + p.Equipment.cargoSpace() + p.Crates.space() + p.Load.space()
 			for _, n := range p.Items {
 				p.Freight += n
 			}

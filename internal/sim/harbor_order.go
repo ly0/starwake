@@ -41,6 +41,9 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Registered  *prismDeposit    `json:"registered,omitempty"`
+	Terms       *prismTerms      `json:"terms,omitempty"`
+	Piece       *prismPiece      `json:"piece,omitempty"`
 	Office      *portInvoice     `json:"office,omitempty"`
 	Crew        []routeRevision  `json:"crew,omitempty"`
 	Connections []crewLane       `json:"connections,omitempty"`
@@ -66,6 +69,7 @@ type workQuote struct {
 	Mounts      *instrumentPanel `json:"mounts,omitempty"`
 }
 type workView struct {
+	Made        *prismPiece       `json:"made,omitempty"`
 	Holds       *bayManifest      `json:"holds,omitempty"`
 	Shipyard    *assemblyPlan     `json:"shipyard,omitempty"`
 	Binder      *binderSpec       `json:"binder,omitempty"`
@@ -161,6 +165,9 @@ func (z *sector) workbench(p *pilot, c Command, now int64, commit bool) []byte {
 			msg, done = q.Label, q.Action
 			req.Action = ""
 			tx = build()
+			if done == "prismCreate" {
+				tx.view.Made = q.Piece
+			}
 		}
 		tx.view.Message, tx.view.Done = msg, done
 		p.notice(msg)
@@ -242,6 +249,9 @@ func (t *workTx) populate(c Command) {
 		v.Pages["consulate"] = t.desk()
 	}
 	v.Service = t.nearestService()
+	if t.req.Page == "prism" || prismAction(t.req.Action) {
+		t.prismBoard()
+	}
 	if p.Citadel != 0 && (t.req.Page == "systems" || rackOrder(t.req.Action)) {
 		if x := t.h.yard(p.Citadel, t.now); t.atCitadel(x) && x.permitted(t.h, p.ID, "refit") {
 			v.Stock = x.Vault[p.ID]
@@ -386,6 +396,9 @@ func (t *workTx) sign() {
 }
 func (t *workTx) plan() string {
 	r, p := t.req, t.p
+	if prismAction(r.Action) {
+		return t.prismPlan()
+	}
 	if p.Citadel != 0 && rackOrder(r.Action) {
 		return t.privateFitting()
 	}

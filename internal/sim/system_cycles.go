@@ -158,7 +158,7 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	}
 	switch a.Role {
 	case ringRole:
-		return z.checkRing(p, a, c)
+		return z.checkRing(p, p.projectedUnit(p.Active, c.Slot, a), c)
 	case linkRole:
 		v := z.checkMandate(p, a, r, false)
 		if v.Why == "" && c.Note != v.Intent {
@@ -221,7 +221,7 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 	p.releaseJump(z.world.now())
 	p.castLoose()
 	if ringDevice(a) {
-		z.fireRing(p, a, r)
+		z.fireRing(p, p.projectedUnit(p.Active, r.Slot, a), r)
 		return
 	}
 	if p.anchored() {

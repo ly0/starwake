@@ -48,6 +48,28 @@ function script(name,js){
     js=js.replace("e.blend + '.blend'",`'${external('tools/ship/hangar/')}' + e.blend + '.blend'`)
   return js
 }
+// Keep the offline exhibits self contained. On Pages the selected frame can
+// load independently and two exhibits can share the exact same image bytes.
+const galleries=new Map([
+  ['output/白鹿庭医研院-同尺实测.html',54], ['output/Starwake-151.html',27],
+  ['output/Starwake-return.html',18], ['output/白鹿径-星门实测.html',229],
+  ['output/Starwake-150.html',18], ['output/Starwake-boarding.html',5]
+])
+function publishFrames(name,html){
+  if(!galleries.has(name))return html
+  let count=0
+  const page=html.replace(/data:image\/(jpeg|webp|png);base64,([0-9a-zA-Z+/]{5000,}={0,2})/g,(_,kind,payload)=>{
+    const bytes=Buffer.from(payload,'base64')
+    if(bytes.toString('base64')!==payload)throw Error(name+' has malformed image data')
+    const id=createHash('sha256').update(bytes).digest('hex')
+    const file='frames/'+id+'.'+(kind==='jpeg'?'jpg':kind)
+    put(file,bytes)
+    count++
+    return href(file)
+  })
+  if(count!==galleries.get(name))throw Error(name+' changed. Check its '+count+' frames before publishing.')
+  return page
+}
 function adapt(name,html){
   const from=path.dirname(name)
   // Preserve each self-contained exhibit's original event handlers and hashes.
@@ -91,7 +113,7 @@ function adapt(name,html){
     if(next===html)throw Error(name+' changed')
     html=next
   }
-  return html
+  return publishFrames(name,html)
 }
 async function picture(key,name,small){
   const original=source(key)

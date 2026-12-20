@@ -22,7 +22,7 @@ export const pulseColour = (a, k = band(a)) => colours[k]
 const tint = (a, k) => '#' + pulseColour(a, k).toString(16).padStart(6, '0')
 const km = (x) => dots(x / 1000, 3) + ' km'
 const sec = (x) => dots(x / 1000, 3) + ' s'
-export const ringHotkey = (a) => bands[band(a)] + ' · ' + km(a.stats.radiusM) + ' · ' + total(a) + ' HP'
+export const ringHotkey = (a) => bands[band(a)] + ' · ' + km(a.stats.radiusM) + ' · ' + dots(total(a),3) + ' HP'
 export const ringDescription = (a) =>
   '无须锁定。自船体外缘向外波及 ' +
   km(a.stats.radiusM) +
@@ -31,7 +31,7 @@ export const ringInfo = (a) => [
   classes[a.stats.pulseClass],
   '不占武器挂点',
   ...waves(a)
-    .map((n, i) => (n ? bands[i + 1] + ' ' + n + ' HP' : ''))
+    .map((n, i) => (n ? bands[i + 1] + ' ' + dots(n,3) + ' HP' : ''))
     .filter(Boolean),
   '超载周期 ' + data(a).overloadSelfDurationBonus + '%',
   '高槽生热 ' + dots(100 * data(a).heatAbsorptionRate) + '%/s',
@@ -120,7 +120,7 @@ export function ringPlot(a, unit) {
   const lines = waves(a)
     .map(
       (n, i) =>
-        `<span style="--wave:${tint(a, i + 1)}" class="${n ? 'live' : ''}"><i></i>${bands[i + 1]}<b>${n || '—'}</b></span>`,
+        `<span style="--wave:${tint(a, i + 1)}" class="${n ? 'live' : ''}"><i></i>${bands[i + 1]}<b>${n?dots(n,3):'—'}</b></span>`,
     )
     .join('')
   // Use one scale for every model, including when comparing a micro unit
@@ -129,10 +129,11 @@ export function ringPlot(a, unit) {
     { length: 27 },
     (_, n) => `<path d="M${6 + 20 * n} 37v${n % 2 ? 4 : 8}" />`,
   ).join('')
-  const rail = 6 + range * 0.04
-  const hit = 6 + gate * 0.04
+  const scale=Math.min(.04,520/Math.max(1,range))
+  const rail = 6 + range * scale
+  const hit = 6 + gate * scale
   return `<section class="rs-chart" style="--wave:${tint(a)}">
-  <header><div><small>作用半径</small><b>${km(range)}</b></div><div><small>单次合计</small><b>${total(a)} HP</b></div><div><small>${q ? '当前' : '基础'}伤害率</small><b>${dots((total(a) * 1000) / cycle, 1)} HP/s</b></div></header>
+  <header><div><small>作用半径</small><b>${km(range)}</b></div><div><small>单次合计</small><b>${dots(total(a),3)} HP</b></div><div><small>${q ? '当前' : '基础'}伤害率</small><b>${dots((total(a) * 1000) / cycle, 1)} HP/s</b></div></header>
   <svg viewBox="0 0 532 52" role="img" aria-label="外缘起算，${km(range)} 内全额命中，设施净距 ${km(gate)}">
     <path d="M6 0V41H526" stroke="#607d91" fill="none"/>
     <path d="M6 41V12H${rail}V41" fill="currentColor" fill-opacity=".17"/>
@@ -146,7 +147,7 @@ export function ringPlot(a, unit) {
   <small>站体、星门、加速门最小净距　<b>${km(gate)}</b></small></section>`
 }
 
-export const scopeCheck = (q) => (q ? [q.risk, q.drones, q.count, q.charges, q.hot].join('/') : '')
+export const scopeCheck = (q) => (q ? [q.risk, q.drones, q.count, q.charges, q.hot, q.piece?.serial||0].join('/') : '')
 export function ringCaution(a, q, hot) {
   const cost = hot ? '超载会损伤高槽设备，可能波及相邻槽位。' : ''
   return `${q ? '范围内可见 ' + q.count + ' 个目标，其中可能违法 ' + q.risk + ' 个，己方无人机 ' + q.drones + ' 架。' : ''}附近目标可能移动，隐形目标也会受伤。误伤可能招致执法追击。末轮结束后 60 秒内无法停靠或过门。${cost}`
