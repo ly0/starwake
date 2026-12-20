@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>冰矿该送到哪座环厂</h2><p>拿五批压缩蓝冰比较两座设施，看看锶包合物为何要合批计算。</p></div>${linkArrow(guide('grading-267'),'查看提炼明细')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>驶入行星上空</h2><p>按 Shift+L 查看抵达视角。在曙光星系试飞海洋、绿洲和环带，再把镜头转向主星。</p></div>${linkArrow(guide('limbs-268'),'试飞临空轨道')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

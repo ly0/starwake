@@ -61,12 +61,20 @@ await game(
         .then((x) => assert.equal(x, n))
     await p.waitForTimeout(670)
     if (!flat) {
-      await p.mouse.click(1130, 194, { button: 'right' })
+      // The new exit orientation can put the station over the old bearing.
+      await key('Shift+l')
+      await click('#planet-desk [data-sphere="7"]')
+      await click('#planet-desk [data-globe="focus"]')
+      await wait(()=>document.querySelector('#skywatch').dataset.key==='b7')
+      await p.waitForTimeout(1700)
+      await p.mouse.move(803,276)
+      await p.locator('#body-tip').filter({hasText:'曙光星系 III'}).waitFor({state:'visible'})
+      await p.mouse.click(803, 276, { button: 'right' })
       await wait(() => !document.querySelector('#body-menu').hidden)
       assert(!(await menu.isVisible()))
       await key('Escape')
     }
-    await p.mouse.click(808, 174, { button: 'right' })
+    await p.mouse.click(484, 198, { button: 'right' })
     await on()
     await count(7)
     assert.equal(await focus(), '34')

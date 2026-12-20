@@ -1,5 +1,6 @@
 // Coordinate codec shared with sim/reaches.go and sim/stead_map.go.
 // A decoded position is a chart projection only. It never authorizes a warp.
+import { stellarRadius, limbFix } from './limbfix.js'
 import { familyCounts } from './familycount.js'
 import { KM_AU } from './foldspeed.js'
 const labels = [
@@ -28,7 +29,7 @@ const labels = [
  '云海交换所',
   '作战行动',
   '指挥节点',
-  '', '', '蒸馏工坊', '镜库',
+  '', '', '蒸馏工坊', '镜库', '临空轨道',
 ]
 const skip = new Set([
   857, 409, 697, 665, 3625, 377, 713, 553, 633, 4009, 3593, 3577, 3945, 345, 425, 745, 569, 809, 4025, 3977,
@@ -107,6 +108,41 @@ export const shelters = [
 ].map((o,j)=>({...o,way:2**27+2**26+256*(j+1)+21*8,slot:j,code:outerDigits[o.world]}))
 export const shelterAt=(id,i)=>reachKind(i)===21&&realmOf(id,i)===6694?shelters.find(o=>o.way===i):null
 export const shelterName=o=>'沉舟海 '+o.code+' · '+o.name
+export const observation = way => reachKind(way) === 29 && !(way & 7)
+export function observationWay(way) {
+  if (!observation(way)) return -1
+  const ordinal = stellarAngle(way)
+  if (!ordinal) return 4
+  return night(way) ? seaAddress(ordinal & 15, ordinal >> 4) : ordinal + 4
+}
+export function orbitalAddress(here, way) {
+  if (!Number.isSafeInteger(way) || way < 4) return -1
+  const deep = night(here)
+  if (way !== 4 && (deep ? reachKind(way)!==15 || !night(way) || way & 7 : way>=48)) return -1
+  const ordinal = way === 4 ? 0 : deep ? stellarAngle(way) : way - 4
+  return 2**27 + (deep ? 2**26 : 0) + ordinal*256 + 29*8
+}
+function limbOrbit(star,way) {
+  const realm=realmOf(star.id,way), host=observationWay(way)
+  const theta=reachMix(realm,stellarAngle(way)+913) / 4294967296*2*Math.PI
+  if(host===4) return limbFix([0,0,0,stellarRadius[star.star]],theta,0)
+  if(night(way)){
+    const body=seaAtlas(star.id,way)?.byWay.get(host)
+    if(body) return limbFix(body.center,theta,body.n,body.j,body.terrain,[seaPoint(realm,body.n,body.j)])
+    return
+  }
+  const center=star.bodies[host-5]
+  if(!center)return
+  const w=star.ways[host]
+  return limbFix(center,theta,w[2],w[3],w[4],star.ways)
+}
+function limbLabel(s,i){
+  const host=observationWay(i)
+  if(host===4)return '主星'
+  if(night(i))return reachName(host)
+  const w=s.ways[host]
+  return w?outerDigits[w[2]]+(w[3]?'-'+w[3]:''):'—'
+}
 export const reachName = (i) =>
   stellarWay(i)?'主星锚地 '+String(stellarAngle(i)).padStart(3,'0')+'°':
   reachKind(i)===22?exchangeDocks.find(o=>o.way===i)?.name||'云海交换所':
@@ -115,7 +151,7 @@ export const reachName = (i) =>
   reachKind(i) === 15
     ? outerDigits[outerNo(i)] + (outerMoon(i) ? '-' + outerMoon(i) : '')
     : (labels[reachKind(i)] || '深空') + (reaches(i) && i & 7 ? ' ' + (i & 7) : '')
-export const reachLabel = (s, i) => shelterAt(s.id,i)?shelterName(shelterAt(s.id,i)):realmName(s, i) + ' · ' + reachName(i)
+export const reachLabel = (s, i) => shelterAt(s.id,i)?shelterName(shelterAt(s.id,i)):realmName(s, i) + ' · ' + (observation(i)?limbLabel(s,i)+' · ':'') + reachName(i)
 export const reachClass = (id, i) => {
   if (!night(i)) return 0
   let j = roots.get(id) - 4096
@@ -176,6 +212,7 @@ export function reachPoint(s, i) {
     (room && ![3, 4, 10].includes(k) && !(k === 11 && room <= 2) && !(k===19 && room===1))
   )
     return
+  if (k === 29) return limbOrbit(s,i)
   if (stellarWay(i)) {
     const a = stellarAngle(i)
     if(night(i)||room||s.security!==0||a<1||a>359)return

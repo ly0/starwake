@@ -17,7 +17,8 @@ import {
 export const radians = Math.PI / 180
 // Effective radii of our central emitters. A binary is unresolved. For
 // a dark primary we draw the central shadow at an adopted scale.
-export const stellarRadius = [695700, 1120000, 3100000, 7300, 670000, 50, 18]
+import { stellarRadius } from './limbfix.js'
+export { stellarRadius }
 export const maxCone = 167 * radians,
   minCone = 8e-11,
   standardCone = Math.PI / 3
@@ -168,7 +169,7 @@ export function fieldAt(id, way, viewpoint, historical = false) {
   for (const object of all) object.shadow = eclipse(object, discs)
   const byKey = new Map(all.map((q) => [q.key, q]))
   const w = wayAt(a, way)
-  let home = w[2] ? 'b' + (under?(reachKind(way)===21?seaAddress(w[2]):way):hostWay(a,way)) : 'sun'
+  let home = w[2] ? 'b' + (under?(seaAddress(w[2],w[3])):hostWay(a,way)) : 'sun'
   if(reachKind(way)===12&&bodies.length)home=bodies.reduce((a,b)=>a.half>b.half?a:b).key
   if (reachKind(way) === 20 && !under) home = 'b' + lunarHost(a, way)
   if(!byKey.has(home))home='sun'

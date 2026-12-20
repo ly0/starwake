@@ -1,5 +1,6 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 import { stationIssue } from './stationpass.js'
-import {reachLabel, isolated,night,seaAtlas,shelterAt,seaAddress} from './reach.js'
+import {reachLabel, isolated,night,seaAtlas,seaAddress,observation,reachKind} from './reach.js'
 import { bodyIndex } from './orbitaddress.js'
 import { foldCost, needsCharge } from './drivepower.js'
 export { foldCost, needsCharge }
@@ -35,7 +36,7 @@ export function separation(au) {
 export function orbitalAltitude(a, i) {
   const w = wayAt(a, i)
   if (!w[2]) return null
-  const centerOf=night(i)?seaAtlas(a.id,i)?.byWay.get(shelterAt(a.id,i)?seaAddress(w[2]):i)?.center:a.bodies[bodyIndex(a,i)]
+  const centerOf=night(i)?seaAtlas(a.id,i)?.byWay.get(seaAddress(w[2], w[3]))?.center:a.bodies[bodyIndex(a,i)]
   if(!centerOf)return null
   const [x,y,z,r]=centerOf
   const center = Math.hypot(x - w[0], y - w[1], z - w[6])
@@ -128,8 +129,10 @@ export function destination(s) {
 export function travelTo(s, send, route, toast, to, dock = false, rangeKm = 0, lane = 0) {
   const here = orbitOf(s)
   if (underway(s)) return toast('抵达后再选择新航点')
-  if(isolated(here))return toast('当前没有常规航道，请打开深空探测查看出口')
-  const w = stars[s.scene.sector.id].ways[to]
+  const orbit = observation(to) && night(here)===night(to) && reachKind(here)!==11
+  if(isolated(here) && !orbit)return toast('当前没有常规航道，请打开深空探测查看出口')
+  const star=stars[s.scene.sector.id]
+  const w = orbit && !lane ? wayAt(star,to) : star.ways[to]
   if (!w || (dock && !w[5]) || (here === to && (!dock || s.self.docked)))
     return toast('当前位置或航点已改变')
   if (dock) {
@@ -138,6 +141,7 @@ export function travelTo(s, send, route, toast, to, dock = false, rangeKm = 0, l
   }
   if (here !== to && needsCharge(s, to)) return toast('请等待电容恢复至 ' + foldCost(s, to) + ' 点')
   route.interrupt()
+  if (s.self.docked && coolingBerth(s)) return toast(portWarning(s))
   if (s.self.docked && !send('undock')) return
   send(dock ? 'dock' : rangeKm ? 'arrivalOrbit' : 'transferOrbit', {
     ...(rangeKm ? { rangeKm } : {}),

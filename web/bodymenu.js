@@ -65,7 +65,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
     timer,
     pointer
   function refreshHint(q) {
-    tip.innerHTML = `<div>${address(q)}</div><span>${beacon() ? '航标' : '本舰'}至球心　${span(q.distance)}</span><em>右键　轨道设施</em>`
+    tip.innerHTML = `<div>${address(q)}</div><span>${beacon() ? '航标' : '本舰'}至球心　${span(q.distance)}</span><em>右键　临空导航</em>`
   }
   function place(el, x, y, gap) {
     const [left, top] = attach(x, y, el.offsetWidth, el.offsetHeight, innerWidth, innerHeight, gap)
@@ -151,8 +151,11 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
     if (!valid(hit)) return
     const { id, way, body: q } = hit
     rows = family(id, way, q.way, s.self.class)
-    if (!rows.length) return
     e.preventDefault()
+    if (!rows.length) {
+      close()
+      return s.planetDesk.show(q.way)
+    }
     quiet()
     active = hit
     pointer = { x: e.clientX, y: e.clientY }
@@ -183,6 +186,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
       <button data-limb="close" aria-label="关闭轨道设施">${icon('close', 16)}</button>
     </div>
     <div class="bm-stats"></div>
+    <div class="bm-transit">${control('globe','临空导航 · '+esc(q.name),'orbit',true)}</div>
     <div class="bm-views">${control('center', '对准天体', 'focus')}${control('glass', '观测镜', 'optical')}${control('chart', '轨道图', 'planet')}</div>
     <div class="bm-heading"><span>${esc(familyTitle)} 及其卫星</span><small>航标距离</small></div>
     <div class="bm-links">${brief}</div><div class="bm-detail"></div><footer></footer>`
@@ -206,6 +210,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
     const site = chosen
     close()
     const way = site.way
+    if (which === 'globe') return s.planetDesk.show(q.way)
     if (which === 'height' && site.here) return s.vertical.command('orbital')
     if (which === 'center') return s.watch.look(q.key)
     if (which === 'glass') return s.scope.show(id, from, q.way, 'sights', q.key, !beacon())

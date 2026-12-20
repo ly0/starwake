@@ -48,7 +48,7 @@ export function starChart(scene, load) {
         depth = entry
         // Neither the artistic ring bands nor a bloom is solid. A tiny
         // disk may obscure another body without being a usable click target.
-        selected = radius >= 1.5 && q.type !== 'star' ? q : null
+        selected = radius >= 1.5 ? q : null
       }
     }
     if (selected) return { id: showing.id, way: showing.way, body: selected }
@@ -167,12 +167,6 @@ export function starChart(scene, load) {
     for (const q of chart.discs) {
       const dust = dustBands(q, !mode.instrument || screen?.bands.some((b) => b.body === q))
       if (q.shadow?.full && !dust) continue
-      if (
-        q.type === 'star' &&
-        !mode.instrument &&
-        (q.spectral === 5 || (u.place.value === 4 && u.solarSize.value > 0.003))
-      )
-        continue
       const extent = reach(q, dust)
       axis.fromArray(q.n).applyMatrix3(mode.local).transformDirection(camera.matrixWorldInverse)
       const cosine = -axis.z
@@ -192,6 +186,10 @@ export function starChart(scene, load) {
         if (cx + rx < -1 || cx - rx > 1 || cy + ry < -1 || cy - ry > 1) continue
       }
       if (!mode.trip) surfaces.push({ q, radius })
+      // The special inner-corona and accretion scenes draw the emitter
+      // in the sky pass. Retain its physical disc for ray intersections.
+      if (q.type === 'star' && !mode.instrument &&
+        (q.spectral === 5 || (u.place.value === 4 && u.solarSize.value > 0.003))) continue
       visible.push({ q, dust, center: [axis.x, axis.y, cosine], radius, cx, cy, rx, ry })
     }
     visible.sort((a, b) => b.q.distance - a.q.distance)

@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 import { slipSpan } from './flightbounds.js'
 import { budget } from './drivepower.js'
 import { onMark, sameFix } from './mooring.js'
@@ -94,6 +95,13 @@ export function autopilot(s, send, toast) {
     if (atWaypoint()) return finishAtWaypoint()
     if (s.self.docked) {
       if (!path.length && here === to && !arrival?.fix) {
+        cancel()
+        return
+      }
+      // Entry may still be handing off the berth. A rejected departure
+      // has no departure frame, so never arm the in-flight wait for it.
+      if (coolingBerth(s)) {
+        toast(portWarning(s))
         cancel()
         return
       }

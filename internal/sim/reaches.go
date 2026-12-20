@@ -44,9 +44,10 @@ const (
 	stellarMooring // primary observation orbit, encoded clockwise longitude
 	chemicalLab
 	digitalLab
+	observationOrbit
 )
 
-var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点", chemicalLab: "蒸馏工坊", digitalLab: "镜库"}
+var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点", chemicalLab: "蒸馏工坊", digitalLab: "镜库", observationOrbit: "临空轨道"}
 var nightBands = [...]struct{ class, n int }{{1, 358}, {2, 537}, {3, 506}, {4, 523}, {5, 531}, {6, 118}, {13, 25}, {12, 1}}
 var nightRoots = sync.OnceValue(func() *[reachCount]int {
 	var roots [reachCount]int
@@ -95,6 +96,10 @@ func farWay(realm, tag, token, level int) int {
 	return w
 }
 func farValid(id, way int) bool {
+	if farKind(way) == observationOrbit {
+		_, ok := bodyOrbit(id, way)
+		return ok
+	}
 	k, s := farKind(way), farStage(way)
 	if stellarWay(way) {
 		return s == 0 && !uncharted(way) && validSector(id) && geo.Stars[id].Security == 0 && stellarAngle(way) >= 1 && stellarAngle(way) <= 359
@@ -185,6 +190,9 @@ func riftMix(a, b int) uint32 {
 	return x ^ (x >> 16)
 }
 func reachPoint(id, way int) axis3 {
+	if v, ok := bodyOrbit(id, way); ok {
+		return v.position()
+	}
 	if n := shelterIndex(id, way); n >= 0 {
 		return shelterSites[n].point()
 	}
@@ -273,6 +281,9 @@ func surveyClear(id, base int, p axis3) bool {
 }
 
 func farLabel(id, way int) string {
+	if v, ok := bodyOrbit(id, way); ok {
+		return v.name() + " · 临空轨道"
+	}
 	if i := kioskAt(id, way); i >= 0 {
 		return exchanges[i].Name
 	}
@@ -355,7 +366,7 @@ func (z *sector) restricted(p *pilot, c Command) bool {
 		if c.Op == "dock" && shelterIndex(z.info.ID, here) >= 0 && (c.Mode == "" || c.Mode == "port" && c.Value == here) {
 			return false
 		}
-		if z.separate() {
+		if z.separate() && !celestialOrder(z.info.ID, here, c) {
 			p.notice("没有常规航道 · 请寻找虫洞或返航信标")
 			return true
 		}

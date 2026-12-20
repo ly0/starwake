@@ -290,7 +290,8 @@ func (z *sector) transitCommand(p *pilot, c Command) bool {
 			return true
 		}
 	case "standby", "transferOrbit", "arrivalOrbit":
-		if !validOrbit(id, to) || to == here || c.Origin != id+1 || c.Item != here {
+		watch := celestialOrder(id, here, c)
+		if (!validOrbit(id, to) && !watch) || to == here || c.Origin != id+1 || c.Item != here {
 			p.notice("当前位置或航点已改变，请重新选择")
 			return true
 		}
@@ -300,6 +301,11 @@ func (z *sector) transitCommand(p *pilot, c Command) bool {
 		}
 		if c.Op == "arrivalOrbit" {
 			switch {
+			case watch:
+				if c.RangeKM < 1 || c.RangeKM > maxArrivalKM {
+					p.notice("请选择距临空航标 1–100 km 的落点")
+					return true
+				}
 			case hasStation(id, to):
 				if c.RangeKM < 1 || c.RangeKM > maxArrivalKM {
 					p.notice("请选择距停靠信标 1–100 km 的落点")

@@ -2,7 +2,9 @@
 // grids can share that body. Companion ports are appended after the last
 // gate, so neither "past all the planets" nor "has a moon number" is a
 // sufficient test for a gate or a body's array index.
+import { observation, observationWay } from './reach.js'
 export function hostWay(star, i) {
+  if (observation(i)) return observationWay(i)
   const w = star.ways[i]
   if (!w?.[2]) return 4
   if (!w[3]) return w[2] + 4

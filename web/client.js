@@ -170,6 +170,7 @@ import { bodyMenu } from './bodymenu.js'
 import { skywatch, courseReadout } from './skywatch.js'
 import { exteriorView } from './vista.js'
 import { observatory } from './observatory.js'
+import { planetDesk } from './planetdesk.js'
 import { flightRecorder } from './flightrecord.js'
 import { dutyRoom } from './dutyroom.js'
 import { startScene } from './scene.js'
@@ -1281,6 +1282,7 @@ function receiveSelf(m) {
   s.keelPanel.sample(m)
   if (m.wing && !old?.wing && $('#dialog[open][data-page=fleet][data-tab=wing]')) panel.close()
   s.skyMenu?.sync()
+  s.planetDesk?.sync()
   s.vicinity.render()
   if (
     m.action === 'jump' &&
@@ -2461,6 +2463,7 @@ function act(op, subject, offsetKM = 0) {
     return panel.open('cargo', { tab: 'packets', line: course?.code })
   }
   if (op === 'wayGlass') return s.wayGlass.toggle()
+  if (op === 'planetDesk') return s.planetDesk.show()
   if (op === 'skyScale') return s.watch.toggle()
   if (op === 'skyPref') return s.watch.set(!s.trueSky, false)
   if (op === 'optical') {
@@ -3176,6 +3179,7 @@ s.assay = assayDesk(s, {
   panel,
   redraw: () => hud.redraw(),
 })
+s.planetDesk = planetDesk(s, {send, toast, route})
 s.bodyMenu = bodyMenu(s, { send, toast, route, select, act, open: panel.open, view })
 s.foldWatch = foldWatch(s, audio, line)
 s.stow = stowage(s, { panel, send, act, toast, cue: audio.cue, line })

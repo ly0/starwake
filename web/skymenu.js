@@ -107,7 +107,8 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
         (r.here ? '' : enable('pin', 'ruler', '从此测距')) +
         enable('reset', 'location', '回到本舰', true)
       )
-    if (r.kind === 'family') return orbit + enable('children', 'orbit', '展开行星与卫星', true)
+    if (r.kind === 'family') return orbit + enable('globe','planet','临空导航') + enable('children', 'orbit', '展开行星与卫星', true)
+    if (r.kind==='body')return orbit + enable('globe','planet','临空导航') + (r.here?enable('depart','scan','探测',true):enable('course','optical','航程') + enable('warp','send','作业区',true,needsCharge(s,r.id)))
     const issue = r.kind === 'port' ? stationIssue(s, r.id) : ''
     const charge = !r.here && needsCharge(s, r.id)
     const dock = wasDocked ? '离港后' : ''
@@ -403,6 +404,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
     if (km && r.site && !comparing()) return act('citadelWarp', r.site.id, km)
     if (r.site && !comparing() && ['citadelDock', 'citadelVisit', 'citadelWarp', 'citadelRename', 'citadelPlot', 'citadelScale'].includes(op))
       return act(op, r.site.id)
+    if (op === 'globe') return s.planetDesk.show(r.id)
     if (op === 'here') return panel.open('map', { tab: 'orbits', system: origin, way: home })
     if (op === 'map' || op === 'region')
       return panel.open('map', {

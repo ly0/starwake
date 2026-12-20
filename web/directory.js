@@ -20,6 +20,7 @@ import {
   surfaces,
   groups,
   starKinds,
+  starTints,
 } from './galaxy.js'
 import {
   orbitOf,
@@ -32,7 +33,8 @@ import {
   underway,
 } from './astrometry.js'
 import { holdAt, requestBearing, standbySeconds } from './standby.js'
-import { isolated } from './reach.js'
+import { isolated, orbitalAddress } from './reach.js'
+import { stellarRadius } from './limbfix.js'
 import { costChip } from './drivecheck.js'
 import { fieldMark } from './minerals.js'
 import { mineralRisk } from './mandate.js'
@@ -40,18 +42,18 @@ import { icon, dist, gateSymbol, escapeHTML as esc } from './icons.js'
 import { measurable, localPorts, berthAddress, citadel, dockIssue, dockLabel, warpIssue, standKM, standMenu, berthHint } from './citadel.js'
 const tabs = ['星门', '空间站', '天体', '测绘']
 const sheets = ['gates', 'ports', 'sights', 'survey']
-function destination(s, n, tab) {
+function destination(s, n, tab, globe = false) {
   const id = s.scene.sector.id,
     a = stars[id],
     exit = tab === 0 ? n : null,
-    i = exit != null ? gateWay(id, n) : n
+    i = globe ? orbitalAddress(orbitOf(s), n) : exit != null ? gateWay(id, n) : n
   const way = wayAt(a, i),
     to = stars[exit],
     ore = way[4],
     role = offices[way[5]]
   const here = orbitOf(s) === i
   const target =
-    here && s.entities.find((e) => e.id === (to ? gateKey(id, exit) : (i ? 'o' + i + '-' : '') + 'port'))
+    !globe && here && s.entities.find((e) => e.id === (to ? gateKey(id, exit) : (i ? 'o' + i + '-' : '') + 'port'))
   let unit = leg(id, orbitOf(s), i, s.self.class, null, s.brief?.stats?.drive)
   const distance = target ? dist(target.distance) : separation(unit.au)
   const code = orbitalCode(a, i)
@@ -77,6 +79,13 @@ function destination(s, n, tab) {
     label = i ? bodyCode(way) + ' ' + role.name : stationName(id)
     extra = here ? '本地' : kind
     tooltip = role.benefit
+  } else if (globe) {
+    const sun = n === 4, radius = sun ? stellarRadius[a.star] : a.bodies[n-5][3]
+    label = sun ? '主星 ' + starKinds[a.star] : bodyCode(way) + ' ' + kind
+    tone = sun ? starTints[a.star] : pigments[ore]
+    glyph = 'planet'
+    extra = here ? '正在临空' : 'R ' + radius.toLocaleString('en-US') + ' km'
+    tooltip = '半径 ' + radius.toLocaleString('en-US') + ' km · 双击驶入临空轨道，右键查看天体'
   } else if (tab === 2) {
     label = bodyCode(way) + ' ' + kind
     tone = pigments[ore]
@@ -91,7 +100,7 @@ function destination(s, n, tab) {
     extra = flag(s) & (1 << (i - 1)) ? '已测绘' : spec.tag
     tooltip = spec.objective
   }
-  const field = fieldMark(a, i)
+  const field = !globe && fieldMark(a, i)
   if (field && tab === 2) {
     extra = field.name
     tooltip += ' · ' + field.bonus
@@ -100,6 +109,7 @@ function destination(s, n, tab) {
   const route = here ? extra : extra + ' · ' + standbySeconds(s, i, unit.time).toFixed(1) + ' s'
   return {
     system: id,
+    globe,
     n,
     i,
     exit,
@@ -258,6 +268,13 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
   }
   const handGap = () => (s.features?.rangeSlip && s.slipRange) || 2
   function options(item) {
+    if(item?.globe) {
+      const list = [['ephemeris','轨道图','map'],['planetSheet','天体详情','planet']]
+      if (!item.here && !s.self.docked) list.push(['standby', holdAt(s) === item.i ? '定向中' : '定向','location'])
+      if (item.here) list.push(['centerDisc','对准天体','focus'])
+      else list.push(['depart','临空折航','send'])
+      return list
+    }
     if(item?.node)return [...(s.self.docked?[]:[['depart','折航','send'],['warp10','10 km','orbit'],['warp50','50 km','orbit']]),['battle','星座战役','flag']]
     if (item?.site) {
       const site = item.site
@@ -337,7 +354,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
         return contents
       }
       const a = stars[id], ports = localPorts(s)
-      const files = [a.links, [...portList(id), ...ports], a.bodies.map((_, j) => j + 5), [1, 2, 3, 4]]
+      const files = [a.links, [...portList(id), ...ports], [4, ...a.bodies.map((_, j) => j + 5)], [1, 2, 3, 4]]
       const total = String(files[sheet].length)
       if (count.textContent !== total) count.textContent = total
       count.removeAttribute('title')
@@ -348,7 +365,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
         strip.innerHTML = labels
         strip._labels = labels
       }
-      contents = files[sheet].map((n) => typeof n === 'object' ? berthAddress(s, n) : destination(s, n, sheet))
+      contents = files[sheet].map((n) => typeof n === 'object' ? berthAddress(s, n) : destination(s, n, sheet, sheet === 2))
       contents.sort((a, b) => (a.d - b.d) * (asc ? 1 : -1) || a.n - b.n)
       updateSelection()
       const print = contents.map((item) => item.n).join(',') + (sheet === 1 ? JSON.stringify(ports) : '')
@@ -499,6 +516,15 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
     }
     if (op === 'nearby') return open('map', { tab: 'nearby' })
     if (op === 'plot') return open('map', { tab: 'planner', item: id })
+    if (active?.globe) {
+      if (active.system !== id || isolated(orbitOf(s))) return toast('所在航区已变化，请重新选择')
+      if (op==='planetSheet' || op==='depart' && active.here) return s.planetDesk.show(active.n)
+      if (op==='centerDisc') return s.watch.look(active.n===4?'sun':'b'+active.n)
+      if (op==='ephemeris')return open('map',{tab:'orbits',system:id,way:active.n,sheet:active.n===4?'survey':'sights'})
+      if (op==='depart' || op==='warp' || op==='nearGate' || /^above(10|30|50|70|100)$/.test(op))
+        return travelTo(s,send,route,toast,active.i,false,op.startsWith('above')?Number(op.slice(5)):0)
+      if (op!=='standby') return
+    }
     if (op === 'ephemeris')
       return open('map', {
         tab: 'orbits',
@@ -613,7 +639,12 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
     delete menu.dataset.id
     const port = npcTerminal(active)
     const measure = port && s.brief?.career && !s.tactical && !s.self.shuttle
-    if (active.node) {
+    if (active.globe) {
+      const list=options(active)
+      if(!active.here) for(const km of [10,30,50,70,100]) list.push(['above'+km,'停在临空航标外 '+km+' km','orbit'])
+      menu.innerHTML = `<div><b style="color:${active.tone}">${esc(active.label)}</b> · ${active.distance}<br>${esc(active.tooltip)}</div>` +
+        list.map(([op,name,glyph])=>`<button data-flyto="${op}">${icon(glyph,16)}${name}</button>`).join('')
+    } else if (active.node) {
       menu.innerHTML=`<div><b style="color:${active.tone}">${active.tag}</b> · ${active.distance}<br>${esc(active.tooltip)}</div>`+options(active).map(([op,name,glyph])=>`<button data-flyto="${op}">${icon(glyph,16)}${name}</button>`).join('')
     } else if (active.site) {
       const issue = dockIssue(s, active.site)

@@ -2,7 +2,7 @@
 // only the observed ship's face and the owner's readiness for the controls.
 import { departureTicks } from './propulsion.js'
 import { faceAngles } from './spatial.js'
-import { stars } from './galaxy.js'
+import { stars, wayAt } from './galaxy.js'
 import { bearingName, leg, needsCharge, orbitOf, separation, underway } from './astrometry.js'
 import { courseTangent, pilotTrack } from './endpoints.js'
 import { escapeHTML as esc, icon } from './icons.js'
@@ -15,7 +15,7 @@ export function holdAt(s) {
   const m = s.self
   if (!s.scene || m?.action !== 'standby' || !m.target?.startsWith('way-')) return -1
   const i = Number(m.target.slice(4))
-  return stars[s.scene.sector.id]?.ways[i] && i !== orbitOf(s) ? i : -1
+  return wayAt(stars[s.scene.sector.id],i) && i !== orbitOf(s) ? i : -1
 }
 export function requestBearing(s, item, { send, route, toast }) {
   if (!item || item.here || item.system !== s.scene?.sector.id || item.i === orbitOf(s))
@@ -153,6 +153,6 @@ export function updateStandby(container, b) {
 export function wingNote(e, sector, s) {
   if (!e || e.action !== 'standby' || !e.target?.startsWith('way-')) return ''
   const to = Number(e.target.slice(4))
-  if (!stars[sector]?.ways[to]) return ''
+  if (!wayAt(stars[sector],to)) return ''
   return '定向　' + esc(bearingName(s, to, sector))
 }

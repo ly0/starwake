@@ -214,6 +214,9 @@ export function situation(s) {
       progress: e ? 100 : 0,
     }
   }
+  if (k === 29) {
+    return {...profile,title:'临空轨道',label:night(i)?'渊海':'',detail:'从本舰观察天体与轨道',op:'planetDesk',hint:'临空导航',key:'Shift + L',progress:100}
+  }
   if (k === 15 || k === 14) {
     return {
       ...profile,

@@ -1,3 +1,4 @@
+import { stars } from '../web/galaxy.js'
 import { game } from './harness.mjs'
 import { coastFrame } from './coastframe.mjs'
 import assert from 'node:assert/strict'
@@ -153,14 +154,22 @@ await game(
           assert(await menu.isHidden(), 'empty sky selected a distant body')
           assert.equal(await p.evaluate(() => messages.self.action), 'idle')
         }
-        await touchSurface(267, 197)
+        // Centre the parent disk using the published observation
+        // controls. Each berth now has an independent launch heading.
+        await click('#planet-call')
+        if(way>=13)await click('#planet-desk [data-sphere="'+(4+stars[0].ways[way][2])+'"]')
+        await click('#planet-desk [data-sphere="'+(way||7)+'"]')
+        await click('#planet-desk [data-globe=focus]')
+        await p.waitForTimeout(1900)
+        await snapshot('aim-'+way)
+        await touchSurface(181, 321)
         await menu.waitFor({ state: 'visible', timeout: 2600 })
         assert.equal(await menu.getAttribute('data-body'), way ? 'b' + way : 'b7')
         if (!way) await click('[data-choice="18"]')
         await check(way + '-compact')
         await resizeForTouch(320, 654)
         assert(await menu.isHidden())
-        await touchSurface(214, 151)
+        await touchSurface(147, 250)
         await menu.waitFor({ state: 'visible', timeout: 1800 })
         assert.equal(await menu.getAttribute('data-body'), way ? 'b' + way : 'b7')
         await check(way + '-tiny')

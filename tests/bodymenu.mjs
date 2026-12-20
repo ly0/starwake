@@ -83,7 +83,8 @@ await game(async (pilot, errors) => {
     await snapshot('globe-' + tag)
   }
   const key = (k) => p.keyboard.press(k)
-  const spot = (x = 1210, y = 216) => p.mouse.click(x, y, { button: 'right' })
+  let targetX = 1210, targetY = 216
+  const spot = (x = targetX, y = targetY) => p.mouse.click(x, y, { button: 'right' })
   const checkSize = async () => {
     const r = await menu.boundingBox()
     const { height, width } = p.viewportSize()
@@ -94,7 +95,22 @@ await game(async (pilot, errors) => {
     assert(await menu.evaluate((m) => m.scrollWidth <= m.clientWidth + 1))
   }
   await p.waitForTimeout(1740)
-  await p.mouse.move(1210, 216)
+  // Face the actual disk, then clear the outline of the port. The default
+  // camera follows the dock exit and its old bearing can intersect a tower.
+  await key('Shift+l')
+  await click('#planet-desk [data-sphere="7"]')
+  await click('#planet-desk [data-globe="focus"]')
+  await wait(()=>document.querySelector('#skywatch').dataset.key==='b7')
+  await p.waitForTimeout(1850)
+  await probe('bearing')
+  for (const [x,y] of [[860,270],[802,285],[945,322],[750,385],[870,430],[828,238]]){
+    await p.mouse.move(x,y)
+    try {
+      await tip.filter({hasText:'曙光星系 III'}).waitFor({state:'visible', timeout:900})
+      targetX=x;targetY=y
+      break
+    } catch(e){if(e.name!=='TimeoutError')throw e}
+  }
   await tip.waitFor({ state: 'visible', timeout: 3200 })
   await probe('hint')
   await spot()
@@ -148,7 +164,7 @@ await game(async (pilot, errors) => {
   await op('go')
   await wait(() => messages.self.action === 'spool')
   assert(await menu.isHidden())
-  await wait(() => messages.scene.sector.orbit === 1 && messages.self.action === 'idle')
+  await wait(() => messages.scene.sector.orbit === 1 && messages.self.action === 'idle',null,35000)
   await p.waitForTimeout(2300)
   await probe('stern')
   // Aim at the ship's principal point. The former click at (794,673)
@@ -158,12 +174,12 @@ await game(async (pilot, errors) => {
   // An occluded disk must not receive the click. Dismiss the sky menu
   // before checking the uncovered disk under it.
   if (await p.locator('#sky-menu').isVisible()) await key('Escape')
-  // Beyond the horizon from the former camera pose, below the overview.
-  // First assert the planet is under the cursor, then right-click its disk.
-  await p.mouse.move(1310, 896)
+  await click('#skywatch [data-watch=center]')
+  await p.waitForTimeout(1800)
+  await p.mouse.move(1100, 225)
   await tip.waitFor({ state: 'visible', timeout: 2400 })
   assert.match(await tip.innerText(), /曙光星系 III/)
-  await spot(1310, 896)
+  await spot(1100, 225)
   await menu.waitFor({ state: 'visible', timeout: 2600 })
   assert.equal(await menu.getAttribute('data-body'), 'b7')
   assert.match(await menu.innerText(), /86.53°/)
@@ -186,7 +202,7 @@ await game(async (pilot, errors) => {
   await wait(() => messages.scene.sector.orbit === 18 && messages.self.action === 'idle',
     null, Math.ceil(leg(0, 1, 18).time * 1000) + 6000)
   await p.waitForTimeout(2270)
-  await key('Backslash')
+  await click('#skywatch [data-watch=center]')
   await p.waitForTimeout(1890)
   // At approach range the expanded refinery can fill the entire lunar
   // disk. Pull the camera clear of its rim before inspecting the moon.
@@ -197,7 +213,7 @@ await game(async (pilot, errors) => {
   // Use the hover readout to find an unoccluded lunar disk. The new
   // stations and real traffic move across different parts of the sky.
   let disk
-  for (const [x,y] of [[1345,860],[1322,830],[1381,888],[1270,851],[1345,846]]) {
+  for (const [x,y] of [[1100,225],[714,340],[898,270],[1083,440],[1345,860],[1322,830],[1381,888],[1270,851],[1345,846]]) {
     await p.mouse.move(x,y)
     // The real hover delay is 390 ms. Reject a different body or a
     // moving ship, rather than issuing a blind right click on a marker.
@@ -218,7 +234,7 @@ await game(async (pilot, errors) => {
   assert.match(await menu.locator('[data-line=beacon]').innerText(), /55\.99°/)
   await probe('refinery')
   await op('dock')
-  await wait(() => messages.self.docked, null, 21000)
+  await wait(() => messages.self.docked, null, 47000)
   assert(await menu.isHidden())
   assert.deepEqual(errors, [])
   console.log(

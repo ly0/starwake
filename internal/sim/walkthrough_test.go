@@ -17,6 +17,10 @@ func TestChartWalkthrough(t *testing.T) {
 	if path == "" {
 		t.Skip("invoked by the browser harness")
 	}
+	if os.Getenv("SW_TEST_STAGE") == "limbAtlas" {
+		projectLimbAtlas(t, path)
+		return
+	}
 	w := New()
 	clock := justiceClock(w)
 	*clock = time.Now().Unix() - anchorWeek - 86400 - 1800 - 3600
