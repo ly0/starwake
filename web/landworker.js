@@ -15,5 +15,6 @@ self.onmessage = ({ data: m }) => {
     : payload.cells
       ? payload.cells.map((q) => q.instances.buffer)
       : [payload.instances.buffer, payload.shade.buffer]
+  if (payload.soundings) transfers.push(payload.soundings.points.buffer)
   self.postMessage({ payload, ref: m.ref }, transfers)
 }

@@ -1,4 +1,4 @@
-import { basis, scatter, tau, jitter } from './crust.js'
+import { basis, scatter, tau, jitter, unitPoint } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
 import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
 
@@ -8,6 +8,7 @@ export const standSize = 160,
   apron = 212,
   reach = 3650,
   horizon = reach + apron,
+  surveyRadius = horizon + 835,
   treeStride = 13
 export const standIndex = (v) => Math.round(v / standSize) * standSize
 
@@ -57,8 +58,13 @@ export function forestCache(c, origin) {
     oldX = x
     oldZ = z
     floor.clear()
-    const features = []
-    scatter(c, at, horizon + 835, (v) => {
+    const features = [],
+      hazards = []
+    scatter(c, at, surveyRadius, (v) => {
+      // Keep the actual survey height, even outside the current level
+      // of detail. Include service towers rendered by the port, too.
+      const p = unitPoint(v.at, c.R)
+      hazards.push(p[0], p[1], p[2], v.h + v.rise, v.width, v.kind)
       if (v.kind === 5) return
       const [px, y, pz] = localPoint(frame, c.R, v.at, v.h)
       const [u, n] = planePoint(frame, c.R, v.at)
@@ -82,9 +88,10 @@ export function forestCache(c, origin) {
     })
     data = new Float64Array(features)
     count = data.length / 15
+    return { at, points: new Float64Array(hazards) }
   }
   function update(x, z) {
-    if (!data || Math.hypot(x - oldX, z - oldZ) > 740) replenish(x, z)
+    const soundings = !data || Math.hypot(x - oldX, z - oldZ) > 740 ? replenish(x, z) : null
     const items = new Float32Array(count * treeStride)
     let used = 0
     for (let i = 0; i < data.length; i += 15) {
@@ -110,7 +117,7 @@ export function forestCache(c, origin) {
     }
     const instances = items.subarray(0, used)
     const shade = contactField(c, origin, instances, x, z, treeStride)
-    return { x, z, instances, shade }
+    return { x, z, instances, shade, soundings }
   }
   return { update }
 }

@@ -301,20 +301,54 @@ export function landingDesk(s, { send, toast, route, audio }) {
     raf = requestAnimationFrame(draw)
   }
   function attachCamera(canvas) {
+    const hit = (e) => {
+      if (
+        !state ||
+        page ||
+        observer ||
+        !hudVisible ||
+        state.auto ||
+        state.recall ||
+        state.legs ||
+        state.reading
+      )
+        return
+      const k = hud?.pick(e.clientX, e.clientY)
+      if (k !== state.target) return k
+    }
     canvas.addEventListener('pointerdown', (e) => {
       if (drag || page) return
-      drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId, marker: e.button === 0 ? hit(e) : undefined }
       canvas.setPointerCapture(e.pointerId)
     })
     canvas.addEventListener('pointermove', (e) => {
-      if (drag?.id !== e.pointerId || !view) return
+      if (!drag) {
+        canvas.classList.toggle('da-pointing', hit(e) != null)
+        return
+      }
+      if (drag.id !== e.pointerId || !view) return
+      if (drag.marker != null) {
+        if (Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) return
+        drag.marker = undefined
+        canvas.classList.remove('da-pointing')
+      }
       const k = 3.2 / Math.max(431, canvas.clientHeight)
       view.drag((drag.x - e.clientX) * k, (e.clientY - drag.y) * k)
       drag.x = e.clientX
       drag.y = e.clientY
     })
-    canvas.addEventListener('lostpointercapture', () => {
-      drag = null
+    canvas.addEventListener('pointerup', (e) => {
+      if (drag?.id !== e.pointerId || drag.marker == null) return
+      const k = drag.marker
+      drag.marker = undefined
+      if (k === hit(e) && Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) {
+        canvas.classList.remove('da-pointing')
+        choose(k)
+        audio.cue('click')
+      }
+    })
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (drag?.id === e.pointerId) drag = null
     })
     canvas.addEventListener('dblclick', () => view?.reset())
     canvas.addEventListener(
@@ -555,6 +589,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (key === 'hud') {
       hudVisible = !hudVisible
+      el('.da-sky')?.classList.remove('da-pointing')
       root.classList.toggle('da-hidden', !hudVisible)
       return
     }

@@ -5,7 +5,9 @@ const { sin, cos, atan2, abs, sqrt, floor, PI, imul, min, max } = Math
 export const tau = PI * 2
 export const flightLevel = 240000
 export const deckRise = 4.4,
-  padRadius = 37
+  padRadius = 37,
+  skidHeight = 2.071 * 3.2,
+  flightSpan = 18.5
 export const saturate = (x) => max(0, min(1, x))
 export const mix = (a, b, u) => a + (b - a) * u
 export function smooth(x) {

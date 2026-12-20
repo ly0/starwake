@@ -134,7 +134,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   const limit = chartSpan(c.R)
   const forecast = clipQueue(),
     motion = flightLead()
-  let origin, frame, cover, zone, patch, plane, green, turf, base
+  let origin, frame, cover, zone, patch, plane, green, turf, base, survey
   let staged = 0,
     hidden = false
   // WebGL allocates vertex buffers when projecting the scene. Submit one
@@ -192,6 +192,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   function acceptCover(p) {
     if (!p || origin !== zone) return
+    if (p.soundings) survey = p.soundings
+    else if (cover !== origin) survey = null
     green = p
     cover = origin
     notify.plants(origin, p)
@@ -276,6 +278,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       return !!origin && origin === zone && cover === zone
     },
     ready: () => !!origin && origin === cover,
+    survey: () => (origin === cover ? survey : null),
     state: () => ({
       origin,
       anchor: tiles.map(({ x, z }) => [x, z]),

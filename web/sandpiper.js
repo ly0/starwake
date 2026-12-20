@@ -8,7 +8,7 @@ import { modelRequest } from './modelrequest.js'
 
 let archive
 const clamp = (x) => Math.min(1, Math.max(0, x))
-export const skidHeight = 2.071 * 3.2
+export { skidHeight } from './crust.js'
 export function sandpiperMesh() {
   if (archive) return archive
   archive = Promise.all([

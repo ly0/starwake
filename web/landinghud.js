@@ -1,4 +1,6 @@
 import { icon, escapeHTML as esc } from './icons.js'
+import { steering, groundCourse } from './downlook.js'
+import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
 import { rangeBearing, headingDelta, saturate } from './crust.js'
 import {
   action,
@@ -43,11 +45,13 @@ export function controls(plan) {
  <div class="da-tele">
  <div class="da-tag"><b>${vesselName}</b><small data-read="link"></small></div>
  <div class="da-major"><div><small>水平速度</small><b data-read="speed"></b></div><div><small data-read="sense"></small><b data-read="height"></b></div></div>
+ ${profilePanel}
  <div class="da-band"><span>油门</span><i><u></u></i><b data-read="throttle"></b></div><div class="da-band da-heat"><span>热量</span><i><u></u></i><b data-read="heat"></b></div>
  <dl>${row('升降', 'vs')}${row('起落架', 'gear')}${row('地面风', 'wind')}${row('坡度', 'grade')}</dl>
  </div>
  <div class="da-ranging">
   <div class="da-aim"><div><b data-read="label"></b><strong data-read="distance"></strong></div><div><small data-read="type"></small><small data-read="bearing"></small></div></div>
+  ${vectorPanel}
   <div class="da-plot"><canvas data-air="map" width="300" height="300" aria-label="打开星球地图"></canvas>
   <div><small>考察进度　<span data-read="book"></span></small><b data-read="candidate"></b><span data-read="capacity"></span>
   <div class="da-calls">${action('next', '切换', 'right', 'N')}${life ? action('native', '追踪', 'scan', 'Y') : ''}</div></div></div>
@@ -86,7 +90,7 @@ function scaled(node, init) {
 }
 function compass(node) {
   const frame = scaled(node)
-  return (s) => {
+  return (s, target, course) => {
     const f = frame()
     if (!f) return
     const { w, h, ctx } = f
@@ -112,9 +116,33 @@ function compass(node) {
       }
     }
     ctx.globalAlpha = 1
-    const dx = headingDelta(s.bearing, s.yaw)
+    if ((s.phase === 'air' || s.phase === 'orbit') && s.groundSpeed > 2) {
+      const track = w * (0.5 + (headingDelta(course, s.yaw) * 180) / (PI * 126))
+      if (track > 4 && track < w - 4) {
+        ctx.strokeStyle = '#7ef4ed'
+        ctx.beginPath()
+        ctx.arc(track, y - 2, 2.65, 0, 2 * PI)
+        ctx.moveTo(track - 7, y - 2)
+        ctx.lineTo(track - 3, y - 2)
+        ctx.moveTo(track + 7, y - 2)
+        ctx.lineTo(track + 3, y - 2)
+        ctx.stroke()
+      }
+    }
+    if (s.recall) return
+    const dx = target?.angle ?? headingDelta(s.bearing, s.yaw)
     const px = w * (0.5 + (dx * 180) / (PI * 126))
-    if (s.distance > 22 && px > 0 && px < w) {
+    if (target && (px <= 6 || px >= w - 6)) {
+      const left = px <= 6,
+        edge = left ? 2 : w - 2,
+        stalk = left ? 10 : w - 10
+      ctx.fillStyle = '#ffca81'
+      ctx.beginPath()
+      ctx.moveTo(edge, y - 6)
+      ctx.lineTo(stalk, y - 12)
+      ctx.lineTo(stalk, y)
+      ctx.fill()
+    } else if ((target || s.distance > 22) && px > 0 && px < w) {
       ctx.fillStyle = '#ffbe6f'
       ctx.beginPath()
       ctx.moveTo(px, y + 3)
@@ -201,10 +229,11 @@ function nearby(node, plan) {
     ctx.fill()
   }
 }
-function finder(node, plan) {
+function finder(node, plan, hits) {
   const frame = scaled(node),
     R = plan.chart.radius
   return (s, view, t) => {
+    hits.length = 0
     const f = frame()
     if (!f) return
     const { w, h, ctx } = f
@@ -218,7 +247,7 @@ function finder(node, plan) {
       const d = rangeBearing(s.at, at, R).range
       if (k >= 3 && k < 8 && s.height < 100000) return
       if (k < 3 && s.phase === 'ground' && s.surface.site === k) return
-      const n = hypot(d, s.height - height)
+      const n = hypot(2 * Math.sqrt((R + s.height) * (R + height)) * sin(d / (2 * R)), s.height - height)
       if (n < 28 || (!active && (n > 4100 || n < 75))) return
       // A ground marker on the opposite hemisphere must never be drawn
       // through the visible surface. The heading strip remains active.
@@ -229,7 +258,8 @@ function finder(node, plan) {
       let x = w * (1 + v.x) * 0.5,
         y = h * (1 - v.y) * 0.5
       if (x < 35 || x > w - 35 || y < top || y > bottom) return
-      if (y > h - 254 && (x < 290 || x > w - 335) && !compact) return
+      if (!compact && y > h - 338 && (x < 305 || x > w - 350)) return
+      if (compact && y > h - (w <= 680 ? 312 : 203) && (w <= 680 || x < 215 || x > w - 230)) return
       if (marks.some((m) => abs(m[0] - x) < 81 && abs(m[1] - y) < 32)) return
       if (abs(x - w * 0.5) < w * 0.076 && abs(y - 0.55 * h) < h * 0.056 && s.phase !== 'air') return
       marks.push([x, y])
@@ -255,23 +285,45 @@ function finder(node, plan) {
         ctx.stroke()
       }
       if (active || k < 13 || s.candidate === k) {
-        ctx.textAlign = x < w * 0.66 ? 'left' : 'right'
-        const xx = (x < w * 0.66 ? 1 : -1) * 16
-        ctx.font = 'bold 12px system-ui'
-        ctx.fillText(title, xx, -1)
+        const dir = x < w * 0.66 ? 1 : -1
+        const caption = (k >= 0 && k < 13 ? '斜距 ' : '') + range(n)
+        const ink = ctx.fillStyle
+        ctx.textAlign = dir > 0 ? 'left' : 'right'
         ctx.font = '11px system-ui'
-        ctx.fillStyle = '#e6f6ff'
-        ctx.fillText(range(n), xx, 14)
+        const subWidth = ctx.measureText(caption).width
+        ctx.font = 'bold 12px system-ui'
+        const width = Math.ceil(max(ctx.measureText(title).width, subWidth)) + 16
+        const lead = active ? 34 : 19
+        const xx = dir * (lead + 7),
+          ax = dir > 0 ? lead : -lead - width
+        ctx.lineWidth = 1
+        ctx.strokeStyle = ink
+        ctx.beginPath()
+        ctx.moveTo(dir * (r + 3), 0)
+        ctx.lineTo(dir * lead, 0)
+        ctx.stroke()
+        ctx.shadowBlur = 0
+        ctx.fillStyle = active ? '#061625d6' : '#061523a6'
+        ctx.fillRect(ax, -17, width, 36)
+        ctx.fillStyle = ink
+        ctx.fillRect(dir * lead, -17, 1, 36)
+        ctx.fillText(title, xx, -2)
+        if (k >= 0 && k < 13 && !active && !s.legs && !s.auto && !s.reading && !s.recall && trackable(s)) {
+          hits.push({ k, y, left: x + min(-13, ax), right: x + max(13, ax + width) })
+        }
+        ctx.font = '11px system-ui'
+        ctx.fillStyle = '#e1f3fc'
+        ctx.fillText(caption, xx, 13)
       }
       ctx.restore()
     }
-    for (const o of s.traffic || []) pin(-1, o.at, o.height, o.name)
     if (!s.recall && selected === s.target) pin(s.target, s.focus.at, s.focus.h, label(plan, s.target), true)
     for (let k = 0; k < 13; k++)
       if ((k < 3 || k >= 8) && available(plan, k) && s.target !== k) {
         const q = k < 3 ? plan.chart.sites[k] : plan.chart.samples[k - 8]
         pin(k, q.at, q.h + (k < 3 ? 5 : 21), label(plan, k), selected === k)
       }
+    for (const o of s.traffic || []) pin(-1, o.at, o.height, o.name)
     for (const x of s.life || [])
       if (x.kind + 13 !== s.target)
         pin(x.kind + 13, x.at, x.height + 4, species[x.kind].name, selected === x.kind + 13)
@@ -295,19 +347,22 @@ export function landingHUD(box, plan) {
     }
   }
   const bar = (cls, pct) => ($(cls + ' u').style.transform = 'scaleX(' + saturate(pct) + ')')
+  const hits = [],
+    scope = $('.da-scope')
+  const director = flightDirector(box, scaled, put)
   const compassRose = compass($('.da-bearing canvas')),
     radar = nearby($('.da-plot canvas'), plan),
-    markers = finder($('.da-scope'), plan)
+    markers = finder(scope, plan, hits)
   let sample = 0
   function update(s, animal, warning) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     const park = s.phase === 'ground'
     const ok = trackable(s)
+    director.update(s)
     box.dataset.phase = s.phase
     box.classList.toggle('da-watching', !!animal)
     put('phase', phases[s.phase])
     put('coords', position(s.at, low ? 4 : 2))
-    put('heading', heading(s.yaw))
     put(
       'link',
       s.boost
@@ -334,7 +389,16 @@ export function landingHUD(box, plan) {
     put('label', s.recall ? '归还登陆舰' : label(plan, s.target))
     put('distance', s.recall ? '' : range(s.distance))
     put('type', s.recall ? '母舰会合' : badge(s.target) + '　' + kindOf(s.target))
-    put('bearing', s.recall ? '' : s.distance < 4 ? '已抵达' : '方位 ' + heading(s.bearing))
+    put(
+      'bearing',
+      s.recall
+        ? ''
+        : s.distance < 4
+          ? s.phase === 'air' && s.height - s.focus.h > 5
+            ? '正下方'
+            : '已抵达'
+          : '方位 ' + heading(s.bearing),
+    )
     put('book', count(s.log.seen) + ' / ' + count(plan.available))
     const sensor = !!s.candidate
     put('candidate', sensor ? label(plan, s.candidate) : '阵列待机')
@@ -424,9 +488,21 @@ export function landingHUD(box, plan) {
   }
   return {
     update,
+    pick(clientX, clientY) {
+      if (!hits.length) return
+      const rect = scope.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      const x = ((clientX - rect.left) * scope.clientWidth) / rect.width,
+        y = ((clientY - rect.top) * scope.clientHeight) / rect.height
+      return hits.find((q) => x >= q.left && x <= q.right && y >= q.y - 17 && y <= q.y + 19)?.k
+    },
     draw(s, view, t, observing) {
-      compassRose(s)
+      if (observing) hits.length = 0
       if (!observing) {
+        const target = steering(s, view.c)
+        put('heading', heading(s.yaw))
+        compassRose(s, target, target?.course ?? groundCourse(s, view.c))
+        director.draw(s, view, t, target)
         if (t > sample + 0.09) {
           radar(s)
           sample = t

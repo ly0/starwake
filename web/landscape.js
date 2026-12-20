@@ -363,6 +363,7 @@ export async function landscape(canvas, chart, kin) {
     observe,
     getAnchor: () => lastAt,
     terrainStatus: ring.status,
+    soundings: ring.survey,
     groundReady: () => !c.solid || ring.ready(),
     dispose() {
       if (closed) return
