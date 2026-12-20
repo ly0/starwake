@@ -2,48 +2,8 @@ import * as T from 'three'
 import { jitter } from './crust.js'
 import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize } from './stand.js'
+import { plantingFrame } from './standbuffer.js'
 
-// Align every instance with its own vertical. A chart change may rotate
-// the renderer's axes, but never the plant or its wind phase in the world.
-export function plantingFrame(radius) {
-  const up = new T.Vector3(),
-    north = new T.Vector3(),
-    east = new T.Vector3(),
-    south = new T.Vector3()
-  const matrix = new T.Matrix4()
-  function orient(at) {
-    const axes = gridBasis(at)
-    north.set(axes.e[1], axes.u[1], -axes.n[1])
-  }
-  function place(x, y, z, yaw, w, h, depth = w) {
-    up.set(x, radius + y, z).normalize()
-    east.crossVectors(north, up)
-    if (east.lengthSq() < 1e-20) east.set(1, 0, 0)
-    east.normalize()
-    south.crossVectors(east, up)
-    const u = Math.cos(yaw),
-      v = Math.sin(yaw)
-    return matrix.set(
-      (east.x * u - south.x * v) * w,
-      up.x * h,
-      (east.x * v + south.x * u) * depth,
-      x,
-      (east.y * u - south.y * v) * w,
-      up.y * h,
-      (east.y * v + south.y * u) * depth,
-      y,
-      (east.z * u - south.z * v) * w,
-      up.z * h,
-      (east.z * v + south.z * u) * depth,
-      z,
-      0,
-      0,
-      0,
-      1,
-    )
-  }
-  return { orient, place }
-}
 function rushes(seed) {
   let k = seed
   const points = [],
@@ -96,9 +56,8 @@ export function groundCover(c) {
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const leaf = plantingFrame(c.R),
-    light = new T.Color()
-  let origin, frame
+  const light = new T.Color()
+  let origin, frame, place
   function allocate(n) {
     const layer = new T.InstancedMesh(g, m, Math.max(2160, n))
     layer.count = 0
@@ -124,9 +83,16 @@ export function groundCover(c) {
     for (let j = 0; j < n; j++) {
       const i = j * 6,
         mult = items[i + 4]
-      layer.setMatrixAt(
+      place(
+        layer.instanceMatrix.array,
         j,
-        leaf.place(items[i], items[i + 1], items[i + 2], items[i + 3], mult * 1.23, mult * 0.83, mult * 1.31),
+        items[i],
+        items[i + 1],
+        items[i + 2],
+        items[i + 3],
+        mult * 1.23,
+        mult * 0.83,
+        mult * 1.31,
       )
       const pale = 0.28 + 0.13 * items[i + 5]
       light.setRGB(pale * 0.74, pale, 0.092 + 0.076 * items[i + 5])
@@ -153,7 +119,7 @@ export function groundCover(c) {
     if (origin !== at) {
       origin = at
       frame = gridBasis(at)
-      leaf.orient(at)
+      place = plantingFrame(c.R, at)
     }
     for (const tile of payload.cells) {
       const key = tile.x + ':' + tile.z

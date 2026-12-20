@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { gridBasis } from '../web/heightfield.js'
+import { treeStride } from '../web/stand.js'
+import { packStand, plantingFrame } from '../web/standbuffer.js'
+
+// Use the original local tangent construction as an independent reference
+// for packed poses, including the pole and a rotated projection.
+export function inspectStandBuffers() {
+  let poses = 0,
+    layers = 0
+  const radius = 6300000
+  for (const at of [
+    [0, 0],
+    [0.8, -2.17, 0.3],
+    [1.5707963267948966, 0],
+    [-1.5707, 3.14, -1.2],
+  ]) {
+    const basis = gridBasis(at)
+    const north = new T.Vector3(basis.e[1], basis.u[1], -basis.n[1])
+    function reference(x, y, z, r, w, h, d = w) {
+      const up = new T.Vector3(x, radius + y, z).normalize()
+      const e = new T.Vector3().crossVectors(north, up)
+      if (e.lengthSq() < 1e-20) e.set(1, 0, 0)
+      e.normalize()
+      const s = new T.Vector3().crossVectors(e, up)
+      const a = e.clone().multiplyScalar(Math.cos(r)).addScaledVector(s, -Math.sin(r)).multiplyScalar(w)
+      const b = e.clone().multiplyScalar(Math.sin(r)).addScaledVector(s, Math.cos(r)).multiplyScalar(d)
+      return new Float32Array(
+        new T.Matrix4().makeBasis(a, up.multiplyScalar(h), b).setPosition(x, y, z).elements,
+      )
+    }
+    const place = plantingFrame(radius, at)
+    const target = new Float32Array(16)
+    for (let i = 0; i < 32; i++) {
+      const point = [i * 612, i * 34, -i * 715, i * 0.1, 1 + i * 0.2, 17, 9.25]
+      place(target, 0, ...point)
+      const ref = reference(...point)
+      for (let k = 0; k < 16; k++) assert.equal(target[k] + 0, ref[k] + 0)
+      poses++
+    }
+    const points = [2356, 1060.25, 1060, 627.25, 627, 201, 37]
+    const input = new Float32Array(points.length * 4 * treeStride)
+    for (let type = 1; type <= 4; type++) {
+      for (const [j, x] of points.entries()) {
+        input.set(
+          [x, 13, 0, type, 31, 8, 0.625, 11, 12, 13, 14, 15, 16],
+          ((type - 1) * points.length + j) * treeStride,
+        )
+      }
+    }
+    const data = packStand(radius, at, input, 0, 0)
+    const moved = structuredClone(data, { transfer: [data.buffer] })
+    assert.equal(data.buffer.byteLength, 0)
+    const totals = []
+    let length = 0
+    for (const layer of moved.layers) {
+      layers++
+      const { key, kind, lod, matrix, color, lower, upper, bounds, count } = layer
+      assert.equal(key, kind * 100 + lod * 10 + 2)
+      assert.equal(!!bounds, kind === 1 && lod < 2)
+      totals.push([kind, lod, count])
+      for (const a of [matrix, color, lower, upper, bounds].filter(Boolean)) {
+        assert.equal(a.buffer, moved.buffer)
+        assert.equal(a.byteOffset, length)
+        length += a.byteLength
+      }
+      for (let j = 0; j < count; j++) {
+        const x = matrix[16 * j + 12]
+        assert.ok(points.includes(x))
+        if (bounds && j) assert.ok(matrix[16 * (j - 1) + 12] < x)
+        const ref = reference(x, 13, 0, 0.625 * Math.PI * 2, 8, 31)
+        assert.deepEqual(matrix.subarray(j * 16, j * 16 + 16), ref)
+        const shade = 0.76 + 0.625 * 0.42
+        assert.deepEqual(
+          color.subarray(3 * j, 3 * j + 3),
+          new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
+        )
+        assert.deepEqual(Array.from(lower.subarray(3 * j, 3 * j + 3)), [11, 12, 13])
+        const tier = kind === 4 ? 3 : lod === 1 && x > 627 ? 4 : lod === 2 && x > 1060 ? 5 : lod
+        assert.deepEqual(Array.from(upper.subarray(4 * j, 4 * j + 4)), [14, 15, 16, tier])
+        if (bounds)
+          assert.ok(
+            Math.abs(
+              bounds[j] - (Math.hypot(31 * 0.6, 8) + (3 * Math.hypot(x, radius + 13)) / (radius + 13) + 1),
+            ) < 0.00001,
+          )
+        poses++
+      }
+    }
+    assert.deepEqual(totals.sort(), [
+      [1, 0, 3],
+      [1, 1, 5],
+      [1, 2, 7],
+      [2, 0, 3],
+      [2, 1, 2],
+      [2, 2, 2],
+      [3, 0, 3],
+      [3, 1, 2],
+      [3, 2, 2],
+      [4, 0, 7],
+    ])
+    assert.equal(length, moved.buffer.byteLength)
+    assert.equal(packStand(radius, at, new Float32Array(), 0, 0).layers.length, 0)
+  }
+  return { poses, layers }
+}
+
+// Compare two actual module workers. Older open tabs expect the raw
+// positions. New tabs request the full display rows once, at startup.
+export async function standWorkers(chart) {
+  const { packStand } = await import('./standbuffer.js')
+  const origin = chart.sites[0].at
+  const workers = [
+    new Worker('./landworker.js', { type: 'module' }),
+    new Worker('./landworker.js', { type: 'module' }),
+  ]
+  let rows = 0,
+    bytes = 0
+  function sample(worker, ref, format) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Survey worker timed out')), 8000)
+      worker.onerror = (e) => {
+        clearTimeout(timer)
+        reject(Error(e.message))
+      }
+      worker.onmessage = ({ data }) => {
+        clearTimeout(timer)
+        if (data.ref !== ref) reject(Error('Unexpected stand'))
+        else resolve(data.payload)
+      }
+      const message = { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
+      if (!ref) {
+        message.chart = chart
+        if (format) message.standFormat = format
+      }
+      worker.postMessage(message)
+    })
+  }
+  try {
+    for (let ref = 0; ref < 4; ref++) {
+      const [raw, payload] = await Promise.all(workers.map((w, i) => sample(w, ref, i)))
+      if (raw.display || payload.instances || !raw.instances || !payload.display)
+        throw Error('Mismatched survey protocol')
+      if (raw.x !== payload.x || raw.z !== payload.z) throw Error('Mismatched survey centre')
+      const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z)
+      const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+      if (
+        !same(raw.shade, payload.shade) ||
+        !same(new Uint8Array(local.buffer), new Uint8Array(payload.display.buffer))
+      )
+        throw Error('Local and remote stand differ')
+      if (
+        !!raw.soundings !== !!payload.soundings ||
+        (raw.soundings && !same(raw.soundings.points, payload.soundings.points))
+      )
+        throw Error('Lost survey')
+      for (const layer of payload.display.layers) {
+        if (layer.matrix.buffer !== payload.display.buffer) throw Error('Split survey buffer')
+        rows += layer.count
+      }
+      bytes += local.buffer.byteLength
+    }
+    return { rows, bytes }
+  } finally {
+    for (const w of workers) w.terminate()
+  }
+}

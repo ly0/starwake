@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { crownPlane } from '../web/crownviews.js'
+import { branchRadius } from '../web/standbuffer.js'
+import { inspectStandBuffers } from './standbuffer.mjs'
 import { branchCount, branchShadows } from '../web/branchrange.js'
 import { conifer } from '../web/evergreen.js'
 import { fadeSunShadow } from '../web/shadowfade.js'
@@ -83,7 +85,7 @@ for (const terrain of [0, 7]) {
 // Submission order can lag the camera by a cell and scroll backwards.
 // Compare each trimmed suffix with the positions seen by the shader.
 const mesh = new T.InstancedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial(), 683)
-const lights = branchShadows(mesh, 900000)
+const lights = branchShadows(mesh)
 const model = new T.Matrix4(),
   p = new T.Vector3()
 const items = new Float32Array([0, 5, 0, 1, 44, 13, 0, 5, 5, 5, 6, 9, 8])
@@ -93,7 +95,7 @@ for (let i = 0; i < mesh.count; i++) {
   items[0] = d * Math.sin(a)
   items[2] = d * Math.cos(a)
   mesh.setMatrixAt(i, model.makeScale(13, 44, 13).setPosition(items[0], 5, items[2]))
-  lights(i, items, 0)
+  lights[i] = branchRadius(items, 0, 900000)
 }
 const sun = new T.OrthographicCamera(-175, 175, 175, -175, 1, 780)
 sun.updateProjectionMatrix()
@@ -139,4 +141,4 @@ mesh.dispose()
 const shader = { fragmentShader: '#include <lights_fragment_begin>' }
 fadeSunShadow(shader)
 assert.match(shader.fragmentShader, /sunEdge\(vDirectionalShadowCoord/)
-console.log({ horizon, apron, boughs })
+console.log({ horizon, apron, boughs, stand: inspectStandBuffers() })

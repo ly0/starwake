@@ -57,7 +57,17 @@ function channel(c, zone, trees, lag = 0) {
     }
     // Exclude startup, shader compilation and long background-tab pauses.
     jobs.push({ ref: ++ref, x, z, posted: initial ? NaN : performance.now() })
-    worker.postMessage({ ref, chart: initial ? c.chart : undefined, trees, origin: zone, x, z })
+    // A tab opened before the update can still start workers from
+    // the current server. Opt into the packed tree format explicitly.
+    worker.postMessage({
+      ref,
+      chart: initial ? c.chart : undefined,
+      trees,
+      origin: zone,
+      x,
+      z,
+      standFormat: initial && trees === true ? 1 : undefined,
+    })
   }
   const ready = () => !!jobs[0]?.payload
   return {

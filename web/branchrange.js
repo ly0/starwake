@@ -24,7 +24,7 @@ export function branchCount(layer, count, range, matrix) {
 // The sun uses a much narrower field than the cockpit. Bound a tree
 // around the centre of its trunk, including all interpolated hillside
 // heights. This pass only changes the instance count of the shadow draw.
-export function branchShadows(layer, radius) {
+export function branchShadows(layer) {
   const frustum = new T.Frustum()
   const sphere = new T.Sphere()
   const matrix = new T.Matrix4()
@@ -51,11 +51,5 @@ export function branchShadows(layer, radius) {
   layer.onAfterShadow = () => {
     layer.count = full
   }
-  return (j, items, i) => {
-    const h = items[i + 1]
-    let delta = 0
-    for (let k = 7; k <= 12; k++) delta = Math.max(delta, Math.abs(items[i + k] - h))
-    const lift = (delta * Math.hypot(items[i], radius + h, items[i + 2])) / (radius + h)
-    bounds[j] = Math.hypot(items[i + 4] * 0.6, items[i + 5]) + lift + 1
-  }
+  return bounds
 }

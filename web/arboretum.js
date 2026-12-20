@@ -5,19 +5,23 @@ import { fadeSunShadow } from './shadowfade.js'
 import { branchCount, branchShadows } from './branchrange.js'
 import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
 import { conifer, treeBark } from './evergreen.js'
-import { groundCover, plantingFrame } from './fringe.js'
+import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { rangeBearing } from './crust.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
-import { treeStride, apron, reach } from './stand.js'
+import { reach } from './stand.js'
+import { packStand } from './standbuffer.js'
 import { morphLo, morphHi } from './heightfield.js'
-// Hold the most expensive branch and rock geometry through a turn
-// without submitting the full 4 km survey as near-field triangles.
-const detailMargin = Math.min(apron, 228)
-const nearSquared = (399 + detailMargin) ** 2
-const middleSquared = (832 + detailMargin) ** 2
-const { PI } = Math
+
+function upload(attribute, values) {
+  attribute.array.set(values)
+  // Replacing a hidden layer can precede its first draw by several
+  // updates. Discard any old pending range and upload only the live rows.
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0, values.length)
+  attribute.needsUpdate = true
+}
 const branchVisibility = `
       // Overlapping branches share a trunk. Retire only the branches
       // that are becoming sub-pixel. Use an intact crown behind them
@@ -181,10 +185,7 @@ export function wilderness(c, gl) {
   const stone = stoneLayer(c, center, clearScope),
     wood = bark && stoneLayer(c, center, clearScope, bark),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
-    table = new Map(),
-    groups = new Map()
-  const trees = plantingFrame(c.R),
-    tone = new T.Color()
+    table = new Map()
   const branches = [],
     bounds = new WeakMap()
   let origin, cover, meadow
@@ -192,98 +193,63 @@ export function wilderness(c, gl) {
     cover = groundCover(c)
     root.add(cover.mesh)
   }
-  function populate(at, items, clipCenter, cx, cz) {
+  function populate(at, data, clipCenter, cx, cz) {
     center.value = clipCenter
     origin = at
-    trees.orient(at)
-    for (const list of groups.values()) list.length = 0
-    for (let i = 0; i < items.length; i += treeStride) {
-      const kind = items[i + 3],
-        d2 = (items[i] - cx) ** 2 + (items[i + 2] - cz) ** 2
-      const key = kind * 100 + Math.floor(items[i + 6] * 3.9999)
-      for (let lod = 0; lod <= 2; lod++) {
-        if (kind === 4 && lod !== 0) continue
-        if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
-        const k = key + lod * 10
-        if (!groups.has(k)) groups.set(k, [])
-        groups.get(k).push(i)
-        // Rock layers are nested. Trees draw the branch sets together.
-        if (kind !== 1) break
-      }
-    }
+    // Forced samples and browsers without workers use the same builder.
+    const display = ArrayBuffer.isView(data) ? packStand(c.R, at, data, cx, cz) : data
     branches.length = 0
-    const range2 = (i) => (items[i] - cx) ** 2 + (items[i + 2] - cz) ** 2
-    for (const [key, indices] of groups) {
-      const kind = Math.floor(key / 100),
-        lod = Math.floor(key / 10) % 10
+    for (const layer of table.values()) {
+      layer.visible = false
+      layer.count = 0
+    }
+    for (const batch of display.layers) {
+      const { key, kind, lod, count } = batch
       let layer = table.get(key)
-      if (indices.length > (layer?.instanceMatrix.count || 0)) {
-        if (layer) {
-          root.remove(layer)
-          layer.dispose()
-        }
-        if (layer) layer.geometry.dispose()
+      if (!layer) {
         const geom =
           kind === 1
             ? lod === 2
               ? crownPlane(key % 10)
               : conifer(c, lod, key % 10)
             : outcrop(c, kind, lod, key % 10)
-        layer = new T.InstancedMesh(
-          geom,
-          kind === 1 ? (lod === 2 ? skyline : wood) : stone,
-          Math.max(32, Math.ceil(indices.length * 1.48)),
-        )
-        const size = layer.instanceMatrix.count
-        geom.setAttribute('lowerRoot', new T.InstancedBufferAttribute(new Float32Array(size * 3), 3))
-        geom.setAttribute('upperRoot', new T.InstancedBufferAttribute(new Float32Array(size * 4), 4))
+        layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : wood) : stone, 0)
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = kind === 1 ? lod < 2 : lod === 0
         if (kind === 1 && lod < 2) {
           layer.customDepthMaterial = shadeMap
-          bounds.set(layer, branchShadows(layer, c.R))
         }
         layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
         layer.frustumCulled = false
         root.add(layer)
         table.set(key, layer)
       }
-      if (!layer) continue
-      layer.visible = !!indices.length
-      layer.count = indices.length
-      if (kind === 1 && lod < 2 && indices.length) {
-        indices.sort((a, b) => range2(a) - range2(b))
-        branches.push({ layer, count: indices.length, range: lod === 0 ? 399 : 832 })
+      if (count > layer.instanceMatrix.count) {
+        // Transparent groups at the same depth use mesh identity for
+        // their draw order. Grow the buffers without replacing the mesh.
+        if (layer.instanceMatrix.count) {
+          layer.dispose()
+          layer.geometry.dispose()
+        }
+        const size = Math.max(32, Math.ceil(count * 1.48))
+        const attribute = (n) =>
+          new T.InstancedBufferAttribute(new Float32Array(size * n), n).setUsage(T.DynamicDrawUsage)
+        layer.instanceMatrix = attribute(16)
+        layer.instanceColor = attribute(3)
+        layer.geometry.setAttribute('lowerRoot', attribute(3))
+        layer.geometry.setAttribute('upperRoot', attribute(4))
+        if (batch.bounds) bounds.set(layer, branchShadows(layer))
       }
-      const bound = bounds.get(layer)
-      let j = 0
-      for (const i of indices) {
-        const x = items[i],
-          y = items[i + 1],
-          z = items[i + 2],
-          h = items[i + 4],
-          w = items[i + 5],
-          seed = items[i + 6]
-        const matrix = trees.place(x, y, z, seed * PI * 2, w, h)
-        const attrs = layer.geometry.attributes
-        attrs.lowerRoot.setXYZ(j, items[i + 7], items[i + 8], items[i + 9])
-        // 0..2 are the regular tiers, 3 the unchanging sample deposit.
-        // 4/5 mark mid or distant instances with no finer neighbour.
-        const d2 = (x - cx) ** 2 + (z - cz) ** 2
-        const tier =
-          kind === 4 ? 3 : lod === 1 && d2 > nearSquared ? 4 : lod === 2 && d2 > middleSquared ? 5 : lod
-        attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], tier)
-        layer.setMatrixAt(j, matrix)
-        bound?.(j, items, i)
-        const shade = 0.76 + seed * 0.42
-        tone.setRGB(shade, shade * (0.95 + 0.14 * seed), shade * (0.98 + 0.096 * seed))
-        layer.setColorAt(j, tone)
-        j++
+      layer.visible = true
+      layer.count = count
+      if (batch.bounds) {
+        bounds.get(layer).set(batch.bounds)
+        branches.push({ layer, count, range: lod === 0 ? 399 : 832 })
       }
-      layer.geometry.attributes.lowerRoot.needsUpdate = true
-      layer.geometry.attributes.upperRoot.needsUpdate = true
-      layer.instanceMatrix.needsUpdate = true
-      if (layer.instanceColor) layer.instanceColor.needsUpdate = true
+      upload(layer.geometry.attributes.lowerRoot, batch.lower)
+      upload(layer.geometry.attributes.upperRoot, batch.upper)
+      upload(layer.instanceMatrix, batch.matrix)
+      upload(layer.instanceColor, batch.color)
     }
   }
   function update(at, h, t, scope) {

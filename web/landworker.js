@@ -1,20 +1,29 @@
 import { Crust } from './crust.js'
 import { heightCache } from './heightfield.js'
 import { forestCache, vergeCache } from './stand.js'
+import { packStand } from './standbuffer.js'
 
-let source
+let source, radius, precompute
 self.onmessage = ({ data: m }) => {
   if (m.chart) {
     const c = new Crust(m.chart)
+    radius = c.R
+    precompute = m.standFormat === 1
     source =
       m.trees === 2 ? vergeCache(c, m.origin) : m.trees ? forestCache(c, m.origin) : heightCache(c, m.origin)
   }
-  const payload = source.update(m.x, m.z, m.complete)
+  let payload = source.update(m.x, m.z, m.complete)
+  if (precompute && payload.instances) {
+    // Transfer one ready-to-draw buffer instead of retaining both the
+    // survey rows and a second copy for the renderer.
+    const { instances, ...rest } = payload
+    payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z) }
+  }
   const transfers = payload.changes
     ? payload.changes.map((o) => o.vertices.buffer)
     : payload.cells
       ? payload.cells.map((q) => q.instances.buffer)
-      : [payload.instances.buffer, payload.shade.buffer]
+      : [(payload.display || payload.instances).buffer, payload.shade.buffer]
   if (payload.soundings) transfers.push(payload.soundings.points.buffer)
   self.postMessage({ payload, ref: m.ref }, transfers)
 }
