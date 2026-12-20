@@ -33,6 +33,7 @@ export function phase(r) {
   if (r.id>=8111&&r.id<=8116)return r.cold?'链路断开':r.tuned?'接管链已接入':'首轮校准'
   if (r.delay && !r.cold) return '蓄能'
   if (!r.left || r.cold) return '冷却'
+  if(r.id>=8121&&r.id<=8128)return '稳芯生效'
   if(r.id>=8117&&r.id<=8120)return '反拦截生效'
   return r.repeat?'连续运行':'本轮后停机'
 }
@@ -48,7 +49,7 @@ export function deviceButton(s,i,id,a) {
   const pack=battery(a)?chamber(s,i):null
   const ammo=item(s,pack?.id)
   const summary=battery(a)?fitsCharge(a,ammo)?ammo.name+' × '+num(pack.units)+(pack.wear?' · 磨损 '+dots(pack.wear/10000,3)+'%':''):'弹仓空 · 点击装填':''
-  const text=[name+'　['+key+']',a.role==='nullifier'&&'起跳前启动 · 免疫区域牵滞 · 单体干扰仍生效',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
+  const text=[name+'　['+key+']',a.role==='stabilizer'&&'核心稳定 +2 点 · 扰频对推进的压制和区域牵滞仍在',a.role==='nullifier'&&'起跳前启动 · 免疫区域牵滞 · 单体干扰仍生效',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
     s.self.docked?'打开装配':r?.repeat?'点击在本轮结束后停止':'点击操作　·　右键打开舰载系统'].filter(Boolean).join('\n')
   const v=readUnit(s,i)
   const supply=battery(a)?(pack?.units||0):v?.count && v.fuel>0 ? Math.floor(stock(readings(s),v.fuel)/v.count):null

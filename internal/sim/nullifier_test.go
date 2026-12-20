@@ -176,41 +176,49 @@ func TestScreenSave(t *testing.T) {
 }
 
 func TestScreenDeparture(t *testing.T) {
-	for _, under := range []string{"beacon", "gate", "cloak", "after"} {
-		t.Run(under, func(t *testing.T) {
-			w, p, now := systemHull(t, 3)
-			mountSystem(t, w, p, 0, 8119)
-			if under == "cloak" || under == "after" {
-				mountSystem(t, w, p, 2, 7117)
-			}
-			w.Command(p.ID, Command{Op: "undock"})
-			switch under {
-			case "beacon":
-				p.guardJump(*now)
-				if p.Engine.Grace <= *now {
-					t.Fatal("missing grace", p.Engine.Grace)
-				}
-			case "gate":
-				id := p.sector
-				w.shiftRealm(p, mouth{id, gateGrid(id, geo.Stars[id].Links[0])}, 10)
-				p.grid.receive(p)
-			case "cloak", "after":
-				standAt(p, 65)
-				if under == "cloak" {
-					sounding(t, w, p, shadowOn, true)
-				}
-			}
-			arrival, grace := p.entry, p.Engine.Grace
-			fireDevice(t, w, p, launchDevice(p, 0))
-			if under == "after" {
-				sounding(t, w, p, shadowOn, true)
-			}
-			if p.entry != arrival || p.Engine.Grace != grace || under == "gate" && !p.receiving() || under == "cloak" && !p.veiled() {
-				t.Fatal("unmasked by cycle", p.entry, arrival, p.Engine.Grace, grace, p.Optics, p.notices)
-			}
-			steps(w, 3)
-			if !p.bypassNet() || under == "beacon" && !p.sheltered() || under != "beacon" && !p.masked() {
-				t.Fatal("lost screen", p.Optics, p.entry)
+	for _, slot := range []int{0, 16} {
+		t.Run(map[int]string{0: "nullifier", 16: "stabilizer"}[slot], func(t *testing.T) {
+			for _, under := range []string{"beacon", "gate", "cloak", "after"} {
+				t.Run(under, func(t *testing.T) {
+					w, p, now := systemHull(t, 3)
+					if slot == 0 {
+						mountSystem(t, w, p, slot, 8119)
+					} else {
+						mountSystem(t, w, p, slot, 8128)
+					}
+					if under == "cloak" || under == "after" {
+						mountSystem(t, w, p, 2, 7117)
+					}
+					w.Command(p.ID, Command{Op: "undock"})
+					switch under {
+					case "beacon":
+						p.guardJump(*now)
+						if p.Engine.Grace <= *now {
+							t.Fatal("missing grace", p.Engine.Grace)
+						}
+					case "gate":
+						id := p.sector
+						w.shiftRealm(p, mouth{id, gateGrid(id, geo.Stars[id].Links[0])}, 10)
+						p.grid.receive(p)
+					case "cloak", "after":
+						standAt(p, 65)
+						if under == "cloak" {
+							sounding(t, w, p, shadowOn, true)
+						}
+					}
+					arrival, grace := p.entry, p.Engine.Grace
+					fireDevice(t, w, p, launchDevice(p, slot))
+					if under == "after" {
+						sounding(t, w, p, shadowOn, true)
+					}
+					if p.entry != arrival || p.Engine.Grace != grace || under == "gate" && !p.receiving() || under == "cloak" && !p.veiled() {
+						t.Fatal("unmasked by cycle", p.entry, arrival, p.Engine.Grace, grace, p.Optics, p.notices)
+					}
+					steps(w, 3)
+					if p.bypassNet() != (slot == 0) || (p.coreStrength() == p.naturalCore()+2) != (slot == 16) || under == "beacon" && !p.sheltered() || under != "beacon" && !p.masked() {
+						t.Fatal("lost screen", p.Optics, p.entry)
+					}
+				})
 			}
 		})
 	}
@@ -348,7 +356,7 @@ func TestScreenLockout(t *testing.T) {
 	p = w.registry[p.ID]
 	w.Command(p.ID, Command{Op: "board", Item: 1})
 	systemsAway(t, w, p, 0, 80)
-	if p.Active != 1 || p.screenPending(1) == "" {
+	if p.Active != 1 || p.counterPending(1, nullifierRole) == "" {
 		t.Fatal("fleet switch cleared cooldown", p.Active, p.notices)
 	}
 	w.Command(p.ID, launchDevice(p, 1))

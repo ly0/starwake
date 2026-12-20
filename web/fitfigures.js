@@ -151,6 +151,8 @@ export function figures(s, v, w) {
      data('信号半径', m.signature, b.receiver.signature, 'm', -1) +
      data('锁定目标数', 4, 4) +
      data('分析倍率', n.scan, b.scan, '×') +
+     (n.stability||n.stabilizer ? data('基础核心稳定', n.stability, null, '点') : '') +
+     (n.stabilizer ? data('稳芯生效时',n.stability+2,null,'点')+data('稳芯有效期',n.stabilizer.steps/5,null,'s')+data('稳芯冷却',n.stabilizer.cool/5,null,'s',-1)+data('单次耗电',n.stabilizer.draw,null,'GJ',-1) : '') +
      (n.screen ? data('反拦截有效期', n.screen.steps/5, null, 's')+data('冷却', n.screen.cool/5, null, 's',-1)+data('单次耗电', n.screen.draw, null, 'GJ',-1) : ''),
  )}
  ${block(

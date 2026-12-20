@@ -21,6 +21,7 @@ function head(w,active){
   if(w.jammed)return ['感应干扰','可反锁','alert']
   if(w.scram)return ['推进受阻','扰频','alert']
   if(w.web)return ['停滞缠绕','−'+w.web+'%','warn']
+  if(w.wingPoints)return ['中队干扰',w.wingPoints+' 点','warn']
   if(w.count)return ['受到干扰',w.count+' 路','warn']
   if(w.boost)return ['折跃推进',number(w.speed)+' m/s','hot']
   if(active.some(a=>a.state==='miss'))return ['干扰未命中','等待下轮','warn']
@@ -63,6 +64,7 @@ function rows(s,w,groups) {
 function instruments(w){
   const cells=[['速度上限',number(w.speed)+' m/s'],['锁定距离',km(w.range)],['信号半径',number(w.signature)+' m'],
   ['扫描分辨率',w.resolution+' mm'],['感应强度',w.strength.toFixed(1)],['扰断 / 稳定',(w.points||0)+' / '+(w.core||0)]]
+  if(w.wingPoints)cells.push(['中队扰断',w.wingPoints+' 点'],['最久剩余',period(w.wingLeft)])
   if(w.shear)cells.push(['炮台效能','−'+w.shear+'%'])
   if(w.decoy)cells.push(['制导效能','−'+w.decoy+'%'])
   return `<div class="ew-tel">${cells.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`
@@ -78,7 +80,7 @@ export function receiverStrip(s,select){
     const m=s.self,w=m?.waves
     const local=s.id+'-'+s.scene?.sector?.id+'-'+s.scene?.sector?.orbit
     if(scope!==local){scope=local;open=false}
-    if(!w||m.docked||!w.count&&!w.out?.length){
+    if(!w||m.docked||!w.count&&!w.wingPoints&&!w.out?.length){
       root.hidden=true
       open=false
       if(root.firstChild)updateDOM(root,'')
@@ -92,7 +94,8 @@ export function receiverStrip(s,select){
       const tip=kind+' · '+sources.map(x=>x.name+' '+strength(x)+'　'+period(x.left)).join('\n')
       return `<i data-key="${role}" title="${esc(tip)}" style="--wave:${color};--how:${360*lead.left/lead.span}deg">${glyph(role)}${sources.length>1?`<b>${sources.length}</b>`:''}</i>`
     }).join('')
-    const advice=w.jammed?'可锁定干扰源反击。其余目标的锁定已中断。':w.scram?'微型推进器已停机。可使用加力推进器。':w.points>(w.core||0)?'扰断点数超过核心稳定值。可接近星门或泊位。':''
+    const gap=(w.points||0)-(w.core||0)
+    const advice=[w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
     const body=open?`<section id="ew-report" data-key="report">
     <header>${icon('battle',18)}<b>电子战监视</b><button type="button" data-toggle-wave aria-label="收起电子战监视">${icon('close',15)}</button></header>
     ${instruments(w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''
@@ -118,6 +121,6 @@ export function receiverStrip(s,select){
       root.querySelector('#ew-summary')?.focus({preventScroll:true})
     }
   },true)
-  document.addEventListener('pointerdown',e=>{if(open&&!root.contains(e.target))close()})
+  document.addEventListener('pointerdown',e=>{if(open&&!root.contains(e.target)&&!e.target.closest('#core-stabilizer,#field-screen'))close()})
   return refresh
 }

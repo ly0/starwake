@@ -2,7 +2,7 @@ import { esc, dots, num, note, learn, jump, modify, tab, grade, go } from './cha
 import { shipKey, shipModel } from './shipkeys.js'
 import { shipImg } from './ui.js'
 import { body, readings } from './shipdevices.js'
-import { factorOf, traitsOf } from './traitmath.js'
+import { factorOf, traitsOf, coreBonuses, nativeStrength } from './traitmath.js'
 import { gunMap } from './gunstock.js'
 
 const terms={
@@ -38,13 +38,14 @@ const roman=['0',...grade.slice(1,6)]
 
 export function trainingPlan(s,v,b,h) {
   const traits=traitsOf(s,h),ranks=b.ranks
-  const courses=Array.from(new Set(traits.map(t=>t.course).filter(Boolean))).sort((a,b)=>a-b)
+  const core=coreBonuses(s,h)
+  const courses=Array.from(new Set(traits.map(t=>t.course).concat(core.map(([id])=>id)).filter(Boolean))).sort((a,b)=>a-b)
   const draft=v.comparison?.hull===h?v.comparison.ranks:{}
   const level=k=>draft[k]??ranks[k]
   const change=(k,rank)=>({comparison:{hull:h,ranks:{...draft,[k]:rank}}})
   const actual=stat=>factorOf(s,h,stat,ranks)
   const prediction=stat=>factorOf(s,h,stat,level)
-  return {traits,courses,ranks,draft,level,change,actual,prediction,preview:courses.some(k=>level(k)!==ranks[k])}
+  return {traits,courses,ranks,draft,level,change,actual,prediction,core,preview:courses.some(k=>level(k)!==ranks[k])}
 }
 function list(s,h,active,ships){
   const fleet=s.catalog.hulls
@@ -125,6 +126,9 @@ function figures(s,h,plan,ship,frame){
     if(has('fighterDamage'))x.push(add('舰载机伤害',boost(prediction('fighterDamage')),'随专精叠加'))
     if(ship.tubes)x.push(add('舰载发射管',num(ship.tubes)+' 具',num(ship.fighterBay)+' m³ 机舱'))
   }
+  const innate=nativeStrength(s,h,k=>ranks[k])
+  const simulated=nativeStrength(s,h,level)
+  if (plan.core.length) x.unshift(add('核心稳定',simulated+' 点','舰体与已选专精'))
   if (x.length<2)x.push(add('槽位布局',frame.slots.slice(0,3).join(' / '),'高槽　中槽　低槽'))
   if (x.length<2)x.push(add('基础货舱',num(ship.hold)+' m³','装配前'))
   const name=frame.role && roleLabel[frame.role]
@@ -145,7 +149,13 @@ function figures(s,h,plan,ship,frame){
       <span>${terms[stat]}<small>${sources}</small></span><b>${boost(current)}</b>
       <b class="${current!==calc?'ht-diff':''}">${boost(calc)}</b></div>`
   }).join('')
-  const permanent=role+lines(false),strategic=lines(true)
+  let permanent=role+lines(false),strategic=lines(true)
+  if (plan.core.some(([id])=>id)){
+    const source=plan.core.map(([id,points])=>esc(s.products.courses[id].name)+'　'+roman[level(id)]+' × '+points+' 点').join('<br>')
+    strategic=`<div class="ht-row" data-stat="stability">
+      <span>跃迁核心稳定<small>${source}</small></span><b>${innate} 点</b>
+      <b class="${innate!==simulated?'ht-diff':''}">${simulated} 点</b></div>`+strategic
+  }else if(plan.core.length)permanent+=`<div class="ht-row ht-inherent" data-stat="stability"><span>跃迁核心稳定</span><b>+${innate} 点</b></div>`
   const header=type=>`<div class="ht-label"><strong>${type}</strong><span>已学</span><span>试算</span></div>`
   const ops=(board?.slots||[]).filter(u=>!u.offline&&(u.gain||u.riders||u.scale))
   const summary=ops.map(u=>{
@@ -159,13 +169,14 @@ function figures(s,h,plan,ship,frame){
     ${permanent?'<div class="ht-label ht-inherent"><strong>固定加成</strong><span>舰体自带</span></div>'+permanent:''}
     ${strategic?header('技能加成')+strategic:''}
     ${summary?`<header><strong>已装配设备</strong><span>标称单轮参数</span></header>${summary}`:''}
-    ${traits.length?`<p>同项不同来源相乘。这里列出船体与专精的影响，设备、植入体和临时效果请在装备页查看。</p>`:
+    ${plan.core.length?`<p>核心稳定点数相加。单体干扰必须超过稳定值才能阻止起跳。稳芯器的临时加成另计，区域牵滞与扰频器的推进压制仍然有效。</p>`:''}
+    ${traits.length?`<p>同项百分比加成相乘。这里列出船体与专精的影响，设备、植入体和临时效果请在装备页查看。</p>`:plan.core.length?'':
     note('此舰没有额外的指挥或后勤专精。选取其他舰型可查看其特性。')}
   </article>`
 }
 
 export function features(s,v,b){
-  const ships=Object.keys(s.products?.systems?.traits||{}).map(Number)
+  const ships=Object.keys({...s.products?.systems?.traits,...s.products?.systems?.stability}).map(Number)
   const active=body(s)
   const h=ships.includes(v.traitHull)?v.traitHull:active
   const ship=s.catalog.hulls[h],frame=s.catalog.frames[h]

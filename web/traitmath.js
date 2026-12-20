@@ -2,6 +2,10 @@
 // recover learned specialty levels from the pilot's persisted study points.
 // A paper queue, or a level-V comparison, never mutates a pilot.
 export const traitsOf = (s,h) => s.products?.systems?.traits?.[h] || []
+export const coreBonuses = (s,h) => s.products?.systems?.stability?.[h] || []
+export function nativeStrength(s,h,rank) {
+  return coreBonuses(s,h).reduce((sum,[id,points])=>sum+points*(id?(rank(id)||0):1),0)
+}
 export function specialty(s, id, plan) {
   if (plan === true || plan === 'all') return 5
   const subject = s.products?.courses?.[id]

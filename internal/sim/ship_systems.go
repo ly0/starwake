@@ -124,7 +124,7 @@ func (p *pilot) controlView(save bool) *systemView {
 			r.Repeat = false
 			r.Target = ""
 			role := product(r.ID).Role
-			if role != nullifierRole && role != "fortify" && role != "triage" && role != "core" && role != "integrated" && role != "networked" && role != "shelter" {
+			if !counterRole(role) && role != "fortify" && role != "triage" && role != "core" && role != "integrated" && role != "networked" && role != "shelter" {
 				r.Cold = true
 			}
 		}
@@ -165,7 +165,7 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	for _, r := range v.Runs {
 		a := mounted(r.ID)
 		limit := maximum
-		if a != nil && a.Role == nullifierRole {
+		if a != nil && counterRole(a.Role) {
 			limit = p.systemLength(a)
 			if r.Length != limit || r.Charge != 0 || r.Gate != 0 || r.System != 0 || r.Delay != 0 || r.Left > 0 && r.Cool != p.systemCooldown(a) || r.Left == 0 && !r.Cold {
 				return false
@@ -191,7 +191,7 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 			r.Delay > r.Left || r.Cool > p.systemCooldown(a) || r.Left+r.Cool == 0 {
 			return false
 		}
-		if !r.Cold && (p.systemAt(r.Slot) != a || p.Docked || a.Branch != "furnace" && a.Role != nullifierRole) {
+		if !r.Cold && (p.systemAt(r.Slot) != a || p.Docked || a.Branch != "furnace" && !counterRole(a.Role)) {
 			return false
 		}
 		used[r.Slot] = true
@@ -446,8 +446,8 @@ func (z *sector) orderSystem(p *pilot, c Command) {
 		p.notice("请核对舰载系统的型号与槽位")
 		return
 	}
-	if a.Role == nullifierRole && (!p.screenOrder(c) || c.Target != "" || c.Mode != "" || c.Note != "" || len(c.Party) != 0 || c.Charge != 0) {
-		p.notice("反拦截器只接受本舰单次启动")
+	if counterRole(a.Role) && (!p.screenOrder(c) || c.Target != "" || c.Mode != "" || c.Note != "" || len(c.Party) != 0 || c.Charge != 0) {
+		p.notice(a.Name + "只接受本舰单次启动")
 		return
 	}
 	if c.Pulse == 3 {

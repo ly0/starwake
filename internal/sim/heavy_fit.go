@@ -11,12 +11,14 @@ type fittingLoad struct {
 }
 
 type batteryPlan struct {
-	Screen   *screenUnit   `json:"screen,omitempty"`
-	Link     *fittingLoad  `json:"link,omitempty"`
-	Hull     int           `json:"hull"`
-	Capacity int           `json:"capacity"`
-	Recharge int           `json:"recharge"`
-	Banks    []batteryBank `json:"banks,omitempty"`
+	Screen     *screenUnit   `json:"screen,omitempty"`
+	Stabilizer *screenUnit   `json:"stabilizer,omitempty"`
+	Stability  int           `json:"stability,omitempty"`
+	Link       *fittingLoad  `json:"link,omitempty"`
+	Hull       int           `json:"hull"`
+	Capacity   int           `json:"capacity"`
+	Recharge   int           `json:"recharge"`
+	Banks      []batteryBank `json:"banks,omitempty"`
 }
 type batteryBank struct {
 	Slot   int     `json:"slot"`
@@ -32,9 +34,13 @@ func (p *pilot) fittedBatteries() *batteryPlan {
 	if !p.systemEquipped() || p.cell(0) <= 0 || p.cell(1) <= 0 {
 		return nil
 	}
-	b := &batteryPlan{Hull: p.Active, Capacity: p.cell(0), Recharge: p.cell(1)}
+	b := &batteryPlan{Stability: p.naturalCore(), Hull: p.Active, Capacity: p.cell(0), Recharge: p.cell(1)}
 	for i, k := range p.Equipment.Instruments[p.Active] {
 		if k > 0 {
+			if a := p.systemAt(i); a != nil && a.Role == stabilizerRole {
+				b.Stabilizer = p.screenPrice(a, i)
+				continue
+			}
 			if a := p.systemAt(i); a != nil && a.Role == nullifierRole {
 				b.Screen = p.screenPrice(a, i)
 				continue

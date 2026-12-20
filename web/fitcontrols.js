@@ -704,11 +704,11 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
     return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
   }
-  function screen(binding) {
-    const x=s.brief?.batteries?.screen
+  function screen(binding,core=false) {
+    const x=core?s.brief?.batteries?.stabilizer:s.brief?.batteries?.screen
     const h=plan()?.hull
-    if(!x||s.self?.docked||s.self?.class!==h||s.brief.batteries.hull!==h||
-        carried(s,h)[x.slot]!==x.device||carriedAt(s,h,x.slot)?.role!=='nullifier'||
+    if(!x||!s.self||s.self.docked||(s.self.class||0)!==h||s.brief.batteries.hull!==h||
+        carried(s,h)[x.slot]!==x.device||carriedAt(s,h,x.slot)?.role!==(core?'stabilizer':'nullifier')||
         binding!==x.device+'-'+x.slot+'-'+s.brief.career.equipment.order)return
     return activate(x.slot)
   }

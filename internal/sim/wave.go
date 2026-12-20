@@ -351,16 +351,8 @@ func (z *sector) pulseArray(p *pilot, i int, r *waveRun, frame uint64, now int64
 }
 
 func (p *pilot) foldHeld() bool {
-	return p.shiftLocked() || p.fieldEffect("castHold") != nil || p.haze.Held > 0 || p.field != nil && p.field.points > p.coreStrength()
-}
-func (p *pilot) coreStrength() int {
-	if p.inCapsule() {
-		return 0
-	}
-	if codex.Hulls[p.Active].Line == "DT" {
-		return 2
-	}
-	return 0
+	n := p.pointPressure()
+	return p.shiftLocked() || p.fieldEffect("castHold") != nil || n > 0 && n > p.coreStrength()
 }
 func (p *pilot) scrambled() bool {
 	return p.systems != nil && p.systems.arrest > 0 || p.field != nil && p.field.scram
@@ -394,8 +386,5 @@ func (p *pilot) heldReason() string {
 	if p.fieldEffect("castHold") != nil {
 		return "航线受跃迁干扰脉冲阻断"
 	}
-	if p.haze.Held > 0 {
-		return "受到中队牵制，暂时无法跃迁"
-	}
-	return fmt.Sprintf("折航受阻 · 干扰 %d 点，核心稳定 %d 点", p.field.points, p.coreStrength())
+	return fmt.Sprintf("折航受阻 · 干扰 %d 点，核心稳定 %d 点", p.pointPressure(), p.coreStrength())
 }

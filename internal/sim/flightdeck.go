@@ -116,9 +116,7 @@ func (p *pilot) hangarLimits() hangarSpec {
 		return hangarSpec{}
 	}
 	b := hangarAt(p.Active, p.Equipment.Ships[p.Active])
-	if a := p.Equipment.Instruments[p.Active].nullifier(); a != nil {
-		b.Band *= screenStat(p.Active, a, "dronePenalty")
-	}
+	b.Band *= p.Equipment.Instruments[p.Active].counterMultiplier(p.Active, "dronePenalty")
 	if p.grid != nil && p.grid.canProject(p) {
 		b.Posts = p.grid.defenseSlots
 	}

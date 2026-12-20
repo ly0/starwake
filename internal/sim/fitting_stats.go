@@ -226,10 +226,9 @@ func (p *pilot) fittedNumbers(v fittedShip) fitNumbers {
 			}
 		}
 	}
-	if a := p.Equipment.Instruments[v.Hull].nullifier(); a != nil {
-		t.Receiver.Range = adjusted(t.Receiver.Range, screenStat(v.Hull, a, "rangePenalty"))
-		t.Receiver.Resolution = adjusted(t.Receiver.Resolution, screenStat(v.Hull, a, "scanPenalty"))
-	}
+	rack := p.Equipment.Instruments[v.Hull]
+	t.Receiver.Range = adjusted(t.Receiver.Range, rack.counterMultiplier(v.Hull, "rangePenalty"))
+	t.Receiver.Resolution = adjusted(t.Receiver.Resolution, rack.counterMultiplier(v.Hull, "scanPenalty"))
 	cruise := adjusted(yardVelocity(h, speed, r[0]), velocity.multiple())
 	t.Drive = handling{Mass: mass, HotMass: mass, Inertia: h.Drive.Inertia * (1 - .05*float64(r[12])) * agility.multiple(), Cruise: cruise, Peak: cruise}
 	if data.AB || data.MWD {

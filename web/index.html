@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.234.0" />
+    <meta name="application-version" content="0.235.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -295,6 +295,14 @@
           </svg>
           <b></b><small></small><output aria-live="off"></output><kbd></kbd>
         </button>
+        <button type="button" id="core-stabilizer" data-act="warpCore" hidden>
+          <svg width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke-opacity=".6" stroke-dasharray="10 5.708" transform="rotate(-29 12 12)"/>
+            <path d="M12 4 19 8V16L12 20 5 16V8Z" stroke-width="1.2"/>
+            <path d="M8.5 12h7M12 8.5v7" stroke-width="2"/>
+          </svg>
+          <b></b><small></small><output aria-live="off"></output><kbd></kbd>
+        </button>
         <div id="claim-readout" hidden><div></div><button type="button" data-act="claimCourse" aria-label="打开主权接管链"></button></div>
         <div id="threat-readout" role="group" aria-label="选中对象的交战条件" hidden></div>
       </div>
@@ -524,7 +532,7 @@
       <section data-guard class="mooring-safe">
         <strong>离港保护<time></time></strong><i></i>
         <p>别人看得见你的船，暂时不能锁定或伤害它。离港后最多保留 30 秒。</p>
-        <p>主动改向、开始锁定或启用普通设备会解除保护。按 <kbd>Ctrl + 空格</kbd> 停车、查看星图或启动反拦截器可保留保护。</p>
+        <p>主动改向、开始锁定或启用普通设备会解除保护。按 <kbd>Ctrl + 空格</kbd> 停车、查看星图、启动反拦截器或稳芯器可保留保护。</p>
       </section>
       <section data-handoff class="mooring-hold">
         <strong><span data-origin>泊位交接</span><time></time></strong><i></i><p data-limit></p>

@@ -1,5 +1,5 @@
 import { fieldSettings } from './fieldguard.js'
-import { factorOf, specialty } from './traitmath.js'
+import { factorOf, specialty, nativeStrength } from './traitmath.js'
 import { battery, instrumentUse } from './gunstock.js'
 import { frameCapacity } from './plating.js'
 import { chargeAt } from './powercell.js'
@@ -9,6 +9,7 @@ import {
   carried,
   carriedAt,
   onlineBypass,
+  onlineStabilizer,
   usableBand,
   currentFrame,
   labelOf,
@@ -383,11 +384,14 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
     if (a?.role === 'shade') receiver.resolution = adjust(receiver.resolution, a.stats.acuity)
   }
   const device=onlineBypass(s,v.hull)
-  const filter=fieldSettings(device,v.hull)
-  if(filter){
-    receiver.range=adjust(receiver.range,1+filter.range/100)
-    receiver.resolution=adjust(receiver.resolution,1+filter.scan/100)
+  const coreUnit=onlineStabilizer(s,v.hull)
+  const filters=[device,coreUnit].map(a=>fieldSettings(a,v.hull)).filter(Boolean)
+  if(filters.length){
+    const multiple=k=>filters.reduce((value,f)=>value*(1+f[k]/100),1)
+    receiver.range=adjust(receiver.range,multiple('range'))
+    receiver.resolution=adjust(receiver.resolution,multiple('scan'))
   }
+  const stability=nativeStrength(s,v.hull,course=>specialty(s,course,plan))
   const mult = (k) => neural(s, k),
     less = (k) => neural(s, k, -1)
   if (s.brief?.mind) {
@@ -485,6 +489,7 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
   }
   // One-shot. Include a separate debit, not a continuously repeating drain.
   const screen=rack?.screen?.device===device?.id&&device?rack.screen:null
+  const stabilizer=coreUnit && (rack?.stabilizer?.device===coreUnit.id ? rack.stabilizer : {...fieldSettings(coreUnit,v.hull),draw:coreUnit.stats.drawGJ})
   const range = weaponRange || spreads.find(x=>x.device)?.range || 0
   const dps = two(totalDPS)
   // The game keeps energy as a percent plus a fractional remainder.
@@ -514,6 +519,8 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
     miners,
     scan,
     screen,
+    stabilizer,
+    stability,
     band:usableBand(s,v.hull),
     link,
     repair,

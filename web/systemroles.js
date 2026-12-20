@@ -62,6 +62,7 @@ export function useText(a,u){
     const aim='跟踪速度、目标角速度、信号半径与距离都会影响命中。'
     return (a.stats.haw?'反舰型，适合拦截常规舰船。':a.flight.family===53?'使用聚焦晶体，可按射程和能耗选择晶体。':'')+aim
   }
+  if(a.role==='stabilizer')return '起跳前或对准中开启。单体干扰不超过核心稳定值时可抵消。扰频对推进器的压制和区域牵滞仍在。过门隐匿期间可用。'
   if(a.role==='nullifier')return '先启动，再下达滑跃或折航指令。起跳时已受保护的航线会保留原落点。可在过门隐匿时开启，单体干扰仍生效。'
   if(a.role==='mandate'){
     const steps=u?.steps||a.stats.cycleMS/200
@@ -80,9 +81,11 @@ export function highlights(a,h){
   const f=a.flight?.flags||{}
   const pct=x=>(x>0?'+':'')+dots(x)+'%'
   const facts=[]
-  if(a.role==='nullifier'){
+  if(a.role==='nullifier'||a.role==='stabilizer'){
     const view=fieldSettings(a,h)
-    facts.push('高槽限装 1 件','上线后锁距 '+pct(view.range),'扫描分辨率 '+pct(view.scan),'无人机带宽 '+pct(view.band))
+    if(a.role==='stabilizer')facts.push('低槽限装 1 件','启动后稳定 +'+a.stats.stability+' 点','单次启动')
+    else facts.push('高槽限装 1 件')
+    facts.push('上线后锁距 '+pct(view.range),'扫描分辨率 '+pct(view.scan),'无人机带宽 '+pct(view.band))
     if(view.enhanced)facts.push('折线 · 有效期 × 2','冷却 −80%')
   }
   if(a.role==='mandate')facts.push('高槽限装 1 件','限速 '+dots(f.speedLimit,0)+' m/s','需要联盟资格','截击舰无法启动','旗舰周期 × 5')

@@ -23,6 +23,8 @@ var longestJam = sync.OnceValue(func() int {
 // Only the grid owning a contact can apply or clear these effects. Effects
 // expire on simulation ticks. A second source never compounds a stronger snare.
 type disruption struct {
+	pins                               map[pointSource]pointPulse
+	total                              int
 	Pull, Haze, Glow, Mute, Fade, Held int
 	left                               [4]int
 }
@@ -40,7 +42,9 @@ func (s *disruption) apply(effect int, strength, duration int) {
 	s.Fade = max(s.Fade, s.left[effect])
 }
 func (s *disruption) elapse() {
-	if s.Held > 0 {
+	if s.pins != nil {
+		s.countPins(1)
+	} else if s.Held > 0 {
 		s.Held--
 	}
 	if s.Fade <= 0 {
@@ -82,7 +86,7 @@ func (z *sector) projectCraft(p *pilot, u *airUnit, a *sortie, v *article, e *En
 		a.effectAt = frame + uint64(f.Interval)
 		chance := airAttenuation(distance(&a.Entity, e), f.Effect, f.AssistFade)
 		if float64(riftMix(int(frame)+int(pilotPhase(p.ID)), u.Serial)%10000) < 10000*chance {
-			z.projectEffect(v, e, f.Kind, f.Interval, frame, u.Serial, p.supportEffect(v, f.Kind+"Strength"))
+			z.projectEffect(p.ID, v, e, f.Kind, f.Interval, frame, u.Serial, p.supportEffect(v, f.Kind+"Strength"))
 			z.impact(&a.Entity, e, "echo", 0)
 		}
 	}
@@ -97,9 +101,9 @@ func (z *sector) projectCraft(p *pilot, u *airUnit, a *sortie, v *article, e *En
 	z.wingImpulse(p, u, a, v, e, hits, z.efficiency(a, e, v, f))
 }
 func (z *sector) effectCraft(v *article, e *Entity, role string, span int, frame uint64, serial int) {
-	z.projectEffect(v, e, role, span, frame, serial, 1)
+	z.projectEffect("", v, e, role, span, frame, serial, 1)
 }
-func (z *sector) projectEffect(v *article, e *Entity, role string, span int, frame uint64, serial int, gain float64) {
+func (z *sector) projectEffect(owner string, v *article, e *Entity, role string, span int, frame uint64, serial int, gain float64) {
 	if q := z.players[e.ID]; q != nil {
 		if q.sheltered() || q.invulnerable() {
 			return
@@ -114,13 +118,14 @@ func (z *sector) projectEffect(v *article, e *Entity, role string, span int, fra
 		case "dim":
 			q.haze.apply(3, -v.n(role), span)
 		case "tether", "displace":
-			if q.haze.Held == 0 {
-				q.notice("跃迁受到牵制")
-			}
+			before := q.foldHeld()
 			if role == "tether" {
 				q.haze.apply(0, -v.n(role), span)
 			}
-			q.haze.Held = max(q.haze.Held, span)
+			q.haze.holdWing(pointSource{owner, serial}, max(1, v.n("point"), v.n("displace")), span)
+			if !before && q.foldHeld() {
+				q.notice(q.heldReason())
+			}
 		case "jam":
 			if !q.jamShield() && float64(riftMix(int(frame), serial)%1000) < v.Stats["jam"]*120*gain {
 				q.Combat.Jam = max(q.Combat.Jam, v.jamTicks())
@@ -220,7 +225,7 @@ func (z *sector) relayWing(p *pilot, u *airUnit, d *sortie, v *article, now int6
 		u.Spent++
 	}
 	if v.n("holdMs") > 0 {
-		z.effectCraft(v, d.mark, "tether", airFrames(v.n("holdMs")), z.world.frame, u.Serial)
+		z.projectEffect(p.ID, v, d.mark, "tether", airFrames(v.n("holdMs")), z.world.frame, u.Serial, 1)
 		z.impact(&d.Entity, d.mark, "echo", 0)
 		return true
 	}

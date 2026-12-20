@@ -62,9 +62,13 @@ export function onlineBypass(s,hull){
   const i=carried(s,hull).findIndex((n,i)=>i<8&&n>0&&carriedAt(s,hull,i)?.role==='nullifier')
   return i<0?null:carriedAt(s,hull,i)
 }
+export function onlineStabilizer(s,hull){
+  const i=carried(s,hull).findIndex((n,i)=>i>=16&&i<24&&n>0&&carriedAt(s,hull,i)?.role==='stabilizer')
+  return i<0?null:carriedAt(s,hull,i)
+}
 export function usableBand(s,hull) {
   const raw=currentFrame(s,hull)?.bandwidth||0
-  return raw*(1+(onlineBypass(s,hull)?.stats.dronePenalty||0)/100)
+  return raw*(1+(onlineBypass(s,hull)?.stats.dronePenalty||0)/100)*(1+(onlineStabilizer(s,hull)?.stats.dronePenalty||0)/100)
 }
 export function incompatibility(s, hull, id) {
   const f = currentFrame(s, hull),

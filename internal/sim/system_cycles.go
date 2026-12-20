@@ -69,11 +69,11 @@ func (p *pilot) broadcast(a *article, n int, x float64) {
 }
 
 func (p *pilot) disabledSystem(slot int, a *article) string {
-	if a.Role == nullifierRole {
-		if why := p.screenPending(slot); why != "" {
+	if counterRole(a.Role) {
+		if why := p.counterPending(slot, a.Role); why != "" {
 			return why
 		}
-		if p.Action == "align" || p.Action == "spool" {
+		if a.Role == nullifierRole && (p.Action == "align" || p.Action == "spool") {
 			return "航线已确定，请先停止校准再启动反拦截器"
 		}
 	}
@@ -113,7 +113,7 @@ func (p *pilot) disabledSystem(slot int, a *article) string {
 	return ""
 }
 func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) string {
-	if p.Hull <= 0 || p.Docked || p.veiled() && a.Role != nullifierRole || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.systemAt(c.Slot) != a {
+	if p.Hull <= 0 || p.Docked || p.veiled() && !counterRole(a.Role) || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.systemAt(c.Slot) != a {
 		return "当前状态无法启用该设备"
 	}
 	if p.siphoning() {
@@ -200,8 +200,12 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	return ""
 }
 func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
-	if a.Role != nullifierRole {
+	if !counterRole(a.Role) {
 		p.uncover()
+	}
+	if a.Role == stabilizerRole {
+		p.notice(fmt.Sprintf("稳芯生效 %.1f 秒 · 核心 %d 点，干扰 %d 点", float64(r.Left)*flightStep, p.coreStrength(), p.pointPressure()))
+		return
 	}
 	if a.Role == nullifierRole {
 		p.notice(fmt.Sprintf("反拦截生效 · %.1f 秒内下达起跳指令", float64(r.Left)*flightStep))
@@ -301,10 +305,13 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 			}
 			a := product(r.ID)
 			r.Left--
+			if a.Role == stabilizerRole && r.Left == 0 && !r.Cold && p.pointPressure() > p.coreStrength() {
+				p.notice("稳芯结束 · " + p.heldReason())
+			}
 			if r.Delay > 0 {
 				r.Delay--
 			}
-			if p.systemAt(i) != a || p.Hull <= 0 || p.Docked || a.Role != nullifierRole && (p.crossing() || p.Action == "slip" || p.veiled()) || a.Branch == "millHead" && p.running("core") == nil {
+			if p.systemAt(i) != a || p.Hull <= 0 || p.Docked || !counterRole(a.Role) && (p.crossing() || p.Action == "slip" || p.veiled()) || a.Branch == "millHead" && p.running("core") == nil {
 				r.Cold = true
 				r.Repeat = false
 			}

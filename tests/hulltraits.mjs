@@ -139,21 +139,39 @@ await scene('outpost',async a=>{
 await scene('hullClinic',async a=>{
   await openFeatures(a,0)
   const roster=a.p.locator('.ht-vessels .ht-pick')
-  assert.equal(await roster.count(),26)
-  for (const [i,h] of Object.keys(traits).map(Number).entries()){
+  const stability=data.systems.stability
+  const hulls=Object.keys({...traits,...stability}).map(Number)
+  assert.equal(await roster.count(),38)
+  for (const [i,h] of hulls.entries()){
     const point=roster.nth(i)
     await point.click()
     await a.wait(n=>Number(document.querySelector('.ht-body')?.dataset.trait)===n&&document.querySelector('.ht-photo canvas'),h)
     assert.equal(await a.p.locator('.ht-caption h3').textContent(),ships.hulls[h].name)
     const table=await a.p.locator('.ht-matrix').innerText()
     assert(!/undefined|NaN|Infinity/.test(table))
-    assert.equal(await a.p.locator('.ht-row[data-stat]').count(),new Set(traits[h].map(t=>t.stat)).size)
+    assert.equal(await a.p.locator('.ht-row[data-stat]').count(),new Set((traits[h]||[]).map(t=>t.stat)).size+(stability[h]?1:0))
+    if(!traits[h]&&stability[h].every(([id])=>!id)){
+      assert.deepEqual(await value(a,'stability'),['+2 点'])
+      continue
+    }
     await a.set('全部 V')
-    for(const t of traits[h].filter(t=>t.course)){
+    if(stability[h]){
+      const v=await value(a,'stability')
+      assert.equal(v[1],stability[h].reduce((sum,[,n])=>sum+5*n,0)+' 点')
+      if(h===196){
+        await select(a,188,2)
+        assert.equal((await value(a,'stability'))[1],'42 点')
+        await select(a,194,4)
+        assert.equal((await value(a,'stability'))[1],'36 点')
+        await a.p.setViewportSize({width:1680,height:1200})
+        await a.p.locator('.ht-lab').evaluate(n=>n.scrollTop=0)
+      }
+    }
+    for(const t of (traits[h]||[]).filter(t=>t.course)){
       const cells=await value(a,t.stat)
       assert.notEqual(cells[0],cells[1])
     }
-    if([150,152,176,180,190].includes(h)){
+    if([150,152,176,180,190,196].includes(h)){
       await a.p.waitForTimeout(450)
       await inspect(a,'gallery-'+h)
     }

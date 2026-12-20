@@ -55,6 +55,8 @@ type waveReport struct {
 	In         []waveSource `json:"in,omitempty"`
 	Count      int          `json:"count,omitempty"`
 	Points     int          `json:"points,omitempty"`
+	WingPoints int          `json:"wingPoints,omitempty"`
+	WingLeft   int          `json:"wingLeft,omitempty"`
 	Core       int          `json:"core,omitempty"`
 	Held       bool         `json:"held,omitempty"`
 	Scram      bool         `json:"scram,omitempty"`
@@ -250,14 +252,14 @@ func (p *pilot) applyField(b *signalField) {
 }
 
 func (z *sector) readSignals(p *pilot) *waveReport {
-	if p.Docked || (p.emitters == nil && p.field == nil && !p.phaseDrive()) {
+	if p.Docked || (p.emitters == nil && p.field == nil && p.haze.Held == 0 && !p.phaseDrive() && p.running(stabilizerRole) == nil) {
 		return nil
 	}
-	t := &waveReport{Core: p.coreStrength(), Held: p.foldHeld(), Scram: p.scrambled(),
+	t := &waveReport{WingPoints: p.haze.wingPressure(), WingLeft: p.haze.Held, Points: p.pointPressure(), Core: p.coreStrength(), Held: p.foldHeld(), Scram: p.scrambled(),
 		Speed: int(math.Round(1000 * p.drive().limit)), Signature: z.signature(&p.ship),
 		Range: int(math.Round(1000 * p.radioReach())), Resolution: p.scanResolution(), Strength: waveNumber(p.sensorStrength())}
 	if b := p.field; b != nil {
-		t.Count, t.In, t.Points, t.Jammed = b.count, b.in, b.points, len(b.jams) > 0
+		t.Count, t.In, t.Jammed = b.count, b.in, len(b.jams) > 0
 		t.Web, t.Shear, t.Decoy = waveNumber(100*(1-b.web)), waveNumber(100*(1-b.turrets)), waveNumber(100*(1-b.launchers))
 		t.Boost = b.burn
 	}

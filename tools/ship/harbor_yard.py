@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch == 'stabilizer':
+        from resonant_drive import emit
+        emit(k-8121)
+        return
     if branch == 'nullifier':
         from wakecoil import emit
         emit(k-8117)

@@ -10,7 +10,7 @@ import { highlights, useText } from './systemroles.js'
 
 const branches={
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
-  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',
+  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',stabilizer:'跃迁核心稳定器',
 }
 const fit = m => go('ship','常规装配',{tab:'outfit',item:m.hull},'small')
 const skilled = (b,a) => !a.need?.some(([id,n])=>(b.ranks?.[id]||0)<n)
@@ -47,13 +47,30 @@ function socket(s,m,i,slot){
   const cmd=legacy?'base':unit&&!capital(unit)?unit.group==='electronic'?'electronic':'survey':'socket'
   return `<button type="button" class="ss-seat${cls}" data-key="mount-${i}-${id}-${legacy}" data-do="ct" data-cmd="socket" data-meta="${esc(JSON.stringify({i,cmd,product:unit?.id||0}))}" title="${esc(title)}" aria-label="${esc(title)}" aria-pressed="${i===slot}" style="--progress:${duration(run,unit,m.hull)*100}%">${art}<span>${i%8+1}</span>${off?'<i>停</i>':''}</button>`
 }
-function bars(s,m,a,slot,installed,b){
-  const inc=installed||slot<0||m.base[slot]||!carriers(a,m.hull)?null:instrumentUse(s,m.hull,a,b.ranks)
+function fitDelta(s,m,a,slot,b) {
   const prior=m.slots[slot]>0?item(s,m.slots[slot]):null
   const old=instrumentUse(s,m.hull,prior,b.ranks)
-  const bar=(name,k,total,n)=>{
+  const next=instrumentUse(s,m.hull,a,b.ranks)
+  return k=>{
     const save=Math.max(.1,1-.01*(s.brief?.mind?.[k==='cpu'?'cpuSave':'gridSave']||0))
-    const delta=inc?((inc[k]||0)-old[k])*save:0
+    return ((next[k]||0)-(old[k]||0))*save
+  }
+}
+export function counterInstall(s,m,a,slot,b) {
+  if(slot<0||!['stabilizer','nullifier'].includes(a.role))return {}
+  const occupied=m.slots.findIndex((id,i)=>i!==slot&&id&&item(s,Math.abs(id))?.role===a.role)
+  if(occupied>=0)return {physical:'同系列限装 1 件。请先卸下或替换'+labelOf(occupied)+'的设备'}
+  const delta=fitDelta(s,m,a,slot,b)
+  const cpu=m.usedCPU+delta('cpu')-m.cpu
+  const power=m.usedPG+delta('mw')-m.pg
+  if(cpu>.005)return {electrical:'上线还需 '+dots(cpu,2)+' tf CPU'}
+  if(power>.005)return {electrical:'上线还需 '+dots(power,2)+' MW 电网'}
+  return {}
+}
+function bars(s,m,a,slot,installed,b){
+  const inc=(installed&&m.slots[slot]>0)||slot<0||m.base[slot]||!carriers(a,m.hull)?null:fitDelta(s,m,a,slot,b)
+  const bar=(name,k,total,n)=>{
+    const delta=inc?inc(k):0
     const warn=n+delta>total
     const diff=delta?' <em>'+((delta>0?'+':'')+dots(delta))+'</em>':''
     return `<div class="ss-balance${warn?' ss-low':''}">${pair(name,dots(n)+diff+' / '+dots(total))}${meter(pct(n+delta,total),warn?'ct-gold':'')}</div>`
@@ -95,6 +112,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const canBuy=b.docked&&!ticket&&!a.field
   const rack=slots[a.stats.rack-1], skillOK=skilled(b,a)
   const conflict=slot>=0&&(m.base[slot]&127)
+  const limits=counterInstall(s,m,a,slot,b)
   // The private sensor feed can arrive before the next character sheet.
   // Use the same slot receipt as the ammunition controls for dismantling.
   const oldUnit = item(s,Math.abs(m.slots[slot] || 0))
@@ -103,13 +121,14 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const loaded = !battery(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
   const why=!m.fitted?'请先在常规装配启用槽位':!carriers(a,m.hull)?'当前舰型无法使用此设备':slot<0?'当前舰船没有'+rack:
     conflict?'请在常规装配中先卸下'+esc(s.catalog.hardware[conflict].name):
+    !installed&&limits.physical?limits.physical:
     !installed&&loaded?loaded:
     b.docked?'':b.service?esc(b.service.blocked||''):'请停靠或靠近授权的维护舱至 2,500 m 内'
   const toggle=m.slots[slot]>0
   const mode=b.stock?.[a.id]&&b.docked?'vault':b.cargo?.[a.id]?'cargo':canBuy?'buy':null
   const loc=slot<0?rack:labelOf(slot)
   const action=(caption,act,cls='',blocked='',src)=>quote(caption,act,{slot,ticket,mode:src},a.id,cls,why||blocked)
-  const enough=skillOK?'':'技能不足，暂时只可离线安装'
+  const enough=skillOK?(limits.electrical||''):'技能不足，暂时只可离线安装'
   const installedUI=()=>{
     if(b.docked || b.service) return pads(
       action(toggle?'设为离线':'上线',toggle?'rackOff':'rackOn',toggle?'small':'small primary',toggle?'':enough),

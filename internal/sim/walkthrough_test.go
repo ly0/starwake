@@ -42,6 +42,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, p, q)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "stability" || stage == "stabilityDock" {
+		*clock = time.Now().Unix()
+		a, b := stablePair(t, w, ids, stage == "stabilityDock")
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "nullifier" {
 		a, b, _ := screenTrial(t, w, clock, 23)
 		saveChartFixture(t, w, path, b, a)

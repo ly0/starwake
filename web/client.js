@@ -1341,6 +1341,7 @@ function receiveSelf(m) {
   s.clinic?.refresh()
   netPanel($('#field-contact'),s)
   fieldStrip($('#field-screen'),s)
+  fieldStrip($('#core-stabilizer'),s,true)
   watchField(s, updateDOM)
   interference(m, updateDOM)
   paintReceivers()
@@ -2203,6 +2204,7 @@ function act(op, subject, offsetKM = 0) {
     return siloDecision(s, id, send, toast, guide)
   }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if (op === 'warpCore') return circuits.screen($('#core-stabilizer').dataset.binding,true)
   if (op === 'fieldScreen') return circuits.screen($('#field-screen').dataset.binding)
   if (op === 'fieldSource') {
     if (s.self?.interdiction?.source) select(s.self.interdiction.source)

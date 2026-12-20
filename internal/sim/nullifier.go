@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"fmt"
 	"math"
 )
 
@@ -20,11 +19,21 @@ func (k meterRack) nullifier() *article {
 	return nil
 }
 
-// Three original starter designs have local legacy fittings. Their
+// The original eight starter designs have local legacy fittings. Their
 // instrument bus uses the published profile of the corresponding
 // Starwake hull line when rack power is available.
 func starterCell(i int) int {
 	switch i {
+	case 0:
+		return 8
+	case 2:
+		return 144
+	case 4:
+		return 40
+	case 6:
+		return 56
+	case 7:
+		return 100
 	case 1:
 		return 23
 	case 3:
@@ -79,28 +88,14 @@ func (p *pilot) screenOrder(c Command) bool {
 		return false
 	}
 	a := p.systemAt(c.Slot)
-	return a != nil && a.ID == c.Value && a.Role == nullifierRole
+	return a != nil && a.ID == c.Value && counterRole(a.Role)
 }
-func (p *pilot) screenPending(slot int) string {
-	if p.systems == nil {
-		return ""
-	}
-	for i := range p.systems.slots {
-		r := &p.systems.slots[i]
-		if i == slot || r.ID <= 0 || r.Left+r.Cool <= 0 {
-			continue
-		}
-		if a := product(r.ID); a != nil && a.Role == nullifierRole {
-			return fmt.Sprintf("本舰反拦截器仍在恢复 · %.1f 秒", float64(r.Left+r.Cool)*flightStep)
-		}
-	}
-	return ""
-}
+
 func (p *pilot) interruptsCloak() bool {
 	if p.systems != nil {
 		for i := range p.systems.slots {
 			r := &p.systems.slots[i]
-			if r.Left > 0 && !r.Cold && product(r.ID).Role != nullifierRole {
+			if r.Left > 0 && !r.Cold && !counterRole(product(r.ID).Role) {
 				return true
 			}
 		}

@@ -68,11 +68,12 @@ type hullModifier struct {
 }
 type harborBook struct {
 	Systems struct {
-		Build   int
-		Cells   [][13]int
-		Bonuses map[int][]hullModifier
-		Wing    map[int]map[string]float64
-		Traits  map[int][]hullTrait
+		Build     int
+		Cells     [][13]int
+		Stability map[int][][2]int
+		Bonuses   map[int][]hullModifier
+		Wing      map[int]map[string]float64
+		Traits    map[int][]hullTrait
 	}
 	Keels    map[int]keelRecipe
 	Lunar    [60][][2]int
@@ -128,7 +129,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 143 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3121 || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 143 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3129 || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}
@@ -144,6 +145,7 @@ func init() {
 	}
 	checkKeelRecipes()
 	checkHullTraits()
+	checkCoreBonuses()
 	for k, assay := range harbors.Lunar {
 		seen := map[int]bool{}
 		if len(assay) < 1 {
