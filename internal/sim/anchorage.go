@@ -93,7 +93,7 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 	}
 	if t.req.Site != nil {
 		if !x.plotType() {
-			return "该设施不能使用航路锚点"
+			return "该设施不能使用独立锚点"
 		}
 		return h.plot(x, t.req.Site, now, nil)
 	} else if x.lunarSeat() {

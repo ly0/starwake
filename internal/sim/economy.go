@@ -191,7 +191,7 @@ func (z *sector) market(p *pilot, c Command) {
 		p.notice("星砂矿已挂单，离港或下线将自动撤回")
 	case "transfer", "give", "trade":
 		u := z.players[c.Target]
-		if u == nil || u == p || !u.Docked || c.Value <= 0 {
+		if u == nil || u == p || !u.Docked || u.Citadel != p.Citadel || c.Value <= 0 {
 			p.notice("请选择同站舰长并输入正整数数量")
 			return
 		}

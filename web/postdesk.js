@@ -156,7 +156,7 @@ function berthButton(s, d, key) {
   const site = citadel(s, d.id)
   if (!site || !d.allowed) return ''
   const issue = dockIssue(s, site)
-  return tab('citadelDock', d.here ? '停靠' + harborName(site) : dockLabel(s, site), { ref: d.id }, key || 'primary', issue)
+  return tab('citadelDock', d.here && !(d.distance >= 150) ? '停靠' + harborName(site) : dockLabel(s, site, d.here ? d : null), { ref: d.id }, key || 'primary', issue)
 }
 const inbound = (d) => !d.here ? '跃迁至设施' : !d.mobile && d.distance >= 150 ? '滑跃至设施' : '接近设施'
 const traffic = (s, d, key = '') =>

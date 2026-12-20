@@ -63,8 +63,29 @@ type plotSurvey struct {
 	Range    *int           `json:"range,omitempty"`
 }
 
-func (x *stead) plotType() bool { return x.signalTower() || x.Item == relayItem }
+// The twelve free-orbit harbors have rotating external approaches. Moon
+// refineries, control towers and extraction wells keep dedicated sockets.
+func (x *stead) portPlot() bool  { return x.Item >= 5332 && x.Item <= 5343 }
+func (x *stead) plotType() bool  { return x.portPlot() || x.signalTower() || x.Item == relayItem }
+func (x *stead) rotatable() bool { return x.portPlot() || x.signalTower() }
+func (x *stead) plotFence() int {
+	if !x.portPlot() {
+		return plotFence
+	}
+	// Leave the complete stand-off shell inside the harbor volume, even
+	// when a supercapital approaches a rotated XL berth from outwards.
+	return min(plotFence, int(harborLimitKM)-int(math.Ceil(x.rim()))-maxArrivalKM-25)
+}
+func (x *stead) plotSystem() bool {
+	if !validSector(x.Realm) || !planetOK(x.Realm, x.Planet) || climate(x.Realm, x.Planet) == 9 || shattered(x.Realm) {
+		return false
+	}
+	return x.portPlot() || x.security() == 0
+}
 func (x *stead) plotGap() int {
+	if x.portPlot() {
+		return 1000
+	}
 	if x.Item == beaconItem {
 		return 200
 	}
@@ -91,16 +112,16 @@ func metrePoint(a [3]int) axis3 {
 func (x *stead) plotCenter() axis3 { return axis3{x.Pad[0], x.Pad[1], x.Pad[2]} }
 func (x *stead) plotReference(f *stead, now int64) bool {
 	return f != nil && x.Realm == f.Realm && x.Planet == f.Planet && !f.Indoor && !f.mobile() && !f.expired(now) && !f.received(now) &&
-		(farKind(f.Way) == moored || farKind(f.Way) == mooringArc)
+		(farKind(f.Way) == moored || !x.portPlot() && farKind(f.Way) == mooringArc)
 }
 
 func (t *workTx) siteMap(x *stead, plan *sitePlan) *plotSurvey {
-	result := &plotSurvey{Item: x.Item, Fence: plotFence, Rim: int(math.Round(x.rim() * 1000)), Gate: x.plotGate(), Limit: x.plotGap(), Vessel: [2]int{castingMin, castingMax}, Here: t.z.info.Orbit, Contract: t.local >= 0, Course: plan}
+	result := &plotSurvey{Item: x.Item, Fence: x.plotFence(), Rim: int(math.Round(x.rim() * 1000)), Gate: x.plotGate(), Limit: x.plotGap(), Vessel: [2]int{castingMin, castingMax}, Here: t.z.info.Orbit, Contract: t.local >= 0, Course: plan}
 	if !t.p.Docked {
 		at := siteMetres(t.p.position())
 		result.Boat = &at
 	}
-	if !validSector(x.Realm) || x.security() != 0 || !planetOK(x.Realm, x.Planet) || shattered(x.Realm) {
+	if !x.plotSystem() {
 		return result
 	}
 	if x.Item == relayItem && t.req.Node > 0 && t.req.Node <= SectorCount && relayHeading(x.Realm, t.req.Node-1) {
@@ -128,10 +149,10 @@ func (t *workTx) siteMap(x *stead, plan *sitePlan) *plotSurvey {
 		candidate := *x
 		result.Site = t.h.plot(&candidate, plan, t.now, result)
 		if result.Site == "" {
-			at := siteMetres(candidate.castPoint())
+			at := siteMetres(candidate.castPoint(t.p))
 			result.Arrival = &at
 			if result.Boat != nil && result.Here == candidate.Way {
-				gap := int(math.Round(candidate.plotCenter().sub(t.p.position()).length() * 1000))
+				gap := int(math.Round(candidate.castDistance(t.p) * 1000))
 				result.Range = &gap
 			}
 		}
@@ -158,15 +179,19 @@ func (x *stead) plotDot() axis3 {
 }
 
 func (h *clearingHouse) plot(x *stead, plan *sitePlan, now int64, report *plotSurvey) string {
-	if !x.plotType() || !validSector(x.Realm) || x.security() != 0 || !planetOK(x.Realm, x.Planet) || climate(x.Realm, x.Planet) == 9 || shattered(x.Realm) || plan == nil || plan.Ref < 0 || plan.Ref > 1<<52 {
+	if !x.plotType() || !x.plotSystem() || plan == nil || plan.Ref < 0 || plan.Ref > 1<<52 {
+		if x.portPlot() {
+			return "请选择可部署港口的本地行星"
+		}
 		return "请在零安星系选择可用的航路设施锚地"
 	}
 	if plan.Bearing < 0 || plan.Bearing >= 360 || x.Item == relayItem && plan.Bearing != 0 {
 		return "请检查方位角，跃桥朝向由对侧星系决定"
 	}
+	fence := x.plotFence()
 	for _, v := range []int{plan.East, plan.North, plan.Up} {
-		if v < -plotFence*1000 || v > plotFence*1000 {
-			return fmt.Sprintf("请将每轴坐标设在 ±%d km 以内，保留抵达净空", plotFence)
+		if v < -fence*1000 || v > fence*1000 {
+			return fmt.Sprintf("请将每轴坐标设在 ±%d km 以内，保留抵达净空", fence)
 		}
 	}
 	if plan.Ref == 0 {
@@ -182,7 +207,7 @@ func (h *clearingHouse) plot(x *stead, plan *sitePlan, now int64, report *plotSu
 	}
 	p := metrePoint([3]int{plan.East, plan.North, plan.Up})
 	x.Pad = [3]float64{p.x, p.y, p.z}
-	if x.signalTower() {
+	if x.rotatable() {
 		x.Azimuth = (plan.Bearing+359)%360 + 1
 	}
 	current := x.plotDot()
@@ -199,6 +224,14 @@ func (h *clearingHouse) plot(x *stead, plan *sitePlan, now int64, report *plotSu
 		target := radialAnchor(x.Realm, way)
 		gap := current.sub(waySpace(x.Realm, way)).length() - target.rim() - x.rim()
 		closest.consider(kind, gap, need)
+	}
+	if x.portPlot() {
+		// Belt anchors are fixed and enumerable even while their simulation
+		// grids are asleep. The service volume is larger than the beacon.
+		for _, b := range geo.Stars[x.Realm].Belts {
+			gap := current.sub(waySpace(x.Realm, b[0])).length() - x.rim() - chartLimit(x.Realm, b[0])
+			closest.consider("小行星带", gap, 1000)
+		}
 	}
 	for _, f := range h.Yards {
 		if f.Indoor || x.Realm != f.Realm || f.expired(now) || f.received(now) || f.mobile() {
@@ -221,13 +254,24 @@ func (h *clearingHouse) plot(x *stead, plan *sitePlan, now int64, report *plotSu
 	return ""
 }
 
-func (x *stead) castPoint() axis3 {
+// Navigation platforms are surveyed to their anchor. A port may be
+// wider than a complete delivery radius, so measure between hulls.
+func (x *stead) castAllowance(p *pilot) float64 {
+	if !x.portPlot() {
+		return 0
+	}
+	return x.rim() + approachRadius(&p.ship)
+}
+func (x *stead) castDistance(p *pilot) float64 {
+	return x.plotCenter().sub(p.position()).length() - x.castAllowance(p)
+}
+func (x *stead) castPoint(pilot *pilot) axis3 {
 	p := x.plotCenter()
 	v := axis3{-1, 0, 0}
 	if p.length() > 0 {
 		v = p.direction().mul(-1)
 	}
-	return p.add(v.mul(float64(castingMin+castingMax) / 2))
+	return p.add(v.mul(float64(castingMin+castingMax)/2 + x.castAllowance(pilot)))
 }
 func (t *workTx) castingRange(x *stead) string {
 	if t.local >= 0 {
@@ -236,8 +280,11 @@ func (t *workTx) castingRange(x *stead) string {
 	if t.p.Docked || t.z.info.Orbit != x.Way {
 		return "请携带设施离港，前往投放位"
 	}
-	gap := t.p.position().sub(x.plotCenter()).length()
+	gap := x.castDistance(t.p)
 	if gap < castingMin-1e-9 || gap > castingMax+1e-9 {
+		if x.portPlot() {
+			return fmt.Sprintf("本舰距预定外缘 %.3f km，请前往 %d 至 %d km 的投放区", max(0., gap), castingMin, castingMax)
+		}
 		return fmt.Sprintf("本舰距锚点 %.3f km，请前往 %d 至 %d km 的投放区", gap, castingMin, castingMax)
 	}
 	return ""
@@ -260,7 +307,7 @@ func (z *sector) flyToCast(p *pilot, c Command, now int64) string {
 	if why := z.world.hub.plot(x, r.Site, now, nil); why != "" {
 		return why
 	}
-	dst := x.castPoint()
+	dst := x.castPoint(p)
 	at := &bookmark{x.Way, p.sector, "锚定投放位", dst.x, dst.y, dst.z}
 	if x.Way != z.info.Orbit {
 		if z.crossingKM(p, x.Way, at) < slipMinKM || !z.routeSignal(p, x.Way, 0) {
@@ -301,7 +348,7 @@ func siteHeading(from, to int) heading {
 	return initialHeading.turned(direction)
 }
 func (x *stead) installedFace() heading {
-	if x.signalTower() && x.Azimuth != 0 {
+	if x.rotatable() && x.Azimuth != 0 {
 		return heading{100 * x.Azimuth, 0}
 	}
 	if x.Item == relayItem && x.Drive.Bearing > 0 {

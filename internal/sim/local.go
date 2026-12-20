@@ -101,9 +101,9 @@ func (f *sceneFeed) publish(send func(string, []byte), p *pilot, scene *Scene) {
 	if f.packed == nil {
 		f.packed = f.stream.encode(scene)
 	}
-	if p.inConcourse != p.Docked || p.dictionary != f.stream.version {
+	if p.inConcourse != p.Docked || p.concourseKey != p.Citadel || p.dictionary != f.stream.version {
 		send(p.ID, f.stream.descriptor)
-		p.inConcourse, p.dictionary = p.Docked, f.stream.version
+		p.inConcourse, p.concourseKey, p.dictionary = p.Docked, p.Citadel, f.stream.version
 	}
 	send(p.ID, f.packed)
 }

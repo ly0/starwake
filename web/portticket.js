@@ -13,19 +13,21 @@ function route(s, hull) {
   const value = (c.berths?.[hull] || 0) - 1
   const ref = c.quays?.[hull] || 0
   const origin = herePort(s) + 1
-  if (value < 0 || value === origin - 1 || value % 4096 !== s.scene.sector.id) return
+  if (value < 0 || value % 4096 !== s.scene.sector.id) return
+  const same = value === origin - 1
+  if (same && (!m.citadel || !ref || ref===m.citadel)) return
   if (!ref && !m.citadel) return
   if (ref && !s.brief.citadels?.some((x) => x.id === ref && x.port === value && !x.reason)) return
-  return { op: 'passenger', item: hull, origin, value, ref, slot: (m.class || 0) + 1 }
+  return { op: 'passenger', item: hull, origin, value, ref, ...(same ? {trade:m.citadel}:{}), slot: (m.class || 0) + 1 }
 }
 
-function endpoint(s, id, port, arrival) {
+function endpoint(s, id, port, arrival, quay) {
   const h = vehicleSpec(s.catalog, id)
   const security = portRating(port)
   const action = arrival ? '自有舰 · 本港待命' : id === capsuleClass ? '当前载具' : '舰船与装配留港'
   return `<section>
     <span>${arrival ? '到达' : '出发'}</span>
-    <div><h3><em style="color:${gradeTint(security)}">${security.toFixed(1)}</em>${esc(portName(port, s))}</h3>
+    <div><h3><em style="color:${gradeTint(security)}">${security.toFixed(1)}</em>${esc(portName(port, s, quay))}</h3>
       <p>${esc(h.code)}　${esc(h.name)} · ${esc(h.family || '舰船')}</p><small>${action}</small>
     </div>
     ${shipImg(id)}
@@ -34,10 +36,16 @@ function endpoint(s, id, port, arrival) {
 
 // Passenger schedules use the public transport drive, regardless of the
 // source and destination hulls. Only the server can confirm a departure.
-export function passageTime(ticket) {
+export function passageTime(ticket, s) {
   const from = gridOf(ticket.origin - 1)
   const to = gridOf(ticket.value)
-  const { time, au } = scheduledLeg(systemOf(ticket.value), from, to, 0)
+  let km=0
+  if(from===to && ticket.trade && ticket.ref && s){
+    const pos=(id)=>s.brief?.citadels?.find(x=>x.id===id)?.pad || [0,0,0]
+    const a=pos(ticket.trade),b=pos(ticket.ref)
+    km=Math.hypot(...a.map((x,i)=>x-b[i]))
+  }
+  const { time, au } = scheduledLeg(systemOf(ticket.value), from, to, 0, km)
   return { ticks: Math.round(time * 5), distance: separation(au) }
 }
 const duration = (ticks) => (ticks / 5).toFixed(1) + ' s'
@@ -50,8 +58,8 @@ export function passage(s, hull, commit, toast) {
   const source = ticket.slot - 1
   const pod = source === capsuleClass
   const name = s.catalog.hulls[hull].name
-  const dest = portName(ticket.value, s)
-  const plan = passageTime(ticket)
+  const dest = portName(ticket.value, s, ticket.ref)
+  const plan = passageTime(ticket,s)
   const dialog = document.createElement('dialog')
   dialog.id = 'port-ticket'
   dialog.setAttribute('aria-labelledby', 'port-ticket-title')
@@ -60,7 +68,7 @@ export function passage(s, hull, commit, toast) {
       <button type="button" autofocus data-dismiss aria-label="取消行程">${icon('close', 16)}</button></header>
     <div class="passage-route">
       ${endpoint(s, source, ticket.origin - 1, false)}
-      ${endpoint(s, hull, ticket.value, true)}
+      ${endpoint(s, hull, ticket.value, true, ticket.ref)}
     </div>
     <div class="passage-time" data-ticks="${plan.ticks}">
       <span>${icon('convoy', 16)} 客运航程 <b>${plan.distance}</b></span>
@@ -88,7 +96,7 @@ export function passage(s, hull, commit, toast) {
         pilot !== s.id ||
         !fresh ||
         Object.keys(ticket).some((k) => ticket[k] !== fresh[k]) ||
-        dest !== portName(fresh.value, s)
+        dest !== portName(fresh.value, s, fresh.ref)
       )
         return toast('舰船或泊位已变化，请重新选择行程')
       if (items(s.self)) return toast('客运只载驾驶员，请先清空货舱')
@@ -127,7 +135,7 @@ export function receivePassage(s, before, ship, line) {
     s.passengerRecord = null
   if (
     !seat ||
-    seat.from === seat.port ||
+    (seat.from === seat.port && (!seat.originQuay || !seat.quay || seat.quay===seat.originQuay || seat.originQuay!==before.citadel)) ||
     address !== seat.port ||
     site !== (seat.quay || 0) ||
     id !== (seat.podOnly ? capsuleClass : seat.hull) ||

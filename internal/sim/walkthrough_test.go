@@ -40,6 +40,37 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "precinct-"); ok {
+		var trial *relayTrial
+		switch mode {
+		case "transfer", "ports":
+			var guestPort *stead
+			trial, _, guestPort = precinctPilot(t)
+			if mode == "transfer" {
+				q := trial.p[1]
+				trial.Command(q.ID, Command{Op: "undock"})
+				visitHook(t, trial.World, q, guestPort, guestPort.rim()+1)
+				orderCitadel(trial.World, q, guestPort)
+				untilMoored(t, trial.World, q, guestPort)
+			}
+			if mode == "ports" {
+				trial.Command(trial.p[0].ID, Command{Op: "undock"})
+			}
+		case "map", "delivery":
+			trial, _, _ = precinctFixture(t)
+			if mode == "delivery" {
+				p := trial.p[0]
+				p.equip(Command{Op: "purchase", Item: 5}, *trial.tm, 0)
+				p.equip(Command{Op: "board", Item: 5}, *trial.tm, 0)
+				doDeck(t, trial.World, p, 5333, workRequest{Action: "yardLoad", Count: 1})
+				p.grid.command(p, Command{Op: "undock"})
+			}
+		default:
+			t.Fatal("scene", mode)
+		}
+		saveChartFixture(t, trial.World, path, trial.p...)
+		return
+	}
 	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "plot-"); ok {
 		r, _ := charterPlot(t, mode == "field")
 		saveChartFixture(t, r.World, path, r.p...)

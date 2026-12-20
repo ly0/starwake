@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>第一次执勤，先飞到长风引导塔</h2><p>从八场军团演习里任选一场，使用临时驾驶员亲手投放、调度、过桥和侦察。</p></div>${linkArrow(guide('yardacademy-226'),'查看军团演习')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在城塞附近建一座船厂</h2><p>选择一座参照设施，沿三条坐标轴排布港区。船留在原处，驾驶员可以搭客运换乘。</p></div>${linkArrow(guide('precinct-227'),'查看同轨多港')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

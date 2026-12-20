@@ -19,29 +19,31 @@ const approachPoints = 32
 type portPoint [8]int
 
 type portCall struct {
-	At      int64       `json:"at"`
-	Kind    string      `json:"kind"` // coast, withdraw, requested, auto, local, passenger
-	System  int         `json:"system"`
-	From    int         `json:"from"`
-	To      int         `json:"to"`
-	Hull    int         `json:"hull"`
-	Boarded int         `json:"boarded,omitempty"` // resulting vehicle + 1 for passenger journeys only
-	Origin  string      `json:"origin,omitempty"`
-	Name    string      `json:"name"`
-	Citadel bool        `json:"citadel,omitempty"`
-	Model   int         `json:"model,omitempty"`
-	RimM    int         `json:"rimM,omitempty"`
-	Pier    [3]int      `json:"pier,omitzero"`
-	Fit     int         `json:"fit,omitempty"`
-	Livery  int         `json:"livery,omitempty"`
-	Stand   int         `json:"stand,omitempty"`
-	Gap     int         `json:"gap,omitempty"`
-	Outside bool        `json:"outside,omitempty"`
-	Speed   int         `json:"speed,omitempty"`
-	Align   int         `json:"align,omitempty"`
-	Warp    int         `json:"warp,omitempty"`
-	Ticks   int         `json:"ticks,omitempty"`
-	Path    []portPoint `json:"path,omitempty"`
+	At          int64       `json:"at"`
+	Kind        string      `json:"kind"` // coast, withdraw, requested, auto, local, passenger
+	System      int         `json:"system"`
+	From        int         `json:"from"`
+	To          int         `json:"to"`
+	Hull        int         `json:"hull"`
+	OriginQuay  int64       `json:"originQuay,omitempty"`
+	ArrivalQuay int64       `json:"arrivalQuay,omitempty"`
+	Boarded     int         `json:"boarded,omitempty"` // resulting vehicle + 1 for passenger journeys only
+	Origin      string      `json:"origin,omitempty"`
+	Name        string      `json:"name"`
+	Citadel     bool        `json:"citadel,omitempty"`
+	Model       int         `json:"model,omitempty"`
+	RimM        int         `json:"rimM,omitempty"`
+	Pier        [3]int      `json:"pier,omitzero"`
+	Fit         int         `json:"fit,omitempty"`
+	Livery      int         `json:"livery,omitempty"`
+	Stand       int         `json:"stand,omitempty"`
+	Gap         int         `json:"gap,omitempty"`
+	Outside     bool        `json:"outside,omitempty"`
+	Speed       int         `json:"speed,omitempty"`
+	Align       int         `json:"align,omitempty"`
+	Warp        int         `json:"warp,omitempty"`
+	Ticks       int         `json:"ticks,omitempty"`
+	Path        []portPoint `json:"path,omitempty"`
 }
 type portBook struct {
 	Serial  int64      `json:"serial"`
@@ -117,9 +119,14 @@ func (v portCall) valid() bool {
 			return false
 		}
 	}
+	if v.OriginQuay != 0 || v.ArrivalQuay != 0 {
+		if v.Kind != "passenger" || v.From != v.To || !v.Citadel || v.OriginQuay < 1 || v.ArrivalQuay < 1 || v.OriginQuay == v.ArrivalQuay || v.OriginQuay > 1<<52 || v.ArrivalQuay > 1<<52 {
+			return false
+		}
+	}
 	if v.Kind == "passenger" {
 		from := v.System + v.From*SectorCount
-		return from != to && (citadelPort(from) || validPort(from)) && (v.Citadel || citadelPort(from)) && portLabel(v.Origin) &&
+		return (from != to || v.OriginQuay > 0) && (citadelPort(from) || validPort(from)) && (v.Citadel || citadelPort(from)) && portLabel(v.Origin) &&
 			v.Boarded > 0 && v.Boarded <= vehicleCount && v.Ticks > 0 && v.Warp == 0 && v.Align == 0 && v.Gap == 0 && v.Stand == 0 && v.Speed == 0 && len(v.Path) == 0 && v.Model == 0
 	}
 	if v.Origin != "" || v.Boarded != 0 || !validPosition(v.System, v.From) {
@@ -194,8 +201,13 @@ func (p *pilot) logPassenger(t passengerTrip, origin string, at int64) {
 	if origin == "" {
 		origin = whereShip(t.From)
 	}
-	p.fileCall(portCall{At: at, Kind: "passenger", System: p.sector, From: t.From / SectorCount, To: t.Port / SectorCount,
-		Hull: t.Source, Boarded: p.Active + 1, Origin: origin, Name: t.Name, Citadel: t.Quay != 0, Ticks: t.Total}, 0)
+	entry := portCall{At: at, Kind: "passenger", System: p.sector, From: t.From / SectorCount, To: t.Port / SectorCount,
+		Hull: t.Source, Boarded: p.Active + 1, Origin: origin, Name: t.Name, Citadel: t.Quay != 0, Ticks: t.Total}
+	if t.From == t.Port {
+		entry.OriginQuay = t.OriginQuay
+		entry.ArrivalQuay = t.Quay
+	}
+	p.fileCall(entry, 0)
 }
 
 // Only the currently active approach owns a mutable sampler. It is

@@ -66,11 +66,11 @@ export function legAtDistance(au, hull = 0, drive, local = false) {
 }
 // Public freighters have a published timetable. Their route and old
 // observations still use the symmetric curve, including linked gates.
-export function scheduledLeg(id,a,b,hull=2) {
+export function scheduledLeg(id,a,b,hull=2,localKM=0) {
   const [x,y,z] = orbitPoint(id,a), [u,v,w] = orbitPoint(id,b)
-  const au = Math.hypot(x-u,y-v,z-w)
+  const au = a === b ? localKM / KM_AU : Math.hypot(x-u,y-v,z-w)
   const rate = warpSpeed[hull] ?? warpSpeed[0]
-  const time = a === b ? 0 : (28 + Math.ceil(5 * (Math.min(1.8, Math.sqrt(au)) + au / rate))) / 5
+  const time = a === b && !localKM ? 0 : (28 + Math.ceil(5 * (Math.min(1.8, Math.sqrt(au)) + au / rate))) / 5
   // Spend at least 1.92 s at the equivalent mean speed on a shared
   // planetary approach. Its duration still uses the published hull speed.
   const limit = samePlanetGates(stars[id], a, b) ? Math.min(rate, au / 1.92) : rate

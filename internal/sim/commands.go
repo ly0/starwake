@@ -28,6 +28,7 @@ func (p *pilot) course(action, target string) {
 	if action != "slip" {
 		p.slipEnd = Entity{}
 		p.slipStandOff = 0
+		p.slipDock = 0
 	}
 	if !assisted(action) || !assisted(p.Action) || (p.Action != action || p.Target != target) && (p.velocity == (axis3{}) || p.guide.phase >= 1) {
 		p.guide = thrustRamp{}

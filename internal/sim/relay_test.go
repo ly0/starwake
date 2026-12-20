@@ -22,7 +22,7 @@ func buildRelaysAt(t *testing.T, lit int, lead int64) *relayTrial {
 	t.Helper()
 	w := New()
 	tm := justiceClock(w)
-	start := time.Now().Unix() - anchorWeek - 10*sovDay
+	start := time.Now().Unix() - anchorWeek - 10*sovDay - lead
 	*tm = start
 	r := &relayTrial{transportTrial: &transportTrial{leagueTrial: &leagueTrial{World: w, tm: tm}}}
 	sites := []int{1090, 1346, 1202}

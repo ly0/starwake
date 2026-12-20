@@ -14,7 +14,7 @@ import { standbySeconds } from './standby.js'
 import { circleStats, selectedPower } from './governor.js'
 import { topSpeed } from './propulsion.js'
 import { wingPace, circleBudget } from './wingpace.js'
-import { citadel, dockIssue } from './citadel.js'
+import { citadel, dockIssue, dockLabel, berthHint } from './citadel.js'
 import { ticketOf } from './deepguide.js'
 
 const option = (op, label, glyph, detail, reason = '', range = null) => ({
@@ -138,7 +138,10 @@ function primary(s, e) {
   switch (e.kind) {
     case 'habitat': {
       const site = citadel(s, ticketOf(e))
-      if (site) return option('citadelDock', '停靠', 'dock', '接近泊位并申请停靠', dockIssue(s, site))
+      if (site) {
+        const label = dockLabel(s, site, e)
+        return option('citadelDock', label, 'dock', label === '停靠' ? '接近泊位并申请停靠' : berthHint(label), dockIssue(s, site))
+      }
       return option('portVisit', '设施', 'habitat', '查看设施')
     }
     case 'station':

@@ -299,7 +299,7 @@ function fleet(s, v) {
     h = a[id],
     m = s.self
   const where = (c.berths?.[id] || 0) - 1
-  const away = where >= 0 && where !== herePort(s)
+  const away = where >= 0 && (where !== herePort(s) || (c.quays?.[id]||0) !== (m.citadel||0))
   const arrivals = waitingHulls(s)
   const delivery = pickupLabel(arrivals?.[id])
   const right =
@@ -307,11 +307,11 @@ function fleet(s, v) {
       ? '当前驾驶'
       : own(c, id)
         ? away
-          ? esc(portName(where,s))
+          ? esc(portName(where,s,c.quays?.[id]))
           : '机库待命'
         : delivery || (id === 7 ? '限定制造' : (s.features?.shipMarket ? '船厂 ' : '') + price(h.price))
   const reason = berthIssue(s, h)
-  const quay = s.brief.citadels?.find(x=>x.port === where)
+  const quay = s.brief.citadels?.find(x=>x.port === where && x.id === c.quays?.[id])
   const passenger = m.docked && away && where%4096===s.scene.sector.id && hasShuttle(s,where,id)
   const drawing = unpack(s, fitted(s, id))
   const spec = drawing ? workshopStats(s, drawing) : simulate(s, id, c.installed[id]),

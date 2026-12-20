@@ -129,9 +129,11 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		p.velocityAt(dir.mul(f.Exit / 1000))
 		// target points into p.slipEnd. Stopping clears that field.
 		end := *target
-		name, mode, dest := end.Name, p.GateMode, p.dest
+		name, mode, dest, dock := end.Name, p.GateMode, p.dest, p.slipDock
 		p.stop()
-		if mode != "" && end.Kind == "gate" {
+		if dock > 0 && end.Kind == "habitat" && end.ID == postID(dock) {
+			p.grid.beginCitadel(p, dock, p.grid.world.now())
+		} else if mode != "" && end.Kind == "gate" {
 			p.course("jump", end.ID)
 			p.GateMode, p.dest = mode, dest
 			p.notice(gateLegText(mode, distance(&p.ship, &end)))

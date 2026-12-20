@@ -41,7 +41,7 @@ export function podService(s) {
     : ready
       ? '本港待命'
       : c.berths?.[id]
-        ? portName(c.berths[id] - 1, s)
+        ? portName(c.berths[id] - 1, s, c.quays?.[id])
         : '私人机库'
   const issue = pod && c.noStarter && !s.self.citadel
   const receipts = localReceipts(s)

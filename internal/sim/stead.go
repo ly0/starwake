@@ -502,7 +502,7 @@ func (x *stead) rim() float64 {
 	if x.mobile() {
 		return .05
 	}
-	if x.citadelSize() != 0 {
+	if x.portPlot() || x.citadelSize() != 0 {
 		return float64(installationRadius(x.Item)) / 1000
 	}
 	if x.fixed() {
@@ -594,7 +594,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 			return false
 		}
 	}
-	if x.Azimuth < 0 || x.Azimuth > 360 || x.Azimuth != 0 && !x.signalTower() || !x.validShell() {
+	if x.Azimuth < 0 || x.Azimuth > 360 || x.Azimuth != 0 && (!x.rotatable() || !x.preciseOrbit()) || !x.validShell() {
 		return false
 	}
 	for i, n := range x.hullLayers() {

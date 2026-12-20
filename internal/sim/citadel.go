@@ -135,21 +135,23 @@ func (x *stead) admitHull(h *clearingHouse, p *pilot, hull int, now int64) strin
 }
 
 type citadelCard struct {
-	Variant    int    `json:"variant"`
-	RimM       int    `json:"rimM"`
-	Size       int    `json:"size"`
-	Restricted bool   `json:"restricted,omitempty"`
-	DockIssue  string `json:"dockIssue,omitempty"`
-	Affiliated bool   `json:"affiliated,omitempty"`
-	Banner     string `json:"banner,omitempty"`
-	ID         int64  `json:"id"`
-	Port       int    `json:"port"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
-	Owner      bool   `json:"owner,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Supply     bool   `json:"supply,omitempty"`
-	Hours      int    `json:"hours,omitempty"`
+	Pad        [3]float64 `json:"pad,omitzero"`
+	Face       heading    `json:"face,omitzero"`
+	Variant    int        `json:"variant"`
+	RimM       int        `json:"rimM"`
+	Size       int        `json:"size"`
+	Restricted bool       `json:"restricted,omitempty"`
+	DockIssue  string     `json:"dockIssue,omitempty"`
+	Affiliated bool       `json:"affiliated,omitempty"`
+	Banner     string     `json:"banner,omitempty"`
+	ID         int64      `json:"id"`
+	Port       int        `json:"port"`
+	Name       string     `json:"name"`
+	Status     string     `json:"status"`
+	Owner      bool       `json:"owner,omitempty"`
+	Reason     string     `json:"reason,omitempty"`
+	Supply     bool       `json:"supply,omitempty"`
+	Hours      int        `json:"hours,omitempty"`
 }
 
 func (z *sector) citadelCards(p *pilot, now int64) (cards []citadelCard) {
@@ -169,7 +171,7 @@ func (z *sector) citadelCards(p *pilot, now int64) (cards []citadelCard) {
 		x := h.yard(site.ID, now)
 		// A shuttle carries only the pilot. A parked frigate can be picked up
 		// at an M berth even when the launch port holds the pilot's Titan.
-		card := citadelCard{ID: x.ID, Variant: x.Item, RimM: int(x.rim() * 1000), Port: x.Realm + x.Way*SectorCount, Name: x.Title, Status: x.phase(now), Owner: owner, Supply: x.has("exchange", now),
+		card := citadelCard{Pad: x.Pad, Face: x.installedFace(), ID: x.ID, Variant: x.Item, RimM: int(x.rim() * 1000), Port: x.Realm + x.Way*SectorCount, Name: x.Title, Status: x.phase(now), Owner: owner, Supply: x.has("exchange", now),
 			Size: x.citadelSize(), Restricted: !allowed, Reason: x.admitHull(h, p, 0, now), DockIssue: x.hangarRule(p.Active)}
 		if g := h.Network.Charters[x.Corporation]; g != nil {
 			card.Affiliated = g.Members[p.ID] > 0
@@ -208,18 +210,7 @@ func (z *sector) selectCitadel(p *pilot, ref, now int64) (*stead, string) {
 	h.Lock()
 	defer h.Unlock()
 	if ref == 0 {
-		for _, x := range h.Yards {
-			if x.Realm != z.realm() || x.berthAccess(h, p, now) != "" {
-				continue
-			}
-			if x.Way == z.info.Orbit {
-				ref = x.ID
-				break
-			}
-			if (x.management(h, p.ID) || x.Corporation != 0 && h.Network.Rosters[p.ID] == x.Corporation) && (ref == 0 || x.ID < ref) {
-				ref = x.ID
-			}
-		}
+		ref = h.nearestPort(z, p, now)
 		if ref == 0 {
 			return nil, "本星系没有可接纳本舰的自有或军团泊位，请在远港设施选择获准的泊位"
 		}
@@ -246,6 +237,11 @@ func (z *sector) requestCitadel(p *pilot, c Command) {
 		return
 	}
 	if x.Way == z.info.Orbit {
+		if x.distance(z, p) >= slipMinKM {
+			a := z.syncPost(x, now)
+			z.slipAndDock(p, &a.Entity, x.ID, now)
+			return
+		}
 		z.beginCitadel(p, x.ID, now)
 		return
 	}
@@ -347,7 +343,7 @@ func (x *stead) apronPoint(p *pilot, z *sector) axis3 {
 		for i := range mooringDirections {
 			dir := mooringDirections[(seed+i)%len(mooringDirections)]
 			pt := center.add(dir.mul(radius))
-			if !z.inside(pt.x, pt.y, pt.z) {
+			if !fitsChart(p.sector, x.Way, pt.x, pt.y, pt.z) {
 				continue
 			}
 			if z != nil {

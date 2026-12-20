@@ -36,6 +36,7 @@ export function objectScale(e, tier = e.kind === 'station' ? (e.style ?? e.varia
   return radii[e.kind] || 0.2
 }
 export function installedYaw(e, sector, way) {
+  if(e.kind==='habitat' && e.variant>=5332 && e.variant<=5343 && e.face?.[0]) return Math.PI - e.face[0] * Math.PI / 18000
   if (e.kind === 'station') {
     const x = Math.sign(e.x)*Math.round(Math.abs(e.x)*100)
     const y = Math.sign(e.y)*Math.round(Math.abs(e.y)*100)

@@ -84,7 +84,7 @@ func (x *stead) accurateOrbit() bool {
 	if farKind(x.Way) == moored {
 		return true
 	}
-	if farKind(x.Way) == mooringArc && x.plotType() {
+	if farKind(x.Way) == mooringArc && !x.portPlot() && x.plotType() {
 		no, _, _ := arcBody(x.Way)
 		return no == x.Planet && validSector(x.Realm)
 	}

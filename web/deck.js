@@ -184,7 +184,7 @@ function berthTransfer(s) {
   const m = s.self, c = s.brief.career
   if (m.shuttle) return ''
   const local=herePort(s)
-  const eligible=(c.berths||[]).findIndex((n,i)=>n>0 && n-1!==local && (n-1)%4096===s.scene.sector.id && (m.citadel || c.quays?.[i]))
+  const eligible=(c.berths||[]).findIndex((n,i)=>n>0 && (n-1!==local || (m.citadel||0)!==(c.quays?.[i]||0)) && (n-1)%4096===s.scene.sector.id && (m.citadel || c.quays?.[i]))
   if(eligible<0) return ''
   return `<button class="dock-call" data-page="ship" data-tab="fleet" data-item="${eligible}" title="在私人机库选择目的港的自有舰。客运只载驾驶员，原舰和装备留港。">${icon('convoy',16)}<span>站间客运</span><small>仅载驾驶员 · 0 CR</small>${icon('right',14)}</button>`
 }

@@ -87,6 +87,7 @@ type sector struct {
 	convoy     *escortRoute
 	stream     sectorStream
 	concourse  *sectorStream // lazily allocated, shared by occupants of this station
+	quayHalls  map[int64]*quayHall
 	border     *territory
 	relay      Entity
 	world      *World
@@ -208,6 +209,7 @@ type pilot struct {
 	miningTTL     int
 	dictionary    uint32
 	inConcourse   bool // dictionary belongs to the station rather than the exterior
+	concourseKey  int64
 	insignia      atomic.Pointer[banner]
 	updates       atomic.Uint32
 	career
@@ -223,6 +225,7 @@ type pilot struct {
 	dest                 int
 	point, slipEnd       Entity
 	slipStandOff         float64
+	slipDock             int64
 	blockedCount         int
 	cooldown, regenDelay int
 	slipTicks            int
@@ -1104,7 +1107,11 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		}
 		p.Comms = p.updates.Load()
 		if p.Docked {
-			hasGuests = true
+			if p.Citadel != 0 {
+				z.addGuest(p.Citadel, normalize(p.flightEntity()))
+			} else {
+				hasGuests = true
+			}
 		} else if !p.masked() {
 			if p.sheltered() {
 				if links == nil {
@@ -1164,6 +1171,8 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		}
 		if p.masked() {
 			z.sendReception(send, p, scene, normalize)
+		} else if p.Docked && p.Citadel != 0 {
+			z.quayHalls[p.Citadel].publish(send, p, scene)
 		} else if p.Docked {
 			scene.Entities = z.entities
 			station.publish(send, p, &scene)
@@ -1217,6 +1226,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		p.fresh = false
 		p.notices = nil
 	}
+	z.finishHalls()
 	z.concourse = station.stream
 	z.fresh = false
 }

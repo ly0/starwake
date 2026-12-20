@@ -655,7 +655,7 @@ func (t *workTx) anchorPlan() string {
 	}
 	if r.Site != nil {
 		q.Warning += fmt.Sprintf("。锚点 · 东 %+.3f / 北 %+.3f / 上 %+.3f km", x.Pad[0], x.Pad[1], x.Pad[2])
-		if x.signalTower() {
+		if x.rotatable() {
 			q.Warning += fmt.Sprintf(" · 方位 %03d°", r.Site.Bearing)
 		}
 	}

@@ -4,19 +4,20 @@ package sim
 // membership lock. Until then both ships remain in their original custody.
 // A disconnect or aborted transfer cannot strand the pilot between grids.
 type passengerTrip struct {
-	Hull    int    `json:"hull"`
-	Port    int    `json:"port"`
-	From    int    `json:"from"`
-	Quay    int64  `json:"quay,omitempty"`
-	Name    string `json:"name"`
-	PodOnly bool   `json:"podOnly,omitempty"`
-	Source  int    `json:"-"` // Active vehicle when the pilot confirmed the itinerary.
-	Ticks   int    `json:"ticks"`
-	Total   int    `json:"total"`
+	OriginQuay int64  `json:"originQuay,omitempty"`
+	Hull       int    `json:"hull"`
+	Port       int    `json:"port"`
+	From       int    `json:"from"`
+	Quay       int64  `json:"quay,omitempty"`
+	Name       string `json:"name"`
+	PodOnly    bool   `json:"podOnly,omitempty"`
+	Source     int    `json:"-"` // Active vehicle when the pilot confirmed the itinerary.
+	Ticks      int    `json:"ticks"`
+	Total      int    `json:"total"`
 }
 
 func (p *pilot) passengerClear(t passengerTrip, now int64) (*stead, string) {
-	if !p.Docked || t.Source != p.Active || t.From != p.berth() || p.grid.separate() || t.Hull < 0 || t.Hull >= hullCount || p.Active == t.Hull || !p.owns(t.Hull) || t.Port == t.From || !validShipBerth(t.Port+1, t.Quay) || t.Port < 0 || t.Port%SectorCount != p.sector || p.Berths[t.Hull] != t.Port+1 || p.Quays[t.Hull] != t.Quay {
+	if !p.Docked || t.Source != p.Active || t.From != p.berth() || p.grid.separate() || t.Hull < 0 || t.Hull >= hullCount || p.Active == t.Hull || !p.owns(t.Hull) || t.OriginQuay != p.Citadel || (t.Port == t.From && (t.Quay == t.OriginQuay || t.Quay == 0 || t.OriginQuay == 0)) || !validShipBerth(t.Port+1, t.Quay) || t.Port < 0 || t.Port%SectorCount != p.sector || p.Berths[t.Hull] != t.Port+1 || p.Quays[t.Hull] != t.Quay {
 		return nil, "请重新选择同星系的自有舰船，核对出发港和目的港"
 	}
 	if p.Citadel == 0 && t.Quay == 0 || shelterAddress(t.Port) {
@@ -65,7 +66,11 @@ func (p *pilot) requestShuttle(c Command, now int64) {
 		p.notice("载具或到站选择已变化，请重新核对行程")
 		return
 	}
-	t := passengerTrip{Hull: c.Item, Port: c.Value, Quay: c.Ref, From: c.Origin - 1, PodOnly: c.Mode == "pod", Source: p.Active}
+	t := passengerTrip{OriginQuay: p.Citadel, Hull: c.Item, Port: c.Value, Quay: c.Ref, From: c.Origin - 1, PodOnly: c.Mode == "pod", Source: p.Active}
+	if t.From == t.Port && (c.Op != "passenger" || c.Trade != p.Citadel || c.Trade <= 0) {
+		p.notice("请重新核对同航区客运的出发港与到达港")
+		return
+	}
 	x, why := p.passengerClear(t, now)
 	if why != "" {
 		p.notice(why)
@@ -76,6 +81,9 @@ func (p *pilot) requestShuttle(c Command, now int64) {
 		t.Name = x.Title
 	}
 	t.Total = timetableTicks(p.sector, p.grid.info.Orbit, t.Port/SectorCount, 0) + spoolTicks
+	if t.Port == t.From {
+		t.Total = driveTicks(x.plotCenter().sub(p.position()).length()/kmAU, 0) + spoolTicks
+	}
 	t.Ticks = t.Total
 	p.Shuttle = t
 	p.dirty()
@@ -123,8 +131,12 @@ func (w *World) completeShuttle(p *pilot) bool {
 			p.Fit = v.Core
 		}
 	}
-	p.grid.remove(p)
-	to.add(p)
+	// The last departure can retire a sleeping grid. A local passenger
+	// must retain membership, the tick source and all checkpoint slots.
+	if to != p.grid {
+		p.grid.remove(p)
+		to.add(p)
+	}
 	p.setStats()
 	to.dock(p)
 	if x != nil {
@@ -132,6 +144,7 @@ func (w *World) completeShuttle(p *pilot) bool {
 		p.occupyCitadel(x)
 		t.Name = x.Title
 	}
+	to.visibilityChanged, to.fresh = true, true
 	p.logPassenger(t, originName, w.sampled)
 	if t.PodOnly {
 		p.notice("已到达 " + t.Name + " · 当前为太空舱，未登舰")

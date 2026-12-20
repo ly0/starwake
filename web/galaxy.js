@@ -91,9 +91,10 @@ export function stationName(id, i = 0) {
   const office = offices[s.ways[i]?.[5]]
   return office?.id ? bodyName(id, i) + ' · ' + office.name : '—'
 }
-export function portName(n, s) {
+export function portName(n, s, quay) {
   if (n >= 0 && [12, 20].includes(reachKind(gridOf(n)))) {
-    const x = s?.brief?.citadels?.find((v) => v.port === n)
+    const key = quay || (s?.self?.docked && s?.scene?.sector && herePort(s) === n ? s.self.citadel : 0)
+    const x = s?.brief?.citadels?.find((v) => v.port === n && (!key || key === v.id))
     return (stars[systemOf(n)]?.name || '—') + ' · ' + (x?.name || (reachKind(gridOf(n)) === 20 ? '卫星泊位' : '城塞'))
   }
   return isPort(n) ? stationName(systemOf(n), gridOf(n)) : '—'

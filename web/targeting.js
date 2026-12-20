@@ -6,7 +6,7 @@ import { shelter } from './tether.js'
 import { npcHull } from './shipkeys.js'
 import { ticketOf, canObserve } from './deepguide.js'
 import { targetTag } from './sortietags.js'
-import { citadel, dockIssue } from './citadel.js'
+import { citadel, dockIssue, dockLabel } from './citadel.js'
 import { attentionText, warrant } from './mandate.js'
 import { slipBlock } from './flightbounds.js'
 import { activity } from './astrometry.js'
@@ -544,7 +544,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (site) {
       const issue = dockIssue(s, site)
       const commands = []
-      if (!s.self.docked) commands.push(['citadelDock', '停靠 · D', 'dock', !!issue])
+      if (!s.self.docked) commands.push(['citadelDock', dockLabel(s, site, e) + ' · D', 'dock', !!issue])
       commands.push(['citadelVisit', '查看设施', 'habitat'])
       if (canMeasurePort(s, e)) commands.push(['portScale', '本舰与设施同尺对照', 'ruler'])
       if (site.owner) commands.push(['citadelRename', '城塞改名', 'tune'])

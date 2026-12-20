@@ -42,7 +42,7 @@ import * as charter from './charterdesk.js'
 import { showFrequency } from './radioboard.js'
 import { focalPoint, nearVerb, jobFor, watchField, ticketOf } from './deepguide.js'
 import { practicing, clinicDesk } from './clinicdesk.js'
-import { citadel, dockIssue, installBerthMenu, warpIssue, measurable } from './citadel.js'
+import { citadel, dockIssue, dockLabel, installBerthMenu, warpIssue, measurable } from './citadel.js'
 import {
   startAdmission,
   entryToken,
@@ -1961,7 +1961,7 @@ function commands() {
       if (nearVerb(e)) {
         const berth = e.kind === 'habitat' && citadel(s, ticketOf(e))
         options.push([jobFor(e), berth ? '设施' : nearVerb(e), 'A', e.kind])
-        if (berth) options.push(['citadelDock', '停靠', 'D', 'dock'])
+        if (berth) options.push(['citadelDock', dockLabel(s, berth, e), 'D', 'dock'])
         if (canMeasurePort(s, e)) options.push(['portScale', '同尺', '', 'ruler'])
         if (['depot', 'habitat'].includes(e.kind) && hasTarget(s, e))
           options.push(['attack', legal?.risk ? '交战…' : '攻击', circuits.plan() ? '1' : 'F1'])

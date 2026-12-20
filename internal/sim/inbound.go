@@ -9,6 +9,7 @@ import (
 // Positions are heliocentric between beacons and grid-local near each
 // endpoint. Times in seconds, speeds in m/s, distance in metres.
 type inboundPort struct {
+	Face    heading    `json:"face,omitzero"`
 	ID      string     `json:"id"`
 	Variant int        `json:"variant"`
 	RimM    int        `json:"rimM"`
@@ -204,6 +205,6 @@ func (z *sector) citadelAim(p *pilot, x *stead, dock bool, km int) (*inboundFlig
 	}
 	// The flight scene needs only the rigid public exterior. It has
 	// neither an actor nor a lockable contact in the receiving grid.
-	f.Port = inboundPort{postID(x.ID), x.Item, int(x.rim() * 1000), x.Pad}
+	f.Port = inboundPort{ID: postID(x.ID), Variant: x.Item, RimM: int(x.rim() * 1000), Pad: x.Pad, Face: x.installedFace()}
 	return f, &bookmark{x.Way, p.sector, x.Title, pt.x, pt.y, pt.z}
 }

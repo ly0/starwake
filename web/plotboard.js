@@ -10,7 +10,8 @@ const point = (plan) => [plan.east, plan.north, plan.up]
 const key = (k) => 'plot-' + k
 const bounded = (x, fence) => Math.min(fence, Math.max(-fence, x))
 const turn = (d) => ((d % 360) + 360) % 360
-export const plotItem = (n) => n === 5346 || n === 5347 || n === 5349
+const orbitalPort = (n) => n >= 5332 && n <= 5343
+export const plotItem = (n) => orbitalPort(n) || n === 5346 || n === 5347 || n === 5349
 const planet = (v) => Number(field(v, 'placeBody', v.planetRef || 1))
 function live(v) {
   const y = v.board?.pages?.stead
@@ -221,9 +222,9 @@ function rail(v, q, d, check) {
  <div class="pl-distance"><b>${value}</b> km <span>${limit ? '须留 ' + num(limit) + ' km' : ''}</span></div>
  <div class="pl-track" style="--space:${Math.max(0, Math.min(1, (gap || 0) / (Math.max(1, limit || 0) * 1400))) * 100}%"><i></i></div>
  <small aria-live="polite">${advisory ? esc(advisory) : changed ? '按外缘间距核对中' : Number.isFinite(margin) ? '比下限多 ' + (heavy ? num(Math.floor(margin / 1000)) : fixed(Math.max(0, margin))) + ' km' : '周边无间距限制'}</small></div>
- <div class="pl-rules"><span>玩家设施 <b>${q.limit}</b></span><span>星门 <b>${num(q.gate)}</b></span><span>站点与控制塔 <b>1,000</b> km</span></div>
- <div class="pl-transfer"><span>${q.contract ? '本地驳运' : low ? '已在投放区' : '舰船投放'}</span>
- ${!q.contract ? (q.range != null && !changed ? '本舰 ' + fixed(q.range) + ' km · ' : '') + q.vessel.join('–') + ' km' : check?.haul ? num(check.haul) + ' CR' : '同星系'}
+ <div class="pl-rules"><span>玩家设施 <b>${q.limit}</b></span><span>星门 <b>${num(q.gate)}</b></span><span>${orbitalPort(q.item)?'站点与矿带':'站点与控制塔'} <b>1,000</b> km</span></div>
+ <div class="pl-transfer"><span>${q.contract ? '本地驳运' : low ? '已在投放区' : orbitalPort(q.item) ? '外缘投放' : '舰船投放'}</span>
+ ${!q.contract ? (q.range != null && !changed ? (orbitalPort(q.item)?q.range<0?'壳内 ':'距外缘 ':'本舰 ') + fixed(Math.abs(q.range)) + ' km · ' : '') + q.vessel.join('–') + ' km' : check?.haul ? num(check.haul) + ' CR' : '同星系'}
  ${flight ? control('Fly', d.flying ? '航行中' : '前往投放位', {}, 'small', d.flying ? '已提交航行指令' : off || '') : ''}</div>
  </div>`
 }

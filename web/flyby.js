@@ -188,7 +188,7 @@ function citadelEndpoint(id, way, flight, fix) {
   const port = flight?.port
   if (!port || !fix || !Array.isArray(port.pad)) return null
   const [x, y, z] = port.pad
-  const hub = { kind: 'habitat', id: port.id, variant: port.variant, rimM: port.rimM, x, y, z }
+  const hub = { kind: 'habitat', id: port.id, variant: port.variant, rimM: port.rimM, ...(port.face ? {face:port.face} : {}), x, y, z }
   const delta = [
     transmitted(x) - transmitted(fix.x),
     transmitted(z) - transmitted(fix.z || 0),

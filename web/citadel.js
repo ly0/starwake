@@ -10,7 +10,11 @@ export { sizeName, hangarName } from './berthspec.js'
 export const citadel = (s, ref) => s.brief?.citadels?.find((x) => x.id === ref)
 export const measurable = (s, site) => hasDock(site?.variant) &&
   systemOf(site.port) === s.scene?.sector?.id && !!s.self && !!s.brief?.career
-export const dockLabel = (s, x) => (gridOf(x.port) === orbitOf(s) ? '停靠' : '折航并停靠')
+export function dockLabel(s, site, target) {
+  if (gridOf(site.port) !== orbitOf(s)) return '折航并停靠'
+  const port = target || s.entities?.find((e) => e.id === 'yard-' + site.id.toString(16))
+  return !s.self?.docked && port?.distance >= 150 ? '滑跃并停靠' : '停靠'
+}
 export function dockIssue(s, x) {
   if (!x) return '未找到可用的城塞泊位'
   if (s.self.citadel === x.id) return '已停靠'
@@ -32,6 +36,7 @@ export function warpIssue(s, x) {
 }
 
 export function berthHint(label) {
+  if (label === '滑跃并停靠') return '同一航区内对齐、滑跃并申请停靠，消耗 35 能量。抵达时重新核对通行许可。'
   if (label === '折航并停靠') return '抵达后自动申请停靠。若距外缘不超过 1 km，可能立即入港。只想留在太空请选「仅折航」。'
   if (label === '仅折航') return '留在站外滑行，不申请停靠。可用「落点」选择距外缘 10 至 100 km。'
   return label
