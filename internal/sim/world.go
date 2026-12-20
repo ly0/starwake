@@ -40,6 +40,9 @@ type sector struct {
 	wallFlights       []*wallFlight
 	arcs              []*arcShot
 	projections       []*towerLink
+	ripples           []*rippleShot
+	wakes             []*rippleField
+	shocks            []rippleHit
 	wallPulses        []wallPulse
 	carriers          map[*pilot]bool
 	nodes             map[int64]*Entity

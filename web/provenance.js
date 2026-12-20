@@ -88,7 +88,13 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.id>=5350&&a.id<=5362){
+  if(a.id>=5363&&a.id<=5369){
+    const k=a.stats
+    headline='建筑中槽 · 涟波投射'
+    hint=(k.secMax?'低安、零安和虫洞可上线。':'限零安和虫洞上线。')+'同型限一台。无需锁定，标定距建筑外缘 '+k.reach/1000+' km 内的坐标，预警 '+k.warningMS/1000+' 秒后影响半径 '+k.radiusM/1000+' km 的空域。'+ripples[a.id][2]+' 每轮 '+num(k.drawGJ)+' GJ。目标可以提前飞离，友舰可能进入。'
+    kit=[5334,5340]
+    next.push(...Object.keys(ripples).map(Number).filter(id=>id!==a.id))
+  }else if(a.id>=5350&&a.id<=5362){
     const b=a.stats
     headline='建筑中槽 · 港防电子战'
     hint=projectionNote(a)+' 每轮消耗 '+num(b.drawGJ)+' GJ，持续 '+b.cycleMS/1000+' 秒。'+(b.recastMS?'结束后等待 '+b.recastMS/1000+' 秒才可再次启动。':'')
@@ -394,3 +400,4 @@ export function plantPlan(book, goal, qty, stock = {}) {
   }
   return rows
 }
+import { ripples } from './rippledata.js'

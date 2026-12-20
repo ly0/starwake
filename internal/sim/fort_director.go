@@ -286,6 +286,9 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		} else if !r.On || r.Done > now {
 			q.Block = "设备离线"
 		}
+		if rippleMount(a) && q.Block == "" {
+			q.Block = x.duplicateRipple(i)
+		}
 		if fire, ok := d.repeats[i]; ok {
 			q.Target = fire.id
 		}
@@ -421,6 +424,16 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 		if why := z.fireFlak(h, x, d, v, c.Slot, now, ms, c.Mode == "scatterRepeat"); why != "" {
 			return why
 		}
+	case "ripple":
+		if why := clipChanged(x, c); why != "" {
+			return why
+		}
+		if c.Target != "" || c.Origin != 0 || c.Pulse != 1 || !rippleMount(product(c.Item)) {
+			return "请确认空域投射坐标"
+		}
+		if why := z.startRipple(h, x, d, v, c, now, ms); why != "" {
+			return why
+		}
 	case "ignite":
 		if why := clipChanged(x, c); why != "" {
 			return why
@@ -482,6 +495,12 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 // An entity pointer and even the pilot id can survive a transition to a
 // capsule. Invalidate in-flight and queued addresses before reusing either.
 func (z *sector) detachLock(e *Entity) {
+	if len(z.shocks) > 0 {
+		z.shocks = slices.DeleteFunc(z.shocks, func(q rippleHit) bool { return e == q.target })
+		if len(z.shocks) == 0 {
+			z.setLoaded()
+		}
+	}
 	z.projections = slices.DeleteFunc(z.projections, func(b *towerLink) bool { return b.target == e })
 	for _, b := range z.arcs {
 		if b.target == e {

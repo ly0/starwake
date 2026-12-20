@@ -3,6 +3,7 @@
 // Everything in flight (including chance and time left) comes from Self.
 import { escapeHTML as esc } from './icons.js'
 
+import {ripples} from './rippledata.js'
 const glyphs = {
   focusPoint: 'M2 6l6 6-6 6m20-12-6 6 6 6M7 12h10M12 3v5m0 8v5',
   focusBrake: 'M2 7l4 5-4 5m20-10-4 5 4 5M9 4v16m6-16v16',
@@ -18,7 +19,9 @@ const glyphs = {
   resolve: 'M3 11a9 9 0 0 1 18 0M6 11a6 6 0 0 1 12 0M12 11v10M8 21h8M10 12a2 2 0 1 1 4 0',
   surge: 'M4 18l8-6 8 6M4 10l8-6 8 6M12 16v5',
 }
+const areaRoles={rippleIlluminate:'illuminate',rippleWeb:'web',rippleDistort:'distort',rippleDampen:'dampen',rippleJammer:'jammer'}
 export const emitterRoles = {
+ rippleIlluminate:ripples[5365],rippleWeb:ripples[5366],rippleDistort:ripples[5367],rippleDampen:ripples[5368],rippleJammer:ripples[5369],
   focusPoint: ['聚焦干扰','#ff975d','阻止跃迁，核心稳定器无法抵消。'],
   focusBrake: ['聚焦扰断','#ff6353','阻止跃迁，并切断微曲、微跳与微跳力场。'],
   interdict: ['折航扰断', '#ff996e', '累加扰断点数。超过目标的核心稳定值即可阻止折航。目标仍可接近星门或泊位。'],
@@ -44,6 +47,7 @@ export const moduleMarks = {
 export const signOf = (key) => ['dampen','decoy','web','shear','distort'].includes(key)?'−':'+'
 export const period = (ticks) => (ticks / 5).toFixed(1) + ' s'
 export function waveUnit(k,n){
+  k=areaRoles[k]||k
   if (k==='points') return n+' 点'
   if (k==='jammer') return n.toFixed(1)
   if (k==='reach'||k==='falloff') return n/1000+' km'
@@ -51,7 +55,7 @@ export function waveUnit(k,n){
   if (moduleMarks[k]) return signOf(k)+n+'%'
 }
 export function glyph(role,w=18){
-  return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[role]||glyphs.jammer}"/></svg>`
+  return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[areaRoles[role]||role]||glyphs.jammer}"/></svg>`
 }
 export const waveMetric = a=> a.stats.points ? waveUnit('points',a.stats.points) : waveUnit(a.role,a.stats[a.role])
 export function waveDetail(a){

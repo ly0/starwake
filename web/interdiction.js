@@ -7,11 +7,12 @@ export function diverted(v) {
 export function netPanel(root, s) {
   const m = s.self
   const v = m?.interdiction
-  const field = v && s.scene?.fields?.reduce((best,q) =>
+  const wake=v&&s.scene?.hazards?.find(h=>h.shape==='rippleField'&&h.sender===v.source)
+  const field = wake?{ship:wake.sender,kind:wake.shape,left:wake.remain,radius:wake.radius}:v && s.scene?.fields?.reduce((best,q) =>
     (q.kind === 'interdiction' || q.kind === 'movingField') && q.ship === v.source &&
     (!best || q.radius > best.radius) ? q : best, null)
   const own=field&&field.ship===s.id
-  const obj = field && (own ? m : s.entities.find((e) => e.id === field.ship))
+  const obj = wake?{name:'跃迁封锁场'}:field && (own ? m : s.entities.find((e) => e.id === field.ship))
   // A scene and its owner can change in adjacent messages at a gate.
   // Wait for both records. Always use the server decision at the rim.
   if (!obj || m.docked || m.action === 'cross' || m.action === 'slip') {
@@ -32,9 +33,9 @@ export function netPanel(root, s) {
       : '位于场界以内'
   const radius = (field.radius / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 })
   const moving = field.kind === 'movingField'
-  const lifespan = (moving || obj.kind === 'fieldProbe') && field.left ? Math.ceil(field.left / 5) + ' s' : ''
+  const lifespan = (wake || moving || obj.kind === 'fieldProbe') && field.left ? Math.ceil(field.left / 5) + ' s' : ''
   const title =
-    (lifespan ? (moving ? '随舰场本轮剩余 ' : '探针剩余 ') + lifespan + '。' : '') +
+    (lifespan ? (moving ? '随舰场本轮剩余 ' : wake?'跃迁封锁剩余 ':'探针剩余 ') + lifespan + '。' : '') +
     description +
     '。半径 ' +
     radius +
@@ -45,8 +46,8 @@ export function netPanel(root, s) {
         ? '场界可能改变滑跃或折航的落点。'
         : own?'场随本舰移动，停止发生器后方可离场。':'不能起跳。可以用常规推力驶出。')
   const select = root.querySelector('[data-act="fieldSource"]')
-  select.title = (own?'本舰发生器':'选中 '+obj.name) + ' · ' + title
-  select.disabled=!!own
+  select.title = (own?'本舰发生器':wake?'固定跃迁封锁场':'选中 '+obj.name) + ' · ' + title
+  select.disabled=!!own||!!wake
   select.setAttribute('aria-label', select.title)
   select.setAttribute('aria-pressed', String(v.source === s.selected))
   if (root.dataset.mode !== mode) root.dataset.mode = mode

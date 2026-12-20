@@ -108,6 +108,18 @@ func TestShipSystemsAreaWeapons(t *testing.T) {
 					if q.Energy >= energy {
 						t.Fatal("no capacitor loss")
 					}
+				} else if a.Role == "castHold" {
+					if !z.insideNet(q, w.now()) || z.insideNet(far, w.now()) || q.fieldEffect("castHold") != nil {
+						t.Fatal("projected field, not a ship debuff")
+					}
+					q.ship.X += 21
+					if z.insideNet(q, w.now()) {
+						t.Fatal("projected sphere followed ship")
+					}
+					steps(w, a.early("doomsdayAOEDuration"))
+					if z.netContains(r.end, w.now()) || len(z.wakes) != 0 {
+						t.Fatal("stale volume")
+					}
 				} else if a.Role == "castBlind" {
 					if q.fieldEffect(a.Role) != nil && q.canSense(p.ID) {
 						t.Fatal("jam")

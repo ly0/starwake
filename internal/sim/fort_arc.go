@@ -8,7 +8,7 @@ import (
 const (
 	arcUnit     = 5399
 	arcCourse   = 289
-	fireEdition = 1
+	fireEdition = 2
 )
 
 func arcGun(a *article) bool             { return a != nil && a.ID == arcUnit }

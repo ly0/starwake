@@ -246,6 +246,9 @@ func (t *workTx) adjustPlant(x *stead) string {
 		before = x.readStationCell(t.z.world.gateTime())
 	}
 	if r.Action == "yardFit" {
+		if rippleMount(v) && x.hasRipple(v.ID) {
+			return "每座建筑只能安装一台同种涟波投射器"
+		}
 		if wallRack(v) && (r.Mode != "offline" || x.model().n("size") < 3) {
 			if why := x.wallRestriction(v); why != "" {
 				return why

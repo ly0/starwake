@@ -85,7 +85,10 @@ func (z *sector) neutralize(base *Entity, p *pilot, a *article, e *Entity, amoun
 		before := float64(q.Energy) + q.remainderGJ
 		q.drainSystem(float64(amount) * unit)
 		paid = int(math.Round((before - float64(q.Energy) - q.remainderGJ) / unit))
-		p.PendingTrace, q.PendingTrace = now+900, now+900
+		if p != nil {
+			p.PendingTrace = now + 900
+		}
+		q.PendingTrace = now + 900
 		q.fresh = true
 		q.notice(fmt.Sprintf("%s · 电容损失 %d GJ", base.Name, paid))
 	} else {
@@ -94,8 +97,13 @@ func (z *sector) neutralize(base *Entity, p *pilot, a *article, e *Entity, amoun
 		paid = int(math.Round(b.Charge - after))
 		b.Charge = after
 	}
+	if q := z.players[e.ID]; q != nil && q.masked() {
+		return
+	}
 	z.impact(base, e, "siphon", paid)
-	p.notice(fmt.Sprintf("%s · %s 实际损失 %d GJ · 本轮上限 %d GJ", a.Name, e.Name, paid, amount))
+	if p != nil && !rippleMount(a) {
+		p.notice(fmt.Sprintf("%s · %s 实际损失 %d GJ · 本轮上限 %d GJ", a.Name, e.Name, paid, amount))
+	}
 }
 
 func (z *sector) startDrain(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i int, e *Entity, now, ms int64, repeat bool) string {

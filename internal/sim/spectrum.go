@@ -14,12 +14,16 @@ type signalField struct {
 	phase                                        *article
 	burn                                         int
 	jams                                         []string
+	blind                                        bool
 	pull, paint, fog, shear, decoy               []float64
 	in                                           []waveSource
 	count                                        int
 }
 
 func (b *signalField) accepts(id string) bool {
+	if b != nil && b.blind {
+		return false
+	}
 	if b == nil || len(b.jams) == 0 {
 		return true
 	}
@@ -66,6 +70,7 @@ type waveReport struct {
 	Held        bool         `json:"held,omitempty"`
 	Scram       bool         `json:"scram,omitempty"`
 	Jammed      bool         `json:"jammed,omitempty"`
+	Blind       bool         `json:"blind,omitempty"`
 	Speed       int          `json:"speed"`
 	Signature   int          `json:"signature"`
 	Range       int          `json:"range"`
@@ -167,7 +172,7 @@ func (b *signalField) combine() {
 }
 
 func (z *sector) advanceSignals(frame uint64, now int64) {
-	if !z.radiating && z.spectra == nil && len(z.projections) == 0 {
+	if !z.radiating && z.spectra == nil && len(z.projections) == 0 && len(z.shocks) == 0 {
 		return
 	}
 	var next map[*Entity]*signalField
@@ -205,6 +210,7 @@ func (z *sector) advanceSignals(frame uint64, now int64) {
 	}
 	next = z.washSignals(frame, next)
 	next = z.towerSignals(frame, now, next)
+	next = z.shockSignals(frame, next)
 	z.spectra = next
 	for _, b := range next {
 		b.combine()
@@ -246,7 +252,9 @@ func (p *pilot) applyField(b *signalField) {
 	if held && !p.foldHeld() {
 		p.notice("折航核心已恢复稳定")
 	}
-	if b != nil && len(b.jams) > 0 && (old == nil || len(old.jams) == 0) {
+	if b != nil && b.blind && (old == nil || !old.blind) {
+		p.notice("范围阻塞 · 干扰期间无法锁定任何目标")
+	} else if b != nil && !b.blind && len(b.jams) > 0 && (old == nil || len(old.jams) == 0 || old.blind) {
 		p.notice("感应器受干扰 · 可锁定干扰源反击")
 	}
 	if old != nil && len(old.jams) > 0 && (b == nil || len(b.jams) == 0) {
@@ -266,7 +274,8 @@ func (p *pilot) applyField(b *signalField) {
 
 func (z *sector) readSignals(p *pilot) *waveReport {
 	hit := p.lockedField()
-	if p.Docked || (hit.count == 0 && p.running(fieldRole) == nil && !p.quenching() && p.emitters == nil && p.field == nil && p.haze.Held == 0 && !p.phaseDrive() && p.running(stabilizerRole) == nil) {
+	blind := p.fieldEffect("castBlind") != nil
+	if p.Docked || (!blind && hit.count == 0 && p.running(fieldRole) == nil && !p.quenching() && p.emitters == nil && p.field == nil && p.haze.Held == 0 && !p.phaseDrive() && p.running(stabilizerRole) == nil) {
 		return nil
 	}
 	t := &waveReport{WingPoints: p.haze.wingPressure(), WingLeft: p.haze.Held, Points: p.pointPressure(), Core: p.coreStrength(), Held: p.foldHeld(), Scram: p.scrambled(),
@@ -278,6 +287,8 @@ func (z *sector) readSignals(p *pilot) *waveReport {
 		t.Web, t.Shear, t.Decoy = waveNumber(100*(1-b.web)), waveNumber(100*(1-b.turrets)), waveNumber(100*(1-b.launchers))
 		t.Boost = b.burn
 	}
+	t.Blind = blind || p.field != nil && p.field.blind
+	t.Jammed = t.Jammed || t.Blind
 	if p.quenching() {
 		t.TransitMass = p.launchMass()
 	}

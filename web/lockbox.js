@@ -55,6 +55,7 @@ function issue(s, e, rx, release) {
   if (e.action === 'slip' || (e.maxHp > 0 && e.hp === 0)) return '不可锁定'
   if (e.distance > rx.range + 0.001) return '超距'
   const w = s.self.waves
+  if (w?.blind) return '范围阻塞'
   if (w?.jammed && !w.in?.some((v) => v.id === e.id && v.effect === 'jammer')) return '受干扰'
   return ''
 }

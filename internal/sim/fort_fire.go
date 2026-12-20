@@ -39,6 +39,9 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 		return "超出建筑锁定范围"
 	}
 	r := x.Parts[i]
+	if rippleMount(product(r.Item)) {
+		return "涟波需要先标定空域和确认波及范围"
+	}
 	if signalMount(product(r.Item)) {
 		return z.startProjection(h, x, d, v, i, e, now, ms, repeat)
 	}
@@ -177,7 +180,7 @@ func (z *sector) advanceDecks() {
 }
 
 func (z *sector) setLoaded() {
-	active := len(z.ordnance) > 0 || len(z.wallFlights) > 0 || len(z.arcs) > 0
+	active := len(z.ordnance) > 0 || len(z.wallFlights) > 0 || len(z.arcs) > 0 || len(z.ripples) > 0 || len(z.wakes) > 0 || len(z.shocks) > 0
 	if z.ballistic.Swap(active) != active {
 		if active {
 			z.world.loadedGrids.Add(1)

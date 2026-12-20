@@ -47,6 +47,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):
           [5399,5468,5485,8334].includes(a.id)?'天弧 末日武器 协同改装 驻港火控 旗舰武器 终极武器 建筑毁灭武器操控 跳弧 doomsday arc projector':
           a.branch==='flak'||a.id>=5374&&a.id<=5388?'近防工程 建筑工程系统 '+(a.role==='repel'||a.branch==='flak'?'点防御 防空 近防炮 破片 弹药 flak pds point defense':a.role==='drain'?'能量中和 毁电 capacitor warfare neutralizer':a.role==='cell'||a.role==='feed'?'电容 capacitor battery recharge':a.role==='grid'?'能量栅格 反应堆':'装甲'):
@@ -306,10 +307,17 @@ export const statNames = {
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 import {tube,payload,guard,dropStat} from './dropdata.js'
 import {fieldOrigin} from './limiter.js'
+const pulseTerms={warningMS:'预警时间',effectMS:'作用时间',cycleMS:'启用周期',single:'同型上限',secMax:'上线空域',filterM:'全效信号半径',reach:'投射距离',jamPower:'各频段干扰强度'}
 const shoreTerms={reach:'最佳作用距离',lossM:'失准距离',lock:'扫描分辨率',target:'锁定距离',optimalPct:'炮台最佳射程',falloffPct:'炮台失准距离',trackingPct:'炮台追踪速度',flightPct:'导弹飞行时间',velocityPct:'导弹飞行速度',blastSizePct:'导弹爆炸半径',blastSpeedPct:'导弹爆炸速度',jamPower:'基础干扰强度',speedPct:'最高速度',bloomPct:'信号半径',recastMS:'再次启动延迟',tune:'调谐频段',sidePct:'其他三频',channelPct:'调谐频段强度',scramReachPct:'作用距离',cutDrive:'近距扰频',family:'脚本类型',storage:'脚本仓',points:'跃迁扰断强度',cycleMS:'作用时间',drawGJ:'每轮耗电',reloadMS:'脚本更换'}
-const shoreCode=a=>a.id>=5350&&a.id<=5362||a.role==='wallCode'
+const shoreCode=a=>a.id>=5350&&a.id<=5369||a.role==='wallCode'
 export function statValue(s, a, key, n) {
   if(shoreCode(a)){
+    if(key==='warningMS'||key==='effectMS')return n?dots(n/1000,1)+' 秒':'单次'
+    if(key==='single')return num(n)+' 台'
+    if(key==='secMax')return n?'低安、零安与虫洞':'零安与虫洞'
+    if(key==='filterM')return num(n)+' m'
+    if(key==='neutralGJ')return num(n)+' GJ'
+    if(key==='radiusM')return num(n/1000)+' km'
     if(key.endsWith('Pct')||key==='lock'||key==='target')return (n>0?'+':'')+n+'%'
     if(key==='family')return n===1549?'定频':'近距扰频'
     if(key==='tune')return ['','引力','激光','磁力','雷达'][n]
@@ -555,6 +563,7 @@ export function dataSheet(s, a) {
     .filter(([k]) => !(stats.jumpExtra&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
+        a.id>=5363&&a.id<=5369&&pulseTerms[k]?pulseTerms[k]:
         shoreCode(a)&&shoreTerms[k]?shoreTerms[k]:
         a.id===5399&&k==='band'?'首击每种伤害':
         a.branch==='siegeStock'&&['velocity','durationMS','radiusM','hp'].includes(k)?({velocity:'飞行速度',durationMS:'最长飞行时间',radiusM:'波及半径',hp:'结构值'})[k]:

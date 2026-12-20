@@ -177,6 +177,9 @@ func (z *sector) checkHeavy(p *pilot, a *article, r *systemRun, c Command) strin
 	}
 	r.axis = d.direction()
 	if a.Branch == "remotePulse" {
+		if a.Role == "castHold" && z.info.Security > 0 {
+			return "跃迁干扰场仅限零安或虫洞空间"
+		}
 		if c.Target == "" && c.X == 0 && c.Y == 0 && c.Z == 0 {
 			return "请指定脉冲中心"
 		}
@@ -358,6 +361,14 @@ func (z *sector) advanceHeavy(p *pilot, a *article, r *systemRun, now int64) {
 	}
 	if age == 0 {
 		z.discharge(p, a, r)
+		if a.Role == "castHold" {
+			z.createWake(a.ID, r.end, a.radiusM(), a.early("doomsdayAOEDuration"))
+			r.Cold = true
+			return
+		}
+	}
+	if a.Role == "castHold" {
+		return
 	}
 	// Snapshot the candidates before applying losses. Newly ejected escape
 	// capsules and wrecks cannot be hit by the same tick that created them.

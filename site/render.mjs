@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>泊星湾的四个频段</h2><p>一艘恒火在港外 14.5 km。为干扰器选择脚本，切到受击方看哪些锁定还能保住。</p></div>${linkArrow(guide('resonance-245'),'查看港防电子战')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>霁海湾的二十秒</h2><p>把十公里的作用球放到航道前方。炮手从两张视图校正位置，舰外驾驶员决定驶离、避开阻塞还是冲出场界。</p></div>${linkArrow(guide('ripple-246'),'查看涟波投射')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

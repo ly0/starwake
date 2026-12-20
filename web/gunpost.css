@@ -1633,3 +1633,256 @@ body.fort-control > #disconnected {
 #gunpost .phase-extra b {
   color: #f3c48f;
 }
+
+#gunpost .rip-title {
+  display: grid;
+  gap: 4px;
+  border-left: 2px solid var(--rip);
+  background: #98cdf509;
+  padding: 8px 10px;
+  color: var(--rip);
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+#gunpost .rip-window {
+  display: block;
+  width: 100%;
+  color: var(--rip);
+}
+#gunpost .rip-card .bp-mount strong {
+  color: var(--rip);
+}
+#gun-relief.ripple-fix {
+  width: min(760px, 96vw);
+  padding: 0;
+  max-height: 95dvh;
+  border-color: #517184;
+  background: linear-gradient(151deg, #122231, #08131f 72%);
+  box-shadow: 0 18px 60px #0008;
+}
+#gun-relief.ripple-fix::backdrop {
+  background: #01091592;
+}
+.rip-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(274px, 1fr);
+  gap: 26px;
+  padding: 20px;
+}
+.rip-head,
+.rip-proceed,
+.rip-layout header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rip-head,
+.rip-proceed {
+  padding: 13px 21px;
+  background: #648fb40b;
+}
+.rip-head {
+  border-bottom: 1px solid var(--bp-line);
+}
+.rip-head img {
+  height: 52px;
+  width: 52px;
+  object-fit: contain;
+}
+.rip-head header {
+  flex: 1;
+}
+.rip-head small,
+.rip-layout header,
+.rip-proceed span {
+  font-size: 12px;
+  color: #a8c3d5;
+  letter-spacing: 0.04em;
+}
+#gun-relief .rip-head h3 {
+  font-size: 19px;
+  color: var(--rip);
+  line-height: 1.7;
+}
+.rip-head h3 span,
+.rip-layout [data-risk] {
+  font-weight: 400;
+  font-size: 12px;
+  color: #cee3ed;
+}
+.rip-layout header {
+  margin: 0 0 6px;
+  min-height: 29px;
+}
+.rip-sky svg {
+  cursor: crosshair;
+  touch-action: none;
+  display: block;
+  width: 100%;
+  background: radial-gradient(#101f2a, #040d16 86%);
+  border: 1px solid #5377924f;
+  max-height: 36dvh;
+}
+.rip-sky [data-plane='2'] {
+  max-height: 18dvh;
+}
+.rip-sky svg :is(g, path, text) {
+  pointer-events: none;
+}
+.rip-sky svg + header {
+  margin-top: 10px;
+}
+.rip-axes {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 8px 0 12px;
+}
+.rip-axes label {
+  color: #a6c7d7;
+  font-size: 11px;
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.rip-axes input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #5e879760;
+  background: #071420;
+  color: #e3f7ff;
+  border-radius: 0;
+  font: 13px/24px system-ui;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 8px;
+  appearance: textfield;
+}
+.rip-axes input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.rip-axes input:focus {
+  outline: 1px solid var(--rip);
+}
+#gun-relief.ripple-fix [data-home] {
+  font-size: 12px;
+  color: var(--rip);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#gun-relief .rip-controls .rip-info {
+  font-size: 12px;
+  color: var(--bp-dim);
+  margin: 10px 0 20px;
+}
+#gun-relief .rip-sky [data-zoom] {
+  padding: 4px 11px;
+}
+.rip-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rip-controls ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  max-height: min(18dvh, 180px);
+  border-block: 1px solid var(--bp-line);
+}
+.rip-controls li {
+  padding: 7px 5px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.rip-controls li:nth-child(odd) {
+  background: #657d9a0e;
+}
+.rip-controls li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rip-controls b {
+  color: var(--rip);
+  white-space: nowrap;
+  font-weight: 450;
+}
+.rip-controls footer {
+  margin-top: auto;
+  padding: 12px 0 6px;
+  color: #e8c58e;
+  line-height: 1.7;
+}
+.rip-controls footer.rip-invalid {
+  color: #ff9783;
+}
+.rip-proceed {
+  border-top: 1px solid var(--bp-line);
+}
+#gun-relief .rip-proceed .bp-danger {
+  color: #ffdcaa;
+  border-color: #bd905497;
+  background: #c8791e32;
+  padding: 10px 24px;
+}
+#gun-relief .rip-proceed .bp-danger:not(:disabled):hover {
+  background: #c87b3850;
+}
+#gun-relief.ripple-fix button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+@media (max-width: 650px) {
+  .rip-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .rip-head img {
+    display: none;
+  }
+  .rip-proceed {
+    position: sticky;
+    bottom: 0;
+    background: #101c29;
+  }
+}
+
+@media (max-height: 785px) {
+  #gun-relief.ripple-fix {
+    max-height: 98dvh;
+  }
+  .rip-layout {
+    padding: 12px 20px;
+  }
+  #gun-relief .rip-sky [data-zoom] {
+    padding: 2px 10px;
+  }
+  .rip-layout header {
+    margin-bottom: 2px;
+    min-height: 24px;
+  }
+  .rip-sky svg {
+    max-height: 33dvh;
+  }
+  .rip-sky [data-plane='2'] {
+    max-height: 16dvh;
+  }
+  .rip-head,
+  .rip-proceed {
+    padding-block: 6px;
+  }
+  .rip-proceed {
+    position: sticky;
+    bottom: 0;
+    background: #101c29;
+  }
+  #gun-relief .rip-controls .rip-info {
+    margin: 9px 0;
+  }
+}

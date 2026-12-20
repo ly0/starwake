@@ -280,7 +280,11 @@ func (z *sector) acquire(p *pilot, e *Entity, closeIn bool) bool {
 		return false
 	}
 	if !p.canSense(e.ID) {
-		p.notice("感应干扰中，仅可锁定正在干扰你的信号源")
+		if p.fieldEffect("castBlind") != nil || p.field != nil && p.field.blind {
+			p.notice("范围阻塞中，暂时不能锁定目标")
+		} else {
+			p.notice("感应干扰中，仅可锁定正在干扰你的信号源")
+		}
 		return false
 	}
 	wait := distance(&p.ship, e) > p.radioReach()

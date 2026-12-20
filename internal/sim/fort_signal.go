@@ -251,10 +251,15 @@ func (b *signalField) project(base *Entity, r projectionRead, a *article, left i
 		b.disruption.add(a, r.Scale/100)
 	case "jammer":
 		b.jams = append(b.jams, base.ID)
+		b.blind = b.blind || rippleMount(a)
 		power = 0
 	}
 	b.count++
-	b.noteSource(waveSource{base.ID, base.Name, r.Role, left, systemSteps(a.n("cycleMS")), waveNumber(power)})
+	span, effect := a.n("cycleMS"), r.Role
+	if rippleMount(a) {
+		span, effect = a.n("effectMS"), a.Role
+	}
+	b.noteSource(waveSource{base.ID, base.Name, effect, left, systemSteps(span), waveNumber(power)})
 }
 
 // Keep duration and damage application separate from velocity. Ordinary

@@ -84,6 +84,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 		flightMS = now * 1000
 	}
 	z.advanceLinks(now)
+	z.advanceRipples(frame, now)
 	z.advanceSystems(frame, now)
 	z.refreshFields(now)
 	z.triggerProbes(frame)

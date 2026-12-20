@@ -13,7 +13,7 @@ const (
 )
 
 func wallRack(a *article) bool {
-	return signalMount(a) || arcGun(a) || engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
+	return rippleMount(a) || signalMount(a) || arcGun(a) || engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
 }
 func wallStock(a *article) bool {
 	return wallCode(a) || a != nil && (a.ID == flakID || a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast)
@@ -61,6 +61,14 @@ func (x *stead) gunner(h *clearingHouse, id string) bool {
 func (x *stead) wallRestriction(a *article) string {
 	if !wallRack(a) || !x.fixed() || x.model().n("radarRes") == 0 {
 		return "此设备不属于驻港武器"
+	}
+	if rippleMount(a) {
+		if x.security() >= .5 {
+			return "高安航区禁止上线涟波投射器"
+		}
+		if a.n("secMax") == 0 && x.security() > 0 {
+			return "跃迁封锁只能在零安或虫洞上线"
+		}
 	}
 	if arcGun(a) {
 		if !x.xlCitadel() {
@@ -226,6 +234,9 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	return v
 }
 func (v wallSpec) cycle(a *article) int {
+	if rippleMount(a) {
+		return a.n("cycleMS")
+	}
 	if signalMount(a) {
 		return a.n("cycleMS") + a.n("recastMS")
 	}

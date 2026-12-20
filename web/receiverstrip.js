@@ -3,8 +3,8 @@ import { escapeHTML as esc, icon } from './icons.js'
 import { updateDOM } from './controls.js'
 import { glyph, emitterRoles, period, waveItem, waveUnit } from './waves.js'
 
-const priority=['focusBrake','focusPoint','shackle','interdict','jammer','web','dampen','distort','shear','decoy','illuminate']
-const strength=x=>x.effect==='focusBrake'||x.effect==='focusPoint'?'强度 ∞':x.effect==='jammer'?'命中':waveUnit(['interdict','shackle'].includes(x.effect)?'points':x.effect,x.power)
+const priority=['focusBrake','focusPoint','shackle','interdict','jammer','rippleJammer','web','rippleWeb','dampen','rippleDampen','distort','rippleDistort','shear','decoy','illuminate','rippleIlluminate']
+const strength=x=>x.effect==='focusBrake'||x.effect==='focusPoint'?'强度 ∞':['jammer','rippleJammer'].includes(x.effect)?'命中':waveUnit(['interdict','shackle'].includes(x.effect)?'points':x.effect,x.power)
 const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})
 const km=n=>number(n/1000)+' km'
 const groupByEffect=incoming=>{
@@ -20,6 +20,7 @@ const groupByEffect=incoming=>{
 function head(w,active){
   if(w.focus)return [w.in?.some(x=>x.effect==='focusBrake')?'聚焦扰断':'聚焦干扰','∞ × '+w.focus,'alert']
   if(w.held&&w.points>(w.core||0))return ['折航受阻',w.points+' 点','alert']
+  if(w.blind)return ['范围阻塞','失锁','alert']
   if(w.jammed)return ['感应干扰','可反锁','alert']
   if(w.scram)return ['推进受阻','扰频','alert']
   if(w.wash)return ['减速探针','−'+w.web+'% · '+period(w.wash),'warn']
@@ -53,14 +54,14 @@ function rows(s,w,groups) {
     return sources.map((r,j)=>{
       const seen=s.entities.some(e=>e.id===r.id)
       const selected=s.selected===r.id
-      return `<button type="button" data-source="${esc(r.id)}" data-key="${role}-${esc(r.id)}-${j}" class="ew-row" style="--ink:${color};--left:${100*r.left/r.span}%" ${seen?'':'disabled'} aria-pressed="${selected}" title="选择干扰源 · Ctrl 锁定 · Ctrl + Shift 解锁 · ${esc(r.name)}">
+      return `<button type="button" data-source="${esc(r.id)}" data-key="${role}-${esc(r.id)}-${j}" class="ew-row" style="--ink:${color};--left:${100*r.left/r.span}%" ${seen?'':'disabled'} aria-pressed="${selected}" title="选择干扰源 · ${w.blind?'阻塞期间不可锁定':w.jammed&&role!=='jammer'?'干扰期间仅可锁定定向干扰源':'Ctrl 锁定 · Ctrl + Shift 解锁'} · ${esc(r.name)}">
         ${glyph(role)}<span><b>${name}</b><small>${esc(r.name)}</small></span>
         <span><b>${strength(r)}</b><small>${selected?'已选中':seen?'选中来源':'失去信号'}</small></span>
         <time>${period(r.left)}</time></button>`
     }).join('')
   }).join('')
   return `${w.wash?`<div class="ew-row" data-key="wash" style="--ink:#efbd7c;--left:${100*w.wash/150}%">
-        ${glyph('web')}<span><b>减速探针</b><small>一次脉冲</small></span><span><b>航速 −20%</b><small>同类刷新</small></span><time>${period(w.wash)}</time></div>`:''}${incoming?`<h4>接收　·　${w.count} 路<small>点击选中 · Ctrl 锁定</small></h4>${incoming}`:''}
+        ${glyph('web')}<span><b>减速探针</b><small>一次脉冲</small></span><span><b>航速 −20%</b><small>同类刷新</small></span><time>${period(w.wash)}</time></div>`:''}${incoming?`<h4>接收　·　${w.count} 路<small>${w.blind?'仅可选中':w.jammed?'可反锁定向干扰源':'点击选中 · Ctrl 锁定'}</small></h4>${incoming}`:''}
     ${w.count>(w.in?.length||0)?'<p>仅列出部分来源，合计效果已全部计入。</p>':''}
     ${outgoing?`<h4>本舰　·　${w.out.length} 路<small>点击中槽控制</small></h4>${outgoing}`:''}`
 }
@@ -100,7 +101,7 @@ export function receiverStrip(s,select){
       return `<i data-key="${role}" title="${esc(tip)}" style="--wave:${color};--how:${360*lead.left/lead.span}deg">${glyph(role)}${sources.length>1?`<b>${sources.length}</b>`:''}</i>`
     }).join('')
     const gap=(w.points||0)-(w.core||0)
-    const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',w.focus?'聚焦无法用稳芯器抵消。可脱离作用距离或使来源失锁。':gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
+    const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.blind?'范围阻塞期间不能锁定目标，干扰源也包括在内。':w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',w.focus?'聚焦无法用稳芯器抵消。可脱离作用距离或使来源失锁。':gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
     const body=open?`<section id="ew-report" data-key="report">
     <header>${icon('battle',18)}<b>电子战监视</b><button type="button" data-toggle-wave aria-label="收起电子战监视">${icon('close',15)}</button></header>
     ${instruments(s,w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''

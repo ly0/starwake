@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ripples } from './rippledata.js'
 import { tangent, roundBody, shotModels } from './batterysight.js'
 import { dropData, guard, hue } from './dropdata.js'
 import { aimPoint, inFlight, dropZone } from './dropstrip.js'
@@ -380,6 +381,38 @@ export function bombFlight(scene, canvas) {
     }
     let liveShots = 0
     for (const h of s.scene?.hazards || []) {
+      if ((h.shape === 'ripple' || h.shape === 'rippleField') && h.to && h.fuseMS > 0) {
+        const color = ripples[h.weapon]?.[1] || '#fab77c'
+        const radius = h.radius * 0.001
+        place(to, h.to)
+        if (h.shape === 'ripple') {
+          place(from, h.from)
+          const ratio = 1 - h.remain / Math.max(1, h.warmup)
+          line(from, to, color, 0.52 + ratio * 0.23)
+          field(
+            to,
+            color,
+            radius,
+            quiet ? 0.26 : 0.43 + ratio * 0.18,
+            -1,
+            quiet ? 0.6 : 0.84 + 0.2 * Math.sin(t * (1.7 + ratio)),
+          )
+          if (!quiet) field(to, color, radius * (1 - ratio), 0.36, -1, 0.75)
+          shine(to, color, quiet ? 31 : 32 + ratio * 38, 0.65)
+        } else {
+          field(
+            to,
+            color,
+            radius,
+            quiet ? 0.24 : 0.34,
+            -1,
+            quiet ? 0.65 : 0.81 + 0.14 * Math.sin(t * 1.38),
+          )
+          shine(to, color, 28, 0.45)
+        }
+        next = h.shape
+        continue
+      }
       if (h.shape === 'fortArc' && h.from && h.to && h.fuseMS > 0) {
         const primary = h.mark === s.id
         const color = primary ? '#ff9154' : '#7bdeff'
@@ -485,6 +518,25 @@ export function bombFlight(scene, canvas) {
     for (let j = (s.impacts?.length || 0) - 1; j >= 0 && flashes < (quiet ? 3 : 8); j--) {
       const e = s.impacts[j],
         age = t - e.start
+      if (e.burst?.shape === 'rippleHit') {
+        const h = e.burst,
+          k = age / 1.4
+        if (k < 0 || k >= 1) continue
+        place(to, h.to)
+        place(from, h.from)
+        const color = ripples[h.weapon]?.[1] || '#fab77c'
+        const radius = h.radius * 0.001,
+          light = (1 - k) ** 1.4
+        if (!quiet) {
+          line(from, to, color, light * 1.4, true)
+          field(to, color, radius * (0.08 + 0.92 * (1 - light)), light * 0.66, k)
+        }
+        field(to, color, radius, (quiet ? 0.33 : 0.64) * light, quiet ? 0.5 : k)
+        shine(to, color, quiet ? 62 : 55 + 116 * light, light * (quiet ? 0.66 : 1.62))
+        next = 'rippleHit'
+        flashes++
+        continue
+      }
       if (e.burst?.shape === 'arcHit') {
         const h = e.burst
         const k = (age - (quiet ? 0 : (h.delay || 0) * 0.048)) / 1.38

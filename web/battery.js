@@ -2,6 +2,7 @@
 // returned on the private deck channel. Previews never consume a round.
 import { item, icon, num, esc, dots, grade } from './chartkit.js'
 import { arcPanel, isArc, liveArc } from './arcbridge.js'
+import { rippleUnit, ripples, rippleText, rippleActions } from './rippleplot.js'
 import { signalRack, beamRead, signalPanel, transmitLabel } from './signalchair.js'
 import { metres } from './dropdata.js'
 export const seconds = (ms) => (ms / 1000).toFixed(1) + ' s'
@@ -37,6 +38,7 @@ export function fireBlock(s, v, r, t, src) {
   if (r.next) return '设备冷却中'
   if (!m) return '正在同步设备'
   if (r.cost > v.spec.energy) return '建筑电容不足 · 需要 ' + num(r.cost) + ' GJ'
+  if (rippleUnit(r)) return ''
   if (!signalRack(r) && !isArc(r) && m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
   if (r.radius) return r.rounds ? '' : '破片弹不足一轮'
   const why = whyLocked(v, t)
@@ -74,7 +76,7 @@ export function gauge(r, m) {
     ? 1 - r.loading / (m?.stats.reloadMS || 1)
     : r.next
       ? 1 - r.next / r.delay
-      : isArc(r) || signalRack(r) || m?.role === 'drain'
+      : isArc(r) || rippleUnit(r) || signalRack(r) || m?.role === 'drain'
         ? 1
         : (r.clip.units || 0) / Math.max(1, r.capacity)
   return `<i class="bp-meter${r.loading || r.next ? ' busy' : ''}"><i style="width:${Math.min(100, Math.max(0, 100 * progress))}%"></i></i>`
@@ -99,12 +101,12 @@ export function hardware(s, v, active) {
         b = item(s, r.clip.charge)
       return control(
         'rack',
-        `${skin(a)}<span><strong>${esc((signalRack(r) ? a.name.split(' · ')[1].replace('可调频谱', '').replace('复合', '').replace('聚焦', '') : trimName(a)).replace('导弹发射器', '').replace('发射器', ''))}</strong>
- <small>${esc(signalRack(r) ? (r.beam ? (r.beam.hit ? '生效 ' : '未中 ') + seconds(r.beam.leftMS) : r.next ? '冷却 ' + seconds(r.next) : b ? trimName(b) : num(r.cost) + ' GJ') : isArc(r) || a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b && !signalRack(r) ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
+        `${skin(a)}<span><strong>${esc((rippleUnit(r) ? ripples[a.id][0] : signalRack(r) ? a.name.split(' · ')[1].replace('可调频谱', '').replace('复合', '').replace('聚焦', '') : trimName(a)).replace('导弹发射器', '').replace('发射器', ''))}</strong>
+ <small>${esc(signalRack(r) || rippleUnit(r) ? (r.beam ? (r.beam.hit ? '生效 ' : '未中 ') + seconds(r.beam.leftMS) : r.next ? '冷却 ' + seconds(r.next) : b ? trimName(b) : num(r.cost) + ' GJ') : isArc(r) || a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b && !signalRack(r) ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
  <kbd>F${i + 1}</kbd>${gauge(r, a)}`,
         '',
         r.target ? 'armed' : '',
-        `data-slot="${r.slot}" data-key="r${r.slot}" aria-pressed="${r === active}" title="${signalRack(r) ? '中槽' : '高槽'} ${r.slot + 1} · ${esc(a?.name || '')} · ${esc(r.block || running(r))}"`,
+        `data-slot="${r.slot}" data-key="r${r.slot}" aria-pressed="${r === active}" title="${signalRack(r) || rippleUnit(r) ? '中槽' : '高槽'} ${r.slot + 1} · ${esc(a?.name || '')} · ${esc(r.block || running(r))}"`,
       )
     })
     .join('')
@@ -187,6 +189,7 @@ export function dataPanel(s, v, r, choice, t, src) {
       title('建筑传感器') +
       '<div class="bp-empty">可进行目标锁定与监视。安装城防设备后可在此操作。</div>'
     )
+  if (rippleUnit(r)) return rippleText(s, v, r, src, t)
   if (signalRack(r)) return signalPanel(s, v, a, r, choice, t, src, available(s, r), control)
   if (isArc(r)) return arcPanel(s, v, a, r, t, src)
   if (a.role === 'drain') return drainPanel(v, a, r, t, src)
@@ -306,6 +309,7 @@ export function contact(s, v, t, src, track) {
 }
 export function status(s, v, t, r, src) {
   const reason = fireBlock(s, v, r, t, src)
+  if (rippleUnit(r)) return rippleActions(s, v, r, reason, control)
   if (isArc(r)) {
     const firing = liveArc(s, v)
     const note = firing

@@ -469,7 +469,7 @@ func (x *stead) layersAt(version int) [3]int {
 			l := it.n("domain") % 3
 			all[l] += all[l] * min(40, max(1, it.n("bonus"))) / 100
 		}
-		if it.Role == "wall" {
+		if it.Role == "wall" || version < 2 && rippleMount(it) {
 			all[0] += all[0] / 20
 		}
 		if it.Role == "shell" {

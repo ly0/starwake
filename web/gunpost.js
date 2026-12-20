@@ -19,6 +19,7 @@ import {
   whyLocked,
 } from './battery.js'
 import { sailings, escortStrip, bystanders } from './pierwatch.js'
+import { rippleUnit, ripples, ripplePlot } from './rippleplot.js'
 import { isArc, liveArc, arcConfirm, arcList } from './arcbridge.js'
 import { bulwark } from './bulwark.js'
 
@@ -39,7 +40,7 @@ const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双
 <div class="bp-bottom"><div class="bp-weapons"></div><div class="bp-fire"></div></div>`
 export const wallRound = (h) => ['guidedBomb', 'batteryMissile'].includes(h?.shape)
 export function arrival(h, e) {
-  if (h?.shape === 'fortArc') return seconds(h.fuseMS)
+  if (h?.shape === 'fortArc' || h?.shape === 'ripple') return seconds(h.fuseMS)
   if (!h?.next || !h.from || !h.to || !h.mark) return ''
   const gap = Math.max(0, Math.hypot(...h.from.map((x, i) => h.to[i] - x)) / 1e6 - (e?.rimM || 0) / 1000)
   const speed = Math.hypot(...h.next) / 1e6
@@ -54,13 +55,13 @@ export function threat(m, id) {
   return m.hazards
     .filter((h) => {
       if (h.shape === 'fortArc') return h.mark === id || h.arc?.includes(id)
-      if (!wallRound(h) || !h.mark) return false
+      if (h.shape !== 'ripple' && (!wallRound(h) || !h.mark)) return false
       if (h.mark === id) return true
       return (
         h.radius &&
         h.to &&
         Math.hypot(h.to[0] / 1e6 - me.x, h.to[1] / 1e6 - me.y, h.to[2] / 1e6 - (me.z || 0)) * 1000 <=
-          h.radius + (me.rimM || 0)
+          h.radius + (h.weapon === 5364 ? 0 : me.rimM || 0)
       )
     })
     .sort((a, b) => Number(b.mark === id) - Number(a.mark === id) || (b.radius || 0) - (a.radius || 0))
@@ -84,6 +85,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     exterior = false,
     tactical = false,
     relief = null,
+    designate = null,
     salvo = null,
     voyage = null,
     v,
@@ -94,6 +96,9 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (box.open) box.close()
     relief = null
     salvo = null
+    designate = null
+    box.classList.remove('ripple-fix')
+    box.style.removeProperty('--rip')
     voyage = null
   }
   const orders = deckOrders((p) => send('gunnery', p), toast)
@@ -106,15 +111,17 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       e = m.entities.find((u) => u.id === h.mark)
     const name = m.entities.find((u) => u.id === h.sender)?.name
     const kind =
-      h.shape === 'fortArc'
-        ? h.mark === s.id
-          ? '天弧锁定 · 首击'
-          : '跳弧预警 · 第 ' + h.arc.indexOf(s.id) + ' 跳'
-        : h.mark === s.id
-          ? h.radius
-            ? '制导炸弹来袭'
-            : '城防导弹来袭'
-          : '进入预估波及区'
+      h.shape === 'ripple'
+        ? (ripples[h.weapon]?.[0] || '范围投射') + ' · 离开预警区'
+        : h.shape === 'fortArc'
+          ? h.mark === s.id
+            ? '天弧锁定 · 首击'
+            : '跳弧预警 · 第 ' + h.arc.indexOf(s.id) + ' 跳'
+          : h.mark === s.id
+            ? h.radius
+              ? '制导炸弹来袭'
+              : '城防导弹来袭'
+            : '进入预估波及区'
     updateDOM(
       alarm,
       `${icon('target', 20)}<div><b>${kind} × ${inbound.length}</b> <time>${arrival(h, e)}</time>
@@ -156,6 +163,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       else toast('班次或值守人已变更，请重新选择航班', false)
     }
     if (op === 'relieve' && relief) signal(relief)
+    if (op === 'authorize' && designate) salvo = designate.confirm()
     if (op === 'authorize' && salvo) {
       const a = deck()
       const part = a?.racks?.find((m) => m.slot === salvo.slot)
@@ -165,17 +173,19 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         (part?.clip.stamp || 0) === salvo.price &&
         part &&
         part.mount === salvo.item &&
-        (salvo.mode === 'ignite'
-          ? isArc(part) &&
-            salvo.target === t?.id &&
-            !fireBlock(
-              s,
-              a,
-              part,
-              a.contacts?.find((c) => c.id === salvo.target),
-              src,
-            )
-          : part.radius && !fireBlock(s, a, part, null, src))
+        (salvo.mode === 'ripple'
+          ? rippleUnit(part) && !fireBlock(s, a, part, null, src)
+          : salvo.mode === 'ignite'
+            ? isArc(part) &&
+              salvo.target === t?.id &&
+              !fireBlock(
+                s,
+                a,
+                part,
+                a.contacts?.find((c) => c.id === salvo.target),
+                src,
+              )
+            : part.radius && !fireBlock(s, a, part, null, src))
       ) {
         signal(salvo)
       } else toast('射击条件已变化，请重新核对', false)
@@ -213,7 +223,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   }
   function depart() {
     if (!active()) return
-    if (salvo || voyage) dismiss()
+    if (salvo || voyage || designate) dismiss()
     s.perimeter = null
     lens.use(null)
     s.arcPlot = null
@@ -280,6 +290,17 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const repeat = v.racks?.filter((q) => q.target)?.length || 0
     const home = esc(s.self.dockName || src.get(v.host)?.name || '港口')
     s.perimeter = r?.radius ? { host: v.host, radius: r.radius, exposed: r.exposed || 0 } : null
+    if (designate) {
+      if (
+        designate.rev !== v.sequence ||
+        designate.slot !== r?.slot ||
+        designate.mount !== r.mount ||
+        fireBlock(s, v, r, null, src)
+      ) {
+        dismiss()
+        toast('投射条件已变化，请重新标定', false)
+      } else designate.refresh(v)
+    }
     if (salvo) {
       if (
         salvo.runId !== session ||
@@ -411,8 +432,13 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   function order(mode, unit = r, aim = t?.id) {
     if (!active() || box.open || deck()?.session !== session) return
     const packet = { mode, ref: v.post, runId: session, trade: v.sequence }
+    const ripple = rippleUnit(unit) && (mode === 'once' || mode === 'repeat')
     const wide = unit?.radius && (mode === 'once' || mode === 'repeat')
-    if (wide) {
+    if (ripple) {
+      if (mode === 'repeat') return toast('涟波投射需逐次标定坐标', false)
+      const why = fireBlock(s, v, unit, null, src)
+      if (why) return toast(why, false)
+    } else if (wide) {
       const why = fireBlock(s, v, unit, null, src)
       if (why) return toast(why, false)
       packet.mode = mode === 'once' ? 'scatter' : 'scatterRepeat'
@@ -439,6 +465,13 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         value: m.units || 0,
       })
       if (mode === 'load') packet.origin = loads.get(unit.slot)
+    }
+    if (ripple) {
+      designate = ripplePlot(box, s, v, unit, src, t, packet, control)
+      if (!designate) return toast('等待建筑位置同步', false)
+      box.showModal()
+      box.querySelector('[data-bp="cancel"]').focus()
+      return
     }
     if (isArc(unit) && mode === 'repeat') return toast('天弧只可单次放电', false)
     if (isArc(unit) && mode === 'once') {

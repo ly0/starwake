@@ -13,7 +13,7 @@ const board = async (a) => {
   await a.wait(
     () =>
       messages.self?.defenseDeck?.session &&
-      document.querySelector('.bp-bay [data-item], .arc-face, .phase-console') &&
+      document.querySelector('.bp-bay [data-item], .arc-face, .phase-console, .rip-card') &&
       document.querySelector('#world').dataset.watchPost,
   )
 }

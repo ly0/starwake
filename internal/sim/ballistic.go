@@ -116,6 +116,12 @@ func (z *sector) showOrdnance(show func(Entity)) {
 }
 func (z *sector) ordnanceWarnings() []fireZone {
 	var all []fireZone
+	for _, b := range z.ripples {
+		all = append(all, b.warning())
+	}
+	for _, b := range z.wakes {
+		all = append(all, b.warning())
+	}
 	for _, b := range z.arcs {
 		if b.target != nil && z.wallVisible(b.target) {
 			all = append(all, b.warning(z))

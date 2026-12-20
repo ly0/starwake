@@ -267,6 +267,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (e.distance>limit+.02)return toast('设备最远作用距离 '+limit+' km，请接近目标',false)
     // If the report is truncated, leave the complete source check to the sector.
     const field = s.self.waves
+    if (field?.blind)return toast('范围阻塞期间无法锁定目标',false)
     if (field?.jammed && field.count === field.in?.length && !field.in?.some(x=>x.id===e.id&&x.effect==='jammer'))
       return toast('感应干扰中，仅可锁定干扰源',false)
     return law.fire('array',e,{...c,note:fitted(s)})

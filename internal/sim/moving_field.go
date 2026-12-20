@@ -135,7 +135,7 @@ func (z *sector) unlinkCarrier(p *pilot) {
 }
 
 func (z *sector) refreshFields(now int64) {
-	if len(z.carriers) == 0 && len(z.nodes) == 0 && len(z.focused) == 0 {
+	if len(z.carriers) == 0 && len(z.nodes) == 0 && len(z.focused) == 0 && len(z.wakes) == 0 {
 		return
 	}
 	var fields []catchField
@@ -205,6 +205,13 @@ func (z *sector) refreshFields(now int64) {
 		if !live {
 			delete(z.carriers, p)
 		}
+	}
+	for _, f := range z.wakes {
+		if nodes == nil {
+			nodes = map[int64]*Entity{}
+		}
+		nodes[f.node] = &f.anchor
+		fields = append(fields, catchField{ID: f.node, Item: f.item, Center: f.at, Radius: f.radius})
 	}
 	if len(fields)+len(z.nodes) > 0 {
 		z.world.hub.nets.setMoving(mouth{z.realm(), z.info.Orbit}, fields)
