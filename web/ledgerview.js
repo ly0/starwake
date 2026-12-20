@@ -492,6 +492,7 @@ export function action(cmd, x, c) {
   if (cmd === 'inspectArt') {
     Object.assign(v, {
       inspect: x.id, explode: false, solo: false, part: '', parts: [], viewReset: 0,
+      inWing: false, previewSize: 0, previewBurn: 'cruise',
       castReady: false, castFault: '', attempt: (v.attempt || 0) + 1,
     })
     return c.refresh()
@@ -518,7 +519,11 @@ function inspection(s, v, a) {
   const parts = v.parts || []
   const live = v.castReady && !s.saver
   const failure = v.castFault === 'failed'
-  const hint = live
+  const limit = a.branch === 'fighter' ? a.stats.count : 0
+  const count = limit && v.inWing ? Math.max(1, Math.min(limit, v.previewSize || limit)) : 0
+  const hint = count && live
+    ? '点机体查看单机　·　拖动旋转　·　滚轮缩放'
+    : live
     ? '点选组件　·　拖动旋转　·　滚轮缩放　·　双击复位'
     : failure
       ? '未能读取三维组件，已保留商品图'
@@ -530,17 +535,35 @@ function inspection(s, v, a) {
   const fieldbook = inFieldbook(a.id)
     ? `<a href="fieldbook.html#${a.id}" class="btn small ct-fieldbook" target="_blank" rel="noopener noreferrer">设施图鉴 ↗</a>`
     : ''
+  const switcher = live && limit
+    ? modify(count ? '查看单机' : '编队预览', { inWing: !count, viewReset: v.viewReset + 1 }, 'small ct-switchwing' + (count ? ' selected' : ''))
+    : ''
+  const members = count && live ? pads(
+    modify('减少一架',{previewSize:count - 1},'small', count <= 1 ? '至少一架' : ''),
+    `<span class="ct-planes" role="status">${count} / ${limit} 架</span>`,
+    modify('增加一架',{previewSize:count + 1},'small', count >= limit ? '已满编' : ''),
+    modify('满编',{previewSize:limit},'small', count >= limit ? '已满编' : ''),
+    modify('重置视角',{viewReset:v.viewReset+1},'small'),
+  ) : ''
+  const thrust = count && live ? chooser(v.previewBurn, {coast:'收油',cruise:'巡航',full:'加力',turn:'转向'},'previewBurn') : ''
   return `<div class="ct-read ct-inspect" data-key="view-${a.id}">
- <div class="ct-panelrow"><strong>${esc(a.name)}</strong>${fieldbook}${drawer}</div>
- <div class="ct-casting" data-key="casting-${a.art}-${v.attempt || 0}" data-casting="1" data-inspect="1" data-model="-1" data-equipment="${10000 + a.art}" data-explode="${Number(v.explode)}" data-role="${esc(v.part)}" data-solo="${Number(v.solo)}" data-reset="${v.viewReset}" data-persist aria-label="${esc(a.name)} 装配模型">${plate(a, '', false)}</div>
- <div class="ct-panelrow">${live ? pads(modify(v.explode ? '合拢组件' : '拆分组件', { explode: !v.explode }, 'small selected'), modify('重置视角', { viewReset: v.viewReset + 1 }, 'small'), modify(v.solo ? '全部显示' : '单独显示', { solo: !v.solo }, 'small', v.part ? '' : '先选择组件')) : ''}
+ <div class="ct-panelrow"><strong>${esc(a.name)}</strong>${fieldbook}${switcher}${drawer}</div>
+ <div class="ct-casting" data-key="casting-${a.art}-${v.attempt || 0}" data-casting="1" ${limit ? `data-aircraft="${limit}" data-formation="${count}" data-burn="${esc(v.previewBurn)}"` : ''} data-inspect="1" data-model="-1" data-equipment="${10000 + a.art}" data-explode="${Number(v.explode)}" data-role="${esc(v.part)}" data-solo="${Number(v.solo)}" data-reset="${v.viewReset}" data-persist aria-label="${esc(a.name)} 装配模型">${plate(a, '', false)}</div>
+ <div class="ct-panelrow">${members || (live ? pads(modify(v.explode ? '合拢组件' : '拆分组件', { explode: !v.explode }, 'small selected'), modify('重置视角', { viewReset: v.viewReset + 1 }, 'small'), modify(v.solo ? '全部显示' : '单独显示', { solo: !v.solo }, 'small', v.part ? '' : '先选择组件')) : '')}
  <small role="status">${hint}</small>${failure ? tab('inspectArt', '重新载入', { id:a.id }, 'small') : ''}</div>
- <div class="ct-panelrow">${live ? chooser(v.part, { '': '整机', ...Object.fromEntries(parts.map((k) => [k, k])) }, 'part') : ''}<span>${cubic(a.volume)}</span></div></div>`
+ <div class="ct-panelrow">${thrust || (live ? chooser(v.part, { '': '整机', ...Object.fromEntries(parts.map((k) => [k, k])) }, 'part') : '')}<span>${count ? '仅作预览　·　' + cubic(count * a.volume) : cubic(a.volume)}</span></div></div>`
 }
 export function after(c) {
   const area = document.querySelector('.ct-casting')
   const v = c.v
   if (!v.inspect || !area) return
+  area.inspectMember = () => {
+    if (!area.isConnected || !v.inWing) return
+    v.inWing = v.explode = v.solo = false
+    v.part = ''
+    v.viewReset++
+    c.refresh()
+  }
   area.selectPart = (name) => {
     if (!area.isConnected || !area.dataset.mounted || (name && !v.parts.includes(name))) return
     if (v.part === name) return

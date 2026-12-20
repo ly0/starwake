@@ -469,7 +469,9 @@ export function componentStage(renderer, production = false) {
     records.clear()
     renderer.toneMappingExposure = exposure
   }
-  return { resize, load, draw, pick, dispose, clear }
+  // Optional flight inspection borrows the current meshes only while this record is active.
+  const geometries = () => active.meshes.map(m => m.geometry)
+  return { resize, load, draw, pick, dispose, clear, geometries }
 }
 
 // Two independent casts share a renderer. Each cast is framed separately:

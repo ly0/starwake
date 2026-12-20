@@ -37,6 +37,7 @@ await game(async (pilot, errors) => {
       const records = []
       for (const [range, count] of [
         [3.8, n],
+        [1.8, n],
         [0.29, n - 1],
         [0.29, n],
       ]) {
@@ -51,7 +52,8 @@ await game(async (pilot, errors) => {
         const rgba = new Uint8Array(660 * 406 * 4)
         gl.readPixels(660 * (i % 2), 406 * (1 - (i >> 1)), 660, 406, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
         let lit = 0
-        for (let k = 0; k < rgba.length; k += 4) if (rgba[k] > 40 || rgba[k + 1] > 50 || rgba[k + 2] > 63) lit++
+        for (let k = 0; k < rgba.length; k += 4)
+          if (rgba[k] > 40 || rgba[k + 1] > 50 || rgba[k + 2] > 63) lit++
         records.push([
           data.squadronSize(),
           engine.info.render.calls,
@@ -71,14 +73,16 @@ await game(async (pilot, errors) => {
   console.log(JSON.stringify(report))
   for (const { n, records } of report) {
     for (const [i, [visible, calls, triangles, lit, glerror]] of records.entries()) {
-      assert.equal(visible, i === 1 ? n - 1 : n)
+      assert.equal(visible, i === 2 ? n - 1 : n)
       assert.equal(glerror, 0)
-      assert(calls <= (i === 0 ? 1 : 6))
-      assert(i === 0 ? triangles === 12 * n : triangles >= 9000 * visible)
-      assert(lit > (i ? 800 : 4))
+      assert.equal(calls, i < 2 ? 1 : 2)
+      if (i === 0) assert.equal(triangles, 12 * n)
+      if (i === 1) assert(triangles > 12 * n && triangles < records[3][2] / 4)
+      if (i > 1) assert(triangles >= 9000 * visible)
+      assert(lit > (i > 1 ? 800 : i === 1 ? 20 : 4))
     }
   }
-  await p.evaluate(() => releaseFleet())
+  await p.evaluate(() => window.releaseFleet())
   assert.deepEqual(errors, [])
   console.log('PASS Chrome fighter formations, LOD changes, attrition and plasma')
 })

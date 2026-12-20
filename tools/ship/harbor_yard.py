@@ -97,7 +97,10 @@ def casting(x):
         from mandate import emit
         emit(k-8111)
         return
-    if branch in ('xlGun','xlRack','xlStock'):
+    if branch == 'fighter':
+        from airframe import forge
+        look = forge(k)
+    elif branch in ('xlGun','xlRack','xlStock'):
         from heavy_forge import battery, ammunition
         if branch=='xlStock':look=ammunition(k,role,x['flight'],paint,vein,glow)
         else:look=battery(k,role,paint,vein,glow)
@@ -106,8 +109,8 @@ def casting(x):
     field = branch == 'mobile'
     dock = branch in ('haven','works','foundry')
     grid = branch in ('relay', 'orbit', 'center') or role in ('claim', 'hub', 'tower')
-    bake = harbor_shadows() if field or dock or grid or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
-    if (field or dock or grid) and os.getenv('SW_BLENDER_SOURCES'):
+    bake = harbor_shadows() if field or dock or grid or branch == 'fighter' or layers[0]['role'] in ('贯通主轴', '潮环立柱') else None
+    if (field or dock or grid or branch == 'fighter') and os.getenv('SW_BLENDER_SOURCES'):
         folder = Path(os.environ['SW_BLENDER_SOURCES']).resolve()
         folder.mkdir(parents=True, exist_ok=True)
         # Keep the actual view, layers and materials editable outside the game.
@@ -115,7 +118,7 @@ def casting(x):
         face(cam)
         cam.data.ortho_scale = width
         bpy.context.preferences.filepaths.save_version=0
-        stem = 'Citadel' if dock else 'Tower' if role == 'tower' else 'Infrastructure' if grid else 'Deployable'
+        stem = 'Fighter' if branch == 'fighter' else 'Citadel' if dock else 'Tower' if role == 'tower' else 'Infrastructure' if grid else 'Deployable'
         bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{stem}-{k}.blend'), compress=True, copy=True)
     export(k, look, high, base=10000, occlusion=bake)
     render(k, look, width)
@@ -242,18 +245,17 @@ def hull(pos, sections, paint, edge=.03):
     build(paint,edge)
 
 def glider(k,b,r,q,paint,vein,glow):
-    line=b=='fighter'
     long = r in ('heavy','sentry','mine','support')
     reach = .44+(k%5)*.13
     sign = 1 if k%3!=2 else -1
-    wide = .33 if line else .49
-    wing = 1.35 if line else .77+.12*(k%4)
+    wide = .49
+    wing = .77+.12*(k%4)
     flavor=next((j for j,tag in enumerate(['arc','heat','impact','pulse']) if q.get(tag)),k%4)
     if b in ('harvest','scrap'): paint,vein,glow=orange,pearl,ice
     if b in ('tender','tug'): paint,vein,glow=white,jade,mint
-    if b in ('patrol','fighter'): paint,vein,glow=colors[[7,1,10,8][flavor]]
+    if b == 'patrol': paint,vein,glow=colors[[7,1,10,8][flavor]]
     layer('龙骨', (0,0,-.44))
-    hull(Z,[(-1.18,.23,.16,.05),(-.94,wide,.21,0),(.08,wide+.04,.28,.028),(.79,.28,.17,-.02),(1.42 if line else 1.16,.096,.062,-.11)],carbon)
+    hull(Z,[(-1.18,.23,.16,.05),(-.94,wide,.21,0),(.08,wide+.04,.28,.028),(.79,.28,.17,-.02),(1.16,.096,.062,-.11)],carbon)
     hull((-.08,0,.26),[(-.88,.15,.039,-.04),(-.3,.31,.13,.06),(.22,.27,.168,.04),(.63,.23,.06,-.05)],glaze,.016)
     box((.83,0,.147),(.081,.23,.034),glow,(0,.31,0))
     for j in [-1,1]:
@@ -264,7 +266,7 @@ def glider(k,b,r,q,paint,vein,glow):
         hull((-.02,j*wide*.73,.18),[(-1.04,.08,.084,.02),(-.68,.17,.12,.05),(-.23,.131,.16,.05),(.31,.1,.11,.025),(.56,.067,.074,-.03)],paint)
         strip((-.63,wide*.73*j,.35),(-.19,wide*.73*j,.375),.036,vein)
         box((-.3,wide*.99*j,.249),(.217,.039,.045),glow)
-    hull((.04,0,.09),[(.3,.31,.057,.095),(.46,.33,.075,.059),(.74,.294,.079,-.025),(1.46 if line else 1.19,.103,.065,-.14)],vein)
+    hull((.04,0,.09),[(.3,.31,.057,.095),(.46,.33,.075,.059),(.74,.294,.079,-.025),(1.19,.103,.065,-.14)],vein)
     for j in [-1,1]:
         layer('左舷' if j==1 else '右舷',(0,j*.72,.12))
         for n,(x,d,z,col) in enumerate([(-.29,.41,.03,steel),(-.24,.37,.112,paint)]):
@@ -273,7 +275,7 @@ def glider(k,b,r,q,paint,vein,glow):
             plate((0,0,z),blade,.111 if not n else .075,col,.022)
         strip((.14,j*.23,.103),(.26-sign*reach,j*wing*.933,.107),.051,vein)
         x0=-.15-sign*reach*.61
-        if long or b=='fighter':
+        if long:
             hull((x0,wing*j,.078),[(-.74,.107,.085,.01),(-.11,.17,.16,.018),(.39,.145,.126,0),(.78,.05,.063,-.057)],paint)
             strip((x0-.47,j*wing,.18),(x0-.25,j*(wing+.15),.45+.24*(k%2)),.107,vein)
             rod((x0-.78,wing*j,.081),.098,.085,glow,X,16)
@@ -303,7 +305,7 @@ def glider(k,b,r,q,paint,vein,glow):
             hull((x0,j*.38,-.126),[(-.48,.123,.07,0),(-.25,.15,.13,0),(.19,.124,.11,0),(.61,.061,.059,.033)],steel)
             box((x0+.18,j*.38,-.09),(.29,.176,.17),paint)
             box((x0+.34,j*.38,-.089),(.045,.161,.145),glow)
-    return close if not line else eye
+    return close
 
 def manuscript(k,b,r,q,paint,vein,glow):
     layer('护封',(0,0,-.3))

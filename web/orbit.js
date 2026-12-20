@@ -67,7 +67,7 @@ import { finishLine } from './racingline.js'
 import { gateSight, linkAxis, mountGate } from './gateaxis.js'
 import { structure } from './dimensions.js'
 import { portDesign } from './dockplans.js'
-import { objectScale, modelOffset, installedYaw, initialYaw } from './proportions.js'
+import { objectScale, modelOffset, installedYaw, initialYaw, isFighterWing } from './proportions.js'
 import { trafficFlare } from './trafficflare.js'
 import { shippingWakes } from './flightwake.js'
 import { finch } from './finch.js'
@@ -628,7 +628,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch=pose.pitch
       wantRange=pose.range
     }
-    if (!axis && station.kind==='drone' && station.prior.variant>=6713 && station.prior.variant<6807) {
+    if (!axis && isFighterWing(station.prior)) {
       escort = true
       wantPitch = .89
       wantRange = (2.85 + 1.92*portrait)*station.obj.scale.x
@@ -1238,6 +1238,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         if(e.kind==='bomb'||e.kind==='defender') obj.rotation.set(0,actor.angle,actor.pitch,'YZX')
       }
       const unit = obj.userData.solid
+      if (e.kind === 'drone' && unit.userData.squadronSize) {
+        // The face carries yaw and pitch. Each fighter banks about its own
+        // nose, leaving the whole formation centred on the flight vector.
+        obj.rotation.order='YZX'
+        obj.rotation.x=0
+      }
       if (e.kind === 'player' || e.kind === 'vacant' || isLaunch(e)) unit.userData.setFit(0, e.livery || 0)
       if (e.kind === 'raider' && !e.face) {
         obj.rotation.x = e.variant === 2 ? 0.08 * Math.sin(t * 0.57) : t * (e.variant === 1 ? 0.55 : -0.31)

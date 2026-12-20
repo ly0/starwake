@@ -25,13 +25,20 @@ const radii = {
 const facilityScales = [1, 3.1, 3, 4.2, 3.68, 2.85]
 const tiers = [0.924, 1.093, 1.164]
 export const initialYaw = 0.65
+export const isFighterWing = e => e.kind === 'drone' && e.variant >= 6713 && e.variant < 6807
+// Distance to the tangent of a sphere. Pixel sizes refer to the unobscured
+// operator viewport, even when the renderer fills a larger canvas.
+export function wingRange(radius, height, aperture, fov) {
+  const focal = 0.5 * height / Math.tan(fov * Math.PI / 360)
+  return radius * Math.hypot(1, 2 * focal / Math.max(1, aperture))
+}
 export function objectScale(e, tier = e.kind === 'station' ? (e.style ?? e.variant ?? 0) : 0) {
   if (operationModel(e)) return (e.rimM||240)/1000
   if (e.kind === 'station') return stationRadii[tier] * 0.001
   if (e.kind === 'beacon' && (e.variant === 7316 || e.variant === 7317)) return .89
   if(e.kind==='billow')return (e.livery||9)*.86
   if (e.kind==='habitat'||e.kind==='depot')return Math.max(.05,(e.rimM||650)/1000)
-  if (e.kind==='drone'&&e.variant>=5000)return e.variant>=6713&&e.variant<6807?.082:.028
+  if (e.kind==='drone'&&e.variant>=5000)return isFighterWing(e) ? .082 : .028
   if (e.kind === 'gate') return radii.gate * tiers[tier]
   if (e.kind === 'landmark') return facilityScales[e.variant] || 1
   return radii[e.kind] || 0.2

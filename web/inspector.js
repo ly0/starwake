@@ -2,7 +2,7 @@ import * as T from 'three'
 import { castTouch } from './casttouch.js'
 import { seamHull } from './undertow.js'
 import { wovenForms, vesselInfo } from './vessels.js'
-import {batteries} from './batteries.js'
+import { batteries } from './batteries.js'
 import { hull, rememberModel } from './hulls.js'
 import { flightUrl } from './flightgroups.js'
 import { orbitFramer, workshopAxis, workshopRoll } from './turnfit.js'
@@ -58,7 +58,7 @@ export function studio(canvas, options = {}) {
   let room = 0
   const ships = new Map()
   const frameDistance = orbitFramer()
-  const mounts=batteries(scene)
+  const mounts = batteries(scene)
   let previewRack
   let id = -1,
     model,
@@ -67,7 +67,7 @@ export function studio(canvas, options = {}) {
     zoom = 1
   const initialPitch = (i) => ({ 8: 0.15, 17: 0.72, 19: 0.59, 20: 0.26, 21: 0.4 })[i] ?? 0.33
   function select(index, fit = 0, livery = 0, setup = 0, previewSlots) {
-    previewRack=previewSlots
+    previewRack = previewSlots
     if (room !== setup && lighting[setup]) {
       room = setup
       for (const [i, [color, power]] of lighting[room].entries()) {
@@ -79,7 +79,9 @@ export function studio(canvas, options = {}) {
     if (id !== index) {
       id = index
       if (model) scene.remove(model)
-      model = rememberModel(ships, index, () => (wovenForms.includes(index) ? seamHull(index) : hull(index)))
+      model = rememberModel(ships, index, () =>
+        wovenForms.includes(index) ? seamHull(index) : hull(index),
+      )
       scene.add(model)
       angle = 0
       pitch = initialPitch(index)
@@ -100,22 +102,25 @@ export function studio(canvas, options = {}) {
     const view = T.MathUtils.degToRad(cam.fov * 0.5)
     const size =
       [
-        3.45, 4.05, 3.82, 3.95, 3.89, 3.93, 5.08, 4.93, 6.18, 3.93, 4.25, 4.82, 4.2, 4.52, 6.57, 4.57, 4.21,
-        4.21, 4.87, 4.13, 5.18, 4.58,
+        3.45, 4.05, 3.82, 3.95, 3.89, 3.93, 5.08, 4.93, 6.18, 3.93, 4.25, 4.82, 4.2, 4.52, 6.57, 4.57,
+        4.21, 4.21, 4.87, 4.13, 5.18, 4.58,
       ][id] ??
       ([4.13, 5.52, 5.57, 6.33][id - 7615] || 4.21)
     const nominal = Math.max(size, 6.42 / cam.aspect) / Math.tan(view)
     const safe = previewRack?.close ? 0 : frameDistance(model.children[0], cam, pitch)
     const d = Math.max(nominal, safe) * zoom
-    const near = previewRack?.close ? .003 : .08
+    const near = previewRack?.close ? 0.003 : 0.08
     const far = Math.max(175, d + 15)
     if (cam.near !== near || cam.far !== far) {
       cam.near = near
       cam.far = far
       cam.updateProjectionMatrix()
     }
-    cam.up.set(0,1,0)
-    cam.position.set(...workshopAxis).normalize().multiplyScalar(d)
+    cam.up.set(0, 1, 0)
+    cam.position
+      .set(...workshopAxis)
+      .normalize()
+      .multiplyScalar(d)
     cam.lookAt(0, 0, 0)
     model.rotation.order = 'YXZ'
     model.rotation.set(
@@ -141,8 +146,9 @@ export function studio(canvas, options = {}) {
       workshopRoll,
     )
     model.userData.animate(t, 0)
-    mounts.inspect(model,previewRack,t)
-    if(previewRack?.close) mounts.frameGun(model,previewRack,cam,angle+rotation+.63,pitch,zoom)
+    mounts.inspect(model, previewRack, t)
+    if (previewRack?.close)
+      mounts.frameGun(model, previewRack, cam, angle + rotation + 0.63, pitch, zoom)
     renderer.render(scene, cam)
   }
   function rotate(a, b) {
@@ -260,7 +266,8 @@ export function inspector(game, chart) {
       return
     }
     resize = new ResizeObserver(() => {
-      if (el && !loft) preview.resize(el.clientWidth, el.clientHeight, Math.min(2, devicePixelRatio || 1))
+      if (el && !loft)
+        preview.resize(el.clientWidth, el.clientHeight, Math.min(2, devicePixelRatio || 1))
     })
   }
   // Lend the existing dock canvas to one inspection at a time. Static
@@ -330,8 +337,14 @@ export function inspector(game, chart) {
       const record = await stage.load(source, request.signal)
       if (!record || !valid()) return
       if (assembly || casting) holder.partNames = record.parts.map((p) => p.role)
+      if (casting && +holder.dataset.aircraft > 0) {
+        const { flightBench } = await import('./flightbench.js')
+        if (!valid()) return
+        local.flight = flightBench(stage, preview.renderer, holder, Number(holder.dataset.aircraft))
+      }
+      const viewer = local.flight || stage
       holder.append(canvas)
-      const pointer = casting ? castTouch(stage, holder, canvas, request.signal) : null
+      const pointer = casting ? castTouch(viewer, holder, canvas, request.signal) : null
       local.resize = new ResizeObserver(() => stage.resize(holder.clientWidth, holder.clientHeight))
       local.resize.observe(holder)
       stage.resize(holder.clientWidth, holder.clientHeight)
@@ -381,14 +394,20 @@ export function inspector(game, chart) {
         }
         local.now = now
         local.tilt = tilt
-        stage.draw({
+        viewer.draw({
+          still: reduced.matches,
           apart: local.open,
           t: now,
           yaw: local.yaw + tilt,
           pitch: local.pitch,
           zoom: local.zoom,
-          chosen: (assembly || casting) && holder.dataset.inspect === '1' ? holder.dataset.role || '' : '',
-          solo: !!((assembly || casting) && holder.dataset.inspect === '1' && holder.dataset.solo === '1'),
+          chosen:
+            (assembly || casting) && holder.dataset.inspect === '1' ? holder.dataset.role || '' : '',
+          solo: !!(
+            (assembly || casting) &&
+            holder.dataset.inspect === '1' &&
+            holder.dataset.solo === '1'
+          ),
           power: 0.29 + cut * 0.45,
           cut,
         })
@@ -407,6 +426,7 @@ export function inspector(game, chart) {
     if (tool) {
       tool.request.abort()
       tool.resize?.disconnect()
+      tool.flight?.dispose()
       tool.stage?.dispose()
       if (el) delete el.dataset.mounted
       tool = null
@@ -445,7 +465,11 @@ export function inspector(game, chart) {
       staticHolder = holder
       return
     }
-    if (holder.dataset.resonator != null || holder.dataset.equipment != null || holder.dataset.pair != null)
+    if (
+      holder.dataset.resonator != null ||
+      holder.dataset.equipment != null ||
+      holder.dataset.pair != null
+    )
       return component(holder)
     if (tool) stop()
     if (model !== id) {
@@ -463,13 +487,18 @@ export function inspector(game, chart) {
     compare.hidden = close
     const ship = !close && game?.catalog && vesselInfo(id, game.catalog)
     const comparison = flightUrl(ship)
-    if (comparison || ship?.family === '泰坦' || ['CV', 'CC', 'SC', 'XC', 'DN', 'ND', 'XD', 'LC'].includes(ship?.line)) {
+    if (
+      comparison ||
+      ship?.family === '泰坦' ||
+      ['CV', 'CC', 'SC', 'XC', 'DN', 'ND', 'XD', 'LC'].includes(ship?.line)
+    ) {
       const paint = game.catalog.paints?.[holder.dataset.paint] ? Number(holder.dataset.paint) : 0
       const sun = [1, 2].includes(+holder.dataset.light) ? +holder.dataset.light : 0
       // This second tab is a guest view. Only the public hull, lighting
       // and finish travel with it. The pilot keeps the current session.
-      const href = comparison ? '/' + comparison :
-        '/showroom.html#' + encodeURIComponent(ship.code) + '/5334/ship/' + sun + '/' + paint + '/tour'
+      const href = comparison
+        ? '/' + comparison
+        : '/showroom.html#' + encodeURIComponent(ship.code) + '/5334/ship/' + sun + '/' + paint + '/tour'
       if (tour.getAttribute('href') !== href) {
         tour.setAttribute('href', href)
         tour.querySelector('span').textContent = comparison ? '同级' : '巡览'
@@ -482,8 +511,12 @@ export function inspector(game, chart) {
       tour.removeAttribute('href')
     }
     preview.select(id, fit, +holder.dataset.paint || 0, +holder.dataset.light || 0, {
-      close, side:Number(holder.dataset.side) === -1 ? -1 : 1,
-      sockets:holder.dataset.hardpoints, swivels:holder.dataset.swivels, seat:+holder.dataset.aimSeat, km:+holder.dataset.vesselKm
+      close,
+      side: Number(holder.dataset.side) === -1 ? -1 : 1,
+      sockets: holder.dataset.hardpoints,
+      swivels: holder.dataset.swivels,
+      seat: +holder.dataset.aimSeat,
+      km: +holder.dataset.vesselKm,
     })
     if (el === holder) return
     stop()

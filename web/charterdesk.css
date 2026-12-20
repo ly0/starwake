@@ -1202,6 +1202,13 @@
   cursor: grabbing;
 }
 .ct-fieldbook { margin-left:auto; text-decoration:none; color:var(--ct-link,#a6def9); }
+.ct-inspect .ct-switchwing { margin-left:auto; color:#a9e5f2; }
+.ct-inspect .ct-planes {
+  color:#def9ff;
+  min-width:72px;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
 .ct-inspect .ct-panelrow {
   flex-shrink: 0;
 }

@@ -12,7 +12,12 @@ export function castTouch(stage, holder, canvas, signal) {
   const title = canvas.title,
     label = canvas.getAttribute('aria-label')
   canvas.removeAttribute('title')
-  canvas.setAttribute('aria-label', '单击选择组件，拖动旋转，滚轮缩放，双击复位')
+  canvas.setAttribute(
+    'aria-label',
+    holder.dataset.aircraft
+      ? '单击选择组件或查看单机，拖动旋转，滚轮缩放，双击复位'
+      : '单击选择组件，拖动旋转，滚轮缩放，双击复位',
+  )
   let point,
     press,
     last = 0
@@ -40,12 +45,15 @@ export function castTouch(stage, holder, canvas, signal) {
       caption.hidden = true
       return
     }
-    const index = holder.partNames.indexOf(hit.role)
+    const member = typeof hit.role === 'number'
+    const index = member ? hit.role - 1 : holder.partNames.indexOf(hit.role)
     if (index < 0) return hide()
     canvas.style.cursor = 'pointer'
-    if (name.textContent !== hit.role) {
-      tag.textContent = String(index + 1).padStart(2, '0')
-      name.textContent = hit.role
+    const text = member ? (index ? '僚机 · 查看单机' : '长机 · 查看单机') : hit.role
+    const ordinal = String(index + 1).padStart(2, '0')
+    if (name.textContent !== text || tag.textContent !== ordinal) {
+      tag.textContent = ordinal
+      name.textContent = text
     }
     caption.hidden = false
     const x =
@@ -85,7 +93,10 @@ export function castTouch(stage, holder, canvas, signal) {
     )
       return
     const hit = pick(e.clientX, e.clientY)
-    if (hit) holder.selectPart?.(hit.role)
+    if (hit) {
+      if (typeof hit.role === 'number') holder.inspectMember?.()
+      else if (!+holder.dataset.formation) holder.selectPart?.(hit.role)
+    }
   })
   listen('pointercancel', () => {
     press = null

@@ -2,6 +2,7 @@ import { tangent, roundBody } from './batterysight.js'
 import * as T from 'three'
 import { metres } from './dropdata.js'
 import { tracking } from './battery.js'
+import { isFighterWing, wingRange } from './proportions.js'
 
 // Positions and sizes are the same kilometres as the world pass. The HUD
 // reserves room for the two consoles without moving an object in the grid.
@@ -145,7 +146,12 @@ export function bulwark(glass, buttons, canvas) {
       } else if (!lastLive || t - lastLive > 2) reset()
     }
     const actor = convoy || (following && tracked ? tracked : station)
-    radius = Math.max(0.005, (actor.prior.rimM || 0) / 1000 || actor.obj.scale.x * 0.5)
+    // Ships use a hull length. A wing's visual scale is already a radius,
+    // including the outer wingmen through acceleration, bank and attrition.
+    const wing = !wide && !flight && isFighterWing(actor.prior)
+    radius = wing
+      ? actor.obj.scale.x
+      : Math.max(0.005, (actor.prior.rimM || 0) / 1000 || actor.obj.scale.x * 0.5)
     const key = wide
       ? 'chain-' + host
       : flight
@@ -182,8 +188,9 @@ export function bulwark(glass, buttons, canvas) {
         if (Math.hypot(delta.x, delta.z) > 0.001)
           heading = Math.atan2(delta.x, delta.z) - (convoy ? 1.07 : following ? 0.41 : 1.26)
         pitch = limit(
-          Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * (following || convoy ? 1 : 0.38) +
-            (convoy ? 0.19 : following ? 0.08 : 0.32),
+          Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) *
+            (wing ? 0.34 : following || convoy ? 1 : 0.38) +
+            (wing ? 0.398 : convoy ? 0.19 : following ? 0.08 : 0.32),
           -1.32,
           1.32,
         )
@@ -192,9 +199,10 @@ export function bulwark(glass, buttons, canvas) {
     // Use the exterior projection's vertical scale; do not magnify ships to
     // make them appear to fill the same volume as a citadel.
     cam.fov = 48
-    const preferred =
-      (radius * (flight ? 1.72 : actor === station ? 1.08 : convoy ? 1.55 : 1.36) * h) /
-      (Math.min(width, height) * Math.tan((cam.fov * Math.PI) / 360))
+    const preferred = wing
+      ? wingRange(radius, h, Math.min(width, height), cam.fov)
+      : (radius * (flight ? 1.72 : actor === station ? 1.08 : convoy ? 1.55 : 1.36) * h) /
+        (Math.min(width, height) * Math.tan((cam.fov * Math.PI) / 360))
     const range = Math.max(radius * 1.065, preferred * magnify)
     const snap = reduced || assigned !== key
     distance = snap ? range : T.MathUtils.lerp(distance, range, 1 - Math.exp(-Math.min(0.12, dt) * 16))

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从天垒放飞三支中队</h2><p>调入雨蝶、纸鸥和斑斓，交给值班员。随队观察不改变锁定，靠近目标后再启动副武器。</p></div>${linkArrow(guide('airwing-250'),'查看机库与管位')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>先看编队再买入</h2><p>在市场试排六架雨蝶，观察转向、加力和减员。对照九十四个批次，查找城防机与舰用机。</p></div>${linkArrow(guide('airframes-251'),'查看机体图鉴')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

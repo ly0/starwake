@@ -3,7 +3,11 @@ import * as T from 'three'
 // At a few pixels across even a thin boom can be half the outline. Combine
 // the parts in their rest pose, keeping the real outline and painted sides.
 // This is built once per catalogue entry, not per deployment or per frame.
-export function distantFrame({ parts, center, radius }, structural = false) {
+export function distantFrame(
+  { parts, center, radius },
+  structural = false,
+  { density = 22, local = false } = {},
+) {
   const cells = new Map(),
     position = [],
     color = [],
@@ -11,7 +15,7 @@ export function distantFrame({ parts, center, radius }, structural = false) {
     count = []
   // Put a boundary on the centre plane so two sides of a fine
   // central mast remain separate, even when thinner than one cell.
-  const coarse = 22 / radius
+  const coarse = density / radius
   const span = (radius * 0.12) ** 2
   for (const { position: xyz, paint, metal, faces, vertices } of parts) {
     const map = new Uint32Array(vertices)
@@ -98,7 +102,7 @@ export function distantFrame({ parts, center, radius }, structural = false) {
   geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3))
   geometry.setIndex(index)
-  geometry.rotateX(-Math.PI / 2)
+  if (!local) geometry.rotateX(-Math.PI / 2)
   geometry.computeVertexNormals()
   geometry.computeBoundingSphere()
   return geometry

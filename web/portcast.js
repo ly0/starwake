@@ -34,6 +34,7 @@ function prune() {
     if (f.use || !f.bank) continue
     pool.delete(id)
     for (const geo of f.bank.geometries) geo.dispose()
+    f.bank.flightMesh?.dispose()
     f.bank.distant?.dispose()
     f.bank.frame?.dispose()
   }
@@ -63,7 +64,7 @@ function casting(key) {
   pool.set(key, c)
   return c
 }
-function alloy(large, reactor = null, ruin = false) {
+export function alloy(large, reactor = null, ruin = false) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.66 })
   m.customProgramCacheKey = () =>
     ruin ? 'shoal-shell-1' : reactor ? 'harbor-vault-2' : large ? 'harbor-plating-1' : 'harbor-skin-1'
@@ -308,6 +309,7 @@ export function postCasting(e, scale) {
         root.remove(lamp)
         lod.removeLevel(0)
         lod.addLevel(squad.near, 0)
+        lod.addLevel(squad.middle, scale * 15, 0.11)
         lod.addLevel(squad.far, scale * 34, 0.11)
         root.userData.squadronSize = squad.size
         root.userData.cast = article.art
@@ -393,7 +395,8 @@ export function postCasting(e, scale) {
   }
   root.userData.animate = (t, power) => {
     if (squad) {
-      squad.thrust(power)
+      const course=root.parent?.rotation
+      squad.thrust(power,t,course?.y,course?.z,still)
       return
     }
     screen?.update(t,still)

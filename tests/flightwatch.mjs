@@ -39,6 +39,21 @@ async function screens(a, name) {
         .map((e) => [e.className, e.scrollWidth, e.clientWidth]),
     )
     assert.deepEqual(extra, [], name + width)
+    if (name === 'flight') {
+      const commands = a.p.locator('.fw-console')
+      assert.equal(await commands.isVisible(), width > 960)
+      if (width === 390) {
+        const switcher = a.p.locator('[data-bp=wingControls]')
+        assert.equal(await switcher.getAttribute('aria-expanded'), 'false')
+        await switcher.click()
+        assert(await commands.isVisible())
+        assert.equal(await switcher.getAttribute('aria-expanded'), 'true')
+        await switcher.click()
+        assert(!(await commands.isVisible()))
+        assert(await a.p.locator('.fw-tube').first().isVisible())
+        assert(await a.p.locator('.bp-fire [data-bp=tubeRecall]').isVisible())
+      }
+    }
     if ([1366, 390].includes(width)) await shot(a, name + width)
   }
   await a.p.setViewportSize({ width: 1600, height: 1000 })

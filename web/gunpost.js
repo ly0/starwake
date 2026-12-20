@@ -94,7 +94,8 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     t,
     r
   const wing = flightWatch()
-  let drawer = ''
+  let drawer = '',
+    tucked = false
   const dismiss = () => {
     if (box.open) box.close()
     relief = null
@@ -216,6 +217,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     selection = ''
     filter = false
     drawer = ''
+    tucked = false
     wing.reset()
     orders.reset()
     loads.clear()
@@ -344,6 +346,8 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if ((drawer === 'optics' && !optics) || (drawer === 'hangar' && !v.hangar)) drawer = ''
     const tubes = v.hangar?.tubes || []
     const sorties = tubes.filter((u) => u.live)
+    if (drawer !== 'hangar' || !sorties.some((u) => u.live === lens.camera())) tucked = false
+    root.classList.toggle('fw-tucked', tucked)
     const air = drawer === 'hangar' && s.products ? wing.render(s, v, src, t, lens.camera()) : null
     write(
       'top',
@@ -373,13 +377,21 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     )
     write(
       'keys',
-      control(
-        'mag',
-        icon('cargo', 15) + (r?.cost ? '机架' : '弹仓'),
-        '',
-        '',
-        `aria-pressed="${drawer === 'mag'}"`,
-      ) +
+      (air && sorties.some((u) => u.live === lens.camera())
+        ? control(
+            'wingControls',
+            icon('drone', 15) + (tucked ? '展开指令' : '收起指令'),
+            '',
+            '',
+            `aria-expanded="${!tucked}"`,
+          )
+        : control(
+            'mag',
+            icon('cargo', 15) + (r?.cost ? '机架' : '弹仓'),
+            '',
+            '',
+            `aria-pressed="${drawer === 'mag'}"`,
+          )) +
         control(
           'reset',
           icon('focus', 15) + (lens.track() || lens.camera() || lens.wide() ? '港区' : '复位'),
@@ -528,6 +540,8 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (d.bp?.startsWith('tube') || d.bp?.startsWith('fw')) {
       if (drawer !== 'hangar' || box.open || deck()?.session !== session) return
       wing.handle(e, button, v, t, lens, signal, toast)
+      if (d.bp === 'fwLook') tucked = !!lens.camera()
+      if (d.bp === 'fwTube') tucked = false
       return sync()
     }
     switch (d.bp) {
@@ -576,6 +590,9 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       case 'track':
         lens.reset(!lens.track())
         drawer = ''
+        break
+      case 'wingControls':
+        if (drawer === 'hangar') tucked = !tucked
         break
       case 'hangar':
       case 'mag':
@@ -632,7 +649,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       if (e.code === 'KeyR') el('fire').querySelector('[data-bp="tubeRecall"]')?.click()
       if (/^F[1-5]$/.test(e.key)) {
         const i = +e.key.slice(1) - 1
-        if (v.hangar.tubes[i]) wing.pick(i)
+        if (v.hangar.tubes[i]) {
+          wing.pick(i)
+          tucked = false
+        }
         sync()
       }
       return
