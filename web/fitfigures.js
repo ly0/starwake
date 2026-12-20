@@ -150,7 +150,8 @@ export function figures(s, v, w) {
      data('扫描分辨率', m.resolution, b.receiver.resolution, 'mm') +
      data('信号半径', m.signature, b.receiver.signature, 'm', -1) +
      data('锁定目标数', 4, 4) +
-     data('分析倍率', n.scan, b.scan, '×'),
+     data('分析倍率', n.scan, b.scan, '×') +
+     (n.screen ? data('反拦截有效期', n.screen.steps/5, null, 's')+data('冷却', n.screen.cool/5, null, 's',-1)+data('单次耗电', n.screen.draw, null, 'GJ',-1) : ''),
  )}
  ${block(
    'work',
@@ -159,7 +160,7 @@ export function figures(s, v, w) {
    n.extraction ? fmt(n.extraction) + ' m³/s' : '',
    data('采矿产量', n.extraction, b.extraction, 'm³/s') +
      data('货舱容量', n.hold, b.hold, 'm³') +
-     data('无人机带宽', used, null, '/ ' + w.frame.bandwidth + ' Mbit/s') +
+     data('无人机带宽', used, null, '/ ' + n.band + ' Mbit/s') +
      data('打捞加成', n.salvage, b.salvage) +
      data('远程回充', plan.slots.some((x) => [13, 44].includes(x)) ? n.link : 0, null, 'HP'),
  )}

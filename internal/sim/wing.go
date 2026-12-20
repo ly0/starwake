@@ -245,9 +245,9 @@ func (w *World) CheckWing(l ConvoyLeg, ids []string, commit bool) ([]Readiness, 
 		nets, now := z.world.hub.nets.current.Load(), z.world.now()
 		for i, id := range ids {
 			p := z.players[id]
-			p.approachNet = netOrder{at: now}
+			p.approachNet = netOrder{at: now, screened: p.running(nullifierRole) != nil}
 			if !p.bypassNet() {
-				p.approachNet = netOrder{nets, now, z.chartPosition(&p.ship)}
+				p.approachNet = netOrder{book: nets, at: now, from: z.chartPosition(&p.ship)}
 			}
 			p.voyage = transit{To: l.To}
 			// Every seat was checked against its own current velocity above.

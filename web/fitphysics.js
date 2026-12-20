@@ -1,3 +1,4 @@
+import { fieldSettings } from './fieldguard.js'
 import { factorOf, specialty } from './traitmath.js'
 import { battery, instrumentUse } from './gunstock.js'
 import { frameCapacity } from './plating.js'
@@ -7,6 +8,8 @@ import { chargeAt } from './powercell.js'
 import {
   carried,
   carriedAt,
+  onlineBypass,
+  usableBand,
   currentFrame,
   labelOf,
   idOf,
@@ -379,6 +382,12 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
     const a = carriedAt(s, v.hull, i)
     if (a?.role === 'shade') receiver.resolution = adjust(receiver.resolution, a.stats.acuity)
   }
+  const device=onlineBypass(s,v.hull)
+  const filter=fieldSettings(device,v.hull)
+  if(filter){
+    receiver.range=adjust(receiver.range,1+filter.range/100)
+    receiver.resolution=adjust(receiver.resolution,1+filter.scan/100)
+  }
   const mult = (k) => neural(s, k),
     less = (k) => neural(s, k, -1)
   if (s.brief?.mind) {
@@ -474,6 +483,8 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
       cycles.push({i,draw:draw*100/capacity,time:steps/5,name:'F'+(i+1)+' · '+tool.name,device:true})
     }
   }
+  // One-shot. Include a separate debit, not a continuously repeating drain.
+  const screen=rack?.screen?.device===device?.id&&device?rack.screen:null
   const range = weaponRange || spreads.find(x=>x.device)?.range || 0
   const dps = two(totalDPS)
   // The game keeps energy as a percent plus a fractional remainder.
@@ -502,6 +513,8 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
     mine,
     miners,
     scan,
+    screen,
+    band:usableBand(s,v.hull),
     link,
     repair,
     repairer,

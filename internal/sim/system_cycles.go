@@ -69,6 +69,14 @@ func (p *pilot) broadcast(a *article, n int, x float64) {
 }
 
 func (p *pilot) disabledSystem(slot int, a *article) string {
+	if a.Role == nullifierRole {
+		if why := p.screenPending(slot); why != "" {
+			return why
+		}
+		if p.Action == "align" || p.Action == "spool" {
+			return "航线已确定，请先停止校准再启动反拦截器"
+		}
+	}
 	if a.Role == "weather" && p.fieldEffect("weather") != nil {
 		return "当前已有天象发生器覆盖，无法叠加"
 	}
@@ -105,7 +113,7 @@ func (p *pilot) disabledSystem(slot int, a *article) string {
 	return ""
 }
 func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) string {
-	if p.Hull <= 0 || p.Docked || p.veiled() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.systemAt(c.Slot) != a {
+	if p.Hull <= 0 || p.Docked || p.veiled() && a.Role != nullifierRole || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.systemAt(c.Slot) != a {
 		return "当前状态无法启用该设备"
 	}
 	if p.siphoning() {
@@ -192,6 +200,10 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	return ""
 }
 func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
+	if a.Role == nullifierRole {
+		p.notice(fmt.Sprintf("反拦截生效 · %.1f 秒内下达起跳指令", float64(r.Left)*flightStep))
+		return
+	}
 	p.unmoor()
 	p.releaseJump(z.world.now())
 	p.castLoose()
@@ -289,7 +301,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 			if r.Delay > 0 {
 				r.Delay--
 			}
-			if p.systemAt(i) != a || p.Hull <= 0 || p.Docked || p.crossing() || p.Action == "slip" || p.veiled() || a.Branch == "millHead" && p.running("core") == nil {
+			if p.systemAt(i) != a || p.Hull <= 0 || p.Docked || a.Role != nullifierRole && (p.crossing() || p.Action == "slip" || p.veiled()) || a.Branch == "millHead" && p.running("core") == nil {
 				r.Cold = true
 				r.Repeat = false
 			}

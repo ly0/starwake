@@ -25,7 +25,7 @@ const common = {
   planet: '行星 海关 PI 基础设施',
   study: '技能书 教材 注入',
   supply: '工业 生产 原料 物资',
-  capital: '旗舰装备 会战 后勤 火控 脉冲 旗舰模块',
+  capital: '舰载系统 旗舰装备 会战 后勤 火控 脉冲 旗舰模块',
   electronic: '舰载电子战 中槽装备 电子对抗 电子设备 EWAR',
   rift: '探针 扫描 深空 探索 冒险',
 }
@@ -71,6 +71,9 @@ export const preflight = (s, b, a) =>
     : '无技能要求'
 
 export const statNames = {
+  scanPenalty: '扫描分辨率修正',
+  rangePenalty: '锁定距离修正',
+  dronePenalty: '无人机带宽修正',
   glassBand:'适用矿石',glassForm:'晶体切型',cutGain:'产量倍率',cutTime:'周期倍率',cutDraw:'额外电容',
   fragility:'磨损概率',fracture:'每次损耗',residueOdds:'残渣概率加值',residueMass:'残渣倍率加值',wasteBase:'基础残渣概率',wasteMass:'基础残渣倍率',
   cycleMS:'启用周期',recastMS:'重启间隔',drawGJ:'电容消耗',reachM:'最佳射程',lossM:'失准距离',
@@ -305,7 +308,7 @@ export function statValue(s, a, key, n) {
   if(key==='probeBay')return cubic(n)
   if(key==='gasUse'||key==='autoFuel')return num(n)+' / h'
   if(['rockYield','crackTime','beltSpan','spreadCut','oreBoost','purity','surveyGain'].includes(key))return dots(n)+'%'
-  if(key==='absorb')return n+'%'
+  if(['absorb','scanPenalty','rangePenalty','dronePenalty'].includes(key))return n+'%'
   if(key==='rechargeMs')return dots(n/3600000,1)+' 小时'
   const bio = a.group === 'neural'
   if (key === 'consumption') return num(n) + ' 单位/光年'

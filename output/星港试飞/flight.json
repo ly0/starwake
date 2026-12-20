@@ -1,12 +1,12 @@
 {
- "ver": "0.231.0",
- "source": "1dc4458d90f5a1503791c12725241f4181c36b08fd0eedf2586d898315a29e3a",
- "stock": "1e65d1985a4138cbfed8fb92aa3ee75127f81259a198e2917900a6524d3ad94e",
+ "ver": "0.232.0",
+ "source": "b2fd2fe29145e732f819495972382beeeb05efa8449b9ac3c79201ce9048db67",
+ "stock": "548b763c87fd5f2e5a1a9899a797ab1ebabe1dfd86b66bdf6d296099283f2dee",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "007a931777e6bf6d6ac37be8f356a6ab911b450fd244e38697ddc598aa09c678",
   "web/orbit.js": "c4890a8102bcc0196a29dec6ecea8293e088ae554446b87e1ce91d5cd4e40e04",
-  "web/client.js": "42e62ad0413973e071a00cdd1e2c3f10fe42bbca1220843b16642cc622e52d25",
+  "web/client.js": "56ca917b87c46b7bf0594d7ca1eead02e3a89cc249edc25c0e06928a55b0f2ea",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",
   "web/approachplanes.js": "bf34e34c07fec194860875d1b513a26f2b14a7c0c8658c88a1515ea544cb567d",
@@ -450,11 +450,11 @@
     "web/stationgauge.js": "8da81ec9121fcc871f29fc001a7e87125b4f287e3a0a3507c95a591cb88fb246",
     "internal/sim/station_gauge.go": "5df0550715a1de6920a29d1c77ee7db885543380ad94297584dc582c22041f9d"
    },
-   "server": "fc7034a389db0bac17cb13e7889ae2b97f4509ace52b55b0f3e78e151e762297"
+   "server": "31d718bf7a5d7f8219a5e80e68769f4257325477024138cbc17f45886741ae70"
   },
   {
    "key": "live",
-   "server": "1e65d1985a4138cbfed8fb92aa3ee75127f81259a198e2917900a6524d3ad94e"
+   "server": "548b763c87fd5f2e5a1a9899a797ab1ebabe1dfd86b66bdf6d296099283f2dee"
   },
   {
    "key": "model2",
@@ -462,7 +462,7 @@
     "web/stationgauge.js": "70ac586b9b08b95c6ea71b4d9524d06d0e2e08b88742043b75ef7612a807722c",
     "internal/sim/station_gauge.go": "f4f005f03fa65c4d329c482ff4ed43b67bdc9099baae59c8eefe3a726490651a"
    },
-   "server": "fd7cd939f55e0ad2a5759f73d750f01573a8292f6340343650a7c0c8b780d139"
+   "server": "66b994f7093ae14aa97507c6f2269d5fe92758e1ba51321e70ba6839f2a97019"
   }
  ],
  "flights": {

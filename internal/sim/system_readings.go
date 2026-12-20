@@ -97,7 +97,7 @@ func (p *pilot) relayBands(a *article) (float64, float64) {
 }
 func (p *pilot) systemPrice(slot, id int, a *article) systemReadout {
 	fuel, n, draw := p.systemBill(a, 0)
-	v := systemReadout{Slot: slot, Unit: a.ID, Offline: id < 0, Steps: p.systemLength(a), Delay: a.windup(), Cool: systemSteps(a.n("recastMS")), Fuel: fuel, Count: n, Draw: draw, Reach: a.n("reachM"), Loss: a.n("lossM"), CanRepeat: canLoop(a)}
+	v := systemReadout{Slot: slot, Unit: a.ID, Offline: id < 0, Steps: p.systemLength(a), Delay: a.windup(), Cool: p.systemCooldown(a), Fuel: fuel, Count: n, Draw: draw, Reach: a.n("reachM"), Loss: a.n("lossM"), CanRepeat: canLoop(a)}
 	if a.Branch == "millHead" {
 		v.Reach = p.millReach(a)
 		if p.systems != nil && slot >= 0 && slot < firstRig {

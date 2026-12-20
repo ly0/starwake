@@ -137,6 +137,7 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		p.slipEnd = arrival
 		f.Pier = pier
 		f.Intercept = contact
+		f.Screened = p.approachNet.screened
 		if contact != nil {
 			p.notice(contact.message())
 			p.slipDock, p.GateMode, p.OrbitKM, p.slipStandOff = 0, "", 0, 0

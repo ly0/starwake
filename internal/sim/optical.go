@@ -83,7 +83,7 @@ func (z *sector) shieldOptics(p *pilot, ms int64) string {
 	switch {
 	case a == nil:
 		return "请先在高槽上线光隐装置"
-	case p.dockLocked() || p.fittedPike() || p.runningSystems():
+	case p.dockLocked() || p.fittedPike() || p.interruptsCloak():
 		return "请先卸下干扰长矛并等待旗舰系统停机"
 	case p.Docked || p.receiving() || p.veiled():
 		return "须先离港并脱离过门保护"
@@ -166,7 +166,7 @@ func (z *sector) checkOptics(p *pilot) {
 	}
 }
 func (z *sector) veilBlock(p *pilot, c Command) bool {
-	if !p.veiled() {
+	if !p.veiled() || p.screenOrder(c) {
 		return false
 	}
 	switch c.Op {

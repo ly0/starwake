@@ -143,7 +143,7 @@ export function plan(s,v,k,pulse){
 
 function running(s,a,r){
   const head=r.target?s.entities.find(e=>e.id===r.target)?.name:''
-  return `<section class="ss-onair">${title(phase(r),clockText(remaining(r)))}${meter(duration(r,a)*100,r.cold?'ct-gold':'')}
+  return `<section class="ss-onair">${title(phase(r),clockText(remaining(r)))}${meter(duration(r,a,s.self.class)*100,r.cold?'ct-gold':'')}
   ${head?pair('目标',esc(head)):''}${r.charge?pair('装药',names(s,r.charge)):''}
   ${r.cool&&r.left&&!r.cold?pair('结束后冷却',sec(r.cool)):''}
   ${r.repeat?tab('fire','本轮后停止',{pulse:3,id:r.id,slot:r.slot,key:r.key},'primary'):note(r.cold?'正在恢复，当前无法再次启动。':r.left?'本轮不可提前中止。':'正在冷却。')}</section>`

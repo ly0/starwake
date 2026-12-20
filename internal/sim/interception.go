@@ -81,7 +81,7 @@ func (q catchField) active(now int64) bool {
 	return q.Radius > 0 && q.From <= now && (q.Until == 0 || q.Until > now)
 }
 func (p *pilot) bypassNet() bool {
-	return p.Active >= 0 && p.Active < len(codex.Hulls) && codex.Hulls[p.Active].BubbleImmune
+	return p.Active >= 0 && p.Active < len(codex.Hulls) && (codex.Hulls[p.Active].BubbleImmune || p.running(nullifierRole) != nil)
 }
 
 const dragWindowKM = 500.0
@@ -90,9 +90,10 @@ const dragWindowKM = 500.0
 // many AU away. Retain its original direction and the deployment clock
 // together so a new field cannot retroactively move an accepted flight.
 type netOrder struct {
-	book *netMap
-	at   int64
-	from axis3
+	book     *netMap
+	at       int64
+	from     axis3
+	screened bool
 }
 
 func (p *pilot) trackNets(action string) {
@@ -105,7 +106,7 @@ func (p *pilot) trackNets(action string) {
 
 func (p *pilot) observeNets(local bool) {
 	z := p.grid
-	p.approachNet = netOrder{at: z.world.now()}
+	p.approachNet = netOrder{at: z.world.now(), screened: p.running(nullifierRole) != nil}
 	if p.bypassNet() {
 		return
 	}
@@ -117,7 +118,7 @@ func (p *pilot) observeNets(local bool) {
 	if !local {
 		pt = z.chartPosition(&p.ship)
 	}
-	p.approachNet = netOrder{m, z.world.now(), pt}
+	p.approachNet = netOrder{book: m, at: z.world.now(), from: pt}
 }
 
 // Only the receiving pilot learns the changed exit. No pilot name,
@@ -398,14 +399,15 @@ func (z *sector) leaveField(p *pilot, now int64) (axis3, bool) {
 // rounding two positions independently can invert a UI decision. Report
 // exact containment separately, and do not replicate other ships' status.
 type netReading struct {
-	Source string `json:"source"`
-	Margin int    `json:"margin"`
-	Depth  int    `json:"depth"`
-	Immune bool   `json:"immune,omitempty"`
+	Screened bool   `json:"screened,omitempty"`
+	Source   string `json:"source"`
+	Margin   int    `json:"margin"`
+	Depth    int    `json:"depth"`
+	Immune   bool   `json:"immune,omitempty"`
 }
 
 func (z *sector) readNet(p *pilot, now int64) netReading {
-	var v netReading
+	v := netReading{Screened: p.approachNet.screened && (p.Action == "align" || p.Action == "spool")}
 	if p.Docked || p.crossing() || p.Action == "slip" || len(z.posts) == 0 {
 		return v
 	}
@@ -435,19 +437,19 @@ func (z *sector) readNet(p *pilot, now int64) netReading {
 // does not extend to the escort and vice versa.
 func (z *sector) launchNet(p *pilot, b *pilotBoat) {
 	book, now := z.world.hub.nets.current.Load(), z.world.now()
-	p.approachNet = netOrder{at: now}
+	p.approachNet = netOrder{at: now, screened: p.running(nullifierRole) != nil}
 	if book == nil || len(*book) == 0 {
 		return
 	}
 	if !p.bypassNet() {
-		p.approachNet = netOrder{book, now, z.chartPosition(&p.ship)}
+		p.approachNet = netOrder{book: book, at: now, from: z.chartPosition(&p.ship)}
 	}
 	if codex.Hulls[launchClass].BubbleImmune {
 		return
 	}
 	id, to := z.info.ID, p.voyage.To
 	home := radialAnchor(id, to)
-	o := netOrder{book, now, z.chartPosition(&b.Entity)}
+	o := netOrder{book: book, at: now, from: z.chartPosition(&b.Entity)}
 	seat := &b.group.Seats[1]
 	end := seat.point()
 	goal := waySpace(id, to).add(offsetAtGrid(end, &home))

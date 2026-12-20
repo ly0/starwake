@@ -34,7 +34,7 @@ func (p *pilot) resumeStandby(serial int64, views []*systemView, ms int64) bool 
 	}
 	var known [hullCount]bool
 	for _, v := range views {
-		if v == nil || v.Hull < legacyShips || v.Hull >= hullCount || known[v.Hull] || v.Hull == p.Active ||
+		if v == nil || v.Hull < legacyShips && starterCell(v.Hull) == 0 || v.Hull >= hullCount || known[v.Hull] || v.Hull == p.Active ||
 			v.Anchor != 0 || v.Exhaust != 0 || v.Arrest != 0 || v.Snare != 0 || len(v.Buffs) != 0 || len(v.Runs) == 0 {
 			return false
 		}

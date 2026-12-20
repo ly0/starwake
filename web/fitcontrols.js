@@ -704,7 +704,15 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
     return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
   }
-  return { line, html, plan, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, primaryGroup, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
+  function screen(binding) {
+    const x=s.brief?.batteries?.screen
+    const h=plan()?.hull
+    if(!x||s.self?.docked||s.self?.class!==h||s.brief.batteries.hull!==h||
+        carried(s,h)[x.slot]!==x.device||carriedAt(s,h,x.slot)?.role!=='nullifier'||
+        binding!==x.device+'-'+x.slot+'-'+s.brief.career.equipment.order)return
+    return activate(x.slot)
+  }
+  return { line, html, plan, screen, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, primaryGroup, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {

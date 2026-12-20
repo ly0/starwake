@@ -38,7 +38,7 @@ function content(s, record, c, shadows) {
   return `<div class="cs-head">
  <b>${icon('orbit', 18)}航程观测</b>
  <span class="cs-mode"></span><span class="cs-system">${a.name}</span>
- <span class="cs-aux">${record.inbound?.intercept ? '牵滞场 · ' + diverted(record.inbound.intercept) + ' · 原定落点已更改' : record.group ? '编队同行 · ' + record.group + ' 艘 · 落距 7.8 km' : arrivalPlan(record) ? arrivalPlan(record) + (record.fix ? ' · ' + esc(record.fix.name) : '') + ' · 落点距外缘 ' + arrivalRange(record) : record.fix ? '个人航标 · ' + esc(record.fix.name) + ' · 高度 ' + (record.fix.z || 0).toFixed(2) + ' km' : record.rangeKm ? '航标间距　·　' + (record.lane ? sideName(record.lane, gateDest(a, to) != null) : '') + '落点 ' + record.rangeKm + ' km' : '固定星历　·　不改变航向'}</span>
+ <span class="cs-aux">${record.inbound?.screened ? '已获反拦截保护　·　' : ''}${record.inbound?.intercept ? '牵滞场 · ' + diverted(record.inbound.intercept) + ' · 原定落点已更改' : record.group ? '编队同行 · ' + record.group + ' 艘 · 落距 7.8 km' : arrivalPlan(record) ? arrivalPlan(record) + (record.fix ? ' · ' + esc(record.fix.name) : '') + ' · 落点距外缘 ' + arrivalRange(record) : record.fix ? '个人航标 · ' + esc(record.fix.name) + ' · 高度 ' + (record.fix.z || 0).toFixed(2) + ' km' : record.rangeKm ? '航标间距　·　' + (record.lane ? sideName(record.lane, gateDest(a, to) != null) : '') + '落点 ' + record.rangeKm + ' km' : '固定星历　·　不改变航向'}</span>
  ${action('chart', '在轨道图中测量这段距离', icon('map', 15) + '<span>轨道图</span>')}
  ${action('close', '退出观测 [Esc]', icon('close', 17))}
  </div>

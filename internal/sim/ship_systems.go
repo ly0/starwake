@@ -32,6 +32,9 @@ func (a *article) factor(k string) float64 {
 func (a *article) ratio(k string) float64 { return 1 + a.factor(k)*.01 }
 func (p *pilot) cell(i int) int {
 	if p.Active < 8 || p.Active >= hullCount {
+		if bus := starterCell(p.Active); bus != 0 && i >= 0 && i < 2 && p.systemEquipped() {
+			return harbors.Systems.Cells[bus-legacyShips][i]
+		}
 		return 0
 	}
 	return harbors.Systems.Cells[p.Active-8][i]
@@ -121,7 +124,7 @@ func (p *pilot) controlView(save bool) *systemView {
 			r.Repeat = false
 			r.Target = ""
 			role := product(r.ID).Role
-			if role != "fortify" && role != "triage" && role != "core" && role != "integrated" && role != "networked" && role != "shelter" {
+			if role != nullifierRole && role != "fortify" && role != "triage" && role != "core" && role != "integrated" && role != "networked" && role != "shelter" {
 				r.Cold = true
 			}
 		}
@@ -162,6 +165,12 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	for _, r := range v.Runs {
 		a := mounted(r.ID)
 		limit := maximum
+		if a != nil && a.Role == nullifierRole {
+			limit = p.systemLength(a)
+			if r.Length != limit || r.Charge != 0 || r.Gate != 0 || r.System != 0 || r.Delay != 0 || r.Left > 0 && r.Cool != p.systemCooldown(a) || r.Left == 0 && !r.Cold {
+				return false
+			}
+		}
 		if a != nil && a.Role == linkRole {
 			limit = systemSteps(a.n("cycleMS"))
 			if capital(p.Active) {
@@ -179,15 +188,18 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 			return false
 		}
 		if !slices.Contains(a.Flight.Ships, p.Active) || a.n("rack") != position(r.Slot)+1 ||
-			r.Delay > r.Left || r.Cool > systemSteps(a.n("recastMS")) || r.Left+r.Cool == 0 {
+			r.Delay > r.Left || r.Cool > p.systemCooldown(a) || r.Left+r.Cool == 0 {
 			return false
 		}
-		if !r.Cold && (p.systemAt(r.Slot) != a || p.Docked || a.Branch != "furnace") {
+		if !r.Cold && (p.systemAt(r.Slot) != a || p.Docked || a.Branch != "furnace" && a.Role != nullifierRole) {
 			return false
 		}
 		used[r.Slot] = true
 		r.Cool = max(0, r.Cool-max(0, gap-r.Left))
 		r.Left = max(0, r.Left-gap)
+		if r.Left == 0 {
+			r.Cold = true
+		}
 		r.Delay = max(0, r.Delay-gap)
 		if r.Left+r.Cool > 0 {
 			k.slots[r.Slot] = systemRun{runRecord: r}
@@ -370,6 +382,9 @@ func (p *pilot) systemBill(a *article, charge int) (int, int, int) {
 	return fuel, n, draw
 }
 func (p *pilot) systemLength(a *article) int {
+	if enhancedScreen(p.Active, a) {
+		return systemSteps(int(math.Round(float64(a.n("cycleMS")) * a.ratio("fleetSeconds"))))
+	}
 	if a.Role == linkRole {
 		n := systemSteps(a.n("cycleMS"))
 		if capital(p.Active) {
@@ -421,7 +436,7 @@ func (p *pilot) systemLength(a *article) int {
 }
 
 func (z *sector) orderSystem(p *pilot, c Command) {
-	if p.Docked || p.inCapsule() || p.Hull <= 0 || p.crossing() || p.practice != nil || p.launch != nil || p.run != nil || p.SlingMS != 0 || p.Action == "spool" || p.Action == "slip" || p.veiled() ||
+	if p.Docked || p.inCapsule() || p.Hull <= 0 || p.crossing() || p.practice != nil || p.launch != nil || p.run != nil || p.SlingMS != 0 || p.Action == "spool" || p.Action == "slip" || p.veiled() && !p.screenOrder(c) ||
 		c.Origin != z.info.ID+1 || c.Item != z.info.Orbit || c.Ref != p.Equipment.Order {
 		p.notice("舰体、航区或装配状态已改变，请重新确认")
 		return
@@ -429,6 +444,10 @@ func (z *sector) orderSystem(p *pilot, c Command) {
 	a := p.systemAt(c.Slot)
 	if a == nil || a.ID != c.Value || c.Pulse < 1 || c.Pulse > 3 {
 		p.notice("请核对舰载系统的型号与槽位")
+		return
+	}
+	if a.Role == nullifierRole && (!p.screenOrder(c) || c.Target != "" || c.Mode != "" || c.Note != "" || len(c.Party) != 0 || c.Charge != 0) {
+		p.notice("反拦截器只接受本舰单次启动")
 		return
 	}
 	if c.Pulse == 3 {
@@ -484,7 +503,7 @@ func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
 		return fmt.Sprintf("电容不足 · 启动需要 %d GJ", draw)
 	}
 	cycle := p.systemLength(a)
-	r := systemRun{runRecord: runRecord{ID: a.ID, Slot: c.Slot, Target: c.Target, Charge: c.Charge, Length: cycle, Left: cycle, Cool: systemSteps(a.n("recastMS")), Repeat: c.Pulse == 2 && canLoop(a)}, risk: c.Mode, mode: c.Note}
+	r := systemRun{runRecord: runRecord{ID: a.ID, Slot: c.Slot, Target: c.Target, Charge: c.Charge, Length: cycle, Left: cycle, Cool: p.systemCooldown(a), Repeat: c.Pulse == 2 && canLoop(a)}, risk: c.Mode, mode: c.Note}
 	if p.systemSerial >= 1<<52-2 {
 		return "设备流水已满"
 	}

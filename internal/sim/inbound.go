@@ -17,6 +17,7 @@ type inboundPort struct {
 }
 
 type inboundFlight struct {
+	Screened  bool        `json:"screened,omitempty"`
 	Intercept *netContact `json:"intercept,omitempty"`
 	Pier      pierAdvice  `json:"pier,omitzero"`
 	// A receipt belongs to exactly one outstanding automatic docking order.

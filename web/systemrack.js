@@ -1,3 +1,4 @@
+import { fieldSettings } from './fieldguard.js'
 import { esc, num, input, field, option, dots, icon, tab, modify, pair, title, note, pads, meter, pct, go, jump, learn, item, quote, credit, cubic, empty } from './chartkit.js'
 import { slots, hotkey, labelOf } from './fitdata.js'
 import { tile } from './fitmedia.js'
@@ -9,7 +10,7 @@ import { highlights, useText } from './systemroles.js'
 
 const branches={
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
-  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',
+  realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',
 }
 const fit = m => go('ship','常规装配',{tab:'outfit',item:m.hull},'small')
 const skilled = (b,a) => !a.need?.some(([id,n])=>(b.ranks?.[id]||0)<n)
@@ -44,7 +45,7 @@ function socket(s,m,i,slot){
   const art=unit?plate(unit,'',false):legacy?tile(legacy):icon('plus',13)
   const title=label+'　'+hotkey(i)+(state?' · '+state:'')
   const cmd=legacy?'base':unit&&!capital(unit)?unit.group==='electronic'?'electronic':'survey':'socket'
-  return `<button type="button" class="ss-seat${cls}" data-key="mount-${i}-${id}-${legacy}" data-do="ct" data-cmd="socket" data-meta="${esc(JSON.stringify({i,cmd,product:unit?.id||0}))}" title="${esc(title)}" aria-label="${esc(title)}" aria-pressed="${i===slot}" style="--progress:${duration(run,unit)*100}%">${art}<span>${i%8+1}</span>${off?'<i>停</i>':''}</button>`
+  return `<button type="button" class="ss-seat${cls}" data-key="mount-${i}-${id}-${legacy}" data-do="ct" data-cmd="socket" data-meta="${esc(JSON.stringify({i,cmd,product:unit?.id||0}))}" title="${esc(title)}" aria-label="${esc(title)}" aria-pressed="${i===slot}" style="--progress:${duration(run,unit,m.hull)*100}%">${art}<span>${i%8+1}</span>${off?'<i>停</i>':''}</button>`
 }
 function bars(s,m,a,slot,installed,b){
   const inc=installed||slot<0||m.base[slot]||!carriers(a,m.hull)?null:instrumentUse(s,m.hull,a,b.ranks)
@@ -136,9 +137,10 @@ export function casting(s,v,b,k){
   const {m,a,slot,installed}=k
   const u=installed&&readUnit(s,slot)?.unit===a.id?readUnit(s,slot):null
   const r=at(s,slot),spec=a.stats
-  const timing=[['周期',sec(u?.steps??spec.cycleMS/200)],['能耗',num(u?.draw??spec.drawGJ??0)+' GJ']]
+  const shield=fieldSettings(a,m.hull)
+  const timing=[[shield?'生效':'周期',sec(u?.steps??shield?.steps??spec.cycleMS/200)],['能耗',num(u?.draw??spec.drawGJ??0)+' GJ']]
   if(u?.delay)timing.push(['预热',sec(u.delay)])
-  if(u?.cool||spec.recastMS)timing.push(['冷却',sec(u?.cool||spec.recastMS/200)])
+  if(u?.cool||spec.recastMS)timing.push(['冷却',sec(u?.cool||shield?.cool||spec.recastMS/200)])
   if(u?.reach||spec.reachM)timing.push(['范围',reach(u?.reach||spec.reachM)])
   if(u?.loss||spec.lossM)timing.push(['失准',reach(u?.loss||spec.lossM)])
   if(u?.gain){
@@ -153,7 +155,7 @@ export function casting(s,v,b,k){
     <div class="ct-casting" data-key="mount-${a.id}" data-casting="1" data-inspect="1" data-model="-1" data-equipment="${10000+a.art}" data-explode="${Number(!!v.explode)}" data-reset="${v.sysReset||0}" data-role="" data-solo="0" data-persist aria-label="${esc(a.name)} 三维检视">${plate(a,'',false)}</div>
     <div class="ss-cross"></div><small>${branches[a.branch]}　/　${a.id}</small>
     ${pads(modify(v.explode?'合拢':'拆解',{explode:!v.explode},'small'),modify('复位',{sysReset:(v.sysReset||0)+1},'small'))}</div>`
-  const values=highlights(a)
+  const values=highlights(a,m.hull)
   const cost=instrumentUse(s,m.hull,a,b.ranks)
   const base=[slots[spec.rack-1],dots(cost.cpu)+' tf',dots(cost.mw)+' MW',cubic(a.volume)]
   const d=readings(s)
@@ -166,7 +168,7 @@ export function casting(s,v,b,k){
       <p>${esc(useText(a,u))}</p>
       <div class="ss-stats">${timing.map(([name,value])=>pair(name,value)).join('')}</div>
       <div class="ss-features">${values.map(x=>'<span>'+esc(x)+'</span>').join('')}</div>
-      ${title('技能要求',u?'已计入技能与舰体加成':'基础参数')}${preflight(s,b,a)}
+      ${title('技能要求',shield?.enhanced?'已计入折线舰体加成':u?'已计入技能与舰体加成':'基础参数')}${preflight(s,b,a)}
       <p><small>适用舰型　${esc(caps.join(' / '))}</small></p>
     </div></article>`
 }

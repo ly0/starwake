@@ -450,6 +450,11 @@ func (z *sector) enterFold(p *pilot, wing *Wing, drop *WingSeat, frame uint64) {
 		return
 	}
 	z.describeArrival(p, wing, drop)
+	if p.approachNet.screened && !p.Inbound.Screened {
+		copy := *p.Inbound
+		copy.Screened = true
+		p.Inbound = &copy
+	}
 	if contact != nil {
 		p.Inbound.Intercept = contact
 		p.notice(contact.message())

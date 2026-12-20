@@ -1,3 +1,4 @@
+import { fieldSettings } from './fieldguard.js'
 import { dots, num } from './chartkit.js'
 import { battery, missile, chamberTypes } from './gunstock.js'
 import { reach } from './shipdevices.js'
@@ -61,6 +62,7 @@ export function useText(a,u){
     const aim='跟踪速度、目标角速度、信号半径与距离都会影响命中。'
     return (a.stats.haw?'反舰型，适合拦截常规舰船。':a.flight.family===53?'使用聚焦晶体，可按射程和能耗选择晶体。':'')+aim
   }
+  if(a.role==='nullifier')return '先启动，再下达滑跃或折航指令。起跳时已受保护的航线会保留原落点。可在过门隐匿时开启，单体干扰仍生效。'
   if(a.role==='mandate'){
     const steps=u?.steps||a.stats.cycleMS/200
     const duration=steps/5
@@ -74,10 +76,15 @@ export function useText(a,u){
   if(a.branch==='remotePulse')return '投射点在启动时固定。'+topic[a.role]
   return topic[a.role]||''
 }
-export function highlights(a){
+export function highlights(a,h){
   const f=a.flight?.flags||{}
   const pct=x=>(x>0?'+':'')+dots(x)+'%'
   const facts=[]
+  if(a.role==='nullifier'){
+    const view=fieldSettings(a,h)
+    facts.push('高槽限装 1 件','上线后锁距 '+pct(view.range),'扫描分辨率 '+pct(view.scan),'无人机带宽 '+pct(view.band))
+    if(view.enhanced)facts.push('折线 · 有效期 × 2','冷却 −80%')
+  }
   if(a.role==='mandate')facts.push('高槽限装 1 件','限速 '+dots(f.speedLimit,0)+' m/s','需要联盟资格','截击舰无法启动','旗舰周期 × 5')
   if(battery(a)){
     facts.push(chamberTypes[a.role],a.stats.mount===1?'炮塔挂点 × 1':'发射器挂点 × 1')

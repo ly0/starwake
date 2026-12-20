@@ -58,6 +58,14 @@ export function pack(v) {
       .replaceAll('/', '_')
   )
 }
+export function onlineBypass(s,hull){
+  const i=carried(s,hull).findIndex((n,i)=>i<8&&n>0&&carriedAt(s,hull,i)?.role==='nullifier')
+  return i<0?null:carriedAt(s,hull,i)
+}
+export function usableBand(s,hull) {
+  const raw=currentFrame(s,hull)?.bandwidth||0
+  return raw*(1+(onlineBypass(s,hull)?.stats.dronePenalty||0)/100)
+}
 export function incompatibility(s, hull, id) {
   const f = currentFrame(s, hull),
     g = s.catalog.hardware[id]
@@ -65,7 +73,7 @@ export function incompatibility(s, hull, id) {
   if (g.hulls && !g.hulls.includes(hull))
     return '仅限' + g.hulls.map((i) => s.catalog.hulls[i].name).join('、')
   if (g.position === 3 && f.size !== g.size) return '需要' + sizes[f.size] + '改装件'
-  if (g.position === 4 && (f.bay < 15 || f.bandwidth < 15)) return '无人机挂舱或带宽不足'
+  if (g.position === 4 && (f.bay < 15 || usableBand(s,hull) < 15)) return '无人机挂舱或带宽不足'
   if (g.position < 4 && !f.slots[g.position]) return '舰船缺少' + slots[g.position]
   return ''
 }

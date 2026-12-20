@@ -84,7 +84,7 @@ func (z *sector) orderCraft(p *pilot, c Command, now int64) string {
 					}
 				}
 			} else {
-				space.Band += v.n("bw")
+				space.Band += float64(v.n("bw"))
 				space.Air++
 			}
 			if space.Tubes > b.Tubes {
@@ -93,7 +93,7 @@ func (z *sector) orderCraft(p *pilot, c Command, now int64) string {
 			if space.Air > b.Control {
 				return fmt.Sprintf("无人机操控等级只允许同时指挥 %d 架", b.Control)
 			}
-			if space.Band+b.Reserve > b.Band {
+			if space.Band+float64(b.Reserve) > b.Band {
 				return "机载带宽不足，请先召回部分机体"
 			}
 		} else {

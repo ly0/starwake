@@ -28,7 +28,7 @@ export function flightInstruments(s) {
   // Lay out the route once during calibration while the overview is still
   // visible. No flight control is exposed until the server confirms cross.
   const { a, from, to, exit, name } = info
-  const key = [a.id, from, to, exit?.id, info.group, info.shiftM, info.inbound?.intercept?.shift, info.inbound?.ticks, info.inbound?.rate, info.inbound?.entry, name].join(':')
+  const key = [a.id, from, to, exit?.id, info.group, info.shiftM, info.inbound?.intercept?.shift, info.inbound?.screened, info.inbound?.ticks, info.inbound?.rate, info.inbound?.entry, name].join(':')
   if (active || root.dataset.flight !== key) {
     if (root.dataset.flight !== key) {
       root.dataset.flight = key
@@ -55,6 +55,7 @@ export function flightInstruments(s) {
        <div class="approach-readout"><span>剩余 <b></b></span><span class="warp-rate"></span><span title="仅指退出跃迁的剩余时间，不包含接近和停靠">退出 <strong></strong></span></div>
        ${velocityStrip(info.inbound) || '<div class="approach-progress"><i></i></div>'}
        ${event}
+       ${info.inbound?.screened?'<div class="screen-leg"><span>反拦截器</span><b>本航程保留原落点</b></div>':''}
        <div class="approach-links"><button type="button" class="approach-button" data-act="scopeCourse">${icon('optical', 14)}航程观测</button>${s.features?.movingSweep ? '<button class="approach-button" data-act="longwave" title="折航中连续测向 · Shift+D">测向</button>' : ''}${inDeep(from) || inDeep(to) ? '' : '<button class="approach-button" data-act="recordPass">保存航标</button>'}<button class="approach-button" data-act="approachChart">到达轨道 ${icon('right', 13)}</button></div>`
     }
     for (const b of root.querySelectorAll('[data-lane]')) {

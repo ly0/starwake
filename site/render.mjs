@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从牵滞场里脱身</h2><p>识别牵滞界标，读懂改道距离。看三艘船如何穿过同一座星门前的场区。</p></div>${linkArrow(guide('interception-231'),'查看场界与脱离操作')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在星门前穿过牵滞场</h2><p>先按 F1，再下达起跳指令。跟随一艘折线级截击舰飞完 19.69 AU，核对冷却和落点。</p></div>${linkArrow(guide('nullifier-232'),'查看反拦截试飞')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -36,6 +36,11 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if os.Getenv("SW_TEST_STAGE") == "nullifier" {
+		a, b, _ := screenTrial(t, w, clock, 23)
+		saveChartFixture(t, w, path, b, a)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "interception" {
 		a, b, c, _ := fieldExercise(t, w, clock)
 		saveChartFixture(t, w, path, a, b, c)

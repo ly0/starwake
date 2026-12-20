@@ -95,6 +95,7 @@ func (z *sector) planCrossing(p *pilot, wing *Wing) {
 			f.Order = newDockOrder()
 		}
 	}
+	f.Screened = p.approachNet.screened
 	p.Inbound = f
 	p.voyage.Frames = f.Ticks
 	z.describeArrival(p, wing, nil)

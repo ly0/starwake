@@ -58,28 +58,28 @@ type sortie struct {
 	next      uint64
 }
 type hangarSpec struct {
-	Posts     [4]int `json:"posts"`
-	Classes   [3]int `json:"classes"`
-	Ordinary  int    `json:"room"`
-	Band      int    `json:"band"`
-	Utility   int    `json:"utility"`
-	Capital   int    `json:"capital"`
-	Tubes     int    `json:"tubes"`
-	Structure int    `json:"structure"`
-	Reserve   int    `json:"reserve"`
-	Control   int    `json:"control"`
-	Reach     int    `json:"reach"`
+	Posts     [4]int  `json:"posts"`
+	Classes   [3]int  `json:"classes"`
+	Ordinary  int     `json:"room"`
+	Band      float64 `json:"band"`
+	Utility   int     `json:"utility"`
+	Capital   int     `json:"capital"`
+	Tubes     int     `json:"tubes"`
+	Structure int     `json:"structure"`
+	Reserve   int     `json:"reserve"`
+	Control   int     `json:"control"`
+	Reach     int     `json:"reach"`
 }
 type yardTally struct {
-	Posts     [4]int `json:"posts"`
-	Classes   [3]int `json:"classes"`
-	Room      int    `json:"room"`
-	Utility   int    `json:"utility"`
-	Capital   int    `json:"capital"`
-	Structure int    `json:"structure"`
-	Air       int    `json:"air"`
-	Band      int    `json:"band"`
-	Tubes     int    `json:"tubes"`
+	Posts     [4]int  `json:"posts"`
+	Classes   [3]int  `json:"classes"`
+	Room      int     `json:"room"`
+	Utility   int     `json:"utility"`
+	Capital   int     `json:"capital"`
+	Structure int     `json:"structure"`
+	Air       int     `json:"air"`
+	Band      float64 `json:"band"`
+	Tubes     int     `json:"tubes"`
 }
 
 func hangarAt(i int, fit string) hangarSpec {
@@ -88,7 +88,7 @@ func hangarAt(i int, fit string) hangarSpec {
 	}
 	f := codex.Frames[i]
 	h := codex.Hulls[i]
-	bay := hangarSpec{Ordinary: f.Bay, Band: f.Bandwidth, Capital: h.FighterBay, Tubes: h.Tubes, Classes: h.FighterTypes}
+	bay := hangarSpec{Ordinary: f.Bay, Band: float64(f.Bandwidth), Capital: h.FighterBay, Tubes: h.Tubes, Classes: h.FighterTypes}
 	switch i {
 	case 2:
 		bay.Utility = 5500
@@ -116,6 +116,9 @@ func (p *pilot) hangarLimits() hangarSpec {
 		return hangarSpec{}
 	}
 	b := hangarAt(p.Active, p.Equipment.Ships[p.Active])
+	if a := p.Equipment.Instruments[p.Active].nullifier(); a != nil {
+		b.Band *= screenStat(p.Active, a, "dronePenalty")
+	}
 	if p.grid != nil && p.grid.canProject(p) {
 		b.Posts = p.grid.defenseSlots
 	}
@@ -148,7 +151,7 @@ func (s *yardTally) include(v *article, n, hull int, live bool) {
 		s.Room += capacity
 	}
 	if live && v.Branch != "fighter" {
-		s.Band += v.n("bw") * n
+		s.Band += float64(v.n("bw") * n)
 		s.Air += n
 	}
 }

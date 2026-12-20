@@ -862,11 +862,14 @@ func (w *World) Command(id string, c Command) []byte {
 		if p.launch != nil {
 			z.checkLaunch(p, c.Op == "stop")
 		}
-		if p.receiving() && (p.Action != "idle" || p.Fire != "" || p.Sensors.Fire != "" || p.Sensors.Link != "" || energy != p.Energy || cd != p.Reuse || p.SectorScan != 0) {
+		// The bypass coil starts without broadcasting a target or
+		// giving up the pilot's post-transit protection.
+		drained := energy != p.Energy && !p.screenOrder(c)
+		if p.receiving() && (p.Action != "idle" || p.Fire != "" || p.Sensors.Fire != "" || p.Sensors.Link != "" || drained || cd != p.Reuse || p.SectorScan != 0) {
 			p.unmoor()
 		}
 		if p.grid == z {
-			if p.Engine.Grace > 0 && (energy != p.Energy || cd != p.Reuse || p.SectorScan != 0) {
+			if p.Engine.Grace > 0 && (drained || cd != p.Reuse || p.SectorScan != 0) {
 				p.releaseJump(now)
 			}
 			z.refreshTether(p, now)

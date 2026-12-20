@@ -11,6 +11,7 @@ type fittingLoad struct {
 }
 
 type batteryPlan struct {
+	Screen   *screenUnit   `json:"screen,omitempty"`
 	Link     *fittingLoad  `json:"link,omitempty"`
 	Hull     int           `json:"hull"`
 	Capacity int           `json:"capacity"`
@@ -33,13 +34,18 @@ func (p *pilot) fittedBatteries() *batteryPlan {
 	}
 	b := &batteryPlan{Hull: p.Active, Capacity: p.cell(0), Recharge: p.cell(1)}
 	for i, k := range p.Equipment.Instruments[p.Active] {
+		if k > 0 {
+			if a := p.systemAt(i); a != nil && a.Role == nullifierRole {
+				b.Screen = p.screenPrice(a, i)
+				continue
+			}
+		}
 		if k < 8111 || k > 8116 {
 			continue
 		}
 		if a := p.systemAt(i); a != nil && a.Role == linkRole && p.unmet(a.Need) == "" && !linkBarredHull(p.Active) {
 			_, _, draw := p.systemBill(a, 0)
 			b.Link = &fittingLoad{Slot: i, Unit: a.ID, Steps: p.systemLength(a), Draw: draw}
-			break
 		}
 	}
 	for i, ammo := range p.Magazines[p.Active] {

@@ -97,6 +97,10 @@ func (k meterRack) reserve(v fittedShip, p *pilot, use *rackUse) string {
 			}
 		}
 		switch a.Role {
+		case nullifierRole:
+			if id > 0 && v.Slots[droneSlot] != 0 && float64(f.Bandwidth)*screenStat(v.Hull, a, "dronePenalty") < 15 {
+				return "反拦截器上线后带宽不足 15 Mbit/s，请先卸下固定无人机组"
+			}
 		case "surge":
 			if surge {
 				return "每艘舰只可安装一台弧光微型折跃推进器"

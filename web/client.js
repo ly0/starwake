@@ -1,3 +1,4 @@
+import { fieldStrip } from './fieldguard.js'
 import { netPanel, diverted } from './interdiction.js'
 import { flightControl } from './flightcontrol.js'
 import { stationIssue, stationNote, stationBrief, canMeasurePort } from './stationpass.js'
@@ -1338,6 +1339,7 @@ function receiveSelf(m) {
   s.aidWatch?.refresh()
   s.clinic?.refresh()
   netPanel($('#field-contact'),s)
+  fieldStrip($('#field-screen'),s)
   watchField(s, updateDOM)
   interference(m, updateDOM)
   paintReceivers()
@@ -1397,6 +1399,9 @@ function receiveSelf(m) {
         ? '<span class="fold-shift">避让 ' + flight.shiftM.toLocaleString('en-US') + ' m</span>'
         : '') +
       (m.action === 'align' || m.action === 'spool' ? '<button data-act="stop">取消校准</button>' : '')
+    if (m.inbound?.screened || m.interdiction?.screened) {
+      banner += ' <span class="screen-receipt" title="服务端已在下达起跳指令时确认保护。设备到期后仍保留本次落点。">免疫牵滞</span>'
+    }
     if (flight?.inbound?.dock && flight.inbound.order && m.action === 'cross') {
       banner += '<button class="stay-outside" data-act="stayOutside" data-key="' + flight.inbound.order + '" title="保留当前航线、落点和速度，取消抵达后的自动停靠">留在站外</button>'
     }
@@ -2196,6 +2201,7 @@ function act(op, subject, offsetKM = 0) {
     return siloDecision(s, id, send, toast, guide)
   }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if (op === 'fieldScreen') return circuits.screen($('#field-screen').dataset.binding)
   if (op === 'fieldSource') {
     if (s.self?.interdiction?.source) select(s.self.interdiction.source)
     return

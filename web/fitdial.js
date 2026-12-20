@@ -205,7 +205,7 @@ function bay(s, v, w) {
  <div class="ft-hardpoints">${mounting('炮台', n.turrets, f.turrets)}${mounting('发射器', n.launchers, f.launchers)}</div>
  <div class="ft-holds">
  <button type="button" data-do="ftCargo" title="打开舰船货舱">${icon('cargo', 18)} 货舱 <b class="${items(s.self) > n.hold ? 'loss' : ''}">${fmt(items(s.self))} / ${fmt(n.hold)} m³</b></button>
- <div class="ft-bay-drone">${seat(s, v, w, 4, 27, '')}<button type="button" data-do="ftBand" data-index="4" title="无人机挂舱 · 带宽 ${used}/${f.bandwidth} Mbit/s">无人机 <b>${used} / ${f.bay} m³</b></button></div>
+ <div class="ft-bay-drone">${seat(s, v, w, 4, 27, '')}<button type="button" data-do="ftBand" data-index="4" title="无人机挂舱 · 带宽 ${used}/${n.band} Mbit/s">无人机 <b>${used} / ${f.bay} m³</b></button></div>
  </div>
  </div>`
 }

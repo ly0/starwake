@@ -1,3 +1,4 @@
+import { fieldSettings } from './fieldguard.js'
 import { battery, chamber, fitsCharge } from './gunstock.js'
 import { esc, item, dots, num } from './chartkit.js'
 import { labelOf, hotkey, carriedAt } from './fitdata.js'
@@ -32,10 +33,14 @@ export function phase(r) {
   if (r.id>=8111&&r.id<=8116)return r.cold?'链路断开':r.tuned?'接管链已接入':'首轮校准'
   if (r.delay && !r.cold) return '蓄能'
   if (!r.left || r.cold) return '冷却'
+  if(r.id>=8117&&r.id<=8120)return '反拦截生效'
   return r.repeat?'连续运行':'本轮后停机'
 }
 export function remaining(r) { return !r?0:r.delay&&!r.cold?r.delay:r.cold?r.left+(r.cool||0):r.left||r.cool||0 }
-export const duration = (r,a) => Math.min(1,Math.max(0,r?(r.left?r.left/r.length:(r.cool||0)/(a?.stats?.recastMS/200||1)):0))
+export const duration = (r,a,h) => {
+  const cooldown=fieldSettings(a,h)?.cool||a?.stats?.recastMS/200||1
+  return Math.min(1,Math.max(0,r?(r.left?r.left/r.length:(r.cool||0)/cooldown):0))
+}
 export const rackState = (s,i) => ({tab:'shipSystems',sysSlot:i,product:carriedAt(s,body(s),i)?.id||0,sysTab:'rack'})
 export function deviceButton(s,i,id,a) {
   const r=at(s,i),off=id<0, state=off?'离线':phase(r), name=labelOf(i)+' · '+a.name, key=hotkey(i)
@@ -43,11 +48,11 @@ export function deviceButton(s,i,id,a) {
   const pack=battery(a)?chamber(s,i):null
   const ammo=item(s,pack?.id)
   const summary=battery(a)?fitsCharge(a,ammo)?ammo.name+' × '+num(pack.units)+(pack.wear?' · 磨损 '+dots(pack.wear/10000,3)+'%':''):'弹仓空 · 点击装填':''
-  const text=[name+'　['+key+']',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
+  const text=[name+'　['+key+']',a.role==='nullifier'&&'起跳前启动 · 免疫区域牵滞 · 单体干扰仍生效',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
     s.self.docked?'打开装配':r?.repeat?'点击在本轮结束后停止':'点击操作　·　右键打开舰载系统'].filter(Boolean).join('\n')
   const v=readUnit(s,i)
   const supply=battery(a)?(pack?.units||0):v?.count && v.fuel>0 ? Math.floor(stock(readings(s),v.fuel)/v.count):null
-  return `<button type="button" class="fc-cell sw-device${off?' offline':''}${r?(r.cold?' sw-restart':r.delay?' pending':' executing'):''}" data-key="system-${id}-${i}" data-flight="${i}" style="--arc:${(duration(r,a)*360).toFixed(1)}deg" title="${esc(text)}" aria-keyshortcuts="${key}" aria-label="${esc(name+' · '+state)}">${plate(a,'',false)}<i class="fc-bezel"></i><kbd>F${i%8+1}</kbd>${time?'<em>'+clockText(time).replace(' s','')+'</em>':off?'<em>停</em>':supply!=null?'<small>'+num(supply)+'</small>':''}${r?.repeat?'<b>↻</b>':''}</button>`
+  return `<button type="button" class="fc-cell sw-device${off?' offline':''}${r?(r.cold?' sw-restart':r.delay?' pending':' executing'):''}" data-key="system-${id}-${i}" data-flight="${i}" style="--arc:${(duration(r,a,body(s))*360).toFixed(1)}deg" title="${esc(text)}" aria-keyshortcuts="${key}" aria-label="${esc(name+' · '+state)}">${plate(a,'',false)}<i class="fc-bezel"></i><kbd>F${i%8+1}</kbd>${time?'<em>'+clockText(time).replace(' s','')+'</em>':off?'<em>停</em>':supply!=null?'<small>'+num(supply)+'</small>':''}${r?.repeat?'<b>↻</b>':''}</button>`
 }
 // Hold the dock, orbit, item and socket version constant until the order
 // reaches the ship. The server is authoritative about power, mass and aim.

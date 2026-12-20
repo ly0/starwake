@@ -1,0 +1,95 @@
+#field-screen {
+  --accent: #a6dbf5;
+  --fill: 0%;
+  display: grid;
+  grid-template-columns: 24px max-content minmax(0, 1fr) auto min-content;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 33px;
+  margin-top: 2px;
+  border: 0;
+  border-inline-start: 2px solid var(--accent);
+  background:
+    linear-gradient(var(--accent) 0 0) left bottom / var(--fill) 2px no-repeat,
+    linear-gradient(98deg, #2e59654a, #15233324),
+    #08141eef;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  padding: 3px 9px 4px 6px;
+  cursor: pointer;
+  text-shadow: none;
+}
+#field-screen[hidden] {
+  display: none;
+}
+#field-screen:disabled {
+  cursor: default;
+  opacity: 1;
+}
+#field-screen:is(:hover, :focus-visible):enabled {
+  background-color: #1c4557;
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+#field-screen small {
+  color: #b0c6d5;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#field-screen output {
+  color: #dfedf5;
+  white-space: nowrap;
+}
+#field-screen kbd {
+  padding: 0 4px;
+  line-height: 17px;
+  font:
+    11px/17px ui-monospace,
+    monospace;
+  min-width: 23px;
+  box-sizing: border-box;
+  text-align: center;
+  border: 1px solid #9dc5df61;
+  background: #03101bad;
+}
+#field-screen:is([data-phase='on'], [data-phase='set']) {
+  --accent: #80ecd2;
+  background-color: #0b242b;
+}
+#field-screen:is([data-phase='late'], [data-phase='wait'], [data-phase='low']) {
+  --accent: #f1bf80;
+}
+@media (max-width: 1300px) {
+  #field-screen {
+    gap: 5px;
+    padding-inline: 4px;
+    grid-template-columns: 19px max-content minmax(0, 1fr) auto min-content;
+  }
+  #field-screen svg {
+    width: 18px;
+  }
+}
+
+.screen-receipt {
+  display: inline-block;
+  color: #82efd9;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+#overview .screen-leg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 13px 8px;
+  padding: 3px 7px;
+  border-left: 2px solid #65d8c9;
+  color: #91e8d7;
+  font-size: 12px;
+  background: linear-gradient(90deg, #183f47cf, #16343687);
+}
