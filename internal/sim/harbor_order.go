@@ -45,6 +45,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Grading     *millFactors      `json:"grading,omitempty"`
 	Debit       *printDebit       `json:"debit,omitempty"`
 	Cut         *scrapCut         `json:"cut,omitempty"`
 	Factory     *factoryReceipt   `json:"factory,omitempty"`
@@ -79,6 +80,8 @@ type workQuote struct {
 	Mounts      *instrumentPanel  `json:"mounts,omitempty"`
 }
 type workView struct {
+	MillBerth   int64             `json:"millBerth,omitempty"`
+	MillStock   stockpile         `json:"millStock,omitempty"`
 	Cutting     *salvageCard      `json:"cutting,omitempty"`
 	Made        *prismPiece       `json:"made,omitempty"`
 	Holds       *bayManifest      `json:"holds,omitempty"`
@@ -216,6 +219,12 @@ func (t *workTx) populate(c Command) {
 		}
 		if t.item.Branch == "prize" && t.item.Role == "blue" {
 			t.coreQuote()
+		}
+	}
+	if p.Citadel != 0 && (t.req.Page == "stead" || millOrderAction(t.req.Action)) {
+		v.MillBerth = p.Citadel
+		if home := t.refineSite(); home != nil {
+			v.MillStock = home.Vault[p.ID]
 		}
 	}
 	if c.Value == 1 || t.req.Page == "market" {
@@ -423,7 +432,7 @@ func (t *workTx) plan() string {
 	if p.Citadel != 0 && rackOrder(r.Action) {
 		return t.privateFitting()
 	}
-	if p.Citadel != 0 && r.Action != "reclaimStarter" {
+	if p.Citadel != 0 && r.Action != "reclaimStarter" && !millOrderAction(r.Action) {
 		if !strings.HasPrefix(r.Action, "yard") || r.Ticket != p.Citadel || !t.atCitadel(t.h.Yards[r.Ticket]) {
 			return "当前停靠在城塞，请在本城塞使用本地服务"
 		}
@@ -444,6 +453,9 @@ func (t *workTx) plan() string {
 	if p.SlingMS > 0 {
 		return "转接完成后才能交割"
 	}
+	if millOrderAction(r.Action) {
+		return t.fractionate()
+	}
 	switch r.Action {
 	case "yardLaunchShip", "yardShipIn", "yardShipOut", "yardKitIn", "yardKitOut", "yardOreIn", "yardOreOut":
 		return t.holdPlan()
@@ -453,8 +465,6 @@ func (t *workTx) plan() string {
 		return t.startStationKeel()
 	case "barter":
 		return t.barter()
-	case "compactOre", "splitAir", "sinter", "refineBatch":
-		return t.fractionate()
 	case "yardFill", "yardEmpty", "yardSignal":
 		return t.signalPlan()
 	case "fieldFit":

@@ -210,7 +210,7 @@ func TestLunarAssay(t *testing.T) {
 				t.Fatal("not consumed")
 			}
 			for _, f := range row {
-				gain := f[1] * info.Yield / 10000 * 2
+				gain := f[1] * 2 * info.Yield / 10000
 				if v.Quote.Changes[f[0]] != gain || after.Stock[f[0]]-v.Stock[f[0]] != gain {
 					t.Fatal("quantity", k, f, gain, v.Quote.Changes)
 				}

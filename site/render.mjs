@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一份蓝图还能做几批</h2><p>按 Shift+U 查 32 种制剂蓝图。带着副本去制造中心，或把剩余次数转让给其他驾驶员。</p></div>${linkArrow(guide('formulary-266'),'查看制剂蓝图')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>冰矿该送到哪座环厂</h2><p>拿五批压缩蓝冰比较两座设施，看看锶包合物为何要合批计算。</p></div>${linkArrow(guide('grading-267'),'查看提炼明细')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

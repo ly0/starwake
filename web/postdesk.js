@@ -816,7 +816,7 @@ function rack(s, v, b, y, d) {
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
  ${shelfSwitch(y,b,d,bin,a,stationStock(b),fieldStock)}
  ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件', available)}
- ${a ? badge(s, a, true) + fittingPreview(y,a) + workcellPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {bin}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline', bin }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${a ? badge(s, a, true) + fittingPreview(y,a) + workcellPreview(y,a,s) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {bin}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline', bin }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 
@@ -1261,7 +1261,8 @@ export function receive(c, m) {
   if (!v.yardTab && deployable(a)) v.yardTab = 'deploy'
   if (!v.yardTab && linked(a)) v.yardTab = 'rack'
   const plant = v.yardTab==='workshop' && a?.fabrication?.formula && y.list.find(x=>x.item===5344||x.item===5345)
-  v.focusPost = plant?.id || y.list[0].id
+  const moored = v.yardTab==='mill' && y.list.find(x=>x.id===m.millBerth)
+  v.focusPost = moored?.id || plant?.id || y.list[0].id
   c.need()
 }
 function retainSeat(v) {

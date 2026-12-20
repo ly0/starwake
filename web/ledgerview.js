@@ -87,6 +87,7 @@ function destinationFor(a) {
     product:a.stats?.rack?a.id:0,sysAmmo:a.id,sysMode:a.stats?.rack?'browse':'control'
   })
   if(a.stats?.reaction) return jump('stead','使用配方',{product:a.stats.reaction,yardTab:'workshop'})
+  if(a.distill)return jump('stead','冰矿提炼',{product:a.id,yardTab:'mill'})
   if(a.reclaim)return jump('stead','炉坯回收',{product:a.id,yardTab:'mill'})
   if(a.fabrication?.formula && a.branch!=='partial')return jump('stead','反应生产',{product:a.id,yardTab:'workshop'})
   if (hasKeel(a)) return jump('stead','设施生产',{product:a.id,yardTab:'workshop'})

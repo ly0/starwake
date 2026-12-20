@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.266.0",
+  "version": "0.267.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -65,6 +65,7 @@
     "test:aircover": "go test ./internal/sim -count=1 -run '^Test(GarrisonTeam|Rehearsal)' && node tests/tubeselection.mjs && node tests/yardacademy.mjs --wing-layout && node tests/yardacademy.mjs sortie aircover",
     "test:airframes": "node tests/fighterformation.mjs && node tests/fighterviews.mjs && node tests/flightbench.mjs && node tests/castingmarket.mjs --fighters && node tests/flightwatch.mjs",
     "test:garrison": "go test ./internal/sim -count=1 -run '^Test(Garrison|Pier|Wall)' && node tests/flightwatch.mjs",
+    "test:grading": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Grade|HarborAssays|Fractionation|LunarAssay|CompressionRefinery)' && node tests/grading.mjs && node tests/millfloor.mjs",
     "test:reactors": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Retort|SupplyOrigins|Workcell|MaterialDesk|DeckWorks)' && node tests/retorts.mjs && node tests/opticcasts.mjs --reactors && node tests/stocksheet.mjs && node tests/deckworks.mjs",
     "test:gas": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Cloud|Compression|Survey|Pressure|SupplyOrigins)' && node tests/opticcasts.mjs --gases && node tests/harvesting.mjs && node tests/pressfleet.mjs && node tests/stocksheet.mjs",
     "test:precision": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Mineral|Machine|Component|WorkshopBill|DeckWorks|SupplyOrigins|Workcell|MaterialDesk|ScrapCut)' && node tests/opticcasts.mjs --precision && node tests/precision.mjs --collect",

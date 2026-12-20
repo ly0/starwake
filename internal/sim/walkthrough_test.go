@@ -36,6 +36,13 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "grading" || stage == "gradeHold" {
+		*clock = time.Now().Unix() - anchorWeek - 86400 - 900 - 3600
+		a, p, _ := gradingFixture(t, w, clock, ids, stage == "gradeHold")
+		*clock = time.Now().Unix()
+		saveChartFixture(t, w, path, p, a)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "berthwatch" {
 		*clock = time.Now().Unix()
 		p, q := berthwatchPair(t, w)

@@ -106,7 +106,8 @@ function single(s, v, d) {
     ${yieldLine(q)}
     ${pads(qty(v, 'lots' + k, n, n, 1, act + '份数'), tab('fullStack', '全部', { k, n }, 'small'), tab('mill', act, { data }, 'primary', why))}
     ${note(esc(why) || location, why || gas ? 'ct-gold' : '')}
-    ${pair('成品留在原处', bins[row.mode])}
+    ${pair('成品留在原处',bins[row.mode])}
+    ${(row.item===7710||row.result===7710)?pads(jump('stead','蓝冰提炼',{yardTab:'mill',product:7710},'small')):''}
     ${guide()}`
 }
 

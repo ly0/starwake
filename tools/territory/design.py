@@ -6,6 +6,7 @@ import argparse
 import collections
 import hashlib
 import json
+import grading
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -155,7 +156,10 @@ def issue(tag,r,t,slot,volume,need,p,risk):
         name=f'{manufacturer} {model} {sign}'
     elif group=='rig':
         code={'yield':'R','shield':'D','labor':'F'}[tag]
-        name=f'{manufacturer} {"--中大超"[size]}型{rigs[r]}改装 {code}{p["domain"]:02} {roman[t]}'
+        model = rigs[r]
+        if tag == 'yield' and r == 'ore':
+            model, t = grading.label(5000+j, p)
+        name=f'{manufacturer} {"--中大超"[size]}型{model}改装 {code}{p["domain"]:02} {roman[t]}'
         price=3500*size*size*t+int(volume/5)
     elif group=='neural':
         score=max([p.get(a,0) for a in columns]+[0])
@@ -703,7 +707,8 @@ import dewglass
 dewglass.install(offer,folio)
 import retort
 retort.install(offer,courses,folio)
-edition = dict(version=149,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
+grading.install(offer,courses,folio)
+edition = dict(version=150,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'
 if __name__=='__main__':
