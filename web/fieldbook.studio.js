@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { castingArchive } from './profilemesh.js'
 import { template, unpackCasting, linkage, positionParts, castingBounds } from './partsweep.js'
 import { customsModule, inhabited } from './fieldtypes.js'
 import { quayMetal } from './quaymetal.js'
@@ -16,7 +17,8 @@ async function load(model, signal) {
   const packet = packed
     ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
     : response
-  const { parts, eye } = unpackCasting(await packet.arrayBuffer(), 10000 + model.id)
+  const bytes = await packet.arrayBuffer()
+  const { parts, eye } = unpackCasting(packed ? castingArchive(bytes, true) : bytes, 10000 + model.id)
   if (parts.length !== model.parts.length || parts.some((x, i) => x.role !== model.parts[i]))
     throw Error('部件目录与模型不符')
   return { parts, eye, model }
@@ -248,8 +250,13 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
       node.visible = !(dim && flags.only) && !(before && customsModule(node.name))
       node.position.copy(joint.offset)
       node.quaternion.copy(joint.q)
-      node.material = dim ? quiet : flags.ink ? ink
-        : d.beacon && d.beacon.index + 1 === part ? d.beacon.emitter : d.material
+      node.material = dim
+        ? quiet
+        : flags.ink
+          ? ink
+          : d.beacon && d.beacon.index + 1 === part
+            ? d.beacon.emitter
+            : d.material
     }
   }
   function draw(now) {

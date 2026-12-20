@@ -2,9 +2,9 @@ import {constants,readdirSync,existsSync,lstatSync,readFileSync,copyFileSync,wri
 import {posix as path} from 'node:path'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import sharp from 'sharp'
-import {rearrange} from '../web/profilemesh.js'
+import {rearrange,castingArchive} from '../web/profilemesh.js'
 import {out,project,source,get,href,resource,guide,figurePath,photos,displays,home,external,filmURL,clips} from './paths.mjs'
 
 const stage=path.resolve(project,'.build/library-assets')
@@ -172,6 +172,18 @@ async function picture(key,name,small){
   }
   publishAsset(stored,dest)
 }
+// Validate the actual archived bytes, including the gzip stream, before
+// exposing any model. Both the desktop and public readers use this codec.
+function storeModel(src,dest,transform){
+  const raw=readFileSync(source(src))
+  const packed=transform(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
+  const file=gzipSync(packed,{level:9})
+  const plain=gunzipSync(file)
+  const decoded=transform(plain.buffer.slice(plain.byteOffset,plain.byteOffset+plain.length),true)
+  if(!raw.equals(Buffer.from(decoded)))throw Error('Model round trip failed '+src)
+  put(dest,file)
+  return file.length
+}
 export async function assets(){
   const pending=[]
   mkdirSync(stage,{recursive:true})
@@ -224,22 +236,25 @@ export async function assets(){
     'flightgroups.js','flightline.js','flightline.choice.js','flightline.css','flightline.json','flightline.studio.js']) copy('web/'+f)
   const page='web/flightline.html'
   put(page,adapt(page,get(page).replace('data-mesh="raw"','data-mesh="gzip"')))
+  let bytes=0, models=0
   for(const {model} of JSON.parse(get('web/flightline.json')).ships){
-    const raw=readFileSync(source('web/media/hulls/'+model+'.bin'))
-    const packed=rearrange(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
-    if(!raw.equals(Buffer.from(rearrange(packed,true))))throw Error('Incorrect hull packet '+model)
-    put('web/media/hulls/'+model+'.swh',gzipSync(packed,{level:9}))
+    const base='web/media/hulls/'+model
+    bytes+=storeModel(base+'.bin',base+'.swh',rearrange)
+    models++
   }
   for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.signal.js','fieldbook.beacon.js','fieldbook.court.js','fieldbook.css','fieldbook.json','fieldmetal.js','fieldtypes.js'])copy('web/'+f)
   const decks='web/fieldbook.html'
   put(decks,adapt(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
   for(const {id} of JSON.parse(get('web/fieldbook.json'))){
     const base='web/art/mill/'+id
-    put(base+'.swd',gzipSync(readFileSync(source(base+'.bin')),{level:9}))
+    bytes+=storeModel(base+'.bin',base+'.swd',castingArchive)
+    models++
   }
   for(let id=5332;id<=5345;id++){
-    put('docs/ramparts-197/'+id+'.swd',gzipSync(readFileSync(source('web/art/mill/'+id+'.bin')),{level:9}))
+    bytes+=storeModel('web/art/mill/'+id+'.bin','docs/ramparts-197/'+id+'.swd',castingArchive)
+    models++
   }
+  console.log('Verified',models,'lossless 3D archives,',bytes,'bytes')
   for(const f of ['web/logo.svg','tools/ship/Courier.png'])copy(f)
   for(const f of ['theme.css','reader.js','bridge.js'])copy('site/'+f,f)
   let next=0

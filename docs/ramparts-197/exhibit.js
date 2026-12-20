@@ -2,6 +2,7 @@
 // The public copy is gzip-compressed. The original bytes include an asset
 // checksum and the door planes from which the server builds its approaches.
 import * as T from 'three'
+import { castingArchive } from '../../web/profilemesh.js'
 import { unpackCasting, template, linkage, positionParts, castingBounds } from '../../web/partsweep.js'
 import { quayMetal } from '../../web/quaymetal.js'
 import { plateStock } from '../../web/casttextures.js'
@@ -15,7 +16,7 @@ export async function assembly(id, signal) {
   const data = packed
     ? await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     : await r.arrayBuffer()
-  return unpackCasting(data, 10000 + id)
+  return unpackCasting(packed && !embedded ? castingArchive(data, true) : data, 10000 + id)
 }
 
 export async function dockView(canvas, report) {

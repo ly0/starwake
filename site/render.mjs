@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>五支中队，一艘运输舰</h2><p>航道设在归潮堡另一侧。先派 60 架舰载机出发，到位后再接应白鹭号。</p></div>${linkArrow(guide('aircover-252'),'跟着机群出港')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从港口看见一座城市</h2><p>沿循光天垒的一号口进港，对照两艘货舰的外形，再拆开极轴级控制塔。</p></div>${linkArrow(guide('harbortour-253'),'走进三维展厅')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
