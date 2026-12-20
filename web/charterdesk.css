@@ -3024,3 +3024,63 @@
   background: #23556a7a;
 }
 .ct-recovery ~ .ct-postline .btn {scroll-margin-top: 68px}
+
+/* Regional production readout. All values remain aligned when the
+   fitting window is narrowed alongside a second industrial order. */
+.ct-desk .wc-info {
+  display:block;
+  margin: 13px 0;
+  padding: 11px 12px;
+  background: linear-gradient(107deg,#16344585,#0f1b290a);
+  border-top: 1px solid #668da44a;
+  border-left: 2px solid #6497b6;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align:left;
+}
+.ct-desk .wc-info h4 {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px 9px;
+  flex-wrap:wrap;
+  font-size:13px;
+  font-weight:500;
+  color:#e1f1ff;
+  margin:0;
+}
+.ct-desk .wc-info h4 span {font-size:12px; color:#9eb7ca}
+.ct-desk .wc-info p{margin:5px 0;line-height:1.55;color:#a6c7df;font-size:12px}
+.ct-desk .wc-info small{color:#9bb4c8;line-height:1.55;font-size:11px;margin-top:6px;white-space:normal}
+.ct-desk .wc-info table{
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  white-space:normal;
+  line-height:1.5;
+  margin:6px 0;
+}
+#content .ct-desk .wc-info :is(th,td){
+  white-space:normal;
+  color:#bdd5e8;
+  font-weight:400;
+  vertical-align:middle;
+  padding:7px 3px;
+  font-size:12px;
+  text-align:right;
+  border-bottom:1px solid #7594ad27;
+}
+#content .ct-desk .wc-info th:first-child{width:35%;text-align:left;}
+#content .ct-desk .wc-info :is(td,.wc-total td) {color:#96e1cf}
+#content .ct-desk .wc-info :is(.wc-skip th,.wc-skip td,.wc-none,thead th){color:#92a9bf;font-size:11px;}
+.ct-desk .wc-info td b {color:#eec47b; font-weight:500}
+.ct-desk .wc-info th small{margin:0; color:#9db7cf}
+.ct-desk .wc-total{ background:#4783ad24}
+.ct-desk .wc-info .wc-total :is(th,td){font-weight:500;}
+.ct-desk .wc-job{ border-left-color:#63b6a7 }
+.ct-desk .wc-return{ border-left-color:#caac75 }
+@container desk (width<570px){
+  .ct-desk .wc-info {padding:8px 6px;}
+  #content .ct-desk .wc-info :is(td,th) {font-size:11px;padding:5px 1px;}
+}

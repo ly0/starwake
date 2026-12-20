@@ -2,20 +2,49 @@ import { game } from './harness.mjs'
 import { charter } from './chartpilot.mjs'
 import assert from 'node:assert/strict'
 
+const industrial = process.argv.includes('--industrial')
+const sequence = (start, n) => Array.from({ length: n }, (_, i) => start + i)
+const articles = industrial
+  ? [5426, 5427, 5428, 5432, 5433, 5434, ...sequence(5446, 8), ...sequence(5488, 111)]
+  : sequence(5454, 34)
 await game(
   async (pilot, errors) => {
     const a = await charter(pilot, 0, 1490, 948)
     await a.shortcut('market', 'r')
-    await a.input('match', '驻防改装')
-    await a.wait(() => document.querySelectorAll('.ct-lot').length === 34)
+    if (!industrial) {
+      await a.input('match', '驻防改装')
+      await a.wait(() => document.querySelectorAll('.ct-lot').length === 34)
+    }
     const seen = new Set()
     a.p.on('response', (response) => {
-      const source = /\/art\/mill\/(54\d\d)\.bin$/.exec(response.url())
+      const source = /\/art\/mill\/(5[45]\d\d)\.bin$/.exec(response.url())
       if (source && response.ok()) seen.add(+source[1])
     })
-    for (let id = 5454; id <= 5487; id++) {
+    for (const id of articles) {
+      if (industrial) await a.input('match', id)
       await a.click('.ct-lot[data-id="' + id + '"]')
       await a.wait((i) => messages.workshop?.item === i, id)
+      if (industrial) {
+        await a.set('属性')
+        const model = a.p.locator('[data-workcell="' + id + '"]')
+        await model.waitFor()
+        const caption = await model.innerText()
+        assert.match(caption, /低安/)
+        const page = await a.p.locator('.ct-read').innerText()
+        assert.doesNotMatch(
+          page,
+          /NaN|undefined|capitalSaving|outsideLaw|shopCost|shopTime|shopMaterial|reactionTime/,
+        )
+        if (id === 5598) {
+          assert.match(caption, /-7\.03%/)
+          assert.match(caption, /-0\.37%/)
+        }
+        if (id === 5426) assert.match(caption, /禁止安装/)
+        if ([5426, 5548, 5555, 5598].includes(id)) {
+          await model.scrollIntoViewIfNeeded()
+          await a.stable('profile' + id)
+        }
+      }
       await a.hit('inspectArt')
       await a.wait(
         (i) =>
@@ -26,7 +55,10 @@ await game(
       )
       const buttons = a.p.locator('.ct-inspect .ct-segments .btn')
       assert.ok((await buttons.count()) >= 3)
-      const example = [5454, 5457, 5458, 5463, 5465, 5469, 5470, 5479, 5487].includes(id)
+      const example = [
+        5426, 5447, 5501, 5521, 5538, 5548, 5555, 5568, 5583, 5598, 5454, 5457, 5458, 5463, 5465, 5469,
+        5470, 5479, 5487,
+      ].includes(id)
       if (example) {
         await a.p.waitForTimeout(460)
         await a.stable('whole' + id)
@@ -54,9 +86,9 @@ await game(
       assert.ok(seen.has(id), 'missing model ' + id)
       console.log('inspected', id)
     }
-    assert.equal(seen.size, 34)
+    assert.equal(seen.size, articles.length)
     assert.deepEqual(errors, [])
-    console.log('PASS 34 individual station casts in Chrome')
+    console.log('PASS', articles.length, 'individual station casts in Chrome')
   },
   { serverBinary: process.env.SW_SYSTEM_SERVER, states: [{ Docked: true }] },
 )

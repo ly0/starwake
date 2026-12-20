@@ -9,21 +9,22 @@ import (
 // Manufacturing lots match batch profiles from the engineering registry.
 // Starwake's materials, industrial specializations and prices are independent.
 type assemblyPlan struct {
-	Hull        int       `json:"hull,omitempty"`
-	Parent      int       `json:"parent,omitempty"`
-	LaunchOnly  bool      `json:"launchOnly,omitempty"`
-	BaseSeconds int       `json:"baseSeconds,omitempty"`
-	Service     string    `json:"service"`
-	Inputs      stockpile `json:"inputs"`
-	Seconds     int       `json:"seconds"`
-	Fee         int       `json:"fee"`
-	Units       int       `json:"units"`
-	Batches     int       `json:"batches"`
-	Ceiling     int       `json:"ceiling"`
-	Domain      int       `json:"domain"`
-	Area        string    `json:"area"`
-	Why         string    `json:"why,omitempty"`
-	Measured    bool      `json:"measured"`
+	Performance *productionRecord `json:"performance,omitempty"`
+	Hull        int               `json:"hull,omitempty"`
+	Parent      int               `json:"parent,omitempty"`
+	LaunchOnly  bool              `json:"launchOnly,omitempty"`
+	BaseSeconds int               `json:"baseSeconds,omitempty"`
+	Service     string            `json:"service"`
+	Inputs      stockpile         `json:"inputs"`
+	Seconds     int               `json:"seconds"`
+	Fee         int               `json:"fee"`
+	Units       int               `json:"units"`
+	Batches     int               `json:"batches"`
+	Ceiling     int               `json:"ceiling"`
+	Domain      int               `json:"domain"`
+	Area        string            `json:"area"`
+	Why         string            `json:"why,omitempty"`
+	Measured    bool              `json:"measured"`
 }
 
 func factoryDomain(v *article) (string, int) {
@@ -34,9 +35,6 @@ func factoryDomain(v *article) (string, int) {
 	case "planet":
 		return "forge", 11
 	case "drone":
-		if v.Branch == "fighter" {
-			return "yard", 14
-		}
 		return "forge", 4
 	case "rig":
 		return "forge", 6
@@ -66,6 +64,16 @@ func factoryDomain(v *article) (string, int) {
 		if v.Branch == "implant" {
 			return "invent", 17
 		}
+	case "capital", "electronic":
+		// Installed systems and their consumables. Sealed, recovered
+		// and otherwise field-only objects remain outside the factory.
+		if v.Field {
+			return "", 0
+		}
+		if productProcess(v, "forge") == "ammo" {
+			return "forge", 8
+		}
+		return "forge", 9
 	case "rift":
 		if v.Branch == "kit" {
 			return "forge", 9
@@ -74,6 +82,9 @@ func factoryDomain(v *article) (string, int) {
 			return "invent", 13
 		}
 	case "supply":
+		if v.Branch == "siegeStock" || v.Branch == "flak" {
+			return "forge", 8
+		}
 		if v.Branch == "partial" {
 			return "alloy", 3
 		}
@@ -92,50 +103,8 @@ func factoryDomain(v *article) (string, int) {
 	}
 	return "", 0
 }
-func (x *stead) regionBonus(a *article) float64 {
-	field := "law"
-	if x.security() <= 0 {
-		field = "dark"
-	} else if x.security() < .5 {
-		field = "rim"
-	}
-	return max(1., a.Stats[field])
-}
-func (x *stead) productionBonuses(v *article, domain int) (float64, float64, float64) {
-	cost, duration, material := 1., 1., 1.
-	if x.model().Branch == "works" {
-		cost *= .95
-		duration *= 1 - .05*float64(x.model().n("size"))
-		material *= .99
-	}
-	for _, m := range x.Parts {
-		if !m.On {
-			continue
-		}
-		a := product(m.Item)
-		switch a.Branch {
-		case "labor":
-			// Rig families cover different production sectors. Large rigs can
-			// cover a range of adjacent categories, unlike specialized small rigs.
-			d := a.n("domain")
-			if d%20 != domain%20 && d%7 != v.ID%7 && a.n("size") < 4 {
-				continue
-			}
-			f := x.regionBonus(a) / 100
-			cost *= 1 + a.Stats["cost"]*f
-			duration *= 1 + a.Stats["time"]*f
-			material *= 1 + a.Stats["material"]*f
-		case "yield":
-			if (a.Role == "ore" && domain == 1) || (a.Role == "react" && domain >= 2 && domain <= 3) {
-				material *= 1 - min(.3, math.Abs(a.Stats["quality"])/100*x.regionBonus(a))
-				duration *= 1 + min(0., a.Stats["time"])*.01
-			}
-		}
-	}
-	return max(.1, cost), max(.1, duration), max(.5, material)
-}
 func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
-	if v == nil {
+	if v == nil || n < 1 || n > 1000 {
 		return nil
 	}
 	if m := t.keelSheet(x, v, n); m != nil {
@@ -160,7 +129,8 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	} else {
 		m.Seconds = 25 + min(3600, v.Price/10)
 	}
-	cost, duration, material := x.productionBonuses(v, domain)
+	m.Performance = t.productionRecord(x, v, key)
+	cost, duration, material := m.Performance.Cost, m.Performance.Duration, m.Performance.Material
 	if key == "refine" {
 		material *= (1 - .02*float64(t.p.subject(102))) / t.p.mind.mult("refine")
 	}
@@ -168,7 +138,7 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 		duration *= 1 - .04*float64(t.p.subject(82))
 	}
 	duration *= t.p.mind.less("factory")
-	m.Seconds = max(1, int(math.Ceil(duration*float64(n*m.Seconds))))
+	m.Seconds = batchSeconds(m.Seconds, n, duration)
 	m.Fee = max(1, int(math.Ceil(float64(v.Price*m.Units)*cost*float64(200+x.workBasis(t, key))/10000)))
 	ingredients := []int{}
 	stored := func(k string) int { return pickArticle("stores", k) }
@@ -215,8 +185,10 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 		m.Inputs.add(lunarBrace, m.Units)
 	}
 	for _, k := range ingredients {
-		count := math.Ceil(float64(m.Units*costBasis) * .58 * material / float64(len(ingredients)*product(k).Price))
-		m.Inputs.add(k, max(1, int(count)))
+		// Form the unmodified bill for one manufacturing run before
+		// applying the efficiency once to the whole lot.
+		base := max(1, int(math.Ceil(float64(m.Units/n*costBasis)*.58/float64(len(ingredients)*product(k).Price))))
+		m.Inputs.add(k, batchInput(base, n, material))
 	}
 	if v.n("dies") > 0 {
 		sealInputs(m, v, material)
@@ -278,6 +250,7 @@ func (t *workTx) facilityOperation(x *stead) string {
 			}
 			total += n
 		}
+		q.Production = m.Performance
 		q.Charge += m.Fee
 		rate := x.workBasis(t, m.Service)
 		pay := m.Fee/(200+rate)*rate + m.Fee%(200+rate)*rate/(200+rate)

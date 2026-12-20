@@ -26,6 +26,8 @@ type shipSystemSpec struct {
 }
 
 type article struct {
+	Applies   []string   `json:"applies,omitempty"`
+	Process   string     `json:"process,omitempty"`
 	Pattern   *prismRule `json:"pattern,omitempty"`
 	Flight    *shipSystemSpec
 	Placement *fieldPermit       `json:"placement,omitempty"`

@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if x.get('applies'):
+        from workcell import kit
+        kit(k)
+        return
     if 5370 <= k <= 5373 or k in (5383,5384) or 5387 <= k <= 5392:
         from firing_room import emit
         emit(k)

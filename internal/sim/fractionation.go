@@ -285,11 +285,11 @@ func (t *workTx) fractionate() string {
 }
 func (t *workTx) reactionSheet(x *stead, v *article, n int) *assemblyPlan {
 	i := v.ID - impureFirst
-	_, duration, material := x.productionBonuses(v, 3)
+	report := t.productionRecord(x, v, "alloy")
 	bill := v.n("gasBill")
-	m := &assemblyPlan{Area: "粗矿反应 · 配方随成品返还", Measured: true, Batches: n, Ceiling: v.Batch[3], Units: v.Batch[1] * n, Domain: 3, Service: "alloy",
-		Inputs: stockpile{rainbowCake: n * v.Batch[1], upperAir: max(n, int(math.Ceil(float64(bill*n)*material))), chartFirst + i: 1}}
-	m.Seconds = max(1, int(math.Ceil(float64(v.Batch[0]*n)*duration*t.p.mind.less("factory")*(1-.04*float64(t.p.subject(116))))))
+	m := &assemblyPlan{Performance: report, Area: "粗矿反应 · 配方随成品返还", Measured: true, Batches: n, Ceiling: v.Batch[3], Units: v.Batch[1] * n, Domain: 3, Service: "alloy",
+		Inputs: stockpile{rainbowCake: batchInput(v.Batch[1], n, report.Material), upperAir: batchInput(bill, n, report.Material), chartFirst + i: 1}}
+	m.Seconds = batchSeconds(v.Batch[0], n, report.Duration*t.p.mind.less("factory")*(1-.04*float64(t.p.subject(116))))
 	m.Fee = max(1, serviceLevy(m.Units*v.Price, 200+x.workBasis(t, "alloy")))
 	if n < 1 || n > m.Ceiling {
 		m.Why = "超出反应批次上限"

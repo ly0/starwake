@@ -175,17 +175,17 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 	}
 	cost, duration, material, fee := 1., 1., 1., 200
 	if x != nil {
-		cost, duration, material = x.productionBonuses(v, m.Domain)
+		m.Performance = t.productionRecord(x, v, m.Service)
+		cost, duration, material = m.Performance.Cost, m.Performance.Duration, m.Performance.Material
 		fee += x.workBasis(t, m.Service)
 		m.LaunchOnly = x.factoryLaunch(r.Hull)
 	}
 	for k, per := range r.Inputs {
 		// Material efficiency is per job, with a minimum of one per run.
-		qty := math.Round(float64(per*n)*material*100) / 100
-		m.Inputs[k] = max(n, int(math.Ceil(qty)))
+		m.Inputs[k] = batchInput(per, n, material)
 	}
 	skill := (1 - .04*float64(t.p.subject(77))) * (1 - .03*float64(t.p.subject(82)))
-	m.Seconds = max(1, int(math.Ceil(float64(r.Seconds*n)*duration*skill*t.p.mind.less("factory")-1e-8)))
+	m.Seconds = batchSeconds(r.Seconds, n, duration*skill*t.p.mind.less("factory"))
 	base := v.Price * m.Units
 	if r.Hull != 0 {
 		base = codex.Hulls[r.Hull].Price

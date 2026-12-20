@@ -126,6 +126,11 @@ export function originOf(book, a) {
     headline='超大型改装 · 火控与点防御'
     hint='校准 '+b.cal+'。天弧额外命中 '+b.jumpExtra+' 艘，每跳保留率增加 '+b.retainExtra*100+' 个百分点。锁定数 +'+b.lockExtra+'，扫描分辨率 +'+b.resolutionPct+'%，锁定距离 +'+b.lockReachPct+'%。点防御范围 +'+b.flakReachPct+'%，耗电 '+b.flakCostPct+'%。低安和零安的百分比加成乘以 '+b.rim+'。'
     kit=[5399,5385,5386]
+  } else if (a.applies) {
+    headline = a.role==='react'?'精炼环厂 · 反应改装':'工业与制造 · 工程改装'
+    hint = (a.stats.capitalSaving?'洄湾系列在低安专门优化旗舰组件。':'') + '在属性页核对各航区的修正。按 Shift + O 进入远港设施，按尺寸选择建筑，在「装配」中选改装件。拆除会损毁设备。'
+    kit = book.articles.filter(m => m.stats?.key && m.group==='base' && m.stats.size===a.stats.size && (a.role!=='react'||m.branch==='foundry')).map(m => m.id)
+    next.push(...book.articles.filter(r => r.applies && r.branch===a.branch && r.stats.domain===a.stats.domain && r.id!==a.id).map(r=>r.id))
   } else if(isProcessor(a)){
     const rig=rigTip(a)
     headline=rig.headline

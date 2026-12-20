@@ -84,8 +84,8 @@ const services = {
   yard: '重载船台',
   drydock: '巨构船台',
   serum: '生化反应',
-  alloy: '合金反应',
-  polymer: '聚合反应',
+  alloy: '复合反应',
+  polymer: '混合反应',
   invent: '发明实验室',
   refine: '精炼服务',
   library: '科研服务',
@@ -706,6 +706,7 @@ function generator(s, v, b, y, d, m) {
  ${localSale(s, b, y, fuel, count)}
  </div>`
 }
+import {workcellIssue, workcellPreview, productionPanel} from './workcell.js'
 import {processorIssue, fittedBoard, fittingPreview} from './stationoptics.js'
 import {shelf,shelfRead,shelfSwitch,recoveryBar} from './fittingstore.js'
 
@@ -750,7 +751,7 @@ function rack(s, v, b, y, d) {
   }
   const lock = a && (why || (!available(a) ? '所选仓库没有可安装的库存' : ''))
   const ordnanceBlock = (part,offline=false) => {
-    const rig=processorIssue(s,y,part)
+    const rig=processorIssue(s,y,part)||workcellIssue(s,y,part)
     if(rig)return rig
     const kind=({1548:'制导炸弹发射器',4186:'点防御炮'})[part?.stats?.family]
     if (!kind) return ''
@@ -812,7 +813,7 @@ function rack(s, v, b, y, d) {
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
  ${shelfSwitch(y,b,d,bin,a,stationStock(b),fieldStock)}
  ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件', available)}
- ${a ? badge(s, a, true) + fittingPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {bin}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline', bin }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${a ? badge(s, a, true) + fittingPreview(y,a) + workcellPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {bin}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline', bin }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 
@@ -986,7 +987,7 @@ function workshop(s, v, b, y, d) {
     a.group !== 'study' &&
     a.role !== 'heart' &&
     !(a.id >= 5335 && a.id <= 5339) &&
-    !(a.group === 'supply' && !hasKeel(a) && !['stores', 'partial'].includes(a.branch)) &&
+    !(a.group === 'supply' && !hasKeel(a) && !['stores', 'partial','siegeStock','flak'].includes(a.branch)) &&
     a.branch !== 'prize' &&
     a.branch !== 'seal' &&
     a.branch !== 'accelerator'
@@ -1004,6 +1005,7 @@ function workshop(s, v, b, y, d) {
  ${pair('产出', num(m.units) + ' 件')}${pair('耗时', remaining(m.seconds))}
  ${pair('安装费用', credit(m.fee))}${pair('产出体积', cubic(m.units * a.volume))}
  </div>`}
+ ${productionPanel(s,m.performance)}
  ${note(esc(m.why || guard), 'caution')}
  ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count: n, ...(fromStation?{mode:'barge'}:{}) }, a.id, 'primary', guard || m.why || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
      : note(b.item === k && b.request.count === n ? '该商品无法通过本设施制造。' : '正在计算材料需求…')

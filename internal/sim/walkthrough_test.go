@@ -53,6 +53,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "workcell" || stage == "reactionCell" {
+		*clock = time.Now().Unix()
+		a, b, _ := workcellPair(t, w, ids, stage)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "trimDock" || stage == "trimLive" {
 		*clock = time.Now().Unix()
 		a, b, _ := trimPair(t, w, ids, stage)

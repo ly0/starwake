@@ -68,6 +68,8 @@ for (const model of types) {
     assert(!(await p.locator('#shore-link').isVisible()))
     await snapshot('city-' + model.id)
     await p.keyboard.press('Control+F9')
+    // Tether can engage before the independent berth transfer has cleared.
+    await wait(() => !messages.self.docked && !messages.self.portClock?.hold)
     await row.click({ button: 'right' })
     await p.locator('#context [data-context=citadelDock]').click()
     await berth()

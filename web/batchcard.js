@@ -3,6 +3,7 @@ import { ring, ringStat, ringFacts } from './projectors.js'
 import { moduleMarks, waveUnit } from './waves.js'
 import { waveNames,phaseNames,sizeNames } from './prismatic.js'
 import { panelTip, panelUnit } from './stationpower.js'
+import {workcellTags, workcellFacts, workcellAttribute} from './workcell.js'
 import { adjustmentNames, isProcessor, rigTags } from './stationoptics.js'
 import { originOf } from './provenance.js'
 import { installationRadius } from './stationgauge.js'
@@ -49,7 +50,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
-          rigTags(a),
+          rigTags(a),workcellTags(a),
           panelTip(a)?.tags,
           a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):
@@ -568,7 +569,7 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => !workcellAttribute(a,k) && !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
         panelUnit(a,k)?.[0] ? panelUnit(a,k)[0] :
@@ -606,10 +607,10 @@ export function dataSheet(s, a) {
     .map(([k, n]) => pair(statNames[k], dots(n) + '%', 'ct-bad'))
     .join('')
   const slot =
-    a.group === 'module'
+    a.group === 'module'||a.group === 'rig'
       ? ['', '低槽', '中槽', '高槽', '服务槽', '改装槽', '核心'][a.slot]
       : a.group === 'neural'
         ? '槽位 ' + a.slot
         : ''
-  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',ring(a)?ringStat(a,'pulseClass',a.stats.pulseClass):a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${ringFacts(a)}${defences}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
+  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',ring(a)?ringStat(a,'pulseClass',a.stats.pulseClass):a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${ringFacts(a)}${defences}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${workcellFacts(a)}${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
 }

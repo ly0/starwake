@@ -266,6 +266,11 @@ func (t *workTx) adjustPlant(x *stead) string {
 		before = x.readStationCell(t.z.world.gateTime())
 	}
 	if r.Action == "yardFit" {
+		// Apply location restrictions on insertion. Buildings that already
+		// contain an old installation can still be loaded and dismantled.
+		if v.n("outsideLaw") > 0 && (x.security() >= .5 || x.model().Branch != "foundry") {
+			return "反应改装仅能安装在高安以外的精炼环厂"
+		}
 		if rippleMount(v) && x.hasRipple(v.ID) {
 			return "每座建筑只能安装一台同种涟波投射器"
 		}
