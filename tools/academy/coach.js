@@ -53,7 +53,11 @@
       return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
-    if (course === 'watch' || course === 'arc') {
+    if (course === 'undertow') {
+      document.querySelector('[data-act=leaveField]:not([hidden])')?.focus()
+      return
+    }
+    if (course === 'watch' || course === 'arc' || course === 'signal' || course === 'ripple') {
       if (!s.self.defenseDeck?.session) {
         panel.close()
         const btn = document.querySelector('#services [data-act=gunPost]')
@@ -90,6 +94,19 @@
     ) {
       openBrief()
     }
+  })
+  let linked = false,
+    confirmed = 0
+  window.addEventListener('message', (e) => {
+    if (
+      e.origin !== portal ||
+      e.source !== parent ||
+      e.data?.exercise !== exercise ||
+      e.data.type !== 'range-return'
+    )
+      return
+    linked = e.data.linked === true
+    confirmed = e.data.contacts.filter((n) => n > 0).length
   })
   const receive = panel.message
   panel.message = (m) => {
@@ -141,6 +158,64 @@
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
+      if (course === 'signal') {
+        const deck = s.self.defenseDeck
+        if (stage >= 3) return '两项回传完成'
+        if (!deck?.session) return '接管归潮堡 · 定向干扰'
+        const target = deck.contacts?.find((t) => s.entities.find((e) => e.id === t.id)?.name === '满江')
+        if (!target || target.left < 0) return '选择满江 · 等待锁定'
+        if (target.left > 0) return '正在扫描雷达频段'
+        advance(1)
+        const rack = deck.racks.find((r) => r.mount === 5360)
+        if (rack?.clip.charge !== 8338) return '雷达 · 强度 ' + target.strength
+        advance(2)
+        // A lucky hit before tuning is still a genuine report from the ship.
+        // Credit this step only when the post also confirms a tuned hit.
+        if (rack.beam?.hit && rack.beam.target === target.id) sessionStorage.setItem(key + '-tuned', '1')
+        if (linked && sessionStorage.getItem(key + '-tuned') === '1') {
+          advance(3)
+          return '两项回传完成'
+        }
+        return '定频完成 · 等待两项回传'
+      }
+      if (course === 'ripple') {
+        const deck = s.self.defenseDeck
+        if (linked || stage >= 3) {
+          advance(3)
+          return '同次放电 · 两船均命中'
+        }
+        if (!deck?.session) return '接管归潮堡 · 标定空域'
+        const wave = s.scene.hazards?.find((h) => h.shape === 'ripple' && h.sender === deck.host)
+        if (wave) {
+          advance(2)
+          return '距放电 ' + (wave.fuseMS / 1000).toFixed(1) + ' 秒'
+        }
+        if (document.querySelector('#gun-relief.ripple-fix[open]')) advance(1)
+        return stage === 2 ? '回报 ' + confirmed + ' / 2　·　可换机架重试' : '两船相隔 14 km'
+      }
+      if (course === 'undertow') {
+        if (stage >= 3) return '已驶出场界 · 跃迁解锁'
+        const wave = s.scene.hazards?.find((h) => h.shape === 'ripple' && h.weapon === 5364)
+        if (wave) {
+          advance(1)
+          return '预警倒计时 ' + (wave.fuseMS / 1000).toFixed(1) + ' 秒'
+        }
+        const field = s.scene.hazards?.find((h) => h.shape === 'rippleField' && h.weapon === 5364)
+        const meter = s.self.interdiction
+        if (field && meter?.source === field.sender) {
+          if (meter.depth > 0) advance(2)
+          if (stage === 2 && meter.depth === 0) {
+            advance(3)
+            return '安全出界'
+          }
+          return (meter.depth ? '场内 ' : '场外 ') + (Math.abs(meter.margin) / 1000).toFixed(2) + ' km'
+        }
+        return stage === 2
+          ? '场已消散 · 请重开本场'
+          : stage === 1
+            ? '未进入场内 · 请重开本场'
+            : '等待投射请求'
+      }
       if (course === 'arc') {
         const v = s.self.defenseDeck
         if (!v?.session) return '归潮堡 · 接管驻港火控'

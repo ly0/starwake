@@ -11,7 +11,7 @@ func TestRehearsalAdmission(t *testing.T) {
 			t.Fatal("unlisted course", bad)
 		}
 	}
-	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc"} {
+	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow"} {
 		t.Run(course, func(t *testing.T) {
 			c, err := NewRehearsal(course)
 			if err != nil {
@@ -28,8 +28,8 @@ func TestRehearsalAdmission(t *testing.T) {
 			if e := w.Restore(c.Ledger, names); e != nil {
 				t.Fatal(e)
 			}
-			// Only the student's first seat is admitted in Chrome. A second
-			// online pilot must never be required to keep the other gate alive.
+			// Chrome admits the student first. Each remote gate must already
+			// work before any local receiver or range officer has joined.
 			if e := w.JoinClient(c.IDs[0], c.Names[0], 0, c.Data[0], "s3", 143); e != nil {
 				t.Fatal(e)
 			}
@@ -79,6 +79,8 @@ func TestRehearsalAdmission(t *testing.T) {
 				if p.sector != other.Realm || !p.receiving() {
 					t.Fatal("transit", p.notices)
 				}
+			case "signal", "ripple", "undertow":
+				testPracticeSignals(t, w, c)
 			case "arc":
 				if !p.Docked || p.Citadel != s.Fort || len(p.grid.vacant) != 6 {
 					t.Fatal("arc post", p.Citadel, s)

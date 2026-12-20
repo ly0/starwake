@@ -1,5 +1,6 @@
 // The public landing page can list the curriculum without a running game.
 // Start the verified process only for an explicit launch.
+import { receivers } from './receivers.mjs'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -129,6 +130,42 @@ const courses = [
       '观察 13.75 秒倒计时和各次跳弧，等全部退役舰解体。漏舰可重开本场。',
     ],
   ],
+  [
+    'signal',
+    '来波辨频',
+    '定向电子战',
+    '1–2 分钟',
+    '满江驾驶恒火号驶入测试航道。从归潮堡辨认旗舰的感应频段，装上匹配的脚本，读取驾驶舱回传的干扰和速度变化。',
+    [
+      '接管驻港火控，选满江，按 L 锁定。等四根频段柱出现。',
+      '在 F1 机架选雷达定频，点「装入脚本」。核对强度 72。',
+      '对满江先后按 F1 和 F2，接收阻塞和停滞两次回传。',
+    ],
+  ],
+  [
+    'ripple',
+    '两船之间',
+    '空域投射',
+    '约 1 分钟',
+    '满江和层帆的船高差 14 km。找出能同时覆盖两艘船的坐标，用一台涟波投射器放电，等两艘船各自回报。',
+    [
+      '接管驻港火控，选满江，按 F1 打开标定台。无需锁定。',
+      '保留 X、Y 坐标，把 Z 调到 0。核对满江和层帆都在名单内，再确认投射。',
+      '等 20 秒，看两艘船同时回报。漏舰可用 F2 重新标定。',
+    ],
+  ],
+  [
+    'undertow',
+    '逆浪出航',
+    '封锁场脱离',
+    '约 1 分钟',
+    '这次由舟远操作归潮堡。你在飞砾号的驾驶舱里，监视位置固定的预警球面，在封锁场生效后驾驶轻舰离开。',
+    [
+      '保持停船，点上方「请求投射」。让舟远确认你当前的位置。',
+      '等 20 秒。预警结束后，确认场界仪显示「牵滞中」。',
+      '点「驶出场界」，等舰船加速并越过边界。限时为场的 60 秒寿命。',
+    ],
+  ],
 ]
 const catalog = courses.map(([course, name, topic, time, story, steps], i) => ({
   course,
@@ -167,6 +204,7 @@ export async function school(game, assets) {
     roster: catalog,
     catalog,
     blueprint,
+    receivers,
     attach: await readFile(join(base, 'coach.js'), 'utf8'),
     routes: new Set(catalog.map((x) => '/?yard=' + x.course)),
   }

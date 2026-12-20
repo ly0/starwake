@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>霁海湾的二十秒</h2><p>把十公里的作用球放到航道前方。炮手从两张视图校正位置，舰外驾驶员决定驶离、避开阻塞还是冲出场界。</p></div>${linkArrow(guide('ripple-246'),'查看涟波投射')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>来当一次炮手，再开船逃出去</h2><p>满江和层帆相隔 14 km。把脉冲落在两船之间，再换到飞砾号舰桥，从封锁里飞出去。</p></div>${linkArrow(guide('range-247'),'看三场实操')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

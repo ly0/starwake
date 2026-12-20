@@ -25,7 +25,7 @@
         <aside>
           <div class="step">
             <h2>训练科目</h2>
-            <samp>01 — 10</samp>
+            <samp id="course-count"></samp>
           </div>
           <div id="courses" role="group" aria-label="军团演习目录"></div>
         </aside>
@@ -80,6 +80,11 @@
         <button type="button" id="panel" disabled>任务面板</button>
         <button type="button" id="next" class="primary" hidden>下一场 →</button>
       </div>
+      <section id="receiver-link" hidden aria-label="陪练舰实时遥测">
+        <span id="relay-caption">演习回传</span>
+        <div id="readings"></div>
+        <button id="request-wave" hidden type="button" class="primary">请求投射</button>
+      </section>
       <iframe
         title="军团演习驾驶舱"
         id="game"

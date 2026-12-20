@@ -274,11 +274,12 @@ func (r *harborClass) launch(i int, stop int64, position axis3) {
 }
 
 func NewRehearsal(course string) (Rehearsal, error) {
-	var radio bool
+	var radio, watch bool
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "watch", "arc":
+	case "watch", "arc", "signal", "ripple", "undertow":
+		watch = true
 		lead = watchLead
 	case "sweep", "silence", "break", "balance", "approach":
 		radio = true
@@ -295,7 +296,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	if err := r.organize(); err != nil {
 		return Rehearsal{}, err
 	}
-	if course == "watch" || course == "arc" {
+	if watch {
 		if err := r.raiseWatch(); err != nil {
 			return Rehearsal{}, err
 		}
@@ -313,7 +314,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	stop := chapter.Stops[0]
 	p := r.passengers[0]
 	switch course {
-	case "watch", "arc":
+	case "watch", "arc", "signal", "ripple", "undertow":
 		if err := r.joinWatch(); err != nil {
 			return Rehearsal{}, err
 		}
@@ -361,5 +362,11 @@ func NewRehearsal(course string) (Rehearsal, error) {
 		chapter.Data = append(chapter.Data, data[pilot.ID])
 	}
 	chapter.Ledger = shared
+	// Chrome always occupies the first seat. Leave stops in route order.
+	if course == "undertow" {
+		chapter.IDs[0], chapter.IDs[1] = chapter.IDs[1], chapter.IDs[0]
+		chapter.Names[0], chapter.Names[1] = chapter.Names[1], chapter.Names[0]
+		chapter.Data[0], chapter.Data[1] = chapter.Data[1], chapter.Data[0]
+	}
 	return *chapter, nil
 }

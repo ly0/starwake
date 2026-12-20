@@ -56,9 +56,11 @@ try {
     assert(game && (await game.evaluate(() => !!sessionStorage.swGuest && !localStorage.swPilot)))
     assert.equal(await p.isVisible('#notice'), false)
     await game.waitForSelector(
-      [link('watch'), link('arc')].includes(p.url())
+      [link('watch'), link('arc'), link('signal'), link('ripple')].includes(p.url())
         ? '#services [data-act=gunPost]'
-        : '#dialog[open] #content',
+        : p.url() === link('undertow')
+          ? '#world'
+          : '#dialog[open] #content',
     )
     return game
   }
@@ -77,7 +79,7 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 10)
+    assert.equal(await p.locator('#courses button').count(), 13)
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -86,6 +88,7 @@ try {
     const f = await ready()
     const room = [...rooms.values()].find((x) => x.live?.origin === new URL(f.url()).origin)
     assert(room && !room.live.wing && room.game.blueprint)
+    assert.equal(!!room.live.partner, ['signal', 'ripple', 'undertow'].includes(k))
     console.log('begin', k)
     await shot(k + '-start')
     return { room, f }
@@ -104,7 +107,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 10)
+      assert.equal(status.workshops, 13)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -128,6 +131,9 @@ try {
           'sweep',
           'watch',
           'arc',
+          'signal',
+          'ripple',
+          'undertow',
           'cast',
           'balance',
           'break',
@@ -149,7 +155,10 @@ try {
             ),
             [],
           )
-          if (course === 'approach' || (width === 1600 && course === 'cast'))
+          if (
+            course === 'approach' ||
+            (width === 1600 && ['signal', 'cast', 'ripple', 'undertow'].includes(course))
+          )
             await shot(course + '-' + width)
           if (width === 1600 && course === 'break') await shot('lights')
         }
@@ -215,13 +224,28 @@ try {
       const keys = process.argv.slice(2)
       const list = keys.length
         ? keys
-        : ['contract', 'balance', 'break', 'relay', 'approach', 'sweep', 'cast', 'watch', 'arc']
+        : [
+            'contract',
+            'balance',
+            'break',
+            'relay',
+            'approach',
+            'sweep',
+            'cast',
+            'watch',
+            'arc',
+            'signal',
+            'ripple',
+            'undertow',
+          ]
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'arc') {
+        if (['signal', 'ripple', 'undertow'].includes(k)) {
+          await receiverTrial(k, p, f, shot, state, artifacts)
+        } else if (k === 'arc') {
           await f.click('#services [data-act=gunPost]')
           await f.waitForSelector('#gunpost .arc-face')
           await f.locator('[data-bp=select]').filter({ hasText: '退役 01' }).first().click()
@@ -351,6 +375,8 @@ try {
     }
   } catch (e) {
     console.error(
+      await p.innerText('#readings').catch(() => ''),
+      await p.innerText('#notice').catch(() => ''),
       await p.innerText('#tip').catch(() => ''),
       await p.innerText('#metrics').catch(() => ''),
       errors,
@@ -445,4 +471,122 @@ async function guardConvoy(p, f, shot) {
   }
   await f.waitForSelector('.pier-status[data-phase=safe]', { timeout: 30000 })
   assert.match(await f.innerText('.pier-status'), /61,?200 CR/)
+}
+
+async function receiverTrial(course, p, f, shot, state, folder) {
+  const cover = async () => {
+    if (!folder) return
+    await p.mouse.move(0, 0)
+    await p.setViewportSize({ width: 2210, height: 1390 })
+    if (course === 'signal' || course === 'ripple') await f.click('[data-bp=track]')
+    const lens = await f.addStyleTag({
+      content:
+        'body > :not(#viewport,#gunpost), #gunpost > :not(.bp-glass) {visibility:hidden!important}#gunpost{background:transparent!important}',
+    })
+    if (course === 'signal' || course === 'ripple') {
+      await p.waitForTimeout(550)
+      if (course === 'ripple') {
+        await p.mouse.move(1110, 720)
+        for (let i = 0; i < 4; i++) await p.mouse.wheel(0, 185)
+      }
+    }
+    await p.waitForTimeout(750)
+    await p.screenshot({ type: 'jpeg', quality: 97, path: join(folder, course + '-cover.jpg') })
+    if (course === 'ripple' || course === 'signal') {
+      await p.mouse.move(1100, 755)
+      await p.mouse.down()
+      await p.mouse.move(course === 'ripple' ? 1390 : 1220, 830, { steps: 9 })
+      await p.mouse.up()
+      await p.waitForTimeout(460)
+      await p.screenshot({ type: 'jpeg', quality: 97, path: join(folder, course + '-side.jpg') })
+    }
+    if (course === 'signal') {
+      await p.mouse.move(1100, 740)
+      await p.mouse.down()
+      await p.mouse.move(895, 710, { steps: 9 })
+      await p.mouse.up()
+      await p.waitForTimeout(300)
+      await p.screenshot({ type: 'jpeg', quality: 97, path: join(folder, course + '-beam.jpg') })
+    }
+    await lens.evaluate((e) => e.remove())
+    await p.setViewportSize({ width: 1600, height: 1000 })
+  }
+  if (course === 'undertow') {
+    await p.waitForSelector('#request-wave:enabled')
+    await p.click('#request-wave')
+    await state(1, 14000)
+    await f.waitForSelector('#battery-warning:not([hidden])')
+    await shot('undertow-armed')
+    await state(2, 35000)
+    await f.waitForSelector('#field-contact:not([hidden])')
+    await cover()
+    await shot('undertow-barrier')
+    await f.click('[data-act=leaveField]')
+    await p.waitForTimeout(5300)
+    await shot('undertow-flight')
+    if (folder) {
+      await p.setViewportSize({ width: 2210, height: 1390 })
+      const lens = await f.addStyleTag({
+        content: 'body > :not(#viewport) {visibility:hidden!important}',
+      })
+      await p.waitForTimeout(493)
+      await p.screenshot({ type: 'jpeg', quality: 97, path: join(folder, 'undertow-boost.jpg') })
+      await lens.evaluate((e) => e.remove())
+      await p.setViewportSize({ width: 1600, height: 1000 })
+    }
+    await state(3, 51000)
+    await f.waitForSelector('#field-contact[data-mode=near]')
+    return
+  }
+  await f.click('#services [data-act=gunPost]')
+  await f.waitForSelector('#gunpost .bp-list [data-bp=select]')
+  await f.locator('.bp-list [data-bp=select]').filter({ hasText: '满江' }).first().click()
+  if (course === 'signal') {
+    await f.click('[data-bp=lock]')
+    await state(1, 42000)
+    await shot('signal-frequency')
+    await f.click('.phase-codes [data-item="8338"]')
+    await f.click('[data-bp=load]')
+    await state(2)
+    await f.waitForFunction(() => document.querySelector('.phase-eval b')?.textContent === '100%')
+    await shot('signal-loaded')
+    await p.keyboard.press('F1')
+    await p.keyboard.press('F2')
+    await state(3)
+    await p.waitForSelector('#readings .illuminated')
+    assert.match(await p.locator('#readings').innerText(), /定向干扰/)
+    assert.match(await p.locator('#readings').innerText(), /停滞网/)
+    await cover()
+  } else {
+    await p.keyboard.press('F1')
+    await f.waitForSelector('#gun-relief.ripple-fix[open]')
+    await state(1)
+    assert.equal(await f.locator('[data-risks] li').count(), 1)
+    await f.fill('[data-coordinate="2"]', '0')
+    await f.click('[data-zoom]')
+    assert.equal(await f.locator('[data-risks] li').count(), 2)
+    await shot('ripple-height')
+    await f.click('#gun-relief [data-bp=authorize]')
+    await state(2)
+    await shot('ripple-charge')
+    await cover()
+    if (process.env.SW_YARD_RELOAD === '1') {
+      const before = await f.evaluate(() => sessionStorage.swGuest)
+      await p.reload()
+      await p.waitForSelector('#stage[data-ready=true]')
+      f = p.frames().find((r) => r !== p.mainFrame())
+      assert.ok(before === (await f.evaluate(() => sessionStorage.swGuest)))
+      await f.waitForSelector('#services [data-act=gunPost]')
+      await f.click('#services [data-act=gunPost]')
+      await f.waitForSelector('.rip-card')
+      await state(2)
+      await shot('ripple-rejoined')
+    }
+    if (folder && process.env.SW_YARD_RELOAD !== '1') {
+      await f.waitForSelector('canvas[data-bombs="rippleHit"]', { timeout: 31000 })
+      await shot('ripple-hit')
+    }
+    await state(3, 35000)
+    assert.equal(await p.locator('#readings .illuminated').count(), 2)
+  }
 }

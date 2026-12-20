@@ -1,6 +1,10 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
 
 // Reserve the anchor interval and the slowest magazine in the exercise
 // clock. No command sent by a connected pilot can change either clock.
@@ -17,10 +21,20 @@ func (r *harborClass) raiseWatch() error {
 	fuel := pickArticle("stores", "fuel")
 	fit := []int{exchange, 5393, 5385, 5376, 5395, 5397, 5377, 5393, 5374, 5381, 5372, 5389}
 
-	if r.syllabus.Course == "arc" {
-		fit = []int{exchange, arcUnit, 5385, 5372, 5389, 5468}
-	}
 	locker := stockpile{8324: 600, 8325: 450, 8326: 120, 8327: 120, 8328: 90, 8329: 15, 8330: 10, flakID: 4000}
+	switch r.syllabus.Course {
+	case "arc":
+		fit = []int{exchange, arcUnit, 5385, 5372, 5389, 5468}
+	case "signal":
+		fit = []int{exchange, 5360, 5358, 5356, 5352, 5351, 5350, 5372, 5389}
+		locker = stockpile{8335: 1, 8336: 1, 8337: 1, 8338: 1, 8339: 1}
+	case "ripple":
+		fit = []int{exchange, 5366, 5365, 5368, 5367, 5369, 5363, 5372, 5389}
+		locker = nil
+	case "undertow":
+		fit = []int{exchange, 5364, 5372, 5389}
+		locker = nil
+	}
 	material := locker.copy()
 	material.add(fort, 1)
 	material.add(core, 1)
@@ -58,7 +72,7 @@ func (r *harborClass) raiseWatch() error {
 	if err = work(exchange, "yardEnable", 0); err != nil {
 		return err
 	}
-	for _, id := range []int{8324, 8325, 8326, 8327, 8328, 8329, 8330, flakID} {
+	for _, id := range slices.Sorted(maps.Keys(locker)) {
 		if err = work(id, "yardKeep", locker[id]); err != nil {
 			return err
 		}
@@ -99,6 +113,10 @@ func (r *harborClass) joinWatch() error {
 	if r.syllabus.Course == "arc" {
 		loads = []int{0, flakID}
 	}
+	switch r.syllabus.Course {
+	case "signal", "ripple", "undertow":
+		loads = nil
+	}
 	for n, charge := range loads {
 		if charge == 0 {
 			continue
@@ -118,6 +136,17 @@ func (r *harborClass) joinWatch() error {
 	r.now += 181
 	if r.syllabus.Course == "arc" {
 		return r.towHulls(x, p)
+	}
+	switch r.syllabus.Course {
+	case "signal":
+		return r.receiver(x, 1, 156, 0)
+	case "ripple":
+		if err := r.receiver(x, 1, 13, -7); err != nil {
+			return err
+		}
+		return r.receiver(x, 2, 10, 7)
+	case "undertow":
+		return r.receiver(x, 1, 13, 0)
 	}
 	return nil
 }

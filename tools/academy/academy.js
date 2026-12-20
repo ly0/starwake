@@ -46,10 +46,14 @@ const paths = [
   'M4 12V4h8m8 0h8v8m0 8v8h-8m-8 0H4v-8m12-10 6 6-6 6-6-6zM8 16H2m22 0h6',
   'M16 3 28 8v7c0 6-6 11-12 14C10 26 4 21 4 15V8Z M16 9v12 M10 15h12 M12 19l4 4 4-4',
   'M3 21 10 9l6 13 6-15 7 10M1 21h4M8 9h4m2 13h4m2-15h4m3 10h4',
+  'M3 19h4l3-9 4 13 4-17 4 14 3-4h4M4 8h3m18 0h3',
+  'M3 16h10m6 0h10M16 3v10m0 6v10M16 6a10 10 0 1 0 .02 0M16 12a4 4 0 1 0 .02 0',
+  'M15 4a12 12 0 1 0 12 14M10 23 28 5m-10 0h10v10M17 10a6 6 0 1 0 5 6',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
   const list = one('#courses')
+  one('#course-count').textContent = '01 — ' + num(catalog.length)
   for (const [i, card] of catalog.entries()) {
     const entry = document.createElement('button'),
       text = document.createElement('span'),
@@ -75,6 +79,7 @@ function pick(card) {
     if (b.dataset.course === course) b.setAttribute('aria-current', 'true')
     else b.removeAttribute('aria-current')
   }
+  one('#courses button[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   one('#image').src = '/yard/' + course
   one('#time').textContent = plan.time
   one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
@@ -112,8 +117,102 @@ function progress(step, detail, ready) {
   stage.dataset.progress = String(step)
   stage.dataset.ready = String(ready)
 }
+const circuits = new Set(['signal', 'ripple', 'undertow'])
+const readout = one('#receiver-link'),
+  runButton = one('#request-wave'),
+  rows = one('#readings')
+const waves = {
+  jammer: '定向干扰',
+  web: '停滞网',
+  rippleWeb: '停滞网幕',
+  rippleIlluminate: '信号辉映',
+  rippleDampen: '遥感压制',
+  rippleJammer: '全频阻塞',
+  rippleDistort: '复合扰断',
+  distort: '武器扰断',
+  dampen: '感应抑制',
+  illuminate: '目标标记',
+  interdict: '跃迁扰断',
+  shackle: '近距扰频',
+}
+function reportPartner(data) {
+  if (data.patrol) {
+    const phase = data.patrol
+    rows.textContent = {
+      waiting: '正在接通归潮堡',
+      ready: '归潮堡已就绪　·　投射坐标取自本舰',
+      pending: '正在交接坐标',
+      charging: '预警 20 秒　·　保持位置',
+      active: lastStep >= 3 ? '已越过场界　·　可继续飞行' : '投射已完成　·　留意场界仪',
+    }[phase]
+    runButton.hidden = phase !== 'ready'
+    runButton.disabled = phase !== 'ready'
+  } else if (data.receivers) {
+    const entries = data.receivers.map((q) => {
+      const card = document.createElement('section')
+      const name = document.createElement('strong')
+      name.textContent = q.name + '　' + (q.offset ? 'Z ' + q.offset[2] + ' km' : '')
+      const line = document.createElement('output')
+      const info = q.effects.map(
+        ([role, , left]) => (waves[role] || '投射') + ' ' + Math.ceil(left / 5) + 's',
+      )
+      const stats = [
+        q.velocity && '限速 ' + q.velocity + ' m/s',
+        q.signature && '信号 ' + q.signature + ' m',
+        q.strength && '感应 ' + q.strength,
+        q.range && '锁距 ' + +(q.range / 1000).toFixed(2) + ' km',
+      ].filter(Boolean)
+      line.textContent =
+        q.status !== 'online' ? '等待重连' : info.length ? info.join(' · ') : '电容 ' + q.energy + '%'
+      const meters = document.createElement('small')
+      meters.textContent = stats.join(' / ')
+      card.title = [name.textContent, line.textContent, ...stats].join('　')
+      card.classList.toggle('illuminated', q.effects.length > 0)
+      card.append(name, line, meters)
+      return card
+    })
+    rows.replaceChildren(...entries)
+    frame.contentWindow.postMessage(
+      {
+        type: 'range-return',
+        exercise: active.id,
+        linked: !!data.linked,
+        contacts: data.receivers.map((q) => q.effects.length),
+      },
+      active.origin,
+    )
+  }
+}
+let lastCheck = 0
+async function exchange(order) {
+  if (!active || pending || heartbeat) return
+  const flight = active
+  runButton.disabled = heartbeat = true
+  try {
+    const sample = await api('/sync', { order })
+    if (active === flight && !pending) reportPartner(sample)
+  } catch (error) {
+    if (active === flight && !pending) {
+      rows.textContent = error.message
+      runButton.disabled = false
+      message(error)
+    }
+  } finally {
+    heartbeat = false
+    lastCheck = performance.now()
+  }
+}
+runButton.onclick = () => exchange('start')
+setInterval(() => {
+  if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
+}, 175)
 function show(value) {
   active = value
+  readout.hidden = !active || !circuits.has(catalog[active?.plan - 1]?.course)
+  runButton.hidden = true
+  readout.dataset.course = active ? catalog[active.plan - 1]?.course : ''
+  rows.textContent = '正在建立演习回传…'
+  lastCheck = 0
   stage.hidden = !active
   one('#port').hidden = !!active
   walk.hidden = true
@@ -199,7 +298,13 @@ try {
   if (session.active) show(session.active)
   button.disabled = false
   setInterval(async () => {
-    if (pending || heartbeat || (!active && document.hidden)) return
+    if (
+      pending ||
+      heartbeat ||
+      (!active && document.hidden) ||
+      (active && circuits.has(selected.course))
+    )
+      return
     heartbeat = true
     const flight = active
     try {
