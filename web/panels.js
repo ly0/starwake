@@ -154,7 +154,7 @@ const screens = {
     '军团',
     'guild',
     social,
-    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', roles: '组织管理', alliance: '联盟', access: '港务权限' },
+    { home: '军团总部', premises: '军团建筑', browse: '查找军团', frontier: '边境领地', campaign:'星座战役', roles: '组织管理', alliance: '联盟', access: '港务权限' },
   ],
   fleet: [
     '舰队',
@@ -362,6 +362,10 @@ export function panels(s, api) {
                                           : screens[v.page][2]
   function need() {
     if (!v || !s.request) return
+    if(v.page==='guild'&&v.tab==='campaign'){
+      lastRefresh=performance.now()
+      return s.request('campaign')
+    }
     if (charter.managed(v.tab)) return charter.need(context())
     if (v.tab === 'parcel' && s.features?.shipMarket) parcel.ask(s, v)
     else if (v.tab === 'press' && s.features?.industryPrints) press.ask(s, v)
@@ -543,6 +547,10 @@ export function panels(s, api) {
   function poll() {
     if (!v || shrunk) return
     updatePrompt?.()
+    if(v.page==='guild'&&v.tab==='campaign'){
+    if(!document.hidden&&performance.now()-lastRefresh>=900)need()
+    return
+    }
     if (charter.managed(v.tab)) return charter.poll(context(), !!prompt)
     if (v.tab === 'press' || v.tab === 'parcel') {
       if (!prompt && performance.now() - (v.requested || 0) > 3300) need()
@@ -740,6 +748,7 @@ export function panels(s, api) {
           docked: m.docked,
           arrival: v.arrival,
           theme: v.theme,
+          campaign: (warSite,warStar) => open('guild',{tab:'campaign',warSite,warStar},true),
           reference: v.reference,
           pair: v.pair,
           twins: v.twins,
@@ -873,6 +882,7 @@ export function panels(s, api) {
     )
   }
   function message(m) {
+    if(m.type==='campaign'&&v?.tab==='campaign'&&v.page==='guild')return refresh()
     if (v && charter.managed(v.tab)) charter.receive(context(), m)
   }
   return {

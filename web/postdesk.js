@@ -438,6 +438,7 @@ function bodyCard(s, v, b, y, d) {
     free = d.attached ? 0 : y.storage
   const live = d.ready && d.warm
   return `<div class="ct-card">
+ ${d.siege?warPanel(s,d):''}
  ${title('设施状态', '编号 ' + d.id)}
  ${badge(s, a, true)}
  <div class="ct-facts">
@@ -1026,11 +1027,11 @@ function policy(s, v, b, y, d) {
  ${pads(work('保存访问策略', 'yardPermit', d, perm.r, 0, 'primary'))}`}
  </div>
  <div class="ct-card">
- ${title(d.indoor ? '重新包装' : '设施回收', esc(d.phase))}
+ ${d.siege?warControls(s,b,d):` ${title(d.indoor ? '重新包装' : '设施回收', esc(d.phase))}
  ${d.indoor ? pair('存证等待', when(s, repackAt, '已满足')) : ''}
  ${x.retire ? pair('解除锚定', when(s, x.retire)) : ''}
  ${note(item(s, d.item).placement?.spent ? '一次性设施将在寿命结束后自行消失。' : d.indoor ? '清空物资，最后一条记录满 21 天后可在此站重新包装。' : d.mobile ? '先清空存货，并驾驶舰船接近至 2,500 m。' : '解锚前请卸下可拆卸配件，交付所有作业、撤下卖单并清空仓库。回收时改装件会被销毁。', 'caution')}
- ${item(s, d.item).placement?.spent ? '' : pads(d.mobile || (x.retire && x.retire <= s.now()) ? work(d.indoor ? '重新包装' : '回收设施', 'yardScoop', d, {}, d.item, '', d.indoor ? at || (repackAt > s.now() ? '最近一条记录不足 21 天' : rowsOf(y.locker).length ? '请先清空存货' : '') : d.mobile && !canVisit(s, b, d, 2.5) ? '接近至 2,500 m' : at) : x.retire ? work('中止解锚', 'yardAbort', d) : work('开始解锚', 'yardRemoveAll', d, {}, 0, '', item(s, d.item).branch === 'orbit' && d.ready ? '运营中的海关或吊港无法解锚' : ''))}
+ ${item(s, d.item).placement?.spent ? '' : pads(d.mobile || (x.retire && x.retire <= s.now()) ? work(d.indoor ? '重新包装' : '回收设施', 'yardScoop', d, {}, d.item, '', d.indoor ? at || (repackAt > s.now() ? '最近一条记录不足 21 天' : rowsOf(y.locker).length ? '请先清空存货' : '') : d.mobile && !canVisit(s, b, d, 2.5) ? '接近至 2,500 m' : at) : x.retire ? work('中止解锚', 'yardAbort', d) : work('开始解锚', 'yardRemoveAll', d, {}, 0, '', item(s, d.item).branch === 'orbit' && d.ready ? '运营中的海关或吊港无法解锚' : ''))}`}
  </div>
  </div><div class="ct-card">
  ${d.profile?permissions(y,d):` ${title('驾驶员访问名单', users.length + ' / 64')}
@@ -1499,4 +1500,20 @@ function register(s, v, b, y, d) {
  ${length > 1 ? pads(tab('set', '较新', { historyPage: page - 1 }, 'small', page ? '' : '已到开头'), page + 1 + ' / ' + length, tab('set', '较早', { historyPage: page + 1 }, 'small', page + 1 < length ? '' : '已到末尾')) : ''}
  ${note('仅柜主可查。按发生时间倒序保留最近 768 条记录。' + (d.indoor ? '重新包装需等待最后一条记录满 21 天。' : ''))}
  </div>`
+}
+
+function warPanel(s,d){
+ const chain=s.entities.find(e=>e.id===d.ref)?.chain||d.siege
+ return `<section class="wc-status">${title('联盟主权','['+esc(d.siege.holding)+']')}
+ ${relayPlate(s,chain,s.self.systems?.runs?.find(r=>r.target===d.ref))}
+ ${d.scuttle?pair('中枢自毁',when(s,d.scuttle),'ct-gold'):''}
+ ${pads(go('guild','查看星座战役',{tab:'campaign',warSite:d.id},'small primary'))}</section>`
+}
+function warControls(s,b,d){
+ const active=d.scuttle>0
+ const why=!d.here||b.docked||d.distance>250.001?'请驾驶舰船靠近至 250 km':!d.admin?'需要持有军团的执行官或团长权限':''
+ return title('中枢自毁',active?'正在计时':'待命')+
+  (active?pair('距解体',when(s,d.scuttle),'ct-gold'):'')+
+  note('中枢已登记主权，无法解锚。自毁将在 24 小时后解除主权、终止运输并销毁中枢与已装升级。','caution')+
+  pads(work(active?'撤销自毁':'启动自毁',active?'yardRecall':'yardScuttle',d,{},0,active?'primary':'red',why))
 }

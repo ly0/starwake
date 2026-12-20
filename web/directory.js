@@ -1,3 +1,4 @@
+import {signalAddress,orderSignal} from './campaign.js'
 import { stationIssue, stationBrief, stationReadout, stationNote } from './stationpass.js'
 import {
   wayAt,
@@ -147,12 +148,14 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
       !s.scene ||
       isolated(orbitOf(s)) ||
       !s.self ||
-      !(chosen ? chosen !== 'none' : ['all', 'base', 'asteroid'].includes(filter))
+      !(chosen ? chosen !== 'none' : ['all', 'base', 'asteroid','signal'].includes(filter))
     ) {
       return []
     }
     const id = s.scene.sector.id,
       here = orbitOf(s)
+    const nodes=(s.scene.nodes||[]).filter(n=>n.way!==here).map(n=>signalAddress(s,n))
+    if(filter==='signal'&&!chosen)return nodes
     const end = route.active() && !route.remaining() ? route.destinationWay() : null
     const extra = end != null && !wayAt(stars[id], end)[5] && gateDest(stars[id], end) == null ? end : null
     const minerals = filter === 'asteroid' || chosen === 'belts'
@@ -225,7 +228,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
       cache[slot] = { key, distant }
     }
     // Sorting a window may never reorder another window's cache.
-    return cache[slot].distant.slice()
+    return minerals||chosen && !['all','bases','ports'].includes(chosen)?cache[slot].distant.slice():cache[slot].distant.concat(nodes)
   }
   // A remote address belongs to one star system. Orbit numbers can be
   // reused across gates, and a moon entry is not a request for its port.
@@ -255,6 +258,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
   }
   const handGap = () => (s.features?.rangeSlip && s.slipRange) || 2
   function options(item) {
+    if(item?.node)return [...(s.self.docked?[]:[['depart','折航','send'],['warp10','10 km','orbit'],['warp50','50 km','orbit']]),['battle','星座战役','flag']]
     if (item?.site) {
       const site = item.site
       const result = []
@@ -421,7 +425,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
       : starKinds[a.star] + ' · ' + a.planets + ' 行星 · ' + (a.bodies.length - a.planets) + ' 卫星'
     const stand = active?.site && !active.here && !s.self.docked && !warpIssue(s, active.site)
     const thumb =
-      active && !active.here && !active.site
+      active && !active.here && !active.site && !active.node
         ? `<button class="subjectThumb" data-flyto="locateSky" aria-label="镜头对准航点" title="镜头对准此航点 [V]" style="color:${active.tone}">${port?.image || icon(active.symbol, 21)}<em>对准</em></button>`
         : `<span class="subjectThumb" style="color:${active?.tone || '#8bdbf8'}">${port?.image || icon(active?.symbol || 'orbit', 26)}</span>`
     html(
@@ -445,7 +449,7 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
   }
   function action(op, rangeKm) {
     if (!local() && !selection) return
-    if (op === 'nearGate' && adjustable(active)) {
+    if (!active?.node && op === 'nearGate' && adjustable(active)) {
       const km = rangeKm ?? (s.features?.rangeSlip ? s.slipRange : 0)
       if (km) return travelTo(s, send, route, toast, active.i, false, km)
     }
@@ -464,6 +468,13 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
   function run(op, active, tab, following) {
     menu.hidden = true
     const id = s.scene.sector.id
+    if(active?.node){
+      if(op==='battle')return open('guild',{tab:'campaign',warSite:active.node.site})
+      if(!['depart','warp','warp10','warp50','nearGate'].includes(op))return
+      if(active.system!==id||!s.scene?.nodes?.some(n=>n.site===active.node.site&&n.ticket===active.node.ticket&&n.way===active.i))
+        return toast('节点已离开航区，请重新选择',false)
+      return orderSignal(s,send,toast,active.node,op==='warp10'?10:op==='warp50'?50:0)
+    }
     if (active?.site) {
       const site = citadel(s, active.site.id)
       if (active.system !== id || !site || site.port !== active.site.port)
@@ -602,7 +613,9 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
     delete menu.dataset.id
     const port = npcTerminal(active)
     const measure = port && s.brief?.career && !s.tactical && !s.self.shuttle
-    if (active.site) {
+    if (active.node) {
+      menu.innerHTML=`<div><b style="color:${active.tone}">${active.tag}</b> · ${active.distance}<br>${esc(active.tooltip)}</div>`+options(active).map(([op,name,glyph])=>`<button data-flyto="${op}">${icon(glyph,16)}${name}</button>`).join('')
+    } else if (active.site) {
       const issue = dockIssue(s, active.site)
       menu.innerHTML =
         `<div><b style="color:${active.tone}">${active.tag}</b> · ${active.distance}<br>${esc(active.tooltip)}${issue && !active.tooltip.includes(issue) ? '<br>' + esc(issue) : ''}</div>` +

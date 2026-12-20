@@ -8,6 +8,7 @@ import {
   reportSpan,
   compassHTML,
 } from './viewdepth.js'
+import { escapeHTML as esc } from './icons.js'
 import { measuredRoutes } from './starlens.js'
 import { monitorTraffic } from './shipmap.js'
 import { makeAtlas } from './atlasboard.js'
@@ -108,8 +109,24 @@ const policy = {
   footprints: '青环 近期经过　蓝色 已到访',
   activity: '青色 在线舰长　橙色 领地',
   workforce: '金色 输出　紫色 中转　绿色 输入',
-  sovereignty: '橙色 窗口开放　蓝色 保护中　金环 首都',
+  sovereignty: '橙 开窗　蓝 保护　金环 首都　橙框 战役',
   trade: '空间站　2 → 6 座',
+}
+function galaxyBattles(rows=[]){
+  const map=new Map()
+  for (const row of rows){
+    if(!map.has(row.star))map.set(row.star,[])
+    map.get(row.star).push(row)
+  }
+  return map
+}
+export function battleSummary(rows,full=false) {
+  if(!rows?.length)return ''
+  if(rows.length===1){
+    const r=rows[0]
+    return (full?stars[r.home].name+' · ':'')+(r.count?'节点 '+r.count+' · ':r.status+' ')+(r.score?'守 '+r.score+'%':full&&r.muster?new Date(r.muster*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'')
+  }
+  return rows.length+' 场战役 · 节点 '+rows.reduce((v,r)=>v+(r.count||0),0)
 }
 function watchTint(row,now) {
   return !row ? '#476175' : now >= row.clock.mid-Math.round(324000/row.clock.factor) && now < row.clock.mid+Math.round(324000/row.clock.factor) ? '#ff9661' : '#82d3ff'
@@ -147,7 +164,7 @@ function pigment(a, meta, theme) {
     case 'activity':
       return meta.online.get(a.id) ? frost : meta.owners[a.id] ? '#ff9466' : '#4f647a'
     case 'sovereignty':
-      return watchTint(meta.watches.get(a.id),meta.snapshot?.time)
+      return meta.battles.has(a.id)?'#ffad77':watchTint(meta.watches.get(a.id),meta.snapshot?.time)
     case 'workforce':
       return laborTint[meta.crew.get(a.id)?.mode] || '#446076'
     case 'trade':
@@ -183,7 +200,7 @@ function magnitude(a, meta, theme) {
     case 'activity':
       return meta.online.get(a.id) ? 2.6 : meta.owners[a.id] ? 2.1 : 0.7
     case 'sovereignty':
-      return meta.watches.has(a.id) ? 1.7 + meta.watches.get(a.id).factor / 55 : 0.55
+      return meta.battles.has(a.id) ? 2.36 : meta.watches.has(a.id) ? 1.7 + meta.watches.get(a.id).factor / 55 : 0.55
     case 'workforce':
       return meta.crew.has(a.id) ? 2.25 : 0.6
     case 'lanes':
@@ -270,6 +287,7 @@ export function mountStars(host, home, options) {
     owners: {},
     crew: new Map(),
     watches: new Map(),
+    battles: new Map(),
     transfers: [],
     phasings: {},
     visited: new Set(),
@@ -452,7 +470,7 @@ export function mountStars(host, home, options) {
       const restore = !duration && options.atlas?.id === a.id ? options.atlas : null
       atlas.activate(a.id, restore?.way, 0, duration ? Math.max(880, duration) : 0, cam, restore)
     } else if ((scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
-      const markers=scope==='workforce'?meta.crew:meta.watches
+      const markers=scope==='workforce'?meta.crew:new Map([...meta.watches,...meta.battles])
       const b = extents(Array.from(markers.keys(), n => project(stars[n])))
       const zoom = markers.size === 1 ? groupZoom(w, h) : Math.min(48,Math.max(128,w-216)/b.w,Math.max(84,h-205)/b.h)
       cam.fly(b.x,b.y,zoom,duration)
@@ -930,6 +948,7 @@ export function mountStars(host, home, options) {
         [x, y] = p
       const labor = theme === 'workforce' && meta.crew.get(id)
       const watch = theme === 'sovereignty' && meta.watches.get(id)
+      const fighting = theme === 'sovereignty' && meta.battles.get(id)
       const flown = theme === 'footprints' && meta.recent.has(id)
       const checking = !!pin && (id === pin.a || id === pin.b)
       const selectedLeg = ranging && checking ? pin.ends[id === pin.a ? 0 : 1].selected : null
@@ -939,7 +958,7 @@ export function mountStars(host, home, options) {
         large = root || hl || key || id === reference,
         hub = hubs.has(id)
       const backup = otherStars.has(id) && !key
-      const foreground = labor || watch || large || backup || direct.has(id) || inField(src)
+      const foreground = labor || watch || fighting || large || backup || direct.has(id) || inField(src)
       const col = blocked.has(id)
         ? '#ffa7a7'
         : selectedLeg
@@ -952,7 +971,7 @@ export function mountStars(host, home, options) {
       const boost = magnitude(src, meta, theme)
       let r = size * boost * (hub ? 1.47 : 1)
       if (large) r = Math.max(r, universe ? 2.1 : regional ? 3.25 : 5)
-      const unusual = !!labor || !!watch || (eclipseView && boost > 2)
+      const unusual = !!labor || !!watch || !!fighting || (eclipseView && boost > 2)
       const trunk = customs.has(id) && !eclipseView
       if (universe && trunk) r *= 1.49
       if (
@@ -1003,6 +1022,21 @@ export function mountStars(host, home, options) {
         line(c, x - 5, y - 5, x + 5, y + 5, '#ff6767', 2)
         line(c, x - 5, y + 5, x + 5, y - 5, '#ff6767', 2)
       }
+      if(fighting){
+        const span=Math.round(Math.max(8,r+(watch?8:5)))
+        c.save()
+        c.strokeStyle='#ffc090'
+        c.lineWidth=1.4
+        c.beginPath()
+        for(const dx of [-span,span])for(const dy of [-span,span]){
+          c.moveTo(x+dx*.50,y+dy)
+          c.lineTo(x+dx,y+dy)
+          c.lineTo(x+dx,y+dy*.50)
+        }
+        c.stroke()
+        c.restore()
+        reserve(x,y,span+1)
+      }
       if(watch){
         c.save()
         c.strokeStyle=watch.capital?'#ffe09a':watchTint(watch,meta.snapshot?.time)
@@ -1052,7 +1086,7 @@ export function mountStars(host, home, options) {
         hl ||
         root ||
         flown ||
-        (labor || watch) ||
+        (labor || watch || fighting) ||
         rare ||
         (close && foreground) ||
         (!universe && hub) ||
@@ -1078,7 +1112,7 @@ export function mountStars(host, home, options) {
                       ? ink
                       : '#7992a8',
           name: src.name,
-          sub: watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
+          sub: fighting ? battleSummary(fighting) : watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
             ? '站门 ' + rangeDistance(selectedLeg.au)
             : ranging && meta.range.tone[id] && (detail || rare || large)
               ? rangeDistance(meta.range.sites[id].au)
@@ -1280,6 +1314,7 @@ export function mountStars(host, home, options) {
             sub,
             px,
             v + 9,
+            theme==='sovereignty' && kind==='system' && meta.battles.has(id) ? '#ffc197' :
             theme==='sovereignty' && kind==='system' && meta.watches.has(id)
             ? watchTint(meta.watches.get(id),meta.snapshot?.time)
             : theme === 'workforce' && kind === 'system' && meta.crew.has(id)
@@ -1382,6 +1417,7 @@ export function mountStars(host, home, options) {
                     .join('')
                 : ''
     const watch = theme==='sovereignty' && p.kind==='system' && meta.watches.get(p.id)
+    const fights = theme==='sovereignty' && p.kind==='system' && meta.battles.get(p.id)
     const labor = theme==='workforce' && p.kind==='system' && meta.crew.get(p.id)
     const lode=p.kind==='system'&&meta.phasings[p.id]
     const html = `<b>${subject}</b> ${p.kind === 'system' ? '<em style="color:' + gradeTint(s.security) + '">' + s.security.toFixed(1) + '</em>' : ''}<small>${details}</small>${summary}${lode?`<small style="color:#ffc188">虹析裂隙　·　前沿 ${lode.stage}/4　·　公开</small>`:""}`
@@ -1389,7 +1425,7 @@ export function mountStars(host, home, options) {
       tip,
       x,
       y,
-      html + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
+      html + (fights?fights.map(row=>'<small style="color:#ffc197">'+esc(battleSummary([row],true))+'</small>').join(''):'') + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
     )
   }
   function leave() {
@@ -1546,6 +1582,7 @@ export function mountStars(host, home, options) {
       meta.owners = traffic?.ownership || {}
       const fitDefense = !meta.watches.size && theme==='sovereignty'
       meta.watches = new Map((traffic?.watches||[]).map(d=>[d.realm,d]))
+      meta.battles = galaxyBattles(traffic?.campaigns)
       if(fitDefense && meta.watches.size) focus('sovereignty',home)
       const fitCrew = !meta.crew.size && theme==='workforce'
       meta.crew = new Map((traffic?.workforce?.nodes||[]).map(hub=>[hub.realm,hub]))

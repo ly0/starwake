@@ -4,6 +4,13 @@ import "math"
 
 const operationMarkerM = 240
 
+func siteRadius(way int) float64 {
+	if farKind(way) == controlSite {
+		return float64(controlRadiusM) / 1000
+	}
+	return float64(operationMarkerM) / 1000
+}
+
 // A signal has no gate tangent. The residual velocity follows the incoming
 // course, so use finite swept hulls in grid coordinates (km). Comparing
 // every pair of points on the two segments permits staggered arrivals.
@@ -59,7 +66,7 @@ func (z *sector) operationCoast(p *pilot, at axis3) operationLane {
 // pocket, persist a seat or disclose a hidden pilot through a diversion.
 func (z *sector) operationTraffic(to int, lanes []operationLane) []operationLane {
 	point := func(at axis3, size float64) { lanes = append(lanes, operationLane{at, at, size}) }
-	point(axis3{}, float64(operationMarkerM)/1000)
+	point(axis3{}, siteRadius(to))
 	h := &z.world.hub
 	h.Lock()
 	v := h.Battles[reachKey(z.info.ID, to)]
@@ -90,7 +97,7 @@ func (z *sector) operationTraffic(to int, lanes []operationLane) []operationLane
 		}
 		if q.info.Orbit == to {
 			for _, e := range q.objects {
-				if e.Docked || e.Kind == "player" || e == q.riftBeacon || (q.battle != nil && e == q.battle.ground) {
+				if e.Docked || e.Kind == "player" || e == q.riftBeacon || e == q.linkNode || (q.battle != nil && e == q.battle.ground) {
 					continue
 				}
 				if e.RimM > 0 {
@@ -140,9 +147,9 @@ func (z *sector) operationDrop(p *pilot) (*WingSeat, bool) {
 	var local [32]operationLane
 	traffic := z.operationTraffic(to, local[:0])
 	hull := approachRadius(&p.ship)
-	r := max(original.length(), hull+float64(operationMarkerM)/1000+.08)
+	r := max(original.length(), hull+siteRadius(to)+.08)
 	if p.OrbitKM > 0 {
-		r = float64(p.OrbitKM) + p.ship.rim() + float64(operationMarkerM)/1000
+		r = float64(p.OrbitKM) + p.ship.rim() + siteRadius(to)
 	}
 	axis := original.direction()
 	if axis == (axis3{}) {

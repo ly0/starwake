@@ -19,6 +19,20 @@ type yardActor struct {
 func (x *stead) shielded(now int64) bool {
 	return x.InTrust || x.Reinforced > now || x.received(now) || x.fixed() && now >= x.Born+900 && now < x.Finish
 }
+
+// A titled hub may be removed on another grid by the campaign resolver
+// or by the director's countdown. Retire the local actor and its live
+// capture links together. Never replay an explosion for a new arrival.
+func (z *sector) missingPost(id int64) {
+	if b := z.posts[id]; b != nil && b.Variant == jurisdictionHub {
+		z.stopLinks(id)
+		if b.Chain != nil && b.Chain.War != nil {
+			z.impact(&b.Entity, &b.Entity, "shatter", 0)
+			z.announce(b.Name + " · 中枢解体，主权已解除")
+		}
+	}
+	z.removePost(id)
+}
 func (z *sector) removePost(id int64) {
 	z.leavePost(id)
 	if id != 0 && id == z.strata.ID {
@@ -60,10 +74,13 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 	for i, n := range scale {
 		a.plating.Left[i] = max(0, n-x.Wounds[i])
 	}
-	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now)}
+	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now) || z.world.hub.titled(x)}
 	if x.InTrust {
 		e.Principal = ""
 		e.Chain = z.world.hub.claimInfo(x, now)
+	} else if d := z.world.hub.warGuard(x); d != nil {
+		e.Chain = z.world.hub.battleLink(d, z.world.hub.Campaigns[x.ID], nil, now)
+		e.Badge = e.Chain.Status
 	}
 	a.disabled = !x.built(now) || !x.warm()
 	// Use the same clock and state as the grid. A converted office keeps
@@ -73,7 +90,7 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		switch {
 		case model.Role == "customs" && !x.Connected:
 			e.Machinery = "frame"
-		case a.disabled || e.Immortal || e.HP <= 0 || x.well() && x.Reinforced != 0:
+		case a.disabled || e.Immortal && !z.world.hub.titled(x) || e.HP <= 0 || x.well() && x.Reinforced != 0:
 			e.Machinery = "standby"
 		default:
 			e.Machinery = "active"
@@ -144,7 +161,7 @@ func (z *sector) checkYards(frame uint64) {
 	}
 	for id := range z.posts {
 		if h.Yards[id] == nil {
-			z.removePost(id)
+			z.missingPost(id)
 		}
 	}
 	operator := ""
@@ -297,7 +314,7 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 	if raw == nil || raw.expired(now) {
 		return
 	}
-	if raw.shielded(now) {
+	if raw.shielded(now) || h.titled(raw) {
 		if p != nil {
 			p.Combat.Last = 0
 		}

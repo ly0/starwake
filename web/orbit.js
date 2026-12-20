@@ -972,7 +972,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       e.kind === 'station'
         ? terminal(e, catalog, portDesign(a, grid, e.variant || 0), preview)
         : staticModels.get(variantKey) || buildObject(e, catalog, tier)
-    const fixed = ['station', 'gate', 'asteroid', 'landmark', 'ferry', 'beacon', 'siphon'].includes(e.kind)
+    const fixed = ['station', 'gate', 'asteroid', 'landmark', 'ferry', 'beacon', 'siphon','signalNode'].includes(e.kind)
     if (fixed && e.kind !== 'station' && !moonType(e) && !operationModel(e)) staticModels.set(variantKey, obj)
     return {
       obj,

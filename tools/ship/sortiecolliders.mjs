@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { sortieDesign } from '../../web/sortieshape.js'
 import { initialYaw } from '../../web/proportions.js'
 
-const to = new URL('../../internal/sim/sortie.bin', import.meta.url)
+const single=process.argv.includes('--array')
+const to = new URL('../../internal/sim/'+(single?'control.bin':'sortie.bin'), import.meta.url)
 const parts=[]
 const unit=32760
 const c=Math.cos(initialYaw),s=Math.sin(initialYaw)
@@ -23,8 +24,8 @@ function group(list) {
   return group(list.slice(0,list.length>>1)).concat(group(list.slice(list.length>>1)))
 }
 let total=0, maxError=0
-for(let id=1;id<=26;id++){
-  const {points}=sortieDesign(9140+id).skin
+for(let id=1;id<=(single?1:26);id++){
+  const {points}=sortieDesign(single?9180:9140+id).skin
   assert.equal(points.length%9,0)
   const triangles=[]
   let furthest=0

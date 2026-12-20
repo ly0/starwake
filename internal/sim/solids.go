@@ -243,6 +243,9 @@ func (z *sector) solid() structure {
 	if z == nil {
 		return structure{}
 	}
+	if z.linkNode != nil {
+		return structure{nodeHull(), axis3{}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
+	}
 	if z.battle != nil {
 		return z.battle.body
 	}

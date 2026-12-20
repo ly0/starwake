@@ -130,7 +130,7 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	if reason := p.disabledSystem(c.Slot, a); reason != "" {
 		return reason
 	}
-	if c.Note != "" && a.Role != "sweep" {
+	if c.Note != "" && a.Role != "sweep" && a.Role != linkRole {
 		return "请重新确认设备选项"
 	}
 	if a.Branch == "commandHead" || a.Role == "shelter" || a.Role == "cloneLine" || a.Role == "bridge" || a.Role == "industryBridge" {
@@ -141,7 +141,11 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	}
 	switch a.Role {
 	case linkRole:
-		return z.checkMandate(p, a, r, false).Why
+		v := z.checkMandate(p, a, r, false)
+		if v.Why == "" && c.Note != v.Intent {
+			return "目标归属或攻守立场已变化，请重新确认"
+		}
+		return v.Why
 	case "bulkShield", "bulkPlate":
 		return z.checkRepair(p, p, a, r)
 	case "shieldRelay", "armorRelay", "powerRelay", "hullRelay":
@@ -317,6 +321,9 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 				continue
 			}
 			c := Command{Slot: i, Target: finished.Target, Mode: finished.risk, Charge: finished.Charge, Pulse: 2}
+			if a.Role == linkRole {
+				c.Note = finished.mode
+			}
 			if heavyBattery(a) {
 				// A reload takes ammunition out of the hold. Do not reserve
 				// the next magazine on a now-protected target or after a
@@ -347,6 +354,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 				if next.league == finished.league && next.site == finished.site && next.source == finished.source {
 					next.Delay, next.Tuned = 0, true
 					if !finished.Tuned {
+						z.warnIntrusion(next, now)
 						p.notice("校准完成 · 接管链保持连接")
 					}
 				}

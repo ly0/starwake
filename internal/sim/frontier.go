@@ -185,6 +185,9 @@ func (w *World) atlas(now int64, viewer ...string) json.RawMessage {
 	if rows := w.hub.publicWatches(now); len(rows) > 0 {
 		info["watches"] = rows
 	}
+	if rows := w.hub.campaignBeacons(now); len(rows) > 0 {
+		info["campaigns"] = rows
+	}
 	if len(viewer) == 1 {
 		if g := w.hub.Network.member(viewer[0]); g != nil && g.Alliance != 0 {
 			info["workforce"] = w.hub.workforceWindow(nil, g.Alliance, now)

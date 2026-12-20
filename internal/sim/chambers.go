@@ -219,6 +219,10 @@ func (z *sector) disperse() {
 	z.syncBeacon("", "", 0)
 }
 func (z *sector) farPulse(frame uint64) {
+	if farKind(z.info.Orbit) == controlSite {
+		z.openNode()
+		return
+	}
 	if farKind(z.info.Orbit) == operationField {
 		z.openOperation()
 		return

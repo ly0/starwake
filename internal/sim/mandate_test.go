@@ -87,6 +87,9 @@ func (r *claimTrial) linkOrder(i int) Command {
 	c := launchDevice(r.p[i], 0)
 	c.Pulse = 2
 	c.Target = postID(r.yard)
+	if d := r.hub.Watches[r.p[i].sector]; d != nil {
+		c.Note = battleIntent(r.g[i].Alliance, d.League)
+	}
 	return c
 }
 func (r *claimTrial) lock(t *testing.T, i int) {
@@ -154,7 +157,7 @@ func TestMandateAcquisition(t *testing.T) {
 	steps(w, 1)
 	x := w.hub.Yards[r.yard]
 	f := w.hub.Network.Frontier[p.sector]
-	if x.InTrust || x.Owner != r.p[1].ID || x.Corporation != r.g[1].ID || f == nil || f.Owner != r.g[1].ID || f.Nexus != x.ID || e.Chain != nil || !b.Cold || b.Repeat || !r.p[1].dockLocked() || len(w.hub.Claims) != 0 {
+	if x.InTrust || x.Owner != r.p[1].ID || x.Corporation != r.g[1].ID || f == nil || f.Owner != r.g[1].ID || f.Nexus != x.ID || e.Chain == nil || e.Chain.War == nil || e.Chain.War.Site != x.ID || e.Chain.Holding != "A1" || !b.Cold || b.Repeat || !r.p[1].dockLocked() || len(w.hub.Claims) != 0 {
 		t.Fatal("claim", x.InTrust, f, *b)
 	}
 	r.reload(t)

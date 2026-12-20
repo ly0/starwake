@@ -235,6 +235,7 @@ func (w *World) removeSignatory(a *alliance, g *charter, now int64, why string) 
 	s := &w.hub.Network
 	w.hub.revokeTransport(a.ID, g.ID, 0, now)
 	delete(a.Members, g.ID)
+	w.passTitles(a, g, now)
 	g.Alliance = 0
 	w.hub.recheckDefense(now)
 	for id, seat := range a.Members {
@@ -258,6 +259,7 @@ func (w *World) removeSignatory(a *alliance, g *charter, now int64, why string) 
 
 func (w *World) dissolve(a *alliance, now int64) {
 	w.hub.revokeTransport(a.ID, 0, 0, now)
+	w.passTitles(a, nil, now)
 	s := &w.hub.Network
 	for _, id := range slices.Sorted(maps.Keys(a.Petitions)) {
 		w.cancelApplication(s.Charters[id], now, "联盟已解散")
@@ -312,6 +314,7 @@ func (a *alliance) next() int64 {
 // counted in the new monthly invoice, not added retroactively to the old one.
 func (w *World) settleAlliances(now int64) {
 	h := &w.hub
+	defer w.launchCampaigns(now)
 	defer h.refreshDefense(now)
 	if h.nextAlliance > now || len(h.Network.Alliances) == 0 {
 		return

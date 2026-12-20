@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
-import { patterns, holdKey, protectedMark } from '../web/watchplan.js'
+import { groups, patterns, holdKey, protectedMark } from '../web/watchplan.js'
 import { deskKey } from '../web/watchlayout.js'
 import { panelBounds } from '../web/contactlabels.js'
 
@@ -115,7 +115,12 @@ await game(
     await p.fill('#watch-search', 'not a group')
     assert(await at('[data-edit=select-all]').isDisabled())
     await p.fill('#watch-search', '')
-    assert.equal(await p.locator('[data-pick]:visible').count(), 31)
+    const picks = await p.locator('[data-pick]:visible').evaluateAll((rows) => rows.map((r) => r.dataset.pick))
+    assert.deepEqual(picks.sort(), groups.flatMap(([, kinds]) => kinds).sort())
+    assert(picks.includes('signalNode'))
+    await p.fill('#watch-search', '指挥节点')
+    assert.equal(await p.locator('[data-pick]:visible').count(), 1)
+    assert(await show('[data-pick=signalNode]'))
     await click('[data-edit=close]')
     assert.deepEqual(await read(), before)
     assert.deepEqual(errors, [])

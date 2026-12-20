@@ -28,6 +28,7 @@ import {
   listItem,
 } from './controls.js'
 
+import { campaignBoard, campaignClick } from './campaign.js'
 import { corporation, guildAction, guildSubmit, crest } from './corporation.js'
 
 const communication = (mode, target, extra = {}) => ({ op: 'contact', mode, target, ...extra })
@@ -358,6 +359,7 @@ export function render(s, v) {
   if (v.tab === 'meeting') return meetingPanel(s, v)
   if (v.tab === 'roster') return fleet(s)
   if (v.tab === 'beacon') return around(s)
+  if(v.page==='guild'&&v.tab==='campaign')return campaignBoard(s,v)
   if (!s.social) return empty('正在同步通讯记录')
   if (v.page === 'guild') return corporation(s, v)
   switch (v.tab) {
@@ -402,6 +404,7 @@ export function after(ctx) {
 }
 export function action(op, d, ctx) {
   const { s, v, send, close, commit, need, confirm } = ctx
+  if(v.page==='guild'&&v.tab==='campaign'&&['warHop','warAim'].includes(op))return campaignClick(op,d,ctx)
   if (v.tab === 'wing' && ['wingUndock', 'sail'].includes(op)) return wingAction(op, d, ctx)
   if (v.tab === 'meeting' && (op === 'meetReply' || op === 'meetOffer' || op === 'meetSwitch'))
     return meetingAction(op, d, ctx)

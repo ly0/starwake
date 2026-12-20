@@ -39,9 +39,10 @@ const (
 	shelterDock
 	consulateDesk
 	operationField
+	controlSite
 )
 
-var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动"}
+var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点"}
 var nightBands = [...]struct{ class, n int }{{1, 358}, {2, 537}, {3, 506}, {4, 523}, {5, 531}, {6, 118}, {13, 25}, {12, 1}}
 var nightRoots = sync.OnceValue(func() *[reachCount]int {
 	var roots [reachCount]int
@@ -87,7 +88,7 @@ func farWay(realm, tag, token, level int) int {
 }
 func farValid(id, way int) bool {
 	k, s := farKind(way), farStage(way)
-	if k == operationField {
+	if k == operationField || k == controlSite {
 		return validSector(id) && !uncharted(way) && s == 0
 	}
 	if k == consulateDesk {

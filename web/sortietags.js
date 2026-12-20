@@ -1,6 +1,7 @@
 // Identity is supplied by the simulation. No parsing translated names.
 export function operationModel(e) {
   const k=e?.variant||0
+  if(e?.kind==='signalNode')return 9180
   if(e?.kind==='beacon') {
     if(k>=9101&&k<=9108 || k>9110&&k<=9136 || k>9140&&k<=9166) return k
   }
@@ -12,6 +13,7 @@ export function operationModel(e) {
 }
 export function targetTag(e) {
   const id=operationModel(e)
+  if(id===9180)return '星座指挥节点'
   if(id===9170)return '敌方供能节点'
   if(id>9140)return '轨道设施'
   if(id>9110)return '行动坐标'

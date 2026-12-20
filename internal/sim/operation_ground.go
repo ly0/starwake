@@ -32,28 +32,53 @@ var opGrounds = [...]struct {
 	{"碎星阵列残塔", 17700}, {"紫霭偏振场", 19200}, {"锦潮报关港", 22800},
 }
 
-var actionBodies = sync.OnceValue(func() *[len(opGrounds)]metalMesh {
-	src := flate.NewReader(bytes.NewReader(operationMetal))
-	defer src.Close()
-	data, err := io.ReadAll(src)
+//go:embed control.bin
+var controlMetal []byte
+
+const controlRadiusM = 320
+
+var nodeHull = sync.OnceValue(func() *metalMesh {
+	m := &metalMesh{}
+	rest := readSiteMesh(m, unpackSite(controlMetal), controlRadiusM)
+	if len(rest) != 0 {
+		panic("extra waveguide geometry")
+	}
+	return m
+})
+
+func unpackSite(source []byte) []byte {
+	r := flate.NewReader(bytes.NewReader(source))
+	defer r.Close()
+	data, err := io.ReadAll(r)
 	if err != nil {
 		panic(err)
 	}
+	return data
+}
+func readSiteMesh(m *metalMesh, data []byte, radius int) []byte {
+	if len(data) < 4 {
+		panic("missing site geometry")
+	}
+	m.count = int(binary.LittleEndian.Uint32(data))
+	if m.count < 1 || m.count > 100000 || len(data) < 4+m.count*18 {
+		panic("invalid site geometry")
+	}
+	m.faces = data[4 : 4+m.count*18]
+	m.reach = float64(radius) / 1000
+	m.scale, m.unit = m.reach, m.reach/stationUnits
+	for j := range m.guides {
+		m.guides[j] = m.reach + .001
+	}
+	m.boxes = make([]metalBox, 0, 4*((m.count+perLeaf-1)/perLeaf))
+	m.build(0, m.count)
+	return data[4+m.count*18:]
+}
+
+var actionBodies = sync.OnceValue(func() *[len(opGrounds)]metalMesh {
+	data := unpackSite(operationMetal)
 	var all [len(opGrounds)]metalMesh
 	for i := 1; i < len(all); i++ {
-		m := &all[i]
-		m.count = int(binary.LittleEndian.Uint32(data))
-		if m.count < 1 || m.count > 100000 {
-			panic("invalid site geometry")
-		}
-		m.faces, data = data[4:4+m.count*18], data[4+m.count*18:]
-		m.reach = float64(opGrounds[i].radius) / 1000
-		m.scale, m.unit = m.reach, m.reach/stationUnits
-		for j := range m.guides {
-			m.guides[j] = m.reach + .001
-		}
-		m.boxes = make([]metalBox, 0, 4*((m.count+perLeaf-1)/perLeaf))
-		m.build(0, m.count)
+		data = readSiteMesh(&all[i], data, opGrounds[i].radius)
 	}
 	if len(data) > 0 {
 		panic("extra site geometry")

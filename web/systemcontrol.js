@@ -129,11 +129,14 @@ export function plan(s,v,k,pulse){
   const why=!installed?'请先安装设备':s.self.docked?'请离港后启用':!u||u.unit!==a.id||d.revision!==k.m.revision?'正在同步装配':
     u.block||course?.blocked||missing||aim.why||(need>capacitor(s,d)+1e-6?'电容不足':burn&&stock(d,fuel)<burn?'随舰燃料或装药不足':'')
   const args=cycle(s,slot,a,{...aim.data,charge:gun?u?.gun?.id:dose.id,trade:course?.link?.id||0,pulse})
+  if(a.role==='mandate'&&u?.link?.intent)args.note=u.link.intent
   const warn=heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField','mandate'].includes(a.branch)||args.mode||pulse===2
   const summary=[labelOf(slot),aim.text,course?.link?.place,pulse===2?'自动重复，直至停止或补给不足':'单次运行'].filter(Boolean).join(' · ')
   const packet=gun&&item(s,args.charge)
   const bill=[packet&&!crystal(packet)?packet.name+' × 1':'',need?num(need)+' GJ':'',burn?item(s,fuel)?.name+' × '+num(burn):''].filter(Boolean).join('、')
-  const body=[summary+(bill?'。每轮消耗 '+bill:'')+'。',useText(a,u),args.mode?riskText(args.mode)+'，可能引来执法舰队或其他驾驶员的攻击。':''].join(' ')
+  const posture=a.role==='mandate'?u?.link?.intent||'':''
+  const side=posture.startsWith('guard-')?'本盟防守，收复指挥权。':posture.startsWith('attack-')?'以进攻方接入。即使是友军，外盟接入也会削弱守方。':''
+  const body=[side,summary+(bill?'。每轮消耗 '+bill:'')+'。',useText(a,u),args.mode?riskText(args.mode)+'，可能引来执法舰队或其他驾驶员的攻击。':''].join(' ')
   return {a,slot,u,r,d,why,args,warn,body,aim,course,dose,fuel,burn}
 }
 
@@ -161,12 +164,12 @@ export function control(s,v,b,k){
   const {u,r,why,aim,course,dose,fuel,burn}=plan(s,v,k,1)
   const run=r?.id===a.id&&installed?r:null
   const step=(pulse,text,cls)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
-    ...(a.role==='mandate'?{target:aim.data.target}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
+    ...(a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
   const mag=battery(a)?magazine(s,v,b,k):null
   const ops=()=>{
     if(!installed)return note('选择空槽安装，或从左侧点选已装配的设备。')
     if(s.self.docked)return note('停靠期间可以备货和装配，离港后才可启动。')
-    if(a.role==='mandate')return `${aim.html}${pads(step(2,'校准并连续接管','primary'))}${note(esc(why),'ct-gold')}`
+    if(a.role==='mandate')return `${aim.html}${pads(step(2,u?.link?.intent?.startsWith('attack-')?'校准并进攻':u?.link?.intent?'校准并防守':'校准并连续接管','primary'))}${note(esc(why),'ct-gold')}`
     return `${aim.html}${course?.html||''}${pads(step(1,mag?'单次开火':'启动一轮','primary'),u?.canRepeat?step(2,mag?'连续射击':'连续运行',''): '')}${note(esc(why),'ct-gold')}`
   }
   const links=[]
@@ -237,7 +240,7 @@ export function controlAction(op,x,c,k){
   const p=plan(s,v,k,x.pulse)
   if(p.why||p.r||p.args.ref!==x.revision)return toast(p.why||'设备状态已经改变',false)
   const matches=()=>a.role==='mandate'?
-    (x.target===s.selected&&p.args.target===x.target&&readings(s)?.target===x.target&&readings(s).locked&&
+    (x.target===s.selected&&p.args.target===x.target&&String(x.intent||'')===(p.args.note||'')&&String(x.intent||'')===(readUnit(s,slot)?.link?.intent||'')&&readings(s)?.target===x.target&&readings(s).locked&&
       s.self.sensors?.tracks?.some(t=>t.id===x.target&&!t.left&&!t.waiting)&&!readUnit(s,slot)?.block):!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
     x.charge===readUnit(s,slot)?.gun?.id&&x.mode===(readings(s)?.strike||'')&&
     readings(s)?.target===x.target&&readings(s).locked&&permits(s,x.mode))

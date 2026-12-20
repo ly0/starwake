@@ -136,6 +136,7 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 	}
 	delete(h.Yards, x.ID)
 	delete(h.Claims, x.ID)
+	delete(h.Campaigns, x.ID)
 	if f := h.Network.Frontier[x.Realm]; f != nil && f.Nexus == x.ID {
 		delete(h.Network.Frontier, x.Realm)
 	}
@@ -155,6 +156,8 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 }
 
 type yardCard struct {
+	Siege       *linkDisplay `json:"siege,omitempty"`
+	Scuttle     int64        `json:"scuttle,omitempty"`
 	Chain       *linkDisplay `json:"chain,omitempty"`
 	Profile     int64        `json:"profile,omitempty"`
 	Caption     string       `json:"caption,omitempty"`
@@ -261,6 +264,12 @@ func (x *stead) public(h *clearingHouse, p *pilot, now int64) yardCard {
 		c.Chain = h.claimInfo(x, now)
 		if a := z.posts[x.ID]; a != nil && a.Chain != nil {
 			c.Chain = a.Chain
+		}
+	}
+	if d := h.warGuard(x); d != nil {
+		c.Siege = h.battleLink(d, h.Campaigns[x.ID], nil, now)
+		if g := h.Network.member(p.ID); g != nil && g.Alliance == d.League {
+			c.Scuttle = d.Scuttle
 		}
 	}
 	return c

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { sortieDesign } from './sortieshape.js'
+import { arrayMetal } from './arraymetal.js'
 import { quayMetal } from './quaymetal.js'
 import { installScreen } from './vesselscreen.js'
 
@@ -29,7 +30,7 @@ export function installation(id) {
   const base=stock(id)
   const root=new T.Group()
   root.rotation.x=-Math.PI/2
-  const metal=quayMetal()
+  const metal=id===9180?arrayMetal():quayMetal()
   const skin=new T.Mesh(base.skin,metal)
   root.add(skin)
   if(base.blade){

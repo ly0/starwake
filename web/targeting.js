@@ -222,7 +222,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if (b.textContent !== short) b.textContent = short
       const d = pending(track)
         ? countdown(track)
-        : dist(e.distance) + (detail ? '' : e.kind === 'asteroid' ? ' · ' + e.hp : e.maxHp ? ' · ' + e.hp + ' HP' : '')
+        : dist(e.distance) + (e.kind === 'signalNode' ? ' · ' + (e.chain?.status || '指挥节点') : detail ? '' : e.kind === 'asteroid' ? ' · ' + e.hp : e.maxHp ? ' · ' + e.hp + ' HP' : '')
       if (small.textContent !== d) small.textContent = d
       small.dataset.brief = pending(track)
         ? track.waiting
@@ -482,6 +482,9 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         if (ref) act(op, ref)
         return
       }
+      if (op === 'battle' && contact.chain?.war) return act('campaign', contact.chain.war.site)
+      if (op === 'tap' && contact.chain) return act('claimCourse', contact.id)
+      if (op === 'commandHub' && contact.variant === 5129 && contact.chain?.war) return act('citadelVisit', contact.chain.war.site)
       if (op === 'takeShip') return act(op, menu.dataset.id)
       if (op === 'aidWatch') return s.aidWatch.open(menu.dataset.id)
       if (op === 'broadcast') send('broadcast', { target: menu.dataset.id })
@@ -522,6 +525,11 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       ['lock', shelter(s,id) || label(id), 'target', !!shelter(s,id)],
       ['focusTarget', '查看目标 · V', 'focus'],
     ]
+    if(e.chain){
+      if(e.chain.war)opts.push(['battle','星座战役','signalNode'])
+      if(!['battle','hardened','secure','closed'].includes(e.chain.war?.phase))opts.push(['tap','接管链控制','tune'])
+      if(e.variant===5129&&e.chain.war)opts.push(['commandHub','查看辖区中枢','habitat'])
+    }
     const site = e.kind === 'habitat' && citadel(s, ticketOf(e))
     if (site) {
       const issue = dockIssue(s, site)
@@ -637,6 +645,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     const dimensions = atStation ? stationReadout(s) : ''
     const info = site
       ? esc([site.banner, site.status, dockIssue(s, site), bands].filter(Boolean).join(' · '))
+      : e.chain ? esc(e.chain.status + (e.chain.war?.score ? ' · 守方控制 ' + e.chain.war.score + '%' : ''))
       : bands || (e.kind === 'asteroid'
         ? '矿脉余量 ' + e.hp
         : e.maxHp

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>两支舰队，一座中立中枢</h2><p>接管值停在 1.3%，燃料却还在扣。看看两名驾驶员的实战读数，学习怎样争夺零安辖区。</p></div>${linkArrow(guide('mandate-215'),'看接管图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>四个节点，先守哪一个</h2><p>进攻方已接入碧涛要塞。沿星图选择航线，比较单个节点和整场战役的控制进度。</p></div>${linkArrow(guide('campaign-216'),'查看星座战役')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

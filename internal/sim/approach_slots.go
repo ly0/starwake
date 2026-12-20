@@ -247,7 +247,7 @@ func (z *sector) fitApproach(to int, seats []WingSeat, guide *pilot) bool {
 // Only ordinary arrivals at public installations can be re-assigned.
 func (z *sector) chooseDrop(p *pilot) (*WingSeat, bool) {
 	to := p.voyage.To
-	if farKind(to) == operationField && p.Fix == nil {
+	if (farKind(to) == operationField || farKind(to) == controlSite) && p.Fix == nil {
 		return z.operationDrop(p)
 	}
 	scheduled := p.voyage.After == "jump" && (p.GateMode == "auto" || p.GateMode == "manual")

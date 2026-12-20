@@ -200,8 +200,9 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			heights = append(heights, [2]int{i, int(math.Round(e.Z * 100))})
 		}
 	}
-	if len(chains) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
+	if len(scene.Nodes) > 0 || len(chains) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
 		options, _ := json.Marshal(struct {
+			Nodes     []nodeSignal         `json:"nodes,omitempty"`
 			Chains    map[int]*linkDisplay `json:"chains,omitempty"`
 			Tethers   map[string]shoreLink `json:"tethers,omitempty"`
 			Wakes     [][5]int32           `json:"wakes,omitempty"`
@@ -226,7 +227,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			Flashes   []gateFlash          `json:"flashes,omitempty"`
 			Reef      int                  `json:"reef,omitempty"`
 			Watch     *watchReading        `json:"watch,omitempty"`
-		}{chains, scene.Tethers, wakes, contacts, axes, heights, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Watch})
+		}{scene.Nodes, chains, scene.Tethers, wakes, contacts, axes, heights, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Watch})
 		b = append(b, options...)
 	}
 	return b

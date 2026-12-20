@@ -130,6 +130,7 @@ export function defenseBoard(a, v) {
  <div>${icon('flag', 18)}<div><small>联盟首都 · ${rows.length} 处辖区</small>
  <strong>${find(b.seat)}</strong></div></div>
  ${b.effective ? `<div class="sov-pending"><span>迁往 ${find(b.destination)}<small>${timer(b.effective, '等待交接')}</small></span>${a.executive ? button('pactAct', '撤销', { mode: 'rescind', id: b.destination }, 'small red') : ''}</div>` : b.cooldown > a.clock ? '<span>迁都冷却 ' + timer(b.cooldown) + '</span>' : ''}
+ ${go('guild','星座战役',{tab:'campaign',warSite:chosen?.hub},'small')}
  ${a.executive ? shiftEditor(null, b) : '<small>默认中点 ' + hour(b.prime) + ' UTC</small>'}
  </div>`
   const start = (Math.floor(a.clock / 21600) - 1) * 21600

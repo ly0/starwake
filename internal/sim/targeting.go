@@ -101,6 +101,8 @@ func (z *sector) unmarkedSize(e *Entity) int {
 	switch e.Kind {
 	case "station":
 		return 8500
+	case "signalNode":
+		return controlRadiusM
 	case "habitat":
 		// Do not infer a signature from the model's collision envelope.
 		if installationRadius(e.Variant) > 0 {

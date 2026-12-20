@@ -22,6 +22,7 @@ const sign = `<svg width="23" height="23" viewBox="0 0 28 28" fill="none" stroke
 
 export function relayPlate(s, chain, run) {
   if (!chain?.need) return ''
+  if (chain.war) return campaignPlate(s, chain, run)
   const done = chain.done || 0
   const pct = Math.floor((done * 1000) / chain.need) / 10
   const stalled = chain.factions > 1
@@ -73,19 +74,85 @@ export function claimIndicator(s, selected) {
     copy.lastSignal = detail
   }
   const { sysSlot } = own(s)
-  const label = sysSlot == null ? '装配' : hotkey(sysSlot)
+  const war = current.chain.war
+  const campaign = war && ['battle', 'secure', 'closed', 'hardened'].includes(war.phase)
+  const label = campaign ? '战役' : sysSlot == null ? '装配' : hotkey(sysSlot)
   const button = hud.lastElementChild
   if (button.textContent !== label) button.textContent = label
-  button.dataset.id = current.id
-  button.title = current.name + ' · 打开主权接管链'
+  button.dataset.id = campaign ? war.site : current.id
+  button.title = current.name + (campaign ? ' · 打开星座战役' : ' · 打开主权接管链')
+  button.dataset.act = campaign ? 'campaign' : 'claimCourse'
+  button.setAttribute('aria-label', button.title)
   if (hud.hidden) hud.hidden = false
   const c = current.chain
   const link = run?.target === current.id && !run.cold && !run.tuned
   const pct = Math.floor(((c.done || 0) * 1000) / c.need) / 10
-  const brief = c.status + '　' + (link ? span(run.left) : pct.toFixed(1) + '%')
+  const brief =
+    c.status +
+    '　' +
+    (link
+      ? span(run.left)
+      : c.until > s.now()
+        ? span(5 * (c.until - s.now()))
+        : c.war?.score
+          ? '守 ' + c.war.score + '%'
+          : pct.toFixed(1) + '%')
   if (glance.textContent !== brief) glance.textContent = brief
   glance.style.setProperty('--claim-pct', pct + '%')
-  glance.dataset.id = current.id
+  glance.dataset.act = button.dataset.act
+  glance.dataset.id = button.dataset.id
   glance.title = button.title
+  glance.setAttribute('aria-label', button.title)
   if (glance.hidden) glance.hidden = false
+}
+
+function campaignPlate(s, c, run) {
+  const w = c.war,
+    clash = c.factions === 2
+  const locked = ['hardened', 'secure', 'closed'].includes(w.phase)
+  const live = w.attack || w.guard
+  const value = Math.abs(w.bias || 0)
+  const read =
+    w.phase === 'battle' ? '守 ' + w.score + '%' : locked ? '' : (value / 100).toFixed(1) + '%'
+  const stall = run && !run.cold && !run.tuned
+  const t = stall
+    ? run.left
+    : locked
+      ? 5 * (c.until - s.now())
+      : clash
+        ? 0
+        : w.guard
+          ? w.defensive
+          : w.attack
+            ? w.unopposed
+            : w.recovery || w.unopposed
+  const subject = stall
+    ? '校准'
+    : w.phase === 'hardened'
+      ? '开战'
+      : w.phase === 'closed'
+        ? '开窗'
+        : w.phase === 'secure'
+          ? '保护'
+          : clash
+            ? '冻结'
+            : live
+              ? '剩余'
+              : w.recovery
+                ? '回稳'
+                : w.phase === 'battle'
+                  ? '节点'
+                  : '攻方'
+  const hint = w.node ? '守 ' + w.score + '%' : '×' + (w.factor / 10).toFixed(1)
+  const data = run
+    ? (run.cold ? '断开 ' : run.tuned ? '接入 ' : '校准 ') + span(run.left)
+    : locked
+      ? '[' + esc(c.holding) + ']'
+      : w.phase === 'battle'
+        ? esc(c.holding)
+        : '攻 ' + (w.attack || 0) + ' / 守 ' + (w.guard || 0)
+  return `<div class="mt-signal wc-signal" data-tone="${w.attack || clash ? 'alert' : w.guard ? 'live' : 'hold'}" data-done="${c.done || 0}" data-phase="${w.phase}">
+ <div class="mt-caption">${sign}<strong>${esc(c.status)}</strong><span>${subject}</span><b>${clash ? '—' : t > 0 ? span(t) : hint}</b></div>
+ ${w.phase === 'battle' ? `<div class="wc-score"><i style="width:${w.score}%"></i></div>` : locked ? '' : `<div class="wc-bend" data-side="${w.bias > 0 ? 'push' : 'guard'}" role="meter" aria-label="指挥权" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${(w.bias || 0) / 100}"><i style="width:${value / 200}%"></i></div>`}
+ <div class="mt-facts"><span>${data}</span><span>${hint}</span><b>${read}</b></div></div>`
 }

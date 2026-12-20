@@ -13,6 +13,8 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	Verdicts     []verdict                   `json:"campaignHistory,omitempty"`
+	Campaigns    map[int64]*siege            `json:"sieges,omitempty"`
 	Claims       map[int64]*claimWork        `json:"claims,omitempty"`
 	Watches      map[int]*sectorWatch        `json:"watches,omitempty"`
 	Permits      permissionSet               `json:"permits,omitzero"`
@@ -131,6 +133,9 @@ func (l *ledger) validate(known map[string]string) error {
 	}
 	m := l.Markets
 	tickets := make(map[int64]string)
+	if err := l.validateCampaigns(tickets); err != nil {
+		return err
+	}
 	if err := l.checkBerthCargo(known, tickets); err != nil {
 		return err
 	}
@@ -271,6 +276,13 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	}
 	now := w.now()
 	w.hub.nextWatch = 0
+	w.hasNodes.Store(false)
+	for _, s := range w.hub.Campaigns {
+		if s.At != 0 {
+			w.hasNodes.Store(true)
+			break
+		}
+	}
 	w.hub.nextAlliance = 0
 	w.settleAlliances(now)
 	for id, v := range l.Wrecks {
@@ -314,6 +326,7 @@ func (h *clearingHouse) frozen() ledger {
 	l.Permits.freeze()
 	l.Watches = copyMap(l.Watches)
 	l.Claims = copyMap(l.Claims)
+	l.freezeCampaigns()
 	l.Conversions = maps.Clone(l.Conversions)
 	l.BerthCargo = maps.Clone(l.BerthCargo) // Cargo bundles are immutable after sealing.
 	l.Adrift = copyMap(l.Adrift)

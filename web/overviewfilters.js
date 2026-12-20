@@ -11,6 +11,7 @@ const facilities = new Set([
   'siphon',
   'ferry',
   'beacon',
+  'signalNode',
   'relay',
   'depot',
   'habitat',

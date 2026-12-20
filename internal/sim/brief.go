@@ -74,6 +74,8 @@ func (w *World) Details(id string, c Command) []byte {
 			return nil
 		}
 		reply = p.geologicalSurvey(c.Value, now)
+	case "campaign":
+		return w.warReport(p, now)
 	case "atlas":
 		return w.atlas(now, p.ID)
 	case "stores":

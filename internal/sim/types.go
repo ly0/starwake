@@ -115,6 +115,7 @@ type hullField struct {
 	Radius int    `json:"radius,omitempty"` // actual projected radius in m
 }
 type Scene struct {
+	Nodes         []nodeSignal         `json:"nodes,omitempty"`
 	Fields        []hullField          `json:"fields,omitempty"`
 	Hazards       []fireZone           `json:"hazards,omitempty"`
 	Tethers       map[string]shoreLink `json:"tethers,omitempty"`

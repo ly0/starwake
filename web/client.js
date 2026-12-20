@@ -728,6 +728,10 @@ function connect() {
         panel.message(m)
         data.receive(m)
         break
+      case 'campaign':
+        s.war=m
+        panel.message(m)
+        break
       case 'regatta':
       case 'parcel':
       case 'parts':
@@ -2175,6 +2179,12 @@ function act(op, subject, offsetKM = 0) {
     return charter.access(panel,'directory',{bookPane:'new',importIndex:-2,
       wreckMark:{target:e.id,origin:s.scene.sector.id+1,item:orbitOf(s),name:e.name}})
   }
+  if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if (op === 'claimCourse') {
+    if (!s.entities.some(e => e.id === subject && e.chain)) return
+    if (s.selected !== subject) select(subject)
+    return panel.open('ship', claimCourse(s), true)
+  }
   if (op === 'shipSystems') return charter.access(panel,'systems')
   if (op === 'fleetBoard') return charter.access(panel,'systems',{sysTab:'team'})
   if (op === 'podWard') return charter.access(panel, 'clinic', { clinicTab: 'ward' })
@@ -2920,11 +2930,7 @@ function processAction(ev) {
   if (directory.process(d)) return
   if (d.page === 'cargo' && !d.tab && ev.shiftKey && s.features?.stores) return s.stow.toggle()
   if (d.page) return panel.open(d.page, { ...d, ...(d.item != null ? { item: +d.item } : {}) })
-  if (d.act === 'claimCourse') {
-    if (!s.entities.some(e => e.id === d.id && e.chain)) return
-    if (s.selected !== d.id) select(d.id)
-    return panel.open('ship', claimCourse(s), true)
-  }
+  if (d.act === 'campaign' || d.act === 'claimCourse') return act(d.act, d.id)
   if (d.act === 'stayOutside') return act(d.act, Number(d.key))
   if (d.act === 'casualties') {
     if (d.record) act('dismissEscape')

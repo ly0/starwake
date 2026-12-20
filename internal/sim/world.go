@@ -17,6 +17,7 @@ import (
 // Membership changes only under exclusive ownership,
 // so a jump never has to hold two sector locks or tick one pilot twice.
 type World struct {
+	hasNodes   atomic.Bool
 	launchSeq  atomic.Uint64
 	hub        clearingHouse
 	persist    atomic.Pointer[CaptureTimes]
@@ -33,6 +34,8 @@ type World struct {
 }
 
 type sector struct {
+	linkNode          *Entity
+	linkTicket        int64
 	battle            *operationGrid
 	portShips         *portFleet
 	resuming          *portFleet
@@ -805,6 +808,8 @@ func (w *World) Command(id string, c Command) []byte {
 			if why := p.feedGuns(c, now); why != "" {
 				p.notice(why)
 			}
+		} else if c.Op == "transferOrbit" && c.Mode == "campaign" {
+			z.warFlight(p, c, now)
 		} else if c.Op == "miningLens" {
 			if why := p.sliceGlass(c, now); why != "" {
 				p.notice(why)
@@ -903,6 +908,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 		w.hub.Unlock()
 	}
 	if len(w.registry) == 0 {
+		w.settleCampaigns(w.now())
 		w.mu.RUnlock()
 		return
 	}
@@ -943,6 +949,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	}
 	work(0)
 	workers.Wait()
+	w.settleCampaigns(w.now())
 	w.mu.RUnlock()
 	for _, batch := range jumps {
 		if len(batch) == 0 {
@@ -1037,6 +1044,9 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		show(z.gate)
 	}
 	z.showPosts(show)
+	if z.linkNode != nil {
+		show(*z.linkNode)
+	}
 	for _, v := range z.vacant {
 		show(v.Body)
 	}
@@ -1114,7 +1124,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 	}
 	home := &z.world.sectors[z.info.ID]
 	hazards, fields := z.activeFields()
-	scene := Scene{Fields: fields, Hazards: hazards, Tethers: links, Reef: z.enclaveForm, Watch: post, Local: home.locals, localRevision: home.localRevision, Flashes: z.recentFlashes(z.world.frame), Signals: z.signalsInFlight(), Cuts: cuts, Rescue: z.rescueView(), Lights: z.foldLights(z.world.frame), Pulses: z.recentPulses(z.world.frame), Lines: sailings()[z.info.ID], Weather: z.weather, Traffic: z.traffic(), Convoy: z.convoyView(), Sampled: z.world.sampled, Frame: z.world.frame, Zone: z.sceneTerritory(), Effects: z.effects, Skims: z.skims, Rift: z.state(), Type: "scene", Sector: z.info, Neighbors: z.neighbors, Entities: z.entities, Price: z.price()}
+	scene := Scene{Nodes: z.nodeContacts(), Fields: fields, Hazards: hazards, Tethers: links, Reef: z.enclaveForm, Watch: post, Local: home.locals, localRevision: home.localRevision, Flashes: z.recentFlashes(z.world.frame), Signals: z.signalsInFlight(), Cuts: cuts, Rescue: z.rescueView(), Lights: z.foldLights(z.world.frame), Pulses: z.recentPulses(z.world.frame), Lines: sailings()[z.info.ID], Weather: z.weather, Traffic: z.traffic(), Convoy: z.convoyView(), Sampled: z.world.sampled, Frame: z.world.frame, Zone: z.sceneTerritory(), Effects: z.effects, Skims: z.skims, Rift: z.state(), Type: "scene", Sector: z.info, Neighbors: z.neighbors, Entities: z.entities, Price: z.price()}
 	// Build the public portion first. Docked guests use a shared suffix,
 	// never a separate copy for every guest. The exterior descriptor must
 	// not advertise even a stale ship signature when a pilot enters port.

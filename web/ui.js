@@ -128,6 +128,7 @@ export const signals = [
   'coffer',
   'remnant',
   'pylon',
+  'signalNode',
   'billow',
 ]
 export const anchors = [
@@ -135,6 +136,7 @@ export const anchors = [
   'station',
   'ferry',
   'beacon',
+  'signalNode',
   'landmark',
   'siphon',
   'asteroid',
@@ -239,7 +241,7 @@ export function paintContactIcon(host, mark, size) {
 export function cargoIcon(e, mark) {
   if (!e) return icon('target')
   const installation = operationModel(e)
-  if (installation === 9170 || (installation >= 9101 && installation <= 9109))
+  if (installation === 9180 || installation === 9170 || (installation >= 9101 && installation <= 9109))
     return '<img class="vessel" alt="" draggable="false" src="media/tracks/' + installation + '.webp">'
   if (e.kind === 'drone') return '<img class="vessel" alt="" src="media/resonance/4.webp">'
   if (moonType(e)) return moonIcon(moonType(e))

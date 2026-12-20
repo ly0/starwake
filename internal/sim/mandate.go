@@ -19,20 +19,28 @@ type claimWork struct {
 	Steps int   `json:"steps"`
 }
 type linkDisplay struct {
-	Status   string `json:"status"`
-	Holding  string `json:"holding,omitempty"`
-	Active   int    `json:"active,omitempty"`
-	Tuning   int    `json:"tuning,omitempty"`
-	Factions int    `json:"factions,omitempty"`
-	Done     int    `json:"done,omitempty"`
-	Need     int    `json:"need"`
-	Until    int64  `json:"until,omitempty"`
+	War      *warReading `json:"war,omitempty"`
+	Status   string      `json:"status"`
+	Holding  string      `json:"holding,omitempty"`
+	Active   int         `json:"active,omitempty"`
+	Tuning   int         `json:"tuning,omitempty"`
+	Factions int         `json:"factions,omitempty"`
+	Done     int         `json:"done,omitempty"`
+	Need     int         `json:"need"`
+	Until    int64       `json:"until,omitempty"`
 }
 type mandateView struct {
+	Intent string `json:"intent,omitempty"`
 	*linkDisplay
 	Why string `json:"why,omitempty"`
 }
 
+func battleIntent(pilot, owner int64) string {
+	if pilot == owner {
+		return fmt.Sprintf("guard-%d", owner)
+	}
+	return fmt.Sprintf("attack-%d-%d", owner, pilot)
+}
 func (l *ledger) checkMandates() error {
 	for id, run := range l.Claims {
 		x := l.Yards[id]
@@ -146,8 +154,8 @@ func (p *pilot) driveVelocity() float64 {
 	return 1000 * p.velocity.length()
 }
 func (z *sector) linkFix(p *pilot, a *article, e *Entity) string {
-	if e == nil || e.Kind != "habitat" || e.Variant != jurisdictionHub {
-		return "请选择辖区中枢"
+	if e == nil || (e.Kind != "habitat" || e.Variant != jurisdictionHub) && (e.Kind != "signalNode" || e != z.linkNode) {
+		return "请选择辖区中枢或指挥节点"
 	}
 	if z.objects[e.ID] != e || !z.hasFix(p, e) {
 		return "接管前需完成目标锁定"
@@ -174,6 +182,18 @@ func (z *sector) checkMandate(p *pilot, a *article, r *systemRun, peek bool) *ma
 		d.Why = "接管链仅限正式联盟成员"
 		return d
 	}
+	h.refreshDefense(now)
+	if e == z.linkNode {
+		s, n := h.nodeAt(z.info.ID, z.info.Orbit)
+		if n == nil || n.Ticket != z.linkTicket || nodeKey(n.Ticket) != e.ID {
+			d.Why = "指挥节点已撤离"
+			return d
+		}
+		d.linkDisplay = h.battleLink(h.Watches[s.Home], s, n, now)
+		d.Intent = battleIntent(g.Alliance, s.League)
+		r.league, r.site, r.source = g.Alliance, n.Ticket, e
+		return d
+	}
 	var x *stead
 	for id, post := range z.posts {
 		if &post.Entity == e {
@@ -186,10 +206,16 @@ func (z *sector) checkMandate(p *pilot, a *article, r *systemRun, peek bool) *ma
 		return d
 	}
 	if !x.InTrust {
-		d.Why = "本中枢已有归属"
-		return d
+		if defense := h.warGuard(x); defense != nil {
+			d.linkDisplay = h.battleLink(defense, h.Campaigns[x.ID], nil, now)
+			d.Intent = battleIntent(g.Alliance, defense.League)
+		}
+		if _, d.Why = h.openAssault(x, now); d.Why != "" {
+			return d
+		}
+	} else {
+		d.linkDisplay = h.claimInfo(x, now)
 	}
-	d.linkDisplay = h.claimInfo(x, now)
 	if e.Chain != nil && peek {
 		d.linkDisplay = e.Chain
 	}
@@ -212,10 +238,10 @@ func (z *sector) fireLink(p *pilot, r *systemRun) {
 // Count coalitions, never beams. Choosing a stable sponsor also resolves
 // ties between simultaneous pilots of the same alliance deterministically.
 type mandateVotes struct {
-	side, corp   int64
-	pilot        string
-	tuning, live int
-	opposed      map[int64]bool
+	side, corp         int64
+	pilot              string
+	tuning, live, back int
+	opposed            map[int64]bool
 }
 
 func (u *mandateVotes) send(g *charter, id string) {
@@ -244,7 +270,7 @@ func (u mandateVotes) factions() int {
 	}
 	return 0
 }
-func (z *sector) linkVotes(h *clearingHouse, site int64, e *Entity, now int64) mandateVotes {
+func (z *sector) linkVotes(h *clearingHouse, site int64, e *Entity, now int64, defender ...int64) mandateVotes {
 	var tally mandateVotes
 	for _, p := range z.pilots {
 		if p.systems == nil {
@@ -267,6 +293,9 @@ func (z *sector) linkVotes(h *clearingHouse, site int64, e *Entity, now int64) m
 			p.PendingTrace = max(p.PendingTrace, now+900)
 			if r.Tuned {
 				tally.send(g, p.ID)
+				if len(defender) > 0 && g.Alliance == defender[0] {
+					tally.back++
+				}
 			} else {
 				tally.tuning++
 			}
@@ -275,6 +304,9 @@ func (z *sector) linkVotes(h *clearingHouse, site int64, e *Entity, now int64) m
 	return tally
 }
 func (z *sector) advanceLinks(now int64) {
+	if z.linkNode != nil {
+		z.nodeVote(now)
+	}
 	for id, b := range z.posts {
 		if b.Variant != jurisdictionHub {
 			continue
@@ -285,8 +317,10 @@ func (z *sector) advanceLinks(now int64) {
 		if x != nil && x.InTrust && now >= x.Finish {
 			tally := z.linkVotes(h, id, &b.Entity, now)
 			z.runClaim(x, b, tally, now)
+		} else if h.titled(x) {
+			z.runAssault(x, b, now)
 		} else if x == nil {
-			z.stopLinks(id)
+			z.missingPost(id)
 		}
 		h.Unlock()
 	}
@@ -298,7 +332,7 @@ func (z *sector) stopLinks(id int64) {
 		}
 		for i := range p.systems.slots {
 			r := &p.systems.slots[i]
-			if r.site == id && r.Left > 0 {
+			if r.site == id && r.Left > 0 && !r.Cold {
 				r.Cold, r.Repeat = true, false
 				p.fresh = true
 			}

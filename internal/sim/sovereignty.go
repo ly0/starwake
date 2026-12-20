@@ -44,18 +44,21 @@ func (q watchPeriod) valid() bool {
 }
 
 type sectorWatch struct {
-	Hub      int64       `json:"hub"`
-	League   int64       `json:"league"`
-	Since    int64       `json:"since"`
-	At       int64       `json:"at"`
-	Fleet    float64     `json:"fleet"`
-	Ore      float64     `json:"ore"`
-	Kills    int64       `json:"kills"`
-	Litres   int64       `json:"litres"`
-	Override int         `json:"override,omitempty"` // 0 inherits, 1..24 selects UTC 0..23
-	Through  int64       `json:"through,omitempty"`
-	Clock    watchPeriod `json:"clock"`
-	Next     watchPeriod `json:"next,omitzero"`
+	lastAlarm int64
+	Secure    int64       `json:"secure,omitempty"`
+	Scuttle   int64       `json:"scuttle,omitempty"`
+	Hub       int64       `json:"hub"`
+	League    int64       `json:"league"`
+	Since     int64       `json:"since"`
+	At        int64       `json:"at"`
+	Fleet     float64     `json:"fleet"`
+	Ore       float64     `json:"ore"`
+	Kills     int64       `json:"kills"`
+	Litres    int64       `json:"litres"`
+	Override  int         `json:"override,omitempty"` // 0 inherits, 1..24 selects UTC 0..23
+	Through   int64       `json:"through,omitempty"`
+	Clock     watchPeriod `json:"clock"`
+	Next      watchPeriod `json:"next,omitzero"`
 }
 
 // Persist seat addresses as realm + 1. Zero means no choice, not sector zero.
@@ -156,11 +159,11 @@ func (d *sectorWatch) delayChange(now int64) {
 
 func (l *ledger) validateDefense() error {
 	for i, d := range l.Watches {
-		if d == nil || !validSector(i) || d.League <= 0 || d.Hub < 1 {
+		if d == nil || !validSector(i) || d.Secure < 0 || d.Secure >= 1<<44 || d.Scuttle < 0 || d.Scuttle >= 1<<44 || d.League <= 0 || d.Hub < 1 {
 			return errors.New("invalid sovereignty watch")
 		}
 		x := l.Yards[d.Hub]
-		if x == nil || x.Realm != i || x.Retirement != 0 || d.League != l.workforceOwner(x) || d.Since < x.Finish || d.Since <= 0 || d.At < d.Since || d.At >= 1<<44 ||
+		if x == nil || (d.Scuttle != 0 || d.Secure != 0) && (l.Network.Frontier[i] == nil || l.Network.Frontier[i].Nexus != x.ID || d.Secure != 0 && d.Secure <= d.Since || d.Scuttle != 0 && d.Scuttle <= d.Since) || x.Realm != i || x.Retirement != 0 || d.League != l.workforceOwner(x) || d.Since < x.Finish || d.Since <= 0 || d.At < d.Since || d.At >= 1<<44 ||
 			d.Kills < 0 || d.Kills > 1<<52 || d.Litres < 0 || d.Litres > 1<<52 || d.Fleet < 0 || d.Ore < 0 || d.Fleet > float64(d.Kills) || d.Ore > float64(d.Litres)/1000+.001 || math.IsNaN(d.Fleet+d.Ore) ||
 			d.Override < 0 || d.Override > 24 || !d.Clock.valid() || d.Clock.closes() <= d.At || d.Through != 0 && (d.Through < d.Clock.Mid || d.Through > d.Clock.Mid+42*3600 || d.Through%3600 != 0) ||
 			d.Next != (watchPeriod{}) && (!d.Next.valid() || d.Next.Mid < d.Clock.Mid+18*3600 || d.Next.Mid >= d.Clock.Mid+42*3600) {
@@ -259,6 +262,9 @@ func (h *clearingHouse) refreshDefense(now int64) {
 		for _, i := range realms {
 			d := h.Watches[i]
 			d.advance(a, i, now)
+			if d.Secure <= now {
+				d.Secure = 0
+			}
 			at := d.Clock.Mid
 			if at <= now {
 				at = d.Clock.closes()

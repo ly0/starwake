@@ -352,7 +352,12 @@ func (t *workTx) yardPlan() string {
 		if m := t.supplyStead(x, v.ID, -n); m != "" {
 			return m
 		}
+	case "yardScuttle", "yardRecall":
+		return t.scuttleHub(x)
 	case "yardRemoveAll":
+		if h.titled(x) {
+			return "已登记主权的中枢不可解锚，请由总监到场办理自毁"
+		}
 		if x.Pump != nil && (x.PaidTo != 0 || len(x.Pump.Bin) != 0 || x.Pump.Gas != 0 || x.Reinforced != 0) {
 			return "请先停机、提取月井存货并完成检修"
 		}

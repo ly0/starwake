@@ -154,7 +154,10 @@ await game(
         await a.snapshot('captured')
         const f = await a.read(() => messages.scene.zone)
         assert.equal(f.name, 'DUNE')
-        assert.equal((await contact()).chain, undefined)
+        const claimed = (await contact()).chain
+        assert.equal(claimed.war.site,f.nexus)
+        assert.equal(claimed.done || 0,0)
+        assert(['open','closed'].includes(claimed.war.phase))
         assert(!(await device()) || (await device()).cold)
         await peer.wait(() => messages.scene.zone?.name === 'DUNE')
         console.log('PASS real-time claim and second client', f.name)

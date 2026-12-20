@@ -15,7 +15,7 @@ export const groups = [
   ['舰船', ['player', 'vacant', 'drone', 'guard', 'trader']],
   ['敌对', ['pirate', 'raider', 'warden']],
   ['航路', ['station', 'gate', 'beacon', 'ferry']],
-  ['设施', ['landmark', 'siphon', 'relay', 'habitat', 'depot']],
+  ['设施', ['landmark', 'siphon', 'relay', 'habitat', 'depot', 'signalNode']],
   ['采集', ['asteroid', 'wreck','flotsam', 'echo', 'breach', 'cloud', 'quarry']],
   ['深空', ['hole', 'rail', 'archive', 'pylon', 'billow', 'coffer', 'remnant']],
 ]

@@ -1,6 +1,7 @@
 // Construction drawings shared with the server-side collision exporter.
 // Deck coordinates are Z up. All distances are fractions of the survey
 // radius. One opaque draw for the static skin and one for any moving rotor.
+import { phaseArray } from './phasearray.js'
 import { Color, Vector3, Matrix4, Quaternion, Euler } from 'three'
 
 const tau = 2*Math.PI
@@ -112,7 +113,8 @@ function stock(metal) {
   function data() {
     return {points:new Float32Array(coords),paint:new Float32Array(colors),finish:new Float32Array(coats)}
   }
-  return {at,keel,spar,drum,girder,arc,wheel,data}
+  const sheet=(m,...v)=>quad(m,...v.map(point))
+  return {at,keel,spar,drum,girder,arc,wheel,data,sheet}
 }
 const circles=new Map()
 function circle(n) {
@@ -398,9 +400,13 @@ export function sortieDesign(variant) {
   const yard=code>40&&code<67
   const freight=code>=3&&code<=5
   const plan=yard?code-40:code>10&&code<37?code-10:code===2?3:code===1?9:code>=6&&code<=8?25:code===70?21:code===9?23:12
-  const paint=pigment(plan)
+  const paint=pigment(code===80?2:plan)
+  if(code===80) for (const glass of [0x406176,0x5a8598,0x8fb1bb]) {
+    paint.push({rgb:new Color(glass).toArray(),finish:[.89,.21,0,1]})
+  }
   const g=stock(paint)
-  if(yard) {
+  if(code===80)phaseArray(g)
+  else if(yard) {
     const brown=[1,3,6,8,10,11,18,21].includes(plan)
     const pose=brown?[.75+plan%3*.164,.184*Math.sin(plan*1.7),plan*.197]:
       [.171*Math.cos(plan*1.73),.355*Math.sin(plan*1.65),.26*plan]
@@ -417,7 +423,7 @@ export function sortieDesign(variant) {
   let bound=0
   for(let i=0;i<skin.points.length;i+=3)bound=Math.max(bound,Math.hypot(skin.points[i],skin.points[i+1],skin.points[i+2]))
   if(!(bound>.1 && bound<3))throw Error('invalid action geometry '+variant)
-  const rotor=!yard&&!freight?stock(paint):null
+  const rotor=code!==80&&!yard&&!freight?stock(paint):null
   if(rotor)armature(rotor,plan,code)
   const blades=rotor?.data()
   if(blades)for(let i=0;i<blades.points.length;i+=3)
