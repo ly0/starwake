@@ -1,3 +1,4 @@
+import { diverted } from './interdiction.js'
 import { velocityStrip, syncVelocity } from './warpgraph.js'
 import { manifest, separation, KM_AU } from './astrometry.js'
 import { stars, inDeep, pairedLabel, plateColor, gateType, passages, gradeTint } from './galaxy.js'
@@ -27,7 +28,7 @@ export function flightInstruments(s) {
   // Lay out the route once during calibration while the overview is still
   // visible. No flight control is exposed until the server confirms cross.
   const { a, from, to, exit, name } = info
-  const key = [a.id, from, to, exit?.id, info.group, info.shiftM, info.inbound?.ticks, info.inbound?.rate, info.inbound?.entry, name].join(':')
+  const key = [a.id, from, to, exit?.id, info.group, info.shiftM, info.inbound?.intercept?.shift, info.inbound?.ticks, info.inbound?.rate, info.inbound?.entry, name].join(':')
   if (active || root.dataset.flight !== key) {
     if (root.dataset.flight !== key) {
       root.dataset.flight = key
@@ -35,7 +36,10 @@ export function flightInstruments(s) {
       const shift = info.shiftM
         ? `<span class="approach-shift" data-shift-m="${info.shiftM}" title="出口有其他舰船，落点沿同一半径避让。数字表示新旧落点之间的直线距离。">避让 ${info.shiftM.toLocaleString('en-US')} m</span>`
         : null
-      const event = exit
+      const diversion = info.inbound?.intercept
+      const event = diversion
+        ? `<div class="approach-brief net-warning">${icon('scan',16)}<span>${diverted(diversion)}</span><b>后续指令已取消</b></div>`
+        : exit
         ? `<div class="approach-brief">${icon(gateSymbol(gateType(a, exit)), 18)}${shift || `<span>${passages[gateType(a, exit)]}星门</span>`}<b>${exit.name} <em style="color:${gradeTint(exit.security)}">${exit.security.toFixed(1)}</em></b></div>`
         : `<div class="approach-brief">${icon('location', 16)}${shift || '<span>目的航区</span>'}<b>${esc(name)}</b></div>`
       root.innerHTML = `<div class="heading">${icon('orbit', 16)}${info.group ? '编队折航 ×' + info.group : '星系折航'}<span class="grow"></span><strong>${a.name}</strong>

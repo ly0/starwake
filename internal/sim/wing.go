@@ -121,6 +121,8 @@ func (l ConvoyLeg) here(p *pilot) bool {
 
 func (l ConvoyLeg) check(p *pilot) error {
 	switch {
+	case p.grid != nil && p.grid.insideNet(p, p.grid.world.now()):
+		return errors.New("牵滞场内无法编队折航")
 	case p.foldHeld():
 		return errors.New(p.heldReason())
 	case p.grid != nil && p.fastening(p.grid.world.now()):
@@ -238,11 +240,21 @@ func (w *World) CheckWing(l ConvoyLeg, ids []string, commit bool) ([]Readiness, 
 		if !z.fitApproach(l.To, group.Seats, nil) {
 			return nil, 0, errApproachBusy
 		}
+		// Use one immutable field revision and activation instant for the entire
+		// fleet. An owner can dismantle an installation on another worker.
+		nets, now := z.world.hub.nets.current.Load(), z.world.now()
 		for i, id := range ids {
 			p := z.players[id]
+			p.approachNet = netOrder{at: now}
+			if !p.bypassNet() {
+				p.approachNet = netOrder{nets, now, z.chartPosition(&p.ship)}
+			}
 			p.voyage = transit{To: l.To}
 			// Every seat was checked against its own current velocity above.
 			z.enterFold(p, group, nil, w.frame+1)
+			if p.Inbound != nil && p.Inbound.Intercept != nil {
+				continue
+			}
 			pad := " · 距航标 7.8 km 退出折航"
 			if group.Seats[i].ShiftM > 0 || p.ship.RimM > 0 {
 				pad = " · 已分配编队泊位"

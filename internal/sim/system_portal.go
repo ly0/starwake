@@ -213,10 +213,8 @@ func (p *pilot) riderLimit(now int64) string {
 	if p.Engine.Cool > now {
 		return "跳跃仍在冷却中"
 	}
-	for _, f := range z.posts {
-		if f.protect > 0 && distance(&p.ship, &f.Entity) <= f.protect {
-			return "牵滞场内无法跳跃"
-		}
+	if z.insideNet(p, now) {
+		return "牵滞场内无法跳跃"
 	}
 	return ""
 }

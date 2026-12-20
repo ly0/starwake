@@ -162,6 +162,7 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 			}
 		}
 	}
+	h.nets.publish(h.Yards[x.ID], nil)
 	delete(h.Yards, x.ID)
 	delete(h.Claims, x.ID)
 	delete(h.Campaigns, x.ID)

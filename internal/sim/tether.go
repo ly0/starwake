@@ -82,15 +82,7 @@ func (p *pilot) controllingFighters() bool {
 }
 
 func (z *sector) obstructsTether(p *pilot) bool {
-	if p.foldHeld() {
-		return true
-	}
-	for _, a := range z.posts {
-		if a.protect > 0 && distance(&a.Entity, &p.ship) <= a.protect {
-			return true
-		}
-	}
-	return false
+	return p.foldHeld() || z.insideNet(p, z.world.now())
 }
 
 func (z *sector) tetherBlock(p *pilot, now int64) string {

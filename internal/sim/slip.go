@@ -13,6 +13,9 @@ const (
 // At exactly 150 km, acceleration can take the ship inside this boundary
 // during alignment. The launch point and standoff are separate concerns.
 func (p *pilot) canSlipTo(end *Entity) bool {
+	if p.grid != nil && p.grid.firmament(p, "slip") {
+		return false
+	}
 	if !(distance(&p.ship, end) >= slipMinKM) {
 		p.notice("滑跃至少需要 150 km，近距离请常规推进")
 		return false
@@ -102,6 +105,25 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 			gap = max(2., p.slipStandOff)
 			metres -= 1000 * (gap + target.rim() + p.ship.rim())
 		}
+		var contact *netContact
+		if o := p.approachNet; o.book != nil && metres > 0 {
+			destination := p.position().add(direction.direction().mul(metres / 1000))
+			delta := destination.sub(o.from)
+			at, edge := o.crossing(mouth{p.grid.realm(), p.grid.info.Orbit}, destination, delta.direction(), delta.length())
+			if edge != nil {
+				arrival = Entity{ID: localFix, Kind: "bookmark", Name: "牵滞场边界", X: at.x, Y: at.y, Z: at.z}
+				if !p.clearSlip(&arrival) {
+					return
+				}
+				move := at.sub(p.position())
+				if move.dot(delta) <= 0 || move.length() < .01 {
+					p.stop()
+					p.notice("已抵达牵滞场边界，未扣除电容")
+					return
+				}
+				metres, gap, pier, contact = move.length()*1000, 0, pierAdvice{}, edge
+			}
+		}
 		spec := p.flightSpec()
 		f := flightEnvelope(metres, spec.Rate, spec.Cruise)
 		if f == nil {
@@ -114,9 +136,14 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		p.point.X, p.point.Y, p.point.Z = p.ship.X, p.ship.Y, p.ship.Z
 		p.slipEnd = arrival
 		f.Pier = pier
+		f.Intercept = contact
+		if contact != nil {
+			p.notice(contact.message())
+			p.slipDock, p.GateMode, p.OrbitKM, p.slipStandOff = 0, "", 0, 0
+		}
 		p.rest()
 		requested := p.OrbitKM
-		p.course("slip", target.ID)
+		p.course("slip", arrival.ID)
 		p.OrbitKM, p.Inbound = requested, f
 		p.Speed = int(math.Round(f.Entry))
 		return
@@ -147,6 +174,10 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		end := *target
 		name, mode, dest, dock := end.Name, p.GateMode, p.dest, p.slipDock
 		p.stop()
+		if f.Intercept != nil {
+			p.notice(f.Intercept.message())
+			return
+		}
 		if dock > 0 && end.Kind == "habitat" && end.ID == postID(dock) {
 			p.grid.beginCitadel(p, dock, p.grid.world.now())
 			if p.Action == "dock" {

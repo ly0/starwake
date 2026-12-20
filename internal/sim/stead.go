@@ -129,6 +129,7 @@ func (h *clearingHouse) publishYard(x *stead) {
 		h.nextWatch = 0
 	}
 	x.Rev++
+	h.nets.publish(h.Yards[x.ID], x)
 	h.Yards[x.ID] = x
 }
 func (x *stead) model() *article { return product(x.Item) }

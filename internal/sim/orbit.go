@@ -361,6 +361,9 @@ func (z *sector) transitCommand(p *pilot, c Command) bool {
 		p.notice(p.heldReason())
 		return true
 	}
+	if z.firmament(p, "spool") {
+		return true
+	}
 	if !z.withinWarpRange(p, to, fix) {
 		return true
 	}
@@ -436,6 +439,7 @@ func (z *sector) advanceOrbit(p *pilot, jumps *[]*pilot, m envelope) {
 // Caller has checked energy and alignment for every participant.
 func (z *sector) enterFold(p *pilot, wing *Wing, drop *WingSeat, frame uint64) {
 	z.wakePassage(p.voyage.To)
+	drop, contact := z.catchLanding(p, wing, drop)
 	// Re-evaluate the fitted drive once at release, then freeze its curve.
 	if p.Inbound == nil || p.Inbound.Kind != "citadel" {
 		z.planCrossing(p, wing)
@@ -446,6 +450,10 @@ func (z *sector) enterFold(p *pilot, wing *Wing, drop *WingSeat, frame uint64) {
 		return
 	}
 	z.describeArrival(p, wing, drop)
+	if contact != nil {
+		p.Inbound.Intercept = contact
+		p.notice(contact.message())
+	}
 	spent := z.foldCharge(p, p.voyage.To)
 	p.Energy -= spent
 	p.voyage.Meter = foldMeter{Version: 1 + p.subject(108), Spent: spent, Reserve: p.Energy}
@@ -549,7 +557,9 @@ func (w *World) transferOrbit(p *pilot) bool {
 		to.landLaunch(p, w.frame+1)
 	}
 	note := "已抵达 " + wayName(p.sector, v.To)
-	if inbound != nil && inbound.Kind == "citadel" && fix != nil {
+	if inbound != nil && inbound.Intercept != nil {
+		note += " · " + inbound.Intercept.message()
+	} else if inbound != nil && inbound.Kind == "citadel" && fix != nil {
 		order := "仅折航 · 留在站外"
 		if inbound.Dock {
 			order = "申请停靠"

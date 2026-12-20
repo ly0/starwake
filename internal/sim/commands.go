@@ -42,6 +42,7 @@ func (p *pilot) course(action, target string) {
 	p.departure = departureTrack{}
 	p.landing, p.DockEntry, p.withdrawn = landingStart{}, nil, nil
 	p.demand = axis3{}
+	p.trackNets(action)
 	p.Action, p.Target = action, target
 	p.alongside = action == "dock" && p.velocity == (axis3{})
 	p.approachSet = false
@@ -206,6 +207,16 @@ func (z *sector) command(p *pilot, c Command) {
 			return
 		}
 		switch c.Mode {
+		case "leaveField":
+			if c.Origin == 0 || c.Value != p.Active {
+				p.notice("舰船已更换，请重新选择航向")
+				return
+			}
+			q, ok := z.leaveField(p, z.world.now())
+			if !ok {
+				return
+			}
+			c.X, c.Y, c.Z = q.x, q.y, q.z
 		case "height":
 			// No horizontal drift if the pilot used the vertical control while
 			// the previous snapshot was still on its way to the client.

@@ -278,6 +278,7 @@ export const statNames = {
 }
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 export function statValue(s, a, key, n) {
+  if (key === 'scramble' && a.role === 'snare') return dots(n / 1000, 2) + ' km'
   if (key === 'mount') return n === 1 ? '炮塔' : '发射器'
   if (key === 'magazine') return cubic(n)
   if (key === 'haw') return n ? '是' : '否'
@@ -484,6 +485,7 @@ export function dataSheet(s, a) {
                   ? '循环效率'
                   : a.branch === 'filament' && k === 'grade'
                     ? '深渊级别'
+                    : a.role==='snare' && k==='scramble' ? '牵滞场半径'
                     : statNames[k] || esc(k),
         statValue(s, a, k, n),
       ),

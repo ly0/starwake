@@ -75,6 +75,7 @@ func TestPackedOwnerParity(t *testing.T) {
 		{Type: "self", PrismBeacon: beaconNotice{Code: "L-221", Closes: 1912222222, Stage: 2}},
 		{Type: "self", Crystal: crystalReading{Held: 12, Stage: 2, Target: "A-1"}},
 		{Type: "self", Optics: opticalState{Device: 7128, Since: 1873333221}},
+		{Type: "self", Interdiction: netReading{Source: "yard-17", Margin: -24, Depth: 2, Immune: true}},
 		{Type: "self", Antenna: postProgress{ID: 19560, Goal: 40, Seconds: 3}},
 		{Type: "self", Distortion: signalEffects{Slow: [2]int{15, 5}}}, {Type: "self", CellFraction: .375}, {Type: "self", Rack: battery{Switches: switchState{Hot: 2}}, Sensors: sensorBank{Runs: [channelCount]string{1: "ship"}}}, {Type: "self", GateWait: 17}, {Type: "self", GateMode: "auto", Action: "cross", OrbitKM: 10}, {Type: "self", BoostTicks: 29, Boost: 6}, {Type: "self", Alignment: &alignment{Target: initialHeading, Limit: 1800, Left: 3}}} {
 		var decoded Self

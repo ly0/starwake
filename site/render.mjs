@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从观测点飞到辖区中枢</h2><p>点选主星锚地，用星系图量出两端的距离。抵达时看清外墙和本舰还剩多少间隙。</p></div>${linkArrow(guide('stellar-230'),'看实机选址与抵达')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从牵滞场里脱身</h2><p>识别牵滞界标，读懂改道距离。看三艘船如何穿过同一座星门前的场区。</p></div>${linkArrow(guide('interception-231'),'查看场界与脱离操作')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

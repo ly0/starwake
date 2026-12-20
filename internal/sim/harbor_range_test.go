@@ -52,11 +52,12 @@ func TestHarborRange(t *testing.T) {
 	start := p.Energy
 	// The facility desk goes through the same interdiction checks as the
 	// selected-item control even though its request is routed via explore.
-	z.posts[999999] = &yardActor{Entity: p.ship, protect: 9}
+	blocker := &stead{ID: 999999, Item: 5044, Realm: z.realm(), Way: z.info.Orbit, Pad: [3]float64{p.ship.X, p.ship.Y, p.ship.Z}, Finish: *r.tm - 1, MaxAge: *r.tm + 120}
+	r.hub.publishYard(blocker)
 	if why := z.callOnYard(p, x.ID, *r.tm, 0); why == "" || p.Action == "align" || start != p.Energy {
 		t.Fatal("took a blocked course")
 	}
-	delete(z.posts, 999999)
+	r.hub.dismissPost(blocker, *r.tm)
 	p.Energy = slipCost - 1
 	if why := z.callOnYard(p, x.ID, *r.tm, 0); why == "" || p.Action == "align" || p.Energy != slipCost-1 {
 		t.Fatal("reserve ignored")

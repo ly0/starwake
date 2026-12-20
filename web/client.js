@@ -1,3 +1,4 @@
+import { netPanel, diverted } from './interdiction.js'
 import { flightControl } from './flightcontrol.js'
 import { stationIssue, stationNote, stationBrief, canMeasurePort } from './stationpass.js'
 import { capsuleActions, podFlight, transferStatus } from './lifepod.js'
@@ -1336,6 +1337,7 @@ function receiveSelf(m) {
   flights.refresh()
   s.aidWatch?.refresh()
   s.clinic?.refresh()
+  netPanel($('#field-contact'),s)
   watchField(s, updateDOM)
   interference(m, updateDOM)
   paintReceivers()
@@ -1346,10 +1348,13 @@ function receiveSelf(m) {
   let banner = ''
   const departure = approachText(s)
   if (phasing) {
-    const privatePoint = m.target === 'personal-mark'
+    const deviation = m.inbound?.intercept
+    const privatePoint = !deviation && m.target === 'personal-mark'
     const pin = privatePoint && s.pinSlip
     const glide = m.action === 'slip' && m.inbound?.kind === 'local' ? m.inbound : null
-    const label = privatePoint
+    const label = deviation
+      ? '牵滞场边界'
+      : privatePoint
       ? pin?.name || '个人航标'
       : changingOrbit
         ? (flight?.fix ? flight.name : bearingName(s, Number(m.target.slice(4))))
@@ -1373,7 +1378,9 @@ function receiveSelf(m) {
       (glide ? '　<span class="fold-piece">余时 ' + Math.max(.1, (1-ratio) * glide.ticks / 5).toFixed(1) +
         ' s · 退出 ' + Math.round(glide.exit) + ' m/s</span>' : '') +
       (pin && s.me ? '　距航标 ' + range3(s.me, pin).toFixed(2) + ' km' : '') +
-      (arrivalPlan(flight) && !m.gateMode && !flight.group
+      (deviation
+        ? '　<span class="net-deviation">' + diverted(deviation) + ' · 后续指令已取消</span>'
+        : arrivalPlan(flight) && !m.gateMode && !flight.group
         ? '　<span class="fold-piece">' + arrivalPlan(flight) + '</span> · <span class="fold-piece">落点距外缘 ' + arrivalRange(flight) + '</span>'
         : flight?.fix
         ? '　个人航标'
@@ -2130,7 +2137,7 @@ function canFollowSight(e) {
 // The original landing, including a selected stand-off, stays untouched.
 function flightGate() {
   const m = s.self
-  if (!s.features?.gateFlight || !s.scene || !m || m.fix || m.wing || m.pilotage || m.gateMode) return null
+  if (!s.features?.gateFlight || !s.scene || !m || m.fix || m.inbound?.intercept || m.wing || m.pilotage || m.gateMode) return null
   if (m.action === 'cross' && m.target?.startsWith('way-'))
     return gateDest(stars[s.scene.sector.id], Number(m.target.slice(4)))
   if (m.action === 'slip') {
@@ -2189,6 +2196,16 @@ function act(op, subject, offsetKM = 0) {
     return siloDecision(s, id, send, toast, guide)
   }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if (op === 'fieldSource') {
+    if (s.self?.interdiction?.source) select(s.self.interdiction.source)
+    return
+  }
+  if (op === 'leaveField') {
+    const reading=s.self?.interdiction
+    if (!reading?.depth || reading.immune || !s.scene || s.self.docked) return
+    if (send('move',flightCommand(s.scene.sector,{mode:'leaveField',value:s.self.class || 0}))) route.interrupt()
+    return
+  }
   if (op === 'claimCourse') {
     if (!s.entities.some(e => e.id === subject && e.chain)) return
     if (s.selected !== subject) select(subject)

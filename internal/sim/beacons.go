@@ -173,13 +173,8 @@ func (t *workTx) signalRoute(x *stead, b beaconDesk) signalLink {
 	case z.world.sectors[x.Realm].population >= SectorLimit:
 		d.Reason = "目的地繁忙"
 	}
-	if d.Reason == "" {
-		for _, f := range z.posts {
-			if f.protect > 0 && distance(&p.ship, &f.Entity) <= f.protect {
-				d.Reason = "牵滞场内无法跳跃"
-				break
-			}
-		}
+	if d.Reason == "" && z.insideNet(p, now) {
+		d.Reason = "牵滞场内无法跳跃"
 	}
 	return d
 }

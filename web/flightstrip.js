@@ -1,3 +1,4 @@
+import { diverted } from './interdiction.js'
 // A quiet alternative to the helm. Identify the nearest complementary
 // installation from the chart, and local range from a server entity.
 // Heliocentric range, approach-to-beacon range and jump length never share
@@ -459,7 +460,7 @@ export function flightStrip(root) {
       write('leftSite', site(id, way))
       const berth = f.inbound?.pier?.berth
       const arrival = berth ? String(berth).padStart(2, '0') + ' 号港道' : arrivalPlan(f)
-      write('rightSite', arrival ? arrival + ' · 外缘 ' + arrivalRange(f) : site(id, f.to))
+      write('rightSite', f.inbound?.intercept ? diverted(f.inbound.intercept) : arrival ? arrival + ' · 外缘 ' + arrivalRange(f) : site(id, f.to))
       write('leftRange', '已飞　' + distance(at))
       write('rightRange', '余程　' + distance(remain))
       write('main', separation(f.au))

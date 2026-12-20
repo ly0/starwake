@@ -74,6 +74,7 @@ import { finch } from './finch.js'
 import { pulses } from './plasma.js'
 import { lossInView, lossEnd, lossPosition } from './rupture.js'
 import { breakLight } from './breaklight.js'
+import { netGlass } from './netglass.js'
 import { shotField } from './shotfield.js'
 import { warning as shotWarning } from './shotwarning.js'
 import { mineralClock, excavation } from './excavation.js'
@@ -341,6 +342,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const drawPulses = pulses(scene, prepare, canvas)
   const siteSignals = operationEffects(scene,canvas)
   const breakup = breakLight(scene, canvas, prepare)
+  const nets = netGlass(scene)
   const salvos = shotField(scene,canvas,shotWarning(document.querySelector('#firing-zone')))
   const mineralTime = mineralClock()
   const drawMining = excavation(scene)
@@ -2635,8 +2637,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else shore.draw(s, actors, ship, t, h, s.saver || reduced.matches, dial || s.trueSky || s.vertical?.radial())
     if (crossing || inside || plate || guideLens?.active?.()) raysEW.clear()
     else raysEW.draw(s,actors,ship,t,h,s.saver||reduced.matches)
-    if (crossing || inside || plate || guideLens?.active?.() || m.docked) salvos.clear()
-    else salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
+    if (crossing || inside || plate || guideLens?.active?.() || m.docked) {
+      salvos.clear()
+      nets.clear()
+    } else {
+      salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
+      nets.draw(s,actors,t,reduced.matches||s.saver)
+    }
     const mountPixels = (.5 * h * cam.projectionMatrix.elements[5]) / Math.max(.001, cam.position.distanceTo(ship.position))
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)

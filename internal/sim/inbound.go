@@ -17,7 +17,8 @@ type inboundPort struct {
 }
 
 type inboundFlight struct {
-	Pier pierAdvice `json:"pier,omitzero"`
+	Intercept *netContact `json:"intercept,omitempty"`
+	Pier      pierAdvice  `json:"pier,omitzero"`
 	// A receipt belongs to exactly one outstanding automatic docking order.
 	// Only the owning pilot sees it. It is never a public pier identifier.
 	Order       int64       `json:"order,omitempty"`

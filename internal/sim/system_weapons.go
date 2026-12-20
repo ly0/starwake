@@ -101,6 +101,14 @@ func (z *sector) activeFields() (hazards []fireZone, fields []hullField) {
 			}
 		}
 	}
+	if z.world != nil && len(z.posts) > 0 {
+		now := z.world.now()
+		for _, f := range z.world.hub.nets.fields(z.realm(), z.info.Orbit) {
+			if q := z.posts[f.ID]; q != nil && f.active(now) {
+				fields = append(fields, hullField{Kind: "interdiction", Ship: q.ID, Radius: int(math.Round(1000 * f.Radius))})
+			}
+		}
+	}
 	return hazards, fields
 }
 

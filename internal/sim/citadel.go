@@ -259,6 +259,10 @@ func (z *sector) beginCitadel(p *pilot, id, now int64) {
 	if id <= 0 || z.held(p, "dock", now) {
 		return
 	}
+	if z.insideNet(p, now) {
+		p.notice("牵滞场内无法停靠军团建筑")
+		return
+	}
 	x, why := z.selectCitadel(p, id, now)
 	if why != "" {
 		p.notice(why)

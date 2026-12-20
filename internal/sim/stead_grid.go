@@ -14,7 +14,6 @@ type yardActor struct {
 	id               int64
 	veilFrom, veilTo int64
 	disabled         bool
-	protect          float64
 }
 
 func (x *stead) shielded(now int64) bool {
@@ -126,12 +125,14 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 			e.Machinery = "active"
 		}
 	}
-	a.protect = 0
 	if x.model().Role == "veil" {
 		a.veilFrom, a.veilTo = x.Finish, x.MaxAge
 	}
-	if !a.disabled && x.model().Role == "snare" {
-		a.protect = x.model().Stats["scramble"] * .001
+	if mobileNet(x) {
+		e.Machinery = "standby"
+		if fieldOf(x).active(now) {
+			e.Machinery = "active"
+		}
 	}
 	if x.refinery() {
 		z.stageMoon(x, now)
@@ -160,19 +161,6 @@ func (z *sector) showPosts(show func(Entity)) {
 			show(*s)
 		}
 	}
-}
-func (z *sector) firmament(p *pilot, op string) bool {
-	for _, s := range z.posts {
-		if s.protect <= 0 || distance(&s.Entity, &p.ship) > s.protect {
-			continue
-		}
-		switch op {
-		case "slip", "slipMark", "returnMark", "arrivalOrbit", "transferOrbit", "spool", "standby", "jump", "dock":
-			p.notice("牵滞场生效，请驶离干扰范围")
-			return true
-		}
-	}
-	return false
 }
 func (z *sector) checkYards(frame uint64) {
 	// An arrival may be observed on any one of the five physics steps.

@@ -406,6 +406,7 @@ ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'cauti
  ${conversionForm(a,permit,r)}
  ${a.id>=5335&&a.id<=5339?title('成品部署','消耗库存 1 件'):''}
  ${primary?'':freight}
+ ${a.role === 'snare' && a.stats?.scramble ? note('牵滞场半径 '+a.stats.scramble/1000+' km。生效后同时影响友舰和敌舰。起跳时，航线与场界的交点若在预定落点前后 500 km 内，舰船将在入场侧退出。', 'caution') : ''}
  ${a.role === 'anchor' ? orbital(s, v, y, c.i) : ''}
  ${a.role === 'customs' ? note('锚定后需四种高阶行星产品各 8 件，改造 15 分钟后开始运行。') : ''}
  ${note(esc(why), why ? 'caution' : '')}

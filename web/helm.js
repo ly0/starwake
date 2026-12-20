@@ -176,6 +176,7 @@ export function autopilot(s, send, toast) {
   }
   function sync(docked) {
     if (!active()) return
+    if (s.self?.inbound?.intercept) return interrupt()
     // The arrival grid is authoritative. Reaching the last gate as
     // its incoming passenger is already success. Do not send another
     // jump, an in-grid transfer, or a dock to an unrelated port.

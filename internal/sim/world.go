@@ -201,6 +201,7 @@ type pilot struct {
 	handoffUntil  int64
 	grid          *sector
 	voyage        transit
+	approachNet   netOrder
 	journalFrozen bool
 	lastPaint     int64
 	compact       bool
@@ -1196,6 +1197,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		p.Reclaim = p.highRings(z.launchFrame)
 		p.Antenna = z.postLive(p, z.world.now())
 		p.Reagent = z.siloInfo(p, z.world.now())
+		p.Interdiction = z.readNet(p, z.world.now())
 		p.OreBay = p.mineralGauge()
 		p.Crystal = z.lode
 		p.Selene = z.moonCargo(p)

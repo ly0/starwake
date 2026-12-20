@@ -242,6 +242,10 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 		}
 		return
 	}
+	if (p.Action == "jump" && capital(p.Active) || p.Action == "dock" && p.Target != z.port.ID) && z.insideNet(p, z.world.now()) {
+		p.stop()
+		p.notice("牵滞场阻止旗舰过门或军团建筑停靠")
+	}
 	if (p.Action == "jump" || p.Action == "dock") && z.held(p, p.Action, z.world.now()) {
 		p.stop()
 	}

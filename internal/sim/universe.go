@@ -41,6 +41,7 @@ type ledger struct {
 	Markets      markets                     `json:"markets"`
 }
 type clearingHouse struct {
+	nets         netIndex
 	alarms       []siloAlarm
 	thefts       map[int64]*raidBeam
 	nextWatch    int64
@@ -266,6 +267,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	w.hub.ledger = l
 	w.hub.opSlots, w.hub.opPrune, w.hub.opRegions = nil, 0, nil
 	w.hub.promoted = fieldIndex{}
+	w.hub.nets.reset(l.Yards)
 	w.hub.routes = index
 	w.hub.Network.prepare()
 	w.hub.refitOldRelays()

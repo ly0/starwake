@@ -221,42 +221,43 @@ type Self struct {
 	Lane     int    `json:"lane,omitempty"`
 	// The point is a private, immutable copy of a confirmed logbook entry.
 	// Never put player-created names or local coordinates in Target or Entity.
-	Wing       *Wing           `json:"wing,omitempty"`
-	Drop       *WingSeat       `json:"drop,omitempty"`
-	Inbound    *inboundFlight  `json:"inbound,omitempty"`
-	Emergence  *emergenceFix   `json:"emergence,omitempty"`
-	Fix        *bookmark       `json:"fix,omitempty"`
-	TaskTime   int             `json:"taskTime,omitempty"`
-	SectorScan int             `json:"sectorScan,omitempty"`
-	Alignment  *alignment      `json:"alignment,omitempty"`
-	Phase      float64         `json:"phase,omitempty"` // fraction of the current alignment or slip, reset at each transition
-	Boost      int             `json:"boost"`
-	BoostTicks int             `json:"boostTicks,omitempty"`
-	LightRun   *harbourReading `json:"lightRun,omitempty"`
-	Helm       helmReading     `json:"helm,omitzero"`
-	ID         string          `json:"id"`
-	Credits    int             `json:"credits"`
-	Cargo      int             `json:"cargo"`
-	Capacity   int             `json:"capacity"`
-	Breach     int             `json:"breach,omitempty"`
-	Hull       int             `json:"hull"`
-	MaxHull    int             `json:"maxHull"`
-	Shield     int             `json:"shield"`
-	MaxShield  int             `json:"maxShield"`
-	Energy     int             `json:"energy"` // max 100
-	Speed      int             `json:"speed"`  // m/s
-	MaxSpeed   int             `json:"maxSpeed"`
-	Level      int             `json:"level"`
-	Fit        int             `json:"fit"`
-	Blueprints int             `json:"blueprints"` // bit i unlocks fitting i
-	Action     string          `json:"action"`
-	Target     string          `json:"target"`
-	Docked     bool            `json:"docked"`
-	Mission    string          `json:"mission"`
-	Progress   int             `json:"progress"`
-	Goal       int             `json:"goal"`
-	Reward     int             `json:"reward"`
-	Pilotage   *Pilotage       `json:"pilotage,omitempty"`
+	Wing         *Wing           `json:"wing,omitempty"`
+	Drop         *WingSeat       `json:"drop,omitempty"`
+	Interdiction netReading      `json:"interdiction,omitzero"`
+	Inbound      *inboundFlight  `json:"inbound,omitempty"`
+	Emergence    *emergenceFix   `json:"emergence,omitempty"`
+	Fix          *bookmark       `json:"fix,omitempty"`
+	TaskTime     int             `json:"taskTime,omitempty"`
+	SectorScan   int             `json:"sectorScan,omitempty"`
+	Alignment    *alignment      `json:"alignment,omitempty"`
+	Phase        float64         `json:"phase,omitempty"` // fraction of the current alignment or slip, reset at each transition
+	Boost        int             `json:"boost"`
+	BoostTicks   int             `json:"boostTicks,omitempty"`
+	LightRun     *harbourReading `json:"lightRun,omitempty"`
+	Helm         helmReading     `json:"helm,omitzero"`
+	ID           string          `json:"id"`
+	Credits      int             `json:"credits"`
+	Cargo        int             `json:"cargo"`
+	Capacity     int             `json:"capacity"`
+	Breach       int             `json:"breach,omitempty"`
+	Hull         int             `json:"hull"`
+	MaxHull      int             `json:"maxHull"`
+	Shield       int             `json:"shield"`
+	MaxShield    int             `json:"maxShield"`
+	Energy       int             `json:"energy"` // max 100
+	Speed        int             `json:"speed"`  // m/s
+	MaxSpeed     int             `json:"maxSpeed"`
+	Level        int             `json:"level"`
+	Fit          int             `json:"fit"`
+	Blueprints   int             `json:"blueprints"` // bit i unlocks fitting i
+	Action       string          `json:"action"`
+	Target       string          `json:"target"`
+	Docked       bool            `json:"docked"`
+	Mission      string          `json:"mission"`
+	Progress     int             `json:"progress"`
+	Goal         int             `json:"goal"`
+	Reward       int             `json:"reward"`
+	Pilotage     *Pilotage       `json:"pilotage,omitempty"`
 }
 
 type Notice struct {

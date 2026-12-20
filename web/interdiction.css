@@ -1,0 +1,104 @@
+#field-contact {
+  --net: #f2b77c;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 37px;
+  border-inline-start: 2px solid var(--net);
+  border-block-start: 1px solid #f1cba026;
+  background: linear-gradient(110deg, #67453042, #1b27312e 90%), #09121bec;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+#field-contact[hidden],
+#field-contact button[hidden] {
+  display: none;
+}
+#field-contact[data-mode='immune'] {
+  --net: #6fdccb;
+  background: linear-gradient(110deg, #21575740, #1b27312e), #09121bec;
+}
+#field-contact[data-mode='held'] {
+  --net: #ffac81;
+  background: linear-gradient(110deg, #9137164a, #1b27312e), #0d1219ee;
+}
+#field-contact button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--net);
+  height: auto;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  padding: 2px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+#field-contact button:is(:hover, :focus-visible) {
+  background: #daeefa14;
+  color: #fff7e9;
+}
+#field-contact [data-act='fieldSource'] span {
+  display: grid;
+  gap: 1px;
+  line-height: 14px;
+}
+#field-contact strong {
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+}
+#field-contact [data-radius] {
+  font:
+    10px/12px ui-monospace,
+    Menlo,
+    monospace;
+  color: #c0cfdb;
+}
+#field-contact button[aria-pressed='true'] svg {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--net) 60%, transparent));
+}
+#field-contact output {
+  align-self: center;
+  flex: 1;
+  text-align: right;
+  color: #e2e8ee;
+  font-size: 12px;
+  white-space: nowrap;
+  margin: 0 9px 0 0;
+}
+#field-contact [data-act='leaveField'] {
+  border-inline-start: 1px solid #f7bb8c42;
+  padding-inline: 9px;
+}
+#field-contact [data-radial] {
+  fill: #fff;
+  stroke: #132028;
+  stroke-width: 0.85;
+}
+#overview .approach-brief.net-warning,
+#banner .net-deviation {
+  color: #ffba82;
+}
+#overview .net-warning b {
+  font-weight: 500;
+  font-size: 12px;
+}
+@media (max-width: 1200px), (max-height: 740px) {
+  #field-contact {
+    min-height: 32px;
+  }
+  #field-contact output {
+    font-size: 11px;
+    margin-right: 6px;
+  }
+  #field-contact svg {
+    width: 23px;
+  }
+  #field-contact [data-act='leaveField'] {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}

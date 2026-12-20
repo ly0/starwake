@@ -51,4 +51,4 @@
 
 [CCP 的主权中枢说明](https://support.eveonline.com/hc/en-us/articles/14339751569436-Sovereignty-Hub)将主权中枢放在主星周围。[Equinox 版本说明](https://www.eveonline.com/news/view/equinox-expansion-notes)提到的 200 万公里是当次旧设施迁移距离。《星潮》采用自己的主星观测轨、角度、间隔和旧址保留规则。
 
-`npm run test:stellar` 检查七类主星周围的选址、运单与存档。在这版的 281 个可争夺星系里，客户端和服务端分别核对了 100,879 个候选坐标。图中的部署、报价、测距和飞行在独立世界由 Chrome 实际完成。
+`npm run test:stellar:site` 检查七类主星周围的选址、运单与存档。在这版的 281 个可争夺星系里，客户端和服务端分别核对了 100,879 个候选坐标。图中的部署、报价、测距和飞行在独立世界由 Chrome 实际完成。

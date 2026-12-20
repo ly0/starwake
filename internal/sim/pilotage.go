@@ -33,6 +33,7 @@ type pilotBoat struct {
 	incoming bool
 	rally    Entity
 	group    *Wing
+	diverted bool
 }
 
 func (p *pilot) guideState(phase string, to, ticks int) {
@@ -147,6 +148,7 @@ func (z *sector) beginPilotage(p *pilot, l ConvoyLeg) {
 	}
 	b := p.launch
 	b.from = l.From
+	b.diverted = false
 	pace := p.Class
 	clock := p.flightSpec()
 	if geo.WarpSpeed[launchClass] < clock.Rate {
@@ -324,6 +326,11 @@ func (z *sector) advanceLaunch(p *pilot, frame uint64) {
 			p.guideState("rally", a.To, left)
 			return
 		}
+		if z.insideNet(p, z.world.now()) || z.netContains(flightCenter(&b.Entity), z.world.now()) {
+			z.dismiss(p, true)
+			p.notice("牵滞场内无法领航折航")
+			return
+		}
 		if p.Energy < z.foldCharge(p, a.To) {
 			z.dismiss(p, true)
 			p.notice("能量不足，领航已取消")
@@ -335,13 +342,21 @@ func (z *sector) advanceLaunch(p *pilot, frame uint64) {
 			return
 		}
 		p.voyage = transit{To: a.To}
+		z.launchNet(p, b)
 		z.enterFold(p, b.group, nil, frame)
 		b.Action, b.Target = "cross", p.Target
 		b.Face = b.Face.turned(foldDirection(z.launchTrack(p), false))
 		delete(z.objects, b.ID)
 		z.traceLaunch(b, frame, false)
 		p.guideState("cross", a.To, 0)
-		p.notice("与雁灯领航艇同行 · " + wayName(p.sector, a.To) + b.group.Seats[0].notice())
+		if p.Inbound != nil && p.Inbound.Intercept != nil {
+			b.diverted = true
+		}
+		if b.diverted {
+			p.notice("航线遭遇牵滞场 · 退出折航后解除领航")
+		} else {
+			p.notice("与雁灯领航艇同行 · " + wayName(p.sector, a.To) + b.group.Seats[0].notice())
+		}
 	case "lead":
 		if a.Ticks > 0 {
 			hub := z.launchHub()
@@ -390,6 +405,9 @@ func (z *sector) landLaunch(p *pilot, frame uint64) {
 	ticks := z.launchTicks(b, hub, npcDrive(launchClass, 1400), radius)
 	p.guideState("lead", z.info.Orbit, ticks)
 	z.traceLaunch(b, frame, true)
+	if b.diverted {
+		z.dismiss(p, false)
+	}
 }
 
 func (z *sector) launchJump(p *pilot, frame uint64, entering bool) {
