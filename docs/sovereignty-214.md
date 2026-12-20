@@ -12,7 +12,7 @@
 
 ![确认天琴城成为首都前核对生效时间和冷却期](sovereignty-214/order.jpg)
 
-迁都七天生效，交接前可撤销。完成后，主动迁都冷却 90 天。丢掉目的地，排期取消。失去首都后可重新指定。只剩一个有效辖区时自动定都，省去等待。首都加 2.0，最终倍率最高 6.0。演习中的天琴城成为首都后，即使各项指数保持原值，也只会取到 6.0。
+迁都七天生效，交接前可撤销。完成后，主动迁都冷却 30 天。丢掉目的地，排期取消。失去首都后可重新指定，最早在失都满 30 天后生效。只剩一个有效辖区时，没有排期且已过等待期才会自动定都。首都加 2.0，最终倍率最高 6.0。演习中的天琴城成为首都后，即使各项指数保持原值，也只会取到 6.0。
 
 ## 安排轮值
 
@@ -40,6 +40,6 @@
 
 ## 规则来源与边界
 
-[防御倍率](https://support.eveonline.com/hc/en-us/articles/203354271-Activity-Defense-Multiplier)、[首都](https://support.eveonline.com/hc/en-us/articles/203649472-Capital-System)、[受攻窗口](https://support.eveonline.com/hc/en-us/articles/203728711-Vulnerability-Window)和[建筑锚定](https://support.eveonline.com/hc/en-us/articles/208289335-Upwell-Structure-Deployment-and-Unanchoring)可查阅 CCP 的公开说明。[防御指数资料](https://wiki.eveuniversity.org/Sovereignty)没有公开军工完整增长曲线。《星潮》自行设定击毁数、矿量门槛、储备上限和衰减曲线。迁都等待采用七天，完成后的 90 天冷却参考[投送距离调整说明](https://www.eveonline.com/news/view/force-projection-ansiblex-capacitor-update)。
+[防御倍率](https://support.eveonline.com/hc/en-us/articles/203354271-Activity-Defense-Multiplier)、[首都](https://support.eveonline.com/hc/en-us/articles/203649472-Capital-System)、[受攻窗口](https://support.eveonline.com/hc/en-us/articles/203728711-Vulnerability-Window)和[建筑锚定](https://support.eveonline.com/hc/en-us/articles/208289335-Upwell-Structure-Deployment-and-Unanchoring)可查阅 CCP 的公开说明。[防御指数资料](https://wiki.eveuniversity.org/Sovereignty)没有公开军工完整增长曲线。《星潮》自行设定击毁数、矿量门槛、储备上限和衰减曲线。迁都等待采用七天。0.219 依据 [CCP 后续更正](https://www.eveonline.com/news/view/patch-notes-version-24-01)更新了冷却及失都规则，早期界面截图保留首发版本。详见[中继跃桥](bridges-219.md)。
 
 0.214.0 提供首都、指数、排班和锚定限制。中枢信号争夺、增援以及跨星系节点战需要独立的战斗流程。此前的边境中继和建筑护盾计时仍按各自的规则结算。

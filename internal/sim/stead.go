@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Drive       relayDrive           `json:"drive,omitzero"`
 	Silo        siloClock            `json:"silo,omitzero"`
 	InTrust     bool                 `json:"inTrust,omitempty"`
 	Transport   *workforcePlan       `json:"transport,omitempty"`
@@ -372,6 +373,12 @@ func (h *clearingHouse) yard(id, now int64) *stead {
 	if x == nil {
 		return nil
 	}
+	if x.Item == relayItem && x.warm() {
+		if h.relaySupport(x, now) != "" && h.Yards[id].warm() {
+			h.cutRelays(x.Realm, now)
+		}
+		x = h.Yards[id]
+	}
 	if x.buildingSupers() {
 		// Settling the hub may already publish new versions of all its shipyards.
 		if h.superYard(x.Realm, now) != "" && h.Yards[id].buildingSupers() {
@@ -386,6 +393,9 @@ func (h *clearingHouse) yard(id, now int64) *stead {
 	}
 	if x != y && x.heavyGrid() && (!y.heavyGrid() || outage < now) {
 		h.stopDrydocks(x.Realm, outage)
+	}
+	if x != y && x.logistics() && !y.logistics() {
+		h.cutRelays(x.Realm, now)
 	}
 	if x != y {
 		h.publishYard(y)
@@ -456,6 +466,9 @@ func installationRadius(item int) int {
 }
 
 func (x *stead) rim() float64 {
+	if x.Item == relayItem {
+		return 7
+	}
 	if x.mobile() {
 		return .05
 	}
@@ -477,7 +490,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
 		return false
 	}
-	if !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
+	if !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
 		return false
 	}
 	if x.Uses < 0 || x.Uses > 10 || x.Uses > 0 && (x.Item != 5033 || farKind(x.Way) != prismField) {

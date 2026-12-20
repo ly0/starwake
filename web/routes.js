@@ -455,6 +455,8 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
   function head(a, r, g, live) {
     const showRaids = $('.route-controls select').value==='raids'
     const signals = showRaids && publicRaids(chartData?.raids,chartData?.time).get(a.id)
+    const bridgeTheme = $('.route-controls select').value==='bridges'
+    const passage = bridgeTheme && chartData?.bridges?.find(b=>b.star===a.id)
     const defenseTheme = $('.route-controls select').value==='sovereignty'
     const watch = defenseTheme && chartData?.watches?.find(row=>row.realm===a.id)
     const battles = (chartData?.campaigns||[]).filter(row=>row.star===a.id)
@@ -496,6 +498,7 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
    ${showRaids&&isStar?signals?signals.entries.map(q=>`<div class="galactic-industry rs-alert" data-signal="${q.level}"><span style="color:${q.color}">${q.label}　${q.local?'止':'开'} ${q.time}</span>${link('silo',esc(q.row.name)+'　'+icon('right',13),q.row.port,'map-go')}</div>`).join(''):'<div class="galactic-industry">本星系尚无公开排期</div>':''}
    ${defenseTheme && isStar?'<div class="galactic-industry" data-defense-star="'+a.id+'">'+(watch?esc(watch.tag)+' · '+watchSummary(watch,true)+'<br>战略 '+watch.strategic+'　军事 '+watch.military+'　工业 '+watch.industry+'　窗口锁定 '+(watch.clock.factor/10).toFixed(1)+'×':'本星系没有已启用的主权中枢')+'</div>':''}
    ${defenseTheme && isStar && opts.campaign?battles.map(event=>'<div class="galactic-industry wc-plot">'+link('campaign',esc(battleSummary([event],true))+'　查看战役 '+icon('right',13),event.site,'map-go')+'</div>').join(''):''}
+   ${bridgeTheme && isStar?`<div class="galactic-industry" data-bridge-star="${a.id}">${passage?link('bridge',(passage.to>=0?'跃桥至 '+esc(stars[passage.to].name):'跃桥未校准')+' · '+(!passage.live?'未接通':passage.access?'第'+passage.zone+'区':'受限')+' '+icon('right',13),passage.site,'map-go'):'本星系没有独立跃桥'}</div>`:''}
    ${crewTheme && isStar?'<div class="galactic-industry" data-labor-star="'+a.id+'">'+ (labor?esc(labor.tag)+' · '+laborSummary(labor):'本星系没有可见的联盟中枢') +'</div>':''}
   </div>`
   }
@@ -1105,6 +1108,9 @@ export function mountPlanner(element, currentSectorID, startRoute, initialTarget
       closePassage(false)
     message = ''
     switch (b.dataset.nav) {
+      case 'bridge':
+        if(chartData?.bridges?.some(q=>q.site===n&&q.star===(target??from)))opts.bridge?.(n)
+        return
       case 'silo':
         if(chartData?.raids?.some(q=>q.port===n && q.star===(target??from)))opts.silo?.(n)
         return

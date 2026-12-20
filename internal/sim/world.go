@@ -481,7 +481,7 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 	if z.objects == nil {
 		z.init()
 	}
-	if p.entry != (reception{}) && p.entry.Passage == 0 && exitAt(index, orbit) < 0 {
+	if p.entry != (reception{}) && p.entry.Passage == 0 && p.entry.Relay == 0 && exitAt(index, orbit) < 0 {
 		dest, ok := legacyGate(index, orbit, &p.ship)
 		if !ok {
 			return errors.New("旧星门位置无效")

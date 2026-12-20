@@ -15,7 +15,7 @@ import (
 const (
 	sovDay         int64 = 86400
 	capitalLead          = 7 * sovDay
-	capitalHold          = 90 * sovDay
+	capitalHold          = 30 * sovDay
 	defenseCeiling       = 60
 )
 
@@ -64,6 +64,10 @@ type sectorWatch struct {
 
 // Persist seat addresses as realm + 1. Zero means no choice, not sector zero.
 type senateSeat struct {
+	// Old records stored a 90-day expiry in Cooldown. Mark only records
+	// that already express a 30-day voluntary move.
+	Monthly   bool  `json:"monthly,omitempty"`
+	Vacant    int64 `json:"vacant,omitempty"`
 	Realm     int   `json:"realm,omitempty"`
 	To        int   `json:"to,omitempty"`
 	Effective int64 `json:"effective,omitempty"`
@@ -176,6 +180,9 @@ func (l *ledger) validateDefense() error {
 	}
 	for key, a := range l.Network.Alliances {
 		s := a.Seat
+		if s.Vacant < 0 || s.Vacant >= 1<<44 || s.Vacant > 0 && (s.Realm != 0 || s.Cooldown != 0 || s.To != 0 && s.Effective < s.Vacant) {
+			return errors.New("invalid alliance capital recovery")
+		}
 		holds := func(zone int) bool {
 			return zone == 0 || zone > 0 && l.Watches[zone-1] != nil && l.Watches[zone-1].League == key
 		}
@@ -235,18 +242,40 @@ func (h *clearingHouse) refreshDefense(now int64) {
 	}
 	for k, a := range h.Network.Alliances {
 		realms, s := group[k], &a.Seat
+		if !s.Monthly && s.Cooldown > 0 {
+			s.Monthly = true
+			s.Cooldown = max(0, s.Cooldown-60*sovDay)
+		}
 		holds := func(zone int) bool { return zone != 0 && h.Watches[zone-1] != nil && h.Watches[zone-1].League == k }
 		if s.Realm != 0 && !holds(s.Realm) {
-			a.note(now, "失去首都 · "+realmName(s.Realm-1), 0)
-			s.Realm, s.Cooldown = 0, 0
+			a.note(now, "失去首都 · "+realmName(s.Realm-1)+" · 30 天内跃桥按第五区计费", 0)
+			s.Realm, s.Cooldown, s.Vacant = 0, 0, now+capitalHold
+			if s.To != 0 {
+				s.Effective = max(s.Effective, s.Vacant)
+			}
 		}
 		if s.To != 0 && !holds(s.To) {
 			a.note(now, "迁都中止 · "+realmName(s.To-1)+" 已脱离辖区", 0)
 			s.To, s.Effective = 0, 0
 		}
-		if len(realms) == 1 && (s.Realm != realms[0]+1 || s.To != 0) {
-			s.Realm, s.To, s.Effective, s.Cooldown = realms[0]+1, 0, 0, 0
-			a.note(now, "仅余一处辖区，自动定都 · "+realmName(realms[0]), 0)
+		// A single holding is normally the automatic seat. Losing the old
+		// seat locks out even this path, including a full loss and reclaim.
+		if s.Vacant > now {
+			h.nextWatch = min(h.nextWatch, s.Vacant)
+		} else {
+			if len(realms) == 1 && s.Realm == 0 && s.To == 0 {
+				i, at := realms[0], now
+				if s.Vacant > 0 {
+					d := h.Watches[i]
+					at = max(s.Vacant, d.Since)
+					if d.Since < at {
+						d.advance(a, i, at-1)
+					}
+				}
+				s.Realm = i + 1
+				a.note(at, "仅余一处辖区，自动定都 · "+realmName(i), 0)
+			}
+			s.Vacant = 0
 		}
 		if s.To != 0 {
 			if now >= s.Effective {
@@ -256,6 +285,7 @@ func (h *clearingHouse) refreshDefense(now int64) {
 					}
 				}
 				s.Realm = s.To
+				s.Monthly = true
 				s.Cooldown = s.Effective + capitalHold
 				a.note(s.Effective, "迁都生效 · "+realmName(s.Realm-1), 0)
 				s.To, s.Effective = 0, 0
@@ -336,6 +366,7 @@ type defenseRow struct {
 	Litres   int64   `json:"litres"`
 }
 type defenseSheet struct {
+	Vacant      int64        `json:"vacant,omitempty"`
 	Seat        int          `json:"seat"`
 	Destination int          `json:"destination"`
 	Effective   int64        `json:"effective"`
@@ -366,6 +397,7 @@ func (h *clearingHouse) publicWatches(now int64) []publicDefense {
 func (h *clearingHouse) defenseReport(a *alliance, now int64) *defenseSheet {
 	s := a.Seat
 	b := &defenseSheet{Seat: s.Realm - 1, Destination: s.To - 1, Effective: s.Effective, Cooldown: s.Cooldown, Prime: s.hour(), Strategic: strategicMarks, Fleet: militaryMarks, Ore: industryMarks, Calendar: strategicBonus, Bonus: activityBonus}
+	b.Vacant = s.Vacant
 	for i, d := range h.Watches {
 		if d.League != a.ID {
 			continue
@@ -446,8 +478,12 @@ func (h *clearingHouse) defenseOrder(a *alliance, c Command, now int64) string {
 	if s.To != 0 || s.Cooldown > now || s.Realm == c.Value+1 {
 		return "已有迁都安排、正处冷却期或当前星系已是首都"
 	}
-	s.To, s.Effective = c.Value+1, now+capitalLead
+	s.To, s.Effective = c.Value+1, max(now+capitalLead, s.Vacant)
 	h.nextWatch = min(h.nextWatch, s.Effective)
+	if s.Effective > now+capitalLead {
+		a.note(now, "计划迁都 · "+realmName(c.Value)+" · 失都等待期结束后生效", 0)
+		return "迁都已排期 · 失都等待期结束后生效"
+	}
 	a.note(now, "计划迁都 · "+realmName(c.Value)+" · 7 天后生效", 0)
 	return "迁都已排期 · 7 天后生效"
 }

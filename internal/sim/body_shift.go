@@ -90,13 +90,17 @@ func (t *workTx) remoteClone(a *faculty, i int) string {
 	}
 	return ""
 }
-func (w *World) takeBridge(p *pilot, h *clearingHouse, id, now int64) string {
+func (w *World) takeBridge(p *pilot, h *clearingHouse, c Command, now int64) string {
+	id := c.Ref
 	x := h.yard(id, now)
+	if x != nil && x.Item == relayItem {
+		return w.takeRelay(p, h, x, c, now)
+	}
 	if x == nil || !x.service("passage", now) || !x.inRange(p.grid, p, 2.5) || !x.permitted(h, p.ID, "passage") {
 		return "请接近已获准使用的中继跃桥至 2,500 m"
 	}
 	y := h.yard(x.Bridge, now)
-	if y == nil || y.Bridge != id || !y.service("passage", now) || !y.permitted(h, p.ID, "passage") {
+	if y == nil || !y.starbase() || y.Bridge != id || !y.service("passage", now) || !y.permitted(h, p.ID, "passage") {
 		return "对侧跃桥不可用"
 	}
 	if p.grid.held(p, "jump", now) || w.sectors[hostStar(y.Realm)].population >= SectorLimit {

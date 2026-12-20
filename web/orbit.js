@@ -1173,6 +1173,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         scene.add(obj)
       }
       const { obj, goal, fixed } = actor
+      if (fixed && e.variant === 5349 && e.kind === 'habitat') {
+        const axis = faceAngles(e.face)
+        if (axis) obj.rotation.set(-axis.pitch, axis.bearing, 0, 'YXZ')
+      }
       const service = liners.steer(s, actor, e, t, first)
       if (!fixed) {
         if (e !== actor.prior) {

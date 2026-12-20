@@ -29,6 +29,8 @@ func (h *clearingHouse) anchorSeconds(x *stead, now int64) int64 {
 			return 45 * 60 * 6
 		}
 		return 45 * 60
+	case x.Item == relayItem:
+		return relayAnchor
 	case v.Branch == "orbit" || v.Branch == "frontier" || x.regional():
 		return 3600
 	default:
@@ -131,6 +133,9 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 		row := sitePermission{Item: a.ID, Seconds: h.anchorSeconds(x, t.now), Skills: p.unmet(a.Need)}
 		row.Delay, row.Factor = h.foreignWatch(x, t.now)
 		order := workRequest{Action: "yardDeploy", Page: "stead", Mode: "corp", Planet: r.Planet, Slot: 12}
+		if x.Item == relayItem {
+			order.Node = r.Node
+		}
 		if x.lunarSeat() {
 			order.Moon = r.Moon
 		}

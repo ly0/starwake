@@ -2,7 +2,7 @@ import { icon, escapeHTML as esc, dist } from './icons.js'
 import { personalLabel, personalMark } from './relations.js'
 import { localStatus, warrant, patrolOn, contactPressure, attentionText } from './mandate.js'
 import { night, realmName } from './reach.js'
-import { arrivalOrder, byPassage, graceTicks } from './arrivals.js'
+import { arrivalOrder, byPassage, byRelay, graceTicks } from './arrivals.js'
 import { updateDOM } from './controls.js'
 
 // These two circles use independent *server* clocks. A snapshot gap or a
@@ -17,6 +17,7 @@ const strip = `<button type="button" id="veil-open" data-veil="show" title="${ti
   <span class="veil-wait">${ring('gate', 'gate')}<span>返跳 <b data-clock="gate"></b> s</span></span>
   ${icon('down', 13)}</button>`
 const throatStrip = strip.replace('离门保护','抵达保护').replace(tip,'虫洞抵达后最多隐匿 60 秒。点击查看详情')
+const relayStrip = strip.replace('离门保护','跃桥保护').replace(tip,'离开跃桥后最多隐匿 60 秒。点击查看详情')
 const handoff = `<span id="veil-handoff" title="抵达后 10 秒内不能再次穿越">${ring('gate', 'gate')}<span data-queued></span> <b data-clock="gate"></b> s</span>`
 const head = (kind, name) => `<header class="veil-top">${icon(kind, 20)}
   <h2 id="veil-title">${name}</h2>
@@ -44,10 +45,10 @@ function shelter(s) {
   const sector = s.scene.sector
   const hole = byPassage(s)
   const place = esc(realmName(sector,sector.orbit))
-  const gate = hole ? s.entities.find(e=>e.kind==='hole'&&!e.remote) : currentGate(s)
+  const gate = hole ? s.entities.find(e=>e.kind==='hole'&&!e.remote) : byRelay(s) ? s.entities.find(e=>e.variant===5349&&!e.remote) : currentGate(s)
   const notice = night(sector.orbit) ? '本地仅在发言后显示呼号。' : '呼号和临时违法标记仍然可见。'
-  return `${head('veil', hole ? '虫洞抵达保护' : '离门隐匿')} 
-    <div class="veil-site">${place}　/　${esc(gate?.name || (hole ? '虫洞已坍缩' : '接收星门'))} <b>${gate ? dist(gate.distance) : ''}</b></div>
+  return `${head('veil', hole ? '虫洞抵达保护' : byRelay(s) ? '跃桥抵达保护' : '离门隐匿')}
+    <div class="veil-site">${place}　/　${esc(gate?.name || (hole ? '虫洞已坍缩' : byRelay(s)?'接收跃桥':'接收星门'))} <b>${gate ? dist(gate.distance) : ''}</b></div>
     <div class="veil-timers">
       <div>${ring('veil', 'veil')}<span>舰船隐匿<strong><b data-clock="veil"></b> 秒</strong></span></div>
       <div>${ring('gate', 'gate')}<span>${hole ? '通道交接' : '再次过门'}<strong data-gate-status></strong></span></div>
@@ -306,7 +307,7 @@ export function localDesk(s, { panel, select, send, toast }) {
   }
   function status(content,grace) {
     if(!s.features?.gateVeil)return content
-    if(grace && !content)return byPassage(s)?throatStrip:strip
+    if(grace && !content)return byPassage(s)?throatStrip:byRelay(s)?relayStrip:strip
     if(!wait()||grace)return content
     if(s.self?.action==='jump' && currentGate(s)?.distance<=2.5) {
       return handoff+'<button data-act="stop">中止</button>'

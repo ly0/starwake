@@ -498,7 +498,7 @@ func (w *World) explore(id string, c Command) []byte {
 			case "planet":
 				msg = z.callOnPlanet(p, c.Value, c.Slot, c.RangeKM)
 			case "bridge":
-				msg = w.takeBridge(p, h, c.Ref, now)
+				msg = w.takeBridge(p, h, c, now)
 			case "yard":
 				msg = z.callOnYard(p, c.Ref, now, c.RangeKM)
 			case "through":

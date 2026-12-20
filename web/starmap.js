@@ -56,6 +56,8 @@ import {
 } from './skycontrol.js'
 import { frameGroup } from './neighborhood.js'
 const laneInk = ['#92bcd6', '#7adedf', '#b599f2']
+const bridgeInk=b=>!b?'#3c5265':!b.live?'#90a3b4':b.access?'#68e7d2':'#f1a46d'
+const bridgeNote=b=>(b.to>=0?'→ '+stars[b.to].name+' · ':'')+(!b.live?'未接通':b.access?'已授权 · 第'+b.zone+'区':'受限')
 const hubs = new Set(regions.map((r) => r.capital))
 const span = stars.map((s) => portList(s.id).length)
 const key = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b)
@@ -94,6 +96,7 @@ export const mapThemes = {
   footprints: '个人航迹',
   activity: '在线与领地',
   workforce: '联盟人力运输',
+  bridges: '中继跃桥',
   sovereignty: '主权防御窗口',
   raids: '轨道试剂仓预警',
   trade: '空间站密度',
@@ -111,6 +114,7 @@ const policy = {
   footprints: '青环 近期经过　蓝色 已到访',
   activity: '青色 在线舰长　橙色 领地',
   workforce: '金色 输出　紫色 中转　绿色 输入',
+  bridges: '绿 已授权　橙 受限　灰 离线　箭头 通行方向',
   sovereignty: '橙 开窗　蓝 保护　金环 首都　橙框 战役',
   raids: '黄 1–2 h　橙 10–60 分　红 <10 分　双环 已开放',
   trade: '空间站　2 → 6 座',
@@ -218,6 +222,8 @@ function pigment(a, meta, theme) {
       return meta.raids.get(a.id)?.color || '#425a70'
     case 'sovereignty':
       return meta.battles.has(a.id)?'#ffad77':watchTint(meta.watches.get(a.id),meta.snapshot?.time)
+    case 'bridges':
+      return bridgeInk(meta.bridges.get(a.id))
     case 'workforce':
       return laborTint[meta.crew.get(a.id)?.mode] || '#446076'
     case 'trade':
@@ -256,6 +262,8 @@ function magnitude(a, meta, theme) {
       return meta.raids.get(a.id)?.weight || .56
     case 'sovereignty':
       return meta.battles.has(a.id) ? 2.36 : meta.watches.has(a.id) ? 1.7 + meta.watches.get(a.id).factor / 55 : 0.55
+    case 'bridges':
+      return meta.bridges.has(a.id)?2.35:.58
     case 'workforce':
       return meta.crew.has(a.id) ? 2.25 : 0.6
     case 'lanes':
@@ -341,6 +349,7 @@ export function mountStars(host, home, options) {
     online: new Map(),
     owners: {},
     crew: new Map(),
+    bridges: new Map(),
     raids: new Map(),
     watches: new Map(),
     battles: new Map(),
@@ -525,8 +534,8 @@ export function mountStars(host, home, options) {
     if (scope === 'detail' && options.catalog) {
       const restore = !duration && options.atlas?.id === a.id ? options.atlas : null
       atlas.activate(a.id, restore?.way, 0, duration ? Math.max(880, duration) : 0, cam, restore)
-    } else if ((scope === 'raids' && meta.raids.size) || (scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
-      const markers=scope==='raids'?meta.raids:scope==='workforce'?meta.crew:new Map([...meta.watches,...meta.battles])
+    } else if ((scope === 'bridges' && meta.bridges.size) || (scope === 'raids' && meta.raids.size) || (scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
+      const markers=scope==='bridges'?meta.bridges:scope==='raids'?meta.raids:scope==='workforce'?meta.crew:new Map([...meta.watches,...meta.battles])
       const b = extents(Array.from(markers.keys(), n => project(stars[n])))
       const zoom = markers.size === 1 ? groupZoom(w, h) : Math.min(48,Math.max(128,w-216)/b.w,Math.max(84,h-205)/b.h)
       cam.fly(b.x,b.y,zoom,duration)
@@ -920,6 +929,37 @@ export function mountStars(host, home, options) {
         c.stroke()
       }
     c.restore()
+    if (theme === 'bridges') {
+      c.save()
+      for (const b of meta.bridges.values()) {
+        const a=locations[b.star], z=locations[b.to]
+        if (!a || !z) continue
+        const dx=z[0]-a[0],dy=z[1]-a[1],length=Math.hypot(dx,dy)
+        if (length<12) continue
+        c.save()
+        c.translate(...a)
+        c.rotate(Math.atan2(dy,dx))
+        c.setLineDash(b.live?[]:[3,4])
+        const ry=Math.min(9,length/13)
+        const tone=bridgeInk(b)
+        c.strokeStyle=tone
+        c.lineWidth=b.live ? 1.65 : 1.1
+        c.beginPath()
+        c.moveTo(0,0)
+        c.quadraticCurveTo(length*.5,-2*ry,length,0)
+        c.stroke()
+        if(length>32){
+          c.fillStyle=tone
+          c.beginPath()
+          c.moveTo(length*.5+5,-ry)
+          c.lineTo(length*.5-4,-ry-3.4)
+          c.lineTo(length*.5-4,-ry+3.4)
+          c.fill()
+        }
+        c.restore()
+      }
+      c.restore()
+    }
     if (theme === 'workforce') {
       for (const leg of meta.transfers) {
         for (let i=1;i<(leg.path?.length || 0);i++) {
@@ -1002,6 +1042,7 @@ export function mountStars(host, home, options) {
       const src = stars[id],
         p = locations[id],
         [x, y] = p
+      const bridge = theme === 'bridges' && meta.bridges.get(id)
       const labor = theme === 'workforce' && meta.crew.get(id)
       const signal = theme === 'raids' && meta.raids.get(id)
       const watch = theme === 'sovereignty' && meta.watches.get(id)
@@ -1015,7 +1056,7 @@ export function mountStars(host, home, options) {
         large = root || hl || key || id === reference,
         hub = hubs.has(id)
       const backup = otherStars.has(id) && !key
-      const foreground = signal || labor || watch || fighting || large || backup || direct.has(id) || inField(src)
+      const foreground = signal || bridge || labor || watch || fighting || large || backup || direct.has(id) || inField(src)
       const col = blocked.has(id)
         ? '#ffa7a7'
         : selectedLeg
@@ -1028,7 +1069,7 @@ export function mountStars(host, home, options) {
       const boost = magnitude(src, meta, theme)
       let r = size * boost * (hub ? 1.47 : 1)
       if (large) r = Math.max(r, universe ? 2.1 : regional ? 3.25 : 5)
-      const unusual = !!signal || !!labor || !!watch || !!fighting || (eclipseView && boost > 2)
+      const unusual = !!signal || !!bridge || !!labor || !!watch || !!fighting || (eclipseView && boost > 2)
       const trunk = customs.has(id) && !eclipseView
       if (universe && trunk) r *= 1.49
       if (
@@ -1104,6 +1145,15 @@ export function mountStars(host, home, options) {
         c.stroke()
         c.restore()
       }
+      if(bridge){
+        c.save()
+        c.translate(x,y)
+        c.rotate(Math.PI/4)
+        c.lineWidth=1.3
+        c.strokeStyle=bridgeInk(bridge)
+        c.strokeRect(-r-3,-r-3,2*r+6,2*r+6)
+        c.restore()
+      }
       if(labor){
         c.save()
         c.strokeStyle=labor.available?laborTint[labor.mode]:'#e68a76'
@@ -1144,7 +1194,7 @@ export function mountStars(host, home, options) {
         hl ||
         root ||
         flown ||
-        (labor || watch || fighting) ||
+        (bridge || labor || watch || fighting) ||
         rare ||
         (close && foreground) ||
         (!universe && hub) ||
@@ -1170,7 +1220,7 @@ export function mountStars(host, home, options) {
                       ? ink
                       : '#7992a8',
           name: src.name,
-          sub: signal ? raidTitle(signal) : fighting ? battleSummary(fighting) : watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
+          sub: bridge ? bridgeNote(bridge) : signal ? raidTitle(signal) : fighting ? battleSummary(fighting) : watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
             ? '站门 ' + rangeDistance(selectedLeg.au)
             : ranging && meta.range.tone[id] && (detail || rare || large)
               ? rangeDistance(meta.range.sites[id].au)
@@ -1181,7 +1231,7 @@ export function mountStars(host, home, options) {
           size: large ? 13.5 : close ? 12.5 : 12,
           gap: r + (large ? 11 : 7),
           priority:
-            watch || labor ? 107 : rare && !checking
+            bridge || watch || labor ? 107 : rare && !checking
               ? 93
               : checking
                 ? 109
@@ -1376,6 +1426,7 @@ export function mountStars(host, home, options) {
             theme==='sovereignty' && kind==='system' && meta.battles.has(id) ? '#ffc197' :
             theme==='sovereignty' && kind==='system' && meta.watches.has(id)
             ? watchTint(meta.watches.get(id),meta.snapshot?.time)
+            : theme==='bridges' && kind==='system' && meta.bridges.has(id) ? bridgeInk(meta.bridges.get(id))
             : theme === 'workforce' && kind === 'system' && meta.crew.has(id)
               ? laborTint[meta.crew.get(id).mode]
               : ranging && sub.startsWith('站门 ')
@@ -1479,6 +1530,7 @@ export function mountStars(host, home, options) {
     const alerts = theme==='raids' && p.kind==='system' && meta.raids.get(p.id)
     const detail = alerts ? alerts.entries.map(q=>`<small style="color:${q.color}">${esc(q.row.name)}　${q.label} · ${q.time}</small>`).join('') : ''
     const fights = theme==='sovereignty' && p.kind==='system' && meta.battles.get(p.id)
+    const bridge=theme==='bridges'&&p.kind==='system'&&meta.bridges.get(p.id)
     const labor = theme==='workforce' && p.kind==='system' && meta.crew.get(p.id)
     const lode=p.kind==='system'&&meta.phasings[p.id]
     const html = `<b>${subject}</b> ${p.kind === 'system' ? '<em style="color:' + gradeTint(s.security) + '">' + s.security.toFixed(1) + '</em>' : ''}<small>${details}</small>${summary}${lode?`<small style="color:#ffc188">虹析裂隙　·　前沿 ${lode.stage}/4　·　公开</small>`:""}`
@@ -1486,7 +1538,7 @@ export function mountStars(host, home, options) {
       tip,
       x,
       y,
-      html + detail + (fights?fights.map(row=>'<small style="color:#ffc197">'+esc(battleSummary([row],true))+'</small>').join(''):'') + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
+      html + detail + (bridge?'<small>'+esc(bridgeNote(bridge))+'</small>':'') + (fights?fights.map(row=>'<small style="color:#ffc197">'+esc(battleSummary([row],true))+'</small>').join(''):'') + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
     )
   }
   function leave() {
@@ -1561,6 +1613,7 @@ export function mountStars(host, home, options) {
       if (mode === 'trail') focus('trail', home, 0, cam)
       if (mode === 'raids' && meta.raids.size) focus('raids',home,0,cam)
       if (mode === 'sovereignty' && meta.watches.size) focus('sovereignty',home,0,cam)
+      if (mode === 'bridges' && meta.bridges.size) focus('bridges',home,0,cam)
       if (mode === 'workforce' && meta.crew.size) focus('workforce',home,0,cam)
       if (mode === 'region' || mode === 'group') focus(mode, target, 0, cam)
       if (mode === 'corridor' && pin) focus('corridor', pin.a, 0, cam)
@@ -1616,6 +1669,7 @@ export function mountStars(host, home, options) {
       theme = v
       if(theme==='raids'&&meta.raids.size) focus('raids',home)
       if(theme==='sovereignty'&&meta.watches.size) focus('sovereignty',home)
+      if(theme==='bridges'&&meta.bridges.size) focus('bridges',home)
       if(theme==='workforce'&&meta.crew.size) focus('workforce',home)
       lens.redraw()
     },
@@ -1650,6 +1704,9 @@ export function mountStars(host, home, options) {
       meta.watches = new Map((traffic?.watches||[]).map(d=>[d.realm,d]))
       meta.battles = galaxyBattles(traffic?.campaigns)
       if(fitDefense && meta.watches.size) focus('sovereignty',home)
+      const fitBridges=!meta.bridges.size && theme==='bridges'
+      meta.bridges = new Map((traffic?.bridges||[]).map(b=>[b.star,b]))
+      if(fitBridges && meta.bridges.size) focus('bridges',home)
       const fitCrew = !meta.crew.size && theme==='workforce'
       meta.crew = new Map((traffic?.workforce?.nodes||[]).map(hub=>[hub.realm,hub]))
       meta.transfers = traffic?.workforce?.lines || []

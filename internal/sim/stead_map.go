@@ -56,7 +56,7 @@ trials:
 		pt := x.dot()
 		if x.Realm < SectorCount {
 			for way := range grid.Ways {
-				if pt.sub(waySpace(x.Realm, way)).length() < 2048 {
+				if gap := pt.sub(waySpace(x.Realm, way)).length(); gap < 2048 || x.Item == relayItem && exitAt(x.Realm, way) >= 0 && gap < 100000 {
 					continue trials
 				}
 			}
@@ -141,6 +141,9 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 		delete(h.Network.Frontier, x.Realm)
 	}
 	if x.Item == 5129 {
+		if x.logistics() && len(at) > 0 {
+			h.cutRelays(x.Realm, at[0])
+		}
 		h.nextWatch = 0
 		if len(at) > 0 {
 			h.refreshDefense(at[0])
@@ -194,6 +197,9 @@ type yardCard struct {
 	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
+	Transit     *relayCard                `json:"transit,omitempty"`
+	Routes      []relayCard               `json:"routes,omitempty"`
+	Headings    []relayDestination        `json:"headings,omitempty"`
 	Silo        *siphonReport             `json:"silo,omitempty"`
 	Raids       []raidLanding             `json:"raids,omitempty"`
 	Schedules   []raidLanding             `json:"schedules,omitempty"`
@@ -282,6 +288,7 @@ func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
 func (t *workTx) listYards() {
 	h, p, z, now := t.h, t.p, t.z, t.now
 	v := yardDetails{Field: h.Airwaves[z.realm()], Key: p.RelayKey, Beacons: t.listBeacons(), Customs: officeParts(), Barge: p.Truss, Worlds: outerSystem(z.realm()), Broken: shattered(z.realm()), Here: z.info.Orbit, System: z.realm(), Chair: z.operator}
+	t.relayDetails(&v)
 	if t.req.Page == "stead" && t.req.Mode == "schedules" {
 		v.Schedules = h.openings(now, p.ID, true)
 		v.Raids = h.openings(now, p.ID, false)
@@ -319,7 +326,7 @@ func (t *workTx) listYards() {
 		if f.Indoor && !owned && (!f.inRoom(t) || !f.canShare(h, p.ID)) {
 			continue
 		}
-		if !owned && !(id == t.req.Ticket && h.alliedHub(p, f)) && !(!f.InTrust && f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
+		if !owned && !(id == t.req.Ticket && (h.alliedHub(p, f) || f.Item == relayItem)) && !(!f.InTrust && f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
 			continue
 		}
 		x := h.yard(id, now)
@@ -329,6 +336,13 @@ func (t *workTx) listYards() {
 			continue
 		}
 		v.Current = &card
+		if x.Item == relayItem {
+			r := h.relayView(x, p, now)
+			v.Transit = &r
+			if owned && x.Drive.Bearing == 0 {
+				v.Headings = h.headings(x.Realm, now)
+			}
+		}
 		v.Mandate = h.portMandate(p, x, now)
 		v.Silo = h.siloCard(x, p.ID, card.Here, now)
 		if x.Profile != 0 {
@@ -379,6 +393,7 @@ func (t *workTx) listYards() {
 			copy.Owner, copy.Corporation = "", 0
 		}
 		copy.Den = outpost{}
+		copy.Drive = relayDrive{Bearing: x.Drive.Bearing, Builtin: x.Drive.Builtin}
 		copy.Lunar = nil
 		copy.Pump = nil
 		if !x.permitted(h, p.ID, "exchange") {

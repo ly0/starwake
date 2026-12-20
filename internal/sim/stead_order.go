@@ -376,7 +376,10 @@ func (t *workTx) yardPlan() string {
 		if len(x.Stalls) > 0 || len(x.Jobs) > 0 || len(x.Locker) != 0 || len(x.Vault) > 0 || x.Cultivation != 0 {
 			return "请先清空仓库，交付在制项目"
 		}
-		if len(x.Parts) > 0 {
+		if x.Item == relayItem && (x.Wounds != [3]int{} || x.warm()) {
+			return "请先维修跃桥并将桥接服务离线"
+		}
+		if len(x.Parts) > 0 && !x.Drive.Builtin {
 			for _, m := range x.Parts {
 				if product(m.Item).Slot != 5 {
 					return "请先卸下所有可拆卸组件"
@@ -384,6 +387,9 @@ func (t *workTx) yardPlan() string {
 			}
 		}
 		interval := int64(anchorWeek)
+		if x.Item == relayItem {
+			interval = relayAnchor
+		}
 		if x.starbase() {
 			interval = int64(max(1, x.model().n("unanchor")/1000))
 		}
@@ -462,6 +468,9 @@ func (t *workTx) yardPlan() string {
 			}
 		}
 	case "yardUnpair":
+		if x.Item == relayItem && x.Drive.Bearing != 0 {
+			return "请将桥接服务离线，改向需要解锚后重新部署"
+		}
 		if x.Bridge == 0 {
 			return "当前没有中继连接"
 		}
@@ -472,6 +481,13 @@ func (t *workTx) yardPlan() string {
 		}
 		x.Bridge = 0
 		q.Label = "断开中继"
+	case "yardAim":
+		if x.Item != relayItem || x.Drive.Bearing != 0 || x.Bridge != 0 || (!local && !direct) || !relayHeading(x.Realm, r.Node-1) {
+			return "请在本地选定 5 光年内的零安目标，已校准的跃桥需先解锚"
+		}
+		x.Drive.Bearing = r.Node
+		q.Label = "校准目标 · " + realmName(r.Node-1)
+		q.Warning = "校准后，改向需要解锚再部署。"
 	case "yardBuild", "yardDeliver", "yardCut", "yardMine", "yardAbandon", "yardRepair", "yardPair":
 		if !local && !direct {
 			return "请到建筑所在星系操作"
@@ -504,6 +520,12 @@ func (t *workTx) yardPlan() string {
 		}
 		if original.heavyGrid() && (!x.heavyGrid() || x.Retirement != 0) {
 			h.stopDrydocks(x.Realm, now)
+		}
+		if original.logistics() && (!x.logistics() || x.Retirement != 0) {
+			h.cutRelays(x.Realm, now)
+		}
+		if r.Action == "yardEnable" || r.Action == "yardAim" {
+			h.energize(x, now)
 		}
 		h.publishYard(x)
 		if x.Item == 5129 {
@@ -577,6 +599,13 @@ func (t *workTx) anchorPlan() string {
 		}
 	}
 	x.Finish = now + delay
+	if x.Item == relayItem {
+		if !relayHeading(x.Realm, r.Node-1) {
+			return "请选定 5 光年以内的另一处可争夺主权星系"
+		}
+		x.Drive = relayDrive{Bearing: r.Node, Builtin: true}
+		x.Parts = []hardpoint{{Item: conduit, Done: x.Finish}}
+	}
 	if x.starbase() || x.regional() {
 		x.Cold = x.Finish
 	}
@@ -608,6 +637,9 @@ func (t *workTx) anchorPlan() string {
 	}
 	if x.Profile != 0 {
 		q.Warning += "。使用军团配置 · " + h.Permits.Profiles[x.Profile].Name
+	}
+	if x.Item == relayItem {
+		q.Warning += fmt.Sprintf("。朝向 %s · %.3f 光年。包含桥接服务，改向须解锚重建", realmName(r.Node-1), relayLength(x.Realm, r.Node-1))
 	}
 	t.apply = func(_ *holding) {
 		x.ID = h.next()

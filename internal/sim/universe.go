@@ -268,6 +268,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	w.hub.promoted = fieldIndex{}
 	w.hub.routes = index
 	w.hub.Network.prepare()
+	w.hub.refitOldRelays()
 	for id, name := range known {
 		w.hub.names[id] = name
 	}

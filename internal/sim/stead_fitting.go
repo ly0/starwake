@@ -207,6 +207,19 @@ func (x *stead) calculate() (facilityLoad, string) {
 
 func (t *workTx) adjustPlant(x *stead) string {
 	q, r, now, v := t.q, t.req, t.now, t.item
+	if x.Item == relayItem {
+		if x.Drive.Builtin && (r.Action == "yardRemove" || r.Action == "yardFit") {
+			return "内置桥接服务随建筑交付，不可单独更换"
+		}
+		if r.Action == "yardEnable" {
+			if x.Drive.Bearing == 0 {
+				return "请先校准跃桥目标星系"
+			}
+			if why := t.h.relaySupport(x, now); why != "" {
+				return why
+			}
+		}
+	}
 	if x.well() && (x.Pump != nil || r.Action == "yardFit" || r.Action == "yardEnable") {
 		return "月井使用内置采集服务，不允许更换组件"
 	}

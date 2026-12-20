@@ -231,7 +231,11 @@ func (h *clearingHouse) meterGrid(system int, now int64) {
 func (h *clearingHouse) dispatchAt(y *stead, at int64, bill bool, outage *int64) *hubBudget {
 	v := h.planPower(y, at, bill)
 	heavy := y.heavyGrid()
+	transport := y.logistics()
 	v.applyPlan(y, at, false)
+	if outage != nil && transport && !y.logistics() {
+		h.cutRelays(y.Realm, at)
+	}
 	if outage != nil && heavy && !y.heavyGrid() {
 		*outage = min(*outage, at)
 	}

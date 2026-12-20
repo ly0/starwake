@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.219.0　中继跃桥与返程权限
+
+按 **Shift+O → 跃桥航线** 查看往返电量与通行限制。星图选择 **中继跃桥**，点选星系可直达报价。部署朝向、物流网与失都等待见[两端通行实录](docs/bridges-219.md)。开发验证用 `npm run test:bridges`，三维实飞用 `node tests/bridges.mjs ready --gl`。
+
 ## 0.218.0　轨道试剂仓
 
 按 **Shift+Y → 作战行动 → 试剂仓** 查预告。安全仓在吊港办理交割，余量仓要在开放期内现场接入，交给回收舰取货。看[两条取货路线](docs/silo-218.md)。开发验证用 `npm run test:siloraid`，双客户端实时时长检查用 `npm run test:siloraid:live`。

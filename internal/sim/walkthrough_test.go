@@ -40,6 +40,35 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "relay-"); ok {
+		if mode == "anchor" {
+			r := buildRelays(t, 0)
+			x := r.hub.Yards[r.post[0]]
+			r.hub.dismissPost(x, *r.tm)
+			stageOrder(r.World, r.p[0], x.Realm, stockpile{relayItem: 1})
+			saveChartFixture(t, r.World, path, r.p...)
+			return
+		}
+		if mode == "yard" {
+			r := buildRelays(t, 1)
+			saveChartFixture(t, r.World, path, r.p...)
+			return
+		}
+		r := buildRelays(t, 2)
+		if mode == "loss" {
+			a := r.hub.Network.Alliances[r.league]
+			r.removeSignatory(a, r.g[2], *r.tm, "迁离")
+			x := r.hub.Yards[r.post[0]]
+			x.Drive.Sent, x.Drive.Last, x.Drive.Charge, x.Drive.Stamp = 29, 60000, 12800, *r.tm
+		}
+		if mode == "oneway" {
+			r.hub.Yards[r.post[1]].Policy = "corp"
+		}
+		r.at(r.p[0], 0)
+		steps(r.World, 4)
+		saveChartFixture(t, r.World, path, r.p...)
+		return
+	}
 	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "silo-"); ok {
 		r := siloField(t, w, clock, mode != "strike")
 		if mode == "cargo" {

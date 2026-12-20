@@ -13,6 +13,7 @@ const arrivalTicks = 1000 * arrivalSeconds / TickMS
 const handoffTicks = 10000 / TickMS
 
 type reception struct {
+	Relay int64 `json:"relay,omitempty"`
 	// A passage can collapse on this very jump. Restore the receiver from
 	// the committed exit and its crossing mass, never from a live link.
 	Passage int64 `json:"passage,omitempty"`
@@ -109,7 +110,13 @@ func (z *sector) resumeArrival(p *pilot) bool {
 		return false
 	}
 	var at axis3
-	if p.entry.Passage != 0 {
+	if p.entry.Relay != 0 {
+		e := p.entry
+		if e.Relay < 1 || e.Relay > 1<<52 || e.Passage != 0 || e.MassKG != 0 || e.SpreadM != 0 || e.Roll != 0 || e.Pad != 0 || farKind(z.info.Orbit) != moored || e.RimM != int(math.Round((&stead{Item: relayItem}).rim()*1000)) {
+			return false
+		}
+		at = e.relayPad(p)
+	} else if p.entry.Passage != 0 {
 		id := p.entry.Passage
 		if id < 1 || id > 1<<52 || p.entry.Pad != 0 || p.entry.RimM != 0 || p.entry.MassKG < 1 || p.entry.MassKG > 1<<46 || p.entry.SpreadM < 2000 || p.entry.SpreadM > 5000 || p.entry.Roll < 1 || p.entry.Roll > 1<<48 ||
 			z.info.Orbit != farWay(z.realm(), aperture, int(id), 0) {
@@ -142,7 +149,7 @@ func (z *sector) resumeArrival(p *pilot) bool {
 		return true
 	}
 	p.entry.Steps = remaining
-	if p.entry.Passage == 0 {
+	if p.entry.Passage == 0 && p.entry.Relay == 0 {
 		z.berthArrival(p)
 	}
 	return true
@@ -168,6 +175,9 @@ func (z *sector) expireArrival(p *pilot) {
 		return
 	}
 	label := "离门"
+	if p.entry.Relay != 0 {
+		label = "跃桥抵达"
+	}
 	if p.entry.Passage != 0 {
 		label = "虫洞抵达"
 	}
@@ -180,6 +190,9 @@ func (z *sector) expireArrival(p *pilot) {
 // from an earlier passage cannot unmask a subsequent arrival.
 func (z *sector) unmaskAtGate(p *pilot, c Command) {
 	target := z.gate.ID
+	if p.entry.Relay != 0 {
+		target = "relay"
+	}
 	if p.entry.Passage > 0 {
 		target = "aperture"
 	}

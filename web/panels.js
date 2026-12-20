@@ -748,6 +748,7 @@ export function panels(s, api) {
           docked: m.docked,
           arrival: v.arrival,
           theme: v.theme,
+          bridge: (port) => open('industry', {tab:'estates',yardTab:'relays',focusPost:port},true),
           silo: (port) => open('industry', {tab:'estates',yardTab:'schedules',focusPost:port,siloPost:port},true),
           campaign: (warSite,warStar) => open('guild',{tab:'campaign',warSite,warStar},true),
           reference: v.reference,

@@ -70,15 +70,66 @@ func TestSovereigntyOfficeAndDeadline(t *testing.T) {
 	if a.Seat.Realm != 0 || a.Seat.Cooldown != 0 || len(r.hub.Watches) != 2 {
 		t.Fatal("lost capital", a.Seat)
 	}
-	r.seatOrder(0, 0, "capital", 0)
-	if a.Seat.To == 0 {
+	r.seatOrder(0, 2, "capital", 0)
+	if a.Seat.To == 0 || a.Seat.Effective != *r.tm+30*sovDay {
 		t.Fatal("lost capital prevents re-designation")
 	}
-	r.removeSignatory(a, r.g[0], *r.tm, "撤回")
-	if a.Seat.Realm != r.p[2].sector+1 || a.Seat.To != 0 || a.Seat.Effective != 0 || len(r.hub.Watches) != 1 {
+	r.removeSignatory(a, r.g[2], *r.tm, "撤回")
+	if a.Seat.Realm != 0 || a.Seat.To != 0 || a.Seat.Effective != 0 || len(r.hub.Watches) != 1 {
+		t.Fatal("last holding shortcut", a.Seat)
+	}
+	a.Auto = a.Executor
+	*r.tm += 30*sovDay - 1
+	r.update(t)
+	a = r.hub.Network.Alliances[r.league]
+	if a.Seat.Realm != 0 || a.Seat.Vacant != *r.tm+1 {
+		t.Fatal(a.Seat)
+	}
+	*r.tm++
+	r.settleAlliances(*r.tm)
+	if a.Seat.Realm != r.p[0].sector+1 || a.Seat.Vacant != 0 {
 		t.Fatal("sole remaining territory", a.Seat)
 	}
 	r.update(t)
+}
+
+func TestSovereigntyOldCalendarAndCapitalLoss(t *testing.T) {
+	r := defenseTrial(t)
+	a := r.hub.Network.Alliances[r.league]
+	day := *r.tm
+	a.Seat = senateSeat{Realm: r.p[1].sector + 1, Cooldown: day + 90*sovDay}
+	for range 2 {
+		r.update(t)
+		a = r.hub.Network.Alliances[r.league]
+		if !a.Seat.Monthly || a.Seat.Cooldown != day+30*sovDay {
+			t.Fatal("old expiry not converted exactly once", a.Seat)
+		}
+	}
+	a.Auto = a.Executor
+	*r.tm += 30*sovDay - 1
+	r.seatOrder(0, 0, "capital", 0)
+	if a.Seat.To != 0 {
+		t.Fatal("early move")
+	}
+	*r.tm++
+	r.seatOrder(0, 0, "capital", 0)
+	old := a.Seat.Effective
+	if old != *r.tm+7*sovDay {
+		t.Fatal(a.Seat)
+	}
+	r.removeSignatory(a, r.g[1], *r.tm, "撤回")
+	limit := *r.tm + 30*sovDay
+	*r.tm = old
+	r.update(t)
+	a = r.hub.Network.Alliances[r.league]
+	if a.Seat.Realm != 0 || a.Seat.Effective != limit || a.Seat.Vacant != limit {
+		t.Fatal("queued move evaded wait", a.Seat)
+	}
+	*r.tm = limit
+	r.settleAlliances(limit)
+	if a.Seat.Realm != r.p[0].sector+1 || a.Seat.Cooldown != limit+30*sovDay || a.Seat.Vacant != 0 {
+		t.Fatal("scheduled move lost", a.Seat)
+	}
 }
 func TestSovereigntyActivityThroughLiveCombatAndMining(t *testing.T) {
 	r := defenseTrial(t)

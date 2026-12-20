@@ -130,7 +130,7 @@ function levelsTable(book) {
  <div><table>${set('等级', levels)}${set('战略 · 天', book.strategic)}${set('战略加成', book.calendar.map(fixed))}${set('军事 · 艘', book.fleet)}${set('工业 · m³', book.ore.map(num))}${set('军工各自加成', book.bonus.map(fixed))}</table></div>
  <p>军事与工业有效值每小时保留 99%，按秒衰减，最高积存到 V 级门槛的两倍。战斗按敌舰击毁数累计，采矿按入舱体积累计。废矿和回收物不计入。</p>
  <p>全天使用 UTC。防御窗口长度为 18 小时除以锁定倍率。中点到达时锁定下一轮时长，调整中点会保留下一轮。窗口跨日按实际日期显示。</p>
- <p>仅余一个有效辖区时自动定都。主动迁都需 7 天，完成后 90 天内不能再次申请。首都加成 2.0，最终防御倍率上限 6.0。</p></details>`
+ <p>主动迁都需 7 天，完成后冷却 30 天。失都后须等待 30 天，等待期内所有跃桥按第五区计费。仅有一处辖区且没有排期时，等待期结束自动定都。首都加成 2.0，最终防御倍率上限 6.0。</p></details>`
 }
 
 export function defenseBoard(a, v) {
@@ -143,7 +143,7 @@ export function defenseBoard(a, v) {
   const find = (id) => esc(rows.find((r) => r.realm === id)?.name || '未指定')
   const head = `<div class="sov-command">
  <div>${icon('flag', 18)}<div><small>联盟首都 · ${rows.length} 处辖区</small>
- <strong>${find(b.seat)}</strong></div></div>
+ <strong>${b.vacant > a.clock ? '失都 · 跃桥第五区' : find(b.seat)}</strong>${b.vacant > a.clock ? '<small>重新定都最早 ' + stamp(b.vacant) + ' UTC</small>' : ''}</div></div>
  ${b.effective ? `<div class="sov-pending"><span>迁往 ${find(b.destination)}<small>${timer(b.effective, '等待交接')}</small></span>${a.executive ? button('pactAct', '撤销', { mode: 'rescind', id: b.destination }, 'small red') : ''}</div>` : b.cooldown > a.clock ? '<span>迁都冷却 ' + timer(b.cooldown) + '</span>' : ''}
  ${go('guild','星座战役',{tab:'campaign',warSite:chosen?.hub},'small')}
  ${a.executive ? shiftEditor(null, b) : '<small>默认中点 ' + hour(b.prime) + ' UTC</small>'}
@@ -179,11 +179,13 @@ export function seatOrder(a, mode, id, run) {
       '确认迁都',
       '指定「' +
         row.name +
-        '」为联盟首都。7 天后获得 +2.0 防御加成，完成后进入 90 天冷却。生效前可撤销。',
+        '」为联盟首都。最早于 ' +
+        stamp(Math.max(a.clock + 7 * 86400, b.vacant || 0), true) +
+        ' UTC 生效，获得 +2.0 防御加成。届时跃桥各区重新划定，迁都冷却 30 天。生效前可撤销。',
       { item: row.hub },
     )
   if (mode === 'rescind' && b.destination === id)
-    run('撤销迁都', '撤回迁往「' + row.name + '」的计划，维持当前首都。')
+    run('撤销迁都', '撤回迁往「' + row.name + '」的计划。' + (b.seat < 0 ? '撤销不会缩短失都等待期。' : '维持当前首都。'))
 }
 export function changeWatch(ctx, issue, f, a) {
   if (!a.executive || !a.defense) return

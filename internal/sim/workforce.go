@@ -446,6 +446,9 @@ func (t *workTx) workforceOrder(x *stead) string {
 		if h.Yards[x.ID].heavyGrid() && !x.heavyGrid() {
 			h.stopDrydocks(x.Realm, now)
 		}
+		if h.Yards[x.ID].logistics() && !x.logistics() {
+			h.cutRelays(x.Realm, now)
+		}
 		h.publishYard(x)
 		h.meterLeague(league, now)
 		t.z.fresh = true

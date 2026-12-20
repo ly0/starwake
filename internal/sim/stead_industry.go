@@ -369,6 +369,9 @@ func (t *workTx) facilityOperation(x *stead) string {
 		q.Label = fmt.Sprintf("收集月壤 · %d 单位", yield)
 	case "yardPair":
 		y := h.yard(int64(r.Node), now)
+		if x.Item == relayItem || y != nil && y.Item == relayItem {
+			return "独立跃桥在两端指向彼此并上线后自动连接"
+		}
 		if y == nil || y.ID == x.ID || y.Realm == x.Realm || x.Realm >= SectorCount || y.Realm >= SectorCount || !x.service("passage", now) || !y.service("passage", now) || !x.management(h, p.ID) || !y.management(h, p.ID) {
 			return "两端需要不同星系、已上线且有管理权限的中继跃桥"
 		}

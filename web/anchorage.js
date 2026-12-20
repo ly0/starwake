@@ -81,6 +81,7 @@ function clock(seconds) {
 export function surveyParameters(v) {
   return {
     mode: v.yardTab === 'anchorage' ? 'anchorage' : 'license',
+    node: number(v,'relayBearing',0,0,4096),
     planet: number(v, 'placeBody', v.planetRef || 1, 1, 32),
     moon: number(v, 'postMoon', 1, 1, 1000),
   }

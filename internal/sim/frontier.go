@@ -192,6 +192,9 @@ func (w *World) atlas(now int64, viewer ...string) json.RawMessage {
 	if rows := w.hub.publicWatches(now); len(rows) > 0 {
 		info["watches"] = rows
 	}
+	if rows := w.hub.relayMap(who, now); len(rows) > 0 {
+		info["bridges"] = rows
+	}
 	if rows := w.hub.campaignBeacons(now); len(rows) > 0 {
 		info["campaigns"] = rows
 	}
