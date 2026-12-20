@@ -1,6 +1,8 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { projection } from './planisphere.js'
-import { interpolatePoint, saturate, headingDelta, offsetPoint, rangeBearing } from './crust.js'
+import { chartCache } from './chartcache.js'
+import { anchored } from './mapframe.js'
+import { interpolatePoint, headingDelta, offsetPoint, rangeBearing } from './crust.js'
 import {
   available,
   label,
@@ -75,7 +77,7 @@ function paintGrid(ctx, place, proj, w, h, mode, chart) {
     ctx.arc(w / 2, h / 2, radiusPX, 0, PI * 2)
     ctx.stroke()
     ctx.strokeStyle = 'rgba(201,225,227,.17)'
-  } else ctx.strokeRect(w / 2 - axis, h / 2 - axis / 2, 2 * axis, axis)
+  } else ctx.strokeRect(w / 2 - axis, h / 2 + (proj.latitude * axis) / PI - axis / 2, 2 * axis, axis)
   const times = (n, unit) => {
     for (let i = -n; i <= n; i++) unit(i)
   }
@@ -110,14 +112,12 @@ function paintGrid(ctx, place, proj, w, h, mode, chart) {
   }
 }
 
-export function planetMap(root, plan, crust, initial, select, pointAt) {
+export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   const q = (sel) => root.querySelector(sel)
   const canvas = q('.da-map canvas'),
     ctx = canvas.getContext('2d')
   const cursor = q('.da-map span')
-  const raster = document.createElement('canvas')
-  const worker = new Worker(new URL('./chartworker.js', import.meta.url), { type: 'module' })
-  worker.postMessage({ chart: plan.chart })
+  const maps = shared || chartCache(crust)
   let state = initial,
     grab,
     scale = 1,
@@ -127,60 +127,44 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
     width = 0,
     height = 0,
     power,
-    dirty = true,
     live = 0,
-    last,
     abandoned = false,
-    preparing = false,
     prior = '',
     cursorPos
   const hits = []
   const observer = new ResizeObserver(() => {
-    if (canvas.clientWidth && canvas.clientHeight) redraw()
+    if (canvas.clientWidth && canvas.clientHeight) rerender()
   })
   observer.observe(canvas)
   const rerender = () => {
     if (!live && !abandoned) live = requestAnimationFrame(draw)
   }
-  function redraw() {
-    dirty = true
-    rerender()
+  const detach = maps.open(rerender)
+  function projectionNow() {
+    return projection(mode, canvas.clientWidth, canvas.clientHeight, center, crust.R, scale)
   }
-  function source(pixels, xs, ys) {
-    worker.postMessage({ source: { pixels, xs, ys } })
-    redraw()
-  }
-  worker.onmessage = ({ data: { dim, pixels } }) => {
-    preparing = false
-    if (abandoned) return
-    if (pixels) {
-      raster.width = dim.width
-      raster.height = dim.height
-      raster.getContext('2d').putImageData(new ImageData(pixels, dim.width, dim.height), 0, 0)
-      last = dim
-    }
-    rerender()
-  }
-  function zoom(k) {
+  function zoom(k, cursor) {
+    const anchor = cursor && projectionNow().pick(...cursor)
     scale = bound(
       scale * k,
       mode === 'globe' ? 0.7 : mode === 'flat' ? 1 : 0.18,
       mode === 'globe' ? 3.7 : mode === 'flat' ? 2.25 : 11,
     )
-    redraw()
+    if (anchor) center = anchored(projectionNow(), anchor, ...cursor)
+    rerender()
   }
   function setMode(kind) {
     mode = kind
     center = (kind === 'local' && state.focus && state.target !== 3 ? state.focus.at : state.at).slice()
     scale = 1
     prior = ''
-    redraw()
+    rerender()
   }
   function command(key) {
     if (key.startsWith('proj-')) setMode(key.slice(5))
     if (key === 'aim' || key === 'locate') {
       center = (key === 'aim' ? state.focus.at : state.at).slice()
-      redraw()
+      rerender()
     }
     if (key === 'plus' || key === 'less') zoom(key === 'plus' ? 1.34 : 0.75)
   }
@@ -196,7 +180,6 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
         const chosen = list.querySelector('[aria-current=true]')
         chosen?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         if (prior !== '') center = s.focus.at.slice()
-        dirty = true
       }
       for (const x of root.querySelectorAll('[data-air^=proj-]'))
         x.setAttribute('aria-current', String(x.dataset.air === 'proj-' + mode))
@@ -227,27 +210,13 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
       power = d
       canvas.width = w * d
       canvas.height = h * d
-      dirty = true
     }
-    proj = projection(mode, w, h, center, crust.R, scale)
+    proj = projectionNow()
+    center = proj.point
     const place = proj.place
-    if (dirty && !preparing) {
-      const factor = min(d, Math.sqrt((grab ? 48000 : mode === 'local' ? 210000 : 830000) / (w * h)))
-      worker.postMessage({
-        dim: {
-          mode,
-          point: center,
-          width: Math.round(w * factor),
-          height: Math.round(h * factor),
-          zoom: scale,
-        },
-      })
-      dirty = false
-      preparing = true
-    }
     ctx.setTransform(d, 0, 0, d, 0, 0)
     ctx.clearRect(0, 0, w, h)
-    if (last?.mode === mode) ctx.drawImage(raster, 0, 0, w, h)
+    maps.draw(ctx, proj, d, !!grab)
     paintGrid(ctx, place, proj, w, h, mode, plan.chart)
     hits.length = 0
     const s = state
@@ -408,14 +377,15 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
     'wheel',
     (e) => {
       e.preventDefault()
-      zoom(Math.exp(-e.deltaY * 0.0014))
+      cursorPos = xy(e)
+      zoom(Math.exp(-e.deltaY * 0.0014), cursorPos)
     },
     { passive: false },
   )
   canvas.addEventListener('pointerdown', (e) => {
     if (grab || !proj || e.button) return
     const [x, y] = xy(e)
-    grab = { x, y, id: e.pointerId, initial: center, dist: 0 }
+    grab = { x, y, id: e.pointerId, initial: proj.point, anchor: proj.pick(x, y), view: proj, dist: 0 }
     canvas.setPointerCapture(e.pointerId)
   })
   canvas.addEventListener('pointermove', (e) => {
@@ -429,11 +399,13 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
     grab.dist = max(hypot(dx, dy), grab.dist)
     if (grab.dist < 4) return
     const a = grab.initial
-    if (mode === 'globe')
+    if (grab.anchor && (mode !== 'globe' || proj.pick(x, y))) {
+      center = anchored(grab.view, grab.anchor, x, y)
+    } else if (mode === 'globe')
       center = [bound(a[0] + dy / proj.radiusPX, -PI / 2, PI / 2), headingDelta(a[1], dx / proj.radiusPX)]
-    if (mode === 'flat') center = [0, headingDelta(a[1], (dx * PI) / proj.axis)]
-    if (mode === 'local') center = offsetPoint(a, -dx * proj.metres, dy * proj.metres, crust.R)
-    redraw()
+    else if (mode === 'flat')
+      center = [a[0] + (dy * PI) / proj.axis, headingDelta(a[1], (dx * PI) / proj.axis)]
+    rerender()
   })
   canvas.addEventListener('pointerleave', () => {
     cursorPos = null
@@ -441,14 +413,14 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
   })
   canvas.addEventListener('lostpointercapture', () => {
     grab = null
-    redraw()
+    rerender()
   })
   canvas.addEventListener('pointerup', (e) => {
     if (grab?.id !== e.pointerId) return
     const [x, y] = xy(e)
     const tap = grab.dist < 4 && hypot(x - grab.x, y - grab.y) < 5
     grab = null
-    redraw()
+    rerender()
     if (!tap) return
     let dist = e.pointerType === 'touch' ? 21 : 13,
       nearest
@@ -467,11 +439,12 @@ export function planetMap(root, plan, crust, initial, select, pointAt) {
   return {
     update,
     command,
-    source,
+    source: maps.source,
     dispose() {
       abandoned = true
       observer.disconnect()
-      worker.terminate()
+      detach()
+      if (!shared) maps.dispose()
       cancelAnimationFrame(live)
     },
   }

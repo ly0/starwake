@@ -13,6 +13,7 @@ import {
   typeOf,
 } from './flightcards.js'
 import { pageMap, planetMap } from './flightatlas.js'
+import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './crust.js'
 import { flightBuffer } from './flightbuffer.js'
@@ -94,7 +95,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     page = '',
     atlas,
     dir,
-    source,
+    maps,
     slot = 0,
     observer = 0,
     shown = 0,
@@ -150,6 +151,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     cancelAnimationFrame(raf)
     resize?.disconnect()
     atlas?.dispose()
+    maps?.dispose()
     view?.dispose()
     if (root.open) root.close()
     root.replaceChildren()
@@ -157,7 +159,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     root.removeAttribute('data-mode')
     root.removeAttribute('data-phase')
     track.clear()
-    view = plan = hud = state = seat = drag = atlas = source = dir = hangar = resize = null
+    view = plan = hud = state = seat = drag = atlas = maps = dir = hangar = resize = null
     ready = waiting = prompted = false
     page = lastRadio = warning = ''
     observer = 0
@@ -228,6 +230,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     root.dataset.phase = state.phase
     hud.update(state, observer ? found : null, '')
     if (atlas && page === 'map') atlas.update(state)
+    else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
   }
   async function craft() {
@@ -250,10 +253,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       resize = new ResizeObserver(() => scaleCanvas())
       resize.observe(canvas)
       scaleCanvas()
+      maps = chartCache(model.c)
+      if (state) maps.prime(state)
       model.startAtlas((...args) => {
-        if (id !== generation) return
-        source = args
-        atlas?.source(...args)
+        if (id === generation) maps.source(...args)
       })
       await model.prepare(state || hangar)
       if (id === generation && view === model) draw(performance.now())
@@ -436,8 +439,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
         state,
         (k) => choose(k),
         ([x, y]) => call('point', { x, y }),
+        maps,
       )
-      if (source) atlas.source(...source)
     }
   }
   function choose(k) {
@@ -471,7 +474,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
       attachCamera(canvas)
       view?.dispose()
       view = null
-      source = null
+      maps?.dispose()
+      maps = null
       drag = null
       observer = 0
       if (page) flip()

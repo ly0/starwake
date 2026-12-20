@@ -7,6 +7,7 @@ import {
   polar,
   headingDelta,
   saturate,
+  smooth,
   tau,
   offsetPoint,
   rangeBearing,
@@ -18,6 +19,8 @@ export function projection(mode, w, h, center, radius, scale = 1) {
   const axis = min(w * 0.468, h * 0.884) * scale
   const metres = 9400 / (min(w, h) * scale)
   const mid = [w * 0.5, h * 0.5]
+  const limit = mode === 'flat' ? max(0, (PI / 2) * (1 - h / axis)) : 0
+  const latitude = max(-limit, min(limit, center[0]))
   function xyz(x, y) {
     const l = (x - mid[0]) / radiusPX,
       b = (mid[1] - y) / radiusPX
@@ -32,7 +35,7 @@ export function projection(mode, w, h, center, radius, scale = 1) {
       return a && polar(a)
     }
     if (mode === 'flat') {
-      const lat = ((mid[1] - y) * PI) / axis,
+      const lat = latitude + ((mid[1] - y) * PI) / axis,
         lon = ((x - mid[0]) * PI) / axis
       if (abs(lat) > PI / 2 || abs(lon) > PI) return
       return [lat, headingDelta(lon, -center[1])]
@@ -47,11 +50,29 @@ export function projection(mode, w, h, center, radius, scale = 1) {
       return [mid[0] + radiusPX * dot3(p, e), mid[1] - radiusPX * dot3(p, n)]
     }
     if (mode === 'flat')
-      return [mid[0] + (axis * headingDelta(at[1], center[1])) / PI, mid[1] - (at[0] * axis) / PI]
+      return [
+        mid[0] + (axis * headingDelta(at[1], center[1])) / PI,
+        mid[1] - ((at[0] - latitude) * axis) / PI,
+      ]
     const d = rangeBearing(center, at, radius)
     return [mid[0] + (sin(d.az) * d.range) / metres, mid[1] - (cos(d.az) * d.range) / metres]
   }
-  return { width: w, height: h, radiusPX, axis, metres, xyz, place, pick }
+  return {
+    mode,
+    point: mode === 'flat' ? [latitude, center[1]] : center,
+    latitude,
+    limit,
+    zoom: scale,
+    radius,
+    width: w,
+    height: h,
+    radiusPX,
+    axis,
+    metres,
+    xyz,
+    place,
+    pick,
+  }
 }
 
 // Paint from the same atlas uploaded to the 3D air shader. Re-project only
@@ -94,39 +115,64 @@ export function mapGlobe(chart, map, dim) {
 }
 export function mapLocal(crust, dim) {
   const { width, height, point, zoom } = dim
-  const p = projection('local', width, height, point, crust.R, zoom)
+  const { e, n, u } = basis(point)
+  const metres = dim.step || projection('local', width, height, point, crust.R, zoom).metres
   const out = new Uint8ClampedArray(width * height * 4)
-  const depth = new Float32Array(width)
-  const contour = [10, 20, 40, 100, 200].find((x) => x > p.metres * 0.89) || 400
-  const sea = crust.terrain === 2 ? [93, 44, 36] : [9, 52, 76]
-  const gain = 1 / p.metres
-  for (let y = 0; y < height; y++) {
-    let west
-    for (let x = 0; x < width; x++) {
-      const at = p.pick(x + 0.5, y + 0.5)
-      const h = crust.at(at),
-        north = y ? depth[x] : h
-      const elev = crust.liquid && h < 0
-      const left = x ? west : h
-      const slope = (h - left + h - north) * gain
-      const k = (y * width + x) * 4
-      if (elev) {
-        const shallow = saturate(1 + h / 108)
-        out[k] = sea[0] + shallow * 10
-        out[k + 1] = sea[1] + shallow * 28
-        out[k + 2] = sea[2] + shallow * 22
-      } else {
-        const line =
-          floor(h / contour) !== floor(north / contour) || floor(h / contour) !== floor(left / contour)
-        const light = max(-0.31, min(0.53, slope * 0.46)) + saturate(0.28 + h / 1280) * 0.5
-        const shade = line ? 0.75 : 1
-        out[k] = (56 + 101 * light) * shade
-        out[k + 1] = (88 + 117 * light) * shade
-        out[k + 2] = (89 + 101 * light) * shade
-      }
-      out[k + 3] = 255
-      west = depth[x] = h
+  // A one-cell apron keeps slope lighting identical on either side of
+  // the cached rectangle. Brightness uses the central surface normal.
+  const stride = width + 2,
+    depth = new Float32Array(stride * (height + 2))
+  const contour = [5, 10, 20, 40, 100, 200, 400].find((s) => s >= metres * 1.55) || 800
+  for (let y = 0; y < height + 2; y++) {
+    const dy = (height * 0.5 - y + 0.5) * metres
+    for (let x = 0; x < width + 2; x++) {
+      // Direct exponential map, without a round trip through geographic
+      // angles for every height sample. This also works at either pole.
+      const dx = (x - 0.5 - width * 0.5) * metres
+      const t = sqrt(dx * dx + dy * dy) / crust.R
+      const a = crust.R * cos(t),
+        b = t ? sin(t) / t : 1
+      depth[y * stride + x] = crust.height(
+        a * u[0] + b * (e[0] * dx + n[0] * dy),
+        a * u[1] + b * (e[1] * dx + n[1] * dy),
+        a * u[2] + b * (e[2] * dx + n[2] * dy),
+      )
     }
   }
+  const hot = crust.terrain === 2
+  const sea = hot ? [89, 33, 25] : [7, 36, 60]
+  const low = crust.terrain === 3 ? [99, 143, 166] : crust.liquid && !hot ? [49, 101, 94] : [89, 87, 81]
+  const ridge = hot ? [171, 114, 91] : [142, 158, 158]
+  function ink(here, level, delta) {
+    if (delta > level || delta < 0.02) return 0
+    const d = abs(level * round(here / level) - here)
+    return (1 - smooth(d / (delta * 0.96))) * (1 - smooth((delta / level - 0.26) / 0.67))
+  }
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const k = (y * width + x) * 4,
+        j = (y + 1) * stride + x + 1
+      const h = depth[j]
+      const dx = (depth[j + 1] - depth[j - 1]) * 0.5
+      const dy = (depth[j + stride] - depth[j - stride]) * 0.5
+      const delta = sqrt(dx * dx + dy * dy)
+      if (crust.liquid && h < 0) {
+        const shelf = smooth(1 + h / 172)
+        const edge = 0.65 * (1 - smooth(-h / max(1, 1.31 * delta)))
+        out[k] = sea[0] + shelf * (hot ? 62 : 10) + 42 * edge
+        out[k + 1] = sea[1] + shelf * (hot ? 28 : 43) + 84 * edge
+        out[k + 2] = sea[2] + shelf * (hot ? 11 : 37) + 76 * edge
+      } else {
+        // Fade sub-pixel contours on cliffs. A major line remains legible
+        // after the closer contours can no longer be resolved at this zoom.
+        const sun = (0.72 * metres + 0.52 * dx + 0.48 * dy) / sqrt(metres * metres + delta * delta)
+        const tint = smooth(0.18 + h / 1350)
+        const shadow =
+          (0.66 + 0.51 * sun) * (1 - max(0.245 * ink(h, contour, delta), 0.38 * ink(h, 5 * contour, delta)))
+        const ice = hot ? 0 : smooth((h - 1080) / 680) * 34
+        for (let i = 0; i < 3; i++) out[k + i] = (low[i] + tint * (ridge[i] - low[i]) + ice) * shadow
+      }
+      out[k + 3] = 255
+    }
   return out
 }
