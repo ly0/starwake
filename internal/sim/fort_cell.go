@@ -96,12 +96,16 @@ func (v wallSpec) cost(a *article) int {
 		return a.n("drawGJ")
 	}
 	if signalMount(a) {
-		// Attribute 317 applies only to groups 1332, 1441 and 1442 in
-		// effect 6400. Group 1719 uses the listed capacitor cost.
-		if a.Role != "web" && a.Role != "interdict" && a.Role != "jammer" {
-			return a.n("drawGJ")
+		// Skill and rig groups overlap on jammers only. Round after both
+		// adjustments, once, to the minimum whole GJ the capacitor can pay.
+		rate := 1.
+		if a.Role == "web" || a.Role == "interdict" || a.Role == "jammer" {
+			rate = 1 - .03*float64(v.Electronic)
 		}
-		return (a.n("drawGJ")*(100-3*v.Electronic) + 99) / 100
+		if projectedEW(a) {
+			rate *= v.factor("signalCostPct")
+		}
+		return int(math.Ceil(float64(a.n("drawGJ"))*rate - 1e-9))
 	}
 	if arcGun(a) {
 		return a.n("drawGJ")
@@ -109,6 +113,8 @@ func (v wallSpec) cost(a *article) int {
 	rate := 1.
 	if flakGun(a) {
 		rate = v.FlakCost
+	} else if engineeringGun(a) && a.Role == "drain" {
+		rate = v.factor("drainCostPct")
 	}
 	return int(math.Ceil(float64(a.n("drawGJ")*(100-2*v.Engineering))*rate/100 - 1e-9))
 }

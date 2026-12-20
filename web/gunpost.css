@@ -833,7 +833,7 @@ body.fort-control > #disconnected {
   #gunpost .bp-left {
     display: none;
   }
-  #gunpost[data-drawer='mag'] .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
     display: block;
     width: 273px;
     background: var(--bp-deep);
@@ -884,7 +884,7 @@ body.fort-control > #disconnected {
   #gunpost .bp-center {
     bottom: calc(var(--bp-bottom) + 50px);
   }
-  #gunpost[data-drawer='mag'] .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
     max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
   }
   #gunpost :is(.bp-traffic, .bp-feed) {
@@ -926,7 +926,7 @@ body.fort-control > #disconnected {
     max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
     overflow-y: auto;
   }
-  #gunpost[data-drawer='mag'] .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
     width: min(315px, calc(100vw - 12px));
   }
   #gunpost .bp-keys button[data-bp='list'] {
@@ -1884,5 +1884,153 @@ body.fort-control > #disconnected {
   }
   #gun-relief .rip-controls .rip-info {
     margin: 9px 0;
+  }
+}
+
+/* The operator and the fitting window share the same instrument plates. */
+#gunpost .bp-optics {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-color: #59839177;
+  color: #beecfa;
+  background: #113142b0;
+}
+#gunpost .bp-optics:is(:hover, [aria-expanded='true']) {
+  color: #e7fbff;
+  background: #28546a;
+  border-color: #70cbde;
+}
+#gunpost .optic-console {
+  padding: 12px 11px;
+  color: #c7dbe8;
+}
+:is(#gunpost, .ct-card) .optic-board,
+.optic-preview {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(104deg, #21394999, #10213270);
+  border: 1px solid #47658455;
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  text-align: left;
+}
+:is(#gunpost, .ct-card) .optic-board header,
+#gunpost .optic-console > header,
+.ct-card .optic-preview header {
+  display: flex;
+  background: none;
+  position: static;
+  align-items: center;
+  justify-content: space-between;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  text-align: left;
+  font-size: 12px;
+  color: #a9d8e2;
+}
+:is(#gunpost, .ct-card) .optic-board header {
+  flex-wrap: nowrap;
+  justify-content: start;
+}
+:is(#gunpost, .ct-card) .optic-board header div {
+  min-width: 0;
+  flex: 1;
+}
+:is(#gunpost, .ct-card) .optic-board strong {
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 550;
+  color: #f3f4ed;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+:is(#gunpost, .ct-card) .optic-board img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+:is(#gunpost, .ct-card) .optic-board small,
+.ct-card .optic-preview small,
+#gunpost .optic-console p {
+  font-size: 11px;
+  display: block;
+  color: #a0b9ca;
+  margin-top: 3px;
+  line-height: 1.5;
+  white-space: normal;
+}
+:is(#gunpost, .ct-card) :is(.optic-board, .optic-preview) dl {
+  display: grid;
+  gap: 4px;
+  margin: 7px 0 0;
+  padding: 7px 0 2px;
+  border-top: 1px solid #7799ad36;
+}
+:is(#gunpost, .ct-card) :is(.optic-board, .optic-preview) dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+:is(#gunpost, .ct-card) :is(.optic-board, .optic-preview) :is(dd, dt) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #9db4c7;
+}
+:is(#gunpost, .ct-card) :is(.optic-board, .optic-preview) dd {
+  color: #a2ebe1;
+  text-align: right;
+}
+.ct-card .optic-preview s {
+  color: #97a8b9;
+  margin-right: 6px;
+}
+:is(.ct-card, #gunpost) .optic-totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.6fr);
+  padding: 9px 0 4px;
+  gap: 3px;
+  color: #99b1c4;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ct-card, #gunpost) .optic-totals span {
+  font-size: 11px;
+}
+:is(.ct-card, #gunpost) .optic-totals b {
+  display: block;
+  color: #e8f2fa;
+  font-size: 13px;
+  font-weight: 500;
+}
+#gunpost .optic-console p {
+  margin: 10px 1px 4px;
+}
+#gunpost .optic-console header button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+@media (max-width: 990px) {
+  #gunpost .bp-optics span {
+    display: none;
+  }
+  #gunpost .bp-optics {
+    min-width: 40px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  #gunpost .bp-top:has(.bp-optics) .bp-home {
+    display: none;
   }
 }

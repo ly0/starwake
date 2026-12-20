@@ -61,7 +61,8 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 	if b.Role == "siegeBomb" && (e.Kind == bombKind || e.Kind == "drone") {
 		return "制导炸弹需要以舰船为目标"
 	}
-	if gap > b.Stats["velocity"]*b.Stats["durationMS"]*.001 {
+	shot := v.trajectory(b)
+	if gap > shot.Reach+1e-6 {
 		return "目标超出弹药理论射程"
 	}
 	next := x.clone()
@@ -77,8 +78,6 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 	at := flightCenter(e)
 	dir := at.sub(origin)
 	origin = origin.add(dir.direction().mul(min(base.rim(), dir.length())))
-	shot := gunSolution{Velocity: b.Stats["velocity"], Duration: b.Stats["durationMS"] * .001, Blast: b.Stats["explosionRadius"],
-		Expansion: b.Stats["expansion"], Exponent: b.Stats["exponent"]}
 	serial := z.world.launchSeq.Add(1)
 	power := v.power(b)
 	f := &wallFlight{serial: serial, base: *base, position: origin, target: e, aim: at, course: dir.direction(), life: b.n("durationMS"), shot: shot, payload: power, shellHP: b.n("hp"),

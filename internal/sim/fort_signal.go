@@ -77,7 +77,11 @@ func (z *sector) beamRead(d *fireDeck, i int) *activeReading {
 	return nil
 }
 func (z *sector) calculateBeam(base, e *Entity, a, code *article, i int) projectionRead {
-	r := projectionRead{Slot: i, Role: a.Role, Reach: a.n("reach"), Scale: 1}
+	return z.beamSolution(wallSpec{}, base, e, a, code, i)
+}
+func (z *sector) beamSolution(v wallSpec, base, e *Entity, a, code *article, i int) projectionRead {
+	reach, fall := v.projection(a)
+	r := projectionRead{Slot: i, Role: a.Role, Reach: int(math.Round(reach)), Scale: 1}
 	if !waveTarget(e, a) || e.Kind == "drone" && (a.Role == "distort" || a.Role == "interdict") {
 		r.Block = "目标不接受此项投射"
 		return r
@@ -94,7 +98,7 @@ func (z *sector) calculateBeam(base, e *Entity, a, code *article, i int) project
 	}
 	d := distance(base, e)*1000 - float64(r.Reach)
 	if d > 1e-6 {
-		f := a.Stats["lossM"]
+		f := fall
 		if f <= 0 {
 			r.Block = "超出投射范围"
 			return r
@@ -142,7 +146,7 @@ func (z *sector) calculateBeam(base, e *Entity, a, code *article, i int) project
 func (z *sector) startProjection(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i int, e *Entity, now, ms int64, repeat bool) string {
 	part := x.Parts[i]
 	a, base := product(part.Item), &z.posts[x.ID].Entity
-	r := z.calculateBeam(base, e, a, product(part.Clip.Charge), i)
+	r := z.beamSolution(v, base, e, a, product(part.Clip.Charge), i)
 	if r.Block != "" {
 		return r.Block
 	}

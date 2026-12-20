@@ -310,7 +310,7 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 							row.Channel = z.waveChannel(e)
 							row.Strength = waveNumber(z.waveStrength(e))
 						}
-						row.Projections = append(row.Projections, z.calculateBeam(base, e, a, product(unit.Clip.Charge), unit.Slot))
+						row.Projections = append(row.Projections, z.beamSolution(v, base, e, a, product(unit.Clip.Charge), unit.Slot))
 					}
 				}
 			}

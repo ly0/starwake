@@ -408,6 +408,12 @@ func (t *workTx) listYards() {
 			v.Job = &d
 		}
 		stats, _ := x.calculate()
+		// Only a fitting administrator can inspect installed processors.
+		if owned && x.fixed() && x.model().n("rigs") > 0 {
+			spec := x.wallParameters(p, now)
+			stats.Fire = &spec
+			stats.Signal = spec.Distance
+		}
 		v.Load = &stats
 		v.Storage = x.room()
 		for _, key := range []string{"forge", "yard", "drydock", "serum", "alloy", "polymer", "invent", "refine", "library", "exchange", "clones", "drill", "passage", "barrier", "beacon", "dock", "depot", "siphon", "extract"} {

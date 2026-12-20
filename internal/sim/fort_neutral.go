@@ -68,15 +68,7 @@ func (z *sector) energize(e *Entity, seconds int) bool {
 	return true
 }
 func neutralFraction(a *article, meters float64, sig int) float64 {
-	d := max(0, meters-a.Stats["reach"]) / a.Stats["lossM"]
-	if d >= 3 {
-		return 0
-	}
-	f := math.Exp2(-d * d)
-	if n := a.n("filterM"); n > 0 {
-		f *= min(1, float64(sig)/float64(n))
-	}
-	return f
+	return (&wallSpec{}).neutralScale(a, meters, sig)
 }
 func (z *sector) neutralize(base *Entity, p *pilot, a *article, e *Entity, amount int, now int64) {
 	paid := 0
@@ -112,7 +104,7 @@ func (z *sector) startDrain(h *clearingHouse, x *stead, d *fireDeck, v wallSpec,
 	if !z.activeBus(e) {
 		return "目标没有可中和的电容"
 	}
-	rate := neutralFraction(a, distance(base, e)*1000, z.signature(e))
+	rate := v.neutralScale(a, distance(base, e)*1000, z.signature(e))
 	if rate <= 0 {
 		return "目标超出能量中和范围"
 	}

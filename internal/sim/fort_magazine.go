@@ -165,26 +165,27 @@ func (x *stead) stowRounds(i, id int, ms int64) string {
 }
 
 type wallSpec struct {
-	Electronic  int     `json:"electronic"`
-	ArcStudy    int     `json:"arcStudy"`
-	ArcCount    int     `json:"arcCount"`
-	ArcRetain   float64 `json:"arcRetain"`
-	ArcRig      int     `json:"arcRig,omitempty"`
-	FlakReach   float64 `json:"flakReach"`
-	FlakCost    float64 `json:"flakCost"`
-	Engineering int     `json:"engineering"`
-	Energy      int     `json:"energy"`
-	Capacity    int     `json:"capacity"`
-	Refill      int     `json:"refillMS"`
-	Peak        float64 `json:"peak"`
-	Flow        float64 `json:"flow"`
-	Resolution  int     `json:"resolution"`
-	Locks       int     `json:"locks"`
-	Distance    int     `json:"distance"`
-	Bonus       int     `json:"bonus"`
-	Study       int     `json:"study"`
-	Gain        float64 `json:"gain"`
-	Period      float64 `json:"period"`
+	Optics      *fireControl `json:"optics,omitempty"`
+	Electronic  int          `json:"electronic"`
+	ArcStudy    int          `json:"arcStudy"`
+	ArcCount    int          `json:"arcCount"`
+	ArcRetain   float64      `json:"arcRetain"`
+	ArcRig      int          `json:"arcRig,omitempty"`
+	FlakReach   float64      `json:"flakReach"`
+	FlakCost    float64      `json:"flakCost"`
+	Engineering int          `json:"engineering"`
+	Energy      int          `json:"energy"`
+	Capacity    int          `json:"capacity"`
+	Refill      int          `json:"refillMS"`
+	Peak        float64      `json:"peak"`
+	Flow        float64      `json:"flow"`
+	Resolution  int          `json:"resolution"`
+	Locks       int          `json:"locks"`
+	Distance    int          `json:"distance"`
+	Bonus       int          `json:"bonus"`
+	Study       int          `json:"study"`
+	Gain        float64      `json:"gain"`
+	Period      float64      `json:"period"`
 }
 
 // Penalise the strongest and weakest effects in each attribute family
@@ -197,7 +198,6 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	v.ArcStudy = p.subject(arcCourse)
 	v.ArcCount, v.ArcRetain = gun.n("jumpCount"), gun.Stats["retain"]
 	v.FlakReach, v.FlakCost = 1, 1
-	scanRig, reachRig := 1., 1.
 	var damage, fire, locking, reach []float64
 	for _, part := range x.Parts {
 		if !part.On || part.Done > now {
@@ -208,18 +208,8 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 			damage = append(damage, a.Stats["amp"]-1)
 			fire = append(fire, 1-a.Stats["speed"])
 		}
-		if arcRig(a) {
-			// Security scales percentages only. Additional arcs and sensor
-			// channels are integer additions and have no security multiplier.
-			g := x.regionBonus(a)
-			v.ArcRig = a.ID
-			v.ArcCount += a.n("jumpExtra")
-			v.ArcRetain += a.Stats["retainExtra"] * g
-			v.Locks += a.n("lockExtra")
-			scanRig += a.Stats["resolutionPct"] * g / 100
-			reachRig += a.Stats["lockReachPct"] * g / 100
-			v.FlakReach += a.Stats["flakReachPct"] * g / 100
-			v.FlakCost += a.Stats["flakCostPct"] * g / 100
+		if combatRig(a) {
+			v.fitProcessor(a, x.regionBonus(a))
 		}
 		if a.Branch == "sensors" && a.Role == "radar" {
 			locking = append(locking, a.Stats["lock"]/100)
@@ -227,6 +217,7 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 			v.Locks += a.n("extra")
 		}
 	}
+	scanRig, reachRig := v.enhance()
 	v.Gain = stacking(damage, 1) * (1 + .02*float64(v.Study))
 	v.Period = stacking(fire, -1)
 	v.Resolution = int(math.Round(float64(v.Resolution) * scanRig * stacking(locking, 1)))

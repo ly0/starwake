@@ -7,22 +7,23 @@ import (
 )
 
 type facilityLoad struct {
-	Slots       [6]int  `json:"slots"` // empty index 0 then lower, middle, upper, services, rigs
-	Used        [6]int  `json:"used"`
-	CPU         int     `json:"cpu"`
-	Power       int     `json:"power"`
-	Cap         int     `json:"cap"`
-	Grid        int     `json:"grid"`
-	Calibration int     `json:"calibration"`
-	Budget      int     `json:"budget"`
-	Hard        int     `json:"hard"`
-	Limit       int     `json:"limit"`
-	Signal      int     `json:"reach"`
-	Ward        int     `json:"ward"`
-	Fabrication int     `json:"fabrication"`
-	Speed       float64 `json:"speed"`
-	Gain        float64 `json:"gain"`
-	Fuel        int     `json:"fuel"`
+	Fire        *wallSpec `json:"fire,omitempty"`
+	Slots       [6]int    `json:"slots"` // empty index 0 then lower, middle, upper, services, rigs
+	Used        [6]int    `json:"used"`
+	CPU         int       `json:"cpu"`
+	Power       int       `json:"power"`
+	Cap         int       `json:"cap"`
+	Grid        int       `json:"grid"`
+	Calibration int       `json:"calibration"`
+	Budget      int       `json:"budget"`
+	Hard        int       `json:"hard"`
+	Limit       int       `json:"limit"`
+	Signal      int       `json:"reach"`
+	Ward        int       `json:"ward"`
+	Fabrication int       `json:"fabrication"`
+	Speed       float64   `json:"speed"`
+	Gain        float64   `json:"gain"`
+	Fuel        int       `json:"fuel"`
 }
 
 func (x *stead) service(k string, now int64) bool {

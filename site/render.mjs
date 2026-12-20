@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>来当一次炮手，再开船逃出去</h2><p>满江和层帆相隔 14 km。把脉冲落在两船之间，再换到飞砾号舰桥，从封锁里飞出去。</p></div>${linkArrow(guide('range-247'),'看三场实操')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>三个改装槽，400 点校准</h2><p>给栖霞湾装上导弹火控，再看同一座城塞如何让制导炸弹更容易打中小船。</p></div>${linkArrow(guide('optics-248'),'看装配与实射')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -1,5 +1,6 @@
 // The operator sees only the magazine, public ammunition counts and contacts
 // returned on the private deck channel. Previews never consume a round.
+import { roundFigures, projectionFigures } from './stationoptics.js'
 import { item, icon, num, esc, dots, grade } from './chartkit.js'
 import { arcPanel, isArc, liveArc } from './arcbridge.js'
 import { rippleUnit, ripples, rippleText, rippleActions } from './rippleplot.js'
@@ -54,12 +55,15 @@ export function fireBlock(s, v, r, t, src) {
   }
   if (m.role === 'drain') {
     if (!t.powered) return '目标没有可中和的电容'
-    if (t.range >= m.stats.reach + 3 * m.stats.lossM) return '超出中和范围'
-    return neutralYield(m.stats, t) ? '' : '目标信号过小'
+    const k = projectionFigures(m, v.spec)
+    if (t.range >= k.reach + 3 * k.lossM) return '超出中和范围'
+    return neutralYield(k, t) ? '' : '目标信号过小'
   }
   if (b.role === 'siegeBomb' && ['bomb', 'drone'].includes(src.get(t.id)?.kind))
     return '制导炸弹需要舰船目标'
-  return t.range > b.stats.velocity * b.stats.durationMS * 0.001 ? '超出弹药理论射程' : ''
+  return t.range > roundFigures(b, v.spec).velocity * b.stats.durationMS * 0.001
+    ? '超出弹药理论射程'
+    : ''
 }
 function neutralYield(k, t) {
   if (!t?.powered) return 0
@@ -143,7 +147,7 @@ function techLabel(v) {
   return `<div class="bp-source">${icon('skills', 15)}建筑工程系统 ${grade[v.spec.engineering]}　耗电 −${2 * v.spec.engineering}%</div>`
 }
 function drainPanel(v, a, r, t, src) {
-  const k = a.stats
+  const k = projectionFigures(a, v.spec)
   const amount = neutralYield(k, t)
   const scale = k.filterM && t ? Math.min(1, t.sig / k.filterM) : 1
   const max = k.reach + 3 * k.lossM
@@ -211,7 +215,7 @@ export function dataPanel(s, v, r, choice, t, src) {
       ),
     )
     .join('')
-  const stats = r.radius ? null : q?.stats
+  const stats = r.radius ? null : roundFigures(q, v.spec)
   const flight = stats ? stats.velocity * stats.durationMS * 0.001 : 0
   const splash = stats?.radiusM
   const damage = stats ? Math.round(stats.band * 4 * v.spec.gain) : 0
@@ -223,9 +227,9 @@ export function dataPanel(s, v, r, choice, t, src) {
   const read = stats
     ? `
  <div class="bp-facts">
- ${pair('飞行速度', num(stats.velocity) + ' m/s') + pair('航时', dots(stats.durationMS / 1000) + ' s')}
+ ${pair('飞行速度', dots(stats.velocity) + ' m/s') + pair('航时', dots(stats.durationMS / 1000) + ' s')}
  ${pair('理论射程', metres(flight)) + pair('爆炸半径', metres(stats.explosionRadius))}
- ${pair('爆炸速度', num(stats.expansion) + ' m/s') + pair('基础齐射', num(damage) + ' HP')}
+ ${pair('爆炸速度', dots(stats.expansion) + ' m/s') + pair('基础齐射', num(damage) + ' HP')}
  ${pair('对当前目标', t ? num(Math.round(damage * applied)) + ' HP' : '—') + pair('伤害比例', t ? dots(applied * 100, 1) + '%' : '—')}
  </div>
  <p class="bp-explain">${splash ? '<b>波及半径 ' + metres(splash) + '</b> · ' : ''}按当前信号、速度估算，不含抗性。</p>`

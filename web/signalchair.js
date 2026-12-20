@@ -100,10 +100,12 @@ function graph(v, t, a, b, k, sol) {
   return `<div class="phase-scope" aria-label="最佳范围内各频段的干扰强度">${bars.join('')}</div>`
 }
 
+import { projectionFigures } from './stationoptics.js'
+
 export function signalPanel(s, v, a, r, choice, t, src, options, control) {
   const b = item(s, r.clip.charge),
     q = item(s, choice),
-    k = a.stats,
+    k = projectionFigures(a, v.spec),
     sol = beamRead(t, r)
   const band = receiverNames[t?.channel]
   const name = {

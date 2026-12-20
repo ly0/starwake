@@ -1,3 +1,4 @@
+import { processorDeck } from './stationoptics.js'
 import { deckOrders } from './deckorders.js'
 import { updateDOM } from './controls.js'
 import { icon, esc, num, item } from './chartkit.js'
@@ -336,12 +337,15 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     lens.use(v, t, pier, route)
     s.arcPlot = route && !discharge ? route : null
     write('escort', escortStrip(s, v, t, src, lens.camera()))
+    const optics = u.optics?.items.length
+    if (drawer === 'optics' && !optics) drawer = ''
     write(
       'top',
       `<strong>${icon('target', 24)}驻港火控</strong>
  <div class="bp-home">${home}</div>
  <div class="bp-spec"><span>扫描 ${u.resolution} mm</span><span>锁距 ${metres(u.distance)}</span>
  <span>通道 ${watch.length} / ${u.locks}</span></div>
+ ${optics ? control('optics', icon('equipment', 16) + '<span>改装 </span>' + optics, '', 'bp-optics', `aria-label="驻防改装" aria-expanded="${drawer === 'optics'}"`) : ''}
  <div class="bp-shield" title="建筑武器保持完全保护，无法解除">${icon('shield', 15)}<span>完全保护</span></div>
  ${control('release', icon('undock', 15) + '交还火控', '', 'bp-leave', 'title="交还火控 [Esc] · 在途弹药将继续飞行"')}`,
     )
@@ -387,7 +391,15 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     )
     write('list', board(s, v, t, src, filter))
     write('track', contact(s, v, t, src, lens.track()))
-    write('left', balance(v, r) + (s.products ? dataPanel(s, v, r, picked, t, src) : titleCatalog()))
+    write(
+      'left',
+      balance(v, r) +
+        (s.products
+          ? drawer === 'optics'
+            ? processorDeck(s, v)
+            : dataPanel(s, v, r, picked, t, src)
+          : titleCatalog()),
+    )
     write('weapons', hardware(s, v, r))
     write('fire', status(s, v, t, r, src))
     root.dataset.drawer = drawer
@@ -550,6 +562,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         drawer = ''
         break
       case 'mag':
+      case 'optics':
       case 'list':
         drawer = drawer === d.bp ? '' : d.bp
         break
@@ -599,6 +612,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       const q = v.racks?.[Number(e.key.slice(1)) - 1]
       if (q) {
         slot = q.slot
+        if (drawer === 'optics') drawer = ''
         sync()
         order(q.target ? 'halt' : e.shiftKey ? 'repeat' : 'once', q)
       }

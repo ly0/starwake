@@ -2,6 +2,7 @@ import { esc, grade, dots, credit, cubic, caption, pair, num, tab } from './char
 import { ring, ringStat, ringFacts } from './projectors.js'
 import { moduleMarks, waveUnit } from './waves.js'
 import { waveNames,phaseNames,sizeNames } from './prismatic.js'
+import { adjustmentNames, isProcessor, rigTags } from './stationoptics.js'
 import { originOf } from './provenance.js'
 import { installationRadius } from './stationgauge.js'
 const slugs = {
@@ -47,6 +48,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          rigTags(a),
           a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):
           [5399,5468,5485,8334].includes(a.id)?'天弧 末日武器 协同改装 驻港火控 旗舰武器 终极武器 建筑毁灭武器操控 跳弧 doomsday arc projector':
@@ -335,7 +337,7 @@ export function statValue(s, a, key, n) {
     if(key==='retain')return dots(100*n,1)+'%'
     if(key==='band')return num(n)+' HP'
   }
-  if(a.id===5468||a.id===5485){
+  if(isProcessor(a)){
     if(key==='retainExtra')return '+'+dots(n*100,1)+' 个百分点'
     if(key==='jumpExtra'||key==='lockExtra')return '+'+n
     if(key.endsWith('Pct'))return (n>0?'+':'')+n+'%'
@@ -560,9 +562,10 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => !(stats.jumpExtra&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
+        isProcessor(a)&&adjustmentNames[k]?adjustmentNames[k]:
         a.id>=5363&&a.id<=5369&&pulseTerms[k]?pulseTerms[k]:
         shoreCode(a)&&shoreTerms[k]?shoreTerms[k]:
         a.id===5399&&k==='band'?'首击每种伤害':

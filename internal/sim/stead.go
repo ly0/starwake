@@ -465,7 +465,9 @@ func (x *stead) layersAt(version int) [3]int {
 			continue
 		}
 		it := product(q.Item)
-		if it.Branch == "shield" && (version < 1 || !arcRig(it)) {
+		// Versions 0–2 applied placeholder hit points to combat rigs. Keep
+		// the old integer arithmetic only for validating and migrating saves.
+		if version < 3 && it.Branch == "shield" && (version < 1 || !arcRig(it)) {
 			l := it.n("domain") % 3
 			all[l] += all[l] * min(40, max(1, it.n("bonus"))) / 100
 		}

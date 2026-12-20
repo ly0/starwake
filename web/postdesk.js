@@ -704,6 +704,8 @@ function generator(s, v, b, y, d, m) {
  ${localSale(s, b, y, fuel, count)}
  </div>`
 }
+import {processorIssue, fittedBoard, fittingPreview} from './stationoptics.js'
+
 function rack(s, v, b, y, d) {
   const m = item(s, d.item),
     x = y.settings
@@ -743,6 +745,8 @@ function rack(s, v, b, y, d) {
   }
   const lock = a && (why || (!fieldStock(b, y, a.id) ? '没有可安装的库存' : ''))
   const ordnanceBlock = (part,offline=false) => {
+    const rig=processorIssue(s,y,part)
+    if(rig)return rig
     const kind=({1548:'制导炸弹发射器',4186:'点防御炮'})[part?.stats?.family]
     if (!kind) return ''
     if (m.stats?.size<3) return kind+'需要大型或超大型建筑'
@@ -751,6 +755,7 @@ function rack(s, v, b, y, d) {
   const fitting = a && a.role !== 'heart'
   return `<div class="ct-dual">
  <div>${loadSheet(s, v, y, m)}
+ ${fittedBoard(s,y)}
  <div class="ct-card">
  ${title('已装配', list.length + ' 件')}
  ${
@@ -800,7 +805,7 @@ function rack(s, v, b, y, d) {
  <div class="ct-card">
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
  ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件')}
- ${a ? badge(s, a, true) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${a ? badge(s, a, true) + fittingPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 

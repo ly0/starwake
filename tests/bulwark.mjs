@@ -165,10 +165,20 @@ if (!process.env.SW_WALL_CASE || process.env.SW_WALL_CASE === 'market')
       const a = await charter(pilot, 0, 1500, 940)
       await a.shortcut('market', 'r')
       await a.input('match', '驻港火控')
-      await a.wait(() => document.querySelector('.ct-lot[data-id="8330"]'))
-      const catalog = await a.p
-        .locator('.ct-lot')
-        .evaluateAll((rows) => rows.map((n) => Number(n.dataset.id)))
+      await a.wait(() => document.querySelector('.ct-lot[data-id="5395"]'))
+      const sheet = () => a.p.locator('.ct-lot').evaluateAll((rows) => rows.map((n) => +n.dataset.id))
+      const turn = async (label) => {
+        const id = (await sheet())[0]
+        await a.set(label)
+        await a.wait((last) => +document.querySelector('.ct-lot')?.dataset.id !== last, id)
+      }
+      const catalog = await sheet()
+      let page = 0
+      while (!catalog.includes(8330) && page++ < 10) {
+        await turn('下页')
+        catalog.push(...(await sheet()))
+      }
+      assert.equal(new Set(catalog).size, catalog.length)
       for (const id of [5393, 5394, 5395, 5396, 5397, 5398, 8324, 8325, 8326, 8327, 8328, 8329, 8330])
         assert.ok(catalog.includes(id), '驻港火控未列出 ' + id)
       await a.click('.ct-lot[data-id="8330"]')
@@ -181,6 +191,7 @@ if (!process.env.SW_WALL_CASE || process.env.SW_WALL_CASE === 'market')
       await shot(a, 'market', 3200)
       const label = await a.p.locator('#content').innerText()
       assert.ok(label.includes('20,000 m') && label.includes('2,500 m/s'))
+      while (page-- > 0) await turn('上页')
       await a.click('.ct-lot[data-id="5395"]')
       await a.wait(() => messages.workshop.item === 5395)
       await a.set('属性')

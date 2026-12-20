@@ -1,4 +1,5 @@
 import {num} from './chartkit.js'
+import {isProcessor, rigTip} from './stationoptics.js'
 import {projectionNote} from './signalchair.js'
 import {tube,payload,dropTip,guard} from './dropdata.js'
 import {generator,coil,script,fieldOrigin,fieldTip} from './limiter.js'
@@ -119,6 +120,12 @@ export function originOf(book, a) {
     headline='超大型改装 · 火控与点防御'
     hint='校准 '+b.cal+'。天弧额外命中 '+b.jumpExtra+' 艘，每跳保留率增加 '+b.retainExtra*100+' 个百分点。锁定数 +'+b.lockExtra+'，扫描分辨率 +'+b.resolutionPct+'%，锁定距离 +'+b.lockReachPct+'%。点防御范围 +'+b.flakReachPct+'%，耗电 '+b.flakCostPct+'%。低安和零安的百分比加成乘以 '+b.rim+'。'
     kit=[5399,5385,5386]
+  } else if(isProcessor(a)){
+    const rig=rigTip(a)
+    headline=rig.headline
+    hint=rig.hint
+    kit=rig.kit
+    next.push(...book.articles.filter(r=>isProcessor(r)&&r.stats.domain===a.stats.domain&&r.id!==a.id).map(r=>r.id))
   } else if(a.id===8334){
     headline='教材 · 建筑毁灭武器操控'
     hint='需要基础科学 I、轨道锚定 I。每级缩短天弧基础发射周期 2%。无需装弹，耗用建筑电容。'

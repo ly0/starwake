@@ -681,10 +681,12 @@ import gridpower
 import thunder
 import signalhouse
 import ripple
+import director
 gridpower.install(offer, folio, courses)
 thunder.install(offer, folio, courses)
 sensors=signalhouse.install(offer,folio,courses)
 ripple.install(folio)
+director.install(folio)
 edition = dict(version=143,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'
