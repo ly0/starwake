@@ -100,6 +100,21 @@ func (z *sector) useSystems(p *pilot, c Command) bool {
 				}
 				break
 			}
+			if e := z.objects[c.Target]; z.fieldActor(e) != nil {
+				if c.Mode != "" || (c.Origin != 0 || c.Slot != 0) && (c.Origin != z.info.ID+1 || c.Slot != z.info.Orbit+1) || distance(&p.ship, e) > shieldLinkKM {
+					p.notice("请在 16 km 内重新确认建筑目标")
+					return true
+				}
+				if !z.linkReady(p, e, "") {
+					return true
+				}
+				gain := adjusted(p.stats.Link, p.pulseFactor(52))
+				if _, why := z.smallFieldAid(p, &p.ship, e, shieldBand, gain); why != "" {
+					p.notice(why)
+					return true
+				}
+				break
+			}
 			if !z.shareShield(p, z.players[c.Target], c, z.world.now()) {
 				return true
 			}

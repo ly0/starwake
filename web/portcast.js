@@ -1,4 +1,5 @@
 import { squadronVisual } from './fighterformation.js'
+import {breakwater} from './breakwater.js'
 import { modelRequest } from './modelrequest.js'
 // One card and one casting key per product. Simulated identity and range
 // continue to come from the server even while its meshes are in transit.
@@ -281,6 +282,7 @@ export function postCasting(e, scale) {
     handle,
     links,
     convertedParts,
+    screen,
     gearClock = 0,
     gearTick,
     still = false
@@ -366,6 +368,12 @@ export function postCasting(e, scale) {
     still = reduced
     if (!entity) return
     actor = entity
+    if(large&&(actor.variant===5348||actor.variant===5349)&&actor.immortal&&actor.badge==='强化防护') {
+      screen ||= breakwater(root)
+    } else if(screen){
+      screen.close()
+      screen=undefined
+    }
     convertedParts?.()
     squad?.read(entity)
   }
@@ -374,6 +382,7 @@ export function postCasting(e, scale) {
       squad.thrust(power)
       return
     }
+    screen?.update(t,still)
     if (!links) return
     // No jumps in phase on startup or when the operator stops the machine.
     // The clock survives both zooming out and a temporary reinforcement.
@@ -395,6 +404,7 @@ export function postCasting(e, scale) {
   root.userData.release = () => {
     if (closed) return
     closed = true
+    screen?.close()
     squad?.dispose()
     if (handle) {
       handle.use--

@@ -277,6 +277,8 @@ func (x *stead) relayOffline(now int64) string {
 		return "正在锚定"
 	case x.Reinforced > now || x.Recover > now:
 		return "受损停航"
+	case x.Reinforced != 0:
+		return "需远修护盾或装甲"
 	case !x.service("passage", now):
 		return "桥接服务离线"
 	}

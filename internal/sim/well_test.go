@@ -182,7 +182,14 @@ func TestAutomaticWellRepair(t *testing.T) {
 	z := other.grid
 	steps(w, 6)
 	hit := func(n int) { z.damagePost(other, &z.posts[x.ID].Entity, n, &other.ship, "arc") }
-	hit(2500000)
+	if x.rim() != 25 || x.hullLayers() != ([3]int{4000000, 4000000, 24000000}) {
+		t.Fatal("lunar pump shell", x.hullLayers())
+	}
+	hit(31999996)
+	if a := w.hub.Yards[x.ID]; a.Reinforced != 0 || a.Wounds != ([3]int{4000000, 3999999, 0}) {
+		t.Fatal("early reinforcement", a.Wounds)
+	}
+	hit(50000000)
 	old := w.hub.Yards[x.ID]
 	if old.PaidTo != 0 || old.Reinforced <= *now || !old.shielded(*now) || old.Wounds[2] != 0 {
 		t.Fatal("reinforcement", old)
@@ -205,10 +212,15 @@ func TestAutomaticWellRepair(t *testing.T) {
 		t.Fatal("auto repair or production", off)
 	}
 	denyDeck(t, w, p, 0, yardCall(off, "yardStartWell"))
-	doDeck(t, w, p, 0, yardCall(off, "yardRepair"))
+	denyDeck(t, w, p, 0, yardCall(off, "yardRepair"))
+	y0 := off.clone()
+	if n, rearmed := y0.restoreField(*now, shieldBand, 1000000); n != 1000000 || !rearmed || y0.warm() {
+		t.Fatal("shield service")
+	}
+	w.hub.publishYard(y0)
 	doDeck(t, w, p, 0, yardCall(off, "yardStartWell"))
 	deckReload(t, w)
-	hit(30000000)
+	hit(32000000)
 	y := w.hub.Yards[x.ID]
 	if y.Reinforced <= *now {
 		t.Fatal("did not reset")

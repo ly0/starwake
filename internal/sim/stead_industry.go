@@ -384,14 +384,14 @@ func (t *workTx) facilityOperation(x *stead) string {
 		q.Label = "接通中继 · " + realmName(y.Realm)
 		t.apply = func(_ *holding) { h.publishYard(other) }
 	case "yardRepair":
+		if x.fieldService() {
+			return "请在太空中锁定建筑，用远程护盾或装甲维修设备修复"
+		}
 		if x.Wounds == [3]int{} || x.Recover > now || x.Reinforced > now {
 			return "无可维修损伤或当前仍在强化"
 		}
 		q.Charge = 20 + (x.Wounds[0]+x.Wounds[1]+x.Wounds[2])/100
 		x.Wounds = [3]int{}
-		if x.well() {
-			x.Reinforced = 0
-		}
 		q.Label = "检修设施"
 	default:
 		return "设施不提供该项服务"

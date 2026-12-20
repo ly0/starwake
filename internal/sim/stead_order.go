@@ -376,8 +376,8 @@ func (t *workTx) yardPlan() string {
 		if len(x.Stalls) > 0 || len(x.Jobs) > 0 || len(x.Locker) != 0 || len(x.Vault) > 0 || x.Cultivation != 0 {
 			return "请先清空仓库，交付在制项目"
 		}
-		if x.Item == relayItem && (x.Wounds != [3]int{} || x.warm()) {
-			return "请先维修跃桥并将桥接服务离线"
+		if x.fieldService() && (x.Wounds != [3]int{} || x.warm()) {
+			return "请先在现场修复所有防护层并将服务离线"
 		}
 		if len(x.Parts) > 0 && !x.Drive.Builtin {
 			for _, m := range x.Parts {
@@ -387,6 +387,9 @@ func (t *workTx) yardPlan() string {
 			}
 		}
 		interval := int64(anchorWeek)
+		if x.well() {
+			interval = 3 * 86400
+		}
 		if x.Item == relayItem {
 			interval = relayAnchor
 		}

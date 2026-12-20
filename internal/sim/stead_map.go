@@ -197,6 +197,7 @@ type yardCard struct {
 	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
+	Repair      *repairSurvey             `json:"repair,omitempty"`
 	Transit     *relayCard                `json:"transit,omitempty"`
 	Routes      []relayCard               `json:"routes,omitempty"`
 	Headings    []relayDestination        `json:"headings,omitempty"`
@@ -237,6 +238,7 @@ type yardDetails struct {
 	Disorder    int                       `json:"disorder,omitempty"`
 	Overview    *hubBudget                `json:"budget,omitempty"`
 	Customs     stockpile                 `json:"customs"`
+	WellWait    int64                     `json:"wellWait,omitempty"`
 	Sovereign   bool                      `json:"sovereign"`
 	Chair       string                    `json:"chair,omitempty"`
 	Here        int                       `json:"here"`
@@ -306,6 +308,7 @@ func (t *workTx) listYards() {
 			v.Profiles = h.corporateProfiles(g)
 		}
 		v.Earliest = g.Founded + anchorWeek
+		v.WellWait = h.anchorSeconds(&stead{Item: 5348, Realm: v.System, Corporation: g.ID}, now)
 		if f := h.Network.Frontier[v.System]; f != nil && f.Owner == g.ID {
 			v.Sovereign = true
 		}
@@ -336,6 +339,7 @@ func (t *workTx) listYards() {
 			continue
 		}
 		v.Current = &card
+		v.Repair = x.repairSurvey(p)
 		if x.Item == relayItem {
 			r := h.relayView(x, p, now)
 			v.Transit = &r
@@ -389,6 +393,10 @@ func (t *workTx) listYards() {
 			v.Flux = &b
 		}
 		copy := *x
+		copy.Shell = shellState{}
+		if !owned && x.fieldService() {
+			copy.Timer = 0
+		}
 		if x.InTrust {
 			copy.Owner, copy.Corporation = "", 0
 		}

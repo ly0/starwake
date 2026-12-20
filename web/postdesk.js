@@ -1,3 +1,4 @@
+import {fieldOrder,repairable,relief} from './fieldservice.js'
 import { relayBoard, relayDesk, chooseRelay } from './relayboard.js'
 import { schedulePanel, reagentCard } from './silobook.js'
 import { orbitalRights } from './orbitrights.js'
@@ -180,6 +181,7 @@ function modes(y, d, model) {
   const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案', schedules:'试剂仓', relays:'跃桥航线' }
   if (d && !d.attached && !d.chain) {
     if (y.mandate?.hub===d.id) base.orbitals = '吊港处置'
+    if (repairable(d)) base.relief='现场远修'
     if (model?.role === 'derrick') {
       base.well = '自动月井'
       if (d.admin && y.well?.legacy) base.rack = '装配'
@@ -464,7 +466,7 @@ function bodyCard(s, v, b, y, d) {
          .filter(Boolean)
          .join('')
  }
- ${d.admin && d.wounds.some((n) => n) ? pads(work('检修', 'yardRepair', d, {}, 0, 'small', (d.attached || y.well) && d.freeze > s.now() ? '强化期间不能检修' : accessAt(b, y, d))) : ''}
+ ${repairable(d)?pads(tab('postTab',d.wounds.some(Boolean)?'派舰远修':'查看防护',{k:'relief'},'small')):d.admin && d.wounds.some((n) => n) ? pads(work('检修', 'yardRepair', d, {}, 0, 'small', (d.attached || y.well) && d.freeze > s.now() ? '强化期间不能检修' : accessAt(b, y, d))) : ''}
  </div>
  <div class="ct-card">
  ${permissions(y,d)}
@@ -700,12 +702,12 @@ function rack(s, v, b, y, d) {
           : '')
   if (d.item===5349 && x.drive?.builtin){
     const i=item(s,5411), online=list[0]?.on
-    const issue=why||(!online&&(y.transit?.grid||(x.fuel<2160?'燃料需补至 2,160 块':'')))
+    const issue=why||(d.freeze?'请在现场修满护盾或装甲':'')||(!online&&(y.transit?.grid||(x.fuel<2160?'燃料需补至 2,160 块':'')))
     return `<div class="ct-dual"><div>${loadSheet(s,v,y,m)}
       <div class="ct-card">${title('内置桥接服务',online?'在线':'离线')}
       ${line(s,i,work(online?'离线':'上线',online?'yardDisable':'yardEnable',d,{node:0},i.id,'primary',issue),'服务槽 1 · 固定安装')}
       ${pair('服务燃料',num(x.fuel||0)+' 块')}${pair('启动消耗','2,160 块')}${pair('运行消耗','30 块 / 小时')}
-      ${note(esc(issue||''),'caution')}${pads(tab('postTab','总览',{k:'home'},'small'),learn(5127,'采购物流网'))}
+      ${note(esc(issue||''),'caution')}${pads(tab('postTab','总览',{k:'home'},'small'),tab('postTab','现场远修',{k:'relief'},'small'),learn(5127,'采购物流网'))}
       </div>${generator(s,v,b,y,d,m)}</div><div>${relayDesk(s,v,y,d,why)}</div></div>`
   }
   if (m.role === 'hub') {
@@ -1088,6 +1090,7 @@ function safety(s, v, b, y) {
 const lunar = (s, v, b, y, d) => lunarWorks(s, v, b, y, d, accessAt(b, y, d))
 const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), fieldStock, localSale)
 const panes = {
+  relief,
   orbitals: orbitalRights,
   workforce: (s, v, b, y, d) => workforce(s, v, b, y, d, accessAt(b, y, d)),
   relays: relayBoard,
@@ -1192,6 +1195,7 @@ function retainSeat(v) {
 }
 export function action(cmd, x, c) {
   const { v, s, route } = c
+  if(['frAcquire','frPulse','frLight'].includes(cmd))return fieldOrder(cmd,x,c)
   if(cmd==='relayChoose'||cmd==='relayInspect'){
     const filter=v.fields?.relaySearch
     changePost(c,x.site,cmd==='relayChoose'?'relays':'home')

@@ -217,6 +217,9 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			if g := z.battle; g != nil && g.ally == e && g.record.live(now) {
 				d.Aid = ""
 			}
+			if z.fieldActor(e) != nil {
+				d.Aid = ""
+			}
 			if q := z.players[target]; q != nil && !q.noRemote() {
 				d.Aid = z.assistanceRisk(p, q, now)
 			}
@@ -249,6 +252,12 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 				} else if g := z.battle; g != nil && g.ally != nil && d.Locked && d.Target == g.ally.ID && d.Aid != forbidden {
 					est := g.aidEstimate(p, a)
 					unit.Service = &est
+				} else if d.Locked && z.fieldActor(z.objects[d.Target]) != nil {
+					preview, reason := z.fieldCycle(p, a, &systemRun{runRecord: runRecord{Target: d.Target}}, false)
+					unit.Service = preview
+					if unit.Block == "" {
+						unit.Block = reason
+					}
 				}
 			}
 			if heavyBattery(a) {

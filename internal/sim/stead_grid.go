@@ -111,7 +111,7 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		switch {
 		case model.Role == "customs" && !x.Connected:
 			e.Machinery = "frame"
-		case a.disabled || e.Immortal && !z.world.hub.titled(x) || e.HP <= 0 || x.well() && x.Reinforced != 0:
+		case a.disabled || e.Immortal && !z.world.hub.titled(x) || e.HP <= 0 || x.fieldService() && x.Reinforced != 0:
 			e.Machinery = "standby"
 		default:
 			e.Machinery = "active"
@@ -351,7 +351,7 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		x.Pulse = now
 		x.Applied = 0
 	}
-	if cap := x.model().n("rate"); cap > 0 && !x.well() {
+	if cap := x.model().n("rate"); cap > 0 && !x.fieldService() {
 		n = min(n, max(0, cap-x.Applied))
 	}
 	if n <= 0 {
@@ -367,16 +367,25 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		x.Recover = now + 900
 	}
 	depleted := false
+	var paid healthBands
 	for i, cap := range layers {
 		if cap == 0 || x.Wounds[i] >= cap {
 			continue
 		}
 		ratio := 100
+		if x.fieldService() && i < 2 {
+			ratio = 25
+		}
 		if x.managedDen() && i < 2 {
 			ratio -= x.model().n("absorb")
 		}
 		portion := min(cap-x.Wounds[i], max(1, n*ratio/100))
+		prior := x.Wounds[i]
 		x.Wounds[i] += portion
+		if x.fieldService() && i < 2 && x.Wounds[i] == cap {
+			x.Shell.Excess[i] = 0
+		}
+		paid[i] = portion
 		n = max(0, n-(portion*100+ratio-1)/ratio)
 		if x.managedDen() && i == 0 {
 			x.Den.Regen, x.Den.Reclaimed = now, 0
@@ -388,16 +397,14 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		}
 		if i == 0 && x.model().Role == "depot" && x.Wounds[i]*4 >= 3*cap && raw.Wounds[i]*4 < 3*cap {
 			x.Wounds[i] = (3*cap + 3) / 4
+			paid[i] = x.Wounds[i] - prior
 			x.Reinforced = now + 48*3600
 			break
 		}
 		if x.Wounds[i] >= cap {
-			if i == 1 && x.well() && x.Reinforced == 0 && x.built(now) {
-				base := now + 86400
-				x.Reinforced = base - base%3600 + int64((x.Timer-int(base/3600)%24+24)%24)*3600
-				x.Retirement = 0
-				x.powerOff(now)
-				z.announce(x.Title + " 已进入强化防护，月井暂时停机")
+			if i == 1 && x.poweredShell() && x.Reinforced == 0 && x.built(now) {
+				x.reinforceField(now)
+				z.announce(x.Title + " 进入强化防护，服务离线")
 				break
 			}
 			if i == 2 {
@@ -429,10 +436,7 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 	}
 	// Only broadcast the damage actually accepted by this structure.
 	// Reinforcement can truncate a pulse in the middle of a layer.
-	var paid healthBands
-	for i := range paid {
-		paid[i] = max(0, x.Wounds[i]-raw.Wounds[i])
-	}
+	// Record in pre-impact units before a power drop rescales stored damage.
 	z.layerImpact(source, e, label, paid.sum(), paid)
 	if p != nil {
 		p.Combat.Last = paid.sum()

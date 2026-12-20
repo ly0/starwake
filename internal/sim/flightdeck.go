@@ -477,7 +477,9 @@ func (z *sector) wingReply(p *pilot, c Command, now int64) []byte {
 	q := p.airReport(now)
 	q.Target, q.Mission = c.Target, c.Note
 	if e := z.objects[c.Target]; e != nil {
-		if c.Note == "assist" && z.players[e.ID] != nil {
+		if c.Note == "assist" && z.fieldActor(e) != nil {
+			q.Risk = ""
+		} else if c.Note == "assist" && z.players[e.ID] != nil {
 			q.Risk = z.assistanceRisk(p, z.players[e.ID], now)
 		} else {
 			q.Risk = z.liability(p, e, now)

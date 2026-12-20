@@ -233,7 +233,7 @@ func (t *workTx) automaticMoon(x *stead) string {
 			return "月井已上线"
 		}
 		if x.Reinforced != 0 {
-			return "请检修设施至护盾或装甲完全恢复"
+			return "请在现场用舰船修满护盾或装甲"
 		}
 		charge := base.n("primeBlocks")
 		if x.Fuel < charge || a.Gas < base.n("gasUse") {

@@ -161,6 +161,10 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 		if g := z.battle; g != nil && g.ally != nil && g.ally.ID == c.Target {
 			return g.checkAid(z, p, a, r)
 		}
+		if z.fieldActor(z.objects[c.Target]) != nil {
+			_, why := z.fieldCycle(p, a, r, false)
+			return why
+		}
 		return z.checkRepair(p, z.players[c.Target], a, r)
 	case "towLine":
 		r.party = slices.Clone(c.Party)
@@ -433,6 +437,13 @@ func (z *sector) checkRepair(p, q *pilot, a *article, r *systemRun) string {
 func (z *sector) applySystemRepair(p *pilot, a *article, r *systemRun) {
 	if g := z.battle; g != nil && g.ally != nil && r.source == g.ally {
 		g.applyAid(z, p, a, r)
+		return
+	}
+	if r.source != nil && r.source.Kind == "habitat" {
+		if _, why := z.fieldCycle(p, a, r, true); why != "" {
+			r.Repeat = false
+			p.notice(why)
+		}
 		return
 	}
 	q := p

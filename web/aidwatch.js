@@ -128,7 +128,7 @@ export function fleetAid(s, { windows, targets, select, send, read, panel, toast
     if (!id || id === s.id || !canSee(s.self) || !member(id)) return
     return s.entities.find((e) => e.id === id && e.kind === 'player' && canSee(e))
   }
-  const gear = aidGear(s, get('.aw-tools'), { send, read, panel, toast, local })
+  const gear = aidGear(s, get('.aw-tools'), { send, read, panel, toast, local: id => local(id) || s.entities?.find(e => e.id===id && e.kind==='habitat' && [5348,5349].includes(e.variant)) })
   let geometry,
     code = '',
     history = false,

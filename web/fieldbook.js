@@ -77,13 +77,14 @@ function card(a) {
     const ground = a.role === 'center'
     const customs = a.role === 'customs'
     const well = a.role === 'derrick'
+    const manual=well||a.role==='passage'
     const tower = a.role === 'tower'
     section(ground ? '建造条件' : '锚定条件', [
       ['使用区域', a.zone],
       ['部署人', ground ? '殖民者' : '军团执行官'],
       ['军团年龄', !ground && '满 7 天'],
       ['锚定用时', !ground && span(v.wait)],
-      ['解除锚定', tower && span(Math.floor(q.unanchor / 1000))],
+      ['解除锚定', manual ? span(well?259200:2700) : tower && span(Math.floor(q.unanchor / 1000))],
       ['改造启动', customs && span(900)],
       ['委托送达', ground && '250 CR'],
       ['控制运算量', (ground || tower) && amount(q.cpu) + ' tf'],
@@ -104,6 +105,16 @@ function card(a) {
       ['服务位', q.services > 0 && String(q.services)],
       ['使用距离', a.role === 'passage' && '≤ 2,500 m'],
       ['工程规模', customs && '4 种材料 × 8'],
+    ])
+    if(manual) section('现场远修',[
+      ['外缘半径',distance(well?25000:7000)],
+      ['信号半径',distance(q.radius)],
+      ['满功率护盾',amount(q.shield*4)+' HP'],
+      ['满功率装甲',amount(q.armor*4)+' HP'],
+      ['低功率外层',amount(q.shield)+' HP / 层'],
+      ['两层抗性','75%'],
+      ['结构',amount(q.hp)+' HP'],
+      ['强化恢复','修满护盾或装甲'],
     ])
     return
   }

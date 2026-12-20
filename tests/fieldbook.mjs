@@ -198,7 +198,15 @@ try {
   await p.goto(entry + '#5349/parts')
   await ready(p, 5349)
   await check(p, 'passage')
-  assert.match(await p.innerText('#usage'), /配对/)
+  assert.match(await p.innerText('#usage'), /自动配对/)
+  assert.match(await p.innerText('#usage'), /回程单独核验/)
+  assert.match(await p.innerText('#facts'), /满功率护盾/)
+  assert.match(await p.innerText('#facts'), /75%/)
+  await p.goto(entry + '#5348/parts')
+  await ready(p, 5348)
+  await check(p, 'pump')
+  assert.match(await p.innerText('#facts'), /现场远修/)
+  assert.match(await p.innerText('#facts'), /修满护盾或装甲/)
   assert.doesNotMatch(await p.innerText('#facts'), /undefined|NaN/)
   if (!process.env.SW_FIELDBOOK) {
     broken = true

@@ -216,6 +216,7 @@ function details(s, v, r, d) {
  }
  ${waiting ? note('抵达保护期间不能通行。移动或主动显形后，请等交接结束。') : ''}
  ${jump(s, r)}
+ ${chosen && d.wounds?.some(Boolean) ? pads(yardTab('relief', '现场远修'), note(esc(d.phase), 'ct-gold')) : ''}
  ${pads(order, tab('relayInspect', '设施详情', { site: q.id }, 'small'), r.to >= 0 ? planner(r.to, '终点星图') : '', admin ? yardTab('rack', '桥接服务') : '')}
  ${q.user && q.zone ? legRange(r) + recovery(s, v, r) : ''}
  ${q.user ? `<footer>本端累计 ${num(r.passes || 0)} 艘${r.stamp ? '　·　最近一次 ' + energy(r.last || 0) : ''}　·　按出发端联盟首都到终点的实际距离计费</footer>` : ''}

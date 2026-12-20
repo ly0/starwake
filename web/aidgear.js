@@ -76,12 +76,12 @@ export function aidGear(s, box, api) {
     if (!r) {
       const id = args.aim
       if (!id || id !== s.selected || !local(id) || s.target()?.id !== id)
-        return toast('请先选中同场队友', false)
-      if (!s.pinned(id)) return toast(s.acquiring(id) ? '等待锁定完成' : '请先锁定队友', false)
+        return toast('请先选中队友、月井或跃桥', false)
+      if (!s.pinned(id)) return toast(s.acquiring(id) ? '等待锁定完成' : '请先锁定支援目标', false)
       if (!args.locked || info === stale) return toast('设备数据同步中，请稍候', false)
       const unit = info.slots?.find((row) => row.slot === k && row.unit === a.id)
       if (!info.locked || info.target !== id || info.aid || !unit?.service || unit.block) return review()
-      if (!unit.service.coverage) return toast('队友超出设备有效距离', false)
+      if (!unit.service.coverage) return toast('支援目标超出设备有效距离', false)
       if (a.role !== 'powerRelay' && !unit.service.applied) return toast('目标对应防护层完好', false)
     }
     hotCycle(s, k, a, { send, toast, panel, invalidTarget: () => !s.selected || !local(s.selected) })
@@ -147,7 +147,7 @@ export function aidGear(s, box, api) {
             : info.aid
               ? riskText(info.aid)
               : '已锁定')
-      : '选中队友查看可用设备'
+      : '选中队友、月井或跃桥查看设备'
     let j = 0,
       best = 0
     shown.clear()

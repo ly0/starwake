@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.219.0",
+  "version": "0.220.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -58,6 +58,7 @@
     "test:accord": "node tests/campaign.mjs 0 && node tests/campaign.mjs 1 && node tests/campaign.mjs 2",
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
+    "test:fieldservice": "node tests/fieldservice.mjs freeze && node tests/fieldservice.mjs shield && node tests/fieldservice.mjs armor && node tests/fieldservice.mjs hull && node tests/fieldservice.mjs well",
     "test:bridges": "node tests/bridges.mjs anchor && node tests/bridges.mjs yard && node tests/bridges.mjs && node tests/bridges.mjs oneway && node tests/bridges.mjs loss",
     "test:siloraid": "node tools/ship/sortiecolliders.mjs --check --silo && node tests/siloraid.mjs --strike && node tests/siloraid.mjs && node tests/siloraid.mjs --cargo && node tests/siloraid.mjs --desk --map && node tests/siloraid.mjs --board && node tests/siloraid.mjs --take",
     "test:siloraid:live": "node tests/siloraid.mjs --sustain && node tests/siloraid.mjs --long",

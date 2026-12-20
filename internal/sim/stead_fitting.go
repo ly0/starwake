@@ -212,6 +212,9 @@ func (t *workTx) adjustPlant(x *stead) string {
 			return "内置桥接服务随建筑交付，不可单独更换"
 		}
 		if r.Action == "yardEnable" {
+			if x.Reinforced != 0 {
+				return "请等强化防护结束，再用舰船修满护盾或装甲"
+			}
 			if x.Drive.Bearing == 0 {
 				return "请先校准跃桥目标星系"
 			}

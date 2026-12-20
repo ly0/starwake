@@ -1,0 +1,233 @@
+.fr-page {
+  --teal: #89e3db;
+  --fr-edge: rgba(150, 202, 220, 0.18);
+  margin: 10px 12px 16px;
+  font:
+    12px/1.55 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #c1d1de;
+  container-type: inline-size;
+}
+.fr-page > header,
+.fr-layout > section {
+  border: 1px solid var(--fr-edge);
+  background: linear-gradient(115deg, #10202fef, #08131eee);
+}
+.fr-page > header {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 12px 16px;
+  box-shadow: inset 3px 0 var(--teal);
+}
+.fr-page > header.fr-warning {
+  --teal: #f3c181;
+  background: linear-gradient(112deg, #392c20cc, #101925);
+}
+.fr-page > header b {
+  color: var(--teal);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.fr-page > header p {
+  margin: 0;
+  flex: 1;
+}
+.fr-layout {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  margin-top: 12px;
+}
+.fr-layout > section {
+  padding: 13px 16px;
+  min-width: 0;
+}
+.fr-layout > section > header,
+.fr-layer > div,
+.fr-unit header,
+.fr-unit footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.fr-layout > section > header {
+  color: #90aec0;
+  line-height: 20px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--fr-edge);
+}
+.fr-layout > section > header > b {
+  font-size: 14px;
+  color: #e1f2fb;
+}
+.fr-layout > section > p {
+  color: #99b0bf;
+  margin: 12px 0 6px;
+}
+.fr-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.fr-dial > div {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  color: #99cbe1;
+  gap: 1px;
+}
+.fr-dial > div strong {
+  color: #e7f5fb;
+  font-weight: 550;
+  font-size: 14px;
+}
+.fr-dial > svg {
+  width: 100%;
+  max-width: 195px;
+  filter: drop-shadow(0 0 4px #518eaa40);
+}
+.fr-dial > div small,
+.fr-layer small,
+.fr-unit small {
+  font-size: 11px;
+  color: #91a9bc;
+}
+.fr-0 {
+  --beam: #68c9f5;
+}
+.fr-1 {
+  --beam: #e8b975;
+}
+.fr-2 {
+  --beam: #93dbc7;
+}
+.fr-dial g {
+  color: var(--beam);
+}
+.fr-plate {
+  display: grid;
+  grid-template-columns: minmax(125px, 0.92fr) minmax(214px, 1.3fr);
+  align-items: center;
+  gap: 17px;
+  margin: 18px 0 6px;
+}
+.fr-layer {
+  margin-bottom: 15px;
+}
+.fr-layer b,
+.fr-layer strong,
+.fr-unit b {
+  color: var(--beam);
+  font-weight: 550;
+}
+.fr-layer span {
+  font-size: 11px;
+}
+.fr-layer > i,
+.fr-layer > i > u {
+  display: block;
+  height: 5px;
+}
+.fr-layer > i {
+  background: #1e3444;
+  margin: 6px 0 3px;
+  mask: repeating-linear-gradient(to right, #000 0 calc(10% - 1px), transparent calc(10% - 1px) 10%);
+}
+.fr-layer > i > u {
+  background: var(--beam);
+}
+.fr-progress {
+  display: flex;
+  gap: 3px;
+}
+.fr-progress span {
+  flex: 1;
+  line-height: 26px;
+  text-align: center;
+  background: #162937;
+  color: #9aafbf;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.fr-progress .now {
+  color: #d9fffe;
+  background: #205457;
+  box-shadow: inset 0 -1px var(--teal);
+}
+.fr-unit {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--fr-edge);
+}
+.fr-unit header b {
+  border: 1px solid var(--beam);
+  padding: 0 5px;
+  font:
+    11px/16px ui-monospace,
+    monospace;
+}
+.fr-unit header strong {
+  flex: 1;
+  color: #f0f7fb;
+  font-weight: 520;
+}
+.fr-unit header span {
+  color: var(--beam);
+  white-space: nowrap;
+}
+.fr-unit small {
+  display: block;
+  margin: 4px 0;
+}
+.fr-unit footer {
+  gap: 5px;
+  color: #b7d1df;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.fr-unit footer > div {
+  flex: 1;
+  min-width: 130px;
+}
+.fr-page .ct-pads {
+  margin-top: 10px;
+}
+@container (max-width:852px) {
+  .fr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fr-plate {
+    grid-template-columns: minmax(126px, 180px) 1fr;
+    gap: 24px;
+  }
+  .fr-page > header {
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .fr-page > header p {
+    min-width: 150px;
+  }
+}
+@container (max-width:440px) {
+  .fr-dial {
+    display: none;
+  }
+  .fr-plate {
+    display: block;
+  }
+  .fr-layout > section {
+    padding: 10px;
+  }
+  .fr-page > header {
+    flex-wrap: wrap;
+  }
+  .fr-progress {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -159,6 +159,13 @@ func (z *sector) orderCraft(p *pilot, c Command, now int64) string {
 						return "请锁定可打捞的残骸"
 					}
 				case "assist":
+					if z.fieldActor(e) != nil {
+						if _, why := z.smallFieldAid(p, nil, e, droneBand(v), 0); why != "" {
+							return why
+						}
+						risk = ""
+						break
+					}
 					if g := z.battle; g != nil && g.ally == e && g.record.live(now) {
 						risk = ""
 						break
@@ -627,6 +634,14 @@ func (z *sector) moveCraft(p *pilot, u *airUnit, d *sortie, frame uint64) {
 	}
 	d.cooldown = cycle
 	if d.mode == "assist" {
+		if z.fieldActor(e) != nil {
+			if full, why := z.smallFieldAid(p, &d.Entity, e, droneBand(v), p.droneMend(v, 1)); full || why != "" {
+				d.mode = "circle"
+				d.mark = nil
+				d.Target = ""
+			}
+			return
+		}
 		if g := z.battle; g != nil && g.ally == e {
 			layer := shieldBand
 			if v.Role == "patch" {

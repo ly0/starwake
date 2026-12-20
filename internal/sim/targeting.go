@@ -107,8 +107,8 @@ func (z *sector) unmarkedSize(e *Entity) int {
 		return controlRadiusM
 	case "habitat":
 		// Do not infer a signature from the model's collision envelope.
-		if installationRadius(e.Variant) > 0 {
-			return product(e.Variant).n("radius")
+		if v := product(e.Variant); v != nil && v.deployable() && v.n("radius") > 0 {
+			return v.n("radius")
 		}
 		return 160
 	case "gate":

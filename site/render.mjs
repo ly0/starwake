@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>同一条航线，两种耗电</h2><p>在星图上查找跃桥，确认两侧权限与电量。选好舰型，算出这批船能否一起出发。</p></div>${linkArrow(guide('bridges-219'),'查看跃桥航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>装甲还差一轮，守得住吗</h2><p>后勤舰在周期开始时投送护盾，在周期末修复装甲。看清战损、剩余时间和实际能补上的缺口。</p></div>${linkArrow(guide('relief-220'),'查看现场远修')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

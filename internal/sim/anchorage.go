@@ -26,6 +26,12 @@ func (h *clearingHouse) anchorSeconds(x *stead, now int64) int64 {
 		return int64(max(1, v.n("anchor")/1000))
 	case x.well():
 		if x.security() == 0 && x.Realm < SectorCount && !h.holdsSystem(x.Corporation, x.Realm) {
+			if g := h.Network.Charters[x.Corporation]; g != nil && g.Alliance != 0 {
+				h.refreshDefense(now)
+				if d := h.Watches[x.Realm]; d != nil && d.League == g.Alliance {
+					return relayAnchor
+				}
+			}
 			return 45 * 60 * 6
 		}
 		return 45 * 60

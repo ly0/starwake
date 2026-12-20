@@ -462,9 +462,11 @@ export function serviceWindow(a) {
 }
 export function dataSheet(s, a) {
   const stats = a.stats || {}
-  const physical = installationRadius(a.id)
+  const manual = a.id===5348||a.id===5349
+  const physical = installationRadius(a.id) || (a.id===5348?25000:a.id===5349?7000:0)
+  const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => k !== 'aux')
+    .filter(([k]) => k !== 'aux' && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
         physical && k==='radius' ? '信号半径' : a.branch==='millHead' && k==='reachM' ? '基础服务半径' : a.group==='electronic' && moduleMarks[k] ? moduleMarks[k] : a.group === 'drone' && k === 'reach'
@@ -495,5 +497,5 @@ export function dataSheet(s, a) {
       : a.group === 'neural'
         ? '槽位 ' + a.slot
         : ''
-  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
+  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${defences}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
 }

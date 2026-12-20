@@ -65,6 +65,7 @@ type stead struct {
 	Cultivation int64                `json:"cultivation,omitempty"`
 	Picked      int64                `json:"picked,omitempty"`
 	Bridge      int64                `json:"bridge,omitempty"`
+	Shell       shellState           `json:"shell,omitzero"`
 	Wounds      [3]int               `json:"wounds,omitzero"`
 	Recover     int64                `json:"recover,omitempty"`
 	Reinforced  int64                `json:"reinforced,omitempty"`
@@ -117,6 +118,7 @@ func (x *stead) clone() *stead {
 	return &y
 }
 func (h *clearingHouse) publishYard(x *stead) {
+	x.scaleShell()
 	if h.Yards == nil {
 		h.Yards = map[int64]*stead{}
 	}
@@ -185,8 +187,8 @@ func (x *stead) phase(now int64) string {
 		return "强化防护"
 	case x.Retirement > 0:
 		return "解除锚定"
-	case x.well() && x.Reinforced != 0:
-		return "需检修月井"
+	case x.fieldService() && x.Reinforced != 0:
+		return "结构暴露 · 待远修"
 	case x.fixed() && now < x.Born+900:
 		return "部署易损期"
 	case now < x.Finish:
@@ -312,6 +314,7 @@ func (x *stead) powerOff(now int64) {
 		x.Cold = now
 	}
 	x.PaidTo = 0
+	x.scaleShell()
 	x.pauseJobs(now)
 }
 func (x *stead) pauseJobs(now int64) {
@@ -337,10 +340,11 @@ func (x *stead) advance(now int64) *stead {
 	}
 	unpaid := x.PaidTo > 0 && x.PaidTo <= now
 	recover := x.Recover > 0 && x.Recover <= now
-	if !unpaid && !recover && !x.moonDue(now) {
+	if !unpaid && !recover && !x.moonDue(now) && x.Shell.Expanded == x.poweredShell() {
 		return x
 	}
 	y := x.clone()
+	y.scaleShell()
 	if x.Pump != nil {
 		y.pumpStep(now)
 		return y
@@ -430,6 +434,10 @@ func (x *stead) hullLayers() [3]int {
 		return [3]int{10000000, 2500000, 2000000}
 	}
 	all := [3]int{v.n("shield"), v.n("armor"), max(100, v.n("hp"))}
+	if x.poweredShell() {
+		all[0] *= 4
+		all[1] *= 4
+	}
 	for _, q := range x.Parts {
 		if !q.On {
 			continue
@@ -466,6 +474,9 @@ func installationRadius(item int) int {
 }
 
 func (x *stead) rim() float64 {
+	if x.well() {
+		return 25
+	}
 	if x.Item == relayItem {
 		return 7
 	}
@@ -563,6 +574,9 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 		if j.ID < 1 || j.ID > l.Serial || j.Units <= 0 || j.Units > maxDeposit || product(j.Product) == nil || known[j.User] == "" || j.Since < 1 || j.Since > j.Until || j.Until > 1<<52 || j.Pause < 0 || j.Pause > j.Until || len(j.Service) > 24 {
 			return false
 		}
+	}
+	if !x.validShell() {
+		return false
 	}
 	for i, n := range x.hullLayers() {
 		if x.Wounds[i] < 0 || x.Wounds[i] > n {

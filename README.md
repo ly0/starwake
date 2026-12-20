@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.220.0　建筑现场远修
+
+按 **Shift+O → 远港设施 → 现场远修** 检查受损跃桥与月井。后勤舰、小型护盾投送和维修无人机都可现场作业。强化结束后修满护盾或装甲，再重启服务。[战损与后勤图解](docs/relief-220.md)　·　`npm run test:fieldservice`。
+
 ## 0.219.0　中继跃桥与返程权限
 
 按 **Shift+O → 跃桥航线** 查看往返电量与通行限制。星图选择 **中继跃桥**，点选星系可直达报价。部署朝向、物流网与失都等待见[两端通行实录](docs/bridges-219.md)。开发验证用 `npm run test:bridges`，三维实飞用 `node tests/bridges.mjs ready --gl`。

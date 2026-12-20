@@ -60,7 +60,7 @@ function product(s, v, b, y, d, why, id) {
  </div>`
 }
 export function wellMount(s, y, a) {
-  const fast = y.system >= 4096 || y.sovereign || s.scene.sector.security > 0
+  const fast = y.wellWait ? y.wellWait===2700 : y.system >= 4096 || y.sovereign || s.scene.sector.security > 0
   const g = a.stats
   return `<div class="ct-card">${title('自动月井 · 预装服务', fast ? '45 分钟' : '4 小时 30 分钟')}
  ${pair('投入运行', num(g.primeBlocks) + ' 块燃料')}
@@ -97,7 +97,7 @@ export function automatedWell(s, v, b, y, d, source, stock, shop) {
   const gate =
     source ||
     (x.reinforced
-      ? '请检修月井'
+      ? '请在现场修满护盾或装甲'
       : x.fuel < g.primeBlocks
         ? '启动需要 ' + num(g.primeBlocks) + ' 块燃料'
         : !(o.gas >= g.gasUse)
@@ -129,6 +129,6 @@ export function automatedWell(s, v, b, y, d, source, stock, shop) {
  <div>${d.admin ? stores(s, v, b, y, d, source, stock, shop, 7017) + stores(s, v, b, y, d, source, stock, shop, 7083) : ''}
  <div class="ct-card">${title('卫星锚地', esc(d.title))}
  ${pads(d.realm === y.system ? jump('survey', '月面取样', { signalPane: 'moon', toMoon: d.planet + '-' + d.moon }) : '', tab('postTab', '矿物加工', { k: 'mill', product: ids[0] }), tab('postTab', '总览', { k: 'home' }))}
- ${note('强化期间作业仓关闭。强化结束后必须检修才能重新启动。拆除前请停机并提空舱内物资。')}
+ ${note('强化结束后，请到现场修满护盾或装甲，另行启动服务。解除锚定需 3 天，先修复、停机并取空物资。')}
  </div></div></div>`
 }
