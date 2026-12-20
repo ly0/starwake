@@ -1,0 +1,190 @@
+// A nested, world-locked geometry clipmap. The simulation still owns all
+// collisions. Only the newly exposed strips are sampled as the ship moves.
+// A sample at the same (x,z) in any two levels uses the same sphere ray.
+import { basis, unitPoint, dot3, rockNoise, polar } from './crust.js'
+
+export const half = 96,
+  line = 2 * half + 1,
+  shift = 32,
+  levelCount = 11,
+  stride = 21,
+  baseStep = 2
+const guard = 2,
+  size = line + guard * 2,
+  channels = 7
+export const pitch = (level) => baseStep * (1 << level)
+export const snapped = (x, d) => Math.round(x / (d * shift)) * shift * d
+
+// Gnomonic coordinates in a persistent patch of the planet. In particular,
+// never use the current aircraft heading or the poles' geographic meridians.
+export function planePoint(frame, r, at) {
+  const p = unitPoint(at)
+  const k = r / Math.max(0.001, dot3(frame.u, p))
+  return [dot3(frame.e, p) * k, -dot3(frame.n, p) * k]
+}
+export function fromPlane(frame, r, x, z) {
+  return polar(frame.u.map((q, k) => q * r + frame.e[k] * x - frame.n[k] * z))
+}
+
+// The inner square is the exact footprint of the finer level. Its centre
+// can differ by one fine shift in either axis, hence only 9 hole patterns.
+// Fixing the diagonal also makes a collapsed patch identical to its parent.
+export function indices(dx, dz) {
+  const main = dx == null
+  const count = 4 * half * half - (main ? 0 : half * half)
+  const out = new Uint16Array(6 * count)
+  const x0 = half / 2 + dx,
+    z0 = half / 2 + dz
+  let i = 0
+  for (let z = 0; z < line - 1; z++)
+    for (let x = 0; x < line - 1; x++) {
+      if (!main && x >= x0 && x < x0 + half && z >= z0 && z < z0 + half) continue
+      const a = z * line + x
+      out[i++] = a
+      out[i++] = a + line
+      out[i++] = a + line + 1
+      out[i++] = a
+      out[i++] = a + line + 1
+      out[i++] = a + 1
+    }
+  return out
+}
+function paint(c, frame, x, z, a, i) {
+  const { R, seed } = c,
+    { e, n, u } = frame
+  const inv = R / Math.sqrt(R * R + x * x + z * z)
+  const px = (u[0] * R + e[0] * x - n[0] * z) * inv
+  const py = (u[1] * R + e[1] * x - n[1] * z) * inv
+  const pz = (u[2] * R + e[2] * x - n[2] * z) * inv
+  const h = c.height(px, py, pz)
+  const scale = inv * (1 + h / R)
+  a[i] = x * scale
+  a[i + 1] = R * (scale - 1)
+  a[i + 2] = z * scale
+  a[i + 3] = h
+  a[i + 4] = rockNoise(seed + 28, px, py, pz, 349)
+  a[i + 5] = rockNoise(seed + 210, px, py, pz, 970)
+  a[i + 6] = rockNoise(seed + 70, px, py, pz, 76)
+}
+
+// Two guard posts give matching central differences at every possible seam,
+// including where the inner hole changes direction at a tile corner.
+function normal(a, i, step, b, k) {
+  const u = i - step * channels,
+    v = i + step * channels
+  const s = i - step * channels * size,
+    t = i + step * channels * size
+  const x = a[v] - a[u],
+    y = a[v + 1] - a[u + 1],
+    z = a[v + 2] - a[u + 2]
+  const m = a[t] - a[s],
+    p = a[t + 1] - a[s + 1],
+    r = a[t + 2] - a[s + 2]
+  const nx = p * z - r * y,
+    ny = r * x - m * z,
+    nz = m * y - p * x
+  const sum = 1 / Math.sqrt(Math.max(1e-16, nx * nx + ny * ny + nz * nz))
+  b[k] = nx * sum
+  b[k + 1] = ny * sum
+  b[k + 2] = nz * sum
+}
+function pack(a, d) {
+  const g = new Float32Array(line * line * stride)
+  for (let z = 0; z < line; z++)
+    for (let x = 0; x < line; x++) {
+      const i = ((z + guard) * size + x + guard) * channels,
+        k = (z * line + x) * stride
+      for (let j = 0; j < 7; j++) g[k + j] = a[i + j]
+      normal(a, i, 1, g, k + 7)
+      if (((x | z) & 1) === 0) normal(a, i, 2, g, k + 17)
+      g[k + 20] = 1 / d
+    }
+  for (let z = 0; z < line; z++)
+    for (let x = 0; x < line; x++) {
+      const k = (z * line + x) * stride
+      const delta = ((z & 1) * line + (x & 1)) * stride
+      // At an odd/odd point interpolate only across the actual diagonal,
+      // not the four corners. At a T junction this collapses to the edge.
+      for (let j = 0; j < 7; j++) g[k + j + 10] = (g[k - delta + j] + g[k + delta + j]) * 0.5
+      if (delta) for (let j = 17; j < 20; j++) g[k + j] = (g[k - delta + j] + g[k + delta + j]) * 0.5
+    }
+  return g
+}
+
+export function heightCache(c, origin) {
+  const frame = basis(origin),
+    sheets = []
+  let spare = new Float32Array(size * size * channels)
+  function refresh(i, x, z) {
+    const old = sheets[i],
+      d = pitch(i)
+    if (old && x === old.x && z === old.z) return 0
+    const a = spare
+    spare = old?.a || new Float32Array(a.length)
+    const dx = old ? (x - old.x) / d : size,
+      dz = old ? (z - old.z) / d : size
+    let count = 0
+    for (let row = 0; row < size; row++) {
+      const hz = row + dz
+      const overlap = old && hz >= 0 && hz < size && Math.abs(dx) < size
+      const lo = overlap ? Math.max(0, -dx) : 0,
+        hi = overlap ? Math.min(size, size - dx) : 0
+      if (hi > lo) {
+        const start = (hz * size + dx + lo) * channels
+        a.set(old.a.subarray(start, start + (hi - lo) * channels), (row * size + lo) * channels)
+      }
+      for (let col = 0; col < size; col++) {
+        if (hi > lo && col === lo) {
+          col = hi - 1
+          continue
+        }
+        paint(
+          c,
+          frame,
+          x + (col - half - guard) * d,
+          z + (row - half - guard) * d,
+          a,
+          (row * size + col) * channels,
+        )
+      }
+      count += size - hi + lo
+    }
+    sheets[i] = { x, z, a }
+    return count
+  }
+  // A dropped network frame must not make a partially updated set of
+  // patches visible. All changed levels travel in one transferable reply.
+  function update(x, z, complete = false) {
+    const changes = []
+    let sampled = 0
+    for (let i = 0; i < levelCount; i++) {
+      const d = pitch(i),
+        cx = snapped(x, d),
+        cz = snapped(z, d)
+      const n = refresh(i, cx, cz)
+      sampled += n
+      if (n || complete) changes.push({ i, x: cx, z: cz, vertices: pack(sheets[i].a, d) })
+    }
+    return { x, z, changes, sampled }
+  }
+  return { update }
+}
+
+// The same centre is used for every morph. There is a generous overlap
+// even during a delayed worker reply. A late frame never opens a gap.
+export function clipBounds(layers) {
+  let left = -Infinity,
+    right = Infinity,
+    top = -Infinity,
+    bottom = Infinity
+  for (const [i, v] of layers.entries()) {
+    const safe = 20 * pitch(i)
+    left = Math.max(left, v.x - safe)
+    right = Math.min(right, v.x + safe)
+    top = Math.max(top, v.z - safe)
+    bottom = Math.min(bottom, v.z + safe)
+  }
+  return { left, right, top, bottom }
+}
+export const morphLo = 59,
+  morphHi = 74

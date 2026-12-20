@@ -257,11 +257,6 @@ export function landingDesk(s, { send, toast, route, audio }) {
         atlas?.source(...args)
       })
       draw(performance.now())
-      if (id !== generation) return
-      ready = true
-      boot.hidden = true
-      root.classList.add('da-ready')
-      if (!state) updateList()
     } catch (e) {
       if (id === generation) failure(e)
     }
@@ -288,6 +283,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const q = state ? blend(before, state, saturate((now - last) / 200)) : hangar
     try {
       view.render(q, now / 1000, { cut: !shown })
+      if (!ready && (!state || q.height >= 6650 || view.groundReady())) {
+        ready = true
+        el('.da-link').hidden = true
+        root.classList.add('da-ready')
+        if (!state) updateList()
+      }
       if (hud && hudVisible && state) hud.draw(q, view, now / 1000, observer)
     } catch (e) {
       failure(e)

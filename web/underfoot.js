@@ -2,19 +2,27 @@
 // share the collision lattice. Fine albedo and normal detail remains
 // locked to the bedrock while the tangent origin moves with the camera.
 import * as T from 'three'
-import {
-  terrainGrid,
-  terrainPatch,
-  terrainProps,
-  localPoint,
-  contactField,
-  contactSize,
-  contactLand,
-} from './terrainkit.js'
-import { basis, unitPoint, rangeBearing, dot3, smooth, saturate } from './crust.js'
+import { localPoint, contactLand, contactSize } from './terrainkit.js'
+import { basis, rangeBearing, smooth } from './crust.js'
+import { morphLo, morphHi } from './heightfield.js'
+import { rangeSheets } from './contours.js'
 import { localFrame } from './lowerair.js'
 
-const stoneVertex = `
+const reliefVertex = `
+attribute vec3 parentPosition;
+attribute vec4 parentBed;
+attribute vec4 parentVector;
+uniform vec2 clipCenter;
+uniform float worldR;
+float parentWeight(vec3 p){
+   vec2 xy=abs(p.xz*(worldR/(worldR+p.y))-clipCenter);
+   return smoothstep(${morphLo}.0,${morphHi}.0,max(xy.x,xy.y)*parentVector.w);
+}
+`
+const stoneVertex =
+  reliefVertex +
+  `
+uniform vec2 contactOrigin;
 attribute vec4 ground;
 varying vec4 bed;
 varying vec3 place;
@@ -30,6 +38,7 @@ varying vec4 bed;
 varying vec3 place;
 uniform sampler2D rockMap,planetPaint,grain,canopy;
 uniform vec3 mist,upper,daylight;
+uniform float shadeStrength;
 uniform vec2 weatherOrigin;
 uniform float kind,starTime,heightEye,dust,groundAir,baseLight;
 float ramp(float v){return clamp(v,0.,1.);}
@@ -130,8 +139,8 @@ const strata = `
      pigment=mix(pigment,tarmac,1.-smoothstep(3.34,3.65,service));
      pigment*=.63+.37*smoothstep(35.,40.,radius);
   }
-  float floorDirt=texture2D(canopy,patchUv).r;
-  float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1170.,1660.,length(vViewPosition)));
+  float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
+  float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
   diffuseColor.rgb*=pigment*pigment;
 `
@@ -150,17 +159,26 @@ function bedMaterial(shared) {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
       stoneVertex +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
+      s.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+       #include <beginnormal_vertex>
+       float collapse=parentWeight(position);
+       objectNormal=mix(normal,parentVector.xyz,collapse);`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
        #include <begin_vertex>
-       place=stoneAxes*position+bedOffset;
-       patchUv=position.xz/${contactLand.toFixed(1)}+.5;
-       pathXZ=position.xz-stationCenter.xz;
-       trueNormal=normal;
-       bed=ground;
+       transformed=mix(position,parentPosition,collapse);
+       place=stoneAxes*transformed+bedOffset;
+       patchUv=(transformed.xz-contactOrigin)/${contactLand.toFixed(1)}+.5;
+       pathXZ=transformed.xz-stationCenter.xz;
+       trueNormal=objectNormal;
+       bed=mix(ground,parentBed,collapse);
     `,
-      )
+        )
     s.fragmentShader = common + 'varying vec2 patchUv,pathXZ;varying vec3 trueNormal;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader
       .replace('#include <map_fragment>', strata)
@@ -184,7 +202,9 @@ function bedMaterial(shared) {
   }
   return m
 }
-const waterVertex = `
+const waterVertex =
+  reliefVertex +
+  `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec4 ground;
@@ -194,8 +214,12 @@ uniform float starTime;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
 void main(){
-   vec3 p=position;
-   place=stoneAxes*p+bedOffset;bed=ground;
+   float collapse=parentWeight(position);
+   bed=mix(ground,parentBed,collapse);
+   vec3 p=mix(position,parentPosition,collapse);
+   p.y-=bed.x;
+   p*=worldR/(worldR+bed.x);
+   place=stoneAxes*p+bedOffset;
    p.y+=.18*sin(place.x*.081+starTime*1.43)+.24*sin(place.z*.161-place.x*.08+starTime);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
@@ -285,10 +309,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props) {
-  const half = 36,
-    levels = 11
-  const grid = terrainGrid(half, levels)
+export function terrainRing(c, light, props, grass) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -299,10 +320,12 @@ export function terrainRing(c, light, props) {
   )
   texture.minFilter = texture.magFilter = T.LinearFilter
   texture.needsUpdate = true
-  let textureHome
   const shared = {
     ...light.uniforms,
     canopy: { value: texture },
+    clipCenter: { value: new T.Vector2() },
+    contactOrigin: { value: new T.Vector2() },
+    shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
     stoneAxes: { value: new T.Matrix3() },
     bedOffset: { value: new T.Vector3() },
@@ -312,106 +335,51 @@ export function terrainRing(c, light, props) {
     wakeLine: { value: new T.Vector3() },
   }
   const material = bedMaterial(shared)
-  const stone = new T.Mesh(new T.BufferGeometry(), material)
-  stone.geometry.setIndex(new T.BufferAttribute(grid.triangles, 1))
-  stone.frustumCulled = false
-  stone.receiveShadow = true
-  root.add(stone)
-  const ocean = c.liquid
-    ? new T.Mesh(
-        new T.BufferGeometry(),
-        new T.ShaderMaterial({ uniforms: shared, vertexShader: waterVertex, fragmentShader: waterFragment }),
-      )
+  material.transparent = true
+  material.depthWrite = true
+  const water = c.liquid
+    ? new T.ShaderMaterial({
+        uniforms: shared,
+        vertexShader: waterVertex,
+        fragmentShader: waterFragment,
+        transparent: true,
+        depthWrite: false,
+      })
     : null
-  if (ocean) {
-    ocean.geometry.setIndex(new T.BufferAttribute(grid.triangles, 1))
-    ocean.frustumCulled = false
-    root.add(ocean)
-  }
-  let anchor,
-    busy = false,
-    closed = false,
-    worker,
-    last,
-    atmosphere = false
-  const dynamic = (mesh, k, v, n) => {
-    const g = mesh.geometry
-    let a = g.getAttribute(k)
-    if (!a) g.setAttribute(k, new T.BufferAttribute(v, n).setUsage(T.DynamicDrawUsage))
-    else {
-      a.array = v
-      a.needsUpdate = true
-    }
-  }
-  function accept(patch) {
-    if (closed) return
-    const { at, spacing, place, data, sea, normals } = patch
-    busy = false
-    if (last && rangeBearing(at, last, c.R).range > 15000 * spacing) return
-    dynamic(stone, 'position', place, 3)
-    dynamic(stone, 'ground', data, 4)
-    dynamic(stone, 'normal', normals, 3)
-    if (ocean) {
-      dynamic(ocean, 'position', sea, 3)
-      dynamic(ocean, 'ground', data, 4)
-    }
-    // Transform successive meshes into a stable tangent frame. Adding a
-    // projected globe coordinate directly makes the rock slide under a
-    // stationary boulder whenever the moving mesh changes its centre.
-    if (!textureHome || rangeBearing(textureHome, at, c.R).range > 145000) {
-      const home = c.chart.sites.find((q) => rangeBearing(q.at, at, c.R).range < 71000)
-      textureHome = home?.at || at
-    }
-    shared.stoneAxes.value.copy(localFrame(textureHome).transpose().multiply(localFrame(at)))
-    shared.bedOffset.value.fromArray(localPoint(basis(textureHome), c.R, at))
-    const port = c.chart.sites.find((q) => rangeBearing(q.at, at, c.R).range < 3900)
-    if (port) shared.stationCenter.value.fromArray(localPoint(basis(at), c.R, port.at, port.h))
-    else shared.stationCenter.value.set(1e6, 0, 1e6)
-    if (patch.props) {
-      const field = patch.shade || contactField(c, at, patch.props)
-      texture.image.data = field
-      texture.needsUpdate = true
-      props?.(at, patch.props, patch, grid)
-    } else {
-      texture.image.data.fill(0)
-      texture.needsUpdate = true
-    }
-    anchor = { at, spacing, props: !!patch.props }
-  }
-  function bake(at, spacing, detail, sync) {
-    busy = true
-    const r = detail ? 1660 : 0
-    if (!sync && typeof Worker !== 'undefined') {
-      if (!worker) {
-        worker = new Worker(new URL('./airworker.js', import.meta.url), { type: 'module' })
-        worker.postMessage({ chart: c.chart })
-        worker.onmessage = ({ data }) => accept(data.patch)
+  let textureHome, seen, age
+  const sheets = rangeSheets(c, root, material, water, shared, {
+    grass,
+    terrain(at) {
+      if (!textureHome || rangeBearing(textureHome, at, c.R).range > 134000) {
+        const port = c.chart.sites.find((q) => rangeBearing(q.at, at, c.R).range < 60000)
+        textureHome = port?.at || at
       }
-      worker.postMessage({ at, spacing, props: r, half, levels })
-    } else {
-      const patch = terrainPatch(c, at, spacing, grid)
-      if (r) patch.props = terrainProps(c, at, r, patch, grid)
-      accept(patch)
-    }
-  }
-  function update(at, h, force = false, follow = null) {
-    last = at
+      shared.stoneAxes.value.copy(localFrame(textureHome).transpose().multiply(localFrame(at)))
+      shared.bedOffset.value.fromArray(localPoint(basis(textureHome), c.R, at))
+      const port = c.chart.sites.find(
+        (q) => rangeBearing(q.at, at, c.R).range < 92000 && rangeBearing(q.at, at, c.R).range < c.R * 0.43,
+      )
+      if (port) shared.stationCenter.value.fromArray(localPoint(basis(at), c.R, port.at, port.h))
+      else shared.stationCenter.value.set(1e6, 0, 1e6)
+    },
+    plants(at, payload) {
+      texture.image.data = payload.shade
+      texture.needsUpdate = true
+      shared.contactOrigin.value.set(payload.x, payload.z)
+      props(at, payload.instances, shared.clipCenter.value, payload.x, payload.z)
+      seen = at
+    },
+  })
+  function update(at, h, force = false, follow = null, track, t) {
     root.visible = false
-    if (!c.solid || h > 34500) return
-    const spacing = h < 1860 ? 2 : h < 6700 ? 4 : h < 14200 ? 9 : 18
-    const detail = h < 4850
-    const d = anchor ? rangeBearing(anchor.at, at, c.R).range : Infinity
-    if (!anchor || d > spacing * 2048 || force) {
-      bake(at, spacing, detail, true)
-    } else if (!busy && (d > spacing * 21 || anchor.spacing !== spacing || (detail && !anchor.props))) {
-      bake(at, spacing, detail, false)
-    }
-    if (!anchor) return
+    const origin = sheets.update(at, h, force, track)
+    if (!origin || h > 34500) return
     root.visible = true
-    chartMatrix(root.matrix, c, at, anchor.at, h)
+    chartMatrix(root.matrix, c, at, origin, h)
     root.matrixWorldNeedsUpdate = true
+    if (seen && age == null) age = force ? t - 1 : t
+    shared.shadeStrength.value = seen === origin ? smooth((t - age) * 2.8) : 0
     const wet = follow && (follow.kind === 1 || follow.kind === 2)
-    const fading = h > 11900
     shared.observingDepth.value = wet ? 0.388 : 0
     if (wet) {
       shared.hullTide.value = smooth((h + 4.2) / 4.4)
@@ -421,32 +389,19 @@ export function terrainRing(c, light, props) {
         -Math.cos(follow.yaw),
       )
     }
-    if (fading !== atmosphere) {
-      for (const m of [material]) {
-        m.transparent = fading
-        m.depthWrite = !fading
-        m.needsUpdate = true
-      }
-      atmosphere = fading
-    }
     material.opacity = 1 - smooth((h - 11900) / 22600)
-    if (ocean) {
-      ocean.material.transparent = true
-      ocean.material.depthWrite = false
-      shared.filmOpacity.value = material.opacity
-    }
+    if (water) shared.filmOpacity.value = material.opacity
   }
   return {
     root,
     update,
+    ready: sheets.ready,
+    status: sheets.state,
     dispose() {
-      closed = true
-      worker?.terminate()
+      sheets.dispose()
       texture.dispose()
-      for (const q of root.children) {
-        q.material.dispose()
-        q.geometry.dispose()
-      }
+      material.dispose()
+      water?.dispose()
     },
   }
 }

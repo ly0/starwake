@@ -1,0 +1,146 @@
+// Exercise the same moving window used by the Chrome worker. Verify all
+// nine parent cutouts, not just a view down the centre of the first pad.
+import assert from 'node:assert/strict'
+import { chartworld } from './chartworld.mjs'
+import { Crust, basis, offsetPoint } from '../web/crust.js'
+import {
+  heightCache,
+  half,
+  line,
+  pitch,
+  levelCount,
+  indices,
+  stride,
+  clipBounds,
+  shift,
+  morphLo,
+  morphHi,
+  planePoint,
+} from '../web/heightfield.js'
+import { forestCache, treeStride, reach, vergeCache } from '../web/stand.js'
+
+const charts = (await chartworld('terrainProof')).map(([chart]) => chart)
+const types = new Set()
+let checks = 0,
+  posts = 0,
+  features = 0
+const patterns = new Set()
+for (const chart of charts) {
+  if (types.has(chart.terrain)) continue
+  types.add(chart.terrain)
+  const c = new Crust(chart)
+  const origin = chart.sites[0].at
+  const data = heightCache(c, origin)
+  const tiles = Array(levelCount)
+  function compare(a, b) {
+    assert.ok(Math.abs(a - b) < 1e-5, a + ' != ' + b)
+    checks++
+  }
+  function samePost(f, x, z, g) {
+    const d = pitch(f.i + 1)
+    const u = (x - half) / 2 + half + (f.x - g.x) / d,
+      v = (z - half) / 2 + half + (f.z - g.z) / d
+    const a = (Math.floor(v) * line + Math.floor(u)) * stride,
+      b = (Math.ceil(v) * line + Math.ceil(u)) * stride
+    const i = (z * line + x) * stride
+    for (let k = 0; k < 10; k++)
+      compare(f.vertices[i + 10 + k], Math.fround((g.vertices[a + k] + g.vertices[b + k]) * 0.5))
+  }
+  function move(x, z, initial = false) {
+    const next = data.update(x, z)
+    if (initial) assert.equal(next.changes.length, levelCount)
+    for (const p of next.changes) {
+      const old = tiles[p.i]
+      if (old) {
+        const dx = (p.x - old.x) / pitch(p.i),
+          dz = (p.z - old.z) / pitch(p.i)
+        assert.ok(dx % 2 === 0)
+        assert.ok(dz % 2 === 0)
+        for (let row = 0; row < line; row += 13)
+          for (let col = 0; col < line; col += 11) {
+            if (row + dz < 0 || row + dz >= line || col + dx < 0 || col + dx >= line) continue
+            const i = stride * (row * line + col),
+              j = stride * ((row + dz) * line + col + dx)
+            for (let k = 0; k < stride; k++) assert.equal(p.vertices[i + k], old.vertices[j + k])
+            posts++
+          }
+      }
+      tiles[p.i] = p
+    }
+    const b = clipBounds(tiles)
+    assert.ok(b.left <= x && b.right >= x && b.top <= z && b.bottom >= z)
+    for (let i = 1; i < levelCount; i++) {
+      const fine = tiles[i - 1],
+        coarse = tiles[i]
+      const dx = (fine.x - coarse.x) / pitch(i),
+        dz = (fine.z - coarse.z) / pitch(i)
+      const key = dx + ':' + dz
+      if (!patterns.has(key)) {
+        patterns.add(key)
+        assert.ok([0, shift / 2, -shift / 2].includes(dx) && [0, shift / 2, -shift / 2].includes(dz))
+        const tri = indices(dx, dz)
+        assert.equal(tri.length, 18 * half * half)
+        const occupied = new Set()
+        for (let k = 0; k < tri.length; k += 6) {
+          const x = (tri[k] % line) - half - dx,
+            z = Math.floor(tri[k] / line) - half - dz
+          assert.ok(Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > half * 0.5)
+          occupied.add(tri[k])
+        }
+        assert.equal(occupied.size, 3 * half * half)
+      }
+      if (!next.changes.some((v) => v.i === i - 1 || v.i === i)) continue
+      for (let j = 0; j < line; j++) {
+        samePost(fine, 0, j, coarse)
+        samePost(fine, j, 0, coarse)
+        samePost(fine, line - 1, j, coarse)
+        samePost(fine, j, line - 1, coarse)
+      }
+    }
+    return next
+  }
+  const start = move(0, 0, true)
+  assert.equal(move(0, 0).changes.length, 0)
+  const east = move(44, 0)
+  assert.equal(east.changes.length, 1)
+  assert.ok(east.sampled < start.sampled * 0.02)
+  for (const x of [-63, 0, 63]) for (const z of [-63, 0, 63]) move(x, z)
+  for (const point of [
+    [678, 155],
+    [-457, -420],
+    [1601, -624],
+    [8, 13],
+  ])
+    move(...point)
+  for (const base of [[Math.PI * 0.5, 1.5], [-Math.PI * 0.5, 0.81], [0.7, Math.PI], origin]) {
+    const spot = offsetPoint(base, -900, 1300, c.R)
+    const a = planePoint(basis(base), c.R, spot)
+    const angular = Math.hypot(900, 1300) / c.R
+    const extent = Math.tan(angular) / angular
+    compare(a[0], -900 * extent)
+    compare(a[1], -1300 * extent)
+  }
+  const forest = forestCache(c, origin)
+  const a = forest.update(0, 0),
+    b = forest.update(160, 0)
+  const existing = new Map()
+  for (let i = 0; i < a.instances.length; i += treeStride)
+    existing.set(a.instances[i] + ':' + a.instances[i + 2], i)
+  for (let i = 0; i < b.instances.length; i += treeStride) {
+    const v = b.instances
+    if (Math.hypot(v[i], v[i + 2]) > reach - 200) continue
+    const x = existing.get(v[i] + ':' + v[i + 2])
+    assert.ok(x !== undefined)
+    for (let j = 0; j < 7; j++) assert.equal(a.instances[x + j], v[i + j])
+    features++
+  }
+  if (chart.terrain === 7) {
+    const grass = vergeCache(c, origin)
+    const field = grass.update(64, -64)
+    assert.ok(field.instances.length > 1000 && field.instances.every(Number.isFinite))
+  }
+}
+assert.ok(half - 20 > morphHi && (half + 20) / 2 < morphLo)
+assert.equal(patterns.size, 9)
+assert.equal(types.size, 6)
+console.log({ surfaces: types.size, patterns: patterns.size, checks, posts, features })

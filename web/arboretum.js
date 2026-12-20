@@ -6,6 +6,8 @@ import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { jitter, saturate, rangeBearing } from './crust.js'
+import { treeStride, apron, reach } from './stand.js'
+import { morphLo, morphHi } from './heightfield.js'
 const { sin, cos, PI } = Math
 const vec = (...p) => new T.Vector3(...p)
 const color = (h) => new T.Color(h)
@@ -137,7 +139,7 @@ function stamp(c, kind, lod, variety) {
   g.computeVertexNormals()
   return g
 }
-function stoneLayer(wood = false, coastal = false) {
+function stoneLayer(c, center, wood = false, coastal = false) {
   const m = wood
     ? new T.MeshLambertMaterial({
         vertexColors: true,
@@ -151,22 +153,62 @@ function stoneLayer(wood = false, coastal = false) {
   const clearScope = (m.userData.clearScope = { value: false })
   m.onBeforeCompile = (s) => {
     s.uniforms.clearScope = clearScope
+    s.uniforms.clipCenter = center
+    s.uniforms.planRadius = { value: c.R }
+    s.fragmentShader =
+      'varying vec2 coverage;\n' +
+      s.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `
+      #include <clipping_planes_fragment>
+      float pattern=fract(52.982*(fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))));
+      if(pattern<coverage.x||pattern>=coverage.y)discard;
+    `,
+      )
     s.uniforms.chips = { value: gravel() }
     s.vertexShader =
-      'uniform bool clearScope;varying vec3 instancePoint;\n' +
+      `uniform bool clearScope;
+       uniform vec2 clipCenter;
+       uniform float planRadius;
+       attribute vec3 lowerRoot;
+       attribute vec4 upperRoot;
+       varying vec2 coverage;
+       varying vec3 instancePoint;
+       float band(float v){
+         return smoothstep(${morphLo}.0,${morphHi}.0,v);
+       }
+     ` +
       s.vertexShader
         .replace(
           '#include <begin_vertex>',
           `
       #include <begin_vertex>
       instancePoint=position;
+      vec3 mount=instanceMatrix[3].xyz;
+      vec2 below=abs(mount.xz*(planRadius/(planRadius+mount.y))-clipCenter);
+      float span=max(below.x,below.y)*.5;
+      float h=mix(lowerRoot.x,lowerRoot.y,band(span));
+      h=mix(h,lowerRoot.z,band(span*.5));
+      h=mix(h,upperRoot.x,band(span*.25));
+      h=mix(h,upperRoot.y,band(span*.125));
+      h=mix(h,upperRoot.z,band(span*.0625));
+      transformed.y+=(h-mount.y)/max(.01,length(instanceMatrix[1].xyz));
+      vec3 under=(modelMatrix*vec4(mount,1.)).xyz;
+      float groundDistance=length(under.xz);
+      float distanceToEye=max(groundDistance,abs(under.y)*.71);
+      float lo=1.-smoothstep(301.,399.,distanceToEye);
+      float mid=1.-smoothstep(690.,832.,distanceToEye);
+      float fade=1.-smoothstep(2990.,${reach}.0,distanceToEye);
+      coverage=upperRoot.w<.5?vec2(0.,lo):(upperRoot.w<1.5?vec2(lo,mid):vec2(mid,fade));
+      if(upperRoot.w>2.5)coverage=vec2(0.,fade);
     `,
         )
         .replace(
           '#include <project_vertex>',
           `
       #include <project_vertex>
-      if(clearScope){
+      if(coverage.x>=coverage.y)gl_Position=vec4(0.,0.,-2.,1.);
+      else if(clearScope){
          vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
          vec2 camera=cameraPosition.xz;
          float reach=clamp(dot(base.xz,camera)/max(.1,dot(camera,camera)),0.,1.);
@@ -212,8 +254,9 @@ function stoneLayer(wood = false, coastal = false) {
 export function wilderness(c) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
-  const stone = stoneLayer(),
-    wood = c.terrain === 7 || c.terrain === 0 ? stoneLayer(true, c.terrain === 0) : stone,
+  const center = { value: new T.Vector2() }
+  const stone = stoneLayer(c, center),
+    wood = c.terrain === 7 || c.terrain === 0 ? stoneLayer(c, center, true, c.terrain === 0) : stone,
     table = new Map(),
     groups = new Map()
   const node = new T.Object3D(),
@@ -223,21 +266,21 @@ export function wilderness(c) {
     cover = groundCover(c)
     root.add(cover.mesh)
   }
-  function populate(at, items, patch, grid) {
-    if (cover) {
-      cover.grow(at, patch, grid)
-    }
+  function populate(at, items, clipCenter, cx, cz) {
+    center.value = clipCenter
     origin = at
     for (const list of groups.values()) list.length = 0
-    for (let i = 0; i < items.length; i += 7) {
-      const kind = items[i + 3]
-      if (kind === 5) continue
-      const d = Math.hypot(items[i], items[i + 2])
-      const lod = d < (kind === 1 ? 375 : 347) || kind === 4 ? 0 : d < 748 ? 1 : 2
-      const which = Math.floor(items[i + 6] * 3.9999)
-      const k = kind * 100 + lod * 10 + which
-      if (!groups.has(k)) groups.set(k, [])
-      groups.get(k).push(i)
+    for (let i = 0; i < items.length; i += treeStride) {
+      const kind = items[i + 3],
+        d = Math.hypot(items[i] - cx, items[i + 2] - cz)
+      const key = kind * 100 + Math.floor(items[i + 6] * 3.9999)
+      for (let lod = 0; lod <= 2; lod++) {
+        if (kind === 4 && lod !== 0) continue
+        if (kind !== 4 && ((lod === 0 && d > 399 + apron) || (lod === 1 && d > 832 + apron))) continue
+        const k = key + lod * 10
+        if (!groups.has(k)) groups.set(k, [])
+        groups.get(k).push(i)
+      }
     }
     for (const [key, indices] of groups) {
       const kind = Math.floor(key / 100),
@@ -248,12 +291,17 @@ export function wilderness(c) {
           root.remove(layer)
           layer.dispose()
         }
-        const geom = layer?.geometry || stamp(c, kind, lod, key % 10)
+        if (layer) layer.geometry.dispose()
+        const geom = stamp(c, kind, lod, key % 10)
         layer = new T.InstancedMesh(
           geom,
           kind === 1 ? wood : stone,
           Math.max(32, Math.ceil(indices.length * 1.48)),
         )
+        const size = layer.instanceMatrix.count
+        geom.setAttribute('lowerRoot', new T.InstancedBufferAttribute(new Float32Array(size * 3), 3))
+        geom.setAttribute('upperRoot', new T.InstancedBufferAttribute(new Float32Array(size * 4), 4))
+        layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = lod === 0
         layer.receiveShadow = lod === 0
         layer.frustumCulled = false
@@ -270,12 +318,13 @@ export function wilderness(c) {
           z = items[i + 2],
           h = items[i + 4],
           w = items[i + 5],
-          seed = items[i + 6],
-          d = Math.hypot(x, z)
+          seed = items[i + 6]
         node.position.set(x, y, z)
         node.rotation.set(0, seed * PI * 2, 0)
-        const fade = kind === 4 ? 1 : saturate((1640 - d) / 339)
-        node.scale.set(w * fade, h * fade, w * fade)
+        node.scale.set(w, h, w)
+        const attrs = layer.geometry.attributes
+        attrs.lowerRoot.setXYZ(j, items[i + 7], items[i + 8], items[i + 9])
+        attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], kind === 4 ? 3 : lod)
         node.updateMatrix()
         layer.setMatrixAt(j, node.matrix)
         const v = 0.76 + seed * 0.42
@@ -283,6 +332,8 @@ export function wilderness(c) {
         layer.setColorAt(j, tone)
         j++
       }
+      layer.geometry.attributes.lowerRoot.needsUpdate = true
+      layer.geometry.attributes.upperRoot.needsUpdate = true
       layer.instanceMatrix.needsUpdate = true
       if (layer.instanceColor) layer.instanceColor.needsUpdate = true
     }
@@ -291,9 +342,9 @@ export function wilderness(c) {
     wood.userData.clearScope.value = stone.userData.clearScope.value = scope
     if (cover) {
       cover.tick(t)
-      cover.mesh.visible = h - c.level(at) < 128
+      cover.mesh.visible = h < 1900 && h - c.level(at) < 250
     }
-    root.visible = !!origin && h < 4350 && rangeBearing(at, origin, c.R).range < 630
+    root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
     root.matrixWorldNeedsUpdate = true
@@ -301,6 +352,7 @@ export function wilderness(c) {
   return {
     root,
     populate,
+    grass: (items) => cover?.grow(items),
     update,
     dispose() {
       cover?.dispose()

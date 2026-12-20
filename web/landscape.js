@@ -89,7 +89,7 @@ export async function landscape(canvas, chart, kin) {
   veil.add(backdrop.cloud)
   const land = wilderness(c)
   scene.add(land.root)
-  const ring = terrainRing(c, backdrop, land.populate)
+  const ring = terrainRing(c, backdrop, land.populate, land.grass)
   scene.add(ring.root)
   const station = port && surveyPort(c, port)
   if (station) scene.add(station.root)
@@ -112,6 +112,7 @@ export async function landscape(canvas, chart, kin) {
   const peers = new Map()
   let ratio = 1,
     closed = false,
+    prepared = false,
     previous = 0,
     lastAt
   let tilt = 0,
@@ -325,10 +326,27 @@ export async function landscape(canvas, chart, kin) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    ring.update(a, h, options.force, follow)
+    const speed = state.groundSpeed || 0
+    const lead = !follow && state.phase === 'air' ? Math.min(9, speed * 0.023) : 0
+    const ahead = lead
+      ? offsetPoint(a, lead * Math.sin(state.yaw), lead * Math.cos(state.yaw), c.R)
+      : undefined
+    ring.update(
+      a,
+      h,
+      options.force,
+      follow,
+      { focus: state.focus, phase: state.phase, target: state.target, auto: state.auto, ahead },
+      t,
+    )
     station?.update(a, h, t)
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)
+    if (!prepared && ring.ready() && h > 34500) {
+      prepared = true
+      gl.compileAsync(ring.root, cam, scene)
+      gl.compileAsync(land.root, cam, scene)
+    }
     gl.clear()
     gl.render(sky, cam)
     gl.render(scene, cam)
@@ -349,6 +367,8 @@ export async function landscape(canvas, chart, kin) {
     project,
     observe,
     getAnchor: () => lastAt,
+    terrainStatus: ring.status,
+    groundReady: () => !c.solid || ring.ready(),
     dispose() {
       if (closed) return
       closed = true

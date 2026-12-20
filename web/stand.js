@@ -1,0 +1,187 @@
+import { basis, scatter, tau, jitter } from './crust.js'
+import { contactField, localPoint } from './terrainkit.js'
+import { fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
+
+// Radius is an actual extra apron behind the last visible trees. The
+// 160 m placement grid is not also a border for altitude or visibility.
+export const standSize = 160,
+  apron = 212,
+  reach = 3650,
+  horizon = reach + apron,
+  treeStride = 13
+export const standIndex = (v) => Math.round(v / standSize) * standSize
+
+// Height of a point on a given continuous terrain triangle. The canopy
+// may stand on a very steep mountainside: use the same two triangles as
+// the terrain, then blend between those levels with the same GPU weight.
+function floorSampler(c, frame) {
+  const { R } = c,
+    { e, n, u } = frame
+  const lattice = new Map()
+  function post(x, z) {
+    const id = x * 4294967296 + z
+    const old = lattice.get(id)
+    if (old !== undefined) return old
+    const scale = R / Math.sqrt(R * R + x * x + z * z)
+    const h = c.height(
+      (R * u[0] + x * e[0] - z * n[0]) * scale,
+      (R * u[1] + x * e[1] - z * n[1]) * scale,
+      (R * u[2] + x * e[2] - z * n[2]) * scale,
+    )
+    const y = R * (scale * (1 + h / R) - 1)
+    lattice.set(id, y)
+    return y
+  }
+  function at(x, z, d) {
+    const i = Math.floor(x / d) * d,
+      j = Math.floor(z / d) * d
+    const sx = (x - i) / d,
+      sz = (z - j) / d
+    const a = post(i, j),
+      t = post(i + d, j + d)
+    return sx < sz
+      ? a + (t - a) * sx + (post(i, j + d) - a) * (sz - sx)
+      : a + (t - a) * sz + (post(i + d, j) - a) * (sx - sz)
+  }
+  return { at, clear: () => lattice.clear() }
+}
+export function forestCache(c, origin) {
+  const frame = basis(origin),
+    floor = floorSampler(c, frame)
+  let data,
+    count = 0,
+    oldX,
+    oldZ
+  function replenish(x, z) {
+    const at = fromPlane(frame, c.R, x, z)
+    oldX = x
+    oldZ = z
+    floor.clear()
+    const features = []
+    scatter(c, at, horizon + 835, (v) => {
+      if (v.kind === 5) return
+      const [px, y, pz] = localPoint(frame, c.R, v.at, v.h)
+      const [u, n] = planePoint(frame, c.R, v.at)
+      features.push(
+        px,
+        y,
+        pz,
+        v.kind,
+        v.rise,
+        v.width,
+        v.salt / 4294967296,
+        u,
+        n,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+      )
+    })
+    data = new Float64Array(features)
+    count = data.length / 15
+  }
+  function update(x, z) {
+    if (!data || Math.hypot(x - oldX, z - oldZ) > 740) replenish(x, z)
+    const items = new Float32Array(count * treeStride)
+    let used = 0
+    for (let i = 0; i < data.length; i += 15) {
+      const u = data[i + 7],
+        v = data[i + 8]
+      const dx = u - x,
+        dz = v - z
+      if (dx * dx + dz * dz > horizon * horizon) continue
+      const r = Math.max(Math.abs(dx), Math.abs(dz))
+      for (let k = 0; k < 7; k++) items[used + k] = data[i + k]
+      for (let k = 0; k < 6; k++) {
+        const d = pitch(k)
+        const j = i + 9 + k
+        if (
+          !Number.isFinite(data[j]) &&
+          r <= morphHi * d + apron + 8 &&
+          (!k || r >= morphLo * d * 0.5 - apron - 8)
+        )
+          data[j] = floor.at(u, v, d)
+        items[used + 7 + k] = Number.isFinite(data[j]) ? data[j] : data[i + 1]
+      }
+      used += treeStride
+    }
+    const instances = items.subarray(0, used)
+    const shade = contactField(c, origin, instances, x, z, treeStride)
+    return { x, z, instances, shade }
+  }
+  return { update }
+}
+
+// Roots use globally addressed cells, so a patch crossing cannot change
+// an individual tuft. The ornamental blades fit below skid clearance.
+function service(x, z) {
+  const d = Math.hypot(x, z)
+  if (d < 51) return true
+  if (d > 111) return false
+  for (const [a, b, u, v] of [
+    [-29, -33, -75, -38],
+    [-27, 36, -68, 47],
+    [32, -27, 74, -42],
+    [27, 35, 83, 29],
+    [0, -44, 0, -91],
+  ]) {
+    const p = u - a,
+      q = v - b
+    const s = Math.max(0, Math.min(1, ((x - a) * p + (z - b) * q) / (p * p + q * q)))
+    if (Math.hypot(x - a - s * p, z - b - s * q) < 4.25) return true
+  }
+  return false
+}
+
+// The densest decorative layer has an independent cadence. Generate
+// roots only below the cloud base, always in the same map coordinates.
+export function vergeCache(c, origin) {
+  const frame = basis(origin),
+    floor = floorSampler(c, frame)
+  const radius = c.R,
+    r = 136,
+    inc = 1.16
+  const rows = Math.ceil((Math.PI * radius) / inc),
+    step = Math.PI / rows
+  const half = Math.ceil(r / inc) + 1
+  const pads = c.chart.sites.map((v) => localPoint(frame, radius, v.at, v.h))
+  function update(cx, cz) {
+    const at = fromPlane(frame, c.R, cx, cz)
+    const row = Math.floor((at[0] + Math.PI * 0.5) / step)
+    const zone = pads.find((p) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
+    const instances = new Float32Array(31360 * 6)
+    let index = 0
+    floor.clear()
+    for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
+      const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
+      const dw = tau / count,
+        col = Math.floor((at[1] + Math.PI) / dw)
+      const extent = Math.abs(at[0]) + (2 * r) / radius > Math.PI * 0.5 ? count : half * 2
+      for (let j = 0; j < Math.min(extent * 2 + 1, count); j++) {
+        const k = (((col - extent + j) % count) + count) % count
+        const id = c.seed + Math.imul(i, 0x5d9b9cf3) + Math.imul(k, 0x63d83595)
+        if (jitter(id) < -0.23) continue
+        const p = [
+          (i + 0.5 + jitter(id + 1) * 0.49) * step - Math.PI * 0.5,
+          (k + 0.5 + jitter(id + 2) * 0.49) * dw - Math.PI,
+        ]
+        const [u, v] = planePoint(frame, radius, p)
+        if ((cx - u) ** 2 + (cz - v) ** 2 > r * r || (zone && service(u - zone[0], v - zone[2]))) continue
+        const h = floor.at(u, v, 2)
+        const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
+        if (elev < 4 || elev > 721 || index >= instances.length) continue
+        instances[index++] = u * (1 + h / radius)
+        instances[index++] = h
+        instances[index++] = v * (1 + h / radius)
+        instances[index++] = 3.14 * jitter(id + 31)
+        instances[index++] = 0.5 + 0.36 * jitter(id + 8)
+        instances[index++] = jitter(id + 9)
+      }
+    }
+    return { x: cx, z: cz, instances: instances.subarray(0, index) }
+  }
+  return { update }
+}
