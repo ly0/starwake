@@ -224,6 +224,49 @@ await game(
           frame(0, 0, 259, true)
           return { error, gap, azimuth }
         },
+        highland() {
+          // Stay over one chart fix. Only altitude changes during the
+          // oscillation, so a terrain handoff cannot hide a camera cut.
+          const x = -1181,
+            z = 2062
+          const at = offsetPoint(home.at, x, z, chart.radius)
+          const ground = view.c.level(at)
+          const slope = offsetPoint(at, 0, 52, chart.radius)
+          const ref = view.c.level(slope)
+          view.reset()
+          let t = 100
+          const look = (h, speed, moving = false) => {
+            frame(x, z, h, false, 0, (t += 1 / 60), moving, speed)
+            const v = view.cam.position
+            return { angle: (Math.asin(v.y / v.length()) * 180) / Math.PI, radius: v.length() }
+          }
+          frame(x, z, 896, true, 0, t, false, 0)
+          const speeds = [0, 12, 32, 55, 67, 120, 274].map((speed) => {
+            const before = look(899.9, speed)
+            const after = look(900.1, speed)
+            return {
+              speed,
+              angle: after.angle,
+              step: Math.abs(after.angle - before.angle),
+              shift: Math.abs(after.radius - before.radius),
+            }
+          })
+          let last,
+            maxPixels = 0,
+            frames = 0
+          for (let i = 0; i <= 180; i++) {
+            look(900 - 4 * Math.cos((i * Math.PI) / 90), 0, i > 0)
+            const { y } = view.project(slope, ref)
+            if (!Number.isFinite(y) || Math.abs(y) >= 1) throw Error('Lost the reference point on the ridge')
+            const px = ((1 - y) * innerHeight) / 2
+            if (last != null) maxPixels = Math.max(maxPixels, Math.abs(px - last))
+            last = px
+            frames++
+          }
+          view.reset()
+          frame(0, 0, 259, true)
+          return { ground, speeds, frames, maxPixels }
+        },
         camera() {
           const beta = []
           for (let speed = 10; speed <= 70; speed++) {
@@ -428,6 +471,13 @@ await game(
     const ridge = await p.evaluate(() => window.walk.ridge())
     console.log(ridge)
     assert.ok(ridge.error < 1e-6 && ridge.gap > 0.5 && ridge.azimuth < 1e-6)
+    const crest = await p.evaluate(() => window.walk.highland())
+    console.log(crest)
+    assert.ok(crest.ground > 770 && crest.ground < 785)
+    assert.equal(crest.frames, 181)
+    assert.ok(crest.speeds.every((q) => q.step < 0.002 && q.shift < 0.002))
+    assert.ok(crest.speeds[0].angle > 70 && crest.speeds.at(-1).angle < 25)
+    assert.ok(crest.maxPixels < 0.3)
     const viewStep = await p.evaluate(() => window.walk.camera())
     console.log(viewStep)
     assert.ok(viewStep.maxStep < 1.5 && viewStep.hold > 70 && viewStep.flight < 20 && !viewStep.reversed)

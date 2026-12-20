@@ -200,7 +200,9 @@ export async function landscape(canvas, chart, kin) {
     const adjust = first ? 1 : 1 - Math.exp(-dt * 2.76)
     extra += (park * 0.726 - extra) * adjust
     offset += (park * -0.098 - offset) * adjust
-    const surfaceHeight = h < 900 ? Math.max(0, h - c.level(a) - skidHeight) : h
+    // A slow hover can be close to a plateau at any altitude. Switching
+    // to sea level mid-climb moves the camera even on a stationary fix.
+    const surfaceHeight = c.solid ? Math.max(0, h - c.level(a) - skidHeight) : h
     const nearGround = state.phase === 'settle' || state.phase === 'air' || state.phase === 'entry'
     // Crossfade the belly view into trail view over the take-off run.
     // A single threshold lets a gust at cruise toggle the entire camera.
