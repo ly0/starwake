@@ -82,6 +82,7 @@ func TestShelterPassage(t *testing.T) {
 		if !again.Docked || again.berth() != shelterPort(i) || again.grid.realm() != shelterRealm {
 			t.Fatal("reload")
 		}
+		steps(w, p.PortClock.Hold)
 		w.Command(p.ID, Command{Op: "undock"})
 		steps(w, 6)
 		if p.Docked || p.flightSpace().body.occupied(p.position(), p.flightSpace().radius) {

@@ -24,6 +24,7 @@ func TestCapsuleCombatLossAndMedicalWard(t *testing.T) {
 	p.setStats()
 	p.restore()
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Guard)
 	w.Command(q.ID, Command{Op: "undock"})
 	z := p.grid
 	pos := p.position()
@@ -79,6 +80,7 @@ func TestCapsuleSchoolReplacement(t *testing.T) {
 	now := justiceClock(w)
 	p := slotPilot(t, w, "cadet", 1, 0)
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Guard)
 	p.Insured = true
 	p.adjust(ice, 9)
 	z := p.grid
@@ -140,6 +142,7 @@ func TestCapsuleMedicalCloneLossOnly(t *testing.T) {
 	}
 	*now += 11
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Guard)
 	if !p.grid.hitPilot(p, 900, &p.grid.crew[0].Entity) {
 		t.Fatal("hit")
 	}
@@ -169,6 +172,7 @@ func TestCapsuleEmergencyReturn(t *testing.T) {
 		t.Fatal("armed in dock")
 	}
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Guard)
 	for _, bad := range []func(*Command){func(c *Command) { c.Item = 0 }, func(c *Command) { c.Note = "" }, func(c *Command) { c.Slot = 0 }, func(c *Command) { c.Ref = 3 }, func(c *Command) { c.Origin = 1 }, func(c *Command) { c.Value = 9 }} {
 		c := arm
 		bad(&c)

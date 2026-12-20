@@ -77,22 +77,28 @@ export function podFlight(s) {
 }
 export function transferStatus(s) {
   if (!s.features?.capsule || !s.brief || !s.self) return
-  const n = Math.ceil((s.brief.career?.transferUntil || 0) - s.now())
+  const seat = Math.ceil((s.brief.career?.transferUntil || 0) - s.now())
+  const n = Math.max(seat,Math.ceil((s.self.portClock?.hold || 0)/5))
   const pod = pilotingPod(s)
   for (const b of document.querySelectorAll(
     '#modules [data-act=undock], #modules [data-act=dock], #modules [data-act=takeShip], #commands [data-act=takeShip]',
   )) {
     if (!pod) continue
     const k = b.querySelector('kbd')
-    if (n > 0) {
+    // Docking may require a long flight to a different port.
+    const left = b.dataset.act === 'dock' ? seat : n
+    if (left > 0) {
       if (!b.disabled) b.disabled = true
       if (!b.dataset.changing) b.dataset.changing = '1'
-      if (k && k.textContent !== n + 's') k.textContent = n + 's'
+      if (k && k.textContent !== left + 's') k.textContent = left + 's'
     } else if (b.dataset.changing) {
       b.disabled = false
       delete b.dataset.changing
       if (k) k.textContent = 'D'
     }
+  }
+  for(const node of document.querySelectorAll('#services .portbuttons :is([data-act=castoff],[data-act=lightDesk])')){
+    if(node.disabled!==(n>0))node.disabled=n>0
   }
   const b = document.querySelector('#services .portbuttons button[data-act="undock"]')
   if (b) {
@@ -347,7 +353,7 @@ function updateEscape(s) {
     ${recovery || isLoss || !present ? '' : '<button data-act="takeShip" data-empty="' + esc(id) + '">登回原舰</button>'}
     ${recovery || isLoss || present ? '<button data-act="' + operation + '">' + label + '</button>' : ''}</footer>`
   }
-  const n = Math.max(0, (c.transferUntil || 0) - now)
+  const n = Math.max(0, (c.transferUntil || 0) - now, Math.ceil((s.self?.portClock?.hold||0)/5))
   const take = b.querySelector('[data-empty]')
   if (take) take.disabled = !!n
   const status = n ? '切换中 · ' + n + ' s' : recovery ? '已复苏' : isLoss ? '仅限航行' : '太空舱'

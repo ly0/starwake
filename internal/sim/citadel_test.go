@@ -31,7 +31,7 @@ func openHaven(t *testing.T, w *World, owner *pilot) *stead {
 func orderCitadel(w *World, p *pilot, x *stead) {
 	w.Command(p.ID, Command{Op: "dock", Mode: "citadel", Origin: p.sector + 1, Item: p.grid.info.Orbit, Ref: x.ID})
 }
-func untilMoored(t *testing.T, w *World, p *pilot, x *stead) {
+func arriveAtMooring(t *testing.T, w *World, p *pilot, x *stead) {
 	t.Helper()
 	for i := 0; i < 12000 && !p.Docked; i++ {
 		w.Tick(nil)
@@ -42,6 +42,13 @@ func untilMoored(t *testing.T, w *World, p *pilot, x *stead) {
 	if !p.Docked || p.Citadel != x.ID || p.berth() != x.Realm+x.Way*SectorCount || p.DockName != x.Title || p.Action != "docked" {
 		t.Fatal("not admitted", p.Action, p.Docked, p.Target, p.notices)
 	}
+}
+func untilMoored(t *testing.T, w *World, p *pilot, x *stead) {
+	t.Helper()
+	arriveAtMooring(t, w, p, x)
+	// Facilities and subsequent undocks in these scenarios take place
+	// after handing the ship over to the hangar.
+	steps(w, p.PortClock.Hold)
 }
 func TestCitadelHandoff(t *testing.T) {
 	w := New()
@@ -117,6 +124,7 @@ func TestCitadelHandoff(t *testing.T) {
 	if p.Docked || p.Citadel != 0 || p.DockName != "" || post == nil || distance(&p.ship, &post.Entity) < .53 {
 		t.Fatal("unsafe launch", p.Action, p.notices)
 	}
+	steps(w, p.PortClock.Hold)
 	orderCitadel(w, p, x)
 	untilMoored(t, w, p, x)
 	t.Log("initial launch, refusal, warp, capture, ship swap, reload, physical egress and return", x.Way, d)
@@ -146,6 +154,7 @@ func TestCitadelCommission(t *testing.T) {
 		if p.Docked || p.Citadel != 0 {
 			t.Fatal("cast off", i)
 		}
+		steps(w, p.PortClock.Hold)
 		w.Command(p.ID, Command{Op: "dock"})
 		untilMoored(t, w, p, x)
 		n++

@@ -140,6 +140,7 @@ func TestCitadelHangarSizes(t *testing.T) {
 			t.Fatal("restored", model)
 		}
 		w.Command(p.ID, Command{Op: "undock"})
+		steps(w, p.PortClock.Hold)
 		orderCitadel(w, p, x)
 		untilMoored(t, w, p, w.hub.Yards[x.ID])
 	}

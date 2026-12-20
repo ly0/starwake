@@ -251,6 +251,7 @@ func TestFrontierCapsuleCannotContinueCapture(t *testing.T) {
 		t.Fatal("deployment failed")
 	}
 	w.Command(p.ID, Command{Op: "undock"})
+	p.uncover()
 	p.ship.X, p.ship.Y, p.ship.Z = z.relay.X, z.relay.Y, z.relay.Z
 	z.runBorder()
 	if z.border.Attack != 1 || z.border.Control != 2 {

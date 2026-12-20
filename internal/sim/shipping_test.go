@@ -126,6 +126,7 @@ func TestShippingFailureAndExpiry(t *testing.T) {
 				r.Command(y.ID, haul("forfeit", b.ID))
 			case "loss":
 				r.Command(y.ID, Command{Op: "undock"})
+				steps(r.World, y.PortClock.Guard)
 				r.z.hitPilot(y, 800, &r.z.crew[0].Entity)
 			}
 			r.do(haul("claim", b.ID))

@@ -123,7 +123,7 @@ func TestCitadelInboundOrders(t *testing.T) {
 				if p.Docked || p.Action != "dock" || p.berthStatus().Phase == "" {
 					t.Fatal("skipped approach", p.notices)
 				}
-				untilMoored(t, w, p, x)
+				arriveAtMooring(t, w, p, x)
 				r := p.DockEntry
 				if r == nil || !r.Citadel || !r.Automatic || r.Ticks != w.frame-begin ||
 					r.Gap != leg.Gap || r.Final > 1000 || r.Speed != int(math.Round(leg.Exit)) {

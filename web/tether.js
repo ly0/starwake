@@ -4,7 +4,7 @@ import { dist, icon } from './icons.js'
 // arrive in the private record only, never inferred from the flight path.
 export function shelter(s, id) {
   const beam = s.scene?.tethers?.[id]
-  return beam?.guard ? '跳跃保护' : beam?.source ? '城塞系留' : ''
+  return beam?.departure ? '离港保护' : beam?.guard ? '跳跃保护' : beam?.source ? '城塞系留' : ''
 }
 
 const denials = {

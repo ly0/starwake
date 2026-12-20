@@ -215,10 +215,11 @@ type Self struct {
 
 	// Requested radius for orbit / hold, or beacon range during a manual
 	// spool / cross. The normal course transition clears this private field.
-	OrbitKM  int    `json:"orbitKm,omitempty"`
-	GateMode string `json:"gateMode,omitempty"`
-	GateWait int    `json:"gateWait,omitempty"`
-	Lane     int    `json:"lane,omitempty"`
+	OrbitKM   int       `json:"orbitKm,omitempty"`
+	GateMode  string    `json:"gateMode,omitempty"`
+	GateWait  int       `json:"gateWait,omitempty"`
+	PortClock portClock `json:"portClock,omitzero"`
+	Lane      int       `json:"lane,omitempty"`
 	// The point is a private, immutable copy of a confirmed logbook entry.
 	// Never put player-created names or local coordinates in Target or Entity.
 	Wing         *Wing           `json:"wing,omitempty"`

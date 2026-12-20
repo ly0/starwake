@@ -83,6 +83,7 @@ func (z *sector) castOff(p *pilot, c Command) {
 		p.Docked = false
 		p.rest()
 		p.course("castoff", "")
+		p.startPortClock(false)
 		p.ship.Offer, p.ship.Units = 0, 0
 		p.departure = a
 		p.ship.X, p.ship.Y, p.ship.Z = a.start.x, a.start.y, a.start.z

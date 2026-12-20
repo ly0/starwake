@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 import { fieldStrip } from './fieldguard.js'
 import { netPanel, diverted } from './interdiction.js'
 import { flightControl } from './flightcontrol.js'
@@ -2183,6 +2184,7 @@ function findBelt(item = 0, travel = false) {
 }
 function act(op, subject, offsetKM = 0) {
   if (practicing && ['guest','newPilot','reconnect'].includes(op)) return
+  if (coolingBerth(s) && ['undock','castoff','lightDesk','leaveShip','returnShip','takeShip','eject'].includes(op)) return toast(portWarning(s),false)
   if (s.self?.shuttle && ['undock', 'castoff', 'lightDesk', 'leaveShip', 'returnShip'].includes(op))
     return toast('客运途中，请等候抵达或取消行程', false)
   law.safety.cancelReview()
@@ -3230,6 +3232,21 @@ window.addEventListener('keydown', (ev) => {
       return
     }
   }
+  if (ev.key === 'Escape') {
+    const clock = document.querySelector('#mooring-detail:popover-open')
+    if (clock) {
+      ev.preventDefault()
+      clock.hidePopover()
+      return
+    }
+  }
+  if (ev.target.closest?.('#mooring-seal, #mooring-detail button')) {
+    if (ev.code === 'Space' && (ev.ctrlKey || ev.shiftKey) && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault()
+      return act('stop')
+    }
+    if (!ev.altKey && !ev.metaKey && !ev.shiftKey && !ev.ctrlKey && (ev.key === 'Enter' || ev.code === 'Space')) return
+  }
   if (local.keydown(ev) || s.duty.active()) return
   if (ev.key === 'Escape') law.safety.cancelReview()
   if (document.getElementById('silo-consent')?.open || document.getElementById('holdConfirm')?.open || $('#consequences').open || $('#safety-settings').open)
@@ -3370,7 +3387,7 @@ window.addEventListener('keydown', (ev) => {
   }
   if (ev.target.matches('#aidwatch button,#open-aid') && (ev.key === 'Enter' || ev.code === 'Space')) return
   if (ev.target.matches('#range-console button,#range-toggle,#flight-grid') && ev.key === 'Enter') return
-  if (ev.target.matches('#veil-open,#local-open,#battle-open,.gw-grace') && (ev.code === 'Space' || ev.key === 'Enter'))
+  if (ev.target.matches('#veil-open,#local-open,#battle-open,.gw-grace,#mooring-seal,#mooring-detail button') && (ev.code === 'Space' || ev.key === 'Enter'))
     return
   if (circuits.key(ev)) return
   if (s.features?.safety && ev.altKey && ev.code === 'F1' && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey) {

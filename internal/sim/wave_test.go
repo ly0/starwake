@@ -39,6 +39,7 @@ func signalPilot(t *testing.T, w *World, name string, kit ...int) *pilot {
 	if p.Docked || !p.validEquipment() {
 		t.Fatal(name, "invalid test fit", p.notices)
 	}
+	p.uncover()
 	p.ship.X, p.ship.Y, p.ship.Z = 20, 20, 20
 	p.Energy = 100
 	return p

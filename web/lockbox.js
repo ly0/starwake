@@ -258,7 +258,8 @@ export function lockBox(s, viewport, nodes, { enabled, pick, tap, submit }) {
     const action = drop ? '解除' : '锁定'
     const hint = Array.from(skip, ([reason, n]) => reason + ' ' + n)
     if (!drop && targets.length) {
-      if (s.self.tether?.active) hint.unshift('将解除系留')
+      if (s.self.portClock?.guard) hint.unshift('将解除离港保护')
+      else if (s.self.tether?.active) hint.unshift('将解除系留')
       else if (s.scene?.reception?.[s.id] || s.scene?.tethers?.[s.id]?.guard)
         hint.unshift('将解除抵达保护')
     }

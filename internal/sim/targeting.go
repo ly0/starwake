@@ -250,7 +250,9 @@ func (z *sector) acquire(p *pilot, e *Entity, closeIn bool) bool {
 	}
 	if !z.scannable(p, e) {
 		if e != nil && z.players[e.ID] != nil && z.players[e.ID].sheltered() {
-			if z.players[e.ID].Tether.Active {
+			if z.players[e.ID].PortClock.Guard > 0 {
+				p.notice("目标处于离港保护中")
+			} else if z.players[e.ID].Tether.Active {
 				p.notice("目标处于城塞系留保护中")
 			} else {
 				p.notice("目标处于跳跃抵达保护中")
@@ -282,6 +284,7 @@ func (z *sector) acquire(p *pilot, e *Entity, closeIn bool) bool {
 		}
 		sig := z.signature(e)
 		n := acquisitionTicks(p.scanResolution(), sig)
+		p.uncover()
 		if !wait && p.sheltered() {
 			p.releaseJump(z.world.now())
 			p.castLoose()

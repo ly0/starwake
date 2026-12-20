@@ -15,6 +15,7 @@ func enterOrder(p *pilot, v *adriftHull) Command {
 }
 func unpilot(t *testing.T, w *World, p *pilot) *adriftHull {
 	t.Helper()
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, ejectOrder(p))
 	if !p.inCapsule() || p.Escape == nil || p.Escape.Mode != "eject" || p.grid.vacant[p.Escape.HullRef] == nil {
 		t.Fatal("ejection", p.Active, p.Action, p.notices)
@@ -28,6 +29,7 @@ func TestCapsuleEjectResumeReboard(t *testing.T) {
 	p.deliverHull(192)
 	w.Command(p.ID, Command{Op: "board", Item: 192})
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Hold)
 	p.Cargo = 7
 	p.adjust(ice, 3)
 	p.Engine.Tanks[192][3] = 12
@@ -211,6 +213,7 @@ func TestCapsuleExplicitDamageConsent(t *testing.T) {
 	now := justiceClock(w)
 	p := slotPilot(t, w, "worn", 1, 0)
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Hold)
 	request := ejectOrder(p)
 	stale := request
 	stale.Note = "abandonDamaged"

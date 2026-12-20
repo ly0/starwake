@@ -203,6 +203,7 @@ func TestPioneerOpenSurvey(t *testing.T) {
 		if p.Docked {
 			t.Fatal(i, "undock", p.notices)
 		}
+		steps(w, p.PortClock.Hold)
 		q = sounding(t, w, p, Command{}, true)
 		if q.Seats != want {
 			t.Fatal(i, "flight seats", q.Seats)

@@ -31,6 +31,7 @@ func TestBerthSidePort(t *testing.T) {
 			for i, side := range []axis3{body.x, up, body.x.mul(-1), up.mul(-1)} {
 				p.stop()
 				p.rest()
+				p.clearPortClock()
 				p.Docked, p.Energy = false, 100
 				p.bumps = 0
 				start := hub.add(out.mul(p.ship.rim() + 4)).add(side.mul(8))

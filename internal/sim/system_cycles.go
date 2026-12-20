@@ -200,6 +200,9 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	return ""
 }
 func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
+	if a.Role != nullifierRole {
+		p.uncover()
+	}
 	if a.Role == nullifierRole {
 		p.notice(fmt.Sprintf("反拦截生效 · %.1f 秒内下达起跳指令", float64(r.Left)*flightStep))
 		return

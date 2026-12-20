@@ -36,6 +36,12 @@ func TestChartWalkthrough(t *testing.T) {
 		*clock -= 72120
 	}
 	ids := []string{"ua111111111111111", "ub222222222222222"}
+	if os.Getenv("SW_TEST_STAGE") == "berthwatch" {
+		*clock = time.Now().Unix()
+		p, q := berthwatchPair(t, w)
+		saveChartFixture(t, w, path, p, q)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "nullifier" {
 		a, b, _ := screenTrial(t, w, clock, 23)
 		saveChartFixture(t, w, path, b, a)
@@ -59,6 +65,7 @@ func TestChartWalkthrough(t *testing.T) {
 			if mode == "transfer" {
 				q := trial.p[1]
 				trial.Command(q.ID, Command{Op: "undock"})
+				steps(trial.World, q.PortClock.Hold)
 				visitHook(t, trial.World, q, guestPort, guestPort.rim()+1)
 				orderCitadel(trial.World, q, guestPort)
 				untilMoored(t, trial.World, q, guestPort)
@@ -310,6 +317,7 @@ func TestChartWalkthrough(t *testing.T) {
 			if p.Docked {
 				t.Fatal("undock", p.notices)
 			}
+			p.course("move", "")
 			p.ship.X, p.ship.Y, p.ship.Z = 44+float64(i*15), 28, 7
 			p.stop()
 		}
@@ -788,6 +796,8 @@ func TestChartWalkthrough(t *testing.T) {
 				orderCitadel(w, crew, site)
 				untilMoored(t, w, crew, site)
 				w.Command(crew.ID, Command{Op: "undock"})
+				// Exercise the independent tether after visible departure protection expires.
+				steps(w, crew.PortClock.Guard)
 				// Both ships are within sensor range and inside the same
 				// tether sphere. One is within 2 km of its outer boundary.
 				shoreRange(crew, site, 1.75+float64(i)*7)

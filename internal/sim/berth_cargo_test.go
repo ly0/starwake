@@ -63,6 +63,7 @@ func TestCapsuleFreightAtCitadel(t *testing.T) {
 	if !p.Docked || p.berth() != 1 || p.loaded() != 0 {
 		t.Fatal("cannot visit regular station", p.notices)
 	}
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "board", Item: 0})
 	*now += 11
 	w.Command(p.ID, Command{Op: "collectBerth", Origin: p.berth() + 1, Item: 0, Mode: "hangar", Ref: list[0].Ticket})

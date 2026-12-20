@@ -57,12 +57,13 @@ await game(async (pilot, errors) => {
       receipts,
       stages,
       service: !!document.querySelector('#services [data-act=undock]:enabled'),
+      hold: messages.self.portClock?.hold,
       docked: messages.self.docked,
       port: messages.self.dockName,
     }))
   const v = await read()
   console.log('entry', v)
-  assert(v.docked && v.service)
+  assert(v.docked && v.hold > 0 && !v.service)
   assert.equal(v.port, '白鹿天垒')
   assert.equal(v.receipts[0].id, seed.pilotIds[0])
   assert.equal(v.receipts[0].gap, 667)
@@ -123,6 +124,8 @@ await game(async (pilot, errors) => {
       await wait(() => !document.querySelector('#world').dataset.mooring)
     }
   }
+  await wait(() => !messages.self.portClock?.hold && document.querySelector('#services [data-act=undock]:enabled'))
+  assert((await read()).service)
   await p.reload()
   await wait(() => messages.self?.docked && document.querySelector('#services [data-act=undock]'))
   await p.waitForTimeout(1100)

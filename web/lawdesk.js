@@ -1,3 +1,4 @@
+import { portSeal, portDisplay } from './berthwatch.js'
 import { pilotingPod } from './capspec.js'
 import { icon, escapeHTML as esc, dist } from './icons.js'
 import { safetyDesk } from './safety.js'
@@ -24,6 +25,7 @@ const allowed = (s) => !s.self?.docked && !['slip', 'cross'].includes(s.self?.ac
 const publicText = { criminal: '刑事', suspect: '嫌疑', outlaw: '通缉' }
 
 export function lawDesk(s, { send, select, route, toast }) {
+  const port=portDisplay()
   const box = document.querySelector('#jurisdiction'),
     dialog = document.querySelector('#consequences')
   const at = () => sampleSeconds(s)
@@ -286,6 +288,7 @@ export function lawDesk(s, { send, select, route, toast }) {
     if (pending && !pending.check()) stale()
     if (!s.features?.justice || !s.self || !s.scene) {
       box.hidden = true
+      port(null)
       return
     }
     const m = s.self,
@@ -293,6 +296,7 @@ export function lawDesk(s, { send, select, route, toast }) {
       law = m.law || {},
       invite = m.invite
     const tiles = []
+    if (m.portClock) tiles.push(portSeal(m))
     function item(key, label, time, help, op = 'law') {
       tiles.push(
         `<button type="button" data-act="${op}" class="seal-${key}" title="${esc(help)}"><strong>${label}</strong>${time ? '<time>' + ruleTime(time) + '</time>' : ''}</button>`,
@@ -346,6 +350,7 @@ export function lawDesk(s, { send, select, route, toast }) {
       )
     box.hidden = !tiles.length
     updateDOM(box, tiles.join(''))
+    port(m)
     if (!box.hidden && !box.style.cssText) arrange()
   }
   return {

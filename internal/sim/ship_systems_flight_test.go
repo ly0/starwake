@@ -15,7 +15,11 @@ func systemsAway(t *testing.T, w *World, p *pilot, x, y float64) {
 	if p.Docked {
 		t.Fatalf("remained in hangar %d %v", p.Active, p.notices)
 	}
+	// Age just this pilot's handoff before placing it at combat range.
+	// Joining a wing must not advance other pilots' orders or timers.
+	p.agePortClock(w.gateTime(), p.PortClock.Hold)
 	p.unmoor()
+	p.course("move", "")
 	p.stop()
 	p.rest()
 	p.ship.X, p.ship.Y, p.ship.Z = x, y, 0

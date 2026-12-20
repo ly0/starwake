@@ -85,6 +85,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (cover && !t) return cover + ' · 目标不可锁定'
     return (
       label(id) +
+      (!t && s.self?.portClock?.guard ? ' · 开始锁定将解除离港保护' : '') +
       (!t && s.self?.tether?.active ? ' · 开始锁定将解除本舰系留保护' : '') +
       (r ? ' · 扫描分辨率 ' + r.resolution + ' mm · 锁定距离 ' + r.range + ' km' : '') +
       (t ? ' · 目标信号半径 ' + t.signature + ' m · 需 ' + (t.total / 5).toFixed(1) + ' s' : '')

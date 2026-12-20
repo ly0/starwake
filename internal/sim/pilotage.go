@@ -132,7 +132,13 @@ func (z *sector) pilotageCommand(p *pilot, c Command) {
 		p.notice(fmt.Sprintf("领航折航需要 %d 点电容", z.foldCharge(p, c.Value)))
 	default:
 		if p.Docked {
+			if p.berthWait() || p.capsuleWait(z.world.now()) {
+				return
+			}
 			z.command(p, Command{Op: "undock"})
+			if p.Docked {
+				return
+			}
 		}
 		z.beginPilotage(p, leg)
 	}

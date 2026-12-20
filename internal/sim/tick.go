@@ -138,6 +138,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 			z.world.checkManifest(p, z.world.now())
 		}
 		z.expireArrival(p)
+		if p.portUntil != 0 {
+			p.agePortClock(z.world.gateTime(), 1)
+		}
 		if p.survey != nil && p.survey.Queued {
 			p.advanceTubes(z.world.gateTime())
 		}
@@ -464,6 +467,12 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 	case "move", "approach":
 		p.stop()
 	case "dock":
+		// Reaching the lip before the session changes is not a clearance.
+		// Keep the accepted order. Revalidate it on every subsequent step.
+		if p.PortClock.Hold > 0 {
+			p.alongside = true
+			return
+		}
 		if e.Kind == "habitat" {
 			z.captureCitadel(p, e)
 			return
@@ -488,6 +497,7 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 }
 
 func (z *sector) dock(p *pilot) {
+	p.clearPortClock()
 	p.suspendSystems()
 	p.service = mobileBayAccess{}
 	p.convoyAccept = nil

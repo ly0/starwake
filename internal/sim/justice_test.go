@@ -410,6 +410,11 @@ func TestAuthorityPursuitDockingAndThirdParty(t *testing.T) {
 	*now += 200
 	w.Command(p.ID, Command{Op: "undock"})
 	w.Tick(nil)
+	if p.Docked || p.PortClock.Guard == 0 || p.Law.Response != 0 || p.escortGuard != nil {
+		t.Fatal("departure immunity", p.Law)
+	}
+	w.Command(p.ID, Command{Op: "approach", Target: z.port.ID})
+	w.Tick(nil)
 	if p.Docked || p.Law.Response != *now+5 || p.escortGuard != nil {
 		t.Fatal("departure", p.Self)
 	}
@@ -453,6 +458,7 @@ func TestAuthorityPursuitDockingAndThirdParty(t *testing.T) {
 	}
 	*now += 11
 	w.Command(p.ID, Command{Op: "undock"})
+	w.Command(p.ID, Command{Op: "approach", Target: z.port.ID})
 	w.Tick(nil)
 	*now += 5
 	w.Tick(nil)

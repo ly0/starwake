@@ -71,6 +71,7 @@ await game(
         await p.keyboard.press('Shift+o')
         await p.locator('#content [data-cmd=citadelDock]').first().waitFor()
         await snapshot('post')
+        await wait(() => !messages.self.portClock?.hold)
         await click('#content [data-cmd=citadelDock]')
       }
       await wait(() => messages.self.citadel && messages.self.docked, null, 540000)
@@ -140,15 +141,18 @@ await game(
       await wait(() => document.querySelector('[data-berth="199"]'))
       await snapshot('hangar')
       await close()
+      await wait(() => !messages.self.portClock?.hold)
       await p.keyboard.press('d')
       await wait(() => !messages.self.docked && messages.scene.entities.some((x) => x.kind === 'habitat'))
       await p.waitForTimeout(1800)
       await snapshot('apron')
+      await wait(() => !messages.self.portClock?.hold)
       await p.keyboard.press('d')
       await docked()
       await p.reload()
       await docked()
       assert.equal(await p.evaluate(() => messages.scene.sector.orbit), Math.floor(site.port / 4096))
+      await wait(() => !messages.self.portClock?.hold)
       await click('#services [data-tab=fleet][data-item]')
       await wait(() => document.querySelector('.fitcard [data-do=passage]'))
       const visible = await p.locator('.fitcard [data-do=passage]').evaluate((el) => {
@@ -229,6 +233,7 @@ await game(
         null,
         18000,
       )
+      await wait(() => !messages.self.portClock?.hold)
       await click('#services [data-tab=fleet][data-item]')
       await click('.fitcard [data-do=passage]')
       await click('#port-ticket [data-arrive=board]')

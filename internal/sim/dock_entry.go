@@ -41,6 +41,11 @@ func landingGap(km float64, citadel bool) (int, bool) {
 }
 
 func (z *sector) requestBerth(p *pilot, e *Entity) {
+	// A distant destination starts a normal approach. Check a transfer
+	// already within the docking ring before disturbing the present course.
+	if p.PortClock.Hold > 0 && distance(&p.ship, e) <= 1+1e-8 && p.berthWait() {
+		return
+	}
 	if p.Action == "dock" && p.Target == e.ID {
 		return
 	}
@@ -60,6 +65,7 @@ func (z *sector) berthShip(p *pilot, e *Entity) {
 	final := int(math.Round(1000 * distance(&p.ship, e)))
 	z.logBerth(p, e, start, final)
 	z.dock(p)
+	p.startPortClock(true)
 	if start.target == "" || start.target != e.ID || start.steps == 0 {
 		return
 	}

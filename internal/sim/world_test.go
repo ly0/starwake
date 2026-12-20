@@ -113,6 +113,7 @@ func TestPiratesFightAndReturn(t *testing.T) {
 		t.Fatal("pirate did not recover")
 	}
 	requireBerth(t, w, 150, p)
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "undock"})
 	w.Command(p.ID, Command{Op: "approach", Target: "p2"})
 	p.Cargo = 55
@@ -151,6 +152,7 @@ func TestCoDockedMarket(t *testing.T) {
 	if a.Cargo != 10 {
 		t.Fatal("reservation sold to market")
 	}
+	steps(w, a.PortClock.Hold)
 	w.Command(a.ID, Command{Op: "undock"})
 	w.Command(b.ID, Command{Op: "trade", Target: a.ID, Value: 10, Y: 125})
 	if a.ship.Units != 0 || a.ship.Offer != 0 || a.Cargo != 10 {

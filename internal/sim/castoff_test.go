@@ -226,8 +226,10 @@ func TestDepartureHandoff(t *testing.T) {
 	if p.velocity.length() >= v.length() || p.velocity == (axis3{}) {
 		t.Fatal("no coast")
 	}
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "dock"})
 	requireBerth(t, w, 145, p)
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, c)
 	steps(w, 12)
 	v = p.velocity

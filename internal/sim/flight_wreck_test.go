@@ -28,6 +28,7 @@ func lossSetup(t *testing.T, sys, ship int) (*World, *pilot, *pilot, *pilot, *in
 		if p.Docked {
 			t.Fatal("undock")
 		}
+		p.uncover()
 		p.ship.X, p.ship.Y, p.ship.Z = 54+float64(i), 34, -9
 		p.stop()
 	}

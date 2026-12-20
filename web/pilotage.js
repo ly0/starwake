@@ -104,6 +104,8 @@ function clearance(s, hub, d) {
   const m = s.self
   if (s.brief?.trial) return '请先结束计时航程'
   if (!s.me || !hub) return '等待航区数据'
+  if (m.docked && m.portClock?.hold) return '泊位交接中 · ' + Math.ceil(m.portClock.hold / 5) + ' s'
+  if (m.docked && s.brief?.career?.transferUntil > s.now()) return '切换载具中'
   if (!m.docked && m.action !== 'idle') return '请先停船'
   if (!closeIn(s, hub)) return '距设施 14 km 内可呼叫'
   if (needsCharge(s, d.other)) return '等待电容恢复至 ' + foldCost(s, d.other)

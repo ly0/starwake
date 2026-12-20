@@ -96,10 +96,10 @@ func TestDockEntryOrdersDuringSimulation(t *testing.T) {
 	if p.Action == "cross" {
 		// A committed flight is allowed to finish. Its receipt must still
 		// measure only the sublight part of the approach.
-		untilMoored(t, w, p, x)
+		arriveAtMooring(t, w, p, x)
 	} else {
 		w.Command(id, dock)
-		untilMoored(t, w, p, x)
+		arriveAtMooring(t, w, p, x)
 	}
 	if p.DockEntry == nil || !p.DockEntry.Citadel || p.DockEntry.Ticks == 0 || p.DockEntry.Frame != w.frame {
 		t.Fatal("missing receipt after concurrent requests", p.Action, p.DockEntry)

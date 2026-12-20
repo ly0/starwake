@@ -157,7 +157,9 @@ func exerciseHull(w *World, row Cadet, devices meterRack, pad axis3) (*pilot, er
 	if p.Docked {
 		return nil, fmt.Errorf("演练舰船 %d 无法离港", row.Hull)
 	}
+	// This scenario begins at the rescue site after the transfer.
 	p.unmoor()
+	p.clearPortClock()
 	p.stop()
 	p.rest()
 	p.ship.X, p.ship.Y, p.ship.Z = pad.x, pad.y, pad.z

@@ -20,6 +20,10 @@ func shoreFixture(t *testing.T) (*World, *int64, *pilot, *stead) {
 		t.Fatal("tether in hangar")
 	}
 	w.Command(p.ID, Command{Op: "undock"})
+	if !p.Tether.Active || p.PortClock.Guard != portGuardTicks || p.PortClock.Hold != handoffTicks {
+		t.Fatal("concurrent guard and berth tether", p.Tether, p.PortClock)
+	}
+	steps(w, p.PortClock.Guard)
 	if !p.Tether.Active || p.Tether.Source != postID(x.ID) || p.Tether.Gap < 500 || p.Tether.Gap > 750 || p.Docked {
 		t.Fatal("departure", p.Tether, p.notices)
 	}

@@ -63,6 +63,8 @@ async function arrive({ p, click, wait, snapshot }, citadel) {
   await p.setViewportSize({width:1220,height:800})
   await click('[data-act=bay-memo]')
   assert.equal(await p.locator('.dock-clock').count(),0)
+  // D becomes available after the flight receipt and the separate handoff.
+  await wait(()=>!messages.self.portClock?.hold && document.querySelector('#services [data-act=undock]:enabled'))
   await p.keyboard.press('d')
   await wait(()=>!messages.self.docked)
   assert.equal(await p.locator('.dock-memo').count(),0)

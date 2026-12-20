@@ -62,7 +62,9 @@ func TestBerthRestingAndMoving(t *testing.T) {
 	p.rest()
 	w.Command(p.ID, Command{Op: "dock"})
 	requireBerth(t, w, 1, p)
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "undock"})
+	steps(w, p.PortClock.Hold)
 	p.ship.X, p.ship.Y, p.ship.Z = c.x, c.y, c.z+.82
 	p.velocityAt(axis3{z: -.35})
 	w.Command(p.ID, Command{Op: "dock"})
@@ -115,6 +117,7 @@ func TestBerthCatalogue(t *testing.T) {
 				p.setStats()
 				row := entry{Hull: class, Setup: index, Trained: rank > 0, Drive: p.stats.Drive}
 				for _, km := range distances {
+					p.clearPortClock()
 					p.Docked = false
 					p.rest()
 					p.stop()
@@ -230,6 +233,7 @@ func TestBerthPasses(t *testing.T) {
 			p.setStats()
 			for j := range 12 {
 				p.stop()
+				p.clearPortClock()
 				p.Docked, p.Energy = false, 100
 				p.bumps = 0
 				p.BoostTicks = []int{0, 2, 10, 30}[j%4]

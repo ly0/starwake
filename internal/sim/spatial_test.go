@@ -253,6 +253,7 @@ func TestElevatedHuntAndRetreat(t *testing.T) {
 	r := berth(t)
 	p, z := r.p, r.z
 	r.do(Command{Op: "undock"})
+	r.elapse(30)
 	drillAtBerth(t, z)
 	a := &z.crew[0]
 	p.ship.X, p.ship.Y, p.ship.Z = a.X, a.Y, 14

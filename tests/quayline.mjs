@@ -123,6 +123,7 @@ await game(
         const text = await p.innerText('.bay-pilot')
         assert(text.includes(azimuth(out[0])))
         await shot('clearance')
+        await wait(() => !messages.self.portClock?.hold)
         await p.keyboard.press('d')
         await wait(
           () =>

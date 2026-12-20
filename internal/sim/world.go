@@ -199,6 +199,7 @@ type pilot struct {
 	sensingStar   int
 	entry         reception
 	handoffUntil  int64
+	portUntil     int64
 	grid          *sector
 	voyage        transit
 	approachNet   netOrder
@@ -260,6 +261,7 @@ type profile struct {
 	Law                                         justice       `json:"Law,omitzero"`
 	Face                                        heading       `json:"face,omitzero"`
 	Z                                           float64       `json:"Z,omitempty"`
+	PortWindow                                  portRecord    `json:"PortWindow,omitzero"`
 	Handoff                                     handoff       `json:"Handoff,omitzero"`
 	Entry                                       reception     `json:"Entry,omitzero"`
 	Orbit                                       int           `json:"Orbit,omitempty"`
@@ -465,6 +467,9 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 		coast, stopped = s.Coast, s.Devices
 		if !p.restoreOptics(s.Optics, rejoinedAt) {
 			return errors.New("光隐计时无效")
+		}
+		if !p.resumePortClock(s.PortWindow, rejoinedAt) {
+			return errors.New("出入港计时无效")
 		}
 		p.advanceJobs(w.now())
 		p.CD = p.Reuse
@@ -680,7 +685,7 @@ func (p *pilot) profile() profile {
 		id, orbit = (p.hospital-1)%SectorCount, (p.hospital-1)/SectorCount
 	}
 	devices := p.controlView(true)
-	return profile{Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
+	return profile{Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, PortWindow: p.savePortClock(), Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
 		Fit: p.Fit, Blueprints: p.Blueprints,
 		Cargo: p.Cargo, Hull: p.Hull, Breach: p.condition().missing(frameBand), Shield: p.Shield, Energy: p.Energy, Docked: p.Docked, Contract: p.contract, Progress: p.Progress,
 		Active: p.Mission != "", RegenDelay: p.regenDelay, Cooldown: p.cooldown}
@@ -807,7 +812,7 @@ func (w *World) Command(id string, c Command) []byte {
 			reply = z.checkAssistance(p, c, now)
 		} else if c.Op == "duel" {
 			z.challengeOrder(p, c, now)
-		} else if z.veilBlock(p, c) || z.restricted(p, c) || z.held(p, c.Op, now) {
+		} else if p.transferBlocked(c.Op) || z.veilBlock(p, c) || z.restricted(p, c) || z.held(p, c.Op, now) {
 			// Reject before any command can cancel the existing course.
 		} else if p.Shuttle.Total > 0 && !(c.Op == "shuttle" && c.Mode == "cancel") {
 			p.notice("客运途中，请等候抵达或取消行程")
@@ -869,6 +874,9 @@ func (w *World) Command(id string, c Command) []byte {
 			p.unmoor()
 		}
 		if p.grid == z {
+			if p.PortClock.Guard > 0 && (drained || cd != p.Reuse || p.SectorScan != 0) {
+				p.uncover()
+			}
 			if p.Engine.Grace > 0 && (drained || cd != p.Reuse || p.SectorScan != 0) {
 				p.releaseJump(now)
 			}
@@ -1122,7 +1130,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 				if links == nil {
 					links = make(map[string]shoreLink)
 				}
-				links[p.ID] = shoreLink{Source: p.Tether.Source, Repair: p.Tether.Repair, Guard: p.Tether.Guard != 0}
+				links[p.ID] = shoreLink{Source: p.Tether.Source, Repair: p.Tether.Repair, Guard: p.Tether.Guard != 0, Departure: p.PortClock.Guard > 0}
 			}
 			show(p.flightEntity())
 		}

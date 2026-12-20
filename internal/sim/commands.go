@@ -12,6 +12,9 @@ func (p *pilot) notice(msg string) {
 
 // Changing course cancels any uncommitted alignment and its progress.
 func (p *pilot) course(action, target string) {
+	if action != "idle" && action != "castoff" && p.PortClock.Guard > 0 {
+		p.uncover()
+	}
 	if p.PodDeadline != 0 && interruptsDestruct(action) {
 		p.cancelDestruction()
 	}
@@ -116,6 +119,7 @@ func (z *sector) command(p *pilot, c Command) {
 			z.visibilityChanged, z.fresh = true, true
 			p.primeTube()
 			p.Docked = false
+			p.startPortClock(false)
 			p.rest()
 			p.stop()
 			p.ship.Offer, p.ship.Units = 0, 0

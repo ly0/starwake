@@ -17,6 +17,7 @@ func TestPassengerIndustrialBerth(t *testing.T) {
 	if p.Active != industrial || p.Docked {
 		t.Fatal("unable to undock", p.notices)
 	}
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "dock"})
 	for i := 0; i < 2400 && !p.Docked; i++ {
 		w.Tick(nil)

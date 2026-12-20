@@ -154,6 +154,7 @@ func TestActiveEquipmentAndInsurance(t *testing.T) {
 		saved.Items[i] = 0
 	}
 	r.do(Command{Op: "undock"})
+	r.elapse(30)
 	r.z.hitPilot(r.p, 10000, &r.z.crew[0].Entity)
 	saved = r.hub.Markets.Investors[r.p.ID].Vaults[r.p.homePort()]
 	if saved.Items[ice] != 27 || saved.Items[cell] != 1 || r.p.loaded() != 0 || r.p.History.Losses != 2 || !r.p.inCapsule() {

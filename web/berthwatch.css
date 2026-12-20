@@ -1,0 +1,139 @@
+#jurisdiction #mooring-seal {
+  --ink: #afc7d6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 4px;
+  border-color: #7598b04a;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#mooring-seal span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tint);
+}
+#mooring-seal span + span {
+  border-left: 1px solid #bcddee45;
+  padding-left: 5px;
+}
+#mooring-seal i {
+  position: relative;
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+}
+#mooring-seal i > svg:first-child {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+}
+#jurisdiction #mooring-seal time {
+  margin: 0;
+  letter-spacing: 0;
+  font:
+    11px/17px ui-monospace,
+    monospace;
+  min-width: 35px;
+  text-align: right;
+  color: #deedf6;
+}
+.mooring-safe {
+  --tint: #7edecf;
+}
+.mooring-hold {
+  --tint: #edc485;
+}
+#mooring-detail {
+  margin: 0;
+  inset: auto;
+  position: fixed;
+  padding: 0;
+  box-sizing: border-box;
+  color: #b5ccd9;
+  width: min(342px, calc(100vw - 16px));
+  max-height: calc(100vh - 20px);
+  overflow: auto;
+  background: linear-gradient(127deg, #13293a, #07141ff7 68%);
+  border: 1px solid #51748785;
+  box-shadow: 0 16px 44px #0009;
+  font-size: 12px;
+  line-height: 1.62;
+  z-index: 30;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+#mooring-detail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #091927bc;
+  padding: 6px 8px 6px 15px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid #99bad429;
+  color: #d2e5f0;
+}
+#mooring-detail header button {
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+#mooring-detail section {
+  padding: 12px 15px;
+}
+#mooring-detail section[hidden] {
+  display: none;
+}
+#mooring-detail section + section {
+  border-top: 1px solid #acc6df28;
+}
+#mooring-detail strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--tint);
+  font-weight: 500;
+  font-size: 13px;
+}
+#mooring-detail time {
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#mooring-detail section > i {
+  display: block;
+  height: 3px;
+  margin: 6px 0 9px;
+  background: linear-gradient(to right, var(--tint) var(--left), #6f9fb32b var(--left));
+}
+#mooring-detail p {
+  margin: 5px 0 0;
+}
+#mooring-detail kbd {
+  color: #f4f8ff;
+  font-size: 11px;
+}
+#mooring-detail .spent {
+  --tint: #8ca2b3;
+}
+#mooring-detail .spent > i,
+#mooring-detail .spent p {
+  display: none;
+}
+@media (max-width: 980px) {
+  #jurisdiction #mooring-seal {
+    gap: 4px;
+  }
+  #mooring-seal i {
+    width: 16px;
+    height: 16px;
+  }
+}

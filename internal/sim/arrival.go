@@ -74,6 +74,7 @@ func (p *pilot) leaveJurisdiction(now int64) {
 }
 
 func (z *sector) shelterArrival(p *pilot, r reception) {
+	p.clearPortClock()
 	now := z.world.gateTime()
 	p.leaveJurisdiction(now / 1000)
 	p.offGrid.Store(true)

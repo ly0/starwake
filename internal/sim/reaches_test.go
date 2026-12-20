@@ -36,6 +36,7 @@ func launchSurvey(t *testing.T, w *World, name string, home int) *pilot {
 	if p.Docked {
 		t.Fatal("still in port")
 	}
+	steps(w, p.PortClock.Hold)
 	return p
 }
 func tuneSurvey(t *testing.T, w *World, p *pilot, now *int64, sig string) echoRef {
@@ -272,6 +273,7 @@ func beatSurvey(t *testing.T, w *World, p *pilot) {
 	t.Fatal("watch did not finish")
 }
 func standAt(p *pilot, x float64) {
+	p.course("move", "")
 	p.stop()
 	p.rest()
 	p.ship.X, p.ship.Y, p.ship.Z = x, 0, 0

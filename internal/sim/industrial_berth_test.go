@@ -103,6 +103,7 @@ func TestIndustrialBerthMatrix(t *testing.T) {
 			if p.Docked {
 				t.Fatal("unsolicited dock")
 			}
+			steps(w, p.PortClock.Hold)
 			orderCitadel(w, p, x)
 			untilMoored(t, w, p, x)
 			t.Log("hangar", total, "launch-only", launch, "denied", hullCount-total, "trial", p.Active, "surface km", x.rim())

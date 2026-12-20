@@ -177,6 +177,7 @@ func TestGeographyOrbitGateAndArrival(t *testing.T) {
 func dockAt(t testing.TB, w *World, p *pilot, orbit int) {
 	t.Helper()
 	if p.Docked {
+		steps(w, p.PortClock.Hold)
 		w.Command(p.ID, Command{Op: "undock"})
 	}
 	w.Command(p.ID, Command{Op: "dock", Mode: "port", Origin: p.sector + 1, Item: p.grid.info.Orbit, Value: orbit})

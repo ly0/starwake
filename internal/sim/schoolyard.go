@@ -264,6 +264,8 @@ func (r *harborClass) launch(i int, stop int64, position axis3) {
 	p.grid.command(p, Command{Op: "undock"})
 	f := r.hub.Yards[stop]
 	r.shiftRealm(p, mouth{f.Realm, f.Way}, 2)
+	// Launch places the team at the remote exercise site.
+	p.clearPortClock()
 	at := f.plotCenter().add(position)
 	p.ship.X, p.ship.Y, p.ship.Z = at.x, at.y, at.z
 	p.rest()

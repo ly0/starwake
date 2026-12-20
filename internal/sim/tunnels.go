@@ -323,6 +323,7 @@ func (w *World) placeInRealm(p *pilot, m mouth, pad axis3) {
 	if !tunnel && !p.masked() {
 		from.traceFold(p, w.frame+1, false)
 	}
+	p.uncover()
 	p.unmoor()
 	from.remove(p)
 	p.endCombat()

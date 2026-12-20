@@ -39,6 +39,7 @@ func (r *escapeReport) valid() bool {
 // reusing &p.ship so a burst cannot hit both the ship and its capsule.
 func (z *sector) clearVehicle(p *pilot) {
 	z.clearSystems(p)
+	p.clearPortClock()
 	p.PodDeadline = 0
 	p.incoming = battleTrace{}
 	now := z.world.now()

@@ -341,6 +341,7 @@ func portBookChart(t *testing.T, w *World, path string, ids []string, clock *int
 		if !p.Docked || p.grid.info.Orbit != to {
 			t.Fatal("station dock", to, p.Action, p.notices)
 		}
+		steps(w, p.PortClock.Hold)
 	}
 	p.deliverHull(152)
 	p.deliverHull(1)

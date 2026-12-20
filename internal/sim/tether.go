@@ -25,12 +25,15 @@ type tetherReading struct {
 }
 
 type shoreLink struct {
-	Source string `json:"source,omitempty"`
-	Repair bool   `json:"repair,omitempty"`
-	Guard  bool   `json:"guard,omitempty"`
+	Departure bool   `json:"departure,omitempty"`
+	Source    string `json:"source,omitempty"`
+	Repair    bool   `json:"repair,omitempty"`
+	Guard     bool   `json:"guard,omitempty"`
 }
 
-func (p *pilot) sheltered() bool { return p.Tether.Active || p.Tether.Guard != 0 }
+func (p *pilot) sheltered() bool {
+	return p.PortClock.Guard > 0 || p.Tether.Active || p.Tether.Guard != 0
+}
 
 func (p *pilot) castLoose() {
 	if p.Tether != (tetherReading{}) {
@@ -177,6 +180,9 @@ func (z *sector) shore(p *pilot, now int64) (v tetherReading) {
 }
 
 func (z *sector) refreshTether(p *pilot, now int64) {
+	if p.PortClock.Guard > 0 && (p.Action != "idle" && p.Action != "castoff" || p.activeOrders() || p.masked() || len(p.air) > 0 || p.interruptsCloak() || p.SlingMS > 0) {
+		p.uncover()
+	}
 	if p.Engine.Grace != 0 && (now >= p.Engine.Grace || p.Docked || p.Action != "idle" || p.activeOrders() || p.masked() || len(p.air) > 0 || p.SlingMS > 0) {
 		p.releaseJump(now)
 	}

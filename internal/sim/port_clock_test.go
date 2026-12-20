@@ -88,7 +88,7 @@ func TestDockEntryElapsedOrder(t *testing.T) {
 		if p.Docked || p.Action != "dock" {
 			t.Fatal("skipped approach", p.Action)
 		}
-		untilMoored(t, w, p, x)
+		arriveAtMooring(t, w, p, x)
 		q := p.DockEntry
 		if q == nil || !q.Automatic || q.AlignTicks != int(release-first) || q.WarpTicks != leg || q.Ticks != w.frame-arrival || q.Ticks+uint64(q.AlignTicks+q.WarpTicks) != w.frame-first {
 			t.Fatal("bad phase clock", hull, first, release, arrival, w.frame, q)

@@ -210,6 +210,7 @@ func TestOrbitResearchLoadAndReturn(t *testing.T) {
 	if !p.Docked || p.grid.info.Orbit != 0 {
 		t.Fatal("stranded")
 	}
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "undock"})
 	transfer(t, w, p, 1)
 	w.Command(p.ID, Command{Op: "jump", Value: 4000})

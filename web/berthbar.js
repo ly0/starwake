@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 
-const labels = { approach: '进港', brake: '制动', via: '绕行', clear: '避让' }
+const labels = { approach: '进港', brake: '制动', via: '绕行', clear: '避让', handoff: '待泊' }
 
 // The bridge displays range to the actual berth throughout a detour. A
 // sideways slide or a turn can give a negative closing speed. Never
@@ -49,7 +49,7 @@ export function syncBerth(node, s, view) {
   bar.toggleAttribute('data-timed', !!time)
   bar.toggleAttribute('data-away', away)
   bar.title =
-    name + (pier ? ' · ' + pier + ' 号港道' : '') + ' · 距泊位 ' + range + ' · 接近速度 ' + radial + (time ? ' · 预计 ' + time + ' 后停稳' : '')
+    name + (pier ? ' · ' + pier + ' 号港道' : '') + ' · 距泊位 ' + range + ' · 接近速度 ' + radial + (time ? ' · 预计 ' + time + ' 后停靠' : '')
   const lens = bar.querySelector('[data-act=berthCamera]')
   if (lens) lens.setAttribute('aria-pressed', String(!!view.berthCamera()))
 }

@@ -57,6 +57,7 @@ func TestLandingRange(t *testing.T) {
 		t.Fatal("accepted residual speed at 1 km")
 	}
 	requireBerth(t, w, 48, p)
+	steps(w, p.PortClock.Hold)
 	w.Command(p.ID, Command{Op: "undock"})
 	goTo(0, 40)
 	old := p.ship

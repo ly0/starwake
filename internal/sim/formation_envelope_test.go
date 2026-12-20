@@ -79,6 +79,7 @@ func TestWingInterference(t *testing.T) {
 	_, p, _ := fleetOwner(t)
 	z := p.grid
 	p.grid.command(p, Command{Op: "undock"})
+	steps(z.world, p.PortClock.Guard)
 	interval := p.radioReach()
 	z.effectCraft(product(6788), &p.ship, "displace", 10, 0, 1)
 	if !z.held(p, "slip", 1) || !z.held(p, "transferOrbit", 1) || z.held(p, "attack", 1) {
