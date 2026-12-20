@@ -79,9 +79,7 @@ func (z *sector) spawnRound(p *pilot, r *systemRun, b *article, kind, mark strin
 	}
 	z.ordnance[id] = f
 	z.objects[id] = &f.Entity
-	if !z.ballistic.Swap(true) {
-		z.world.loadedGrids.Add(1)
-	}
+	z.setLoaded()
 	z.fresh = true
 }
 
@@ -118,6 +116,9 @@ func (z *sector) showOrdnance(show func(Entity)) {
 }
 func (z *sector) ordnanceWarnings() []fireZone {
 	var all []fireZone
+	for _, f := range z.wallFlights {
+		all = append(all, f.warning())
+	}
 	for _, f := range z.liveShots() {
 		b := product(f.Variant)
 		all = append(all, fireZone{Shape: f.Kind, Mark: f.ID, Sender: f.owner, Key: int64(f.serial), Weapon: b.ID,
@@ -132,9 +133,7 @@ func (z *sector) removeRound(f *shellFlight) {
 	}
 	delete(z.objects, f.ID)
 	delete(z.ordnance, f.ID)
-	if len(z.ordnance) == 0 && z.ballistic.Swap(false) {
-		z.world.loadedGrids.Add(-1)
-	}
+	z.setLoaded()
 	for _, p := range z.pilots {
 		if c := p.contactFor(f.ID); c != nil {
 			p.release(c)
@@ -175,6 +174,7 @@ func (z *sector) endFlight(f *shellFlight) {
 // reach a bomb in the same step that it would detonate. A simultaneous hit
 // wins over the fuse. Equal-time bombs resolve in release order.
 func (z *sector) advanceOrdnance() {
+	z.advanceWallFlights()
 	if len(z.ordnance) == 0 {
 		return
 	}

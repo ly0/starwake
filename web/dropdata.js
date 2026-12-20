@@ -11,6 +11,7 @@ export const metres = (n) => (n < 1000 ? num(n) + ' m' : dots(n / 1000, 2) + ' k
 export const primary = (a) => bands[a?.role]
 export const hue = (id) =>
   ['#83dbff', '#ff9760', '#98b9ff', '#f5ca87', '#d9aaff', '#63e6c6', '#fa9dcc', '#aeffb6'][id - 8313] ||
+  ['#8dedea','#8ae7ff','#a7c6ff','#ffc687','#ff8f62','#efb777','#ff9662'][id-8324] ||
   '#bfd6df'
 export const chargePower = (b) =>
   ['emDamage', 'kineticDamage', 'explosiveDamage', 'thermalDamage'].reduce(

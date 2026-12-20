@@ -241,6 +241,11 @@ func (t *workTx) adjustPlant(x *stead) string {
 		return why
 	}
 	if r.Action == "yardFit" {
+		if wallRack(v) && (r.Mode != "offline" || x.model().n("size") < 3) {
+			if why := x.wallRestriction(v); why != "" {
+				return why
+			}
+		}
 		if why := x.accepts(v); why != "" {
 			return why
 		}
@@ -272,6 +277,11 @@ func (t *workTx) adjustPlant(x *stead) string {
 		}
 		switch r.Action {
 		case "yardRemove":
+			if wallRack(v) {
+				if why := x.secureMagazine(r.Node, t.z.world.gateTime()); why != "" {
+					return why
+				}
+			}
 			if v.Branch == "service" && part.On {
 				return "请先让服务离线"
 			}
@@ -293,6 +303,11 @@ func (t *workTx) adjustPlant(x *stead) string {
 			}
 		case "yardEnable", "yardDisable":
 			next := r.Action == "yardEnable"
+			if next && wallRack(v) {
+				if why := x.wallRestriction(v); why != "" {
+					return why
+				}
+			}
 			if part.enabled() == next || v.Slot == 5 {
 				return "无需变更或此设备不可离线"
 			}

@@ -10,7 +10,7 @@ import (
 const towLimit = 1_100_000
 
 func isBulk(v *article) bool {
-	return v != nil && (v.Role == "archiveKey" || v.Group == "planet" || v.Branch == "system" || v.Group == "base" || v.Group == "module" || v.Group == "rig" || v.Branch == "stores")
+	return v != nil && (wallStock(v) || v.Role == "archiveKey" || v.Group == "planet" || v.Branch == "system" || v.Group == "base" || v.Group == "module" || v.Group == "rig" || v.Branch == "stores")
 }
 func (c *career) validTruss() bool {
 	if len(c.Truss) == 0 {
@@ -450,6 +450,9 @@ func (t *workTx) yardPlan() string {
 		}
 		return ""
 	case "yardChair":
+		if z.fireDecks[x.ID] != nil {
+			return "已有驻港操作员接管火控"
+		}
 		if !x.inRange(z, p, 30) || !x.built(now) || !x.warm() || x.model().n("tubes") <= 0 {
 			return "请驾驶舰船靠近已供能的城防设施至 30 km"
 		}

@@ -34,7 +34,9 @@ func (z *sector) hitPilotWith(victim *pilot, damage int, attacker, source *Entit
 	if victim.fastening(z.world.now()) && damage > 0 {
 		damage = adjusted(damage, .9)
 	}
-	if b := product(z.salvo.charge); label == "nova" && b != nil && b.Branch == "bombRound" && !victim.inCapsule() && z.salvo.to == victim.ID && z.salvo.pilot == attacker.ID {
+	if label == "nova" && attacker.Kind == "habitat" && wallStock(product(z.salvo.charge)) && z.salvo.to == victim.ID && !victim.inCapsule() {
+		damage = victim.spectrumHit(operationSpectrum{1, 1, 1, 1}, damage)
+	} else if b := product(z.salvo.charge); label == "nova" && b != nil && b.Branch == "bombRound" && !victim.inCapsule() && z.salvo.to == victim.ID && z.salvo.pilot == attacker.ID {
 		damage = victim.spectrumHit(operationSpectrum(ringSpectrum(b)), damage)
 	} else if a := product(z.salvo.unit); label == "pulse" && ringDevice(a) && !victim.inCapsule() && z.salvo.to == victim.ID && z.salvo.pilot == attacker.ID {
 		damage = victim.spectrumHit(operationSpectrum(ringSpectrum(a)), damage)
@@ -49,6 +51,7 @@ func (z *sector) hitPilotWith(victim *pilot, damage int, attacker, source *Entit
 	if !victim.suffer(damage) {
 		return false
 	}
+	z.detachLock(&victim.ship)
 	if farKind(z.info.Orbit) == abyss {
 		z.abyssLoss(victim, z.world.now(), attacker)
 		return true

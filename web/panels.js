@@ -818,6 +818,7 @@ export function panels(s, api) {
     }
     if (op === 'close') return dismiss()
     if (prompt) return
+    if (op === 'gunPost') return act('gunPost')
     if (op === 'back' && past.length) return apply(past.pop())
     if (op === 'minimize') {
       shrunk = !shrunk

@@ -47,6 +47,12 @@ func TestChartWalkthrough(t *testing.T) {
 		fieldPair(t, w, path, ids, stage)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "wall" || stage == "wallGuard" || stage == "wallStore" || stage == "wallAccess" {
+		*clock = time.Now().Unix()
+		a, b, _ := dockPair(t, w, ids, stage)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "bomb" || stage == "bombDock" || stage == "bombDrain" || stage == "bombGuard" {
 		*clock = time.Now().Unix()
 		a, b := dropPair(t, w, ids, stage)

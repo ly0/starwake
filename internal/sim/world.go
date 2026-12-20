@@ -36,6 +36,8 @@ type World struct {
 }
 
 type sector struct {
+	fireDecks         map[int64]*fireDeck
+	wallFlights       []*wallFlight
 	carriers          map[*pilot]bool
 	nodes             map[int64]*Entity
 	focused           map[*Entity]focusLock
@@ -629,6 +631,8 @@ func (z *sector) add(p *pilot) {
 }
 
 func (z *sector) remove(p *pilot) {
+	z.leaveDeck(p)
+	z.detachLock(&p.ship)
 	z.unlinkCarrier(p)
 	p.service = mobileBayAccess{}
 	p.convoyAccept = nil
@@ -837,6 +841,11 @@ func (w *World) Command(id string, c Command) []byte {
 			// Reject before any command can cancel the existing course.
 		} else if p.Shuttle.Total > 0 && !(c.Op == "shuttle" && c.Mode == "cancel") {
 			p.notice("客运途中，请等候抵达或取消行程")
+		} else if c.Op == "gunnery" {
+			p.fresh = true
+			if why := z.deckOrder(p, c, now); why != "" {
+				p.notice(why)
+			}
 		} else if p.capsuleBlocks(c, now) {
 			// Reject before a station service can resolve a ship-only order.
 		} else if c.Op == "gunFeed" {
@@ -1247,6 +1256,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		p.Duty = z.duty(p.ID)
 		p.Claim = z.claimBand(p)
 		p.Distortion = p.haze.report()
+		p.DefenseDeck = z.deckReading(p, now, z.world.gateTime())
 		p.Systems = p.controlView(false)
 		p.Waves = z.readSignals(p)
 		p.Reclaim = p.highRings(z.launchFrame)

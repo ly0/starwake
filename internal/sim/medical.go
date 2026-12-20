@@ -38,6 +38,7 @@ func (r *escapeReport) valid() bool {
 // acquired by a targeting computer does not. Cancel queued impacts before
 // reusing &p.ship so a burst cannot hit both the ship and its capsule.
 func (z *sector) clearVehicle(p *pilot) {
+	z.detachLock(&p.ship)
 	z.clearSystems(p)
 	p.clearPortClock()
 	p.PodDeadline = 0

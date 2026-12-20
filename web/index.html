@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.240.0" />
+    <meta name="application-version" content="0.241.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -148,6 +148,7 @@
     <link rel="stylesheet" href="debrief.css" />
     <link rel="stylesheet" href="ordertrace.css" />
     <link rel="stylesheet" href="vitals.css" />
+    <link rel="stylesheet" href="gunpost.css" />
     <script type="importmap">
       { "imports": { "three": "/vendor/three.module.js" } }
     </script>
@@ -571,6 +572,9 @@
       </section>
     </div>
     <div id="firing-zone" hidden><strong role="status"></strong><span></span><time></time><i></i></div>
+    <section id="gunpost" aria-label="驻港火控" tabindex="-1" hidden></section>
+    <dialog id="gun-relief" aria-labelledby="relief-title"></dialog>
+    <aside id="battery-warning" aria-label="城防威胁" role="status" hidden></aside>
     <div id="toasts" role="status"></div>
     <dialog id="dialog"><div id="window"></div></dialog>
     <section id="helm-rose" role="dialog" tabindex="-1" aria-label="航行轮盘" aria-describedby="cr-name" hidden></section>

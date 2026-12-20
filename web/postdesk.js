@@ -542,6 +542,13 @@ function bridge(s, v, b, y, d) {
  </div>`
 }
 function defense(s, v, b, y, d) {
+  const ticket = s.self?.defenseDeck
+  if (ticket?.post === d.id)
+    return `<div class="ct-card">
+     ${title('驻港火控', ticket.helm ? esc(ticket.helm)+' 正在值守' : '无人值守')}
+     ${note(esc(ticket.reason || '停靠期间指挥建筑武器。发射器使用公共储罐中的城防弹药。'))}
+     ${pads('<button class="primary" data-do="gunPost">进入驻港火控</button>')}
+    </div>`
   const a = item(s, d.item),
     n = a.stats?.tubes
   if (!n || !d.admin) return ''
@@ -735,6 +742,8 @@ function rack(s, v, b, y, d) {
     return powerDesk(s,v,b,y,d,why,{work,shopChoice,fieldStock,localSale,fits:(type)=>fitChoice(type,m)})
   }
   const lock = a && (why || (!fieldStock(b, y, a.id) ? '没有可安装的库存' : ''))
+  const ordnanceBlock = (part,offline=false) => part?.stats?.family!==1548 ? '' :
+    m.stats?.size<3?'制导炸弹发射器需要大型或超大型建筑':!offline&&stars[y.system]?.security>=.5?'高安航区禁止上线制导炸弹发射器':''
   const fitting = a && a.role !== 'heart'
   return `<div class="ct-dual">
  <div>${loadSheet(s, v, y, m)}
@@ -746,6 +755,9 @@ function rack(s, v, b, y, d) {
        const i = item(s, p.item)
        const busy = why || (p.done > s.now() ? '锚定中' : '')
        const state = p.done > s.now() ? when(s, p.done) : p.on ? '在线' : '离线'
+       const mag = p.clip
+       const rounds = i.stats?.family && i.branch==='guard' ? (mag?.charge?'　'+esc(item(s,mag.charge).name.split(' · ')[0])+' × '+num(mag.units||0):'　空仓') : ''
+       const busyUntil=Math.max(mag?.cycle||0,mag?.reload||0)/1000
        return line(
          s,
          i,
@@ -758,7 +770,7 @@ function rack(s, v, b, y, d) {
                  { node },
                  i.id,
                  'small',
-                 busy,
+                 busy || (!p.on && ordnanceBlock(i)),
                )
              : '',
            work(
@@ -768,10 +780,10 @@ function rack(s, v, b, y, d) {
              { node },
              i.id,
              'small',
-             busy || (p.on && i.branch === 'service' ? '先离线' : ''),
+             busy || (busyUntil>s.now()?'发射或装弹尚未结束':'') || (p.on && i.branch === 'service' ? '先离线' : ''),
            ),
          ),
-         `${bays[i.slot] || '组件'}　<span class="${p.on ? 'ct-good' : 'ct-gold'}">${state}</span>`,
+         `${bays[i.slot] || '组件'}　<span class="${p.on ? 'ct-good' : 'ct-gold'}">${state}</span>${rounds}`,
          '',
          'part-' + node + '-' + p.item,
        )
@@ -784,7 +796,7 @@ function rack(s, v, b, y, d) {
  <div class="ct-card">
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
  ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件')}
- ${a ? badge(s, a, true) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', lock) : '') + note(esc((fitting ? why : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${a ? badge(s, a, true) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 
@@ -878,7 +890,7 @@ function custody(s, v, b, y, d) {
  <div class="ct-stats">${stat('设施保管', num(stored))}${stat(stationStock(b) ? '空间站' : '货舱', num(numIn))}${stat('本批体积', cubic((a?.volume || 0) * req.count))}</div>
  ${pads(form('交割数量', qty(v, 'storeLots')), work('存入', 'yardKeep', d, req, current, 'primary', access || (d.admin&&shared?accessAt(b,y,d):disabled(b, y, d)) || (!d.warm ? '未供能' : numIn < req.count ? '可用数不足' : '')), work('取出', 'yardTake', d, req, current, '', why || (canTake < req.count ? (frozen ? '锁定物资需先解锁' : '可用数不足') : '')))}
  ${sealing ? sealPanel(s, v, b, y, d, { why, current, frozen, canTake, req }) : ''}
- ${note(why || (sealing ? '有权限的驾驶员可以取走未锁定的物资。只有柜主可以变更锁定数量。' : !quota ? '此设施没有可用储物空间' : shared ? '管理员共用库存。主权中枢的试剂会从这里消耗。' : '挂牌占用个人仓库容量，成交时释放。拥有者关闭访问权限后仍可取回存货。'))}
+ ${note(why || (sealing ? '有权限的驾驶员可以取走未锁定的物资。只有柜主可以变更锁定数量。' : !quota ? '此设施没有可用储物空间' : shared ? '管理员共用库存。值守员可在驻港火控装填这里的弹药。主权中枢从这里消耗试剂。' : '挂牌占用个人仓库容量，成交时释放。拥有者关闭访问权限后仍可取回存货。'))}
  ${pads(jump('cargo', '物资库存', { product: current }), !shared && offer(y, 'exchange') ? tab('postTab', '挂牌出售', { k: 'deals', product: current }) : '', a ? learn(a.id, '区域市场') : '')}
  </div>
  ${refit(s, v, b, y, d)}

@@ -38,6 +38,7 @@ func (z *sector) missingPost(id int64) {
 	z.removePost(id)
 }
 func (z *sector) removePost(id int64) {
+	z.releaseDeck(z.fireDecks[id], "已离开驻港火控")
 	z.leavePost(id)
 	if id != 0 && id == z.strata.ID {
 		z.clearBeds()
@@ -574,6 +575,9 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 	for i, m := range x.Parts {
 		if !x.factoryService() && product(m.Item).Slot != 5 && riftMix(int(x.ID), i)%2 == 0 {
 			free.add(m.Item, 1)
+			if m.Clip.Units > 0 {
+				free.add(m.Clip.Charge, m.Clip.Units)
+			}
 		}
 	}
 	if x.Fuel > 0 {

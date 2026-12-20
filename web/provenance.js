@@ -86,7 +86,18 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if (a.id >= 5335 && a.id <= 5339) {
+  if(a.branch==='siegeStock'){
+    headline='港务采购 · 驻港火控'
+    const b=a.stats
+    const guided=b.radiusM?'落点周围 '+b.radiusM/1000+' km 内的舰船均可能被波及。':''
+    hint='公共储罐供弹。基础齐射 '+b.band*4+' HP，理论航程 '+(b.velocity*b.durationMS/1e6)+' km。'+guided+'由值守员在建筑内装填。'
+    kit=book.articles.filter(m=>m.branch==='guard'&&m.stats?.family===b.family).map(m=>m.id)
+  } else if(a.id>=5393&&a.id<=5398){
+    headline='建筑高槽 · 驻港火控'
+    hint='把匹配弹药存入公共储罐。停靠后点驻港火控，在机架上选弹。'+(a.role==='picket'?'仅大型、超大型建筑可安装。高安禁止上线。':'')+'研习建筑导弹系统可提高伤害。'
+    kit=[8331]
+    next.push(...book.articles.filter(b=>b.branch==='siegeStock'&&b.stats.family===a.stats.family).map(m=>m.id))
+  } else if (a.id >= 5335 && a.id <= 5339) {
     headline = '旧港改建 · 历史限量'
     hint = '在远港设施的「旧港档案」中查看原址和接管记录。取得当地控制权后，由军团执行官在中心港改建。每处限一次，解锚后可回收交易。没有生产配方。'
   } else if (a.id === 5340) {

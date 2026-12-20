@@ -168,6 +168,9 @@ func (w *World) editPermissions(p *pilot, c Command, now int64) string {
 			about = from.About
 		} else if c.Slot == 1 {
 			for _, row := range permitServices {
+				if row.Key == gunneryAccess {
+					continue
+				}
 				rules[row.Key] = map[int64]int{0: 0}
 			}
 		} else if c.Slot != 0 {

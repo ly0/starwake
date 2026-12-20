@@ -78,6 +78,7 @@ type stead struct {
 	Timer       int                  `json:"timer"`
 }
 type hardpoint struct {
+	Clip wallMagazine `json:"clip,omitzero"`
 	// External shortages suspend demand without revoking the initial charge.
 	// Arrears denotes a suspended upgrade that skipped the current hourly bill.
 	Cut     string `json:"cut,omitempty"`
@@ -569,7 +570,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 		}
 	}
 	for _, q := range x.Parts {
-		if product(q.Item) == nil || !q.validSupply(x) || q.Done < 0 || q.Done > 1<<52 {
+		if product(q.Item) == nil || !q.validSupply(x) || !q.magazineOK() || q.Done < 0 || q.Done > 1<<52 {
 			return false
 		}
 	}

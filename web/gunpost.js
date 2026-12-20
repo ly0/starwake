@@ -1,0 +1,415 @@
+import { updateDOM } from './controls.js'
+import { icon, esc, num, item } from './chartkit.js'
+import { metres } from './dropdata.js'
+import {
+  available,
+  board,
+  contact,
+  control,
+  count,
+  dataPanel,
+  fireBlock,
+  hardware,
+  mark,
+  seconds,
+  status,
+  tracking,
+  whyLocked,
+} from './battery.js'
+import { bulwark } from './bulwark.js'
+
+const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双击复位"></div>
+<div class="bp-marks" hidden></div>
+<div class="bp-top"></div>
+<div class="bp-lenses"></div>
+<div class="bp-feed" role="status"></div>
+<div class="bp-center">
+  <div class="bp-traffic"></div><div class="bp-keys"></div>
+</div>
+<section class="bp-left"></section>
+<section class="bp-right">
+ <div class="bp-track"></div>
+ <div class="bp-group"></div>
+ <div class="bp-list" role="group" aria-label="港外目标"></div>
+</section>
+<div class="bp-bottom"><div class="bp-weapons"></div><div class="bp-fire"></div></div>`
+export const wallRound = (h) => ['guidedBomb', 'batteryMissile'].includes(h?.shape)
+export function arrival(h, e) {
+  if (!h?.next || !h.from || !h.to || !h.mark) return ''
+  const gap = Math.max(0, Math.hypot(...h.from.map((x, i) => h.to[i] - x)) / 1e6 - (e?.rimM || 0) / 1000)
+  const speed = Math.hypot(...h.next) / 1e6
+  return speed > 0.001 ? '约 ' + seconds((1000 * gap) / speed) : ''
+}
+// A moving aim point can carry the danger area with it. A round without
+// a target keeps flying but must no longer produce a false blast warning.
+export function threat(m, id) {
+  if (!m.hazards?.length) return []
+  const me = m.entities.find((e) => e.id === id)
+  if (!me || me.docked) return []
+  return m.hazards
+    .filter((h) => {
+      if (!wallRound(h) || !h.mark) return false
+      if (h.mark === id) return true
+      return (
+        h.radius &&
+        h.to &&
+        Math.hypot(h.to[0] / 1e6 - me.x, h.to[1] / 1e6 - me.y, h.to[2] / 1e6 - (me.z || 0)) * 1000 <=
+          h.radius + (me.rimM || 0)
+      )
+    })
+    .sort((a, b) => Number(b.mark === id) - Number(a.mark === id) || (b.radius || 0) - (a.radius || 0))
+}
+export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
+  const root = document.getElementById('gunpost')
+  const box = document.getElementById('gun-relief')
+  const alarm = document.getElementById('battery-warning')
+  root.innerHTML = layout
+  const el = (name) => root.querySelector('.bp-' + name)
+  const write = (name, str) => updateDOM(el(name), str)
+  const lens = bulwark(el('glass'), el('marks'), document.getElementById('world'))
+  const deck = () => s.self?.defenseDeck
+  const active = () => session > 0
+  const src = new Map(),
+    loads = new Map()
+  let selection = '',
+    slot = -1,
+    session = 0,
+    filter = false,
+    exterior = false,
+    tactical = false,
+    relief = null,
+    pending = null,
+    v,
+    t,
+    r
+  let drawer = ''
+  const dismiss = () => {
+    if (box.open) box.close()
+    relief = null
+  }
+  const signal = (packet) => {
+    if (
+      pending &&
+      performance.now() - pending.time < 650 &&
+      pending.sequence === packet.trade &&
+      packet.mode !== 'release'
+    )
+      return false
+    if (!send('gunnery', packet)) return false
+    pending = { sequence: packet.trade, time: performance.now() }
+    return true
+  }
+  function warning(m) {
+    const inbound = threat(m, s.id)
+    alarm.hidden = !inbound.length
+    if (!inbound.length) return
+    const h = inbound[0],
+      e = m.entities.find((u) => u.id === h.mark)
+    const name = m.entities.find((u) => u.id === h.sender)?.name
+    const kind = h.mark === s.id ? (h.radius ? '制导炸弹来袭' : '城防导弹来袭') : '进入预估波及区'
+    updateDOM(
+      alarm,
+      `${icon('target', 20)}<div><b>${kind} × ${inbound.length}</b> <time>${arrival(h, e)}</time>
+ <small>${esc(name || '驻港火控')}${h.radius ? ' · 半径 ' + metres(h.radius) : ''}</small></div>`,
+    )
+  }
+  function open() {
+    if (!deck()) return toast('本港没有授予驻港火控权限', false)
+    const a = deck()
+    if (a.reason) return toast(a.reason, false)
+    if (active()) return
+    if (a.helm && !a.watch) return toast('正在值守 · ' + a.helm, false)
+    panel.close()
+    catalog(s)
+    if (a.watch) {
+      relief = { ref: a.post, target: a.incumbent, runId: a.watch, mode: 'relieve' }
+      box.innerHTML = `<h3 id="relief-title">接替驻港火控</h3><p>${esc(a.helm)} 正在值守 ${esc(s.self.dockName || '本港')}。接管会清除当前锁定并停止连射。已发射的弹药会继续飞行。</p>
+ <div>${control('cancel', '取消')}${control('relieve', '确认接替', '', 'bp-blue')}</div>`
+      box.showModal()
+      box.querySelector('button').focus()
+      return
+    }
+    signal({ ref: a.post, mode: 'claim' })
+  }
+  box.addEventListener('click', (e) => {
+    const op = e.target.closest('button')?.dataset.bp
+    if (!op) return
+    if (op === 'relieve' && relief) signal(relief)
+    dismiss()
+  })
+  box.addEventListener('cancel', dismiss)
+  function muster() {
+    session = v.session
+    exterior = s.exterior
+    tactical = s.tactical
+    s.exterior = true
+    s.entryShot = null
+    panel.close()
+    s.rangeDial?.close(true)
+    s.pointHelm?.cancel()
+    view.mode(false)
+    view.reset()
+    root.hidden = false
+    root.dataset.drawer = ''
+    root.classList.toggle('bp-plan', !view.available)
+    document.body.classList.add('fort-control', 'exterior')
+    root.focus({ preventScroll: true })
+    slot = -1
+    selection = ''
+    filter = false
+    drawer = ''
+    pending = null
+    loads.clear()
+    lens.reset()
+    if (!s.products)
+      catalog(s).then(() => {
+        if (active()) sync()
+      })
+  }
+  function depart() {
+    if (!active()) return
+    lens.use(null)
+    root.hidden = true
+    document.body.classList.remove('fort-control')
+    session = 0
+    pending = null
+    src.clear()
+    s.exterior = !!(exterior && s.self?.docked)
+    document.body.classList.toggle('exterior', s.exterior)
+    view.mode(!!tactical)
+    view.reset()
+    hud.redraw()
+  }
+  function disconnect() {
+    dismiss()
+    depart()
+    alarm.hidden = true
+  }
+  function sync() {
+    v = deck()
+    if (
+      relief &&
+      (relief.ref !== v?.post || relief.runId !== v?.watch || relief.target !== v?.incumbent)
+    ) {
+      dismiss()
+      if (!v?.session) toast('值守人已变更，请重新核对', false)
+    }
+    if (!v?.session || !s.self?.docked) return depart()
+    if (active() && v.session !== session) depart()
+    if (!active()) muster()
+    if (pending?.sequence !== v.sequence) pending = null
+    src.clear()
+    for (const e of s.entities || []) src.set(e.id, e)
+    const a = v.contacts || [],
+      u = v.spec
+    t = a.find((c) => c.id === selection)
+    // Never retarget a fire button if its contact vanishes while held.
+    if (!t && !selection && a.length)
+      t =
+        a.find((c) => c.left >= 0) ||
+        a.find((c) => !c.reason && ['pirate', 'raider', 'warden'].includes(src.get(c.id)?.kind)) ||
+        a.find((c) => src.get(c.id)?.kind === 'player') ||
+        a.find((c) => !c.reason) ||
+        a[0]
+    if (t) selection = t.id
+    r = v.racks?.find((m) => m.slot === slot) || v.racks?.[0]
+    slot = r?.slot ?? -1
+    const compatible = available(s, r)
+    if (r && !compatible.some((c) => c.id === loads.get(slot)))
+      loads.set(
+        slot,
+        r.clip.charge || compatible.find((c) => count(v, c.id) > 0)?.id || compatible[0]?.id,
+      )
+    const picked = loads.get(slot)
+    const watch = a.filter((c) => c.left >= 0)
+    const repeat = v.racks?.filter((q) => q.target)?.length || 0
+    const home = esc(s.self.dockName || src.get(v.host)?.name || '港口')
+    lens.use(v, t)
+    write(
+      'top',
+      `<strong>${icon('target', 24)}驻港火控</strong>
+ <div class="bp-home">${home}</div>
+ <div class="bp-spec"><span>扫描 ${u.resolution} mm</span><span>锁距 ${metres(u.distance)}</span>
+ <span>通道 ${watch.length} / ${u.locks}</span></div>
+ <div class="bp-shield" title="建筑武器保持完全保护，无法解除">${icon('shield', 15)}<span>完全保护</span></div>
+ ${control('release', icon('undock', 15) + '交还火控', '', 'bp-leave', 'title="交还火控 [Esc] · 在途弹药将继续飞行"')}`,
+    )
+    write(
+      'lenses',
+      watch
+        .map((c) =>
+          control(
+            'select',
+            `<i>${icon('target', 14)}</i><span>${esc(mark(src, c.id))}</span>
+ <b>${c.left ? tracking(c.left) : metres(c.range)}</b>`,
+            '',
+            c.left ? 'bp-seeking' : 'bp-fixed',
+            `data-mark="${esc(c.id)}" data-key="l${esc(c.id)}" aria-pressed="${c === t}"`,
+          ),
+        )
+        .join(''),
+    )
+    write(
+      'keys',
+      control('mag', icon('cargo', 15) + '弹仓', '', '', `aria-pressed="${drawer === 'mag'}"`) +
+        control('reset', icon('focus', 15) + (lens.track() ? '港区' : '复位')) +
+        control(
+          'list',
+          icon('scan', 15) + '目标 ' + a.length,
+          '',
+          '',
+          `aria-pressed="${drawer === 'list'}"`,
+        ),
+    )
+    write(
+      'group',
+      `<h3>港外目标 · ${a.length}${control('filter', filter ? '仅许可' : '全部', '', '', `aria-pressed="${filter}" title="保留当前选择与已有锁定"`)}</h3>`,
+    )
+    write('list', board(s, v, t, src, filter))
+    write('track', contact(s, v, t, src, lens.track()))
+    write('left', s.products ? dataPanel(s, v, r, picked, t, src) : titleCatalog())
+    write('weapons', hardware(s, v, r))
+    write('fire', status(s, v, t, r, src))
+    root.dataset.drawer = drawer
+    root.dataset.firing = String(repeat)
+    const flights = (s.scene?.hazards || []).filter((h) => wallRound(h) && h.sender === v.host)
+    const flying =
+      flights.find((h) => h.key === lens.salvo()) ||
+      flights.find((h) => t && h.mark === t.id) ||
+      flights[0]
+    write(
+      'traffic',
+      flying
+        ? `<b>${icon('attack', 16)}在途 ${flights.length}</b> <span>${esc(item(s, flying.weapon)?.name.split(' · ')[0] || '弹药')}
+ ${flying.mark ? ' → ' + esc(mark(src, flying.mark)) + ' ' + arrival(flying, src.get(flying.mark)) : ' · 失去制导'}</span>${control('salvo', lens.salvo() ? '返回' : '随弹观察', '', '', `data-round="${flying.key}"`)}`
+        : '',
+    )
+    const hit = s.impacts?.findLast(
+      (e) => e.source === v.host && e.amount > 0 && performance.now() * 0.001 - e.start < 2.8,
+    )
+    write('feed', hit ? `<b>${num(hit.amount)} HP</b> 命中 ${esc(mark(src, hit.victim))}` : '')
+  }
+  function titleCatalog() {
+    return s.productIssue ? control('retry', '重新读取弹药目录') : '正在同步公共储罐…'
+  }
+  function choose(id) {
+    if (!v.contacts?.some((c) => c.id === id)) return
+    selection = id
+    sync()
+  }
+  function order(mode, unit = r, aim = t?.id) {
+    if (!active() || deck()?.session !== session) return
+    const packet = { mode, ref: v.post, runId: session, trade: v.sequence }
+    if (['lock', 'unlock', 'once', 'repeat'].includes(mode)) {
+      if (!aim || aim !== t?.id) return toast('请重新选择目标', false)
+      packet.target = aim
+      if (mode === 'lock') {
+        const why = whyLocked(v, t)
+        if (why) return toast(why, false)
+      }
+      if (mode === 'repeat' || mode === 'once') {
+        const why = fireBlock(s, v, unit, t, src)
+        if (why) return toast(why, false)
+      }
+    }
+    if (['load', 'unload', 'once', 'repeat', 'halt'].includes(mode)) {
+      if (!unit) return
+      const m = unit.clip
+      Object.assign(packet, {
+        slot: unit.slot,
+        item: unit.mount,
+        charge: m.charge || 0,
+        price: m.stamp || 0,
+        value: m.units || 0,
+      })
+      if (mode === 'load') packet.origin = loads.get(unit.slot)
+    }
+    signal(packet)
+  }
+  root.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const button = e.target.closest('button')
+    if (!button || button.disabled || !active()) return
+    const d = button.dataset
+    switch (d.bp) {
+      case 'select':
+        choose(d.mark)
+        if (e.ctrlKey || e.metaKey) order(t?.left < 0 ? 'lock' : 'unlock', r, d.mark)
+        return
+      case 'rack':
+        slot = +d.slot
+        break
+      case 'charge':
+        loads.set(slot, +d.item)
+        break
+      case 'reset':
+        lens.reset()
+        drawer = ''
+        break
+      case 'salvo':
+        if (lens.salvo()) lens.reset()
+        else if (s.scene?.hazards?.some((h) => h.key === +d.round && h.sender === v.host))
+          lens.follow(+d.round)
+        drawer = ''
+        break
+      case 'track':
+        lens.reset(!lens.track())
+        drawer = ''
+        break
+      case 'mag':
+      case 'list':
+        drawer = drawer === d.bp ? '' : d.bp
+        break
+      case 'filter':
+        filter = !filter
+        break
+      case 'retry':
+        catalog(s).then(sync)
+        break
+      default:
+        return order(d.bp, r, d.aim)
+    }
+    sync()
+  })
+  function key(e) {
+    if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+    e.stopImmediatePropagation()
+    if (['Tab', 'Enter', ' '].includes(e.key)) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.key === 'Escape') {
+      if (drawer) {
+        drawer = ''
+        sync()
+      } else order('release')
+      return
+    }
+    if (e.code === 'KeyL' && t) return order(t.left < 0 ? 'lock' : 'unlock')
+    if (e.code === 'KeyX') return order('cease')
+    if (e.code === 'KeyC' && t) {
+      lens.reset(!lens.track())
+      drawer = ''
+      return sync()
+    }
+    if (e.code === 'KeyR' && r) return order('load')
+    if (/^F[1-8]$/.test(e.key)) {
+      const q = v.racks?.[Number(e.key.slice(1)) - 1]
+      if (q) {
+        slot = q.slot
+        sync()
+        order(q.target ? 'halt' : e.shiftKey ? 'repeat' : 'once', q)
+      }
+    }
+  }
+  window.addEventListener('keydown', key, true)
+  return {
+    active,
+    open,
+    salvo: lens.salvo,
+    sync,
+    disconnect,
+    warning,
+    viewpoint: lens.viewpoint,
+    labels: lens.labels,
+  }
+}

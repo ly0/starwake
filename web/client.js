@@ -1,4 +1,5 @@
 import { coolingBerth, portWarning } from './berthwatch.js'
+import { gunPost } from './gunpost.js'
 import {dropStrip} from './dropstrip.js'
 import { probeStrip } from './probes.js'
 import { fieldStrip } from './fieldguard.js'
@@ -916,6 +917,7 @@ function connect() {
     if (ws === socket) {
       law.cancel()
       s.aidWatch?.reset()
+      s.gunPost?.disconnect()
       s.combatStrip?.disconnect()
       s.incoming?.clear()
       s.rangeDial?.close(true)
@@ -1021,6 +1023,7 @@ function receiveScene(m) {
   if (cue) audio.cue(cue)
   s.nearArray = nearbyRaid(m, me)
   s.scene = m
+  s.gunPost?.warning(m)
   showFrequency(s,m)
   if (changed) s.combatStrip?.clear()
   serverBounds(s.features, s.flightBounds, m.sector)
@@ -1265,6 +1268,7 @@ function receiveSelf(m) {
   receivePassage(s, old, m, line)
   s.ownerReady = true
   s.self = m
+  s.gunPost?.sync()
   s.damageDesk?.sample()
   paintShore()
   law.draw()
@@ -2189,6 +2193,7 @@ function findBelt(item = 0, travel = false) {
   toast('已定位矿带 · S 折航 · 抵达后 2 采矿', false)
 }
 function act(op, subject, offsetKM = 0) {
+  if (op === 'gunPost') return s.gunPost.open()
   if (practicing && ['guest','newPilot','reconnect'].includes(op)) return
   if (coolingBerth(s) && ['undock','castoff','lightDesk','leaveShip','returnShip','takeShip','eject'].includes(op)) return toast(portWarning(s),false)
   if (s.self?.shuttle && ['undock', 'castoff', 'lightDesk', 'leaveShip', 'returnShip'].includes(op))
@@ -3153,6 +3158,7 @@ s.watchlist = watchlist(s, {
 })
 s.overviewDesk = overviewDesk(s, { windows, directory, paintContacts, refresh: overview, toast, send })
 const hud = deck(s, { route, send })
+s.gunPost = gunPost(s, { view, send, toast, hud, panel, catalog: charter.catalog })
 s.operationLayout = operationLayout(s, hud.redraw)
 s.keelPanel = keelPanel(s, line)
 s.air = airwaves(s, { panel, act, send, select, audio, toast, fold, makeSpace })

@@ -42,7 +42,7 @@ func (z *sector) shotGone(f *shellFlight) {
 }
 
 func (z *sector) cutOrdnance(at axis3, radius float64, s [4]float64) int {
-	n := 0
+	n := z.cutWallShots(at, radius, int(math.Round(sumFlux(s))))
 	for _, f := range z.liveShots() {
 		if f.point.sub(at).length() > radius+f.rim()+1e-9 {
 			continue

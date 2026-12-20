@@ -389,6 +389,7 @@ func (z *sector) localCitadel() bool {
 	return false
 }
 func (z *sector) launchCitadel(p *pilot) {
+	z.leaveDeck(p)
 	h := &z.world.hub
 	h.Lock()
 	x := h.Yards[p.Citadel]
@@ -490,7 +491,9 @@ func (p *pilot) citadelBlock(c Command) bool {
 	switch c.Op {
 	case "undock", "board", "purchase", "enamel", "identity", "insurance", "switchgear", "design", "study", "train", "untrain", "air", "bookmark", "chapter", "stop":
 		return false
-	case "workshop", "contact":
+	case "contact", "access":
+		return false
+	case "workshop":
 		// Quotes and commits share workTx.plan's berth check.
 		return false
 	case "guild":

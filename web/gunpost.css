@@ -1,0 +1,1033 @@
+#services .portbuttons:has([data-act='gunPost']) {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 5px;
+  padding-inline: 8px;
+}
+#services .portbuttons:has([data-act='gunPost']) button {
+  letter-spacing: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+#services .portbuttons:has([data-act='gunPost']) kbd {
+  display: none;
+}
+#services .portbuttons [data-act='gunPost'] {
+  color: #a5e1ef;
+  background: linear-gradient(115deg, #163849, #0d2534);
+  box-shadow: inset 0 0 0 1px #558fa573;
+}
+#services .portbuttons [data-act='gunPost']:hover {
+  background: #18465c;
+  color: #fff;
+}
+body.fort-control > :not(#gunpost, #viewport, #disconnected, #toasts, script, style, link),
+body.fort-control #viewport > :not(#world, #sky, #shade, #effects),
+body.fort-control:has(#gunpost:not(.bp-plan)) #effects {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.fort-control > #viewport {
+  pointer-events: none;
+}
+body.fort-control > #toasts {
+  top: 116px !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: max-content;
+  max-width: 36%;
+  transform: translateX(-50%) !important;
+  text-align: center;
+  z-index: 620;
+  pointer-events: none;
+}
+body.fort-control > #disconnected {
+  z-index: 630;
+}
+#gunpost[hidden],
+#battery-warning[hidden] {
+  display: none;
+}
+#gunpost,
+#gun-relief,
+#battery-warning {
+  --bp-text: #d9e4ef;
+  --bp-dim: #98afc0;
+  --bp-sky: #99e3f8;
+  --bp-amb: #f6ca8b;
+  --bp-line: #819cac36;
+  --bp-deep: #070f19e8;
+  --bp-live: #87e2be;
+  color: var(--bp-text);
+  font:
+    13px/1.45 'PingFang SC',
+    'Microsoft YaHei',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#gunpost {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 600;
+  outline: 0;
+  --bp-l: clamp(262px, 20vw, 318px);
+  --bp-r: clamp(286px, 21vw, 352px);
+  --bp-top: 52px;
+  --bp-bottom: 100px;
+  --bp-edge: 18px;
+  --bp-shade: linear-gradient(110deg, #162737d6, #0a1623c9 72%);
+  background: linear-gradient(180deg, #01050c70, transparent 21%, transparent 78%, #000817a3);
+  user-select: none;
+}
+#gunpost :is(h3, div, p, b, strong, span, i, section, button),
+#gun-relief * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#gunpost :is(h3, b, strong),
+#gun-relief h3 {
+  font-weight: 550;
+}
+#gunpost :is(p, h3),
+#gun-relief :is(h3, p) {
+  margin: 0;
+}
+#gunpost :is(small, kbd) {
+  font-size: 11.5px;
+  color: var(--bp-dim);
+}
+#gunpost button,
+#gun-relief button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  line-height: 1.2;
+  background: #a3ccdd0e;
+  border: 1px solid var(--bp-line);
+  padding: 7px 10px;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+#gunpost button.bp-blue,
+#gun-relief button.bp-blue {
+  background: #17465d99;
+  color: var(--bp-sky);
+  border-color: #79d0eb58;
+}
+#gunpost button:not(:disabled):is(:hover, :focus-visible),
+#gun-relief button:is(:hover, :focus-visible) {
+  background-color: #20638180;
+  color: #f0faff;
+  border-color: #84d6f7ae;
+}
+#gunpost button:disabled {
+  color: #a0b1bc91;
+  cursor: default;
+  background: #7b91a506;
+}
+#gunpost button:focus-visible,
+#gun-relief button:focus-visible {
+  outline: 1px solid #a3dae6;
+  outline-offset: -2px;
+}
+#gunpost button[aria-pressed='true'] {
+  background: linear-gradient(96deg, #2b596d85, #1967834a);
+  border-color: #57bddc67;
+  box-shadow: inset 2px 0 var(--bp-sky);
+}
+#gunpost .icon {
+  flex: none;
+  vertical-align: middle;
+}
+#gunpost img {
+  display: block;
+  object-fit: contain;
+  mix-blend-mode: screen;
+}
+#gunpost .bp-top,
+#gunpost .bp-bottom {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--bp-edge);
+  inset: 0 0 auto;
+  gap: 18px;
+  background: linear-gradient(100deg, #091421f7, #09131da6 70%, #091421ef);
+  border-bottom: 1px solid var(--bp-line);
+  height: var(--bp-top);
+}
+#gunpost .bp-top strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: #f1f4fa;
+}
+#gunpost .bp-top .icon {
+  color: var(--bp-sky);
+}
+#gunpost :is(.bp-spec, .bp-shield) {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: #abbfd0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#gunpost .bp-home {
+  color: var(--bp-amb);
+  white-space: nowrap;
+  border-left: 1px solid var(--bp-line);
+  padding-left: 18px;
+  max-width: 30vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gunpost .bp-shield {
+  margin-left: auto;
+  gap: 6px;
+}
+#gunpost .bp-shield,
+#gunpost .bp-shield .icon {
+  color: var(--bp-live);
+}
+#gunpost .bp-leave {
+  font-size: 12px;
+}
+#gunpost :is(.bp-glass, .bp-center, .bp-marks, .bp-lenses, .bp-feed) {
+  position: absolute;
+}
+#gunpost .bp-glass {
+  inset: calc(var(--bp-top) + 26px) calc(var(--bp-r) + var(--bp-edge)) calc(var(--bp-bottom) + 38px)
+    calc(var(--bp-l) + var(--bp-edge));
+  touch-action: none;
+  cursor: grab;
+}
+#gunpost .bp-glass:active {
+  cursor: grabbing;
+}
+#gunpost :is(.bp-left, .bp-right) {
+  position: absolute;
+  top: calc(var(--bp-top) + var(--bp-edge));
+  background: var(--bp-shade);
+  width: var(--bp-l);
+  max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 2 * var(--bp-edge));
+  border: 1px solid var(--bp-line);
+  border-top-color: #8fb9ca88;
+  box-shadow: 0 7px 25px #01071344;
+  backdrop-filter: blur(14px);
+  scrollbar-width: thin;
+  scrollbar-color: #7794ae50 transparent;
+}
+#gunpost .bp-left {
+  left: var(--bp-edge);
+  overflow: auto;
+}
+#gunpost .bp-right {
+  right: var(--bp-edge);
+  width: var(--bp-r);
+  display: flex;
+  flex-direction: column;
+}
+#gunpost :is(.bp-group, .bp-track) {
+  flex: none;
+}
+#gunpost h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12.5px;
+  letter-spacing: 0.6px;
+  color: #c7e2f5;
+  border-bottom: 1px solid var(--bp-line);
+  background: #90b6d10d;
+  padding: 7px 12px;
+  line-height: 19px;
+}
+#gunpost h3 small {
+  letter-spacing: 0;
+  color: #b6d0df;
+}
+#gunpost .bp-mount {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px 6px 6px;
+  background: radial-gradient(ellipse at 22% 70%, #659cb41f, transparent 64%);
+}
+#gunpost .bp-mount img {
+  width: 32%;
+  aspect-ratio: 1;
+}
+#gunpost .bp-mount strong {
+  display: block;
+  line-height: 1.66;
+  color: #f1f4ff;
+}
+#gunpost .bp-mount small {
+  display: block;
+  font-size: 11px;
+}
+#gunpost .bp-clip {
+  padding: 4px 14px 14px;
+  font-size: 12px;
+}
+#gunpost .bp-clip div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#gunpost .bp-clip b {
+  color: var(--bp-sky);
+  font-weight: 500;
+}
+#gunpost .bp-clip p {
+  color: var(--bp-amb);
+  margin-top: 5px;
+}
+#gunpost .bp-meter {
+  display: block;
+  height: 4px;
+  margin-top: 8px;
+  background: #a7c2d529;
+  overflow: hidden;
+}
+#gunpost .bp-meter i {
+  display: block;
+  background: linear-gradient(90deg, #4a8198, #9fe9fb);
+  height: 100%;
+}
+#gunpost .bp-meter.busy i {
+  background: #ebc087;
+}
+#gunpost .bp-bay {
+  display: grid;
+  gap: 2px;
+  padding: 8px 9px 1px;
+}
+#gunpost .bp-bay button {
+  padding: 0 8px 0 4px;
+  gap: 4px;
+  border-color: transparent;
+  font-size: 12px;
+}
+#gunpost .bp-bay button[aria-pressed='true'] {
+  border-color: #88c8dd49;
+}
+#gunpost .bp-bay img {
+  width: 34px;
+  height: 34px;
+}
+#gunpost .bp-bay b {
+  margin-left: auto;
+  color: var(--bp-amb);
+}
+#gunpost .bp-buttons {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 6px;
+  padding: 10px 10px 12px;
+}
+#gunpost .bp-buttons button {
+  font-size: 12.5px;
+}
+#gunpost .bp-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 12px;
+  margin: 12px;
+  font-size: 11.5px;
+}
+#gunpost .bp-facts div {
+  display: flex;
+  gap: 1px;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+#gunpost .bp-facts span {
+  color: var(--bp-dim);
+}
+#gunpost .bp-facts b {
+  font-weight: 450;
+}
+#gunpost .bp-explain {
+  padding: 0 12px 11px;
+  color: var(--bp-dim);
+  font-size: 11.5px;
+}
+#gunpost .bp-explain b {
+  color: #f3ba7a;
+}
+#gunpost .bp-source {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 9px 12px;
+  font-size: 11.5px;
+  color: #9bcdda;
+  border-top: 1px solid var(--bp-line);
+}
+#gunpost .bp-identity {
+  padding: 10px 12px 6px;
+  display: flex;
+  font-size: 15px;
+  gap: 10px;
+  color: #f2f7ff;
+}
+#gunpost :is(.bp-identity b, .bp-list b, .bp-permit span, .bp-lenses span, .bp-traffic span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#gunpost .bp-identity span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--bp-sky);
+  white-space: nowrap;
+}
+#gunpost .bp-life {
+  height: 2px;
+  background: #b0ccd021;
+  margin: 0 12px;
+}
+#gunpost .bp-life i {
+  display: block;
+  height: 100%;
+  background: #aebfc598;
+}
+#gunpost .bp-track .bp-facts {
+  margin-bottom: 0;
+}
+#gunpost .bp-group h3 {
+  padding-block: 6px;
+}
+#gunpost .bp-group button {
+  font-size: 11px;
+  padding: 2px 9px;
+}
+#gunpost .bp-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+#gunpost .bp-list button {
+  display: grid;
+  position: relative;
+  flex: none;
+  grid-template-columns: 15px minmax(0, 1fr) minmax(56px, auto) 47px;
+  align-items: center;
+  font-size: 12px;
+  text-align: right;
+  height: 33px;
+  border-color: transparent;
+  background-color: transparent;
+  padding: 0 7px;
+  gap: 7px;
+}
+#gunpost .bp-list b {
+  text-align: left;
+  font-weight: 500;
+}
+#gunpost .bp-list span {
+  color: #b7ccda;
+}
+#gunpost .bp-list i {
+  color: var(--bp-dim);
+}
+#gunpost :is(.bp-safe, .bp-safe i) {
+  color: #9bb2c4;
+}
+#gunpost :is(small.bp-open, .bp-open i) {
+  color: var(--bp-amb);
+}
+#gunpost :is(small.bp-fixed, .bp-fixed i, .bp-fixed b) {
+  color: var(--bp-live);
+}
+#gunpost :is(small.bp-seeking, .bp-seeking i) {
+  color: var(--bp-sky);
+}
+#gunpost .bp-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--bp-sky);
+}
+#gunpost .bp-empty {
+  padding: 16px;
+  color: var(--bp-dim);
+  font-size: 12px;
+}
+#gunpost .bp-lenses {
+  top: calc(var(--bp-top) + 10px);
+  left: calc(var(--bp-l) + 2 * var(--bp-edge));
+  right: calc(var(--bp-r) + 2 * var(--bp-edge));
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  justify-content: safe center;
+}
+#gunpost .bp-lenses button {
+  display: grid;
+  grid-template-columns: 16px auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  background-color: #091523c9;
+  font-size: 12px;
+  min-width: fit-content;
+  max-width: 165px;
+  text-align: left;
+}
+#gunpost .bp-lenses i {
+  grid-row: 1/3;
+}
+#gunpost .bp-lenses b {
+  font-size: 11px;
+  font-weight: 450;
+}
+#gunpost .bp-marks {
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#gunpost .bp-marks button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  pointer-events: auto;
+  display: block;
+  color: #bce4f3;
+  text-shadow:
+    0 1px 3px #000,
+    0 1px 6px #000;
+}
+#gunpost .bp-marks .fixed {
+  color: #9ff4ce;
+}
+#gunpost .bp-marks :is(span, b, i) {
+  display: block;
+  position: absolute;
+  top: 18px;
+  left: -76px;
+  width: 152px;
+  text-align: center;
+  font-weight: 500;
+}
+#gunpost .bp-marks b {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gunpost .bp-marks span {
+  font-size: 11px;
+  top: 34px;
+}
+#gunpost .bp-marks i {
+  width: 24px;
+  height: 24px;
+  left: -12px;
+  top: -12px;
+  border: 1px solid currentColor;
+  box-shadow: 0 0 14px #629fb599;
+  border-radius: 50%;
+}
+#gunpost .bp-marks .free i {
+  width: 14px;
+  height: 14px;
+  left: -7px;
+  top: -7px;
+  transform: rotate(45deg);
+  border-radius: 0;
+}
+#gunpost .bp-marks .seeking i:before {
+  position: absolute;
+  content: '';
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor 0deg var(--arc), #92b1c53d var(--arc));
+  mask: radial-gradient(closest-side, transparent 82%, black 85%);
+}
+#gunpost .bp-marks .chosen:after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: -21px;
+  width: 40px;
+  height: 16px;
+  border-inline: 1px solid currentColor;
+}
+#gunpost .bp-marks .edge i {
+  opacity: 0.55;
+}
+#gunpost .bp-bottom {
+  top: auto;
+  bottom: 0;
+  gap: 12px;
+  height: var(--bp-bottom);
+  border-bottom: 0;
+  border-top: 1px solid var(--bp-line);
+  background: linear-gradient(95deg, #06111ef5, #121f2ce8);
+}
+#gunpost .bp-weapons {
+  display: flex;
+  gap: 7px;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#gunpost .bp-weapons button {
+  display: flex;
+  position: relative;
+  justify-content: flex-start;
+  flex: 1 0 152px;
+  max-width: 202px;
+  padding: 4px 12px 6px 4px;
+}
+#gunpost .bp-weapons img {
+  width: 56px;
+  height: 56px;
+}
+#gunpost .bp-weapons span {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+#gunpost .bp-weapons small {
+  font-size: 12px;
+}
+#gunpost .bp-weapons kbd {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 10px;
+  opacity: 0.8;
+  font-family: inherit;
+}
+#gunpost .bp-weapons .bp-meter {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+}
+#gunpost .bp-weapons .armed {
+  border-color: #ed985a7a;
+  color: #f2ba83;
+}
+#gunpost .bp-fire {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+#gunpost .bp-permit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 9px;
+  max-width: 21vw;
+  font-size: 12.5px;
+}
+#gunpost .bp-permit i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bp-amb);
+}
+#gunpost .bp-permit i.free {
+  background: var(--bp-live);
+}
+#gunpost .bp-permit i.armed {
+  background: #eea977;
+}
+#gunpost .bp-fire button {
+  min-height: 38px;
+  padding-inline: 16px;
+}
+#gunpost .bp-fire .bp-shot:not(:disabled) {
+  color: #ffce84;
+  background: #76502952;
+  border-color: #efbd736a;
+}
+#gunpost .bp-fire .bp-shot:not(:disabled):hover,
+#gunpost button.bp-hot {
+  color: #211a0f;
+  background: #edbf78;
+  border-color: #f9dfa6;
+}
+#gunpost .bp-center {
+  bottom: calc(var(--bp-bottom) + 10px);
+  left: calc(var(--bp-l) + 2 * var(--bp-edge));
+  right: calc(var(--bp-r) + 2 * var(--bp-edge));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+#gunpost .bp-keys {
+  display: flex;
+  gap: 6px;
+}
+#gunpost .bp-keys button {
+  background-color: #081828ba;
+  font-size: 11.5px;
+  padding: 5px 10px;
+}
+#gunpost .bp-keys button:not([data-bp='reset']) {
+  display: none;
+}
+#gunpost :is(.bp-traffic, .bp-feed) {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c9dfee;
+  white-space: nowrap;
+  padding: 6px 12px;
+  background: #06111ed4;
+  font-size: 12px;
+}
+#gunpost :is(.bp-traffic, .bp-feed):empty {
+  display: none;
+}
+#gunpost :is(.bp-traffic, .bp-feed) b {
+  color: var(--bp-amb);
+}
+#gunpost .bp-feed {
+  top: calc(var(--bp-top) + 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#gun-relief {
+  margin: auto;
+  inset: 0;
+  max-height: 90dvh;
+  overflow: auto;
+  width: min(390px, 93vw);
+  border: 1px solid #506b7d;
+  background: #0c1722;
+  padding: 24px;
+}
+#gun-relief::backdrop {
+  background: #060d1ab8;
+}
+#gun-relief p {
+  margin: 12px 0 18px;
+  line-height: 1.75;
+}
+#gun-relief div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#battery-warning {
+  position: fixed;
+  z-index: 242;
+  pointer-events: none;
+  bottom: clamp(184px, 29%, 312px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(95deg, #301f1bf5, #12151cf2);
+  color: #ffd1a9;
+  border-left: 2px solid #ee9d67;
+  padding: 8px 16px;
+  font-size: 12px;
+  max-width: 85vw;
+}
+#battery-warning time {
+  color: #ffd986;
+  margin-left: 10px;
+}
+#battery-warning small {
+  display: block;
+  font-size: 11.5px;
+  color: #d5c5bc;
+}
+#gunpost .bp-marks .close i {
+  opacity: 0.5;
+  box-shadow: none;
+  width: 32px;
+  height: 32px;
+  left: -16px;
+  top: -16px;
+}
+#gunpost .bp-marks .close :is(span, b) {
+  translate: 0 6vh;
+}
+#gunpost .bp-traffic b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+
+@media (max-width: 1140px), (max-height: 810px) {
+  #gunpost {
+    --bp-edge: 10px;
+    --bp-top: 46px;
+    --bp-bottom: 82px;
+    --bp-l: 265px;
+    --bp-r: 294px;
+  }
+  #gunpost .bp-mount {
+    padding-block: 3px;
+  }
+  #gunpost .bp-mount img {
+    width: 27%;
+  }
+  #gunpost .bp-bay img {
+    width: 30px;
+    height: 30px;
+  }
+  #gunpost .bp-facts {
+    font-size: 11px;
+    gap: 4px 10px;
+    margin: 9px;
+  }
+  #gunpost .bp-spec {
+    gap: 12px;
+  }
+  #gunpost .bp-weapons img {
+    width: 47px;
+    height: 47px;
+  }
+  #gunpost .bp-weapons button {
+    flex-basis: 138px;
+    font-size: 12px;
+  }
+  #gunpost .bp-top {
+    gap: 14px;
+  }
+  #gunpost .bp-buttons {
+    padding-block: 7px;
+  }
+}
+@media (max-width: 960px) {
+  #gunpost {
+    --bp-l: 0px;
+    --bp-edge: 8px;
+  }
+  #gunpost .bp-left {
+    display: none;
+  }
+  #gunpost[data-drawer='mag'] .bp-left {
+    display: block;
+    width: 273px;
+    background: var(--bp-deep);
+  }
+  #gunpost .bp-keys button[data-bp='mag'] {
+    display: flex;
+  }
+  #gunpost .bp-keys {
+    white-space: nowrap;
+  }
+  body.fort-control > #toasts > div:not(:last-child) {
+    display: none;
+  }
+  #gunpost .bp-spec span:first-child,
+  #gunpost .bp-shield span {
+    display: none;
+  }
+  #gunpost .bp-weapons button {
+    flex-basis: 94px;
+  }
+  #gunpost .bp-weapons img {
+    width: 36px;
+    height: 36px;
+  }
+  #gunpost .bp-fire button {
+    min-height: 31px;
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  #gunpost .bp-fire {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  #gunpost .bp-permit {
+    grid-column: span 3;
+    font-size: 12px;
+    max-width: 260px;
+  }
+  #gunpost .bp-weapons kbd {
+    display: none;
+  }
+  #gunpost .bp-keys {
+    position: fixed;
+    bottom: calc(var(--bp-bottom) + 8px);
+    left: calc(50vw - var(--bp-r) / 2);
+    transform: translateX(-50%);
+  }
+  #gunpost .bp-center {
+    bottom: calc(var(--bp-bottom) + 50px);
+  }
+  #gunpost[data-drawer='mag'] .bp-left {
+    max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
+  }
+  #gunpost :is(.bp-traffic, .bp-feed) {
+    background: #040c16db;
+  }
+}
+@media (max-width: 735px) {
+  #gunpost {
+    --bp-l: 0px;
+    --bp-r: 0px;
+    --bp-bottom: 115px;
+    --bp-edge: 6px;
+  }
+  #gunpost .bp-top {
+    gap: 6px;
+  }
+  #gunpost .bp-top strong {
+    font-size: 14px;
+    letter-spacing: 1px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  #gunpost .bp-spec span:not(:last-child),
+  #gunpost .bp-leave .icon {
+    display: none;
+  }
+  #gunpost .bp-home {
+    font-size: 12px;
+    padding-left: 8px;
+    max-width: 26vw;
+  }
+  #gunpost .bp-right {
+    display: none;
+  }
+  #gunpost[data-drawer='list'] .bp-right {
+    display: flex;
+    width: min(320px, calc(100vw - 12px));
+    background: var(--bp-deep);
+    max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
+    overflow-y: auto;
+  }
+  #gunpost[data-drawer='mag'] .bp-left {
+    width: min(315px, calc(100vw - 12px));
+  }
+  #gunpost .bp-keys button[data-bp='list'] {
+    display: flex;
+  }
+  #gunpost .bp-bottom {
+    display: grid;
+    grid-template-rows: 56px 44px;
+    align-content: center;
+    gap: 3px;
+  }
+  #gunpost .bp-weapons {
+    gap: 3px;
+  }
+  #gunpost .bp-weapons button {
+    padding: 4px;
+    flex-basis: 106px;
+    gap: 4px;
+  }
+  #gunpost .bp-weapons :is(strong, small) {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #gunpost .bp-fire {
+    display: flex;
+    gap: 4px;
+    width: 100%;
+  }
+  #gunpost .bp-fire button {
+    flex: none;
+  }
+  #gunpost .bp-permit {
+    max-width: unset;
+    margin-right: auto;
+  }
+  body.fort-control > #toasts {
+    top: auto !important;
+    bottom: 158px !important;
+    max-width: 96%;
+    z-index: 620;
+  }
+}
+@media (max-width: 450px) {
+  #gunpost .bp-spec,
+  #gunpost .bp-keys svg {
+    display: none;
+  }
+  #gunpost .bp-home {
+    max-width: 28vw;
+  }
+  #gunpost .bp-leave {
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  #gunpost .bp-fire button {
+    padding-inline: 7px;
+  }
+  #gunpost .bp-weapons img {
+    width: 25px;
+    height: 28px;
+  }
+  #gunpost .bp-weapons button {
+    flex-basis: 96px;
+  }
+}
+@media (max-height: 530px) {
+  #gunpost {
+    --bp-top: 38px;
+    --bp-bottom: 72px;
+  }
+  #gunpost .bp-right {
+    overflow: auto;
+  }
+  #gunpost .bp-list {
+    min-height: 90px;
+  }
+  #gunpost .bp-lenses {
+    display: none;
+  }
+  #gunpost .bp-feed {
+    top: 48px;
+  }
+}
+@media (max-height: 530px) and (max-width: 735px) {
+  #gunpost {
+    --bp-bottom: 96px;
+  }
+  #gunpost .bp-bottom {
+    grid-template-rows: 45px 42px;
+  }
+}
+#gunpost .bp-traffic button {
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+  color: var(--bp-sky);
+  padding: 4px 9px;
+}
+#gunpost .bp-traffic b {
+  white-space: nowrap;
+}
+#gunpost .bp-keys button {
+  white-space: nowrap;
+}

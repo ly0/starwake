@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tangent, roundBody, shotModels } from './batterysight.js'
 import { dropData, guard, hue } from './dropdata.js'
 import { aimPoint, inFlight, dropZone } from './dropstrip.js'
 
@@ -126,12 +127,14 @@ function star() {
 
 export function bombFlight(scene, canvas) {
   const group = new T.Group()
+  const bodies = shotModels(group, canvas)
   group.name = 'flight-volumes'
   scene.add(group)
   const pools = new Map()
   const from = new T.Vector3(),
     to = new T.Vector3(),
     v = new T.Vector3(),
+    vector = new T.Vector3(),
     tail = new T.Vector3()
   let quiet = false,
     phase = ''
@@ -186,6 +189,7 @@ export function bombFlight(scene, canvas) {
     else delete canvas.dataset.bombs
   }
   function clear() {
+    bodies.finish()
     paint('')
   }
   function draw(s, actors, t, still, ship, cam) {
@@ -205,7 +209,29 @@ export function bombFlight(scene, canvas) {
       }
     }
     let globes = 0
+    let liveShots = 0
     for (const h of s.scene?.hazards || []) {
+      if ((h.shape === 'batteryMissile' || h.shape === 'guidedBomb') && h.from && h.to && h.next) {
+        const guided=h.shape==='guidedBomb'
+        const tracked=s.id===h.mark || s.self?.defenseDeck?.host===h.sender || s.selected===h.mark
+        if (++liveShots>(quiet?32:70) && !tracked)continue
+        tangent(h,t-s.received,from,to,vector)
+        const lens=s.gunPost?.salvo()===h.key
+        const range=cam.position.distanceTo(from)
+        const shown=bodies.frame(h,from,vector,range,lens,quiet?0:t%2048)
+        if (shown) from.addScaledVector(vector,-.8*roundBody(h)/Math.max(.001,vector.length()))
+        tail.copy(from).addScaledVector(vector,guided?-1.1:-.42)
+        const color=!h.mark?'#96adc2':h.mark===s.id?'#ff9855':hue(h.weapon)
+        if (h.mark&&guided&&h.radius>0&&(tracked||globes<3)) {
+          field(to,color,h.radius*.001,tracked?.88:.52,-1,quiet?1:.96+.05*Math.sin(t*5))
+          globes++
+        }
+        if (!shown&&h.mark&&(tracked||guided))line(from,to,color,tracked?.8:.45)
+        if(!lens)line(tail,from,color,1.72,true)
+        shine(from,color,quiet?24:Math.min(85,(guided?53:31)+130/Math.max(1,range)),shown?1.25:1.65)
+        next=guided?'guided':'battery'
+        continue
+      }
       if ((h.shape !== 'bomb' && h.shape !== 'defender') || !h.from || !h.to || !h.mark) continue
       const live = actors.get(h.mark)?.obj
       if (!live) continue
@@ -246,7 +272,7 @@ export function bombFlight(scene, canvas) {
       const e = s.impacts[j],
         age = t - e.start
       const hit = e.effect === 'intercept'
-      if (!(age >= 0 && age < 1.42) || (!hit && (e.effect !== 'detonate' || e.burst?.shape !== 'bomb')))
+      if (!(age >= 0 && age < 1.42) || (!hit && (e.effect !== 'detonate' || !['bomb','guidedBomb'].includes(e.burst?.shape))))
         continue
       if (hit) to.set(e.x, e.z || 0, -e.y)
       else place(to, e.burst.from)
@@ -271,6 +297,7 @@ export function bombFlight(scene, canvas) {
     }
     for (const p of pools.values())
       for (let i = p.index; i < p.items.length; i++) p.items[i].visible = false
+    bodies.finish()
     paint(next)
   }
   return { draw, clear }

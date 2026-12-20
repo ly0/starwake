@@ -168,6 +168,7 @@ type emergenceFix struct {
 type Self struct {
 	// The compact transport identifies the private record by this first field.
 	Type         string           `json:"type"` // "self"
+	DefenseDeck  *deckStatus      `json:"defenseDeck,omitempty"`
 	Systems      *systemView      `json:"systems,omitempty"`
 	Waves        *waveReport      `json:"waves,omitempty"`
 	PodDeadline  int64            `json:"podDeadline,omitempty"`

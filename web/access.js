@@ -161,7 +161,7 @@ function grantEditor(u, s) {
  ${dec('Unlink', '解除', { id: m.id, key: s.key }, 'text red')}</div>`,
     )
     .join('')
-  return `<div class="seal-grants">${lines}
+  return `<div class="seal-grants">${s.key==='gunnery'?'<p class="seal-note">授权人员可使用公共储罐中的弹药。另需授予停靠权限。</p>':''}${lines}
  ${
    options.length
      ? `<form class="seal-bound" data-form="gateGrant">
@@ -354,7 +354,7 @@ function linkRule(ctx, key, id, rate, remove) {
       cost +
       '。立即影响 ' +
       u.selected.uses +
-      ' 座建筑。',
+      ' 座建筑。' + (key==='gunnery'&&!remove?'名单中的获准驾驶员可以接管建筑武器并消耗公共弹药。':''),
   )
 }
 export function accessAction(op, d, ctx) {

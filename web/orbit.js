@@ -2479,8 +2479,14 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       cam.near = clearDepth(cam,ship,length,actors)
     }
     drawLightRun(s, cam, center, length, w, h, t, reduced.matches)
+    const gunning = s.gunPost?.active()
+    if (gunning) {
+      ship.visible = false
+      s.gunPost.viewpoint(cam, actors, w, h, dt, reduced.matches,s,t)
+    }
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
+    if (gunning) s.gunPost.labels(cam, actors, w, h)
     if(plot)dropCamera.labelsAt(cam,actors,w,h)
     if (!crossing)
       resolveDetails(
@@ -2659,7 +2665,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) {
       salvos.clear()
       nets.clear()
-      fuzes.clear()
+      if (gunning) fuzes.draw(s,actors,t,reduced.matches||s.saver,ship,cam)
+      else fuzes.clear()
     } else {
       salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
       nets.draw(s,actors,t,reduced.matches||s.saver,ship)

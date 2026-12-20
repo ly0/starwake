@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch == 'siegeStock' or 5393 <= k <= 5398:
+        from breakwater import emit
+        emit(k)
+        return
     if branch in ('bombBay','bombRound'):
         from drop_tube import emit
         emit(k)

@@ -113,6 +113,7 @@ function destinationFor(a) {
         ? jump('stead', '轨道部署', { product: a.id })
         : jump('planet', '行星生产', { product: a.id })
     case 'supply':
+      if (a.branch==='siegeStock') return jump('stead','设施仓库',{product:a.id,yardTab:'custody'})
       return a.branch === 'stores'
         ? jump('stead', '设施管理', { product: a.id })
         : jump('planet', '行星生产', { product: a.id })
@@ -367,12 +368,17 @@ function history(s, b) {
 }
 function description(s, b, a) {
   const raw = a.batch
+  const station = a.branch==='siegeStock'||a.id>=5393&&a.id<=5398
+  const detail=station?originOf(s.products,a):null
+  const supply=detail ? title('驻港火控',a.branch==='siegeStock'?'匹配发射器':'匹配弹药')+
+    note(esc(detail.hint))+
+    pads(...(a.branch==='siegeStock'?detail.kit:detail.next).map(id=>learn(id,names(s,id),'small text'))):''
   return `<div class="ct-productview"><div>${title('技术参数', a.maker ? esc(a.maker) : '')}
   ${a.group==='electronic'?waveDetail(a):weaponSheet(a)}
   ${dataSheet(s, a)}
   ${raw ? `<div class="ct-stats">${stat('标准制造时间', dots(raw[0] / 60) + ' 分钟')}${stat('批次产量', num(raw[1]))}${stat('原料种类', num(raw[2]))}${stat('上限', num(raw[3]) + ' 流程')}</div>` : ''}</div>
  <div>${title('技能要求', '购买无需技能')}${preflight(s, b, a)}${note(esc(b.ready || '已满足物品使用技能。设施、环境和船体条件会在使用前复核。'), b.ready ? 'caution' : '')}
- ${pads(routeFor(a))}</div></div>`
+ ${pads(routeFor(a))}${supply}</div></div>`
 }
 function saleRecord(s, v, b) {
   const rows = (b.open || []).filter((o) => o.expires > s.now())
