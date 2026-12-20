@@ -2923,3 +2923,104 @@
 .sw-required { display:grid; gap:3px; min-width:108px; line-height:1.35; }
 .sw-required b { font-weight:500; font-size:12px; color:#d3e6f1; }
 
+
+/* The shelf selection applies to both fitting and retrieval, independently
+   of the state in which the module will be installed. */
+.ct-card .ct-fit-store {
+  margin: 8px 0 11px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--ct-rule);
+}
+.ct-fit-store > header,
+.ct-sheet .ct-fitreply > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 5px 0;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: #a6bfd1;
+}
+.ct-fit-store > header strong,
+.ct-fitreply strong {
+  font-weight: 500;
+  color: #d7e9f5;
+}
+.ct-card .ct-fit-store > div {
+  display: grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap: 4px;
+  margin: 6px 0;
+}
+.ct-card .ct-fit-store .btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  text-align: center;
+  line-height: 1.45;
+  gap: 2px;
+  min-width: 0;
+  min-height: 47px;
+  height: auto;
+  padding: 4px;
+  color: #b2cadb;
+  white-space: normal;
+  font-size: 12px;
+}
+.ct-card .ct-fit-store .btn.selected {
+  background: #24647f56;
+  color: #d6f4ff;
+  border-color: #67c8eb9c;
+  box-shadow: inset 0 -2px #75dabb;
+}
+.ct-fit-store .btn b, .ct-fitreply b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #8ee1da;
+}
+.ct-card .ct-fit-store small,
+.ct-sheet .ct-fitreply > span {
+  display:block;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #a4bbce;
+}
+.ct-sheet .ct-fitreply {
+  border-left:2px solid #5eacbd;
+  background: #4392a813;
+  margin: 9px 0;
+  padding: 6px 12px 9px;
+}
+
+.ct-card .ct-recovery {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 0;
+  background: #091724;
+  border-bottom: 1px solid var(--ct-rule);
+  display: grid;
+  grid-template-columns: auto repeat(3,minmax(0,1fr));
+  align-items: center;
+  gap: 5px;
+  color: var(--ct-soft);
+  font-size: 12px;
+}
+.ct-card .ct-recovery .btn {
+  font-size: 12px;
+  padding: 5px 3px;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.4;
+  height: auto;
+  color: #b2cadb;
+}
+.ct-card .ct-recovery .btn.selected {
+  color: #c1f8f2;
+  border-color: #70d7d6a3;
+  background: #23556a7a;
+}
+.ct-recovery ~ .ct-postline .btn {scroll-margin-top: 68px}

@@ -233,18 +233,18 @@ function head(s, v, b, y, d, mode) {
    .map(([k, t]) => tab('postTab', t, { k }, mode === k ? 'selected' : ''))
    .join('')}</div>`
 }
-function shopChoice(s, v, b, y, key, cond, id, label) {
+function shopChoice(s, v, b, y, key, cond, id, label, available = a => fieldStock(b,y,a.id)) {
   const text = String(field(v, key + 'Find', ''))
     .trim()
     .toLowerCase()
   const all = entries(s).filter(({ a, tags }) => cond(a) && (!text || tags.includes(text)))
-  all.sort((x, z) => +!!fieldStock(b, y, z.a.id) - +!!fieldStock(b, y, x.a.id) || x.a.id - z.a.id)
+  all.sort((x, z) => +!!available(z.a) - +!!available(x.a) || x.a.id - z.a.id)
   const rows = all.slice(0, 100),
     a = item(s, id)
   if (a && !rows.some((x) => x.a === a) && cond(a) && !text) rows.unshift({ a })
   return `<div class="ct-choice">
  <div>${input(v, key + 'Find', '', '搜索' + label + '或编号', 'maxlength="38"')}<small>${all.length > 100 ? '前 100 / ' : ''}${all.length}</small></div>
- ${option(v, key + ':select', [['', '选择' + label], ...rows.map(({ a: k }) => [k.id, k.name + (fieldStock(b, y, k.id) ? ' · × ' + fieldStock(b, y, k.id) : '')])], id, label)}
+ ${option(v, key + ':select', [['', '选择' + label], ...rows.map(({ a: k }) => [k.id, k.name + (available(k) ? ' · × ' + available(k) : '')])], id, label)}
  </div>`
 }
 function localSale(s, b, y, a, units = 1) {
@@ -707,18 +707,21 @@ function generator(s, v, b, y, d, m) {
  </div>`
 }
 import {processorIssue, fittedBoard, fittingPreview} from './stationoptics.js'
+import {shelf,shelfRead,shelfSwitch,recoveryBar} from './fittingstore.js'
 
 function rack(s, v, b, y, d) {
   const m = item(s, d.item),
     x = y.settings
   if (y.well && !y.well.legacy) return well(s, v, b, y, d)
   if (!hasBays(m)) return empty('该设施没有装配槽位', 'equipment')
+  const bin = shelf(v,y,d,b,stationStock(b))
+  const available = a => shelfRead(b,y,a,bin,fieldStock)
   const list = x.parts || [],
     cond = (a) => fitChoice(a, m) && (!v.frame || (a.slot || 4) === v.frame),
     wanted = item(s, v.product)
   const a = cond(wanted)
     ? wanted
-    : s.products.articles.find((z) => cond(z) && fieldStock(b, y, z.id) && z.role !== 'heart') ||
+    : s.products.articles.find((z) => cond(z) && available(z) && z.role !== 'heart') ||
       s.products.articles.find((z) => cond(z) && z.role !== 'heart')
   const why =
     accessAt(b, y, d) ||
@@ -745,7 +748,7 @@ function rack(s, v, b, y, d) {
   if (m.role === 'hub') {
     return powerDesk(s,v,b,y,d,why,{work,shopChoice,fieldStock,localSale,fits:(type)=>fitChoice(type,m)})
   }
-  const lock = a && (why || (!fieldStock(b, y, a.id) ? '没有可安装的库存' : ''))
+  const lock = a && (why || (!available(a) ? '所选仓库没有可安装的库存' : ''))
   const ordnanceBlock = (part,offline=false) => {
     const rig=processorIssue(s,y,part)
     if(rig)return rig
@@ -760,6 +763,7 @@ function rack(s, v, b, y, d) {
  ${fittedBoard(s,y)}
  <div class="ct-card">
  ${title('已装配', list.length + ' 件')}
+ ${list.length?recoveryBar(y,d,bin,stationStock(b)):''}
  ${
    list
      .map((p, node) => {
@@ -788,7 +792,7 @@ function rack(s, v, b, y, d) {
              i.slot === 5 ? '销毁' : '卸下',
              'yardRemove',
              d,
-             { node },
+             { node, bin: i.slot === 5 ? '' : bin },
              i.id,
              'small',
              busy || (busyUntil>s.now()?'发射或装弹尚未结束':'') || (p.on && i.branch === 'service' ? '先离线' : ''),
@@ -806,8 +810,9 @@ function rack(s, v, b, y, d) {
  </div>
  <div class="ct-card">
  ${title('安装组件', v.frame ? bays[v.frame] : '全部槽位')}
- ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件')}
- ${a ? badge(s, a, true) + fittingPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline' }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
+ ${shelfSwitch(y,b,d,bin,a,stationStock(b),fieldStock)}
+ ${shopChoice(s, v, b, y, 'part', cond, a?.id, '组件', available)}
+ ${a ? badge(s, a, true) + fittingPreview(y,a) + preflight(s, b, a) + localSale(s, b, y, a) + pads(fitting ? work('装配', 'yardFit', d, {bin}, a.id, 'primary', ordnanceBlock(a)||lock) : work('锁入核心', 'yardCore', d, {}, a.id, 'primary', accessAt(b, y, d) || x.kernel ? '已安装核心或距离过远' : ''), fitting && a.branch !== 'service' && a.slot !== 5 ? work('离线安装', 'yardFit', d, { mode: 'offline', bin }, a.id, '', ordnanceBlock(a,true)||lock) : '') + note(esc((fitting ? why||ordnanceBlock(a) : '') || (a.slot === 5 ? '改装件永久绑定，拆除即损毁。' : a.branch === 'service' ? '服务安装后需手动上线，启动时消耗燃料。' : '')), 'caution') + dataSheet(s, a) : note('没有对应的组件')}
  </div></div>`
 }
 
@@ -1331,6 +1336,11 @@ export function action(cmd, x, c, ev) {
       const visible = panel.parentElement.getBoundingClientRect().top
       if (visible < panel.closest('.ct-window').getBoundingClientRect().top) panel.scrollIntoView({ block: 'start' })
     }
+    return
+  }
+  if(cmd==='pickFitStore'||cmd==='pickReturnStore'){
+    v.fitStores={site:x.site,bin:x.bin}
+    c.refresh()
     return
   }
   if (cmd === 'postSlot') {

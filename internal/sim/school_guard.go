@@ -37,7 +37,17 @@ func (r *harborClass) raiseWatch() error {
 		fit = []int{exchange, 5364, 5372, 5389}
 		locker = nil
 	}
+	// Stock the two independently permissioned shelves from the same real
+	// station before boarding. The student performs both fits after joining.
+	private := stockpile{}
+	if r.syllabus.Course == "refit" {
+		private.add(5390, 1)
+		locker.add(5392, 1)
+	}
 	material := locker.copy()
+	for id, n := range private {
+		material.add(id, n)
+	}
 	reserve := r.schoolReserve()
 	for id, n := range reserve {
 		material.add(id, n)
@@ -80,6 +90,12 @@ func (r *harborClass) raiseWatch() error {
 	}
 	for _, id := range slices.Sorted(maps.Keys(locker)) {
 		if err = work(id, "yardKeep", locker[id]); err != nil {
+			return err
+		}
+	}
+
+	for _, id := range slices.Sorted(maps.Keys(private)) {
+		if _, err := r.order(0, id, workRequest{Action: "yardKeep", Ticket: ticket, Count: private[id]}); err != nil {
 			return err
 		}
 	}

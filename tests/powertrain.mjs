@@ -109,6 +109,59 @@ await scenario('trimDock', async (a) => {
   await pick(5372)
   await sign(await projected())
   assert.equal((await a.peek()).pages.stead.stats.fire.distance, 460000)
+  // Remote barge, then an offline install and a cross-shelf handoff.
+  // Moving the part inside the fort must neither bill another trip nor
+  // consume our spare at the NPC dock.
+  const anchor = await a.peek()
+  const switchBin = async (key, label) => {
+    await a.hit('pickFitStore', label)
+    await a.p.waitForSelector('.ct-fit-store[data-bin="' + key + '"]')
+  }
+  const unbolt = async (id, name) => {
+    const where = await a
+      .qFor('yardRemove')
+      .evaluateAll(
+        (nodes, id) => nodes.findIndex((e) => e.closest('.ct-postline')?.dataset.key.endsWith('-' + id)),
+        id,
+      )
+    assert.ok(where >= 0)
+    const q = await a.quote('yardRemove', where)
+    assert.equal(q.fitting.name, name)
+    assert.equal(q.fitting.delta, 1)
+    assert.equal(q.charge, 0)
+    assert.equal(q.changes, undefined)
+    await a.sign('yardRemove')
+  }
+  await switchBin('private', '个人保管仓')
+  await unbolt(5390, '个人保管仓')
+  await pick(5390)
+  const afterReturn = await a.peek()
+  assert.equal(afterReturn.pages.stead.private[5390], 1)
+  assert.equal(afterReturn.stock[5390], anchor.stock[5390])
+  const order = await a.quote('yardFit', '离线安装')
+  assert.equal(order.charge, 0)
+  assert.equal(order.fitting.after, 0)
+  assert.equal(order.fitting.delta, -1)
+  await a.stable('offline-order')
+  await a.sign('yardFit')
+  assert.equal((await a.peek()).pages.stead.settings.parts.at(-1).on, false)
+  await switchBin('shared', '公共储罐')
+  await unbolt(5390, '公共储罐')
+  assert.equal((await a.peek()).pages.stead.locker[5390], 1)
+  const bolt = await a.trade('yardFit', '装配')
+  assert.equal(bolt.balance, anchor.balance)
+  assert.equal(bolt.stock[5390], anchor.stock[5390])
+  assert.equal(bolt.pages.stead.locker?.[5390] || 0, 0)
+  assert.equal(bolt.pages.stead.private?.[5390] || 0, 0)
+  await switchBin('local', '空间站驳运')
+  const remove = await a.quote('yardRemove', (await a.qFor('yardRemove').count()) - 1)
+  assert.equal(remove.charge, 1000)
+  assert.equal(remove.changes[5390], 1)
+  await a.p.locator('#panelNotice > :visible').first().waitFor({ state: 'hidden' })
+  await a.stable('dray')
+  const receipt = await a.sign('yardRemove')
+  assert.equal(receipt.balance, anchor.balance - 1000)
+  assert.equal(receipt.stock[5390], anchor.stock[5390] + 1)
 })
 
 await scenario('trimLive', async (a) => {

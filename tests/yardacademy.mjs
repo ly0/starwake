@@ -106,7 +106,7 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 15)
+    assert.equal(await p.locator('#courses button').count(), 16)
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -134,7 +134,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 15)
+      assert.equal(status.workshops, 16)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -163,6 +163,7 @@ try {
           'undertow',
           'sortie',
           'aircover',
+          'refit',
           'cast',
           'balance',
           'break',
@@ -187,7 +188,7 @@ try {
           if (
             course === 'approach' ||
             (width === 1600 &&
-              ['signal', 'cast', 'ripple', 'undertow', 'sortie', 'aircover'].includes(course))
+              ['signal', 'cast', 'ripple', 'undertow', 'sortie', 'aircover', 'refit'].includes(course))
           )
             await shot(course + '-' + width)
           if (width === 1600 && course === 'break') await shot('lights')
@@ -333,13 +334,94 @@ try {
             'undertow',
             'sortie',
             'aircover',
+            'refit',
           ]
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'sortie' || k === 'aircover') {
+        if (k === 'refit') {
+          const bin = (k) => f.locator('.ct-fit-store[data-bin="' + k + '"]')
+          const install = () =>
+            f
+              .locator('#content [data-cmd=quote]')
+              .filter({ hasText: /^装配$/ })
+              .first()
+          const quoted = async (match) => {
+            await f.waitForSelector('.ct-veil .ct-fitreply')
+            assert.match(await f.innerText('.ct-veil .ct-fitreply'), match)
+            await f.waitForSelector('.ct-veil .pw-review')
+            const proof = await f.innerText('.ct-veil .pw-review')
+            assert.match(proof, /飞行速度/)
+            assert.doesNotMatch(proof, /undefined|NaN/)
+            return proof
+          }
+          const signWork = async (n) => {
+            await click(f, 'commit')
+            await f.waitForSelector('.ct-veil', { state: 'hidden' })
+            await state(n)
+          }
+          await bin('private').waitFor()
+          await f.waitForSelector('[data-engineering="5390"]')
+          await install().click()
+          await quoted(/取自个人保管仓[\s\S]*1 → 0 件/)
+          await shot('private')
+          await click(f, 'abort')
+          await f.waitForSelector('.ct-veil', { state: 'hidden' })
+          assert.equal(await p.locator('#stage').getAttribute('data-progress'), '0')
+          assert.equal((await bin('private').locator('.selected b').innerText()).trim(), '1')
+          await install().click()
+          await signWork(1)
+          await click(f, 'pickFitStore', '公共储罐')
+          await bin('shared').waitFor()
+          await f.locator('[data-ct="part:select"]').selectOption('5392')
+          await f.waitForSelector('[data-engineering="5392"]')
+          await shot('choose-second')
+          await install().click()
+          assert.match(await quoted(/取自公共储罐[\s\S]*1 → 0 件/), /10\.1/)
+          await shot('second')
+          for (const [width, height] of [
+            [820, 840],
+            [390, 844],
+            [1600, 1000],
+          ]) {
+            await p.setViewportSize({ width, height })
+            await p.waitForTimeout(320)
+            const overflow = await f
+              .locator('.ct-fit-store, .ct-fitreply, .pw-review, .ct-recovery')
+              .evaluateAll((items) =>
+                items
+                  .filter((a) => a.scrollWidth > a.clientWidth + 1)
+                  .map((x) => [x.className, x.clientWidth, x.scrollWidth]),
+              )
+            assert.deepEqual(overflow, [])
+            await shot('second-' + width)
+          }
+          await signWork(2)
+          await bin('shared').waitFor()
+          const take = f
+            .locator('.ct-postline[data-key$="-5392"] [data-cmd=quote]')
+            .filter({ hasText: '卸下' })
+          await take.scrollIntoViewIfNeeded()
+          await click(f, 'pickReturnStore', '个人保管仓')
+          await bin('private').waitFor()
+          await take.click()
+          await quoted(/卸回个人保管仓[\s\S]*0 → 1 件/)
+          await click(f, 'abort')
+          await f.waitForSelector('.ct-veil', { state: 'hidden' })
+          await click(f, 'pickReturnStore', '公共储罐')
+          await bin('shared').waitFor()
+          await take.scrollIntoViewIfNeeded()
+          await shot('fitted')
+          await take.click()
+          await quoted(/卸回公共储罐[\s\S]*0 → 1 件/)
+          await shot('return')
+          await signWork(3)
+          await bin('shared').waitFor()
+          assert.equal(await f.locator('.ct-postline[data-key$="-5392"]').count(), 0)
+          assert.equal(await f.locator('.ct-postline[data-key$="-5390"]').count(), 1)
+        } else if (k === 'sortie' || k === 'aircover') {
           await wingTrial(k, p, f, shot, state, () => chair)
         } else if (['signal', 'ripple', 'undertow'].includes(k)) {
           await receiverTrial(k, p, f, shot, state, artifacts)

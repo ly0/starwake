@@ -1,5 +1,6 @@
 import { orbitalSheet } from './orbitrights.js'
 import { plantSheet } from './stationpower.js'
+import { supplySheet } from './fittingstore.js'
 import {
   icon,
   esc,
@@ -214,7 +215,7 @@ function sheet(s, v) {
     <div class="ct-heading"><strong id="ct-title">${esc(q.label || (q.blocked ? '未满足操作条件' : '确认交割'))}</strong><span>${icon(q.blocked ? 'info' : 'wallet', 19)}</span></div>
     ${q.office ? orbitalSheet(s,q) : ''}${prismSheet(s,w)}
     ${note(esc(q.warning), 'caution')}${note(esc(q.blocked), 'alert')}
-    ${plantSheet(q.plant)}
+    ${supplySheet(s,q)}${plantSheet(q.plant)}
     ${q.fills?.length ? `<div class="ct-facts">${q.fills.map((f) => stat('订单 #' + f.id, num(f.units) + ' × ' + credit(f.price))).join('')}</div>` : ''}
     ${q.left ? note((q.action === 'cancel' ? '退回库存　' : '未成交，继续挂单　') + num(q.left) + ' 件') : ''}
     ${q.clear ? note('计入待提取资金　' + credit(q.clear), 'ct-gold') : ''}

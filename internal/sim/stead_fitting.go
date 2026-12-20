@@ -288,7 +288,7 @@ func (t *workTx) adjustPlant(x *stead) string {
 			return "设施设备数量已满"
 		}
 		x.Parts = append(x.Parts, hardpoint{Item: v.ID, On: online, Done: now + int64((v.n("anchor")+999)/1000)})
-		if why := t.supplyStead(x, v.ID, -1); why != "" {
+		if why := t.fitSupply(x, -1, wallMagazine{}); why != "" {
 			return why
 		}
 		q.Label = "装配 · " + v.Name
@@ -305,6 +305,10 @@ func (t *workTx) adjustPlant(x *stead) string {
 		}
 		switch r.Action {
 		case "yardRemove":
+			retired := part.Clip
+			if r.Bin != "" && (v.Slot == 5 || !x.fixed()) {
+				return "此组件不支持卸入建筑仓库"
+			}
 			if wallRack(v) {
 				if why := x.secureMagazine(r.Node, t.z.world.gateTime()); why != "" {
 					return why
@@ -322,7 +326,7 @@ func (t *workTx) adjustPlant(x *stead) string {
 				q.Warning = "升级件和已投入的启动试剂不返还。依赖该升级的设施可能停机。"
 			} else if v.Slot == 5 {
 				q.Warning = "此改装件将损毁，无法回收"
-			} else if why := t.supplyStead(x, v.ID, 1); why != "" {
+			} else if why := t.fitSupply(x, 1, retired); why != "" {
 				return why
 			}
 			x.Parts = slices.Delete(x.Parts, r.Node, r.Node+1)

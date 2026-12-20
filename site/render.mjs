@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>最后一个低槽，留给谁？</h2><p>在望潮港对照两台制导增强器，看看工程校核里的数字怎样改变一次齐射。</p></div>${linkArrow(guide('powertrain-254'),'看装配实测')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>值得占用最后一个低槽吗</h2><p>在归潮堡借一台制导增强器，核对导弹航程和负载，再把设备交还给下一班。</p></div>${linkArrow(guide('stockroom-255'),'练习双仓换装')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

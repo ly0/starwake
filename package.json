@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.254.0",
+  "version": "0.255.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -65,6 +65,7 @@
     "test:aircover": "go test ./internal/sim -count=1 -run '^Test(GarrisonTeam|Rehearsal)' && node tests/tubeselection.mjs && node tests/yardacademy.mjs --wing-layout && node tests/yardacademy.mjs sortie aircover",
     "test:airframes": "node tests/fighterformation.mjs && node tests/fighterviews.mjs && node tests/flightbench.mjs && node tests/castingmarket.mjs --fighters && node tests/flightwatch.mjs",
     "test:garrison": "go test ./internal/sim -count=1 -run '^Test(Garrison|Pier|Wall)' && node tests/flightwatch.mjs",
+    "test:stockroom": "go test ./internal/sim -count=1 -run '^Test(Shelf|Trim|Rehearsal)' && node tests/yardacademy.mjs refit && node tests/powertrain.mjs",
     "test:powertrain": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Trim|Optic|Arc|Wall|Flak)' && node tests/powertrain.mjs",
     "test:stationoptics": "go test ./internal/sim -count=1 -run '^Test(Optic|Arc|Flak|HarborSignals|Wall)' && node tests/stationoptics.mjs && node tests/opticcasts.mjs",
     "test:receivers": "go test ./internal/sim -count=1 -run '^TestRehearsal' && node tests/academy-receivers.mjs && node tests/yardacademy.mjs signal ripple undertow",

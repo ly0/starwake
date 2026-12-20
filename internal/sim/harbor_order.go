@@ -13,6 +13,7 @@ import (
 // current grid + ledger. A report is also the only source of a signature for
 // the second click. State-affecting closures only run on the latter path.
 type workRequest struct {
+	Bin             string           `json:"bin,omitempty"`
 	Site            *sitePlan        `json:"site,omitempty"`
 	Profile         int64            `json:"profile,omitempty"`
 	ProfileRevision int64            `json:"profileRevision,omitempty"`
@@ -41,6 +42,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Fitting     *fitTransfer     `json:"fitting,omitempty"`
 	Plant       *fitChange       `json:"plant,omitempty"`
 	Registered  *prismDeposit    `json:"registered,omitempty"`
 	Terms       *prismTerms      `json:"terms,omitempty"`
@@ -285,12 +287,16 @@ func (t *workTx) prepare() {
 	if r.Action == "yardRename" {
 		aimLimit = 24 * 4 // 24 Unicode code points, including supplementary characters.
 	}
-	if r.Profile < 0 || r.Profile > 1<<52 || r.ProfileRevision < 0 || r.ProfileRevision > 1<<52 || len(r.Action) > 32 || len(r.Aim) > aimLimit || len(r.Mode) > 32 || len(r.Path) > 48 || len(r.Page) > 24 || r.Ticket < 0 || r.Ticket > 1<<52 || r.Price < 0 || r.Price > tradeCeiling || r.Count < 0 || r.Count > maxDeposit || r.Days < 0 || r.Days > 90 {
+	if len(r.Bin) > 16 || r.Profile < 0 || r.Profile > 1<<52 || r.ProfileRevision < 0 || r.ProfileRevision > 1<<52 || len(r.Action) > 32 || len(r.Aim) > aimLimit || len(r.Mode) > 32 || len(r.Path) > 48 || len(r.Page) > 24 || r.Ticket < 0 || r.Ticket > 1<<52 || r.Price < 0 || r.Price > tradeCeiling || r.Count < 0 || r.Count > maxDeposit || r.Days < 0 || r.Days > 90 {
 		q.Blocked = "参数超出范围"
 		return
 	}
 	if t.view.Ref >= maxEquipmentOrder || t.h.Serial >= 1<<52-100 {
 		q.Blocked = "账本站点已达上限"
+		return
+	}
+	if r.Bin != "" && (r.Action != "yardFit" && r.Action != "yardRemove" || r.Bin != "private" && r.Bin != "shared") {
+		q.Blocked = "装配仓库来源无效"
 		return
 	}
 	q.Blocked = t.plan()

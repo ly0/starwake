@@ -256,6 +256,7 @@ type yardDetails struct {
 	List        []yardCard                `json:"list"`
 	Current     *yardCard                 `json:"current,omitempty"`
 	Settings    *stead                    `json:"settings,omitempty"`
+	FitStores   bool                      `json:"fitStores,omitempty"`
 	Private     stockpile                 `json:"private,omitempty"`
 	Locker      stockpile                 `json:"locker,omitempty"`
 	Jobs        []factoryJob              `json:"jobs,omitempty"`
@@ -503,6 +504,7 @@ func (t *workTx) listYards() {
 		}
 
 		v.Settings = &copy
+		v.FitStores = t.fitStores(x)
 		v.Private = x.Vault[p.ID]
 		for _, j := range x.Jobs {
 			if j.User == p.ID || owned {

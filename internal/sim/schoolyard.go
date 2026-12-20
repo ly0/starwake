@@ -278,7 +278,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover":
+	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		watch = true
 		lead = watchLead
 	case "sweep", "silence", "break", "balance", "approach":
@@ -314,7 +314,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	stop := chapter.Stops[0]
 	p := r.passengers[0]
 	switch course {
-	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover":
+	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		if err := r.joinWatch(); err != nil {
 			return Rehearsal{}, err
 		}

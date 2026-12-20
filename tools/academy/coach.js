@@ -48,11 +48,13 @@
     stage = n
     sessionStorage.setItem(key, String(n))
   }
+  const refitHead = { next: stage ? 5392 : 5390, hint: '取个人仓的棱脊 II' }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil'))
       return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (course === 'refit') return open('rack', home.fort, { product: refitHead.next, frame: 1 })
     if (course === 'undertow') {
       document.querySelector('[data-act=leaveField]:not([hidden])')?.focus()
       return
@@ -132,6 +134,42 @@
         }
         break
       }
+      case 'refit': {
+        if (d?.id !== home.fort || !y.fitStores) break
+        // An offline fit only counts after the actual power-up. Quotes
+        // never advance the task. The return needs a signed receipt.
+        const q = y.stats?.fire?.trim
+        const first = q?.panels?.includes(5390)
+        const second = q?.panels?.includes(5392)
+        refitHead.next = first ? 5392 : 5390
+        if (m.done && first && !y.private?.[5390]) {
+          advance(1)
+          if (second && !y.locker?.[5392] && q.velocity > 1.1) advance(2)
+          if (
+            stage === 2 &&
+            !second &&
+            m.done === 'yardRemove' &&
+            m.item === 5392 &&
+            m.request.bin === 'shared' &&
+            y.locker?.[5392] === 1
+          )
+            advance(3)
+        }
+        if (stage === 3) break
+        const has = (id) => y.settings?.parts?.some((part) => part.item === id)
+        const source = (id) =>
+          y.private?.[id] ? '个人保管仓' : y.locker?.[id] ? '公共储罐' : '随舰库存'
+        refitHead.hint = !first
+          ? has(5390)
+            ? '让棱脊 II 上线'
+            : source(5390) + ' · 装配棱脊 II'
+          : !second
+            ? has(5392)
+              ? '让闻笛 I 上线'
+              : source(5392) + ' · 装配闻笛 I'
+            : '选择公共储罐 · 卸下闻笛 I'
+        break
+      }
       case 'balance': {
         const parts = y.settings?.parts
         if (d?.id !== home.hub || !parts?.some((x) => x.item === 5126)) break
@@ -158,6 +196,7 @@
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
+      if (course === 'refit') return stage === 3 ? '闻笛 I 已归还 · 棱脊 II 在线' : refitHead.hint
       if (course === 'signal') {
         const deck = s.self.defenseDeck
         if (stage >= 3) return '两项回传完成'
