@@ -69,7 +69,11 @@ func TestWardAbyss(t *testing.T) {
 	teachDeck(t, w, p, 5, 1)
 	doDeck(t, w, p, 0, workRequest{Action: "clone"})
 	for _, id := range []int{5599, 6446, 6581} {
-		acquire(t, w, p, id, 1)
+		if dosePlan(id) != nil {
+			stageOrder(w, p, p.berth(), stockpile{id: 1})
+		} else {
+			acquire(t, w, p, id, 1)
+		}
 		mode := "dose"
 		if id == 5599 {
 			mode = "implant"

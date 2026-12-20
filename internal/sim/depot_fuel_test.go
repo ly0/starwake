@@ -140,9 +140,12 @@ func TestDeckWorksNumbers(t *testing.T) {
 			continue
 		}
 		found[v.Fabrication.Service]++
+		if spec := v.Dossier; spec != nil {
+			stageDossier(w, p, v.ID, spec.Runs, p.berth())
+		}
 		for _, runs := range []int{1, v.Batch[3]} {
 			b := desk.productionSheet(x, &v, runs)
-			if b == nil || b.Service != v.Fabrication.Service || b.Ceiling != v.Batch[3] || b.Units != runs*v.Batch[1] || !b.Inputs.valid(maxMaterialLine) || b.Service == "forge" && b.Why != "" {
+			if b == nil || b.Service != v.Fabrication.Service || b.Ceiling != v.Batch[3] || b.Units != runs*v.Batch[1] || !b.Inputs.valid(maxMaterialLine) || b.Service == "forge" && (b.Why != "") != (v.Dossier != nil && runs > v.Dossier.Runs) {
 				t.Fatal(v.ID, runs, b)
 			}
 			for id, n := range v.Fabrication.Inputs {

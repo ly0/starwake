@@ -581,7 +581,7 @@ function sealedNodes(s, r) {
       const fields = o.open
         ? rowItems(o.contents)
             .map(([k, n]) => names(s, k) + ' × ' + num(n))
-            .join('　')
+            .join('　') + (o.print?'　制剂蓝图 · '+names(s,o.print.item)+' · '+num(o.print.runs)+' 次 / 1 m³':'')
         : o.busy
           ? '其他舰长正在解析'
           : (o.locked ? '已锁定　' : '') + ('剩余 ' + o.tries + ' 次尝试')

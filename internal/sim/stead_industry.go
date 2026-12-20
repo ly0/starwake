@@ -9,6 +9,7 @@ import (
 // Manufacturing lots match batch profiles from the engineering registry.
 // Starwake's materials, industrial specializations and prices are independent.
 type assemblyPlan struct {
+	Dossier     *doseSelection    `json:"dossier,omitempty"`
 	Reactor     *reactorPlan      `json:"reactor,omitempty"`
 	Desk        *materialDesk     `json:"desk,omitempty"`
 	Unadjusted  stockpile         `json:"unadjusted,omitempty"`
@@ -184,6 +185,12 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	} else if v.Fabrication != nil {
 		m.Why = t.p.unmet(v.Fabrication.Skills)
 	}
+	if v.Dossier != nil {
+		m.Dossier = t.selectDossier(x, v.ID, n)
+		if m.Why == "" {
+			m.Why = m.Dossier.Why
+		}
+	}
 	return m
 }
 
@@ -307,6 +314,11 @@ func (t *workTx) facilityOperation(x *stead) string {
 		q.Label = fmt.Sprintf("下达生产任务 · %s × %d", v.Name, m.Units)
 		q.Wait = m.Seconds
 		q.Warning = fmt.Sprintf("消耗 %d 种合计 %d 件原料，设施离线期间暂停", len(m.Inputs), total)
+		if m.Dossier != nil {
+			b := m.Dossier.Ticket
+			q.Debit = b
+			q.Warning += fmt.Sprintf("。锁定制剂蓝图 #%d，交付扣 %d 次，余 %d 次。设施损毁时副本一并损失", b.ID, b.Spent, b.After)
+		}
 		if v.n("dies") > 0 {
 			q.Warning = "消耗密封蓝图匣 1 件和清单原料。单批有效，交付时不退回蓝图。"
 		}
@@ -334,7 +346,11 @@ func (t *workTx) facilityOperation(x *stead) string {
 				h.ReactionLog.add(x.Realm, now, m.Seconds)
 			}
 			p.consumeFrame(m.Parent)
-			x.Jobs = append(x.Jobs, factoryJob{Private: r.Dispatch == "private", ID: h.next(), User: p.ID, Product: v.ID, Units: m.Units, Service: m.Service, Since: now, Until: now + int64(m.Seconds)})
+			j := factoryJob{Private: r.Dispatch == "private", ID: h.next(), User: p.ID, Product: v.ID, Units: m.Units, Service: m.Service, Since: now, Until: now + int64(m.Seconds)}
+			if q.Debit != nil {
+				t.reserveDossier(&j, q.Debit)
+			}
+			x.Jobs = append(x.Jobs, j)
 			t.payFacility(x, "生产服务费", pay, nil)
 		}
 	case "yardDeliver":
@@ -354,6 +370,11 @@ func (t *workTx) facilityOperation(x *stead) string {
 		}
 		if why := t.collectOrder(x, j); why != "" {
 			return why
+		}
+		if j.Blueprint != 0 {
+			if why := t.releaseDossier(j); why != "" {
+				return why
+			}
 		}
 		x.Jobs = slices.Delete(x.Jobs, i, i+1)
 		q.Label = fmt.Sprintf("交付 · %s × %d", product(j.Product).Name, j.Units)

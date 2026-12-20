@@ -126,7 +126,7 @@ func TestLabSharedCustody(t *testing.T) {
 			t.Fatal(room)
 		}
 		for _, v := range room.Vaults {
-			if v.Open || len(v.Contents) > 0 || v.Tries != 2 {
+			if v.Open || v.Print != nil || len(v.Contents) > 0 || v.Tries != 2 {
 				t.Fatal("unsealed", v)
 			}
 		}
@@ -173,8 +173,21 @@ func TestLabSharedCustody(t *testing.T) {
 				t.Fatal("physical cargo mismatch")
 			}
 			q.ship.X = e.X + 2.499
+			print := s.labPrint(i)
+			if seen := view.Vaults[0].Print; (seen == nil) != (print == nil) || seen != nil && *seen != *print {
+				t.Fatal("cargo manifest mismatch")
+			}
+			old := q.printCargo
 			before := maps.Clone(q.Load)
 			sounding(t, w, q, collect, true)
+			if print != nil {
+				d := h.Markets.prints(q.ID)
+				if q.printCargo != old+1 || len(d.Blueprints) == 0 || d.Blueprints[len(d.Blueprints)-1].Item != print.Item || p.printCargo != 0 {
+					t.Fatal("ownership")
+				}
+			} else if old != q.printCargo {
+				t.Fatal("unexpected print")
+			}
 			for k, n := range s.contents(i) {
 				if q.Load[k] != before[k]+n {
 					t.Fatal("transfer", k)

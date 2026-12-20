@@ -26,6 +26,7 @@ type shipSystemSpec struct {
 }
 
 type article struct {
+	Dossier     *doseSpec     `json:"dossier,omitempty"`
 	Reclaim     stockpile     `json:"reclaim,omitempty"`
 	Fabrication *workshopBill `json:"fabrication,omitempty"`
 	Applies     []string      `json:"applies,omitempty"`
@@ -152,6 +153,7 @@ func init() {
 	validatePrisms()
 	checkKeelRecipes()
 	checkWorkshopBills()
+	_ = doseProducts()
 	checkHullTraits()
 	checkCoreBonuses()
 	for k, assay := range harbors.Lunar {

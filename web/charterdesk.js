@@ -1,3 +1,4 @@
+import { debitBill } from './pressdoses.js'
 import { orbitalSheet } from './orbitrights.js'
 import { plantSheet } from './stationpower.js'
 import {productionPanel} from './workcell.js'
@@ -120,6 +121,9 @@ export function need(c) {
   if (!s.products) catalog(s).then(() => refresh())
   if(desk(v)==='directory')return directory.need(c)
   if(desk(v)==='systems')shipboard.request(c,true)
+  // A pending field edit (e.g. a runs spinner losing focus) can flush its
+  // debounce after the invoice opens. Keep that invoice's reply channel.
+  if(v.previewing || v.check || v.sending)return
   ask(c)
   query(s, v)
 }
@@ -168,6 +172,7 @@ export function poll(c, confirming) {
   }
   if (v.sending && performance.now() - v.sending > 8000) {
     v.sending = 0
+    v.check=null
     v.problem = '交割回执超时，请查看最新库存和流水'
     ask(c)
   }
@@ -218,7 +223,7 @@ function sheet(s, v) {
     <div class="ct-heading"><strong id="ct-title">${esc(q.label || (q.blocked ? '未满足操作条件' : '确认交割'))}</strong><span>${icon(q.blocked ? 'info' : 'wallet', 19)}</span></div>
     ${q.office ? orbitalSheet(s,q) : ''}${prismSheet(s,w)}
     ${note(esc(q.warning), 'caution')}${note(esc(q.blocked), 'alert')}
-    ${supplySheet(s,q)}${plantSheet(q.plant)}${productionPanel(s,q.production,true)}${factorySheet(w,q)}${cuttingBill(q)}
+    ${debitBill(q.debit)}${supplySheet(s,q)}${plantSheet(q.plant)}${productionPanel(s,q.production,true)}${factorySheet(w,q)}${cuttingBill(q)}
     ${q.fills?.length ? `<div class="ct-facts">${q.fills.map((f) => stat('订单 #' + f.id, num(f.units) + ' × ' + credit(f.price))).join('')}</div>` : ''}
     ${q.left ? note((q.action === 'cancel' ? '退回库存　' : '未成交，继续挂单　') + num(q.left) + ' 件') : ''}
     ${q.clear ? note('计入待提取资金　' + credit(q.clear), 'ct-gold') : ''}
@@ -277,6 +282,7 @@ export function action(op, d, c, ev) {
   if (d.cmd === 'commit') {
     const w = v.check
     if (v.sending || !w?.quote?.key || x.sequence !== w.request.sequence) return
+    v.ctKey=w.request.sequence
     v.sending = performance.now()
     if (
       !send('workshop', {

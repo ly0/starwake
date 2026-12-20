@@ -77,6 +77,7 @@ func verifyPressPlans() {
 }
 
 type blueprint struct {
+	Forge int64 `json:"forge,omitempty"`
 	// Only purchases made under a verifiable seal qualify for a fungible order.
 	// Unmarked legacy originals are still usable and transferable by contract.
 	Sealed bool  `json:"sealed,omitempty"`
@@ -165,6 +166,9 @@ func (d *printStore) job(id int64) *printJob {
 	return nil
 }
 func (d *printStore) busy(id int64) bool {
+	if b := d.sheet(id); b != nil && b.Forge != 0 {
+		return true
+	}
 	for _, j := range d.Jobs {
 		if j.Plate == id {
 			return true
@@ -224,18 +228,21 @@ func (p *pilot) productionNotices(now int64) {
 	}
 }
 func (b *blueprint) valid() bool {
-	r := productionPlan(b.Item)
-	if r == nil || b.Port != printHold && !validPort(b.Port) || b.Runs < 0 || b.Runs > maxBlueprintRuns || b.ME < 0 || b.ME > 10 || b.TE < 0 || b.TE > 20 || b.TE%2 != 0 {
-		return false
-	}
-	if b.Sealed && (r.Source != "original" || b.ME != 0 || b.TE != 0 || b.Runs != 0) {
-		return false
-	}
 	if b.Offer == 0 {
 		if b.Until != 0 || b.Ask != 0 {
 			return false
 		}
 	} else if b.Port == printHold || b.Ask <= 0 || b.Ask > maxUnitPrice || b.Until <= 0 || b.Until > 1<<52 {
+		return false
+	}
+	if spec := dosePlan(b.Item); spec != nil {
+		return b.validDose(spec)
+	}
+	r := productionPlan(b.Item)
+	if r == nil || b.Forge != 0 || b.Port != printHold && !validPort(b.Port) || b.Runs < 0 || b.Runs > maxBlueprintRuns || b.ME < 0 || b.ME > 10 || b.TE < 0 || b.TE > 20 || b.TE%2 != 0 {
+		return false
+	}
+	if b.Sealed && (r.Source != "original" || b.ME != 0 || b.TE != 0 || b.Runs != 0) {
 		return false
 	}
 	if r.Source == "original" {
@@ -251,7 +258,7 @@ func (b *blueprint) valid() bool {
 }
 func (j *printJob) valid(b *blueprint) bool {
 	r := productionPlan(j.Item)
-	if r == nil || b == nil || b.Sealed || b.Offer != 0 || b.Port != j.Port || !validPort(j.Port) || j.Ready || j.Start <= 0 || j.End <= j.Start || j.End > 1<<52 || j.Count <= 0 || j.Count > maxBlueprintRuns || j.Fee < 1 || j.Paid < j.Fee || j.Paid > 1<<42 || j.Mode != "invent" && (j.Won || j.Chance != 0) {
+	if r == nil || b == nil || b.Forge != 0 || dosePlan(b.Item) != nil || b.Sealed || b.Offer != 0 || b.Port != j.Port || !validPort(j.Port) || j.Ready || j.Start <= 0 || j.End <= j.Start || j.End > 1<<52 || j.Count <= 0 || j.Count > maxBlueprintRuns || j.Fee < 1 || j.Paid < j.Fee || j.Paid > 1<<42 || j.Mode != "invent" && (j.Won || j.Chance != 0) {
 		return false
 	}
 	if !j.validReceipt(b, r) {
@@ -283,6 +290,10 @@ func (j *printJob) valid(b *blueprint) bool {
 }
 
 func (l *ledger) validatePress(tickets map[int64]string) error {
+	locks, err := l.lockedDossiers()
+	if err != nil {
+		return err
+	}
 	reserved := func(id int64, owner string) bool {
 		if id <= 0 || id > l.Serial || tickets[id] != "" {
 			return false
@@ -312,7 +323,7 @@ func (l *ledger) validatePress(tickets map[int64]string) error {
 			return errors.New("invalid print archive")
 		}
 		for _, b := range d.Blueprints {
-			if !reserved(b.ID, id) || !b.valid() {
+			if !reserved(b.ID, id) || !b.valid() || locks[b.ID] != b.Forge {
 				return errors.New("invalid blueprint")
 			}
 			if b.Offer != 0 && (!reserved(b.Offer, id) || indexed[b.ID] != b.Port+1) {
@@ -334,7 +345,7 @@ func (l *ledger) validatePress(tickets map[int64]string) error {
 			return errors.New("too many production jobs")
 		}
 		for _, e := range d.Log {
-			if productionPlan(e.Item) == nil || jobName(e.Mode) == "" || !validPort(e.Port) || e.At <= 0 || e.At > 1<<52 || e.Plate <= 0 || e.Plate > l.Serial || e.Count < 0 || e.Count > maxBlueprintRuns || e.Amount < -(1<<42) || e.Amount > maxUnitPrice {
+			if !e.validCount() || jobName(e.Mode) == "" || !validPort(e.Port) || e.At <= 0 || e.At > 1<<52 || e.Plate <= 0 || e.Plate > l.Serial || e.Amount < -(1<<42) || e.Amount > maxUnitPrice {
 				return errors.New("invalid blueprint journal")
 			}
 		}

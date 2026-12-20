@@ -436,6 +436,7 @@ func TestSupplyOrigins(t *testing.T) {
 			makeOne(n)
 		}
 	}
+	papers := map[int]int{}
 	// Resolve exploration supplies before spending a single formula.
 	for season := range 8 {
 		for sector := range SectorCount {
@@ -447,6 +448,9 @@ func TestSupplyOrigins(t *testing.T) {
 				for j := range field.maxCrates() {
 					if laboratory(tag) {
 						add("distillery", field.contents(j))
+						if b := field.labPrint(j); b != nil {
+							papers[b.Item] = b.Runs
+						}
 					} else {
 						add("data", field.contents(j))
 					}
@@ -506,6 +510,18 @@ func TestSupplyOrigins(t *testing.T) {
 	if len(checked) != 119 {
 		t.Fatal(checked)
 	}
+	for _, id := range doseProducts() {
+		d := dosePlan(id)
+		if d.Issuer == 0 && papers[id] != d.Runs {
+			t.Fatal("missing field print", id)
+		}
+		for k := range product(id).Fabrication.Inputs {
+			if have[k] == "" {
+				t.Fatal("missing finishing material", id, k)
+			}
+		}
+		add("formulary", stockpile{id: 1})
+	}
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -515,7 +531,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 737 || counts["distillery"] != 32 || counts["reactor"] != 76 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 769 || counts["formulary"] != 32 || counts["distillery"] != 32 || counts["reactor"] != 76 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

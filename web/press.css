@@ -1562,3 +1562,17 @@
     flex-wrap: nowrap;
   }
 }
+
+.pb .pb-btn.pb-restore {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  top: 50%;
+  border-color: #dfbd7d;
+  color: var(--bp-gold);
+  background: #152132ed;
+}
+.pb .pb-bed[data-press-fault='failed'] + .pb-btn.pb-restore {
+  display: flex;
+}

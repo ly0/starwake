@@ -278,7 +278,11 @@ func TestHarborScienceAndBiology(t *testing.T) {
 		if d.Stats["risk"] == 0 || p.unmet(d.Need) != "" {
 			continue
 		}
-		acquire(t, w, p, id, 2)
+		if d.Dossier != nil {
+			stageOrder(w, p, p.berth(), stockpile{id: 2})
+		} else {
+			acquire(t, w, p, id, 2)
+		}
 		r := workRequest{Action: "dose"}
 		doDeck(t, w, p, id, r)
 		if p.Institute.Doses[0].Until != *clock+2160 {

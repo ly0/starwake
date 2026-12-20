@@ -341,6 +341,16 @@ def install(offer, courses, goods):
         tooling.assign(row, *recipe)
         row["fabrication"]["service"] = "forge"
         row["process"] = "equipment"
+        # These final products are made by players. A formula goes back to
+        # the reactor owner. The final print has its own serial and wears out.
+        feed, = (k for k, _ in recipe[-2] if 8569 <= k < 8601)
+        line, grade = divmod(feed - 8569, 4)
+        assert n == DOSES[line][grade]
+        row["field"] = True
+        spec = dict(feed=feed, grade=grade, runs=[1000, 50, 20, 10][grade])
+        if grade == 0:
+            spec.update(issuer=[4, 4, 3, 3, 2, 6, 5, 5][line], lp=250, cost=750_000)
+        row["dossier"] = spec
     assert goods[-1]["id"] == 8714
 
 

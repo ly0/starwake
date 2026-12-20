@@ -1,3 +1,4 @@
+import { dossierSource } from './pressdoses.js'
 import { inFieldbook } from './fieldtypes.js'
 import { reactorName,retortInfo,bloomLink } from './retorts.js'
 import { pressSource, pressLink, pressData } from './pressmenu.js'
@@ -389,6 +390,7 @@ function description(s, b, a) {
     pads(...(ammo?detail.kit:fitting?[...new Set([...detail.kit,...detail.next])]:detail.next).map(id=>learn(id,names(s,id),'small text'))):''
   return `<div class="ct-productview"><div>${title('技术参数', a.maker ? esc(a.maker) : '')}
   ${a.group==='electronic'?waveDetail(a):weaponSheet(a)}
+  ${dossierSource(s,a)}
   ${dataSheet(s, a)}
   ${a.stats?.reaction?formulaSpecs(s,a.stats.reaction):retortInfo(s,a)+bloomLink(s,a)}
   ${raw ? `<div class="ct-stats">${stat('标准制造时间', dots(raw[0] / 60) + ' 分钟')}${stat('批次产量', num(raw[1]))}${stat('原料种类', num(raw[2]))}${stat('上限', num(raw[3]) + ' 流程')}</div>` : ''}</div>

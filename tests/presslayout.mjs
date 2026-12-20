@@ -138,7 +138,7 @@ await game(
     assert.equal(await input.inputValue(), '')
     const designs = catalog.pressPlans.filter(Boolean).length
     assert.equal(designs, 120)
-    await wait((n) => document.querySelectorAll('.pb-row').length === n, designs)
+    await wait((n) => document.querySelectorAll('.pb-row').length === n, designs + 32)
     await act('entry', 77)
     await point('.pb-cross [data-do=go][data-go=market]')
     await p.locator('.pm-blueprint').waitFor()

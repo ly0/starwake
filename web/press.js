@@ -137,6 +137,12 @@ export function action(op, d, ctx) {
       return next(clearPress(+d.arg, { sheet: +d.id, contract: +d.bid, develop: 0 }))
     case 'filter':
       return show({ filterPlan: d.arg })
+    case 'doctors':
+      return next(clearPress(+d.arg, {listKind:'catalog', filterPlan:'dose', needle:''}))
+    case 'contracts':
+      return show({listKind:'offers', filterPlan:'dose', smallView:'list', needle:m.gear.name})
+    case 'custody':
+      return show({listKind:'own',filterPlan:'dose', smallView:'list',needle:m.gear.name})
     case 'clear':
       return show({ needle: '', filterPlan: 'all' })
     case 'catalog':
@@ -232,6 +238,14 @@ export function action(op, d, ctx) {
       return show({ solo: !v.solo })
     case 'reset':
       return show({ resetBed: (v.resetBed || 0) + 1, heldPart: '', solo: false, unfold: false })
+    case 'restore': {
+      const bed=document.querySelector('#content .pb-bed')
+      if (bed) {
+        delete bed.pressFault
+        delete bed.dataset.pressFault
+      }
+      return show({})
+    }
     case 'refresh':
       return next({})
     case 'checkfit':

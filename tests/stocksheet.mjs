@@ -43,7 +43,7 @@ for (const a of book.articles) {
 }
 // The far-harbour, lunar ore and research releases each add distinct
 // sources. Check exact counts and missing/extra branches independently.
-assert.equal(verified, 737)
+assert.equal(verified, 769)
 for(const generator of book.articles.filter(a=>a.role==='movingField')){
   const supply=originOf(book,generator)
   assert.deepEqual(supply.kit,[book.courses[283].item])
@@ -77,7 +77,7 @@ for (const [i, a] of manuals.entries()) {
   assert.equal(course.item, a.id)
   assert.equal(a.name, '教材 · ' + course.name)
 }
-assert.equal(book.articles.length - verified - manuals.length, 2969)
+assert.equal(book.articles.length - verified - manuals.length, 2937)
 const sourceCounts = Object.create(null)
 for (const a of book.articles) {
   if (a.field) sourceCounts[a.branch] = (sourceCounts[a.branch] || 0) + 1
@@ -88,6 +88,7 @@ assert.deepEqual(
     haven: 6,
     reactant: 82,
     recipe: 32,
+    dose: 32,
     lunarFeed: 60,
     lunarPress: 60,
     filament: 25,

@@ -78,7 +78,7 @@ func (z *sector) signPress(p *pilot, m *pressReport, now int64) (int64, string) 
 	d.Ref++
 	b := d.sheet(req.Plate)
 	id, count, action := req.Plate, req.Count, req.Action
-	g := codex.Hardware[req.Item]
+	g := pressArticle(req.Item)
 	if q.Equipment != 0 {
 		p.Equipment.Order = q.Equipment
 	}

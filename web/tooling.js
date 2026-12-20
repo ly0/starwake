@@ -26,6 +26,7 @@ import {
   tab,
   title,
 } from './chartkit.js'
+import { dossierSource } from './pressdoses.js'
 import { procurement } from './yardlist.js'
 import { bloomLink, retortInfo, reactorName } from './retorts.js'
 import { plate, preflight } from './batchcard.js'
@@ -270,6 +271,7 @@ export function toolingPanel(s, v, b, a) {
  <div class="ct-facts">${pair('标准工时', remaining(time * n))}${pair('产出', num(n * units) + ' 件')}${pair('批次上限', num(cap))}${pair('待备体积', cubic(amount))}</div>
  ${note(issue, 'caution')}
  ${planned > cap ? note('上游需 ' + num(planned) + ' 批。单张最多 ' + num(cap) + ' 批，分 ' + num(Math.ceil(planned / cap)) + ' 张工单完成。', 'caution') : ''}
+ ${dossierSource(s,a)}
  ${productionTraining(s, b, a)}
  ${dependency(s, a, n)}
  ${pads(tab('jump', '前往设施生产', { desk: 'stead', product: a.id, yardTab: 'workshop', fields: { runs: n } }, 'primary', issue), modify('返回交易', { stall: 'trade' }, 'small'))}

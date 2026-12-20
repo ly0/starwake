@@ -6,16 +6,17 @@ import { localUnits, labelOf, currentFrame } from './fitdata.js'
 import { trial } from './partsdata.js'
 import { fmt } from './fitphysics.js'
 import { portName } from './galaxy.js'
-import { issue, modes, maxRuns, ingredients, decide } from './pressdata.js'
+import {doseGallery,doseRecord,doseFooter,foilArt} from './pressdoses.js'
+import { issue, modes, maxRuns, ingredients, decide, cardFor, gearFor, itemPlan } from './pressdata.js'
 
 const cash = (n) => num(n) + ' CR'
 const value = (k, v, c = '') => `<div class="pb-value"><span>${k}</span><b class="${c}">${v}</b></div>`
 const bt = (id, title, arg = '', css = '', tip = '', disabled = false) =>
   `<button type="button" data-do="press" data-task="${id}" data-arg="${esc(arg)}" class="pb-btn ${css}" ${tip ? 'title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : ''} ${disabled ? 'disabled' : ''}>${title}</button>`
 const label = (b) => (b.runs ? '副本 × ' + b.runs : '原件 ∞')
-const record = (b) => (b.port === -1 ? '随舰货舱' : esc(portName(b.port)))
+const record = (b) => (b.forge ? '工单 #'+b.forge : b.port === -1 ? '随舰货舱' : esc(portName(b.port)))
 const flag = (k, t, tone = '') => `<span class="pb-flag ${tone}">${k}<b>${t}</b></span>`
-const names = { all: '全部', original: '原件', adaptation: '改良', invention: '发明', loyalty: '势力' }
+const names = { all: '全部', original: '原件', adaptation: '改良', invention: '发明', loyalty: '势力', dose: '制剂' }
 const active = (now, j) => Math.max(0, Math.min(1, (now - j.start) / (j.end - j.start)))
 const pct = (n) => Math.round(n * 100) + '%'
 const jobLabel = (j) =>
@@ -53,9 +54,9 @@ function drawArchive(s, v, m) {
   const countOwned = new Map()
   for (const x of m.owned) countOwned.set(x.item, (countOwned.get(x.item) || 0) + 1)
   function append(id, b, i) {
-    const g = hardware[id],
-      r = pressPlans[id]
-    if (!r || (filter !== 'all' && filter !== r.source)) return
+    const d=cardFor(s,id)
+    const g = gearFor(s,id), r = itemPlan(s,id)
+    if (!r || (filter === 'dose' ? !d : filter !== 'all' && filter !== r.source)) return
     const log = kind === 'log'
     const isSale = kind === 'offers'
     const isOwn = kind === 'own'
@@ -64,6 +65,7 @@ function drawArchive(s, v, m) {
       ![
         g.name,
         g.category,
+        d?.stock, d?.mist, d?.feed,
         issue[r.source],
         id,
         isSale ? b.seller : '',
@@ -77,7 +79,7 @@ function drawArchive(s, v, m) {
     )
       return
     const chosen = isSale ? m.sale?.offer === b.offer : isOwn ? m.sheet?.id === b.id : !log && id === m.item
-    const running = isOwn && m.jobs.find((j) => j.plate === b.id)
+    const running = isOwn && (b.forge || m.jobs.find((j) => j.plate === b.id))
     const price = log
       ? b.amount
         ? cash(b.amount)
@@ -104,14 +106,14 @@ function drawArchive(s, v, m) {
         ? (b.own ? '我的合同' : esc(b.seller)) + ' · ' + label(b)
         : isOwn
           ? label(b) + ' · ' + record(b)
-          : btype(r) + ' · ' + (r.price ? cash(r.price) : '源自 ' + hardware[r.base].name)
+          : d ? (d.issuer?'机构兑换':'解码回收')+' · '+num(d.runs)+' 次' : btype(r) + ' · ' + (r.price ? cash(r.price) : '源自 ' + hardware[r.base].name)
     const small = [
-      isOwn || isSale ? 'ME ' + b.me + '%  TE ' + b.te + '%' : '',
+      d ? 'RX '+d.feed : isOwn || isSale ? 'ME ' + b.me + '%  TE ' + b.te + '%' : '',
       log ? '№ ' + b.plate : '',
     ].join('')
     const glyph = isSale || isOwn ? (b.runs ? 'copy' : 'original') : r.source
     rows.push(`<button class="pb-row ${chosen ? 'chosen' : ''}" type="button" data-key="${kind}-${i}" data-do="press" data-task="entry" data-arg="${id}" data-id="${isOwn ? b.id : 0}" data-bid="${isSale ? b.offer : 0}" aria-pressed="${!!chosen}" title="${esc(top)} · ${bottom} ${small}">
-      <span class="pb-stamp ${glyph}">${tile(id)}</span><span><b>${esc(top)}</b><small>${bottom}</small></span>
+      <span class="pb-stamp ${glyph}">${d?foilArt(d):tile(id)}</span><span><b>${esc(top)}</b><small>${bottom}</small></span>
       <span class="pb-aux">${price}<small>${small}</small></span>
     </button>`)
   }
@@ -120,6 +122,7 @@ function drawArchive(s, v, m) {
       const id = (i + 77) % pressPlans.length
       append(id, null, id)
     }
+    for (const d of m.m.formulary || []) append(d.item,null,d.item)
   } else if (kind === 'own') {
     for (const b of [...m.owned].reverse()) append(b.item, b, b.id)
   } else if (kind === 'offers') {
@@ -140,7 +143,7 @@ function drawArchive(s, v, m) {
     log: '记录',
   }
   return `<aside class="pb-archive"><div class="pb-tabs">${(h ? ['own', 'catalog', 'offers', 'log'] : Object.keys(tabs)).map((k) => catalogButton(k, tabs[k], kind === k)).join('')}</div>
-   <label class="pb-search">${icon('search', 16)}<input type="search" data-pb="needle" placeholder="搜索型号、类别或编号" aria-label="搜索装备蓝图" maxlength="60" autocomplete="off" value="${esc(v.needle || '')}">${bt('clear', icon('close', 13), '', 'ghost', '清除搜索')}</label>
+   <label class="pb-search">${icon('search', 16)}<input type="search" data-pb="needle" placeholder="搜索型号、类别或编号" aria-label="搜索装备与制剂蓝图" maxlength="60" autocomplete="off" value="${esc(v.needle || '')}">${bt('clear', icon('close', 13), '', 'ghost', '清除搜索')}</label>
    <div class="pb-filter">${Object.entries(names)
      .map(([key, t]) => bt('filter', t, key, filter === key ? 'is-on' : ''))
      .join('')}</div>
@@ -178,6 +181,7 @@ function bay(s, v, m) {
    <div class="pb-bed" data-key="press-${item}-${selected}" data-persist data-press="1" data-solo="${v.solo ? 1 : 0}" data-reset="${v.resetBed || 0}" data-inspect="${v.preview ? 1 : 0}" data-role="${esc(v.heldPart || '')}" data-model="-1" data-equipment="${model}" data-explode="${v.unfold ? 1 : 0}" data-whole="${whole}" data-open="${open}" data-built-from="${job?.start || 0}" data-built-to="${job?.end || 0}">
      <img src="${art}" alt="${esc(gear.name)}" draggable="false">
    </div>
+   ${bt('restore', '重试 3D 预览', '', 'glass pb-restore', '装配台加载失败，当前显示离线渲染图。重试加载模型')}
    <div class="pb-caption"><span>${note}</span><h3>${esc(gear.name)}</h3></div>
    <div class="pb-status ${job ? 'lit' : ''}"><i></i>${status}</div>
    <div class="pb-camera">
@@ -625,7 +629,7 @@ export function render(s, v) {
   const m = decide(s, v)
   if (!m.m) return '<div class="pb-no">正在查询蓝图档案…</div>'
   const narrow = m.showList
-  const badges = `${flag('材料', 'ME ' + (m.sheet?.me || 0) + '%')}${flag('时间', 'TE ' + (m.sheet?.te || 0) + '%')}`
+  const badges = m.dose ? flag('制剂副本','每批 1 次') : `${flag('材料', 'ME ' + (m.sheet?.me || 0) + '%')}${flag('时间', 'TE ' + (m.sheet?.te || 0) + '%')}`
   return `<div class="pb" data-state="${m.receipt ? 'receipt' : m.mode}" data-job="${m.job?.id || 0}" data-part="${m.item}" data-sheet="${m.sheet?.id || 0}">
   <div class="pb-main ${v.preview ? 'pb-zoom' : ''} ${narrow ? 'show-list' : ''}">
    <div class="pb-port">${bt('view', icon(narrow ? 'right' : 'search', 16) + (narrow ? ' 返回作业台' : ' 选择蓝图'), '', 'pb-mobile')}
@@ -634,9 +638,9 @@ export function render(s, v) {
     <div class="pb-push"></div>${badges} ${bt('refresh', icon('repeat', 14), '', 'ghost', '刷新档案和报价')}
    </div>
    ${archive(s, v, m)}
-   <div class="pb-centre">${bay(s, v, m)}${relatives(s, m)}${selectionBar(s, m, v)}${v.checkFit ? installation(s, m, v) : materialTable(s, v, m)}</div>
+   ${m.dose?doseGallery(m):`<div class="pb-centre">${bay(s, v, m)}${relatives(s, m)}${selectionBar(s, m, v)}${v.checkFit ? installation(s, m, v) : materialTable(s, v, m)}</div>`}
    <section class="pb-work">
-     ${m.receipt ? delivery(s, m) : `<div class="pb-detail">${owner(s, m, v)}${explanation(s, m, v)}</div>${payment(s, v, m)}`}
+     ${m.dose ? doseRecord(s,m,v)+(m.mode==='discover'?doseFooter(m):payment(s,v,m)) : m.receipt ? delivery(s, m) : `<div class="pb-detail">${owner(s, m, v)}${explanation(s, m, v)}</div>${payment(s, v, m)}`}
    </section>
    ${queue(s, m, v)}
   </div>
@@ -659,10 +663,10 @@ export function invoice(s, m) {
             ? '开工后材料会立即投入，完成后在本站交付。'
             : ''
   form.className = 'pb-invoice'
-  form.innerHTML = `<div class="pb-signhead">${tile(item)}<span><b>${esc(gear.name)}</b><small>${esc(portName(m.port))} ${sheet ? sheetNo(sheet) : ''}</small></span></div>
+  form.innerHTML = `<div class="pb-signhead">${m.dose?foilArt(m.dose):tile(item)}<span><b>${esc(gear.name)}</b><small>${esc(portName(m.port))} ${sheet ? sheetNo(sheet) : ''}</small></span></div>
  ${mode === 'make' ? value('制造数量', count + ' 件') : mode === 'copy' ? value('副本可用次数', count + ' 次') : ''}
  ${mode === 'me' || mode === 'te' ? value('研究结果', 'ME ' + q.me + '% · TE ' + q.te + '%') : ''}
- ${mode === 'list' || mode === 'acquire' || mode === 'retire' ? value('蓝图', label(sheet)) + value('当前效率', 'ME ' + sheet.me + '% · TE ' + sheet.te + '%') : ''}
+ ${mode === 'list' || mode === 'acquire' || mode === 'retire' ? value('蓝图', label(sheet)) + (m.dose?'':value('当前效率', 'ME ' + sheet.me + '% · TE ' + sheet.te + '%')) : ''}
  ${mode === 'acquire' ? value('发布人', esc(m.sale.seller)) : ''}
  ${mode === 'list' ? value('合同总价', cash(m.request.price)) + value('有效期', '7 天') : ''}
  ${mode === 'buy' ? value('取得原件', '永久使用') : mode === 'redeem' ? value('取得副本', q.runs + ' 次') : ''}

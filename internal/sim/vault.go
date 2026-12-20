@@ -12,15 +12,16 @@ const vaultCount = 5
 const crateLootKM = 2.5
 
 type vaultMark struct {
-	Index    int       `json:"index"`
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Gap      float64   `json:"gap"`
-	Locked   bool      `json:"locked"`
-	Busy     bool      `json:"busy,omitempty"`
-	Open     bool      `json:"open"`
-	Tries    int       `json:"tries"`
-	Contents stockpile `json:"contents,omitempty"`
+	Print    *doseParcel `json:"print,omitempty"`
+	Index    int         `json:"index"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Gap      float64     `json:"gap"`
+	Locked   bool        `json:"locked"`
+	Busy     bool        `json:"busy,omitempty"`
+	Open     bool        `json:"open"`
+	Tries    int         `json:"tries"`
+	Contents stockpile   `json:"contents,omitempty"`
 }
 
 func (s surveySite) maxCrates() int {
@@ -214,6 +215,7 @@ func (s surveySite) cratesFor(p *pilot, r *roomDetails) {
 		mark := vaultMark{Index: i, ID: e.ID, Name: e.Name, Gap: distance(&p.ship, e), Locked: z.hasFix(p, e), Busy: reading != nil && reading != p, Open: s.Unlatched&(1<<i) != 0, Tries: s.leftAttempts(i)}
 		if mark.Open {
 			mark.Contents = s.contents(i)
+			mark.Print = s.labPrint(i)
 		}
 		r.Vaults = append(r.Vaults, mark)
 		if reading == p || mark.Gap < best {
@@ -285,7 +287,7 @@ func (h *clearingHouse) cacheOrder(p *pilot, c Command, s surveySite, now int64)
 		if distance(&p.ship, e) > crateLootKM {
 			return "需接近该容器至 2.5 km 内"
 		}
-		if why := p.stowReward(s.contents(i)); why != "" {
+		if why := h.recoverDossier(p, s, i, now); why != "" {
 			return why
 		}
 		s.Unlatched &^= 1 << i

@@ -371,6 +371,7 @@ function intake(s, v, b) {
  )}
  ${used ? note((install ? '更换将销毁已安装的植入体　' : '增效槽尚在使用　') + names(s, used), 'caution') : ''}
  ${a.risk ? note('每项不良反应由服务器独立判定，可同时触发多项。', 'caution') : ''}
+ ${a.dossier?go('industry','制剂蓝图与合同',{tab:'press',filterPlan:'dose',part:a.id},'small'):''}
  ${preflight(s, b, a)}${dataSheet(s, a)}</div>`
 }
 export function render(s, v, b, key) {

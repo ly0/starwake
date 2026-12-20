@@ -14,6 +14,7 @@ import { longitude, solarAction, solarCourt, stellarLabel, stellarLink } from '.
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel } from './yardmanifest.js'
 import { materialSelection, materialPanel, receiving } from './materialdesk.js'
+import { chosenDossier, dossierPicker } from './pressdoses.js'
 import { batchProblem, productionTraining } from './tooling.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
@@ -185,6 +186,7 @@ export function source(s, v) {
     ...(inspect ? { ...surveyParameters(v,n), ...siteQuery(v,n) } : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
+    ...chosenDossier(v,item(s,n)),
     count: number(v, 'runs', 1, 1, runLimit(item(s,n))),
   }
 }
@@ -979,7 +981,7 @@ function workshop(s, v, b, y, d) {
   const k = selectedType(s, v),
     a = item(s, k),
     n = number(v, 'runs', 1, 1, runLimit(a)),
-    m = b.item === k && y.plan?.batches === n && y.plan
+    m = b.item === k && y.plan?.batches === n && (!a.dossier || (b.request.blueprint||0)===(chosenDossier(v,a).blueprint||0)) && y.plan
   const invalid = batchProblem(v, 'runs', m?.ceiling || runLimit(a))
   const jobs = y.jobs || [],
     mine = jobs.filter((j) => j.user === s.id)
@@ -1010,6 +1012,7 @@ function workshop(s, v, b, y, d) {
  ${pair('产出', num(m.units) + ' 件')}${pair('耗时', remaining(m.seconds))}
  ${pair('安装费用', credit(m.fee))}${pair('产出体积', cubic(m.units * a.volume))}
  </div>`}
+ ${dossierPicker(s,v,a,m)}
  ${reactionFees(m)}
  ${productionTraining(s,b,a)}
  ${productionPanel(s,m.performance)}
@@ -1028,7 +1031,7 @@ function workshop(s, v, b, y, d) {
  }
  <div class="ct-card">
  ${title('生产队列', jobs.length + ' / 128')}
- ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? receiving(b,d,j,(y.console?.remote && item(s,j.product)?.fabrication?.formula ? y.console.distance||'' : accessAt(b,y,d)) || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : ''),work, y.console?.remote && item(s,j.product)?.fabrication?.formula) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件'+(j.private?' · 设施个人仓':'')) + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付')), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
+ ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? receiving(b,d,j,(y.console?.remote && item(s,j.product)?.fabrication?.formula ? y.console.distance||'' : accessAt(b,y,d)) || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : ''),work, y.console?.remote && item(s,j.product)?.fabrication?.formula) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件'+(j.private?' · 设施个人仓':'')) + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付'))+(j.blueprint?' · 蓝图 #'+j.blueprint+' 扣 '+j.units+' 次':''), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
  </div></div></div>`
 }
 function titleEditor(s, v, d) {
@@ -1399,6 +1402,7 @@ export function action(cmd, x, c, ev) {
 }
 export function change(k, el, c) {
   const { v } = c
+  if(/^dose[0-9]+$/.test(k)){c.need();c.refresh();return true}
   if(plotInput(k,c))return true
   if(k==='placeBody'||k==='base:select'||k==='feed:select')leavePlot(v)
   if (k === 'placeBody' || k === 'postMoon' || k==='relayBearing' || k==='solarLongitude') {

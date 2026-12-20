@@ -1,3 +1,4 @@
+import { chartworld } from './chartworld.mjs'
 import { game } from './harness.mjs'
 import { charter } from './chartpilot.mjs'
 import assert from 'node:assert/strict'
@@ -42,16 +43,21 @@ await game(
     await trade('clone')
     await wait(() => messages.workshop.pages.academic.file.clones?.length === 1)
     await stable('body')
+    await wait(() => !messages.self.change)
     await trade('swap')
     const swap = (await peek()).pages.academic.file
     assert.equal(swap.clones[0].implants[9], 5599)
     assert.equal(swap.implants[9], 0)
+    await wait(() => messages.self.change?.cause === 'swap')
+    await wait(() => !messages.self.change)
     await trade('swap')
     await set('增效剂与属性')
     await hit('jump', /^增效剂$/)
     await a.arrive('market')
     await wait(() => messages.workshop?.item === 6446)
-    await trade('dealer')
+    assert.equal((await peek()).vendor, 0)
+    await trade('takeAsk')
+    assert.equal((await peek()).stock[6446], 1)
     const q = await quote('dose')
     assert.match(q.warning, /分别判定/)
     assert.equal(q.wait, 2160)
@@ -72,6 +78,7 @@ await game(
     await close()
     await shortcut('clinic', 'n')
     await set('备用克隆')
+    await wait(() => !messages.self.change)
     await trade('swap')
     const final = (await peek()).pages.academic
     assert.equal(final.file.doses.length, 1)
@@ -90,5 +97,5 @@ await game(
     }
     console.log('PASS skillbook acquisition, progress, pause, injection, doses and clone switching')
   },
-  { states: [{ Docked: true, Credits: 1000000000 }] },
+  await chartworld('clinicDose'),
 )

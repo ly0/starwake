@@ -104,6 +104,8 @@ func TestRetortGrades(t *testing.T) {
 	p.Institute.Points[medicationSkill] = 0
 	denyDeck(t, w, p, 6540, r)
 	p.Institute.Points[medicationSkill] = courseThreshold(medicationSkill, 3)
+	denyDeck(t, w, p, 6540, r)
+	stageDossier(w, p, 6540, 20, p.berth())
 	m := testProduction(t, w, p, 6540, r)
 	if m.Service != "forge" || m.Inputs[8571] != 13 || m.Inputs[7144] != 8 || m.Reactor != nil {
 		t.Fatal(m)

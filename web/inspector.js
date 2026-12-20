@@ -302,6 +302,11 @@ export function inspector(game, chart) {
     const assembly = holder.dataset.press != null
     const casting = holder.dataset.casting != null
     const last = paired && tool?.paired ? tool : null
+    if (assembly && holder.pressFault) {
+      holder.dataset.pressFault = 'failed'
+      if (el) stop()
+      return
+    }
     if (casting && holder.castFault === 'failed') {
       if (el) stop()
       return
@@ -326,7 +331,7 @@ export function inspector(game, chart) {
     try {
       const { componentStage, pairedStage } = await import('./driveglass.js')
       if (!valid()) return
-      const processPose = assembly && (await import('./assembly.js')).processPose
+      const processPose = assembly && (await import('./pressrig.js')).processPose
       if (!valid()) return
       const stage = (local.stage = (paired ? pairedStage : componentStage)(preview.renderer, assembly))
       const source = paired
@@ -417,6 +422,11 @@ export function inspector(game, chart) {
       frame = requestAnimationFrame(step)
     } catch {
       if (tool === local) {
+        if (assembly && valid()) {
+          // Do not redownload a damaged rig on every network tick.
+          holder.pressFault = true
+          holder.dataset.pressFault = 'failed'
+        }
         if (casting && valid()) holder.castFault = 'failed'
         stop()
       }

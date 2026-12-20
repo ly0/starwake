@@ -68,24 +68,26 @@ type pressComparison struct {
 	Blocked  string       `json:"blocked,omitempty"`
 }
 type pressReport struct {
-	Compare   *pressComparison `json:"compare,omitempty"`
-	Type      string           `json:"type"`
-	Time      int64            `json:"time"`
-	Port      int              `json:"port"`
-	Docked    bool             `json:"docked"`
-	Credits   int              `json:"credits"`
-	Ledger    *printStore      `json:"ledger"`
-	Offers    []blueprintSale  `json:"offers,omitempty"`
-	Request   pressRequest     `json:"request"`
-	Quote     *pressQuote      `json:"quote,omitempty"`
-	Message   string           `json:"message,omitempty"`
-	Done      string           `json:"done,omitempty"`
-	Result    int64            `json:"result,omitempty"`
-	Proceeds  int              `json:"proceeds,omitempty"`
-	Pending   int              `json:"pending"`
-	Science   int              `json:"science"`
-	Specialty int              `json:"specialty"`
-	Shared    bool             `json:"shared,omitempty"`
+	Formulary []doseCard         `json:"formulary"`
+	Loyalty   [workshopCount]int `json:"loyalty"`
+	Compare   *pressComparison   `json:"compare,omitempty"`
+	Type      string             `json:"type"`
+	Time      int64              `json:"time"`
+	Port      int                `json:"port"`
+	Docked    bool               `json:"docked"`
+	Credits   int                `json:"credits"`
+	Ledger    *printStore        `json:"ledger"`
+	Offers    []blueprintSale    `json:"offers,omitempty"`
+	Request   pressRequest       `json:"request"`
+	Quote     *pressQuote        `json:"quote,omitempty"`
+	Message   string             `json:"message,omitempty"`
+	Done      string             `json:"done,omitempty"`
+	Result    int64              `json:"result,omitempty"`
+	Proceeds  int                `json:"proceeds,omitempty"`
+	Pending   int                `json:"pending"`
+	Science   int                `json:"science"`
+	Specialty int                `json:"specialty"`
+	Shared    bool               `json:"shared,omitempty"`
 }
 
 func (q *pressQuote) block(reason string) *pressQuote {
@@ -150,7 +152,7 @@ func (z *sector) pressReport(p *pilot, req *pressRequest, now int64) pressReport
 	d := h.Markets.prints(p.ID)
 	port := z.berth()
 	v := h.Markets.Venues[port]
-	m := pressReport{Type: "press", Port: port, Time: now, Docked: p.Docked && z.port.Kind == "station", Credits: p.Credits, Ledger: d.copy(), Specialty: z.specialty()}
+	m := pressReport{Formulary: formulary(), Loyalty: p.Equipment.Loyalty, Type: "press", Port: port, Time: now, Docked: p.Docked && z.port.Kind == "station", Credits: p.Credits, Ledger: d.copy(), Specialty: z.specialty()}
 	if a != nil {
 		m.Proceeds = a.Proceeds
 	}
@@ -198,6 +200,18 @@ func (z *sector) quotePress(p *pilot, m *pressReport, d *printStore, v *venue, n
 	req := m.Request
 	q := &pressQuote{}
 	plan := productionPlan(req.Item)
+	if d := dosePlan(req.Item); d != nil {
+		source := "site"
+		if d.Issuer != 0 {
+			source = "loyalty"
+		}
+		plan = &pressPlan{Source: source, Runs: d.Runs, Price: d.Cost, LP: d.LP}
+		switch req.Action {
+		case "redeem", "acquire", "retire", "pack", "store", "list", "cancel":
+		default:
+			return q.block("制剂副本只可在制造设施投产，不能研究或复制")
+		}
+	}
 	if plan == nil || len(req.Action) > 12 || req.Count < 0 || req.Count > maxBlueprintRuns ||
 		req.Price < 0 || req.Price > maxUnitPrice || req.Plate < 0 || req.Job < 0 || req.Offer < 0 {
 		return q.block("请重新选择装备蓝图")
@@ -208,7 +222,7 @@ func (z *sector) quotePress(p *pilot, m *pressReport, d *printStore, v *venue, n
 	if d.Ref >= maxEquipmentOrder {
 		q.block("档案流水已达上限")
 	}
-	g := codex.Hardware[req.Item]
+	g := pressArticle(req.Item)
 	b := d.sheet(req.Plate)
 	n := req.Count
 	switch req.Action {
@@ -265,6 +279,9 @@ func (z *sector) quotePress(p *pilot, m *pressReport, d *printStore, v *venue, n
 			return q.block("先取得可用的蓝图")
 		}
 		q.ME, q.TE, q.Runs = b.ME, b.TE, b.Runs
+		if b.Forge != 0 {
+			return q.block("请先交付占用蓝图的制剂工单")
+		}
 		if b.Port != m.Port && !(req.Action == "store" && b.Port == printHold) {
 			return q.block("蓝图不在本港")
 		}

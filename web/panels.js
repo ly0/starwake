@@ -60,7 +60,7 @@ const screens = {
     workshop,
     {
       design: '蓝图库',
-      press: '装备蓝图',
+      press: '蓝图档案',
       colonies: '行星生产',
       estates: '远港设施',
       jobs: '生产队列',
@@ -91,7 +91,7 @@ const screens = {
       tenders: '云海交换所',
       parcel: '舰船市场',
       parts: '舰船装备',
-      press: '装备蓝图',
+      press: '蓝图档案',
       books: '技能书',
       merchant: '星际商路',
       book: '玩家订单',

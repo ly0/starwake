@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>青鸟峭壁的四班人</h2><p>驾驶苍原迎战两波守卫，换折镜解析监测台。再接手夏汐精炼厂的夜班工单。</p></div>${linkArrow(guide('assay-265'),'看四份交班记录')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>一份蓝图还能做几批</h2><p>按 Shift+U 查 32 种制剂蓝图。带着副本去制造中心，或把剩余次数转让给其他驾驶员。</p></div>${linkArrow(guide('formulary-266'),'查看制剂蓝图')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

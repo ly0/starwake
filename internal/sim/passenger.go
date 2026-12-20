@@ -92,6 +92,9 @@ func (s surveySite) patrolCache(room int) stockpile {
 // Validate the entire parcel before modifying hold space or a shared cache.
 // The hull rounds up its total occupied volume once, not each individual stack.
 func (p *pilot) stowReward(items stockpile) string {
+	return p.stowWithPaper(items, 0)
+}
+func (p *pilot) stowWithPaper(items stockpile, extra int) string {
 	if len(items) == 0 {
 		return "补给已经取走"
 	}
@@ -102,8 +105,8 @@ func (p *pilot) stowReward(items stockpile) string {
 	}
 	used := p.holdLitres(p.Load)
 	delta := (used+items.litres()+999)/1000 - (used+999)/1000
-	if delta > p.room() {
-		return fmt.Sprintf("还需腾出 %d m³ 货舱，物资仍留在原处", delta-p.room())
+	if delta+extra > p.room() {
+		return fmt.Sprintf("还需腾出 %d m³ 货舱，物资仍留在原处", delta+extra-p.room())
 	}
 	for _, k := range items.ids() {
 		p.Load.add(k, items[k])

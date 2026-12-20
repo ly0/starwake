@@ -89,6 +89,22 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "clinicDose" {
+		*clock = time.Now().Unix()
+		p := slotPilot(t, w, ids[0], 0, 0)
+		p.Credits = 1000000000
+		trader := slotPilot(t, w, ids[1], 0, 0)
+		stageOrder(w, trader, trader.berth(), stockpile{6446: 1})
+		doDeck(t, w, trader, 6446, workRequest{Action: "ask", Price: 4027, Days: 7, Count: 1})
+		saveChartFixture(t, w, path, p, trader)
+		return
+	}
+	if os.Getenv("SW_TEST_STAGE") == "formulary" {
+		*clock = time.Now().Unix()
+		a, b := formularyPair(t, w, ids)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "retorts" {
 		*clock = time.Now().Unix()
 		a, b, _ := retortPair(t, w, ids)

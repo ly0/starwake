@@ -93,15 +93,16 @@ type hardpoint struct {
 	Done    int64  `json:"done,omitempty"`
 }
 type factoryJob struct {
-	Private bool   `json:"private,omitempty"`
-	ID      int64  `json:"id"`
-	User    string `json:"user"`
-	Product int    `json:"product"`
-	Units   int    `json:"units"`
-	Service string `json:"service"`
-	Since   int64  `json:"since"`
-	Until   int64  `json:"until"`
-	Pause   int64  `json:"pause,omitempty"`
+	Blueprint int64  `json:"blueprint,omitempty"`
+	Private   bool   `json:"private,omitempty"`
+	ID        int64  `json:"id"`
+	User      string `json:"user"`
+	Product   int    `json:"product"`
+	Units     int    `json:"units"`
+	Service   string `json:"service"`
+	Since     int64  `json:"since"`
+	Until     int64  `json:"until"`
+	Pause     int64  `json:"pause,omitempty"`
 }
 
 func (x *stead) clone() *stead {

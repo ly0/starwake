@@ -13,6 +13,7 @@ import (
 // current grid + ledger. A report is also the only source of a signature for
 // the second click. State-affecting closures only run on the latter path.
 type workRequest struct {
+	Blueprint       int64            `json:"blueprint,omitempty"`
 	Feed            string           `json:"feed,omitempty"`
 	Dispatch        string           `json:"dispatch,omitempty"`
 	Bin             string           `json:"bin,omitempty"`
@@ -44,6 +45,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Debit       *printDebit       `json:"debit,omitempty"`
 	Cut         *scrapCut         `json:"cut,omitempty"`
 	Factory     *factoryReceipt   `json:"factory,omitempty"`
 	Production  *productionRecord `json:"production,omitempty"`
@@ -358,7 +360,7 @@ func (t *workTx) prepare() {
 			return
 		}
 	}
-	if len(q.Cargo) > 0 {
+	if extra := q.paperSpace(); len(q.Cargo) > 0 || extra > 0 {
 		cargo := p.Load.copy()
 		for id, n := range q.Cargo {
 			if product(id) == nil || cargo[id]+n < 0 || cargo[id]+n > maxDeposit {
@@ -371,7 +373,7 @@ func (t *workTx) prepare() {
 			}
 			cargo.add(id, n)
 		}
-		if p.holdSpace(cargo)-p.holdSpace(p.Load) > p.room() {
+		if p.holdSpace(cargo)-p.holdSpace(p.Load)+extra > p.room() {
 			q.Blocked = "船舱空间不足"
 			return
 		}

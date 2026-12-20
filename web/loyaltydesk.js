@@ -153,6 +153,13 @@ function sheet(s, v, m) {
  </section>`
 }
 
+function prescriptions(s,issuer) {
+  if(!s.features?.industryPrints)return ''
+  const rows=s.products?.articles.filter(x=>x.dossier?.issuer===issuer)||[]
+  if(!rows.length)return ''
+  return `<section class="rx-issuer"><b>制剂蓝图 · 机构兑换</b>${rows.map(a=>go('industry',`<img src="/art/formulary/${a.dossier.feed}.webp" alt=""><span>${esc(a.name)}<small>${num(a.dossier.lp)} LP + ${cash(a.dossier.cost)} · ${num(a.dossier.runs)} 次</small></span>`,{tab:'press',filterPlan:'dose',part:a.id,newSheet:true},'lp-visit')).join('')}</section>`
+}
+
 function inspection(s, v, m) {
   const row = m.chosen
   if (!row) return '<section class="lp-empty lp-nothing">选择一件装备查看所需技能和代理人。</section>'
@@ -194,6 +201,7 @@ function inspection(s, v, m) {
     </div>
     <div class="lp-links">${go('market', '忠诚商店', { ...order, view: 'lp', issuer: g.corp }, 'lp-primary')}${go('market', m.resale ? '查看收购' : '市场详情', order, 'lp-visit')}${go('market', '属性比较', { ...order, launchComparison: true }, 'lp-visit')}</div>
     ${bp?.source === 'loyalty' ? go('industry', '蓝图副本 × ' + bp.runs + ' 次　' + num(bp.lp) + ' LP + ' + cash(bp.price), { tab:'press', part:id, newSheet:true },'lp-visit lp-print') : ''}
+    ${prescriptions(s,org.id)}
     <div class="lp-agency">${mission(s, org.id)}${short ? `<p class="lp-more">仅靠本机构委托，还需结算 ${Math.ceil(short / 160)} 份。</p>` : ''}</div>
     </section>`
 }

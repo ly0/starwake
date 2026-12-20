@@ -4,7 +4,7 @@ import * as T from 'three'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { cast } from '../web/fitmedia.js'
-import { mountPress, processPose } from '../web/assembly.js'
+import { mountPress, processPose } from '../web/pressrig.js'
 import { unpackCasting, linkage, positionParts, template } from '../web/partsweep.js'
 import catalog from '../internal/sim/catalog.json' with { type: 'json' }
 const read = (file, key) =>

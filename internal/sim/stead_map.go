@@ -162,6 +162,7 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 			}
 		}
 	}
+	h.lostDossiers(x)
 	h.nets.publish(h.Yards[x.ID], nil)
 	delete(h.Yards, x.ID)
 	delete(h.Claims, x.ID)
@@ -516,6 +517,7 @@ func (t *workTx) listYards() {
 			if j.User == p.ID || owned {
 				if j.User != p.ID {
 					j.Private = false
+					j.Blueprint = 0
 				}
 				v.Jobs = append(v.Jobs, j)
 			}

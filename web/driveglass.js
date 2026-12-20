@@ -317,7 +317,7 @@ export function componentStage(renderer, production = false) {
     }
     if (stamp !== request || disposed || signal.aborted) return
     if(production && !rig) {
-      const {assemblyRig} = await import('./assembly.js')
+      const {assemblyRig} = await import('./pressrig.js')
       if (stamp !== request || disposed || signal.aborted) return
       const bay = await assemblyRig(signal, part=>create(part))
       if (stamp !== request || disposed || signal.aborted) {

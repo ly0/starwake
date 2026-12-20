@@ -56,7 +56,7 @@ export function reactorPath(book, a) {
   if (dose(a))
     return {
       headline: '制造中心 · 浓缩液制剂',
-      hint: '先在生化反应炉制取浓缩液，再到制造中心与矿物一起加工。制造和使用的技能要求各自核对。',
+      hint: (a.dossier?.issuer?'按 Shift+U 在制剂目录兑换副本。':'在蒸馏厂和镜港密档解码取得副本，或购买玩家合同。')+'制造中心每批消耗一次蓝图，并投入浓缩液与矿物。制成后可挂玩家卖单。',
       kit: [8518, ...Object.keys(work.inputs).map(Number)],
     }
   if (a.id >= 8522 && a.id <= 8527) {

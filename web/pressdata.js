@@ -22,11 +22,31 @@ export const modes = {
   seal: '转至标准品仓库',
   lost: '发明未成功',
 }
-export const issue = { original: '原件', loyalty: '势力', adaptation: '改良', invention: '发明' }
-export const pressId = (s, v) => (s.catalog?.pressPlans?.[v.part] ? v.part : 77)
+export const issue = {
+  site: '勘探',
+  original: '原件',
+  loyalty: '势力',
+  adaptation: '改良',
+  invention: '发明',
+}
+export const cardFor = (s, id) => id >= 5000 && s.press?.formulary?.find((x) => x.item === id)
+export const pressId = (s, v) => (s.catalog?.pressPlans?.[v.part] || cardFor(s, v.part) ? v.part : 77)
 export const availableReport = (s) =>
-  s.press && s.press.port === herePort(s) && s.press.docked === !!s.self?.docked ? s.press : null
-export const itemPlan = (s, id) => s.catalog.pressPlans[id]
+  s.press &&
+  s.press.port === (s.self?.citadel ? s.scene.sector.id : herePort(s)) &&
+  s.press.docked === (!!s.self?.docked && !s.self?.citadel)
+    ? s.press
+    : null
+export const itemPlan = (s, id) => {
+  const d = cardFor(s, id)
+  return d
+    ? { source: d.issuer ? 'loyalty' : 'site', runs: d.runs, price: d.cost || 0, lp: d.lp || 0 }
+    : s.catalog.pressPlans[id]
+}
+export const gearFor = (s, id) => {
+  const d = cardFor(s, id)
+  return d ? { name: d.name, category: '制剂蓝图', corp: d.issuer } : s.catalog.hardware[id]
+}
 export const maxRuns = (op, sheet) =>
   op === 'copy'
     ? 25
@@ -65,11 +85,12 @@ export function decide(s, v) {
       (v.sheet && (m?.ledger?.jobs || []).find((j) => j.plate === v.sheet)))
   if (selectedJob) item = selectedJob.item
   const plan = itemPlan(s, item)
-  const gear = s.catalog.hardware[item]
+  const dose = cardFor(s, item)
+  const gear = gearFor(s, item)
   const { blueprints: owned = [], jobs = [], log = [] } = m?.ledger || {}
   const offers = m?.offers || [],
     port = herePort(s)
-  const idle = (b) => !b.offer && !jobs.some((j) => j.plate === b.id)
+  const idle = (b) => !b.offer && !b.forge && !jobs.some((j) => j.plate === b.id)
   const local = (b) => b.port === port && idle(b)
   const original = (k) => owned.find((b) => b.item === k && local(b) && !b.runs)
   const localSheet = (k) => original(k) || owned.find((b) => b.item === k && local(b))
@@ -91,7 +112,8 @@ export function decide(s, v) {
       : localSheet(item) ||
         possible.find((b) => b.port === port && jobs.some((j) => j.item === item && j.plate === b.id)) ||
         possible.find((b) => b.port === -1) ||
-        possible.find((b) => b.port === port)
+        possible.find((b) => b.port === port) ||
+        (dose && possible[0])
   let sheet = v.newSheet ? null : selected
   if (selectedJob) sheet = owned.find((b) => b.id === selectedJob.plate)
   const job = selectedJob || (!v.contract && sheet && jobs.find((j) => j.plate === sheet.id))
@@ -116,6 +138,12 @@ export function decide(s, v) {
     sheet = null
     mode = plan.source === 'loyalty' ? 'redeem' : 'buy'
   }
+  if (dose && !contract) {
+    if (sheet?.forge || (sheet && sheet.port >= 0 && sheet.port !== port) || (!sheet && !dose.issuer))
+      mode = 'discover'
+    else if (sheet && !sheet.offer && sheet.port === port && !['pack', 'list', 'retire'].includes(mode))
+      mode = 'pack'
+  }
   const count = Math.max(1, Math.min(v.batch || 1, maxRuns(mode, sheet)))
   const request = { action: mode, item }
   if (sheet) request.plate = sheet.id
@@ -128,11 +156,12 @@ export function decide(s, v) {
     if (v.fillOrder) request.purchase = true
   }
   if (mode === 'invent' && v.keyStone) request.stabilize = true
-  const ready = m && samePressRequest(m.request, request) && !!m.quote
-  const q = ready ? m.quote : null
+  const readOnly = mode === 'discover'
+  const ready = m && (readOnly || (samePressRequest(m.request, request) && !!m.quote))
+  const q = ready && !readOnly ? m.quote : null
   const invalid =
     v.invalid && (v.invalid === 'ask' ? mode === 'list' : ['me', 'te', 'make', 'copy'].includes(mode))
-  const quoteReady = ready && !!q.key && !q.blocked && !invalid
+  const quoteReady = ready && !!q?.key && !q.blocked && !invalid
   const remote = sheet && sheet.port >= 0 && sheet.port !== port
   const catalog = s.catalog
   const root = plan.base || item
@@ -145,6 +174,7 @@ export function decide(s, v) {
     receipt,
     showList,
     request,
+    dose,
     item,
     gear,
     plan,
@@ -180,7 +210,8 @@ export function ask(s, v) {
   }
   const { request } = decide(s, v)
   v.requested = performance.now()
-  s.request('press', { press: request })
+  if (request.action === 'discover') s.request('press')
+  else s.request('press', { press: request })
 }
 export function clearPress(id = 77, patch = {}) {
   return {
