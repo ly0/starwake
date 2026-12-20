@@ -1313,6 +1313,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 			p.Crystal.Linked = p.linkedPrism
 		}
 		p.Descent = z.publicAir(p)
+		p.Footprint = p.currentFootprint()
 		p.Helm = p.helmReading()
 		p.Tether.Work = p.shoreSchedule()
 		if p.practice == nil {

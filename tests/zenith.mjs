@@ -27,6 +27,9 @@ await game(
       assert.ok(view[0] >= view[1] - 2 && view[2] >= view[3] - 2 && !view[4] && view[5] > 100, view.join(','))
     }
     await check()
+    assert.match(await desk.locator('.pd-offset').innerText(), /距航标/)
+    assert.match(await desk.locator('.pd-note').textContent(), /航标高度/)
+    assert.equal(await desk.locator('[data-globe=descent]').isVisible(),false)
     await snapshot('ocean')
     await pick(18)
     await sleep(450)
@@ -90,6 +93,7 @@ await game(
     await snapshot('aligned')
     await click('[data-act=commitFold]')
     await arrival(4)
+    assert.equal(await p.locator('#deep-card [data-act=landingDesk]').count(),0)
     await snapshot('primary')
     await p.reload()
     await wait((way) => messages.self && messages.scene?.sector?.orbit === way, where(4))

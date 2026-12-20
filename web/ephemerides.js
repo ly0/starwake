@@ -4,6 +4,21 @@ import { stellarRadius } from './limbfix.js'
 import { orbitalAddress, observationWay, reachKind, night, realmOf, seaAtlas, outerDigits } from './reach.js'
 import { hostWay } from './orbitaddress.js'
 
+// One cached chart for the current orbit. The sky, overview and course
+// panel can be refreshed several times per frame.
+let local
+export function localCelestial(sector) {
+  if (!sector || reachKind(sector.orbit) !== 29) return
+  if (!local || local.id !== sector.id || local.home !== sector.orbit)
+    local = celestialIndex(sector.id, sector.orbit)
+  return local?.current?.here ? local.current : undefined
+}
+export function surveyAction(s, host) {
+  const b = localCelestial(s.scene?.sector)
+  if (!b || b.sun || b.host !== host || !s.self || s.self.docked || !s.descent) return ''
+  if (['slip', 'spool', 'cross', 'jump'].includes(s.self.action)) return ''
+  return b.solid ? '行星登陆' : '轨道考察'
+}
 export function celestialIndex(id, home) {
   const star = stars[id],
     realm = realmOf(id, home)
@@ -24,6 +39,7 @@ export function celestialIndex(id, home) {
     const tint = sun ? starTints[star.star] : pigments[terrain]
     const key = sun ? 'sun' : 'b' + host
     const area = {
+      solid: !sun && !broken && terrain !== 1 && terrain !== 6,
       host,
       way,
       key,

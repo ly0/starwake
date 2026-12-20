@@ -182,6 +182,7 @@ export function embark(plan, k) {
  <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
  ${!solid ? '<p class="da-info">没有连续固体地表。可在轨道切换航向、追踪和采集信号。</p>' : ''}
  <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ ${pads ? '<p class="da-approach-note"><b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。</p>' : ''}
  <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>
  ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
  <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>

@@ -26,6 +26,7 @@
 }
 #body-menu .bm-transit {
   display: flex;
+  gap: 6px;
   padding: 0 9px 7px;
 }
 #body-menu .bm-transit button {

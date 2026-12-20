@@ -59,6 +59,7 @@ const paths = [
   'M16 3 4 9v6l12 14 12-14V9zM16 9v14M9 12l7 6 7-6M5 28l4-5m18 5-4-5',
   'M3 6h9v7H3zM21 3h8v8h-8zM12 21h9v8h-9zM7 13v12h5m4-4v-5h9v-5M12 9h4V6h5',
   'M11 3h10m-8 0v9l-9 13 2 4h20l2-4-9-13V3M9 19h14m-8 4h1m3 2h2',
+  'M16 3v14m-6-6 6 6 6-6M3 22l6-5m20 5-6-5M3 24q13-8 26 0M7 28h18',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -91,7 +92,11 @@ function pick(card) {
   }
   one('#courses button[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   one('#location').textContent =
-    (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰') + ' · 北辰航路署'
+    (course === 'landfall'
+      ? '白鹿径 VI'
+      : ['dew', 'cordon', 'cask'].includes(course)
+        ? '青鸟峭壁'
+        : '霜降峰') + ' · 北辰航路署'
   one('#image').src = '/yard/' + course
   one('#time').textContent = plan.time
   one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
@@ -116,6 +121,21 @@ function guide(visible) {
 }
 function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
+  if (selected.course === 'landfall' && step < 3) {
+    const tip = [
+      '',
+      '正在进近。等登陆舰停在平台上方，看到「净空确认」再按 F。',
+      '平台净空确认。按 F 放下起落架，等支脚落稳。',
+      '按 L 打开地图，选 A-01 雾杉谷，再按 R 引导至平台。',
+      '选中光藻簇 · 01 后，关掉地图，在目标附近按 C 采样。',
+      '采样中。保持停驻，等测绘站确认。',
+      '等待登陆舰与母舰会合。升轨完成后还要交接样品。',
+      '点「任务面板」重新出动，选 A-01 雾杉谷并点「引导进近」。',
+      '正在落地。支脚承重后就能采样。',
+      '离开样区了。按 L 选「光藻簇 · 01」，再按 R 飞回采样点。',
+    ][route]
+    if (tip) steps[step] = tip
+  }
   if (selected.course === 'slipway') {
     if (route & 1) [steps[0], steps[1]] = [steps[1], steps[0]]
     if (route & 2) steps[2] = '四个市场清算段都在本站，选择「本站仓库」并点「开始生产」。'

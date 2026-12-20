@@ -171,6 +171,7 @@ type Self struct {
 	// The compact transport identifies the private record by this first field.
 	Type         string           `json:"type"` // "self"
 	Descent      *descentView     `json:"descent,omitempty"`
+	Footprint    fieldStamp       `json:"footprint,omitzero"`
 	DefenseDeck  *deckStatus      `json:"defenseDeck,omitempty"`
 	Systems      *systemView      `json:"systems,omitempty"`
 	Waves        *waveReport      `json:"waves,omitempty"`

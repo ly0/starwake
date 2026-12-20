@@ -3,7 +3,10 @@ import { coolingBerth, portWarning } from './berthwatch.js'
 // survey from this location can supply gate, lock or timer information.
 import { effects, skyCaption } from './fieldnotes.js'
 import { icon, escapeHTML as esc } from './icons.js'
-import { reachName, reachKind, reachClass, boundaryGap, night, realmOf, isolated } from './reach.js'
+import { reachName, reachKind, reachClass, boundaryGap, night, realmOf, isolated, realmName } from './reach.js'
+import { localCelestial } from './ephemerides.js'
+import { stars } from './galaxy.js'
+import { count } from './flightcards.js'
 
 import {range3} from './spatial.js'
 import { labModel } from './sortietags.js'
@@ -215,8 +218,21 @@ export function situation(s) {
     }
   }
   if (k === 29) {
-    if ((i >>> 8) & 262143) return {...profile,title:'临空轨道',label:night(i)?'渊海':'',detail:'临空导航 · 接入本地登陆舰',op:'landingDesk',hint:'登陆与轨道考察',key:'Shift + L',progress:100}
-    return {...profile,title:'临空轨道',label:night(i)?'渊海':'',detail:'从本舰观察天体与轨道',op:'planetDesk',hint:'临空导航',key:'Shift + L',progress:100}
+    const body = localCelestial(s.scene.sector)
+    const title = body ? realmName(stars[id], i) + ' ' + body.code : '临空轨道'
+    const orbit = { ...profile, kind: 'planet', title, label: body?.kind || '', key: 'Shift + L', progress: 100 }
+    if (!body || body.sun)
+      return { ...orbit, detail: '从本舰观察天体与轨道', op: 'planetDesk', hint: '临空导航' }
+    const log = s.self.footprint?.way === i ? s.self.footprint : null
+    const height = Math.round(body.height).toLocaleString('en-US') + ' km'
+    const recorded = count(log?.seen), pending = recorded - count(log?.handed)
+    const note = log
+      ? [log.visits && '着陆 ' + log.visits + ' 次', recorded && '考察 ' + recorded + ' 项', recorded && (pending ? '待交接 ' + pending + ' 项' : '已交接')].filter(Boolean).join(' · ')
+      : body.solid ? '引导进近 · 净空确认后按 F 着陆' : '无连续固体地表 · 可采集轨道信号'
+    return {
+      ...orbit, detail: '临空导航 · 航标高度 ' + height, extra: note,
+      op: 'landingDesk', hint: body.solid ? '登陆与轨道考察' : '轨道考察',
+    }
   }
   if (k === 15 || k === 14) {
     return {
@@ -383,7 +399,7 @@ export function watchField(s, update) {
     }
     return
   }
-  if (k && ![12, 14, 15, 21, 22, 23].includes(k)) {
+  if (k && ![12, 14, 15, 21, 22, 23, 29].includes(k)) {
     const t = performance.now()
     const key = s.scene.sector.id + '/' + i
     const panel = document.getElementById('dialog')

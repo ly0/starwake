@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿雾杉谷的林线飞行</h2><p>从树梢上方飞往水面，回望山谷，再掉头飞回停机坪。</p></div>${linkArrow(guide('treeline-270'),'查看低空飞行')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷首航</h2><p>临时驾驶员已在白鹿径 VI。引导登陆舰穿过云层，带回林间的第一批光藻簇。</p></div>${linkArrow(guide('firstflight-271'),'开始首次登陆')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -1,0 +1,43 @@
+package sim
+
+import (
+	"bytes"
+	"testing"
+)
+
+func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop) {
+	t.Helper()
+	site := s.Landing
+	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != "光藻簇" || site.Name != "白鹿径 VI" || site.Sample.Units < 1 || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
+		t.Fatal("initial assignment", site)
+	}
+	launch := flightCmd(p, "launch", 0)
+	launch.Pulse = 1
+	if v := w.Command(p.ID, launch); len(v) > 0 || p.nearFlight == nil {
+		t.Fatalf("launch: %s", v)
+	}
+	phaseBy(t, w, p, "air", 176)
+	radio(w, p, "gear")
+	phaseBy(t, w, p, "ground", 30)
+	radio(w, p, "select", 8)
+	radio(w, p, "scan")
+	steps(w, readFrames)
+	if v := p.nearFlight.Seen; v.Ports != 1 || v.Seen != 32 || v.Handed != 0 || p.Load[site.Sample.ID] != 0 || p.currentFootprint() != (fieldStamp{}) {
+		t.Fatal("incomplete geology", v)
+	}
+	radio(w, p, "return")
+	phaseBy(t, w, p, "", 160)
+	mark := p.currentFootprint()
+	if mark != (fieldStamp{site.Way, 1, 1, 32, 32}) || p.Load[site.Sample.ID] != site.Sample.Units {
+		t.Fatal("not delivered", mark, p.Load)
+	}
+	q := Self{Type: "self", Footprint: mark}
+	if !bytes.Contains(q.packet(true), []byte(`"footprint"`)) {
+		t.Fatal("compact client lost delivery")
+	}
+	b, _ := bodyAt(site.Sector, 1)
+	w.placeInRealm(p, mouth{site.Sector, b.orbit()}, axis3{x: 1})
+	if p.currentFootprint() != (fieldStamp{}) {
+		t.Fatal("wrong orbit")
+	}
+}

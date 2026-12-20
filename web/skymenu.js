@@ -1,3 +1,4 @@
+import { surveyAction } from './ephemerides.js'
 import { stationIssue } from './stationpass.js'
 import {isolated,archiveStar} from './reach.js'
 import {placeWheel} from './placewheel.js'
@@ -107,8 +108,15 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
         (r.here ? '' : enable('pin', 'ruler', '从此测距')) +
         enable('reset', 'location', '回到本舰', true)
       )
-    if (r.kind === 'family') return orbit + enable('globe','planet','临空导航') + enable('children', 'orbit', '展开行星与卫星', true)
-    if (r.kind==='body')return orbit + enable('globe','planet','临空导航') + (r.here?enable('depart','scan','探测',true):enable('course','optical','航程') + enable('warp','send','作业区',true,needsCharge(s,r.id)))
+    if (r.kind === 'family' || r.kind === 'body') {
+      const visit = surveyAction(s, r.id)
+      const globe = orbit + enable('globe', 'planet', '临空导航')
+      const open = visit ? enable('descent', 'lift', visit, true) : ''
+      if (r.kind === 'family') return globe + open + enable('children', 'orbit', '展开行星与卫星', !visit)
+      return globe + open + (r.here
+        ? enable('depart', 'scan', '探测', true)
+        : enable('course', 'optical', '航程') + enable('warp', 'send', '作业区', !visit, needsCharge(s, r.id)))
+    }
     const issue = r.kind === 'port' ? stationIssue(s, r.id) : ''
     const charge = !r.here && needsCharge(s, r.id)
     const dock = wasDocked ? '离港后' : ''
@@ -188,11 +196,13 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
     const r = active
     if (!r) return
     const move = !r.here && r.kind !== 'star' && !comparing() && r.kind !== 'family'
+    const visit = (r.kind === 'body' || r.kind === 'family') && !comparing() && surveyAction(s, r.id)
     const title = nameOf(r)
     const facts = r.site
       ? [r.sub, r.site.banner, dockIssue(s, r.site) || r.site.status].filter(Boolean)
       : indexFacts(model, r)
-    const time = move
+    if (visit) facts[0] = '作业区距此 ' + r.text
+    const time = visit ? '已抵达临空航标' : move
       ? '折航 ' + r.time.toFixed(1) + ' 秒'
       : r.kind === 'star'
         ? r.path.length + ' 跳'
@@ -216,11 +226,12 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
     if (!active || comparing() || active.site || active.here || active.kind === 'star' || active.kind === 'family')
       return
     const low = needsCharge(s, active.id)
+    const visit = active.kind === 'body' && surveyAction(s, active.id)
     const value = q('readout').querySelector('em')
     if (Boolean(value.dataset.low) === low) return
     if (low) value.dataset.low = '1'
     else delete value.dataset.low
-    value.textContent = low
+    value.textContent = visit ? '已抵达临空航标' : low
       ? '等待电容 ' + foldCost(s, active.id)
       : '折航 ' + active.time.toFixed(1) + ' 秒'
     for (const b of q('buttons').querySelectorAll('[data-sky-op=warp],[data-sky-op=depart]'))
@@ -405,6 +416,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
     if (r.site && !comparing() && ['citadelDock', 'citadelVisit', 'citadelWarp', 'citadelRename', 'citadelPlot', 'citadelScale'].includes(op))
       return act(op, r.site.id)
     if (op === 'globe') return s.planetDesk.show(r.id)
+    if (op === 'descent' && surveyAction(s, r.id)) return s.descent.open()
     if (op === 'here') return panel.open('map', { tab: 'orbits', system: origin, way: home })
     if (op === 'map' || op === 'region')
       return panel.open('map', {

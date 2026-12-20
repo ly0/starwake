@@ -1,5 +1,6 @@
 import { bodyName, orbitalCode, stars, gateKey, gateDest, offices } from './galaxy.js'
 import { globeComparison } from './sensors.js'
+import { surveyAction } from './ephemerides.js'
 import { angle } from './parallax.js'
 import { attach, family, kilometre, span } from './bodylinks.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -162,6 +163,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
     root.style.setProperty('--accent', q.tint)
     root.dataset.body = q.key
     const a = stars[id]
+    const visit = surveyAction(s, q.way)
     const familyTitle = bodyName(id, a.ways[q.way][2] + 4)
     const brief = rows
       .map((r) => {
@@ -186,7 +188,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
       <button data-limb="close" aria-label="关闭轨道设施">${icon('close', 16)}</button>
     </div>
     <div class="bm-stats"></div>
-    <div class="bm-transit">${control('globe','临空导航 · '+esc(q.name),'orbit',true)}</div>
+    <div class="bm-transit">${control('globe',visit ? '临空导航' : '临空导航 · '+esc(q.name),'orbit',!visit)}${visit ? control('descent',visit,'lift',true) : ''}</div>
     <div class="bm-views">${control('center', '对准天体', 'focus')}${control('glass', '观测镜', 'optical')}${control('chart', '轨道图', 'planet')}</div>
     <div class="bm-heading"><span>${esc(familyTitle)} 及其卫星</span><small>航标距离</small></div>
     <div class="bm-links">${brief}</div><div class="bm-detail"></div><footer></footer>`
@@ -211,6 +213,7 @@ export function bodyMenu(s, { send, toast, route, select, act, open, view }) {
     close()
     const way = site.way
     if (which === 'globe') return s.planetDesk.show(q.way)
+    if (which === 'descent' && surveyAction(s, q.way)) return s.descent.open()
     if (which === 'height' && site.here) return s.vertical.command('orbital')
     if (which === 'center') return s.watch.look(q.key)
     if (which === 'glass') return s.scope.show(id, from, q.way, 'sights', q.key, !beacon())

@@ -8,6 +8,7 @@ import { vehicleSpec, pilotingPod } from './capspec.js'
 import { firstPickup } from './pickup.js'
 import { portrait as birthPortrait } from './origins.js'
 import {isolated, night, reachClass,reachKind} from './reach.js'
+import { localCelestial } from './ephemerides.js'
 import { castoffKey } from './castoff.js'
 import { companionWay } from './orbitaddress.js'
 import { mailTitle, siblingMail, localDistance } from './mailroute.js'
@@ -385,7 +386,9 @@ function summary(s) {
   text('#region',regionLabel)
   text('#constellation',groupLabel)
   const parent = site < 3 ? bodyCode(system.ways[site]) + ' ' : ''
-  text('#zone', isolated(site)?(abyss?'隔离航区':orbitalCode(system,site)):parent + orbitalCode(system, site) + ' · ' + starNumber(system.id))
+  const body = localCelestial(s.scene.sector)
+  const address = body ? body.code + ' 临空航标' : parent + orbitalCode(system, site)
+  text('#zone', abyss ? '隔离航区' : isolated(site) ? address : address + ' · ' + starNumber(system.id))
   $('#region').setAttribute('aria-label', '星域 · ' + regionLabel)
   $('#constellation').setAttribute('aria-label', '星座 · ' + groupLabel)
   $('.where [data-chart-at=site]').setAttribute('aria-label', '星系轨道 · ' + bearingName(s) + ' [.]')

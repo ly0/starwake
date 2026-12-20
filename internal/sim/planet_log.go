@@ -222,3 +222,27 @@ func (p *pilot) fieldDirectory(page int) any {
 	}
 	return map[string]any{"type": "fieldDirectory", "page": page, "count": len(keys), "total": total, "visits": visits, "rows": rows}
 }
+
+// Only the owner at this body's beacon needs the results. Never send
+// the atlas, or the identity of a pilot who explored another world.
+type fieldStamp struct {
+	Way    int    `json:"way"`
+	Visits int    `json:"visits,omitempty"`
+	Ports  uint8  `json:"ports,omitempty"`
+	Seen   uint16 `json:"seen,omitempty"`
+	Handed uint16 `json:"handed,omitempty"`
+}
+
+func (p *pilot) currentFootprint() fieldStamp {
+	if p.nearFlight != nil || p.grid == nil || len(p.atlas) == 0 || p.Docked {
+		return fieldStamp{}
+	}
+	way := p.grid.info.Orbit
+	if b, ok := bodyOrbit(p.sector, way); ok && b.Index > 0 {
+		v := p.atlas[b.Realm*tokenMod+b.Index]
+		if v.Visits > 0 || v.Seen != 0 {
+			return fieldStamp{way, v.Visits, v.Ports, v.Seen, v.Handed}
+		}
+	}
+	return fieldStamp{}
+}

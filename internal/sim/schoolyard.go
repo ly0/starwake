@@ -19,16 +19,17 @@ type Rehearsal struct {
 }
 
 type trainingStop struct {
-	Sector int            `json:"sector"`
-	System string         `json:"system"`
-	Guild  string         `json:"guild"`
-	Planet int            `json:"planet"`
-	Hub    int64          `json:"hub"`
-	Fort   int64          `json:"fort,omitempty"`
-	Gate   int64          `json:"gate,omitempty"`
-	Light  int64          `json:"light,omitempty"`
-	Arrays []int64        `json:"arrays,omitempty"`
-	Lab    *labAssignment `json:"lab,omitempty"`
+	Sector  int            `json:"sector"`
+	System  string         `json:"system"`
+	Guild   string         `json:"guild"`
+	Planet  int            `json:"planet"`
+	Hub     int64          `json:"hub"`
+	Fort    int64          `json:"fort,omitempty"`
+	Gate    int64          `json:"gate,omitempty"`
+	Light   int64          `json:"light,omitempty"`
+	Arrays  []int64        `json:"arrays,omitempty"`
+	Lab     *labAssignment `json:"lab,omitempty"`
+	Landing *surveyClass   `json:"landing,omitempty"`
 }
 
 type harborClass struct {
@@ -279,7 +280,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "dew", "cordon":
+	case "dew", "cordon", "landfall":
 	case "cask":
 		lead = labLead
 	case "salvage", "furnace", "slipway", "retort":
@@ -328,6 +329,10 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	switch course {
 	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		if err := r.joinWatch(); err != nil {
+			return Rehearsal{}, err
+		}
+	case "landfall":
+		if err := r.enterSurveyOrbit(); err != nil {
 			return Rehearsal{}, err
 		}
 	case "dew", "cordon", "cask":

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.270.0",
+  "version": "0.271.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -31,6 +31,7 @@
     "test:meeting": "node tests/wingframe.mjs && node tests/longlens.mjs && node tests/meeting.mjs && node tests/meeting.mjs --capitals --small && node tests/meeting.mjs --small && node tests/meeting.mjs --flat && node tests/meetingchart.mjs && node tests/meetflight.mjs",
     "test:midcourse": "node tests/deepmath.mjs && node tests/deepcockpit.mjs && node tests/midcourse.mjs && node tests/midcourse.mjs --small && node tests/midcourse.mjs --remote && node tests/midcourse.mjs --long && node tests/midcourse.mjs --flat && node tests/deepflight.mjs && node tests/nearbyfix.mjs",
     "test:sundial": "node tests/penumbraprofile.mjs && node tests/occlusioncompare.mjs && node tests/sundial.mjs && node tests/decklight.mjs && node tests/limbview.mjs && node tests/limbview.mjs --phone && node tests/limbview.mjs --flat && node tests/sundialrun.mjs",
+    "test:firstflight": "go test ./internal/sim -run '^TestRehearsalAdmission/landfall' -count=1 && node tests/orbitaccess.mjs && node tests/landingstation.mjs && node tests/yardacademy.mjs landfall",
     "test:terrain": "node tests/terrainstream.mjs && node tests/landstream.mjs",
     "test:descent": "go test ./internal/sim -run '^Test(Terrain|SurveyAllDistricts|Descent|Downrange|Wildlife)' -count=1 && node tests/descent-data.mjs && node tests/planisphere.mjs && node tests/landingroute.mjs --gas && node tests/landingroute.mjs && node tests/landingtraffic.mjs && node tests/landingstation.mjs && node tests/descent.mjs",
     "test:celestial": "go test -count=1 -run '^TestCelestial' ./internal/sim && node tests/limbfix.mjs && node tests/zenith.mjs",

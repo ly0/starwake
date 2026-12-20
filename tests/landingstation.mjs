@@ -17,17 +17,24 @@ await game(
         document.querySelector('#deep-card [data-act=landingDesk]'),
       address,
     )
+    assert.match(await p.innerText('#deep-card'), /白鹿径 VI/)
+    assert.match(await p.innerText('#deep-card'), /7,964 km/)
+    assert.match(await p.innerText('#deep-card'), /净空确认后按 F/)
     await shot('above', 950)
     await click('#deep-card [data-act=landingDesk]')
     await wait(() => document.querySelector('#sw-landing.da-ready'))
     await act('close')
     await p.keyboard.press('Shift+l')
     await wait(() => document.querySelector('#planet-desk[open] [data-globe=descent]')?.hidden === false)
+    assert.match(await p.innerText('.pd-note'), /母舰留在太空/)
+    assert.equal(await p.locator('.pd-offset').isVisible(), false)
     await shot('access', 1030)
     await click('#planet-desk [data-globe=descent]')
     await wait(() => document.querySelector('#sw-landing.da-ready [data-air=launch]:enabled'))
     assert.equal(await p.evaluate(() => messages.descentChart.chart.terrain), 7)
     assert.ok((await p.locator('.da-captioning').innerText()).includes('白鹿径 VI'))
+    assert(await p.isVisible('#sw-landing .da-approach-note'))
+    assert.match(await p.innerText('.da-approach-note'), /F/)
     await shot('brief', 1620)
     await act('launch')
     await wait(() => messages.self.descent?.phase === 'entry', null, 29000)
@@ -61,7 +68,23 @@ await game(
     await act('return')
     await wait(() => !messages.self.descent && !document.querySelector('#sw-landing[open]'), null, 40000)
     await wait(() => document.querySelector('#deep-card [data-act=landingDesk]'))
+    await wait((way) => messages.self.footprint?.way === way && messages.self.footprint.handed & 32, address)
+    assert.deepEqual(await p.evaluate(() => messages.self.footprint), {
+      way: address,
+      visits: 1,
+      ports: 1,
+      seen: 32,
+      handed: 32,
+    })
+    await wait(() => document.querySelector('#deep-card .dg-note')?.innerText.includes('已交接'))
     await shot('return', 870)
+    await p.reload()
+    await wait(
+      () =>
+        messages.self?.footprint?.handed === 32 &&
+        document.querySelector('#deep-card .dg-note')?.innerText.includes('着陆 1 次'),
+    )
+    assert.equal(await p.locator('#sw-landing[open]').count(), 0)
     console.log('PASS station orbit VI, two access routes, assisted landing, sample handoff')
   },
   { states: [{ Sector: 1, Orbit: address, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },

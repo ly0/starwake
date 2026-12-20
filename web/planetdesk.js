@@ -170,7 +170,7 @@ export function planetDesk(s, { send, route, toast }) {
         : wait
           ? '等待电容 ' + (s.self.energy || 0) + ' / ' + cost
           : s.self.docked
-            ? '离港并折航'
+            ? '离港并跃迁至航标'
             : '跃迁至临空航标'
     if (op('travel').querySelector('span').textContent !== status)
       op('travel').querySelector('span').textContent = status
@@ -178,14 +178,25 @@ export function planetDesk(s, { send, route, toast }) {
     op('travel').disabled = wait || own || !!hold
     op('travel').hidden = own
     op('descent').hidden = !own || selected.sun || !!s.self.docked
-    const landText = selected.broken || [1,6].includes(selected.terrain) ? '轨道考察' : '行星登陆'
-    if(op('descent').querySelector('span').textContent!==landText)op('descent').querySelector('span').textContent=landText
-    el('.pd-note span').textContent=selected.sun?'　·　只可观测':landText==='行星登陆'?'　·　登陆需另行离舰':'　·　无连续固体地表'
+    const landText = selected.solid ? '行星登陆' : '轨道考察'
+    const label = op('descent').querySelector('span')
+    if (label.textContent !== landText) {
+      label.textContent = landText
+      op('descent').title = selected.solid ? '接入本地登陆舰 · 近地考察' : '无连续固体地表 · 可采集轨道信号'
+    }
+    const primary = own ? '母舰留在太空' : '航标高度 ' + measure(selected.height)
+    const infoLine = selected.sun
+      ? '只可观测'
+      : !selected.solid ? '无连续固体地表 · 仅限轨道考察'
+      : own ? '引导进近后按 F 着陆' : '抵达航标后派出登陆舰'
+    const note = el('.pd-note')
+    if (note.firstChild.textContent !== primary) note.firstChild.textContent = primary
+    if (note.lastChild.textContent !== '　·　' + infoLine) note.lastChild.textContent = '　·　' + infoLine
     op('align').hidden = s.self.docked || own
     el('.pd-offset').hidden = own
     const duration = own ? 0 : standbySeconds(s, selected.way, legTime.time)
     const info = own
-      ? '距星面 '+measure(selected.height)+(selected.sun?' · 可观测恒星':landText==='行星登陆'?' · 可派登陆舰':' · 仅限轨道勘测')
+      ? '航标高度 ' + measure(selected.height) + (selected.sun ? ' · 可观测主星' : selected.solid ? ' · 可派登陆舰' : ' · 仅限轨道勘测')
       : separation(legTime.au) + '　·　约 ' + duration.toFixed(1) + ' 秒　·　电容 ' + cost
     if (el('.pd-distance').textContent !== info) el('.pd-distance').textContent = info
   }
@@ -274,11 +285,11 @@ export function planetDesk(s, { send, route, toast }) {
        <div class="pd-distance"></div>
       </div>
       <div class="pd-orders"><div class="pd-note">母舰临空航标<span>　·　抵达后可部署登陆舰</span></div>
-       <label class="pd-offset">落距
-        <select aria-label="距临空航标">${[0, 10, 20, 30, 50, 70, 100].map((n) => `<option value="${n}">${n ? n + ' km' : '默认'}</option>`).join('')}</select>
+       <label class="pd-offset" title="母舰与航标之间的预定距离。选 0 km 仍在太空。">距航标
+        <select aria-label="距临空航标">${[0, 10, 20, 30, 50, 70, 100].map((n) => `<option value="${n}">${n + ' km'}</option>`).join('')}</select>
        </label>
        ${action('align', '定向', 'send')}
-       ${action('travel', '临空折航', 'orbit')}
+       ${action('travel', '跃迁至临空航标', 'orbit', '母舰跃迁至太空航标 · 抵达后再操作登陆舰')}
        ${action('descent', '行星登陆', 'lift', '接入本地登陆舰 · 近地考察')}
       </div></footer>`
     preview = globePreview(el('canvas'), op('reset'))

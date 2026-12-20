@@ -83,9 +83,11 @@ try {
         p.url(),
       )
         ? '#services [data-act=gunPost]'
-        : [link('undertow'), link('cordon')].includes(p.url())
-          ? '#world'
-          : '#dialog[open] #content',
+        : p.url() === link('landfall')
+          ? '#sw-landing.da-ready'
+          : [link('undertow'), link('cordon')].includes(p.url())
+            ? '#world'
+            : '#dialog[open] #content',
     )
     return game
   }
@@ -104,12 +106,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 23)
+    assert.equal(await p.locator('#courses button').count(), 24)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      23,
+      24,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -138,7 +140,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 23)
+      assert.equal(status.workshops, 24)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -175,6 +177,7 @@ try {
           'cordon',
           'cask',
           'retort',
+          'landfall',
           'cast',
           'balance',
           'break',
@@ -209,6 +212,7 @@ try {
                 'cordon',
                 'cask',
                 'retort',
+                'landfall',
                 'salvage',
               ].includes(course))
           )
@@ -365,6 +369,7 @@ try {
             'cordon',
             'cask',
             'retort',
+            'landfall',
             'salvage',
             'furnace',
           ]
@@ -373,7 +378,45 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'dew') {
+        if (k === 'landfall') {
+          const act = (key) => f.click('#sw-landing [data-air="' + key + '"]:visible')
+          await act('close')
+          await p.click('#panel')
+          await f.waitForSelector('#sw-landing.da-ready [data-air=launch]:enabled')
+          assert.match(await f.innerText('.da-captioning'), /白鹿径 VI/)
+          assert(await f.isVisible('.da-approach-note'))
+          await act('launch')
+          await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 50000 })
+          await p.waitForSelector('#metrics:text("净空确认")')
+          await shot('landfall-air')
+          assert.equal(await p.getAttribute('#stage', 'data-progress'), '0')
+          await p.keyboard.press('f')
+          await state(1)
+          await f.waitForSelector('#sw-landing[data-phase=ground]')
+          await shot('landfall-ground')
+          const before = room.live
+          await p.reload()
+          f = await ready()
+          await state(1)
+          assert.equal(room.live, before)
+          await f.waitForSelector('#sw-landing[data-phase=ground]')
+          await f.locator('#sw-landing [data-air=map]:visible').first().click()
+          await f.click('.da-waylist [data-fix="8"]')
+          await f.waitForSelector('.da-waylist [data-fix="8"][aria-current=true]')
+          await shot('landfall-map')
+          await act('hide')
+          await p.keyboard.press('c')
+          await p.waitForSelector('#metrics:text("采样中")')
+          assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+          await shot('landfall-read')
+          await state(2)
+          await act('return')
+          await f.waitForSelector('#sw-landing[data-phase=climb]')
+          assert.equal(await p.getAttribute('#stage', 'data-progress'), '2')
+          await state(3, 40000)
+          assert.match(await p.innerText('#metrics'), /光藻簇 × 173 已入舱/)
+          await f.waitForSelector('#deep-card [data-act=landingDesk]')
+        } else if (k === 'dew') {
           const primary = f.locator('.dg-node').first()
           await primary.waitFor()
           assert.equal(await primary.getAttribute('data-cloud'), '8467')

@@ -339,6 +339,15 @@
   color: #c3dce6;
   font-size: 12px;
 }
+#sw-landing .da-approach-note {
+  margin: 0;
+  color: #d0e1e8;
+  font-size: 13px;
+}
+#sw-landing .da-approach-note b,
+#sw-landing .da-approach-note kbd {
+  color: var(--da-ice);
+}
 #sw-landing .da-caution {
   display: flex;
   gap: 9px;

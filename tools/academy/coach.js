@@ -178,6 +178,47 @@
       ? '生产中 · ' + Math.floor(left / 60) + ' 分 ' + String(left % 60).padStart(2, '0') + ' 秒'
       : '生产队列 · 领取成品'
   }
+  const landing = home.landing
+  let flightRoute = 0
+  // The course observes pilot-only survey receipts. A button press, a visit
+  // to a different platform or starting a scan does not grant a badge.
+  function flightStatus() {
+    const f = s.self.descent
+    const sample = landing.sample
+    const step = (route, line) => {
+      flightRoute = route
+      return line
+    }
+    if (s.scene.sector.id !== landing.sector || s.scene.sector.orbit !== landing.way)
+      return step(0, '已离开白鹿径 VI · 可离场重试')
+    const log = f?.log ?? s.self.footprint
+    if (log && (f?.way ?? log.way) === landing.way && log.ports & 1) {
+      advance(1)
+      if (log.seen & 32) advance(2)
+      if (!f && log.handed & 32) advance(3)
+    }
+    if (stage === 3) return step(0, sample.name + ' × ' + sample.units + ' 已入舱')
+    if (!f) {
+      if (stage === 2) return step(7, '尚未交接 · 检查母舰货舱')
+      return step(stage ? 7 : 0, landing.name + ' · 临空航标')
+    }
+    if (f.recall || f.phase === 'board') return step(6, '返舰中 · 等待交接')
+    if (stage === 2) return step(0, sample.name + '待交接')
+    if (f.phase === 'settle' && f.surface.site === 0) return step(8, 'A-01 · 垂直着陆')
+    if (f.auto || ['depart', 'coast', 'entry'].includes(f.phase)) {
+      if (f.target === 0) return step(1, '飞往雾杉谷')
+      if (stage && f.target === 8) return step(4, '飞往采样点')
+      return step(3, '核对目的地')
+    }
+    if (!stage) {
+      if (f.phase === 'air' && f.surface.site === 0 && !f.risk) return step(2, 'A-01 · 净空确认')
+      return step(3, '目标 · A-01 雾杉谷')
+    }
+    if (f.reading === 8) return step(5, sample.name + ' · 采样中')
+    if (f.target === 8 && f.candidate === 8 && !f.err) return step(4, sample.name + ' · 阵列就绪')
+    if (f.phase !== 'ground' || f.surface.site !== 0) return step(9, '返回雾杉谷样区')
+    return step(0, 'A-01 已着陆 · 选择采样点')
+  }
   const watch = home.lab
   let assayRoute = 0
   let highlight = null
@@ -279,6 +320,10 @@
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (landing) {
+      if (!s.self.descent && !s.descent.active()) s.descent.open()
+      return
+    }
     if (watch) {
       if (course === 'retort') {
         highlight = stage === 2 ? 1 : stage
@@ -428,6 +473,7 @@
     }
   }
   function status() {
+    if (landing) return flightStatus()
     if (watch) return assayStatus()
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
@@ -634,13 +680,15 @@
       if (stage !== 3) openBrief()
     }
     const detail = status()
-    const route = watch
-      ? assayRoute
-      : course === 'slipway'
-        ? (brief.reverse ? 1 : 0) + (brief.atPort ? 2 : 0)
-        : course === 'furnace' && brief.returnLots
-          ? 4
-          : 0
+    const route = landing
+      ? flightRoute
+      : watch
+        ? assayRoute
+        : course === 'slipway'
+          ? (brief.reverse ? 1 : 0) + (brief.atPort ? 2 : 0)
+          : course === 'furnace' && brief.returnLots
+            ? 4
+            : 0
     const state = stage + '-' + detail + '-' + route
     if (previous === state) return
     previous = state

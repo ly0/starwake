@@ -34,6 +34,7 @@ import {
 } from './astrometry.js'
 import { holdAt, requestBearing, standbySeconds } from './standby.js'
 import { isolated, orbitalAddress } from './reach.js'
+import { surveyAction } from './ephemerides.js'
 import { stellarRadius } from './limbfix.js'
 import { costChip } from './drivecheck.js'
 import { fieldMark } from './minerals.js'
@@ -85,7 +86,9 @@ function destination(s, n, tab, globe = false) {
     tone = sun ? starTints[a.star] : pigments[ore]
     glyph = 'planet'
     extra = here ? '正在临空' : 'R ' + radius.toLocaleString('en-US') + ' km'
-    tooltip = '半径 ' + radius.toLocaleString('en-US') + ' km · 双击跃迁至临空航标，右键查看天体'
+    const visit = here && surveyAction(s, n)
+    tooltip = '半径 ' + radius.toLocaleString('en-US') + ' km · ' +
+      (here ? '本地航标 · 右键' + (visit || '查看天体') : '双击跃迁至临空航标，右键查看天体')
   } else if (tab === 2) {
     label = bodyCode(way) + ' ' + kind
     tone = pigments[ore]
@@ -271,6 +274,8 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
     if(item?.globe) {
       const list = [['ephemeris','轨道图','map'],['planetSheet','天体详情','planet']]
       if (!item.here && !s.self.docked) list.push(['standby', holdAt(s) === item.i ? '定向中' : '定向','location'])
+      const visit = item.here && surveyAction(s, item.n)
+      if (visit) list.unshift(['descent', visit, 'lift'])
       if (item.here) list.push(['centerDisc','对准天体','focus'])
       else list.push(['depart','临空折航','send'])
       return list
@@ -518,6 +523,10 @@ export function systemDirectory(s, { send, toast, route, open, select, act, html
     if (op === 'plot') return open('map', { tab: 'planner', item: id })
     if (active?.globe) {
       if (active.system !== id || isolated(orbitOf(s))) return toast('所在航区已变化，请重新选择')
+      if (op === 'descent') {
+        if (!surveyAction(s, active.n)) return toast('请抵达该天体的临空航标')
+        return s.descent.open()
+      }
       if (op==='planetSheet' || op==='depart' && active.here) return s.planetDesk.show(active.n)
       if (op==='centerDisc') return s.watch.look(active.n===4?'sun':'b'+active.n)
       if (op==='ephemeris')return open('map',{tab:'orbits',system:id,way:active.n,sheet:active.n===4?'survey':'sights'})
