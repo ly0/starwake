@@ -74,6 +74,8 @@ func (s surveySite) watchWaves() int {
 		return enclaves[s.Reef].Waves
 	}
 	switch farKind(s.Way) {
+	case chemicalLab, digitalLab:
+		return 2
 	case outcrop, frostField, nebula:
 		return 1
 	}

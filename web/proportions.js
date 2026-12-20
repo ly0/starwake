@@ -1,4 +1,4 @@
-import { operationModel } from './sortietags.js'
+import { labModel, operationModel } from './sortietags.js'
 import { stationRadii, stationElevations, serviceBay } from './stationgauge.js'
 // Shared drawing conventions for the external camera and the local map.
 // Gameplay still measures the distance to the port beacon or gate entrance.
@@ -33,6 +33,7 @@ export function wingRange(radius, height, aperture, fov) {
   return radius * Math.hypot(1, 2 * focal / Math.max(1, aperture))
 }
 export function objectScale(e, tier = e.kind === 'station' ? (e.style ?? e.variant ?? 0) : 0) {
+  if (labModel(e)) return (e.rimM || 285) / 1000
   if (operationModel(e)) return (e.rimM||240)/1000
   if (e.kind === 'station') return stationRadii[tier] * 0.001
   if (e.kind === 'beacon' && (e.variant === 7316 || e.variant === 7317)) return .89

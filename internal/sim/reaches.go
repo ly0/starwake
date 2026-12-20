@@ -42,9 +42,11 @@ const (
 	controlSite
 	outerMooring   // new berths for planets IX and X, with their own orbit tokens
 	stellarMooring // primary observation orbit, encoded clockwise longitude
+	chemicalLab
+	digitalLab
 )
 
-var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点"}
+var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点", chemicalLab: "蒸馏工坊", digitalLab: "镜库"}
 var nightBands = [...]struct{ class, n int }{{1, 358}, {2, 537}, {3, 506}, {4, 523}, {5, 531}, {6, 118}, {13, 25}, {12, 1}}
 var nightRoots = sync.OnceValue(func() *[reachCount]int {
 	var roots [reachCount]int
@@ -99,6 +101,9 @@ func farValid(id, way int) bool {
 	}
 	if k == moored && (way>>3)&31 == outerMooring {
 		return s == 0 && !uncharted(way) && validSector(id) && planetOK(id, moorBody(way))
+	}
+	if laboratory(k) {
+		return s == 0 && !uncharted(way) && labDistrict(id, k)
 	}
 	if k == operationField || k == controlSite {
 		return validSector(id) && !uncharted(way) && s == 0
@@ -229,7 +234,7 @@ func surveyParent(id, base int) (axis3, int) {
 	// Resource signatures and deep vaults may also flank the outer planets.
 	j := int(riftMix(base, id*31+5)) % n
 	k := farKind(base)
-	frontier := k == nebula || k == derelict || k == artifact || k == frostField || k == blackout || k == outcrop || k == prismField
+	frontier := laboratory(k) || k == nebula || k == derelict || k == artifact || k == frostField || k == blackout || k == outcrop || k == prismField
 	for j >= 0 {
 		var p axis3
 		if realm >= SectorCount {

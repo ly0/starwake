@@ -34,9 +34,13 @@ export function reactorPath(book, a) {
   if (a.branch === 'recipe' && a.stats?.reaction) {
     const target = book.articles[a.stats.reaction - 5000]
     const b = target.fabrication
+    const local = a.stats.labGas && book.articles[a.stats.labGas - 5000]
     return {
-      headline: '港务采购 · 可复用配方',
+      headline: local ? '蒸馏厂与镜港 · 探索配方' : '港务采购 · 可复用配方',
       hint:
+        (local
+          ? `前往产出${local.name}的星域。低安与零安扫描云气，零安也可扫描数据。清除两波警戒，用档案分析仪读取独立封存舱。持有者可在市场出售。`
+          : '') +
         reactorName(b.service) +
         ' · ' +
         target.name +
@@ -45,7 +49,7 @@ export function reactorPath(book, a) {
         '，每张工单可做 ' +
         num(target.batch[3]) +
         ' 批。配方不可研究或复制。',
-      kit: [7134],
+      kit: local ? [7065, 7067, 7069, 7134] : [7134],
       next: [target.id],
     }
   }
@@ -55,6 +59,17 @@ export function reactorPath(book, a) {
       hint: '先在生化反应炉制取浓缩液，再到制造中心与矿物一起加工。制造和使用的技能要求各自核对。',
       kit: [8518, ...Object.keys(work.inputs).map(Number)],
     }
+  if (a.id >= 8522 && a.id <= 8527) {
+    const trail = a.id === 8522 || a.id === 8527
+    return {
+      headline: trail ? (a.id === 8527 ? '远征与秘库 · 分子器件' : '勘探远征 · 分子器件') : '数据站 · 冷凝匣',
+      hint: trail
+        ? (a.id === 8527 ? '等级 3 以上的防卫秘库可发现沉积导板。' : '') +
+          '主权探测阵列扩展的数据站或遗迹，清空容器后有机会触发私人远征。远征首舱可能封存稀有器件。'
+        : '扫描普通数据站并用档案分析仪读取封存节点。新手星系和有驻军守卫的遗址不出产冷凝匣。',
+      kit: trail ? [7065, 7067, 7069, 7068, 5080] : [7065, 7067, 7069],
+    }
+  }
   if (a.role === 'precursor')
     return { headline: '港务采购 · 辅料', hint: '可在常规空间站采购，按反应单用量运往环厂。', kit: [] }
 }

@@ -67,6 +67,14 @@ func ambientFields(realm int, now int64) []int {
 		if risk >= 1 && at(11)%100 < 6 {
 			add(prismField)
 		}
+		// The rotating 72-hour patterns include illicit production in the
+		// outer regions. An independent relay may appear in unclaimed space.
+		if labDistrict(realm, chemicalLab) && at(12)%100 < 6+2*risk {
+			add(chemicalLab)
+		}
+		if labDistrict(realm, digitalLab) && at(13)%100 < 6 {
+			add(digitalLab)
+		}
 		if len(sites) == 1 {
 			add(vault(26))
 		}

@@ -88,7 +88,7 @@ BLOOM = dict(
         strict=True,
     )
 )
-# Each column feeds one group of consumables. Their clinical effects are
+# Each row feeds one group of consumables. Their clinical effects are
 # already attached to those Starwake items rather than to the concentrates.
 DISTILLATES = [
     (28686, 25237, 25241, 25283),
@@ -280,7 +280,7 @@ def install(offer, courses, goods):
     for n, label, price in START:
         k = REAGENTS[n]
         assert k == offer(
-            label, "reactant", "precursor", price, data["volume"][k - 8519]
+            label, "reactant", "precursor", price, data["volume"][k - 8519], npc=k < 8522
         )
         goods[-1]["art"] = k
     for n, label in NEW.items():
@@ -322,11 +322,19 @@ def install(offer, courses, goods):
                 3600 * level * level + 11700,
                 10,
                 need=recipe[-1],
+                npc=not 8569 <= n <= 8600,
             )
             goods[-1]["art"] = formula
         goods[formula - 5000].setdefault("stats", {})["reaction"] = n
         tooling.assign(row, *recipe)
         row["fabrication"].update(service=service, formula=formula)
+    # All four grades of a regional formula follow the same local mist.
+    for first in range(8569, 8601, 4):
+        inputs = goods[first - 5000]["fabrication"]["inputs"]
+        mist, = (k for k in inputs if 8465 <= k <= 8472)
+        for item in range(first, first + 4):
+            sheet = goods[item - 5000]["fabrication"]["formula"]
+            goods[sheet - 5000]["stats"]["labGas"] = mist
     for n, *recipe in data["doses"]:
         row = goods[n - 5000]
         assert row["branch"] == "dose"

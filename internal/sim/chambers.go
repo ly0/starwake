@@ -44,6 +44,7 @@ type roomDetails struct {
 	Radius     int            `json:"radius,omitempty"`
 	Collectors []cloudGauge   `json:"collectors,omitempty"`
 	Drift      int            `json:"drift,omitempty"`
+	Lab        *labSurvey     `json:"lab,omitempty"`
 	Decode     *decodeView    `json:"decode,omitempty"`
 }
 
@@ -59,7 +60,7 @@ func (s surveySite) guards(way int) bool {
 		return false
 	}
 	switch farKind(way) {
-	case skirmish, compound, recess, expeditionTrail, abyss, derelict, dispatchSite:
+	case skirmish, compound, recess, expeditionTrail, abyss, derelict, dispatchSite, chemicalLab, digitalLab:
 		return true
 	case outcrop, frostField:
 		return s.Realm >= SectorCount && nightClass(s.Realm) != 12
@@ -126,6 +127,8 @@ func (h *clearingHouse) roomReport(p *pilot, now int64) *roomDetails {
 		r.Kind = "data"
 	case artifact:
 		r.Kind = "relic"
+	case chemicalLab, digitalLab:
+		r.Kind, r.Lab = "laboratory", s.labReport()
 	case derelict:
 		r.Kind = "vault"
 	case blackout:
@@ -317,7 +320,7 @@ func (z *sector) farPulse(frame uint64) {
 	case nebula:
 		z.syncClouds(s)
 		after = z.harvestCloud(h, s, frame, now)
-	case dataVault, artifact, derelict, blackout:
+	case dataVault, artifact, derelict, blackout, chemicalLab, digitalLab:
 		z.syncCrates(s)
 		if farKind(way) == blackout {
 			z.covertPulse(h, s, now)
@@ -388,7 +391,7 @@ func (z *sector) clearRoom(r *encounter, success bool) {
 	room := s.ordinal(way)
 	s.Clear = room
 	s.Wave = 0
-	if farKind(way) != abyss {
+	if farKind(way) != abyss && !laboratory(farKind(way)) {
 		s.Supplied |= 1 << room
 	}
 	if room == s.Rooms && farKind(way) != abyss {
@@ -414,6 +417,10 @@ func (z *sector) clearRoom(r *encounter, success bool) {
 		p.Credits += bounty
 		p.write(now, "警戒区清理", bounty)
 		p.learnStanding(12)
+		if laboratory(farKind(way)) {
+			p.notice(fmt.Sprintf("警戒解除 · %d CR · 使用档案分析仪读取各舱，提取距离 2.5 km", bounty))
+			continue
+		}
 		p.notice(fmt.Sprintf("警戒解除 · %d CR · 补给箱归先拾取者", bounty))
 		if s.Clear == s.Rooms {
 			h.newClue(p, s, now)

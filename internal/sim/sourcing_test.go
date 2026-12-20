@@ -436,6 +436,45 @@ func TestSupplyOrigins(t *testing.T) {
 			makeOne(n)
 		}
 	}
+	// Resolve exploration supplies before spending a single formula.
+	for season := range 8 {
+		for sector := range SectorCount {
+			for _, tag := range ambientFields(sector, *now+int64(season)*72*3600) {
+				if tag != dataVault && !laboratory(tag) {
+					continue
+				}
+				field := h.createSite(sector, tag, fieldTier(sector, tag, sector), *now)
+				for j := range field.maxCrates() {
+					if laboratory(tag) {
+						add("distillery", field.contents(j))
+					} else {
+						add("data", field.contents(j))
+					}
+				}
+			}
+		}
+	}
+	for _, tag := range []int{artifact, dataVault} {
+		district := moveBand(9)[0]
+		for range 2200 {
+			original := h.createSite(district, tag, 8, *now)
+			original.Detector = 5082
+			h.newClue(operator, original, *now)
+			if h.Serial == original.ID {
+				continue
+			}
+			for k, v := range h.Sites {
+				if v.ID == h.Serial && v.Log != nil {
+					add("expedition", v.contents(0))
+					delete(h.Sites, k)
+					break
+				}
+			}
+			if have[8522] != "" && have[8527] != "" {
+				break
+			}
+		}
+	}
 	// Charge all three refinery services from already reachable materials,
 	// including the eight previous rough minerals and the graded fuels.
 	plant := *line
@@ -476,7 +515,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 699 || counts["reactor"] != 76 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 737 || counts["distillery"] != 32 || counts["reactor"] != 76 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

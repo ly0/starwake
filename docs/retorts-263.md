@@ -90,4 +90,6 @@
 
 数字核验采用 [CCP 静态数据](https://developers.eveonline.com/docs/services/static-data/) 第 3857798 版。有关设施和配方，可参阅 [CCP 的反应说明](https://support.eveonline.com/hc/en-us/articles/115005405785-Reactions)、[分子材料更新](https://www.eveonline.com/news/view/patch-notes-version-19-03)、[EVE University 反应](https://wiki.eveuniversity.org/Reactions)和[提炼](https://wiki.eveuniversity.org/Refining)。[生产费用资料](https://wiki.eveuniversity.org/Production)提示指数算法曾调整。上文给出的是《星潮》可复核的工时和计费规则。
 
+**后续调整**　0.264.0 起，32 份生化配方和六种分子器件改由探索和玩家供货。请看[在蒸馏厂找一份配方](chemical-264.md)。
+
 本页对应 0.263.0。价格、资产、站名和交易流程均为《星潮》内容。本版配方和九种辅料有港务供货，部分船台原料保留现货采购。旧港通行卡投料也在本版按月矿产出校正，每批使用蒸白钛 17、乌檀铁 6、白炽锰 23、金镀砂 8 和液辰钇 24。

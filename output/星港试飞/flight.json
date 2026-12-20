@@ -1,11 +1,11 @@
 {
- "ver": "0.263.0",
- "source": "d991866460304c2c60bc96735d6ec8e4dc84f1fadef02b7245a7f6578abc0b86",
- "stock": "1e3d203fda4a392d4b0d89a774d660f856a902be7b74382b76fc1d9e813d2a50",
+ "ver": "0.264.0",
+ "source": "46cdbdd11d6b34ebd1334bb663b8a545aa3e4c67aa342d17ef721804e3623db6",
+ "stock": "0dea43d5c76aec6781b292ab26fbd342d1a223b8be5a6ffabca3499215ea5259",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "f1d5703ba3532cb288b07f8a5985800f300138004ee33701ef095fe3029e8669",
-  "web/orbit.js": "3f83fdce05e914678ca6e15c2b4825bb4a842426d15c374056dcebed50a567c1",
+  "web/orbit.js": "9df5b734df888e2efbae9d9cecdc09dfb968c36380a6733b69d7eaee3030cae9",
   "web/client.js": "11152d77104a1b4039f2620509339a536fdecf2bd1cb7f5036d572e3c4b254a5",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",
@@ -450,11 +450,11 @@
     "web/stationgauge.js": "8da81ec9121fcc871f29fc001a7e87125b4f287e3a0a3507c95a591cb88fb246",
     "internal/sim/station_gauge.go": "5df0550715a1de6920a29d1c77ee7db885543380ad94297584dc582c22041f9d"
    },
-   "server": "24d3c33d02448bd3aaa5b72f51da15f31489c80e0dc7fa323191ce705c8aec46"
+   "server": "e25d914a3e2bba6914ece27e0e55f5987746db2c73f1525e10f20f7a8217f97e"
   },
   {
    "key": "live",
-   "server": "1e3d203fda4a392d4b0d89a774d660f856a902be7b74382b76fc1d9e813d2a50"
+   "server": "0dea43d5c76aec6781b292ab26fbd342d1a223b8be5a6ffabca3499215ea5259"
   },
   {
    "key": "model2",
@@ -462,7 +462,7 @@
     "web/stationgauge.js": "70ac586b9b08b95c6ea71b4d9524d06d0e2e08b88742043b75ef7612a807722c",
     "internal/sim/station_gauge.go": "f4f005f03fa65c4d329c482ff4ed43b67bdc9099baae59c8eefe3a726490651a"
    },
-   "server": "168fea362ceaf942e5e19397b16e511e34759c92b608ef6484656f0830c92358"
+   "server": "0e752ce6f869a7330a93c5103732ce261943950f12db2b981fcbd6a54181e34d"
   }
  ],
  "flights": {

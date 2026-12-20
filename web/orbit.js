@@ -7,7 +7,7 @@ import { wreckage, playerWreck } from './wreckage.js'
 import { coverSkin, clearSkin } from './refract.js'
 import { reachKind, night } from './reach.js'
 import { fieldworks } from './fieldworks.js'
-import { operationModel } from './sortietags.js'
+import { labModel, operationModel } from './sortietags.js'
 import { installation } from './sortieyard.js'
 import { operationEffects } from './operationeffects.js'
 import { engagementView } from './engageview.js'
@@ -180,7 +180,7 @@ function buildObject(e, catalog, tier) {
       case 'beacon':
       case 'ferry':
         art =
-          e.kind === 'beacon' && (e.variant === 7316 || e.variant === 7317)
+          e.kind === 'beacon' && (e.variant === 7316 || e.variant === 7317 || labModel(e))
             ? fieldworks(e)
             : beacon(e.kind === 'siphon')
         break
@@ -221,7 +221,7 @@ function position(out, e, field = false, design) {
     case 'siphon':
     case 'beacon':
     case 'ferry':
-      if (!operationModel(e)) out.y = 0.34
+      if (!operationModel(e) && !labModel(e)) out.y = 0.34
       break
     case 'asteroid':
       if (!field && !e.id.includes('-reef') && !e.id.includes('-prism-') && !moonType(e)) out.y = -0.39
@@ -628,6 +628,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch=pose.pitch
       wantRange=pose.range
     }
+    if (!axis && labModel(station.prior)) {
+      const relay = station.prior.variant === 9411
+      const center = station.kind === 'beacon'
+      wantPitch = relay ? .61 : center ? .34 : .455
+      wantYaw = -station.obj.rotation.y - (relay ? .39 : .48)
+      wantRange = ((relay ? 2.31 : center ? 2.55 : 2.22) + 1.65 * portrait) * station.obj.scale.x
+    }
     if (!axis && isFighterWing(station.prior)) {
       escort = true
       wantPitch = .89
@@ -986,7 +993,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         ? terminal(e, catalog, portDesign(a, grid, e.variant || 0), preview)
         : staticModels.get(variantKey) || buildObject(e, catalog, tier)
     const fixed = ['station', 'gate', 'asteroid', 'landmark', 'ferry', 'beacon', 'siphon','signalNode','silo'].includes(e.kind)
-    if (fixed && e.kind !== 'station' && !moonType(e) && !operationModel(e)) staticModels.set(variantKey, obj)
+    if (fixed && e.kind !== 'station' && !moonType(e) && !operationModel(e) && !labModel(e)) staticModels.set(variantKey, obj)
     return {
       obj,
       fixed:
@@ -1133,7 +1140,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       if (
         actor &&
         (actor.kind !== e.kind ||
-          operationModel(actor.prior)!==operationModel(e) ||
+          operationModel(actor.prior)!==operationModel(e) || labModel(actor.prior)!==labModel(e) ||
           actor.model !== vesselID(e) ||
           (['drone', 'depot', 'habitat', 'fieldProbe','bomb','defender'].includes(e.kind) && actor.prior?.variant !== e.variant))
       ) {

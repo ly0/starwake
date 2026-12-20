@@ -86,6 +86,7 @@ func (s surveySite) cofferPoint(way, n int) axis3 {
 
 type pocketStage struct {
 	bursts []tidalBurst
+	plant  *Entity
 	crates [vaultCount]*Entity
 	boxes  [3]*Entity
 	fields []*Entity
@@ -105,6 +106,7 @@ func (z *sector) forgetAnchor(e *Entity) {
 }
 func (z *sector) discardChamber() {
 	if d := z.shelf; d != nil {
+		z.forgetAnchor(d.plant)
 		for _, e := range d.crates {
 			z.forgetAnchor(e)
 		}

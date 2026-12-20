@@ -12,7 +12,13 @@ export function operationModel(e) {
   }
   return 0
 }
+export function labModel(e) {
+  const k=e?.variant
+  return ((e?.kind==='beacon' && (k===9410||k===9411)) ||
+          (e?.kind==='archive' && k>=9412 && k<=9415)) ? k : 0
+}
 export function targetTag(e) {
+  if(labModel(e))return e.kind==='beacon'?'实验设施':e.livery===2?'解封舱':'封存节点'
   const id=operationModel(e)
   if(id===9181)return '轨道试剂仓'
   if(id===9180)return '星座指挥节点'

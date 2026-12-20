@@ -1,9 +1,10 @@
 // Surveying instruments and field locks, drawn in their own frame. Repeated
 // sections share one indexed mesh per surface, including the smallest lamps.
 import * as T from 'three'
+import { labModel } from './sortietags.js'
 import { installScreen } from './vesselscreen.js'
 import { reachMix } from './reach.js'
-import { tideCasting } from './portcast.js'
+import { labMetal, tideCasting } from './portcast.js'
 const tau = 2 * Math.PI
 const box = new T.BoxGeometry(1, 1, 1)
 const bevel = () => {
@@ -379,6 +380,7 @@ export function fieldworks(e) {
     g = new T.Group()
   g.add(root)
   root.userData.moving = []
+  const lab = labModel(e)
   const fair = e.kind === 'beacon'
   if (fair) {
     reliquary(root, 1, false)
@@ -389,11 +391,16 @@ export function fieldworks(e) {
   else if (e.kind === 'coffer' || e.kind === 'remnant' || e.kind==='flotsam') capsule(root, e)
   else reliquary(root, e.variant || 1, e.kind === 'quarry')
   const coil = root.userData.coil
+  if (lab) {
+    root.rotation.set(-Math.PI / 2, 0, 0)
+    root.scale.setScalar(.448)
+    root.userData.coil.uniforms.dye.value.set(lab===9410?0xffad67:0x7bd9f2)
+  }
   const target = coil.uniforms.dye.value.clone()
   let cast
   if (fair || e.kind === 'archive' || e.kind === 'rail') {
     const archive = e.kind === 'archive'
-    const detail = fair
+    const detail = lab || (fair
       ? 7604 + (e.variant - 7316)
       : archive
         ? e.name.includes('数据')
@@ -401,11 +408,11 @@ export function fieldworks(e) {
           : 7603
         : e.name.includes('深渊')
           ? 7601
-          : 7600
+          : 7600)
     const standIn = new T.Group()
-    for (const item of root.children.slice()) if (item.material !== coil) standIn.add(item)
+    for (const item of root.children.slice()) if (lab || item.material !== coil) standIn.add(item)
     root.add(standIn)
-    cast = tideCasting(detail, root, standIn, target)
+    cast = tideCasting(detail, root, standIn, target, lab ? labMetal : null)
   }
   const waiting = new T.Color(0xff855b),
     open = new T.Color(0x5df8ae)
@@ -421,7 +428,7 @@ export function fieldworks(e) {
     coil.uniforms.clock.value = t
     cast?.frame(t, coil.uniforms.dye.value)
     for (const [part, rate] of root.userData.moving) part.rotation.z = t * rate
-    if (e.kind !== 'rail') root.rotation.z = t * (fair ? 0.006 : 0.041)
+    if (!lab && e.kind !== 'rail') root.rotation.z = t * (fair ? 0.006 : 0.041)
   }
   g.userData.release = () => {
     cast?.dispose()

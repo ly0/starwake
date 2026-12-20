@@ -40,6 +40,7 @@ import { plate, entries, preflight, badge, dataSheet } from './batchcard.js'
 import { hops } from './parceldata.js'
 import { buildPanel, hasKeel, buildRoute, planPill } from './yardmanifest.js'
 import {cutting,downloadPlan,hasWorkshop,shopButton,toolingPanel} from './tooling.js'
+import { labDestinations } from './labdesk.js'
 import { gasMarket } from './dewglass.js'
 import { originOf, plantPlan } from './provenance.js'
 import { stars, regions,atShelter } from './galaxy.js'
@@ -74,6 +75,8 @@ import { waveDetail } from './waves.js'
 const mayLoad = (a) =>
   ['base', 'rig', 'module', 'planet'].includes(a.group) || a.role==='archiveKey' || a.branch === 'stores' || a.branch === 'system'
 function routeFor(a) {
+  if (a.stats?.labGas) return jump('survey','寻找实验场',{signalPane:'scan'},'small')+destinationFor(a)
+  if(a.id>=8522&&a.id<=8527)return jump('survey',a.id===8522?'查看远征':'探针扫描',{signalPane:a.id===8522?'trail':'scan'},'small')+jump('stead','反应生产',{yardTab:'workshop'})
   return (a.stats?.keys||a.stats?.dies||a.branch==='dispatch'?jump('consulate','云海交换所',{certificate:a.stats?.dies||a.id, ...(a.role==='annals'?{tender:1}:{})},'small'):'')+destinationFor(a)
 }
 function destinationFor(a) {
@@ -390,7 +393,7 @@ function description(s, b, a) {
   ${a.stats?.reaction?formulaSpecs(s,a.stats.reaction):retortInfo(s,a)+bloomLink(s,a)}
   ${raw ? `<div class="ct-stats">${stat('标准制造时间', dots(raw[0] / 60) + ' 分钟')}${stat('批次产量', num(raw[1]))}${stat('原料种类', num(raw[2]))}${stat('上限', num(raw[3]) + ' 流程')}</div>` : ''}</div>
  <div>${title('技能要求', '购买无需技能')}${preflight(s, b, a)}${note(esc(b.ready || '已满足物品使用技能。设施、环境和船体条件会在使用前复核。'), b.ready ? 'caution' : '')}
- ${pads(routeFor(a))}${supply}</div></div>`
+ ${pads(routeFor(a))}${labDestinations(s,a)}${supply}</div></div>`
 }
 function formulaSpecs(s,id) {
   const a=item(s,id)
@@ -627,7 +630,7 @@ function originPanel(s, v, b, a, full) {
   const summary = `<div class="ct-panelrow"><strong>${esc(headline)}</strong>${ctl}</div>`
   let body = ''
   if (show) {
-    body = note(esc(hint)) + gasMarket(s,a)
+    body = note(esc(hint)) + gasMarket(s,a) + (full?'':labDestinations(s,a))
     if (cycle) {
       const consume = b.docked && v.netMaterials
       const rows = plantPlan(s.products, a.id, n, consume ? b.stock : {})

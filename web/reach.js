@@ -28,6 +28,7 @@ const labels = [
  '云海交换所',
   '作战行动',
   '指挥节点',
+  '', '', '蒸馏工坊', '镜库',
 ]
 const skip = new Set([
   857, 409, 697, 665, 3625, 377, 713, 553, 633, 4009, 3593, 3577, 3945, 345, 425, 745, 569, 809, 4025, 3977,
@@ -162,6 +163,8 @@ export function stellarPosition(s,angle){
   const [x,y,,,,,z] = s.ways[4], a = angle*Math.PI/180, u = Math.cos(a), v = Math.sin(a)
   return [x*u-y*v, x*v+y*u,0,0,0,0,z]
 }
+export const labRegion = (s, relay = false) =>
+  !!s && !skip.has(s.id) && s.security < .5 && (!relay || s.security <= 0)
 export function reachPoint(s, i) {
   const k = reachKind(i),
     room = i & 7
@@ -169,6 +172,7 @@ export function reachPoint(s, i) {
     !k ||
     k >= labels.length ||
     (night(i) && !roots.has(s.id)) ||
+    ((k === 27 || k === 28) && (night(i) || !labRegion(s,k === 28))) ||
     (room && ![3, 4, 10].includes(k) && !(k === 11 && room <= 2) && !(k===19 && room===1))
   )
     return
@@ -262,7 +266,7 @@ export function reachPoint(s, i) {
     return [p[0], p[1], p[6]]
   }
   let j = reachMix(base, s.id * 31 + 5) % count
-  const rim = [1, 6, 7, 8, 16, 17,18].includes(k)
+  const rim = [1, 6, 7, 8, 16, 17,18,27,28].includes(k)
   let q = planet(j)
   while (j > 0 && !rim && Math.hypot(...q) > 14 * KM_AU) q = planet(--j)
   for (let n = 0; n < 24; n++) {

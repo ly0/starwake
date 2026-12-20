@@ -271,6 +271,16 @@ func (z *sector) drawSpace(show func(Entity)) {
 		z.battle.addPublic(show)
 	}
 	if d := z.shelf; d != nil {
+		if d.plant != nil {
+			show(*d.plant)
+		}
+		// The first active node also serves as the survey beacon. Stream it
+		// exactly once, alongside every other independently targetable node.
+		for _, e := range d.crates {
+			if e != nil && e != z.riftBeacon {
+				show(*e)
+			}
+		}
 		for _, e := range d.boxes {
 			if e != nil {
 				show(*e)

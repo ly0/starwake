@@ -23,6 +23,8 @@ const (
 	wardPrism
 	wardHollow
 	wardLattice
+	wardDistillery
+	wardMirror
 )
 
 var lineages = [...]struct{ name, summary string }{
@@ -36,6 +38,8 @@ var lineages = [...]struct{ name, summary string }{
 	{"千面守卫", "喜欢结队航行，维修舰支援前锋。"},
 	{"空壳信使", "偏好高速机动，可能转向在场无人机。"},
 	{"网格守望者", "以坚固的装甲和增援守住转接门。"},
+	{"琉砂缉私团", "第一批护卫沿外缘展开，第二批携带修复舰和重型守望舰。"},
+	{"镜港密卫", "修复舰跟随首批拦截舰，第二波重型舰队从侧翼增援。"},
 }
 
 func groupFor(s surveySite, way int) *wardGroup {
@@ -47,6 +51,10 @@ func groupFor(s surveySite, way int) *wardGroup {
 	pressure := 1 + (s.Tier-1)/4
 	var which int
 	switch {
+	case kind == chemicalLab:
+		which = wardDistillery
+	case kind == digitalLab:
+		which = wardMirror
 	case kind == dispatchSite:
 		which = caseWard[s.Mission.variant()]
 		pressure = 2
@@ -75,6 +83,9 @@ func groupFor(s surveySite, way int) *wardGroup {
 }
 func (v *wardGroup) pattern(wave int) []int {
 	// Each entry selects one of the existing server-driven behaviour roles.
+	if v.flavor == wardDistillery || v.flavor == wardMirror {
+		return v.labWing(wave)
+	}
 	out := []int{1, 1}
 	choice := (v.bearing + wave) % 3
 	switch wave {

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.263.0",
+  "version": "0.264.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -272,6 +272,7 @@
     "test:contacts": "node tests/traceflight.mjs && node tests/tubes.mjs",
     "test:innersea": "node tests/bearings.mjs && node tests/sounding.mjs && node tests/doublestars.mjs && node tests/shelter.mjs && node tests/shelterservices.mjs",
     "test:tunnel": "SW_SECOND_LANE=1 node tests/fieldflight.mjs",
+    "test:laboratories": "node tests/laboratories.mjs",
     "test:discovery": "node tests/corpusflight.mjs && node tests/decodesea.mjs && node tests/drifters.mjs",
     "test:incursions": "SW_WALK=rail node tests/expeditiontour.mjs && SW_WALK=code node tests/expeditiontour.mjs && node tests/clueflight.mjs && node tests/lowreach.mjs",
     "test:deepstorm": "node tests/expeditiontour.mjs",

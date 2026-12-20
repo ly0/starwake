@@ -66,7 +66,7 @@ func (s surveySite) valid(k areaID, l *ledger, known map[string]string) bool {
 	if !s.validEnclave() || !s.validRecoveries(known) || !s.validDirective(l) || !s.validFrontier() || !s.validClue() || !s.validDetector() || !s.validCrates() || !s.boxesValid() || s.Expended&^s.Supplied != 0 || s.Watch < 0 || s.Watch > 1<<52 || farKind(s.Way) == frostField && !shattered(s.Realm) {
 		return false
 	}
-	if !s.validSeam() {
+	if !s.validSeam() || !s.validLab() {
 		return false
 	}
 	if hasOre(s.Way) {
@@ -133,6 +133,8 @@ func (s surveySite) title() string {
 			return s.seamTitle()
 		}
 		return "燃冰云海 · 云气"
+	case chemicalLab, digitalLab:
+		return s.labTitle()
 	case derelict:
 		return "余烬船坞 · 防卫秘库"
 	case blackout:
@@ -172,7 +174,7 @@ func (h *clearingHouse) createSite(realm, kind, tier int, now int64) surveySite 
 		s.Caches = 7
 	case derelict:
 		s.Caches = 31
-	case blackout:
+	case chemicalLab, digitalLab, blackout:
 		s.Caches = 15
 	case prismField:
 		s.populateVein()
@@ -259,7 +261,7 @@ func siteApproach(way int) string {
 	switch farKind(way) {
 	case aperture:
 		return "虫洞"
-	case dataVault:
+	case dataVault, digitalLab:
 		return "数据"
 	case artifact:
 		return "遗迹"
@@ -267,7 +269,7 @@ func siteApproach(way int) string {
 		return "秘库"
 	case blackout:
 		return "限时数据"
-	case nebula:
+	case nebula, chemicalLab:
 		return "云气"
 	case prismField:
 		return "相位矿场"

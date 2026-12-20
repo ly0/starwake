@@ -29,7 +29,7 @@ func (s surveySite) maxCrates() int {
 		return 3
 	case derelict:
 		return 5
-	case blackout:
+	case chemicalLab, digitalLab, blackout:
 		return 4
 	}
 	return 0
@@ -55,6 +55,9 @@ func (s surveySite) validCrates() bool {
 	return true
 }
 func (s surveySite) crateAt(i int) axis3 {
+	if laboratory(farKind(s.Way)) {
+		return s.labBerth(i)
+	}
 	if farKind(s.Way) == blackout {
 		return s.quarantineBerth(i)
 	}
@@ -68,6 +71,9 @@ func (s surveySite) crateAt(i int) axis3 {
 }
 func (s surveySite) contents(i int) stockpile {
 	kind := farKind(s.Way)
+	if laboratory(kind) {
+		return s.labCargo(i)
+	}
 	if kind == blackout {
 		return s.researchCargo(i)
 	}
@@ -97,6 +103,7 @@ func (s surveySite) contents(i int) stockpile {
 	if kind == derelict && s.Tier >= 3 && !schoolSpace(s.Realm) && riftMix(int(s.ID)+58013, i+713)%1000 < 9 {
 		result.add(oldHarborLog, 1)
 	}
+	s.rareFittings(result, i)
 	s.pulseLot(result, i)
 	s.bonusCargo(result, i)
 	return result
@@ -106,6 +113,9 @@ func (z *sector) syncCrates(s surveySite) {
 		z.shelf = &pocketStage{}
 	}
 	z.riftBeacon = nil
+	if laboratory(farKind(s.Way)) {
+		z.labStage(s)
+	}
 	for i, old := range z.shelf.crates {
 		if s.Caches&(1<<i) == 0 {
 			z.forgetAnchor(old)
@@ -117,11 +127,17 @@ func (z *sector) syncCrates(s surveySite) {
 			at := s.crateAt(i)
 			id := z.localID(fmt.Sprintf("archive-%d", i))
 			e = &Entity{ID: id, Kind: "archive", X: at.x, Y: at.y, Z: at.z, Variant: s.Tier, Immortal: true}
+			if laboratory(farKind(s.Way)) {
+				e.Variant = 9412 + i
+			}
 			z.shelf.crates[i] = e
 			z.objects[e.ID] = e
 			z.fresh = true
 		}
 		name := fmt.Sprintf("%s · %02d", siteApproach(s.Way), i+1)
+		if laboratory(farKind(s.Way)) {
+			name = s.labStation(i)
+		}
 		style := 0
 		if s.Unlatched&(1<<i) != 0 {
 			name += " · 已解封"

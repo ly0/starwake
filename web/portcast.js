@@ -19,7 +19,7 @@ export function harborPlates() {
     catalogue = modelRequest('/territory.json', async (r) => {
       if (!r.ok) throw Error('星港货品目录未就绪')
       const m = await r.json()
-      if (m.version !== 148 || m.articles.length !== 3715 || m.courses.length !== 298) throw Error('星港目录版本错误')
+      if (m.version !== 149 || m.articles.length !== 3715 || m.courses.length !== 298) throw Error('星港目录版本错误')
       return m
     }).catch((e) => {
       catalogue = null
@@ -45,7 +45,7 @@ function casting(key) {
   else {
     c = { use: 0 }
     c.ready = modelRequest(
-      (key >= 7600 && key <= 7630 ? '/art/soundings/' : '/art/mill/') + key + '.bin',
+      ((key >= 7600 && key <= 7630) || (key >= 9410 && key <= 9415) ? '/art/soundings/' : '/art/mill/') + key + '.bin',
       async (r) => {
         if (!r.ok) throw Error('模型读取失败')
         const { parts, eye } = unpackCasting(await r.arrayBuffer(), 10000 + key)
@@ -170,7 +170,15 @@ export function alloy(large, reactor = null, ruin = false) {
 // surface atlases from shipyards, preserve local texture density on each
 // projection and light only a small fraction of the former habitation belts.
 export function ruinMetal(tone) {
-  const m = alloy(true, tone, true)
+  return platedMetal(tone, false)
+}
+export function labMetal(tone) {
+  return platedMetal(tone, true)
+}
+labMetal.prepare = installScreen
+function platedMetal(tone, occupied) {
+  const m = alloy(true, tone, !occupied)
+  if (occupied) m.customProgramCacheKey = () => 'laboratory-skin-1'
   const standard = m.onBeforeCompile
   const { texture, label, cabin, ready } = plateStock()
   const active = { value: 0 }
@@ -189,12 +197,13 @@ export function ruinMetal(tone) {
       `
     uniform sampler2D pressedHull,remnants,cabinGlass;
     uniform float ruinAtlas;
+    const float habitation=${occupied?'1.0':'0.0'};
    ` +
       shader.fragmentShader
         .replace(
           'diffuseColor.rgb=pigment*tile*mix(.28,1.,ao);',
           `
-     vec2 st=local*10.75;
+     vec2 st=local*mix(10.75,3.81,habitation);
      vec4 grain=texture2D(pressedHull,st);
      vec4 wear=texture2D(remnants,st+vec2(.317,.256));
      vec4 panes=texture2D(cabinGlass,st*.664);
@@ -204,14 +213,14 @@ export function ruinMetal(tone) {
      float run=smoothstep(.61,.85,zoneDetail);
      float flake=grain.b*.82;
      float patina=wear.a*mix(1.21*grain.a,1.074*panes.a,run);
-     tile*=mix(1.,.841*patina+.062*flake,enamelZone);
+     tile*=mix(1.,(.841*patina+.062*flake)+habitation*.118,enamelZone);
      diffuseColor.rgb=pigment*tile*mix(.18,1.,ao);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.674,.205,.061)*tile,enamelZone*wear.r*.7);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.698,.74)*tile,enamelZone*wear.g*.74);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02,.04,.079)*tile,enamelZone*panes.b*run*.83);
-     baffles*=.19;
+     baffles*=.19+.12*habitation;
      baffles+=enamelZone*mix(.37,1.,strength)*ao*(.57*wear.b*reactorHue+
-        (vec3(1.39,.648,.31)*panes.r+reactorHue*panes.g)*(.064+1.45*run));
+        (vec3(1.39,.648,.31)*panes.r+reactorHue*panes.g)*(.064+.233*habitation+1.45*run));
     `,
         )
         .replace(
@@ -229,7 +238,7 @@ export function ruinMetal(tone) {
      normal=normalize(normal+(surfaceX*pits.x+surfaceY*pits.y)*invR);
     `,
         )
-        .replace('glaze.z*.77+glaze.x*.126*ao', 'glaze.z*.64+glaze.x*.058*ao')
+        .replace('glaze.z*.77+glaze.x*.126*ao', 'glaze.z*(.64-.18*habitation)+glaze.x*(.058+.012*habitation)*ao')
   }
   return m
 }

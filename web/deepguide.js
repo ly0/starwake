@@ -6,6 +6,7 @@ import { icon, escapeHTML as esc } from './icons.js'
 import { reachName, reachKind, reachClass, boundaryGap, night, realmOf, isolated } from './reach.js'
 
 import {range3} from './spatial.js'
+import { labModel } from './sortietags.js'
 import { operationTracker } from './operationflight.js'
 const kiosk=e=>e?.kind==='beacon'&&(e.variant===7316||e.variant===7317)
 const tags = {
@@ -23,12 +24,13 @@ const tags = {
 }
 export const isPost = (e) => e && (e.kind === 'habitat' || e.kind === 'depot')
 export const orbitalVerb = (e) => e?.variant===6833?'吊港':e?.variant===5129?'中枢':(e?.variant===5034||e?.variant===5035)?'栖舱':''
-export const nearVerb = (e) => kiosk(e)?'兑换':(isPost(e)&&orbitalVerb(e))||e && tags[e.kind]
+export const nearVerb = (e) => labModel(e)&&e.kind==='beacon'?'厂区':kiosk(e)?'兑换':(isPost(e)&&orbitalVerb(e))||e && tags[e.kind]
 export function focalPoint(s) {
   const kind = reachKind(s.scene?.sector.orbit)
   if(kind===21)return s.entities.find(e=>e.kind==='station')
   const selected = s.entities.find((e) => e.id === s.selected && (e.kind === 'archive'||e.kind==='cloud'))
   if (selected) return selected
+  if (kind===27 || kind===28) return s.entities.find(e=>e.kind==='archive') || s.entities.find(e=>labModel(e))
   return (
     (kind &&
       s.entities.find(
@@ -53,7 +55,7 @@ const timer = (t) => (t > 0 ? two(Math.floor(t / 60)) + ':' + two(Math.floor(t %
 const fmt = (g) => (g >= 1 ? g.toFixed(g < 10 ? 2 : 1) + ' km' : Math.round(g * 1000) + ' m')
 const space = (x) => Math.max(0, Math.min(100, x))
 const lens = ['电暴', '霜雾', '星火', '暗潮', '引力']
-const archives = ['data', 'vault', 'relic', 'covert']
+const archives = ['data', 'vault', 'relic', 'covert', 'laboratory']
 export function situation(s) {
   const { id, orbit: i } = s.scene.sector,
     k = reachKind(i)

@@ -264,6 +264,10 @@ func (p *pilot) measure(s surveySite, finish bool) fixRecord {
 			difficulty = 29
 		case dataVault, artifact, blackout:
 			difficulty = 32 + float64(s.Tier)
+		case chemicalLab:
+			difficulty = 38 + float64(s.Tier*2)
+		case digitalLab:
+			difficulty = 46 + float64(s.Tier*2)
 		case derelict:
 			difficulty = 58 + float64(s.Tier*3)
 		case trace:
@@ -319,6 +323,9 @@ func (p *pilot) scanRow(s surveySite, finish bool) echoRef {
 	}
 	if row.Percent >= 7500 {
 		row.Title = s.title()
+		if laboratory(farKind(s.Way)) {
+			row.Danger = "lab"
+		}
 		if s.Realm >= SectorCount && farKind(s.Way) != aperture {
 			switch farKind(s.Way) {
 			case artifact, dataVault, derelict:

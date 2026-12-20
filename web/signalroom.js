@@ -4,6 +4,7 @@ import {recoveryDesk,retainRecovery,recoverySelection} from './recovery.js'
 import { arrivalOrder, graceTicks } from './arrivals.js'
 import { moonLabs, moonCopy, lunarGlass } from './moonlabs.js'
 import { drawClouds, gasSummary } from './dewglass.js'
+import { labDesk } from './labdesk.js'
 import { phaseRoom } from './phaseledger.js'
 import { watchDesk } from './watchscan.js'
 import { skyCaption } from './fieldnotes.js'
@@ -94,6 +95,7 @@ const tags = {
   abyss: '深渊',
   vault: '秘库',
   covert: '限时研究',
+  laboratory: '生化实验场',
 }
 const measures = ['X', 'Y', 'Z']
 const danger = '三层共用 20 分钟。超时或覆灭会损失当前舰船、在船货物、植入体与普通增效剂。'
@@ -292,6 +294,7 @@ function planView(s, v, q, b) {
 }
 function riskNote(type) {
   if(type==='archive') return note('非警戒遗址 · 没有驻守舰队，其他玩家仍可进入。')
+  if(type==='lab') return note('武装实验场 · 两波警戒舰。请携带档案或双频分析仪，解封四处货舱。这里没有可采集的气云。','alert')
   if(type==='guard') return note('警戒地点 · 可能有多波守卫。需到现场核实进度，提前保存返程航标。','alert')
   if(type==='delayed') return note('资源警戒 · 首次启动跃迁后约 15–20 分钟有一波守卫抵达。已有访客时可能提前遇到。','caution')
   return ''
@@ -353,7 +356,7 @@ function listView(s, v, q) {
           tone = r.known ? 'ct-good' : r.percent >= 7500 ? 'ct-gold' : 'ct-bad'
         return `<button class="ct-hit ${r.code === chosen.code ? 'current' : ''}" data-signal="${r.code}" data-do="ct" data-cmd="hit" data-meta="${esc(JSON.stringify({ code: r.code }))}" data-key="${r.code}" aria-pressed="${r.code === chosen.code}">
      <span class="ct-code ${r.snapshot ? 'ct-clue' : ''}">${icon(icons[cat] || 'scan', 16)}${esc(r.code)}</span>
-     <span class="${r.danger==='guard'?'ct-threat':r.danger==='delayed'?'ct-alerted':''}">${esc(r.title || cat)}<small>${r.entrance ? '加速门入口' : r.local ? '当前位置' : r.known ? cat + ' · ' + separation(r.distance || 0) : esc(r.form || '未分析')}</small></span>
+     <span class="${r.danger==='guard'||r.danger==='lab'?'ct-threat':r.danger==='delayed'?'ct-alerted':''}">${esc(r.title || cat)}<small>${r.entrance ? '加速门入口' : r.local ? '当前位置' : r.known ? cat + ' · ' + separation(r.distance || 0) : esc(r.form || '未分析')}</small></span>
      <span class="${tone}">${dots(strength)}%${meter(strength)}</span></button>`
       })
       .join('') || empty('此筛选下没有信号', 'scan')
@@ -691,7 +694,7 @@ function roomView(s, v, q) {
   ${tunnel || abyss ? `<div class="ct-corridor">${tunnel ? '<span>入</span>' : ''}${steps}</div>` : ''}
   ${pair(tunnel || abyss ? (r.stage ? '第 ' + r.stage + ' 层' : '入口区') : '现场状态', r.flare ? (r.empty ? '已关闭' : '研究舱开放') : r.caution ? '暂未发现警戒群' : r.open ? '警戒解除' : '警戒中', r.open ? 'ct-good' : 'ct-bad')}
   ${r.clouds?.length ? pair('采集距离上限','1.5 km') : pair(chosen ? esc(chosen.name) : '设施距离', dots(chosen?.gap ?? gap, 3) + ' km')}
-  ${labels}${r.clouds?.length?'':localActions(s, chosen?.id || r.object, canLock, r.locked)}${actions}${cargo}
+  ${r.lab ? labDesk(s,r,chosen) : ''}${labels}${r.clouds?.length?'':localActions(s, chosen?.id || r.object, canLock, r.locked)}${actions}${cargo}
   ${crates && !r.decode ? note('从封存节点列表选择一个目标，接近并锁定后启动分析仪。') : ''}
   ${r.caution ? note('此处可能已有舰船到访，警戒群随时可能抵达。请留意定向扫描并提前准备撤离。', 'caution') : ''}
   ${r.clouds?.length?gasSummary(r):r.kind === 'gas' ? note((r.drift ? '正在采集 · ' + r.drift + ' 秒' : '接近气云至 1.5 km 内并锁定目标') + '　/　剩余 ' + num(r.ore)) + (r.collectors || []).map((c) => pair('高槽 ' + (c.slot + 1) + ' · ' + names(s, c.item), c.seconds ? c.seconds + ' 秒' : '待机', c.seconds ? 'ct-good' : '')).join('') : ''}
@@ -702,10 +705,12 @@ function roomView(s, v, q) {
    ${abyss ? pair('天气', weather[r.weather]) + pair('边界距离', dots(boundaryGap(r, s.me)) + ' km', boundaryGap(r, s.me) <= 8 ? 'ct-bad' : 'ct-good') + meter(100 - (100 * boundaryGap(r, s.me)) / 65) + note('距出场门 5 km 内才可通过。超出半径 65 km 的边界后会持续受损。', 'alert') : ''}
    ${tunnel ? note('舰体等级上限 ' + gradeSize(r.maxClass) + '，100 km 内使用加速轨道。内部不能直接跃迁至其他房间。') : ''}
   </div>${abyss ? atmosphere(s, r) : ''}</div>`
-  const next = `<div class="ct-card">${crates ? sealedNodes(s, r) : ''}${abyss ? title('储藏舱与提取节点') + holds(s, r) + note('储藏舱需单独击破。回收物资为全队共享的一份，离开本层后不能返回。') : ''}
+  const rows = crates ? sealedNodes(s, r) : ''
+  const next = `<div class="ct-card">${r.lab && !r.open ? '' : rows}${abyss ? title('储藏舱与提取节点') + holds(s, r) + note('储藏舱需单独击破。回收物资为全队共享的一份，离开本层后不能返回。') : ''}
    ${title(r.ward?.banner ? esc(r.ward.banner) : '警戒与设施', hostile.length + ' 个目标')}
    ${r.ward ? note(esc(r.ward.detail)) : ''}
    ${hostile.map((e) => `<div class="ct-foe">${icon(e.kind, 21)}<span>${esc(e.name)}<small>${dots(e.distance, 1)} km</small></span>${tab('siteAction', '锁定', { id: e.id, kind: 'lock' }, 'small')}${tab('pilot', '选择目标', { id: e.id }, 'small')}</div>`).join('') || note(r.flare ? '保持警觉，守卫可能随时抵达。' : !r.open ? '正在侦测新一批警戒舰。' : '已脱离警戒，请检查可用设施和货舱空间。')}
+   ${r.lab && !r.open ? rows : ''}
    ${pads(jump('wing', '机群指令'), jump('cargo', '随舰物资'), !abyss ? modify('其他信号', { signalPane: 'scan' }) : '')}
    ${!abyss ? note('普通星系可通过星图或空间站服务返航。进入虫洞后请查阅航标或扫描新出口。') : note(danger, 'alert')}
  </div>`
