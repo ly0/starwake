@@ -104,6 +104,82 @@ try{
     console.log('Local launch OK',path)
   }
 
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:880})
+    await open('read/canopy-280/')
+    const pairs=page.locator('article .comparison')
+    assert.equal(await pairs.count(),3)
+    for(const pair of await pairs.all()){
+      const area=pair.locator('.compare-frame'),images=area.locator('img')
+      await area.scrollIntoViewIfNeeded()
+      const sizes=await images.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+        await img.decode()
+        return [img.naturalWidth,img.naturalHeight]
+      })))
+      assert.equal(sizes.length,2)
+      assert.deepEqual(sizes[1],sizes[0])
+      const slider=pair.locator('input')
+      await slider.focus()
+      await slider.press('ArrowRight')
+      assert.equal(await slider.inputValue(),'51')
+      await pair.locator('button').last().click()
+      assert.equal(await slider.inputValue(),'0')
+      await pair.locator('button').first().click()
+      assert.equal(await slider.inputValue(),'100')
+      await area.scrollIntoViewIfNeeded()
+      const box=await area.boundingBox()
+      assert(box.width>240&&box.height>160)
+      const y=box.y+box.height*.5
+      await page.mouse.move(box.x+box.width*.91,y)
+      await page.mouse.down()
+      await page.mouse.move(box.x+box.width*.33,y,{steps:6})
+      await page.mouse.up()
+      assert(Math.abs(Number(await slider.inputValue())-33)<=1)
+      assert(!await page.locator('#lightbox').isVisible())
+      for(const [i,x]of [[0,.12],[1,.86]]){
+        await page.mouse.click(box.x+box.width*x,y)
+        const zoom=page.locator('#lightbox img')
+        await zoom.waitFor({state:'visible',timeout:3000})
+        assert.equal(await zoom.getAttribute('src'),await images.nth(i).evaluate(img=>img.src))
+        await page.keyboard.press('Escape')
+        await zoom.waitFor({state:'hidden'})
+      }
+    }
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    // Immediately reopen another image, before the first close event
+    // is delivered. It must keep its URL even after the next paint.
+    const quick=pairs.first().locator('img')
+    await quick.evaluateAll(([left,right])=>{
+      left.click()
+      document.querySelector('#lightbox').close()
+      right.click()
+    })
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    const enlarged=page.locator('#lightbox[open] img')
+    assert.equal(await enlarged.getAttribute('src'),await quick.last().evaluate(n=>n.src))
+    await page.keyboard.press('Escape')
+    console.log('Matched landscape pairs, drag, zoom and keyboard OK',width)
+  }
+  {
+    const touch=await context.newCDPSession(page)
+    await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+    const pair=page.locator('article .comparison').last()
+    await pair.evaluate(n=>n.scrollIntoView({block:'center'}))
+    const area=await pair.locator('.compare-frame').boundingBox()
+    const send=(type,x)=>touch.send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'?[]:[{x:area.x+x*area.width,y:area.y+area.height*.5}]
+    })
+    // Begin on a photo to exercise Chrome's implicit capture transfer.
+    await send('touchStart',.1)
+    for(let i=2;i<=8;i++)await send('touchMove',i/10)
+    await send('touchEnd')
+    assert(Math.abs(Number(await pair.locator('input').inputValue())-80)<=1)
+    assert(!await page.locator('#lightbox').isVisible())
+    await touch.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+    await touch.detach()
+    console.log('Touch comparison OK')
+  }
+
   await page.setViewportSize({width:390,height:840})
   const clip=Object.values(clips).sort((a,b)=>a.bytes-b.bytes)[0]
   await open('films/'+clip.file.slice(0,-4)+'/#t=1')

@@ -116,12 +116,19 @@
     const img=node.matches('img')?node:node.querySelector('img')
     const src=node.matches('a')?node.href:node.src
     const caption=img?.alt||node.textContent.trim()||node.getAttribute('aria-label')||'实机截图'
+    light.classList.remove('zoomed')
     zoom.src=src;zoom.alt=caption
     light.querySelector('div').textContent=caption+'　·　点击图片切换原始尺寸'
     light.showModal()
+    light.scrollTo(0,0)
   }
   zoom.addEventListener('click',()=>light.classList.toggle('zoomed'))
-  light.addEventListener('close',()=>{light.classList.remove('zoomed');zoom.removeAttribute('src')})
+  light.addEventListener('close',()=>{
+    // A queued close can arrive after the next photograph is opened.
+    if(light.open)return
+    light.classList.remove('zoomed')
+    zoom.removeAttribute('src')
+  })
   document.addEventListener('keydown',e=>{
     if(e.target.matches('.prose img')&&[' ','Enter'].includes(e.key)){
       e.preventDefault();openPhoto(e.target)
@@ -141,6 +148,83 @@
       e.preventDefault();openPhoto(picture)
     }
   })
+  // Two adjacent screenshots titled "对照 <version>" use the same
+  // camera. Without scripts both photos and their original captions
+  // remain readable, including on GitHub.
+  for(const line of all('.prose p')){
+    if(line.children.length!==2||line.textContent.trim())continue
+    const pair=Array.from(line.children)
+    if(!pair.every(img=>img.matches('img[title^="对照 "]')))continue
+    const names=pair.map(img=>img.title.slice(3).trim())
+    const frame=document.createElement('span'),grip=document.createElement('span')
+    const controls=document.createElement('span'),slider=document.createElement('input')
+    line.classList.add('comparison')
+    frame.className='compare-frame'
+    controls.className='compare-controls'
+    grip.className='compare-line'
+    grip.setAttribute('aria-hidden','true')
+    slider.type='range'
+    slider.min='0';slider.max='100'
+    slider.setAttribute('aria-label','调整 '+names.join(' 和 ')+' 的分界线')
+    function show(value){
+      slider.value=String(value)
+      const part=slider.valueAsNumber
+      frame.style.setProperty('--split',part+'%')
+      grip.hidden=part===0||part===100
+      slider.setAttribute('aria-valuetext',names[0]+' 占 '+part+'%，'+names[1]+' 占 '+(100-part)+'%')
+      pair.forEach((img,i)=>{
+        const hidden=i?part===100:part===0
+        img.tabIndex=hidden?-1:0
+        if(hidden)img.setAttribute('aria-hidden','true')
+        else img.removeAttribute('aria-hidden')
+      })
+    }
+    function choose(i){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=names[i]
+      button.title='只显示 '+names[i]
+      button.setAttribute('aria-label',button.title)
+      button.onclick=()=>show(i?0:100)
+      return button
+    }
+    for(const img of pair){
+      img.draggable=false
+      img.removeAttribute('title')
+    }
+    slider.oninput=()=>show(slider.value)
+    show(50)
+    controls.append(choose(0),slider,choose(1))
+    frame.append(...pair,grip)
+    line.replaceChildren(frame,controls)
+    // Keep taps available for zoom and vertical swipes for scrolling.
+    // A horizontal drag can start anywhere on either photograph.
+    let pointer,moved=false
+    frame.addEventListener('pointerdown',e=>{
+      if(e.button!==0||!e.isPrimary)return
+      pointer={id:e.pointerId,x:e.clientX}
+      moved=false
+    })
+    frame.addEventListener('pointermove',e=>{
+      if(pointer?.id!==e.pointerId)return
+      if(!moved){
+        if(Math.abs(pointer.x-e.clientX)<4)return
+        moved=true
+        frame.setPointerCapture(e.pointerId)
+      }
+      const rect=frame.getBoundingClientRect()
+      show(100*(e.clientX-rect.left)/rect.width)
+    })
+    const release=e=>{if(pointer?.id===e.pointerId)pointer=null}
+    for(const event of ['pointerup','pointercancel','pointerleave'])frame.addEventListener(event,release)
+    // Chrome first captures a touch on the child that was pressed.
+    // While moving it to the frame, ignore that child's release.
+    frame.addEventListener('lostpointercapture',e=>{if(e.target===frame)release(e)})
+    frame.addEventListener('click',e=>{
+      if(moved&&e.detail){e.preventDefault();e.stopPropagation()}
+      moved=false
+    },true)
+  }
   const filter=$('#filter')
   if(filter){
     const options=all('[data-filter]'),buttons=all('[data-family]')

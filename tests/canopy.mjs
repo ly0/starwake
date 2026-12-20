@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { crownPlane } from '../web/crownviews.js'
+import { branchCount, branchShadows } from '../web/branchrange.js'
 import { conifer } from '../web/evergreen.js'
 import { fadeSunShadow } from '../web/shadowfade.js'
 import { horizon, apron, reach, standIndex } from '../web/stand.js'
@@ -17,46 +20,120 @@ for (const terrain of [0, 7]) {
   for (let v = 0; v < 4; v++) {
     const whole = new Set()
     const total = terrain === 0 ? 92 : 139
-    for (const lod of [0, 1, 2]) {
+    const plane = crownPlane(v)
+    assert.equal(plane.index.count, 6)
+    assert.equal(plane.attributes.position.count, 4)
+    assert.deepEqual(Array.from(plane.attributes.species.array), [v, v, v, v])
+    plane.dispose()
+    let leader = 0
+    for (const lod of [0, 1]) {
       const geo = conifer({ terrain }, lod, v)
-      const { position, bough, normal, uv, color } = geo.attributes
-      for (const a of [position, bough, normal, uv, color]) {
+      const { position, bough, normal, uv, color, spine } = geo.attributes
+      for (const a of [position, bough, normal, uv, color, spine]) {
         assert.equal(a.count, position.count)
         assert.ok(a.array.every(Number.isFinite))
       }
-      assert.equal(geo.index.count, (position.count / 4) * 6)
+      const half = lod === 0 ? 6 : 4
+      for (let i = 0; i < position.count; i++) {
+        for (const points of [position, spine]) {
+          assert.ok(Math.hypot(points.getX(i), points.getZ(i)) <= 1.000001)
+          assert.ok(points.getY(i) <= 1 && points.getY(i) >= (bough.getX(i) === -2 ? -0.18 : 0))
+        }
+        assert.ok(uv.getX(i) > 0 && uv.getX(i) < 1 && uv.getY(i) > 0 && uv.getY(i) < 1)
+        if (position.getY(i) === 1) leader++
+      }
       assert.ok(geo.index.array.every((i) => i < position.count))
       let trunks = 0,
         arms = 0
       for (let i = 0; i < position.count;) {
         if (bough.getX(i) === -2) {
-          if (lod === 2) assert.ok(uv.getX(i) > 0.5)
-          else {
-            assert.equal(lod, 1)
-            trunks++
-          }
+          assert.equal(lod, 1)
+          trunks++
           i += 4
           continue
         }
-        assert.ok(lod < 2)
         // The two halves of a bough shrink at the same distance. There
         // should be only one copy across all levels of the tree.
         const key = position.getX(i) + ',' + position.getY(i) + ',' + position.getZ(i)
         assert.ok(!whole.has(key))
         whole.add(key)
-        for (let j = 1; j < 8; j++) assert.equal(bough.getX(i + j), bough.getX(i))
-        i += 8
+        for (let j = 0; j < half; j++) {
+          const a = i + j,
+            b = a + half
+          assert.equal(bough.getX(a), bough.getX(i))
+          assert.equal(bough.getX(b), bough.getX(i))
+          for (const axis of ['getX', 'getY', 'getZ']) {
+            assert.equal(spine[axis](a), spine[axis](b))
+            assert.equal(spine[axis](a), position[axis](a - (j % 2)))
+          }
+        }
+        i += half * 2
         arms++
       }
       assert.equal(trunks, lod === 1 ? 6 : 0)
-      if (lod === 2) assert.equal(position.count, 12)
-      else assert.ok(arms >= 46)
+      assert.ok(arms >= 46)
+      assert.equal(geo.index.count, trunks * 6 + arms * (lod === 0 ? 24 : 12))
       geo.dispose()
     }
+    assert.equal(leader, 2)
     assert.equal(whole.size, total)
     boughs += whole.size
   }
 }
+// Submission order can lag the camera by a cell and scroll backwards.
+// Compare each trimmed suffix with the positions seen by the shader.
+const mesh = new T.InstancedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial(), 683)
+const lights = branchShadows(mesh, 900000)
+const model = new T.Matrix4(),
+  p = new T.Vector3()
+const items = new Float32Array([0, 5, 0, 1, 44, 13, 0, 5, 5, 5, 6, 9, 8])
+for (let i = 0; i < mesh.count; i++) {
+  const a = i * 2.39996,
+    d = i * 1.49 + Math.sin(i) * 132
+  items[0] = d * Math.sin(a)
+  items[2] = d * Math.cos(a)
+  mesh.setMatrixAt(i, model.makeScale(13, 44, 13).setPosition(items[0], 5, items[2]))
+  lights(i, items, 0)
+}
+const sun = new T.OrthographicCamera(-175, 175, 175, -175, 1, 780)
+sun.updateProjectionMatrix()
+let saved = 0,
+  shadow = 0
+for (let s = 0; s <= 180; s++) {
+  const t = (s * Math.PI) / 90
+  model.makeRotationY(t * 0.32).multiply(new T.Matrix4().makeRotationX(0.037 * Math.cos(t)))
+  model.setPosition(187 * Math.cos(t), -80 - 99 * Math.sin(t), 219 * Math.sin(t))
+  mesh.matrixWorld.copy(model)
+  for (const r of [399, 832]) {
+    const end = branchCount(mesh, mesh.count, r, model)
+    assert.ok(end > 0 && end <= mesh.count)
+    saved += mesh.count - end
+    for (let j = end; j < mesh.count; j++) {
+      p.fromArray(mesh.instanceMatrix.array, 16 * j + 12).applyMatrix4(model)
+      assert.ok(Math.hypot(p.x, p.z) > r || Math.abs(p.y) * 0.71 > r)
+    }
+  }
+  const full = mesh.count
+  sun.position.set(Math.cos(t) * 322, 149, Math.sin(t) * 322)
+  sun.lookAt(0, 0, 0)
+  sun.updateMatrixWorld()
+  mesh.onBeforeShadow(null, mesh, null, sun)
+  shadow += full - mesh.count
+  for (let j = mesh.count; j < full; j++) {
+    for (const y of [-8, 3, 24, 50]) {
+      p.fromArray(mesh.instanceMatrix.array, 16 * j + 12)
+      p.y += y
+      p.applyMatrix4(model).applyMatrix4(sun.matrixWorldInverse)
+      assert.ok(Math.abs(p.x) > 175 || Math.abs(p.y) > 175 || -p.z < 1 || -p.z > 780)
+    }
+  }
+  mesh.onAfterShadow()
+  assert.equal(mesh.count, full)
+}
+assert.ok(saved > 0 && shadow > 0)
+mesh.geometry.dispose()
+mesh.material.dispose()
+mesh.dispose()
 // Fail on an incompatible shader upgrade rather than silently losing
 // the shadow boundary fade.
 const shader = { fragmentShader: '#include <lights_fragment_begin>' }

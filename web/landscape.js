@@ -49,7 +49,7 @@ export async function landscape(canvas, chart, kin) {
   const U = backdrop.uniforms
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
-  const land = wilderness(c)
+  const land = wilderness(c, gl)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass)
   scene.add(ring.root)

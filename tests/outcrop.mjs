@@ -108,9 +108,10 @@ export async function facets({ chart, antialias = true }) {
     [4, 0, 10, 7.9],
     [5, 4, 21, 13],
     [7, 1, 42, 12],
+    [0, 1, 42, 12],
   ]) {
     const c = new Crust({ ...chart, terrain })
-    const rocks = wilderness(c)
+    const rocks = wilderness(c, gl)
     scene.add(rocks.root)
     for (let j = 0; j < 4; j++) {
       positions.set([(j - 1.5) * 32, 0, 0, kind, h, w, (j + 0.5) / 4], j * treeStride)
@@ -127,9 +128,9 @@ export async function facets({ chart, antialias = true }) {
       [3320, 3320],
       [3500, 3500],
     ]
-    // The near and middle foliage use alpha-to-coverage on real twigs.
-    // Exercise the solid silhouette and the retreating skyline separately.
-    if (kind !== 1) checks.push([350, 627], [760, 1060])
+    // Inspect the branches and their distant portraits as well as the
+    // opaque formations on either side of the cache thresholds.
+    checks.push([350, 627], [760, 1060])
     for (const [d, far] of checks) {
       place(d, d)
       cam.clearViewOffset()

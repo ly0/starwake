@@ -2,6 +2,8 @@
 // close bark, scarps and ice are different meshes of the same instance.
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
+import { branchCount, branchShadows } from './branchrange.js'
+import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
 import { conifer, treeBark } from './evergreen.js'
 import { groundCover, plantingFrame } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
@@ -21,49 +23,20 @@ const branchVisibility = `
       // that are becoming sub-pixel. Use an intact crown behind them
       // instead of alternating full tree meshes pixel by pixel.
       bool fine=upperRoot.w<.5;
-      bool medium=upperRoot.w==1.||upperRoot.w==4.;
-      float spread=1.;
-      if(fine)spread=1.-smoothstep(194.,354.,distanceToEye+bough*43.);
-      else if(medium)spread=1.-smoothstep(424.,760.,distanceToEye+max(-1.,bough)*70.);
-      else if(upperRoot.w<3.)spread=smoothstep(202.,571.,distanceToEye);
-      transformed.xz*=spread;
-      coverage=spread>0.?fade:0.;
+      float spread=fine ? 1.-smoothstep(194.,354.,distanceToEye+bough*43.) :
+          1.-smoothstep(424.,760.,distanceToEye+max(-1.,bough)*70.);
+      // Close the two fans on their own stem. Do not drag the tips to
+      // the axis of the trunk when their detail becomes sub-pixel.
+      transformed+=(spine-position)*(1.-spread);
+      coverage=fade*smoothstep(0.,.18,spread);
 `
-function stoneLayer(c, center, clearScope, bark, distant = false) {
-  const wood = !!bark
-  const m = wood
-    ? new T.MeshLambertMaterial({
-        vertexColors: true,
-        map: bark,
-        side: T.DoubleSide,
-        alphaTest: 0.288,
-        alphaToCoverage: !distant,
-      })
-    : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.026 })
-  // Depth test the silhouette against the terrain and blend its last
-  // few hundred metres. Do not punch holes in distant trees and rocks.
-  m.transparent = !wood || distant
-  m.forceSinglePass = true
-  if (wood && distant) m.defines = { LEAF_BLEND: 1 }
-  m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : 'crown') : 'rock')
-  m.onBeforeCompile = (s) => {
-    fadeSunShadow(s)
-    s.uniforms.clearScope = clearScope
-    s.uniforms.clipCenter = center
-    s.uniforms.planRadius = { value: c.R }
-    s.fragmentShader =
-      'varying float coverage;\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      #include <opaque_fragment>
-      gl_FragColor.a*=coverage;
-    `,
-      )
-    if (!wood) s.uniforms.chips = { value: gravel() }
-    s.vertexShader =
-      (wood ? 'attribute float bough;\n' : stoneVertex) +
-      `uniform bool clearScope;
+function placeLayer(s, c, center, clearScope, wood, distant) {
+  s.uniforms.clearScope = clearScope
+  s.uniforms.clipCenter = center
+  s.uniforms.planRadius = { value: c.R }
+  s.vertexShader =
+    (distant ? crownVertex : wood ? 'attribute float bough;\nattribute vec3 spine;\n' : stoneVertex) +
+    `uniform bool clearScope;
        uniform vec2 clipCenter;
        uniform float planRadius;
        attribute vec3 lowerRoot;
@@ -74,10 +47,10 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
          return smoothstep(${morphLo}.0,${morphHi}.0,v);
        }
      ` +
-      s.vertexShader
-        .replace(
-          '#include <begin_vertex>',
-          `
+    s.vertexShader
+      .replace(
+        '#include <begin_vertex>',
+        `
       #include <begin_vertex>
       instancePoint=position;
       vec3 mount=instanceMatrix[3].xyz;
@@ -94,13 +67,13 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
       float groundDistance=length(under.xz);
       float distanceToEye=max(groundDistance,abs(under.y)*.71);
       float fade=1.-smoothstep(2990.,${reach}.0,distanceToEye);
-      ${wood ? branchVisibility : stoneDetail}
+      ${distant ? faceCrown : wood ? branchVisibility : stoneDetail}
 
     `,
-        )
-        .replace(
-          '#include <project_vertex>',
-          `
+      )
+      .replace(
+        '#include <project_vertex>',
+        `
       #include <project_vertex>
       if(coverage<=0.)gl_Position=vec4(0.,0.,-2.,1.);
       else if(clearScope){
@@ -113,15 +86,65 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
          if(high>crossing-1.96&&length(base.xz-camera*reach)<radius*.93+1.46)gl_Position=vec4(0.,0.,-2.,1.);
       }
     `,
-        )
+      )
+}
+function branchShadow(c, center, bark) {
+  // Use the same height morph and branch fold in the sun's view. A
+  // canopy without its trunk casts a detached shadow on the hillside.
+  const m = new T.MeshDepthMaterial({
+    depthPacking: T.RGBADepthPacking,
+    map: bark,
+    alphaTest: 0.34,
+    side: T.DoubleSide,
+  })
+  m.onBeforeCompile = (s) => placeLayer(s, c, center, { value: false }, true, false)
+  return m
+}
+function stoneLayer(c, center, clearScope, bark, distant = false) {
+  const wood = !!bark
+  const m = wood
+    ? new T.MeshLambertMaterial({
+        vertexColors: !distant,
+        map: bark,
+        side: T.DoubleSide,
+        alphaTest: 0.288,
+        alphaToCoverage: !distant,
+      })
+    : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.026 })
+  // Depth test the silhouette against the terrain and blend its last
+  // few hundred metres. Do not punch holes in distant trees and rocks.
+  m.transparent = !wood || distant
+  m.forceSinglePass = true
+  if (wood && distant) m.defines = { LEAF_BLEND: 1 }
+  m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : 'crown') : 'rock')
+  m.onBeforeCompile = (s) => {
+    fadeSunShadow(s)
+    s.fragmentShader =
+      'varying float coverage;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      #include <opaque_fragment>
+      gl_FragColor.a*=coverage;
+    `,
+      )
+    if (!wood) s.uniforms.chips = { value: gravel() }
+    placeLayer(s, c, center, clearScope, wood, distant)
     if (wood) {
       s.fragmentShader = s.fragmentShader
-        .replace('#include <map_fragment>', 'diffuseColor*=texture2D(map,vMapUv,vMapUv.x>.5 ? 1.23 : .78);')
+        .replace(
+          '#include <map_pars_fragment>',
+          '#include <map_pars_fragment>\n' + (distant ? sampleCrown : ''),
+        )
+        .replace(
+          '#include <map_fragment>',
+          distant ? 'diffuseColor*=crownAt(vMapUv);' : 'diffuseColor*=texture2D(map,vMapUv,1.32);',
+        )
         .replace(
           '#include <alphatest_fragment>',
           `
           #if defined(ALPHA_TO_COVERAGE) || defined(LEAF_BLEND)
-            diffuseColor.a=smoothstep(.192,.677,diffuseColor.a);
+            diffuseColor.a=smoothstep(.138,.815,diffuseColor.a);
             if(diffuseColor.a<.01)discard;
           #else
             if(diffuseColor.a<alphaTest)discard;
@@ -131,7 +154,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-        diffuseColor.rgb*=(1.17+.22*instancePoint.y)*(vMapUv.x>.5 ? .86 : 1.);`,
+        diffuseColor.rgb*= ${distant ? '.96' : '(1.17+.22*instancePoint.y)'};`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -147,19 +170,23 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
   }
   return m
 }
-export function wilderness(c) {
+export function wilderness(c, gl) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
+  const crowns = bark && crownViews(gl, c, bark)
+  const shadeMap = bark && branchShadow(c, center, bark)
   const stone = stoneLayer(c, center, clearScope),
     wood = bark && stoneLayer(c, center, clearScope, bark),
-    skyline = bark && stoneLayer(c, center, clearScope, bark, true),
+    skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
     table = new Map(),
     groups = new Map()
   const trees = plantingFrame(c.R),
     tone = new T.Color()
+  const branches = [],
+    bounds = new WeakMap()
   let origin, cover, meadow
   if (c.terrain === 7 || c.terrain === 0) {
     cover = groundCover(c)
@@ -184,6 +211,8 @@ export function wilderness(c) {
         if (kind !== 1) break
       }
     }
+    branches.length = 0
+    const range2 = (i) => (items[i] - cx) ** 2 + (items[i + 2] - cz) ** 2
     for (const [key, indices] of groups) {
       const kind = Math.floor(key / 100),
         lod = Math.floor(key / 10) % 10
@@ -194,7 +223,12 @@ export function wilderness(c) {
           layer.dispose()
         }
         if (layer) layer.geometry.dispose()
-        const geom = kind === 1 ? conifer(c, lod, key % 10) : outcrop(c, kind, lod, key % 10)
+        const geom =
+          kind === 1
+            ? lod === 2
+              ? crownPlane(key % 10)
+              : conifer(c, lod, key % 10)
+            : outcrop(c, kind, lod, key % 10)
         layer = new T.InstancedMesh(
           geom,
           kind === 1 ? (lod === 2 ? skyline : wood) : stone,
@@ -204,7 +238,11 @@ export function wilderness(c) {
         geom.setAttribute('lowerRoot', new T.InstancedBufferAttribute(new Float32Array(size * 3), 3))
         geom.setAttribute('upperRoot', new T.InstancedBufferAttribute(new Float32Array(size * 4), 4))
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
-        layer.castShadow = lod === 0
+        layer.castShadow = kind === 1 ? lod < 2 : lod === 0
+        if (kind === 1 && lod < 2) {
+          layer.customDepthMaterial = shadeMap
+          bounds.set(layer, branchShadows(layer, c.R))
+        }
         layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
         layer.frustumCulled = false
         root.add(layer)
@@ -213,6 +251,11 @@ export function wilderness(c) {
       if (!layer) continue
       layer.visible = !!indices.length
       layer.count = indices.length
+      if (kind === 1 && lod < 2 && indices.length) {
+        indices.sort((a, b) => range2(a) - range2(b))
+        branches.push({ layer, count: indices.length, range: lod === 0 ? 399 : 832 })
+      }
+      const bound = bounds.get(layer)
       let j = 0
       for (const i of indices) {
         const x = items[i],
@@ -231,6 +274,7 @@ export function wilderness(c) {
           kind === 4 ? 3 : lod === 1 && d2 > nearSquared ? 4 : lod === 2 && d2 > middleSquared ? 5 : lod
         attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], tier)
         layer.setMatrixAt(j, matrix)
+        bound?.(j, items, i)
         const shade = 0.76 + seed * 0.42
         tone.setRGB(shade, shade * (0.95 + 0.14 * seed), shade * (0.98 + 0.096 * seed))
         layer.setColorAt(j, tone)
@@ -251,6 +295,10 @@ export function wilderness(c) {
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
+    for (const { layer, count, range } of branches) {
+      layer.count = branchCount(layer, count, range, root.matrix)
+      layer.visible = layer.count > 0
+    }
     root.matrixWorldNeedsUpdate = true
   }
   return {
@@ -265,6 +313,8 @@ export function wilderness(c) {
       cover?.dispose()
       stone.dispose()
       bark?.dispose()
+      crowns?.dispose()
+      shadeMap?.dispose()
       wood?.dispose()
       skyline?.dispose()
       for (const v of table.values()) {

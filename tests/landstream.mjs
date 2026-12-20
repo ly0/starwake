@@ -2,6 +2,7 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
 import { cameraSurvey } from './chase.mjs'
 import { orbitalAddress } from '../web/reach.js'
@@ -21,14 +22,36 @@ await game(
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
     for (const antialias of [true, false]) {
+      const { draws, frames } = await p.evaluate(crownFlight, { chart, antialias })
+      assert.equal(frames, 232)
+      assert.equal(draws.length, 8)
+      for (const q of draws) {
+        assert.ok(q.coverage > (q.angle > 1.5 ? 0.91 : 0.82), JSON.stringify(q))
+        assert.ok(q.step < 0.14 && q.light < 0.115, JSON.stringify(q))
+        assert.ok(q.residual < 6.5, JSON.stringify(q))
+      }
+      console.log({
+        antialias,
+        frames,
+        minCover: Math.min(...draws.map((d) => d.coverage)),
+        maxStep: Math.max(...draws.map((d) => d.step)),
+        maxLight: Math.max(...draws.map((d) => d.light)),
+      })
       const samples = await p.evaluate(facets, { chart, antialias })
-      assert.equal(samples.length, 28)
+      assert.equal(samples.length, 35)
       for (const key of ['pan', 'tilt', 'move']) {
         let changed = 0,
           painted = 0
         for (const sample of samples) {
           const q = sample[key]
-          assert.ok(q.changed <= Math.max(8, q.painted * 0.0015), JSON.stringify({ key, antialias, sample }))
+          // MSAA sample masks on actual near leaves can vary with pixel
+          // parity. Hold the opaque geometry, skyline, and cache changes
+          // to the original tolerance, with or without multisampling.
+          const twigs = antialias && sample.kind === 1 && sample.d <= 760 && key !== 'move'
+          assert.ok(
+            q.changed <= Math.max(8, q.painted * (twigs ? 0.015 : 0.0015)),
+            JSON.stringify({ key, antialias, sample }),
+          )
           changed += q.changed
           painted += q.painted
         }
