@@ -15,6 +15,7 @@ import {
   saturate,
   headingDelta,
 } from './crust.js'
+import { chaseCamera } from './chase.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -23,6 +24,7 @@ import { sandpiperMesh, sandpiper, skidHeight } from './sandpiper.js'
 export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin) {
   const c = new Crust(chart)
+  const chase = chaseCamera(c)
   const [assets, hull, port, specs] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
@@ -153,6 +155,7 @@ export async function landscape(canvas, chart, kin) {
     scale = Math.max(0.54, Math.min(4.55, k * scale))
   }
   function reset() {
+    chase.reset()
     tilt = look = 0
     scale = 1
   }
@@ -211,21 +214,27 @@ export async function landscape(canvas, chart, kin) {
     const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
     const framing = Math.min(2.26, Math.max(1, 0.95 / cam.aspect))
     const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
-    let height = Math.sin(slope) * dist
-    if (h < 4200) {
-      const atCamera = offsetPoint(
-        a,
-        -Math.sin(beta) * dist * Math.cos(slope),
-        -Math.cos(beta) * dist * Math.cos(slope),
-        c.R,
-      )
-      height = Math.max(height, c.level(atCamera) + 5.5 - h)
-    }
-    cam.position.set(
-      -Math.sin(beta) * dist * Math.cos(slope),
-      height,
-      Math.cos(beta) * dist * Math.cos(slope),
+    const speed = state.phase === 'air' ? state.groundSpeed : 0
+    ring.update(
+      a,
+      h,
+      options.force,
+      follow,
+      {
+        focus: state.focus,
+        phase: state.phase,
+        target: state.target,
+        auto: state.auto,
+        speed,
+        dt: first || follow ? 0 : dt,
+      },
+      t,
     )
+    if (follow || options.camera) chase.reset()
+    const elevation =
+      follow || options.camera ? slope : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first)
+    const run = dist * Math.cos(elevation)
+    cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
     target.set(0, dist * (mix(0.087, -0.103, overhead) - 0.069 * park - 0.058 * Math.min(1, framing - 1)), 0)
     if (follow) {
       const f = follow.kind,
@@ -323,22 +332,6 @@ export async function landscape(canvas, chart, kin) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    const speed = state.phase === 'air' ? state.groundSpeed : 0
-    ring.update(
-      a,
-      h,
-      options.force,
-      follow,
-      {
-        focus: state.focus,
-        phase: state.phase,
-        target: state.target,
-        auto: state.auto,
-        speed,
-        dt: first || follow ? 0 : dt,
-      },
-      t,
-    )
     station?.update(a, h, t, state, options.force)
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)

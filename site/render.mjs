@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从悬停转入平飞</h2><p>离开雾杉谷停机坪，沿林线转弯。减速悬停时，镜头会重新对准地面。</p></div>${linkArrow(guide('glide-276'),'查看实飞路线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>贴崖环视</h2><p>拖动画面绕过山脊和塔台。镜头会保持选定的距离，抬高视角让出机翼。</p></div>${linkArrow(guide('ridge-277'),'查看环视操作')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

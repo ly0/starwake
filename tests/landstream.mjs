@@ -2,6 +2,7 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { cameraSurvey } from './chase.mjs'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
 await game(
@@ -16,10 +17,11 @@ await game(
     await wait(() => document.querySelector('#sw-landing.da-ready') && messages.descentChart?.chart)
     const chart = await p.evaluate(() => messages.descentChart.chart)
     assert.equal(chart.name, '白鹿径 VI')
+    console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
     await p.evaluate(async (chart) => {
       const { landscape } = await import('./landscape.js')
-      const { offsetPoint, rangeBearing } = await import('./crust.js')
+      const { offsetPoint, rangeBearing, smooth, flightSpan } = await import('./crust.js')
       const { chartSpan, gridBasis, planePoint } = await import('./heightfield.js')
       const { vergeEdge } = await import('./stand.js')
       let delayed = false,
@@ -101,6 +103,46 @@ await game(
         }
       }
       window.walk = {
+        ridge() {
+          let error = 0,
+            gap = Infinity,
+            azimuth = 0
+          for (const [x, z, rise, yaw, zoom, tilt] of [
+            [1060, 1440, 66.627, 3.6652, 4.55, 0],
+            [1600, 270, 66.627, 3.6652, 2.5, 0],
+            [1060, 1440, 139.627, 3.6652, 4.55, -0.32],
+            [1600, 270, 66.627, 3.19, 3.1, -0.34],
+          ]) {
+            view.reset()
+            view.zoom(zoom)
+            view.drag(0, tilt)
+            const at = offsetPoint(home.at, x, z, chart.radius)
+            const h = view.c.level(at) + rise
+            frame(x, z, h, true, yaw)
+            const v = view.cam.position
+            const length = zoom * (75 + 11 * smooth((h - 166) / 3500))
+            error = Math.max(error, Math.abs(v.length() - length))
+            azimuth = Math.max(azimuth, Math.abs(v.x * Math.cos(yaw) + v.z * Math.sin(yaw)))
+            // Trace from both wingtips to the actual camera as well as
+            // from the hull centre. Include the camera endpoint itself.
+            for (let j = 0; j <= Math.ceil(length); j++) {
+              const f = j / Math.ceil(length)
+              for (const side of [-1, 0, 1]) {
+                const w = flightSpan * side * (1 - f)
+                const p = offsetPoint(
+                  at,
+                  v.x * f + Math.cos(yaw) * w,
+                  -v.z * f - Math.sin(yaw) * w,
+                  chart.radius,
+                )
+                gap = Math.min(gap, h + f * v.y - view.c.level(p))
+              }
+            }
+          }
+          view.reset()
+          frame(0, 0, 259, true)
+          return { error, gap, azimuth }
+        },
         camera() {
           const beta = []
           for (let speed = 10; speed <= 70; speed++) {
@@ -287,6 +329,9 @@ await game(
         },
       }
     }, chart)
+    const ridge = await p.evaluate(() => window.walk.ridge())
+    console.log(ridge)
+    assert.ok(ridge.error < 1e-6 && ridge.gap > 0.5 && ridge.azimuth < 1e-6)
     const viewStep = await p.evaluate(() => window.walk.camera())
     console.log(viewStep)
     assert.ok(viewStep.maxStep < 1.5 && viewStep.hold > 70 && viewStep.flight < 20 && !viewStep.reversed)

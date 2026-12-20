@@ -235,10 +235,12 @@ export class Crust {
     return this.height(...unitPoint(p, this.R))
   }
   level(p) {
-    const v = unitPoint(p, this.R)
+    return this.levelXYZ(...unitPoint(p, this.R))
+  }
+  levelXYZ(x, y, z) {
     for (let i = 0; i < 3; i++)
-      if (nearSquared(this.pads[i], ...v) <= padRadius * padRadius) return this.chart.sites[i].h + deckRise
-    const h = this.height(...v)
+      if (nearSquared(this.pads[i], x, y, z) <= padRadius * padRadius) return this.chart.sites[i].h + deckRise
+    const h = this.height(x, y, z)
     return this.liquid ? max(h, 0) : h
   }
 }

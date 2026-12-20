@@ -1,6 +1,7 @@
 // Exercise the same moving window used by the Chrome worker. Verify all
 // nine parent cutouts, not just a view down the centre of the first pad.
 import assert from 'node:assert/strict'
+import { inspectSurface } from './chase.mjs'
 import { chartworld } from './chartworld.mjs'
 import { Crust, basis, offsetPoint, dot3, rangeBearing } from '../web/crust.js'
 import {
@@ -26,6 +27,7 @@ import { forestCache, treeStride, reach, vergeCache, vergeSize, vergeEdge } from
 const charts = (await chartworld('terrainProof')).map(([chart]) => chart)
 const types = new Set()
 let checks = 0,
+  views = 0,
   posts = 0,
   features = 0
 const patterns = new Set()
@@ -33,6 +35,7 @@ for (const chart of charts) {
   if (types.has(chart.terrain)) continue
   types.add(chart.terrain)
   const c = new Crust(chart)
+  views += inspectSurface(c)
   const origin = chart.sites[0].at
   const data = heightCache(c, origin)
   const tiles = Array(levelCount)
@@ -209,4 +212,4 @@ for (const chart of charts) {
 assert.ok(half - 20 > morphHi && (half + 20) / 2 < morphLo)
 assert.equal(patterns.size, 9)
 assert.equal(types.size, 6)
-console.log({ surfaces: types.size, patterns: patterns.size, checks, posts, features })
+console.log({ surfaces: types.size, patterns: patterns.size, checks, posts, features, views })
