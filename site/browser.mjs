@@ -48,6 +48,27 @@ try{
   await page.keyboard.press('Escape')
   await zoom.waitFor({state:'detached'})
 
+  // Check both photographs through the original controls. Some old
+  // simulators load the second URL only on demand, well after DOMContentLoaded.
+  await open('docs/fitting-139.html')
+  const photo=page.locator('#hero')
+  const image=()=>photo.evaluate(async e=>{await e.decode();return e.src})
+  const assembled=await image()
+  assert.match(assembled,/\/web\/media\/(modules|drive|resonance)\/.+\.webp$/)
+  await page.locator('#explode').click()
+  const exploded=await image()
+  assert.notEqual(exploded,assembled)
+  await page.locator('#explode').click()
+  assert.equal(await image(),assembled)
+  await open('output/星潮-作战实测.html')
+  const slide=()=>page.locator('img#photo').evaluate(async e=>{await e.decode();return e.src})
+  const first=await slide()
+  assert.match(first,/\/frames\/[a-f0-9]{64}\.jpg$/)
+  await page.locator('#next').click()
+  await page.waitForFunction(old=>document.querySelector('img#photo').src!==old,first)
+  assert.notEqual(await slide(),first)
+  console.log('Fitting, exploded model and contact sheet OK')
+
   // The old bookmark initially receives the custom 404, not the chapter.
   const bookmark=await context.newPage()
   try{

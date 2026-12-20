@@ -24,6 +24,7 @@ type trainingStop struct {
 	Guild  string  `json:"guild"`
 	Planet int     `json:"planet"`
 	Hub    int64   `json:"hub"`
+	Fort   int64   `json:"fort,omitempty"`
 	Gate   int64   `json:"gate,omitempty"`
 	Light  int64   `json:"light,omitempty"`
 	Arrays []int64 `json:"arrays,omitempty"`
@@ -277,6 +278,8 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
+	case "watch":
+		lead = watchLead
 	case "sweep", "silence", "break", "balance", "approach":
 		radio = true
 		lead = relayAnchor + 1
@@ -292,6 +295,11 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	if err := r.organize(); err != nil {
 		return Rehearsal{}, err
 	}
+	if course == "watch" {
+		if err := r.raiseWatch(); err != nil {
+			return Rehearsal{}, err
+		}
+	}
 	if err := r.commission(); err != nil {
 		return Rehearsal{}, err
 	}
@@ -305,6 +313,10 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	stop := chapter.Stops[0]
 	p := r.passengers[0]
 	switch course {
+	case "watch":
+		if err := r.joinWatch(); err != nil {
+			return Rehearsal{}, err
+		}
 	case "cast":
 		r.board(0, 5)
 		if _, err := r.order(0, beaconItem, workRequest{Action: "yardLoad", Count: 1}); err != nil {

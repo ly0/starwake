@@ -969,6 +969,25 @@ body.fort-control > #disconnected {
     z-index: 620;
   }
 }
+@media (max-width: 735px) {
+  body.fort-control:has(.pier-status) > #toasts {
+    top: 108px !important;
+    bottom: auto !important;
+  }
+}
+@media (max-height: 530px) {
+  body.fort-control:has(.pier-status) > #toasts {
+    top: 42px !important;
+    bottom: auto !important;
+    max-width: 82%;
+  }
+  body.fort-control:has(.pier-status) > #toasts > div:not(:last-child) {
+    display: none;
+  }
+  #gunpost:has(.pier-status) .bp-feed {
+    top: 76px;
+  }
+}
 @media (max-width: 450px) {
   #gunpost .bp-spec,
   #gunpost .bp-keys svg {
@@ -1129,4 +1148,312 @@ body.fort-control > #disconnected {
   #gunpost .bp-left:has(.bp-bank) .bp-clip {
     padding-bottom: 8px;
   }
+}
+
+#gun-relief:has(.pier-lines) {
+  width: min(552px, 94vw);
+  background: linear-gradient(125deg, #162c3d, #101e2b 34%, #0b1520);
+  padding: clamp(14px, 3vw, 26px);
+  border-top: 2px solid var(--bp-sky);
+}
+#gun-relief:has(.pier-lines) h3 {
+  letter-spacing: 0.12em;
+  font-size: 20px;
+}
+#gun-relief:has(.pier-lines) p {
+  margin: 14px 0;
+  color: #bccfdc;
+  line-height: 1.7;
+  font-size: 13px;
+}
+#gun-relief:has(.pier-lines) p:first-of-type {
+  margin-top: 5px;
+  color: var(--bp-amb);
+}
+#gun-relief .pier-lines {
+  display: grid;
+  gap: 5px;
+}
+#gun-relief button.pier-contract {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 30px 1fr max-content;
+  gap: 9px;
+  text-align: left;
+  padding: 13px 10px;
+}
+#gun-relief .pier-contract :is(b, strong, small) {
+  color: inherit;
+  display: block;
+}
+#gun-relief .pier-contract small {
+  color: var(--bp-dim);
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+#gun-relief .pier-contract i {
+  font: 16px monospace;
+  color: var(--bp-sky);
+}
+#gun-relief .pier-contract span:last-child {
+  text-align: right;
+}
+#gun-relief .pier-contract strong {
+  font: 600 14px monospace;
+  color: var(--bp-amb);
+}
+#gun-relief .pier-contract:disabled {
+  opacity: 0.62;
+  cursor: default;
+  background: #06152355;
+}
+#gun-relief .pier-contract:enabled {
+  border-left: 2px solid var(--bp-sky);
+  background: #15426161;
+}
+#gun-relief .pier-contract:enabled:hover {
+  background-color: #285671a1;
+}
+#gunpost .bp-escort {
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  container-type: inline-size;
+  width: 100%;
+}
+#gunpost .bp-escort:empty {
+  display: none;
+}
+#gunpost .pier-open {
+  background: #102531d4;
+  color: var(--bp-sky);
+  font-size: 12px;
+  gap: 8px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+#gunpost .pier-status {
+  background: linear-gradient(110deg, #0b1e2eed, #08111de8);
+  padding: 6px 11px 10px;
+  border: 1px solid #80c8e74f;
+  max-width: 100%;
+  width: 488px;
+  font-size: 12px;
+  color: var(--bp-text);
+  font-variant-numeric: tabular-nums;
+}
+#gunpost .pier-status.engaged {
+  border-top-color: #ffad78ac;
+}
+#gunpost .pier-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+#gunpost .pier-row button {
+  flex: none;
+  padding: 5px 8px;
+  color: var(--bp-sky);
+}
+#gunpost .pier-leg {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex: 1;
+}
+#gunpost .pier-leg b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gunpost .pier-leg small {
+  flex-shrink: 0;
+}
+#gunpost .pier-status.engaged .pier-leg b {
+  color: #ffb197;
+}
+#gunpost .pier-row .pier-health {
+  flex: 0 1 75px;
+  display: grid;
+  gap: 4px;
+  background: linear-gradient(#8ab6d945 4px, transparent 4px 8px, #8ab6d945 8px);
+}
+#gunpost .pier-health i {
+  height: 4px;
+  background: #6dcdfd;
+  transition: width 0.18s;
+}
+#gunpost .pier-health i + i {
+  background: #dde3d9;
+}
+#gunpost .pier-score {
+  flex: none;
+  color: var(--bp-amb);
+}
+#gunpost .pier-row time {
+  color: var(--bp-dim);
+  font: 12px monospace;
+}
+#gunpost .pier-progress {
+  margin: 7px 5px 1px;
+  height: 2px;
+  position: relative;
+  background: #437086;
+}
+#gunpost .pier-progress b {
+  display: block;
+  background: #8cead9;
+  height: 2px;
+  transition: width 0.2s linear;
+}
+#gunpost .pier-progress i {
+  display: block;
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #97b8cd;
+  transform: rotate(45deg);
+  margin: -4px 0 0 -3px;
+  background: #122030;
+}
+#gunpost .pier-progress i.done {
+  background: var(--bp-live);
+  border-color: #adffed;
+}
+#gunpost .pier-threats {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#gunpost .pier-threats small {
+  margin-right: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#gunpost .pier-threats button {
+  padding: 6px 8px;
+  flex: none;
+  position: relative;
+  color: #ffb9a2;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#gunpost .pier-threats .pier-range {
+  border-color: #ca754a87;
+  background-color: #5c290e6e;
+}
+#gunpost .pier-threats button i {
+  font: 11px monospace;
+  color: #d3a18f;
+}
+#gunpost .pier-threats button b {
+  color: #f0d6cb;
+}
+#gunpost .pier-threats button span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #ff986e;
+}
+#gunpost .bp-list .pier-hostile {
+  color: #ffb3a3;
+  background-color: #521f1240;
+}
+#gunpost .bp-list .pier-cargo {
+  color: #86e5d7;
+}
+#gunpost .bp-marks button.ambush {
+  color: #ffae99;
+}
+#gunpost .bp-marks button.escort {
+  color: #90ecd9;
+}
+@container (max-width:480px) {
+  #gunpost .pier-leg small,
+  #gunpost .pier-threats small {
+    display: none;
+  }
+  #gunpost .pier-row {
+    gap: 6px;
+  }
+  #gunpost .pier-status {
+    padding-inline: 6px;
+  }
+  #gunpost .pier-row .pier-health {
+    flex-basis: 46px;
+  }
+}
+@container (max-width:365px) {
+  #gunpost .pier-row .pier-health {
+    flex-basis: 30px;
+  }
+  #gunpost .pier-row button {
+    padding-inline: 4px;
+  }
+  #gunpost .pier-row button svg {
+    display: none;
+  }
+  #gunpost .pier-leg b {
+    font-size: 11px;
+  }
+  #gunpost .pier-row time {
+    display: none;
+  }
+}
+@media (max-height: 530px) {
+  #gunpost .bp-center:has(.pier-status) .bp-traffic {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  #gun-relief button.pier-contract {
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+    font-size: 13px;
+  }
+  #gun-relief .pier-contract i {
+    display: none;
+  }
+  #gun-relief .pier-contract small {
+    font-size: 11px;
+  }
+}
+
+#gun-relief [data-watchlist] {
+  height: 84px;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 12px 0;
+  padding: 4px 10px;
+  list-style: none;
+  background: #06101adc;
+  border-left: 2px solid #657d96;
+}
+#gun-relief [data-watchlist] li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  line-height: 25px;
+  font-size: 13px;
+}
+#gun-relief [data-watchlist] span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gun-relief [data-watchlist] small {
+  white-space: nowrap;
+  color: var(--bp-dim);
+}
+#gun-relief .pier-notice span {
+  color: var(--bp-amb);
+}
+#gun-relief .pier-notice span::before {
+  content: '△ ';
+  font-size: 11px;
 }

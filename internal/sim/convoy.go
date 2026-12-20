@@ -20,20 +20,21 @@ type waypoint struct {
 	Via  [3]float64 `json:"via,omitzero"`
 }
 type crossing struct {
-	ID       string     `json:"id"`
-	Name     string     `json:"name"`
-	Level    int        `json:"level"`
-	Phase    string     `json:"phase"`
-	Ready    int        `json:"ready,omitempty"`
-	Time     int        `json:"time"`
-	Leg      int        `json:"leg"`
-	Progress int        `json:"progress"`
-	Wave     int        `json:"wave,omitempty"`
-	Threats  int        `json:"threats,omitempty"`
-	Pilots   int        `json:"pilots"`
-	Capacity int        `json:"capacity"`
-	Path     []waypoint `json:"path"`
-	Turned   bool       `json:"turned,omitempty"`
+	Arrival  *pierConvoy `json:"arrival,omitempty"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Level    int         `json:"level"`
+	Phase    string      `json:"phase"`
+	Ready    int         `json:"ready,omitempty"`
+	Time     int         `json:"time"`
+	Leg      int         `json:"leg"`
+	Progress int         `json:"progress"`
+	Wave     int         `json:"wave,omitempty"`
+	Threats  int         `json:"threats,omitempty"`
+	Pilots   int         `json:"pilots"`
+	Capacity int         `json:"capacity"`
+	Path     []waypoint  `json:"path"`
+	Turned   bool        `json:"turned,omitempty"`
 }
 type watch struct {
 	Joined bool `json:"joined"`
@@ -46,6 +47,8 @@ type watchEntry struct {
 	berth int
 }
 type escortRoute struct {
+	post int64
+	axis axis3
 	helm npcHelm
 	crossing
 	vessel            Entity
@@ -57,7 +60,14 @@ type escortRoute struct {
 
 func (z *sector) convoyView() *crossing {
 	if z.convoy != nil {
-		return &z.convoy.crossing
+		v := z.convoy.crossing
+		if v.Arrival != nil {
+			// The manifest is immutable for a wave. Replacing it on the next
+			// tick must not change a previously captured network snapshot.
+			m := *v.Arrival
+			v.Arrival = &m
+		}
+		return &v
 	}
 	return nil
 }
@@ -196,6 +206,12 @@ func (z *sector) followConvoy(p *pilot, m envelope) {
 	k := c.records[p.ID].berth
 	angle := float64(k)*2.399963229728653 + .48
 	r := 1.42 + float64(k%13)*.225
+	if c.Arrival != nil {
+		// Stay on the outer half of the vessel on final approach. Even a large
+		// escort must not be ordered below the transfer surface at the entrance.
+		angle = math.Atan2(c.axis.y, c.axis.x) + 1.28*math.Sin(angle)
+		r += c.vessel.rim() + p.ship.rim()
+	}
 	p.attain(m, p.escortPoint(&c.vessel, angle, r))
 }
 func (z *sector) drawConvoy(show func(Entity)) {
@@ -214,6 +230,10 @@ func (z *sector) intercept(c *escortRoute) {
 	c.Phase = "defend"
 	c.vessel.Action, c.vessel.Target = "idle", ""
 	c.foes = nil
+	if c.post != 0 {
+		z.pierInterception(c)
+		return
+	}
 	extra := min(7, max(0, c.Pilots-1))
 	n := 1 + (c.Level - 1) + (c.Wave-1)/2 + extra/2
 	for i := 0; i < n; i++ {
@@ -248,7 +268,7 @@ func (z *sector) intercept(c *escortRoute) {
 // no circumstances is an entire crossing credited for merely following.
 func (z *sector) hitCutter(p *pilot, e *Entity, amount int) bool {
 	c := z.convoy
-	if c == nil || c.ended() || e.Variant == 0 {
+	if c == nil || c.ended() || e.Variant == 0 || p == nil {
 		return false
 	}
 	for _, u := range c.foes {
@@ -275,29 +295,39 @@ func (z *sector) hitCutter(p *pilot, e *Entity, amount int) bool {
 	return false
 }
 func (z *sector) repel(c *escortRoute, frame uint64) {
-	for i, u := range c.foes {
-		if u.HP <= 0 {
-			continue
-		}
-		if u.cooldown > 0 {
-			u.cooldown--
-		}
-		angle := float64(frame%180)*math.Pi/90 + float64(i)*math.Pi*2/float64(len(c.foes))
-		goal := Entity{X: c.vessel.X + 4.18*math.Cos(angle), Y: c.vessel.Y + 4.18*math.Sin(angle)}
-		z.follow(u, &goal, npcDrive(1, 1950), 0)
-		if u.cooldown != 0 || !z.npcAccepts(&u.Entity, c.vessel.ID) || distance(&u.Entity, &c.vessel) > z.npcReach(&u.Entity, 6.3) || !z.energize(&u.Entity, 2) {
-			continue
-		}
-		u.cooldown = 7
-		damage := z.npcHit(&u.Entity, 5*c.Level+3*u.Variant)
-		z.impact(&u.Entity, &c.vessel, "pulse", min(c.vessel.HP+c.vessel.Shield, damage))
-		if absorb(&c.vessel.Shield, &c.vessel.HP, damage) {
-			z.wreck(&c.vessel)
-			z.finishConvoy(c, false)
+	if c.post != 0 {
+		z.pierDefense(c, frame)
+		if c.ended() {
 			return
+		}
+	} else {
+		for i, u := range c.foes {
+			if u.HP <= 0 {
+				continue
+			}
+			if u.cooldown > 0 {
+				u.cooldown--
+			}
+			angle := float64(frame%180)*math.Pi/90 + float64(i)*math.Pi*2/float64(len(c.foes))
+			goal := Entity{X: c.vessel.X + 4.18*math.Cos(angle), Y: c.vessel.Y + 4.18*math.Sin(angle)}
+			z.follow(u, &goal, npcDrive(1, 1950), 0)
+			if u.cooldown != 0 || !z.npcAccepts(&u.Entity, c.vessel.ID) || distance(&u.Entity, &c.vessel) > z.npcReach(&u.Entity, 6.3) || !z.energize(&u.Entity, 2) {
+				continue
+			}
+			u.cooldown = 7
+			damage := z.npcHit(&u.Entity, 5*c.Level+3*u.Variant)
+			z.impact(&u.Entity, &c.vessel, "pulse", min(c.vessel.HP+c.vessel.Shield, damage))
+			if absorb(&c.vessel.Shield, &c.vessel.HP, damage) {
+				z.wreck(&c.vessel)
+				z.finishConvoy(c, false)
+				return
+			}
 		}
 	}
 	if c.Threats == 0 {
+		if c.Arrival != nil {
+			c.Arrival.Raiders = nil
+		}
 		c.Phase = "travel"
 		c.foes = nil
 		z.announce("航道畅通 · " + c.vessel.Name + " 继续航行")
@@ -310,6 +340,10 @@ func (z *sector) finishConvoy(c *escortRoute, success bool) {
 	}
 	now := z.world.now()
 	plan := codex.Convoys[c.Level-1]
+	if c.Arrival != nil {
+		plan.Reward = c.Arrival.Reward
+		c.Arrival.Raiders = nil
+	}
 	c.Phase, c.Time, c.Threats, c.Ready = "lost", 125, 0, 0
 	c.deadline = now + 25
 	delete(z.objects, c.ID)
@@ -330,7 +364,7 @@ func (z *sector) finishConvoy(c *escortRoute, success bool) {
 	total := 0
 	eligible := func(p *pilot) bool {
 		a := c.records[p.ID]
-		return a != nil && a.Points >= 18 && !p.Docked && !p.masked() && !p.crossing() && distance(&p.ship, &c.vessel) <= 14
+		return a != nil && a.Points >= 18 && z.escortPresent(c, p)
 	}
 	for _, p := range z.pilots {
 		if eligible(p) {
@@ -350,7 +384,11 @@ func (z *sector) finishConvoy(c *escortRoute, success bool) {
 			continue
 		}
 		if !eligible(p) {
-			p.notice("护航结算需 18 点贡献，抵港时在 14 km 内且处于飞行状态")
+			if c.Arrival != nil {
+				p.notice("接应结算需 18 点贡献，抵港时值守本港火控，或在 14 km 内显形护航")
+			} else {
+				p.notice("护航结算需 18 点贡献，抵港时在 14 km 内且处于飞行状态")
+			}
 			continue
 		}
 		a.Paid = min(maxBalance-p.Credits, plan.Reward/2+plan.Reward*a.Points/(2*total))
@@ -378,7 +416,7 @@ func (z *sector) runConvoy(frame uint64) {
 		}
 		return
 	}
-	if c.Time <= 0 || now >= c.deadline {
+	if c.Time <= 0 || now >= c.deadline || c.post != 0 && !z.inboundClear(c, now) {
 		z.finishConvoy(c, false)
 		return
 	}
@@ -389,7 +427,7 @@ func (z *sector) runConvoy(frame uint64) {
 		}
 	}
 	for _, p := range z.pilots {
-		if c.records[p.ID] != nil && !p.Docked && !p.masked() && !p.crossing() && distance(&p.ship, &c.vessel) <= 14 {
+		if c.records[p.ID] != nil && z.escortPresent(c, p) {
 			c.Pilots++
 		}
 	}
@@ -400,7 +438,11 @@ func (z *sector) runConvoy(frame uint64) {
 			return
 		}
 		c.Phase = "travel"
-		z.announce(c.vessel.Name + " 离港，第一站 · " + c.Path[1].Name)
+		if c.Arrival != nil {
+			z.announce(c.vessel.Name + " 进入进场航线 · " + c.Path[1].Name)
+		} else {
+			z.announce(c.vessel.Name + " 离港，第一站 · " + c.Path[1].Name)
+		}
 	case "travel":
 		dest := c.Path[c.Leg+1]
 		c.vessel.Action = "approach"
@@ -416,7 +458,7 @@ func (z *sector) runConvoy(frame uint64) {
 		if via {
 			point = axis3{dest.Via[0], dest.Via[1], dest.Via[2]}
 		}
-		moved, arrived := c.helm.berth(&c.vessel, &Entity{X: point.x, Y: point.y, Z: point.z}, npcDrive(5, 1070), 0)
+		moved, arrived := z.guideConvoy(c, point)
 		c.travelled += moved
 		c.Progress = min(999, int(c.travelled*1000/c.length))
 		if !arrived {
@@ -432,7 +474,11 @@ func (z *sector) runConvoy(frame uint64) {
 		case 1, 2, 4:
 			z.intercept(c)
 		case 3:
-			z.announce("引航标补给已接收 · 请护送 " + c.vessel.Name + " 安全返航")
+			if c.Arrival != nil {
+				z.announce("检疫扫描完成 · 注意侧港可能伏击，请检查近防范围")
+			} else {
+				z.announce("引航标补给已接收 · 请护送 " + c.vessel.Name + " 安全返航")
+			}
 		case 5:
 			z.finishConvoy(c, true)
 		}

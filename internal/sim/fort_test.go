@@ -20,7 +20,9 @@ func dockPair(t *testing.T, w *World, ids []string, stage string) (*pilot, *pilo
 		}
 	}
 	p, b := dictorPair(t, w, ids, system, 36, 0, true)
-	if stage != "wallGuard" {
+	if stage == "pierDuty" {
+		readyDictor(t, w, b, 6, 0)
+	} else if stage != "wallGuard" {
 		readyDictor(t, w, b, 156, 0)
 	} else {
 		readyDictor(t, w, b, 48, 0)

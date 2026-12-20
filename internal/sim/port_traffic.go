@@ -461,13 +461,19 @@ func (z *sector) movePortShips(frame uint64) {
 
 func (z *sector) advanceShift(frame uint64, trace bool) {
 	for _, a := range z.portShips.docks {
+		alert := z.reserveMouth(a.host.ID)
 		for i := range a.runs {
 			r := &a.runs[i]
 			if r.npc == nil {
-				if frame >= r.next {
+				if !alert && frame >= r.next {
 					a.begin(z, r, i, false)
 				}
 				continue
+			}
+			if alert && r.leg != 2 {
+				r.disrupted = true
+				r.leg, r.Action = 2, "dock"
+				r.helm.burn, r.helm.lane = manoeuvre{}, nil
 			}
 			if r.leg == 1 {
 				if frame < r.next {
@@ -490,7 +496,7 @@ func (z *sector) advanceShift(frame uint64, trace bool) {
 			if r.disrupted {
 				_, at = z.guideBerth(&r.helm, &r.Entity, &goal, drive, 0)
 			} else {
-				_, at = r.helm.berth(&r.Entity, &goal, drive, 0)
+				_, at = r.helm.land(freeFlight{limit: z.limitKM()}, &r.Entity, &goal, drive, 0)
 			}
 			if at {
 				if r.leg == 2 {

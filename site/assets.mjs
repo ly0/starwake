@@ -53,12 +53,20 @@ function script(name,js){
 const galleries=new Map([
   ['output/白鹿庭医研院-同尺实测.html',54], ['output/Starwake-151.html',27],
   ['output/Starwake-return.html',18], ['output/白鹿径-星门实测.html',229],
-  ['output/Starwake-150.html',18], ['output/Starwake-boarding.html',5]
+  ['output/Starwake-150.html',18], ['output/Starwake-boarding.html',5],
+  ['docs/squadrons-165.html',49], ['docs/overview-166.html',6],
+  ['docs/traits-161.html',26], ['output/Starwake-161/traits-161.html',26],
+  ['docs/fitting-139.html',2], ['output/Starwake-152.html',21],
+  ['docs/circuit-137-replay.html',9], ['output/Starwake-151-3D.html',12]
+])
+const albums=new Map([
+  ['docs/flight-school.html',27], ['output/曙光-星港实景.html',27],
+  ['output/星潮-作战实测.html',26], ['output/白鹿径-初次出击.html',18]
 ])
 function publishFrames(name,html){
-  if(!galleries.has(name))return html
+  if(!galleries.has(name)&&!albums.has(name))return html
   let count=0
-  const page=html.replace(/data:image\/(jpeg|webp|png);base64,([0-9a-zA-Z+/]{5000,}={0,2})/g,(_,kind,payload)=>{
+  const store=(kind,payload)=>{
     const bytes=Buffer.from(payload,'base64')
     if(bytes.toString('base64')!==payload)throw Error(name+' has malformed image data')
     const id=createHash('sha256').update(bytes).digest('hex')
@@ -66,9 +74,40 @@ function publishFrames(name,html){
     put(file,bytes)
     count++
     return href(file)
-  })
+  }
+  if(albums.has(name)){
+    // Older slide decks kept bare JPEG/PNG bytes in JSON and added the
+    // data URL prefix in the click handler. Only rewrite those albums.
+    const page=html.replace(/"(\/9j\/|iVBOR)[0-9a-zA-Z+/]{3000,}={0,2}"/g,(quoted,start)=>
+      JSON.stringify(store(start==='/9j/'?'jpeg':'png',quoted.slice(1,-1))))
+      .replace(/'data:image\/(?:jpeg|png);base64,'\+/g,'')
+    if(count!==albums.get(name))throw Error(name+' changed. Inspect its '+count+' slides.')
+    return page
+  }
+  const page=html.replace(/data:image\/(jpeg|webp|png);base64,([0-9a-zA-Z+/]{5000,}={0,2})/g,(_,kind,payload)=>store(kind,payload))
   if(count!==galleries.get(name))throw Error(name+' changed. Check its '+count+' frames before publishing.')
   return page
+}
+// Every assembled and exploded view in the early fitting simulator has an
+// exact counterpart in the component archive. Never infer it from the ID:
+// two successive editions can have the same part number but different art.
+function componentURLs(html){
+  const images=new Map()
+  for(const dir of ['modules','drive','resonance'])for(const f of list(source('web/media/'+dir))){
+    if(f.endsWith('.webp'))images.set(createHash('sha256').update(readFileSync(f)).digest('hex'),path.relative(project,f))
+  }
+  let count=0
+  const page=html.replace(/"(UklGR[0-9a-zA-Z+/]{3000,}={0,2})"/g,(_,payload)=>{
+    const bytes=Buffer.from(payload,'base64')
+    const file=images.get(createHash('sha256').update(bytes).digest('hex'))
+    if(!file||!readFileSync(source(file)).equals(bytes))throw Error('Fitting photograph missing from archive')
+    count++
+    return JSON.stringify(href(file))
+  })
+  const start=page.indexOf('const blobURLs=new Map()')
+  const end=page.indexOf('const icon=id=>',start)
+  if(count!==208||start<0||end<=start)throw Error('Inspect fitting photograph loader and '+count+' images')
+  return page.slice(0,start)+'function picture(id,exploded=false){return images[media[id]][+exploded]}\n'+page.slice(end)
 }
 function adapt(name,html){
   const from=path.dirname(name)
@@ -113,6 +152,7 @@ function adapt(name,html){
     if(next===html)throw Error(name+' changed')
     html=next
   }
+  if(name==='docs/fitting-139.html')html=componentURLs(html)
   return publishFrames(name,html)
 }
 async function picture(key,name,small){

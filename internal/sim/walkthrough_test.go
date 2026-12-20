@@ -53,6 +53,19 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "pierDuty" || stage == "pierRisk" {
+		*clock = time.Now().Unix()
+		p, q := pierPartners(t, w, ids)
+		if stage == "pierRisk" {
+			x := w.hub.Yards[p.Citadel].clone()
+			x.Policy = "private"
+			w.hub.publishYard(x)
+			shoreRange(q, x, 6.5)
+			q.castLoose()
+		}
+		saveChartFixture(t, w, path, p, q)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "wall" || stage == "wallGuard" || stage == "wallStore" || stage == "wallAccess" {
 		*clock = time.Now().Unix()
 		a, b, _ := dockPair(t, w, ids, stage)

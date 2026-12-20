@@ -24,6 +24,7 @@ type wallTrigger struct {
 	subject            *Entity
 }
 type wallTrack struct {
+	InField   bool   `json:"inField,omitempty"`
 	Powered   bool   `json:"powered,omitempty"`
 	ID        string `json:"id"`
 	Reason    string `json:"reason,omitempty"`
@@ -51,6 +52,7 @@ type wallUnit struct {
 	Volley    int          `json:"volley"`
 }
 type deckStatus struct {
+	Sail      *portBoard  `json:"sail,omitempty"`
 	Post      int64       `json:"post"`
 	Host      string      `json:"host"`
 	Helm      string      `json:"helm,omitempty"`
@@ -245,6 +247,7 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 	v := x.wallParameters(p, now)
 	v.meter(x, ms)
 	out.Spec = &v
+	out.Sail = z.portOffers(x, p, now)
 	out.Stock = stockpile{}
 	for i := siegeFirst; i <= flakID; i++ {
 		if wallStock(product(i)) && x.Locker[i] > 0 {
@@ -354,6 +357,10 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 	z.updateWallLock(d, base, v, false)
 	ms := z.world.gateTime()
 	switch c.Mode {
+	case "escort":
+		if why := z.dispatchPier(h, x, p, c, now); why != "" {
+			return why
+		}
 	case "lock":
 		if why := z.wallLock(d, base, v, c.Target); why != "" {
 			return why

@@ -202,7 +202,7 @@ func (z *sector) guideBerth(h *npcHelm, a, b *Entity, m envelope, r float64) (fl
 	m = z.slowNPC(a, m)
 	f := z.trafficSpace(a)
 	if f.body.model == nil {
-		return h.berth(a, b, m, r)
+		return h.land(f, a, b, m, r)
 	}
 	key := axis3{b.X, b.Y, b.Z}
 	l := h.lane

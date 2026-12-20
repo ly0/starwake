@@ -1,12 +1,29 @@
 import { icon, dist, escapeHTML as esc, num } from './icons.js'
 import { seconds, price, loc, bar, good, portrait, modelImage, roman } from './ui.js'
-import { go, actions, section, inset, button, cmd, fly, notice, cols, listItem, row } from './controls.js'
+import {
+  go,
+  actions,
+  section,
+  inset,
+  button,
+  cmd,
+  fly,
+  notice,
+  cols,
+  listItem,
+  row,
+} from './controls.js'
 
 const done = (c) => c.phase === 'safe' || c.phase === 'lost'
 const merchant = (s, c) => s.entities.find((e) => e.id === c.id)
 const phase = { ready: '集结', travel: '航行', defend: '拦截', safe: '补给送达', lost: '航班中断' }
 export const threats = (s, c) =>
-  s.entities.filter((e) => e.kind === 'pirate' && e.target === c.id).sort((a, b) => a.distance - b.distance)
+  s.entities
+    .filter(
+      (e) =>
+        e.kind === 'pirate' && (e.target === c.id || c.arrival?.raiders?.some((r) => e.id === r.id)),
+    )
+    .sort((a, b) => a.distance - b.distance)
 function status(c) {
   switch (c.phase) {
     case 'ready':
@@ -87,7 +104,18 @@ const turnPoint = ({ via: [x, y, z] }) => ({ x, y, z })
 function chart(s, c, plan) {
   const route = c?.path || s.catalog.convoyPath
   const nodes = route.flatMap((q) => (q.via ? [turnPoint(q), q] : [q]))
-  const project = ({ x, y, z = 0 }) => [17 * x - 6 * y, -7.92 * y - x - 6 * z]
+  const first = route[0],
+    end = route.at(-1)
+  const angle = Math.atan2(end.y - first.y, end.x - first.x),
+    cs = Math.cos(angle),
+    sn = Math.sin(angle)
+  const project = ({ x, y, z = 0 }) =>
+    c?.arrival
+      ? [
+          12 * ((x - first.x) * cs + (y - first.y) * sn),
+          10 * ((x - first.x) * sn - (y - first.y) * cs) - 5 * (z - (first.z || 0)),
+        ]
+      : [17 * x - 6 * y, -7.92 * y - x - 6 * z]
   const frame = nodes.map(project)
   const extents = [0, 1].map((i) => {
     const values = frame.map((point) => point[i])
@@ -104,7 +132,7 @@ function chart(s, c, plan) {
   }
   const pos = (e) => xy(e).join(',')
   const t = c ? merchant(s, c) : null
-  const here = t || (c && c.phase === 'lost' ? route[c.leg] : route[0])
+  const here = t || route[c?.leg || 0]
   const leg = c?.leg || 0
   const line = nodes.map(pos).join(' ')
   const passed = route.slice(0, leg + 1).flatMap((q) => (q.via ? [turnPoint(q), q] : [q]))
@@ -122,8 +150,8 @@ function chart(s, c, plan) {
   const beacon = (e, k) => {
     const [x, y] = xy(e)
     const color = leg >= k ? '#abf6e2' : '#91a5b4'
-    const label = k === 0 ? s.entities.find((e) => e.kind === 'station')?.name : e.name
-    const locY = [24, 26, -20, -21, -20][k]
+    const label = k === 0 && !c?.arrival ? s.entities.find((e) => e.kind === 'station')?.name : e.name
+    const locY = c?.arrival ? (k % 2 === 0 ? 28 : -22) : [24, 26, -20, -21, -20][k]
     return `<g transform="translate(${x} ${y})">
    <rect x="-4" y="-4" width="8" height="8" transform="rotate(45)" fill="#0a1721" stroke="${color}" stroke-width="1.6"/>
    <text x="0" y="${locY}" fill="${color}" stroke="none" text-anchor="middle">${esc(label)}</text></g>`
@@ -138,7 +166,7 @@ function chart(s, c, plan) {
       : ''
   return `<div class="crossing-map"><div class="crossing-label">
    <small>${loc(s.scene.sector.id)}　/　护航 ${roman[plan + 1]}</small>
-   <h3>${s.catalog.convoys[plan].name}</h3></div>
+   <h3>${c?.arrival ? esc(c.arrival.title) + ' · 接应入港' : s.catalog.convoys[plan].name}</h3></div>
    ${c ? `<div class="countdown"><small>${done(c) ? '下次申请' : '剩余时限'}</small><b>${seconds(c.time / 5)}</b></div>` : ''}
    <svg viewBox="0 0 640 273" role="img" aria-label="航路与运输舰位置">
    <defs><pattern id="mapGrid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 34V0H34" fill="none" stroke="#b2e5ff29" stroke-width="1"/></pattern></defs>
@@ -146,7 +174,10 @@ function chart(s, c, plan) {
    <g fill="none"><circle cx="318" cy="128" r="166" stroke="#a1e1f136"/><circle cx="318" cy="128" r="106" stroke="#a1e1f122"/>
    <polyline points="${line}" stroke="#8bbedf9c" stroke-width="1.7" stroke-dasharray="5 5"/>
    ${c ? `<polyline points="${path}" stroke="#56d6c1" stroke-width="2.6"/>` : ''}
-   ${bends}${route.slice(0, 5).map(beacon).join('')}${live}
+   ${bends}${route
+     .slice(0, c?.arrival ? 6 : 5)
+     .map(beacon)
+     .join('')}${live}
    </g></svg>
    <small class="map-key">${t ? '● 运输舰　' : ' '}${t && !s.self.docked ? '<i>● 本舰</i>' : ''} ${c?.threats ? '<em>● 拦截者</em>' : ''}</small>
    <b class="map-state">${c ? status(c) : '预定航线'}</b>
@@ -157,7 +188,12 @@ function flat(s, plan, level) {
   const count = s.brief.career.history.convoys || 0
   const need = plan.need > count ? '需先成功护航 ' + plan.need + ' 次' : ''
   const sign = s.self.docked
-    ? cmd('申请启航', { op: 'convoy', mode: 'call', item: level, origin: s.scene.sector.id }, 'primary', need)
+    ? cmd(
+        '申请启航',
+        { op: 'convoy', mode: 'call', item: level, origin: s.scene.sector.id },
+        'primary',
+        need,
+      )
     : fly('dock', '返港申请', null, 'primary', need)
   const person = s.catalog.agents[plan.agent]
   return `<div class="escort-story">
@@ -194,7 +230,7 @@ function underway(s, c) {
    <div>${health(e, c)}<small>护盾 ${e.shield || 0}　舰体 ${e.hp}</small></div>
    <div><b>${a?.points || 0} 点</b><small>个人贡献</small></div></div>
    ${section('编队成员 ' + c.pilots + ' 人', s.self.action === 'escort' ? '已跟随运输舰' : '半径 14 km')}
-   ${notice('每造成 1 点有效伤害得 1 点贡献，每补回 1 点护盾得 2 点。抵港时需在 14 km 内保持飞行并积累至少 18 点。')}
+   ${notice(c.arrival ? '伤害计 1 分，补盾计 2 分。抵港时至少 18 分，值守本港或在运输舰 14 km 内显形护航。最后一波请避开港外 3 km 点防御区。' : '每造成 1 点有效伤害得 1 点贡献，每补回 1 点护盾得 2 点。抵港时需在 14 km 内保持飞行并积累至少 18 点。')}
    ${actions(
      ...(s.self.docked
        ? [button('sign', '离港并跟随', {}, 'primary')]
@@ -235,8 +271,8 @@ export function render(s, v) {
     chart(s, c, index) +
     inset(`<div class="crossing-goods">
    ${good(plan.goods)}<div><b>${s.catalog.goods[plan.goods].name} × ${num(plan.amount)}</b><small>本港补给</small></div>
-   <div><b>${price(plan.reward / 2)}</b><small>个人酬金</small></div>
-   <div><b>${price(plan.reward / 2)}</b><small>按贡献分配</small></div></div>${payout}`)
+   <div><b>${price((c?.arrival?.reward || plan.reward) / 2)}</b><small>个人酬金</small></div>
+   <div><b>${price((c?.arrival?.reward || plan.reward) / 2)}</b><small>按贡献分配</small></div></div>${payout}`)
   return cols(side, main, 'convoys')
 }
 export function action(op, _d, { s, send, select, act, close, route }) {

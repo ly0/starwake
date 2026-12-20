@@ -244,6 +244,10 @@ const className = (c) => (c.left === 0 ? 'fixed' : c.left > 0 ? 'seeking' : c.re
 export const tag = (c) => `<small class="bp-${className(c)}">${lockState(c)}</small>`
 export function board(s, v, t, src, filter) {
   const list = (v.contacts || []).filter((c) => !filter || c.left >= 0 || !c.reason || c === t)
+  const c = s.scene?.convoy
+  const threats = new Set(c?.arrival?.raiders?.map((r) => r.id) || [])
+  const rank = (a) => (threats.has(a.id) ? 0 : a.id === c?.id ? 1 : 2)
+  if (c?.arrival) list.sort((a, b) => rank(a) - rank(b))
   return (
     list
       .map((c) => {
@@ -254,7 +258,7 @@ export function board(s, v, t, src, filter) {
           `<i>${icon(c.left < 0 ? (c.reason ? 'shield' : 'ship') : 'target', 15)}</i><b>${esc(mark(src, c.id))}</b><span>${metres(c.range)}</span>${out ? '<small>超距</small>' : tag(c)}
  ${c.left > 0 ? `<i class="bp-fill" style="width:${100 * (1 - c.left / c.total)}%"></i>` : ''}`,
           '',
-          `bp-${className(c)}`,
+          `bp-${className(c)} ${threats.has(c.id) ? 'pier-hostile' : c.id === s.scene?.convoy?.id ? 'pier-cargo' : ''}`,
           `data-mark="${esc(c.id)}" data-key="${esc(c.id)}" aria-pressed="${c === t}" title="${esc((e?.name || c.id) + ' · ' + (c.reason || '有交战许可') + ' · ' + num(c.speed) + ' m/s')} "`,
         )
       })

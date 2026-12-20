@@ -107,9 +107,10 @@ func (z *sector) rangeReport(v *deckStatus, a *article, r *wallUnit) {
 	}
 	base := &z.posts[v.Post].Entity
 	r.Radius = base.RimM + a.n("radiusM")
-	for _, t := range v.Contacts {
+	for i, t := range v.Contacts {
 		e := z.objects[t.ID]
 		if e != nil && e.Kind != bombKind && distance(base, e)*1000 <= float64(a.n("radiusM"))+1e-6 {
+			v.Contacts[i].InField = true
 			if t.Reason == "" {
 				r.Exposed++
 			} else {

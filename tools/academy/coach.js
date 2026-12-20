@@ -53,6 +53,15 @@
       return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (course === 'watch') {
+      if (!s.self.defenseDeck?.session) {
+        panel.close()
+        const btn = document.querySelector('#services [data-act=gunPost]')
+        btn?.scrollIntoView({ block: 'nearest' })
+        btn?.focus({ preventScroll: true })
+      }
+      return
+    }
     if (course === 'sweep')
       return charter.access(panel, 'survey', { signalPane: 'intel', intelID: home.hub })
     if (course === 'balance') return open('rack', home.hub)
@@ -132,6 +141,24 @@
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
+      if (course === 'watch') {
+        const c = s.scene.convoy,
+          v = s.self.defenseDeck,
+          a = s.self.duty
+        if (c?.arrival && a?.paid && c.phase === 'safe') {
+          advance(3)
+          return '护航成功 · ' + a.points + ' 分'
+        }
+        if (!v?.session) return '归潮堡 · 接管驻港火控'
+        if (!c?.arrival) return '接应入港 · 选择白鹭号'
+        if (c.phase === 'lost') return '航班中断 · 结算后可重新接应'
+        if (c.phase === 'safe') return '未满足贡献或在席条件'
+        advance(1)
+        if (c.wave >= 3 || c.leg >= 3) advance(2)
+        if (c.phase === 'defend') return '第 ' + c.wave + ' 波 · 剩余 ' + c.threats + ' 艘'
+        if (c.phase === 'ready') return '进场倒计时 ' + Math.ceil(c.ready / 5) + ' s'
+        return '距侧港 ' + (46 * (1 - c.progress / 1000)).toFixed(1) + ' km'
+      }
       if (course === 'silence' && q?.jammer) {
         if (!q.pending) {
           advance(3)

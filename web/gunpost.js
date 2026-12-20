@@ -17,6 +17,7 @@ import {
   tracking,
   whyLocked,
 } from './battery.js'
+import { sailings, escortStrip, bystanders } from './pierwatch.js'
 import { bulwark } from './bulwark.js'
 
 const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双击复位"></div>
@@ -25,7 +26,7 @@ const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双
 <div class="bp-lenses"></div>
 <div class="bp-feed" role="status"></div>
 <div class="bp-center">
-  <div class="bp-traffic"></div><div class="bp-keys"></div>
+  <div class="bp-escort"></div><div class="bp-traffic"></div><div class="bp-keys"></div>
 </div>
 <section class="bp-left"></section>
 <section class="bp-right">
@@ -80,6 +81,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     tactical = false,
     relief = null,
     salvo = null,
+    voyage = null,
     pending = null,
     v,
     t,
@@ -89,6 +91,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (box.open) box.close()
     relief = null
     salvo = null
+    voyage = null
   }
   const signal = (packet) => {
     if (
@@ -137,6 +140,19 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   box.addEventListener('click', (e) => {
     const op = e.target.closest('button')?.dataset.bp
     if (!op) return
+    if (op === 'accept' && voyage) {
+      const item = Number(e.target.closest('button').dataset.level)
+      const rate = v?.sail?.slots[item - 1]
+      if (
+        v?.session === voyage.runId &&
+        v.sequence === voyage.trade &&
+        rate &&
+        !rate.need &&
+        !v.sail.reason
+      )
+        signal({ ...voyage, item })
+      else toast('班次或值守人已变更，请重新选择航班', false)
+    }
     if (op === 'relieve' && relief) signal(relief)
     if (op === 'authorize' && salvo) {
       const a = deck()
@@ -185,7 +201,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   }
   function depart() {
     if (!active()) return
-    if (salvo) dismiss()
+    if (salvo || voyage) dismiss()
     s.perimeter = null
     lens.use(null)
     root.hidden = true
@@ -258,9 +274,20 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       } else {
         box.querySelector('[data-risk]').textContent = r.exposed || 0
         box.querySelector('[data-safe]').textContent = r.sheltered || 0
+        updateDOM(box.querySelector('[data-watchlist]'), bystanders(v, src))
       }
     }
-    lens.use(v, t)
+    if (
+      voyage &&
+      (voyage.runId !== v.session || voyage.trade !== v.sequence || !v.sail || v.sail.reason)
+    ) {
+      dismiss()
+      toast(v.sail?.reason || '值守状态已变化，请重新确认航班', false)
+    }
+    const crossing = s.scene?.convoy
+    const pier = crossing?.arrival?.host === v.host ? crossing : null
+    lens.use(v, t, pier)
+    write('escort', escortStrip(s, v, t, src, lens.camera()))
     write(
       'top',
       `<strong>${icon('target', 24)}驻港火控</strong>
@@ -294,7 +321,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         '',
         `aria-pressed="${drawer === 'mag'}"`,
       ) +
-        control('reset', icon('focus', 15) + (lens.track() ? '港区' : '复位')) +
+        control('reset', icon('focus', 15) + (lens.track() || lens.camera() ? '港区' : '复位')) +
         control(
           'list',
           icon('scan', 15) + '目标 ' + a.length,
@@ -382,6 +409,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       box.innerHTML = `<h3 id="relief-title">${mode === 'once' ? '点防御齐射' : '持续点防御'} · 友舰风险</h3>
         <p>${esc(a.name)} 将向建筑外缘 ${metres(a.stats.radiusM)} 内全向开火。<br>
         可见目标中有 <b data-risk>${unit.exposed || 0}</b> 个可能被击中，另有 <b data-safe>${unit.sheltered || 0}</b> 个受保护。隐形舰船也可能受损。</p>
+        <ul data-watchlist aria-label="当前预计会击中的可见目标">${bystanders(v, src)}</ul>
         <p>每轮消耗 <b>${num(a.stats.salvoUnits)} 发</b> 和 <b>${num(unit.cost)} GJ</b>。${mode === 'repeat' ? '每 ' + seconds(unit.delay) + ' 再次齐射，自动从公共储罐补弹。按 X 全部停火。' : '本次发射一轮。'}目标进出会改变实际命中。</p>
         <div>${control('cancel', '取消')}${control('authorize', mode === 'once' ? '确认齐射' : '确认持续齐射', '', 'bp-danger')}</div>`
       box.showModal()
@@ -396,6 +424,24 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (!button || button.disabled || !active()) return
     const d = button.dataset
     switch (d.bp) {
+      case 'manifest':
+        if (box.open || !v.sail || v.sail.reason || !s.catalog?.convoys) return
+        voyage = { mode: 'escort', ref: v.post, runId: session, trade: v.sequence }
+        box.innerHTML = sailings(s, v)
+        box.showModal()
+        box.querySelector('[data-bp="cancel"]').focus()
+        return
+      case 'accompany': {
+        const c = s.scene?.convoy
+        if (c?.arrival?.host === v.host && src.has(c.id)) lens.accompany(c.id)
+        drawer = ''
+        break
+      }
+      case 'engage':
+        if (!s.scene?.convoy?.arrival?.raiders?.some((a) => a.id === d.mark)) return
+        choose(d.mark)
+        if (t?.id === d.mark && t.left < 0) order('lock', r, t.id)
+        return
       case 'select':
         choose(d.mark)
         if (e.ctrlKey || e.metaKey) order(t?.left < 0 ? 'lock' : 'unlock', r, d.mark)

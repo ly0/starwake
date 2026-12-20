@@ -12,6 +12,8 @@ export function bulwark(glass, buttons, canvas) {
   const point = new T.Vector3(),
     delta = new T.Vector3()
   const limit = T.MathUtils.clamp
+  let camera = '',
+    piercing = null
   let missile = 0
   let current = null,
     assigned = '',
@@ -49,6 +51,7 @@ export function bulwark(glass, buttons, canvas) {
   }
   const reset = (follow = false) => {
     missile = 0
+    camera = ''
     following = follow
     assigned = ''
     heading = -0.73
@@ -80,7 +83,9 @@ export function bulwark(glass, buttons, canvas) {
     { passive: false },
   )
   glass.addEventListener('dblclick', () => reset(following))
-  function use(v, t) {
+  function use(v, t, pier) {
+    piercing = pier
+    if (camera && (camera !== pier?.id || ['safe', 'lost'].includes(pier.phase))) reset()
     current = v
     target = t?.id || ''
     host = v?.host || ''
@@ -99,9 +104,10 @@ export function bulwark(glass, buttons, canvas) {
     const flight =
       missile && s.scene?.hazards?.find((h) => h.key === missile && h.sender === host && h.next)
     if (missile && !flight) reset()
-    const actor = following && tracked ? tracked : station
+    const convoy = camera && actors.get(camera)
+    const actor = convoy || (following && tracked ? tracked : station)
     radius = Math.max(0.005, (actor.prior.rimM || 0) / 1000 || actor.obj.scale.x * 0.5)
-    const key = flight ? 'round-' + flight.key : actor === station ? host : target
+    const key = flight ? 'round-' + flight.key : actor === station ? host : camera || target
     if (flight) {
       radius = roundBody(flight)
       tangent(flight, t - s.received, next, point, delta)
@@ -113,13 +119,13 @@ export function bulwark(glass, buttons, canvas) {
       if (flight) {
         heading = Math.atan2(delta.x, delta.z) + 1.99
         pitch = limit(-Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * 0.6 + 0.12, -1.25, 1.25)
-      } else if (tracked) {
-        delta.subVectors(tracked.obj.position, station.obj.position)
+      } else if (convoy || tracked) {
+        delta.subVectors((convoy || tracked).obj.position, station.obj.position)
         if (Math.hypot(delta.x, delta.z) > 0.001)
-          heading = Math.atan2(delta.x, delta.z) - (following ? 0.41 : 1.26)
+          heading = Math.atan2(delta.x, delta.z) - (convoy ? 1.07 : following ? 0.41 : 1.26)
         pitch = limit(
-          Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * (following ? 1 : 0.38) +
-            (following ? 0.08 : 0.32),
+          Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * (following || convoy ? 1 : 0.38) +
+            (convoy ? 0.19 : following ? 0.08 : 0.32),
           -1.32,
           1.32,
         )
@@ -129,7 +135,7 @@ export function bulwark(glass, buttons, canvas) {
     // make them appear to fill the same volume as a citadel.
     cam.fov = 48
     const preferred =
-      (radius * (flight ? 1.72 : actor === station ? 1.08 : 1.36) * h) /
+      (radius * (flight ? 1.72 : actor === station ? 1.08 : convoy ? 1.55 : 1.36) * h) /
       (Math.min(width, height) * Math.tan((cam.fov * Math.PI) / 360))
     const range = Math.max(radius * 1.065, preferred * magnify)
     const snap = reduced || assigned !== key
@@ -150,7 +156,12 @@ export function bulwark(glass, buttons, canvas) {
   const labels = (cam, actors, w, h) => {
     if (!current) return
     const active = current.contacts || []
-    const marks = missile ? [] : active.filter((c) => c.id === target || c.left >= 0)
+    const inbound = new Set(piercing?.arrival?.raiders?.map((e) => e.id) || [])
+    const marks = missile
+      ? []
+      : active.filter(
+          (c) => c.id === target || c.left >= 0 || inbound.has(c.id) || c.id === piercing?.id,
+        )
     marks.sort((a, b) => Number(b.id === target) - Number(a.id === target))
     const used = new Set()
     buttons.hidden = false
@@ -192,7 +203,8 @@ export function bulwark(glass, buttons, canvas) {
       node.posX = x
       node.posY = y
       const state =
-        (main && following ? 'close ' : '') +
+        ((main && following) || c.id === camera ? 'close ' : '') +
+        (inbound.has(c.id) ? 'ambush ' : c.id === piercing?.id ? 'escort ' : '') +
         (main ? 'chosen ' : '') +
         (edge ? 'edge ' : '') +
         (c.left === 0 ? 'fixed' : c.left > 0 ? 'seeking' : 'free')
@@ -213,6 +225,12 @@ export function bulwark(glass, buttons, canvas) {
     labels,
     reset,
     track,
+    camera: () => camera,
+    accompany(id) {
+      const old = camera
+      reset()
+      if (id !== old) camera = id
+    },
     salvo: () => missile,
     follow(id) {
       reset()

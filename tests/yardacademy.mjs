@@ -55,7 +55,9 @@ try {
     const game = p.frames().find((f) => f !== p.mainFrame())
     assert(game && (await game.evaluate(() => !!sessionStorage.swGuest && !localStorage.swPilot)))
     assert.equal(await p.isVisible('#notice'), false)
-    await game.waitForSelector('#dialog[open] #content')
+    await game.waitForSelector(
+      p.url() === link('watch') ? '#services [data-act=gunPost]' : '#dialog[open] #content',
+    )
     return game
   }
   const click = async (f, cmd, word) => {
@@ -73,7 +75,7 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 8)
+    assert.equal(await p.locator('#courses button').count(), 9)
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -100,7 +102,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 8)
+      assert.equal(status.workshops, 9)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -122,6 +124,7 @@ try {
           'contract',
           'relay',
           'sweep',
+          'watch',
           'cast',
           'balance',
           'break',
@@ -209,13 +212,15 @@ try {
       const keys = process.argv.slice(2)
       const list = keys.length
         ? keys
-        : ['contract', 'balance', 'break', 'relay', 'approach', 'sweep', 'cast']
+        : ['contract', 'balance', 'break', 'relay', 'approach', 'sweep', 'cast', 'watch']
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'contract' || k === 'cast') {
+        if (k === 'watch') {
+          await guardConvoy(p, f, shot)
+        } else if (k === 'contract' || k === 'cast') {
           await click(f, 'plotEdit')
           await state(1)
           assert.match(await f.locator('[data-ct=plotRef] option:checked').innerText(), /潮汐引桥/)
@@ -319,4 +324,87 @@ try {
 } finally {
   await b?.close()
   await lobby.close()
+}
+
+// Real Chrome and wall time, with the same lock delays and armour as a
+// scheduled flight. No clock hooks or packets are injected into the page.
+async function guardConvoy(p, f, shot) {
+  await f.click('#services [data-act=gunPost]')
+  await f.waitForSelector('[data-bp=manifest]:enabled')
+  await shot('watch-chair')
+  await f.click('[data-bp=manifest]')
+  assert.equal(await f.locator('[data-bp=accept]:enabled').count(), 1)
+  await shot('watch-board')
+  await f.click('[data-bp=accept][data-level="1"]')
+  const ship = f.locator('[data-bp=accompany]')
+  await ship.click()
+  await f.waitForSelector('canvas[data-watch-post^="convoy-"]')
+  await p.waitForTimeout(2500)
+  await shot('watch-approach')
+  const foe = f.locator('.pier-threats button')
+  for (let wave = 1; wave <= 3; wave++) {
+    await foe.first().waitFor({ timeout: 62000 })
+    console.log('engage', wave, await foe.allTextContents())
+    if (wave === 3) {
+      await shot('watch-ambush')
+      await f.locator('#gunpost').focus()
+      await p.keyboard.press('F2')
+      await f.waitForSelector('#gun-relief[open] [data-bp=authorize]')
+      assert.equal(await f.locator('#gun-relief [data-risk]').textContent(), '2')
+      await shot('watch-safety')
+      await f.click('[data-bp=authorize]')
+      await shot('watch-flak')
+    } else {
+      await foe.first().click()
+      await foe.first().filter({ hasText: / s/ }).waitFor()
+      assert(await f.isDisabled('.bp-fire [data-bp=repeat]'))
+      if (wave === 2) {
+        await foe.nth(1).click()
+        await f.waitForSelector('.bp-lenses [data-bp=select]:nth-child(2)')
+        await foe.first().click()
+      }
+      await shot('watch-lock' + wave)
+      if (wave === 1) {
+        await f.click('#gunpost [data-bp=track]')
+        await p.waitForTimeout(780)
+        await shot('watch-interceptor')
+        if (artifacts) {
+          // Capture our live game camera without interface elements for the lobby artwork.
+          await p.setViewportSize({ width: 2360, height: 1420 })
+          await p.waitForTimeout(420)
+          for (let index = 0; index < 6; index++) {
+            await p.screenshot({
+              type: 'jpeg',
+              quality: 98,
+              style: '#gunpost,#toasts{opacity:0!important}',
+              clip: { x: 0, y: 80, width: 2360, height: 1270 },
+              path: join(artifacts, 'watch-cover' + index + '.jpg'),
+            })
+            await p.waitForTimeout(460)
+          }
+          await p.setViewportSize({ width: 1600, height: 1000 })
+        }
+      }
+      const count = await foe.count()
+      for (let i = 0; i < count; i++) {
+        const id = await foe.first().getAttribute('data-mark')
+        if (i !== 0) await foe.first().click()
+        await f.waitForSelector('.bp-fire [data-bp=repeat]:enabled', { timeout: 51000 })
+        await f.locator('#gunpost').focus()
+        await p.keyboard.press('Shift+F1')
+        await shot('watch-volley' + wave + '-' + i)
+        await f
+          .locator('.pier-threats [data-mark="' + id + '"]')
+          .waitFor({ state: 'detached', timeout: 31000 })
+      }
+    }
+    await foe.first().waitFor({ state: 'detached', timeout: 8000 })
+    if (wave === 1) {
+      await ship.click()
+      await p.waitForTimeout(1800)
+      await shot('watch-flyby')
+    }
+  }
+  await f.waitForSelector('.pier-status[data-phase=safe]', { timeout: 30000 })
+  assert.match(await f.innerText('.pier-status'), /61,?200 CR/)
 }

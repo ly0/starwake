@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>守住最后三公里</h2><p>归潮堡外，一艘恒火和几艘驳船都进入了射界。先看谁会被击中，再决定齐射还是中和。</p></div>${linkArrow(guide('guardring-242'),'进入环卫甲板')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>白鹭号请求入港</h2><p>在归潮堡锁定截击艇，护送补给船通过三次伏击。看清最后三公里内的友舰，再决定是否齐射。</p></div>${linkArrow(guide('nightwatch-243'),'查看接应图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
