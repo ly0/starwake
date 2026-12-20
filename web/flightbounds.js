@@ -5,7 +5,7 @@
 // ship can each have up to 5 metres of rounding error on each axis.
 import { complex, reachKind } from './reach.js'
 import { onChord } from './midcourse.js'
-import { positionLimitKM } from './positionlimit.js'
+import { positionLimitKM, positionEnvelope } from './positionlimit.js'
 export const slipSpan = 150
 export const jumpRange = 2.5
 
@@ -56,6 +56,11 @@ export function serverBounds(features, chart, system) {
   if (chart && system && system.id >= 0 && system.id < chart.stride && (way < 48 || onChord(way))) {
     const radius = (way < 48 ? chart.inset?.[system.id + way * chart.stride] : undefined) ?? chart.maximum
     if (Number.isInteger(radius) && radius >= 192 && radius <= positionLimitKM) localLimitKM = radius
+  }
+  const bound = positionEnvelope(way)
+  if (bound > positionLimitKM && system.id >= 0 && system.id < chart?.stride
+    && Number.isInteger(chart.harbor) && chart.harbor >= 192 && chart.harbor <= bound) {
+    localLimitKM = chart.harbor
   }
   maxArrivalKM = features?.outerRange ? 100 : 40
 }

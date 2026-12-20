@@ -1,6 +1,6 @@
 import { fixtures } from './fixtures.mjs'
 import { sceneDecoder } from '../web/stream.js'
-import { positionLimitKM } from '../web/positionlimit.js'
+import { positionLimitKM, positionEnvelope } from '../web/positionlimit.js'
 import { readWakes } from '../web/waketrack.js'
 import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
@@ -113,7 +113,7 @@ export async function game(
       if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
     })
     await p.addInitScript({
-      content: `(() => { const positionLimitKM = ${positionLimitKM}; ${readWakes.toString()}\nwindow.testSceneDecoder = ${sceneDecoder.toString()} })()`,
+      content: `(() => { const positionLimitKM = ${positionLimitKM}; ${positionEnvelope.toString()}\n${readWakes.toString()}\nwindow.testSceneDecoder = ${sceneDecoder.toString()} })()`,
     })
     await p.addInitScript(() => {
       // WebGL sessions can load more than the default 250 resources before

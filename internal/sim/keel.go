@@ -21,8 +21,8 @@ type keelReading struct {
 type Skim struct {
 	A     string   `json:"a"`
 	B     string   `json:"b"`
-	Point [3]int16 `json:"point"`
-	Axis  [3]int16 `json:"axis"` // unit normal toward A in thousandths
+	Point [3]int32 `json:"point"`
+	Axis  [3]int32 `json:"axis"` // unit normal toward A in thousandths
 	Power int      `json:"power"`
 }
 
@@ -242,8 +242,8 @@ func keelEnvelope(a, b axis3, ma, mb float64) (axis3, axis3) {
 	}
 	return centre.add(a.sub(centre).mul(low)), centre.add(b.sub(centre).mul(low))
 }
-func keelGrid(v axis3, units float64) [3]int16 {
-	return [3]int16{int16(math.Round(v.x * units)), int16(math.Round(v.y * units)), int16(math.Round(v.z * units))}
+func keelGrid(v axis3, units float64) [3]int32 {
+	return [3]int32{int32(math.Round(v.x * units)), int32(math.Round(v.y * units)), int32(math.Round(v.z * units))}
 }
 func (z *sector) meetKeels(a, b *keelBody, t float64) {
 	x, u := a.sample(t)

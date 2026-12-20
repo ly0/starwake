@@ -134,6 +134,7 @@ export const signals = [
 ]
 export const anchors = [
   'gate',
+  'habitat',
   'station',
   'ferry',
   'beacon',

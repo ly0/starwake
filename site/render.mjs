@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>太空里能看出哪一座塔正在工作</h2><p>同一座塔，停机保留检修窗，预热时发出琥珀色扫光，干扰生效后转为紫色。</p></div>${linkArrow(guide('aperture-223'),'看实机与剖面')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从千公里外回到塔旁</h2><p>看两位驾驶员怎样在同一片空域里会合。选中远处的固定设施，按 S 校准航向，抵达后留在站外。</p></div>${linkArrow(guide('harborrange-224'),'查看远港航行')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

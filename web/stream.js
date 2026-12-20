@@ -1,4 +1,4 @@
-import { positionLimitKM } from './positionlimit.js'
+import { positionLimitKM, positionEnvelope } from './positionlimit.js'
 import { onChord } from './midcourse.js'
 import { readWakes } from './waketrack.js'
 // One decoder per connection. A scope contains immutable object names and
@@ -36,7 +36,7 @@ export function sceneDecoder({ privateFix = false } = {}) {
     if (
       !Array.isArray(fix) ||
       fix.length !== 3 ||
-      !fix.every((n) => Number.isInteger(n) && Math.abs(n) <= positionLimitKM * 1e6)
+      !fix.every((n) => Number.isInteger(n) && Math.abs(n) <= positionEnvelope(scope.sector.orbit) * 1e6)
     )
       throw Error('本舰坐标无效')
     const [x, y, z] = fix.map((n) => n / 1e6)
@@ -229,7 +229,7 @@ export function sceneDecoder({ privateFix = false } = {}) {
             (orbit < 2 ** 25 || (orbit >= 2 ** 26 && orbit < 3 * 2 ** 25) || orbit >= 2 ** 28)) ||
           !name ||
           name.length > 96 ||
-          Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > positionLimitKM ||
+          Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > positionEnvelope(orbit) ||
           v.orbitKm ||
           v.lane ||
           !['spool', 'cross'].includes(v.action) ||
@@ -266,6 +266,28 @@ export function sceneDecoder({ privateFix = false } = {}) {
       return e
     })
     const extra = pos < b.byteLength ? JSON.parse(decoder.decode(new Uint8Array(raw, pos))) : null
+    const limit = positionEnvelope(scope.sector.orbit)
+    if (extra?.outskirts !== undefined) {
+      const rows = extra.outskirts
+      const edge = positionLimitKM * 100
+      const project = (x) => Math.max(-edge, Math.min(edge, x)) / 100
+      if (limit === positionLimitKM || !Array.isArray(rows) || !rows.length || rows.length > entities.length)
+        throw Error('远港航区无效')
+      let last = -1
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length !== 3 || !row.every(Number.isInteger))
+          throw Error('远港位置读数无效')
+        const [i, x, y] = row
+        const e = entities[i]
+        const outer = Math.max(Math.abs(x), Math.abs(y))
+        if (!e || i <= last || outer <= edge || outer > limit * 100 || e.x !== project(x) || e.y !== project(y))
+          throw Error('远港位置超界或与目标不符')
+        last = i
+        e.x = x / 100
+        e.y = y / 100
+      }
+      delete extra.outskirts
+    }
     if (extra?.axes) {
       for (const [i, yaw, pitch] of extra.axes) {
         if (
@@ -284,7 +306,7 @@ export function sceneDecoder({ privateFix = false } = {}) {
     }
     if (extra?.heights) {
       for (const [i, z] of extra.heights) {
-        if (!Number.isInteger(i) || !entities[i] || !Number.isInteger(z) || Math.abs(z) > positionLimitKM * 100)
+        if (!Number.isInteger(i) || !entities[i] || !Number.isInteger(z) || Math.abs(z) > limit * 100)
           throw Error('航区高度读数无效')
         if (z) entities[i].z = z / 100
       }
@@ -308,7 +330,7 @@ export function sceneDecoder({ privateFix = false } = {}) {
       }
       delete extra.chains
     }
-    readWakes(extra, entities)
+    readWakes(extra, entities, limit)
     if (privateFix) resolveHelm(owner, entities)
     return {
       type: 'scene',

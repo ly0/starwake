@@ -3,8 +3,8 @@ package sim
 import "math"
 
 // Local coordinates are centred on a navigation grid, independent of
-// the orbital ephemeris. At 10 metres per signed int16 the transport
-// supports ±327.67 km. The chart tests also prove these boxes do not
+// the orbital ephemeris. Fixed locations use the compact grid. A larger
+// orbit uses the sparse coordinate extension. The chart tests also prove these boxes do not
 // intersect a fixed neighbouring site, planet or moon.
 const (
 	localLimitKM = 304.0

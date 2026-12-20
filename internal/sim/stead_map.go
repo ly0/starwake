@@ -524,8 +524,31 @@ func (z *sector) callOnYard(p *pilot, id, now int64, km int) string {
 	if km != 0 && (km < 10 || km > maxArrivalKM || x.citadelSize() == 0 || sealedWay(x.Way)) {
 		return "城塞站外落距可选 10 至 100 km"
 	}
-	if km != 0 && x.Way == z.info.Orbit {
-		return "已在城塞航区，请使用接近或保持距离"
+	// Within an expanded grid, use the same alignment, cost and
+	// obstruction check as an order from the selected-item controls.
+	if !x.mobile() && x.Way == z.info.Orbit {
+		target := z.objects[postID(id)]
+		if target == nil {
+			return "本地设施尚未同步，请重新选择"
+		}
+		if distance(&p.ship, target) >= slipMinKM {
+			order := Command{Op: "slip", Target: target.ID, Origin: z.info.ID + 1, Item: z.info.Orbit, RangeKM: km}
+			if z.veilBlock(p, order) || z.restricted(p, order) || z.held(p, order.Op, now) {
+				return "本舰当前无法滑跃，请检查航行限制"
+			}
+			if p.Energy < slipCost {
+				return "滑跃需要 35 点能量"
+			}
+			z.command(p, order)
+			return ""
+		}
+		if km != 0 {
+			return "滑跃至少需要 150 km，近距离请常规推进"
+		}
+		if x.citadelSize() == 0 {
+			z.command(p, Command{Op: "approach", Target: target.ID})
+			return ""
+		}
 	}
 	mark := &bookmark{x.Way, p.sector, x.Title, x.Pad[0], x.Pad[1], x.Pad[2]}
 	if x.citadelSize() != 0 {

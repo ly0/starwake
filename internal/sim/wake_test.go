@@ -40,7 +40,7 @@ func TestWakeLevels(t *testing.T) {
 	p.Action = "cruise"
 	p.contact = [3]int32{2556789, -18765001, 43076}
 	e := p.visibleMotion(Entity{Action: p.Action})
-	if e.Wake != (wake{638, -11778, 1, 15 | litPulse | glanced}) || e.Touch != ([3]int16{256, -1877, 4}) {
+	if e.Wake != (wake{638, -11778, 1, 15 | litPulse | glanced}) || e.Touch != ([3]int32{256, -1877, 4}) {
 		t.Fatal(e)
 	}
 	var stream sectorStream
@@ -50,7 +50,7 @@ func TestWakeLevels(t *testing.T) {
 	}
 	for _, e := range []Entity{{Docked: true}, {Action: "slip"}, {Action: "cross"}} {
 		o := p.visibleMotion(e)
-		if o.Wake != (wake{}) || o.Touch != ([3]int16{}) {
+		if o.Wake != (wake{}) || o.Touch != ([3]int32{}) {
 			t.Fatal(o)
 		}
 	}

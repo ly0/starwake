@@ -157,6 +157,7 @@ function berthButton(s, d, key) {
   const issue = dockIssue(s, site)
   return tab('citadelDock', d.here ? '停靠' + harborName(site) : dockLabel(s, site), { ref: d.id }, key || 'primary', issue)
 }
+const inbound = (d) => !d.here ? '跃迁至设施' : !d.mobile && d.distance >= 150 ? '滑跃至设施' : '接近设施'
 const traffic = (s, d, key = '') =>
   d?.realm < 4096 && d.realm !== s.scene.sector.id
     ? go('map', '规划航线', { item: d.realm }, key)
@@ -167,7 +168,7 @@ const traffic = (s, d, key = '') =>
       : d
         ? s.self.docked
           ? tab('castoff', '离港', {}, key)
-          : berthButton(s, d, key) + act(d.here ? '接近设施' : '跃迁至设施', 'yard', { ref: d.id }, key)
+          : berthButton(s, d, key) + act(inbound(d), 'yard', { ref: d.id }, key)
         : ''
 export function source(s, v) {
   const n = v.yardTab === 'mill' && !feedstock(v.product) ? 7135 : selectedType(s, v)

@@ -57,7 +57,7 @@ type Entity struct {
 	Machinery string   `json:"machinery,omitempty"` // Visible plant only. No fittings or fuel totals.
 	Flag      string   `json:"flag,omitempty"`
 	Wake      wake     `json:"wake,omitzero"`
-	Touch     [3]int16 `json:"touch,omitzero"` // Coarse 10 m cell. Only during a deflection.
+	Touch     [3]int32 `json:"touch,omitzero"` // Coarse 10 m cell. Only during a deflection.
 	Face      heading  `json:"face,omitzero"`
 	Fire      string   `json:"fire,omitempty"`
 	Barrier   bool     `json:"barrier,omitempty"`

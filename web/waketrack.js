@@ -2,7 +2,7 @@ import { positionLimitKM } from './positionlimit.js'
 // A wake is public motion, not the pilot's private helm packet. The first
 // three numbers are end velocities (dm/s). The last is a visible exhaust
 // direction and intensity, pulse flare, and an optional contact flash.
-export function readWakes(extra, entities) {
+export function readWakes(extra, entities, limit = positionLimitKM) {
   if (extra?.wakes === undefined && extra?.contacts === undefined) return
   const rows = extra.wakes
   if (!Array.isArray(rows) || rows.length > entities.length) throw Error('速度读数无效')
@@ -33,7 +33,7 @@ export function readWakes(extra, entities) {
         !target ||
         target.touch ||
         !(target.wake?.[3] & 65536) ||
-        Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > positionLimitKM * 100
+        Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > limit * 100
       )
         throw Error('擦碰坐标超出范围')
       target.touch = [x, y, z]

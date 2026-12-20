@@ -13,11 +13,11 @@ import {tmpdir} from 'node:os'
 import {Cohort,radio,role} from './cohort.mjs'
 
 export const files=fileURLToPath(new URL('.',import.meta.url))
-const serverHash='15c9a0c96d908c2ce15d3b375a02a46e898c1fa4574ea879469db5a83587449f'
+const serverHash='8d687e5cddcd69158ec3341e8a6e0b7dd29ba0e88c0bcadaa592258b7a53c900'
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.223.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.224.0 文件。')
   return bytes
 }
 
@@ -42,7 +42,7 @@ export async function loadGame(root=resolve(files,'../..'),binary=join(root,'.bu
   const roster=await checked(join(files,'sorties.json.gz'),'63130cb36242025264527053e5af35848ff9b4c32a78a64c583475ef76c5c3e9')
   const seed=join(root,'tests/fixtures.mjs'), wire=join(web,'stream.js')
   await checked(seed,'2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa')
-  await checked(wire,'4aa389597e1b0c960ee10bd20de9583e6217de5bc2649fce55910834b60e0ecb')
+  await checked(wire,'5f090df0ba294e41535659f1c1fe957aba29f792d0c8da5aa6aa72a965f1db15')
   const {fixtures}=await import(pathToFileURL(seed).href)
   const {sceneDecoder}=await import(pathToFileURL(wire).href)
   const inventory=JSON.parse(gunzipSync(roster))

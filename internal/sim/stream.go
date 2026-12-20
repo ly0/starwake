@@ -110,9 +110,15 @@ func (s *sectorStream) ref(b []byte, id string) []byte {
 	}
 	return b
 }
-func (s *sectorStream) entity(b []byte, e *Entity) []byte {
-	b = binary.LittleEndian.AppendUint16(b, uint16(int16(math.Round(e.X*100))))
-	b = binary.LittleEndian.AppendUint16(b, uint16(int16(math.Round(e.Y*100))))
+
+// S1-S3 share the same fixed entity record. Keep normal flights byte
+// identical. Every outlying contact carries its full coordinates this
+// frame, without any retained high bits or base update. Saturate the
+// legacy projection instead of ever wrapping through the origin.
+func compactCell(v int) int { const edge = int(localLimitKM * 100); return max(-edge, min(edge, v)) }
+func (s *sectorStream) entity(b []byte, e *Entity, x, y int) []byte {
+	b = binary.LittleEndian.AppendUint16(b, uint16(int16(compactCell(x))))
+	b = binary.LittleEndian.AppendUint16(b, uint16(int16(compactCell(y))))
 	i := len(b)
 	b = append(b, 0, 0)
 	f, ok := codes[e.Action]
@@ -173,6 +179,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 	// extension keeps old stream decoders in sync and needs no data
 	// on a level grid. Omission resets height to zero on every frame.
 	var heights [][2]int
+	var outskirts [][3]int
 	var axes [][3]int
 	var wakes [][5]int32
 	var contacts [][4]int
@@ -180,7 +187,11 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 	var silos map[int]*siphonReport
 	for i := range scene.Entities {
 		e := &scene.Entities[i]
-		b = s.entity(b, e)
+		x, y := int(math.Round(e.X*100)), int(math.Round(e.Y*100))
+		b = s.entity(b, e, x, y)
+		if compactCell(x) != x || compactCell(y) != y {
+			outskirts = append(outskirts, [3]int{i, x, y})
+		}
 		if e.Silo != nil {
 			if silos == nil {
 				silos = map[int]*siphonReport{}
@@ -196,7 +207,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 		if e.Wake != (wake{}) {
 			q := e.Wake
 			wakes = append(wakes, [5]int32{int32(i), q[0], q[1], q[2], q[3]})
-			if q[3]&glanced != 0 && e.Touch != ([3]int16{}) {
+			if q[3]&glanced != 0 && e.Touch != ([3]int32{}) {
 				contacts = append(contacts, [4]int{i, int(e.Touch[0]), int(e.Touch[1]), int(e.Touch[2])})
 			}
 		}
@@ -207,7 +218,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			heights = append(heights, [2]int{i, int(math.Round(e.Z * 100))})
 		}
 	}
-	if len(scene.Nodes) > 0 || len(chains) > 0 || len(silos) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Navigation != nil || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
+	if len(scene.Nodes) > 0 || len(chains) > 0 || len(silos) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Navigation != nil || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(outskirts) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
 		options, _ := json.Marshal(struct {
 			Nodes      []nodeSignal          `json:"nodes,omitempty"`
 			Silos      map[int]*siphonReport `json:"silos,omitempty"`
@@ -217,6 +228,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			Contacts   [][4]int              `json:"contacts,omitempty"`
 			Axes       [][3]int              `json:"axes,omitempty"`
 			Heights    [][2]int              `json:"heights,omitempty"`
+			Outskirts  [][3]int              `json:"outskirts,omitempty"`
 			Pulses     []GatePulse           `json:"pulses,omitempty"`
 			Lights     []FoldLight           `json:"lights,omitempty"`
 			Reception  map[string]int        `json:"reception,omitempty"`
@@ -236,7 +248,7 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			Reef       int                   `json:"reef,omitempty"`
 			Navigation *navNotice            `json:"navigation,omitempty"`
 			Watch      *watchReading         `json:"watch,omitempty"`
-		}{scene.Nodes, silos, chains, scene.Tethers, wakes, contacts, axes, heights, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Navigation, scene.Watch})
+		}{scene.Nodes, silos, chains, scene.Tethers, wakes, contacts, axes, heights, outskirts, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Navigation, scene.Watch})
 		b = append(b, options...)
 	}
 	return b

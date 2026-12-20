@@ -5,14 +5,19 @@ import (
 	"sync"
 )
 
-// The local stream has signed 10-metre coordinates. Leave headroom for
+// Fixed chart positions use signed 10-metre cells. Leave headroom for
 // neighbouring volumes and the entire length of the largest moving hull.
 // An already commissioned position in the original 192 km cube stays valid.
 const closeEnvelope = 192.
 const safeBorder = 12.
 
+// Corporation installations use an independent deep-orbit grid. The
+// largest private fix still fits in signed millimetres, including Z.
+const harborLimitKM = 1280.
+
 type airspaceMap struct {
 	Maximum int         `json:"maximum"`
+	Harbor  int         `json:"harbor"`
 	Inset   map[int]int `json:"inset"`
 	Stride  int         `json:"stride"`
 }
@@ -21,7 +26,7 @@ type airspaceMap struct {
 // and the client chart. The unmodified stellar survey is the source of truth.
 var airspace = sync.OnceValue(func() airspaceMap {
 	radii := [...]float64{695700, 1120000, 3100000, 7300, 670000, 50, 18}
-	limits := airspaceMap{Maximum: localLimitKM, Inset: map[int]int{}, Stride: SectorCount}
+	limits := airspaceMap{Maximum: localLimitKM, Harbor: harborLimitKM, Inset: map[int]int{}, Stride: SectorCount}
 	limit := func(id, way int, m float64) {
 		v := int(math.Floor(m))
 		if v >= localLimitKM {
@@ -84,6 +89,9 @@ var airspace = sync.OnceValue(func() airspaceMap {
 
 func FlightBounds() any { return airspace() }
 func chartLimit(system, way int) float64 {
+	if k := farKind(way); (k == moored || k == mooringArc) && farValid(system, way) {
+		return harborLimitKM
+	}
 	if validSector(system) && onChord(way) {
 		return localLimitKM
 	}

@@ -170,6 +170,10 @@ export function radioDetail(s, y, d, why, work) {
  <header class="nt-unit ${tone(d, r.state)}">${icon('habitat', 26)}
  <div><strong>${names(s, d.item)}</strong><small>${x.radio?.builtin ? '内置' : '已安装'} · ${esc(unit.name)}</small></div>
  <b>${standby ? spool(r.state, s.now()) : indicator(r.state, d)}</b></header>
+ ${y.system === d.realm && !s.self.docked ? pads(
+   act(!d.here ? '跃迁至现场' : d.distance >= 150 ? '滑跃至设施' : '接近设施', 'yard', { ref: d.id }, 'primary'),
+   d.here ? jump('survey', '建筑侦察', { signalPane: 'intel', intelID: d.id }, 'small') : ''
+ ) : ''}
  ${pair('依赖升级', names(s, r.required))}
  ${pair('开机 / 每小时', num(cost) + ' / ' + supply + ' 块燃料')}
  ${d.admin ? pair('剩余燃料', num(x.fuel || 0) + ' 块') : ''}
@@ -185,7 +189,7 @@ export function radioDetail(s, y, d, why, work) {
    .join('')}</div>
  ${freeze ? pair('强化结束', when(s, d.freeze), 'ct-gold') : x.recover > s.now() ? pair('自动修复', when(s, x.recover) + (r.paused ? ' · 受击暂停' : ''), 'ct-gold') : ''}
  ${note('全层抗性 20%。每秒最多承受 5,000 点伤害，实伤满 500 点的秒数暂停修复。强化结束后自动修复需 15 分钟。')}
- ${pads(d.here ? jump('survey', '建筑侦察', { signalPane: 'intel', intelID: d.id }, 'small') : y.system === d.realm && !s.self.docked ? act('跃迁至现场', 'yard', { ref: d.id }, 'small') : '', learn(r.required, '查看升级', 'small'), focus(d.id, '设施总览', 'home'))}
+ ${pads(learn(r.required, '查看升级', 'small'), focus(d.id, '设施总览', 'home'))}
  </section>`
 }
 export function radioGuide(s, y) {

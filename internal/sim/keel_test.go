@@ -97,7 +97,7 @@ func TestKeelOrigin(t *testing.T) {
 	// Preserve the flag for all observers even when both vectors are zero.
 	p := pilot{keel: &keelReading{Count: 1}}
 	check := p.visibleMotion(Entity{})
-	if check.Wake != (wake{0, 0, 0, glanced}) || check.Touch != ([3]int16{}) || p.helmReading().Keel != p.keel {
+	if check.Wake != (wake{0, 0, 0, glanced}) || check.Touch != ([3]int32{}) || p.helmReading().Keel != p.keel {
 		t.Fatal("origin contact missing", check, p.helmReading())
 	}
 	for _, hidden := range []Entity{{Docked: true}, {Action: "cross"}, {Action: "slip"}} {
@@ -139,7 +139,7 @@ func TestKeelObservers(t *testing.T) {
 					if e.ID != "one" && e.ID != "two" {
 						continue
 					}
-					if e.Wake[3]&glanced == 0 || e.Touch == ([3]int16{}) {
+					if e.Wake[3]&glanced == 0 || e.Touch == ([3]int32{}) {
 						t.Fatal("missing turn", e)
 					}
 				}
@@ -229,7 +229,7 @@ func TestKeelCrew(t *testing.T) {
 		placeKeel(p, 0, old.add(axis3{z: r + .15}), axis3{z: -2}, false)
 		hp, shield := a.HP, a.Shield
 		w.Tick(nil)
-		if p.keel == nil || p.keel.Peer != a.ID || a.helm.lights&glanced == 0 || a.helm.touch == ([3]int16{}) || a.helm.velocity.z >= 0 || a.HP != hp || a.Shield != shield {
+		if p.keel == nil || p.keel.Peer != a.ID || a.helm.lights&glanced == 0 || a.helm.touch == ([3]int32{}) || a.helm.velocity.z >= 0 || a.HP != hp || a.Shield != shield {
 			t.Fatalf("missing undamaging deflection for %s %s %+v %+v", a.Kind, a.ID, p.keel, a.helm)
 		}
 		if a.helm.lane != nil || a.helm.burn != (manoeuvre{}) || a.Z >= old.z {

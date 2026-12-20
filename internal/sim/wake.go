@@ -46,7 +46,7 @@ func (p *pilot) visibleMotion(e Entity) Entity {
 	if (p.keel != nil || p.contact != ([3]int32{})) && !e.Docked && e.Action != "cross" && e.Action != "slip" {
 		light |= glanced
 		for i, v := range p.contact {
-			e.Touch[i] = int16(math.Round(float64(v) / 10000))
+			e.Touch[i] = int32(math.Round(float64(v) / 10000))
 		}
 	}
 	return traceVelocity(e, p.velocity, light)

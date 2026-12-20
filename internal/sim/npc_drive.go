@@ -10,7 +10,7 @@ type npcHelm struct {
 	velocity axis3
 	burn     manoeuvre
 	lane     *trafficLane
-	touch    [3]int16
+	touch    [3]int32
 }
 
 func npcDrive(class int, speed float64) envelope {
@@ -38,7 +38,7 @@ func (h *npcHelm) advance(f freeFlight, a *Entity, m envelope, order axis3) floa
 	h.lights = exhaust(order, m.limit)
 	if leg.contacts > 0 {
 		h.lights = glanced
-		h.touch = [3]int16{int16(math.Round(leg.first.x * 100)), int16(math.Round(leg.first.y * 100)), int16(math.Round(leg.first.z * 100))}
+		h.touch = keelGrid(leg.first, 100)
 		h.burn, h.lane = manoeuvre{}, nil
 	}
 	movement := axis3{a.X, a.Y, a.Z}.sub(old)

@@ -93,7 +93,7 @@ func (z *sector) clearVehicle(p *pilot) {
 	p.ship.Action = "idle"
 	p.ship.Flare, p.ship.Barrier = false, false
 	p.ship.Wake = wake{}
-	p.ship.Touch = [3]int16{}
+	p.ship.Touch = [3]int32{}
 	p.ship.Offer, p.ship.Units = 0, 0
 	p.fresh, z.fresh, z.visibilityChanged = true, true, true
 }
