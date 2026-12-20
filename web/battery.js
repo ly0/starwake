@@ -2,6 +2,7 @@
 // returned on the private deck channel. Previews never consume a round.
 import { item, icon, num, esc, dots, grade } from './chartkit.js'
 import { arcPanel, isArc, liveArc } from './arcbridge.js'
+import { signalRack, beamRead, signalPanel, transmitLabel } from './signalchair.js'
 import { metres } from './dropdata.js'
 export const seconds = (ms) => (ms / 1000).toFixed(1) + ' s'
 export const tracking = (n) => seconds(n * 200)
@@ -21,7 +22,7 @@ const skin = (a, cls = '') =>
 export function available(s, r) {
   const family = item(s, r?.mount)?.stats?.family
   return family
-    ? [8324, 8325, 8326, 8327, 8328, 8329, 8330, 8332]
+    ? [8324, 8325, 8326, 8327, 8328, 8329, 8330, 8332, 8335, 8336, 8337, 8338, 8339]
         .map((id) => item(s, id))
         .filter((a) => a?.stats?.family === family)
     : []
@@ -36,7 +37,7 @@ export function fireBlock(s, v, r, t, src) {
   if (r.next) return '设备冷却中'
   if (!m) return '正在同步设备'
   if (r.cost > v.spec.energy) return '建筑电容不足 · 需要 ' + num(r.cost) + ' GJ'
-  if (!isArc(r) && m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
+  if (!signalRack(r) && !isArc(r) && m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
   if (r.radius) return r.rounds ? '' : '破片弹不足一轮'
   const why = whyLocked(v, t)
   if (why) return why
@@ -45,6 +46,10 @@ export function fireBlock(s, v, r, t, src) {
   if (t.left > 0) return '锁定中 · ' + tracking(t.left)
   if (t.reason) return t.reason
   if (isArc(r)) return t.arc?.[0] === t.id ? '' : '正在核对跳弧路径'
+  if (signalRack(r)) {
+    const sol = beamRead(t, r)
+    return sol ? sol.block || '' : '正在计算投射效果'
+  }
   if (m.role === 'drain') {
     if (!t.powered) return '目标没有可中和的电容'
     if (t.range >= m.stats.reach + 3 * m.stats.lossM) return '超出中和范围'
@@ -69,7 +74,7 @@ export function gauge(r, m) {
     ? 1 - r.loading / (m?.stats.reloadMS || 1)
     : r.next
       ? 1 - r.next / r.delay
-      : isArc(r) || m?.role === 'drain'
+      : isArc(r) || signalRack(r) || m?.role === 'drain'
         ? 1
         : (r.clip.units || 0) / Math.max(1, r.capacity)
   return `<i class="bp-meter${r.loading || r.next ? ' busy' : ''}"><i style="width:${Math.min(100, Math.max(0, 100 * progress))}%"></i></i>`
@@ -87,19 +92,19 @@ const running = (r) =>
             ? '待命'
             : '空仓'
 export function hardware(s, v, active) {
-  if (!v.racks?.length) return '<div class="bp-empty">高槽暂无武器。请先在建筑装配中安装城防设备。</div>'
+  if (!v.racks?.length) return '<div class="bp-empty">暂无驻港设备。请先在建筑装配中安装城防设备。</div>'
   return v.racks
     .map((r, i) => {
       const a = item(s, r.mount),
         b = item(s, r.clip.charge)
       return control(
         'rack',
-        `${skin(a)}<span><strong>${esc(trimName(a).replace('导弹发射器', '').replace('发射器', ''))}</strong>
- <small>${esc(isArc(r) || a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
+        `${skin(a)}<span><strong>${esc((signalRack(r) ? a.name.split(' · ')[1].replace('可调频谱', '').replace('复合', '').replace('聚焦', '') : trimName(a)).replace('导弹发射器', '').replace('发射器', ''))}</strong>
+ <small>${esc(signalRack(r) ? (r.beam ? (r.beam.hit ? '生效 ' : '未中 ') + seconds(r.beam.leftMS) : r.next ? '冷却 ' + seconds(r.next) : b ? trimName(b) : num(r.cost) + ' GJ') : isArc(r) || a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b && !signalRack(r) ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
  <kbd>F${i + 1}</kbd>${gauge(r, a)}`,
         '',
         r.target ? 'armed' : '',
-        `data-slot="${r.slot}" data-key="r${r.slot}" aria-pressed="${r === active}" title="高槽 ${r.slot + 1} · ${esc(a?.name || '')} · ${esc(r.block || running(r))}"`,
+        `data-slot="${r.slot}" data-key="r${r.slot}" aria-pressed="${r === active}" title="${signalRack(r) ? '中槽' : '高槽'} ${r.slot + 1} · ${esc(a?.name || '')} · ${esc(r.block || running(r))}"`,
       )
     })
     .join('')
@@ -180,8 +185,9 @@ export function dataPanel(s, v, r, choice, t, src) {
   if (!a)
     return (
       title('建筑传感器') +
-      '<div class="bp-empty">可进行目标锁定与监视。装设高槽武器后可在此管理弹仓。</div>'
+      '<div class="bp-empty">可进行目标锁定与监视。安装城防设备后可在此操作。</div>'
     )
+  if (signalRack(r)) return signalPanel(s, v, a, r, choice, t, src, available(s, r), control)
   if (isArc(r)) return arcPanel(s, v, a, r, t, src)
   if (a.role === 'drain') return drainPanel(v, a, r, t, src)
   const st = a.stats
@@ -309,6 +315,14 @@ export function status(s, v, t, r, src) {
         : reason || '预计命中 ' + t.arc.length + ' 艘 · 可能波及友舰'
     return `<div class="bp-permit"><i class="${firing ? 'armed' : reason ? 'hold' : 'free'}"></i><span title="${esc(note)}">${esc(note)}</span></div>
     ${control('once', '天弧放电', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${control('cease', '全部停火', v.racks?.some((m) => m.target) ? '' : '无连续发射任务')}`
+  }
+  if (signalRack(r)) {
+    const aim = `data-aim="${esc(t?.id || '')}"`
+    const note =
+      transmitLabel(r, src) ||
+      (r.next ? '再次可用 · ' + seconds(r.next) : reason || '可投射 · ' + mark(src, t?.id))
+    return `<div class="bp-permit"><i class="${r.beam?.hit ? 'armed' : reason ? 'hold' : 'free'}"></i><span title="${esc(note)}">${esc(note)}</span></div>
+ ${control('once', '投射', reason, 'bp-shot', aim)}${r.target ? control('halt', '停止续投', '', 'bp-hot', 'title="停止续投，本轮有效至结束"') : control('repeat', '持续', reason, 'bp-shot', aim)}${control('cease', '全部停火', v.racks?.some((m) => m.target) ? '' : '无连续任务')}`
   }
   const label = r?.target
     ? r.radius

@@ -1,3 +1,5 @@
+import {num} from './chartkit.js'
+import {projectionNote} from './signalchair.js'
 import {tube,payload,dropTip,guard} from './dropdata.js'
 import {generator,coil,script,fieldOrigin,fieldTip} from './limiter.js'
 import {ringSource} from './projectors.js'
@@ -86,7 +88,22 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.id===5399){
+  if(a.id>=5350&&a.id<=5362){
+    const b=a.stats
+    headline='建筑中槽 · 港防电子战'
+    hint=projectionNote(a)+' 每轮消耗 '+num(b.drawGJ)+' GJ，持续 '+b.cycleMS/1000+' 秒。'+(b.recastMS?'结束后等待 '+b.recastMS/1000+' 秒才可再次启动。':'')
+    kit=[8340]
+    if(b.family)next.push(...book.articles.filter(m=>m.role==='wallCode'&&m.stats.family===b.family).map(m=>m.id))
+  }else if(a.role==='wallCode'){
+    headline='驻港火控 · 可复用脚本'
+    hint=(a.stats.tune?'选定频段强度加倍，另外三频减半。':'跃迁扰断器可切断微型跃迁推进器和微跳，作用距离缩短 70%。')+'放入建筑公共储罐，在火控席选中相容设备后装入。每个机架一枚，投射不消耗。'
+    kit=book.articles.filter(m=>m.branch==='control'&&m.stats.family===a.stats.family).map(m=>m.id)
+    next.push(8340)
+  }else if(a.id===8340){
+    headline='教材 · 建筑电子系统'
+    hint='每级降低建筑减速网、聚焦跃迁扰断器和频谱干扰器耗电 3%，五级降低 15%。由当前值守炮手的技能决定。'
+    next.push(5350,5351,5352,5356,5358,5360)
+  }else if(a.id===5399){
     headline='城塞高槽 · 天弧投射'
     hint='仅限超大型驻港城塞，高安禁止上线。锁定旗舰后蓄能 13.75 秒，首击四类各 100 万 HP，每跳保留 85%，逐跳在 20 km 内寻找旗舰，含首舰最多 5 艘。每次消耗 160,000 GJ，基础周期 600 秒。'
     kit=[8334,5334,5340]

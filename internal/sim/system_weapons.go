@@ -74,6 +74,12 @@ func (z *sector) discharge(p *pilot, a *article, r *systemRun) {
 }
 func (z *sector) activeFields() (hazards []fireZone, fields []hullField) {
 	hazards = z.ordnanceWarnings()
+	for _, b := range z.projections {
+		post := z.posts[b.deck.post]
+		if post != nil && b.hit && b.until > z.world.frame && z.wallVisible(b.target) && z.fireDecks[b.deck.post] == b.deck {
+			fields = append(fields, hullField{Kind: b.beam.Role, Ship: post.ID, Target: b.target.ID, Left: int(b.until - z.world.frame)})
+		}
+	}
 	for _, p := range z.pilots {
 		if p.Docked || p.Hull <= 0 || p.systems == nil || p.masked() || p.crossing() || p.Action == "slip" {
 			continue

@@ -39,6 +39,7 @@ type sector struct {
 	fireDecks         map[int64]*fireDeck
 	wallFlights       []*wallFlight
 	arcs              []*arcShot
+	projections       []*towerLink
 	wallPulses        []wallPulse
 	carriers          map[*pilot]bool
 	nodes             map[int64]*Entity
@@ -666,6 +667,7 @@ func (z *sector) remove(p *pilot) {
 	p.resetSignals()
 	if len(z.pilots) == 1 {
 		z.spectra = nil
+		z.projections = nil
 		z.radiating = false
 	}
 	p.lattice = nil

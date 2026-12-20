@@ -44,14 +44,18 @@ func (p *pilot) pulseFactor(id int) float64 {
 	return max(.01, 1+.01*p.fleetValue(id))
 }
 func (p *pilot) fieldRatio(role, name string) float64 {
+	k := 1.
+	if role == "castDisrupt" && p.field != nil && p.field.disruption != nil {
+		k = p.field.disruption.ratio(name)
+	}
 	if p.systems != nil {
 		for _, b := range p.systems.buffs {
 			if a := product(b.ID); a.Role == role {
-				return max(.01, 1+.01*a.factor(name)*b.Scale)
+				return k * max(.01, 1+.01*a.factor(name)*b.Scale)
 			}
 		}
 	}
-	return 1
+	return k
 }
 func (p *pilot) signalScale(role string) float64 {
 	if p.systems == nil {
@@ -205,7 +209,7 @@ func (p *pilot) sizeFactor() float64 {
 	return n
 }
 func (p *pilot) emitterScale(phase int) float64 {
-	if p.systems == nil {
+	if p.systems == nil && p.field == nil {
 		return 1
 	}
 	if phase == tideDrive {

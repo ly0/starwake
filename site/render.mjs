@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>用一次放电清掉六艘旗舰</h2><p>从舰列端头锁定，确认每一跳的距离与伤害。火控席和受击方都能看到蓄能倒计时。</p></div>${linkArrow(guide('flashpoint-244'),'查看天弧图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>泊星湾的四个频段</h2><p>一艘恒火在港外 14.5 km。为干扰器选择脚本，切到受击方看哪些锁定还能保住。</p></div>${linkArrow(guide('resonance-245'),'查看港防电子战')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

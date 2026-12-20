@@ -1,3 +1,4 @@
+import {shipSensor} from './receiverbands.js'
 import { previewDrive } from './fitmotion.js'
 import { fitReadiness, accessGoals } from './fitcourses.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -40,6 +41,7 @@ function cycleClock(n) {
 export function figures(s, v, w) {
   const { plan, fig: n, baseline: b, original: own } = w
   const { cap: c, drive: d, receiver: m } = n
+  const sensor=shipSensor(s,plan.hull)
   function block(id, glyph, name, right, body, tip = '') {
     const hidden = !!v.fold[id]
     return `<section class="ft-stat" data-key="${id}"><button type="button" data-do="ftFold" data-name="${id}" title="${esc(tip || name)}" aria-expanded="${!hidden}">
@@ -149,6 +151,7 @@ export function figures(s, v, w) {
    data('锁定距离', m.range, b.receiver.range, 'km') +
      data('扫描分辨率', m.resolution, b.receiver.resolution, 'mm') +
      data('信号半径', m.signature, b.receiver.signature, 'm', -1) +
+     (sensor?.base ? data(sensor.name+'感应强度 · 船体', sensor.base, null) : '') +
      data('锁定目标数', 4, 4) +
      data('分析倍率', n.scan, b.scan, '×') +
      (n.stability||n.stabilizer ? data('基础核心稳定', n.stability, null, '点') : '') +

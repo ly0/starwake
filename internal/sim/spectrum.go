@@ -6,6 +6,7 @@ import "math"
 // public entity or a save. Values are frozen after combine until the next
 // network tick. Self reports contain copies, never live actor pointers.
 type signalField struct {
+	disruption                                   *weaponShift
 	wash                                         int
 	web, size, lock, turrets, launchers, defence float64
 	points                                       int
@@ -147,6 +148,9 @@ func (b *signalField) noteSource(v waveSource) {
 }
 
 func (b *signalField) combine() {
+	if b.disruption != nil {
+		b.disruption.combine()
+	}
 	b.web = stacking(b.pull, -1)
 	b.size = stacking(b.paint, 1)
 	b.turrets = stacking(b.shear, -1)
@@ -163,7 +167,7 @@ func (b *signalField) combine() {
 }
 
 func (z *sector) advanceSignals(frame uint64, now int64) {
-	if !z.radiating && z.spectra == nil {
+	if !z.radiating && z.spectra == nil && len(z.projections) == 0 {
 		return
 	}
 	var next map[*Entity]*signalField
@@ -200,6 +204,7 @@ func (z *sector) advanceSignals(frame uint64, now int64) {
 		z.radiating = z.radiating || live
 	}
 	next = z.washSignals(frame, next)
+	next = z.towerSignals(frame, now, next)
 	z.spectra = next
 	for _, b := range next {
 		b.combine()

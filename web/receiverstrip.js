@@ -1,8 +1,9 @@
+import {shipSensor} from './receiverbands.js'
 import { escapeHTML as esc, icon } from './icons.js'
 import { updateDOM } from './controls.js'
 import { glyph, emitterRoles, period, waveItem, waveUnit } from './waves.js'
 
-const priority=['focusBrake','focusPoint','shackle','interdict','jammer','web','dampen','shear','decoy','illuminate']
+const priority=['focusBrake','focusPoint','shackle','interdict','jammer','web','dampen','distort','shear','decoy','illuminate']
 const strength=x=>x.effect==='focusBrake'||x.effect==='focusPoint'?'强度 ∞':x.effect==='jammer'?'命中':waveUnit(['interdict','shackle'].includes(x.effect)?'points':x.effect,x.power)
 const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})
 const km=n=>number(n/1000)+' km'
@@ -64,9 +65,10 @@ function rows(s,w,groups) {
     ${outgoing?`<h4>本舰　·　${w.out.length} 路<small>点击中槽控制</small></h4>${outgoing}`:''}`
 }
 
-function instruments(w){
+function instruments(s,w){
+  const receiver=shipSensor(s,s.self?.class)
   const cells=[['速度上限',number(w.speed)+' m/s'],['锁定距离',km(w.range)],['信号半径',number(w.signature)+' m'],
-  ['扫描分辨率',w.resolution+' mm'],['感应强度',w.strength.toFixed(1)],['扰断 / 稳定',(w.focus?'∞':w.points||0)+' / '+(w.core||0)]]
+  ['扫描分辨率',w.resolution+' mm'],[receiver?receiver.name+'感应强度':'感应强度',w.strength.toFixed(1)],['扰断 / 稳定',(w.focus?'∞':w.points||0)+' / '+(w.core||0)]]
   if(w.wingPoints)cells.push(['中队扰断',w.wingPoints+' 点'],['最久剩余',period(w.wingLeft)])
   if(w.shear)cells.push(['炮台效能','−'+w.shear+'%'])
   if(w.decoy)cells.push(['制导效能','−'+w.decoy+'%'])
@@ -101,7 +103,7 @@ export function receiverStrip(s,select){
     const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',w.focus?'聚焦无法用稳芯器抵消。可脱离作用距离或使来源失锁。':gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
     const body=open?`<section id="ew-report" data-key="report">
     <header>${icon('battle',18)}<b>电子战监视</b><button type="button" data-toggle-wave aria-label="收起电子战监视">${icon('close',15)}</button></header>
-    ${instruments(w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''
+    ${instruments(s,w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''
     root.hidden=false
     root.dataset.tone=tone
     updateDOM(root,`<button id="ew-summary" data-key="summary" type="button" data-toggle-wave aria-expanded="${open}" aria-label="电子战监视 · ${name} · ${metric}" title="电子战监视 · 查看设备周期、干扰来源与实时舰况">

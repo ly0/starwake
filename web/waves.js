@@ -11,6 +11,7 @@ const glyphs = {
   web: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l18 10M21 7 3 17M12 2v20M6 9l6-3 6 3v6l-6 3-6-3z',
   illuminate: 'M2 12h6m8 0h6M12 2v6m0 8v6M12 5a7 7 0 1 0 .01 0M12 11a1 1 0 1 0 .01 0',
   dampen: 'M4 7a10 10 0 0 0 0 10M20 7a10 10 0 0 1 0 10M8 9a6 6 0 0 0 0 6M16 9a6 6 0 0 1 0 6M18 3 6 21',
+  distort: 'M3 4h9l-3 5 9 6-3 5h6M2 20l8-7m4-3 8-6',
   shear: 'M4 4l6 6-6 6M20 8l-6 6 6 6M14 3l-4 18',
   decoy: 'M5 19l5-5m4-4 5-5M3 10h5V5M16 19v-5h5M4 4l16 16',
   jammer: 'M2 12h4l2-6 3 13 3-15 3 12 2-4h3M3 3l18 18',
@@ -25,6 +26,7 @@ export const emitterRoles = {
   web: ['停滞缠绕', '#79dbfa', '压低速度上限，舰船按质量与惯性减速。多束缠绕叠加时效果递减。'],
   illuminate: ['目标标记', '#ffc86a', '放大目标的信号半径。友军新建锁定更快，部分武器更容易命中。'],
   dampen: ['感应抑制', '#af9aff', '同步压低锁定距离和扫描分辨率。超出新距离的锁定会丢失。'],
+  distort:['复合武器扰断','#ed9ec1','炮台射程、失准与跟踪速度下降。导弹飞行时间、速度和爆炸效果也会受到影响。'],
   shear: ['炮台扰乱', '#f599da', '削弱炮台射程与横向追踪能力。对制导武器无效。'],
   decoy: ['制导扰乱', '#90baff', '缩短制导武器的有效距离，降低对小型、高速目标的伤害。'],
   jammer: ['多频干扰', '#f987a7', '每轮尝试一次，成功率取决于干扰强度与目标感应强度。受干扰的飞行员仍能锁定干扰源。'],
@@ -35,11 +37,11 @@ export const onboard = (a) => a.role === 'resolve' || a.role === 'surge'
 export const waveRun = (m,i) => m.waves?.out?.find(x=>x.slot===i)
 export const waveItem = (s,id) => s.products?.articles?.[id-5000]
 export const moduleMarks = {
-  web:'速度上限', illuminate:'信号半径', dampen:'锁定距离与分辨率', shear:'炮台射程与追踪', decoy:'射程与制导效能',
+  web:'速度上限', illuminate:'信号半径', dampen:'锁定距离与分辨率', distort:'炮台射程与追踪', shear:'炮台射程与追踪', decoy:'射程与制导效能',
   resolve:'锁定距离与分辨率', reject:'感应强度', surge:'推力加成', bloom:'信号半径', points:'折航扰断强度',
   jammer:'干扰强度', reach:'最佳作用距离', draw:'每轮电容',
 }
-export const signOf = (key) => ['dampen','decoy','web','shear'].includes(key)?'−':'+'
+export const signOf = (key) => ['dampen','decoy','web','shear','distort'].includes(key)?'−':'+'
 export const period = (ticks) => (ticks / 5).toFixed(1) + ' s'
 export function waveUnit(k,n){
   if (k==='points') return n+' 点'

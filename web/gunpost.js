@@ -1,3 +1,4 @@
+import { deckOrders } from './deckorders.js'
 import { updateDOM } from './controls.js'
 import { icon, esc, num, item } from './chartkit.js'
 import { metres } from './dropdata.js'
@@ -85,7 +86,6 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     relief = null,
     salvo = null,
     voyage = null,
-    pending = null,
     v,
     t,
     r
@@ -96,18 +96,8 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     salvo = null
     voyage = null
   }
-  const signal = (packet) => {
-    if (
-      pending &&
-      performance.now() - pending.time < 650 &&
-      pending.sequence === packet.trade &&
-      packet.mode !== 'release'
-    )
-      return false
-    if (!send('gunnery', packet)) return false
-    pending = { sequence: packet.trade, time: performance.now() }
-    return true
-  }
+  const orders = deckOrders((p) => send('gunnery', p), toast)
+  const signal = orders.signal
   function warning(m) {
     const inbound = threat(m, s.id)
     alarm.hidden = !inbound.length
@@ -213,7 +203,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     selection = ''
     filter = false
     drawer = ''
-    pending = null
+    orders.reset()
     loads.clear()
     lens.reset()
     if (!s.products)
@@ -230,7 +220,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     root.hidden = true
     document.body.classList.remove('fort-control')
     session = 0
-    pending = null
+    orders.reset()
     src.clear()
     s.exterior = !!(exterior && s.self?.docked)
     document.body.classList.toggle('exterior', s.exterior)
@@ -255,7 +245,6 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (!v?.session || !s.self?.docked) return depart()
     if (active() && v.session !== session) depart()
     if (!active()) muster()
-    if (pending?.sequence !== v.sequence) pending = null
     src.clear()
     for (const e of s.entities || []) src.set(e.id, e)
     const a = v.contacts || [],
@@ -278,6 +267,14 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         slot,
         r.clip.charge || compatible.find((c) => count(v, c.id) > 0)?.id || compatible[0]?.id,
       )
+    orders.receive(v, (p, q) => {
+      if (p.mode === 'halt') return !!q.target
+      if (p.mode === 'load' || p.mode === 'unload')
+        return (
+          !q.next && !q.loading && !q.target && (p.mode === 'unload' || p.origin === loads.get(q.slot))
+        )
+      return !q.radius && !isArc(q) && p.target === t?.id && !fireBlock(s, v, q, t, src)
+    })
     const picked = loads.get(slot)
     const watch = a.filter((c) => c.left >= 0)
     const repeat = v.racks?.filter((q) => q.target)?.length || 0

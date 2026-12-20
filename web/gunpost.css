@@ -1525,3 +1525,111 @@ body.fort-control > #disconnected {
   font-size: 12px;
   color: #cae4ef;
 }
+
+#gunpost .phase-console .bp-mount strong {
+  font-size: 13px;
+}
+#gunpost .phase-run {
+  color: var(--bp-amb);
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 174px;
+  text-overflow: ellipsis;
+}
+#gunpost .phase-eval {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  background: linear-gradient(95deg, #1640547d, #15323b1f);
+  border-left: 2px solid var(--bp-sky);
+  padding: 7px 10px;
+  font-size: 12px;
+  letter-spacing: 0.18px;
+}
+#gunpost .phase-eval b {
+  color: #b5f1fc;
+  font: 500 16px/1.13 var(--mono, monospace);
+  white-space: nowrap;
+}
+#gunpost .phase-scope {
+  display: flex;
+  padding: 9px 10px;
+  gap: 4px;
+}
+#gunpost .phase-scope div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font: 11px/1.4 var(--mono, monospace);
+  color: #9ab7c9;
+}
+#gunpost .phase-scope em {
+  width: 70%;
+  height: 29px;
+  display: flex;
+  align-items: end;
+  background: repeating-linear-gradient(#617f9314 0 5px, transparent 5px 6px);
+}
+#gunpost .phase-scope i {
+  display: block;
+  width: 100%;
+  background: linear-gradient(0deg, #5487a12e, #83c4d49e);
+  border-top: 1px solid #89d6ff;
+}
+#gunpost .phase-scope .current {
+  color: #f5cd91;
+}
+#gunpost .phase-scope .current i {
+  background: linear-gradient(0deg, #f09b411c, #e9ab58c2);
+  border-color: #ffc278;
+}
+#gunpost .phase-codes.quad {
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+#gunpost .phase-codes button {
+  background: #121e2b9c;
+  padding: 0 6px 0 2px;
+}
+#gunpost .phase-codes img {
+  height: 30px;
+  width: 30px;
+}
+#gunpost .phase-codes i {
+  display: block;
+  font-size: 9px;
+  font-style: normal;
+  color: var(--bp-amb);
+}
+#gunpost .phase-codes .installed {
+  box-shadow: inset 2px 0 #9ce8d8;
+}
+#gunpost .phase-codes + .bp-buttons {
+  padding-block: 7px 2px;
+}
+#gunpost .phase-lines {
+  margin: 8px 12px;
+}
+#gunpost .phase-lines svg {
+  display: block;
+  width: 100%;
+}
+#gunpost .phase-lines small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--bp-dim);
+}
+#gunpost .phase-lines span {
+  color: var(--bp-amb);
+}
+#gunpost .phase-extra {
+  border-top: 1px solid var(--bp-line);
+  padding-top: 9px;
+}
+#gunpost .phase-extra b {
+  color: #f3c48f;
+}

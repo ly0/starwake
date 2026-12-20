@@ -362,7 +362,11 @@ func (p *pilot) canSense(id string) bool {
 }
 func (p *pilot) sensorStrength() float64 {
 	n := math.Sqrt(float64(max(1, p.stats.Receiver.Signature)))
-	base := math.Max(6, math.Min(96, 4+n)) * (1 + .025*float64(p.subject(13))) * p.mind.mult("sensor")
+	base := math.Max(6, math.Min(96, 4+n))
+	if p.Active >= legacyShips && p.Active < hullCount {
+		base = float64(harbors.Sensors[p.Active-legacyShips][1])
+	}
+	base *= (1 + .025*float64(p.subject(13))) * p.mind.mult("sensor")
 	if p.field != nil {
 		base *= p.field.defence
 	}

@@ -92,6 +92,14 @@ func (x *stead) refitStationCell(before stationCell) {
 }
 
 func (v wallSpec) cost(a *article) int {
+	if signalMount(a) {
+		// Attribute 317 applies only to groups 1332, 1441 and 1442 in
+		// effect 6400. Group 1719 uses the listed capacitor cost.
+		if a.Role != "web" && a.Role != "interdict" && a.Role != "jammer" {
+			return a.n("drawGJ")
+		}
+		return (a.n("drawGJ")*(100-3*v.Electronic) + 99) / 100
+	}
 	if arcGun(a) {
 		return a.n("drawGJ")
 	}
@@ -120,7 +128,7 @@ func engineeringGun(a *article) bool {
 }
 func flakGun(a *article) bool { return engineeringGun(a) && a.Role == "repel" }
 func wallCount(a *article) int {
-	if arcGun(a) || engineeringGun(a) && a.Role == "drain" {
+	if signalMount(a) || arcGun(a) || engineeringGun(a) && a.Role == "drain" {
 		return 0
 	}
 	return max(1, a.n("salvoUnits"))

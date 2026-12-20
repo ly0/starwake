@@ -13,10 +13,10 @@ const (
 )
 
 func wallRack(a *article) bool {
-	return arcGun(a) || engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
+	return signalMount(a) || arcGun(a) || engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
 }
 func wallStock(a *article) bool {
-	return a != nil && (a.ID == flakID || a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast)
+	return wallCode(a) || a != nil && (a.ID == flakID || a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast)
 }
 func wallCapacity(rack, round *article) int {
 	if !wallRack(rack) || !wallStock(round) || rack.n("family") == 0 || rack.n("family") != round.n("family") {
@@ -49,7 +49,7 @@ func (part hardpoint) magazineOK() bool {
 		return m.Units == 0 && m.Reload == 0
 	}
 	capacity := wallCapacity(a, product(m.Charge))
-	return capacity > 0 && m.Units <= capacity && m.Units >= 0
+	return (!signalMount(a) || m.Units == 1) && capacity > 0 && m.Units <= capacity && m.Units >= 0
 }
 
 func (x *stead) gunner(h *clearingHouse, id string) bool {
@@ -152,11 +152,12 @@ func (x *stead) stowRounds(i, id int, ms int64) string {
 			return why
 		}
 	}
-	part.Clip = wallMagazine{Charge: id, Units: got + n, Stamp: x.Rev + 1, Reload: ms + int64(a.n("reloadMS"))}
+	part.Clip = wallMagazine{Charge: id, Units: got + n, Stamp: x.Rev + 1, Reload: ms + int64(max(1, a.n("reloadMS")))}
 	return ""
 }
 
 type wallSpec struct {
+	Electronic  int     `json:"electronic"`
 	ArcStudy    int     `json:"arcStudy"`
 	ArcCount    int     `json:"arcCount"`
 	ArcRetain   float64 `json:"arcRetain"`
@@ -184,6 +185,7 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	b := x.model()
 	v := wallSpec{Engineering: p.subject(engineeringCourse), Resolution: b.n("radarRes"), Distance: b.n("reach"), Locks: b.n("locks"), Bonus: b.n("fieldBonus"), Study: p.subject(siegeCourse)}
 	gun := product(arcUnit)
+	v.Electronic = p.subject(signalCourse)
 	v.ArcStudy = p.subject(arcCourse)
 	v.ArcCount, v.ArcRetain = gun.n("jumpCount"), gun.Stats["retain"]
 	v.FlakReach, v.FlakCost = 1, 1
@@ -224,6 +226,9 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	return v
 }
 func (v wallSpec) cycle(a *article) int {
+	if signalMount(a) {
+		return a.n("cycleMS") + a.n("recastMS")
+	}
 	if arcGun(a) {
 		return a.n("cycleMS") * (100 - 2*v.ArcStudy) / 100
 	}

@@ -39,6 +39,9 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 		return "超出建筑锁定范围"
 	}
 	r := x.Parts[i]
+	if signalMount(product(r.Item)) {
+		return z.startProjection(h, x, d, v, i, e, now, ms, repeat)
+	}
 	if arcGun(product(r.Item)) {
 		return "天弧需要单独确认，无法连续发射"
 	}

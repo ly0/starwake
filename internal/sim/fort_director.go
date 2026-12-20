@@ -24,35 +24,39 @@ type wallTrigger struct {
 	subject            *Entity
 }
 type wallTrack struct {
-	Arc       []string `json:"arc,omitempty"`
-	Capital   bool     `json:"capital,omitempty"`
-	InField   bool     `json:"inField,omitempty"`
-	Powered   bool     `json:"powered,omitempty"`
-	ID        string   `json:"id"`
-	Reason    string   `json:"reason,omitempty"`
-	Range     int      `json:"range"`
-	Signature int      `json:"sig"`
-	Speed     int      `json:"speed"`
-	Total     int      `json:"total"`
-	Left      int      `json:"left"` // -1 if unassigned
+	Channel     int              `json:"channel,omitempty"`
+	Strength    float64          `json:"strength,omitempty"`
+	Projections []projectionRead `json:"projections,omitempty"`
+	Arc         []string         `json:"arc,omitempty"`
+	Capital     bool             `json:"capital,omitempty"`
+	InField     bool             `json:"inField,omitempty"`
+	Powered     bool             `json:"powered,omitempty"`
+	ID          string           `json:"id"`
+	Reason      string           `json:"reason,omitempty"`
+	Range       int              `json:"range"`
+	Signature   int              `json:"sig"`
+	Speed       int              `json:"speed"`
+	Total       int              `json:"total"`
+	Left        int              `json:"left"` // -1 if unassigned
 }
 type wallUnit struct {
-	Extent    int          `json:"extent,omitempty"`
-	Cost      int          `json:"cost,omitempty"`
-	Rounds    int          `json:"rounds,omitempty"`
-	Radius    int          `json:"radius,omitempty"`
-	Exposed   int          `json:"exposed,omitempty"`
-	Sheltered int          `json:"sheltered,omitempty"`
-	Slot      int          `json:"slot"`
-	Mount     int          `json:"mount"`
-	Block     string       `json:"block,omitempty"`
-	Clip      wallMagazine `json:"clip"`
-	Capacity  int          `json:"capacity"`
-	Delay     int          `json:"delay"`
-	Next      int          `json:"next,omitempty"`
-	Loading   int          `json:"loading,omitempty"`
-	Target    string       `json:"target,omitempty"`
-	Volley    int          `json:"volley"`
+	Beam      *activeReading `json:"beam,omitempty"`
+	Extent    int            `json:"extent,omitempty"`
+	Cost      int            `json:"cost,omitempty"`
+	Rounds    int            `json:"rounds,omitempty"`
+	Radius    int            `json:"radius,omitempty"`
+	Exposed   int            `json:"exposed,omitempty"`
+	Sheltered int            `json:"sheltered,omitempty"`
+	Slot      int            `json:"slot"`
+	Mount     int            `json:"mount"`
+	Block     string         `json:"block,omitempty"`
+	Clip      wallMagazine   `json:"clip"`
+	Capacity  int            `json:"capacity"`
+	Delay     int            `json:"delay"`
+	Next      int            `json:"next,omitempty"`
+	Loading   int            `json:"loading,omitempty"`
+	Target    string         `json:"target,omitempty"`
+	Volley    int            `json:"volley"`
 }
 type deckStatus struct {
 	Sail      *portBoard  `json:"sail,omitempty"`
@@ -252,7 +256,7 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 	out.Spec = &v
 	out.Sail = z.portOffers(x, p, now)
 	out.Stock = stockpile{}
-	for i := siegeFirst; i <= flakID; i++ {
+	for i := siegeFirst; i <= lastWallCode; i++ {
 		if wallStock(product(i)) && x.Locker[i] > 0 {
 			out.Stock[i] = x.Locker[i]
 		}
@@ -266,6 +270,10 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		m := r.Clip
 		q := wallUnit{Cost: v.cost(a), Slot: i, Mount: r.Item, Clip: m, Capacity: wallCapacity(a, product(m.Charge)), Delay: v.cycle(a),
 			Next: int(max(0, m.Cycle-ms)), Loading: int(max(0, m.Reload-ms)), Volley: v.power(product(m.Charge))}
+		if signalMount(a) {
+			q.Volley = 0
+			q.Beam = z.beamRead(d, i)
+		}
 		if arcGun(a) {
 			q.Volley = 4 * a.n("band")
 			armedArc = r.On && r.Done <= now && m.Cycle <= ms
@@ -292,6 +300,17 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		row.Total = acquisitionTicks(v.Resolution, row.Signature)
 		if t := d.contact(e.ID); t != nil && t.ref == e {
 			row.Left, row.Total = t.Left, t.Total
+			if row.Left == 0 && row.Reason == "" {
+				for _, unit := range out.Racks {
+					if a := product(unit.Mount); signalMount(a) {
+						if row.Channel == 0 && waveTarget(e, product(5351)) {
+							row.Channel = z.waveChannel(e)
+							row.Strength = waveNumber(z.waveStrength(e))
+						}
+						row.Projections = append(row.Projections, z.calculateBeam(base, e, a, product(unit.Clip.Charge), unit.Slot))
+					}
+				}
+			}
 			if armedArc && row.Left == 0 && row.Capital && row.Reason == "" {
 				row.Arc = z.arcForecast(e, v.ArcCount, now)
 			}
@@ -432,7 +451,15 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 				return why
 			}
 			h.publishYard(next)
-			p.notice(fmt.Sprintf("驻港火控 · 弹仓现有 %d 枚", next.Parts[c.Slot].Clip.Units))
+			if signalMount(product(c.Item)) {
+				if c.Origin > 0 {
+					p.notice("驻港火控 · 已装入" + product(c.Origin).Name)
+				} else {
+					p.notice("驻港火控 · 脚本已退回公共储罐")
+				}
+			} else {
+				p.notice(fmt.Sprintf("驻港火控 · 弹仓现有 %d 枚", next.Parts[c.Slot].Clip.Units))
+			}
 		} else {
 			t := d.contact(c.Target)
 			if t == nil || t.Left != 0 {
@@ -455,6 +482,7 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 // An entity pointer and even the pilot id can survive a transition to a
 // capsule. Invalidate in-flight and queued addresses before reusing either.
 func (z *sector) detachLock(e *Entity) {
+	z.projections = slices.DeleteFunc(z.projections, func(b *towerLink) bool { return b.target == e })
 	for _, b := range z.arcs {
 		if b.target == e {
 			b.target = nil

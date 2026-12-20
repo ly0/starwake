@@ -2660,7 +2660,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       )
     if (crossing || inside || plate || guideLens?.active?.()) shore.clear()
     else shore.draw(s, actors, ship, t, h, s.saver || reduced.matches, dial || s.trueSky || s.vertical?.radial())
-    if (crossing || inside || plate || guideLens?.active?.()) raysEW.clear()
+    if (!gunning && (crossing || inside || plate || guideLens?.active?.())) raysEW.clear()
     else raysEW.draw(s,actors,ship,t,h,s.saver||reduced.matches)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) {
       salvos.clear()

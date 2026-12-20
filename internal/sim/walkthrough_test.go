@@ -47,6 +47,12 @@ func TestChartWalkthrough(t *testing.T) {
 		fieldPair(t, w, path, ids, stage)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "signalRack" || stage == "signalReach" || stage == "signalFocus" || stage == "signalGuard" {
+		*clock = time.Now().Unix()
+		a, b, _ := signalPair(t, w, ids, stage)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "arcChain" || stage == "arcCivil" || stage == "arcLaw" || stage == "arcBasic" {
 		*clock = time.Now().Unix()
 		a, b, _ := arcPair(t, w, ids, stage)

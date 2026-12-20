@@ -24,7 +24,7 @@ lines = {
     'drone': '无人机与舰载机 harvest/采掘无人机 patrol/战术无人机 spectrum/电子无人机 tender/后勤无人机 tug/截能无人机 scrap/打捞无人机 fighter/舰载机 mixed/复合无人机',
     'planet': '行星基础设施 center/行星指挥中心 orbit/轨道设施',
     'study': '进阶技能书 piloting/航行与指挥 fab/工业与工程 biology/生体与克隆 flying/无人机控制 cosmos/深空勘探 geology/行星开发',
-    'supply': '行星物资与燃料 raw/原生物质 primary/一次加工 compound/复合材料 advanced/精制部件 system/高阶设施 stores/站务物料 siegeStock/城防弹药 flak/城防破片弹 isotopes/跳跃燃料 phaseOre/裂隙原料 drillGlass/采矿晶体 crystal/基础矿物 partial/定向粗矿 recipe/反应配方 dispatch/边卫情报 lunarFeed/月矿原料 lunarPress/压缩月矿 salts/月矿产物 wellParts/月井组件 keelMaterials/船台材料 keelPieces/旗舰部件 keelPatterns/船台图匣',
+    'supply': '行星物资与燃料 raw/原生物质 primary/一次加工 compound/复合材料 advanced/精制部件 system/高阶设施 stores/站务物料 siegeStock/城防弹药 flak/城防破片弹 relayCode/城防脚本 isotopes/跳跃燃料 phaseOre/裂隙原料 drillGlass/采矿晶体 crystal/基础矿物 partial/定向粗矿 recipe/反应配方 dispatch/边卫情报 lunarFeed/月矿原料 lunarPress/压缩月矿 salts/月矿产物 wellParts/月井组件 keelMaterials/船台材料 keelPieces/旗舰部件 keelPatterns/船台图匣',
     'electronic': '舰载电子战 restraint/推进干扰 exposure/感应与标记 scramble/火控干扰 counter/反制与推进',
     'rift': '深空勘探 refraction/深渊重构剂 filament/深渊引线 kit/探测与分析 prize/深空产物 seal/单批蓝图匣',
 }
@@ -679,9 +679,11 @@ import bulwark
 bulwark.install(offer, folio, courses)
 import gridpower
 import thunder
+import signalhouse
 gridpower.install(offer, folio, courses)
 thunder.install(offer, folio, courses)
-edition = dict(version=143,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
+sensors=signalhouse.install(offer,folio,courses)
+edition = dict(version=143,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'
 if __name__=='__main__':

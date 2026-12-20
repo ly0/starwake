@@ -75,7 +75,7 @@ const palette={
   focusPoint:[1.22,.88,.159],focusBrake:[2.58,1.24,.116],
   interdict:[.86,.85,.092], shackle:[1.6,1.13,.096], web:[2.54,.53,.181],
   illuminate:[.25,.76,.082], dampen:[.73,.55,.147], jammer:[3.6,1.21,.19],
-  shear:[1.4,.92,.145],decoy:[2.6,.94,.119],
+  distort:[2.07,.78,.151],shear:[1.4,.92,.145],decoy:[2.6,.94,.119],
 }
 for (const [key,r] of Object.entries(palette)) {
   const colour=new T.Color(emitterRoles[key][1])
@@ -122,7 +122,7 @@ export function fieldRays(scene,canvas){
   function draw(s,actors,ship,t,h,still){
     const w=s.self?.waves||{}
     const links=s.scene?.fields
-    if(!ship.visible||!w.in&&!w.out&&!links?.length)return clear()
+    if(!ship.visible&&!s.self?.defenseDeck?.session||!w.in&&!w.out&&!links?.length)return clear()
     let n=0
     seen.clear()
     function beam(peer,role,inward=false,source=null){
@@ -136,7 +136,7 @@ export function fieldRays(scene,canvas){
       const a=source?actors.get(source)?.obj:inward?other:ship,b=inward?ship:other
       if(!a?.visible)return
       const span=a.position.distanceTo(b.position)
-      if(!(span>.008 && span<200))return
+      if(!(span>.008 && span<(source||inward?1200:200)))return
       if(!obj)build()
       const {ink,fromPulse,toPulse,recipe:field}=geometry.attributes
       const [twists,rate,width,color]=recipe
@@ -154,7 +154,7 @@ export function fieldRays(scene,canvas){
     }
     if(w.in)for(const x of w.in)beam(x.id,x.effect,true)
     if(links)for(const f of links){
-      if(f.kind!=='focusPoint'&&f.kind!=='focusBrake')continue
+      if(!Object.hasOwn(palette,f.kind))continue
       if(f.ship===s.id)beam(f.target,f.kind)
       else if(f.target===s.id)beam(f.ship,f.kind,true)
       else beam(f.target,f.kind,false,f.ship)
