@@ -113,6 +113,10 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 			e.Machinery = "frame"
 		case a.disabled || e.Immortal && !z.world.hub.titled(x) || e.HP <= 0 || x.fieldService() && x.Reinforced != 0:
 			e.Machinery = "standby"
+		case x.Item == jammerItem && x.Radio.LiveAt > now:
+			// Damage can change the badge while the exciter is warming up.
+			// Transmit the actual energization state on both scene protocols.
+			e.Machinery = "preheat"
 		default:
 			e.Machinery = "active"
 		}

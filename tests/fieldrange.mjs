@@ -84,6 +84,58 @@ try {
       read(source, false)
       animate(0, 0)
       ctx.clearRect(0, 0, wide * 2, wide)
+      if (id === 5346 || id === 5347) {
+        // Power must be per installation even though the browser shares
+        // geometry. Exercise read() while assets are still being attached.
+        const second = postCasting(source, 1)
+        second.userData.read({ ...source, machinery: 'standby' }, true)
+        await second.userData.loaded
+        second.userData.animate(0, 0)
+        const lamp = id === 5346 ? '扫频波导' : '引导灯核'
+        const one = obj.getObjectByName(lamp)
+        const two = second.getObjectByName(lamp)
+        if (
+          !one ||
+          !two ||
+          one.geometry !== two.geometry ||
+          one.material === two.material ||
+          two.material.uniforms.phase.value ||
+          one.material.uniforms.phase.value !== 2
+        )
+          throw Error('crossed power')
+        let serial = 0
+        const pixels = (dist, state, still = true) => {
+          read({ ...source, machinery: state }, still)
+          animate(++serial, 0)
+          ctx.clearRect(0, 0, wide * 2, wide)
+          snap(dist, 0, ...eye)
+          return ctx.getImageData(0, 0, wide, wide).data
+        }
+        const changed = (a, b) => {
+          let n = 0
+          for (let j = 0; j < a.length; j += 4) {
+            if ([0, 1, 2].some((k) => Math.abs(a[j + k] - b[j + k]) > 28)) n++
+          }
+          return n
+        }
+        for (const distance of [100, 180]) {
+          const idle = pixels(distance, 'standby')
+          const on = pixels(distance, 'active')
+          if (changed(idle, on) < 36) throw Error('invisible aperture ' + id + ' ' + distance)
+          if (changed(on, pixels(distance, 'active'))) throw Error('reduced motion')
+          if (id === 5346) {
+            const warm = pixels(distance, 'preheat')
+            if (changed(warm, on) < 36 || changed(warm, idle) < 36) throw Error('preheat')
+            if (changed(warm, pixels(distance, 'preheat', false)) < 12) throw Error('sweep')
+          }
+          if (changed(idle, pixels(distance, 'standby'))) throw Error('did not power off')
+        }
+        if (two.material.uniforms.phase.value) throw Error('lit the spare installation')
+        second.userData.release()
+        read(source, false)
+        animate(++serial, 0)
+        ctx.clearRect(0, 0, wide * 2, wide)
+      }
       snap(100, 0, ...eye)
       if (lod.getCurrentLevel() !== 0) throw Error('no near mesh')
       const pose = () =>

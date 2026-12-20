@@ -195,6 +195,20 @@ try {
   assert.match(await p.innerText('#facts'), /气态行星/)
   await p.locator('#variants [data-id="6832"]').click()
   assert.match(await p.innerText('#facts'), /等离子行星/)
+  await p.goto(entry + '#5346/compare')
+  await ready(p, [5346, 5347, 5348, 5349])
+  await check(p, 'channel')
+  for (const [id, part, word] of [
+    [5346, '扫频波导', '禁航帷幕'],
+    [5347, '引导灯核', '航标广播'],
+  ]) {
+    await p.goto(entry + '#' + id + '/parts')
+    await ready(p, id)
+    await check(p, 'aperture-' + id)
+    const text = await p.innerText('#facts')
+    assert(text.includes(word) && text.includes('20%') && text.includes('暂停阈值'))
+    assert((await p.innerText('body')).includes(part))
+  }
   await p.goto(entry + '#5349/parts')
   await ready(p, 5349)
   await check(p, 'passage')

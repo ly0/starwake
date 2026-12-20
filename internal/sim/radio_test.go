@@ -248,6 +248,41 @@ func TestRadioTurnaround(t *testing.T) {
 	r.update(t)
 }
 
+func TestRadioAperture(t *testing.T) {
+	r := prepareTowers(t)
+	p := r.p[2]
+	p.Docked = false
+	id := r.towers[0]
+	visitHook(t, r.World, p, r.hub.Yards[id], 13)
+	steps(r.World, 6)
+	check := func(state string) signature {
+		t.Helper()
+		r.hub.radioStatus(p.sector, *r.tm)
+		e := p.grid.syncPost(r.hub.Yards[id], *r.tm)
+		if e.Machinery != state {
+			t.Fatalf("array is %s, expected %s", e.Machinery, state)
+		}
+		return signatureOf(&e.Entity)
+	}
+	check("standby")
+	r.toggle(t, id, true)
+	check("preheat")
+	y := r.hub.Yards[id].clone()
+	y.Wounds[0], y.Recover = 1000, *r.tm+900
+	r.hub.publishYard(y)
+	*r.tm += 299
+	a := check("preheat")
+	*r.tm++
+	b := check("active")
+	if a.Badge != b.Badge || a == b || r.hub.Yards[r.light].warm() {
+		t.Fatal("damage status masked a preheat transition", a, b)
+	}
+	*r.tm = y.Recover + 1
+	check("active")
+	r.toggle(t, id, false)
+	check("standby")
+}
+
 func TestRadioDamage(t *testing.T) {
 	r := prepareTowers(t)
 	p := r.p[2]

@@ -84,7 +84,7 @@ function card(a) {
       ['部署人', ground ? '殖民者' : '军团执行官'],
       ['军团年龄', !ground && '满 7 天'],
       ['锚定用时', !ground && span(v.wait)],
-      ['解除锚定', manual ? span(well?259200:2700) : tower && span(Math.floor(q.unanchor / 1000))],
+      ['解除锚定', manual || a.radio ? span(well?259200:2700) : tower && span(Math.floor(q.unanchor / 1000))],
       ['改造启动', customs && span(900)],
       ['委托送达', ground && '250 CR'],
       ['控制运算量', (ground || tower) && amount(q.cpu) + ' tf'],
@@ -106,6 +106,31 @@ function card(a) {
       ['使用距离', a.role === 'passage' && '≤ 2,500 m'],
       ['工程规模', customs && '4 种材料 × 8'],
     ])
+    if (a.radio) {
+      const { service, hub, startup, fuel, rim } = a.radio
+      const jammer = a.role === 'barrier'
+      section('航路管制', [
+        ['外缘半径', distance(rim)],
+        ['信号半径', distance(q.radius)],
+        ['星系名额', jammer ? '3 座 · 1 座开机' : '1 座'],
+        ['内置服务', service],
+        ['辖区升级', hub],
+        ['开机消耗', amount(startup) + ' 块'],
+        ['每小时', amount(fuel) + ' 块'],
+        ['预热', jammer && span(300)],
+        ['工作指示', jammer ? '琥珀扫频 → 紫光' : '灯核与内弧亮起'],
+      ])
+      section('自动修复', [
+        ['满功率护盾', amount(q.shield*4) + ' HP'],
+        ['满功率装甲', amount(q.armor*4) + ' HP'],
+        ['低功率外层', amount(q.shield) + ' HP / 层'],
+        ['结构', amount(q.hp) + ' HP'],
+        ['全层抗性', '20%'],
+        ['伤害上限', amount(q.rate) + ' HP/s'],
+        ['修复用时', span(900)],
+        ['暂停阈值', amount(q.rate/10) + ' HP/s'],
+      ])
+    }
     if(manual) section('现场远修',[
       ['外缘半径',distance(well?25000:7000)],
       ['信号半径',distance(q.radius)],

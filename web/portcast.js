@@ -10,6 +10,7 @@ import { plateStock } from './rolledplate.js'
 import { quayMetal } from './quaymetal.js'
 import { inFieldbook, inhabited, customsModule } from './fieldtypes.js'
 import { fieldMetal } from './fieldmetal.js'
+import { commissionOptics } from './aperture.js'
 import { distantFrame } from './fieldrange.js'
 let catalogue
 export function harborPlates() {
@@ -281,6 +282,7 @@ export function postCasting(e, scale) {
   let closed = false,
     handle,
     links,
+    optics,
     convertedParts,
     screen,
     gearClock = 0,
@@ -335,14 +337,21 @@ export function postCasting(e, scale) {
         body.add(node)
         live.push([node, links.get(node.name)])
       }
+      if (large && (article.id === 5346 || article.id === 5347)) {
+        optics = commissionOptics(article.id, b.parts, body)
+        optics?.update(actor.machinery, 0, still)
+      }
       if (large) installScreen(body)
       body.position.copy(b.center).negate()
       pedestal.scale.setScalar(1 / b.radius)
       lod.removeLevel(0)
       lod.addLevel(pedestal, 0)
       if (field || ports?.length) {
-        b.distant ??= distantFrame(b, large)
+        b.distant ??= distantFrame(
+          optics ? { ...b, parts: b.parts.filter((p, i) => i !== optics.index) } : b, large,
+        )
         const far = new T.Mesh(b.distant, matte)
+        optics?.distant(far, b.center, b.radius)
         lod.addLevel(far, Math.max(5, scale * 139), 0.11)
         if (article.id === 6834) {
           // The same anchorage can change from frame to office while it
@@ -383,6 +392,7 @@ export function postCasting(e, scale) {
       return
     }
     screen?.update(t,still)
+    optics?.update(actor.machinery, t, still)
     if (!links) return
     // No jumps in phase on startup or when the operator stops the machine.
     // The clock survives both zooming out and a temporary reinforcement.
@@ -405,6 +415,7 @@ export function postCasting(e, scale) {
     if (closed) return
     closed = true
     screen?.close()
+    optics?.close()
     squad?.dispose()
     if (handle) {
       handle.use--

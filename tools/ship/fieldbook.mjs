@@ -24,13 +24,13 @@ const structures = {
     '导航与采收',
     '已有主权的零安星系',
     2700,
-    '星系内可以锚定三座，仅一座可开机。反跃迁网支持内置禁航帷幕，预热五分钟后熄灭固定信标并阻止新的普通信标。塔身半径 11 km。部署在其他联盟领地时，战略等级会延长锚定。',
+    '星系内可以锚定三座，仅一座可开机。外墙扫频波导预热时呈琥珀色，生效时转为紫色。反跃迁网支持内置禁航帷幕，预热五分钟后熄灭固定信标并阻止新的普通信标。塔身半径 11 km。部署在其他联盟领地时，战略等级会延长锚定。',
   ],
   beacon: [
     '导航与采收',
     '已有主权的零安星系',
     2700,
-    '每星系一座。本联盟的辖区中枢需开启导航网。两组聚焦翼间是引导灯核。塔身半径 7 km，获准驾驶员可从其他星系跳到塔身外缘。部署在其他联盟领地时，战略等级会延长锚定。',
+    '每星系一座。本联盟的辖区中枢需开启导航网。竖向透镜转鼓包围引导灯核，内弧为光轨。塔身半径 7 km，获准驾驶员可从其他星系跳到塔身外缘。部署在其他联盟领地时，战略等级会延长锚定。',
   ],
   derrick: [
     '导航与采收',
@@ -83,6 +83,16 @@ const towers = {
   象牙台: '测量平台围绕弧形接收池逐级上升。冷阱下方伸出细窄的信号杆。',
   长墨: '沿通信井纵向布置多层机房，狭长的窗带区分运维走廊和设备层。',
 }
+function radio(id) {
+  if (id !== 5346 && id !== 5347) return
+  const jammer = id === 5346
+  const unit = source.articles[(jammer ? 5401 : 5402) - 5000]
+  const hub = source.articles[(jammer ? 5126 : 5125) - 5000]
+  const { startup, fuel } = unit.stats
+  assert(startup > 0 && fuel > 0)
+  return { service: unit.name, hub: hub.name, startup, fuel, rim: jammer ? 11000 : 7000 }
+}
+
 function site(item, parts) {
   if (item.role === 'tower') {
     const plan = parts[0].role.split(' · ')[0]
@@ -135,6 +145,7 @@ for (const item of source.articles) {
     stats,
     placement,
     ...site(item, parts),
+    radio: radio(id),
     parts: parts.map((p) => p.role),
   })
 }

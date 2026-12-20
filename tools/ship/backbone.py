@@ -374,288 +374,581 @@ def moonwell():
 
 
 def barrier():
-    """栖浦. A long suspended antenna line. The top bank is swept backwards,
-    the lower one tapers down to a tethered nulling mast."""
+    """栖浦. Twin phased apertures set into the two faces of a breakwater.
+    Each service bay follows the rising sill. Nothing projects beyond the
+    cheek armour or the line of the rolled coping."""
     w = Plant(5346, slate, lapis, violet)
-    f = w.part('锁相母线')
+    f = w.part('拱坝承力层')
+
+    # x, distance from the spine to the active face, height of the sill,
+    # height of the open aperture. All lengths are casting coordinates.
+    def bay(x):
+        u = abs(x / 2.86)
+        return 0.883 - 0.329 * u * u, -0.378 + 0.229 * u**2, 1.084 - 0.556 * u**1.67
+
+    courses = [(x, *bay(x)) for x in [0.3575 * i for i in range(-8, 9)]]
+    f.skin(
+        iron,
+        [(x, 0, z + h * 0.45, 2 * y - 0.095, h + 0.203) for x, y, z, h in courses],
+        b=(0.17, 0.11),
+        panels=(0, 4),
+        step=0.61,
+        trim=steel,
+    )
+    f.skin(
+        slate,
+        [
+            (-2.94, 0, 0.046, 0.65, 0.187),
+            (-2.41, 0, -0.224, 1.46, 0.48),
+            (-1.924, 0, -0.39, 1.723, 0.56),
+            (-0.815, 0, -0.655, 1.952, 0.79),
+            (0.467, 0, -0.656, 1.914, 0.864),
+            (1.53, 0, -0.548, 1.78, 0.678),
+            (2.356, 0, -0.284, 1.552, 0.393),
+            (2.93, 0, 0.095, 0.58, 0.237),
+        ],
+        panels=(0, 2, 4, 6),
+        b=0.612,
+        trim=steel,
+        step=0.251,
+        welt=iron,
+    )
+    # A recessed, continuous service storey. Two rows of offset lighting
+    # alternate with shuttered switch rooms. They stay on during power loss.
+    for sign in D:
+        a = f.on(a=pi if sign == 1 else 0)
+        for i in range(16):
+            x = (i - 7.5) * 0.3575
+            y, z, h = bay(x)
+            v = a.on(x, -y - 0.051, z - 0.146, a=0.658 * x / (2.86**2), p=0.458 * x / (2.86**2))
+            v.box(iron, 0, 0, 0, 0.381, 0.201, 0.189)
+            v.box(opal, 0, -0.104, 0.019, 0.353, 0.026, 0.112)
+            v.strip(lamp if i % 4 else day, 0, -0.122, 0.036, 0.306, 9, 0.011, 0.47)
+            v.strip(day if i % 5 else lamp, 0.013, -0.122, -0.013, 0.265, 12, 0.006, 0.56)
+            v.box(tin, 0.17, -0.095, 0, 0.022, 0.117, 0.161)
+            if i % 4 == 1:
+                v.panel(steel, 0, -0.128, -0.015, 0.17, 0.109, 0.137)
+                v.box(ember, 0, -0.188, 0.012, 0.057, 0.006, 0.018)
+    for sign in D:
+        f = w.part('东侧相控窗' if sign == 1 else '西侧相控窗', (0, sign * 0.924, 0.093))
+        a = f.on(a=pi if sign == 1 else 0)
+        # Thin, slightly faceted brass waveguides are sunk between ceramic
+        # blades. Carrier panels share the same four corners across a joint.
+        for i in range(16):
+            x = (i - 7.5) * 0.3575
+            y, z, h = bay(x)
+            v = a.on(x, -y, z, a=0.658 * x / (2.86**2))
+            if i in (2, 6, 11, 14):
+                # The passage at the top meets an armoured vertical bus.
+                # It projects toward the inner bay on both faces.
+                v = v.on(p=(-0.13 if i < 8 else 0.13))
+                v = v.on(z=-0.086, p=Q)
+                v.skin(
+                    steel,
+                    [
+                        (0, 0, 0.001, 0.337, 0.46),
+                        (0.141, -0.049, 0.001, 0.498, 0.407),
+                        (0.33, -0.112, 0.008, 0.425, 0.313),
+                        (h - 0.067, -0.133, -0.017, 0.361, 0.294),
+                        (h + 0.109, -0.104, -0.088, 0.467, 0.39),
+                        (h + 0.329, -0.049, -0.146, 0.381, 0.441),
+                    ],
+                    panels=(0, 4, 6),
+                    b=0.58,
+                    trim=tin,
+                    step=0.196,
+                    tint=gold,
+                    welt=slate,
+                )
+                v.skin(
+                    iron,
+                    [
+                        (0.18, -0.288, 0, 0.082, 0.247),
+                        (0.542, -0.307, 0.012, 0.061, 0.197),
+                        (h + 0.04, -0.296, -0.07, 0.077, 0.147),
+                    ],
+                )
+                v.tie(gold, (0.233, -0.338, 0.025), (h + 0.017, -0.34, -0.05), 0.024)
+                continue
+            v.panel(basalt, 0, 0, h * 0.5, 0.368, 0.137, h + 0.027, 0.23)
+            v.box(opal, 0, -0.074, h * 0.494, 0.316, 0.044, h - 0.082, 0.014)
+            for j in range(7):
+                zc = 0.053 + (h - 0.106) * (j + 0.5) / 7
+                v.box(lapis if (j + i) % 5 else steel, 0, -0.108, zc, 0.283, 0.044, (h - 0.139) / 9)
+                v.box(steel if j % 2 else slate, 0, -0.138, zc - 0.017, 0.28, 0.021, 0.009)
+            v.box(sienna, 0.153, -0.113, h * 0.5, 0.014, 0.034, h - 0.031)
+            v.box(steel, 0.17, -0.039, h * 0.5, 0.021, 0.244, h + 0.089)
+        for lip in (0, 1):
+            line = [(x, -y - 0.136, z + lip * h, 0.264, 0.076) for x, y, z, h in courses]
+            a.skin(tin if lip else slate, line, b=0.471, panels=(6,), trim=steel, step=0.24)
+            a.skin(gold, [(x, y - 0.103, z + 0.028, 0.072, 0.026) for x, y, z, d, b in line])
+    f = w.part('连拱隔热顶盖', (0, 0.08, 0.936))
+    f.skin(
+        steel,
+        [(x, 0, z + h + 0.104, y * 2 + 0.612, 0.337) for x, y, z, h in courses],
+        panels=(0, 2, 6),
+        step=0.296,
+        trim=tin,
+        welt=iron,
+    )
+    # Single vault with a dark setback at the parapet and two continuous
+    # laminae of differently brushed metal running to the end housings.
+    f.skin(
+        lapis,
+        [(x, 0, z + h + 0.239, 2 * y + 0.479, 0.235) for x, y, z, h in courses],
+        b=(0.313, 0.551),
+        panels=(1, 4, 7),
+        step=0.443,
+        trim=slate,
+        tint=tin,
+    )
+    for side in D:
+        v = f.on(a=pi if side == 1 else 0)
+        v.skin(
+            frost,
+            [(x, -y - 0.045, z + h + 0.28, 0.381, 0.135) for x, y, z, h in courses],
+            b=0.64,
+            panels=(4, 6),
+            trim=tin,
+            step=0.233,
+        )
+        v.skin(iron, [(x, -y - 0.221, z + h + 0.149, 0.043, 0.063) for x, y, z, h in courses])
+        v.skin(gold, [(x, -y - 0.233, z + h + 0.128, 0.023, 0.021) for x, y, z, h in courses])
+        v.truss(steel, 0, -0.314, 1.132, 2.224, 0.093, 0.087, 19, 0.026)
+    f.skin(
+        slate,
+        [
+            (-2.294, 0, 0.754, 0.09, 0.122),
+            (-1.578, 0, 0.94, 0.506, 0.173),
+            (-0.823, 0, 1.09, 0.806, 0.186),
+            (0.332, 0, 1.14, 0.812, 0.258),
+            (0.852, 0, 1.11, 0.647, 0.206),
+            (2.188, 0, 0.811, 0.13, 0.1),
+        ],
+        b=0.65,
+        panels=(2, 4, 6),
+        step=0.193,
+        trim=tin,
+        welt=steel,
+    )
+    f = w.part('调度台与通信背脊', (-0.193, 0.06, 0.759))
     f.skin(
         iron,
         [
-            (-2.877, 0, 0.864, 0.167, 0.19),
-            (-2.519, 0, 0.884, 0.529, 0.31),
-            (-1.677, 0, 0.816, 0.544, 0.413),
-            (-0.48, 0, 0.74, 0.78, 0.516),
-            (0.302, 0, 0.776, 0.87, 0.637),
-            (1.683, 0, 0.818, 0.587, 0.407),
-            (2.413, 0, 0.856, 0.468, 0.358),
-            (2.91, 0, 0.938, 0.18, 0.138),
+            (-1.673, 0, 1.04, 0.397, 0.111),
+            (-1.212, 0.076, 1.12, 0.593, 0.172),
+            (-0.888, 0.126, 1.221, 0.754, 0.229),
+            (-0.597, 0.081, 1.341, 0.682, 0.297),
+            (-0.094, 0.047, 1.311, 0.611, 0.328),
+            (0.694, 0, 1.203, 0.514, 0.194),
+            (1.481, 0, 1.043, 0.215, 0.088),
         ],
-        b=0.23,
-        panels=(0, 4),
-        trim=slate,
-        step=0.2,
+        panels=(2, 4, 6),
+        step=0.143,
+        trim=steel,
+        welt=tin,
+    )
+    f.skin(
+        tin,
+        [
+            (-0.956, 0.131, 1.352, 0.36, 0.084),
+            (-0.576, 0.072, 1.501, 0.598, 0.141),
+            (-0.211, 0.047, 1.517, 0.606, 0.124),
+            (0.042, 0.042, 1.392, 0.487, 0.147),
+            (0.638, 0, 1.31, 0.333, 0.087),
+        ],
+        panels=(2, 4, 6),
+        step=0.135,
+        trim=frost,
     )
     for s in D:
-        u = f.on(r=-s * Q)
-        u.truss(steel, 0, -s * 0.836, 0.264, 5.281, 0.268, 0.1, 27, 0.026)
-        u.tie(tin, (-2.72, -s * 0.745, 0.172), (2.72, -s * 0.745, 0.172), 0.043)
-        u.box(violet, 0, -s * 0.71, 0.322, 4.83, 0.024, 0.019)
-    for i in range(14):
-        v = f.on(x=(i - 6.5) * 0.386)
-        v.panel(steel if i % 4 else frost, 0, 0, 0.894, 0.319, 0.697, 0.205, cap=0.952)
-        for s in D:
-            v.box(slate, 0, 0.339 * s, 0.84, 0.21, 0.054, 0.176, 0.211)
-            v.box(opal, 0, 0.367 * s, 0.871, 0.174, 0.018, 0.059)
-            v.box(lamp if i in (0, 13) else day, 0, 0.374 * s, 0.873, 0.115, 0.01, 0.023)
-    for d, name in zip(D, ('下缘相消阵列', '掠角接收列')):
-        f = w.part(name, (0.27 * d, -0.19 * d, 0.86 * d))
-        for j in range(10):
-            x = (j - 4.5) * 0.527
-            # Distinct aerofoil nose, active edge and angled buttress for each element.
-            length = (1.848 - 0.525 * abs(x)) if d > 0 else (2.352 - 0.597 * abs(x))
-            h = 1.372 if j in (1, 8) else 0.98
-            z = 0.872 + d * 0.055
-            v = f.on(x, 0, z, a=(0.186 if d < 0 else -0.331), p=d * Q)
-            lift = 0.182 * d
-            sy = (-0.423 if d > 0 else -0.149) * length
-            v.skin(
-                slate if j in (1, 4, 5, 8) else w.paint,
-                [
-                    (-0.12, 0, 0, 0.485, 0.238),
-                    (0.129, 0, 0, 0.58, 0.354),
-                    (min(0.371, 0.31 * length), sy * 0.194, lift * 0.237, 0.518, 0.271),
-                    (0.49 * length, sy * 0.36, lift * 0.51, 0.387, 0.169),
-                    (0.88 * length, sy * 0.831, lift * 0.773, 0.243, 0.126),
-                    (length, sy, lift, 0.147, 0.091),
-                ],
-                panels=(2, 4, 6),
-                trim=steel,
-                step=0.249,
-                welt=tin,
-            )
-            v.skin(
-                iron,
-                [
-                    (0.229, 0.247, 0, 0.069, 0.219),
-                    (0.54 * length, 0.201 + 0.433 * sy, lift * 0.533, 0.105, 0.197),
-                    (length * h, sy + 0.065, lift + 0.025, 0.075, 0.096),
-                ],
-                welt=frost,
-            )
-            v.tie(
-                w.light,
-                (0.491 * length, sy * 0.356 + 0.192, lift * 0.51 + d * 0.071),
-                (0.881 * length, sy * 0.831 + 0.121, lift * 0.773 + d * 0.059),
-                0.033,
-            )
-            v.tie(
-                tin,
-                (length * h - 0.023, sy + 0.065, lift + 0.025),
-                (length * h + 0.166, sy + 0.057, lift + 0.039),
-                0.027,
-            )
-            v.box(flare, length * h + 0.17, sy + 0.056, lift + 0.038, 0.019, 0.029, 0.028)
-            for i in range(4):
-                v.box(tin, 0.092 + 0.052 * i, -0.037, 0.153, 0.024, 0.42, 0.039)
-    f = w.part('指令塔与阻尼索', (0.06, 0.71, -0.368))
-    v = f.on(p=-Q)
-    v.skin(
+        f.box(opal, -0.391, 0.063 + 0.316 * s, 1.404, 0.485, 0.077, 0.077, 0.145)
+        f.strip(lamp, -0.391, 0.063 + 0.358 * s, 1.409, 0.451, 18, 0.009, 0.642)
+    f.panel(slate, -0.402, 0.071, 1.573, 0.36, 0.397, 0.098, 0.611, 0.801)
+    f.strip(day, -0.408, -0.114, 1.587, 0.235, 7, 0.012)
+    for s, label in zip(D, ('西端变频室', '东端变频室')):
+        v = w.part(label, (0.758 * s, 0, -0.166)).on(a=pi if s == -1 else 0)
+        v.skin(
+            slate,
+            [
+                (2.319, 0, 0.134, 1.801, 0.227),
+                (2.583, 0, 0.134, 1.741, 0.716),
+                (2.839, 0, 0.107, 1.687, 1.254),
+                (3.106, 0, 0.16, 1.426, 1.093),
+                (3.378, 0, 0.268, 1.095, 0.803),
+                (3.494, 0, 0.274, 0.654, 0.371),
+            ],
+            b=0.677,
+            panels=(0, 2, 3, 4, 5, 6),
+            step=0.218,
+            trim=tin,
+            tint=gold,
+            welt=steel,
+        )
+        v.skin(
+            iron,
+            [(2.728, 0, 0.104, 1.693, 1.138), (2.775, 0, 0.121, 1.747, 1.186), (2.819, 0, 0.113, 1.721, 1.222)],
+            b=0.57,
+        )
+        v.skin(gold, [(2.754, 0, 0.114, 1.742, 1.19), (2.781, 0, 0.119, 1.754, 1.21)], b=0.57)
+        v.hatch(steel, 3.547, 0, 0.271, 0.49, 0.241, n=5)
+        for k in D:
+            v.box(opal, 2.932, k * 0.787, 0.118, 0.314, 0.053, 0.182)
+            v.strip(day, 2.939, k * 0.819, 0.132, 0.232, 8, 0.012)
+            v.box(flare, 3.397, k * 0.472, 0.31, 0.021, 0.042, 0.024)
+    f = w.part('基座校准井', (0, 0.109, -0.955))
+    f.skin(
         steel,
         [
-            (-1.19, 0, 0, 0.56, 0.289),
-            (-0.96, 0, 0, 0.773, 0.713),
-            (-0.655, 0, 0, 0.868, 1.244),
-            (-0.487, 0, 0, 0.612, 1.08),
-            (0.11, 0, 0, 0.268, 0.412),
-            (0.51, 0, 0, 0.157, 0.155),
+            (-1.918, 0, -0.513, 0.988, 0.163),
+            (-1.38, 0, -0.704, 1.277, 0.452),
+            (-0.651, 0, -0.91, 1.319, 0.762),
+            (0.35, 0, -0.961, 1.42, 0.719),
+            (1.09, 0, -0.858, 1.151, 0.49),
+            (1.728, 0, -0.492, 0.964, 0.227),
         ],
         panels=(0, 2, 4, 6),
-        trim=tin,
-        tint=lapis,
-        step=0.154,
+        trim=slate,
+        step=0.253,
+        welt=tin,
+        b=0.617,
     )
+    u = f.on(z=-1.167, r=pi)
+    u.shaft(iron, 0, 0, 0, 0.697, 0.33, 32, 0.916)
+    collar(u, 0.488, tin, 0.163)
     for s in D:
-        for y in (-0.096, 0.093):
-            f.tie(steel, (2.357 * s, y, 0.661), (0.061 * s, y, -0.38), 0.024)
-            f.tie(rail, (1.213 * s, y, 0.741), (0.025 * s, y, -0.291), 0.047)
-        f.panel(iron, s * 0.551, 0, 0.69, 0.237, 1.335, 0.387)
-        f.strip(violet, s * 0.543, -0.674, 0.649, 0.213, 4, 0.026)
-    f.tie(steel, (0, 0, -0.26), (0, 0, -2.13), 0.054)
-    for s in D:
-        f.tie(rail, (s * 0.056, 0, -0.148), (s * 0.049, 0, -1.981), 0.022)
-    f = w.part('悬垂零点校正器', (0, 0, -1.014), 0.087, (0, 0, -2.13))
-    u = f.on(p=-Q)
-    u.skin(
-        lapis,
-        [
-            (1.767, 0, 0, 0.07, 0.076),
-            (2.043, 0, 0, 0.226, 0.232),
-            (2.133, 0, 0, 0.419, 0.416),
-            (2.367, 0, 0, 0.331, 0.329),
-            (2.631, 0, 0, 0.169, 0.179),
-            (3.154, 0, 0, 0.038, 0.044),
-        ],
-        panels=(0, 2, 4, 6),
-        trim=tin,
-        step=0.149,
-    )
-    for a in pitch(5):
-        u = f.on(a=a).on(p=-Q)
-        u.skin(
-            steel,
-            [
-                (1.997, 0, 0.077, 0.081, 0.054),
-                (2.181, 0, 0.217, 0.151, 0.144),
-                (2.321, 0, 0.247, 0.139, 0.145),
-                (2.817, 0, 0.158, 0.031, 0.033),
-            ],
-            welt=iron,
-        )
-        u.tie(violet, (2.37, 0, 0.296), (2.671, 0, 0.217), 0.021)
-    f.shaft(day, 0, 0, -3.159, 0.022, 0.079)
-    return w.finish((3.264, -8.14, 2.417))
+        u = f.on(a=pi if s == -1 else 0)
+        u.truss(steel, 0.08, -0.648, -0.944, 1.918, 0.127, 0.207, 14, 0.033)
+        u.box(iron, 0, -0.594, -1.09, 1.522, 0.166, 0.111, 0.328)
+        u.strip(lamp, 0.023, -0.687, -1.085, 1.358, 27, 0.012, 0.41)
+    v = w.part('相位校准鼓', (0, 0, -1.476), -0.14, (0, 0, -1.362))
+    v.shaft(slate, 0, 0, -1.347, 0.385, 0.207, 32)
+    for a in pitch(12):
+        u = v.on(a=a)
+        u.panel(tin, 0.28, 0, -1.438, 0.156, 0.107, 0.039)
+        u.box(violet, 0.228, 0, -1.46, 0.052, 0.018, 0.016)
+    v.shaft(iron, 0, 0, -1.43, 0.164, 0.101, 16)
+    v.shaft(violet, 0, 0, -1.484, 0.103, 0.021, 16)
+    # Emitting strips and lenses have their own draw group. During preheat
+    # the exciter sweeps the array without affecting inhabited windows.
+    f = w.part('扫频波导', (0, -0.122, -0.558))
+    for sign in D:
+        a = f.on(a=pi if sign == 1 else 0)
+        for i in range(16):
+            x = (i - 7.5) * 0.3575
+            y, z, h = bay(x)
+            v = a.on(x, -y, z, a=0.658 * x / (2.86**2))
+            if i in (2, 6, 11, 14):
+                continue
+            if i in (3, 5, 7, 10, 12, 13):
+                v.box(violet, -0.137, -0.15, h * 0.501, 0.013, 0.021, h - 0.138)
+            for j in range(7):
+                z0 = 0.053 + (h - 0.106) * (j + 0.5) / 7
+                length = 0.197 + 0.086 * cos(0.42 * x + 0.7 * j)
+                v.box(violet, 0, -0.139, z0 + 0.012, length, 0.014, 0.009 if j != 3 else 0.026)
+                v.box(day if j == 3 else violet, 0.118, -0.155, z0 + 0.014, 0.021, 0.014, 0.019)
+        a.skin(violet, [(x, -y - 0.271, z - 0.003, 0.019, 0.039) for x, y, z, h in courses])
+    return w.finish((4.87, -8.314, 2.853))
 
 
 def starlight():
-    """碧海. An arched return path cradles the light trap. Two unlike
-    electrodes face each other, with the hot cage turning in the middle."""
+    """碧海. A meridian observatory over a deep service keel. The optical
+    path runs vertically through the aperture. Broad aft and narrow leading
+    returns are integral with the arch. The drum spins about the light."""
     w = Plant(5347, glaze, jade, lime)
-    f = w.part('偏置回流拱')
-    for s in D:
-        k = [
-            (x, y + 0.13 * s, z, 0.117, 0.114)
-            for x, y, z in (
-                (-2.27, 0, 0),
-                (-1.924, 0.36, -0.038),
-                (-1.14, 0.796, -0.139),
-                (-0.472, 0.946, -0.169),
-                (0.636, 0.942, -0.179),
-                (1.329, 0.702, -0.144),
-                (2.29, 0, 0.024),
-            )
-        ]
-        f.skin(steel, k, welt=tin)
-        f.skin(lime, [(x, y, z - 0.058, 0.038, 0.055) for x, y, z, q, h in k])
+    f = w.part('子午仪承座')
+    # The armature locates the equipment decks, the open bore and the
+    # lower collimator. The return side carries most of the mass.
+    f.skin(
+        jade,
+        [
+            (-2.041, 0, -0.836, 0.264, 0.282),
+            (-1.819, 0, -1.182, 0.813, 0.877),
+            (-1.427, 0, -1.353, 1.299, 1.025),
+            (-0.824, 0, -1.574, 1.65, 1.462),
+            (-0.121, 0, -1.65, 1.799, 1.428),
+            (0.697, 0, -1.51, 1.498, 1.254),
+            (1.338, 0, -1.254, 1.044, 0.949),
+            (1.91, 0, -0.788, 0.509, 0.401),
+        ],
+        b=0.476,
+        panels=(0, 2, 4, 6),
+        trim=steel,
+        tint=gold,
+        step=0.276,
+        welt=iron,
+    )
     f.skin(
         iron,
         [
-            (-2.296, 0, 0, 0.5, 0.27),
-            (-1.47, 0.653, -0.101, 0.345, 0.175),
-            (-0.76, 0.89, -0.153, 0.254, 0.178),
-            (0, 0.948, -0.17, 0.345, 0.28),
-            (0.78, 0.906, -0.16, 0.273, 0.221),
-            (1.576, 0.574, -0.103, 0.314, 0.254),
-            (2.367, 0, 0, 0.457, 0.36),
+            (-1.376, 0.02, -1.713, 0.56, 0.503),
+            (-1.108, 0, -1.971, 1.193, 0.723),
+            (-0.603, 0, -2.255, 1.27, 1.114),
+            (-0.262, 0, -2.263, 1.085, 1.278),
+            (0.181, 0, -2.167, 0.966, 0.94),
+            (0.738, 0, -1.992, 0.731, 0.407),
+            (0.968, 0, -1.737, 0.33, 0.14),
         ],
-        panels=(0, 4),
-        trim=w.paint,
+        b=0.623,
+        panels=(2, 4, 6),
+        trim=jade,
+        welt=tin,
+        step=0.189,
     )
-    # The star is caged. The return arm connects its rear bearing.
-    f.on(r=-Q).shaft(iron, 0, 0, 0.567, 0.063, 0.741, 12, 1.914)
-    f.panel(tin, 0, 0.89, -0.094, 0.525, 0.417, 0.365)
-    for s, title in zip(D, ('北极辉光聚焦器', '南极发射枪')):
-        u = w.part(title, (s * 0.848, 0, 0.011)).on(a=0 if s < 0 else pi)
-        u.skin(
-            jade,
+    for d in D:
+        v = f.on(a=pi if d == 1 else 0)
+        v.truss(steel, 0, -0.805, -1.546, 1.957, 0.223, 0.127, 23, 0.019)
+        v.box(opal, 0, -0.846, -1.722, 1.434, 0.121, 0.176, 0.133)
+        for i in range(3):
+            v.strip(
+                lamp if i != 1 else day,
+                0.046 * i,
+                -0.911,
+                -1.769 + 0.045 * i,
+                1.391 - 0.129 * i,
+                37 - 4 * i,
+                0.008,
+                0.564,
+            )
+        v.skin(
+            tin,
             [
-                (-3.598, 0, 0.025, 0.113, 0.13),
-                (-3.049, 0, 0, 0.518, 0.63),
-                (-2.65, 0, 0, 1.016, 0.854),
-                (-2.217, 0, 0, 0.822, 0.839),
-                (-1.817, 0, 0, 0.647, 0.683),
-                (-1.717, 0, 0, 0.599, 0.424),
+                (-1.486, -0.551, -1.327, 0.126, 0.174),
+                (-0.671, -0.812, -1.875, 0.376, 0.198),
+                (0.401, -0.794, -1.899, 0.36, 0.321),
+                (1.273, -0.633, -1.378, 0.177, 0.24),
             ],
-            b=0.49,
-            panels=(0, 2, 4, 6),
-            trim=steel,
-            tint=gold,
-            welt=tin,
-            step=0.234,
+            panels=(0, 6),
+            trim=glaze,
+            step=0.17,
+            welt=gold,
         )
-        u.shaft_x(iron, -1.407, 0, 0, 0.262, 0.834, 24, 0.627)
-        for i in range(6):
-            u.shaft_x(glaze if i % 2 else jade, -1.746 + i * 0.113, 0, 0, 0.345 - i * 0.025, 0.069, 16, 0.89)
-        u.shaft_x(w.light, -1.003, 0, 0, 0.146, 0.152, 24, 0.722)
-        u.shaft_x(day, -0.782, 0, 0, 0.108, 0.311, 16, 0.4)
-        u.shaft_x(lime, -0.561, 0, 0, 0.026, 0.197, 8, 0.19)
-        u.shaft_x(steel, -3.392, 0, 0, 0.074, 0.525, 12)
-        u.shaft_x(aqua, -3.687, 0, 0, 0.061, 0.072, 12)
-        for k in D:
-            u.strip(lamp, -2.488, 0.443 * k, 0, 0.434, 18, 0.013)
-            for j in range(4):
-                u.box(steel, -2.71 + j * 0.086, 0.382 * k, 0.163, 0.071, 0.138, 0.341, 0.294)
-        # Petals are individually bolted into the body. Their heights and
-        # number distinguish the emitter and the focusing bank from behind.
-        u = w.part('聚焦器三片翼' if s < 0 else '发射端五片翼', (0.57 * s, -0.59, 0.65 * s)).on(a=0 if s < 0 else pi)
-        for j, a in enumerate(pitch(3 if s < 0 else 5, 0.5 if s < 0 else 0)):
-            v = u.on(r=a)
-            length = (1.241 if j else 1.409) if s < 0 else (1.038 if j else 1.26)
-            v.skin(
-                glaze,
-                [
-                    (-3.264, 0, 0.344 * length, 0.155, 0.126),
-                    (-2.917, 0, 0.68 * length, 0.336, 0.194),
-                    (-2.246, 0, 0.897 * length, 0.594, 0.264),
-                    (-1.947, 0, 0.861 * length, 0.546, 0.264),
-                    (-1.257, 0, 0.683 * length, 0.303, 0.138),
-                    (-0.99, 0, 0.568 * length, 0.088, 0.061),
-                ],
-                panels=(0, 4),
-                trim=frost,
-                tint=gold,
-                welt=tin,
-                step=0.267,
-            )
-            v.skin(
-                jade,
-                [
-                    (-2.946, 0, 0.146, 0.151, 0.157),
-                    (-2.525, 0, 0.555 * length, 0.374, 0.623 * length),
-                    (-2.136, 0, 0.624 * length, 0.432, 0.562 * length),
-                    (-1.741, 0, 0.81 * length, 0.318, 0.216),
-                ],
-                panels=(2, 6),
-                trim=steel,
-                welt=iron,
-                step=0.183,
-            )
-            v.skin(
-                sienna,
-                [
-                    (-2.303, 0, 0.399 * length, 0.186, 0.151),
-                    (-1.779, 0, 0.457 * length, 0.231, 0.159),
-                    (-1.265, 0, 0.532 * length, 0.151, 0.144),
-                    (-1.119, 0, 0.604 * length, 0.036, 0.054),
-                ],
-            )
-            v.tie(lime, (-2.079, 0, 0.337 * length), (-1.33, 0, 0.462 * length), 0.045)
-            v.tie(tin, (-1.99, 0.17, 0.758 * length), (-1.815, 0.09, 0.251), 0.068)
-            v.box(day, -1.042, 0, 0.587 * length, 0.094, 0.062, 0.037)
-    f = w.part('引导灯核', (0, -0.914, 0), 0.211, (0, 0, 0), (0, 1, 0))
-    u = f.on(r=Q)
-    collar(u, 0.265, jade, n=9)
-    loom(
-        u,
-        [
-            (-0.211, 0, 0, 0.028, 0.028),
-            (-0.176, 0, 0, 0.112, 0.112),
-            (-0.09, 0, 0, 0.174, 0.174),
-            (0, 0, 0, 0.211, 0.215),
-            (0.09, 0, 0, 0.174, 0.174),
-            (0.176, 0, 0, 0.112, 0.112),
-            (0.211, 0, 0, 0.028, 0.028),
-        ],
-        lamp,
-        ribs=8,
-        seam=0.9,
-        n=32,
-        accent=day,
+        for j in range(4):
+            v.panel(steel, -0.512 + j * 0.354, -0.893, -1.322, 0.306, 0.167, 0.168, 0.42)
+            v.strip(lamp, -0.512 + j * 0.354, -0.984, -1.34, 0.276, 6, 0.016)
+    # Enclosed impulse banks, a sealing lip and a distinct recessed
+    # inspection gallery. The casing tucks back in at its lower bearing.
+    v = w.part('潮汐蓄能柱', (-0.328, 0, -0.879)).on(-0.349, 0, -2.219, r=pi)
+    v.shaft(basalt, 0, 0, 0.18, 0.614, 0.718, 36, 0.77)
+    for j in range(6):
+        v.shaft(gold if j == 1 else steel, 0, 0, 0.196 + 0.071 * j, 0.649 - 0.023 * j, 0.044, 36)
+    around(v, opal, 0.455, 0.062, 0.572, 0.139)
+    for a in pitch(30):
+        g = v.on(a=a)
+        g.box(lamp, 0.487, 0, 0.574, 0.014, 0.056, 0.032)
+    v.shaft(jade, 0, 0, 0.707, 0.537, 0.287, 32, 0.67)
+    for a in pitch(8):
+        s = v.on(a=a, p=-Q)
+        s.skin(
+            glaze,
+            [
+                (-0.85, 0, 0.34, 0.14, 0.087),
+                (-0.628, 0, 0.495, 0.245, 0.094),
+                (-0.364, 0, 0.592, 0.329, 0.171),
+                (-0.196, 0, 0.633, 0.338, 0.192),
+                (0.122, 0, 0.595, 0.208, 0.176),
+            ],
+            panels=(4,),
+            step=0.118,
+            trim=tin,
+            welt=gold,
+        )
+    v.shaft(iron, 0, 0, 0.888, 0.317, 0.131, 32, 0.806)
+    v.shaft(aqua, 0, 0, 0.95, 0.176, 0.043, 24)
+    # The keystone is thinner than the returns. Two staggered skins sit
+    # astride the optical track. Their contours share an exact inner curve.
+    centre = 0.581
+
+    def track(t):
+        return 1.352 + 0.141 * sin(t) + 0.094 * cos(t) - 0.078 * cos(2 * t)
+
+    def wall(t):
+        return 0.419 - 0.188 * sin(t) - 0.108 * cos(t) + 0.492 * (0.5 - 0.5 * cos(t + 0.874)) ** 4
+
+    def depth(t):
+        return 0.737 - 0.267 * sin(t) - 0.153 * cos(t) + 0.241 * (0.5 - 0.5 * cos(t + 0.57)) ** 4
+
+    f = w.part('回光拱架', (0.068, 0.204, 0.764)).on(z=centre, r=Q)
+    route = [-Q + i * 2 * pi / 64 for i in range(65)]
+    f.arc(
+        slate,
+        [(t, track(t) + wall(t) * 0.49, 0, wall(t), depth(t)) for t in route],
+        panels=(0, 2, 4, 6),
+        step=0.334,
+        trim=jade,
+        tint=gold,
+        welt=steel,
     )
-    for a in pitch(7):
-        v = u.on(a=a)
-        v.tie(tin, (0.183, 0, 0.003), (0.347, 0, 0.063), 0.03)
-        v.tie(aqua, (0.316, 0, 0.064), (0.412, 0, 0.077), 0.022)
-    return w.finish((3.234, -8.611, 4.043))
+    f.arc(gold, [(t, track(t) + 0.031, 0, 0.118, depth(t) + 0.067) for t in route], b=0.63)
+    f.arc(iron, [(t, track(t) - 0.032, 0, 0.08, 0.269) for t in route])
+    for sign, label in zip(D, ('背弧检修列', '前弧隔光罩')):
+        g = w.part(label, (-0.128, -0.66 * sign, 0.402)).on(z=centre, r=Q)
+        g.arc(
+            glaze,
+            [
+                (t, track(t) + wall(t) * 0.702, sign * depth(t) * 0.354, wall(t) * 0.772, depth(t) * 0.483)
+                for t in route
+            ],
+            b=(0.25, 0.29),
+            panels=(0, 6) if sign < 0 else (4, 6),
+            trim=frost,
+            tint=bone,
+            step=0.285,
+            welt=tin,
+        )
+        g.arc(iron, [(t, track(t) + wall(t) * 0.327, sign * depth(t) * 0.548, wall(t) * 0.211, 0.098) for t in route])
+        g.arc(gold, [(t, track(t) + wall(t) * 0.4, sign * depth(t) * 0.568, 0.029, 0.08) for t in route])
+        # Localized terraces instead of a string of protruding antennas.
+        for a, b, count in ((2.546, 3.73, 16), (4.919, 6.403, 16)):
+            grid = [a + i * (b - a) / count for i in range(count + 1)]
+            g.arc(
+                jade,
+                [(t, track(t) + wall(t) * 0.708, sign * depth(t) * 0.589, wall(t) * 0.541, 0.181) for t in grid],
+                trim=steel,
+                welt=gold,
+                panels=(0, 4),
+                step=0.17,
+            )
+            for t in grid[1:-1]:
+                h = g.on(a=t)
+                h.box(
+                    opal,
+                    track(t) + 0.649 * wall(t),
+                    0,
+                    sign * (depth(t) * 0.594 + 0.087),
+                    wall(t) * 0.162,
+                    0.105,
+                    0.032,
+                )
+                h.strip(
+                    day if t < 4 else lamp,
+                    track(t) + 0.649 * wall(t),
+                    0,
+                    sign * (depth(t) * 0.594 + 0.108),
+                    wall(t) * 0.122,
+                    4,
+                    0.012,
+                )
+    # The port relay case follows the meridian but broadens below the
+    # instrument axis. This provides the long bracing for the occupied decks.
+    f = w.part('西侧光缆汇流廊', (-0.849, 0, -0.16))
+    f.skin(
+        steel,
+        [
+            (-2.263, 0, -0.196, 0.48, 0.553),
+            (-2.114, 0, -0.38, 0.946, 1.229),
+            (-1.881, 0, -0.577, 1.341, 1.711),
+            (-1.491, 0, -0.88, 1.529, 1.279),
+            (-1.223, 0, -1.231, 1.551, 0.751),
+            (-1.018, 0, -1.443, 1.114, 0.319),
+        ],
+        b=0.51,
+        panels=(0, 2, 4, 6),
+        step=0.241,
+        trim=tin,
+        welt=iron,
+    )
+    g = f.on(z=centre, r=Q)
+    railways = []
+    for i in range(21):
+        t = 1.866 + 2.147 * i / 20
+        u = sin(pi * i / 20) ** 0.9
+        d = track(t) + wall(t) * 0.867
+        railways.append((t, d + 0.129 + 0.218 * u, 0, 0.117 + 0.593 * u, 0.299 + 0.856 * u))
+    g.arc(jade, railways, panels=(0, 4, 6), trim=steel, tint=tin, step=0.306, b=0.476, welt=iron)
+    for s in D:
+        g.arc(
+            frost,
+            [(a, r + b * 0.307, s * h * 0.426, b * 0.386, h * 0.374) for a, r, z, b, h in railways],
+            b=0.452,
+            panels=(0, 4),
+            trim=glaze,
+            welt=tin,
+            step=0.211,
+        )
+        g.arc(sienna, [(a, r + b * 0.04, s * h * 0.446, b * 0.241, h * 0.326) for a, r, z, b, h in railways])
+        g.arc(opal, [(a, r + b * 0.041, s * h * 0.617, b * 0.124, h * 0.078) for a, r, z, b, h in railways])
+        for a, r, _, b, h in railways[2:-2]:
+            v = g.on(a=a)
+            v.strip(lamp, r + 0.058 * b, 0, s * h * 0.661, b * 0.117, 4, 0.016)
+    g.arc(gold, [(a, r + 0.49 * b, 0, 0.034, 0.175) for a, r, z, b, h in railways])
+    # Balcony steps and pressure locks cover the two lower shoulders.
+    v = f.on(x=1.316, z=-1.036, p=0.846)
+    v.skin(
+        jade,
+        [
+            (-0.976, 0, 0, 0.418, 0.326),
+            (-0.381, 0, 0, 1.684, 0.571),
+            (0.056, 0, 0.038, 1.539, 0.737),
+            (0.544, 0, 0.084, 1.21, 0.593),
+            (0.916, 0, 0.194, 0.813, 0.379),
+        ],
+        panels=(0, 2, 4, 6),
+        trim=steel,
+        welt=gold,
+        b=0.491,
+        step=0.144,
+    )
+    for s in D:
+        v = f.on(a=pi if s == 1 else 0)
+        v.skin(
+            iron,
+            [
+                (-1.28, -0.68, -1.361, 0.14, 0.185),
+                (-0.972, -0.817, -1.387, 0.249, 0.361),
+                (-0.322, -0.787, -1.357, 0.384, 0.463),
+                (0.591, -0.772, -1.373, 0.319, 0.411),
+                (0.93, -0.747, -1.397, 0.292, 0.371),
+                (1.364, -0.659, -1.183, 0.281, 0.424),
+            ],
+            b=0.368,
+            panels=(4, 6),
+            trim=steel,
+            welt=tin,
+            step=0.173,
+        )
+        v.box(opal, 0.019, -0.932, -1.331, 1.72, 0.113, 0.197, 0.24)
+        for i in range(9):
+            v.panel(tin, (i - 4) * 0.198, -0.991, -1.263, 0.161, 0.071, 0.078)
+            v.strip(lamp, (i - 4) * 0.198, -0.994, -1.355, 0.139, 5, 0.011)
+        v.strip(day, 0.049, -0.991, -1.398, 1.502, 40, 0.009)
+    f = w.part('收光镜座', (0.09, 0.27, 0.658))
+    for s in D:
+        v = f.on(z=centre, r=pi if s > 0 else 0)
+        v.shaft(steel, 0, 0, -1.557, 0.32, 0.582, 24, 1.19)
+        v.shaft(jade, 0, 0, -1.254, 0.407, 0.311, 24, 0.743)
+        for j in range(5):
+            v.shaft(gold if j == 3 else iron, 0, 0, -1.141 + j * 0.068, 0.337 - 0.022 * j, 0.059, 24, 0.971)
+        v.shaft(opal, 0, 0, -0.783, 0.225, 0.298, 20, 0.568)
+        v.shaft(tin, 0, 0, -0.648, 0.174, 0.053, 20, 0.855)
+        for a in pitch(8):
+            m = v.on(a=a)
+            m.tie(steel, (0.324, 0, -1.263), (0.205, 0, -0.837), 0.062)
+            m.tie(gold, (0.205, 0, -0.837), (0.153, 0, -0.675), 0.029)
+    # The lower mirror shaft and the optical mass line up on the same
+    # fixed axis. All rotating surfaces clear the stationary return rail.
+    f = w.part('透镜转鼓', (0.857, -0.133, 0.18), 0.342, (0, 0, centre)).on(z=centre)
+    for z in D:
+        g = f.on(r=pi if z == -1 else 0)
+        around(g, tin, 0.343, 0.079, 0.278, 0.095, 32)
+        around(g, gold, 0.348, 0.082, 0.317, 0.026, 32)
+        for t in pitch(6):
+            u = g.on(a=t)
+            u.tie(iron, (0.353, 0, 0.296), (0.158, 0, 0.681), 0.037)
+            u.tie(gold, (0.356, 0, 0.305), (0.423, 0, 0.012), 0.019)
+    f = w.part('引导灯核', (0, -1.16, 0.179), pivot=(0, 0, centre)).on(z=centre)
+    f.shaft(lime, 0, 0, 0, 0.046, 1.323, 24)
+    for s in D:
+        g = f.on(r=pi if s == -1 else 0)
+        g.shaft(day, 0, 0, 0.637, 0.105, 0.102, 24, 0.798)
+        g.shaft(lime, 0, 0, 0.317, 0.089, 0.439, 24, 0.371)
+    # A Fresnel assembly is a stack of pressed glass lenses.
+    for i in range(-7, 8):
+        r = (1 - (i / 7.88) ** 2) ** 0.5 * 0.295
+        f.shaft(lime if i % 3 == 0 else day, 0, 0, i * 0.041, r, 0.032, 36)
+    g = f.on(r=Q)
+    g.arc(aqua, [(t, track(t) - 0.071, 0, 0.021, 0.193) for t in route])
+    return w.finish((5.11, -9.317, 2.072))
 
 
 def claim():
