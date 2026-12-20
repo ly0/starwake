@@ -41,6 +41,8 @@ type ledger struct {
 	Markets      markets                     `json:"markets"`
 }
 type clearingHouse struct {
+	alarms       []siloAlarm
+	thefts       map[int64]*raidBeam
 	nextWatch    int64
 	nextAlliance int64
 	opRegions    map[int]map[areaID]struct{}

@@ -32,6 +32,19 @@ var opGrounds = [...]struct {
 	{"碎星阵列残塔", 17700}, {"紫霭偏振场", 19200}, {"锦潮报关港", 22800},
 }
 
+//go:embed silo.bin
+var siloMetal []byte
+
+const siloRadiusM = 428
+
+var siloHull = sync.OnceValue(func() *metalMesh {
+	m := &metalMesh{}
+	if len(readSiteMesh(m, unpackSite(siloMetal), siloRadiusM)) != 0 {
+		panic("extra storage geometry")
+	}
+	return m
+})
+
 //go:embed control.bin
 var controlMetal []byte
 

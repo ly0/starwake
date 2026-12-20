@@ -8,6 +8,7 @@ import (
 )
 
 type yardActor struct {
+	silo    *Entity
 	plating condition
 	Entity
 	id               int64
@@ -51,6 +52,15 @@ func (z *sector) removePost(id int64) {
 		z.defenseSlots = [4]int{}
 	}
 	if d := z.posts[id]; d != nil {
+		if d.silo != nil {
+			for _, p := range z.pilots {
+				p.cease(d.silo.ID)
+			}
+			delete(z.objects, d.silo.ID)
+			if z.coldStore == d.silo {
+				z.coldStore = nil
+			}
+		}
 		z.unstaff(&d.Entity)
 		delete(z.objects, d.ID)
 		delete(z.posts, id)
@@ -111,6 +121,7 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		z.stageMoon(x, now)
 	}
 	z.objects[e.ID] = e
+	z.exposeSilo(a, x, now)
 	if a.disabled || a.Immortal || e.HP <= 0 {
 		z.unstaff(e)
 	} else {
@@ -129,6 +140,9 @@ func (z *sector) showPosts(show func(Entity)) {
 	slices.Sort(ids)
 	for _, k := range ids {
 		show(z.posts[k].Entity)
+		if s := z.posts[k].silo; s != nil {
+			show(*s)
+		}
 	}
 }
 func (z *sector) firmament(p *pilot, op string) bool {
@@ -433,6 +447,9 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 			x.Locker = nil
 		}
 		if x.Item == 6833 {
+			if rand.IntN(2) == 0 {
+				z.dropReagents(h, x, x.Owner, x.Secured+x.Surplus, now)
+			}
 			for _, v := range h.Yards {
 				if v.Den.Host == x.ID {
 					h.yard(v.ID, now)

@@ -87,6 +87,11 @@ func (h *clearingHouse) settleResources(x *stead, now int64, outage *int64) *ste
 		}
 		d := max(x.Finish, x.Turn)
 		period := int64(band.Interval)
+		clock := x.raidWindow(now)
+		if clock != x.Silo {
+			x = x.clone()
+			x.Silo = clock
+		}
 		count := (now - d) / period
 		if count <= 0 {
 			return x
@@ -134,10 +139,10 @@ func (t *workTx) orbitalPlan(x *stead) string {
 		if b.Material == 0 || t.item == nil || t.item.ID != b.Material {
 			return "该行星不生产这种试剂"
 		}
-		bin := &x.Secured
-		if r.Mode == "free" {
-			bin = &x.Surplus
+		if r.Mode != "" && r.Mode != "secured" {
+			return "余量仓只能在开放期内到场接入，不能直接提取"
 		}
+		bin := &x.Secured
 		if r.Count <= 0 || r.Count > *bin {
 			return "请选择存量范围内的取货数量"
 		}

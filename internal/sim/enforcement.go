@@ -206,6 +206,10 @@ func (z *sector) resolveCivil(p *pilot, e *Entity, damage int, label string, sou
 		z.strikeVacant(p, e, damage, label, source)
 		return true
 	}
+	if e.Kind == "silo" {
+		z.strikeSilo(p, e, damage, source, label)
+		return true
+	}
 	if e.Kind == "coffer" {
 		z.breachCase(p, source, e, damage, label)
 		return true

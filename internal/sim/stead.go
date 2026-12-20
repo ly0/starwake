@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Silo        siloClock            `json:"silo,omitzero"`
 	InTrust     bool                 `json:"inTrust,omitempty"`
 	Transport   *workforcePlan       `json:"transport,omitempty"`
 	Profile     int64                `json:"profile,omitempty"`
@@ -482,7 +483,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.Uses < 0 || x.Uses > 10 || x.Uses > 0 && (x.Item != 5033 || farKind(x.Way) != prismField) {
 		return false
 	}
-	if !x.checkRecord(known) || !x.validField() {
+	if !x.checkRecord(known) || !x.validField() || !x.validSilo() {
 		return false
 	}
 	if x.Connected && x.model().Role != "customs" || x.Secured < 0 || x.Surplus < 0 {

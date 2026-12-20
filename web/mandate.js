@@ -194,8 +194,10 @@ export function warrant(s, e) {
     s.entities?.some((a) => a.id === e.principal && ['criminal','suspect','outlaw'].includes(a.flag)))
   if (!blocked && debris && !unprotected && s.schools?.systems?.includes(s.scene.sector.id))
     blocked='学区内不能攻击他人残骸和货柜'
-  const open = !protection && !(hostile && e.immortal) && !!((e.kind==='vacant' && e.principal===s.id) || hostile || e.kind==='coffer' || unprotected || free || right)
-  if (!blocked && !(player || hostile || managed || e.kind==='vacant' || e.kind==='coffer' || ['station', 'gate', 'guard', 'trader', 'wreck','flotsam'].includes(e.kind)))
+  const silo = e.kind === 'silo'
+  if (!blocked && silo && e.immortal) blocked = '试剂仓处于封存期'
+  const open = !protection && !(hostile && e.immortal) && !!((e.kind==='vacant' && e.principal===s.id) || hostile || (silo && !e.immortal) || e.kind==='coffer' || unprotected || free || right)
+  if (!blocked && !(player || hostile || managed || silo || e.kind==='vacant' || e.kind==='coffer' || ['station', 'gate', 'guard', 'trader', 'wreck','flotsam'].includes(e.kind)))
     blocked = '仅可锁定，无法造成损伤'
   const sec = s.scene?.sector.security || 0
   const risk = blocked || open || sec <= 0 ? '' : e.kind==='depot'?'suspect':sec >= 0.5 || (e.kind==='player' && e.class===capsuleClass) ? 'criminal' : 'suspect'
@@ -206,7 +208,7 @@ export function warrant(s, e) {
     personal && '私人标记「' + personal.label + '」不改变交战许可',
     attentionText[pressure],
     right && '许可剩余 ' + ruleTime(right.until - at),
-    !protection && integrity(e),
+    silo ? '局部护盾低于 10% 时可接入余量仓' : !protection && integrity(e),
     e.principal && peer?.name && '机主 ' + peer.name,
     blocked,
   ]

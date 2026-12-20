@@ -45,7 +45,8 @@ type Command struct {
 }
 
 type Entity struct {
-	Chain      *linkDisplay `json:"chain,omitempty"`
+	Silo       *siphonReport `json:"silo,omitempty"`
+	Chain      *linkDisplay  `json:"chain,omitempty"`
 	peakShield int
 	framesLost int
 	// Only gates have a transit boundary. The entity coordinates and
@@ -177,6 +178,7 @@ type Self struct {
 	PrismBeacon  beaconNotice     `json:"prismBeacon,omitzero"`
 	Selene       moonReading      `json:"selene,omitzero"`
 	Crystal      crystalReading   `json:"crystal,omitzero"`
+	Reagent      siphonLock       `json:"reagent,omitzero"`
 	Antenna      postProgress     `json:"antenna,omitzero"`
 	Optics       opticalState     `json:"optics,omitzero"`
 	SlingMS      int              `json:"slingMS,omitempty"`

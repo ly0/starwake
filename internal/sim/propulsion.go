@@ -112,6 +112,9 @@ func (p *pilot) drive() envelope {
 	if p.haze.Fade > 0 {
 		v.limit *= 1 - .01*float64(p.haze.Pull)*(1-.5*p.skyShift(2))
 	}
+	if p.siphoning() {
+		v.limit = min(v.limit, 1)
+	}
 	if a := p.activeChain(); a != nil {
 		v.limit = min(v.limit, a.factor("speedLimit")/1000)
 	}

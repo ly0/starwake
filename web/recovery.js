@@ -29,7 +29,7 @@ import { pilotingPod } from './capspec.js'
 import { lossIcon } from './lossitems.js'
 
 const mark = (x) => (x.packed ? 'flotsam' : 'wreck')
-const serial = (x) => ((x.player||x.operation) ? '#' + x.site : String(x.serial).padStart(2, '0'))
+const serial = (x) => ((x.player||x.operation||x.reagent) ? '#' + x.site : String(x.serial).padStart(2, '0'))
 const right = {
   own: '本人',
   company: '同军团',
@@ -66,11 +66,11 @@ function manifest(s, v, x) {
   const hint = caution ? '货主为' + esc(x.owner || '其他舰长') + '。' + warning : ''
   const payload = { ...ref(x), value: caution ? 1 : 0, lane: risky ? 1 : 0 }
   const stacks = x.items || []
-  const load = (x.player||x.operation) ? stacks.reduce((t, g) => t + g.litres * g.count, 0) : pileSize(s, x.cargo)
+  const load = (x.player||x.operation||x.reagent) ? stacks.reduce((t, g) => t + g.litres * g.count, 0) : pileSize(s, x.cargo)
   const head = title(
     (x.packed ? '漂浮货柜' : '随舰货物') + ' · ' + serial(x),
     open
-      ? ((x.player||x.operation) ? num(stacks.length) + ' 项　' : '') + cubic(load)
+      ? ((x.player||x.operation||x.reagent) ? num(stacks.length) + ' 项　' : '') + cubic(load)
       : x.full
         ? '开启距离 2.5 km'
         : '货舱已空',
@@ -100,7 +100,7 @@ function manifest(s, v, x) {
       ? act(
           caution ? '确认取货' : '全部取走',
           'takeWreck',
-          (x.player||x.operation) ? { ...payload, note: 'all', trade: x.rev } : payload,
+          (x.player||x.operation||x.reagent) ? { ...payload, note: 'all', trade: x.rev } : payload,
           caution ? 'warm' : 'primary',
           reason || x.blocked || '',
           hint,
@@ -148,7 +148,7 @@ function manifest(s, v, x) {
     </div>`
     })
     .join('')
-  const rows = x.player||x.operation
+  const rows = x.player||x.operation||x.reagent
     ? stacksView
     : rowItems(x.cargo)
         .map(([id, n]) => pair(learn(id, names(s, id), 'small text'), '× ' + num(n)))

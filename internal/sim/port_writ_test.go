@@ -8,7 +8,7 @@ import (
 
 // Exercise both owner roles. The winning fleet is in a member corporation.
 // Its alliance's executive corporation has separate officers and accounts.
-func orbitalTrial(t *testing.T, w *World, tm *int64) *claimTrial {
+func orbitalTrial(t *testing.T, w *World, tm *int64, arm ...bool) *claimTrial {
 	t.Helper()
 	var realm int
 	for s := range SectorCount {
@@ -38,6 +38,20 @@ func orbitalTrial(t *testing.T, w *World, tm *int64) *claimTrial {
 	}
 	var pier *stead
 	r := primeCharter(t, w, tm, realm, func(r *claimTrial) {
+		if len(arm) > 0 && arm[0] {
+			for _, person := range r.p {
+				gear, ok := parseEquipment(person.Equipment.Ships[person.Active])
+				if !ok {
+					t.Fatal("gear")
+				}
+				gear.Primary = 2
+				gear.Slots[1] = 21
+				if _, msg := person.priceFitting(gear); msg != "" {
+					t.Fatal("primary gun", msg)
+				}
+				fitNow(t, w, person, gear)
+			}
+		}
 		p := r.p[1]
 		a := newPassDesk(t, w, p)
 		n := numWorlds(realm)

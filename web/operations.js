@@ -380,6 +380,7 @@ export function render(s,v){
     <div class="op-heading-bar">
       <span>${icon('battle',19)}<b>作战行动</b><small>${opStar(b.star)} <i class="${tag}">${star.security.toFixed(1)}</i></small></span>
       ${current?tab('opPick',(alert?'现场　':'委托　')+esc(current.name),{family:current.family,plan:current.id},'op-jump'):''}
+      ${go('industry',icon('silo',15)+' 试剂仓',{tab:'estates',yardTab:'schedules'},'small op-silos')}
       ${tab('refresh',icon('scan',14)+' 同步',{},'op-refresh')}
     </div>
     <div class="op-main ${special?'special':''} ${v.opReading||b.local&&!v.opFamily?'reading':''}">

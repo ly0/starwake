@@ -1,3 +1,4 @@
+import { schedulePanel, reagentCard } from './silobook.js'
 import { orbitalRights } from './orbitrights.js'
 import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
@@ -168,14 +169,14 @@ export function source(s, v) {
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
-    ...(inspect ? surveyParameters(v) : v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
+    ...(inspect ? surveyParameters(v) : v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
   }
 }
 function modes(y, d, model) {
-  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案' }
+  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案', schedules:'试剂仓' }
   if (d && !d.attached && !d.chain) {
     if (y.mandate?.hub===d.id) base.orbitals = '吊港处置'
     if (model?.role === 'derrick') {
@@ -563,30 +564,7 @@ function civic(s, v, b, y, d) {
  ${old ? (d.admin ? materials(s, v, b, y, y.customs) + pads(work('建成海关', 'yardComplete', d, {}, 0, 'primary', need || (d.anchor > s.now() && '等待锚定'))) : note('等待所有者完成改造')) : pair('行星服务税率', serviceFee(y,d,'customs'))}
  ${f ? orbital(s, v, { supply: [f] }, 1) : ''}
  ${y.disorder ? pair('栖舱动荡 · 人力损失', '−' + y.disorder + '%', 'ct-gold') : ''}
- ${
-   f?.material && d.admin
-     ? ['secured', 'free']
-         .map((key, i) => {
-           const n = (i ? x.surplus : x.secured) || 0
-           return (
-             pair(i ? '剩余产出' : '安全库存', num(n) + ' 件') +
-             pads(
-               qty(v, 'get' + i, n || 1, n || 1),
-               work(
-                 '提取',
-                 'yardGather',
-                 d,
-                 { mode: key, count: number(v, 'get' + i, n || 1) },
-                 f.material,
-                 'small',
-                 need || (!n ? '暂无产出' : ''),
-               ),
-             )
-           )
-         })
-         .join('')
-     : ''
- }
+ ${reagentCard(s,v,d,y,need)}
  ${d.realm === y.system ? pads(jump('planet', '行星基础设施', { body: d.planet })) : ''}
  </div>`
 }
@@ -1097,6 +1075,7 @@ const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), 
 const panes = {
   orbitals: orbitalRights,
   workforce: (s, v, b, y, d) => workforce(s, v, b, y, d, accessAt(b, y, d)),
+  schedules: (s,v,b,y,d) => schedulePanel(s,v,b,y,d,d ? accessAt(b,y,d) : ''),
   archives: archiveRoll,
   anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
   well,
@@ -1133,6 +1112,7 @@ function changePost(c, n, tab) {
   clearDraft(v)
   v.focusPost = n
   delete v.writPorts
+  delete v.siloPost
   delete v.upgradeRow
   v.moonPage = 0
   v.yardTab = tab || 'home'
@@ -1215,6 +1195,25 @@ export function action(cmd, x, c) {
     }
     return
   }
+  if(cmd==='siloOpen'){
+    v.siloPost=x.port
+    if (x.star === s.scene.sector.id || v.siloBook==='own') {
+      v.focusPost=x.port
+      delete v.fields?.securedUnits
+      c.need()
+    }
+    c.refresh()
+    document.querySelector('.rs-detail')?.scrollIntoView({block:'nearest'})
+    return
+  }
+  if(cmd==='siloSelect'){
+    const e=s.entities.find(e=>e.silo?.port===x.port)
+    if(!e||s.self.docked)return c.need()
+    c.close()
+    c.select(e.id)
+    if(x.order) c.act(e.distance>30 && s.self.reagent?.port!==x.port?'approach':'siloLink',e.id)
+    return
+  }
   if (cmd === 'choosePost') return changePost(c, x.id)
   if (cmd.startsWith('crew')) return crewAction(cmd,x,c)
   if (cmd === 'dispatchBack') {
@@ -1295,8 +1294,14 @@ export function change(k, el, c) {
     c.refresh()
     return true
   }
+  if(k==='siloFind'||k==='siloSort'){
+    v.siloIndex=0
+    delete v.siloPost
+    c.refresh()
+    return true
+  }
   if (k === 'chooseYard') {
-    changePost(c, +el.value, v.yardTab === 'mill' ? 'mill' : null)
+    changePost(c, +el.value, ['mill','schedules'].includes(v.yardTab) ? v.yardTab : null)
     return true
   }
   if (k === 'feed:select') {

@@ -1,4 +1,5 @@
 import { escapeHTML as esc } from './icons.js'
+import { siloIndicator } from './silo.js'
 import { carriedAt, hotkey } from './fitdata.js'
 
 // The client never advances capture on its own. In particular, the local
@@ -60,6 +61,7 @@ export function relayPlate(s, chain, run) {
 export function claimIndicator(s, selected) {
   const hud = document.querySelector('#claim-readout')
   const glance = document.querySelector('#claim-glance')
+  if (siloIndicator(s, selected, hud, glance)) return
   const run = s.self?.systems?.runs?.find((r) => r.id >= 8111 && r.id <= 8116 && r.left)
   const current = selected?.chain ? selected : run && s.entities.find((e) => e.id === run.target)
   if (!current?.chain || s.self?.docked) {

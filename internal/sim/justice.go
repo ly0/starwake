@@ -204,7 +204,7 @@ func (z *sector) disposition(e *Entity, now int64) (tag string, immortal bool) {
 			return "convoy", e.Immortal
 		}
 		return "service", true
-	case "habitat", "depot":
+	case "habitat", "depot", "silo":
 		return "infrastructure", e.Immortal
 	case "station", "gate":
 		return "infrastructure", true
@@ -250,7 +250,7 @@ func (z *sector) liability(p *pilot, e *Entity, now int64) string {
 		if schoolSpace(z.info.ID) {
 			return forbidden
 		}
-	case "pirate", "raider", "warden", "coffer":
+	case "pirate", "raider", "warden", "coffer", "silo":
 		if immune || e.HP <= 0 {
 			return forbidden
 		}
@@ -419,6 +419,9 @@ func (z *sector) challengeOrder(p *pilot, c Command, now int64) {
 	p.fresh, q.fresh, z.fresh = true, true, true
 }
 func (z *sector) held(p *pilot, op string, now int64) bool {
+	if p.theftBlock(op) {
+		return true
+	}
 	if reason := p.systemBlock(op); reason != "" {
 		p.notice(reason)
 		return true

@@ -80,6 +80,7 @@ type career struct {
 	Fleet         shipRoster               `json:"fleet,omitzero"`
 	Decks         map[int]*shipDeck        `json:"decks,omitempty"`
 	Lockers       []retainedHull           `json:"lockers,omitempty"`
+	ReleaseSilo   int64                    `json:"releaseSilo,omitempty"`
 	RelayKey      fieldAccess              `json:"relayKey,omitzero"`
 	Engine        jumpReserve              `json:"engine,omitzero"`
 	Truss         stockpile                `json:"truss,omitempty"`
@@ -246,7 +247,7 @@ func (c *career) valid() bool {
 	if !c.Escape.valid() || c.PodDeaths < 0 || c.PodDeaths > maxBalance || c.NoStarter && c.Owned&1 != 0 || c.LastShip < 0 || c.LastShip > hullCount || c.TransferUntil < 0 || c.TransferUntil > 1<<52 || c.Active != capsuleClass && c.LastShip != 0 {
 		return false
 	}
-	if !c.validVats() || !c.RelayKey.valid() || !c.validJumps() || !c.validTruss() || !c.validDecks() || !c.Bay.valid(c) || !c.validNotebook() || !checkReadings(c.Readings, c.Polar) || !c.Registry.valid() || !c.Load.valid(maxDeposit) || c.Load.space() > maxDeposit || !c.Institute.valid() {
+	if c.ReleaseSilo < 0 || c.ReleaseSilo >= 1<<44 || !c.validVats() || !c.RelayKey.valid() || !c.validJumps() || !c.validTruss() || !c.validDecks() || !c.Bay.valid(c) || !c.validNotebook() || !checkReadings(c.Readings, c.Polar) || !c.Registry.valid() || !c.Load.valid(maxDeposit) || c.Load.space() > maxDeposit || !c.Institute.valid() {
 		return false
 	}
 	if !c.validParcels() || !c.validLibrary() || !c.LightsBook.valid() || !c.validDesigns() || !c.Rescue.valid() || !c.validRelays() || !c.Travel.valid() || !c.validRaces() || !c.validPackets() || !c.validCharts() || !c.validPlates() || !c.Accord.valid(c.Chapter) || !c.validPaint() || !c.validOutposts() || c.History.Harvested < 0 || c.History.Convoys < 0 {

@@ -14,6 +14,7 @@ import (
 const hulkMark = 64
 
 type flightWreck struct {
+	Reagent  int         `json:"reagent,omitempty"`
 	Mission  int64       `json:"mission,omitempty"`
 	Plan     int         `json:"plan,omitempty"`
 	Call     string      `json:"call,omitempty"`
@@ -47,6 +48,9 @@ func wreckClass(id int) (int, int) {
 }
 func (v *flightWreck) valid(id int64, known map[string]string) bool {
 	if v == nil || id <= 0 || v.ID != id || !validPosition(v.System, v.Orbit) || farKind(v.Orbit) == abyss || v.Born < 0 || v.Hull < 0 || v.Hull >= hullCount || !v.Face.valid() || v.Revision < 1 || v.Revision >= 1<<52 {
+		return false
+	}
+	if v.Reagent != 0 && ((v.Reagent != 7083 && v.Reagent != 7084) || v.Hull != 0 || v.Mission != 0 || !v.Lot.Packed || !v.Lot.Released || len(v.Stacks) != 1 || v.Stacks[v.Reagent] <= 0) {
 		return false
 	}
 	if v.Mission == 0 {
@@ -88,6 +92,9 @@ func (z *sector) attachWreck(w *flightWreck, now int64) *site {
 	kind, name, radius := "wreck", h.Name+" · 残骸", (h.RadiusMM+999)/1000
 	if f.Packed {
 		kind, name, radius = "flotsam", h.Name+" · 货柜", 8
+	}
+	if w.Reagent != 0 {
+		name = "试剂货柜 · " + product(w.Reagent).Name
 	}
 	if w.Mission > 0 {
 		if f.Packed {
@@ -167,7 +174,8 @@ func (z *sector) saveRecovery(h *clearingHouse, v *site, s surveySite, f recover
 
 func (w *flightWreck) read(k *salvageEntry, p *pilot) {
 	k.Hull = w.Hull
-	k.Player = w.Mission == 0
+	k.Player = w.Mission == 0 && w.Reagent == 0
+	k.Reagent = w.Reagent
 	k.Operation = w.Plan
 	k.Born = w.Born
 	if !k.Inside || !k.Full {

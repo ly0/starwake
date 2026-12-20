@@ -65,7 +65,7 @@ var permitServices = []permitService{
 	{"drydock", "超级船坞", true}, {"invent", "发明", true}, {"refine", "提炼", true},
 	{"alloy", "复合反应", true}, {"polymer", "聚合反应", true}, {"serum", "生化反应", true},
 	{"passage", "跃桥通行", false}, {"beacon", "跃迁引导", false}, {"customs", "行星进出口", true},
-	{"lunar", "月井交割", false},
+	{"lunar", "月井交割", false}, {"reagents", "试剂安全仓与快速接入", false},
 }
 
 func serviceSpec(key string) permitService {

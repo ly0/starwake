@@ -1,6 +1,7 @@
 // Construction drawings shared with the server-side collision exporter.
 // Deck coordinates are Z up. All distances are fractions of the survey
 // radius. One opaque draw for the static skin and one for any moving rotor.
+import { coldStore } from './coldstore.js'
 import { phaseArray } from './phasearray.js'
 import { Color, Vector3, Matrix4, Quaternion, Euler } from 'three'
 
@@ -405,7 +406,8 @@ export function sortieDesign(variant) {
     paint.push({rgb:new Color(glass).toArray(),finish:[.89,.21,0,1]})
   }
   const g=stock(paint)
-  if(code===80)phaseArray(g)
+  if(code===81)coldStore(g)
+  else if(code===80)phaseArray(g)
   else if(yard) {
     const brown=[1,3,6,8,10,11,18,21].includes(plan)
     const pose=brown?[.75+plan%3*.164,.184*Math.sin(plan*1.7),plan*.197]:
@@ -423,7 +425,7 @@ export function sortieDesign(variant) {
   let bound=0
   for(let i=0;i<skin.points.length;i+=3)bound=Math.max(bound,Math.hypot(skin.points[i],skin.points[i+1],skin.points[i+2]))
   if(!(bound>.1 && bound<3))throw Error('invalid action geometry '+variant)
-  const rotor=code!==80&&!yard&&!freight?stock(paint):null
+  const rotor=code!==81&&code!==80&&!yard&&!freight?stock(paint):null
   if(rotor)armature(rotor,plan,code)
   const blades=rotor?.data()
   if(blades)for(let i=0;i<blades.points.length;i+=3)

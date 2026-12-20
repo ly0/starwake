@@ -129,13 +129,17 @@ func (t *workTx) yardPlan() string {
 		required = "exchange"
 	case "yardRefit":
 		required = "refit"
+	case "yardGather":
+		if !x.reagents(h, p.ID) {
+			return "未获得试剂安全仓权限"
+		}
 	case "yardSalt":
 		required = "lunar"
 	}
 	if required != "" && !x.permitted(h, p.ID, required) {
 		return "没有此设施的访问权限 · " + serviceSpec(required).Label
 	}
-	if !manager && !slices.Contains([]string{"yardTake", "yardKeep", "yardBuild", "yardDeliver", "yardList", "yardDeal", "yardCancel", "yardRefit", "yardSalt"}, r.Action) {
+	if !manager && !slices.Contains([]string{"yardTake", "yardKeep", "yardBuild", "yardDeliver", "yardList", "yardDeal", "yardCancel", "yardRefit", "yardSalt", "yardGather"}, r.Action) {
 		return "需要所有者或军团管理权限"
 	}
 	q.Scale = x.Rev
@@ -207,6 +211,7 @@ func (t *workTx) yardPlan() string {
 		x.Policy = r.Mode
 		x.Fee = r.Price
 		x.Timer = r.Slot
+		q.Warning = x.collectionTerms()
 		x.addRecord(now, p.ID, r.Action, 0, 0, r.Mode)
 		q.Label = "保存访问策略"
 	case "yardClock":
@@ -214,6 +219,7 @@ func (t *workTx) yardPlan() string {
 			return "请核对军团配置和防护时区"
 		}
 		x.Timer = r.Slot
+		q.Warning = x.collectionTerms()
 		q.Label = fmt.Sprintf("设定防护时区 · %02d 时 UTC", x.Timer)
 	case "yardGuest":
 		if x.Profile != 0 {
@@ -605,6 +611,9 @@ func (t *workTx) anchorPlan() string {
 	}
 	t.apply = func(_ *holding) {
 		x.ID = h.next()
+		if x.collects() {
+			x.Silo = x.drawWindow(x.Finish)
+		}
 		if x.Profile != 0 {
 			h.Permits.Profiles[x.Profile].record(now, p.ID, "部署 · "+x.Title)
 			z.world.bulletin(h.Network.Charters[x.Corporation])

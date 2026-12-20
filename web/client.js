@@ -18,6 +18,7 @@ import { targetTag } from './sortietags.js'
 import { orderInSpace, operationPulse } from './operationflight.js'
 import { operationLayout, sectorCaution } from './missionrail.js'
 import { scanFraction } from './scanclock.js'
+import { siloDecision } from './silo.js'
 import { claimIndicator, claimCourse } from './claimline.js'
 import { combatSubject } from './contactcard.js'
 import { combatLinks } from './crosslight.js'
@@ -2179,6 +2180,12 @@ function act(op, subject, offsetKM = 0) {
     return charter.access(panel,'directory',{bookPane:'new',importIndex:-2,
       wreckMark:{target:e.id,origin:s.scene.sector.id+1,item:orbitOf(s),name:e.name}})
   }
+  if (op === 'siloGuide' || op === 'siloLink') {
+    const id = subject || s.target()?.id
+    const guide = (port) => charter.access(panel, 'stead', { focusPost: port || 0, yardTab: 'schedules' })
+    if (op === 'siloGuide') return guide(s.entities.find((e) => e.id === id)?.silo?.port)
+    return siloDecision(s, id, send, toast, guide)
+  }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
   if (op === 'claimCourse') {
     if (!s.entities.some(e => e.id === subject && e.chain)) return
@@ -2930,7 +2937,7 @@ function processAction(ev) {
   if (directory.process(d)) return
   if (d.page === 'cargo' && !d.tab && ev.shiftKey && s.features?.stores) return s.stow.toggle()
   if (d.page) return panel.open(d.page, { ...d, ...(d.item != null ? { item: +d.item } : {}) })
-  if (d.act === 'campaign' || d.act === 'claimCourse') return act(d.act, d.id)
+  if (d.act === 'campaign' || d.act === 'claimCourse' || d.act === 'siloLink' || d.act === 'siloGuide') return act(d.act, d.id)
   if (d.act === 'stayOutside') return act(d.act, Number(d.key))
   if (d.act === 'casualties') {
     if (d.record) act('dismissEscape')
@@ -3198,7 +3205,7 @@ window.addEventListener('keydown', (ev) => {
   }
   if (local.keydown(ev) || s.duty.active()) return
   if (ev.key === 'Escape') law.safety.cancelReview()
-  if (document.getElementById('holdConfirm')?.open || $('#consequences').open || $('#safety-settings').open)
+  if (document.getElementById('silo-consent')?.open || document.getElementById('holdConfirm')?.open || $('#consequences').open || $('#safety-settings').open)
     return
   if (s.lightDesk?.key(ev)) return
   if (s.panSearch?.active() || s.lensDesk?.active() || s.vista.active() || s.quay?.key(ev)) return

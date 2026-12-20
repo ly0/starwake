@@ -101,6 +101,8 @@ func (z *sector) unmarkedSize(e *Entity) int {
 	switch e.Kind {
 	case "station":
 		return 8500
+	case "silo":
+		return 400
 	case "signalNode":
 		return controlRadiusM
 	case "habitat":

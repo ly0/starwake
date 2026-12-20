@@ -35,6 +35,7 @@ type World struct {
 
 type sector struct {
 	linkNode          *Entity
+	coldStore         *Entity
 	linkTicket        int64
 	battle            *operationGrid
 	portShips         *portFleet
@@ -116,6 +117,7 @@ type sector struct {
 }
 
 type pilot struct {
+	tapped       int64
 	convoyAccept *groupConsent
 	systems      *shipController
 	systemSerial int64
@@ -691,6 +693,7 @@ func (w *World) Leave(id string) []byte {
 		return nil
 	}
 	p.checkReader(w.now(), true)
+	p.grid.interruptTheft(p, w.now())
 	p.grid.remove(p)
 	delete(w.registry, id)
 	return p.profile().encode()
@@ -949,6 +952,9 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	}
 	work(0)
 	workers.Wait()
+	if w.frame%5 == 0 {
+		w.notifyOrbits()
+	}
 	w.settleCampaigns(w.now())
 	w.mu.RUnlock()
 	for _, batch := range jumps {
@@ -1177,6 +1183,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		p.Waves = z.readSignals(p)
 		p.Reclaim = p.highRings(z.launchFrame)
 		p.Antenna = z.postLive(p, z.world.now())
+		p.Reagent = z.siloInfo(p, z.world.now())
 		p.OreBay = p.mineralGauge()
 		p.Crystal = z.lode
 		p.Selene = z.moonCargo(p)

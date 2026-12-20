@@ -194,6 +194,9 @@ type yardCard struct {
 	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
+	Silo        *siphonReport             `json:"silo,omitempty"`
+	Raids       []raidLanding             `json:"raids,omitempty"`
+	Schedules   []raidLanding             `json:"schedules,omitempty"`
 	Mandate     *portMandate              `json:"mandate,omitempty"`
 	Workforce   *crewWindow               `json:"workforce,omitempty"`
 	Profiles    []permissionCard          `json:"profiles,omitempty"`
@@ -279,6 +282,10 @@ func postID(id int64) string { return fmt.Sprintf("yard-%x", id) }
 func (t *workTx) listYards() {
 	h, p, z, now := t.h, t.p, t.z, t.now
 	v := yardDetails{Field: h.Airwaves[z.realm()], Key: p.RelayKey, Beacons: t.listBeacons(), Customs: officeParts(), Barge: p.Truss, Worlds: outerSystem(z.realm()), Broken: shattered(z.realm()), Here: z.info.Orbit, System: z.realm(), Chair: z.operator}
+	if t.req.Page == "stead" && t.req.Mode == "schedules" {
+		v.Schedules = h.openings(now, p.ID, true)
+		v.Raids = h.openings(now, p.ID, false)
+	}
 	if t.req.Page == "stead" && t.req.Action == "" && t.req.Mode == "archives" {
 		v.Records = t.portRecords()
 	}
@@ -323,6 +330,7 @@ func (t *workTx) listYards() {
 		}
 		v.Current = &card
 		v.Mandate = h.portMandate(p, x, now)
+		v.Silo = h.siloCard(x, p.ID, card.Here, now)
 		if x.Profile != 0 {
 			v.Decisions = map[string]permitDecision{}
 			v.Permissions = permitServices
@@ -413,8 +421,15 @@ func (t *workTx) listYards() {
 				copy.Transport = nil
 			}
 		}
-		if !owned {
+		copy.Silo = siloClock{}
+		if v.Silo == nil || !v.Silo.Authorized {
 			copy.Secured = 0
+		}
+		if v.Silo == nil || !v.Silo.Authorized || !owned && !card.Here {
+			copy.Surplus = 0
+		}
+		if x.collects() && !owned && !card.Here {
+			copy.Timer = 0
 		}
 		v.Settings = &copy
 		v.Private = x.Vault[p.ID]

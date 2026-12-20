@@ -177,9 +177,16 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 	var wakes [][5]int32
 	var contacts [][4]int
 	var chains map[int]*linkDisplay
+	var silos map[int]*siphonReport
 	for i := range scene.Entities {
 		e := &scene.Entities[i]
 		b = s.entity(b, e)
+		if e.Silo != nil {
+			if silos == nil {
+				silos = map[int]*siphonReport{}
+			}
+			silos[i] = e.Silo
+		}
 		if e.Chain != nil {
 			if chains == nil {
 				chains = make(map[int]*linkDisplay)
@@ -200,34 +207,35 @@ func (s *sectorStream) encode(scene *Scene) []byte {
 			heights = append(heights, [2]int{i, int(math.Round(e.Z * 100))})
 		}
 	}
-	if len(scene.Nodes) > 0 || len(chains) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
+	if len(scene.Nodes) > 0 || len(chains) > 0 || len(silos) > 0 || len(scene.Fields) > 0 || len(scene.Hazards) > 0 || len(scene.Tethers) > 0 || scene.Reef != 0 || scene.Watch != nil || len(scene.Flashes) > 0 || len(scene.Signals) > 0 || len(scene.Cuts) > 0 || len(wakes) > 0 || len(axes) > 0 || len(heights) > 0 || len(scene.Lights) > 0 || len(scene.Pulses) > 0 || scene.Reception != nil || scene.Weather != nil || scene.Traffic != nil || scene.Zone != nil || scene.Rift != nil || scene.Rescue != nil || scene.Convoy != nil || len(scene.Skims) > 0 || len(scene.Effects) > 0 {
 		options, _ := json.Marshal(struct {
-			Nodes     []nodeSignal         `json:"nodes,omitempty"`
-			Chains    map[int]*linkDisplay `json:"chains,omitempty"`
-			Tethers   map[string]shoreLink `json:"tethers,omitempty"`
-			Wakes     [][5]int32           `json:"wakes,omitempty"`
-			Contacts  [][4]int             `json:"contacts,omitempty"`
-			Axes      [][3]int             `json:"axes,omitempty"`
-			Heights   [][2]int             `json:"heights,omitempty"`
-			Pulses    []GatePulse          `json:"pulses,omitempty"`
-			Lights    []FoldLight          `json:"lights,omitempty"`
-			Reception map[string]int       `json:"reception,omitempty"`
-			Weather   *plasmaWeather       `json:"weather,omitempty"`
-			Traffic   []int                `json:"traffic,omitempty"`
-			Rescue    *rescueStatus        `json:"rescue,omitempty"`
-			Convoy    *crossing            `json:"convoy,omitempty"`
-			Zone      *territory           `json:"zone,omitempty"`
-			Rift      *raidState           `json:"rift,omitempty"`
-			Skims     []Skim               `json:"skims,omitempty"`
-			Cuts      []orePulse           `json:"cuts,omitempty"`
-			Signals   []resonance          `json:"signals,omitempty"`
-			Fields    []hullField          `json:"fields,omitempty"`
-			Hazards   []fireZone           `json:"hazards,omitempty"`
-			Effects   []Impact             `json:"effects,omitempty"`
-			Flashes   []gateFlash          `json:"flashes,omitempty"`
-			Reef      int                  `json:"reef,omitempty"`
-			Watch     *watchReading        `json:"watch,omitempty"`
-		}{scene.Nodes, chains, scene.Tethers, wakes, contacts, axes, heights, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Watch})
+			Nodes     []nodeSignal          `json:"nodes,omitempty"`
+			Silos     map[int]*siphonReport `json:"silos,omitempty"`
+			Chains    map[int]*linkDisplay  `json:"chains,omitempty"`
+			Tethers   map[string]shoreLink  `json:"tethers,omitempty"`
+			Wakes     [][5]int32            `json:"wakes,omitempty"`
+			Contacts  [][4]int              `json:"contacts,omitempty"`
+			Axes      [][3]int              `json:"axes,omitempty"`
+			Heights   [][2]int              `json:"heights,omitempty"`
+			Pulses    []GatePulse           `json:"pulses,omitempty"`
+			Lights    []FoldLight           `json:"lights,omitempty"`
+			Reception map[string]int        `json:"reception,omitempty"`
+			Weather   *plasmaWeather        `json:"weather,omitempty"`
+			Traffic   []int                 `json:"traffic,omitempty"`
+			Rescue    *rescueStatus         `json:"rescue,omitempty"`
+			Convoy    *crossing             `json:"convoy,omitempty"`
+			Zone      *territory            `json:"zone,omitempty"`
+			Rift      *raidState            `json:"rift,omitempty"`
+			Skims     []Skim                `json:"skims,omitempty"`
+			Cuts      []orePulse            `json:"cuts,omitempty"`
+			Signals   []resonance           `json:"signals,omitempty"`
+			Fields    []hullField           `json:"fields,omitempty"`
+			Hazards   []fireZone            `json:"hazards,omitempty"`
+			Effects   []Impact              `json:"effects,omitempty"`
+			Flashes   []gateFlash           `json:"flashes,omitempty"`
+			Reef      int                   `json:"reef,omitempty"`
+			Watch     *watchReading         `json:"watch,omitempty"`
+		}{scene.Nodes, silos, chains, scene.Tethers, wakes, contacts, axes, heights, scene.Pulses, scene.Lights, scene.Reception, scene.Weather, scene.Traffic, scene.Rescue, scene.Convoy, scene.Zone, scene.Rift, scene.Skims, scene.Cuts, scene.Signals, scene.Fields, scene.Hazards, scene.Effects, scene.Flashes, scene.Reef, scene.Watch})
 		b = append(b, options...)
 	}
 	return b

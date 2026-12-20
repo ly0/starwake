@@ -396,6 +396,9 @@ func (t *workTx) plan() string {
 			return "此项不属于城塞站内服务"
 		}
 	}
+	if p.siphoning() && (r.Action == "yardLeap" || r.Action == "yardLink" || r.Action == "yardSignal" || r.Action == "swap") {
+		return "试剂接入约束中，不能转场或连接信标"
+	}
 	if p.fastening(t.now) && (r.Action == "swap" || r.Action == "yardSignal" || r.Action == "yardLeap") {
 		return "连接分析台期间无法转场"
 	}

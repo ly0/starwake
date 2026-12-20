@@ -108,6 +108,15 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	if p.Hull <= 0 || p.Docked || p.veiled() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.systemAt(c.Slot) != a {
 		return "当前状态无法启用该设备"
 	}
+	if p.siphoning() {
+		switch a.Role {
+		case "leapDrive", "leapField", "bridge", "industryBridge", "cloneLine", "shelter", "cloak":
+			return "试剂接入约束中，不能使用机动与隐形设备"
+		}
+		if a.Branch == "foldKit" {
+			return "试剂接入约束中，不能转场"
+		}
+	}
 	if p.fastening(z.world.now()) {
 		// The analysis link permits stationary fire and logistics. A jump,
 		// bridge, teleport or cloak must not bypass the ship lock via a rack.

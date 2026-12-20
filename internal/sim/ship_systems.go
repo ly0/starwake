@@ -248,9 +248,12 @@ func (p *pilot) anchored() bool {
 	return false
 }
 func (p *pilot) shiftLocked() bool {
-	return p.systems != nil && (p.activeChain() != nil || p.systems.snare > 0 || p.systems.arrest > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
+	return p.siphoning() || p.systems != nil && (p.activeChain() != nil || p.systems.snare > 0 || p.systems.arrest > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
 }
 func (p *pilot) dockLocked() bool {
+	if p.siphoning() {
+		return true
+	}
 	if p.systems == nil {
 		return false
 	}

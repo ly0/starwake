@@ -205,7 +205,7 @@ func (z *sector) completeLeap(p *pilot, a *article, r *systemRun, now int64) {
 		}
 		group := make([]member, 0)
 		for _, q := range z.pilots {
-			if q == p || q.lastLeap == z.launchFrame+1 || q.invulnerable() || q.scrambled() || !fieldPassenger(a, q.Active) || !z.scannable(p, &q.ship) {
+			if q == p || q.siphoning() || q.lastLeap == z.launchFrame+1 || q.invulnerable() || q.scrambled() || !fieldPassenger(a, q.Active) || !z.scannable(p, &q.ship) {
 				continue
 			}
 			d := centerDistance(&p.ship, &q.ship)

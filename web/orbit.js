@@ -972,7 +972,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       e.kind === 'station'
         ? terminal(e, catalog, portDesign(a, grid, e.variant || 0), preview)
         : staticModels.get(variantKey) || buildObject(e, catalog, tier)
-    const fixed = ['station', 'gate', 'asteroid', 'landmark', 'ferry', 'beacon', 'siphon','signalNode'].includes(e.kind)
+    const fixed = ['station', 'gate', 'asteroid', 'landmark', 'ferry', 'beacon', 'siphon','signalNode','silo'].includes(e.kind)
     if (fixed && e.kind !== 'station' && !moonType(e) && !operationModel(e)) staticModels.set(variantKey, obj)
     return {
       obj,
@@ -2634,7 +2634,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
     const mountPixels = (.5 * h * cam.projectionMatrix.elements[5]) / Math.max(.001, cam.position.distanceTo(ship.position))
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()
-    else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches)
+    else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver)
     drawPulses(s, actors, ship, t, active, mountPixels)

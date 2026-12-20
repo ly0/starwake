@@ -385,6 +385,9 @@ func (p *pilot) scanResolution() int {
 }
 
 func (p *pilot) heldReason() string {
+	if p.siphoning() {
+		return "试剂接入约束中，不能跃迁或使用引线"
+	}
 	if p.shiftLocked() {
 		return "舰载系统或干扰长矛限制跃迁"
 	}

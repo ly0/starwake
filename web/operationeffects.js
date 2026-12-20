@@ -131,9 +131,10 @@ export function operationEffects(scene,canvas) {
     used=veils=0
     finish()
   }
-  function draw(s,actors,t,h,still) {
+  function draw(s,actors,t,h,still,ship) {
     const q=s.scene?.rift?.objective
-    if (!q?.marks || q.outcome) return clear()
+    const flow=s.entities.find(e=>e.silo?.beam)
+    if (!flow&&(!q?.marks || q.outcome)) return clear()
     const tick=still?0:t
     const object=id=>actors.get(id)?.obj
     const find=role=>q.marks.find(m=>m.role===role)
@@ -171,6 +172,13 @@ export function operationEffects(scene,canvas) {
       u.power.value=x
       u.sweep.value=sweep
       item.visible=true
+    }
+    if (flow) {
+      // Both ends must still be present. Switching grids or losing the
+      // authoritative link clears the conduit on the same frame.
+      const beam=flow.silo.beam
+      feed(object(flow.id),beam.pilot===s.id?ship:object(beam.pilot),.51,beam.friendly?scanTint:feedTint)
+      return finish()
     }
     const core=find('core')
     if(core&&!core.act){

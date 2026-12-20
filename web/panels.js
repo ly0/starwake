@@ -748,6 +748,7 @@ export function panels(s, api) {
           docked: m.docked,
           arrival: v.arrival,
           theme: v.theme,
+          silo: (port) => open('industry', {tab:'estates',yardTab:'schedules',focusPost:port,siloPost:port},true),
           campaign: (warSite,warStar) => open('guild',{tab:'campaign',warSite,warStar},true),
           reference: v.reference,
           pair: v.pair,

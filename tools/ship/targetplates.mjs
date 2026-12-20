@@ -49,7 +49,7 @@ try {
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 14)
     camera.position.set(0, 0, 6)
     const plates = []
-    for (const id of nodesOnly ? [9180] : [9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9170, 9180]) {
+    for (const id of nodesOnly === 'silo' ? [9181] : nodesOnly ? [9180] : [9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9170, 9180, 9181]) {
       const model = installation(id)
       const cradle = new T.Group()
       cradle.rotation.set(.43, -.6, id === 9170 ? -.30 : .18)
@@ -75,7 +75,7 @@ try {
     }
     renderer.dispose()
     return plates
-  }, process.argv.includes('--nodes'))
+  }, process.argv.includes('--silo') ? 'silo' : process.argv.includes('--nodes'))
   assert.deepEqual(issues, [])
   await mkdir(target, { recursive: true })
   for (const [id, data] of plates) await writeFile(resolve(target, id + '.webp'), Buffer.from(data, 'base64'))

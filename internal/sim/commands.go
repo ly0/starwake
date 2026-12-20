@@ -140,6 +140,8 @@ func (z *sector) command(p *pilot, c Command) {
 		return
 	}
 	switch c.Op {
+	case "siphon":
+		z.theftOrder(p, c)
 	case "systemCycle":
 		z.orderSystem(p, c)
 	case "array":
@@ -157,7 +159,7 @@ func (z *sector) command(p *pilot, c Command) {
 			return
 		}
 		e := z.objects[c.Target]
-		if e == nil || !(e.Kind == "station" || e.Kind == "beacon" || e.Kind == "landmark" || e.Kind == "siphon" || e.Kind == "ferry" || e.Kind == "gate" || e.Kind == "echo" || e.Kind == "breach" || (e.Kind == "asteroid" && e.HP > 0)) {
+		if e == nil || !(e.Kind == "station" || e.Kind == "beacon" || e.Kind == "landmark" || e.Kind == "siphon" || e.Kind == "silo" || e.Kind == "ferry" || e.Kind == "gate" || e.Kind == "echo" || e.Kind == "breach" || (e.Kind == "asteroid" && e.HP > 0)) {
 			p.notice("请选择空间站、星门或可采集的矿脉")
 			return
 		}

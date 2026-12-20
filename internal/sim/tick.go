@@ -168,6 +168,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 			p.checkThrust()
 		}
 		z.fly(p, jumps)
+		if p.tapped != 0 || p.ReleaseSilo != 0 {
+			z.runTheft(p, now)
+		}
 		p.motionAt = flightMS
 		if free {
 			z.tracePilot(p, old, before, hot)

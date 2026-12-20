@@ -182,6 +182,13 @@ func (w *World) atlas(now int64, viewer ...string) json.RawMessage {
 	w.hub.Lock()
 	defer w.hub.Unlock()
 	info := map[string]any{"type": "atlas", "time": now, "live": occupied, "ownership": w.hub.Network.Frontier, "phasings": w.hub.surveyLights(now)}
+	who := ""
+	if len(viewer) == 1 {
+		who = viewer[0]
+	}
+	if rows := w.hub.openings(now, who, false); len(rows) > 0 {
+		info["raids"] = rows
+	}
 	if rows := w.hub.publicWatches(now); len(rows) > 0 {
 		info["watches"] = rows
 	}

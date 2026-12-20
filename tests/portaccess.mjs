@@ -76,7 +76,7 @@ await game(
     await turn(4)
     await a.p.fill('[data-form=gateNew] input', '望舒 · 联运协定')
     await submit('gateNew')
-    await a.wait(() => messages.social.permits?.selected?.count === 16)
+    await a.wait(() => messages.social.permits?.selected?.count === 17)
     const profile = (await get()).selected.id
     const expand = (k) => a.click('[data-do="gateService"][data-key="' + k + '"]')
     await expand('dock')

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>新辖区的九座吊港</h2><p>跟着三名驾驶员核对接收账单，看看哪些吊港连接着边卫栖舱。</p></div>${linkArrow(guide('orbital-217'),'查看吊港清单')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>查预告，守住试剂仓</h2><p>从作战行动查找即将开放的试剂仓。持权人在吊港提取安全仓，余量需要现场破盾、接入和回收。</p></div>${linkArrow(guide('silo-218'),'查看两条路线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

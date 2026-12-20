@@ -10,6 +10,7 @@ import (
 // never travels on the common stream. The personal survey may see a manifest
 // only alongside its container, whether on an intact wreck or in a jettison.
 type salvageEntry struct {
+	Reagent     int         `json:"reagent,omitempty"`
 	Operation   int         `json:"operation,omitempty"`
 	Player      bool        `json:"player,omitempty"`
 	Hull        int         `json:"hull,omitempty"`
@@ -343,8 +344,8 @@ func (z *sector) processSalvage(p *pilot, frame uint64) {
 			stop("货舱空间不足，残骸仍在原处")
 			continue
 		}
-		z.logRecorder(h,p,v,now)
- z.retireFrame(h, v, s, f, now)
+		z.logRecorder(h, p, v, now)
+		z.retireFrame(h, v, s, f, now)
 		h.Unlock()
 		if f.Scrap > 0 {
 			p.adjust(salvage, f.Scrap)
@@ -374,8 +375,8 @@ func (z *sector) droneSalvage(p *pilot, d *sortie, v *site) {
 		d.mode = "recall"
 		return
 	}
-	z.logRecorder(h,p,v,now)
- z.retireFrame(h, v, s, f, now)
+	z.logRecorder(h, p, v, now)
+	z.retireFrame(h, v, s, f, now)
 	d.mode = "recall"
 	if f.Scrap > 0 {
 		d.haul = salvage

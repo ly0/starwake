@@ -9,6 +9,7 @@ import {
   compassHTML,
 } from './viewdepth.js'
 import { escapeHTML as esc } from './icons.js'
+import { warning, minuteUTC } from './silo.js'
 import { measuredRoutes } from './starlens.js'
 import { monitorTraffic } from './shipmap.js'
 import { makeAtlas } from './atlasboard.js'
@@ -94,6 +95,7 @@ export const mapThemes = {
   activity: '在线与领地',
   workforce: '联盟人力运输',
   sovereignty: '主权防御窗口',
+  raids: '轨道试剂仓预警',
   trade: '空间站密度',
   mileage: '站门航程',
 }
@@ -110,6 +112,7 @@ const policy = {
   activity: '青色 在线舰长　橙色 领地',
   workforce: '金色 输出　紫色 中转　绿色 输入',
   sovereignty: '橙 开窗　蓝 保护　金环 首都　橙框 战役',
+  raids: '黄 1–2 h　橙 10–60 分　红 <10 分　双环 已开放',
   trade: '空间站　2 → 6 座',
 }
 function galaxyBattles(rows=[]){
@@ -127,6 +130,54 @@ export function battleSummary(rows,full=false) {
     return (full?stars[r.home].name+' · ':'')+(r.count?'节点 '+r.count+' · ':r.status+' ')+(r.score?'守 '+r.score+'%':full&&r.muster?new Date(r.muster*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'')
   }
   return rows.length+' 场战役 · 节点 '+rows.reduce((v,r)=>v+(r.count||0),0)
+}
+const tones = {
+  watch: ['#f2db72',1.7,7], soon: ['#ff9f47',2.1,10], near:['#ff6854',2.7,14],
+  open: ['#78ebd1',2.9,13], active:['#ffbb70',3.3,16],
+}
+export function publicRaids(rows,now) {
+  const map = new Map()
+  for (const r of rows || []) {
+    if (!stars[r.star] || r.close<=now || r.open>now+7200) continue
+    const [level,label]=warning(r,now)
+    const style=tones[level]
+    if(!style)continue
+    const current=map.get(r.star)||{ entries:[], weight:0 }
+    const [color,weight,radius]=style
+    const local=level==='open'||level==='active'
+    const until=local?r.close:r.open
+    const time=minuteUTC(until,false)+' UTC'
+    current.entries.push({row:r,label,level,color,time,local})
+    if (weight>current.weight || weight===current.weight && until<current.until) {
+      Object.assign(current,{color,weight,radius,level,until,label,time})
+    }
+    map.set(r.star,current)
+  }
+  return map
+}
+function raidTitle(signal) {
+  return signal.entries.length+' 仓　'+signal.label+'　'+signal.time
+}
+function raidCircles(c,x,y,r,signal) {
+  const ring=Math.round(Math.max(signal.radius,r+4))
+  c.save()
+  c.strokeStyle=signal.color
+  c.fillStyle=signal.color
+  c.lineWidth=1.5
+  c.beginPath()
+  c.arc(x,y,ring,0,Math.PI*2)
+  c.stroke()
+  c.globalAlpha=.15
+  c.fill()
+  c.globalAlpha=.93
+  if(signal.level==='open'||signal.level==='active'){
+    c.beginPath()
+    c.arc(x,y,ring-3,0,Math.PI*2)
+    c.lineWidth=.85
+    c.stroke()
+  }
+  c.restore()
+  return ring
 }
 function watchTint(row,now) {
   return !row ? '#476175' : now >= row.clock.mid-Math.round(324000/row.clock.factor) && now < row.clock.mid+Math.round(324000/row.clock.factor) ? '#ff9661' : '#82d3ff'
@@ -163,6 +214,8 @@ function pigment(a, meta, theme) {
       return customs.has(a.id) ? '#eda7ff' : a.links.length >= 4 ? '#72f9f4' : '#5986a6'
     case 'activity':
       return meta.online.get(a.id) ? frost : meta.owners[a.id] ? '#ff9466' : '#4f647a'
+    case 'raids':
+      return meta.raids.get(a.id)?.color || '#425a70'
     case 'sovereignty':
       return meta.battles.has(a.id)?'#ffad77':watchTint(meta.watches.get(a.id),meta.snapshot?.time)
     case 'workforce':
@@ -199,6 +252,8 @@ function magnitude(a, meta, theme) {
       return meta.visited.has(a.id) ? 2.45 : 0.62
     case 'activity':
       return meta.online.get(a.id) ? 2.6 : meta.owners[a.id] ? 2.1 : 0.7
+    case 'raids':
+      return meta.raids.get(a.id)?.weight || .56
     case 'sovereignty':
       return meta.battles.has(a.id) ? 2.36 : meta.watches.has(a.id) ? 1.7 + meta.watches.get(a.id).factor / 55 : 0.55
     case 'workforce':
@@ -286,6 +341,7 @@ export function mountStars(host, home, options) {
     online: new Map(),
     owners: {},
     crew: new Map(),
+    raids: new Map(),
     watches: new Map(),
     battles: new Map(),
     transfers: [],
@@ -469,8 +525,8 @@ export function mountStars(host, home, options) {
     if (scope === 'detail' && options.catalog) {
       const restore = !duration && options.atlas?.id === a.id ? options.atlas : null
       atlas.activate(a.id, restore?.way, 0, duration ? Math.max(880, duration) : 0, cam, restore)
-    } else if ((scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
-      const markers=scope==='workforce'?meta.crew:new Map([...meta.watches,...meta.battles])
+    } else if ((scope === 'raids' && meta.raids.size) || (scope === 'workforce' && meta.crew.size) || (scope==='sovereignty' && meta.watches.size)) {
+      const markers=scope==='raids'?meta.raids:scope==='workforce'?meta.crew:new Map([...meta.watches,...meta.battles])
       const b = extents(Array.from(markers.keys(), n => project(stars[n])))
       const zoom = markers.size === 1 ? groupZoom(w, h) : Math.min(48,Math.max(128,w-216)/b.w,Math.max(84,h-205)/b.h)
       cam.fly(b.x,b.y,zoom,duration)
@@ -947,6 +1003,7 @@ export function mountStars(host, home, options) {
         p = locations[id],
         [x, y] = p
       const labor = theme === 'workforce' && meta.crew.get(id)
+      const signal = theme === 'raids' && meta.raids.get(id)
       const watch = theme === 'sovereignty' && meta.watches.get(id)
       const fighting = theme === 'sovereignty' && meta.battles.get(id)
       const flown = theme === 'footprints' && meta.recent.has(id)
@@ -958,7 +1015,7 @@ export function mountStars(host, home, options) {
         large = root || hl || key || id === reference,
         hub = hubs.has(id)
       const backup = otherStars.has(id) && !key
-      const foreground = labor || watch || fighting || large || backup || direct.has(id) || inField(src)
+      const foreground = signal || labor || watch || fighting || large || backup || direct.has(id) || inField(src)
       const col = blocked.has(id)
         ? '#ffa7a7'
         : selectedLeg
@@ -971,7 +1028,7 @@ export function mountStars(host, home, options) {
       const boost = magnitude(src, meta, theme)
       let r = size * boost * (hub ? 1.47 : 1)
       if (large) r = Math.max(r, universe ? 2.1 : regional ? 3.25 : 5)
-      const unusual = !!labor || !!watch || !!fighting || (eclipseView && boost > 2)
+      const unusual = !!signal || !!labor || !!watch || !!fighting || (eclipseView && boost > 2)
       const trunk = customs.has(id) && !eclipseView
       if (universe && trunk) r *= 1.49
       if (
@@ -1022,6 +1079,7 @@ export function mountStars(host, home, options) {
         line(c, x - 5, y - 5, x + 5, y + 5, '#ff6767', 2)
         line(c, x - 5, y + 5, x + 5, y - 5, '#ff6767', 2)
       }
+      if(signal) reserve(x,y,raidCircles(c,x,y,r,signal)+1)
       if(fighting){
         const span=Math.round(Math.max(8,r+(watch?8:5)))
         c.save()
@@ -1112,7 +1170,7 @@ export function mountStars(host, home, options) {
                       ? ink
                       : '#7992a8',
           name: src.name,
-          sub: fighting ? battleSummary(fighting) : watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
+          sub: signal ? raidTitle(signal) : fighting ? battleSummary(fighting) : watch ? watchSummary(watch) : labor ? laborSummary(labor) : selectedLeg
             ? '站门 ' + rangeDistance(selectedLeg.au)
             : ranging && meta.range.tone[id] && (detail || rare || large)
               ? rangeDistance(meta.range.sites[id].au)
@@ -1314,6 +1372,7 @@ export function mountStars(host, home, options) {
             sub,
             px,
             v + 9,
+            theme==='raids' && kind==='system' && meta.raids.has(id) ? meta.raids.get(id).color :
             theme==='sovereignty' && kind==='system' && meta.battles.has(id) ? '#ffc197' :
             theme==='sovereignty' && kind==='system' && meta.watches.has(id)
             ? watchTint(meta.watches.get(id),meta.snapshot?.time)
@@ -1417,6 +1476,8 @@ export function mountStars(host, home, options) {
                     .join('')
                 : ''
     const watch = theme==='sovereignty' && p.kind==='system' && meta.watches.get(p.id)
+    const alerts = theme==='raids' && p.kind==='system' && meta.raids.get(p.id)
+    const detail = alerts ? alerts.entries.map(q=>`<small style="color:${q.color}">${esc(q.row.name)}　${q.label} · ${q.time}</small>`).join('') : ''
     const fights = theme==='sovereignty' && p.kind==='system' && meta.battles.get(p.id)
     const labor = theme==='workforce' && p.kind==='system' && meta.crew.get(p.id)
     const lode=p.kind==='system'&&meta.phasings[p.id]
@@ -1425,7 +1486,7 @@ export function mountStars(host, home, options) {
       tip,
       x,
       y,
-      html + (fights?fights.map(row=>'<small style="color:#ffc197">'+esc(battleSummary([row],true))+'</small>').join(''):'') + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
+      html + detail + (fights?fights.map(row=>'<small style="color:#ffc197">'+esc(battleSummary([row],true))+'</small>').join(''):'') + (watch?'<small>'+watchSummary(watch,true)+'</small>':'') + (labor ? '<small>'+laborSummary(labor)+'</small>' : '') + (p.kind === 'system' ? '<small>' + r.name + ' › ' + g.name + '</small>' : ''),
     )
   }
   function leave() {
@@ -1498,6 +1559,7 @@ export function mountStars(host, home, options) {
       if (atlas.locked()) return atlas.resize(cam)
       if (mode === 'range') focus('range', target, 0, cam)
       if (mode === 'trail') focus('trail', home, 0, cam)
+      if (mode === 'raids' && meta.raids.size) focus('raids',home,0,cam)
       if (mode === 'sovereignty' && meta.watches.size) focus('sovereignty',home,0,cam)
       if (mode === 'workforce' && meta.crew.size) focus('workforce',home,0,cam)
       if (mode === 'region' || mode === 'group') focus(mode, target, 0, cam)
@@ -1552,6 +1614,7 @@ export function mountStars(host, home, options) {
       meta.range = range
       leave()
       theme = v
+      if(theme==='raids'&&meta.raids.size) focus('raids',home)
       if(theme==='sovereignty'&&meta.watches.size) focus('sovereignty',home)
       if(theme==='workforce'&&meta.crew.size) focus('workforce',home)
       lens.redraw()
@@ -1580,6 +1643,9 @@ export function mountStars(host, home, options) {
       meta.files = charts
       meta.online = new Map((traffic?.live || []).map((r) => [r.id, r.total]))
       meta.owners = traffic?.ownership || {}
+      const fitAlerts = !meta.raids.size && theme==='raids'
+      meta.raids = publicRaids(traffic?.raids,traffic?.time)
+      if (fitAlerts && meta.raids.size) focus('raids',home)
       const fitDefense = !meta.watches.size && theme==='sovereignty'
       meta.watches = new Map((traffic?.watches||[]).map(d=>[d.realm,d]))
       meta.battles = galaxyBattles(traffic?.campaigns)

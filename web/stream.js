@@ -290,6 +290,15 @@ export function sceneDecoder({ privateFix = false } = {}) {
       }
       delete extra.heights
     }
+    if (extra?.silos) {
+      for(const [key, bay] of Object.entries(extra.silos)) {
+        const i=Number(key)
+        if(!Number.isInteger(i)||entities[i]?.kind!=='silo'||!Number.isSafeInteger(bay?.port)||bay.port<=0||
+          !Number.isSafeInteger(bay?.open)||!(bay.close>bay.open)||!(bay.shield>=0&&bay.shield<=30000)) throw Error('试剂仓状态无效')
+        entities[i].silo=bay
+      }
+      delete extra.silos
+    }
     if (extra?.chains) {
       for (const [key, status] of Object.entries(extra.chains)) {
         const i = Number(key)

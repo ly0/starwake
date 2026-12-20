@@ -40,6 +40,23 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "silo-"); ok {
+		r := siloField(t, w, clock, mode != "strike")
+		if mode == "cargo" {
+			*clock -= 300
+			r.openBeam(t, 1)
+			*clock += 300
+			steps(w, 5)
+			if len(w.hub.Wrecks) != 1 {
+				t.Fatal("cargo")
+			}
+			for _, wreck := range w.hub.Wrecks {
+				nearLoss(r.p[0], r.p[0].grid.find(wreck.entityID()), 2)
+			}
+		}
+		saveChartFixture(t, w, path, r.p...)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "orbital" {
 		r := orbitalTrial(t, w, clock)
 		saveChartFixture(t, w, path, r.p...)

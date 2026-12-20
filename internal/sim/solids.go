@@ -243,6 +243,11 @@ func (z *sector) solid() structure {
 	if z == nil {
 		return structure{}
 	}
+	// An orbital port has one planetary berth, distinct from station,
+	// gate and mission grids. The silo is offset from the planet anchor.
+	if e := z.coldStore; e != nil {
+		return structure{siloHull(), axis3{e.X, e.Y, e.Z}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
+	}
 	if z.linkNode != nil {
 		return structure{nodeHull(), axis3{}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
 	}

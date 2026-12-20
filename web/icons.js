@@ -16,6 +16,7 @@ const shapes = {
   battle: 'M2 6V3h5m10 0h5v3M2 18v3h5m10 0h5v-3M2 13h5l2-5 3 10 3-13 2 8h5',
   archive:'M4 7l8-5 8 5v10l-8 5-8-5V7l8 5 8-5m-8 5v10M8 5l8 5v4',
   quarry:'M6 3h10l5 7-3 9-9 2-7-7zM6 3l4 8-1 10m1-10 11-1',
+  silo:'M3 9l3-4h12l3 4v6l-3 4H6l-3-4ZM3 10h18M3 14h18M8 5v5m8-5v5m-8 4v5m8-5v5',
   signalNode:'M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0M3 12l9-10 9 10m-17 2 8 7 8-7M9 20h6M12 4v7m-2 0h4',
   habitat:'M3 14V7l9-5 9 5v7l-9 7zM8 10h8v4H8zm4-7v7m0 4v7M3 9l5 3m8 0 5-3',
   depot:'M3 7h18v12H3zM3 7l4-4h10l4 4M6 11h4v4H6zm8 0h4m-4 4h4',
@@ -153,6 +154,7 @@ export const icon = (name, size = 18) =>
   (hullSymbol(name) && silhouette(name,size)) ||
   `<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pathData(name)}"/></svg>`
 export const kinds = {
+  silo:'轨道试剂仓',
   signalNode:'指挥节点',
   billow:'环境云团',pylon:'作用塔',coffer:'储藏舱',remnant:'储藏舱残体',hole:'虫洞', rail:'加速轨道', cloud:'气云', archive:'密封容器',quarry:'矿群',habitat:'玩家设施',depot:'移动设施',
   landmark: '轨道设施',
@@ -179,6 +181,7 @@ export const kinds = {
 export const color = {
   billow:'#7ddcf1',pylon:'#f7b384',coffer:'#f4bc79',remnant:'#a4e7ac',hole:'#b9a7ff', rail:'#8de1ff', cloud:'#75decc', archive:'#fbd37f',quarry:'#ebb27c',habitat:'#92c8ff',depot:'#a0edc9',
   landmark: '#90eaef',
+  silo:'#ffb866',
   signalNode:'#ffd086',
   beacon: '#86c7e0',
   ferry: '#c7b8ff',

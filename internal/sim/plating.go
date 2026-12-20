@@ -189,6 +189,9 @@ func (z *sector) targetBands(e *Entity) condition {
 		// destructible reserve. Showing armour here implies a false target.
 		return defence(e.Shield, officerShield, 0, 0, 0, 0)
 	}
+	if e.Kind == "silo" {
+		return defence(e.Shield, siloShield, 0, 0, 0, 0)
+	}
 	if e.Immortal {
 		return condition{}
 	}

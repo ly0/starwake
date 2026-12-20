@@ -222,7 +222,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if (b.textContent !== short) b.textContent = short
       const d = pending(track)
         ? countdown(track)
-        : dist(e.distance) + (e.kind === 'signalNode' ? ' · ' + (e.chain?.status || '指挥节点') : detail ? '' : e.kind === 'asteroid' ? ' · ' + e.hp : e.maxHp ? ' · ' + e.hp + ' HP' : '')
+        : dist(e.distance) + (e.silo ? ' · 护盾 ' + Math.floor(e.silo.shield/3)/100 + '%' : e.kind === 'signalNode' ? ' · ' + (e.chain?.status || '指挥节点') : detail ? '' : e.kind === 'asteroid' ? ' · ' + e.hp : e.maxHp ? ' · ' + e.hp + ' HP' : '')
       if (small.textContent !== d) small.textContent = d
       small.dataset.brief = pending(track)
         ? track.waiting
@@ -483,6 +483,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         return
       }
       if (op === 'battle' && contact.chain?.war) return act('campaign', contact.chain.war.site)
+      if ((op === 'siloLink' || op === 'siloGuide') && contact.silo) return act(op, contact.id)
       if (op === 'tap' && contact.chain) return act('claimCourse', contact.id)
       if (op === 'commandHub' && contact.variant === 5129 && contact.chain?.war) return act('citadelVisit', contact.chain.war.site)
       if (op === 'takeShip') return act(op, menu.dataset.id)
@@ -525,6 +526,10 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       ['lock', shelter(s,id) || label(id), 'target', !!shelter(s,id)],
       ['focusTarget', '查看目标 · V', 'focus'],
     ]
+    if (e.silo) {
+      if (!s.self.docked) opts.push(['siloLink', s.self.reagent?.port === e.silo.port ? '断开接入…' : '接入余量仓…', 'silo'])
+      opts.push(['siloGuide', '试剂库存与排期', 'habitat'])
+    }
     if(e.chain){
       if(e.chain.war)opts.push(['battle','星座战役','signalNode'])
       if(!['battle','hardened','secure','closed'].includes(e.chain.war?.phase))opts.push(['tap','接管链控制','tune'])
