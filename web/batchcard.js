@@ -47,6 +47,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          a.branch==='flak'||a.id>=5374&&a.id<=5388?'近防工程 建筑工程系统 '+(a.role==='repel'||a.branch==='flak'?'点防御 防空 近防炮 破片 弹药 flak pds point defense':a.role==='drain'?'能量中和 毁电 capacitor warfare neutralizer':a.role==='cell'||a.role==='feed'?'电容 capacitor battery recharge':a.role==='grid'?'能量栅格 反应堆':'装甲'):
           a.branch==='siegeStock'||a.id>=5393&&a.id<=5398?'城防 驻港火控 建筑高槽 武器 弹药 '+({1546:'反旗舰 鱼雷 巡航 anti capital',1547:'多用途 missile multirole',1548:'制导炸弹 guided bomb'})[a.stats.family]:
           a.role==='prismDose'?'深渊 重构剂 突变质 抗性 震波器 mutaplasmid '+weatherShort[a.stats.weather]:
           a.role==='ringPulse'?'震波器 智能炸弹 炸弹 范围武器 范围杀伤 反导 弹幕 smartbomb smart bomb '+ringStat(a,'pulseOrigin',a.stats.pulseOrigin):
@@ -82,6 +83,7 @@ export const preflight = (s, b, a) =>
     : '无技能要求'
 
 export const statNames = {
+  reserveGJ:'基础电容',refillMS:'电容回充时间',cellTime:'回充时间修正',filterM:'信号半径基准',salvoUnits:'每轮弹耗',flakPct:'破片伤害倍率',
   fieldBonus:'制导炸弹周期缩短',radarRes:'建筑扫描分辨率',reloadMS:'装填时间',family:'匹配机架',exponent:'伤害衰减指数',expansion:'爆炸速度',band:'每类伤害',
   neutralGJ:'最大毁电量',signatureM:'信号半径增加',explosionRadius:'爆炸半径',
   scanPenalty: '扫描分辨率修正',
@@ -301,10 +303,16 @@ export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 import {tube,payload,guard,dropStat} from './dropdata.js'
 import {fieldOrigin} from './limiter.js'
 export function statValue(s, a, key, n) {
+  if(key==='reserveGJ'||a.branch==='power'&&['cell','neutralGJ'].includes(key))return num(n)+' GJ'
+  if(key==='refillMS')return num(n/1000)+' 秒'
+  if(key==='cellTime')return dots(100*n-100,1)+'%'
+  if(key==='salvoUnits')return num(n)+' 发'
+  if(key==='filterM')return n?num(n)+' m':'不受信号大小影响'
+  if(key==='flakPct')return dots(n/100,2)+' ×'
   if (key==='fieldBonus')return dots(n)+'%'
   if (key==='radarRes')return num(n)+' mm'
-  if (a.branch==='siegeStock'||a.id>=5393&&a.id<=5398) {
-    if(key==='family')return ({1546:'反旗舰',1547:'多用途',1548:'制导炸弹'})[n]
+  if (a.branch==='siegeStock'||a.branch==='flak'||a.id>=5393&&a.id<=5398||a.branch==='power') {
+    if(key==='family')return ({1546:'反旗舰',1547:'多用途',1548:'制导炸弹',4186:'点防御'})[n]
     if(key==='durationMS'||key==='reloadMS')return dots(n/1000)+' s'
     if(key==='band'||key==='hp')return num(n)+' HP'
     if(key==='explosionRadius'||key==='radiusM')return num(n)+' m'
@@ -514,13 +522,15 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
         a.branch==='siegeStock'&&['velocity','durationMS','radiusM','hp'].includes(k)?({velocity:'飞行速度',durationMS:'最长飞行时间',radiusM:'波及半径',hp:'结构值'})[k]:
         a.stats?.radarRes&&k==='locks'?'锁定通道':
         a.stats?.radarRes&&k==='reach'?'锁定距离':
-        a.branch==='guard'&&a.stats?.family&&k==='storage'?'弹仓容积':
+        (a.branch==='guard'||a.role==='repel')&&a.stats?.family&&k==='storage'?'弹仓容积':
+        a.branch==='power'&&a.role==='drain'&&k==='reach'?'最佳射程':
+        a.branch==='power'&&a.role==='repel'&&k==='radiusM'?'自外缘延伸':
         k==='radius' && (a.group==='base'||a.branch==='orbit'||a.group==='drone') ? '信号半径' : a.branch==='millHead' && k==='reachM' ? '基础服务半径' : a.group==='electronic' && moduleMarks[k] ? moduleMarks[k] : a.group === 'drone' && k === 'reach'
           ? a.role === 'support' || (a.branch === 'fighter' && !stats.strength)
             ? '感应上限'

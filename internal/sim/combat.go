@@ -159,7 +159,7 @@ func (z *sector) runCrew(frame uint64) {
 			if threat != nil {
 				a.Action, a.Target = "attack", threat.ID
 				_, inRange := z.follow(a, threat, npcDrive(4, 1900), z.npcReach(&a.Entity, 7))
-				if inRange && a.cooldown == 0 {
+				if inRange && a.cooldown == 0 && z.energize(&a.Entity, 2) {
 					hit := z.npcHit(&a.Entity, 14)
 					z.impact(&a.Entity, threat, "pulse", min(hit, threat.HP+threat.Shield))
 					z.hitPirate(threat, hit)
@@ -244,7 +244,7 @@ func (z *sector) hunt(a *npc, index int, phase float64) {
 	}
 	a.Action, a.Target = "attack", prey.ID
 	_, inRange := z.follow(a, &prey.ship, npcDrive(0, 1450), z.npcReach(&a.Entity, 6))
-	if inRange && a.cooldown == 0 {
+	if inRange && a.cooldown == 0 && z.energize(&a.Entity, 2) {
 		damage := 8 + 3*index
 		if z.info.Security < .5 {
 			damage += 5

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.241.0",
+  "version": "0.242.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -59,6 +59,7 @@
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
     "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
+    "test:guardring": "go test ./internal/sim -count=1 -run '^Test(Flak|HarborPower|Gantry)' && node tests/guardring.mjs",
     "test:bulwark": "go test ./internal/sim -count=1 -run '^Test(Wall|Fort)' && node tests/bulwark.mjs",
     "test:bombs": "go test ./internal/sim -count=1 -run '^Test(Ballistic|Drop|Defender|Bomb|FlightRack|FreeFlight|Hush)' && node tests/bombs.mjs",
     "test:limiter": "go test ./internal/sim -count=1 -run '^Test(Limiter|Focus|MovingField|MassCoil|SupplyOrigins)' && node tests/limiter.mjs",

@@ -237,7 +237,7 @@ func (g *operationGrid) feed(z *sector, u *npc) bool {
 	u.dropMarks()
 	u.Action, u.Target = "link", e.ID
 	_, near := z.follow(u, e, npcDrive(u.Class, 960), 7*z.npcLock(&u.Entity))
-	if g.scanVessel(z, u, e, -2-j) && near && u.cooldown == 0 {
+	if g.scanVessel(z, u, e, -2-j) && near && u.cooldown == 0 && z.energize(&u.Entity, 3) {
 		n := min(100-m.Cells[j], 22)
 		m.Cells[j] += n
 		z.impact(&u.Entity, e, "supply", n)

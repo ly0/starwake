@@ -285,7 +285,7 @@ func (z *sector) repel(c *escortRoute, frame uint64) {
 		angle := float64(frame%180)*math.Pi/90 + float64(i)*math.Pi*2/float64(len(c.foes))
 		goal := Entity{X: c.vessel.X + 4.18*math.Cos(angle), Y: c.vessel.Y + 4.18*math.Sin(angle)}
 		z.follow(u, &goal, npcDrive(1, 1950), 0)
-		if u.cooldown != 0 || !z.npcAccepts(&u.Entity, c.vessel.ID) || distance(&u.Entity, &c.vessel) > z.npcReach(&u.Entity, 6.3) {
+		if u.cooldown != 0 || !z.npcAccepts(&u.Entity, c.vessel.ID) || distance(&u.Entity, &c.vessel) > z.npcReach(&u.Entity, 6.3) || !z.energize(&u.Entity, 2) {
 			continue
 		}
 		u.cooldown = 7

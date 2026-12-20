@@ -20,35 +20,42 @@ const skin = (a, cls = '') =>
 export function available(s, r) {
   const family = item(s, r?.mount)?.stats?.family
   return family
-    ? [8324, 8325, 8326, 8327, 8328, 8329, 8330]
+    ? [8324, 8325, 8326, 8327, 8328, 8329, 8330, 8332]
         .map((id) => item(s, id))
         .filter((a) => a?.stats?.family === family)
     : []
 }
 export function fireBlock(s, v, r, t, src) {
-  const b = item(s, r?.clip.charge)
-  return !r
-    ? '请先安装城防发射器'
-    : r.block ||
-        (r.target
-          ? '请先停止连射'
-          : r.loading
-            ? '正在装填'
-            : r.next
-              ? '发射器冷却中'
-              : !b || !r.clip.units
-                ? '请先装填弹药'
-                : whyLocked(v, t) ||
-                  (t.left < 0
-                    ? '尚未锁定'
-                    : t.left > 0
-                      ? '锁定中 · ' + tracking(t.left)
-                      : t.reason ||
-                        (b.role === 'siegeBomb' && ['bomb', 'drone'].includes(src.get(t.id)?.kind)
-                          ? '制导炸弹需要舰船目标'
-                          : t.range > (b.stats.velocity * b.stats.durationMS) / 1000
-                            ? '超出弹药理论射程'
-                            : '')))
+  if (!r) return '请先安装驻港武器'
+  const m = item(s, r.mount),
+    b = item(s, r.clip.charge)
+  if (r.block) return r.block
+  if (r.target) return '请先停止连射'
+  if (r.loading) return '正在装填'
+  if (r.next) return '设备冷却中'
+  if (!m) return '正在同步设备'
+  if (r.cost > v.spec.energy) return '建筑电容不足 · 需要 ' + num(r.cost) + ' GJ'
+  if (m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
+  if (r.radius) return r.rounds ? '' : '破片弹不足一轮'
+  const why = whyLocked(v, t)
+  if (why) return why
+  if (t.left < 0) return '尚未锁定'
+  if (t.left > 0) return '锁定中 · ' + tracking(t.left)
+  if (t.reason) return t.reason
+  if (m.role === 'drain') {
+    if (!t.powered) return '目标没有可中和的电容'
+    if (t.range >= m.stats.reach + 3 * m.stats.lossM) return '超出中和范围'
+    return neutralYield(m.stats, t) ? '' : '目标信号过小'
+  }
+  if (b.role === 'siegeBomb' && ['bomb', 'drone'].includes(src.get(t.id)?.kind))
+    return '制导炸弹需要舰船目标'
+  return t.range > b.stats.velocity * b.stats.durationMS * 0.001 ? '超出弹药理论射程' : ''
+}
+function neutralYield(k, t) {
+  if (!t?.powered) return 0
+  const lost = Math.max(0, t.range - k.reach) / k.lossM,
+    scale = k.filterM ? Math.min(1, t.sig / k.filterM) : 1
+  return lost >= 3 ? 0 : Math.round(k.neutralGJ * 2 ** -(lost ** 2) * scale)
 }
 export const control = (op, label, why = '', cls = '', attrs = '') =>
   `<button type="button" data-bp="${op}" ${attrs} class="${cls}" ${why ? 'disabled title="' + esc(why) + '"' : ''}>${label}</button>`
@@ -59,7 +66,9 @@ export function gauge(r, m) {
     ? 1 - r.loading / (m?.stats.reloadMS || 1)
     : r.next
       ? 1 - r.next / r.delay
-      : (r.clip.units || 0) / Math.max(1, r.capacity)
+      : m?.role === 'drain'
+        ? 1
+        : (r.clip.units || 0) / Math.max(1, r.capacity)
   return `<i class="bp-meter${r.loading || r.next ? ' busy' : ''}"><i style="width:${Math.min(100, Math.max(0, 100 * progress))}%"></i></i>`
 }
 const running = (r) =>
@@ -71,12 +80,11 @@ const running = (r) =>
         ? '连射中'
         : r.next
           ? '冷却 ' + seconds(r.next)
-          : r.clip.units
+          : r.clip.units || (!r.radius && r.cost)
             ? '待命'
             : '空仓'
 export function hardware(s, v, active) {
-  if (!v.racks?.length)
-    return '<div class="bp-empty">高槽暂无发射器。请先在建筑装配中安装城防设备。</div>'
+  if (!v.racks?.length) return '<div class="bp-empty">高槽暂无武器。请先在建筑装配中安装城防设备。</div>'
   return v.racks
     .map((r, i) => {
       const a = item(s, r.mount),
@@ -84,7 +92,7 @@ export function hardware(s, v, active) {
       return control(
         'rack',
         `${skin(a)}<span><strong>${esc(trimName(a).replace('导弹发射器', '').replace('发射器', ''))}</strong>
- <small>${esc(b?.name.split(' · ')[0] || running(r))}${b ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
+ <small>${esc(a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
  <kbd>F${i + 1}</kbd>${gauge(r, a)}`,
         '',
         r.target ? 'armed' : '',
@@ -93,6 +101,75 @@ export function hardware(s, v, active) {
     })
     .join('')
 }
+export function balance(v, r) {
+  const u = v.spec
+  if (!(u.capacity > 0)) return ''
+  const f = Math.min(1, u.energy / u.capacity)
+  const cost = r?.cost || 0
+  const use = (v.racks || []).reduce(
+    (n, x) => n + (x.target && x.cost && !x.loading ? (x.cost * 1000) / x.delay : 0),
+    0,
+  )
+  const balance = u.flow - use
+  const colour = cost > u.energy ? 'bad' : balance < -0.1 ? 'loss' : ''
+  // Horizontal axis is charge, not elapsed time. Use y=(sqrt(x)-x)/.25.
+  const pts = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40
+    return (3 + 104 * t * t).toFixed(2) + ',' + (30 - 100 * t * (1 - t)).toFixed(2)
+  }).join(' ')
+  const tooltip =
+    '横轴是余量，纵轴是回充速度。25% 处达到峰值 ' +
+    dots(u.peak, 1) +
+    ' GJ/s。按持续启用的机架估算用量，不计换弹空档。'
+  return `<div class="bp-bank ${colour}" title="${tooltip}">
+  <div class="bp-charge"><span>建筑电容</span><b>${num(u.energy)} <small>/ ${num(u.capacity)} GJ</small></b></div>
+  <div class="bp-meter" role="meter" aria-label="建筑电容" aria-valuenow="${u.energy}" aria-valuemin="0" aria-valuemax="${u.capacity}"><i style="width:${f * 100}%"></i></div>
+  <div class="bp-rate"><svg viewBox="0 0 110 35" aria-hidden="true"><path d="M3,30H107M29,1V32" fill="none" stroke="#688596" opacity=".6"/>
+   <polyline points="${pts}" fill="none" stroke="#62bbda" stroke-width="1.35"/><circle cx="${3 + 104 * f}" cy="${30 - 100 * (Math.sqrt(f) - f)}" r="2.65" fill="currentColor"/></svg>
+   <span>${dots(f * 100, 1)}%<small>峰值 ${dots(u.peak, 1)}</small></span><span>${balance < 0 ? '−' : '+'}${dots(Math.abs(balance), 1)} GJ/s<small>回充 ${dots(u.flow, 1)} · 耗电 ${dots(use, 1)}</small></span></div>
+  </div>`
+}
+function techLabel(v) {
+  return `<div class="bp-source">${icon('skills', 15)}建筑工程系统 ${grade[v.spec.engineering]}　耗电 −${2 * v.spec.engineering}%</div>`
+}
+function drainPanel(v, a, r, t, src) {
+  const k = a.stats
+  const amount = neutralYield(k, t)
+  const scale = k.filterM && t ? Math.min(1, t.sig / k.filterM) : 1
+  const max = k.reach + 3 * k.lossM
+  const x = (n) => (4 + (232 * n) / max).toFixed(2)
+  const curve = Array.from({ length: 65 }, (_, i) => {
+    const meters = (max * i) / 64,
+      d = Math.max(0, meters - k.reach) / k.lossM
+    return x(meters) + ',' + (50 - 43 * 2 ** -(d * d)).toFixed(2)
+  }).join(' ')
+  const marker =
+    t?.powered && t.range < max
+      ? `<line x1="${x(t.range)}" x2="${x(t.range)}" y1="1" y2="50" stroke="#ffe3a2"/>
+   <circle cx="${x(t.range)}" cy="${50 - (43 * amount) / k.neutralGJ}" r="3.6" fill="#ffe3a2"/>`
+      : ''
+  return `${title('高槽 ' + String(r.slot + 1).padStart(2, '0'), running(r))}
+ <div class="bp-mount">${skin(a)}<div><small>${esc(a.name.split(' · ')[0])}</small><strong>${esc(trimName(a))}</strong><small>${seconds(r.delay)}　${num(r.cost)} GJ / 轮</small></div></div>
+ <div class="bp-clip"><div>${r.target ? '连续中和' : '无需弹药'} <b>${r.target ? esc(mark(src, r.target)) : r.next ? seconds(r.next) : '电容供能'}</b></div>${gauge(r, a)}${r.block ? '<p>' + esc(r.block) + '</p>' : ''}</div>
+ ${title('能量中和', '单轮上限')}
+ <div class="bp-facts">${pair('最佳射程', metres(k.reach)) + pair('失准距离', metres(k.lossM)) + pair('中和电量', num(k.neutralGJ) + ' GJ') + pair('信号基准', k.filterM ? metres(k.filterM) : '不限')}</div>
+ <div class="bp-neut">
+ <svg viewBox="0 0 240 61" role="img" aria-label="距离与中和量的关系">
+ <path d="M4,7H236M4,28.5H236M4,50H236M${x(k.reach)},2V52M${x(k.reach + k.lossM)},2V52" stroke="#577487" stroke-dasharray="2 4" fill="none"/>
+ <polygon points="4,50 ${curve} 236,50" fill="#3787ae" fill-opacity=".14"/>
+ <polyline points="${curve}" fill="none" stroke="#82d7ef" stroke-width="1.4"/>${marker}</svg>
+ <div><span>0</span><span>${metres(k.reach)} 全效</span><span>${metres(max)} 失效</span></div></div>
+ <div class="bp-facts">${pair('预计中和', t?.powered ? num(amount) + ' GJ' : '—') + pair('信号系数', t?.powered ? dots(scale * 100, 1) + '%' : '—')}</div>
+ <p class="bp-explain">${t && !t.powered ? '当前目标没有可中和的电容。' : '每轮开始时扣除。实际中和量受目标剩余电量限制。'}</p>
+ ${techLabel(v)}`
+}
+
+function flakPanel(v, r, k) {
+  return `<div class="bp-facts">
+ ${pair('外缘延伸', metres(k.radiusM)) + pair('混合伤害', num(r.volley) + ' HP') + pair('消耗 / 轮', num(k.salvoUnits) + ' 发') + pair('耗电 / 轮', num(r.cost) + ' GJ') + pair('余量', (r.rounds || 0) + ' 轮') + pair('可见风险', (r.exposed || 0) + ' 个目标')}
+ </div><p class="bp-explain"><b>全向齐射 · 可能命中友舰</b>　无需锁定。波及飞弹、探针和未受保护的舰船。范围内有 ${r.sheltered || 0} 个受保护目标。</p>${techLabel(v)}`
+}
+
 export function dataPanel(s, v, r, choice, t, src) {
   const a = item(s, r?.mount),
     b = item(s, r?.clip.charge),
@@ -102,6 +179,7 @@ export function dataPanel(s, v, r, choice, t, src) {
       title('建筑传感器') +
       '<div class="bp-empty">可进行目标锁定与监视。装设高槽武器后可在此管理弹仓。</div>'
     )
+  if (a.role === 'drain') return drainPanel(v, a, r, t, src)
   const st = a.stats
   const loading = r.loading || r.next ? '请等待当前周期结束' : r.target ? '请先停止连射' : ''
   const topup = b === q,
@@ -120,7 +198,7 @@ export function dataPanel(s, v, r, choice, t, src) {
       ),
     )
     .join('')
-  const stats = q?.stats
+  const stats = r.radius ? null : q?.stats
   const flight = stats ? stats.velocity * stats.durationMS * 0.001 : 0
   const splash = stats?.radiusM
   const damage = stats ? Math.round(stats.band * 4 * v.spec.gain) : 0
@@ -146,14 +224,19 @@ export function dataPanel(s, v, r, choice, t, src) {
  <small>周期 ${dots(r.delay / 1000, 3)} s　装填 ${st.reloadMS / 1000} s</small></div></div>
  <div class="bp-clip"><div>${esc(b?.name || '弹仓为空')} <b>${b ? `${r.clip.units || 0} / ${r.capacity}` : st.storage + ' m³'}</b></div>
  ${gauge(r, a)}
- ${r.target ? '<p>持续攻击 · ' + esc(mark(src, r.target)) + '</p>' : r.block ? '<p>' + esc(r.block) + '</p>' : ''}</div>
+ ${r.target ? (r.radius ? '<p>全向连续齐射</p>' : '<p>持续攻击 · ' + esc(mark(src, r.target)) + '</p>') : r.block ? '<p>' + esc(r.block) + '</p>' : ''}</div>
  ${title('公共储罐', '余量 · 枚')}<div class="bp-bay">${rounds}</div>
  <div class="bp-buttons">
  ${control('load', (topup ? '补满' : b ? '换弹' : '装填') + (amount ? ' × ' + amount : ''), blocked, 'bp-blue')}
  ${control('unload', '退弹', loading || (!b ? '弹仓已空' : ''))}</div>
  ${title(esc(q?.name || '弹药诸元'), room ? room + ' 枚满载' : '')}
- ${read}
+ ${
+   r.radius
+     ? flakPanel(v, r, st)
+     : read +
+       `
  <div class="bp-source">${icon('skills', 15)}建筑导弹系统 ${grade[v.spec.study]}　+${2 * v.spec.study}%</div>`
+ }`
 }
 const lockState = (c) =>
   c.left === 0 ? '已锁定' : c.left > 0 ? tracking(c.left) : c.reason ? '保护' : '许可'
@@ -210,12 +293,17 @@ export function contact(s, v, t, src, track) {
 export function status(s, v, t, r, src) {
   const reason = fireBlock(s, v, r, t, src)
   const label = r?.target
-    ? '持续攻击 · ' + mark(src, r.target)
+    ? r.radius
+      ? '连续齐射 · 可能命中友舰'
+      : '持续攻击 · ' + mark(src, r.target)
     : r?.loading
       ? '装填剩余 ' + seconds(r.loading)
       : r?.next
         ? '冷却剩余 ' + seconds(r.next)
-        : reason || '许可开火 · ' + mark(src, t.id)
+        : reason ||
+          (r?.radius
+            ? '可能命中友舰 · 范围内 ' + (r.exposed || 0) + ' 个可见目标'
+            : '许可开火 · ' + mark(src, t?.id))
   return `<div class="bp-permit"><i class="${r?.target ? 'armed' : reason ? 'hold' : 'free'}"></i><span title="${esc(label)}">${esc(label)}</span></div>
- ${control('once', '单发', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${r?.target ? control('halt', icon('stop', 15) + '停射', '', 'bp-hot') : control('repeat', '连射', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${control('cease', '全部停火', v.racks?.some((m) => m.target) ? '' : '无连续发射任务')}`
+ ${control('once', r?.radius ? '齐射' : r?.cost ? '中和' : '单发', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${r?.target ? control('halt', icon('stop', 15) + '停射', '', 'bp-hot') : control('repeat', '连射', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${control('cease', '全部停火', v.racks?.some((m) => m.target) ? '' : '无连续发射任务')}`
 }

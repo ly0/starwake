@@ -39,6 +39,12 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 		return "超出建筑锁定范围"
 	}
 	r := x.Parts[i]
+	if a := product(r.Item); engineeringGun(a) {
+		if flakGun(a) {
+			return "点防御炮会波及友舰，请先确认范围"
+		}
+		return z.startDrain(h, x, d, v, i, e, now, ms, repeat)
+	}
 	b := product(r.Clip.Charge)
 	if !wallStock(b) || wallCapacity(product(r.Item), b) == 0 {
 		return "请先装入匹配弹药"
@@ -82,6 +88,7 @@ func (z *sector) advanceDecks() {
 	}
 	h := &z.world.hub
 	h.Lock()
+	defer z.releasePulses()
 	defer h.Unlock()
 	now := z.world.now()
 	ms := z.world.gateTime()
@@ -125,16 +132,22 @@ func (z *sector) advanceDecks() {
 			}
 			r := x.Parts[i]
 			t := d.contact(plan.id)
+			a := product(r.Item)
+			flak := flakGun(a)
 			switch {
 			case !r.On || r.Item != plan.mount || r.Clip.Stamp != plan.stamp || r.Clip.Charge != plan.ammo:
 				stop("机架已变化")
-			case t == nil || t.ref != plan.subject || t.Left > 0:
+			case !flak && (t == nil || t.ref != plan.subject || t.Left > 0):
 				stop("锁定丢失")
-			case z.wallRight(t.ref, now) != "":
+			case !flak && z.wallRight(t.ref, now) != "":
 				stop("交战许可失效")
 			case r.Clip.Reload > ms || r.Clip.Cycle > ms:
 				continue
-			case r.Clip.Units == 0:
+			case r.Clip.Units < wallCount(a):
+				if flak && x.Locker[flakID]+r.Clip.Units < wallCount(a) {
+					stop("破片弹不足一轮")
+					continue
+				}
 				next := x.clone()
 				if why := next.stowRounds(i, plan.ammo, ms); why != "" {
 					stop(why)
@@ -144,6 +157,10 @@ func (z *sector) advanceDecks() {
 				plan.stamp = next.Parts[i].Clip.Stamp
 				d.repeats[i] = plan
 				p.notice(fmt.Sprintf("驻港火控 · 第 %d 位自动装填", i+1))
+			case flak:
+				if why := z.fireFlak(h, x, d, v, i, now, ms, true); why != "" {
+					stop(why)
+				}
 			default:
 				if why := z.fireWall(h, x, d, v, i, t.ref, now, ms, true); why != "" {
 					stop(why)
@@ -299,18 +316,7 @@ func (z *sector) wallImpact(f *wallFlight, target *Entity, now int64) {
 			z.impact(&f.base, e, "miss", 0)
 			continue
 		}
-		if z.battle != nil {
-			dmg = z.battle.applyResistance(e, [4]float64{1, 1, 1, 1}, dmg)
-		}
-		if victim := z.players[e.ID]; victim != nil {
-			victim.PendingTrace = now + 900
-			if p := z.players[f.solution.pilot]; p != nil {
-				p.PendingTrace = now + 900
-			}
-			z.hitPilotWith(victim, dmg, &f.base, &f.base, "nova")
-		} else {
-			z.weaponHit(actor, &f.base, e, dmg, "nova", rate)
-		}
+		z.wallDamage(actor, &f.base, e, dmg, rate, now)
 	}
 }
 

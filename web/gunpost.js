@@ -3,6 +3,7 @@ import { icon, esc, num, item } from './chartkit.js'
 import { metres } from './dropdata.js'
 import {
   available,
+  balance,
   board,
   contact,
   control,
@@ -78,6 +79,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     exterior = false,
     tactical = false,
     relief = null,
+    salvo = null,
     pending = null,
     v,
     t,
@@ -86,6 +88,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   const dismiss = () => {
     if (box.open) box.close()
     relief = null
+    salvo = null
   }
   const signal = (packet) => {
     if (
@@ -135,6 +138,20 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const op = e.target.closest('button')?.dataset.bp
     if (!op) return
     if (op === 'relieve' && relief) signal(relief)
+    if (op === 'authorize' && salvo) {
+      const a = deck()
+      const part = a?.racks?.find((m) => m.slot === salvo.slot)
+      if (
+        a?.session === salvo.runId &&
+        a.sequence === salvo.trade &&
+        part?.clip.stamp === salvo.price &&
+        part.mount === salvo.item &&
+        part.radius &&
+        !fireBlock(s, a, part, null, src)
+      ) {
+        signal(salvo)
+      } else toast('射击条件已变化，请重新核对', false)
+    }
     dismiss()
   })
   box.addEventListener('cancel', dismiss)
@@ -168,6 +185,8 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   }
   function depart() {
     if (!active()) return
+    if (salvo) dismiss()
+    s.perimeter = null
     lens.use(null)
     root.hidden = true
     document.body.classList.remove('fort-control')
@@ -224,6 +243,23 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const watch = a.filter((c) => c.left >= 0)
     const repeat = v.racks?.filter((q) => q.target)?.length || 0
     const home = esc(s.self.dockName || src.get(v.host)?.name || '港口')
+    s.perimeter = r?.radius ? { host: v.host, radius: r.radius, exposed: r.exposed || 0 } : null
+    if (salvo) {
+      if (
+        salvo.runId !== session ||
+        salvo.trade !== v.sequence ||
+        salvo.slot !== r?.slot ||
+        salvo.item !== r?.mount ||
+        r.clip.stamp !== salvo.price ||
+        fireBlock(s, v, r, null, src)
+      ) {
+        dismiss()
+        toast('当前机架已变化，已取消射击确认', false)
+      } else {
+        box.querySelector('[data-risk]').textContent = r.exposed || 0
+        box.querySelector('[data-safe]').textContent = r.sheltered || 0
+      }
+    }
     lens.use(v, t)
     write(
       'top',
@@ -251,7 +287,13 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     )
     write(
       'keys',
-      control('mag', icon('cargo', 15) + '弹仓', '', '', `aria-pressed="${drawer === 'mag'}"`) +
+      control(
+        'mag',
+        icon('cargo', 15) + (r?.cost ? '机架' : '弹仓'),
+        '',
+        '',
+        `aria-pressed="${drawer === 'mag'}"`,
+      ) +
         control('reset', icon('focus', 15) + (lens.track() ? '港区' : '复位')) +
         control(
           'list',
@@ -267,7 +309,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     )
     write('list', board(s, v, t, src, filter))
     write('track', contact(s, v, t, src, lens.track()))
-    write('left', s.products ? dataPanel(s, v, r, picked, t, src) : titleCatalog())
+    write('left', balance(v, r) + (s.products ? dataPanel(s, v, r, picked, t, src) : titleCatalog()))
     write('weapons', hardware(s, v, r))
     write('fire', status(s, v, t, r, src))
     root.dataset.drawer = drawer
@@ -287,7 +329,12 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const hit = s.impacts?.findLast(
       (e) => e.source === v.host && e.amount > 0 && performance.now() * 0.001 - e.start < 2.8,
     )
-    write('feed', hit ? `<b>${num(hit.amount)} HP</b> 命中 ${esc(mark(src, hit.victim))}` : '')
+    write(
+      'feed',
+      hit
+        ? `<b>${num(hit.amount)} ${hit.effect === 'siphon' ? 'GJ</b> 中和' : 'HP</b> 命中'} ${esc(mark(src, hit.victim))}`
+        : '',
+    )
   }
   function titleCatalog() {
     return s.productIssue ? control('retry', '重新读取弹药目录') : '正在同步公共储罐…'
@@ -298,9 +345,14 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     sync()
   }
   function order(mode, unit = r, aim = t?.id) {
-    if (!active() || deck()?.session !== session) return
+    if (!active() || box.open || deck()?.session !== session) return
     const packet = { mode, ref: v.post, runId: session, trade: v.sequence }
-    if (['lock', 'unlock', 'once', 'repeat'].includes(mode)) {
+    const wide = unit?.radius && (mode === 'once' || mode === 'repeat')
+    if (wide) {
+      const why = fireBlock(s, v, unit, null, src)
+      if (why) return toast(why, false)
+      packet.mode = mode === 'once' ? 'scatter' : 'scatterRepeat'
+    } else if (['lock', 'unlock', 'once', 'repeat'].includes(mode)) {
       if (!aim || aim !== t?.id) return toast('请重新选择目标', false)
       packet.target = aim
       if (mode === 'lock') {
@@ -323,6 +375,18 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         value: m.units || 0,
       })
       if (mode === 'load') packet.origin = loads.get(unit.slot)
+    }
+    if (wide) {
+      const a = item(s, unit.mount)
+      salvo = packet
+      box.innerHTML = `<h3 id="relief-title">${mode === 'once' ? '点防御齐射' : '持续点防御'} · 友舰风险</h3>
+        <p>${esc(a.name)} 将向建筑外缘 ${metres(a.stats.radiusM)} 内全向开火。<br>
+        可见目标中有 <b data-risk>${unit.exposed || 0}</b> 个可能被击中，另有 <b data-safe>${unit.sheltered || 0}</b> 个受保护。隐形舰船也可能受损。</p>
+        <p>每轮消耗 <b>${num(a.stats.salvoUnits)} 发</b> 和 <b>${num(unit.cost)} GJ</b>。${mode === 'repeat' ? '每 ' + seconds(unit.delay) + ' 再次齐射，自动从公共储罐补弹。按 X 全部停火。' : '本次发射一轮。'}目标进出会改变实际命中。</p>
+        <div>${control('cancel', '取消')}${control('authorize', mode === 'once' ? '确认齐射' : '确认持续齐射', '', 'bp-danger')}</div>`
+      box.showModal()
+      box.querySelector('button').focus()
+      return
     }
     signal(packet)
   }
@@ -374,6 +438,16 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
   function key(e) {
     if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
     e.stopImmediatePropagation()
+    if (box.open) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        dismiss()
+      } else if (e.code === 'KeyX') {
+        dismiss()
+        order('cease')
+      } else if (/^F[1-8]$/.test(e.key)) e.preventDefault()
+      return
+    }
     if (['Tab', 'Enter', ' '].includes(e.key)) return
     e.preventDefault()
     if (e.repeat) return

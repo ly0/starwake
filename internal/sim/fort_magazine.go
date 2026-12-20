@@ -13,13 +13,13 @@ const (
 )
 
 func wallRack(a *article) bool {
-	return a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
+	return engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
 }
 func wallStock(a *article) bool {
-	return a != nil && a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast
+	return a != nil && (a.ID == flakID || a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast)
 }
 func wallCapacity(rack, round *article) int {
-	if !wallRack(rack) || !wallStock(round) || rack.n("family") != round.n("family") {
+	if !wallRack(rack) || !wallStock(round) || rack.n("family") == 0 || rack.n("family") != round.n("family") {
 		return 0
 	}
 	return rack.n("storage") * 1000 / round.Volume
@@ -61,6 +61,14 @@ func (x *stead) gunner(h *clearingHouse, id string) bool {
 func (x *stead) wallRestriction(a *article) string {
 	if !wallRack(a) || !x.fixed() || x.model().n("radarRes") == 0 {
 		return "此设备不属于驻港武器"
+	}
+	if flakGun(a) {
+		if x.model().n("size") < 3 {
+			return "点防御炮需要大型或超大型建筑"
+		}
+		if x.security() >= .5 {
+			return "高安航区禁止上线点防御炮"
+		}
 	}
 	if a.Role == "picket" {
 		if x.model().n("size") < 3 {
@@ -141,20 +149,26 @@ func (x *stead) stowRounds(i, id int, ms int64) string {
 }
 
 type wallSpec struct {
-	Resolution int     `json:"resolution"`
-	Locks      int     `json:"locks"`
-	Distance   int     `json:"distance"`
-	Bonus      int     `json:"bonus"`
-	Study      int     `json:"study"`
-	Gain       float64 `json:"gain"`
-	Period     float64 `json:"period"`
+	Engineering int     `json:"engineering"`
+	Energy      int     `json:"energy"`
+	Capacity    int     `json:"capacity"`
+	Refill      int     `json:"refillMS"`
+	Peak        float64 `json:"peak"`
+	Flow        float64 `json:"flow"`
+	Resolution  int     `json:"resolution"`
+	Locks       int     `json:"locks"`
+	Distance    int     `json:"distance"`
+	Bonus       int     `json:"bonus"`
+	Study       int     `json:"study"`
+	Gain        float64 `json:"gain"`
+	Period      float64 `json:"period"`
 }
 
 // Penalise the strongest and weakest effects in each attribute family
 // independently. The skill and the base installation role are not modules.
 func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	b := x.model()
-	v := wallSpec{Resolution: b.n("radarRes"), Distance: b.n("reach"), Locks: b.n("locks"), Bonus: b.n("fieldBonus"), Study: p.subject(siegeCourse)}
+	v := wallSpec{Engineering: p.subject(engineeringCourse), Resolution: b.n("radarRes"), Distance: b.n("reach"), Locks: b.n("locks"), Bonus: b.n("fieldBonus"), Study: p.subject(siegeCourse)}
 	var damage, fire, locking, reach []float64
 	for _, part := range x.Parts {
 		if !part.On || part.Done > now {
@@ -178,6 +192,9 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	return v
 }
 func (v wallSpec) cycle(a *article) int {
+	if engineeringGun(a) {
+		return a.n("cycleMS")
+	}
 	k := v.Period
 	if a.Role == "picket" {
 		k *= 1 - float64(v.Bonus)/100
@@ -203,10 +220,20 @@ func (x *stead) spendShell(i int, now int64, v wallSpec) string {
 	if m.Cycle > now || m.Reload > now {
 		return "发射或装弹尚未结束"
 	}
-	if wallCapacity(a, product(m.Charge)) == 0 || m.Units <= 0 {
-		return "弹仓已空"
+	units := wallCount(a)
+	if units > 0 {
+		if wallCapacity(a, product(m.Charge)) == 0 || m.Units <= 0 {
+			return "弹仓已空"
+		}
+		if m.Units < units {
+			return fmt.Sprintf("本轮需要 %d 发，弹仓仅有 %d 发", units, m.Units)
+		}
 	}
-	m.Units--
+	cost := v.cost(a)
+	if !x.drawStationCell(now, cost) {
+		return fmt.Sprintf("建筑电容不足 · 需要 %d GJ", cost)
+	}
+	m.Units -= units
 	m.Cycle = now + int64(v.cycle(a))
 	m.Stamp = x.Rev + 1
 	return ""

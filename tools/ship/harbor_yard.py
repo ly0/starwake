@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if 5374 <= k <= 5382 or k in (5385,5386,8332):
+        from guard_ring import emit
+        emit(k)
+        return
     if branch == 'siegeStock' or 5393 <= k <= 5398:
         from breakwater import emit
         emit(k)

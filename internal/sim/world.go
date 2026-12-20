@@ -38,6 +38,7 @@ type World struct {
 type sector struct {
 	fireDecks         map[int64]*fireDeck
 	wallFlights       []*wallFlight
+	wallPulses        []wallPulse
 	carriers          map[*pilot]bool
 	nodes             map[int64]*Entity
 	focused           map[*Entity]focusLock

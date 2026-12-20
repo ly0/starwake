@@ -86,7 +86,25 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='siegeStock'){
+  if(a.branch==='flak'){
+    headline='公共储罐 · 点防御破片弹'
+    hint='交入公共储罐后由驻港值守员装填，每轮消耗 200 发。点防御会波及友舰。'
+    kit=[5385,5386]
+  } else if(a.branch==='power'&&a.role==='repel'){
+    const b=a.stats
+    headline='建筑高槽 · 全向点防御'
+    hint='大型及超大型建筑限装一门，高安禁止上线。无需锁定，每轮消耗 '+b.salvoUnits+' 发，从建筑外缘延伸 '+b.radiusM/1000+' km。一次齐射造成 '+(10*b.flakPct)+' HP 混合伤害，可能命中友舰。'
+    kit=[8333]
+    next.push(8332)
+  } else if(a.branch==='power'&&a.role==='drain'){
+    headline='建筑高槽 · 能量中和'
+    hint='由驻港值守员锁定目标，每轮开始时中和电容。超过最佳射程后衰减，超出三个失准距离就会停机。'+(a.stats.filterM?'小于信号基准时按比例折减。':'')+'建筑工程系统每级降低 2% 耗电。'
+    kit=[8333]
+  } else if(a.branch==='power'&&(a.role==='cell'||a.role==='feed')){
+    headline='建筑工程 · 储能系统'
+    hint=a.role==='cell'?'提高建筑电容上限。装配后新增的容量须经回充补满。':'缩短回充时间，多件依次相乘。余量为上限的四分之一时回充最快。'
+    next.push(5376,5377,5385)
+  } else if(a.branch==='siegeStock'){
     headline='港务采购 · 驻港火控'
     const b=a.stats
     const guided=b.radiusM?'落点周围 '+b.radiusM/1000+' km 内的舰船均可能被波及。':''

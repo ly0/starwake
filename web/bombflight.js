@@ -125,6 +125,70 @@ function star() {
   )
 }
 
+// Spherical batteries fire two hundred detonators. Each group advances
+// along a fixed bearing in scene space, with a secondary lateral spray at
+// the *outer* edge. Reuse one buffer across shots and camera changes.
+let sparks
+function defenceTraces() {
+  if (!sparks) {
+    const axis = [],
+      spray = [],
+      params = []
+    for (let j = 0; j < 200; j++) {
+      const y = 1 - (j + 0.5) * 0.01,
+        r = Math.sqrt(1 - y * y),
+        q = 2.39996323 * j
+      for (let i = 0; i < 9; i++) {
+        const angle = 2.39996323 * (i + j),
+          a = Math.cos(angle),
+          b = Math.sin(angle)
+        for (let end = 0; end < 2; end++) {
+          axis.push(r * Math.cos(q), y, r * Math.sin(q))
+          spray.push(
+            -Math.sin(q) * a + y * Math.cos(q) * b,
+            -r * b,
+            Math.cos(q) * a + y * Math.sin(q) * b,
+          )
+          params.push(i === 0 ? 0 : 1, end, ((119 * j + 43 * i) % 173) / 173, ((j * 97) % 199) / 199)
+        }
+      }
+    }
+    sparks = new T.BufferGeometry()
+    sparks.setAttribute('position', new T.Float32BufferAttribute(axis, 3))
+    sparks.setAttribute('drift', new T.Float32BufferAttribute(spray, 3))
+    sparks.setAttribute('pack', new T.Float32BufferAttribute(params, 4))
+  }
+  const obj = new T.LineSegments(
+    sparks,
+    new T.ShaderMaterial({
+      ...ornament,
+      uniforms: { pigment: { value: new T.Color() }, phase: { value: 0 } },
+      vertexShader: `
+      attribute vec3 drift;
+      attribute vec4 pack;
+      uniform float phase;
+      varying float glow;
+      void main(){
+        float age=(phase-.21*pack.w)*1.32;
+        bool split=pack.x>.5;
+        float k=clamp(split?(age-.36)*1.65:age*2.78,0.,1.);
+        float v=max(0.,k-pack.y*(split?.155:.19));
+        vec3 p=position*mix(.38,1.,split?1.:v);
+        if(split)p+=v*((pack.z-.54)*.086*position+(.031+.055*pack.z)*drift);
+        glow=(1.-pack.y*.97)*(1.-smoothstep(.6,1.,k))*(split?.54:1.8);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader: `
+      uniform vec3 pigment;
+      varying float glow;
+      void main(){gl_FragColor=vec4(glow*(pigment+vec3(.33,.31,.23)*glow),1.);}
+    `,
+    }),
+  )
+  obj.frustumCulled = false
+  return obj
+}
+
 export function bombFlight(scene, canvas) {
   const group = new T.Group()
   const bodies = shotModels(group, canvas)
@@ -196,6 +260,12 @@ export function bombFlight(scene, canvas) {
     quiet = still
     for (const p of pools.values()) p.index = 0
     let next = ''
+    const defence = s.perimeter
+    if (defence && s.self?.defenseDeck?.host === defence.host && actors.get(defence.host)) {
+      const anchor = actors.get(defence.host).obj.position
+      field(anchor, defence.exposed ? '#f6b877' : '#81cadd', defence.radius * 0.001, quiet ? 0.27 : 0.42)
+      next = 'perimeter'
+    }
     const bay = dropData(s)
     if (bay?.b && !bay.run && !guard(bay.a) && dropZone(s.scene.sector)) {
       const aim = aimPoint(s)
@@ -212,24 +282,37 @@ export function bombFlight(scene, canvas) {
     let liveShots = 0
     for (const h of s.scene?.hazards || []) {
       if ((h.shape === 'batteryMissile' || h.shape === 'guidedBomb') && h.from && h.to && h.next) {
-        const guided=h.shape==='guidedBomb'
-        const tracked=s.id===h.mark || s.self?.defenseDeck?.host===h.sender || s.selected===h.mark
-        if (++liveShots>(quiet?32:70) && !tracked)continue
-        tangent(h,t-s.received,from,to,vector)
-        const lens=s.gunPost?.salvo()===h.key
-        const range=cam.position.distanceTo(from)
-        const shown=bodies.frame(h,from,vector,range,lens,quiet?0:t%2048)
-        if (shown) from.addScaledVector(vector,-.8*roundBody(h)/Math.max(.001,vector.length()))
-        tail.copy(from).addScaledVector(vector,guided?-1.1:-.42)
-        const color=!h.mark?'#96adc2':h.mark===s.id?'#ff9855':hue(h.weapon)
-        if (h.mark&&guided&&h.radius>0&&(tracked||globes<3)) {
-          field(to,color,h.radius*.001,tracked?.88:.52,-1,quiet?1:.96+.05*Math.sin(t*5))
+        const guided = h.shape === 'guidedBomb'
+        const tracked =
+          s.id === h.mark || s.self?.defenseDeck?.host === h.sender || s.selected === h.mark
+        if (++liveShots > (quiet ? 32 : 70) && !tracked) continue
+        tangent(h, t - s.received, from, to, vector)
+        const lens = s.gunPost?.salvo() === h.key
+        const range = cam.position.distanceTo(from)
+        const shown = bodies.frame(h, from, vector, range, lens, quiet ? 0 : t % 2048)
+        if (shown) from.addScaledVector(vector, (-0.8 * roundBody(h)) / Math.max(0.001, vector.length()))
+        tail.copy(from).addScaledVector(vector, guided ? -1.1 : -0.42)
+        const color = !h.mark ? '#96adc2' : h.mark === s.id ? '#ff9855' : hue(h.weapon)
+        if (h.mark && guided && h.radius > 0 && (tracked || globes < 3)) {
+          field(
+            to,
+            color,
+            h.radius * 0.001,
+            tracked ? 0.88 : 0.52,
+            -1,
+            quiet ? 1 : 0.96 + 0.05 * Math.sin(t * 5),
+          )
           globes++
         }
-        if (!shown&&h.mark&&(tracked||guided))line(from,to,color,tracked?.8:.45)
-        if(!lens)line(tail,from,color,1.72,true)
-        shine(from,color,quiet?24:Math.min(85,(guided?53:31)+130/Math.max(1,range)),shown?1.25:1.65)
-        next=guided?'guided':'battery'
+        if (!shown && h.mark && (tracked || guided)) line(from, to, color, tracked ? 0.8 : 0.45)
+        if (!lens) line(tail, from, color, 1.72, true)
+        shine(
+          from,
+          color,
+          quiet ? 24 : Math.min(85, (guided ? 53 : 31) + 130 / Math.max(1, range)),
+          shown ? 1.25 : 1.65,
+        )
+        next = guided ? 'guided' : 'battery'
         continue
       }
       if ((h.shape !== 'bomb' && h.shape !== 'defender') || !h.from || !h.to || !h.mark) continue
@@ -271,8 +354,26 @@ export function bombFlight(scene, canvas) {
     for (let j = (s.impacts?.length || 0) - 1; j >= 0 && flashes < (quiet ? 3 : 8); j--) {
       const e = s.impacts[j],
         age = t - e.start
+      if (e.burst?.shape === 'flak' && age >= 0 && age < 1.42) {
+        const k = age / 1.42,
+          r = e.burst.radius * 0.001
+        place(to, e.burst.from)
+        if (!quiet) {
+          const shot = take(defenceTraces, '#ffd58d', to)
+          shot.scale.setScalar(r)
+          shot.rotation.y = (e.burst.key % 1024) * 2.39996323
+          shot.material.uniforms.phase.value = k
+        }
+        field(to, '#ffb467', r, (quiet ? 0.24 : 0.7) * (1 - k) ** 1.5, quiet ? 0.5 : k)
+        next = 'flak'
+        flashes++
+        continue
+      }
       const hit = e.effect === 'intercept'
-      if (!(age >= 0 && age < 1.42) || (!hit && (e.effect !== 'detonate' || !['bomb','guidedBomb'].includes(e.burst?.shape))))
+      if (
+        !(age >= 0 && age < 1.42) ||
+        (!hit && (e.effect !== 'detonate' || !['bomb', 'guidedBomb'].includes(e.burst?.shape)))
+      )
         continue
       if (hit) to.set(e.x, e.z || 0, -e.y)
       else place(to, e.burst.from)

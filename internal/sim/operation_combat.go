@@ -369,7 +369,7 @@ func (g *operationGrid) hostileRepair(z *sector, u *npc) bool {
 	u.dropMarks()
 	u.Action, u.Target = "link", low.ID
 	_, near := z.follow(u, &low.Entity, npcDrive(1, 1500), 6*z.npcLock(&u.Entity))
-	if g.scanVessel(z, u, &low.Entity, g.meta[&low.Entity].Slot) && near && u.cooldown == 0 {
+	if g.scanVessel(z, u, &low.Entity, g.meta[&low.Entity].Slot) && near && u.cooldown == 0 && z.energize(&u.Entity, 3) {
 		z.mendVessel(&u.Entity, &low.Entity, 3+g.record.plan().Grade*2)
 		u.cooldown = 14
 	}
@@ -386,7 +386,7 @@ func (g *operationGrid) fireAlly(z *sector, u *npc, m operationUnit) bool {
 	u.Action, u.Target = "attack", e.ID
 	u.dropMarks()
 	_, near := z.follow(u, e, npcDrive(0, 870), z.npcReach(&u.Entity, 6.5))
-	if !g.scanVessel(z, u, e, -1) || u.cooldown != 0 || !near {
+	if !g.scanVessel(z, u, e, -1) || u.cooldown != 0 || !near || !z.energize(&u.Entity, 3) {
 		return true
 	}
 	if m.Role == "drain" && v.plan().Rule == "charge" {
@@ -482,7 +482,7 @@ func (g *operationGrid) moveEnemies(z *sector, frame uint64) {
 			m.Mark, m.Acquire = 0, 0
 			g.meta[&u.Entity] = m
 		}
-		if a.Rule == "swarm" && frame%20 == 0 && u.HP < u.MaxHP/2 {
+		if a.Rule == "swarm" && frame%20 == 0 && u.HP < u.MaxHP/2 && z.energize(&u.Entity, 1) {
 			z.mendVessel(&u.Entity, &u.Entity, 5)
 		}
 		prey := g.choose(z, u, frame, m)
@@ -502,7 +502,7 @@ func (g *operationGrid) moveEnemies(z *sector, frame uint64) {
 		}
 		if u.Variant == 4 && !u.Immortal && v.Pulse == 0 {
 			v.PulseDelay--
-			if v.PulseDelay <= 0 {
+			if v.PulseDelay <= 0 && z.energize(&u.Entity, 4) {
 				v.Pulse = 24
 				v.PulseDelay = 92
 				if u.HP*2 < u.MaxHP {
@@ -512,7 +512,7 @@ func (g *operationGrid) moveEnemies(z *sector, frame uint64) {
 				z.announce("警报 · 敌方脉冲将在 4.8 秒后引爆，驶离标记区")
 			}
 		}
-		if u.cooldown > 0 || distance(&u.Entity, &prey.ship) > reach {
+		if u.cooldown > 0 || distance(&u.Entity, &prey.ship) > reach || !z.energize(&u.Entity, 3) {
 			continue
 		}
 		g.disrupt(z, u, prey, m)

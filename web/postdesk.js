@@ -742,8 +742,12 @@ function rack(s, v, b, y, d) {
     return powerDesk(s,v,b,y,d,why,{work,shopChoice,fieldStock,localSale,fits:(type)=>fitChoice(type,m)})
   }
   const lock = a && (why || (!fieldStock(b, y, a.id) ? '没有可安装的库存' : ''))
-  const ordnanceBlock = (part,offline=false) => part?.stats?.family!==1548 ? '' :
-    m.stats?.size<3?'制导炸弹发射器需要大型或超大型建筑':!offline&&stars[y.system]?.security>=.5?'高安航区禁止上线制导炸弹发射器':''
+  const ordnanceBlock = (part,offline=false) => {
+    const kind=({1548:'制导炸弹发射器',4186:'点防御炮'})[part?.stats?.family]
+    if (!kind) return ''
+    if (m.stats?.size<3) return kind+'需要大型或超大型建筑'
+    return !offline&&stars[y.system]?.security>=.5 ? '高安航区禁止上线'+kind : ''
+  }
   const fitting = a && a.role !== 'heart'
   return `<div class="ct-dual">
  <div>${loadSheet(s, v, y, m)}
@@ -756,7 +760,7 @@ function rack(s, v, b, y, d) {
        const busy = why || (p.done > s.now() ? '锚定中' : '')
        const state = p.done > s.now() ? when(s, p.done) : p.on ? '在线' : '离线'
        const mag = p.clip
-       const rounds = i.stats?.family && i.branch==='guard' ? (mag?.charge?'　'+esc(item(s,mag.charge).name.split(' · ')[0])+' × '+num(mag.units||0):'　空仓') : ''
+       const rounds = i.stats?.family && (i.branch==='guard'||i.role==='repel') ? (mag?.charge?'　'+esc(item(s,mag.charge).name.split(' · ')[0])+' × '+num(mag.units||0):'　空仓') : ''
        const busyUntil=Math.max(mag?.cycle||0,mag?.reload||0)/1000
        return line(
          s,

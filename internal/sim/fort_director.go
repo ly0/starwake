@@ -24,6 +24,7 @@ type wallTrigger struct {
 	subject            *Entity
 }
 type wallTrack struct {
+	Powered   bool   `json:"powered,omitempty"`
 	ID        string `json:"id"`
 	Reason    string `json:"reason,omitempty"`
 	Range     int    `json:"range"`
@@ -33,16 +34,21 @@ type wallTrack struct {
 	Left      int    `json:"left"` // -1 if unassigned
 }
 type wallUnit struct {
-	Slot     int          `json:"slot"`
-	Mount    int          `json:"mount"`
-	Block    string       `json:"block,omitempty"`
-	Clip     wallMagazine `json:"clip"`
-	Capacity int          `json:"capacity"`
-	Delay    int          `json:"delay"`
-	Next     int          `json:"next,omitempty"`
-	Loading  int          `json:"loading,omitempty"`
-	Target   string       `json:"target,omitempty"`
-	Volley   int          `json:"volley"`
+	Cost      int          `json:"cost,omitempty"`
+	Rounds    int          `json:"rounds,omitempty"`
+	Radius    int          `json:"radius,omitempty"`
+	Exposed   int          `json:"exposed,omitempty"`
+	Sheltered int          `json:"sheltered,omitempty"`
+	Slot      int          `json:"slot"`
+	Mount     int          `json:"mount"`
+	Block     string       `json:"block,omitempty"`
+	Clip      wallMagazine `json:"clip"`
+	Capacity  int          `json:"capacity"`
+	Delay     int          `json:"delay"`
+	Next      int          `json:"next,omitempty"`
+	Loading   int          `json:"loading,omitempty"`
+	Target    string       `json:"target,omitempty"`
+	Volley    int          `json:"volley"`
 }
 type deckStatus struct {
 	Post      int64       `json:"post"`
@@ -103,13 +109,16 @@ func (z *sector) deckBlock(h *clearingHouse, x *stead, p *pilot, now int64) stri
 	return ""
 }
 func (z *sector) wallVisible(e *Entity) bool {
+	return z.wallPresent(e, false)
+}
+func (z *sector) wallPresent(e *Entity, area bool) bool {
 	if e == nil || z.objects[e.ID] != e || e.Action == "slip" || e.Docked || e.MaxHP > 0 && e.HP <= 0 {
 		return false
 	}
 	switch e.Kind {
 	case "player":
 		p := z.players[e.ID]
-		return p != nil && e == &p.ship && !p.Docked && !p.masked() && !p.crossing() && p.Action != "slip" && p.Hull > 0
+		return p != nil && e == &p.ship && !p.Docked && (area || !p.masked()) && !p.crossing() && p.Action != "slip" && p.Hull > 0
 	case "drone", "vacant", "trader", "guard", "pirate", "warden", "raider", bombKind:
 		return true
 	}
@@ -119,7 +128,10 @@ func (z *sector) wallVisible(e *Entity) bool {
 // Structure safety is always green. Neither the gunner's personal limited
 // engagements nor changing the safety on a parked ship release this interlock.
 func (z *sector) wallRight(e *Entity, now int64) string {
-	if !z.wallVisible(e) {
+	return z.wallPolicy(e, now, false)
+}
+func (z *sector) wallPolicy(e *Entity, now int64, area bool) string {
+	if !z.wallPresent(e, area) {
 		return "目标已离场"
 	}
 	if _, immune := z.disposition(e, now); immune || e.Immortal {
@@ -130,7 +142,7 @@ func (z *sector) wallRight(e *Entity, now int64) string {
 		return ""
 	case "player", "drone":
 		p := z.principal(e)
-		if p == nil || p.Docked && e.Kind == "player" || p.masked() || p.crossing() || p.Action == "slip" {
+		if p == nil || p.Docked && e.Kind == "player" || (!area && p.masked()) || p.crossing() || p.Action == "slip" {
 			return "目标不可用"
 		}
 		if schoolSpace(z.info.ID) {
@@ -231,10 +243,11 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 	out.Session = d.token
 	out.Sequence = d.edits
 	v := x.wallParameters(p, now)
+	v.meter(x, ms)
 	out.Spec = &v
 	out.Stock = stockpile{}
-	for i := siegeFirst; i <= siegeLast; i++ {
-		if x.Locker[i] > 0 {
+	for i := siegeFirst; i <= flakID; i++ {
+		if wallStock(product(i)) && x.Locker[i] > 0 {
 			out.Stock[i] = x.Locker[i]
 		}
 	}
@@ -244,8 +257,11 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 			continue
 		}
 		m := r.Clip
-		q := wallUnit{Slot: i, Mount: r.Item, Clip: m, Capacity: wallCapacity(a, product(m.Charge)), Delay: v.cycle(a),
+		q := wallUnit{Cost: v.cost(a), Slot: i, Mount: r.Item, Clip: m, Capacity: wallCapacity(a, product(m.Charge)), Delay: v.cycle(a),
 			Next: int(max(0, m.Cycle-ms)), Loading: int(max(0, m.Reload-ms)), Volley: v.power(product(m.Charge))}
+		if engineeringGun(a) {
+			q.Volley = a.n("neutralGJ")
+		}
 		if why := x.wallRestriction(a); why != "" {
 			q.Block = why
 		} else if !r.On || r.Done > now {
@@ -261,12 +277,16 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		if !z.wallVisible(e) {
 			continue
 		}
-		row := wallTrack{ID: e.ID, Range: int(math.Round(distance(base, e) * 1000)), Signature: max(1, z.signature(e)), Speed: int(math.Round(z.movingMark(e).v.length() * 1000)), Left: -1, Reason: z.wallRight(e, now)}
+		row := wallTrack{Powered: z.activeBus(e), ID: e.ID, Range: int(math.Round(distance(base, e) * 1000)), Signature: max(1, z.signature(e)), Speed: int(math.Round(z.movingMark(e).v.length() * 1000)), Left: -1, Reason: z.wallRight(e, now)}
 		row.Total = acquisitionTicks(v.Resolution, row.Signature)
 		if t := d.contact(e.ID); t != nil && t.ref == e {
 			row.Left, row.Total = t.Left, t.Total
 		}
 		out.Contacts = append(out.Contacts, row)
+	}
+	for i := range out.Racks {
+		r := &out.Racks[i]
+		z.rangeReport(out, product(r.Mount), r)
 	}
 	slices.SortFunc(out.Contacts, func(a, b wallTrack) int {
 		if (a.Left < 0) != (b.Left < 0) {
@@ -289,6 +309,7 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 	}
 	h := &z.world.hub
 	h.Lock()
+	defer z.releasePulses()
 	defer h.Unlock()
 	d := z.fireDecks[c.Ref]
 	if c.Mode == "release" && d != nil && d.helm == p && d.token == c.RunID {
@@ -350,6 +371,19 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 			return "该机架未在连续发射"
 		}
 		delete(d.repeats, c.Slot)
+	case "scatter", "scatterRepeat":
+		if why := clipChanged(x, c); why != "" {
+			return why
+		}
+		if c.Target != "" || c.Origin != 0 {
+			return "点防御以建筑为中心，请核对范围"
+		}
+		if _, busy := d.repeats[c.Slot]; busy {
+			return "请先停止连续发射"
+		}
+		if why := z.fireFlak(h, x, d, v, c.Slot, now, ms, c.Mode == "scatterRepeat"); why != "" {
+			return why
+		}
 	case "load", "unload", "once", "repeat":
 		if why := clipChanged(x, c); why != "" {
 			return why

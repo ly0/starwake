@@ -240,6 +240,11 @@ func (t *workTx) adjustPlant(x *stead) string {
 	if why := t.p.unmet(v.Need); why != "" {
 		return why
 	}
+	var before stationCell
+	adjustCell := v.Branch == "power" && (v.Role == "feed" || v.Role == "cell") && x.fixed()
+	if adjustCell {
+		before = x.readStationCell(t.z.world.gateTime())
+	}
 	if r.Action == "yardFit" {
 		if wallRack(v) && (r.Mode != "offline" || x.model().n("size") < 3) {
 			if why := x.wallRestriction(v); why != "" {
@@ -351,6 +356,9 @@ func (t *workTx) adjustPlant(x *stead) string {
 	}
 	if _, why := x.calculate(); why != "" {
 		return why
+	}
+	if adjustCell {
+		x.refitStationCell(before)
 	}
 	for user := range x.Vault {
 		if !x.tenantFits(user) {

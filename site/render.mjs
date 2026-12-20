@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>接管归潮堡的火控</h2><p>按目标速度和信号半径选弹。先在城内发射，再从港外舰桥核对来袭时间。</p></div>${linkArrow(guide('bulwark-241'),'看双端实战')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>守住最后三公里</h2><p>归潮堡外，一艘恒火和几艘驳船都进入了射界。先看谁会被击中，再决定齐射还是中和。</p></div>${linkArrow(guide('guardring-242'),'进入环卫甲板')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

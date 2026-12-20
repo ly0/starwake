@@ -45,6 +45,7 @@ type Command struct {
 }
 
 type Entity struct {
+	aux        *stationCell  // per-hull NPC bus, never copied into the wire format
 	Silo       *siphonReport `json:"silo,omitempty"`
 	Chain      *linkDisplay  `json:"chain,omitempty"`
 	peakShield int

@@ -465,6 +465,7 @@ func (t *workTx) listYards() {
 			}
 			copy.Guests = nil
 			copy.Fuel = 0
+			copy.Bank = stationCell{}
 			copy.Parts = slices.DeleteFunc(slices.Clone(copy.Parts), func(m hardpoint) bool { return !m.On || product(m.Item).Branch != "service" })
 		} else {
 			v.Locker = x.Locker

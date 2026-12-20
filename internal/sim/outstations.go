@@ -375,7 +375,7 @@ func (z *sector) forceBack(r *encounter, a *npc) {
 	}
 	a.Action, a.Target = "attack", actor.ID
 	_, close := z.follow(a, &actor.Entity, npcDrive(1, 1720), 4)
-	if close && a.cooldown == 0 {
+	if close && a.cooldown == 0 && z.energize(&a.Entity, 2) {
 		z.damagePost(nil, &actor.Entity, 24*r.Level, &a.Entity, "pulse")
 		a.cooldown = 7
 	}

@@ -347,7 +347,7 @@ func (z *sector) tickRaid(frame uint64) {
 				a.dropMarks()
 				a.Action, a.Target = "link", low.ID
 				_, close := z.follow(a, &low.Entity, npcDrive(3, 1900), 5*z.npcLock(&a.Entity))
-				if close && a.cooldown == 0 {
+				if close && a.cooldown == 0 && z.energize(&a.Entity, 3) {
 					z.mendVessel(&a.Entity, &low.Entity, 9*r.Level)
 					a.cooldown = 9
 				}
@@ -415,7 +415,7 @@ func (z *sector) tickRaid(frame uint64) {
 		}
 		if variant == 4 {
 			r.pulseTimer--
-			if r.pulseTimer <= 0 && r.Pulse == 0 {
+			if r.pulseTimer <= 0 && r.Pulse == 0 && z.energize(&a.Entity, 4) {
 				r.Pulse = 21
 				r.pulseTimer = 57
 				if a.HP*2 < a.MaxHP {
@@ -434,7 +434,7 @@ func (z *sector) tickRaid(frame uint64) {
 		if weather, penalty := z.climate(); weather == 3 {
 			reach *= 1 - .01*float64(penalty)
 		}
-		if distance(&a.Entity, &prey.ship) <= reach && a.cooldown == 0 {
+		if distance(&a.Entity, &prey.ship) <= reach && a.cooldown == 0 && z.energize(&a.Entity, 2) {
 			damage := [...]int{0, 5, 12, 4, 14}[variant]
 			if variant == 4 && a.HP*2 < a.MaxHP {
 				damage += 4

@@ -113,7 +113,7 @@ function destinationFor(a) {
         ? jump('stead', '轨道部署', { product: a.id })
         : jump('planet', '行星生产', { product: a.id })
     case 'supply':
-      if (a.branch==='siegeStock') return jump('stead','设施仓库',{product:a.id,yardTab:'custody'})
+      if (a.branch==='siegeStock'||a.branch==='flak') return jump('stead','设施仓库',{product:a.id,yardTab:'custody'})
       return a.branch === 'stores'
         ? jump('stead', '设施管理', { product: a.id })
         : jump('planet', '行星生产', { product: a.id })
@@ -368,11 +368,12 @@ function history(s, b) {
 }
 function description(s, b, a) {
   const raw = a.batch
-  const station = a.branch==='siegeStock'||a.id>=5393&&a.id<=5398
-  const detail=station?originOf(s.products,a):null
-  const supply=detail ? title('驻港火控',a.branch==='siegeStock'?'匹配发射器':'匹配弹药')+
+  const ammo=a.branch==='siegeStock'||a.branch==='flak'
+  const fitting=a.branch==='power'&&['drain','cell','feed','repel'].includes(a.role)
+  const detail=ammo||fitting||a.id>=5393&&a.id<=5398?originOf(s.products,a):null
+  const supply=detail ? title(fitting?'建筑工程':'驻港火控',ammo?'匹配机架':fitting?'配套设备与教材':'匹配弹药')+
     note(esc(detail.hint))+
-    pads(...(a.branch==='siegeStock'?detail.kit:detail.next).map(id=>learn(id,names(s,id),'small text'))):''
+    pads(...(ammo?detail.kit:fitting?[...new Set([...detail.kit,...detail.next])]:detail.next).map(id=>learn(id,names(s,id),'small text'))):''
   return `<div class="ct-productview"><div>${title('技术参数', a.maker ? esc(a.maker) : '')}
   ${a.group==='electronic'?waveDetail(a):weaponSheet(a)}
   ${dataSheet(s, a)}

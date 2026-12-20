@@ -158,7 +158,7 @@ func (v *wardGroup) offset(e *Entity, angle float64) {
 }
 func (r *encounter) automata() bool { return r.ward != nil && r.ward.flavor == wardAutomata }
 func (z *sector) wardMend(r *encounter, a *npc, frame uint64) {
-	if r.automata() && a.HP > 0 && a.HP < a.MaxHP && frame%15 == uint64(a.Variant) {
+	if r.automata() && a.HP > 0 && a.HP < a.MaxHP && frame%15 == uint64(a.Variant) && z.energize(&a.Entity, 1) {
 		// Active armour maintenance is bounded. The support vessel can
 		// restore other entities through the regular repair simulation.
 		z.mendVessel(&a.Entity, &a.Entity, 1+r.ward.pressure)
@@ -196,7 +196,7 @@ func (z *sector) patrolAir(r *encounter, a *npc, prey *pilot) bool {
 	}
 	a.Action, a.Target = "attack", target.ID
 	_, close := z.follow(a, &target.Entity, npcDrive(1, 1900), 5.5)
-	if close && a.cooldown == 0 {
+	if close && a.cooldown == 0 && z.energize(&a.Entity, 2) {
 		z.breakWing(prey, unit, target, 2+2*r.ward.pressure, &a.Entity, "pulse")
 		a.cooldown = 10
 	}

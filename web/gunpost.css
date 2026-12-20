@@ -21,7 +21,7 @@
   background: #18465c;
   color: #fff;
 }
-body.fort-control > :not(#gunpost, #viewport, #disconnected, #toasts, script, style, link),
+body.fort-control > :not(#gunpost, #gun-relief, #viewport, #disconnected, #toasts, script, style, link),
 body.fort-control #viewport > :not(#world, #sky, #shade, #effects),
 body.fort-control:has(#gunpost:not(.bp-plan)) #effects {
   visibility: hidden !important;
@@ -1030,4 +1030,103 @@ body.fort-control > #disconnected {
 }
 #gunpost .bp-keys button {
   white-space: nowrap;
+}
+
+/* A civil-time meter. A quiet or hidden panel does not run a second clock. */
+#gunpost .bp-bank {
+  --cell: #88e9dd;
+  color: var(--cell);
+  font-variant-numeric: tabular-nums;
+  padding: 10px 13px 6px;
+  border-top: 1px solid #69cdd049;
+  background: linear-gradient(112deg, #2d627331, #10374a17);
+}
+#gunpost .bp-bank.loss {
+  --cell: #f5c285;
+}
+#gunpost .bp-bank.bad {
+  --cell: #ff9384;
+}
+#gunpost .bp-bank .bp-meter {
+  height: 5px;
+  margin: 7px 0 3px;
+  mask-image: repeating-linear-gradient(
+    90deg,
+    #000 0,
+    #000 calc(5% - 1px),
+    transparent calc(5% - 1px),
+    transparent 5%
+  );
+}
+#gunpost .bp-bank .bp-meter i {
+  background: var(--cell);
+}
+#gunpost .bp-charge,
+#gunpost .bp-rate,
+#gunpost .bp-neut div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+#gunpost .bp-charge span {
+  color: #dfedf6;
+}
+#gunpost .bp-charge b {
+  font-weight: 600;
+}
+#gunpost .bp-bank small,
+#gunpost .bp-neut div {
+  color: #adc0d0;
+  font-size: 10.5px;
+}
+#gunpost .bp-rate {
+  line-height: 1.42;
+  text-align: right;
+}
+#gunpost .bp-rate svg {
+  width: 29%;
+  min-width: 54px;
+}
+#gunpost .bp-rate small {
+  display: block;
+  white-space: nowrap;
+}
+#gunpost .bp-neut {
+  margin: 0 13px 6px;
+}
+#gunpost .bp-neut svg {
+  display: block;
+  width: 100%;
+}
+#gun-relief b {
+  color: #ffce8e;
+}
+#gun-relief button.bp-danger {
+  border-color: #c99459;
+  background: #5e3826;
+  color: #ffdeb2;
+}
+#gun-relief button.bp-danger:is(:hover, :focus-visible) {
+  background: #975530;
+}
+#gunpost .bp-left:has(.bp-bank) {
+  scrollbar-width: thin;
+  scrollbar-color: #3e647b transparent;
+}
+@media (max-height: 810px) {
+  #gunpost .bp-left:has(.bp-bank) .bp-mount img {
+    width: 21%;
+  }
+  #gunpost .bp-bank {
+    padding: 6px 12px 3px;
+  }
+  #gunpost .bp-left:has(.bp-bank) .bp-facts {
+    row-gap: 5px;
+    padding-block: 7px;
+  }
+  #gunpost .bp-left:has(.bp-bank) .bp-clip {
+    padding-bottom: 8px;
+  }
 }
