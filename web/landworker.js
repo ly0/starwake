@@ -12,6 +12,8 @@ self.onmessage = ({ data: m }) => {
   const payload = source.update(m.x, m.z, m.complete)
   const transfers = payload.changes
     ? payload.changes.map((o) => o.vertices.buffer)
-    : [payload.instances.buffer, payload.shade?.buffer].filter(Boolean)
+    : payload.cells
+      ? payload.cells.map((q) => q.instances.buffer)
+      : [payload.instances.buffer, payload.shade.buffer]
   self.postMessage({ payload, ref: m.ref }, transfers)
 }

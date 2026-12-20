@@ -21,7 +21,7 @@ import {
   transportGrid,
   chartSpan,
 } from '../web/heightfield.js'
-import { forestCache, treeStride, reach, vergeCache } from '../web/stand.js'
+import { forestCache, treeStride, reach, vergeCache, vergeSize, vergeEdge } from '../web/stand.js'
 
 const charts = (await chartworld('terrainProof')).map(([chart]) => chart)
 const types = new Set()
@@ -171,7 +171,39 @@ for (const chart of charts) {
   if (chart.terrain === 7) {
     const grass = vergeCache(c, origin)
     const field = grass.update(64, -64)
-    assert.ok(field.instances.length > 1000 && field.instances.every(Number.isFinite))
+    assert.equal(field.cells.length, 49)
+    const roots = new Set()
+    const cells = new Map()
+    for (const tile of field.cells) {
+      cells.set(tile.x + ':' + tile.z, tile.instances)
+      const v = tile.instances
+      assert.ok(v.every(Number.isFinite))
+      for (let i = 0; i < v.length; i += 6) {
+        const k = c.R / (c.R + v[i + 1])
+        assert.ok(Math.abs(v[i] * k - tile.x) <= vergeSize * 0.5 + 0.002)
+        assert.ok(Math.abs(v[i + 2] * k - tile.z) <= vergeSize * 0.5 + 0.002)
+        const signature = v[i] + ':' + v[i + 2]
+        assert.ok(!roots.has(signature))
+        roots.add(signature)
+      }
+    }
+    assert.ok(roots.size > 1000)
+    assert.equal(grass.update(64, -64).cells.length, 0)
+    const strip = grass.update(128, -64)
+    assert.equal(strip.cells.length, 7)
+    assert.ok(strip.cells.every((v) => v.x === 128 + vergeEdge - vergeSize * 0.5))
+    const turn = grass.update(64, -64)
+    assert.equal(turn.cells.length, 7)
+    for (const q of turn.cells) assert.deepEqual(q.instances, cells.get(q.x + ':' + q.z))
+    assert.equal(grass.update(128, 0).cells.length, 13)
+    assert.equal(grass.update(128, 0, true).cells.length, 49)
+    assert.equal(grass.update(-4096, 0).cells.length, 49)
+    console.log({
+      grassRoots: roots.size,
+      cells: cells.size,
+      strip: strip.cells.length,
+      turn: turn.cells.length,
+    })
   }
 }
 assert.ok(half - 20 > morphHi && (half + 20) / 2 < morphLo)

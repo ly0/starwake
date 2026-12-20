@@ -51,7 +51,7 @@ export async function landscape(canvas, chart, kin) {
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass)
   scene.add(ring.root)
-  const station = port && surveyPort(c, port)
+  const station = port && surveyPort(c, port, (map) => gl.initTexture(map))
   if (station) scene.add(station.root)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
   const light = new T.DirectionalLight(0xffedda, 3.07)
@@ -103,12 +103,31 @@ export async function landscape(canvas, chart, kin) {
     w.postMessage({ chart, width: 512 })
     if (quality > 512) w.postMessage({ width: quality })
   }
+  function compileGround() {
+    prepared = true
+    return Promise.all([gl.compileAsync(ring.root, cam, scene), gl.compileAsync(land.root, cam, scene)])
+  }
+  // The first canopy allocates its meshes and vertex buffers. Give it a
+  // limited window while the launch view is opening. Later replies still
+  // go through the normal clipmap if a machine needs more time.
+  async function warmGround(at) {
+    const deadline = performance.now() + 640
+    while (!closed) {
+      if (ring.prime(at)) return compileGround()
+      if (performance.now() >= deadline) return
+      await new Promise(requestAnimationFrame)
+    }
+  }
   // Overlap shader work, destination sampling and the coarse atlas so
   // texture decode and first upload do not interrupt the approach.
   async function prepare(state) {
     const { at, height } = state
-    ring.update(at, height, false, null, state, performance.now() / 1000)
+    const first = c.solid && height > 34500 && state.phase === 'depart'
+    if (!first) ring.update(at, height, false, null, state, performance.now() / 1000)
+    const padReady = station?.prime(state)
     const shaders = Promise.all([
+      first && warmGround(at),
+      padReady?.then(() => !closed && gl.compileAsync(station.root, cam, scene)),
       gl.compileAsync(sky, cam),
       gl.compileAsync(craft.node, cam, scene),
       height < 34500 && c.solid && gl.compileAsync(ring.root, cam, scene),
@@ -302,27 +321,26 @@ export async function landscape(canvas, chart, kin) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    const speed = state.groundSpeed || 0
-    const lead = !follow && state.phase === 'air' ? Math.min(9, speed * 0.023) : 0
-    const ahead = lead
-      ? offsetPoint(a, lead * Math.sin(state.yaw), lead * Math.cos(state.yaw), c.R)
-      : undefined
+    const speed = state.phase === 'air' ? state.groundSpeed : 0
     ring.update(
       a,
       h,
       options.force,
       follow,
-      { focus: state.focus, phase: state.phase, target: state.target, auto: state.auto, ahead },
+      {
+        focus: state.focus,
+        phase: state.phase,
+        target: state.target,
+        auto: state.auto,
+        speed,
+        dt: first || follow ? 0 : dt,
+      },
       t,
     )
-    station?.update(a, h, t)
+    station?.update(a, h, t, state, options.force)
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)
-    if (!prepared && ring.ready() && h > 34500) {
-      prepared = true
-      gl.compileAsync(ring.root, cam, scene)
-      gl.compileAsync(land.root, cam, scene)
-    }
+    if (!prepared && ring.ready() && h > 34500) compileGround()
     gl.clear()
     gl.render(sky, cam)
     gl.render(scene, cam)

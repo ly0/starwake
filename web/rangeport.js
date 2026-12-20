@@ -2,7 +2,8 @@ import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
 import { modelRequest } from './modelrequest.js'
-import { jitter, rangeBearing, saturate } from './crust.js'
+import { rangeBearing } from './crust.js'
+import { apronWidth, padMarkings } from './padmarkings.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 
@@ -47,132 +48,19 @@ export function portMesh() {
     })
   return source
 }
-function apronPaint(c, site) {
-  const canvas = document.createElement('canvas'),
-    w = (canvas.width = canvas.height = 2048)
-  const ctx = canvas.getContext('2d'),
-    r = w * 0.5
-  ctx.translate(r, r)
-  ctx.fillStyle = '#252e37'
-  ctx.fillRect(-r, -r, w, w)
-  const stroke = (x, y, w, h, color) => {
-    ctx.fillStyle = color
-    ctx.fillRect(x, y, w, h)
-  }
-  function line(a, b, c, d, color, size = 3) {
-    ctx.beginPath()
-    ctx.moveTo(a, b)
-    ctx.lineTo(c, d)
-    ctx.lineWidth = size
-    ctx.strokeStyle = color
-    ctx.stroke()
-  }
-  function mark(x, y, s, label, color) {
-    ctx.fillStyle = color
-    ctx.font = '900 ' + s + 'px "Arial Black",sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText(label, x, y)
-  }
-  function arc(rad, a, b, color, size = 2) {
-    ctx.beginPath()
-    ctx.arc(0, 0, rad, a, b)
-    ctx.strokeStyle = color
-    ctx.lineWidth = size
-    ctx.stroke()
-  }
-  const dark = '#12191f',
-    yellow = ['#e4a344', '#68c3cf', '#ec6743'][site],
-    paper = '#d8dcd5'
-  let k = c.seed
-  const random = () => jitter(++k) * 0.5 + 0.5
-  for (let j = -11; j < 11; j++)
-    for (let i = -9; i < 9; i++) {
-      const x = i * 126,
-        y = j * 102
-      const tone = 42 + Math.floor(random() * 12)
-      stroke(x, y, 126, 102, dark)
-      stroke(x + 1, y + 1, 124, 100, `rgb(${tone},${tone + 10},${tone + 17})`)
-      line(x, y, x + 124, y, '#727678', 1)
-      line(x, y + 1, x, y + 100, '#525e62', 1)
-      stroke(x + 8, y + 9, 11, 3, '#1a252b')
-      for (let z = 0; z < 4; z++) stroke(x + 119, y + 14 + z * 22, 4, 3, dark)
-      if (random() > 0.62) {
-        for (let z = 0; z < 6; z++) stroke(x + 86, y + 57 + z * 5, 24, 3, '#1d2a31')
-      }
-    }
-  for (let i = 0; i < 34000; i++) {
-    const g = random()
-    stroke(
-      random() * w - r,
-      random() * w - r,
-      1 + random() * 11,
-      1 + random() * 2,
-      g > 0.55 ? 'rgba(234,222,214,.15)' : 'rgba(0,0,0,.21)',
-    )
-  }
-  for (let i = 0; i < 4; i++) {
-    ctx.save()
-    ctx.rotate((Math.PI * i) / 2)
-    for (let side of [-1, 1]) {
-      line(696, side * 122, 962, side * 122, yellow, 8)
-      line(703, side * 147, 909, side * 147, paper, 4)
-      line(204, side * 101, 642, side * 101, '#d9d3ab', 3)
-      line(200, side * 205, 508, side * 205, '#151b20', 8)
-      line(200, side * 202, 508, side * 202, yellow, 4)
-    }
-    for (let j = 0; j < 8; j++) {
-      line(666 + j * 34, -81, 680 + j * 34, 0, paper, 10)
-      line(680 + j * 34, 0, 666 + j * 34, 81, paper, 10)
-    }
-    for (let j = 0; j < 3; j++) line(142 + 122 * j, 0, 206 + 122 * j, 0, yellow, 5)
-    for (let j = 0; j < 5; j++) arc(617 + j * 7, 0.079, 0.516, '#25333c', 4)
-    arc(599, 0.056, 1.35, yellow, 9)
-    arc(457, 0.36, 1.22, '#c8c9bb', 4)
-    arc(521, 0.51, 1.07, dark, 15)
-    for (let j = 0; j < 15; j++) arc(521, 0.523 + 0.036 * j, 0.535 + 0.036 * j, paper, 9)
-    arc(344, 0.47, 1.08, yellow, 6)
-    arc(906, 0.17, 1.4, dark, 26)
-    arc(871, 0.17, 1.4, paper, 4)
-    arc(922, 0.171, 1.36, yellow, 7)
-    for (let j = 0; j < 39; j++) {
-      ctx.save()
-      ctx.rotate(0.19 + 0.0303 * j)
-      line(897, -4, 919, 3, yellow, 11)
-      ctx.restore()
-    }
-    ctx.rotate(0.7854)
-    stroke(-132, -847, 264, 169, '#27323a')
-    mark(0, -730, 96, `${String.fromCharCode(65 + site)} 0${site + 1}`, paper)
-    mark(0, -688, 23, 'RANGE    /    ' + String(c.chart.body).padStart(3, '0'), yellow)
-    for (const s of [-1, 1]) {
-      stroke(s * 159 - 11, -833, 22, 129, yellow)
-      for (let j = 0; j < 5; j++) stroke(s * 218 - 5, -823 + j * 24, 10, 13, paper)
-    }
-    ctx.restore()
-  }
-  arc(632, 0, Math.PI * 2, dark, 2)
-  arc(168, 0, Math.PI * 2, yellow, 4)
-  arc(190, 0, Math.PI * 2, paper, 5)
-  mark(0, 46, 151, 'H', paper)
-  for (let i = 0; i < 96; i++) {
-    const a = (i * Math.PI) / 48
-    ctx.save()
-    ctx.rotate(a)
-    line(950, 0, i % 8 ? 981 : 1008, 0, i % 8 ? dark : paper, i % 8 ? 4 : 9)
-    ctx.restore()
-  }
-  for (let i = 0; i < 1000; i++) {
-    const x = random() * 2 * r - r,
-      y = random() * 2 * r - r
-    stroke(x, y, random() * 11, 3, '#151e233f')
-  }
-  const t = new T.CanvasTexture(canvas)
-  t.colorSpace = T.SRGBColorSpace
-  t.anisotropy = 8
-  return t
+function closePaint(t) {
+  t?.dispose()
+  t?.image?.close?.()
 }
 
-export function surveyPort(c, pieces) {
+function localMarkings(data) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = apronWidth
+  padMarkings(canvas, data)
+  return new T.CanvasTexture(canvas)
+}
+
+export function surveyPort(c, pieces, upload) {
   const root = new T.Group(),
     group = new T.Group()
   root.matrixAutoUpdate = false
@@ -216,20 +104,94 @@ export function surveyPort(c, pieces) {
   deck.rotation.x = -Math.PI * 0.5
   deck.receiveShadow = true
   group.add(deck)
-  let live = -1
-  function update(at, h, t) {
-    root.visible = false
-    if (h > 18100) return
-    const i = c.chart.sites.findIndex((v) => rangeBearing(at, v.at, c.R).range < 15300)
-    if (i < 0) return
-    const site = c.chart.sites[i]
-    if (i !== live) {
-      paint.map?.dispose()
-      paint.map = apronPaint(c, i)
-      paint.needsUpdate = true
-      group.position.y = site.h
-      live = i
+  let live = -1,
+    pending,
+    closed = false
+  function closest(at, reach) {
+    if (!at) return -1
+    return c.chart.sites.findIndex((v) => rangeBearing(at, v.at, c.R).range < reach)
+  }
+  function cancel() {
+    if (!pending) return
+    clearTimeout(pending.timeout)
+    pending.worker?.terminate()
+    pending.resolve()
+    pending = null
+  }
+  // One destination per approach. An old reply cannot change the number
+  // on another pad. Retain the previous texture until the new one uploads.
+  function prepare(site, force = false) {
+    if (closed || site < 0) return
+    if (pending?.site === site && !force) return pending.ready
+    cancel()
+    if (site === live) return
+    const data = { site, seed: c.seed, body: c.chart.body }
+    const job = (pending = { site })
+    job.ready = new Promise((r) => {
+      job.resolve = r
+    })
+    function accept(image) {
+      if (closed || pending !== job) {
+        image?.close()
+        return
+      }
+      const texture = image ? new T.Texture(image) : localMarkings(data)
+      texture.flipY = !image
+      texture.colorSpace = T.SRGBColorSpace
+      texture.anisotropy = 8
+      texture.needsUpdate = true
+      try {
+        upload?.(texture)
+        const old = paint.map
+        paint.map = texture
+        if (!old) paint.needsUpdate = true
+        group.position.y = c.chart.sites[site].h
+        live = site
+        closePaint(old)
+      } finally {
+        if (paint.map !== texture) closePaint(texture)
+        cancel()
+      }
     }
+    if (!force && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+      try {
+        const worker = (job.worker = new Worker(new URL('./padworker.js', import.meta.url), {
+          type: 'module',
+        }))
+        worker.onmessage = ({ data }) => accept(data.image)
+        worker.onerror = (e) => {
+          e.preventDefault()
+          accept()
+        }
+        worker.onmessageerror = () => accept()
+        job.timeout = setTimeout(() => accept(), 4000)
+        worker.postMessage(data)
+      } catch {
+        accept()
+      }
+    } else accept()
+    return job.ready
+  }
+  function destination(state) {
+    return state.auto || state.phase === 'entry' ? closest(state.focus?.at, 31000) : -1
+  }
+  function prime(state) {
+    const near = closest(state.at, 31000)
+    const dest = destination(state)
+    return prepare(state.height < 18100 && near >= 0 ? near : dest >= 0 ? dest : near)
+  }
+  function update(at, h, t, state, force) {
+    root.visible = false
+    const near = h < 42000 ? closest(at, 31000) : -1
+    const i =
+      h <= 18100 && near >= 0 && rangeBearing(at, c.chart.sites[near].at, c.R).range < 15300 ? near : -1
+    if (i >= 0) prepare(i, force)
+    else {
+      const dest = destination(state)
+      prepare(dest >= 0 ? dest : near)
+    }
+    if (i < 0 || i !== live) return
+    const site = c.chart.sites[i]
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
     root.matrixWorldNeedsUpdate = true
@@ -237,11 +199,14 @@ export function surveyPort(c, pieces) {
   }
   return {
     root,
+    prime,
     update,
     dispose() {
+      closed = true
+      cancel()
       steel.dispose()
       lights.dispose()
-      paint.map?.dispose()
+      closePaint(paint.map)
       paint.dispose()
       deck.geometry.dispose()
       for (const v of pieces) v.geometry.dispose()

@@ -20,7 +20,23 @@ await game(
     await p.evaluate(async (chart) => {
       const { landscape } = await import('./landscape.js')
       const { offsetPoint, rangeBearing } = await import('./crust.js')
-      const { chartSpan } = await import('./heightfield.js')
+      const { chartSpan, gridBasis, planePoint } = await import('./heightfield.js')
+      const { vergeEdge } = await import('./stand.js')
+      let delayed = false,
+        arrivals = 0
+      const NativeWorker = window.Worker
+      window.Worker = class extends NativeWorker {
+        constructor(url, opt) {
+          super(url, opt)
+          if (!String(url).endsWith('/landworker.js')) return
+          this.addEventListener('message', (e) => {
+            if (!delayed) return
+            e.stopImmediatePropagation()
+            const lag = arrivals++ % 7 === 3 ? 135 : 70
+            setTimeout(() => this.onmessage?.(e), lag)
+          })
+        }
+      }
       const canvas = document.createElement('canvas')
       canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999999'
       document.body.append(canvas)
@@ -35,7 +51,7 @@ await game(
         if (ctx.getError() !== ctx.NO_ERROR) throw Error('WebGL read failed')
         return pixels
       }
-      function frame(x, z, h, force = false, yaw = 1.185, time = 130) {
+      function frame(x, z, h, force = false, yaw = 1.185, time = 130, moving = false) {
         const at = offsetPoint(home.at, x, z, chart.radius)
         view.render(
           {
@@ -47,12 +63,12 @@ await game(
             bank: 0,
             gear: 0,
             tilt: 0,
-            groundSpeed: 116,
+            groundSpeed: moving ? 422 : 116,
             thrust: 0.47,
             lift: 0.32,
           },
           time,
-          { cut: true, force },
+          { cut: !moving, force },
         )
         return view.terrainStatus()
       }
@@ -136,8 +152,14 @@ await game(
             ...compare(a, b),
           }
         },
-        async fly() {
+        async fly(late = false) {
           const frames = 360
+          frame(0, 0, 162, true)
+          delayed = late
+          arrivals = 0
+          const errors = []
+          let withGrass = 0,
+            covered = 0
           let moves = 0,
             plants = 0,
             farthest = 0,
@@ -150,12 +172,25 @@ await game(
             const v = frame(
               x,
               z,
-              Math.max(259, view.c.level(offsetPoint(home.at, x, z, chart.radius)) + 90),
+              Math.max(
+                late ? 75 : 259,
+                view.c.level(offsetPoint(home.at, x, z, chart.radius)) + (late ? 48 : 90),
+              ),
               false,
               t < 0.5 ? 1.3 : -1.9,
               130 + i / 60,
+              true,
             )
             if (!v.origin || !v.trees || !view.groundReady()) throw Error('Missing coverage')
+            if (i >= 90) {
+              const spot = offsetPoint(home.at, x, z, chart.radius)
+              const [a, b] = planePoint(gridBasis(v.origin), chart.radius, spot)
+              errors.push(Math.hypot(a - v.center[0], b - v.center[1]))
+              if (v.grass) {
+                withGrass++
+                if (Math.max(Math.abs(a - v.grass[0]), Math.abs(b - v.grass[1])) <= vergeEdge - 79) covered++
+              }
+            }
             if (prev) {
               if (v.anchor[0].join() !== prev.anchor[0].join()) moves++
               if (v.trees.join() !== prev.trees.join()) plants++
@@ -163,7 +198,19 @@ await game(
             farthest = Math.max(farthest, Math.hypot(x - v.trees[0], z - v.trees[1]))
             prev = v
           }
-          return { moves, plants, farthest }
+          delayed = false
+          errors.sort((a, b) => a - b)
+          return {
+            moves,
+            plants,
+            farthest,
+            late,
+            arrivals,
+            withGrass,
+            covered,
+            p95: errors[Math.floor(errors.length * 0.95)],
+            peak: errors.at(-1),
+          }
         },
         show(x, z, h, yaw) {
           frame(x, z, h, true, yaw)
@@ -177,6 +224,7 @@ await game(
           cancelAnimationFrame(window.walk.raf)
         },
         dispose() {
+          window.Worker = NativeWorker
           view.dispose()
           canvas.remove()
         },
@@ -199,6 +247,11 @@ await game(
     const route = await p.evaluate(() => window.walk.fly())
     console.log(route)
     assert.ok(route.moves > 10 && route.plants >= 5)
+    const late = await p.evaluate(() => window.walk.fly(true))
+    console.log(late)
+    assert.ok(late.moves > 10 && late.plants >= 5 && late.arrivals > 25)
+    assert.ok(late.p95 < 20 && late.peak < 120)
+    assert.ok(late.withGrass === 271 && late.covered >= 268)
     for (const [id, x, z, h, yaw] of [
       ['pass', 0, 0, 259, 1.185],
       ['line', 32, 0, 166, 1.185],

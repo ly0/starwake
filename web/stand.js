@@ -136,25 +136,27 @@ function service(x, z) {
   return false
 }
 
-// The densest decorative layer has an independent cadence. Generate
-// roots only below the cloud base, always in the same map coordinates.
+// Grass fades by 79 m. Retain seven cells on each axis so a turn
+// does not expose the edge. Only the entering cells cross the worker.
+export const vergeSize = 64,
+  vergeRings = 3,
+  vergeEdge = (vergeRings + 0.5) * vergeSize
+export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame)
   const radius = c.R,
-    r = 136,
+    r = vergeSize * Math.SQRT1_2,
     inc = 1.16
   const rows = Math.ceil((Math.PI * radius) / inc),
     step = Math.PI / rows
-  const half = Math.ceil(r / inc) + 1
+  const half = Math.ceil(r / (step * radius)) + 2
   const pads = c.chart.sites.map((v) => ({ pos: localPoint(frame, radius, v.at, v.h), axis: basis(v.at) }))
-  function update(cx, cz) {
+  function cell(cx, cz) {
     const at = fromPlane(frame, c.R, cx, cz)
     const row = Math.floor((at[0] + Math.PI * 0.5) / step)
     const zone = pads.find(({ pos: p }) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
-    const instances = new Float32Array(31360 * 6)
-    let index = 0
-    floor.clear()
+    const roots = []
     for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
       const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
       const dw = tau / count,
@@ -169,23 +171,41 @@ export function vergeCache(c, origin) {
           (k + 0.5 + jitter(id + 2) * 0.49) * dw - Math.PI,
         ]
         const [u, v] = planePoint(frame, radius, p)
-        if ((cx - u) ** 2 + (cz - v) ** 2 > r * r) continue
+        if (vergeIndex(u) !== cx || vergeIndex(v) !== cz) continue
         if (zone) {
           const [x, , z] = localPoint(zone.axis, radius, p)
           if (service(x, z)) continue
         }
         const h = floor.at(u, v, 2)
         const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
-        if (elev < 4 || elev > 721 || index >= instances.length) continue
-        instances[index++] = u * (1 + h / radius)
-        instances[index++] = h
-        instances[index++] = v * (1 + h / radius)
-        instances[index++] = 3.14 * jitter(id + 31)
-        instances[index++] = 0.5 + 0.36 * jitter(id + 8)
-        instances[index++] = jitter(id + 9)
+        if (elev < 4 || elev > 721) continue
+        roots.push(
+          u * (1 + h / radius),
+          h,
+          v * (1 + h / radius),
+          3.14 * jitter(id + 31),
+          0.5 + 0.36 * jitter(id + 8),
+          jitter(id + 9),
+        )
       }
     }
-    return { x: cx, z: cz, instances: instances.subarray(0, index) }
+    return { x: cx, z: cz, instances: new Float32Array(roots) }
+  }
+  let lastX, lastZ
+  function update(x, z, complete = false) {
+    const cells = []
+    floor.clear()
+    for (let i = -vergeRings; i <= vergeRings; i++) {
+      for (let j = -vergeRings; j <= vergeRings; j++) {
+        const cx = x + i * vergeSize,
+          cz = z + j * vergeSize
+        if (!complete && Math.abs(lastX - cx) < vergeEdge && Math.abs(lastZ - cz) < vergeEdge) continue
+        cells.push(cell(cx, cz))
+      }
+    }
+    lastX = x
+    lastZ = z
+    return { x, z, cells }
   }
   return { update }
 }

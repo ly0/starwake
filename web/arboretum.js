@@ -340,8 +340,8 @@ export function wilderness(c) {
   function update(at, h, t, scope) {
     wood.userData.clearScope.value = stone.userData.clearScope.value = scope
     if (cover) {
-      cover.tick(t)
       cover.mesh.visible = meadow === origin && h < 1900 && h - c.level(at) < 250
+      if (meadow === origin && meadow) cover.tick(t, at)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
@@ -351,9 +351,9 @@ export function wilderness(c) {
   return {
     root,
     populate,
-    grass(items) {
-      meadow = origin
-      cover?.grow(items, origin)
+    grass(payload, at) {
+      meadow = at
+      cover?.grow(payload, at)
     },
     update,
     dispose() {

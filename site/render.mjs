@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在近地图上找航线</h2><p>从谷底看清山口，切到全域图选好下一站。</p></div>${linkArrow(guide('fieldmap-273'),'打开飞行地图指南')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>飞过树梢，回到雾杉谷</h2><p>带上第一份样品，沿谷底飞一圈，再从近地图选回 A-01。</p></div>${linkArrow(guide('approach-274'),'查看试飞路线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

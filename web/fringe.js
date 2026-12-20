@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { jitter } from './crust.js'
-import { gridBasis } from './heightfield.js'
+import { gridBasis, planePoint } from './heightfield.js'
+import { vergeEdge, vergeSize } from './stand.js'
 
 // Align every instance with its own vertical. A chart change may rotate
 // the renderer's axes, but never the plant or its wind phase in the world.
@@ -90,39 +91,108 @@ export function groundCover(c) {
     `,
       )
   }
-  const cap = 31360,
-    mesh = new T.InstancedMesh(g, m, cap)
-  mesh.frustumCulled = false
-  mesh.count = 0
-  mesh.receiveShadow = true
+  // Keep the blades and their wind phase on a fixed grid, but only
+  // submit cells whose footprints intersect the visible circle.
+  const mesh = new T.Group(),
+    cells = new Map(),
+    pool = []
   const leaf = plantingFrame(c.R),
     light = new T.Color()
-  function grow(items, at) {
-    leaf.orient(at)
-    const n = Math.min(items.length / 6, cap)
+  let origin, frame
+  function allocate(n) {
+    const layer = new T.InstancedMesh(g, m, Math.max(2160, n))
+    layer.count = 0
+    layer.visible = layer.frustumCulled = false
+    layer.receiveShadow = true
+    layer.setColorAt(0, light)
+    layer.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    layer.instanceColor.setUsage(T.DynamicDrawUsage)
+    mesh.add(layer)
+    return layer
+  }
+  pool.push(allocate(0))
+  function fill(tile) {
+    const items = tile.instances,
+      n = items.length / 6
+    let layer = pool.pop()
+    if (layer && layer.instanceMatrix.count < n) {
+      mesh.remove(layer)
+      layer.dispose()
+      layer = null
+    }
+    layer ??= allocate(n)
     for (let j = 0; j < n; j++) {
-      const i = j * 6
-      const mult = items[i + 4]
-      mesh.setMatrixAt(
+      const i = j * 6,
+        mult = items[i + 4]
+      layer.setMatrixAt(
         j,
         leaf.place(items[i], items[i + 1], items[i + 2], items[i + 3], mult * 1.23, mult * 0.83, mult * 1.31),
       )
       const pale = 0.28 + 0.13 * items[i + 5]
       light.setRGB(pale * 0.74, pale, 0.092 + 0.076 * items[i + 5])
-      mesh.setColorAt(j, light)
+      layer.setColorAt(j, light)
     }
-    mesh.count = n
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    layer.count = n
+    layer.instanceMatrix.needsUpdate = layer.instanceColor.needsUpdate = true
+    tile.layer = layer
+  }
+  function grow(payload, at) {
+    for (const [key, tile] of cells) {
+      if (
+        origin === at &&
+        Math.abs(tile.x - payload.x) < vergeEdge &&
+        Math.abs(tile.z - payload.z) < vergeEdge
+      )
+        continue
+      if (tile.layer) {
+        tile.layer.visible = false
+        pool.push(tile.layer)
+      }
+      cells.delete(key)
+    }
+    if (origin !== at) {
+      origin = at
+      frame = gridBasis(at)
+      leaf.orient(at)
+    }
+    for (const tile of payload.cells) {
+      const key = tile.x + ':' + tile.z
+      if (!cells.has(key)) cells.set(key, tile)
+    }
+  }
+  function tick(t, at) {
+    wind.value = t
+    const [x, z] = planePoint(frame, c.R, at)
+    let nearest,
+      range = Infinity
+    for (const tile of cells.values()) {
+      if (!tile.instances.length) continue
+      const dx = Math.max(0, Math.abs(tile.x - x) - vergeSize * 0.5)
+      const dz = Math.max(0, Math.abs(tile.z - z) - vergeSize * 0.5)
+      const d = dx * dx + dz * dz
+      const visible = d < 82 * 82
+      if (!tile.layer) {
+        if (visible && mesh.visible) fill(tile)
+        else if (d < range && d < 150 * 150) {
+          nearest = tile
+          range = d
+        }
+      }
+      if (tile.layer) tile.layer.visible = visible
+    }
+    // Prepare one more neighbouring cell each frame while it is still
+    // out of range. A slow upload never hides a cell under the aircraft.
+    if (nearest) fill(nearest)
   }
   return {
     mesh,
     grow,
-    tick(t) {
-      wind.value = t
-    },
+    tick,
     dispose() {
-      mesh.dispose()
+      for (const layer of mesh.children) layer.dispose()
+      cells.clear()
+      pool.length = 0
+      mesh.clear()
       g.dispose()
       m.dispose()
     },
