@@ -274,10 +274,13 @@ func (r *harborClass) launch(i int, stop int64, position axis3) {
 }
 
 func NewRehearsal(course string) (Rehearsal, error) {
-	var radio, watch bool
+	var radio, watch, mill bool
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
+	case "salvage", "furnace", "slipway":
+		mill = true
+		lead = shipwrightLead
 	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		watch = true
 		lead = watchLead
@@ -295,6 +298,11 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	r.World.millis = func() int64 { return r.now * 1000 }
 	if err := r.organize(); err != nil {
 		return Rehearsal{}, err
+	}
+	if mill {
+		if err := r.openShipyard(); err != nil {
+			return Rehearsal{}, err
+		}
 	}
 	if watch {
 		if err := r.raiseWatch(); err != nil {

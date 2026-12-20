@@ -49,11 +49,146 @@
     sessionStorage.setItem(key, String(n))
   }
   const refitHead = { next: stage ? 5392 : 5390, hint: '取个人仓的棱脊 II' }
+  // Job evidence survives a reload of this one exercise only. The
+  // simulation owns every receipt, warehouse, due date and pause.
+  const apprentice = ['salvage', 'furnace', 'slipway'].includes(course)
+  const shiftKey = key + '-work'
+  const brief = {
+    order: 0,
+    end: 0,
+    held: false,
+    picked: 0,
+    sent: 0,
+    returnLots: 0,
+    reverse: 0,
+    atPort: 0,
+  }
+  if (apprentice) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(shiftKey))
+      for (const name of Object.keys(brief)) {
+        const value = saved?.[name]
+        if (name === 'held' ? typeof value === 'boolean' : Number.isSafeInteger(value) && value >= 0)
+          brief[name] = value
+      }
+    } catch {}
+  }
+  function shipyard(open) {
+    if (course === 'salvage' && !stage)
+      return charter.access(panel, 'market', {
+        product: 8341,
+        stall: 'tooling',
+        scrapFrom: 'hold',
+        fields: { match: '8341', scrapLots: '2' },
+      })
+    if (course === 'furnace' && stage === 2 && brief.returnLots)
+      return open('custody', home.fort, {
+        product: 8414,
+        bucket: 'mine',
+        fields: { storeLots: String(brief.returnLots) },
+      })
+    if (course === 'furnace' && stage >= 2)
+      return open('rack', home.fort, {
+        gradePick: 8414,
+        fields: { blocks: String(Math.max(1, 40 - brief.sent)) },
+      })
+    return open('workshop', home.fort, {
+      product: course === 'slipway' ? 5332 : course === 'salvage' ? 8360 : 8414,
+      fields: { runs: '1' },
+    })
+  }
+  function surface(m, y) {
+    if (stage === 3) return
+    if (
+      course === 'salvage' &&
+      m.done === 'salvageCut' &&
+      m.item === 8341 &&
+      m.request.mode === 'hold' &&
+      m.stock?.[8341] >= 80
+    )
+      advance(1)
+    if (y?.system === home.sector && y.current?.id === home.fort) {
+      const own = (y.jobs || []).filter((j) => j.user === id)
+      if (course === 'slipway') {
+        if (m.done === 'yardDeliver') {
+          if (m.item === 8396) brief.picked |= 1
+          if (m.item === 8388) brief.picked |= 2
+          if (brief.picked === 2) brief.reverse = 1
+          if (brief.picked) advance(brief.picked === 3 ? 2 : 1)
+        }
+        if (stage === 2 && m.done) brief.atPort = Number(m.stock?.[8396] >= 4)
+        if (
+          stage === 2 &&
+          m.done === 'yardBuild' &&
+          m.item === 5332 &&
+          own.some((j) => j.product === 5332)
+        )
+          advance(3)
+      } else {
+        const restore = course === 'salvage'
+        const product = restore ? 8360 : 8414
+        const active = restore ? 2 : 1
+        if (m.done === 'yardBuild' && m.item === product && stage === active - 1) {
+          const job = own.findLast((j) => j.product === product)
+          if (job) {
+            brief.order = job.id
+            advance(active)
+          }
+        }
+        const job = own.find((j) => j.id === brief.order && j.product === product)
+        if (job) {
+          brief.held = !!job.pause
+          brief.end = job.until
+        }
+        if (
+          stage === active &&
+          m.done === 'yardDeliver' &&
+          m.item === product &&
+          m.request.node === brief.order &&
+          !job
+        ) {
+          advance(active + 1)
+        }
+        if (!restore && stage === 2 && m.done && m.item === 8414) {
+          // A trainee can select private delivery, or feed / drain the
+          // tank in several orders. Never count a returned block twice.
+          if (m.done === 'yardFuel') brief.sent += m.request.count
+          if (m.done === 'yardDrain') brief.sent = Math.max(0, brief.sent - m.request.count)
+          const missing = Math.max(0, 40 - brief.sent - (m.stock?.[8414] || 0))
+          brief.returnLots = Math.min(missing, y.private?.[8414] || 0)
+          if (brief.sent >= 40) advance(3)
+        }
+      }
+    }
+    const encoded = JSON.stringify(brief)
+    if (encoded !== sessionStorage.getItem(shiftKey)) sessionStorage.setItem(shiftKey, encoded)
+  }
+  function shiftStatus() {
+    if (course === 'slipway')
+      return [
+        '两张完工单待领',
+        brief.picked === 1 ? '领承力龙骨段' : '领市场清算段',
+        '核对两仓 · 启动南泉总装',
+        '南泉内垒已开工',
+      ][stage]
+    const repair = course === 'salvage'
+    if (stage === 3) return repair ? '修复件已交付' : '已注入赤氢燃料 · ' + brief.sent + ' 块'
+    if (repair && stage === 0) return '选随舰货舱 · 拆检两份'
+    if (stage === (repair ? 1 : 0)) return repair ? '船台开工 · 复原寻迹基片' : '开工 · 赤氢燃料块'
+    if (!repair && stage === 2 && brief.returnLots) return '从个人仓取回 · ' + brief.returnLots + ' 块'
+    if (!repair && stage === 2) return '注入赤氢 · ' + brief.sent + ' / 40 块'
+    const left = Math.max(0, Math.ceil(brief.end - s.now()))
+    if (brief.held) return '工单已暂停 · 检查服务和供能'
+    return left
+      ? '生产中 · ' + Math.floor(left / 60) + ' 分 ' + String(left % 60).padStart(2, '0') + ' 秒'
+      : '生产队列 · 领取成品'
+  }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil'))
       return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (apprentice) return shipyard(open)
     if (course === 'refit') return open('rack', home.fort, { product: refitHead.next, frame: 1 })
     if (course === 'undertow') {
       document.querySelector('[data-act=leaveField]:not([hidden])')?.focus()
@@ -115,6 +250,7 @@
     receive(m)
     if (m.type !== 'workshop' || !authenticated || s.id !== id) return
     const y = m.pages?.stead
+    if (apprentice) return surface(m, y)
     if (!y || y.system !== home.sector) return
     const d = y.current
     switch (course) {
@@ -196,6 +332,7 @@
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
+      if (apprentice) return shiftStatus()
       if (course === 'refit') return stage === 3 ? '闻笛 I 已归还 · 棱脊 II 在线' : refitHead.hint
       if (course === 'signal') {
         const deck = s.self.defenseDeck
@@ -400,9 +537,15 @@
       if (stage !== 3) openBrief()
     }
     const detail = status()
-    const state = stage + '-' + detail
+    const route =
+      course === 'slipway'
+        ? (brief.reverse ? 1 : 0) + (brief.atPort ? 2 : 0)
+        : course === 'furnace' && brief.returnLots
+          ? 4
+          : 0
+    const state = stage + '-' + detail + '-' + route
     if (previous === state) return
     previous = state
-    report('yard-step', { stage, detail })
+    report('yard-step', { stage, detail, route })
   }, 180)
 })(__FLIGHT_OPTIONS__)

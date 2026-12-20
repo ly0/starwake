@@ -106,7 +106,13 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 16)
+    assert.equal(await p.locator('#courses button').count(), 19)
+    assert.equal(
+      await p
+        .locator('#courses path')
+        .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
+      19,
+    )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -134,7 +140,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 16)
+      assert.equal(status.workshops, 19)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -164,6 +170,9 @@ try {
           'sortie',
           'aircover',
           'refit',
+          'salvage',
+          'furnace',
+          'slipway',
           'cast',
           'balance',
           'break',
@@ -188,7 +197,18 @@ try {
           if (
             course === 'approach' ||
             (width === 1600 &&
-              ['signal', 'cast', 'ripple', 'undertow', 'sortie', 'aircover', 'refit'].includes(course))
+              [
+                'signal',
+                'cast',
+                'ripple',
+                'undertow',
+                'sortie',
+                'aircover',
+                'refit',
+                'furnace',
+                'slipway',
+                'salvage',
+              ].includes(course))
           )
             await shot(course + '-' + width)
           if (width === 1600 && course === 'break') await shot('lights')
@@ -227,7 +247,9 @@ try {
       await assert.rejects(stat(a), { code: 'ENOENT' })
       assert.equal(other.live.path, second)
       assert((await fetch(other.live.origin)).ok)
-      await q.close()
+      // The idle clock jumps fourteen minutes. Close both heartbeat
+      // sources before that jump, including the lobby we left open.
+      await Promise.all([p.close(), q.close()])
       await lobby.expire(Date.now() + 14 * 60 * 1000)
       await assert.rejects(stat(second), { code: 'ENOENT' })
       assert.equal(rooms.size, 0)
@@ -316,7 +338,8 @@ try {
       assert(delta > 295000)
       await finish('silence', room)
     } else {
-      const keys = process.argv.slice(2)
+      const divert = process.argv.includes('--divert')
+      const keys = process.argv.slice(2).filter((x) => x !== '--divert')
       const list = keys.length
         ? keys
         : [
@@ -335,13 +358,138 @@ try {
             'sortie',
             'aircover',
             'refit',
+            'slipway',
+            'salvage',
+            'furnace',
           ]
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'refit') {
+        if (['salvage', 'slipway', 'furnace'].includes(k)) {
+          const stageIs = async (n) =>
+            assert.equal(await p.locator('#stage').getAttribute('data-progress'), String(n))
+          const action = (label) =>
+            f.locator('#content [data-cmd=quote]').filter({ hasText: label }).first()
+          const check = async (label, n) => {
+            await action(label).click()
+            await f.waitForSelector('.ct-veil [data-cmd=commit]:enabled')
+            await stageIs(n)
+            await click(f, 'abort')
+            await f.waitForSelector('.ct-veil', { state: 'hidden' })
+            await stageIs(n)
+          }
+          const revive = async (n) => {
+            const before = room.live.path
+            await p.reload()
+            f = await ready()
+            await state(n)
+            await stageIs(n)
+            assert.equal(before, room.live.path)
+          }
+          const panel = () => p.click('#panel')
+          const card = () => f.locator('.mk-desk')
+          const at = async (label) => {
+            await action(label).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+            await shot(k + '-queue')
+          }
+          if (k === 'salvage') {
+            await f.waitForSelector('.mill-bom')
+            assert.equal(await f.inputValue('[data-ct=scrapLots]'), '2')
+            await check('拆检入库', 0)
+            await sign(f, '拆检入库', 'salvage-cut')
+            await state(1)
+            await panel()
+          }
+          if (k === 'salvage' || (divert && k === 'furnace')) {
+            await card()
+              .locator('.mk-dispatch [data-cmd=set]')
+              .filter({ hasText: '设施个人仓' })
+              .first()
+              .click()
+            await f.waitForSelector('.mk-desk[data-target=private]')
+          }
+          if (k === 'slipway') {
+            await card().waitFor()
+            assert.ok(await action('开始生产').isDisabled())
+            await check('交付个人仓', 0)
+            await sign(f, divert ? /^交付$/ : '交付个人仓', 'slipway-claim')
+            await state(1)
+            await revive(1)
+            assert.match(await p.innerText('#tip'), divert ? /市场清算段/ : /承力龙骨段/)
+            await sign(f, divert ? '改为现场领取' : /^交付$/, 'slipway-keel')
+            await state(2)
+            if (divert) {
+              assert.match(await p.innerText('#tip'), /都在本站/)
+            } else {
+              assert.ok(await action('开始生产').isDisabled())
+              await shot('slipway-port')
+              await card().getByText('个人仓 + 本站仓库', { exact: true }).click()
+              await shot('slipway-split')
+              await f.waitForSelector('.mk-desk[data-route=blend]')
+            }
+            assert.ok(await action('开始生产').isEnabled())
+            await check('开始生产', 2)
+            await sign(f, '开始生产', 'slipway-order')
+          } else {
+            const first = +(k === 'salvage')
+            await card().waitFor()
+            await check('开始生产', first)
+            await sign(f, '开始生产', k + '-order')
+            await state(first + 1)
+            console.log('Shift running', k, new Date().toISOString(), await p.innerText('#metrics'))
+            await revive(first + 1)
+            await p.waitForFunction(() =>
+              document.querySelector('#metrics').textContent.includes('生产中'),
+            )
+            const label = first || divert ? '交付个人仓' : /^交付$/
+            await at(label)
+            assert.ok(await action(label).isDisabled())
+            await action(label).and(f.locator(':enabled')).waitFor({ timeout: 720000 })
+            await check(label, first + 1)
+            await sign(f, label, k + '-receive')
+            await state(first + 2)
+            if (!first) {
+              if (divert) {
+                assert.match(await p.innerText('#tip'), /船台个人仓/)
+                await revive(2)
+                await f.waitForSelector('[data-ct=storeLots]')
+                assert.equal(await f.inputValue('[data-ct=storeLots]'), '40')
+                await sign(f, /^取出$/, 'furnace-transfer')
+                await p.waitForFunction(() =>
+                  document.querySelector('#tip').textContent.includes('注入'),
+                )
+                await stageIs(2)
+              }
+              await panel()
+              await f.waitForSelector('.depot-desk [data-grade="8414"] .selected')
+              assert.equal(await f.inputValue('[data-ct=blocks]'), '40')
+              if (divert) {
+                const lots = async (n) => {
+                  await f.locator('[data-ct=blocks]').fill(String(n))
+                  await f.locator('[data-ct=blocks]').blur()
+                }
+                await lots(25)
+                await sign(f, /^注入$/, 'furnace-first')
+                await p.waitForFunction(() =>
+                  document.querySelector('#metrics').textContent.includes('25 / 40'),
+                )
+                await lots(5)
+                await sign(f, /^抽取$/, 'furnace-return')
+                await p.waitForFunction(() =>
+                  document.querySelector('#metrics').textContent.includes('20 / 40'),
+                )
+                await revive(2)
+                assert.equal(await f.inputValue('[data-ct=blocks]'), '20')
+              }
+              await check(/^注入$/, 2)
+              await sign(f, /^注入$/, 'furnace-refuel')
+              await state(3)
+              await f.locator('.depot-desk').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+            }
+          }
+        } else if (k === 'refit') {
           const bin = (k) => f.locator('.ct-fit-store[data-bin="' + k + '"]')
           const install = () =>
             f

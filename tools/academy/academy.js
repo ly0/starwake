@@ -52,6 +52,9 @@ const paths = [
   'M16 2l5 14-5-3-5 3zM7 13l5 14-5-3-5 3zM25 13l5 14-5-3-5 3zM16 18v9',
   'M16 28V11m-4 12 4 5 4-5M12 7l4-3 4 3-4 3zM3 9l8 6v4l-8-5zm26 0-8 6v4l8-5zM4 19l6 4m18-4-6 4',
   'M3 8l6-4 6 4-6 4zM3 8v8l6 4 6-4V8M9 12v8M17 16l6-4 6 4-6 4zM17 16v8l6 4 6-4v-8M23 20v8M19 6h6l-2-2m-10 22H7l2 2',
+  'M9 10h14v12H9zM13 13h6v6h-6zM3 12h6m-6 5h6m14-5h6m-6 5h6M12 4v6m5-6v6m-5 12v6m5-6v6m5-6 5 5',
+  'M16 2l11 6v15l-11 7-11-7V8zM16 8l5 9a5 5 0 1 1-10 0zM4 10l6 3m18-3-6 3M16 24v5',
+  'M3 10l5-6h16l5 6v12l-5 6H8l-5-6zm5-6v24M24 4v24M8 10h5l3 3 3-3h5M8 22h5l3-3 3 3h5m-8-9v6',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -105,15 +108,22 @@ function guide(visible) {
   if (visible) one('#back').focus()
   else if (active) frame.focus()
 }
-function progress(step, detail, ready) {
+function progress(step, detail, ready, route = 0) {
+  const steps = selected.plan.steps.slice()
+  if (selected.course === 'slipway') {
+    if (route & 1) [steps[0], steps[1]] = [steps[1], steps[0]]
+    if (route & 2) steps[2] = '四个市场清算段都在本站，选择「本站仓库」并点「开始生产」。'
+  }
+  if (selected.course === 'furnace' && route === 4)
+    steps[2] = '燃料已送入船台个人仓。点「任务面板」取出赤氢，再点一次切回装配。'
   lastStep = step
   one('#metrics').textContent = detail
-  one('#tip').textContent = !ready
-    ? '正在接入演习频道…'
-    : selected.plan.steps[step] || '本场目标已达成，可继续驾驶。'
+  one('#tip').textContent = !ready ? '正在接入演习频道…' : steps[step] || '本场目标已达成，可继续驾驶。'
   for (const [i, a] of trace.entries()) {
     a.classList.toggle('done', i < step)
-    one('#walk ol').children[i].classList.toggle('done', i < step)
+    const row = one('#walk ol').children[i]
+    row.classList.toggle('done', i < step)
+    if (row.textContent !== steps[i]) row.textContent = steps[i]
   }
   one('#next').hidden = step < 3
   one('#panel').disabled = !ready
@@ -259,7 +269,7 @@ addEventListener('message', (e) => {
     m.stage >= 0 &&
     m.stage <= 3
   ) {
-    progress(m.stage, String(m.detail).slice(0, 48), true)
+    progress(m.stage, String(m.detail).slice(0, 48), true, Number.isInteger(m.route) ? m.route : 0)
   }
 })
 one('#guide').onclick = () => guide(walk.hidden)

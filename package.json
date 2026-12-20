@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.259.0",
+  "version": "0.260.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -73,6 +73,7 @@
     "test:powertrain": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Trim|Optic|Arc|Wall|Flak)' && node tests/powertrain.mjs",
     "test:stationoptics": "go test ./internal/sim -count=1 -run '^Test(Optic|Arc|Flak|HarborSignals|Wall)' && node tests/stationoptics.mjs && node tests/opticcasts.mjs",
     "test:receivers": "go test ./internal/sim -count=1 -run '^TestRehearsal' && node tests/academy-receivers.mjs && node tests/yardacademy.mjs signal ripple undertow",
+    "test:shipwright": "go test ./internal/sim -run '^TestRehearsalAdmission$/(slipway|salvage|furnace)$' -count=1 && node tests/yardacademy.mjs slipway salvage furnace && node tests/yardacademy.mjs --divert slipway furnace",
     "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
     "test:ripple": "go test ./internal/sim -count=1 -run '^Test(Ripple|ShipSystemsAreaWeapons|HarborSignals)' && node tests/rippleplot.mjs",
     "test:signalchair": "go test ./internal/sim -count=1 -run '^Test(HarborSignals|Wave|Wall)' && node tests/deckorders.mjs && node tests/signalchair.mjs",
