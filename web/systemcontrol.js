@@ -1,4 +1,5 @@
 import { esc, field, option, number, qty, num, dots, credit, tab, pair, title, note, pads, meter, jump, learn, item, names, quote } from './chartkit.js'
+import { ring,ringCaution,scopeCheck,ringActions,ringMeter } from './projectors.js'
 import { relayPlate } from './claimline.js'
 import { labelOf, hotkey } from './fitdata.js'
 import { plate } from './batchcard.js'
@@ -114,30 +115,35 @@ function aidPreview(a,u,d,aim) {
     ${!energy?pair('舰体换算后上限',num(delivered)+unit):''}
     <small>${now}</small></div>`
 }
-export function plan(s,v,k,pulse){
+export function plan(s,v,k,pulse,heated=false){
   const {a,slot,installed}=k
   const d=readings(s),u=installed?readUnit(s,slot):null,r=at(s,slot)
   const dose=dosage(s,v,a,u)
   const fuel=dose.id||u?.fuel||a.stats.fuelItem
   const burn=u?.count||a.stats.fuelCount||+(!!dose.id)
-  const need=u?.draw??a.stats.drawGJ??0
+  const need=u?.ring?.cost??u?.draw??a.stats.drawGJ??0
   const course=bridge(a)?routeControl(v,fleetData(s)):null
   const aim=direction(s,v,a,d)
   const gun=chamberDevice(a)
   const out=gun&&a.role==='tideGun'&&u?.gun?.target?.range>u?.gun?.reach
   const missing=gun&&!u?.gun?.units?'请先装填弹药':out?'目标已离开递增炮最佳射程':''
   const why=!installed?'请先安装设备':s.self.docked?'请离港后启用':!u||u.unit!==a.id||d.revision!==k.m.revision?'正在同步装配':
-    u.block||course?.blocked||missing||aim.why||(need>capacitor(s,d)+1e-6?'电容不足':burn&&stock(d,fuel)<burn?'随舰燃料或装药不足':'')
+    u.block||(ring(a)&&!u.ring?'正在读取高槽状态':heated&&!u.ring?.hot?'超载需要热力学 I':'')||course?.blocked||missing||aim.why||(need>capacitor(s,d)+1e-6?'电容不足':burn&&stock(d,fuel)<burn?'随舰燃料或装药不足':'')
   const args=cycle(s,slot,a,{...aim.data,charge:gun?u?.gun?.id:dose.id,trade:course?.link?.id||0,pulse})
+  if(ring(a)){
+    args.mode='radial'
+    args.note=heated?'hot':''
+    aim.text=(heated?'超载 · ':'普通 · ')+dots(((heated?u?.ring?.fast:u?.ring?.cycle)||a.stats.cycleMS)/1000,3)+' 秒'
+  }
   if(a.role==='sphereBay')args.price=u?.gun?.units||0
   if(a.role==='mandate'&&u?.link?.intent)args.note=u.link.intent
   const warn=heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField','mandate'].includes(a.branch)||args.mode||pulse===2
   const summary=[labelOf(slot),aim.text,course?.link?.place,pulse===2?'自动重复，直至停止或补给不足':'单次运行'].filter(Boolean).join(' · ')
   const packet=gun&&item(s,args.charge)
-  const bill=[packet&&!crystal(packet)?packet.name+' × 1':'',need?num(need)+' GJ':'',burn?item(s,fuel)?.name+' × '+num(burn):''].filter(Boolean).join('、')
+  const bill=[packet&&!crystal(packet)?packet.name+' × 1':'',need?dots(need)+' GJ':'',burn?item(s,fuel)?.name+' × '+num(burn):''].filter(Boolean).join('、')
   const posture=a.role==='mandate'?u?.link?.intent||'':''
   const side=posture.startsWith('guard-')?'本盟防守，收复指挥权。':posture.startsWith('attack-')?'以进攻方接入。即使是友军，外盟接入也会削弱守方。':''
-  const body=[side,summary+(bill?'。每轮消耗 '+bill:'')+'。',useText(a,u),args.mode?riskText(args.mode)+'，可能引来执法舰队或其他驾驶员的攻击。':''].join(' ')
+  const body=[side,summary+(bill?'。每轮消耗 '+bill:'')+'。',useText(a,u),ring(a)?ringCaution(a,u?.ring,heated):args.mode?riskText(args.mode)+'，可能引来执法舰队或其他驾驶员的攻击。':''].join(' ')
   return {a,slot,u,r,d,why,args,warn,body,aim,course,dose,fuel,burn}
 }
 
@@ -164,12 +170,13 @@ export function control(s,v,b,k){
   const {m,a,slot,installed}=k
   const {u,r,why,aim,course,dose,fuel,burn}=plan(s,v,k,1)
   const run=r?.id===a.id&&installed?r:null
-  const step=(pulse,text,cls)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
-    ...(a.role==='sphereBay'?{charge:u?.gun?.id||0,price:u?.gun?.units||0}:a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
+  const step=(pulse,text,cls,heated=false)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
+    ...(ring(a)?{heated,scope:scopeCheck(u?.ring)}:a.role==='sphereBay'?{charge:u?.gun?.id||0,price:u?.gun?.units||0}:a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
   const mag=chamberDevice(a)?magazine(s,v,b,k):null
   const ops=()=>{
     if(!installed)return note('选择空槽安装，或从左侧点选已装配的设备。')
     if(s.self.docked)return note('停靠期间可以备货和装配，离港后才可启动。')
+    if(ring(a))return ringActions(u?.ring,why,step)
     if(a.role==='sphereBay')return note(esc(probeDescription(item(s,u?.gun?.id))))+note('原地发射 · 本舰与友军也受影响','ct-gold')+pads(step(1,'发射探针','primary'))+note(esc(why),'ct-gold')
     if(a.role==='mandate')return `${aim.html}${pads(step(2,u?.link?.intent?.startsWith('attack-')?'校准并进攻':u?.link?.intent?'校准并防守':'校准并连续接管','primary'))}${note(esc(why),'ct-gold')}`
     return `${aim.html}${course?.html||''}${pads(step(1,mag?'单次开火':'启动一轮','primary'),u?.canRepeat?step(2,mag?'连续射击':'连续运行',''): '')}${note(esc(why),'ct-gold')}`
@@ -184,7 +191,7 @@ export function control(s,v,b,k){
   const signal=a.role==='mandate'?relayPlate(s,target?.chain,run):''
   return `<aside class="ss-side ss-control" data-key="ops-${slot}-${a.id}">
     <section>${title('设备操作',installed?labelOf(slot)+' · '+hotkey(slot):'未装配')}${signal}${mag?.head||''}${!run?dose.html:''}${run?running(s,a,run):ops()}
-    ${!s.self.docked?aidPreview(a,u,readings(s),aim):''}${links.length?pads(...links):''}</section>
+    ${!s.self.docked?aidPreview(a,u,readings(s),aim):''}${links.length?pads(...links):''}</section>${ring(a)&&installed?ringMeter(u?.ring):''}
     ${mag?mag.html+supplies(s,v,b,mag.round,mag.missing||mag.size,'ordnance'):supply?supplies(s,v,b,item(s,supply),burn):''}
     ${effects(s)}
     <section>${title('本舰系统',num(s.self.systems?.runs?.length||0)+' 个周期')}
@@ -239,20 +246,20 @@ export function controlAction(op,x,c,k){
     if(at(s,slot)?.key===x.key)send('systemCycle',cycle(s,slot,a,{pulse:3}))
     return
   }
-  const p=plan(s,v,k,x.pulse)
+  const p=plan(s,v,k,x.pulse,x.heated)
   if(p.why||p.r||p.args.ref!==x.revision)return toast(p.why||'设备状态已经改变',false)
-  const matches=()=>a.role==='sphereBay'?x.charge===readUnit(s,slot)?.gun?.id&&x.price===readUnit(s,slot)?.gun?.units&&!readUnit(s,slot)?.block:a.role==='mandate'?
+  const matches=()=>ring(a)?x.scope===scopeCheck(readUnit(s,slot)?.ring)&&!readUnit(s,slot)?.block&&readUnit(s,slot)?.unit===a.id&&readUnit(s,slot).ring?.cost<=capacitor(s,readings(s))+1e-6:a.role==='sphereBay'?x.charge===readUnit(s,slot)?.gun?.id&&x.price===readUnit(s,slot)?.gun?.units&&!readUnit(s,slot)?.block:a.role==='mandate'?
     (x.target===s.selected&&p.args.target===x.target&&String(x.intent||'')===(p.args.note||'')&&String(x.intent||'')===(readUnit(s,slot)?.link?.intent||'')&&readings(s)?.target===x.target&&readings(s).locked&&
       s.self.sensors?.tracks?.some(t=>t.id===x.target&&!t.left&&!t.waiting)&&!readUnit(s,slot)?.block):!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
     x.charge===readUnit(s,slot)?.gun?.id&&x.mode===(readings(s)?.strike||'')&&
     readings(s)?.target===x.target&&readings(s).locked&&permits(s,x.mode))
   const launch=()=>{
-    if(!matches())return toast(a.role==='mandate'?'接管目标或锁定状态已改变，请重新核对':'弹药、目标或安全许可已改变，请重新核对',false)
+    if(!matches())return toast(ring(a)?'波及范围、电容或安全许可已变化，请重新核对':a.role==='mandate'?'接管目标或锁定状态已改变，请重新核对':'弹药、目标或安全许可已改变，请重新核对',false)
     if(at(s,slot)||readings(s)?.revision!==p.args.ref)return toast('设备状态已经改变',false)
     send('systemCycle',p.args)
     v.lastSystems=0
     if(v.fields)delete v.fields.zoneRisk
   }
-  if(p.warn)return confirmCycle(s,p,confirm,launch,x.pulse===2?'开始循环':'确认启动')
+  if(p.warn)return confirmCycle(s,p,confirm,launch,ring(a)?(x.heated?'确认超载':'确认释放')+(x.pulse===2?'并重复':'一次'):x.pulse===2?'开始循环':'确认启动')
   launch()
 }

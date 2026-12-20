@@ -5,12 +5,13 @@ import { tile } from './fitmedia.js'
 import { plate, preflight } from './batchcard.js'
 import { capital, carriers, at, readUnit, duration, phase, clockText, reach, sec, readings } from './shipdevices.js'
 import { fitsCharge, chamberDevice, instrumentUse } from './gunstock.js'
+import { ring,ringPlot,ringFilter,ringCard,ringMatches } from './projectors.js'
 import { probePlot } from './probes.js'
 import { shotPlot } from './gunneryplot.js'
 import { highlights, useText } from './systemroles.js'
 
 const branches={
-  sphereBay:'拦截探针发射器',
+  sphereBay:'拦截探针发射器',radialPulse:'范围震波器',
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
   realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',stabilizer:'跃迁核心稳定器',
 }
@@ -36,7 +37,7 @@ export function bank(s,v,b){
   const kind=field(v,'sysKind','')
   const q=field(v,'sysSearch','').trim().toLocaleLowerCase()
   const group=restrict==='ready'?local:restrict==='fitted'?all.filter(x=>installed.includes(x)):restrict==='mine'?all.filter(x=>held(b,x)):all
-  const list=group.filter(x=>(!kind||x.branch===kind)&&(!q||[x.name,x.id,branches[x.branch],useText(x)].join(' ').toLocaleLowerCase().includes(q)))
+  const list=group.filter(x=>(!kind||x.branch===kind)&&(kind!=='radialPulse'||ringMatches(v,x))&&(!q||[x.name,x.id,branches[x.branch],useText(x)].join(' ').toLocaleLowerCase().includes(q)))
   return {m,a,slot,all,local,list,restrict,kind,installed:Math.abs(m.slots[slot])===a.id}
 }
 function socket(s,m,i,slot){
@@ -102,9 +103,9 @@ export function catalogue(s,v,b,{a,m,list,restrict,kind,local}){
     const n=held(b,x),idx=m.slots.findIndex(k=>Math.abs(k)===x.id)
     const status=idx>=0?labelOf(idx):!carriers(x,m.hull)?'不适配':!skilled(b,x)?'待训练':n?'持有 '+num(n):credit(x.price)
     const tone=idx>=0?'ct-good':!carriers(x,m.hull)||!skilled(b,x)?'ct-gold':''
-    return tab('device',plate(x)+`<span><b>${esc(x.name)}</b><small>${slots[x.stats.rack-1]} · ${branches[x.branch]}<em class="${tone}">${status}</em></small></span>`,{product:x.id},'ss-entry'+(x===a?' selected':''))
+    return tab('device',plate(x)+`<span><b>${esc(x.name)}</b><small>${ring(x)?ringCard(x):slots[x.stats.rack-1]+' · '+branches[x.branch]}<em class="${tone}">${status}</em></small></span>`,{product:x.id},'ss-entry'+(x===a?' selected':''))
   }).join('')
-  return `<aside class="ss-catalog"><div>${title('设备目录',num(list.length)+' 款')}${input(v,'sysSearch','','搜索设备或用途','type="search" maxlength="48"')}<div class="ss-filter">${filter}${group}</div></div>
+  return `<aside class="ss-catalog"><div>${title('设备目录',num(list.length)+' 款')}${input(v,'sysSearch','','搜索设备或用途','type="search" maxlength="48"')}<div class="ss-filter">${filter}${group}</div>${kind==='radialPulse'?ringFilter(v):''}</div>
     <div class="ss-scroll" data-key="catalog-${esc(restrict)}-${esc(kind)}">${rows||empty('没有符合条件的设备','tune','切换到全部舰型，或更改用途。')}</div></aside>`
 }
 
@@ -120,7 +121,8 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const oldUnit = item(s,Math.abs(m.slots[slot] || 0))
   const reading = readUnit(s,slot)
   const ready = reading?.gun && reading.unit===oldUnit?.id && readings(s)?.revision===m.revision
-  const loaded = !chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
+  const wear=reading?.ring?.wear||s.brief?.career?.equipment?.wear?.[m.hull]?.[slot]||0
+  const loaded = wear?'请先在舰船装配中维修热损伤':!chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
   const why=!m.fitted?'请先在常规装配启用槽位':!carriers(a,m.hull)?'当前舰型无法使用此设备':slot<0?'当前舰船没有'+rack:
     conflict?'请在常规装配中先卸下'+esc(s.catalog.hardware[conflict].name):
     !installed&&limits.physical?limits.physical:
@@ -133,7 +135,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const enough=skillOK?(limits.electrical||''):'技能不足，暂时只可离线安装'
   const installedUI=()=>{
     if(b.docked || b.service) return pads(
-      action(toggle?'设为离线':'上线',toggle?'rackOff':'rackOn',toggle?'small':'small primary',toggle?'':enough),
+      action(toggle?'设为离线':'上线',toggle?'rackOff':'rackOn',toggle?'small':'small primary',toggle?'':wear>=100?'先维修热损伤':enough),
       action(b.docked?'卸入机库':'卸入货舱','rackLeave','small',loaded),learn(a.id,'市场','small'))
     return pads(learn(a.id,'市场','small'),tab('pan','现场维护',{to:'bay'},'small'))
   }
@@ -152,14 +154,14 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const shortage=!mode&&!installed?(ticket?'私人仓库和货舱中无此设备，需先运入。':'请先将此设备装入货舱。'):''
   const existing=m.slots[slot]&&!installed?item(s,Math.abs(m.slots[slot]))?.name:''
   const info=existing?'将卸下 '+esc(existing):installed?(toggle?'已上线':'已离线'):'可用 '+num(held(b,a))+' · '+credit(a.price)
-  return `<section class="ss-fit">${title(loc,info)}${installed?installedUI():installUI()}${note(installed&&!b.docked&&!b.service?'':why||shortage||(!toggle||!installed?enough:''),'ct-gold')}</section>`
+  return `<section class="ss-fit">${title(loc,info)}${wear?pair('热损伤',wear+'%','ct-gold')+pads(go('ship','前往维修',{tab:'outfit',item:m.hull},'small')):''}${installed?installedUI():installUI()}${note(installed&&!b.docked&&!b.service?'':why||shortage||(!toggle||!installed?enough:''),'ct-gold')}</section>`
 }
 export function casting(s,v,b,k){
   const {m,a,slot,installed}=k
   const u=installed&&readUnit(s,slot)?.unit===a.id?readUnit(s,slot):null
   const r=at(s,slot),spec=a.stats
   const shield=fieldSettings(a,m.hull)
-  const timing=[[shield?'生效':'周期',sec(u?.steps??shield?.steps??spec.cycleMS/200)],['能耗',num(u?.draw??spec.drawGJ??0)+' GJ']]
+  const timing=ring(a)?[['周期',dots((u?.ring?.cycle||spec.cycleMS)/1000,3)+' s'],['能耗',dots(spec.drawGJ)+' GJ']]:[[shield?'生效':'周期',sec(u?.steps??shield?.steps??spec.cycleMS/200)],['能耗',num(u?.draw??spec.drawGJ??0)+' GJ']]
   if(u?.delay)timing.push(['预热',sec(u.delay)])
   if(u?.cool||spec.recastMS)timing.push(['冷却',sec(u?.cool||shield?.cool||spec.recastMS/200)])
   if(u?.reach||spec.reachM)timing.push(['范围',reach(u?.reach||spec.reachM)])
@@ -180,7 +182,7 @@ export function casting(s,v,b,k){
   const cost=instrumentUse(s,m.hull,a,b.ranks)
   const base=[slots[spec.rack-1],dots(cost.cpu)+' tf',dots(cost.mw)+' MW',cubic(a.volume)]
   const d=readings(s)
-  const plot=a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
+  const plot=ring(a)?ringPlot(a,u&&d?.revision===m.revision?u:null):a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
   return `<article class="ss-cast" data-key="details-${a.id}">
     <header><h3>${esc(a.name)}</h3><span class="${installed&&m.slots[slot]>0?'ct-good':''}">${head}</span></header>${mount}
     <div class="ss-bill">${base.join('<i></i>')}</div>

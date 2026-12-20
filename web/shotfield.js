@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { item } from './chartkit.js'
+import { ring,pulseColour,waves } from './projectors.js'
 import { machinery,visibleFields } from './shipfields.js'
 import { zoneList, telegraph, tone, shotZone } from './shotzones.js'
 
@@ -13,7 +15,6 @@ const basis={
 const space=(out,pos)=>out.set(pos[0],pos[2],-pos[1])
 const Y=new T.Vector3(0,1,0),origin=new T.Vector3(),end=new T.Vector3()
 const axis=new T.Vector3(),bend=new T.Vector3(),hot=new T.Vector3()
-const tint=new T.Color()
 const meshFor=(geo,more,vertexShader,fragmentShader,layer=10)=>{
   const material=new T.ShaderMaterial({...basis,uniforms:{
     hue:{value:new T.Color()},time:{value:0},intensity:{value:1},stage:{value:0},...more
@@ -47,6 +48,36 @@ const radiant=`
   }
   float spark(float d,float k){return exp(-d*d*k);}
 `
+// A wavefront centred on the paid discharge. Its travelled distance is a
+// display envelope. Damage and interceptions have already been resolved.
+function front(){
+ return meshFor(sphere,{cone:{value:0}, mixBand:{value:0},fireSeed:{value:0}},bodyVertex,radiant+`
+  uniform float mixBand,fireSeed;
+  varying vec3 normalWS,view;
+  float fog(vec3 p) {
+   return dot(sin(p),cos(p.yzx))*.333333;
+  }
+  void main(){
+   vec3 n=normalize(normalWS);
+   float graze=abs(dot(n,normalize(view)));
+   float edge=pow(1.-graze,3.);
+   float spin=stage*2.5+fireSeed;
+   vec3 p=n*5.3+vec3(spin,-spin,.27*spin);
+   float fall=fog(p);
+   float shear=fall+.42*fog(p*2.1-fall*3.)+.19*fog(p.zxy*4.2+fall*4.);
+   float flow=fog(n.zxy*4.7+shear*2.-spin);
+   float halo=spark(graze-.11,220.)+.35*spark(graze-.23,120.);
+   float veins=spark(shear+.15*flow,510.)+.26*spark(shear-.23,970.);
+   float lanes=spark(n.y+.18*shear+.12*n.x-.29*stage,1700.);
+   vec3 spectrum=.67+.32*cos(vec3(0.,2.1,4.2)+vec3(3.*flow+stage*4.+n.y*2.));
+   vec3 wind=mix(hue,spectrum,mixBand*.76);
+   vec3 c=mix(wind,vec3(1.,.98,.92),.38*halo+.19*veins);
+   float strength=.016+edge*.67+halo*.45+edge*flow*.42;
+   strength+=veins*(.048+edge*.64)+lanes*(.14+.8*edge);
+   gl_FragColor=vec4(c,intensity*max(.0,strength));
+  }
+ `,9)
+}
 function field(){
   return meshFor(conduit,{cone:{value:0},size:{value:0},hot:{value:0}},bodyVertex,radiant+`
     uniform float size,hot;
@@ -288,9 +319,30 @@ export function shotField(scene,canvas,notice){
   const body=id=>id===current.id?own:neighbors.get(id)?.obj
   const canopy=id=>Math.max(.15,id===current.id?own.scale.x*10:neighbors.get(id)?.obj?.scale.x||1)
   const equipment=machinery(meshFor,take,body,canopy,globe,light,bolt)
+  function release(x,age){
+    const a=item(current,x.weapon)
+    if(!ring(a)||!Number.isSafeInteger(x.radius)||x.radius<=0||x.radius>100000||!Array.isArray(x.from)||x.from.length!==3||!x.from.every(Number.isSafeInteger))return false
+    const radius=x.radius*.001
+    space(origin,x.from).multiplyScalar(.000001)
+    const hue=pulseColour(a)
+    const crest=soft?1:1-Math.pow(1-Math.min(1,age/.78),2.2)
+    const reach=radius*(.074+.926*crest)
+    const power=(1-age*age)*(.92-.24*age)
+    const shell=take(front,hue,power,soft?1:age)
+    shell.position.copy(origin)
+    shell.scale.setScalar(reach)
+    shell.material.uniforms.mixBand.value=waves(a).filter(v=>v>0).length>1?1:0
+    shell.material.uniforms.fireSeed.value=(x.key%37)*.7
+    if(!soft){
+      light(origin,hue,Math.max(.5,radius*.62),1.25*(1-age)**3)
+      if(age<.63)globe(origin,reach*(.69+.24*age),hue,.24*(1-age/.63),1)
+    }
+    return true
+  }
   function echo(e,t){
     const age=t-e.start
     if(age<0||age>=1)return false
+    if(e.burst?.shape==='ringPulse')return release(e.burst,age)
     if(e.burst){
       const z=shotZone(e.burst)
       if(!z)return false

@@ -42,6 +42,34 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, p, q)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "radial" || stage == "radialDock" || stage == "radialWear" || stage == "radialBan" {
+		*clock = time.Now().Unix()
+		sys := 1090
+		if stage == "radialBan" {
+			sys = 0
+		}
+		a, b := dictorPair(t, w, ids, sys, 100, 0, true)
+		switch stage {
+		case "radial":
+			pulseFit(t, a, 8210, 8159, 8214, 8214, 8214, 8214, 8188)
+			b.Credits = 480000000
+			readyDictor(t, w, b, 53, broadSphere)
+			systemsAway(t, w, a, 36, 22)
+			systemsAway(t, w, b, 40, 22)
+			a.ship.Z, b.ship.Z = 9, 9
+		case "radialWear":
+			pulseFit(t, a, 8159, -8159)
+			a.Equipment.Wear[a.Active][0] = 73
+			a.Equipment.Wear[a.Active][1] = 100
+		case "radialBan":
+			pulseFit(t, a, 8257, 8159)
+			systemsAway(t, w, a, 20, 2)
+			a.ship.X = a.grid.port.X + a.ship.rim() + a.grid.port.rim() + 3
+			a.ship.Y, a.ship.Z = a.grid.port.Y, a.grid.port.Z
+		}
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "sphereDock" || stage == "sphere" || stage == "sphereWeb" || stage == "sphereBanned" {
 		*clock = time.Now().Unix()
 		round, sys := broadSphere, 1090

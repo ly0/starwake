@@ -10,13 +10,14 @@ const damageFee = 3
 
 type wearMap [firstRig]uint8
 type switchState struct {
-	Cycles [channelCount]uint8 `json:"cycles,omitzero"`
-	Drive  int                 `json:"drive,omitempty"`
-	Hot    int                 `json:"hot,omitempty"`
-	Heat   [3]uint8            `json:"heat,omitzero"`
-	Repair int                 `json:"repair,omitempty"`
-	Patch  int                 `json:"patch,omitempty"`
-	Shield int                 `json:"shield,omitempty"`
+	Thermal int                 `json:"thermal,omitempty"`
+	Cycles  [channelCount]uint8 `json:"cycles,omitzero"`
+	Drive   int                 `json:"drive,omitempty"`
+	Hot     int                 `json:"hot,omitempty"`
+	Heat    [3]uint8            `json:"heat,omitzero"`
+	Repair  int                 `json:"repair,omitempty"`
+	Patch   int                 `json:"patch,omitempty"`
+	Shield  int                 `json:"shield,omitempty"`
 }
 
 func (v fittedShip) canHeat(i int) bool {
@@ -42,6 +43,9 @@ func (p *pilot) equipmentCondition() bool {
 	if b.Repair < 0 || b.Repair > 5 || b.Shield < 0 || b.Shield > 12 || b.Hot < 0 || b.Hot >= 1<<firstRig {
 		return false
 	}
+	if b.Thermal < 0 || b.Thermal > thermalUnit {
+		return false
+	}
 	for _, h := range b.Heat {
 		if h > 100 {
 			return false
@@ -56,8 +60,18 @@ func (p *pilot) equipmentCondition() bool {
 			return false
 		}
 		for i, n := range w {
-			if n > 100 || n == 100 && v.Slots[i] < offline || n > 0 && (v.Slots[i] == 0 || int(v.Slots[i]&127) >= hardwareCount || codex.Hardware[v.Slots[i]&127].Active == "") {
-				return false
+			if n > 0 {
+				id := p.Equipment.Instruments[hull][i]
+				if n > 100 {
+					return false
+				}
+				if id != 0 {
+					if i >= 8 || mounted(id) == nil || v.Slots[i] != 0 || n == 100 && id > 0 {
+						return false
+					}
+				} else if n == 100 && v.Slots[i] < offline || v.Slots[i] == 0 || int(v.Slots[i]&127) >= hardwareCount || i >= 8 && codex.Hardware[v.Slots[i]&127].Active == "" {
+					return false
+				}
 			}
 			if hull == p.Active && b.Hot&(1<<i) != 0 && (!v.canHeat(i) || p.Ranks[20] < 1) {
 				return false
@@ -356,7 +370,7 @@ func (p *pilot) moduleClock() {
 	b.Shield = max(0, b.Shield-1)
 	b.Repair = max(0, b.Repair-1)
 	for i, n := range b.Heat {
-		if n > 0 {
+		if n > 0 && (i != 0 || b.Thermal == 0) {
 			b.Heat[i]--
 		}
 	}

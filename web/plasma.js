@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { pulseColour } from './projectors.js'
+import { item } from './chartkit.js'
 import { contactDelay, tracer, setTracer, passBy } from './salvolight.js'
 import { shieldSkin, shieldField, intercept } from './shieldskin.js'
 import { shipModel } from './shipkeys.js'
@@ -274,7 +276,7 @@ export function pulses(scene, prepare, canvas) {
         linked = b.effect === 'link' || supply,
         prism = b.effect === 'prism',
         jam = b.effect === 'null'
-      const tint = linked
+      const tint = b.ring ? pulseColour(item(s,b.ring)) : linked
         ? supply
           ? pigments.supply
           : 0x41ffc1
@@ -291,7 +293,7 @@ export function pulses(scene, prepare, canvas) {
       if (
         src &&
         src !== target &&
-        b.effect !== 'tide' &&
+        !b.ring && b.effect !== 'tide' &&
         age < (linked ? 0.895 : prism ? 0.68 : 0.55) &&
         src.position.distanceToSquared(end) > 0.001
       ) {

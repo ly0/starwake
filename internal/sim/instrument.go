@@ -338,6 +338,9 @@ func (t *workTx) instrumentPlan() string {
 			return "该槽位已有常规装备，请先在装配窗口卸下"
 		}
 		prior := mounted(k[i])
+		if w := p.Equipment.Wear[p.Active][i]; w > 0 && r.Action != "rackOff" && (r.Action != "rackOn" || w >= 100) {
+			return "请先停靠维修该槽位的热损伤"
+		}
 		if p.magazine(i).ID != 0 && r.Action != "rackOff" && r.Action != "rackOn" {
 			return "请先在舰载系统中卸下该武器的弹药"
 		}

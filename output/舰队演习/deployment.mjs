@@ -13,11 +13,11 @@ import {tmpdir} from 'node:os'
 import {Cohort,radio,role} from './cohort.mjs'
 
 export const files=fileURLToPath(new URL('.',import.meta.url))
-const serverHash='e135d65926b88333be9a86096f65089ed3b21b2e33f1bf2f6af9fa84ffea0b6f'
+const serverHash='f35c5f5812656cdd7a0159956a276f039cb259cdde21b90d209184649252d773'
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.236.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.237.0 文件。')
   return bytes
 }
 

@@ -215,6 +215,14 @@ func (z *sector) tracking(p *pilot) {
 // unbounded history when congested. Clients suppress duplicates by sequence.
 func (z *sector) layerImpact(a, b *Entity, kind string, n int, applied healthBands) {
 	z.sequence++
+	// A hidden ship may be hit by a pulse. No positional flash is public
+	// until it breaks cloak or loses its hull.
+	if kind == "pulse" && b.Kind == "player" {
+		if q := z.players[b.ID]; q != nil && q.masked() && ringDevice(product(z.salvo.unit)) {
+			z.report(a, b, kind, applied)
+			return
+		}
+	}
 	if len(z.effects) >= 96 {
 		copy(z.effects, z.effects[1:])
 		z.effects = z.effects[:95]
@@ -224,6 +232,9 @@ func (z *sector) layerImpact(a, b *Entity, kind string, n int, applied healthBan
 		X: math.Round(b.X*100) / 100, Y: math.Round(b.Y*100) / 100,
 		Z: math.Round(b.Z*100) / 100, ticks: 5,
 	})
+	if kind == "pulse" && ringDevice(product(z.salvo.unit)) {
+		z.effects[len(z.effects)-1].Ring = z.salvo.unit
+	}
 	z.report(a, b, kind, applied)
 }
 func (z *sector) ageImpacts() {

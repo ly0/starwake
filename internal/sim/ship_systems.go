@@ -43,6 +43,7 @@ func (p *pilot) cell(i int) int {
 func systemSteps(ms int) int { return (ms + TickMS - 1) / TickMS }
 
 type runRecord struct {
+	Heated    bool   `json:"heated,omitempty"`
 	Tuned     bool   `json:"tuned,omitempty"`
 	Launch    uint64 `json:"launch,omitempty"` // private association with a live missile
 	Reloading bool   `json:"reloading,omitempty"`
@@ -62,6 +63,7 @@ type runRecord struct {
 	Cold      bool   `json:"cold,omitempty"`
 }
 type systemRun struct {
+	carryMS      int // remainder of an automatic pulse train, 0..TickMS-1
 	site, league int64
 	runRecord
 	meter    *pressMeter // only while this compression cycle is running
@@ -170,6 +172,15 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	for _, r := range v.Runs {
 		a := mounted(r.ID)
 		limit := maximum
+		if r.Heated && !ringDevice(a) {
+			return false
+		}
+		if ringDevice(a) {
+			limit = systemSteps(a.n("cycleMS"))
+			if !r.Cold || r.Charge != 0 || r.Delay != 0 || r.Gate != 0 || r.System != 0 || r.Cool != 0 || r.Reloading {
+				return false
+			}
+		}
 		if a != nil && counterRole(a.Role) {
 			limit = p.systemLength(a)
 			if r.Length != limit || r.Charge != 0 || r.Gate != 0 || r.System != 0 || r.Delay != 0 || r.Left > 0 && r.Cool != p.systemCooldown(a) || r.Left == 0 && !r.Cold {
@@ -396,6 +407,9 @@ func (p *pilot) systemBill(a *article, charge int) (int, int, int) {
 	return fuel, n, draw
 }
 func (p *pilot) systemLength(a *article) int {
+	if ringDevice(a) {
+		return systemSteps(p.ringCycleMS(a, false))
+	}
 	if enhancedScreen(p.Active, a) {
 		return systemSteps(int(math.Round(float64(a.n("cycleMS")) * a.ratio("fleetSeconds"))))
 	}
@@ -487,6 +501,9 @@ func (z *sector) orderSystem(p *pilot, c Command) {
 	}
 }
 func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
+	return z.igniteSystemClock(p, c, a, 0)
+}
+func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) string {
 	if why := p.unmet(a.Need); why != "" {
 		return why
 	}
@@ -516,12 +533,23 @@ func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
 	if n > 0 && p.Load[fuel]+tank < n {
 		return fmt.Sprintf("随舰货舱或燃料舱需要 %s ×%d", product(fuel).Name, n)
 	}
-	cost := p.systemGJ(draw)
+	need := float64(draw)
+	if ringDevice(a) {
+		need = a.Stats["drawGJ"]
+	}
+	cost := need * p.systemGJ(1)
 	if cost > float64(p.Energy)+p.remainderGJ+1e-9 {
-		return fmt.Sprintf("电容不足 · 启动需要 %d GJ", draw)
+		return fmt.Sprintf("电容不足 · 启动需要 %g GJ", need)
 	}
 	cycle := p.systemLength(a)
 	r := systemRun{runRecord: runRecord{ID: a.ID, Slot: c.Slot, Target: c.Target, Charge: c.Charge, Length: cycle, Left: cycle, Cool: p.systemCooldown(a), Repeat: c.Pulse == 2 && canLoop(a)}, risk: c.Mode, mode: c.Note}
+	if ringDevice(a) {
+		r.Heated = c.Note == "hot"
+		interval := p.ringCycleMS(a, r.Heated) - carry
+		r.Length = systemSteps(interval)
+		r.Left = r.Length
+		r.carryMS = r.Length*TickMS - interval
+	}
 	if p.systemSerial >= 1<<52-2 {
 		return "设备流水已满"
 	}

@@ -1,3 +1,4 @@
+import { ringDescription,ringInfo } from './projectors.js'
 import { fieldSettings } from './fieldguard.js'
 import { dots, num } from './chartkit.js'
 import { battery, missile, chamberTypes } from './gunstock.js'
@@ -55,6 +56,7 @@ const topic={
   pressRock:'星砂矿、钛辉石和夜铱',pressIce:'蓝冰',pressRare:'虹析岩',pressLunar:'全部 60 种原月矿',pressGas:'天穹气团',
 }
 export function useText(a,u){
+  if(a?.role==='ringPulse')return ringDescription(a)
   if(!a)return ''
   if(battery(a)){
     if(a.role==='tideGun')return '持续射击同一目标会逐轮增伤。脱锁或超出最佳射程会中断增幅。'
@@ -81,6 +83,7 @@ export function useText(a,u){
 export function highlights(a,h){
   const f=a.flight?.flags||{}
   const pct=x=>(x>0?'+':'')+dots(x)+'%'
+  if(a.role==='ringPulse')return ringInfo(a)
   const facts=[]
   if(a.role==='nullifier'||a.role==='stabilizer'){
     const view=fieldSettings(a,h)

@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch == 'radialPulse':
+        from ring_projector import emit
+        emit(k)
+        return
     if branch in ('sphereBay', 'sphereRound'):
         from sphere_carousel import emit
         emit(k-8129)

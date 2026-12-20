@@ -319,6 +319,10 @@ func (z *sector) offense(p *pilot, e *Entity, risk string, now int64) {
 		l.Suspect = now + felonySeconds
 	}
 	if fresh {
+		name := e.Name
+		if q := z.players[e.ID]; q != nil && q.masked() {
+			name = "未识别接触"
+		}
 		fine := 10
 		if risk == criminal {
 			fine = 25
@@ -326,14 +330,14 @@ func (z *sector) offense(p *pilot, e *Entity, risk string, now int64) {
 		l.Standing = max(-1000, l.Standing-fine)
 		if l.Criminal > now {
 			if z.info.Security >= .5 {
-				p.notice("刑事标记 15 分钟 · " + e.Name + " · 高安执法队正在响应")
+				p.notice("刑事标记 15 分钟 · " + name + " · 高安执法队正在响应")
 			} else {
-				p.notice("刑事标记 15 分钟 · " + e.Name + " · 进入高安将遭执法追缉")
+				p.notice("刑事标记 15 分钟 · " + name + " · 进入高安将遭执法追缉")
 			}
 		} else {
-			p.notice("嫌疑标记 15 分钟 · " + e.Name + " · 所有飞行员可合法交战")
+			p.notice("嫌疑标记 15 分钟 · " + name + " · 所有飞行员可合法交战")
 		}
-		p.write(now, "治安记录 · "+e.Name, 0)
+		p.write(now, "治安记录 · "+name, 0)
 	}
 	if z.info.Security >= .5 {
 		if l.Criminal > now && l.Intercept == 0 {
@@ -365,12 +369,12 @@ func (z *sector) commitAuthorized(p *pilot, e *Entity, now int64, consent string
 		if risk == "" && !reciprocate(p, q, now) {
 			return false
 		}
-		p.Law.Weapons = now + weaponsSeconds
+		p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 		q.PendingTrace = now + 900
 		p.PendingTrace = now + 900
 		q.fresh = true
 	} else if risk != "" {
-		p.Law.Weapons = now + weaponsSeconds
+		p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 	}
 	return true
 }

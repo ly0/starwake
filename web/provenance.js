@@ -1,3 +1,4 @@
+import {ringSource} from './projectors.js'
 import {battery, probeDescription, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
 // Both the trading window and the offline guide read the public subset of the
 // server catalogue. A route is an acquisition hint, never a live site location.
@@ -107,6 +108,11 @@ export function originOf(book, a) {
     headline=a.field?'稀有敌舰、领航舰残骸 · 玩家货源':'港务采购 · 高槽接管链'
     hint=(a.field?'在行动中回收稀有敌舰或领航舰的残骸，也可以购买玩家挂单。':'')+'装配一件，携带锶包合物。锁定零安辖区中枢，连续运转，首轮校准。需正式联盟成员。'
     kit=[7689,5129,6898]
+  } else if(a.role==='ringPulse'){
+    const source=ringSource(a)
+    headline=source[0]
+    hint=source[1]
+    kit=[7566]
   } else if(a.group==='capital'){
     const fuel=a.stats?.fuelItem
     const matching=fn=>book.articles.filter(fn).map(x=>x.id)
@@ -134,7 +140,7 @@ export function originOf(book, a) {
     }else if(a.branch==='reservoir'){
       headline='港务采购 · 随舰补给'
       hint='采购后将物资装船。可在舰载系统的操作与补给页查看当前技能下的消耗和剩余轮数。'
-      kit=matching(x=>x.stats?.fuelItem===a.id)
+      next.push(...matching(x=>x.stats?.fuelItem===a.id))
     }else{
       headline='港务采购 · 舰载系统'
       hint='在「舰船整备 → 舰载系统」核对舰型、槽位、电网和技能。离港后才可启动。'

@@ -242,3 +242,33 @@ body.cinema #firing-zone:not([hidden]){display:none}
   line-height: 1.6;
 }
 
+
+/* Physical range and thermal telemetry share the live module receipt. */
+.ss-catalog .rs-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px}
+.ss-catalog .rs-filters select{min-width:0;width:100%;padding-left:5px;font-size:11px}
+.ct-systems .ss-entry .rs-hp{display:inline;font-size:inherit;color:var(--wave);font-weight:500}
+.ss-cast .rs-chart{padding:11px 14px 9px;border-bottom:var(--ss-rule);background:linear-gradient(110deg,#5e82900f,transparent);font-variant-numeric:tabular-nums}
+.ss-cast .rs-chart header{display:flex;gap:9px;align-items:flex-start;justify-content:space-between;padding:0;margin:0;border:none;background:none}
+.rs-chart header div{display:flex;flex-direction:column;gap:3px}
+.rs-chart header b{font-weight:500;color:#deedf5;font-size:14px}
+.rs-chart header div:first-child b{color:var(--wave)}
+.rs-chart svg{color:var(--wave);display:block;width:100%;margin-top:8px}
+.rs-chart footer{position:relative;display:block;height:18px;color:#879eaf;font-size:10px}
+.rs-chart footer span{position:absolute}
+.rs-chart footer span:nth-child(2){left:38.7%;transform:translateX(-50%)}
+.rs-chart footer span:nth-child(3){left:76.3%;transform:translateX(-50%)}
+.rs-chart footer span:last-child{right:0}
+.rs-bands,.rs-contacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:4px 0 7px}
+.rs-bands span{display:flex;align-items:center;gap:4px;line-height:23px;font-size:11px;color:#8099ab;border-bottom:1px solid #a3c9e421}
+.rs-bands b{margin-left:auto;font-weight:500}
+.rs-bands i{width:4px;height:4px;background:#7690a4}
+.rs-bands span.live{color:#ecf5ff;border-color:var(--wave)}
+.rs-bands span.live i{background:var(--wave);box-shadow:0 0 7px var(--wave)}
+.rs-bands span.live b{color:var(--wave)}
+.rs-chart small,.rs-thermal small,.rs-orders small{color:#92a9ba;line-height:1.6}
+.rs-chart small b{font-weight:500;color:#f3bd7b}
+.rs-orders{margin:4px 0}
+.rs-contacts{grid-template-columns:1fr 1fr 1.3fr .7fr;font-size:11px;letter-spacing:0;text-align:center;padding:9px 0 8px;background:#07131d73}
+.rs-contacts b{display:block;margin-top:3px;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.rs-thermal>div:nth-child(2){height:3px;margin:4px 0 10px;background:#6486a130}
+.rs-thermal i{display:block;height:100%;background:#ef9b6d;box-shadow:0 0 4px #eba44f77}

@@ -588,6 +588,7 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 	z.add(p)
 	p.clearSavedFix()
 	p.resumeCoast(coast, stopped, rejoinedAt)
+	p.recoverPulseTemperature(stopped, rejoinedAt)
 	z.refreshTether(p, now)
 	return nil
 }

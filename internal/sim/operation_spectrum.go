@@ -103,7 +103,9 @@ func (g *operationGrid) incoming(p *pilot, attacker *Entity, in int) int {
 	if _, ok := g.meta[attacker]; !ok || p.inCapsule() {
 		return p.reducedHit(in)
 	}
-	mix := g.record.plan().doctrine(g.record.Star).Incoming
+	return p.spectrumHit(g.record.plan().doctrine(g.record.Star).Incoming, in)
+}
+func (p *pilot) spectrumHit(mix operationSpectrum, in int) int {
 	response := p.operationProtection()
 	var scale [3]float64
 	for i, r := range response {

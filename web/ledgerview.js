@@ -572,7 +572,7 @@ function originPanel(s, v, b, a, full) {
       a.branch === 'filament' ? '上一级' : a.branch === 'raw' ? '匹配指挥中心' : '相关装备',
       kit,
     )
-    body += section('可生产', next)
+    body += section(a.branch === 'reservoir' ? '适用设备' : '可生产', next)
   }
   return `<section class="ct-origin" data-stock-source="${a.id}">${summary}${body}</section>`
 }

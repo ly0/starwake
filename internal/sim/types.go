@@ -92,6 +92,7 @@ type SectorInfo struct {
 }
 
 type Impact struct {
+	Ring   int         `json:"ring,omitempty"`
 	Burst  *fireZone   `json:"burst,omitempty"`
 	Parts  healthBands `json:"parts,omitzero"`
 	Seq    uint64      `json:"seq"`

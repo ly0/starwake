@@ -9,6 +9,7 @@ import (
 // The private panel is requested when the fitting view changes, never
 // attached to a shared scene. All costs use the same routines as ignition.
 type systemReadout struct {
+	Ring      *ringView      `json:"ring,omitempty"`
 	Link      *mandateView   `json:"link,omitempty"`
 	Mill      *pressMeter    `json:"mill,omitempty"`
 	Service   *aidProjection `json:"service,omitempty"`
@@ -260,6 +261,13 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 					if unit.Block == "" {
 						unit.Block = reason
 					}
+				}
+			}
+			if ringDevice(a) {
+				var why string
+				unit.Ring, why = z.ringRead(p, a, slot)
+				if unit.Block == "" {
+					unit.Block = why
 				}
 			}
 			if probeLauncher(a) {

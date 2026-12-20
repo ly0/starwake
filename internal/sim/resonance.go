@@ -18,8 +18,9 @@ type resonance struct {
 	Step [3]float64 `json:"step,omitzero"`
 }
 type pendingEffect struct {
-	rocket   *heavyRocket
-	solution fireSolution
+	intercepted int // cumulative projectile structure damage
+	rocket      *heavyRocket
+	solution    fireSolution
 	resonance
 	sender   *pilot
 	target   *Entity

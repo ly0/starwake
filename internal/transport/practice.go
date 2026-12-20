@@ -148,7 +148,9 @@ func (r *classroom) order(m request, now time.Time) {
 	p := r.crew[0]
 	id := p.pilot.ID
 	c := m.Command
-	c.Party = r.ids
+	if c.UsesRoster() {
+		c.Party = r.ids
+	}
 	var response []byte
 	switch c.Op {
 	case "ping":

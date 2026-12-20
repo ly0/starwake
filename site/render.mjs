@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>给来船设伏，也给自己留路</h2><p>对照三种探针的半径和时间，学会看场界、换弹和避开减速波。</p></div>${linkArrow(guide('spheres-236'),'查看拦截探针')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>开火前，先看看谁在波及范围里</h2><p>用高槽震波器清除拦截探针。核对设施净距、友舰、无人机和高槽温度。</p></div>${linkArrow(guide('radial-237'),'查看震波器实测')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

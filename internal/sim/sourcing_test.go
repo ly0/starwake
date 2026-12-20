@@ -150,6 +150,37 @@ func TestSupplyOrigins(t *testing.T) {
 			}
 		}
 	}
+	// Supply every field projector via an actual final room or a marked cache.
+	for j := 0; j < 5000; j++ {
+		for _, kind := range []int{skirmish, recess, compound, expeditionTrail, artifact, derelict} {
+			site := h.createSite(SectorCount+1524, kind, 6, *now)
+			switch kind {
+			case artifact, derelict:
+				for i := 0; i < 5; i++ {
+					if site.Caches&(1<<i) != 0 {
+						add("history", site.contents(i))
+					}
+				}
+			default:
+				if kind == expeditionTrail {
+					site.Log = &itinerary{Stage: 4, Parts: 4}
+				}
+				add("projector", site.patrolCache(site.Rooms))
+			}
+		}
+		if j%100 == 0 {
+			complete := true
+			for _, id := range byBranch["radialPulse"] {
+				if have[id] == "" {
+					complete = false
+					break
+				}
+			}
+			if complete {
+				break
+			}
+		}
+	}
 	for weather := range 5 {
 		for grade := 0; grade < 6; grade++ {
 			src := byBranch["filament"][weather*7+grade]
@@ -309,7 +340,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 318 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 419 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

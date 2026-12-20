@@ -83,6 +83,7 @@ func (s surveySite) patrolCache(room int) stockpile {
 		v := byBranch["implant"]
 		goods.add(v[int(riftMix(int(s.ID), room))%len(v)], 1)
 	}
+	s.pulseLot(goods, room)
 	s.bonusCargo(goods, room)
 	return goods
 }

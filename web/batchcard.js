@@ -1,4 +1,5 @@
 import { esc, grade, dots, credit, cubic, caption, pair, num, tab } from './chartkit.js'
+import { ring, ringStat, ringFacts } from './projectors.js'
 import { moduleMarks, waveUnit } from './waves.js'
 import { originOf } from './provenance.js'
 import { installationRadius } from './stationgauge.js'
@@ -45,6 +46,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          a.role==='ringPulse'?'震波器 智能炸弹 炸弹 范围武器 范围杀伤 反导 弹幕 smartbomb smart bomb '+ringStat(a,'pulseOrigin',a.stats.pulseOrigin):
           a.role==='sphereBay'?'拦截驱逐舰 拦截探针发射器 泡泡弹 interdiction sphere launcher':
             a.branch==='sphereRound'?'拦截驱逐舰 拦截探针 泡泡弹 '+(a.role==='webSeed'?'网子 减速波 webification':'牵滞场 warp disrupt probe'):'',
           a.group==='electronic'?(({interdict:'反跳 长点 折跃干扰 disruptor',shackle:'短反 短点 反跳 scrambler scram',web:'减速 网 webifier',illuminate:'目标标记 涂装 painter',jammer:'ECM 干扰',resolve:'锁定 感应增强 ECCM',surge:'微型跃迁 MWD',shear:'炮台扰乱 TD',decoy:'导弹扰乱 GD',dampen:'压锁 抑制 damper'})[a.role]+' '+(a.tier===3?'势力':'')):'',
@@ -65,7 +67,7 @@ export function plate(a, cls = '', lazy = true) {
   return `<img src="/art/mill/${a.art}.webp" alt="" class="ct-art ${cls}" width="46" height="46" decoding="async" ${lazy ? 'loading="lazy"' : ''}>`
 }
 export function badge(s, a, large = false) {
-  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? (a.id >= 5335 && a.id <= 5340 ? originOf(s.products,a).headline : '勘探与生产') : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
+  return `<div class="ct-pack ${large ? 'big' : ''}">${plate(a, '', false)}<div><small>${esc(caption(s, a))}　·　${esc(a.maker || '远港学院')}</small><strong>${esc(a.name)}</strong><small>${cubic(a.volume)}　·　${a.field ? (ring(a) || (a.id >= 5335 && a.id <= 5340) ? originOf(s.products,a).headline : '勘探与生产') : '供货价 ' + credit(a.price)}　·　#${a.id}</small></div></div>`
 }
 export const preflight = (s, b, a) =>
   a?.need?.length
@@ -78,6 +80,7 @@ export const statNames = {
   dronePenalty: '无人机带宽修正',
   glassBand:'适用矿石',glassForm:'晶体切型',cutGain:'产量倍率',cutTime:'周期倍率',cutDraw:'额外电容',
   fragility:'磨损概率',fracture:'每次损耗',residueOdds:'残渣概率加值',residueMass:'残渣倍率加值',wasteBase:'基础残渣概率',wasteMass:'基础残渣倍率',
+  pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
   cycleMS:'启用周期',recastMS:'重启间隔',drawGJ:'电容消耗',reachM:'最佳射程',lossM:'失准距离',
   fuelItem:'燃料',fuelCount:'每周期消耗',chargeType:'所需装药',
   body: '交付舰船',
@@ -287,6 +290,7 @@ export const statNames = {
 }
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 export function statValue(s, a, key, n) {
+  if(ring(a)&&ringStat(a,key,n))return ringStat(a,key,n)
   if (key === 'scramble' && a.role === 'snare') return dots(n / 1000, 2) + ' km'
   if (key === 'mount') return n === 1 ? '炮塔' : '发射器'
   if (a.branch==='sphereRound'){
@@ -516,5 +520,5 @@ export function dataSheet(s, a) {
       : a.group === 'neural'
         ? '槽位 ' + a.slot
         : ''
-  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${defences}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
+  return `<div class="ct-facts">${slot ? pair('安装位置', slot) : ''}${pair('单位体积', cubic(a.volume))}${pair('规格',ring(a)?ringStat(a,'pulseClass',a.stats.pulseClass):a.group==='electronic'&&a.tier===3?'势力':grade[a.tier] || a.tier)}${physical ? pair('设施外缘半径',num(physical)+' m'):''}${attribute}${ringFacts(a)}${defences}${serviceWindow(a)}${detectorEffect(a) ? pair('辖区效果', detectorEffect(a)) : ''}</div>${a.placement ? `<p class="ct-note">${esc(a.placement.text)}</p>` : ''}${risks ? `<h4>潜在副作用</h4><div class="ct-facts">${risks}</div>` : ''}`
 }

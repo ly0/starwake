@@ -147,7 +147,7 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	if reason := p.disabledSystem(c.Slot, a); reason != "" {
 		return reason
 	}
-	if c.Note != "" && a.Role != "sweep" && a.Role != linkRole {
+	if c.Note != "" && a.Role != "sweep" && a.Role != linkRole && !ringDevice(a) {
 		return "请重新确认设备选项"
 	}
 	if a.Branch == "commandHead" || a.Role == "shelter" || a.Role == "cloneLine" || a.Role == "bridge" || a.Role == "industryBridge" {
@@ -157,6 +157,8 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 		r.Repeat = false
 	}
 	switch a.Role {
+	case ringRole:
+		return z.checkRing(p, a, c)
 	case linkRole:
 		v := z.checkMandate(p, a, r, false)
 		if v.Why == "" && c.Note != v.Intent {
@@ -218,6 +220,10 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 	p.unmoor()
 	p.releaseJump(z.world.now())
 	p.castLoose()
+	if ringDevice(a) {
+		z.fireRing(p, a, r)
+		return
+	}
 	if p.anchored() {
 		p.stop()
 		activeDrive := p.Rack.Switches.Drive != 0 || p.boostHot
@@ -267,6 +273,7 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 }
 func (z *sector) advanceSystems(frame uint64, now int64) {
 	for _, p := range z.pilots {
+		p.advancePulseTemperature()
 		k := p.systems
 		if k == nil {
 			continue
@@ -310,6 +317,12 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 			}
 			a := product(r.ID)
 			r.Left--
+			if ringDevice(a) && !r.Cold {
+				p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
+			}
+			if r.Heated && r.Left == 0 {
+				p.thermalStrike(a, i, uint64(r.Key))
+			}
 			if a.Role == stabilizerRole && r.Left == 0 && !r.Cold && p.pointPressure() > p.coreStrength() {
 				p.notice("稳芯结束 · " + p.heldReason())
 			}
@@ -361,7 +374,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 				continue
 			}
 			c := Command{Slot: i, Target: finished.Target, Mode: finished.risk, Charge: finished.Charge, Pulse: 2}
-			if a.Role == linkRole {
+			if a.Role == linkRole || ringDevice(a) {
 				c.Note = finished.mode
 			}
 			if heavyBattery(a) {
@@ -387,7 +400,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 				}
 				continue
 			}
-			if why := z.igniteSystem(p, c, a); why != "" {
+			if why := z.igniteSystemClock(p, c, a, finished.carryMS); why != "" {
 				p.notice(a.Name + " 已停机 · " + why)
 			} else if a.Role == linkRole {
 				next := &k.slots[i]

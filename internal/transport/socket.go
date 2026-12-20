@@ -357,7 +357,7 @@ func (p *peer) read() {
 		if n > 32 {
 			return
 		}
-		if m.Op == "fleetServices" || m.Op == "bayUse" || m.Op == "systemCycle" || m.Op == "bridgeRide" || m.Op == "commandJump" || m.Op == "systemClone" || m.Op == "compress" || m.Op == "brief" && (m.Mode == "survey" || m.Mode == "workshop") || m.Op == "workshop" {
+		if m.Op == "fleetServices" || m.Op == "bayUse" || m.Op == "systemCycle" && m.Command.UsesRoster() || m.Op == "bridgeRide" || m.Op == "commandJump" || m.Op == "systemClone" || m.Op == "compress" || m.Op == "brief" && (m.Mode == "survey" || m.Mode == "workshop") || m.Op == "workshop" {
 			s.fleets.mu.Lock()
 			if p.team != "" {
 				for member := range s.fleets.teams[p.team] {
