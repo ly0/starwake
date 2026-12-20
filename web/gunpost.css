@@ -2038,3 +2038,142 @@ body.fort-control > #disconnected {
     display: none;
   }
 }
+
+/* Fitting readbacks share the station deck's narrow left column. */
+:is(#gunpost, .ct-window, .ct-sheet) .pw-limit {
+  display: flex;
+  gap: 3px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  margin: 7px 0;
+  background: #ddb5650d;
+  border-left: 2px solid #cb9b58;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 1.52;
+  color: #e5c698;
+}
+:is(#gunpost, .ct-window, .ct-sheet) .pw-limit b {
+  color: #f0cd91;
+  font-weight: 500;
+}
+.ct-window .pw-installed {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  padding: 10px 0 0;
+  margin-top: 6px;
+  border-top: 1px solid #84badc29;
+  gap: 8px;
+  color: #9bb5ca;
+  font-size: 11px;
+}
+.ct-window .pw-installed b {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #e1f0fc;
+}
+#gunpost :is(.pw-summary, .pw-active) {
+  margin-top: 9px;
+  padding: 9px 0 0;
+  border-top: 1px solid #81acc827;
+  color: #d7edfc;
+}
+#gunpost :is(.pw-summary, .pw-active) strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+#gunpost :is(.pw-summary, .pw-active) small,
+.ct-sheet .pw-review small {
+  display: block;
+  line-height: 1.6;
+  font-size: 11px;
+  color: #a2bdce;
+}
+#gunpost .pw-summary dl {
+  display: block;
+  font-size: 12px;
+  margin: 6px 0;
+}
+#gunpost .pw-summary dl div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  line-height: 1.72;
+  font-variant-numeric: tabular-nums;
+}
+#gunpost .pw-summary dt {
+  color: #a8c6dc;
+}
+#gunpost .pw-summary dd {
+  margin: 0;
+  color: #71e0de;
+}
+#gunpost .pw-device {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+#gunpost .pw-device + .pw-device {
+  border-top: 1px solid #81acc81f;
+}
+#gunpost .pw-device b {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+#gunpost .pw-device small span {
+  display: inline-block;
+}
+#gunpost .pw-device small {
+  margin-top: 2px;
+}
+.ct-sheet .pw-review {
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+  color: #d0e4f3;
+  font-size: 12px;
+}
+.ct-sheet .pw-review table {
+  border-collapse: collapse;
+  width: 100%;
+  font: inherit;
+}
+.ct-sheet .pw-review :is(th, td) {
+  border-bottom: 1px solid #81acc827;
+  padding: 6px 3px;
+  line-height: 1.5;
+  text-align: right;
+  font-weight: 400;
+}
+.ct-sheet .pw-review th:first-child {
+  text-align: left;
+  color: #c9ddeb;
+}
+.ct-sheet .pw-review thead th {
+  color: #9cc8df;
+  background: #0a1d305e;
+}
+.ct-sheet .pw-review td {
+  color: #acc4d5;
+}
+.ct-sheet .pw-review .pw-more {
+  color: #78ebc5;
+}
+.ct-sheet .pw-review .pw-less {
+  color: #f4c48c;
+}
+.ct-sheet .pw-review small {
+  margin-top: 8px;
+}
+@media (max-width: 550px) {
+  .ct-sheet .pw-review {
+    font-size: 11px;
+  }
+}

@@ -105,7 +105,7 @@ func TestWallWatch(t *testing.T) {
 	}
 	w.Command(p.ID, deckWatch(p))
 	v := chair(t, w, p)
-	if v.Spec.Locks != 9 || v.Spec.Resolution != 50 || v.Spec.Distance != 460000 || v.Spec.Study != 5 || len(v.Racks) != 3 || v.Racks[1].Delay != 30072 || v.Racks[1].Volley != 3388 || v.Stock[8324] != 125 {
+	if v.Spec.Locks != 9 || v.Spec.Resolution != 50 || v.Spec.Distance != 460000 || v.Spec.Study != 5 || len(v.Racks) != 3 || v.Racks[1].Delay != 33600 || v.Racks[1].Volley != 3080 || v.Stock[8324] != 125 {
 		t.Fatal("spec", v.Spec, v.Racks, v.Stock)
 	}
 	seen := false

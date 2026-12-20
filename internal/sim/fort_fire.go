@@ -80,7 +80,7 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 	origin = origin.add(dir.direction().mul(min(base.rim(), dir.length())))
 	serial := z.world.launchSeq.Add(1)
 	power := v.power(b)
-	f := &wallFlight{serial: serial, base: *base, position: origin, target: e, aim: at, course: dir.direction(), life: b.n("durationMS"), shot: shot, payload: power, shellHP: b.n("hp"),
+	f := &wallFlight{serial: serial, base: *base, position: origin, target: e, aim: at, course: dir.direction(), life: int(math.Round(shot.Duration * 1000)), shot: shot, payload: power, shellHP: b.n("hp"),
 		solution: fireSolution{unit: r.Item, charge: b.ID, pilot: p.ID, to: e.ID, phase: tideDrive, base: power, frame: z.world.frame}}
 	z.wallFlights = append(z.wallFlights, f)
 	z.setLoaded()

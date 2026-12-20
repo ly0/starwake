@@ -8,7 +8,7 @@ import (
 const (
 	arcUnit     = 5399
 	arcCourse   = 289
-	fireEdition = 3
+	fireEdition = 4
 )
 
 func arcGun(a *article) bool { return a != nil && a.ID == arcUnit }
@@ -25,6 +25,11 @@ func (l *ledger) upgradeBatteries() {
 		return
 	}
 	for _, x := range l.Yards {
+		if l.FireEdition < 4 {
+			legacy, _ := x.calculateAt(l.FireEdition)
+			current, _ := x.calculate()
+			x.CarriedCPU = max(0, min(legacy.Cap, legacy.CPU)-current.Cap)
+		}
 		old, next := x.layersAt(l.FireEdition), x.hullLayers()
 		for i, before := range old {
 			if before != next[i] && before > 0 && x.Wounds[i] > 0 {

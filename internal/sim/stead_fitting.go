@@ -7,23 +7,25 @@ import (
 )
 
 type facilityLoad struct {
-	Fire        *wallSpec `json:"fire,omitempty"`
-	Slots       [6]int    `json:"slots"` // empty index 0 then lower, middle, upper, services, rigs
-	Used        [6]int    `json:"used"`
-	CPU         int       `json:"cpu"`
-	Power       int       `json:"power"`
-	Cap         int       `json:"cap"`
-	Grid        int       `json:"grid"`
-	Calibration int       `json:"calibration"`
-	Budget      int       `json:"budget"`
-	Hard        int       `json:"hard"`
-	Limit       int       `json:"limit"`
-	Signal      int       `json:"reach"`
-	Ward        int       `json:"ward"`
-	Fabrication int       `json:"fabrication"`
-	Speed       float64   `json:"speed"`
-	Gain        float64   `json:"gain"`
-	Fuel        int       `json:"fuel"`
+	Carry       int            `json:"carry,omitempty"`
+	Plant       *stationOutput `json:"plant,omitempty"`
+	Fire        *wallSpec      `json:"fire,omitempty"`
+	Slots       [6]int         `json:"slots"` // empty index 0 then lower, middle, upper, services, rigs
+	Used        [6]int         `json:"used"`
+	CPU         int            `json:"cpu"`
+	Power       int            `json:"power"`
+	Cap         int            `json:"cap"`
+	Grid        int            `json:"grid"`
+	Calibration int            `json:"calibration"`
+	Budget      int            `json:"budget"`
+	Hard        int            `json:"hard"`
+	Limit       int            `json:"limit"`
+	Signal      int            `json:"reach"`
+	Ward        int            `json:"ward"`
+	Fabrication int            `json:"fabrication"`
+	Speed       float64        `json:"speed"`
+	Gain        float64        `json:"gain"`
+	Fuel        int            `json:"fuel"`
 }
 
 func (x *stead) service(k string, now int64) bool {
@@ -116,7 +118,8 @@ func (x *stead) accepts(a *article) string {
 	}
 	return ""
 }
-func (x *stead) calculate() (facilityLoad, string) {
+func (x *stead) calculate() (facilityLoad, string) { return x.calculateAt(fireEdition) }
+func (x *stead) calculateAt(edition int) (facilityLoad, string) {
 	b := x.model()
 	u := facilityLoad{Slots: [6]int{0, b.n("low"), b.n("mid"), b.n("high"), b.n("services"), b.n("rigs")}, Cap: b.n("cpu"), Grid: b.n("mw"), Budget: b.n("cal"), Limit: b.n("hard"), Signal: b.n("reach"), Gain: 1, Speed: 1}
 	if b.Role == "hub" {
@@ -133,6 +136,9 @@ func (x *stead) calculate() (facilityLoad, string) {
 			u.Power = u.Grid
 		}
 	}
+	legacyCPU, legacyGrid := u.Cap, u.Grid
+	cpuCapacity, gridCapacity := float64(u.Cap), float64(u.Grid)
+	var trim trimInputs
 	used := map[string]int{}
 	for _, part := range x.Parts {
 		a := product(part.Item)
@@ -174,18 +180,18 @@ func (x *stead) calculate() (facilityLoad, string) {
 		u.CPU += a.n("cpu")
 		u.Power += a.n("mw")
 		if a.Role == "grid" && a.Branch == "power" {
-			u.Grid = int(math.Floor(float64(u.Grid) * a.Stats["grid"]))
+			legacyGrid = int(math.Floor(float64(legacyGrid) * a.Stats["grid"]))
+			gridCapacity *= a.Stats["grid"]
 		}
 		if a.Role == "grid" && a.Branch == "sensors" {
-			u.Cap = u.Cap * (110 + 5*(a.n("tech")-1)) / 100
+			if a.ID == 5370 {
+				legacyCPU = legacyCPU * 115 / 100
+			} else {
+				legacyCPU = legacyCPU * 105 / 100
+			}
+			cpuCapacity *= a.Stats["cpuFactor"]
 		}
-		if a.Role == "radar" {
-			u.Signal += u.Signal * a.n("target") / 100
-		}
-		if a.Role == "amp" {
-			u.Gain *= a.Stats["amp"]
-			u.Speed *= a.Stats["speed"]
-		}
+		trim.add(a)
 		if a.Branch == "guard" || a.Branch == "control" || a.Role == "garrison" || a.Branch == "moon" && slices.Contains([]string{"bastion", "light", "static", "picket", "rim", "drain", "halt", "shell", "shroud", "snarepost", "mute", "lookout"}, a.Role) {
 			u.Ward++
 		}
@@ -193,13 +199,22 @@ func (x *stead) calculate() (facilityLoad, string) {
 			u.Fabrication++
 		}
 	}
+	u.Cap = int(math.Floor(cpuCapacity + 1e-7))
+	u.Grid = int(math.Floor(gridCapacity + 1e-7))
+	if edition < 4 {
+		u.Cap, u.Grid = legacyCPU, legacyGrid
+	} else {
+		u.Carry = max(0, min(x.CarriedCPU, legacyCPU-u.Cap, u.CPU-u.Cap))
+	}
+	u.Signal = min(siteLockLimit, int(math.Round(float64(u.Signal)*stacking(trim.distance, 1))))
+	u.Gain, u.Speed = stacking(trim.damage, 1), stacking(trim.interval, -1)
 	if u.Calibration > u.Budget {
 		return u, "改装校准点数不足"
 	}
 	if u.Hard > u.Limit && x.fixed() {
 		return u, "建筑挂点不足"
 	}
-	if u.CPU > u.Cap || u.Power > u.Grid {
+	if u.CPU > u.Cap+u.Carry || u.Power > u.Grid {
 		return u, fmt.Sprintf("装配超载 · CPU %d / %d · 电网 %d / %d MW", u.CPU, u.Cap, u.Power, u.Grid)
 	}
 	u.Fuel = x.rate()
@@ -240,6 +255,10 @@ func (t *workTx) adjustPlant(x *stead) string {
 	}
 	if why := t.p.unmet(v.Need); why != "" {
 		return why
+	}
+	if x.fixed() && (engineeringPanel(v) || combatRig(v) || wallRack(v)) {
+		load, _ := x.calculate()
+		q.Plant = &fitChange{Before: x.checkTrim(t.p, now, load)}
 	}
 	var before stationCell
 	adjustCell := v.Branch == "power" && (v.Role == "feed" || v.Role == "cell") && x.fixed()
@@ -358,9 +377,17 @@ func (t *workTx) adjustPlant(x *stead) string {
 			return "无法识别装配操作"
 		}
 	}
-	if _, why := x.calculate(); why != "" {
+	load, why := x.calculate()
+	if q.Plant != nil {
+		q.Plant.After = x.checkTrim(t.p, now, load)
+	}
+	if why != "" {
 		return why
 	}
+	if q.Plant != nil && q.Plant.Before.Armor != q.Plant.After.Armor {
+		x.refitArmor(q.Plant.Before.Armor)
+	}
+	x.CarriedCPU = load.Carry
 	if adjustCell {
 		x.refitStationCell(before)
 	}

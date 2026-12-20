@@ -347,7 +347,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     lens.use(v, t, pier, route)
     s.arcPlot = route && !discharge ? route : null
     write('escort', escortStrip(s, v, t, src, lens.camera()))
-    const optics = u.optics?.items.length
+    const optics = (u.optics?.items.length || 0) + (u.trim?.panels?.length || 0)
     if ((drawer === 'optics' && !optics) || (drawer === 'hangar' && !v.hangar)) drawer = ''
     const tubes = v.hangar?.tubes || []
     const sorties = tubes.filter((u) => u.live)

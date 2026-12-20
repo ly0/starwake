@@ -238,7 +238,7 @@ func TestOpticsProjection(t *testing.T) {
 					reach += g * (.10 + float64(j)*.05)
 				}
 				nearOptic(t, float64(v.Resolution), math.Round(float64(base.Resolution)*scan))
-				nearOptic(t, float64(v.Distance), math.Round(float64(base.Distance)*reach))
+				nearOptic(t, float64(v.Distance), min(490000, math.Round(float64(base.Distance)*reach)))
 				nearOptic(t, v.FlakCost, 1-rate(13, 17))
 				nearOptic(t, v.FlakReach, 1+rate(13, 17)*(5+float64(j))/size)
 				if d != 17 && (v.ArcCount != base.ArcCount || v.ArcRetain != base.ArcRetain) {
@@ -295,7 +295,7 @@ func TestOpticsAtRange(t *testing.T) {
 	}
 	steps(w, contact.Left)
 	target := chair(t, w, p)
-	if target.Spec.Distance != 515200 || target.Spec.Resolution != 110 || target.Spec.Locks != 11 || len(target.Spec.Optics.Items) != 3 {
+	if target.Spec.Distance != 490000 || target.Spec.Resolution != 107 || target.Spec.Locks != 11 || len(target.Spec.Optics.Items) != 3 {
 		t.Fatal(target.Spec)
 	}
 	cost := 0

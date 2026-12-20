@@ -2,6 +2,7 @@ import { esc, grade, dots, credit, cubic, caption, pair, num, tab } from './char
 import { ring, ringStat, ringFacts } from './projectors.js'
 import { moduleMarks, waveUnit } from './waves.js'
 import { waveNames,phaseNames,sizeNames } from './prismatic.js'
+import { panelTip, panelUnit } from './stationpower.js'
 import { adjustmentNames, isProcessor, rigTags } from './stationoptics.js'
 import { originOf } from './provenance.js'
 import { installationRadius } from './stationgauge.js'
@@ -49,6 +50,7 @@ export function entries(s) {
           a.id,
           common[a.group],
           rigTags(a),
+          panelTip(a)?.tags,
           a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):
           [5399,5468,5485,8334].includes(a.id)?'天弧 末日武器 协同改装 驻港火控 旗舰武器 终极武器 建筑毁灭武器操控 跳弧 doomsday arc projector':
@@ -314,6 +316,8 @@ const pulseTerms={warningMS:'预警时间',effectMS:'作用时间',cycleMS:'启�
 const shoreTerms={reach:'最佳作用距离',lossM:'失准距离',lock:'扫描分辨率',target:'锁定距离',optimalPct:'炮台最佳射程',falloffPct:'炮台失准距离',trackingPct:'炮台追踪速度',flightPct:'导弹飞行时间',velocityPct:'导弹飞行速度',blastSizePct:'导弹爆炸半径',blastSpeedPct:'导弹爆炸速度',jamPower:'基础干扰强度',speedPct:'最高速度',bloomPct:'信号半径',recastMS:'再次启动延迟',tune:'调谐频段',sidePct:'其他三频',channelPct:'调谐频段强度',scramReachPct:'作用距离',cutDrive:'近距扰频',family:'脚本类型',storage:'脚本仓',points:'跃迁扰断强度',cycleMS:'作用时间',drawGJ:'每轮耗电',reloadMS:'脚本更换'}
 const shoreCode=a=>a.id>=5350&&a.id<=5369||a.role==='wallCode'
 export function statValue(s, a, key, n) {
+  const panel=panelUnit(a,key)
+  if(panel)return panel[1]
   if(shoreCode(a)){
     if(key==='warningMS'||key==='effectMS')return n?dots(n/1000,1)+' 秒':'单次'
     if(key==='single')return num(n)+' 台'
@@ -567,6 +571,7 @@ export function dataSheet(s, a) {
     .filter(([k]) => !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
+        panelUnit(a,k)?.[0] ? panelUnit(a,k)[0] :
         isProcessor(a)&&adjustmentNames[k]?adjustmentNames[k]:
         a.id>=5363&&a.id<=5369&&pulseTerms[k]?pulseTerms[k]:
         shoreCode(a)&&shoreTerms[k]?shoreTerms[k]:

@@ -165,6 +165,7 @@ func (x *stead) stowRounds(i, id int, ms int64) string {
 }
 
 type wallSpec struct {
+	Trim        *stationTrim `json:"trim,omitempty"`
 	Optics      *fireControl `json:"optics,omitempty"`
 	Electronic  int          `json:"electronic"`
 	ArcStudy    int          `json:"arcStudy"`
@@ -198,30 +199,18 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	v.ArcStudy = p.subject(arcCourse)
 	v.ArcCount, v.ArcRetain = gun.n("jumpCount"), gun.Stats["retain"]
 	v.FlakReach, v.FlakCost = 1, 1
-	var damage, fire, locking, reach []float64
+	var trim trimInputs
 	for _, part := range x.Parts {
 		if !part.On || part.Done > now {
 			continue
 		}
 		a := product(part.Item)
-		if a.Branch == "guard" && a.Role == "amp" && a.Stats["amp"] > 1 && a.Stats["speed"] > 0 {
-			damage = append(damage, a.Stats["amp"]-1)
-			fire = append(fire, 1-a.Stats["speed"])
-		}
 		if combatRig(a) {
 			v.fitProcessor(a, x.regionBonus(a))
 		}
-		if a.Branch == "sensors" && a.Role == "radar" {
-			locking = append(locking, a.Stats["lock"]/100)
-			reach = append(reach, a.Stats["target"]/100)
-			v.Locks += a.n("extra")
-		}
+		trim.add(a)
 	}
-	scanRig, reachRig := v.enhance()
-	v.Gain = stacking(damage, 1) * (1 + .02*float64(v.Study))
-	v.Period = stacking(fire, -1)
-	v.Resolution = int(math.Round(float64(v.Resolution) * scanRig * stacking(locking, 1)))
-	v.Distance = int(math.Round(float64(v.Distance) * reachRig * stacking(reach, 1)))
+	trim.apply(&v)
 	return v
 }
 func (v wallSpec) cycle(a *article) int {
@@ -239,7 +228,8 @@ func (v wallSpec) cycle(a *article) int {
 	}
 	k := v.Period
 	if a.Role == "picket" {
-		k *= 1 - float64(v.Bonus)/100
+		// The ballistic period modifier only targets the two missile racks.
+		k = 1 - float64(v.Bonus)/100
 	}
 	return max(TickMS, int(math.Round(float64(a.n("cycleMS"))*k)))
 }
@@ -247,7 +237,11 @@ func (v wallSpec) power(b *article) int {
 	if !wallStock(b) {
 		return 0
 	}
-	return int(math.Round(4 * v.Gain * b.Stats["band"]))
+	gain := v.Gain
+	if b.n("family") == 1548 {
+		gain = 1 + .02*float64(v.Study)
+	}
+	return int(math.Round(4 * gain * b.Stats["band"]))
 }
 func (x *stead) spendShell(i int, now int64, v wallSpec) string {
 	part := &x.Parts[i]

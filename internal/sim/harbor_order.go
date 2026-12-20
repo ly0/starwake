@@ -41,6 +41,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Plant       *fitChange       `json:"plant,omitempty"`
 	Registered  *prismDeposit    `json:"registered,omitempty"`
 	Terms       *prismTerms      `json:"terms,omitempty"`
 	Piece       *prismPiece      `json:"piece,omitempty"`

@@ -1,6 +1,13 @@
 // Numbers on a live deck come from its private, server-issued specification.
 // Never write effective stats into the shared market catalogue.
 import { item, esc, num, dots, stars } from './chartkit.js'
+import {
+  projectedMissile,
+  activePanels,
+  lockLimit,
+  plantInstalled,
+  panelPreview,
+} from './stationpower.js'
 
 export const isProcessor = (a) => a?.group === 'rig' && a.id >= 5454 && a.id <= 5487
 export const adjustmentNames = {
@@ -128,7 +135,7 @@ export function rigTags(a) {
 
 const factor = (spec, k) => 1 + (spec?.optics?.boost?.[k] || 0) * 0.01
 export function roundFigures(a, spec) {
-  if (!a || !spec?.optics) return a?.stats
+  if (!a || (!spec?.optics && !spec?.trim)) return a?.stats
   const s = a.stats
   if (s.family === 1548)
     return {
@@ -136,12 +143,7 @@ export function roundFigures(a, spec) {
       velocity: s.velocity * factor(spec, 'bombSpeedPct'),
       explosionRadius: s.explosionRadius * factor(spec, 'bombRadiusPct'),
     }
-  if (s.family === 1547 || s.family === 1546)
-    return {
-      ...s,
-      velocity: s.velocity * factor(spec, 'missileSpeedPct'),
-      expansion: s.expansion * factor(spec, 'blastSpeedPct'),
-    }
+  if (s.family === 1547 || s.family === 1546) return projectedMissile(s, spec)
   return s
 }
 export function projectionFigures(a, spec) {
@@ -181,18 +183,18 @@ const activePlates = (s, spec) =>
 const totals = (v) =>
   `<div class="optic-totals"><span>锁定距离<b>${dots(v.distance / 1000)} km</b></span><span>分辨率<b>${num(v.resolution)} mm</b></span><span>通道<b>${num(v.locks)}</b></span></div>`
 export function processorDeck(s, v) {
-  const m = v.spec.optics
-  if (!m) return ''
-  return `<aside class="optic-console"><header><b>驻防改装 · ${m.items.length}</b>
+  const n = (v.spec.optics?.items?.length || 0) + (v.spec.trim?.panels?.length || 0)
+  if (!n) return ''
+  return `<aside class="optic-console"><header><b>驻防改装 · ${n}</b>
  <button type="button" data-bp="optics">返回机架</button></header>
- ${totals(v.spec)}${activePlates(s, v.spec)}
- <p>上方数值已计入当地安等。定向电子战加成不影响停滞网、跃迁扰断或空域投射。</p></aside>`
+ ${totals(v.spec)}${activePanels(s, v.spec)}${activePlates(s, v.spec)}
+ ${v.spec.optics ? '<p>改装件已计入当地安等。相同属性逐项衰减，汇总以顶部读数为准。</p>' : ''}</aside>`
 }
 export function fittedBoard(s, y) {
   const v = y.stats?.fire
   if (!v) return ''
   return `<section class="ct-card optic-mounted"><h3>驻防火控 <small>${v.optics?.items.length || 0} 件改装</small></h3>
- ${totals(v)}${activePlates(s, v)}</section>`
+ ${totals(v)}${lockLimit(v)}${plantInstalled(y)}${activePlates(s, v)}</section>`
 }
 export function processorIssue(s, y, a) {
   if (!isProcessor(a)) return ''
@@ -207,6 +209,8 @@ export function processorIssue(s, y, a) {
   return lack > 0 ? '还缺 ' + num(lack) + ' 校准点' : ''
 }
 export function fittingPreview(y, a) {
+  const modulePanel = panelPreview(a)
+  if (modulePanel) return modulePanel
   if (!isProcessor(a)) return ''
   const u = y.stats,
     security = stars[y.system]?.security ?? -1

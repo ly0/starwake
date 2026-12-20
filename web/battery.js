@@ -61,9 +61,8 @@ export function fireBlock(s, v, r, t, src) {
   }
   if (b.role === 'siegeBomb' && ['bomb', 'drone'].includes(src.get(t.id)?.kind))
     return '制导炸弹需要舰船目标'
-  return t.range > roundFigures(b, v.spec).velocity * b.stats.durationMS * 0.001
-    ? '超出弹药理论射程'
-    : ''
+  const shot = roundFigures(b, v.spec)
+  return t.range > shot.velocity * shot.durationMS * 0.001 ? '超出弹药理论射程' : ''
 }
 function neutralYield(k, t) {
   if (!t?.powered) return 0
@@ -218,7 +217,8 @@ export function dataPanel(s, v, r, choice, t, src) {
   const stats = r.radius ? null : roundFigures(q, v.spec)
   const flight = stats ? stats.velocity * stats.durationMS * 0.001 : 0
   const splash = stats?.radiusM
-  const damage = stats ? Math.round(stats.band * 4 * v.spec.gain) : 0
+  const scale = stats?.family === 1548 ? 1 + 0.02 * v.spec.study : v.spec.gain
+  const damage = stats ? Math.round(stats.band * 4 * scale) : 0
   const ratio = t && stats ? t.sig / stats.explosionRadius : 0
   const applied =
     t && stats
@@ -227,7 +227,7 @@ export function dataPanel(s, v, r, choice, t, src) {
   const read = stats
     ? `
  <div class="bp-facts">
- ${pair('飞行速度', dots(stats.velocity) + ' m/s') + pair('航时', dots(stats.durationMS / 1000) + ' s')}
+ ${pair('飞行速度', dots(stats.velocity) + ' m/s') + pair('航时', dots(stats.durationMS / 1000, 3) + ' s')}
  ${pair('理论射程', metres(flight)) + pair('爆炸半径', metres(stats.explosionRadius))}
  ${pair('爆炸速度', dots(stats.expansion) + ' m/s') + pair('基础齐射', num(damage) + ' HP')}
  ${pair('对当前目标', t ? num(Math.round(damage * applied)) + ' HP' : '—') + pair('伤害比例', t ? dots(applied * 100, 1) + '%' : '—')}

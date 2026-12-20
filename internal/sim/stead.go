@@ -17,6 +17,8 @@ const (
 )
 
 type stead struct {
+	CarriedCPU  int                  `json:"carriedCPU,omitempty"`
+	ArmorDatum  armorDatum           `json:"armorDatum,omitzero"`
 	Hangar      *stationHangar       `json:"hangar,omitempty"`
 	Bank        stationCell          `json:"bank,omitzero"`
 	PrismLoads  map[string]int       `json:"prismLoads,omitempty"`
@@ -128,6 +130,7 @@ func (x *stead) clone() *stead {
 }
 func (h *clearingHouse) publishYard(x *stead) {
 	x.scaleShell()
+	x.reconcileTrim()
 	if h.Yards == nil {
 		h.Yards = map[int64]*stead{}
 	}
@@ -457,6 +460,7 @@ func (x *stead) layersAt(version int) [3]int {
 		}
 		return [3]int{10000000, 2500000, 2000000}
 	}
+	var plates []float64
 	all := [3]int{v.n("shield"), v.n("armor"), max(100, v.n("hp"))}
 	if x.poweredShell() {
 		all[0] *= 4
@@ -477,8 +481,15 @@ func (x *stead) layersAt(version int) [3]int {
 			all[0] += all[0] / 20
 		}
 		if it.Role == "shell" {
-			all[1] += all[1] / 20
+			if version >= 4 && engineeringPanel(it) {
+				plates = append(plates, it.Stats["bulk"]/100)
+			} else {
+				all[1] += all[1] / 20
+			}
 		}
+	}
+	if len(plates) > 0 {
+		all[1] = int(math.Round(float64(all[1]) * stacking(plates, 1)))
 	}
 	return all
 }
@@ -580,7 +591,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 			return false
 		}
 	}
-	if _, why := x.calculate(); why != "" {
+	if !x.validTrim(l.FireEdition) {
 		return false
 	}
 	for id, v := range x.Vault {

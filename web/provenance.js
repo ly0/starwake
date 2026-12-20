@@ -1,5 +1,6 @@
 import {num} from './chartkit.js'
 import {isProcessor, rigTip} from './stationoptics.js'
+import {panelTip} from './stationpower.js'
 import {projectionNote} from './signalchair.js'
 import {tube,payload,dropTip,guard} from './dropdata.js'
 import {generator,coil,script,fieldOrigin,fieldTip} from './limiter.js'
@@ -149,10 +150,12 @@ export function originOf(book, a) {
     headline='建筑高槽 · 能量中和'
     hint='由驻港值守员锁定目标，每轮开始时中和电容。超过最佳射程后衰减，超出三个失准距离就会停机。'+(a.stats.filterM?'小于信号基准时按比例折减。':'')+'建筑工程系统每级降低 2% 耗电。'
     kit=[8333]
-  } else if(a.branch==='power'&&(a.role==='cell'||a.role==='feed')){
-    headline='建筑工程 · 储能系统'
-    hint=a.role==='cell'?'提高建筑电容上限。装配后新增的容量须经回充补满。':'缩短回充时间，多件依次相乘。余量为上限的四分之一时回充最快。'
-    next.push(5376,5377,5385)
+  } else if(panelTip(a)){
+    const info=panelTip(a)
+    headline=info.headline
+    hint=info.hint
+    kit=info.kit
+    next.push(info.next)
   } else if(a.branch==='siegeStock'){
     headline='港务采购 · 驻港火控'
     const b=a.stats

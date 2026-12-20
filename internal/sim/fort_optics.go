@@ -3,7 +3,8 @@ package sim
 import "math"
 
 // Structure rigs have one family per calibration domain. Their effects are
-// independent of ship implants, skills and ordinary module stacking. Only
+// independent of ship implants and skills. Shared station attributes enter
+// a single penalty list in trimInputs.apply. Only
 // percentages and arc retention receive the area's multiplier.
 type fireControl struct {
 	Items   []int              `json:"items"`
@@ -92,8 +93,15 @@ func (v *wallSpec) trajectory(b *article) gunSolution {
 		Blast: b.Stats["explosionRadius"], Expansion: b.Stats["expansion"], Exponent: b.Stats["exponent"]}
 	switch b.n("family") {
 	case 1546, 1547:
-		shot.Velocity *= v.factor("missileSpeedPct")
-		shot.Expansion *= v.factor("blastSpeedPct")
+		if t := v.Trim; t != nil {
+			shot.Velocity *= t.Velocity
+			shot.Duration = math.Round(shot.Duration*t.Duration*1000) / 1000
+			shot.Expansion *= t.Expansion
+			shot.Blast *= t.Cloud
+		} else {
+			shot.Velocity *= v.factor("missileSpeedPct")
+			shot.Expansion *= v.factor("blastSpeedPct")
+		}
 	case 1548:
 		shot.Velocity *= v.factor("bombSpeedPct")
 		shot.Blast *= v.factor("bombRadiusPct")

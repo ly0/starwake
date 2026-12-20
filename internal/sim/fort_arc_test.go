@@ -86,7 +86,7 @@ func TestArcDischarge(t *testing.T) {
 	w, p, b, x := arcWorld(t, "arcChain")
 	z := p.grid
 	v := chair(t, w, p)
-	if v.Spec.ArcStudy != 5 || v.Spec.ArcCount != 10 || v.Spec.ArcRig != 5468 || math.Abs(v.Spec.ArcRetain-.91) > 1e-8 || v.Spec.Locks != 14 || v.Spec.Resolution != 140 || v.Spec.Distance != 542800 || v.Racks[0].Cost != 160000 || v.Racks[0].Delay != 540000 || v.Racks[0].Volley != 4000000 || v.Racks[1].Cost != 940 || v.Racks[1].Radius != z.posts[x.ID].RimM+24600 {
+	if v.Spec.ArcStudy != 5 || v.Spec.ArcCount != 10 || v.Spec.ArcRig != 5468 || math.Abs(v.Spec.ArcRetain-.91) > 1e-8 || v.Spec.Locks != 14 || v.Spec.Resolution != 136 || v.Spec.Distance != 490000 || v.Racks[0].Cost != 160000 || v.Racks[0].Delay != 540000 || v.Racks[0].Volley != 4000000 || v.Racks[1].Cost != 940 || v.Racks[1].Radius != z.posts[x.ID].RimM+24600 {
 		t.Fatal(v.Spec, v.Racks)
 	}
 	arcAcquire(t, w, p, b, x)
@@ -288,7 +288,7 @@ func TestArcSkillAndEnvelope(t *testing.T) {
 	for k := 0; k <= 5; k++ {
 		p.Institute.Points[arcCourse] = courseThreshold(arcCourse, k)
 		v := y.wallParameters(p, w.now())
-		if v.ArcCount != 8 || v.Locks != 11 || v.Resolution != 110 || v.Distance != 515200 || math.Abs(v.ArcRetain-.874) > 1e-9 ||
+		if v.ArcCount != 8 || v.Locks != 11 || v.Resolution != 107 || v.Distance != 490000 || math.Abs(v.ArcRetain-.874) > 1e-9 ||
 			v.cost(product(arcUnit)) != 160000 || v.cycle(product(arcUnit)) != 600000-k*12000 ||
 			v.cost(product(5385)) != 1037 || v.flakRange(product(5385)) != 21000 {
 			t.Fatal(k, v)
@@ -299,7 +299,7 @@ func TestArcSkillAndEnvelope(t *testing.T) {
 		y.Realm++
 	}
 	high := y.wallParameters(p, w.now())
-	if high.Resolution != 100 || high.Distance != 506000 || high.ArcCount != 8 || high.Locks != 11 || math.Abs(high.ArcRetain-.87) > 1e-9 {
+	if high.Resolution != 97 || high.Distance != 490000 || high.ArcCount != 8 || high.Locks != 11 || math.Abs(high.ArcRetain-.87) > 1e-9 {
 		t.Fatal(high)
 	}
 	// Recheck after moving contact. A newly moved mass must never be hit

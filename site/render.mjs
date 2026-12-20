@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从港口看见一座城市</h2><p>沿循光天垒的一号口进港，对照两艘货舰的外形，再拆开极轴级控制塔。</p></div>${linkArrow(guide('harbortour-253'),'走进三维展厅')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>最后一个低槽，留给谁？</h2><p>在望潮港对照两台制导增强器，看看工程校核里的数字怎样改变一次齐射。</p></div>${linkArrow(guide('powertrain-254'),'看装配实测')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

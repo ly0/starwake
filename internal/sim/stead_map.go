@@ -410,9 +410,10 @@ func (t *workTx) listYards() {
 		stats, _ := x.calculate()
 		// Only a fitting administrator can inspect installed processors.
 		if owned && x.fixed() && x.model().n("rigs") > 0 {
-			spec := x.wallParameters(p, now)
-			stats.Fire = &spec
-			stats.Signal = spec.Distance
+			panel := x.checkTrim(p, now, stats)
+			stats.Plant = &panel.stationOutput
+			stats.Fire = &panel.Fire
+			stats.Signal = panel.Fire.Distance
 		}
 		v.Load = &stats
 		v.Storage = x.room()
