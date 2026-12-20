@@ -53,7 +53,7 @@
       return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
-    if (course === 'watch') {
+    if (course === 'watch' || course === 'arc') {
       if (!s.self.defenseDeck?.session) {
         panel.close()
         const btn = document.querySelector('#services [data-act=gunPost]')
@@ -141,6 +141,28 @@
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
+      if (course === 'arc') {
+        const v = s.self.defenseDeck
+        if (!v?.session) return '归潮堡 · 接管驻港火控'
+        const ships = v.contacts?.filter((t) => t.capital) || []
+        const wave = s.scene.hazards?.find((h) => h.shape === 'fortArc' && h.sender === v.host)
+        if (wave) {
+          advance(2)
+          return (
+            '距放电 ' + (wave.fuseMS / 1000).toFixed(2) + ' 秒 · 预计 ' + (wave.arc?.length || 0) + ' 艘'
+          )
+        }
+        if (v.racks?.[0].next && !ships.length) {
+          advance(3)
+          return '验收通过 · 六艘退役旗舰已清除'
+        }
+        if (v.racks?.[0].next) return '尚有 ' + ships.length + ' 艘 · 可从头再试'
+        if (ships.some((t) => t.arc?.length === 6)) {
+          advance(1)
+          return '可串联 6 艘 · 按 F1 核对首击'
+        }
+        return '从舰列端头开始 · 锁定退役 01'
+      }
       if (course === 'watch') {
         const c = s.scene.convoy,
           v = s.self.defenseDeck,

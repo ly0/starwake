@@ -86,7 +86,21 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='flak'){
+  if(a.id===5399){
+    headline='城塞高槽 · 天弧投射'
+    hint='仅限超大型驻港城塞，高安禁止上线。锁定旗舰后蓄能 13.75 秒，首击四类各 100 万 HP，每跳保留 85%，逐跳在 20 km 内寻找旗舰，含首舰最多 5 艘。每次消耗 160,000 GJ，基础周期 600 秒。'
+    kit=[8334,5334,5340]
+    next.push(5485,5468)
+  } else if(a.id===5468||a.id===5485){
+    const b=a.stats
+    headline='超大型改装 · 火控与点防御'
+    hint='校准 '+b.cal+'。天弧额外命中 '+b.jumpExtra+' 艘，每跳保留率增加 '+b.retainExtra*100+' 个百分点。锁定数 +'+b.lockExtra+'，扫描分辨率 +'+b.resolutionPct+'%，锁定距离 +'+b.lockReachPct+'%。点防御范围 +'+b.flakReachPct+'%，耗电 '+b.flakCostPct+'%。低安和零安的百分比加成乘以 '+b.rim+'。'
+    kit=[5399,5385,5386]
+  } else if(a.id===8334){
+    headline='教材 · 建筑毁灭武器操控'
+    hint='需要基础科学 I、轨道锚定 I。每级缩短天弧基础发射周期 2%。无需装弹，耗用建筑电容。'
+    next.push(5399)
+  } else if(a.branch==='flak'){
     headline='公共储罐 · 点防御破片弹'
     hint='交入公共储罐后由驻港值守员装填，每轮消耗 200 发。点防御会波及友舰。'
     kit=[5385,5386]
@@ -95,7 +109,7 @@ export function originOf(book, a) {
     headline='建筑高槽 · 全向点防御'
     hint='大型及超大型建筑限装一门，高安禁止上线。无需锁定，每轮消耗 '+b.salvoUnits+' 发，从建筑外缘延伸 '+b.radiusM/1000+' km。一次齐射造成 '+(10*b.flakPct)+' HP 混合伤害，可能命中友舰。'
     kit=[8333]
-    next.push(8332)
+    next.push(8332,5485,5468)
   } else if(a.branch==='power'&&a.role==='drain'){
     headline='建筑高槽 · 能量中和'
     hint='由驻港值守员锁定目标，每轮开始时中和电容。超过最佳射程后衰减，超出三个失准距离就会停机。'+(a.stats.filterM?'小于信号基准时按比例折减。':'')+'建筑工程系统每级降低 2% 耗电。'

@@ -39,6 +39,9 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 		return "超出建筑锁定范围"
 	}
 	r := x.Parts[i]
+	if arcGun(product(r.Item)) {
+		return "天弧需要单独确认，无法连续发射"
+	}
 	if a := product(r.Item); engineeringGun(a) {
 		if flakGun(a) {
 			return "点防御炮会波及友舰，请先确认范围"
@@ -171,7 +174,7 @@ func (z *sector) advanceDecks() {
 }
 
 func (z *sector) setLoaded() {
-	active := len(z.ordnance) > 0 || len(z.wallFlights) > 0
+	active := len(z.ordnance) > 0 || len(z.wallFlights) > 0 || len(z.arcs) > 0
 	if z.ballistic.Swap(active) != active {
 		if active {
 			z.world.loadedGrids.Add(1)

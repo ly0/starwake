@@ -24,17 +24,20 @@ type wallTrigger struct {
 	subject            *Entity
 }
 type wallTrack struct {
-	InField   bool   `json:"inField,omitempty"`
-	Powered   bool   `json:"powered,omitempty"`
-	ID        string `json:"id"`
-	Reason    string `json:"reason,omitempty"`
-	Range     int    `json:"range"`
-	Signature int    `json:"sig"`
-	Speed     int    `json:"speed"`
-	Total     int    `json:"total"`
-	Left      int    `json:"left"` // -1 if unassigned
+	Arc       []string `json:"arc,omitempty"`
+	Capital   bool     `json:"capital,omitempty"`
+	InField   bool     `json:"inField,omitempty"`
+	Powered   bool     `json:"powered,omitempty"`
+	ID        string   `json:"id"`
+	Reason    string   `json:"reason,omitempty"`
+	Range     int      `json:"range"`
+	Signature int      `json:"sig"`
+	Speed     int      `json:"speed"`
+	Total     int      `json:"total"`
+	Left      int      `json:"left"` // -1 if unassigned
 }
 type wallUnit struct {
+	Extent    int          `json:"extent,omitempty"`
 	Cost      int          `json:"cost,omitempty"`
 	Rounds    int          `json:"rounds,omitempty"`
 	Radius    int          `json:"radius,omitempty"`
@@ -254,6 +257,7 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 			out.Stock[i] = x.Locker[i]
 		}
 	}
+	armedArc := false
 	for i, r := range x.Parts {
 		a := product(r.Item)
 		if !wallRack(a) {
@@ -262,6 +266,10 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		m := r.Clip
 		q := wallUnit{Cost: v.cost(a), Slot: i, Mount: r.Item, Clip: m, Capacity: wallCapacity(a, product(m.Charge)), Delay: v.cycle(a),
 			Next: int(max(0, m.Cycle-ms)), Loading: int(max(0, m.Reload-ms)), Volley: v.power(product(m.Charge))}
+		if arcGun(a) {
+			q.Volley = 4 * a.n("band")
+			armedArc = r.On && r.Done <= now && m.Cycle <= ms
+		}
 		if engineeringGun(a) {
 			q.Volley = a.n("neutralGJ")
 		}
@@ -280,10 +288,13 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 		if !z.wallVisible(e) {
 			continue
 		}
-		row := wallTrack{Powered: z.activeBus(e), ID: e.ID, Range: int(math.Round(distance(base, e) * 1000)), Signature: max(1, z.signature(e)), Speed: int(math.Round(z.movingMark(e).v.length() * 1000)), Left: -1, Reason: z.wallRight(e, now)}
+		row := wallTrack{Capital: z.arcMass(e) > 0, Powered: z.activeBus(e), ID: e.ID, Range: int(math.Round(distance(base, e) * 1000)), Signature: max(1, z.signature(e)), Speed: int(math.Round(z.movingMark(e).v.length() * 1000)), Left: -1, Reason: z.wallRight(e, now)}
 		row.Total = acquisitionTicks(v.Resolution, row.Signature)
 		if t := d.contact(e.ID); t != nil && t.ref == e {
 			row.Left, row.Total = t.Left, t.Total
+			if armedArc && row.Left == 0 && row.Capital && row.Reason == "" {
+				row.Arc = z.arcForecast(e, v.ArcCount, now)
+			}
 		}
 		out.Contacts = append(out.Contacts, row)
 	}
@@ -391,6 +402,20 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 		if why := z.fireFlak(h, x, d, v, c.Slot, now, ms, c.Mode == "scatterRepeat"); why != "" {
 			return why
 		}
+	case "ignite":
+		if why := clipChanged(x, c); why != "" {
+			return why
+		}
+		if c.Origin != 0 || !arcGun(product(c.Item)) {
+			return "请选定城塞末日投射器"
+		}
+		t := d.contact(c.Target)
+		if t == nil || t.Left != 0 || t.ref != z.objects[c.Target] {
+			return "请等待建筑锁定完成"
+		}
+		if why := z.startArc(h, x, d, v, c.Slot, t.ref, now, ms); why != "" {
+			return why
+		}
 	case "load", "unload", "once", "repeat":
 		if why := clipChanged(x, c); why != "" {
 			return why
@@ -430,6 +455,11 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 // An entity pointer and even the pilot id can survive a transition to a
 // capsule. Invalidate in-flight and queued addresses before reusing either.
 func (z *sector) detachLock(e *Entity) {
+	for _, b := range z.arcs {
+		if b.target == e {
+			b.target = nil
+		}
+	}
 	for _, d := range z.fireDecks {
 		if t := d.contact(e.ID); t != nil && t.ref == e {
 			d.clear(t.ID)

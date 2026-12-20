@@ -116,6 +116,11 @@ func (z *sector) showOrdnance(show func(Entity)) {
 }
 func (z *sector) ordnanceWarnings() []fireZone {
 	var all []fireZone
+	for _, b := range z.arcs {
+		if b.target != nil && z.wallVisible(b.target) {
+			all = append(all, b.warning(z))
+		}
+	}
 	for _, f := range z.wallFlights {
 		all = append(all, f.warning())
 	}
@@ -175,6 +180,7 @@ func (z *sector) endFlight(f *shellFlight) {
 // wins over the fuse. Equal-time bombs resolve in release order.
 func (z *sector) advanceOrdnance() {
 	z.advanceWallFlights()
+	z.advanceArcs()
 	if len(z.ordnance) == 0 {
 		return
 	}

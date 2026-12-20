@@ -278,7 +278,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "watch":
+	case "watch", "arc":
 		lead = watchLead
 	case "sweep", "silence", "break", "balance", "approach":
 		radio = true
@@ -295,7 +295,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	if err := r.organize(); err != nil {
 		return Rehearsal{}, err
 	}
-	if course == "watch" {
+	if course == "watch" || course == "arc" {
 		if err := r.raiseWatch(); err != nil {
 			return Rehearsal{}, err
 		}
@@ -313,7 +313,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	stop := chapter.Stops[0]
 	p := r.passengers[0]
 	switch course {
-	case "watch":
+	case "watch", "arc":
 		if err := r.joinWatch(); err != nil {
 			return Rehearsal{}, err
 		}

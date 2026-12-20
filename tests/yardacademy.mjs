@@ -56,7 +56,9 @@ try {
     assert(game && (await game.evaluate(() => !!sessionStorage.swGuest && !localStorage.swPilot)))
     assert.equal(await p.isVisible('#notice'), false)
     await game.waitForSelector(
-      p.url() === link('watch') ? '#services [data-act=gunPost]' : '#dialog[open] #content',
+      [link('watch'), link('arc')].includes(p.url())
+        ? '#services [data-act=gunPost]'
+        : '#dialog[open] #content',
     )
     return game
   }
@@ -75,7 +77,7 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 9)
+    assert.equal(await p.locator('#courses button').count(), 10)
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -102,7 +104,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 9)
+      assert.equal(status.workshops, 10)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -125,6 +127,7 @@ try {
           'relay',
           'sweep',
           'watch',
+          'arc',
           'cast',
           'balance',
           'break',
@@ -212,13 +215,48 @@ try {
       const keys = process.argv.slice(2)
       const list = keys.length
         ? keys
-        : ['contract', 'balance', 'break', 'relay', 'approach', 'sweep', 'cast', 'watch']
+        : ['contract', 'balance', 'break', 'relay', 'approach', 'sweep', 'cast', 'watch', 'arc']
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'watch') {
+        if (k === 'arc') {
+          await f.click('#services [data-act=gunPost]')
+          await f.waitForSelector('#gunpost .arc-face')
+          await f.locator('[data-bp=select]').filter({ hasText: '退役 01' }).first().click()
+          await f.click('[data-bp=lock]')
+          await state(1, 36000)
+          await shot('arc-lock')
+          await f.click('[data-bp=chain]')
+          await f.waitForSelector('canvas[data-watch-post^="chain-"]')
+          await shot('arc-lens')
+          await p.keyboard.press('F1')
+          await f.waitForSelector('#gun-relief[open] [data-bp=authorize]')
+          assert.equal(await f.locator('#gun-relief [data-watchlist] li').count(), 6)
+          await shot('arc-confirm')
+          await f.click('#gun-relief [data-bp=authorize]')
+          await state(2)
+          await shot('arc-warm')
+          if (artifacts) {
+            await p.setViewportSize({ width: 2360, height: 1420 })
+            await p.waitForTimeout(650)
+          }
+          await f.waitForSelector('canvas[data-bombs="arcHit"]', { timeout: 40000 })
+          if (artifacts) {
+            await p.waitForTimeout(260)
+            await p.screenshot({
+              type: 'jpeg',
+              quality: 98,
+              style: '#gunpost,#toasts{opacity:0!important}',
+              clip: { x: 0, y: 76, width: 2360, height: 1270 },
+              path: join(artifacts, 'arc-cover.jpg'),
+            })
+            await p.setViewportSize({ width: 1600, height: 1000 })
+          }
+          await shot('arc-cascade')
+          await state(3)
+        } else if (k === 'watch') {
           await guardConvoy(p, f, shot)
         } else if (k === 'contract' || k === 'cast') {
           await click(f, 'plotEdit')

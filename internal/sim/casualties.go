@@ -35,6 +35,9 @@ type battleTrace struct {
 
 func (z *sector) attackerStamp(attacker *Entity, method string) blow {
 	a := blow{Name: attacker.Name, Kind: attacker.Kind, Hull: -1, Method: method}
+	if attacker.Kind == "habitat" && z.salvo.fromBattery() {
+		a.Pilot = z.salvo.pilot
+	}
 	if p := z.principal(attacker); p != nil && (attacker == &p.ship || attacker.Kind == "drone") {
 		a.Name, a.Pilot, a.Hull, a.Kind = p.ship.Name, p.ID, p.Active, "player"
 	}

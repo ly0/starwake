@@ -18,6 +18,7 @@ import {
   whyLocked,
 } from './battery.js'
 import { sailings, escortStrip, bystanders } from './pierwatch.js'
+import { isArc, liveArc, arcConfirm, arcList } from './arcbridge.js'
 import { bulwark } from './bulwark.js'
 
 const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双击复位"></div>
@@ -37,6 +38,7 @@ const layout = `<div class="bp-glass" title="拖动环视 · 滚轮缩放 · 双
 <div class="bp-bottom"><div class="bp-weapons"></div><div class="bp-fire"></div></div>`
 export const wallRound = (h) => ['guidedBomb', 'batteryMissile'].includes(h?.shape)
 export function arrival(h, e) {
+  if (h?.shape === 'fortArc') return seconds(h.fuseMS)
   if (!h?.next || !h.from || !h.to || !h.mark) return ''
   const gap = Math.max(0, Math.hypot(...h.from.map((x, i) => h.to[i] - x)) / 1e6 - (e?.rimM || 0) / 1000)
   const speed = Math.hypot(...h.next) / 1e6
@@ -50,6 +52,7 @@ export function threat(m, id) {
   if (!me || me.docked) return []
   return m.hazards
     .filter((h) => {
+      if (h.shape === 'fortArc') return h.mark === id || h.arc?.includes(id)
       if (!wallRound(h) || !h.mark) return false
       if (h.mark === id) return true
       return (
@@ -112,11 +115,20 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const h = inbound[0],
       e = m.entities.find((u) => u.id === h.mark)
     const name = m.entities.find((u) => u.id === h.sender)?.name
-    const kind = h.mark === s.id ? (h.radius ? '制导炸弹来袭' : '城防导弹来袭') : '进入预估波及区'
+    const kind =
+      h.shape === 'fortArc'
+        ? h.mark === s.id
+          ? '天弧锁定 · 首击'
+          : '跳弧预警 · 第 ' + h.arc.indexOf(s.id) + ' 跳'
+        : h.mark === s.id
+          ? h.radius
+            ? '制导炸弹来袭'
+            : '城防导弹来袭'
+          : '进入预估波及区'
     updateDOM(
       alarm,
       `${icon('target', 20)}<div><b>${kind} × ${inbound.length}</b> <time>${arrival(h, e)}</time>
- <small>${esc(name || '驻港火控')}${h.radius ? ' · 半径 ' + metres(h.radius) : ''}</small></div>`,
+ <small>${esc(name || '驻港火控')}${h.shape === 'fortArc' ? ' · 拉开舰距或跃迁' : h.radius ? ' · 半径 ' + metres(h.radius) : ''}</small></div>`,
     )
   }
   function open() {
@@ -160,10 +172,20 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       if (
         a?.session === salvo.runId &&
         a.sequence === salvo.trade &&
-        part?.clip.stamp === salvo.price &&
+        (part?.clip.stamp || 0) === salvo.price &&
+        part &&
         part.mount === salvo.item &&
-        part.radius &&
-        !fireBlock(s, a, part, null, src)
+        (salvo.mode === 'ignite'
+          ? isArc(part) &&
+            salvo.target === t?.id &&
+            !fireBlock(
+              s,
+              a,
+              part,
+              a.contacts?.find((c) => c.id === salvo.target),
+              src,
+            )
+          : part.radius && !fireBlock(s, a, part, null, src))
       ) {
         signal(salvo)
       } else toast('射击条件已变化，请重新核对', false)
@@ -204,6 +226,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if (salvo || voyage) dismiss()
     s.perimeter = null
     lens.use(null)
+    s.arcPlot = null
     root.hidden = true
     document.body.classList.remove('fort-control')
     session = 0
@@ -266,11 +289,15 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         salvo.trade !== v.sequence ||
         salvo.slot !== r?.slot ||
         salvo.item !== r?.mount ||
-        r.clip.stamp !== salvo.price ||
-        fireBlock(s, v, r, null, src)
+        (r.clip.stamp || 0) !== salvo.price ||
+        (salvo.mode === 'ignite' && salvo.target !== t?.id) ||
+        fireBlock(s, v, r, salvo.mode === 'ignite' ? t : null, src)
       ) {
         dismiss()
         toast('当前机架已变化，已取消射击确认', false)
+      } else if (salvo.mode === 'ignite') {
+        box.querySelector('[data-arc-counter]').textContent = t.arc.length
+        updateDOM(box.querySelector('[data-watchlist]'), arcList(v, r, t.arc, src))
       } else {
         box.querySelector('[data-risk]').textContent = r.exposed || 0
         box.querySelector('[data-safe]').textContent = r.sheltered || 0
@@ -286,7 +313,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     }
     const crossing = s.scene?.convoy
     const pier = crossing?.arrival?.host === v.host ? crossing : null
-    lens.use(v, t, pier)
+    const discharge = liveArc(s, v)
+    const route = discharge?.arc || (isArc(r) ? t?.arc : null)
+    lens.use(v, t, pier, route)
+    s.arcPlot = route && !discharge ? route : null
     write('escort', escortStrip(s, v, t, src, lens.camera()))
     write(
       'top',
@@ -321,7 +351,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         '',
         `aria-pressed="${drawer === 'mag'}"`,
       ) +
-        control('reset', icon('focus', 15) + (lens.track() || lens.camera() ? '港区' : '复位')) +
+        control(
+          'reset',
+          icon('focus', 15) + (lens.track() || lens.camera() || lens.wide() ? '港区' : '复位'),
+        ) +
         control(
           'list',
           icon('scan', 15) + '目标 ' + a.length,
@@ -342,16 +375,23 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     root.dataset.drawer = drawer
     root.dataset.firing = String(repeat)
     const flights = (s.scene?.hazards || []).filter((h) => wallRound(h) && h.sender === v.host)
+    const changeView = route?.length
+      ? control('chain', lens.wide() ? '返回港区' : '弧链全景', '', '', `aria-pressed="${lens.wide()}"`)
+      : ''
     const flying =
       flights.find((h) => h.key === lens.salvo()) ||
       flights.find((h) => t && h.mark === t.id) ||
       flights[0]
     write(
       'traffic',
-      flying
-        ? `<b>${icon('attack', 16)}在途 ${flights.length}</b> <span>${esc(item(s, flying.weapon)?.name.split(' · ')[0] || '弹药')}
+      discharge
+        ? `<b>${icon('attack', 16)}天弧 · ${seconds(discharge.fuseMS)}</b><span>${esc(mark(src, discharge.mark))} · 预计 ${discharge.arc?.length || 0} 艘</span>${changeView}`
+        : changeView
+          ? `<b>跳弧预判</b> <span>${route.length} 艘</span>${changeView}`
+          : flying
+            ? `<b>${icon('attack', 16)}在途 ${flights.length}</b> <span>${esc(item(s, flying.weapon)?.name.split(' · ')[0] || '弹药')}
  ${flying.mark ? ' → ' + esc(mark(src, flying.mark)) + ' ' + arrival(flying, src.get(flying.mark)) : ' · 失去制导'}</span>${control('salvo', lens.salvo() ? '返回' : '随弹观察', '', '', `data-round="${flying.key}"`)}`
-        : '',
+            : '',
     )
     const hit = s.impacts?.findLast(
       (e) => e.source === v.host && e.amount > 0 && performance.now() * 0.001 - e.start < 2.8,
@@ -403,11 +443,20 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       })
       if (mode === 'load') packet.origin = loads.get(unit.slot)
     }
+    if (isArc(unit) && mode === 'repeat') return toast('天弧只可单次放电', false)
+    if (isArc(unit) && mode === 'once') {
+      packet.mode = 'ignite'
+      salvo = packet
+      box.innerHTML = arcConfirm(s, v, unit, t, src, control)
+      box.showModal()
+      box.querySelector('[data-bp="cancel"]').focus()
+      return
+    }
     if (wide) {
       const a = item(s, unit.mount)
       salvo = packet
       box.innerHTML = `<h3 id="relief-title">${mode === 'once' ? '点防御齐射' : '持续点防御'} · 友舰风险</h3>
-        <p>${esc(a.name)} 将向建筑外缘 ${metres(a.stats.radiusM)} 内全向开火。<br>
+        <p>${esc(a.name)} 将向建筑外缘 ${metres(unit.extent || a.stats.radiusM)} 内全向开火。<br>
         可见目标中有 <b data-risk>${unit.exposed || 0}</b> 个可能被击中，另有 <b data-safe>${unit.sheltered || 0}</b> 个受保护。隐形舰船也可能受损。</p>
         <ul data-watchlist aria-label="当前预计会击中的可见目标">${bystanders(v, src)}</ul>
         <p>每轮消耗 <b>${num(a.stats.salvoUnits)} 发</b> 和 <b>${num(unit.cost)} GJ</b>。${mode === 'repeat' ? '每 ' + seconds(unit.delay) + ' 再次齐射，自动从公共储罐补弹。按 X 全部停火。' : '本次发射一轮。'}目标进出会改变实际命中。</p>
@@ -431,6 +480,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         box.showModal()
         box.querySelector('[data-bp="cancel"]').focus()
         return
+      case 'chain':
+        lens.overview()
+        drawer = ''
+        break
       case 'accompany': {
         const c = s.scene?.convoy
         if (c?.arrival?.host === v.host && src.has(c.id)) lens.accompany(c.id)

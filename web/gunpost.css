@@ -1457,3 +1457,71 @@ body.fort-control > #disconnected {
   content: '△ ';
   font-size: 11px;
 }
+
+#gunpost .arc-face svg[role='img'] {
+  display: block;
+  width: 100%;
+  height: 39px;
+  fill: #477b912f;
+  stroke: #668a9c;
+}
+#gunpost .arc-face svg[role='img'] rect {
+  stroke: none;
+}
+#gunpost .arc-face svg .on {
+  fill: #80d1f054;
+  stroke: #a4edff;
+  stroke-width: 1.5;
+}
+#gunpost .arc-face ol {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#gunpost .arc-face li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 0;
+  color: #bdd6df;
+  border-bottom: 1px solid #8cb1c41c;
+}
+#gunpost .arc-face li span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#gunpost .arc-face li small {
+  flex: none;
+  font: inherit;
+  color: #e1edf2;
+}
+#gunpost .arc-face li.pier-notice {
+  color: var(--bp-amb);
+}
+
+#gun-relief:has(.arc-order) {
+  width: min(465px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#gun-relief .arc-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bp-dim);
+  font-size: 12px;
+  margin: 13px 0 4px;
+}
+#gun-relief [data-watchlist].arc-order {
+  height: auto;
+  max-height: min(32dvh, 259px);
+  margin-top: 3px;
+  border-left-color: #7ac8eb;
+  font-variant-numeric: tabular-nums;
+}
+#gun-relief .arc-order small {
+  font-size: 12px;
+  color: #cae4ef;
+}

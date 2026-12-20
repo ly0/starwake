@@ -24,6 +24,7 @@ type ledger struct {
 	Battles      map[areaID]*operationRecord `json:"battles,omitempty"`
 	Fronts       map[int]*operationFront     `json:"fronts,omitempty"`
 	Awards       map[string]int              `json:"campaignAwards,omitempty"`
+	FireEdition  int                         `json:"fireEdition,omitempty"`
 	FleetEdition int                         `json:"fleetEdition,omitempty"`
 	Wrecks       map[int64]*flightWreck      `json:"shipWrecks,omitempty"`
 	Losses       map[string][]*lossLog       `json:"losses,omitempty"`
@@ -63,6 +64,9 @@ func (h *clearingHouse) next() int64 { h.Serial++; return h.Serial }
 
 func validSector(n int) bool { return n >= 0 && n < SectorCount }
 func (l *ledger) validate(known map[string]string) error {
+	if l.FireEdition < 0 || l.FireEdition > fireEdition {
+		return errors.New("驻港火控版本不兼容")
+	}
 	if err := l.checkConversions(); err != nil {
 		return err
 	}
@@ -272,6 +276,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	if err != nil {
 		return err
 	}
+	l.upgradeBatteries()
 	l.FleetEdition = fleetEdition
 	w.hub.ledger = l
 	w.hub.optics = nil

@@ -9,6 +9,7 @@ import (
 // Geometry is fixed by the host at ignition. An area weapon can miss a
 // moving ship. A focused strike needs both the original hull and a lock.
 type fireZone struct {
+	Arc    []string  `json:"arc,omitempty"`
 	FuseMS int       `json:"fuseMS,omitempty"`
 	Mark   string    `json:"mark,omitempty"`
 	Half   int       `json:"half,omitempty"`

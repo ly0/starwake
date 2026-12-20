@@ -446,7 +446,8 @@ func (x *stead) room() int {
 	}
 	return n
 }
-func (x *stead) hullLayers() [3]int {
+func (x *stead) hullLayers() [3]int { return x.layersAt(fireEdition) }
+func (x *stead) layersAt(version int) [3]int {
 	v := x.model()
 	if v.Role == "customs" {
 		if !x.Connected {
@@ -464,7 +465,7 @@ func (x *stead) hullLayers() [3]int {
 			continue
 		}
 		it := product(q.Item)
-		if it.Branch == "shield" {
+		if it.Branch == "shield" && (version < 1 || !arcRig(it)) {
 			l := it.n("domain") % 3
 			all[l] += all[l] * min(40, max(1, it.n("bonus"))) / 100
 		}
@@ -607,7 +608,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.Azimuth < 0 || x.Azimuth > 360 || x.Azimuth != 0 && (!x.rotatable() || !x.preciseOrbit()) || !x.validShell() {
 		return false
 	}
-	for i, n := range x.hullLayers() {
+	for i, n := range x.layersAt(l.FireEdition) {
 		if x.Wounds[i] < 0 || x.Wounds[i] > n {
 			return false
 		}

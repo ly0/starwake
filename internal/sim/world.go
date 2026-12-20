@@ -38,6 +38,7 @@ type World struct {
 type sector struct {
 	fireDecks         map[int64]*fireDeck
 	wallFlights       []*wallFlight
+	arcs              []*arcShot
 	wallPulses        []wallPulse
 	carriers          map[*pilot]bool
 	nodes             map[int64]*Entity
@@ -297,6 +298,7 @@ func New() *World {
 	portLibrary() // expand the shared static meshes before accepting pilots
 	w := &World{millis: func() int64 { return time.Now().UnixMilli() }, now: func() int64 { return time.Now().Unix() }, registry: make(map[string]*pilot), sectors: make([]sector, SectorCount)}
 	w.hub.FleetEdition = fleetEdition
+	w.hub.FireEdition = fireEdition
 	w.hub.names = make(map[string]string)
 	w.hub.Network.prepare()
 	w.hub.routes = newFreightIndex()

@@ -89,7 +89,7 @@ func (p *pilot) dispatchBattle(send func(string, []byte)) {
 }
 
 func (z *sector) battlePilot(e *Entity) *pilot {
-	if e.Kind == "habitat" && wallStock(product(z.salvo.charge)) && e.ID != z.salvo.to {
+	if e.Kind == "habitat" && z.salvo.fromBattery() && e.ID != z.salvo.to {
 		return z.players[z.salvo.pilot]
 	}
 	if e.Kind == bombKind && e.ID != "" && z.salvo.charge == e.Variant {

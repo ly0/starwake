@@ -13,7 +13,7 @@ const (
 )
 
 func wallRack(a *article) bool {
-	return engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
+	return arcGun(a) || engineeringGun(a) || a != nil && a.Branch == "guard" && a.ID >= 5393 && a.ID <= 5398
 }
 func wallStock(a *article) bool {
 	return a != nil && (a.ID == flakID || a.Branch == "siegeStock" && a.ID >= siegeFirst && a.ID <= siegeLast)
@@ -61,6 +61,14 @@ func (x *stead) gunner(h *clearingHouse, id string) bool {
 func (x *stead) wallRestriction(a *article) string {
 	if !wallRack(a) || !x.fixed() || x.model().n("radarRes") == 0 {
 		return "此设备不属于驻港武器"
+	}
+	if arcGun(a) {
+		if !x.xlCitadel() {
+			return "天弧需要超大型驻港城塞"
+		}
+		if x.security() >= .5 {
+			return "高安航区禁止上线天弧"
+		}
 	}
 	if flakGun(a) {
 		if x.model().n("size") < 3 {
@@ -149,6 +157,12 @@ func (x *stead) stowRounds(i, id int, ms int64) string {
 }
 
 type wallSpec struct {
+	ArcStudy    int     `json:"arcStudy"`
+	ArcCount    int     `json:"arcCount"`
+	ArcRetain   float64 `json:"arcRetain"`
+	ArcRig      int     `json:"arcRig,omitempty"`
+	FlakReach   float64 `json:"flakReach"`
+	FlakCost    float64 `json:"flakCost"`
 	Engineering int     `json:"engineering"`
 	Energy      int     `json:"energy"`
 	Capacity    int     `json:"capacity"`
@@ -169,6 +183,11 @@ type wallSpec struct {
 func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	b := x.model()
 	v := wallSpec{Engineering: p.subject(engineeringCourse), Resolution: b.n("radarRes"), Distance: b.n("reach"), Locks: b.n("locks"), Bonus: b.n("fieldBonus"), Study: p.subject(siegeCourse)}
+	gun := product(arcUnit)
+	v.ArcStudy = p.subject(arcCourse)
+	v.ArcCount, v.ArcRetain = gun.n("jumpCount"), gun.Stats["retain"]
+	v.FlakReach, v.FlakCost = 1, 1
+	scanRig, reachRig := 1., 1.
 	var damage, fire, locking, reach []float64
 	for _, part := range x.Parts {
 		if !part.On || part.Done > now {
@@ -179,6 +198,19 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 			damage = append(damage, a.Stats["amp"]-1)
 			fire = append(fire, 1-a.Stats["speed"])
 		}
+		if arcRig(a) {
+			// Security scales percentages only. Additional arcs and sensor
+			// channels are integer additions and have no security multiplier.
+			g := x.regionBonus(a)
+			v.ArcRig = a.ID
+			v.ArcCount += a.n("jumpExtra")
+			v.ArcRetain += a.Stats["retainExtra"] * g
+			v.Locks += a.n("lockExtra")
+			scanRig += a.Stats["resolutionPct"] * g / 100
+			reachRig += a.Stats["lockReachPct"] * g / 100
+			v.FlakReach += a.Stats["flakReachPct"] * g / 100
+			v.FlakCost += a.Stats["flakCostPct"] * g / 100
+		}
 		if a.Branch == "sensors" && a.Role == "radar" {
 			locking = append(locking, a.Stats["lock"]/100)
 			reach = append(reach, a.Stats["target"]/100)
@@ -187,11 +219,14 @@ func (x *stead) wallParameters(p *pilot, now int64) wallSpec {
 	}
 	v.Gain = stacking(damage, 1) * (1 + .02*float64(v.Study))
 	v.Period = stacking(fire, -1)
-	v.Resolution = int(math.Round(float64(v.Resolution) * stacking(locking, 1)))
-	v.Distance = int(math.Round(float64(v.Distance) * stacking(reach, 1)))
+	v.Resolution = int(math.Round(float64(v.Resolution) * scanRig * stacking(locking, 1)))
+	v.Distance = int(math.Round(float64(v.Distance) * reachRig * stacking(reach, 1)))
 	return v
 }
 func (v wallSpec) cycle(a *article) int {
+	if arcGun(a) {
+		return a.n("cycleMS") * (100 - 2*v.ArcStudy) / 100
+	}
 	if engineeringGun(a) {
 		return a.n("cycleMS")
 	}

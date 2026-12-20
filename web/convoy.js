@@ -230,7 +230,7 @@ function underway(s, c) {
    <div>${health(e, c)}<small>护盾 ${e.shield || 0}　舰体 ${e.hp}</small></div>
    <div><b>${a?.points || 0} 点</b><small>个人贡献</small></div></div>
    ${section('编队成员 ' + c.pilots + ' 人', s.self.action === 'escort' ? '已跟随运输舰' : '半径 14 km')}
-   ${notice(c.arrival ? '伤害计 1 分，补盾计 2 分。抵港时至少 18 分，值守本港或在运输舰 14 km 内显形护航。最后一波请避开港外 3 km 点防御区。' : '每造成 1 点有效伤害得 1 点贡献，每补回 1 点护盾得 2 点。抵港时需在 14 km 内保持飞行并积累至少 18 点。')}
+   ${notice(c.arrival ? '伤害计 1 分，补盾计 2 分。抵港时至少 18 分，值守本港或在运输舰 14 km 内显形护航。请向值守员确认点防御范围，改装会扩大射界。' : '每造成 1 点有效伤害得 1 点贡献，每补回 1 点护盾得 2 点。抵港时需在 14 km 内保持飞行并积累至少 18 点。')}
    ${actions(
      ...(s.self.docked
        ? [button('sign', '离港并跟随', {}, 'primary')]

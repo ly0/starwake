@@ -92,7 +92,14 @@ func (x *stead) refitStationCell(before stationCell) {
 }
 
 func (v wallSpec) cost(a *article) int {
-	return (a.n("drawGJ")*(100-2*v.Engineering) + 99) / 100
+	if arcGun(a) {
+		return a.n("drawGJ")
+	}
+	rate := 1.
+	if flakGun(a) {
+		rate = v.FlakCost
+	}
+	return int(math.Ceil(float64(a.n("drawGJ")*(100-2*v.Engineering))*rate/100 - 1e-9))
 }
 
 func (x *stead) drawStationCell(ms int64, amount int) bool {
@@ -113,10 +120,13 @@ func engineeringGun(a *article) bool {
 }
 func flakGun(a *article) bool { return engineeringGun(a) && a.Role == "repel" }
 func wallCount(a *article) int {
-	if engineeringGun(a) && a.Role == "drain" {
+	if arcGun(a) || engineeringGun(a) && a.Role == "drain" {
 		return 0
 	}
 	return max(1, a.n("salvoUnits"))
+}
+func (v wallSpec) flakRange(a *article) int {
+	return int(math.Round(float64(a.n("radiusM")) * v.FlakReach))
 }
 func flakDamage(a *article) int {
 	return 4 * product(flakID).n("band") * a.n("flakPct") / 100

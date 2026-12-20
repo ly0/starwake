@@ -10,6 +10,7 @@ type wallPulse struct {
 	operator *pilot
 	base     Entity
 	weapon   int
+	reach    int
 	now      int64
 	serial   uint64
 }
@@ -29,7 +30,7 @@ func (z *sector) fireFlak(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 	if repeat {
 		d.repeats[i] = wallTrigger{mount: a.ID, ammo: flakID, stamp: next.Parts[i].Clip.Stamp, id: base.ID}
 	}
-	z.wallPulses = append(z.wallPulses, wallPulse{p, base, a.ID, now, z.world.launchSeq.Add(1)})
+	z.wallPulses = append(z.wallPulses, wallPulse{p, base, a.ID, v.flakRange(a), now, z.world.launchSeq.Add(1)})
 	p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 	p.fresh, z.fresh = true, true
 	return ""
@@ -49,14 +50,14 @@ func (z *sector) flakBurst(b wallPulse) {
 	a := product(b.weapon)
 	p, now := b.operator, b.now
 	center := flightCenter(base)
-	radius := base.RimM + a.n("radiusM")
+	radius := base.RimM + b.reach
 	space := float64(radius) * .001
 	at := millimetres(center)
 	section := fireZone{Shape: "flak", Sender: base.ID, Weapon: a.ID, Key: int64(b.serial), From: at, To: at, Radius: radius}
 	// Capture the target set before removing drones or launching capsules.
 	var victims []*Entity
 	for _, e := range z.objects {
-		if e.Kind == bombKind || distance(base, e)*1000 > float64(a.n("radiusM"))+1e-6 || z.wallPolicy(e, now, true) != "" {
+		if e.Kind == bombKind || distance(base, e)*1000 > float64(b.reach)+1e-6 || z.wallPolicy(e, now, true) != "" {
 			continue
 		}
 		victims = append(victims, e)
@@ -106,10 +107,12 @@ func (z *sector) rangeReport(v *deckStatus, a *article, r *wallUnit) {
 		return
 	}
 	base := &z.posts[v.Post].Entity
-	r.Radius = base.RimM + a.n("radiusM")
+	reach := v.Spec.flakRange(a)
+	r.Extent = reach
+	r.Radius = base.RimM + reach
 	for i, t := range v.Contacts {
 		e := z.objects[t.ID]
-		if e != nil && e.Kind != bombKind && distance(base, e)*1000 <= float64(a.n("radiusM"))+1e-6 {
+		if e != nil && e.Kind != bombKind && distance(base, e)*1000 <= float64(reach)+1e-6 {
 			v.Contacts[i].InField = true
 			if t.Reason == "" {
 				r.Exposed++

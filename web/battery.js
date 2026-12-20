@@ -1,6 +1,7 @@
 // The operator sees only the magazine, public ammunition counts and contacts
 // returned on the private deck channel. Previews never consume a round.
 import { item, icon, num, esc, dots, grade } from './chartkit.js'
+import { arcPanel, isArc, liveArc } from './arcbridge.js'
 import { metres } from './dropdata.js'
 export const seconds = (ms) => (ms / 1000).toFixed(1) + ' s'
 export const tracking = (n) => seconds(n * 200)
@@ -35,13 +36,15 @@ export function fireBlock(s, v, r, t, src) {
   if (r.next) return '设备冷却中'
   if (!m) return '正在同步设备'
   if (r.cost > v.spec.energy) return '建筑电容不足 · 需要 ' + num(r.cost) + ' GJ'
-  if (m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
+  if (!isArc(r) && m.role !== 'drain' && (!b || !r.clip.units)) return '请先装填弹药'
   if (r.radius) return r.rounds ? '' : '破片弹不足一轮'
   const why = whyLocked(v, t)
   if (why) return why
+  if (isArc(r) && !t.capital) return '天弧只能指向旗舰或超级旗舰'
   if (t.left < 0) return '尚未锁定'
   if (t.left > 0) return '锁定中 · ' + tracking(t.left)
   if (t.reason) return t.reason
+  if (isArc(r)) return t.arc?.[0] === t.id ? '' : '正在核对跳弧路径'
   if (m.role === 'drain') {
     if (!t.powered) return '目标没有可中和的电容'
     if (t.range >= m.stats.reach + 3 * m.stats.lossM) return '超出中和范围'
@@ -66,7 +69,7 @@ export function gauge(r, m) {
     ? 1 - r.loading / (m?.stats.reloadMS || 1)
     : r.next
       ? 1 - r.next / r.delay
-      : m?.role === 'drain'
+      : isArc(r) || m?.role === 'drain'
         ? 1
         : (r.clip.units || 0) / Math.max(1, r.capacity)
   return `<i class="bp-meter${r.loading || r.next ? ' busy' : ''}"><i style="width:${Math.min(100, Math.max(0, 100 * progress))}%"></i></i>`
@@ -92,7 +95,7 @@ export function hardware(s, v, active) {
       return control(
         'rack',
         `${skin(a)}<span><strong>${esc(trimName(a).replace('导弹发射器', '').replace('发射器', ''))}</strong>
- <small>${esc(a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
+ <small>${esc(isArc(r) || a?.role === 'drain' ? num(r.cost) + ' GJ' : b?.name.split(' · ')[0] || running(r))}${b ? ' × ' + num(r.clip.units || 0) : ''}</small></span>
  <kbd>F${i + 1}</kbd>${gauge(r, a)}`,
         '',
         r.target ? 'armed' : '',
@@ -166,7 +169,7 @@ function drainPanel(v, a, r, t, src) {
 
 function flakPanel(v, r, k) {
   return `<div class="bp-facts">
- ${pair('外缘延伸', metres(k.radiusM)) + pair('混合伤害', num(r.volley) + ' HP') + pair('消耗 / 轮', num(k.salvoUnits) + ' 发') + pair('耗电 / 轮', num(r.cost) + ' GJ') + pair('余量', (r.rounds || 0) + ' 轮') + pair('可见风险', (r.exposed || 0) + ' 个目标')}
+ ${pair('外缘延伸', metres(r.extent || k.radiusM)) + pair('混合伤害', num(r.volley) + ' HP') + pair('消耗 / 轮', num(k.salvoUnits) + ' 发') + pair('耗电 / 轮', num(r.cost) + ' GJ') + pair('余量', (r.rounds || 0) + ' 轮') + pair('可见风险', (r.exposed || 0) + ' 个目标')}
  </div><p class="bp-explain"><b>全向齐射 · 可能命中友舰</b>　无需锁定。波及飞弹、探针和未受保护的舰船。范围内有 ${r.sheltered || 0} 个受保护目标。</p>${techLabel(v)}`
 }
 
@@ -179,6 +182,7 @@ export function dataPanel(s, v, r, choice, t, src) {
       title('建筑传感器') +
       '<div class="bp-empty">可进行目标锁定与监视。装设高槽武器后可在此管理弹仓。</div>'
     )
+  if (isArc(r)) return arcPanel(s, v, a, r, t, src)
   if (a.role === 'drain') return drainPanel(v, a, r, t, src)
   const st = a.stats
   const loading = r.loading || r.next ? '请等待当前周期结束' : r.target ? '请先停止连射' : ''
@@ -285,7 +289,7 @@ export function contact(s, v, t, src, track) {
         }[e?.kind]
   const status =
     t.left < 0 ? '锁定需 ' + tracking(t.total) : t.left === 0 ? '锁定完成' : '尚需 ' + tracking(t.left)
-  return `${title(esc(markKind || '目标'), status)}
+  return `${title(esc((t.capital ? '旗舰 · ' : '') + (markKind || '目标')), status)}
  <div class="bp-identity"><b title="${esc(name)}">${esc(name)}</b><span>${metres(t.range)}</span></div>
  <div class="bp-life" title="结构耐久">${e?.maxHp ? `<i style="width:${Math.max(0, Math.min(100, (100 * (e.hp || 0)) / e.maxHp))}%"></i>` : ''}</div>
  <div class="bp-facts">${pair('信号', num(t.sig) + ' m') + pair('航速', num(t.speed) + ' m/s')}</div>
@@ -296,6 +300,16 @@ export function contact(s, v, t, src, track) {
 }
 export function status(s, v, t, r, src) {
   const reason = fireBlock(s, v, r, t, src)
+  if (isArc(r)) {
+    const firing = liveArc(s, v)
+    const note = firing
+      ? '正在蓄能 · ' + seconds(firing.fuseMS)
+      : r.next
+        ? '冷却剩余 ' + seconds(r.next)
+        : reason || '预计命中 ' + t.arc.length + ' 艘 · 可能波及友舰'
+    return `<div class="bp-permit"><i class="${firing ? 'armed' : reason ? 'hold' : 'free'}"></i><span title="${esc(note)}">${esc(note)}</span></div>
+    ${control('once', '天弧放电', reason, 'bp-shot', `data-aim="${esc(t?.id || '')}"`)}${control('cease', '全部停火', v.racks?.some((m) => m.target) ? '' : '无连续发射任务')}`
+  }
   const label = r?.target
     ? r.radius
       ? '连续齐射 · 可能命中友舰'

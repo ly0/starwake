@@ -15,6 +15,14 @@ export function bulwark(glass, buttons, canvas) {
   let camera = '',
     piercing = null
   let missile = 0
+  let wide = false,
+    chain = [],
+    lastLive = 0,
+    margin = 1
+  const low = new T.Vector3(),
+    high = new T.Vector3(),
+    axis = new T.Vector3(),
+    ahead = new T.Vector3()
   let current = null,
     assigned = '',
     host = '',
@@ -51,6 +59,8 @@ export function bulwark(glass, buttons, canvas) {
   }
   const reset = (follow = false) => {
     missile = 0
+    wide = false
+    lastLive = 0
     camera = ''
     following = follow
     assigned = ''
@@ -83,7 +93,8 @@ export function bulwark(glass, buttons, canvas) {
     { passive: false },
   )
   glass.addEventListener('dblclick', () => reset(following))
-  function use(v, t, pier) {
+  function use(v, t, pier, route) {
+    chain = route || []
     piercing = pier
     if (camera && (camera !== pier?.id || ['safe', 'lost'].includes(pier.phase))) reset()
     current = v
@@ -105,10 +116,41 @@ export function bulwark(glass, buttons, canvas) {
       missile && s.scene?.hazards?.find((h) => h.key === missile && h.sender === host && h.next)
     if (missile && !flight) reset()
     const convoy = camera && actors.get(camera)
+    // Frame the actual contact set. Keep the last camera centre briefly after
+    // the hulls vanish so all the feeds and impact flashes remain visible.
+    if (wide) {
+      low.setScalar(Infinity)
+      high.setScalar(-Infinity)
+      let n = 0
+      for (const id of chain) {
+        const o = actors.get(id)
+        if (!o) continue
+        const at = o.obj.position,
+          outline = Math.max(0.12, (o.prior.rimM || 0) / 1000)
+        low.min(point.copy(at).addScalar(-outline))
+        high.max(point.copy(at).addScalar(outline))
+        if (!n) axis.copy(at)
+        ahead.copy(at)
+        n++
+      }
+      if (n) {
+        lastLive = t
+        next.addVectors(low, high).multiplyScalar(0.5)
+        margin = Math.max(2.5, 0.56 * low.distanceTo(high))
+      } else if (!lastLive || t - lastLive > 2) reset()
+    }
     const actor = convoy || (following && tracked ? tracked : station)
     radius = Math.max(0.005, (actor.prior.rimM || 0) / 1000 || actor.obj.scale.x * 0.5)
-    const key = flight ? 'round-' + flight.key : actor === station ? host : camera || target
-    if (flight) {
+    const key = wide
+      ? 'chain-' + host
+      : flight
+        ? 'round-' + flight.key
+        : actor === station
+          ? host
+          : camera || target
+    if (wide) {
+      radius = margin
+    } else if (flight) {
       radius = roundBody(flight)
       tangent(flight, t - s.received, next, point, delta)
     } else next.copy(actor.obj.position)
@@ -116,7 +158,18 @@ export function bulwark(glass, buttons, canvas) {
       center.copy(next)
       // The default broadside puts the selected contact clear of the
       // armour. Re-ordering the overview must not rotate a gunner's view.
-      if (flight) {
+      if (wide) {
+        delta.subVectors(ahead, axis)
+        heading = Math.atan2(delta.x, delta.z) + Math.PI * 0.5
+        if (
+          next
+            .clone()
+            .sub(station.obj.position)
+            .dot(point.set(Math.sin(heading), 0, Math.cos(heading))) < 0
+        )
+          heading += Math.PI
+        pitch = 0.315
+      } else if (flight) {
         heading = Math.atan2(delta.x, delta.z) + 1.99
         pitch = limit(-Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * 0.6 + 0.12, -1.25, 1.25)
       } else if (convoy || tracked) {
@@ -157,11 +210,13 @@ export function bulwark(glass, buttons, canvas) {
     if (!current) return
     const active = current.contacts || []
     const inbound = new Set(piercing?.arrival?.raiders?.map((e) => e.id) || [])
-    const marks = missile
-      ? []
-      : active.filter(
-          (c) => c.id === target || c.left >= 0 || inbound.has(c.id) || c.id === piercing?.id,
-        )
+    const marks = wide
+      ? active.filter((c) => chain.includes(c.id))
+      : missile
+        ? []
+        : active.filter(
+            (c) => c.id === target || c.left >= 0 || inbound.has(c.id) || c.id === piercing?.id,
+          )
     marks.sort((a, b) => Number(b.id === target) - Number(a.id === target))
     const used = new Set()
     buttons.hidden = false
@@ -209,10 +264,15 @@ export function bulwark(glass, buttons, canvas) {
         (edge ? 'edge ' : '') +
         (c.left === 0 ? 'fixed' : c.left > 0 ? 'seeking' : 'free')
       if (node.className !== state) node.className = state
-      const text = (edge ? '↗ ' : '') + actor.prior.name
+      const text = wide
+        ? chain.indexOf(c.id) === 0
+          ? '首击'
+          : '第 ' + chain.indexOf(c.id) + ' 跳'
+        : (edge ? '↗ ' : '') + actor.prior.name
       if (node.children[1].textContent !== text) node.children[1].textContent = text
-      const small =
-        metres(c.range) + (c.left > 0 ? '  ' + tracking(c.left) : c.left === 0 ? '  已锁定' : '')
+      const small = wide
+        ? actor.prior.name
+        : metres(c.range) + (c.left > 0 ? '  ' + tracking(c.left) : c.left === 0 ? '  已锁定' : '')
       if (node.lastChild.textContent !== small) node.lastChild.textContent = small
       node.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`
       if (c.left > 0) node.style.setProperty('--arc', 360 * (1 - c.left / c.total) + 'deg')
@@ -226,6 +286,12 @@ export function bulwark(glass, buttons, canvas) {
     reset,
     track,
     camera: () => camera,
+    wide: () => wide,
+    overview() {
+      const open = !wide && chain.length > 0
+      reset()
+      wide = open
+    },
     accompany(id) {
       const old = camera
       reset()

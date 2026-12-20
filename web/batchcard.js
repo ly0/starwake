@@ -47,6 +47,7 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          [5399,5468,5485,8334].includes(a.id)?'天弧 末日武器 协同改装 驻港火控 旗舰武器 终极武器 建筑毁灭武器操控 跳弧 doomsday arc projector':
           a.branch==='flak'||a.id>=5374&&a.id<=5388?'近防工程 建筑工程系统 '+(a.role==='repel'||a.branch==='flak'?'点防御 防空 近防炮 破片 弹药 flak pds point defense':a.role==='drain'?'能量中和 毁电 capacitor warfare neutralizer':a.role==='cell'||a.role==='feed'?'电容 capacitor battery recharge':a.role==='grid'?'能量栅格 反应堆':'装甲'):
           a.branch==='siegeStock'||a.id>=5393&&a.id<=5398?'城防 驻港火控 建筑高槽 武器 弹药 '+({1546:'反旗舰 鱼雷 巡航 anti capital',1547:'多用途 missile multirole',1548:'制导炸弹 guided bomb'})[a.stats.family]:
           a.role==='prismDose'?'深渊 重构剂 突变质 抗性 震波器 mutaplasmid '+weatherShort[a.stats.weather]:
@@ -92,6 +93,8 @@ export const statNames = {
   glassBand:'适用矿石',glassForm:'晶体切型',cutGain:'产量倍率',cutTime:'周期倍率',cutDraw:'额外电容',
   fragility:'磨损概率',fracture:'每次损耗',residueOdds:'残渣概率加值',residueMass:'残渣倍率加值',wasteBase:'基础残渣概率',wasteMass:'基础残渣倍率',
   fieldOrigin:'主要货源',signaturePct:'信号半径惩罚',rangePct:'作用距离修正',fieldGrade:'衍生等级',phaseRank:'重构强度',waveType:'损伤频段',pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
+  primeMS:'蓄能时长',jumpCount:'最多命中',jumpM:'每跳搜索距离',retain:'每跳保留',
+  jumpExtra:'额外命中',retainExtra:'每跳保留加值',lockExtra:'额外锁定',resolutionPct:'扫描分辨率',lockReachPct:'锁定距离',flakReachPct:'点防御范围',flakCostPct:'点防御耗电',
   cycleMS:'启用周期',recastMS:'重启间隔',drawGJ:'电容消耗',reachM:'最佳射程',lossM:'失准距离',
   fuelItem:'燃料',fuelCount:'每周期消耗',chargeType:'所需装药',
   body: '交付舰船',
@@ -303,6 +306,19 @@ export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 import {tube,payload,guard,dropStat} from './dropdata.js'
 import {fieldOrigin} from './limiter.js'
 export function statValue(s, a, key, n) {
+  if (a.id===5399){
+    if(key==='primeMS')return dots(n/1000,2)+' 秒'
+    if(key==='jumpM')return num(n/1000)+' km'
+    if(key==='jumpCount')return n+' 艘'
+    if(key==='retain')return dots(100*n,1)+'%'
+    if(key==='band')return num(n)+' HP'
+  }
+  if(a.id===5468||a.id===5485){
+    if(key==='retainExtra')return '+'+dots(n*100,1)+' 个百分点'
+    if(key==='jumpExtra'||key==='lockExtra')return '+'+n
+    if(key.endsWith('Pct'))return (n>0?'+':'')+n+'%'
+    if(['law','rim','dark'].includes(key))return '× '+n
+  }
   if(key==='reserveGJ'||a.branch==='power'&&['cell','neutralGJ'].includes(key))return num(n)+' GJ'
   if(key==='refillMS')return num(n/1000)+' 秒'
   if(key==='cellTime')return dots(100*n-100,1)+'%'
@@ -522,9 +538,10 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => !(stats.jumpExtra&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
+        a.id===5399&&k==='band'?'首击每种伤害':
         a.branch==='siegeStock'&&['velocity','durationMS','radiusM','hp'].includes(k)?({velocity:'飞行速度',durationMS:'最长飞行时间',radiusM:'波及半径',hp:'结构值'})[k]:
         a.stats?.radarRes&&k==='locks'?'锁定通道':
         a.stats?.radarRes&&k==='reach'?'锁定距离':

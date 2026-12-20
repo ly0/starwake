@@ -11,7 +11,7 @@ func TestRehearsalAdmission(t *testing.T) {
 			t.Fatal("unlisted course", bad)
 		}
 	}
-	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch"} {
+	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc"} {
 		t.Run(course, func(t *testing.T) {
 			c, err := NewRehearsal(course)
 			if err != nil {
@@ -78,6 +78,38 @@ func TestRehearsalAdmission(t *testing.T) {
 				w.Command(p.ID, Command{Op: "explore", Mode: "bridge", Origin: p.sector + 1, Item: p.grid.info.Orbit, Value: p.Active, Ref: gate.ID, RunID: f.Paired, Slot: q.Home + 1, Price: q.Cost, Lane: b.Home + 1, Trade: int64(b.Cost), Target: b.Denied})
 				if p.sector != other.Realm || !p.receiving() {
 					t.Fatal("transit", p.notices)
+				}
+			case "arc":
+				if !p.Docked || p.Citadel != s.Fort || len(p.grid.vacant) != 6 {
+					t.Fatal("arc post", p.Citadel, s)
+				}
+				w.Command(p.ID, deckWatch(p))
+				v := chair(t, w, p)
+				if len(v.Racks) != 2 || v.Racks[0].Mount != arcUnit || v.Racks[0].Block != "" || v.Spec.ArcCount != 10 {
+					t.Fatal(v.Spec, v.Racks)
+				}
+				var entry *Entity
+				for _, u := range p.grid.vacant {
+					if u.Body.Class == 156 {
+						entry = &u.Body
+					}
+				}
+				if entry == nil {
+					t.Fatal("missing lead")
+				}
+				w.Command(p.ID, wallBid(t, w, p, "lock", -1, entry.ID))
+				lock := p.grid.fireDecks[s.Fort].contact(entry.ID)
+				if lock == nil {
+					t.Fatal("no lock", p.notices)
+				}
+				steps(w, lock.Left)
+				if path := p.grid.arcPath(entry, 10, w.now()); len(path) != 6 {
+					t.Fatal("opening", path)
+				}
+				w.Command(p.ID, wallBid(t, w, p, "ignite", 0, entry.ID))
+				steps(w, 69)
+				if len(p.grid.vacant) != 0 {
+					t.Fatal("still afloat", p.notices)
 				}
 			case "watch":
 				if !p.Docked || p.Citadel != s.Fort || s.Fort == 0 || w.hub.Yards[s.Fort].Corporation != p.guild() {

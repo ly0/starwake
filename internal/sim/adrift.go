@@ -323,7 +323,11 @@ func (z *sector) strikeVacant(p *pilot, e *Entity, damage int, label string, sou
 		return
 	}
 	now := z.world.now()
-	v.incoming.record(z.attackerStamp(&p.ship, label), min(e.HP+e.Shield, damage), now)
+	attacker := &p.ship
+	if source.Kind == "habitat" && z.salvo.fromBattery() {
+		attacker = source
+	}
+	v.incoming.record(z.attackerStamp(attacker, label), min(e.HP+e.Shield, damage), now)
 	z.impact(source, e, label, min(e.HP+e.Shield, damage))
 	if !absorb(&e.Shield, &e.HP, damage) {
 		v.Breach = max(v.Breach, frameCapacity(e.Class, e.MaxHP)-e.HP)
@@ -334,7 +338,7 @@ func (z *sector) strikeVacant(p *pilot, e *Entity, damage int, label string, sou
 	h.Lock()
 	name := h.names[e.Principal]
 	h.Unlock()
-	r := z.newLoss(e.Principal, name, "vacant", e.Class, &v.incoming, &p.ship, now)
+	r := z.newLoss(e.Principal, name, "vacant", e.Class, &v.incoming, attacker, now)
 	z.breakDeck(r, &v.Body, v.Hold.Deck)
 	r.unprotected(&v.Hold)
 	r.equipment(v.Frame, v.Hold.Fuel)

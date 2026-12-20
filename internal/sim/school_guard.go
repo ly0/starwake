@@ -17,6 +17,9 @@ func (r *harborClass) raiseWatch() error {
 	fuel := pickArticle("stores", "fuel")
 	fit := []int{exchange, 5393, 5385, 5376, 5395, 5397, 5377, 5393, 5374, 5381, 5372, 5389}
 
+	if r.syllabus.Course == "arc" {
+		fit = []int{exchange, arcUnit, 5385, 5372, 5389, 5468}
+	}
 	locker := stockpile{8324: 600, 8325: 450, 8326: 120, 8327: 120, 8328: 90, 8329: 15, 8330: 10, flakID: 4000}
 	material := locker.copy()
 	material.add(fort, 1)
@@ -92,7 +95,11 @@ func (r *harborClass) joinWatch() error {
 		return fmt.Errorf("training berth %s %v", p.Action, p.notices)
 	}
 	r.Command(p.ID, Command{Op: "gunnery", Mode: "claim", Ref: ticket})
-	for n, charge := range []int{8324, flakID, 0, 8329, 8327, 0, 8325} {
+	loads := []int{8324, flakID, 0, 8329, 8327, 0, 8325}
+	if r.syllabus.Course == "arc" {
+		loads = []int{0, flakID}
+	}
+	for n, charge := range loads {
 		if charge == 0 {
 			continue
 		}
@@ -109,5 +116,46 @@ func (r *harborClass) joinWatch() error {
 	d := p.grid.fireDecks[ticket]
 	r.Command(p.ID, Command{Op: "gunnery", Mode: "release", Ref: ticket, RunID: d.token})
 	r.now += 181
+	if r.syllabus.Course == "arc" {
+		return r.towHulls(x, p)
+	}
+	return nil
+}
+
+// Only the disconnected rehearsal generator can create training hulls. Every
+// target is a recoverable ship in the exercise ledger. Place them in a bent
+// line with adjacent gaps inside reach and every other gap outside it.
+func (r *harborClass) towHulls(x *stead, p *pilot) error {
+	if r.syllabus.Course != "arc" || !p.Docked || p.Citadel != x.ID {
+		return fmt.Errorf("training berth unavailable")
+	}
+	if r.hub.Adrift == nil {
+		r.hub.Adrift = make(map[int64]*adriftHull)
+	}
+	origin := axis3{x.Pad[0], x.Pad[1] + x.rim() + 34, x.Pad[2] + 18}
+	for i, step := range []struct {
+		class  int
+		offset axis3
+	}{
+		{156, axis3{-39, -6, -5}},
+		{157, axis3{-23, 1, 3}},
+		{158, axis3{-8, -4, -4}},
+		{159, axis3{7, -5, 6}},
+		{152, axis3{23, 2, 7}},
+		{153, axis3{39, -2, -3}},
+	} {
+		id := r.hub.next()
+		k := step.class
+		shell := codex.Hulls[k]
+		at := origin.add(step.offset)
+		a := &adriftHull{System: p.sector, Orbit: p.grid.info.Orbit, Serial: id, Frame: retainedHull{Hull: k, Serial: id}, Stamp: r.gateTime(), Charge: 100,
+			Body: Entity{ID: emptyShipID(id), Kind: "vacant", Class: k, Principal: p.ID, Name: fmt.Sprintf("退役 %02d · %s", i+1, shell.Name),
+				X: at.x, Y: at.y, Z: at.z, RimM: (shell.RadiusMM + 999) / 1000, HP: shell.Armor, MaxHP: shell.Armor, Shield: shell.Shield}}
+		if !capital(k) || !a.valid(id, r.hub.names) {
+			return fmt.Errorf("invalid training hull %d", k)
+		}
+		r.hub.Adrift[id] = a
+		p.grid.attachVacant(a)
+	}
 	return nil
 }

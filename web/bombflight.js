@@ -85,6 +85,82 @@ function volume() {
   )
 }
 
+// A single reusable tessellation. Every conductor moves in the plane
+// perpendicular to its own 3-D bearing; only the luminous halo faces the eye.
+let coils
+function conductor() {
+  if (!coils) {
+    const vertices = [],
+      indices = []
+    for (let lane = 0; lane < 5; lane++) {
+      const start = vertices.length / 3
+      for (let i = 0; i <= 128; i++) {
+        vertices.push(i / 128, -1, lane, i / 128, 1, lane)
+        const n = start + 2 * i
+        if (i) indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
+      }
+    }
+    coils = new T.BufferGeometry()
+    coils.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    coils.setIndex(indices)
+  }
+  const mesh = new T.Mesh(
+    coils,
+    new T.ShaderMaterial({
+      ...ornament,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      uniforms: {
+        pigment: { value: new T.Color() },
+        phase: { value: 0 },
+        span: { value: 1 },
+        flash: { value: 0 },
+        seed: { value: 0 },
+        still: { value: 0 },
+      },
+      vertexShader: `
+    varying vec3 beam;
+    uniform float span,phase,flash,seed,still;
+    vec2 wave(float p,float offset) {
+      vec2 k=vec2(41.51,126.91);
+      vec2 a=sin(k*(floor(p)+offset));
+      vec2 b=sin(k*(floor(p)+1.+offset));
+      return mix(a,b,fract(p));
+    }
+    void main(){
+      float t=position.x, strand=position.z;
+      float delay=seed+strand*2.7+(1.-still)*floor(phase*(flash>.5?21.:14.))*.731;
+      float wobble=min(3.,span*.054)*sin(t*3.141593);
+      vec2 w=wave(t*7.,delay)*.69+wave(t*22.,delay)*.4+wave(t*83.,delay)*.163;
+      vec2 feed=vec2(cos(t*12.+strand*1.37+phase*6.),sin(t*12.+strand*1.37+phase*6.));
+      vec3 local=vec3(t*span,wobble*mix(.48*feed+.21*w,w,flash));
+      vec4 eye=modelViewMatrix*vec4(local,1.);
+      vec2 ahead=(modelViewMatrix*vec4(1.,0.,0.,0.)).xy;
+      vec2 lateral=normalize(vec2(-ahead.y,ahead.x)+vec2(.000001,0.));
+      float thickness=mix(.008,.043,flash)+min(.012*span,.48)*flash;
+      float width=max(thickness,.0035*abs(eye.z))*(strand<.5?1.:.54);
+      eye.xy+=lateral*position.y*width;
+      gl_Position=projectionMatrix*eye;
+      beam=position.xyz;
+    }`,
+      fragmentShader: `
+    varying vec3 beam;
+    uniform vec3 pigment;
+    uniform float phase,flash,still;
+    void main(){
+      float b=abs(beam.y);
+      float haze=exp(-4.*b*b),core=exp(-19.*b);
+      float feed=1.-smoothstep(.0,.135,abs(beam.x-phase));
+      float power=mix(.26+feed,2.2*(1.-phase)*(1.-phase),flash);
+      float gate=beam.z<.5?1.:.44;
+      gl_FragColor=vec4((pigment*haze+vec3(.75,.91,1.)*core)*gate*power*(1.-still*.54),1.);
+    }`,
+    }),
+  )
+  mesh.frustumCulled = false
+  return mesh
+}
+
 function ribbon() {
   // A single unit line is scaled in world coordinates, so dashes have
   // constant spacing in kilometres along every heading.
@@ -245,6 +321,19 @@ export function bombFlight(scene, canvas) {
     u.size.value = size
     u.alpha.value = alpha
   }
+  function arc(h, progress, flash, color) {
+    vector.subVectors(to, from)
+    const km = vector.length()
+    if (km < 0.001) return
+    const beam = take(conductor, color, from)
+    beam.quaternion.setFromUnitVectors(unit, vector.normalize())
+    const u = beam.material.uniforms
+    u.span.value = km
+    u.flash.value = Number(flash)
+    u.seed.value = (h.key % 512) * 0.753 + (h.delay || 0) * 3.14
+    u.still.value = quiet ? 1 : 0
+    u.phase.value = !flash && quiet ? 0.5 : progress
+  }
   function paint(next) {
     group.visible = !!next
     if (next === phase) return
@@ -279,8 +368,50 @@ export function bombFlight(scene, canvas) {
       }
     }
     let globes = 0
+    if (s.arcPlot?.length > 1 && s.self?.defenseDeck?.session) {
+      for (let i = 1; i < s.arcPlot.length; i++) {
+        const a = actors.get(s.arcPlot[i - 1])?.obj,
+          b = actors.get(s.arcPlot[i])?.obj
+        if (!a || !b) continue
+        line(a.position, b.position, '#9ae6ff', 0.94)
+        if (!quiet) shine(tail.lerpVectors(a.position, b.position, (t * 0.57) % 1), '#b6efff', 17, 0.85)
+        next = 'arcPlot'
+      }
+    }
     let liveShots = 0
     for (const h of s.scene?.hazards || []) {
+      if (h.shape === 'fortArc' && h.from && h.to && h.fuseMS > 0) {
+        const primary = h.mark === s.id
+        const color = primary ? '#ff9154' : '#7bdeff'
+        const spent = Math.max(0, h.warmup * 0.2 - h.fuseMS * 0.001 + (t - s.received))
+        place(from, h.from)
+        place(to, h.to)
+        const focus = actors.get(h.mark)?.obj
+        if (focus) to.copy(focus.position)
+        arc(h, (spent * 0.44) % 1, false, color)
+        const ratio = 1 - h.remain / Math.max(1, h.warmup)
+        shine(to, color, quiet ? 48 : 51 + ratio * 66, 0.7 + ratio)
+        field(
+          to,
+          color,
+          h.radius * 0.001,
+          quiet ? 0.22 : 0.38 + ratio * 0.18,
+          -1,
+          quiet ? 1 : 1 + 0.1 * Math.sin(spent * 4),
+        )
+        if (s.self?.defenseDeck?.host === h.sender || h.arc?.includes(s.id)) {
+          for (const key of h.arc?.slice(1) || []) {
+            const node = actors.get(key)?.obj
+            if (!node) break
+            from.copy(to)
+            to.copy(node.position)
+            line(from, to, key === s.id ? '#ff784a' : '#a8c8fc', 0.88)
+            shine(to, '#dbcd82', 31, 0.83)
+          }
+        }
+        next = 'fortArc'
+        continue
+      }
       if ((h.shape === 'batteryMissile' || h.shape === 'guidedBomb') && h.from && h.to && h.next) {
         const guided = h.shape === 'guidedBomb'
         const tracked =
@@ -354,6 +485,20 @@ export function bombFlight(scene, canvas) {
     for (let j = (s.impacts?.length || 0) - 1; j >= 0 && flashes < (quiet ? 3 : 8); j--) {
       const e = s.impacts[j],
         age = t - e.start
+      if (e.burst?.shape === 'arcHit') {
+        const h = e.burst
+        const k = (age - (quiet ? 0 : (h.delay || 0) * 0.048)) / 1.38
+        if (k < 0 || k >= 1) continue
+        place(from, h.from)
+        place(to, h.to)
+        const color = h.delay ? '#7cb6ff' : '#8aeaff'
+        arc(h, k, true, color)
+        const glow = (1 - k) ** 1.7
+        shine(to, color, quiet ? 66 : 85 + glow * 151, (quiet ? 0.6 : 2.22) * glow)
+        if (!quiet) field(to, color, 1.2 + k * 7, 0.83 * glow, k)
+        next = 'arcHit'
+        continue
+      }
       if (e.burst?.shape === 'flak' && age >= 0 && age < 1.42) {
         const k = age / 1.42,
           r = e.burst.radius * 0.001
