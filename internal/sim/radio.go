@@ -28,10 +28,14 @@ type radioService struct {
 // This small notice goes to every local grid. Only management can see
 // the supply problem of an individual array, its fuel or its permissions.
 type navNotice struct {
-	Jammer  int64 `json:"jammer,omitempty"`
-	Pending int64 `json:"pending,omitempty"`
-	Count   int   `json:"count"`
-	Beacons int   `json:"beacons"`
+	// A system-wide navigation notice is a location, never a targeting
+	// handle. Leave ownership, crews, stores and service rights out.
+	District    int64 `json:"district,omitempty"`
+	DistrictWay int   `json:"districtWay,omitempty"`
+	Jammer      int64 `json:"jammer,omitempty"`
+	Pending     int64 `json:"pending,omitempty"`
+	Count       int   `json:"count"`
+	Beacons     int   `json:"beacons"`
 }
 type radioSurvey struct {
 	State      navNotice `json:"state"`

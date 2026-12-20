@@ -56,7 +56,7 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 	if shattered(x.Realm) {
 		return "破碎星系不允许锚定永久设施"
 	}
-	if !planetOK(x.Realm, x.Planet) || climate(x.Realm, x.Planet) == 9 {
+	if x.Item != jurisdictionHub && (!planetOK(x.Realm, x.Planet) || climate(x.Realm, x.Planet) == 9) {
 		return "请选择本星系的实际行星"
 	}
 	if x.security() >= .5 && v.n("size") == 4 && (v.Branch == "haven" || v.Branch == "works") {
@@ -96,6 +96,11 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 			return "该设施不能使用独立锚点"
 		}
 		return h.plot(x, t.req.Site, now, nil)
+	} else if x.Item == jurisdictionHub {
+		if moon != 0 {
+			return "主星锚地不使用卫星泊位"
+		}
+		return h.placeStellar(x, t.req.Longitude, now)
 	} else if x.lunarSeat() {
 		if !hasSublunar(x.Realm, x.Planet) {
 			return "该行星没有卫星采集锚点"
@@ -113,27 +118,29 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 }
 
 type siteSurvey struct {
-	Chart    *plotSurvey      `json:"chart,omitempty"`
-	Planet   int              `json:"planet"`
-	Moon     int              `json:"moon"`
-	Complete bool             `json:"complete,omitempty"`
-	Checks   []sitePermission `json:"checks"`
+	Longitude int              `json:"longitude,omitempty"`
+	Chart     *plotSurvey      `json:"chart,omitempty"`
+	Planet    int              `json:"planet"`
+	Moon      int              `json:"moon"`
+	Complete  bool             `json:"complete,omitempty"`
+	Checks    []sitePermission `json:"checks"`
 }
 
 type sitePermission struct {
-	Delay   int    `json:"delay,omitempty"`
-	Factor  int    `json:"factor,omitempty"`
-	Rebuild bool   `json:"rebuild,omitempty"`
-	Refusal string `json:"refusal,omitempty"`
-	Item    int    `json:"item"`
-	Seconds int64  `json:"seconds"`
-	Haul    int    `json:"haul,omitempty"`
-	Source  string `json:"source"`
-	Stock   int    `json:"stock,omitempty"`
-	Site    string `json:"site,omitempty"`
-	Hull    string `json:"hull,omitempty"`
-	Why     string `json:"why,omitempty"`
-	Skills  string `json:"skills,omitempty"`
+	Solar   *solarSurvey `json:"solar,omitempty"`
+	Delay   int          `json:"delay,omitempty"`
+	Factor  int          `json:"factor,omitempty"`
+	Rebuild bool         `json:"rebuild,omitempty"`
+	Refusal string       `json:"refusal,omitempty"`
+	Item    int          `json:"item"`
+	Seconds int64        `json:"seconds"`
+	Haul    int          `json:"haul,omitempty"`
+	Source  string       `json:"source"`
+	Stock   int          `json:"stock,omitempty"`
+	Site    string       `json:"site,omitempty"`
+	Hull    string       `json:"hull,omitempty"`
+	Why     string       `json:"why,omitempty"`
+	Skills  string       `json:"skills,omitempty"`
 }
 
 // Survey one article when its deployment sheet is open. Assess the
@@ -141,7 +148,7 @@ type sitePermission struct {
 // authorizations, actors, quote keys, serial numbers or remote inventories.
 func (t *workTx) deploymentSurvey() *siteSurvey {
 	p, h, r, z := t.p, t.h, t.req, t.z
-	info := &siteSurvey{Planet: r.Planet, Moon: r.Moon, Complete: r.Mode == "anchorage"}
+	info := &siteSurvey{Longitude: r.Longitude, Planet: r.Planet, Moon: r.Moon, Complete: r.Mode == "anchorage"}
 	corp := h.Network.Rosters[p.ID]
 	for i := range harbors.Articles {
 		a := &harbors.Articles[i]
@@ -155,6 +162,10 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 		if x.plotType() && !info.Complete {
 			order.Site = r.Site
 			info.Chart = t.siteMap(x, r.Site)
+		}
+		if x.Item == jurisdictionHub {
+			order.Longitude = r.Longitude
+			order.Planet = 0
 		}
 		if x.Item == relayItem {
 			order.Node = r.Node
@@ -182,6 +193,7 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 			check := *t
 			check.req = order
 			row.Site = check.placePermanent(x, order.Moon)
+			row.Solar = x.solarSurvey()
 			if row.Site == "" {
 				row.Site = h.newSiteCheck(x, t.now)
 			}

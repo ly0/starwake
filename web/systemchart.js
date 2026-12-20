@@ -1,3 +1,5 @@
+import { stellarWay, reachName } from './reach.js'
+import { flightCommand } from './spatial.js'
 import { adjustedLeg } from './propulsion.js'
 import { companionWay } from './orbitaddress.js'
 import { escapeHTML as esc, gateSymbol, icon, num } from './icons.js'
@@ -82,6 +84,7 @@ function state(s, v) {
     here,
     i,
     present,
+    district: present && s.scene.navigation?.district ? s.scene.navigation.districtWay : -1,
     anchor: Number.isInteger(v.anchor) && wayAt(a, v.anchor) ? v.anchor : -1,
     dest,
     filter: v.sheet || category(a, i),
@@ -132,6 +135,11 @@ function controls(s, m) {
     )
   if (m.cruise) return button('setOrbit', '折航中 · ' + m.cruise.name, {}, 'small', '抵达后可变更航向')
   if (inDeep(i)) {
+    if (i === m.district) {
+      const ref = s.scene.navigation.district
+      const locate = button('setOrbit', icon('send',15)+(i===here?'接近中枢':'折航至中枢'), {...where,district:ref},'primary', busy || (i===here ? '' : charge))
+      return (s.self.docked ? fly('undock','离港') : locate) + go('industry','查看中枢',{tab:'estates',yardTab:'home',focusPost:ref})
+    }
     const index = s.brief?.career.markers?.findIndex((p) => p.id === id && p.orbit === i) ?? -1
     if (index < 0 && i !== here)
       return button('setOrbit', '未保存的途中位置', {}, 'small', '该处没有可用的个人航标')
@@ -293,6 +301,12 @@ function details(s, m) {
         '</button>'
     }
   }
+  if (i === m.district || stellarWay(i)) {
+    const live = i === m.district
+    if (live) label = '辖区中枢 · ' + (stellarWay(i) ? reachName(i) : '原址')
+    tag = live ? '主权设施' : '主星锚地'
+    description = live ? (stellarWay(i) ? '方位从主星观测点顺时针量起。' : '既有中枢保留原行星锚地。') + '中枢外缘半径 45 km，无法停靠。接管需要抵达现场并锁定目标。' : '此处只保留坐标。进入本星系后可接收在役中枢的位置。'
+  }
   const partner = companionWay(a, i)
   if (partner != null) {
     const name = stationName(id, partner).split(' · ').at(-1)
@@ -337,9 +351,10 @@ function contents(s, m) {
     const local = k === here && !m.cruise,
       moon = filter === 'sights' && w[3]
     const seam = fieldMark(a, k)
-    const color = to ? '#baaef6' : w[5] ? '#8fceec' : seam?.tone || pigments[w[4]]
+    const hub = k === m.district
+    const color = hub ? '#fbca7d' : to ? '#baaef6' : w[5] ? '#8fceec' : seam?.tone || pigments[w[4]]
     const framed = !!to || w[5] || k < 5 || !!seam
-    const pict = framed
+    const pict = hub ? icon('habitat',16) : framed
       ? icon(to ? 'gate' : w[5] ? 'station' : seam ? 'asteroid' : s.catalog.orbits[k].subject, 16)
       : '<i></i>'
     const dist =
@@ -356,7 +371,7 @@ function contents(s, m) {
               : separation(leg(id, Math.max(here, 0), k).au)
     const mark = k > 0 && k < 5 && flags & (1 << (k - 1))
     const office = offices[w[5]]
-    const name = to
+    const name = hub ? '辖区中枢' : to
       ? to.name + ' ' + grade(to.security)
       : filter === 'ports'
         ? k === 0
@@ -365,7 +380,7 @@ function contents(s, m) {
         : k < 5
           ? bearingName(s, k, id)
           : bodyCode(w) + '　' + (w[5] ? office.name : bodyKind(w))
-    const meta = to
+    const meta = hub ? (stellarWay(k)?reachName(k):'原行星锚地') : to
       ? passages[gateType(a, to)] + ' · ' + orbitalCode(a, k)
       : filter === 'ports'
         ? bodyCode(w) + ' · ' + bodyKind(w)
@@ -390,7 +405,7 @@ function contents(s, m) {
       entry(0)
     )
   }
-  const seq = []
+  const seq = m.district>0?[m.district]:[]
   for (let j = 1; j <= a.planets; j++) {
     seq.push(j + 4)
     for (let k = a.planets + 5; k < a.gates[0]; k++) if (wayAt(a, k)[2] === j) seq.push(k)
@@ -501,6 +516,14 @@ export function orbitAction(op, d, { s, route, send, close, update, toast }) {
   if (op === 'waypoint') return update({ way: +d.way, exit: d.exit == null ? null : +d.exit })
   if (+d.home !== s.scene.sector.id || +d.from !== orbitOf(s)) return toast('出发地已改变，请重新选择')
   if (op === 'orbitRange') return s.approachPlan.show(+d.way, close)
+  if (op === 'setOrbit' && d.district) {
+    const n=s.scene.navigation
+    if (!n || +d.district!==n.district || +d.way!==n.districtWay) return toast('中枢已更换或撤除，请重新选择')
+    if (s.self.docked) return toast('请先离港')
+    close()
+    route.interrupt()
+    return send('explore',flightCommand(s.scene.sector,{mode:'yard',ref:n.district}))
+  }
   const dock = op === 'mooring'
   close()
   return travelTo(s, send, route, toast, +d.way, dock)

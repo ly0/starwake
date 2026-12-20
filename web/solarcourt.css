@@ -1,0 +1,198 @@
+.sc-court {
+  container: solar / inline-size;
+  color: #b1cbd7;
+  background: linear-gradient(108deg, #071723, #071019);
+  border: 1px solid #355366;
+  font-size: 12px;
+  margin: 10px 0;
+  padding: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.sc-court header,
+.sc-key,
+.sc-set label {
+  display: flex;
+  align-items: center;
+}
+.sc-court header {
+  border-bottom: 1px solid #abc9dd35;
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  gap: 10px;
+}
+.sc-court header b {
+  color: #eff8ff;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.sc-court header span {
+  color: #91adc3;
+  font-size: 11px;
+}
+.sc-court header em {
+  font-style: normal;
+  margin-left: auto;
+  color: #ffc488;
+}
+.sc-court[data-status='净空通过'] header em {
+  color: #84e7c2;
+}
+.sc-wheel {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(120px, 1fr) minmax(126px, 0.73fr);
+  gap: 12px;
+  padding: 4px 0;
+}
+.sc-circle {
+  width: 100%;
+  min-width: 0;
+  max-width: 260px;
+  aspect-ratio: 1;
+  border: 0;
+  padding: 0;
+  display: block;
+  background: radial-gradient(ellipse at center, #0c273988, transparent 69%);
+  cursor: crosshair;
+  margin: auto;
+  touch-action: manipulation;
+}
+.sc-circle svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.sc-circle:focus-visible {
+  outline: 1px solid #ffce80;
+  outline-offset: 1px;
+}
+.sc-circle:hover {
+  background: radial-gradient(ellipse at center, #173c5588, transparent 73%);
+}
+.sc-info {
+  font-size: 11px;
+  line-height: 1.45;
+  display: grid;
+  gap: 6px;
+  color: #8ba8b9;
+}
+.sc-info strong {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: #e2f5ff;
+}
+.sc-info strong:not(:first-child) {
+  white-space: nowrap;
+}
+.sc-info strong small {
+  display: inline;
+  color: #7f9cb1;
+  font-size: 11px;
+}
+.sc-info > strong {
+  font-size: clamp(21px, 7cqi, 32px);
+  letter-spacing: 1px;
+  line-height: 1.1;
+  color: #ffcd83;
+}
+.sc-key {
+  justify-content: space-around;
+  gap: 6px;
+  padding: 6px 0 9px;
+  margin: 0 0 8px;
+  font-size: 11px;
+  border-bottom: 1px solid #99bcd527;
+}
+.sc-key span::before {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: #8ddaff;
+  border-radius: 50%;
+}
+.sc-key span:nth-child(2)::before {
+  background: #ffce80;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.sc-key span:nth-child(3)::before {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 1px dashed #92c9ef;
+  vertical-align: middle;
+}
+.sc-set,
+.sc-fast {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr 1fr minmax(69px, 1.4fr) 1fr 1fr;
+}
+.sc-fast {
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 5px;
+}
+.sc-set label {
+  justify-content: center;
+  gap: 4px;
+}
+.sc-set .ct-qty {
+  padding: 4px 2px !important;
+  width: 55px !important;
+  min-width: 0;
+  text-align: center;
+}
+.sc-court .btn {
+  padding: 4px 2px;
+  min-width: 0;
+  min-height: 27px;
+}
+.sc-court .ct-note {
+  margin-bottom: 0;
+}
+@container solar (max-width:310px) {
+  .sc-wheel {
+    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 125px;
+  }
+  .sc-info {
+    gap: 3px;
+  }
+  .sc-info strong:not(:first-child) {
+    font-size: 12px;
+  }
+  .sc-court header {
+    gap: 4px;
+    letter-spacing: 0;
+  }
+  .sc-court header span {
+    font-size: 10px;
+  }
+  .sc-court .btn {
+    font-size: 11px;
+  }
+}
+@container solar (max-width:240px) {
+  .sc-wheel {
+    grid-template-columns: 100%;
+  }
+  .sc-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-info strong {
+    font-size: 11px;
+  }
+  .sc-court header span {
+    display: none;
+  }
+  .sc-set {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .sc-set label {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+}

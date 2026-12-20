@@ -9,6 +9,7 @@ import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
 import { siteQuery, planChoice, plotSheet, plotReason, leavePlot, plotInput, plotAfter, plotUpdate, plotAction, siteDetails } from './plotboard.js'
+import { longitude, solarAction, solarCourt, stellarLabel, stellarLink } from './solarcourt.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
 import { hasDock, harborName } from './berthspec.js'
@@ -176,7 +177,7 @@ export function source(s, v) {
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
-    ...(inspect ? { ...surveyParameters(v), ...siteQuery(v,n) } : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
+    ...(inspect ? { ...surveyParameters(v,n), ...siteQuery(v,n) } : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
@@ -299,6 +300,7 @@ function deploy(s, v, b, y) {
   const chosen = item(s, v.product)
   const available = choices(s, deployable),
     a = deployable(chosen) ? chosen : available.find((k) => fieldStock(b, y, k.id)) || item(s, 5006)
+  const primary=a.id===5129
   const chart=plotSheet(s,v,y,a)
   if(chart)return chart
   const mob = a.branch === 'mobile'
@@ -347,6 +349,7 @@ function deploy(s, v, b, y) {
   const path = school ? exitPath(s) : null
   const permit = !mob && verdict(v,y,a)
   const why =
+    (primary && (longitude(v)<0 ? '请填写 1 至 359 的整数方位' : !permit ? '正在核对主星锚地' : permit.site)) ||
     plotReason(v) ||
     permit?.why ||
     no ||
@@ -364,7 +367,7 @@ function deploy(s, v, b, y) {
       : b.docked
         ? '本地空间站驳船'
         : '舰船货舱或远岫建筑货架'
-  const r = { moon: orbit, planet: mob ? 0 : c.i, ...siteQuery(v,a.id), ...perm.r, aim: field(v, 'naming', '').trim() }
+  const r = { moon: orbit, planet: mob || primary ? 0 : c.i, longitude: primary ? longitude(v) : 0, ...siteQuery(v,a.id), ...perm.r, aim: field(v, 'naming', '').trim() }
   if (a.id === 5349) r.node = +field(v,'relayBearing',0)
   const neutral = a.role === 'hub' && !y.sovereign
   const pick=mob || neutral ? 0 : +field(v,'deployProfile',0)
@@ -373,6 +376,8 @@ function deploy(s, v, b, y) {
     r.profile=pick
     r.profileRevision=linked?.revision||0
   }
+  const freight = pair('运输方式', at)+permitLine(permit)+(!mob ? pair('军团', esc(y.member || '未加入')) + pair('最早锚定', when(s, y.earliest, '已满足')) : '')
+  const trustee = neutral ? note('无主零安由联盟军团投放。锚定后暂由中立机构托管，接管胜方可以设置权限。','ct-gold') : ''
   const profileControl=!mob&&!neutral&&rank?form('港务配置',option(v,'deployProfile',[[0,'独立策略'],...(y.profiles||[]).map(f=>[f.id,f.name])],0,'港务配置'))+pads(profileDesk(null,4)):''
   return `<div class="ct-dual">
  <div>
@@ -386,29 +391,28 @@ function deploy(s, v, b, y) {
  ${!station && b.docked && s.self.class === 5 ? pads(quote('装入建筑货架', 'yardLoad', { count: 1 }, a.id, 'small', have ? '' : '库存不足'), jump('cargo', '物资库存', { product: a.id }, 'small')) : ''}
  </div>
  <div class="ct-card">${title('设施规格', esc(caption(s, a)))}${dataSheet(s, a)}</div>
+ ${primary?`<div class="ct-card sc-logistics">${title('锚定与运输','整座投放')}${freight}${trustee}</div>`:''}
  </div><div>
  <div class="ct-card">
  ${title('部署到 ' + esc(y.system >= 4096 ? seaName(y.system) : stars[y.system].name), b.docked ? '已停靠' : '航行中')}
  ${form('设施名称', input(v, 'naming', '', a.name, 'maxlength="24"'))}
- ${mob ? '' : c.html}
+ ${mob ? '' : primary ? solarCourt(v,y,permit) : c.html}
  ${planChoice(v,a)}
  ${a.id===5349?chooseRelay(v,y):towerID(a.id)?radioTerms(s,y,a.id):''}
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
  ${profileControl}
- ${neutral?note('无主零安由联盟军团投放。锚定后暂由中立机构托管，接管胜方可以设置权限。','ct-gold'):mob?'':linked?note('使用军团配置「'+esc(linked.name)+'」，解除后恢复独立策略。')+form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')):perm.html}
+ ${neutral?(primary?'':trustee):mob?'':linked?note('使用军团配置「'+esc(linked.name)+'」，解除后恢复独立策略。')+form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')):perm.html}
  ${conversionForm(a,permit,r)}
  ${a.id>=5335&&a.id<=5339?title('成品部署','消耗库存 1 件'):''}
- ${pair('运输方式', at)}
- ${permitLine(permit)}
- ${!mob ? pair('军团', esc(y.member || '未加入')) + pair('最早锚定', when(s, y.earliest, '已满足')) : ''}
+ ${primary?'':freight}
  ${a.role === 'anchor' ? orbital(s, v, y, c.i) : ''}
  ${a.role === 'customs' ? note('锚定后需四种高阶行星产品各 8 件，改造 15 分钟后开始运行。') : ''}
  ${note(esc(why), why ? 'caution' : '')}
  ${pads(quote(station ? '组装存证柜' : '部署设施', 'yardDeploy', r, a.id, 'primary', why), mob && b.docked && !station ? tab('castoff', '离港') : !mob ? go('guild', '军团事务') : '', path ? tab('away', '前往 ' + esc(stars[path.at(-1)].name), { path }) : '')}
  </div>
- ${a.role === 'derrick' ? wellMount(s, y, a) : ''}${airwaves(s, b, y, a)}${a.role === 'proxy' ? hookList(s, y) : ''}<div class="ct-card">${title(station ? '组装前检查' : '部署前检查')}${note(station ? '物资只能在柜子所在站交接。新柜仅授权本人操作，开放访问前请确认锁定数量。' : mob ? '移动设施使用所在位置，离港后请先飞离停靠区。补给坞提供现场换装和存储，牵引机用于收集残骸。' : a.role === 'derrick' ? '请先取样勘探。非本军团主权的零安区锚定时间为常规的六倍。' : '永久锚地会与已有的空间站、星门、其他设施拉开距离。城塞类建筑有 15 分钟易损期、24 小时锚定和安装核心后的 15 分钟启动阶段。')}
- ${pads(jump('planet', '行星生产', { body: c.i }), jump('cargo', '物资库存', { product: a.id }), jump('course', '锚定技能', { course: a.role === 'proxy' ? 118 : 3 }))}</div>
+ ${a.role === 'derrick' ? wellMount(s, y, a) : ''}${airwaves(s, b, y, a)}${a.role === 'proxy' ? hookList(s, y) : ''}<div class="ct-card">${title(station ? '组装前检查' : '部署前检查')}${note(station ? '物资只能在柜子所在站交接。新柜仅授权本人操作，开放访问前请确认锁定数量。' : mob ? '移动设施使用所在位置，离港后请先飞离停靠区。补给坞提供现场换装和存储，牵引机用于收集残骸。' : a.role === 'derrick' ? '请先取样勘探。非本军团主权的零安区锚定时间为常规的六倍。' : primary ? '每星系限一座，锚定后无法移动。观测点保留通航，锚地与邻近设施外缘至少相距 2,048 km。确认后可在星系图的天体列表定位。' : '永久锚地会与已有的空间站、星门、其他设施拉开距离。城塞类建筑有 15 分钟易损期、24 小时锚定和安装核心后的 15 分钟启动阶段。')}
+ ${pads(primary ? (permit?.solar&&!permit.site?go('map','量取观测点距离',{tab:'orbits',system:y.system,way:permit.solar.way,anchor:4,sheet:'sights'}):'') : jump('planet', '行星生产', { body: c.i }), jump('cargo', '物资库存', { product: a.id }), jump('course', '锚定技能', { course: a.role === 'proxy' ? 118 : 3 }))}</div>
  </div></div>`
 }
 function floorList(s, v, b, y, d) {
@@ -422,7 +426,7 @@ function floorList(s, v, b, y, d) {
  ${title('设施目录', list.length + ' 处')}
  ${input(v, 'ys', '', '搜索建筑、星系或业主', 'maxlength="32"')}
  <div class="ct-ports" data-key="yards">
- ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.chain?x.chain.until>s.now()?'锚定':'争夺':x.admin ? '管理' : x.policy==='profile'? x.allowed?'可停靠':'分项授权': x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
+ ${list.map((x) => `<button data-key="post-${x.id}" data-site="${x.id}" data-do="ct" data-cmd="choosePost" data-meta='{"id":${x.id}}' aria-pressed="${x.id === d?.id}">${plate(item(s, x.item))}<div><b>${esc(x.title)}</b><small>${esc(x.name)}${x.item===5129?'　'+stellarLabel(x):''}　·　${esc(x.phase)}　·　${ranges(x, y)}</small></div><small class="${x.allowed ? 'ct-good' : 'ct-gold'}">${x.chain?x.chain.until>s.now()?'锚定':'争夺':x.admin ? '管理' : x.policy==='profile'? x.allowed?'可停靠':'分项授权': x.allowed ? '可用' : '受限'}</small></button>`).join('') || empty('未找到设施', 'habitat')}
  </div>
  </div>`
 }
@@ -463,7 +467,8 @@ function bodyCard(s, v, b, y, d) {
  ${pair(d.corp ? '所属军团' : '所属', esc((d.tag ? '[' + d.tag + '] ' : '') + (d.banner || d.owner)))}${pair('访问策略', d.attached ? '仅管理者' : d.policy==='profile'?esc(d.caption||'军团配置'):policies[d.policy])}
  ${d.indoor ? pair('柜内物资', rowsOf(y.locker).length + ' 种') : pair('服务费率', y.decisions?'按服务计费':d.fee + '%')}${pair('登记时间', stamp(x.born))}
  ${d.corp ? pair('服务收入', '军团金库') : ''}
- ${pair('运行阶段', esc(d.phase), live ? 'ct-good' : 'ct-gold')}${pair('坐标', d.indoor ? esc(stationName(d.realm, d.way)) : esc(d.name) + (d.mobile && !d.attached ? '' : ' ' + outerDigits[d.planet] + (d.moon ? '-' + d.moon : '')))}
+ ${pair('运行阶段', esc(d.phase), live ? 'ct-good' : 'ct-gold')}${pair('坐标', d.indoor ? esc(stationName(d.realm, d.way)) : esc(d.name) + (d.item===5129 ? ' · '+stellarLabel(d) : d.mobile && !d.attached ? '' : ' ' + outerDigits[d.planet] + (d.moon ? '-' + d.moon : '')))}
+ ${d.item===5129 ? pair('星系航标',stellarLink(d)) : ''}
  ${whenText}${count ? pair(x.decay ? '自动失效' : '解除锚定', when(s, count), 'ct-gold') : ''}
  ${d.freeze > s.now() ? pair('强化结束', when(s, d.freeze), 'ct-gold') : ''}
  ${d.admin && (y.rate || x.fuel) ? pair('燃料余量', num(x.fuel) + ' 块 · ' + y.rate + ' / h') : ''}
@@ -614,6 +619,7 @@ function neutralHub(s, b, d) {
   return `<div class="ct-card mt-neutral">
     ${title('辖区中枢', '中立托管')}
     ${relayPlate(s,link,run)}
+    ${pair(stellarLabel(d),stellarLink(d))}
     ${pair('锚定状态', link.until>s.now()?when(s,link.until):'已就绪')}
     ${pair('本舰接管链', active?names(s,route.product):'尚未装配')}
     ${pair('燃料', '锶包合物 × 1 / 轮')}
@@ -1218,9 +1224,10 @@ export function receive(c, m) {
   c.need()
 }
 function retainSeat(v) {
-  return { placeBody: field(v, 'placeBody', v.planetRef || 1), postMoon: field(v, 'postMoon', 1) }
+  return { solarLongitude:field(v,'solarLongitude',60), placeBody: field(v, 'placeBody', v.planetRef || 1), postMoon: field(v, 'postMoon', 1) }
 }
-export function action(cmd, x, c) {
+export function action(cmd, x, c, ev) {
+  if (solarAction(cmd,x,c,ev))return
   const { v, s, route } = c
   if(plotAction(cmd,x,c))return
   if(cmd==='postTab'||cmd==='usePermit'||cmd==='inspectPortfolio')leavePlot(v)
@@ -1351,7 +1358,7 @@ export function change(k, el, c) {
   const { v } = c
   if(plotInput(k,c))return true
   if(k==='placeBody'||k==='base:select'||k==='feed:select')leavePlot(v)
-  if (k === 'placeBody' || k === 'postMoon' || k==='relayBearing') {
+  if (k === 'placeBody' || k === 'postMoon' || k==='relayBearing' || k==='solarLongitude') {
     if (k === 'placeBody') delete v.fields.postMoon
     c.need()
     c.refresh()

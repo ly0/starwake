@@ -24,7 +24,7 @@ func prepareTowersAt(t *testing.T, lead int64) *radioTrial {
 	w, p := r.World, r.p[0]
 	id := r.hubID[0]
 	h := &w.hub
-	planet := h.Yards[id].Planet
+	planet := h.Yards[r.post[0]].Planet // Towers still use a planetary orbit, independent of the hub.
 	fuel := pickArticle("stores", "fuel")
 	stageOrder(w, p, p.sector, stockpile{jammerItem: 4, beaconItem: 2, fuel: 100000, 7083: 200000, beaconGrid: 1, jammerGrid: 1})
 	place := workRequest{Action: "yardDeploy", Mode: "public", Planet: planet, Slot: 19}

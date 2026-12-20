@@ -54,8 +54,8 @@ export function showFrequency(s, scene) {
   const el = document.getElementById('nav-channel')
   const n = scene.navigation
   if (!el) return
-  el.hidden = !n
-  if (!n) return
+  el.hidden = !n || !(n.beacons || n.count || n.jammer)
+  if (el.hidden) return
   const state = frequency(n, s.now?.() || 0)
   const description = state.label + ' · ' + state.caption + ' 点击打开航路管制'
   if (el.dataset.wave !== state.mode) {

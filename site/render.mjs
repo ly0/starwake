@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从外墙读出星座战况</h2><p>绕过南泉议院和供能舱，观察两面的接管灯带。在图鉴中切换十一种信号，练习分辨攻守。</p></div>${linkArrow(guide('district-229'),'查看中枢与战况')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从观测点飞到辖区中枢</h2><p>点选主星锚地，用星系图量出两端的距离。抵达时看清外墙和本舰还剩多少间隙。</p></div>${linkArrow(guide('stellar-230'),'看实机选址与抵达')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

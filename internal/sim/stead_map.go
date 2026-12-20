@@ -23,6 +23,9 @@ func hasSublunar(id, no int) bool { return moonCensus(id, no) > 0 }
 // Older orbits must retain their address and sky on restore. The first
 // three bits only encoded planets I–VIII. The fourth selects a moon.
 func moorBody(way int) int {
+	if stellarWay(way) {
+		return 0
+	}
 	n := 1 + (way>>8)&7
 	if (way>>3)&31 == outerMooring {
 		n += 8
@@ -111,6 +114,9 @@ func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
 			}
 			if x.Way == f.Way {
 				gap := x.dot().sub(f.dot()).length()
+				if f.Item == jurisdictionHub && gap-x.rim()-f.rim() < 40 {
+					return "请在辖区中枢外缘 40 km 以外部署"
+				}
 				if gap < 5 || !f.mobile() && gap < 40 {
 					return "附近已有部署设施，请保持足够间隔"
 				}

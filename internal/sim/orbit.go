@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 )
 
@@ -555,7 +556,13 @@ func (w *World) transferOrbit(p *pilot) bool {
 		}
 		note = fmt.Sprintf("已抵达 %s · 距外缘 %d m · %s", fix.Name, inbound.Gap, order)
 	} else if fix != nil && fix.ID == p.sector && fix.Orbit == v.To {
-		note += " · 个人航标 " + fix.Name
+		if slices.Contains(p.Markers, *fix) {
+			note += " · 个人航标 " + fix.Name
+		} else {
+			// Temporary arrival fixes also carry facility and mission names.
+			// They do not consume, or create, a personal bookmark.
+			note += " · " + fix.Name
+		}
 	} else if wing != nil {
 		note += fmt.Sprintf(" · 同行结束，距航标 %.1f km", distance(&p.ship, hub))
 	} else if rangeKM > 0 {

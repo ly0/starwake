@@ -144,6 +144,11 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, r.p...)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "stellar" {
+		p := supplyPrimary(t, w, clock)
+		saveChartFixture(t, w, path, p)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "mandate" {
 		r := charterField(t, w, clock, 80, 80, 80)
 		saveChartFixture(t, w, path, r.p...)

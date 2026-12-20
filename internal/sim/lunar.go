@@ -81,6 +81,9 @@ func (x *stead) accurateOrbit() bool {
 	if x.mobile() {
 		return true
 	}
+	if stellarWay(x.Way) {
+		return x.Item == jurisdictionHub && x.Planet == 0 && x.Pad == ([3]float64{}) && x.Azimuth == 0 && farValid(x.Realm, x.Way)
+	}
 	if farKind(x.Way) == moored {
 		return true
 	}

@@ -42,9 +42,11 @@ for (let i = 0; roots.size < 2599; i++) {
 export const reaches = (i) => Number.isSafeInteger(i) && i >= 2 ** 27 && i < 2 ** 28
 export const reachKind = (i) => {
   const raw = reaches(i) ? (i >>> 3) & 31 : 0
-  return raw === 25 ? 12 : raw
+  return raw === 25 || raw === 26 ? 12 : raw
 }
-export const moorBody = (way) => 1 + ((way >>> 8) & 7) + (((way >>> 3) & 31) === 25 ? 8 : 0)
+export const stellarWay = (way) => reaches(way) && ((way >>> 3) & 31) === 26
+export const stellarAngle = (way) => (way >>> 8) & 262143
+export const moorBody = (way) => stellarWay(way) ? 0 : 1 + ((way >>> 8) & 7) + (((way >>> 3) & 31) === 25 ? 8 : 0)
 // All connected pockets, including the first rail (stage 0), share
 // one warp restriction. Matching addresses only have meaning in one realm.
 export const complex = (way) => [3,4,10,19].includes(reachKind(way))
@@ -105,6 +107,7 @@ export const shelters = [
 export const shelterAt=(id,i)=>reachKind(i)===21&&realmOf(id,i)===6694?shelters.find(o=>o.way===i):null
 export const shelterName=o=>'沉舟海 '+o.code+' · '+o.name
 export const reachName = (i) =>
+  stellarWay(i)?'主星锚地 '+String(stellarAngle(i)).padStart(3,'0')+'°':
   reachKind(i)===22?exchangeDocks.find(o=>o.way===i)?.name||'云海交换所':
   reachKind(i)===21?shelters.find(o=>o.way===i)?.name||'深空港':
   reachKind(i)===20?'卫星锚地 · '+outerDigits[outerNo(i)]+'-'+(outerMoon(i)&255):
@@ -155,6 +158,10 @@ export function seaPoint(id, no, moon = 0) {
   }
   return p
 }
+export function stellarPosition(s,angle){
+  const [x,y,,,,,z] = s.ways[4], a = angle*Math.PI/180, u = Math.cos(a), v = Math.sin(a)
+  return [x*u-y*v, x*v+y*u,0,0,0,0,z]
+}
 export function reachPoint(s, i) {
   const k = reachKind(i),
     room = i & 7
@@ -165,6 +172,11 @@ export function reachPoint(s, i) {
     (room && ![3, 4, 10].includes(k) && !(k === 11 && room <= 2) && !(k===19 && room===1))
   )
     return
+  if (stellarWay(i)) {
+    const a = stellarAngle(i)
+    if(night(i)||room||s.security!==0||a<1||a>359)return
+    return stellarPosition(s,a)
+  }
   if(k===22&&(s.id!==archiveStar||!exchangeDocks.some(o=>o.way===i)))return
   if (k===21){
    const o=shelterAt(s.id,i)

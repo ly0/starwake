@@ -17,7 +17,7 @@ func radialAnchor(id, to int) Entity {
 	if n := shelterIndex(id, to); n >= 0 {
 		return shelterSites[n].beacon()
 	}
-	if midAddress(to) {
+	if midAddress(to) || stellarWay(to) {
 		return Entity{}
 	}
 	if dest := exitAt(id, to); dest >= 0 {

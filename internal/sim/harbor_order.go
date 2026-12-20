@@ -31,6 +31,7 @@ type workRequest struct {
 	Link            int              `json:"link,omitempty"`
 	Sector          int              `json:"sector,omitempty"`
 	Planet          int              `json:"planet,omitempty"`
+	Longitude       int              `json:"longitude,omitempty"`
 	Course          int              `json:"course,omitempty"`
 	Aim             string           `json:"aim,omitempty"`
 	X               int              `json:"x,omitempty"`

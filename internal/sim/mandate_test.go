@@ -17,6 +17,15 @@ func charterField(t *testing.T, w *World, tm *int64, hulls ...int) *claimTrial {
 }
 func primeCharter(t *testing.T, w *World, tm *int64, realm int, prepare func(*claimTrial), hulls ...int) *claimTrial {
 	t.Helper()
+	r := supplyCharter(t, w, tm, realm, hulls...)
+	if prepare != nil {
+		prepare(r)
+	}
+	return charterLaunch(t, w, tm, realm, r)
+}
+
+func supplyCharter(t *testing.T, w *World, tm *int64, realm int, hulls ...int) *claimTrial {
+	t.Helper()
 	r := &claimTrial{leagueTrial: &leagueTrial{World: w, tm: tm}}
 	*tm = time.Now().Unix() - anchorWeek - 7*86400
 	for i, hull := range hulls {
@@ -62,9 +71,11 @@ func primeCharter(t *testing.T, w *World, tm *int64, realm int, prepare func(*cl
 	}
 	*tm += anchorWeek
 	w.settleAlliances(*tm)
-	if prepare != nil {
-		prepare(r)
-	}
+	return r
+}
+
+func charterLaunch(t *testing.T, w *World, tm *int64, realm int, r *claimTrial) *claimTrial {
+	t.Helper()
 	p := r.p[0]
 	acquire(t, w, p, jurisdictionHub, 1)
 	x := authorizeYard(t, w, p, jurisdictionHub, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1})

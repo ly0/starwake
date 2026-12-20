@@ -25,6 +25,7 @@ import {
   title,
   when,
 } from './chartkit.js'
+import { longitude } from './solarcourt.js'
 import { plate, preflight } from './batchcard.js'
 import { hangarName, hasDock, sizeName } from './berthspec.js'
 import { outerDigits, seaName } from './reach.js'
@@ -45,7 +46,7 @@ const duties = {
   works: '用于舰船交付和制造。承接旗舰订单前，核对成品能否返泊。',
   foundry: '按卫星安排开采、破碎与提炼。与自动月井共用卫星开采位。',
   tower: '为防御、储存和生产设施供能。一颗卫星可部署一座控制塔。',
-  hub: '每个星系限一座。无主零安需联盟投放，完成锚定后仍属中立。各联盟可锁定接管，胜方负责升级与资源调配。',
+  hub: '锚定在主星周围，每个星系限一座。无主零安需联盟投放，完成锚定后仍属中立。各联盟可锁定接管，胜方负责升级与资源调配。',
   claim: '标示主权归属。每个星系仅一座标志塔。',
   passage: '在两个不同星系配对后开通运输通道。每个星系仅一座跃桥。',
   beacon: '一座固定引导塔。中枢导航网供能后可开启内置信标，向获授权驾驶员提供跳跃目标。',
@@ -61,6 +62,7 @@ const scale = (a) =>
 const tenure = (a) =>
   a.id === 5340 ? '全服同时仅一座' : a.id >= 5335 && a.id <= 5339 ? '旧港改建型' : ''
 const area = (a) => {
+  if (a.id === 5129) return '无主或本军团持有的零安'
   if (a.id === 5346 || a.id === 5347) return '主权零安'
   if (a.role === 'anchor' || a.branch === 'frontier' || (a.branch === 'relay' && a.role !== 'derrick'))
     return '己方主权零安'
@@ -79,18 +81,19 @@ function clock(seconds) {
     .join(' ')
 }
 
-export function surveyParameters(v) {
+export function surveyParameters(v, id=v.product) {
   return {
     mode: v.yardTab === 'anchorage' ? 'anchorage' : 'license',
+    ...(id===5129||v.yardTab==='anchorage'?{longitude:longitude(v)}:{}),
     node: number(v,'relayBearing',0,0,4096),
     planet: number(v, 'placeBody', v.planetRef || 1, 1, 32),
     moon: number(v, 'postMoon', 1, 1, 1000),
   }
 }
 function current(v, y) {
-  const r = surveyParameters(v)
   const a = y.survey
-  return a && a.planet === r.planet && a.moon === r.moon ? a : null
+  const r = surveyParameters(v, a?.checks?.[0]?.item)
+  return a && a.planet === r.planet && a.moon === r.moon && (!r.longitude || a.longitude===r.longitude) ? a : null
 }
 export function verdict(v, y, a) {
   return current(v, y)?.checks?.find((x) => x.item === a.id)
@@ -103,6 +106,7 @@ export function permitLine(r) {
   return `<div class="permit-strip">${sovereigntyFee(r)}${pair('锚定工期', clock(r.seconds))}${pair('本地驳运费', r.haul ? credit(r.haul) : '无需驳运')}${r.site && r.site !== r.why ? note(esc(r.site), 'caution') : ''}${r.hull ? note('返泊限制　' + esc(r.hull), 'caution') : ''}</div>`
 }
 function compartment(a) {
+  if (a.id===5129) return '主星锚地'
   return lunar(a)
     ? a.role === 'tower'
       ? '卫星塔位'
@@ -120,6 +124,7 @@ function detail(s, v, b, y, row) {
   const core =
     key && bay ? s.products.articles.find((t) => t.role === 'heart' && t.stats?.key === key) : null
   const location =
+    a.id===5129 ? (r.solar ? String(r.solar.longitude).padStart(3,'0')+'°' : '主星') :
     outerDigits[y.survey.planet] +
     (lunar(a) && y.worlds[y.survey.planet - 1]?.[2] ? '-' + y.survey.moon : '')
   const sub = [scale(a), kinds[a.branch], tenure(a)].filter(Boolean).join('　·　')

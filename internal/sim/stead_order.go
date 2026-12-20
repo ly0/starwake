@@ -566,6 +566,9 @@ func (t *workTx) anchorPlan() string {
 		name = v.Name
 	}
 	x := &stead{Title: name, Owner: p.ID, Realm: z.realm(), Item: v.ID, Planet: r.Planet, Policy: r.Mode, Fee: r.Price, Born: now, Timer: r.Slot}
+	if r.Longitude != 0 && (x.Item != jurisdictionHub || r.Action != "yardDeploy") {
+		return "仅辖区中枢可选主星方位"
+	}
 	if r.Site != nil && (!x.plotType() || r.Action != "yardDeploy") {
 		return "该设施不能使用航路锚点"
 	}
@@ -649,6 +652,9 @@ func (t *workTx) anchorPlan() string {
 		q.Warning = "中立托管 · 需在太空锁定并使用接管链，其他联盟也可争夺。成功接管的军团获得辖区中枢。"
 	} else if !conversion {
 		q.Warning = fmt.Sprintf("资产登记到军团名下（%d），委托同星系驳运时包含运输费", x.Corporation)
+	}
+	if sun := x.solarSurvey(); sun != nil {
+		q.Warning += fmt.Sprintf("。主星锚地 %03d° · 距主星中心 %.3f km · 距观测点 %.3f km", sun.Longitude, float64(sun.Radius)/1000, float64(sun.Chord)/1000)
 	}
 	if x.Profile != 0 {
 		q.Warning += "。使用军团配置 · " + h.Permits.Profiles[x.Profile].Name

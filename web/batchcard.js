@@ -463,13 +463,14 @@ export function serviceWindow(a) {
 export function dataSheet(s, a) {
   const stats = a.stats || {}
   const manual = a.id===5348||a.id===5349
-  const physical = installationRadius(a.id) || (a.id===5348?25000:a.id===5349?7000:0)
+  const physical = installationRadius(a.id) || ({5129:45000,5346:11000,5347:7000,5348:25000,5349:7000,6833:650,6834:650})[a.id] ||
+    (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => k !== 'aux' && (!manual || k!=='rate'))
+    .filter(([k]) => k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
-        physical && k==='radius' ? '信号半径' : a.branch==='millHead' && k==='reachM' ? '基础服务半径' : a.group==='electronic' && moduleMarks[k] ? moduleMarks[k] : a.group === 'drone' && k === 'reach'
+        k==='radius' && (a.group==='base'||a.branch==='orbit'||a.group==='drone') ? '信号半径' : a.branch==='millHead' && k==='reachM' ? '基础服务半径' : a.group==='electronic' && moduleMarks[k] ? moduleMarks[k] : a.group === 'drone' && k === 'reach'
           ? a.role === 'support' || (a.branch === 'fighter' && !stats.strength)
             ? '感应上限'
             : '最佳作用距离'

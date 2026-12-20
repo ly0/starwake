@@ -205,6 +205,12 @@ func (z *sector) checkYards(frame uint64) {
 	operator := ""
 	z.defenseSlots = [4]int{}
 	for id, f := range h.Yards {
+		if f.Item == jurisdictionHub && !f.Indoor && f.Realm == z.realm() && !z.separate() && !f.expired(now) && !f.received(now) {
+			if z.navigation == nil {
+				z.navigation = &navNotice{}
+			}
+			z.navigation.District, z.navigation.DistrictWay = id, f.Way
+		}
 		if f.Indoor || f.Way != z.info.Orbit || f.Realm != z.realm() {
 			continue
 		}

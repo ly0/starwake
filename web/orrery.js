@@ -1,5 +1,7 @@
 // A compressed navigation view and a linear, orthographic survey. In
 // either mode, measure with the 3D catalogue, never the projected pixels.
+import { adjustedLeg, calibration } from './propulsion.js'
+import { stellarWay } from './reach.js'
 import { gateSymbol, pathData } from './icons.js'
 import {
   camera,
@@ -76,7 +78,7 @@ function waypointNode(list, index) {
 function model(s, i, round, linear = 0, frame) {
   const w = wayAt(s, i),
     gate = stars[gateDest(s, i)],
-    label = inDeep(i)
+    label = stellarWay(i) ? '主星锚地' : inDeep(i)
       ? '深空'
       : gate
         ? gate.name
@@ -121,6 +123,9 @@ function model(s, i, round, linear = 0, frame) {
       const d = Math.hypot(u, v)
       offset = [(u * 0.146 + v * 0.111) / d, (v * 0.146 - u * 0.111) / d]
     } else r = 1.137
+  } else if (stellarWay(i)) {
+    a = angleOf(w)
+    r = 0.107
   } else if (inDeep(i)) {
     a = angleOf(w)
     r = Math.min(1.16, Math.max(0.07, rescale(s, w)))
@@ -374,6 +379,10 @@ export function mountOrrery(element, s, select, opts = {}) {
     }
   }
   const preview = opts.anchor >= 0 && wayAt(s, opts.way) && opts.way !== opts.anchor
+  // Use the same installed drive, calibration and neutral starting
+  // conditions as the detail readout, in both orthographic projections.
+  let driveKey = ''
+  const measuredLeg = (from, to) => adjustedLeg(leg(s.id, from, to, hull), opts.runtime.brief?.stats?.drive)
   let hull = 0,
     focus = -1,
     here = -1,
@@ -955,9 +964,9 @@ export function mountOrrery(element, s, select, opts = {}) {
       bar.style.width = step + 'px'
       mode.textContent = tick + ' · 等比剖面'
       const distance = (d) => (d === 0 ? '0 km' : separation(Math.abs(d) / KM_AU))
-      const full = distance(dt.deep) + ' · ' + leg(s.id, from, focus, hull).time.toFixed(1) + ' 秒'
+      const full = distance(dt.deep) + ' · ' + measuredLeg(from, focus).time.toFixed(1) + ' 秒'
       const txt = '俯视投影 ' + distance(dt.flat) + '　高度差 ' + distance(dt.dz)
-      const id = from + '-' + focus + '-' + hull
+      const id = from + '-' + focus + '-' + hull + '-' + driveKey
       if (ruler.dataset.cut !== id) {
         ruler.dataset.cut = id
         ruler.title = '回到等比俯视图'
@@ -1477,7 +1486,7 @@ export function mountOrrery(element, s, select, opts = {}) {
     }
     ruler.hidden = anchor < 0
     if (anchor >= 0) {
-      const span = leg(s.id, anchor, focus, hull)
+      const span = measuredLeg(anchor, focus)
       const neighbours =
         anchor !== focus &&
         s.ways[anchor]?.[5] &&
@@ -1827,6 +1836,7 @@ export function mountOrrery(element, s, select, opts = {}) {
           reference,
           nextTrip?.from,
           nextTrip?.to,
+          opts.runtime?.scene?.sector?.id===s.id?opts.runtime.scene.navigation?.districtWay:null,
           ...pins.filter((q) => q.id === s.id).map((q) => q.orbit),
         ].filter((i) => inDeep(i) && wayAt(s, i)),
       ),
@@ -1855,11 +1865,13 @@ export function mountOrrery(element, s, select, opts = {}) {
     }
     trip = nextTrip
     lastSample = opts.runtime.scene.sampled
+    const drive = opts.runtime.brief?.stats?.drive
+    const driveStamp = drive ? [drive.warp,drive.cruise,calibration(drive)].join('/') : ''
     if (
       !dirty &&
       track?.tick === sailing?.tick &&
       track?.code === sailing?.code &&
-      hull === ship &&
+      hull === ship && driveStamp === driveKey &&
       anchor === reference &&
       focus === target &&
       position === here &&
@@ -1867,6 +1879,7 @@ export function mountOrrery(element, s, select, opts = {}) {
     )
       return
     if (focus !== target || anchor !== reference || position !== here) contacts.close()
+    driveKey = driveStamp
     hull = ship
     sailing = track
     anchor = reference
