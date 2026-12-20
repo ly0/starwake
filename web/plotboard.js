@@ -1,6 +1,7 @@
 import { esc, field, form, item, note, num, option, pair, tab, useSignal, stars } from './chartkit.js'
 import { outerDigits } from './reach.js'
 import { mountPlot, cameraOrder, neighbours } from './plotcanvas.js'
+import { quayLines, azimuth, bayNumber } from './quayline.js'
 
 const axes = ['east', 'north', 'up', 'bearing']
 const names = ['东', '北', '上', '方位角']
@@ -222,11 +223,24 @@ function rail(v, q, d, check) {
  <div class="pl-distance"><b>${value}</b> km <span>${limit ? '须留 ' + num(limit) + ' km' : ''}</span></div>
  <div class="pl-track" style="--space:${Math.max(0, Math.min(1, (gap || 0) / (Math.max(1, limit || 0) * 1400))) * 100}%"><i></i></div>
  <small aria-live="polite">${advisory ? esc(advisory) : changed ? '按外缘间距核对中' : Number.isFinite(margin) ? '比下限多 ' + (heavy ? num(Math.floor(margin / 1000)) : fixed(Math.max(0, margin))) + ' km' : '周边无间距限制'}</small></div>
- <div class="pl-rules"><span>玩家设施 <b>${q.limit}</b></span><span>星门 <b>${num(q.gate)}</b></span><span>${orbitalPort(q.item)?'站点与矿带':'站点与控制塔'} <b>1,000</b> km</span></div>
+ <div class="pl-rules"><span>玩家设施 <b>${q.limit}</b></span><span>星门 <b>${num(q.gate)}</b></span><span>${orbitalPort(q.item) ? '站点与矿带' : '站点与控制塔'} <b>1,000</b> km</span></div>
  <div class="pl-transfer"><span>${q.contract ? '本地驳运' : low ? '已在投放区' : orbitalPort(q.item) ? '外缘投放' : '舰船投放'}</span>
- ${!q.contract ? (q.range != null && !changed ? (orbitalPort(q.item)?q.range<0?'壳内 ':'距外缘 ':'本舰 ') + fixed(Math.abs(q.range)) + ' km · ' : '') + q.vessel.join('–') + ' km' : check?.haul ? num(check.haul) + ' CR' : '同星系'}
+ ${!q.contract ? (q.range != null && !changed ? (orbitalPort(q.item) ? (q.range < 0 ? '壳内 ' : '距外缘 ') : '本舰 ') + fixed(Math.abs(q.range)) + ' km · ' : '') + q.vessel.join('–') + ' km' : check?.haul ? num(check.haul) + ' CR' : '同星系'}
  ${flight ? control('Fly', d.flying ? '航行中' : '前往投放位', {}, 'small', d.flying ? '已提交航行指令' : off || '') : ''}</div>
  </div>`
+}
+function pilotLabel(d, q) {
+  if (!d.ports || !q?.doors?.length) return ''
+  const selected = (d.berth || 0) % q.doors.length
+  const row = quayLines(q, d.plan.bearing)[selected]
+  const height = (row.pos[2] * q.rim) / 1000
+  return `<div class="pl-pier" data-bearing="${row.angle}" data-portal="${selected + 1}">
+   ${control('Gate', '‹', { offset: -1 })}
+   <span><b>${bayNumber(selected + 1)}</b> / ${bayNumber(q.doors.length)} 号港道</span>
+   <span>朝向 <b>${azimuth(row.angle)}</b></span>
+   <span>高差 <b>${height >= 0 ? '+' : ''}${height.toFixed(1)} km</b></span>
+   ${control('Gate', '›', { offset: 1 })}
+  </div>`
 }
 export function plotSheet(s, v, y, a) {
   const d = live(v)
@@ -240,9 +254,10 @@ export function plotSheet(s, v, y, a) {
  ${control('Clear', '恢复自动')}</header>
  <div class="pl-main"><div class="pl-zone"><div class="pl-board">
  <canvas data-key="survey" aria-label="三维选址图"></canvas>
- <div class="pl-controls">${control('View', '俯视', { cmd: 'top' })}${control('View', '侧视', { cmd: 'side' })}${control('View', '复位', { cmd: 'fit' })}${control('View', '−', { cmd: 'out' })}${control('View', '＋', { cmd: 'in' })}${control('Scale', d.scale ? '放大建筑' : '实际比例')}</div>
+ <div class="pl-controls${q.doors?.length ? ' has-doors' : ''}">${control('View', '俯视', { cmd: 'top' })}${control('View', '侧视', { cmd: 'side' })}${control('View', '复位', { cmd: 'fit' })}${control('View', '−', { cmd: 'out' })}${control('View', '＋', { cmd: 'in' })}${d.ports ? '' : control('Scale', d.scale ? '放大建筑' : '实际比例')}${q.doors?.length ? control('Ports', d.ports ? '返回选址' : '出港航道', {}, d.ports ? 'primary' : 'small') : ''}</div>
+ ${pilotLabel(d, q)}
  </div>
- <div class="pl-legend"><span>拖动建筑平移　·　拖动 ↕ 升降　·　拖空白处旋转　·　每轴 ±${num(q.fence)} km</span><span>${d.scale ? '建筑与净空按同一比例' : '建筑放大显示，禁建区等比'}</span></div></div>
+ <div class="pl-legend">${d.ports ? '<span>拖动旋转　·　滚轮缩放　·　方位角调整建筑</span><span>金色为当前航道</span>' : `<span>拖动建筑平移　·　拖动 ↕ 升降　·　拖空白处旋转　·　每轴 ±${num(q.fence)} km</span><span>${d.scale ? '建筑与净空按同一比例' : '建筑放大显示，禁建区等比'}</span>`}</div></div>
  ${rail(v, q, d, check)}</div>
  <footer><span>${esc((!received(d, q) ? '' : check?.why) || '仅记录锚点，核对部署清单后再投放')}</span><div>${control('Done', '返回部署')}${control('Save', '采用锚点', {}, 'primary', why)}</div></footer>
  </section>`
@@ -253,6 +268,15 @@ export function plotAction(cmd, x, c) {
     q = survey(v)
   if (cmd === 'plotView') {
     cameraOrder(x.cmd)
+    return true
+  }
+  if ((cmd === 'plotPorts' || cmd === 'plotGate') && live(v) && q?.doors?.length) {
+    const d = v.plot
+    const n = q.doors.length
+    if (cmd === 'plotPorts') d.ports = !d.ports
+    d.berth = ((d.berth || 0) + n + (x.offset || 0)) % n
+    c.refresh()
+    if (d.ports) cameraOrder('quay')
     return true
   }
   if (cmd === 'plotScale' && live(v)) {
@@ -348,6 +372,7 @@ export function plotAfter(c) {
   const model = {
     plan: d.plan,
     scale: d.scale,
+    detail: d.ports && q.doors?.length ? d.berth || 0 : -1,
     checked: received(d, q),
     chart: q,
     name: field(v, 'naming', '').trim() || item(c.s, d.item).name,

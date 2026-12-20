@@ -78,6 +78,9 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		z.fresh = true
 	}
 	e := &a.Entity
+	if e.ID != "" && (e.Face != x.installedFace() || e.Variant != x.Item || e.X != x.Pad[0] || e.Y != x.Pad[1] || e.Z != x.Pad[2]) {
+		z.unstaff(e)
+	}
 	scale := x.hullLayers()
 	kind := "habitat"
 	if x.mobile() {

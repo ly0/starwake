@@ -1,7 +1,7 @@
 {
- "ver": "0.227.0",
- "source": "a97f9793c71aa26308e9be2a1316ee0836cc82ced8e4688b971488b0745a2f5f",
- "stock": "c3d49b4e3053967de1ef18e7eabea9ae2935efad22618e73da385755961d1681",
+ "ver": "0.228.0",
+ "source": "95d07da6e115a1183f3ccbe3f12b457be7921295224ce547a2bf6b677acb98f2",
+ "stock": "1122be0f2aa1d764ef9f80aa586b1b0f4d28f695769f0a037c882ef5ab9499a6",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "007a931777e6bf6d6ac37be8f356a6ab911b450fd244e38697ddc598aa09c678",
@@ -32,7 +32,7 @@
   "web/yardlens.js": "a5ec3847e3ff0b0fbecb679536afffbfcc8bbd3da17642534431a566a6c762e8",
   "web/yardview.css": "2db7fd25784a455feb78d9e319509f7c072b6e0ed41adcf646300fc66e7d7337",
   "web/cockpit.css": "0b7ea6516b2a4d7891c8b40f3a5a145427f4e887ceb3a15a79e3c202d75fe98c",
-  "web/deck.js": "3177b9adf83bbb342621757194def765ceb37f2a01942e0cd28b6bae1c4fe704",
+  "web/deck.js": "7644d56dccff63f531d23b2e362dc974422f36491e860406ff14acd3f76cb459",
   "web/yardloft.js": "f5acc3a37b733d2511ed0371d991be21cb4bc8fe8b2317d600194b3b384a7669",
   "web/portcrowns.js": "c7ccbc1514c1fa370ccd63b62bb2e8f93242a2091a1e99b7e1dd3aa05d9c987c",
   "web/portdistricts.js": "31c1230ab17c2328e4f6261fad6071982c4bddce3f8efd637a41a39f2940cb10",
@@ -450,11 +450,11 @@
     "web/stationgauge.js": "8da81ec9121fcc871f29fc001a7e87125b4f287e3a0a3507c95a591cb88fb246",
     "internal/sim/station_gauge.go": "5df0550715a1de6920a29d1c77ee7db885543380ad94297584dc582c22041f9d"
    },
-   "server": "90659e1ce7e4be4c1787bed0b4a6e4cced3fd09b63dbb652e6c6494aa308d2a9"
+   "server": "21b59399f9456cff7b29ef4cca2c99a08e5a34c90f49009c98b0a9315faa2236"
   },
   {
    "key": "live",
-   "server": "c3d49b4e3053967de1ef18e7eabea9ae2935efad22618e73da385755961d1681"
+   "server": "1122be0f2aa1d764ef9f80aa586b1b0f4d28f695769f0a037c882ef5ab9499a6"
   },
   {
    "key": "model2",
@@ -462,7 +462,7 @@
     "web/stationgauge.js": "70ac586b9b08b95c6ea71b4d9524d06d0e2e08b88742043b75ef7612a807722c",
     "internal/sim/station_gauge.go": "f4f005f03fa65c4d329c482ff4ed43b67bdc9099baae59c8eefe3a726490651a"
    },
-   "server": "70e1c6c4cf11c67878c825a0b5bb27526067dce976410a0d6f8cbf4148a75a40"
+   "server": "a75b4abc1c8fc62ec577bf30f5bc1bcd23a807740e4518020843e8bbf19ec7fb"
   }
  ],
  "flights": {

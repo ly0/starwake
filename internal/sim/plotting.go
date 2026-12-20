@@ -44,6 +44,7 @@ type plotClearance struct {
 }
 
 type plotSurvey struct {
+	Doors    [][6]float64   `json:"doors,omitempty"`
 	Face     heading        `json:"face,omitzero"`
 	Item     int            `json:"item"`
 	Seed     int            `json:"seed"`
@@ -117,6 +118,9 @@ func (x *stead) plotReference(f *stead, now int64) bool {
 
 func (t *workTx) siteMap(x *stead, plan *sitePlan) *plotSurvey {
 	result := &plotSurvey{Item: x.Item, Fence: x.plotFence(), Rim: int(math.Round(x.rim() * 1000)), Gate: x.plotGate(), Limit: x.plotGap(), Vessel: [2]int{castingMin, castingMax}, Here: t.z.info.Orbit, Contract: t.local >= 0, Course: plan}
+	if x.portPlot() {
+		result.Doors = installedDoors[x.Item-5332]
+	}
 	if !t.p.Docked {
 		at := siteMetres(t.p.position())
 		result.Boat = &at

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.227.0",
+  "version": "0.228.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -59,6 +59,7 @@
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
     "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
+    "test:quayline": "go test ./internal/sim -run '^Test(Quay|PortWorker|PackedOwner|Precinct)' -count=1 && node tests/apertures.mjs && node tests/quayline.mjs city && node tests/quayline.mjs yard && node tests/quayline.mjs city --small && node tests/quayline.mjs pier && node tests/quayline.mjs pier --small && node tests/quayline.mjs transit",
     "test:precinct": "go test ./internal/sim -run '^Test(Concourse|Precinct)' -count=1 && node tests/precinct.mjs map && node tests/precinct.mjs map --small && node tests/precinct.mjs works && node tests/precinct.mjs delivery && node tests/precinct.mjs ports && node tests/precinct.mjs transfer && node tests/precinct.mjs transfer --small",
     "test:plotboard": "go test ./internal/sim -run '^TestPlot' -count=1 && node tests/plotboard.mjs && node tests/plotboard.mjs --relay && node tests/plotboard.mjs --field && node tests/plotboard.mjs --small",
     "test:harborrange": "go test ./internal/sim -run '^TestHarbor(Range|Transmission)$' -count=1 && node tests/harborrange.mjs && node tests/harborrange.mjs --board && node tests/harborrange.mjs --small",

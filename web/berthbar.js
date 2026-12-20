@@ -39,14 +39,17 @@ export function syncBerth(node, s, view) {
   const { label, range, radial, time, away } = approachReading(helm)
   const name = s.entities.find((e) => e.id === s.self.target)?.name || '空间站'
   if (bar.dataset.phase !== helm.berth.phase) bar.dataset.phase = helm.berth.phase
-  show(bar.querySelector('b'), label)
+  const pier = s.self.pier?.berth
+  if (pier) bar.dataset.pier = String(pier)
+  else delete bar.dataset.pier
+  show(bar.querySelector('b'), pier ? String(pier).padStart(2, '0') + ' · ' + label : label)
   show(bar.querySelector('.apron-distance'), range)
   show(bar.querySelector('.apron-rate'), radial)
   show(bar.querySelector('.apron-clock'), time)
   bar.toggleAttribute('data-timed', !!time)
   bar.toggleAttribute('data-away', away)
   bar.title =
-    name + ' · 距泊位 ' + range + ' · 接近速度 ' + radial + (time ? ' · 预计 ' + time + ' 后停稳' : '')
+    name + (pier ? ' · ' + pier + ' 号港道' : '') + ' · 距泊位 ' + range + ' · 接近速度 ' + radial + (time ? ' · 预计 ' + time + ' 后停稳' : '')
   const lens = bar.querySelector('[data-act=berthCamera]')
   if (lens) lens.setAttribute('aria-pressed', String(!!view.berthCamera()))
 }

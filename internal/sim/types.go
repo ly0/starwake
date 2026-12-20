@@ -172,6 +172,7 @@ type Self struct {
 	DockEntry    *dockEntry       `json:"dockEntry,omitempty"`
 	Tether       tetherReading    `json:"tether,omitzero"`
 	Citadel      int64            `json:"citadel,omitempty"`
+	Pier         pierAdvice       `json:"pier,omitzero"`
 	DockName     string           `json:"dockName,omitempty"`
 	Shuttle      passengerTrip    `json:"shuttle,omitzero"`
 	Reclaim      *[]salvageRing   `json:"reclaim,omitempty"`

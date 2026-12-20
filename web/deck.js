@@ -1,3 +1,4 @@
+import { quayInfo } from './quayline.js'
 import { stationBrief, stationNote } from './stationpass.js'
 import { harborName, harborLabel } from './berthspec.js'
 import { entryPanel } from './portarrival.js'
@@ -141,6 +142,7 @@ function bayDeck(s, id) {
     return `<div class="berth-address" data-site="${site.citadel}" data-port="${site.slot}" style="--beam:${hex(site.mark)}">
       <button data-act="citadelVisit" class="bay-line"><span>${site.parent}　/　${sizeName(site.size)} · ${site.port} 号泊位</span><span>${kmAltitude(site)} 高度 ${icon('right',12)}</span></button>
       <div class="bay-lens" role="group" aria-label="机库视角">${[['ship','舰台'],['works','作业区'],['porthole','舷窗']].map(([k,label])=>`<button data-act="bay-${k}" aria-pressed="${mode===k&&!s.tactical}">${label}</button>`).join('')}<button type="button" data-act="exterior">外景</button></div>
+      ${quayInfo(s.self.pier)}
       <button class="bay-route" data-act="citadelVisit">${icon('station',15)}<b>${card?.owner?'管理'+harborName(site):harborName(site)+'服务'}</b><small>${esc(status)}</small>${icon('right',13)}</button>
     </div>`
   }

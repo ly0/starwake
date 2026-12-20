@@ -1181,6 +1181,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 			space.publish(send, p, &scene)
 		}
 		p.normalizeBreach()
+		p.Pier = z.readDeparture(p)
 		z.readDefence(p)
 		p.CellFraction = 0
 		if p.stats.Equipment != nil && p.Energy < 100 {

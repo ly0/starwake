@@ -16,7 +16,19 @@ type berthReading struct {
 
 func (p *pilot) dockingFix(e *Entity) axis3 {
 	if e.Kind == "habitat" {
-		return p.formationGoal(e, e.rim()+p.ship.rim()+citadelCaptureKM)
+		radius := e.rim() + p.ship.rim() + citadelCaptureKM
+		if lane := p.landing.pier; !p.approachSet && lane.Berth > 0 {
+			// The warp exit may miss the centre of the flight lane by 2.5 km.
+			// Keep that parallel track, closing the last gap horizontally.
+			along := lane.Out.vector()
+			now := p.position().sub(flightCenter(e))
+			across := now.sub(along.mul(now.dot(along)))
+			if d := radius*radius - across.dot(across); d > 0 && now.dot(along) > 0 {
+				p.arm = across.add(along.mul(math.Sqrt(d)))
+				p.approachSet = true
+			}
+		}
+		return p.formationGoal(e, radius)
 	}
 	hub := flightCenter(e)
 	if !p.approachSet {

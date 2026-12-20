@@ -1,4 +1,5 @@
 import { castingTiles } from './plotmodel.js'
+import { quayLines, lightLanes, azimuth, bayNumber } from './quayline.js'
 const plots = new WeakMap()
 const tau = Math.PI * 2
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
@@ -40,7 +41,8 @@ function painter(canvas) {
     hit,
     dead = false
   const reset = () => ({ yaw: -0.44, tilt: 0.58, zoom: 1 })
-  let view = reset()
+  let view = reset(),
+    previous
   const schedule = () => {
     if (!dead && !frame) frame = requestAnimationFrame(draw)
   }
@@ -158,6 +160,68 @@ function painter(canvas) {
     const blocked = current.error || other[0]?.margin < -0.0001
     const tone = blocked ? red : mint
     const pointWidth = Math.min(125, Math.max(68, w * 0.164))
+    function portScene(center, diam, face, focus) {
+      const [cx, cy] = center
+      const lines = quayLines(chart, plan.bearing, tile.apertures?.(chart.item))
+      const half = diam * 0.5
+      const aim = ([x, y, z]) => [
+        cx + (x * c + y * s) * half,
+        cy + ((x * s - y * c) * u - z * v) * half,
+        (x * s - y * c) * v + z * u,
+      ]
+      const data = { g, project: aim, lines, diam, focus, paintLabel: true, text }
+      lightLanes({ ...data, after: false })
+      if (tile.paint(g, chart.item, face, yaw, tilt, cx, cy, diam)) {
+        canvas.dataset.mounted = 'cast'
+      } else {
+        circle(center, diam * 0.25, ice, '#244965')
+        mark(center, diamond, tone, '#04131e')
+      }
+      lightLanes({ ...data, after: true })
+    }
+    const face = chart.item === 5349 ? chart.face : [(plan.bearing || 360) * 100, 0]
+    if (current.detail >= 0) {
+      const lane = quayLines(chart, plan.bearing)[current.detail]
+      const top = canvas.offsetTop < 32 ? 42 : 0
+      const floor = h - 48
+      const cx = w * 0.5,
+        cy = (top + floor) / 2
+      // Keep both ends of a vertical pair of routes visible in top view,
+      // including their numbers above the lower selector.
+      const span = Math.max(1.06, 1.53 * u + 0.22 * v)
+      const diameter = Math.min((floor - top - 32) / span, (w - 42) / 1.56) * Math.min(2, view.zoom)
+      const half = diameter * 0.5
+      const plate = (r, a) => [cx + Math.sin(a) * r * half, cy + Math.cos(a) * r * half * u]
+      const halo = g.createRadialGradient(cx, cy, 1, cx, cy, Math.max(2, half * 1.4))
+      halo.addColorStop(0, '#2276a252')
+      halo.addColorStop(1, '#15384d00')
+      circle([cx, cy], half * 1.4, null, halo)
+      for (const size of [1, 1.27]) {
+        g.beginPath()
+        g.ellipse(cx, cy, half * size, half * size * u, 0, 0, tau)
+        g.lineWidth = 1
+        g.strokeStyle = size === 1 ? '#71c6e84a' : '#8dd6f526'
+        g.stroke()
+      }
+      for (let j = 0; j < 72; j++) {
+        const a = (j / 72) * tau - yaw
+        line(plate(1.27, a), plate(j % 6 ? 1.245 : 1.195, a), j % 6 ? '#7caac652' : '#9ad0ef99')
+        if (j % 18 === 0) text(plate(1.37, a), ['南', '东', '北', '西'][j / 18], ice, 'center', 11, true)
+      }
+      portScene([cx, cy], diameter, face, current.detail)
+      if (w > 490) {
+        text([w - 15, 25], '出港航道   ' + bayNumber(current.detail + 1), '#efd39d', 'right', 12, true)
+        text([w - 15, 45], current.name.slice(0, 19), ice, 'right', 11)
+      }
+      hit = { pose, detail: true }
+      canvas.dataset.lanes = String(chart.doors.length)
+      canvas.setAttribute(
+        'aria-label',
+        '出港航道 ' + (current.detail + 1) + '，朝向 ' + azimuth(lane.angle) + '，拖动调整视角',
+      )
+      return
+    }
+    delete canvas.dataset.lanes
     const step = [5, 10, 20, 50, 100, 200, 500, 1000].find((n) => n * scale >= 46) || 1000
     const edge = chart.fence
     g.save()
@@ -260,7 +324,6 @@ function painter(canvas) {
         true,
       )
     }
-    const face = chart.item === 5349 ? chart.face : [(plan.bearing || 360) * 100, 0]
     const dir = (face?.[0] * Math.PI) / 18000
     if (dir) {
       const pitch = (face[1] * Math.PI) / 18000,
@@ -283,7 +346,9 @@ function painter(canvas) {
         tone,
       )
     }
-    image(chart.item, face, target, current.scale ? (chart.rim * scale) / 500 : pointWidth, tone)
+    const diam = current.scale ? (chart.rim * scale) / 500 : pointWidth
+    if (chart.doors?.length) portScene(target, diam, face, -1)
+    else image(chart.item, face, target, diam, tone)
     brackets(target, pointWidth * 0.45, tone)
     const [tx, ty] = target
     const dy = ty > pointWidth * 0.65 + 38 ? -1 : 1
@@ -382,6 +447,7 @@ function painter(canvas) {
   }
   function detect(e) {
     if (!hit) return ''
+    if (hit.detail) return 'orbit'
     const r = canvas.getBoundingClientRect(),
       x = e.clientX - r.left,
       y = e.clientY - r.top
@@ -401,7 +467,7 @@ function painter(canvas) {
   canvas.onpointerdown = (e) => {
     if (drag || e.button !== 0 || !hit) return
     e.preventDefault()
-    const mode = e.shiftKey ? 'height' : detect(e)
+    const mode = !hit.detail && e.shiftKey ? 'height' : detect(e)
     drag = {
       ...hit,
       ...view,
@@ -446,6 +512,10 @@ function painter(canvas) {
     schedule()
   }
   const adjust = (cmd) => {
+    if (cmd === 'quay' && current.detail >= 0) {
+      const direction = quayLines(current.chart, current.plan.bearing)[current.detail].axis
+      view = { yaw: Math.atan2(direction[0], -direction[1]) - 0.91, tilt: 0.54, zoom: 1 }
+    }
     if (cmd === 'fit') view = reset()
     if (cmd === 'top') {
       view.yaw = 0
@@ -461,7 +531,20 @@ function painter(canvas) {
   canvas.ondblclick = () => adjust('fit')
   return {
     set(model) {
+      const close = previous && model.detail < 0
+      const show = model.detail >= 0 && !previous
+      if (close) {
+        view = previous
+        previous = null
+        drag = null
+      }
+      if (show) {
+        previous = view
+        view = reset()
+        drag = null
+      }
       current = model
+      if (show) adjust('quay')
       schedule()
     },
     adjust,

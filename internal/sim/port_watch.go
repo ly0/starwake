@@ -19,7 +19,7 @@ func (home *sector) closeGrid(z *sector) {
 	if f == nil {
 		f = z.resuming
 	}
-	if f == nil || len(f.docks) != 1 || f.docks[0].host.Kind != "habitat" {
+	if f == nil || len(f.docks) == 0 || f.docks[0].host.Kind != "habitat" {
 		return
 	}
 	home.resting = slices.DeleteFunc(home.resting, func(s restingShift) bool {
@@ -48,29 +48,56 @@ func (home *sector) openGrid(z *sector) {
 // Its name or plating can change, its physical address must match.
 func (z *sector) resumeShift(e *Entity) bool {
 	f := z.resuming
-	if f == nil || z.portShips != nil || e.Kind != "habitat" {
+	if f == nil || e.Kind != "habitat" {
 		return false
 	}
-	z.resuming = nil
-	a := f.docks[0]
-	old := a.host
-	if z.launchFrame > f.last+maxShiftPause || e.ID != old.ID || e.Variant != old.Variant ||
-		e.X != old.X || e.Y != old.Y || e.Z != old.Z || e.RimM != old.RimM {
+	if z.launchFrame > f.last+maxShiftPause {
+		z.resuming = nil
 		return false
 	}
-	a.host = e
-	z.portShips = f
-	for id, r := range f.live {
-		z.objects[id] = &r.Entity
+	// A berth may reopen before the rest of its grid. Attach only the
+	// shift whose building is live, regardless of the yard map order.
+	for i, a := range f.docks {
+		old := a.host
+		if old.ID != e.ID {
+			continue
+		}
+		f.docks = slices.Delete(f.docks, i, i+1)
+		if len(f.docks) == 0 {
+			z.resuming = nil
+		}
+		if e.Variant != old.Variant || e.X != old.X || e.Y != old.Y || e.Z != old.Z || e.RimM != old.RimM || e.Face != old.Face {
+			return false
+		}
+		if z.portShips == nil {
+			z.portShips = &portFleet{live: make(map[string]*portRun)}
+		}
+		active := z.portShips
+		active.last = max(active.last, f.last)
+		active.serial = max(active.serial, f.serial)
+		a.host = e
+		active.docks = append(active.docks, a)
+		for j := range a.runs {
+			r := &a.runs[j]
+			if r.npc == nil {
+				continue
+			}
+			active.live[r.ID] = r
+			z.objects[r.ID] = &r.Entity
+			delete(f.live, r.ID)
+		}
+		z.fresh = true
+		return true
 	}
-	z.fresh = true
-	return true
+	return false
 }
 
 // A contact continues its shift across an empty interval. This never
 // extrapolates using client time. After a long absence all previously
 // scheduled replacements are due. Bound the work on a new pilot's tick.
 func (z *sector) catchUpShift(frame uint64) {
+	// checkYards and staffPort have inspected all current installations.
+	z.resuming = nil
 	f := z.portShips
 	if f == nil || f.last == 0 || frame <= f.last+1 {
 		return

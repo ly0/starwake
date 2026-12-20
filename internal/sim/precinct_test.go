@@ -243,6 +243,12 @@ func TestPrecinctRecall(t *testing.T) {
 		// pass or a voluntary cancellation leaves the hull in its old berth.
 		quay, where := b.ID, p.berth()+1
 		if i == 2 {
+			if p.Citadel != a.ID || p.Active != 0 || p.Shuttle.Total != 0 {
+				t.Fatal("passenger was not recalled upon arrival")
+			}
+			// Asset protection is inspected every five simulation steps.
+			// The preceding route may finish at any phase of that cycle.
+			steps(r.World, 5)
 			quay, where = 0, p.sector+1
 		}
 		if !p.Docked || p.Citadel != a.ID || p.Active != 0 || p.Shuttle.Total != 0 || p.Quays[3] != quay || p.Berths[3] != where {

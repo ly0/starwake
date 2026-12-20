@@ -3,6 +3,7 @@
 // itself never takes its scale from the enlarged identification tiles.
 import * as T from 'three'
 import { postCasting } from './portcast.js'
+import { initialYaw } from './proportions.js'
 let engine
 function device() {
   if (engine && !engine.getContext().isContextLost()) return engine
@@ -85,7 +86,7 @@ export function castingTiles(canvas, refresh) {
       camera.lookAt(0, 0, 0)
       if (face?.[0])
         model.rotation.set((-face[1] * Math.PI) / 18000, Math.PI - (face[0] * Math.PI) / 18000, 0, 'YXZ')
-      else model.rotation.set(0, 0, 0)
+      else model.rotation.set(0, variant >= 5332 && variant <= 5345 ? initialYaw : 0, 0)
       space.add(model)
       model.userData.read(null, true)
       model.userData.animate(0, 0)
@@ -102,6 +103,7 @@ export function castingTiles(canvas, refresh) {
   }
   return {
     paint,
+    apertures: (id) => models.get(id)?.model.userData.ports,
     close() {
       cancelAnimationFrame(frame)
       for (const part of models.values()) part.model.userData.release()

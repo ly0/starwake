@@ -55,7 +55,19 @@ func (z *sector) aimPoint(p *pilot) *Entity {
 // sector's ordinary coordinate space for the whole flight, including combat.
 func (p *pilot) advanceSlip(target *Entity, m envelope) {
 	if p.Action == "align" {
-		p.turn.to = p.face.turned(separationVector(&p.ship, target))
+		direction := separationVector(&p.ship, target)
+		var pier pierAdvice
+		arrival := *target
+		if p.slipDock > 0 && target.Kind == "habitat" && target.ID == postID(p.slipDock) {
+			radius := target.rim() + p.ship.rim() + 2
+			if line, offset, ok := incomingPier(target.Variant, target.Face, target.rim(), radius, direction.mul(-1)); ok {
+				point := flightCenter(target).add(offset)
+				arrival.X, arrival.Y, arrival.Z = point.x, point.y, point.z
+				direction = point.sub(p.position())
+				pier = line.advice(target.Variant, 2000)
+			}
+		}
+		p.turn.to = p.face.turned(direction)
 		ready := p.lineUp(m)
 		if p.Action != "align" {
 			return
@@ -83,7 +95,10 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		// and the requested stand-off both shorten the actual flight.
 		metres := 1000 * centerDistance(&p.ship, target)
 		gap := 0.
-		if target.ID != localFix {
+		if pier.Berth > 0 {
+			gap = 2.
+			metres = 1000 * direction.length()
+		} else if target.ID != localFix {
 			gap = max(2., p.slipStandOff)
 			metres -= 1000 * (gap + target.rim() + p.ship.rim())
 		}
@@ -97,7 +112,8 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		f.Kind, f.Gap, f.Metres = "local", int(math.Round(gap*1000)), metres
 		p.Energy -= slipCost
 		p.point.X, p.point.Y, p.point.Z = p.ship.X, p.ship.Y, p.ship.Z
-		p.slipEnd = *target
+		p.slipEnd = arrival
+		f.Pier = pier
 		p.rest()
 		requested := p.OrbitKM
 		p.course("slip", target.ID)
@@ -133,6 +149,9 @@ func (p *pilot) advanceSlip(target *Entity, m envelope) {
 		p.stop()
 		if dock > 0 && end.Kind == "habitat" && end.ID == postID(dock) {
 			p.grid.beginCitadel(p, dock, p.grid.world.now())
+			if p.Action == "dock" {
+				p.landing.pier = f.Pier
+			}
 		} else if mode != "" && end.Kind == "gate" {
 			p.course("jump", end.ID)
 			p.GateMode, p.dest = mode, dest

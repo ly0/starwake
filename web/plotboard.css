@@ -357,3 +357,51 @@
     padding-inline: 7px;
   }
 }
+
+.pl-pier {
+  position:absolute;
+  inset:auto 12px 10px;
+  padding:3px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  font-size:11px;
+  background:#06131ff0;
+  border:1px solid #7db5da49;
+  box-shadow:0 3px 12px #0006;
+  color:var(--muted);
+  white-space:nowrap;
+}
+.pl-pier b {
+  color:#e1f4ff;
+  font-weight:500;
+  font-size:13px;
+}
+.pl-pier span:first-of-type b { color:#ffd092 }
+.pl-pier .btn {
+  display:grid;
+  place-items:center;
+  min-width:32px;
+  padding:0 8px;
+  min-height:25px;
+  font-size:19px;
+  line-height:1;
+}
+.pl-controls .btn[data-cmd=plotPorts] { border-color:#70d0e37a; color:#aff1ff }
+.pl-controls .btn[data-cmd=plotPorts].primary { background:#12566c; color:#efffff }
+@container plot (max-width:820px) {
+  .pl-controls.has-doors {gap:3px}
+  .pl-controls.has-doors .btn { padding-inline:6px; min-width:23px }
+  .pl-pier { inset:auto 6px 7px; gap:3px }
+  .pl-pier b { font-size:12px }
+}
+@container plot (max-width:375px) {
+  .pl-controls.has-doors {inset:5px 5px auto; justify-content:space-between; gap:2px}
+  .pl-controls.has-doors .btn { padding-inline:3px; min-width:20px }
+  .pl-pier .btn { min-width:23px; padding:0 4px }
+}
+@container plot (max-width:326px) {
+  .pl-pier span:last-of-type {display:none}
+  .pl-controls.has-doors .btn:nth-child(4),.pl-controls.has-doors .btn:nth-child(5) {display:none}
+}

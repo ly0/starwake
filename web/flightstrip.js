@@ -457,7 +457,9 @@ export function flightStrip(root) {
       write('left', name(id, way))
       write('right', f.fix ? f.name : name(id, f.to))
       write('leftSite', site(id, way))
-      write('rightSite', arrivalPlan(f) ? arrivalPlan(f) + ' · 外缘 ' + arrivalRange(f) : site(id, f.to))
+      const berth = f.inbound?.pier?.berth
+      const arrival = berth ? String(berth).padStart(2, '0') + ' 号港道' : arrivalPlan(f)
+      write('rightSite', arrival ? arrival + ' · 外缘 ' + arrivalRange(f) : site(id, f.to))
       write('leftRange', '已飞　' + distance(at))
       write('rightRange', '余程　' + distance(remain))
       write('main', separation(f.au))

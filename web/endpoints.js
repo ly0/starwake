@@ -130,7 +130,10 @@ export function pilotTrack(s, from, to) {
       ? [0, 0, 1.2]
       : render(modelOffset({ ...hub, x: transmitted(hub.x), y: transmitted(hub.y) }))
   const out = hub.kind === 'landmark' ? null : release(facing, delta(center, near), gate ? 2.66 : objectScale(hub) + 2.8)
-  const back = dest.kind === 'landmark' || !distance(far) ? null : unit(far)
+  const portal = m.inbound?.kind === 'citadel' && m.inbound.pier?.out
+  const yaw = portal && portal[0] * Math.PI / 18000
+  const back = portal ? [Math.sin(yaw), -Math.cos(yaw), 0]
+    : dest.kind === 'landmark' || !distance(far) ? null : unit(far)
   return arc(id, from, to, near, far, out, back)
 }
 

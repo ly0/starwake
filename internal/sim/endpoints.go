@@ -167,7 +167,15 @@ func clearDeparture(facing, offset axis3, hub *Entity, gate bool, kind int) axis
 func (z *sector) pilotTrack(p *pilot) foldTrack {
 	dest := radialAnchor(z.info.ID, p.voyage.To)
 	point := p.destination(z.info.ID, z.info.Orbit, &dest)
-	return z.trackBetween(&p.ship, p.voyage.To, point)
+	track := z.trackBetween(&p.ship, p.voyage.To, point)
+	// back is a unit vector from the destination towards the inbound
+	// route, in east/south/up axes. The assigned approach crosses the
+	// exact same final curve in scans, personal marks and the camera.
+	if f := p.Inbound; f != nil && f.Kind == "citadel" && f.Pier.Berth > 0 {
+		out := f.Pier.Out.vector()
+		track.back = axis3{out.x, -out.y, out.z}
+	}
+	return track
 }
 
 func (z *sector) trackBetween(ship *Entity, to int, point axis3) foldTrack {

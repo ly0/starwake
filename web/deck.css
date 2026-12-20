@@ -1833,3 +1833,22 @@ body:has(> #life-support) #toasts { top: 242px; left:44%; max-width: min(380px,7
   body:has(> #life-support) #toasts { top: 216px; left:50%; }
 }
 
+
+.bay-pilot {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:3px 2px 6px;
+  color:#9cbccc;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.bay-pilot svg { color:#93dfef }
+.bay-pilot b { color:#cfe6ee; font-weight:500; }
+.bay-pilot span:last-of-type { margin-left:auto }
+.bay-pilot b:last-child { color:#ffda9e; font-size:13px }
+@media (max-height:740px) {
+  .bay-pilot { padding:0 0 3px; gap:4px }
+  .bay-pilot svg { width:16px; height:16px }
+}

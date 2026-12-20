@@ -17,6 +17,7 @@ type inboundPort struct {
 }
 
 type inboundFlight struct {
+	Pier pierAdvice `json:"pier,omitzero"`
 	// A receipt belongs to exactly one outstanding automatic docking order.
 	// Only the owning pilot sees it. It is never a public pier identifier.
 	Order       int64       `json:"order,omitempty"`
@@ -182,6 +183,16 @@ func (z *sector) citadelAim(p *pilot, x *stead, dock bool, km int) (*inboundFlig
 		}
 		f.Stand = km
 	}
+	// Warp-only and automatic docking choose the same exit. A requested
+	// stand-off intentionally retains the direction toward the origin.
+	var portal quayLine
+	if km == 0 {
+		projection := radial.mul(metres / 1000)
+		if r, aim, ok := incomingPier(x.Item, x.installedFace(), x.rim(), radius, projection); ok {
+			radial = aim.direction()
+			portal = r
+		}
+	}
 	side := normalTo(radial).direction()
 	up := radial.cross(side)
 	base := centre.add(radial.mul(radius))
@@ -200,6 +211,7 @@ func (z *sector) citadelAim(p *pilot, x *stead, dock bool, km int) (*inboundFlig
 	}
 	f.Gap, f.EdgeOutside = landingGap(pt.sub(centre).length()-x.rim()-p.ship.rim(), true)
 	f.Kind, f.Dock = "citadel", dock
+	f.Pier = portal.advice(x.Item, f.Gap)
 	if dock {
 		f.Order = newDockOrder()
 	}

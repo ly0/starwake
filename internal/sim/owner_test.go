@@ -61,6 +61,7 @@ func TestPackedOwnerParity(t *testing.T) {
 	all.Action, all.Lane, all.OrbitKM = "cross", laneReference, 100
 	// A P3 peer also accepts S2 owner records inside a binary frame.
 	for _, state := range []Self{
+		{Type: "self", Pier: pierAdvice{Berth: 2, Total: 6, Out: heading{27100, 0}, Gap: 625}},
 		all,
 		{Type: "self", PodDeadline: 1797499860123, Class: capsuleClass},
 		{Type: "self", SlingMS: 1100},

@@ -125,11 +125,9 @@ func (a *portApron) route(i int) portRun {
 		if key := host.Variant - 5332; key >= 0 && key < len(installedDoors) {
 			set := installedDoors[key]
 			j := i % len(set)
-			q := set[j]
-			r.bay = j + 1
-			door = axis3{q[0], q[1], q[2]}.mul(scale)
-			axis = axis3{q[3], q[4], 0}
-			width = scale * q[5]
+			line, _ := berthDoor(host.Variant, host.Face, scale, j)
+			r.bay = line.number
+			door, axis, width = line.sill, line.out, line.width
 		} else {
 			t, u := math.Sincos(phase)
 			axis = axis3{u, t, 0}

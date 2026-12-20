@@ -579,6 +579,9 @@ func (w *World) transferOrbit(p *pilot) bool {
 	}
 	if (v.After == "citadel" || v.After == "dock") && p.Action == "dock" && p.landing.target != "" {
 		p.landing.automatic = true
+		if inbound != nil && v.After == "citadel" {
+			p.landing.pier = inbound.Pier
+		}
 		if inbound != nil && v.Frames > 0 && inbound.Ticks == v.Frames && v.alignSteps > 0 {
 			p.landing.align, p.landing.warp = v.alignSteps, v.Frames
 		}

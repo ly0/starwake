@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -335,6 +337,14 @@ func (x *stead) apronMark(p *pilot) *bookmark {
 // Start with the same radial offset as arrival. As ships undock into an
 // occupied approach, search a series of shells in deterministic order.
 func (x *stead) apronPoint(p *pilot, z *sector) axis3 {
+	if exit, ok := releasePier(z, p, x.Item, x.installedFace(), x.plotCenter(), x.rim(), x.Way); ok {
+		return exit.spot
+	}
+	return x.spareApron(p, z)
+}
+
+// Last-resort clearance for a saturated or retired installation.
+func (x *stead) spareApron(p *pilot, z *sector) axis3 {
 	center := axis3{x.Pad[0], x.Pad[1], x.Pad[2]}
 	radius := x.rim() + approachRadius(&p.ship) + .54
 	seed := int(pilotPhase(p.ID)) % len(mooringDirections)
@@ -381,10 +391,17 @@ func (z *sector) launchCitadel(p *pilot) {
 	h.Unlock()
 	p.Citadel, p.DockName = 0, ""
 	if x != nil && x.matchesBerth(p.sector, z.info.Orbit, z.world.now()) {
-		pt := x.apronPoint(p, z)
+		exit, ok := releasePier(z, p, x.Item, x.installedFace(), x.plotCenter(), x.rim(), x.Way)
+		pt := exit.spot
+		if ok {
+			p.face = exit.reading.Out
+			p.notice(fmt.Sprintf("已离开 %s · %02d 号港道 · 方位 %03d°", x.Title, exit.reading.Berth, int(math.Round(float64(exit.reading.Out[0])/100))%360))
+		} else {
+			pt = x.spareApron(p, z)
+			p.face = p.face.turned(pt.sub(x.plotCenter()).direction())
+			p.notice("已离开 " + x.Title + " · 备用外泊位")
+		}
 		p.ship.X, p.ship.Y, p.ship.Z = pt.x, pt.y, pt.z
-		p.face = p.face.turned(pt.sub(axis3{x.Pad[0], x.Pad[1], x.Pad[2]}).direction())
-		p.notice("已离开 " + x.Title)
 	} else {
 		p.notice("城塞已撤离，已进入外部航区")
 	}

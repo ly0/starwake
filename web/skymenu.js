@@ -228,7 +228,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
   function choose(r, focus = false, scroll = false) {
     if (!r) return
     active = r
-    const button = q('list').querySelector('[data-sk-row="' + r.id + '"]')
+    const button = q('list').querySelector(r.site ? '[data-sk-berth="' + r.site.id + '"]' : '[data-sk-row="' + r.id + '"]')
     for (const b of q('list').querySelectorAll('[data-sk-row]')) {
       b.tabIndex = b === button ? 0 : -1
       const pin = b.parentElement.querySelector('[data-sk-anchor]')
@@ -302,7 +302,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
             ? `<button class="sk-pin" data-sk-anchor="${r.id}" aria-label="从${esc(nameOf(r))}测距" title="从${esc(nameOf(r))}测距">${icon('ruler', 15)}</button>`
             : ''
         return `<div class="sk-site" style="--spot:${r.color};--fraction:${(r.d / max) * 100}%">
-   <button type="button" data-sk-row="${r.id}" data-kind="${r.kind}" title="${esc(label + '　' + where + '　' + range)}">
+   <button type="button" data-sk-row="${r.id}"${r.site ? ' data-sk-berth="' + r.site.id + '"' : ''} data-kind="${r.kind}" title="${esc(label + '　' + where + '　' + range)}">
     <i>${icon(r.glyph, 19)}</i><span><b>${esc(label)}${grade(r.security)}</b><small>${esc(where)}</small></span>
     <em>${esc(range)}</em><i class="sk-tail">${mark}</i>
     <span class="sk-meter" aria-hidden="true"></span>
@@ -311,6 +311,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
       .join('')
     q('list').scrollTop = 0
     const first =
+      rows.find((r) => r.id === selectId && r.site && r.site.id === active?.site?.id) ||
       rows.find((r) => r.id === selectId) ||
       (tab === 'planets' ? rows[0] : rows.find((r) => !r.here)) ||
       rows[0]
@@ -439,8 +440,9 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
   root.addEventListener('contextmenu', (e) => {
     e.preventDefault()
     if (!valid()) return close()
-    const id = e.target.closest('[data-sk-row]')?.dataset.skRow
-    const row = rows.find((r) => r.id === Number(id))
+    const data = e.target.closest('[data-sk-row]')?.dataset
+    const id = data?.skRow
+    const row = data?.skBerth ? rows.find((r) => r.site?.id === Number(data.skBerth)) : rows.find((r) => r.id === Number(id))
     if (row?.site) return choose(row, true)
     if (
       id != null &&
@@ -466,7 +468,7 @@ export function skyMenu(s, { directory, panel, toast, act,send }) {
     if (d.skAnchor != null) return measure(+d.skAnchor, true, keyboard)
     if (d.skRow != null)
       return select(
-        rows.find((r) => r.id === +d.skRow),
+        d.skBerth ? rows.find((r) => r.site?.id === +d.skBerth) : rows.find((r) => r.id === +d.skRow),
         keyboard,
       )
     if (d.site && active?.site?.id !== Number(d.site)) return close()
