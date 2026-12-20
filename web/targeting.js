@@ -530,6 +530,9 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if(!['battle','hardened','secure','closed'].includes(e.chain.war?.phase))opts.push(['tap','接管链控制','tune'])
       if(e.variant===5129&&e.chain.war)opts.push(['commandHub','查看辖区中枢','habitat'])
     }
+    if (ticketOf(e) && (e.variant === 6833 || e.variant === 5034 || e.variant === 5035)) {
+      opts.push(['citadelVisit', e.variant === 6833 ? '查看轨道吊港' : '查看边卫栖舱', 'habitat'])
+    }
     const site = e.kind === 'habitat' && citadel(s, ticketOf(e))
     if (site) {
       const issue = dockIssue(s, site)

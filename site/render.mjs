@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>四个节点，先守哪一个</h2><p>进攻方已接入碧涛要塞。沿星图选择航线，比较单个节点和整场战役的控制进度。</p></div>${linkArrow(guide('campaign-216'),'查看星座战役')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>新辖区的九座吊港</h2><p>跟着三名驾驶员核对接收账单，看看哪些吊港连接着边卫栖舱。</p></div>${linkArrow(guide('orbital-217'),'查看吊港清单')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

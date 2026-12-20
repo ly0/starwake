@@ -39,6 +39,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Office      *portInvoice     `json:"office,omitempty"`
 	Crew        []routeRevision  `json:"crew,omitempty"`
 	Connections []crewLane       `json:"connections,omitempty"`
 	Host        string           `json:"host,omitempty"`

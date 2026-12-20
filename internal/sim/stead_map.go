@@ -194,6 +194,7 @@ type yardCard struct {
 	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
+	Mandate     *portMandate              `json:"mandate,omitempty"`
 	Workforce   *crewWindow               `json:"workforce,omitempty"`
 	Profiles    []permissionCard          `json:"profiles,omitempty"`
 	Decisions   map[string]permitDecision `json:"decisions,omitempty"`
@@ -311,7 +312,7 @@ func (t *workTx) listYards() {
 		if f.Indoor && !owned && (!f.inRoom(t) || !f.canShare(h, p.ID)) {
 			continue
 		}
-		if !owned && !(!f.InTrust && f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
+		if !owned && !(id == t.req.Ticket && h.alliedHub(p, f)) && !(!f.InTrust && f.Corporation != 0 && h.Network.Rosters[p.ID] == f.Corporation) && !f.hasCustody(p.ID) && (f.Realm != v.System || f.mobile() && !f.broadcast() && f.Way != z.info.Orbit) {
 			continue
 		}
 		x := h.yard(id, now)
@@ -321,6 +322,7 @@ func (t *workTx) listYards() {
 			continue
 		}
 		v.Current = &card
+		v.Mandate = h.portMandate(p, x, now)
 		if x.Profile != 0 {
 			v.Decisions = map[string]permitDecision{}
 			v.Permissions = permitServices

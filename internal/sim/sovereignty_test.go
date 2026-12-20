@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -177,7 +178,7 @@ func TestSovereigntyClocks(t *testing.T) {
 	for n := 1; n <= 3650; n++ {
 		before.advance(a, 1, origin+int64(n)*sovDay)
 	}
-	if before != d {
+	if !reflect.DeepEqual(before, d) {
 		t.Fatal("missed intervals", before, d)
 	}
 }

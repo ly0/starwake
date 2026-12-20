@@ -13,9 +13,12 @@ type claimTrial struct {
 
 func charterField(t *testing.T, w *World, tm *int64, hulls ...int) *claimTrial {
 	t.Helper()
+	return primeCharter(t, w, tm, connectedOffices(t, 3)[0], nil, hulls...)
+}
+func primeCharter(t *testing.T, w *World, tm *int64, realm int, prepare func(*claimTrial), hulls ...int) *claimTrial {
+	t.Helper()
 	r := &claimTrial{leagueTrial: &leagueTrial{World: w, tm: tm}}
 	*tm = time.Now().Unix() - anchorWeek - 7*86400
-	realm := connectedOffices(t, 3)[0]
 	for i, hull := range hulls {
 		p := slotPilot(t, w, fmt.Sprintf("u%016x", 0x12121900000000+i), realm, 0)
 		g := found(t, w, p, []string{"DUNE", "POOL", "MIST", "GLEN"}[i])
@@ -59,6 +62,9 @@ func charterField(t *testing.T, w *World, tm *int64, hulls ...int) *claimTrial {
 	}
 	*tm += anchorWeek
 	w.settleAlliances(*tm)
+	if prepare != nil {
+		prepare(r)
+	}
 	p := r.p[0]
 	acquire(t, w, p, jurisdictionHub, 1)
 	x := authorizeYard(t, w, p, jurisdictionHub, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1})

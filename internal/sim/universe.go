@@ -325,6 +325,9 @@ func (h *clearingHouse) frozen() ledger {
 	l := h.ledger
 	l.Permits.freeze()
 	l.Watches = copyMap(l.Watches)
+	for _, d := range l.Watches {
+		d.Ports = slices.Clone(d.Ports)
+	}
 	l.Claims = copyMap(l.Claims)
 	l.freezeCampaigns()
 	l.Conversions = maps.Clone(l.Conversions)

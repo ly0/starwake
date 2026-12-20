@@ -105,6 +105,9 @@ func (t *workTx) yardPlan() string {
 	if r.Action == "yardLeap" {
 		return t.startSling(original)
 	}
+	if r.Action == "yardPorts" {
+		return t.decidePorts(original)
+	}
 	x := original.clone()
 	if x.managedDen() {
 		if why := x.handleDen(t); why != "" {

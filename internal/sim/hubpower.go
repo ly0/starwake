@@ -81,7 +81,9 @@ func (h *clearingHouse) localSources(x *stead, now int64) *hubBudget {
 		v.Potential += planetFlux(x.Realm, i).Power
 	}
 	for _, m := range h.Yards {
-		if m.Realm != x.Realm || m.Corporation != x.Corporation || m.model().Role != "anchor" {
+		// A commissioned orbital feeds its own star. The owner controls
+		// customs and reagent collection, not the local utility connection.
+		if m.Realm != x.Realm || m.model().Role != "anchor" {
 			continue
 		}
 		for _, at := range []int64{m.Finish, m.Ready, m.Retirement, m.MaxAge} {

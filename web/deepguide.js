@@ -20,7 +20,8 @@ const tags = {
   habitat: '设施',
 }
 export const isPost = (e) => e && (e.kind === 'habitat' || e.kind === 'depot')
-export const nearVerb = (e) => kiosk(e)?'兑换':e && tags[e.kind]
+export const orbitalVerb = (e) => e?.variant===6833?'吊港':e?.variant===5129?'中枢':(e?.variant===5034||e?.variant===5035)?'栖舱':''
+export const nearVerb = (e) => kiosk(e)?'兑换':(isPost(e)&&orbitalVerb(e))||e && tags[e.kind]
 export function focalPoint(s) {
   const kind = reachKind(s.scene?.sector.orbit)
   if(kind===21)return s.entities.find(e=>e.kind==='station')

@@ -57,8 +57,8 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 			if z.info.Security == 0 {
 				return "零安主权区使用轨道吊港"
 			}
-		} else if z.info.Security != 0 || !h.holdsSystem(x.Corporation, x.Realm) {
-			return "轨道吊港需要本军团控制的零安主权星系"
+		} else if z.info.Security != 0 || !validSector(x.Realm) {
+			return "轨道吊港需要可争夺主权的零安星系"
 		}
 	case x.well():
 		if x.security() >= .5 {

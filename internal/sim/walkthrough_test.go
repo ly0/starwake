@@ -40,6 +40,11 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "orbital" {
+		r := orbitalTrial(t, w, clock)
+		saveChartFixture(t, w, path, r.p...)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "mandate" {
 		r := charterField(t, w, clock, 80, 80, 80)
 		saveChartFixture(t, w, path, r.p...)

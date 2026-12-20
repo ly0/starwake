@@ -372,6 +372,7 @@ func (z *sector) runClaim(x *stead, b *yardActor, u mandateVotes, now int64) {
 			g.note(now, x.Realm, "接管完成 · "+v.Title, 0)
 			a.note(now, g.Name+" 接管 "+v.Title, 0)
 			h.recheckDefense(now)
+			h.recordPorts(v, now)
 			w.alertAssembly(a)
 			z.syncPost(v, now)
 			z.announce(a.Tag + " 完成接管 · " + v.Title)

@@ -1,3 +1,4 @@
+import { orbitalRights } from './orbitrights.js'
 import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
@@ -176,6 +177,7 @@ export function source(s, v) {
 function modes(y, d, model) {
   const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案' }
   if (d && !d.attached && !d.chain) {
+    if (y.mandate?.hub===d.id) base.orbitals = '吊港处置'
     if (model?.role === 'derrick') {
       base.well = '自动月井'
       if (d.admin && y.well?.legacy) base.rack = '装配'
@@ -438,7 +440,7 @@ function bodyCard(s, v, b, y, d) {
     free = d.attached ? 0 : y.storage
   const live = d.ready && d.warm
   return `<div class="ct-card">
- ${d.siege?warPanel(s,d):''}
+ ${d.siege?warPanel(s,d,y.mandate):''}
  ${title('设施状态', '编号 ' + d.id)}
  ${badge(s, a, true)}
  <div class="ct-facts">
@@ -1093,6 +1095,7 @@ function safety(s, v, b, y) {
 const lunar = (s, v, b, y, d) => lunarWorks(s, v, b, y, d, accessAt(b, y, d))
 const well = (s, v, b, y, d) => automatedWell(s, v, b, y, d, accessAt(b, y, d), fieldStock, localSale)
 const panes = {
+  orbitals: orbitalRights,
   workforce: (s, v, b, y, d) => workforce(s, v, b, y, d, accessAt(b, y, d)),
   archives: archiveRoll,
   anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
@@ -1129,6 +1132,7 @@ function changePost(c, n, tab) {
   const { v } = c
   clearDraft(v)
   v.focusPost = n
+  delete v.writPorts
   delete v.upgradeRow
   v.moonPage = 0
   v.yardTab = tab || 'home'
@@ -1153,6 +1157,7 @@ export function signed(c, m) {
     v.yardTab = 'home'
     v.fields = {}
   }
+  if (m.done === 'yardPorts') {delete v.writPorts; c.s.request('social', { note: c.s.search || '' })}
   if (m.done === 'yardWorkforce') clearDraft(v)
   if (m.done === 'yardPrioritize') v.upgradeRow = m.request.link || 0
   if (m.done === 'yardRemove') delete v.upgradeRow
@@ -1502,12 +1507,12 @@ function register(s, v, b, y, d) {
  </div>`
 }
 
-function warPanel(s,d){
+function warPanel(s,d,m){
  const chain=s.entities.find(e=>e.id===d.ref)?.chain||d.siege
  return `<section class="wc-status">${title('联盟主权','['+esc(d.siege.holding)+']')}
  ${relayPlate(s,chain,s.self.systems?.runs?.find(r=>r.target===d.ref))}
  ${d.scuttle?pair('中枢自毁',when(s,d.scuttle),'ct-gold'):''}
- ${pads(go('guild','查看星座战役',{tab:'campaign',warSite:d.id},'small primary'))}</section>`
+ ${pads(go('guild','查看星座战役',{tab:'campaign',warSite:d.id},'small primary'),m?tab('postTab','吊港处置'+(m.ports.length?' · '+m.ports.length:''),{k:'orbitals'},'small'):'')}</section>`
 }
 function warControls(s,b,d){
  const active=d.scuttle>0

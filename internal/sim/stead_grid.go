@@ -24,6 +24,10 @@ func (x *stead) shielded(now int64) bool {
 // or by the director's countdown. Retire the local actor and its live
 // capture links together. Never replay an explosion for a new arrival.
 func (z *sector) missingPost(id int64) {
+	if b := z.posts[id]; b != nil && b.Variant == orbitalLift {
+		z.impact(&b.Entity, &b.Entity, "shatter", 0)
+		z.announce(b.Name + " · 轨道吊港已拆毁")
+	}
 	if b := z.posts[id]; b != nil && b.Variant == jurisdictionHub {
 		z.stopLinks(id)
 		if b.Chain != nil && b.Chain.War != nil {

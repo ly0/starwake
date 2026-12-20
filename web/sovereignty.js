@@ -1,5 +1,6 @@
 import { button, go, empty } from './controls.js'
 import { escapeHTML as esc, num, icon } from './icons.js'
+import { stars, regions, groups } from './galaxy.js'
 import { timer } from './ui.js'
 
 const hour = (n) => String(n).padStart(2, '0') + ':00'
@@ -80,6 +81,17 @@ function locked(q, now, caption) {
   const [l, r] = ranges(q)
   return `<div class="sov-period"><small>${caption} · ${fixed(q.factor)}×</small><strong>${stamp(l, true)} – ${stamp(r, true)}</strong><span>${l > now ? '距开放 ' + timer(l, '开放中') : '剩余 ' + timer(r, '已结束')}</span></div>`
 }
+function sortKey(row) {
+  const star = stars[row.realm]
+  return [row.name,regions[star?.region]?.name,groups[star?.group]?.name,row.owner].filter(Boolean).join(' ').toLowerCase()
+}
+function orbitList(row,now) {
+ const star=stars[row.realm]
+ const system=esc([regions[star?.region]?.name,groups[star?.group]?.name].filter(Boolean).join('　·　'))
+ const waiting=row.until>now
+ return `<div class="ow-jurisdiction"><span>${system}</span>${row.orbitals?`<b>${waiting?'可处理 '+(row.pending||0)+' 座　'+timer(row.until,'处置期已过'):'处置期已过'}</b>`:''}
+ ${go('industry',row.orbitals?'吊港处置':'辖区中枢',{tab:'estates',focusPost:row.hub,yardTab:row.orbitals?'orbitals':'home'},'small')}</div>`
+}
 function readout(row, book, a) {
   const now = a.clock
   const raw =
@@ -97,6 +109,7 @@ function readout(row, book, a) {
   return `<section class="sov-report" data-realm="${row.realm}">
  <div class="sov-rail"><div><strong>${esc(row.name)}</strong><small>${row.capital ? '首都 +2.0　' : ''}基础 1.0　总计 ${fixed(raw)}×${raw > 60 ? '，按 6.0× 结算' : ''}</small></div>
  <div>${go('map', '查看星图', { tab: 'planner', destination: row.realm, theme: 'sovereignty' }, 'small')}${order}</div></div>
+ ${orbitList(row,now)}
  <div class="sov-metrics">
  ${metric('战略', row.strategic, (now - row.since) / 86400, book.strategic, '天', book.calendar, '自 ' + stamp(row.since) + ' 连续控制')}
  ${metric('军事', row.military, row.fleet, book.fleet, '艘', book.bonus, '有效 ' + num(Math.floor(row.fleet * 10) / 10) + '　累计 ' + num(row.kills) + ' 艘')}
@@ -124,7 +137,9 @@ export function defenseBoard(a, v) {
   const b = a.defense
   if (!b) return empty('正在调取防御纪要')
   const rows = b.rows || []
-  const chosen = rows.find((r) => r.realm === v.sovRealm) || rows[0]
+  const terms=String(v.query||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const matches=terms.length? rows.filter(row=>terms.every(t=>sortKey(row).includes(t))):rows
+  const chosen = matches.find((r) => r.realm === v.sovRealm) || matches[0]
   const find = (id) => esc(rows.find((r) => r.realm === id)?.name || '未指定')
   const head = `<div class="sov-command">
  <div>${icon('flag', 18)}<div><small>联盟首都 · ${rows.length} 处辖区</small>
@@ -138,16 +153,19 @@ export function defenseBoard(a, v) {
     const t = start + 21600 * i
     return '<span>' + String((t / 3600) % 24).padStart(2, '0') + '</span>'
   }).join('')
-  return `<section class="sov-desk">${head}${
+  const search=rows.length?`<form class="ow-find" data-form="pactSearch">
+ <input autocomplete="off" name="q" aria-label="搜索主权辖区" placeholder="星域、星座、星系或军团标识" maxlength="30" value="${esc(v.query||'')}">
+ <button class="btn small">查找</button>${button('pactJump','重置',{kind:9},'small text')}<small>${matches.length} / ${rows.length} 处</small></form>`:''
+  return `<section class="sov-desk">${head}${search}${
     chosen
       ? `<div class="sov-scale"><span>星系 / 军团</span><span>倍率</span><span>受攻窗口</span><span class="sov-axis">${ticks}</span></div>
- <div class="sov-list">${rows.map((r) => sight(r, a.clock, r === chosen, start)).join('')}</div>
+ <div class="sov-list">${matches.map((r) => sight(r, a.clock, r === chosen, start)).join('')}</div>
  <div class="sov-guide"><span>${stamp(a.clock, true)} UTC</span><span>白线 当前时间　金线 中点　浅色 下一轮</span></div>
  ${readout(chosen, b, a)}`
-      : empty(
+      : rows.length ? empty('没有匹配的辖区','可用星域、星座、星系名称或军团标识搜索。',button('pactJump','查看全部',{kind:9},'small')) : empty(
           '暂无主权辖区',
           '请在本联盟控制的零安星系完成辖区中枢锚定。',
-          go('stead', '打开远港设施', {}, 'small'),
+          go('industry', '打开远港设施', {tab:'estates'}, 'small'),
         )
   }
  ${levelsTable(b)}</section>`

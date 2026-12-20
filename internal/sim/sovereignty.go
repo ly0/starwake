@@ -44,6 +44,7 @@ func (q watchPeriod) valid() bool {
 }
 
 type sectorWatch struct {
+	Ports     []disposition `json:"ports,omitempty"`
 	lastAlarm int64
 	Secure    int64       `json:"secure,omitempty"`
 	Scuttle   int64       `json:"scuttle,omitempty"`
@@ -161,6 +162,9 @@ func (l *ledger) validateDefense() error {
 	for i, d := range l.Watches {
 		if d == nil || !validSector(i) || d.Secure < 0 || d.Secure >= 1<<44 || d.Scuttle < 0 || d.Scuttle >= 1<<44 || d.League <= 0 || d.Hub < 1 {
 			return errors.New("invalid sovereignty watch")
+		}
+		if !l.validPorts(i, d) {
+			return errors.New("invalid orbital disposition")
 		}
 		x := l.Yards[d.Hub]
 		if x == nil || (d.Scuttle != 0 || d.Secure != 0) && (l.Network.Frontier[i] == nil || l.Network.Frontier[i].Nexus != x.ID || d.Secure != 0 && d.Secure <= d.Since || d.Scuttle != 0 && d.Scuttle <= d.Since) || x.Realm != i || x.Retirement != 0 || d.League != l.workforceOwner(x) || d.Since < x.Finish || d.Since <= 0 || d.At < d.Since || d.At >= 1<<44 ||
@@ -317,6 +321,9 @@ type publicDefense struct {
 }
 type defenseRow struct {
 	publicDefense
+	Orbitals int     `json:"orbitals,omitempty"`
+	Pending  int     `json:"pending,omitempty"`
+	Until    int64   `json:"until,omitempty"`
 	Hub      int64   `json:"hub"`
 	Name     string  `json:"name"`
 	Owner    string  `json:"owner"`
@@ -365,7 +372,19 @@ func (h *clearingHouse) defenseReport(a *alliance, now int64) *defenseSheet {
 		}
 		x := h.Yards[d.Hub]
 		fleet, ore := d.balances(now)
-		b.Rows = append(b.Rows, defenseRow{h.watchCard(i, d, now), d.Hub, realmName(i), h.Network.Charters[x.Corporation].Tag, d.Since, d.Override, d.Through != 0, fleet, ore, d.Kills, d.Litres})
+		row := defenseRow{publicDefense: h.watchCard(i, d, now), Hub: d.Hub, Name: realmName(i), Owner: h.Network.Charters[x.Corporation].Tag, Since: d.Since, Override: d.Override, Delayed: d.Through != 0, Fleet: fleet, Ore: ore, Kills: d.Kills, Litres: d.Litres}
+		if len(d.Ports) > 0 {
+			row.Orbitals = len(d.Ports)
+			row.Until = d.Since + sovDay
+			if now < row.Until {
+				for _, entry := range d.Ports {
+					if h.portState(h.Yards[entry.Port], entry, d, now) == "" {
+						row.Pending++
+					}
+				}
+			}
+		}
+		b.Rows = append(b.Rows, row)
 	}
 	slices.SortFunc(b.Rows, func(x, y defenseRow) int {
 		if x.Capital != y.Capital {
