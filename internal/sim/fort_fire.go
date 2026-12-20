@@ -179,7 +179,7 @@ func (z *sector) advanceDecks() {
 }
 
 func (z *sector) setLoaded() {
-	active := len(z.ordnance) > 0 || len(z.wallFlights) > 0 || len(z.arcs) > 0 || len(z.ripples) > 0 || len(z.wakes) > 0 || len(z.shocks) > 0
+	active := len(z.patrols) > 0 || len(z.ordnance) > 0 || len(z.wallFlights) > 0 || len(z.arcs) > 0 || len(z.ripples) > 0 || len(z.wakes) > 0 || len(z.shocks) > 0
 	if z.ballistic.Swap(active) != active {
 		if active {
 			z.world.loadedGrids.Add(1)

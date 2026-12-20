@@ -101,7 +101,7 @@ func (z *sector) fastRecovery(p *pilot, d *sortie, home *Entity, vel envelope, g
 // the rotation of its nose. A blocked landing light gets a safe alternate.
 func (z *sector) landingLight(p *pilot, d *sortie, home *Entity) (axis3, bool) {
 	lock := launchLock(p, home, d.tube, 0)
-	if home != &p.ship && d.berth != (axis3{}) {
+	if (p == nil || home != &p.ship) && d.berth != (axis3{}) {
 		lock = flightLock{out: d.berth}
 	}
 	origin := flightCenter(home)
@@ -144,7 +144,7 @@ func (z *sector) recoverFlight(p *pilot, d *sortie, home *Entity, vel envelope, 
 	// Capture only after braking, never just because a boosted flight
 	// crosses the mouth of a tube at high speed.
 	motion := d.helm.velocity
-	if home == &p.ship {
+	if p != nil && home == &p.ship {
 		motion = motion.sub(p.velocity)
 	}
 	return flightCenter(&d.Entity).sub(point).length() <= tubeCapture &&

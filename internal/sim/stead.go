@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Hangar      *stationHangar       `json:"hangar,omitempty"`
 	Bank        stationCell          `json:"bank,omitzero"`
 	PrismLoads  map[string]int       `json:"prismLoads,omitempty"`
 	Azimuth     int                  `json:"azimuth,omitempty"`
@@ -106,6 +107,7 @@ func (x *stead) clone() *stead {
 		plan.Peers = slices.Clone(plan.Peers)
 		y.Transport = &plan
 	}
+	y.Hangar = x.Hangar.clone()
 	y.Parts = slices.Clone(x.Parts)
 	y.Lunar = x.Lunar.copy()
 	y.Pump = x.Pump.copy()
@@ -565,7 +567,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 			return false
 		}
 	}
-	if len(x.Guests) > 64 || len(x.Parts) > 256 || len(x.Jobs) > 128 || !x.Locker.valid(maxDeposit) || !x.Locker.fitsSavedRoom(x.room()) || len(x.Vault) > 256 {
+	if !x.checkHangar() || len(x.Guests) > 64 || len(x.Parts) > 256 || len(x.Jobs) > 128 || !x.Locker.valid(maxDeposit) || !x.Locker.fitsSavedRoom(x.room()) || len(x.Vault) > 256 {
 		return false
 	}
 	for id, n := range x.Guests {

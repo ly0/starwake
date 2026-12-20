@@ -204,6 +204,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	}
 	z.flyCrew(frame)
 	z.advanceDecks()
+	z.flyStation(frame)
 	z.advanceOrdnance()
 	z.advanceEffects(frame)
 	for _, p := range z.pilots {

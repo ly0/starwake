@@ -59,6 +59,7 @@ type wallUnit struct {
 	Volley    int            `json:"volley"`
 }
 type deckStatus struct {
+	Hangar    *hangarRead `json:"hangar,omitempty"`
 	Sail      *portBoard  `json:"sail,omitempty"`
 	Post      int64       `json:"post"`
 	Host      string      `json:"host"`
@@ -82,6 +83,7 @@ func (z *sector) releaseDeck(d *fireDeck, why string) {
 	if d == nil || z.fireDecks[d.post] != d {
 		return
 	}
+	z.handBack(d)
 	delete(z.fireDecks, d.post)
 	p := d.helm
 	if p != nil && p.grid == z && z.players[p.ID] == p {
@@ -150,6 +152,9 @@ func (z *sector) wallPolicy(e *Entity, now int64, area bool) string {
 	case "pirate", "raider", "warden", bombKind:
 		return ""
 	case "player", "drone":
+		if z.stationWing(e) != nil {
+			return "建筑城防中队 · 安全联锁"
+		}
 		p := z.principal(e)
 		if p == nil || p.Docked && e.Kind == "player" || (!area && p.masked()) || p.crossing() || p.Action == "slip" {
 			return "目标不可用"
@@ -255,6 +260,7 @@ func (z *sector) deckReading(p *pilot, now, ms int64) *deckStatus {
 	v.meter(x, ms)
 	out.Spec = &v
 	out.Sail = z.portOffers(x, p, now)
+	out.Hangar = z.flightRead(x, d, now)
 	out.Stock = stockpile{}
 	for i := siegeFirst; i <= lastWallCode; i++ {
 		if wallStock(product(i)) && x.Locker[i] > 0 {
@@ -390,6 +396,10 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 	z.updateWallLock(d, base, v, false)
 	ms := z.world.gateTime()
 	switch c.Mode {
+	case "tubeLoad", "tubeUnload", "tubeLaunch", "tubeAll", "tubeRecall", "tubeRecallAll", "tubeHold", "tubeOrbit", "tubeBurst", "tubeEngage", "tubeMove", "tubeSpecial":
+		if why := z.flightOrder(h, x, d, c, now); why != "" {
+			return why
+		}
 	case "escort":
 		if why := z.dispatchPier(h, x, p, c, now); why != "" {
 			return why
@@ -405,7 +415,12 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 		d.clear(c.Target)
 	case "cease":
 		clear(d.repeats)
-		p.notice("停止全部连续发射 · 在途弹药继续飞行")
+		for _, f := range z.patrols {
+			if f.post == d.post && f.watch == d.token && f.mode == "engage" {
+				f.holdFire()
+			}
+		}
+		p.notice("建筑武器和中队停止开火 · 在途弹药继续飞行")
 	case "halt":
 		if _, ok := d.repeats[c.Slot]; !ok {
 			return "该机架未在连续发射"

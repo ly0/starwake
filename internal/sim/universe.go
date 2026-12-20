@@ -277,6 +277,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 		return err
 	}
 	l.upgradeBatteries()
+	l.berthWings(w.now())
 	l.FleetEdition = fleetEdition
 	w.hub.ledger = l
 	w.hub.optics = nil

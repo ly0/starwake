@@ -110,6 +110,14 @@ func (z *sector) pierDefense(c *escortRoute, frame uint64) {
 		if role == "repair" && z.resupplyPier(c, u) {
 			continue
 		}
+		if target := z.pierCounterfire(c, u, role, reach); target != nil {
+			u.Action, u.Target = "attack", target.ID
+			if u.cooldown == 0 && z.energize(&u.Entity, 3) {
+				u.cooldown = interval
+				z.hitStationWing(target, &u.Entity, z.npcHit(&u.Entity, dmg+2*(c.Level-1)), "pulse")
+			}
+			continue
+		}
 		u.Action, u.Target = "attack", c.ID
 		if u.cooldown != 0 || !z.npcAccepts(&u.Entity, c.ID) || distance(&u.Entity, &c.vessel) > z.npcReach(&u.Entity, reach) || !z.energize(&u.Entity, 3) {
 			continue

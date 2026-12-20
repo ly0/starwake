@@ -309,6 +309,9 @@ func (z *sector) airborne(e *Entity) (*pilot, *airUnit, *sortie) {
 	if e == nil || e.Kind != "drone" {
 		return nil, nil, nil
 	}
+	if a := z.stationWing(e); a != nil {
+		return nil, &a.unit, &a.sortie
+	}
 	p := z.players[e.Principal]
 	if p != nil {
 		for id, v := range p.air {

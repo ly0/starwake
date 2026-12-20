@@ -171,6 +171,7 @@ export const statNames = {
   storage: '存储容量',
   support: '支援中队',
   tubes: '发射管',
+  airStore: '城防机库',
   unanchor: '解锚时间',
   wild: '无安修正',
   amp: '放大系数',
@@ -391,6 +392,7 @@ export function statValue(s, a, key, n) {
   if(key==='composition')return 'LM-'+String(n+1).padStart(2,'0')
   if(key==='moonGrade')return ['','常规','富集','辉耀'][n]
   if(key==='rarity')return 'R'+n
+  if(key==='airStore')return num(n)+' m³'
   if(key==='wellCap')return num(n)+' m³'
   if(key==='moonRange')return num(n)+' km'
   if(key==='scanSeconds'||key==='wellCycle')return num(n)+' 秒'

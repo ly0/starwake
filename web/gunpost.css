@@ -833,7 +833,7 @@ body.fort-control > #disconnected {
   #gunpost .bp-left {
     display: none;
   }
-  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics'], [data-drawer='hangar']) .bp-left {
     display: block;
     width: 273px;
     background: var(--bp-deep);
@@ -884,7 +884,7 @@ body.fort-control > #disconnected {
   #gunpost .bp-center {
     bottom: calc(var(--bp-bottom) + 50px);
   }
-  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics'], [data-drawer='hangar']) .bp-left {
     max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
   }
   #gunpost :is(.bp-traffic, .bp-feed) {
@@ -926,7 +926,7 @@ body.fort-control > #disconnected {
     max-height: calc(100% - var(--bp-top) - var(--bp-bottom) - 54px);
     overflow-y: auto;
   }
-  #gunpost:is([data-drawer='mag'], [data-drawer='optics']) .bp-left {
+  #gunpost:is([data-drawer='mag'], [data-drawer='optics'], [data-drawer='hangar']) .bp-left {
     width: min(315px, calc(100vw - 12px));
   }
   #gunpost .bp-keys button[data-bp='list'] {

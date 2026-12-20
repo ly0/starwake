@@ -11,9 +11,11 @@ const (
 	fireEdition = 3
 )
 
-func arcGun(a *article) bool             { return a != nil && a.ID == arcUnit }
-func arcRig(a *article) bool             { return a != nil && (a.ID == 5468 || a.ID == 5485) }
-func (s fireSolution) fromBattery() bool { return s.unit == arcUnit || wallStock(product(s.charge)) }
+func arcGun(a *article) bool { return a != nil && a.ID == arcUnit }
+func arcRig(a *article) bool { return a != nil && (a.ID == 5468 || a.ID == 5485) }
+func (s fireSolution) fromBattery() bool {
+	return s.unit == arcUnit || wallStock(product(s.charge)) || stationCraft(product(s.unit))
+}
 
 // Called only after validating against the recorded edition. A legacy
 // integrated rig increased structure HP; preserve damaged fractions, including

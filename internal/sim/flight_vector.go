@@ -38,7 +38,9 @@ func (z *sector) flyToPoint(p *pilot, d *sortie, home *Entity, vel envelope) {
 	if !z.openVector(p, d, home, f, end) {
 		d.mode, d.Action = "hold", "idle"
 		d.helm.burn, d.helm.lane = manoeuvre{}, nil
-		p.notice("中队航点已被占用 · 停止推进")
+		if p != nil {
+			p.notice("中队航点已被占用 · 停止推进")
+		}
 		wingSpace(p, &d.npc, home, nil).sweep(&d.npc, f, start)
 		return
 	}

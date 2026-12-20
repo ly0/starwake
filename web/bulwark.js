@@ -96,7 +96,12 @@ export function bulwark(glass, buttons, canvas) {
   function use(v, t, pier, route) {
     chain = route || []
     piercing = pier
-    if (camera && (camera !== pier?.id || ['safe', 'lost'].includes(pier.phase))) reset()
+    if (
+      camera &&
+      !v?.hangar?.tubes.some((u) => u.live === camera) &&
+      (camera !== pier?.id || ['safe', 'lost'].includes(pier.phase))
+    )
+      reset()
     current = v
     target = t?.id || ''
     host = v?.host || ''
@@ -215,7 +220,12 @@ export function bulwark(glass, buttons, canvas) {
       : missile
         ? []
         : active.filter(
-            (c) => c.id === target || c.left >= 0 || inbound.has(c.id) || c.id === piercing?.id,
+            (c) =>
+              c.id === target ||
+              c.left >= 0 ||
+              inbound.has(c.id) ||
+              c.id === piercing?.id ||
+              c.id === camera,
           )
     marks.sort((a, b) => Number(b.id === target) - Number(a.id === target))
     const used = new Set()

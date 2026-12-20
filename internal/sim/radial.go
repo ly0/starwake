@@ -157,6 +157,10 @@ func (z *sector) ringLiability(p *pilot, e *Entity, now int64) (string, bool) {
 	}
 	switch e.Kind {
 	case "player", "drone":
+		if z.stationWing(e) != nil {
+			risk := z.liability(p, e, now)
+			return risk, risk != forbidden
+		}
 		q := z.principal(e)
 		if q == nil || q.Hull <= 0 || q.Docked || q.crossing() || q.Action == "slip" || q.receiving() {
 			return "", false

@@ -2,7 +2,7 @@ package sim
 
 import "math"
 
-// A sortie belongs to a pilot even when the launch tube is on a structure.
+// Flight paths are shared by ship pilots and a station's own deck crew.
 // Only the server selects a tube, computes the outward bearing and checks
 // the exit. These are transient flight assignments, not extra owned items.
 type launchRail struct {
@@ -50,6 +50,25 @@ func (l flightLock) marker(radius float64) axis3 {
 }
 
 func launchLock(p *pilot, host *Entity, tube, serial int) flightLock {
+	if p == nil {
+		// Station tubes are spread across the two sides of the service deck.
+		// Departure keeps to its horizontal plane even at nonzero azimuth.
+		nose := host.Face
+		if !nose.valid() {
+			nose = initialHeading
+		}
+		forward := nose.vector()
+		side := axis3{z: 1}.cross(forward).direction()
+		if side.length() < .5 {
+			side = axis3{y: 1}
+		}
+		forward = side.cross(axis3{z: 1}).direction()
+		yaw := float64((tube-1)/2-1) * .195
+		if tube%2 == 0 {
+			side = side.mul(-1)
+		}
+		return flightLock{out: side.add(forward.mul(yaw)).direction()}
+	}
 	if host == &p.ship && tube > 0 {
 		if locks := carrierGalleries[p.Active]; tube <= len(locks) {
 			f := locks[tube-1]
@@ -138,7 +157,9 @@ func (z *sector) planRail(p *pilot, u *airUnit, group []launchRail) (launchRail,
 			rail.tube++
 		}
 	}
-	home := z.launchBase(p, rail.post)
+	return z.clearRail(p, u, group, z.launchBase(p, rail.post), rail)
+}
+func (z *sector) clearRail(p *pilot, u *airUnit, group []launchRail, home *Entity, rail launchRail) (launchRail, bool) {
 	origin := flightCenter(home)
 	flight := freeFlight{z.solid(), craftRadius(u.Model), z.limitKM()}
 	admissible := func(at axis3) bool {
@@ -148,7 +169,7 @@ func (z *sector) planRail(p *pilot, u *airUnit, group []launchRail) (launchRail,
 		if at.sub(origin).length() < approachRadius(home)+flight.radius {
 			return false
 		}
-		if home != &p.ship && at.sub(p.position()).length() < approachRadius(&p.ship)+flight.radius {
+		if p != nil && home != &p.ship && at.sub(p.position()).length() < approachRadius(&p.ship)+flight.radius {
 			return false
 		}
 		return true
@@ -182,9 +203,16 @@ func (z *sector) planRail(p *pilot, u *airUnit, group []launchRail) (launchRail,
 				return false
 			}
 		}
-		for _, d := range p.air {
+		for _, d := range z.patrols {
 			if flightCenter(&d.Entity).sub(at).length() < craftRadius(d.Variant)+flight.radius+.025 {
 				return false
+			}
+		}
+		if p != nil {
+			for _, d := range p.air {
+				if flightCenter(&d.Entity).sub(at).length() < craftRadius(d.Variant)+flight.radius+.025 {
+					return false
+				}
 			}
 		}
 		return true

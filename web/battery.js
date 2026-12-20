@@ -296,7 +296,7 @@ export function contact(s, v, t, src, track) {
           warden: '守卫',
           raider: '袭击者',
           guard: '执法舰',
-          drone: '无人机',
+          drone: item(s, e?.variant)?.branch === 'fighter' ? '舰载机中队' : '无人机',
           vacant: '空舰',
           bomb: '炸弹',
         }[e?.kind]

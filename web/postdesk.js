@@ -3,6 +3,7 @@ import { relayBoard, relayDesk, chooseRelay } from './relayboard.js'
 import { schedulePanel, reagentCard } from './silobook.js'
 import { orbitalRights } from './orbitrights.js'
 import { towerID, radioTerms, radioDetail, systemPanel, radioGuide } from './radioboard.js'
+import { wingDepot } from './wingdepot.js'
 import { clockPanel } from './watchscan.js'
 import { canObserve } from './deepguide.js'
 import { claimCourse, relayPlate } from './claimline.js'
@@ -197,6 +198,7 @@ function modes(y, d, model) {
       if (d.admin && !d.indoor) base.rack = model?.role === 'hub' ? '装配与供能' : '装配'
       if (d.admin && model?.role === 'hub') base.workforce = '人力运输'
       if (d.admin && model?.role === 'log') base.register = '存证'
+      if (d.admin && model?.stats?.airStore) base.airStore = '城防机库'
       base.custody = '仓库'
       if (!d.mobile) {
         base.deals = '交易'
@@ -1153,6 +1155,7 @@ const panes = {
   deploy,
   home,
   rack,
+  airStore: (s,v,b,y,d) => wingDepot(s,v,b,y,d,work,accessAt(b,y,d)),
   custody,
   deals,
   workshop,

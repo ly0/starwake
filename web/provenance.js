@@ -89,7 +89,12 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.id>=5363&&a.id<=5369){
+  if(a.branch==='fighter'&&a.stats?.bay===1){
+    headline='港务采购 · 城防舰载机'
+    const kind=({light:'轻型',support:'支援',heavy:'重型'})[a.role]
+    hint='每管满编 '+a.stats.count+' 架。管理员在「远港设施 → 城防机库」调入备机，值班员在「驻港火控 → 中队」选择'+kind+'管位装载。使用建筑编制，不占驾驶员舰船的机库。'
+    kit=book.articles.filter(m=>m.stats?.airStore&&m.stats[a.role]).map(m=>m.id)
+  }else if(a.id>=5363&&a.id<=5369){
     const k=a.stats
     headline='建筑中槽 · 涟波投射'
     hint=(k.secMax?'低安、零安和虫洞可上线。':'限零安和虫洞上线。')+'同型限一台。无需锁定，标定距建筑外缘 '+k.reach/1000+' km 内的坐标，预警 '+k.warningMS/1000+' 秒后影响半径 '+k.radiusM/1000+' km 的空域。'+ripples[a.id][2]+' 每轮 '+num(k.drawGJ)+' GJ。目标可以提前飞离，友舰可能进入。'

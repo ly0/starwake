@@ -29,7 +29,9 @@ func wingSpace(p *pilot, d *npc, host, aim *Entity) deckSpace {
 		}
 	}
 	add(host)
-	add(&p.ship)
+	if p != nil {
+		add(&p.ship)
+	}
 	add(aim)
 	return space
 }

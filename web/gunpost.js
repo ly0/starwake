@@ -1,3 +1,4 @@
+import { flightWatch } from './flightwatch.js'
 import { processorDeck } from './stationoptics.js'
 import { deckOrders } from './deckorders.js'
 import { updateDOM } from './controls.js'
@@ -92,6 +93,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     v,
     t,
     r
+  const wing = flightWatch()
   let drawer = ''
   const dismiss = () => {
     if (box.open) box.close()
@@ -214,6 +216,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     selection = ''
     filter = false
     drawer = ''
+    wing.reset()
     orders.reset()
     loads.clear()
     lens.reset()
@@ -338,7 +341,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     s.arcPlot = route && !discharge ? route : null
     write('escort', escortStrip(s, v, t, src, lens.camera()))
     const optics = u.optics?.items.length
-    if (drawer === 'optics' && !optics) drawer = ''
+    if ((drawer === 'optics' && !optics) || (drawer === 'hangar' && !v.hangar)) drawer = ''
+    const tubes = v.hangar?.tubes || []
+    const sorties = tubes.filter((u) => u.live)
+    const air = drawer === 'hangar' && s.products ? wing.render(s, v, src, t, lens.camera()) : null
     write(
       'top',
       `<strong>${icon('target', 24)}驻港火控</strong>
@@ -346,8 +352,9 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
  <div class="bp-spec"><span>扫描 ${u.resolution} mm</span><span>锁距 ${metres(u.distance)}</span>
  <span>通道 ${watch.length} / ${u.locks}</span></div>
  ${optics ? control('optics', icon('equipment', 16) + '<span>改装 </span>' + optics, '', 'bp-optics', `aria-label="驻防改装" aria-expanded="${drawer === 'optics'}"`) : ''}
+ ${tubes.length ? control('hangar', icon('drone', 17) + '<span>中队</span><b>' + sorties.length + ' / ' + tubes.length + '</b>', '', 'fw-toggle', `aria-label="城防中队" title="城防中队 [G] · ${sorties.length} 队在外" aria-expanded="${drawer === 'hangar'}"`) : ''}
  <div class="bp-shield" title="建筑武器保持完全保护，无法解除">${icon('shield', 15)}<span>完全保护</span></div>
- ${control('release', icon('undock', 15) + '交还火控', '', 'bp-leave', 'title="交还火控 [Esc] · 在途弹药将继续飞行"')}`,
+ ${control('release', icon('undock', 15) + '交还火控', '', 'bp-leave', 'title="交还火控 [Esc] · 召回中队，在途弹药继续飞行"')}`,
     )
     write(
       'lenses',
@@ -393,15 +400,16 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     write('track', contact(s, v, t, src, lens.track()))
     write(
       'left',
-      balance(v, r) +
-        (s.products
-          ? drawer === 'optics'
-            ? processorDeck(s, v)
-            : dataPanel(s, v, r, picked, t, src)
-          : titleCatalog()),
+      air?.panel ||
+        balance(v, r) +
+          (s.products
+            ? drawer === 'optics'
+              ? processorDeck(s, v)
+              : dataPanel(s, v, r, picked, t, src)
+            : titleCatalog()),
     )
-    write('weapons', hardware(s, v, r))
-    write('fire', status(s, v, t, r, src))
+    write('weapons', air?.tubes || hardware(s, v, r))
+    write('fire', air?.bar || status(s, v, t, r, src))
     root.dataset.drawer = drawer
     root.dataset.firing = String(repeat)
     const flights = (s.scene?.hazards || []).filter((h) => wallRound(h) && h.sender === v.host)
@@ -424,7 +432,10 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
             : '',
     )
     const hit = s.impacts?.findLast(
-      (e) => e.source === v.host && e.amount > 0 && performance.now() * 0.001 - e.start < 2.8,
+      (e) =>
+        (e.source === v.host || sorties.some((u) => u.live === e.source)) &&
+        e.amount > 0 &&
+        performance.now() * 0.001 - e.start < 2.8,
     )
     write(
       'feed',
@@ -514,6 +525,11 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     const button = e.target.closest('button')
     if (!button || button.disabled || !active()) return
     const d = button.dataset
+    if (d.bp?.startsWith('tube') || d.bp?.startsWith('fw')) {
+      if (drawer !== 'hangar' || box.open || deck()?.session !== session) return
+      wing.handle(e, button, v, t, lens, signal, toast)
+      return sync()
+    }
     switch (d.bp) {
       case 'manifest':
         if (box.open || !v.sail || v.sail.reason || !s.catalog?.convoys) return
@@ -561,6 +577,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         lens.reset(!lens.track())
         drawer = ''
         break
+      case 'hangar':
       case 'mag':
       case 'optics':
       case 'list':
@@ -606,6 +623,19 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       lens.reset(!lens.track())
       drawer = ''
       return sync()
+    }
+    if (e.code === 'KeyG' && v.hangar) {
+      drawer = drawer === 'hangar' ? '' : 'hangar'
+      return sync()
+    }
+    if (drawer === 'hangar' && v.hangar) {
+      if (e.code === 'KeyR') el('fire').querySelector('[data-bp="tubeRecall"]')?.click()
+      if (/^F[1-5]$/.test(e.key)) {
+        const i = +e.key.slice(1) - 1
+        if (v.hangar.tubes[i]) wing.pick(i)
+        sync()
+      }
+      return
     }
     if (e.code === 'KeyR' && r) return order('load')
     if (/^F[1-8]$/.test(e.key)) {

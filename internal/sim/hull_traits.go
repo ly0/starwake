@@ -189,7 +189,7 @@ func (u *airUnit) incoming(damage, shield int, rate, protection, plating float64
 }
 
 func (p *pilot) supportEffect(v *article, stat string) float64 {
-	if v.Branch != "fighter" || v.Role != "support" {
+	if v.Branch != "fighter" || v.Role != "support" || v.n("bay") == 1 {
 		return 1
 	}
 	return p.wingTrait(v, stat)

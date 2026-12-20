@@ -452,6 +452,9 @@ func (t *workTx) listYards() {
 			copy.Stalls = slices.DeleteFunc(slices.Clone(copy.Stalls), func(o floorOrder) bool { return o.Pilot != p.ID })
 		}
 		copy.Vault = nil
+		if !owned {
+			copy.Hangar = nil
+		}
 		copy.Locker = nil
 		copy.Jobs = nil
 		if !owned {

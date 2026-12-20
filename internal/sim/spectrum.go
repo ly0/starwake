@@ -172,7 +172,7 @@ func (b *signalField) combine() {
 }
 
 func (z *sector) advanceSignals(frame uint64, now int64) {
-	if !z.radiating && z.spectra == nil && len(z.projections) == 0 && len(z.shocks) == 0 {
+	if !z.radiating && z.spectra == nil && len(z.projections) == 0 && len(z.shocks) == 0 && len(z.patrols) == 0 {
 		return
 	}
 	var next map[*Entity]*signalField
@@ -210,6 +210,7 @@ func (z *sector) advanceSignals(frame uint64, now int64) {
 	}
 	next = z.washSignals(frame, next)
 	next = z.towerSignals(frame, now, next)
+	next = z.patrolSignals(frame, now, next)
 	next = z.shockSignals(frame, next)
 	z.spectra = next
 	for _, b := range next {

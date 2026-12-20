@@ -38,6 +38,7 @@ func (z *sector) missingPost(id int64) {
 	z.removePost(id)
 }
 func (z *sector) removePost(id int64) {
+	z.loseStationWings(id)
 	z.releaseDeck(z.fireDecks[id], "已离开驻港火控")
 	z.leavePost(id)
 	if id != 0 && id == z.strata.ID {
@@ -547,6 +548,7 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 		pack(id, 0, b, lost)
 	}
 	pack(x.Owner, x.Corporation, x.Locker, lost)
+	pack(x.Owner, x.Corporation, x.Hangar.rescue(), lost)
 	for _, j := range x.Jobs {
 		if key := j.escrow(); key != 0 {
 			pack(j.User, 0, stockpile{key: 1}, lost)

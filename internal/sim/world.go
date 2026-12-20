@@ -37,6 +37,7 @@ type World struct {
 
 type sector struct {
 	fireDecks         map[int64]*fireDeck
+	patrols           []*guardWing
 	wallFlights       []*wallFlight
 	arcs              []*arcShot
 	projections       []*towerLink
@@ -1152,6 +1153,9 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		}
 	}
 	z.showPortShips(show)
+	for _, a := range z.patrols {
+		show(a.helm.visibleMotion(a.Entity))
+	}
 	for _, e := range z.liners {
 		if e != nil {
 			show(*e)

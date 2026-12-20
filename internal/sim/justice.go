@@ -168,6 +168,9 @@ func (z *sector) disposition(e *Entity, now int64) (tag string, immortal bool) {
 	case bombKind:
 		return "munition", e.HP <= 0
 	case "player", "drone":
+		if z.stationWing(e) != nil {
+			return "infrastructure", e.Immortal
+		}
 		if p := z.principal(e); p != nil {
 			return p.Law.tag(now), e.Immortal
 		}
@@ -225,6 +228,12 @@ func (z *sector) liability(p *pilot, e *Entity, now int64) string {
 	mark, immune := z.disposition(e, now)
 	switch e.Kind {
 	case "player", "drone":
+		if f := z.stationWing(e); f != nil {
+			if v := z.posts[f.post]; v == nil || v.Principal == p.ID || immune || f.HP <= 0 {
+				return forbidden
+			}
+			break
+		}
 		q := z.principal(e)
 		if q == nil || q == p || q.masked() || q.Docked || q.crossing() || q.Action == "slip" || immune {
 			return forbidden

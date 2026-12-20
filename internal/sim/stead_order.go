@@ -295,6 +295,10 @@ func (t *workTx) yardPlan() string {
 		if why := t.adjustPlant(x); why != "" {
 			return why
 		}
+	case "yardWingIn", "yardWingOut":
+		if why := t.shiftWingStore(x, local, direct); why != "" {
+			return why
+		}
 	case "yardKeep", "yardTake":
 		if r.Count < 1 || v == nil || !x.built(now) || !x.warm() && r.Action == "yardKeep" {
 			return "仓储不可用或未指定物资"
@@ -362,6 +366,9 @@ func (t *workTx) yardPlan() string {
 	case "yardScuttle", "yardRecall":
 		return t.scuttleHub(x)
 	case "yardRemoveAll":
+		if !x.Hangar.empty() {
+			return "请召回、卸管并转出所有城防战机再解锚"
+		}
 		if h.titled(x) {
 			return "已登记主权的中枢不可解锚，请由总监到场办理自毁"
 		}
@@ -411,6 +418,9 @@ func (t *workTx) yardPlan() string {
 		x.Retirement = 0
 		q.Label = "中止解锚 · 重新计时需从头开始"
 	case "yardScoop":
+		if !x.Hangar.empty() {
+			return "请清空城防机库"
+		}
 		if x.mobile() && x.model().Placement.Spent {
 			return "一次性设施不能回收"
 		}
@@ -450,6 +460,11 @@ func (t *workTx) yardPlan() string {
 		}
 		return ""
 	case "yardChair":
+		if x.Hangar != nil {
+			if _, n := x.Hangar.usage(); n[0] > 0 {
+				return "本港已编入驻防中队，请停靠后从驻港火控接管"
+			}
+		}
 		if z.fireDecks[x.ID] != nil {
 			return "已有驻港操作员接管火控"
 		}

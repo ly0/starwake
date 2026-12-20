@@ -47,6 +47,12 @@ func TestChartWalkthrough(t *testing.T) {
 		fieldPair(t, w, path, ids, stage)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "wingCombat" || stage == "wingDepot" || stage == "wingCivil" || stage == "wingRelief" {
+		*clock = time.Now().Unix()
+		a, b, _ := garrisonPair(t, w, ids, stage)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "opticsRange" || stage == "opticsDock" {
 		*clock = time.Now().Unix()
 		a, b, _ := opticsPair(t, w, ids, stage)

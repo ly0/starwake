@@ -34,7 +34,9 @@ func (z *sector) hitPilotWith(victim *pilot, damage int, attacker, source *Entit
 	if victim.fastening(z.world.now()) && damage > 0 {
 		damage = adjusted(damage, .9)
 	}
-	if label == "nova" && attacker.Kind == "habitat" && z.salvo.fromBattery() && z.salvo.to == victim.ID && !victim.inCapsule() {
+	if label == "pulse" && attacker.Kind == "habitat" && stationCraft(product(z.salvo.unit)) && z.salvo.to == victim.ID && !victim.inCapsule() {
+		damage = victim.spectrumHit(wingSpectrum(product(z.salvo.unit)), damage)
+	} else if label == "nova" && attacker.Kind == "habitat" && z.salvo.fromBattery() && z.salvo.to == victim.ID && !victim.inCapsule() {
 		damage = victim.spectrumHit(operationSpectrum{1, 1, 1, 1}, damage)
 	} else if b := product(z.salvo.charge); label == "nova" && b != nil && b.Branch == "bombRound" && !victim.inCapsule() && z.salvo.to == victim.ID && z.salvo.pilot == attacker.ID {
 		damage = victim.spectrumHit(operationSpectrum(ringSpectrum(b)), damage)

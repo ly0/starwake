@@ -1,0 +1,381 @@
+#gunpost .fw-toggle {
+  flex: none;
+  padding: 6px 10px;
+  gap: 7px;
+  color: #acd9ce;
+  background: linear-gradient(95deg, #143137ca, #0a222932);
+  border: 1px solid #77e5cd59;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+#gunpost .fw-toggle .icon {
+  color: #91d4bd;
+}
+#gunpost .fw-toggle[aria-expanded='true'] {
+  border-color: #76caba;
+  color: #cefff1;
+  background: #214a4d;
+  box-shadow: inset 0 -2px #79e7cb88;
+}
+#gunpost[data-drawer='hangar'] {
+  --bp-l: clamp(304px, 23.8vw, 355px);
+}
+#gunpost .fw-console {
+  font-size: 12.5px;
+  line-height: 1.38;
+  padding: 11px 13px 13px;
+  background: linear-gradient(147deg, #103136ad, #0a17237d 44%);
+}
+#gunpost .fw-console h3 {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  color: #e8f9f8;
+}
+#gunpost .fw-console h3 small {
+  margin-left: auto;
+  letter-spacing: 0;
+  font-size: 11.5px;
+}
+#gunpost .fw-console section h3 {
+  border-top: 1px solid var(--bp-line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#gunpost .fw-console h3 > .icon {
+  color: #7bd4bd;
+}
+#gunpost .fw-console h3 b {
+  color: #99e5d3;
+}
+#gunpost .fw-limit {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+#gunpost .fw-limit > span {
+  display: grid;
+  gap: 2px;
+  border-left: 1px solid #51817a99;
+  background: #81e4dd0d;
+  color: #9db6c8;
+  font-size: 11.5px;
+  padding: 4px 7px;
+}
+#gunpost .fw-limit b {
+  color: #def0f1;
+  font-size: 13px;
+}
+#gunpost .fw-joint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 7px 0;
+}
+#gunpost .fw-joint button {
+  flex: 1;
+  min-height: 30px;
+  padding: 4px 3px;
+  white-space: nowrap;
+  gap: 5px;
+}
+#gunpost .fw-joint b {
+  padding-inline: 8px;
+  font: inherit;
+}
+#gunpost .fw-joint button[data-bp='tubeLoad'] {
+  flex: 1.7;
+}
+#gunpost .fw-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 23px;
+  font-size: 12px;
+}
+#gunpost .fw-line span {
+  color: #a6bacb;
+}
+#gunpost .fw-line b,
+#gunpost .fw-target b,
+#gunpost .fw-target small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#gunpost .fw-line b {
+  color: #e7edf4;
+}
+#gunpost .fw-line.fw-mark b {
+  color: #ffc391;
+}
+#gunpost .fw-spec {
+  padding: 7px 10px;
+  background: #00081357;
+  margin: 8px 0;
+  border-left: 1px solid #365269;
+}
+#gunpost .fw-unit {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0 8px;
+  align-items: center;
+}
+#gunpost .fw-unit img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  background: #06111c;
+}
+#gunpost .fw-unit span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+#gunpost .fw-unit span small {
+  font-size: 11.5px;
+  color: #9fc0ce;
+}
+#gunpost .fw-queue {
+  display: grid;
+  gap: 3px;
+  max-height: 226px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#gunpost .fw-queue button {
+  padding: 4px 10px 4px 4px;
+  display: flex;
+  gap: 9px;
+  justify-content: flex-start;
+}
+#gunpost .fw-queue span {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+#gunpost .fw-queue button img {
+  width: 40px;
+  height: 40px;
+}
+#gunpost .fw-queue button b {
+  margin-left: auto;
+  color: #b3e6d5;
+}
+#gunpost .fw-note {
+  color: #a6bdcb;
+  font-size: 11.5px;
+  line-height: 1.66;
+  margin-top: 7px;
+}
+#gunpost .fw-tube {
+  max-width: 240px;
+  flex-basis: 137px;
+  padding: 6px 10px 6px 4px;
+}
+#gunpost .fw-tube :is(.icon, img) {
+  color: #507781;
+  flex: none;
+}
+#gunpost .fw-tube span {
+  flex: 1;
+  gap: 3px;
+}
+#gunpost .fw-tube :is(strong, small) {
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#gunpost .fw-tube[aria-pressed='true'] {
+  border-color: #7ed9c9;
+  background: linear-gradient(155deg, #28565a, #163840);
+}
+#gunpost .fw-tube[aria-pressed='true'] strong {
+  color: #ccffed;
+}
+#gunpost .fw-bars {
+  display: grid;
+  gap: 1px;
+  background: #304356;
+}
+#gunpost .fw-bars i {
+  display: block;
+  height: 2px;
+  background: #8bcdff;
+}
+#gunpost .fw-bars i + i {
+  background: #e5efeb;
+}
+#gunpost .fw-pips {
+  display: block;
+  background: #405261;
+  mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 / calc(100% / var(--fw-n));
+}
+#gunpost .fw-pips i {
+  display: block;
+  height: 4px;
+  background: #87e2bd;
+}
+#gunpost .fw-empty {
+  height: 12px;
+  border-top: 1px dashed #436172;
+}
+#gunpost .fw-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  margin: 0 8px;
+  color: #b4edda;
+}
+#gunpost .fw-target {
+  display: grid;
+  gap: 5px;
+  max-width: 153px;
+  font-size: 12px;
+}
+#gunpost .fw-target small {
+  color: #f7c392;
+}
+#gunpost .fw-way {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: 12px;
+}
+#gunpost .fw-way button[data-bp='fwAngle'] {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(#284d5e98, #000a1666);
+  cursor: crosshair;
+}
+#gunpost .fw-way svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#gunpost .fw-pad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 4px 0;
+}
+#gunpost .fw-way button {
+  padding: 3px 2px;
+  font-size: 11.5px;
+  min-height: 22px;
+}
+@media (max-width: 1280px) {
+  #gunpost .bp-top:has(.fw-toggle) {
+    gap: 10px;
+  }
+  #gunpost .bp-top:has(.fw-toggle) .bp-spec {
+    gap: 12px;
+  }
+  #gunpost .fw-tube img {
+    width: 40px;
+    height: 40px;
+  }
+  #gunpost .fw-tube {
+    flex-basis: 121px;
+    padding-right: 5px;
+  }
+}
+@media (max-width: 1090px) {
+  #gunpost .bp-top:has(.fw-toggle) .bp-shield span {
+    display: none;
+  }
+  #gunpost .fw-toggle {
+    padding-inline: 6px;
+  }
+  #gunpost .fw-target {
+    max-width: 112px;
+  }
+  #gunpost[data-drawer='hangar'] .bp-fire button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 960px) {
+  #gunpost[data-drawer='hangar'] {
+    --bp-l: 0px;
+  }
+  #gunpost[data-drawer='hangar'] .bp-left {
+    width: min(calc(100vw - 16px), 307px);
+  }
+  #gunpost[data-drawer='hangar'] .bp-fire {
+    display: flex;
+  }
+  #gunpost .fw-tube {
+    flex-basis: 104px;
+  }
+  #gunpost .fw-tube img {
+    width: 30px;
+    height: 30px;
+  }
+  #gunpost .fw-toggle b {
+    display: none;
+  }
+}
+@media (max-width: 735px) {
+  #gunpost .bp-top:has(.fw-toggle) .bp-home {
+    display: none;
+  }
+  #gunpost .fw-count,
+  #gunpost .fw-target {
+    margin-right: auto;
+    max-width: 38vw;
+  }
+  #gunpost .fw-tube {
+    flex-basis: 101px;
+    padding-right: 4px;
+  }
+  #gunpost .fw-tube :is(strong, small) {
+    font-size: 10.5px;
+  }
+  #gunpost .fw-tube span {
+    gap: 2px;
+  }
+}
+@media (max-width: 526px) {
+  #gunpost .bp-top:has(.fw-toggle) {
+    gap: 5px;
+  }
+  #gunpost .bp-top:has(.fw-toggle) .bp-spec,
+  #gunpost .bp-top:has(.fw-toggle) strong .icon {
+    display: none;
+  }
+  #gunpost .bp-top:has(.fw-toggle) strong {
+    font-size: 12.5px;
+  }
+  #gunpost .bp-top:has(.fw-toggle) .bp-leave {
+    padding-inline: 5px;
+  }
+  #gunpost .fw-tube {
+    flex-basis: 82px;
+  }
+  #gunpost .fw-tube img {
+    display: none;
+  }
+  #gunpost .fw-tube .icon {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #gunpost .bp-top:has(.fw-toggle) strong {
+    display: none;
+  }
+  #gunpost[data-drawer='hangar'] .bp-fire button .icon {
+    display: none;
+  }
+}

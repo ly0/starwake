@@ -83,6 +83,13 @@ func (z *sector) withdrawGroup(p *pilot) {
 	p.Combat.Flying, p.Combat.Returning = 0, 0
 }
 func (z *sector) strikeKite(p *pilot, source, e *Entity, dmg int, label string) {
+	if f := z.stationWing(e); f != nil {
+		z.hitStationWing(f, source, dmg, label)
+		if e.HP <= 0 && p != nil {
+			p.cease(e.ID)
+		}
+		return
+	}
 	if owner, u, a := z.airborne(e); a != nil {
 		z.breakWing(owner, u, a, dmg, source, label)
 		if e.HP <= 0 {
