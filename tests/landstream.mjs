@@ -19,7 +19,8 @@ await game(
     await click('#sw-landing [data-air=close]')
     await p.evaluate(async (chart) => {
       const { landscape } = await import('./landscape.js')
-      const { offsetPoint } = await import('./crust.js')
+      const { offsetPoint, rangeBearing } = await import('./crust.js')
+      const { chartSpan } = await import('./heightfield.js')
       const canvas = document.createElement('canvas')
       canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999999'
       document.body.append(canvas)
@@ -56,7 +57,70 @@ await game(
         return view.terrainStatus()
       }
       frame(0, 0, 259, true)
+      function compare(a, b) {
+        let jumps = 0,
+          bright = 0
+        for (let i = 0; i < a.length; i += 4) {
+          const v = Math.max(
+            Math.abs(a[i] - b[i]),
+            Math.abs(a[i + 1] - b[i + 1]),
+            Math.abs(a[i + 2] - b[i + 2]),
+          )
+          if (v > 8) jumps++
+          if (v > 32) bright++
+        }
+
+        return {
+          jumps: (jumps * 400) / a.length,
+          bright: (bright * 400) / a.length,
+        }
+      }
       window.walk = {
+        // Move only the renderer's origin. Read back the same camera and
+        // simulation pose on both sides, then follow the entire material fade.
+        crossing(long, h) {
+          const d = chartSpan(chart.radius)
+          const pass = (x, force = true, dt = 0) => frame(x, 0, h, force, 1.185, 157 + dt)
+          const path = long ? [-7 * d, -3 * d + 3000, -2 * d + 3900, -d + 4700] : [-4 * d, -d + 8]
+          let prior
+          for (const x of path) prior = pass(x)
+          let lo = path.at(-1),
+            hi = d
+          for (let i = 0; i < 32; i++) {
+            const x = (lo + hi) / 2
+            const at = offsetPoint(home.at, x, 0, chart.radius)
+            if (rangeBearing(prior.origin, at, chart.radius).range < d) lo = x
+            else hi = x
+          }
+          const x = long ? lo - 3 : 0
+          pass(x)
+          const before = pass(x, false)
+          const a = read()
+          pass(x + 16)
+          pass(x)
+          const after = pass(x, false)
+          if (!after.trees || !view.groundReady() || before.origin.join() === after.origin.join())
+            throw Error('Missing terrain transition')
+          let previous = read()
+          const diff = compare(a, previous)
+          let peak = 0,
+            spike = 0,
+            weight = after.formerWeight,
+            worst = 0
+          for (let i = 1; long && i <= 56; i++) {
+            const s = pass(x, false, i * 0.05)
+            if (!view.groundReady() || s.formerWeight > weight || !Number.isFinite(s.formerWeight))
+              throw Error('Unstable transition')
+            worst = Math.max(worst, weight - s.formerWeight)
+            weight = s.formerWeight
+            const pixels = read()
+            const delta = compare(previous, pixels)
+            peak = Math.max(peak, delta.jumps)
+            spike = Math.max(spike, delta.bright)
+            previous = pixels
+          }
+          return { long, h, x, ...diff, begin: after.formerWeight, end: weight, worst, peak, spike }
+        },
         probe(x, move, dx, h = 259) {
           frame(x - dx, 0, h, true)
           const before = frame(x, 0, h)
@@ -64,24 +128,12 @@ await game(
           frame(x + move, 0, h, true)
           const after = frame(x, 0, h)
           const b = read()
-          let jumps = 0,
-            bright = 0
-          for (let i = 0; i < a.length; i += 4) {
-            const v = Math.max(
-              Math.abs(a[i] - b[i]),
-              Math.abs(a[i + 1] - b[i + 1]),
-              Math.abs(a[i + 2] - b[i + 2]),
-            )
-            if (v > 8) jumps++
-            if (v > 32) bright++
-          }
           return {
             x,
             h,
             anchors: [before.anchor[0], after.anchor[0]],
             trees: [before.trees, after.trees],
-            jumps: (jumps * 400) / a.length,
-            bright: (bright * 400) / a.length,
+            ...compare(a, b),
           }
         },
         async fly() {
@@ -157,6 +209,18 @@ await game(
       await p.evaluate((args) => window.walk.show(...args), [x, z, h, yaw])
       await snapshot(id)
       await p.evaluate(() => window.walk.drain())
+    }
+    for (const [long, h] of [
+      [false, 143],
+      [false, 248],
+      [true, 248],
+    ]) {
+      const s = await p.evaluate((args) => window.walk.crossing(...args), [long, h])
+      console.log(s)
+      assert.ok(s.jumps < 0.8 && s.bright < 0.24)
+      assert.equal(s.begin, long ? 1 : 0)
+      assert.equal(s.end, 0)
+      assert.ok(s.worst < 0.03 && s.peak < 1 && s.spike < 0.15)
     }
     await p.evaluate(() => window.walk.dispose())
   },

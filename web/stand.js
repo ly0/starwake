@@ -1,6 +1,6 @@
 import { basis, scatter, tau, jitter } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
-import { fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
+import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
 
 // Radius is an actual extra apron behind the last visible trees. The
 // 160 m placement grid is not also a border for altitude or visibility.
@@ -46,7 +46,7 @@ function floorSampler(c, frame) {
   return { at, clear: () => lattice.clear() }
 }
 export function forestCache(c, origin) {
-  const frame = basis(origin),
+  const frame = gridBasis(origin),
     floor = floorSampler(c, frame)
   let data,
     count = 0,
@@ -139,7 +139,7 @@ function service(x, z) {
 // The densest decorative layer has an independent cadence. Generate
 // roots only below the cloud base, always in the same map coordinates.
 export function vergeCache(c, origin) {
-  const frame = basis(origin),
+  const frame = gridBasis(origin),
     floor = floorSampler(c, frame)
   const radius = c.R,
     r = 136,
@@ -147,11 +147,11 @@ export function vergeCache(c, origin) {
   const rows = Math.ceil((Math.PI * radius) / inc),
     step = Math.PI / rows
   const half = Math.ceil(r / inc) + 1
-  const pads = c.chart.sites.map((v) => localPoint(frame, radius, v.at, v.h))
+  const pads = c.chart.sites.map((v) => ({ pos: localPoint(frame, radius, v.at, v.h), axis: basis(v.at) }))
   function update(cx, cz) {
     const at = fromPlane(frame, c.R, cx, cz)
     const row = Math.floor((at[0] + Math.PI * 0.5) / step)
-    const zone = pads.find((p) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
+    const zone = pads.find(({ pos: p }) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
     const instances = new Float32Array(31360 * 6)
     let index = 0
     floor.clear()
@@ -169,7 +169,11 @@ export function vergeCache(c, origin) {
           (k + 0.5 + jitter(id + 2) * 0.49) * dw - Math.PI,
         ]
         const [u, v] = planePoint(frame, radius, p)
-        if ((cx - u) ** 2 + (cz - v) ** 2 > r * r || (zone && service(u - zone[0], v - zone[2]))) continue
+        if ((cx - u) ** 2 + (cz - v) ** 2 > r * r) continue
+        if (zone) {
+          const [x, , z] = localPoint(zone.axis, radius, p)
+          if (service(x, z)) continue
+        }
         const h = floor.at(u, v, 2)
         const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
         if (elev < 4 || elev > 721 || index >= instances.length) continue

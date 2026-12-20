@@ -4,7 +4,7 @@
 import * as T from 'three'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
-import { morphLo, morphHi } from './heightfield.js'
+import { chartSpan, gridBasis, morphLo, morphHi } from './heightfield.js'
 import { rangeSheets } from './contours.js'
 import { localFrame } from './lowerair.js'
 
@@ -13,6 +13,10 @@ attribute vec3 parentPosition;
 attribute vec4 parentBed;
 attribute vec4 parentVector;
 uniform vec2 clipCenter;
+uniform mat3 formerAxes;
+uniform vec3 formerOffset;
+uniform float formerWeight;
+varying vec3 formerPlace;
 uniform float worldR;
 float parentWeight(vec3 p){
    vec2 xy=abs(p.xz*(worldR/(worldR+p.y))-clipCenter);
@@ -31,9 +35,12 @@ uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
 varying vec2 patchUv;
 uniform vec3 stationCenter;
+uniform mat3 stationAxes;
 varying vec2 pathXZ;
 `
 const common = `
+uniform float formerWeight;
+varying vec3 formerPlace;
 varying vec4 bed;
 varying vec3 place;
 uniform sampler2D rockMap,planetPaint,grain,canopy;
@@ -59,18 +66,24 @@ float veil(float d){
 }
 `
 const strata = `
+struct Surface {
+  vec3 albedo;
+  float relief;
+  float glow;
+};
+Surface readGround(vec3 spot) {
   vec3 n=normalize(trueNormal);
   vec3 side=abs(n);
   vec3 cliff=pow(max(side,vec3(.001)),vec3(5.));
   cliff/=dot(cliff,vec3(1.));
-  vec2 st=place.xz;
+  vec2 st=spot.xz;
   float longWave=ridge(st*.0195);
   float slope=1.-ramp(n.y);
-  float w=layers(st)*cliff.y+layers(place.xy)*cliff.z+layers(place.zy)*cliff.x;
-  float line=sin(place.y*1.91+3.*w+bed.w*1.7);
+  float w=layers(st)*cliff.y+layers(spot.xy)*cliff.z+layers(spot.zy)*cliff.x;
+  float line=sin(spot.y*1.91+3.*w+bed.w*1.7);
   float stones=mix(longWave,ridge(st*.34),.36)*.38+w*.97;
   float grit=ridge(st*47.);
-  float veins=ridge(place.zx*.081)*.37+ridge(st*.375)*.27+w*.36;
+  float veins=ridge(spot.zx*.081)*.37+ridge(st*.375)*.27+w*.36;
   float h=bed.x;
   vec3 pigment=vec3(.38,.349,.286);
   vec3 crag=vec3(.44,.394,.331)*(.64+.44*w+.069*line);
@@ -106,7 +119,7 @@ const strata = `
      vec3 bank=mix(vec3(.476,.211,.118),vec3(.769,.467,.286),ramp(stones*.59+layer*.104+bed.z*.46));
      vec3 loess=mix(vec3(.642,.412,.297),vec3(.893,.652,.419),longWave*.57+bed.w*.43);
      pigment=mix(loess,bank,smoothstep(.09,.25,slope+bed.z*.163));
-     float ribs=sin(place.x*4.38+place.z*2.98+4.*veins+bed.w*3.);
+     float ribs=sin(spot.x*4.38+spot.z*2.98+4.*veins+bed.w*3.);
      pigment*=1.+.055*ribs*(1.-smoothstep(0.,74.,length(vViewPosition)));
   }
   float minerals=.72+stones*.38+.21*(grit-.5);
@@ -142,14 +155,26 @@ const strata = `
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
-  diffuseColor.rgb*=pigment*pigment;
+  float relief=mix(.192,.82,chalk)*(w*.72+.28*veins+grit*.022);
+  float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
+  return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave));
+}
+`
+const sampleSurface = `
+   Surface soilColor=readGround(place);
+   if(formerWeight>0.){
+      Surface former=readGround(formerPlace);
+      soilColor.albedo=mix(soilColor.albedo,former.albedo,formerWeight);
+      soilColor.relief=mix(soilColor.relief,former.relief,formerWeight);
+      soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);
+   }
+   diffuseColor.rgb*=soilColor.albedo;
 `
 const perturb = `
   vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
   vec3 tu=cross(py,normal),tv=cross(normal,px);
   float det=dot(px,tu);
-  float amplitude=mix(.192,.82,chalk);
-  float relief=amplitude*(w*.72+.28*veins+grit*.022);
+  float relief=soilColor.relief;
   vec3 bump=dFdx(relief)*tu+dFdy(relief)*tv;
   normal=normalize(abs(det)*normal-sign(det)*bump);
 `
@@ -174,21 +199,22 @@ function bedMaterial(shared) {
        transformed=mix(position,parentPosition,collapse);
        place=stoneAxes*transformed+bedOffset;
        patchUv=(transformed.xz-contactOrigin)/${contactLand.toFixed(1)}+.5;
-       pathXZ=transformed.xz-stationCenter.xz;
-       trueNormal=objectNormal;
+       pathXZ=(stationAxes*(transformed-stationCenter)).xz;
+       formerPlace=formerAxes*transformed+formerOffset;
+       trueNormal=mix(stoneAxes*objectNormal,formerAxes*objectNormal,formerWeight);
        bed=mix(ground,parentBed,collapse);
     `,
         )
     s.fragmentShader = common + 'varying vec2 patchUv,pathXZ;varying vec3 trueNormal;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader
-      .replace('#include <map_fragment>', strata)
+      .replace('void main() {', strata + '\nvoid main() {')
+      .replace('#include <map_fragment>', sampleSurface)
       .replace('#include <normal_fragment_maps>', perturb)
       .replace(
         '#include <emissivemap_fragment>',
         `
           if(kind==2.){
-             float fissure=max(0.,1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y);
-             totalEmissiveRadiance+=vec3(1.,.155,.016)*fissure*(.41+.28*longWave)*(1.-smoothstep(312.,3200.,length(vViewPosition)));
+             totalEmissiveRadiance+=vec3(1.,.155,.016)*soilColor.glow*(1.-smoothstep(312.,3200.,length(vViewPosition)));
           }
        `,
       )
@@ -213,6 +239,9 @@ varying vec3 place,eyeDiff;
 uniform float starTime;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
+float surfaceSwell(vec3 at){
+  return .18*sin(at.x*.081+starTime*1.43)+.24*sin(at.z*.161-at.x*.08+starTime);
+}
 void main(){
    float collapse=parentWeight(position);
    bed=mix(ground,parentBed,collapse);
@@ -220,7 +249,8 @@ void main(){
    p.y-=bed.x;
    p*=worldR/(worldR+bed.x);
    place=stoneAxes*p+bedOffset;
-   p.y+=.18*sin(place.x*.081+starTime*1.43)+.24*sin(place.z*.161-place.x*.08+starTime);
+   formerPlace=formerAxes*p+formerOffset;
+   p.y+=mix(surfaceSwell(place),surfaceSwell(formerPlace),formerWeight);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
    gl_Position=projectionMatrix*viewMatrix*world;
@@ -242,6 +272,11 @@ float wave(vec2 uv,float t){
   a+=.15*ridge(uv+vec2(-.33,.65)*t);uv=g*uv;
   return a+.105*ridge(uv+.37*t);
 }
+vec3 waterDetail(vec2 st,float time){
+   vec2 q=st*vec2(.074,.136);
+   float a=kind==2.?soil(st*.003253+vec2(time*.00089,0.)):0.;
+   return vec3(wave(q,time),wave(q*1.931+.071,time*.71),a);
+}
 void main(){
    #include <logdepthbuf_fragment>
    float dist=length(eyeDiff);
@@ -249,11 +284,12 @@ void main(){
    vec2 st=place.xz;
    float h=-bed.x;
    float time=starTime;
-   vec2 q=st*vec2(.074,.136);
-   float v=wave(q,time),v2=wave(q*1.931+.071,time*.71);
+   vec3 sea=waterDetail(st,time);
+   if(formerWeight>0.)sea=mix(sea,waterDetail(formerPlace.xz,time),formerWeight);
+   float v=sea.x,v2=sea.y;
    vec3 color;
    if(kind==2.){
-      float a=soil(st*.003253+vec2(time*.00089,0.));
+      float a=sea.z;
       float crust=smoothstep(.31,.58,v*(a+.55)+v2*.19);
       float hot=smoothstep(.39,.64,v2*.67+a*.5);
       color=mix(vec3(1.,.283,.034),vec3(1.,.83,.32),hot);
@@ -280,6 +316,7 @@ void main(){
       float nearWater=1.-smoothstep(64.,240.,dist);
       if(nearWater>.01){
           float ripple=wave(st*vec2(2.1,3.61),time*2.23);
+          if(formerWeight>0.)ripple=mix(ripple,wave(formerPlace.xz*vec2(2.1,3.61),time*2.23),formerWeight);
           color+=vec3(.125,.154,.175)*(ripple-.4)*nearWater;
           color+=vec3(.55,.53,.46)*pow(max(0.,2.3*(ripple-.47)),6.)*nearWater;
           if(observingDepth>0.){
@@ -305,7 +342,11 @@ void main(){
 // current tangent. World coordinates never accumulate from frame deltas.
 export function chartMatrix(matrix, c, root, origin, altitude) {
   const point = localPoint(basis(root), c.R, origin)
-  matrix.setFromMatrix3(localFrame(root).transpose().multiply(localFrame(origin)))
+  matrix.setFromMatrix3(
+    localFrame(root)
+      .transpose()
+      .multiply(localFrame(origin, gridBasis(origin))),
+  )
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
@@ -327,7 +368,11 @@ export function terrainRing(c, light, props, grass) {
     contactOrigin: { value: new T.Vector2() },
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
+    stationAxes: { value: new T.Matrix3() },
     stoneAxes: { value: new T.Matrix3() },
+    formerAxes: { value: new T.Matrix3() },
+    formerOffset: { value: new T.Vector3() },
+    formerWeight: { value: 0 },
     bedOffset: { value: new T.Vector3() },
     filmOpacity: { value: 1 },
     observingDepth: { value: 0 },
@@ -346,21 +391,43 @@ export function terrainRing(c, light, props, grass) {
         depthWrite: false,
       })
     : null
-  let textureHome, seen, age
+  // Keep both material projections registered to the moving ground until
+  // the fine sediment, wet edges, waves and normal detail have all faded.
+  let textureHome, priorHome, seen, age, priorOrigin
+  let remaining = 0,
+    lastTime
   const sheets = rangeSheets(c, root, material, water, shared, {
     grass,
     terrain(at) {
-      if (!textureHome || rangeBearing(textureHome, at, c.R).range > 134000) {
-        const port = c.chart.sites.find((q) => rangeBearing(q.at, at, c.R).range < 60000)
-        textureHome = port?.at || at
+      const continuous = priorOrigin && rangeBearing(priorOrigin, at, c.R).range < chartSpan(c.R) * 1.9
+      const reach = Math.min(134000, c.R * 0.12)
+      if (!continuous) remaining = 0
+      if (!textureHome || rangeBearing(textureHome, at, c.R).range > reach) {
+        const port = c.chart.sites.find((q) => rangeBearing(q.at, at, c.R).range < reach * 0.45)
+        priorHome = textureHome
+        textureHome = port?.at || at.slice(0, 2)
+        remaining = continuous && priorHome ? 1 : 0
+        lastTime = undefined
       }
-      shared.stoneAxes.value.copy(localFrame(textureHome).transpose().multiply(localFrame(at)))
+      priorOrigin = at
+      const frame = gridBasis(at)
+      const axes = localFrame(at, frame)
+      shared.stoneAxes.value.copy(localFrame(textureHome).transpose().multiply(axes))
       shared.bedOffset.value.fromArray(localPoint(basis(textureHome), c.R, at))
+      if (remaining > 0) {
+        shared.formerAxes.value.copy(localFrame(priorHome).transpose().multiply(axes))
+        shared.formerOffset.value.fromArray(localPoint(basis(priorHome), c.R, at))
+      }
       const port = c.chart.sites.find(
         (q) => rangeBearing(q.at, at, c.R).range < 92000 && rangeBearing(q.at, at, c.R).range < c.R * 0.43,
       )
-      if (port) shared.stationCenter.value.fromArray(localPoint(basis(at), c.R, port.at, port.h))
-      else shared.stationCenter.value.set(1e6, 0, 1e6)
+      if (port) {
+        shared.stationCenter.value.fromArray(localPoint(frame, c.R, port.at, port.h))
+        shared.stationAxes.value.copy(localFrame(port.at).transpose().multiply(axes))
+      } else {
+        shared.stationCenter.value.set(1e6, 0, 1e6)
+        shared.stationAxes.value.identity()
+      }
     },
     plants(at, payload) {
       texture.image.data = payload.shade
@@ -375,6 +442,12 @@ export function terrainRing(c, light, props, grass) {
     const origin = sheets.update(at, h, force, track)
     if (!origin || h > 34500) return
     root.visible = true
+    if (remaining > 0) {
+      if (lastTime != null)
+        remaining = Math.max(0, remaining - Math.max(0, Math.min(0.05, t - lastTime)) / 2.6)
+      lastTime = t
+    }
+    shared.formerWeight.value = smooth(remaining)
     chartMatrix(root.matrix, c, at, origin, h)
     root.matrixWorldNeedsUpdate = true
     if (seen && age == null) age = force ? t - 1 : t
@@ -396,7 +469,7 @@ export function terrainRing(c, light, props, grass) {
     root,
     update,
     ready: sheets.ready,
-    status: sheets.state,
+    status: () => ({ ...sheets.state(), formerWeight: shared.formerWeight.value }),
     dispose() {
       sheets.dispose()
       texture.dispose()

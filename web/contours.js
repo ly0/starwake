@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { basis, rangeBearing, smooth, interpolatePoint } from './crust.js'
+import { rangeBearing, smooth, interpolatePoint } from './crust.js'
 import {
   indices,
   levelCount,
@@ -9,6 +9,9 @@ import {
   pitch,
   heightCache,
   planePoint,
+  gridBasis,
+  transportGrid,
+  chartSpan,
 } from './heightfield.js'
 import { forestCache, standIndex, vergeCache } from './stand.js'
 
@@ -124,7 +127,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   const ground = channel(c, false),
     plants = channel(c, true),
     grass = channel(c, 2)
-  const limit = Math.min(56000, c.R * 0.12)
+  const limit = chartSpan(c.R)
   let origin, frame, cover, zone, patch, plane, green, turf, base
   let staged = 0,
     hidden = false
@@ -155,9 +158,9 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   function move(at) {
     // Hold this frame over tens of kilometres. A complete replacement
     // remains off screen until it can be presented in one frame.
-    zone = at
+    zone = transportGrid(zone, at, c.R)
     staged = 0
-    plane = basis(at)
+    plane = gridBasis(zone)
     ground.cancel()
     plants.cancel()
     grass.cancel()

@@ -2,7 +2,7 @@
 // nine parent cutouts, not just a view down the centre of the first pad.
 import assert from 'node:assert/strict'
 import { chartworld } from './chartworld.mjs'
-import { Crust, basis, offsetPoint } from '../web/crust.js'
+import { Crust, basis, offsetPoint, dot3, rangeBearing } from '../web/crust.js'
 import {
   heightCache,
   half,
@@ -16,6 +16,10 @@ import {
   morphLo,
   morphHi,
   planePoint,
+  fromPlane,
+  gridBasis,
+  transportGrid,
+  chartSpan,
 } from '../web/heightfield.js'
 import { forestCache, treeStride, reach, vergeCache } from '../web/stand.js'
 
@@ -119,6 +123,36 @@ for (const chart of charts) {
     const extent = Math.tan(angular) / angular
     compare(a[0], -900 * extent)
     compare(a[1], -1300 * extent)
+  }
+  const step = pitch(levelCount - 1)
+  const distance = chartSpan(c.R)
+  for (const start of [origin, [1.5701, -2], [-1.5707, 0.4], [0.001, Math.PI - 0.0001], [Math.PI / 2, 1]]) {
+    let home = transportGrid(null, start, c.R)
+    for (let i = 0; i < 32; i++) {
+      const f = gridBasis(home)
+      const angle = i * 0.37
+      const at = offsetPoint(home, distance * 1.02 * Math.sin(angle), distance * 1.02 * Math.cos(angle), c.R)
+      const next = transportGrid(home, at, c.R)
+      const g = gridBasis(next)
+      const [x, z] = planePoint(f, c.R, next)
+      compare(x, Math.round(x / step) * step)
+      compare(z, Math.round(z / step) * step)
+      compare(dot3(g.e, g.u), 0)
+      compare(dot3(g.e, g.n), 0)
+      compare(dot3(g.n, g.u), 0)
+      for (const k of ['e', 'n', 'u']) {
+        compare(dot3(g[k], g[k]), 1)
+        assert.ok(dot3(g[k], f[k]) > 0.9995)
+      }
+      assert.ok(rangeBearing(next, at, c.R).range < 0.71 * step)
+      const back = fromPlane(g, c.R, ...planePoint(g, c.R, home))
+      compare(rangeBearing(back, home, c.R).range, 0)
+      home = next
+    }
+    const far = offsetPoint(home, 2 * distance, 0, c.R)
+    assert.deepEqual(transportGrid(home, far, c.R), far)
+    const antipode = offsetPoint(home, 0, Math.PI * c.R, c.R)
+    assert.deepEqual(transportGrid(home, antipode, c.R), antipode)
   }
   const forest = forestCache(c, origin)
   const a = forest.update(0, 0),

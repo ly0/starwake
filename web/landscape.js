@@ -10,7 +10,6 @@ import {
   rangeBearing,
   offsetPoint,
   unitPoint,
-  interpolatePoint,
   smooth,
   mix,
   saturate,
@@ -21,46 +20,7 @@ import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { sandpiperMesh, sandpiper, skidHeight } from './sandpiper.js'
 
-export function flightBlend(a, b, t) {
-  if (!a || a.ref !== b.ref || t >= 1) return { ...b }
-  const i = { ...b }
-  for (const key of [
-    'height',
-    'speed',
-    'side',
-    'vs',
-    'groundSpeed',
-    'gear',
-    'tilt',
-    'pitch',
-    'bank',
-    'thrust',
-    'lift',
-    'throttle',
-    'skids',
-  ]) {
-    if (Number.isFinite(a[key]) && Number.isFinite(b[key])) i[key] = mix(a[key], b[key], t)
-  }
-  i.at = interpolatePoint(a.at, b.at, t)
-  i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
-  if (b.life && a.life)
-    i.life = b.life.map((q) =>
-      flightBlend(
-        a.life.find((v) => v.id === q.id),
-        q,
-        t,
-      ),
-    )
-  if (b.traffic && a.traffic)
-    i.traffic = b.traffic.map((q) =>
-      flightBlend(
-        a.traffic.find((v) => v.key === q.key),
-        q,
-        t,
-      ),
-    )
-  return i
-}
+export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin) {
   const c = new Crust(chart)
   const [assets, hull, port, specs] = await Promise.all([
@@ -142,6 +102,22 @@ export async function landscape(canvas, chart, kin) {
     }
     w.postMessage({ chart, width: 512 })
     if (quality > 512) w.postMessage({ width: quality })
+  }
+  // Overlap shader work, destination sampling and the coarse atlas so
+  // texture decode and first upload do not interrupt the approach.
+  async function prepare(state) {
+    const { at, height } = state
+    ring.update(at, height, false, null, state, performance.now() / 1000)
+    const shaders = Promise.all([
+      gl.compileAsync(sky, cam),
+      gl.compileAsync(craft.node, cam, scene),
+      height < 34500 && c.solid && gl.compileAsync(ring.root, cam, scene),
+      height < 34500 && gl.compileAsync(veil, cam),
+    ])
+    // Upload the decoded images while the first programs are linking.
+    for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
+      gl.initTexture(map)
+    await shaders
   }
   function resize(w, h, dpr = 1) {
     ratio = Math.min(dpr, Math.sqrt(2700000 / (w * h)))
@@ -360,6 +336,7 @@ export async function landscape(canvas, chart, kin) {
     c,
     render,
     resize,
+    prepare,
     startAtlas,
     drag,
     zoom,

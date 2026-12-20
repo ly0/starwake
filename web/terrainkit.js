@@ -1,5 +1,6 @@
 // Shared coordinates for the reference sphere, landing zones and charts.
-import { basis, Crust, dot3, mix, rockNoise, saturate, unitPoint } from './crust.js'
+import { gridBasis } from './heightfield.js'
+import { Crust, dot3, mix, rockNoise, saturate, unitPoint } from './crust.js'
 const { sin, cos, PI, max, min } = Math
 export function localPoint(frame, radius, at, height = 0) {
   const { e, n, u } = frame
@@ -138,7 +139,7 @@ export function contactField(c, at, props, x0, z0, stride) {
   const dim = contactSize,
     k = dim / contactLand
   const field = new Uint8Array(dim * dim)
-  const frame = basis(at),
+  const frame = gridBasis(at),
     star = unitPoint(c.chart.sun)
   const [x, z] = [-dot3(frame.e, star), dot3(frame.n, star)]
   const length = Math.hypot(x, z) || 1

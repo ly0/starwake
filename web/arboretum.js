@@ -2,7 +2,7 @@
 // close bark, scarps and ice are different meshes of the same instance.
 import * as T from 'three'
 import { conifer, treeBark } from './evergreen.js'
-import { groundCover } from './fringe.js'
+import { groundCover, plantingFrame } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { jitter, saturate, rangeBearing } from './crust.js'
@@ -192,7 +192,8 @@ function stoneLayer(c, center, wood = false, coastal = false) {
       h=mix(h,upperRoot.x,band(span*.25));
       h=mix(h,upperRoot.y,band(span*.125));
       h=mix(h,upperRoot.z,band(span*.0625));
-      transformed.y+=(h-mount.y)/max(.01,length(instanceMatrix[1].xyz));
+      float lift=(h-mount.y)*length(vec3(mount.x,planRadius+mount.y,mount.z))/(planRadius+mount.y);
+      transformed.y+=lift/max(.01,length(instanceMatrix[1].xyz));
       vec3 under=(modelMatrix*vec4(mount,1.)).xyz;
       float groundDistance=length(under.xz);
       float distanceToEye=max(groundDistance,abs(under.y)*.71);
@@ -259,9 +260,9 @@ export function wilderness(c) {
     wood = c.terrain === 7 || c.terrain === 0 ? stoneLayer(c, center, true, c.terrain === 0) : stone,
     table = new Map(),
     groups = new Map()
-  const node = new T.Object3D(),
+  const trees = plantingFrame(c.R),
     tone = new T.Color()
-  let origin, cover
+  let origin, cover, meadow
   if (c.terrain === 7 || c.terrain === 0) {
     cover = groundCover(c)
     root.add(cover.mesh)
@@ -269,6 +270,7 @@ export function wilderness(c) {
   function populate(at, items, clipCenter, cx, cz) {
     center.value = clipCenter
     origin = at
+    trees.orient(at)
     for (const list of groups.values()) list.length = 0
     for (let i = 0; i < items.length; i += treeStride) {
       const kind = items[i + 3],
@@ -319,16 +321,13 @@ export function wilderness(c) {
           h = items[i + 4],
           w = items[i + 5],
           seed = items[i + 6]
-        node.position.set(x, y, z)
-        node.rotation.set(0, seed * PI * 2, 0)
-        node.scale.set(w, h, w)
+        const matrix = trees.place(x, y, z, seed * PI * 2, w, h)
         const attrs = layer.geometry.attributes
         attrs.lowerRoot.setXYZ(j, items[i + 7], items[i + 8], items[i + 9])
         attrs.upperRoot.setXYZW(j, items[i + 10], items[i + 11], items[i + 12], kind === 4 ? 3 : lod)
-        node.updateMatrix()
-        layer.setMatrixAt(j, node.matrix)
-        const v = 0.76 + seed * 0.42
-        tone.setRGB(v, v * (0.95 + 0.14 * seed), v * (0.98 + 0.096 * seed))
+        layer.setMatrixAt(j, matrix)
+        const shade = 0.76 + seed * 0.42
+        tone.setRGB(shade, shade * (0.95 + 0.14 * seed), shade * (0.98 + 0.096 * seed))
         layer.setColorAt(j, tone)
         j++
       }
@@ -342,7 +341,7 @@ export function wilderness(c) {
     wood.userData.clearScope.value = stone.userData.clearScope.value = scope
     if (cover) {
       cover.tick(t)
-      cover.mesh.visible = h < 1900 && h - c.level(at) < 250
+      cover.mesh.visible = meadow === origin && h < 1900 && h - c.level(at) < 250
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
@@ -352,7 +351,10 @@ export function wilderness(c) {
   return {
     root,
     populate,
-    grass: (items) => cover?.grow(items),
+    grass(items) {
+      meadow = origin
+      cover?.grow(items, origin)
+    },
     update,
     dispose() {
       cover?.dispose()

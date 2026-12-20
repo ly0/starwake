@@ -14,7 +14,8 @@ import {
 } from './flightcards.js'
 import { pageMap, planetMap } from './flightatlas.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
-import { rangeBearing, saturate } from './crust.js'
+import { rangeBearing } from './crust.js'
+import { flightBuffer } from './flightbuffer.js'
 
 const axes = [
   'KeyW',
@@ -83,12 +84,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
   root.setAttribute('aria-label', '行星登陆与低空考察')
   document.body.append(root)
   const el = (sel) => root.querySelector(sel)
+  const track = flightBuffer()
   let plan,
     state,
-    before,
     seat,
     view,
-    blend,
     ready,
     hud,
     page = '',
@@ -97,7 +97,6 @@ export function landingDesk(s, { send, toast, route, audio }) {
     source,
     slot = 0,
     observer = 0,
-    last = 0,
     shown = 0,
     generation = 0,
     waiting = false
@@ -157,7 +156,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
     root.className = ''
     root.removeAttribute('data-mode')
     root.removeAttribute('data-phase')
-    view = plan = hud = state = before = seat = drag = atlas = source = dir = hangar = resize = null
+    track.clear()
+    view = plan = hud = state = seat = drag = atlas = source = dir = hangar = resize = null
     ready = waiting = prompted = false
     page = lastRadio = warning = ''
     observer = 0
@@ -246,7 +246,6 @@ export function landingDesk(s, { send, toast, route, audio }) {
         return
       }
       view = model
-      blend = mod.flightBlend
       if (!state) view.drag(-0.89, -0.18)
       resize = new ResizeObserver(() => scaleCanvas())
       resize.observe(canvas)
@@ -256,7 +255,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
         source = args
         atlas?.source(...args)
       })
-      draw(performance.now())
+      await model.prepare(state || hangar)
+      if (id === generation && view === model) draw(performance.now())
     } catch (e) {
       if (id === generation) failure(e)
     }
@@ -280,10 +280,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       raf = requestAnimationFrame(draw)
       return
     }
-    const q = state ? blend(before, state, saturate((now - last) / 200)) : hangar
+    const q = state ? track.pose(now) : hangar
     try {
       view.render(q, now / 1000, { cut: !shown })
-      if (!ready && (!state || q.height >= 6650 || view.groundReady())) {
+      if (!ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
         ready = true
         el('.da-link').hidden = true
         root.classList.add('da-ready')
@@ -388,10 +388,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (!root.open) return
     const prev = state
-    if (!prev || prev.tick !== d.tick) {
-      before = prev && prev.ref === d.ref && d.tick - prev.tick <= 4 ? prev : null
-      last = performance.now()
-    }
+    track.record(d, performance.now())
     state = d
     if (!prev) start()
     else if (prev.log.seen !== d.log.seen) {

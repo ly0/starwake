@@ -26,6 +26,39 @@ export function fromPlane(frame, r, x, z) {
   return polar(frame.u.map((q, k) => q * r + frame.e[k] * x - frame.n[k] * z))
 }
 
+// A terrain chart carries an optional east-axis angle. Geographic positions
+// always remain ordinary [latitude,longitude]. Transport the chart's local
+// directions along the great circle instead of turning the entire lattice
+// to face geographic north after a long flight or a pole crossing.
+export function gridBasis(origin) {
+  const frame = basis(origin)
+  const a = origin[2]
+  if (!a) return frame
+  const { e, n, u } = frame
+  const c = Math.cos(a),
+    s = Math.sin(a)
+  return {
+    e: e.map((v, i) => v * c + n[i] * s),
+    n: n.map((v, i) => v * c - e[i] * s),
+    u,
+  }
+}
+export const chartSpan = (radius) => Math.min(56000, radius * 0.015)
+export function transportGrid(origin, at, radius) {
+  if (!origin) return at
+  const frame = gridBasis(origin)
+  const [x, z] = planePoint(frame, radius, at)
+  if (dot3(frame.u, unitPoint(at)) <= 0 || Math.hypot(x, z) > 1.9 * chartSpan(radius)) return at
+  // Choose an existing post of the coarsest grid. It is also a post in
+  // every finer grid and an exact contact-field texel.
+  const d = pitch(levelCount - 1)
+  const next = fromPlane(frame, radius, Math.round(x / d) * d, Math.round(z / d) * d)
+  const { e, n, u } = basis(next)
+  const k = dot3(frame.e, u) / (1 + dot3(frame.u, u))
+  const east = frame.e.map((q, i) => q - k * (frame.u[i] + u[i]))
+  return [next[0], next[1], Math.atan2(dot3(east, n), dot3(east, e))]
+}
+
 // The inner square is the exact footprint of the finer level. Its centre
 // can differ by one fine shift in either axis, hence only 9 hole patterns.
 // Fixing the diagonal also makes a collapsed patch identical to its parent.
@@ -112,7 +145,7 @@ function pack(a, d) {
 }
 
 export function heightCache(c, origin) {
-  const frame = basis(origin),
+  const frame = gridBasis(origin),
     sheets = []
   let spare = new Float32Array(size * size * channels)
   function refresh(i, x, z) {

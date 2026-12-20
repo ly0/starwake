@@ -7,8 +7,8 @@ import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
 import { worlds, environment } from './regions.js'
 import { bandTexture, ringSeed, ringPole } from './annuli.js'
 
-export function localFrame(at) {
-  const { e, n, u } = basis(at)
+export function localFrame(at, frame = basis(at)) {
+  const { e, n, u } = frame
   return new T.Matrix3().set(e[0], u[0], -n[0], e[1], u[1], -n[1], e[2], u[2], -n[2])
 }
 export function localRay(at, d) {
@@ -99,7 +99,8 @@ vec3 airDome(vec3 ray){
 const horizon =
   opticsField +
   `
-uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,companion;
+uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,firstPass,companion;
+uniform float sharpen;
 uniform vec3 equator,moonRay;
 uniform float chartReady,hasRings,shards,lookMoon,moonRadius,solarSize;
 float sphereDistance(vec3 origin,vec3 ray,float h){
@@ -166,6 +167,7 @@ vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  vec2 uv=sphereUV(g);
  vec3 img=texture2D(planetPaint,uv).rgb;
  vec4 chart=texture2D(bathymetry,uv);
+ if(sharpen<1.)chart=mix(texture2D(firstPass,uv),chart,sharpen);
  float h=(chart.r-.5)*3760.;
  bool gas=kind==1.||kind==6.;
  vec3 col=gas||shards>.5?img:mix(img,landTint(h,img,chart,uv),chartReady*.89);
@@ -373,11 +375,12 @@ export async function groundPictures(c, kin) {
   const loader = new T.TextureLoader()
   const atlas = {}
   const scene = environment(c.chart.sector)
-  const names = [scene.sky, worlds[c.terrain].map, 'regolith']
+  const names = [scene.sky, worlds[c.terrain].map]
   if (kin) names.push(worlds[kin.terrain].map)
   await Promise.all(
     [...new Set(names)].map(async (name) => {
       const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
+      await image.image.decode()
       image.wrapS = image.wrapT = T.RepeatWrapping
       image.anisotropy = 4
       atlas[name] = image
@@ -387,7 +390,7 @@ export async function groundPictures(c, kin) {
   return {
     sky: atlas[scene.sky],
     ground: atlas[names[1]],
-    moon: atlas[names[3]] || atlas.regolith,
+    moon: atlas[names[2]] || atlas[names[1]],
     rock: gravel(),
     grain,
     kin,
@@ -415,6 +418,8 @@ export function airLight(c, assets) {
     starchart: { value: assets.sky },
     rockMap: { value: assets.rock },
     bathymetry: { value: assets.ground },
+    firstPass: { value: assets.ground },
+    sharpen: { value: 1 },
     companion: { value: assets.moon },
     starTime: { value: 0 },
     heightEye: { value: 0 },
@@ -457,9 +462,15 @@ export function airLight(c, assets) {
     cloud = screen(vapour, true)
   const anchor = new T.Vector3(),
     work = new T.Vector3()
-  let prev, readyAt, atlas
+  let prev, readyAt, atlas, firstPass, sharpenAt
   function setMap(data) {
-    atlas?.dispose()
+    // The globe can already be on screen when the full resolution pass
+    // arrives. Keep the 512 px preview registered through the handoff.
+    firstPass?.dispose()
+    firstPass = atlas
+    sharpenAt = undefined
+    uniforms.firstPass.value = firstPass || assets.ground
+    uniforms.sharpen.value = firstPass ? 0 : 1
     atlas = new T.DataTexture(data.out, data.width, data.height)
     atlas.wrapS = T.RepeatWrapping
     atlas.magFilter = T.LinearFilter
@@ -498,6 +509,15 @@ export function airLight(c, assets) {
     if (atlas) {
       readyAt ??= t
       u.chartReady.value = smooth((t - readyAt) * 1.7)
+      if (firstPass) {
+        sharpenAt ??= t
+        u.sharpen.value = smooth((t - sharpenAt) * 1.32)
+        if (u.sharpen.value === 1) {
+          firstPass.dispose()
+          firstPass = null
+          u.firstPass.value = atlas
+        }
+      }
     }
     // Advection is local while the frame follows a great circle.
     const current = work.fromArray(unitPoint(at, c.R))
@@ -522,6 +542,7 @@ export function airLight(c, assets) {
       sky.material.dispose()
       cloud.material.dispose()
       atlas?.dispose()
+      firstPass?.dispose()
       assets.dispose()
     },
   }
