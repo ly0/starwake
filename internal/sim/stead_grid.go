@@ -181,6 +181,10 @@ func (z *sector) checkYards(frame uint64) {
 	if z.info.Security < .5 && validSector(z.realm()) && farKind(z.info.Orbit) != abyss {
 		z.prismBeacon = h.surveyLights(now)[z.realm()]
 	}
+	z.navigation = nil
+	if z.info.Security == 0 && validSector(z.realm()) && !z.separate() {
+		z.navigation = h.radioStatus(z.realm(), now)
+	}
 	if len(h.Yards) == 0 && len(z.posts) == 0 {
 		return
 	}
@@ -351,6 +355,9 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		x.Pulse = now
 		x.Applied = 0
 	}
+	if x.signalTower() && n > 0 {
+		n = max(1, n*4/5)
+	}
 	if cap := x.model().n("rate"); cap > 0 && !x.fieldService() {
 		n = min(n, max(0, cap-x.Applied))
 	}
@@ -362,6 +369,9 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		return
 	}
 	x.Applied += n
+	if x.signalTower() {
+		x.radioHit(now, n)
+	}
 	layers := x.hullLayers()
 	if x.fixed() && x.built(now) {
 		x.Recover = now + 900
@@ -382,7 +392,7 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 		portion := min(cap-x.Wounds[i], max(1, n*ratio/100))
 		prior := x.Wounds[i]
 		x.Wounds[i] += portion
-		if x.fieldService() && i < 2 && x.Wounds[i] == cap {
+		if x.surgeShell() && i < 2 && x.Wounds[i] == cap {
 			x.Shell.Excess[i] = 0
 		}
 		paid[i] = portion
@@ -548,7 +558,7 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 		free.add(x.Kernel, 1)
 	}
 	for i, m := range x.Parts {
-		if !x.Drive.Builtin && product(m.Item).Slot != 5 && riftMix(int(x.ID), i)%2 == 0 {
+		if !x.factoryService() && product(m.Item).Slot != 5 && riftMix(int(x.ID), i)%2 == 0 {
 			free.add(m.Item, 1)
 		}
 	}

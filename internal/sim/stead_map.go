@@ -74,7 +74,7 @@ trials:
 	return false
 }
 func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
-	owned, local := 0, 0
+	owned, local, sameType := 0, 0, 0
 	v := x.model()
 	for _, f := range h.Yards {
 		if f.expired(now) || f.Indoor {
@@ -115,7 +115,16 @@ func (h *clearingHouse) newSiteCheck(x *stead, now int64) string {
 				return "该卫星的专用泊位已被占用"
 			}
 		}
-		if f.model().Role == v.Role && (v.Role == "hub" || v.Role == "claim" || v.Role == "barrier" || v.Role == "passage") {
+		if x.signalTower() && f.Item == x.Item {
+			sameType++
+			if x.Item == jammerItem && sameType >= 3 {
+				return "每个星系最多部署三座静默防线，现已满额"
+			}
+			if x.Item == beaconItem {
+				return "每个星系只能部署一座固定引导塔"
+			}
+		}
+		if f.model().Role == v.Role && (v.Role == "hub" || v.Role == "claim" || v.Role == "passage") {
 			return "此星系已有同类唯一设施"
 		}
 	}
@@ -141,6 +150,9 @@ func (h *clearingHouse) dismissPost(x *stead, at ...int64) {
 		delete(h.Network.Frontier, x.Realm)
 	}
 	if x.Item == 5129 {
+		if len(at) > 0 {
+			h.dropRadios(x.Realm, at[0], allNets)
+		}
 		if x.logistics() && len(at) > 0 {
 			h.cutRelays(x.Realm, at[0])
 		}
@@ -198,6 +210,8 @@ type yardCard struct {
 }
 type yardDetails struct {
 	Repair      *repairSurvey             `json:"repair,omitempty"`
+	Radio       *radioSurvey              `json:"radio,omitempty"`
+	Navigation  *navNotice                `json:"navigation,omitempty"`
 	Transit     *relayCard                `json:"transit,omitempty"`
 	Routes      []relayCard               `json:"routes,omitempty"`
 	Headings    []relayDestination        `json:"headings,omitempty"`
@@ -340,6 +354,9 @@ func (t *workTx) listYards() {
 		}
 		v.Current = &card
 		v.Repair = x.repairSurvey(p)
+		if x.signalTower() {
+			v.Radio = t.radioDesk(x)
+		}
 		if x.Item == relayItem {
 			r := h.relayView(x, p, now)
 			v.Transit = &r
@@ -489,6 +506,7 @@ func (t *workTx) listYards() {
 			v.Claims = append(v.Claims, b)
 		}
 	}
+	v.Navigation = h.radioStatus(v.System, now)
 	t.view.Pages["stead"] = v
 }
 func (z *sector) callOnYard(p *pilot, id, now int64, km int) string {

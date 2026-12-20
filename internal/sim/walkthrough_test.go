@@ -40,6 +40,10 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "radio-"); ok {
+		radioChart(t, path, mode)
+		return
+	}
 	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "recon-"); ok {
 		reconFixture(t, path, mode)
 		return

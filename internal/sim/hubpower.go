@@ -232,7 +232,11 @@ func (h *clearingHouse) dispatchAt(y *stead, at int64, bill bool, outage *int64)
 	v := h.planPower(y, at, bill)
 	heavy := y.heavyGrid()
 	transport := y.logistics()
+	prev := y.circuits()
 	v.applyPlan(y, at, false)
+	if outage != nil {
+		h.dropRadios(y.Realm, at, prev&^y.circuits())
+	}
 	if outage != nil && transport && !y.logistics() {
 		h.cutRelays(y.Realm, at)
 	}

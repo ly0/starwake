@@ -35,6 +35,9 @@ func (h *clearingHouse) anchorSeconds(x *stead, now int64) int64 {
 			return 45 * 60 * 6
 		}
 		return 45 * 60
+	case x.signalTower():
+		extra, _ := h.foreignWatch(x, now)
+		return relayAnchor * int64(1+extra)
 	case x.Item == relayItem:
 		return relayAnchor
 	case v.Branch == "orbit" || v.Branch == "frontier" || x.regional():
@@ -79,6 +82,10 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 		if x.Item == jurisdictionHub {
 			if why := h.registerCharter(x); why != "" {
 				return why
+			}
+		} else if x.signalTower() {
+			if f := h.Network.Frontier[x.Realm]; f == nil || f.Owner == 0 {
+				return "请在已有主权的零安星系部署航路设施"
 			}
 		} else if !h.holdsSystem(x.Corporation, x.Realm) {
 			return "本军团尚未掌握该星系的主权"

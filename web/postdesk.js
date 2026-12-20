@@ -2,6 +2,7 @@ import {fieldOrder,repairable,relief} from './fieldservice.js'
 import { relayBoard, relayDesk, chooseRelay } from './relayboard.js'
 import { schedulePanel, reagentCard } from './silobook.js'
 import { orbitalRights } from './orbitrights.js'
+import { towerID, radioTerms, radioDetail, systemPanel, radioGuide } from './radioboard.js'
 import { clockPanel } from './watchscan.js'
 import { canObserve } from './deepguide.js'
 import { claimCourse, relayPlate } from './claimline.js'
@@ -180,7 +181,7 @@ export function source(s, v) {
   }
 }
 function modes(y, d, model) {
-  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案', schedules:'试剂仓', relays:'跃桥航线' }
+  const base = { home: '总览', deploy: '部署', anchorage: '锚定许可', archives:'旧港档案', schedules:'试剂仓', relays:'跃桥航线', radio:'航路管制' }
   if (d && !d.attached && !d.chain) {
     if (y.mandate?.hub===d.id) base.orbitals = '吊港处置'
     if (repairable(d)) base.relief='现场远修'
@@ -385,7 +386,7 @@ function deploy(s, v, b, y) {
  ${title('部署到 ' + esc(y.system >= 4096 ? seaName(y.system) : stars[y.system].name), b.docked ? '已停靠' : '航行中')}
  ${form('设施名称', input(v, 'naming', '', a.name, 'maxlength="24"'))}
  ${mob ? '' : c.html}
- ${a.id===5349?chooseRelay(v,y):''}
+ ${a.id===5349?chooseRelay(v,y):towerID(a.id)?radioTerms(s,y,a.id):''}
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
  ${profileControl}
@@ -620,6 +621,7 @@ function neutralHub(s, b, d) {
     </div>`
 }
 function home(s, v, b, y, d) {
+  if (towerID(d?.item)&&y.radio) return `<div class="ct-dual ct-posthome"><div>${bodyCard(s,v,b,y,d)}${pads(tab('postTab','航路管制',{k:'radio'},'primary'))}</div>${radioDetail(s,y,d,accessAt(b,y,d),work)}</div>`
   if (d?.item===5349) return `<div class="ct-dual ct-posthome"><div>${bridge(s,v,b,y,d)}${floorList(s,v,b,y,d)}</div><div>${bodyCard(s,v,b,y,d)}</div></div>`
   if (d?.chain) return `<div class="ct-dual ct-posthome"><div>${floorList(s,v,b,y,d)}<div class="ct-card">${badge(s,item(s,d.item),true)}${pair('坐标',esc(d.name)+' · '+ranges(d,y))}${traffic(s,d,'small')}</div></div><div>${neutralHub(s,b,d)}</div></div>`
   if (d?.attached)
@@ -702,6 +704,9 @@ function rack(s, v, b, y, d) {
         : d.freeze > s.now()
           ? '强化保护中'
           : '')
+  if (towerID(d.item)&&x.radio?.builtin) {
+    return `<div class="ct-dual"><div>${loadSheet(s,v,y,m)}${generator(s,v,b,y,d,m)}${pads(tab('postTab','航路管制',{k:'radio'}))}</div>${radioDetail(s,y,d,why,work)}</div>`
+  }
   if (d.item===5349 && x.drive?.builtin){
     const i=item(s,5411), online=list[0]?.on
     const issue=why||(d.freeze?'请在现场修满护盾或装甲':'')||(!online&&(y.transit?.grid||(x.fuel<2160?'燃料需补至 2,160 块':'')))
@@ -1099,6 +1104,7 @@ const panes = {
   orbitals: orbitalRights,
   workforce: (s, v, b, y, d) => workforce(s, v, b, y, d, accessAt(b, y, d)),
   relays: relayBoard,
+  radio:(s,v,b,y,d)=>`<div class="ct-dual nt-board">${systemPanel(s,y)}${d&&y.radio?radioDetail(s,y,d,accessAt(b,y,d),work):radioGuide(s,y)}</div>`,
   schedules: (s,v,b,y,d) => schedulePanel(s,v,b,y,d,d ? accessAt(b,y,d) : ''),
   archives: archiveRoll,
   anchorage: (s, v, b, y) => registerPermits(s, v, b, y, location(s, v, b, y)),
@@ -1206,6 +1212,11 @@ function retainSeat(v) {
 export function action(cmd, x, c) {
   const { v, s, route } = c
   if(['frAcquire','frPulse','frLight'].includes(cmd))return fieldOrder(cmd,x,c)
+  if(cmd==='ntSelect'){
+    changePost(c,x.site,x.page)
+    document.querySelector('.ct-window')?.scrollTo(0,0)
+    return
+  }
   if(cmd==='relayChoose'||cmd==='relayInspect'){
     const filter=v.fields?.relaySearch
     changePost(c,x.site,cmd==='relayChoose'?'relays':'home')
@@ -1338,7 +1349,7 @@ export function change(k, el, c) {
     return true
   }
   if (k === 'chooseYard') {
-    changePost(c, +el.value, ['mill','schedules','relays'].includes(v.yardTab) ? v.yardTab : null)
+    changePost(c, +el.value, ['mill','schedules','relays','radio'].includes(v.yardTab) ? v.yardTab : null)
     return true
   }
   if (k === 'feed:select') {

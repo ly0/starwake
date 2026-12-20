@@ -368,7 +368,7 @@ export function postCasting(e, scale) {
     still = reduced
     if (!entity) return
     actor = entity
-    if(large&&(actor.variant===5348||actor.variant===5349)&&actor.immortal&&actor.badge==='强化防护') {
+    if(large&&actor.variant>=5346&&actor.variant<=5349&&actor.immortal&&actor.badge==='强化防护') {
       screen ||= breakwater(root)
     } else if(screen){
       screen.close()

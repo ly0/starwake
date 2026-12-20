@@ -286,16 +286,7 @@ func (w *World) deployVia(q *pilot, x *stead, now, cool, wear int64) {
 	q.Engine.Fatigue = now + wear
 	q.convoyAccept = nil
 	q.suspendSystems()
-	w.shiftRealm(q, mouth{x.Realm, x.Way}, 5)
-	pad := axis3{x.Pad[0], x.Pad[1], x.Pad[2]}
-	end := q.position().add(pad)
-	if !q.grid.inside(end.x, end.y, end.z) {
-		end = pad.add(pad.direction().mul(-5))
-	}
-	q.ship.X, q.ship.Y, q.ship.Z = end.x, end.y, end.z
-	q.clearSavedFix()
-	q.grid.syncPost(x, now)
-	q.guardJump(now)
+	w.atBeacon(q, x, now)
 	q.notice(fmt.Sprintf("已通过舰队通道 · 冷却 %d 秒", cool))
 }
 func (t *workTx) ride(c Command) string {

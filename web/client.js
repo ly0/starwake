@@ -39,6 +39,7 @@ import {
 } from './mandate.js'
 import { updateDOM } from './controls.js'
 import * as charter from './charterdesk.js'
+import { showFrequency } from './radioboard.js'
 import { focalPoint, nearVerb, jobFor, watchField, ticketOf } from './deepguide.js'
 import { practicing, clinicDesk } from './clinicdesk.js'
 import { citadel, dockIssue, installBerthMenu, warpIssue, measurable } from './citadel.js'
@@ -1015,6 +1016,7 @@ function receiveScene(m) {
   if (cue) audio.cue(cue)
   s.nearArray = nearbyRaid(m, me)
   s.scene = m
+  showFrequency(s,m)
   if (changed) s.combatStrip?.clear()
   serverBounds(s.features, s.flightBounds, m.sector)
   s.me = me
@@ -2206,6 +2208,7 @@ function act(op, subject, offsetKM = 0) {
         comparePort(s, s.self.class || 0, 'c' + site.id)
     }).catch(() => toast('无法打开同尺对照，请检查三维显示'))
   }
+  if (op === 'navChannel') return charter.access(panel,'stead',{yardTab:'radio',focusPost:s.scene?.navigation?.jammer||0})
   if (op === 'postIntel') return charter.access(panel, 'survey', { signalPane: 'intel', intelID: Number(subject) })
   if (op === 'citadelVisit' || op === 'citadelRename') {
     const ref = Number(subject) || s.self.citadel

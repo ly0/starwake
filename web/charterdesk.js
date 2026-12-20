@@ -132,7 +132,7 @@ export function poll(c, confirming) {
     v.ctKey = 0
     v.problem = '没有收到报价，请重新核对库存'
   }
-  if (!v.previewing && !v.check && !v.sending && (changed || age > (key==='consulate'&&v.board?.pages?.consulate?.local>=0 ? 750 : v.board ? 5500 : 3100))) ask(c)
+  if (!v.previewing && !v.check && !v.sending && (changed || age > ((key==='consulate'&&v.board?.pages?.consulate?.local>=0 || key==='stead'&&(v.yardTab==='radio'||v.board?.pages?.stead?.radio||v.yardTab==='jumps')) ? 750 : v.board ? 5500 : 3100))) ask(c)
   if (key === 'survey' || key === 'soundchart') {
     const q = s.survey,
       now = performance.now()

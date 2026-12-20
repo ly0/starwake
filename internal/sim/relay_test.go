@@ -16,6 +16,10 @@ type relayTrial struct {
 
 func buildRelays(t *testing.T, lit int) *relayTrial {
 	t.Helper()
+	return buildRelaysAt(t, lit, 0)
+}
+func buildRelaysAt(t *testing.T, lit int, lead int64) *relayTrial {
+	t.Helper()
 	w := New()
 	tm := justiceClock(w)
 	start := time.Now().Unix() - anchorWeek - 10*sovDay
@@ -85,7 +89,7 @@ func buildRelays(t *testing.T, lit int) *relayTrial {
 	*tm += 2 * sovDay
 	r.settleAlliances(*tm)
 	r.seatOrder(0, 2, "capital", 0)
-	*tm = time.Now().Unix() - 30
+	*tm = time.Now().Unix() - 30 - lead
 	r.settleAlliances(*tm)
 	if a.Seat.Realm != sites[2]+1 {
 		t.Fatal("seat", a.Seat)

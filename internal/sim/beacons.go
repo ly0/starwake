@@ -252,16 +252,27 @@ func (t *workTx) signalPlan() string {
 		p.Energy -= b.Charge
 		p.Engine.Cool = t.now + d.Delay
 		p.Engine.Fatigue = t.now + d.Wear
-		t.z.world.shiftRealm(p, mouth{x.Realm, x.Way}, 5)
-		end := p.position().add(axis3{x.Pad[0], x.Pad[1], x.Pad[2]})
-		if !p.grid.inside(end.x, end.y, end.z) {
-			end = axis3{x.Pad[0], x.Pad[1], x.Pad[2]}.add(axis3{x.Pad[0], x.Pad[1], x.Pad[2]}.direction().mul(-5))
-		}
-		p.ship.X, p.ship.Y, p.ship.Z = end.x, end.y, end.z
-		p.clearSavedFix()
-		p.grid.syncPost(x, t.now)
-		p.guardJump(t.now)
+		t.z.world.atBeacon(p, x, t.now)
 		p.notice(fmt.Sprintf("引擎跃迁完成 · 冷却 %d 秒", d.Delay))
 	}
 	return ""
+}
+
+// Both a self-powered jump and a fleet portal use this landing geometry.
+// Preserve the mobile light's point target and the existing 5 km gap.
+func (w *World) atBeacon(p *pilot, x *stead, now int64) {
+	radius := 5.
+	if x.Item == beaconItem {
+		radius += x.rim() + p.ship.rim()
+	}
+	pad := axis3{x.Pad[0], x.Pad[1], x.Pad[2]}
+	w.shiftRealm(p, mouth{x.Realm, x.Way}, radius)
+	end := pad.add(p.position())
+	if !p.grid.inside(end.x, end.y, end.z) {
+		end = pad.add(pad.direction().mul(-radius))
+	}
+	p.ship.X, p.ship.Y, p.ship.Z = end.x, end.y, end.z
+	p.clearSavedFix()
+	p.grid.syncPost(x, now)
+	p.guardJump(now)
 }

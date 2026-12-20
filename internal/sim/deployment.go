@@ -95,12 +95,12 @@ func (h *clearingHouse) darkSignal(x *stead, now int64) bool {
 	if x.Item == 5012 {
 		return false
 	}
+	if d := h.radioStatus(x.Realm, now); d != nil && d.Jammer != 0 && d.Pending == 0 {
+		return true
+	}
 	for _, q := range h.Yards {
 		if q.Realm != x.Realm || q.ID == x.ID {
 			continue
-		}
-		if q.model().Role == "barrier" && h.yard(q.ID, now).has("barrier", now) {
-			return true
 		}
 		if q.model().Role == "quiet" && q.built(now) && q.Way == x.Way && q.dot().sub(x.dot()).length() <= 100 {
 			return true

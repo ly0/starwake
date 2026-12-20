@@ -491,7 +491,7 @@ func (h *clearingHouse) defenseOrder(a *alliance, c Command, now int64) string {
 // The same preview and final placement both call this rule. A third party
 // can still anchor large and extra-large platforms, paying the time cost.
 func (h *clearingHouse) foreignWatch(x *stead, now int64) (int, int) {
-	if !x.fixed() || !validSector(x.Realm) {
+	if (!x.fixed() && !x.signalTower()) || !validSector(x.Realm) {
 		return 0, 0
 	}
 	h.refreshDefense(now)

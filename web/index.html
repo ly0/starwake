@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.221.0" />
+    <meta name="application-version" content="0.222.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -105,6 +105,7 @@
     <link rel="stylesheet" href="origins.css" />
     <link rel="stylesheet" href="charterdesk.css" />
     <link rel="stylesheet" href="watchscan.css" />
+    <link rel="stylesheet" href="radioboard.css" />
     <link rel="stylesheet" href="anchorage.css" />
     <link rel="stylesheet" href="powerdesk.css" />
     <link rel="stylesheet" href="workforce.css" />
@@ -200,6 +201,7 @@
           <i data-icon="down"></i>
         </button>
         <button id="call-launch" type="button" aria-controls="launch-window" aria-expanded="false" aria-haspopup="dialog" title="雁灯领航艇 · 选择星门或空间站 [Alt+P]" aria-label="呼叫领航艇" hidden><i data-icon="fleet"></i><span>领航</span></button>
+        <button id="nav-channel" type="button" data-act="navChannel" aria-haspopup="dialog" hidden><i data-icon="scan"></i><span></span></button>
         <button id="near-route" type="button" aria-haspopup="dialog" hidden></button>
       </div>
       <div class="where" role="group" aria-label="星域、星座和当前航区">

@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Radio       radioService         `json:"radio,omitzero"`
 	Drive       relayDrive           `json:"drive,omitzero"`
 	Silo        siloClock            `json:"silo,omitzero"`
 	InTrust     bool                 `json:"inTrust,omitempty"`
@@ -204,6 +205,8 @@ func (x *stead) phase(now int64) string {
 		return "核心启动中"
 	case x.Recover > now:
 		return "损伤修复中"
+	case x.Radio.LiveAt > now:
+		return "干扰预热中"
 	case x.stripped(now):
 		return "废弃"
 	case !x.warm():
@@ -246,7 +249,7 @@ func (x *stead) legacyAccess(h *clearingHouse, id string) bool {
 	return x.Policy == "corp" && g != nil && x.Corporation != 0 && g.ID == x.Corporation
 }
 func (x *stead) has(role string, now int64) bool {
-	if !x.built(now) || !x.warm() {
+	if !x.built(now) || !x.warm() || role == "barrier" && x.Radio.LiveAt > now {
 		return false
 	}
 	if x.model().Role == role && x.model().Branch != "relay" {
@@ -314,6 +317,7 @@ func (x *stead) powerOff(now int64) {
 	if x.Cold == 0 {
 		x.Cold = now
 	}
+	x.Radio.LiveAt = 0
 	x.PaidTo = 0
 	x.scaleShell()
 	x.pauseJobs(now)
@@ -369,6 +373,7 @@ func (x *stead) advance(now int64) *stead {
 	y.settleMoon(now)
 	if recover {
 		y.Wounds = [3]int{}
+		y.Shell.Excess = [2]uint8{}
 		y.Recover = 0
 		y.Reinforced = 0
 	}
@@ -379,6 +384,10 @@ func (h *clearingHouse) yard(id, now int64) *stead {
 	x := h.Yards[id]
 	if x == nil {
 		return nil
+	}
+	if x.signalTower() {
+		h.radioStatus(x.Realm, now)
+		return h.Yards[id]
 	}
 	if x.Item == relayItem && x.warm() {
 		if h.relaySupport(x, now) != "" && h.Yards[id].warm() {
@@ -400,6 +409,9 @@ func (h *clearingHouse) yard(id, now int64) *stead {
 	}
 	if x != y && x.heavyGrid() && (!y.heavyGrid() || outage < now) {
 		h.stopDrydocks(x.Realm, outage)
+	}
+	if x != y && x.Item == jurisdictionHub {
+		h.dropRadios(x.Realm, now, x.circuits()&^y.circuits())
 	}
 	if x != y && x.logistics() && !y.logistics() {
 		h.cutRelays(x.Realm, now)
@@ -480,7 +492,10 @@ func (x *stead) rim() float64 {
 	if x.well() {
 		return 25
 	}
-	if x.Item == relayItem {
+	if x.Item == jammerItem {
+		return 11
+	}
+	if x.Item == relayItem || x.Item == beaconItem {
 		return 7
 	}
 	if x.mobile() {
@@ -504,7 +519,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
 		return false
 	}
-	if !x.validClock() || !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
+	if !x.validClock() || !x.validRadio() || !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
 		return false
 	}
 	if x.Uses < 0 || x.Uses > 10 || x.Uses > 0 && (x.Item != 5033 || farKind(x.Way) != prismField) {

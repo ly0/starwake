@@ -207,6 +207,11 @@ func (x *stead) calculate() (facilityLoad, string) {
 
 func (t *workTx) adjustPlant(x *stead) string {
 	q, r, now, v := t.q, t.req, t.now, t.item
+	if x.signalTower() {
+		if why := t.radioControls(x); why != "" {
+			return why
+		}
+	}
 	if x.Item == relayItem {
 		if x.Drive.Builtin && (r.Action == "yardRemove" || r.Action == "yardFit") {
 			return "内置桥接服务随建筑交付，不可单独更换"
@@ -307,6 +312,9 @@ func (t *workTx) adjustPlant(x *stead) string {
 					}
 					x.Fuel -= fuel
 					q.Warning = fmt.Sprintf("启用立即消耗 %d 块燃料，此后每小时消耗 %d 块", fuel, x.fuelNeed(v, false))
+					if x.signalTower() {
+						q.Warning += x.radioTerms()
+					}
 					if x.PaidTo == 0 {
 						x.PaidTo = now + 3600
 					}

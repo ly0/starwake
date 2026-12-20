@@ -374,10 +374,10 @@ func (t *workTx) yardPlan() string {
 		if len(x.Stalls) > 0 || len(x.Jobs) > 0 || len(x.Locker) != 0 || len(x.Vault) > 0 || x.Cultivation != 0 {
 			return "请先清空仓库，交付在制项目"
 		}
-		if x.fieldService() && (x.Wounds != [3]int{} || x.warm()) {
-			return "请先在现场修复所有防护层并将服务离线"
+		if x.surgeShell() && (x.Wounds != [3]int{} || x.warm()) {
+			return "请先恢复所有防护层并将服务离线"
 		}
-		if len(x.Parts) > 0 && !x.Drive.Builtin {
+		if len(x.Parts) > 0 && !x.factoryService() {
 			for _, m := range x.Parts {
 				if product(m.Item).Slot != 5 {
 					return "请先卸下所有可拆卸组件"
@@ -388,7 +388,7 @@ func (t *workTx) yardPlan() string {
 		if x.well() {
 			interval = 3 * 86400
 		}
-		if x.Item == relayItem {
+		if x.Item == relayItem || x.signalTower() {
 			interval = relayAnchor
 		}
 		if x.starbase() {
@@ -522,6 +522,9 @@ func (t *workTx) yardPlan() string {
 		if original.heavyGrid() && (!x.heavyGrid() || x.Retirement != 0) {
 			h.stopDrydocks(x.Realm, now)
 		}
+		if x.Item == jurisdictionHub {
+			h.dropRadios(x.Realm, now, original.circuits()&^x.circuits())
+		}
 		if original.logistics() && (!x.logistics() || x.Retirement != 0) {
 			h.cutRelays(x.Realm, now)
 		}
@@ -600,6 +603,9 @@ func (t *workTx) anchorPlan() string {
 		}
 	}
 	x.Finish = now + delay
+	if x.signalTower() {
+		x.fitRadio()
+	}
 	if x.Item == relayItem {
 		if !relayHeading(x.Realm, r.Node-1) {
 			return "请选定 5 光年以内的另一处可争夺主权星系"
@@ -638,6 +644,9 @@ func (t *workTx) anchorPlan() string {
 	}
 	if x.Profile != 0 {
 		q.Warning += "。使用军团配置 · " + h.Permits.Profiles[x.Profile].Name
+	}
+	if x.signalTower() {
+		q.Warning += x.radioAnchor()
 	}
 	if x.Item == relayItem {
 		q.Warning += fmt.Sprintf("。朝向 %s · %.3f 光年。包含桥接服务，改向须解锚重建", realmName(r.Node-1), relayLength(x.Realm, r.Node-1))

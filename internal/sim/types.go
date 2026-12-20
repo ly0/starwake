@@ -122,6 +122,7 @@ type Scene struct {
 	Tethers       map[string]shoreLink `json:"tethers,omitempty"`
 	Local         []localPilot         `json:"local,omitempty"`
 	localRevision uint64
+	Navigation    *navNotice     `json:"navigation,omitempty"`
 	Watch         *watchReading  `json:"watch,omitempty"`
 	Flashes       []gateFlash    `json:"flashes,omitempty"`
 	Signals       []resonance    `json:"signals,omitempty"`

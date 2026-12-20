@@ -46,7 +46,8 @@ for (const form of rounds) {
         id,
       )
       if (permanent) {
-        assert.equal(entity.rimM, tower ? item.stats.rim : 650)
+        const radius = { 5346: 11000, 5347: 7000, 5348: 25000, 5349: 7000 }
+        assert.equal(entity.rimM, tower ? item.stats.rim : radius[id] || 650)
         const state = form === 6834 ? 'frame' : [5346, 5347, 5349].includes(id) ? 'standby' : 'active'
         assert.equal(entity.machinery, state)
       }

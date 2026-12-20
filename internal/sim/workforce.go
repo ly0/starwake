@@ -446,6 +446,7 @@ func (t *workTx) workforceOrder(x *stead) string {
 		if h.Yards[x.ID].heavyGrid() && !x.heavyGrid() {
 			h.stopDrydocks(x.Realm, now)
 		}
+		h.dropRadios(x.Realm, now, h.Yards[x.ID].circuits()&^x.circuits())
 		if h.Yards[x.ID].logistics() && !x.logistics() {
 			h.cutRelays(x.Realm, now)
 		}

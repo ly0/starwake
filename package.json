@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.221.0",
+  "version": "0.222.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -58,6 +58,7 @@
     "test:accord": "node tests/campaign.mjs 0 && node tests/campaign.mjs 1 && node tests/campaign.mjs 2",
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
+    "test:radioboard": "node tests/radioboard.mjs manual && node tests/radioboard.mjs spool && node tests/radioboard.mjs siege",
     "test:watchscan": "node tests/watchscan.mjs hub && node tests/watchscan.mjs clock",
     "test:fieldservice": "node tests/fieldservice.mjs freeze && node tests/fieldservice.mjs shield && node tests/fieldservice.mjs armor && node tests/fieldservice.mjs hull && node tests/fieldservice.mjs well",
     "test:bridges": "node tests/bridges.mjs anchor && node tests/bridges.mjs yard && node tests/bridges.mjs && node tests/bridges.mjs oneway && node tests/bridges.mjs loss",

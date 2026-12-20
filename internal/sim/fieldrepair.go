@@ -16,9 +16,10 @@ type shellState struct {
 }
 
 func (x *stead) fieldService() bool { return x != nil && (x.Item == relayItem || x.well()) }
-func (x *stead) poweredShell() bool { return x.fieldService() && x.warm() }
+func (x *stead) surgeShell() bool   { return x.fieldService() || x.signalTower() }
+func (x *stead) poweredShell() bool { return x.surgeShell() && x.warm() }
 func (x *stead) scaleShell() {
-	if !x.fieldService() || x.Shell.Expanded == x.warm() {
+	if !x.surgeShell() || x.Shell.Expanded == x.warm() {
 		return
 	}
 	x.Shell.Expanded = x.warm()
@@ -35,10 +36,10 @@ func (x *stead) scaleShell() {
 }
 
 func (x *stead) validShell() bool {
-	if !x.fieldService() {
+	if !x.surgeShell() {
 		return x.Shell == (shellState{})
 	}
-	if x.Shell.Expanded && !x.warm() || x.Recover != 0 || x.Reinforced != 0 && (x.warm() || x.Wounds[0] == 0 || x.Wounds[1] == 0) {
+	if x.Shell.Expanded && !x.warm() || x.Recover != 0 && !x.signalTower() || x.Reinforced != 0 && (x.warm() || x.Wounds[0] == 0 || x.Wounds[1] == 0) {
 		return false
 	}
 	for i, e := range x.Shell.Excess {
@@ -64,6 +65,9 @@ func fieldDeadline(now int64, hour, jitter int) int64 {
 
 func (x *stead) reinforceField(now int64) {
 	x.Reinforced = fieldDeadline(now, x.Timer, rand.IntN(3601)-1800)
+	if x.signalTower() {
+		x.Recover = x.Reinforced + radioRepair
+	}
 	x.Retirement = 0
 	x.powerOff(now)
 }

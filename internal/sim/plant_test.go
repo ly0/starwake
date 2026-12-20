@@ -11,6 +11,14 @@ import (
 // customs conversion. These synthetic owners do not alter the live ledger.
 func plantChart(t *testing.T, w *World, clock *int64, path string, ids []string, item int, converted bool) {
 	t.Helper()
+	if item == relayItem {
+		r := buildRelays(t, 0)
+		p := r.p[0]
+		r.at(p, 0)
+		steps(r.World, 6)
+		saveChartFixture(t, r.World, path, r.p...)
+		return
+	}
 	*clock = time.Now().Unix() - anchorWeek - 3600 - 100
 	system, worlds := denWorld()
 	planet := worlds[0]
@@ -56,7 +64,7 @@ func plantChart(t *testing.T, w *World, clock *int64, path string, ids []string,
 		}
 	}
 	a.grid.command(a, Command{Op: "undock"})
-	visitHook(t, w, a, x, 6)
+	visitHook(t, w, a, x, 6+x.rim()+a.ship.rim())
 	steps(w, 3)
 	saveChartFixture(t, w, path, a, b)
 }
