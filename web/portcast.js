@@ -19,7 +19,7 @@ export function harborPlates() {
     catalogue = modelRequest('/territory.json', async (r) => {
       if (!r.ok) throw Error('星港货品目录未就绪')
       const m = await r.json()
-      if (m.version !== 147 || m.articles.length !== 3515 || m.courses.length !== 294) throw Error('星港目录版本错误')
+      if (m.version !== 148 || m.articles.length !== 3715 || m.courses.length !== 298) throw Error('星港目录版本错误')
       return m
     }).catch((e) => {
       catalogue = null

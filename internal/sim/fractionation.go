@@ -27,7 +27,7 @@ const (
 func lunarProduct(v *article) bool { return v != nil && v.ID >= lunarFeed && v.ID < lunarPress+60 }
 
 func rawPrism(v *article) bool {
-	return v != nil && (lunarProduct(v) || v.ID == rainbowStone || v.ID == rainbowCake || v.Branch == "partial")
+	return v != nil && (lunarProduct(v) || v.ID == rainbowStone || v.ID == rainbowCake || v.Branch == "partial" || len(v.Reclaim) > 0)
 }
 
 type assayInterval struct {
@@ -36,6 +36,7 @@ type assayInterval struct {
 	High int `json:"high"`
 }
 type millWindow struct {
+	Bloom    stockpile       `json:"bloom,omitempty"`
 	Joint    bool            `json:"joint,omitempty"`
 	Facility int64           `json:"facility,omitempty"`
 	Name     string          `json:"name"`
@@ -117,6 +118,19 @@ func (t *workTx) millTerms(x *stead) *millWindow {
 	} else {
 		m.Name, m.Facility, m.Duty, m.Base = x.Title, x.ID, x.workBasis(t, "refine"), x.millQuality(t.now)
 	}
+	if len(v.Reclaim) > 0 {
+		m.Track, m.Joint, m.Batch, m.Bloom = 279, true, 1, v.Reclaim
+		if x != nil {
+			m.Base = 5000
+		}
+		m.Yield = m.Base * (100 + 2*p.subject(m.Track)) / 100
+		for k, n := range v.Reclaim {
+			q := n * m.Yield / 10000
+			m.Assay = append(m.Assay, assayInterval{k, q, q})
+		}
+		slices.SortFunc(m.Assay, func(a, b assayInterval) int { return a.Item - b.Item })
+		return m
+	}
 	m.Bonus = int(math.Round(10000 * (p.mind.mult("refine") - 1)))
 	mult := (1 + .03*float64(p.subject(102))) * (1 + .02*float64(p.subject(112))) * (1 + .02*float64(p.subject(m.Track))) * p.mind.mult("refine")
 	m.Yield = min(10000, int(math.Round(float64(m.Base)*mult)))
@@ -144,6 +158,12 @@ func (t *workTx) millTerms(x *stead) *millWindow {
 }
 func (m *millWindow) draw(n int) stockpile {
 	out := stockpile{}
+	if m.Bloom != nil {
+		for k, q := range m.Bloom {
+			out.add(k, q*n*m.Yield/10000)
+		}
+		return out
+	}
 	if m.Joint {
 		for _, item := range m.Assay {
 			out.add(item.Item, item.Low*n)
@@ -235,11 +255,15 @@ func (t *workTx) fractionate() string {
 		x = nil
 	}
 	m := t.millTerms(x)
-	if m == nil || n > 20 || m.Batch <= 0 || len(m.Assay) == 0 {
+	if m == nil || n > 20 && m.Bloom == nil || m.Batch <= 0 || len(m.Assay) == 0 {
 		return "请选择虹析岩、定向粗矿或月矿，每次最多 20 批"
 	}
 	for _, opt := range m.Assay {
-		if t.view.Stock[opt.Item]+n*opt.High > warehouseCeiling(opt.Item) {
+		total := n * opt.High
+		if m.Bloom != nil {
+			total = m.Bloom[opt.Item] * n * m.Yield / 10000
+		}
+		if t.view.Stock[opt.Item]+total > warehouseCeiling(opt.Item) {
 			return fmt.Sprintf("请先腾出 %s 仓储空间或减少批次", product(opt.Item).Name)
 		}
 	}
@@ -256,6 +280,9 @@ func (t *workTx) fractionate() string {
 	}
 	if m.Joint {
 		q.Warning = fmt.Sprintf("%s · 回收率 %.2f%% · 每批按所列比例同时提取全部材料。", m.Name, float64(m.Yield)/100)
+		if m.Bloom != nil {
+			q.Warning = fmt.Sprintf("%s · 废料精炼回收率 %.2f%%。同类炉坯合并计算，按整件向下取整。", m.Name, float64(m.Yield)/100)
+		}
 		for k, v := range m.draw(n) {
 			q.Changes[k] = v
 		}
@@ -282,30 +309,4 @@ func (t *workTx) fractionate() string {
 		q.Label = "提炼完成 · " + strings.Join(record, "，")
 	}
 	return ""
-}
-func (t *workTx) reactionSheet(x *stead, v *article, n int) *assemblyPlan {
-	i := v.ID - impureFirst
-	report := t.productionRecord(x, v, "alloy")
-	bill := v.n("gasBill")
-	m := &assemblyPlan{Performance: report, Area: "粗矿反应 · 配方随成品返还", Measured: true, Batches: n, Ceiling: v.Batch[3], Units: v.Batch[1] * n, Domain: 3, Service: "alloy",
-		Inputs: stockpile{rainbowCake: batchInput(v.Batch[1], n, report.Material), upperAir: batchInput(bill, n, report.Material), chartFirst + i: 1}}
-	m.Unadjusted = stockpile{rainbowCake: v.Batch[1] * n, upperAir: bill * n, chartFirst + i: 1}
-	m.Seconds = batchSeconds(v.Batch[0], n, report.Duration*t.p.mind.less("factory")*(1-.04*float64(t.p.subject(116))))
-	m.Fee = max(1, serviceLevy(m.Units*v.Price, 200+x.workBasis(t, "alloy")))
-	if n < 1 || n > m.Ceiling {
-		m.Why = "超出反应批次上限"
-	} else if why := t.p.unmet(v.Need); why != "" {
-		m.Why = why
-	} else if !x.workOffered(t, "alloy") {
-		m.Why = "未获得复合反应服务许可"
-	} else if !x.service("alloy", t.now) || x.security() >= .5 {
-		m.Why = "需要低安、零安或渊海的复合反应服务"
-	}
-	return m
-}
-func (j factoryJob) escrow() int {
-	if j.Product >= impureFirst && j.Product < chartFirst {
-		return j.Product - impureFirst + chartFirst
-	}
-	return 0
 }

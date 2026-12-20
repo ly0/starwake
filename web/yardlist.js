@@ -31,6 +31,7 @@ export function procurement(book, a, runs, stock = {}, expand = true, grow = fal
     const route = part.fabrication
       ? {
           inputs: lines(part.fabrication.inputs),
+          formula: part.fabrication.formula,
           units: part.batch[1],
           limit: part.batch[3],
           seconds: part.batch[0],
@@ -38,7 +39,10 @@ export function procurement(book, a, runs, stock = {}, expand = true, grow = fal
       : plants.get(id)
     const make = !!(route && expand && (!route.planet || grow) && !select.has(id))
     active.add(id)
-    if (make) for (const [k] of route.inputs) visit(k)
+    if (make) {
+      if (route.formula) visit(route.formula)
+      for (const [k] of route.inputs) visit(k)
+    }
     active.delete(id)
     seen.add(id)
     order.push({ id, route, make })
@@ -48,6 +52,12 @@ export function procurement(book, a, runs, stock = {}, expand = true, grow = fal
     const n = (needed[key] || 0) + qty
     if (!Number.isSafeInteger(n) || n < 1) throw Error('生产需求超出可计量上限')
     needed[key] = n
+  }
+  // Reuse a single plate for sequential lots, even if a shared upstream
+  // reaction must be split into several jobs by its run limit.
+  if (a.fabrication.formula) {
+    visit(a.fabrication.formula)
+    post(a.fabrication.formula, 1)
   }
   for (const [id, n] of lines(a.fabrication.inputs)) {
     post(id, n * runs)
@@ -60,6 +70,7 @@ export function procurement(book, a, runs, stock = {}, expand = true, grow = fal
       lack = want - have
     const lots = make ? Math.ceil(lack / route.units) : 0
     if (lots) for (const [k, n] of route.inputs) post(k, lots * n)
+    if (lots && route.formula) post(route.formula, 1)
     const orders = lots && route.limit ? Math.ceil(lots / route.limit) : 0
     return [
       {
@@ -72,6 +83,7 @@ export function procurement(book, a, runs, stock = {}, expand = true, grow = fal
         orders,
         extra: lots ? lots * route.units - lack : 0,
         seconds: lots ? lots * route.seconds : 0,
+        reusable: book.articles[id - 5000].branch === 'recipe',
         planet: !!route?.planet,
         canMake: !!(route && expand && (!route.planet || grow)),
       },

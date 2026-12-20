@@ -137,7 +137,7 @@ function queueBlock(s, v, b) {
  </div>`
 }
 function relevant(s, id) {
-  const selected = entries(s).filter(({ a }) => a.group !== 'study' && a.need?.some((r) => r[0] === id))
+  const selected = entries(s).filter(({ a }) => a.group !== 'study' && (a.need?.some((r) => r[0] === id) || a.fabrication?.skills.some(r=>r[0]===id)))
   const next = courses(s).flatMap((c, n) => (c.need.some((r) => r[0] === id) ? [n] : []))
   const packs = []
   for (const x of selected) {
@@ -150,6 +150,14 @@ function relevant(s, id) {
  ${!next.length && !packs.length ? note('此项用于舰船操作或专业服务。') : ''}</div>`
 }
 import { researchEffects } from './provenance.js'
+const industrialLessons = {
+  116: '每级缩短 4% 反应工时。适用于复合、混合和生化三类反应炉，技能 V 共缩短 20%。',
+  279: '每级提高 2% 废料和炉坯的基础回收率。在基础回收率 50% 的设施，训练到 V 可回收 55%。',
+  294: '每级增加一条并行反应线。所有设施共用这些名额，离线暂停的反应仍计入。制造任务单独计算。',
+  295: '每级再增加一条并行反应线。两门批量技能都达到 V 时，可以同时进行 11 张反应工单。',
+  296: '每级增加 5 跳远程反应范围，最多 25 跳。只经常规星门计算，远程签单与交付仅使用目标环厂个人仓。',
+  297: '在制造中心用浓缩液和矿物制备增效剂。合成、标准需要 I，精制需要 III，强效需要 V。服用另查生体代谢。',
+}
 function lesson(s, v, b) {
   const i = focus(v),
     c = courses(s)[i]
@@ -224,6 +232,7 @@ function lesson(s, v, b) {
  <strong>${skill(s, i)}　${rank ? grade[rank] : '未训练'}</strong></div></div>${rowLevels(rank, planned)}</div>
  <div class="ct-stats">${stat(labels[c.primary] + ' + ' + labels[c.secondary] + ' / 2', dots(rate) + ' SP/分')}${stat('学习进度', num(Math.floor(points)) + ' / ' + num(ceiling) + ' SP')}${stat('技能书', owned ? '已注入' : (b.docked ? '本站 ' : '随舰 ') + count + ' 本', owned ? 'ct-good' : '')}</div>
  ${meter(progress)}
+ ${industrialLessons[i]?note(industrialLessons[i]):''}
  ${book.stats?.keys ? note(researchEffects[i - 124]) : ''}
  ${i === 80 || book.stats?.seats ? note('每级增加 ' + num(book.stats.seats || 20) + ' 个军团名额。' + (i === 80 ? 'I 级可登记军团。' : book.stats?.federation ? '团长达到 V 级可创立联盟。' : '') + '升级后由团长在组织管理中更新编制。') : ''}
  ${action}${!owned ? note('注入会消耗一本技能书。已注入的技能永久保留。') : done ? '' : note('以当前属性估算，下一个排队等级耗时 ' + remaining(Math.ceil((next * 60) / rate)) + '。实际完成时间依照增效到期时间计算。')}

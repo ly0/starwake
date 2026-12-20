@@ -572,7 +572,7 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => !workcellAttribute(a,k) && !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => k!=='reaction' && !workcellAttribute(a,k) && !(isProcessor(a)&&['bonus','minor','domain'].includes(k)) && !(k==='ms'&&a.stats.cycleMS) && (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
         panelUnit(a,k)?.[0] ? panelUnit(a,k)[0] :

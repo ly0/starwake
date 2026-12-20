@@ -29,18 +29,15 @@ for (const a of craftAll) {
     const r = recipe(a.id, n)
     assert.equal(new Set(r.map((q) => q.id)).size, r.length)
     for (const q of r) {
-      const units = q.planet
-        ? catalog.recipes.find((p) => p.item === q.id).units
-        : product(q.id).batch?.[1]
+      const units = q.planet ? catalog.recipes.find((p) => p.item === q.id).units : product(q.id).batch?.[1]
       if (q.make) assert.equal(units * q.lots, q.lack + q.extra)
       if (q.extra) assert.ok(q.extra < units)
       assert.ok(Number.isSafeInteger(q.want * product(q.id).volume))
     }
-    const paid = recipe(
-      a.id,
-      n,
-      Object.fromEntries(Object.entries(a.fabrication.inputs).map(([k, v]) => [k, v * n])),
-    )
+    const paid = recipe(a.id, n, {
+      ...Object.fromEntries(Object.entries(a.fabrication.inputs).map(([k, v]) => [k, v * n])),
+      ...(a.fabrication.formula ? { [a.fabrication.formula]: 1 } : {}),
+    })
     assert.ok(paid.every((q) => q.lack === 0 && q.orders === 0))
   }
 }

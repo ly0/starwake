@@ -43,7 +43,8 @@ func (t *workTx) materialDesk(x *stead, m *assemblyPlan) *materialDesk {
 	local := t.local >= 0 && t.p.sector == x.Realm && !x.mobile()
 	dock := t.atCitadel(x)
 	near := !local && t.local < 0 && !t.p.Docked && x.inRange(t.z, t.p, 5)
-	if !local && !dock && !near {
+	remote := !local && !dock && !near && m.Reactor != nil && m.Reactor.Remote && m.Reactor.Distance == ""
+	if !local && !dock && !near && !remote {
 		return nil
 	}
 	// The old hull/component recipe starts with the tenant's stock.
@@ -94,6 +95,11 @@ func (t *workTx) materialDesk(x *stead, m *assemblyPlan) *materialDesk {
 			r.Missing.add(id, need)
 		}
 		desk.Picks = append(desk.Picks, r)
+	}
+	if remote {
+		desk.Default = "private"
+		add("private", true, false, -1)
+		return desk
 	}
 	add("local", false, !local, t.local)
 	if vault {

@@ -1,4 +1,5 @@
 import {num} from './chartkit.js'
+import {reactorPath} from './retorts.js'
 import {isProcessor, rigTip} from './stationoptics.js'
 import {panelTip} from './stationpower.js'
 import {projectionNote} from './signalchair.js'
@@ -90,7 +91,14 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if (a.branch==='cloudGas'){
+  const flow=reactorPath(book,a)
+  if(flow && a.branch!=='partial' && a.role!=='matrixSheet'){
+    headline=flow.headline
+    hint=flow.hint
+    kit=flow.kit
+    if(flow.next)next.push(...flow.next)
+    if(a.reclaim)next.push(...Object.keys(a.reclaim).map(Number))
+  }else if (a.branch==='cloudGas'){
     if(a.role==='compactCloud'){
       headline='工业气云 · 舰队压缩'
       hint='在太空启动气云压缩机，或靠近开着压缩机的舰队成员。同份数体积降至十分之一，停靠开放提炼服务的建筑才能解压。'
@@ -439,6 +447,9 @@ export function originOf(book, a) {
   if (a.role === 'annals' || a.role === 'archiveKey')
     next.push(...book.articles.filter((v) => v.stats?.keys).map((v) => v.id))
   if (a.id === 7083 || a.id === 7017) next.push(5348)
+  if(a.branch==='cloudGas'||a.branch==='salts'||a.branch==='reactant'||a.fabrication?.formula||a.role==='cell') {
+    for(const x of book.articles)if(x.fabrication?.inputs?.[a.id]&&!next.includes(x.id))next.push(x.id)
+  }
   const record = { headline, hint, kit, next, cycle }
   sourcesByID.set(a.id, record)
   return record

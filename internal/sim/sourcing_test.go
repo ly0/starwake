@@ -436,6 +436,37 @@ func TestSupplyOrigins(t *testing.T) {
 			makeOne(n)
 		}
 	}
+	// Charge all three refinery services from already reachable materials,
+	// including the eight previous rough minerals and the graded fuels.
+	plant := *line
+	plant.Item = 5345
+	plant.Parts = []hardpoint{{Item: 5400, On: true}, {Item: 5412, On: true}, {Item: 5414, On: true}}
+	var visit func(int)
+	checked := map[int]bool{}
+	visit = func(id int) {
+		v := product(id)
+		if checked[id] || !v.isReaction() {
+			return
+		}
+		b := desk.productionSheet(&plant, v, 1)
+		if b == nil || b.Why != "" || len(b.Inputs) < 2 || b.Inputs[v.Fabrication.Formula] != 1 {
+			t.Fatal("reactor offline", id, b)
+		}
+		for k := range b.Inputs {
+			visit(k)
+			if have[k] == "" {
+				t.Fatal("unobtainable reagent", id, k)
+			}
+		}
+		add("reactor", stockpile{id: b.Units})
+		checked[id] = true
+	}
+	for _, v := range harbors.Articles {
+		visit(v.ID)
+	}
+	if len(checked) != 119 {
+		t.Fatal(checked)
+	}
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -445,7 +476,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 623 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 699 || counts["reactor"] != 76 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

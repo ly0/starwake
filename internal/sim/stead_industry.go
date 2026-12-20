@@ -9,6 +9,7 @@ import (
 // Manufacturing lots match batch profiles from the engineering registry.
 // Starwake's materials, industrial specializations and prices are independent.
 type assemblyPlan struct {
+	Reactor     *reactorPlan      `json:"reactor,omitempty"`
 	Desk        *materialDesk     `json:"desk,omitempty"`
 	Unadjusted  stockpile         `json:"unadjusted,omitempty"`
 	Performance *productionRecord `json:"performance,omitempty"`
@@ -32,6 +33,9 @@ type assemblyPlan struct {
 func factoryDomain(v *article) (string, int) {
 	if fixedRelay(v.ID) {
 		return "", 0
+	}
+	if v.isReaction() {
+		return v.Fabrication.Service, reactorDomain(v.Fabrication.Service)
 	}
 	if v.Fabrication != nil {
 		if v.Group == "module" {
@@ -110,9 +114,6 @@ func factoryDomain(v *article) (string, int) {
 		if v.Branch == "siegeStock" || v.Branch == "flak" {
 			return "forge", 8
 		}
-		if v.Branch == "partial" {
-			return "alloy", 3
-		}
 		if v.Branch == "stores" {
 			switch v.Role {
 			case "ingot", "ceramic":
@@ -135,7 +136,7 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	if m := t.keelSheet(x, v, n); m != nil {
 		return m
 	}
-	if v.Branch == "partial" {
+	if v.isReaction() {
 		return t.reactionSheet(x, v, n)
 	}
 	key, domain := factoryDomain(v)
@@ -272,14 +273,16 @@ func (t *workTx) facilityOperation(x *stead) string {
 		if len(x.Jobs) >= 128 {
 			return "设施生产线已满"
 		}
-		own := 0
-		for _, j := range x.Jobs {
-			if j.User == p.ID {
-				own++
+		if m.Reactor == nil {
+			own := 0
+			for _, j := range x.Jobs {
+				if j.User == p.ID && j.escrow() == 0 {
+					own++
+				}
 			}
-		}
-		if own >= 1+p.subject(93)+p.subject(107) {
-			return "个人可用生产线已满"
+			if own >= 1+p.subject(93)+p.subject(107) {
+				return "个人可用生产线已满"
+			}
 		}
 		total := 0
 		for k, n := range m.Inputs {
@@ -295,6 +298,9 @@ func (t *workTx) facilityOperation(x *stead) string {
 		q.Charge += m.Fee
 		rate := x.workBasis(t, m.Service)
 		pay := m.Fee/(200+rate)*rate + m.Fee%(200+rate)*rate/(200+rate)
+		if m.Reactor != nil {
+			pay = m.Reactor.Tariff
+		}
 		if why := x.checkIncome(h, pay); why != "" {
 			return why
 		}
@@ -304,8 +310,14 @@ func (t *workTx) facilityOperation(x *stead) string {
 		if v.n("dies") > 0 {
 			q.Warning = "消耗密封蓝图匣 1 件和清单原料。单批有效，交付时不退回蓝图。"
 		}
-		if v.Branch == "partial" {
-			q.Warning = "占用配方 1 份，交付时退回。设施离线期间暂停，复合反应产出需另行提炼。"
+		if b := m.Reactor; b != nil {
+			q.Warning = fmt.Sprintf("占用配方 1 份，交付时退回。设施离线期间暂停。星系指数 %.2f%% · 工时费 %d CR · 基础费 %d CR · 设施费 %d CR。", float64(b.Index)/100, b.Industry, b.Base, b.Tariff)
+			if b.Remote {
+				q.Warning += fmt.Sprintf(" 远程 %d 跳，原料和产物均留在当地设施个人仓库。", b.Jumps)
+			}
+			if v.Branch == "partial" || len(v.Reclaim) > 0 {
+				q.Warning += " 成品还需提炼。"
+			}
 		}
 		if m.Hull != 0 {
 			q.Label = "下达整舰建造 · " + codex.Hulls[m.Hull].Name
@@ -314,10 +326,13 @@ func (t *workTx) facilityOperation(x *stead) string {
 		if len(q.Changes) > 0 && t.local < 0 {
 			q.Warning += fmt.Sprintf("。从本星系主站个人仓库驳运缺料，运费 %d CR 已计入", q.Charge-m.Fee)
 		}
-		if x.Profile != 0 {
+		if x.Profile != 0 && m.Reactor == nil {
 			q.Warning += "。服务费率 " + formatTariff(rate) + "，另计基础费用"
 		}
 		t.apply = func(_ *holding) {
+			if m.Reactor != nil {
+				h.ReactionLog.add(x.Realm, now, m.Seconds)
+			}
 			p.consumeFrame(m.Parent)
 			x.Jobs = append(x.Jobs, factoryJob{Private: r.Dispatch == "private", ID: h.next(), User: p.ID, Product: v.ID, Units: m.Units, Service: m.Service, Since: now, Until: now + int64(m.Seconds)})
 			t.payFacility(x, "生产服务费", pay, nil)

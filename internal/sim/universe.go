@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	ReactionLog  reactionLedger              `json:"reactionLog,omitempty"`
 	PrismBank    map[int64]prismDeposit      `json:"refractions,omitempty"`
 	Probes       map[int64]freeProbe         `json:"probes,omitempty"`
 	Verdicts     []verdict                   `json:"campaignHistory,omitempty"`
@@ -64,6 +65,9 @@ func (h *clearingHouse) next() int64 { h.Serial++; return h.Serial }
 
 func validSector(n int) bool { return n >= 0 && n < SectorCount }
 func (l *ledger) validate(known map[string]string) error {
+	if !l.ReactionLog.valid() {
+		return errors.New("反应工时档案损坏")
+	}
 	if l.FireEdition < 0 || l.FireEdition > fireEdition {
 		return errors.New("驻港火控版本不兼容")
 	}
@@ -345,6 +349,7 @@ func copyMap[K comparable, T any](input map[K]*T) map[K]*T {
 
 func (h *clearingHouse) frozen() ledger {
 	l := h.ledger
+	l.ReactionLog = h.ReactionLog.copy()
 	l.Permits.freeze()
 	l.Watches = copyMap(l.Watches)
 	for _, d := range l.Watches {

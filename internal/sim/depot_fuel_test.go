@@ -158,7 +158,7 @@ func TestDeckWorksNumbers(t *testing.T) {
 			}
 		}
 	}
-	if found["drydock"] != 3 || found["forge"] != 130 {
+	if found["drydock"] != 3 || found["forge"] != 162 || found["alloy"] != 66 || found["serum"] != 44 || found["polymer"] != 9 {
 		t.Fatal(found)
 	}
 	for id := firstGrade; id <= lastGrade; id++ {

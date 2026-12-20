@@ -62,6 +62,16 @@ DRAWINGS = {**PLATFORMS, **{n: PARTS[n] for n, _ in DECKS + LINES}, 33017: 8404}
 SKILLS = {3380: 77, 3400: 293}
 
 
+# Moon refinery inventory follows the output table of the twenty base ores.
+MOON_SALTS = dict(
+    zip(
+        [*range(16633, 16645), *range(16646, 16654)],
+        [7176, 7137, *range(7177, 7195)],
+        strict=True,
+    )
+)
+
+
 def feedstock():
     return {
         **PARTS,
@@ -78,11 +88,7 @@ def feedstock():
         16274: 7113,
         17887: 7114,
         17888: 7115,
-        16637: 7180,
-        16638: 7179,
-        16642: 7182,
-        16649: 7189,
-        16653: 7194,
+        **MOON_SALTS,
     }
 
 

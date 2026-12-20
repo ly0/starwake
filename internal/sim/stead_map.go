@@ -229,6 +229,7 @@ type yardCard struct {
 	MobileRef   string       `json:"ref"`
 }
 type yardDetails struct {
+	Console     *reactionConsole          `json:"console,omitempty"`
 	Repair      *repairSurvey             `json:"repair,omitempty"`
 	Radio       *radioSurvey              `json:"radio,omitempty"`
 	Navigation  *navNotice                `json:"navigation,omitempty"`
@@ -374,6 +375,10 @@ func (t *workTx) listYards() {
 			continue
 		}
 		v.Current = &card
+		if x.refinery() {
+			c := t.reactionConsole(x)
+			v.Console = &c
+		}
 		v.Repair = x.repairSurvey(p)
 		if x.signalTower() {
 			v.Radio = t.radioDesk(x)

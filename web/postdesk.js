@@ -63,6 +63,7 @@ import {
 import { plate, preflight, badge, entries, dataSheet } from './batchcard.js'
 import { watch, hookList } from './watchdesk.js'
 import { mill, feedstock } from './milldesk.js'
+import { chooseReactor,refineryPanel,reactionFees } from './retorts.js'
 import { outerDigits, seaName } from './reach.js'
 import { exitPath } from './signalroom.js'
 import { fitted, unpack } from './fitdata.js'
@@ -982,7 +983,7 @@ function workshop(s, v, b, y, d) {
   const invalid = batchProblem(v, 'runs', m?.ceiling || runLimit(a))
   const jobs = y.jobs || [],
     mine = jobs.filter((j) => j.user === s.id)
-  const guard = accessAt(b, y, d)
+  const guard = m?.reactor?.remote ? m.reactor.distance||'' : accessAt(b, y, d)
   const choice = materialSelection(v,b,d,m)
   const shortage = choice.pick?.missing && '请先补齐选定仓库中的原料'
   const valid = (a) =>
@@ -994,7 +995,9 @@ function workshop(s, v, b, y, d) {
     a.branch !== 'seal' &&
     a.branch !== 'accelerator'
   return `<div class="ct-dual">
- <div><div class="ct-card">
+ <div>
+ ${y.console ? refineryPanel(s,v,b,y,a,m) : chooseReactor(s,y,a)}
+ <div class="ct-card">
  ${title('设施生产', mine.length + ' 条占用')}
  ${shopChoice(s, v, b, y, 'make', valid, k, '产品')}
  ${badge(s, a, true)}
@@ -1007,6 +1010,7 @@ function workshop(s, v, b, y, d) {
  ${pair('产出', num(m.units) + ' 件')}${pair('耗时', remaining(m.seconds))}
  ${pair('安装费用', credit(m.fee))}${pair('产出体积', cubic(m.units * a.volume))}
  </div>`}
+ ${reactionFees(m)}
  ${productionTraining(s,b,a)}
  ${productionPanel(s,m.performance)}
  ${note(esc(invalid || m.why || guard), 'caution')}
@@ -1024,7 +1028,7 @@ function workshop(s, v, b, y, d) {
  }
  <div class="ct-card">
  ${title('生产队列', jobs.length + ' / 128')}
- ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? receiving(b,d,j,guard || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : ''),work) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件'+(j.private?' · 设施个人仓':'')) + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付')), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
+ ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? receiving(b,d,j,(y.console?.remote && item(s,j.product)?.fabrication?.formula ? y.console.distance||'' : accessAt(b,y,d)) || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : ''),work, y.console?.remote && item(s,j.product)?.fabrication?.formula) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件'+(j.private?' · 设施个人仓':'')) + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付')), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
  </div></div></div>`
 }
 function titleEditor(s, v, d) {
@@ -1173,6 +1177,7 @@ export function render(s, v, b) {
   if (!y) return empty('正在读取设施清单', 'habitat')
   const d = y.current
   let k = byDefault(s, v, y)
+  if(!d && k==='workshop' && item(s,v.product)?.fabrication?.formula) return head(s,v,b,y,d,'home') + chooseReactor(s,y,item(s,v.product))
   if(!d && k==='workshop' && hasKeel(item(s, v.product))) {
     return head(s,v,b,y,d,'home') + `<div class="ct-pad"><div class="ct-card">
      ${title('尚未选择船台')}
@@ -1252,7 +1257,8 @@ export function receive(c, m) {
   const a = item(c.s, v.product)
   if (!v.yardTab && deployable(a)) v.yardTab = 'deploy'
   if (!v.yardTab && linked(a)) v.yardTab = 'rack'
-  v.focusPost = y.list[0].id
+  const plant = v.yardTab==='workshop' && a?.fabrication?.formula && y.list.find(x=>x.item===5344||x.item===5345)
+  v.focusPost = plant?.id || y.list[0].id
   c.need()
 }
 function retainSeat(v) {
@@ -1408,7 +1414,15 @@ export function change(k, el, c) {
     return true
   }
   if (k === 'chooseYard') {
-    changePost(c, +el.value, ['mill','schedules','relays','radio'].includes(v.yardTab) ? v.yardTab : null)
+    changePost(c, +el.value, ['mill','schedules','relays','radio','workshop'].includes(v.yardTab) ? v.yardTab : null)
+    return true
+  }
+  if(k==='reactor:select'){
+    v.product=+el.value
+    v.fields={}
+    clearDraft(v)
+    c.need()
+    c.refresh()
     return true
   }
   if (k === 'feed:select') {

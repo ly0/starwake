@@ -27,7 +27,8 @@ import {
 } from './chartkit.js'
 import { badge, plate } from './batchcard.js'
 
-export const feedstock = (id) => id === 7074 || (id >= 7135 && id <= 7153) || (id >= 7176 && id <= 7314)
+export const feedstock = (id) =>
+  id === 7074 || (id >= 7135 && id <= 7153) || (id >= 7176 && id <= 7314) || (id >= 8552 && id <= 8568)
 const pct = (x) => (x / 100).toFixed(2) + '%'
 const slot = (id, n, cls = 'small') => tab('postTab', n, { k: 'mill', product: id }, cls)
 const aisle = (s, b, id) => names(s, id) + '　·　' + num(loadOf(b.stock, id))
@@ -59,10 +60,10 @@ function grading(s, v, b, d, id) {
   const at = field(v, 'millLocation', 'npc') === 'facility' && !!b.factory
   const p = at ? b.factory : b.mill
   if (!p) return empty('提炼服务尚未就绪', 'habitat')
-  const amount = number(v, 'millLots', 1, 1, 20),
+  const amount = number(v, 'millLots', 1, 1, p.bloom ? 10000 : 20),
     need = p.batch * amount
   const can = check(b, id, need)
-  const label = p.joint ? '月矿分选' : p.assay.length === 1 ? '定向分离' : '随机分离'
+  const label = p.bloom ? '炉坯回收' : p.joint ? '月矿分选' : p.assay.length === 1 ? '定向分离' : '随机分离'
   const fee = Math.ceil((item(s, id).price * need * p.duty) / 10000)
   const drill = (i) =>
     jump('course', esc(s.products.courses[i].name) + ' ' + grade[b.ranks[i]], { course: i }, 'text small')
@@ -73,17 +74,17 @@ function grading(s, v, b, d, id) {
   <div class="ct-stats">${stat('基础', pct(p.base)) + stat('回收率', pct(p.yield), 'ct-good') + stat('服务费率', pct(p.duty))}</div>
   ${meter(p.yield / 100)}
   ${pair(at ? '设施费率' : '学院声望', at ? pct(p.duty) : (p.standing / 100).toFixed(2))}
-  ${pair('植入增益', pct(p.bonus))}
-  ${pads(...[102, 112, p.track].map(drill))}
-  ${range(s, v, '提炼批次', 'millLots', 20, Math.floor(loadOf(b.stock, id) / p.batch))}
+  ${p.bloom ? '' : pair('植入增益', pct(p.bonus))}
+  ${pads(...(p.bloom ? [p.track] : [102, 112, p.track]).map(drill))}
+  ${range(s, v, '提炼批次', 'millLots', p.bloom ? 10000 : 20, Math.floor(loadOf(b.stock, id) / p.batch))}
   ${intake(s, b, id, need)}
   ${pair('费用', credit(fee))}
   ${pads(quote('确认提炼', 'refineBatch', { mode: at ? 'facility' : 'npc', ticket: d?.id || 0, count: amount }, id, 'primary', can), note(can, 'caution'))}
  </div>
  <div class="ct-card">
-  ${title('每批产出', p.joint ? '联合产出' : p.assay.length === 1 ? '指定矿物' : '八种矿物中的一种')}
-  ${note(p.joint ? '每批同时回收下列材料，数量已计入技能、植入体和设施效率。' : p.assay.length > 1 ? '每批只得到下列一种矿物。确认后逐批抽取，区间已计入回收率。' : '矿物种类固定，确认后结算区间内的具体数量。')}
-  <div class="ct-grading">${p.assay.map((x) => `<div>${plate(item(s, x.item))}${slot(x.item, names(s, x.item), 'text small')}<b>${x.low === x.high ? num(x.low) : num(x.low) + '–' + num(x.high)}</b>${learn(x.item, '行情', 'small text')}</div>`).join('')}</div>
+  ${title(p.bloom ? num(amount) + ' 块合计' : '每批产出', p.joint ? '联合产出' : p.assay.length === 1 ? '指定矿物' : '八种矿物中的一种')}
+  ${note(p.bloom ? '炉坯只受废料精炼技能和站点基础回收率影响。相同材料合计后按整件向下取整。' : p.joint ? '每批同时回收下列材料，数量已计入技能、植入体和设施效率。' : p.assay.length > 1 ? '每批只得到下列一种矿物。确认后逐批抽取，区间已计入回收率。' : '矿物种类固定，确认后结算区间内的具体数量。')}
+  <div class="ct-grading">${p.assay.map((x) => `<div>${plate(item(s, x.item))}${slot(x.item, names(s, x.item), 'text small')}<b>${p.bloom ? num(Math.floor((p.bloom[x.item] * amount * p.yield) / 10000)) : x.low === x.high ? num(x.low) : num(x.low) + '–' + num(x.high)}</b>${learn(x.item, '行情', 'small text')}</div>`).join('')}</div>
  </div>`
 }
 function compact(s, v, b, d, id) {
@@ -141,7 +142,7 @@ function burn(s, v, b, d, id) {
 export function mill(s, v, b, y, d) {
   const id = feedstock(v.product) ? v.product : 7135
   const a = item(s, id)
-  const raw = id === 7135 || id === 7136 || a.branch === 'partial' || a.role === 'lunarOre'
+  const raw = a.reclaim || id === 7135 || id === 7136 || a.branch === 'partial' || a.role === 'lunarOre'
   const ranks = [
     7135,
     7136,
@@ -149,6 +150,7 @@ export function mill(s, v, b, y, d) {
     7137,
     ...Array.from({ length: 16 }, (_, i) => 7138 + ((i + 8) % 16)),
     ...Array.from({ length: 139 }, (_, i) => 7176 + i),
+    ...Array.from({ length: 17 }, (_, i) => 8552 + i),
   ]
   const options = ranks
     .sort((x, y) => +!!loadOf(b.stock, y) - +!!loadOf(b.stock, x))
@@ -163,10 +165,12 @@ export function mill(s, v, b, y, d) {
    ${pair('随舰', num(loadOf(b.cargo, id)) + ' 份')}
    ${pads(jump('cargo', '物资库存', { product: id }, 'small'), learn(id, '市场', 'small'), jump('survey', '探针扫描', { signalPane: 'scan' }, 'small'))}
   </div>
-  ${a.branch === 'lunarFeed'
-    ? note('月矿须在太空中使用已开启工业核心的舰载月矿压缩机。原矿和压缩矿均可直接在这里提炼。') +
-      pads(jump('systems', '舰载压缩', { sysTab: 'industry' }, 'small'), slot(id + 60, '查看压缩矿'))
-    : ''}
+  ${
+    a.branch === 'lunarFeed'
+      ? note('月矿须在太空中使用已开启工业核心的舰载月矿压缩机。原矿和压缩矿均可直接在这里提炼。') +
+        pads(jump('systems', '舰载压缩', { sysTab: 'industry' }, 'small'), slot(id + 60, '查看压缩矿'))
+      : ''
+  }
   ${id === 7135 && stand && b.docked ? compact(s, v, b, d, id) : ''}
   ${
     a.branch === 'partial'

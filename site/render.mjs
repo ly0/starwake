@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>主云和伴云怎么采</h2><p>订单要 60 号碳气，该锁定哪团云？看实机测距、各槽周期、舰队压缩和解压损耗。</p></div>${linkArrow(guide('dewglass-262'),'查看气云')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从气云到反应炉</h2><p>用两团气云制作铁环碳笼，六跳外核对个人仓、并行名额和工时费。</p></div>${linkArrow(guide('retorts-263'),'走进环厂')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

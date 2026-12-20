@@ -27,6 +27,7 @@ import {
   title,
 } from './chartkit.js'
 import { procurement } from './yardlist.js'
+import { bloomLink, retortInfo, reactorName } from './retorts.js'
 import { plate, preflight } from './batchcard.js'
 
 const family = ['', '寻迹电路', '偏场设备', '仿生材料', '供能设备', '传动总成', '舰体骨架']
@@ -143,7 +144,7 @@ function component(s, q) {
     ? tab('shopBuy', q.make ? '外购' : '自制', { id: q.id, buy: q.make }, 'small text')
     : ''
   return `<div data-line="${q.id}" class="mill-need mill-part ${q.lack ? '' : 'ready'}">
-    <span>${plate(a)}<span>${esc(a.name)}<small>需 ${num(q.want)}${q.have ? ' · 抵扣 ' + num(q.have) : ''}${work}</small></span></span>
+    <span>${plate(a)}<span>${esc(a.name)}<small>${q.reusable ? '配方返还 · ' : ''}需 ${num(q.want)}${q.have ? ' · 抵扣 ' + num(q.have) : ''}${work}</small></span></span>
     <b>${badge}</b>${pads(craft, swap, goPart(q.id, '市场', 'small text', true))}
   </div>`
 }
@@ -195,7 +196,15 @@ export function downloadPlan(s, v) {
   ]
   for (const q of rows) {
     const part = item(s, q.id)
-    const source = q.make ? (q.planet ? '行星加工' : '设施生产') : q.canMake ? '外购' : '原料'
+    const source = q.reusable
+      ? '可复用配方'
+      : q.make
+        ? q.planet
+          ? '行星加工'
+          : '设施生产'
+        : q.canMake
+          ? '外购'
+          : '原料'
     csv.push([
       a.id,
       a.name,
@@ -216,9 +225,7 @@ export function downloadPlan(s, v) {
     ])
   }
   const encode = (v) =>
-    typeof v === 'number'
-      ? String(v)
-      : '"' + (/^[+=@-]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"'
+    typeof v === 'number' ? String(v) : '"' + (/^[+=@-]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"'
   const data = '\uFEFF' + csv.map((row) => row.map(encode).join(',')).join('\r\n') + '\r\n'
   const aTag = document.createElement('a')
   aTag.href = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' }))
@@ -257,7 +264,8 @@ export function toolingPanel(s, v, b, a) {
   const reference = missing.reduce((q, r) => q + item(s, r.id).price * r.lack, 0)
   const planned = v.desire?.id === a.id ? v.desire.runs : 0
   return `<section class="mill-bom" data-plan="${a.id}">
- ${title(a.role === 'restored' ? '部件修复' : '生产工艺', a.fabrication.service === 'drydock' ? '巨构船台' : '制造中心')}
+ ${title(a.role === 'restored' ? '部件修复' : '生产工艺', a.fabrication.service === 'drydock' ? '巨构船台' : reactorName(a.fabrication.service) || '制造中心')}
+ ${retortInfo(s, a)}${bloomLink(s, a)}
  ${pads(form('生产批次', qty(v, 'shopRuns', 1, cap, 1, '生产批次')), tab('refresh', '计算物料', {}, 'small'))}
  <div class="ct-facts">${pair('标准工时', remaining(time * n))}${pair('产出', num(n * units) + ' 件')}${pair('批次上限', num(cap))}${pair('待备体积', cubic(amount))}</div>
  ${note(issue, 'caution')}
@@ -265,6 +273,7 @@ export function toolingPanel(s, v, b, a) {
  ${productionTraining(s, b, a)}
  ${dependency(s, a, n)}
  ${pads(tab('jump', '前往设施生产', { desk: 'stead', product: a.id, yardTab: 'workshop', fields: { runs: n } }, 'primary', issue), modify('返回交易', { stall: 'trade' }, 'small'))}
+ ${rows.some((q) => q.reusable) ? note('清单按顺序投产，同一配方可反复使用。并行同种反应时，每张工单需要独立配方。') : ''}
  ${note('这里显示标准配方。建筑改装、角色技能、个人仓与运费在设施工业页核算。')}
  ${pads(modify(v.shopExpand ? '收起上游' : '展开上游', { shopExpand: !v.shopExpand }, selected(v.shopExpand)), b.port >= 0 ? modify(fromStock ? '已抵扣本站库存' : '抵扣本站库存', { netShop: !fromStock }, selected(fromStock)) : '')}
  ${pads(v.shopExpand && (canGrow || v.shopPlants) ? modify(v.shopPlants ? '收起行星加工' : '展开行星加工', { shopPlants: !v.shopPlants }, selected(growing)) : '', v.shopShort || rows.some((q) => !q.lack) ? modify(v.shopShort ? '显示全部' : '只看缺料', { shopShort: !v.shopShort }, selected(v.shopShort)) : '', v.shopExpand && buy.length ? modify('恢复自制 · ' + buy.length, { shopBuy: [] }, 'small') : '')}

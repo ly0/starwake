@@ -1,4 +1,5 @@
 import { inFieldbook } from './fieldtypes.js'
+import { reactorName,retortInfo,bloomLink } from './retorts.js'
 import { pressSource, pressLink, pressData } from './pressmenu.js'
 import {
   icon,
@@ -22,6 +23,7 @@ import {
   chooser,
   quote,
   learn,
+  pair,
   item,
   names,
   rowItems,
@@ -80,6 +82,9 @@ function destinationFor(a) {
   if(a.group==='capital')return (a.role==='ringPulse'&&a.stats.pulseSize!==1&&a.id!==8210?jump('systems','重构',{sysTab:'prism',psMode:'make',psBase:a.id,psOnly:a.id,psDose:0},'small'):'')+jump('systems',a.stats?.rack?'舰载系统装配':'操作与补给',{
     product:a.stats?.rack?a.id:0,sysAmmo:a.id,sysMode:a.stats?.rack?'browse':'control'
   })
+  if(a.stats?.reaction) return jump('stead','使用配方',{product:a.stats.reaction,yardTab:'workshop'})
+  if(a.reclaim)return jump('stead','炉坯回收',{product:a.id,yardTab:'mill'})
+  if(a.fabrication?.formula && a.branch!=='partial')return jump('stead','反应生产',{product:a.id,yardTab:'workshop'})
   if (hasKeel(a)) return jump('stead','设施生产',{product:a.id,yardTab:'workshop'})
   if (a.branch==='keelMaterials') return jump('stead','查找船台',{yardTab:'workshop'})
   if(a.branch==='seal')return jump('stead','使用蓝图匣',{product:a.stats.imprint,yardTab:'workshop'})
@@ -89,7 +94,6 @@ function destinationFor(a) {
   if(a.id>=7176 && a.id<=7314)return jump('stead','月矿加工',{product:a.id,yardTab:'mill'})
   if (a.role==='archiveKey')return jump('stead','边卫栖舱',{product:5034,yardTab:'deploy'})
   if(a.id===7074||a.id>=7135&&a.id<=7153)return jump('stead',a.id===7074?'气体分馏':'矿物加工',{product:a.id,yardTab:'mill'})
-  if(a.branch==='recipe'&&a.role==='matrixSheet')return jump('stead','定向反应',{product:a.id-8,yardTab:'mill'})
   if (a.branch==='districtParts' && a.role==='cell') return jump('stead','燃料舱',{product:a.id,yardTab:'rack',gradePick:a.id})
   if(a.branch==='cloudGas')return jump('systems',a.role==='compactCloud'?'气云解压':'舰载压缩',{sysTab:'industry',product:a.id})
   if (a.role==='flightLog') return jump('survey','寻找防卫秘库',{signalPane:'scan'})
@@ -383,9 +387,18 @@ function description(s, b, a) {
   return `<div class="ct-productview"><div>${title('技术参数', a.maker ? esc(a.maker) : '')}
   ${a.group==='electronic'?waveDetail(a):weaponSheet(a)}
   ${dataSheet(s, a)}
+  ${a.stats?.reaction?formulaSpecs(s,a.stats.reaction):retortInfo(s,a)+bloomLink(s,a)}
   ${raw ? `<div class="ct-stats">${stat('标准制造时间', dots(raw[0] / 60) + ' 分钟')}${stat('批次产量', num(raw[1]))}${stat('原料种类', num(raw[2]))}${stat('上限', num(raw[3]) + ' 流程')}</div>` : ''}</div>
  <div>${title('技能要求', '购买无需技能')}${preflight(s, b, a)}${note(esc(b.ready || '已满足物品使用技能。设施、环境和船体条件会在使用前复核。'), b.ready ? 'caution' : '')}
  ${pads(routeFor(a))}${supply}</div></div>`
+}
+function formulaSpecs(s,id) {
+  const a=item(s,id)
+  return `<div class="rx-return">${title('可复用配方',reactorName(a.fabrication.service))}
+    ${pair('单批产出',names(s,id)+' × '+num(a.batch[1]))}
+    ${pair('标准工时',dots(a.batch[0]/60)+' 分钟')}
+    ${note('一张工单暂存一份，随成品交付时退回。不能研究、发明或复制。')}
+    ${pads(jump('market','看完整投料',{product:id,stall:'tooling'},'small'),learn(id,'产物行情','small text'))}</div>`
 }
 function saleRecord(s, v, b) {
   const rows = (b.open || []).filter((o) => o.expires > s.now())

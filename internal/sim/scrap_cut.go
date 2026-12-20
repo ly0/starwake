@@ -14,6 +14,7 @@ const (
 )
 
 type workshopBill struct {
+	Formula int       `json:"formula,omitempty"`
 	Service string    `json:"service,omitempty"`
 	Inputs  stockpile `json:"inputs"`
 	Skills  preflight `json:"skills"`
@@ -55,7 +56,8 @@ func checkWorkshopBills() {
 			panic("missing rig design")
 		}
 	}
-	if len(ready) != 334 {
+	checkReactions()
+	if len(ready) != 485 {
 		panic("incomplete tooling inventory")
 	}
 	for id := wornPartStart; id <= decoderStrip; id++ {

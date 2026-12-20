@@ -610,6 +610,9 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 		}
 	}
 	for _, j := range x.Jobs {
+		if a := product(j.Product); a.isReaction() && (j.Service != a.Fabrication.Service || j.Units%a.Batch[1] != 0 || j.Units/a.Batch[1] > a.Batch[3]) {
+			return false
+		}
 		if r, ok := harbors.Keels[j.Product]; ok {
 			if j.Service != keelService(r.Hull) || j.Units%r.Units != 0 || j.Units/r.Units > keelRunCap(j.Product) {
 				return false

@@ -15,7 +15,7 @@ func TerritoryData() []byte { return harborData }
 const (
 	articleStart = 5000
 	tradeCeiling = 999_999_999
-	subjectCount = 294
+	subjectCount = 298
 )
 
 type preflight [][2]int
@@ -26,6 +26,7 @@ type shipSystemSpec struct {
 }
 
 type article struct {
+	Reclaim     stockpile     `json:"reclaim,omitempty"`
 	Fabrication *workshopBill `json:"fabrication,omitempty"`
 	Applies     []string      `json:"applies,omitempty"`
 	Process     string        `json:"process,omitempty"`
@@ -134,7 +135,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 147 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3515 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 148 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3715 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}

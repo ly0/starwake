@@ -41,7 +41,8 @@ export function materialSelection(v, b, d, m) {
   const options = desk.picks
   const pick =
     (local && options.find((p) => p.key === v.pickSource)) || options.find((p) => p.key === desk.default)
-  const dispatch = local && desk.canKeep && v.pickDelivery === 'private' ? 'private' : 'local'
+  const dispatch =
+    m.reactor?.remote || (local && desk.canKeep && v.pickDelivery === 'private') ? 'private' : 'local'
   return { pick, dispatch, params: { feed: pick.key, dispatch } }
 }
 function allocations(b, route, id) {
@@ -66,7 +67,7 @@ function ingredient(s, b, d, m, route, id, need) {
   const recipe = a.branch === 'keelPieces' || !!a.fabrication
   const next = recipe
     ? jump('stead', '制造', { product: id, focusPost: d.id, yardTab: 'workshop' }, 'small text')
-    : a.role === 'worn' || a.branch === 'partsShop' && a.role === 'recovered'
+    : a.role === 'worn' || (a.branch === 'partsShop' && a.role === 'recovered')
       ? jump('market', '拆检', { product: id, stall: 'tooling' }, 'small text')
       : ''
   const after = base === need ? num(need) : ' <del>' + num(base) + '</del> ' + num(need)
@@ -117,8 +118,8 @@ export function materialPanel(s, v, b, d, m, choice) {
  ${meter(pct(total - missing, total), missing ? '' : 'good')}
  ${pads(...routes)}
  ${note(hint)}
- <div class="mk-dispatch"><span>成品交付</span>${m.hull ? '<b>整舰泊位</b>' : m.desk.canKeep ? pads(setDelivery('local'), setDelivery('private')) : '<b>' + localStore(b) + '</b>'}</div>
- ${dispatch === 'private' ? note('领货时核验个人仓权限和容量，可改为现场领取。') : m.hull ? '' : note('在设施内或附近领取时送入货舱，在空间站领取时收取驳运费。')}
+ <div class="mk-dispatch"><span>成品交付</span>${m.reactor?.remote ? '<b>设施个人仓</b>' : m.hull ? '<b>整舰泊位</b>' : m.desk.canKeep ? pads(setDelivery('local'), setDelivery('private')) : '<b>' + localStore(b) + '</b>'}</div>
+ ${m.reactor?.remote ? note('远程签单和交付均使用当地设施个人仓，不能调拨本站库存。') : dispatch === 'private' ? note('领货时核验个人仓权限和容量，可改为现场领取。') : m.hull ? '' : note('在设施内或附近领取时送入货舱，在空间站领取时收取驳运费。')}
  <div class="mk-total">
  ${pair('开工费', credit(m.fee))}${pair(missing ? '现有原料运费' : '取料运费', credit(pick.freight))}
  ${pair(missing ? '未备齐' : '开工合计', missing ? '缺 ' + num(missing) + ' 种' : credit(m.fee + pick.freight))}
@@ -129,7 +130,7 @@ export function materialPanel(s, v, b, d, m, choice) {
    .filter(([id]) => !only || pick.missing[id])
    .map(([id, qty]) => ingredient(s, b, d, m, pick, id, qty))
    .join('')}</ul>
- ${all.some(([id]) => item(s, id)?.branch === 'recipe') ? note('暂存一份配方，交付时随成品返还。') + pads(tab('postTab', '压缩', { k: 'mill', product: 7135 }, 'small'), tab('postTab', '气体分馏', { k: 'mill', product: 7074 }, 'small')) : ''}
+ ${all.some(([id]) => item(s, id)?.branch === 'recipe') ? note('暂存一份配方，交付时随成品返还。') + (m.inputs[7136] ? pads(tab('postTab', '压缩', { k: 'mill', product: 7135 }, 'small'), tab('postTab', '气体分馏', { k: 'mill', product: 7074 }, 'small')) : '') : ''}
  </section>`
 }
 export function factorySheet(b, q) {
@@ -142,29 +143,23 @@ export function factorySheet(b, q) {
  ${pair(f.feed ? '取料运费' : '交付运费', credit(f.freight))}
  </div>`
 }
-export function receiving(b, d, j, guard, work) {
+export function receiving(b, d, j, guard, work, remote = false) {
+  if (remote)
+    return work(
+      '远程交付个人仓',
+      'yardDeliver',
+      d,
+      { node: j.id, dispatch: 'private' },
+      j.product,
+      'small',
+      guard,
+    )
   const args = { node: j.id }
-  const ready = work(
-    j.private ? '交付个人仓' : '交付',
-    'yardDeliver',
-    d,
-    args,
-    j.product,
-    'small',
-    guard,
-  )
+  const ready = work(j.private ? '交付个人仓' : '交付', 'yardDeliver', d, args, j.product, 'small', guard)
   return j.private
     ? pads(
         ready,
-        work(
-          '改为现场领取',
-          'yardDeliver',
-          d,
-          { ...args, dispatch: 'local' },
-          j.product,
-          'small',
-          guard,
-        ),
+        work('改为现场领取', 'yardDeliver', d, { ...args, dispatch: 'local' }, j.product, 'small', guard),
       )
     : ready
 }

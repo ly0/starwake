@@ -3209,3 +3209,29 @@
   .ct-desk .dg-node li b {display:none}
   .ct-desk .dg-node li {grid-template-columns:minmax(0,1fr) auto auto}
 }
+
+.rx-board {
+  background: linear-gradient(145deg, rgba(24, 49, 65, .72), rgba(10, 20, 34, .85));
+  border-color: #345065;
+}
+.rx-board header, .rx-formula {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #b8cddf;
+  font-variant-numeric: tabular-nums;
+}
+.rx-board header b {font-size: 14px; color: #ccedf4;}
+.rx-capacity {display:flex; gap:3px; margin:9px 0;}
+.rx-capacity i {flex:1; background:#3e5263; height:4px;}
+.rx-capacity .filled {background:#51d9c1;box-shadow:0 0 6px #509f9050;}
+.rx-formula {border-block:1px solid var(--ct-rule); margin:9px 0; padding-block:6px;}
+.rx-formula>div:first-of-type:not(.ct-icon) {flex:1 1 116px;}
+.rx-formula strong, .rx-formula small {display:block;line-height:1.55;}
+.rx-formula strong {font-size:13px;color:#f3d89e;}
+.rx-formula small {font-size:11px;color:#aabaca;}
+.rx-board select {margin-top:6px;width:100%;min-width:0;}
+.rx-cost, .rx-return {border-left:2px solid #569d9c; background:#387b8612; padding:6px 10px; margin-block:10px;}

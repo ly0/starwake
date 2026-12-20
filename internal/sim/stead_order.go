@@ -64,7 +64,7 @@ func (t *workTx) supplyStead(x *stead, k, n int) string {
 }
 func (t *workTx) yardPlan() string {
 	p, h, z, q, v, r, now := t.p, t.h, t.z, t.q, t.item, t.req, t.now
-	if t.local < 0 && (p.receiving() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.Docked && (p.Citadel == 0 || p.Citadel != r.Ticket)) {
+	if t.local < 0 && (p.receiving() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.Docked && (p.Citadel == 0 || p.Citadel != r.Ticket) && r.Action != "yardBuild" && r.Action != "yardDeliver") {
 		return "请先结束当前航程"
 	}
 	switch r.Action {
@@ -493,7 +493,9 @@ func (t *workTx) yardPlan() string {
 		q.Warning = "校准后，改向需要解锚再部署。"
 	case "yardBuild", "yardDeliver", "yardCut", "yardMine", "yardAbandon", "yardRepair", "yardPair":
 		if !local && !direct {
-			return "请到建筑所在星系操作"
+			if why := t.remoteOrder(x); why != "" {
+				return why
+			}
 		}
 		if why := t.facilityOperation(x); why != "" {
 			return why
