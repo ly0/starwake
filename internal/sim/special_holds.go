@@ -89,7 +89,7 @@ func storesKit(slot int, v *article) bool {
 			v.Role == "heart" || v.Role == "fuel" || v.Role == "isotope" || v.Role == "lunarSalt" || v.Branch == "system" ||
 			v.Branch == "advanced" || v.Branch == "compound" || v.Branch == "primary" || v.Role == "moon" || v.Role == "moonCrystal"
 	case miningStore:
-		return lunarProduct(v) || v.Role == "denseGoods" || v.Role == "airFeed" || v.Role == "vapour" || v.Role == "dust" || v.Role == "frost" || v.Role == "phaseStone" || v.Role == "phaseCake"
+		return lunarProduct(v) || v.Branch == "cloudGas" || v.Role == "denseGoods" || v.Role == "airFeed" || v.Role == "vapour" || v.Role == "dust" || v.Role == "frost" || v.Role == "phaseStone" || v.Role == "phaseCake"
 	}
 	return false
 }

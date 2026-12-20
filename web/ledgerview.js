@@ -38,6 +38,7 @@ import { plate, entries, preflight, badge, dataSheet } from './batchcard.js'
 import { hops } from './parceldata.js'
 import { buildPanel, hasKeel, buildRoute, planPill } from './yardmanifest.js'
 import {cutting,downloadPlan,hasWorkshop,shopButton,toolingPanel} from './tooling.js'
+import { gasMarket } from './dewglass.js'
 import { originOf, plantPlan } from './provenance.js'
 import { stars, regions,atShelter } from './galaxy.js'
 import { isolated } from './reach.js'
@@ -90,6 +91,7 @@ function destinationFor(a) {
   if(a.id===7074||a.id>=7135&&a.id<=7153)return jump('stead',a.id===7074?'气体分馏':'矿物加工',{product:a.id,yardTab:'mill'})
   if(a.branch==='recipe'&&a.role==='matrixSheet')return jump('stead','定向反应',{product:a.id-8,yardTab:'mill'})
   if (a.branch==='districtParts' && a.role==='cell') return jump('stead','燃料舱',{product:a.id,yardTab:'rack',gradePick:a.id})
+  if(a.branch==='cloudGas')return jump('systems',a.role==='compactCloud'?'气云解压':'舰载压缩',{sysTab:'industry',product:a.id})
   if (a.role==='flightLog') return jump('survey','寻找防卫秘库',{signalPane:'scan'})
   if(a.branch==='districtParts'||a.branch==='salvageParts'||a.branch==='partsShop') return jump('market',cutting(a)?'拆检残骸':a.fabrication?'生产工艺':'查看交易',{product:a.id,stall:hasWorkshop(a)?'tooling':'trade'})
   if (a.role === 'isotope') return jump('stead', '跳跃燃料舱', { product: a.id, yardTab: 'jumps' })
@@ -612,7 +614,7 @@ function originPanel(s, v, b, a, full) {
   const summary = `<div class="ct-panelrow"><strong>${esc(headline)}</strong>${ctl}</div>`
   let body = ''
   if (show) {
-    body = note(esc(hint))
+    body = note(esc(hint)) + gasMarket(s,a)
     if (cycle) {
       const consume = b.docked && v.netMaterials
       const rows = plantPlan(s.products, a.id, n, consume ? b.stock : {})

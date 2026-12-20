@@ -43,7 +43,7 @@ for (const a of book.articles) {
 }
 // The far-harbour, lunar ore and research releases each add distinct
 // sources. Check exact counts and missing/extra branches independently.
-assert.equal(verified, 461)
+assert.equal(verified, 623)
 for(const generator of book.articles.filter(a=>a.role==='movingField')){
   const supply=originOf(book,generator)
   assert.deepEqual(supply.kit,[book.courses[283].item])
@@ -62,9 +62,9 @@ for (const id of [5335,5336,5337,5338,5339]) {
   assert.match(originOf(book,lookup(id)).headline,/旧港改建/)
 }
 assert(lookup(5340).field&&lookup(5340).batch)
-assert.deepEqual(originOf(book,lookup(5340)).kit,[5343,5405])
+assert.deepEqual(originOf(book,lookup(5340)).kit,[5343,5405,8404,8405,8418])
 // The nine new specialty manuals are market stock. Verify that each SKU
-// opens the matching course, without changing the 308 gathered resources.
+// opens its matching course and remains available for direct purchase.
 const manuals = book.articles.filter((a) => a.id >= 8099 && a.id <= 8107)
 assert.equal(manuals.length, 9)
 for (const [i, a] of manuals.entries()) {
@@ -77,7 +77,7 @@ for (const [i, a] of manuals.entries()) {
   assert.equal(course.item, a.id)
   assert.equal(a.name, '教材 · ' + course.name)
 }
-assert.equal(book.articles.length - verified - manuals.length, 2854)
+assert.equal(book.articles.length - verified - manuals.length, 2883)
 const sourceCounts = Object.create(null)
 for (const a of book.articles) {
   if (a.field) sourceCounts[a.branch] = (sourceCounts[a.branch] || 0) + 1
@@ -108,10 +108,26 @@ assert.deepEqual(
     radialPulse: 101,
     refraction: 36,
     limiter: 6,
+    partsShop: 45,
+    salvageParts: 45,
+    districtParts: 22,
+    cloudGas: 50,
   },
 )
 for (const a of book.articles.slice(2619)) {
   const d = originOf(book, a)
+  if (a.branch === 'cloudGas') {
+    const b = lookup(a.stats.twin)
+    assert.equal(b.stats.twin, a.id)
+    if(a.role === 'compactCloud'){
+      assert.equal(b.volume,10*a.volume)
+      assert.ok(d.kit.includes(b.id))
+      assert.equal(d.kit.filter(k=>lookup(k).role==='pressGas').length,3)
+    }else{
+      assert.ok(d.next.includes(b.id))
+      assert.ok(d.kit.includes(7070))
+    }
+  }
   if (a.role === 'denseGoods') {
     const role = a.id === 7712 ? 'pressGas' : a.id === 7710 ? 'pressIce' : 'pressRock'
     assert.equal(d.kit.filter((k) => lookup(k).role === role).length, a.id === 7710 ? 2 : 3)
@@ -120,6 +136,12 @@ for (const a of book.articles.slice(2619)) {
   if (a.stats?.fuelItem) assert(d.kit.includes(a.stats.fuelItem))
   if (a.branch === 'orderAmmo') assert.equal(d.kit.length, 1)
   if (a.branch === 'commandHead' || a.branch === 'millHead') assert(d.kit.length > 0)
+  if (a.branch === 'millHead') {
+    const matching = book.articles.filter(x=>x.group==='capital' && x.role==='core' &&
+      x.flight.ships.some(h=>a.flight.ships.includes(h)))
+    assert.ok(matching.length)
+    assert.deepEqual(d.kit.filter(k=>lookup(k).role==='core'),matching.map(q=>q.id))
+  }
 }
 const d = await chartworld('yard')
 d.universe.markets.investors[d.pilotIds[0]].vaults[0].kits[6992] = 12

@@ -55,7 +55,10 @@ async function runCycle(x, slot, pulse = 1) {
 const quantities = (x) =>
   x.read(() =>
     Object.fromEntries(
-      (messages.systemReadings.crates || []).map((r) => [r.item, [r.cargo || 0, r.hold || 0, r.vault || 0]]),
+      (messages.systemReadings.crates || []).map((r) => [
+        r.item,
+        [r.cargo || 0, r.hold || 0, r.vault || 0],
+      ]),
     ),
   )
 
@@ -66,7 +69,10 @@ await scene('foundry', async (a, seed, pilot) => {
     await fleet(b, 2)
     await open(a)
     await snap(a, 'before')
-    assert.equal(await a.read(() => messages.systemReadings.slots.find((u) => u.unit === 7679).reach), 216000)
+    assert.equal(
+      await a.read(() => messages.systemReadings.slots.find((u) => u.unit === 7679).reach),
+      216000,
+    )
     assert.equal(await cycle(a, 1).isDisabled(), true)
     await cycle(a, 0).click()
     await no(a)
@@ -85,7 +91,9 @@ await scene('foundry', async (a, seed, pilot) => {
     await b.p.keyboard.press('Enter')
     await stage(b)
     await b.wait(() =>
-      messages.fleetServices?.options?.some((o) => o.unit === 7679 && o.limit === 216000 && o.range > 144000),
+      messages.fleetServices?.options?.some(
+        (o) => o.unit === 7679 && o.limit === 216000 && o.range > 144000,
+      ),
     )
     assert.equal(await b.ct('rawStack').inputValue(), 'hold0')
     await snap(b, 'client')
@@ -109,7 +117,9 @@ await scene('foundry', async (a, seed, pilot) => {
     const available = await b.read(() => messages.fleetServices.options.find((o) => o.unit === 7679))
     const shown = await b.p.locator('.pr-source .pr-scale svg').first().getAttribute('aria-label')
     assert.ok(
-      shown.includes((available.range / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' km'),
+      shown.includes(
+        (available.range / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' km',
+      ),
       shown,
     )
     for (const [width, height] of [
@@ -129,6 +139,8 @@ await scene('foundry', async (a, seed, pilot) => {
         [1, 23],
         [3, 23],
         [7137, 23],
+        [8469, 23],
+        [8488, 23],
       ],
     )
     await b.hit('millBatch')
@@ -137,6 +149,8 @@ await scene('foundry', async (a, seed, pilot) => {
     const after = await quantities(b)
     assert.deepEqual(after[0], [17, 0, 0])
     assert.deepEqual(after[7137], [3, 0, 0])
+    assert.deepEqual(after[8494], [0, 23, 0])
+    assert.deepEqual(after[8513], [0, 23, 0])
     assert.deepEqual(after[7708], [0, 23, 0])
     assert.equal(after[2][1], 23)
     await a.wait(() => messages.systemReadings.slots.find((x) => x.unit === 7679)?.mill?.batches === 2)
@@ -190,6 +204,15 @@ await scene('foundryStation', async (a) => {
   await yes(a)
   await a.wait(() => !messages.systemReadings.crates.some((x) => x.item === 7135 && x.vault))
   assert.deepEqual((await quantities(a))[7135], [2, 0, 0])
+  await a.pick('rawStack', 'vault8506')
+  await a.input('lotsvault8506', 1)
+  assert.ok(await a.cmd('mill').isDisabled())
+  await a.hit('fullStack')
+  await a.hit('mill')
+  assert.match(await a.p.locator('#checkBody').innerText(), /损失 11 份气云/)
+  await snap(a, 'bottle')
+  await yes(a)
+  await a.wait(() => !messages.systemReadings.crates.some((x) => x.item === 8506 && x.vault))
   await a.pick('rawStack', 'vault7712')
   await a.input('lotsvault7712', 1)
   assert(await a.cmd('mill').isDisabled())

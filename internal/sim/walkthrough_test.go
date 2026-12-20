@@ -53,6 +53,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "dewglass" || stage == "firedamp" {
+		*clock = time.Now().Unix()
+		a, b, _ := cloudbankPair(t, w, ids, stage == "firedamp")
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "componentLab" {
 		*clock = time.Now().Unix()
 		a, b, _ := machineShop(t, w, ids)

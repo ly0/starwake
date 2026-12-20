@@ -3,6 +3,7 @@ import { vehicleFrame, vehicleSpec } from './capspec.js'
 import {recoveryDesk,retainRecovery,recoverySelection} from './recovery.js'
 import { arrivalOrder, graceTicks } from './arrivals.js'
 import { moonLabs, moonCopy, lunarGlass } from './moonlabs.js'
+import { drawClouds, gasSummary } from './dewglass.js'
 import { phaseRoom } from './phaseledger.js'
 import { watchDesk } from './watchscan.js'
 import { skyCaption } from './fieldnotes.js'
@@ -675,7 +676,7 @@ function roomView(s, v, q) {
       : '',
     r.spoils&&gap>5?tab('supplyApproach','接近补给',{id:r.id}):'',
     r.spoils ? act('拾取补给', 'loot', { ref: r.id }, 'primary', prompt) : '',
-    r.kind === 'gas' && r.ore
+    r.kind === 'gas' && r.ore && !r.clouds?.length
       ? act(r.drift ? '停止采集' : '开始采集', 'gas', { ref: r.id }, 'primary', r.drift ? '' : lock)
       : '',
     q.recovery?modify('回收残骸 · '+q.recovery.entries.length,{signalPane:'recovery'},'primary'):'',
@@ -689,11 +690,11 @@ function roomView(s, v, q) {
   ${profile}<small>${tags[r.kind]}　 /　${esc(r.tag)}</small><h2>${esc(r.title)}</h2>
   ${tunnel || abyss ? `<div class="ct-corridor">${tunnel ? '<span>入</span>' : ''}${steps}</div>` : ''}
   ${pair(tunnel || abyss ? (r.stage ? '第 ' + r.stage + ' 层' : '入口区') : '现场状态', r.flare ? (r.empty ? '已关闭' : '研究舱开放') : r.caution ? '暂未发现警戒群' : r.open ? '警戒解除' : '警戒中', r.open ? 'ct-good' : 'ct-bad')}
-  ${pair(chosen ? esc(chosen.name) : '设施距离', dots(chosen?.gap ?? gap, 3) + ' km')}
-  ${labels}${localActions(s, chosen?.id || r.object, canLock, r.locked)}${actions}${cargo}
+  ${r.clouds?.length ? pair('采集距离上限','1.5 km') : pair(chosen ? esc(chosen.name) : '设施距离', dots(chosen?.gap ?? gap, 3) + ' km')}
+  ${labels}${r.clouds?.length?'':localActions(s, chosen?.id || r.object, canLock, r.locked)}${actions}${cargo}
   ${crates && !r.decode ? note('从封存节点列表选择一个目标，接近并锁定后启动分析仪。') : ''}
   ${r.caution ? note('此处可能已有舰船到访，警戒群随时可能抵达。请留意定向扫描并提前准备撤离。', 'caution') : ''}
-  ${r.kind === 'gas' ? note((r.drift ? '正在采集 · ' + r.drift + ' 秒' : '接近气云至 1.5 km 内并锁定目标') + '　/　剩余 ' + num(r.ore)) + (r.collectors || []).map((c) => pair('高槽 ' + (c.slot + 1) + ' · ' + names(s, c.item), c.seconds ? c.seconds + ' 秒' : '待机', c.seconds ? 'ct-good' : '')).join('') : ''}
+  ${r.clouds?.length?gasSummary(r):r.kind === 'gas' ? note((r.drift ? '正在采集 · ' + r.drift + ' 秒' : '接近气云至 1.5 km 内并锁定目标') + '　/　剩余 ' + num(r.ore)) + (r.collectors || []).map((c) => pair('高槽 ' + (c.slot + 1) + ' · ' + names(s, c.item), c.seconds ? c.seconds + ' 秒' : '待机', c.seconds ? 'ct-good' : '')).join('') : ''}
   ${r.kind === 'ore' ? note('从总览选择附近矿脉，然后按 2 开采。') : ''}
   </div>${progress}
   <div class="ct-card">
@@ -708,7 +709,7 @@ function roomView(s, v, q) {
    ${pads(jump('wing', '机群指令'), jump('cargo', '随舰物资'), !abyss ? modify('其他信号', { signalPane: 'scan' }) : '')}
    ${!abyss ? note('普通星系可通过星图或空间站服务返航。进入虫洞后请查阅航标或扫描新出口。') : note(danger, 'alert')}
  </div>`
-  return `<div class="ct-dual">${main}${r.decode ? puzzle(s, v, r) : next}</div>`
+  return `<div class="ct-dual">${main}${r.clouds?.length?'<div>'+drawClouds(s,r,localActions)+next+'</div>':r.decode ? puzzle(s, v, r) : next}</div>`
 }
 const gradeSize = (n) => ['', '小型', '中型', '大型', '旗舰级'][n] || '—'
 

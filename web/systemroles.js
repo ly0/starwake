@@ -55,7 +55,7 @@ const topic={
   castWeb:'降低作用区内舰船的航速。',castDrain:'抽离作用区内舰船的电容。',castHold:'阻断作用区内舰船的跃迁。',
   castDamp:'降低锁定距离与扫描分辨率。',castPaint:'放大目标的信号半径，使其更易受到攻击。',
   castDisrupt:'干扰武器射程和导弹推进。',castBlind:'按感应强度判定干扰，成功时打断目标现有锁定。',
-  pressRock:'星砂矿、钛辉石和夜铱',pressIce:'蓝冰',pressRare:'虹析岩',pressLunar:'全部 60 种原月矿',pressGas:'天穹气团',
+  pressRock:'星砂矿、钛辉石和夜铱',pressIce:'蓝冰',pressRare:'虹析岩',pressLunar:'全部 60 种原月矿',pressGas:'天穹气团与 25 种工业气云',
 }
 export function useText(a,u){
   if(tube(a)||payload(a))return dropTip(a)

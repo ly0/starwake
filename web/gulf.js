@@ -147,7 +147,7 @@ export function tunnelLens(e) {
     phase: { value: 1.48 * c },
     color: { value: new T.Color(colours[c] || 0x89bffc) },
     state: { value: new T.Vector2() },
-    front: { value:-1 },
+    front: { value: -1 },
     nearSky: { value: skyTexture('nocturne') },
     farSky: { value: skyTexture(clouds[c] || 'vela') },
     fog: { value: skyTexture('intertide', true) },
@@ -163,7 +163,8 @@ export function tunnelLens(e) {
   const a = new T.Mesh(ball, material)
   a.renderOrder = 1
   g.add(a)
-  let displaced = false, origin = null
+  let displaced = false,
+    origin = null
   g.userData.read = (entity, reduced) => {
     const state = entity.livery || 0
     if (!(state & 16)) origin = null
@@ -174,7 +175,11 @@ export function tunnelLens(e) {
   g.userData.animate = (t) => {
     u.clock.value = g.userData.reduced ? 0 : t
     if (displaced && origin === null) origin = t
-    u.front.value = !displaced ? -1 : g.userData.reduced ? .23 : Math.min(1,Math.max(0,(t-origin)/1.85))
+    u.front.value = !displaced
+      ? -1
+      : g.userData.reduced
+        ? 0.23
+        : Math.min(1, Math.max(0, (t - origin) / 1.85))
   }
   g.userData.release = () => {
     material.dispose()
@@ -205,7 +210,7 @@ function voxels() {
 const nebula =
   field +
   `
- uniform float diffusion;
+ uniform float diffusion,condensate;
  precision highp sampler3D;
  uniform sampler3D gas;
  float noise(vec3 p){return textureLod(gas,p,0.).r;}
@@ -218,6 +223,11 @@ const nebula =
    p.y+=.21*sin(p.x*4.+p.z*1.4)+.04*cos(clock*.21+phase);
    p*=vec3(.087,.133,.065);
    float f=curls(p+.075*noise(p.zxy*2.+phase));
+   if(condensate>0.) {
+     float front=noise(p.yzx*3.+clock*.0017);
+     float ridge=1.-abs(2.*front-1.);
+     f+=.09*ridge*ridge-.057;
+   }
    float extent=smoothstep(.41,.86,f+.096*(1.-r));
    return extent*(1.-smoothstep(.17,1.35,r));
  }
@@ -244,18 +254,36 @@ const nebula =
      t+=stepSize;
    }
    if(cover<.004)discard;
-   gl_FragColor=vec4(light/max(.0001,cover),cover*diffusion);
+   // A pilot inside a collection volume needs a transparent line of sight.
+   // Fade the near column only, preserving the filaments of the companion.
+   float haze=mix(1.,smoothstep(.30,2.2,length(origin)),condensate);
+   vec3 dust=light/max(.0001,cover);
+   gl_FragColor=vec4(dust*mix(.57,1.,haze),cover*diffusion*mix(.26,1.,haze));
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
  }
 `
 export function gasBank(e) {
   const local = e.kind === 'billow'
-  const tint = local ? [0, 0xff7135, 0x2899ff, 0xc5e5ef][e.variant] : e.variant % 2 ? 0x76f2a0 : 0xcc77fa
+  const marker = e.kind === 'cloud' ? e.variant - 8465 : -1
+  const species = marker >= 0 && marker < 25 ? (marker >= 16 ? marker - 8 : marker % 8) : -1
+  const colors = [
+    0xff9935, 0x3c97ff, 0x70ffce, 0xffcf43, 0xbcf847, 0x2ceb96, 0xff4b38, 0x17f9fb, 0x61d6ff, 0xf69fe6,
+    0xeb9953, 0xa67cff, 0x6dd2a0, 0xffad54, 0x2bc4ef, 0x712bec, 0xff5678,
+  ]
+  const tint =
+    species >= 0
+      ? colors[species]
+      : local
+        ? [0, 0xff7135, 0x2899ff, 0xc5e5ef][e.variant]
+        : e.variant % 2
+          ? 0x76f2a0
+          : 0xcc77fa
   const u = {
-    diffusion: { value: local ? 0.46 : 0.94 },
+    condensate: { value: species >= 0 ? 1 : 0 },
+    diffusion: { value: local ? 0.46 : species >= 0 ? 0.84 : 0.94 },
     clock: { value: 0 },
-    phase: { value: e.variant * 0.38 },
+    phase: { value: (species >= 0 ? marker + 11 : e.variant) * 0.38 },
     gas: { value: voxels() },
     color: { value: new T.Color(tint) },
   }

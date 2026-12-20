@@ -7,43 +7,44 @@ import (
 )
 
 type roomDetails struct {
-	Reef       int           `json:"reef,omitempty"`
-	Objective  string        `json:"objective,omitempty"`
-	Waves      int           `json:"waves,omitempty"`
-	Prism      *prismInfo    `json:"prism,omitempty"`
-	Ward       *wardGroup    `json:"ward,omitempty"`
-	Caution    bool          `json:"caution,omitempty"`
-	Access     *gateCheck    `json:"access,omitempty"`
-	Parcel     stockpile     `json:"parcel,omitempty"`
-	Flare      *flareSite    `json:"flare,omitempty"`
-	Vaults     []vaultMark   `json:"vaults,omitempty"`
-	LinkKM     float64       `json:"linkKm,omitempty"`
-	Local      []windReading `json:"local,omitempty"`
-	Centre     [3]float64    `json:"centre,omitzero"`
-	Boxes      []prizeMark   `json:"boxes,omitempty"`
-	ID         int64         `json:"id"`
-	Locked     bool          `json:"locked,omitempty"`
-	Object     string        `json:"object"`
-	Tag        string        `json:"tag"`
-	Kind       string        `json:"kind"`
-	Title      string        `json:"title"`
-	Stage      int           `json:"stage"`
-	Tier       int           `json:"tier"`
-	MaxClass   int           `json:"maxClass"`
-	Rooms      int           `json:"rooms"`
-	Gap        float64       `json:"gap"`
-	Open       bool          `json:"open"`
-	Empty      bool          `json:"empty"`
-	Spoils     bool          `json:"spoils"`
-	Caches     int           `json:"caches"`
-	Ore        int           `json:"ore"`
-	Until      int64         `json:"until"`
-	Weather    int           `json:"weather"`
-	Penalty    int           `json:"penalty,omitempty"`
-	Radius     int           `json:"radius,omitempty"`
-	Collectors []cloudGauge  `json:"collectors,omitempty"`
-	Drift      int           `json:"drift,omitempty"`
-	Decode     *decodeView   `json:"decode,omitempty"`
+	Clouds     []cloudReading `json:"clouds,omitempty"`
+	Reef       int            `json:"reef,omitempty"`
+	Objective  string         `json:"objective,omitempty"`
+	Waves      int            `json:"waves,omitempty"`
+	Prism      *prismInfo     `json:"prism,omitempty"`
+	Ward       *wardGroup     `json:"ward,omitempty"`
+	Caution    bool           `json:"caution,omitempty"`
+	Access     *gateCheck     `json:"access,omitempty"`
+	Parcel     stockpile      `json:"parcel,omitempty"`
+	Flare      *flareSite     `json:"flare,omitempty"`
+	Vaults     []vaultMark    `json:"vaults,omitempty"`
+	LinkKM     float64        `json:"linkKm,omitempty"`
+	Local      []windReading  `json:"local,omitempty"`
+	Centre     [3]float64     `json:"centre,omitzero"`
+	Boxes      []prizeMark    `json:"boxes,omitempty"`
+	ID         int64          `json:"id"`
+	Locked     bool           `json:"locked,omitempty"`
+	Object     string         `json:"object"`
+	Tag        string         `json:"tag"`
+	Kind       string         `json:"kind"`
+	Title      string         `json:"title"`
+	Stage      int            `json:"stage"`
+	Tier       int            `json:"tier"`
+	MaxClass   int            `json:"maxClass"`
+	Rooms      int            `json:"rooms"`
+	Gap        float64        `json:"gap"`
+	Open       bool           `json:"open"`
+	Empty      bool           `json:"empty"`
+	Spoils     bool           `json:"spoils"`
+	Caches     int            `json:"caches"`
+	Ore        int            `json:"ore"`
+	Until      int64          `json:"until"`
+	Weather    int            `json:"weather"`
+	Penalty    int            `json:"penalty,omitempty"`
+	Radius     int            `json:"radius,omitempty"`
+	Collectors []cloudGauge   `json:"collectors,omitempty"`
+	Drift      int            `json:"drift,omitempty"`
+	Decode     *decodeView    `json:"decode,omitempty"`
 }
 
 func (s surveySite) ordinal(way int) int {
@@ -133,7 +134,7 @@ func (h *clearingHouse) roomReport(p *pilot, now int64) *roomDetails {
 	case nebula:
 		r.Kind = "gas"
 		r.Caution = s.guards(way) && !s.defended(way, now)
-		p.cloudPanel(r)
+		p.cloudPanel(s, r)
 	case abyss:
 		r.Kind = "abyss"
 		r.Radius = shellRadius
@@ -216,6 +217,7 @@ func (z *sector) disperse() {
 		delete(z.objects, z.rocks[i].ID)
 	}
 	z.rocks = nil
+	z.clearSecondaryCloud()
 	z.syncBeacon("", "", 0)
 }
 func (z *sector) farPulse(frame uint64) {
@@ -313,8 +315,8 @@ func (z *sector) farPulse(frame uint64) {
 			}
 		}
 	case nebula:
-		z.syncBeacon("cloud", "云海冷凝团", s.Tier)
-		z.harvestCloud(h, s, frame, now)
+		z.syncClouds(s)
+		after = z.harvestCloud(h, s, frame, now)
 	case dataVault, artifact, derelict, blackout:
 		z.syncCrates(s)
 		if farKind(way) == blackout {
@@ -472,7 +474,7 @@ func (w *World) roomOrder(p *pilot, c Command, now int64) string {
 		return h.cacheOrder(p, c, s, now)
 	}
 	if c.Mode == "gas" {
-		return p.ventGas(s)
+		return p.ventGas(s, c)
 	}
 	if p.position().length() > 5 {
 		return "请靠近设施至 5 km 内"

@@ -16,6 +16,8 @@ func pressRecipe(item int) (string, int) {
 		return "pressIce", pressedGoods + ice
 	case item >= ore && item <= iridium:
 		return "pressRock", pressedGoods + item
+	case rawCloud(item):
+		return "pressGas", item + gasGrades
 	case item == upperAir:
 		return "pressGas", pressedGoods + 4
 	case item == rainbowStone:
@@ -95,7 +97,9 @@ type pressMeter struct {
 // Loose goods live in ship or station commodity records. A citadel's private
 // vault can only exchange articles with other articles, never reach into the
 // local NPC warehouse. Moon ore and gas are compressed in space.
-func vaultPress(from int) bool { return from == rainbowStone || from == pressedGoods+4 }
+func vaultPress(from int) bool {
+	return from == rainbowStone || from == pressedGoods+4 || compressedCloud(from)
+}
 
 func (t *workTx) compressor(m millOrder, role string) (*systemRun, string) {
 	p := t.p
@@ -145,7 +149,7 @@ func (t *workTx) pressLines(c Command, x *stead) ([]pressLot, string, string) {
 			role, to := pressRecipe(from)
 			line := pressLot{from: from, to: to, n: n, units: n}
 			switch {
-			case from >= pressedGoods && from <= pressedGoods+4:
+			case from >= pressedGoods && from <= pressedGoods+4 || compressedCloud(from):
 				if c.Mills != nil {
 					return nil, "", "拆包和解压需要逐项确认"
 				}
@@ -154,8 +158,8 @@ func (t *workTx) pressLines(c Command, x *stead) ([]pressLot, string, string) {
 				}
 				line.to = from - pressedGoods
 				action = "拆包"
-				if line.to == 4 {
-					line.to = upperAir
+				if line.to == 4 || compressedCloud(from) {
+					line.to = rawGasFor(from)
 					action = "气云解压"
 					yield := t.gasRate(x)
 					if yield == 0 {

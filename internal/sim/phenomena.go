@@ -29,6 +29,7 @@ type surveySite struct {
 	Caches     int           `json:"caches,omitempty"`
 	Spoiled    int           `json:"spoiled,omitempty"`
 	Ore        int           `json:"ore,omitempty"`
+	Seam       uint8         `json:"seam,omitempty"`
 	Hearts     [6]int        `json:"hearts,omitzero"`
 	Born       int64         `json:"born"`
 	Until      int64         `json:"until"`
@@ -63,6 +64,9 @@ func (s surveySite) valid(k areaID, l *ledger, known map[string]string) bool {
 		return false
 	}
 	if !s.validEnclave() || !s.validRecoveries(known) || !s.validDirective(l) || !s.validFrontier() || !s.validClue() || !s.validDetector() || !s.validCrates() || !s.boxesValid() || s.Expended&^s.Supplied != 0 || s.Watch < 0 || s.Watch > 1<<52 || farKind(s.Way) == frostField && !shattered(s.Realm) {
+		return false
+	}
+	if !s.validSeam() {
 		return false
 	}
 	if hasOre(s.Way) {
@@ -125,6 +129,9 @@ func (s surveySite) title() string {
 	case artifact:
 		return "沉没的回廊 · 遗迹"
 	case nebula:
+		if s.Seam != 0 {
+			return s.seamTitle()
+		}
 		return "燃冰云海 · 云气"
 	case derelict:
 		return "余烬船坞 · 防卫秘库"
@@ -171,6 +178,9 @@ func (h *clearingHouse) createSite(realm, kind, tier int, now int64) surveySite 
 		s.populateVein()
 	case outcrop, nebula, frostField:
 		s.Ore = 1200 * (1 + tier)
+		if kind == nebula {
+			s.fillClouds()
+		}
 		if kind == outcrop || kind == frostField {
 			if shattered(realm) {
 				s.Ore *= 3

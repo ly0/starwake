@@ -201,6 +201,29 @@ func TestSupplyOrigins(t *testing.T) {
 			}
 		}
 	}
+	// Sweep actual spawning systems in a fixed sky, including the remote
+	// high-class reservoirs. All gas grades must be reachable from a probe.
+	for realm := 0; realm < SectorCount+reachCount; realm++ {
+		if !slices.Contains(ambientFields(realm, *now), nebula) {
+			continue
+		}
+		for j := 0; j < 5; j++ {
+			tier := fieldTier(realm, nebula, int(riftMix(realm, j)))
+			cloud := h.createSite(realm, nebula, tier, *now)
+			for node := 0; node < 2; node++ {
+				if cloud.gasLeft(node) > 0 {
+					add("cloud", stockpile{cloud.gasKind(node): 1})
+				}
+			}
+		}
+	}
+	for k := cloudFirst; k < cloudPress; k++ {
+		kind, packed := pressRecipe(k)
+		if have[k] != "cloud" || kind != "pressGas" || rawGasFor(packed) != k {
+			t.Fatal("missing gas route", k)
+		}
+		add("packedCloud", stockpile{packed: 1})
+	}
 	// Real fissure discovery and all eight directed outputs are exercised
 	// in TestPrismDiscovery, TestFractionation and TestFractionationResponse.
 	if have[7074] == "" {
@@ -422,7 +445,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 573 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 623 || counts["packedCloud"] != 25 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

@@ -77,6 +77,7 @@ type sector struct {
 	commandPost       int64
 	surge             int
 	riftBeacon        *Entity
+	secondaryCloud    *Entity
 	apertureUntil     uint64 // anonymous displacement at the throat, in simulation ticks
 	shelf             *pocketStage
 	pocketID          int64
@@ -164,6 +165,7 @@ type pilot struct {
 	sampling     surveyDesk
 	lattice      *decipher
 	intakes      intakeTimers
+	intakeAt     [8]uint8
 	salvagers    *salvageTimers
 	coneAfter    uint64
 	weatherBand  int

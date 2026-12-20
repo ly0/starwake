@@ -64,6 +64,9 @@ func TestCompressionManifest(t *testing.T) {
 	for i := lunarFeed; i < lunarPress; i++ {
 		all = append(all, i)
 	}
+	for i := cloudFirst; i < cloudPress; i++ {
+		all = append(all, i)
+	}
 	totals := map[int]pressMeter{}
 	for idx, id := range all {
 		role, result := pressRecipe(id)
@@ -83,7 +86,7 @@ func TestCompressionManifest(t *testing.T) {
 			totals[mod] = m
 		}
 	}
-	if len(all) != 66 || len(totals) != 5 || len(list[1].Lots) != 60 {
+	if len(all) != 91 || len(list[3].Lots) != 26 || len(totals) != 5 || len(list[1].Lots) != 60 {
 		t.Fatal("catalogue", totals)
 	}
 	before, rev := p.Decks[p.Active], p.Revision
@@ -176,7 +179,7 @@ func TestCompressionManifest(t *testing.T) {
 	if len(totals) != 0 {
 		t.Fatal("unreported", totals)
 	}
-	if len(boardPress(t, w, p).Crates) != 5 {
+	if len(boardPress(t, w, p).Crates) != 30 {
 		t.Fatal("only unpackable cargo should remain")
 	}
 }
@@ -187,7 +190,7 @@ func TestCompressionMessageBudget(t *testing.T) {
 	c := Command{Op: "compress", Origin: 6999, Item: 99999, Value: 155, Mode: "cargo"}
 	for i, role := range []string{"pressIce", "pressGas", "pressLunar", "pressRare", "pressRock"} {
 		order := millOrder{Target: "uc00000000000000" + string(rune('0'+i)), Slot: firstRig - 1, RunID: 1<<52 - 1}
-		for id := 0; id < lunarPress; id++ {
+		for id := 0; id < cloudEnd; id++ {
 			if r, _ := pressRecipe(id); role == r {
 				order.Lots = append(order.Lots, [2]int{id, maxDeposit})
 			}
@@ -286,6 +289,41 @@ func TestCompressionRefinery(t *testing.T) {
 	w.Command(p.ID, q)
 	if w.hub.Yards[x.ID].Vault[p.ID][upperAir] != 91 || next.Vault[p.ID][pressedGoods+4] != 100 {
 		t.Fatal("gas", p.notices)
+	}
+	dock := w.hub.Yards[x.ID].clone()
+	for k := cloudPress; k < cloudEnd; k++ {
+		dock.Vault[p.ID][k] = 100
+	}
+	w.hub.publishYard(dock)
+	panel := boardPress(t, w, p)
+	listed := map[int]int{}
+	for _, stack := range panel.Crates {
+		if compressedCloud(stack.Item) && stack.Role == "unpack" && stack.Result == rawGasFor(stack.Item) {
+			listed[stack.Item] = stack.Vault
+		}
+	}
+	if len(panel.Crates) != 27 || len(listed) != gasGrades {
+		t.Fatal("missing compressed gas stacks", len(panel.Crates))
+	}
+	for k := cloudPress; k < cloudEnd; k++ {
+		if listed[k] != 100 {
+			t.Fatal("missing vault stack", k)
+		}
+		order := q
+		order.Charge = k
+		for _, pair := range [][3]int{{1, 89, 0}, {100, 90, 90}, {100, 89, 88}, {101, 89, 89}} {
+			stale := order
+			stale.Pulse, stale.Price, stale.Slot = pair[0], pair[1], pair[2]
+			w.Command(p.ID, stale)
+			if w.hub.Yards[x.ID].Vault[p.ID][k] != 100 {
+				t.Fatal("accepted stale gas terms", k)
+			}
+		}
+		w.Command(p.ID, order)
+		now := w.hub.Yards[x.ID].Vault[p.ID]
+		if now[k] != 0 || now[k-gasGrades] != 89 || dock.Vault[p.ID][k] != 100 {
+			t.Fatal("decompression", k, now)
+		}
 	}
 	c.Mode = "cargo"
 	c.Mills = []millOrder{{Lots: [][2]int{{ore, 6}, {rainbowStone, 7}}}}

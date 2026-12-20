@@ -164,7 +164,9 @@ func (p *pilot) readStacks(vault stockpile) (out []pressStack) {
 			return
 		}
 		role, target := pressRecipe(id)
-		if id >= pressedGoods && id <= pressedGoods+4 {
+		if compressedCloud(id) {
+			role, target = "unpack", rawGasFor(id)
+		} else if id >= pressedGoods && id <= pressedGoods+4 {
 			role = "unpack"
 			target = id - pressedGoods
 			if target == 4 {

@@ -11,12 +11,20 @@ export const materials = {
 }
 export const material = (s, id) => item(s, id) || s.catalog.goods[id]
 export const aboardOnly = (role) => role === 'pressGas' || role === 'pressLunar'
+const packedGas = (id) => id === 7712 || (Number.isInteger(id) && id >= 8490 && id < 8515)
 export const raw = (id) =>
-  Number.isInteger(id) && ((id >= 0 && id <= 3) || id === 7135 || id === 7137 || (id >= 7195 && id < 7255))
+  Number.isInteger(id) &&
+  ((id >= 0 && id <= 3) ||
+    id === 7135 ||
+    id === 7137 ||
+    (id >= 7195 && id < 7255) ||
+    (id >= 8465 && id < 8490))
 export const processName = (id) =>
-  raw(id) ? '压缩' : id === 7712 ? '气云解压' : id >= 7708 && id <= 7711 ? '拆包' : ''
-export const millDistance = (metres) => (metres < 1000 ? num(metres) + ' m' : dots(metres / 1000, 3) + ' km')
-export const canProcess = (mode, id) => !!processName(id) && (mode !== 'vault' || id === 7135 || id === 7712)
+  raw(id) ? '压缩' : packedGas(id) ? '气云解压' : id >= 7708 && id <= 7711 ? '拆包' : ''
+export const millDistance = (metres) =>
+  metres < 1000 ? num(metres) + ' m' : dots(metres / 1000, 3) + ' km'
+export const canProcess = (mode, id) =>
+  !!processName(id) && (mode !== 'vault' || id === 7135 || packedGas(id))
 
 export function preview(s, mode, id, selection) {
   const fields = { rawStack: mode + id, pressBay: mode }
@@ -107,10 +115,13 @@ export function stack(s, v) {
   const row = pick ? list.find((r) => r.k === pick) : list.find((r) => r.item === v.product) || list[0]
   if (!validPoint(s, v)) return { list, why: stale }
   if (!row)
-    return { list, why: pick ? '原舱位的可用库存已用完或转移。请选择另一堆原料。' : '舱内暂无可处理的原料' }
+    return {
+      list,
+      why: pick ? '原舱位的可用库存已用完或转移。请选择另一堆原料。' : '舱内暂无可处理的原料',
+    }
   const { mode, n, k, item: id, role } = row
   const split = role === 'unpack',
-    gas = split && id === 7712
+    gas = split && packedGas(id)
   const act = gas ? '解压' : split ? '拆包' : '压缩'
   const amount = Number(field(v, 'lots' + k, n))
   const quantityOK = Number.isSafeInteger(amount) && amount >= 1 && amount <= n

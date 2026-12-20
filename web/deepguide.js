@@ -27,7 +27,7 @@ export const nearVerb = (e) => kiosk(e)?'兑换':(isPost(e)&&orbitalVerb(e))||e 
 export function focalPoint(s) {
   const kind = reachKind(s.scene?.sector.orbit)
   if(kind===21)return s.entities.find(e=>e.kind==='station')
-  const selected = s.entities.find((e) => e.id === s.selected && e.kind === 'archive')
+  const selected = s.entities.find((e) => e.id === s.selected && (e.kind === 'archive'||e.kind==='cloud'))
   if (selected) return selected
   return (
     (kind &&
@@ -256,6 +256,9 @@ export function situation(s) {
   const hostiles = s.entities.filter((e) => ['raider', 'pirate', 'warden'].includes(e.kind) && e.hp).length
   const next = abyss || (r.kind === 'deadspace' && r.stage < r.rooms)
   const goal = abyss ? 5 : 100
+  const active = r.collectors?.find(c=>c.target)
+  const gasNode = r.clouds?.find(c=>c.object&&c.object===active?.target) ||
+    r.clouds?.find(c=>c.object&&c.object===s.selected) || r.clouds?.find(c=>c.units)
   const pin = r.vaults?.find((x) => x.id === e?.id) || r.vaults?.[0]
   profile.detail = !r.open
     ? hostiles
@@ -270,9 +273,11 @@ export function situation(s) {
           : r.kind === 'gas'
             ? r.drift
               ? '采集周期　' + r.drift + ' 秒'
-              : g > 1.5
+              : r.clouds?.length&&!gasNode
+                ? '气云已采尽'
+              : (gasNode?.gap ?? g) > 1.5
                 ? '接近气云至 1.5 km 内'
-                : !r.locked
+                : !(gasNode?.locked ?? r.locked)
                   ? '锁定气云'
                   : '启动气云采集器'
             : r.kind === 'ore'
@@ -303,7 +308,14 @@ export function situation(s) {
     : r.stage && r.kind === 'deadspace'
       ? '第 ' + r.stage + ' / ' + r.rooms + ' 层'
       : r.title
-  if (abyss) {
+  if (gasNode) {
+    const e=s.entities.find(q=>q.id===gasNode.object)
+    profile.title=e?.name || r.title
+    profile.label=fmt(gasNode.gap)
+    profile.extra=gasNode.flash?'闪燃范围 '+gasNode.radius+' km':gasNode.units.toLocaleString('zh-CN')+' 份可采'
+    profile.progress=space(100*gasNode.units/gasNode.initial)
+    profile.critical=!!gasNode.flash
+  } else if (abyss) {
     profile.label = timer(seconds)
     profile.critical = seconds <= 180 || edge <= 8
     const main = r.boxes?.find((v) => v.node === 0)

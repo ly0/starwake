@@ -65,7 +65,7 @@ func systemScene(t *testing.T, w *World, clock *int64, path string, ids []string
 		b := systemsMate(t, w, a, ids[1], 144, 180)
 		b.Institute.Points[fleetCompression] = 0
 		b.Institute.Injected[fleetCompression] = false
-		for _, id := range []int{ore, titanium, ice, iridium, rainbowStone, upperAir, lunarFeed, lunarFeed + 9, lunarFeed + 59} {
+		for _, id := range []int{ore, titanium, ice, iridium, rainbowStone, upperAir, lunarFeed, lunarFeed + 9, lunarFeed + 59, 8469, 8488} {
 			if !b.storeMined(id, 23) {
 				t.Fatal("crew cargo", id)
 			}
@@ -87,7 +87,7 @@ func systemScene(t *testing.T, w *World, clock *int64, path string, ids []string
 		orderCitadel(w, a, plant)
 		untilMoored(t, w, a, plant)
 		x := w.hub.Yards[plant.ID].clone()
-		x.Vault = map[string]stockpile{a.ID: {rainbowStone: 45, pressedGoods + 4: 100}}
+		x.Vault = map[string]stockpile{a.ID: {rainbowStone: 45, pressedGoods + 4: 100, 8506: 100}}
 		w.hub.publishYard(x)
 		a.adjust(ore, 9)
 		supplyShip(t, a, rainbowStone, 2)

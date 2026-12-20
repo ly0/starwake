@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch=='cloudGas':
+        from dewglass import cast
+        cast(k)
+        return
     if branch=='partsShop':
         from lathes import cast
         cast(k)

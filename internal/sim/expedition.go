@@ -283,6 +283,9 @@ func (z *sector) drawSpace(show func(Entity)) {
 	if z.riftBeacon != nil {
 		show(*z.riftBeacon)
 	}
+	if z.secondaryCloud != nil {
+		show(*z.secondaryCloud)
+	}
 	for _, s := range z.space.finds {
 		show(s.Entity)
 	}

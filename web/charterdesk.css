@@ -3180,3 +3180,32 @@
   .ct-desk .mill-convert .ct-art {width:32px;height:32px}
   .ct-desk .mill-convert > span {flex-direction:column}
 }
+
+/* Gas bank, scoped to probe and trade windows. */
+.ct-desk .dg-lines,.ct-desk .dg-pair{min-width:0;container-type:inline-size;font-variant-numeric:tabular-nums}
+.ct-desk .dg-node,.ct-desk .dg-pair{border-left:2px solid color-mix(in srgb,var(--dg-color) 64%,#1b2936);margin:0 0 9px}
+.ct-desk .dg-pair {padding:10px;margin-top:10px;background:#0917218c}
+.ct-desk .dg-node.dg-selected {outline:1px solid var(--dg-color);outline-offset:-2px}
+.ct-desk .dg-node header,.ct-desk .dg-stack {display:grid;align-items:center;gap:8px;grid-template-columns:auto minmax(0,1fr) auto;padding:5px 0}
+.ct-desk .dg-node header {background:linear-gradient(104deg,color-mix(in srgb,var(--dg-color) 10%,transparent),transparent 70%)}
+.ct-desk .dg-node header div:last-child {text-align:right}
+.ct-desk .dg-node strong,.ct-desk .dg-node header div:last-child small {color:var(--dg-color)}
+.ct-desk .dg-node small,.ct-desk .dg-pair small {display:block;color:#a1b7c6;font-size:11px;line-height:1.5}
+.ct-desk .dg-stack {grid-template-columns:auto minmax(0,1fr) auto auto minmax(0,1fr);color:var(--dg-color);font-size:13px}
+.ct-desk .dg-progress {display:block;background:#1d3344;margin:5px 0;height:3px}
+.ct-desk .dg-progress i {height:100%;display:block;background:var(--dg-color);transition:width .23s linear}
+.ct-desk .dg-volume,.ct-desk .dg-node footer {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#b7c6d2;font-size:12px}
+.ct-desk .dg-node footer {margin:8px 0}
+.ct-desk .dg-node ol {list-style:none;padding:0;margin:5px 0}
+.ct-desk .dg-node li {display:grid;align-items:center;gap:8px;grid-template-columns:auto minmax(0,1fr) auto auto;border:1px solid #263e50;background:#0c1927cc;padding:6px;font-size:12px}
+.ct-desk .dg-node li b {font-size:11px;color:#8fa5b3}
+.ct-desk .dg-node li>span:nth-child(3) {color:var(--dg-color)}
+@container(max-width:390px){
+  .ct-desk .dg-stack {grid-template-columns:auto minmax(0,1fr)}
+  .ct-desk .dg-stack>span{display:none}
+  .ct-desk .dg-node header strong{font-size:12px}
+  .ct-desk .dg-node header .ct-art{width:35px;height:35px}
+  .ct-desk .dg-node li {gap:4px}
+  .ct-desk .dg-node li b {display:none}
+  .ct-desk .dg-node li {grid-template-columns:minmax(0,1fr) auto auto}
+}

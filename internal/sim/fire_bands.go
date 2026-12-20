@@ -214,7 +214,7 @@ func (z *sector) instrumentBand(p *pilot, e *Entity, slot, id int) (fireBand, bo
 		case "gas":
 			b.Center = true
 			b.Optimal = 1000 * intakeRangeKM
-			b.Invalid = e != nil && (e != z.riftBeacon || e.Kind != "cloud")
+			b.Invalid = e != nil && (e != z.riftBeacon && e != z.secondaryCloud || e.Kind != "cloud")
 		case "reclaimer":
 			b.Invalid = e != nil && (e.Kind != "wreck" || z.find(e.ID) == nil)
 		case "data", "relic", "hybrid":

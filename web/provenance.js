@@ -90,7 +90,19 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='partsShop'){
+  if (a.branch==='cloudGas'){
+    if(a.role==='compactCloud'){
+      headline='工业气云 · 舰队压缩'
+      hint='在太空启动气云压缩机，或靠近开着压缩机的舰队成员。同份数体积降至十分之一，停靠开放提炼服务的建筑才能解压。'
+      kit=[a.stats.twin,...book.articles.filter(q=>q.role==='pressGas').map(q=>q.id),7764]
+    }else{
+      const kind=a.stats.atmosphere
+      headline=['','常规星系 · 绒雾','低安与零安 · 焰雾','渊海 · 笼状碳气'][kind]
+      hint='用探针扫出云气信号，锁定目标并接近到 1.5 km 内。按体积周期收取。'+(kind===3?'进入渊海前记好返程航标。到访会惊动警戒群。':kind===2?'零安焰雾可能闪燃，注意附近舰船。':'可在高安或低安云区采集。')
+      kit=[7070,7099,7102]
+      next.push(a.stats.twin)
+    }
+  }else if(a.branch==='partsShop'){
     if(a.fabrication){
       headline='制造中心 · 精密机件'
       hint='使用船台材料加工，每种机件都有独立的工程技能与批量上限。制造中心开工前可在市场核算原料。'
@@ -305,7 +317,7 @@ export function originOf(book, a) {
       if(a.branch==='commandHead')kit.push(...matching(x=>x.branch==='orderAmmo'&&x.flight.family===a.stats.chargeType))
       if(a.branch==='millHead'){
         hint+=' 先启动同舰工业核心，舰队成员可在作用范围内使用。'
-        kit.push(...matching(x=>x.role==='core'&&x.flight.ships.some(h=>a.flight.ships.includes(h))))
+        kit.push(...matching(x=>x.branch==='furnace'&&x.role==='core'&&x.flight.ships.some(h=>a.flight.ships.includes(h))))
       }
     }
   } else if (a.stats?.assay) {
