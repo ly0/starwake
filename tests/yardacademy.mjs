@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { stat, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { solveSurvey } from './deciphers.mjs'
 import { sceneDecoder } from '../web/stream.js'
 import { openLobby } from '../output/作战训练/lobby.mjs'
 
@@ -22,8 +23,9 @@ try {
   })
   // Passive reader for the temporary air wing. Keep only deck and
   // contribution snapshots. No privileged packets or clock changes.
-  let chair = null
-  if (process.argv.length === 2 || process.argv.some((k) => ['sortie', 'aircover'].includes(k))) {
+  let chair = null,
+    survey = null
+  if (process.argv.length === 2 || process.argv.some((k) => ['sortie', 'aircover', 'cask'].includes(k))) {
     ctx.on('page', (page) =>
       page.on('websocket', (ws) => {
         const decode = sceneDecoder()
@@ -33,6 +35,7 @@ try {
               ? payload
               : payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength),
           )
+          if (m?.type === 'survey') survey = m
           const owner = m?.type === 'self' ? m : m?.owner
           if (owner) chair = { deck: owner.defenseDeck, duty: owner.duty }
         })
@@ -76,16 +79,11 @@ try {
     assert(game && (await game.evaluate(() => !!sessionStorage.swGuest && !localStorage.swPilot)))
     assert.equal(await p.isVisible('#notice'), false)
     await game.waitForSelector(
-      [
-        link('watch'),
-        link('arc'),
-        link('signal'),
-        link('ripple'),
-        link('sortie'),
-        link('aircover'),
-      ].includes(p.url())
+      [link('watch'), link('arc'), link('signal'), link('ripple'), link('sortie'), link('aircover')].includes(
+        p.url(),
+      )
         ? '#services [data-act=gunPost]'
-        : p.url() === link('undertow')
+        : [link('undertow'), link('cordon')].includes(p.url())
           ? '#world'
           : '#dialog[open] #content',
     )
@@ -106,12 +104,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 19)
+    assert.equal(await p.locator('#courses button').count(), 23)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      19,
+      23,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -140,7 +138,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 19)
+      assert.equal(status.workshops, 23)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -173,6 +171,10 @@ try {
           'salvage',
           'furnace',
           'slipway',
+          'dew',
+          'cordon',
+          'cask',
+          'retort',
           'cast',
           'balance',
           'break',
@@ -184,11 +186,7 @@ try {
           await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
           assert.deepEqual(
             await p.evaluate(() =>
-              [
-                ...document.querySelectorAll(
-                  'html,nav,#courses,#courses button,.below,.launch,article,#hero',
-                ),
-              ]
+              [...document.querySelectorAll('html,nav,#courses,#courses button,.below,.launch,article,#hero')]
                 .filter((a) => a.scrollWidth > a.clientWidth + 2)
                 .map((a) => a.tagName + '.' + a.id),
             ),
@@ -207,6 +205,10 @@ try {
                 'refit',
                 'furnace',
                 'slipway',
+                'dew',
+                'cordon',
+                'cask',
+                'retort',
                 'salvage',
               ].includes(course))
           )
@@ -359,6 +361,10 @@ try {
             'aircover',
             'refit',
             'slipway',
+            'dew',
+            'cordon',
+            'cask',
+            'retort',
             'salvage',
             'furnace',
           ]
@@ -367,11 +373,144 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (['salvage', 'slipway', 'furnace'].includes(k)) {
+        if (k === 'dew') {
+          const primary = f.locator('.dg-node').first()
+          await primary.waitFor()
+          assert.equal(await primary.getAttribute('data-cloud'), '8467')
+          assert.equal(await f.locator('.dg-node').count(), 2)
+          const watch = primary.getByText('开始采集', { exact: true })
+          assert(await watch.isDisabled())
+          await primary.getByText('锁定目标', { exact: true }).click()
+          await state(1)
+          await watch.click()
+          await primary.getByText('停止采集', { exact: true }).waitFor()
+          await shot('dew-pressure')
+          await state(2, 48000)
+          await shot('dew-transfer')
+          await primary.getByText('停止采集', { exact: true }).click()
+        } else if (k === 'cordon') {
+          const foes = f.locator('#rows .raider[data-select], #rows .warden[data-select]')
+          for (let i = 0; i < 8; i++) {
+            const foe = foes.first()
+            await foe.waitFor({ timeout: 26000 })
+            const target = await foe.getAttribute('data-select')
+            console.log('next target', i, target)
+            await foe.click()
+            await f.click('#commands [data-act=attack]:enabled')
+            if (i === 0) await shot('cordon-first')
+            if (i === 4) {
+              await state(2)
+              await shot('cordon-second')
+            }
+            await f
+              .locator('#rows [data-select="' + target + '"]')
+              .waitFor({ state: 'detached', timeout: 43000 })
+            if (i === 0) await state(1)
+          }
+          await p.click('#panel')
+          await f.waitForSelector('.ct-laboratory')
+          assert.equal(await f.locator('.ct-vault').count(), 4)
+        } else if (k === 'cask') {
+          const node = f.locator('.ct-vault[data-cache="0"]')
+          const start = node.getByText('解析 01', { exact: true })
+          assert(await start.isDisabled())
+          await node.getByText('锁定目标', { exact: true }).click()
+          await state(1)
+          await start.click()
+          const board = () => survey?.room
+          const waitUntil = async (fn) => {
+            for (let i = 0; i < 100; i++) {
+              if (fn()) return
+              await p.waitForTimeout(55)
+            }
+            throw Error('Missing survey response')
+          }
+          await waitUntil(() => board()?.decode?.rev)
+          if (divert) {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              if (attempt) {
+                await start.click()
+                await waitUntil(() => board()?.decode?.rev)
+              }
+              await f.getByText('放弃解析', { exact: true }).click()
+              await f.click('#checkAction [data-do=yes]')
+              await waitUntil(() => !board()?.decode && board()?.vaults)
+              if (!attempt) assert.equal(board().vaults[0].tries, 1)
+            }
+            await p.waitForFunction(() => document.querySelector('#tip').textContent.includes('监测台已损毁'))
+            assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+            assert.equal(board().lab.lost, 1)
+            assert.equal(await node.count(), 0)
+            await shot('cask-lost')
+            const path = room.live.path
+            await p.click('#exit')
+            await p.click('#confirm')
+            await p.waitForSelector('#embark:enabled')
+            await assert.rejects(stat(path), { code: 'ENOENT' })
+            assert(!room.live)
+            assert.deepEqual(errors, [])
+            console.log('Two failed attempts, one sealed crate removed', k)
+            continue
+          }
+          await shot('cask-code')
+          await solveSurvey(
+            {
+              p: { keyboard: p.keyboard, locator: (selector) => f.locator(selector) },
+              stable: shot,
+              room: board,
+              nextRevision: (rev) => waitUntil(() => board()?.decode?.rev !== rev),
+            },
+            'cask-',
+          )
+          await state(2)
+          assert.equal(board().vaults[0].contents[8692], 1)
+          await node.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+          await shot('cask-wheel')
+          await node.getByText('提取物资', { exact: true }).click()
+        } else if (k === 'retort') {
+          const open = () => f.locator('#content [data-cmd=quote]').filter({ hasText: '开始生产' }).first()
+          await f.waitForSelector('.rx-board')
+          const receipt = f.getByText('交付个人仓', { exact: true }).first()
+          await f.waitForFunction(() =>
+            [...document.querySelectorAll('.ct-postline[data-key^="job-"] button')].some((e) => {
+              const a = e.getBoundingClientRect()
+              return (
+                a.width > 0 && e.contains(document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2))
+              )
+            }),
+          )
+          await receipt.waitFor()
+          await shot('retort-queue')
+          assert(await open().isDisabled())
+          await sign(f, divert ? '改为现场领取' : '交付个人仓', 'retort-night')
+          await state(1)
+          const before = room.live.path
+          await p.reload()
+          f = await ready()
+          await state(1)
+          assert.equal(before, room.live.path)
+          const desk = f.locator('.mk-desk')
+          await desk.waitFor()
+          if (divert) {
+            await p.waitForFunction(() => document.querySelector('#tip').innerText.includes('都在本站'))
+          } else {
+            assert(await open().isDisabled())
+            await desk.getByText('个人仓 + 本站仓库', { exact: true }).click()
+            await f.waitForSelector('.mk-desk[data-route=blend]')
+          }
+          await desk.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+          await shot('retort-return')
+          await click(f, 'quote', '开始生产')
+          await f.waitForSelector('.ct-veil [data-cmd=commit]:enabled')
+          await state(2)
+          await click(f, 'abort')
+          await f.waitForSelector('.ct-veil', { state: 'hidden' })
+          assert.equal(await p.getAttribute('#stage', 'data-progress'), '2')
+          await sign(f, '开始生产', 'retort-order')
+        } else if (['salvage', 'slipway', 'furnace'].includes(k)) {
           const stageIs = async (n) =>
             assert.equal(await p.locator('#stage').getAttribute('data-progress'), String(n))
-          const action = (label) =>
-            f.locator('#content [data-cmd=quote]').filter({ hasText: label }).first()
+          const action = (label) => f.locator('#content [data-cmd=quote]').filter({ hasText: label }).first()
           const check = async (label, n) => {
             await action(label).click()
             await f.waitForSelector('.ct-veil [data-cmd=commit]:enabled')
@@ -440,9 +579,7 @@ try {
             await state(first + 1)
             console.log('Shift running', k, new Date().toISOString(), await p.innerText('#metrics'))
             await revive(first + 1)
-            await p.waitForFunction(() =>
-              document.querySelector('#metrics').textContent.includes('生产中'),
-            )
+            await p.waitForFunction(() => document.querySelector('#metrics').textContent.includes('生产中'))
             const label = first || divert ? '交付个人仓' : /^交付$/
             await at(label)
             assert.ok(await action(label).isDisabled())
@@ -457,9 +594,7 @@ try {
                 await f.waitForSelector('[data-ct=storeLots]')
                 assert.equal(await f.inputValue('[data-ct=storeLots]'), '40')
                 await sign(f, /^取出$/, 'furnace-transfer')
-                await p.waitForFunction(() =>
-                  document.querySelector('#tip').textContent.includes('注入'),
-                )
+                await p.waitForFunction(() => document.querySelector('#tip').textContent.includes('注入'))
                 await stageIs(2)
               }
               await panel()
@@ -625,9 +760,7 @@ try {
           await shot(k + '-site')
           if (k === 'cast') {
             await click(f, 'plotFly')
-            await p.waitForFunction(() =>
-              document.querySelector('#metrics').textContent.includes('运载舰'),
-            )
+            await p.waitForFunction(() => document.querySelector('#metrics').textContent.includes('运载舰'))
             await shot('flight')
             await state(2, 113000)
             await shot('land')
@@ -645,9 +778,7 @@ try {
         } else if (k === 'balance') {
           await f.click('[data-upgrade="5126"]')
           await sign(f, '置顶', 'balance-confirm')
-          await f.waitForFunction(
-            () => document.querySelector('[data-upgrade]')?.dataset.upgrade === '5126',
-          )
+          await f.waitForFunction(() => document.querySelector('[data-upgrade]')?.dataset.upgrade === '5126')
         } else if (k === 'break') {
           await sign(f, '停止服务')
           await state(2)
@@ -1047,9 +1178,7 @@ async function wingTrial(course, p, f, shot, state, chair) {
       await wait((a) => a.every((u) => u.mark === id))
       await shot('escort-attack' + wave + '-' + i)
       if (wave === 1) await cover('strike', 3)
-      await f
-        .locator('.pier-threats [data-mark="' + id + '"]')
-        .waitFor({ state: 'detached', timeout: 38000 })
+      await f.locator('.pier-threats [data-mark="' + id + '"]').waitFor({ state: 'detached', timeout: 38000 })
     }
     await state(2)
     await foe.first().waitFor({ state: 'detached', timeout: 8000 })

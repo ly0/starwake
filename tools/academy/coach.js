@@ -117,12 +117,7 @@
           if (brief.picked) advance(brief.picked === 3 ? 2 : 1)
         }
         if (stage === 2 && m.done) brief.atPort = Number(m.stock?.[8396] >= 4)
-        if (
-          stage === 2 &&
-          m.done === 'yardBuild' &&
-          m.item === 5332 &&
-          own.some((j) => j.product === 5332)
-        )
+        if (stage === 2 && m.done === 'yardBuild' && m.item === 5332 && own.some((j) => j.product === 5332))
           advance(3)
       } else {
         const restore = course === 'salvage'
@@ -183,11 +178,117 @@
       ? '生产中 · ' + Math.floor(left / 60) + ' 分 ' + String(left % 60).padStart(2, '0') + ' 秒'
       : '生产队列 · 领取成品'
   }
-  function openBrief() {
-    if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil'))
+  const watch = home.lab
+  let assayRoute = 0
+  let highlight = null
+  // The receiving line is below the two bills of materials. Bring it
+  // into view exactly once on entry, then let the player scroll freely.
+  function positionSlip() {
+    if (highlight === null || document.querySelector('.ct-veil')) return
+    const selector =
+      highlight === 0
+        ? '.ct-postline[data-key="job-' + watch.order + '"]'
+        : highlight === 1
+          ? '.mk-desk'
+          : '.rx-board'
+    const row = document.querySelector('#dialog[open] ' + selector)
+    if (row?.offsetWidth) {
+      row.scrollIntoView({ block: 'center', inline: 'nearest' })
+      highlight = null
+    }
+  }
+  function assayDesk(m, y) {
+    if (stage === 3 || y?.system !== home.sector || y.current?.id !== home.fort) return
+    const { order, result, sheet } = watch
+    const own = (y.jobs || []).filter((j) => j.user === id && j.product === result)
+    if (own.some((j) => j.id === order)) return
+    if (own.some((j) => j.id !== order && j.units === 30 && j.service === 'serum')) {
+      advance(3)
       return
+    }
+    if (m.stock?.[sheet] || y.private?.[sheet]) {
+      if (!stage) highlight = 1
+      advance(1)
+      assayRoute = m.stock?.[sheet] ? 1 : 0
+    }
+    if (
+      stage === 1 &&
+      m.item === result &&
+      m.request?.ticket === home.fort &&
+      m.request.count === 1 &&
+      m.quote?.key &&
+      m.quote.action === 'yardBuild' &&
+      (m.quote.changes?.[sheet] === -1 || m.quote.vault?.[sheet] === -1)
+    )
+      advance(2)
+  }
+  function assayStatus() {
+    if (course === 'retort') {
+      positionSlip()
+      return [
+        '夜班成品 · 等待交付',
+        assayRoute ? '配方在本站仓库' : '配方已退回个人仓',
+        '复核工时和配方占用',
+        '夏汐精炼厂 · 新班次开工',
+      ][stage]
+    }
+    const room = s.survey?.room
+    const current = room?.id === watch.site
+    if (stage < 3 && (s.scene.sector.id !== watch.sector || s.self.docked)) return '已离开演习区 · 可离场重试'
+    if (course === 'cordon') {
+      const fight = s.scene.rift
+      if (fight?.wave >= 1) {
+        if (fight.remaining < fight.size) advance(1)
+        if (fight.wave === 2) advance(2)
+        return '第 ' + fight.wave + ' / 2 波 · ' + fight.remaining + ' 艘'
+      }
+      if (current && room.open) advance(3)
+      return stage === 3 ? '厂区解封 · 解码组就位' : stage ? '打开任务面板 · 确认厂区解封' : '准备迎战'
+    }
+    if (!current) return '点任务面板 · 检查现场'
+    if (course === 'dew') {
+      const node = room.clouds?.[0]
+      if (node?.product !== watch.gas) return '主云不可用 · 可离场重试'
+      if (node.locked) advance(1)
+      assayRoute = stage === 1 && !node.locked ? 3 : 0
+      const n = s.workshop?.cargo?.[watch.gas] || 0
+      if (node.units < node.initial && n > 0) {
+        advance(2)
+        if (!room.drift) advance(3)
+      }
+      if (room.drift) return '本周期余 ' + room.drift + ' 秒 · 已装 ' + n + ' 份'
+      return stage === 3
+        ? '采集器已关闭 · ' + n + ' 份入舱'
+        : stage
+          ? '保持在采集器射程内'
+          : '选主云 · ' + node.gap.toFixed(2) + ' km'
+    }
+    const node = room.vaults?.find((q) => q.index === 0)
+    if (node?.locked) advance(1)
+    if (node) assayRoute = stage === 1 && !node.locked ? 3 : room.decode ? 4 : 0
+    if (node?.open && node.contents?.[watch.sheet]) advance(2)
+    if (!node && room.lab?.taken && s.workshop?.cargo?.[watch.sheet]) advance(3)
+    if (stage === 3) return '配方已装入随舰货舱'
+    if (!node && room.lab?.lost) {
+      assayRoute = 2
+      return '监测台已损毁 · 可离场重试'
+    }
+    return node?.open ? '监测台开启 · 提取配方' : '01 进料监测台 · 余 ' + (node?.tries ?? 0) + ' 次'
+  }
+  function openBrief() {
+    if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (watch) {
+      if (course === 'retort') {
+        highlight = stage === 2 ? 1 : stage
+        return open('workshop', home.fort, { product: watch.result, fields: { runs: '1' } })
+      }
+      if (course !== 'cordon' || (!s.scene.rift && stage >= 2))
+        return charter.access(panel, 'survey', { signalPane: 'local' })
+      panel.close()
+      return
+    }
     if (apprentice) return shipyard(open)
     if (course === 'refit') return open('rack', home.fort, { product: refitHead.next, frame: 1 })
     if (course === 'undertow') {
@@ -203,8 +304,7 @@
       }
       return
     }
-    if (course === 'sweep')
-      return charter.access(panel, 'survey', { signalPane: 'intel', intelID: home.hub })
+    if (course === 'sweep') return charter.access(panel, 'survey', { signalPane: 'intel', intelID: home.hub })
     if (course === 'balance') return open('rack', home.hub)
     if (course === 'cast' || course === 'contract') {
       if (stage === 3 && officer) return open('home', officer)
@@ -217,8 +317,7 @@
     }
     if (course === 'relay')
       return open('relays', s.scene.sector.id === home.sector ? home.gate : stops[1].gate)
-    const tower =
-      course === 'approach' || (course === 'break' && stage >= 2) ? home.light : home.arrays[0]
+    const tower = course === 'approach' || (course === 'break' && stage >= 2) ? home.light : home.arrays[0]
     open('radio', tower)
   }
   addEventListener('message', (e) => {
@@ -250,6 +349,7 @@
     receive(m)
     if (m.type !== 'workshop' || !authenticated || s.id !== id) return
     const y = m.pages?.stead
+    if (course === 'retort') return assayDesk(m, y)
     if (apprentice) return surface(m, y)
     if (!y || y.system !== home.sector) return
     const d = y.current
@@ -293,8 +393,7 @@
         }
         if (stage === 3) break
         const has = (id) => y.settings?.parts?.some((part) => part.item === id)
-        const source = (id) =>
-          y.private?.[id] ? '个人保管仓' : y.locker?.[id] ? '公共储罐' : '随舰库存'
+        const source = (id) => (y.private?.[id] ? '个人保管仓' : y.locker?.[id] ? '公共储罐' : '随舰库存')
         refitHead.hint = !first
           ? has(5390)
             ? '让棱脊 II 上线'
@@ -329,6 +428,7 @@
     }
   }
   function status() {
+    if (watch) return assayStatus()
     const q = s.scene.navigation,
       y = s.workshop?.pages?.stead
     if (s.scene.sector.id === home.sector) {
@@ -399,9 +499,7 @@
         const wave = s.scene.hazards?.find((h) => h.shape === 'fortArc' && h.sender === v.host)
         if (wave) {
           advance(2)
-          return (
-            '距放电 ' + (wave.fuseMS / 1000).toFixed(2) + ' 秒 · 预计 ' + (wave.arc?.length || 0) + ' 艘'
-          )
+          return '距放电 ' + (wave.fuseMS / 1000).toFixed(2) + ' 秒 · 预计 ' + (wave.arc?.length || 0) + ' 艘'
         }
         if (v.racks?.[0].next && !ships.length) {
           advance(3)
@@ -468,8 +566,7 @@
         advance(1)
         const far = Math.max(...wings.map((a) => a.shift || 0))
         if (far <= 2000) return '五队就位 · 接应入港选白鹭号'
-        if (wings.every((a) => !a.drive))
-          return '点编队推进 · 最远偏差 ' + (far / 1000).toFixed(1) + ' km'
+        if (wings.every((a) => !a.drive)) return '点编队推进 · 最远偏差 ' + (far / 1000).toFixed(1) + ' km'
         return '集结中 · 最远偏差 ' + (far / 1000).toFixed(1) + ' km'
       }
       if (course === 'watch') {
@@ -537,8 +634,9 @@
       if (stage !== 3) openBrief()
     }
     const detail = status()
-    const route =
-      course === 'slipway'
+    const route = watch
+      ? assayRoute
+      : course === 'slipway'
         ? (brief.reverse ? 1 : 0) + (brief.atPort ? 2 : 0)
         : course === 'furnace' && brief.returnLots
           ? 4

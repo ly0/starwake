@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从一条云气信号找到配方</h2><p>在白鹿径扫描暗流蒸馏厂，击退护卫，用档案分析仪读取封存舱。</p></div>${linkArrow(guide('chemical-264'),'查看实验场')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>青鸟峭壁的四班人</h2><p>驾驶苍原迎战两波守卫，换折镜解析监测台。再接手夏汐精炼厂的夜班工单。</p></div>${linkArrow(guide('assay-265'),'看四份交班记录')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

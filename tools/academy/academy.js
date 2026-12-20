@@ -55,6 +55,10 @@ const paths = [
   'M9 10h14v12H9zM13 13h6v6h-6zM3 12h6m-6 5h6m14-5h6m-6 5h6M12 4v6m5-6v6m-5 12v6m5-6v6m5-6 5 5',
   'M16 2l11 6v15l-11 7-11-7V8zM16 8l5 9a5 5 0 1 1-10 0zM4 10l6 3m18-3-6 3M16 24v5',
   'M3 10l5-6h16l5 6v12l-5 6H8l-5-6zm5-6v24M24 4v24M8 10h5l3 3 3-3h5M8 22h5l3-3 3 3h5m-8-9v6',
+  'M6 20a5 5 0 0 1 1-10 9 9 0 0 1 17-1 6 6 0 0 1 2 11M16 12v16m-5-5 5 5 5-5M8 15v4m16-4v4',
+  'M16 3 4 9v6l12 14 12-14V9zM16 9v14M9 12l7 6 7-6M5 28l4-5m18 5-4-5',
+  'M3 6h9v7H3zM21 3h8v8h-8zM12 21h9v8h-9zM7 13v12h5m4-4v-5h9v-5M12 9h4V6h5',
+  'M11 3h10m-8 0v9l-9 13 2 4h20l2-4-9-13V3M9 19h14m-8 4h1m3 2h2',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -86,6 +90,8 @@ function pick(card) {
     else b.removeAttribute('aria-current')
   }
   one('#courses button[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  one('#location').textContent =
+    (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰') + ' · 北辰航路署'
   one('#image').src = '/yard/' + course
   one('#time').textContent = plan.time
   one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
@@ -114,6 +120,14 @@ function progress(step, detail, ready, route = 0) {
     if (route & 1) [steps[0], steps[1]] = [steps[1], steps[0]]
     if (route & 2) steps[2] = '四个市场清算段都在本站，选择「本站仓库」并点「开始生产」。'
   }
+  if (selected.course === 'retort' && route === 1)
+    steps[1] = '配方和原料都在本站。用「本站仓库」取料，点「开始生产」检查费用。'
+  if (selected.course === 'dew' && route === 3) steps[1] = '重新锁定主云，靠近到 1.5 km 内再开始采集。'
+  if (selected.course === 'cask' && route === 3)
+    steps[1] = '在 2.5 km 内重新锁定 01 进料监测台，再选「解析 01」。'
+  if (selected.course === 'cask' && route === 4)
+    steps[1] = '数字越小越靠近关键节点。多试亮格，找到核心后持续攻击。'
+  if (selected.course === 'cask' && route === 2) steps[step] = '监测台已损毁。退出演习，重新出发后再试。'
   if (selected.course === 'furnace' && route === 4)
     steps[2] = '燃料已送入船台个人仓。点「任务面板」取出赤氢，再点一次切回装配。'
   lastStep = step
@@ -311,12 +325,7 @@ try {
   if (session.active) show(session.active)
   button.disabled = false
   setInterval(async () => {
-    if (
-      pending ||
-      heartbeat ||
-      (!active && document.hidden) ||
-      (active && circuits.has(selected.course))
-    )
+    if (pending || heartbeat || (!active && document.hidden) || (active && circuits.has(selected.course)))
       return
     heartbeat = true
     const flight = active

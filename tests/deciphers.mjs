@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 // Operate only revealed controls. The simulated board stays on the server.
 export async function solveSurvey(a, prefix = '') {
   const { wait, p, stable } = a
-  const room = () => a.read(() => messages.survey?.room)
+  const room = a.room ?? (() => a.read(() => messages.survey?.room))
+  const next = a.nextRevision ?? ((rev) => wait((t) => messages.survey?.room?.decode?.rev !== t, rev, 5000))
   let core = false
   for (let move = 0; move < 72; move++) {
     const d = (await room())?.decode
@@ -11,7 +12,7 @@ export async function solveSurvey(a, prefix = '') {
     const tool = d.belt.findIndex((o) => o.kind === 'patch' || o.kind === 'guard')
     if (tool !== -1) {
       await p.keyboard.press(String(tool + 1))
-      await wait((t) => messages.survey?.room?.decode?.rev !== t, d.rev, 5000)
+      await next(d.rev)
       continue
     }
     const empty = d.belt.find((o) => !o.kind)
@@ -49,7 +50,7 @@ export async function solveSurvey(a, prefix = '') {
       .evaluateAll((a, k) => a.findIndex((b) => JSON.parse(b.dataset.meta).args.slot === k), i)
     assert(slot >= 0, 'visible tile')
     await p.locator('#content .ct-cell').nth(slot).click()
-    await wait((t) => messages.survey?.room?.decode?.rev !== t, d.rev, 5000)
+    await next(d.rev)
   }
   assert(core)
 }

@@ -8,19 +8,22 @@ const shipwrightLead = watchLead + sovDay
 
 func (r *harborClass) openShipyard() error {
 	const (
-		hall  = 5342
-		kiln  = 5407
 		plate = 8396
 	)
 	initial := r.now
 	stop := &r.syllabus.Stops[0]
-	core := 5415 + product(hall).n("key")
+	hall, kiln, title := 5342, 5407, "冬湾船台"
 	parts := []int{kiln, 5548, 5541, 5597}
+	if r.syllabus.Course == "retort" {
+		hall, kiln, title = 5345, 5414, "夏汐精炼厂"
+		parts = []int{kiln}
+	}
+	core := 5415 + product(hall).n("key")
 	r.station(0, stockpile{hall: 1, core: 1, 7017: 8400})
 	for _, id := range parts {
 		r.station(0, stockpile{id: 1})
 	}
-	ticket, err := r.order(0, hall, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1, Aim: "冬湾船台"})
+	ticket, err := r.order(0, hall, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1, Aim: title})
 	if err != nil {
 		return err
 	}
@@ -46,6 +49,10 @@ func (r *harborClass) openShipyard() error {
 		return err
 	}
 	switch r.syllabus.Course {
+	case "retort":
+		if err := r.chargeRetort(ticket); err != nil {
+			return err
+		}
 	case "salvage":
 		r.passengers[0].adjust(salvage, 8)
 		r.station(0, stockpile{7139: 12, 7022: 4})
@@ -70,10 +77,10 @@ func (r *harborClass) openShipyard() error {
 			kit.add(section, -1)
 		}
 		r.station(0, kit)
-		for _, j := range r.hub.Yards[ticket].Jobs {
-			if j.Until > initial+shipwrightLead-181 {
-				return fmt.Errorf("first shift still working")
-			}
+	}
+	for _, j := range r.hub.Yards[ticket].Jobs {
+		if j.Until > initial+shipwrightLead-181 {
+			return fmt.Errorf("first shift still working")
 		}
 	}
 	if r.now+180 > initial+shipwrightLead {

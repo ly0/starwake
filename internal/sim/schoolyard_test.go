@@ -11,7 +11,7 @@ func TestRehearsalAdmission(t *testing.T) {
 			t.Fatal("unlisted course", bad)
 		}
 	}
-	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit", "salvage", "furnace", "slipway"} {
+	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit", "salvage", "furnace", "slipway", "dew", "cordon", "cask", "retort"} {
 		t.Run(course, func(t *testing.T) {
 			c, err := NewRehearsal(course)
 			if err != nil {
@@ -37,7 +37,11 @@ func TestRehearsalAdmission(t *testing.T) {
 			p := w.registry[c.IDs[0]]
 			s := c.Stops[0]
 			gate, other := w.hub.Yards[s.Gate], w.hub.Yards[c.Stops[1].Gate]
-			if p.sector != s.Sector || gate == nil || other == nil || gate.Bridge != other.ID || other.Bridge != gate.ID || !gate.warm() || !other.warm() {
+			sector := s.Sector
+			if s.Lab != nil && s.Lab.Site != 0 {
+				sector = s.Lab.Sector
+			}
+			if p.sector != sector || gate == nil || other == nil || gate.Bridge != other.ID || other.Bridge != gate.ID || !gate.warm() || !other.warm() {
 				t.Fatal("missing alliance route")
 			}
 			switch course {
@@ -79,6 +83,8 @@ func TestRehearsalAdmission(t *testing.T) {
 				if p.sector != other.Realm || !p.receiving() {
 					t.Fatal("transit", p.notices)
 				}
+			case "dew", "cordon", "cask", "retort":
+				testLabShift(t, w, p, course, s)
 			case "salvage", "slipway", "furnace":
 				testShipyardShift(t, w, p, course, s.Fort)
 			case "signal", "ripple", "undertow":

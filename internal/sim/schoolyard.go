@@ -19,15 +19,16 @@ type Rehearsal struct {
 }
 
 type trainingStop struct {
-	Sector int     `json:"sector"`
-	System string  `json:"system"`
-	Guild  string  `json:"guild"`
-	Planet int     `json:"planet"`
-	Hub    int64   `json:"hub"`
-	Fort   int64   `json:"fort,omitempty"`
-	Gate   int64   `json:"gate,omitempty"`
-	Light  int64   `json:"light,omitempty"`
-	Arrays []int64 `json:"arrays,omitempty"`
+	Sector int            `json:"sector"`
+	System string         `json:"system"`
+	Guild  string         `json:"guild"`
+	Planet int            `json:"planet"`
+	Hub    int64          `json:"hub"`
+	Fort   int64          `json:"fort,omitempty"`
+	Gate   int64          `json:"gate,omitempty"`
+	Light  int64          `json:"light,omitempty"`
+	Arrays []int64        `json:"arrays,omitempty"`
+	Lab    *labAssignment `json:"lab,omitempty"`
 }
 
 type harborClass struct {
@@ -95,11 +96,11 @@ func (r *harborClass) register(star int, name, tag, guild string) error {
 	return r.found(p, name, tag, guild)
 }
 func (r *harborClass) fit(p *pilot, kit fittedShip) error {
-	bill, _ := p.priceFitting(kit)
+	bill, reason := p.priceFitting(kit)
 	r.Command(p.ID, Command{Op: "outfit", Origin: p.grid.berth() + 1, Target: kit.encode(), Price: bill.cost, Ref: p.Equipment.Order,
 		Fitting: &fittingBid{Current: p.installedKey(p.Active), Destination: p.installedKey(kit.Hull), Battery: p.Rack.Order, Destroy: bill.destroy}})
 	if p.installedKey(p.Active) != kit.encode() {
-		return fmt.Errorf("training loadout %s", p.ship.Name)
+		return fmt.Errorf("training loadout %s, hull %d/%d: %s", p.ship.Name, p.Active, kit.Hull, reason)
 	}
 	return nil
 }
@@ -278,7 +279,10 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "salvage", "furnace", "slipway":
+	case "dew", "cordon":
+	case "cask":
+		lead = labLead
+	case "salvage", "furnace", "slipway", "retort":
 		mill = true
 		lead = shipwrightLead
 	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
@@ -324,6 +328,10 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	switch course {
 	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		if err := r.joinWatch(); err != nil {
+			return Rehearsal{}, err
+		}
+	case "dew", "cordon", "cask":
+		if err := r.enterLab(); err != nil {
 			return Rehearsal{}, err
 		}
 	case "cast":
