@@ -38,6 +38,14 @@ def layer(name, pull=Z, pivot=Z, axis=up, spin=0, motion=0):
 def export(slot, eye, spread, base=100, occlusion=None):
     # Use the workshop's indexed casting reader so no glTF loader or separate
     # canvas is required. Normals are taken from the evaluated bevels in Blender.
+    # Part names identify selectable subassemblies in the market inspector.
+    # Reject a duplicate before creating any binary or portrait.
+    names = set()
+    for part in layers:
+        role = part['role']
+        if not isinstance(role, str) or not role.strip() or role == '整机' or role in names:
+            raise ValueError(f'Non-unique component name {role!r} in casting {base+slot}')
+        names.add(role)
     palette = []
     binary = bytearray()
     groups = []

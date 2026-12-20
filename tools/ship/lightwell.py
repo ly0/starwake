@@ -44,7 +44,7 @@ def barrel():
     # An open pair of cast trunnions. The conductors are recessed along the
     # circumference. Keep clear of the swing envelope of the rotating throat.
     for sign in (-1, 1):
-        layer("曲面耳轴座", (0.24 * sign, 0, 0.07))
+        layer(("左" if sign < 0 else "右") + "曲面耳轴座", (0.24 * sign, 0, 0.07))
         x = 0.425 * sign
         orb((x, 0.025, 0.144), (0.149, 0.375, 0.299), navy)
         orb((x * 1.11, 0.025, 0.162), (0.114, 0.32, 0.263), porcelain)

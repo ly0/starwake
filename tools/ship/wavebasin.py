@@ -31,7 +31,6 @@ from breakwater import (
     copper,
     sun,
     indigo,
-    lake,
     faceplate,
     ice,
     pedestal,
@@ -175,7 +174,7 @@ def lattice():
     layer("下波导", (0, 0, 0.091))
     rod((0, 0, 0.07), 0.414, 0.229, navy)
     for j in range(3):
-        layer("陶瓷谐振阵列", (0, 0, 0.131 + 0.177 * j), spin=0.2 * (-1) ** j)
+        layer(f"陶瓷谐振阵列 {j + 1}", (0, 0, 0.131 + 0.177 * j), spin=0.2 * (-1) ** j)
         with align((0, 0, 0.223 + 0.174 * j)):
             r = 0.639 - 0.074 * j
             band(r - 0.086, 0, 0.089, 0.197, cobalt)
@@ -217,7 +216,7 @@ def split():
                 )
             band(0.269, 0.278, 0.14, 0.067, bronze)
             faceplate(0.268, 0.333, 12, copper, violet)
-            layer("驻波隔离栅", (side * 0.297, 0, 0.651))
+            layer(("左" if side < 0 else "右") + "驻波隔离栅", (side * 0.297, 0, 0.651))
             rod((0, 0, 0.326), 0.177, 0.109, indigo)
             band(0.174, 0.399, 0.055, 0.066, violet)
             orb((0, 0, 0.427), (0.081, 0.081, 0.079), silver)

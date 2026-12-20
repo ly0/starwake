@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { castTouch } from './casttouch.js'
 import { seamHull } from './undertow.js'
 import { wovenForms, vesselInfo } from './vessels.js'
 import {batteries} from './batteries.js'
@@ -294,6 +295,11 @@ export function inspector(game, chart) {
     const assembly = holder.dataset.press != null
     const casting = holder.dataset.casting != null
     const last = paired && tool?.paired ? tool : null
+    if (casting && holder.castFault === 'failed') {
+      if (el) stop()
+      return
+    }
+    if (casting) holder.castFault = ''
     stop()
     el = holder
     model = -1
@@ -325,6 +331,7 @@ export function inspector(game, chart) {
       if (!record || !valid()) return
       if (assembly || casting) holder.partNames = record.parts.map((p) => p.role)
       holder.append(canvas)
+      const pointer = casting ? castTouch(stage, holder, canvas, request.signal) : null
       local.resize = new ResizeObserver(() => stage.resize(holder.clientWidth, holder.clientHeight))
       local.resize.observe(holder)
       stage.resize(holder.clientWidth, holder.clientHeight)
@@ -386,10 +393,14 @@ export function inspector(game, chart) {
           cut,
         })
         if (!holder.dataset.mounted) holder.dataset.mounted = '1'
+        pointer?.(ms)
       }
       frame = requestAnimationFrame(step)
-    } catch (e) {
-      if (tool === local) stop()
+    } catch {
+      if (tool === local) {
+        if (casting && valid()) holder.castFault = 'failed'
+        stop()
+      }
     }
   }
   function stop() {
@@ -428,6 +439,7 @@ export function inspector(game, chart) {
     }
     if (holder && !bad && !disable && !preview) start()
     if (!holder || disable || !preview) {
+      if (holder?.dataset.casting && holder.castFault !== 'failed') holder.castFault = 'static'
       if (holder && staticHolder === holder) return
       stop()
       staticHolder = holder

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>三个改装槽，400 点校准</h2><p>给栖霞湾装上导弹火控，再看同一座城塞如何让制导炸弹更容易打中小船。</p></div>${linkArrow(guide('optics-248'),'看装配与实射')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>直接点选一块反射瓦</h2><p>用鼠标选中模型上的一块瓦片，旋转到背面，再单看下面的支架。</p></div>${linkArrow(guide('castings-249'),'看拆装步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

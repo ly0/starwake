@@ -39,14 +39,13 @@ from breakwater import (
     verdant,
     sage,
     lilac,
-    mercury,
 )
 from ring_projector import ruby
 
 
-def ceramic(dark, trim, ray, width=0.56, petals=9):
+def ceramic(dark, trim, ray, width=0.56, petals=9, suffix=""):
     # A smooth parabolic shell with individual replacement dies.
-    layer("反射面背板", (0, 0, 0.14))
+    layer("反射面背板" + suffix, (0, 0, 0.14))
     w = width
     turned(
         [
@@ -66,7 +65,7 @@ def ceramic(dark, trim, ray, width=0.56, petals=9):
     )
     band(w, 0.207, 0.045, 0.041, trim)
     faceplate(w * 0.958, 0.161, 18, steel, ray)
-    layer("陶瓷反射瓦", (0, 0, 0.276))
+    layer("陶瓷反射瓦" + suffix, (0, 0, 0.276))
     for a, c, s in steps(petals):
         turned(
             [
@@ -86,7 +85,7 @@ def ceramic(dark, trim, ray, width=0.56, petals=9):
         )
     band(0.323 * w, 0.101, 0.047, 0.027, trim)
     band(0.389 * w, 0.108, 0.019, 0.019, ray)
-    layer("焦点馈源", (0, 0, 0.43))
+    layer("焦点馈源" + suffix, (0, 0, 0.43))
     rod((0, 0, 0.205), 0.065, 0.279, steel)
     rod((0, 0, 0.291), 0.056, 0.128, ray)
     band(0.139, 0.36, 0.09, 0.078, trim)
@@ -137,7 +136,7 @@ def optical(paint, trim, ray, ii):
     band(0.176, 0.399, 0.025, 0.021, ray)
     orb((0, 0, 0.422), (0.103, 0.103, 0.052), ray)
     for sign in (-1, 1):
-        layer("校准器", (0.25 * sign, 0, 0.281))
+        layer(("左" if sign < 0 else "右") + "校准器", (0.25 * sign, 0, 0.281))
         with align((sign * 0.385, 0, 0.173)):
             rod((0, 0, 0.041), 0.103, 0.355, carbon)
             band(0.128, 0.066, 0.17, 0.061, paint)
@@ -147,7 +146,7 @@ def optical(paint, trim, ray, ii):
 
 def differential(paint, trim, ray, ii):
     for sign in (-1, 1):
-        layer("差分波导", (0.22 * sign, 0, 0.059))
+        layer(("左" if sign < 0 else "右") + "差分波导", (0.22 * sign, 0, 0.059))
         with align((0.293 * sign, 0, 0.068)):
             orb((0, 0, -0.012), (0.253, 0.25, 0.318), steel)
             band(0.257, 0.106, 0.162, 0.069, paint)
@@ -155,7 +154,7 @@ def differential(paint, trim, ray, ii):
             faceplate(0.201, 0.317, 10, trim, ray)
             band(0.227, 0.431, 0.18, 0.07, trim)
             orb((0, 0, 0.435), (0.149, 0.149, 0.133), lake)
-            layer("谐振片", (0.3 * sign, 0, 0.319))
+            layer(("左" if sign < 0 else "右") + "谐振片", (0.3 * sign, 0, 0.319))
             for i in range(4 if ii else 3):
                 band(
                     0.252 - i * 0.018,
@@ -186,7 +185,7 @@ def stator(paint, trim, ray, ii):
     for i in range(3):
         z = 0.043 + i * 0.143
         r = 0.488 - 0.028 * i
-        layer("极向电枢", (0, 0, 0.075 + i * 0.154))
+        layer(f"极向电枢 {i + 1}", (0, 0, 0.075 + i * 0.154))
         band(r, z, 0.092, 0.223, navy)
         band(r + 0.012, z - 0.028, 0.024, 0.056, ray)
         for a, c, s in steps(5):
@@ -215,8 +214,8 @@ def lattice(paint, trim, ray, ii):
     orb((0, 0, 0.087), (0.291, 0.291, 0.367), lake)
     band(0.446, 0.078, 0.098, 0.057, trim)
     n = 7 if ii else 5
-    for a, c, s in steps(n):
-        layer("相位窗", (0.186 * c, 0.186 * s, 0.302))
+    for j, (a, c, s) in enumerate(steps(n), 1):
+        layer(f"相位窗 {j}", (0.186 * c, 0.186 * s, 0.302))
         turned(
             [
                 (0.383, -0.032),
@@ -304,9 +303,9 @@ def emit(k):
         elif role == "web":
             layer("展频托架", (0, 0, 0.192))
             rod((0, 0, 0.217), 0.401, 0.144, paint)
-            for a, c, s in steps(3, 0.228):
+            for j, (a, c, s) in enumerate(steps(3, 0.228), 1):
                 with align((0.329 * c, 0.329 * s, 0.29), 0.25):
-                    ceramic(paint, trim, ray, 0.294, 8 if ii else 6)
+                    ceramic(paint, trim, ray, 0.294, 8 if ii else 6, f" {j}")
         else:
             with align((0, 0, 0.268), 0.851):
                 {

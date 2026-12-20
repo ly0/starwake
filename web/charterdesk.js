@@ -306,6 +306,7 @@ export function action(op, d, c, ev) {
       x.request = true
     }
     if (x.stall) v.inspect = 0
+    if (v.inspect && x.part === '') v.solo = false
     Object.assign(v, x)
     if (x.request) {
       delete v.request

@@ -1175,6 +1175,29 @@
   touch-action: none;
   cursor: grab;
 }
+.ct-casting .ct-pointer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  max-width: calc(100% - 8px);
+  padding: 5px 10px 5px 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 12px/1.4 var(--font, sans-serif);
+  color: #f1f8ff;
+  border: 1px solid #668b9eaa;
+  border-left: 2px solid #9de8f8;
+  background: #07141ff2;
+  box-shadow: 0 3px 12px #0008;
+}
+.ct-pointer b {
+  font: 11px var(--digits);
+  font-variant-numeric: tabular-nums;
+  color: #8adcfa;
+  margin-right: 8px;
+}
 .ct-casting canvas:active {
   cursor: grabbing;
 }

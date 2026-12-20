@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.248.0",
+  "version": "0.249.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -58,6 +58,8 @@
     "test:accord": "node tests/campaign.mjs 0 && node tests/campaign.mjs 1 && node tests/campaign.mjs 2",
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
+    "test:castingindex": "node tests/castingindex.mjs",
+    "test:castings": "npm run test:castingindex && node tests/casttouch.mjs && node tests/castingmarket.mjs && node tests/inspectmill.mjs",
     "test:stationoptics": "go test ./internal/sim -count=1 -run '^Test(Optic|Arc|Flak|HarborSignals|Wall)' && node tests/stationoptics.mjs && node tests/opticcasts.mjs",
     "test:receivers": "go test ./internal/sim -count=1 -run '^TestRehearsal' && node tests/academy-receivers.mjs && node tests/yardacademy.mjs signal ripple undertow",
     "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",

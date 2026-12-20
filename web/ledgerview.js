@@ -490,7 +490,10 @@ export function change(k, node, c) {
 export function action(cmd, x, c) {
   const { v } = c
   if (cmd === 'inspectArt') {
-    Object.assign(v, { inspect: x.id, explode: false, solo: false, part: '', parts: [], viewReset: 0 })
+    Object.assign(v, {
+      inspect: x.id, explode: false, solo: false, part: '', parts: [], viewReset: 0,
+      castReady: false, castFault: '', attempt: (v.attempt || 0) + 1,
+    })
     return c.refresh()
   }
   if (cmd === 'pickLot') {
@@ -514,6 +517,14 @@ export function signed(c, m) {
 function inspection(s, v, a) {
   const parts = v.parts || []
   const live = v.castReady && !s.saver
+  const failure = v.castFault === 'failed'
+  const hint = live
+    ? '点选组件　·　拖动旋转　·　滚轮缩放　·　双击复位'
+    : failure
+      ? '未能读取三维组件，已保留商品图'
+      : s.saver || v.castFault === 'static'
+        ? '原型图　·　三维预览需启用硬件加速并关闭节能模式'
+        : '正在载入三维组件…'
   const drawer = modify('返回商品', { inspect: 0 }, 'small')
   // Public, read-only view. Never carry a pilot or a price into the new tab.
   const fieldbook = inFieldbook(a.id)
@@ -521,16 +532,25 @@ function inspection(s, v, a) {
     : ''
   return `<div class="ct-read ct-inspect" data-key="view-${a.id}">
  <div class="ct-panelrow"><strong>${esc(a.name)}</strong>${fieldbook}${drawer}</div>
- <div class="ct-casting" data-key="casting-${a.art}" data-casting="1" data-inspect="1" data-model="-1" data-equipment="${10000 + a.art}" data-explode="${Number(v.explode)}" data-role="${esc(v.part)}" data-solo="${Number(v.solo)}" data-reset="${v.viewReset}" data-persist aria-label="${esc(a.name)} 装配模型">${plate(a, '', false)}</div>
+ <div class="ct-casting" data-key="casting-${a.art}-${v.attempt || 0}" data-casting="1" data-inspect="1" data-model="-1" data-equipment="${10000 + a.art}" data-explode="${Number(v.explode)}" data-role="${esc(v.part)}" data-solo="${Number(v.solo)}" data-reset="${v.viewReset}" data-persist aria-label="${esc(a.name)} 装配模型">${plate(a, '', false)}</div>
  <div class="ct-panelrow">${live ? pads(modify(v.explode ? '合拢组件' : '拆分组件', { explode: !v.explode }, 'small selected'), modify('重置视角', { viewReset: v.viewReset + 1 }, 'small'), modify(v.solo ? '全部显示' : '单独显示', { solo: !v.solo }, 'small', v.part ? '' : '先选择组件')) : ''}
- <small>${live ? '拖动旋转　·　滚轮缩放　·　双击复位' : '原型图　·　三维预览需启用硬件加速并关闭节能模式'}</small></div>
+ <small role="status">${hint}</small>${failure ? tab('inspectArt', '重新载入', { id:a.id }, 'small') : ''}</div>
  <div class="ct-panelrow">${live ? chooser(v.part, { '': '整机', ...Object.fromEntries(parts.map((k) => [k, k])) }, 'part') : ''}<span>${cubic(a.volume)}</span></div></div>`
 }
 export function after(c) {
   const area = document.querySelector('.ct-casting')
   const v = c.v
   if (!v.inspect || !area) return
-  if (v.castReady !== !!area.dataset.mounted || (area.partNames && v.parts !== area.partNames)) {
+  area.selectPart = (name) => {
+    if (!area.isConnected || !area.dataset.mounted || (name && !v.parts.includes(name))) return
+    if (v.part === name) return
+    v.part = name
+    if (!name) v.solo = false
+    c.refresh()
+  }
+  const fault = area.castFault || ''
+  if (v.castReady !== !!area.dataset.mounted || fault !== v.castFault || (area.partNames && v.parts !== area.partNames)) {
+    v.castFault = fault
     v.parts = area.partNames || []
     v.castReady = !!area.dataset.mounted
     c.refresh()
