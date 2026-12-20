@@ -20,11 +20,21 @@ func sublunar(id, no int) int {
 }
 func hasSublunar(id, no int) bool { return moonCensus(id, no) > 0 }
 
+// Older orbits must retain their address and sky on restore. The first
+// three bits only encoded planets I–VIII. The fourth selects a moon.
+func moorBody(way int) int {
+	n := 1 + (way>>8)&7
+	if (way>>3)&31 == outerMooring {
+		n += 8
+	}
+	return n
+}
+
 // Bits in the grid address make it possible to recover the same chart point
 // on both sides without exposing or retaining a list of removed structures.
 func anchorageAt(id, way int) axis3 {
 	seed := (way >> 8) & (tokenMod - 1)
-	no := (seed & 7) + 1
+	no := moorBody(way)
 	if !planetOK(id, no) {
 		return waySpace(id, 4)
 	}
@@ -42,9 +52,12 @@ func (h *clearingHouse) placeStead(x *stead, now int64) bool {
 	grid := geo.Stars[hostStar(x.Realm)]
 	salt := int(riftMix(int(pilotPhase(x.Owner)), x.Item+x.Planet))
 	mask := x.Planet - 1
-	stride := 16
+	stride, tag := 16, moored
 	if x.Realm >= SectorCount {
 		stride = 32
+	} else if x.Planet > 8 {
+		tag = outerMooring
+		mask -= 8
 	}
 	if x.starbase() || x.model().Role == "derrick" || x.model().Branch == "foundry" {
 		mask |= stride / 2
@@ -52,11 +65,11 @@ func (h *clearingHouse) placeStead(x *stead, now int64) bool {
 trials:
 	for i := 0; i < 512; i++ {
 		seed := ((salt+i*479)%(tokenMod/stride))*stride + mask
-		x.Way = farWay(x.Realm, moored, seed, 0)
+		x.Way = farWay(x.Realm, tag, seed, 0)
 		pt := x.dot()
 		if x.Realm < SectorCount {
 			for way := range grid.Ways {
-				if gap := pt.sub(waySpace(x.Realm, way)).length(); gap < 2048 || x.Item == relayItem && exitAt(x.Realm, way) >= 0 && gap < 100000 {
+				if gap := pt.sub(waySpace(x.Realm, way)).length(); gap < 2048 || x.Item == relayItem && exitAt(x.Realm, way) >= 0 && x.plotDot().sub(waySpace(x.Realm, way)).length() < 100000+x.rim()+float64(gateRim(x.Realm, exitAt(x.Realm, way)))/1000 {
 					continue trials
 				}
 			}
@@ -553,6 +566,17 @@ func (z *sector) callOnYard(p *pilot, id, now int64, km int) string {
 	mark := &bookmark{x.Way, p.sector, x.Title, x.Pad[0], x.Pad[1], x.Pad[2]}
 	if x.citadelSize() != 0 {
 		mark = x.apronMark(p)
+	} else if x.plotType() {
+		// Cross-grid arrival must clear the installation's external surface.
+		// Choose the near side of the actual fixture, not its parent orbit.
+		at := x.plotCenter()
+		ray := chartDirection(x.plotDot(), z.chartPosition(&p.ship))
+		radius := 2 + x.rim() + p.ship.rim()
+		point := at.add(ray.mul(radius))
+		if !fitsChart(p.sector, x.Way, point.x, point.y, point.z) {
+			point = at.add(at.direction().mul(-radius))
+		}
+		mark.X, mark.Y, mark.Z = point.x, point.y, point.z
 	}
 	if x.Way == z.info.Orbit {
 		z.command(p, Command{Op: "move", Origin: p.sector + 1, Item: z.info.Orbit, X: mark.X, Y: mark.Y, Z: mark.Z})

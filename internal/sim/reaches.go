@@ -40,6 +40,7 @@ const (
 	consulateDesk
 	operationField
 	controlSite
+	outerMooring // new berths for planets IX and X, with their own orbit tokens
 )
 
 var reachNames = [...]string{"", "散落矿群", "前哨异常", "封锁区", "失联工区", "资料站", "遗迹", "云气", "漂流秘库", "虫洞", "追踪信标", "深渊", "远港", "深渊余迹", "临时坐标", "行星", "碎冰带", "静默实验场", "虹析裂隙", "边卫委托", "卫星锚地", "深空港", "云海交换所", "作战行动", "指挥节点"}
@@ -70,7 +71,11 @@ func farKind(way int) int {
 	if !farAddress(way) {
 		return 0
 	}
-	return (way >> 3) & 31
+	k := (way >> 3) & 31
+	if k == outerMooring {
+		return moored
+	}
+	return k
 }
 func farStage(way int) int {
 	if !farAddress(way) {
@@ -88,6 +93,9 @@ func farWay(realm, tag, token, level int) int {
 }
 func farValid(id, way int) bool {
 	k, s := farKind(way), farStage(way)
+	if k == moored && (way>>3)&31 == outerMooring {
+		return s == 0 && !uncharted(way) && validSector(id) && planetOK(id, moorBody(way))
+	}
 	if k == operationField || k == controlSite {
 		return validSector(id) && !uncharted(way) && s == 0
 	}

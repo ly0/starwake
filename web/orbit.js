@@ -1173,9 +1173,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         scene.add(obj)
       }
       const { obj, goal, fixed } = actor
-      if (fixed && e.variant === 5349 && e.kind === 'habitat') {
+      if (fixed && (e.variant === 5349 || e.variant === 5346 || e.variant === 5347) && e.kind === 'habitat') {
         const axis = faceAngles(e.face)
-        if (axis) obj.rotation.set(-axis.pitch, axis.bearing, 0, 'YXZ')
+        // Local north is scene -Z. The facility's forward face is model +Z.
+        if (axis) obj.rotation.set(-axis.pitch, Math.PI - axis.bearing, 0, 'YXZ')
       }
       const service = liners.steer(s, actor, e, t, first)
       if (!fixed) {

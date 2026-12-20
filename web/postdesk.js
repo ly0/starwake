@@ -8,6 +8,7 @@ import { canObserve } from './deepguide.js'
 import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
+import { siteQuery, planChoice, plotSheet, plotReason, leavePlot, plotInput, plotAfter, plotUpdate, plotAction, siteDetails } from './plotboard.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
 import { hasDock, harborName } from './berthspec.js'
@@ -175,7 +176,7 @@ export function source(s, v) {
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
   return {
     item: n,
-    ...(inspect ? surveyParameters(v) : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
+    ...(inspect ? { ...surveyParameters(v), ...siteQuery(v,n) } : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
     count: number(v, 'runs', 1, 1, 1000),
@@ -298,6 +299,8 @@ function deploy(s, v, b, y) {
   const chosen = item(s, v.product)
   const available = choices(s, deployable),
     a = deployable(chosen) ? chosen : available.find((k) => fieldStock(b, y, k.id)) || item(s, 5006)
+  const chart=plotSheet(s,v,y,a)
+  if(chart)return chart
   const mob = a.branch === 'mobile'
   const c = location(s, v, b, y),
     perm = perms(v, mob ? { policy: 'private', fee: 0 } : {})
@@ -344,6 +347,7 @@ function deploy(s, v, b, y) {
   const path = school ? exitPath(s) : null
   const permit = !mob && verdict(v,y,a)
   const why =
+    plotReason(v) ||
     permit?.why ||
     no ||
     (a.role === 'derrick' && y.system < 4096 && stars[y.system]?.security >= 0.5
@@ -360,7 +364,7 @@ function deploy(s, v, b, y) {
       : b.docked
         ? '本地空间站驳船'
         : '舰船货舱或远岫建筑货架'
-  const r = { moon: orbit, planet: mob ? 0 : c.i, ...perm.r, aim: field(v, 'naming', '').trim() }
+  const r = { moon: orbit, planet: mob ? 0 : c.i, ...siteQuery(v,a.id), ...perm.r, aim: field(v, 'naming', '').trim() }
   if (a.id === 5349) r.node = +field(v,'relayBearing',0)
   const neutral = a.role === 'hub' && !y.sovereign
   const pick=mob || neutral ? 0 : +field(v,'deployProfile',0)
@@ -387,6 +391,7 @@ function deploy(s, v, b, y) {
  ${title('部署到 ' + esc(y.system >= 4096 ? seaName(y.system) : stars[y.system].name), b.docked ? '已停靠' : '航行中')}
  ${form('设施名称', input(v, 'naming', '', a.name, 'maxlength="24"'))}
  ${mob ? '' : c.html}
+ ${planChoice(v,a)}
  ${a.id===5349?chooseRelay(v,y):towerID(a.id)?radioTerms(s,y,a.id):''}
  ${sublunar ? (moonCount ? form('卫星锚地', option(v, 'postMoon', options, orbit, '卫星锚地')) + pads(jump('survey', '勘探此卫星', { signalPane: 'moon', toMoon: c.i + '-' + orbit }, 'small')) : note('此处没有卫星，请选择别的行星。', 'caution')) : ''}
 ${a.placement?.spent ? note('一次性设施，部署后无法回收。', 'caution') : ''}
@@ -453,6 +458,7 @@ function bodyCard(s, v, b, y, d) {
  ${d.siege?warPanel(s,d,y.mandate):''}
  ${title('设施状态', '编号 ' + d.id)}
  ${badge(s, a, true)}
+ ${siteDetails(x)}
  <div class="ct-facts">
  ${pair(d.corp ? '所属军团' : '所属', esc((d.tag ? '[' + d.tag + '] ' : '') + (d.banner || d.owner)))}${pair('访问策略', d.attached ? '仅管理者' : d.policy==='profile'?esc(d.caption||'军团配置'):policies[d.policy])}
  ${d.indoor ? pair('柜内物资', rowsOf(y.locker).length + ' 种') : pair('服务费率', y.decisions?'按服务计费':d.fee + '%')}${pair('登记时间', stamp(x.born))}
@@ -1000,6 +1006,7 @@ function titleEditor(s, v, d) {
   </div>`
 }
 export function after(c) {
+  plotAfter(c)
   const el = c.v.editTitle && document.querySelector('#content [data-ct="newPostTitle"]')
   if (!el) return
   c.v.editTitle = false
@@ -1140,6 +1147,7 @@ export function render(s, v, b) {
 }
 function changePost(c, n, tab) {
   const { v } = c
+  leavePlot(v)
   clearDraft(v)
   v.focusPost = n
   delete v.writPorts
@@ -1161,6 +1169,7 @@ export function signed(c, m) {
       if (c.v === v && v.receipt?.text === m.message) c.close()
     }, 400)
   if (m.done === 'yardDeploy' || m.done === 'yardRebuild') {
+    leavePlot(v)
     const owned = (y?.list || [])
       .filter((x) => x.owner === c.s.id && x.item === m.item)
       .sort((a, b) => b.id - a.id)
@@ -1192,6 +1201,7 @@ export function signed(c, m) {
   }
 }
 export function receive(c, m) {
+  plotUpdate(c,m)
   if (m.type === 'survey') {
     if (m.done === 'dispatch') c.open('scan', { tab: 'signal', signalPane: 'scan' })
     if (m.status) c.v.problem = m.status
@@ -1212,6 +1222,8 @@ function retainSeat(v) {
 }
 export function action(cmd, x, c) {
   const { v, s, route } = c
+  if(plotAction(cmd,x,c))return
+  if(cmd==='postTab'||cmd==='usePermit'||cmd==='inspectPortfolio')leavePlot(v)
   if(['frAcquire','frPulse','frLight'].includes(cmd))return fieldOrder(cmd,x,c)
   if(cmd==='ntSelect'){
     changePost(c,x.site,x.page)
@@ -1337,6 +1349,8 @@ export function action(cmd, x, c) {
 }
 export function change(k, el, c) {
   const { v } = c
+  if(plotInput(k,c))return true
+  if(k==='placeBody'||k==='base:select'||k==='feed:select')leavePlot(v)
   if (k === 'placeBody' || k === 'postMoon' || k==='relayBearing') {
     if (k === 'placeBody') delete v.fields.postMoon
     c.need()

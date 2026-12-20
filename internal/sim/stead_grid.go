@@ -89,13 +89,7 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 		a.plating.Left[i] = max(0, n-x.Wounds[i])
 	}
 	*e = Entity{ID: postID(x.ID), Principal: x.Owner, Name: x.Title, Kind: kind, Variant: x.Item, RimM: int(x.rim() * 1000), X: x.Pad[0], Y: x.Pad[1], Z: x.Pad[2], MaxHP: hp, HP: hp - x.Wounds[1] - x.Wounds[2], Shield: scale[0] - x.Wounds[0], Badge: x.phase(now), Immortal: x.shielded(now) || z.world.hub.titled(x)}
-	if x.Item == relayItem && x.Drive.Bearing > 0 {
-		// Installed +Z faces the other star. A chart's south is local +Y
-		// after reflecting the heliocentric north coordinate.
-		direction := heliocentric(x.Realm, x.Drive.Bearing-1)
-		direction.y = -direction.y
-		e.Face = initialHeading.turned(direction)
-	}
+	e.Face = x.installedFace()
 	if x.InTrust {
 		e.Principal = ""
 		e.Chain = z.world.hub.claimInfo(x, now)

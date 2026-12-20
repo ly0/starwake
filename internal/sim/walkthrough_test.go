@@ -40,6 +40,11 @@ func TestChartWalkthrough(t *testing.T) {
 		campaignChart(t, w, clock, path, mode)
 		return
 	}
+	if mode, ok := strings.CutPrefix(os.Getenv("SW_TEST_STAGE"), "plot-"); ok {
+		r, _ := charterPlot(t, mode == "field")
+		saveChartFixture(t, r.World, path, r.p...)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "harbor-range" {
 		r := harborTrial(t)
 		saveChartFixture(t, r.World, path, r.p...)

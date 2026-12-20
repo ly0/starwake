@@ -40,7 +40,11 @@ for (let i = 0; roots.size < 2599; i++) {
   if (!skip.has(id)) roots.set(id, 4096 + roots.size)
 }
 export const reaches = (i) => Number.isSafeInteger(i) && i >= 2 ** 27 && i < 2 ** 28
-export const reachKind = (i) => (reaches(i) ? (i >>> 3) & 31 : 0)
+export const reachKind = (i) => {
+  const raw = reaches(i) ? (i >>> 3) & 31 : 0
+  return raw === 25 ? 12 : raw
+}
+export const moorBody = (way) => 1 + ((way >>> 8) & 7) + (((way >>> 3) & 31) === 25 ? 8 : 0)
 // All connected pockets, including the first rail (stage 0), share
 // one warp restriction. Matching addresses only have meaning in one realm.
 export const complex = (way) => [3,4,10,19].includes(reachKind(way))
@@ -209,7 +213,7 @@ export function reachPoint(s, i) {
   }
   if (k === 12 && !night(i)) {
     const seed = (i >>> 8) & 262143,
-      no = 1 + (seed & 7)
+      no = moorBody(i)
     let base = no <= s.planets ? 4 + no : 4
     if (base === 4) {
       const w = s.ways[4]

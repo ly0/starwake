@@ -566,6 +566,9 @@ func (t *workTx) anchorPlan() string {
 		name = v.Name
 	}
 	x := &stead{Title: name, Owner: p.ID, Realm: z.realm(), Item: v.ID, Planet: r.Planet, Policy: r.Mode, Fee: r.Price, Born: now, Timer: r.Slot}
+	if r.Site != nil && (!x.plotType() || r.Action != "yardDeploy") {
+		return "该设施不能使用航路锚点"
+	}
 	if (x.mobile() || v.Placement != nil && v.Placement.Station) && r.Profile != 0 {
 		return "个人部署物不能使用军团配置"
 	}
@@ -597,6 +600,11 @@ func (t *workTx) anchorPlan() string {
 		delay = h.anchorSeconds(x, now)
 		if why := t.placePermanent(x, r.Moon); why != "" {
 			return why
+		}
+		if r.Site != nil {
+			if why := t.castingRange(x); why != "" {
+				return why
+			}
 		}
 		if x.well() {
 			x.pump()
@@ -645,6 +653,12 @@ func (t *workTx) anchorPlan() string {
 	if x.Profile != 0 {
 		q.Warning += "。使用军团配置 · " + h.Permits.Profiles[x.Profile].Name
 	}
+	if r.Site != nil {
+		q.Warning += fmt.Sprintf("。锚点 · 东 %+.3f / 北 %+.3f / 上 %+.3f km", x.Pad[0], x.Pad[1], x.Pad[2])
+		if x.signalTower() {
+			q.Warning += fmt.Sprintf(" · 方位 %03d°", r.Site.Bearing)
+		}
+	}
 	if x.signalTower() {
 		q.Warning += x.radioAnchor()
 	}
@@ -667,7 +681,7 @@ func (t *workTx) anchorPlan() string {
 			x.Field = monitorSite{Linked: x.Finish, Last: x.Finish}
 		}
 		h.publishYard(x)
-		if x.mobile() {
+		if x.mobile() || r.Site != nil && x.Way == z.info.Orbit {
 			z.syncPost(x, now)
 		}
 	}

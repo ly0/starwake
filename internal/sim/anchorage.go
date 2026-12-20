@@ -91,7 +91,12 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 			return "本军团尚未掌握该星系的主权"
 		}
 	}
-	if x.lunarSeat() {
+	if t.req.Site != nil {
+		if !x.plotType() {
+			return "该设施不能使用航路锚点"
+		}
+		return h.plot(x, t.req.Site, now, nil)
+	} else if x.lunarSeat() {
 		if !hasSublunar(x.Realm, x.Planet) {
 			return "该行星没有卫星采集锚点"
 		}
@@ -108,6 +113,7 @@ func (t *workTx) placePermanent(x *stead, moon int) string {
 }
 
 type siteSurvey struct {
+	Chart    *plotSurvey      `json:"chart,omitempty"`
 	Planet   int              `json:"planet"`
 	Moon     int              `json:"moon"`
 	Complete bool             `json:"complete,omitempty"`
@@ -146,6 +152,10 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 		row := sitePermission{Item: a.ID, Seconds: h.anchorSeconds(x, t.now), Skills: p.unmet(a.Need)}
 		row.Delay, row.Factor = h.foreignWatch(x, t.now)
 		order := workRequest{Action: "yardDeploy", Page: "stead", Mode: "corp", Planet: r.Planet, Slot: 12}
+		if x.plotType() && !info.Complete {
+			order.Site = r.Site
+			info.Chart = t.siteMap(x, r.Site)
+		}
 		if x.Item == relayItem {
 			order.Node = r.Node
 		}
@@ -169,7 +179,9 @@ func (t *workTx) deploymentSurvey() *siteSurvey {
 		case farKind(z.info.Orbit) == abyss:
 			row.Site = "深渊内无法部署固定设施"
 		default:
-			row.Site = t.placePermanent(x, order.Moon)
+			check := *t
+			check.req = order
+			row.Site = check.placePermanent(x, order.Moon)
 			if row.Site == "" {
 				row.Site = h.newSiteCheck(x, t.now)
 			}

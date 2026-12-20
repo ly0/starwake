@@ -17,6 +17,7 @@ const (
 )
 
 type stead struct {
+	Azimuth     int                  `json:"azimuth,omitempty"`
 	Radio       radioService         `json:"radio,omitzero"`
 	Drive       relayDrive           `json:"drive,omitzero"`
 	Silo        siloClock            `json:"silo,omitzero"`
@@ -593,7 +594,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 			return false
 		}
 	}
-	if !x.validShell() {
+	if x.Azimuth < 0 || x.Azimuth > 360 || x.Azimuth != 0 && !x.signalTower() || !x.validShell() {
 		return false
 	}
 	for i, n := range x.hullLayers() {

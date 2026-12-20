@@ -4,7 +4,7 @@ import { reachKind } from './reach.js'
 // berth and ends its protection. Both entry points bind the confirmation
 // to the same arrival, even if the dialog stays open across a reconnect.
 export const byPassage = (s) => reachKind(s.scene?.sector?.orbit) === 9
-export const byRelay = (s) => reachKind(s.scene?.sector?.orbit) === 12
+export const byRelay = (s) => [12,20].includes(reachKind(s.scene?.sector?.orbit))
 export const graceTicks = (s) => s.scene?.reception?.[s.id] || 0
 export function arrivalOrder(s) {
   const ticks = graceTicks(s)

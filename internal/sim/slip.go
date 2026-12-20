@@ -32,6 +32,9 @@ func (z *sector) alignBookmark(p *pilot, c Command) {
 		return
 	}
 	end := Entity{ID: localFix, Kind: "bookmark", Name: q.Name, X: q.X, Y: q.Y, Z: q.Z}
+	p.slipToMark(end)
+}
+func (p *pilot) slipToMark(end Entity) {
 	if !p.canSlipTo(&end) {
 		return
 	}

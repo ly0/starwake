@@ -13,7 +13,8 @@ const arrivalTicks = 1000 * arrivalSeconds / TickMS
 const handoffTicks = 10000 / TickMS
 
 type reception struct {
-	Relay int64 `json:"relay,omitempty"`
+	RelaySite [3]int `json:"relaySite,omitzero"`
+	Relay     int64  `json:"relay,omitempty"`
 	// A passage can collapse on this very jump. Restore the receiver from
 	// the committed exit and its crossing mass, never from a live link.
 	Passage int64 `json:"passage,omitempty"`
@@ -110,9 +111,17 @@ func (z *sector) resumeArrival(p *pilot) bool {
 		return false
 	}
 	var at axis3
+	if p.entry.Relay == 0 && p.entry.RelaySite != [3]int{} {
+		return false
+	}
 	if p.entry.Relay != 0 {
 		e := p.entry
-		if e.Relay < 1 || e.Relay > 1<<52 || e.Passage != 0 || e.MassKG != 0 || e.SpreadM != 0 || e.Roll != 0 || e.Pad != 0 || farKind(z.info.Orbit) != moored || e.RimM != int(math.Round((&stead{Item: relayItem}).rim()*1000)) {
+		for _, v := range e.RelaySite {
+			if v < -plotFence*1000 || v > plotFence*1000 {
+				return false
+			}
+		}
+		if e.Relay < 1 || e.Relay > 1<<52 || e.Passage != 0 || e.MassKG != 0 || e.SpreadM != 0 || e.Roll != 0 || e.Pad != 0 || (farKind(z.info.Orbit) != moored && farKind(z.info.Orbit) != mooringArc) || e.RimM != int(math.Round((&stead{Item: relayItem}).rim()*1000)) {
 			return false
 		}
 		at = e.relayPad(p)

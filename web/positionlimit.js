@@ -6,6 +6,6 @@ export function positionEnvelope(orbit) {
   if (!Number.isInteger(orbit) || orbit < 2 ** 27 || orbit >= 2 ** 28 || orbit % 8 !== 0)
     return positionLimitKM
   const kind = (orbit >>> 3) & 31
-  return kind === 12 || kind === 20 ? 1280 : positionLimitKM
+  return kind === 12 || kind === 20 || kind === 25 ? 1280 : positionLimitKM
 }
 

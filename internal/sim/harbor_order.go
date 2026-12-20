@@ -13,6 +13,7 @@ import (
 // current grid + ledger. A report is also the only source of a signature for
 // the second click. State-affecting closures only run on the latter path.
 type workRequest struct {
+	Site            *sitePlan        `json:"site,omitempty"`
 	Profile         int64            `json:"profile,omitempty"`
 	ProfileRevision int64            `json:"profileRevision,omitempty"`
 	Moon            int              `json:"moon,omitempty"`

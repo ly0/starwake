@@ -1,6 +1,6 @@
 import { berthType, harborLabel } from './berthspec.js'
 import { capsuleClass } from './capspec.js'
-import { shelterAt, seaAddress, seaAtlas, reachKind, lunarHost } from './reach.js'
+import { shelterAt, seaAddress, seaAtlas, reachKind, lunarHost, moorBody } from './reach.js'
 import { hostWay } from './orbitaddress.js'
 // Docking slips look toward the lit edge of the nearest parent body.
 // The industrial function chooses the service hardware. Dock numbers are
@@ -48,7 +48,7 @@ export function pier(id, way, catalog, pilot, size = 4, variant = 0) {
   if (pilot?.citadel) {
     const star = stars[id],
       w = wayAt(star, way)
-    const host = reachKind(way) === 20 ? lunarHost(star, way) : 5 + ((way >>> 8) & 7)
+    const host = reachKind(way) === 20 ? lunarHost(star, way) : 4 + moorBody(way)
     const disk = star.bodies[host - 5]
     const type = berthType({variant})
     const rig = rigs[type === 'foundry' ? 2 : 3]

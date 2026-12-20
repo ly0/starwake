@@ -336,14 +336,14 @@ func (w *World) takeRelay(p *pilot, h *clearingHouse, x *stead, c Command, now i
 	out.Drive.Sent++
 	out.Drive.Last = q.Cost
 	h.publishYard(out)
-	entry := reception{Relay: y.ID, RimM: int(math.Round(y.rim() * 1000))}
+	entry := reception{Relay: y.ID, RelaySite: siteMetres(y.plotCenter()), RimM: int(math.Round(y.rim() * 1000))}
 	w.placeInRealm(p, mouth{y.Realm, y.Way}, entry.relayPad(p))
 	p.grid.shelterArrival(p, entry)
 	p.notice(fmt.Sprintf("跃桥抵达 · %s · 已用 %.1f TJ · 60 秒保护", realmName(y.Realm), float64(q.Cost)/1000))
 	return ""
 }
 func (r reception) relayPad(p *pilot) axis3 {
-	return passagePad(p.ID, 12+float64(r.RimM)/1000+p.ship.rim())
+	return metrePoint(r.RelaySite).add(passagePad(p.ID, 12+float64(r.RimM)/1000+p.ship.rim()))
 }
 
 type relayDestination struct {

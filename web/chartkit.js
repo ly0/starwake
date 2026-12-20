@@ -93,7 +93,7 @@ export function useSignal(c, mode, args = {}, sure = '') {
   const { s, send, confirm, route } = c
   const order = { ...inSpace(s), mode, ...args }
   const run = () => {
-    if (['warp','moonAim','moonCourse', 'dispatch', 'journal', 'step', 'exit', 'through', 'abyss', 'joinAbyss', 'yard', 'bridge', 'planet', 'shelter','kiosk'].includes(mode))
+    if (['warp','moonAim','moonCourse', 'dispatch', 'journal', 'step', 'exit', 'through', 'abyss', 'joinAbyss', 'yard', 'castPoint', 'bridge', 'planet', 'shelter','kiosk'].includes(mode))
       route.interrupt()
     send('explore', order)
   }
