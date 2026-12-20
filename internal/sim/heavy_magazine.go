@@ -16,8 +16,12 @@ type chamberLoad struct {
 }
 type gunDeck [8]chamberLoad
 
-func heavyBattery(a *article) bool { return a != nil && (a.Branch == "xlGun" || a.Branch == "xlRack") }
+func heavyBattery(a *article) bool  { return a != nil && (a.Branch == "xlGun" || a.Branch == "xlRack") }
+func chamberDevice(a *article) bool { return heavyBattery(a) || probeLauncher(a) }
 func chargeMatches(a, b *article) bool {
+	if probeLauncher(a) {
+		return b != nil && sphereRound(b.ID) && b.Branch == "sphereRound"
+	}
 	if !heavyBattery(a) || b == nil || b.Branch != "xlStock" || b.Flight == nil || b.Flight.Family <= 0 {
 		return false
 	}
@@ -77,8 +81,8 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 		return "请在航行状态稳定后更换弹药"
 	}
 	a := mounted(p.Equipment.Instruments[p.Active][c.Slot])
-	if !heavyBattery(a) {
-		return "请先安装超大型炮台或发射器"
+	if !chamberDevice(a) {
+		return "请先安装炮台或发射器"
 	}
 	if p.systems != nil && p.systems.slots[c.Slot].ID != 0 {
 		return "武器循环或装填尚未完成"
@@ -143,7 +147,11 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 			if p.systemSerial >= 1<<52-2 {
 				return "装填流水已满"
 			}
-			reload = p.heavyProfile(a, b, 0).Reload
+			if probeLauncher(a) {
+				reload = a.early("reloadTime")
+			} else {
+				reload = p.heavyProfile(a, b, 0).Reload
+			}
 		}
 	}
 	diff := p.holdSpace(stock) - p.holdSpace(p.Load)

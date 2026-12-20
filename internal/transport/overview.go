@@ -47,7 +47,7 @@ func overviewCaption(code string) (string, bool) {
 		names[name] = true
 		q := data[size+1:]
 		mask := binary.LittleEndian.Uint32(q)
-		if mask == 0 || mask>>31 != 0 {
+		if mask == 0 && q[10]&0xc0 == 0 {
 			return "", false
 		}
 		var used uint32
@@ -62,7 +62,7 @@ func overviewCaption(code string) (string, bool) {
 			columns++
 			used |= 1 << field
 		}
-		if columns == 0 || q[8] >= 2+columns || q[9]>>5 > 2 || q[9]>>3&3 > 2 || q[10]>>4 > 2 || binary.LittleEndian.Uint16(q[11:13]) > 500 {
+		if columns == 0 || q[8] >= 2+columns || q[9]>>5 > 2 || q[9]>>3&3 > 2 || q[10]>>4&3 > 2 || binary.LittleEndian.Uint16(q[11:13]) > 500 {
 			return "", false
 		}
 		data = q[13:]

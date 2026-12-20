@@ -101,10 +101,22 @@ func (z *sector) activeFields() (hazards []fireZone, fields []hullField) {
 			}
 		}
 	}
-	if z.world != nil && len(z.posts) > 0 {
-		now := z.world.now()
-		for _, f := range z.world.hub.nets.fields(z.realm(), z.info.Orbit) {
-			if q := z.posts[f.ID]; q != nil && f.active(now) {
+	if z.world != nil && len(z.posts)+len(z.probeActors) > 0 {
+		now, tick := z.world.now(), z.world.hub.nets.tick.Load()
+		for _, f := range z.localProbeFields() {
+			q := z.beaconFor(f)
+			if q == nil {
+				continue
+			}
+			if f.ProbeEnd > tick {
+				a := product(f.Item)
+				kind := "interdiction"
+				if f.Item == washSphere {
+					kind = "stasisWave"
+				}
+				left := int(f.ProbeEnd - tick)
+				fields = append(fields, hullField{Kind: kind, Ship: q.ID, Radius: a.n("radiusM"), Left: left, Charge: 100 - left*100/probeTicks(f.Item)})
+			} else if f.ProbeEnd == 0 && f.active(now) {
 				fields = append(fields, hullField{Kind: "interdiction", Ship: q.ID, Radius: int(math.Round(1000 * f.Radius))})
 			}
 		}

@@ -13,11 +13,15 @@ import (
 // what fields were live on the instant the pilot pressed warp. A catalog
 // revision owns its slices and contains no actor pointers or pilot IDs.
 type netIndex struct {
+	tick    atomic.Uint64
+	next    atomic.Uint64
 	current atomic.Pointer[netMap]
 }
 type netMap map[mouth][]catchField
 
 type catchField struct {
+	ProbeEnd    uint64
+	Integrity   int
 	ID          int64
 	Item        int
 	Center      axis3
@@ -408,13 +412,14 @@ type netReading struct {
 
 func (z *sector) readNet(p *pilot, now int64) netReading {
 	v := netReading{Screened: p.approachNet.screened && (p.Action == "align" || p.Action == "spool")}
-	if p.Docked || p.crossing() || p.Action == "slip" || len(z.posts) == 0 {
+	if p.Docked || p.crossing() || p.Action == "slip" || len(z.posts)+len(z.probeActors) == 0 {
 		return v
 	}
 	low := math.Inf(1)
 	var winner int64
-	for _, f := range z.world.hub.nets.fields(z.realm(), z.info.Orbit) {
-		if z.posts[f.ID] == nil || !f.active(now) {
+	for _, f := range z.localProbeFields() {
+		actor := z.beaconFor(f)
+		if actor == nil || !f.active(now) {
 			continue
 		}
 		margin := p.position().sub(f.Center).length() - f.Radius
@@ -422,11 +427,10 @@ func (z *sector) readNet(p *pilot, now int64) netReading {
 			v.Depth++
 		}
 		if margin < low || margin == low && f.ID < winner {
-			low, winner = margin, f.ID
+			low, winner, v.Source = margin, f.ID, actor.ID
 		}
 	}
 	if winner != 0 {
-		v.Source = z.posts[winner].ID
 		v.Margin = int(math.Round(1000 * low))
 		v.Immune = p.bypassNet()
 	}

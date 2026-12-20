@@ -20,6 +20,7 @@ function head(w,active){
   if(w.held&&w.points>(w.core||0))return ['折航受阻',w.points+' 点','alert']
   if(w.jammed)return ['感应干扰','可反锁','alert']
   if(w.scram)return ['推进受阻','扰频','alert']
+  if(w.wash)return ['减速探针','−'+w.web+'% · '+period(w.wash),'warn']
   if(w.web)return ['停滞缠绕','−'+w.web+'%','warn']
   if(w.wingPoints)return ['中队干扰',w.wingPoints+' 点','warn']
   if(w.count)return ['受到干扰',w.count+' 路','warn']
@@ -56,7 +57,8 @@ function rows(s,w,groups) {
         <time>${period(r.left)}</time></button>`
     }).join('')
   }).join('')
-  return `${incoming?`<h4>接收　·　${w.count} 路<small>点击选中 · Ctrl 锁定</small></h4>${incoming}`:''}
+  return `${w.wash?`<div class="ew-row" data-key="wash" style="--ink:#efbd7c;--left:${100*w.wash/150}%">
+        ${glyph('web')}<span><b>减速探针</b><small>一次脉冲</small></span><span><b>航速 −20%</b><small>同类刷新</small></span><time>${period(w.wash)}</time></div>`:''}${incoming?`<h4>接收　·　${w.count} 路<small>点击选中 · Ctrl 锁定</small></h4>${incoming}`:''}
     ${w.count>(w.in?.length||0)?'<p>仅列出部分来源，合计效果已全部计入。</p>':''}
     ${outgoing?`<h4>本舰　·　${w.out.length} 路<small>点击中槽控制</small></h4>${outgoing}`:''}`
 }
@@ -80,7 +82,7 @@ export function receiverStrip(s,select){
     const m=s.self,w=m?.waves
     const local=s.id+'-'+s.scene?.sector?.id+'-'+s.scene?.sector?.orbit
     if(scope!==local){scope=local;open=false}
-    if(!w||m.docked||!w.count&&!w.wingPoints&&!w.out?.length){
+    if(!w||m.docked||!w.wash&&!w.count&&!w.wingPoints&&!w.out?.length){
       root.hidden=true
       open=false
       if(root.firstChild)updateDOM(root,'')
@@ -95,7 +97,7 @@ export function receiverStrip(s,select){
       return `<i data-key="${role}" title="${esc(tip)}" style="--wave:${color};--how:${360*lead.left/lead.span}deg">${glyph(role)}${sources.length>1?`<b>${sources.length}</b>`:''}</i>`
     }).join('')
     const gap=(w.points||0)-(w.core||0)
-    const advice=[w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
+    const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
     const body=open?`<section id="ew-report" data-key="report">
     <header>${icon('battle',18)}<b>电子战监视</b><button type="button" data-toggle-wave aria-label="收起电子战监视">${icon('close',15)}</button></header>
     ${instruments(w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''

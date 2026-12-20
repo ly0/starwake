@@ -17,6 +17,7 @@ const tags = {
   archive: '开启',
   cloud: '采集',
   quarry: '矿区',
+  fieldProbe: '探针',
   depot: '设施',
   habitat: '设施',
 }

@@ -6,6 +6,7 @@ import "math"
 // public entity or a save. Values are frozen after combine until the next
 // network tick. Self reports contain copies, never live actor pointers.
 type signalField struct {
+	wash                                         int
 	web, size, lock, turrets, launchers, defence float64
 	points                                       int
 	scram                                        bool
@@ -51,6 +52,7 @@ type waveStatus struct {
 }
 
 type waveReport struct {
+	Wash       int          `json:"wash,omitempty"`
 	Out        []waveStatus `json:"out,omitempty"`
 	In         []waveSource `json:"in,omitempty"`
 	Count      int          `json:"count,omitempty"`
@@ -192,6 +194,7 @@ func (z *sector) advanceSignals(frame uint64, now int64) {
 		p.fresh = true
 		z.radiating = z.radiating || live
 	}
+	next = z.washSignals(frame, next)
 	z.spectra = next
 	for _, b := range next {
 		b.combine()
@@ -259,6 +262,7 @@ func (z *sector) readSignals(p *pilot) *waveReport {
 		Speed: int(math.Round(1000 * p.drive().limit)), Signature: z.signature(&p.ship),
 		Range: int(math.Round(1000 * p.radioReach())), Resolution: p.scanResolution(), Strength: waveNumber(p.sensorStrength())}
 	if b := p.field; b != nil {
+		t.Wash = b.wash
 		t.Count, t.In, t.Jammed = b.count, b.in, len(b.jams) > 0
 		t.Web, t.Shear, t.Decoy = waveNumber(100*(1-b.web)), waveNumber(100*(1-b.turrets)), waveNumber(100*(1-b.launchers))
 		t.Boost = b.burn

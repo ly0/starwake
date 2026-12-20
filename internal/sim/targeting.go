@@ -80,6 +80,9 @@ func (z *sector) observedSize(e *Entity) int {
 	return size
 }
 func (z *sector) unmarkedSize(e *Entity) int {
+	if e.Kind == probeKind && sphereRound(e.Variant) {
+		return product(e.Variant).n("signature")
+	}
 	if e.Livery == opLivery && (e.Kind == "raider" || e.Kind == "warden" || e.Kind == "trader") {
 		if e.Variant == opPostVariant+9 {
 			return 400

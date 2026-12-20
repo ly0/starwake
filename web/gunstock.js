@@ -4,11 +4,20 @@ import { factorOf } from './traitmath.js'
 // server can load a chamber or resolve a shot. IDs here refer to the
 // game's own products, not external catalogue numbers.
 export const battery = a => a?.branch === 'xlGun' || a?.branch === 'xlRack'
+export const chamberDevice = a => battery(a) || a?.role === 'sphereBay'
+export const probeDescription = q => {
+  if (q?.branch !== 'sphereRound') return ''
+  const { radiusM, durationMS, delayMS, velocity } = q.stats
+  return '半径 ' + radiusM / 1000 + ' km · ' + (delayMS
+    ? delayMS / 1000 + ' 秒后命中范围内的舰船，航速 ' + velocity + '%，持续 ' + durationMS / 1000 + ' 秒。同类刷新，不阻止跃迁。'
+    : '固定在发射点，阻断跃迁 ' + durationMS / 1000 + ' 秒。反拦截免疫有效。')
+}
 export const ordnance = a => a?.branch === 'xlStock'
 export const missile = a => a?.branch === 'xlRack'
 export const crystal = a => a?.role === 'laserCell'
 export const fitsCharge = (gun, round) => {
   const n = round?.flight?.family, f = gun?.flight?.flags
+  if (gun?.role === 'sphereBay') return round?.branch === 'sphereRound' && (f?.chargeGroup1 === n || f?.chargeGroup2 === n) && !!n
   return battery(gun) && ordnance(round) && !!n &&
     (f?.chargeGroup1 === n || f?.chargeGroup2 === n)
 }

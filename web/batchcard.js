@@ -45,6 +45,8 @@ export function entries(s) {
           a.maker,
           a.id,
           common[a.group],
+          a.role==='sphereBay'?'拦截驱逐舰 拦截探针发射器 泡泡弹 interdiction sphere launcher':
+            a.branch==='sphereRound'?'拦截驱逐舰 拦截探针 泡泡弹 '+(a.role==='webSeed'?'网子 减速波 webification':'牵滞场 warp disrupt probe'):'',
           a.group==='electronic'?(({interdict:'反跳 长点 折跃干扰 disruptor',shackle:'短反 短点 反跳 scrambler scram',web:'减速 网 webifier',illuminate:'目标标记 涂装 painter',jammer:'ECM 干扰',resolve:'锁定 感应增强 ECCM',surge:'微型跃迁 MWD',shear:'炮台扰乱 TD',decoy:'导弹扰乱 GD',dampen:'压锁 抑制 damper'})[a.role]+' '+(a.tier===3?'势力':'')):'',
           a.field ? '玩家供应' : 'NPC',
           a.field ? originOf(product, a).headline : '',
@@ -95,6 +97,10 @@ export const statNames = {
   rack: '舰船槽位',
   mount: '武器挂点',
   magazine: '弹仓容积',
+  radiusM: '作用半径',
+  delayMS: '引爆延迟',
+  durationMS: '作用时间',
+  velocity: '最高航速修正',
   training: '主武器技能',
   specialistCourse: '专精技能',
   haw: '反常规舰武器',
@@ -283,6 +289,13 @@ export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
 export function statValue(s, a, key, n) {
   if (key === 'scramble' && a.role === 'snare') return dots(n / 1000, 2) + ' km'
   if (key === 'mount') return n === 1 ? '炮塔' : '发射器'
+  if (a.branch==='sphereRound'){
+    if(key==='radiusM')return dots(n/1000,2)+' km'
+    if(key==='signature')return dots(n)+' m'
+    if(key==='durationMS'||key==='delayMS')return n?dots(n/1000)+' 秒':'即时'
+    if(key==='velocity')return n?dots(n)+'%':'无'
+    if(key==='hp')return num(n)+' HP'
+  }
   if (key === 'magazine') return cubic(n)
   if (key === 'haw') return n ? '是' : '否'
   if (key === 'training' || key === 'specialistCourse') return esc(s.products.courses[n].name)

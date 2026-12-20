@@ -32,8 +32,18 @@ func TestOverviewPacket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// All 32 mask bits have names now. Silo and command contacts use the
+	// two high bits in the site byte. No extra room within a chat packet.
+	for _, single := range [][2]byte{{0, 0}, {128, 0}, {0, 64}, {0, 128}, {128, 192}} {
+		b := append([]byte(nil), original...)
+		clear(b[11:15])
+		b[14], b[21] = single[0], single[1]
+		if _, ok := overviewCaption("SWO1." + base64.RawURLEncoding.EncodeToString(b)); ok != (single[0]|single[1] != 0) {
+			t.Fatal("invalid overview contact mask", single)
+		}
+	}
 	for _, change := range [][2]int{
-		{0, 21}, {1, 5}, {2, 12}, {3, 4}, {4, 41}, {5, 0xff}, {5, 10}, {14, 0xff},
+		{0, 21}, {1, 5}, {2, 12}, {3, 4}, {4, 41}, {5, 0xff}, {5, 10}, {21, 0x30},
 		{15, 22}, {16, 2}, {16, 0}, {19, 5}, {20, 0x80}, {21, 0xff}, {23, 2},
 		{len(original) - 6, 2}, {len(original) - 5, 16}, {len(original) - 4, 8},
 		{len(original) - 3, 4}, {len(original) - 1, 3}, {len(original) - 1, 11},

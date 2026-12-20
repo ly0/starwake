@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	Probes       map[int64]freeProbe         `json:"probes,omitempty"`
 	Verdicts     []verdict                   `json:"campaignHistory,omitempty"`
 	Campaigns    map[int64]*siege            `json:"sieges,omitempty"`
 	Claims       map[int64]*claimWork        `json:"claims,omitempty"`
@@ -142,6 +143,9 @@ func (l *ledger) validate(known map[string]string) error {
 	if err := l.checkBerthCargo(known, tickets); err != nil {
 		return err
 	}
+	if err := l.checkFreeProbes(known, tickets); err != nil {
+		return err
+	}
 	if err := l.checkWrecks(known, tickets); err != nil {
 		return err
 	}
@@ -268,6 +272,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	w.hub.opSlots, w.hub.opPrune, w.hub.opRegions = nil, 0, nil
 	w.hub.promoted = fieldIndex{}
 	w.hub.nets.reset(l.Yards)
+	w.hub.restoreProbes(w.gateTime())
 	w.hub.routes = index
 	w.hub.Network.prepare()
 	w.hub.refitOldRelays()
@@ -339,6 +344,7 @@ func (h *clearingHouse) frozen() ledger {
 	l.BerthCargo = maps.Clone(l.BerthCargo) // Cargo bundles are immutable after sealing.
 	l.Adrift = copyMap(l.Adrift)
 	l.Wrecks = maps.Clone(l.Wrecks)
+	l.Probes = h.savedProbes()
 	l.Losses = maps.Clone(l.Losses)
 	l.Podium = maps.Clone(l.Podium)
 	l.Folders = maps.Clone(l.Folders)

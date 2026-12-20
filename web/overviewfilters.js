@@ -15,6 +15,7 @@ const facilities = new Set([
   'silo',
   'relay',
   'depot',
+  'fieldProbe',
   'habitat',
 ])
 const ships = new Set(['player', 'drone', 'guard', 'trader'])

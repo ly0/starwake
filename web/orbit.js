@@ -157,6 +157,7 @@ function buildObject(e, catalog, tier) {
         break
       case 'habitat':
       case 'depot':
+      case 'fieldProbe':
       case 'drone':
         art = e.variant >= 5000 ? postCasting(e, objectScale(e, tier)) : finch()
         break
@@ -983,6 +984,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         [
           'habitat',
           'depot',
+          'fieldProbe',
           'hole',
           'cloud',
           'rail',
@@ -1123,7 +1125,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         (actor.kind !== e.kind ||
           operationModel(actor.prior)!==operationModel(e) ||
           actor.model !== vesselID(e) ||
-          (['drone', 'depot', 'habitat'].includes(e.kind) && actor.prior?.variant !== e.variant))
+          (['drone', 'depot', 'habitat', 'fieldProbe'].includes(e.kind) && actor.prior?.variant !== e.variant))
       ) {
         if (actor.kind === 'player' && follow === e.id) retireFrame(s, t, e.id, actor)
         release(actor.obj)

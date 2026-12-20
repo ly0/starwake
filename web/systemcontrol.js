@@ -3,7 +3,7 @@ import { relayPlate } from './claimline.js'
 import { labelOf, hotkey } from './fitdata.js'
 import { plate } from './batchcard.js'
 import { headCharges, bridge, heavy, assist, aimed, needLock, riskText, permits, readings, fleetData, readUnit, at, phase, clockText, remaining, duration, sec, point, cycle, stock } from './shipdevices.js'
-import { battery, crystal } from './gunstock.js'
+import { battery, crystal, chamberDevice, probeDescription } from './gunstock.js'
 import { magazine } from './magazine.js'
 import { useText, effectList } from './systemroles.js'
 import { glide, rangeLabel, tonnes } from './propulsion.js'
@@ -14,7 +14,7 @@ export function supplies(s,v,b,a,burn=1,k='rounds'){
   if(!a)return ''
   const d=readings(s),onShip=d?stock(d,a.id):b.cargo?.[a.id]||0
   const stored=b.stock?.[a.id]||0, ticket=s.self.citadel||0
-  const unit=k==='pump'?'次':'轮',lens=a.branch==='drillGlass'||a.branch==='xlStock'
+  const unit=k==='pump'?'次':'轮',lens=a.branch==='drillGlass'||a.branch==='xlStock'||a.branch==='sphereRound'
   const budget=burn>0&&!lens&&(k!=='pump'||burn>1)
   const need=Math.max(0,burn-onShip)
   const units=Math.min(10000,Math.max(1,need||burn))
@@ -123,12 +123,13 @@ export function plan(s,v,k,pulse){
   const need=u?.draw??a.stats.drawGJ??0
   const course=bridge(a)?routeControl(v,fleetData(s)):null
   const aim=direction(s,v,a,d)
-  const gun=battery(a)
+  const gun=chamberDevice(a)
   const out=gun&&a.role==='tideGun'&&u?.gun?.target?.range>u?.gun?.reach
   const missing=gun&&!u?.gun?.units?'请先装填弹药':out?'目标已离开递增炮最佳射程':''
   const why=!installed?'请先安装设备':s.self.docked?'请离港后启用':!u||u.unit!==a.id||d.revision!==k.m.revision?'正在同步装配':
     u.block||course?.blocked||missing||aim.why||(need>capacitor(s,d)+1e-6?'电容不足':burn&&stock(d,fuel)<burn?'随舰燃料或装药不足':'')
   const args=cycle(s,slot,a,{...aim.data,charge:gun?u?.gun?.id:dose.id,trade:course?.link?.id||0,pulse})
+  if(a.role==='sphereBay')args.price=u?.gun?.units||0
   if(a.role==='mandate'&&u?.link?.intent)args.note=u.link.intent
   const warn=heavy(a)||bridge(a)||['furnace','commandHead','foldKit','realmField','mandate'].includes(a.branch)||args.mode||pulse===2
   const summary=[labelOf(slot),aim.text,course?.link?.place,pulse===2?'自动重复，直至停止或补给不足':'单次运行'].filter(Boolean).join(' · ')
@@ -164,11 +165,12 @@ export function control(s,v,b,k){
   const {u,r,why,aim,course,dose,fuel,burn}=plan(s,v,k,1)
   const run=r?.id===a.id&&installed?r:null
   const step=(pulse,text,cls)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
-    ...(a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
-  const mag=battery(a)?magazine(s,v,b,k):null
+    ...(a.role==='sphereBay'?{charge:u?.gun?.id||0,price:u?.gun?.units||0}:a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
+  const mag=chamberDevice(a)?magazine(s,v,b,k):null
   const ops=()=>{
     if(!installed)return note('选择空槽安装，或从左侧点选已装配的设备。')
     if(s.self.docked)return note('停靠期间可以备货和装配，离港后才可启动。')
+    if(a.role==='sphereBay')return note(esc(probeDescription(item(s,u?.gun?.id))))+note('原地发射 · 本舰与友军也受影响','ct-gold')+pads(step(1,'发射探针','primary'))+note(esc(why),'ct-gold')
     if(a.role==='mandate')return `${aim.html}${pads(step(2,u?.link?.intent?.startsWith('attack-')?'校准并进攻':u?.link?.intent?'校准并防守':'校准并连续接管','primary'))}${note(esc(why),'ct-gold')}`
     return `${aim.html}${course?.html||''}${pads(step(1,mag?'单次开火':'启动一轮','primary'),u?.canRepeat?step(2,mag?'连续射击':'连续运行',''): '')}${note(esc(why),'ct-gold')}`
   }
@@ -239,7 +241,7 @@ export function controlAction(op,x,c,k){
   }
   const p=plan(s,v,k,x.pulse)
   if(p.why||p.r||p.args.ref!==x.revision)return toast(p.why||'设备状态已经改变',false)
-  const matches=()=>a.role==='mandate'?
+  const matches=()=>a.role==='sphereBay'?x.charge===readUnit(s,slot)?.gun?.id&&x.price===readUnit(s,slot)?.gun?.units&&!readUnit(s,slot)?.block:a.role==='mandate'?
     (x.target===s.selected&&p.args.target===x.target&&String(x.intent||'')===(p.args.note||'')&&String(x.intent||'')===(readUnit(s,slot)?.link?.intent||'')&&readings(s)?.target===x.target&&readings(s).locked&&
       s.self.sensors?.tracks?.some(t=>t.id===x.target&&!t.left&&!t.waiting)&&!readUnit(s,slot)?.block):!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
     x.charge===readUnit(s,slot)?.gun?.id&&x.mode===(readings(s)?.strike||'')&&

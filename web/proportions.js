@@ -3,6 +3,7 @@ import { stationRadii, stationElevations, serviceBay } from './stationgauge.js'
 // Shared drawing conventions for the external camera and the local map.
 // Gameplay still measures the distance to the port beacon or gate entrance.
 const radii = {
+  fieldProbe: .001,
   ferry: 0.35,
   beacon: 0.19,
   siphon: 0.46,

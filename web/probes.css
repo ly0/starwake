@@ -1,0 +1,218 @@
+#probe-bank,
+#probe-wave {
+  --ink: #92deec;
+  --ready: 0%;
+  display: flex;
+  width: 100%;
+  background: linear-gradient(100deg, #19384a8c, #0b151fc4), #04111ced;
+  border: 0;
+  border-left: 2px solid var(--ink);
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  min-height: 35px;
+}
+#probe-bank[hidden],
+#probe-wave[hidden],
+#probe-bank i[hidden] {
+  display: none;
+}
+#probe-bank[data-phase='pinSeed'] {
+  --ink: #d5c3ff;
+}
+#probe-bank[data-phase='webSeed'],
+#probe-wave {
+  --ink: #efbd7c;
+}
+#probe-bank:is([data-phase='empty'], [data-phase='barred']) {
+  --ink: #aabcc9;
+}
+#probe-bank button,
+#probe-wave {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  text-align: left;
+  padding: 0 8px;
+  cursor: pointer;
+  text-shadow: none;
+}
+#probe-bank button {
+  background: transparent;
+  border: 0;
+}
+#probe-bank button:first-child,
+#probe-wave {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 32px max-content minmax(0, 1fr) auto min-content;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  padding-left: 3px;
+  background: linear-gradient(var(--ink), var(--ink)) bottom left / var(--ready) 2px no-repeat;
+}
+#probe-bank img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+#probe-bank button:last-child {
+  border-left: 1px solid #7599ad45;
+  color: #c0d6df;
+}
+#probe-bank :disabled {
+  cursor: default;
+  opacity: 1;
+}
+#probe-bank button:enabled:is(:hover, :focus-visible),
+#probe-wave:is(:hover, :focus-visible) {
+  background-color: #133748;
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+#probe-bank output,
+#probe-wave output {
+  color: #ebf3f9;
+  font:
+    12px/14px ui-monospace,
+    Menlo,
+    monospace;
+  white-space: nowrap;
+}
+#probe-bank i {
+  display: flex;
+  gap: 2px;
+  margin-top: 1px;
+}
+#probe-bank i span {
+  height: 3px;
+  background: #516274;
+  flex: 1;
+}
+#probe-bank i [data-loaded] {
+  background: var(--ink);
+}
+#probe-bank kbd {
+  border: 1px solid #77949f73;
+  padding: 2px 3px;
+  color: #c2dae7;
+  font-size: 10px;
+}
+#probe-bank small,
+#probe-wave small {
+  font-size: 11px;
+  color: #c4d1dc;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#probe-wave {
+  background:
+    linear-gradient(var(--ink), var(--ink)) bottom left / var(--charge) 2px no-repeat,
+    #1e1815f2;
+  grid-template-columns: 24px auto minmax(0, 1fr) auto;
+}
+#probe-wave[data-inside='yes'] {
+  --ink: #ff9f74;
+}
+@media (max-width: 1360px) {
+  #probe-bank button:first-child {
+    grid-template-columns: max-content minmax(0, 1fr) auto min-content;
+    padding-left: 6px;
+    gap: 5px;
+  }
+  #probe-bank img {
+    display: none;
+  }
+  #probe-bank button:last-child {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 900px) {
+  #probe-bank button:first-child {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+  }
+  #probe-bank kbd {
+    display: none;
+  }
+}
+
+.probe-plot {
+  border-block: 1px solid #95b6cb26;
+  background: linear-gradient(90deg, #0d1e2c, #091420);
+  padding: 10px 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.probe-plot header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  color: #bed8e9;
+}
+.probe-plot [data-probe] {
+  --ink: #9be1ed;
+  display: grid;
+  position: relative;
+  grid-template-columns: 36px 1fr 41px 122px;
+  gap: 8px;
+  align-items: center;
+  padding-left: 10px;
+  min-height: 22px;
+  color: #b0c6d4;
+}
+.probe-plot [data-probe='pinSeed'] {
+  --ink: #cbbdff;
+}
+.probe-plot [data-probe='webSeed'] {
+  --ink: #ffbd7a;
+}
+.probe-plot i {
+  height: 12px;
+  background: linear-gradient(to right, #7392a74d 1px, transparent 1px) 0 0 / 25% 100%;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid #7392a74d;
+}
+.probe-plot i span {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--ink));
+  border-right: 2px solid #ebfbff;
+  opacity: 0.72;
+}
+.probe-plot strong,
+.probe-plot b {
+  font-size: 11px;
+  font-weight: 500;
+}
+.probe-plot [aria-current] :is(strong, b) {
+  color: var(--ink);
+}
+.probe-plot [aria-current] i span {
+  opacity: 1;
+  box-shadow: 0 0 9px #80e5ed3b;
+}
+.probe-plot [aria-current]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.probe-plot small {
+  color: #a4b4c6;
+  font-size: 11px;
+  text-align: right;
+}
+@media (max-width: 1120px) {
+  .probe-plot [data-probe] {
+    gap: 4px;
+    grid-template-columns: 29px minmax(0, 1fr) 34px 111px;
+  }
+}

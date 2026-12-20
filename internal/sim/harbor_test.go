@@ -111,7 +111,7 @@ func TestHarborAssays(t *testing.T) {
 			t.Fatal(v.Name, v.Stats)
 		}
 	}
-	if !reflect.DeepEqual(groups, map[string]int{"base": 350, "module": 74, "rig": 175, "neural": 987, "drone": 239, "planet": 10, "supply": 496, "study": 268, "capital": 385, "rift": 115, "electronic": 30}) || missing != 17 || risk != 24 {
+	if !reflect.DeepEqual(groups, map[string]int{"base": 350, "module": 74, "rig": 175, "neural": 987, "drone": 239, "planet": 10, "supply": 496, "study": 268, "capital": 389, "rift": 115, "electronic": 30}) || missing != 17 || risk != 24 {
 		t.Fatal(groups, missing, risk)
 	}
 	if marketItem(articleStart-1) || marketItem(articleStart+len(harbors.Articles)) || marketItem(math.MaxInt) || marketItem(math.MinInt) {

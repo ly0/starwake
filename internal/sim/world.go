@@ -17,6 +17,7 @@ import (
 // Membership changes only under exclusive ownership,
 // so a jump never has to hold two sector locks or tick one pilot twice.
 type World struct {
+	impulses   map[mouth][]catchField
 	hasNodes   atomic.Bool
 	launchSeq  atomic.Uint64
 	hub        clearingHouse
@@ -34,6 +35,8 @@ type World struct {
 }
 
 type sector struct {
+	probeActors       map[int64]*probeActor
+	washed            map[*Entity]uint64
 	linkNode          *Entity
 	district          *Entity
 	coldStore         *Entity
@@ -590,6 +593,10 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 }
 
 func (z *sector) add(p *pilot) {
+	z.syncProbes()
+	if p.systems != nil && p.systems.wash > 0 && !p.Docked {
+		z.applyWash(&p.ship, z.world.hub.nets.tick.Load()+uint64(p.systems.wash))
+	}
 	if len(p.sampling.rows) > 0 {
 		p.sampling.update(z.world.now(), z.realm(), p.Docked || farKind(z.info.Orbit) == abyss, p)
 	}
@@ -639,6 +646,7 @@ func (z *sector) remove(p *pilot) {
 	if z.operator == p.ID {
 		z.operator = ""
 	}
+	delete(z.washed, &p.ship)
 	p.haze = disruption{}
 	p.resetSignals()
 	if len(z.pilots) == 1 {
@@ -927,6 +935,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	}
 	every = max(every, 1)
 	w.mu.RLock()
+	w.ageProbes(w.frame)
 	if w.frame%5 == 0 {
 		w.hub.Lock()
 		w.settleAlliances(w.now())
@@ -1072,6 +1081,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		show(z.gate)
 	}
 	z.showPosts(show)
+	z.showProbes(show)
 	if z.linkNode != nil {
 		show(*z.linkNode)
 	}
@@ -1323,6 +1333,15 @@ func (w *World) Capture() *Image {
 	w.hub.Lock()
 	w.hub.refreshDefense(w.now())
 	snapshot := w.hub.frozen()
+	if len(snapshot.Probes) > 0 {
+		// Live durations advance in simulation ticks. Only the gap between
+		// checkpoints and restoration is measured on the civil clock.
+		stamp := w.gateTime()
+		for id, p := range snapshot.Probes {
+			p.Ends = stamp + int64(p.Left)*TickMS
+			snapshot.Probes[id] = p
+		}
+	}
 	w.hub.Unlock()
 	w.mu.Unlock()
 	ready := time.Now()

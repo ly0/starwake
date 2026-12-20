@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.235.0" />
+    <meta name="application-version" content="0.236.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -116,6 +116,7 @@
     <link rel="stylesheet" href="sovereignty.css" />
     <link rel="stylesheet" href="mandate.css" />
     <link rel="stylesheet" href="interdiction.css" />
+    <link rel="stylesheet" href="probes.css" />
     <link rel="stylesheet" href="fieldguard.css" />
     <link rel="stylesheet" href="silo.css" />
     <link rel="stylesheet" href="relayboard.css" />
@@ -286,6 +287,20 @@
           </button>
           <output aria-live="off"></output>
           <button type="button" data-act="leaveField" title="按当前推力驶离所有重叠场，在场界外预留 250 米。需要重新手动下达起跳命令。">驶出场界</button>
+        </div>
+        <button type="button" id="probe-wave" data-act="probeSignal" aria-label="选中即将引爆的减速探针" hidden>
+          <svg width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke-dasharray="13.708 2"/>
+            <path d="M8 6a7.2 7.2 0 0 0 0 12M16 6a7.2 7.2 0 0 1 0 12M12 7v6m0 2v2" stroke-width="1.6"/>
+          </svg>
+          <b></b><small></small><output aria-live="off"></output>
+        </button>
+        <div id="probe-bank" role="group" aria-label="拦截探针发射器" hidden>
+          <button type="button" data-act="probeShot">
+            <img width="32" height="32" alt=""><b></b><small></small>
+            <span><output aria-live="off"></output><i aria-hidden="true"></i></span><kbd></kbd>
+          </button>
+          <button type="button" data-act="probeLoad" title="装填、补充或更换探针">弹仓</button>
         </div>
         <button type="button" id="field-screen" data-act="fieldScreen" hidden>
           <svg width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">

@@ -108,6 +108,7 @@ type Impact struct {
 // A public field describes visible machinery only. A spectator cannot
 // recover the fitting, cargo, destination, roster or target from this.
 type hullField struct {
+	Left   int    `json:"left,omitempty"`
 	Target string `json:"target,omitempty"`
 	Tuned  bool   `json:"tuned,omitempty"`
 	Ship   string `json:"ship"`

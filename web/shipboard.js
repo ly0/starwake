@@ -5,7 +5,7 @@ import { vehicleSpec, pilotingPod } from './capspec.js'
 import { bank, mounts, casting, catalogue, rackAction } from './systemrack.js'
 import { body, bridge, controlsRead, readings } from './shipdevices.js'
 import { capacitor, control, controlAction } from './systemcontrol.js'
-import { battery } from './gunstock.js'
+import { chamberDevice } from './gunstock.js'
 import { feedAction } from './magazine.js'
 import { team, bay, fleetAction } from './fleetdesk.js'
 import { pressAction, pressChange } from './pressbay.js'
@@ -22,7 +22,7 @@ export function request(c,force=false){
   const active=v.product||Math.abs(panel?.slots?.[v.sysSlot]||0)
   const services=p!=='features'&&(p!=='rack'||bridge(item(s,active))||(!active&&panel?.slots.some(id=>bridge(item(s,Math.abs(id))))))
   const marker=[s.id,s.scene.sector.id,s.scene.sector.orbit,body(s),s.selected,services,s.self.docked,panel?.revision].join('/')
-  const fast=p==='rack'&&!s.self.docked&&battery(item(s,active))
+  const fast=p==='rack'&&!s.self.docked&&chamberDevice(item(s,active))
   if(!force&&v.lastSystems&&now-v.lastSystems<(v.lastMarker===marker?(fast?600:1250):250))return
   v.lastMarker=marker
   v.lastSystems=now
@@ -48,7 +48,7 @@ export function render(s,v,b){
   const head=header(s,v,p)
   if(p!=='rack')return head+({team,bay,industry,features}[p])(s,v,b)
   const k=bank(s,v,b)
-  const live=v.sysMode?v.sysMode==='control':k.installed&&!b.docked||(k.a.branch==='commandHead'||battery(k.a))&&k.installed
+  const live=v.sysMode?v.sysMode==='control':k.installed&&!b.docked||(k.a.branch==='commandHead'||chamberDevice(k.a))&&k.installed
   const switcher=`<div class="ss-switch">${modify('设备目录',{sysMode:'browse'},live?'':'selected')}${modify('操作与补给',{sysMode:'control'},live?'selected':'')}</div>`
   return head+`<div class="ss-workspace" data-key="rack-${k.m.hull}">${mounts(s,b,k)}${casting(s,v,b,k)}<div class="ss-change">${switcher}${live?control(s,v,b,k):catalogue(s,v,b,k)}</div></div>`
 }

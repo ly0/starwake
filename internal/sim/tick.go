@@ -73,6 +73,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	z.disperseBursts()
 	z.atmosphere(frame)
 	z.checkYards(frame)
+	z.syncProbes()
 	z.staffPort()
 	z.catchUpShift(frame)
 	now := z.world.now()
@@ -84,6 +85,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	}
 	z.advanceLinks(now)
 	z.advanceSystems(frame, now)
+	z.triggerProbes(frame)
 	z.advanceSignals(frame, now)
 	for _, p := range z.pilots {
 		if e := p.Emergence; e != nil && (frame-e.Frame > 16 || e.System != z.info.ID || e.To != z.info.Orbit) {

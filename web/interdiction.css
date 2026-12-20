@@ -102,3 +102,28 @@
     font-size: 11px;
   }
 }
+
+#field-contact {
+  container: net-status / inline-size;
+}
+@container net-status (max-width: 314px) {
+  #field-contact [data-act='fieldSource'] svg {
+    display: none;
+  }
+  #field-contact [data-act='fieldSource'] {
+    padding-inline: 5px;
+  }
+  #field-contact output {
+    font-size: 11px;
+    margin-right: 5px;
+  }
+  #field-contact [data-act='leaveField'] {
+    padding-inline: 5px;
+  }
+}
+@container net-status (max-width: 246px) {
+  #field-contact output {
+    white-space: normal;
+    line-height: 1.35;
+  }
+}

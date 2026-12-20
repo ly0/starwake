@@ -134,6 +134,8 @@ func (p *pilot) systemPrice(slot, id int, a *article) systemReadout {
 		v.Block = "设备已离线"
 	} else if why := p.unmet(a.Need); why != "" {
 		v.Block = why
+	} else if probeLauncher(a) && (p.grid.info.Security > 0 || !permittedProbeGrid(p.grid.info.ID, p.grid.info.Orbit)) {
+		v.Block = "拦截探针仅可在零安与虫洞航区使用"
 	} else if a.factor("disallowInEmpireSpace") != 0 && p.grid.info.Security > 0 {
 		v.Block = "只可在零安或无主航区启动"
 	} else if a.factor("disallowInHighSec") != 0 && p.grid.info.Security >= .5 {
@@ -260,6 +262,19 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 					}
 				}
 			}
+			if probeLauncher(a) {
+				q := p.magazine(slot)
+				b := product(q.ID)
+				unit.Gun = &gunSolution{chamberLoad: q, Reload: a.early("reloadTime"), Capacity: roundsIn(a, b), Steps: p.systemLength(a)}
+				if chargeMatches(a, b) {
+					unit.Reach = b.n("radiusM")
+					unit.Buff = systemSteps(b.n("durationMS"))
+					unit.Delay = systemSteps(b.n("delayMS"))
+				}
+				if unit.Block == "" && !p.Docked {
+					unit.Block = z.checkSphere(p, Command{Slot: slot, Pulse: 1, Charge: q.ID, Price: q.Units}, a)
+				}
+			}
 			if heavyBattery(a) {
 				shot := z.mountedSolution(p, z.objects[d.Target], slot, a)
 				unit.Draw = shot.Draw
@@ -271,7 +286,7 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			d.Slots = append(d.Slots, unit)
 		}
 		for id, n := range p.Load {
-			if id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
+			if sphereRound(id) || id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
 				if d.Stock == nil {
 					d.Stock = stockpile{}
 				}

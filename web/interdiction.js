@@ -28,7 +28,9 @@ export function netPanel(root, s) {
       ? '同时位于 ' + v.depth + ' 个场内，显示穿入最深的场'
       : '位于场界以内'
   const radius = (field.radius / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 })
+  const lifespan = obj.kind === 'fieldProbe' && field.left ? Math.ceil(field.left / 5) + ' s' : ''
   const title =
+    (lifespan ? '探针剩余 ' + lifespan + '。' : '') +
     description +
     '。半径 ' +
     radius +
@@ -46,7 +48,7 @@ export function netPanel(root, s) {
   const label = root.querySelector('strong')
   if (label.textContent !== caption + count) label.textContent = caption + count
   const size = root.querySelector('[data-radius]')
-  size.textContent = 'R ' + radius + ' km'
+  size.textContent = 'R ' + radius + ' km' + (lifespan ? ' · ' + lifespan : '')
   const meter = root.querySelector('output')
   meter.textContent = edge + ' ' + distance(v.margin)
   meter.title = title

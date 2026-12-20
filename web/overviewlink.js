@@ -1,11 +1,11 @@
 // Stable v1 wire order, independent of translated labels and catalog order.
 // The maximum packet, including 20 ten-code-point UTF-8 names, stays below
 // the 2 KiB command limit. Do not transmit local geometry, keys or pilot IDs.
-import { getPlan, tabLimit, decodePlan } from './watchplan.js'
+import { allKinds, getPlan, tabLimit, decodePlan } from './watchplan.js'
 import { planKey, readDesk } from './watchlayout.js'
 
 const kinds =
-  'billow pylon coffer remnant hole rail cloud archive quarry habitat depot landmark beacon ferry siphon echo breach flotsam wreck relay raider warden station gate vacant player drone guard pirate trader asteroid'.split(
+  'billow pylon coffer remnant hole rail cloud archive quarry habitat depot landmark beacon ferry siphon echo breach flotsam wreck relay raider warden station gate vacant player drone guard pirate trader asteroid fieldProbe'.split(
     ' ',
   )
 const fields =
@@ -43,8 +43,14 @@ export function encodeOverview(library, layout = { windows: [] }) {
   const enc = new TextEncoder()
   for (const p of plans) {
     const name = enc.encode(p.name)
-    let mask = 0
+    // The last legacy bit is the probe. Two unused bits of the site
+    // options now carry the separate sovereignty and customs contacts.
+    let mask = 0, extension = 0
     for (const key of p.types) {
+      if (key === 'signalNode' || key === 'silo') {
+        extension |= key === 'signalNode' ? 64 : 128
+        continue
+      }
       const n = kinds.indexOf(key)
       valid(n >= 0)
       mask |= 1 << n
@@ -61,7 +67,7 @@ export function encodeOverview(library, layout = { windows: [] }) {
     const b =
       interest.indexOf(p.interest || 'all') |
       (shading.indexOf(p.shading || 'none') << 2) |
-      (sites.indexOf(p.destination) << 4)
+      (sites.indexOf(p.destination) << 4) | extension
     while (selected.length < 4) selected.push(0)
     bytes.push(
       name.length,
@@ -133,6 +139,9 @@ export function decodeOverview(code) {
       const a = read(),
         b = read(),
         range = read() | (read() << 8)
+      if (b & 64) types.push('signalNode')
+      if (b & 128) types.push('silo')
+      types.sort((x, y) => allKinds.indexOf(x) - allKinds.indexOf(y))
       plans.push({
         name,
         types,

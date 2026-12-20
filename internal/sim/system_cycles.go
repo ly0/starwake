@@ -203,6 +203,10 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 	if !counterRole(a.Role) {
 		p.uncover()
 	}
+	if probeLauncher(a) {
+		z.releaseSphere(p, r)
+		return
+	}
 	if a.Role == stabilizerRole {
 		p.notice(fmt.Sprintf("稳芯生效 %.1f 秒 · 核心 %d 点，干扰 %d 点", float64(r.Left)*flightStep, p.coreStrength(), p.pointPressure()))
 		return
@@ -269,6 +273,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 		}
 		k.anchor = max(0, k.anchor-1)
 		k.snare = max(0, k.snare-1)
+		k.wash = max(0, k.wash-1)
 		k.arrest = max(0, k.arrest-1)
 		k.exhaust = max(0, k.exhaust-1)
 		live := k.buffs[:0]

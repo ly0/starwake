@@ -1,4 +1,4 @@
-import {battery, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
+import {battery, probeDescription, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
 // Both the trading window and the offline guide read the public subset of the
 // server catalogue. A route is an acquisition hint, never a live site location.
 const sources = new WeakMap()
@@ -110,7 +110,15 @@ export function originOf(book, a) {
   } else if(a.group==='capital'){
     const fuel=a.stats?.fuelItem
     const matching=fn=>book.articles.filter(fn).map(x=>x.id)
-    if(ordnance(a)){
+    if(a.branch==='sphereRound'){
+      headline='港务采购 · 拦截探针'
+      hint=probeDescription(a)+' 从随舰货舱装入发射器。'
+      kit=matching(x=>fitsCharge(x,a))
+    }else if(a.role==='sphereBay'){
+      headline='港务采购 · 拦截探针发射器'
+      hint='拦截驱逐舰高槽限装 1 件。发射点固定，本舰与友军同样受影响。'
+      kit=matching(x=>fitsCharge(a,x))
+    }else if(ordnance(a)){
       headline='港务采购 · '+stockTypes[a.role]
       hint='先将补给装入随舰货舱，再在舰载系统选择对应的武器槽位装填。'
       if(crystal(a)) hint+=a.flight.flags.crystalsGetDamaged?' 已磨损的晶体只能继续使用或销毁。':' 这种晶体可以重复使用。'

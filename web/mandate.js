@@ -185,6 +185,7 @@ export function warrant(s, e, consentOnly = false) {
   const protection = hostile && objectiveGuard(s.scene?.rift?.objective, e)
   if (!blocked && protection) blocked = '目标受保护 · ' + protection.reason
   if (!blocked && hostile && e.immortal) blocked = '目标受保护，无法交战'
+  if(!blocked&&e.kind==='fieldProbe')blocked='拦截探针免疫定向火力'
   if(!blocked&&managed&&e.immortal)blocked='设施处于保护期'
   if(!blocked&&managed&&e.principal===s.id)blocked='不能对自己的设施交战'
   const debris = e.kind === 'wreck' || e.kind === 'flotsam'

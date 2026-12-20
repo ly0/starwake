@@ -4,11 +4,13 @@ import { slots, hotkey, labelOf } from './fitdata.js'
 import { tile } from './fitmedia.js'
 import { plate, preflight } from './batchcard.js'
 import { capital, carriers, at, readUnit, duration, phase, clockText, reach, sec, readings } from './shipdevices.js'
-import { fitsCharge, battery, instrumentUse } from './gunstock.js'
+import { fitsCharge, chamberDevice, instrumentUse } from './gunstock.js'
+import { probePlot } from './probes.js'
 import { shotPlot } from './gunneryplot.js'
 import { highlights, useText } from './systemroles.js'
 
 const branches={
+  sphereBay:'拦截探针发射器',
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
   realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',stabilizer:'跃迁核心稳定器',
 }
@@ -57,7 +59,7 @@ function fitDelta(s,m,a,slot,b) {
   }
 }
 export function counterInstall(s,m,a,slot,b) {
-  if(slot<0||!['stabilizer','nullifier'].includes(a.role))return {}
+  if(slot<0||!['stabilizer','nullifier','sphereBay'].includes(a.role))return {}
   const occupied=m.slots.findIndex((id,i)=>i!==slot&&id&&item(s,Math.abs(id))?.role===a.role)
   if(occupied>=0)return {physical:'同系列限装 1 件。请先卸下或替换'+labelOf(occupied)+'的设备'}
   const delta=fitDelta(s,m,a,slot,b)
@@ -118,7 +120,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const oldUnit = item(s,Math.abs(m.slots[slot] || 0))
   const reading = readUnit(s,slot)
   const ready = reading?.gun && reading.unit===oldUnit?.id && readings(s)?.revision===m.revision
-  const loaded = !battery(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
+  const loaded = !chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
   const why=!m.fitted?'请先在常规装配启用槽位':!carriers(a,m.hull)?'当前舰型无法使用此设备':slot<0?'当前舰船没有'+rack:
     conflict?'请在常规装配中先卸下'+esc(s.catalog.hardware[conflict].name):
     !installed&&limits.physical?limits.physical:
@@ -178,7 +180,7 @@ export function casting(s,v,b,k){
   const cost=instrumentUse(s,m.hull,a,b.ranks)
   const base=[slots[spec.rack-1],dots(cost.cpu)+' tf',dots(cost.mw)+' MW',cubic(a.volume)]
   const d=readings(s)
-  const plot=u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
+  const plot=a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
   return `<article class="ss-cast" data-key="details-${a.id}">
     <header><h3>${esc(a.name)}</h3><span class="${installed&&m.slots[slot]>0?'ct-good':''}">${head}</span></header>${mount}
     <div class="ss-bill">${base.join('<i></i>')}</div>
@@ -202,7 +204,7 @@ export function rackAction(op,x,c){
     if(!pick)return c.open('ship',{tab:'outfit',item:m.hull})
     v.sysSlot=x.i
     v.product=pick
-    v.sysMode=x.product&&(!b.docked||battery(item(s,x.product)))?'control':'browse'
+    v.sysMode=x.product&&(!b.docked||chamberDevice(item(s,x.product)))?'control':'browse'
     if(x.product&&!k.list.some(a=>a.id===pick))Object.assign(v.fields??={}, {sysKind:'',sysSearch:'',sysClass:'ready'})
   }else if(op==='device'){
     const a=item(s,x.product)

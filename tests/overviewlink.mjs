@@ -21,6 +21,11 @@ import {
 } from '../web/overviewlink.js'
 import { previousDesk, snapshotDesk, appendPlans, writeDesk } from '../web/overviewtransfer.js'
 
+for (const types of [['fieldProbe'], ['silo'], ['signalNode'], ['fieldProbe', 'silo', 'signalNode']]) {
+  const packed = encodeOverview({ plans: [{ ...patterns[0], types }], active: 0 })
+  assert.deepEqual(decodeOverview(packed).library.plans[0].types.slice().sort(), types.slice().sort())
+}
+
 const library = { plans: patterns, active: 1 }
 const layout = readDesk(
   JSON.stringify({

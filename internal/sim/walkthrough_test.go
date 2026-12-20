@@ -42,6 +42,25 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, p, q)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "sphereDock" || stage == "sphere" || stage == "sphereWeb" || stage == "sphereBanned" {
+		*clock = time.Now().Unix()
+		round, sys := broadSphere, 1090
+		switch stage {
+		case "sphereDock":
+			round = 0
+		case "sphereWeb":
+			round = washSphere
+		case "sphereBanned":
+			sys = 0
+		}
+		a, b := dictorPair(t, w, ids, sys, 52, round, stage == "sphereDock")
+		if stage == "sphere" {
+			supplyShip(t, a, washSphere, 10)
+			supplyShip(t, a, narrowSphere, 7)
+		}
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "stability" || stage == "stabilityDock" {
 		*clock = time.Now().Unix()
 		a, b := stablePair(t, w, ids, stage == "stabilityDock")

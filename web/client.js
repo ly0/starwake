@@ -1,4 +1,5 @@
 import { coolingBerth, portWarning } from './berthwatch.js'
+import { probeStrip } from './probes.js'
 import { fieldStrip } from './fieldguard.js'
 import { netPanel, diverted } from './interdiction.js'
 import { flightControl } from './flightcontrol.js'
@@ -1342,6 +1343,7 @@ function receiveSelf(m) {
   netPanel($('#field-contact'),s)
   fieldStrip($('#field-screen'),s)
   fieldStrip($('#core-stabilizer'),s,true)
+  probeStrip($('#probe-bank'),$('#probe-wave'),s)
   watchField(s, updateDOM)
   interference(m, updateDOM)
   paintReceivers()
@@ -2204,6 +2206,12 @@ function act(op, subject, offsetKM = 0) {
     return siloDecision(s, id, send, toast, guide)
   }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if (op === 'probeShot' || op === 'probeLoad') return circuits.probe($('#probe-bank').dataset.binding,op === 'probeLoad')
+  if (op === 'probeSignal') {
+    const source=$('#probe-wave').dataset.source
+    if (s.scene?.fields?.some(f=>f.ship===source&&f.kind==='stasisWave'))select(source)
+    return
+  }
   if (op === 'warpCore') return circuits.screen($('#core-stabilizer').dataset.binding,true)
   if (op === 'fieldScreen') return circuits.screen($('#field-screen').dataset.binding)
   if (op === 'fieldSource') {

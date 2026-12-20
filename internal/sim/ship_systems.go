@@ -89,13 +89,14 @@ type systemView struct {
 	Anchor   int          `json:"anchor,omitempty"`
 	Exhaust  int          `json:"exhaust,omitempty"`
 	Snare    int          `json:"snare,omitempty"`
+	Wash     int          `json:"wash,omitempty"`
 	Arrest   int          `json:"arrest,omitempty"`
 }
 type shipController struct {
-	hull                           int
-	slots                          [firstRig]systemRun
-	buffs                          []fleetBoost
-	anchor, exhaust, snare, arrest int
+	hull                                 int
+	slots                                [firstRig]systemRun
+	buffs                                []fleetBoost
+	anchor, exhaust, snare, arrest, wash int
 }
 
 func (p *pilot) controller() *shipController {
@@ -112,7 +113,7 @@ func (p *pilot) controlView(save bool) *systemView {
 	if k == nil {
 		return nil
 	}
-	v := &systemView{Hull: k.hull, Anchor: k.anchor, Exhaust: k.exhaust, Snare: k.snare, Arrest: k.arrest, Buffs: slices.Clone(k.buffs)}
+	v := &systemView{Hull: k.hull, Anchor: k.anchor, Exhaust: k.exhaust, Snare: k.snare, Wash: k.wash, Arrest: k.arrest, Buffs: slices.Clone(k.buffs)}
 	for i := range k.slots {
 		r := k.slots[i].runRecord
 		if r.ID == 0 {
@@ -130,7 +131,7 @@ func (p *pilot) controlView(save bool) *systemView {
 		}
 		v.Runs = append(v.Runs, r)
 	}
-	if len(v.Runs)+len(v.Buffs)+v.Anchor+v.Snare+v.Exhaust+v.Arrest == 0 {
+	if len(v.Runs)+len(v.Buffs)+v.Anchor+v.Wash+v.Snare+v.Exhaust+v.Arrest == 0 {
 		return nil
 	}
 	if !save {
@@ -160,6 +161,10 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	k.anchor = max(0, v.Anchor-gap)
 	k.exhaust = max(0, v.Exhaust-gap)
 	k.snare = max(0, v.Snare-gap)
+	if v.Wash < 0 || v.Wash > systemSteps(product(washSphere).n("durationMS")) {
+		return false
+	}
+	k.wash = max(0, v.Wash-gap)
 	k.arrest = max(0, v.Arrest-gap)
 	var used [firstRig]bool
 	for _, r := range v.Runs {
@@ -168,6 +173,15 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 		if a != nil && counterRole(a.Role) {
 			limit = p.systemLength(a)
 			if r.Length != limit || r.Charge != 0 || r.Gate != 0 || r.System != 0 || r.Delay != 0 || r.Left > 0 && r.Cool != p.systemCooldown(a) || r.Left == 0 && !r.Cold {
+				return false
+			}
+		}
+		if probeLauncher(a) {
+			limit = p.systemLength(a)
+			if r.Reloading {
+				limit = a.early("reloadTime")
+			}
+			if r.Length != limit || !r.Cold || r.Delay != 0 || r.Gate != 0 || r.System != 0 || r.Cool != 0 || !sphereRound(r.Charge) {
 				return false
 			}
 		}
@@ -184,7 +198,7 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 			r.Key < 1 || r.Key >= 1<<52 || r.Length < 1 || r.Length > limit || r.Left < 0 || r.Left > r.Length || r.Delay < 0 || r.Delay > limit || r.Cool < 0 || r.Cool > maximum {
 			return false
 		}
-		if r.Ramp < 0 || r.Ramp > 100 || (r.Ramp != 0 && a.Role != "tideGun") || r.Reloading && !heavyBattery(a) {
+		if r.Ramp < 0 || r.Ramp > 100 || (r.Ramp != 0 && a.Role != "tideGun") || r.Reloading && !chamberDevice(a) {
 			return false
 		}
 		if !slices.Contains(a.Flight.Ships, p.Active) || a.n("rack") != position(r.Slot)+1 ||
@@ -482,7 +496,11 @@ func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
 	if heavyBattery(a) {
 		return z.startBattery(p, a, c, 0)
 	}
-	if a.Branch == "commandHead" {
+	if probeLauncher(a) {
+		if why := z.checkSphere(p, c, a); why != "" {
+			return why
+		}
+	} else if a.Branch == "commandHead" {
 		b := product(c.Charge)
 		if b == nil || b.Branch != "orderAmmo" || b.Flight.Family != a.n("chargeType") {
 			return "请装入与该脉冲匹配的装药"
@@ -534,7 +552,7 @@ func (z *sector) igniteSystem(p *pilot, c Command, a *article) string {
 }
 
 func (k *shipController) idle() bool {
-	if k.anchor+k.exhaust+k.arrest+k.snare+len(k.buffs) > 0 {
+	if k.anchor+k.exhaust+k.arrest+k.snare+k.wash+len(k.buffs) > 0 {
 		return false
 	}
 	for i := range k.slots {

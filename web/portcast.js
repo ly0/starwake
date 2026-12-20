@@ -44,7 +44,7 @@ function casting(key) {
   else {
     c = { use: 0 }
     c.ready = modelRequest(
-      (key >= 7600 ? '/art/soundings/' : '/art/mill/') + key + '.bin',
+      (key >= 7600 && key <= 7630 ? '/art/soundings/' : '/art/mill/') + key + '.bin',
       async (r) => {
         if (!r.ok) throw Error('模型读取失败')
         const { parts, eye } = unpackCasting(await r.arrayBuffer(), 10000 + key)

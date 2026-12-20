@@ -15,7 +15,7 @@ const vertexShader = `
 `
 const fragmentShader = `
   varying vec3 at,eye;
-  uniform float clock,heat,scale,interest;
+  uniform float clock,heat,scale,interest,preheat;
   float strand(float t,float width){
     float aa=clamp(fwidth(t),.00006,.28);
     float dx=abs(fract(t+.5)-.5);
@@ -59,6 +59,16 @@ const fragmentShader = `
     color+=pearl*(.48*lineA*lineB);
     color+=pearl*(.68*thin+.15*band*mist+.08*contour);
     color+=deep*(.02*mist+.052*silk)*(1.-glow);
+    // A live countdown is projected onto the fixed surface. Never shrink
+    // the sphere itself: the impulse samples the whole radius at ignition.
+    if(preheat>=0.){
+      float arc=abs(dot(p,normalize(vec3(.19,.8,-.54))));
+      float echo=1.-smoothstep(.005,.04,abs(arc-1.+preheat));
+      float sweep=.6+.4*cos(arc*26.-clock*2.);
+      float stripe=.36*strand(arc*4.,.01)*sweep;
+      color=vec3(1.,.42,.13)*(.02+.32*glow+.04*mist+stripe+.064*sweep)
+        + vec3(1.,.78,.49)*(.4*echo+.67*thin+lineB*.12);
+    }
     float visible=gl_FrontFacing?1.:.58;
     // The near clipping plane should never flare when the camera
     // crosses the spherical rim. Keep the opposite face in sight.
@@ -71,7 +81,13 @@ function shell() {
   const mesh = new T.Mesh(
     sphere,
     new T.ShaderMaterial({
-      uniforms: { clock: { value: 0 }, heat: { value: 0 }, scale: { value: 1 }, interest: { value: 0 } },
+      uniforms: {
+        preheat: { value: -1 },
+        clock: { value: 0 },
+        heat: { value: 0 },
+        scale: { value: 1 },
+        interest: { value: 0 },
+      },
       transparent: true,
       depthWrite: false,
       depthTest: true,
@@ -97,7 +113,7 @@ export function netGlass(scene) {
   function draw(s, actors, t, quiet) {
     epoch++
     for (const f of s.scene?.fields ?? []) {
-      if (f.kind !== 'interdiction' || !(f.radius > 0)) continue
+      if ((f.kind !== 'interdiction' && f.kind !== 'stasisWave') || !(f.radius > 0)) continue
       const obj = actors.get(f.ship)?.obj
       if (!obj) continue
       let entry = shells.get(f.ship)
@@ -114,6 +130,7 @@ export function netGlass(scene) {
       m.scale.setScalar(radius)
       const u = m.material.uniforms
       u.interest.value = s.selected === f.ship || s.self.interdiction?.source === f.ship ? 1 : 0
+      u.preheat.value = f.kind === 'stasisWave' ? (f.charge || 0) / 100 : -1
       u.scale.value = radius
       u.heat.value = quiet ? 1 : Math.min(1, 0.4 + Math.max(0, t - entry.first) * 0.8)
       u.clock.value = quiet ? 0 : t % 6400
