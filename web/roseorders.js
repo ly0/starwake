@@ -1,3 +1,4 @@
+import { coolingBerth } from './berthwatch.js'
 // A hold is a preview. Retain only a grid address and target identity,
 // never a row index or a live selection that can change during a drag.
 import { fieldSubject } from './fieldmenu.js'
@@ -154,7 +155,7 @@ function primary(s, e) {
         '前往 ' +
           (stars[e.variant - 1]?.name || '另一星系') +
           ' · ' +
-          (gateReadout(e, s.self.gateWait)?.next || '接近后过门'),
+          (gateReadout(e, coolingBerth(s))?.next || '接近后过门'),
       )
     case 'asteroid':
       return option(

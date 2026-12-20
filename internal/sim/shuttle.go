@@ -121,7 +121,7 @@ func (w *World) completeShuttle(p *pilot) bool {
 		}
 	}
 	if p.inCapsule() != t.PodOnly {
-		p.TransferUntil = w.now() + capsuleTransferSeconds
+		p.vehicleHandover("board", w.now())
 	}
 	originName := p.DockName
 	p.parkHull(p.Active, next)

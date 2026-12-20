@@ -45,7 +45,7 @@ func (p *pilot) offersBays() int {
 	return flags
 }
 func (p *pilot) besideBay(now int64) bool {
-	return !p.Docked && p.Hull > 0 && !p.masked() && !p.receiving() && !p.crossing() && !p.veiled() && p.SlingMS == 0 && p.GateWait == 0 && p.Action != "slip" && p.Action != "spool" && p.Action != "jump" && p.TransferUntil <= now && p.Shuttle.Total == 0 && !p.grid.separate() && farKind(p.grid.info.Orbit) != abyss && p.run == nil && p.practice == nil && p.launch == nil
+	return !p.Docked && p.Hull > 0 && !p.masked() && !p.receiving() && !p.crossing() && !p.veiled() && p.SlingMS == 0 && p.handoffLeft() == 0 && p.Action != "slip" && p.Action != "spool" && p.Action != "jump" && p.TransferUntil <= now && p.Shuttle.Total == 0 && !p.grid.separate() && farKind(p.grid.info.Orbit) != abyss && p.run == nil && p.practice == nil && p.launch == nil
 }
 func (p *pilot) getBay(q *pilot, party []string, now int64) int {
 	if p == nil || q == nil || p == q || q.service.mask == 0 || q.Active != q.service.hull || p.grid != q.grid ||

@@ -123,6 +123,7 @@ async function teamUp(a,pilot,companion,name,third=false){
     b.send('fleet',{text:name})
   }
   await a.wait(n=>messages.fleet?.members?.length===n,third?3:2)
+  await Promise.all([a,q].map(x=>x.wait(()=>!messages.self.change)))
   return q
 }
 const confirm=async a=>a.click('#dialog [data-do=yes]')

@@ -309,7 +309,7 @@ func (z *sector) eject(p *pilot, now int64) string {
 	hq.Unlock()
 	z.attachVacant(v)
 	p.separateCapsule(e.RimM)
-	p.TransferUntil = now + capsuleTransferSeconds
+	p.vehicleHandover("pod", now)
 	p.Escape = &escapeReport{At: now, Mode: "eject", Home: p.homePort(), Hull: id, HullRef: v.Body.ID}
 	p.write(now, "站外弹射 · "+h.Name, 0)
 	return "已弹射 · " + h.Name + " 留在太空，其他驾驶员可以登舰"
@@ -444,7 +444,7 @@ func (z *sector) embark(p, q *pilot, v *adriftHull, now int64, old int) string {
 	p.normalizeBreach()
 	p.Energy = v.Charge
 	p.velocityAt(axis3{v.Drift[0], v.Drift[1], v.Drift[2]})
-	p.TransferUntil = now + capsuleTransferSeconds
+	p.vehicleHandover("board", now)
 	p.write(now, "太空登舰 · "+codex.Hulls[e.Class].Name, 0)
 	if len(p.Lockers) > old {
 		p.notice("同型舰已原地封存，可在医疗母港页查看")

@@ -1934,7 +1934,7 @@ function commands() {
       ? ' · ' + legal.short
       : ''
   const activity = portActivity(e) || attentionText[legal?.pressure]
-  const gateInfo = gateReadout(e, s.self?.gateWait)
+  const gateInfo = gateReadout(e, coolingBerth(s))
   const denied = localStation && stationIssue(s)
   const rangeLine = wharf
     ? '距引航标 ' + dist(e.distance) + ' · ' +

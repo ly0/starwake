@@ -210,7 +210,7 @@ func (t *workTx) jumpToBay(c Command) string {
 		p.Docked = false
 		p.DockName = ""
 		p.Citadel = 0
-		p.TransferUntil = now + capsuleTransferSeconds
+		p.vehicleHandover("mobile", now)
 		z.world.placeInRealm(p, mouth{q.grid.realm(), q.grid.info.Orbit}, at)
 		p.clearSavedFix()
 		p.guardJump(now)

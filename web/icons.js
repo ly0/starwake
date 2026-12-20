@@ -1,6 +1,7 @@
 import { silhouette, shipShapes } from './fleetshapes.js'
 // A shared 24-unit icon grid keeps the small tactical symbols legible.
 const shapes = {
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 5v7l4 3',
   panelLeft: 'M2 4h20v16H2zM9 4v16M5.5 7v10',
   panelBelow: 'M2 4h20v16H2zM2 13h20M6 16.5h12',
   convoy: 'M3 8h16l-4-4m6 12H5l4 4M3 12h5m8 0h5M10 12l2-2 2 2-2 2z',

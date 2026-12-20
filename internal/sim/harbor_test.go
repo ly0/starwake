@@ -264,6 +264,14 @@ func TestHarborScienceAndBiology(t *testing.T) {
 	if p.Institute.attributes(*clock)[2] != 20 || p.Institute.Cooldown != 0 {
 		t.Fatal("swap")
 	}
+	if p.Change != (handover{"swap", handoffTicks}) {
+		t.Fatal("local clone transfer", p.Change)
+	}
+	denyDeck(t, w, p, 0, workRequest{Action: "swap", Node: 1})
+	if p.Institute.attributes(*clock)[2] != 20 {
+		t.Fatal("second body change during handover")
+	}
+	steps(w, handoffTicks)
 	doDeck(t, w, p, 0, workRequest{Action: "swap", Node: 1})
 	for _, id := range byBranch["dose"] {
 		d := product(id)

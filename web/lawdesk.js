@@ -173,16 +173,18 @@ export function lawDesk(s, { send, select, route, toast }) {
       note: offer ? '邀请 30 秒有效' : '剩余 ' + ruleTime(ref - at()),
       details: [
         '双方同意后，彼此可以合法交战 5 分钟，每次对舰激活会续期。此许可不向其他舰队成员开放。',
+        '接受邀请不解除离港保护。仍受保护的舰船暂时不能被锁定。',
         '舰船和货物存在实际损失。交战后 60 秒内仍无法停靠或过门。',
       ],
       agree: offer ? '发送邀请' : '同意交战',
       check: () => {
         const e = s.entities.find((a) => a.id === target)
+        const agreement = warrant(s, e, true)
         return (
           e?.kind === 'player' &&
           !e.flag &&
-          !warrant(s, e)?.blocked &&
-          !warrant(s, e)?.right &&
+          !agreement?.blocked &&
+          !agreement?.right &&
           allowed(s) &&
           (offer
             ? s.selected === target
@@ -296,7 +298,7 @@ export function lawDesk(s, { send, select, route, toast }) {
       law = m.law || {},
       invite = m.invite
     const tiles = []
-    if (m.portClock) tiles.push(portSeal(m))
+    if (m.portClock || m.change || m.gateWait) tiles.push(portSeal(m))
     function item(key, label, time, help, op = 'law') {
       tiles.push(
         `<button type="button" data-act="${op}" class="seal-${key}" title="${esc(help)}"><strong>${label}</strong>${time ? '<time>' + ruleTime(time) + '</time>' : ''}</button>`,

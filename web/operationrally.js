@@ -1,3 +1,4 @@
+import { crewWarning } from './berthwatch.js'
 import {tab,go,icon,esc,stars,remaining,empty} from './chartkit.js'
 
 const roles=['火力','维修','供电','破译','采掘','运输','打捞']
@@ -70,7 +71,7 @@ export function actionRally(cmd,x,c) {
     c.refresh()
   }
   if(x.mode==='role'||x.mode==='close')return dispatch()
-  const share='入队后队员可见彼此位置，舰队享有队友的残骸取货权限。'
+  const share='首次组队或入队需交接 10 秒。入队后队员可见彼此位置，舰队享有队友的残骸取货权限。'
   if(x.mode==='join'){
     return c.confirm('加入公开舰队',`加入 ${ad.name} 的「${r.name}」队伍，担任${duty(payload.slot)}。集合处为${stars[ad.star].name}。${share}`,dispatch,'确认入队')
   }
@@ -86,7 +87,7 @@ function card(x,s,b,v,l,now,photo){
   const meter=x.roles.map((n,i)=>n?`<span>${roles[i]} <b>${n}</b></span>`:'').join('')
   const info=x.star===b.star?group('查看行动',r,''):go('map','规划航线',{tab:'planner',item:x.star})
   const ready=x.until>now
-  const reason=v.rallyBusy?'处理中':!ready?'已过期':s.fleet?.code?'已有舰队':x.count>=l.limit?'已满':l.barred||''
+  const reason=v.rallyBusy?'处理中':!ready?'已过期':s.fleet?.code?'已有舰队':x.count>=l.limit?'已满':l.barred||crewWarning(s)
   const button=(mode,title,style='',why='')=>tab('rallySend',title,{mode,ref:x.id},style,why||v.rallyBusy&&'处理中')
   const controls=x.aboard?go('fleet','舰队窗口')+(x.mine?button('close','撤下招募','or-down'):''):
     button('join',reason||'以'+duty(v.rallyRole||1)+'加入','op-primary',reason)
@@ -106,7 +107,7 @@ export function rallyDesk(s,b,v,now,photo){
   const r=stage(v,b)
   const groupBlocked=s.fleet?.members?.length>1
   const picker=v.rallyChoose?`<div class="or-picker">${b.rows.filter(publicPlan).map(x=>tab('rallySelect',esc(x.name),{key:'plan',value:x.id},r.id===x.id?'on':x.need?'unavailable':'')).join('')}</div>`:''
-  const disabled=l.barred||r.need||v.rallyBusy&&'处理中'
+  const disabled=l.barred||r.need||(!s.fleet?.code&&crewWarning(s))||v.rallyBusy&&'处理中'
   const draft=!my&&v.rallyDraft&&!groupBlocked?`<section class="or-draft">
    <div class="or-flex"><small>招募行动</small>${tab('rallyToggle',esc(r.name)+'　▾',{list:true},'or-plan')}
      <span>${regionName(b.star)}　·　${r.team>1?'推荐 '+r.team+' 人':'可单人'}</span></div>

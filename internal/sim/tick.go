@@ -138,6 +138,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 			z.world.checkManifest(p, z.world.now())
 		}
 		z.expireArrival(p)
+		if p.changeUntil != 0 {
+			p.ageHandover(z.world.gateTime(), 1)
+		}
 		if p.portUntil != 0 {
 			p.agePortClock(z.world.gateTime(), 1)
 		}
@@ -365,7 +368,7 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 		return
 	case "jump":
 		radius = gateUseKM + e.rim() + p.ship.rim()
-		if p.GateWait > 0 {
+		if p.handoffLeft() > 0 {
 			// Steer and brake while the receiver is still completing its
 			// handoff. A completed return expires on the next allowed tick.
 			if centerDistance(&p.ship, e) <= radius && p.velocity == (axis3{}) {
@@ -469,7 +472,7 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 	case "dock":
 		// Reaching the lip before the session changes is not a clearance.
 		// Keep the accepted order. Revalidate it on every subsequent step.
-		if p.PortClock.Hold > 0 {
+		if p.handoffLeft() > 0 {
 			p.alongside = true
 			return
 		}

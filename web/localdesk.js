@@ -1,3 +1,4 @@
+import { coolingBerth } from './berthwatch.js'
 import { icon, escapeHTML as esc, dist } from './icons.js'
 import { personalLabel, personalMark } from './relations.js'
 import { localStatus, warrant, patrolOn, contactPressure, attentionText } from './mandate.js'
@@ -18,7 +19,7 @@ const strip = `<button type="button" id="veil-open" data-veil="show" title="${ti
   ${icon('down', 13)}</button>`
 const throatStrip = strip.replace('离门保护','抵达保护').replace(tip,'虫洞抵达后最多隐匿 60 秒。点击查看详情')
 const relayStrip = strip.replace('离门保护','跃桥保护').replace(tip,'离开跃桥后最多隐匿 60 秒。点击查看详情')
-const handoff = `<span id="veil-handoff" title="抵达后 10 秒内不能再次穿越">${ring('gate', 'gate')}<span data-queued></span> <b data-clock="gate"></b> s</span>`
+const handoff = `<span id="veil-handoff" title="交接完成后才能过门">${ring('gate', 'gate')}<span data-queued></span> <b data-clock="gate"></b> s</span>`
 const head = (kind, name) => `<header class="veil-top">${icon(kind, 20)}
   <h2 id="veil-title">${name}</h2>
   <button type="button" data-veil="close" title="关闭 [Esc]" aria-label="关闭" autofocus>${icon('close', 17)}</button></header>`
@@ -164,7 +165,7 @@ export function localDesk(s, { panel, select, send, toast }) {
   let release
   const hidden=()=>s.features?.gateVeil && graceTicks(s) || 0
   const available=()=>s.features?.gateVeil && Array.isArray(s.scene?.local)
-  const wait=()=>s.self?.gateWait || 0
+  const wait=()=>s.self?.action==='jump' ? coolingBerth(s) : s.self?.gateWait || 0
   const find=(q)=>desk.querySelector(q)
   function visible(e) {
     return e.kind==='player' && !e.remote && e.id!==s.id && (!e.docked || s.me?.docked) && e.action!=='cross' && s.me?.action!=='cross'

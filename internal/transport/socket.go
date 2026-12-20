@@ -37,7 +37,7 @@ type peer struct {
 	pilot       *account
 	team        string               // owned by server.fleets
 	support     watchState           // owned by server.fleets
-	seat        int                  // stable while in a fleet, under fleets.mu
+	seat        int                  // assigned by the fleet, under fleets.mu
 	invitations map[*peer]invitation // sender's outstanding offers, under fleets.mu
 	conn        *websocket.Conn
 	queue       chan packet
@@ -132,7 +132,7 @@ func welcome(id, name string, online int64) map[string]any {
 		"keelRadii":     sim.KeelRadii(),
 		"flightBounds":  sim.FlightBounds(),
 		"responseGuide": sim.ResponseGuide(),
-		"features":      map[string]bool{"fleetAid": true, "overviewLinks": true, "squadVector": true, "fireBands": true, "offsetMove": true, "portbook": true, "passenger": true, "playerWrecks": true, "capsule": true, "wakes": true, "solidApproach": true, "trim": true, "inertia": true, "wing": true, "pilotage": true, "gateCenter": true, "outerRange": true, "markSlip": true, "rangeSlip": true, "movingSweep": true, "relaySurvey": true, "rescue": true, "designs": true, "lightRun": true, "keel": true, "targeting": true, "lockBox": true, "guidedDrive": true, "mining": true, "berthing": true, "stores": true, "castoff": true, "gateFlight": true, "justice": true, "emitters": true, "safety": true, "privateMarks": true, "gateVeil": true, "gateRim": true, "policeWatch": true, "publicHulls": true, "equipment": true, "skillbooks": true, "studyPlans": true, "equipmentMarket": true, "stationQuotes": true, "partCompare": true, "industryPrints": true, "shipMarket": true, "fleetRegister": true, "enrollment": true, "workshop": true, "operations": true, "rally": true},
+		"features":      map[string]bool{"fleetSeat": true, "fleetAid": true, "overviewLinks": true, "squadVector": true, "fireBands": true, "offsetMove": true, "portbook": true, "passenger": true, "playerWrecks": true, "capsule": true, "wakes": true, "solidApproach": true, "trim": true, "inertia": true, "wing": true, "pilotage": true, "gateCenter": true, "outerRange": true, "markSlip": true, "rangeSlip": true, "movingSweep": true, "relaySurvey": true, "rescue": true, "designs": true, "lightRun": true, "keel": true, "targeting": true, "lockBox": true, "guidedDrive": true, "mining": true, "berthing": true, "stores": true, "castoff": true, "gateFlight": true, "justice": true, "emitters": true, "safety": true, "privateMarks": true, "gateVeil": true, "gateRim": true, "policeWatch": true, "publicHulls": true, "equipment": true, "skillbooks": true, "studyPlans": true, "equipmentMarket": true, "stationQuotes": true, "partCompare": true, "industryPrints": true, "shipMarket": true, "fleetRegister": true, "enrollment": true, "workshop": true, "operations": true, "rally": true},
 	}
 }
 
@@ -392,6 +392,9 @@ func (p *peer) read() {
 			s.fleets.refresh(p, true)
 		case "fleet":
 			s.fleets.change(p, m.Text)
+		case "fleetSeat":
+			s.fleets.moveSeat(p, m.Command, now)
+			s.commands.Add(1)
 		case "rally":
 			s.fleets.rallyOrder(p, m.Command, now)
 			s.commands.Add(1)

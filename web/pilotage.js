@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 // A single tug appointment. A source, launch ticket and destination must
 // all match before asking the server to move the ship. Rendering and camera
 // changes never imply agreement to jump, dock, or take another leg.
@@ -104,7 +105,7 @@ function clearance(s, hub, d) {
   const m = s.self
   if (s.brief?.trial) return '请先结束计时航程'
   if (!s.me || !hub) return '等待航区数据'
-  if (m.docked && m.portClock?.hold) return '泊位交接中 · ' + Math.ceil(m.portClock.hold / 5) + ' s'
+  if (m.docked && coolingBerth(s)) return portWarning(s)
   if (m.docked && s.brief?.career?.transferUntil > s.now()) return '切换载具中'
   if (!m.docked && m.action !== 'idle') return '请先停船'
   if (!closeIn(s, hub)) return '距设施 14 km 内可呼叫'

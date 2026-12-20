@@ -99,7 +99,7 @@ func (p *pilot) leaveShip(c Command, now int64) {
 	p.parkHull(old, capsuleClass)
 	p.LastShip = old + 1
 	p.Active = capsuleClass
-	p.TransferUntil = now + capsuleTransferSeconds
+	p.vehicleHandover("pod", now)
 	p.endCombat()
 	p.setStats()
 	p.restore()

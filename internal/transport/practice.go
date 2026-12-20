@@ -90,9 +90,11 @@ func (s *Server) practice(conn *websocket.Conn, first request, reject func(strin
 		for range incoming {
 		}
 	}()
+	room.server.fleets.mu.Lock()
 	for _, i := range []int{1, 2, 0} {
-		room.server.fleets.change(room.crew[i], name)
+		room.server.fleets.assign(room.crew[i], name)
 	}
+	room.server.fleets.mu.Unlock()
 	ticker := time.NewTicker(sim.TickMS * time.Millisecond)
 	defer ticker.Stop()
 	deadline := time.NewTimer(12 * time.Minute)

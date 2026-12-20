@@ -1,7 +1,5 @@
 package sim
 
-import "fmt"
-
 // A visible departure does not use the hidden ship entry record. The
 // hull keeps moving along the launch lane and everyone can see its path.
 // Leaving protection never shortens the independent berth transfer time.
@@ -37,6 +35,7 @@ func (p *pilot) resumePortClock(k portRecord, now int64) bool {
 }
 func (p *pilot) startPortClock(docked bool) {
 	ms := p.grid.world.gateTime()
+	p.ageHandover(ms, 0)
 	p.PortClock = portClock{Hold: handoffTicks, Arrival: docked}
 	p.portUntil = ms + int64(handoffTicks*TickMS)
 	if !docked {
@@ -80,27 +79,4 @@ func (p *pilot) uncover() {
 		p.grid.fresh = true
 	}
 	p.dirty()
-}
-
-func (p *pilot) berthWait() bool {
-	if p.PortClock.Hold <= 0 {
-		return false
-	}
-	p.agePortClock(p.grid.world.gateTime(), 0)
-	if p.PortClock.Hold == 0 {
-		return false
-	}
-	p.notice(fmt.Sprintf("泊位交接中 · %.1f 秒后可再次切换地点或载具", float64(p.PortClock.Hold)*flightStep))
-	return true
-}
-
-func (p *pilot) transferBlocked(op string) bool {
-	if p.PortClock.Hold <= 0 {
-		return false
-	}
-	switch op {
-	case "castoff", "undock", "eject", "boardEmpty", "starter", "board", "leaveShip", "shuttle", "passenger", "jumpDrive", "bridge", "sling", "systemClone", "bridgeRide", "commandJump":
-		return p.berthWait()
-	}
-	return false
 }

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.233.0" />
+    <meta name="application-version" content="0.234.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -95,6 +95,7 @@
     <link rel="stylesheet" href="outfit.css" />
     <link rel="stylesheet" href="tether.css" />
     <link rel="stylesheet" href="berthwatch.css" />
+    <link rel="stylesheet" href="formationseats.css" />
     <link rel="stylesheet" href="academy.css" />
     <link rel="stylesheet" href="partsmarket.css" />
     <link rel="stylesheet" href="compareparts.css" />
@@ -518,15 +519,15 @@
     <section id="body-menu" tabindex="-1" aria-label="轨道设施" hidden></section>
     <dialog id="shade-panel" aria-labelledby="veil-title"></dialog>
     <div id="banner"></div>
-    <div id="mooring-detail" popover="auto" role="group" aria-label="出入港计时">
-      <header>出入港计时<button type="button" class="square" popovertarget="mooring-detail" popovertargetaction="hide" aria-label="收起出入港计时"><i data-icon="close"></i></button></header>
+    <div id="mooring-detail" popover="auto" role="group" aria-label="交接与保护计时">
+      <header>交接与保护计时<button type="button" class="square" popovertarget="mooring-detail" popovertargetaction="hide" aria-label="收起交接与保护计时"><i data-icon="close"></i></button></header>
       <section data-guard class="mooring-safe">
         <strong>离港保护<time></time></strong><i></i>
         <p>别人看得见你的船，暂时不能锁定或伤害它。离港后最多保留 30 秒。</p>
         <p>主动改向、开始锁定或启用普通设备会解除保护。按 <kbd>Ctrl + 空格</kbd> 停车、查看星图或启动反拦截器可保留保护。</p>
       </section>
       <section data-handoff class="mooring-hold">
-        <strong>泊位交接<time></time></strong><i></i><p data-limit></p>
+        <strong><span data-origin>泊位交接</span><time></time></strong><i></i><p data-limit></p>
       </section>
     </div>
     <div id="firing-zone" hidden><strong role="status"></strong><span></span><time></time><i></i></div>

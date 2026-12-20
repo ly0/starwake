@@ -1,3 +1,5 @@
+import { seatAction, seatChart, seatLabel } from './formationseats.js'
+import { crewWarning } from './berthwatch.js'
 import { vehicleSpec } from './capspec.js'
 import { opinions, personalMark, personalLabel } from './relations.js'
 import { wingPanel, wingAction, mountWing } from './wing.js'
@@ -50,7 +52,7 @@ function distanceBadge(s, e) {
   const r = formationRange(s, e)
   return `<span class="crew-range" title="${esc(r.tip || '')}"><small>${esc(r.label)}</small><b>${esc(r.value)}</b></span>`
 }
-function fleet(s) {
+function fleet(s,v) {
   const f = s.fleet
   if (!f.code) {
     const aboard =
@@ -60,7 +62,7 @@ function fleet(s) {
       <div><small>战术网络　/　临时编组</small><h3>申领舰队通信频段</h3></div></div>
       ${inset(
         `<p>与同伴输入相同代号即可跨星系组队。最多 12 人，知道代号的飞行员均可加入。下线后自动退队。</p>
-      <form class="line" data-form="fleet"><input id="fleetName" maxlength="14" placeholder="舰队代号" aria-label="舰队代号" required autocomplete="off"><button class="btn primary">加入舰队</button></form>` +
+      <form class="line" data-form="fleet"><input id="fleetName" maxlength="14" placeholder="舰队代号" aria-label="舰队代号" required autocomplete="off"><button class="btn primary" ${crewWarning(s) ? 'disabled':''}>加入舰队</button></form><p class="seat-limit">${crewWarning(s)||'加入、离开或更换舰队后需交接 10 秒。'}</p>` +
           (s.features?.rally ? go('tasks','作战行动 · 寻找舰队',{tab:'operations',opFamily:'rally'},'small'):'') +
           (s.features?.fleetAid ? '<a class="btn small" href="/clinic.html" target="_blank" rel="noopener noreferrer">飞行学院 · 单人救援演练 ↗</a>' : '') +
           section('同场飞行员', tab('beacon', '查看全部 ' + icon('right', 14), 'text')) +
@@ -89,13 +91,13 @@ function fleet(s) {
         const point = q ? q.text : loc(inFlight ? s.scene.sector.id : e.sector)
         const badge = q ? shipImg(q.hull || 0) : inFlight ? shipImg(inFlight.class || 0) : icon('send', 23)
         return `<div class="squadron formation" data-key="${esc(e.id)}">
-        ${viewCrew(s, e, !!q, badge, esc(e.name) + (e.id === s.id ? ' · 我' : '') + '　<em>折航中</em>', esc(point))}
+        ${viewCrew(s, e, !!q, badge, seatLabel(s,e) + esc(e.name) + (e.id === s.id ? ' · 我' : '') + '　<em>折航中</em>', esc(point))}
         <div class="fleet-stats">${q ? `<span data-span="${q.range}" title="全程 ${q.range} · 以两座固定航标为准">${q.waiting ? '等待回报' : '余 ' + q.remaining + '　约 ' + q.seconds.toFixed(1) + ' s'}</span>${bar(q.fraction, 1)}` : '已离开本地航区'}</div>
         <div class="crew-actions">${e.id === s.id ? '' : mailTo(e.id, e.name)}</div>
       </div>`
       }
       return `<div class="squadron" data-key="${esc(e.id)}">
-     ${viewCrew(s, e, !!ship || (e.sector >= 0 && e.orbit >= 0), ship ? shipImg(ship.class || 0) : crewSymbol(e), esc(e.name) + (e.id === s.id ? ' · 我' : ''), ship ? (wingNote(ship, s.scene.sector.id, s) || vehicleSpec(s.catalog, ship.class || 0).name) + (e.id !== s.id && !ship.docked ? '　·　' + dist(ship.distance) : '') : e.sector < 0 ? '离线' : esc(loc(e.sector) + ' · ' + bearingLabel(s, e.sector, e.orbit ?? 0)))}
+     ${viewCrew(s, e, !!ship || (e.sector >= 0 && e.orbit >= 0), ship ? shipImg(ship.class || 0) : crewSymbol(e), seatLabel(s,e) + esc(e.name) + (e.id === s.id ? ' · 我' : ''), ship ? (wingNote(ship, s.scene.sector.id, s) || vehicleSpec(s.catalog, ship.class || 0).name) + (e.id !== s.id && !ship.docked ? '　·　' + dist(ship.distance) : '') : e.sector < 0 ? '离线' : esc(loc(e.sector) + ' · ' + bearingLabel(s, e.sector, e.orbit ?? 0)))}
      <div class="fleet-stats">${ship?.docked ? '已停靠' : ship ? `<span>护盾　${num(ship.shield)}　舰体　${num(ship.hp)}</span>${bar(ship.hp, ship.maxHp)}` : distanceBadge(s, e)}</div>
      <div class="crew-actions">${ship ? (e.id === s.id ? '' : fly('', '选中', e.id, 'small')) : go('map', e.orbit < 0 ? '查看星系' : '前往编队', e.orbit >= 0 && e.sector === s.scene.sector.id ? { tab: 'orbits', way: e.orbit || 0 } : { item: e.sector }, 'small')}
      ${e.id === s.id ? '' : mailTo(e.id, e.name)}</div>
@@ -122,14 +124,14 @@ function fleet(s) {
         icon('flag', 15) + ' 会合航标' + (meetingCount(s) ? ' · ' + meetingCount(s) + ' 份待接收' : ''),
         meetingCount(s) ? 'primary' : 'small',
       ) +
-      members +
+      seatChart(s,v)+members +
       notice(
         '点击队友名看星图。选中身边的队友按 Shift+V 双舰同框。广播会让同区队友选中你的目标。',
         '',
         'flag',
       ) +
       actions(
-        button('leave', '离开舰队', {}, 'red'),
+        button('leave', '离开舰队', {}, 'red',crewWarning(s)),
         button('channel', '舰队频道', { channel: 'team' }),
         button(
           'broadcast',
@@ -357,7 +359,7 @@ function mail(s, v) {
 export function render(s, v) {
   if (v.tab === 'wing') return wingPanel(s, v)
   if (v.tab === 'meeting') return meetingPanel(s, v)
-  if (v.tab === 'roster') return fleet(s)
+  if (v.tab === 'roster') return fleet(s,v)
   if (v.tab === 'beacon') return around(s)
   if(v.page==='guild'&&v.tab==='campaign')return campaignBoard(s,v)
   if (!s.social) return empty('正在同步通讯记录')
@@ -374,6 +376,7 @@ export function render(s, v) {
 }
 export function submit(form, ctx) {
   const { s, v, update, commit, toast, send } = ctx
+  if (form === 'fleet'&&crewWarning(s)) return toast(crewWarning(s))
   if (form === 'fleet') return send('fleet', { text: $('#fleetName').value.trim() })
   if (form === 'lookup') return update({ query: $('#searchPeople').value.trim(), rollPage: 0 })
   if (form === 'write') {
@@ -424,6 +427,8 @@ export function action(op, d, ctx) {
     close()
     return
   }
+  if (v.tab==='roster'&&['previewSeat','changeSeat'].includes(op))return seatAction(op,d,ctx)
+  if (op==='leave'&&crewWarning(s))return ctx.toast(crewWarning(s))
   if (op === 'leave') return send('fleet', { text: '' })
   if (op === 'roster') return send('roster')
   if (op === 'deleteMail')

@@ -86,6 +86,7 @@ func (t *workTx) remoteClone(a *faculty, i int) string {
 		to.add(p)
 		p.installFaculty(a)
 		to.dock(p)
+		p.beginHandover("clone")
 		p.dirty()
 	}
 	return ""
@@ -114,6 +115,7 @@ func (w *World) takeBridge(p *pilot, h *clearingHouse, c Command, now int64) str
 	copy.Fuel -= cost
 	h.publishYard(copy)
 	w.shiftRealm(p, mouth{y.Realm, y.Way}, 3)
+	p.beginHandover("bridge")
 	p.notice("中继完成 · " + realmName(y.Realm))
 	return ""
 }

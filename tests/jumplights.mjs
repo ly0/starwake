@@ -32,10 +32,12 @@ await game(
     await join(a, 2)
     await open(a)
     await a.wait(() => messages.workshop?.pages?.stead?.beacons?.routes?.[0].sector === 240)
+    await a.wait(() => !messages.self.change)
     await a.stable('docked')
     await a.hit('castoff')
     await a.wait(() => !messages.self.docked && messages.workshop?.docked === false)
     await a.wait(() => messages.workshop?.pages?.stead?.beacons?.routes?.length === 1)
+    await a.wait(() => !messages.self.portClock?.hold && !messages.workshop?.pages?.stead?.beacons?.routes?.[0].reason)
     const [dest] = (await profile()).routes
     console.log('fix', dest)
     assert.ok(!dest.reason && dest.cost[0] > 0)

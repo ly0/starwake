@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>离港后的三十秒</h2><p>沿灯列驶出医研院。按 Ctrl + 空格停车，从观察员的右键菜单看何时能锁定。</p></div>${linkArrow(guide('berthwatch-233'),'查看两艘船的画面')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>约在航标的另一侧</h2><p>按 F 查看十二个落点方向。队员分开进场时，先预览自己的席位，再接收深空航标。</p></div>${linkArrow(guide('handover-234'),'查看席位与交接')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

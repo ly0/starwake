@@ -219,6 +219,7 @@ type Self struct {
 	GateMode  string    `json:"gateMode,omitempty"`
 	GateWait  int       `json:"gateWait,omitempty"`
 	PortClock portClock `json:"portClock,omitzero"`
+	Change    handover  `json:"change,omitzero"`
 	Lane      int       `json:"lane,omitempty"`
 	// The point is a private, immutable copy of a confirmed logbook entry.
 	// Never put player-created names or local coordinates in Target or Entity.

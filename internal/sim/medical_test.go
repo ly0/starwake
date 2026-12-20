@@ -94,19 +94,32 @@ func TestCapsuleSchoolReplacement(t *testing.T) {
 	if p.owns(0) {
 		t.Fatal("free starter outside")
 	}
-	if !p.grid.held(p, "dock", *now) || !p.grid.held(p, "jump", *now) || p.grid.held(p, "transferOrbit", *now) || p.grid.held(p, "slip", *now) {
+	if p.handoffLeft() != 50 || p.Change.Cause != "loss" || p.grid.held(p, "transferOrbit", *now) || p.grid.held(p, "slip", *now) {
 		t.Fatal("capsule should be able to warp, not dock or jump during transfer")
 	}
+	gate := &p.grid.port
+	exit := flightCenter(gate).add(p.grid.solid().outbound().mul(gate.rim() + .6))
+	p.ship.X, p.ship.Y, p.ship.Z = exit.x, exit.y, exit.z
+	p.rest()
 	*now += 9
 	w.Command(p.ID, Command{Op: "dock"})
 	if p.Docked || p.Action != "idle" {
 		t.Fatal("premature dock")
 	}
 	*now++
-	if p.grid.held(p, "dock", *now) {
+	if p.handoffLeft() != 0 {
 		t.Fatal("transfer lasted more than 10 s")
 	}
-	p.grid.dock(p)
+	w.Command(p.ID, Command{Op: "dock"})
+	w.Tick(nil)
+	if !p.Docked || p.PortClock.Hold != 50 {
+		t.Fatal("physical admission", p.notices, p.Action, p.PortClock)
+	}
+	w.Command(p.ID, req)
+	if p.owns(0) {
+		t.Fatal("free starter during arrival")
+	}
+	steps(w, handoffTicks)
 	w.Command(p.ID, req)
 	if !p.owns(0) || p.NoStarter || p.Berths[0] != 2 || p.Equipment.Ships[0] == "" {
 		t.Fatal("no replacement", p.notices)

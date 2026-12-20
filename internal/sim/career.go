@@ -496,7 +496,7 @@ func (p *pilot) equip(c Command, now int64, premium int) {
 			return
 		}
 		if p.Class == capsuleClass {
-			p.TransferUntil = now + capsuleTransferSeconds
+			p.vehicleHandover("board", now)
 		}
 		p.parkHull(p.Class, i)
 		p.setStats()

@@ -37,6 +37,7 @@ await game(
       const pair = p.locator('#rows .player[data-select]').first()
       const id = await p.evaluate(() => messages.self.id)
       const peer = await b.evaluate(() => messages.self.id)
+      await wait(() => !messages.self.portClock?.hold)
       for (const who of [one, other]) {
         await who.p.keyboard.press('f')
         await who.p.fill('#fleetName', '晨暮演练')
@@ -65,6 +66,7 @@ await game(
       await other.wait(() => messages.self.invite?.until)
       await other.snapshot('incoming')
       await other.click('[data-act=acceptDuel]')
+      assert.match(await b.locator('#consequences').innerText(),/接受邀请不解除离港保护/)
       await other.click('[data-verdict=yes]')
       await wait(() => messages.self.law?.rights[0]?.until)
       await wait(() => document.querySelector('#rows .player[data-seal="对练"]'))

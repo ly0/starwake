@@ -41,8 +41,12 @@ type message struct {
 	Type, ID, Name, Token, Text, Code, Target, Action string
 	Online, Credits, Cargo                            int
 	Docked                                            bool
-	TS                                                int64
-	Members                                           []struct {
+	Change                                            struct {
+		Cause string
+		Left  int
+	}
+	TS      int64
+	Members []struct {
 		ID, Name string
 		Sector   int
 	}
@@ -156,6 +160,11 @@ func TestChatAndFleet(t *testing.T) {
 	if got := read(t, a, "fleet"); len(got.Members) != 1 || got.Members[0].ID != aa.ID {
 		t.Fatal("stale member")
 	}
+	send(t, a, map[string]string{"op": "fleet", "text": ""})
+	if m := read(t, a, "error"); !strings.Contains(m.Text, "加入舰队交接中") {
+		t.Fatal(m)
+	}
+	waitSelfWithin(t, a, 15*time.Second, func(m message) bool { return m.Change.Left == 0 })
 	send(t, a, map[string]string{"op": "fleet", "text": ""})
 	if got := read(t, a, "fleet"); len(got.Members) != 0 || got.Code != "" {
 		t.Fatal("did not leave")

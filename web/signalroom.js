@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 import { vehicleFrame, vehicleSpec } from './capspec.js'
 import {recoveryDesk,retainRecovery,recoverySelection} from './recovery.js'
 import { arrivalOrder, graceTicks } from './arrivals.js'
@@ -481,11 +482,11 @@ function gateInfo(s, q) {
     e = s.entities.find((x) => x.kind === 'hole')
   const gap = e?.distance ?? Math.hypot(s.me.x, s.me.y, s.me.z || 0)
   const polar = when(s, h.lock, '无极化')
-  const wait = s.self?.gateWait || 0
+  const wait = coolingBerth(s)
   const outside = gap > 5.01 || (gap > 4.99 && !(h.inRange ?? gap <=5))
   const centre = h.centerM > 0 ? dots(h.centerM/1000,2) + ' km' : ''
   const halt =
-    wait ? '通道交接中 · ' + (wait / 5).toFixed(1) + ' 秒' : s.self?.optics?.device ? '请先解除光隐' : outside ? '需要进入 5 km · 点击接近会解除隐匿' : h.lock > s.now() ? '极化尚未消散' : h.ship > h.size ? '舰船质量超限' : ''
+    wait ? portWarning(s) : s.self?.optics?.device ? '请先解除光隐' : outside ? '需要进入 5 km · 点击接近会解除隐匿' : h.lock > s.now() ? '极化尚未消散' : h.ship > h.size ? '舰船质量超限' : ''
   return `<div class="ct-dual"><div><div class="ct-card ct-scene ct-hole"><small>${h.return ? '返向通道' : '自然通道'}　/　${esc(h.code)}</small><h2>${esc(h.to)}</h2>
   <p>${esc(q.name)}　·　距虫洞 ${dots(gap, 3)} km</p>
   ${localActions(s, e?.id)}

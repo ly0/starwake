@@ -227,13 +227,17 @@ func (t *workTx) neuralPlan(a *faculty) string {
 		if b.Mobile != "" {
 			return "该躯体在移动克隆舱内，请从舰载系统的维护与克隆页接入"
 		}
+		if why := p.changeReason(); why != "" {
+			return why
+		}
 		if b.Port != t.local {
 			return t.remoteClone(a, index)
 		}
 		a.Implants, a.Clones[index].Implants = b.Implants, a.Implants
 		a.Doses = slices.DeleteFunc(a.Doses, func(d activeDose) bool { return product(d.Item).n("travels") == 0 })
-		q.Label = "切换本站克隆 · 不产生冷却"
-		q.Warning = "当前躯体的临时增效将结束，学习加速剂跟随意识"
+		q.Label = "切换本站克隆 · 不产生跨站冷却"
+		q.Warning = "当前躯体的临时增效将结束，学习加速剂跟随意识。切换后交接 10 秒"
+		t.apply = func(_ *holding) { p.installFaculty(a); p.beginHandover("swap") }
 		return p.checkBrains(a)
 	default:
 		return "未识别的生体操作"

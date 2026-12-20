@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 // The helm may highlight the next interaction. Only a fresh private
 // survey from this location can supply gate, lock or timer information.
 import { effects, skyCaption } from './fieldnotes.js'
@@ -229,7 +230,7 @@ export function situation(s) {
     return {
       ...profile,
       title: h.code + ' · ' + h.to,
-      detail: s.self.gateWait ? '通道交接　' + (s.self.gateWait/5).toFixed(1) + ' 秒' :
+      detail: coolingBerth(s) ? portWarning(s) :
         s.self.optics?.device ? '返跳前请先解除光隐' : heavy
         ? '整舰质量超过通道上限'
         : blocked

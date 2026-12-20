@@ -461,8 +461,8 @@ func (w *World) explore(id string, c Command) []byte {
 		msg := ""
 		if p.hospital != 0 {
 			msg = "正在转往医疗母港"
-		} else if transfer && p.berthWait() {
-			msg = "泊位交接中，请稍后再尝试转场"
+		} else if transfer && p.handoffLeft() > 0 {
+			msg = p.changeReason()
 		} else if (transfer || c.Mode == "step") && p.siphoning() {
 			msg = p.heldReason()
 		} else if (c.Mode == "bridge" || c.Mode == "through") && p.TransferUntil > now {

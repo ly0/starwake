@@ -256,7 +256,7 @@ func (z *sector) loseShip(p *pilot, attacker *Entity, now int64) {
 	p.Escape = report
 	// A capsule may warp away immediately. Docking, boarding and
 	// jumping are session changes, even after involuntary separation.
-	p.TransferUntil = now + capsuleTransferSeconds
+	p.vehicleHandover("loss", now)
 	p.write(now, "舰船损失 · "+codex.Hulls[report.Hull].Name, 0)
 	p.notice("舰船已被 " + attacker.Name + " 击毁 · 太空舱已脱离，请立即跃迁至安全地点")
 	if report.Saved > 0 {
@@ -279,6 +279,7 @@ func (z *sector) activateMedical(p *pilot, report *escapeReport) {
 	}
 	p.syncImplants()
 	p.TransferUntil = 0
+	p.beginHandover("medical")
 	p.hospital = report.Home + 1
 	p.Escape = report
 	p.PodDeaths++

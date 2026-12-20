@@ -220,11 +220,19 @@ func (p *pilot) clearSensors() {
 }
 
 func (z *sector) scannable(p *pilot, e *Entity) bool {
+	return z.canAddress(p, e, false)
+}
+
+// Replying to a challenge is bilateral consent and does not acquire a
+// sensor lock. Only a visible ship on a departure lane can receive this
+// reply through its guard. Attack and aid orders still need a normal fix.
+func (z *sector) canAddress(p *pilot, e *Entity, reply bool) bool {
 	if e == nil || e.Action == "slip" || e == &p.ship || p.Docked || p.veiled() || (p.Optics.Calibrate != 0 && p.Optics.Calibrate > z.world.gateTime()) || p.crossing() || p.Action == "slip" {
 		return false
 	}
 	if q := z.players[e.ID]; q != nil {
-		return !q.Docked && !q.sheltered() && !q.masked() && !q.crossing() && q.Action != "slip" && q.Hull > 0
+		visible := !q.sheltered() || reply && q.PortClock.Guard > 0 && !q.Tether.Active && q.Tether.Guard == 0
+		return !q.Docked && visible && !q.masked() && !q.crossing() && q.Action != "slip" && q.Hull > 0
 	}
 	return e.MaxHP == 0 || e.HP > 0
 }

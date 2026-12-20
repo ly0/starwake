@@ -200,6 +200,7 @@ type pilot struct {
 	entry         reception
 	handoffUntil  int64
 	portUntil     int64
+	changeUntil   int64
 	grid          *sector
 	voyage        transit
 	approachNet   netOrder
@@ -261,6 +262,7 @@ type profile struct {
 	Law                                         justice       `json:"Law,omitzero"`
 	Face                                        heading       `json:"face,omitzero"`
 	Z                                           float64       `json:"Z,omitempty"`
+	Change                                      changeRecord  `json:"change,omitzero"`
 	PortWindow                                  portRecord    `json:"PortWindow,omitzero"`
 	Handoff                                     handoff       `json:"Handoff,omitzero"`
 	Entry                                       reception     `json:"Entry,omitzero"`
@@ -467,6 +469,9 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 		coast, stopped = s.Coast, s.Devices
 		if !p.restoreOptics(s.Optics, rejoinedAt) {
 			return errors.New("光隐计时无效")
+		}
+		if !p.restoreChange(s.Change, rejoinedAt) {
+			return errors.New("驾驶员交接记录无效")
 		}
 		if !p.resumePortClock(s.PortWindow, rejoinedAt) {
 			return errors.New("出入港计时无效")
@@ -685,7 +690,7 @@ func (p *pilot) profile() profile {
 		id, orbit = (p.hospital-1)%SectorCount, (p.hospital-1)/SectorCount
 	}
 	devices := p.controlView(true)
-	return profile{Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, PortWindow: p.savePortClock(), Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
+	return profile{Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, PortWindow: p.savePortClock(), Change: changeRecord{p.Change, p.changeUntil}, Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
 		Fit: p.Fit, Blueprints: p.Blueprints,
 		Cargo: p.Cargo, Hull: p.Hull, Breach: p.condition().missing(frameBand), Shield: p.Shield, Energy: p.Energy, Docked: p.Docked, Contract: p.contract, Progress: p.Progress,
 		Active: p.Mission != "", RegenDelay: p.regenDelay, Cooldown: p.cooldown}
@@ -812,7 +817,7 @@ func (w *World) Command(id string, c Command) []byte {
 			reply = z.checkAssistance(p, c, now)
 		} else if c.Op == "duel" {
 			z.challengeOrder(p, c, now)
-		} else if p.transferBlocked(c.Op) || z.veilBlock(p, c) || z.restricted(p, c) || z.held(p, c.Op, now) {
+		} else if p.transferBlocked(c) || z.veilBlock(p, c) || z.restricted(p, c) || z.held(p, c.Op, now) {
 			// Reject before any command can cancel the existing course.
 		} else if p.Shuttle.Total > 0 && !(c.Op == "shuttle" && c.Mode == "cancel") {
 			p.notice("客运途中，请等候抵达或取消行程")
@@ -984,7 +989,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 			if w.registry[p.ID] != p || w.completeShuttle(p) || w.transferOrbit(p) {
 				continue
 			}
-			if p.Action != "jump" || p.GateWait > 0 || p.Docked || p.grid.gateFor(p.dest) == nil || p.Target != p.grid.gate.ID || distance(&p.ship, &p.grid.gate) > gateUseKM+1e-6 {
+			if p.Action != "jump" || p.handoffLeft() > 0 || p.Docked || p.grid.gateFor(p.dest) == nil || p.Target != p.grid.gate.ID || distance(&p.ship, &p.grid.gate) > gateUseKM+1e-6 {
 				continue
 			}
 			if why := capitalEntry(p.Active, p.dest); why != "" {

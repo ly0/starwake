@@ -158,9 +158,14 @@ func TestSupportSession(t *testing.T) {
 	f.step(time.Second)
 	f.action(c, "release", "patient", 1)
 	f.event(a, 1, "", "b")
+	settleSeat(f.s.world)
 	f.s.fleets.change(b, "乙")
 	f.event(a, 1, "")
+	settleSeat(f.s.world)
 	f.s.fleets.change(b, "甲")
+	if b.team != "甲" {
+		t.Fatal("pilot did not rejoin")
+	}
 	f.step(time.Second)
 	f.action(b, "answer", "patient", 1)
 	if len(a.support.call.answers) != 0 || len(f.read(a, "aidCall")) != 0 {

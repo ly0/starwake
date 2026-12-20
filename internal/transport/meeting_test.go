@@ -98,8 +98,16 @@ func TestMeetPairOnly(t *testing.T) {
 	}
 	f.meet(a, offer, now)
 	accept.Ref = a.invitations[b].id
+	settleSeat(s.world)
 	f.change(b, "白鹭")
+	if b.team != "白鹭" {
+		t.Fatal("did not change fleet")
+	}
+	settleSeat(s.world)
 	f.change(b, "光舟")
+	if b.team != "光舟" {
+		t.Fatal("did not return")
+	}
 	f.meet(b, accept, now)
 	if len(a.invitations) > 0 || bytes.Contains(s.world.Save("two"), []byte(name)) {
 		t.Fatal("resurrected after membership change")

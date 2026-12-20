@@ -143,7 +143,9 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 				}
 				code := fmt.Sprintf("集结%x", entropy)
 				if len(f.teams[code]) == 0 {
-					f.enlist(p, code)
+					if why := f.enlist(p, code); why != "" {
+						return why
+					}
 					break
 				}
 			}
@@ -168,7 +170,9 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 		if len(f.teams[code]) >= sim.FleetLimit {
 			return "舰队名额已满"
 		}
-		f.enlist(p, code)
+		if why := f.enlist(p, code); why != "" {
+			return why
+		}
 		a.roles[p] = c.Slot
 		return ""
 	}

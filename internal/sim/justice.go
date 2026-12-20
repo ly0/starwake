@@ -384,7 +384,7 @@ func (z *sector) challengeOrder(p *pilot, c Command, now int64) {
 		return
 	}
 	q := z.players[c.Target]
-	if q == nil || p == q || c.Origin != p.sector+1 || c.Item != z.info.Orbit || p.masked() || q.masked() || !z.scannable(p, &q.ship) {
+	if q == nil || p == q || c.Origin != p.sector+1 || c.Item != z.info.Orbit || p.masked() || q.masked() || !z.canAddress(p, &q.ship, c.Mode == "accept" || c.Mode == "decline") {
 		p.notice("请在当前航区选择在航的飞行员")
 		return
 	}
@@ -445,9 +445,8 @@ func (z *sector) held(p *pilot, op string, now int64) bool {
 	}
 	switch op {
 	case "dock", "jump":
-		if p.capsuleWait(now) {
-			return true
-		}
+		// Let the capsule leave the wreck immediately. Each port and
+		// gate checks the handover again at physical admission.
 		if p.Law.Weapons > now {
 			p.notice(fmt.Sprintf("交战计时 · %d 秒后可停靠或过门", p.Law.Weapons-now))
 			return true

@@ -83,9 +83,10 @@ func (p *pilot) berthStatus() berthReading {
 	}
 	dir := end.sub(p.position()).direction()
 	r := berthReading{Phase: "approach", Point: millimetres(end), Closing: int(math.Round(p.velocity.dot(dir) * 1e6))}
-	if p.PortClock.Hold > 0 && p.alongside && distance(&p.ship, port) <= 1+1e-8 {
+	wait := p.handoffLeft()
+	if wait > 0 && p.alongside && distance(&p.ship, port) <= 1+1e-8 {
 		r.Phase = "handoff"
-		r.Ticks = p.PortClock.Hold
+		r.Ticks = wait
 		return r
 	}
 	if p.pass.braking {
@@ -111,7 +112,7 @@ func (p *pilot) berthStatus() berthReading {
 	// thrust can invalidate the current solution even on an empty apron.
 	left := p.burn.push + p.burn.reverse
 	if left > 0 && p.guide.phase == 1 && p.burn.end == end && p.burn.mode == p.drive() && (p.poweredTicks() == 0 || p.poweredTicks() >= left) {
-		r.Ticks = max(left, p.PortClock.Hold)
+		r.Ticks = max(left, wait)
 	}
 	return r
 }

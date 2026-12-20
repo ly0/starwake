@@ -158,6 +158,8 @@ func (t *workTx) signalRoute(x *stead, b beaconDesk) signalLink {
 		d.Reason = "超出跳跃范围"
 	case p.Docked:
 		d.Reason = "请先离港"
+	case p.handoffLeft() > 0:
+		d.Reason = p.changeReason()
 	case p.crossing() || p.receiving() || p.Action == "slip" || p.Action == "spool" || p.SlingMS != 0 || p.GateWait > 0 || sealedWay(z.info.Orbit):
 		d.Reason = "请先脱离当前航程或死亡空间"
 	case p.practice != nil || p.run != nil || p.launch != nil || p.Manifest != 0 || p.Sealed > 0:
@@ -270,4 +272,5 @@ func (w *World) atBeacon(p *pilot, x *stead, now int64) {
 	p.clearSavedFix()
 	p.grid.syncPost(x, now)
 	p.guardJump(now)
+	p.beginHandover("beacon")
 }

@@ -1,3 +1,4 @@
+import { coolingBerth } from './berthwatch.js'
 import { herePort, portName } from './galaxy.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { items, own, shipImg } from './ui.js'
@@ -78,7 +79,7 @@ export function podFlight(s) {
 export function transferStatus(s) {
   if (!s.features?.capsule || !s.brief || !s.self) return
   const seat = Math.ceil((s.brief.career?.transferUntil || 0) - s.now())
-  const n = Math.max(seat,Math.ceil((s.self.portClock?.hold || 0)/5))
+  const n = Math.max(seat,Math.ceil(coolingBerth(s)/5))
   const pod = pilotingPod(s)
   for (const b of document.querySelectorAll(
     '#modules [data-act=undock], #modules [data-act=dock], #modules [data-act=takeShip], #commands [data-act=takeShip]',
@@ -86,7 +87,7 @@ export function transferStatus(s) {
     if (!pod) continue
     const k = b.querySelector('kbd')
     // Docking may require a long flight to a different port.
-    const left = b.dataset.act === 'dock' ? seat : n
+    const left = b.dataset.act === 'dock' ? 0 : n
     if (left > 0) {
       if (!b.disabled) b.disabled = true
       if (!b.dataset.changing) b.dataset.changing = '1'
@@ -353,7 +354,7 @@ function updateEscape(s) {
     ${recovery || isLoss || !present ? '' : '<button data-act="takeShip" data-empty="' + esc(id) + '">登回原舰</button>'}
     ${recovery || isLoss || present ? '<button data-act="' + operation + '">' + label + '</button>' : ''}</footer>`
   }
-  const n = Math.max(0, (c.transferUntil || 0) - now, Math.ceil((s.self?.portClock?.hold||0)/5))
+  const n = Math.max(0, (c.transferUntil || 0) - now, Math.ceil(coolingBerth(s)/5))
   const take = b.querySelector('[data-empty]')
   if (take) take.disabled = !!n
   const status = n ? '切换中 · ' + n + ' s' : recovery ? '已复苏' : isLoss ? '仅限航行' : '太空舱'

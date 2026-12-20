@@ -130,7 +130,7 @@ export function objectiveGuard(q, e) {
   }
 }
 
-export function warrant(s, e) {
+export function warrant(s, e, consentOnly = false) {
   if (!s.features?.justice || !e || e.remote) return null
   const at = sampleSeconds(s)
   const player = e.kind === 'player' || e.kind === 'drone'
@@ -178,7 +178,7 @@ export function warrant(s, e) {
   else if (['slip', 'cross'].includes(s.self?.action) || ['slip', 'cross'].includes(peer?.action) || e.action==='slip')
     blocked = '跃迁期间无法交战'
   else if (player && s.scene?.reception?.[owner] > 0) blocked = '目标仍在离门保护中'
-  else if (e.kind==='player' && shelter(s,owner)) blocked = '目标处于' + shelter(s,owner) + '，无法锁定或攻击'
+  else if (e.kind==='player' && shelter(s,owner) && !(consentOnly && s.scene?.tethers?.[owner]?.departure)) blocked = '目标处于' + shelter(s,owner) + '，无法锁定或攻击'
   else if (player && (!peer || e.immortal)) blocked = '目标受保护'
   else if (e.maxHp > 0 && !e.hp) blocked = '目标已失效'
   const hostile = ['pirate', 'raider', 'warden'].includes(e.kind)

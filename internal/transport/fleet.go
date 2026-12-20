@@ -29,19 +29,36 @@ func (f *fleets) change(p *peer, code string) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.enlist(p, code)
+	if why := f.enlist(p, code); why != "" {
+		p.problem(why)
+	}
 }
 
 // Caller holds f.mu. Both code entry and Finder admission assign seats here.
-func (f *fleets) enlist(p *peer, code string) {
+func (f *fleets) enlist(p *peer, code string) string {
 	if code == p.team {
 		f.roster(code, p)
-		return
+		return ""
 	}
 	if len(f.teams[code]) >= sim.FleetLimit {
-		p.problem("舰队已满，最多容纳 12 人")
-		return
+		return "舰队已满，最多容纳 12 人"
 	}
+	kind := "team"
+	if code == "" {
+		kind = "leave"
+	} else if p.team == "" {
+		kind = "join"
+	}
+	if why := p.server.world.ChangeFleet(p.pilot.ID, kind); why != "" {
+		return why
+	}
+	f.assign(p, code)
+	return ""
+}
+
+// The initial three-seat crew of an isolated training world is already
+// aboard at login. All live roster changes go through enlist.
+func (f *fleets) assign(p *peer, code string) {
 	f.remove(p)
 	if code == "" {
 		f.roster(code, p)
@@ -109,7 +126,7 @@ func (f *fleets) roster(code string, recipient *peer) {
 		name := a.Name
 		a.mu.Unlock()
 		sector, orbit, moving, leg := p.server.world.FormationPosition(a.ID)
-		member := map[string]any{"id": a.ID, "name": name, "sector": sector, "orbit": orbit}
+		member := map[string]any{"id": a.ID, "name": name, "sector": sector, "orbit": orbit, "seat": p.seat}
 		if moving {
 			member["moving"] = true
 		}

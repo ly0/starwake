@@ -201,7 +201,7 @@ func (z *sector) openPortal(p *pilot, a *article, r *systemRun) {
 
 func (p *pilot) riderLimit(now int64) string {
 	z := p.grid
-	if p.Docked || p.Hull <= 0 || p.inCapsule() || p.veiled() || p.masked() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.SlingMS != 0 || p.GateWait > 0 || p.PortClock.Hold > 0 || sealedWay(z.info.Orbit) || z.separate() {
+	if p.Docked || p.Hull <= 0 || p.inCapsule() || p.veiled() || p.masked() || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.SlingMS != 0 || p.handoffLeft() > 0 || sealedWay(z.info.Orbit) || z.separate() {
 		return "请离港并脱离当前航程或保护"
 	}
 	if p.foldHeld() || p.dockLocked() || p.Law.Weapons > now || p.Law.pending(now) {

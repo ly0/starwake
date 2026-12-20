@@ -27,7 +27,7 @@ func (z *sector) continueGate(p *pilot, e *Entity, mode string, dest int) {
 	p.course("jump", e.ID)
 	p.GateMode, p.dest = mode, dest
 	gap := distance(&p.ship, e)
-	if p.GateWait > 0 && gap <= gateUseKM {
+	if p.handoffLeft() > 0 && gap <= gateUseKM {
 		p.notice("已进入通行区 · 等待星门放行")
 		return
 	}

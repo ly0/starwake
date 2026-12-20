@@ -1,3 +1,4 @@
+import { coolingBerth, portWarning } from './berthwatch.js'
 import { esc, num, option, field, qty, number, cubic, title, note, pads, tab, go, jump, quote, item, names, pair, empty, stars, when } from './chartkit.js'
 import { shipImg } from './ui.js'
 import { plate } from './batchcard.js'
@@ -112,6 +113,7 @@ function cloneGuest(s,o){
   const law=Math.max(s.self.law?.criminal||0,s.self.law?.weapons||0,profile?.traceUntil||0)
   const blocked=transfer&&(!s.self.docked||s.self.citadel||!pilotingPod(s))?'请在普通空间站安全离舰，切换到太空舱':
     !transfer&&(!o.near||s.self.docked||o.range>5000)?'请离港并接近至 5 km 内':
+    transfer&&coolingBerth(s)?portWarning(s):
     profile?.transferUntil>now?'换乘冷却剩余 '+when(s,profile.transferUntil):
     law>now?'交战或追缉计时剩余 '+when(s,law):
     transfer&&cooldown>now?'转存冷却剩余 '+when(s,cooldown):''
