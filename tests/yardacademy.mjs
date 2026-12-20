@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { stat, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { sceneDecoder } from '../web/stream.js'
 import { openLobby } from '../output/作战训练/lobby.mjs'
 
 process.umask(0o077)
@@ -19,6 +20,25 @@ try {
     viewport: { width: 1600, height: 1000 },
     serviceWorkers: 'block',
   })
+  // Passive reader for the temporary air wing. Keep only deck and
+  // contribution snapshots. No privileged packets or clock changes.
+  let chair = null
+  if (process.argv.length === 2 || process.argv.some((k) => ['sortie', 'aircover'].includes(k))) {
+    ctx.on('page', (page) =>
+      page.on('websocket', (ws) => {
+        const decode = sceneDecoder()
+        ws.on('framereceived', ({ payload }) => {
+          const m = decode(
+            typeof payload === 'string'
+              ? payload
+              : payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength),
+          )
+          const owner = m?.type === 'self' ? m : m?.owner
+          if (owner) chair = { deck: owner.defenseDeck, duty: owner.duty }
+        })
+      }),
+    )
+  }
   const safe = (url) => {
     const u = new URL(url)
     return (
@@ -56,7 +76,14 @@ try {
     assert(game && (await game.evaluate(() => !!sessionStorage.swGuest && !localStorage.swPilot)))
     assert.equal(await p.isVisible('#notice'), false)
     await game.waitForSelector(
-      [link('watch'), link('arc'), link('signal'), link('ripple')].includes(p.url())
+      [
+        link('watch'),
+        link('arc'),
+        link('signal'),
+        link('ripple'),
+        link('sortie'),
+        link('aircover'),
+      ].includes(p.url())
         ? '#services [data-act=gunPost]'
         : p.url() === link('undertow')
           ? '#world'
@@ -79,7 +106,7 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 13)
+    assert.equal(await p.locator('#courses button').count(), 15)
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
@@ -107,7 +134,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 13)
+      assert.equal(status.workshops, 15)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -134,6 +161,8 @@ try {
           'signal',
           'ripple',
           'undertow',
+          'sortie',
+          'aircover',
           'cast',
           'balance',
           'break',
@@ -157,7 +186,8 @@ try {
           )
           if (
             course === 'approach' ||
-            (width === 1600 && ['signal', 'cast', 'ripple', 'undertow'].includes(course))
+            (width === 1600 &&
+              ['signal', 'cast', 'ripple', 'undertow', 'sortie', 'aircover'].includes(course))
           )
             await shot(course + '-' + width)
           if (width === 1600 && course === 'break') await shot('lights')
@@ -201,6 +231,70 @@ try {
       await assert.rejects(stat(second), { code: 'ENOENT' })
       assert.equal(rooms.size, 0)
       assert.deepEqual(errors, [])
+    } else if (process.argv.includes('--wing-layout')) {
+      const { f } = await start('aircover')
+      await f.click('#services [data-act=gunPost]')
+      await f.click('[data-bp=hangar]')
+      await f.click('[data-bp=fwEvery]')
+      await f.locator('.fw-console [data-bp=tubeLaunch]').click()
+      await f.click('[data-bp=tubeScreen][data-level="1"]')
+      await state(1)
+      await f.click('[data-bp=tubeBurst]')
+      for (const [width, height] of [
+        [320, 688],
+        [360, 740],
+        [390, 844],
+        [684, 403],
+        [840, 610],
+        [990, 735],
+        [1366, 768],
+        [1600, 1000],
+      ]) {
+        await p.setViewportSize({ width, height })
+        await f.locator('.fw-screen').scrollIntoViewIfNeeded()
+        await shot('wing-' + width)
+        const obstacles = await f.evaluate(() => {
+          const info = []
+          for (const a of document.querySelectorAll(
+            '.bp-fire,.bp-top,.fw-console,.fw-choose,.fw-line,.fw-joint,.fw-summary,.fw-screen,.fw-stand,.fw-group,.bp-escort',
+          )) {
+            if (a.clientWidth && a.scrollWidth > a.clientWidth + 2)
+              info.push(a.className + ' ' + a.scrollWidth + '/' + a.clientWidth)
+          }
+          for (const a of document.querySelectorAll(
+            '.bp-fire button,.fw-screen button,.bp-escort button,[data-bp=wingControls]',
+          )) {
+            const r = a.getBoundingClientRect()
+            if (!r.width || !r.height) continue
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            if (!a.contains(top)) info.push(a.dataset.bp + ' obstructed by ' + top?.className)
+          }
+          return info
+        })
+        assert.deepEqual(obstacles, [], String(width))
+        const entry = width <= 960 ? 'wingManifest' : 'manifest'
+        assert(await f.isVisible('[data-bp="' + entry + '"]'))
+        await f.click('[data-bp="' + entry + '"]')
+        await f.waitForSelector('#gun-relief [data-bp=accept]:enabled')
+        await f.click('#gun-relief [data-bp=cancel]')
+        if (width <= 960) {
+          await f.click('[data-bp=wingControls]')
+          await f.waitForSelector('[data-bp=manifest]')
+          await f.click('[data-bp=wingControls]')
+          await f.waitForSelector('.fw-group[data-count="5"]', { state: 'attached' })
+        }
+      }
+      await p.setViewportSize({ width: 390, height: 844 })
+      await f.click('[data-bp=wingManifest]')
+      await f.click('[data-bp=accept][data-level="1"]')
+      await f.waitForSelector('.pier-status')
+      await f.waitForSelector('[data-bp=wingControls][aria-expanded="false"]')
+      assert.equal(await f.locator('.fw-tube[aria-pressed=true]').count(), 5)
+      await shot('wing-mobile-accept')
+      await p.click('#exit')
+      await p.click('#confirm')
+      await p.waitForSelector('#port')
+      assert.deepEqual(errors, [])
     } else if (process.argv.includes('--silence')) {
       const { room, f } = await start('silence')
       await sign(f, '开启干扰', 'silence-confirm')
@@ -237,13 +331,17 @@ try {
             'signal',
             'ripple',
             'undertow',
+            'sortie',
+            'aircover',
           ]
       for (const k of list) {
         let { room, f } = await start(k)
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (['signal', 'ripple', 'undertow'].includes(k)) {
+        if (k === 'sortie' || k === 'aircover') {
+          await wingTrial(k, p, f, shot, state, () => chair)
+        } else if (['signal', 'ripple', 'undertow'].includes(k)) {
           await receiverTrial(k, p, f, shot, state, artifacts)
         } else if (k === 'arc') {
           await f.click('#services [data-act=gunPost]')
@@ -589,4 +687,155 @@ async function receiverTrial(course, p, f, shot, state, folder) {
     await state(3, 35000)
     assert.equal(await p.locator('#readings .illuminated').count(), 2)
   }
+}
+
+async function wingTrial(course, p, f, shot, state, chair) {
+  const key = async (key) => {
+    await f.locator('#gunpost').focus()
+    await p.keyboard.press(key)
+  }
+  const bp = (name) => '[data-bp="' + name + '"]'
+  const panel = (name) => f.locator('.fw-console ' + bp(name))
+  const fly = (name) => f.locator('.bp-fire ' + bp(name))
+  const selected = (n) => f.waitForSelector('.fw-group[data-count="' + n + '"]')
+  async function wait(test, timeout = 16000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+      const h = chair()?.deck?.hangar
+      if (h && test(h.tubes, h)) return h
+      await p.waitForTimeout(80)
+    }
+    throw Error(
+      'air patrol timeout ' +
+        test +
+        ' ' +
+        JSON.stringify(
+          chair()?.deck?.hangar?.tubes.map((a) => [a.slot, a.mode, a.count, a.screen, a.shift, a.mark]),
+        ),
+    )
+  }
+  const cover = async (label, n = 2) => {
+    if (!artifacts) return
+    const { width, height } = p.viewportSize()
+    for (let i = 0; i < n; i++) {
+      await p.waitForTimeout(580)
+      await p.screenshot({
+        type: 'jpeg',
+        quality: 98,
+        style: '#gunpost,#toasts{opacity:0!important}',
+        clip: { x: 0, y: 90, width, height: height - 138 },
+        path: join(artifacts, course + '-' + label + i + '.jpg'),
+      })
+    }
+  }
+  await f.click('#services [data-act=gunPost]')
+  await f.waitForSelector('[data-bp=hangar]')
+  await key('g')
+  await selected(1)
+  if (course === 'sortie') {
+    await key('Shift+F3')
+    await selected(2)
+    await key('Shift+F3')
+    await selected(1)
+    await f.click('[data-bp=fwPick][data-tube="2"]')
+    await selected(2)
+    await shot('sortie-duo')
+    await fly('tubeLaunch').click()
+    await wait((a) => a[0].live && a[2].live && !a[1].live)
+    await state(1)
+    await selected(2)
+    await panel('fwPlot').click()
+    await f.click('[data-bp=fwLeg][data-n="5"]')
+    await f.click('[data-bp=fwRise][data-n="45"]')
+    await shot('sortie-vector')
+    await panel('tubeMove').click()
+    await wait((a) => a[0].mode === 'vector' && a[2].mode === 'vector')
+    await state(2)
+    await panel('fwLook').click()
+    await p.waitForTimeout(980)
+    await shot('sortie-flight')
+    await cover('fly', 5)
+    await key('r')
+    await shot('sortie-return')
+    await wait((a) => !a.some((u) => u.live) && a[0].count === 6 && a[2].count === 12, 55000)
+    await state(3)
+    await shot('sortie-home')
+    return
+  }
+  await panel('fwEvery').click()
+  await selected(5)
+  await shot('escort-ready')
+  const started = Date.now()
+  await panel('tubeLaunch').click()
+  await wait((a) => a.length === 5 && a.every((u) => u.live))
+  await selected(5)
+  await f.click('[data-bp=tubeScreen][data-level="1"]')
+  await wait((a) => a.every((u) => u.screen === 1))
+  await state(1)
+  await panel('tubeBurst').click()
+  await wait((a) => a.every((u) => u.drive > 0))
+  assert(await panel('tubeBurst').isDisabled())
+  await shot('escort-screen')
+  console.log('assembling', await f.innerText('.fw-stand'))
+  await panel('fwLook').click()
+  await p.waitForTimeout(1500)
+  await shot('escort-flight')
+  await cover('chase', 5)
+  await key('g')
+  await key('g')
+  await selected(5)
+  await wait((a) => a.every((u) => u.screen === 1 && (u.shift || 0) < 1800), 215000)
+  assert(Date.now() - started > 30000)
+  console.log('assembled after', Date.now() - started)
+  await f.locator('.fw-stand').filter({ hasText: '已就位' }).waitFor()
+  await shot('escort-assembled')
+  await f.click('[data-bp=manifest]')
+  await f.click('[data-bp=accept][data-level="1"]')
+  await f.waitForSelector('.pier-status')
+  await selected(5)
+  await shot('escort-inbound')
+  await cover('escort', 3)
+  const foe = f.locator('.pier-threats button')
+  for (let wave = 1; wave <= 3; wave++) {
+    await foe.first().waitFor({ timeout: 62000 })
+    const n = wave === 1 ? 1 : 2
+    console.log('lock', wave, await foe.allTextContents())
+    for (let i = 0; i < n; i++) {
+      await foe.nth(i).click()
+      await foe.nth(i).filter({ hasText: / s/ }).waitFor()
+    }
+    if (n > 1) await foe.first().click()
+    assert(await fly('tubeEngage').isDisabled())
+    await shot('escort-lock' + wave)
+    for (let i = 0; i < n; i++) {
+      const id = await foe.first().getAttribute('data-mark')
+      if (i) await foe.first().click()
+      const launch = f.locator('.bp-fire [data-bp=tubeEngage][data-aim="' + id + '"]:enabled')
+      await launch.waitFor({ timeout: 36000 })
+      assert.equal((await launch.getAttribute('data-group')).split('_').length, 5)
+      await launch.click()
+      await wait((a) => a.every((u) => u.mark === id))
+      await shot('escort-attack' + wave + '-' + i)
+      if (wave === 1) await cover('strike', 3)
+      await f
+        .locator('.pier-threats [data-mark="' + id + '"]')
+        .waitFor({ state: 'detached', timeout: 38000 })
+    }
+    await state(2)
+    await foe.first().waitFor({ state: 'detached', timeout: 8000 })
+    await f.locator('.fw-ledger').scrollIntoViewIfNeeded()
+    await shot('escort-ledger' + wave)
+    console.log('clear', wave, chair().deck.hangar.scores)
+  }
+  await f.waitForSelector('.pier-status[data-phase=safe]', { timeout: 36000 })
+  await state(3)
+  const { duty, deck } = chair()
+  assert.equal(duty.paid, 61200)
+  assert.equal(
+    duty.points,
+    deck.hangar.scores.reduce((n, k) => n + k, 0),
+  )
+  assert(deck.hangar.scores.every((k) => k > 0))
+  console.log('safe', duty.points, duty.paid)
+  await shot('escort-paid')
 }

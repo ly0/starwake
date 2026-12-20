@@ -162,9 +162,14 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
         rate &&
         !rate.need &&
         !v.sail.reason
-      )
-        signal({ ...voyage, item })
-      else toast('班次或值守人已变更，请重新选择航班', false)
+      ) {
+        if (
+          signal({ ...voyage, item }) &&
+          drawer === 'hangar' &&
+          matchMedia('(max-width: 960px)').matches
+        )
+          tucked = true
+      } else toast('班次或值守人已变更，请重新选择航班', false)
     }
     if (op === 'relieve' && relief) signal(relief)
     if (op === 'authorize' && designate) salvo = designate.confirm()
@@ -346,7 +351,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     if ((drawer === 'optics' && !optics) || (drawer === 'hangar' && !v.hangar)) drawer = ''
     const tubes = v.hangar?.tubes || []
     const sorties = tubes.filter((u) => u.live)
-    if (drawer !== 'hangar' || !sorties.some((u) => u.live === lens.camera())) tucked = false
+    if (drawer !== 'hangar') tucked = false
     root.classList.toggle('fw-tucked', tucked)
     const air = drawer === 'hangar' && s.products ? wing.render(s, v, src, t, lens.camera()) : null
     write(
@@ -377,7 +382,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
     )
     write(
       'keys',
-      (air && sorties.some((u) => u.live === lens.camera())
+      (air
         ? control(
             'wingControls',
             icon('drone', 15) + (tucked ? '展开指令' : '收起指令'),
@@ -545,6 +550,7 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       return sync()
     }
     switch (d.bp) {
+      case 'wingManifest':
       case 'manifest':
         if (box.open || !v.sail || v.sail.reason || !s.catalog?.convoys) return
         voyage = { mode: 'escort', ref: v.post, runId: session, trade: v.sequence }
@@ -650,7 +656,9 @@ export function gunPost(s, { view, send, toast, hud, panel, catalog }) {
       if (/^F[1-5]$/.test(e.key)) {
         const i = +e.key.slice(1) - 1
         if (v.hangar.tubes[i]) {
-          wing.pick(i)
+          if (e.shiftKey) {
+            if (!wing.toggle(v, i)) toast('请同时选择在外中队，或同时选择待命中队', false)
+          } else wing.pick(i)
           tucked = false
         }
         sync()

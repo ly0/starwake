@@ -44,7 +44,8 @@ type watch struct {
 }
 type watchEntry struct {
 	watch
-	berth int
+	stationWing [5]int // subset of Points by launch tube, never added twice
+	berth       int
 }
 type escortRoute struct {
 	post int64
@@ -267,6 +268,9 @@ func (z *sector) intercept(c *escortRoute) {
 // Credit only shield actually restored and damage actually absorbed. Under
 // no circumstances is an entire crossing credited for merely following.
 func (z *sector) hitCutter(p *pilot, e *Entity, amount int) bool {
+	return z.hitCutterFrom(p, nil, e, amount)
+}
+func (z *sector) hitCutterFrom(p *pilot, source, e *Entity, amount int) bool {
 	c := z.convoy
 	if c == nil || c.ended() || e.Variant == 0 || p == nil {
 		return false
@@ -276,7 +280,15 @@ func (z *sector) hitCutter(p *pilot, e *Entity, amount int) bool {
 			continue
 		}
 		if a := c.join(p.ID); a != nil {
-			a.Points += min(amount, e.HP+e.Shield)
+			value := min(amount, e.HP+e.Shield)
+			a.Points += value
+			// Only the currently controlled station aircraft can report here.
+			// Neither player drones nor missiles are station-wing contributions.
+			if f := z.stationWing(source); f != nil && f.post == c.post && f.tube > 0 && f.tube <= len(a.stationWing) {
+				if d := z.fireDecks[c.post]; d != nil && d.helm == p && d.token == f.watch {
+					a.stationWing[f.tube-1] += value
+				}
+			}
 		}
 		if absorb(&e.Shield, &e.HP, amount) {
 			z.wreck(e)

@@ -57,7 +57,7 @@
       document.querySelector('[data-act=leaveField]:not([hidden])')?.focus()
       return
     }
-    if (course === 'watch' || course === 'arc' || course === 'signal' || course === 'ripple') {
+    if (['watch', 'arc', 'signal', 'ripple', 'sortie', 'aircover'].includes(course)) {
       if (!s.self.defenseDeck?.session) {
         panel.close()
         const btn = document.querySelector('#services [data-act=gunPost]')
@@ -237,6 +237,64 @@
           return '可串联 6 艘 · 按 F1 核对首击'
         }
         return '从舰列端头开始 · 锁定退役 01'
+      }
+      if (course === 'sortie') {
+        if (stage >= 3) return '18 架安全回港'
+        const deck = s.self.defenseDeck,
+          tubes = deck?.hangar?.tubes
+        if (!deck?.session || !tubes) return '归潮堡 · 接管驻港火控'
+        const [heavy, reserve, light] = tubes
+        if (reserve.live) return '先把 02 号管的纸鸥召回'
+        if (heavy.model !== 6721 || light.model !== 6751 || heavy.count + light.count !== 18)
+          return '01 号管装 6 架雨蝶，03 装 12 架斑斓'
+        if (stage === 2 && !heavy.live && !light.live) {
+          advance(3)
+          return '回收完成 · 18 架'
+        }
+        if (heavy.live && light.live) {
+          advance(1)
+          if (heavy.mode === 'vector' && light.mode === 'vector') advance(2)
+        }
+        if (stage === 2) {
+          const back = [heavy, light].filter((a) => !a.live).reduce((n, a) => n + a.count, 0)
+          if ([heavy, light].some((a) => ['recall', 'slip'].includes(a.mode)) || back)
+            return '入管 ' + back + ' / 18 架 · 等待其余中队回港'
+          return '两队已改航 · 按 R 召回'
+        }
+        if (!heavy.live || !light.live) return '按 G · 选 01 和 03 放飞'
+        return '选 01、03 · 设航点后前往'
+      }
+      if (course === 'aircover') {
+        const c = s.scene.convoy,
+          deck = s.self.defenseDeck,
+          h = deck?.hangar
+        if (stage === 3) return '运输舰已靠泊 · 护翼任务完成'
+        if (!deck?.session || !h) return '归潮堡 · 接管驻港火控'
+        const wings = h.tubes.filter((a) => a.live)
+        const tally = h.scores?.reduce((n, k) => n + k, 0) || 0
+        if (c?.arrival) {
+          if (c.phase === 'lost') return '接应失败 · 可重新演习'
+          if (c.phase === 'safe') {
+            if (s.self.duty?.paid && tally > 0) {
+              advance(3)
+              return '护送成功 · 中队得分 ' + tally
+            }
+            return '需要中队战果并在席结算'
+          }
+          if (tally) advance(2)
+          if (c.phase === 'defend')
+            return '第 ' + c.wave + ' 波 · 剩 ' + c.threats + ' 艘 · 中队 ' + tally + ' 分'
+          if (c.phase === 'ready') return '准备锁敌 · ' + Math.ceil(c.ready / 5) + ' s'
+          return '进港 ' + Math.floor(c.progress / 10) + '% · 中队 ' + tally + ' 分'
+        }
+        if (wings.length < 5) return '按 G · 选待命放飞 ' + wings.length + ' / 5 队'
+        if (!wings.every((a) => a.screen === 1)) return '全选五队 · 航道集结选白鹭号'
+        advance(1)
+        const far = Math.max(...wings.map((a) => a.shift || 0))
+        if (far <= 2000) return '五队就位 · 接应入港选白鹭号'
+        if (wings.every((a) => !a.drive))
+          return '点编队推进 · 最远偏差 ' + (far / 1000).toFixed(1) + ' km'
+        return '集结中 · 最远偏差 ' + (far / 1000).toFixed(1) + ' km'
       }
       if (course === 'watch') {
         const c = s.scene.convoy,

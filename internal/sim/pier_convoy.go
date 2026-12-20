@@ -88,7 +88,7 @@ func (z *sector) dispatchPier(h *clearingHouse, x *stead, p *pilot, req Command,
 		vessel:  Entity{ID: id, Name: plan.Call, Kind: "trader", Variant: 1, Action: "idle", HP: plan.HP, MaxHP: plan.HP, Shield: plan.Shield},
 		records: make(map[string]*watchEntry)}
 	c.deadline = now + int64(c.Time*TickMS/1000) + 15
-	c.vessel.RimM = int(math.Ceil(1000 * portLibrary().traffic[trafficHull(&c.vessel)]))
+	c.vessel.RimM = freightRadius(&c.vessel)
 	if !z.approachChannel(x, c) {
 		return "港口水平净空不足，无法安排进场"
 	}
@@ -97,6 +97,10 @@ func (z *sector) dispatchPier(h *clearingHouse, x *stead, p *pilot, req Command,
 	z.objects[id] = &c.vessel
 	z.announce(fmt.Sprintf("%s 呼叫 %s · %02d 号侧港，12 秒后开始进场，护航舰请前来接应", plan.Call, x.Title, c.Arrival.Berth))
 	return ""
+}
+
+func freightRadius(e *Entity) int {
+	return int(math.Ceil(1000 * portLibrary().traffic[trafficHull(e)]))
 }
 
 // Move along the actual rotated door normal, including its lateral offset

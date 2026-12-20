@@ -379,3 +379,151 @@
     display: none;
   }
 }
+
+#gunpost .fw-group {
+  background: linear-gradient(95deg, #43858a1c, #0d172128);
+  border: 1px solid #40666a70;
+  padding: 6px;
+  margin: 6px 0;
+}
+#gunpost :is(.fw-choose, .fw-scores) {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+}
+#gunpost .fw-choose button {
+  flex: 1 1 0;
+  min-width: 0;
+  font: 12px var(--digits, monospace);
+  letter-spacing: 0.02em;
+  min-height: 27px;
+  padding: 0 2px;
+}
+#gunpost .fw-choose button:last-child {
+  flex: 2.2 1 0;
+  white-space: nowrap;
+  font: 12px var(--font, sans-serif);
+}
+#gunpost .fw-choose button[aria-pressed='true'] {
+  background: #1b4b52;
+  color: #afffed;
+  border-color: #539690;
+}
+#gunpost .fw-choose .lead {
+  box-shadow: inset 0 -2px #b1fff6;
+}
+#gunpost .fw-tube.fw-lead {
+  box-shadow: inset 0 3px #9bf5f1;
+}
+#gunpost .fw-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  margin-top: 4px;
+  color: #adbfca;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+#gunpost .fw-summary b {
+  color: #b2f9eb;
+  white-space: nowrap;
+  font-weight: 500;
+}
+#gunpost .fw-summary button {
+  min-height: 22px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+#gunpost :is(.fw-screen, .fw-ledger) {
+  border-block-start: 1px solid #416d815e;
+  padding-block: 4px;
+}
+#gunpost .fw-stand b {
+  color: #95efda;
+}
+#gunpost .fw-scores {
+  margin-bottom: 5px;
+}
+#gunpost .fw-scores span {
+  flex: 1 1 0;
+  position: relative;
+  display: grid;
+  padding: 5px 4px;
+  min-width: 0;
+  gap: 3px;
+  font: 11px var(--digits, monospace);
+  color: #8fabbf;
+  background: #345c7640;
+}
+#gunpost .fw-scores b {
+  font-size: 12px;
+  color: #ddf0fb;
+  font-variant-numeric: tabular-nums;
+}
+#gunpost .fw-scores span::after {
+  content: '';
+  display: block;
+  background: #89e6d3;
+  height: 2px;
+  width: var(--fw-share);
+  position: absolute;
+  inset: auto auto 0 0;
+}
+@media (max-width: 415px) {
+  #gunpost .bp-fire button[data-group]:not([data-group='']) {
+    padding-inline: 4px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  #gunpost .bp-fire button[data-group]:not([data-group='']) .icon {
+    display: none;
+  }
+}
+#gunpost .fw-screen .fw-hail {
+  display: none;
+}
+@media (max-width: 960px) {
+  #gunpost .fw-screen .fw-hail {
+    display: flex;
+    width: 100%;
+    margin-top: 6px;
+  }
+  #gunpost[data-drawer='hangar']:not(.fw-tucked):has(.fw-hail) .bp-escort {
+    display: none;
+  }
+}
+#gunpost .fw-clock {
+  display: flex;
+  gap: 2px;
+  font: 11.5px var(--digits, monospace);
+  color: #718c9e;
+  font-variant-numeric: tabular-nums;
+}
+#gunpost .fw-clock span {
+  flex: 1;
+  display: grid;
+  text-align: center;
+  grid-template-rows: repeat(3, 17px);
+  align-items: center;
+  background: #1731455e;
+}
+#gunpost .fw-clock span:first-child {
+  flex: 0 0 56px;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  color: #a2bccc;
+}
+#gunpost .fw-clock i {
+  color: #96ccc5;
+  font-style: normal;
+}
+#gunpost .fw-clock b {
+  font-weight: 500;
+}
+#gunpost .fw-clock .busy {
+  color: #ffcf8c;
+  background: #aa7e401f;
+}

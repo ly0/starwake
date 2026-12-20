@@ -1,10 +1,14 @@
 package sim
 
 import (
+	"fmt"
 	"math"
 )
 
 type tubeRead struct {
+	Screen    int         `json:"screen,omitempty"`
+	Shift     int         `json:"shift,omitempty"`
+	Berth     int         `json:"berth,omitempty"`
 	Slot      int         `json:"slot"`
 	Model     int         `json:"model,omitempty"`
 	Count     int         `json:"count,omitempty"`
@@ -32,7 +36,8 @@ type tubeRead struct {
 }
 type hangarRead struct {
 	stationStock
-	Tubes []tubeRead `json:"tubes"`
+	Scores [5]int     `json:"scores,omitzero"`
+	Tubes  []tubeRead `json:"tubes"`
 }
 
 func (z *sector) flightRead(x *stead, d *fireDeck, now int64) *hangarRead {
@@ -41,6 +46,11 @@ func (z *sector) flightRead(x *stead, d *fireDeck, now int64) *hangarRead {
 		return nil
 	}
 	state := &hangarRead{stationStock: *stock}
+	if c := z.convoy; c != nil && c.post == x.ID {
+		if a := c.records[d.helm.ID]; a != nil {
+			state.Scores = a.stationWing
+		}
+	}
 	for i := range stock.Limit[0] {
 		line := tubeRead{Slot: i}
 		if x.Hangar != nil && x.Hangar.Tubes[i].Model != 0 {
@@ -64,6 +74,10 @@ func (z *sector) flightRead(x *stead, d *fireDeck, now int64) *hangarRead {
 				line.Live, line.Flight, line.Mode = f.ID, f.flightID, f.mode
 				line.Speed = int(math.Round(f.helm.velocity.length() * 1000))
 				line.Home = int(math.Round(distance(&z.posts[x.ID].Entity, &f.Entity) * 1000))
+				if f.screen != nil {
+					line.Screen, line.Berth = f.screen.level, f.screen.berth
+					line.Shift = int(math.Round(f.screen.at.sub(flightCenter(&f.Entity)).length() * 1000))
+				}
 				line.Next = f.cooldown
 				if f.effectAt > z.world.frame {
 					line.Next = max(line.Next, int(f.effectAt-z.world.frame))
@@ -123,12 +137,33 @@ func (z *sector) specialBlock(d *fireDeck, f *guardWing, now int64) string {
 	}
 	return ""
 }
+
+// One revision binds all selected tubes to this particular pilot and deck.
+// Flight is zero only for a loaded, still-docked squadron.
+type wingSelection struct {
+	Slot   int   `json:"slot"`
+	Model  int   `json:"model"`
+	Flight int64 `json:"flight"`
+}
+
 func (z *sector) flightOrder(h *clearingHouse, x *stead, d *fireDeck, c Command, now int64) string {
 	i := c.Slot
-	if i < 0 || i >= x.model().n("tubes") {
+	capacity := x.wingSlots()[0]
+	if i < 0 || i >= capacity {
 		return "无效的城防发射管"
 	}
-	if c.Mode == "tubeLoad" || c.Mode == "tubeUnload" {
+	if c.Wings != nil {
+		switch c.Mode {
+		case "tubeLaunch", "tubeRecall", "tubeHold", "tubeOrbit", "tubeMove", "tubeEngage", "tubeBurst", "tubeSpecial", "tubeScreen":
+		default:
+			return "装管、卸管和全体指令不能附带选组"
+		}
+		if len(c.Wings) < 2 || len(c.Wings) > capacity || c.Wings[0] != (wingSelection{Slot: i, Model: c.Item, Flight: int64(c.Value)}) {
+			return "请核对中队选择和主发射管"
+		}
+	}
+	switch c.Mode {
+	case "tubeLoad", "tubeUnload":
 		next := x.clone()
 		if why := next.crewTube(i, c.Item, c.Origin, c.Mode == "tubeLoad", now); why != "" {
 			return why
@@ -138,92 +173,140 @@ func (z *sector) flightOrder(h *clearingHouse, x *stead, d *fireDeck, c Command,
 		}
 		h.publishYard(next)
 		return ""
-	}
-	if c.Mode == "tubeRecallAll" {
+	case "tubeRecallAll":
 		z.handBack(d)
 		return ""
-	}
-	all := c.Mode == "tubeAll"
-	if !all && (!stationCraft(product(c.Item)) || x.Hangar == nil || x.Hangar.Tubes[i].Model != c.Item) {
-		return "请核对管内中队"
-	}
-	if c.Mode == "tubeLaunch" || all {
+	case "tubeAll":
 		next := x.clone()
-		if why := z.sendPatrol(next, d, i, all, now); why != "" {
+		if why := z.sendPatrol(next, d, 0, now); why != "" {
 			return why
 		}
 		h.publishYard(next)
 		return ""
 	}
-	f := z.onPatrol(x.ID, i)
-	if f == nil || f.Variant != c.Item || int64(c.Value) != f.flightID {
-		return "请重新选择当前架次"
+	selected := c.Wings
+	if selected == nil {
+		selected = []wingSelection{{i, c.Item, int64(c.Value)}}
 	}
-	if c.Mode == "tubeRecall" {
-		f.returnHome()
+	var tubes uint
+	var issue []func()
+	var saved *stead
+	if c.Mode == "tubeBurst" {
+		saved = x.clone()
+	}
+	for _, key := range selected {
+		n := key.Slot
+		if n < 0 || n >= capacity || tubes&(1<<n) != 0 {
+			return "请选择不同的有效发射管"
+		}
+		tubes |= 1 << n
+		if x.Hangar == nil || !stationCraft(product(key.Model)) || x.Hangar.Tubes[n].Model != key.Model {
+			return fmt.Sprintf("%02d 号管 · 请核对管内中队", n+1)
+		}
+		if c.Mode == "tubeLaunch" {
+			if key.Flight != 0 || x.Hangar.abroad(n) || x.Hangar.Tubes[n].Rest > now {
+				return fmt.Sprintf("%02d 号管 · 请先完成回收和整备", n+1)
+			}
+			continue
+		}
+		f := z.onPatrol(x.ID, n)
+		if f == nil || f.Variant != key.Model || key.Flight != f.flightID || z.objects[f.ID] != &f.Entity || !x.Hangar.abroad(n) {
+			return fmt.Sprintf("%02d 号管 · 请重新选择当前架次", n+1)
+		}
+		apply, why := z.prepareWingOrder(x, d, f, c, now, saved)
+		if why != "" {
+			return fmt.Sprintf("%02d 号管 · %s", n+1, why)
+		}
+		issue = append(issue, apply)
+	}
+	if c.Mode == "tubeLaunch" {
+		next := x.clone()
+		if why := z.sendPatrol(next, d, tubes, now); why != "" {
+			return why
+		}
+		h.publishYard(next)
 		return ""
 	}
+	for _, apply := range issue {
+		apply()
+	}
+	if saved != nil {
+		h.publishYard(saved)
+	}
+	return ""
+}
+
+// Validate against the actual Entity pointers. Interference, target locks,
+// collision checks and sensor links all use pointer identity. There must
+// be no mutation before every selected pilot order has passed validation.
+func (z *sector) prepareWingOrder(x *stead, d *fireDeck, f *guardWing, c Command, now int64, saved *stead) (func(), string) {
 	if f.mode == "recall" || f.watch != d.token || f.recovery != nil {
-		return "中队正在回收"
+		return nil, "中队正在回收"
 	}
 	v := product(f.Variant)
 	switch c.Mode {
+	case "tubeRecall":
+		return f.returnHome, ""
+	case "tubeScreen":
+		return z.planScreen(x, d, f, c, now)
 	case "tubeEngage":
 		mark := z.objects[c.Target]
 		if why := z.stationTrack(d, mark, now); why != "" {
-			return why
+			return nil, why
 		}
-		if f.mark != mark {
-			f.link = patrolLink{}
-			f.secondary = false
-			f.shifting = false
-		}
-		f.mode, f.Target, f.mark = "engage", mark.ID, mark
+		return func() {
+			if f.mark != mark {
+				f.link = patrolLink{}
+				f.secondary = false
+				f.shifting = false
+			}
+			f.mode, f.Target, f.mark = "engage", mark.ID, mark
+		}, ""
 	case "tubeHold", "tubeOrbit", "tubeMove":
+		var at axis3
 		if c.Mode == "tubeMove" {
 			offset := axis3{c.X, c.Y, c.Z}
-			at := flightCenter(&f.Entity).add(offset)
+			at = flightCenter(&f.Entity).add(offset)
 			space := z.trafficSpace(&f.Entity)
 			if !(offset.length() >= .005) || !space.holds(at) || !z.openVector(nil, &f.sortie, &z.posts[x.ID].Entity, space, at) || space.body.inPlating(at) {
-				return "航点不足 5 米、落在建筑内或超出航区"
+				return nil, "航点不足 5 米、落在建筑内或超出航区"
 			}
-			f.destination = at
-			f.mode = "vector"
-		} else if c.Mode == "tubeOrbit" {
-			f.mode = "circle"
-		} else {
-			f.mode = "hold"
 		}
-		f.link = patrolLink{}
-		f.Target, f.mark = "", nil
-		f.secondary, f.shifting = false, false
+		return func() {
+			f.screen = nil
+			f.holdFire()
+			switch c.Mode {
+			case "tubeMove":
+				f.destination, f.mode = at, "vector"
+			case "tubeHold":
+				f.mode = "hold"
+			}
+		}, ""
 	case "tubeBurst":
 		if f.next > z.world.frame || f.unit.Engine > now || v.fleetMode() == 0 {
-			return "中队推进尚未就绪"
+			return nil, "中队推进尚未就绪"
 		}
 		if z.scramWing(&f.sortie) && v.fleetMode() != 2 {
-			return "扰频中不能启动推进"
+			return nil, "扰频中不能启动推进"
 		}
 		if v.fleetMode() == 3 && (z.stationTrack(d, f.mark, now) != "" || f.mode != "engage" || farKind(z.info.Orbit) == abyss) {
-			return "先指派一个有效目标再沿方位短跳"
+			return nil, "先指派一个有效目标再沿方位短跳"
 		}
-		f.powerOn(&f.unit, v, z.world.frame, now)
-		next := x.clone()
-		next.Hangar.Tubes[i] = f.unit
-		h.publishYard(next)
+		return func() {
+			f.powerOn(&f.unit, v, z.world.frame, now)
+			saved.Hangar.Tubes[f.tube-1] = f.unit
+		}, ""
 	case "tubeSpecial":
 		if f.mark == nil || f.mark.ID != c.Target {
-			return "中队行动目标已变化"
+			return nil, "中队行动目标已变化"
 		}
 		if why := z.specialBlock(d, f, now); why != "" {
-			return why
+			return nil, why
 		}
 		// Defer resolution until the combat step, outside the clearing-house lock.
-		f.secondary = true
-	default:
-		return "未知城防飞行指令"
+		return func() { f.secondary = true }, ""
 	}
-	return ""
+	return nil, "未知城防飞行指令"
 }
 
 func stationVolley(v *article, n int, power, factor float64) int {

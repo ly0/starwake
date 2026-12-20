@@ -220,7 +220,7 @@ func (z *sector) weaponHit(p *pilot, source, e *Entity, dmg int, label string, a
 	z.impact(source, e, label, min(dmg, e.Shield+e.HP))
 	switch e.Kind {
 	case "pirate":
-		if !z.hitCutter(p, e, dmg) {
+		if !z.hitCutterFrom(p, source, e, dmg) {
 			z.finishPirate(e, dmg, p)
 		}
 	case "raider", "warden":

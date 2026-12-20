@@ -13,6 +13,7 @@ type guardWing struct {
 	watch     int64
 	secondary bool
 	link      patrolLink
+	screen    *arrivalScreen
 }
 
 func (z *sector) stationWing(e *Entity) *guardWing {
@@ -74,10 +75,14 @@ func (z *sector) loseStationWings(id int64) {
 func (f *guardWing) holdFire() {
 	f.link = patrolLink{}
 	f.mode, f.mark, f.Target = "circle", nil, ""
+	if f.screen != nil {
+		f.mode = "screen"
+	}
 	f.secondary, f.shifting = false, false
 }
 func (f *guardWing) returnHome() {
 	f.link = patrolLink{}
+	f.screen = nil
 	f.mode = "recall"
 	f.mark = nil
 	f.Target = ""
@@ -95,13 +100,13 @@ func (z *sector) handBack(d *fireDeck) {
 	}
 }
 
-func (z *sector) sendPatrol(x *stead, d *fireDeck, first int, all bool, now int64) string {
+func (z *sector) sendPatrol(x *stead, d *fireDeck, selection uint, now int64) string {
 	home := &z.posts[x.ID].Entity
 	b := x.Hangar
 	limits := x.wingSlots()
 	var batch []launchRail
 	for i := 0; i < limits[0]; i++ {
-		if !all && first != i {
+		if selection != 0 && selection&(1<<i) == 0 {
 			continue
 		}
 		if b == nil || b.Tubes[i].Model == 0 || b.abroad(i) || b.Tubes[i].Rest > now {
@@ -212,6 +217,7 @@ func (z *sector) flyPatrol(f *guardWing, home *Entity, d *fireDeck, frame uint64
 			z.putPatrol(f, false)
 		}
 	}
+	z.maintainScreen(f)
 	if f.mode == "engage" && (d == nil || z.stationTrack(d, f.mark, now) != "") {
 		f.holdFire()
 	}
@@ -232,6 +238,13 @@ func (z *sector) flyPatrol(f *guardWing, home *Entity, d *fireDeck, frame uint64
 	}
 	f.departureTicks = 0
 	switch f.mode {
+	case "screen":
+		f.Action, f.Target = "approach", f.screen.id
+		var protected *Entity
+		if f.screen.id != "" {
+			protected = &z.convoy.vessel
+		}
+		z.steerFlight(nil, &f.npc, home, protected, vel, f.screen.at)
 	case "recall":
 		f.Action, f.Target = "approach", home.ID
 		if z.recoverFlight(nil, a, home, vel, distance(home, &f.Entity)) {

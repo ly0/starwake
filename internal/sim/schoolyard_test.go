@@ -11,7 +11,7 @@ func TestRehearsalAdmission(t *testing.T) {
 			t.Fatal("unlisted course", bad)
 		}
 	}
-	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow"} {
+	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover"} {
 		t.Run(course, func(t *testing.T) {
 			c, err := NewRehearsal(course)
 			if err != nil {
@@ -81,6 +81,8 @@ func TestRehearsalAdmission(t *testing.T) {
 				}
 			case "signal", "ripple", "undertow":
 				testPracticeSignals(t, w, c)
+			case "sortie", "aircover":
+				testWingClass(t, w, p, course)
 			case "arc":
 				if !p.Docked || p.Citadel != s.Fort || len(p.grid.vacant) != 6 {
 					t.Fatal("arc post", p.Citadel, s)

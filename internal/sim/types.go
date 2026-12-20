@@ -11,6 +11,7 @@ const TickMS = 200
 // For offer, X is the quantity and Value the unit price. For trade, Y must
 // match the listing price so a repriced order cannot fill silently.
 type Command struct {
+	Wings    []wingSelection  `json:"wings,omitempty"`
 	Charge   int              `json:"charge,omitempty"`
 	Pins     *locationRequest `json:"pins,omitempty"`
 	Party    []string         `json:"-"` // Supplied only by the transport's current roster.

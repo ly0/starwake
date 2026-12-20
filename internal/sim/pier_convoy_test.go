@@ -7,7 +7,12 @@ import (
 
 func arrivalSchool(t *testing.T) (*World, *pilot, *int64) {
 	t.Helper()
-	c, e := NewRehearsal("watch")
+	return arrivalExercise(t, "watch")
+}
+
+func arrivalExercise(t *testing.T, course string) (*World, *pilot, *int64) {
+	t.Helper()
+	c, e := NewRehearsal(course)
 	if e != nil {
 		t.Fatal(e)
 	}

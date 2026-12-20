@@ -23,6 +23,8 @@ func (r *harborClass) raiseWatch() error {
 
 	locker := stockpile{8324: 600, 8325: 450, 8326: 120, 8327: 120, 8328: 90, 8329: 15, 8330: 10, flakID: 4000}
 	switch r.syllabus.Course {
+	case "aircover":
+		fit = append(fit, 5468)
 	case "arc":
 		fit = []int{exchange, arcUnit, 5385, 5372, 5389, 5468}
 	case "signal":
@@ -36,6 +38,10 @@ func (r *harborClass) raiseWatch() error {
 		locker = nil
 	}
 	material := locker.copy()
+	reserve := r.schoolReserve()
+	for id, n := range reserve {
+		material.add(id, n)
+	}
 	material.add(fort, 1)
 	material.add(core, 1)
 	material.add(fuel, 50000)
@@ -78,6 +84,11 @@ func (r *harborClass) raiseWatch() error {
 		}
 	}
 
+	for _, id := range slices.Sorted(maps.Keys(reserve)) {
+		if err = work(id, "yardWingIn", reserve[id]); err != nil {
+			return err
+		}
+	}
 	if r.now+180 > initial+watchLead {
 		return fmt.Errorf("training calendar")
 	}
@@ -130,6 +141,9 @@ func (r *harborClass) joinWatch() error {
 		if r.hub.Yards[ticket].Parts[a.Slot].Clip.Charge != charge {
 			return fmt.Errorf("training magazine %d %v", charge, p.notices)
 		}
+	}
+	if err := r.loadWings(p, ticket); err != nil {
+		return err
 	}
 	d := p.grid.fireDecks[ticket]
 	r.Command(p.ID, Command{Op: "gunnery", Mode: "release", Ref: ticket, RunID: d.token})

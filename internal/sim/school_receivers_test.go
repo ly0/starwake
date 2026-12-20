@@ -35,15 +35,27 @@ func testPracticeSignals(t *testing.T, w *World, c Rehearsal) {
 		if len(ready.Racks) != 6 || ready.Racks[0].Mount != 5360 || target.Active != 156 || station.Locker[8338] != 1 {
 			t.Fatal("frequency setup")
 		}
+		// Script loading uses the civil clock. Lock acquisition counts
+		// simulation frames. A tight Tick loop may finish before even
+		// one real millisecond has elapsed on the test machine.
+		ms := w.gateTime()
+		w.now = func() int64 { return ms / 1000 }
+		w.millis = func() int64 { return ms }
 		code := wallBid(t, w, helm, "load", 0, "")
 		code.Origin = 8338
 		w.Command(helm.ID, code)
 		w.Command(helm.ID, wallBid(t, w, helm, "lock", -1, target.ID))
-		for i := 0; i < 300; i++ {
-			if d := helm.grid.fireDecks[helm.Citadel].contact(target.ID); d != nil && d.Left == 0 {
-				break
-			}
-			steps(w, 1)
+		d := helm.grid.fireDecks[helm.Citadel].contact(target.ID)
+		loaded := chair(t, w, helm).Racks[0]
+		if d == nil || d.Left <= 0 || d.Left > 300 || loaded.Loading <= 0 || loaded.Clip.Charge != 8338 {
+			t.Fatal("script and lock", loaded, d, helm.notices)
+		}
+		for range max(d.Left, (loaded.Loading+TickMS-1)/TickMS) {
+			ms += TickMS
+			w.Tick(nil)
+		}
+		if d.Left != 0 || chair(t, w, helm).Racks[0].Loading != 0 {
+			t.Fatal("receiver not ready", d)
 		}
 		for i := 0; i < 2; i++ {
 			w.Command(helm.ID, wallBid(t, w, helm, "once", i, target.ID))

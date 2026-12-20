@@ -353,6 +353,9 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 	h.Lock()
 	defer z.releasePulses()
 	defer h.Unlock()
+	if c.Wings != nil && !strings.HasPrefix(c.Mode, "tube") {
+		return "选组只适用于中队飞行指令"
+	}
 	d := z.fireDecks[c.Ref]
 	if c.Mode == "release" && d != nil && d.helm == p && d.token == c.RunID {
 		z.releaseDeck(d, "已交还驻港火控")
@@ -396,7 +399,7 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 	z.updateWallLock(d, base, v, false)
 	ms := z.world.gateTime()
 	switch c.Mode {
-	case "tubeLoad", "tubeUnload", "tubeLaunch", "tubeAll", "tubeRecall", "tubeRecallAll", "tubeHold", "tubeOrbit", "tubeBurst", "tubeEngage", "tubeMove", "tubeSpecial":
+	case "tubeLoad", "tubeUnload", "tubeLaunch", "tubeAll", "tubeRecall", "tubeRecallAll", "tubeHold", "tubeOrbit", "tubeBurst", "tubeScreen", "tubeEngage", "tubeMove", "tubeSpecial":
 		if why := z.flightOrder(h, x, d, c, now); why != "" {
 			return why
 		}

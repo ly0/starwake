@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>先看编队再买入</h2><p>在市场试排六架雨蝶，观察转向、加力和减员。对照九十四个批次，查找城防机与舰用机。</p></div>${linkArrow(guide('airframes-251'),'查看机体图鉴')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>五支中队，一艘运输舰</h2><p>航道设在归潮堡另一侧。先派 60 架舰载机出发，到位后再接应白鹭号。</p></div>${linkArrow(guide('aircover-252'),'跟着机群出港')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

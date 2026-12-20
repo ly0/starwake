@@ -2,7 +2,17 @@ import { num, item, esc, icon, pct, dots } from './chartkit.js'
 import { metres } from './dropdata.js'
 import { control, mark, tracking, whyLocked } from './battery.js'
 
+import {
+  tubeSelection,
+  teamKey,
+  stamp,
+  orderGroup,
+  waiting as settled,
+  airborne,
+} from './tubeselection.js'
+import { tubeChoices, pierGuard, wingScores, groupBlock, groupClock } from './winggroup.js'
 const names = {
+  screen: '航道警戒',
   circle: '环港巡航',
   hold: '停驻',
   vector: '前往航点',
@@ -12,7 +22,6 @@ const names = {
 }
 const roles = { light: '轻型', support: '支援', heavy: '重型' }
 const support = { jam: '信号压制', snare: '减速', displace: '跃迁扰动', drain: '电容干扰' }
-const settled = (u) => !u.live && u.count > 0 && !u.rest
 const homing = (u) => u.mode === 'slip' || u.mode === 'recall'
 const phase = (u) => names[u.mode] || (u.rest ? '整备 ' + u.rest + ' s' : u.count ? '待命' : '未装管')
 const two = (n) => String(n + 1).padStart(2, '0')
@@ -53,16 +62,18 @@ function profile(a, u) {
   )
 }
 function issuer(u) {
-  return (name, label, why = '', cls = '', extra = '') =>
-    control(
+  return (name, label, why = '', cls = '', extra = '', key = '') => {
+    const group = orderGroup(name) && u.team.length > 1 ? teamKey(u.team) : ''
+    return control(
       'tube' + name,
       label,
       why,
       cls,
-      `data-key="fw${name}-${u.slot}-${u.flight || 0}" data-tube="${u.slot}" data-model="${u.model || 0}" data-run="${u.flight || 0}" ${extra}`,
+      `data-key="fw${name}${key}-${u.slot}-${u.flight || 0}-${group}" data-group="${group}" data-tube="${u.slot}" data-model="${u.model || 0}" data-run="${u.flight || 0}" ${extra}`,
     )
+  }
 }
-function rackSlots(s, h, slot) {
+function rackSlots(s, h, slot, team) {
   return h.tubes
     .map((u) => {
       const a = item(s, u.model)
@@ -71,8 +82,8 @@ function rackSlots(s, h, slot) {
         (a ? image(a) : icon('drone', 29)) +
           `<span><strong>${two(u.slot)}　${a ? esc(artName(a)) : '空管'}</strong><small>${phase(u)}${a ? ' · ' + u.count + ' 架' : ''}</small>${a ? life(u, a) : '<i class="fw-empty"></i>'}</span>`,
         '',
-        'fw-tube ' + (u.mark ? 'armed' : ''),
-        `data-key="fw${u.slot}" data-tube="${u.slot}" title="${a ? esc(a.name) : '空发射管'}　[F${u.slot + 1}]" aria-pressed="${slot === u.slot}"`,
+        'fw-tube ' + (u.mark ? 'armed ' : '') + (slot === u.slot && team.length > 1 ? 'fw-lead' : ''),
+        `data-key="fw${u.slot}" data-tube="${u.slot}" title="${a ? esc(a.name) : '空发射管'}　[F${u.slot + 1}]　Ctrl 点选加减，Shift 连选" aria-pressed="${team.includes(u)}"`,
       )
     })
     .join('')
@@ -184,7 +195,7 @@ function wayfinder(p, src, host, t, u) {
  ${joint(issuer(u)('Move', '前往航点', '', 'bp-blue'), control('fwPlot', '取消'))}</div>`
 }
 
-function controls(p, src, v, u, a, t, camera) {
+function controls(s, p, src, v, u, a, t, camera) {
   const cmd = issuer(u),
     k = a.stats,
     recall = homing(u)
@@ -200,43 +211,57 @@ function controls(p, src, v, u, a, t, camera) {
   out += joint(lens, cmd('Recall', '召回 [R]', recall ? '中队已在回收途中' : ''))
   if (recall) return out
   out += joint(
-    cmd('Hold', '停止', u.mode === 'hold' ? '已停止' : ''),
-    cmd('Orbit', '环港', u.mode === 'circle' ? '正在环港' : ''),
+    cmd('Hold', '停止', u.team.every((x) => x.mode === 'hold') ? '已停止' : ''),
+    cmd('Orbit', '环港', u.team.every((x) => x.mode === 'circle') ? '正在环港' : ''),
     control('fwPlot', '设航点', '', '', `aria-expanded="${!!p}"`),
   )
   if (p) out += wayfinder(p, src, v.host, t, u)
   const boost = k.evade ? '规避' : k.strideMs ? '短跳' : '推进'
   const action = k.holdMs ? '短时牵制' : k.ringMs ? '单点共振' : '聚能脉冲'
-  const why = u.drive ? '推进装置冷却中' : k.strideMs && !u.mark ? '短跳前先接战' : ''
+  const grouped = u.team.length > 1
+  const why =
+    groupBlock(s, u, 'Burst') ||
+    (u.drive ? '推进装置冷却中' : k.strideMs && !u.mark ? '短跳前先接战' : '')
+  const auxBlock = groupBlock(s, u, 'Special') || u.note || ''
   const aux = k.holdMs || k.ringMs || k.burstMs
   out += `<h3>中队指令<small>${u.stock ? '副武器 ' + (u.rounds || 0) + ' / ' + u.stock : '独立冷却'}</small></h3>`
+  const delay = Math.max(...u.team.map((x) => x.drive || 0))
+  out += groupClock(u)
   out += joint(
-    cmd('Burst', boost + (u.drive ? ' ' + u.drive + ' s' : ''), why),
+    cmd(
+      'Burst',
+      grouped
+        ? '编队推进' + (delay ? ' ' + delay + ' s' : '')
+        : boost + (u.drive ? ' ' + u.drive + ' s' : ''),
+      why,
+    ),
     aux
       ? cmd(
           'Special',
-          action + (u.reload ? ' ' + u.reload + ' s' : ''),
-          u.note || '',
+          grouped ? '编队副指令' : action + (u.reload ? ' ' + u.reload + ' s' : ''),
+          auxBlock,
           'bp-hot',
           `data-aim="${esc(u.mark || '')}"`,
         )
       : '',
   )
-  if (u.boost) out += pair(boost + '生效', tracking(u.boost))
+  if (u.boost) out += pair((grouped ? two(u.slot) + ' 管 · ' : '') + boost + '生效', tracking(u.boost))
   if (aux) out += pair(action, km(u.envelope.special))
-  if (aux && u.note) out += `<small>${esc(u.note)}</small>`
+  if (aux && auxBlock) out += `<small>${esc(auxBlock)}</small>`
+  out += pierGuard(s, v, u, cmd)
   return out
 }
 
 function actionBar(v, t, u, src) {
   const cmd = issuer(u)
+  const suffix = u.team.length > 1 ? ' ×' + u.team.length : ''
   if (!u.live) {
     const ready = v.hangar.tubes.filter(settled)
     return (
       `<span class="fw-count">${icon('drone', 17)}待命 ${ready.length}</span>` +
       cmd(
         'Launch',
-        '放飞 ' + two(u.slot),
+        suffix ? '放飞' + suffix : '放飞 ' + two(u.slot),
         settled(u) ? '' : !u.model ? '发射管空置' : '请等待整备完成',
         'bp-blue',
       ) +
@@ -252,7 +277,7 @@ function actionBar(v, t, u, src) {
           ? '等待 ' + tracking(t.left)
           : t.left < 0
             ? '未锁定'
-            : u.mark === t.id
+            : u.team.every((x) => x.mark === t.id)
               ? '正在接战'
               : '')
   const attrs = `data-aim="${esc(t?.id || '')}"`
@@ -261,8 +286,8 @@ function actionBar(v, t, u, src) {
   return (
     `<span class="fw-target"><b>${t ? esc(mark(src, t.id)) : '选择港外目标'}</b><small>${esc(reason || '许可接战')}</small></span>` +
     lock +
-    cmd('Engage', icon('attack', 15) + '接战', reason, 'bp-shot', attrs) +
-    cmd('Recall', '召回', homing(u) ? '正在回收' : '')
+    cmd('Engage', icon('attack', 15) + '接战' + suffix, reason, 'bp-shot', attrs) +
+    cmd('Recall', '召回' + suffix, homing(u) ? '正在回收' : '')
   )
 }
 
@@ -273,7 +298,9 @@ export function flightWatch() {
     craft = 0,
     qty = Infinity,
     plot = null
+  const selection = tubeSelection()
   function pick(n) {
+    selection.clear()
     slot = n
     qty = Infinity
     plot = null
@@ -281,7 +308,8 @@ export function flightWatch() {
   function render(s, v, src, t, camera) {
     const h = v.hangar
     if (!h.tubes[slot]) pick(0)
-    const u = h.tubes[slot],
+    const team = selection.read(v, slot)
+    const u = { ...h.tubes[slot], team },
       reserve = Object.keys(h.reserve || {}).map(Number)
     if (!reserve.includes(craft)) {
       craft = reserve.find((k) => !typeLimit(h, item(s, k))) || reserve[0] || 0
@@ -291,23 +319,25 @@ export function flightWatch() {
     const id = u.model || craft,
       a = item(s, id),
       cmd = issuer(u)
-    const parts = h.tubes.filter((x) => x.live && !homing(x))
+    const parts = h.tubes.filter(airborne)
     const prep = h.tubes.filter(settled)
     const panel = `<div class="fw-console" data-key="fw-main">
    <h3>${icon('drone', 19)}　城防中队<small>${num(h.used)} / ${num(h.capacity)} m³</small></h3>
    <div class="fw-limit">${['装管', ...Object.values(roles)].map((word, i) => `<span>${word} <b>${h.occupied[i]} / ${h.limit[i]}</b></span>`).join('')}</div>
    ${joint(cmd('All', '放飞待命 ' + prep.length, prep.length ? '' : '没有待命中队'), cmd('RecallAll', '全体召回 ' + parts.length, parts.length ? '' : '没有待召回中队'))}
+   ${tubeChoices(s, h, u)}
    <section data-key="tube${u.slot}">
    <h3><b>${two(slot)} 号发射管</b><small>${phase(u)}</small></h3>
    ${a ? `<div class="fw-unit">${image(a)}<span>${esc(a.name)}<small>${u.count ? '在编 ' + u.count + ' / ' + a.stats.count + ' 架　·　' : '备选　·　'}#${id}</small>${u.count ? life(u, a) : ''}</span></div>` : ''}
-   ${u.live ? controls(plot, src, v, u, a, t, camera) : transfer(s, h, u, id, qty)}
-   ${u.count && !u.live ? joint(cmd('Launch', '放飞本队', u.rest ? '请等待整备完成' : '', 'bp-blue'), cmd('Unload', '卸管', u.rest ? '整备中' : u.drive || u.reload ? '冷却中，稍后卸管' : '', '', `data-count="${u.count}"`)) : ''}
+   ${u.live ? controls(s, plot, src, v, u, a, t, camera) : team.length === 1 ? transfer(s, h, u, id, qty) : ''}
+   ${u.count && !u.live ? joint(cmd('Launch', team.length > 1 ? '放飞所选 ' + team.length + ' 队' : '放飞本队', u.rest ? '请等待整备完成' : '', 'bp-blue'), team.length === 1 ? cmd('Unload', '卸管', u.rest ? '整备中' : u.drive || u.reload ? '冷却中，稍后卸管' : '', '', `data-count="${u.count}"`) : '') : ''}
+   ${wingScores(h)}
    ${a ? `<div class="fw-spec">${profile(a, u)}</div>` : ''}
    ${u.model ? '' : stockList(s, h, craft)}
    </section>
    <p class="fw-note">${u.live ? '锁定后下达接战指令。X 停火，仍在飞行的弹药会继续前进。交还火控将召回全部中队。' : '选择下方发射管或按 F1 至 F' + h.tubes.length + ' 切换。按 G 返回建筑武器。'}</p>
   </div>`
-    return { panel, tubes: rackSlots(s, h, slot), bar: actionBar(v, t, u, src) }
+    return { panel, tubes: rackSlots(s, h, slot, team), bar: actionBar(v, t, u, src) }
   }
   function handle(e, btn, v, t, lens, signal, toast) {
     const d = btn.dataset,
@@ -317,9 +347,26 @@ export function flightWatch() {
     const stale = () => toast('架次或指令已更新，请核对当前中队', false)
     if (!u) return stale()
     switch (op) {
-      case 'fwTube':
-        if (h.tubes[+d.tube]) pick(+d.tube)
+      case 'fwSingle':
+        pick(slot)
         return
+      case 'fwEvery':
+        selection.selectAll(v, slot)
+        plot = null
+        return
+      case 'fwTube':
+      case 'fwPick': {
+        const x = h.tubes[+d.tube]
+        if (!x) return stale()
+        if (op === 'fwPick' && ((x.model || 0) !== +d.model || (x.flight || 0) !== +d.run))
+          return stale()
+        if (op === 'fwPick' || e.ctrlKey || e.metaKey || e.shiftKey) {
+          if (!selection.toggle(v, slot, +d.tube, e.shiftKey))
+            return toast('请同时选择在外中队，或同时选择待命中队', false)
+          plot = null
+        } else pick(+d.tube)
+        return
+      }
       case 'fwCraft':
         craft = +d.id
         qty = Infinity
@@ -368,7 +415,15 @@ export function flightWatch() {
       item: u.model || 0,
       value: u.flight || 0,
     }
-    if (op === 'tubeLoad') {
+    if (orderGroup(op.slice(4))) {
+      const team = selection.read(v, slot)
+      if (d.group !== (team.length > 1 ? teamKey(team) : '')) return stale()
+      if (team.length > 1) c.wings = team.map(stamp)
+    }
+    if (op === 'tubeScreen') {
+      c.origin = +d.level
+      c.target = d.ship
+    } else if (op === 'tubeLoad') {
       if ((u.model || craft) !== +d.id) return stale()
       c.item = +d.id
       c.origin = +d.count
@@ -383,6 +438,7 @@ export function flightWatch() {
       Object.assign(c, offset(plot))
     }
     if (signal(c)) {
+      selection.issued(c)
       qty = Infinity
       plot = null
     }
@@ -394,6 +450,10 @@ export function flightWatch() {
     },
     render,
     handle,
+    toggle: (v, n) => {
+      plot = null
+      return selection.toggle(v, slot, n)
+    },
     pick,
   }
 }
