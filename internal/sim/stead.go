@@ -92,6 +92,7 @@ type hardpoint struct {
 	Done    int64  `json:"done,omitempty"`
 }
 type factoryJob struct {
+	Private bool   `json:"private,omitempty"`
 	ID      int64  `json:"id"`
 	User    string `json:"user"`
 	Product int    `json:"product"`
@@ -612,7 +613,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 			if j.Service != keelService(r.Hull) || j.Units%r.Units != 0 || j.Units/r.Units > 100 {
 				return false
 			}
-			if r.Hull != 0 && (j.Units != 1 || x.citadelSize() == 0 || !x.factoryLaunch(r.Hull) && x.hangarRule(r.Hull) != "") {
+			if r.Hull != 0 && (j.Private || j.Units != 1 || x.citadelSize() == 0 || !x.factoryLaunch(r.Hull) && x.hangarRule(r.Hull) != "") {
 				return false
 			}
 		}

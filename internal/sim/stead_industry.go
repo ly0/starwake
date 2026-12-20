@@ -9,6 +9,8 @@ import (
 // Manufacturing lots match batch profiles from the engineering registry.
 // Starwake's materials, industrial specializations and prices are independent.
 type assemblyPlan struct {
+	Desk        *materialDesk     `json:"desk,omitempty"`
+	Unadjusted  stockpile         `json:"unadjusted,omitempty"`
 	Performance *productionRecord `json:"performance,omitempty"`
 	Hull        int               `json:"hull,omitempty"`
 	Parent      int               `json:"parent,omitempty"`
@@ -182,12 +184,14 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	costBasis := v.Price
 	if v.ID == 5348 {
 		costBasis -= product(lunarBrace).Price
+		m.Unadjusted.add(lunarBrace, m.Units)
 		m.Inputs.add(lunarBrace, m.Units)
 	}
 	for _, k := range ingredients {
 		// Form the unmodified bill for one manufacturing run before
 		// applying the efficiency once to the whole lot.
 		base := max(1, int(math.Ceil(float64(m.Units/n*costBasis)*.58/float64(len(ingredients)*product(k).Price))))
+		m.Unadjusted.add(k, base*n)
 		m.Inputs.add(k, batchInput(base, n, material))
 	}
 	if v.n("dies") > 0 {
@@ -241,14 +245,14 @@ func (t *workTx) facilityOperation(x *stead) string {
 			return "个人可用生产线已满"
 		}
 		total := 0
-		for id, n := range m.Inputs {
+		for _, n := range m.Inputs {
 			if n < 1 || n > maxDeposit {
 				return "单批原料过多，请减少生产批次"
 			}
-			if msg := t.consumeMaterial(x, m, id, n); msg != "" {
-				return msg
-			}
 			total += n
+		}
+		if why := t.drawMaterials(x, m); why != "" {
+			return why
 		}
 		q.Production = m.Performance
 		q.Charge += m.Fee
@@ -270,7 +274,7 @@ func (t *workTx) facilityOperation(x *stead) string {
 			q.Label = "下达整舰建造 · " + codex.Hulls[m.Hull].Name
 			q.Warning = m.jobWarning() + "。若船台损毁，尚未交付的整舰将随之损失"
 		}
-		if m.BaseSeconds > 0 && len(q.Changes) > 0 && t.local < 0 {
+		if len(q.Changes) > 0 && t.local < 0 {
 			q.Warning += fmt.Sprintf("。从本星系主站个人仓库驳运缺料，运费 %d CR 已计入", q.Charge-m.Fee)
 		}
 		if x.Profile != 0 {
@@ -278,7 +282,7 @@ func (t *workTx) facilityOperation(x *stead) string {
 		}
 		t.apply = func(_ *holding) {
 			p.consumeFrame(m.Parent)
-			x.Jobs = append(x.Jobs, factoryJob{ID: h.next(), User: p.ID, Product: v.ID, Units: m.Units, Service: m.Service, Since: now, Until: now + int64(m.Seconds)})
+			x.Jobs = append(x.Jobs, factoryJob{Private: r.Dispatch == "private", ID: h.next(), User: p.ID, Product: v.ID, Units: m.Units, Service: m.Service, Since: now, Until: now + int64(m.Seconds)})
 			t.payFacility(x, "生产服务费", pay, nil)
 		}
 	case "yardDeliver":
@@ -291,15 +295,13 @@ func (t *workTx) facilityOperation(x *stead) string {
 			return "生产未完成或服务暂停"
 		}
 		if harbors.Keels[j.Product].Hull != 0 {
+			if r.Dispatch == "private" {
+				return "整舰须在船台交付"
+			}
 			return t.deliverKeel(x, j, i)
 		}
-		if why := t.supplyStead(x, j.Product, j.Units); why != "" {
+		if why := t.collectOrder(x, j); why != "" {
 			return why
-		}
-		if key := j.escrow(); key != 0 {
-			if why := t.supplyStead(x, key, 1); why != "" {
-				return why
-			}
 		}
 		x.Jobs = slices.Delete(x.Jobs, i, i+1)
 		q.Label = fmt.Sprintf("交付 · %s × %d", product(j.Product).Name, j.Units)

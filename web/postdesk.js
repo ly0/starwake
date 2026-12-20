@@ -12,7 +12,8 @@ import { powerDesk } from './powerdesk.js'
 import { siteQuery, planChoice, plotSheet, plotReason, leavePlot, plotInput, plotAfter, plotUpdate, plotAction, siteDetails } from './plotboard.js'
 import { longitude, solarAction, solarCourt, stellarLabel, stellarLink } from './solarcourt.js'
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
-import { assemblyHeading, hasKeel, orderMaterial } from './yardmanifest.js'
+import { assemblyHeading, hasKeel } from './yardmanifest.js'
+import { materialSelection, materialPanel, receiving } from './materialdesk.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
 import { automatedWell, wellMount } from './welldesk.js'
@@ -982,7 +983,8 @@ function workshop(s, v, b, y, d) {
   const jobs = y.jobs || [],
     mine = jobs.filter((j) => j.user === s.id)
   const guard = accessAt(b, y, d)
-  const fromStation = m?.baseSeconds && b.docked && b.port<0 && s.self.citadel===d.id && v.orderBarge
+  const choice = materialSelection(v,b,d,m)
+  const shortage = choice.pick?.missing && '请先补齐选定仓库中的原料'
   const valid = (a) =>
     a.group !== 'study' &&
     a.role !== 'heart' &&
@@ -1007,7 +1009,7 @@ function workshop(s, v, b, y, d) {
  </div>`}
  ${productionPanel(s,m.performance)}
  ${note(esc(m.why || guard), 'caution')}
- ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count: n, ...(fromStation?{mode:'barge'}:{}) }, a.id, 'primary', guard || m.why || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
+ ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count:n, ...choice.params }, a.id, 'primary', guard || m.why || shortage || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
      : note(b.item === k && b.request.count === n ? '该商品无法通过本设施制造。' : '正在计算材料需求…')
  }
  </div>
@@ -1016,16 +1018,12 @@ function workshop(s, v, b, y, d) {
  <div>
  ${
    m
-     ? m.baseSeconds?orderMaterial(s,v,b,y,d,m):`<div class="ct-card">
- ${title('所需原料', stationStock(b) ? '从空间站调拨' : '随舰库存')}
- ${materials(s, v, b, y, m.inputs)}
- ${a.branch === 'partial' ? note('配方随生产任务暂存，交付成品时返还。可在加工页压缩原矿或分馏气团。') + pads(tab('postTab', '压缩', { k: 'mill', product: 7135 }, 'small'), tab('postTab', '气体分馏', { k: 'mill', product: 7074 }, 'small')) : note('材料按实际设施及改装计算。补齐原料后可看到驳运费用。')}
- </div>`
+     ? materialPanel(s,v,b,d,m,choice)
      : ''
  }
  <div class="ct-card">
  ${title('生产队列', jobs.length + ' / 128')}
- ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? work('交付', 'yardDeliver', d, { node: j.id }, j.product, 'small', guard || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : '')) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件') + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付')), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
+ ${jobs.map((j) => line(s, item(s, j.product), j.user === s.id ? receiving(b,d,j,guard || (j.pause ? '已暂停' : j.until > s.now() ? '未完成' : ''),work) : note('他人委托'), (item(s,j.product)?.role==='keel'?'整舰 1 艘':num(j.units)+' 件'+(j.private?' · 设施个人仓':'')) + ' · ' + (j.pause ? '已暂停' : when(s, j.until, '可以交付')), '', 'job-' + j.id)).join('') || note('暂无生产任务')}
  </div></div></div>`
 }
 function titleEditor(s, v, d) {

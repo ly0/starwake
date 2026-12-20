@@ -508,11 +508,17 @@ func (t *workTx) listYards() {
 		v.Private = x.Vault[p.ID]
 		for _, j := range x.Jobs {
 			if j.User == p.ID || owned {
+				if j.User != p.ID {
+					j.Private = false
+				}
 				v.Jobs = append(v.Jobs, j)
 			}
 		}
 		if t.item != nil {
 			v.Tech = t.productionSheet(x, t.item, max(1, min(1000, t.req.Count)))
+			if v.Tech != nil {
+				v.Tech.Desk = t.materialDesk(x, v.Tech)
+			}
 		}
 	}
 	slices.SortFunc(v.List, func(a, b yardCard) int {

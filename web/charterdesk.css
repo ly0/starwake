@@ -3084,3 +3084,36 @@
   .ct-desk .wc-info {padding:8px 6px;}
   #content .ct-desk .wc-info :is(td,th) {font-size:11px;padding:5px 1px;}
 }
+
+/* Facility production. Inventory numbers line up on both wide and compact desks. */
+.ct-desk .mk-desk {font-variant-numeric:tabular-nums; container-type:inline-size}
+.ct-desk .mk-desk .ct-meter{color:#ecb672;background:#58708247;margin:4px 0 9px;height:3px}
+.ct-desk .mk-desk .ct-meter.good{color:#81dbc8}
+.ct-desk .mk-desk .ct-pads {margin:5px 0;gap:5px;flex-wrap:wrap}
+.ct-desk .mk-desk .ct-pads .btn.small {font-size:12px;padding:4px 7px}
+.ct-desk .mk-desk .ct-pads .btn.selected {border-color:#79cddd88;background:#16536791;color:#d2f7ff}
+.ct-desk .mk-desk :is(.mk-heading,.mk-caption,.mk-dispatch,.mk-bottom) {
+ display:flex; align-items:center; justify-content:space-between;
+ gap:3px 12px; flex-wrap:wrap; line-height:1.55; min-width:0;
+}
+.ct-desk .mk-desk :is(b,span,strong){overflow-wrap:anywhere;white-space:normal}
+.ct-desk .mk-dispatch{border-top:1px solid var(--ct-rule);margin-top:10px;padding-top:7px;color:#c6dfec;font-size:13px}
+.ct-desk .mk-total{padding:6px 11px;margin-top:12px;background:#4489a51c}
+.ct-desk .mk-total .ct-pair:last-child{color:#91e1d2}
+.ct-desk .mk-desk ul{padding:0;margin:4px 0;list-style:none}
+.ct-desk .mk-desk li{margin:3px 0 0;border-left:2px solid #7dd5c680;padding:8px 10px 6px;background:#385d731a;min-width:0}
+.ct-desk .mk-desk li.mk-short{border-color:#e9bb7f94}
+.ct-desk .mk-desk .mk-heading{font-size:13px;color:#cfe0ea}
+.ct-desk .mk-desk .mk-heading b{font-size:14px;color:#a7eadc}
+.ct-desk .mk-desk .mk-short :is(b,em){color:#f4c58e;font-style:normal}
+.ct-desk .mk-desk del{font-weight:400;font-size:12px;color:#95a8b9;margin-right:3px}
+.ct-desk .mk-caption{margin-top:4px;font-size:12px;color:#acc9de}
+.ct-desk .mk-bottom{font-size:12px;color:#92b5c7}
+.ct-desk .mk-desk .mk-bottom .ct-pads{margin:2px 0}
+.ct-desk .mk-desk .mk-bottom .ct-pads .btn.small.text{padding:2px 0}
+.ct-desk .mk-bill{margin:8px 0;border-block:1px solid var(--ct-rule);padding:6px 0}
+.ct-desk .mk-bill .ct-pair{flex-wrap:wrap}
+@container (max-width:300px) {
+ .ct-desk .mk-desk li{padding:6px}
+ .ct-desk .mk-caption span:first-child{flex:1 1 100%}
+}

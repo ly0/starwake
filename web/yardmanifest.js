@@ -91,16 +91,3 @@ export function buildPanel(s, b, a) {
 
 export const planPill = (s, a, active) => hasKeel(a) && !active ?
   modify(a.role==='keel'?'建造整舰':'制造部件',{stall:'build', narrow:false},'small') : ''
-
-export const orderMaterial = (s,v,b,y,d,m) => {
-  const passenger = b.port<0 && b.docked && s.self.citadel===d.id
-  const via = passenger && !!v.orderBarge
-  const sourced = passenger || (b.port>=0 && b.sector===d.realm)
-  const stock = b.port>=0 ? b.stock : via ? b.other?.[d.realm] : b.cargo
-  return `<div class="ct-card">
-    ${passenger?pads(modify('随舰货舱',{orderBarge:false},via?'small':'small selected'),modify('委托主站驳运',{orderBarge:true},via?'small selected':'small')):''}
-    ${note((sourced?'先使用本设施个人仓库，余量从':'从')+(via?'本星系主站个人仓库驳运，费用在确认前列出。':b.port>=0?'当前空间站仓库调拨。':'随舰货舱提取。'))}
-    ${supplies(s,b,m,stock,b.port>=0,sourced?y.private:null,d.id)}
-  </div>`
-}
-

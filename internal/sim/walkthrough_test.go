@@ -53,6 +53,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "materialDesk" {
+		*clock = time.Now().Unix()
+		a, b, _ := materialPilot(t, w, ids, true)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if stage := os.Getenv("SW_TEST_STAGE"); stage == "workcell" || stage == "reactionCell" {
 		*clock = time.Now().Unix()
 		a, b, _ := workcellPair(t, w, ids, stage)

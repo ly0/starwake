@@ -172,6 +172,7 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 			m.Domain = 14
 		}
 		m.Inputs[v.ID] = 1
+		m.Unadjusted.add(v.ID, 1)
 	}
 	cost, duration, material, fee := 1., 1., 1., 200
 	if x != nil {
@@ -182,6 +183,7 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 	}
 	for k, per := range r.Inputs {
 		// Material efficiency is per job, with a minimum of one per run.
+		m.Unadjusted.add(k, per*n)
 		m.Inputs[k] = batchInput(per, n, material)
 	}
 	skill := (1 - .04*float64(t.p.subject(77))) * (1 - .03*float64(t.p.subject(82)))
@@ -334,38 +336,4 @@ func keelService(hull int) string {
 	default:
 		return "forge"
 	}
-}
-
-// The quote owns a deep copy of the post. Only a signed job publishes the
-// deductions. Local barge service is opt-in, from the same system's primary
-// station, and can never debit a shared locker or a different pilot's vault.
-func (t *workTx) consumeMaterial(x *stead, m *assemblyPlan, id, n int) string {
-	if m.BaseSeconds == 0 {
-		return t.supplyStead(x, id, -n)
-	}
-	direct := t.atCitadel(x)
-	if direct || t.local >= 0 && t.p.sector == x.Realm && !x.mobile() {
-		private := x.Vault[t.p.ID]
-		if take := min(private[id], n); take > 0 {
-			private.add(id, -take)
-			if len(private) == 0 {
-				delete(x.Vault, t.p.ID)
-			}
-			t.q.Vault.add(id, -take)
-			n -= take
-		}
-		if n == 0 {
-			return ""
-		}
-	}
-	if direct && t.req.Mode == "barge" {
-		if !validSector(x.Realm) || !validPort(x.Realm) || x.Realm != t.p.sector {
-			return "本星系没有常规驳运服务"
-		}
-		t.q.Port = x.Realm
-		t.q.Changes.add(id, -n)
-		t.q.Charge += max(15, int(math.Ceil(float64(n)*float64(product(id).Volume)/4000)))
-		return ""
-	}
-	return t.supplyStead(x, id, -n)
 }

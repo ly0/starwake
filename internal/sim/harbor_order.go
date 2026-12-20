@@ -13,6 +13,8 @@ import (
 // current grid + ledger. A report is also the only source of a signature for
 // the second click. State-affecting closures only run on the latter path.
 type workRequest struct {
+	Feed            string           `json:"feed,omitempty"`
+	Dispatch        string           `json:"dispatch,omitempty"`
 	Bin             string           `json:"bin,omitempty"`
 	Site            *sitePlan        `json:"site,omitempty"`
 	Profile         int64            `json:"profile,omitempty"`
@@ -42,6 +44,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Factory     *factoryReceipt   `json:"factory,omitempty"`
 	Production  *productionRecord `json:"production,omitempty"`
 	Fitting     *fitTransfer      `json:"fitting,omitempty"`
 	Plant       *fitChange        `json:"plant,omitempty"`
@@ -294,6 +297,11 @@ func (t *workTx) prepare() {
 	}
 	if t.view.Ref >= maxEquipmentOrder || t.h.Serial >= 1<<52-100 {
 		q.Blocked = "账本站点已达上限"
+		return
+	}
+	if r.Feed != "" && (r.Action != "yardBuild" || len(r.Feed) > 16 || r.Mode != "") ||
+		r.Dispatch != "" && ((r.Action != "yardBuild" && r.Action != "yardDeliver") || (r.Dispatch != "local" && r.Dispatch != "private")) {
+		q.Blocked = "生产交割仓库无效"
 		return
 	}
 	if r.Bin != "" && (r.Action != "yardFit" && r.Action != "yardRemove" || r.Bin != "private" && r.Bin != "shared") {

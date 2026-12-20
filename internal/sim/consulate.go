@@ -130,6 +130,7 @@ func sealInputs(m *assemblyPlan, v *article, material float64) {
 	m.Measured = false
 	m.Area = "云海交换所 · 一匣一批"
 	m.Inputs = stockpile{v.n("dies"): m.Batches}
+	m.Unadjusted = m.Inputs.copy()
 	// One complete box regardless of the rig reductions on raw inputs.
 	i := v.ID - lensFirst
 	matrix := [6][3][2]int{
@@ -141,6 +142,7 @@ func sealInputs(m *assemblyPlan, v *article, material float64) {
 		{{7074, 72}, {7080, 12}, {7145, 45}},
 	}
 	for _, part := range matrix[i] {
+		m.Unadjusted.add(part[0], part[1]*m.Batches)
 		n := int(math.Ceil(material * float64(part[1]*m.Batches)))
 		m.Inputs.add(part[0], max(m.Batches, n))
 	}
