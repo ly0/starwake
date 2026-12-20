@@ -1,0 +1,249 @@
+import { icon, escapeHTML as esc } from './icons.js'
+import { worlds } from './regions.js'
+import { rangeBearing } from './crust.js'
+export const phases = {
+  depart: '脱离母舰',
+  coast: '短距航行',
+  orbit: '停泊轨道',
+  entry: '再入进近',
+  air: '低空飞行',
+  ground: '地表停驻',
+  settle: '垂直着陆',
+  lift: '垂直起飞',
+  climb: '升轨',
+  board: '返舰交接',
+}
+export const districts = [
+  ['珊瑚岬', '暮潮礁', '羽鲸湾'],
+  [],
+  ['暗火盆地', '炽川地堑', '覆灰原'],
+  ['蓝脊冰架', '白夜谷', '星泉冰川'],
+  ['西陨坑', '静海台地', '重环山'],
+  ['赤盐盆地', '叠岩峡', '赭沙丘'],
+  [],
+  ['雾杉谷', '桦泉湖', '青羽岭'],
+]
+export const signals = ['晨侧磁尾', '高层粒子带', '星风采样阵', '晨昏交界', '远侧电离谱']
+export const species = [
+  {
+    name: '云帆鳐',
+    habitat: '空中',
+    scale: '翼展 23 米',
+    note: '沿海崖上升气流盘旋。长须扰动海雾，翼背两列荧点随振翅起伏。',
+  },
+  {
+    name: '铜帜梭',
+    habitat: '浅海',
+    scale: '体长 12 米',
+    note: '沿大陆架群游。幼体紧跟领游者，受惊时会收拢尾鳍加速。',
+  },
+  {
+    name: '潮垒鲸',
+    habitat: '外海',
+    scale: '体长 36 米',
+    note: '头顶层叠的背甲能分开浪涌。每次换气后下潜，幼鲸留在亲体尾流里。',
+  },
+  {
+    name: '梳冠麋',
+    habitat: '林缘',
+    scale: '肩高 4 米',
+    note: '在草坡觅食，幼体依靠成体遮护。追猎者逼近时整群转向开阔地。',
+  },
+  {
+    name: '棘背猎兽',
+    habitat: '林下',
+    scale: '体长 8 米',
+    note: '借林地掩护追逐食草兽。短距冲刺后停下休息，低空引擎声会打断追猎。',
+  },
+  {
+    name: '金翎隼',
+    habitat: '林冠上空',
+    scale: '翼展 16 米',
+    note: '沿升力带滑翔。分节翼尖在阵风中各自偏转，贴近谷口时抬升。',
+  },
+]
+export const wildStates = ['觅食', '跟随亲体', '受惊回避', '追猎', '休整', '下潜', '滑翔']
+export const number = (n) => Math.round(n || 0).toLocaleString('en-US')
+export const speed = (n) => (Math.abs(n) >= 10000 ? (n / 1000).toFixed(1) + ' km/s' : number(n) + ' m/s')
+export const range = (n) =>
+  !Number.isFinite(n)
+    ? '—'
+    : Math.abs(n) >= 1000000
+      ? number(n / 1000) + ' km'
+      : Math.abs(n) >= 1000
+        ? (n / 1000).toFixed(Math.abs(n) < 100000 ? 2 : 1) + ' km'
+        : number(n) + ' m'
+export const axis = (v, unit, rest, precision = 3) =>
+  Math.abs((v * 180) / Math.PI).toFixed(precision) + '°' + (v >= 0 ? unit : rest)
+export const position = (p, k = 3) => (p ? axis(p[0], 'N', 'S', k) + '　' + axis(p[1], 'E', 'W', k) : '—')
+export const degrees = (r) => ((Math.round((r * 180) / Math.PI) % 360) + 360) % 360
+export const heading = (r) => String(degrees(r)).padStart(3, '0') + '°'
+export const typeOf = (chart) =>
+  chart.broken ? '破碎行星' : worlds[chart.terrain].name.replace('行星', chart.moon ? '卫星' : '行星')
+export const vesselName = '矶鹬 26'
+export const available = (plan, k) =>
+  k < 3
+    ? !!(plan.available & 32)
+    : k < 19
+      ? !!(plan.available & (1 << (k - 3)))
+      : k === 19
+        ? !!plan.log?.fieldSet
+        : false
+export const logged = (log, k) =>
+  k < 3 ? !!(log?.ports & (1 << k)) : k < 19 ? !!(log?.seen & (1 << (k - 3))) : false
+export const count = (value = 0) => {
+  let n = 0
+  for (; value; value &= value - 1) n++
+  return n
+}
+export const padCode = (k) => 'ABC'[k] + '-0' + (k + 1)
+export function label(plan, k) {
+  if (k < 3) return districts[plan.chart.terrain][k] || '无着陆区'
+  if (k < 8) return signals[k - 3]
+  if (k < 13) return (plan.supplies[k - 8]?.name || '岩芯') + ' · ' + String(k - 7).padStart(2, '0')
+  if (k < 19) return species[k - 13].name
+  return k === 19 ? '上次野外着陆' : '自选坐标'
+}
+export const badge = (k) =>
+  k < 3
+    ? padCode(k)
+    : k < 8
+      ? 'OR 0' + (k - 2)
+      : k < 13
+        ? 'GE 0' + (k - 7)
+        : k < 19
+          ? 'BIO 0' + (k - 12)
+          : k === 19
+            ? 'F 01'
+            : 'FIX'
+export const kindOf = (k) =>
+  k < 3
+    ? '着陆区'
+    : k < 8
+      ? '轨道信号'
+      : k < 13
+        ? '地质采样'
+        : k < 19
+          ? '生物信号'
+          : k === 19
+            ? '野外着陆点'
+            : '自定航点'
+export const glyph = (k) =>
+  k < 3 ? 'lift' : k < 8 ? 'signalNode' : k < 13 ? 'quarry' : k < 19 ? 'scan' : 'location'
+export function closestSpecies(c, state, k) {
+  let best = Infinity,
+    q
+  for (const t of state.life || []) {
+    if (k !== undefined && t.kind !== k) continue
+    const d = Math.hypot(rangeBearing(state.at, t.at, c.radius).range, t.height - state.height)
+    if (d < best) {
+      best = d
+      q = t
+    }
+  }
+  return q
+}
+export function fieldLocation(plan, s, k) {
+  const c = plan.chart
+  if (k < 3) return c.sites[k]?.at
+  if (k < 8) return c.signals[k - 3]?.at
+  if (k < 13) return c.samples[k - 8]?.at
+  if (k < 19) return closestSpecies(c, s, k - 13)?.at || (s.target === k ? s.focus?.at : null)
+  if (k === 19) return s.log?.field
+  return s.mark
+}
+export function action(key, text, glyph, hot = '', design = '') {
+  return `<button type="button" data-air="${key}" class="${design}" aria-label="${text}" title="${text}${hot ? '　' + hot : ''}">${icon(glyph, 17)}<span>${text}</span>${hot ? '<kbd>' + hot + '</kbd>' : ''}</button>`
+}
+export const pair = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`
+export function boardList(plan, s, filter = 'map') {
+  const bits = s.log || plan.log
+  return Array.from({ length: 21 }, (_, k) => {
+    if (k === 20 ? !s.mark || s.target !== 20 : k === 19 ? !bits.fieldSet : !available(plan, k)) return ''
+    if ((filter === 'ports' && k > 2) || (filter === 'signals' && (k < 3 || k > 7))) return ''
+    const pos = fieldLocation(plan, s, k)
+    const fixed = k < 3 && filter === 'ports',
+      done = logged(bits, k)
+    const d = pos && rangeBearing(s.at, pos, plan.chart.radius).range
+    const note = fixed ? position(pos, 2) : k >= 13 && k < 19 && !pos ? '待追踪' : range(d)
+    return `<button data-fix="${k}" class="da-way" aria-current="${s.target === k}" title="${kindOf(k)}　${position(pos)}">
+    ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k))}</b><small>${badge(k)}　${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
+  }).join('')
+}
+export function embark(plan, k) {
+  const c = plan.chart
+  const solid = available(plan, 0)
+  const pads = k < 3 && solid
+  const title = solid ? '本地登陆舰' : '轨道勘测舰'
+  const hover = { log: plan.log, target: k, at: c.home }
+  return `<section class="da-docket"><div class="da-deckid"><small>${title}　/　S P – 2 6</small><h2>${vesselName}</h2><span>聚变矢量推进　·　32 m　·　不携带舰载武器</span></div>
+ <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
+ <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">着陆区　03</button>` : ''}
+ <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
+ ${!solid ? '<p class="da-info">没有连续固体地表。可在轨道切换航向、追踪和采集信号。</p>' : ''}
+ <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>
+ ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
+ <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
+ </section>`
+}
+
+export function helpCard() {
+  const list = [
+    ['W / S', '加油门、减油门和倒车。停驻时按 W 起飞。'],
+    ['A / D', '向左或向右转向'],
+    ['Q / E', '水平侧移'],
+    ['I / K', '垂直爬升或下降'],
+    ['↑ / ↓', '抬头或压低机头'],
+    [', / .', '横滚，拖动视野可环看，滚轮缩放'],
+    ['Shift', '推进加力。过热后需先降温。'],
+    ['X', '制动、解除引导或中止进近'],
+    ['L / P', '星球地图，选点后按 R 启动引导'],
+    ['← / →', '切换上一个或下一个航点，也可按 N 前进。'],
+    ['H', '从停泊轨道沿星下点直接下降，在低空按 H 升轨。'],
+    ['R', '开始或解除引导，进入低空后手动着陆'],
+    ['F', '放下起落架或起飞。净空不足时不会强行落地。'],
+    ['C', '扫描 2.6 秒。轨道 12 km、岩芯 1 km、生态 2.5 km。'],
+    ['Y / O', '追踪未收录的物种，进入或退出观察镜头'],
+    ['J', '考察日志和待交接货物'],
+    ['V', '升入停泊轨道，按右上角「返舰」完成交接。'],
+    ['U / M', '隐藏或恢复界面、开关屏幕驾驶按键。'],
+    ['Esc', '收起面板或查看操作。联网飞行不会暂停。'],
+  ]
+  return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
+ <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
+ <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
+ </div>`
+}
+export function journal(plan, s, directory) {
+  const bits = s.log || plan.log
+  const title = esc(plan.chart.name)
+  const cards = []
+  for (let k = 3; k < 19; k++) {
+    if (!available(plan, k)) continue
+    const done = logged(bits, k),
+      paid = bits.handed & (1 << (k - 3))
+    const bio = k >= 13 ? species[k - 13] : null
+    const meta = k >= 8 && k <= 12 ? plan.supplies[k - 8] : null
+    const where = fieldLocation(plan, s, k)
+    const earned = meta ? number(meta.units) + ' 单位' : number(plan.grants[k - 3]) + ' CR'
+    const desc = bio ? (done ? bio.note : bio.habitat + ' · ' + bio.scale) : position(where)
+    cards.push(`<button data-fix="${k}" class="da-record ${done ? 'done' : ''}">
+      ${icon(glyph(k), 18)}<span><b>${esc(label(plan, k))}</b><small>${desc}</small></span>
+      <span>${earned}<small>${done ? (paid ? '已交接' : '待返舰') : '未收录'}</small></span></button>`)
+  }
+  const sum = count(bits.seen),
+    pending = count((bits.seen || 0) & ~(bits.handed || 0))
+  const list = directory?.rows || []
+  const pages = Math.ceil((directory?.count || 1) / 15)
+  const page = directory?.page || 0
+  return `<div class="da-sheet da-book"><div class="da-sheet-head"><h2>考察日志</h2>${action('hide', '收起', 'close', 'J')}</div>
+ <div class="da-chapters"><section><h3>${title}　<span>${sum} / ${count(plan.available)}</span></h3>
+ <p>安全着陆 ${bits.visits || 0} 次　·　记录 ${sum} 项　·　待交接 ${pending} 项</p>
+ ${bits.fieldSet ? `<button data-fix="19" class="da-camp">野外着陆点　${position(bits.field, 5)}　${icon('location', 14)}</button>` : ''}
+ ${cards.join('')}</section>
+ <section><h3>驾驶员足迹</h3><p>${directory?.count || 0} 颗天体　·　${directory?.total || 0} 条记录</p>
+ ${list.map((v) => `<div class="da-entry"><strong>${esc(v.name)}</strong><span>着陆 ${v.visits || 0} 次　·　收录 ${count(v.seen)} / ${v.total}</span></div>`).join('')}
+ ${pages > 1 ? `<div>${page > 0 ? action('prior', '上一页', 'up') : ''}${page + 1 < pages ? action('more', '下一页', 'down') : ''}</div>` : ''}
+ <p>点选记录可切换导航目标。首次收录的成果在返舰时一次性交接。货舱不足时样品留在当地。</p></section></div></div>`
+}

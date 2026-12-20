@@ -215,6 +215,7 @@ export function situation(s) {
     }
   }
   if (k === 29) {
+    if ((i >>> 8) & 262143) return {...profile,title:'临空轨道',label:night(i)?'渊海':'',detail:'临空导航 · 接入本地登陆舰',op:'landingDesk',hint:'登陆与轨道考察',key:'Shift + L',progress:100}
     return {...profile,title:'临空轨道',label:night(i)?'渊海':'',detail:'从本舰观察天体与轨道',op:'planetDesk',hint:'临空导航',key:'Shift + L',progress:100}
   }
   if (k === 15 || k === 14) {
@@ -367,7 +368,7 @@ export function situation(s) {
 
 export function watchField(s, update) {
   const el = document.getElementById('deep-card')
-  if (!s.scene || !el || !s.features?.workshop) return
+  if (!s.scene || !el || !s.features?.workshop || s.descent?.active()) return
   const i = s.scene.sector.orbit,
     k = reachKind(i)
   if (

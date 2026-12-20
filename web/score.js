@@ -938,16 +938,17 @@ export function createAudio() {
     update(s,plan) {
       const p = s?.self
       if (!p || disposed) return
+      const flight = p.descent
       ship = {
         action: p.action,
         docked: !!p.docked,
-        speed: p.speed || 0,
-        maxSpeed: topSpeed(s) || 1,
-        load: driveLoad(s),
+        speed: flight ? Math.hypot(flight.vs,flight.groundSpeed) : p.speed || 0,
+        maxSpeed: flight ? flight.height > 13000 ? 9800 : 410 : topSpeed(s) || 1,
+        load: flight ? Math.min(1,flight.thrust*.84+flight.lift*.59) : driveLoad(s),
         contact: p.helm?.keel || p.helm?.contact || null,
         braking: p.helm?.berth?.phase === 'brake' && !!p.helm.berth.ticks,
         shield: p.shield,
-        boost: p.boost,
+        boost: flight ? Number(!!flight.boost) : p.boost,
         cargo: p.cargo + (p.freight || 0),
         mining: p.mining,
         head: p.rack?.head?.[p.class || 0] || 0,
@@ -960,7 +961,7 @@ export function createAudio() {
         hitAt: p.combat?.at || 0,
         jam: !!p.combat?.jam,
         firing: !!p.fire,
-        scan: !!p.sectorScan,
+        scan: !!(p.sectorScan || flight?.reading),
         signal: p.signal || 0,
         danger: !p.docked && (p.fire || p.action === 'attack' || s.scene?.sector?.security < 0.5),
       }

@@ -1,0 +1,370 @@
+import * as T from 'three'
+import { airglow } from './airglow.js'
+import { fieldAnimals, herd } from './tidekin.js'
+import { wilderness } from './arboretum.js'
+import { portMesh, surveyPort } from './rangeport.js'
+import {
+  scatter,
+  Crust,
+  basis,
+  rangeBearing,
+  offsetPoint,
+  unitPoint,
+  interpolatePoint,
+  smooth,
+  mix,
+  saturate,
+  headingDelta,
+} from './crust.js'
+import { terrainRing } from './underfoot.js'
+import { localPoint } from './terrainkit.js'
+import { groundPictures, airLight } from './lowerair.js'
+import { sandpiperMesh, sandpiper, skidHeight } from './sandpiper.js'
+
+export function flightBlend(a, b, t) {
+  if (!a || a.ref !== b.ref || t >= 1) return { ...b }
+  const i = { ...b }
+  for (const key of [
+    'height',
+    'speed',
+    'side',
+    'vs',
+    'groundSpeed',
+    'gear',
+    'tilt',
+    'pitch',
+    'bank',
+    'thrust',
+    'lift',
+    'throttle',
+    'skids',
+  ]) {
+    if (Number.isFinite(a[key]) && Number.isFinite(b[key])) i[key] = mix(a[key], b[key], t)
+  }
+  i.at = interpolatePoint(a.at, b.at, t)
+  i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
+  if (b.life && a.life)
+    i.life = b.life.map((q) =>
+      flightBlend(
+        a.life.find((v) => v.id === q.id),
+        q,
+        t,
+      ),
+    )
+  if (b.traffic && a.traffic)
+    i.traffic = b.traffic.map((q) =>
+      flightBlend(
+        a.traffic.find((v) => v.key === q.key),
+        q,
+        t,
+      ),
+    )
+  return i
+}
+export async function landscape(canvas, chart, kin) {
+  const c = new Crust(chart)
+  const [assets, hull, port, specs] = await Promise.all([
+    groundPictures(c, kin),
+    sandpiperMesh(),
+    c.solid ? portMesh() : null,
+    c.solid && (c.terrain === 7 || c.terrain === 0) ? fieldAnimals() : null,
+  ])
+  const gl = new T.WebGLRenderer({
+    canvas,
+    alpha: false,
+    powerPreference: 'high-performance',
+    antialias: true,
+    logarithmicDepthBuffer: true,
+  })
+  gl.shadowMap.enabled = true
+  gl.shadowMap.type = T.PCFShadowMap
+  gl.autoClear = false
+  const cam = new T.PerspectiveCamera(48, 1, 0.33, 460000)
+  const scene = new T.Scene(),
+    veil = new T.Scene(),
+    sky = new T.Scene()
+  const backdrop = airLight(c, assets)
+  const U = backdrop.uniforms
+  sky.add(backdrop.sky)
+  veil.add(backdrop.cloud)
+  const land = wilderness(c)
+  scene.add(land.root)
+  const ring = terrainRing(c, backdrop, land.populate)
+  scene.add(ring.root)
+  const station = port && surveyPort(c, port)
+  if (station) scene.add(station.root)
+  const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
+  const light = new T.DirectionalLight(0xffedda, 3.07)
+  light.castShadow = true
+  light.shadow.mapSize.set(2048, 2048)
+  light.shadow.normalBias = 0.068
+  light.shadow.bias = -0.00004
+  Object.assign(light.shadow.camera, { near: 1, far: 780, left: -175, right: 175, bottom: -175, top: 175 })
+  light.shadow.camera.updateProjectionMatrix()
+  const edge = new T.DirectionalLight(0xaed9ff, 1.19)
+  scene.add(ambient, light, edge)
+  scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
+  const craft = sandpiper(hull)
+  const effects = airglow(c, craft)
+  scene.add(craft.node, light.target, effects.root)
+  const habitats = specs ? herd(c, specs) : null
+  if (habitats) scene.add(habitats.root)
+  const peers = new Map()
+  let ratio = 1,
+    closed = false,
+    previous = 0,
+    lastAt
+  let tilt = 0,
+    look = 0,
+    scale = 1,
+    extra = 0,
+    offset = 0
+  let target = new T.Vector3(),
+    overhead = 0,
+    standoff = 0
+  let raster,
+    observing = 0,
+    observerYaw = 0,
+    avoid = 0,
+    avoidAt = 0
+  function startAtlas(onmap, quality = 2048) {
+    raster?.terminate()
+    const w = (raster = new Worker(new URL('./airworker.js', import.meta.url), { type: 'module' }))
+    w.onmessage = ({ data }) => {
+      if (closed || raster !== w) return
+      backdrop.setMap(data.atlas)
+      onmap?.(data.pixels, data.atlas.width, data.atlas.height)
+      if (data.atlas.width >= quality) {
+        w.terminate()
+        raster = null
+      }
+    }
+    w.postMessage({ chart, width: 512 })
+    if (quality > 512) w.postMessage({ width: quality })
+  }
+  function resize(w, h, dpr = 1) {
+    ratio = Math.min(dpr, Math.sqrt(2700000 / (w * h)))
+    gl.setPixelRatio(ratio)
+    gl.setSize(w, h, false)
+    cam.aspect = w / h
+    cam.updateProjectionMatrix()
+  }
+  function drag(x, y) {
+    look += x
+    tilt += y
+  }
+  function zoom(k) {
+    scale = Math.max(0.54, Math.min(4.55, k * scale))
+  }
+  function reset() {
+    tilt = look = 0
+    scale = 1
+  }
+  function observe(id) {
+    if (id !== observing) {
+      observing = id
+      observerYaw = NaN
+      avoid = avoidAt = 0
+      reset()
+    }
+  }
+  function actor(vehicle, state, frame, height, t) {
+    vehicle.node.position.fromArray(localPoint(frame, c.R, state.at, state.height))
+    vehicle.node.position.y -= height
+    vehicle.node.rotation.set(state.pitch, -state.yaw, state.bank, 'YXZ')
+    vehicle.update(t, state.gear, state.tilt, state.thrust, state.lift, state.bank)
+  }
+  function project(at, h) {
+    if (!lastAt) return
+    const p = localPoint(basis(lastAt.at), c.R, at, h)
+    const v = new T.Vector3(p[0], p[1] - lastAt.height, p[2])
+    v.applyMatrix4(cam.matrixWorldInverse)
+    if (v.z >= -0.01) return
+    return v.applyMatrix4(cam.projectionMatrix)
+  }
+  function render(state, t, options = {}) {
+    if (closed || !state) return
+    const follow = observing && state.life?.find((v) => v.id === observing)
+    const focus = follow || state,
+      a = focus.at,
+      h = focus.height
+    const dt = Math.min(0.15, Math.max(0, t - previous))
+    const first = previous === 0 || options.cut
+    previous = t
+    lastAt = focus
+    const approach = h >= 13000 ? smooth((h - 13000) / 100000) : 0
+    const through = smooth((h - 166) / 3500)
+    const sitting = state.phase === 'ground'
+    const park = sitting || state.phase === 'settle' ? 1 : 0
+    const topAngle = Math.acos(Math.min(1, c.R / (c.R + Math.max(0, h))))
+    const angle = mix(0.335 + 0.264 * through, Math.min(1.483, topAngle + 0.257), approach)
+    const adjust = first ? 1 : 1 - Math.exp(-dt * 2.76)
+    extra += (park * 0.726 - extra) * adjust
+    offset += (park * -0.098 - offset) * adjust
+    const surfaceHeight = h < 900 ? Math.max(0, h - c.level(a) - skidHeight) : h
+    const nearGround = state.phase === 'settle' || state.phase === 'air' || state.phase === 'entry'
+    const over =
+      nearGround && (state.groundSpeed || 0) < 39
+        ? (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
+        : 0
+    overhead += (over - overhead) * adjust
+    standoff += (park * (1 - overhead) - standoff) * adjust
+    const beta = state.yaw + look + extra * (1 - overhead)
+    const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
+    const framing = Math.min(2.26, Math.max(1, 0.95 / cam.aspect))
+    const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
+    let height = Math.sin(slope) * dist
+    if (h < 4200) {
+      const atCamera = offsetPoint(
+        a,
+        -Math.sin(beta) * dist * Math.cos(slope),
+        -Math.cos(beta) * dist * Math.cos(slope),
+        c.R,
+      )
+      height = Math.max(height, c.level(atCamera) + 5.5 - h)
+    }
+    cam.position.set(
+      -Math.sin(beta) * dist * Math.cos(slope),
+      height,
+      Math.cos(beta) * dist * Math.cos(slope),
+    )
+    target.set(0, dist * (mix(0.087, -0.103, overhead) - 0.069 * park - 0.058 * Math.min(1, framing - 1)), 0)
+    if (follow) {
+      const f = follow.kind,
+        sea = f === 1 || f === 2
+      const length =
+        [33, 17, 55, 16.6, 13.5, 21.4][f] *
+        scale *
+        (follow.small ? 0.74 : 1) *
+        Math.max(1, 0.886 / cam.aspect)
+      const above = sea ? 0.512 : f === 3 || f === 4 ? 0.23 : 0.18
+      const ang = Math.max(-0.96, Math.min(1.36, above + tilt))
+      if (!Number.isFinite(observerYaw)) observerYaw = follow.yaw
+      observerYaw += headingDelta(follow.yaw, observerYaw) * Math.min(1, dt * 1.82)
+      let side = observerYaw + look - 1.95
+      if (f === 3 || f === 4) {
+        if (t > avoidAt + 0.27) {
+          avoidAt = t
+          const obs = []
+          scatter(c, a, length + 25, (v) => {
+            const p = localPoint(basis(a), c.R, v.at, v.h)
+            if (v.h + v.rise > h + 1.8)
+              obs.push([p[0], p[2], v.kind === 1 ? Math.min(4.5, v.width * 0.44) : v.width])
+          })
+          const score = (theta) => {
+            const u = -Math.sin(theta),
+              v = Math.cos(theta)
+            let cost = 0
+            for (const [x, z, r] of obs) {
+              const proj = x * u + z * v
+              if (proj < 2 || proj > length + r) continue
+              const sep = Math.abs(x * v - z * u)
+              if (sep < r + 1.21) cost += r + 1.21 - sep
+            }
+            for (let i = 1; i <= 3; i++) {
+              const d = (length * i) / 3
+              const y = c.level(offsetPoint(a, u * d, -v * d, c.R)) - h
+              cost += Math.max(0, y - (2 + 0.18 * d))
+            }
+            return cost
+          }
+          let best = score(side + avoid) + 0.07 * Math.abs(avoid)
+          if (best > 0.45)
+            for (let k = 0; k < 15; k++) {
+              const r = ((k + 1) >> 1) * (k % 2 ? -1 : 1) * 0.264
+              const v = score(side + r) + Math.abs(r) * 0.16
+              if (v < best - 0.014) {
+                best = v
+                avoid = r
+              }
+            }
+        }
+        side += avoid
+      }
+      const x = -Math.sin(side) * length * Math.cos(ang),
+        z = Math.cos(side) * length * Math.cos(ang)
+      const goal = (f === 3 ? 3.96 : f === 4 ? 2.1 : 0) * (follow.small ? 0.59 : 1)
+      const alt = Math.max(goal + length * Math.sin(ang), c.level(offsetPoint(a, x, -z, c.R)) - h + 2.08)
+      cam.position.set(x, alt, z)
+      target.set(0, goal, 0)
+    }
+    if (options.camera) cam.position.fromArray(options.camera)
+    if (options.target) target.fromArray(options.target)
+    cam.lookAt(target)
+    if (!follow) cam.rotateZ(state.bank * 0.16)
+    cam.updateMatrixWorld()
+    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t)
+    scene.fog.color.setRGB(U.mist.value.x, U.mist.value.y, U.mist.value.z, T.SRGBColorSpace)
+    scene.fog.density = U.dust.value * 0.95
+    light.position.copy(day).multiplyScalar(355)
+    light.color.set(0xffefda).lerp(new T.Color(0xffa66b), glow)
+    light.intensity = skyLevel * (3.14 + 0.57 * approach)
+    edge.position.set(54, 40, -78)
+    edge.intensity = 0.59 + approach * 1.15
+    ambient.intensity = (0.41 + skyLevel * 1.18) * (1 - 0.43 * approach)
+    const frame = basis(a)
+    actor(craft, state, frame, h, t)
+    const visible = new Set()
+    for (const link of state.traffic || []) {
+      const d = rangeBearing(link.at, a, c.R).range,
+        g = Math.hypot(d, h - link.height)
+      if (g > 9700 || g < 24) continue
+      let pilot = peers.get(link.key)
+      if (!pilot) {
+        pilot = sandpiper(hull)
+        scene.add(pilot.node)
+        peers.set(link.key, pilot)
+      }
+      actor(pilot, link, frame, h, t)
+      visible.add(link.key)
+    }
+    for (const [key, other] of peers)
+      if (!visible.has(key)) {
+        scene.remove(other.node)
+        other.dispose()
+        peers.delete(key)
+      }
+    habitats?.update({ ...state, at: a, height: h }, t, !!follow)
+    ring.update(a, h, options.force, follow)
+    station?.update(a, h, t)
+    land.update(a, h, t, !!follow)
+    effects.update(state, cam, t, canvas.height, !!follow)
+    gl.clear()
+    gl.render(sky, cam)
+    gl.render(scene, cam)
+    if (backdrop.cloud.visible) gl.render(veil, cam)
+  }
+  return {
+    gl,
+    scene,
+    cam,
+    craft,
+    c,
+    render,
+    resize,
+    startAtlas,
+    drag,
+    zoom,
+    reset,
+    project,
+    observe,
+    getAnchor: () => lastAt,
+    dispose() {
+      if (closed) return
+      closed = true
+      raster?.terminate()
+      habitats?.dispose()
+      for (const other of peers.values()) other.dispose()
+      effects.dispose()
+      station?.dispose()
+      land.dispose()
+      ring.dispose()
+      craft.dispose()
+      backdrop.dispose()
+      for (const part of hull.pieces) part.geometry.dispose()
+      light.shadow.dispose()
+      gl.dispose()
+      gl.forceContextLoss()
+    },
+  }
+}

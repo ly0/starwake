@@ -27,6 +27,7 @@ func (z *sector) hitPilotWith(victim *pilot, damage int, attacker, source *Entit
 	if victim.regenDelay == 0 {
 		victim.notice(attacker.Name + " 正在攻击你的舰船")
 	}
+	victim.endFlight("母舰遭受攻击 · 紧急接管，考察记录已保留")
 	victim.regenDelay = 30
 	if weather, penalty := z.climate(); weather >= 0 && weather != 3 && attacker.Variant%4 == weather%4 {
 		damage = damage * (100 + penalty) / 100

@@ -466,7 +466,9 @@ func (w *World) explore(id string, c Command) []byte {
 	out := h.surveyReport(p, now, c.Party)
 	if c.Op == "explore" {
 		msg := ""
-		if p.hospital != 0 {
+		if p.nearFlight != nil {
+			msg = "请先收回登陆舰"
+		} else if p.hospital != 0 {
 			msg = "正在转往医疗母港"
 		} else if transfer && p.handoffLeft() > 0 {
 			msg = p.changeReason()

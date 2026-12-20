@@ -1,0 +1,140 @@
+package sim
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"testing"
+)
+
+func exportTerrainProof(t *testing.T, path string) {
+	var items []any
+	for _, realm := range []int{0, 34, 4608, 6694} {
+		for _, b := range skySurvey(realm)[1:] {
+			c := airChart(b)
+			if !c.solid() {
+				continue
+			}
+			var rows []any
+			for i := range 60 {
+				at := c.Sites[i%3].At.offsetMeters(float64(17*i), float64(i*i), c.Radius)
+				switch i {
+				case 1:
+					at = globePoint{math.Pi / 2, 0}
+				case 2:
+					at = globePoint{-math.Pi / 2, math.Pi}
+				case 3:
+					at = globePoint{-.57, math.Pi - 1e-7}
+				case 4:
+					at = globePoint{.38, -math.Pi}
+				}
+				h, y, _ := c.floor(at)
+				var props []solidFeature
+				r := 0.
+				if i < 5 {
+					r = 224
+					c.obstacles(at, r, func(v solidFeature) { props = append(props, v) })
+				}
+				rows = append(rows, []any{at, h, y, r, props})
+			}
+			items = append(items, []any{c, rows})
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err = json.NewEncoder(f).Encode(items); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestSurveyAllDistricts(t *testing.T) {
+	count := [8]int{}
+	moons, broken, pads := 0, 0, 0
+	for realm := range SectorCount + reachCount {
+		for _, b := range skySurvey(realm) {
+			if b.Index == 0 {
+				if airChart(b) != nil {
+					t.Fatal("photosphere as a solid surface")
+				}
+				continue
+			}
+			c := airChart(b)
+			if !c.solid() {
+				if c.Broken {
+					broken++
+				} else if c.Terrain != 1 && c.Terrain != 6 {
+					t.Fatal("missing", realm, b.Index)
+				}
+				continue
+			}
+			count[b.Terrain]++
+			if c.Moon {
+				moons++
+			}
+			if c.Start <= floatOrbit {
+				t.Fatal("low carrier", c)
+			}
+			for i, m := range c.Sites {
+				h, level, site := c.floor(m.At)
+				if site != i || !m.At.good() || math.Abs(m.H-h) > .001 || level != m.H+deckRise || m.At.up().dot(c.Sun.up()) < 0 {
+					t.Fatal("pad level", c.Name, realm, b.Index, i, m, h, level, site)
+				}
+				if q := c.surveyLanding(m.At, 0); q.Block != "" || q.Site != i {
+					t.Fatal(q)
+				}
+				pads++
+			}
+			if b.Index%13 == 0 {
+				for i, f := range c.Samples {
+					h, y, j := c.floor(f.At)
+					if j >= 0 || math.Abs(h-f.H) > .001 || math.Abs(h-y) > .001 {
+						t.Fatal("core", c.Name, realm, i, h, f)
+					}
+				}
+			}
+		}
+	}
+	t.Log("terrain", count, "solid moons", moons, "broken", broken, "pads", pads)
+}
+
+func TestTerrainClearance(t *testing.T) {
+	sites := 0
+	for _, b := range skySurvey(0)[1:] {
+		c := airChart(b)
+		if !c.solid() {
+			continue
+		}
+		for _, pad := range c.Sites {
+			safe := false
+			for j := 0; j < 130; j++ {
+				pos := pad.At.offsetMeters(float64((j%10)-5)*47, 125+float64(j/10)*48, c.Radius)
+				check := c.surveyLanding(pos, 0)
+				if check.Site < 0 && check.Block == "" {
+					safe = true
+					if check.Grade > 7.25 || check.Spread > 5.6 || math.IsNaN(check.Level) {
+						t.Fatal(check)
+					}
+					break
+				}
+			}
+			if safe {
+				sites++
+			}
+			if c.surveyLanding(pad.At.offsetMeters(32, 0, c.Radius), 1).Block == "" {
+				t.Fatal("landing off the edge")
+			}
+			if c.surveyLanding(pad.At.offsetMeters(-76, 38, c.Radius), 1).Block == "" {
+				t.Fatal("tower ignored")
+			}
+		}
+		if c.surveyLanding(c.Samples[0].At, 0).Block == "" {
+			t.Fatal("core obstruction")
+		}
+	}
+	if sites < 10 {
+		t.Fatal("no option to land away from ports", sites)
+	}
+	t.Log("accessible clearings", sites)
+}

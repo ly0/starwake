@@ -36,6 +36,7 @@ type World struct {
 }
 
 type sector struct {
+	biota             *biosphere
 	fireDecks         map[int64]*fireDeck
 	patrols           []*guardWing
 	wallFlights       []*wallFlight
@@ -139,6 +140,8 @@ type sector struct {
 }
 
 type pilot struct {
+	nearFlight   *nearFlight
+	atlas        map[int]fieldReport
 	tapped       int64
 	convoyAccept *groupConsent
 	systems      *shipController
@@ -264,6 +267,7 @@ type pilot struct {
 }
 
 type profile struct {
+	SurveyAtlas                                 *surveyAtlas  `json:"surveyAtlas,omitempty"`
 	Coast                                       savedCoast    `json:"coast,omitzero"`
 	ResidualGJ                                  float64       `json:"residualGJ,omitempty"`
 	SystemSerial                                int64         `json:"deviceSequence,omitempty"`
@@ -380,12 +384,19 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 	var coast savedCoast
 	var stopped *systemView
 	var rejoinedAt int64
+	var lastFlight *flightSave
 	if len(saved) > 0 {
 		var s profile
 		if err := json.Unmarshal(saved, &s); err != nil || !s.readFleet() || s.Version != 1 || s.Sector < 0 || s.Sector >= SectorCount ||
 			s.Level < 1 || s.Level > 10 || s.Credits < 0 || s.Credits > maxBalance || s.Contract < 0 || s.Contract >= len(contracts) ||
 			!fitsChart(s.Sector, s.Orbit, s.X, s.Y, s.Z) || s.Docked && s.Citadel == 0 && s.Z != 0 {
 			return errors.New("航行档案无效")
+		}
+		if s.SurveyAtlas != nil {
+			if !s.SurveyAtlas.valid() {
+				return errors.New("近地考察记录无效")
+			}
+			p.atlas, lastFlight = s.SurveyAtlas.Entries, s.SurveyAtlas.Flying
 		}
 		// Older version 1 profiles omit both fields and keep the standard fit.
 		s.Blueprints |= 1
@@ -607,6 +618,7 @@ func (w *World) join(id, name string, index int, saved []byte, format string, cl
 	p.clearSavedFix()
 	p.resumeCoast(coast, stopped, rejoinedAt)
 	p.recoverPulseTemperature(stopped, rejoinedAt)
+	z.resumeDescent(p, lastFlight, now)
 	z.refreshTether(p, now)
 	return nil
 }
@@ -662,6 +674,7 @@ func (z *sector) remove(p *pilot) {
 	p.Crystal = crystalReading{}
 	p.Selene = moonReading{}
 	if len(z.pilots) == 1 {
+		z.biota = nil
 		z.charging = nil
 	}
 	z.standDown(p)
@@ -721,7 +734,7 @@ func (p *pilot) profile() profile {
 		id, orbit = (p.hospital-1)%SectorCount, (p.hospital-1)/SectorCount
 	}
 	devices := p.controlView(true)
-	return profile{Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, PortWindow: p.savePortClock(), Change: changeRecord{p.Change, p.changeUntil}, Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
+	return profile{SurveyAtlas: p.packField(), Coast: p.captureCoast(devices), ResidualGJ: p.storedCharge(), SystemSerial: p.systemSerial, Standby: p.savedStandby(), Devices: devices, FleetEdition: fleetEdition, PortCalls: p.calls, Citadel: p.Citadel, ProbeFeed: p.feed, Sleeves: p.sleeves, HoldEdition: 1, Optics: p.Optics, PendingTrace: p.PendingTrace, Safety: p.Safety, Rack: p.Rack, Jam: p.Combat.Jam, Law: p.Law, Face: p.face, Entry: p.entry, PortWindow: p.savePortClock(), Change: changeRecord{p.Change, p.changeUntil}, Handoff: handoff{p.GateWait, p.handoffUntil}, Orbit: orbit, Career: p.copyCareer(), Version: 1, Sector: id, X: p.ship.X, Y: p.ship.Y, Z: p.ship.Z, Level: p.Level, Credits: p.Credits,
 		Fit: p.Fit, Blueprints: p.Blueprints,
 		Cargo: p.Cargo, Hull: p.Hull, Breach: p.condition().missing(frameBand), Shield: p.Shield, Energy: p.Energy, Docked: p.Docked, Contract: p.contract, Progress: p.Progress,
 		Active: p.Mission != "", RegenDelay: p.regenDelay, Cooldown: p.cooldown}
@@ -819,6 +832,17 @@ func (w *World) Command(id string, c Command) []byte {
 		z := p.grid
 		z.Lock()
 		if p.hospital != 0 {
+			z.Unlock()
+			return nil
+		}
+		if c.Op == "descent" {
+			reply = z.landingCommand(p, c, w.now())
+			z.Unlock()
+			return reply
+		}
+		if p.nearFlight != nil && c.Op != "systemReadings" && c.Op != "fireBands" && c.Op != "safety" {
+			p.flightHeld()
+			z.fresh = true
 			z.Unlock()
 			return nil
 		}
@@ -1288,6 +1312,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 		if p.linkedPrism > 0 && farKind(z.info.Orbit) == prismField {
 			p.Crystal.Linked = p.linkedPrism
 		}
+		p.Descent = z.publicAir(p)
 		p.Helm = p.helmReading()
 		p.Tether.Work = p.shoreSchedule()
 		if p.practice == nil {

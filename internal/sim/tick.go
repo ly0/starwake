@@ -178,6 +178,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 			p.checkThrust()
 		}
 		z.fly(p, jumps)
+		if p.nearFlight != nil {
+			z.landingTick(p, frame)
+		}
 		if p.tapped != 0 || p.ReleaseSilo != 0 {
 			z.runTheft(p, now)
 		}

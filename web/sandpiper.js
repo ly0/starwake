@@ -1,0 +1,229 @@
+// One articulated body for the hangar, atmospheric flight and other crews.
+// Parts are index ranges in the baked local frame. No remote actor shares
+// the local pilot's steering pivots.
+import * as T from 'three'
+import { decode } from './keel.js'
+import { submesh } from './rotors.js'
+import { modelRequest } from './modelrequest.js'
+
+let archive
+const clamp = (x) => Math.min(1, Math.max(0, x))
+export const skidHeight = 2.071 * 3.2
+export function sandpiperMesh() {
+  if (archive) return archive
+  archive = Promise.all([
+    modelRequest(new URL('./media/descent/sandpiper.bin', import.meta.url), (r) => r.arrayBuffer()),
+    modelRequest(new URL('./media/descent/sandpiper.json', import.meta.url), (r) => r.json()),
+  ])
+    .then(([bytes, rig]) => {
+      const { layers } = decode(bytes, null)
+      const pieces = []
+      let triangles = 0
+      for (const part of rig.parts) {
+        const group = rig.groups[part.group]
+        const pivot = new T.Vector3(...group.pivot)
+        const bright = !!part.light
+        const [start, n] = part.light || part.steel
+        triangles += n / 3
+        pieces.push({ name: part.group, bright, geometry: submesh(layers[+bright], start, n, pivot) })
+      }
+      for (const g of layers) g.dispose()
+      if (triangles !== rig.triangles) throw Error('登陆舰机体数据不符')
+      return { rig, pieces }
+    })
+    .catch((e) => {
+      archive = null
+      throw e
+    })
+  return archive
+}
+
+function alloy() {
+  const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
+  material.onBeforeCompile = (p) => {
+    p.vertexShader =
+      'varying vec3 workshop;\n' +
+      p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nworkshop=position;')
+    p.fragmentShader =
+      `varying vec3 workshop;
+    float speckle(vec3 p){
+      p=fract(p*.1031);p+=dot(p,p.yxz+33.33);
+      return fract((p.x+p.y)*p.z);
+    }
+    ` + p.fragmentShader
+    p.fragmentShader = p.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+    #include <color_fragment>
+    vec3 key=workshop*vec3(6.0,5.,4.);
+    vec3 blade=abs(normalize(cross(dFdx(workshop),dFdy(workshop))));
+    vec2 cells=blade.y>max(blade.x,blade.z)?key.xz:blade.z>blade.x?key.xy:key.zy;
+    vec2 tile=floor(cells);
+    float aa=clamp(length(fwidth(cells)),.002,1.);
+    float seams=min(abs(fract(cells.x+.5)-.5),abs(fract(cells.y+.5)-.5));
+    float lines=(1.-smoothstep(.0,.012+aa*.41,seams))*max(0.,1.-aa*3.);
+    float paint=speckle(vec3(tile,1.));
+    float abrasion=speckle(floor(workshop*vec3(317.,299.,170.)));
+    diffuseColor.rgb*=.947+paint*.05+abrasion*.082-lines*.285;
+    diffuseColor.rgb+=vec3(.015,.021,.03)*(1.-blade.y)*smoothstep(.0,.8,paint);
+    `,
+    )
+    p.fragmentShader = p.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `
+    #include <roughnessmap_fragment>
+    roughnessFactor=clamp(.37+.12*paint+.105*lines,.25,.83);
+    `,
+    )
+  }
+  return material
+}
+function jet() {
+  const mat = new T.ShaderMaterial({
+    uniforms: { power: { value: 1 }, time: { value: 0 } },
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    transparent: true,
+    side: T.DoubleSide,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 samplePoint;
+      void main(){
+        samplePoint=position.xy;
+        vec4 origin=modelViewMatrix*vec4(0,0,0,1);
+        vec4 end=modelViewMatrix*vec4(0,0,1,1);
+        vec3 v=normalize(end.xyz-origin.xyz);
+        vec3 ortho=cross(v,normalize(origin.xyz));
+        vec3 side=length(ortho)>.001?normalize(ortho):vec3(1,0,0);
+        vec3 offset=side*position.x*length(modelViewMatrix[0].xyz)+(end.xyz-origin.xyz)*position.y;
+        gl_Position=projectionMatrix*vec4(origin.xyz+offset,1.);
+        #include <logdepthbuf_vertex>
+      }
+    `,
+    fragmentShader: `
+    #include <common>
+    #include <logdepthbuf_pars_fragment>
+    varying vec2 samplePoint;
+    uniform float power,time;
+    void main(){
+      #include <logdepthbuf_fragment>
+      float along=samplePoint.y,side=abs(samplePoint.x);
+      float breadth=.24+.34*(1.-along)+.048*sin(along*25.+time*5.);
+      float wake=exp(-4.*side*side/(breadth*breadth));
+      float fringe=exp(-10.*side*side);
+      float shock=pow(.5+.5*sin(29.*along+sin(time*13.)),4.);
+      float fade=pow(max(0.,1.-along),1.7);
+      vec3 c=vec3(.09,.37,.96)*fringe+vec3(.46,.98,1.1)*(1.+shock*.55)*wake;
+      gl_FragColor=vec4(c,fade*power);
+      #include <colorspace_fragment>
+    }`,
+  })
+  mat.forceSinglePass = true
+  return mat
+}
+export function sandpiper({ rig, pieces }) {
+  const node = new T.Group()
+  node.scale.setScalar(rig.scale)
+  const steel = alloy(),
+    light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+  const liftLights = light.clone()
+  const boost = { value: 0.03 }
+  light.onBeforeCompile = (p) => {
+    p.uniforms.exhaustGlow = boost
+    p.vertexShader =
+      'uniform float exhaustGlow;\n' +
+      p.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+      #include <color_vertex>
+      vec2 axis=vec2(abs(position.x)-1.37,position.y-.375);
+      if(position.z>3.8 && dot(axis,axis)<.73) vColor.rgb*=exhaustGlow;
+    `,
+      )
+  }
+  const joints = {}
+  for (const [name, info] of Object.entries(rig.groups)) {
+    const o = new T.Group()
+    o.name = name
+    o.position.fromArray(info.pivot)
+    if (info.motion === 'rotor') {
+      const parent = joints[name.slice(0, -4)]
+      o.position.sub(parent.position)
+      parent.add(o)
+    } else node.add(o)
+    joints[name] = o
+  }
+  for (const { geometry, bright, name } of pieces) {
+    const mesh = new T.Mesh(geometry, bright ? (name === 'pressureHull' ? light : liftLights) : steel)
+    mesh.castShadow = !bright
+    mesh.receiveShadow = !bright
+    joints[name].add(mesh)
+  }
+  const hot = jet(),
+    lift = jet()
+  const flare = new T.PlaneGeometry(2, 1).translate(0, 0.5, 0)
+  const jets = []
+  function motor(parent, x, y, z, size, mat) {
+    const mesh = new T.Mesh(flare, mat)
+    mesh.position.set(x, y, z)
+    mesh.frustumCulled = false
+    mesh.renderOrder = 7
+    parent.add(mesh)
+    jets.push({ mesh, size, main: mat === hot })
+  }
+  for (const s of [-1, 1]) motor(node, s * 1.37, 0.375, 4.55, 0.81, hot)
+  for (const [name, info] of Object.entries(rig.groups)) {
+    if (info.motion !== 'tilt') continue
+    const r = name.startsWith('lead') ? 0.606 : 0.825
+    motor(joints[name], 0, 0, r * 0.916, r, lift)
+  }
+  let last = 0,
+    phase = 0
+  function update(time, gear, tilt, thrust, power, bank = 0) {
+    phase = (phase + Math.max(0, Math.min(0.1, time - last)) * (power * 22 + thrust * 15)) % (Math.PI * 2)
+    last = time
+    boost.value = 0.016 + 1.54 * thrust
+    liftLights.color.setScalar(0.025 + power * 1.35 + thrust * 0.23)
+    hot.uniforms.power.value = 0.95 * thrust
+    lift.uniforms.power.value = 0.73 * power
+    hot.uniforms.time.value = lift.uniforms.time.value = time
+    for (const [name, o] of Object.entries(joints)) {
+      const { motion, pivot } = rig.groups[name]
+      const side = Math.sign(pivot[0])
+      if (motion === 'gear') {
+        o.scale.y = 0.044 + gear * 0.956
+        o.position.x = pivot[0] - side * 0.397 * (1 - gear)
+        o.position.y = pivot[1] - 0.019 * (1 - gear)
+      } else if (motion === 'tilt') {
+        o.rotation.x = clamp(tilt) * Math.PI * 0.5 + side * bank * 0.155
+      } else if (motion === 'rotor') o.rotation.z = phase * side
+    }
+    for (const { mesh, size, main } of jets) {
+      const u = main ? thrust : power
+      mesh.visible = u > 0.012
+      const thrustLength = main ? 3.23 : 1.78
+      mesh.scale.set(
+        size * 2,
+        size * 2,
+        size * (0.9 + u * thrustLength) * (0.96 + 0.04 * Math.cos(time * 37)),
+      )
+    }
+  }
+  update(0, 1, 1, 0, 0)
+  return {
+    node,
+    joints,
+    update,
+    dispose() {
+      steel.dispose()
+      light.dispose()
+      liftLights.dispose()
+      flare.dispose()
+      lift.dispose()
+      hot.dispose()
+      // All live vehicles can reference one decoded assembly. Geometry
+      // is released by the renderer which owns this scene.
+    },
+  }
+}

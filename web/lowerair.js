@@ -1,0 +1,528 @@
+// In the descent renderer the view origin is always near the vehicle.
+// A unit ray, local radial height and a double-precision frame on the CPU
+// retain the outline of a distant sphere without losing the landing feet.
+import * as T from 'three'
+import { gravel } from './gravel.js'
+import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
+import { worlds, environment } from './regions.js'
+import { bandTexture, ringSeed, ringPole } from './annuli.js'
+
+export function localFrame(at) {
+  const { e, n, u } = basis(at)
+  return new T.Matrix3().set(e[0], u[0], -n[0], e[1], u[1], -n[1], e[2], u[2], -n[2])
+}
+export function localRay(at, d) {
+  const { e, n, u } = basis(at)
+  return new T.Vector3(dot3(d, e), dot3(d, u), -dot3(d, n))
+}
+function turbulence(seed) {
+  const texels = new Uint8Array(256 * 256 * 4)
+  let state = seed | 1
+  for (let i = 0; i < texels.length; i += 4) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    texels[i] = state >>> 24
+    texels[i + 2] = (state >>> 16) & 255
+    texels[i + 3] = 255
+  }
+  for (let i = 0; i < 65536; i++) {
+    const x = i & 255,
+      y = i >> 8
+    texels[i * 4 + 1] = texels[(((x + 37) & 255) + (((y + 17) & 255) << 8)) * 4]
+  }
+  const t = new T.DataTexture(texels, 256, 256)
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.needsUpdate = true
+  return t
+}
+
+const quadVertex = `
+varying vec2 windowXY;
+void main(){
+ windowXY=position.xy;
+ gl_Position=vec4(position.xy,1.,1.);
+}
+`
+// All skydome and water colours here are display-referred. Physical
+// materials on the hull and the outpost go through Three's sRGB transfer.
+export const opticsField = `
+varying vec2 windowXY;
+uniform sampler2D grain;
+uniform mat3 globalFrame, lookRay;
+uniform vec3 daylight, mist, upper;
+uniform float groundAir, starTime, worldR, heightEye, dust, kind, baseLight;
+uniform vec2 weatherOrigin;
+const float pi=3.14159265359;
+float keep(float v){return clamp(v,0.,1.);}
+float sq(float v){return v*v;}
+float luma(vec3 c){return dot(c,vec3(.224,.653,.123));}
+vec2 sphereUV(vec3 p){
+ return vec2(.5+atan(p.x,p.z)*.15915494309,.5-asin(clamp(p.y,-1.,1.))*.31830988618);
+}
+float gr(vec2 p){return texture2D(grain,(p+.5)/256.).r;}
+float oct(vec2 p){
+ vec2 q=fract(p);q=q*q*(3.-2.*q);
+ return texture2D(grain,(floor(p)+q+.5)/256.,-10.).r;
+}
+float cloudy(vec2 p){
+ mat2 r=mat2(1.39,1.42,-1.42,1.39);
+ float a=.49*oct(p);p=r*p+23.;
+ a+=.246*oct(p);p=r*p-17.;
+ a+=.137*oct(p);p=r*p+8.4;
+ a+=.079*oct(p);p=r*p;
+ return a+.048*oct(p);
+}
+float cell(vec3 p){
+ vec3 k=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ vec2 uv=k.xz+k.y*vec2(37.,17.)+f.xz;
+ vec2 t=texture2D(grain,(uv+.5)/256.,-10.).rg;
+ return mix(t.r,t.g,f.y);
+}
+float haze(float h){
+ return groundAir*exp(-max(0.,h)*.000074);
+}
+vec3 airDome(vec3 ray){
+ float day=keep(daylight.y*1.8+.33);
+ float loft=max(0.,ray.y);
+ float sun=keep(dot(ray,daylight));
+ vec3 zen=mix(upper,vec3(.025,.082,.168),smoothstep(900.,23000.,heightEye));
+ vec3 sky=mix(mist,zen,pow(keep(loft*1.21),.5));
+ sky+=vec3(1.,.733,.482)*(.194*pow(sun,6.)+.27*pow(sun,41.))*day;
+ sky+=vec3(.27,.138,.056)*pow(1.-loft,8.)*smoothstep(-.18,.26,daylight.y)*(1.-smoothstep(.18,.56,daylight.y));
+ return sky;
+}
+`
+
+const horizon =
+  opticsField +
+  `
+uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,companion;
+uniform vec3 equator,moonRay;
+uniform float chartReady,hasRings,shards,lookMoon,moonRadius,solarSize;
+float sphereDistance(vec3 origin,vec3 ray,float h){
+ float along=dot(origin,ray);
+ float span=h*(2.*worldR+h)+dot(origin.xz,origin.xz);
+ float near2=along*along-span;
+ if(near2<0.||along>=0.)return -1.;
+ return span/max(.001,-along+sqrt(near2));
+}
+vec3 warpDusk(vec3 p){
+ float r=dot(p,vec3(.32,.45,.23));
+ return vec3(.20,.43,.59)*pow(keep(1.3*r),4.);
+}
+float sparkle(vec2 p){
+ vec2 i=floor(p),uv=fract(p)-.5;
+ vec4 f=fract(vec4(i.xy,i.yx)*vec4(.1731,.1713,.2393,.4212));
+ f+=dot(f,f.wzxy+51.2);
+ float a=fract((f.x+f.z)*f.y);
+ return smoothstep(.988,1.,a)*exp(-19.*dot(uv,uv));
+}
+vec3 stellar(vec3 ray,vec3 gd){
+ vec2 uv=sphereUV(gd);
+ uv.y=.13+.74*uv.y;
+ // Match the two edges of the panorama and fade the polar caps.
+ vec2 border=vec2(1.-uv.x,uv.y);
+ vec3 nebula=mix(texture2D(starchart,uv).rgb,texture2D(starchart,border).rgb,.5*smoothstep(.372,.499,abs(uv.x-.5)));
+ nebula*=1.-smoothstep(.918,1.,abs(gd.y));
+ float den=smoothstep(.0,.58,luma(nebula));
+ float stars=sparkle(uv*vec2(2743.,1371.))+.35*sparkle(uv*vec2(4314.,2157.));
+ vec3 black=vec3(.009,.015,.024)+nebula*(.34+.145*den)+stars*vec3(.95,.936,1.);
+ if(lookMoon>.5){
+   float t=dot(moonRay,ray);
+   vec3 p=t*ray-moonRay;
+   float disc=dot(p,p)/(moonRadius*moonRadius);
+   if(t>0.&&disc<=1.){
+      vec3 n=normalize(p-ray*moonRadius*sqrt(max(0.,1.-disc)));
+      vec3 rock=texture2D(companion,sphereUV(globalFrame*n)).rgb;
+      black=rock*(.045+1.27*max(0.,dot(n,daylight)))+vec3(.1,.34,.52)*pow(disc,7.);
+   }
+ }
+ return black;
+}
+vec3 landTint(float h,vec3 img,vec4 map,vec2 uv){
+ float rock=keep((luma(img)-.31)*.84+map.g*.57+.32);
+ vec3 col=img;
+ if(kind==7.||kind==0.){
+    vec3 sea=mix(vec3(.014,.116,.192),vec3(.027,.358,.432),keep(.83+h*.0019));
+    sea=mix(sea,vec3(.19,.686,.66),.56*smoothstep(-117.,0.,h));
+    vec3 land=mix(vec3(.15,.278,.179),vec3(.40,.435,.243),map.b*.85);
+    land=mix(land,vec3(.59,.49,.35),smoothstep(303.,739.,h));
+    land=mix(land,vec3(.96,.947,.887),smoothstep(739.,1420.,h));
+    col=mix(sea*(.84+.23*rock),land*(.63+.55*rock),smoothstep(-13.,56.,h));
+ }else if(kind==2.){
+    col=mix(vec3(.11,.093,.088),vec3(.49,.359,.27),rock*.59);
+    col+=vec3(1.,.42,.068)*(1.-smoothstep(-135.,8.,h))*(.73+.41*rock);
+ }else if(kind==3.)col=mix(vec3(.169,.447,.597),vec3(.858,.931,.966),clamp(rock*.91+.1,0.,1.));
+ else if(kind==4.)col=mix(img*.51,vec3(.57,.566,.573),map.g*.36+rock*.34);
+ else if(kind==5.)col=mix(img,vec3(.705,.403,.231)*(.59+.49*rock),.5);
+ return col;
+}
+vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
+ vec3 g=globalFrame*n;
+ vec3 sunlight=globalFrame*daylight;
+ vec2 uv=sphereUV(g);
+ vec3 img=texture2D(planetPaint,uv).rgb;
+ vec4 chart=texture2D(bathymetry,uv);
+ float h=(chart.r-.5)*3760.;
+ bool gas=kind==1.||kind==6.;
+ vec3 col=gas||shards>.5?img:mix(img,landTint(h,img,chart,uv),chartReady*.89);
+ float facing=keep(-dot(n,ray));
+ // Stable octaves across the limb. The footprint grows rapidly near
+ // the tangent of the planet. Suppressing subpixel octaves prevents the
+ // cloud veil sparkling during the transition through 240 km.
+ float pixel=max(length(dFdx(g)),length(dFdy(g)));
+ float med=1.-smoothstep(.00069,.0043,pixel);
+ float lo=1.-smoothstep(.00024,.00153,pixel);
+ float hi=1.-smoothstep(.000083,.00046,pixel);
+ float fine=.49*cell(g*119.)+.31*cell(g*251.)+.2*mix(.5,cell(g*574.),med);
+ float detail=.57*mix(.5,cell(g*1091.+fine*2.),lo)+.28*mix(.5,cell(g*2139.),lo)+.15*mix(.5,cell(g*4781.),hi);
+ float small=mix(.5,cell(g*5231.+detail*2.),hi);
+ float key=dot(n,daylight),noon=smoothstep(-.065,.098,key);
+ float rim=pow(1.-facing,2.);
+ if(!gas){
+    float rock=.67+.31*fine+.32*detail+.11*(small-.5);
+    float shoals=1.-smoothstep(30.,335.,abs(h));
+    if(kind==7.||kind==0.){
+       float coast=h+(fine-.5)*263.+(detail-.5)*122.;
+       col=mix(col,landTint(coast,img,chart,uv),shoals*.86*chartReady);
+       if(h<0.)rock=mix(.82+.31*fine,rock,.39);
+    }
+    col*=rock;
+ }
+ if(gas){
+    float nearCloud=1.-smoothstep(.038,.169,depth/worldR);
+    // Small-scale shear visible when a single stripe occupies the whole
+    // window. Tilt the flow by latitude; keep it continuous at longitude 180.
+    vec3 jet=cross(g,vec3(0.,1.,0.));
+    float bands=.5+.5*sin(215.*g.y+fine*2.65);
+    vec3 p=(g+jet*(.00038*sin(346.*g.y)+.0000014*starTime))*671.;
+    float cellA=cell(p*.68+fine*1.77);
+    float cellB=cell(p*2.13+jet*cellA*2.57);
+    float updraft=cell(p*5.+jet*cellB*2.836);
+    float sky=.34*cellA+.24*cellB+.17*updraft+.25*detail;
+    float line=sin((g.y*4280.+cellA*2.8+cellB*3.2+fine*2.9)*1.7);
+    float haze=smoothstep(.237,.83,sky+.069*line);
+    vec3 deep=kind==1.?vec3(.139,.234,.33):vec3(.081,.294,.323);
+    vec3 frost=kind==1.?vec3(.79,.782,.692):vec3(.64,.76,.81);
+    vec3 swirl=mix(deep,frost,haze);
+    col=mix(col,swirl*(.79+.29*bands+.22*small),.755*nearCloud);
+ }
+ float cloud=0.;
+ if(groundAir>.14&&!gas){
+   // Shear the vapour with the pressure field in a spherical frame so
+   // that the circulation has no equirectangular seam or polar pinching.
+   vec3 p=g*10.+vec3(starTime*.00037,.128,0.);
+   vec3 jet=normalize(vec3(.4,1.,-.3)+.17*g);
+   vec3 flow=cross(jet,g);
+   float e=cell(p);
+   float q=cell(p*1.783+e*1.66);
+   vec3 v=p+flow*1.93*(.62*e+.38*q-.45);
+   float mass=.36*e+.38*q+.26*cell(v*3.6);
+   float cover=.38*cell(v*9.91+q*2.)+.31*cell(v*22.3+fine)+.21*cell(v*39.8+fine)+.10*detail;
+   float top=mass*.53+cover*.32+fine*.108+detail*.042;
+   float layer=smoothstep(.515,.697,top);
+   float feather=cell(v*51.+q+flow*cover*4.5);
+   float threads=smoothstep(.43,.73,cover*.39+mass*.28+feather*.33);
+   cloud=keep(layer*(.82+threads*.27)+smoothstep(.516,.686,top+.066)*threads*.21);
+   if(kind==2.||kind==5.)cloud*=.41;
+   vec3 vapor=mix(vec3(.55,.631,.708),vec3(1.,.976,.94),keep(.86*cover+detail*.32+layer*.24-.2));
+   col=mix(col*(1.-.23*threads),vapor,cloud);
+ }
+ vec3 lit=col*(.11+1.185*pow(max(.0,key),.525));
+ if((kind==0.||kind==7.)&&h<0.){
+    float spot=dot(reflect(ray,n),daylight);
+    lit+=vec3(1.,.81,.62)*.54*pow(keep(spot),119.)*noon*(1.-cloud);
+ }
+ if(kind==2.&&h<0.)lit+=vec3(.76,.23,.035)*(.7+.38*fine);
+ if(kind==7.&&h>0.&&h<480.)lit+=vec3(.97,.62,.23)*(1.-noon)*.55*pow(keep(fine+.092),10.)*detail;
+ float atm=groundAir*noon;
+ lit=mix(lit,mist,atm*keep(pow(1.-facing,3.1)*.74+.087));
+ lit+=vec3(.088,.278,.5)*rim*atm*(gas?.52:1.);
+ float high=1.-smoothstep(0.,14800.,heightEye);
+ lit=mix(lit,mist,high*smoothstep(3700.,28500.,depth)*max(.46,groundAir));
+ return lit;
+}
+void main(){
+ vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
+ vec3 gd=globalFrame*ray;
+ vec3 eye=vec3(cameraPosition.x,worldR+heightEye,cameraPosition.z);
+ float depth=sphereDistance(eye,ray,heightEye);
+ vec3 col=stellar(ray,gd);
+ if(depth>0.){
+    vec3 n=normalize(eye+depth*ray);
+    col=dayside(ray,n,depth,eye);
+ }else{
+    float miss=length(cross(eye,ray))-worldR;
+    float glint=exp(-max(0.,miss)*.00008)*smoothstep(-.1,.05,-ray.y);
+    glint*=groundAir*smoothstep(-.19,.18,dot(normalize(eye-ray*dot(eye,ray)),daylight));
+    col+=vec3(.12,.46,1.)*glint;
+    float atmosphere=haze(heightEye);
+    float light=smoothstep(-.21,.0,daylight.y);
+    float dome=min(1.,max(.49,groundAir)*step(.03,groundAir))*exp(-max(0.,heightEye-2550.)*.000072);
+    dome=mix(dome,pow(dome,.37),1.-smoothstep(.0,.35,max(0.,ray.y)));
+    col=mix(col,airDome(ray),min(1.,dome*(.925+.114*light)));
+    float sun=length(ray-daylight),dist=sun/max(.0027,solarSize);
+    col+=vec3(1.,.748,.46)*(.043/max(.012,sun+.004))*(.55+.45*light);
+    col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.;
+    if(kind==3.){
+       vec3 dir=ray/max(.14,ray.y+.05);
+       float y=dir.z*.55+dir.x;
+       float a=gr(vec2(y*2.+starTime*.19,1.));
+       float u=dir.x*.51-dir.z*.5+.41*a;
+       float v=sin(u*5.+sin(y*4.+starTime*.11))*.083;
+       float strip=exp(-abs(u+.36*cos(y*3.+starTime*.19)+v-.55)*4.);
+       float f=gr(vec2(y*241.,.4*starTime));
+       vec3 veil=mix(vec3(.021,.81,.69),vec3(.233,.338,.932),keep(.41+.57*u));
+       col+=veil*(.15+.65*f)*strip*smoothstep(.04,.32,ray.y)*(1.-smoothstep(9400.,65000.,heightEye))*(1.-.72*light);
+    }
+ }
+ if(hasRings>.5){
+   float denom=dot(equator,ray);
+   float t=-dot(equator,eye)/denom;
+   if(t>0.&&(depth<0.||t<depth)){
+      vec3 pos=(eye+ray*t)/worldR;
+      float r=length(pos);
+      if(r>1.23&&r<2.21){
+        vec3 band=texture2D(bandProfile,vec2((r-1.23)/.98,.5)).rgb;
+        float trans=1.-exp(-band.r*1.7/max(.02,abs(denom)));
+        float shadow=length(cross(daylight,pos));
+        float light=dot(daylight,pos)<0.?smoothstep(.95,1.05,shadow):1.;
+        vec3 palette=mix(vec3(.66,.504,.36),vec3(.84,.87,.91),band.g)*(.24+.97*band.b)*(.095+light);
+        col=mix(col,palette,trans);
+      }
+   }
+ }
+ gl_FragColor=vec4(col,1.);
+}
+`
+
+const vapour =
+  opticsField +
+  `
+// An altitude-limited cloud layer. Use a tiling volume reconstructed
+// from adjacent noise slices. The ship actually crosses the layer.
+float mass(vec3 p,float time){
+ vec3 q=p*.000329;
+ q.x+=time*.0046;
+ float low=cell(q*.443+3.);
+ float broad=cell(q+low);
+ float billow=cell(q*2.41-.37*time*.012);
+ float tuft=cell(q*5.9);
+ float loss=abs(p.y-5180.)*.000231;
+ float profile=1.-smoothstep(.095,.54,loss);
+ float field=.41*broad+.315*low+.212*billow+.063*tuft;
+ return smoothstep(.464,.722,field*profile);
+}
+void main(){
+ gl_FragDepth=1.;
+ vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
+ float base=2770.,top=7460.;
+ if((ray.y>=0.&&heightEye>top)||(ray.y<0.&&heightEye<base)){gl_FragColor=vec4(0.);return;}
+ float c=ray.y>=0.?max(.044,ray.y):min(-.044,ray.y);
+ float start=max(0.,((c>=0.?base:top)-heightEye)/c);
+ float end=min(69000.,max(start,((c>=0.?top:base)-heightEye)/c));
+ if(start>=end){gl_FragColor=vec4(0.);return;}
+ float slice=(end-start)/13.;
+ gl_FragDepth=log2(1.+max(180.,start+.33*slice)*max(.2,dot(-lookRay[2],ray)))/log2(460001.);
+ vec3 local=vec3(cameraPosition.x+weatherOrigin.x,heightEye,cameraPosition.z+weatherOrigin.y);
+ float dither=fract(52.982*(fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+ vec3 result=vec3(0.);
+ float alpha=0.;
+ for(int i=0;i<13;i++){
+   float l=start+(float(i)+dither)*slice;
+   vec3 p=local+ray*l;
+   float rho=mass(p,starTime);
+   if(rho>.003){
+      float edge=keep((rho-mass(p+daylight*540.,starTime))*.71+.5);
+      float high=keep((p.y-base)/(top-base));
+      float glow=pow(keep(dot(daylight,ray)),9.);
+      float day=smoothstep(-.26,.5,daylight.y);
+      vec3 bright=mix(vec3(.31,.267,.353),vec3(.96,.945,.926),day)+vec3(.37,.216,.11)*glow;
+      vec3 dim=mist*vec3(.66,.735,.79);
+      vec3 shade=mix(dim,bright,keep(.03+edge*.71+high*.34+glow*.22));
+      float coverage=(1.-exp(-rho*slice*.00119))*(1.-alpha);
+      result+=coverage*shade;
+      alpha+=coverage;
+      if(alpha>.973)break;
+   }
+ }
+ vec3 wash=result/max(.0001,alpha);
+ float fog=1.-exp(-start*.000043);
+ wash=mix(wash,mist,fog);
+ float amount=min(1.,groundAir*1.4+.115);
+ if(kind==2.||kind==5.)amount*=.51;
+ if(kind==3.)amount*=.41;
+ gl_FragColor=vec4(wash,alpha*amount*(1.-smoothstep(12500.,31600.,heightEye))*(1.-smoothstep(28800.,66000.,start)));
+}
+`
+
+const scheme = [
+  [[0.112, 0.304, 0.54], [0.712, 0.823, 0.851], 0.000265],
+  [[0.23, 0.253, 0.44], [0.73, 0.8, 0.903], 0.00013],
+  [[0.246, 0.097, 0.119], [0.744, 0.45, 0.297], 0.000183],
+  [[0.047, 0.182, 0.308], [0.617, 0.807, 0.908], 0.000291],
+  [[0.009, 0.012, 0.026], [0.283, 0.291, 0.327], 0.000052],
+  [[0.221, 0.224, 0.263], [0.87, 0.644, 0.45], 0.000234],
+  [[0.04, 0.127, 0.174], [0.555, 0.779, 0.769], 0.000138],
+  [[0.072, 0.254, 0.442], [0.687, 0.812, 0.866], 0.000297],
+]
+export async function groundPictures(c, kin) {
+  const loader = new T.TextureLoader()
+  const atlas = {}
+  const scene = environment(c.chart.sector)
+  const names = [scene.sky, worlds[c.terrain].map, 'regolith']
+  if (kin) names.push(worlds[kin.terrain].map)
+  await Promise.all(
+    [...new Set(names)].map(async (name) => {
+      const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
+      image.wrapS = image.wrapT = T.RepeatWrapping
+      image.anisotropy = 4
+      atlas[name] = image
+    }),
+  )
+  const grain = turbulence(c.seed)
+  return {
+    sky: atlas[scene.sky],
+    ground: atlas[names[1]],
+    moon: atlas[names[3]] || atlas.regolith,
+    rock: gravel(),
+    grain,
+    kin,
+    dispose() {
+      for (const t of Object.values(atlas)) t.dispose()
+      grain.dispose()
+    },
+  }
+}
+export function airLight(c, assets) {
+  const chart = c.chart,
+    kind = chart.terrain,
+    ring = !chart.moon && (kind === 1 || kind === 6)
+  const host = chart.realm >= 4096 ? 2 ** 27 + 2 ** 26 + 256 * chart.body + 120 : chart.body + 4
+  const seed = ringSeed(chart.sector, host, kind)
+  const pole = ringPole(chart.sector, host),
+    sun = unitPoint(chart.sun)
+  const [zenith, rim, density] = scheme[kind]
+  const kin = assets.kin
+  const uniforms = {
+    lookRay: { value: new T.Matrix3() },
+    globalFrame: { value: new T.Matrix3() },
+    grain: { value: assets.grain },
+    planetPaint: { value: assets.ground },
+    starchart: { value: assets.sky },
+    rockMap: { value: assets.rock },
+    bathymetry: { value: assets.ground },
+    companion: { value: assets.moon },
+    starTime: { value: 0 },
+    heightEye: { value: 0 },
+    worldR: { value: c.R },
+    kind: { value: kind },
+    daylight: { value: new T.Vector3() },
+    mist: { value: new T.Vector3() },
+    upper: { value: new T.Vector3() },
+    chartReady: { value: 0 },
+    dust: { value: density },
+    baseLight: { value: 1 },
+    groundAir: { value: chart.broken ? 0 : Math.min(1, chart.air > 0 ? 0.43 + 0.58 * chart.air : 0) },
+    weatherOrigin: { value: new T.Vector2(c.seed % 55533, (c.seed >> 5) % 88881) },
+    bandProfile: { value: ring ? bandTexture(seed) : assets.grain },
+    equator: { value: new T.Vector3() },
+    hasRings: { value: +ring },
+    moonRay: { value: new T.Vector3() },
+    moonRadius: { value: 0 },
+    lookMoon: { value: +!!kin },
+    solarSize: { value: chart.solar || 0.0077 },
+    shards: { value: +!!chart.broken },
+  }
+  const quad = new T.PlaneGeometry(2, 2)
+  function screen(fragmentShader, transparent) {
+    const q = new T.Mesh(
+      quad,
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: quadVertex,
+        fragmentShader,
+        depthWrite: false,
+        depthTest: transparent,
+        transparent,
+      }),
+    )
+    q.frustumCulled = false
+    return q
+  }
+  const sky = screen(horizon, false),
+    cloud = screen(vapour, true)
+  const anchor = new T.Vector3(),
+    work = new T.Vector3()
+  let prev, readyAt, atlas
+  function setMap(data) {
+    atlas?.dispose()
+    atlas = new T.DataTexture(data.out, data.width, data.height)
+    atlas.wrapS = T.RepeatWrapping
+    atlas.magFilter = T.LinearFilter
+    atlas.minFilter = T.LinearMipmapLinearFilter
+    atlas.generateMipmaps = true
+    atlas.needsUpdate = true
+    uniforms.bathymetry.value = atlas
+  }
+  function update(cam, at, h, t) {
+    const u = uniforms
+    const day = localRay(at, sun)
+    const skyLevel = smooth((day.y + 0.238) / 0.61)
+    const glow = (1 - smooth((day.y + 0.033) / 0.43)) * smooth((day.y + 0.3) * 4.7)
+    const tan = Math.tan((cam.fov * Math.PI) / 360)
+    const base = new T.Matrix3().set(tan * cam.aspect, 0, 0, 0, tan, 0, 0, 0, 1)
+    u.lookRay.value.setFromMatrix4(cam.matrixWorld).multiply(base)
+    u.globalFrame.value.copy(localFrame(at))
+    u.daylight.value.copy(day)
+    u.equator.value.copy(localRay(at, pole))
+    if (kin) {
+      const v = localRay(at, kin.offset)
+      v.y -= c.R + h
+      v.sub(cam.position)
+      u.moonRadius.value = kin.radius / v.length()
+      u.moonRay.value.copy(v.normalize())
+    }
+    const night = 0.095 + 0.905 * skyLevel
+    u.upper.value.fromArray(zenith).multiplyScalar(0.081 + 0.919 * skyLevel)
+    u.mist.value.fromArray(rim).multiplyScalar(night)
+    u.mist.value.lerp(new T.Vector3(0.843, 0.468, 0.294), glow * 0.61)
+    u.baseLight.value = night
+    u.dust.value = density / (1 + Math.max(0, h - 3750) * 0.0003)
+    u.heightEye.value = h + cam.position.y
+    u.starTime.value = t
+    u.groundAir.value = chart.broken ? 0 : Math.min(1, chart.air > 0 ? 0.43 + 0.58 * chart.air : 0)
+    if (atlas) {
+      readyAt ??= t
+      u.chartReady.value = smooth((t - readyAt) * 1.7)
+    }
+    // Advection is local while the frame follows a great circle.
+    const current = work.fromArray(unitPoint(at, c.R))
+    if (prev && h < 40000) {
+      const delta = current.clone().sub(anchor).applyMatrix3(u.globalFrame.value.clone().transpose())
+      u.weatherOrigin.value.x += delta.x
+      u.weatherOrigin.value.y += delta.z
+    }
+    anchor.copy(current)
+    prev = true
+    cloud.visible = u.groundAir.value > 0.01 && c.solid && u.heightEye.value < 31600
+    return { day, skyLevel, glow }
+  }
+  return {
+    uniforms,
+    sky,
+    cloud,
+    update,
+    setMap,
+    dispose() {
+      quad.dispose()
+      sky.material.dispose()
+      cloud.material.dispose()
+      atlas?.dispose()
+      assets.dispose()
+    },
+  }
+}

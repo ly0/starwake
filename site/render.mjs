@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>驶入行星上空</h2><p>按 Shift+L 查看抵达视角。在曙光星系试飞海洋、绿洲和环带，再把镜头转向主星。</p></div>${linkArrow(guide('limbs-268'),'试飞临空轨道')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从白鹿径 VI 降落雾杉谷</h2><p>进入临空轨道，选择登陆区，驾驶矶鹬 26 穿过云层，在平台或合适的野外地形垂直着陆。</p></div>${linkArrow(guide('landfall-269'),'查看登陆步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

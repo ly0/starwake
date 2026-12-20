@@ -171,6 +171,7 @@ import { skywatch, courseReadout } from './skywatch.js'
 import { exteriorView } from './vista.js'
 import { observatory } from './observatory.js'
 import { planetDesk } from './planetdesk.js'
+import { landingDesk } from './landingdesk.js'
 import { flightRecorder } from './flightrecord.js'
 import { dutyRoom } from './dutyroom.js'
 import { startScene } from './scene.js'
@@ -727,6 +728,11 @@ function connect() {
         if (m.done && m.done !== 'list') s.request()
         if (s.scene?.rift?.objective) hud.redraw()
         break
+      case 'descentChart':
+      case 'fieldDirectory':
+      case 'descentDenied':
+        s.descent?.message(m)
+        break
       case 'locations':
       case 'survey':
       case 'wingStatus':
@@ -919,6 +925,7 @@ function connect() {
       law.cancel()
       s.aidWatch?.reset()
       s.gunPost?.disconnect()
+      s.descent?.disconnect()
       s.combatStrip?.disconnect()
       s.incoming?.clear()
       s.rangeDial?.close(true)
@@ -1283,6 +1290,7 @@ function receiveSelf(m) {
   if (m.wing && !old?.wing && $('#dialog[open][data-page=fleet][data-tab=wing]')) panel.close()
   s.skyMenu?.sync()
   s.planetDesk?.sync()
+  s.descent?.sync(m)
   s.vicinity.render()
   if (
     m.action === 'jump' &&
@@ -2463,6 +2471,7 @@ function act(op, subject, offsetKM = 0) {
     return panel.open('cargo', { tab: 'packets', line: course?.code })
   }
   if (op === 'wayGlass') return s.wayGlass.toggle()
+  if (op === 'landingDesk') return s.descent.open()
   if (op === 'planetDesk') return s.planetDesk.show()
   if (op === 'skyScale') return s.watch.toggle()
   if (op === 'skyPref') return s.watch.set(!s.trueSky, false)
@@ -3179,6 +3188,7 @@ s.assay = assayDesk(s, {
   panel,
   redraw: () => hud.redraw(),
 })
+s.descent = landingDesk(s, { send, toast, route, audio })
 s.planetDesk = planetDesk(s, {send, toast, route})
 s.bodyMenu = bodyMenu(s, { send, toast, route, select, act, open: panel.open, view })
 s.foldWatch = foldWatch(s, audio, line)

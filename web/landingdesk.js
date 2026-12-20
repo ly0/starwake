@@ -1,0 +1,651 @@
+import { orbitOf } from './astrometry.js'
+import { celestialIndex } from './ephemerides.js'
+import { icon, escapeHTML as esc } from './icons.js'
+import {
+  action,
+  available,
+  closestSpecies,
+  embark,
+  helpCard,
+  journal,
+  position,
+  range,
+  typeOf,
+} from './flightcards.js'
+import { pageMap, planetMap } from './flightatlas.js'
+import { controls, deltaView, landingHUD } from './landinghud.js'
+import { rangeBearing, saturate } from './crust.js'
+
+const axes = [
+  'KeyW',
+  'KeyS',
+  'KeyA',
+  'KeyD',
+  'KeyQ',
+  'KeyE',
+  'KeyI',
+  'KeyK',
+  'ArrowUp',
+  'ArrowDown',
+  'Comma',
+  'Period',
+  'ShiftLeft',
+]
+const hotkeys = {
+  ArrowLeft: 'previous',
+  ArrowRight: 'next',
+  KeyN: 'next',
+  KeyF: 'gear',
+  KeyV: 'orbit',
+  KeyH: 'direct',
+  KeyC: 'scan',
+  KeyY: 'native',
+  KeyX: 'brake',
+  KeyR: 'course',
+  KeyU: 'hud',
+  KeyO: 'observe',
+  KeyJ: 'book',
+  KeyL: 'map',
+  KeyP: 'map',
+  Slash: 'help',
+  F1: 'help',
+  Home: 'reset',
+  KeyM: 'sticks',
+}
+function companion(c) {
+  if (!c.moon) return
+  const index = celestialIndex(c.sector, c.way)
+  const b = index?.current
+  const parent = b && index.planets.find((p) => p.no === b.no)
+  if (!parent) return
+  const offset = [0, 2, 1].map((i) => (parent.center[i] - b.center[i]) * 1000)
+  return { offset, radius: parent.r * 1000, terrain: parent.terrain }
+}
+function preview(c) {
+  const yaw = rangeBearing(c.home, c.samples[0].at, c.radius).az
+  return {
+    at: c.home,
+    height: c.start,
+    phase: 'depart',
+    yaw,
+    pitch: 0.07,
+    bank: -0.073,
+    gear: 0,
+    tilt: 0.183,
+    lift: 0.17,
+    thrust: 0.32,
+    groundSpeed: 0,
+  }
+}
+export function landingDesk(s, { send, toast, route, audio }) {
+  const root = document.createElement('dialog')
+  root.id = 'sw-landing'
+  root.setAttribute('aria-label', '行星登陆与低空考察')
+  document.body.append(root)
+  const el = (sel) => root.querySelector(sel)
+  let plan,
+    state,
+    before,
+    seat,
+    view,
+    blend,
+    ready,
+    hud,
+    page = '',
+    atlas,
+    dir,
+    source,
+    slot = 0,
+    observer = 0,
+    last = 0,
+    shown = 0,
+    generation = 0,
+    waiting = false
+  let raf,
+    resize,
+    presses,
+    stick = 0,
+    hold = 0,
+    link,
+    drag,
+    hangar,
+    prompted = false,
+    warning = '',
+    warnUntil = 0,
+    lastRadio = '',
+    hudVisible = true
+  const pointers = new Map()
+  const active = () => root.open
+  const call = (mode, extra = {}) => {
+    if (!seat) return false
+    return send('descent', { mode, origin: seat.sector + 1, item: seat.way, ref: state?.ref || 0, ...extra })
+  }
+  function warn(text) {
+    warning = text
+    warnUntil = performance.now() + 3400
+    const node = el('.da-notice')
+    if (!node) return
+    node.textContent = warning
+    node.hidden = !warning
+  }
+  function resetInput(sendReset = true) {
+    clearInterval(presses)
+    pointers.clear()
+    stick = hold = 0
+    if (link && state && sendReset) call('input', { value: 0 })
+    link = 0
+    for (const b of root.querySelectorAll('.da-held')) b.classList.remove('da-held')
+  }
+  function pushInput(again = false) {
+    if (!state) return
+    const mask = stick | hold
+    if (!again && mask === link) return
+    if (mask && !link) presses = setInterval(() => pushInput(true), 231)
+    if (!mask) clearInterval(presses)
+    link = mask
+    call('input', { value: mask })
+  }
+  function dismount() {
+    ++generation
+    resetInput(false)
+    cancelAnimationFrame(raf)
+    resize?.disconnect()
+    atlas?.dispose()
+    view?.dispose()
+    if (root.open) root.close()
+    root.replaceChildren()
+    root.className = ''
+    root.removeAttribute('data-mode')
+    root.removeAttribute('data-phase')
+    view = plan = hud = state = before = seat = drag = atlas = source = dir = hangar = resize = null
+    ready = waiting = prompted = false
+    page = lastRadio = warning = ''
+    observer = 0
+    shown = warnUntil = 0
+    hudVisible = true
+  }
+  function open(c) {
+    if (root.open) return
+    const sector = c?.sector ?? s.scene?.sector?.id,
+      way = c?.way ?? orbitOf(s)
+    if (sector == null || !way) return toast('请先到达临空轨道', false)
+    seat = { sector, way }
+    s.planetDesk?.close()
+    root.dataset.mode = 'prep'
+    root.innerHTML = `<div class="da-screen"><canvas class="da-sky" aria-label="登陆舰外部视角"></canvas>
+      <div class="da-captioning"></div>
+      <section class="da-instruments"></section>
+      <div class="da-overlay" hidden></div>
+      <div class="da-notice" role="alert" hidden></div>
+      <div class="da-link">${icon('signalNode', 21)} 正在连接近地测绘站…</div>
+    </div><aside class="da-prep"></aside>
+    <div class="da-exit">${action('close', '关闭', 'close')}</div>`
+    root.showModal()
+    attachCamera(el('.da-sky'))
+    waiting = true
+    if (!call('read')) dismount()
+  }
+  function updateList() {
+    if (!plan || state) return
+    el('.da-prep').innerHTML = embark(plan, slot)
+    for (const k of ['manual', 'launch'])
+      el('[data-air="' + k + '"]').disabled = !ready || !!plan.held || prompted
+    if (plan.held) {
+      el('.da-warning').insertAdjacentHTML('beforeend', action('check', '重新检查', 'reset'))
+    }
+  }
+  function showProgress(error) {
+    const node = el('.da-link')
+    if (!node) return
+    node.hidden = false
+    node.innerHTML = `<strong>${esc(error)}</strong><div>${action('reload', '重试', 'reset')}${state ? action('return', '返舰', 'dock') : action('close', '关闭', 'close')}</div>`
+  }
+  function start() {
+    if (!state || !plan || hud) return
+    root.dataset.mode = 'fly'
+    root.classList.add('da-flight')
+    const panel = el('.da-instruments')
+    panel.innerHTML = controls(plan)
+    hud = landingHUD(panel, plan)
+    view?.reset()
+    route.interrupt()
+    audio.cue('castoff')
+    paint()
+  }
+  function follow(q) {
+    observer = q?.id || 0
+    view?.observe(observer)
+    if (observer && state.target !== q.kind + 13) call('select', { value: q.kind + 13 })
+    paint()
+  }
+  function paint() {
+    if (!state || !hud) return
+    const found = observer && state.life?.find((q) => q.id === observer)
+    if (observer && (!found || !view || deltaView(view, state, found) > 2750 || state.legs)) {
+      observer = 0
+      view?.observe(0)
+    }
+    root.dataset.phase = state.phase
+    hud.update(state, observer ? found : null, '')
+    if (atlas && page === 'map') atlas.update(state)
+    if (page === 'book' && lastRadio !== bookKey()) showBook()
+  }
+  async function craft() {
+    const id = ++generation
+    const c = plan.chart
+    const canvas = el('.da-sky')
+    const boot = el('.da-link')
+    boot.hidden = false
+    boot.textContent = '正在连接矶鹬 26　·　装入地貌与飞行仪表'
+    try {
+      const mod = await import('./landscape.js')
+      if (id !== generation) return
+      const model = await mod.landscape(canvas, c, companion(c))
+      if (id !== generation) {
+        model.dispose()
+        return
+      }
+      view = model
+      blend = mod.flightBlend
+      if (!state) view.drag(-0.89, -0.18)
+      resize = new ResizeObserver(() => scaleCanvas())
+      resize.observe(canvas)
+      scaleCanvas()
+      model.startAtlas((...args) => {
+        if (id !== generation) return
+        source = args
+        atlas?.source(...args)
+      })
+      draw(performance.now())
+      if (id !== generation) return
+      ready = true
+      boot.hidden = true
+      root.classList.add('da-ready')
+      if (!state) updateList()
+    } catch (e) {
+      if (id === generation) failure(e)
+    }
+  }
+  function failure(err) {
+    ready = false
+    if (!root.open) return
+    console.warn('行星视图初始化失败', err?.message)
+    showProgress('无法打开三维视图。请检查 Chrome 图形加速和网络连接。')
+    if (!state) updateList()
+  }
+  function scaleCanvas() {
+    const canvas = el('.da-sky')
+    if (canvas?.clientWidth && canvas?.clientHeight)
+      view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 1.66))
+  }
+  function draw(now) {
+    if (!view || !root.open) return
+    if (warning && now > warnUntil) warn('')
+    if (document.hidden || (page && now - shown < 92) || (!state && now - shown < 31)) {
+      raf = requestAnimationFrame(draw)
+      return
+    }
+    const q = state ? blend(before, state, saturate((now - last) / 200)) : hangar
+    try {
+      view.render(q, now / 1000, { cut: !shown })
+      if (hud && hudVisible && state) hud.draw(q, view, now / 1000, observer)
+    } catch (e) {
+      failure(e)
+      return
+    }
+    shown = now
+    raf = requestAnimationFrame(draw)
+  }
+  function attachCamera(canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (drag || page) return
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      canvas.setPointerCapture(e.pointerId)
+    })
+    canvas.addEventListener('pointermove', (e) => {
+      if (drag?.id !== e.pointerId || !view) return
+      const k = 3.2 / Math.max(431, canvas.clientHeight)
+      view.drag((drag.x - e.clientX) * k, (e.clientY - drag.y) * k)
+      drag.x = e.clientX
+      drag.y = e.clientY
+    })
+    canvas.addEventListener('lostpointercapture', () => {
+      drag = null
+    })
+    canvas.addEventListener('dblclick', () => view?.reset())
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (page) return
+        e.preventDefault()
+        view?.zoom(Math.exp(Math.min(0.65, Math.max(-0.65, 0.00155 * e.deltaY))))
+      },
+      { passive: false },
+    )
+    canvas.addEventListener('webglcontextlost', (e) => {
+      if (canvas !== el('.da-sky')) return
+      e.preventDefault()
+      cancelAnimationFrame(raf)
+      failure(Error('GPU 上下文已丢失'))
+    })
+  }
+  function message(m) {
+    if (!root.open) return
+    if (m.type === 'fieldDirectory') {
+      dir = m
+      if (page === 'book') showBook()
+      return
+    }
+    if (m.type === 'descentDenied') {
+      prompted = false
+      if (waiting && !state) {
+        dismount()
+        toast(m.message, false)
+        return
+      }
+      if (waiting && state) {
+        showProgress(m.message)
+        return
+      }
+      warn(m.message)
+      updateList()
+      return
+    }
+    if (m.type !== 'descentChart' || m.chart.sector !== seat.sector || m.chart.way !== seat.way) return
+    waiting = false
+    const first = !plan
+    plan = m
+    const c = m.chart
+    if (first) {
+      slot = available(m, 0) ? 0 : 3
+      hangar = preview(c)
+      el('.da-captioning').innerHTML =
+        `<div><span>${icon('lift', 21)} 行星考察　/　${typeOf(c)}</span><h2>${esc(c.name)}</h2>
+        <small>母舰轨道　${range(c.start)}　·　${position(c.home, 2)}</small></div>
+        <footer>${action('reset', '复位视角', 'reset')}<span>拖动环视　·　滚轮缩放</span></footer>`
+      start()
+      craft()
+    }
+    updateList()
+  }
+  function sync(m) {
+    if (!m.descent) {
+      if (state) {
+        const safe = state.phase === 'board' || state.recall
+        dismount()
+        audio.cue(safe ? 'arrival' : 'incoming')
+        return
+      }
+      if (root.open && seat && (seat.sector !== s.scene?.sector?.id || seat.way !== orbitOf(s) || m.docked))
+        dismount()
+      return
+    }
+    const d = m.descent
+    if (!seat || seat.sector !== d.sector || seat.way !== d.way || (state && d.ref !== state.ref)) {
+      dismount()
+      open(d)
+    }
+    if (!root.open) return
+    const prev = state
+    if (!prev || prev.tick !== d.tick) {
+      before = prev && prev.ref === d.ref && d.tick - prev.tick <= 4 ? prev : null
+      last = performance.now()
+    }
+    state = d
+    if (!prev) start()
+    else if (prev.log.seen !== d.log.seen) {
+      audio.cue('reward')
+      if (page === 'book') call('directory', { value: dir?.page || 0 })
+    } else if (prev.phase !== d.phase) {
+      if (d.phase === 'ground') audio.cue('arrival')
+      if (d.phase === 'coast') audio.cue('jump')
+      if (d.phase === 'entry' || d.phase === 'lift') audio.cue('receiver')
+    }
+    paint()
+  }
+  function bookKey() {
+    return [state.log.visits, state.log.seen, state.log.handed].join(':')
+  }
+  function showBook() {
+    const layer = el('.da-overlay')
+    const before = [...layer.querySelectorAll('.da-chapters section')].map((n) => n.scrollTop)
+    layer.innerHTML = journal(plan, state, dir)
+    for (const [i, b] of [...layer.querySelectorAll('.da-chapters section')].entries())
+      b.scrollTop = before[i] || 0
+    lastRadio = bookKey()
+  }
+  function flip(key = '') {
+    if (!state || !plan) return
+    resetInput()
+    atlas?.dispose()
+    atlas = null
+    page = page === key ? '' : key
+    const layer = el('.da-overlay')
+    layer.replaceChildren()
+    layer.hidden = !page
+    if (!page) return
+    if (page === 'book') {
+      showBook()
+      call('directory', { value: dir?.page || 0 })
+    }
+    if (page === 'help') layer.innerHTML = helpCard()
+    if (page === 'map' && view) {
+      layer.innerHTML = pageMap(plan, state)
+      atlas = planetMap(
+        layer,
+        plan,
+        view.c,
+        state,
+        (k) => choose(k),
+        ([x, y]) => call('point', { x, y }),
+      )
+      if (source) atlas.source(...source)
+    }
+  }
+  function choose(k) {
+    if (!plan) return
+    if (!state) {
+      slot = k
+      updateList()
+      return
+    }
+    if (state.legs) {
+      warn('航段执行中 · X 中止')
+      return
+    }
+    if (page === 'book') flip()
+    if (observer) follow()
+    call('select', { value: k })
+  }
+  function actionKey(key) {
+    if (!root.open) return
+    if (key === 'reload') {
+      if (!view && !plan) {
+        waiting = true
+        call('read')
+        return
+      }
+      cancelAnimationFrame(raf)
+      resize?.disconnect()
+      const old = el('.da-sky'),
+        canvas = old.cloneNode(false)
+      old.replaceWith(canvas)
+      attachCamera(canvas)
+      view?.dispose()
+      view = null
+      source = null
+      drag = null
+      observer = 0
+      if (page) flip()
+      craft()
+      return
+    }
+    if (key === 'reset') {
+      view?.reset()
+      return
+    }
+    if (key === 'return' && state) {
+      if (page) flip()
+      if (observer) follow()
+      resetInput()
+      call('return')
+      return
+    }
+    if (!state) {
+      if (key === 'close' && !prompted) return dismount()
+      if (!plan) return
+      if (key === 'check') {
+        waiting = true
+        call('read')
+        return
+      }
+      if (key === 'ports' || key === 'signals') {
+        slot = key === 'ports' ? 0 : 3
+        updateList()
+        return
+      }
+      if ((key !== 'launch' && key !== 'manual') || prompted || plan.held || !ready) return
+      route.interrupt()
+      prompted = call('launch', {
+        note: 'acceptRisk',
+        value: s.self.class || 0,
+        slot,
+        pulse: key === 'launch' ? 1 : 0,
+      })
+      updateList()
+      return
+    }
+    if (!ready) return
+    if (key === 'hide') return flip()
+    if (['map', 'help', 'book'].includes(key)) return flip(key)
+    if (key === 'prior' || key === 'more')
+      return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
+    if (key === 'plot' || (key === 'course' && page === 'map')) {
+      if (!state.legs) {
+        flip()
+        call('course')
+      } else warn('请等待当前航段完成')
+      return
+    }
+    if (key === 'next' || key === 'previous') {
+      for (let q = 1; q <= 21; q++) {
+        const k = (state.target + (key === 'next' ? q : -q) + 21) % 21
+        if (k === 19 ? state.log.fieldSet : k < 19 && available(plan, k)) return choose(k)
+      }
+    }
+    if (key === 'brake') {
+      resetInput()
+      call('brake')
+      return
+    }
+    if (page) {
+      atlas?.command(key)
+      return
+    }
+    if (key === 'observe') {
+      if (observer) return follow()
+      const focus = state.target >= 13 && state.target < 19 ? state.target - 13 : undefined
+      const candidate = closestSpecies(plan.chart, state, focus) || closestSpecies(plan.chart, state)
+      if (!candidate || deltaView(view, state, candidate) > 2500 || state.legs)
+        return warn('请在低空接近至 2.5 km 内 · Y 追踪，R 引导')
+      follow(candidate)
+      return
+    }
+    if (key === 'hud') {
+      hudVisible = !hudVisible
+      root.classList.toggle('da-hidden', !hudVisible)
+      return
+    }
+    if (key === 'sticks') {
+      root.classList.toggle('da-sticks')
+      return
+    }
+    if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
+    if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan'].includes(key)) return
+    if (key !== 'scan') {
+      if (observer) follow()
+      resetInput()
+    }
+    call(key)
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-air],[data-fix]')
+    if (b) {
+      if (b.dataset.fix != null) choose(Number(b.dataset.fix))
+      else actionKey(b.dataset.air)
+      audio.cue('click')
+    } else if (e.target === el('.da-overlay')) flip()
+  })
+  root.addEventListener('contextmenu', (e) => e.preventDefault())
+  root.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-stick]')
+    if (!b || !state) return
+    b.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, b)
+    b.classList.add('da-held')
+    stick |= 1 << Number(b.dataset.stick)
+    pushInput()
+  })
+  root.addEventListener('lostpointercapture', (e) => {
+    const b = pointers.get(e.pointerId)
+    if (!b) return
+    pointers.delete(e.pointerId)
+    b.classList.remove('da-held')
+    stick = 0
+    for (const v of pointers.values()) stick |= 1 << Number(v.dataset.stick)
+    pushInput()
+  })
+  function cancel() {
+    if (!state) return actionKey('close')
+    if (page) return flip()
+    if (observer) return follow()
+    if (!hudVisible) return actionKey('hud')
+    actionKey('help')
+  }
+  root.addEventListener('cancel', (e) => {
+    e.preventDefault()
+    cancel()
+  })
+  function key(e) {
+    if (!root.open) return
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      if (link) resetInput()
+      return
+    }
+    e.stopImmediatePropagation()
+    if (e.code === 'Tab' || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('button')))
+      return
+    e.preventDefault()
+    const down = e.type === 'keydown'
+    if (e.repeat) return
+    if (e.code === 'Escape') {
+      if (down) cancel()
+      return
+    }
+    if (!state || !ready) return
+    const index = e.code === 'ShiftRight' ? 12 : axes.indexOf(e.code)
+    if (index !== -1) {
+      if (down && page) return
+      if (down && observer) follow()
+      if (down) hold |= 1 << index
+      else hold &= ~(1 << index)
+      pushInput()
+    } else if (down && hotkeys[e.code]) actionKey(hotkeys[e.code])
+  }
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, key, true)
+  window.addEventListener('blur', () => {
+    if (root.open) resetInput()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && root.open) resetInput()
+  })
+  return {
+    open,
+    active,
+    message,
+    sync,
+    disconnect() {
+      if (root.open) dismount()
+    },
+  }
+}

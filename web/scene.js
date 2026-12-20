@@ -805,6 +805,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   let oldTime = -1
   function frame(ms) {
     requestAnimationFrame(frame)
+    if (s.descent?.active()) return
     if (ms - stamp < (s.scope?.active() ? 250 : s.saver ? 32 : 15)) return
     const dt = clamp((ms - stamp) / 1000, 0, 0.1)
     stamp = ms

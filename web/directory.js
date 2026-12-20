@@ -85,7 +85,7 @@ function destination(s, n, tab, globe = false) {
     tone = sun ? starTints[a.star] : pigments[ore]
     glyph = 'planet'
     extra = here ? '正在临空' : 'R ' + radius.toLocaleString('en-US') + ' km'
-    tooltip = '半径 ' + radius.toLocaleString('en-US') + ' km · 双击驶入临空轨道，右键查看天体'
+    tooltip = '半径 ' + radius.toLocaleString('en-US') + ' km · 双击跃迁至临空航标，右键查看天体'
   } else if (tab === 2) {
     label = bodyCode(way) + ' ' + kind
     tone = pigments[ore]

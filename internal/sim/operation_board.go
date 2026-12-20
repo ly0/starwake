@@ -475,6 +475,11 @@ func (w *World) readOperations(id string, c Command) any {
 	z := p.grid
 	z.Lock()
 	defer z.Unlock()
+	if p.nearFlight != nil && c.Mode != "" && c.Mode != "list" && c.Mode != "region" && c.Mode != "status" {
+		p.flightHeld()
+		z.fresh = true
+		return nil
+	}
 	if c.Mode == "status" {
 		g := z.battle
 		if g == nil || g.record.ID != c.Ref {

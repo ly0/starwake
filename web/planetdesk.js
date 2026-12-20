@@ -171,17 +171,21 @@ export function planetDesk(s, { send, route, toast }) {
           ? '等待电容 ' + (s.self.energy || 0) + ' / ' + cost
           : s.self.docked
             ? '离港并折航'
-            : '驶入临空轨道'
+            : '跃迁至临空航标'
     if (op('travel').querySelector('span').textContent !== status)
       op('travel').querySelector('span').textContent = status
     op('facility').disabled = !!hold
     op('travel').disabled = wait || own || !!hold
     op('travel').hidden = own
+    op('descent').hidden = !own || selected.sun || !!s.self.docked
+    const landText = selected.broken || [1,6].includes(selected.terrain) ? '轨道考察' : '行星登陆'
+    if(op('descent').querySelector('span').textContent!==landText)op('descent').querySelector('span').textContent=landText
+    el('.pd-note span').textContent=selected.sun?'　·　只可观测':landText==='行星登陆'?'　·　登陆需另行离舰':'　·　无连续固体地表'
     op('align').hidden = s.self.docked || own
     el('.pd-offset').hidden = own
     const duration = own ? 0 : standbySeconds(s, selected.way, legTime.time)
     const info = own
-      ? '舰船在临空轨道 · 可观测天体'
+      ? '距星面 '+measure(selected.height)+(selected.sun?' · 可观测恒星':landText==='行星登陆'?' · 可派登陆舰':' · 仅限轨道勘测')
       : separation(legTime.au) + '　·　约 ' + duration.toFixed(1) + ' 秒　·　电容 ' + cost
     if (el('.pd-distance').textContent !== info) el('.pd-distance').textContent = info
   }
@@ -269,12 +273,13 @@ export function planetDesk(s, { send, route, toast }) {
        ${action('facility', '巡天台', 'location', '只抵达附近的作业区或设施外，不会自动停靠')}
        <div class="pd-distance"></div>
       </div>
-      <div class="pd-orders"><div class="pd-note">独立航标<span>　·　与作业区和空间站分离</span></div>
+      <div class="pd-orders"><div class="pd-note">母舰临空航标<span>　·　抵达后可部署登陆舰</span></div>
        <label class="pd-offset">落距
         <select aria-label="距临空航标">${[0, 10, 20, 30, 50, 70, 100].map((n) => `<option value="${n}">${n ? n + ' km' : '默认'}</option>`).join('')}</select>
        </label>
        ${action('align', '定向', 'send')}
        ${action('travel', '临空折航', 'orbit')}
+       ${action('descent', '行星登陆', 'lift', '接入本地登陆舰 · 近地考察')}
       </div></footer>`
     preview = globePreview(el('canvas'), op('reset'))
     call.setAttribute('aria-expanded', 'true')
@@ -298,6 +303,10 @@ export function planetDesk(s, { send, route, toast }) {
       if (now.home === b.host) return toast('本舰已位于该航区')
       close()
       return travelTo(s, send, route, toast, b.host)
+    }
+    if (which === 'descent' && b.here && !b.sun) {
+      close()
+      return s.descent.open()
     }
     if (b.here || locked.has(s.self.action)) return
     if (which === 'align') {
