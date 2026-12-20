@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#07121a" />
+    <title>军团演习 · 星潮</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/academy.css" />
+    <script type="module" src="/academy.js"></script>
+  </head>
+  <body>
+    <div class="notice" role="alert" id="notice" hidden><span></span> <a href="">重新连接</a></div>
+    <main id="port">
+      <header>
+        <a class="brand" href="/"
+          ><img src="/logo.svg" alt="星潮" /><b>星潮</b><small>STARWAKE</small></a
+        >
+        <nav aria-label="训练科目">
+          <a href="/">作战训练</a><a href="?yard=cast" aria-current="page" id="here">军团演习</a>
+        </nav>
+        <div class="flag">本机独立演习</div>
+      </header>
+      <div class="briefing">
+        <aside>
+          <div class="step">
+            <h2>训练科目</h2>
+            <samp>01 — 08</samp>
+          </div>
+          <div id="courses" role="group" aria-label="军团演习目录"></div>
+        </aside>
+        <article>
+          <div id="hero">
+            <img id="image" alt="" />
+            <div class="plot">
+              <svg viewBox="0 0 124 28" aria-hidden="true">
+                <path d="M7 14h35l18-8h30l22 15" />
+                <circle cx="7" cy="14" r="3" />
+                <circle cx="42" cy="14" r="2" />
+                <circle cx="60" cy="6" r="2" />
+                <circle cx="90" cy="6" r="3" />
+                <circle cx="112" cy="21" r="4" /></svg
+              >霜降峰 · 北辰航路署
+            </div>
+            <div class="title">
+              <samp id="index"></samp>
+              <h1 id="title">军团演习</h1>
+              <p id="story">正在读取科目…</p>
+            </div>
+          </div>
+          <div class="below">
+            <section>
+              <h2>行动步骤</h2>
+              <ol id="instructions"></ol>
+            </section>
+            <div class="launch">
+              <span>预计用时 <b id="time"></b></span>
+              <button class="primary" type="button" id="embark" disabled>进入演习 <span>→</span></button>
+              <p>使用临时驾驶员。退出后清除演习数据，正式服资产不受影响。</p>
+            </div>
+          </div>
+        </article>
+      </div>
+      <footer>
+        <span>岸灯航运共同体　/　航路训练处</span><span>可收藏单个科目 · 刷新继续本场</span>
+      </footer>
+    </main>
+    <div id="stage" hidden>
+      <div class="strip">
+        <button type="button" id="exit">‹　离场</button>
+        <strong id="mission"></strong>
+        <ol id="trace" aria-hidden="true">
+          <li></li>
+          <li></li>
+          <li></li>
+        </ol>
+        <div id="tip" aria-live="polite"></div>
+        <small id="metrics"></small>
+        <button type="button" id="guide" aria-expanded="false">步骤</button>
+        <button type="button" id="panel" disabled>任务面板</button>
+        <button type="button" id="next" class="primary" hidden>下一场 →</button>
+      </div>
+      <iframe
+        title="军团演习驾驶舱"
+        id="game"
+        allow="fullscreen; autoplay"
+        referrerpolicy="no-referrer"
+      ></iframe>
+      <section id="walk" hidden>
+        <h2>本场步骤</h2>
+        <ol></ol>
+        <button type="button" id="back">返回驾驶舱</button>
+      </section>
+    </div>
+    <dialog id="verify">
+      <h2>结束本场演习</h2>
+      <p>本场演习中的舰船、设施和进度将清除。</p>
+      <form method="dialog">
+        <button value="cancel" autofocus>继续演习</button
+        ><button value="exit" id="confirm">确认离场</button>
+      </form>
+    </dialog>
+  </body>
+</html>

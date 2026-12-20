@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.225.0",
+  "version": "0.226.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -58,6 +58,7 @@
     "test:accord": "node tests/campaign.mjs 0 && node tests/campaign.mjs 1 && node tests/campaign.mjs 2",
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
+    "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
     "test:plotboard": "go test ./internal/sim -run '^TestPlot' -count=1 && node tests/plotboard.mjs && node tests/plotboard.mjs --relay && node tests/plotboard.mjs --field && node tests/plotboard.mjs --small",
     "test:harborrange": "go test ./internal/sim -run '^TestHarbor(Range|Transmission)$' -count=1 && node tests/harborrange.mjs && node tests/harborrange.mjs --board && node tests/harborrange.mjs --small",
     "test:radioboard": "node tests/radioboard.mjs manual && node tests/radioboard.mjs spool && node tests/radioboard.mjs siege",

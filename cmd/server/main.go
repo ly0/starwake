@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"starwake/internal/sim"
 	"starwake/internal/transport"
 )
 
@@ -22,7 +24,18 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8787", "one or more HTTP listen addresses separated by commas")
 	web := flag.String("web", "web", "static frontend directory")
 	data := flag.String("data", "data", "profile storage directory")
+	practice := flag.String("rehearsal", "", "emit a new, isolated harbor rehearsal as JSON and exit")
 	flag.Parse()
+	if *practice != "" {
+		initial, err := sim.NewRehearsal(*practice)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(initial); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

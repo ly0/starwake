@@ -1,0 +1,213 @@
+const one = (sel) => document.querySelector(sel)
+const stage = one('#stage'),
+  frame = one('#game'),
+  button = one('#embark')
+const trace = [...one('#trace').children],
+  walk = one('#walk'),
+  verify = one('#verify')
+let ticket = '',
+  selected,
+  active = null,
+  pending = false,
+  catalog = [],
+  lastStep = 0,
+  heartbeat = false
+const requested = new URL(location.href).searchParams.get('yard')
+const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+const message = (e) => {
+  one('#notice').hidden = false
+  one('#notice span').textContent = e.message.includes('fetch') ? '本机演习连接中断。' : e.message
+}
+async function api(path, payload = {}) {
+  const hello = path === '/arrive'
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Starwake-Lobby': 'yard',
+      'X-Drill-Session': ticket,
+    },
+    credentials: 'omit',
+    cache: 'no-store',
+    body: hello ? undefined : JSON.stringify({ id: active?.id || null, ...payload }),
+  })
+  const reply = await response.json()
+  if (!response.ok) throw Error(reply.error || '无法连接本机演习。')
+  return reply
+}
+const paths = [
+  'M16 3v16m-5-5 5 5 5-5M6 10l-3 5v8l13 6 13-6v-8l-3-5M3 22l6-3m20 3-6-3',
+  'M7 4h13l5 5v8M20 4v6h5M7 4v24h9M11 13h8m-8 5h5m2 6 3 3 8-9',
+  'M14 5H9L3 16l6 11h5m4-22h5l6 11-6 11h-5M8 16h15m-5-5 5 5-5 5',
+  'M4 25C12 11 22 6 27 7M8 27c4-6 9-10 14-12m-8 13 6-5M18 5l9 2-4 9',
+  'M5 4l23 23M4 18a13 13 0 0 0 12 10m0-24a13 13 0 0 1 12 10M9 15a7 7 0 0 0 8 8m6-6a7 7 0 0 0-8-8',
+  'M10 28h12M16 6l4 19h-8zM10 8a8 8 0 0 0 0 10m12-10a8 8 0 0 1 0 10M7 4a13 13 0 0 0 0 18M25 4a13 13 0 0 1 0 18',
+  'M6 5v10m0 5v7m10-22v4m0 5v13M26 5v13m0 5v4M3 15h6v5H3zM13 9h6v5h-6zm10 9h6v5h-6z',
+  'M4 12V4h8m8 0h8v8m0 8v8h-8m-8 0H4v-8m12-10 6 6-6 6-6-6zM8 16H2m22 0h6',
+]
+const num = (id) => String(id).padStart(2, '0')
+function render() {
+  const list = one('#courses')
+  for (const [i, card] of catalog.entries()) {
+    const entry = document.createElement('button'),
+      text = document.createElement('span'),
+      topic = document.createElement('small')
+    entry.type = 'button'
+    entry.dataset.course = card.course
+    entry.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${paths[i]}"/></svg>`
+    topic.textContent = num(card.plan.id) + '　' + card.plan.topic
+    text.append(topic, card.plan.name)
+    entry.append(text)
+    entry.onclick = () => {
+      if (!pending) pick(card)
+    }
+    list.append(entry)
+  }
+}
+function pick(card) {
+  selected = card
+  const { plan, course } = card
+  history.replaceState(null, '', '/?yard=' + course)
+  document.title = plan.name + ' · 军团演习 · 星潮'
+  for (const b of one('#courses').children) {
+    if (b.dataset.course === course) b.setAttribute('aria-current', 'true')
+    else b.removeAttribute('aria-current')
+  }
+  one('#image').src = '/yard/' + course
+  one('#time').textContent = plan.time
+  one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
+  one('#title').textContent = plan.name
+  one('#story').textContent = plan.story
+  one('#mission').textContent = plan.name
+  for (const sel of ['#instructions', '#walk ol']) {
+    one(sel).replaceChildren(
+      ...plan.steps.map((label) => {
+        const row = document.createElement('li')
+        row.textContent = label
+        return row
+      }),
+    )
+  }
+}
+function guide(visible) {
+  walk.hidden = !visible
+  one('#guide').setAttribute('aria-expanded', String(visible))
+  if (visible) one('#back').focus()
+  else if (active) frame.focus()
+}
+function progress(step, detail, ready) {
+  lastStep = step
+  one('#metrics').textContent = detail
+  one('#tip').textContent = !ready
+    ? '正在接入演习频道…'
+    : selected.plan.steps[step] || '本场目标已达成，可继续驾驶。'
+  for (const [i, a] of trace.entries()) {
+    a.classList.toggle('done', i < step)
+    one('#walk ol').children[i].classList.toggle('done', i < step)
+  }
+  one('#next').hidden = step < 3
+  one('#panel').disabled = !ready
+  stage.dataset.progress = String(step)
+  stage.dataset.ready = String(ready)
+}
+function show(value) {
+  active = value
+  stage.hidden = !active
+  one('#port').hidden = !!active
+  walk.hidden = true
+  one('#guide').setAttribute('aria-expanded', 'false')
+  if (active) {
+    const resume = catalog[active.plan - 1]
+    if (resume !== selected) pick(resume)
+    progress(0, '', false)
+    frame.src = active.origin + '/training.html'
+  } else {
+    frame.removeAttribute('src')
+    button.focus({ preventScroll: true })
+  }
+}
+async function switchTo(n) {
+  if (pending) return
+  button.disabled = pending = true
+  try {
+    one('#notice').hidden = true
+    const { active: seat } = await api('/course', { plan: n })
+    show(seat)
+  } catch (e) {
+    try {
+      const r = await api('/session')
+      if (r.active?.id !== active?.id) show(r.active)
+    } catch {}
+    message(e)
+  } finally {
+    button.disabled = pending = false
+  }
+}
+addEventListener('message', (e) => {
+  if (!active || e.origin !== active.origin || e.source !== frame.contentWindow) return
+  const m = e.data
+  if (m?.type === 'flight-ready') {
+    e.source.postMessage({ type: 'flight-seat', key: active.pass }, active.origin)
+  } else if (
+    m?.type === 'yard-step' &&
+    m.exercise === active.id &&
+    Number.isInteger(m.stage) &&
+    m.stage >= 0 &&
+    m.stage <= 3
+  ) {
+    progress(m.stage, String(m.detail).slice(0, 48), true)
+  }
+})
+one('#guide').onclick = () => guide(walk.hidden)
+one('#back').onclick = () => guide(false)
+one('#here').onclick = (e) => {
+  e.preventDefault()
+  one('#courses button[aria-current]').focus()
+}
+one('#panel').onclick = () => {
+  guide(false)
+  if (active) frame.contentWindow.postMessage({ type: 'yard-panel', exercise: active.id }, active.origin)
+}
+button.onclick = () => switchTo(selected.plan.id)
+function leave(n) {
+  if (!active || pending) return
+  if (lastStep === 3) return switchTo(n)
+  verify.returnValue = ''
+  verify.onclose = () => {
+    if (verify.returnValue === 'exit') switchTo(n)
+    else frame.focus()
+  }
+  verify.showModal()
+}
+one('#exit').onclick = () => leave(0)
+one('#next').onclick = () => leave((active.plan % catalog.length) + 1)
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !walk.hidden) guide(false)
+})
+try {
+  ticket = reload ? sessionStorage.yardSeat || '' : ''
+  const hello = await api('/arrive')
+  if (!/^[a-f0-9]{64}$/.test(hello.ticket)) throw Error('本机训练席位无效。')
+  ticket = hello.ticket
+  sessionStorage.yardSeat = ticket
+  const session = await api('/session')
+  catalog = session.catalog
+  render()
+  pick(catalog.find((c) => c.course === requested) || catalog[0])
+  if (session.active) show(session.active)
+  button.disabled = false
+  setInterval(async () => {
+    if (pending || heartbeat || (!active && document.hidden)) return
+    heartbeat = true
+    const flight = active
+    try {
+      await api('/sync')
+    } catch (e) {
+      if (!pending && active === flight) message(e)
+    } finally {
+      heartbeat = false
+    }
+  }, 8000)
+} catch (e) {
+  message(e)
+}

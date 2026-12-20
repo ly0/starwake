@@ -13,6 +13,11 @@ try {
   const data = await response.json()
   if (!response.ok || !/^[a-f0-9]{64}$/.test(data.ticket)) throw Error(data.error || '本机训练暂不可用。')
   sessionStorage.drillToken = data.ticket
+  const yards=document.createElement('button')
+  yards.type='button'
+  yards.textContent='军团演习 ↗'
+  yards.addEventListener('click',()=>location.assign('/?yard=cast'))
+  document.querySelector('#base header .online').replaceWith(yards)
   const roster = document.querySelector('#roster')
   const arena = document.querySelector('#arena')
   // Show a bookmarkable assignment number, even when the current tab

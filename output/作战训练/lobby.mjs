@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
 import {Classroom} from '../舰队演习/port.mjs'
 import {loadGame} from '../舰队演习/deployment.mjs'
+import {school} from '../../tools/academy/school.mjs'
 
 const loopback = '127.0.0.1'
 const idle = 12 * 60 * 1000
@@ -41,6 +42,7 @@ export async function openLobby(port=8793) {
   // The ordinary terminal launcher continues to use its original JS.
   pages.assets.set('/bridge.js',pages.assets.get('/helm.js'))
   pages.assets.set('/helm.js',[fileURLToPath(new URL('./entry.js',import.meta.url)),'text/javascript; charset=utf-8'])
+  const academy = await school(game,pages.assets)
   const tasks = new Set()
   let closing = false
   const liveCount = () => [...lobby.rooms.values()].filter(x=>x.live || x.changing).length
@@ -61,8 +63,9 @@ export async function openLobby(port=8793) {
       return send(res,403,{error:'仅限本机访问。'})
     if (closing) return send(res,503,{error:'演习入口正在关闭。'})
     if (req.method==='GET') {
-      if (req.url==='/status') return send(res,200,{service:type,edition:'0.225.0',scenarios:game.catalog.length})
+      if (req.url==='/status') return send(res,200,{service:type,edition:'0.226.0',scenarios:game.catalog.length,workshops:academy.catalog.length})
       if (/^\/\?plan=(?:[1-9]|1\d|2[0-6])$/.test(req.url)) req.url='/'
+      if (academy.routes.has(req.url)) req.url='/academy.html'
       return pages.handle(req,res)
     }
     if (req.method!=='POST' || req.headers.origin!==lobby.origin ||
@@ -72,12 +75,15 @@ export async function openLobby(port=8793) {
     const ticket = req.headers['x-drill-session']
     let room = lobby.rooms.get(ticket)
     if (req.url==='/arrive') {
-      if (req.headers['x-starwake-lobby']!=='open' || req.headers['transfer-encoding'] ||
+      const kind=req.headers['x-starwake-lobby']
+      const selected=kind==='yard'?academy:game
+      if (room && room.game!==selected) return send(res,409,{error:'此席位属于另一类演习。'})
+      if (!['open','yard'].includes(kind) || req.headers['transfer-encoding'] ||
           Number(req.headers['content-length']||0)!==0)
         return send(res,400,{error:'请刷新演习入口。'})
       if (!room) {
         if (lobby.rooms.size >= 48) return send(res,429,{error:'本机训练窗口过多，请先退出闲置演习。'})
-        room=new Room(game,lobby)
+        room=new Room(selected,lobby)
         lobby.rooms.set(room.ticket,room)
       }
       room.last=Date.now()
