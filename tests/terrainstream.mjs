@@ -1,6 +1,7 @@
 // Exercise the same moving window used by the Chrome worker. Verify all
 // nine parent cutouts, not just a view down the centre of the first pad.
 import assert from 'node:assert/strict'
+import { inspectCrossings } from './landcross.mjs'
 import { inspectOutcrops } from './outcrop.mjs'
 import { inspectSurface } from './chase.mjs'
 import { chartworld } from './chartworld.mjs'
@@ -27,6 +28,7 @@ import { coverQueue, forestCache, treeStride, reach, vergeCache, vergeSize, verg
 
 const charts = (await chartworld('terrainProof')).map(([chart]) => chart)
 console.log(inspectOutcrops(charts))
+console.log(inspectCrossings(charts.find((chart) => chart.terrain === 7)))
 const types = new Set()
 let checks = 0,
   views = 0,

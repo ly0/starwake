@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>海湾与林冠</h2><p>飞过海岸，沿山坡转弯，再从上方俯瞰整片树林。拖动分界线看三个相同机位的变化。</p></div>${linkArrow(guide('canopy-280'),'对比实机画面')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷以北</h2><p>沿林坡向北飞过 56 公里。拖动照片作对比，看看影子旁的草地为何曾经突然消失。</p></div>${linkArrow(guide('overland-281'),'查看长航线对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -25,6 +25,9 @@ for (const dt of [0, 0.04, 1]) {
   assert.deepEqual(motion.ahead(0.12, 70), [1100, 200])
 }
 const queue = clipQueue()
+assert.ok(queue.needed(0, 0))
+assert.equal(queue.needed(30, 0, { x: 0, z: 0 }), false)
+assert.equal(queue.needed(33, 0, { x: 0, z: 0 }), true)
 assert.throws(() => queue.push({ changes: [] }), /Incomplete/)
 let latest = []
 let transfers = 0

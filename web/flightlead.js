@@ -100,14 +100,18 @@ export function clipQueue() {
     waiting.length = recent.length = 0
   }
   function needed(x, z, queued) {
-    if (!latest) return true
-    return latest.some((v, i) => {
+    // A second chart may already have several strips in flight
+    // before the first complete height field arrives.
+    if (!latest && !queued) return true
+    for (let i = 0; i < levelCount; i++) {
       const d = pitch(i)
-      return (
-        snapped(x, d) !== (queued ? snapped(queued.x, d) : v.x) ||
-        snapped(z, d) !== (queued ? snapped(queued.z, d) : v.z)
+      if (
+        snapped(x, d) !== (queued ? snapped(queued.x, d) : latest[i].x) ||
+        snapped(z, d) !== (queued ? snapped(queued.z, d) : latest[i].z)
       )
-    })
+        return true
+    }
+    return false
   }
   // A sudden acceleration or an increase in measured latency can move
   // the forecast several cells. Request the intervening strips first so

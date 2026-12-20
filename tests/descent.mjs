@@ -117,9 +117,29 @@ await game(
     await press('o')
     await shot('wild', 840)
     await press('Escape')
-    await p.reload()
-    await phase('ground')
+    // Hold the land workers while reconnecting. A sky-only image must
+    // not flash behind the instruments before the terrain is ready.
+    let release
+    const hold = new Promise((resolve) => {
+      release = resolve
+    })
+    await p.route('**/landworker.js', async (route) => {
+      await hold
+      await route.continue()
+    })
+    const sky = p.locator('#sw-landing .da-sky')
+    try {
+      await p.reload()
+      await phase('ground')
+      await p.locator('#sw-landing.da-flight .da-link').waitFor()
+      await sky.waitFor({ state: 'attached' })
+      assert.equal(await sky.isVisible(), false)
+      assert.ok(await p.locator('#sw-landing .da-instruments').isVisible())
+    } finally {
+      release()
+    }
     await wait(() => document.querySelector('#sw-landing.da-ready[data-phase=ground]'))
+    assert.ok(await sky.isVisible())
     await shot('resume', 1360)
     assert.equal(await p.evaluate(() => messages.self.descent.log.visits), 1)
     for (const [width, height] of [

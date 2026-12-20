@@ -237,6 +237,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const id = ++generation
     const c = plan.chart
     const canvas = el('.da-sky')
+    ready = false
+    shown = 0
+    root.classList.remove('da-ready')
     const boot = el('.da-link')
     boot.hidden = false
     boot.textContent = '正在连接矶鹬 26　·　装入地貌与飞行仪表'

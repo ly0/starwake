@@ -86,6 +86,11 @@
 #sw-landing .da-sky {
   cursor: grab;
 }
+/* A reconnect can start metres above the ground. Keep the instruments
+   live while the first complete terrain and canopy are assembled. */
+#sw-landing.da-flight:not(.da-ready) .da-sky {
+  visibility: hidden;
+}
 #sw-landing .da-sky:active {
   cursor: grabbing;
 }

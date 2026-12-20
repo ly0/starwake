@@ -1,83 +1,9 @@
 import * as T from 'three'
 import { rangeBearing, smooth, interpolatePoint, entryFix } from './crust.js'
-import {
-  indices,
-  levelCount,
-  stride,
-  pitch,
-  heightCache,
-  planePoint,
-  gridBasis,
-  transportGrid,
-  chartSpan,
-} from './heightfield.js'
-import { flightLead, clipQueue, clipFocus, flareLead, approachRange, finalApproach } from './flightlead.js'
-import { forestCache, standIndex, vergeCache, vergeIndex, coverQueue } from './stand.js'
+import { indices, levelCount, stride, pitch, planePoint, transportGrid, chartSpan } from './heightfield.js'
+import { approachRange, finalApproach } from './flightlead.js'
+import { landWindow } from './landwindow.js'
 
-// Projection and timing are separate. Workers can be behind or deliver
-// immediately, but an incomplete or superseded set never reaches the GPU.
-function channel(c, trees) {
-  let worker,
-    home,
-    ref = 0,
-    local,
-    lag = 0,
-    broken = false
-  const jobs = []
-  const cache = trees === 2 ? vergeCache : trees ? forestCache : heightCache
-  function cancel() {
-    worker?.terminate()
-    worker = home = local = null
-    jobs.length = 0
-  }
-  // Let several strips travel at once on a fast approach. Keep the
-  // queue bounded and always unpack in order: each reply is a delta.
-  function request(origin, x, z, force, capacity = 1) {
-    if (home !== origin || force) {
-      cancel()
-      home = origin
-    }
-    if (jobs.length >= capacity) return
-    if (force || broken || typeof Worker === 'undefined') {
-      local ??= cache(c, home)
-      jobs.push({ x, z, payload: local.update(x, z, force) })
-      return
-    }
-    local = null
-    const initial = !worker
-    if (initial) {
-      worker = new Worker(new URL('./landworker.js', import.meta.url), { type: 'module' })
-      const current = worker
-      worker.onmessage = ({ data }) => {
-        if (worker !== current) return
-        const job = jobs.find((j) => j.ref === data.ref)
-        if (!job) return
-        const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < 0.4) lag = Math.max(elapsed, lag * 0.989)
-        job.payload = data.payload
-      }
-      worker.onerror = () => {
-        if (worker !== current) return
-        broken = true
-        cancel()
-      }
-    }
-    // Exclude startup, shader compilation and long background-tab pauses.
-    jobs.push({ ref: ++ref, x, z, posted: initial ? NaN : performance.now() })
-    worker.postMessage({ ref, chart: initial ? c.chart : undefined, trees, origin: home, x, z })
-  }
-  const ready = () => !!jobs[0]?.payload
-  return {
-    request,
-    // Reserve three display frames for scheduling and GPU upload.
-    lead: () => Math.min(0.41, lag * 1.035 + 0.052),
-    ready,
-    target: () => jobs.at(-1),
-    has: (x, z) => jobs.some((q) => q.x === x && q.z === z),
-    take: () => (ready() ? jobs.shift().payload : undefined),
-    cancel,
-  }
-}
 const slices = [
   ['position', 3, 0],
   ['ground', 4, 3],
@@ -129,22 +55,16 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     }
     return m
   })
-  const ground = channel(c, false),
-    plants = channel(c, true),
-    grass = channel(c, 2)
   const limit = chartSpan(c.R)
-  const forecast = clipQueue(),
-    motion = flightLead(),
-    stands = coverQueue(3),
-    meadows = coverQueue(6)
-  let origin, frame, cover, zone, patch, plane, green, turf, survey, approach
+  let origin, frame, cover, patch, green, turf, survey, approach, active, next
+  let overlapTime = 0
   let staged = 0,
     hidden = false
   // WebGL allocates vertex buffers when projecting the scene. Submit one
   // zero-length draw per frame during descent, so all eleven levels are
   // ready on the first visible frame. This cannot paint over the globe.
   function uploadAhead() {
-    if (!origin || origin !== zone || staged >= tiles.length) return
+    if (!origin || origin !== active.zone || staged >= tiles.length) return
     hidden = true
     root.visible = true
     for (const [i, tile] of tiles.entries()) {
@@ -164,26 +84,20 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     hidden = false
   }
   const center = uniforms.clipCenter.value
-  function move(at) {
-    // Hold this frame over tens of kilometres. A complete replacement
-    // remains off screen until it can be presented in one frame.
-    zone = transportGrid(zone, at, c.R)
-    staged = 0
-    plane = gridBasis(zone)
-    resetWindow()
-    ground.cancel()
-    plants.cancel()
-    grass.cancel()
+
+  function discardNext() {
+    next?.cancel()
+    next = null
   }
-  function resetWindow() {
-    forecast.reset()
-    stands.reset()
-    meadows.reset()
+  function promote(candidate) {
+    active?.cancel()
+    active = candidate
+    staged = 0
   }
   function accept(p) {
-    const changed = origin !== zone
-    origin = zone
-    frame = plane
+    const changed = origin !== active.zone
+    origin = active.zone
+    frame = active.plane
     for (const { i, x, z, vertices } of p.layers) {
       const tile = tiles[i]
       if (!changed && tile.x === x && tile.z === z) continue
@@ -199,77 +113,62 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     if (changed) notify.terrain(origin)
   }
   function acceptCover(p) {
-    if (!p || origin !== zone) return
+    if (!p || p === green) return
     if (p.soundings) survey = p.soundings
     else if (cover !== origin) survey = null
     green = p
     cover = origin
     notify.plants(origin, p)
   }
-  function upload(detail, close, x, z, eyeX, eyeZ) {
-    // Publish the first set in a new coordinate frame atomically. A slow
-    // plant worker cannot strand the old trees on a new mountain.
-    if (origin !== zone && (!ground.ready() || (detail && !plants.ready()) || (close && !grass.ready())))
-      return
-    while (ground.ready()) forecast.push(ground.take())
-    const terrain = forecast.take(x, z, eyeX, eyeZ)
-    if (terrain) accept(terrain)
-    if (origin === zone) {
-      while (plants.ready()) stands.push(plants.take())
-      while (grass.ready()) meadows.push(grass.take())
-      acceptCover(stands.take(eyeX, eyeZ))
-      const grassFrame = meadows.take(eyeX, eyeZ)
-      if (grassFrame) {
-        turf = grassFrame
-        notify.grass(turf, origin)
-      }
+  function publish({ terrain, green: plants, turf: grass, focus }) {
+    if (patch !== terrain.bounds) accept(terrain)
+    acceptCover(plants)
+    if (grass && grass !== turf) {
+      turf = grass
+      notify.grass(turf, origin)
     }
+    return focus
   }
   function prepare(at, detail, force = false, track, close = false, finalRange) {
-    if (!zone || rangeBearing(zone, at, c.R).range > limit) move(at)
-    const [x, z] = planePoint(plane, c.R, at)
-    const focus =
-      !force && origin === zone && (track?.phase === 'air' || finalRange)
-        ? clipFocus(x, z, center, track.speed, track.dt)
-        : null
-    const [cx, cz] = focus || [x, z]
-    if (force) {
-      forecast.reset()
-      if (detail) stands.reset()
-      if (close) meadows.reset()
-    } else upload(detail, close, cx, cz, x, z)
-    const entry = track?.phase === 'entry'
-    motion.step(x, z, !force && origin === zone && track?.dt, entry ? 2300 : track?.speed)
-    const stream = origin === zone && track?.dt > 0
-    const end = stream &&
+    const dist = active ? rangeBearing(active.zone, at, c.R).range : Infinity
+    const options = { detail, force, track, close, finalRange, target: approach?.at }
+    // A long low pass can outrun the first full window while its workers
+    // are still starting. Give both projections the same live ground
+    // track for a short overlap. Only one of them ever reaches WebGL.
+    const continuous =
       !force &&
-      finalRange && { to: planePoint(plane, c.R, approach.at), range: finalRange }
-    const ahead = (seconds, limit) =>
-      end ? flareLead(x, z, end, track.speed, seconds, limit) : motion.ahead(seconds, limit)
-    const [gx, gz] = ahead(ground.lead(), entry ? 600 : 226)
-    if (stream && (!entry || end) && !force) {
-      // The last part of the glide can still cover more than a strip
-      // per display frame. Keep a bounded pipeline and drain in order.
-      for (let i = 0; i < (entry ? 2 : 1); i++) {
-        const pending = ground.target()
-        const path = forecast.next(x, z, gx, gz, pending, entry)
-        if (!path) break
-        ground.request(zone, ...path, false, entry ? 12 : 7)
-        if (ground.target() === pending) break
+      detail &&
+      track?.phase === 'air' &&
+      track.dt > 0 &&
+      origin &&
+      origin === active.zone &&
+      dist < limit * 1.12
+    // Allow up to 0.9 s at cruise. If the pilot turns away, avoid
+    // starting and killing workers repeatedly on a grazing approach.
+    const overlap = Math.min(limit * 0.12, 540)
+    const leadTime = 0.9
+    const advance = continuous ? Math.min(overlap, Math.max(0, track.speed || 0) * leadTime) : 0
+    if (next && (!continuous || dist < limit - overlap - 120)) discardNext()
+    if (!continuous && dist > limit) {
+      promote(landWindow(c, transportGrid(active?.zone, at, c.R), active))
+    } else if (continuous && (next || dist >= limit - advance)) {
+      if (!next) {
+        next = landWindow(c, transportGrid(active.zone, at, c.R), active)
+        overlapTime = 0
       }
-    } else if (force || forecast.needed(gx, gz, ground.target())) {
-      ground.request(zone, gx, gz, force, stream ? 7 : 1)
+      overlapTime += track.dt
+      const ready = next.sample(at, options, null, true)
+      // The first complete snapshot can be followed by a gap while the
+      // queue refills. Keep both forecasts until the boundary. If the
+      // pilot levels off or slows down, retire the old one on time.
+      if (ready && (dist >= limit || overlapTime >= leadTime)) {
+        promote(next)
+        next = null
+        return publish(ready)
+      }
     }
-    if (detail) {
-      const [u, v] = ahead(plants.lead(), end ? 280 : 127).map(standIndex)
-      if (force || (!plants.has(u, v) && !stands.has(u, v))) plants.request(zone, u, v, force, stream ? 2 : 1)
-    }
-    if (close) {
-      const [u, v] = ahead(grass.lead(), 112).map(vergeIndex)
-      if (force || (!grass.has(u, v) && !meadows.has(u, v))) grass.request(zone, u, v, force, stream ? 3 : 1)
-    }
-    upload(detail, close, cx, cz, x, z)
-    return focus
+    const page = active.sample(at, options, origin === active.zone ? center : null)
+    return page && publish(page)
   }
   function update(at, h, force, track) {
     if (!c.solid) return
@@ -317,7 +216,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     update,
     prime(at) {
       if (c.solid) prepare(at, true)
-      return !!origin && origin === zone && cover === zone
+      return !!origin && origin === active.zone && cover === origin
     },
     ready: () => !!origin && origin === cover,
     survey: () => (origin === cover ? survey : null),
@@ -329,10 +228,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       center: center.toArray(),
     }),
     dispose() {
-      resetWindow()
-      ground.cancel()
-      plants.cancel()
-      grass.cancel()
+      discardNext()
+      active?.cancel()
       for (const q of tiles) q.geometry.dispose()
       patterns.clear()
     },

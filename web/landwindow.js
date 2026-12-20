@@ -1,0 +1,179 @@
+import { heightCache, gridBasis, planePoint } from './heightfield.js'
+import { flightLead, clipQueue, clipFocus, flareLead } from './flightlead.js'
+import {
+  forestCache,
+  standIndex,
+  vergeCache,
+  vergeIndex,
+  coverQueue,
+  apron,
+  standSize,
+  vergeEdge,
+  vergeSize,
+} from './stand.js'
+
+// Projection and timing are separate. Workers can be behind or deliver
+// immediately, but an incomplete or superseded set never reaches the GPU.
+function channel(c, zone, trees, lag = 0) {
+  let worker,
+    ref = 0,
+    local,
+    broken = false
+  const jobs = []
+  const cache = trees === 2 ? vergeCache : trees ? forestCache : heightCache
+  function cancel() {
+    worker?.terminate()
+    worker = local = null
+    jobs.length = 0
+  }
+  // Let several strips travel at once on a fast approach. Keep the
+  // queue bounded and always unpack in order: each reply is a delta.
+  function request(x, z, force, capacity = 1) {
+    if (force) cancel()
+    if (jobs.length >= capacity) return
+    if (force || broken || typeof Worker === 'undefined') {
+      local ??= cache(c, zone)
+      jobs.push({ x, z, payload: local.update(x, z, force) })
+      return
+    }
+    local = null
+    const initial = !worker
+    if (initial) {
+      worker = new Worker(new URL('./landworker.js', import.meta.url), { type: 'module' })
+      const current = worker
+      worker.onmessage = ({ data }) => {
+        if (worker !== current) return
+        const job = jobs.find((j) => j.ref === data.ref)
+        if (!job) return
+        const elapsed = (performance.now() - job.posted) * 0.001
+        if (elapsed > 0 && elapsed < 0.4) lag = Math.max(elapsed, lag * 0.989)
+        job.payload = data.payload
+      }
+      worker.onerror = () => {
+        if (worker !== current) return
+        broken = true
+        cancel()
+      }
+    }
+    // Exclude startup, shader compilation and long background-tab pauses.
+    jobs.push({ ref: ++ref, x, z, posted: initial ? NaN : performance.now() })
+    worker.postMessage({ ref, chart: initial ? c.chart : undefined, trees, origin: zone, x, z })
+  }
+  const ready = () => !!jobs[0]?.payload
+  return {
+    request,
+    latency: () => lag,
+    // Allow a cold in-flight connection to request a few strips before
+    // its first timing sample. Keep three display frames for GPU upload.
+    lead: (inFlight) => Math.min(0.41, (lag || (inFlight ? 0.18 : 0)) * 1.035 + 0.052),
+    ready,
+    target: () => jobs.at(-1),
+    has: (x, z) => jobs.some((q) => q.x === x && q.z === z),
+    take: () => (ready() ? jobs.shift().payload : undefined),
+    cancel,
+  }
+}
+
+// One coordinate frame owns the three streams and their delta histories.
+// Nothing here touches a material, geometry, contact map or navigation
+// reading. A new frame can therefore catch up without freezing the old one.
+export function landWindow(c, zone, previous) {
+  const plane = gridBasis(zone)
+  const lag = previous?.latency()
+  const ground = channel(c, zone, false, lag?.[0]),
+    plants = channel(c, zone, true, lag?.[1]),
+    grass = channel(c, zone, 2, lag?.[2])
+  const forecast = clipQueue(),
+    motion = flightLead(),
+    stands = coverQueue(3),
+    meadows = coverQueue(6)
+  let terrain, green, turf
+  let initialWait = 0
+  function drain() {
+    while (ground.ready()) forecast.push(ground.take())
+    while (plants.ready()) stands.push(plants.take())
+    while (grass.ready()) meadows.push(grass.take())
+  }
+  function sample(at, { detail, close, force, track, finalRange, target }, center, warming = false) {
+    const [x, z] = planePoint(plane, c.R, at)
+    const focus =
+      !force && center && (track?.phase === 'air' || finalRange)
+        ? clipFocus(x, z, center, track.speed, track.dt)
+        : null
+    const [cx, cz] = focus || [x, z]
+    if (force) {
+      forecast.reset()
+      if (detail) stands.reset()
+      if (close) meadows.reset()
+    } else drain()
+    const entry = track?.phase === 'entry'
+    // A second window follows the same flight, even while it has no
+    // displayed mesh. Estimate its velocity in its own tangent plane.
+    const air = track?.phase === 'air'
+    const stream = !force && track?.dt > 0 && !!(center || air)
+    motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed)
+    const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
+    const ahead = (seconds, limit) =>
+      end ? flareLead(x, z, end, track.speed, seconds, limit) : motion.ahead(seconds, limit)
+    const [gx, gz] = ahead(ground.lead(air), entry ? 600 : 226)
+    if (stream && (!entry || end)) {
+      // Before the initial reply a new frame may also have to carry
+      // a coarser level through a corner. Give it the entry queue until
+      // it is on screen, then return to the shorter cruise queue.
+      const capacity = entry || !center ? 12 : 7
+      for (let i = 0; i < (entry ? 2 : 1); i++) {
+        const pending = ground.target()
+        const path = forecast.next(x, z, gx, gz, pending, entry)
+        if (!path) break
+        ground.request(...path, false, capacity)
+        if (ground.target() === pending) break
+      }
+    } else if (force || forecast.needed(gx, gz, ground.target())) {
+      ground.request(gx, gz, force, stream ? 7 : 1)
+    }
+    if (detail) {
+      const [u, v] = ahead(plants.lead(air), end ? 280 : 127).map(standIndex)
+      if (force || (!plants.has(u, v) && !stands.has(u, v))) plants.request(u, v, force, stream ? 2 : 1)
+    }
+    if (close) {
+      const [u, v] = ahead(grass.lead(air), 112).map(vergeIndex)
+      if (force || (!grass.has(u, v) && !meadows.has(u, v))) grass.request(u, v, force, stream ? 3 : 1)
+    }
+
+    drain()
+    terrain = forecast.take(cx, cz, x, z) || terrain
+    green = stands.take(x, z) || green
+    turf = meadows.take(x, z) || turf
+    if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return
+    // The first reply references the launch position. Wait for the
+    // trailing strips too. Leave room for turns after the handover.
+    // During a reconnect there is no previous image to hold. Bound the
+    // extra wait after the first complete snapshot on a slow machine.
+    if (!center && stream && air) initialWait += track.dt
+    if (warming || (!center && stream && air && detail && initialWait < 0.4)) {
+      const b = terrain.bounds
+      const margin = warming ? 0 : 40
+      if (x < b.left - margin || x > b.right + margin || z < b.top - margin || z > b.bottom + margin) return
+      // Keep a full strip beyond the visible trees and grass (79 m).
+      if (detail && Math.hypot(x - green.x, z - green.z) > apron - standSize) return
+      if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - 79 - vergeSize) return
+    }
+    return { terrain, green, turf, focus: [cx, cz] }
+  }
+  function cancel() {
+    ground.cancel()
+    plants.cancel()
+    grass.cancel()
+    forecast.reset()
+    stands.reset()
+    meadows.reset()
+    terrain = green = turf = null
+  }
+  return {
+    plane,
+    zone,
+    sample,
+    cancel,
+    latency: () => [ground.latency(), plants.latency(), grass.latency()],
+  }
+}
