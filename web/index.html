@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.239.0" />
+    <meta name="application-version" content="0.240.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -118,6 +118,7 @@
     <link rel="stylesheet" href="interdiction.css" />
     <link rel="stylesheet" href="probes.css" />
     <link rel="stylesheet" href="limiter.css" />
+    <link rel="stylesheet" href="dropstrip.css" />
     <link rel="stylesheet" href="fieldguard.css" />
     <link rel="stylesheet" href="silo.css" />
     <link rel="stylesheet" href="relayboard.css" />
@@ -157,6 +158,9 @@
       <canvas id="world" aria-label="拖动环视，滚轮缩放，Ctrl 拖框锁定，Ctrl+Shift 拖框解除，右键行星或卫星查看轨道设施"></canvas>
       <canvas id="effects"></canvas>
       <div id="shade"></div>
+      <div id="drop-scale" aria-hidden="true" hidden>
+        <span></span><span></span><span></span>
+      </div>
       <div id="markers"></div>
       <button id="flightLens" type="button" hidden>自动跟飞</button>
     </main>
@@ -297,6 +301,17 @@
           </svg>
           <b></b><small></small><output aria-live="off"></output>
         </button>
+        <button id="drop-alert" type="button" data-act="dropTarget" hidden>
+          <b></b><span></span><output></output>
+        </button>
+        <div id="drop-bank" role="group" aria-label="炸弹与防卫" hidden>
+          <button type="button" data-act="dropShot">
+            <img width="35" height="35" alt=""><b></b><small></small>
+            <i aria-hidden="true"></i><output></output><kbd></kbd>
+          </button>
+          <button type="button" data-act="dropLens" title="查看弹道和爆区，再次点击退出" aria-pressed="false">弹道</button>
+          <button type="button" data-act="dropLoad" title="更换弹药、查看航程与冷却">弹仓</button>
+        </div>
         <div id="probe-bank" role="group" aria-label="拦截探针发射器" hidden>
           <button type="button" data-act="probeShot">
             <img width="32" height="32" alt=""><b></b><small></small>

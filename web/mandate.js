@@ -185,6 +185,7 @@ export function warrant(s, e, consentOnly = false) {
   const protection = hostile && objectiveGuard(s.scene?.rift?.objective, e)
   if (!blocked && protection) blocked = '目标受保护 · ' + protection.reason
   if (!blocked && hostile && e.immortal) blocked = '目标受保护，无法交战'
+  if(!blocked&&e.kind==='defender')blocked='防卫导弹无法锁定'
   if(!blocked&&e.kind==='fieldProbe')blocked='拦截探针免疫定向火力'
   if(!blocked&&managed&&e.immortal)blocked='设施处于保护期'
   if(!blocked&&managed&&e.principal===s.id)blocked='不能对自己的设施交战'
@@ -197,8 +198,8 @@ export function warrant(s, e, consentOnly = false) {
     blocked='学区内不能攻击他人残骸和货柜'
   const silo = e.kind === 'silo'
   if (!blocked && silo && e.immortal) blocked = '试剂仓处于封存期'
-  const open = !protection && !(hostile && e.immortal) && !!((e.kind==='vacant' && e.principal===s.id) || hostile || (silo && !e.immortal) || e.kind==='coffer' || unprotected || free || right)
-  if (!blocked && !(player || hostile || managed || silo || e.kind==='vacant' || e.kind==='coffer' || ['station', 'gate', 'guard', 'trader', 'wreck','flotsam'].includes(e.kind)))
+  const open = !protection && !(hostile && e.immortal) && !!((e.kind==='vacant' && e.principal===s.id) || hostile || (silo && !e.immortal) || e.kind==='bomb' || e.kind==='coffer' || unprotected || free || right)
+  if (!blocked && !(player || hostile || managed || silo || e.kind==='bomb' || e.kind==='vacant' || e.kind==='coffer' || ['station', 'gate', 'guard', 'trader', 'wreck','flotsam'].includes(e.kind)))
     blocked = '仅可锁定，无法造成损伤'
   const sec = s.scene?.sector.security || 0
   const risk = blocked || open || sec <= 0 ? '' : e.kind==='depot'?'suspect':sec >= 0.5 || (e.kind==='player' && e.class===capsuleClass) ? 'criminal' : 'suspect'

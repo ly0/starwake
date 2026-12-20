@@ -89,6 +89,9 @@ func (p *pilot) dispatchBattle(send func(string, []byte)) {
 }
 
 func (z *sector) battlePilot(e *Entity) *pilot {
+	if e.Kind == bombKind && e.ID != "" && z.salvo.charge == e.Variant {
+		return z.players[z.salvo.pilot]
+	}
 	if p := z.principal(e); p != nil && (e == &p.ship || e.Kind == "drone") {
 		return p
 	}
@@ -109,7 +112,7 @@ func (z *sector) report(a, b *Entity, label string, applied healthBands) {
 	}
 	m := battleEvent{Number: z.sequence, Frame: z.world.frame, At: z.world.millis(), System: z.info.ID, Orbit: z.info.Orbit,
 		Range: int(math.Round(distance(a, b) * 1000)), Effect: label, Applied: applied}
-	if from != nil && !(to != nil && b.Kind == "player" && to.masked() && label == "pulse" && ringDevice(product(z.salvo.unit))) {
+	if from != nil && !(to != nil && b.Kind == "player" && to.masked() && (label == "pulse" && ringDevice(product(z.salvo.unit)) || label == "nova" && dropBay(product(z.salvo.unit)))) {
 		row := m
 		row.Peer, row.Name, row.Kind = b.ID, b.Name, b.Kind
 		if from != to {

@@ -62,6 +62,11 @@ func (home *sector) eachPilot(fn func(*pilot)) {
 
 func (z *sector) simulate(frame uint64, jumps *[]*pilot, send func(string, []byte), due bool) {
 	if len(z.pilots) == 0 {
+		if z.ballistic.Load() {
+			z.Lock()
+			z.advanceOrdnance()
+			z.Unlock()
+		}
 		if frame%5 == 0 && z.border != nil {
 			z.Lock()
 			z.runBorder()

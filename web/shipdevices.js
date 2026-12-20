@@ -56,7 +56,7 @@ export function deviceButton(s,i,id,a) {
   const ammo=item(s,pack?.id)
   const summary=generator(a)?fieldLabel(pack?.id)+(pack?.id?" · 强度 ∞":" · 本舰和友军也会被牵滞"):coil(a)?"穿洞减质 80% · 禁止跃迁和微曲":chamberDevice(a)?fitsCharge(a,ammo)?ammo.name+' × '+num(pack.units)+(pack.wear?' · 磨损 '+dots(pack.wear/10000,3)+'%':''):'弹仓空 · 点击装填':''
   const damage=readUnit(s,i)?.ring?.wear??s.brief?.career?.equipment?.wear?.[body(s)]?.[i]??0
-  const text=[damage>0&&('热损伤 '+damage+'%'),a.role==='ringPulse'&&ringHotkey(a)+' · 无差别范围伤害',a.role==='sphereBay'&&'本舰和友军同样受影响 · '+probeDescription(ammo),name+'　['+key+']',a.role==='stabilizer'&&'核心稳定 +2 点 · 扰频对推进的压制和区域牵滞仍在',a.role==='nullifier'&&'起跳前启动 · 免疫区域牵滞 · 单体干扰仍生效',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
+  const text=[damage>0&&('热损伤 '+damage+'%'),a.role==='ringPulse'&&ringHotkey(a)+' · 无差别范围伤害',tube(a)&&dropTip(ammo||a),a.role==='sphereBay'&&'本舰和友军同样受影响 · '+probeDescription(ammo),name+'　['+key+']',a.role==='stabilizer'&&'核心稳定 +2 点 · 扰频对推进的压制和区域牵滞仍在',a.role==='nullifier'&&'起跳前启动 · 免疫区域牵滞 · 单体干扰仍生效',summary,state+(r?' · '+clockText(time):''),r?.target&&s.entities.find(e=>e.id===r.target)?.name,
     s.self.docked?'打开装配':r?.repeat?'点击在本轮结束后停止':'点击操作　·　右键打开舰载系统'].filter(Boolean).join('\n')
   const v=readUnit(s,i)
   const supply=generator(a)?null:chamberDevice(a)?(pack?.units||0):v?.count && v.fuel>0 ? Math.floor(stock(readings(s),v.fuel)/v.count):null
@@ -71,6 +71,7 @@ export function cycle(s,slot,a,options={}) {
   if (live?.repeat && data.pulse===3) data.runId=live.key
   return data
 }
+import {tube,guard,dropTip} from './dropdata.js'
 export function hotCycle(s,i,a,{send,toast,panel,invalidTarget}){
   const open=()=>panel.open('ship',rackState(s,i),true)
   const r=at(s,i)
@@ -92,7 +93,8 @@ export function hotCycle(s,i,a,{send,toast,panel,invalidTarget}){
     if(!fitsCharge(a,item(s,pack.id))||!id||invalidTarget()||!s.self.sensors?.tracks?.some(t=>t.id===id&&!t.left&&!t.waiting)||d?.target===id&&d.strike||s.scene.sector.security>0&&(d?.target!==id||!d.locked))return open()
     return send('systemCycle',cycle(s,i,a,{ref:s.brief.career.equipment.order,target:id,price:pack.units,charge:pack.id,pulse:2}))
   }
-  if(a.role==='sphereBay'){
+  if(tube(a)||a.role==='sphereBay'){
+    if(tube(a)&&!guard(a)&&(s.scene.sector.security>0||!s.self.speed))return open()
     const pack=chamber(s,i)
     if(!pack?.units||!fitsCharge(a,item(s,pack.id)))return open()
     args.charge=pack.id

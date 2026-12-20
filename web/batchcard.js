@@ -52,6 +52,7 @@ export function entries(s) {
           a.role==='movingField'?'重拦 重型拦截巡洋舰 泡泡 发生器 聚焦 反跳 HIC warp disruption generator':
           a.role==='massCoil'?'重拦 减质 虫洞 质量 缠绕 z p m e zpme mass entangler':
           a.branch==='focusScript'?'重拦 聚焦脚本 反跳 无限点 '+(a.role==='focusBrake'?'短反 scram':'长反 point disrupt'):
+          tube(a)||payload(a)?guard(a)?'防御导弹 反炸弹 驱逐舰 拦截 defender missile':'炸弹 潜袭舰 轰炸 bomb bomber 远程范围':
           a.role==='sphereBay'?'拦截驱逐舰 拦截探针发射器 泡泡弹 interdiction sphere launcher':
             a.branch==='sphereRound'?'拦截驱逐舰 拦截探针 泡泡弹 '+(a.role==='webSeed'?'网子 减速波 webification':'牵滞场 warp disrupt probe'):'',
           a.group==='electronic'?(({interdict:'反跳 长点 折跃干扰 disruptor',shackle:'短反 短点 反跳 scrambler scram',web:'减速 网 webifier',illuminate:'目标标记 涂装 painter',jammer:'ECM 干扰',resolve:'锁定 感应增强 ECCM',surge:'微型跃迁 MWD',shear:'炮台扰乱 TD',decoy:'导弹扰乱 GD',dampen:'压锁 抑制 damper'})[a.role]+' '+(a.tier===3?'势力':'')):'',
@@ -80,6 +81,7 @@ export const preflight = (s, b, a) =>
     : '无技能要求'
 
 export const statNames = {
+  neutralGJ:'最大毁电量',signatureM:'信号半径增加',explosionRadius:'爆炸半径',
   scanPenalty: '扫描分辨率修正',
   rangePenalty: '锁定距离修正',
   dronePenalty: '无人机带宽修正',
@@ -294,9 +296,11 @@ export const statNames = {
   flight: '飞行时间',
 }
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
+import {tube,payload,guard,dropStat} from './dropdata.js'
 import {fieldOrigin} from './limiter.js'
 export function statValue(s, a, key, n) {
   if(a.role==='prismDose'&&['phaseRank','waveType','pulseSize'].includes(key))return ({phaseRank:phaseNames,waveType:waveNames,pulseSize:sizeNames})[key][n]
+  if((tube(a)||payload(a))&&dropStat(a,key,n))return dropStat(a,key,n)
   if(ring(a)&&ringStat(a,key,n))return ringStat(a,key,n)
   if (key==='signaturePct'||key==='rangePct')return (n>0?'+':'')+dots(n)+'%'
   if (key==='fieldOrigin')return fieldOrigin(a)
@@ -498,7 +502,7 @@ export function dataSheet(s, a) {
     (a.role==='tower' ? stats.rim : a.branch==='mobile' ? 50 : a.branch==='frontier' && a.role==='claim' ? 650 : 0)
   const defences=manual ? pair('满功率护盾',num(4*stats.shield)+' HP')+pair('满功率装甲',num(4*stats.armor)+' HP')+pair('护盾与装甲抗性','75%')+pair('战损恢复','现场远修') : ''
   const attribute = Object.entries(stats)
-    .filter(([k]) => k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
+    .filter(([k]) => (!payload(a)&&!tube(a)||stats[k]!==0) && k !== 'aux' && !(a.role==='tower'&&k==='rim') && (!manual || k!=='rate'))
     .map(([k, n]) =>
       pair(
         k==='radius' && (a.group==='base'||a.branch==='orbit'||a.group==='drone') ? '信号半径' : a.branch==='millHead' && k==='reachM' ? '基础服务半径' : a.group==='electronic' && moduleMarks[k] ? moduleMarks[k] : a.group === 'drone' && k === 'reach'
@@ -516,7 +520,7 @@ export function dataSheet(s, a) {
                   : a.branch === 'filament' && k === 'grade'
                     ? '深渊级别'
                     : a.role==='snare' && k==='scramble' ? '牵滞场半径'
-                    : statNames[k] || esc(k),
+                    : payload(a)&&k==='velocity'?'飞行速度':payload(a)&&k==='durationMS'?'飞行时间':payload(a)&&k==='jam'?'破锁强度':payload(a)&&k==='hp'?'结构值':statNames[k] || esc(k),
         statValue(s, a, k, n),
       ),
     )

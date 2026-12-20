@@ -221,6 +221,9 @@ func (p *pilot) fittedNumbers(v fittedShip) fitNumbers {
 	}
 	for _, id := range p.Equipment.Instruments[v.Hull][:8] {
 		if id != 0 {
+			if a := mounted(id); id > 0 && dropBay(a) {
+				t.Receiver.Signature += a.n("signatureM")
+			}
 			if a := mounted(id); a != nil && a.Role == "shade" {
 				t.Receiver.Resolution = adjusted(t.Receiver.Resolution, a.Stats["acuity"])
 			}

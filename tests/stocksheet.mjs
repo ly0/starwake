@@ -77,7 +77,7 @@ for (const [i, a] of manuals.entries()) {
   assert.equal(course.item, a.id)
   assert.equal(a.name, '教材 · ' + course.name)
 }
-assert.equal(book.articles.length - verified - manuals.length, 2840)
+assert.equal(book.articles.length - verified - manuals.length, 2854)
 const sourceCounts = Object.create(null)
 for (const a of book.articles) {
   if (a.field) sourceCounts[a.branch] = (sourceCounts[a.branch] || 0) + 1

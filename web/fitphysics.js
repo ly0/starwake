@@ -381,6 +381,7 @@ export function numbers(s, v, modes = initialModes(s, v), r = s.brief.career.ran
   for (const [i, id] of carried(s, v.hull).entries()) {
     if (!id) continue
     const a = carriedAt(s, v.hull, i)
+    if (id>0&&a?.branch==='bombBay') receiver.signature+=a.stats.signatureM||0
     if (a?.role === 'shade') receiver.resolution = adjust(receiver.resolution, a.stats.acuity)
   }
   const device=onlineBypass(s,v.hull)

@@ -19,6 +19,7 @@ import {
 import { shiftSlots, tile, groupable, groupLoad, teammates, liveMode, activeVerbs, rackTints } from './fitmedia.js'
 import { timeNumber, loadNumber, fmt, numbers } from './fitphysics.js'
 
+import {dropData} from './dropdata.js'
 import { launchState } from './probes.js'
 import { deviceButton, hotCycle, rackState } from './shipdevices.js'
 const runAt = (s, i) => s.self.sensors?.runs?.[i === 27 ? 8 : i] || ''
@@ -705,6 +706,12 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
     if (!live || live.slot !== request.slot || live.stamp !== request.stamp || invalidTarget()) return
     return law.fire('cycle', target, live.slot < 0 ? {} : channel(live.slot))
   }
+  function release(binding,manage){
+    const b=dropData(s)
+    if(!b||b.key!==binding||plan()?.hull!==(s.self.class||0))return
+    if(manage||!b.b)return scienceDesk(b.slot)
+    return activate(b.slot)
+  }
   function probe(binding, manage) {
     const bay=launchState(s)
     if(!bay || bay.key!==binding || plan()?.hull!==(s.self.class||0))return
@@ -719,7 +726,7 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
         binding!==x.device+'-'+x.slot+'-'+s.brief.career.equipment.order)return
     return activate(x.slot)
   }
-  return { line, html, plan, screen, probe, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, primaryGroup, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
+  return { line, html, plan, screen, probe, release, key, interacting: () => !!(menu || drag || hold), mainToggle, primaryTarget, primaryGroup, ordersFor, stopGroup, gun, startGun, menuKey: (ev) => !!menu && key(ev) }
 }
 
 function researchCell(s, v, i, raw) {

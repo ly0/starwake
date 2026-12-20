@@ -165,6 +165,8 @@ func (z *sector) disposition(e *Entity, now int64) (tag string, immortal bool) {
 		return "", true
 	}
 	switch e.Kind {
+	case bombKind:
+		return "munition", e.HP <= 0
 	case "player", "drone":
 		if p := z.principal(e); p != nil {
 			return p.Law.tag(now), e.Immortal
@@ -250,7 +252,7 @@ func (z *sector) liability(p *pilot, e *Entity, now int64) string {
 		if schoolSpace(z.info.ID) {
 			return forbidden
 		}
-	case "pirate", "raider", "warden", "coffer", "silo":
+	case bombKind, "pirate", "raider", "warden", "coffer", "silo":
 		if immune || e.HP <= 0 {
 			return forbidden
 		}

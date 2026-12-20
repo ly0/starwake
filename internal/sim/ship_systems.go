@@ -197,6 +197,15 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 				return false
 			}
 		}
+		if dropBay(a) {
+			limit = p.systemLength(a)
+			if r.Reloading {
+				limit = a.early("reloadTime")
+			}
+			if r.Length != limit || !r.Cold || r.Delay != 0 || r.Gate != 0 || r.System != 0 || !chargeMatches(a, product(r.Charge)) {
+				return false
+			}
+		}
 		if probeLauncher(a) {
 			limit = p.systemLength(a)
 			if r.Reloading {
@@ -223,7 +232,7 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 			return false
 		}
 		if !slices.Contains(a.Flight.Ships, p.Active) || a.n("rack") != position(r.Slot)+1 ||
-			r.Delay > r.Left || r.Cool > p.systemCooldown(a) || r.Left+r.Cool == 0 {
+			r.Delay > r.Left || r.Cool > p.savedCooldown(a) || r.Left+r.Cool == 0 {
 			return false
 		}
 		if !r.Cold && (p.systemAt(r.Slot) != a || p.Docked || a.Branch != "furnace" && !counterRole(a.Role)) {
@@ -533,7 +542,11 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 	if heavyBattery(a) {
 		return z.startBattery(p, a, c, 0)
 	}
-	if probeLauncher(a) {
+	if dropBay(a) {
+		if why := z.checkDrop(p, c, a); why != "" {
+			return why
+		}
+	} else if probeLauncher(a) {
 		if why := z.checkSphere(p, c, a); why != "" {
 			return why
 		}

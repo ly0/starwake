@@ -257,6 +257,7 @@ func (z *sector) fireRing(p *pilot, a *article, r *systemRun) {
 	contacts := z.ringContacts(p, a, now)
 	hits := z.blastProbes(center, float64(space)/1000, raw)
 	missiles := z.interceptProjectiles(center, float64(space)/1000, raw)
+	missiles += z.cutOrdnance(center, float64(space)/1000, spectrum)
 	prior := z.salvo
 	defer func() { z.salvo = prior }()
 	count := 0

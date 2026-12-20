@@ -1,12 +1,12 @@
 {
- "ver": "0.239.0",
- "source": "53d41d328811b6e43cdc3eea795a3b50b5344d59658c8674ed1b8bd44ccec8f3",
- "stock": "30b0ddd1ad7a35545b95f8856e43a32337ccc20c28a4b4483e9aa5fe76a86ee7",
+ "ver": "0.240.0",
+ "source": "c63859eadbaa2b895885504c33939d962a270415824b4505e4088c2395f77ad0",
+ "stock": "591b02ac7daa601c1d77f2eee27855d6343a840e745225d4b5d4711a205a2d14",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
-  "web/scene.js": "007a931777e6bf6d6ac37be8f356a6ab911b450fd244e38697ddc598aa09c678",
-  "web/orbit.js": "1906cdc31747d15aa911f86fcf90fe982bc5ec3c68c2eeeb67b0ad831ab0cc9e",
-  "web/client.js": "b3f48075bc44be7c848d903547ef09c215bfd23b82e96e19499cd1502c1015ea",
+  "web/scene.js": "f1d5703ba3532cb288b07f8a5985800f300138004ee33701ef095fe3029e8669",
+  "web/orbit.js": "8a1c7e18237af383adf9e9213182f7949519fd7bf1df8a03882eb1265c1e7523",
+  "web/client.js": "e3f445d2a8697cfb80779c40e4ad478d8594a169d7e641b9027bee45a0d29daf",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",
   "web/approachplanes.js": "bf34e34c07fec194860875d1b513a26f2b14a7c0c8658c88a1515ea544cb567d",
@@ -450,11 +450,11 @@
     "web/stationgauge.js": "8da81ec9121fcc871f29fc001a7e87125b4f287e3a0a3507c95a591cb88fb246",
     "internal/sim/station_gauge.go": "5df0550715a1de6920a29d1c77ee7db885543380ad94297584dc582c22041f9d"
    },
-   "server": "b4f6dbec3335a1e87f004272a2a8cdc930cf116ff8ba37877cfeb9878d56cd05"
+   "server": "34da52c4e9d797f3c11d2ad9258ea7cbe5cc7118e99e32d84e1f1a2a6111b6c7"
   },
   {
    "key": "live",
-   "server": "30b0ddd1ad7a35545b95f8856e43a32337ccc20c28a4b4483e9aa5fe76a86ee7"
+   "server": "591b02ac7daa601c1d77f2eee27855d6343a840e745225d4b5d4711a205a2d14"
   },
   {
    "key": "model2",
@@ -462,7 +462,7 @@
     "web/stationgauge.js": "70ac586b9b08b95c6ea71b4d9524d06d0e2e08b88742043b75ef7612a807722c",
     "internal/sim/station_gauge.go": "f4f005f03fa65c4d329c482ff4ed43b67bdc9099baae59c8eefe3a726490651a"
    },
-   "server": "b641293bfde47e9c2f55119956c0b555cb85328527445af36228d0f33fe37cb8"
+   "server": "6910b34b4d0d05eddde429ffad6646f8438e8ba3f18df327ebb0c6318d197295"
   }
  ],
  "flights": {

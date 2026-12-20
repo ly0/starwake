@@ -8,12 +8,13 @@ import { capital, carriers, at, readUnit, duration, phase, clockText, reach, sec
 import { fitsCharge, chamberDevice, instrumentUse } from './gunstock.js'
 import { ring,ringPlot,ringFilter,ringCard,ringMatches } from './projectors.js'
 import { generator,coil,fieldChart } from './limiter.js'
+import {tube,releasePlot} from './dropdata.js'
 import { probePlot } from './probes.js'
 import { shotPlot } from './gunneryplot.js'
 import { highlights, useText } from './systemroles.js'
 
 const branches={
-  limiter:'拦截场发生器',massCoil:'零点减质器',sphereBay:'拦截探针发射器',radialPulse:'范围震波器',
+  bombBay:'炸弹与防卫发射器',limiter:'拦截场发生器',massCoil:'零点减质器',sphereBay:'拦截探针发射器',radialPulse:'范围震波器',
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
   realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',stabilizer:'跃迁核心稳定器',
 }
@@ -62,7 +63,7 @@ function fitDelta(s,m,a,slot,b) {
   }
 }
 export function counterInstall(s,m,a,slot,b) {
-  if(slot<0||!['stabilizer','nullifier','sphereBay'].includes(a.role))return {}
+  if(slot<0||!['stabilizer','nullifier','bombBay','defenseBay','sphereBay'].includes(a.role))return {}
   const occupied=m.slots.findIndex((id,i)=>i!==slot&&id&&item(s,Math.abs(id))?.role===a.role)
   if(occupied>=0)return {physical:'同系列限装 1 件。请先卸下或替换'+labelOf(occupied)+'的设备'}
   const delta=fitDelta(s,m,a,slot,b)
@@ -185,7 +186,7 @@ export function casting(s,v,b,k){
   const cost=instrumentUse(s,m.hull,a,b.ranks)
   const base=[slots[spec.rack-1],dots(cost.cpu)+' tf',dots(cost.mw)+' MW',cubic(a.volume)]
   const d=readings(s)
-  const plot=generator(a)||coil(a)?fieldChart(s,a,u&&d?.revision===m.revision?u:null,b.ranks):ring(a)?ringPlot(a,u&&d?.revision===m.revision?u:null):a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
+  const plot=tube(a)?releasePlot(s,a,u&&d?.revision===m.revision?u:null,b.ranks,m.hull):generator(a)||coil(a)?fieldChart(s,a,u&&d?.revision===m.revision?u:null,b.ranks):ring(a)?ringPlot(a,u&&d?.revision===m.revision?u:null):a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
   return `<article class="ss-cast" data-key="details-${a.id}">
     <header><h3>${esc(a.name)}</h3><span class="${installed&&m.slots[slot]>0?'ct-good':''}">${head}</span></header>${mount}
     <div class="ss-bill">${base.join('<i></i>')}</div>

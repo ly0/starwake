@@ -202,6 +202,10 @@ func (z *sector) responseTick() {
 }
 
 func (z *sector) resolveCivil(p *pilot, e *Entity, damage int, label string, source *Entity) bool {
+	if e.Kind == bombKind {
+		z.hitMunition(p, source, e, damage, label)
+		return true
+	}
 	if e.Kind == "vacant" {
 		z.strikeVacant(p, e, damage, label, source)
 		return true

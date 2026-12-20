@@ -202,6 +202,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 		z.traceMiners(frame)
 	}
 	z.flyCrew(frame)
+	z.advanceOrdnance()
 	z.advanceEffects(frame)
 	for _, p := range z.pilots {
 		p.haze.elapse()

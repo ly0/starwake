@@ -1,3 +1,4 @@
+import {tube,payload,dropTip,guard} from './dropdata.js'
 import {generator,coil,script,fieldOrigin,fieldTip} from './limiter.js'
 import {ringSource} from './projectors.js'
 import {battery, probeDescription, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
@@ -123,7 +124,16 @@ export function originOf(book, a) {
   } else if(a.group==='capital'){
     const fuel=a.stats?.fuelItem
     const matching=fn=>book.articles.filter(fn).map(x=>x.id)
-    if(generator(a)){
+    if(tube(a)){
+      headline=guard(a)?'港务采购 · 防卫发射器':'港务采购 · 炸弹发射器'
+      hint=dropTip(a)
+      kit=[book.courses[guard(a)?285:284].item]
+      next.push(...matching(q=>fitsCharge(a,q)))
+    }else if(payload(a)){
+      headline=guard(a)?'港务采购 · 防卫导弹':'港务采购 · 自由飞行炸弹'
+      hint=dropTip(a)
+      kit=matching(x=>fitsCharge(x,a))
+    }else if(generator(a)){
       headline=fieldOrigin(a)+(a.field?' · 终局战利品':' · 拦截场发生器')
       hint=(a.field?'通关后回收末室的战利品，或向其他玩家收购。':'')+fieldTip(a)
       kit=[book.courses[283].item]

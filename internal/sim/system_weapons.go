@@ -9,6 +9,7 @@ import (
 // Geometry is fixed by the host at ignition. An area weapon can miss a
 // moving ship. A focused strike needs both the original hull and a lock.
 type fireZone struct {
+	FuseMS int       `json:"fuseMS,omitempty"`
 	Mark   string    `json:"mark,omitempty"`
 	Half   int       `json:"half,omitempty"`
 	Drain  int       `json:"drain,omitempty"`
@@ -71,6 +72,7 @@ func (z *sector) discharge(p *pilot, a *article, r *systemRun) {
 	z.effects[len(z.effects)-1].Burst = &v
 }
 func (z *sector) activeFields() (hazards []fireZone, fields []hullField) {
+	hazards = z.ordnanceWarnings()
 	for _, p := range z.pilots {
 		if p.Docked || p.Hull <= 0 || p.systems == nil || p.masked() || p.crossing() || p.Action == "slip" {
 			continue

@@ -66,6 +66,9 @@ func screenMultiplier(hull int, a *article) float64 {
 	return 1.
 }
 func (p *pilot) systemCooldown(a *article) int {
+	if dropBay(a) {
+		return p.launchCooldown(a)
+	}
 	return systemSteps(int(math.Round(float64(a.n("recastMS")) * screenMultiplier(p.Active, a))))
 }
 func screenStat(hull int, a *article, key string) float64 {

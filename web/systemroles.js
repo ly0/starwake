@@ -1,3 +1,4 @@
+import {tube,payload,dropTip,tubeInfo} from './dropdata.js'
 import { generator,coil,script,fieldTip,fieldInfo } from './limiter.js'
 import { ringDescription,ringInfo } from './projectors.js'
 import { fieldSettings } from './fieldguard.js'
@@ -57,6 +58,7 @@ const topic={
   pressRock:'星砂矿、钛辉石和夜铱',pressIce:'蓝冰',pressRare:'虹析岩',pressLunar:'全部 60 种原月矿',pressGas:'天穹气团',
 }
 export function useText(a,u){
+  if(tube(a)||payload(a))return dropTip(a)
   if(generator(a)||coil(a)||script(a))return fieldTip(a,u)
   if(a?.role==='ringPulse')return ringDescription(a)
   if(!a)return ''
@@ -83,6 +85,7 @@ export function useText(a,u){
   return topic[a.role]||''
 }
 export function highlights(a,h){
+  if(tube(a))return tubeInfo(a)
   if(generator(a)||coil(a)||script(a))return fieldInfo(a)
   const f=a.flight?.flags||{}
   const pct=x=>(x>0?'+':'')+dots(x)+'%'

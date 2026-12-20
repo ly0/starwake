@@ -14,6 +14,9 @@ type restingShift struct {
 const maxShiftPause = 750 // 150 s, longer than the longest replacement delay
 
 func (home *sector) closeGrid(z *sector) {
+	if z.ballistic.Load() {
+		return
+	}
 	delete(home.deep, z.info.Orbit)
 	f := z.portShips
 	if f == nil {

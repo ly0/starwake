@@ -1287,6 +1287,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     wingFocus: () => gl?.wingFocus(),
     isFollowing: () => gl?.isFollowing(),
     followSight: (on) => gl?.followSight(on),
+    trajectory: () => gl?.trajectory(s),
     oreView: (id) => gl?.oreView(id),
     castoffCamera: (cycle) => gl?.castoffCamera(cycle) || 0,
     berthCamera: (id) => gl?.berthCamera(id),

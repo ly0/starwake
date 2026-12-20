@@ -1,4 +1,5 @@
 import { coolingBerth, portWarning } from './berthwatch.js'
+import {dropStrip} from './dropstrip.js'
 import { probeStrip } from './probes.js'
 import { fieldStrip } from './fieldguard.js'
 import { netPanel, diverted } from './interdiction.js'
@@ -1344,6 +1345,7 @@ function receiveSelf(m) {
   fieldStrip($('#field-screen'),s)
   fieldStrip($('#core-stabilizer'),s,true)
   probeStrip($('#probe-bank'),$('#probe-wave'),s)
+  dropStrip(s,$('#drop-bank'),$('#drop-alert'))
   watchField(s, updateDOM)
   interference(m, updateDOM)
   paintReceivers()
@@ -2096,6 +2098,7 @@ function commands() {
   }
   const lock = $('#commands [data-act="lock"]')
   if (lock && e) {
+    if(e.kind==='defender'){lock.disabled=true;lock.title='防卫导弹不可锁定';return}
     if (lock.disabled!==!!cover) lock.disabled=!!cover
     const state = cover ? 'sheltered' : targets.has(e.id) ? 'pinned' : targets.acquiring(e.id) ? 'acquiring' : ''
     const title = targets.hint(e.id) + ' [L]'
@@ -2206,6 +2209,18 @@ function act(op, subject, offsetKM = 0) {
     return siloDecision(s, id, send, toast, guide)
   }
   if (op === 'campaign') return panel.open('guild', { tab: 'campaign', warSite: Number(subject) || null })
+  if(op==='dropShot'||op==='dropLoad')return circuits.release($('#drop-bank').dataset.binding,op==='dropLoad')
+  if(op==='dropLens'){
+    if(!view.available||s.tactical)return toast('请先返回三维视图')
+    view.trajectory()
+    dropStrip(s,$('#drop-bank'),$('#drop-alert'))
+    return
+  }
+  if(op==='dropTarget'){
+    const id=$('#drop-alert').dataset.shell
+    if(s.entities.some(e=>e.id===id&&e.kind==='bomb'))select(id)
+    return
+  }
   if (op === 'probeShot' || op === 'probeLoad') return circuits.probe($('#probe-bank').dataset.binding,op === 'probeLoad')
   if (op === 'probeSignal') {
     const source=$('#probe-wave').dataset.source

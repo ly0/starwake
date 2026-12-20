@@ -21,7 +21,7 @@ import {
 } from '../web/overviewlink.js'
 import { previousDesk, snapshotDesk, appendPlans, writeDesk } from '../web/overviewtransfer.js'
 
-for (const types of [['fieldProbe'], ['silo'], ['signalNode'], ['fieldProbe', 'silo', 'signalNode']]) {
+for (const types of [['bomb'],['defender'],['defender','bomb'],['fieldProbe','bomb','silo','defender','signalNode'],['fieldProbe'], ['silo'], ['signalNode'], ['fieldProbe', 'silo', 'signalNode']]) {
   const packed = encodeOverview({ plans: [{ ...patterns[0], types }], active: 0 })
   assert.deepEqual(decodeOverview(packed).library.plans[0].types.slice().sort(), types.slice().sort())
 }

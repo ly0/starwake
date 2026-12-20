@@ -217,8 +217,8 @@ func (z *sector) layerImpact(a, b *Entity, kind string, n int, applied healthBan
 	z.sequence++
 	// A hidden ship may be hit by a pulse. No positional flash is public
 	// until it breaks cloak or loses its hull.
-	if kind == "pulse" && b.Kind == "player" {
-		if q := z.players[b.ID]; q != nil && q.masked() && ringDevice(product(z.salvo.unit)) {
+	if (kind == "pulse" || kind == "nova") && b.Kind == "player" {
+		if q := z.players[b.ID]; q != nil && q.masked() && (ringDevice(product(z.salvo.unit)) || dropBay(product(z.salvo.unit))) {
 			z.report(a, b, kind, applied)
 			return
 		}

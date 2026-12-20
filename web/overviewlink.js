@@ -43,10 +43,14 @@ export function encodeOverview(library, layout = { windows: [] }) {
   const enc = new TextEncoder()
   for (const p of plans) {
     const name = enc.encode(p.name)
-    // The last legacy bit is the probe. Two unused bits of the site
-    // options now carry the separate sovereignty and customs contacts.
-    let mask = 0, extension = 0
+    // The original 32-bit mask is full. Reserve the two high bits of
+    // the sort column for airborne ammunition. Keep old plans byte exact.
+    let mask = 0, extension = 0, ordnance = 0
     for (const key of p.types) {
+      if(key==='bomb'||key==='defender'){
+        ordnance|=key==='bomb'?64:128
+        continue
+      }
       if (key === 'signalNode' || key === 'silo') {
         extension |= key === 'signalNode' ? 64 : 128
         continue
@@ -77,7 +81,7 @@ export function encodeOverview(library, layout = { windows: [] }) {
       (mask >>> 16) & 255,
       mask >>> 24,
       ...selected,
-      sort,
+      sort | ordnance,
       a,
       b,
       p.range & 255,
@@ -135,7 +139,10 @@ export function decodeOverview(code) {
       const mask = read() | (read() << 8) | (read() << 16) | (read() << 24)
       const types = kinds.filter((_, j) => mask & (1 << j))
       const columns = [read(), read(), read(), read()].filter(Boolean).map((v) => fields[v - 1])
-      const sort = ['distance', 'name', ...columns][read()]
+      const order=read()
+      const sort = ['distance', 'name', ...columns][order & 63]
+      if(order & 64)types.push('bomb')
+      if(order & 128)types.push('defender')
       const a = read(),
         b = read(),
         range = read() | (read() << 8)

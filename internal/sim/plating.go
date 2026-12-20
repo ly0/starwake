@@ -196,6 +196,12 @@ func (z *sector) targetBands(e *Entity) condition {
 		return condition{}
 	}
 	switch e.Kind {
+	case bombKind:
+		if f := z.ordnance[e.ID]; f != nil && e == &f.Entity {
+			hp := product(e.Variant).n("hp")
+			return defence(0, 0, e.HP, e.MaxHP, hp, max(0, hp-int(math.Ceil(f.hull))))
+		}
+		return condition{}
 	case "habitat", "depot":
 		if x := z.postFor(e.ID); x != nil && e == &x.Entity {
 			return x.plating

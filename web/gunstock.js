@@ -4,7 +4,7 @@ import { factorOf } from './traitmath.js'
 // server can load a chamber or resolve a shot. IDs here refer to the
 // game's own products, not external catalogue numbers.
 export const battery = a => a?.branch === 'xlGun' || a?.branch === 'xlRack'
-export const chamberDevice = a => battery(a) || a?.role === 'sphereBay' || a?.role === 'movingField'
+export const chamberDevice = a => battery(a) || a?.branch==='bombBay' || a?.role === 'sphereBay' || a?.role === 'movingField'
 export const probeDescription = q => {
   if (q?.branch !== 'sphereRound') return ''
   const { radiusM, durationMS, delayMS, velocity } = q.stats
@@ -18,6 +18,7 @@ export const crystal = a => a?.role === 'laserCell'
 export const fitsCharge = (gun, round) => {
   const n = round?.flight?.family, f = gun?.flight?.flags
   if (gun?.role === 'movingField') return round?.branch === 'focusScript' && f?.chargeGroup1 === n && !!n
+  if(gun?.branch==='bombBay')return round?.branch==='bombRound'&&!!n&&[f?.chargeGroup1,f?.chargeGroup2,f?.chargeGroup3].includes(n)
   if (gun?.role === 'sphereBay') return round?.branch === 'sphereRound' && (f?.chargeGroup1 === n || f?.chargeGroup2 === n) && !!n
   return battery(gun) && ordnance(round) && !!n &&
     (f?.chargeGroup1 === n || f?.chargeGroup2 === n)

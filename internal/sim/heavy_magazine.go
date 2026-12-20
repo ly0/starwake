@@ -16,9 +16,14 @@ type chamberLoad struct {
 }
 type gunDeck [8]chamberLoad
 
-func heavyBattery(a *article) bool  { return a != nil && (a.Branch == "xlGun" || a.Branch == "xlRack") }
-func chamberDevice(a *article) bool { return heavyBattery(a) || probeLauncher(a) || generator(a) }
+func heavyBattery(a *article) bool { return a != nil && (a.Branch == "xlGun" || a.Branch == "xlRack") }
+func chamberDevice(a *article) bool {
+	return heavyBattery(a) || probeLauncher(a) || generator(a) || dropBay(a)
+}
 func chargeMatches(a, b *article) bool {
+	if dropBay(a) {
+		return flightPair(a, b)
+	}
 	if generator(a) {
 		return b != nil && focusScript(b.ID) && b.Branch == "focusScript"
 	}
@@ -87,8 +92,15 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 	if !chamberDevice(a) {
 		return "请先安装可装填的设备"
 	}
-	if p.systems != nil && p.systems.slots[c.Slot].ID != 0 {
-		return "设备循环或装填尚未完成"
+	remaining := 0
+	if p.systems != nil {
+		r := p.systems.slots[c.Slot]
+		if r.ID != 0 {
+			if !dropBay(a) || r.ID != a.ID || r.Left != 0 || r.Cool <= 0 {
+				return "设备循环或装填尚未完成"
+			}
+			remaining = r.Cool
+		}
 	}
 	v := p.Magazines[p.Active]
 	old := v[c.Slot]
@@ -150,7 +162,7 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 			if p.systemSerial >= 1<<52-2 {
 				return "装填流水已满"
 			}
-			if probeLauncher(a) {
+			if probeLauncher(a) || dropBay(a) {
 				reload = a.early("reloadTime")
 			} else {
 				reload = p.heavyProfile(a, b, 0).Reload
@@ -168,6 +180,8 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 	p.Equipment.Order++
 	if reload > 0 {
 		p.beginReload(c.Slot, a, next, reload, nil)
+		// Reload runs concurrently with the outstanding reactivation delay.
+		p.systems.slots[c.Slot].Cool = max(0, remaining-reload)
 	}
 	p.dirty()
 	p.fresh = true

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>截住 32 公里外的目标</h2><p>空仓开场会困住身旁的队友。装入脚本、等锁定完成，再对照当前距离发起聚焦。</p></div>${linkArrow(guide('focus-239'),'看两名驾驶员的实测')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>爆心在舰首前方三十公里</h2><p>日蚀发射后只剩十二秒。看司灯如何搜索、拦截和脱离爆区。</p></div>${linkArrow(guide('bombard-240'),'查看投放与拦截')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

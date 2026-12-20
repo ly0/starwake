@@ -1,0 +1,393 @@
+import * as T from 'three'
+import { dropData, guard, hue } from './dropdata.js'
+import { aimPoint, inFlight, dropZone } from './dropstrip.js'
+
+// Signed local space, in kilometres. Only the pre-launch plot uses our bow.
+// A warp, a turn or a camera change must never steer an existing shot.
+const sphere = new T.SphereGeometry(1, 88, 56)
+const ray = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(1, 0, 0)])
+const ornament = {
+  transparent: true,
+  depthTest: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  toneMapped: false,
+}
+const blank = () => {}
+const unit = new T.Vector3(1, 0, 0)
+const place = (v, a, scale = 1e-6) => v.set(a[0] * scale, a[2] * scale, -a[1] * scale)
+const skyVertex = `
+  varying vec3 p,eye;
+  void main(){
+    p=position;
+    vec4 pt=modelMatrix*vec4(position,1.);
+    eye=cameraPosition-pt.xyz;
+    gl_Position=projectionMatrix*viewMatrix*pt;
+  }`
+const skyFragment = `
+  varying vec3 p,eye;
+  uniform vec3 pigment;
+  uniform float radiance, radiusKm, phase, pulse;
+  float stroke(float v,float w){
+    float aa=clamp(fwidth(v),.00003,.2);
+    return (1.-smoothstep(w,w+aa,abs(v)))*(w/(w+aa));
+  }
+  void main(){
+    vec3 n=normalize(p);
+    float distanceKm=length(eye);
+    float a=abs(dot(n,normalize(eye)));
+    float rim=pow(1.-a,5.);
+    float cover=smoothstep(.003,.09,distanceKm/radiusKm);
+    float t=dot(n,vec3(.3,.42,.69));
+    vec3 col;
+    if(phase<0.){
+      // Three intersecting equators. The fine ticks remain perpendicular
+      // to their circle even when the observer rolls or flies inside.
+      float u=atan(n.z,n.x)*20.37183;
+      float ticks=stroke(fract(u+.5)-.5,.034)*stroke(n.y,.009);
+      float bar=stroke(n.y,.0018)+.8*stroke(n.x,.0012)+.8*stroke(n.z,.0012);
+      float meridian=(.54+.46*smoothstep(.18,.48,fract(n.y*25.+.5)));
+      float hatch=min(1.,ticks+.58*bar*meridian);
+      col=pigment*(.005+.18*rim+.37*rim*rim*rim+.65*hatch);
+      col*=gl_FrontFacing?1.:.58;
+    }else{
+      // The shock follows a fixed impact in space. Wisps shear along a
+      // second axis instead of tiling the surface in screen coordinates.
+      float noise=sin(11.*n.z+6.*n.y-phase*3.)+sin(24.*n.x+n.z*9.+phase*4.);
+      float filament=.5+.5*cos(t*105.+noise*3.-phase*8.);
+      float wave=pow(1.-a,2.)*(.24+.65*rim+.24*filament);
+      float stripes=pow(filament,6.)*(.045+.035*noise);
+      float halo=stroke(n.y+.09*n.z,.014+.012*phase);
+      float sector=.5+.5*cos(42.*n.z-55.*n.x+noise*3.);
+      col=pigment*(.066+.09*sector+wave+stripes+.34*halo)+vec3(.94,.96,1.)*(.08*rim+.38*rim*rim+.17*halo);
+      col*=gl_FrontFacing?1.:.65;
+    }
+    gl_FragColor=vec4(col*cover*radiance*pulse,1.);
+  }`
+function volume() {
+  return new T.Mesh(
+    sphere,
+    new T.ShaderMaterial({
+      ...ornament,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      uniforms: {
+        pigment: { value: new T.Color() },
+        phase: { value: -1 },
+        radiusKm: { value: 0 },
+        radiance: { value: 1 },
+        pulse: { value: 1 },
+      },
+      vertexShader: skyVertex,
+      fragmentShader: skyFragment,
+    }),
+  )
+}
+
+function ribbon() {
+  // A single unit line is scaled in world coordinates, so dashes have
+  // constant spacing in kilometres along every heading.
+  return new T.Line(
+    ray,
+    new T.ShaderMaterial({
+      ...ornament,
+      uniforms: { pigment: { value: new T.Color() }, dash: { value: 0 }, alpha: { value: 1 } },
+      vertexShader: `varying float along;
+   void main(){along=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying float along;uniform float dash,alpha;uniform vec3 pigment;
+   void main(){
+    float mask=dash<0.?pow(along,2.):smoothstep(.06,.13,fract(along*dash))*(1.-smoothstep(.62,.68,fract(along*dash)));
+    gl_FragColor=vec4(pigment*mask*alpha,1.);
+   }`,
+    }),
+  )
+}
+const pin = new T.BufferGeometry().setFromPoints([new T.Vector3()])
+function star() {
+  return new T.Points(
+    pin,
+    new T.ShaderMaterial({
+      ...ornament,
+      uniforms: { pigment: { value: new T.Color() }, size: { value: 1 }, alpha: { value: 1 } },
+      vertexShader: `uniform float size;void main(){
+     gl_PointSize=size;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+      fragmentShader: `uniform vec3 pigment;uniform float alpha;
+   void main(){
+    vec2 uv=gl_PointCoord*2.-1.;float rr=dot(uv,uv);
+    float edge=1.-smoothstep(.16,.92,rr);
+    float glow=.55*exp(-6.*rr)+exp(-110.*rr);
+    float streak=exp(-72.*abs(uv.y))*.67;
+    gl_FragColor=vec4(edge*alpha*(pigment*(glow+streak)+vec3(.84,.93,1.)*exp(-220.*rr)),1.);
+   }`,
+    }),
+  )
+}
+
+export function bombFlight(scene, canvas) {
+  const group = new T.Group()
+  group.name = 'flight-volumes'
+  scene.add(group)
+  const pools = new Map()
+  const from = new T.Vector3(),
+    to = new T.Vector3(),
+    v = new T.Vector3(),
+    tail = new T.Vector3()
+  let quiet = false,
+    phase = ''
+  function take(factory, color, at) {
+    let pool = pools.get(factory)
+    if (!pool) pools.set(factory, (pool = { items: [], index: 0 }))
+    let obj = pool.items[pool.index++]
+    if (!obj) {
+      obj = factory()
+      obj.renderOrder = factory === volume ? 5 : 6
+      obj.raycast = blank
+      group.add(obj)
+      pool.items.push(obj)
+    }
+    obj.visible = true
+    obj.position.copy(at)
+    obj.material.uniforms.pigment.value.set(color)
+    return obj
+  }
+  function field(center, color, r, a, t = -1, pulse = 1) {
+    if (!(r > 0)) return
+    const globe = take(volume, color, center),
+      u = globe.material.uniforms
+    globe.scale.setScalar(r)
+    u.radiusKm.value = r
+    u.phase.value = t
+    u.radiance.value = a
+    u.pulse.value = pulse
+  }
+  function line(a, b, color, alpha, trail = false) {
+    v.subVectors(b, a)
+    const length = v.length()
+    if (length < 0.001) return
+    const l = take(ribbon, color, a)
+    l.quaternion.setFromUnitVectors(unit, v.normalize())
+    l.scale.setScalar(length)
+    const u = l.material.uniforms
+    u.dash.value = trail ? -1 : Math.max(3, length * 2.6)
+    u.alpha.value = alpha
+  }
+  function shine(at, color, size, alpha) {
+    const p = take(star, color, at),
+      u = p.material.uniforms
+    u.size.value = size
+    u.alpha.value = alpha
+  }
+  function paint(next) {
+    group.visible = !!next
+    if (next === phase) return
+    phase = next
+    if (next) canvas.dataset.bombs = next
+    else delete canvas.dataset.bombs
+  }
+  function clear() {
+    paint('')
+  }
+  function draw(s, actors, t, still, ship, cam) {
+    quiet = still
+    for (const p of pools.values()) p.index = 0
+    let next = ''
+    const bay = dropData(s)
+    if (bay?.b && !bay.run && !guard(bay.a) && dropZone(s.scene.sector)) {
+      const aim = aimPoint(s)
+      if (aim) {
+        const color = hue(bay.b.id)
+        place(to, aim, 1)
+        line(ship.position, to, color, 0.69)
+        field(to, color, bay.b.stats.radiusM * 0.001, quiet ? 0.48 : 0.7)
+        shine(to, color, 28, 0.95)
+        next = 'bearing'
+      }
+    }
+    let globes = 0
+    for (const h of s.scene?.hazards || []) {
+      if ((h.shape !== 'bomb' && h.shape !== 'defender') || !h.from || !h.to || !h.mark) continue
+      const live = actors.get(h.mark)?.obj
+      if (!live) continue
+      const color = hue(h.weapon)
+      const tracked = s.selected === h.mark || s.id === h.sender
+      place(to, h.to)
+      place(from, h.from)
+      const pos = live.position
+      if (h.shape === 'bomb' && h.radius > 0 && (tracked || globes < (quiet ? 3 : 7))) {
+        field(
+          to,
+          color,
+          h.radius * 0.001,
+          tracked ? 1.04 : 0.65,
+          -1,
+          quiet ? 1 : 0.96 + 0.08 * Math.sin(t * 5),
+        )
+        shine(to, color, 20, 0.76)
+        globes++
+      }
+      if (tracked || !quiet) line(pos, to, color, tracked ? 0.87 : 0.46)
+      const fraction = Math.min(
+        1,
+        (h.shape === 'defender' ? 3.7 : 1.4) / Math.max(0.001, pos.distanceTo(from)),
+      )
+      tail.copy(pos).lerp(from, fraction)
+      line(tail, pos, color, 1.65, true)
+      shine(
+        pos,
+        color,
+        quiet ? 21 : Math.min(84, 36 + 120 / Math.max(1, cam.position.distanceTo(pos))),
+        1.47,
+      )
+      next = 'flying'
+    }
+    let flashes = 0
+    for (let j = (s.impacts?.length || 0) - 1; j >= 0 && flashes < (quiet ? 3 : 8); j--) {
+      const e = s.impacts[j],
+        age = t - e.start
+      const hit = e.effect === 'intercept'
+      if (!(age >= 0 && age < 1.42) || (!hit && (e.effect !== 'detonate' || e.burst?.shape !== 'bomb')))
+        continue
+      if (hit) to.set(e.x, e.z || 0, -e.y)
+      else place(to, e.burst.from)
+      const color = hue(hit ? 8320 : e.burst.weapon),
+        r = hit ? 0.55 : e.burst.radius * 0.001
+      const k = age / 1.42,
+        cover = 1 - (1 - Math.min(1, k / 0.68)) ** 3
+      const glow = (1 - k) ** 1.6
+      field(
+        to,
+        color,
+        r * (quiet ? 1 : 0.055 + 0.945 * cover),
+        glow * (quiet ? 0.5 : 1.27),
+        quiet ? 0.5 : k,
+      )
+      if (!quiet) {
+        shine(to, color, Math.max(18, 192 * (1 - k)), 1.6 * glow)
+        if (k < 0.5) field(to, color, r * (0.04 + 0.83 * cover), 0.46 * (1 - 2 * k), 1 - k)
+      }
+      flashes++
+      next = hit ? 'caught' : 'burst'
+    }
+    for (const p of pools.values())
+      for (let i = p.index; i < p.items.length; i++) p.items[i].visible = false
+    paint(next)
+  }
+  return { draw, clear }
+}
+
+// Keep one launch in frame, including its terminal event, without claiming
+// command of the ship. A second bomb must not take over the selected plot.
+export function trajectoryView(canvas) {
+  const origin = new T.Vector3(),
+    end = new T.Vector3(),
+    axis = new T.Vector3()
+  let client = null,
+    mark = '',
+    last = 0,
+    r = 0,
+    home = '',
+    current = null
+  const labels = document.querySelector('#drop-scale'),
+    pixel = new T.Vector3()
+  function labelsAt(cam, actors, w, h) {
+    if (!client || !labels) return
+    const [start, finish, track] = labels.children
+    labels.hidden = false
+    function stamp(node, at, text) {
+      pixel.copy(at).project(cam)
+      node.hidden = !(Math.abs(pixel.x) < 0.98 && Math.abs(pixel.y) < 0.92 && Math.abs(pixel.z) <= 1)
+      if (node.hidden) return
+      const x = Math.round(((pixel.x + 1) * w) / 2),
+        y = Math.round(((1 - pixel.y) * h) / 2)
+      const pose = 'translate3d(' + x + 'px,' + y + 'px,0)'
+      if (node.style.transform !== pose) node.style.transform = pose
+      if (node.textContent !== text) node.textContent = text
+    }
+    stamp(start, origin, mark ? '投放点' : '舰首')
+    stamp(finish, end, '爆心　' + (r < 1 ? Math.round(r * 1000) + ' m' : r + ' km') + ' 半径')
+    const flight = mark && current && actors.get(mark)?.obj
+    track.hidden = !flight
+    if (flight) {
+      const distance = flight.position.distanceTo(end)
+      stamp(
+        track,
+        flight.position,
+        '余 ' + distance.toFixed(1) + ' km　' + (current.fuseMS / 1000).toFixed(1) + ' s',
+      )
+    }
+  }
+  const where = (s) => [s.id, s.self?.class, s.scene?.sector?.id, s.scene?.sector?.orbit || 0].join('/')
+  function release() {
+    if (labels) labels.hidden = true
+    if (client) client.dropLens = false
+    client = null
+    mark = ''
+    delete canvas.dataset.flightLens
+  }
+  function open(s) {
+    release()
+    client = s
+    home = where(s)
+    client.dropLens = true
+  }
+  function frame(s, aim, t, w, h, allowed) {
+    if (!client) return
+    const bay = dropData(s)
+    if (!allowed || client !== s || where(s) !== home || !bay) {
+      release()
+      return
+    }
+    const def = guard(bay.a)
+    const list = s.scene.hazards?.filter((x) => x.shape === 'bomb' && x.to && x.from && x.mark) || []
+    const hzd = mark
+      ? list.find((x) => x.mark === mark)
+      : def
+        ? list.find((x) => x.mark === s.selected) || inFlight(s)[0]?.h || list[0]
+        : list.find((x) => x.sender === s.id)
+    current = hzd
+    if (hzd) {
+      mark = hzd.mark
+      last = t
+      place(origin, hzd.from)
+      place(end, hzd.to)
+      r = hzd.radius / 1000
+    } else if (mark) {
+      if (t < last || t - last > 1.55) {
+        release()
+        return
+      }
+    } else {
+      const a = !def && bay.b && dropZone(s.scene.sector) && aimPoint(s)
+      if (!a || bay.run) {
+        release()
+        return
+      }
+      origin.set(s.me.x, s.me.z || 0, -s.me.y)
+      place(end, a, 1)
+      r = bay.b.stats.radiusM / 1000
+    }
+    const dx = axis.subVectors(end, origin).length()
+    const yaw = Math.atan2(axis.z, axis.x)
+    const pitch = Math.atan2(Math.hypot(axis.x, axis.z), Math.abs(axis.y)) * 0.17
+    // Bound the target sphere and the launch point in the free viewport.
+    // Account for the near cap under perspective, not just a flat disc.
+    const half = (dx + r) / 2
+    const side = w >= 1020 ? Math.max(294, 0.21 * w) : w >= 810 ? 246 : 29
+    const left = w >= 1100 ? Math.min(0.186 * w, 257) : w >= 810 ? 97 : 29
+    const width = Math.max(0.35 * w, w - left - side),
+      height = h * 0.66
+    const fov = 49
+    const focus = (0.5 * h) / Math.tan((fov * Math.PI) / 360)
+    const range = Math.max(
+      (2 * focus * (half + 1.4)) / width + r * 0.68,
+      (2 * focus * (r + 0.3)) / height + r * 0.49,
+      22,
+    )
+    aim.copy(origin).lerp(end, dx > 0 ? half / dx : 0.5)
+    const name = mark ? 'flight' : 'preview'
+    if (canvas.dataset.flightLens !== name) canvas.dataset.flightLens = name
+    return { range, yaw, pitch, fov, ox: left + width * 0.5, oy: h * 0.47 }
+  }
+  return { release, open, frame, labelsAt }
+}

@@ -18,7 +18,7 @@ const facilities = new Set([
   'fieldProbe',
   'habitat',
 ])
-const ships = new Set(['player', 'drone', 'guard', 'trader'])
+const ships = new Set(['bomb','defender','player', 'drone', 'guard', 'trader'])
 export function contactFilter(s, filter, plan) {
   if (plan) return (e) => watchMatch(plan, s, e)
   return (e) =>

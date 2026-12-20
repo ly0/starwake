@@ -9,6 +9,7 @@ import (
 // The private panel is requested when the fitting view changes, never
 // attached to a shared scene. All costs use the same routines as ignition.
 type systemReadout struct {
+	Release   *releaseReport `json:"release,omitempty"`
 	Focus     *limiterView   `json:"focus,omitempty"`
 	Ring      *ringView      `json:"ring,omitempty"`
 	Link      *mandateView   `json:"link,omitempty"`
@@ -280,6 +281,9 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 					unit.Block = why
 				}
 			}
+			if dropBay(a) {
+				z.priceDrop(p, a, &unit, slot)
+			}
 			if probeLauncher(a) {
 				q := p.magazine(slot)
 				b := product(q.ID)
@@ -304,7 +308,7 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			d.Slots = append(d.Slots, unit)
 		}
 		for id, n := range p.Load {
-			if focusScript(id) || sphereRound(id) || id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
+			if flightRound(id) || focusScript(id) || sphereRound(id) || id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
 				if d.Stock == nil {
 					d.Stock = stockpile{}
 				}

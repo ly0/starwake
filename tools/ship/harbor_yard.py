@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch in ('bombBay','bombRound'):
+        from drop_tube import emit
+        emit(k)
+        return
     if branch in ('limiter','focusScript','massCoil'):
         from collar_field import emit
         emit(k)

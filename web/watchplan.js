@@ -18,6 +18,7 @@ export const groups = [
   ['设施', ['landmark', 'siphon', 'relay', 'habitat', 'depot', 'fieldProbe', 'signalNode', 'silo']],
   ['采集', ['asteroid', 'wreck','flotsam', 'echo', 'breach', 'cloud', 'quarry']],
   ['深空', ['hole', 'rail', 'archive', 'pylon', 'billow', 'coffer', 'remnant']],
+  ['弹体',['bomb','defender']],
 ]
 export const extraFields = [
   ...motionFields,

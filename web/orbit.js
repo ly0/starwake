@@ -75,6 +75,7 @@ import { pulses } from './plasma.js'
 import { lossInView, lossEnd, lossPosition } from './rupture.js'
 import { breakLight } from './breaklight.js'
 import { netGlass } from './netglass.js'
+import { bombFlight, trajectoryView } from './bombflight.js'
 import { shotField } from './shotfield.js'
 import { warning as shotWarning } from './shotwarning.js'
 import { mineralClock, excavation } from './excavation.js'
@@ -158,6 +159,8 @@ function buildObject(e, catalog, tier) {
       case 'habitat':
       case 'depot':
       case 'fieldProbe':
+      case 'bomb':
+      case 'defender':
       case 'drone':
         art = e.variant >= 5000 ? postCasting(e, objectScale(e, tier)) : finch()
         break
@@ -190,6 +193,7 @@ function buildObject(e, catalog, tier) {
       default:
         art = createVessel(e.kind)
     }
+  if(e.kind==='bomb'||e.kind==='defender')art.rotation.z=-Math.PI/2
   g.add(art)
   if (e.kind === 'habitat' && (e.variant === 5344 || e.variant === 5345)) deformRefinery(art, e)
   if (id === 16 && e.variant === 2) g.userData.dredge = gantry(g)
@@ -344,6 +348,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const siteSignals = operationEffects(scene,canvas)
   const breakup = breakLight(scene, canvas, prepare)
   const nets = netGlass(scene)
+  const fuzes = bombFlight(scene,canvas)
+  const dropCamera = trajectoryView(canvas)
   const salvos = shotField(scene,canvas,shotWarning(document.querySelector('#firing-zone')))
   const mineralTime = mineralClock()
   const drawMining = excavation(scene)
@@ -552,6 +558,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
 
   function reset() {
+    dropCamera.release()
     releaseExit()
     leaveBerth()
     quarry.close()
@@ -584,6 +591,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     wantRange = wide ? .329 + .128 * portrait : .486 + .078 * portrait
   }
   function focus(id, axis) {
+    dropCamera.release()
     indicate(false)
     localLook = false
     reel.set(false)
@@ -758,6 +766,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
   let guideLens = null
   function drag(dx, dy) {
+    dropCamera.release()
     if (canvas.dataset.encounter) {
       engagement.handOver()
       wantYaw = yaw
@@ -790,6 +799,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     wantPitch = clamp(wantPitch + dy * 0.005, -1.49, 1.49)
   }
   function wheel(amount) {
+    dropCamera.release()
     if (guideLens?.lensWheel(amount)) return
     if (amount && canvas.dataset.encounter) {
       engagement.handOver()
@@ -1125,7 +1135,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         (actor.kind !== e.kind ||
           operationModel(actor.prior)!==operationModel(e) ||
           actor.model !== vesselID(e) ||
-          (['drone', 'depot', 'habitat', 'fieldProbe'].includes(e.kind) && actor.prior?.variant !== e.variant))
+          (['drone', 'depot', 'habitat', 'fieldProbe','bomb','defender'].includes(e.kind) && actor.prior?.variant !== e.variant))
       ) {
         if (actor.kind === 'player' && follow === e.id) retireFrame(s, t, e.id, actor)
         release(actor.obj)
@@ -1225,6 +1235,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
           pivot.z += (-p.plot.y - obj.position.z) * bias
         }
         obj.position.set(p.plot.x, goal.y, -p.plot.y)
+        if(e.kind==='bomb'||e.kind==='defender') obj.rotation.set(0,actor.angle,actor.pitch,'YZX')
       }
       const unit = obj.userData.solid
       if (e.kind === 'player' || e.kind === 'vacant' || isLaunch(e)) unit.userData.setFit(0, e.livery || 0)
@@ -2130,7 +2141,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       const name = exitLens === 1 ? 'port' : 'forward'
       if (canvas.dataset.exitLens !== name) canvas.dataset.exitLens = name
     } else if (exitLens) releaseExit()
-    const battleView = engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t,
+    const plot = dropCamera.frame(s,aim,t,w,h,
+      !busy&&!plate&&!instrument&&!pair&&!quarryFrame&&!berthView&&!exitView&&!watched&&!tracking&&!levelTarget&&
+      !s.rangeDial?.active()&&!s.lightDesk?.active?.()&&!reel.active()&&!s.wayGlass?.active?.()&&!s.quay?.active()&&!s.tactical)
+    const plotPrior = plot && [wantYaw, wantPitch, wantRange]
+    const battleView = plot || engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t,
       !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
       !levelTarget && !tracking && !s.rangeDial?.active() && !s.lightDesk?.active?.() &&
       !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical,
@@ -2316,6 +2331,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         : damp(opticalZoom, zoom, double ? 3.5 : 6.3, dt)
     if (Math.abs(opticalZoom - zoom) < 1e-6) opticalZoom = zoom
     cam.fov = baseFov * Math.exp(-opticalZoom) + curve * (reduced.matches ? 2 : 24 - portrait * 10)
+    if(plotPrior) [wantYaw,wantPitch,wantRange] = plotPrior
     const shelf = scope ? scope.y - h * 0.5 : 0
     cam.setViewOffset(
       w,
@@ -2465,6 +2481,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     drawLightRun(s, cam, center, length, w, h, t, reduced.matches)
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
+    if(plot)dropCamera.labelsAt(cam,actors,w,h)
     if (!crossing)
       resolveDetails(
         actors,
@@ -2642,9 +2659,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) {
       salvos.clear()
       nets.clear()
+      fuzes.clear()
     } else {
       salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
       nets.draw(s,actors,t,reduced.matches||s.saver,ship)
+      fuzes.draw(s,actors,t,reduced.matches||s.saver,ship,cam)
     }
     const mountPixels = (.5 * h * cam.projectionMatrix.elements[5]) / Math.max(.001, cam.position.distanceTo(ship.position))
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()
@@ -2803,6 +2822,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         reel.set(false)
         quayLens = id
       }
+    },
+    trajectory: (s) => {
+      if(s.dropLens) {dropCamera.release();return}
+      if(follow||watchLane||aimed)reset()
+      reel.set(false)
+      sweep=null
+      dropCamera.open(s)
     },
     oreView: (id) => {
       if (!id) return quarry.current()

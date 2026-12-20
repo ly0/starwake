@@ -17,21 +17,22 @@ import (
 // Membership changes only under exclusive ownership,
 // so a jump never has to hold two sector locks or tick one pilot twice.
 type World struct {
-	impulses   map[mouth][]catchField
-	hasNodes   atomic.Bool
-	launchSeq  atomic.Uint64
-	hub        clearingHouse
-	persist    atomic.Pointer[CaptureTimes]
-	mu         sync.RWMutex
-	step       sync.Mutex
-	registry   map[string]*pilot
-	sectors    []sector
-	nextHome   int
-	schoolNext int
-	frame      uint64
-	sampled    int64
-	millis     func() int64
-	now        func() int64
+	impulses    map[mouth][]catchField
+	hasNodes    atomic.Bool
+	launchSeq   atomic.Uint64
+	loadedGrids atomic.Int64
+	hub         clearingHouse
+	persist     atomic.Pointer[CaptureTimes]
+	mu          sync.RWMutex
+	step        sync.Mutex
+	registry    map[string]*pilot
+	sectors     []sector
+	nextHome    int
+	schoolNext  int
+	frame       uint64
+	sampled     int64
+	millis      func() int64
+	now         func() int64
 }
 
 type sector struct {
@@ -39,6 +40,8 @@ type sector struct {
 	nodes             map[int64]*Entity
 	focused           map[*Entity]focusLock
 	probeActors       map[int64]*probeActor
+	ballistic         atomic.Bool
+	ordnance          map[string]*shellFlight
 	washed            map[*Entity]uint64
 	linkNode          *Entity
 	district          *Entity
@@ -946,7 +949,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 		w.settleAlliances(w.now())
 		w.hub.Unlock()
 	}
-	if len(w.registry) == 0 {
+	if len(w.registry) == 0 && w.loadedGrids.Load() == 0 {
 		w.settleCampaigns(w.now())
 		w.mu.RUnlock()
 		return
@@ -954,6 +957,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	n := min(StepLanes, runtime.GOMAXPROCS(0), 1+len(w.registry)/512)
 	var workers sync.WaitGroup
 	jumps := make([][]*pilot, n)
+	var idle [StepLanes][]*sector
 	work := func(worker int) {
 		push := send
 		if lanes != nil {
@@ -964,12 +968,16 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 				root := &w.sectors[i]
 				due := (w.frame+uint64(i))%uint64(every) == 0
 				root.simulate(w.frame, &jumps[worker], push, due)
-				if root.population > len(root.pilots) {
+				if root.population > len(root.pilots) || w.loadedGrids.Load() > 0 {
 					for _, grid := range root.deep {
+						watch := len(grid.pilots) == 0 && grid.ballistic.Load()
 						grid.simulate(w.frame, &jumps[worker], push, due)
+						if watch && !grid.ballistic.Load() {
+							idle[worker] = append(idle[worker], grid)
+						}
 					}
 					for _, grid := range root.outer {
-						if grid != nil && len(grid.pilots) > 0 {
+						if grid != nil && (len(grid.pilots) > 0 || grid.ballistic.Load()) {
 							grid.simulate(w.frame, &jumps[worker], push, due)
 						}
 					}
@@ -993,6 +1001,21 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	}
 	w.settleCampaigns(w.now())
 	w.mu.RUnlock()
+	// A temporary grid can become vacant between release and detonation.
+	// Retire it under the membership lock, after checking for a fresh arrival.
+	for _, grids := range idle[:n] {
+		if len(grids) == 0 {
+			continue
+		}
+		w.mu.Lock()
+		for _, z := range grids {
+			root := &w.sectors[z.info.ID]
+			if root.deep[z.info.Orbit] == z && midAddress(z.info.Orbit) && len(z.pilots) == 0 && len(z.vacant) == 0 && z.space.hulks == 0 {
+				root.closeGrid(z)
+			}
+		}
+		w.mu.Unlock()
+	}
 	for _, batch := range jumps {
 		if len(batch) == 0 {
 			continue
@@ -1087,6 +1110,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 	}
 	z.showPosts(show)
 	z.showProbes(show)
+	z.showOrdnance(show)
 	if z.linkNode != nil {
 		show(*z.linkNode)
 	}

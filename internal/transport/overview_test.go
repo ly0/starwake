@@ -3,6 +3,7 @@ package transport
 import (
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,14 @@ func TestOverviewPacket(t *testing.T) {
 		b[14], b[21] = single[0], single[1]
 		if _, ok := overviewCaption("SWO1." + base64.RawURLEncoding.EncodeToString(b)); ok != (single[0]|single[1] != 0) {
 			t.Fatal("invalid overview contact mask", single)
+		}
+	}
+	for _, code := range []byte{0x40, 0x80, 0xc0, 0xc4, 0xc5, 0x46} {
+		b := slices.Clone(original)
+		clear(b[11:15])
+		b[19] = code
+		if _, ok := overviewCaption("SWO1." + base64.RawURLEncoding.EncodeToString(b)); ok != (code&0x3f < 5) {
+			t.Fatal("invalid ordnance + sort", code)
 		}
 	}
 	for _, change := range [][2]int{

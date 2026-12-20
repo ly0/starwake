@@ -223,6 +223,10 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 	p.unmoor()
 	p.releaseJump(z.world.now())
 	p.castLoose()
+	if dropBay(a) {
+		z.releaseShot(p, a, r)
+		return
+	}
 	if generator(a) || a.Role == massRole {
 		z.energizeField(p, r)
 		return

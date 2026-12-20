@@ -11,6 +11,7 @@ type fittingLoad struct {
 }
 
 type batteryPlan struct {
+	Search     int           `json:"search,omitempty"`
 	Screen     *screenUnit   `json:"screen,omitempty"`
 	Stabilizer *screenUnit   `json:"stabilizer,omitempty"`
 	Stability  int           `json:"stability,omitempty"`
@@ -37,6 +38,10 @@ func (p *pilot) fittedBatteries() *batteryPlan {
 	b := &batteryPlan{Stability: p.naturalCore(), Hull: p.Active, Capacity: p.cell(0), Recharge: p.cell(1)}
 	for i, k := range p.Equipment.Instruments[p.Active] {
 		if k > 0 {
+			if k == defenseTube && p.systemAt(i) != nil {
+				b.Search = p.roundSpeed(product(catcher)) * product(catcher).n("durationMS") / 1000
+				continue
+			}
 			if a := p.systemAt(i); a != nil && a.Role == stabilizerRole {
 				b.Stabilizer = p.screenPrice(a, i)
 				continue
@@ -60,7 +65,7 @@ func (p *pilot) fittedBatteries() *batteryPlan {
 		}
 		a := p.systemAt(i)
 		q := product(ammo.ID)
-		if !chargeMatches(a, q) || p.unmet(a.Need) != "" || p.unmet(q.Need) != "" {
+		if !heavyBattery(a) || !chargeMatches(a, q) || p.unmet(a.Need) != "" || p.unmet(q.Need) != "" {
 			continue
 		}
 		g := p.heavyProfile(a, q, 0)

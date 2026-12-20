@@ -20,6 +20,8 @@ const shapes = {
   silo:'M3 9l3-4h12l3 4v6l-3 4H6l-3-4ZM3 10h18M3 14h18M8 5v5m8-5v5m-8 4v5m8-5v5',
   signalNode:'M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0M3 12l9-10 9 10m-17 2 8 7 8-7M9 20h6M12 4v7m-2 0h4',
   habitat:'M3 14V7l9-5 9 5v7l-9 7zM8 10h8v4H8zm4-7v7m0 4v7M3 9l5 3m8 0 5-3',
+  bomb:'M12 2v5m0 10v5 M2 12h4m12 0h4 M12 5 19 17H5L12 5ZM12 10v3m0 2v.2',
+  defender:'M4 17 18 3l3 0v3L7 20l-4 1 1-4ZM8 13 3 12 6 9h6m-1 7 1 5 3-3v-6',
   fieldProbe:'M12 2v5m0 10v5M2 12h5m10 0h5M12 4a8 8 0 1 0 .01 0M9 12l3-3 3 3-3 3z',
   depot:'M3 7h18v12H3zM3 7l4-4h10l4 4M6 11h4v4H6zm8 0h4m-4 4h4',
   locals: 'M2 20v-2c0-3 2-4 6-4s6 1 6 4v2m-2-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0m4-3a3.5 3.5 0 1 1 0 7m1 3c3 0 5 1 5 4v1',
@@ -156,7 +158,7 @@ export const icon = (name, size = 18) =>
   (hullSymbol(name) && silhouette(name,size)) ||
   `<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pathData(name)}"/></svg>`
 export const kinds = {
-  fieldProbe:'拦截探针',
+  fieldProbe:'拦截探针',bomb:'炸弹',defender:'防卫导弹',
   silo:'轨道试剂仓',
   signalNode:'指挥节点',
   billow:'环境云团',pylon:'作用塔',coffer:'储藏舱',remnant:'储藏舱残体',hole:'虫洞', rail:'加速轨道', cloud:'气云', archive:'密封容器',quarry:'矿群',habitat:'玩家设施',depot:'移动设施',
@@ -182,7 +184,7 @@ export const kinds = {
   asteroid: '矿脉',
 }
 export const color = {
-  fieldProbe:'#efbd7c',
+  fieldProbe:'#efbd7c',bomb:'#ff906d',defender:'#83efcf',
   billow:'#7ddcf1',pylon:'#f7b384',coffer:'#f4bc79',remnant:'#a4e7ac',hole:'#b9a7ff', rail:'#8de1ff', cloud:'#75decc', archive:'#fbd37f',quarry:'#ebb27c',habitat:'#92c8ff',depot:'#a0edc9',
   landmark: '#90eaef',
   silo:'#ffb866',

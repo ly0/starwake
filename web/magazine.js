@@ -2,6 +2,7 @@ import { esc, dots, num, field, option, item, names, title, pads, note, pair, ta
 import { plate, preflight } from './batchcard.js'
 import { at, body, readUnit, readings, stock, scope, sec } from './shipdevices.js'
 import { chamberDevice, probeDescription, fitsCharge, capacity, chargeDamage, crystal, volley } from './gunstock.js'
+import {tube,dropTip} from './dropdata.js'
 import {fieldTip,generator,fieldLabel} from './limiter.js'
 import { roundDescription } from './gunneryplot.js'
 
@@ -11,7 +12,7 @@ export function magazine(s,v,b,k) {
   const {a,slot,m,installed} = k
   const d=readings(s),u=installed&&readUnit(s,slot)
   const g=installed&&u?.unit===a.id&&m.revision===d?.revision?u.gun:null
-  const run=at(s,slot)
+  const active=at(s,slot),run=tube(a)&&active?.id===a.id&&active.cool&&!active.left?null:active
   const options=s.products.articles.filter(q=>fitsCharge(a,q))
   const key='ord'+m.hull+'_'+slot+'_'+a.id
   const store=q=>b.stock?.[q.id]||0
@@ -43,8 +44,8 @@ export function magazine(s,v,b,k) {
   const timing=s.self.docked?'站内即时':g?.reload?sec(g.reload):a.flight.flags.reloadTime>=1?sec(a.flight.flags.reloadTime/200):'即时'
   const charge=crystal(round)
   const life=charge&&!round.flight.flags.crystalsGetDamaged?' · 耐用':''
-  const desc=lens?fieldTip(round):probeDescription(round)||roundDescription(round)
-  const effect=lens?'可重复使用':a.role==='sphereBay'?'每次发射 1 枚':num(volley(chargeDamage(round)))+' HP'
+  const desc=lens?fieldTip(round):dropTip(round)||probeDescription(round)||roundDescription(round)
+  const effect=lens?'可重复使用':tube(a)||a.role==='sphereBay'?'每次发射 1 枚':num(volley(chargeDamage(round)))+' HP'
   const clear=old&&!crystal(current)&&s.self.docked&&!count&&missing
   const rest=lens?(old?'持续锁定 · 脚本不消耗':'装入脚本可切换为单舰聚焦'):wear?'已损耗 '+dots(wear/10000,4)+'%':current&&crystal(current)?current.flight.flags.crystalsGetDamaged?'无磨损':'耐用晶体':''
   const head=`<div class="sw-loaded${!old?' empty':''}">${current?plate(current,'',false):'<i>—</i>'}
@@ -68,7 +69,7 @@ export function feedAction(x,c,k){
   const valid=()=>{
     const d=readings(s),g=readUnit(s,k.slot)?.gun
     return chamberDevice(k.a)&&k.installed&&g&&x.value===body(s)&&x.slot===k.slot&&x.ref===d?.revision&&
-      !at(s,x.slot)&&x.pulse===g.id&&x.price===g.units&&x.runId===(g.wear||0)&&
+      (!at(s,x.slot)||tube(k.a)&&at(s,x.slot)?.id===k.a.id&&at(s,x.slot)?.cool&&!at(s,x.slot)?.left)&&x.pulse===g.id&&x.price===g.units&&x.runId===(g.wear||0)&&
       x.origin===s.scene.sector.id+1&&x.item===(s.scene.sector.orbit||0)
   }
   const commit=()=>{

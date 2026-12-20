@@ -83,6 +83,9 @@ func (z *sector) observedSize(e *Entity) int {
 	return size
 }
 func (z *sector) unmarkedSize(e *Entity) int {
+	if e.Kind == bombKind && flightRound(e.Variant) {
+		return product(e.Variant).n("signature")
+	}
 	if e.Kind == probeKind && sphereRound(e.Variant) {
 		return product(e.Variant).n("signature")
 	}
@@ -233,7 +236,7 @@ func (z *sector) scannable(p *pilot, e *Entity) bool {
 // sensor lock. Only a visible ship on a departure lane can receive this
 // reply through its guard. Attack and aid orders still need a normal fix.
 func (z *sector) canAddress(p *pilot, e *Entity, reply bool) bool {
-	if e == nil || e.Action == "slip" || e == &p.ship || p.Docked || p.veiled() || (p.Optics.Calibrate != 0 && p.Optics.Calibrate > z.world.gateTime()) || p.crossing() || p.Action == "slip" {
+	if e == nil || e.Kind == catchKind || e.Action == "slip" || e == &p.ship || p.Docked || p.veiled() || (p.Optics.Calibrate != 0 && p.Optics.Calibrate > z.world.gateTime()) || p.crossing() || p.Action == "slip" {
 		return false
 	}
 	if q := z.players[e.ID]; q != nil {
