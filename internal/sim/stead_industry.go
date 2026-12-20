@@ -30,7 +30,13 @@ type assemblyPlan struct {
 }
 
 func factoryDomain(v *article) (string, int) {
+	if fixedRelay(v.ID) {
+		return "", 0
+	}
 	if v.Fabrication != nil {
+		if v.Group == "module" {
+			return "forge", 15
+		}
 		if v.Fabrication.Service != "" {
 			if v.Fabrication.Service == "drydock" {
 				return "drydock", 18
@@ -123,7 +129,7 @@ func factoryDomain(v *article) (string, int) {
 	return "", 0
 }
 func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
-	if v == nil || n < 1 || n > 1000 {
+	if v == nil || n < 1 || n > batchLimit(v) {
 		return nil
 	}
 	if m := t.keelSheet(x, v, n); m != nil {
@@ -250,8 +256,8 @@ func (t *workTx) facilityOperation(x *stead) string {
 	}
 	switch r.Action {
 	case "yardBuild":
-		if r.Count < 1 || r.Count > 1000 {
-			return "请指定生产批次，最多 1,000 批"
+		if r.Count < 1 || r.Count > batchLimit(v) {
+			return fmt.Sprintf("请指定生产批次，最多 %d 批", batchLimit(v))
 		}
 		m := t.productionSheet(x, v, r.Count)
 		if m == nil {
@@ -276,8 +282,8 @@ func (t *workTx) facilityOperation(x *stead) string {
 			return "个人可用生产线已满"
 		}
 		total := 0
-		for _, n := range m.Inputs {
-			if n < 1 || n > maxMaterialLine {
+		for k, n := range m.Inputs {
+			if n < 1 || n > rawLineCap(k) {
 				return "单批原料过多，请减少生产批次"
 			}
 			total += n

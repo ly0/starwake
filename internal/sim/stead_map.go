@@ -516,7 +516,7 @@ func (t *workTx) listYards() {
 			}
 		}
 		if t.item != nil {
-			v.Tech = t.productionSheet(x, t.item, max(1, min(1000, t.req.Count)))
+			v.Tech = t.productionSheet(x, t.item, max(1, min(batchLimit(t.item), t.req.Count)))
 			if v.Tech != nil {
 				v.Tech.Desk = t.materialDesk(x, v.Tech)
 			}

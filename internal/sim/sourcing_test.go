@@ -385,6 +385,34 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 	}
 	add("drydock", stockpile{sovereignCitadel: plan.Units})
+	// Verify all machine inputs against the same playable supply chain.
+	for id := firstContact; id <= lastContact; id++ {
+		_, q := deckPreview(t, yard, operator, id, workRequest{Action: "salvageCut", Page: "market", Mode: "berth", Count: 1})
+		if q.Quote.Key == "" || q.Quote.Changes[id] < 1 {
+			t.Fatal(id, q.Quote)
+		}
+		add("contacts", q.Quote.Changes)
+	}
+	makeOne := func(id int) {
+		run := desk.productionSheet(line, product(id), 1)
+		if run == nil || run.Service != "forge" || run.Why != "" || len(run.Inputs) == 0 {
+			t.Fatal(id, run)
+		}
+		for k := range run.Inputs {
+			if have[k] == "" {
+				t.Fatal("missing machine input", id, k)
+			}
+		}
+		add("machine", stockpile{id: run.Units})
+	}
+	for n := firstMachinePart; n <= lastMachinePart; n++ {
+		makeOne(n)
+	}
+	for n := 5350; n <= 5415; n++ {
+		if !fixedRelay(n) {
+			makeOne(n)
+		}
+	}
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -394,7 +422,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 528 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 573 || counts["machine"] != 36 || counts["contacts"] != 9 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

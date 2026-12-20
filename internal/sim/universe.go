@@ -216,7 +216,7 @@ func (l *ledger) validate(known map[string]string) error {
 			}
 		}
 		for i, b := range a.Vaults {
-			if !validPort(i) || b == nil || !b.Kits.valid(maxDeposit+maxListings*maxOrderSize) {
+			if !validPort(i) || b == nil || !b.Kits.stationInventory() {
 				return errors.New("invalid warehouse")
 			}
 			for k, n := range b.Parcels {

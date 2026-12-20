@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>接班冬湾船台</h2><p>先选一张完工单。两张收据都到手后，调齐船台和空间站的材料，签署第一座城塞的总装单。</p></div>${linkArrow(guide('shipwright-260'),'进入冬湾船台')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>一台增强器要拆掉什么</h2><p>从一片运算片开始，核对原型、回收材料和整张升级单的实际扣料。</p></div>${linkArrow(guide('precision-261'),'查看装备工艺')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

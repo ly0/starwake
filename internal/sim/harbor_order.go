@@ -334,7 +334,7 @@ func (t *workTx) prepare() {
 		}
 		stock := a.kits(q.Port)
 		for id, n := range q.Changes {
-			if product(id) == nil || n > 0 && stock[id] > maxDeposit-n {
+			if product(id) == nil || n > 0 && stock[id] > warehouseCeiling(id)-n {
 				q.Blocked = "站内仓储空间不足"
 				return
 			}

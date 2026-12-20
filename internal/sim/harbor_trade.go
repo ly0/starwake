@@ -110,13 +110,13 @@ func (t *workTx) tradePlan() string {
 		if buy {
 			changes[o.Owner] += total
 			q.Clear += qty * (price - o.Price)
-			if maker.clearing() > maxExcess-changes[o.Owner] || a.kits(port)[k] > maxDeposit-(n-q.Left+qty) {
+			if maker.clearing() > maxExcess-changes[o.Owner] || a.kits(port)[k] > warehouseCeiling(k)-(n-q.Left+qty) {
 				return "成交款或买方库存超过上限"
 			}
 		} else {
 			changes[o.Owner] += qty
 			q.Clear += total
-			if maker.kits(port)[k] > maxDeposit-changes[o.Owner] || maker.clearing() > maxExcess {
+			if maker.kits(port)[k] > warehouseCeiling(k)-changes[o.Owner] || maker.clearing() > maxExcess {
 				return "买方库存或待清算余额超过上限"
 			}
 		}

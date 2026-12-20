@@ -90,7 +90,21 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='districtParts'){
+  if(a.branch==='partsShop'){
+    if(a.fabrication){
+      headline='制造中心 · 精密机件'
+      hint='使用船台材料加工，每种机件都有独立的工程技能与批量上限。制造中心开工前可在市场核算原料。'
+      kit=Object.keys(a.fabrication.inputs).map(Number)
+    }else if(a.role==='recovered'){
+      headline='残骸拆检 · 精选回收'
+      hint='把打捞取得的残骸零件带回常规空间站。选择一项为主产物，另两类同组材料会一并入库。'
+      kit=[7336,6710]
+    }else{
+      headline='港务采购 · 研修合同'
+      hint='停靠空间站，购买合同或从玩家委托取得。每次科研中心升级消耗十份合同。'
+    }
+    for(const x of book.articles)if(x.fabrication?.inputs?.[a.id])next.push(x.id)
+  }else if(a.branch==='districtParts'){
     const block=a.role==='cell'
     const found=a.role==='flightLog'
     if(found){

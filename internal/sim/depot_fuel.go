@@ -10,9 +10,6 @@ const (
 	firstGrade    = 8414
 	lastGrade     = 8417
 	portBuilding  = 293
-	// A transfer can draw from a private store and a station in the same
-	// transaction. Neither inventory's own limit changes.
-	maxMaterialLine = maxDeposit * 2
 )
 
 // Fuel remains the total used by the power and scheduling logic. An old

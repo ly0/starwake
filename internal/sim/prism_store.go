@@ -330,7 +330,7 @@ func (t *workTx) acceptPrism(b prismDeposit) string {
 	} else {
 		q.Port = b.Port
 		if d.Want != 0 {
-			if seller.kits(b.Port)[d.Want] > maxDeposit-d.Units {
+			if seller.kits(b.Port)[d.Want] > warehouseCeiling(d.Want)-d.Units {
 				return "卖家物资堆叠已满"
 			}
 			q.Changes = stockpile{d.Want: -d.Units}

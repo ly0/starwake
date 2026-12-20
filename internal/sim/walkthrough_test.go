@@ -53,6 +53,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "componentLab" {
+		*clock = time.Now().Unix()
+		a, b, _ := machineShop(t, w, ids)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "deckWorks" {
 		*clock = time.Now().Unix()
 		a, b, _ := deckWorksPair(t, w, ids)

@@ -3168,3 +3168,15 @@
  .ct-desk .mill-filter {grid-template-columns:1fr auto}
  .ct-desk .mill-filter button {grid-column:1/-1}
 }
+
+/* A built unit is a consumed ingredient, not a free upgrade. */
+.ct-desk .mill-convert {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:3px 12px;background:#18374861;border-inline-start:2px solid #e5b66c;margin:8px 0;padding:9px}
+.ct-desk .mill-convert > span {display:flex;align-items:center}
+.ct-desk .mill-convert .ct-art {width:52px;height:52px;object-fit:contain}
+.ct-desk .mill-convert .ct-pads {grid-column:1/-1}
+.ct-desk .mill-successors {margin:8px 0}
+.ct-desk .mill-successors b {color:#98bfce;font-variant-numeric:tabular-nums}
+@container (max-width:550px) {
+  .ct-desk .mill-convert .ct-art {width:32px;height:32px}
+  .ct-desk .mill-convert > span {flex-direction:column}
+}

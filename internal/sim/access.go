@@ -63,7 +63,7 @@ var permitServices = []permitService{
 	{"dock", "停靠与系泊", false}, {"store", "个人仓储", false}, {"refit", "舰船整备", false},
 	{"exchange", "建筑交易所", true}, {"forge", "通用制造", true}, {"yard", "大型舰船制造", true},
 	{"drydock", "超级船坞", true}, {"invent", "发明", true}, {"refine", "提炼", true},
-	{"alloy", "复合反应", true}, {"polymer", "聚合反应", true}, {"serum", "生化反应", true},
+	{"alloy", "复合反应", true}, {"polymer", "混合反应", true}, {"serum", "生化反应", true},
 	{"passage", "跃桥通行", false}, {"beacon", "跃迁引导", false}, {"customs", "行星进出口", true},
 	{gunneryAccess, "驻港火控", false},
 	{"lunar", "月井交割", false}, {"reagents", "试剂安全仓与快速接入", false},

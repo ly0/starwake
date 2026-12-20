@@ -35,8 +35,8 @@ func checkWorkshopBills() {
 		}
 		active[v.ID] = true
 		if v.Batch[0] <= 0 || v.Batch[1] < 1 || v.Batch[2] != len(b.Inputs) || len(b.Inputs) == 0 ||
-			v.Batch[3] < 1 || v.Batch[3] > 1000 || v.Batch[1] > maxDeposit/v.Batch[3] ||
-			!b.Inputs.valid(min(maxDeposit, maxMaterialLine/v.Batch[3])) || !checkSubjects(b.Skills) {
+			v.Batch[3] < 1 || v.Batch[3] > batchLimit(v) || v.Batch[1] > maxDeposit/v.Batch[3] ||
+			!b.Inputs.validLines(v.Batch[3]) || !checkSubjects(b.Skills) {
 			panic(fmt.Sprintf("invalid workshop recipe %d", v.ID))
 		}
 		for k := range b.Inputs {
@@ -55,7 +55,7 @@ func checkWorkshopBills() {
 			panic("missing rig design")
 		}
 	}
-	if len(ready) != 235 {
+	if len(ready) != 334 {
 		panic("incomplete tooling inventory")
 	}
 	for id := wornPartStart; id <= decoderStrip; id++ {
@@ -93,7 +93,7 @@ type scrapCut struct {
 
 func (t *workTx) salvageCard() *salvageCard {
 	v := t.item
-	if v == nil || v.ID < wornPartStart || v.ID >= restoredPartStart {
+	if v == nil || ((v.ID < wornPartStart || v.ID >= restoredPartStart) && (v.ID < firstContact || v.ID > lastContact)) {
 		return nil
 	}
 	level := t.p.subject(40)
@@ -103,6 +103,20 @@ func (t *workTx) salvageCard() *salvageCard {
 	}
 	if t.local < 0 || !t.p.Docked || t.p.Citadel != 0 || shelterAddress(t.local) {
 		m.Port = -1
+	}
+	// Grade the contacts separately from bulk rig salvage. A single
+	// dismantling consumes the entire crate and returns its three
+	// compatible fractions. It cannot produce a second set of rig parts.
+	if v.ID >= firstContact {
+		m.Fee = 36
+		m.Yields = stockpile{}
+		for k := firstContact; k <= lastContact; k++ {
+			if product(k).n("sort") == v.n("sort") {
+				m.Yields[k] = 1 + level/3
+			}
+		}
+		m.Yields[v.ID] = 3 + level
+		return m
 	}
 	// The target receives 60%, the rest is distributed among compatible
 	// parts of the same workshop, deterministically in stock order. One
@@ -125,7 +139,7 @@ func (t *workTx) salvageCut() string {
 	r, p, q := t.req, t.p, t.q
 	m := t.salvageCard()
 	if m == nil || m.Port < 0 {
-		return "请选择待拆检的受损件并停靠常规空间站"
+		return "请选择可拆检的受损件或回收材料并停靠常规空间站"
 	}
 	if r.Count < 1 || r.Count > m.Limit || !slices.Contains([]string{"hold", "berth"}, r.Mode) {
 		return "请选择残骸零件的来源与拆检数量"

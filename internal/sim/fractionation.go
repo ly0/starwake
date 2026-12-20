@@ -239,7 +239,7 @@ func (t *workTx) fractionate() string {
 		return "请选择虹析岩、定向粗矿或月矿，每次最多 20 批"
 	}
 	for _, opt := range m.Assay {
-		if t.view.Stock[opt.Item]+n*opt.High > maxDeposit {
+		if t.view.Stock[opt.Item]+n*opt.High > warehouseCeiling(opt.Item) {
 			return fmt.Sprintf("请先腾出 %s 仓储空间或减少批次", product(opt.Item).Name)
 		}
 	}

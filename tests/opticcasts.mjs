@@ -2,22 +2,25 @@ import { game } from './harness.mjs'
 import { charter } from './chartpilot.mjs'
 import assert from 'node:assert/strict'
 
+const precision = process.argv.includes('--precision')
 const civic = process.argv.includes('--decks')
 const salvage = process.argv.includes('--salvage')
 const industrial = process.argv.includes('--industrial')
 const sequence = (start, n) => Array.from({ length: n }, (_, i) => start + i)
-const articles = civic
-  ? sequence(8388, 30)
-  : salvage
-    ? sequence(8341, 45)
-    : industrial
-      ? [5426, 5427, 5428, 5432, 5433, 5434, ...sequence(5446, 8), ...sequence(5488, 111)]
-      : sequence(5454, 34)
+const articles = precision
+  ? sequence(8419, 46)
+  : civic
+    ? sequence(8388, 30)
+    : salvage
+      ? sequence(8341, 45)
+      : industrial
+        ? [5426, 5427, 5428, 5432, 5433, 5434, ...sequence(5446, 8), ...sequence(5488, 111)]
+        : sequence(5454, 34)
 await game(
   async (pilot, errors) => {
     const a = await charter(pilot, 0, 1490, 948)
     await a.shortcut('market', 'r')
-    if (!industrial && !salvage && !civic) {
+    if (!industrial && !salvage && !civic && !precision) {
       await a.input('match', '驻防改装')
       await a.wait(() => document.querySelectorAll('.ct-lot').length === 34)
     }
@@ -27,7 +30,7 @@ await game(
       if (source && response.ok()) seen.add(+source[1])
     })
     for (const id of articles) {
-      if (industrial || salvage || civic) await a.input('match', id)
+      if (industrial || salvage || civic || precision) await a.input('match', id)
       await a.click('.ct-lot[data-id="' + id + '"]')
       await a.wait((i) => messages.workshop?.item === i, id)
       if (industrial) {
@@ -64,7 +67,8 @@ await game(
       const example = [
         5426, 5447, 5501, 5521, 5538, 5548, 5555, 5568, 5583, 5598, 5454, 5457, 5458, 5463, 5465, 5469,
         5470, 5479, 5487, 8341, 8342, 8356, 8360, 8361, 8363, 8375, 8383, 8385, 8388, 8389, 8393, 8394,
-        8395, 8397, 8399, 8401, 8403, 8405, 8412, 8414, 8416, 8417,
+        8395, 8397, 8399, 8401, 8403, 8405, 8412, 8414, 8416, 8417, 8419, 8424, 8429, 8431, 8434, 8435,
+        8441, 8443, 8450, 8454, 8455, 8457, 8460, 8463, 8464,
       ].includes(id)
       if (example) {
         await a.p.waitForTimeout(460)

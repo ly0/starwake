@@ -195,7 +195,7 @@ func (z *sector) recoverFreight(p *pilot, r *escapeReport, log *lossLog) {
 		stash := func(stock stockpile, src string) {
 			for _, k := range stock.ids() {
 				n := stock[k]
-				saved := min(n, max(0, maxDeposit-box.Kits[k]))
+				saved := min(n, max(0, warehouseCeiling(k)-box.Kits[k]))
 				if saved > 0 {
 					box.Kits.add(k, saved)
 				}

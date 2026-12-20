@@ -91,7 +91,7 @@ function destinationFor(a) {
   if(a.branch==='recipe'&&a.role==='matrixSheet')return jump('stead','定向反应',{product:a.id-8,yardTab:'mill'})
   if (a.branch==='districtParts' && a.role==='cell') return jump('stead','燃料舱',{product:a.id,yardTab:'rack',gradePick:a.id})
   if (a.role==='flightLog') return jump('survey','寻找防卫秘库',{signalPane:'scan'})
-  if(a.branch==='districtParts'||a.branch==='salvageParts') return jump('market',cutting(a)?'拆检残骸':a.fabrication?'生产工艺':'查看交易',{product:a.id,stall:hasWorkshop(a)?'tooling':'trade'})
+  if(a.branch==='districtParts'||a.branch==='salvageParts'||a.branch==='partsShop') return jump('market',cutting(a)?'拆检残骸':a.fabrication?'生产工艺':'查看交易',{product:a.id,stall:hasWorkshop(a)?'tooling':'trade'})
   if (a.role === 'isotope') return jump('stead', '跳跃燃料舱', { product: a.id, yardTab: 'jumps' })
   switch (a.group) {
     case 'drone':

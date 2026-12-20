@@ -134,7 +134,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 145 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3419 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 146 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3465 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}
@@ -226,7 +226,7 @@ func (s stockpile) litres() int {
 	v := 0
 	for k, n := range s {
 		a := product(k)
-		if a == nil || n < 0 || n > maxDeposit || n > 0 && a.Volume > (1<<52-v)/n {
+		if a == nil || n < 0 || n > warehouseCeiling(k)+maxListings*maxOrderSize || n > 0 && a.Volume > (1<<52-v)/n {
 			return 1 << 52
 		}
 		v += a.Volume * n

@@ -14,7 +14,7 @@ import { longitude, solarAction, solarCourt, stellarLabel, stellarLink } from '.
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel } from './yardmanifest.js'
 import { materialSelection, materialPanel, receiving } from './materialdesk.js'
-import { productionTraining } from './tooling.js'
+import { batchProblem, productionTraining } from './tooling.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
 import {depot} from './depot.js'
@@ -175,6 +175,7 @@ const traffic = (s, d, key = '') =>
           ? tab('castoff', '离港', {}, key)
           : berthButton(s, d, key) + act(inbound(d), 'yard', { ref: d.id }, key)
         : ''
+const runLimit = (a) => Math.max(1000, a?.batch?.[3] || 0)
 export function source(s, v) {
   const n = v.yardTab === 'mill' && !feedstock(v.product) ? 7135 : selectedType(s, v)
   const inspect = v.yardTab === 'anchorage' || v.yardTab === 'deploy' || (!v.yardTab && deployable(item(s, n)))
@@ -183,7 +184,7 @@ export function source(s, v) {
     ...(inspect ? { ...surveyParameters(v,n), ...siteQuery(v,n) } : v.yardTab==='relays'?{mode:'relays'}:v.yardTab==='schedules'?{mode:'schedules'}:v.yardTab==='archives'?{mode:'archives'}:v.yardTab==='workforce'?{mode:'workforce'}:{}),
     ticket: v.focusPost || 0,
     link: v.yardTab === 'lunar' ? v.moonPage || 0 : 0,
-    count: number(v, 'runs', 1, 1, 1000),
+    count: number(v, 'runs', 1, 1, runLimit(item(s,n))),
   }
 }
 function modes(y, d, model) {
@@ -976,8 +977,9 @@ function deals(s, v, b, y, d) {
 function workshop(s, v, b, y, d) {
   const k = selectedType(s, v),
     a = item(s, k),
-    n = number(v, 'runs', 1, 1, 1000),
+    n = number(v, 'runs', 1, 1, runLimit(a)),
     m = b.item === k && y.plan?.batches === n && y.plan
+  const invalid = batchProblem(v, 'runs', m?.ceiling || runLimit(a))
   const jobs = y.jobs || [],
     mine = jobs.filter((j) => j.user === s.id)
   const guard = accessAt(b, y, d)
@@ -985,7 +987,7 @@ function workshop(s, v, b, y, d) {
   const shortage = choice.pick?.missing && '请先补齐选定仓库中的原料'
   const valid = (a) =>
     a.group !== 'study' &&
-    a.role !== 'heart' &&
+    a.role !== 'heart' && ![5401,5402,5411].includes(a.id) &&
     !(a.id >= 5335 && a.id <= 5339) &&
     !(a.group === 'supply' && !a.fabrication && !hasKeel(a) && !['stores', 'partial','siegeStock','flak'].includes(a.branch)) &&
     a.branch !== 'prize' &&
@@ -996,7 +998,7 @@ function workshop(s, v, b, y, d) {
  ${title('设施生产', mine.length + ' 条占用')}
  ${shopChoice(s, v, b, y, 'make', valid, k, '产品')}
  ${badge(s, a, true)}
- ${pads(form('生产批次', qty(v, 'runs', 1, m?.ceiling || 1000)), tab('refresh', '计算配方', {}, 'small'), a.fabrication ? jump('market','生产工艺',{product:a.id,stall:'tooling',fields:{shopRuns:n,match:String(a.id)}},'small') : '', learn(a.id, '市场', 'small'))}
+ ${pads(form('生产批次', qty(v, 'runs', 1, m?.ceiling || runLimit(a), 1, '生产批次')), tab('refresh', '计算配方', {}, 'small'), a.fabrication ? jump('market','生产工艺',{product:a.id,stall:'tooling',fields:{shopRuns:n,match:String(a.id)}},'small') : '', learn(a.id, '市场', 'small'))}
  ${
    m
      ? `${m.baseSeconds ? assemblyHeading(s,m,true)+preflight(s,b,a) : `<div class="ct-facts">
@@ -1007,8 +1009,8 @@ function workshop(s, v, b, y, d) {
  </div>`}
  ${productionTraining(s,b,a)}
  ${productionPanel(s,m.performance)}
- ${note(esc(m.why || guard), 'caution')}
- ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count:n, ...choice.params }, a.id, 'primary', guard || m.why || shortage || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
+ ${note(esc(invalid || m.why || guard), 'caution')}
+ ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count:n, ...choice.params }, a.id, 'primary', invalid || guard || m.why || shortage || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`
      : note(b.item === k && b.request.count === n ? '该商品无法通过本设施制造。' : '正在计算材料需求…')
  }
  </div>

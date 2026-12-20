@@ -24,7 +24,7 @@ lines = {
     'drone': '无人机与舰载机 harvest/采掘无人机 patrol/战术无人机 spectrum/电子无人机 tender/后勤无人机 tug/截能无人机 scrap/打捞无人机 fighter/舰载机 mixed/复合无人机',
     'planet': '行星基础设施 center/行星指挥中心 orbit/轨道设施',
     'study': '进阶技能书 piloting/航行与指挥 fab/工业与工程 biology/生体与克隆 flying/无人机控制 cosmos/深空勘探 geology/行星开发',
-    'supply': '行星物资与燃料 raw/原生物质 primary/一次加工 compound/复合材料 advanced/精制部件 system/高阶设施 stores/站务物料 siegeStock/城防弹药 flak/城防破片弹 relayCode/城防脚本 isotopes/跳跃燃料 phaseOre/裂隙原料 drillGlass/采矿晶体 crystal/基础矿物 partial/定向粗矿 recipe/反应配方 dispatch/边卫情报 lunarFeed/月矿原料 lunarPress/压缩月矿 salts/月矿产物 wellParts/月井组件 keelMaterials/船台材料 keelPieces/旗舰部件 keelPatterns/船台图匣 salvageParts/打捞与装配件 districtParts/空港分段与补给',
+    'supply': '行星物资与燃料 raw/原生物质 primary/一次加工 compound/复合材料 advanced/精制部件 system/高阶设施 stores/站务物料 siegeStock/城防弹药 flak/城防破片弹 relayCode/城防脚本 isotopes/跳跃燃料 phaseOre/裂隙原料 drillGlass/采矿晶体 crystal/基础矿物 partial/定向粗矿 recipe/反应配方 dispatch/边卫情报 lunarFeed/月矿原料 lunarPress/压缩月矿 salts/月矿产物 wellParts/月井组件 keelMaterials/船台材料 keelPieces/旗舰部件 keelPatterns/船台图匣 salvageParts/打捞与装配件 districtParts/空港分段与补给 partsShop/精密机件与回收材料',
     'electronic': '舰载电子战 restraint/推进干扰 exposure/感应与标记 scramble/火控干扰 counter/反制与推进',
     'rift': '深空勘探 refraction/深渊重构剂 filament/深渊引线 kit/探测与分析 prize/深空产物 seal/单批蓝图匣',
 }
@@ -57,7 +57,7 @@ static/静电矩阵 dazzle/眩光阵列 slow/牵引干涉 wall/脉冲屏障 halt
 drain/偏流栅 repel/近场排斥器 cell/电容列阵 feed/回充导轨 shell/复合装甲
 rampart/穹顶守卫 bastion/泊位防线 picket/近域哨戒 star/恒星卫队 amp/驻防调谐板
 drydock/巨构船台 forge/制造中心 yard/重载船台 invent/原型工坊 library/科研中心 exchange/区域交易所 clones/克隆中心
-refine/提炼中心 beacon/航标广播 passage/桥接服务 barrier/禁航帷幕 drill/月岩开采 polymer/聚合反应炉 alloy/混合反应炉 serum/生化反应炉 heart/中枢核心
+refine/提炼中心 beacon/航标广播 passage/桥接服务 barrier/禁航帷幕 drill/月岩开采 polymer/混合反应炉 alloy/复合反应炉 serum/生化反应炉 heart/中枢核心
 """)
 rigs = words("ore/矿物回收 lunar/月矿生产 react/反应效率 aegis/防护协调 materials/材料节约 tools/流水线提速 fee/作业成本")
 bio = words("""
@@ -697,7 +697,9 @@ import tooling
 tooling.install(offer,courses,folio,keel_jobs)
 import gantry
 gantry.install(offer,courses,folio)
-edition = dict(version=145,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
+import component_lab
+component_lab.install(offer,folio)
+edition = dict(version=146,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'
 if __name__=='__main__':

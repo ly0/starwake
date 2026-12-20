@@ -66,7 +66,7 @@ function ingredient(s, b, d, m, route, id, need) {
   const recipe = a.branch === 'keelPieces' || !!a.fabrication
   const next = recipe
     ? jump('stead', '制造', { product: id, focusPost: d.id, yardTab: 'workshop' }, 'small text')
-    : a.role === 'worn'
+    : a.role === 'worn' || a.branch === 'partsShop' && a.role === 'recovered'
       ? jump('market', '拆检', { product: id, stall: 'tooling' }, 'small text')
       : ''
   const after = base === need ? num(need) : ' <del>' + num(base) + '</del> ' + num(need)
