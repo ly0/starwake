@@ -256,25 +256,9 @@ func (t *workTx) yardPlan() string {
 		q.Label = "锁入核心 · 15 分钟后启动"
 		q.Warning = "核心将随建筑绑定，解锚时退回"
 	case "yardFuel", "yardDrain":
-		if x.well() && x.Reinforced > now {
-			return "强化期间燃料舱锁闭"
-		}
-		if v == nil || v.Branch != "stores" || v.Role != "fuel" || r.Count < 1 || !x.fixed() && !x.starbase() && !x.regional() {
-			return "请选择封装燃料块和数量"
-		}
-		n := r.Count
-		q.Label = fmt.Sprintf("燃料舱入库 · %d 块", n)
-		if r.Action == "yardDrain" {
-			q.Label = "取出备用燃料"
-			n = -n
-		}
-		if x.Fuel+n < 0 || x.Fuel+n > maxDeposit {
-			return "燃料舱库存不足或超过容量"
-		}
-		if why := t.supplyStead(x, v.ID, -n); why != "" {
+		if why := t.moveBlocks(x); why != "" {
 			return why
 		}
-		x.Fuel += n
 	case "yardIgnite":
 		if !x.starbase() || !x.built(now) || x.PaidTo > 0 || x.Retirement != 0 {
 			return "需要已锚定且尚未供能的控制塔"
@@ -282,7 +266,7 @@ func (t *workTx) yardPlan() string {
 		if n := x.rate(); n < 1 || x.Fuel < n {
 			return "燃料不足一小时"
 		} else {
-			x.Fuel -= n
+			x.burnBlocks(n)
 		}
 		x.PaidTo = now + 3600
 		x.Cold = 0
@@ -441,8 +425,8 @@ func (t *workTx) yardPlan() string {
 				return why
 			}
 		}
-		if x.Fuel > 0 {
-			if why := t.supplyStead(x, pickArticle("stores", "fuel"), x.Fuel); why != "" {
+		for id, count := range x.blockStacks() {
+			if why := t.supplyStead(x, id, count); why != "" {
 				return why
 			}
 		}

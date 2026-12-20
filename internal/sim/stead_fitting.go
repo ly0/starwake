@@ -362,7 +362,7 @@ func (t *workTx) adjustPlant(x *stead) string {
 					if x.Fuel < fuel {
 						return fmt.Sprintf("启用需要 %d 块燃料，燃料舱还缺 %d 块", fuel, fuel-x.Fuel)
 					}
-					x.Fuel -= fuel
+					x.burnBlocks(fuel)
 					q.Warning = fmt.Sprintf("启用立即消耗 %d 块燃料，此后每小时消耗 %d 块", fuel, x.fuelNeed(v, false))
 					if x.signalTower() {
 						q.Warning += x.radioTerms()

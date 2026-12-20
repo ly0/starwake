@@ -25,25 +25,20 @@ import {
   when,
 } from './chartkit.js'
 import { outerDigits } from './reach.js'
+import {depot} from './depot.js'
 import { plate } from './batchcard.js'
 
-function stores(s, v, b, y, d, source, stock, shop, id) {
-  const ore = item(s, id),
-    a = item(s, d.item).stats
-  const gas = id === 7083,
-    qtyKey = gas ? 'wellGas' : 'wellBlocks',
-    unit = gas ? a.gasUse : a.primeBlocks
-  const amount = number(v, qtyKey, unit, 1, 10000000),
-    have = stock(b, y, id)
-  const saved = gas ? y.well.gas || 0 : y.settings.fuel || 0
-  const free = saved - (gas && d.warm ? a.gasUse : 0),
-    req = { ticket: d.id, count: amount }
+function gasStore(s, v, b, y, d, source, stock) {
+  const id = 7083, ore = item(s, id), a = item(s, d.item).stats
+  const amount = number(v, 'wellGas', a.gasUse, 1, 10000000)
+  const have = stock(b, y, id), saved = y.well.gas || 0, free = saved - (d.warm ? a.gasUse : 0)
+  const req = { ticket: d.id, count: amount }
   return `<div class="ct-card">
- ${title(gas ? '熔核气舱' : '燃料舱', gas ? num(a.gasUse) + ' 份 / 小时' : num(a.autoFuel) + ' 块 / 小时')}
+ ${title('熔核气舱', num(a.gasUse) + ' 份 / 小时')}
  <div class="ct-luna-stratum">${plate(ore)}<div>${learn(id, names(s, id), 'text small')}<small>${b.docked ? '站内可用' : '随舰携带'}　${num(have)}</small></div>
  <strong>${num(saved)}</strong></div>
- ${pads(form(gas ? '份数' : '块数', qty(v, qtyKey, unit, 10000000, 1, gas ? '熔核气份数' : '燃料块数')), quote('注入', gas ? 'yardGas' : 'yardFuel', req, id, 'primary', source || (amount > have ? '库存不足' : '')), quote('抽取', gas ? 'yardVent' : 'yardDrain', req, id, '', source || (amount > free ? '余量不足或已预留' : '')))}
- ${gas ? pads(learn(7083, '市场采购'), jump('planet', '轨道吊港', { body: d.planet })) : shop(s, b, y, ore, amount)}
+ ${pads(form('份数', qty(v, 'wellGas', a.gasUse, 10000000, 1, '熔核气份数')), quote('注入', 'yardGas', req, id, 'primary', source || (amount > have ? '库存不足' : '')), quote('抽取', 'yardVent', req, id, '', source || (amount > free ? '余量不足或已预留' : '')))}
+ ${pads(learn(7083, '市场采购'), jump('planet', '轨道吊港', { body: d.planet }))}
  </div>`
 }
 function product(s, v, b, y, d, why, id) {
@@ -126,7 +121,7 @@ export function automatedWell(s, v, b, y, d, source, stock, shop) {
  ${ids.map((id) => product(s, v, b, y, d, source, id)).join('')}
  ${note('只回收月矿原料，未满一份的余量自动结转。' + (d.admin ? ' 停收某种原料不会增加其他产量。' : ''))}
  </div></div>
- <div>${d.admin ? stores(s, v, b, y, d, source, stock, shop, 7017) + stores(s, v, b, y, d, source, stock, shop, 7083) : ''}
+ <div>${d.admin ? '<div class="ct-card">'+ title('燃料舱',num(a.stats.autoFuel)+' 块 / 小时') + depot(s,v,b,y,d,source,stock,shop,true)+'</div>' + gasStore(s,v,b,y,d,source,stock) : ''}
  <div class="ct-card">${title('卫星锚地', esc(d.title))}
  ${pads(d.realm === y.system ? jump('survey', '月面取样', { signalPane: 'moon', toMoon: d.planet + '-' + d.moon }) : '', tab('postTab', '矿物加工', { k: 'mill', product: ids[0] }), tab('postTab', '总览', { k: 'home' }))}
  ${note('强化结束后，请到现场修满护盾或装甲，另行启动服务。解除锚定需 3 天，先修复、停机并取空物资。')}

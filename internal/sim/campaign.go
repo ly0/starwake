@@ -416,10 +416,13 @@ func (w *World) retireTitle(x *stead, now int64, why string) {
 	v := x.clone()
 	v.Parts = nil
 	v.Fuel = 0
+	v.FuelMix = fuelLedger{}
 	h.evacuate(v, now)
 	loot := stockpile{}
-	if x.Fuel > 0 && rand.IntN(2) == 0 {
-		loot.add(pickArticle("stores", "fuel"), x.Fuel)
+	for id, n := range x.blockStacks() {
+		if rand.IntN(2) == 0 {
+			loot.add(id, n)
+		}
 	}
 	for _, m := range x.Parts {
 		if rand.IntN(2) == 0 {

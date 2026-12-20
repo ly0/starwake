@@ -321,20 +321,6 @@ func TestSupplyOrigins(t *testing.T) {
 		denyDeck(t, world, officer, k, r)
 		add("archive", stockpile{k: v.Stock[k]})
 	}
-	// The manufacturing line uses obtainable components, not a dealer item.
-	xl := *x
-	xl.Item = 5343
-	xl.Parts = []hardpoint{{Item: 5405, On: true, Done: *now}}
-	plan := tx.productionSheet(&xl, product(sovereignCitadel), 1)
-	if plan == nil || plan.Service != "drydock" || plan.Why != "" || plan.Units != 1 || len(plan.Inputs) != 23 {
-		t.Fatal("singular production", plan)
-	}
-	for k := range plan.Inputs {
-		if have[k] == "" {
-			t.Fatal("unobtainable citadel material", k)
-		}
-	}
-	add("drydock", stockpile{sovereignCitadel: plan.Units})
 	// The recovery desk consumes ordinary salvage. Reuse its server quote
 	// and require every subsequent operation to use previously sourced parts.
 	yard := New()
@@ -360,6 +346,45 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 		add("workshop", stockpile{id: run.Units})
 	}
+	// Start with genuine cache yields. Assemble fuel and the old credential
+	// before the marked decks and the unique capital drydock bill.
+	for i := 0; i < 2500 && have[oldHarborLog] == ""; i++ {
+		relic := h.createSite(SectorCount+1524, derelict, 5, *now)
+		for j := 0; j < 5; j++ {
+			if relic.Caches&(1<<j) != 0 {
+				add("derelict", relic.contents(j))
+			}
+		}
+	}
+	parts := []int{firstGrade, firstGrade + 1, firstGrade + 2, lastGrade, harborPass}
+	for k := firstSection; k < harborPass; k++ {
+		parts = append(parts, k)
+	}
+	for _, n := range parts {
+		plan := desk.productionSheet(line, product(n), 1)
+		if plan == nil || plan.Service != "forge" || plan.Why != "" || len(plan.Inputs) == 0 {
+			t.Fatal("port production", n, plan)
+		}
+		for k := range plan.Inputs {
+			if have[k] == "" {
+				t.Fatal("unobtainable deck input", n, k)
+			}
+		}
+		add("civic", stockpile{n: plan.Units})
+	}
+	xl := *line
+	xl.Item = 5343
+	xl.Parts = []hardpoint{{Item: 5405, On: true, Done: desk.now}}
+	plan := desk.productionSheet(&xl, product(sovereignCitadel), 1)
+	if plan == nil || plan.Service != "drydock" || plan.Why != "" || plan.Units != 1 || len(plan.Inputs) != 23 {
+		t.Fatal("singular production", plan)
+	}
+	for k := range plan.Inputs {
+		if have[k] == "" {
+			t.Fatal("unobtainable citadel material", k)
+		}
+	}
+	add("drydock", stockpile{sovereignCitadel: plan.Units})
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -369,7 +394,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 506 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 528 || counts["civic"] != 21 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

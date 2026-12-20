@@ -90,7 +90,23 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='salvageParts'){
+  if(a.branch==='districtParts'){
+    const block=a.role==='cell'
+    const found=a.role==='flightLog'
+    if(found){
+      headline='余烬船坞 · 防卫秘库'
+      hint='在学区外扫描难度 3 级或以上的防卫秘库。清除守卫后破解容器，每个容器有 0.9% 的机会发现黑匣，重复扫描不改变结果。'
+      kit=[7071]
+    }else if(a.fabrication){
+      headline=block?'制造中心 · 同位素燃料':a.role==='oldPass'?'制造中心 · 旧港通行卡':'制造中心 · 站体分段'
+      hint=block?'可与其他品种混装于城塞、造船坞、精炼厂和快速部署站。控制塔需要匹配的品种。每批 40 块。':'按工业页工艺单生产，优先核对分段和上游行星原料。本站库存可在工艺单抵扣。'
+      kit=Object.keys(a.fabrication.inputs).map(Number)
+    }else{
+      headline='港务采购 · 站务补给'
+      hint='停靠常规空间站后购买，或从玩家委托取得。'
+    }
+    for(const x of book.articles)if(x.fabrication?.inputs?.[a.id]||x.stats?.block===a.id)next.push(x.id)
+  }else if(a.branch==='salvageParts'){
     if(a.role==='worn'){
       headline='残骸拆检 · 受损件'
       hint='回收残骸零件后停靠常规空间站，打开拆检残骸。可用本站仓库或随舰货舱中的零件。'
@@ -189,7 +205,7 @@ export function originOf(book, a) {
   } else if (a.id === 5340) {
     headline = '工业制造 · 全服同时限一座'
     hint = '从玩家取得成品，或在已上线巨构船台的设施内下达工业订单。锚定、运营和解锚期间均占用全服名额。'
-    kit = [5343, 5405]
+    kit = [5343, 5405,8404,8405,8418]
   } else if (a.role==='denseGoods') {
     const gas=a.id===7712
     const press=gas?'pressGas':a.id===7710?'pressIce':'pressRock'

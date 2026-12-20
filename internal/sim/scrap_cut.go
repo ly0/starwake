@@ -14,8 +14,9 @@ const (
 )
 
 type workshopBill struct {
-	Inputs stockpile `json:"inputs"`
-	Skills preflight `json:"skills"`
+	Service string    `json:"service,omitempty"`
+	Inputs  stockpile `json:"inputs"`
+	Skills  preflight `json:"skills"`
 }
 
 func checkWorkshopBills() {
@@ -35,7 +36,7 @@ func checkWorkshopBills() {
 		active[v.ID] = true
 		if v.Batch[0] <= 0 || v.Batch[1] < 1 || v.Batch[2] != len(b.Inputs) || len(b.Inputs) == 0 ||
 			v.Batch[3] < 1 || v.Batch[3] > 1000 || v.Batch[1] > maxDeposit/v.Batch[3] ||
-			!b.Inputs.valid(maxDeposit/v.Batch[3]) || !checkSubjects(b.Skills) {
+			!b.Inputs.valid(min(maxDeposit, maxMaterialLine/v.Batch[3])) || !checkSubjects(b.Skills) {
 			panic(fmt.Sprintf("invalid workshop recipe %d", v.ID))
 		}
 		for k := range b.Inputs {
@@ -47,11 +48,14 @@ func checkWorkshopBills() {
 	for i := range harbors.Articles {
 		v := &harbors.Articles[i]
 		visit(v)
+		if v.Role == "tower" && (v.n("block") < firstGrade || v.n("block") > lastGrade) {
+			panic("unknown tower fuel")
+		}
 		if v.Group == "rig" && v.Fabrication == nil {
 			panic("missing rig design")
 		}
 	}
-	if len(ready) != 201 {
+	if len(ready) != 235 {
 		panic("incomplete tooling inventory")
 	}
 	for id := wornPartStart; id <= decoderStrip; id++ {

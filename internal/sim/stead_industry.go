@@ -31,6 +31,17 @@ type assemblyPlan struct {
 
 func factoryDomain(v *article) (string, int) {
 	if v.Fabrication != nil {
+		if v.Fabrication.Service != "" {
+			if v.Fabrication.Service == "drydock" {
+				return "drydock", 18
+			}
+			if v.Branch == "relay" {
+				return "forge", 16
+			}
+			if v.Group == "base" {
+				return "forge", 12
+			}
+		}
 		if v.Group == "rig" {
 			return "forge", 6
 		}
@@ -266,7 +277,7 @@ func (t *workTx) facilityOperation(x *stead) string {
 		}
 		total := 0
 		for _, n := range m.Inputs {
-			if n < 1 || n > maxDeposit {
+			if n < 1 || n > maxMaterialLine {
 				return "单批原料过多，请减少生产批次"
 			}
 			total += n

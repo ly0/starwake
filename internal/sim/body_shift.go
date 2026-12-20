@@ -112,7 +112,7 @@ func (w *World) takeBridge(p *pilot, h *clearingHouse, c Command, now int64) str
 		return "跃桥的储备燃料不足"
 	}
 	copy := x.clone()
-	copy.Fuel -= cost
+	copy.burnBlocks(cost)
 	h.publishYard(copy)
 	w.shiftRealm(p, mouth{y.Realm, y.Way}, 3)
 	p.beginHandover("bridge")

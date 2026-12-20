@@ -94,7 +94,7 @@ func TestWorkshopBillInventory(t *testing.T) {
 	count := 0
 	for i := range harbors.Articles {
 		a := harbors.Articles[i]
-		if a.Fabrication == nil {
+		if a.Fabrication == nil || a.Fabrication.Service != "" {
 			continue
 		}
 		count++

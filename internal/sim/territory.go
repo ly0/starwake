@@ -15,7 +15,7 @@ func TerritoryData() []byte { return harborData }
 const (
 	articleStart = 5000
 	tradeCeiling = 999_999_999
-	subjectCount = 293
+	subjectCount = 294
 )
 
 type preflight [][2]int
@@ -134,7 +134,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 144 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3388 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 145 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3419 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}

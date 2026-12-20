@@ -92,6 +92,11 @@ func (s surveySite) contents(i int) stockpile {
 	if kind == dataVault && riftMix(int(s.ID), i)%2 == 0 {
 		result.add(byBranch["filament"][int(riftMix(i, int(s.ID))%5)*7+1], 1)
 	}
+	// Only a sealed derelict beyond the starter systems can hold the
+	// old harbor flight log. Scanning the same can again never rerolls.
+	if kind == derelict && s.Tier >= 3 && !schoolSpace(s.Realm) && riftMix(int(s.ID)+58013, i+713)%1000 < 9 {
+		result.add(oldHarborLog, 1)
+	}
 	s.pulseLot(result, i)
 	s.bonusCargo(result, i)
 	return result

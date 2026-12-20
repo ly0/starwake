@@ -3142,3 +3142,29 @@
  .ct-desk .mill-need {padding:6px 3px;gap:5px}
  .ct-desk .mill-need .ct-pads{display:flex;flex-direction:column}
 }
+.depot-desk {min-width:0; margin-top:9px;container-type:inline-size}
+.depot-desk .depot-bin, .depot-legend {display:grid;width:100%;grid-template-columns:30px minmax(68px,1fr) repeat(2,minmax(42px,24%));align-items:center;min-width:0;gap:3px;text-align:left;font-size:12px;line-height:1.3;border:1px solid transparent;background:rgba(89,136,151,.047);padding:3px 6px;margin-top:2px;min-height:31px;white-space:normal}
+.depot-desk .depot-bin.selected{background:#183547;border-color:#406371;color:#cdf5ff}
+.depot-desk .depot-bin:hover{border-color:#78bdd5;background:#1f4154}
+.depot-desk .depot-bin img{width:28px;height:28px;object-fit:contain}
+.depot-legend{color:#89a2b2;background:transparent;font-size:11px;min-height:0}
+.depot-legend span:first-child{grid-column:span 2}
+.depot-legend span:not(:first-child),.depot-bin b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:500}
+.depot-bin b:last-child {color:#89dabf}
+@container (max-width:265px){.depot-desk .depot-bin,.depot-legend{font-size:11px;grid-template-columns:22px minmax(45px,1fr) repeat(2,25%);padding-inline:2px}.depot-desk .depot-bin img{width:21px}}
+.ct-desk .mill-part > span:first-child {display:flex;gap:8px;min-width:0;align-items:center}
+.ct-desk .mill-part .ct-art{width:36px;height:36px;object-fit:contain;flex:none}
+.ct-desk .mill-need.mill-part {grid-template-columns:minmax(0,1fr) minmax(48px,23%) minmax(76px,28%)}
+.ct-desk .mill-totals{padding:5px 8px;border-left:2px solid #77c9d6;background:#2f91c119}
+@container (max-width:440px){
+ .ct-desk .mill-part .ct-art{display:none}
+ .ct-desk .mill-need.mill-part{grid-template-columns:minmax(0,1fr) minmax(36px,35%)}
+ .ct-desk .mill-part .ct-pads{grid-column:1/-1;flex-direction:row;gap:0 5px}
+}
+.ct-desk .mill-filter {display:grid;grid-template-columns:minmax(94px,1fr) auto auto;gap:8px;align-items:center;margin:7px 0 12px;min-width:0}
+.ct-desk .mill-filter input {min-width:0;width:100%}
+.ct-desk .mill-filter small {color:#8fa8ba;white-space:nowrap}
+@container (max-width:320px){
+ .ct-desk .mill-filter {grid-template-columns:1fr auto}
+ .ct-desk .mill-filter button {grid-column:1/-1}
+}

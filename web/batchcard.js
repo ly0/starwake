@@ -52,7 +52,7 @@ export function entries(s) {
           common[a.group],
           rigTags(a),workcellTags(a),
           a.branch==='salvageParts'?'打捞与装配件 残骸拆检 '+({worn:'受损件 打捞残件',restored:'修复件 完好件',tool:'装配机械臂',cipher:'校验片'}[a.role]||''):'',
-          a.fabrication?'生产工艺 制造中心':'',
+          a.fabrication?'生产工艺 '+(a.fabrication.service==='drydock'?'巨构船台':'制造中心'):'',
           panelTip(a)?.tags,
           a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):
@@ -93,6 +93,7 @@ export const preflight = (s, b, a) =>
     : '无技能要求'
 
 export const statNames = {
+  block:'专用燃料',
   reserveGJ:'基础电容',refillMS:'电容回充时间',cellTime:'回充时间修正',filterM:'信号半径基准',salvoUnits:'每轮弹耗',flakPct:'破片伤害倍率',
   fieldBonus:'制导炸弹周期缩短',radarRes:'建筑扫描分辨率',reloadMS:'装填时间',family:'匹配机架',exponent:'伤害衰减指数',expansion:'爆炸速度',band:'每类伤害',
   neutralGJ:'最大毁电量',signatureM:'信号半径增加',explosionRadius:'爆炸半径',
@@ -460,7 +461,7 @@ export function statValue(s, a, key, n) {
   if (key === 'cycleMS' || key === 'recastMS') return dots(n/1000) + ' 秒'
   if (key === 'pressRange') return '+' + dots(n) + '%'
   if (key === 'reachM' || key === 'lossM') return dots(n/1000, 2) + ' km'
-  if (key === 'fuelItem') return esc(s.products?.articles[n-5000]?.name || String(n))
+  if (key === 'fuelItem' || key==='block') return esc(s.products?.articles[n-5000]?.name || String(n))
   if (key === 'fuelCount') return num(n)+' 单位'
   if (key === 'chargeType') return ({1774:'装甲脉冲',1773:'信息脉冲',1771:'采矿脉冲',1769:'护盾脉冲',1772:'机动脉冲'})[n] || String(n)
   if (key === 'draw') return n + ' GJ'

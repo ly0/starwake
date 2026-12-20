@@ -17,6 +17,7 @@ import { materialSelection, materialPanel, receiving } from './materialdesk.js'
 import { productionTraining } from './tooling.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
+import {depot} from './depot.js'
 import { automatedWell, wellMount } from './welldesk.js'
 import { citadel, dockIssue, dockLabel } from './citadel.js'
 import { lunarWorks } from './lunardesk.js'
@@ -48,7 +49,6 @@ import {
   item,
   names,
   caption,
-  pickItem,
   rowItems,
   loadOf,
   pileSize,
@@ -696,16 +696,13 @@ function generator(s, v, b, y, d, m) {
     source = accessAt(b, y, d),
     core = m.stats?.key
   const k = core ? s.products.articles.find((a) => a.role === 'heart' && a.stats.key === core) : null
-  const fuel = pickItem(s, 'stores', 'fuel'),
-    count = number(v, 'blocks', 100, 1, 10000)
   if (!core && m.role !== 'tower' && m.branch !== 'relay') return ''
   const span = y.rate ? Math.max(0, x.paid - s.now()) + Math.floor(x.fuel / y.rate) * 3600 : 0
   return `<div class="ct-card">
  ${title('核心与动力', d.ready && d.warm ? '供能中' : esc(d.phase))}
  ${k ? line(s, k, x.kernel ? note('已锁入', 'ct-good') : work('锁入核心', 'yardCore', d, {}, k.id, 'primary', source || (d.anchor > s.now() ? '锚定中' : !fieldStock(b, y, k.id) ? '缺少核心' : '')), '核心规格 ' + core) + (!x.kernel ? localSale(s, b, y, k) : '') : ''}
  <div class="ct-stats">${stat('燃料储备', num(x.fuel))}${stat('消耗', num(y.rate) + ' / h')}${stat('预计可用', span ? remaining(span) : '—')}</div>
- ${pads(form('燃料块', qty(v, 'blocks', 100, 10000)), work('注入', 'yardFuel', d, { count }, fuel.id, 'primary', source || (fieldStock(b, y, fuel.id) < count && '库存不足')), work('抽取', 'yardDrain', d, { count }, fuel.id, '', source || (x.fuel < count && '储量不足')), m.role === 'tower' && !d.warm ? work('启动控制塔', 'yardIgnite', d, {}, 0, '', source) : '')}
- ${localSale(s, b, y, fuel, count)}
+ ${depot(s,v,b,y,d,source,fieldStock,localSale)}
  </div>`
 }
 import {workcellIssue, workcellPreview, productionPanel} from './workcell.js'

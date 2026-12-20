@@ -99,12 +99,12 @@ func (x *stead) pumpStep(now int64) {
 	}
 	a.Turns += int64(limit)
 	a.Gas -= limit * gas
-	x.Fuel -= max(0, limit-1) * fuel
+	x.burnBlocks(max(0, limit-1) * fuel)
 	if limit < due || x.Fuel < fuel || a.Gas < gas || !x.pumpFits(rates, 1) {
 		x.powerOff(last + int64(max(0, limit-1))*sec)
 		return
 	}
-	x.Fuel -= fuel
+	x.burnBlocks(fuel)
 	x.PaidTo = last + int64(limit)*sec
 }
 func maxFittingCycles(limit int, fits func(int) bool) int {
@@ -242,7 +242,7 @@ func (t *workTx) automaticMoon(x *stead) string {
 		if !x.pumpFits(x.pumpRates(), 1) {
 			return "月井产物舱没有足够空间"
 		}
-		x.Fuel -= charge
+		x.burnBlocks(charge)
 		x.PaidTo = now + int64(base.n("wellCycle"))
 		x.Cold = 0
 		q.Label = "启动内置月井"

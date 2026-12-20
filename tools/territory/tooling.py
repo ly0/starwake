@@ -203,7 +203,7 @@ def extract(root, rows):
 def assign(row, secs, qty, limit, inputs, skills):
     assert 0 < secs and 0 < qty and 0 < limit <= 1000
     assert len(dict(inputs)) == len(inputs) > 0 and all(
-        0 < x * limit <= 10_000_000 and id != row["id"] for id, x in inputs
+        0 < x <= 10_000_000 and x * limit <= 20_000_000 and id != row["id"] for id, x in inputs
     )
     row["batch"] = [secs, qty, len(inputs), limit]
     row["fabrication"] = {"inputs": dict(inputs), "skills": skills}

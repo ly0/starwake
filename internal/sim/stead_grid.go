@@ -583,7 +583,12 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 		}
 	}
 	if x.Fuel > 0 {
-		free.add(pickArticle("stores", "fuel"), max(1, x.Fuel/2))
+		// Preserve the old half-stock salvage budget and return the actual grades.
+		rest := *x
+		rest.burnBlocks(x.Fuel - max(1, x.Fuel/2))
+		for id, n := range rest.blockStacks() {
+			free.add(id, n)
+		}
 	}
 	pack(x.Owner, 0, free, true)
 }

@@ -37,7 +37,7 @@ import {
 import { plate, entries, preflight, badge, dataSheet } from './batchcard.js'
 import { hops } from './parceldata.js'
 import { buildPanel, hasKeel, buildRoute, planPill } from './yardmanifest.js'
-import {cutting,hasWorkshop,shopButton,toolingPanel} from './tooling.js'
+import {cutting,downloadPlan,hasWorkshop,shopButton,toolingPanel} from './tooling.js'
 import { originOf, plantPlan } from './provenance.js'
 import { stars, regions,atShelter } from './galaxy.js'
 import { isolated } from './reach.js'
@@ -89,6 +89,9 @@ function destinationFor(a) {
   if (a.role==='archiveKey')return jump('stead','边卫栖舱',{product:5034,yardTab:'deploy'})
   if(a.id===7074||a.id>=7135&&a.id<=7153)return jump('stead',a.id===7074?'气体分馏':'矿物加工',{product:a.id,yardTab:'mill'})
   if(a.branch==='recipe'&&a.role==='matrixSheet')return jump('stead','定向反应',{product:a.id-8,yardTab:'mill'})
+  if (a.branch==='districtParts' && a.role==='cell') return jump('stead','燃料舱',{product:a.id,yardTab:'rack',gradePick:a.id})
+  if (a.role==='flightLog') return jump('survey','寻找防卫秘库',{signalPane:'scan'})
+  if(a.branch==='districtParts'||a.branch==='salvageParts') return jump('market',cutting(a)?'拆检残骸':a.fabrication?'生产工艺':'查看交易',{product:a.id,stall:hasWorkshop(a)?'tooling':'trade'})
   if (a.role === 'isotope') return jump('stead', '跳跃燃料舱', { product: a.id, yardTab: 'jumps' })
   switch (a.group) {
     case 'drone':
@@ -498,6 +501,15 @@ export function action(cmd, x, c) {
     })
     return c.refresh()
   }
+  if (cmd==='downloadPlan')return downloadPlan(c.s,v)
+  if (cmd==='shopBuy'){
+    const buy=new Set(v.shopOwner===v.product?v.shopBuy||[]:[])
+    if(x.buy)buy.add(x.id)
+    else buy.delete(x.id)
+    v.shopOwner=v.product
+    v.shopBuy=[...buy]
+    return c.refresh()
+  }
   if (cmd === 'pickLot') {
     Object.assign(v, {
       inspect: 0,
@@ -507,7 +519,10 @@ export function action(cmd, x, c) {
       narrow: false,
       moved: true,
       ...(x.fromSheet ? {sheetPage:0}:{}),
-      fields: { ...v.fields, ...(x.fromSheet ? {match:String(x.id),category:''}:{}), units: 1, shopRuns:1, unitPrice: item(c.s, x.id).price },
+      ...(x.openCycle ? {stall:'spec',sourcing:x.id}:{}),
+      desire:x.planned?{id:x.id,runs:x.planned}:null,
+      shopOwner:x.id,shopBuy:[],shopShort:false,
+      fields: { ...v.fields, ...(x.fromSheet ? {match:String(x.id),category:''}:{}), billFilter:'', units: Math.min(10000,x.amount||1), shopRuns:Math.min(item(c.s,x.id).batch?.[3]||1,x.planned||1), unitPrice: item(c.s, x.id).price },
     })
     c.need()
     c.refresh()

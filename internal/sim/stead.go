@@ -64,6 +64,7 @@ type stead struct {
 	Kernel      int                  `json:"kernel,omitempty"`
 	Parts       []hardpoint          `json:"parts,omitempty"`
 	Fuel        int                  `json:"fuel"`
+	FuelMix     fuelLedger           `json:"fuelMix,omitzero"`
 	PaidTo      int64                `json:"paid,omitempty"`
 	Cold        int64                `json:"cold,omitempty"`
 	Locker      stockpile            `json:"locker,omitempty"`
@@ -375,7 +376,7 @@ func (x *stead) advance(now int64) *stead {
 			// The server integrates all elapsed hours, including offline time.
 			due := int(1 + (now-y.PaidTo)/3600)
 			used := min(y.Fuel/n, due)
-			y.Fuel -= used * n
+			y.burnBlocks(used * n)
 			y.PaidTo += int64(used) * 3600
 			if used < due {
 				y.powerOff(y.PaidTo)
@@ -547,7 +548,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!stellarWay(x.Way) && !planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
 		return false
 	}
-	if !x.validStationCell() || !x.validClock() || !x.validRadio() || !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
+	if !x.validGrades() || !x.validStationCell() || !x.validClock() || !x.validRadio() || !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
 		return false
 	}
 	if x.Uses < 0 || x.Uses > 10 || x.Uses > 0 && (x.Item != 5033 || farKind(x.Way) != prismField) {
