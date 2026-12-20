@@ -216,6 +216,10 @@ func (h *clearingHouse) closeReader(p *pilot, now int64, force bool) {
 	if p.lattice == nil {
 		return
 	}
+	if p.lattice.Watch != nil {
+		h.checkScan(p, now, force)
+		return
+	}
 	z := p.grid
 	s := h.stage(z.realm(), z.info.Orbit)
 	d := p.lattice

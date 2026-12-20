@@ -212,6 +212,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	for _, p := range z.pilots {
 		z.checkContacts(p, false)
 		z.refreshTether(p, now)
+		if p.lattice != nil && p.lattice.Watch != nil {
+			p.checkReader(now, false)
+		}
 		p.serviceShore()
 	}
 	z.observeLocks(frame)

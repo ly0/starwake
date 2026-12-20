@@ -3,6 +3,7 @@ import {recoveryDesk,retainRecovery,recoverySelection} from './recovery.js'
 import { arrivalOrder, graceTicks } from './arrivals.js'
 import { moonLabs, moonCopy, lunarGlass } from './moonlabs.js'
 import { phaseRoom } from './phaseledger.js'
+import { watchDesk } from './watchscan.js'
 import { skyCaption } from './fieldnotes.js'
 import {
   esc,
@@ -387,13 +388,14 @@ function puzzle(s, v, r) {
   const slot = v.aid || 0
   const arm = d.belt[slot - 1]
   const pointing = ['lens', 'wave'].includes(arm?.kind)
-  const key = { ref: r.id, target: r.object, value: d.rev }
+  const utility = r.watch ? 'assistPost' : 'utility'
+  const key = { ref: r.id, target: r.object, value: d.rev, ...(r.watch ? {runId: r.watch.run} : {}) }
   const tools = d.belt
     .map((o, i) => {
       const label = `<em>${i + 1}</em>${labelOf[o.kind] || '空槽'}${o.kind === 'patch' ? ' +' + o.value : ''}`
       if (!o.kind) return modify(label, {}, 'ct-tool', '从棋盘收集工具')
       if (o.kind === 'guard' || o.kind === 'patch')
-        return act(label, 'utility', { ...key, lane: i + 1 }, 'ct-tool live')
+        return act(label, utility, { ...key, lane: i + 1 }, 'ct-tool live')
       return modify(
         label,
         { aid: i + 1 === slot ? 0 : i + 1 },
@@ -403,7 +405,7 @@ function puzzle(s, v, r) {
     .join('')
   const supplement = d.ticks.filter(Boolean)
   const seen = new Set(d.board.map((x) => x.kind))
-  return `<div class="ct-card ct-cipher">${title('封存介质　0' + (d.index + 1), '第 ' + d.rev + ' 步')}
+  return `<div class="ct-card ct-cipher">${title(r.watch ? '建筑信号解析' : '封存介质　0' + (d.index + 1), '第 ' + d.rev + ' 步')}
   <div class="ct-stats">${stat('完整性', d.coherence + ' / ' + d.max, d.coherence < 25 ? 'ct-bad' : 'ct-good')}${stat('强度', d.strength, seen.has('hush') ? 'ct-bad' : '')}${stat('缓冲', d.buffer)}${stat('持续恢复', supplement.length ? '+' + d.ticks[0] + ' × ' + supplement.length : '—')}</div>
   ${meter((d.coherence * 100) / d.max)}
   <div class="ct-hex">${Array.from(
@@ -427,7 +429,7 @@ function puzzle(s, v, r) {
             k === 'edge'
               ? '＋'
               : `<small>${label}${burn ? ' · ' + burn : ''}</small><b>${n || '？'}${dot}</b>`,
-            target ? 'utility' : 'open',
+            target ? utility : r.watch ? 'readPost' : 'open',
             { ...key, slot: i, lane: target ? slot : 0 },
             'ct-cell ct-' + k + (target ? ' ct-aim' : ''),
             pointing && !target ? '请指定屏障或核心' : '',
@@ -449,7 +451,7 @@ function puzzle(s, v, r) {
   ${seen.has('hush') ? note('抑制节点降低 15 点强度。', 'alert') : ''}
   ${seen.has('restore') ? note('重构节点每步修复另一处防卫单元 20 点。', 'alert') : ''}
   ${note('数字是距最近核心、工具或未知舱的步数，5 表示至少五步。防卫单元显示完整性 / 反击。点击相邻节点探索，击破核心完成解析。')}
-  ${pads(act('放弃解析', 'abort', key, 'small', '', '放弃会消耗一次解析机会。若已是最后一次，介质将永久损坏。'))}
+  ${pads(r.watch ? act('断开连接', 'releasePost', key, 'small', '', '断开后将清除本次棋盘，已归档的记录不受影响。') : act('放弃解析', 'abort', key, 'small', '', '放弃会消耗一次解析机会。若已是最后一次，介质将永久损坏。'))}
  </div>`
 }
 function watchSteps(r) {
@@ -828,8 +830,9 @@ export function render(s, v, b) {
     abyss: '深渊',
     trail: '远征',
     moon: '卫星勘探',
+    intel: q.recon?.active ? '建筑侦察 · 解析中' : '建筑侦察',
   }
-  const view = locked ? 'local' : v.signalPane || secondary(s, v, q)
+  const view = locked ? 'local' : v.signalPane || (q.recon?.active ? 'intel' : secondary(s, v, q))
   const text = locked
     ? '隔离航区　·　禁止对外跃迁'
     : q.realm >= 4096
@@ -840,7 +843,7 @@ export function render(s, v, b) {
   return `<div class="ct-top"><div><strong>${esc(q.name)}</strong><small>${!locked && q.realm >= 4096 ? place(q) + '　' : ''}${text}</small></div>
   ${locked ? '' : chooser(view, list, 'signalPane')}${!locked && (q.realm >= 4096 || q.passages?.length) ? jump('soundchart', '虫洞航图', {}, 'small') : ''}${!locked&&q.realm===6694?jump('soundchart','深空港',{chartMode:'harbor'},'small primary'):''}${tab('refresh', icon('scan', 17) + ' 刷新', {}, 'small')}
  </div>${arrivalTools(s,q)}${optics(s, b)}${q.status ? note(esc(q.status), 'alert') : ''}
- ${view === 'recovery'?recoveryDesk(s,v,q):view === 'moon' ? moonLabs(s, v, q, b) : view === 'gear' ? instruments(s, v, b) : view === 'local' ? roomView(s, v, q) : view === 'abyss' ? deepLine(s, v, q) : view === 'trail' ? orders(s, v, q) : `<div class="ct-probes">${planView(s, v, q, b)}${listView(s, v, q)}</div>`}`
+ ${view === 'intel' ? watchDesk(s, v, q, puzzle) : view === 'recovery'?recoveryDesk(s,v,q):view === 'moon' ? moonLabs(s, v, q, b) : view === 'gear' ? instruments(s, v, b) : view === 'local' ? roomView(s, v, q) : view === 'abyss' ? deepLine(s, v, q) : view === 'trail' ? orders(s, v, q) : `<div class="ct-probes">${planView(s, v, q, b)}${listView(s, v, q)}</div>`}`
 }
 export function change(key, el, c) {
   if (key === 'anchorAt') {
@@ -964,7 +967,7 @@ export function receive(c, m) {
   }
   if (v.atSite !== m.site) {
     v.atSite = m.site
-    if (!v.atSiteWasSet && (v.fromOperations && v.signalPane || m.recovery && v.signalPane==='recovery')) {
+    if (v.signalPane==='intel' || !v.atSiteWasSet && (v.fromOperations && v.signalPane || m.recovery && v.signalPane==='recovery')) {
       // Preserve the explicit destination from the operation desk or
       // overview, even when the current grid has no wreck to select.
     } else if (m.room || m.hole) {
@@ -1006,7 +1009,11 @@ export function receive(c, m) {
     v.span = 7
     v.zoom = 'all'
   }
-  if (m.done === 'utility' || m.done === 'decode' || !m.room?.decode) v.aid = 0
+  if (['utility','decode','surveyPost','assistPost'].includes(m.done) || (!m.room?.decode && !m.recon?.active)) v.aid = 0
+  if (['surveyPost','readPost','assistPost'].includes(m.done)) {
+    v.signalPane = 'intel'
+    v.intelRecord = ''
+  }
   if (m.done === 'moonClear') {
     v.sampleStatus = ''
     v.sampleFile = ''

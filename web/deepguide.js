@@ -39,6 +39,7 @@ export function focalPoint(s) {
   )
 }
 export const jobFor = (e) => kiosk(e)?'barterVisit':(isPost(e) ? 'portVisit' : 'fieldVisit')
+export const canObserve = (id) => id === 5129 || id === 6833 || (id >= 5332 && id <= 5349)
 export const ticketOf = (e) => (isPost(e) && /^yard-[0-9a-f]+$/.test(e.id) ? parseInt(e.id.slice(5), 16) : 0)
 export function onSite(s) {
   const { id, orbit: i } = s.scene.sector,

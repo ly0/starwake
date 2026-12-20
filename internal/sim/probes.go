@@ -59,6 +59,7 @@ type echoRef struct {
 	site     surveySite
 }
 type surveySheet struct {
+	Recon      *scanDesk          `json:"recon,omitempty"`
 	Feed       *probeMeter        `json:"feed,omitempty"`
 	Recovery   *salvagePanel      `json:"recovery,omitempty"`
 	Lunar      *lunarConsole      `json:"lunar,omitempty"`
@@ -354,6 +355,7 @@ func (h *clearingHouse) surveyReport(p *pilot, now int64, party []string) *surve
 		q.Phenomenon = 0
 		return q
 	}
+	q.Recon = h.scanPanel(p, now)
 	q.Recovery = h.recoverySheet(p, now, party)
 	q.Lunar = p.grid.lunarReport(p, now)
 	q.Phenomenon, q.Magnitude = nightField(realm)
@@ -477,6 +479,8 @@ func (w *World) explore(id string, c Command) []byte {
 			msg = "转接完成后才能操作"
 		} else {
 			switch c.Mode {
+			case "surveyPost", "readPost", "assistPost", "releasePost":
+				msg = h.scanOrder(p, c, now)
 			case "moonCourse", "moonAim", "moonLaunch", "moonClear":
 				msg = z.lunarCommand(p, c, now)
 			case "takeWreck", "freeWreck", "stripWreck":

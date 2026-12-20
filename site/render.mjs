@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>装甲还差一轮，守得住吗</h2><p>后勤舰在周期开始时投送护盾，在周期末修复装甲。看清战损、剩余时间和实际能补上的缺口。</p></div>${linkArrow(guide('relief-220'),'查看现场远修')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>对方中枢先给谁供电</h2><p>锁定建筑，接入分析仪。对照两次观测，分清优先级变化和实际开机状态。</p></div>${linkArrow(guide('watchscan-221'),'查看侦察图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

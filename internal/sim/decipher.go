@@ -11,6 +11,7 @@ type cipherTile struct {
 	Value int    `json:"value"`
 }
 type decipher struct {
+	Watch                                      *scanSession
 	Site                                       int64
 	Index                                      int
 	Strength, Coherence, Max, Buffer, Revision int
@@ -195,22 +196,25 @@ func newCipher(p *pilot, s surveySite, index int) *decipher {
 	health := coherence + 10*skill + int(p.mind["decode"])
 	d := &decipher{Site: s.ID, Index: index, Coherence: health, Max: health, Strength: strength, Buffer: int(p.mind["preserve"]), Revision: 1, Slots: slots, Level: s.Tier}
 	d.Key = int(s.ID*1597) + index*269 + int((s.Spoiled>>(index*2))&3)*131
+	return d.populate()
+}
+func (d *decipher) populate() *decipher {
 	for i := range d.Board {
 		u := int(riftMix(d.Key, i) % 100)
 		t := cipherTile{"clear", 0}
 		switch {
-		case u < 12+s.Tier:
+		case u < 12+d.Level:
 			t = d.hurdle(i, false)
-		case u < 19+s.Tier:
+		case u < 19+d.Level:
 			t = cipherTile{"sealed", 0}
-		case u < 35+s.Tier:
+		case u < 35+d.Level:
 			t = d.aid(i, false)
 		}
 		d.Board[i] = t
 	}
 	corners := [...]int{3, 4, 5, 11, 17, 23, 29, 35}
 	core := corners[int(riftMix(d.Key, 41))%len(corners)]
-	d.Board[core] = cipherTile{"core", 25 + 5*s.Tier}
+	d.Board[core] = cipherTile{"core", 25 + 5*d.Level}
 	d.Board[24] = cipherTile{"clear", 0}
 	d.Revealed[24] = true
 	d.hints()
@@ -259,7 +263,7 @@ func (h *clearingHouse) decrypt(p *pilot, c Command, s surveySite, now int64) st
 		if p.Energy < p.moduleCost(analyzer.n("draw")) {
 			return "电容量不足，无法启动分析仪"
 		}
-		if p.lattice != nil && p.lattice.Site == s.ID && s.Caches&(1<<p.lattice.Index) != 0 {
+		if p.lattice != nil && (p.lattice.Watch != nil || p.lattice.Site == s.ID && s.Caches&(1<<p.lattice.Index) != 0) {
 			return "已有解析进程，请先完成或中止"
 		}
 		p.Energy -= p.moduleCost(analyzer.n("draw"))
@@ -273,23 +277,9 @@ func (h *clearingHouse) decrypt(p *pilot, c Command, s surveySite, now int64) st
 	if c.Mode == "abort" {
 		return h.spoil(p, s, now)
 	}
-	if c.Value != d.Revision || c.Slot < 0 || c.Slot >= tiles {
-		return "解析状态已变化，请重新选择"
+	if msg := d.choose(c); msg != "" {
+		return msg
 	}
-	i := c.Slot
-	if c.Mode == "utility" {
-		if problem := d.applyAid(c.Lane-1, i); problem != "" {
-			return problem
-		}
-	} else {
-		if c.Mode != "open" {
-			return "未知读取操作"
-		}
-		if problem := d.reveal(i); problem != "" {
-			return problem
-		}
-	}
-	d.Revision++
 	if d.Coherence <= 0 {
 		return h.spoil(p, s, now)
 	}
@@ -300,6 +290,25 @@ func (h *clearingHouse) decrypt(p *pilot, c Command, s surveySite, now int64) st
 		p.grid.syncCrates(s)
 		p.notice(fmt.Sprintf("第 %d 组资料已解封，请接近至 2.5 km 提取", d.Index+1))
 	}
+	return ""
+}
+func (d *decipher) choose(c Command) string {
+	if c.Value != d.Revision || c.Slot < 0 || c.Slot >= tiles {
+		return "解析状态已变化，请重新选择"
+	}
+	switch c.Mode {
+	case "utility":
+		if problem := d.applyAid(c.Lane-1, c.Slot); problem != "" {
+			return problem
+		}
+	case "open":
+		if problem := d.reveal(c.Slot); problem != "" {
+			return problem
+		}
+	default:
+		return "未知读取操作"
+	}
+	d.Revision++
 	return ""
 }
 func (d *decipher) applyAid(slot, i int) string {

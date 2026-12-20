@@ -2206,6 +2206,7 @@ function act(op, subject, offsetKM = 0) {
         comparePort(s, s.self.class || 0, 'c' + site.id)
     }).catch(() => toast('无法打开同尺对照，请检查三维显示'))
   }
+  if (op === 'postIntel') return charter.access(panel, 'survey', { signalPane: 'intel', intelID: Number(subject) })
   if (op === 'citadelVisit' || op === 'citadelRename') {
     const ref = Number(subject) || s.self.citadel
     const edit = op === 'citadelRename'

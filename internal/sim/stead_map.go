@@ -394,8 +394,9 @@ func (t *workTx) listYards() {
 		}
 		copy := *x
 		copy.Shell = shellState{}
-		if !owned && x.fieldService() {
+		if !owned && x.defendedClock() {
 			copy.Timer = 0
+			copy.Shift = defenseShift{}
 		}
 		if x.InTrust {
 			copy.Owner, copy.Corporation = "", 0
@@ -440,6 +441,7 @@ func (t *workTx) listYards() {
 				}
 			} else {
 				v.Load = nil
+				copy.Parts = nil
 				copy.Turn = 0
 				copy.Transport = nil
 			}
@@ -451,9 +453,7 @@ func (t *workTx) listYards() {
 		if v.Silo == nil || !v.Silo.Authorized || !owned && !card.Here {
 			copy.Surplus = 0
 		}
-		if x.collects() && !owned && !card.Here {
-			copy.Timer = 0
-		}
+
 		v.Settings = &copy
 		v.Private = x.Vault[p.ID]
 		for _, j := range x.Jobs {

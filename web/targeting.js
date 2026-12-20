@@ -4,7 +4,7 @@ import { pilotingPod } from './capspec.js'
 import { setBands, layerTitle } from './plating.js'
 import { shelter } from './tether.js'
 import { npcHull } from './shipkeys.js'
-import { ticketOf } from './deepguide.js'
+import { ticketOf, canObserve } from './deepguide.js'
 import { targetTag } from './sortietags.js'
 import { citadel, dockIssue } from './citadel.js'
 import { attentionText, warrant } from './mandate.js'
@@ -477,7 +477,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       const contact = entity(menu.dataset.id)
       if (!contact) return
       select(menu.dataset.id, menu.dataset.preserve === 'true')
-      if (op === 'citadelDock' || op === 'citadelVisit' || op === 'citadelRename') {
+      if (op === 'postIntel' || op === 'citadelDock' || op === 'citadelVisit' || op === 'citadelRename') {
         const ref = ticketOf(contact)
         if (ref) act(op, ref)
         return
@@ -535,6 +535,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if(!['battle','hardened','secure','closed'].includes(e.chain.war?.phase))opts.push(['tap','接管链控制','tune'])
       if(e.variant===5129&&e.chain.war)opts.push(['commandHub','查看辖区中枢','habitat'])
     }
+    if (!s.self.docked && ticketOf(e) && canObserve(e.variant)) opts.push(['postIntel','建筑侦察','scan'])
     if(ticketOf(e)&&e.variant===5349)opts.push(['citadelVisit','查看中继跃桥','habitat'])
     if (ticketOf(e) && (e.variant === 6833 || e.variant === 5034 || e.variant === 5035)) {
       opts.push(['citadelVisit', e.variant === 6833 ? '查看轨道吊港' : '查看边卫栖舱', 'habitat'])

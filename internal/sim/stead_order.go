@@ -210,17 +210,15 @@ func (t *workTx) yardPlan() string {
 		}
 		x.Policy = r.Mode
 		x.Fee = r.Price
-		x.Timer = r.Slot
-		q.Warning = x.collectionTerms()
+		q.Warning = x.planHour(r.Slot, now)
 		x.addRecord(now, p.ID, r.Action, 0, 0, r.Mode)
 		q.Label = "保存访问策略"
 	case "yardClock":
 		if x.Profile == 0 || r.Slot < 0 || r.Slot > 23 {
 			return "请核对军团配置和防护时区"
 		}
-		x.Timer = r.Slot
-		q.Warning = x.collectionTerms()
-		q.Label = fmt.Sprintf("设定防护时区 · %02d 时 UTC", x.Timer)
+		q.Warning = x.planHour(r.Slot, now)
+		q.Label = fmt.Sprintf("设定防护时区 · %02d 时 UTC", r.Slot)
 	case "yardGuest":
 		if x.Profile != 0 {
 			return "当前使用军团配置，请编辑访问名单"

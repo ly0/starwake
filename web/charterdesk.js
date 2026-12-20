@@ -144,9 +144,9 @@ export function poll(c, confirming) {
       !q ||
       q.realm !== realmOf(s.scene.sector.id, s.scene.sector.orbit || 0) ||
       q.site !== (s.scene.sector.orbit || 0) ||
-      (v.signalPane==='recovery'&&q.recovery) || (q.ready && q.ready <= s.now()) || v.signalPane === 'moon' && q.lunar?.moon && !q.lunar.aligned && s.self.action==='cruise'
+      (v.signalPane==='recovery'&&q.recovery) || (v.signalPane==='intel' && !q.recon?.active) || (q.ready && q.ready <= s.now()) || v.signalPane === 'moon' && q.lunar?.moon && !q.lunar.aligned && s.self.action==='cruise'
         ? 450
-        : q?.room?.decode
+        : q?.room?.decode || q?.recon?.active
           ? 2500
           : q?.room || q?.hole || q?.recovery || q?.ready || q?.feed?.queued || q?.feed?.transit || q?.feed?.readyMs || v.signalPane==='moon'
             ? 1150

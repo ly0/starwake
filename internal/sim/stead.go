@@ -71,6 +71,7 @@ type stead struct {
 	Reinforced  int64                `json:"reinforced,omitempty"`
 	Pulse       int64                `json:"pulse,omitempty"`
 	Applied     int                  `json:"applied,omitempty"`
+	Shift       defenseShift         `json:"hourChange,omitzero"`
 	Timer       int                  `json:"timer"`
 }
 type hardpoint struct {
@@ -340,13 +341,14 @@ func (x *stead) advance(now int64) *stead {
 	}
 	unpaid := x.PaidTo > 0 && x.PaidTo <= now
 	recover := x.Recover > 0 && x.Recover <= now
-	if !unpaid && !recover && !x.moonDue(now) && x.Shell.Expanded == x.poweredShell() {
+	if !unpaid && !recover && !x.moonDue(now) && x.Shell.Expanded == x.poweredShell() && !x.clockReady(now) {
 		return x
 	}
 	y := x.clone()
 	y.scaleShell()
 	if x.Pump != nil {
 		y.pumpStep(now)
+		y.settleHour(now)
 		return y
 	}
 	if unpaid {
@@ -370,6 +372,7 @@ func (x *stead) advance(now int64) *stead {
 		y.Recover = 0
 		y.Reinforced = 0
 	}
+	y.settleHour(now)
 	return y
 }
 func (h *clearingHouse) yard(id, now int64) *stead {
@@ -501,7 +504,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	if x.ID != id || id < 1 || id > l.Serial || x.Rev < 1 || x.Rev > 1<<52 || known[x.Owner] == "" || x.Corporation != 0 && l.Network.Charters[x.Corporation] == nil || x.Fee < 0 || x.Fee > 100 || x.Policy != "private" && x.Policy != "public" && x.Policy != "corp" || utf8.RuneCountInString(x.Title) > 30 || len(x.Title) == 0 || !x.model().deployable() || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || realmOf(hostStar(x.Realm), x.Way) != x.Realm || !fitsChart(hostStar(x.Realm), x.Way, x.Pad[0], x.Pad[1], x.Pad[2]) || !x.accurateOrbit() || x.Planet < 0 || x.Planet > numWorlds(x.Realm) || !x.mobile() && (!planetOK(x.Realm, x.Planet) || shattered(x.Realm)) || x.Born < 1 || x.Finish < x.Born || x.Timer < 0 || x.Timer >= 24 || x.Fuel < 0 || x.Fuel > maxDeposit || x.Applied < 0 || x.Applied > 1<<44 {
 		return false
 	}
-	if !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
+	if !x.validClock() || !x.validRelay() || !x.validPump() || !x.soundMoon(known) || !x.signedLease(l) {
 		return false
 	}
 	if x.Uses < 0 || x.Uses > 10 || x.Uses > 0 && (x.Item != 5033 || farKind(x.Way) != prismField) {

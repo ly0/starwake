@@ -2,6 +2,8 @@ import {fieldOrder,repairable,relief} from './fieldservice.js'
 import { relayBoard, relayDesk, chooseRelay } from './relayboard.js'
 import { schedulePanel, reagentCard } from './silobook.js'
 import { orbitalRights } from './orbitrights.js'
+import { clockPanel } from './watchscan.js'
+import { canObserve } from './deepguide.js'
 import { claimCourse, relayPlate } from './claimline.js'
 import { workforce, crewAction, clearDraft } from './workforce.js'
 import { powerDesk } from './powerdesk.js'
@@ -269,7 +271,7 @@ function location(s, v, b, y) {
   return { i, html: form('锚定位置', option(v, 'placeBody', opts, i, '锚定位置')) }
 }
 function perms(v, d = {}) {
-  const hour = number(v, 'clock', d.timer ?? 12, 0, 23),
+  const hour = number(v, 'clock', d.hourChange?.hour ?? d.timer ?? 12, 0, 23),
     fee = number(v, 'fee', d.fee ?? 3, 0, 100)
   const rule = field(v, 'policy', d.policy || 'corp')
   return {
@@ -476,7 +478,7 @@ ${a.role === 'leap' ? pads(work('启动转接', 'yardLeap', d, {}, a.id, 'primar
 ${a.role === 'depot' && d.admin ? pads(jump('survey', '勘探装配', { signalPane: 'gear' }), jump('wing', '无人机舱')) : ''}
  ${active.length ? `<div class="ct-servicepills">${active.map((k) => '<span>' + esc(services[k] || { dock: '现场整备', depot: '移动补给', siphon: '虹吸收集', extract: '月岩开采' }[k] || k) + '</span>').join('')}</div>` : a.placement ? '' : note(live ? '当前仅提供基础服务' : '请检查锚定、供能及服务模块。')}
  ${free ? pair('储物空间', num(free) + ' m³') : ''}
- ${pads(y.well ? tab('postTab', '自动月井', { k: 'well' }, 'primary') : d.admin && hasBays(a) ? tab('postTab', a.role === 'hub' ? '供能调度' : '管理装配', { k: 'rack' }, 'primary') : '', free ? tab('postTab', '仓库', { k: 'custody' }) : '', offer(y, 'exchange') ? tab('postTab', '市场', { k: 'deals' }) : '', !d.mobile && !y.well ? tab('postTab', '生产', { k: 'workshop' }) : '', offer(y, 'clones') ? jump('clinic', '克隆中心') : '', d.admin && !d.attached ? tab('postTab', '访问策略', { k: 'policy' }) : '', learn(d.item, '查看型号'))}
+ ${pads(canObserve(d.item) && !b.docked && d.here ? jump('survey', '建筑侦察', {signalPane:'intel', intelID:d.id}) : '', y.well ? tab('postTab', '自动月井', { k: 'well' }, 'primary') : d.admin && hasBays(a) ? tab('postTab', a.role === 'hub' ? '供能调度' : '管理装配', { k: 'rack' }, 'primary') : '', free ? tab('postTab', '仓库', { k: 'custody' }) : '', offer(y, 'exchange') ? tab('postTab', '市场', { k: 'deals' }) : '', !d.mobile && !y.well ? tab('postTab', '生产', { k: 'workshop' }) : '', offer(y, 'clones') ? jump('clinic', '克隆中心') : '', d.admin && !d.attached ? tab('postTab', '访问策略', { k: 'policy' }) : '', learn(d.item, '查看型号'))}
  </div>`
 }
 function bridge(s, v, b, y, d) {
@@ -1014,13 +1016,16 @@ function policy(s, v, b, y, d) {
   return `<div class="ct-dual">
  <div>
  ${titleEditor(s, v, d)}
+ ${canObserve(d.item) && d.item!==5129 ? clockPanel(s, x, perm.r.slot, d.profile
+   ? work('撤销排期','yardClock',d,{slot:x.timer},0,'small')
+   : work('撤销排期','yardPermit',d,{slot:x.timer, price:x.fee, mode:x.policy},0,'small')) : ''}
  <div class="ct-card">
  ${d.profile?title('军团配置',esc(d.caption))+
    note('每项服务的访问名单和费率由军团统一维护。切换配置不改变防护时区。')+
    pads(profileDesk(d),profileDesk(d,6))+
    pads(form('防护 UTC',qty(v,'clock',perm.r.slot,23,0,'防护小时')),work('更改防护时区','yardClock',d,{slot:perm.r.slot},0,'primary')):
    (d.corp?pads(profileDesk(d)):'')+` ${title(sealed ? '访问权限' : '访问与费用', d.attached ? '仅管理者' : policies[d.policy])}
- ${sealed ? form('访问策略', option(v, 'policy', policies, perm.r.mode, '访问策略')) + note('驾驶员名单优先于访问策略。开放访问后，对方可以取走全部未锁定库存。', 'caution') : perm.html + pair('防护时段', String(x.timer).padStart(2, '0') + ':00 UTC')}
+ ${sealed ? form('访问策略', option(v, 'policy', policies, perm.r.mode, '访问策略')) + note('驾驶员名单优先于访问策略。开放访问后，对方可以取走全部未锁定库存。', 'caution') : perm.html + (canObserve(d.item) && d.item!==5129 ? '' : pair('防护时段', String(x.timer).padStart(2, '0') + ':00 UTC'))}
  ${pads(work('保存访问策略', 'yardPermit', d, perm.r, 0, 'primary'))}`}
  </div>
  <div class="ct-card">
@@ -1157,6 +1162,11 @@ export function signed(c, m) {
     v.fields = {}
   }
   if (m.done === 'yardPorts') {delete v.writPorts; c.s.request('social', { note: c.s.search || '' })}
+  if (m.done === 'yardPermit' || m.done === 'yardClock') {
+    delete v.fields?.clock
+    delete v.fields?.policy
+    delete v.fields?.fee
+  }
   if (m.done === 'yardWorkforce') clearDraft(v)
   if (m.done === 'yardPrioritize') v.upgradeRow = m.request.link || 0
   if (m.done === 'yardRemove') delete v.upgradeRow

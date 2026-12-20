@@ -97,7 +97,7 @@ export function useSignal(c, mode, args = {}, sure = '') {
       route.interrupt()
     send('explore', order)
   }
-  if (sure) confirm(mode==='freeWreck'?'放弃货权':mode==='takeWreck'?'领取他人物资':'确认航行', sure, run, mode==='freeWreck'?'确认放弃':mode==='takeWreck'?'确认领取':'继续')
+  if (sure) confirm(mode==='releasePost'?'断开侦察':mode==='abort'?'放弃解析':mode==='freeWreck'?'放弃货权':mode==='takeWreck'?'领取他人物资':'确认航行', sure, run, mode==='freeWreck'?'确认放弃':mode==='takeWreck'?'确认领取':'继续')
   else run()
 }
 export function useWing(c, mode, args = {}, sure = '') {

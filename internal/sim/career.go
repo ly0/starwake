@@ -68,6 +68,7 @@ type assignment struct {
 }
 
 type career struct {
+	Recon         reconArchive             `json:"recon,omitempty"`
 	ServiceLog    operationLog             `json:"serviceLog,omitzero"`
 	Magazines     map[int]gunDeck          `json:"magazines,omitempty"`
 	Cutters       map[int]cuttingTray      `json:"cutters,omitempty"`
@@ -202,6 +203,7 @@ func (p *pilot) copyCareer() *career {
 	c.Relays = slices.Clone(c.Relays)
 	c.Plates = slices.Clone(c.Plates)
 	c.Markers = slices.Clone(c.Markers)
+	c.Recon = slices.Clone(c.Recon) // Each completed observation is immutable.
 	c.Outposts = slices.Clone(c.Outposts)
 	return &c
 }
@@ -241,7 +243,7 @@ func (c *career) loadoutPower(class int, slots loadout) (int, bool) {
 }
 
 func (c *career) valid() bool {
-	if !c.ServiceLog.valid() {
+	if !c.Recon.valid() || !c.ServiceLog.valid() {
 		return false
 	}
 	if !c.Escape.valid() || c.PodDeaths < 0 || c.PodDeaths > maxBalance || c.NoStarter && c.Owned&1 != 0 || c.LastShip < 0 || c.LastShip > hullCount || c.TransferUntil < 0 || c.TransferUntil > 1<<52 || c.Active != capsuleClass && c.LastShip != 0 {
