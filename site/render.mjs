@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞过林线</h2><p>低空转弯时，沿航迹提前准备山坡和林地。保留远处坐标，也能从当前轨道位置直降。</p></div>${linkArrow(guide('reserve-278'),'查看飞行对照')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>冰原与岩柱</h2><p>沿雪坡掠过冰塔，记住山脊上的缺口。再去熔岩卫星和沙地，看看近处的裂缝和层理。</p></div>${linkArrow(guide('outcrop-279'),'查看试飞地点')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

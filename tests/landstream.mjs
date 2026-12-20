@@ -2,6 +2,7 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { facets } from './outcrop.mjs'
 import { cameraSurvey } from './chase.mjs'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
@@ -19,6 +20,21 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    for (const antialias of [true, false]) {
+      const samples = await p.evaluate(facets, { chart, antialias })
+      assert.equal(samples.length, 28)
+      for (const key of ['pan', 'tilt', 'move']) {
+        let changed = 0,
+          painted = 0
+        for (const sample of samples) {
+          const q = sample[key]
+          assert.ok(q.changed <= Math.max(8, q.painted * 0.0015), JSON.stringify({ key, antialias, sample }))
+          changed += q.changed
+          painted += q.painted
+        }
+        console.log({ antialias, key, changed, painted })
+      }
+    }
     await p.evaluate(async (chart) => {
       const { landscape } = await import('./landscape.js')
       const { offsetPoint, rangeBearing, smooth, flightSpan } = await import('./crust.js')

@@ -1,0 +1,472 @@
+// All measurements are fractions of the footprint and height of one
+// surveyed feature. Each nearer mesh starts with the same triangles as
+// the previous one. Only the smaller fragments have a retreat point.
+import * as T from 'three'
+import { jitter, saturate, tau } from './crust.js'
+
+const pigments = [0x76695e, 0x565457, 0x58463d, 0x95adc1, 0x858184, 0xb76e40, 0x43484d, 0x79766c]
+const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595]
+
+export function outcrop(c, kind, lod, variety) {
+  const ice = kind === 2
+  const ore = kind === 4
+  const basalt = kind === 3 && c.terrain === 2
+  const sandstone = kind === 3 && !basalt
+  let seed = c.seed + variety * 6781 + kind * 164
+  const noise = () => jitter(++seed)
+  const bed = new T.Color(ice ? 0x9ac8db : ore ? deposits[variety] : pigments[c.terrain])
+  const points = [],
+    tints = [],
+    normals = [],
+    fragments = []
+  let layer = 0
+
+  // The same faults run up all the courses of a block. A tilted crest
+  // allows adjacent faces to break at different heights. Constrain the
+  // outline to the radar footprint, even on leaning or shattered slabs.
+  function block(n, x, z, w, depth, height, profile, rough, tint, lean = 0, slope = 0.06) {
+    const turn = noise() * 0.52,
+      shift = noise() * lean,
+      slant = noise() * slope,
+      lateral = noise() * slope
+    const sectors = Array.from({ length: n }, (_, i) => {
+      const angle = ((i + 0.142 * noise()) * tau) / n + turn
+      return [Math.cos(angle), Math.sin(angle), noise() * rough]
+    })
+    const rings = profile.map(([level, radius, edge = 0]) =>
+      sectors.map(([u, v, f]) => {
+        const r = radius * (1 + f + noise() * rough * 0.38)
+        const y = level < 0 ? level : (level + noise() * edge + (slant * u + lateral * v) * level) * height
+        const rise = Math.max(0, level)
+        return [x + u * w * r + rise * lean, y, z + v * depth * r + rise * shift]
+      }),
+    )
+    // A narrow cap can lean past the course underneath. Keep one
+    // shared edge on each sector, with strictly ascending courses.
+    for (let i = 0; i < n; i++)
+      for (let j = 1; j < rings.length; j++)
+        rings[j][i][1] = Math.max(rings[j][i][1], rings[j - 1][i][1] + 0.023 * height)
+    let peak = 0,
+      extent = 1
+    for (const row of rings)
+      for (const [u, y, v] of row) {
+        peak = Math.max(peak, y)
+        extent = Math.max(extent, Math.hypot(u, v))
+      }
+    for (const row of rings)
+      for (const p of row) {
+        p[0] /= extent
+        p[2] /= extent
+        if (p[1] > 0) p[1] *= height / peak
+      }
+    const pivot = [x * 0.9, -0.09, z * 0.9, layer ? layer + 0.14 * noise() : 0]
+    const color = bed.clone().multiplyScalar(tint)
+    const corners = [],
+      smooth = new Map()
+    for (const row of rings) for (const p of row) smooth.set(p, new T.Vector3())
+    function face(a, b, d, cap = false) {
+      const p0 = new T.Vector3(...a)
+      const fn = new T.Vector3(...b)
+        .sub(p0)
+        .cross(new T.Vector3(...d).sub(p0))
+        .normalize()
+      const light = 1 + noise() * 0.028
+      for (const p of [a, b, d]) {
+        smooth.get(p).add(fn)
+        corners.push([p, fn, cap])
+        points.push(...p)
+        const k = light * (0.51 + 0.49 * saturate(0.22 + 1.24 * p[1]))
+        tints.push(k * color.r, k * color.g, k * color.b)
+        fragments.push(...pivot)
+      }
+    }
+    for (let j = 1; j < rings.length; j++) {
+      const lo = rings[j - 1],
+        hi = rings[j]
+      for (let i = 0; i < n; i++) {
+        const b = (i + 1) % n
+        face(lo[i], hi[i], hi[b])
+        face(lo[i], hi[b], lo[b])
+      }
+    }
+    const last = rings.at(-1)
+    for (let i = 2; i < n; i++) face(last[0], last[i], last[i - 1], true)
+    const round = ore ? 0.054 : basalt ? 0.132 : ice ? 0.345 : sandstone ? 0.694 : 0.526
+    for (const v of smooth.values()) v.normalize()
+    for (const [p, fn, cap] of corners) {
+      const q = fn
+        .clone()
+        .lerp(smooth.get(p), round * (cap ? 0.43 : 1))
+        .normalize()
+      normals.push(q.x, q.y, q.z)
+    }
+  }
+
+  const shoulder = [
+    [-1.25, 0.86],
+    [0.04, 1, 0.026],
+    [0.56, 0.87, 0.126],
+    [0.92, 0.52, 0.075],
+  ]
+  const debris = [
+    [-0.6, 1.12],
+    [0.31, 1, 0.097],
+    [0.88, 0.54, 0.12],
+  ]
+  const pillar = [
+    [-0.8, 1.14],
+    [0.77, 1, 0.032],
+    [0.974, 0.91, 0.031],
+  ]
+  function shard(x, z, w, h, fine) {
+    const a = 1 + 0.27 * noise()
+    if (ice) {
+      block(
+        6,
+        x,
+        z,
+        w,
+        w * a,
+        h,
+        [
+          [-0.72, 1.37],
+          [0.63, 1, 0.098],
+          [0.941, 0.64, 0.058],
+        ],
+        0.18,
+        0.8 + 0.22 * noise(),
+        0.28 * x,
+        0.16,
+      )
+    } else if (basalt) {
+      block(6, x, z, w, w * a, h, pillar, 0.069, 0.91 + 0.22 * noise(), x * 0.075)
+    } else {
+      block(
+        fine ? 5 : 6,
+        x,
+        z,
+        w,
+        w * a,
+        h,
+        fine ? debris : shoulder,
+        0.173,
+        0.9 + 0.18 * noise(),
+        w * noise() * 0.44,
+        0.16,
+      )
+    }
+  }
+  if (ore) {
+    // A sample is always drawn at full detail, including the veins
+    // between its coloured facets. Its interaction point never changes.
+    for (let j = 0; j < 11; j++) {
+      const angle = 2.39996 * j,
+        r = j ? 0.59 + 0.12 * noise() : 0,
+        w = j ? 0.205 + 0.066 * noise() : 0.5
+      block(
+        7,
+        Math.cos(angle) * r,
+        Math.sin(angle) * r,
+        w,
+        w,
+        j ? 0.56 + 0.27 * noise() : 1,
+        [
+          [-0.71, 1.2],
+          [0.51, 1, 0.037],
+          [0.84, 0.89, 0.043],
+          [1, 0.156, 0.04],
+        ],
+        0.11,
+        1 + 0.21 * noise(),
+        noise() * 0.17,
+      )
+    }
+  } else {
+    // Each of these forms is one inseparable silhouette, including its
+    // foundation. The smaller parts below cannot replace the summit.
+    const style = variety % 4
+    if (ice) {
+      // The cap is stepped across the crevasse. Alternate narrow faults
+      // with wider, wind-scoured tables and leaning pairs.
+      const cleft = [0.41, 0.22, 0.36, 0.125][style]
+      const angle = [0.048, 0.124, 0.053, 0.083][style]
+      const height = [0.91, 0.54, 0.765, 0.635][style] + noise() * 0.081
+      const width = [0.518, 0.746, 0.51, 0.762][style]
+      const ledge = [0.914, 0.65, 0.84, 0.956][style]
+      block(
+        7,
+        -cleft,
+        0.012,
+        width,
+        0.736 + noise() * 0.121,
+        1,
+        [
+          [-1.24, 1.21],
+          [0.267, 1.149, 0.068],
+          [0.739, 1, 0.06],
+          [0.931, 0.98, 0.023],
+          [1, ledge, 0.009],
+        ],
+        0.13,
+        1.05,
+        -0.056 + noise() * 0.121,
+        angle,
+      )
+      block(
+        6,
+        0.422,
+        -0.124,
+        0.42,
+        0.754,
+        height,
+        [
+          [-0.93, 1.23],
+          [0.691, 1, 0.047],
+          [0.895, 0.94, 0.043],
+          [1, 0.762, 0.025],
+        ],
+        0.093,
+        0.89,
+        0.112 * noise(),
+        0.094,
+      )
+    } else if (basalt) {
+      const lean = [0.073, 0.263, -0.18, -0.034][style]
+      block(6, -0.041, 0, 0.476, 0.503, 1, pillar, 0.057, 1.09, lean)
+      block(
+        6,
+        -0.538,
+        -0.19,
+        0.354,
+        0.363,
+        [0.735, 0.54, 0.945, 0.711][style] + noise() * 0.039,
+        pillar,
+        0.04,
+        1.22,
+        lean * 0.77,
+      )
+      block(
+        6,
+        0.469,
+        0.36,
+        0.327,
+        0.398,
+        [0.849, 0.673, 0.54, 0.96][style] + noise() * 0.028,
+        pillar,
+        0.062,
+        0.93,
+        lean * 0.83,
+      )
+    } else if (sandstone) {
+      const cap = 0.77 + 0.073 * noise()
+      const neck = [0.49, 0.864, 0.426, 0.75][style]
+      block(
+        7,
+        -0.061,
+        0,
+        0.691,
+        0.703,
+        1,
+        [
+          [-1.24, 1.34],
+          [0.147, 1.14, 0.079],
+          [0.488, 0.734, 0.062],
+          [cap, neck, 0.028],
+          [cap + 0.081, style === 3 ? 0.612 : 0.777, 0.021],
+          [0.979, 0.609, 0.034],
+        ],
+        0.171,
+        1.032,
+        noise() * 0.197,
+        0.089,
+      )
+      block(
+        6,
+        -0.41,
+        0.399,
+        0.359,
+        0.407,
+        [0.639, 0.796, 0.522, 0.76][style] + 0.068 * noise(),
+        shoulder,
+        0.16,
+        0.957,
+        -0.125,
+        0.139,
+      )
+    } else {
+      block(
+        7,
+        0,
+        0,
+        0.862,
+        0.71 + 0.146 * noise(),
+        1,
+        [
+          [-1.43, 1.07],
+          [0.087, 1, 0.062],
+          [0.659, 0.861, 0.163],
+          [0.92, 0.52, 0.095],
+        ],
+        0.169,
+        1,
+        noise() * 0.259,
+        0.112,
+      )
+    }
+    // Only the skirts and the talus recede with range. Collapse each
+    // piece about its own foot, keeping the primary surface intact.
+    for (layer = 1; layer <= 2 - lod; layer++) {
+      const fine = layer === 2
+      const count = kind === 0 ? (fine ? 4 : 2) : fine ? 8 : 5
+      for (let i = 0; i < count; i++) {
+        const az = (tau * (i + noise() * 0.21)) / count + layer * 0.71
+        const r = (fine ? 0.818 : 0.644) + 0.088 * noise()
+        const w = (fine ? 0.157 : 0.293) + 0.055 * noise()
+        const h = ((fine ? 0.185 : 0.472) + (fine ? 0.115 : 0.21) * noise()) * (kind === 0 ? 0.71 : 1)
+        const x = r * Math.cos(az),
+          z = r * Math.sin(az)
+        if (sandstone && !fine)
+          block(
+            6,
+            x,
+            z,
+            w,
+            w,
+            h,
+            [
+              [-0.71, 1.32],
+              [0.62, 0.8, 0.061],
+              [0.78, 0.59, 0.023],
+              [0.97, 0.67, 0.025],
+            ],
+            0.13,
+            0.88,
+            0.064 * noise(),
+          )
+        else shard(x, z, w, h, fine)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
+  g.setAttribute('fragmentRoot', new T.Float32BufferAttribute(fragments, 4))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  return g
+}
+
+const stoneVaryings = `
+  varying vec3 metres;
+  varying vec3 facet;
+  varying vec3 fractureAxis;
+  varying vec2 materialId;
+`
+export const stoneVertex = 'attribute vec4 fragmentRoot;\n' + stoneVaryings
+export const stoneDetail = `
+  // Outer skirts taper into the ground before the CPU releases them.
+  // The triangle groups making up the summit never dissolve or resize.
+  float bandId=fragmentRoot.w;
+  float extent=1.;
+  if(bandId>0.5){
+    float d=distanceToEye+143.*(bandId-floor(bandId+.5));
+    extent=bandId>1.5?1.-smoothstep(146.,376.,d):1.-smoothstep(362.,803.,d);
+    vec3 pivot=fragmentRoot.xyz;
+    transformed+=(position-pivot)*(extent-1.);
+  }
+  coverage=extent>0.?fade:0.;
+  metres=position*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+  facet=normal;
+  vec3 axis=abs(facet.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);
+  fractureAxis=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*axis);
+  materialId=vec2(upperRoot.w==3.?1.:0.,instanceColor.r*41.3);
+`
+
+const surface = `
+  uniform sampler2D chips;
+  uniform float landscapeType;
+  varying vec3 instancePoint;
+  // Use metre-scaled, mipmapped sediment and cracks on the three main
+  // planes. Vertical facets need the same resolution as snow-covered ledges.
+  vec3 weather(vec3 coordinate,vec3 weights) {
+     return texture2D(chips,coordinate.yz,.46).rgb*weights.x
+          + texture2D(chips,coordinate.zx,.46).rgb*weights.y
+          + texture2D(chips,coordinate.xy,.46).rgb*weights.z;
+  }
+  float strata(float position,float scale,float footprint){
+    return sin(position*scale)*(1.-smoothstep(.53,3.12,scale*footprint));
+  }
+`
+const pigment = `
+  #include <color_fragment>
+  vec3 weights=facet*facet;
+  weights*=weights;
+  weights/=max(.01,weights.x+weights.y+weights.z);
+  vec3 p=metres+materialId.y;
+  vec3 broad=weather(p*.0107,weights);
+  vec3 fine=weather(p*.073,weights);
+  float haze=smoothstep(75.,1120.,length(vViewPosition));
+  float flakes=broad.b*.41+fine.r*.59;
+  float split=broad.g*.82+fine.g*.33;
+  float pixel=length(fwidth(metres));
+  float high=instancePoint.y;
+  float facing=clamp(facet.y,0.,1.);
+  float layer=metres.y+1.43*broad.b+.26*fine.r-.083*metres.x+materialId.y;
+  float grain=flakes*.37+fine.b*.18+broad.r*.45;
+  float raggedness=.49*broad.b+.38*fine.b+.13*broad.r-.65*split;
+  float varnish=0.;
+  if(materialId.x>.5){
+     float vein=smoothstep(.57,.72,grain+broad.b*.12);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.103,.093),1.-smoothstep(-.17,.46,high+grain*.33));
+     diffuseColor.rgb+=vec3(.34,.15,.042)*vein;
+     varnish=.39;
+  }else if(landscapeType==3.){
+     float line=strata(metres.y+metres.z*.29+2.*broad.b,3.91,pixel);
+     float snow=smoothstep(.48,.81,high*.55+facing*.51+flakes*.38+line*.038);
+     float water=smoothstep(.21,.73,.61*broad.r+fine.b*.33+high*.24);
+     vec3 glass=mix(vec3(.057,.281,.459),vec3(.382,.784,.935),water);
+     vec3 albedo=mix(glass,vec3(.985,1.,1.01),snow);
+     diffuseColor.rgb*=albedo/(vec3(.325,.565,.71));
+     diffuseColor.rgb*=.8+.19*broad.b+.041*line;
+     varnish=(1.-snow)*.35;
+  }else if(landscapeType==5.){
+     float bands=.37*strata(layer,1.23,pixel)+.28*strata(layer,2.9,pixel)+.17*strata(layer,8.3,pixel);
+     float pale=smoothstep(.36,.89,bands+.53*broad.r);
+     diffuseColor.rgb*=vec3(1.09,.96,.95)+vec3(.41,.78,1.04)*pale+.15*bands;
+     raggedness+=bands*.32;
+  }else if(landscapeType==2.){
+     float fissure=smoothstep(.64,.96,strata(layer,2.19,pixel))*(1.-haze);
+     float rust=smoothstep(.4,.72,broad.b+.076*fine.r-.19*facing);
+     diffuseColor.rgb*=mix(vec3(.7,.866,1.13),vec3(1.48,.97,.65),rust);
+     diffuseColor.rgb*=.68+.38*facing+.39*grain-.29*fissure;
+     raggedness-=fissure*.3;
+  }else{
+     float weathering=strata(layer+.25*metres.z,5.1,pixel);
+     diffuseColor.rgb*=.91+.22*fine.r+.11*weathering;
+     raggedness+=weathering*.097;
+  }
+  float relief=clamp(.49+grain*.97-split*.56,.24,1.44);
+  diffuseColor.rgb*=landscapeType==3.?mix(1.,relief,.682):relief;
+`
+
+const normal = `
+  #include <normal_fragment_maps>
+  // Anchor roughness to the chipped stone. Neighbouring screen pixels
+  // belong to different derivative quads as the camera crosses a texel.
+  vec3 across=normalize(cross(normal,fractureAxis));
+  vec3 along=cross(across,normal);
+  vec3 grit=(raggedness-.5)*along+(fine.r-fine.b-.47*split)*across;
+  normal=normalize(normal+.39*(1.-haze)*grit);
+`
+export function weatherStone(shader, c) {
+  shader.uniforms.landscapeType = { value: c.terrain }
+  shader.fragmentShader =
+    stoneVaryings +
+    surface +
+    shader.fragmentShader
+      .replace('#include <color_fragment>', pigment)
+      .replace('#include <normal_fragment_maps>', normal)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor-=varnish;',
+      )
+}
