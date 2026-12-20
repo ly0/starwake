@@ -153,6 +153,12 @@ func (p *pilot) consumeFrame(hull int) {
 	}
 }
 
+func keelRunCap(key int) int {
+	if key == 7438 {
+		return 200
+	}
+	return 100
+}
 func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 	if v == nil {
 		return nil
@@ -161,7 +167,7 @@ func (t *workTx) keelSheet(x *stead, v *article, n int) *assemblyPlan {
 	if !found {
 		return nil
 	}
-	m := &assemblyPlan{Service: keelService(r.Hull), Domain: 5, Area: "船台部件", Inputs: stockpile{}, Batches: n, Ceiling: 100, Units: r.Units * n, Measured: true, Hull: r.Hull, Parent: r.Parent, BaseSeconds: r.Seconds}
+	m := &assemblyPlan{Service: keelService(r.Hull), Domain: 5, Area: "船台部件", Inputs: stockpile{}, Batches: n, Ceiling: keelRunCap(v.ID), Units: r.Units * n, Measured: true, Hull: r.Hull, Parent: r.Parent, BaseSeconds: r.Seconds}
 	if r.Hull != 0 {
 		m.Ceiling = 1
 		m.Area = "整舰建造"

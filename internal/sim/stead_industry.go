@@ -30,6 +30,12 @@ type assemblyPlan struct {
 }
 
 func factoryDomain(v *article) (string, int) {
+	if v.Fabrication != nil {
+		if v.Group == "rig" {
+			return "forge", 6
+		}
+		return "forge", 5
+	}
 	if legacyCitadel(v.ID) {
 		return "", 0
 	}
@@ -142,6 +148,28 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	duration *= t.p.mind.less("factory")
 	m.Seconds = batchSeconds(m.Seconds, n, duration)
 	m.Fee = max(1, int(math.Ceil(float64(v.Price*m.Units)*cost*float64(200+x.workBasis(t, key))/10000)))
+	if recipe := v.Fabrication; recipe != nil {
+		m.Area = "车间工艺单"
+		for k, per := range recipe.Inputs {
+			m.Unadjusted.add(k, per*n)
+			m.Inputs.add(k, batchInput(per, n, material))
+		}
+	} else {
+		m.estimateInputs(v, n, key, varieties, material)
+	}
+	if !x.workOffered(t, key) {
+		m.Why = "该建筑未向你开放" + serviceSpec(key).Label
+	} else if !x.service(key, t.now) {
+		m.Why = "对应的建筑服务未上线"
+	} else if n > m.Ceiling || m.Units > maxDeposit {
+		m.Why = "超过单批生产上限"
+	} else if v.Fabrication != nil {
+		m.Why = t.p.unmet(v.Fabrication.Skills)
+	}
+	return m
+}
+
+func (m *assemblyPlan) estimateInputs(v *article, n int, key string, varieties int, material float64) {
 	ingredients := []int{}
 	stored := func(k string) int { return pickArticle("stores", k) }
 	prize := func(k string) int { return pickArticle("prize", k) }
@@ -197,14 +225,6 @@ func (t *workTx) productionSheet(x *stead, v *article, n int) *assemblyPlan {
 	if v.n("dies") > 0 {
 		sealInputs(m, v, material)
 	}
-	if !x.workOffered(t, key) {
-		m.Why = "该建筑未向你开放" + serviceSpec(key).Label
-	} else if !x.service(key, t.now) {
-		m.Why = "对应的建筑服务未上线"
-	} else if n > m.Ceiling || m.Units > maxDeposit {
-		m.Why = "超过单批生产上限"
-	}
-	return m
 }
 func (t *workTx) facilityOperation(x *stead) string {
 	p, h, v, q, r, now := t.p, t.h, t.item, t.q, t.req, t.now

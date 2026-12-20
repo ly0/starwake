@@ -59,6 +59,7 @@ const reserved = new Set([
 ])
 export function workcellAttribute(a, k) {
   return (
+    (a.branch === 'salvageParts' && k === 'shop') ||
     (!!a.applies && reserved.has(k)) ||
     ['shopCost', 'shopTime', 'shopMaterial', 'reactionTime'].includes(k)
   )

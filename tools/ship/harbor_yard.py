@@ -57,6 +57,10 @@ def casting(x):
     draw = {'base': facility, 'module': industry, 'rig': boards,
             'planet': facility, 'drone': glider, 'neural': cortex,
             'supply': crate, 'study': manuscript, 'rift': keyline, 'electronic': spectrum, 'capital': shipboard}
+    if branch=='salvageParts':
+        from reclaimer import cast
+        cast(k)
+        return
     if x.get('applies'):
         from workcell import kit
         kit(k)

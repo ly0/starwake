@@ -51,6 +51,8 @@ export function entries(s) {
           a.id,
           common[a.group],
           rigTags(a),workcellTags(a),
+          a.branch==='salvageParts'?'打捞与装配件 残骸拆检 '+({worn:'受损件 打捞残件',restored:'修复件 完好件',tool:'装配机械臂',cipher:'校验片'}[a.role]||''):'',
+          a.fabrication?'生产工艺 制造中心':'',
           panelTip(a)?.tags,
           a.id>=5363&&a.id<=5369?'涟波 范围投射 建筑电子战 建筑中槽 驻港火控 空域投射 burst projector '+['能量中和 毁电 capacitor','跃迁封锁 干扰场 泡泡 bubble','信号放大 标记 painter','停滞 减速 网子 web','武器扰断 炮台 导弹 disrupt','锁定距离 遥感 dampener','频谱 干扰 ECM jammer'][a.id-5363]:
           (a.id>=5350&&a.id<=5362||a.id>=8335&&a.id<=8340)?'港防电子战 建筑电子战 驻港火控 建筑电子系统 ECM EWAR '+(a.stats?.family===1549?'定频 干扰器':a.stats?.family===1551?'跃迁扰频':''):

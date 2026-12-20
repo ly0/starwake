@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一架飞萤从哪儿取料</h2><p>原料分在船坞和主站，怎么只运缺的两件？选仓、查缺、核算运费，把成品领到自己的设施仓。</p></div>${linkArrow(guide('materialdesk-257'),'打开生产工单')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>把两份残骸送上生产线</h2><p>选主产物，核对联产和运费。再从两件超大型改装倒推中间品与采购量。</p></div>${linkArrow(guide('tooling-258'),'打开拆检工位')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -63,10 +63,12 @@ function ingredient(s, b, d, m, route, id, need) {
   const part = allocations(b, route, id)
   const local = route.key !== 'private' && b.port >= 0
   const buy = missing && local && !a.field
-  const recipe = a.branch === 'keelPieces'
+  const recipe = a.branch === 'keelPieces' || !!a.fabrication
   const next = recipe
     ? jump('stead', '制造', { product: id, focusPost: d.id, yardTab: 'workshop' }, 'small text')
-    : ''
+    : a.role === 'worn'
+      ? jump('market', '拆检', { product: id, stall: 'tooling' }, 'small text')
+      : ''
   const after = base === need ? num(need) : ' <del>' + num(base) + '</del> ' + num(need)
   return `<li data-key="draw-${id}" data-material="${id}" class="${missing ? 'mk-short' : ''}">
   <div class="mk-heading"><strong>${esc(a.name)}</strong><b>${after}</b></div>

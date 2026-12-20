@@ -3117,3 +3117,28 @@
  .ct-desk .mk-desk li{padding:6px}
  .ct-desk .mk-caption span:first-child{flex:1 1 100%}
 }
+
+.ct-desk .mill-bom {container-type:inline-size;font-variant-numeric:tabular-nums;min-width:0}
+.ct-desk .mill-bom .ct-heading {margin:9px 0 4px}
+.ct-desk .mill-bom .ct-facts {margin-top:9px;background:#7bbbd70c;padding:7px 10px}
+.ct-desk .mill-bom .ct-pads {gap:5px 7px;flex-wrap:wrap}
+.ct-desk .mill-bom > .ct-pads {margin:10px 0}
+.ct-desk .mill-bom > .ct-facts .ct-pair {flex-wrap:wrap}
+.ct-desk .mill-need {
+ display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(6ch,auto) minmax(7ch,auto);
+ font-size:13px;gap:5px 12px;border-bottom:1px solid #7694a533;min-height:50px;padding:6px 8px;
+}
+.ct-desk .mill-need :is(b,span,small){white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.ct-desk .mill-need b {text-align:right;color:#e0c29d}
+.ct-desk .mill-need small {color:#93adbf;font-size:12px;display:block}
+.ct-desk .mill-need i {font-size:12px;color:#9cdbdc;text-align:center;font-style:normal}
+.ct-desk .mill-need .ct-pads {gap:0 5px;justify-content:end}
+.ct-desk .mill-need .btn.small.text {font-size:12px;padding-inline:5px}
+.ct-desk .mill-need.is-lead {border-left:2px solid #77c9d6;background:#2f91c128}
+.ct-desk .mill-need:is(.is-lead,.ready) b {color:#85dfc6}
+.ct-desk .mill-licence{font-size:12px;color:#a3becc;margin:8px 0}
+.ct-desk .mill-licence .ct-heading {flex-wrap:wrap;gap:4px;line-height:1.5}
+@container (max-width:340px) {
+ .ct-desk .mill-need {padding:6px 3px;gap:5px}
+ .ct-desk .mill-need .ct-pads{display:flex;flex-direction:column}
+}

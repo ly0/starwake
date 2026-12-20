@@ -335,6 +335,31 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 	}
 	add("drydock", stockpile{sovereignCitadel: plan.Units})
+	// The recovery desk consumes ordinary salvage. Reuse its server quote
+	// and require every subsequent operation to use previously sourced parts.
+	yard := New()
+	justiceClock(yard)
+	operator, _, line := reclaimerPair(t, yard, []string{"reclaimer", "observer"})
+	for id := wornPartStart; id < restoredPartStart; id++ {
+		_, check := deckPreview(t, yard, operator, id, workRequest{Action: "salvageCut", Page: "market", Mode: "berth", Count: 1})
+		if check.Quote.Key == "" || check.Quote.Changes[id] < 1 {
+			t.Fatal("unrecoverable salvage", id, check.Quote)
+		}
+		add("scrapyard", check.Quote.Changes)
+	}
+	desk := workTx{z: operator.grid, p: operator, h: &yard.hub, now: yard.now(), local: operator.berth()}
+	for id := restoredPartStart; id <= decoderStrip; id++ {
+		run := desk.productionSheet(line, product(id), 1)
+		if run == nil || run.Why != "" || run.Service != "forge" || len(run.Inputs) == 0 {
+			t.Fatal("unavailable repair", id, run)
+		}
+		for input := range run.Inputs {
+			if have[input] == "" {
+				t.Fatal("unobtainable repair input", input, id)
+			}
+		}
+		add("workshop", stockpile{id: run.Units})
+	}
 	counts := map[string]int{}
 	for _, a := range harbors.Articles {
 		if have[a.ID] == "" {
@@ -344,7 +369,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 461 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 506 || counts["scrapyard"] != 19 || counts["workshop"] != 26 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

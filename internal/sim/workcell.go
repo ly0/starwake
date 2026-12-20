@@ -39,6 +39,9 @@ func productProcess(v *article, service string) string {
 	if v == nil {
 		return ""
 	}
+	if v.Fabrication != nil && v.Process != "" {
+		return v.Process
+	}
 	if r, ok := harbors.Keels[v.ID]; ok {
 		if r.Hull == 0 {
 			return v.Process

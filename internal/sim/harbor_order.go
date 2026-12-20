@@ -44,6 +44,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Cut         *scrapCut         `json:"cut,omitempty"`
 	Factory     *factoryReceipt   `json:"factory,omitempty"`
 	Production  *productionRecord `json:"production,omitempty"`
 	Fitting     *fitTransfer      `json:"fitting,omitempty"`
@@ -76,6 +77,7 @@ type workQuote struct {
 	Mounts      *instrumentPanel  `json:"mounts,omitempty"`
 }
 type workView struct {
+	Cutting     *salvageCard      `json:"cutting,omitempty"`
 	Made        *prismPiece       `json:"made,omitempty"`
 	Holds       *bayManifest      `json:"holds,omitempty"`
 	Shipyard    *assemblyPlan     `json:"shipyard,omitempty"`
@@ -203,6 +205,7 @@ func (t *workTx) populate(c Command) {
 		v.Ready = p.unmet(t.item.Need)
 		v.Shipyard = t.keelSheet(nil, t.item, max(1, min(1000, t.req.Count)))
 		v.Binder = binderFor(t.item.ID)
+		v.Cutting = t.salvageCard()
 		if rawPrism(t.item) {
 			v.Mill = t.millTerms(nil)
 			if x := t.refineSite(); x != nil {
@@ -442,6 +445,8 @@ func (t *workTx) plan() string {
 	switch r.Action {
 	case "yardLaunchShip", "yardShipIn", "yardShipOut", "yardKitIn", "yardKitOut", "yardOreIn", "yardOreOut":
 		return t.holdPlan()
+	case "salvageCut":
+		return t.salvageCut()
 	case "keelStart":
 		return t.startStationKeel()
 	case "barter":

@@ -37,6 +37,7 @@ import {
 import { plate, entries, preflight, badge, dataSheet } from './batchcard.js'
 import { hops } from './parceldata.js'
 import { buildPanel, hasKeel, buildRoute, planPill } from './yardmanifest.js'
+import {cutting,hasWorkshop,shopButton,toolingPanel} from './tooling.js'
 import { originOf, plantPlan } from './provenance.js'
 import { stars, regions,atShelter } from './galaxy.js'
 import { isolated } from './reach.js'
@@ -428,10 +429,10 @@ function detail(s, v, b, k) {
   if (!a) return empty('请选择物资', 'cargo', jump('market', '浏览星港物资', {}, 'primary'))
   const ready = b.item === a.id
   if (v.inspect === a.id) return inspection(s, v, a)
-  const action = market ? (v.stall==='build' && !hasKeel(a)?'trade':v.stall || 'trade') : 'cargo'
+  const action = market ? ((v.stall==='build' && !hasKeel(a) || v.stall==='tooling' && !hasWorkshop(a))?'trade':v.stall || 'trade') : 'cargo'
   const trail = market ? jump('cargo', '库存', { product: id }, 'small') : learn(id, '前往市场', 'small')
   const reader = ready
-    ? action === 'build' ? buildPanel(s,b,a) : action === 'spec'
+    ? action === 'tooling' ? toolingPanel(s,v,b,a) : action === 'build' ? buildPanel(s,b,a) : action === 'spec'
       ? description(s, b, a)
       : action === 'tape'
         ? history(s, b)
@@ -441,10 +442,10 @@ function detail(s, v, b, k) {
     : empty('正在读取商品', 'market')
   return `<div class="ct-read" data-key="ledger-${id}-${action}">
  <div class="ct-pad">
- <div class="ct-productbar">${badge(s, a, true)}<div>${market?planPill(s,a,action==='build'):''}${trail}${tab('inspectArt', '查看模型', { id }, 'small')}</div></div>
- ${storage(s, v, b, a)}
- ${ready && b.ready ? note('使用要求　' + esc(b.ready), 'caution') : ''}
- ${ready && a.field && action !== 'tape' ? originPanel(s, v, b, a, action === 'spec') : ''}
+ <div class="ct-productbar">${badge(s, a, true)}<div>${market?shopButton(a,action==='tooling')+planPill(s,a,action==='build'):''}${trail}${tab('inspectArt', '查看模型', { id }, 'small')}</div></div>
+ ${action === 'tooling' ? '' : storage(s, v, b, a)}
+ ${ready && action !== 'tooling' && b.ready ? note('使用要求　' + esc(b.ready), 'caution') : ''}
+ ${ready && a.field && action !== 'tape' && action!=='tooling' ? originPanel(s, v, b, a, action === 'spec') : ''}
  ${reader}
  </div></div>`
 }
@@ -457,7 +458,7 @@ export function render(s, v, b, k) {
   const nav = market
     ? chooser(
         v.stall || 'trade',
-        { trade: '买卖', ...(hasKeel(item(s,v.product))?{build:'船台'}:{}), spec: '属性', tape: '成交记录', own: '我的委托 ' + (b.open?.length || 0) },
+        { trade: '买卖', ...(hasWorkshop(item(s,v.product))?{tooling:cutting(item(s,v.product))?'拆检':'工艺'}:{}), ...(hasKeel(item(s,v.product))?{build:'船台'}:{}), spec: '属性', tape: '成交记录', own: '我的委托 ' + (b.open?.length || 0) },
         'stall',
       )
     : chooser(location(s, b, v), pileTabs(s, b), 'fromPile')
@@ -501,10 +502,12 @@ export function action(cmd, x, c) {
     Object.assign(v, {
       inspect: 0,
       product: x.id,
-      ...(v.stall==='build'&&!hasKeel(item(c.s,x.id))?{stall:'trade'}:{}),
+      ...(v.stall==='build'&&!hasKeel(item(c.s,x.id))||x.openTrade?{stall:'trade'}:{}),
+      ...(v.stall==='tooling'&&!x.openTrade&&!hasWorkshop(item(c.s,x.id))?{stall:hasKeel(item(c.s,x.id))?'build':'trade'}:{}),
       narrow: false,
       moved: true,
-      fields: { ...v.fields, units: 1, unitPrice: item(c.s, x.id).price },
+      ...(x.fromSheet ? {sheetPage:0}:{}),
+      fields: { ...v.fields, ...(x.fromSheet ? {match:String(x.id),category:''}:{}), units: 1, shopRuns:1, unitPrice: item(c.s, x.id).price },
     })
     c.need()
     c.refresh()

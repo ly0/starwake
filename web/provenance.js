@@ -90,7 +90,18 @@ export function originOf(book, a) {
     hint = '停靠空间站后直接购买，也可查询玩家委托。',
     kit = [],
     cycle = turns.get(a.id)
-  if(a.branch==='fighter'&&a.stats?.bay===1){
+  if(a.branch==='salvageParts'){
+    if(a.role==='worn'){
+      headline='残骸拆检 · 受损件'
+      hint='回收残骸零件后停靠常规空间站，打开拆检残骸。可用本站仓库或随舰货舱中的零件。'
+      kit=[7336,6710]
+    }else{
+      headline=a.role==='restored'?'制造中心 · 修复件':a.role==='tool'?'制造中心 · 装配臂组':'制造中心 · 校验簧片'
+      hint='查看生产工艺、用料与生产技能。把原料运到设施后，在已上线的制造中心开工。'
+      kit=Object.keys(a.fabrication.inputs).map(Number)
+    }
+    for(const x of book.articles)if(x.fabrication?.inputs?.[a.id])next.push(x.id)
+  }else if(a.branch==='fighter'&&a.stats?.bay===1){
     headline='港务采购 · 城防舰载机'
     const kind=({light:'轻型',support:'支援',heavy:'重型'})[a.role]
     hint='每管满编 '+a.stats.count+' 架。管理员在「远港设施 → 城防机库」调入备机，值班员在「驻港火控 → 中队」选择'+kind+'管位装载。使用建筑编制，不占驾驶员舰船的机库。'

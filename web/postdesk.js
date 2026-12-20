@@ -14,6 +14,7 @@ import { longitude, solarAction, solarCourt, stellarLabel, stellarLink } from '.
 import { registerPermits, surveyParameters, permitLine, verdict, archiveRoll, conversionForm } from './anchorage.js'
 import { assemblyHeading, hasKeel } from './yardmanifest.js'
 import { materialSelection, materialPanel, receiving } from './materialdesk.js'
+import { productionTraining } from './tooling.js'
 import { hasDock, harborName } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
 import { automatedWell, wellMount } from './welldesk.js'
@@ -989,7 +990,7 @@ function workshop(s, v, b, y, d) {
     a.group !== 'study' &&
     a.role !== 'heart' &&
     !(a.id >= 5335 && a.id <= 5339) &&
-    !(a.group === 'supply' && !hasKeel(a) && !['stores', 'partial','siegeStock','flak'].includes(a.branch)) &&
+    !(a.group === 'supply' && !a.fabrication && !hasKeel(a) && !['stores', 'partial','siegeStock','flak'].includes(a.branch)) &&
     a.branch !== 'prize' &&
     a.branch !== 'seal' &&
     a.branch !== 'accelerator'
@@ -998,7 +999,7 @@ function workshop(s, v, b, y, d) {
  ${title('设施生产', mine.length + ' 条占用')}
  ${shopChoice(s, v, b, y, 'make', valid, k, '产品')}
  ${badge(s, a, true)}
- ${pads(form('生产批次', qty(v, 'runs', 1, m?.ceiling || 1000)), tab('refresh', '计算配方', {}, 'small'), learn(a.id, '市场', 'small'))}
+ ${pads(form('生产批次', qty(v, 'runs', 1, m?.ceiling || 1000)), tab('refresh', '计算配方', {}, 'small'), a.fabrication ? jump('market','生产工艺',{product:a.id,stall:'tooling',fields:{shopRuns:n,match:String(a.id)}},'small') : '', learn(a.id, '市场', 'small'))}
  ${
    m
      ? `${m.baseSeconds ? assemblyHeading(s,m,true)+preflight(s,b,a) : `<div class="ct-facts">
@@ -1007,6 +1008,7 @@ function workshop(s, v, b, y, d) {
  ${pair('产出', num(m.units) + ' 件')}${pair('耗时', remaining(m.seconds))}
  ${pair('安装费用', credit(m.fee))}${pair('产出体积', cubic(m.units * a.volume))}
  </div>`}
+ ${productionTraining(s,b,a)}
  ${productionPanel(s,m.performance)}
  ${note(esc(m.why || guard), 'caution')}
  ${pads(work(m.hull?'签署整舰工单':'开始生产', 'yardBuild', d, { count:n, ...choice.params }, a.id, 'primary', guard || m.why || shortage || (!entitled(y,d,m.service) ? '缺少访问权限' : '')))}`

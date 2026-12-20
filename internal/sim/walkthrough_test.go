@@ -53,6 +53,12 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, a, b)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "reclaimBench" {
+		*clock = time.Now().Unix()
+		a, b, _ := reclaimerPair(t, w, ids)
+		saveChartFixture(t, w, path, a, b)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "materialDesk" {
 		*clock = time.Now().Unix()
 		a, b, _ := materialPilot(t, w, ids, true)

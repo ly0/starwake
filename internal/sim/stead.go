@@ -610,7 +610,7 @@ func (x *stead) validate(id int64, l *ledger, known map[string]string) bool {
 	}
 	for _, j := range x.Jobs {
 		if r, ok := harbors.Keels[j.Product]; ok {
-			if j.Service != keelService(r.Hull) || j.Units%r.Units != 0 || j.Units/r.Units > 100 {
+			if j.Service != keelService(r.Hull) || j.Units%r.Units != 0 || j.Units/r.Units > keelRunCap(j.Product) {
 				return false
 			}
 			if r.Hull != 0 && (j.Private || j.Units != 1 || x.citadelSize() == 0 || !x.factoryLaunch(r.Hull) && x.hangarRule(r.Hull) != "") {

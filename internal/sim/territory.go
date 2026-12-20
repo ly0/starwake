@@ -15,7 +15,7 @@ func TerritoryData() []byte { return harborData }
 const (
 	articleStart = 5000
 	tradeCeiling = 999_999_999
-	subjectCount = 291
+	subjectCount = 293
 )
 
 type preflight [][2]int
@@ -26,26 +26,27 @@ type shipSystemSpec struct {
 }
 
 type article struct {
-	Applies   []string   `json:"applies,omitempty"`
-	Process   string     `json:"process,omitempty"`
-	Pattern   *prismRule `json:"pattern,omitempty"`
-	Flight    *shipSystemSpec
-	Placement *fieldPermit       `json:"placement,omitempty"`
-	Art       int                `json:"art"`
-	Batch     [4]int             `json:"batch,omitzero"`
-	ID        int                `json:"id"`
-	Name      string             `json:"name"`
-	Group     string             `json:"group"`
-	Branch    string             `json:"branch"`
-	Role      string             `json:"role"`
-	Price     int                `json:"price"`
-	Volume    int                `json:"volume"` // litres, not stacks or m³
-	Tier      int                `json:"tier"`
-	Slot      int                `json:"slot"`
-	Need      preflight          `json:"need"`
-	Stats     map[string]float64 `json:"stats"`
-	Risk      map[string]float64 `json:"risk"`
-	Field     bool               `json:"field"`
+	Fabrication *workshopBill `json:"fabrication,omitempty"`
+	Applies     []string      `json:"applies,omitempty"`
+	Process     string        `json:"process,omitempty"`
+	Pattern     *prismRule    `json:"pattern,omitempty"`
+	Flight      *shipSystemSpec
+	Placement   *fieldPermit       `json:"placement,omitempty"`
+	Art         int                `json:"art"`
+	Batch       [4]int             `json:"batch,omitzero"`
+	ID          int                `json:"id"`
+	Name        string             `json:"name"`
+	Group       string             `json:"group"`
+	Branch      string             `json:"branch"`
+	Role        string             `json:"role"`
+	Price       int                `json:"price"`
+	Volume      int                `json:"volume"` // litres, not stacks or m³
+	Tier        int                `json:"tier"`
+	Slot        int                `json:"slot"`
+	Need        preflight          `json:"need"`
+	Stats       map[string]float64 `json:"stats"`
+	Risk        map[string]float64 `json:"risk"`
+	Field       bool               `json:"field"`
 }
 
 func (a *article) n(k string) int { return int(a.Stats[k]) }
@@ -133,7 +134,7 @@ func init() {
 	if err := json.Unmarshal(harborData, &harbors); err != nil {
 		panic(err)
 	}
-	if harbors.Version != 143 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3341 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
+	if harbors.Version != 144 || len(harbors.Courses) != subjectCount || len(harbors.Articles) != 3388 || len(harbors.Sensors) != hullCount-legacyShips || len(harbors.Systems.Cells) != 206 || harbors.Systems.Build != 3857798 || len(harbors.Keels) != 124 || len(harbors.Drives) != 5 || len(harbors.Recipes) != 68 || len(harbors.Worlds) != 8 {
 		panic("incomplete harbour manifest")
 	}
 	names := map[string]bool{}
@@ -149,6 +150,7 @@ func init() {
 	}
 	validatePrisms()
 	checkKeelRecipes()
+	checkWorkshopBills()
 	checkHullTraits()
 	checkCoreBonuses()
 	for k, assay := range harbors.Lunar {
