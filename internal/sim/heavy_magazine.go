@@ -17,8 +17,11 @@ type chamberLoad struct {
 type gunDeck [8]chamberLoad
 
 func heavyBattery(a *article) bool  { return a != nil && (a.Branch == "xlGun" || a.Branch == "xlRack") }
-func chamberDevice(a *article) bool { return heavyBattery(a) || probeLauncher(a) }
+func chamberDevice(a *article) bool { return heavyBattery(a) || probeLauncher(a) || generator(a) }
 func chargeMatches(a, b *article) bool {
+	if generator(a) {
+		return b != nil && focusScript(b.ID) && b.Branch == "focusScript"
+	}
 	if probeLauncher(a) {
 		return b != nil && sphereRound(b.ID) && b.Branch == "sphereRound"
 	}
@@ -82,10 +85,10 @@ func (p *pilot) feedGuns(c Command, now int64) string {
 	}
 	a := mounted(p.Equipment.Instruments[p.Active][c.Slot])
 	if !chamberDevice(a) {
-		return "请先安装炮台或发射器"
+		return "请先安装可装填的设备"
 	}
 	if p.systems != nil && p.systems.slots[c.Slot].ID != 0 {
-		return "武器循环或装填尚未完成"
+		return "设备循环或装填尚未完成"
 	}
 	v := p.Magazines[p.Active]
 	old := v[c.Slot]

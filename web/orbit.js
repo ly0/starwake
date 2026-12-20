@@ -2644,7 +2644,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       nets.clear()
     } else {
       salvos.draw(s,actors,ship,t,reduced.matches||s.saver)
-      nets.draw(s,actors,t,reduced.matches||s.saver)
+      nets.draw(s,actors,t,reduced.matches||s.saver,ship)
     }
     const mountPixels = (.5 * h * cam.projectionMatrix.elements[5]) / Math.max(.001, cam.position.distanceTo(ship.position))
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()

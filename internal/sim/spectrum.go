@@ -52,26 +52,28 @@ type waveStatus struct {
 }
 
 type waveReport struct {
-	Wash       int          `json:"wash,omitempty"`
-	Out        []waveStatus `json:"out,omitempty"`
-	In         []waveSource `json:"in,omitempty"`
-	Count      int          `json:"count,omitempty"`
-	Points     int          `json:"points,omitempty"`
-	WingPoints int          `json:"wingPoints,omitempty"`
-	WingLeft   int          `json:"wingLeft,omitempty"`
-	Core       int          `json:"core,omitempty"`
-	Held       bool         `json:"held,omitempty"`
-	Scram      bool         `json:"scram,omitempty"`
-	Jammed     bool         `json:"jammed,omitempty"`
-	Speed      int          `json:"speed"`
-	Signature  int          `json:"signature"`
-	Range      int          `json:"range"`
-	Resolution int          `json:"resolution"`
-	Strength   float64      `json:"strength"`
-	Web        float64      `json:"web,omitempty"`
-	Shear      float64      `json:"shear,omitempty"`
-	Decoy      float64      `json:"decoy,omitempty"`
-	Boost      int          `json:"boost,omitempty"`
+	TransitMass int          `json:"transitMass,omitempty"`
+	Focus       int          `json:"focus,omitempty"`
+	Wash        int          `json:"wash,omitempty"`
+	Out         []waveStatus `json:"out,omitempty"`
+	In          []waveSource `json:"in,omitempty"`
+	Count       int          `json:"count,omitempty"`
+	Points      int          `json:"points,omitempty"`
+	WingPoints  int          `json:"wingPoints,omitempty"`
+	WingLeft    int          `json:"wingLeft,omitempty"`
+	Core        int          `json:"core,omitempty"`
+	Held        bool         `json:"held,omitempty"`
+	Scram       bool         `json:"scram,omitempty"`
+	Jammed      bool         `json:"jammed,omitempty"`
+	Speed       int          `json:"speed"`
+	Signature   int          `json:"signature"`
+	Range       int          `json:"range"`
+	Resolution  int          `json:"resolution"`
+	Strength    float64      `json:"strength"`
+	Web         float64      `json:"web,omitempty"`
+	Shear       float64      `json:"shear,omitempty"`
+	Decoy       float64      `json:"decoy,omitempty"`
+	Boost       int          `json:"boost,omitempty"`
 }
 
 func waveSpan(a *article) int      { return max(1, (a.n("cycle")+TickMS-1)/TickMS) }
@@ -115,6 +117,9 @@ func (b *signalField) receive(p *pilot, r *waveRun, frame uint64, anonymous bool
 	if a.Role == "jammer" {
 		v.Power = 0
 	}
+	b.noteSource(v)
+}
+func (b *signalField) noteSource(v waveSource) {
 	const capSources = 24
 	if len(b.in) < capSources {
 		b.in = append(b.in, v)
@@ -255,7 +260,8 @@ func (p *pilot) applyField(b *signalField) {
 }
 
 func (z *sector) readSignals(p *pilot) *waveReport {
-	if p.Docked || (p.emitters == nil && p.field == nil && p.haze.Held == 0 && !p.phaseDrive() && p.running(stabilizerRole) == nil) {
+	hit := p.lockedField()
+	if p.Docked || (hit.count == 0 && p.running(fieldRole) == nil && !p.quenching() && p.emitters == nil && p.field == nil && p.haze.Held == 0 && !p.phaseDrive() && p.running(stabilizerRole) == nil) {
 		return nil
 	}
 	t := &waveReport{WingPoints: p.haze.wingPressure(), WingLeft: p.haze.Held, Points: p.pointPressure(), Core: p.coreStrength(), Held: p.foldHeld(), Scram: p.scrambled(),
@@ -266,6 +272,18 @@ func (z *sector) readSignals(p *pilot) *waveReport {
 		t.Count, t.In, t.Jammed = b.count, b.in, len(b.jams) > 0
 		t.Web, t.Shear, t.Decoy = waveNumber(100*(1-b.web)), waveNumber(100*(1-b.turrets)), waveNumber(100*(1-b.launchers))
 		t.Boost = b.burn
+	}
+	if p.quenching() {
+		t.TransitMass = p.launchMass()
+	}
+	if hit.count > 0 {
+		t.Focus = hit.count
+		t.Count += hit.count
+		copy := signalField{in: append([]waveSource(nil), t.In...)}
+		for _, v := range hit.sources {
+			copy.noteSource(v)
+		}
+		t.In = copy.in
 	}
 	if p.emitters != nil {
 		for i, r := range p.emitters {

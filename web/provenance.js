@@ -1,3 +1,4 @@
+import {generator,coil,script,fieldOrigin,fieldTip} from './limiter.js'
 import {ringSource} from './projectors.js'
 import {battery, probeDescription, ordnance, fitsCharge, crystal, stockTypes, chamberTypes} from './gunstock.js'
 // Both the trading window and the offline guide read the public subset of the
@@ -122,7 +123,20 @@ export function originOf(book, a) {
   } else if(a.group==='capital'){
     const fuel=a.stats?.fuelItem
     const matching=fn=>book.articles.filter(fn).map(x=>x.id)
-    if(a.branch==='sphereRound'){
+    if(generator(a)){
+      headline=fieldOrigin(a)+(a.field?' · 终局战利品':' · 拦截场发生器')
+      hint=(a.field?'通关后回收末室的战利品，或向其他玩家收购。':'')+fieldTip(a)
+      kit=[book.courses[283].item]
+      next.push(...matching(x=>fitsCharge(a,x)))
+    }else if(script(a)){
+      headline='港务采购 · 可重复使用'
+      hint=fieldTip(a)+' 在舰载系统点选发生器，将脚本从随舰货舱装入。'
+      kit=matching(x=>fitsCharge(x,a))
+    }else if(coil(a)){
+      headline='港务采购 · 过洞减质'
+      hint=fieldTip(a)
+      kit=[book.courses[283].item]
+    }else if(a.branch==='sphereRound'){
       headline='港务采购 · 拦截探针'
       hint=probeDescription(a)+' 从随舰货舱装入发射器。'
       kit=matching(x=>fitsCharge(x,a))

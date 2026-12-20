@@ -43,7 +43,13 @@ for (const a of book.articles) {
 }
 // The far-harbour, lunar ore and research releases each add distinct
 // sources. Check exact counts and missing/extra branches independently.
-assert.equal(verified, 455)
+assert.equal(verified, 461)
+for(const generator of book.articles.filter(a=>a.role==='movingField')){
+  const supply=originOf(book,generator)
+  assert.deepEqual(supply.kit,[book.courses[283].item])
+  assert.deepEqual(supply.next,[8306,8307])
+  for(const id of supply.next)assert(originOf(book,lookup(id)).kit.includes(generator.id))
+}
 assert.deepEqual(originOf(book,lookup(7689)).next,book.articles.filter(a=>a.stats?.fuelItem===7689).map(a=>a.id))
 for (const a of book.articles.filter(a=>a.role==='ringPulse')){
   const route=originOf(book,a)
@@ -71,7 +77,7 @@ for (const [i, a] of manuals.entries()) {
   assert.equal(course.item, a.id)
   assert.equal(a.name, '教材 · ' + course.name)
 }
-assert.equal(book.articles.length - verified - manuals.length, 2834)
+assert.equal(book.articles.length - verified - manuals.length, 2840)
 const sourceCounts = Object.create(null)
 for (const a of book.articles) {
   if (a.field) sourceCounts[a.branch] = (sourceCounts[a.branch] || 0) + 1
@@ -101,6 +107,7 @@ assert.deepEqual(
     mandate: 4,
     radialPulse: 101,
     refraction: 36,
+    limiter: 6,
   },
 )
 for (const a of book.articles.slice(2619)) {

@@ -352,10 +352,10 @@ func (z *sector) pulseArray(p *pilot, i int, r *waveRun, frame uint64, now int64
 
 func (p *pilot) foldHeld() bool {
 	n := p.pointPressure()
-	return p.shiftLocked() || p.fieldEffect("castHold") != nil || n > 0 && n > p.coreStrength()
+	return p.lockedField().count > 0 || p.shiftLocked() || p.fieldEffect("castHold") != nil || n > 0 && n > p.coreStrength()
 }
 func (p *pilot) scrambled() bool {
-	return p.systems != nil && p.systems.arrest > 0 || p.field != nil && p.field.scram
+	return p.lockedField().brake || p.quenching() || p.systems != nil && p.systems.arrest > 0 || p.field != nil && p.field.scram
 }
 func (p *pilot) canSense(id string) bool {
 	return p.fieldEffect("castBlind") == nil && (p.field == nil || p.jamShield() || p.field.accepts(id))
@@ -377,6 +377,15 @@ func (p *pilot) scanResolution() int {
 }
 
 func (p *pilot) heldReason() string {
+	if hit := p.lockedField(); hit.count > 0 {
+		if hit.brake {
+			return "聚焦扰断 · 无法跃迁、微跳或使用微型跃迁推进器"
+		}
+		return "聚焦干扰 · 核心稳定强度无法抵消"
+	}
+	if p.quenching() {
+		return "零点减质器运行中，禁止跃迁和微曲"
+	}
 	if p.siphoning() {
 		return "试剂接入约束中，不能跃迁或使用引线"
 	}

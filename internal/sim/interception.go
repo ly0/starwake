@@ -13,6 +13,8 @@ import (
 // what fields were live on the instant the pilot pressed warp. A catalog
 // revision owns its slices and contains no actor pointers or pilot IDs.
 type netIndex struct {
+	serial  atomic.Int64
+	moving  atomic.Pointer[netMap]
 	tick    atomic.Uint64
 	next    atomic.Uint64
 	current atomic.Pointer[netMap]
@@ -114,7 +116,7 @@ func (p *pilot) observeNets(local bool) {
 	if p.bypassNet() {
 		return
 	}
-	m := z.world.hub.nets.current.Load()
+	m := z.world.hub.nets.routes()
 	if m == nil || len(*m) == 0 {
 		return
 	}
@@ -209,7 +211,7 @@ func (z *sector) insideNet(p *pilot, now int64) bool {
 	return z.netContains(p.position(), now)
 }
 func (z *sector) netContains(point axis3, now int64) bool {
-	for _, f := range z.world.hub.nets.fields(z.realm(), z.info.Orbit) {
+	for _, f := range z.world.hub.nets.volumes(mouth{z.realm(), z.info.Orbit}) {
 		if f.active(now) && point.sub(f.Center).length() <= f.Radius+1e-9 {
 			return true
 		}
@@ -283,11 +285,17 @@ func (z *sector) catchLanding(p *pilot, wing *Wing, drop *WingSeat) (*WingSeat, 
 // containing the ship. Leave room for the helm to brake beyond the last
 // connected interval. A route through a station or out of bounds is invalid.
 func (z *sector) leaveField(p *pilot, now int64) (axis3, bool) {
+	for _, e := range z.nodes {
+		if e == &p.ship {
+			p.notice("拦截场随本舰移动，请先停止发生器")
+			return axis3{}, false
+		}
+	}
 	if !z.insideNet(p, now) {
 		p.notice("本舰已脱离牵滞，不更改当前航向")
 		return axis3{}, false
 	}
-	all := z.world.hub.nets.fields(z.realm(), z.info.Orbit)
+	all := z.world.hub.nets.volumes(mouth{z.realm(), z.info.Orbit})
 	pos, space := p.position(), p.flightSpace()
 	type segment struct{ start, stop float64 }
 	intervals := make([]segment, 0, len(all))
@@ -412,12 +420,12 @@ type netReading struct {
 
 func (z *sector) readNet(p *pilot, now int64) netReading {
 	v := netReading{Screened: p.approachNet.screened && (p.Action == "align" || p.Action == "spool")}
-	if p.Docked || p.crossing() || p.Action == "slip" || len(z.posts)+len(z.probeActors) == 0 {
+	if p.Docked || p.crossing() || p.Action == "slip" || len(z.posts)+len(z.probeActors)+len(z.nodes) == 0 {
 		return v
 	}
 	low := math.Inf(1)
 	var winner int64
-	for _, f := range z.localProbeFields() {
+	for _, f := range z.world.hub.nets.volumes(mouth{z.realm(), z.info.Orbit}) {
 		actor := z.beaconFor(f)
 		if actor == nil || !f.active(now) {
 			continue
@@ -440,7 +448,7 @@ func (z *sector) readNet(p *pilot, now int64) netReading {
 // A guide boat travels in its own lane. The passenger's passive immunity
 // does not extend to the escort and vice versa.
 func (z *sector) launchNet(p *pilot, b *pilotBoat) {
-	book, now := z.world.hub.nets.current.Load(), z.world.now()
+	book, now := z.world.hub.nets.routes(), z.world.now()
 	p.approachNet = netOrder{at: now, screened: p.running(nullifierRole) != nil}
 	if book == nil || len(*book) == 0 {
 		return

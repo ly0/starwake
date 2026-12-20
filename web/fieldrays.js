@@ -72,6 +72,7 @@ void main(){
 }`
 
 const palette={
+  focusPoint:[1.22,.88,.159],focusBrake:[2.58,1.24,.116],
   interdict:[.86,.85,.092], shackle:[1.6,1.13,.096], web:[2.54,.53,.181],
   illuminate:[.25,.76,.082], dampen:[.73,.55,.147], jammer:[3.6,1.21,.19],
   shear:[1.4,.92,.145],decoy:[2.6,.94,.119],
@@ -119,19 +120,21 @@ export function fieldRays(scene,canvas){
   }
   const clear=()=>show(0)
   function draw(s,actors,ship,t,h,still){
-    const w=s.self?.waves
-    if(!w||!ship.visible)return clear()
+    const w=s.self?.waves||{}
+    const links=s.scene?.fields
+    if(!ship.visible||!w.in&&!w.out&&!links?.length)return clear()
     let n=0
     seen.clear()
-    function beam(peer,role,inward=false){
+    function beam(peer,role,inward=false,source=null){
       const recipe=palette[role]
       if(!recipe||!peer||n>=cap)return
       const other=actors.get(peer)?.obj
       if(!other?.visible)return
-      const key=peer+role+inward
+      const key=peer+role+inward+(source||"")
       if(seen.has(key))return
       seen.add(key)
-      const a=inward?other:ship,b=inward?ship:other
+      const a=source?actors.get(source)?.obj:inward?other:ship,b=inward?ship:other
+      if(!a?.visible)return
       const span=a.position.distanceTo(b.position)
       if(!(span>.008 && span<200))return
       if(!obj)build()
@@ -150,6 +153,12 @@ export function fieldRays(scene,canvas){
       n++
     }
     if(w.in)for(const x of w.in)beam(x.id,x.effect,true)
+    if(links)for(const f of links){
+      if(f.kind!=='focusPoint'&&f.kind!=='focusBrake')continue
+      if(f.ship===s.id)beam(f.target,f.kind)
+      else if(f.target===s.id)beam(f.ship,f.kind,true)
+      else beam(f.target,f.kind,false,f.ship)
+    }
     if(w.out)for(const x of w.out)if(x.state==='active'&&x.target)beam(x.target,waveItem(s,x.item)?.role)
     show(n)
     if(!n)return

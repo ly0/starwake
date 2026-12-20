@@ -95,6 +95,7 @@ export function coreAdvice(m, spec, capacity, products, base = 0) {
   const label = { ready: '稳芯 +2', on: '稳芯生效', wait: '稳芯冷却', late: '航行中', low: '电容不足' }[
     mode
   ]
+  if(w?.focus)return {mode,label,text:'聚焦 ∞ / 稳定 '+core,t,pct,tip:'聚焦脚本不参与点数抵消。使对方失锁或驶出其作用范围才可解除。',held:true,blocked:late||!time.ready}
   const text = points
     ? '干扰 ' + points + ' / 稳定 ' + core
     : active

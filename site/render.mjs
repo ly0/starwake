@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>同型号，六项属性各有不同</h2><p>实测一件小型震波器。看清改造后的电网、半径和伤害，在两个驾驶员之间完成交割。</p></div>${linkArrow(guide('refraction-238'),'打开深渊重构台')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>截住 32 公里外的目标</h2><p>空仓开场会困住身旁的队友。装入脚本、等锁定完成，再对照当前距离发起聚焦。</p></div>${linkArrow(guide('focus-239'),'看两名驾驶员的实测')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

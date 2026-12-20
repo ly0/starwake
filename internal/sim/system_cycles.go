@@ -7,6 +7,7 @@ import (
 )
 
 func (z *sector) clearSystems(p *pilot) {
+	z.unlinkCarrier(p)
 	p.convoyAccept = nil
 	p.service = mobileBayAccess{}
 	p.systems = nil
@@ -30,7 +31,7 @@ func (p *pilot) noRemote() bool {
 	if p.systems == nil {
 		return false
 	}
-	return capital(p.Active) && p.activeChain() != nil || p.running("fortify") != nil || p.running("triage") != nil || p.running("core").factor("remoteRepairImpedanceBonus") <= -99 || p.invulnerable()
+	return p.running(fieldRole) != nil || capital(p.Active) && p.activeChain() != nil || p.running("fortify") != nil || p.running("triage") != nil || p.running("core").factor("remoteRepairImpedanceBonus") <= -99 || p.invulnerable()
 }
 func (p *pilot) invulnerable() bool {
 	return p.systems != nil && (p.running("shelter") != nil || p.fieldEffect("shelter") != nil)
@@ -136,7 +137,7 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 			return "分析信标正在固定舰体"
 		}
 	}
-	if a.factor("disallowInEmpireSpace") != 0 && z.info.Security > 0 {
+	if a.factor("disallowInEmpireSpace") != 0 && z.info.Security > 0 && !generator(a) {
 		return "该设备只可在零安或无主航区启用"
 	}
 	if a.Role != linkRole {
@@ -147,7 +148,7 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 	if reason := p.disabledSystem(c.Slot, a); reason != "" {
 		return reason
 	}
-	if c.Note != "" && a.Role != "sweep" && a.Role != linkRole && !ringDevice(a) {
+	if c.Note != "" && a.Role != "sweep" && a.Role != linkRole && !ringDevice(a) && !generator(a) {
 		return "请重新确认设备选项"
 	}
 	if a.Branch == "commandHead" || a.Role == "shelter" || a.Role == "cloneLine" || a.Role == "bridge" || a.Role == "industryBridge" {
@@ -157,6 +158,8 @@ func (z *sector) checkSystem(p *pilot, a *article, r *systemRun, c Command) stri
 		r.Repeat = false
 	}
 	switch a.Role {
+	case fieldRole, massRole:
+		return z.checkField(p, a, r, c)
 	case ringRole:
 		return z.checkRing(p, p.projectedUnit(p.Active, c.Slot, a), c)
 	case linkRole:
@@ -220,6 +223,10 @@ func (z *sector) fireSystem(p *pilot, a *article, r *systemRun) {
 	p.unmoor()
 	p.releaseJump(z.world.now())
 	p.castLoose()
+	if generator(a) || a.Role == massRole {
+		z.energizeField(p, r)
+		return
+	}
 	if ringDevice(a) {
 		z.fireRing(p, p.projectedUnit(p.Active, r.Slot, a), r)
 		return
@@ -317,7 +324,7 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 			}
 			a := product(r.ID)
 			r.Left--
-			if ringDevice(a) && !r.Cold {
+			if (ringDevice(a) || generator(a)) && !r.Cold {
 				p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 			}
 			if r.Heated && r.Left == 0 {
@@ -374,7 +381,10 @@ func (z *sector) advanceSystems(frame uint64, now int64) {
 				continue
 			}
 			c := Command{Slot: i, Target: finished.Target, Mode: finished.risk, Charge: finished.Charge, Pulse: 2}
-			if a.Role == linkRole || ringDevice(a) {
+			if generator(a) {
+				c.Price = p.magazine(i).Units
+			}
+			if a.Role == linkRole || ringDevice(a) || generator(a) {
 				c.Note = finished.mode
 			}
 			if heavyBattery(a) {

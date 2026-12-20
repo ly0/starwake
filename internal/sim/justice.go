@@ -449,6 +449,10 @@ func (z *sector) held(p *pilot, op string, now int64) bool {
 	}
 	switch op {
 	case "dock", "jump":
+		if op == "jump" && capital(p.Active) && p.lockedField().count > 0 {
+			p.notice("聚焦拦截中，旗舰不能使用星门")
+			return true
+		}
 		// Let the capsule leave the wreck immediately. Each port and
 		// gate checks the handover again at physical admission.
 		if p.Law.Weapons > now {

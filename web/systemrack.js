@@ -7,12 +7,13 @@ import { plate, preflight } from './batchcard.js'
 import { capital, carriers, at, readUnit, duration, phase, clockText, reach, sec, readings } from './shipdevices.js'
 import { fitsCharge, chamberDevice, instrumentUse } from './gunstock.js'
 import { ring,ringPlot,ringFilter,ringCard,ringMatches } from './projectors.js'
+import { generator,coil,fieldChart } from './limiter.js'
 import { probePlot } from './probes.js'
 import { shotPlot } from './gunneryplot.js'
 import { highlights, useText } from './systemroles.js'
 
 const branches={
-  sphereBay:'拦截探针发射器',radialPulse:'范围震波器',
+  limiter:'拦截场发生器',massCoil:'零点减质器',sphereBay:'拦截探针发射器',radialPulse:'范围震波器',
   xlGun:'超大型炮塔',xlRack:'重型发射器',furnace:'核心与阵列',foldKit:'跳跃与克隆',capitalRepair:'修复与牵引',pike:'干扰长矛',solar:'战略武器',
   realmField:'天象发生器',remotePulse:'脉冲投射器',commandHead:'指挥脉冲',millHead:'工业压缩机',mandate:'主权接管链',nullifier:'反拦截器',stabilizer:'跃迁核心稳定器',
 }
@@ -123,7 +124,7 @@ function fitting(s,v,b,{m,a,slot,installed}){
   const reading = readUnit(s,slot)
   const ready = reading?.gun && reading.unit===oldUnit?.id && readings(s)?.revision===m.revision
   const wear=reading?.ring?.wear||s.brief?.career?.equipment?.wear?.[m.hull]?.[slot]||0
-  const loaded = wear?'请先在舰船装配中维修热损伤':!chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?'请先清空弹仓':''
+  const loaded = wear?'请先在舰船装配中维修热损伤':!chamberDevice(oldUnit)?'':!ready?'请等待弹仓同步':reading.gun.units?generator(oldUnit)?'请先卸下聚焦脚本':'请先清空弹仓':''
   const why=!m.fitted?'请先在常规装配启用槽位':!carriers(a,m.hull)?'当前舰型无法使用此设备':slot<0?'当前舰船没有'+rack:
     conflict?'请在常规装配中先卸下'+esc(s.catalog.hardware[conflict].name):
     !installed&&m.pieces?.[slot]?.serial?'请先按序号卸下重构设备':
@@ -184,7 +185,7 @@ export function casting(s,v,b,k){
   const cost=instrumentUse(s,m.hull,a,b.ranks)
   const base=[slots[spec.rack-1],dots(cost.cpu)+' tf',dots(cost.mw)+' MW',cubic(a.volume)]
   const d=readings(s)
-  const plot=ring(a)?ringPlot(a,u&&d?.revision===m.revision?u:null):a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
+  const plot=generator(a)||coil(a)?fieldChart(s,a,u&&d?.revision===m.revision?u:null,b.ranks):ring(a)?ringPlot(a,u&&d?.revision===m.revision?u:null):a.role==='sphereBay'?probePlot(s,a,u&&d.revision===m.revision?u.gun:null):u?.gun&&d.revision===m.revision?shotPlot(a,u.gun,d.target&&d.target===s.selected):''
   return `<article class="ss-cast" data-key="details-${a.id}">
     <header><h3>${esc(a.name)}</h3><span class="${installed&&m.slots[slot]>0?'ct-good':''}">${head}</span></header>${mount}
     <div class="ss-bill">${base.join('<i></i>')}</div>

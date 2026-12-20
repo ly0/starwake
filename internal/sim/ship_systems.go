@@ -63,6 +63,7 @@ type runRecord struct {
 	Cold      bool   `json:"cold,omitempty"`
 }
 type systemRun struct {
+	node         int64
 	carryMS      int // remainder of an automatic pulse train, 0..TickMS-1
 	site, league int64
 	runRecord
@@ -172,12 +173,21 @@ func (p *pilot) resumeSystems(v *systemView, ms int64) bool {
 	for _, r := range v.Runs {
 		a := mounted(r.ID)
 		limit := maximum
-		if r.Heated && !ringDevice(a) {
+		if r.Heated && !ringDevice(a) && !generator(a) {
 			return false
 		}
 		if ringDevice(a) {
 			limit = systemSteps(int(math.Ceil(p.projectedUnit(p.Active, r.Slot, a).Stats["cycleMS"])))
 			if !r.Cold || r.Charge != 0 || r.Delay != 0 || r.Gate != 0 || r.System != 0 || r.Cool != 0 || r.Reloading {
+				return false
+			}
+		}
+		if generator(a) || a != nil && a.Role == massRole {
+			if !r.Cold || r.Delay != 0 || r.Gate != 0 || r.System != 0 || r.Cool != 0 || r.Reloading || r.Charge != 0 && (!generator(a) || !focusScript(r.Charge)) {
+				return false
+			}
+			limit = systemSteps(fieldCycleMS(a, r.Charge, r.Heated))
+			if r.Length < max(1, limit-1) {
 				return false
 			}
 		}
@@ -285,7 +295,10 @@ func (p *pilot) anchored() bool {
 	return false
 }
 func (p *pilot) shiftLocked() bool {
-	return p.siphoning() || p.systems != nil && (p.activeChain() != nil || p.systems.snare > 0 || p.systems.arrest > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
+	return p.transitFixed() || p.systems != nil && (p.quenching() || p.systems.arrest > 0)
+}
+func (p *pilot) transitFixed() bool {
+	return p.siphoning() || p.systems != nil && (p.activeChain() != nil || p.systems.snare > 0 || p.anchored() || p.running("integrated") != nil || p.running("networked") != nil || p.running("leapDrive") != nil || p.running("leapField") != nil)
 }
 func (p *pilot) dockLocked() bool {
 	if p.siphoning() {
@@ -401,12 +414,18 @@ func (p *pilot) systemBill(a *article, charge int) (int, int, int) {
 			draw = adjusted(draw, b.ratio("siegeLocalLogisticsCapacitorNeedBonus"))
 		}
 	}
+	if generator(a) && focusScript(charge) {
+		draw = adjusted(draw, product(charge).ratio("capNeedBonus"))
+	}
 	if draw > 0 && a.Role != linkRole {
 		draw = adjusted(draw, p.maintenance(a))
 	}
 	return fuel, n, draw
 }
 func (p *pilot) systemLength(a *article) int {
+	if generator(a) {
+		return systemSteps(a.n("cycleMS"))
+	}
 	if ringDevice(a) {
 		return systemSteps(p.ringCycleMS(a, false))
 	}
@@ -523,7 +542,7 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 		if b == nil || b.Branch != "orderAmmo" || b.Flight.Family != a.n("chargeType") {
 			return "请装入与该脉冲匹配的装药"
 		}
-	} else if c.Charge != 0 {
+	} else if c.Charge != 0 && !generator(a) {
 		return "此设备不能使用该装药"
 	}
 	fuel, n, draw := p.systemBill(a, c.Charge)
@@ -544,9 +563,14 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 	}
 	cycle := p.systemLength(a)
 	r := systemRun{runRecord: runRecord{ID: a.ID, Slot: c.Slot, Target: c.Target, Charge: c.Charge, Length: cycle, Left: cycle, Cool: p.systemCooldown(a), Repeat: c.Pulse == 2 && canLoop(a)}, risk: c.Mode, mode: c.Note}
-	if ringDevice(a) {
+	if ringDevice(a) || generator(a) {
 		r.Heated = c.Note == "hot"
-		interval := p.ringCycleMS(effective, r.Heated) - carry
+		var interval int
+		if generator(a) {
+			interval = fieldCycleMS(a, c.Charge, r.Heated) - carry
+		} else {
+			interval = p.ringCycleMS(effective, r.Heated) - carry
+		}
 		r.Length = systemSteps(interval)
 		r.Left = r.Length
 		r.carryMS = r.Length*TickMS - interval
@@ -556,6 +580,9 @@ func (z *sector) igniteSystemClock(p *pilot, c Command, a *article, carry int) s
 	}
 	if reason := z.checkSystem(p, a, &r, c); reason != "" {
 		return reason
+	}
+	if generator(a) && r.Charge != 0 && !z.commitAuthorized(p, r.source, z.world.now(), r.risk) {
+		return "交战授权已失效"
 	}
 	// No debits until stock, target, risk, timers and geometry agree.
 	p.systemSerial++

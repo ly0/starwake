@@ -242,7 +242,7 @@ func (w *World) CheckWing(l ConvoyLeg, ids []string, commit bool) ([]Readiness, 
 		}
 		// Use one immutable field revision and activation instant for the entire
 		// fleet. An owner can dismantle an installation on another worker.
-		nets, now := z.world.hub.nets.current.Load(), z.world.now()
+		nets, now := z.world.hub.nets.routes(), z.world.now()
 		for i, id := range ids {
 			p := z.players[id]
 			p.approachNet = netOrder{at: now, screened: p.running(nullifierRole) != nil}

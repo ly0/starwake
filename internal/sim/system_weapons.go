@@ -86,6 +86,10 @@ func (z *sector) activeFields() (hazards []fireZone, fields []hullField) {
 				if r.source != nil && z.objects[r.Target] == r.source && z.hasFix(p, r.source) {
 					fields = append(fields, hullField{Ship: p.ID, Kind: a.Role, Target: r.Target, Charge: 100 * (r.Length - r.Left) / max(1, r.Length), Tuned: r.Tuned})
 				}
+			case fieldRole:
+				fields = append(fields, hullField{Ship: p.ID, Kind: fieldMode(r.Charge), Target: r.Target, Left: r.Left, Radius: p.fieldReach(a, r.Charge), Charge: 100 * (r.Length - r.Left) / max(1, r.Length)})
+			case massRole:
+				fields = append(fields, hullField{Ship: p.ID, Kind: massRole, Left: r.Left, Charge: 100 * (r.Length - r.Left) / max(1, r.Length)})
 			case "bridge", "industryBridge", "core", "cloneLine", "fortify", "triage", "shelter":
 				fields = append(fields, hullField{Ship: p.ID, Kind: a.Role})
 			case "leapDrive", "leapField":

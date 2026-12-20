@@ -42,6 +42,11 @@ func TestChartWalkthrough(t *testing.T) {
 		saveChartFixture(t, w, path, p, q)
 		return
 	}
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "limiter" || stage == "limiterDock" || stage == "limiterGuard" {
+		*clock = time.Now().Unix()
+		fieldPair(t, w, path, ids, stage)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "refraction" {
 		*clock = time.Now().Unix()
 		a, b := atelierPair(t, w, ids)

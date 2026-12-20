@@ -15,7 +15,7 @@ const vertexShader = `
 `
 const fragmentShader = `
   varying vec3 at,eye;
-  uniform float clock,heat,scale,interest,preheat;
+  uniform float clock,heat,scale,interest,preheat,mobile;
   float strand(float t,float width){
     float aa=clamp(fwidth(t),.00006,.28);
     float dx=abs(fract(t+.5)-.5);
@@ -61,6 +61,12 @@ const fragmentShader = `
     color+=deep*(.02*mist+.052*silk)*(1.-glow);
     // A live countdown is projected onto the fixed surface. Never shrink
     // the sphere itself: the impulse samples the whole radius at ignition.
+    if(mobile>=0.){
+      float pole=abs(dot(p,normalize(vec3(.17,.87,.23))));
+      float swell=1.-smoothstep(.002,.026,abs(pole-mobile));
+      float rim=strand(pole*5.+.04*sin(clock*.7),.012);
+      color=mix(color,color.gbr,.58)+vec3(.28,.92,.86)*(.32*swell+.06*rim+.11*thin);
+    }
     if(preheat>=0.){
       float arc=abs(dot(p,normalize(vec3(.19,.8,-.54))));
       float echo=1.-smoothstep(.005,.04,abs(arc-1.+preheat));
@@ -83,6 +89,7 @@ function shell() {
     new T.ShaderMaterial({
       uniforms: {
         preheat: { value: -1 },
+        mobile: { value: -1 },
         clock: { value: 0 },
         heat: { value: 0 },
         scale: { value: 1 },
@@ -110,17 +117,19 @@ export function netGlass(scene) {
   function clear() {
     for (const entry of shells.values()) entry.mesh.visible = false
   }
-  function draw(s, actors, t, quiet) {
+  function draw(s, actors, t, quiet, ship) {
     epoch++
     for (const f of s.scene?.fields ?? []) {
-      if ((f.kind !== 'interdiction' && f.kind !== 'stasisWave') || !(f.radius > 0)) continue
-      const obj = actors.get(f.ship)?.obj
+      if ((f.kind !== 'interdiction' && f.kind !== 'stasisWave' && f.kind !== 'movingField') || !(f.radius > 0)) continue
+      const obj = f.ship===s.id ? ship : actors.get(f.ship)?.obj
       if (!obj) continue
-      let entry = shells.get(f.ship)
+      const moving=f.kind==='movingField'
+      const key=moving?f.ship+'/'+f.radius:f.ship
+      let entry = shells.get(key)
       if (!entry) {
         entry = { mesh: shell(), first: t, seen: epoch }
         scene.add(entry.mesh)
-        shells.set(f.ship, entry)
+        shells.set(key, entry)
       }
       entry.seen = epoch
       const m = entry.mesh
@@ -130,6 +139,7 @@ export function netGlass(scene) {
       m.scale.setScalar(radius)
       const u = m.material.uniforms
       u.interest.value = s.selected === f.ship || s.self.interdiction?.source === f.ship ? 1 : 0
+      u.mobile.value = moving ? (f.charge||0)/100 : -1
       u.preheat.value = f.kind === 'stasisWave' ? (f.charge || 0) / 100 : -1
       u.scale.value = radius
       u.heat.value = quiet ? 1 : Math.min(1, 0.4 + Math.max(0, t - entry.first) * 0.8)

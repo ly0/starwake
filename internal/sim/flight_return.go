@@ -36,7 +36,7 @@ func (z *sector) clearLanding(p *pilot, d *sortie, home *Entity, point axis3) bo
 
 func (z *sector) inhibitedFlight(d *sortie) bool {
 	b := z.spectra[&d.Entity]
-	return farKind(z.info.Orbit) == abyss || b != nil && (b.scram || b.points > 0)
+	return z.focused[&d.Entity].count > 0 || farKind(z.info.Orbit) == abyss || b != nil && (b.scram || b.points > 0)
 }
 
 func (z *sector) fastRecovery(p *pilot, d *sortie, home *Entity, vel envelope, gap float64) bool {

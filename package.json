@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.238.0",
+  "version": "0.239.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -59,6 +59,7 @@
     "test:campaign": "node tests/campaign.mjs",
     "test:orbitalrights": "node tests/orbitalrights.mjs",
     "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
+    "test:limiter": "go test ./internal/sim -count=1 -run '^Test(Limiter|Focus|MovingField|MassCoil|SupplyOrigins)' && node tests/limiter.mjs",
     "test:refraction": "go test ./internal/sim -count=1 -run '^Test(Prism|SupplyOrigins|Ring)' && node tests/refraction.mjs",
     "test:radial": "go test ./internal/sim -count=1 -run '^Test(Ring|Sphere|SupplyOrigins)' && node tests/radial.mjs",
     "test:spheres": "go test ./internal/sim -count=1 -run '^Test(Sphere|Net|Screen|Stability)' && node tests/spheres.mjs",

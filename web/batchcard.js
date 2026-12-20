@@ -49,6 +49,9 @@ export function entries(s) {
           common[a.group],
           a.role==='prismDose'?'深渊 重构剂 突变质 抗性 震波器 mutaplasmid '+weatherShort[a.stats.weather]:
           a.role==='ringPulse'?'震波器 智能炸弹 炸弹 范围武器 范围杀伤 反导 弹幕 smartbomb smart bomb '+ringStat(a,'pulseOrigin',a.stats.pulseOrigin):
+          a.role==='movingField'?'重拦 重型拦截巡洋舰 泡泡 发生器 聚焦 反跳 HIC warp disruption generator':
+          a.role==='massCoil'?'重拦 减质 虫洞 质量 缠绕 z p m e zpme mass entangler':
+          a.branch==='focusScript'?'重拦 聚焦脚本 反跳 无限点 '+(a.role==='focusBrake'?'短反 scram':'长反 point disrupt'):
           a.role==='sphereBay'?'拦截驱逐舰 拦截探针发射器 泡泡弹 interdiction sphere launcher':
             a.branch==='sphereRound'?'拦截驱逐舰 拦截探针 泡泡弹 '+(a.role==='webSeed'?'网子 减速波 webification':'牵滞场 warp disrupt probe'):'',
           a.group==='electronic'?(({interdict:'反跳 长点 折跃干扰 disruptor',shackle:'短反 短点 反跳 scrambler scram',web:'减速 网 webifier',illuminate:'目标标记 涂装 painter',jammer:'ECM 干扰',resolve:'锁定 感应增强 ECCM',surge:'微型跃迁 MWD',shear:'炮台扰乱 TD',decoy:'导弹扰乱 GD',dampen:'压锁 抑制 damper'})[a.role]+' '+(a.tier===3?'势力':'')):'',
@@ -82,7 +85,7 @@ export const statNames = {
   dronePenalty: '无人机带宽修正',
   glassBand:'适用矿石',glassForm:'晶体切型',cutGain:'产量倍率',cutTime:'周期倍率',cutDraw:'额外电容',
   fragility:'磨损概率',fracture:'每次损耗',residueOdds:'残渣概率加值',residueMass:'残渣倍率加值',wasteBase:'基础残渣概率',wasteMass:'基础残渣倍率',
-  phaseRank:'重构强度',waveType:'损伤频段',pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
+  fieldOrigin:'主要货源',signaturePct:'信号半径惩罚',rangePct:'作用距离修正',fieldGrade:'衍生等级',phaseRank:'重构强度',waveType:'损伤频段',pulseSize:'规格尺寸',pulseGrade:'衍生等级',pulseOrigin:'主要货源',pulseClass:'制造类别',
   cycleMS:'启用周期',recastMS:'重启间隔',drawGJ:'电容消耗',reachM:'最佳射程',lossM:'失准距离',
   fuelItem:'燃料',fuelCount:'每周期消耗',chargeType:'所需装药',
   body: '交付舰船',
@@ -291,9 +294,13 @@ export const statNames = {
   flight: '飞行时间',
 }
 export const weatherShort = ['电暴', '霜雾', '星火', '暗潮', '引力']
+import {fieldOrigin} from './limiter.js'
 export function statValue(s, a, key, n) {
   if(a.role==='prismDose'&&['phaseRank','waveType','pulseSize'].includes(key))return ({phaseRank:phaseNames,waveType:waveNames,pulseSize:sizeNames})[key][n]
   if(ring(a)&&ringStat(a,key,n))return ringStat(a,key,n)
+  if (key==='signaturePct'||key==='rangePct')return (n>0?'+':'')+dots(n)+'%'
+  if (key==='fieldOrigin')return fieldOrigin(a)
+  if (a.role==='movingField'&&key==='radiusM')return dots(n/1000,2)+' km'
   if (key === 'scramble' && a.role === 'snare') return dots(n / 1000, 2) + ' km'
   if (key === 'mount') return n === 1 ? '炮塔' : '发射器'
   if (a.branch==='sphereRound'){

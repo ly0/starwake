@@ -231,6 +231,9 @@ func (z *sector) showProbes(show func(Entity)) {
 	}
 }
 func (z *sector) beaconFor(f catchField) *Entity {
+	if f.ID < 0 {
+		return z.nodes[f.ID]
+	}
 	if f.ProbeEnd > 0 {
 		if a := z.probeActors[f.ID]; a != nil {
 			return &a.Entity

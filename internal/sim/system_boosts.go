@@ -163,7 +163,7 @@ func (p *pilot) boostedHandling(d handling) handling {
 	burst := max(0, d.Peak-d.Cruise)
 	d.Peak = adjusted(d.Cruise+int(math.Round(float64(burst)*p.pulseFactor(22))), gain)
 	d.Cruise = adjusted(d.Cruise, gain)
-	return d
+	return p.reducedHandling(d)
 }
 
 func (p *pilot) systemReach(x float64) float64 {

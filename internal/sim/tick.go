@@ -85,6 +85,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	}
 	z.advanceLinks(now)
 	z.advanceSystems(frame, now)
+	z.refreshFields(now)
 	z.triggerProbes(frame)
 	z.advanceSignals(frame, now)
 	for _, p := range z.pilots {
@@ -225,6 +226,7 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 		}
 		p.serviceShore()
 	}
+	z.refreshFields(now)
 	z.observeLocks(frame)
 }
 

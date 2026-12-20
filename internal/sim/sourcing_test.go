@@ -170,7 +170,7 @@ func TestSupplyOrigins(t *testing.T) {
 		}
 		if j%100 == 0 {
 			complete := true
-			for _, id := range byBranch["radialPulse"] {
+			for _, id := range slices.Concat(byBranch["radialPulse"], byBranch["limiter"]) {
 				if have[id] == "" {
 					complete = false
 					break
@@ -344,7 +344,7 @@ func TestSupplyOrigins(t *testing.T) {
 		counts[have[a.ID]]++
 	}
 	t.Logf("%d sources, %d planets, %d flux sites, %v", len(have), soils, flux, counts)
-	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 455 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
+	if len(have) != len(harbors.Articles) || len(have)-counts["vendor"] != 461 || counts["fieldOptic"] != 4 || counts["archive"] != 5 || counts["drydock"] != 1 || counts["compacted"] != 5 {
 		t.Fatal(counts)
 	}
 }

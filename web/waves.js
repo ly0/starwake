@@ -4,6 +4,8 @@
 import { escapeHTML as esc } from './icons.js'
 
 const glyphs = {
+  focusPoint: 'M2 6l6 6-6 6m20-12-6 6 6 6M7 12h10M12 3v5m0 8v5',
+  focusBrake: 'M2 7l4 5-4 5m20-10-4 5 4 5M9 4v16m6-16v16',
   interdict: 'M3 12h18M12 3l-5 9 5 9m0-18 5 9-5 9M4 5l16 14',
   shackle: 'M4 4v5l4 3-4 3v5M20 4v5l-4 3 4 3v5M9 3l6 18M9 21l6-18',
   web: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l18 10M21 7 3 17M12 2v20M6 9l6-3 6 3v6l-6 3-6-3z',
@@ -16,6 +18,8 @@ const glyphs = {
   surge: 'M4 18l8-6 8 6M4 10l8-6 8 6M12 16v5',
 }
 export const emitterRoles = {
+  focusPoint: ['聚焦干扰','#ff975d','阻止跃迁，核心稳定器无法抵消。'],
+  focusBrake: ['聚焦扰断','#ff6353','阻止跃迁，并切断微曲、微跳与微跳力场。'],
   interdict: ['折航扰断', '#ff996e', '累加扰断点数。超过目标的核心稳定值即可阻止折航。目标仍可接近星门或泊位。'],
   shackle: ['近距扰频', '#ff7768', '扰断折航并切断微型跃迁和微型折跃推进器。加力推进器可继续工作。'],
   web: ['停滞缠绕', '#79dbfa', '压低速度上限，舰船按质量与惯性减速。多束缠绕叠加时效果递减。'],

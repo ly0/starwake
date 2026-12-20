@@ -35,6 +35,9 @@ type World struct {
 }
 
 type sector struct {
+	carriers          map[*pilot]bool
+	nodes             map[int64]*Entity
+	focused           map[*Entity]focusLock
 	probeActors       map[int64]*probeActor
 	washed            map[*Entity]uint64
 	linkNode          *Entity
@@ -623,6 +626,7 @@ func (z *sector) add(p *pilot) {
 }
 
 func (z *sector) remove(p *pilot) {
+	z.unlinkCarrier(p)
 	p.service = mobileBayAccess{}
 	p.convoyAccept = nil
 	p.PodDeadline = 0

@@ -122,5 +122,5 @@ func (d *sortie) blockedBy(z *sector, target *Entity) string {
 
 func (z *sector) scramWing(d *sortie) bool {
 	b := z.spectra[&d.Entity]
-	return b != nil && b.scram
+	return z.focused[&d.Entity].brake || b != nil && b.scram
 }

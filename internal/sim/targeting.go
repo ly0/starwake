@@ -70,6 +70,9 @@ func (z *sector) observedSize(e *Entity) int {
 	b := z.spectra[e]
 	if q := z.players[e.ID]; q != nil {
 		b = q.field
+		if q.systems != nil {
+			size = adjusted(size, q.fieldBloom())
+		}
 		if q.phaseDrive() {
 			size *= 6
 		}

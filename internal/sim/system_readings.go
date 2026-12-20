@@ -9,6 +9,7 @@ import (
 // The private panel is requested when the fitting view changes, never
 // attached to a shared scene. All costs use the same routines as ignition.
 type systemReadout struct {
+	Focus     *limiterView   `json:"focus,omitempty"`
 	Ring      *ringView      `json:"ring,omitempty"`
 	Link      *mandateView   `json:"link,omitempty"`
 	Mill      *pressMeter    `json:"mill,omitempty"`
@@ -131,13 +132,18 @@ func (p *pilot) systemPrice(slot, id int, a *article) systemReadout {
 		v.Reach = int(math.Round(reach * 1000))
 		v.Scale = scale
 	}
+	if generator(a) {
+		p.priceField(&v, a, slot)
+	}
 	if id < 0 {
 		v.Block = "设备已离线"
 	} else if why := p.unmet(a.Need); why != "" {
 		v.Block = why
 	} else if probeLauncher(a) && (p.grid.info.Security > 0 || !permittedProbeGrid(p.grid.info.ID, p.grid.info.Orbit)) {
 		v.Block = "拦截探针仅可在零安与虫洞航区使用"
-	} else if a.factor("disallowInEmpireSpace") != 0 && p.grid.info.Security > 0 {
+	} else if generator(a) && v.Focus.Charge == 0 && !p.grid.mobileAllowed() {
+		v.Block = "范围拦截仅用于零安与虫洞航区，可装入脚本聚焦"
+	} else if !generator(a) && a.factor("disallowInEmpireSpace") != 0 && p.grid.info.Security > 0 {
 		v.Block = "只可在零安或无主航区启动"
 	} else if a.factor("disallowInHighSec") != 0 && p.grid.info.Security >= .5 {
 		v.Block = "高安航区禁止启动"
@@ -298,7 +304,7 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			d.Slots = append(d.Slots, unit)
 		}
 		for id, n := range p.Load {
-			if sphereRound(id) || id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
+			if focusScript(id) || sphereRound(id) || id >= 7858 && id <= 8042 || id >= glassFirst && id < glassFirst+48 || id >= 7687 && id <= 7705 || id >= saltStart && id < saltStart+4 {
 				if d.Stock == nil {
 					d.Stock = stockpile{}
 				}

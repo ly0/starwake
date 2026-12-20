@@ -2,8 +2,8 @@ import { escapeHTML as esc, icon } from './icons.js'
 import { updateDOM } from './controls.js'
 import { glyph, emitterRoles, period, waveItem, waveUnit } from './waves.js'
 
-const priority=['shackle','interdict','jammer','web','dampen','shear','decoy','illuminate']
-const strength=x=>x.effect==='jammer'?'命中':waveUnit(['interdict','shackle'].includes(x.effect)?'points':x.effect,x.power)
+const priority=['focusBrake','focusPoint','shackle','interdict','jammer','web','dampen','shear','decoy','illuminate']
+const strength=x=>x.effect==='focusBrake'||x.effect==='focusPoint'?'强度 ∞':x.effect==='jammer'?'命中':waveUnit(['interdict','shackle'].includes(x.effect)?'points':x.effect,x.power)
 const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})
 const km=n=>number(n/1000)+' km'
 const groupByEffect=incoming=>{
@@ -17,6 +17,7 @@ const groupByEffect=incoming=>{
   return groups
 }
 function head(w,active){
+  if(w.focus)return [w.in?.some(x=>x.effect==='focusBrake')?'聚焦扰断':'聚焦干扰','∞ × '+w.focus,'alert']
   if(w.held&&w.points>(w.core||0))return ['折航受阻',w.points+' 点','alert']
   if(w.jammed)return ['感应干扰','可反锁','alert']
   if(w.scram)return ['推进受阻','扰频','alert']
@@ -65,7 +66,7 @@ function rows(s,w,groups) {
 
 function instruments(w){
   const cells=[['速度上限',number(w.speed)+' m/s'],['锁定距离',km(w.range)],['信号半径',number(w.signature)+' m'],
-  ['扫描分辨率',w.resolution+' mm'],['感应强度',w.strength.toFixed(1)],['扰断 / 稳定',(w.points||0)+' / '+(w.core||0)]]
+  ['扫描分辨率',w.resolution+' mm'],['感应强度',w.strength.toFixed(1)],['扰断 / 稳定',(w.focus?'∞':w.points||0)+' / '+(w.core||0)]]
   if(w.wingPoints)cells.push(['中队扰断',w.wingPoints+' 点'],['最久剩余',period(w.wingLeft)])
   if(w.shear)cells.push(['炮台效能','−'+w.shear+'%'])
   if(w.decoy)cells.push(['制导效能','−'+w.decoy+'%'])
@@ -97,7 +98,7 @@ export function receiverStrip(s,select){
       return `<i data-key="${role}" title="${esc(tip)}" style="--wave:${color};--how:${360*lead.left/lead.span}deg">${glyph(role)}${sources.length>1?`<b>${sources.length}</b>`:''}</i>`
     }).join('')
     const gap=(w.points||0)-(w.core||0)
-    const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
+    const advice=[w.wash&&'脉冲已命中，离开原位置不会清除减速。',w.jammed&&'可锁定干扰源反击。其余目标的锁定已中断。',w.focus?'聚焦无法用稳芯器抵消。可脱离作用距离或使来源失锁。':gap>0?'核心稳定还差 '+gap+' 点。可接近星门或泊位。':w.points>0&&'核心已抵消当前扰断点数。',w.scram&&'微型推进器已停机。可使用加力推进器。'].filter(Boolean).join('')
     const body=open?`<section id="ew-report" data-key="report">
     <header>${icon('battle',18)}<b>电子战监视</b><button type="button" data-toggle-wave aria-label="收起电子战监视">${icon('close',15)}</button></header>
     ${instruments(w)}${advice?`<p>${advice}</p>`:''}<div class="ew-stream">${rows(s,w,grouped)}</div></section>`:''

@@ -1,0 +1,126 @@
+.lf-plot {
+  --lf-tone: #89e0e3;
+  color: #d7e4ed;
+  background: linear-gradient(102deg, #172733b8, #070e18db);
+  margin: 0 0 7px;
+  padding: 7px 10px;
+  border: 1px solid #88aec330;
+  font-variant-numeric: tabular-nums;
+}
+.lf-plot.lf-brake {
+  --lf-tone: #ffac80;
+}
+.lf-plot.lf-mass {
+  --lf-tone: #c3b1ff;
+}
+.lf-plot header,
+.lf-plot footer,
+.lf-plot p {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--lf-tone);
+  margin: 2px 0 6px;
+}
+.lf-plot footer,
+.lf-heat small {
+  display: block;
+  font-size: 11px;
+  color: #a5bccb;
+  line-height: 1.65;
+  margin: 5px 0 0;
+}
+.lf-plot p {
+  font-size: 11px;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 6px 0;
+}
+.lf-plot p.far {
+  color: #ebb77e;
+}
+.lf-plot header small,
+.lf-range small {
+  font-size: 11px;
+  color: #afc4d6;
+  text-align: right;
+}
+.lf-range {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(4.2em, 1fr) minmax(4.3em, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
+  font-size: 11px;
+  min-height: 27px;
+  color: #a3b6c5;
+  padding-bottom: 3px;
+  margin-top: 2px;
+}
+.lf-range b {
+  font-size: 12px;
+  text-align: left;
+  color: inherit;
+  font-weight: 500;
+}
+.lf-range.selected,
+.lf-range.selected small,
+.lf-range.selected b {
+  color: var(--lf-tone);
+}
+.lf-range::after,
+.lf-range::before {
+  content: '';
+  height: 1px;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: #739aaf29;
+  width: 100%;
+}
+.lf-range::after {
+  background: #779eac88;
+  width: var(--lf-width, 0);
+}
+.lf-range.selected::after {
+  background: var(--lf-tone);
+  height: 2px;
+  box-shadow: 0 0 6px #8addf750;
+}
+.lf-heat {
+  border-top: 1px solid #e392672e;
+  padding-top: 3px;
+  margin-top: 6px;
+}
+.lf-heat small {
+  color: #efaf85;
+}
+.lf-heat .ct-pads button {
+  color: #f4c49c;
+}
+.fc-cell .lf-dial {
+  position: absolute;
+  z-index: 3;
+  right: -1px;
+  bottom: 0;
+  line-height: 14px;
+  min-width: 14px;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-align: center;
+  pointer-events: none;
+  color: #a6faff;
+  background: #07141af5;
+  box-shadow: 0 0 0 1px #6197ad8a;
+}
+.fc-cell .lf-dial[data-script='8306'] {
+  color: #fbd19a;
+}
+.fc-cell .lf-dial[data-script='8307'] {
+  color: #ff997e;
+}

@@ -7,8 +7,11 @@ export function diverted(v) {
 export function netPanel(root, s) {
   const m = s.self
   const v = m?.interdiction
-  const field = v && s.scene?.fields?.find((q) => q.kind === 'interdiction' && q.ship === v.source)
-  const obj = field && s.entities.find((e) => e.id === field.ship)
+  const field = v && s.scene?.fields?.reduce((best,q) =>
+    (q.kind === 'interdiction' || q.kind === 'movingField') && q.ship === v.source &&
+    (!best || q.radius > best.radius) ? q : best, null)
+  const own=field&&field.ship===s.id
+  const obj = field && (own ? m : s.entities.find((e) => e.id === field.ship))
   // A scene and its owner can change in adjacent messages at a gate.
   // Wait for both records. Always use the server decision at the rim.
   if (!obj || m.docked || m.action === 'cross' || m.action === 'slip') {
@@ -19,7 +22,7 @@ export function netPanel(root, s) {
   const blocked = v.depth > 0 && !v.immune
   const outer = v.depth === 0
   const mode = v.immune ? 'immune' : blocked ? 'held' : 'near'
-  const caption = v.immune ? '牵滞免疫' : outer ? '牵滞场外' : '牵滞中'
+  const caption = own?'随舰场':v.immune ? '牵滞免疫' : outer ? '牵滞场外' : '牵滞中'
   const count = v.depth > 1 ? ' ×' + v.depth : ''
   const edge = outer ? '距场界' : v.depth > 1 ? '最深处' : '场内'
   const description = outer
@@ -28,9 +31,10 @@ export function netPanel(root, s) {
       ? '同时位于 ' + v.depth + ' 个场内，显示穿入最深的场'
       : '位于场界以内'
   const radius = (field.radius / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 })
-  const lifespan = obj.kind === 'fieldProbe' && field.left ? Math.ceil(field.left / 5) + ' s' : ''
+  const moving = field.kind === 'movingField'
+  const lifespan = (moving || obj.kind === 'fieldProbe') && field.left ? Math.ceil(field.left / 5) + ' s' : ''
   const title =
-    (lifespan ? '探针剩余 ' + lifespan + '。' : '') +
+    (lifespan ? (moving ? '随舰场本轮剩余 ' : '探针剩余 ') + lifespan + '。' : '') +
     description +
     '。半径 ' +
     radius +
@@ -39,9 +43,10 @@ export function netPanel(root, s) {
       ? '免疫区域牵滞，仍可能被单体干扰。'
       : outer
         ? '场界可能改变滑跃或折航的落点。'
-        : '不能起跳。可以用常规推力驶出。')
+        : own?'场随本舰移动，停止发生器后方可离场。':'不能起跳。可以用常规推力驶出。')
   const select = root.querySelector('[data-act="fieldSource"]')
-  select.title = '选中 ' + obj.name + ' · ' + title
+  select.title = (own?'本舰发生器':'选中 '+obj.name) + ' · ' + title
+  select.disabled=!!own
   select.setAttribute('aria-label', select.title)
   select.setAttribute('aria-pressed', String(v.source === s.selected))
   if (root.dataset.mode !== mode) root.dataset.mode = mode
@@ -53,7 +58,7 @@ export function netPanel(root, s) {
   meter.textContent = edge + ' ' + distance(v.margin)
   meter.title = title
   const leave = root.querySelector('[data-act="leaveField"]')
-  leave.hidden = !blocked
+  leave.hidden = !blocked||!!own
   const dot = root.querySelector('[data-radial]')
   const ratio = Math.max(0, 1 + v.margin / field.radius)
   const fraction = ratio > 1 ? 1 + 0.45 * (1 - 1 / ratio) : ratio

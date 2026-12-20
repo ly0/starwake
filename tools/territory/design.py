@@ -16,7 +16,7 @@ branch = {}
 names = set()
 series = collections.Counter()
 lines = {
-    'capital': '舰载系统 xlGun/超大型炮台 xlRack/重型发射器 xlStock/配套弹药 furnace/旗舰核心 foldKit/机动与投送 capitalRepair/旗舰后勤 pike/干扰长矛 solar/末日武器 realmField/天象发生器 remotePulse/脉冲投射器 commandHead/指挥脉冲 millHead/舰载压缩 reservoir/旗舰燃料 orderAmmo/脉冲装药 mandate/主权接管链 nullifier/反拦截器 stabilizer/跃迁核心稳定器 sphereBay/拦截探针发射器 sphereRound/拦截探针 radialPulse/范围震波器',
+    'capital': '舰载系统 xlGun/超大型炮台 xlRack/重型发射器 xlStock/配套弹药 furnace/旗舰核心 foldKit/机动与投送 capitalRepair/旗舰后勤 pike/干扰长矛 solar/末日武器 realmField/天象发生器 remotePulse/脉冲投射器 commandHead/指挥脉冲 millHead/舰载压缩 reservoir/旗舰燃料 orderAmmo/脉冲装药 mandate/主权接管链 nullifier/反拦截器 stabilizer/跃迁核心稳定器 sphereBay/拦截探针发射器 sphereRound/拦截探针 radialPulse/范围震波器 limiter/拦截场发生器 focusScript/聚焦脚本 massCoil/零点减质器',
     'base': '太空建筑 mobile/可部署设施 frontier/主权与拓境 moon/卫星基地 haven/驻港城塞 works/造船复合体 foundry/精炼环厂 relay/快速部署站',
     'module': '建筑装备 control/电子压制 sensors/感应与运算 power/工程阵列 guard/驻防系统 service/服务舱段 heart/中枢核心',
     'rig': '建筑改装 yield/提炼改装 shield/驻防改装 labor/工程改装',
@@ -671,6 +671,8 @@ import radial_pulse
 radial_pulse.install(offer, folio, courses, json.loads((sim / "catalog.json").read_bytes()))
 import refraction
 refraction.install(offer, folio, courses)
+import limiter
+limiter.install(offer, folio, courses, json.loads((sim / "catalog.json").read_bytes()))
 edition = dict(version=143,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'

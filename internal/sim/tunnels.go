@@ -359,7 +359,13 @@ func (w *World) takeTunnel(p *pilot, h *clearingHouse, ticket int64, now int64) 
 	if p.polarFor(x.ID, side, now) > 0 {
 		return "极化尚未消散，同一方向需间隔 5 分钟"
 	}
-	if z.held(p, "transferOrbit", now) || p.Docked || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.position().length() > 5.000001 {
+	// A physical aperture does not engage a warp drive. Keep local
+	// operating locks, but points, ship fields and a mass coil all permit
+	// crossing. Sample the live departure mass before changing grids.
+	if p.transitFixed() || p.theftBlock("transferOrbit") || p.fixedBlocks("transferOrbit", now) || p.SlingMS > 0 {
+		return "舰体当前被固定，暂不可穿越虫洞"
+	}
+	if p.Docked || p.crossing() || p.Action == "slip" || p.Action == "spool" || p.position().length() > 5.000001 {
 		return "请靠近虫洞至 5 km 以内再穿越"
 	}
 	mass := p.launchMass()
