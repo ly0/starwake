@@ -143,10 +143,10 @@ function service(x, z) {
   return false
 }
 
-// Grass fades by 79 m. Retain seven cells on each axis so a turn
+// Grass fades by 79 m. Retain nine cells on each axis so a turn
 // does not expose the edge. Only the entering cells cross the worker.
 export const vergeSize = 64,
-  vergeRings = 3,
+  vergeRings = 4,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin) {
@@ -215,4 +215,51 @@ export function vergeCache(c, origin) {
     return { x, z, cells }
   }
   return { update }
+}
+
+// Forecast replies may arrive before a turn. Keep a short history of
+// complete footprints, then show the one nearest the aircraft. Shared
+// cells retain their instance buffers; a returning strip costs no upload
+// request. The worker still describes changes from its last reply.
+export function coverQueue(limit) {
+  const frames = []
+  let active
+  function reset() {
+    frames.length = 0
+    active = undefined
+  }
+  function push(payload) {
+    const last = frames.at(-1)
+    if (payload.cells) {
+      const side = vergeRings * 2 + 1
+      if (last && payload.cells.length < side * side) {
+        const overlap = last.cells.filter(
+          (q) => Math.abs(q.x - payload.x) < vergeEdge && Math.abs(q.z - payload.z) < vergeEdge,
+        )
+        payload = { ...payload, cells: overlap.concat(payload.cells) }
+      }
+    } else if (!payload.soundings && last) payload = { ...payload, soundings: last.soundings }
+    frames.push(payload)
+    if (frames.length > limit) frames.shift()
+  }
+  function has(x, z) {
+    return (active?.x === x && active.z === z) || frames.some((p) => p.x === x && p.z === z)
+  }
+  function take(x, z) {
+    let pick = active
+    const dist = (p) => Math.hypot(x - p.x, z - p.z)
+    let best = pick ? dist(pick) : Infinity
+    for (const f of frames) {
+      const d = dist(f)
+      if (d + 2 < best) {
+        best = d
+        pick = f
+      }
+    }
+    if (pick !== active) {
+      active = pick
+      return pick
+    }
+  }
+  return { has, push, take, reset }
 }

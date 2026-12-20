@@ -14,6 +14,11 @@ export function smooth(x) {
   x = saturate(x)
   return x * x * (3 - 2 * x)
 }
+// Direct entry descends along the local vertical. A previously selected
+// waypoint is still available for a subsequent guided course.
+export function entryFix(state, at = state?.at) {
+  return state?.phase === 'entry' && !state.auto ? at : state?.focus?.at
+}
 export function basis([lat, lon]) {
   const s = sin(lat),
     c = cos(lat),

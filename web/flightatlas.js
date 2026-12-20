@@ -2,7 +2,7 @@ import { icon, escapeHTML as esc } from './icons.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { anchored } from './mapframe.js'
-import { interpolatePoint, headingDelta, offsetPoint, rangeBearing } from './crust.js'
+import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './crust.js'
 import {
   available,
   label,
@@ -155,7 +155,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   function setMode(kind) {
     mode = kind
-    center = (kind === 'local' && state.focus && state.target !== 3 ? state.focus.at : state.at).slice()
+    center = (kind === 'local' && state.focus && state.target !== 3 ? entryFix(state) : state.at).slice()
     scale = 1
     prior = ''
     rerender()
@@ -220,7 +220,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     paintGrid(ctx, place, proj, w, h, mode, plan.chart)
     hits.length = 0
     const s = state
-    const track = s.recall ? plan.chart.home : s.focus.at
+    const track = s.recall ? plan.chart.home : entryFix(s)
     ctx.strokeStyle = '#fece78'
     ctx.lineWidth = 1.7
     ctx.setLineDash([5, 5])

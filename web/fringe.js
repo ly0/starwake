@@ -157,7 +157,9 @@ export function groundCover(c) {
     }
     for (const tile of payload.cells) {
       const key = tile.x + ':' + tile.z
-      if (!cells.has(key)) cells.set(key, tile)
+      // A cached cell can return after a reversal. Its recycled GPU
+      // layer belongs only to this display, not to the cached payload.
+      if (!cells.has(key)) cells.set(key, { ...tile })
     }
   }
   function tick(t, at) {

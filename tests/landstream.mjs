@@ -34,7 +34,7 @@ await game(
           this.addEventListener('message', (e) => {
             if (!delayed) return
             e.stopImmediatePropagation()
-            const lag = arrivals++ % 7 === 3 ? 135 : 70
+            const lag = (arrivals++ % 7 === 3 ? 135 : 70) * (delayed === 'boost' ? 2 : 1)
             setTimeout(() => this.onmessage?.(e), lag)
           })
         }
@@ -103,6 +103,44 @@ await game(
         }
       }
       window.walk = {
+        direct() {
+          // Select a waypoint well beyond the range of a local sheet.
+          // Direct entry has no lateral movement and must keep all its rings.
+          const focus = chart.sites.find((p) => rangeBearing(home.at, p.at, chart.radius).range > 105000)
+          if (!focus) throw Error('Need distant waypoint')
+          const samples = []
+          for (const height of [12000, 4600, 700, home.h + 92]) {
+            view.render(
+              {
+                phase: 'entry',
+                auto: false,
+                focus,
+                target: chart.sites.indexOf(focus),
+                at: home.at,
+                height,
+                yaw: 0,
+                pitch: 0,
+                bank: 0,
+                groundSpeed: 0,
+                gear: 0,
+                tilt: 0,
+                thrust: 0.26,
+                lift: 0.7,
+              },
+              130,
+              { force: true, cut: true },
+            )
+            const v = view.terrainStatus()
+            const [x, z] = planePoint(gridBasis(v.origin), chart.radius, home.at)
+            const gap = Math.hypot(x - v.center[0], z - v.center[1])
+            if (!view.groundReady() || gap > 1) throw Error('Direct approach streamed wrong terrain')
+            samples.push(gap)
+          }
+          return {
+            vertical: samples,
+            marker: Math.round(rangeBearing(home.at, focus.at, chart.radius).range),
+          }
+        },
         ridge() {
           let error = 0,
             gap = Infinity,
@@ -252,11 +290,14 @@ await game(
           }
         },
         async fly(late = false) {
-          const frames = 360
+          const boost = late === 'boost'
+          const frames = boost ? 600 : 360
           frame(0, 0, 162, true)
           delayed = late
           arrivals = 0
           const errors = []
+          let maxStep = 0,
+            viewRange = 0
           let withGrass = 0,
             covered = 0
           let moves = 0,
@@ -266,8 +307,9 @@ await game(
           for (let i = 0; i <= frames; i++) {
             await new Promise(requestAnimationFrame)
             const t = i / frames
-            const x = t <= 0.5 ? 2100 * t : 2100 * (1 - t)
-            const z = 113 * Math.sin(Math.PI * 4 * t)
+            const seconds = Math.min(i, frames - i) / 60
+            const x = seconds * (boost ? 500 : 350)
+            const z = boost ? 106 * Math.sin(0.75 * seconds) : 113 * Math.sin(Math.PI * 4 * t)
             const v = frame(
               x,
               z,
@@ -279,12 +321,18 @@ await game(
               t < 0.5 ? 1.3 : -1.9,
               130 + i / 60,
               true,
+              boost ? 508 : 422,
             )
             if (!v.origin || !v.trees || !view.groundReady()) throw Error('Missing coverage')
             if (i >= 90) {
               const spot = offsetPoint(home.at, x, z, chart.radius)
               const [a, b] = planePoint(gridBasis(v.origin), chart.radius, spot)
               errors.push(Math.hypot(a - v.center[0], b - v.center[1]))
+              maxStep = Math.max(
+                maxStep,
+                Math.hypot(v.center[0] - prev.center[0], v.center[1] - prev.center[1]),
+              )
+              viewRange = Math.max(viewRange, Math.hypot(a - v.trees[0], b - v.trees[1]))
               if (v.grass) {
                 withGrass++
                 if (Math.max(Math.abs(a - v.grass[0]), Math.abs(b - v.grass[1])) <= vergeEdge - 79) covered++
@@ -301,6 +349,8 @@ await game(
           errors.sort((a, b) => a - b)
           return {
             moves,
+            maxStep,
+            viewRange,
             plants,
             farthest,
             late,
@@ -329,6 +379,9 @@ await game(
         },
       }
     }, chart)
+    const direct = await p.evaluate(() => window.walk.direct())
+    console.log(direct)
+    assert.ok(direct.vertical.every((d) => d < 1))
     const ridge = await p.evaluate(() => window.walk.ridge())
     console.log(ridge)
     assert.ok(ridge.error < 1e-6 && ridge.gap > 0.5 && ridge.azimuth < 1e-6)
@@ -366,6 +419,12 @@ await game(
     assert.ok(late.moves > 10 && late.plants >= 5 && late.arrivals > 25)
     assert.ok(late.p95 < 20 && late.peak < 120)
     assert.ok(late.withGrass === 271 && late.covered >= 268)
+    const boost = await p.evaluate(() => window.walk.fly('boost'))
+    console.log(boost)
+    assert.ok(boost.moves > 50 && boost.plants > 15 && boost.arrivals > 100)
+    assert.ok(boost.maxStep < 26 && boost.p95 < 24 && boost.viewRange < 350)
+    assert.equal(boost.withGrass, 511)
+    assert.equal(boost.covered, boost.withGrass)
     for (const [id, x, z, h, yaw] of [
       ['pass', 0, 0, 259, 1.185],
       ['line', 32, 0, 166, 1.185],

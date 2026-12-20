@@ -214,7 +214,7 @@ export async function landscape(canvas, chart, kin) {
     const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
     const framing = Math.min(2.26, Math.max(1, 0.95 / cam.aspect))
     const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
-    const speed = state.phase === 'air' ? state.groundSpeed : 0
+    const speed = state.phase === 'air' || state.phase === 'entry' ? state.groundSpeed : 0
     ring.update(
       a,
       h,

@@ -2,7 +2,14 @@
 // tests render real data. Here small markers stand in for each unchanged
 // vertex array so we can cover thousands of turns and nearly tied edges.
 import assert from 'node:assert/strict'
-import { flightLead, clipQueue } from '../web/flightlead.js'
+import {
+  flightLead,
+  clipQueue,
+  clipFocus,
+  flareLead,
+  approachRange,
+  finalApproach,
+} from '../web/flightlead.js'
 import { pitch, snapped, levelCount, shift } from '../web/heightfield.js'
 
 const motion = flightLead()
@@ -34,7 +41,7 @@ function snapshot(x, z) {
   }
   assert.ok(changes.length)
   transfers += changes.length
-  return { changes }
+  return { changes, x, z }
 }
 queue.push(snapshot(0, 0))
 const opening = queue.take(0, 0)
@@ -60,6 +67,32 @@ assert.deepEqual(queue.take(0, 0).layers, opening.layers)
 queue.reset()
 assert.ok(queue.needed(0, 0))
 assert.equal(queue.take(0, 0), undefined)
+
+// upload() runs twice in one frame. Once a strip wins the race to the
+// aircraft it cannot be replaced by a rectangle behind the eased centre.
+latest = []
+queue.push(snapshot(0, 0))
+queue.take(0, 0)
+queue.push(snapshot(140, 0))
+assert.equal(queue.take(49, 0, 130, 0).layers[0].x, 128)
+assert.equal(queue.take(49, 0, 130, 0), undefined)
+
+assert.deepEqual(flareLead(0, 0, { to: [0, 0], range: 0 }, 800, 0.3, 140), [0, 0])
+assert.deepEqual(flareLead(4, 7, { to: [10, 27], range: 21 }, 0, 0.3, 140), [4, 7])
+assert.deepEqual(flareLead(2, 1, { to: [-28, 41], range: 50 }, 1000, 0.41, 140), [-28, 41])
+const far = flareLead(0, 0, { to: [480, -640], range: 800 }, 1000, 0.41, 140)
+assert.equal(Math.hypot(...far), 140)
+const [a, b] = flareLead(0, 0, { to: [30, 40], range: 50 }, 85, 0.3, 140)
+assert.ok(a / b === 0.75 && Math.hypot(a, b) < 85 * 0.3 && a > 0)
+
+for (let d = 1; d <= finalApproach + 500; d++) {
+  const delta = approachRange(d) - approachRange(d - 1)
+  assert.ok(delta >= 0 && delta <= 1)
+  const [remaining] = flareLead(approachRange(d), 0, { to: [0, 0], range: d }, 1800, 0.32, 600)
+  assert.ok(remaining >= 0 && remaining <= approachRange(d))
+}
+assert.equal(approachRange(1200), 1200)
+assert.equal(approachRange(122000), 2400)
 
 function track(look) {
   queue.reset()
@@ -102,3 +135,49 @@ const short = track(0.023),
 console.log({ short, early, transfers })
 assert.ok(early.held < short.held * 0.15 && early.peak < short.peak * 0.55)
 assert.ok(early.transmitted < short.transmitted * 1.2)
+
+// Stream straight across the field, reverse at full speed and fly a
+// sustained turn. A response can arrive ahead of an older delta.
+function boost(turning) {
+  queue.reset()
+  latest = []
+  const pending = []
+  let center = { x: 0, y: 0 },
+    active,
+    maxStep = 0,
+    maxError = 0,
+    lag = 0,
+    n = 0,
+    held = 0
+  const dt = 1 / 60
+  for (let j = 0; j < 1440; j++) {
+    const t = turning ? j * dt : Math.min(j, 1440 - j) * dt
+    const x = turning ? 500 * Math.sin(t) : 500 * t
+    const z = turning ? 500 * (1 - Math.cos(t)) : 106 * Math.sin(t * 0.75)
+    if (j === 0) queue.push(snapshot(x, z))
+    motion.step(x, z, j ? dt : 0, 508)
+    for (const p of pending) if (p.due === j) lag = Math.max(lag * 0.989, p.wait * dt)
+    while (pending[0]?.due <= j) queue.push(pending.shift().message)
+    const [cx, cz] = clipFocus(x, z, center, 508, dt)
+    active = queue.take(cx, cz, x, z) || active
+    const { left, right, top, bottom } = active.bounds
+    const u = Math.max(left, Math.min(cx, right)),
+      v = Math.max(top, Math.min(cz, bottom))
+    const gap = Math.hypot(u - x, v - z)
+    maxStep = Math.max(maxStep, Math.hypot(u - center.x, v - center.y))
+    if (gap > 1) held++
+    maxError = Math.max(maxError, gap)
+    center = { x: u, y: v }
+    const look = Math.min(0.41, lag * 1.035 + 0.052)
+    const request = queue.next(x, z, ...motion.ahead(look, 226), pending.at(-1))
+    if (request && pending.length < 7) {
+      const [x, z] = request
+      const wait = n++ % 7 === 3 ? 17 : 9
+      pending.push({ x, z, due: j + wait, wait, message: snapshot(x, z) })
+    }
+  }
+  console.log({ turning, maxStep, maxError, held, requests: n })
+  assert.ok(n > 350 && n < 560 && maxStep <= 19 && maxError < 70 && held < 90)
+}
+boost(false)
+boost(true)

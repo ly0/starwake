@@ -1,7 +1,7 @@
 import { projection, mapGlobe, mapLocal } from './planisphere.js'
 import { groundPlate, coverage } from './mapframe.js'
 import { chartGlass } from './chartglass.js'
-import { offsetPoint, smooth, rangeBearing } from './crust.js'
+import { offsetPoint, smooth, rangeBearing, entryFix } from './crust.js'
 
 // A software path for machines where Chrome cannot allocate a second
 // context. The globe is always computed at the requested centre. Local
@@ -188,7 +188,7 @@ export function chartCache(c, renderer = chartGlass) {
         request({ ...groundPlate(port, 1, true), port: nextPort++ })
       }
       if (survey.busy || state.height > 21000) return
-      const dest = state.phase === 'entry' ? state.focus?.at : state.at
+      const dest = state.phase === 'entry' ? entryFix(state) : state.at
       if (!dest || (lastPrime && rangeBearing(lastPrime, dest, c.R).range < 3100)) return
       if (!['air', 'ground', 'entry', 'settle'].includes(state.phase)) return
       const view = projection('local', 820, 560, dest, c.R)

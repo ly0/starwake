@@ -61,6 +61,38 @@ await game(
     assert.ok(rangeBearing(mark, expected, chart.radius).range < chart.radius * 0.014)
     await after(440)
     await snapshot('across')
+    // A distant free marker remains selected while H uses the ground
+    // directly below the ship. Check both map controls during the entry.
+    await hot('l')
+    await hot('h')
+    await wait(() => messages.self.descent.phase === 'entry')
+    const vertical = await p.evaluate(() => messages.self.descent)
+    assert.ok(!vertical.auto && vertical.target === 20)
+    assert.ok(rangeBearing(mark, vertical.at, chart.radius).range > 100000)
+    await hot('l')
+    await act('proj-local')
+    const centered = async (at) => {
+      const label = await p.evaluate(async (a) => (await import('./flightcards.js')).position(a, 5), at)
+      await wait(
+        (s) => document.querySelector('#sw-landing .da-map span')?.textContent.includes(s),
+        label,
+        3200,
+      )
+    }
+    await centered(vertical.at)
+    await act('aim')
+    await centered(mark)
+    await act('locate')
+    await centered(vertical.at)
+    await hot('l')
+    await wait(() => messages.self.descent.height < 7500, null, 20200)
+    await snapshot('vertical')
+    const inside = await p.evaluate(() => messages.self.descent)
+    assert.equal(inside.target, 20)
+    assert.ok(rangeBearing(inside.at, vertical.at, chart.radius).range < 0.3)
+    await hot('v')
+    await wait(() => messages.self.descent.phase === 'orbit', null, 22500)
+    await hot('l')
     await act('plot')
     await wait(() => messages.self.descent.phase === 'entry', null, 24000)
     await after(2900)

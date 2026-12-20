@@ -2,7 +2,7 @@ import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
 import { modelRequest } from './modelrequest.js'
-import { rangeBearing } from './crust.js'
+import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
@@ -173,7 +173,7 @@ export function surveyPort(c, pieces, upload) {
     return job.ready
   }
   function destination(state) {
-    return state.auto || state.phase === 'entry' ? closest(state.focus?.at, 31000) : -1
+    return state.auto || state.phase === 'entry' ? closest(entryFix(state), 31000) : -1
   }
   function prime(state) {
     const near = closest(state.at, 31000)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { rangeBearing, smooth, interpolatePoint } from './crust.js'
+import { rangeBearing, smooth, interpolatePoint, entryFix } from './crust.js'
 import {
   indices,
   levelCount,
@@ -11,8 +11,8 @@ import {
   transportGrid,
   chartSpan,
 } from './heightfield.js'
-import { flightLead, clipQueue } from './flightlead.js'
-import { forestCache, standIndex, vergeCache, vergeIndex } from './stand.js'
+import { flightLead, clipQueue, clipFocus, flareLead, approachRange, finalApproach } from './flightlead.js'
+import { forestCache, standIndex, vergeCache, vergeIndex, coverQueue } from './stand.js'
 
 // Projection and timing are separate. Workers can be behind or deliver
 // immediately, but an incomplete or superseded set never reaches the GPU.
@@ -30,18 +30,17 @@ function channel(c, trees) {
     worker = home = local = null
     jobs.length = 0
   }
-  // A fine ring and a coarser one can cross their thresholds only a
-  // few metres apart. Allow one more strip in flight, never a backlog.
-  // Unpack in request order because each result is a delta.
-  function request(origin, x, z, force, pipeline = false) {
+  // Let several strips travel at once on a fast approach. Keep the
+  // queue bounded and always unpack in order: each reply is a delta.
+  function request(origin, x, z, force, capacity = 1) {
     if (home !== origin || force) {
       cancel()
       home = origin
     }
-    if (jobs.length >= (pipeline ? 2 : 1)) return
+    if (jobs.length >= capacity) return
     if (force || broken || typeof Worker === 'undefined') {
       local ??= cache(c, home)
-      jobs.push({ x, z, payload: local.update(x, z, true) })
+      jobs.push({ x, z, payload: local.update(x, z, force) })
       return
     }
     local = null
@@ -54,7 +53,7 @@ function channel(c, trees) {
         const job = jobs.find((j) => j.ref === data.ref)
         if (!job) return
         const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < 0.4) lag = Math.max(elapsed, lag * 0.975)
+        if (elapsed > 0 && elapsed < 0.4) lag = Math.max(elapsed, lag * 0.989)
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -70,9 +69,11 @@ function channel(c, trees) {
   const ready = () => !!jobs[0]?.payload
   return {
     request,
-    lead: () => Math.min(0.19, lag + 0.023),
+    // Reserve three display frames for scheduling and GPU upload.
+    lead: () => Math.min(0.41, lag * 1.035 + 0.052),
     ready,
     target: () => jobs.at(-1),
+    has: (x, z) => jobs.some((q) => q.x === x && q.z === z),
     take: () => (ready() ? jobs.shift().payload : undefined),
     cancel,
   }
@@ -133,8 +134,10 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     grass = channel(c, 2)
   const limit = chartSpan(c.R)
   const forecast = clipQueue(),
-    motion = flightLead()
-  let origin, frame, cover, zone, patch, plane, green, turf, base, survey
+    motion = flightLead(),
+    stands = coverQueue(3),
+    meadows = coverQueue(6)
+  let origin, frame, cover, zone, patch, plane, green, turf, survey, approach
   let staged = 0,
     hidden = false
   // WebGL allocates vertex buffers when projecting the scene. Submit one
@@ -167,10 +170,15 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     zone = transportGrid(zone, at, c.R)
     staged = 0
     plane = gridBasis(zone)
-    forecast.reset()
+    resetWindow()
     ground.cancel()
     plants.cancel()
     grass.cancel()
+  }
+  function resetWindow() {
+    forecast.reset()
+    stands.reset()
+    meadows.reset()
   }
   function accept(p) {
     const changed = origin !== zone
@@ -198,55 +206,86 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     cover = origin
     notify.plants(origin, p)
   }
-  function upload(detail, close, x, z) {
+  function upload(detail, close, x, z, eyeX, eyeZ) {
     // Publish the first set in a new coordinate frame atomically. A slow
     // plant worker cannot strand the old trees on a new mountain.
     if (origin !== zone && (!ground.ready() || (detail && !plants.ready()) || (close && !grass.ready())))
       return
     while (ground.ready()) forecast.push(ground.take())
-    const terrain = forecast.take(x, z)
+    const terrain = forecast.take(x, z, eyeX, eyeZ)
     if (terrain) accept(terrain)
     if (origin === zone) {
-      acceptCover(plants.take())
-      const g = grass.take()
-      if (g) {
-        base = origin
-        turf = g
-        notify.grass(g, origin)
+      while (plants.ready()) stands.push(plants.take())
+      while (grass.ready()) meadows.push(grass.take())
+      acceptCover(stands.take(eyeX, eyeZ))
+      const grassFrame = meadows.take(eyeX, eyeZ)
+      if (grassFrame) {
+        turf = grassFrame
+        notify.grass(turf, origin)
       }
     }
   }
-  function prepare(at, detail, force = false, track, close = false) {
+  function prepare(at, detail, force = false, track, close = false, finalRange) {
     if (!zone || rangeBearing(zone, at, c.R).range > limit) move(at)
     const [x, z] = planePoint(plane, c.R, at)
-    if (force) forecast.reset()
-    else upload(detail, close, x, z)
+    const focus =
+      !force && origin === zone && (track?.phase === 'air' || finalRange)
+        ? clipFocus(x, z, center, track.speed, track.dt)
+        : null
+    const [cx, cz] = focus || [x, z]
+    if (force) {
+      forecast.reset()
+      if (detail) stands.reset()
+      if (close) meadows.reset()
+    } else upload(detail, close, cx, cz, x, z)
     const entry = track?.phase === 'entry'
     motion.step(x, z, !force && origin === zone && track?.dt, entry ? 2300 : track?.speed)
-    const [gx, gz] = motion.ahead(ground.lead(), entry ? 230 : 70)
-    if (force || forecast.needed(gx, gz, ground.target()))
-      ground.request(zone, gx, gz, force, origin === zone && track?.dt > 0)
+    const stream = origin === zone && track?.dt > 0
+    const end = stream &&
+      !force &&
+      finalRange && { to: planePoint(plane, c.R, approach.at), range: finalRange }
+    const ahead = (seconds, limit) =>
+      end ? flareLead(x, z, end, track.speed, seconds, limit) : motion.ahead(seconds, limit)
+    const [gx, gz] = ahead(ground.lead(), entry ? 600 : 226)
+    if (stream && (!entry || end) && !force) {
+      // The last part of the glide can still cover more than a strip
+      // per display frame. Keep a bounded pipeline and drain in order.
+      for (let i = 0; i < (entry ? 2 : 1); i++) {
+        const pending = ground.target()
+        const path = forecast.next(x, z, gx, gz, pending, entry)
+        if (!path) break
+        ground.request(zone, ...path, false, entry ? 12 : 7)
+        if (ground.target() === pending) break
+      }
+    } else if (force || forecast.needed(gx, gz, ground.target())) {
+      ground.request(zone, gx, gz, force, stream ? 7 : 1)
+    }
     if (detail) {
-      const [u, v] = motion.ahead(plants.lead(), 90).map(standIndex)
-      if (force || cover !== zone || u !== green.x || v !== green.z) plants.request(zone, u, v, force)
+      const [u, v] = ahead(plants.lead(), end ? 280 : 127).map(standIndex)
+      if (force || (!plants.has(u, v) && !stands.has(u, v))) plants.request(zone, u, v, force, stream ? 2 : 1)
     }
     if (close) {
-      const [u, v] = motion.ahead(grass.lead(), 64).map(vergeIndex)
-      if (force || base !== zone || u !== turf.x || v !== turf.z) grass.request(zone, u, v, force)
+      const [u, v] = ahead(grass.lead(), 112).map(vergeIndex)
+      if (force || (!grass.has(u, v) && !meadows.has(u, v))) grass.request(zone, u, v, force, stream ? 3 : 1)
     }
-    upload(detail, close, x, z)
+    upload(detail, close, cx, cz, x, z)
+    return focus
   }
   function update(at, h, force, track) {
     if (!c.solid) return
     // While still in orbit spend spare frames on the destination rather
     // than on the sub-satellite point passing kilometres per second.
-    const target = track?.focus?.at
-    const incoming = target && track.phase === 'entry'
+    const incoming = track?.phase === 'entry'
+    // The flight computer fixes its destination at the start of the leg.
+    // A moving wildlife contact can change after that point.
+    if (incoming && track.auto) approach ??= track.focus
+    else approach = null
+    const target = approach?.at || entryFix(track, at)
     if (h > 34500 && !force) {
       if (track?.phase === 'depart' && !target) prepare(at, true)
       else if (
-        incoming ||
-        (target && track.auto && track.target !== null && (track.target < 3 || track.target >= 8))
+        target &&
+        (incoming || (track.auto && track.target !== null && (track.target < 3 || track.target >= 8)))
       )
         prepare(target, true)
       uploadAhead()
@@ -254,18 +293,21 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     }
     // Center the landing approach on a gradually shortening look-ahead.
     // There is no wholesale jump to the sub-aircraft position at cloud base.
-    const aim = incoming ? smooth((h - 640) / 7950) : 0
+    const range = approach ? rangeBearing(at, target, c.R).range : 0
+    const high = approach ? smooth((h - (approach.h || 0) - 13000) / 21300) : 0
+    const aim = range > 0 ? 1 - (approachRange(range) * (1 - high)) / range : 0
     const desired = aim > 0 ? interpolatePoint(at, target, aim) : at
-    prepare(
+    const focus = prepare(
       desired,
       h < 6700,
       force,
       track,
       (c.terrain === 7 || c.terrain === 0) && h < 2500 && h - c.level(at) < 650,
+      !high && range < finalApproach ? range : 0,
     )
     if (!origin || rangeBearing(origin, at, c.R).range > limit * 1.88) return
     activate()
-    const [x, z] = planePoint(frame, c.R, at)
+    const [x, z] = focus || planePoint(frame, c.R, desired)
     center.set(Math.max(patch.left, Math.min(patch.right, x)), Math.max(patch.top, Math.min(patch.bottom, z)))
     // A spare-data strip allows a driver to reach a shared edge before
     // the GPU switches buffers. No land or canopy is hidden for lateness.
@@ -287,6 +329,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       center: center.toArray(),
     }),
     dispose() {
+      resetWindow()
       ground.cancel()
       plants.cancel()
       grass.cancel()

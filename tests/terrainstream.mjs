@@ -22,7 +22,7 @@ import {
   transportGrid,
   chartSpan,
 } from '../web/heightfield.js'
-import { forestCache, treeStride, reach, vergeCache, vergeSize, vergeEdge } from '../web/stand.js'
+import { coverQueue, forestCache, treeStride, reach, vergeCache, vergeSize, vergeEdge } from '../web/stand.js'
 
 const charts = (await chartworld('terrainProof')).map(([chart]) => chart)
 const types = new Set()
@@ -160,6 +160,17 @@ for (const chart of charts) {
   const forest = forestCache(c, origin)
   const a = forest.update(0, 0),
     b = forest.update(160, 0)
+  const stands = coverQueue(3)
+  stands.push(a)
+  assert.equal(stands.take(0, 0), a)
+  stands.push(b)
+  assert.equal(stands.take(79, 0), undefined)
+  const ahead = stands.take(120, 0)
+  assert.equal(ahead.soundings, a.soundings)
+  assert.equal(ahead.instances, b.instances)
+  assert.equal(stands.take(0, 0), a)
+  stands.reset()
+  assert.ok(!stands.has(0, 0) && !stands.take(0, 0))
   const existing = new Map()
   for (let i = 0; i < a.instances.length; i += treeStride)
     existing.set(a.instances[i] + ':' + a.instances[i + 2], i)
@@ -174,7 +185,10 @@ for (const chart of charts) {
   if (chart.terrain === 7) {
     const grass = vergeCache(c, origin)
     const field = grass.update(64, -64)
-    assert.equal(field.cells.length, 49)
+    assert.equal(field.cells.length, 81)
+    const queue = coverQueue(6)
+    queue.push(field)
+    assert.equal(queue.take(64, -64), field)
     const roots = new Set()
     const cells = new Map()
     for (const tile of field.cells) {
@@ -193,14 +207,40 @@ for (const chart of charts) {
     assert.ok(roots.size > 1000)
     assert.equal(grass.update(64, -64).cells.length, 0)
     const strip = grass.update(128, -64)
-    assert.equal(strip.cells.length, 7)
+    assert.equal(strip.cells.length, 9)
     assert.ok(strip.cells.every((v) => v.x === 128 + vergeEdge - vergeSize * 0.5))
     const turn = grass.update(64, -64)
-    assert.equal(turn.cells.length, 7)
+    assert.equal(turn.cells.length, 9)
     for (const q of turn.cells) assert.deepEqual(q.instances, cells.get(q.x + ':' + q.z))
-    assert.equal(grass.update(128, 0).cells.length, 13)
-    assert.equal(grass.update(128, 0, true).cells.length, 49)
-    assert.equal(grass.update(-4096, 0).cells.length, 49)
+    const diagonal = grass.update(128, 0)
+    assert.equal(diagonal.cells.length, 17)
+    queue.push(strip)
+    queue.push(turn)
+    queue.push(diagonal)
+    // Accept all three replies before selecting one. The diagonal frame
+    // references the exact old buffers where the rectangles overlap.
+    const q = queue.take(128, 0)
+    assert.equal(q.cells.length, 81)
+    const ids = new Set()
+    for (const tile of q.cells) {
+      const id = tile.x + ':' + tile.z
+      assert.ok(Math.abs(tile.x - 128) < vergeEdge && Math.abs(tile.z) < vergeEdge)
+      assert.ok(!ids.has(id))
+      ids.add(id)
+      if (cells.has(id)) assert.equal(tile.instances, cells.get(id))
+    }
+    assert.equal(queue.take(64, -64), field)
+    assert.equal(queue.take(128, -64).cells.length, 81)
+    for (let step = 1; step <= 8; step++) {
+      queue.push(grass.update(128 + 64 * step, 0))
+      const visible = queue.take(128 + 64 * step, 0)
+      assert.equal(visible.cells.length, 81)
+    }
+    assert.ok(!queue.has(128, -64) && !queue.has(64, -64))
+    queue.reset()
+    assert.equal(queue.take(640, 0), undefined)
+    assert.equal(grass.update(128, 0, true).cells.length, 81)
+    assert.equal(grass.update(-4096, 0).cells.length, 81)
     console.log({
       grassRoots: roots.size,
       cells: cells.size,
