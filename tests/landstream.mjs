@@ -2,7 +2,7 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
-import { sunTrack } from './suntrack.mjs'
+import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { pairedFlight } from './flightpair.mjs'
 import { crownFlight } from './crownflight.mjs'
@@ -52,8 +52,18 @@ await game(
     const sunlight = await p.evaluate(sunTrack, chart)
     assert.ok(sunlight.clear > 1200 && sunlight.blocked > 400 && sunlight.grazing < 110)
     assert.ok(sunlight.errors <= 2 && sunlight.fractional < 1e-6, JSON.stringify(sunlight))
+    assert.ok(sunlight.filteredErrors <= 2, JSON.stringify(sunlight))
     assert.ok(sunlight.shaded > 3500, JSON.stringify(sunlight))
     console.log({ sunlight })
+    const shadow = await p.evaluate(measurePenumbra)
+    const { one, wall, slopeSamples, selfShadow } = shadow
+    assert.ok(one.high <= 18 && Math.abs(one.sum - 1) < 0.04, JSON.stringify(shadow))
+    assert.ok(wall.high === 255 && wall.peak <= 6 && wall.regress <= 1, JSON.stringify(shadow))
+    assert.ok(
+      wall.edge >= 44 && wall.edge <= 56 && slopeSamples === 15 && selfShadow <= 2,
+      JSON.stringify(shadow),
+    )
+    console.log({ shadow })
     const packed = await p.evaluate(standWorkers, chart)
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })

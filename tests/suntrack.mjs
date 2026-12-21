@@ -5,7 +5,7 @@ export async function sunTrack(chart) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint, unitPoint, basis, polar } = await import('./crust.js')
   const { localPoint } = await import('./terrainkit.js')
-  const { ridgeMatrix } = await import('./hillshade.js')
+  const { ridgeMatrix, hillFragment } = await import('./hillshade.js')
   const sun = unitPoint(chart.sun)
   let fractional = 0
   for (const r of [380000, chart.radius, 82000000]) {
@@ -34,21 +34,23 @@ export async function sunTrack(chart) {
     target = new T.WebGLRenderTarget(n, n)
   const geometry = new T.BufferGeometry()
   const sampler = new T.ShaderMaterial({
-    uniforms: { depthField: { value: null }, light: { value: new T.Matrix4() } },
+    uniforms: { hillDepth: { value: null }, hillDay: { value: 1 }, light: { value: new T.Matrix4() } },
     vertexShader: `
       uniform mat4 light;
       attribute vec2 slot;
-      varying vec3 projected;
+      varying vec3 hillUV;
       void main(){
         gl_PointSize=1.;
         gl_Position=vec4(slot,0.,1.);
-        projected=(light*vec4(position,1.)).xyz*.5+.5;
+        hillUV=(light*vec4(position,1.)).xyz;
       }`,
-    fragmentShader: `
-      uniform highp sampler2DShadow depthField;
-      varying vec3 projected;
+    // Check both the stored depth and its apparent solar visibility at
+    // a point facing the sun. Green flags a valid draw even in full shade.
+    fragmentShader:
+      hillFragment +
+      `
       void main(){
-        gl_FragColor=vec4(texture(depthField,projected),1.,0.,1.);
+        gl_FragColor=vec4(texture(hillDepth,hillUV*.5+.5),1.,sunOnSlope(1.),1.);
       }`,
   })
   const scene = new T.Scene(),
@@ -107,6 +109,7 @@ export async function sunTrack(chart) {
   let clear = 0,
     blocked = 0,
     grazing = 0,
+    filteredErrors = 0,
     errors = 0
   try {
     // Resume in the dark without prepare(). A missing depth texture can
@@ -126,7 +129,7 @@ export async function sunTrack(chart) {
       const uniforms = pass(at, height)
       if (!uniforms || uniforms.hillDay.value !== 1 || !uniforms.hillDepth.value.isDepthTexture)
         throw Error('missing daylight')
-      sampler.uniforms.depthField.value = uniforms.hillDepth.value
+      sampler.uniforms.hillDepth.value = uniforms.hillDepth.value
       sampler.uniforms.light.value.multiplyMatrices(uniforms.hillView.value, view.cam.matrixWorldInverse)
       const frame = basis(at),
         expected = []
@@ -155,6 +158,7 @@ export async function sunTrack(chart) {
         else clear++
         const lit = data[4 * i] > 127
         if (lit !== peak < 0) errors++
+        if (data[4 * i + 2] > 127 !== peak < 0) filteredErrors++
       }
     }
     // Compare the hull alone in a shadowed inlet, preserving material
@@ -177,11 +181,118 @@ export async function sunTrack(chart) {
     let shaded = 0
     for (let i = 0; i < noon.length; i += 4) if (noon[i] - shade[i] > 8) shaded++
     if (ctx.getError() !== ctx.NO_ERROR) throw Error('invalid shadow draw')
-    return { clear, blocked, grazing, errors, fractional, shaded }
+    return { clear, blocked, grazing, errors, filteredErrors, fractional, shaded }
   } finally {
     target.dispose()
     geometry.dispose()
     sampler.dispose()
     view.dispose()
+  }
+}
+
+// Isolate the sun shadow from leaf movement, fog and camera motion.
+// Use the real receiving shader with one blocked pixel, a knife edge
+// and a continuous slope in light space. Scan 16 steps per shadow texel.
+export async function measurePenumbra() {
+  const T = await import('three')
+  const { hillFragment } = await import('./hillshade.js')
+  // Use the same 3.5 m texels and 29 km depth interval as the sun camera.
+  const res = 2048,
+    rate = 16,
+    n = 8 * rate + 1
+  const gl = new T.WebGLRenderer()
+  const plane = new T.PlaneGeometry(2, 2)
+  const camera = new T.Camera()
+  const depth = new T.DepthTexture(res, res, T.UnsignedIntType)
+  depth.compareFunction = T.LessEqualCompare
+  depth.minFilter = depth.magFilter = T.LinearFilter
+  const map = new T.WebGLRenderTarget(res, res, { format: T.RedFormat, depthTexture: depth })
+  const out = new T.WebGLRenderTarget(n, n)
+  const field = { value: 0 },
+    slope = { value: new T.Vector2() }
+  const caster = new T.ShaderMaterial({
+    uniforms: { field, slope },
+    colorWrite: false,
+    vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `
+      uniform float field;
+      uniform vec2 slope;
+      void main(){
+        vec2 offset=gl_FragCoord.xy-${res / 2}.5;
+        if(field<.5&&any(greaterThan(abs(offset),vec2(.25))))discard;
+        if(field>.5&&field<1.5&&offset.x>.25)discard;
+        gl_FragColor=vec4(0.);
+        gl_FragDepth=field<1.5?.25:.5+dot(offset,slope)*3.5/29000.;
+      }`,
+  })
+  const receiver = new T.ShaderMaterial({
+    uniforms: { hillDepth: { value: depth }, hillDay: { value: 1 }, slope },
+    vertexShader: `
+      varying vec3 hillUV;
+      uniform vec2 slope;
+      void main(){
+        gl_Position=vec4(position.xy,0.,1.);
+        vec2 delta=position.xy*${n}./${2 * rate}.;
+        hillUV.xy=2.*(delta+.5)/${res}.;
+        hillUV.z=dot(delta,slope)*3.5/14500.;
+      }`,
+    fragmentShader:
+      hillFragment +
+      `
+     uniform vec2 slope;
+     void main(){
+       float tilt=inversesqrt(1.+dot(slope,slope));
+       float visibility=sunOnSlope(tilt);
+       gl_FragColor=vec4(1.-visibility,0.,0.,1.);
+     }`,
+  })
+  const mesh = new T.Mesh(plane, caster)
+  mesh.frustumCulled = false
+  const pixels = new Uint8Array(n * n * 4)
+  function profile(mode, x = 0, z = 0) {
+    slope.value.set(x, z)
+    field.value = mode
+    mesh.material = caster
+    gl.setRenderTarget(map)
+    gl.render(mesh, camera)
+    mesh.material = receiver
+    gl.setRenderTarget(out)
+    gl.render(mesh, camera)
+    gl.readRenderTargetPixels(out, 0, 0, n, n, pixels)
+    let sum = 0,
+      high = 0,
+      peak = 0,
+      regress = 0,
+      partial = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      const p = pixels[i]
+      high = Math.max(high, p)
+      if (p > 25 && p < 230) partial++
+      if (i && i % (n * 4)) {
+        peak = Math.max(peak, Math.abs(p - pixels[i - 4]))
+        regress = Math.max(regress, p - pixels[i - 4])
+      }
+      sum += p
+    }
+    return { high, sum: sum / 255 / rate / rate, peak, regress, edge: partial / n }
+  }
+  try {
+    const one = profile(0),
+      wall = profile(1)
+    let selfShadow = 0,
+      slopeSamples = 0
+    for (const grade of [0.25, 0.5, 1, 2, 3.5]) {
+      for (const theta of [0, 0.33, Math.PI / 4]) {
+        const result = profile(2, grade * Math.cos(theta), grade * Math.sin(theta))
+        selfShadow = Math.max(selfShadow, result.high)
+        slopeSamples++
+      }
+    }
+    if (gl.getContext().getError()) throw Error('invalid light scan')
+    return { one, wall, slopeSamples, selfShadow }
+  } finally {
+    gl.setRenderTarget(null)
+    for (const item of [receiver, caster, map, plane, out, gl]) item.dispose()
+    gl.forceContextLoss()
   }
 }

@@ -43,26 +43,57 @@ export const hillVertex = `
   varying vec3 hillUV;
   uniform mat4 hillView;
 `
-// Keep the near directional light and its shadow detail. This second,
-// wider pass only attenuates direct sunlight. The depth bias grows with
-// slope to avoid self-shadowing sunlit rock at grazing angles.
+// Only attenuate the direct sun. The near directional light has a
+// separate shadow pass for the detailed silhouettes of branches and hulls.
 export const hillFragment = `
   uniform highp sampler2DShadow hillDepth;
   uniform float hillDay;
   varying vec3 hillUV;
+
+  // Project to the receiving plane at each lookup, before comparison.
+  // Comparing the entire footprint at its centre depth would make an
+  // unbroken sunlit slope shade itself when it moves across a texel.
+  float ridgeLight(vec2 tap,vec3 p,vec2 grade){
+    return texture(hillDepth,vec3(tap,p.z+dot(grade,tap-p.xy)));
+  }
   float sunOnSlope(float tilt){
     if(hillDay<=.0)return 1.;
     vec3 p=hillUV;
+    vec3 plane=cross(dFdx(p),dFdy(p));
+    float lateral=length(plane.xy);
+    // The light frame spans different distances along and across its rays.
+    // Bound the depth gradient to a 4:1 slope even at a silhouette.
+    const float aspect=${(range / span).toFixed(9)};
+    float dz=max(1.e-20,max(abs(plane.z),lateral*aspect*.25));
+    vec2 grade=-plane.xy*(sign(plane.z)/dz);
     float fade=1.-smoothstep(.71,.98,max(max(abs(p.x),abs(p.y)),abs(p.z)));
     if(fade<=.0)return 1.;
     p=p*.5+.5;
-    p.z-= (0.24+1.3*min(4.,sqrt(max(0.,1.-tilt*tilt))/max(.19,abs(tilt)))) * ${(pitch / (2 * range)).toFixed(12)};
-    vec3 a = vec3(.32,.76,0.)/${resolution}.;
-    vec3 b = vec3(-.76,.32,0.)/${resolution}.;
-    float pass = texture(hillDepth,p);
-    pass += texture(hillDepth,p+a)+texture(hillDepth,p-a);
-    pass += texture(hillDepth,p+b)+texture(hillDepth,p-b);
-    return 1.-hillDay*fade*(1.-pass*.2);
+    float slope=min(4.,sqrt(max(0.,1.-tilt*tilt))/max(.19,abs(tilt)));
+    float bias=.24+1.26*max(lateral*aspect/dz,.75*slope);
+    p.z-=bias*${(pitch / (2 * range)).toFixed(12)};
+
+    // Integrate a four-texel square at the exact fractional position.
+    // Each axis covers [1-f, 1, 1, 1, f]. Combine the outside two pairs
+    // using the hardware's bilinear depth comparisons. Nine lookups
+    // suffice and no individual terrain sample owns more than 1/16.
+    vec2 cell=p.xy*${resolution}.;
+    vec2 f=fract(cell);
+    vec2 left=2.-f, right=1.+f;
+    vec2 center=floor(cell)+.5;
+    vec2 a=(center-2.+1./left)/${resolution}.;
+    vec2 b=(center+2.-1./right)/${resolution}.;
+    vec2 c=center/${resolution}.;
+    float pass=ridgeLight(c,p,grade);
+    pass+=left.x*ridgeLight(vec2(a.x,c.y),p,grade);
+    pass+=right.x*ridgeLight(vec2(b.x,c.y),p,grade);
+    pass+=left.y*ridgeLight(vec2(c.x,a.y),p,grade);
+    pass+=right.y*ridgeLight(vec2(c.x,b.y),p,grade);
+    pass+=left.x*left.y*ridgeLight(a,p,grade);
+    pass+=right.x*left.y*ridgeLight(vec2(b.x,a.y),p,grade);
+    pass+=left.x*right.y*ridgeLight(vec2(a.x,b.y),p,grade);
+    pass+=right.x*right.y*ridgeLight(b,p,grade);
+    return 1.-hillDay*fade*(1.-pass/16.);
   }
 `
 // Three unrolls its light loop and places shadow casters first. The

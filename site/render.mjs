@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>掠过树梢</h2><p>飞过雾杉谷，看看山脊上的树梢。切换远近地形时，树干露出地面的长度会随坡面变化，林冠更稳。</p></div>${linkArrow(guide('treeline-297'),'对照树梢高度')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>穿过山影</h2><p>从雾杉谷飞向西南海湾。沿峭壁转弯，看山影扫过水面和机翼。</p></div>${linkArrow(guide('ridge-shadows-298'),'查看山影图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
