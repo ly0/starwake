@@ -22,6 +22,18 @@ function upload(attribute, values) {
   attribute.addUpdateRange(0, values.length)
   attribute.needsUpdate = true
 }
+// Keep the leader at its surveyed elevation. The trunk reaches 0.176
+// heights below the root and the lowest whorl starts above 0.098. Allow
+// a little of the bare stem to emerge or sink into coarser triangles.
+// Ease in the remaining correction over 0.06 heights so a steep bank
+// cannot detach the trunk. Use the same offset for shadows and portraits.
+const settleTrunk = `
+      float spare=offsetY<0.?.12:.074;
+      float travel=abs(offsetY);
+      float u=clamp((travel-spare+.03)/.06,0.,1.);
+      float stem=min(travel,spare+.03)-.03*u*u;
+      transformed.y+=offsetY-sign(offsetY)*stem;
+`
 const branchVisibility = `
       // Overlapping branches share a trunk. Retire only the branches
       // that are becoming sub-pixel. Use an intact crown behind them
@@ -66,7 +78,8 @@ function placeLayer(s, c, center, clearScope, wood, distant) {
       h=mix(h,upperRoot.y,band(span*.125));
       h=mix(h,upperRoot.z,band(span*.0625));
       float lift=(h-mount.y)*length(vec3(mount.x,planRadius+mount.y,mount.z))/(planRadius+mount.y);
-      transformed.y+=lift/max(.01,length(instanceMatrix[1].xyz));
+      float offsetY=lift/max(.01,length(instanceMatrix[1].xyz));
+      ${wood ? settleTrunk : 'transformed.y+=offsetY;'}
       vec3 under=(modelMatrix*vec4(mount,1.)).xyz;
       float groundDistance=length(under.xz);
       float distanceToEye=max(groundDistance,abs(under.y)*.71);

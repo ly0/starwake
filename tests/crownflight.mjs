@@ -6,6 +6,7 @@ export async function crownFlight({ chart, antialias }) {
   const { wilderness } = await import('./arboretum.js')
   const { Crust } = await import('./crust.js')
   const { treeStride } = await import('./stand.js')
+  const { pitch, morphLo, morphHi } = await import('./heightfield.js')
   const width = 512,
     height = 138
   const gl = new T.WebGLRenderer({ antialias })
@@ -23,6 +24,8 @@ export async function crownFlight({ chart, antialias }) {
     80, 180, 220, 260, 300, 340, 380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820, 850, 1200,
   ]
   const skyChecks = []
+  let roots = 0,
+    steep = 0
   let frames = 0,
     margins = 0
   function read(d, angle, dx = 0, dy = 0) {
@@ -185,11 +188,79 @@ export async function crownFlight({ chart, antialias }) {
       const after = read(1200, 0.12)
       if (before.some((v, j) => v !== after[j])) throw Error('Layer reorder after turn')
     }
+    // Hold the camera still and walk the grid through all five changes of
+    // resolution. Test the actual meshes, their shadow pass and the baked
+    // far views. Tall and low offsets must keep the roots in the ground.
+    function standAt(i, heights) {
+      for (let j = 0; j < 4; j++) {
+        const base = j * treeStride
+        items[base] = (j - 1.5) * 35
+        for (let k = 0; k < 6; k++) items[base + 7 + k] = k > i ? heights[j] : 0
+      }
+    }
+    function compareRoots(d, stride, shadows) {
+      place(d)
+      if (shadows) {
+        for (const layer of grove.root.children) {
+          if (!layer.customDepthMaterial) layer.visible = false
+          else scene.overrideMaterial = layer.customDepthMaterial
+        }
+      }
+      clip.set(0, -(morphLo - 1) * stride)
+      const a = read(d, 0)
+      clip.set(0, -(morphHi + 1) * stride)
+      const b = read(d, 0)
+      scene.overrideMaterial = null
+      let high = 0,
+        drawn = 0
+      for (let i = 0; i < a.length; i += 4) {
+        if (a[i] + a[i + 1] + a[i + 2]) drawn++
+        for (let j = 0; j < 3; j++) high = Math.max(high, Math.abs(a[i + j] - b[i + j]))
+      }
+      if (drawn < 200 || high > 1) throw Error('Moving treetops ' + [terrain, d, shadows, drawn, high])
+      roots++
+    }
+    for (let i = 0; i < 5; i++) {
+      const stride = pitch(i),
+        d = (stride * (morphLo + morphHi)) / 2
+      standAt(i, [-2.8, 1.28, -1.5, 1])
+      compareRoots(d, stride, false)
+      if (i < 3) compareRoots(d, stride, true)
+    }
+    // A fully fixed billboard would also pass the previous checks, but
+    // would float above steep ground. Measure how far its tip moves when
+    // a coarse triangle is far outside the available bare stem.
+    function tips(d, sample) {
+      clip.set(0, -d)
+      standAt(-1, sample)
+      place(d)
+      const data = read(d, 0)
+      const tops = [-1, -1, -1, -1]
+      for (let j = 0; j < data.length; j += 4) {
+        if (data[j + 1] < 12) continue
+        const sector = Math.floor((((j / 4) % width) * 4) / width)
+        tops[sector] = Math.floor(j / 4 / width)
+      }
+      if (tops.includes(-1)) throw Error('Missing tree')
+      return tops
+    }
+    for (const d of [110, 480, 1650]) {
+      const a = tips(d, [0, 0, 0, 0]),
+        b = tips(d, [-6, 4, -6, 4])
+      for (let j = 0; j < 4; j++) {
+        const delta = ((b[j] - a[j]) * 37.734) / height
+        if (Math.abs(delta - (j % 2 === 0 ? -2.16 : 1.632)) > 0.58)
+          throw Error('Slope contact ' + [terrain, d, j, delta])
+      }
+      steep++
+    }
+    clip.set(0, 0)
+    items.fill(0)
     scene.remove(grove.root)
     grove.dispose()
     if (gl.info.memory.geometries || gl.info.memory.textures) throw Error('Canopy resources retained')
   }
   gl.dispose()
   gl.forceContextLoss()
-  return { draws, frames, margins, skyChecks }
+  return { draws, frames, margins, skyChecks, roots, steep }
 }

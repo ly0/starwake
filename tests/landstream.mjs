@@ -58,10 +58,15 @@ await game(
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })
     for (const antialias of [true, false]) {
-      const { draws, frames, margins, skyChecks } = await p.evaluate(crownFlight, { chart, antialias })
+      const { draws, frames, margins, skyChecks, roots, steep } = await p.evaluate(crownFlight, {
+        chart,
+        antialias,
+      })
       assert.equal(margins, 16)
       assert.equal(skyChecks.length, 8 * 7 * 3)
-      assert.equal(frames, 246 + 2 * margins + 8 * 7 * 4)
+      assert.equal(roots, 16)
+      assert.equal(steep, 6)
+      assert.equal(frames, 246 + 2 * (margins + roots + steep) + 8 * 7 * 4)
       let unstable = 0,
         contrasted = 0
       for (const row of skyChecks) {
@@ -72,7 +77,7 @@ await game(
         unstable += row.changed
         contrasted += row.painted
       }
-      console.log({ antialias, skyPairs: skyChecks.length, unstable, contrasted })
+      console.log({ antialias, roots, steep, skyPairs: skyChecks.length, unstable, contrasted })
       assert.equal(draws.length, 8)
       for (const q of draws) {
         assert.ok(q.coverage > (q.angle > 1.5 ? 0.91 : 0.82), JSON.stringify(q))
