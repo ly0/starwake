@@ -5,6 +5,7 @@ import * as T from 'three'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
 import { chartSpan, gridBasis, morphLo, morphHi } from './heightfield.js'
+import { hillShade, hillVertex, hillFragment } from './hillshade.js'
 import { rangeSheets } from './contours.js'
 import { fadeSunShadow } from './shadowfade.js'
 import { localFrame } from './lowerair.js'
@@ -254,6 +255,7 @@ function bedMaterial(shared) {
 }
 const waterVertex =
   reliefVertex +
+  hillVertex +
   `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -277,12 +279,15 @@ void main(){
    p.y+=mix(surfaceSwell(place),surfaceSwell(formerPlace),formerWeight);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
-   gl_Position=projectionMatrix*viewMatrix*world;
+   vec4 eye=viewMatrix*world;
+   hillUV=(hillView*eye).xyz;
+   gl_Position=projectionMatrix*eye;
    #include <logdepthbuf_vertex>
 }
 `
 const waterFragment =
   common +
+  hillFragment +
   `
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -354,8 +359,9 @@ void main(){
           }
       }
       color=mix(color,vec3(.907,.956,.94),ramp(foam));
-      color*=mix(.36,1.,baseLight);
-      color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest);
+      float lightPass=sunOnSlope(daylight.y);
+      color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
+      color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
    }
    color=mix(color,mist,veil(dist));
    gl_FragColor=vec4(color,filmOpacity*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
@@ -461,6 +467,8 @@ export function terrainRing(c, light, props, grass) {
       seen = at
     },
   })
+  const shade = c.solid ? hillShade(c, root, material, shared, reliefVertex) : null
+  if (water && shade) Object.assign(water.uniforms, shade.uniforms)
   function update(at, h, force = false, follow = null, track, t) {
     root.visible = false
     const origin = sheets.update(at, h, force, track)
@@ -492,11 +500,13 @@ export function terrainRing(c, light, props, grass) {
   return {
     root,
     update,
+    shade,
     prime: sheets.prime,
     ready: sheets.ready,
     survey: sheets.survey,
     status: () => ({ ...sheets.state(), formerWeight: shared.formerWeight.value }),
     dispose() {
+      shade?.dispose()
       sheets.dispose()
       texture.dispose()
       material.dispose()

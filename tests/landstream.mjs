@@ -2,6 +2,7 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { sunTrack } from './suntrack.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
@@ -22,6 +23,11 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    const sunlight = await p.evaluate(sunTrack, chart)
+    assert.ok(sunlight.clear > 1200 && sunlight.blocked > 400 && sunlight.grazing < 110)
+    assert.ok(sunlight.errors <= 2 && sunlight.fractional < 1e-6, JSON.stringify(sunlight))
+    assert.ok(sunlight.shaded > 3500, JSON.stringify(sunlight))
+    console.log({ sunlight })
     const packed = await p.evaluate(standWorkers, chart)
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })

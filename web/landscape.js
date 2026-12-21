@@ -107,6 +107,7 @@ export async function landscape(canvas, chart, kin) {
     if (quality > 512) w.postMessage({ width: quality })
   }
   function compileGround() {
+    if (ring.shade) scene.traverse(ring.shade.bind)
     prepared = true
     return Promise.all([gl.compileAsync(ring.root, cam, scene), gl.compileAsync(land.root, cam, scene)])
   }
@@ -128,9 +129,15 @@ export async function landscape(canvas, chart, kin) {
     const first = c.solid && height > 34500 && state.phase === 'depart'
     if (!first) ring.update(at, height, false, null, state, performance.now() / 1000)
     const padReady = station?.prime(state)
+    if (ring.shade) scene.traverse(ring.shade.bind)
     const shaders = Promise.all([
+      ring.shade?.prepare(gl),
       first && warmGround(at),
-      padReady?.then(() => !closed && gl.compileAsync(station.root, cam, scene)),
+      padReady?.then(() => {
+        if (closed) return
+        if (ring.shade) station.root.traverse(ring.shade.bind)
+        return gl.compileAsync(station.root, cam, scene)
+      }),
       gl.compileAsync(sky, cam),
       gl.compileAsync(craft.node, cam, scene),
       height < 34500 && c.solid && gl.compileAsync(ring.root, cam, scene),
@@ -340,6 +347,7 @@ export async function landscape(canvas, chart, kin) {
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)
     if (!prepared && ring.ready() && h > 34500) compileGround()
+    ring.shade?.update(gl, scene, cam, a, h, day)
     gl.clear()
     gl.render(sky, cam)
     gl.render(scene, cam)
