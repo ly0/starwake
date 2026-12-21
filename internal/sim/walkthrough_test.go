@@ -21,8 +21,8 @@ func TestChartWalkthrough(t *testing.T) {
 		exportBiota(t, path)
 		return
 	}
-	if os.Getenv("SW_TEST_STAGE") == "cameraProof" {
-		exportCameraPasses(t, path)
+	if stage := os.Getenv("SW_TEST_STAGE"); stage == "cameraProof" || strings.HasPrefix(stage, "cameraProof/") {
+		exportCameraPasses(t, path, strings.TrimPrefix(stage, "cameraProof/"))
 		return
 	}
 	if os.Getenv("SW_TEST_STAGE") == "terrainProof" {

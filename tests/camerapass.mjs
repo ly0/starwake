@@ -23,7 +23,7 @@ const views = [
   [4.55, 1.62, -0.46],
   [2.4, 0.47, -0.31],
 ]
-const clips = [
+const trail = [
   [65, 3],
   [63, 3],
   [31, 3],
@@ -32,6 +32,41 @@ const clips = [
   [51, 6],
   [59, 7],
 ]
+
+// Four key sequences for each bearing, twelve views per sequence.
+const sites = {
+  trail: { bearings: 48, clips: trail },
+  redsalt: {
+    bearings: 48,
+    clips: [
+      // This pillar once induced a smooth but unnecessary 31° lift.
+      // Keep the distant rim in view after the initial overhead shot.
+      [181, 3, 15],
+      [181, 6],
+      [159, 9],
+    ],
+  },
+  lava: {
+    clips: [
+      [43, 9],
+      [27, 9],
+      [3, 3],
+      [41, 7],
+    ],
+  },
+  ice: {
+    clips: [
+      [41, 3],
+      [37, 10],
+      [41, 9],
+      [7, 9],
+    ],
+  },
+  valley: { clips: [[23, 6]] },
+  ocean: { clips: [[5, 3]] },
+  rock: { clips: [[5, 10]] },
+  coast: { clips: [[3, 6]] },
+}
 
 // Cross the pole at 300 m/s. Local north reverses, but the hull is
 // flying straight even if the pilot is dragging the camera at the time.
@@ -80,11 +115,18 @@ function run({ chart, batches, hz }) {
   const c = new Crust(chart)
   const results = []
   for (const { route, id, modes } of batches) {
-    // One real stand centred on the midpoint spans the entire route,
-    // including the outward sightlines and the turning forecasts.
-    const origin = route[32].at
-    const survey = forestCache(c, origin).update(0, 0, true).soundings
-    for (const sample of route) assert.ok(rangeBearing(origin, sample.at, c.R).range + 1600 < surveyRadius)
+    // A long pass on a small world can exceed the forest survey radius.
+    // Keep enough trees around all predicted camera rays, including
+    // the turn in the middle, without generating a survey every frame.
+    const middle = route[32].at
+    const split = route.some((p) => rangeBearing(middle, p.at, c.R).range + 1600 >= surveyRadius)
+    const origin = split ? route[16].at : middle
+    const end = split ? route[48].at : middle
+    const startField = forestCache(c, origin).update(0, 0, true).soundings
+    const endField = split ? forestCache(c, end).update(0, 0, true).soundings : startField
+    for (const [i, p] of route.entries()) {
+      assert.ok(rangeBearing(i < 32 ? origin : end, p.at, c.R).range + 1600 < surveyRadius)
+    }
     const frames = positions(route, hz)
     for (const mode of modes) {
       const camera = chaseCamera(c)
@@ -97,7 +139,8 @@ function run({ chart, batches, hz }) {
         previous = 0
       for (const [i, s] of frames.entries()) {
         const { beta, dist, slope } = camera.frame(s, s, look, tilt, scale, 16 / 9, 1 / hz, i === 0)
-        const elevation = camera.solve(s.at, s.height, beta, dist, slope, survey, 1 / hz, i === 0, s.yaw)
+        const survey = i < frames.length / 2 ? startField : endField
+        const elevation = camera.solve(s.at, s.height, beta, dist, slope, survey, 1 / hz, i === 0, s.yaw, s)
         assert.ok(elevation >= slope && elevation <= 1.547)
         const step = i ? ((elevation - last) * 180) / Math.PI : 0
         if (Math.abs(step) > peak) {
@@ -130,8 +173,16 @@ if (parentPort) {
   parentPort.postMessage(run(workerData))
 } else {
   polarPass()
-  const { chart, routes } = await chartworld('cameraProof')
-  assert.equal(routes.length, 192)
+  const name = process.argv.find((v) => v.startsWith('--site='))?.slice(7) ?? 'trail'
+  for (const selected of process.argv.includes('--all') ? Object.keys(sites) : [name])
+    await checkSite(selected)
+}
+
+async function checkSite(name) {
+  assert.ok(Object.hasOwn(sites, name), 'unknown site ' + name)
+  const { clips, bearings = 12 } = sites[name]
+  const { chart, routes } = await chartworld(name === 'trail' ? 'cameraProof' : 'cameraProof/' + name)
+  assert.equal(routes.length, bearings * 4)
   assert.ok(routes.every((route) => route.length === 65))
   const full = process.argv.includes('--sweep')
   const hz = Number(process.argv.find((v) => v.startsWith('--hz='))?.slice(5) ?? 60)
@@ -149,7 +200,7 @@ if (parentPort) {
   assert.equal(results.length, full ? routes.length * views.length : clips.length)
   const worst = results.sort((a, b) => b.peak - a.peak)[0]
   const failed = results.filter((x) => x.jumps)
-  console.log('Low flight', {
+  console.log('Low flight', name, {
     hz,
     passes: results.length,
     worst,
@@ -158,15 +209,15 @@ if (parentPort) {
     changes: results.reduce((n, r) => n + r.changes, 0),
   })
   assert.equal(failed.length, 0, JSON.stringify(failed.slice(0, 5)))
-  if (!full) await checkRendering(chart, routes, hz)
+  if (!full) await checkRendering(chart, routes, hz, clips)
 }
 
-async function checkRendering(chart, routes, hz) {
+async function checkRendering(chart, routes, hz, clips) {
   const { game } = await import('./harness.mjs')
   await game(
     async (pilot, errors) => {
       const { p } = await pilot(1200, 760, 0)
-      for (const [id, mode] of clips) {
+      for (const [id, mode, ceiling] of clips) {
         const clipFrames = Math.floor(((routes[id].length - 1) * flightTickMs * hz) / 1000) + 1
         const result = await p.evaluate(renderPass, {
           chart,
@@ -178,6 +229,7 @@ async function checkRendering(chart, routes, hz) {
         console.log('Chrome low flight', id, mode, result)
         assert.ok(result.peak < 120 / hz)
         assert.ok(result.gap > 0)
+        if (ceiling != null) assert.ok(result.afterTakeoff <= ceiling, JSON.stringify(result))
         assert.ok(result.frames === clipFrames)
       }
       assert.deepEqual(errors, [])
@@ -204,6 +256,7 @@ async function renderPass({ chart, route, viewpoint, frames, hz }) {
     let previous,
       tick = 0,
       peak = 0,
+      afterTakeoff = -Infinity,
       gap = Infinity,
       drawn = 0
     for (let i = 0; i < frames; i++) {
@@ -218,6 +271,7 @@ async function renderPass({ chart, route, viewpoint, frames, hz }) {
       drawn++
       const eye = view.cam.position
       const elevation = (Math.asin(eye.y / eye.length()) * 180) / Math.PI
+      if (ms >= 2000) afterTakeoff = Math.max(afterTakeoff, elevation)
       if (i) peak = Math.max(peak, Math.abs(elevation - previous))
       previous = elevation
       // Independently check the rendered boom at non-march distances.
@@ -229,7 +283,7 @@ async function renderPass({ chart, route, viewpoint, frames, hz }) {
       if (i % 3 === 0) await new Promise(requestAnimationFrame)
     }
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('WebGL low flight')
-    return { peak, gap, frames: drawn }
+    return { peak, gap, afterTakeoff, frames: drawn }
   } finally {
     view.dispose()
   }

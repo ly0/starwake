@@ -14,8 +14,13 @@ import {
 import { transportBearing } from './flightbearing.js'
 import { surveyRadius } from './stand.js'
 const { sin, cos, atan2, acos, min, max, abs, sqrt } = Math
-const riseRate = 1.28,
+const riseRate = 1.48,
   fallRate = 1.08 // radians per second
+
+// Times along the arc in seconds. A fast climb can carry the ship past
+// a rock needle between radio fixes. Concentrate the extra probes there.
+const cruiseLeads = [0.04, 0.1, 0.18, 0.28, 0.4, 0.56, 0.73, 0.92]
+const climbLeads = [0.04, 0.09, 0.14, 0.2, 0.26, 0.34, 0.45, 0.56, 0.73, 0.92]
 
 // A ridge can be cleared by looking over it or by ending the horizontal
 // run before it. The latter is important when the last few metres of the
@@ -26,6 +31,14 @@ function over(top, near, far) {
   // fully depressed camera. Avoid nudging a clear view of the belly.
   if (top * top + near * near >= 1) return -Math.PI / 2
   return atan2(top, min(far, sqrt(1 - top * top)))
+}
+
+// A few metres of uncertainty can look like a vertical wall right
+// beside the hull. Limit only the extra angle from the forecast. The
+// measured clearance and the true height of a cliff are unchanged.
+function obstacleTop(top, near, allowance) {
+  if (allowance <= 0 || top <= 0) return top
+  return min(top, max(0, top - allowance) + 0.17 * near)
 }
 
 export function chaseCamera(c) {
@@ -56,7 +69,7 @@ export function chaseCamera(c) {
     velocity = 0
     previous = held = reserve = undefined
   }
-  function required(at, height, yaw, distance, slope, survey, step = 2) {
+  function required(at, height, yaw, distance, slope, survey, step = 2, allowance = 0) {
     const { u, e, n } = basis(at)
     const a = sin(yaw),
       b = cos(yaw)
@@ -84,7 +97,7 @@ export function chaseCamera(c) {
         c.levelXYZ(q * x + side[0] * w, q * y + side[1] * w, q * z + side[2] * w),
         c.levelXYZ(q * x - side[0] * w, q * y - side[1] * w, q * z - side[2] * w),
       )
-      const top = level + 5.5 - height
+      const top = obstacleTop(level + 5.5 - height, near, allowance)
       if (top > 0 || angle < 0)
         angle = max(angle, over(top / distance, near / distance, (r + step) / distance))
     }
@@ -114,7 +127,8 @@ export function chaseCamera(c) {
         const near = max(0.5, d - half, radial)
         if (near >= distance) continue
         const far = min(distance, d + half)
-        const limit = over((p[i + 3] + 2 - height) / distance, near / distance, far / distance)
+        const top = obstacleTop(p[i + 3] + 2 - height, near, allowance)
+        const limit = over(top / distance, near / distance, far / distance)
         // Ease into the silhouette on a turn, before it covers the ship.
         angle = max(angle, slope + (limit - slope) * smooth((width + margin - cross) / margin))
       }
@@ -123,40 +137,66 @@ export function chaseCamera(c) {
   }
   // Turn the aircraft's path through an arc. Looking around with the
   // mouse rotates the boom, but must not steer the predicted flight.
-  function preview(at, height, yaw, distance, slope, survey, dt, heading, floor) {
+  function preview(at, height, yaw, distance, slope, survey, dt, heading, floor, motion) {
     if (slope >= 1.48) return floor
-    const { range, az } = rangeBearing(at, previous.at, c.R)
+    let { range, az } = rangeBearing(at, previous.at, c.R)
     const north = transportBearing(previous.at, at)
     const pan = headingDelta(yaw, previous.yaw + north) / dt
     const turn = headingDelta(heading, previous.heading + north) / dt
-    const v = range / dt
+    let v = range / dt
     const climb = max(-120, min(280, (height - previous.height) / dt))
     if (v >= 960 || abs(pan) >= 5 || abs(turn) >= 5) return floor
+    // Terrain protection can hold the horizontal position for several
+    // ticks while the aircraft climbs. Trace a possible departure using
+    // the remaining forward and lateral speeds. The bearing above points
+    // backwards, so reverse it and allow half a radio tick of turn.
+    if (
+      v < 10 &&
+      climb > 135 &&
+      motion?.phase === 'air' &&
+      motion.groundSpeed > 72 &&
+      motion.groundSpeed < 960
+    ) {
+      v = min(motion.groundSpeed, Math.hypot(motion.speed || 0, motion.side || 0))
+      az = heading + Math.atan2(motion.side || 0, motion.speed || 0) + Math.PI + turn * 0.1
+    }
     if (v <= 1 && abs(pan) <= 0.015 && climb >= -1) return floor
 
     // A steep bank can reach the camera before the next radio fix.
     // Don't project the current, sometimes enormous, gap over a lake
     // onto that bank. At longer leads allow room for the climb assist.
     const clearance = min(max(skidHeight, height - c.level(at)), max(24, distance * 0.58))
+    const climbing = smooth((climb - 70) / 115) * smooth((v - 140) / 130)
+    const leads = v > 210 && climb > 95 ? climbLeads : cruiseLeads
+    const discount = mix(0.57, 0.48, climbing)
     let target = floor
-    for (const t of [0.04, 0.1, 0.18, 0.28, 0.4, 0.56, 0.73, 0.92]) {
+    for (const t of leads) {
       const half = (turn * t) / 2
       const chord = v * t * (abs(half) < 0.001 ? 1 : sin(half) / half)
       const pos = offsetPoint(at, -chord * sin(az + half), -chord * cos(az + half), c.R)
-      const gap = min(clearance, 24 + 62 * smooth((t - 0.06) / 0.34))
-      const h = max(height + climb * t, c.level(pos) + gap)
+      // Near the climb limit, the ship may just skim a crest on the
+      // next tick. Allow for a smaller gap and a few metres of vertical
+      // error. Only the preview uses this margin.
+      const bank = 24 + 62 * smooth((t - 0.06) / 0.34)
+      const crest = 15 + 71 * smooth((t - 0.22) / 0.38)
+      const gap = min(clearance, mix(bank, crest, climbing))
+      const ground = c.level(pos)
+      const predicted = height + climb * t
+      const padded = predicted - climbing * 5
+      const h = max(padded, ground + gap)
       const beta = yaw + pan * t + transportBearing(at, pos)
       // A low camera can graze a crest near the end of the boom.
-      const step = slope < 0.2 && t <= 0.1 ? 4 : 7
-      const next = required(pos, h, beta, distance, slope, survey, step)
+      const close = climbing > 0 && padded - ground < 155 && t <= 0.45
+      const step = close ? 2 : slope < 0.2 && t <= 0.1 ? 4 : 7
+      const next = required(pos, h, beta, distance, slope, survey, step, max(0, predicted - h))
       // Small margin for a crest between probes. Taper it to zero so
       // a completely clear path leaves mouse movement untouched.
       const margin = 0.064 * smooth((next - slope) / 0.073)
-      target = max(target, next - 0.57 * t + margin)
+      target = max(target, next - discount * t + margin)
     }
     return min(1.547, target)
   }
-  function solve(at, height, yaw, distance, slope, survey, dt, cut = false, heading = yaw) {
+  function solve(at, height, yaw, distance, slope, survey, dt, cut = false, heading = yaw, motion) {
     if (!c.solid || height >= 4200) {
       reset()
       return slope
@@ -169,7 +209,7 @@ export function chaseCamera(c) {
       // The server can arrest horizontal motion for a tick on a steep
       // climb. Let the forecast subside at the same rate as the boom.
       const target = max(
-        preview(at, height, yaw, distance, slope, survey, dt, heading, floor),
+        preview(at, height, yaw, distance, slope, survey, dt, heading, floor, motion),
         (reserve ?? slope) - fallRate * dt,
       )
       reserve = target > slope ? min(target, prior + 0.52) : undefined

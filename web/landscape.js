@@ -287,7 +287,7 @@ export async function landscape(canvas, chart, kin) {
     const elevation =
       follow || options.camera
         ? slope
-        : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw)
+        : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw, state)
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
     target.set(0, aim, 0)

@@ -10,22 +10,40 @@ import (
 // Same site and hover height as the end of a guided entry. Vary only the
 // starting bearing and held keys. In particular keep radio intervals where
 // terrain protection stops horizontal progress but the aircraft climbs.
-func exportCameraPasses(t *testing.T, path string) {
-	body, ok := bodyAt(1, 6)
+func exportCameraPasses(t *testing.T, path, scene string) {
+	t.Helper()
+	// Two full compass sweeps and six shorter runs. Retain extra pads
+	// on the same body to separate terrain type from local topography.
+	field, ok := map[string]struct{ realm, body, pad, bearings int }{
+		"cameraProof": {1, 6, 0, 48},
+		"redsalt":     {0, 1, 0, 48},
+		"lava":        {0, 10, 0, 12},
+		"ice":         {0, 5, 0, 12},
+		"ocean":       {0, 3, 0, 12},
+		"rock":        {0, 2, 0, 12},
+		"valley":      {1, 6, 1, 12},
+		"coast":       {1, 6, 2, 12},
+	}[scene]
+	if !ok {
+		t.Fatalf("unknown camera scene %q", scene)
+	}
+	body, ok := bodyAt(field.realm, field.body)
 	if !ok {
 		t.Fatal("missing training world")
 	}
 	c := airChart(body)
-	start := c.Sites[0].At
+	if !c.solid() || field.pad >= len(c.Sites) {
+		t.Fatalf("missing landing field for %q", scene)
+	}
+	start := c.Sites[field.pad].At
 	_, level, _ := c.floor(start)
 	z := &sector{}
-	const headings = 48
 	var routes [][]landerState
-	for heading := range headings {
+	for heading := range field.bearings {
 		for pattern := range 4 {
 			e := &nearFlight{world: c}
 			e.At, e.Height = start, level+footHeight+86
-			e.Yaw = 2 * math.Pi * float64(heading) / headings
+			e.Yaw = 2 * math.Pi * float64(heading) / float64(field.bearings)
 			e.Phase, e.Tick, e.Tilt = "air", 300, 1
 			z.landingRadio(e)
 			trail := []landerState{e.landerState}
