@@ -7,7 +7,7 @@ import { measureSwell } from './swell.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { groundWorkers, handover } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
-import { pairedFlight } from './flightpair.mjs'
+import { pairedFlight, boostTrack } from './flightpair.mjs'
 import { compareCharts } from './landcross.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
@@ -57,6 +57,19 @@ await game(
     assert.equal(turn.contrast, turn.frames)
     assert.ok(turn.delivered > 160 && turn.offset[1] < 0.01 && turn.offset[0] < 118)
     assert.ok(turn.peak < 96 && turn.cluster < 24 && turn.total < turn.frames * 5)
+    // The accelerator changes the distance travelled during a stall.
+    // On the second bank, the old forecast missed the exit by 227 m.
+    const departure = await p.evaluate(pairedFlight, {
+      chart,
+      clearance: 54,
+      speed: 540,
+      departure: boostTrack(60, 384, 2.29, 540),
+    })
+    console.log({ departure })
+    assert.equal(departure.frames, 384)
+    assert.equal(departure.contrast, departure.frames)
+    assert.ok(departure.delivered > 140 && departure.offset[1] < 0.01 && departure.offset[0] < 64)
+    assert.ok(departure.peak < 64 && departure.cluster < 16 && departure.total < departure.frames * 2)
     const swell = await p.evaluate(measureSwell)
     console.log({ swell })
     assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)

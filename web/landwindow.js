@@ -2,7 +2,7 @@ import { offsetPoint } from './crust.js'
 import { flightTickMs } from './flightbuffer.js'
 import { renderWindow } from './landreserve.js'
 import { heightCache, gridBasis, planePoint } from './heightfield.js'
-import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit } from './flightlead.js'
+import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit, cruiseLead } from './flightlead.js'
 import {
   forestCache,
   standIndex,
@@ -20,6 +20,27 @@ import {
 const maxSampleAge = 1.38
 const reserveTime = 1.15
 const tick = flightTickMs / 1000
+const delayedLead = 1.3
+const normal = { ground: flightQueueLimit, trees: 5, grass: 12 }
+const delayed = { ground: 32, trees: 8, grass: 18 }
+const boosted = { ground: 36, trees: 10, grass: 22 }
+
+// The overlap already covers the first 80 m of ground and one stand of
+// vegetation. Budget the additional distance gained under acceleration.
+// Keep a strip through the bottom of a braking manoeuvre when the next
+// sample may already be accelerating again. A hover needs no extension.
+function extend(p, x, z, speed, acceleration, limit, surface, late) {
+  const restart = surface && late && speed < 256 ? 96 * (1 - speed / 256) * Math.min(1, speed / 64) : 0
+  if (!restart && !acceleration) return p
+  const dx = p[0] - x,
+    dz = p[1] - z
+  const range = Math.hypot(dx, dz)
+  if (!range) return p
+  const mean = speed + (delayedLead / 2) * acceleration
+  const reserve = acceleration ? reserveTime * mean - (surface ? 80 : standSize) : 0
+  const wanted = Math.min(limit, Math.max(range + restart, reserve))
+  return wanted > range ? [x + (dx * wanted) / range, z + (dz * wanted) / range] : p
+}
 
 // Projection and timing are separate. Workers can be behind or deliver
 // immediately, but an incomplete or superseded set never reaches the GPU.
@@ -124,33 +145,41 @@ export function landWindow(c, zone, previous) {
     grass = channel(c, zone, 2, lag?.[2])
   const forecast = clipQueue(),
     motion = flightLead(),
-    stands = coverQueue(4),
-    meadows = coverQueue(10)
+    stands = coverQueue(5),
+    meadows = coverQueue(11)
   let terrain, green, turf, visiblePage
   let initialWait = 0,
-    held = 0
+    held = 0,
+    previousSpeed = 0
   function drain() {
     while (ground.ready()) forecast.push(ground.take())
     while (plants.ready()) stands.push(plants.take())
     while (grass.ready()) meadows.push(grass.take())
   }
-  // A reconnect can give us an airspeed and course but no recent
-  // displacement. Cover either exit from a turn until a new chord
-  // arrives. Send both sides only once per hold, then return to the
-  // centre line so the delta stream can keep following the flight.
-  function flanks(x, z, gx, gz, speed, capacity, close) {
-    if (ground.pending() < 3 || ground.pending() + 3 > capacity) return
+  // Cover both possible exits once during a fast launch or a held radio
+  // sample. Even a quiet worker can stall on the next turn. Always leave
+  // a slot for the centre line so later deltas can continue from there.
+  function flanks(x, z, gx, gz, speed, capacity, detail, close) {
+    if (ground.pending() + 3 > capacity) return
     const scale = speed / Math.max(1, Math.hypot(gx - x, gz - z))
     const u = (gx - x) * scale,
       v = (gz - z) * scale
-    for (const cross of [-2 * tick, 2 * tick]) {
-      const a = x + u * reserveTime + v * cross,
-        b = z + v * reserveTime - u * cross
+    const fast = speed > cruiseLead
+    const width = fast ? 2.5 * tick : 2 * tick
+    const ahead = fast ? reserveTime - tick / 2 : reserveTime
+    for (const cross of [-width, width]) {
+      const a = x + u * ahead + v * cross,
+        b = z + v * ahead - u * cross
       if (!ground.has(a, b)) ground.request(a, b, false, capacity)
+      if (fast && detail) {
+        const i = standIndex(a),
+          j = standIndex(b)
+        if (!plants.has(i, j) && !stands.has(i, j)) plants.request(i, j, false, normal.trees)
+      }
       if (close) {
         const i = vergeIndex(a),
           j = vergeIndex(b)
-        if (!grass.has(i, j) && !meadows.has(i, j)) grass.request(i, j, false, 12)
+        if (!grass.has(i, j) && !meadows.has(i, j)) grass.request(i, j, false, normal.grass)
       }
     }
     ground.request(gx, gz, false, capacity)
@@ -183,12 +212,18 @@ export function landWindow(c, zone, previous) {
     // spare after snapping (21 minus 16 posts at 16 m). Vegetation has
     // at least one 160 m cell. Slow flight can use the measured lag.
     const manual = air && !end
-    const late = manual && lag > 1.02
+    // If one second of travel already reaches the normal horizon, open
+    // the extended queue as soon as the delay consumes that distance.
+    const fast = manual && track.speed > cruiseLead
+    const late = manual && (lag > 1.02 || (fast && lag * track.speed > cruiseLead))
+    const long = fast && late
+    const slots = long ? boosted : late ? delayed : normal
+    const acceleration = manual ? motion.acceleration() : 0
     const reserve = (spare) => (manual && track.speed > 0 ? reserveTime - spare / track.speed : 0)
     const lead = Math.min(late ? reserveTime : 0.9, Math.max(reserve(standSize), (lag || 0.61) * 0.96 + 0.06))
     // The displayed course is measured across a tick, centred half
     // a tick behind the aircraft. Keep that margin on top of latency.
-    const groundLead = Math.min(late ? 1.3 : 1, Math.max(reserve(80), (lag || 0.71) + tick / 2))
+    const groundLead = Math.min(late ? delayedLead : 1, Math.max(reserve(80), (lag || 0.71) + tick / 2))
     let coasting = false
     function ahead(source, visible, limit) {
       // Request the current position first. Once the initial reply has
@@ -209,15 +244,30 @@ export function landWindow(c, zone, previous) {
           offsetPoint(at, d * Math.sin(track.course), d * Math.cos(track.course), c.R),
         )
       }
-      return p
+      return manual && track.speed > 0
+        ? extend(p, x, z, track.speed, acceleration, limit, source === ground, late)
+        : p
     }
-    const [gx, gz] = ahead(ground, terrain, entry ? 600 : late ? 672 : 512)
+    const reach = entry ? 600 : long ? 712 : late ? 672 : fast ? 640 : cruiseLead
+    const [gx, gz] = ahead(ground, terrain, reach)
     const before = held
-    held = manual && coasting && track.speed > 2 * standSize ? held + track.dt : 0
+    const threshold = 2 * standSize
+    held = manual && coasting && track.speed > threshold ? held + track.dt : 0
+    // Under hard acceleration the next turn can start before the first
+    // stalled reply. Preload the sides once as the projected travel
+    // crosses the forest apron. Fast replies can follow the turn directly.
+    const launch =
+      manual &&
+      previousSpeed > 0 &&
+      previousSpeed * reserveTime < apron &&
+      track.speed * reserveTime >= apron &&
+      acceleration > 64 &&
+      lag > 0.08
+    previousSpeed = track?.speed || 0
     if (stream && (!entry || end)) {
       // Even at 24 Hz we can request one strip on each axis through
       // a corner. The worker still only receives changed footprints.
-      const capacity = late ? 32 : air ? flightQueueLimit : 12
+      const capacity = air ? slots.ground : 12
       for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
         const path = forecast.next(x, z, gx, gz, pending, entry, ground.pending())
@@ -225,30 +275,32 @@ export function landWindow(c, zone, previous) {
         ground.request(...path, false, capacity)
         if (ground.target() === pending) break
       }
-      if (before < 2 * tick && held >= 2 * tick) flanks(x, z, gx, gz, track.speed, capacity, close)
+      if (launch || (before < 2 * tick && held >= 2 * tick)) {
+        const room = fast && !late ? delayed.ground : capacity
+        flanks(x, z, gx, gz, track.speed, room, detail, close)
+      }
     } else if (force || forecast.needed(gx, gz, ground.target())) {
       ground.request(gx, gz, force, stream ? 7 : 1)
     }
     if (detail) {
       // Tree centres snap to a 160 m lattice. Carry the next cell into
       // a long turn, but continue to show the nearest ready stand.
-      const limit = end ? 280 : air ? apron + standSize : standSize * 2
+      const limit = end ? 280 : long ? 4 * standSize : air ? apron + standSize : standSize * 2
       const [u, v] = ahead(plants, green, limit).map(standIndex)
       if (force || (!plants.has(u, v) && !stands.has(u, v)))
-        plants.request(u, v, force, !stream ? 1 : late ? 8 : air ? 5 : 2)
+        plants.request(u, v, force, !stream ? 1 : air ? slots.trees : 2)
     }
     if (close) {
-      const limit = manual ? vergeEdge + 2 * vergeSize : vergeEdge - vergeSize / 2
+      const limit = manual ? vergeEdge + (long ? 3 : 2) * vergeSize : vergeEdge - vergeSize / 2
       const [u, v] = ahead(grass, turf, limit).map(vergeIndex)
-      // At 510 m/s a diagonal flight crosses just over eleven 64 m
-      // cell boundaries per second. Keep extra slots for a long delay
-      // and its recovery without starting another worker.
+      // At 620 m/s a diagonal flight can cross 18 cell boundaries in
+      // 1.25 s. Leave a few more slots for the two sides of a turn.
       if (force || (!grass.has(u, v) && !meadows.has(u, v)))
-        grass.request(u, v, force, !stream ? 1 : late ? 18 : air ? 12 : 3)
+        grass.request(u, v, force, !stream ? 1 : air ? slots.grass : 3)
     }
 
     drain()
-    terrain = forecast.take(cx, cz, x, z) || terrain
+    terrain = forecast.take(cx, cz, x, z, air ? center : null) || terrain
     green = stands.take(x, z) || green
     turf = meadows.take(x, z) || turf
     if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return

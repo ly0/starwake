@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>加力飞过雾杉谷</h2><p>从林间起飞，越过海湾。连续转弯时，看看机翼下的山坡和树林。</p></div>${linkArrow(guide('banking-308'),'查看试飞路线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低空制动与加力折返</h2><p>在树梢上方减速，重新加力飞向山口。转过机翼，看看林间的水湾。</p></div>${linkArrow(guide('departure-309'),'查看试飞路线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

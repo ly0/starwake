@@ -37,6 +37,20 @@ for (let i = 0; i <= 120; i++) {
 const coast = stop.ahead(0.65, 600)[0] - distance
 assert.ok(Math.abs(coast - 420 * Math.exp(-2) * (1 - Math.exp(-0.65))) < 1.2)
 
+// Acceleration should be independent of the frame rate. A held pose
+// must clear it, even when the instruments still show a high speed.
+for (const hz of [24, 60, 120]) {
+  const engine = flightLead()
+  for (let i = 0; i <= 2 * hz; i++) {
+    const t = i / hz
+    engine.step(200 * t + 25 * t * t, 0, 1 / hz, 200 + 50 * t)
+  }
+  assert.ok(Math.abs(engine.acceleration() - 50) < 0.01)
+  engine.step(500, 0, 1 / hz, 300)
+  assert.equal(engine.acceleration(), 0)
+  assert.deepEqual(engine.ahead(1, 500), [500, 0])
+}
+
 // The forecast is rotating around the aircraft. The two endpoints
 // snap to (256,320) and (320,256). Stage (256,256) in between.
 const corner = clipQueue()
@@ -133,6 +147,17 @@ queue.take(0, 0)
 queue.push(snapshot(140, 0))
 assert.equal(queue.take(49, 0, 130, 0).layers[0].x, 128)
 assert.equal(queue.take(49, 0, 130, 0), undefined)
+queue.reset()
+
+// A held focus arrives at an edge with no intermediate reply. When
+// the pilot stops here the first strip under the ship must be usable.
+latest = []
+queue.push(snapshot(0, 0))
+const old = queue.take(0, 0)
+queue.push(snapshot(140, 0))
+const edge = { x: old.bounds.right, y: 0 }
+const next = clipFocus(130, 0, edge, 0, 1 / 60)
+assert.equal(queue.take(...next, 130, 0, edge).layers[0].x, 128)
 
 assert.deepEqual(flareLead(0, 0, { to: [0, 0], range: 0 }, 800, 0.3, 140), [0, 0])
 assert.deepEqual(flareLead(4, 7, { to: [10, 27], range: 21 }, 0, 0.3, 140), [4, 7])

@@ -1,9 +1,13 @@
 // Forecast in the same tangent plane as the clipmap. The velocity here
 // belongs to the displayed ground track (including wind and sideslip).
 // Neither the flight simulation nor the visible camera is extrapolated.
-import { clipBounds, levelCount, pitch, snapped, shift } from './heightfield.js'
+import { clipBounds, levelCount, pitch, snapped, shift, morphLo } from './heightfield.js'
 import { assemble } from './landreserve.js'
 import { flightTickMs } from './flightbuffer.js'
+
+// Eight strips of 32 posts on the 2 m grid.
+export const cruiseLead = 8 * shift * pitch(0)
+const unit = (v) => Math.max(0, Math.min(1, v))
 
 export function flightLead() {
   const interval = flightTickMs / 1000
@@ -15,10 +19,11 @@ export function flightLead() {
     turnChange = 0,
     age = 0,
     lastSpeed = 0,
+    acceleration = 0,
     braking = 0
   function reset() {
     trail.length = 0
-    age = vx = vz = turn = turnChange = braking = 0
+    age = vx = vz = turn = turnChange = braking = acceleration = 0
   }
   function step(x, z, dt, speed) {
     const start = prev
@@ -54,7 +59,9 @@ export function flightLead() {
     vz = (tz * speed) / length
     if (!u && !v) return
 
-    // Use the current speed, not the average from before a throttle cut.
+    // Filter the signed change over one radio interval. A throttle cut
+    // must also clear the positive reserve from a previous boost.
+    acceleration += ((speed - before) / dt - acceleration) * (1 - Math.exp(-dt / interval))
     const decay = Math.max(0, Math.min(1.35, (before - speed) / (Math.max(speed, 25) * dt)))
     braking += (decay - braking) * (1 - Math.exp(-dt * 16))
     const delta = Math.atan2(u * vz - v * vx, u * vx + v * vz)
@@ -67,17 +74,21 @@ export function flightLead() {
   function ahead(seconds, limit) {
     const decay = seconds * braking
     const coast = decay < 0.0001 ? seconds : (-seconds * Math.expm1(-decay)) / decay
-    const span = Math.min(coast, limit / Math.max(0.001, Math.hypot(vx, vz)))
+    const speed = Math.max(0.001, Math.hypot(vx, vz))
+    const span = Math.min(coast, limit / speed)
     // Wait for two complete direction estimates before projecting a
     // change of rudder. Integrating a turning arc gives the near end
     // more influence (one third of the look-ahead). The measured
     // direction itself is centred half a tick behind the aircraft.
-    const confidence = Math.max(0, Math.min(1, (age - 2 * interval) / interval))
-    // A slow worker can need more than a second of lead. Continue the
-    // turn over the whole arc, but stop increasing the estimated rudder
-    // after one second. A slalom can already be turning the other way.
-    const trend = turnChange * confidence * (interval + Math.min(span, 1) / 3)
-    const rate = Math.max(-1.6, Math.min(1.6, turn + trend))
+    const confidence = unit((age - 2 * interval) / interval)
+    // Stop projecting a change of rudder after one second or eight
+    // strips, whichever comes first. During a powered bank the same
+    // rudder input turns less as the ship gains speed. Keep some of the
+    // straight exit in reach too. A steady orbit keeps its full arc.
+    const trend = turnChange * confidence * (interval + Math.min(span, 1, cruiseLead / speed) / 3)
+    const bank = unit((Math.abs(turn) - 0.2) / 0.4)
+    const factor = 1 - (7 / 16) * unit(acceleration / 32) * bank
+    const rate = Math.max(-1.6, Math.min(1.6, turn + trend)) * factor
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
     const angle = half + rate * interval * 0.5
@@ -85,7 +96,8 @@ export function flightLead() {
       z = Math.sin(angle) * gain
     return [prev.x + vx * x - vz * z, prev.z + vz * x + vx * z]
   }
-  return { step, ahead }
+  // A speed correction on one frame cannot request kilometres of terrain.
+  return { step, ahead, acceleration: () => Math.max(0, Math.min(256, acceleration)) }
 }
 
 // Park the fine rings a little short of the field on a long approach.
@@ -230,7 +242,7 @@ export function clipQueue() {
       waiting.splice(drop, 1)
     }
   }
-  function take(x, z, actualX = x, actualZ = z) {
+  function take(x, z, actualX = x, actualZ = z, center) {
     let best = -1,
       back = -1,
       dist = active ? miss(active.bounds, x, z) : Infinity
@@ -240,16 +252,23 @@ export function clipQueue() {
     const recovering = active && (actualX !== x || actualZ !== z)
     const gap = recovering ? miss(active.bounds, actualX, actualZ) : 0
     const advance = dist > 0 && gap > 0
-    const current = dist
+    // On a diagonal, moving one axis to a closer rectangle can force
+    // the other axis past the next frame. Test halfway through the
+    // move as well, including rectangles already covering the ship.
+    const u = advance && center ? (center.x + x) / 2 : x
+    const v = advance && center ? (center.y + z) / 2 : z
+    const current = advance && center ? miss(active.bounds, u, v) : dist
+    // At a stop clipFocus advances by at most one post. A gap in the
+    // replies can leave only the final rectangle. Permit it when the
+    // midpoint is within half a post, or the fine area is exhausted.
+    const ease = center && current > (pitch(0) / 2) ** 2 && gap < (morphLo * pitch(0)) ** 2
     if (advance) dist = Infinity
     function eligible(p) {
       if (!recovering) return true
       const d = miss(p.bounds, actualX, actualZ)
-      // A diagonal forecast may be one cell ahead on the other axis.
-      // Do not jump past the hull to gain a metre on the inside of a turn.
-      // Allow only a sixteenth of the reduction in squared hull
-      // distance to be spent on extra squared error at the eased centre.
-      if (advance && d > 0 && miss(p.bounds, x, z) > current + (gap - d) / 16) return false
+      // Spend at most 1/32 of the reduction in squared hull distance
+      // on extra squared error at the midpoint.
+      if (advance && (d > 0 || ease) && miss(p.bounds, u, v) > current + (gap - d) / 32) return false
       return advance ? d < gap : d <= gap
     }
     if (dist > 0)

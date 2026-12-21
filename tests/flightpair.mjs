@@ -1,15 +1,59 @@
+import { flightTickMs } from '../web/flightbuffer.js'
+
+// Follow a throttle ramp from hover and engage the booster. The
+// horizontal positions on either side of a 200 ms radio update form
+// a chord. The dial speed varies continuously between the two reports.
+export function boostTrack(hz, frames, leg, speed) {
+  const dt = flightTickMs / 1000
+  const route = [{ x: 0, y: 0, velocity: 0, yaw: leg, turn: 0 }]
+  for (let k = 1; k <= Math.ceil((frames + 120) / (dt * hz)) + 1; k++) {
+    const last = route.at(-1)
+    const t = k * dt
+    const top = t < 1.6 ? speed / 1.86 : speed
+    const target = Math.min(1, t * 0.68) * top
+    const velocity = last.velocity + (target - last.velocity) * (1 - Math.exp(-dt / 2.1))
+    const rudder = t < 3.2 ? 0 : t < 5.2 ? -1 : 1
+    const turn = last.turn + ((1.31 * rudder) / (1 + (0.73 * velocity) / top) - last.turn) * 0.33
+    const yaw = last.yaw + turn * dt
+    route.push({
+      x: last.x + velocity * dt * Math.sin(yaw),
+      y: last.y + velocity * dt * Math.cos(yaw),
+      velocity,
+      yaw,
+      turn,
+    })
+  }
+  return Array.from({ length: frames + 120 }, (_, j) => {
+    const q = Math.max(0, j) / (dt * hz)
+    const i = Math.floor(q)
+    const a = route[i],
+      b = route[i + 1]
+    const mix = (key) => a[key] + (b[key] - a[key]) * (q - i)
+    return { x: mix('x'), y: mix('y'), yaw: mix('yaw'), speed: mix('velocity') }
+  })
+}
+
 // Run two copies of the renderer on the same instrument track. The
 // reference gets all worker replies before its next frame. The second
 // gets the *same real computations* with deterministic delivery stalls.
 // Do not compare adjacent images: a bank over a cliff moves most pixels.
-export async function pairedFlight({ chart, leg, length, speed, clearance, bursts = false, hardTurn = false }) {
+export async function pairedFlight({
+  chart,
+  leg,
+  length,
+  speed,
+  clearance,
+  bursts = false,
+  hardTurn = false,
+  departure,
+}) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint } = await import('./crust.js')
   const { gridBasis, planePoint } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
   const hz = 60,
-    frames = Math.floor((length * hz) / speed),
-    warm = hardTurn ? 2 * hz : 36
+    frames = departure ? departure.length - 120 : Math.floor((length * hz) / speed),
+    warm = departure || hardTurn ? 2 * hz : 36
   const width = 1024,
     height = 576
   const views = []
@@ -50,10 +94,11 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
         let delay = hardTurn ? 1.25 : 0.445 * stall
-        if (bursts) {
-          const t = (tick - 100 - warm) % (5.25 * hz)
-          if (t >= 90 && t <= 132) delay = 0.94
-          else if (t >= 222 && t <= 263 && msg.trees !== 2) delay = 0.87
+        if (bursts || departure) {
+          // In the departure pass the stall straddles the change of bank.
+          const t = (tick - 100 - warm + (departure ? 1.75 * hz : 0)) % (5.25 * hz)
+          if (t >= 90 && t <= 132) delay = departure ? 1.25 : 0.94
+          else if (t >= 222 && t <= 263 && msg.trees !== 2) delay = departure ? 1.18 : 0.87
           else delay = stall > 1 ? 0.25 : 0.11
         }
         const due = tick + (delayed ? Math.ceil(delay * hz) : 1)
@@ -84,6 +129,11 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
     // Integrate a winding track at ~8 m intervals. Look ahead and back
     // along it to get a smooth altitude over both sides of the ridge.
     const points = Array.from({ length: frames + 240 }, (_, i) => {
+      if (departure) {
+        const p = departure[Math.max(0, i - 120)]
+        const at = offsetPoint(chart.sites[0].at, p.x, p.y, c.R)
+        return { at, base: c.level(at), ...p }
+      }
       const d = ((i - 120) * speed) / hz
       const n = Math.round(Math.abs(d) / 8) + 1,
         step = d / n
@@ -103,7 +153,7 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
       points[i].top = top
     }
     return (j) => {
-      const d = (j * speed) / hz,
+      const d = (j * (speed || 0)) / hz,
         { at, base } = points[j + 120]
       let height = 0
       for (let k = -17; k <= 17; k++) height += points[j + 120 + k].top / 35
@@ -112,11 +162,11 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
         at,
         height,
         phase: 'air',
-        yaw: yaw(d),
+        yaw: departure ? points[j + 120].yaw : yaw(d),
         pitch: -0.004,
         bank: 0.33 * Math.cos((d - 200) * 0.0018),
-        speed,
-        groundSpeed: speed,
+        speed: departure ? points[j + 120].speed : speed,
+        groundSpeed: departure ? points[j + 120].speed : speed,
         thrust: 1,
         gear: 0,
         lift: 0.37,
@@ -130,7 +180,8 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
   let peak = 0,
     total = 0,
     cluster = 0,
-    contrast = 0
+    contrast = 0,
+    over100 = 0
   const offset = [0, 0]
   function compare() {
     const [a, b] = images
@@ -150,6 +201,7 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
     }
     if (hi - lo > 32) contrast++
     total += changed
+    if (changed > 100) over100++
     peak = Math.max(peak, changed)
   }
   try {
@@ -195,7 +247,7 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
       }
       if (j >= 0) compare()
     }
-    return { frames, delivered, offset, peak, total, cluster, contrast }
+    return { frames, delivered, offset, peak, total, cluster, contrast, over100 }
   } finally {
     window.Worker = NativeWorker
     for (const view of views) view.dispose()

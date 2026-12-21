@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { groundCourse } from '../web/downlook.js'
 import { flightTickMs } from '../web/flightbuffer.js'
+import { boostTrack } from './flightpair.mjs'
 import { landWindow } from '../web/landwindow.js'
 import {
   fromPlane,
@@ -92,9 +93,10 @@ function deliver(job) {
   return false
 }
 
-function fly(hz, velocity, course, path, stats, radio = false) {
+function fly(hz, velocity, course, path, stats, radio = false, phase = 0) {
   const air = landWindow(world, origin)
   const dt = 1 / hz
+  const launch = path === 'boost' && boostTrack(hz, 384, course, velocity)
   let x = 0,
     z = 0,
     center,
@@ -103,9 +105,10 @@ function fly(hz, velocity, course, path, stats, radio = false) {
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
   const warm = lag > 1000 ? 2 * hz : hz
-  for (let i = -warm; i <= 12 * hz; i++) {
+  const frames = launch ? 384 : 12 * hz + 1
+  for (let i = -warm; i < frames; i++) {
     // Exercise both a held first burst and an already-running clock.
-    now = i * (1000 * dt) + (longDelays ? 1000 : 0)
+    now = i * (1000 * dt) + (longDelays ? 1000 : 0) + phase
     pending = pending.filter(deliver)
     // Include tracks made of one straight segment per server tick,
     // at render rates that do and do not divide that interval.
@@ -132,7 +135,15 @@ function fly(hz, velocity, course, path, stats, radio = false) {
         bearing += Math.PI * (1 + Math.tanh(t - 5)) * 0.5
         if (t > 6.3) speed = velocity * (1 - Math.exp(-(t - 6.3) * 0.63))
     }
-    if (i > 0) {
+    if (launch) {
+      // The flight profile uses north-positive coordinates. The chart
+      // is south-positive. Use the interpolated ground speed on the dial.
+      const sample = launch[Math.max(0, i)]
+      x = sample.x
+      z = -sample.y
+      speed = sample.speed
+      bearing = Math.PI - sample.yaw
+    } else if (i > 0) {
       x += speed * dt * Math.sin(bearing)
       z += speed * dt * Math.cos(bearing)
     }
@@ -273,24 +284,45 @@ try {
     const regular = peak
     lag = 1250
     const sample = full ? angles : [0.048, 0.51, 2.19, Math.PI / 4 + 0.048]
-    for (bursts of [false, true]) {
-      peak = [0, 0, 0]
-      const passes = counters()
-      for (const hz of full ? [24, 30, 45, 60, 75, 120] : [24, 120])
-        for (const v of [425, 510])
-          for (const course of sample)
-            for (const path of paths)
-              for (ordered of [true, false]) {
-                fly(hz, v, course, path, passes)
-                fly(hz, v, course, path, passes, true)
-              }
-      console.log({ reserve: passes, lag, bursts, peak })
-      assert.equal(passes.outside, 0)
-      assert.equal(passes.surges, 0)
-      assert.ok(passes.ground < morphLo * pitch(0))
-      assert.ok(passes.step <= pitch(0) * shift)
-      assert.ok(peak[0] <= 32 && peak[1] <= 8 && peak[2] <= 18)
+    for (const fast of [false, true]) {
+      for (bursts of [false, true]) {
+        peak = [0, 0, 0]
+        const passes = counters()
+        for (const hz of full ? [24, 30, 45, 60, 75, 120] : [24, 120])
+          for (const v of fast ? [570, 620] : [425, 510])
+            for (const course of sample)
+              for (const path of paths)
+                for (ordered of [true, false]) {
+                  fly(hz, v, course, path, passes)
+                  fly(hz, v, course, path, passes, true)
+                }
+        console.log({ reserve: passes, lag, bursts, fast, peak })
+        assert.equal(passes.outside, 0)
+        assert.equal(passes.surges, 0)
+        assert.ok(passes.ground < morphLo * pitch(0))
+        assert.ok(passes.step <= pitch(0) * shift)
+        const limits = fast ? [36, 10, 22] : [32, 8, 18]
+        assert.ok(peak.every((n, i) => n <= limits[i]))
+      }
     }
+    // Start from a hover. Move the stall through an entire boost and
+    // change of bank. These are speed targets, not attained velocities.
+    const takeoff = counters()
+    bursts = true
+    peak = [0, 0, 0]
+    const bearings = full
+      ? Array.from({ length: 16 }, (_, k) => 2.19 + (k * Math.PI) / 32)
+      : [2.29, 2.19 + (7 * Math.PI) / 32]
+    const shifts = full ? Array.from({ length: 30 }, (_, i) => i * 175) : [0, 1750, 3850]
+    for (const v of full ? [476, 510, 540, 565, 590, 620] : [510, 540, 620])
+      for (const course of bearings)
+        for (const shiftMs of shifts)
+          for (ordered of [true, false]) fly(60, v, course, 'boost', takeoff, true, shiftMs)
+    console.log({ takeoff, peak })
+    assert.equal(takeoff.outside, 0)
+    assert.equal(takeoff.surges, 0)
+    assert.ok(takeoff.ground < morphLo * pitch(0))
+    assert.ok(peak[0] <= 36 && peak[1] <= 10 && peak[2] <= 22)
     peak = regular
   }
 } finally {

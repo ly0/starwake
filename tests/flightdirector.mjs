@@ -97,6 +97,14 @@ await game(
     assert.equal(await read('closing'), '静止')
     await snapshot('pick')
     await click('#sw-landing .da-audio [data-air=reset]')
+    // Reapply thrust while the server still carries the acknowledgement.
+    // The status line and dial must agree in the same displayed frame.
+    await p.keyboard.press('x')
+    await wait(
+      () =>
+        document.querySelector('.da-instruments [data-read=message]').textContent === '悬停制动 · 油门归零',
+    )
+    assert.equal(await read('throttle'), '0%')
     await p.evaluate(() => {
       const text = document.querySelector('.da-instruments [data-read=speed]').firstChild
       const initial = text.data
@@ -104,6 +112,11 @@ await game(
     })
     await p.keyboard.down('w')
     try {
+      await wait(
+        () => parseInt(document.querySelector('.da-instruments [data-read=throttle]').textContent) > 0,
+      )
+      assert.equal(await p.evaluate(() => messages.self.descent.message), '悬停制动 · 油门归零')
+      assert.equal(await read('message'), '')
       await wait(
         () =>
           document.querySelector('.da-profile[data-mode=track]') &&
@@ -170,6 +183,11 @@ await game(
       assert.deepEqual(metrics, { visible: true, fit: true, overrun: [] })
     }
     await p.keyboard.press('x')
+    await wait(
+      () =>
+        document.querySelector('.da-instruments [data-read=message]').textContent === '悬停制动 · 油门归零',
+    )
+    assert.equal(await read('throttle'), '0%')
     await wait(() => document.querySelector('.da-profile[data-mode=hold]'), null, 12500)
     assert.equal(await p.isVisible('.da-profile canvas'), false)
     await p.setViewportSize({ width: 1440, height: 864 })

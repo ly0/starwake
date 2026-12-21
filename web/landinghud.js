@@ -432,7 +432,8 @@ export function landingHUD(box, plan) {
     put('speed', speed(s.groundSpeed))
     put('sense', surveyed ? '离地净空' : '海拔高度')
     put('height', range(surveyed ? s.skids : s.height))
-    put('throttle', round(s.throttle * 100) + '%')
+    const throttle = round(s.throttle * 100)
+    put('throttle', throttle + '%')
     put('heat', round(s.heat) + '%')
     const engine = low && plan.chart.air > 0
     put('wind', engine ? speed(hypot(...s.wind)) : '—')
@@ -495,7 +496,11 @@ export function landingHUD(box, plan) {
               : '',
     )
     nodes.get('landing').classList.toggle('can-land', !s.risk && low)
-    put('message', warning || s.message || '')
+    // The radio retains a brake acknowledgement for 24 ticks. Drop it
+    // as soon as this frame shows thrust in either direction, even if
+    // the pilot begins accelerating again before the message expires.
+    const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
+    put('message', warning || (oldBrake ? '' : s.message) || '')
     const progress = s.reading ? (s.pulse || 0) / 13 : 0
     $('.da-tally i').hidden = !progress
     bar('.da-tally', progress)
