@@ -17,6 +17,40 @@ import {
 import { channelSearch, reach, carve, bankLevel } from './river.js'
 export * from './geodesy.js'
 
+// Two intersecting families of fractures and a thinner, tilted bed.
+// Interpolate within a triangle so its diagonal stays a sharp ridge.
+// All offsets are in metres in the district basis, never a view grid.
+function joints(seed, x, y) {
+  const i = floor(x),
+    j = floor(y)
+  const a = x - i,
+    b = y - j
+  const key = seed + imul(i, 0x1f123bb5) + imul(j, 0x6ad75239)
+  const west = jitter(key),
+    east = jitter(key + 0x1f123bb5 + 0x6ad75239)
+  return a < b
+    ? west + a * (east - west) + (b - a) * (jitter(key + 0x6ad75239) - west)
+    : west + b * (east - west) + (a - b) * (jitter(key + 0x1f123bb5) - west)
+}
+function fluting(seed, u, v, h, exposure, high, grain, comb) {
+  if (h <= 330) return h
+  const weight = smooth((h - 330) / 384) * exposure
+  const x = u + 0.341 * v + high * 6.6 + grain * 1.9
+  const y = v - 0.304 * u + comb * 0.018
+  const spur = joints(seed + 690, x * 0.00316 + 0.00289 * y, y * 0.00576 - 0.00173 * x)
+  const cliff = joints(seed + 702, x * 0.01212 - 0.00151 * y + 0.00096 * h, y * 0.00548 + 0.00076 * x)
+  const fault = joints(seed + 749, (y + 0.524 * x) * 0.0185, (x - 0.719 * y) * 0.04111)
+  const edge = joints(seed + 758, (x - 0.411 * y) * 0.0679, (y + 0.51 * x) * 0.0499)
+  const cut = max(0, 1 - abs(cliff - 0.055) * 2.73)
+  const chute = max(0, 1 - abs(fault + 0.052) * 2.1)
+  const b = (h + u * 0.072 + v * 0.083 + cliff * 4 + grain * 1.58) / 34
+  const stratum = b - floor(b)
+  const ledge = max(0, stratum - smooth((stratum - 0.46) / 0.54))
+  const ribs = abs(edge - 0.088) * 4.81
+  const buttress = abs(spur - 0.11) * 0.778 + abs(cliff + 0.21) * 0.19
+  const gully = smooth((h - 389) / 590) * (100.1 * buttress)
+  return h - weight * (gully + cut * cut * 38.6 + chute * (8.71 + 5.2 * abs(spur)) + ribs + ledge * 21.5)
+}
 function cirque(x, y) {
   const ix = floor(x),
     iy = floor(y),
@@ -209,14 +243,12 @@ export class Crust {
         old +
         wear *
           (comb * 0.071 + fine * 21 + tooth + (smooth((a2 - 0.22) / 0.41) - a2) * 37 - old * 0.368 * rise)
-      return min(
-        2690,
-        mix(
-          old > 7 ? max(old * 0.2, near) : old,
-          this.terrain === 7 ? grade : max(old * 0.23, grade),
-          valley,
-        ),
+      const height = mix(
+        old > 7 ? max(old * 0.2, near) : old,
+        this.terrain === 7 ? grade : max(old * 0.23, grade),
+        valley,
       )
+      return min(2690, fluting(s, u, v, height, exposure, high, grain, comb))
     }
     return min(2690, h + scale * rise * relief)
   }

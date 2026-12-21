@@ -451,8 +451,11 @@ await game(
         highland() {
           // Stay over one chart fix. Only altitude changes during the
           // oscillation, so a terrain handoff cannot hide a camera cut.
-          const x = 3096,
-            z = 2856
+          // On the jointed ridge this fix is at 777 m, with the
+          // reference shelf 52 m north at 794 m. Keep the 900 m
+          // crossing and the original 115–130 m clearance band.
+          const x = 3296,
+            z = 3008
           const at = offsetPoint(home.at, x, z, chart.radius)
           const ground = view.c.level(at)
           const slope = offsetPoint(at, 0, 52, chart.radius)

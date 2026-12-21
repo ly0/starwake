@@ -71,5 +71,43 @@ func (c *descentChart) highlands(p axis3, site int, old, d, rise, region, coast,
 		b := a - math.Floor(a)
 		near = max(old*.2, old+wear*(comb*.071+fine*21+tooth+(coastBlend((b-.22)/.41)-b)*37-old*.368*rise))
 	}
-	return mixHeight(near, grade, valley)
+	return fluting(c.Seed, u, v, mixHeight(near, grade, valley), exposure, high, grain, comb)
+}
+
+// The district axes stay fixed as the camera moves. Interpolate the
+// two halves separately to retain a sharp shear along each diagonal.
+// Match joints and fluting in web/crust.js, including uint32 overflow.
+func jointPlane(seed uint32, x, y float64) float64 {
+	i, j := math.Floor(x), math.Floor(y)
+	a, b := x-i, y-j
+	key := seed + uint32(int64(i))*0x1f123bb5 + uint32(int64(j))*0x6ad75239
+	west, east := plateRandom(key), plateRandom(key+0x1f123bb5+0x6ad75239)
+	if a < b {
+		return west + a*(east-west) + (b-a)*(plateRandom(key+0x6ad75239)-west)
+	}
+	return west + b*(east-west) + (a-b)*(plateRandom(key+0x1f123bb5)-west)
+}
+
+// Only lower the base terrain. The river bed and the surveyed props
+// are derived from this surface in their own subsequent passes.
+func fluting(seed uint32, u, v, h, exposure, high, grain, comb float64) float64 {
+	if h <= 330 {
+		return h
+	}
+	weight := coastBlend((h-330)/384) * exposure
+	x := u + .341*v + high*6.6 + grain*1.9
+	y := v - .304*u + comb*.018
+	spur := jointPlane(seed+690, x*.00316+.00289*y, y*.00576-.00173*x)
+	cliff := jointPlane(seed+702, x*.01212-.00151*y+.00096*h, y*.00548+.00076*x)
+	fault := jointPlane(seed+749, (y+.524*x)*.0185, (x-.719*y)*.04111)
+	edge := jointPlane(seed+758, (x-.411*y)*.0679, (y+.51*x)*.0499)
+	cut := max(0, 1-math.Abs(cliff-.055)*2.73)
+	chute := max(0, 1-math.Abs(fault+.052)*2.1)
+	b := (h + u*.072 + v*.083 + cliff*4 + grain*1.58) / 34
+	stratum := b - math.Floor(b)
+	ledge := max(0, stratum-coastBlend((stratum-.46)/.54))
+	ribs := math.Abs(edge-.088) * 4.81
+	buttress := math.Abs(spur-.11)*.778 + math.Abs(cliff+.21)*.19
+	gully := coastBlend((h-389)/590) * (100.1 * buttress)
+	return h - weight*(gully+cut*cut*38.6+chute*(8.71+5.2*math.Abs(spur))+ribs+ledge*21.5)
 }

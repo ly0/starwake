@@ -328,17 +328,39 @@ Surface readGround(vec3 spot) {
   pigment*=minerals*occlude;
   if(kind==7.||kind==0.)pigment*=mix(1.,.69,smoothstep(-.39,-.15,bed.y)*smoothstep(180.,1060.,length(vViewPosition))*(1.-chalk));
   if(kind==7.||kind==0.){
-    // A rotten, broken snow line. The steepest rock stays exposed,
-    // and leeward gullies collect snow below the usual firn limit.
+    // Wind strips the sharp ribs. Discontinuous patches of old blue
+    // ice border the windward rock, with finer fans of fresh snow in
+    // the shelter of the crest. All break-up is in terrain metres.
     float lee=dot(n.xz,vec2(.57,-.82));
-    float scarp=slope+.19*scanned.y+.19*(w-.5)+.14*bed.w;
-    float drift=136.*bed.z+86.*bed.y+62.*lee+159.*(slips.b-.5)+49.*(veins-.5);
-    float hold=1.-smoothstep(.157,.399,scarp+.06*lee);
-    float coverIce=hold*smoothstep(695.,854.,h+drift+hold*86.);
-    vec3 snow=mix(vec3(.577,.684,.756),vec3(.868,.907,.927),clamp(hold*.61+.22+.32*(w-.4),0.,1.));
+    float high=smoothstep(351.,759.,h);
+    float scarp=clamp(slope+.12*scanned.y+.09*(w-.5)+.092*bed.w,0.,1.);
+    float cold=(.52+.48*smoothstep(.045,.23,scarp))*high;
+    vec3 dryStone=mix(vec3(.327,.369,.414),vec3(.516,.474,.442),smoothstep(.22,.63,veins-.23*joint+.109*bed.y));
+    float ochre=smoothstep(.34,.68,talus+.29*line-.141*slips.g+.16*grit);
+    float ao=clamp(1.106-.452*joint+.23*(w-.5)+line*.186,.42,1.17);
+    vec3 oxide=dryStone*vec3(.955+.056*ochre,.996,1.041-.035*ochre);
+    float value=dot(pigment,vec3(.27,.63,.1));
+    vec3 mineral=mix(vec3(value),pigment,.158);
+    vec3 granitic=oxide*ao*mix(.941,1.09,veins)*clamp(mineral*2.28,vec3(.42),vec3(1.39));
+    pigment=mix(pigment,granitic,cold*.833);
+    pigment=mix(pigment,mix(vec3(dot(pigment,vec3(.27,.63,.1)))*vec3(.897,.93,1.),pigment,.27),high*.531);
+    pigment*=1.-.17*high*smoothstep(.268,.51,joint-w*.14);
+    float shelter=.28*slips.g+.29*cuts.g+.18*(slips.b-.5)+.12*(veins-.5)+.064*line;
+    float drift=131.*bed.z+94.*bed.y+34.*lee+84.*(slips.b-.5)+55.*(veins-.5);
+    float jag=scarp+.057*lee-.162*shelter+.027*line+.064*(grit-.5);
+    float hold=1.-smoothstep(.168,.328,jag+.021*line);
+    float dust=1.-smoothstep(.272,.476,jag);
+    float coldAir=smoothstep(601.,788.,h+drift+hold*118.);
+    float edgeDust=dust*smoothstep(.73,.93,veins+shelter)*coldAir;
+    float coverIce=clamp(coldAir*hold+edgeDust*.58,0.,1.);
+    float rime=clamp(.57+shelter-.39*joint-.114*line+.62*(w-.5),.04,.99);
+    vec3 oldIce=mix(vec3(.288,.416,.503),vec3(.538,.649,.726),rime);
+    vec3 snow=mix(oldIce,vec3(.67,.753,.828),smoothstep(.12,.84,rime*.74+hold*.33+.21*longWave-.23*lee));
+    float seam=smoothstep(.11,.34,joint-.126*rift+.114*line);
+    snow*=.882+.139*rime+.071*(grit-.5)-.147*seam;
     pigment=mix(pigment,snow,coverIce);
-    rough=mix(rough,.83,coverIce);
-    scanned*=1.-.86*coverIce;
+    rough=mix(rough,.641+.195*rime,coverIce);
+    scanned*=1.-.73*coverIce;
   }
   float pavement=0.;
   if(dot(pathXZ,pathXZ)<14920.){

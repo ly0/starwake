@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>草甸里的野花</h2><p>沿初始航向飞离停机坪，在林缘落地。放低机腹镜头看花瓣、穗子和三叶草。</p></div>${linkArrow(guide('sward-335'),'找到草甸')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>湖岸断崖与雪脊</h2><p>沿湖岸的岩层飞向山顶，掠过林线，回望积雪间的峭壁和谷底的湖泊。</p></div>${linkArrow(guide('ridgeline-336'),'飞越雪线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

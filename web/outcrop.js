@@ -392,7 +392,7 @@ const stoneVaryings = `
   varying vec3 metres;
   varying vec3 facet;
   varying vec3 fractureAxis;
-  varying vec2 materialId;
+  varying vec3 materialId;
 `
 export const stoneVertex = 'attribute vec4 fragmentRoot;\n' + stoneVaryings
 export const stoneDetail = `
@@ -411,7 +411,11 @@ export const stoneDetail = `
   facet=normal;
   vec3 axis=abs(facet.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);
   fractureAxis=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*axis);
-  materialId=vec2(upperRoot.w==3.?1.:0.,instanceColor.r*41.3);
+  // Rationalise the radius difference. Subtracting two planet-sized
+  // floats here would round the snow line differently in each chart.
+  float shell=planRadius+mount.y;
+  float level=mount.y+dot(mount.xz,mount.xz)/(length(vec3(mount.x,shell,mount.z))+shell);
+  materialId=vec3(upperRoot.w==3.?1.:0.,instanceColor.r*41.3,level);
 `
 
 const surface = `
@@ -496,6 +500,21 @@ const pigment = `
     diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
     varnish+=clamp(.83-chipsAt.rough,-.16,.35)*.64;
   #endif
+  float frost=0.;
+  if((landscapeType==7.||landscapeType==0.)&&materialId.x<.5){
+     float altitude=materialId.z+metres.y;
+     float granite=smoothstep(366.,776.,altitude);
+     float lightness=dot(diffuseColor.rgb,vec3(.27,.63,.1));
+     vec3 shale=vec3(.91,.976,1.116)*clamp(lightness*1.38,.025,.72);
+     diffuseColor.rgb=mix(diffuseColor.rgb,shale,granite*.92);
+     float cold=smoothstep(615.,874.,altitude+(grain-.43)*206.+high*49.);
+     float hold=smoothstep(.427,.829,facing+.37*(high-.33)+.49*(grain-.5)-.197*split);
+     frost=cold*hold;
+     vec3 ice=mix(vec3(.282,.391,.49),vec3(.694,.763,.814),smoothstep(.26,.974,.56*high+.47*grain+.2*facing));
+     diffuseColor.rgb=mix(diffuseColor.rgb,ice*(.886+.212*flakes-.16*split),frost);
+     rockFilm*=1.-cold;
+     varnish=mix(varnish,.012,frost);
+  }
   diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
 `
 
@@ -506,13 +525,13 @@ const normal = `
   vec3 across=normalize(cross(normal,fractureAxis));
   vec3 along=cross(across,normal);
   vec3 grit=(raggedness-.5)*along+(fine.r-fine.b-.47*split)*across;
-  normal=normalize(normal+.39*(1.-haze)*grit);
+  normal=normalize(normal+(.39-.24*frost)*(1.-haze)*grit);
   #ifdef BEDROCK
     vec3 row=-dFdx(vViewPosition),col=-dFdy(vViewPosition);
     vec3 ra=cross(col,normal),rb=cross(normal,row);
     float area=dot(row,ra);
     vec3 grad=dot(chipsAt.tilt,dFdx(metres))*ra+dot(chipsAt.tilt,dFdy(metres))*rb;
-    normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*.84);
+    normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*(.84-.65*frost));
   #endif
 `
 export function weatherStone(shader, c, stones, storm) {

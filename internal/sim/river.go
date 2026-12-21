@@ -354,6 +354,26 @@ trials:
 				continue trials
 			}
 		}
+		// A narrow bend can have a broad terrace, especially on
+		// the closed end of a lake. Check the finished banks against
+		// the flat survey areas before accepting the early line test.
+		for i, core := range c.cores {
+			d := core.sub(c.pads[site])
+			if d.dot(d) > (channelSearch+31)*(channelSearch+31) {
+				continue
+			}
+			fix := c.Samples[i]
+			for j := range 9 {
+				p := core
+				if j != 0 {
+					s, k := math.Sincos(float64(j) * math.Pi / 4)
+					p = fix.At.offsetMeters(31*s, 31*k, c.Radius).up().mul(c.Radius)
+				}
+				if h, water := bed.section(p, fix.H, c.Seed); math.Abs(h-fix.H) > 1e-7 || water > 0 {
+					continue trials
+				}
+			}
+		}
 		best = score
 		route = r
 	}

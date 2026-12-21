@@ -118,3 +118,28 @@ func TestRiverLimits(t *testing.T) {
 		}
 	}
 }
+
+// A lakeside terrace used to lift the second coring rig by 76 mm
+// even though the nearest river node was over 396 m away.
+func TestRiverSurveyShelf(t *testing.T) {
+	b, ok := bodyAt(1237, 10)
+	if !ok {
+		t.Fatal("missing chart")
+	}
+	c := flightChart(b)
+	if c.channels[1] == nil {
+		t.Fatal("survey adjustment removed river")
+	}
+	for i, s := range c.Samples {
+		for j := range 32 {
+			e, n := math.Sincos(float64(j) * math.Pi / 16)
+			for d := 0.; d <= 31; d += 1 {
+				p := s.At.offsetMeters(e*d, n*d, c.Radius).up().mul(c.Radius)
+				h, w := c.reliefWater(p)
+				if math.Abs(h-s.H) > .000001 || w != 0 {
+					t.Fatal(i, j, d, s.H, h, w)
+				}
+			}
+		}
+	}
+}

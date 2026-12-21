@@ -55,6 +55,20 @@ func exportTerrainProof(t *testing.T, path string) {
 			// renderer. Include prop footprints to check slope exclusion.
 			if c.Terrain == 0 || c.Terrain == 7 {
 				for _, pad := range c.Sites {
+					// Cross the fractures on oblique transects as well as
+					// the eight axes. Include close pairs on either side
+					// of each point so discrepancies in slope also show.
+					for i := range 32 {
+						e, n := math.Sincos((float64(i) + .317) * math.Pi / 16)
+						for j := range 16 {
+							d := 1380 + float64(j)*579 + float64(i%5)*7
+							for _, side := range []float64{-.72, .72} {
+								at := pad.At.offsetMeters(e*d+n*side, n*d-e*side, c.Radius)
+								h, y, _ := c.floor(at)
+								rows = append(rows, []any{at, h, y, 0, nil})
+							}
+						}
+					}
 					for i := range 8 {
 						e, n := math.Sincos(float64(i) * math.Pi / 4)
 						for _, d := range []float64{369.99, 370.01, 768, 1225, 1460, 2174, 2774, 4427, 7659, 7661, 9318, 11433.99, 11434.01} {
