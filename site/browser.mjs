@@ -76,7 +76,11 @@ try{
     assert.equal(old.status(),404)
     await bookmark.waitForURL(new URL('docs/abyss-array.avif',base).href)
     assert.equal(await bookmark.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),width)
-    console.log('Figure, zoom, old bookmark OK',width)
+    const original=await bookmark.goto(new URL('docs/rangeport-333/bay.jpg',base).href,{waitUntil:'commit'})
+    assert.equal(original.status(),404)
+    await bookmark.waitForURL(new URL('docs/rangeport-333/bay.avif',base).href)
+    assert.equal(await bookmark.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),1512)
+    console.log('Figure, zoom, loose and chapter bookmarks OK',width)
   }finally{await bookmark.close()}
 
   for(const path of ['read/welcome/','docs/helm-140.html','output/Starwake-151.html','output/Starwake-158/index.html','output/白鹿径-星门实测.html']){

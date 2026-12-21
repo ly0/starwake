@@ -75,7 +75,7 @@ export async function landscape(canvas, chart, kin, quality) {
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
-  const station = port && surveyPort(c, port, (map) => gl.initTexture(map))
+  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U)
   if (station) scene.add(station.root)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>雨幕下的雾杉谷</h2><p>按 F1 选「骤雨」，飞到河湾上方。雨点落上舱盖，脚下的河面泛起一圈圈涟漪。</p></div>${linkArrow(guide('rainfield-332'),'雨中飞行')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从停机坪看测站</h2><p>在停机坪上空悬停，沿着路灯找到塔台和货运机库。太阳落山后，温室里的四排种植架还亮着。</p></div>${linkArrow(guide('rangeport-333'),'绕测站看一圈')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

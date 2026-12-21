@@ -34,6 +34,12 @@ await game(
         ready = t
         uploads++
       })
+      const plates = port.root.getObjectByName('Survey station plates')
+      const tint = () => Array.from(plates.material.map.image.getContext('2d').getImageData(9, 10, 1, 1).data)
+      let signsReleased = false
+      plates.material.map.addEventListener('dispose', () => {
+        signsReleased = true
+      })
       const pads = []
       for (const [site, q] of chart.sites.entries()) {
         const state = at(q)
@@ -62,6 +68,7 @@ await game(
         pads.push({
           site,
           visible: port.root.visible,
+          ink: tint(),
           bitmap: ready.image instanceof ImageBitmap && !ready.flipY,
           difference: sum / (3 * w * w),
           wrong: wrong / (w * w),
@@ -73,14 +80,16 @@ await game(
       const [one, two, three] = chart.sites.map(at)
       await Promise.all([port.prime(one), port.prime(two), port.prime(three)])
       const switched = uploads
+      const cancelling = tint()
       const last = ready.image
       port.update(one.at, one.height, 2, one, true)
       const fallback = ready.isCanvasTexture && ready.flipY && port.root.visible
       const released = last.width === 0
+      const immediate = tint()
       const queued = port.prime(two)
       port.dispose()
       await queued
-      return { pads, switched, uploads, fallback, released }
+      return { pads, switched, uploads, fallback, released, immediate, cancelling, signsReleased }
     }, chart)
     console.log(result)
     assert.equal(result.pads.length, 3)
@@ -88,6 +97,17 @@ await game(
       assert.ok(v.bitmap && v.visible)
       assert.ok(v.difference < 1.7 && v.wrong < 0.035 && v.inverted > 5)
     }
+    assert.deepEqual(
+      result.pads.map((v) => v.ink),
+      [
+        [255, 187, 89, 255],
+        [117, 214, 216, 255],
+        [255, 139, 98, 255],
+      ],
+    )
+    assert.deepEqual(result.cancelling, result.pads[2].ink)
+    assert.deepEqual(result.immediate, result.pads[0].ink)
+    assert.ok(result.signsReleased)
     assert.equal(result.switched, 3)
     assert.equal(result.uploads, 4)
     assert.ok(result.fallback && result.released)

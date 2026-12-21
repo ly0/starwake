@@ -1,3 +1,4 @@
+import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
 import { forestStamps, understory } from './litter.js'
 import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
@@ -165,27 +166,6 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
     return { x, z, instances, shade, soundings, projected, buffer }
   }
   return { update }
-}
-
-// Roots use globally addressed cells, so a patch crossing cannot change
-// an individual tuft. The ornamental blades fit below skid clearance.
-function service(x, z) {
-  const d = Math.hypot(x, z)
-  if (d < 51) return true
-  if (d > 111) return false
-  for (const [a, b, u, v] of [
-    [-29, -33, -75, -38],
-    [-27, 36, -68, 47],
-    [32, -27, 74, -42],
-    [27, 35, 83, 29],
-    [0, -44, 0, -91],
-  ]) {
-    const p = u - a,
-      q = v - b
-    const s = Math.max(0, Math.min(1, ((x - a) * p + (z - b) * q) / (p * p + q * q)))
-    if (Math.hypot(x - a - s * p, z - b - s * q) < 4.25) return true
-  }
-  return false
 }
 
 // Keep a halo beyond the blade fade. The outer cells are CPU data only,

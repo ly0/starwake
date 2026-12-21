@@ -3,7 +3,7 @@ import MarkdownIt from 'markdown-it'
 import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {out,home,href,project,source,clips,filmURL,edition,guide,resource,figurePath} from './paths.mjs'
+import {out,home,href,project,source,clips,filmURL,edition,guide,resource,figurePath,guidePicture} from './paths.mjs'
 import {list} from './assets.mjs'
 import {archives,articles,exhibits,rootURL,repo} from './catalog.mjs'
 import assert from 'node:assert/strict'
@@ -18,11 +18,11 @@ const clipsSeen=new Set()
 const recorded=new Set(Object.values(clips).map(f=>filmURL(f)))
 let links=0,pages=0,local=0
 const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:project,encoding:'utf8',maxBuffer:8*1024*1024}).split('\0'))
-// Each loose figure has exactly one web representation. Keep the original
+// Each loose or chapter figure has exactly one web representation. Keep the original
 // JPEG name for static exhibits that build their own links at runtime.
 const formats={jpeg:0,avif:0}
 for(const key of tracked){
-  if(!/^docs\/[\w-]+\.jpg$/.test(key))continue
+  if(!/^docs\/[\w-]+\.jpg$/.test(key)&&!guidePicture(key))continue
   const dest=figurePath(key)
   assert(files.has(dest),dest)
   const file=readFileSync(join(out,dest))
@@ -35,7 +35,9 @@ for(const key of tracked){
     formats.avif++
   }
 }
-console.log('Standalone illustrations',formats)
+assert.equal(figurePath('docs/rangeport-333/bay.jpg'),'docs/rangeport-333/bay.avif')
+assert.equal(figurePath('docs/field-145/plates/back.jpg'),'docs/field-145/plates/back.jpg')
+console.log('Guide illustrations',formats)
 for(const key of ['docs/helm-140-pair.jpg','docs/market-142-berth.jpg'])assert(files.has(key),key)
 // A successful Pages build can mask broken links in the repository's Markdown.
 const markdown=new MarkdownIt()

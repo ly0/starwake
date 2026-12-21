@@ -1,3 +1,4 @@
+import { roadLines } from './yardroads.js'
 // Large-scale glacial cuts, sediment layers and dark volcanic shelves
 // share the collision lattice. Fine albedo and normal detail remains
 // locked to the bedrock while the tangent origin moves with the camera.
@@ -77,8 +78,25 @@ vec3 layers(vec2 p){
 float reliefWave(float a){
  return sin(a)*(1.-smoothstep(.58,2.8,fwidth(a)));
 }
-  // Recessed lamps on the shoulder, floodlights over the two open
-  // hangar doors, mast and service access. Use the station axes on
+float serviceRoad(vec2 p, vec2 a, vec2 b){
+  vec2 step=b-a;
+  return length(p-a-step*clamp(dot(p-a,step)/dot(step,step),0.,1.));
+}
+float pavedRoads(vec2 p, float radius){
+  float service=abs(radius-46.);
+  ${roadLines}
+  return service;
+}
+vec2 bayFront(vec2 p){
+  vec2 direction=normalize(vec2(44.,-10.));
+  vec2 q=p-vec2(74.,-42.);
+  return vec2(-dot(q,direction),dot(q,vec2(-direction.y,direction.x)));
+}
+float paintedStrip(float delta,float strip,float aa){
+  return 1.-smoothstep(max(.0,strip-aa),strip+aa,abs(delta));
+}
+  // Recessed lamps on the shoulder, floodlights at the hangar doors,
+  // the mast and service access. Use the station axes on
   // the receiving surface so the pools stay put during a rebase.
   float footprint2(vec2 p){return dot(p,p);}
   vec3 nightApron(vec2 p){
@@ -92,16 +110,21 @@ float reliefWave(float a){
     vec3 ramp=mix(vec3(.36,.81,1.),vec3(1.,.62,.27),sectors);
     vec3 wash=ramp*(.40+.34*sectors)*spill;
     wash+=vec3(.18,.34,.61)*exp2(-.0028*footprint2(p-vec2(-76.,-38.)));
-    wash+=vec3(.24,.57,.63)*exp2(-.008*footprint2(p-vec2(-68.,33.)));
+    float lane=pavedRoads(p,radius);
+    float bead=abs(lane-3.11);
+    float way=radius<50.?max(abs(v.x),abs(v.y))*4.:radius*.123;
+    float spot=abs(fract(way)-.5);
+    float light=exp2(-.34*bead*bead-19.*spot*spot);
+    wash+=vec3(.51,.76,1.)*light*(1.-smoothstep(64.,78.,radius));
+    wash+=vec3(.4,.75,.88)*exp2(-.008*footprint2(p-vec2(-54.,40.)));
     wash+=vec3(.34,.58,.93)*exp2(-.009*footprint2(p-vec2(0.,-77.)));
-    wash+=vec3(.74,.33,.095)*exp2(-.007*footprint2(p-vec2(83.,16.)));
-    wash+=vec3(.91,.59,.22)*exp2(-.005*footprint2((p-vec2(59.,-42.))*vec2(1.,1.7)));
-    return wash*(1.-smoothstep(95.,120.,radius));
+    wash+=vec3(.74,.33,.095)*exp2(-.007*footprint2(p-vec2(67.,29.)));
+    wash+=vec3(.91,.59,.22)*exp2(-.005*footprint2((p-vec2(59.,-38.))*vec2(1.,1.7)));
+    float aa=clamp(.55*length(fwidth(p)),.018,.31);
+    float stud=paintedStrip(bead,.119,aa)*paintedStrip(spot,.068,.13*aa);
+    return wash*(1.-smoothstep(95.,120.,radius))+vec3(4.,6.4,8.9)*stud*(1.-smoothstep(67.,73.,radius))
+      *smoothstep(27.,31.,length(p-vec2(74.,-42.)));
   }
-float serviceRoad(vec2 p, vec2 a, vec2 b){
-  vec2 step=b-a;
-  return length(p-a-step*clamp(dot(p-a,step)/dot(step,step),0.,1.));
-}
 ${slantPath}
 ${cloudShadow}
 
@@ -317,33 +340,52 @@ Surface readGround(vec3 spot) {
     rough=mix(rough,.83,coverIce);
     scanned*=1.-.86*coverIce;
   }
+  float pavement=0.;
   if(dot(pathXZ,pathXZ)<14920.){
      // The ground crews can walk from the elevator to the dock, lab,
      // relay and tank farm. All service paint lies flat on the usable
      // level apron, so it never creates an unmodelled obstruction.
      float radius=length(pathXZ);
-     float service=abs(radius-46.);
-     service=min(service,serviceRoad(pathXZ,vec2(-29.,-33.),vec2(-75.,-38.)));
-     service=min(service,serviceRoad(pathXZ,vec2(-27.,36.),vec2(-68.,47.)));
-     service=min(service,serviceRoad(pathXZ,vec2(32.,-27.),vec2(74.,-42.)));
-     service=min(service,serviceRoad(pathXZ,vec2(27.,35.),vec2(83.,29.)));
-     service=min(service,serviceRoad(pathXZ,vec2(.0,-44.),vec2(.0,-91.)));
-     float ribbon=service+.075*(grit-.5);
-     float tracks=1.-smoothstep(.14,.31,abs(ribbon-1.58));
-     float worn=1.-smoothstep(3.7,8.6,service+veins*2.7-1.);
-     float yard=1.-smoothstep(37.,42.,radius);
+     float service=pavedRoads(pathXZ,radius);
+     float aa=clamp(.55*length(fwidth(pathXZ)),.019,.34);
+     float ribbon=service+.06*(grit-.5);
+     float tracks=paintedStrip(ribbon-1.58,.194,aa+.08);
+     float worn=1.-smoothstep(3.7,6.8,service+veins*2.7-1.);
+     float yard=1.-smoothstep(37.,43.,radius);
+     vec2 bay=bayFront(pathXZ);
+     float edge=abs(bay.y)-clamp(11.3-(bay.x-13.)*.58,3.51,10.46);
+     float apron=(1.-smoothstep(.0,.26,edge))*smoothstep(10.,12.,bay.x)*(1.-smoothstep(26.3,26.8,bay.x));
      pigment=mix(pigment,vec3(.32,.316,.285)*(.63+.49*stones),max(yard,worn)*.89);
      vec3 tarmac=mix(vec3(.19,.216,.232),vec3(.348,.357,.357),w);
-     tarmac+=.058*tracks+.064*grit;
-     tarmac+=vec3(.512,.357,.071)*(1.-smoothstep(.04,.141,abs(ribbon-2.96)))*smoothstep(.21,.38,veins);
-     tarmac*=1.-.127*(1.-smoothstep(.013,.08,min(abs(fract(pathXZ.x*.35)-.5),abs(fract(pathXZ.y*.35)-.5))));
-     pigment=mix(pigment,tarmac,1.-smoothstep(3.34,3.65,service));
+     tarmac+=.027*tracks+.054*grit;
+     vec2 slab=vec2(bay.x-13.61,bay.y)*vec2(1.,.94);
+     vec2 grid=abs(fract(mix(pathXZ,slab,apron)*.3125+.5)-.5)*3.2;
+     float seam=paintedStrip(min(grid.x,grid.y),.034,.029+aa)*(1.-smoothstep(.12,.34,aa));
+     vec3 concrete=vec3(.432,.431,.41)*(.78+grit*.18+.23*w);
+     tarmac=mix(tarmac,concrete,apron);
+     tarmac*=1.-.31*seam;
+     float finish=smoothstep(.17,.38,veins)*(.72+.28*grit);
+     float border=paintedStrip(ribbon-2.91,.111,aa)*(1.-apron);
+     float broken=paintedStrip(ribbon,.086,aa)*smoothstep(49.,52.,radius);
+     broken*=smoothstep(.56,.62,fract(radius*.227))*(1.-apron);
+     float access=apron*paintedStrip(edge+.43,.134,aa);
+     float stripe=paintedStrip(bay.x-16.4,.842,aa)*smoothstep(1.9,2.2,abs(bay.y))*apron;
+     float slash=fract((bay.y+bay.x)*.663);
+     float yellow=1.-smoothstep(.211,.29+aa*.6,abs(slash-.5));
+     tarmac=mix(tarmac,mix(vec3(.126,.145,.166),vec3(.982,.609,.15),yellow),stripe*finish);
+     float rail=apron*paintedStrip(abs(bay.y)-5.4,.101,aa)*(1.-smoothstep(17.,21.,bay.x));
+     tarmac=mix(tarmac,vec3(.987,.701,.162),max(max(access,border),rail)*finish);
+     tarmac=mix(tarmac,vec3(.883,.883,.841),broken*finish);
+     pavement=max(apron,1.-smoothstep(3.34,3.65,service));
+     pigment=mix(pigment,tarmac,pavement);
+     rough=mix(rough,.73+.13*w,pavement);
      pigment*=.63+.37*smoothstep(35.,40.,radius);
   }
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
+  relief*=1.-.906*pavement;
   float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
   return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave),rough);
 }

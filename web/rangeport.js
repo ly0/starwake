@@ -6,6 +6,7 @@ import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
 import { chartMatrix } from './underfoot.js'
 import { lenses, fieldLights } from './approachlights.js'
+import { fieldPlates } from './fieldplates.js'
 import { gravel } from './gravel.js'
 
 let source
@@ -16,12 +17,14 @@ export function portMesh() {
     modelRequest(new URL('./media/descent/rangeport.json', import.meta.url), (r) => r.json()),
   ])
     .then(([data, rig]) => {
-      const { layers } = decode(data, null)
+      const { layers, wear } = decode(data, null)
+      // Building exports reserve the paint mask for reflective glazing.
+      layers[0].setAttribute('pane', new T.BufferAttribute(wear, 1, true))
       let total = 0
       const set = new Map()
       for (const part of rig.parts) {
         const light = !!part.light
-        const name = part.group === 'radar' ? 'radar' : 'shore'
+        const name = ['radar', 'hoist', 'cloche', 'tracking'].includes(part.group) ? part.group : 'shore'
         const key = name + Number(light)
         if (!set.has(key)) set.set(key, { name, light, indices: [] })
         const [offset, size] = part.light || part.steel
@@ -38,7 +41,14 @@ export function portMesh() {
         layer.setIndex(indices)
         const geometry = submesh(layer, 0, indices.length, pivot.clone().divideScalar(rig.scale))
         geometry.scale(rig.scale, rig.scale, rig.scale)
-        pieces.push({ geometry, pivot, name, light, data: light ? lenses(geometry, name === 'radar') : null })
+        pieces.push({
+          geometry,
+          pivot,
+          name,
+          light,
+          signs: name === 'shore' && !light ? rig.signs : undefined,
+          data: light ? lenses(geometry, name === 'radar' || name === 'tracking') : null,
+        })
       }
       layers.forEach((g) => g.dispose())
       return pieces
@@ -61,20 +71,29 @@ function localMarkings(data) {
   return new T.CanvasTexture(canvas)
 }
 
-export function surveyPort(c, pieces, upload) {
+export function surveyPort(c, pieces, upload, sky) {
   const root = new T.Group(),
     group = new T.Group()
   root.matrixAutoUpdate = false
   root.add(group)
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
+  const yardFrame = { value: new T.Matrix4() }
   steel.onBeforeCompile = (s) => {
+    s.uniforms.yardFrame = yardFrame
     s.uniforms.night = field.night
+    s.uniforms.airLine = sky?.mist || { value: new T.Vector3(0.54, 0.64, 0.69) }
+    s.uniforms.airTop = sky?.upper || { value: new T.Vector3(0.22, 0.45, 0.62) }
+    s.uniforms.portSun = sky?.daylight || { value: new T.Vector3(0, 1, 0) }
+    s.uniforms.showers = sky?.storm || { value: new T.Vector4() }
     s.uniforms.scree = { value: gravel() }
     s.vertexShader =
-      'varying vec3 factory;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n factory=position;')
+      'attribute float pane; uniform mat4 yardFrame; varying float glazing; varying vec3 factory;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n factory=(yardFrame*modelMatrix*vec4(position,1.)).xyz;glazing=pane;',
+      )
     s.fragmentShader =
-      'uniform float night; uniform sampler2D scree; varying vec3 factory;\n' +
+      'uniform float night; uniform sampler2D scree; varying vec3 factory; varying float glazing; uniform vec3 airLine,airTop,portSun; uniform vec4 showers;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -86,14 +105,95 @@ export function surveyPort(c, pieces, upload) {
       vec2 cell=wall*vec2(.72,1.27);
       vec2 edge=abs(fract(cell)-.5)*2.;
       float joint=smoothstep(.93,1.,max(edge.x,edge.y))*(1.-smoothstep(.0,.38,length(fwidth(cell))));
-      diffuseColor.rgb*=.76+.33*grit+.19*fine-.31*joint;
+      float film=showers.z*(.44+.51*snap.y)*(1.-glazing);
+      diffuseColor.rgb*=1.-.31*film;
+      float drip=(texture2D(scree,wall*vec2(.22,.032)).x-.47)*(.11+.32*film);
+      diffuseColor.rgb*=.846+.27*grit+.15*fine-(.292*joint+drip)*(1.-glazing);
       diffuseColor.rgb*=.61+.39*smoothstep(.02,2.5,factory.y);
     `,
+      )
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+       #include <roughnessmap_fragment>
+       roughnessFactor=mix(clamp(.65+.24*(grit-.6)+.18*joint,.31,.91),.194+fine*.117,film);
+       roughnessFactor=mix(roughnessFactor,.135,glazing);
+      `,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `
+       #include <metalnessmap_fragment>
+       metalnessFactor=mix(.26, .043, glazing);
+      `,
       )
     s.fragmentShader = s.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `      #include <emissivemap_fragment>
+      // The room behind the façade remains visible through the tinted
+      // pane. Sky reflection grows towards grazing incidence.
+      vec3 eye=normalize(vViewPosition);
+      vec3 bounce=normalize((vec4(reflect(-eye,normal),0.)*viewMatrix).xyz);
+      float incidence=pow(1.-clamp(dot(normal,eye),0.,1.),4.);
+      float dusk=1.-night;
+      vec3 skyL=mix(airLine*airLine,airTop*airTop,clamp(bounce.y*1.6,0.,1.));
+      float reflection=smoothstep(-.195,.41,bounce.y);
+      float valley=texture2D(scree,vec2((bounce.x-bounce.z)*.052,.23)).x;
+      vec3 skyline=mix(vec3(.049,.064,.055)*(.27+.73*dusk),skyL,smoothstep(-.038,.044,bounce.y-.11*valley));
+      vec3 reflectionColor=mix(skyline,skyL,incidence*.42);
+      if(glazing>.5){
+        float edgeLight=pow(max(0.,dot(bounce,portSun)),114.);
+        float panel=fract(factory.y*.303+eye.y*.29);
+        float rib=.36+.64*smoothstep(.06,.29,panel)*(1.-smoothstep(.88,.97,panel));
+        vec2 behind=vec2(factory.x+factory.z+eye.x*.87,factory.y+eye.y*.67);
+        float blind=texture2D(scree,behind*.05).r;
+        vec3 occupied=mix(vec3(.116,.265,.44),vec3(.88,.586,.311),smoothstep(.37,.74,blind));
+        float beam=pow(max(.0,1.-abs(panel-.75)*7.),2.);
+        totalEmissiveRadiance+=occupied*(.038+night*.41)*(.37+blind)*(.16+.38*rib+.52*beam);
+        totalEmissiveRadiance+=reflectionColor*vec3(.63,.79,.982)*(.31+.62*incidence);
+        totalEmissiveRadiance+=vec3(.87,.835,.7)*edgeLight*.67*dusk;
+      }else{
+        float skyFactor=(.027+.082*incidence)*(.19+.81*reflection);
+        totalEmissiveRadiance+=reflectionColor*(skyFactor*(.31+.69*grit)+film*(.045+.27*incidence));
+      }
       vec2 q=factory.xz;
+      // Light from the two rows of work lamps and the high door strip.
+      // Evaluate in hall space so the shafts follow the radial approach.
+      vec2 bay=q-vec2(74.,-42.);
+      if(dot(bay,bay)<414. && factory.y<15.){
+         vec2 lengthwise=normalize(vec2(44.,-10.));
+         vec2 crosswise=vec2(-lengthwise.y,lengthwise.x);
+         vec2 local=vec2(dot(bay,lengthwise),dot(bay,crosswise));
+         float walls=1.-smoothstep(9.05,10.67,abs(local.y));
+         float volume=walls*(1.-smoothstep(8.6,10.1,local.x))*smoothstep(-15.,-9.2,local.x)
+                        *(1.-smoothstep(10.5,13.,factory.y));
+         float pointLight=0.;
+         for(int k=0;k<2;k++){
+            float position=clamp(floor((local.x+8.6)/3.79+.5)*3.79-8.6,-8.6,6.56);
+            vec2 axis=lengthwise*position+crosswise*((float(k)*2.-1.)*8.52);
+            vec3 delta=vec3(axis.x-bay.x,9.82-factory.y,axis.y-bay.y);
+            float lambert=max(0.,dot(normal,normalize(mat3(viewMatrix)*delta)));
+            pointLight+=(.19+.81*lambert)*121./(17.+dot(delta,delta));
+         }
+         float stripe=exp2(-.044*pow(abs(local.x+12.43),2.))*walls*(1.-smoothstep(8.,11.,factory.y));
+         vec3 lamps=vec3(1.,.754,.527)*(.86*stripe+.67*pointLight*volume)+vec3(.35,.53,.78)*volume*.6;
+         totalEmissiveRadiance+=lamps*(diffuseColor.rgb*.96+vec3(.014,.013,.012));
+      }
+      // Four growing racks with overhead lights, behind transparent glass.
+      vec2 greenhouse=q-vec2(-68.,47.);
+      if (dot(greenhouse,greenhouse)<286.) {
+        vec2 lengthwise=normalize(vec2(36.,-16.));
+        vec2 garden=vec2(dot(greenhouse,lengthwise),dot(greenhouse,vec2(-lengthwise.y,lengthwise.x)));
+        float crop=1.-smoothstep(5.71,9.14,abs(garden.x+.91));
+        float bare=1.-smoothstep(6.62,8.31,abs(garden.y));
+        float overhead=.6+.45*cos((abs(garden.y)-2.21)*1.671);
+        float box=smoothstep(3.81,4.83,factory.y)*(1.-smoothstep(8.62,10.13,factory.y));
+        float pool=crop*bare*box*overhead;
+        vec3 grow=vec3(1.11,1.,.712);
+        totalEmissiveRadiance+=pool*(grow*(diffuseColor.rgb*2.49+vec3(.041))+.012);
+        totalEmissiveRadiance+=night*glazing*vec3(.028,.134,.115);
+      }
       vec3 wash=vec3(.0);
       if(night>.001){
         float tower=length(q-vec2(-76.,-38.));
@@ -104,6 +204,22 @@ export function surveyPort(c, pieces, upload) {
         wash+=vec3(.95,.54,.19)*gate*(.12+.88*smoothstep(.0,11.,factory.y));
         vec2 dish=q-vec2(.0,-90.);
         wash+=vec3(.32,.53,.97)*(.31+.23*smoothstep(12.,22.,factory.y))*exp2(-.004*dot(dish,dish));
+        // Lamps on the catwalks face down the service ladders.
+        vec2 tanks=q-vec2(83.,29.);
+        if (dot(tanks,tanks)<300.) {
+          vec2 localTank=mat2(.99716,.07526,-.07526,.99716)*tanks;
+          vec2 delta=localTank-vec2(2.,5.);
+          float height=16.1;
+          if (localTank.y<0.) {
+             delta=localTank-(localTank.x<-.92?vec2(-6.,-6.21):vec2(4.,-5.95));
+             height=localTank.x<-.92?11.75:14.2;
+          }
+          vec2 outward=normalize(delta+vec2(.001));
+          float lamps=pow(abs(outward.x*outward.x-outward.y*outward.y),6.);
+          float skirt=smoothstep(.05,.69,factory.y/height)*(1.-smoothstep(height-3.,height-.6,factory.y));
+          wash+=vec3(1.,.683,.332)*(.19+.52*lamps)*skirt;
+          wash+=vec3(.36,.53,.81)*(.21+.32*smoothstep(.78,1.,factory.y/height));
+        }
         vec2 pier=q-vec2(-67.,36.);
         wash+=vec3(.23,.52,.74)*.48*exp2(-.012*dot(pier,pier));
         wash+=vec3(.17,.52,.81)*.41*exp2(-.19*abs(length(q)-36.));
@@ -112,15 +228,28 @@ export function surveyPort(c, pieces, upload) {
 `,
     )
   }
+  const shell = steel.clone()
+  shell.onBeforeCompile = steel.onBeforeCompile
+  shell.transparent = true
+  shell.opacity = 0.37
   const lights = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.7, 1.54, 1.31) })
-  const rotor = []
+  const plates = fieldPlates(pieces.find((x) => x.signs)?.signs)
+  if (plates) group.add(plates.mesh)
+  const rotor = [],
+    tracker = []
+  let hoist
   const paint = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.19, roughness: 0.79 })
   const field = fieldLights(c, paint)
   for (const { geometry, pivot, name, light, data } of pieces) {
-    const mesh = new T.Mesh(geometry, light ? lights : steel)
+    const glass = name === 'cloche'
+    const mesh = new T.Mesh(geometry, light ? lights : glass ? shell : steel)
+    if (glass) mesh.renderOrder = 2
     mesh.position.copy(pivot)
     if (name === 'radar') rotor.push(mesh)
-    mesh.castShadow = mesh.receiveShadow = !light
+    if (name === 'hoist') hoist = mesh
+    if (name === 'tracking') tracker.push(mesh)
+    mesh.castShadow = !light && !glass
+    mesh.receiveShadow = !light
     if (data) field.connect(mesh, data)
     group.add(mesh)
   }
@@ -170,6 +299,7 @@ export function surveyPort(c, pieces, upload) {
         const old = paint.map
         paint.map = texture
         if (!old) paint.needsUpdate = true
+        plates?.number(site)
         group.position.y = c.chart.sites[site].h
         live = site
         closePaint(old)
@@ -226,12 +356,19 @@ export function surveyPort(c, pieces, upload) {
     field.update(i, state, at, skyLevel)
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
+    yardFrame.value.copy(root.matrix).invert()
+    yardFrame.value.elements[13] -= site.h
     wash.deck.value.set(0, site.h + 4.4, 0, 1).applyMatrix4(root.matrix)
     wash.deck.value.w = 1 - skyLevel
     wash.tower.value.set(-76, site.h + 31, -38).applyMatrix4(root.matrix)
     wash.hangar.value.set(60, site.h + 11, -42).applyMatrix4(root.matrix)
     root.matrixWorldNeedsUpdate = true
     for (const mesh of rotor) mesh.rotation.y = t * 0.67
+    for (const mesh of tracker) mesh.rotation.y = 0.59 * Math.sin(t * 0.047 + 1.14 + i * 2.34)
+    if (hoist) {
+      const d = 4.61 * Math.sin(0.219 * t + i)
+      hoist.position.set(74 + d * Math.cos(-0.2234766), 0, -42 + d * Math.sin(-0.2234766))
+    }
   }
   return {
     root,
@@ -242,6 +379,8 @@ export function surveyPort(c, pieces, upload) {
       closed = true
       cancel()
       steel.dispose()
+      shell.dispose()
+      plates?.dispose()
       lights.dispose()
       field.dispose()
       closePaint(paint.map)

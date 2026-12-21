@@ -1,4 +1,4 @@
-import {readFileSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {posix as path} from 'node:path'
 import {articles,repo,rootURL} from './catalog.mjs'
@@ -53,9 +53,22 @@ const modelAlias={
  'output/Starwake-162/SC-74.blend':'tools/ship/hangar/SC-74.blend'
 }
 // Old interactive documents own their image URLs, including those
-// inside inline scripts. Re-encode only loose figures used by the reader.
+// inside inline scripts. A folder of guide illustrations can use the
+// same codec as a loose figure if no standalone exhibit owns its URLs.
 let fixedNames
+const folders=new Map()
+export function guidePicture(key){
+  const folder=/^(docs\/[\w-]+-\d+)\/[\w-]+\.jpg$/i.exec(key)?.[1]
+  if(!folder||!articles.has(folder+'.md'))return false
+  if(!folders.has(folder)){
+    const dir=source(folder)
+    folders.set(folder,existsSync(dir)&&!existsSync(dir+'.html')&&
+      readdirSync(dir,{withFileTypes:true}).every(f=>f.isFile()&&/\.(?:jpg|png|webp)$/i.test(f.name)))
+  }
+  return folders.get(folder)
+}
 export function figurePath(key){
+  if(guidePicture(key))return key.slice(0,-4)+'.avif'
   if(!/^docs\/[a-z0-9_-]+\.jpg$/i.test(key))return key
   // helm-140, loyalty-140 and market-142 concatenate the prefix and
   // selected slide ID at runtime. These filenames have no literal URL.
