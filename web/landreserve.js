@@ -1,7 +1,8 @@
 // A strip can arrive after the ship has already turned. Keep actual
 // terrain to both sides of a likely track, and move the small render
-// window inside it. Only the three regular inner levels can be cropped
-// independently. Steep coarser sheets own additional vertices and faces.
+// window inside it. The inner three levels share spare strips. Build
+// the finer faces on the cropped grid, after choosing the visible window.
+import { relief } from './escarpment.js'
 import {
   half,
   line,
@@ -40,10 +41,10 @@ function visit(layer, prior, receive) {
     }
 }
 
-export function groundReserve(c, origin, compact = false) {
+export function groundReserve(c, origin, compact = false, shore = false) {
   const margins = compact ? wideMargins : oldMargins
-  const outer = heightCache(c, origin, true, margins.length)
-  const block = groundBlock(c, origin, compact)
+  const outer = heightCache(c, origin, true, margins.length, shore)
+  const block = groundBlock(c, origin, compact, shore)
   const last = []
   return {
     update(x, z, complete = false) {
@@ -55,7 +56,7 @@ export function groundReserve(c, origin, compact = false) {
           v = snapped(z, d)
         const prior = complete ? null : last[i]
         if (prior && prior.x === u && prior.z === v) continue
-        const place = { i, x: u, z: v, side: visible + 2 * margins[i] }
+        const place = { i, x: u, z: v, side: visible + 2 * margins[i], shore: shore && i > 0 }
         const blocks = []
         visit(place, prior, (index, old, left, top) => {
           if (old !== -1) return
@@ -76,22 +77,27 @@ export function groundReserve(c, origin, compact = false) {
 // by several forecasts stay alive until the last forecast releases them.
 export function assemble(layer, prior) {
   if (!layer.blocks) return layer
-  const { i, side, compact } = layer
+  const { i, side, compact, shore } = layer
   const margins = compact ? wideMargins : oldMargins
   if (
     side !== visible + 2 * margins[i] ||
-    (!layer.full && (prior?.side !== side || !!prior.compact !== !!compact))
+    (!layer.full && (prior?.side !== side || !!prior.compact !== !!compact || !!prior.shore !== !!shore))
   )
     throw Error('Missing ground strip')
   let k = 0
   const blocks = []
   visit(layer, layer.full ? null : prior, (index, old) => {
     const data = old < 0 ? layer.blocks[k++] : prior.blocks[old]
-    if (data?.length !== (compact ? compactBlockFloats : floats)) throw Error('Incomplete ground block')
+    const extra = data?.length - (compact ? compactBlockFloats : floats)
+    if (
+      extra !== 0 &&
+      !(shore && i === 2 && extra > 0 && extra % 8 === 0 && extra <= 8 * (2 * shift + 1) ** 2)
+    )
+      throw Error('Incomplete ground block')
     blocks[index] = data
   })
   if (k !== layer.blocks.length) throw Error('Excess ground blocks')
-  return { i, x: layer.x, z: layer.z, blocks, side, compact, border: margins[i] * shift }
+  return { i, x: layer.x, z: layer.z, blocks, side, compact, shore, border: margins[i] * shift }
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -130,6 +136,7 @@ export function renderWindow(page, x, z, previous) {
       z: b,
       blocks: layer.blocks,
       compact: layer.compact,
+      shore: layer.shore,
       side: layer.side,
       start: row * layer.side + col,
     }
@@ -207,4 +214,64 @@ export function uploadGround(layer, out = new Float32Array(line * line * stride)
       }
     }
   return out
+}
+
+// Project compact samples onto the doubled grid used by the full mesh
+// builder. Two neighbouring blocks can include the same edge post. Its
+// global address, not arrival order, determines the vertex and its faces.
+export function shoreMesh(layer, base, parent, pool) {
+  const { i, x, z, blocks, side, start } = layer
+  const d = pitch(i)
+  let survey, sample
+  // An 8 m sheet may have detail only outside the 4 m footprint.
+  // Edges are split only between *two* retained centres. If there is
+  // no retained centre here, the entire crop is already regular.
+  if (d === 4 && parent?.detail) {
+    const half = (line - 1) / 2
+    const ox = half + (x - parent.x) / d,
+      oz = half + (z - parent.z) / d
+    const n = 2 * line - 1
+    let split = false
+    for (let v = 1; v < line && !split; v += 2) {
+      const p = (oz + v) * n + ox
+      for (let u = 1; u < line; u += 2)
+        if (parent.detail.posts[p + u] > 0) {
+          split = true
+          break
+        }
+    }
+    if (!split) return { vertices: base }
+  }
+  if (d === 8) {
+    const size = 2 * line - 1,
+      span = 2 * shift + 1
+    for (let v = 0; v < visible; v++)
+      for (let u = 0; u < visible; u++) {
+        const slot = start + v * side + u
+        const src = blocks[slot]
+        if (src.length === compactBlockFloats) continue
+        survey ??= pool
+          ? (pool.addresses ??= new Uint32Array(size * size)).fill(0)
+          : new Uint32Array(size * size)
+        for (let j = compactBlockFloats; j < src.length; j += 8) {
+          const k = src[j]
+          const col = 2 * u * shift + (k % span),
+            row = 2 * v * shift + Math.floor(k / span)
+          // Reserve the low eight bits for the block number (64 slots).
+          survey[row * size + col] = ((j + 1) << 8) | slot
+        }
+      }
+    if (survey)
+      sample = (px, pz, out, j) => {
+        const ref = survey[(pz / 4) * size + px / 4]
+        const src = blocks[ref & 255],
+          offset = ref >>> 8
+        for (let k = 0; k < 7; k++) out[j + k] = src[offset + k]
+      }
+  }
+  if (!survey && !parent?.detail) return { vertices: base }
+  const sheet = { x, z }
+  const draw = relief({ sheet, parent, d, line, stride, base, survey: survey || [], sample, pool })
+  if (d === 8 && sheet.detail) draw.posts = sheet.detail.posts
+  return draw
 }

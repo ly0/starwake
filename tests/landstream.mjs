@@ -5,7 +5,7 @@ import { game } from './harness.mjs'
 import { chartworld } from './chartworld.mjs'
 import { measureSwell } from './swell.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
-import { groundWorkers } from './landreserve.mjs'
+import { groundWorkers, handover } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { pairedFlight } from './flightpair.mjs'
 import { crownFlight } from './crownflight.mjs'
@@ -45,7 +45,7 @@ await game(
     console.log({ swell })
     assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)
     assert.ok(swell.crest[3] === 0 && swell.edge < 0.001 && swell.mid < 0.001)
-    assert.ok(swell.pin < 0.0001 && swell.far === 0)
+    assert.ok(swell.pin < 0.0001 && swell.diagonal < 0.001 && swell.far === 0)
 
     // A bright lake exposes an entire row of displaced surface samples
     // when two reserve pages use different spacings on the same edge.
@@ -90,8 +90,12 @@ await game(
       JSON.stringify(shadow),
     )
     console.log({ shadow })
+    const transfer = await p.evaluate(handover, chart)
+    assert.ok(transfer.extra > 0 && transfer.checks >= 8)
+    console.log({ transfer })
     const terrain = await p.evaluate(groundWorkers, chart)
-    assert.equal(terrain.compared, 18)
+    assert.equal(terrain.compared, 27)
+    assert.ok(terrain.bytes[4] >= terrain.bytes[2] && terrain.bytes[4] < terrain.bytes[1])
     assert.ok(terrain.bytes[2] < terrain.bytes[1] && terrain.bytes[2] > terrain.bytes[0])
     console.log({ terrain })
     const packed = await p.evaluate(standWorkers, chart)

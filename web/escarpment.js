@@ -1,6 +1,6 @@
 // The decision belongs to a square on the planet, independent of the
-// eye and of the moving chart. The three inner grids remain regular.
-export const mountainBand = (d) => d >= 32 && d <= 512
+// eye and of the moving chart. Only the two innermost grids are regular.
+export const mountainBand = (d, close = true) => d >= (close ? 8 : 32) && d <= 512
 
 // The diagonal midpoint differs from the average of all four corners
 // by |a+e-b-c| / 4. Keep smaller folds on the 32 m and 64 m sheets.
@@ -21,13 +21,16 @@ export function refineCell(bed, x, z, d, step = 1) {
     b = bed(x + step, z),
     c = bed(x, z + step),
     e = bed(x + step, z + step)
-  if (steep(a, b, c, e, d)) return true
+  // Hold a common 25 cm threshold for the centre and the predicted
+  // edge error on the two shore grids. Keep positions in physical metres.
+  const tolerance = d < 32 ? 4 : d
+  if (steep(a, b, c, e, tolerance)) return true
   if (d > 64) return false
   return (
-    Math.abs(bed(x - step, z) + bed(x + 2 * step, z) - a - b) > d ||
-    Math.abs(bed(x - step, z + step) + bed(x + 2 * step, z + step) - c - e) > d ||
-    Math.abs(bed(x, z - step) + bed(x, z + 2 * step) - a - c) > d ||
-    Math.abs(bed(x + step, z - step) + bed(x + step, z + 2 * step) - b - e) > d
+    Math.abs(bed(x - step, z) + bed(x + 2 * step, z) - a - b) > tolerance ||
+    Math.abs(bed(x - step, z + step) + bed(x + 2 * step, z + step) - c - e) > tolerance ||
+    Math.abs(bed(x, z - step) + bed(x, z + 2 * step) - a - c) > tolerance ||
+    Math.abs(bed(x + step, z - step) + bed(x + step, z + 2 * step) - b - e) > tolerance
   )
 }
 
@@ -38,25 +41,73 @@ function copyPost(extra, i, out, at) {
   for (let j = 0; j < 10; j++) out[at + j] = data[start + j]
 }
 
+// Extra samples in a reserve block and on a full sheet must use the
+// same decision, including the ghost cells outside all four sides.
+function choices(bed, n, d) {
+  const selected = new Uint8Array((n + 2) ** 2)
+  for (let z = -1; z <= n; z++)
+    for (let x = -1; x <= n; x++) selected[(z + 1) * (n + 2) + x + 1] = +refineCell(bed, x, z, d)
+  return (x, z) => selected[(z + 1) * (n + 2) + x + 1]
+}
+
+// The 8 m strip carries just its new 4 m posts. Store the address on
+// the doubled grid and the seven original Float32 channels. Normals,
+// the collapse into the 16 m sheet and triangles use the same path as
+// a freshly surveyed full sheet.
+export function shorePosts(regular, n, bed, sample) {
+  const active = choices(bed, n, 8)
+  const side = 2 * n + 1
+  const picks = []
+  for (let z = 0; z <= n; z++)
+    for (let x = 0; x <= n; x++) {
+      const k = 2 * (z * side + x)
+      if (!active(x, z)) continue
+      if (x < n && active(x, z - 1)) picks.push(k + 1)
+      if (z < n && active(x - 1, z)) picks.push(k + side)
+      if (x < n && z < n) picks.push(k + side + 1)
+    }
+  if (!picks.length) return regular
+  const out = new Float32Array(regular.length + 8 * picks.length)
+  out.set(regular)
+  let i = regular.length
+  for (const k of picks) {
+    out[i] = k
+    sample(4 * (k % side), 4 * Math.floor(k / side), out, i + 1)
+    i += 8
+  }
+  return out
+}
+
 // Each adaptive sheet keeps its original grid and adds a centre inside
 // selected cells. Two neighbours share a new edge post only if both have
 // centres. An extra centre inside a quarter never splits its perimeter.
-export function relief({ sheet, older, parent, d, line, stride, base, bed, sample }) {
+export function relief({
+  sheet,
+  older,
+  parent,
+  d,
+  line,
+  stride,
+  base,
+  bed,
+  sample,
+  survey,
+  close = true,
+  pool,
+}) {
   const n = line - 1,
     count = line * line,
     w = n * 2 + 1
   const up = parent?.detail
   const ox = up ? n / 2 + (sheet.x - parent.x) / d : 0,
     oz = up ? n / 2 + (sheet.z - parent.z) / d : 0
-  const selected = new Uint8Array((n + 2) * (n + 2))
-  const active = (x, z) => selected[(z + 1) * (n + 2) + x + 1]
-  if (mountainBand(d)) {
-    for (let z = -1; z <= n; z++)
-      for (let x = -1; x <= n; x++) {
-        selected[(z + 1) * (n + 2) + x + 1] = +refineCell(bed, x, z, d)
-      }
+  const active = !survey && mountainBand(d, close) ? choices(bed, n, d) : () => false
+  const copyParent = (id, out, at) => {
+    if (up.vertices) {
+      for (let j = 0; j < 10; j++) out[at + j] = up.vertices[id * stride + j]
+    } else copyPost(up.extra, id - count, out, at)
   }
-  const posts = new Int32Array(w * w)
+  const posts = pool ? (pool.posts ??= new Int32Array(w * w)).fill(0) : new Int32Array(w * w)
   let tips,
     added = 0
   const previous = older?.detail
@@ -66,6 +117,8 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
   // Positive IDs are surface samples. Negative IDs are only a subdivision
   // of an existing diagonal needed for the collapse to its parent.
   const extra = []
+  const slab = () =>
+    pool ? (pool.slabs[extra.length] ??= new Float32Array(block * 10)) : new Float32Array(block * 10)
   function read(id, j) {
     if (id < count) return base[id * stride + j]
     const i = id - count
@@ -74,7 +127,7 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
   function put(x, z, last, a, b, c, e) {
     const id = count + added
     const pos = (added % block) * 10
-    if (!pos) extra.push(new Float32Array(block * 10))
+    if (!pos) extra.push(slab())
     const data = extra[extra.length - 1]
     added++
     if (last > 0) {
@@ -121,22 +174,22 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
     for (let z = 0; z <= n; z++)
       for (let x = 0; x <= n; x++) {
         const id = up.posts[(oz + z) * w + ox + x]
-        if (id > 0) copyPost(up.extra, id - count, base, (z * line + x) * stride + 10)
+        if (id > 0) copyParent(id, base, (z * line + x) * stride + 10)
       }
   for (let z = 0; z <= n; z++)
     for (let x = 0; x <= n; x++) {
       const k = 2 * (z * w + x),
         a = z * line + x
-      if (x < n && active(x, z) && active(x, z - 1))
+      if (x < n && (survey ? survey[k + 1] : active(x, z) && active(x, z - 1)))
         posts[k + 1] = put(x + 0.5, z, old(2 * x + 1, 2 * z), a, a + 1)
-      if (z < n && active(x, z) && active(x - 1, z))
+      if (z < n && (survey ? survey[k + w] : active(x, z) && active(x - 1, z)))
         posts[k + w] = put(x, z + 0.5, old(2 * x, 2 * z + 1), a, a + line)
       if (x >= n || z >= n) continue
-      if (active(x, z))
+      if (survey ? survey[k + w + 1] : active(x, z))
         posts[k + w + 1] = put(x + 0.5, z + 0.5, old(2 * x + 1, 2 * z + 1), a, a + 1, a + line, a + line + 1)
       else if (cross(x, z)) {
         const i = added++
-        if (!(i % block)) extra.push(new Float32Array(block * 10))
+        if (!(i % block)) extra.push(slab())
         posts[k + w + 1] = -(count + i)
       }
     }
@@ -177,9 +230,25 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
   }
   if (!added) return { vertices: base, sampled }
   sheet.detail = { posts, tips, extra }
+  // Only the 4 m and 8 m surfaces have both vertical displacement
+  // and extra vertices. A retained 4 m point is also an 8 m crest.
+  // A synthetic centre interpolates across opposite diagonals.
+  // A moving crop owns its working buffers. Grow in small slabs and
+  // leave GPU storage in place if only a few cells change. A worker
+  // snapshot is independently transferable and always tightly sized.
+  const used = count + added
+  const capacity = pool ? Math.max(base.length / stride, count + Math.ceil(added / block) * block) : used
+  const vertices = pool && capacity * stride === base.length ? base : new Float32Array(capacity * stride)
+  if (vertices !== base) vertices.set(base)
+  let waveEdges
+  if (close && (d === 4 || d === 8)) {
+    waveEdges = pool?.edges?.length === capacity ? pool.edges.fill(0, 0, used) : new Uint8Array(capacity)
+    if (pool) pool.edges = waveEdges
+    if (d === 4 && up)
+      for (let z = 0; z <= n; z++)
+        for (let x = 0; x <= n; x++) if (up.posts[(oz + z) * w + ox + x] > 0) waveEdges[z * line + x] = 1
+  }
   const copy = (id, v, p) => copyPost(extra, id - count, v, p)
-  const vertices = new Float32Array((count + added) * stride)
-  vertices.set(base)
   function average(id, a, b, start) {
     const pos = id * stride + start
     for (let j = 0; j < 10; j++)
@@ -187,13 +256,18 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
   }
   function fill(id, a, b, parentId) {
     const pos = id * stride
-    if (parentId > 0) copyPost(up.extra, parentId - count, vertices, pos + 10)
+    if (parentId > 0) copyParent(parentId, vertices, pos + 10)
     else average(id, a, b, 10)
     vertices[pos + 20] = 1 / d
   }
-  const FaceIndex = count + added <= 65535 ? Uint16Array : Uint32Array
-  const faces = new FaceIndex(6 * (n * n + added))
-  const rows = new Uint32Array(n * line + 1)
+  const FaceIndex = capacity <= 65535 ? Uint16Array : Uint32Array
+  const length = 6 * (n * n + capacity - count)
+  const faces = pool?.faces?.length === length ? pool.faces : new FaceIndex(length)
+  const rows = pool?.rows ?? new Uint32Array(n * line + 1)
+  if (pool) {
+    pool.rows = rows
+    pool.faces = faces
+  }
   let cursor = 0
   function face(a, b, c) {
     faces[cursor++] = a
@@ -227,7 +301,10 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
         continue
       }
       if (id > 0) copy(id, vertices, id * stride)
-      else average(mid, a, e, 0)
+      else {
+        average(mid, a, e, 0)
+        if (waveEdges) waveEdges[mid] = 2
+      }
       const flip = cross(x, z)
       fill(mid, flip ? b : a, flip ? c : e, up?.tips?.[(oz + z) * (w - 1) + ox + x])
       const h = posts[k + 2 * w + 1],
@@ -255,5 +332,5 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
       if (!r) face(e, b, mid)
       if (!h) face(c, e, mid)
     }
-  return { vertices, sampled, faces, rows }
+  return { vertices, sampled, faces, rows, waveEdges, used }
 }

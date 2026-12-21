@@ -10,14 +10,15 @@ self.onmessage = ({ data: m }) => {
     const c = new Crust(m.chart)
     radius = c.R
     precompute = m.standFormat === 1
+    const close = m.shoreFormat === 1
     source =
       m.trees === 2
         ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4)
         : m.trees
-          ? forestCache(c, m.origin, m.terrainFormat === 1)
+          ? forestCache(c, m.origin, m.terrainFormat === 1, close)
           : m.blockFormat === 1 || m.blockFormat === 2
-            ? groundReserve(c, m.origin, m.blockFormat === 2)
-            : heightCache(c, m.origin, m.terrainFormat === 1)
+            ? groundReserve(c, m.origin, m.blockFormat === 2, close && m.blockFormat === 2)
+            : heightCache(c, m.origin, m.terrainFormat === 1, 0, close)
   }
   let payload = source.update(m.x, m.z, m.complete)
   if (precompute && payload.instances) {
@@ -31,7 +32,12 @@ self.onmessage = ({ data: m }) => {
         o.blocks
           ? o.blocks.map((a) => a.buffer)
           : o.faces
-            ? [o.vertices.buffer, o.faces.buffer, o.rows.buffer]
+            ? [
+                o.vertices.buffer,
+                o.faces.buffer,
+                o.rows.buffer,
+                ...[o.posts, o.waveEdges].filter(Boolean).map((a) => a.buffer),
+              ]
             : [o.vertices.buffer],
       )
     : payload.cells

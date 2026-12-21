@@ -28,7 +28,7 @@ function sampleHeight(c, frame) {
 }
 // Roots sample the same triangles as the ground. The vertex shader
 // blends the per-level heights with the terrain's distance weights.
-export function floorSampler(c, frame, detailed = true) {
+export function floorSampler(c, frame, detailed = true, close = true) {
   const read = sampleHeight(c, frame),
     lattice = new Map()
   function post(x, z) {
@@ -50,7 +50,7 @@ export function floorSampler(c, frame, detailed = true) {
       j = Math.floor(z / d) * d
     const sx = (x - i) / d,
       sz = (z - j) / d
-    if (detailed && mountainBand(d) && split(i, j, d)) {
+    if (detailed && mountainBand(d, close) && split(i, j, d)) {
       // Project from the centre onto the nearest edge. The adjacent
       // square determines whether that edge has its own midpoint.
       const dist = Math.min(sx, sz, 1 - sx, 1 - sz)
@@ -80,9 +80,9 @@ export function floorSampler(c, frame, detailed = true) {
   }
   return { at, clear: () => lattice.clear() }
 }
-export function forestCache(c, origin, detailed = true) {
+export function forestCache(c, origin, detailed = true, close = true) {
   const frame = gridBasis(origin),
-    floor = floorSampler(c, frame, detailed)
+    floor = floorSampler(c, frame, detailed, close)
   let data,
     count = 0,
     oldX,

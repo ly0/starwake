@@ -126,7 +126,7 @@ export async function standWorkers(chart) {
   ]
   let rows = 0,
     bytes = 0
-  function sample(worker, ref, format, meadow = false) {
+  function sample(worker, ref, format, meadow = false, shore = 0) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(Error('Survey worker timed out')), 8000)
       worker.onerror = (e) => {
@@ -143,35 +143,37 @@ export async function standWorkers(chart) {
         : { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
       if (!ref) {
         message.chart = chart
+        if (shore) message.shoreFormat = message.terrainFormat = 1
         if (format) message[meadow ? 'meadowFormat' : 'standFormat'] = format
       }
       worker.postMessage(message)
     })
   }
   try {
-    for (let ref = 0; ref < 4; ref++) {
-      const [raw, payload] = await Promise.all(workers.map((w, i) => sample(w, ref, i)))
-      if (raw.display || payload.instances || !raw.instances || !payload.display)
-        throw Error('Mismatched survey protocol')
-      if (raw.x !== payload.x || raw.z !== payload.z) throw Error('Mismatched survey centre')
-      const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z)
-      const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
-      if (
-        !same(raw.shade, payload.shade) ||
-        !same(new Uint8Array(local.buffer), new Uint8Array(payload.display.buffer))
-      )
-        throw Error('Local and remote stand differ')
-      if (
-        !!raw.soundings !== !!payload.soundings ||
-        (raw.soundings && !same(raw.soundings.points, payload.soundings.points))
-      )
-        throw Error('Lost survey')
-      for (const layer of payload.display.layers) {
-        if (layer.matrix.buffer !== payload.display.buffer) throw Error('Split survey buffer')
-        rows += layer.count
+    for (const shore of [0, 1])
+      for (let ref = 0; ref < 4; ref++) {
+        const [raw, payload] = await Promise.all(workers.map((w, i) => sample(w, ref, i, false, shore)))
+        if (raw.display || payload.instances || !raw.instances || !payload.display)
+          throw Error('Mismatched survey protocol')
+        if (raw.x !== payload.x || raw.z !== payload.z) throw Error('Mismatched survey centre')
+        const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z)
+        const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+        if (
+          !same(raw.shade, payload.shade) ||
+          !same(new Uint8Array(local.buffer), new Uint8Array(payload.display.buffer))
+        )
+          throw Error('Local and remote stand differ')
+        if (
+          !!raw.soundings !== !!payload.soundings ||
+          (raw.soundings && !same(raw.soundings.points, payload.soundings.points))
+        )
+          throw Error('Lost survey')
+        for (const layer of payload.display.layers) {
+          if (layer.matrix.buffer !== payload.display.buffer) throw Error('Split survey buffer')
+          rows += layer.count
+        }
+        bytes += local.buffer.byteLength
       }
-      bytes += local.buffer.byteLength
-    }
     // A pilot in an already open tab can create a new worker after a
     // rollout. Verify both first replies and both strip shapes.
     const strips = []

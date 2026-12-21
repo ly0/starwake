@@ -77,6 +77,8 @@ function channel(c, zone, trees, lag = 0) {
       // expanded receiver may request thirteen-cell strips.
       meadowFormat: initial && trees === 2 ? 1 : undefined,
       terrainFormat: initial ? 1 : undefined,
+      // Both tree roots and ground request the same shoreline survey.
+      shoreFormat: initial && trees !== 2 ? 1 : undefined,
       // Format 2 keeps the parent normals but derives the remaining
       // parent attributes in the visible window. An older worker that
       // cannot serve this format falls back to full terrain sheets.

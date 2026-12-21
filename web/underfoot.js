@@ -323,6 +323,13 @@ function bedMaterial(shared) {
   return m
 }
 
+// Reduce the complete phase before crossing the Float32 boundary.
+// Wave travel stays anchored to the material chart on a long flight.
+export function waveOrigin(dest, home, at, radius, time) {
+  const [x, , z] = localPoint(basis(home), radius, at)
+  return dest.set((0.081 * x + 1.43 * time) % (2 * Math.PI), (0.161 * z - 0.08 * x + time) % (2 * Math.PI))
+}
+
 export const swellVertex = `
 // Both waves retain their full height for about three wavelengths.
 // Fade them over physical distance from the hull. A late strip can move
@@ -333,30 +340,47 @@ vec2 swellAmplitude(vec2 local){
 vec2 swellPhase(vec2 at){
   return vec2(at.x*.081,at.y*.161-at.x*.08);
 }
-float surfaceSwell(vec3 at,mat3 axes,vec3 delta,vec2 local,float spacing,float collapse){
-  vec2 phase=swellPhase(at.xz)+vec2(starTime*1.43,starTime);
-  float wave=dot(swellAmplitude(local),sin(phase));
+// Project the short offset from the hull instead of subtracting two
+// planet-sized coordinates. Rationalising (sqrt(1+x)-1) preserves the
+// height of an edge crossing even close to the centre of the chart.
+vec3 waveOffset(vec2 v,vec2 center){
+  float span=worldR*worldR+dot(center,center);
+  float x=dot(2.*center+v,v)/span;
+  float ratio=sqrt(1.+x);
+  vec3 normal=vec3(center.x,worldR,center.y);
+  return (vec3(v.x,0.,v.y)-normal*(x/(1.+ratio)))*(worldR*inversesqrt(span)/ratio);
+}
+float wavePost(vec2 phase,mat3 axes,vec2 local,vec2 center){
+  vec2 delta=swellPhase((axes*waveOffset(local,center)).xz);
+  return dot(swellAmplitude(local),sin(phase+delta));
+}
+float waveChord(vec2 phase,mat3 axes,vec2 local,vec2 center,vec2 halfEdge){
+  float a=wavePost(phase,axes,local-halfEdge,center);
+  float b=wavePost(phase,axes,local+halfEdge,center);
+  return .5*(a+b);
+}
+float surfaceSwell(vec2 phase,mat3 axes,vec2 center,vec2 local,vec2 grid,float spacing,float collapse,float edge){
+  // A synthetic centre switches from one diagonal to the other.
+  bool flip=edge>1.5;
+  float wave=flip ? waveChord(phase,axes,local,center,vec2(.5*spacing))
+                  : wavePost(phase,axes,local,center);
   if(collapse<=0.)return wave;
   if(spacing>=8.)return wave*(1.-collapse);
-  // The parent joins two endpoints with a straight line. Its endpoints
-  // have slightly different amplitudes as well as different phases.
-  vec2 q=swellPhase((axes*delta).xz);
-  float a=dot(swellAmplitude(local-delta.xz),sin(phase-q));
-  float b=dot(swellAmplitude(local+delta.xz),sin(phase+q));
-  return mix(wave,.5*(a+b),collapse);
+  // Retained samples are identical on both sheets. Other posts line
+  // up with the two endpoints drawn by their parent.
+  if(!flip && edge>.5)return wave;
+  vec2 halfEdge=flip ? vec2(.5,-.5)*spacing : mod(grid,2.)*spacing;
+  return mix(wave,waveChord(phase,axes,local,center,halfEdge),collapse);
 }
-float gridSwell(vec3 post,float invStep,float collapse,vec3 here,vec3 previous,vec2 center){
+float gridSwell(vec3 post,float invStep,float collapse,vec2 here,vec2 previous,vec2 center,float edge){
   if(invStep<=1./16.)return 0.;
   float spacing=1./invStep;
-  // Undo the sphere projection before addressing either grid, including
-  // on the fixed diagonal and at negative coordinates.
-  vec2 grid=floor(post.xz*(worldR/(worldR+post.y))*invStep+.5);
+  // Include the half-step positions of extra shore and diagonal posts.
+  vec2 grid=.5*floor(post.xz*(worldR/(worldR+post.y))*(2.*invStep)+.5);
   vec2 local=grid*spacing-center;
-  vec2 halfEdge=mod(grid,2.)*spacing;
-  vec3 delta=vec3(halfEdge.x,0.,halfEdge.y);
-  float crest=surfaceSwell(here,stoneAxes,delta,local,spacing,collapse);
+  float crest=surfaceSwell(here,stoneAxes,center,local,grid,spacing,collapse,edge);
   if(formerWeight>0.){
-    float old=surfaceSwell(previous,formerAxes,delta,local,spacing,collapse);
+    float old=surfaceSwell(previous,formerAxes,center,local,grid,spacing,collapse,edge);
     crest=mix(crest,old,formerWeight);
   }
   return crest;
@@ -374,7 +398,8 @@ varying vec3 place,eyeDiff;
 uniform float starTime;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
-uniform vec2 seaCenter;
+uniform vec2 seaCenter,seaPhase,priorSeaPhase;
+attribute float waveEdge;
 ${swellVertex}
 void main(){
    float collapse=parentWeight(position);
@@ -384,7 +409,7 @@ void main(){
    p*=worldR/(worldR+bed.x);
    place=stoneAxes*p+bedOffset;
    formerPlace=formerAxes*p+formerOffset;
-   p.y+=gridSwell(position,parentVector.w,collapse,place,formerPlace,seaCenter);
+   p.y+=gridSwell(position,parentVector.w,collapse,seaPhase,priorSeaPhase,seaCenter,waveEdge);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
    vec4 eye=viewMatrix*world;
@@ -509,6 +534,8 @@ export function terrainRing(c, light, props, grass) {
     canopy: { value: texture },
     clipCenter: { value: new T.Vector2() },
     seaCenter: { value: new T.Vector2() },
+    seaPhase: { value: new T.Vector2() },
+    priorSeaPhase: { value: new T.Vector2() },
     contactOrigin: { value: new T.Vector2() },
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
@@ -537,6 +564,7 @@ export function terrainRing(c, light, props, grass) {
         depthWrite: false,
       })
     : null
+  if (water) water.defaultAttributeValues.waveEdge = [0]
   // Keep both material projections registered to the moving ground until
   // the fine sediment, wet edges, waves and normal detail have all faded.
   let textureHome, priorHome, seen, age, priorOrigin
@@ -617,6 +645,8 @@ export function terrainRing(c, light, props, grass) {
     material.opacity = visibility * surfaceCover(h, rangeBearing(origin, at, c.R).range, chartSpan(c.R))
     if (water) {
       shared.seaCenter.value.fromArray(planePoint(seaFrame, c.R, at))
+      waveOrigin(shared.seaPhase.value, textureHome, at, c.R, t)
+      if (remaining > 0) waveOrigin(shared.priorSeaPhase.value, priorHome, at, c.R, t)
       shared.filmOpacity.value = material.opacity
     }
   }

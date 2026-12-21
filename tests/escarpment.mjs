@@ -149,7 +149,7 @@ export function inspectRelief(c) {
   // The collapsed position, bed and normal must equal the parent surface
   // inside the triangles too. This detects a diagonal crossing a parent
   // crease, even when all the individual corner vertices are correct.
-  for (let i = 3; i <= 8; i++) {
+  for (let i = 0; i <= 8; i++) {
     const fine = tiles[i],
       parent = tiles[i + 1]
     const { x, z, d, faces } = triangles(fine, c.R)
@@ -171,7 +171,7 @@ export function inspectRelief(c) {
         }
       }
       collapsed++
-      if ((d === 32 || d === 64) && j % 21 === 0) {
+      if (d <= 64 && j % 21 === 0) {
         const h = floor.at((x0 - half) * d, (z0 - half) * d, d)
         const y = (v[a * stride + 1] + 2 * v[b * stride + 1] + v[e * stride + 1]) * 0.25
         assert.ok(Math.abs(h - y) < 0.0003, [d, x0, z0, h, y].join(' '))
@@ -186,7 +186,7 @@ export function inspectRelief(c) {
   const cold = heightCache(c, origin).update(2774, -3710)
   assert.ok(moved.sampled < cold.sampled)
   function same(a, b) {
-    for (const key of ['vertices', 'faces', 'rows']) {
+    for (const key of ['vertices', 'faces', 'rows', 'waveEdges']) {
       if (!b[key]) assert.equal(a[key], undefined)
       else {
         const v = a[key],
@@ -207,6 +207,14 @@ export function inspectRelief(c) {
   // A tab from before adaptive terrain can open a worker after an update.
   const legacy = heightCache(c, origin, false).update(0, 0)
   assert.ok(legacy.changes.every((q) => !q.faces && !q.rows && q.vertices.length === line * line * stride))
-  for (let i = 0; i <= 2; i++) same(tiles[i], legacy.changes[i])
+  const previous = heightCache(c, origin, true, 0, false).update(0, 0)
+  for (let i = 0; i <= 2; i++) {
+    same(previous.changes[i], legacy.changes[i])
+    // Every old sample remains. The 4 m and 8 m sheets can now have
+    // different parent targets and extra triangles between those posts.
+    for (let k = 0; k < line * line * stride; k += stride)
+      for (let j = 0; j < 10; j++) assert.equal(tiles[i].vertices[k + j], legacy.changes[i].vertices[k + j])
+  }
+  same(tiles[0], legacy.changes[0])
   return { additional, quarters, clipped, collapsed, roots, crests: checkCrests(tiles, c.R) }
 }

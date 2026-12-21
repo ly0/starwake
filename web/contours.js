@@ -14,7 +14,7 @@ import { approachRange, finalApproach } from './flightlead.js'
 import { vergeCeiling } from './stand.js'
 import { reliefCeiling, groundLimit } from './aircolumn.js'
 import { landWindow } from './landwindow.js'
-import { uploadGround } from './landreserve.js'
+import { uploadGround, shoreMesh } from './landreserve.js'
 
 const slices = [
   ['position', 3, 0],
@@ -33,19 +33,38 @@ function sheet() {
     custom,
     cut,
     length = Infinity
-  let pooled
-  function set(layer, previous) {
-    const { faces, rows } = layer
-    if (layer.blocks) pooled = uploadGround(layer, pooled, pooled && a?.array === pooled ? previous : null)
-    const vertices = layer.blocks ? pooled : layer.vertices
-    if (a && (a.array.length !== vertices.length || !!faces !== !!custom)) {
+  let pooled, edges
+  const pool = { slabs: [] }
+  function set(layer, previous, parent) {
+    let draw = layer
+    if (layer.blocks) {
+      pooled = uploadGround(layer, pooled, pooled && previous)
+      draw = layer.shore ? shoreMesh(layer, pooled, parent, pool) : { vertices: pooled }
+      pooled = draw.vertices
+    } else pooled = undefined
+    const { vertices, faces, rows, waveEdges, posts } = draw
+    // The coarser projection and its child always use the same earth
+    // coordinates. A cropped child needs the parent's extra posts.
+    this.detail = posts && { posts, vertices }
+    const used = draw.used ?? vertices.length / stride
+    if (a && (a.array.length !== vertices.length || !!faces !== !!custom || !!waveEdges !== !!edges)) {
       // WebGL buffers have a fixed size. Keep the geometry object used by
       // ground, water and the sun pass. A shared regular index may still
       // be in use by another sheet when this one first gains detail.
       if (!custom) geometry.setIndex(null)
       geometry.dispose()
       geometry.setIndex(null)
-      a = custom = undefined
+      geometry.deleteAttribute('waveEdge')
+      a = custom = edges = undefined
+    }
+    if (waveEdges) {
+      if (!edges) {
+        edges = new T.BufferAttribute(waveEdges, 1).setUsage(T.DynamicDrawUsage)
+        geometry.setAttribute('waveEdge', edges)
+      } else {
+        edges.array = waveEdges
+        update(edges, used)
+      }
     }
     cut = faces && { faces, rows }
     if (cut && !custom) {
@@ -59,13 +78,18 @@ function sheet() {
         geometry.setAttribute(name, new T.InterleavedBufferAttribute(a, n, offset))
     } else {
       a.array = vertices
-      a.needsUpdate = true
+      update(a, used * stride)
     }
+  }
+  function update(attribute, length) {
+    attribute.clearUpdateRanges()
+    attribute.addUpdateRange(0, length)
+    attribute.needsUpdate = true
   }
   function trim(x, z) {
     if (!custom) return
     length = trimFaces(cut, x, z, custom.array)
-    custom.needsUpdate = true
+    update(custom, length)
     return custom
   }
   return { geometry, set, trim, show: () => geometry.setDrawRange(0, length) }
@@ -102,7 +126,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   })
   const limit = chartSpan(c.R)
   let origin, frame, cover, patch, green, turf, survey, approach, active, next
-  let overlapTime = 0,
+  let layout,
+    overlapTime = 0,
     warmFor = 0
   let staged = 0,
     hidden = false
@@ -144,11 +169,19 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     const changed = origin !== active.zone
     origin = active.zone
     frame = active.plane
-    for (const layer of p.layers) {
-      const { i, x, z } = layer
+    // The first synchronous view carries finished triangles. Its 16 m
+    // sheet does not carry the post addresses needed by cropped children.
+    // Switch the entire 2–16 m set together even at the same coordinates.
+    const inner = p.layers[2]
+    const format = !inner.blocks ? 'full' : inner.shore ? 'shore' : 'regular'
+    // Resolve shared edges from outside in, then bind all cutouts.
+    for (let i = p.layers.length - 1; i >= 0; i--) {
+      const layer = p.layers[i]
+      const { x, z } = layer
       const tile = tiles[i]
-      if (!changed && tile.x === x && tile.z === z) continue
-      tile.set(layer, changed ? null : tile)
+      const reset = changed || (layout !== format && i <= 3)
+      if (!reset && tile.x === x && tile.z === z) continue
+      tile.set(layer, reset ? null : tile, tiles[i + 1])
       tile.x = x
       tile.z = z
       tile.pattern = null
@@ -159,6 +192,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       v.pattern = pattern
       if (!hidden) v.show()
     }
+    layout = format
     patch = p.bounds
     if (changed) notify.terrain(origin)
   }

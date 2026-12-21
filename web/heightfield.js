@@ -1,7 +1,7 @@
 // A nested, world-locked geometry clipmap. The simulation still owns all
 // collisions. Only the newly exposed strips are sampled as the ship moves.
 // A sample at the same (x,z) in any two levels uses the same sphere ray.
-import { mountainBand, relief } from './escarpment.js'
+import { mountainBand, relief, shorePosts } from './escarpment.js'
 import { basis, unitPoint, dot3, rockNoise, polar } from './crust.js'
 
 export const half = 96,
@@ -180,11 +180,11 @@ export function fillParents(g, edge, left = 0, top = 0, count = edge) {
   return g
 }
 
-// The three closest layers are regular, even where an adaptive
-// mountainside begins on the 16 m grid. A block starts on an even post.
+// Each of the three closest layers starts on an even post. The
+// 8 m layer also carries any extra samples on a shoulder or bank.
 // Generate the same neighbours and the same two parent diagonals as a
 // full sheet, including both guard rows at each edge.
-export function groundBlock(c, origin, compact = false) {
+export function groundBlock(c, origin, compact = false, close = false) {
   const frame = gridBasis(origin)
   const edge = shift + 1
   const width = edge + 2 * guard
@@ -215,11 +215,21 @@ export function groundBlock(c, origin, compact = false) {
     east = left + shift * d
     north = top
     spacing = d
-    return { vertices: pack(a, d, edge, compact), sampled: (width - start) * (width - row) }
+    const regular = pack(a, d, edge, compact)
+    let vertices = regular
+    if (close && d === 8) {
+      vertices = shorePosts(
+        regular,
+        shift,
+        (x, z) => a[((z + guard) * width + x + guard) * channels + 1],
+        (x, z, out, i) => paint(c, frame, left + x, top + z, out, i),
+      )
+    }
+    return { vertices, sampled: (width - start) * (width - row) + (vertices.length - regular.length) / 8 }
   }
 }
 
-export function heightCache(c, origin, detailed = true, firstLevel = 0) {
+export function heightCache(c, origin, detailed = true, firstLevel = 0, close = firstLevel === 0) {
   const frame = gridBasis(origin),
     sheets = []
   let spare = new Float32Array(size * size * channels)
@@ -279,9 +289,10 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0) {
         parent = sheets[i + 1]
       const base = pack(sheet.a, d)
       const patch =
-        detailed && (mountainBand(d) || parent?.detail)
+        detailed && (mountainBand(d, close) || parent?.detail)
           ? relief({
               sheet,
+              close,
               older,
               parent,
               d,
@@ -292,6 +303,9 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0) {
               sample: (x, z, a, k) => paint(c, frame, cx - half * d + x, cz - half * d + z, a, k),
             })
           : { vertices: base }
+      // The cropped 8 m receiver needs the 16 m post addresses. Take
+      // a copy so transferring it cannot detach this worker's cache.
+      if (close && firstLevel === i && d === 16 && sheet.detail) patch.posts = sheet.detail.posts.slice()
       sampled += patch.sampled || 0
       changes.push({ i, x: cx, z: cz, ...patch })
     }
