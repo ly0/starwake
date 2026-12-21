@@ -10,6 +10,7 @@ import {
   apron,
   standSize,
   vergeEdge,
+  vergeReach,
   vergeSize,
 } from './stand.js'
 
@@ -67,6 +68,9 @@ function channel(c, zone, trees, lag = 0) {
       origin: zone,
       x,
       z,
+      // Existing tabs still reconstruct nine-cell strips; only an
+      // expanded receiver may request thirteen-cell strips.
+      meadowFormat: initial && trees === 2 ? 1 : undefined,
       terrainFormat: initial ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
     })
@@ -188,7 +192,7 @@ export function landWindow(c, zone, previous) {
       if (x < b.left - margin || x > b.right + margin || z < b.top - margin || z > b.bottom + margin) return
       // Keep a full strip beyond the visible trees and grass (79 m).
       if (detail && Math.hypot(x - green.x, z - green.z) > apron - standSize) return
-      if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - 79 - vergeSize) return
+      if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - vergeReach - vergeSize) return
     }
     return { terrain, green, turf, focus: [cx, cz] }
   }

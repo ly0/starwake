@@ -154,6 +154,31 @@ await game(
         }
       }
       window.walk = {
+        ledge() {
+          // At this spur the drop under the keel crosses 250 m while the
+          // grass beside the hull is still in frame. Hold the sky, wind,
+          // camera and visible footprint identical to float precision.
+          const x = -2392,
+            z = 168
+          const at = offsetPoint(home.at, x, z, chart.radius)
+          const altitude = view.c.level(at) + 250
+          const group = view.scene.getObjectByName('Meadow')
+          view.reset()
+          view.drag(0.98, 0.55)
+          view.zoom(0.76)
+          const draw = (dh, force = false) => frame(x, z, altitude + dh, force, 1.01858, 700)
+          draw(0, true)
+          draw(-1e-8)
+          const before = read()
+          const first = group.visible && group.children.some((q) => q.visible && q.count)
+          draw(1e-8)
+          const second = group.visible && group.children.some((q) => q.visible && q.count)
+          const image = compare(before, read())
+          draw(900)
+          const high = group.visible
+          view.reset()
+          return { first, second, high, ...image }
+        },
         direct() {
           // Select a waypoint well beyond the range of a local sheet.
           // Direct entry has no lateral movement and must keep all its rings.
@@ -517,6 +542,10 @@ await game(
         },
       }
     }, chart)
+    const ledge = await p.evaluate(() => window.walk.ledge())
+    console.log({ ledge })
+    assert.ok(ledge.first && ledge.second && !ledge.high)
+    assert.ok(ledge.jumps < 0.002)
     const direct = await p.evaluate(() => window.walk.direct())
     console.log(direct)
     assert.ok(direct.vertical.every((d) => d < 1))

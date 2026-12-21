@@ -11,7 +11,7 @@ self.onmessage = ({ data: m }) => {
     precompute = m.standFormat === 1
     source =
       m.trees === 2
-        ? vergeCache(c, m.origin)
+        ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4)
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1)
           : heightCache(c, m.origin, m.terrainFormat === 1)

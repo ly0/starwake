@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { jitter } from './crust.js'
 import { gridBasis, planePoint } from './heightfield.js'
-import { vergeEdge, vergeSize } from './stand.js'
+import { vergeEdge, vergeSize, vergeFade, vergeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
 function rushes(seed) {
@@ -46,8 +46,8 @@ export function groundCover(c) {
        float lean=sin(breeze*.75+length(instanceMatrix[1].xyz)*37.47);
        transformed.x+=max(0.,position.y)*lean*.14;
        vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-       transformed*=1.-smoothstep(48.,79.,length(base.xz));
-       transformed*=1.-smoothstep(81.,126.,abs(base.y));
+       transformed*=1.-smoothstep(48.,${vergeReach}.0,length(base.xz));
+       transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
     `,
       )
   }
@@ -56,6 +56,7 @@ export function groundCover(c) {
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
+  mesh.name = 'Meadow'
   const light = new T.Color()
   let origin, frame, place
   function allocate(n) {
@@ -138,7 +139,7 @@ export function groundCover(c) {
       const dx = Math.max(0, Math.abs(tile.x - x) - vergeSize * 0.5)
       const dz = Math.max(0, Math.abs(tile.z - z) - vergeSize * 0.5)
       const d = dx * dx + dz * dz
-      const visible = d < 82 * 82
+      const visible = d < (vergeReach + 3) ** 2
       if (!tile.layer) {
         if (visible && mesh.visible) fill(tile)
         else if (d < range && d < 150 * 150) {

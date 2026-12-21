@@ -117,7 +117,7 @@ export async function standWorkers(chart) {
   ]
   let rows = 0,
     bytes = 0
-  function sample(worker, ref, format) {
+  function sample(worker, ref, format, meadow = false) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(Error('Survey worker timed out')), 8000)
       worker.onerror = (e) => {
@@ -129,10 +129,12 @@ export async function standWorkers(chart) {
         if (data.ref !== ref) reject(Error('Unexpected stand'))
         else resolve(data.payload)
       }
-      const message = { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
+      const message = meadow
+        ? { ref, trees: 2, origin, x: [0, 64, 128][ref], z: ref === 2 ? 64 : 0 }
+        : { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
       if (!ref) {
         message.chart = chart
-        if (format) message.standFormat = format
+        if (format) message[meadow ? 'meadowFormat' : 'standFormat'] = format
       }
       worker.postMessage(message)
     })
@@ -161,7 +163,26 @@ export async function standWorkers(chart) {
       }
       bytes += local.buffer.byteLength
     }
-    return { rows, bytes }
+    // A pilot in an already open tab can create a new worker after a
+    // rollout. Verify both first replies and both strip shapes.
+    const strips = []
+    for (let ref = 0; ref < 3; ref++) {
+      const pair = await Promise.all(workers.map((w, i) => sample(w, ref, i, true)))
+      const sizes = pair.map((v) => v.cells.length)
+      if (sizes[0] !== [81, 9, 17][ref] || sizes[1] !== [169, 13, 25][ref]) throw Error('Wrong meadow extent')
+      strips.push(sizes)
+      if (ref) continue
+      for (const cell of pair[0].cells) {
+        const found = pair[1].cells.find((q) => q.x === cell.x && q.z === cell.z)
+        if (
+          !found ||
+          found.instances.length !== cell.instances.length ||
+          cell.instances.some((q, i) => q !== found.instances[i])
+        )
+          throw Error('Grass placement changed between tabs')
+      }
+    }
+    return { rows, bytes, strips }
   } finally {
     for (const w of workers) w.terminate()
   }

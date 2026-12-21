@@ -13,23 +13,29 @@ export const standSize = 160,
   treeStride = 13
 export const standIndex = (v) => Math.round(v / standSize) * standSize
 
-// Roots sample the same triangles as the ground. The vertex shader
-// blends the per-level heights with the terrain's distance weights.
-export function floorSampler(c, frame, detailed = true) {
+function sampleHeight(c, frame) {
   const { R } = c,
     { e, n, u } = frame
-  const lattice = new Map()
-  function post(x, z) {
-    const id = x * 4294967296 + z
-    const old = lattice.get(id)
-    if (old !== undefined) return old
+  return (x, z) => {
     const scale = R / Math.sqrt(R * R + x * x + z * z)
     const h = c.height(
       (R * u[0] + x * e[0] - z * n[0]) * scale,
       (R * u[1] + x * e[1] - z * n[1]) * scale,
       (R * u[2] + x * e[2] - z * n[2]) * scale,
     )
-    const y = R * (scale * (1 + h / R) - 1)
+    return R * (scale * (1 + h / R) - 1)
+  }
+}
+// Roots sample the same triangles as the ground. The vertex shader
+// blends the per-level heights with the terrain's distance weights.
+export function floorSampler(c, frame, detailed = true) {
+  const read = sampleHeight(c, frame),
+    lattice = new Map()
+  function post(x, z) {
+    const id = x * 4294967296 + z
+    const old = lattice.get(id)
+    if (old !== undefined) return old
+    const y = read(x, z)
     lattice.set(id, y)
     return y
   }
@@ -176,15 +182,40 @@ function service(x, z) {
   return false
 }
 
-// Grass fades by 79 m. Retain nine cells on each axis so a turn
-// does not expose the edge. Only the entering cells cross the worker.
-export const vergeSize = 64,
-  vergeRings = 4,
+// Keep a halo beyond the blade fade. The outer cells are CPU data only,
+// shared between forecast replies and uploaded near the camera.
+export const vergeReach = 79,
+  vergeTop = 721,
+  vergeFade = 126,
+  vergeCeiling = vergeTop + vergeFade + 2,
+  vergeSize = 64,
+  vergeRings = 6,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
-export function vergeCache(c, origin) {
+export function vergeCache(c, origin, rings = vergeRings) {
+  const edge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
-    floor = floorSampler(c, frame)
+    read = sampleHeight(c, frame)
+  // The grass always uses the two-metre grid. All points in a cell
+  // share these 33 by 33 posts, including the far east and south edges.
+  const side = vergeSize / 2 + 1
+  const grid = new Float64Array(side * side)
+  function post(index, x, z) {
+    if (Number.isNaN(grid[index])) grid[index] = read(x, z)
+    return grid[index]
+  }
+  function ground(x, z, cx, cz) {
+    const i = Math.floor(x / 2) * 2,
+      j = Math.floor(z / 2) * 2
+    const sx = (x - i) * 0.5,
+      sz = (z - j) * 0.5
+    const idx = ((j - cz + vergeSize * 0.5) * side + i - cx + vergeSize * 0.5) / 2
+    const a = post(idx, i, j),
+      t = post(idx + side + 1, i + 2, j + 2)
+    return sx < sz
+      ? a + (t - a) * sx + (post(idx + side, i, j + 2) - a) * (sz - sx)
+      : a + (t - a) * sz + (post(idx + 1, i + 2, j) - a) * (sx - sz)
+  }
   const radius = c.R,
     r = vergeSize * Math.SQRT1_2,
     inc = 1.16
@@ -195,13 +226,25 @@ export function vergeCache(c, origin) {
   function cell(cx, cz) {
     const at = fromPlane(frame, c.R, cx, cz)
     const row = Math.floor((at[0] + Math.PI * 0.5) / step)
+    const polar = Math.abs(at[0]) + (2 * r) / radius > Math.PI * 0.5
     const zone = pads.find(({ pos: p }) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
+    grid.fill(NaN)
     const roots = []
     for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
       const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
       const dw = tau / count,
         col = Math.floor((at[1] + Math.PI) / dw)
-      const extent = Math.abs(at[0]) + (2 * r) / radius > Math.PI * 0.5 ? count : half * 2
+      // The inverse gnomonic projection is a contraction. A disk around
+      // this cell contains all its roots, even at the edge of the chart.
+      // Bound longitude with the haversine identity and a half-row of
+      // latitude jitter. Keep full circles at the poles.
+      const latitude = (i + 0.5) * step - Math.PI * 0.5
+      const gap = Math.max(0, Math.abs(latitude - at[0]) - 0.5 * step)
+      const room = (r / (2 * radius)) ** 2 - Math.sin(gap * 0.5) ** 2
+      if (room < 0) continue
+      const cross = Math.cos(at[0]) * Math.cos(Math.abs(latitude) + 0.5 * step)
+      const angle = cross <= room ? Math.PI : 2 * Math.asin(Math.sqrt(room / cross))
+      const extent = polar ? count : count <= 4 * half + 1 ? half * 2 : Math.ceil(angle / dw) + 1
       for (let j = 0; j < Math.min(extent * 2 + 1, count); j++) {
         const k = (((col - extent + j) % count) + count) % count
         const id = c.seed + Math.imul(i, 0x5d9b9cf3) + Math.imul(k, 0x63d83595)
@@ -216,9 +259,9 @@ export function vergeCache(c, origin) {
           const [x, , z] = localPoint(zone.axis, radius, p)
           if (service(x, z)) continue
         }
-        const h = floor.at(u, v, 2)
+        const h = ground(u, v, cx, cz)
         const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
-        if (elev < 4 || elev > 721) continue
+        if (elev < 4 || elev > vergeTop) continue
         roots.push(
           u * (1 + h / radius),
           h,
@@ -234,12 +277,11 @@ export function vergeCache(c, origin) {
   let lastX, lastZ
   function update(x, z, complete = false) {
     const cells = []
-    floor.clear()
-    for (let i = -vergeRings; i <= vergeRings; i++) {
-      for (let j = -vergeRings; j <= vergeRings; j++) {
+    for (let i = -rings; i <= rings; i++) {
+      for (let j = -rings; j <= rings; j++) {
         const cx = x + i * vergeSize,
           cz = z + j * vergeSize
-        if (!complete && Math.abs(lastX - cx) < vergeEdge && Math.abs(lastZ - cz) < vergeEdge) continue
+        if (!complete && Math.abs(lastX - cx) < edge && Math.abs(lastZ - cz) < edge) continue
         cells.push(cell(cx, cz))
       }
     }

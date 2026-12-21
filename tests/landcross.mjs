@@ -20,8 +20,9 @@ export function inspectCrossings(chart) {
   let due = [],
     sustained = false
   class DelayedWorker {
-    postMessage({ ref, trees, origin, x, z, chart }) {
+    postMessage({ ref, trees, origin, x, z, chart, meadowFormat }) {
       if (chart) {
+        if (trees === 2) assert.equal(meadowFormat, 1)
         this.source = (trees === 2 ? vergeCache : trees ? forestCache : heightCache)(c, origin)
         peak = Math.max(peak, ++busy)
       }
@@ -48,7 +49,7 @@ export function inspectCrossings(chart) {
     for (const q of due) if (q.frame <= index) q.deliver()
     due = due.filter((q) => q.frame > index)
   }
-  function cross(heading, cut = false) {
+  function cross(heading, cut = false, ravine = false) {
     const start = chart.sites[0].at
     const d = chartSpan(chart.radius)
     const mat = new MeshBasicMaterial()
@@ -78,8 +79,8 @@ export function inspectCrossings(chart) {
         },
         grass(p, at) {
           turf = at
-          assert.equal(p.cells.length, 81)
-          assert.equal(new Set(p.cells.map((q) => [q.x, q.z].join())).size, 81)
+          assert.equal(p.cells.length, 169)
+          assert.equal(new Set(p.cells.map((q) => [q.x, q.z].join())).size, 169)
           for (const q of p.cells)
             assert.ok(Math.abs(q.x - p.x) < vergeEdge && Math.abs(q.z - p.z) < vergeEdge)
         },
@@ -88,7 +89,11 @@ export function inspectCrossings(chart) {
     const run = (range, force = false) => {
       tick()
       const at = offsetPoint(start, Math.sin(heading) * range, Math.cos(heading) * range, c.R)
-      const o = sheets.update(at, c.level(at) + 54, force, { phase: 'air', speed: 500, dt: 1 / 60 })
+      // Keep crossing strips at cruise while clearance over the valley
+      // floor swings outside the old 650 m loading threshold.
+      const low = c.level(at) + 54
+      const high = ravine && range < d - 40 ? Math.max(810, low) : low
+      const o = sheets.update(at, high, force, { phase: 'air', speed: 500, dt: 1 / 60 })
       assert.ok(o && sheets.ready() && sheets.survey())
       assert.equal(o, origin)
       assert.equal(o, trees)
@@ -141,6 +146,7 @@ export function inspectCrossings(chart) {
     globalThis.performance = { now: () => (index * 1000) / 60 }
     for (const heading of [0, (7 * Math.PI) / 6 + 0.134, Math.PI / 4]) cross(heading)
     cross(1.43, true)
+    cross(0, false, true)
     sustained = true
     cross(0)
     assert.equal(peak, 6)

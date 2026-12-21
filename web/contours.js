@@ -11,6 +11,7 @@ import {
   chartSpan,
 } from './heightfield.js'
 import { approachRange, finalApproach } from './flightlead.js'
+import { vergeCeiling } from './stand.js'
 import { landWindow } from './landwindow.js'
 
 const slices = [
@@ -243,7 +244,10 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       h < 6700,
       force,
       track,
-      (c.terrain === 7 || c.terrain === 0) && h < 2500 && h - c.level(at) < 650,
+      // Keep the same forecast over both sides of a ravine. Clearance
+      // directly below the hull can close much faster than a worker
+      // round trip. Leave a descent margin above the highest grass.
+      (c.terrain === 7 || c.terrain === 0) && h < 2500 && (h < vergeCeiling + 650 || h - c.level(at) < 650),
       !high && range < finalApproach ? range : 0,
     )
     if (!origin || rangeBearing(origin, at, c.R).range > limit * 1.88) return

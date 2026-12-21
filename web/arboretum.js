@@ -10,7 +10,7 @@ import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { rangeBearing } from './crust.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
-import { reach } from './stand.js'
+import { reach, vergeCeiling } from './stand.js'
 import { packStand } from './standbuffer.js'
 import { morphLo, morphHi } from './heightfield.js'
 
@@ -255,7 +255,10 @@ export function wilderness(c, gl) {
   function update(at, h, t, scope) {
     clearScope.value = scope
     if (cover) {
-      cover.mesh.visible = meadow === origin && h < 1900 && h - c.level(at) < 250
+      // A meadow can be within arm's reach on the uphill side while
+      // there is a deep drop directly below the aircraft. Only the
+      // individual tuft's displacement controls its fade.
+      cover.mesh.visible = meadow === origin && h < vergeCeiling
       if (meadow === origin && meadow) cover.tick(t, at)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000

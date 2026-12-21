@@ -1,6 +1,7 @@
 // Exercise the same moving window used by the Chrome worker. Verify all
 // nine parent cutouts, not just a view down the centre of the first pad.
 import assert from 'node:assert/strict'
+import { checkMeadows } from './meadow.mjs'
 import { triangleAt, inspectRelief } from './escarpment.mjs'
 import { inspectCrossings } from './landcross.mjs'
 import { inspectOutcrops } from './outcrop.mjs'
@@ -187,9 +188,10 @@ for (const chart of charts) {
     features++
   }
   if (chart.terrain === 7) {
+    console.log(checkMeadows(c))
     const grass = vergeCache(c, origin)
     const field = grass.update(64, -64)
-    assert.equal(field.cells.length, 81)
+    assert.equal(field.cells.length, 169)
     const queue = coverQueue(6)
     queue.push(field)
     assert.equal(queue.take(64, -64), field)
@@ -211,20 +213,20 @@ for (const chart of charts) {
     assert.ok(roots.size > 1000)
     assert.equal(grass.update(64, -64).cells.length, 0)
     const strip = grass.update(128, -64)
-    assert.equal(strip.cells.length, 9)
+    assert.equal(strip.cells.length, 13)
     assert.ok(strip.cells.every((v) => v.x === 128 + vergeEdge - vergeSize * 0.5))
     const turn = grass.update(64, -64)
-    assert.equal(turn.cells.length, 9)
+    assert.equal(turn.cells.length, 13)
     for (const q of turn.cells) assert.deepEqual(q.instances, cells.get(q.x + ':' + q.z))
     const diagonal = grass.update(128, 0)
-    assert.equal(diagonal.cells.length, 17)
+    assert.equal(diagonal.cells.length, 25)
     queue.push(strip)
     queue.push(turn)
     queue.push(diagonal)
     // Accept all three replies before selecting one. The diagonal frame
     // references the exact old buffers where the rectangles overlap.
     const q = queue.take(128, 0)
-    assert.equal(q.cells.length, 81)
+    assert.equal(q.cells.length, 169)
     const ids = new Set()
     for (const tile of q.cells) {
       const id = tile.x + ':' + tile.z
@@ -234,17 +236,17 @@ for (const chart of charts) {
       if (cells.has(id)) assert.equal(tile.instances, cells.get(id))
     }
     assert.equal(queue.take(64, -64), field)
-    assert.equal(queue.take(128, -64).cells.length, 81)
+    assert.equal(queue.take(128, -64).cells.length, 169)
     for (let step = 1; step <= 8; step++) {
       queue.push(grass.update(128 + 64 * step, 0))
       const visible = queue.take(128 + 64 * step, 0)
-      assert.equal(visible.cells.length, 81)
+      assert.equal(visible.cells.length, 169)
     }
     assert.ok(!queue.has(128, -64) && !queue.has(64, -64))
     queue.reset()
     assert.equal(queue.take(640, 0), undefined)
-    assert.equal(grass.update(128, 0, true).cells.length, 81)
-    assert.equal(grass.update(-4096, 0).cells.length, 81)
+    assert.equal(grass.update(128, 0, true).cells.length, 169)
+    assert.equal(grass.update(-4096, 0).cells.length, 169)
     console.log({
       grassRoots: roots.size,
       cells: cells.size,
