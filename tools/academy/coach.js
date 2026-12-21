@@ -190,6 +190,8 @@
             wide: e.target.value === 'wide' || e.target.value === 'max',
             maxPreload: e.target.value === 'max',
           })
+        if (e.target.matches?.('select[data-land-light]') && authenticated && s.id === id)
+          report('yard-light', { quality: e.target.value })
       },
       true,
     )

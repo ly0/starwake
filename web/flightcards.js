@@ -238,7 +238,31 @@ export function setPreload(s, el) {
     note.textContent = preloadNotes[s.landPreload]
 }
 
-export function helpCard(preload = 'auto') {
+const lightNotes = {
+  auto: '优先使用 WebGPU，按较低分辨率计算光照，保留全尺寸画面。',
+  high: 'WebGPU 全分辨率近景阴影和更细的体积光，占用更多显存。',
+  compat: '使用 WebGL 绘制地形、植被和水面，关闭额外光照。',
+}
+function lightMode(value) {
+  return value === 'high' || value === 'compat' ? value : 'auto'
+}
+export function getLandLight() {
+  return lightMode(preloadStorage().swLandLight)
+}
+export function lightControl(value) {
+  const mode = lightMode(value)
+  return `<select data-land-light aria-label="星球画质"><option value="auto"${mode === 'auto' ? ' selected' : ''}>自动</option><option value="high"${mode === 'high' ? ' selected' : ''}>精细</option><option value="compat"${mode === 'compat' ? ' selected' : ''}>兼容</option></select>`
+}
+export function setLandLight(s, el) {
+  s.landLight = lightMode(el.value)
+  preloadStorage().swLandLight = s.landLight
+  for (const other of el.ownerDocument.querySelectorAll('select[data-land-light]'))
+    if (other !== el) other.value = s.landLight
+  for (const note of el.ownerDocument.querySelectorAll('[data-light-note]'))
+    note.textContent = lightNotes[s.landLight]
+}
+
+export function helpCard(preload = 'auto', light = 'auto') {
   const list = [
     ['W / S', '手动调速和倒车。停驻时按 W 起飞。自动航段结束后重新按键接管。'],
     ['A / D', '向左或向右转向'],
@@ -265,6 +289,7 @@ export function helpCard(preload = 'auto') {
   ]
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
  <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small data-preload-note>${preloadNotes[preloadMode(preload)]}</small></span>${preloadControl(preload)}</label>
+ <label class="da-preload da-light"><span>星球画质<span class="da-span" role="status" data-light-status></span><small data-light-note>${lightNotes[lightMode(light)]}</small></span>${lightControl(light)}</label>
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
  </div>`

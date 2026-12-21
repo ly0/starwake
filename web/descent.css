@@ -73,6 +73,7 @@
   touch-action: none;
 }
 #sw-landing .da-sky,
+#sw-landing .da-uplight,
 #sw-landing .da-captioning,
 #sw-landing .da-overlay,
 #sw-landing .da-scope,
@@ -85,6 +86,13 @@
 }
 #sw-landing .da-sky {
   cursor: grab;
+}
+#sw-landing .da-uplight {
+  pointer-events: none;
+}
+#sw-landing .da-uplight[hidden],
+#sw-landing.da-flight:not(.da-ready) .da-uplight {
+  display: none;
 }
 /* A reconnect can start metres above the ground. Keep the instruments
    live while the first complete terrain and canopy are assembled. */

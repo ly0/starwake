@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞越雾杉谷的山脊与湖岸</h2><p>从白鹿径 VI 的 A-01 平台起飞，沿 081° 穿过杉林，观察近处的山坡、树根与水线。</p></div>${linkArrow(guide('ridges-326'),'查看试飞路线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>杉林上空的光与影</h2><p>低空按 F1 切换星球画质，看林下阴影和穿过山口的体积光。飞行手册会显示 WebGPU 是否生效。</p></div>${linkArrow(guide('uplight-327'),'设置星球画质')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

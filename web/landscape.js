@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
@@ -6,6 +7,7 @@ import { wilderness } from './arboretum.js'
 import { portMesh, surveyPort } from './rangeport.js'
 import {
   scatter,
+  smooth,
   Crust,
   basis,
   rangeBearing,
@@ -26,7 +28,7 @@ import { groundPictures, airLight } from './lowerair.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
 
 export { flightBlend } from './flightbuffer.js'
-export async function landscape(canvas, chart, kin) {
+export async function landscape(canvas, chart, kin, quality) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
   const [assets, hull, port, specs] = await Promise.all([
@@ -40,8 +42,10 @@ export async function landscape(canvas, chart, kin) {
     alpha: false,
     powerPreference: 'high-performance',
     antialias: true,
+    stencil: quality != null && c.solid,
     logarithmicDepthBuffer: true,
   })
+  const lighting = quality == null ? null : planetLight(gl, c, quality)
   gl.shadowMap.enabled = true
   gl.shadowMap.type = T.PCFShadowMap
   gl.autoClear = false
@@ -364,14 +368,19 @@ export async function landscape(canvas, chart, kin) {
     if (!follow) cam.rotateZ(state.bank * 0.16)
     cam.updateMatrixWorld()
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t)
+    const blend = lighting?.weight(options.quality ?? quality, h, t) || 0
+    // Replace part of the analytic haze with the integrated air column.
+    // Both are faded together during warmup and the climb to orbit.
+    const valley = blend * U.groundAir.value * (1 - smooth((h - 4100) / 6600))
+    U.dust.value *= 1 - valley * 0.38
     scene.fog.color.setRGB(U.mist.value.x, U.mist.value.y, U.mist.value.z, T.SRGBColorSpace)
     scene.fog.density = U.dust.value * 0.95
     light.position.copy(day).multiplyScalar(355)
     light.color.set(0xffefda).lerp(new T.Color(0xffa66b), glow)
-    light.intensity = skyLevel * (3.14 + 0.57 * approach)
+    light.intensity = skyLevel * (3.14 + 0.57 * approach) * (1 + valley * 0.27)
     edge.position.set(54, 40, -78)
     edge.intensity = 0.59 + approach * 1.15
-    ambient.intensity = (0.41 + skyLevel * 1.18) * (1 - 0.43 * approach)
+    ambient.intensity = (0.41 + skyLevel * 1.18) * (1 - 0.43 * approach) * (1 - valley * 0.19)
     const frame = basis(a)
     actor(craft, state, frame, h, t)
     const visible = new Set()
@@ -404,6 +413,7 @@ export async function landscape(canvas, chart, kin) {
     gl.render(sky, cam)
     gl.render(scene, cam)
     if (backdrop.cloud.visible) gl.render(veil, cam)
+    lighting?.present(cam, U, a, h, t, blend)
   }
   return {
     gl,
@@ -424,6 +434,7 @@ export async function landscape(canvas, chart, kin) {
     getAnchor: () => lastAt,
     observed: () => displayedObserver,
     terrainStatus: ring.status,
+    lightStatus: () => lighting?.state() ?? 'compat',
     // The sheet already selected for display, not the requested size.
     groundSpan: () =>
       lastAt?.height <= reliefCeiling && ring.ready() ? ring.status().reserve.ground * shift * pitch(0) : 0,
@@ -432,6 +443,7 @@ export async function landscape(canvas, chart, kin) {
     dispose() {
       if (closed) return
       closed = true
+      lighting?.dispose()
       raster?.terminate()
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()

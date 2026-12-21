@@ -7,6 +7,8 @@ import {
   observationTarget,
   embark,
   helpCard,
+  getLandLight,
+  setLandLight,
   setPreload,
   journal,
   position,
@@ -82,7 +84,20 @@ function preview(c) {
     groundSpeed: 0,
   }
 }
+const lightStatus = {
+  warming: 'WebGL · 正在准备 WebGPU',
+  standby: 'WebGL · 高空',
+  balanced: 'WebGPU · 自动',
+  high: 'WebGPU · 精细',
+  compat: 'WebGL · 兼容',
+  unavailable: 'WebGL · WebGPU 不可用',
+  address: 'WebGL · 需本机或 HTTPS',
+  lost: 'WebGL · 设备已断开',
+  remote: 'WebGL · 轨道视图',
+}
+
 export function landingDesk(s, { send, toast, route, audio }) {
+  s.landLight = getLandLight()
   const root = document.createElement('dialog')
   root.id = 'sw-landing'
   root.setAttribute('aria-label', '行星登陆与低空考察')
@@ -253,7 +268,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     try {
       const mod = await import('./landscape.js')
       if (id !== generation) return
-      const model = await mod.landscape(canvas, c, companion(c))
+      const model = await mod.landscape(canvas, c, companion(c), s.landLight)
       if (id !== generation) {
         model.dispose()
         return
@@ -287,6 +302,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
       view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 1.66))
   }
   function showGroundSpan() {
+    const status = el('[data-light-status]')
+    const mode = view?.lightStatus?.()
+    if (status && mode && status.dataset.mode !== mode) {
+      status.dataset.mode = mode
+      status.textContent = lightStatus[mode]
+    }
     const label = el('[data-ground-span]')
     if (!label) return
     const meters = view?.groundSpan?.() || 0
@@ -304,7 +325,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     const q = state ? track.pose(now) : hangar
     try {
-      const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload })
+      const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload, quality: s.landLight })
       if (page === 'help' && drawn !== false) showGroundSpan()
       if (drawn === false) deferredAt ??= now
       else deferredAt = undefined
@@ -515,7 +536,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       call('directory', { value: dir?.page || 0 })
     }
     if (page === 'help') {
-      layer.innerHTML = helpCard(s.landPreload)
+      layer.innerHTML = helpCard(s.landPreload, s.landLight)
       showGroundSpan()
     }
     if (page === 'map' && view) {
@@ -670,6 +691,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
   }
   root.addEventListener('change', (e) => {
     if (e.target.matches('select[data-land-preload]')) setPreload(s, e.target)
+    if (e.target.matches('select[data-land-light]')) setLandLight(s, e.target)
   })
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-air],[data-fix]')
@@ -716,8 +738,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     e.stopImmediatePropagation()
-    // Arrow keys on the preload control must not steer or change waypoints.
-    if (e.target.matches?.('select[data-land-preload]') && !['Escape', 'F1'].includes(e.code)) return
+    // Arrow keys on graphics controls must not steer or change waypoints.
+    if (e.target.matches?.('select[data-land-preload], select[data-land-light]') &&
+        !['Escape', 'F1'].includes(e.code)) return
     if (e.code === 'Tab' || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('button')))
       return
     e.preventDefault()

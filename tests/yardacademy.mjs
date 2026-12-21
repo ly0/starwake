@@ -148,14 +148,16 @@ try {
   }
   try {
     if (process.argv.includes('--preload')) {
-      for (const [course, mode, next] of [
-        ['landfall', 'auto', 'wide'],
-        ['redsalt', 'wide', 'max'],
-        ['landfall', 'max', 'auto'],
-        ['redsalt', 'auto'],
+      for (const [course, mode, next, quality, light] of [
+        ['landfall', 'auto', 'wide', 'auto', 'high'],
+        ['redsalt', 'wide', 'max', 'high', 'compat'],
+        ['landfall', 'max', 'auto', 'compat', 'auto'],
+        ['redsalt', 'auto', null, 'auto'],
       ]) {
         const { room, f } = await start(course)
         assert.equal(await f.evaluate(() => sessionStorage.swLandPreload), mode)
+        assert.equal(await f.evaluate(() => sessionStorage.swLandLight), quality)
+        assert.equal(await f.evaluate(() => localStorage.swLandLight), undefined)
         // The flight is disposable. Only the training entrance should
         // retain a choice after its temporary world is closed.
         assert.equal(await f.evaluate(() => localStorage.swLandPreload), undefined)
@@ -165,6 +167,12 @@ try {
           await p.keyboard.press('F1')
           const control = f.locator('.da-manual select[data-land-preload]')
           assert.equal(await control.inputValue(), mode)
+          const lighting = f.locator('.da-manual select[data-land-light]')
+          assert.equal(await lighting.inputValue(), quality)
+          await lighting.selectOption(light)
+          await p.waitForFunction((value) => localStorage.swLandLight === value, light)
+          assert.equal(await f.evaluate(() => sessionStorage.swLandLight), light)
+          assert.equal(await f.evaluate(() => localStorage.swLandLight), undefined)
           await control.selectOption(next)
           await p.waitForFunction((value) => localStorage.swLandPreload === value, next)
           assert.equal(await f.evaluate(() => sessionStorage.swLandPreload), next)
@@ -176,6 +184,7 @@ try {
         await p.waitForSelector('#embark:enabled')
         assert(!room.live)
         assert.equal(await p.evaluate(() => localStorage.swLandPreload), next || mode)
+        assert.equal(await p.evaluate(() => localStorage.swLandLight), light || quality)
       }
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {

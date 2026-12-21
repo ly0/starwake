@@ -345,6 +345,10 @@ addEventListener('message', (e) => {
         light: surveys.has(selected.course) ? light : 'day',
         preload: surveys.has(selected.course) && ['wide', 'max'].includes(localStorage.swLandPreload),
         maxPreload: surveys.has(selected.course) && localStorage.swLandPreload === 'max',
+        quality:
+          surveys.has(selected.course) && ['high', 'compat'].includes(localStorage.swLandLight)
+            ? localStorage.swLandLight
+            : 'auto',
       },
       active.origin,
     )
@@ -355,6 +359,13 @@ addEventListener('message', (e) => {
     typeof m.wide === 'boolean'
   ) {
     localStorage.swLandPreload = m.wide ? (m.maxPreload === true ? 'max' : 'wide') : 'auto'
+  } else if (
+    m?.type === 'yard-light' &&
+    m.exercise === active.id &&
+    surveys.has(selected.course) &&
+    ['auto', 'high', 'compat'].includes(m.quality)
+  ) {
+    localStorage.swLandLight = m.quality
   } else if (
     m?.type === 'yard-step' &&
     m.exercise === active.id &&

@@ -1,5 +1,5 @@
 import { vehicleSpec } from './capspec.js'
-import { preloadControl, setPreload } from './flightcards.js'
+import { lightControl, preloadControl, setLandLight, setPreload } from './flightcards.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
 import { $, roman, pads, shipImg, portrait, items } from './ui.js'
 import {
@@ -398,6 +398,10 @@ function preferences(s) {
         row('', '地表预载', '默认随航速扩载。低空慢飞或悬停时，全程扩展保留 1,024 米，最大预载保留 1,408 米，地形与植被占用更多内存。飞行中按 F1 查看实际载入范围。') +
         preloadControl(s.landPreload) +
         '</div>' +
+      '<div class="settingrow cr-pref">' +
+        row('', '星球画质', '在星球上自动启用 WebGPU 光照。精细档提高近景阴影与体积光分辨率。设备不支持时保留 WebGL。飞行中按 F1 查看实际使用的渲染方式。') +
+        lightControl(s.landLight) +
+        '</div>' +
       toggle(
         'skyPref',
         '星表视角',
@@ -570,6 +574,7 @@ export function submit(form, { s, send, toast, confirm }) {
 }
 export function input(el, { s, audio }, which) {
   if (which === 'change' && el.dataset.landPreload != null) return setPreload(s, el)
+  if (which === 'change' && el.dataset.landLight != null) return setLandLight(s, el)
   if (el.id === 'rose-delay' && which === 'change') {
     s.roseDelay = Number(el.value)
     localStorage.swRoseDelay = el.value

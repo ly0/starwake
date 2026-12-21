@@ -1,0 +1,245 @@
+// Top-left screen coordinates, metres relative to the eye. The source
+// depth is logarithmic, including the aircraft, canopy and distant hills.
+const frame = `
+struct Frame {
+  extent:vec4f,
+  eye:vec4f,
+  right:vec4f,
+  up:vec4f,
+  forward:vec4f,
+  sun:vec4f,
+  haze:vec4f,
+  sky:vec4f,
+  planet:vec4f,
+  site:vec4f,
+  basis:vec4f,
+}
+@group(0) @binding(0) var<uniform> f:Frame;
+@group(0) @binding(1) var rangeMap:texture_2d<f32>;
+fn nearPixel(p:vec2i)->vec2i{
+  return clamp(p,vec2i(0),vec2i(f.extent.xy)-1);
+}
+fn depthAt(p:vec2i)->f32{
+  let bytes=textureLoad(rangeMap,nearPixel(p),0).rgb;
+  let d=dot(bytes,vec3f(16711680.,65280.,255.)/16777215.);
+  return exp2(f.eye.w*d)-1.;
+}
+fn sight(pt:vec2f)->vec3f{
+  let uv=(pt/f.extent.xy*2.-1.)*f.extent.zw;
+  return f.forward.xyz+f.right.xyz*uv.x-f.up.xyz*uv.y;
+}
+fn point(p:vec2i)->vec3f{
+  let q=nearPixel(p);
+  return sight(vec2f(q)+.5)*depthAt(q);
+}
+fn project(v:vec3f)->vec3f{
+  let z=dot(v,f.forward.xyz);
+  let uv=vec2f(dot(v,f.right.xyz),-dot(v,f.up.xyz))/(max(.0001,z)*f.extent.zw);
+  return vec3f((.5+.5*uv)*f.extent.xy,z);
+}
+fn outside(p:vec3f)->bool{
+  return any(p.xy<vec2f(0.))||any(p.xy>=f.extent.xy)||p.z<.33;
+}
+fn shorter(a:vec3f,b:vec3f)->vec3f{
+  return select(a,b,dot(a,a)>dot(b,b));
+}
+fn slope(p:vec2i,at:vec3f)->vec3f{
+  let dx=shorter(point(p+vec2i(1,0))-at,at-point(p-vec2i(1,0)));
+  let dy=shorter(point(p+vec2i(0,1))-at,at-point(p-vec2i(0,1)));
+  let n=cross(dy,dx);
+  if(dot(n,n)<1e-14){return -normalize(at);}
+  return normalize(n)*select(1.,-1.,dot(n,at)>0.);
+}
+fn clearEdge(uv:vec2f)->f32{
+  let edge=min(uv,1.-uv);
+  return smoothstep(0.,.042,min(edge.x,edge.y));
+}
+`
+
+// Reconstruct the local surface from the shorter differences, so a
+// foreground branch cannot supply the slope of the hillside behind it.
+// The contact trace follows the planet's actual light vector.
+export const contact =
+  frame +
+  `
+@group(0) @binding(2) var occlusion:texture_storage_2d<rgba16float,write>;
+fn blocked(o:vec3f,z:f32,n:vec3f)->f32{
+  if (f.sun.y<0. || z>1750.) {return 0.;}
+  let spacing=max(.032,z*2.*f.extent.w/f.extent.y);
+  var shade=0.;
+  for(var i=1;i<=10;i++){
+    let a=f32(i);
+    let step=spacing*(.8+a*.68+a*a*.37);
+    let v=project(o+n*spacing*.8+f.sun.xyz*step);
+    if(outside(v)){break;}
+    let gap=v.z-depthAt(vec2i(v.xy));
+    let test=smoothstep(spacing*.42,spacing*1.48,gap)*
+             (1.-smoothstep(spacing*2.+step*.31,spacing*4.+step*.9,gap));
+    shade=max(shade,test*(1.-a*.054)*clearEdge(v.xy/f.extent.xy));
+  }
+  return shade*smoothstep(.015,.32,f.sun.y)*(1.-smoothstep(680.,1750.,z));
+}
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) gid:vec3u){
+  let out=vec2i(gid.xy);
+  if(any(out>=vec2i(textureDimensions(occlusion)))){return;}
+  let stride=i32(f.right.w);
+  let p=nearPixel(stride*out+vec2i(stride/2));
+  let z=depthAt(p);
+  if(z>1750.||z<.3){
+    textureStore(occlusion,out,vec4f(0.,0.,0.,min(z,60000.)));
+    return;
+  }
+  let o=sight(vec2f(p)+.5)*z;
+  let n=slope(p,o);
+  let radius=clamp(.92+.024*z,1.18,13.);
+  let px=clamp(.5*f.extent.y/f.extent.w*radius/z,3.,58.);
+  let fade=1.-smoothstep(310.,1700.,z);
+  let eps=z*f.extent.w/f.extent.y;
+  var total=0.;
+  var dir=vec2f(.961286,.27555);
+  for(var i=0;i<16;i++){
+    let fraction=(f32(i)+.5)/16.;
+    let off=round(dir*(1.5+fraction*fraction*px));
+    let delta=point(p+vec2i(off))-o;
+    let r2=max(.000001,dot(delta,delta));
+    let angle=saturate((dot(delta,n)-eps*.29)*inverseSqrt(r2)-.066);
+    let w=saturate(1.-r2/(radius*radius));
+    total+=angle*w*w;
+    dir=vec2f(-.737369*dir.x-.67549*dir.y,.67549*dir.x-.737369*dir.y);
+  }
+  textureStore(occlusion,out,vec4f(min(.68,total*.175)*fade,blocked(o,z,n),abs(n.y)*fade,z));
+}
+`
+
+// Trace the light through the reconstructed depth rather than blurring
+// a bright spot into the clouds. Each ray stops at its first visible
+// surface. All taps in a column share the same, world-anchored air.
+export const shafts =
+  frame +
+  `
+@group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(3) var weather:texture_2d<f32>;
+@group(0) @binding(4) var linearRepeat:sampler;
+fn visibility(samplePoint:vec3f,reach:f32)->f32{
+  var shadow=0.;
+  for(var j=0;j<6;j++){
+    let k=f32(j+1);
+    let d=3.+reach*k*k*.0277;
+    let v=project(samplePoint+f.sun.xyz*d);
+    if(outside(v)){break;}
+    let diff=v.z-depthAt(vec2i(v.xy));
+    let w=smoothstep(.45,1.95,diff)*(1.-smoothstep(d*.32+2.,d*.95+5.,diff));
+    shadow=max(shadow,w*clearEdge(v.xy/f.extent.xy));
+  }
+  return 1.-shadow;
+}
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) gid:vec3u){
+  let out=vec2i(gid.xy);
+  if(any(out>=vec2i(textureDimensions(fog)))){return;}
+  let scale=i32(f.up.w);
+  let pt=nearPixel(out*scale+vec2i(scale/2));
+  let z=depthAt(pt);
+  let air=f.planet.y*(1.-smoothstep(2100.,8600.,f.sky.w));
+  if(air<.001||z<2.) {
+    textureStore(fog,out,vec4f(0.,0.,0.,min(z,60000.)));
+    return;
+  }
+  let line=sight(vec2f(pt)+.5);
+  let dir=normalize(line);
+  let limit=min(length(line)*z,1900.);
+  let stride=limit/18.;
+  let wind=f.haze.w*vec2f(1.7,-.71);
+  let daylight=smoothstep(-.04,.26,f.sun.y);
+  var transmission=1.;
+  var direct=0.;
+  var shafts=0.;
+  // Concentrate samples near the eye without varying them between frames.
+  for(var i=0;i<18;i++){
+    let u=(f32(i)+.5)/18.;
+    let dist=limit*u*(.25+.75*u);
+    let v=dir*dist;
+    let pos=f.eye.xyz+v;
+    let height=max(0.,pos.y+f.sky.w);
+    let uv=(f.site.xy+pos.x*f.site.zw+pos.z*f.basis.xy+height*f.basis.zw+wind)/2048.;
+    let plume=textureSampleLevel(weather,linearRepeat,uv,0.).rg;
+    let detail=textureSampleLevel(weather,linearRepeat,uv*4.+wind*.0005,0.).r;
+    let density=(.000042+.00056*exp(-height*.0048)*smoothstep(.23,.75,plume.r*.69+detail*.31))
+                 *exp(-height*.00056)*air;
+    let segment=stride*(.25+1.5*u);
+    let intercepted=transmission*(1.-exp(-density*segment));
+    var sun=1.;
+    if(daylight>0. && i<16){
+      sun=visibility(v,clamp(dist*.71,74.,550.));
+    }
+    direct+=sun*intercepted;
+    shafts+=(sun-.7)*intercepted*(1.-smoothstep(600.,1700.,dist));
+    transmission-=intercepted;
+  }
+  textureStore(fog,out,vec4f(1.-transmission,daylight*direct,daylight*shafts,min(z,60000.)));
+}
+`
+
+export const print =
+  frame +
+  `
+@group(0) @binding(2) var colorMap:texture_2d<f32>;
+@group(0) @binding(3) var shadeMap:texture_2d<f32>;
+@group(0) @binding(4) var hazeMap:texture_2d<f32>;
+@vertex fn vertex(@builtin(vertex_index) k:u32)->@builtin(position) vec4f{
+  return vec4f(vec2f(f32((k<<1u)&2u),f32(k&2u))*2.-1.,0.,1.);
+}
+fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
+  // Bilateral reconstruction protects a thin wing in front of the mist.
+  let sz=vec2i(textureDimensions(t));
+  let start=vec2i(floor(p));
+  let a=fract(p);
+  let sigma=.001+max(.56,z*.065);
+  var sum=vec4f(0.);
+  for(var i=0;i<4;i++){
+    let delta=vec2i(i&1,i>>1);
+    let tap=textureLoad(t,clamp(start+delta,vec2i(0),sz-1),0);
+    let w=select(1.-a,a,delta==vec2i(1));
+    let q=abs(tap.w-min(z,60000.))/sigma;
+    sum+=vec4f(tap.xyz,1.)*(w.x*w.y/(1.+q*q));
+  }
+  return sum.xyz/(sum.w+floorBias);
+}
+@fragment fn fragment(@builtin(position) at:vec4f)->@location(0) vec4f{
+  let p=vec2i(at.xy);
+  let source=textureLoad(colorMap,p,0).rgb;
+  let depth=depthAt(p);
+  let v=normalize(sight(at.xy));
+  var occ=vec3f(0.);
+  if(f.right.w==1.){
+    occ=textureLoad(shadeMap,p,0).xyz;
+  }else{
+    occ=resolve(shadeMap,(at.xy-1.5)*.5,depth,.043);
+  }
+  let fog=resolve(hazeMap,(at.xy-.5*f.up.w-.5)/f.up.w,depth,.013);
+  let cone=clamp(dot(f.sun.xyz,v),-1.,1.);
+  let phase=(1.-.46*.46)*pow(1.+.46*.46-.92*cone,-1.5);
+  let luma=dot(source,vec3f(.213,.715,.072));
+  let sunColor=mix(vec3f(1.,.49,.25),vec3f(1.,.89,.69),smoothstep(.04,.77,f.sun.y));
+  let influence=smoothstep(25.,140.,depth);
+  // The shared colour target includes unshadowed additive light,
+  // e.g. the engine core. Keep it when shading its recessed housing.
+  let light=smoothstep(.65,.974,max(source.r,max(source.g,source.b)));
+  let shadow=(occ.x*.94+occ.y*.63)*(1.-light);
+  var rgb=pow(source,vec3f(2.2));
+  rgb*=exp(-vec3f(1.34,1.11,.95)*shadow);
+  // Restore contrast in the middle distance before adding local air.
+  let span=f.sun.w*influence*(1.-smoothstep(1500.,7000.,depth));
+  let lit=smoothstep(.08,.61,luma);
+  rgb*=mix(vec3f(.65,.77,.91),vec3f(1.33,1.15,.91),lit)*span+1.-span;
+  let bounce=pow(f.haze.xyz,vec3f(2.2));
+  rgb=rgb*(1.-fog.x)+fog.x*bounce*vec3f(.105,.158,.192);
+  rgb+=sunColor*(fog.y*(.026+.051*phase)+fog.z*.19)*f.sun.w;
+  let middle=pow(max(rgb,vec3f(0.)),vec3f(1./2.2));
+  let bright=dot(middle,vec3f(.213,.715,.072));
+  let contrast=middle+(middle-.39)*middle*(1.-middle)*.72;
+  let result=mix(vec3f(bright),contrast,1.071);
+  return vec4f(mix(source,saturate(result),f.planet.w),1.);
+}
+`
