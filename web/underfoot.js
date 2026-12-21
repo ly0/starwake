@@ -4,7 +4,7 @@
 import * as T from 'three'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
-import { chartSpan, gridBasis, morphLo, morphHi } from './heightfield.js'
+import { chartSpan, gridBasis, planePoint, morphLo, morphHi } from './heightfield.js'
 import { hillShade, hillVertex, hillFragment } from './hillshade.js'
 import { rangeSheets } from './contours.js'
 import { fadeSunShadow } from './shadowfade.js'
@@ -324,38 +324,39 @@ function bedMaterial(shared) {
 }
 
 export const swellVertex = `
-// The two swell components have different wavelengths. Keep the long
-// crest on the 8 m grid, and let the fragment shader carry the ripples
-// beyond the last regularly sampled band.
-vec2 swellAmplitude(float spacing){
-  return vec2(.18,.24)*(1.-smoothstep(vec2(5.,2.),vec2(16.,12.),vec2(spacing)));
+// Both waves retain their full height for about three wavelengths.
+// Fade them over physical distance from the hull. A late strip can move
+// the terrain's detail centre without changing any shared wave sample.
+vec2 swellAmplitude(vec2 local){
+  return vec2(.18,.24)*(1.-smoothstep(vec2(235.,106.),vec2(695.,541.),vec2(length(local))));
 }
 vec2 swellPhase(vec2 at){
   return vec2(at.x*.081,at.y*.161-at.x*.08);
 }
-float surfaceSwell(vec3 at,mat3 axes,vec3 delta,float spacing,float collapse){
-  vec2 a=swellAmplitude(spacing);
-  if(collapse>0.){
-    // On a shared edge the parent draws a chord. Its midpoint is
-    // (sin(p-q)+sin(p+q))/2 = sin(p)*cos(q). Match that edge even
-    // when the old material chart has a different orientation.
-    vec2 q=swellPhase((axes*delta).xz);
-    a=mix(a,swellAmplitude(2.*spacing)*cos(q),collapse);
-  }
-  return dot(a,sin(swellPhase(at.xz)+vec2(starTime*1.43,starTime)));
+float surfaceSwell(vec3 at,mat3 axes,vec3 delta,vec2 local,float spacing,float collapse){
+  vec2 phase=swellPhase(at.xz)+vec2(starTime*1.43,starTime);
+  float wave=dot(swellAmplitude(local),sin(phase));
+  if(collapse<=0.)return wave;
+  if(spacing>=8.)return wave*(1.-collapse);
+  // The parent joins two endpoints with a straight line. Its endpoints
+  // have slightly different amplitudes as well as different phases.
+  vec2 q=swellPhase((axes*delta).xz);
+  float a=dot(swellAmplitude(local-delta.xz),sin(phase-q));
+  float b=dot(swellAmplitude(local+delta.xz),sin(phase+q));
+  return mix(wave,.5*(a+b),collapse);
 }
-
-float gridSwell(vec3 post,float invStep,float collapse,vec3 here,vec3 previous){
+float gridSwell(vec3 post,float invStep,float collapse,vec3 here,vec3 previous,vec2 center){
   if(invStep<=1./16.)return 0.;
   float spacing=1./invStep;
-  // Undo the planet projection before finding the odd posts. On the
-  // fixed diagonal an odd/odd post lies between (-d,-d) and (+d,+d).
-  vec2 grid=post.xz*(worldR/(worldR+post.y))*invStep;
-  vec2 halfEdge=mod(floor(grid+.5),2.)*spacing;
+  // Undo the sphere projection before addressing either grid, including
+  // on the fixed diagonal and at negative coordinates.
+  vec2 grid=floor(post.xz*(worldR/(worldR+post.y))*invStep+.5);
+  vec2 local=grid*spacing-center;
+  vec2 halfEdge=mod(grid,2.)*spacing;
   vec3 delta=vec3(halfEdge.x,0.,halfEdge.y);
-  float crest=surfaceSwell(here,stoneAxes,delta,spacing,collapse);
+  float crest=surfaceSwell(here,stoneAxes,delta,local,spacing,collapse);
   if(formerWeight>0.){
-    float old=surfaceSwell(previous,formerAxes,delta,spacing,collapse);
+    float old=surfaceSwell(previous,formerAxes,delta,local,spacing,collapse);
     crest=mix(crest,old,formerWeight);
   }
   return crest;
@@ -373,6 +374,7 @@ varying vec3 place,eyeDiff;
 uniform float starTime;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
+uniform vec2 seaCenter;
 ${swellVertex}
 void main(){
    float collapse=parentWeight(position);
@@ -382,7 +384,7 @@ void main(){
    p*=worldR/(worldR+bed.x);
    place=stoneAxes*p+bedOffset;
    formerPlace=formerAxes*p+formerOffset;
-   p.y+=gridSwell(position,parentVector.w,collapse,place,formerPlace);
+   p.y+=gridSwell(position,parentVector.w,collapse,place,formerPlace,seaCenter);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
    vec4 eye=viewMatrix*world;
@@ -506,6 +508,7 @@ export function terrainRing(c, light, props, grass) {
     slopeMap: { value: gravelSlopes() },
     canopy: { value: texture },
     clipCenter: { value: new T.Vector2() },
+    seaCenter: { value: new T.Vector2() },
     contactOrigin: { value: new T.Vector2() },
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
@@ -539,6 +542,7 @@ export function terrainRing(c, light, props, grass) {
   let textureHome, priorHome, seen, age, priorOrigin
   let remaining = 0,
     lastTime
+  let seaFrame
   const sheets = rangeSheets(c, root, material, water, shared, {
     grass,
     terrain(at) {
@@ -554,6 +558,7 @@ export function terrainRing(c, light, props, grass) {
       }
       priorOrigin = at
       const frame = gridBasis(at)
+      seaFrame = frame
       const axes = localFrame(at, frame)
       shared.stoneAxes.value.copy(localFrame(textureHome).transpose().multiply(axes))
       shared.bedOffset.value.fromArray(localPoint(basis(textureHome), c.R, at))
@@ -610,7 +615,10 @@ export function terrainRing(c, light, props, grass) {
     }
     shared.outerRange.value = sheets.extent(at)
     material.opacity = visibility * surfaceCover(h, rangeBearing(origin, at, c.R).range, chartSpan(c.R))
-    if (water) shared.filmOpacity.value = material.opacity
+    if (water) {
+      shared.seaCenter.value.fromArray(planePoint(seaFrame, c.R, at))
+      shared.filmOpacity.value = material.opacity
+    }
   }
   return {
     root,

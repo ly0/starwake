@@ -45,6 +45,7 @@ await game(
     console.log({ swell })
     assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)
     assert.ok(swell.crest[3] === 0 && swell.edge < 0.001 && swell.mid < 0.001)
+    assert.ok(swell.pin < 0.0001 && swell.far === 0)
 
     // A bright lake exposes an entire row of displaced surface samples
     // when two reserve pages use different spacings on the same edge.

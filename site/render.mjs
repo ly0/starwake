@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>熔岩湖的波纹</h2><p>从曙光星系的熔岩湖飞到雾杉谷海湾。拖动剖面图，看看远近两层波浪是怎样接上的。</p></div>${linkArrow(guide('lava-shore-301'),'看波浪对照图')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>飞过浅滩</h2><p>白天沿雾杉谷的山壁入湾，黄昏再飞一次。定住同一处波峰，看地形补载前后的高度。</p></div>${linkArrow(guide('shallows-302'),'飞向海湾')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
