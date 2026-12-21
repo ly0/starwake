@@ -1,0 +1,164 @@
+// Exercise the production scheduler on a reproducible clock. Chrome tests
+// cover the real worker, WebGL uploads and pixel continuity separately.
+import assert from 'node:assert/strict'
+import { groundCourse } from '../web/downlook.js'
+import { landWindow } from '../web/landwindow.js'
+import { fromPlane, gridBasis, levelCount, pitch, snapped, morphLo } from '../web/heightfield.js'
+import { apron, vergeEdge, vergeRings, vergeSize } from '../web/stand.js'
+
+const origin = [0, 0],
+  basis = gridBasis(origin)
+const world = { R: 6260000, chart: { air: 1 } }
+const shape = (2 * vergeRings + 1) ** 2
+const original = { Worker: globalThis.Worker, performance: globalThis.performance }
+let now, pending, lag, ordered, peak
+class DelayedWorker {
+  layers = []
+  latest = 0
+  posted = 0
+  outstanding = 0
+  postMessage({ trees, x, z, ref }) {
+    const k = Number(trees),
+      payload = { x, z }
+    peak[k] = Math.max(peak[k], ++this.outstanding)
+    if (!trees) {
+      // Same delta contract as heightCache. The queue must apply every
+      // intermediate parent movement, even if its image is never shown.
+      payload.changes = []
+      for (let i = 0; i < levelCount; i++) {
+        const u = snapped(x, pitch(i)),
+          v = snapped(z, pitch(i))
+        const prev = this.layers[i]
+        if (prev?.x === u && prev.z === v) continue
+        this.layers[i] = { x: u, z: v, i }
+        payload.changes.push(this.layers[i])
+      }
+    } else if (trees === 2) {
+      payload.cells = []
+      for (let i = -vergeRings; i <= vergeRings; i++)
+        for (let j = -vergeRings; j <= vergeRings; j++) {
+          const u = x + i * vergeSize,
+            v = z + j * vergeSize
+          if (this.prev && Math.max(Math.abs(u - this.prev.x), Math.abs(v - this.prev.z)) < vergeEdge)
+            continue
+          payload.cells.push({ x: u, z: v })
+        }
+    } else if (!this.prev) payload.soundings = { ref }
+    this.prev = payload
+    const delay = lag * (this.posted++ % 7 === 3 ? 1.8 : 0.93)
+    const arrival = now + delay + [0, 3, 1][k]
+    const due = ordered ? Math.max(arrival, this.latest) : arrival
+    this.latest = due
+    pending.push({ worker: this, due, data: { ref, payload } })
+  }
+  terminate() {
+    this.closed = true
+  }
+}
+function deliver(job) {
+  if (job.due > now + 1e-8) return true
+  job.worker.outstanding--
+  if (!job.worker.closed) job.worker.onmessage({ data: job.data })
+  return false
+}
+
+function fly(hz, velocity, course, path, stats) {
+  const air = landWindow(world, origin)
+  const dt = 1 / hz
+  let x = 0,
+    z = 0,
+    center
+  pending = []
+  // A verified cruise pose can be displayed for several frames during
+  // reconnection. The first actual strip must still cover that pose.
+  for (let i = -hz; i <= 12 * hz; i++) {
+    now = i * (1000 * dt)
+    pending = pending.filter(deliver)
+    const t = Math.max(0, i) * dt
+    let bearing = course,
+      speed = velocity
+    switch (path) {
+      case 'slalom':
+        bearing += 0.52 * Math.sin(1.2 * t)
+        break
+      case 'turn':
+        bearing += 0.87 * Math.sin(0.88 * t)
+        break
+      case 'orbit':
+        bearing += 0.74 * t
+        break
+      case 'climb':
+        speed *= (1 - 0.57 * Math.exp(-t / 2)) * (0.82 + 0.18 * Math.cos(0.881 * t))
+        bearing += 0.53 * Math.sin(1.2 * t)
+        break
+      case 'brake':
+        speed *= Math.min(1, Math.exp(-(t - 4) / 0.985))
+        bearing += Math.PI * (1 + Math.tanh(t - 5)) * 0.5
+        if (t > 6.3) speed = velocity * (1 - Math.exp(-(t - 6.3) * 0.63))
+    }
+    if (i > 0) {
+      x += speed * dt * Math.sin(bearing)
+      z += speed * dt * Math.cos(bearing)
+    }
+    const at = fromPlane(basis, world.R, x, z)
+    // Positive Z in the grid points south. Run half the passes in
+    // reverse thrust and use the same ground bearing as the compass.
+    const reverse = !ordered
+    const pose = {
+      phase: 'air',
+      height: 180,
+      yaw: (reverse ? 0 : Math.PI) - bearing,
+      groundSpeed: speed,
+      speed: reverse ? -speed : speed,
+    }
+    const track = { phase: pose.phase, dt, speed, course: groundCourse(pose, world) }
+    const frame = air.sample(at, { track, detail: true, close: true }, center)
+    if (!frame) {
+      assert.ok(i < 0 && !center, 'Missing terrain during a pass')
+      continue
+    }
+    const {
+      terrain,
+      green,
+      turf,
+      focus: [cx, cz],
+    } = frame
+    const { left, right, top, bottom } = terrain.bounds
+    center = { x: Math.max(left, Math.min(right, cx)), y: Math.max(top, Math.min(bottom, cz)) }
+    assert.equal(turf.cells.length, shape)
+    assert.ok(green.soundings)
+    if (i < 0) continue
+    const d = Math.hypot(center.x - x, center.y - z)
+    const trees = Math.hypot(x - green.x, z - green.z)
+    const grass = Math.max(Math.abs(x - turf.x), Math.abs(z - turf.z))
+    stats.ground = Math.max(stats.ground, d)
+    stats.trees = Math.max(stats.trees, trees)
+    stats.grass = Math.max(stats.grass, grass)
+    stats.frames++
+    if (d > morphLo * pitch(0) || trees > apron || grass > vergeEdge - 79) stats.outside++
+  }
+  stats.flights++
+  air.cancel()
+  assert.ok(pending.every(({ worker }) => worker.closed))
+}
+
+const stats = { flights: 0, frames: 0, ground: 0, trees: 0, grass: 0, outside: 0 }
+peak = [0, 0, 0]
+try {
+  globalThis.Worker = DelayedWorker
+  globalThis.performance = { now: () => now }
+  const full = process.argv.includes('--sweep')
+  for (const hz of full ? [24, 30, 60, 120] : [24, 60])
+    for (lag of full ? [34, 135, 205, 275, 326, 345] : [135, 345])
+      for (const v of [280, 510])
+        for (const course of full ? [0, 0.12, 0.58, 1.29, 2.19, 3.6] : [0.12, 1.29])
+          for (const path of ['straight', 'slalom', 'turn', 'orbit', 'climb', 'brake'])
+            for (ordered of [true, false]) fly(hz, v, course, path, stats)
+} finally {
+  globalThis.performance = original.performance
+  if (original.Worker === undefined) delete globalThis.Worker
+  else globalThis.Worker = original.Worker
+}
+console.log({ ...stats, peak })
+assert.equal(stats.outside, 0)
+assert.ok(peak[0] <= 16 && peak[1] <= 4 && peak[2] <= 8)

@@ -91,6 +91,10 @@ function miss({ left, right, top, bottom }, x, z) {
   return dx * dx + dz * dz
 }
 
+// At 500 m/s the leading 0.61 seconds can span five fine cells.
+// A diagonal can update either axis and several parent grids in turn.
+// Keep the full set of in-flight replies through a burst, sharing levels.
+export const flightQueueLimit = 16
 export function clipQueue() {
   let latest, active, endpoint
   const waiting = [],
@@ -144,7 +148,7 @@ export function clipQueue() {
     latest = layers
     endpoint = { x: x ?? layers[0].x, z: z ?? layers[0].z }
     waiting.push({ layers, bounds: clipBounds(layers) })
-    if (waiting.length > 8) waiting.shift()
+    if (waiting.length > flightQueueLimit) waiting.shift()
   }
   function take(x, z, actualX = x, actualZ = z) {
     let best = -1,

@@ -65,8 +65,8 @@ await game(
     await p.evaluate(async (chart) => {
       const { landscape } = await import('./landscape.js')
       const { offsetPoint, rangeBearing, smooth, flightSpan } = await import('./crust.js')
-      const { chartSpan, gridBasis, planePoint } = await import('./heightfield.js')
-      const { vergeEdge } = await import('./stand.js')
+      const { chartSpan, gridBasis, planePoint, pitch, morphLo } = await import('./heightfield.js')
+      const { apron, vergeEdge } = await import('./stand.js')
       let delayed = false,
         arrivals = 0
       const NativeWorker = window.Worker
@@ -77,7 +77,9 @@ await game(
           this.addEventListener('message', (e) => {
             if (!delayed) return
             e.stopImmediatePropagation()
-            const lag = (arrivals++ % 7 === 3 ? 135 : 70) * (delayed === 'boost' ? 2 : 1)
+            const slow = arrivals++ % 7 === 3
+            const lag =
+              delayed === 'coast' ? (slow ? 590 : 305) : (slow ? 135 : 70) * (delayed === 'boost' ? 2 : 1)
             setTimeout(() => this.onmessage?.(e), lag)
           })
         }
@@ -375,6 +377,50 @@ await game(
             ...compare(a, b),
           }
         },
+        async coast() {
+          // Start at speed with one held pose, then turn through the
+          // next tangent frame. Count every frame, including the first.
+          const speed = 510,
+            dt = 1 / 60,
+            yaw = 0.134
+          const dist = chartSpan(chart.radius) - 2100
+          let x = dist * Math.sin(yaw),
+            z = dist * Math.cos(yaw)
+          view.reset()
+          frame(chartSpan(chart.radius) * 3, 0, 400, true)
+          frame(0, 0, 260, true)
+          let changes = 0,
+            previous,
+            peak = 0,
+            frames = 0,
+            outside = 0
+          delayed = 'coast'
+          arrivals = 0
+          for (let i = -36; i < 523; i++) {
+            await new Promise(requestAnimationFrame)
+            const a = yaw + 0.42 * Math.sin((Math.max(0, i - 0.5) * speed * dt - 200) * 0.0018)
+            if (i > 0) {
+              x += speed * dt * Math.sin(a)
+              z += speed * dt * Math.cos(a)
+            }
+            const at = offsetPoint(home.at, x, z, chart.radius)
+            const h = view.c.level(at) + 70
+            const v = frame(x, z, h, i === -36, a, 15400 + i * dt, i !== -36, speed)
+            if (i < 0) continue
+            if (!view.groundReady() || !v.origin || !v.trees || !v.grass) throw Error('Lost coast')
+            if (previous && v.origin !== previous) changes++
+            previous = v.origin
+            const [u, w] = planePoint(gridBasis(v.origin), chart.radius, at)
+            const fine = Math.hypot(u - v.center[0], w - v.center[1])
+            const tree = Math.hypot(u - v.trees[0], w - v.trees[1])
+            const turf = Math.max(Math.abs(u - v.grass[0]), Math.abs(w - v.grass[1]))
+            peak = Math.max(peak, fine)
+            if (fine > morphLo * pitch(0) || tree > apron || turf > vergeEdge - 79) outside++
+            frames++
+          }
+          delayed = false
+          return { frames, changes, arrivals, peak, outside }
+        },
         async fly(late = false) {
           const boost = late === 'boost'
           const frames = boost ? 600 : 360
@@ -541,6 +587,12 @@ await game(
       assert.equal(s.end, 0)
       assert.ok(s.worst < 0.03 && s.peak < 1 && s.spike < 0.15)
     }
+    const coast = await p.evaluate(() => window.walk.coast())
+    console.log({ coast })
+    assert.equal(coast.frames, 523)
+    assert.equal(coast.changes, 1)
+    assert.ok(coast.arrivals > 100)
+    assert.equal(coast.outside, 0)
     await p.evaluate(() => window.walk.dispose())
   },
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },

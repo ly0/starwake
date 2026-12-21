@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>悬停在山脊上方</h2><p>飞到雾杉谷西北的山脊上空。保持悬停，轻按 I 和 K 升降，观察船影在山坡上移动，再加速飞向海湾。</p></div>${linkArrow(guide('ridge-284'),'对照悬停视角')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>沿林线加力转弯</h2><p>从雾杉谷起飞，在开阔处加速转弯，再按 X 制动。看看船下的坡面和前方的树林如何提前载入。</p></div>${linkArrow(guide('treeline-285'),'对照低空飞行')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

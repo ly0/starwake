@@ -15,6 +15,7 @@ import {
   saturate,
   headingDelta,
 } from './crust.js'
+import { groundCourse } from './downlook.js'
 import { chaseCamera } from './chase.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
@@ -228,6 +229,7 @@ export async function landscape(canvas, chart, kin) {
         target: state.target,
         auto: state.auto,
         speed,
+        course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
         dt: first || follow ? 0 : dt,
       },
       t,

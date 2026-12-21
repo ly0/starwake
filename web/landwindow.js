@@ -1,5 +1,6 @@
+import { offsetPoint } from './crust.js'
 import { heightCache, gridBasis, planePoint } from './heightfield.js'
-import { flightLead, clipQueue, clipFocus, flareLead } from './flightlead.js'
+import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit } from './flightlead.js'
 import {
   forestCache,
   standIndex,
@@ -46,7 +47,7 @@ function channel(c, zone, trees, lag = 0) {
         const job = jobs.find((j) => j.ref === data.ref)
         if (!job) return
         const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < 0.4) lag = Math.max(elapsed, lag * 0.989)
+        if (elapsed > 0 && elapsed < 0.85) lag = Math.max(elapsed, lag * 0.989)
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -73,9 +74,10 @@ function channel(c, zone, trees, lag = 0) {
   return {
     request,
     latency: () => lag,
-    // Allow a cold in-flight connection to request a few strips before
-    // its first timing sample. Keep three display frames for GPU upload.
-    lead: (inFlight) => Math.min(0.41, (lag || (inFlight ? 0.18 : 0)) * 1.035 + 0.052),
+    // A reconnect can start at cruise speed before the first timing
+    // sample. Once replies arrive use measured seconds plus upload time.
+    // Entry has a known route and a separate, shorter prediction window.
+    lead: (inFlight) => Math.min(inFlight ? 0.61 : 0.41, (lag || (inFlight ? 0.45 : 0)) * 1.035 + 0.052),
     ready,
     target: () => jobs.at(-1),
     has: (x, z) => jobs.some((q) => q.x === x && q.z === z),
@@ -123,15 +125,32 @@ export function landWindow(c, zone, previous) {
     const stream = !force && track?.dt > 0 && !!(center || air)
     motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed)
     const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
-    const ahead = (seconds, limit) =>
-      end ? flareLead(x, z, end, track.speed, seconds, limit) : motion.ahead(seconds, limit)
-    const [gx, gz] = ahead(ground.lead(air), entry ? 600 : 226)
+    function ahead(source, visible, limit) {
+      // Acquire the patch under the aircraft before forecasting. Never
+      // expose a leading snapshot as the first frame on a cold connection.
+      if (!visible && !source.target()) return [x, z]
+      const seconds = source.lead(air)
+      if (end) return flareLead(x, z, end, track.speed, seconds, limit)
+      const p = motion.ahead(seconds, limit)
+      // On a held network sample there is no displacement to measure.
+      // Use the instrument track (wind, reverse and side jets included)
+      // until two distinct displayed positions are available again.
+      if (stream && air && track.speed > 0 && p[0] === x && p[1] === z && Number.isFinite(track.course)) {
+        const d = Math.min(track.speed * seconds, limit)
+        return planePoint(
+          plane,
+          c.R,
+          offsetPoint(at, d * Math.sin(track.course), d * Math.cos(track.course), c.R),
+        )
+      }
+      return p
+    }
+    const [gx, gz] = ahead(ground, terrain, entry ? 600 : 384)
     if (stream && (!entry || end)) {
-      // Before the initial reply a new frame may also have to carry
-      // a coarser level through a corner. Give it the entry queue until
-      // it is on screen, then return to the shorter cruise queue.
-      const capacity = entry || !center ? 12 : 7
-      for (let i = 0; i < (entry ? 2 : 1); i++) {
+      // Even at 24 Hz we can request one strip on each axis through
+      // a corner. The worker still only receives changed footprints.
+      const capacity = air ? flightQueueLimit : 12
+      for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
         const path = forecast.next(x, z, gx, gz, pending, entry)
         if (!path) break
@@ -142,12 +161,14 @@ export function landWindow(c, zone, previous) {
       ground.request(gx, gz, force, stream ? 7 : 1)
     }
     if (detail) {
-      const [u, v] = ahead(plants.lead(air), end ? 280 : 127).map(standIndex)
-      if (force || (!plants.has(u, v) && !stands.has(u, v))) plants.request(u, v, force, stream ? 2 : 1)
+      const [u, v] = ahead(plants, green, end ? 280 : standSize * 1.5).map(standIndex)
+      if (force || (!plants.has(u, v) && !stands.has(u, v)))
+        plants.request(u, v, force, stream ? (air ? 4 : 2) : 1)
     }
     if (close) {
-      const [u, v] = ahead(grass.lead(air), 112).map(vergeIndex)
-      if (force || (!grass.has(u, v) && !meadows.has(u, v))) grass.request(u, v, force, stream ? 3 : 1)
+      const [u, v] = ahead(grass, turf, vergeEdge - vergeSize / 2).map(vergeIndex)
+      if (force || (!grass.has(u, v) && !meadows.has(u, v)))
+        grass.request(u, v, force, stream ? (air ? 8 : 3) : 1)
     }
 
     drain()
