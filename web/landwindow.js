@@ -26,7 +26,7 @@ import {
 
 // A 1.25 s result can first be seen 1.4 s after dispatch at five
 // frames per second. Ignore longer delays from a suspended tab.
-const maxSampleAge = 1.5
+export const maxSampleAge = 1.5
 const tick = flightTickMs / 1000
 const delayedLead = 1.3
 const strip = shift * pitch(0)
@@ -188,7 +188,8 @@ export function landWindow(c, zone, previous) {
   let terrain, green, turf, visiblePage
   let initialWait = 0,
     held = 0,
-    previousSpeed = 0
+    previousSpeed = 0,
+    reacquiring = false
   function drain() {
     while (ground.ready()) forecast.push(ground.take())
     while (plants.ready()) stands.push(plants.take())
@@ -234,10 +235,15 @@ export function landWindow(c, zone, previous) {
   }
   function sample(at, { detail, close, force, track, finalRange, target }, center, warming = false) {
     // Keep synchronous fallback sampling on the visible path only.
-    if (track?.background && (ground.failed() || plants.failed() || grass.failed())) return
+    if (track?.background && (ground.failed() || plants.failed() || grass.failed())) return null
     const [x, z] = planePoint(plane, c.R, at)
+    // Once the display budget has expired, a late reply can still put
+    // the correct ground under the ship in one frame. Do not ease the
+    // clipmap across kilometres of terrain the crew never flew through.
+    if (force || track?.phase !== 'air') reacquiring = false
+    else if (track.rejoin && !track.dt) reacquiring = true
     const focus =
-      !force && center && (track?.phase === 'air' || finalRange)
+      !force && !reacquiring && center && (track?.phase === 'air' || finalRange)
         ? clipFocus(x, z, center, track.speed, track.dt)
         : null
     const aim = focus || [x, z]
@@ -350,15 +356,15 @@ export function landWindow(c, zone, previous) {
       }
     }
     if (stream && (!entry || end)) {
-      // Normally step through both sides of a corner. A slow frame can
-      // travel several strips. Keep the first intermediate request, then
-      // send the endpoint before it moves again. Only deltas are sent.
+      // A slow frame or a resumed flight can travel several strips.
+      // Keep the first intermediate request, then send the endpoint
+      // before the backlog of corner strips outruns a new chart.
       const capacity = air ? slots.ground : 12
       for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
         const count = ground.pending()
         const path =
-          i === 1 && sparse
+          i === 1 && (sparse || track.rejoin)
             ? forecast.needed(gx, gz, pending) && [gx, gz]
             : forecast.next(x, z, gx, gz, pending, entry, count, margin)
         if (!path) break
@@ -404,6 +410,10 @@ export function landWindow(c, zone, previous) {
     green = stands.take(x, z, coverage.wide, coverage.rapid) || green
     turf = meadows.take(x, z, coverage.wide, coverage.rapid) || turf
     if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return
+    if (reacquiring) {
+      const { left, right, top, bottom } = terrain.bounds
+      if (x >= left && x <= right && z >= top && z <= bottom) reacquiring = false
+    }
     // The first reply references the launch position. Wait for the
     // trailing strips too. Leave room for turns after the handover.
     // During a reconnect there is no previous image to hold. Bound the
@@ -413,9 +423,18 @@ export function landWindow(c, zone, previous) {
       const b = terrain.bounds
       const margin = warming ? 0 : 40
       if (x < b.left - margin || x > b.right + margin || z < b.top - margin || z > b.bottom + margin) return
-      // Keep a full strip beyond the visible trees and grass (79 m).
-      if (detail && Math.hypot(x - green.x, z - green.z) > apron - standSize) return
-      if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - vergeReach - vergeSize) return
+      // A chart handover keeps a spare strip beyond the visible trees
+      // and grass. On re-entry we can use every loaded cell immediately.
+      // Tree coverage is circular, while the meadow is a square.
+      const live = track?.rejoin
+      if (detail && Math.hypot(x - green.x, z - green.z) > apron + (live ? green.buffer || 0 : -standSize))
+        return
+      if (close) {
+        const dx = Math.abs(x - turf.x),
+          dz = Math.abs(z - turf.z)
+        const d = live ? Math.max(dx, dz) : Math.hypot(dx, dz)
+        if (d > vergeEdge - vergeReach + (live ? turf.buffer || 0 : -vergeSize)) return
+      }
     }
     visiblePage = renderWindow(terrain, aim[0], aim[1], visiblePage)
     return { terrain: visiblePage, green, turf, focus: aim }

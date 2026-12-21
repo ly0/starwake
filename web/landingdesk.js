@@ -103,6 +103,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     observer = 0,
     shown = 0,
     prefetchFailed = false,
+    deferredAt,
     generation = 0,
     waiting = false
   let raf,
@@ -169,6 +170,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     page = lastRadio = warning = ''
     observer = 0
     shown = warnUntil = 0
+    deferredAt = undefined
     hudVisible = true
   }
   function open(c) {
@@ -293,26 +295,32 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     const q = state ? track.pose(now) : hangar
     try {
-      view.render(q, now / 1000, { cut: !shown, preload: s.landPreload })
-      if (!ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
+      const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload })
+      if (drawn === false) deferredAt ??= now
+      else deferredAt = undefined
+      if (drawn !== false && !ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
         ready = true
         el('.da-link').hidden = true
         root.classList.add('da-ready')
         if (!state) updateList()
       }
-      if (hud && hudVisible && state) hud.draw(q, view, now / 1000, observer)
+      if (hud && hudVisible && state)
+        hud.draw(q, view, now / 1000, observer, deferredAt == null ? undefined : now - deferredAt)
     } catch (e) {
       failure(e)
       return
     }
-    shown = now
-    prefetchFailed = false
+    if (deferredAt == null) {
+      shown = now
+      prefetchFailed = false
+    }
     raf = requestAnimationFrame(draw)
   }
   function attachCamera(canvas) {
     const hit = (e) => {
       if (
         !state ||
+        deferredAt != null ||
         page ||
         observer ||
         !hudVisible ||

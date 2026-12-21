@@ -1,4 +1,5 @@
 import { icon, escapeHTML as esc } from './icons.js'
+import { flightTickMs } from './flightbuffer.js'
 import { steering, groundCourse } from './downlook.js'
 import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
 import { flightProgram, acceptsControls } from './flightprogram.js'
@@ -382,7 +383,12 @@ export function landingHUD(box, plan) {
   const program = $('.da-program'),
     rail = $('.da-rail')
   const sticks = [...box.querySelectorAll('[data-stick]')]
-  let sample = 0
+  let sample = 0,
+    recovering = false,
+    phase
+  function showPhase() {
+    put('phase', recovering && box.dataset.phase === 'air' ? '飞行中 · 地表更新' : phase)
+  }
   function showLeg(s, leg) {
     const fresh = box.dataset.phase !== s.phase || program.hidden
     box.classList.toggle('da-guided', !!leg)
@@ -417,7 +423,8 @@ export function landingHUD(box, plan) {
     director.update(s)
     box.dataset.phase = s.phase
     box.classList.toggle('da-watching', !!animal)
-    put('phase', s.phase === 'air' && !surveyed ? '高空飞行' : phases[s.phase])
+    phase = s.phase === 'air' && !surveyed ? '高空飞行' : phases[s.phase]
+    showPhase()
     put('coords', position(s.at, low ? 4 : 2))
     put(
       'link',
@@ -576,8 +583,18 @@ export function landingHUD(box, plan) {
         y = ((clientY - rect.top) * scope.clientHeight) / rect.height
       return hits.find((q) => x >= q.left && x <= q.right && y >= q.y - 17 && y <= q.y + 19)?.k
     },
-    draw(s, view, t, observing) {
-      if (observing) hits.length = 0
+    draw(s, view, t, observing, deferredMs) {
+      // An old view cannot project fresh contacts. Keep the compass,
+      // radar and terrain profile live, and skip notices for fast replies.
+      const waiting = deferredMs != null
+      if (scope.hidden !== waiting) scope.hidden = waiting
+      const showRecovery = waiting && deferredMs >= flightTickMs
+      if (recovering !== showRecovery) {
+        recovering = showRecovery
+        $('.da-place').classList.toggle('da-recovering', recovering)
+        showPhase()
+      }
+      if (observing || waiting) hits.length = 0
       if (!observing) {
         const target = steering(s, view.c)
         // Canvas text resolves fonts against the document. Finish the
@@ -589,7 +606,7 @@ export function landingHUD(box, plan) {
           radar(s)
           sample = t
         }
-        markers(s, view, t)
+        if (!waiting) markers(s, view, t)
         director.draw(s, view, t, target, resized)
         resized = false
         put('heading', heading(s.yaw))

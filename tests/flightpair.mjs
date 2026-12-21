@@ -101,6 +101,7 @@ export async function pairedFlight({
   const queued = new Set()
   let tick = 0,
     delayed = false,
+    holds = 0,
     delivered = 0
   function timed(callback) {
     // Only the synchronous frame and delivery callbacks use the test
@@ -154,6 +155,7 @@ export async function pairedFlight({
           else delay = sent++ % 7 === 3 ? 0.25 : 0.11
         }
         if (stagger) delay += [0, 0.003, 0.001][Number(msg.trees)]
+        if (pause?.frozen && tick >= 100 + warm + pause.end) delay = pause.reply / 1000
         const due = tick + (delayed ? Math.ceil(delay * hz - 1e-8) : 1)
         const job = { worker: this, delayed, due }
         job.ready = new Promise((resolve) => {
@@ -342,19 +344,26 @@ export async function pairedFlight({
         force: !planeTrack && j === first,
         cut: j === first,
       }
+      let waiting = false
       for (const [i, view] of views.entries()) {
         delayed = i === 0
         if (hidden && delayed) {
-          // Only the radio continues on the hidden side. By the time a
+          // A frozen tab receives nothing. For a hidden tab, by the time a
           // position is drawn it is about one fix behind the live sample.
-          if (j % interval === 0) {
+          if (!pause.frozen && j % interval === 0) {
             const fix = { ...pose(j + interval), tick: state.tick + 1 }
             timed(() => view.prefetch(fix))
           }
           continue
         }
-        timed(() => view.render(state, (planeTrack ? 90 : 900) + j / hz, options))
-        if (j < 0 || (pause && j < pause.end)) continue
+        const rendered = timed(() => view.render(state, (planeTrack ? 90 : 900) + j / hz, options))
+        if (rendered === false) {
+          if (!pause?.frozen || !delayed || j !== pause.end + holds)
+            throw Error('Postponed a continuous frame')
+          waiting = true
+          holds++
+        }
+        if (waiting || j < 0 || (pause && j < pause.end)) continue
         const gl = view.gl.getContext()
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
         if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
@@ -373,10 +382,11 @@ export async function pairedFlight({
         previous[i] = center.slice()
         offset[i] = Math.max(offset[i], Math.hypot(x - center[0], z - center[1]))
       }
-      if (j >= (pause?.end || 0)) compare()
+      if (!waiting && j >= (pause?.end || 0)) compare()
     }
     return {
-      frames: frames - (pause?.end || 0),
+      holds,
+      frames: frames - (pause?.end || 0) - holds,
       delivered,
       offset,
       step,

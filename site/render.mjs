@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>切回驾驶舱时的山坡</h2><p>从雾杉谷上空飞向湖岸。拖动分界线，看看切回标签页时谷底的那排树。</p></div>${linkArrow(guide('resume-315'),'对照两版画面')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>恢复低空飞行与制动</h2><p>停顿后回到雾杉谷上空。读懂地表更新提示，检查前方净空，在湖岸前减速悬停。</p></div>${linkArrow(guide('rejoin-316'),'查看制动步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

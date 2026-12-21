@@ -100,6 +100,45 @@ for (const hz of [30, 60, 90, 120, 144]) {
   console.log(replay(hz), replay(hz, true))
 }
 
+// The simulation continues while a blocked renderer accumulates packets.
+// Display the old fix once on wake, then drain the entire socket backlog.
+// The clock must rejoin the current two fixes, not replay a sliding queue.
+function backlog(count, spacing, split) {
+  const track = flightBuffer()
+  const first = 8
+  for (let i = 0; i <= first; i++) {
+    track.record(packet(i), i * 200)
+    track.pose(i * 200)
+  }
+  const last = first + count
+  const wake = last * 200
+  close(metres(track.pose(wake - 1)), first * 60)
+  for (let i = first + 1; i <= last; i++) {
+    const received = wake + (i - first - 1) * spacing
+    track.record(packet(i), received)
+    if (split && i < last && (i - first) % 4 === 0) {
+      const x = metres(track.pose(received))
+      assert.ok(x <= i * 60 + 1e-6)
+    }
+  }
+  const end = wake + (count - 1) * spacing
+  let prev = metres(track.pose(end))
+  close(prev, (last - 1.21) * 60)
+  for (let j = 1; j <= 60; j++) {
+    const t = end + (j * 1000) / 60
+    if (j % 12 === 0) track.record(packet(last + j / 12), t)
+    const q = track.pose(t)
+    const x = metres(q)
+    close(x - prev, 5)
+    close(metres(q.life[0]), x)
+    close(metres(q.traffic[0]), x)
+    prev = x
+  }
+  return (last * 60 + 300 - prev) / 0.3
+}
+for (const count of [8, 19, 38, 150])
+  for (const step of [0, 0.25, 1]) for (const split of [false, true]) close(backlog(count, step, split), 242)
+
 // A steady great-circle course through either pole changes the compass
 // heading by half a turn without changing the direction of the aircraft.
 function meridian(from, dx, dy, r) {

@@ -266,19 +266,21 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       if (ready && (dist >= limit || overlapTime >= leadTime)) {
         promote(next)
         next = null
-        if (!background) return publish(ready)
-        return
+        return background ? true : publish(ready)
       }
     }
     const visible = !background && origin === active.zone
     const page = active.sample(at, options, visible ? center : null, background)
-    if (page && !background) return publish(page)
+    // Only a pending worker warrants a wait. A failed one needs its
+    // foreground fallback, which a background probe cannot run.
+    if (background) return page === null ? undefined : !!page
+    if (page) return publish(page)
   }
   function nearMeadow(at, h, track, force) {
     // Keep sampling across a ravine for up to one slow worker round trip.
     // Drawing still stops at the vegetation ceiling.
-    if (force || !track?.dt || track.phase !== 'air' || h >= 2500) meadowTime = 0
-    else meadowTime = Math.max(0, meadowTime - track.dt)
+    if (force || track?.phase !== 'air' || h >= 2500 || (!track.dt && !track.background)) meadowTime = 0
+    else if (track.dt) meadowTime = Math.max(0, meadowTime - track.dt)
     const grassy = (c.terrain === 7 || c.terrain === 0) && h < 2500
     const near = grassy && (h < vergeCeiling + 650 || h - c.level(at) < 650)
     if (near && track?.phase === 'air') meadowTime = 1.5
@@ -325,11 +327,14 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   return {
     update,
-    prefetch(at, h, track) {
+    prefetch(at, h, track, rejoin = false) {
       if (!origin || typeof Worker === 'undefined') return
       // Advance only the bounded worker queues, including their overlap
       // at a chart boundary. Publish a complete page on the next draw.
-      prepare(at, true, false, { ...track, background: true }, nearMeadow(at, h, track))
+      // A zero-duration recovery probe should not expire the grass
+      // reserve over a deep valley before the first actual frame.
+      const warm = { ...track, background: true, rejoin }
+      return prepare(at, true, false, warm, nearMeadow(at, h, warm))
     },
     prime(at, preload = false) {
       if (c.solid) prepare(at, true, false, { preload })

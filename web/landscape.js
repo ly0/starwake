@@ -17,9 +17,10 @@ import {
 } from './crust.js'
 import { groundCourse } from './downlook.js'
 import { flightTickMs } from './flightbuffer.js'
-import { pitch, shift } from './heightfield.js'
+import { morphLo, pitch, shift } from './heightfield.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
+import { maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -81,7 +82,9 @@ export async function landscape(canvas, chart, kin) {
     prepared = false,
     previous = 0,
     lastAt,
-    prefetched
+    prefetched,
+    recoverUntil,
+    lastProbe
   let tilt = 0,
     look = 0,
     scale = 1,
@@ -227,6 +230,31 @@ export async function landscape(canvas, chart, kin) {
     const elapsed = Math.max(0, t - previous)
     const dt = Math.min(0.15, elapsed)
     const first = previous === 0 || options.cut
+    // A suspended main thread can draw once at its old fix before the
+    // queued packets arrive. Detect the gap on the flight clock even
+    // if the frame itself is short. A normal turn never enters this path.
+    const jumped =
+      !first &&
+      !options.force &&
+      !follow &&
+      c.solid &&
+      h < 6700 &&
+      state.phase === 'air' &&
+      lastAt?.phase === 'air' &&
+      state.ref === lastAt.ref &&
+      state.tick - lastAt.tick > 2 &&
+      rangeBearing(lastAt.at, a, c.R).range > morphLo * pitch(0)
+    if (jumped) {
+      // A tab can keep receiving fixes even while its workers are stalled.
+      // Check actual coverage before moving the view. Request the hull
+      // first, track it while waiting, and stop at the worker age limit.
+      recoverUntil ??= t + maxSampleAge
+      const step = lastProbe == null ? 0 : Math.min(0.4, Math.max(0, t - lastProbe))
+      lastProbe = t
+      if (t < recoverUntil && ring.prefetch(a, h, groundTrack(state, options.preload, step), true) === false)
+        return false
+    }
+    recoverUntil = lastProbe = undefined
     previous = t
     lastAt = focus
     prefetched = null
@@ -257,7 +285,7 @@ export async function landscape(canvas, chart, kin) {
     const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
     // The camera damper clips a long frame. Terrain forecasts use
     // the elapsed time between actual fixes, up to a missed tick.
-    const interval = first || follow ? 0 : Math.min(elapsed, 0.4)
+    const interval = first || follow ? 0 : jumped ? 0.4 : Math.min(elapsed, 0.4)
     ring.update(a, h, options.force, follow, groundTrack(state, options.preload, interval, follow), t)
     if (follow || options.camera) chase.reset()
     const elevation =

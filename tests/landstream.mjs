@@ -14,6 +14,7 @@ import { facets } from './outcrop.mjs'
 import { checkCoverage, airSweep } from './aircolumn.mjs'
 import { checkStream, entryPixels } from './entryflow.mjs'
 import { cameraSurvey } from './chase.mjs'
+import { chartSpan } from '../web/heightfield.js'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
 await game(
@@ -30,7 +31,11 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
-    if (process.argv.includes('--resume')) return checkResume(p, chart)
+    if (process.argv.includes('--resume') || process.argv.includes('--rejoin')) {
+      if (process.argv.includes('--resume')) await checkResume(p, chart)
+      if (process.argv.includes('--rejoin')) await checkResume(p, chart, true)
+      return
+    }
     if (process.argv.includes('--slow')) return checkTurns(p, chart, false, true)
     if (process.argv.includes('--turns')) return checkTurns(p, chart, true)
     const passes = [
@@ -872,16 +877,23 @@ function turnTrack(hz, frames, velocity, course, path, cadence, x = 0, z = 0) {
 // Compare the first two seconds after drawing resumes with an uninterrupted
 // view at the same coordinates. A missing stand can occupy a large patch of
 // the screen even when the slope and camera are already in the right place.
-async function checkResume(p, chart) {
+async function checkResume(p, chart, frozen = false) {
   const hz = 20
-  const pause = { start: 2 * hz, end: 2 * hz + 19 * (hz / 5) }
+  const pause = { start: 2 * hz, end: 2 * hz + 19 * (hz / 5), frozen }
   const frames = pause.end + 2 * hz
-  for (const [velocity, course, path, cadence, bursts] of [
-    [290, 1.977, 'slide', 9, true],
-    [510, 0.58, 'bank', 16, false],
-    [510, 4.72, 'rudder', 7, true],
-    [475, 0.58, 'slide', 7, false],
-  ]) {
+  const passes = [
+    [290, 1.977, 'slide', 9, true, 50],
+    [510, 0.58, 'bank', 16, false, 100],
+    [510, 4.72, 'rudder', 7, true, 150],
+    [475, 0.58, 'slide', 7, false, 200],
+  ]
+  // An interrupted radio never had a chance to prepare the turn.
+  // Repeat with the same real workers held much longer after wakeup.
+  if (frozen)
+    for (const delay of [450, 1250])
+      for (const leg of passes.slice(0, 4)) passes.push([...leg.slice(0, 5), delay])
+  for (const [velocity, course, path, cadence, bursts, delay] of passes) {
+    pause.reply = frozen ? delay : 0
     const pass = await p.evaluate(pairedFlight, {
       chart,
       speed: velocity,
@@ -892,12 +904,47 @@ async function checkResume(p, chart) {
       stagger: true,
       pause,
     })
-    console.log({ velocity, path, bursts, pass })
-    assert.equal(pass.frames, 2 * hz)
+    console.log({ velocity, path, bursts, delay: pause.reply, pass })
+    assert.equal(pass.frames + pass.holds, 2 * hz)
+    if (frozen) {
+      assert.ok(
+        pass.holds >= Math.round((pause.reply * hz) / 1000) &&
+          pass.holds <= Math.round((pause.reply * hz) / 1000) + 4,
+      )
+    } else assert.equal(pass.holds, 0)
     assert.equal(pass.contrast, pass.frames)
     assert.deepEqual(pass.outside, [0, 0])
-    assert.ok(pass.delivered > 100 && pass.offset.every((v) => v < 0.01))
+    assert.ok(pass.delivered > (frozen ? 60 : 100) && pass.offset.every((v) => v < 0.01))
     assert.ok(pass.peak < 16 && pass.cluster < 8 && pass.total < pass.frames * 2)
+  }
+  if (!frozen) return
+  // Cross the tangent grid boundary during the suspension or while
+  // waiting for the first reply. The two grids have independent origins.
+  const speed = 475
+  for (const distance of [2630, 3130]) {
+    const weave = Array.from({ length: frames + hz }, (_, i) => ({
+      x: chartSpan(chart.radius) - distance + (i * speed) / hz,
+      z: 0,
+      yaw: Math.PI / 2,
+      groundSpeed: speed,
+      side: 0,
+    }))
+    const handoff = await p.evaluate(pairedFlight, {
+      chart,
+      speed,
+      clearance: 70,
+      weave,
+      weaveHz: hz,
+      stagger: true,
+      pause: { ...pause, reply: 1250 },
+    })
+    console.log({ distance, handoff })
+    assert.equal(handoff.frames + handoff.holds, 2 * hz)
+    assert.ok(handoff.holds >= 1.25 * hz && handoff.holds <= 1.4 * hz)
+    assert.equal(handoff.contrast, handoff.frames)
+    assert.deepEqual(handoff.outside, [0, 0])
+    assert.ok(handoff.offset.every((v) => v < 0.01))
+    assert.ok(handoff.peak < 32 && handoff.cluster < 16)
   }
 }
 

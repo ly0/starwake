@@ -1582,6 +1582,11 @@
     margin-top: 2px;
   }
 }
+@media (max-width: 400px) {
+  #sw-landing .da-recovering .da-world-kind {
+    display: none;
+  }
+}
 @media (max-width: 365px) {
   #sw-landing .da-world-kind {
     display: none;

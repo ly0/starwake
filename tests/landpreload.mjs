@@ -125,10 +125,55 @@ await game(
     await key('F1')
     await manual.waitFor({ state: 'hidden' })
     assert.equal(await target(), fix)
+    await p.setViewportSize({ width: 366, height: 803 })
+    assert.deepEqual(await p.evaluate(recoveryLabel), {
+      early: ['低空飞行', true, '000°'],
+      alert: ['飞行中 · 地表更新', true, '090°'],
+      clear: true,
+      ready: ['低空飞行', false, '090°'],
+    })
     assert.deepEqual(errors, [])
   },
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
+
+// Use a separate set of instruments. A short wait must not flash a notice.
+// The compass remains usable on a narrow screen when the notice does appear.
+async function recoveryLabel() {
+  const { landingHUD, controls } = await import('./landinghud.js')
+  const plan = messages.descentChart
+  const panel = document.createElement('div')
+  panel.className = 'da-instruments'
+  panel.innerHTML = controls(plan)
+  document.querySelector('#sw-landing').append(panel)
+  const hud = landingHUD(panel, plan)
+  try {
+    const state = { ...messages.self.descent, phase: 'air', height: 300, groundSpeed: 0, yaw: 0 }
+    const view = { c: { R: plan.chart.radius, chart: plan.chart }, project: () => null }
+    const rect = (sel) => panel.querySelector(sel).getBoundingClientRect()
+    const status = () => [
+      panel.querySelector('[data-read=phase]').textContent,
+      panel.querySelector('.da-scope').hidden,
+      panel.querySelector('[data-read=heading]').textContent,
+    ]
+    hud.update(state)
+    hud.draw(state, view, 1, false, 100)
+    const early = status()
+    state.yaw = Math.PI / 2
+    hud.draw(state, view, 1.2, false, 300)
+    hud.update(state)
+    const alert = status()
+    const place = rect('.da-place')
+    const rose = rect('.da-bearing')
+    const clear =
+      place.width > 0 && rose.width > 0 && place.bottom <= rose.top && place.right <= rect('.da-actions').left
+    hud.draw(state, view, 1.3, false)
+    return { early, alert, clear, ready: status() }
+  } finally {
+    hud.dispose()
+    panel.remove()
+  }
+}
 
 // Keep time, position, sun and camera fixed. Changing the radius must
 // never blank the old view or move the selected grid under a hovering ship.
@@ -335,6 +380,39 @@ async function stationary(chart) {
     resumed = [distance(v.center), distance(v.trees), distance(v.grass)]
     if (!view.groundReady() || !view.soundings() || gl.getError() || gl.isContextLost())
       throw Error('Lost terrain on resume')
+    // Block delivery by keeping this test in a single JavaScript task.
+    // The first post-stall frame can still display an old packet. Even
+    // on the following short frame a distant fix needs new coverage.
+    const distant = fix(60)
+    const start = 104
+    view.render(cursor, start - 1 / 60, { preload: true })
+    const held = view.gl.info.render.frame
+    for (const t of [0, 0.017, 0.2, 0.65, 1.49]) {
+      if (
+        view.render(distant, start + t, { preload: true }) !== false ||
+        view.getAnchor() !== cursor ||
+        view.gl.info.render.frame !== held
+      )
+        throw Error('Projected stale terrain after a packet backlog')
+    }
+    if (
+      view.render(distant, start + 1.51, { preload: true }) === false ||
+      view.getAnchor() !== distant ||
+      view.gl.info.render.frame === held
+    )
+      throw Error('Unbounded wait on an unresponsive worker')
+    // Resume delivery. Once the new ground arrives it should cover the
+    // current position without a long slide through the skipped route.
+    const until = performance.now() + 10000
+    for (let i = 0; ; i++) {
+      await new Promise(requestAnimationFrame)
+      view.render(distant, start + 1.53 + i / 60, { preload: true })
+      const { center, origin } = view.terrainStatus()
+      const [x, z] = planePoint(gridBasis(origin), view.c.R, distant.at)
+      const delta = Math.hypot(x - center[0], z - center[1])
+      if (delta < 0.01) break
+      if (delta < 1000 || performance.now() > until) throw Error('Stale ground drift ' + delta)
+    }
   } finally {
     window.Worker = Native
     view.dispose()

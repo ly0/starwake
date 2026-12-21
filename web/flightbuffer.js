@@ -128,11 +128,20 @@ export function flightBuffer() {
     const elapsed = sample.tick - tail?.tick
     if (!tail || tail.ref !== sample.ref || elapsed < 1 || elapsed > 4 || time - lastPacket > 1200) clear()
     const zero = time - sample.tick * flightTickMs
-    if (origin == null) origin = zero
-    else origin += Math.min(4, Math.max(-4, (zero - origin) * 0.09))
+    // After the whole tab stops, the first queued fix can be seconds
+    // old. If another full interval arrives inside the jitter reserve,
+    // that fix was a poor clock anchor. Follow the last received tick
+    // instead of spending hundreds of frames replaying the backlog.
+    if (origin == null || origin - zero > flightTickMs - reserve) {
+      origin = zero
+      shown = undefined
+    } else origin += Math.min(4, Math.max(-4, (zero - origin) * 0.09))
     lastPacket = time
     frames.push(sample)
-    if (frames.length > 7) advance()
+    if (frames.length > 7) {
+      advance()
+      if (cursor < frames[0].tick) shown = undefined
+    }
   }
   function pose(now) {
     if (!frames.length) return
