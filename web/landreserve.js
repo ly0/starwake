@@ -28,6 +28,9 @@ const extendedMargins = [...movingMargins, 0]
 const fastMargins = [5, 3, 1, 1, 1]
 const cruisingMargins = [...fastMargins, 0]
 const rapidMargins = [7, 4, 2, 1, 1, 1]
+// At the outside of a fast turn, another 64 m of fine ground can
+// bridge a missed frame. The next coarser ring already reaches it.
+const fullMargins = [8, ...rapidMargins.slice(1)]
 export const firstSheet = (layer) =>
   layer?.rolling
     ? layer.side > visible + 2 * fastMargins[0]
@@ -58,16 +61,24 @@ function visit(layer, prior, receive) {
     }
 }
 
-export function groundReserve(c, origin, compact = false, shore = false, moving = false, distant = false) {
+export function groundReserve(
+  c,
+  origin,
+  compact = false,
+  shore = false,
+  moving = false,
+  distant = false,
+  full = false,
+) {
   const rolling = moving && compact && shore
+  const maximum = full ? fullMargins : rapidMargins
   const normal = rolling ? (distant ? extendedMargins : movingMargins) : compact ? wideMargins : oldMargins
   const outer = heightCache(c, origin, true, normal.length, shore)
   const block = groundBlock(c, origin, compact, shore)
   const last = []
   return {
     update(x, z, complete = false, wide = false, rapid = false) {
-      const margins =
-        rolling && wide ? (distant ? (rapid ? rapidMargins : cruisingMargins) : fastMargins) : normal
+      const margins = rolling && wide ? (distant ? (rapid ? maximum : cruisingMargins) : fastMargins) : normal
       const page = outer.update(x, z, complete)
       const changes = []
       for (let i = 0; i < margins.length; i++) {
@@ -102,7 +113,10 @@ export function assemble(layer, prior) {
   const margins = rolling ? extendedMargins : compact ? wideMargins : oldMargins
   const normal = visible + 2 * margins[i]
   const expanded =
-    rolling && (side === visible + 2 * fastMargins[i] || side === visible + 2 * rapidMargins[i])
+    rolling &&
+    (side === visible + 2 * fastMargins[i] ||
+      side === visible + 2 * rapidMargins[i] ||
+      side === visible + 2 * fullMargins[i])
   if (
     (rolling && (!compact || (i > 0 && !shore))) ||
     (side !== normal && !expanded) ||

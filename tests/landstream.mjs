@@ -32,8 +32,9 @@ await game(
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
     const jitter = process.argv.includes('--jitter')
-    if (jitter || process.argv.includes('--fields')) {
-      await checkFields(p, process.argv.includes('--all'), jitter)
+    const stalls = process.argv.includes('--stalls')
+    if (jitter || stalls || process.argv.includes('--fields')) {
+      await checkFields(p, process.argv.includes('--all'), jitter, stalls)
       if (!process.argv.includes('--resume') && !process.argv.includes('--rejoin')) return
     }
     if (process.argv.includes('--resume') || process.argv.includes('--rejoin')) {
@@ -185,7 +186,8 @@ await game(
     assert.ok(transfer.extra > 0 && transfer.checks >= 8)
     console.log({ transfer })
     const terrain = await p.evaluate(groundWorkers, chart)
-    assert.equal(terrain.compared, 60)
+    assert.equal(terrain.compared, 78)
+    assert.equal(terrain.bytes[7], terrain.bytes[6])
     assert.equal(terrain.bytes[6], terrain.bytes[5])
     assert.equal(terrain.bytes[5], terrain.bytes[4])
     assert.ok(terrain.outerBytes > 0)
@@ -867,7 +869,7 @@ await game(
 
 // Same clock, camera and server track with prompt and delayed worker
 // delivery. A late result used to change the rim of the near crater.
-async function checkFields(p, all, jitter) {
+async function checkFields(p, all, jitter, stalls) {
   // Landing field, helm trace, camera, frame rate, wider start, intermittent delay.
   const passes = [
     ['rock', 25, 3, 5],
@@ -898,21 +900,51 @@ async function checkFields(p, all, jitter) {
     ['rock', 39, 9, 48, true, false, 0],
     ['rock', 1, 6, 45, true, false, 7],
   ]
+  const interrupted = [
+    // The same departure from four viewpoints with a missed frame.
+    ...[3, 6, 1, 9].map((mode) => ['rock', 42, mode, 8, 'auto', false, 0]),
+    ['rock', 11, 3, 45, 'wide', false, 0],
+    ['rock', 39, 9, 24, 'auto', false, 0],
+    ['rock', 1, 3, 45, 'auto', false, 0],
+    ['redsalt', 92, 3, 8, 'auto', false, 0],
+    ['ice', 42, 3, 8, 'auto', false, 0],
+    ['rock', 11, 3, 45, 'max', false, 0],
+    ['valley', 31, 6, 60, 'max', false, 0, 300],
+    ['rock', 31, 3, 24, 'auto', false, 0, 400, 1.25],
+    ['rock', 3, 3, 45, 'wide', true, 0, 400, 1.25],
+    ['rock', 27, 3, 60, 'max', false, 0, 400, 1.25],
+    ['rock', 39, 3, 8, 'wide', true, 0, 400, 1.25],
+    ['rock', 27, 9, 24, 'auto', false, 0, 400, 1.25],
+    ['ice', 43, 9, 24, 'auto', false, 0, 400, 1.25],
+    ['ice', 47, 3, 45, 'wide', true, 0, 400, 1.25],
+  ]
   if (!all && !jitter) passes.push(...uneven.slice(0, 3))
   const fields = new Map()
-  for (const [name, id, mode, hz, preload = false, bursts = false, trial] of jitter ? uneven : passes) {
+  const selected = stalls ? interrupted : jitter ? uneven : passes
+  for (const [
+    name,
+    id,
+    mode,
+    hz,
+    preload = false,
+    bursts = false,
+    trial,
+    pause = stalls ? 400 : undefined,
+    lag = stalls ? 1.1 : 1.25,
+  ] of selected) {
     if (!fields.has(name)) fields.set(name, await chartworld('cameraProof/' + name))
     const { chart, routes } = fields.get(name)
-    const times = trial === undefined ? undefined : unevenTimes(routes[id], hz, id, trial)
+    const times = trial === undefined ? undefined : unevenTimes(routes[id], hz, id, trial, pause)
     const frames = positions(routes[id], hz, times)
     const pair = await p.evaluate(pairedFlight, {
       chart,
       weaveHz: hz,
       bursts,
+      lag,
       stagger: !!times,
       replay: { frames, view: views[mode], preload, times },
     })
-    console.log({ name, id, mode, hz, preload, bursts, trial, pair })
+    console.log({ name, id, mode, hz, preload, bursts, trial, pause, lag, pair })
     assert.equal(pair.frames, frames.length)
     assert.ok(pair.delivered > 30 && pair.contrast === pair.frames)
     assert.equal(pair.holds, 0)

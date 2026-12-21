@@ -22,7 +22,7 @@ if (window.parent!==window) {
     const light=event.data.light
     if (light==='night' || light==='dusk') sessionStorage.swFieldLight=light
     else delete sessionStorage.swFieldLight
-    sessionStorage.swLandPreload=event.data.preload===true?'wide':'auto'
+    sessionStorage.swLandPreload=event.data.preload===true?(event.data.maxPreload===true?'max':'wide'):'auto'
     location.replace('/?quick=1')
   })
   request()

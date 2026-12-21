@@ -395,7 +395,7 @@ function preferences(s) {
         s.flightDust,
       ) +
       '<div class="settingrow cr-pref">' +
-        row('', '地表预载', '默认随航速扩载，加力起步会提前加载。全程扩展在慢飞和悬停时也多加载地形与植被，更占内存。低空飞行时按 F1 可查看实际载入范围。') +
+        row('', '地表预载', '默认随航速扩载。低空慢飞或悬停时，全程扩展保留 1,024 米，最大预载保留 1,408 米，地形与植被占用更多内存。飞行中按 F1 查看实际载入范围。') +
         preloadControl(s.landPreload) +
         '</div>' +
       toggle(

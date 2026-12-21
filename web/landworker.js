@@ -24,6 +24,7 @@ self.onmessage = ({ data: m }) => {
                 close && m.blockFormat === 2,
                 m.ridgeFormat === 1,
                 m.hillFormat === 1,
+                m.fullMargin === 1,
               )
             : heightCache(c, m.origin, m.terrainFormat === 1, 0, close)
   }

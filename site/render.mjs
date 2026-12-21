@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷的连续转弯</h2><p>沿 336° 飞过林梢，向右越过正北，再向左转回山脊。比一比两次转弯时的速度和净空。</p></div>${linkArrow(guide('bends-323'),'查看转弯航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低空飞行的最大预载</h2><p>在雾杉谷悬停，按 F1 把精细地形扩展到 1,408 米。拖动分界线，看看飞越陨坑时的坑沿。</p></div>${linkArrow(guide('reserve-324'),'比较预载档位')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

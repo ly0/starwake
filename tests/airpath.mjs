@@ -56,17 +56,30 @@ const sheets = (sides) =>
   }))
 const narrow = sheets([12, 10, 8, 8, 8, 6])
 const deep = sheets([16, 12, 8, 8, 8, 6])
-const extended = sheets([20, 14, 10, 8, 8, 8])
+const extended = sheets([22, 14, 10, 8, 8, 8])
 class DelayedWorker {
   layers = []
   latest = 0
   posted = 0
   outstanding = 0
-  postMessage({ trees, x, z, ref, chart, blockFormat, wide, rapid = false, ridgeFormat, hillFormat }) {
+  postMessage({
+    trees,
+    x,
+    z,
+    ref,
+    chart,
+    blockFormat,
+    wide,
+    rapid = false,
+    ridgeFormat,
+    hillFormat,
+    fullMargin,
+  }) {
     if (chart && !trees) {
       assert.equal(blockFormat, 2)
       assert.equal(ridgeFormat, 1)
       assert.equal(hillFormat, 1)
+      assert.equal(fullMargin, 1)
       if (rapid) assert.equal(wide, true)
     }
     const regular = rapid ? extended : wide ? deep : narrow
@@ -323,12 +336,55 @@ function fromHover(c, frames, hz, preload, result, times) {
   assert.ok(pending.every(({ worker }) => worker.closed))
 }
 
-async function fieldPasses(all, jitter) {
+// Occasional long draws interrupt an otherwise variable render cadence.
+function interruptedPasses(c, routes, result) {
+  for (const hz of [5, 8, 12, 15, 24, 30, 45, 60]) {
+    for (const [id, route] of routes.entries()) {
+      for (const pause of [300, 400]) {
+        const times = unevenTimes(route, hz, id, 0, pause)
+        const frames = positions(route, hz, times)
+        bursts = false
+        lag = 960
+        fromHover(c, frames, hz, 'auto', result, times)
+        lag = 1100
+        for (const mode of ['auto', 'wide', 'max']) fromHover(c, frames, hz, mode, result, times)
+        bursts = true
+        fromHover(c, frames, hz, 'auto', result, times)
+        lag = 1250
+        fromHover(c, frames, hz, 'wide', result, times)
+        bursts = false
+        fromHover(c, frames, hz, 'auto', result, times)
+        fromHover(c, frames, hz, 'max', result, times)
+      }
+    }
+  }
+}
+
+// Change when each missed draw falls relative to the turn. The same
+// bank can lose its inside edge or the stand at the opposite exit.
+function turningPasses(c, routes, result) {
+  for (const hz of [10, 15, 24, 30, 45, 60])
+    for (const [id, route] of routes.entries())
+      for (let trial = 0; trial < 12; trial++) {
+        const times = unevenTimes(route, hz, id, trial, 400)
+        const frames = positions(route, hz, times)
+        bursts = false
+        lag = 1100
+        fromHover(c, frames, hz, 'auto', result, times)
+        lag = 1250
+        fromHover(c, frames, hz, 'auto', result, times)
+        fromHover(c, frames, hz, 'max', result, times)
+        bursts = true
+        fromHover(c, frames, hz, 'auto', result, times)
+      }
+}
+
+async function fieldPasses(all, jitter, stalls) {
   const regular = peak
   peak = [0, 0, 0]
   lag = 1250
   ordered = true
-  const sweep = jitter && all
+  const sweep = (jitter || stalls) && all
   const rates = sweep
     ? [5, 6, 7, 8, 9, 10, 12, 15, 18, 24, 30, 45, 60, 90]
     : jitter
@@ -345,22 +401,32 @@ async function fieldPasses(all, jitter) {
     const c = new Crust(chart)
     assert.equal(routes.length, name === 'trail' || name === 'redsalt' ? 192 : 48)
     const result = { flights: 0, frames: 0, ground: 0, trees: Infinity, grass: Infinity }
-    for (const hz of rates) {
-      for (const [id, route] of routes.entries()) {
-        for (let trial = 0; trial < (sweep ? 18 : 1); trial++) {
-          const times = jitter ? unevenTimes(route, hz, id, trial) : undefined
-          const frames = positions(route, hz, times)
-          bursts = false
-          fromHover(c, frames, hz, false, result, times)
-          fromHover(c, frames, hz, true, result, times)
-          if (!sweep) {
-            bursts = true
+    if (stalls && sweep) turningPasses(c, routes, result)
+    else if (stalls) interruptedPasses(c, routes, result)
+    else
+      for (const hz of rates) {
+        for (const [id, route] of routes.entries()) {
+          for (let trial = 0; trial < (sweep ? 18 : 1); trial++) {
+            const times = jitter ? unevenTimes(route, hz, id, trial) : undefined
+            const frames = positions(route, hz, times)
+            bursts = false
             fromHover(c, frames, hz, false, result, times)
+            fromHover(c, frames, hz, true, result, times)
+            if (!sweep) {
+              bursts = true
+              fromHover(c, frames, hz, false, result, times)
+            }
           }
         }
       }
-    }
-    console.log({ name, jitter, ...result, grass: Number.isFinite(result.grass) ? result.grass : null, peak })
+    console.log({
+      name,
+      jitter,
+      stalls,
+      ...result,
+      grass: Number.isFinite(result.grass) ? result.grass : null,
+      peak,
+    })
     assert.ok(result.ground < 1e-6, 'Ground fell behind a departure at ' + name)
     assert.ok(result.trees >= 0 && result.grass >= 0, 'Plant coverage exhausted at ' + name)
     if (name === 'trail') assert.ok(Number.isFinite(result.grass))
@@ -646,7 +712,9 @@ try {
     peak = regular
   }
   const jitter = process.argv.includes('--jitter')
-  if (jitter || process.argv.includes('--fields')) await fieldPasses(process.argv.includes('--all'), jitter)
+  const stalls = process.argv.includes('--stalls')
+  if (jitter || stalls || process.argv.includes('--fields'))
+    await fieldPasses(process.argv.includes('--all'), jitter, stalls)
 } finally {
   globalThis.performance = original.performance
   if (original.Worker === undefined) delete globalThis.Worker

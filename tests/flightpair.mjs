@@ -19,18 +19,18 @@ export const views = [
 
 // An uneven render clock on top of unchanged 200 ms radio fixes.
 // Reuse the same timestamps for queue bounds and for Chrome pixels.
-export function unevenTimes(route, hz, id, trial = 0) {
+export function unevenTimes(route, hz, id, trial = 0, pauseMs = flightTickMs) {
   let state = (47271 + hz * 7 + (id + trial * 311) * 65535) >>> 0
   const random = () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
     return state / 4294967296
   }
   const times = [0]
-  const tick = flightTickMs / 1000
+  const pause = pauseMs / 1000
   const end = (route.length - 1) * flightTickMs
   while (times.at(-1) < end - 1e-8) {
-    const step = Math.min(tick, (0.75 + 0.5 * random()) / hz)
-    times.push(times.at(-1) + 1000 * (random() < 0.8 / hz ? tick : step))
+    const step = Math.min(pause, (0.75 + 0.5 * random()) / hz)
+    times.push(times.at(-1) + 1000 * (random() < 0.8 / hz ? pause : step))
   }
   return times
 }
@@ -124,6 +124,7 @@ export async function pairedFlight({
   edge = false,
   weave,
   weaveHz = 60,
+  lag = 1.25,
   replay,
   pause,
   stagger = false,
@@ -191,7 +192,7 @@ export async function pairedFlight({
         if (!msg.trees) requests[delayed ? 0 : 1]++
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
-        let delay = hardTurn || fixed ? 1.25 : 0.445 * stall
+        let delay = hardTurn || fixed ? lag : 0.445 * stall
         if (bursts || departure || edge) {
           // In the departure pass the stall straddles the change of bank.
           const t = (tick - 100 - warm + (departure ? 1.75 * hz : 0)) % (5.25 * hz)
@@ -206,8 +207,8 @@ export async function pairedFlight({
           // displayed page if the history keeps only unshown forecasts.
           const k = Number(msg.trees)
           const t = ((tick - 100 - warm) / hz) % 5.25
-          if (t >= 1.5 && t <= 2.2) delay = k === 2 ? 1.25 : 1.25 - 0.002 * k
-          else if (t >= 3.7 && t <= 4.39 && k !== 2) delay = 1.18
+          if (t >= 1.5 && t <= 2.2) delay = k === 2 ? lag : lag - 0.002 * k
+          else if (t >= 3.7 && t <= 4.39 && k !== 2) delay = lag - 0.07
           else delay = sent++ % 7 === 3 ? 0.25 : 0.11
         }
         if (stagger) delay += [0, 0.003, 0.001][Number(msg.trees)]

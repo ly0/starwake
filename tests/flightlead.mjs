@@ -25,6 +25,20 @@ for (const dt of [0, 0.04, 1]) {
   motion.step(1100, 200, dt, 100)
   assert.deepEqual(motion.ahead(0.12, 70), [1100, 200])
 }
+// A missed foreground draw can span two server ticks. The same sample
+// after a cut, a longer pause or a jump must clear the forecast.
+for (const [dt, continuous, x, ahead] of [
+  [0.3, true, 60, 100],
+  [0.4, true, 80, 120],
+  [0.4, false, 80, 80],
+  [0.41, true, 82, 82],
+  [0.4, true, 600, 600],
+]) {
+  const path = flightLead()
+  path.step(0, 0, 0, 200)
+  path.step(x, 0, dt, 200, 0, continuous)
+  assert.deepEqual(path.ahead(0.2, 100), [ahead, 0])
+}
 // Integrate a one-second exponential stop instead of projecting the
 // instantaneous velocity all the way through the intended turn.
 const stop = flightLead()
@@ -144,13 +158,13 @@ assert.ok(pressure.next(0, 0, 34, 0, before, true, flightQueueLimit))
 assert.ok(pressure.next(0, 0, 258, 0, { x: 255, z: 0 }, false, flightQueueLimit))
 
 // In a fast turn the remaining lateral overlap can be less than
-// one full 64 m strip. Keep the boundary at 48 m for this request.
+// one full 64 m strip. Keep the boundary at 40 m for this request.
 {
   const turn = clipQueue()
   turn.push({ changes: opening.layers.map((v) => ({ ...v, compact: v.i < 6, rolling: v.i < 6, side: 20 })) })
   const probe = (x, tight) => turn.next(0, 0, x, 0, { x: 0, z: 0 }, false, flightQueueLimit, 0, tight)
-  assert.equal(probe(47, true), undefined)
-  assert.deepEqual(probe(48, true), [48, 0])
+  assert.equal(probe(39, true), undefined)
+  assert.deepEqual(probe(40, true), [40, 0])
   assert.equal(probe(95, false), undefined)
   assert.deepEqual(probe(96, false), [96, 0])
 }

@@ -11,6 +11,7 @@ await game(
     const air = '#sw-landing'
     const setting = p.locator('#content select[data-land-preload]')
     const manual = p.locator(air + ' .da-manual select[data-land-preload]')
+    const note = p.locator(air + ' [data-preload-note]')
     const key = (k) => p.keyboard.press(k)
     const stored = () => p.evaluate(() => localStorage.swLandPreload)
     const nearby = () =>
@@ -24,12 +25,14 @@ await game(
     assert.equal(await setting.inputValue(), 'auto')
     await setting.selectOption('wide')
     assert.equal(await stored(), 'wide')
+    await setting.selectOption('max')
+    assert.equal(await stored(), 'max')
     await snapshot('preload-settings')
     await close()
     await p.reload()
     await nearby()
     await click('[data-page=settings]')
-    assert.equal(await setting.inputValue(), 'wide')
+    assert.equal(await setting.inputValue(), 'max')
     await close()
     await click('#deep-card [data-act=landingDesk]')
     await wait(
@@ -46,8 +49,12 @@ await game(
     assert.ok(gap < 1 && trees < 160 && grass < 80)
     const standard = [12, 0, 0],
       expanded = [16, 80, 128],
-      rapid = [20, 320, 192]
+      rapid = [22, 320, 192]
     assert.deepEqual(sizes.widths, [
+      standard,
+      rapid,
+      expanded,
+      rapid,
       standard,
       expanded,
       standard,
@@ -78,7 +85,8 @@ await game(
     await key('F1')
     await manual.waitFor()
     assert.equal(await p.locator(air + ' [data-ground-span]').isVisible(), false)
-    assert.equal(await manual.inputValue(), 'wide')
+    assert.equal(await manual.inputValue(), 'max')
+    assert.match(await note.textContent(), /1,408/)
     await manual.focus()
     // Native menus commit arrow navigation differently across platforms.
     // Keep both arrows available to the control and out of flight input.
@@ -94,8 +102,12 @@ await game(
     }
     await manual.selectOption('auto')
     assert.equal(await stored(), 'auto')
+    assert.match(await note.textContent(), /768/)
     await manual.selectOption('wide')
+    assert.match(await note.textContent(), /1,024/)
     assert.equal(await stored(), 'wide')
+    await manual.selectOption('max')
+    assert.equal(await stored(), 'max')
     assert.equal(await target(), fix)
     for (const [width, height] of [
       [1440, 900],
@@ -214,7 +226,7 @@ async function stationary(chart) {
       }
     }
     postMessage(message, ...transfer) {
-      if (active.has(this)) requests.push([Number(message.trees), message.wide])
+      if (active.has(this)) requests.push([Number(message.trees), message.wide, message.rapid])
       super.postMessage(message, ...transfer)
     }
     terminate() {
@@ -288,7 +300,7 @@ async function stationary(chart) {
     do {
       await new Promise(requestAnimationFrame)
       const s = paint(preload)
-      if (s?.join() === (rapid ? '20,320,192' : wide ? '16,80,128' : '12,0,0')) {
+      if (s?.join() === (rapid ? '22,320,192' : wide ? '16,80,128' : '12,0,0')) {
         widths.push(s)
         return
       }
@@ -297,10 +309,16 @@ async function stationary(chart) {
   }
   try {
     await view.prepare(state)
+    await settle('auto', false)
+    await settle('max', true, true)
+    await settle('wide', true)
+    await settle('max', true, true)
     await settle(false)
     await settle(true)
     await settle(false)
     // The intermediate replies can still be in transit on a quick reversal.
+    paint('max')
+    paint('auto')
     paint(true)
     paint(false)
     await settle(true)
@@ -341,7 +359,12 @@ async function stationary(chart) {
     const high = { ...state, height: flightLevel, speed: 0, groundSpeed: 0 }
     for (const phase of ['depart', 'entry']) {
       const highState = { ...high, phase }
-      for (const preload of [true, false]) {
+      for (const [preload, expanded, largest] of [
+        [true, true, false],
+        ['max', true, true],
+        ['wide', true, false],
+        ['auto', false, false],
+      ]) {
         requests.length = 0
         view.render(highState, 91, { preload, cut: true })
         const end = performance.now() + 6000
@@ -351,9 +374,12 @@ async function stationary(chart) {
           view.render(highState, 91, { preload })
           reserve = view.terrainStatus().reserve
           if (performance.now() > end) throw Error('Missing destination reserve ' + [phase, preload])
-        } while (reserve.ground !== (preload ? 16 : 12) || reserve.trees !== (preload ? 80 : 0))
+        } while (
+          reserve.ground !== (largest ? 22 : expanded ? 16 : 12) ||
+          reserve.trees !== (largest ? 320 : expanded ? 80 : 0)
+        )
         if (
-          requests.some(([, wide]) => wide !== preload) ||
+          requests.some(([, wide, rapid]) => wide !== expanded || rapid !== largest) ||
           !requests.some(([i]) => i === 0) ||
           !requests.some(([i]) => i === 1)
         )

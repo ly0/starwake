@@ -186,7 +186,10 @@
       'change',
       (e) => {
         if (e.target.matches?.('select[data-land-preload]') && authenticated && s.id === id)
-          report('yard-preload', { wide: e.target.value === 'wide' })
+          report('yard-preload', {
+            wide: e.target.value === 'wide' || e.target.value === 'max',
+            maxPreload: e.target.value === 'max',
+          })
       },
       true,
     )

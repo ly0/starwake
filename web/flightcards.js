@@ -208,19 +208,37 @@ export function preloadStorage() {
   return window.parent !== window && sessionStorage.swGuest ? sessionStorage : localStorage
 }
 
-export function preloadControl(wide) {
-  return `<select data-land-preload aria-label="地表预载"><option value="auto"${wide ? '' : ' selected'}>随航速</option><option value="wide"${wide ? ' selected' : ''}>全程扩展</option></select>`
+function preloadMode(mode) {
+  if (mode === 'max') return 'max'
+  return mode === true || mode === 'wide' ? 'wide' : 'auto'
+}
+
+const preloadNotes = {
+  auto: '悬停时通常保留 768 米，加速或转弯时会提前加载。',
+  wide: '慢飞和悬停时也保留 1,024 米，高速飞行时继续扩展。',
+  max: '低空始终预载 1,408 米的地形和更多植被，占用更多内存。',
+}
+
+export function getPreload() {
+  return preloadMode(preloadStorage().swLandPreload)
+}
+
+export function preloadControl(value) {
+  const mode = preloadMode(value)
+  return `<select data-land-preload aria-label="地表预载"><option value="auto"${mode === 'auto' ? ' selected' : ''}>随航速</option><option value="wide"${mode === 'wide' ? ' selected' : ''}>全程扩展</option><option value="max"${mode === 'max' ? ' selected' : ''}>最大预载</option></select>`
 }
 
 export function setPreload(s, el) {
-  s.landPreload = el.value === 'wide'
-  preloadStorage().swLandPreload = s.landPreload ? 'wide' : 'auto'
+  s.landPreload = preloadMode(el.value)
+  preloadStorage().swLandPreload = s.landPreload
   // The flight manual can be open over the pilot preferences.
   for (const other of el.ownerDocument.querySelectorAll('select[data-land-preload]'))
-    if (other !== el) other.value = el.value
+    if (other !== el) other.value = s.landPreload
+  for (const note of el.ownerDocument.querySelectorAll('[data-preload-note]'))
+    note.textContent = preloadNotes[s.landPreload]
 }
 
-export function helpCard(wide = false) {
+export function helpCard(preload = 'auto') {
   const list = [
     ['W / S', '手动调速和倒车。停驻时按 W 起飞。自动航段结束后重新按键接管。'],
     ['A / D', '向左或向右转向'],
@@ -246,7 +264,7 @@ export function helpCard(wide = false) {
     ['Esc', '收起面板或查看操作。联网飞行不会暂停。'],
   ]
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
- <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small>加力起步会提前扩载。全程扩展在悬停时也多加载地形与植被，更占内存。</small></span>${preloadControl(wide)}</label>
+ <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small data-preload-note>${preloadNotes[preloadMode(preload)]}</small></span>${preloadControl(preload)}</label>
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
  </div>`

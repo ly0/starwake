@@ -150,8 +150,9 @@ try {
     if (process.argv.includes('--preload')) {
       for (const [course, mode, next] of [
         ['landfall', 'auto', 'wide'],
-        ['redsalt', 'wide', 'auto'],
-        ['landfall', 'auto'],
+        ['redsalt', 'wide', 'max'],
+        ['landfall', 'max', 'auto'],
+        ['redsalt', 'auto'],
       ]) {
         const { room, f } = await start(course)
         assert.equal(await f.evaluate(() => sessionStorage.swLandPreload), mode)

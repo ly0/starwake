@@ -31,7 +31,7 @@ export function flightLead() {
     trail.length = 0
     age = vx = vz = turn = turnChange = braking = acceleration = drift = reversal = 0
   }
-  function step(x, z, dt, speed, side = 0) {
+  function step(x, z, dt, speed, side = 0, continuous = false) {
     const start = prev
     prev = { x, z }
     const before = lastSpeed
@@ -40,7 +40,10 @@ export function flightLead() {
       dz = z - start?.z
     const distance = Math.hypot(dx, dz)
     const plausible = speed * dt * 1.65 + 1
-    if (!(dt > 0 && dt <= sampleLimit && speed > 0 && distance > 1e-6 && distance <= plausible)) {
+    // One missed draw can still contain a valid chord. Only follow a
+    // continuous foreground flight, and never bridge a cut or a rejoin.
+    const span = continuous ? 2 * interval + 1e-6 : sampleLimit
+    if (!(dt > 0 && dt <= span && speed > 0 && distance > 1e-6 && distance <= plausible)) {
       reset()
       // Signal a discontinuous fix to the loader, including a stationary
       // pose on a new camera. Never extrapolate across the jump.
@@ -128,11 +131,11 @@ export function flightLead() {
     // .67 of its yaw rate per tick. Integrate that decaying rate over
     // the arc with more weight on its near end. Keep one quarter of
     // the original rate for a continuous bank.
-    // When one second of flight exceeds the new fine half-width (640 m),
-    // a helm reversal can run outside either arc. Bring the ground and
-    // vegetation forecasts closer over the next strip.
+    // Above ten strips per second a long frame can straddle a
+    // rudder reversal. Keep seven eighths of the bend on the wider
+    // ground apron. The trees can follow the decaying rate.
     const fast = unit((speed - 10 * strip) / strip) * unit((seconds - 0.7) / 0.35)
-    let curvature = cover ? bend : bend * (1 - 0.25 * fast)
+    let curvature = cover ? bend : bend * (1 - 0.125 * fast)
     if (cover && speed > 6 * strip && span > 3 * interval) {
       const weight = unit((speed - 6 * strip) / strip) * unit((span - 3 * interval) / (2 * interval))
       const t = (-Math.log(0.67) * span) / interval
@@ -327,8 +330,8 @@ export function clipQueue() {
     // the next turn. With half the queue full, fold nearby predictions
     // into the last request on croppable grids only. Five grids span
     // at least 234 m on each axis, enough to skip 96 m under load.
-    // In a tight turn keep updates half as far apart. Preserve all
-    // outer sheet transitions and the guided approach in both modes.
+    // In a tight turn update after five eighths of a strip (40 m).
+    // Never merge outer sheet transitions or the guided approach.
     const crowded = pending >= flightQueueLimit / 2
     const room = latest?.[0]?.rolling && crowded
     const merge =
@@ -337,7 +340,7 @@ export function clipQueue() {
       latest?.[0]?.compact &&
       crowded &&
       Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) <
-        (room && !tight ? 1.5 : 0.75) * shift * pitch(0)
+        (tight ? 0.625 : room ? 1.5 : 0.75) * shift * pitch(0)
     if (!needed(gx, gz, posted, merge ? firstSheet(latest[0]) : 0)) return
     if (end) {
       const u = gx - x,
@@ -466,7 +469,10 @@ export function clipQueue() {
     // One frame later the pilot may cross back through the same corner.
     for (const q of batch) remember(q)
     remember(active)
-    if (recent.length > 4) recent.splice(0, recent.length - 4)
+    // A missed draw can span two pairs of lateral replies. Keep
+    // them alongside the four pages from the previous turn.
+    const keep = 8
+    if (recent.length > keep) recent.splice(0, recent.length - keep)
     active = p
     return p
   }

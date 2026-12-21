@@ -19,7 +19,7 @@ import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
-import { maxSampleAge } from './landwindow.js'
+import { expandedPreload, maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -198,7 +198,11 @@ export async function landscape(canvas, chart, kin) {
     const speed = state.phase === 'air' || state.phase === 'entry' ? state.groundSpeed : 0
     const resting = state.phase === 'ground' || (state.phase === 'air' && speed < 0.5)
     return {
-      sight: !follow && resting && state.life?.length && observationTarget(chart, state, !!preload)?.at,
+      sight:
+        !follow &&
+        resting &&
+        state.life?.length &&
+        observationTarget(chart, state, expandedPreload(preload))?.at,
       focus: state.focus,
       preload,
       phase: state.phase,
@@ -282,8 +286,11 @@ export async function landscape(canvas, chart, kin) {
     )
     // The camera damper clips a long frame. Terrain forecasts use
     // the elapsed time between actual fixes, up to a missed tick.
-    const interval = first || follow ? 0 : jumped ? 0.4 : Math.min(elapsed, 0.4)
-    ring.update(a, h, options.force, follow, groundTrack(state, options.preload, interval, follow), t)
+    const limit = (2 * flightTickMs) / 1000
+    const interval = first || follow ? 0 : jumped ? limit : Math.min(elapsed, limit)
+    const track = groundTrack(state, options.preload, interval, follow)
+    track.interrupted = jumped || elapsed > limit + 1e-6
+    ring.update(a, h, options.force, follow, track, t)
     if (follow || options.camera) chase.reset()
     const elevation =
       follow || options.camera

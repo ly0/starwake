@@ -174,7 +174,7 @@ import { exteriorView } from './vista.js'
 import { observatory } from './observatory.js'
 import { planetDesk } from './planetdesk.js'
 import { landingDesk } from './landingdesk.js'
-import { preloadStorage } from './flightcards.js'
+import { getPreload } from './flightcards.js'
 import { flightRecorder } from './flightrecord.js'
 import { dutyRoom } from './dutyroom.js'
 import { startScene } from './scene.js'
@@ -238,7 +238,7 @@ const state = {
   saver: localStorage.swSaver === 'true',
   crisp: localStorage.swSupersample === 'true' && localStorage.swSaver !== 'true',
   flightDust: localStorage.swFlightDust !== 'false',
-  landPreload: preloadStorage().swLandPreload === 'wide',
+  landPreload: getPreload(),
   portFilm: localStorage.swPortFilm !== 'false',
   minimal: localStorage.swMinimal === 'true',
   target() {

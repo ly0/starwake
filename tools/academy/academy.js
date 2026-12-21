@@ -343,7 +343,8 @@ addEventListener('message', (e) => {
         type: 'flight-seat',
         key: active.pass,
         light: surveys.has(selected.course) ? light : 'day',
-        preload: surveys.has(selected.course) && localStorage.swLandPreload === 'wide',
+        preload: surveys.has(selected.course) && ['wide', 'max'].includes(localStorage.swLandPreload),
+        maxPreload: surveys.has(selected.course) && localStorage.swLandPreload === 'max',
       },
       active.origin,
     )
@@ -353,7 +354,7 @@ addEventListener('message', (e) => {
     surveys.has(selected.course) &&
     typeof m.wide === 'boolean'
   ) {
-    localStorage.swLandPreload = m.wide ? 'wide' : 'auto'
+    localStorage.swLandPreload = m.wide ? (m.maxPreload === true ? 'max' : 'wide') : 'auto'
   } else if (
     m?.type === 'yard-step' &&
     m.exercise === active.id &&

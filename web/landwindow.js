@@ -27,6 +27,7 @@ import {
 // A 1.25 s result can first be seen 1.4 s after dispatch at five
 // frames per second. Ignore longer delays from a suspended tab.
 export const maxSampleAge = 1.5
+export const expandedPreload = (mode) => mode === true || mode === 'wide' || mode === 'max'
 const tick = flightTickMs / 1000
 const delayedLead = 1.3
 const strip = shift * pitch(0)
@@ -72,6 +73,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
   let worker,
     sentWide,
     sentRapid,
+    slowStart = false,
     ref = 0,
     local,
     broken = false
@@ -80,6 +82,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
   function cancel() {
     worker?.terminate()
     worker = local = null
+    slowStart = false
     jobs.length = 0
   }
   // Let several strips travel at once on a fast approach. Keep the
@@ -102,7 +105,11 @@ function channel(c, zone, trees, coverage, lag = 0) {
         const job = jobs.find((j) => j.ref === data.ref)
         if (!job) return
         const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < maxSampleAge) lag = Math.max(elapsed, lag * 0.989)
+        // A slow first survey can leave no time to expand before
+        // liftoff. Cover one extra ring until a routine delta arrives,
+        // but keep startup and shader time out of the course forecast.
+        slowStart = job.initial && elapsed >= 5 * tick && elapsed < maxSampleAge
+        if (!job.initial && elapsed > 0 && elapsed < maxSampleAge) lag = Math.max(elapsed, lag * 0.989)
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -111,8 +118,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
         cancel()
       }
     }
-    // Exclude startup, shader compilation and long background-tab pauses.
-    jobs.push({ ref: ++ref, x, z, posted: initial ? NaN : performance.now() })
+    jobs.push({ ref: ++ref, x, z, initial, posted: performance.now() })
     // A tab opened before the update can still start workers from
     // the current server. Opt into the packed tree format explicitly.
     sentWide = coverage.wide
@@ -143,6 +149,8 @@ function channel(c, zone, trees, coverage, lag = 0) {
       ridgeFormat: initial && !trees ? 1 : undefined,
       // Opt in separately so an open five-grid tab keeps its old deltas.
       hillFormat: initial && !trees ? 1 : undefined,
+      // Older tabs expect the 20-block footprint at maximum speed.
+      fullMargin: initial && !trees ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
       contactFormat: initial && trees === true ? 1 : undefined,
     })
@@ -154,12 +162,13 @@ function channel(c, zone, trees, coverage, lag = 0) {
     // A newer reply can be fast while an older one still blocks the
     // queue. Its age is already a lower bound on the time we must cover.
     latency() {
-      const posted = jobs[0]?.posted
-      if (!Number.isFinite(posted)) return lag
-      const age = (performance.now() - posted) * 0.001
+      const pending = jobs[0]
+      if (!pending || pending.initial) return lag
+      const age = (performance.now() - pending.posted) * 0.001
       return age > lag && age < maxSampleAge ? age : lag
     },
     entryLead: () => Math.min(0.41, lag * 1.035 + 0.052),
+    slowStart: () => slowStart,
     failed: () => broken,
     started: () => !!(worker || local),
     ready,
@@ -278,6 +287,7 @@ export function landWindow(c, zone, previous) {
       stream && track.dt,
       entry ? 2300 : track?.speed,
       air && !finalRange ? track.side : 0,
+      air && !track.background && !track.rejoin && !track.interrupted,
     )
     const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
     // The last reply on one stream may be fast while the other two
@@ -289,25 +299,26 @@ export function landWindow(c, zone, previous) {
     // widening on the first moving fix, including a launch from hover.
     const boosting = manual && track.boost && track.speed > 0
     const acceleration = manual ? motion.acceleration() : 0
-    // A hard launch can cross two strips before the next survey.
-    // Include acceleration in the width decision when the worker
-    // delay exceeds two radio ticks. A 64 m/s² gain in ground speed
-    // is also the launch threshold for the two lateral requests.
+    // Request the next width while the first reply is unmeasured
+    // or already more than half a tick old. A missing draw during
+    // a powered launch can consume the entire intermediate ring.
     const accelerating = acceleration > 64
     const travel = manual ? (track.speed + (acceleration * delayedLead) / 2) * delayedLead : Infinity
-    const acceleratingLate = accelerating && lag > 2 * tick
+    const launchReserve = acceleration > 32 && (!lag || lag > tick / 2) && travel > strip / 2
     // At four fine strips per second even unboosted cruise can use the
     // extra apron. Allow a strip of hysteresis for wind and sideslip.
-    if (track?.preload || boosting || (acceleratingLate && travel > 2 * strip)) coverage.wide = true
+    if (expandedPreload(track?.preload) || boosting || launchReserve || (manual && ground.slowStart()))
+      coverage.wide = true
     else if (!manual || track.speed < wingSpeed - strip) coverage.wide = false
     else if (track.speed >= wingSpeed) coverage.wide = true
     // A long reply or a coarse clock may leave no room to catch up.
     // Hold the largest reserve through a climb while thrust continues.
     // The usual exit threshold applies again as soon as boost ends.
-    const early =
-      boosting &&
-      (track.dt > tick / 2 || lag * track.speed >= cruiseLead || (acceleratingLate && travel > 5 * strip))
-    if (!manual || !coverage.wide) coverage.rapid = false
+    const early = boosting && (track.dt > tick / 2 || lag * track.speed >= cruiseLead || launchReserve)
+    // Manual maximum includes a hover, wildlife observation and
+    // warming the destination before the first visible frame.
+    if (track?.preload === 'max') coverage.rapid = true
+    else if (!manual || !coverage.wide) coverage.rapid = false
     else if (track.speed >= cruiseLead || early) coverage.rapid = true
     else if (!boosting && track.speed < cruiseLead - strip) coverage.rapid = false
     // If one second of travel already reaches the normal horizon, open
@@ -322,10 +333,17 @@ export function landWindow(c, zone, previous) {
     // half-tick allowance. A tab suspension never extends the forecast.
     const delay = Math.max(0, 1.5 * Math.min(tick, track?.dt || 0) - tick / 2)
     const reserve = (spare) => (manual && track.speed > 0 ? reserveTime + delay - spare / track.speed : 0)
-    const lead = Math.min(late ? reserveTime : 0.9, Math.max(reserve(standSize), (lag || 0.61) * 0.96 + 0.06))
+    const lead = Math.min(
+      long ? reserveTime + tick / 2 : late ? reserveTime : 0.9,
+      Math.max(reserve(standSize), (lag || 0.61) * 0.96 + 0.06),
+    )
     // The displayed course is measured across a tick, centred half
-    // a tick behind the aircraft. Keep that margin on top of latency.
-    const groundLead = Math.min(late ? delayedLead : 1, Math.max(reserve(80), (lag || 0.71) + tick / 2))
+    // a tick behind the aircraft. On a fast, delayed turn leave a
+    // second half tick for the next draw in both forecasts.
+    const groundLead = Math.min(
+      late ? delayedLead : 1,
+      Math.max(reserve(80), (lag || 0.71) + (long ? tick : tick / 2)),
+    )
     let coasting = false
     function ahead(source, visible, limit) {
       // Request the current position first. Once the initial reply has
@@ -396,8 +414,8 @@ export function landWindow(c, zone, previous) {
         const count = ground.pending()
         // Above one strip per half tick a turn can consume the
         // normal merge window before the following reply arrives.
-        // Leave the final quarter of the queue for corners.
-        const tight = long && count < capacity * 0.75 && track.speed * tick > 2 * strip
+        // Keep three slots free for a pair of flanks and the endpoint.
+        const tight = long && count + 3 < capacity && track.speed * tick > 2 * strip
         const path =
           i === 1 && (sparse || track.rejoin)
             ? forecast.needed(gx, gz, pending) && [gx, gz]
@@ -413,7 +431,10 @@ export function landWindow(c, zone, previous) {
         ground.request(...path, false, capacity)
         if (ground.target() === pending) break
       }
-      if (launch || (before < 2 * tick && held >= 2 * tick)) {
+      // One long foreground draw can span a second helm command.
+      // Keep the two possible exits as we resume the turn.
+      const missed = long && track.dt > 1.25 * tick && !track.interrupted && !track.background
+      if (launch || (before < 2 * tick && held >= 2 * tick) || missed) {
         const room = fast && !late ? delayed.ground : capacity
         flanks(x, z, gx, gz, track.speed, room, detail, close)
       }
@@ -426,7 +447,8 @@ export function landWindow(c, zone, previous) {
     if (detail) {
       // Tree centres snap to a 160 m lattice. Carry the next cell into
       // a long turn, but continue to show the nearest ready stand.
-      const limit = end ? 280 : long ? 5 * standSize : air ? apron + standSize : standSize * 2
+      // At 750 m/s a 1.25 s reply can cross almost six cells.
+      const limit = end ? 280 : long ? 6 * standSize : air ? apron + standSize : standSize * 2
       const [u, v] = ahead(plants, green, limit).map(standIndex)
       if (force || plants.resizing() || (!plants.has(u, v) && !stands.has(u, v)))
         plants.request(u, v, force, !stream ? 1 : air ? slots.trees : 2)
