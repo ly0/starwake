@@ -52,24 +52,26 @@ type fieldPoint struct {
 	H  float64    `json:"h"`
 }
 type descentChart struct {
-	Sector  int           `json:"sector"`
-	Way     int           `json:"way"`
-	Realm   int           `json:"realm"`
-	Body    int           `json:"body"`
-	Terrain int           `json:"terrain"`
-	Seed    uint32        `json:"seed"`
-	Radius  float64       `json:"radius"`
-	Gravity float64       `json:"gravity"`
-	Air     float64       `json:"air"`
-	Start   float64       `json:"start"`
-	Home    globePoint    `json:"home"`
-	Sun     globePoint    `json:"sun"`
-	Sites   [3]fieldPoint `json:"sites"`
-	Signals [5]fieldPoint `json:"signals"`
-	Samples [5]fieldPoint `json:"samples"`
-	Name    string        `json:"name"`
-	Moon    bool          `json:"moon"`
-	Broken  bool          `json:"broken"`
+	Sector   int           `json:"sector"`
+	Way      int           `json:"way"`
+	Realm    int           `json:"realm"`
+	Body     int           `json:"body"`
+	Terrain  int           `json:"terrain"`
+	Seed     uint32        `json:"seed"`
+	Radius   float64       `json:"radius"`
+	Gravity  float64       `json:"gravity"`
+	Air      float64       `json:"air"`
+	Start    float64       `json:"start"`
+	Home     globePoint    `json:"home"`
+	Sun      globePoint    `json:"sun"`
+	Sites    [3]fieldPoint `json:"sites"`
+	Signals  [5]fieldPoint `json:"signals"`
+	Samples  [5]fieldPoint `json:"samples"`
+	Name     string        `json:"name"`
+	Moon     bool          `json:"moon"`
+	Broken   bool          `json:"broken"`
+	Streams  []riverRoute  `json:"streams,omitempty"`
+	channels [3]*riverBed
 	// Geometry caches live only on the server. The renderer makes the
 	// same arrays when it receives the chart.
 	pads  [3]axis3
@@ -256,7 +258,7 @@ func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 	}
 	return min(2690., elevation)
 }
-func (c *descentChart) relief(p axis3) float64 {
+func (c *descentChart) baseRelief(p axis3) float64 {
 	h := c.rock(p)
 	for i, v := range c.pads {
 		delta := p.sub(v)
@@ -311,10 +313,10 @@ func (c *descentChart) relief(p axis3) float64 {
 
 func (c *descentChart) floor(pos globePoint) (terrain, level float64, site int) {
 	p := pos.up().mul(c.Radius)
-	h := c.relief(p)
+	h, water := c.reliefWater(p)
 	level = h
 	if c.liquid() {
-		level = math.Max(0, h)
+		level = math.Max(water, h)
 	}
 	site = -1
 	for i, v := range c.pads {

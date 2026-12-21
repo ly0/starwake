@@ -11,7 +11,7 @@ func exportTerrainProof(t *testing.T, path string) {
 	var items []any
 	for _, realm := range []int{0, 34, 4608, 6694} {
 		for _, b := range skySurvey(realm)[1:] {
-			c := airChart(b)
+			c := flightChart(b)
 			if !c.solid() {
 				continue
 			}
@@ -68,6 +68,29 @@ func exportTerrainProof(t *testing.T, path string) {
 							}
 							rows = append(rows, []any{at, h, level, r, props})
 						}
+					}
+				}
+			}
+			// Probe the bed, the wet/dry transition, gravel bars and the
+			// shoulders. Include full obstacle surveys at bends.
+			for _, bed := range c.channels {
+				if bed == nil {
+					continue
+				}
+				r := bed.path
+				for _, j := range []int{0, 18, 97, 143, 202, 236, 255} {
+					node := r.Nodes[j]
+					for _, offset := range []float64{-2.7, -1.02, -.57, 0, .29, .92, 1.1, 2.36} {
+						point := bed.point(c, r.Start+float64(j)*r.Step, node[0]+node[2]*offset)
+						at := groundAt(point)
+						h, y, _ := c.floor(at)
+						var plants []solidFeature
+						d := 0.
+						if offset == 0 {
+							d = 109
+							c.obstacles(at, d, func(v solidFeature) { plants = append(plants, v) })
+						}
+						rows = append(rows, []any{at, h, y, d, plants})
 					}
 				}
 			}

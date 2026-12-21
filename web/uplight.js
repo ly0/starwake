@@ -1,3 +1,4 @@
+import { flowFrame, flowTable } from './river.js'
 import { contact, shafts, print } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
@@ -79,6 +80,7 @@ function writeFrame(data, c, cam, U, at, h, t, blend) {
     52,
   )
   data.set(grid.u, 56)
+  flowFrame(data, 60, c, grid, position, h)
 }
 
 export async function uplight(renderer, c, onFailure, surface) {
@@ -94,7 +96,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(60)
+  const frame = new Float32Array(72)
   let closed = false,
     attached = false,
     bridge,
@@ -126,6 +128,13 @@ export async function uplight(renderer, c, onFailure, surface) {
       seaState(device, c.chart),
     ])
     if (closed) return null
+    const profile = flowTable(c.chart)
+    const channels = device.createBuffer({
+      label: 'River profiles',
+      size: profile.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    device.queue.writeBuffer(channels, 0, profile)
     const mist = uploadMist(device, c.seed)
     const wind = device.createSampler({
       addressModeU: 'repeat',
@@ -188,6 +197,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         wind,
         sea.view,
         waterColor.createView(),
+        { buffer: channels },
       ])
       targets = {
         color,

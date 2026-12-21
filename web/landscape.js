@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { loadThicket } from './thicket.js'
-import { bindBedrock, loadBedrock } from './bedrock.js'
+import { bindBedrock, loadBedrock, loadBanks } from './bedrock.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { airglow } from './airglow.js'
@@ -34,13 +34,14 @@ export async function landscape(canvas, chart, kin, quality) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail] = await Promise.all([
+  const [assets, hull, port, specs, rocks, detail, sediment] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
     wooded ? fieldAnimals() : null,
     wooded ? loadBedrock() : null,
     wooded ? loadThicket() : null,
+    wooded ? loadBanks() : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -61,7 +62,7 @@ export async function landscape(canvas, chart, kin, quality) {
   const U = backdrop.uniforms
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
-  const stones = bindBedrock(gl, rocks)
+  const stones = bindBedrock(gl, rocks, sediment)
   const land = wilderness(c, gl, detail, stones)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)

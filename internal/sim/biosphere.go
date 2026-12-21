@@ -83,11 +83,11 @@ func (c *descentChart) nursery(site, kind int) globePoint {
 		if kind == glideRay || kind == sailBird {
 			return q
 		}
-		h := c.relief(q.up().mul(c.Radius))
-		if (kind == shoalFin || kind == wakeWhale) && h < -14 {
+		h, water := c.reliefWater(q.up().mul(c.Radius))
+		if (kind == shoalFin || kind == wakeWhale) && water == 0 && h < -14 {
 			return q
 		}
-		if (kind == reedCat || kind == reedDeer) && h >= 5 && h < 580 {
+		if (kind == reedCat || kind == reedDeer) && h >= water+5 && h < 580 {
 			s := specimen{wildTrack: wildTrack{Kind: kind}}
 			if s.seek(c, q, 0) {
 				return q
@@ -147,7 +147,7 @@ func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
 	h, y, site := c.floor(q)
 	switch a.Kind {
 	case shoalFin, wakeWhale:
-		if h > -8 {
+		if y > 0 || h > -8 {
 			return false
 		}
 		a.Height = -.63 + math.Sin(a.tide+t*.67)*1.65
@@ -159,7 +159,7 @@ func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
 			}
 		}
 	case reedCat, reedDeer:
-		if site >= 0 || h < 2 || h > 600 {
+		if site >= 0 || h < 2 || y > h || h > 600 {
 			return false
 		}
 		if a.Height > 0 && math.Abs(h-a.Height) > max(4., a.Speed*flightStep) {

@@ -6,8 +6,7 @@ import * as T from 'three'
 import { vergeReach } from './stand.js'
 
 const edge = 64,
-  columns = 17,
-  rows = 16
+  columns = 17
 export const carpetEdge = vergeReach
 function portrait(id, j, center, width) {
   const angle = ((j % 8) * Math.PI) / 4,
@@ -23,6 +22,7 @@ function portrait(id, j, center, width) {
     .multiply(new T.Matrix4().makeTranslation(-center.x, -center.y, -center.z))
 }
 export function glade(renderer, bundle, center, radius) {
+  const rows = bundle.shapes.length
   const target = new T.WebGLRenderTarget(edge * columns, edge * rows, {
     minFilter: T.LinearMipMapLinearFilter,
     generateMipmaps: true,
@@ -31,12 +31,21 @@ export function glade(renderer, bundle, center, radius) {
     cam = new T.OrthographicCamera(-0.5, columns - 0.5, rows - 0.5, -0.5, 1, 8)
   cam.position.z = 4
   const bake = new T.MeshBasicMaterial({ map: bundle.color, alphaTest: 0.29, side: T.DoubleSide })
+  const reeds = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+  reeds.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      diffuseColor=sRGBTransferOETF(diffuseColor);
+    `,
+    )
+  }
   const shapes = bundle.shapes.map((shape, id) => {
     shape.computeBoundingBox()
     const box = shape.boundingBox
     const center = box.getCenter(new T.Vector3())
     const width = box.getSize(new T.Vector3()).length() * 1.06
-    const mesh = new T.InstancedMesh(shape, bake, columns)
+    const mesh = new T.InstancedMesh(shape, shape.hasAttribute('color') ? reeds : bake, columns)
     for (let j = 0; j < columns; j++) mesh.setMatrixAt(j, portrait(id, j, center, width))
     mesh.frustumCulled = false
     scene.add(mesh)
@@ -66,6 +75,7 @@ export function glade(renderer, bundle, center, radius) {
     renderer.setClearColor(tint, alpha)
     for (const o of scene.children) o.dispose()
     bake.dispose()
+    reeds.dispose()
   }
   const m = new T.MeshLambertMaterial({
     map: target.texture,

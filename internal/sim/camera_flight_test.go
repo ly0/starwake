@@ -31,7 +31,7 @@ func exportCameraPasses(t *testing.T, path, scene string) {
 	if !ok {
 		t.Fatal("missing training world")
 	}
-	c := airChart(body)
+	c := flightChart(body)
 	if !c.solid() || field.pad >= len(c.Sites) {
 		t.Fatalf("missing landing field for %q", scene)
 	}

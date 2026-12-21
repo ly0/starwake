@@ -23,6 +23,30 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp) {
   const growth = 0.5 + 0.5 * jitter(id + 71)
   let model = -1
   let scale = 1
+  // Damp meadow grades into reeds. The small wind-swept crowns are
+  // rooted just under the bank and share the same global scatter key.
+  if (level > -0.61 && level < 3.85 && norm2 < 0.49) {
+    const damp = rockNoise(c.seed + 136, ...q, 29) + patch * 0.71
+    if (density < 0.285 + 0.32 * damp && type > 0.23) {
+      const seed =
+        level < 0.46 ? 16 : level < 1.45 && rank > 0.38 ? 17 : level < 2.85 && rank > 0.82 ? 19 : 18
+      const size = (0.53 + 0.62 * growth) * (1.02 + 0.162 * patch)
+      stamp(
+        items,
+        u,
+        h,
+        v,
+        dx,
+        dz,
+        seed,
+        Math.PI * jitter(id + 73),
+        size,
+        0.84 + 0.37 * rank,
+        jitter(id + 74),
+      )
+      return
+    }
+  }
   if (shore || norm2 > 0.425 || broad < -0.31 || level > 583) {
     const load = shore ? 0.25 + 0.23 * patch : 0.072 + 0.106 * patch
     if (density > load) return
@@ -62,7 +86,7 @@ export function forestStamps(radius, place, parent) {
   const m = new Float64Array(16)
   return function stamp(items, u, h, v, dx, dz, id, turn, size, tint, drift) {
     const stony = id >= 8 && id < 14
-    const burial = (id < 8 ? 0.03 : stony ? 0.075 : id === 14 ? 0.044 : 0.065) * size
+    const burial = (id >= 16 ? 0.083 : id < 8 ? 0.03 : stony ? 0.075 : id === 14 ? 0.044 : 0.065) * size
     const height = size * (stony ? 0.78 : 1)
     const y = h - burial
     place(m, 0, u * (1 + y / radius), y, v * (1 + y / radius), turn, size, height, size)
@@ -71,7 +95,7 @@ export function forestStamps(radius, place, parent) {
     const ax = m[4] / height,
       ay = m[5] / height,
       az = m[6] / height
-    const slope = id < 4 ? 0.57 : id < 8 ? 0.29 : 1
+    const slope = id >= 16 ? 0.22 : id < 4 ? 0.57 : id < 8 ? 0.29 : 1
     const k = slope / Math.sqrt(dx * dx + dz * dz + 1)
     let x = ax * (1 - slope) - dx * k,
       z = az * (1 - slope) - dz * k
@@ -95,7 +119,9 @@ export function forestStamps(radius, place, parent) {
       m[i + 2] = c * dot + wx * b - wy * a + t * wz
     }
     for (let j = 0; j < 16; j++) items.push(m[j])
-    if (id < 8)
+    if (id >= 16)
+      items.push(tint * (1.11 + 0.29 * drift), tint * (1.04 - 0.06 * drift), tint * (0.94 - 0.13 * drift))
+    else if (id < 8)
       items.push(tint * (1.32 + 0.38 * drift), tint * (1.62 + 0.12 * drift), tint * (0.94 - 0.24 * drift))
     else if (stony)
       items.push(tint * (0.9 + 0.11 * drift), tint * (1.04 + 0.055 * drift), tint * (1.12 - 0.066 * drift))

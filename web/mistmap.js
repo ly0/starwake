@@ -79,21 +79,47 @@ export function packMist(pixels, size) {
       }
   return out
 }
+// Average the uncompressed wind field, then encode each level from
+// scratch. At grazing incidence one water pixel can cover many metres.
+// Stop at a single 4x4 BC block. The last octave is faded in the shader.
+export function windLevels(seed) {
+  const levels = []
+  let size = 256,
+    a = weatherMap(seed, size)
+  levels.push(a)
+  for (; size > 4; size >>= 1) {
+    const b = new Uint8Array(a.length >> 2)
+    for (let y = 0, i = 0; y < size; y += 2)
+      for (let x = 0; x < size; x += 2)
+        for (let c = 0; c < 2; c++) {
+          const k = (y * size + x) * 2 + c
+          const n = k + size * 2
+          b[i++] = (a[k] + a[k + 2] + a[n] + a[n + 2] + 2) >> 2
+        }
+    levels.push(b)
+    a = b
+  }
+  return levels
+}
 export function uploadMist(device, seed) {
   const size = 256
-  const map = weatherMap(seed, size)
+  const levels = windLevels(seed)
   const bc = device.features.has('texture-compression-bc')
   const texture = device.createTexture({
     label: 'Wind field',
     size: [size, size],
+    mipLevelCount: levels.length,
     format: bc ? 'bc5-rg-unorm' : 'rg8unorm',
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  device.queue.writeTexture(
-    { texture },
-    bc ? packMist(map, size) : map,
-    { bytesPerRow: size * (bc ? 4 : 2) },
-    [size, size],
-  )
+  for (const [mipLevel, map] of levels.entries()) {
+    const w = size >> mipLevel
+    device.queue.writeTexture(
+      { texture, mipLevel },
+      bc ? packMist(map, w) : map,
+      { bytesPerRow: w * (bc ? 4 : 2) },
+      [w, w],
+    )
+  }
   return texture
 }

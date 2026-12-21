@@ -3,12 +3,15 @@
 // levels. Tools/bedrock.mjs bakes the full chain including occlusion.
 import * as T from 'three'
 const edge = 1024
-const layers = 4
-const bytes = 11185032
-let encoded
+let encoded, banks
 
-export function materialLevels(data) {
-  if (data.byteLength !== bytes || new TextDecoder().decode(data.slice(0, 8)) !== 'SWBED001')
+export function materialLevels(data, bank = false) {
+  const layers = bank ? 2 : 4
+  const bytes = bank ? 5592520 : 11185032
+  if (
+    data.byteLength !== bytes ||
+    new TextDecoder().decode(data.slice(0, 8)) !== (bank ? 'SWBANK01' : 'SWBED001')
+  )
     throw Error('山地材质文件损坏')
   let offset = 8
   function chain() {
@@ -36,14 +39,28 @@ export function loadBedrock() {
       })
   return encoded
 }
-export function bindBedrock(renderer, bundle) {
+export function loadBanks() {
+  if (!banks)
+    banks = fetch(new URL('./media/descent/shingle.bin', import.meta.url))
+      .then((r) => {
+        if (!r.ok) throw Error(String(r.status))
+        return r.arrayBuffer()
+      })
+      .then((data) => materialLevels(data, true))
+      .catch(() => {
+        banks = null
+        return null
+      })
+  return banks
+}
+export function bindBedrock(renderer, bundle, shore) {
   if (
     !bundle ||
     !renderer.extensions.has('WEBGL_compressed_texture_s3tc') ||
     !renderer.extensions.has('EXT_texture_compression_rgtc')
   )
     return null
-  const texture = (blocks, format) => {
+  const texture = (blocks, format, layers = 4) => {
     const t = new T.CompressedArrayTexture(blocks, edge, edge, layers, format, T.UnsignedByteType)
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.magFilter = T.LinearFilter
@@ -54,9 +71,16 @@ export function bindBedrock(renderer, bundle) {
   }
   const albedo = texture(bundle[0], T.RGBA_S3TC_DXT5_Format)
   const slope = texture(bundle[1], T.RED_GREEN_RGTC2_Format)
+  const uniforms = { alpineTiles: { value: albedo }, alpineSlope: { value: slope }, alpineFine: { value: 0 } }
+  if (shore) {
+    uniforms.siltColor = { value: texture(shore[0], T.RGBA_S3TC_DXT5_Format, 2) }
+    uniforms.siltSlope = { value: texture(shore[1], T.RED_GREEN_RGTC2_Format, 2) }
+  }
   return {
-    uniforms: { alpineTiles: { value: albedo }, alpineSlope: { value: slope }, alpineFine: { value: 0 } },
+    uniforms,
     dispose() {
+      uniforms.siltColor?.value.dispose()
+      uniforms.siltSlope?.value.dispose()
       albedo.dispose()
       slope.dispose()
     },

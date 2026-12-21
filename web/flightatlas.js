@@ -1,11 +1,13 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
-import { coastFix, isWaterWorld, coastMark, rememberCoast } from './coastfix.js'
+import { coastFix, isWaterWorld, coastMark, rememberCoast, channelFix, stages } from './coastfix.js'
+import { riverPoint } from './river.js'
 import { anchored } from './mapframe.js'
 import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './geodesy.js'
 import {
   available,
+  heading,
   label,
   kindOf,
   badge,
@@ -21,6 +23,15 @@ export function pageMap(plan, state) {
   const btn = (id, name) => `<button data-air="proj-${id}">${name}</button>`
   const local = available(plan, 0)
   const shore = local && isWaterWorld(plan.chart)
+  const streams =
+    shore && plan.chart.streams?.length
+      ? stages
+          .map(
+            ([key, text, label]) =>
+              `<button type="button" data-air="${key}" title="标记最近一条河的${label}">${text}</button>`,
+          )
+          .join('')
+      : ''
   return `<main class="da-sheet da-atlas">
  <div class="da-sheet-head"><h2>${icon('planet', 22)}　${esc(plan.chart.name)}</h2>${action('hide', '收起', 'close', 'L')}</div>
  <div class="da-split">
@@ -28,7 +39,7 @@ export function pageMap(plan, state) {
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : ''}</div>
    <section>${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
-   ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button><output aria-live="polite"></output></div>' : ''}</div>
+   ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
   <aside><div class="da-fixhead">导航目标 <small>大圆距离</small></div>
@@ -39,6 +50,48 @@ export function pageMap(plan, state) {
 
 const { sin, cos, PI, hypot, min, max } = Math
 const bound = (n, l, h) => max(l, min(h, n))
+// The close height raster resolves the banks. Retain flow direction
+// and a thin centreline when a bend is smaller than a chart pixel.
+function flowLines(ctx, proj, lines) {
+  if (!lines.length || proj.metres > 78) return
+  ctx.save()
+  ctx.lineJoin = ctx.lineCap = 'round'
+  const width = Math.max(1.08, Math.min(2.15, 19 / proj.metres))
+  for (const line of lines) {
+    const points = line.map(proj.place)
+    const visible = points.some(
+      ([x, y]) => x >= -20 && x < proj.width + 20 && y >= -20 && y < proj.height + 20,
+    )
+    if (!visible) continue
+    ctx.beginPath()
+    for (const p of points) ctx.lineTo(p[0], p[1])
+    ctx.strokeStyle = 'rgba(4,34,46,.61)'
+    ctx.lineWidth = width + 1.5
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(95,205,232,.87)'
+    ctx.lineWidth = width
+    ctx.stroke()
+    let gap = 48
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = points[i - 1],
+        [x, y] = points[i]
+      const span = Math.hypot(x - a, y - b)
+      gap += span
+      if (gap < 77 || span < 0.12) continue
+      gap = 0
+      const f = (x - a) / span,
+        g = (y - b) / span
+      ctx.beginPath()
+      ctx.moveTo(x - 4 * f + 3.4 * g, y - 4 * g - 3.4 * f)
+      ctx.lineTo(x + f, y + g)
+      ctx.lineTo(x - 4 * f - 3.4 * g, y - 4 * g + 3.4 * f)
+      ctx.strokeStyle = '#d1fbff'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
 function paintGrid(ctx, place, proj, w, h, mode, chart) {
   const { axis, radiusPX, metres } = proj
   ctx.lineWidth = 0.78
@@ -121,6 +174,11 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx = canvas.getContext('2d')
   const cursor = q('.da-map span')
   const shore = q('[data-air=shore]')
+  const buttons = [...root.querySelectorAll('.da-sights button')]
+  const lines =
+    crust.channels
+      ?.filter(Boolean)
+      .map((bed) => bed.route.nodes.map((_, i) => riverPoint(bed, crust.R, i))) || []
   const status = q('.da-sights output')
   let coastal = false,
     failed = false
@@ -168,11 +226,11 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     rerender()
   }
   function command(key) {
-    if (key === 'shore' && shore && !state.legs) {
-      const fix = coastFix(crust, state.at)
+    if (shore && !state.legs && buttons.some((b) => b.dataset.air === key)) {
+      const fix = key === 'shore' ? coastFix(crust, state.at) : channelFix(crust, state.at, key)
       if (!fix) {
         failed = true
-        status.textContent = '未找到近岸水域'
+        status.textContent = key === 'shore' ? '未找到近岸水域' : '未找到合适河段'
         return
       }
       if (pointAt(fix.at) === false) return
@@ -180,7 +238,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       rememberCoast(plan.chart, fix)
       setMode('local')
       center = fix.at.slice()
-      scale = bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      scale = fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      rerender()
       status.textContent = '正在设定航点'
       return
     }
@@ -196,11 +255,14 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     const suggested = s.target === 20 ? coastMark(plan.chart, s.mark) : null
     coastal = !!suggested
     if (shore) {
-      shore.disabled = !!s.legs
-      shore.setAttribute('aria-pressed', String(coastal))
+      for (const b of buttons) {
+        b.disabled = !!s.legs
+        b.setAttribute('aria-pressed', String(coastal && b.dataset.air === (suggested.key || 'shore')))
+      }
       if (!failed) {
         const note = coastal
-          ? '水深约 ' +
+          ? (suggested.key ? '顺流 ' + heading(suggested.az) + ' · ' : '') +
+            '水深约 ' +
             range(suggested.depth) +
             (s.auto ? ' · 引导中' : s.distance < 16 ? ' · 已抵达' : ' · R 引导')
           : ''
@@ -271,6 +333,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx.clearRect(0, 0, w, h)
     maps.draw(ctx, proj, d, !!grab)
     paintGrid(ctx, place, proj, w, h, mode, plan.chart)
+    if (mode === 'local') flowLines(ctx, proj, lines)
     hits.length = 0
     const s = state
     const track = s.recall ? plan.chart.home : entryFix(s)
@@ -417,8 +480,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     const point = read || center
     let note = ''
     if (crust.solid && point) {
-      const h = crust.at(point)
-      note = '　·　' + (crust.liquid && h < 0 ? (crust.terrain === 2 ? '熔岩' : '水面') : range(h))
+      const { h, water, wet } = crust.surface(point)
+      note =
+        '　·　' +
+        (wet ? (crust.terrain === 2 ? '熔岩' : water > 0 ? '河面 ' + range(water) : '水面') : range(h))
     }
     cursor.textContent = (read ? '' : '中心　') + position(point, mode === 'local' ? 5 : 3) + note
   }

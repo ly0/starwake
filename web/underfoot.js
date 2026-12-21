@@ -2,6 +2,8 @@
 // share the collision lattice. Fine albedo and normal detail remains
 // locked to the bedrock while the tangent origin moves with the camera.
 import * as T from 'three'
+import { flowTable, flowFrame, riverSamples } from './river.js'
+import { unitPoint } from './geodesy.js'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
 import { chartSpan, gridBasis, planePoint, morphLo, morphHi } from './heightfield.js'
@@ -104,6 +106,9 @@ ${slantPath}
 ${cloudShadow}
 `
 const strata = `
+#ifdef BANKS
+uniform highp sampler2DArray siltColor,siltSlope;
+#endif
 ${aerialRock}
 // Match the three projections and rotation in layers(). Taking derivatives
 // of a shaded colour in screen-space instead makes the light change when
@@ -227,6 +232,33 @@ Surface readGround(vec3 spot) {
     rough=mix(rough,veinsOfRock.rough,detail);
     scanned=veinsOfRock.tilt*detail;
   #endif
+  #ifdef BANKS
+    // Both scans cover 2.2 m. Pebble size changes across the sand
+    // bar, and the wet sediment follows the actual local waterline.
+    // Use the unswizzled gradients even across diverging shore pixels.
+    vec2 q=st*.45455;
+    vec2 qx=dFdx(q)*mix(1.35,1.,alpineFine);
+    vec2 qy=dFdy(q)*mix(1.35,1.,alpineFine);
+    float lip=bed.x+bed.w*1.6+1.57*(w-.5)+2.8*(longWave-.5);
+    float margin=(1.-smoothstep(3.1,10.4,lip))*smoothstep(-17.,-9.,bed.x)*
+       (1.-smoothstep(.31,.67,slope))*(1.-smoothstep(71.,273.,observer));
+    if(margin>.001){
+       mat2 turn=mat2(.814,.581,-.581,.814);
+       vec2 bar=(turn*q)*.818+vec2(.063*bed.y,.091*bed.w);
+       vec2 fine=q+.11*vec2(bed.w,bed.z);
+       float pebbles=clamp(.59-lip*.138+.87*(veins-.5)+.39*bed.z+.37*bed.w,.13,.93);
+       vec4 coarse=textureGrad(siltColor,vec3(bar,0.),turn*qx*.818,turn*qy*.818);
+       vec4 mud=textureGrad(siltColor,vec3(fine,1.),qx,qy);
+       vec4 tones=mix(mud,coarse,pebbles);
+       vec2 shelf=textureGrad(siltSlope,vec3(bar,0.),turn*qx*.818,turn*qy*.818).rg-.50196;
+       vec2 gritSlope=textureGrad(siltSlope,vec3(fine,1.),qx,qy).rg-.50196;
+       vec2 relief=mix(vec2(-1.,1.)*gritSlope,(vec2(-1.,1.)*shelf)*turn,pebbles);
+       vec3 scannedColor=tones.rgb*vec3(1.41,1.354,1.26)*(.82+.47*longWave);
+       pigment=mix(pigment,mix(scannedColor,pigment,.211),margin);
+       rough=mix(rough,.24+.64*tones.a,margin);
+       scanned=mix(scanned,vec3(relief.x,0.,relief.y)*(.93-.38*smoothstep(12.,71.,observer)),margin);
+    }
+  #endif
   float minerals=.72+stones*.38+.21*(grit-.5);
   float occlude=1.-.12*smoothstep(.59,.8,veins);
   pigment*=minerals*occlude;
@@ -311,6 +343,7 @@ const perturb = `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   if (shared.alpineTiles) m.defines.BEDROCK = 1
+  if (shared.siltColor) m.defines.BANKS = 1
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     Object.assign(s.uniforms, shared)
@@ -347,7 +380,7 @@ function bedMaterial(shared) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor=mix(soilColor.rough,.31,shoreline);`,
+        roughnessFactor=mix(soilColor.rough,.423+.17*smoothstep(16.,98.,length(vViewPosition)),shoreline);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -476,8 +509,7 @@ void main(){
    float collapse=parentWeight(position);
    bed=mix(ground,parentBed,collapse);
    vec3 p=mix(position,parentPosition,collapse);
-   p.y-=bed.x;
-   p*=worldR/(worldR+bed.x);
+   p-=normalize(p+vec3(0.,worldR,0.))*bed.x;
    place=stoneAxes*p+bedOffset;
    formerPlace=formerAxes*p+formerOffset;
    p.y+=gridSwell(position,parentVector.w,collapse,seaPhase,priorSeaPhase,seaCenter,waveEdge);
@@ -496,6 +528,36 @@ const waterFragment =
 #include <common>
 #include <logdepthbuf_pars_fragment>
 varying vec3 eyeDiff;
+// Sampling the profile at the visible surface keeps current speed
+// independent of the diagonal or LOD of the triangle below the water.
+uniform highp sampler2D streamMap;
+uniform vec4 streamF,streamS,channel;
+vec4 river(vec3 w){
+   if(channel.x<=0.)return vec4(0.);
+   float height=heightEye+eyeDiff.y+dot(w.xz,w.xz)/(2.*worldR);
+   float shrink=worldR/(worldR+height);
+   float s=(dot(streamF.xyz,w)+streamF.w+channel.w)*shrink-channel.w;
+   float len=channel.x*255.;
+   if(s< -115.||s>len+115.)return vec4(0.);
+   float u=clamp(s/channel.x,0.,255.);
+   int i=min(int(u),254);
+   int row=int(channel.y)/256;
+   vec4 a=texelFetch(streamMap,ivec2(i,row),0);
+   vec4 b=texelFetch(streamMap,ivec2(i+1,row),0);
+   vec4 knot=mix(a,b,u-float(i));
+   float side=(dot(streamS.xyz,w)+streamS.w)*shrink-knot.x;
+   if(abs(side)>2.1*knot.z+11.)return vec4(0.);
+   vec2 lo=texelFetch(streamMap,ivec2(max(i-1,0),row),0).xy;
+   vec2 hi=texelFetch(streamMap,ivec2(min(i+2,255),row),0).xy;
+   vec2 tangent=mix((b.xy-lo)/(i==0?1.:2.),(hi-a.xy)/(i==254?1.:2.),u-float(i));
+   float width=length(vec2(channel.x,tangent.x));
+   side*=channel.x/width;
+   float span=1.-smoothstep(0.,9.,abs(side)-knot.z);
+   float tail=mix(1.,smoothstep(.02,4.7,knot.y),channel.z);
+   float fade=smoothstep(.01,37.,s)*(1.-smoothstep(len-39.,len+6.,s));
+   float rapid=smoothstep(.026,.15,-tangent.y/width)*fade;
+   return vec4(knot.w,side,rapid,tail*span);
+}
 uniform float filmOpacity,observingDepth,hullTide;
 uniform vec3 wakeLine;
 float wave(vec2 uv,float t){
@@ -565,6 +627,22 @@ void main(){
              foam+=spray*wavefront*smoothstep(-wakeLine.y*3.,.13,behind)*(1.-smoothstep(3.,24.,behind))*hullTide;
           }
       }
+      vec4 flow=river(eyeDiff+cameraPosition);
+      if(flow.w>.001){
+        vec2 down=flow.xy-vec2(time,0.);
+        float curve=ridge(st*.93);
+        float chop=wave(vec2(down.x*6.4,down.y*2.3)+curve*1.6,time*.13);
+        float eddy=ridge(down*vec2(1.88,1.2)+vec2(v,curve)*.9);
+        float shoal=smoothstep(.26,.81,curve*.87+eddy*.34);
+        float rough=smoothstep(.395,.77,chop+.06*eddy);
+        float glass=mix(.37,.08,f);
+        vec3 stream=mix(vec3(.079,.26,.271),vec3(.258,.509,.436),exp(-max(.0,h)*.22));
+        stream=mix(stream,mix(mist,upper,.44),.48*f);
+        stream+=vec3(.24,.27,.31)*((v-.46)*glass+chop-.5);
+        color=mix(color,stream,flow.w);
+        float rim=1.-smoothstep(.08,1.51,h);
+        foam=mix(foam,rim*rough+.89*flow.z*rough*shoal,flow.w);
+      }
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
       float lightPass=sunOnSlope(daylight.y);
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
@@ -599,7 +677,16 @@ export function terrainRing(c, light, props, grass, stone) {
   )
   texture.minFilter = texture.magFilter = T.LinearFilter
   texture.needsUpdate = true
+  const profiles = c.liquid
+    ? new T.DataTexture(flowTable(c.chart), riverSamples, c.chart.sites.length, T.RGBAFormat, T.FloatType)
+    : null
+  if (profiles) profiles.needsUpdate = true
+  const stream = new Float32Array(12)
   const shared = {
+    streamMap: { value: profiles },
+    channel: { value: new T.Vector4(0, 0, 0, 0) },
+    streamF: { value: new T.Vector4() },
+    streamS: { value: new T.Vector4() },
     ...light.uniforms,
     ...stone?.uniforms,
     slopeMap: { value: gravelSlopes() },
@@ -725,6 +812,12 @@ export function terrainRing(c, light, props, grass, stone) {
     shared.outerRange.value = sheets.extent(at)
     material.opacity = visibility * surfaceCover(h, rangeBearing(origin, at, c.R).range, chartSpan(c.R))
     if (water) {
+      if (c.channels) {
+        flowFrame(stream, 0, c, basis(at), unitPoint(at, c.R), h)
+        shared.streamF.value.fromArray(stream, 0)
+        shared.streamS.value.fromArray(stream, 4)
+        shared.channel.value.fromArray(stream, 8)
+      }
       shared.seaCenter.value.fromArray(planePoint(seaFrame, c.R, at))
       waveOrigin(shared.seaPhase.value, textureHome, at, c.R, t)
       if (remaining > 0) waveOrigin(shared.priorSeaPhase.value, priorHome, at, c.R, t)
@@ -746,6 +839,7 @@ export function terrainRing(c, light, props, grass, stone) {
       sheets.dispose()
       texture.dispose()
       material.dispose()
+      profiles?.dispose()
       water?.dispose()
     },
   }

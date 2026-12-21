@@ -60,7 +60,12 @@ func (z *sector) landingZone(p *pilot, c Command) (*descentChart, string) {
 	if b.Index == 0 {
 		return nil, "恒星轨道不可部署登陆舰"
 	}
-	return airChart(b), ""
+	// The sector owner prepares its immutable watercourses once for all
+	// pilots. Archive lookups only need the lightweight orbital survey.
+	if z.flightMap == nil || z.flightMap.Body != b.Index || z.flightMap.Realm != b.Realm {
+		z.flightMap = flightChart(b)
+	}
+	return z.flightMap, ""
 }
 func (z *sector) newDescent(p *pilot, c *descentChart, save *flightSave, now int64) {
 	if z.biota == nil && c.speciesSet() != 0 {

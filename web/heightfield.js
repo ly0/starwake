@@ -115,12 +115,13 @@ function paint(c, frame, x, z, a, i) {
   const px = (u[0] * R + e[0] * x - n[0] * z) * inv
   const py = (u[1] * R + e[1] * x - n[1] * z) * inv
   const pz = (u[2] * R + e[2] * x - n[2] * z) * inv
-  const h = c.height(px, py, pz)
+  const hit = { water: 0 }
+  const h = c.height(px, py, pz, 0, hit)
   const scale = inv * (1 + h / R)
   a[i] = x * scale
   a[i + 1] = R * (scale - 1)
   a[i + 2] = z * scale
-  a[i + 3] = h
+  a[i + 3] = h - hit.water
   a[i + 4] = rockNoise(seed + 28, px, py, pz, 349)
   a[i + 5] = rockNoise(seed + 210, px, py, pz, 970)
   a[i + 6] = rockNoise(seed + 70, px, py, pz, 76)

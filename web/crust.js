@@ -14,6 +14,7 @@ import {
   nearSquared,
   offsetPoint,
 } from './geodesy.js'
+import { channelSearch, reach, carve, bankLevel } from './river.js'
 export * from './geodesy.js'
 
 function cirque(x, y) {
@@ -151,6 +152,10 @@ export class Crust {
     this.stoneAxes = this.liquid && this.terrain !== 2 && chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
+    if (chart.streams?.length) {
+      this.channels = []
+      for (const r of chart.streams) this.channels[r.site] = reach(chart, r)
+    }
   }
   faults(h, d, x, y, z, site) {
     const s = this.seed
@@ -215,11 +220,14 @@ export class Crust {
     }
     return min(2690, h + scale * rise * relief)
   }
-  height(x, y, z, footprint = 0) {
+  height(x, y, z, footprint = 0, hit) {
+    let bed
+    if (hit) hit.water = 0
     let h = rockDepth(this.seed, this.terrain, x, y, z, this.R, footprint)
     for (let i = 0; i < 3; i++) {
       const f = nearSquared(this.pads[i], x, y, z)
       if (f > 11500 * 11500) continue
+      if (this.channels && f < channelSearch * channelSearch) bed = this.channels[i]
       const d = sqrt(f),
         around = this.chart.sites[i].h
       if (d > 2650) {
@@ -254,7 +262,15 @@ export class Crust {
       if (d < 112)
         h = mix(h, this.chart.sites[0].h + 18 * smooth((u - 0.33) / 0.55), 1 - smooth((d - 16) / 96))
     }
-    return h
+    return bed ? carve(bed, x, y, z, h, this.seed, rockNoise, hit) : h
+  }
+  surface(p) {
+    const hit = { water: 0 }
+    const h = this.height(...unitPoint(p, this.R), 0, hit)
+    return { h, water: hit.water, wet: this.liquid && h <= hit.water }
+  }
+  bank(at, h) {
+    return bankLevel(this, at, h, rockNoise)
   }
   at(p) {
     return this.height(...unitPoint(p, this.R))
@@ -265,8 +281,9 @@ export class Crust {
   levelXYZ(x, y, z) {
     for (let i = 0; i < 3; i++)
       if (nearSquared(this.pads[i], x, y, z) <= padRadius * padRadius) return this.chart.sites[i].h + deckRise
-    const h = this.height(x, y, z)
-    return this.liquid ? max(h, 0) : h
+    const hit = { water: 0 }
+    const h = this.height(x, y, z, 0, hit)
+    return this.liquid ? max(h, hit.water) : h
   }
 }
 
@@ -281,10 +298,14 @@ function feature(c, p, k) {
     rise = 2.1 + 8.6 * b * b,
     width = rise * 0.79
   const wooded = c.terrain === 7 || c.terrain === 0
-  let h
+  let h,
+    water = 0
   if (wooded) {
-    h = c.height(...v)
-    if (h >= -5 && h < 15 && (h < 4 || a > 0.27)) {
+    const hit = { water: 0 }
+    h = c.height(...v, 0, hit)
+    water = hit.water
+    if (h >= water - 5 && h < water + 15 && (h < water + 4 || a > 0.27)) {
+      if (water > 0 && h < water - 1.4) return
       if (a > 0.87) return
       rise = 1.73 + b * b * 6.47
       width = rise * (1.48 + 0.34 * jitter(k + 65))
@@ -305,7 +326,7 @@ function feature(c, p, k) {
     width = 6.6 + b * 4.1
   } else if (a > 0.235) return
   h ??= c.height(...v)
-  if ((c.liquid && h < 2.5) || (kind === 1 && h > 640)) return
+  if ((c.liquid && h < water + 2.5) || (kind === 1 && h > 640)) return
   // A tree requires soil on both axes, not just an isolated flat point.
   // Avoid conspicuous deposits of loose boulders on exposed summits.
   if ((c.terrain === 7 || c.terrain === 0) && kind === 0 && h > 565 && a > 0.033) return
@@ -324,7 +345,7 @@ function feature(c, p, k) {
 // A younger cohort grows along sheltered edges. Read a halo around
 // each survey so a stem can be visible with its parent just outside.
 function companion(c, f, k) {
-  const damp = f.h < 36
+  const damp = f.h < 36 || f.h < c.bank(f.at, f.h) + 29
   if (f.kind !== 1 && !damp) return
   const score = jitter(k + 27)
   if (score > (damp ? 0.89 : 0.48)) return
@@ -334,11 +355,13 @@ function companion(c, f, k) {
   const v = unitPoint(p, c.R)
   for (const u of c.pads) if (nearSquared(u, ...v) < 139 ** 2) return
   for (const u of c.cores) if (nearSquared(u, ...v) < 61 ** 2) return
-  const h = c.height(...v)
-  if (h < -4.5 || h > 565) return
+  const hit = { water: 0 }
+  const h = c.height(...v, 0, hit)
+  const { water } = hit
+  if (h < water - 4.5 || (water > 0 && h < water - 1.4) || h > 565) return
   const b = 0.5 + 0.5 * jitter(k + 30)
   let salt = imul(k ^ 0xbb67ae85, 0x6c8e9cf5) >>> 0
-  if (h < 6.8 || (h < 19 && score > 0.28)) {
+  if (h < water + 6.8 || (h < water + 19 && score > 0.28)) {
     const rise = 1.25 + b * b * 4.7
     return { at: p, kind: 0, h, rise, width: rise * (1.74 + 0.39 * jitter(k + 31)), salt }
   }

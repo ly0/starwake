@@ -11,9 +11,23 @@ import assert from 'node:assert/strict'
 
 const sharp = createRequire(new URL('../site/package.json', import.meta.url))('sharp')
 const source = process.argv[2]
-const output = process.argv[3] || new URL('../web/media/descent/bedrock.bin', import.meta.url)
-const ordered = ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const shore = process.argv.includes('--shore')
+const name = shore ? 'shingle' : 'bedrock'
+const output =
+  (process.argv[3] !== '--shore' && process.argv[3]) ||
+  new URL('../web/media/descent/' + name + '.bin', import.meta.url)
+const ordered = shore
+  ? ['ganges_river_pebbles', 'low_tide_rocks']
+  : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
 const hashes = {
+  ganges_river_pebbles_diff: '4284c19b6a546c8536a2d5383e5dcdbbae83ab6c2c337c7a0fb25284b0bea419',
+  ganges_river_pebbles_nor_gl: 'c73e2ea059f50f25d7f8dd719048d26bc0ca355d3009b0ef806898531231d03b',
+  ganges_river_pebbles_arm: '0eff7b74b212195259a5b84daaa06bf57f8d4cb22ff9c568dd89bccc1b0a55dc',
+  ganges_river_pebbles_disp: 'b94d0412ba92f1dba019a73f915b2aaffd2737111c605dd9a6ff166f3cb3b536',
+  low_tide_rocks_diff: '69c2f628ac3802a55df5c39776bdb9ba0c7d1d8e98c91ef904133c5f203e73fc',
+  low_tide_rocks_nor_gl: '608935ab834ee2d51d6489ed21ce6bf1ed87183f7a5c801b25b09246e026a663',
+  low_tide_rocks_arm: 'cfcf5e2a2b3a03063a8b5d1bbaf6295a020008f023fde87f7df4969f7c1f0d85',
+  low_tide_rocks_disp: '32cec0c89a9d4c8ac627bc356c42f24e60679404a8bbdcf7d7b1812d972d9492',
   cliff_side_arm: '4c7eda3983f14892717baea852690840e6b4f6e7f30fb95f4f2c7c25b1856230',
   cliff_side_diff: 'bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee',
   cliff_side_disp: '33ee73491688bccbdf6c23098c6357c1fa866007859e31a708aa50e1b70e1b7a',
@@ -87,6 +101,6 @@ for (let size = width; size >= 1; size >>= 1) {
   albedo.push(colors)
   normal.push(normals)
 }
-const bytes = Buffer.concat([Buffer.from('SWBED001'), ...albedo, ...normal])
+const bytes = Buffer.concat([Buffer.from(shore ? 'SWBANK01' : 'SWBED001'), ...albedo, ...normal])
 console.log(bytes.length, createHash('sha256').update(bytes).digest('hex'))
 await writeFile(output, bytes)

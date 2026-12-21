@@ -99,7 +99,10 @@ export const count = (value = 0) => {
 }
 export const padCode = (k) => 'ABC'[k] + '-0' + (k + 1)
 export function label(plan, k, mark) {
-  if (k === 20 && coastMark(plan.chart, mark)) return '近岸水域'
+  if (k === 20) {
+    const fixed = coastMark(plan.chart, mark)
+    if (fixed) return fixed.label || '近岸水域'
+  }
   if (k < 3) return districts[plan.chart.terrain][k] || '无着陆区'
   if (k < 8) return signals[k - 3]
   if (k < 13) return (plan.supplies[k - 8]?.name || '岩芯') + ' · ' + String(k - 7).padStart(2, '0')

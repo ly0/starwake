@@ -37,10 +37,13 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	rise := 2.1 + 8.6*v*v
 	width := rise * .79
 	wooded := c.Terrain == 7 || c.Terrain == 0
-	var h float64
+	var h, water float64
 	if wooded {
-		h = c.relief(p)
-		if h >= -5 && h < 15 && (h < 4 || u > .27) {
+		h, water = c.reliefWater(p)
+		if h >= water-5 && h < water+15 && (h < water+4 || u > .27) {
+			if water > 0 && h < water-1.4 {
+				return solidFeature{}, false
+			}
 			if u > .87 {
 				return solidFeature{}, false
 			}
@@ -69,7 +72,7 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	if !wooded {
 		h = c.relief(p)
 	}
-	if c.liquid() && h < 2.5 {
+	if c.liquid() && h < water+2.5 {
 		return solidFeature{}, false
 	}
 	if shape == 1 && h > 640 {
@@ -99,7 +102,7 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 // obstacles for both the landing computer and the flight controller.
 func (c *descentChart) companion(f solidFeature) (solidFeature, bool) {
 	k := f.Salt
-	damp := f.H < 36
+	damp := f.H < 36 || c.streamEdge(f.At, f.H)
 	if f.Kind != 1 && !damp {
 		return solidFeature{}, false
 	}
@@ -125,13 +128,13 @@ func (c *descentChart) companion(f solidFeature) (solidFeature, bool) {
 			return solidFeature{}, false
 		}
 	}
-	h := c.relief(p)
-	if h < -4.5 || h > 565 {
+	h, water := c.reliefWater(p)
+	if h < water-4.5 || water > 0 && h < water-1.4 || h > 565 {
 		return solidFeature{}, false
 	}
 	b := .5 + .5*plateRandom(k+30)
 	salt := (k ^ 0xbb67ae85) * 0x6c8e9cf5
-	if h < 6.8 || h < 19 && score > .28 {
+	if h < water+6.8 || h < water+19 && score > .28 {
 		rise := 1.25 + b*b*4.7
 		return solidFeature{at, 0, h, rise, rise * (1.74 + .39*plateRandom(k+31)), salt}, true
 	}
@@ -253,17 +256,18 @@ func (c *descentChart) surveyLanding(pos globePoint, yaw float64) contactSurvey 
 	// hull envelope. A single rock between the four feet is still unsafe.
 	lo, hi := math.Inf(1), math.Inf(-1)
 	s, k := math.Sincos(yaw)
+	wet := false
 	height := func(right, forward float64) float64 {
 		at := pos.offsetMeters(right*k+forward*s, forward*k-right*s, c.Radius)
-		return c.relief(at.up().mul(c.Radius))
+		h, water := c.reliefWater(at.up().mul(c.Radius))
+		wet = wet || c.liquid() && h <= water+1.1
+		return h
 	}
 	var blocks [7][7]float64
-	wet := false
 	for i := range blocks {
 		for j := range blocks[i] {
 			h := height(float64(i-3)*5.65, float64(j-3)*5.52)
 			blocks[i][j] = h
-			wet = wet || c.liquid() && h <= 1.1
 			lo, hi = math.Min(lo, h), math.Max(hi, h)
 		}
 	}

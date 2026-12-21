@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { packMist, weatherMap } from '../web/mistmap.js'
+import { packMist, weatherMap, windLevels } from '../web/mistmap.js'
 
 // Decode the 3-bit selectors independently of the encoder. Exercise
 // both channels, all straddling selectors and the constant palette.
@@ -8,6 +8,23 @@ export function verifyPacking() {
   const pixels = weatherMap(45763, size)
   assert.deepEqual(weatherMap(45763, size), pixels)
   assert.notDeepEqual(weatherMap(45764, size), pixels)
+  const levels = windLevels(45763)
+  assert.equal(levels.length, 7)
+  assert.deepEqual(levels[0], pixels)
+  for (let j = 1; j < levels.length; j++) {
+    const a = levels[j - 1],
+      b = levels[j],
+      n = size >> j
+    assert.equal(b.byteLength, 2 * n * n)
+    assert.equal(packMist(b, n).byteLength, n * n)
+    for (let i = 0; i < b.length; i++) {
+      const col = (i >> 1) % n,
+        row = Math.floor(i / (2 * n))
+      const src = (row * (n * 2) + col) * 4 + (i % 2)
+      const avg = (a[src] + a[src + 2] + a[src + 4 * n] + a[src + 4 * n + 2]) / 4
+      assert.equal(b[i], Math.round(avg))
+    }
+  }
   pixels.fill(77, 0, size * 8)
   const blocks = packMist(pixels, size)
   assert.equal(blocks.byteLength, 65536)
@@ -45,7 +62,8 @@ export async function verifyBridge() {
     { reliefPass } = await import('./reliefpass.js')
   const { uploadMist, weatherMap } = await import('./mistmap.js')
   const mist = uploadMist(device, 68)
-  if (mist.format !== 'rg8unorm' || weatherMap(68).length !== 131072) throw Error('uncompressed fallback')
+  if (mist.format !== 'rg8unorm' || mist.mipLevelCount !== 7 || weatherMap(68).length !== 131072)
+    throw Error('uncompressed fallback')
   const renderer = new T.WebGLRenderer({
     alpha: false,
     stencil: true,

@@ -3,6 +3,49 @@ export const waterOptics = `
 @group(0) @binding(6) var bedRange:texture_2d<f32>;
 @group(0) @binding(7) var micro:texture_2d<f32>;
 @group(0) @binding(8) var wrap:sampler;
+@group(0) @binding(11) var<storage,read> rivers:array<vec4f>;
+
+struct Current {
+  uv:vec2f,
+  path:vec2f,
+  rise:vec2f,
+  level:f32,
+  inFlow:f32,
+  rapid:f32,
+}
+fn stream(at:vec3f)->Current{
+  var out:Current;
+  if(f.channel.x<=0.){return out;}
+  let altitude=f.sky.w+at.y+dot(at.xz,at.xz)/max(1.,2.*f.planet.x);
+  let shrink=f.planet.x/(f.planet.x+altitude);
+  let s=(dot(f.axis.xyz,at)+f.axis.w+f.channel.w)*shrink-f.channel.w;
+  let span=f.channel.x*255.;
+  if(s< -115.||s>span+115.){return out;}
+  let u=clamp(s/f.channel.x,0.,255.);
+  let i=min(i32(u),254);
+  let k=u-f32(i);
+  let row=i32(f.channel.y);
+  let a=rivers[row+i];
+  let b=rivers[row+i+1];
+  let node=mix(a,b,k);
+  let side=(dot(f.crossAxis.xyz,at)+f.crossAxis.w)*shrink-node.x;
+  if(abs(side)>node.z*2.1+11.){return out;}
+  let lo=rivers[row+max(0,i-1)];
+  let hi=rivers[row+min(255,i+2)];
+  let diff=mix((b-lo)/select(2.,1.,i==0),(hi-a)/select(2.,1.,i==254),k)/f.channel.x;
+  let len=inverseSqrt(1.+diff.x*diff.x);
+  let bank=abs(side)*len-node.z;
+  let bound=1.-smoothstep(0.,9.,bank);
+  let terminal=mix(1.,smoothstep(.02,4.7,node.y),f.channel.z);
+  out.level=node.y;
+  out.inFlow=terminal*bound;
+  let fade=smoothstep(.01,37.,s)*(1.-smoothstep(span-39.,span+6.,s));
+  out.path=normalize(f.axis.xz+diff.x*f.crossAxis.xz);
+  out.rise=f.axis.xz*diff.y;
+  out.rapid=smoothstep(.026,.15,-diff.y*len)*fade;
+  out.uv=vec2f(node.w-f.haze.w,side*len);
+  return out;
+}
 fn floorAt(p:vec2i)->f32{
   let bytes=textureLoad(bedRange,nearPixel(p),0).rgb;
   let d=dot(bytes,vec3f(16711680.,65280.,255.)/16777215.);
@@ -15,6 +58,12 @@ fn coast(at:vec3f)->vec3f{
 }
 fn ripple(uv:vec2f)->vec2f{
   return textureSampleLevel(micro,wrap,uv,0.).rg;
+}
+// Integrate short ripples over the pixel footprint projected onto the
+// local water surface. Domain distortion should not create new aliases.
+fn riffles(uv:vec2f,lod:f32)->vec2f{
+  let wave=textureSampleLevel(micro,wrap,uv,clamp(lod,0.,6.)).rg;
+  return mix(wave,vec2f(.5),smoothstep(5.5,7.5,lod));
 }
 fn oceanNoise(p:vec3f)->vec2f{
   let w=f.pole.xyz*f.pole.xyz;
@@ -129,7 +178,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let at=o+f.eye.xyz;
   let altitude=at.y+f.sky.w+dot(at.xz,at.xz)/max(1.,2.*f.planet.x);
   // A transparent object rendered after the sea must keep its own material.
-  if(abs(altitude)>1.65+dist*.0012){return vec4f(0.);}
+  let river=stream(at);
+  let surfaceError=min(abs(altitude),abs(altitude-river.level));
+  if(surfaceError>1.65+dist*.0012){return vec4f(0.);}
   // Keep the near-camera transparency and wake of a tracked swimmer.
   let observe=f.pole.w*(1.-smoothstep(12.,77.,dist));
   let blend=f.forward.w*(1.-1.93*observe)*(1.-smoothstep(3000.,9100.,dist))*(1.-smoothstep(2400.,5600.,f.sky.w));
@@ -143,9 +194,37 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let grain=oceanNoise((m*vec3f(110.,168.,141.)+vec3f(23.,-17.,16.)*t)/2048.+b.yxy*.037);
   let sea=waves(m,spacing);
   var tilt=sea.xy+.067*(a-.5)+.096*(b-.5)*(1.-smoothstep(.21,1.26,spacing))+.131*(grain-.5)*(1.-smoothstep(.044,.29,spacing));
+  // The two octaves are sampled in seconds down the thalweg and
+  // metres across it. Thin bright streaks accelerate in the rapids.
+  var whitewater=0.;
+  let current=river.inFlow;
+  if(current>.001){
+    let riffle=river.rapid;
+    let q=river.uv;
+    let warp=oceanNoise(m*vec3f(46.,43.,61.)/2048.);
+    let span=spacing*inverseSqrt(max(.21,-dot(v,radial)));
+    let level=log2(max(.03125,span*256.));
+    let chop=1.-smoothstep(.01,.25,span);
+    let eddies=riffles(q*vec2f(.073,.036)+.32*warp+.088*(grain-.5)*chop,level-3.88);
+    let jet=riffles(q*vec2f(.291,.14)+.21*eddies+.146*b,level-2.24);
+    let streak=riffles(q*vec2f(.71,.34)+.22*jet+.14*b+.11*(grain-.5)*chop,level-1.);
+    let curl=riffles(q*vec2f(1.317,.85)+.17*streak+.13*(grain-.5)*chop,level-.07);
+    let streaks=(jet-.5)*.52+(streak-.5)*.74+(curl-.5)*.46;
+    let crossFlow=vec2f(-river.path.y,river.path.x);
+    let moving=(river.path*streaks.x+crossFlow*streaks.y)*(.105+.201*riffle);
+    let patterned=moving*(1.-smoothstep(.04,.51,spacing));
+    let filtered=sea.xy+.057*(a-.5)+.071*(b-.5)*(1.-smoothstep(.15,.95,span))+.089*(grain-.5)*chop;
+    tilt=mix(tilt,filtered*(.55+riffle*.44)+patterned,current);
+    let shoal=smoothstep(.24,.68,.78*warp.g+.43*a.y-.22*warp.r);
+    let seams=(1.-smoothstep(.14,1.,abs(eddies.x-.5)*4.))*shoal;
+    let fizz=smoothstep(.43,.8,.16*jet.r+.38*streak.g+.27*curl.r+.19*grain.g);
+    whitewater=current*mix(fizz,.33,smoothstep(.05,.42,span))*(.036+.95*seams)*(.011+.97*riffle);
+  }
   let crest=slope(pixel,o);
   let swell=select(radial,crest,crest.y>.97&&dist<620.);
-  let n=normalize(swell+vec3f(-tilt.x,0.,-tilt.y));
+  let down=normalize(radial-vec3f(river.rise.x,0.,river.rise.y));
+  let waterNormal=mix(swell,down,current*select(.91,.62,crest.y>.941&&dist<620.));
+  let n=normalize(waterNormal+vec3f(-tilt.x,0.,-tilt.y));
   let noV=saturate(dot(-v,n));
   let f0=.02037;
   let fresnel=f0+(1.-f0)*pow(1.-noV,5.);
@@ -159,10 +238,23 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let sunColor=mix(vec3f(1.,.38,.12),vec3f(1.,.91,.73),smoothstep(.016,.67,light.y));
   let ray=reflect(v,n);
   var mirror=skyLight(ray);
+  // In a gorge, a grazing reflected ray that exits the viewport
+  // sees dark banks below the skyline instead of a white horizon.
+  mirror=mix(mirror,mirror*vec3f(.17,.256,.247),current*(1.-smoothstep(-.05,.38,ray.y)));
   if(dist<2800.&&ray.y>-.023){
     let hit=shoot(o+radial*.05,ray,z,false,accurate);
     if(hit.w>.001){
-      let scene=fetchColor(colorMap,hit.xy);
+      var scene=fetchColor(colorMap,hit.xy);
+      if(current>.02 && accurate){
+        // A cone for unresolved facets. Keep a strong central ray so
+        // the silhouette of an individual tree survives at the bank.
+        let blur=min(4.,.55+hit.z*.022+spacing*4.);
+        let d=blur*vec2f(.46,1.);
+        let e=blur*vec2f(.75,-.66);
+        let avg=.25*(fetchColor(colorMap,hit.xy+d)+fetchColor(colorMap,hit.xy-d)
+                  +fetchColor(colorMap,hit.xy+e)+fetchColor(colorMap,hit.xy-e));
+        scene=mix(scene,avg,current*(.44+.28*smoothstep(.01,.31,spacing)));
+      }
       mirror=mix(mirror,scene,hit.w*(1.-smoothstep(1560.,2800.,dist)));
     }
   }
@@ -185,7 +277,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     spot+=sunColor*bright*concentration*(spot+.141)*.68;
   }
   let teal=exp(-vertical*.094);
-  let scatter=mix(vec3f(.0025,.047,.083),vec3f(.029,.306,.235),teal);
+  let ocean=mix(vec3f(.0025,.047,.083),vec3f(.029,.306,.235),teal);
+  let glacial=mix(vec3f(.003,.036,.049),vec3f(.025,.193,.152),exp(-vertical*.158));
+  let scatter=mix(ocean,glacial,current);
   let transmission=exp(-vec3f(.335,.129,.089)*travel);
   let internal=mix(scatter*sky*(.35+.65*lit),max(spot,vec3f(0.)),transmission);
   var rgb=mix(internal,mirror*1.21,fresnel);
@@ -193,7 +287,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let halfway=normalize(light-v);
   let noH=saturate(dot(n,halfway));
   let noL=saturate(dot(light,n));
-  let alpha=.029+.037*smoothstep(.05,1.56,spacing)+.019*a.x;
+  let alpha=.029+current*river.rapid*.049+.037*smoothstep(.05,1.56,spacing)+.019*a.x;
   let root=1.+noH*noH*(alpha*alpha-1.);
   let distribution=alpha*alpha/(3.14159*root*root);
   let specular=distribution*fresnel*noL*bright/(.192+2.1*noV);
@@ -205,7 +299,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let bubbles=ripple(m.xz*vec2f(.625,.8125)+sea.xy*.12+vec2f(.12,-.14)*t);
   let foamPattern=.44*grain.x+.41*b.y+.39*(bubbles.x-.5)+.29*a.y-.14*sea.w;
   let wash=runup*smoothstep(.586,.806,foamPattern);
-  let foam=wash*.47+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
+  let foam=whitewater+wash*(.47+.29*current)+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
   let air=1.-exp(-max(0.,dist-69.)*f.origin.w);
   let color=sqrt(max(rgb,vec3f(0.)));

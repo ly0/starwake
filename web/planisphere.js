@@ -122,6 +122,8 @@ export function mapLocal(crust, dim) {
   // the cached rectangle. Brightness uses the central surface normal.
   const stride = width + 2,
     depth = new Float32Array(stride * (height + 2))
+  const water = crust.channels ? new Float32Array(depth.length) : null,
+    hit = { water: 0 }
   const contour = [5, 10, 20, 40, 100, 200, 400].find((s) => s >= metres * 1.55) || 800
   for (let y = 0; y < height + 2; y++) {
     const dy = (height * 0.5 - y + 0.5) * metres
@@ -136,7 +138,10 @@ export function mapLocal(crust, dim) {
         a * u[0] + b * (e[0] * dx + n[0] * dy),
         a * u[1] + b * (e[1] * dx + n[1] * dy),
         a * u[2] + b * (e[2] * dx + n[2] * dy),
+        0,
+        hit,
       )
+      if (water) water[y * stride + x] = hit.water
     }
   }
   const hot = crust.terrain === 2
@@ -156,9 +161,10 @@ export function mapLocal(crust, dim) {
       const dx = (depth[j + 1] - depth[j - 1]) * 0.5
       const dy = (depth[j + stride] - depth[j - stride]) * 0.5
       const delta = sqrt(dx * dx + dy * dy)
-      if (crust.liquid && h < 0) {
-        const shelf = smooth(1 + h / 172)
-        const edge = 0.65 * (1 - smooth(-h / max(1, 1.31 * delta)))
+      const submerged = (water ? water[j] : 0) - h
+      if (crust.liquid && submerged > 0) {
+        const shelf = smooth(1 - submerged / 172)
+        const edge = 0.65 * (1 - smooth(submerged / max(1, 1.31 * delta)))
         out[k] = sea[0] + shelf * (hot ? 62 : 10) + 42 * edge
         out[k + 1] = sea[1] + shelf * (hot ? 28 : 43) + 84 * edge
         out[k + 2] = sea[2] + shelf * (hot ? 11 : 37) + 76 * edge
