@@ -16,12 +16,30 @@ const query = new URL(location.href).searchParams
 const requested = query.get('yard')
 const watches = one('#skies')
 const lightNames = { day: '白昼', dusk: '暮光', night: '夜航' }
-const landfallNotes = {
-  dusk: '恒星刚落到雾杉谷的山脊后面。沿蓝色弧线对准 A-01，等绿环合拢、仪表确认净空，再放下起落架。',
-  night: '从白鹿径 VI 的夜面进近。蓝弧标出着陆区，琥珀色叉号提示暂缓着陆。等绿环合拢、仪表确认净空后按 F。',
-}
-let light =
-  requested === 'landfall' && ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
+const surveys = new Map([
+  [
+    'landfall',
+    {
+      body: '白鹿径 VI',
+      site: '雾杉谷',
+      sample: '光藻簇',
+      dusk: '恒星刚落到雾杉谷的山脊后面。沿蓝色弧线对准 A-01，等绿环合拢、仪表确认净空，再放下起落架。',
+      night:
+        '从白鹿径 VI 的夜面进近。蓝弧标出着陆区，琥珀色叉号提示暂缓着陆。等绿环合拢、仪表确认净空后按 F。',
+    },
+  ],
+  [
+    'redsalt',
+    {
+      body: '曙光星系 I',
+      site: '赤盐盆地',
+      sample: '地幔铁',
+      dusk: '恒星沉到岩柱后面。顺着橙红色的坡面飞向 A-01，等平台净空后按 F。着陆后按 L 找到地幔铁。',
+      night: '夜航穿过赤盐盆地。沿蓝色弧线对准 A-01，留意石柱和前方净空。等绿环合拢、仪表确认净空后按 F。',
+    },
+  ],
+])
+let light = surveys.has(requested) && ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
 const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 const message = (e) => {
   one('#notice').hidden = false
@@ -69,6 +87,7 @@ const paths = [
   'M3 6h9v7H3zM21 3h8v8h-8zM12 21h9v8h-9zM7 13v12h5m4-4v-5h9v-5M12 9h4V6h5',
   'M11 3h10m-8 0v9l-9 13 2 4h20l2-4-9-13V3M9 19h14m-8 4h1m3 2h2',
   'M16 3v14m-6-6 6 6 6-6M3 22l6-5m20 5-6-5M3 24q13-8 26 0M7 28h18',
+  'M2 27h28M4 27l4-13 5-1 2 14m3 0 2-9h5l3 9M8 13V7l4-4 3 4-2 6m4-3 5 3 7-8',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -92,7 +111,7 @@ function render() {
 }
 function showLight() {
   const { course, plan } = selected
-  const flight = course === 'landfall'
+  const flight = surveys.get(course)
   const alternate = flight && light !== 'day'
   const source = '/yard/' + course + (alternate ? '-' + light : '')
   history.replaceState(null, '', '/?yard=' + course + (alternate ? '&sky=' + light : ''))
@@ -101,18 +120,18 @@ function showLight() {
   for (const b of watches.children) b.setAttribute('aria-pressed', String(b.dataset.sky === light))
   if (one('#image').getAttribute('src') !== source) one('#image').src = source
   one('#mission').textContent = plan.name + (alternate ? ' · ' + lightNames[light] : '')
-  one('#story').textContent = alternate ? landfallNotes[light] : plan.story
+  one('#story').textContent = alternate ? flight[light] : plan.story
 }
 for (const b of watches.children)
   b.onclick = () => {
-    if (active || pending || selected.course !== 'landfall') return
+    if (active || pending || !surveys.has(selected.course)) return
     light = b.dataset.sky
     showLight()
   }
 function pick(card) {
   selected = card
   const { plan, course } = card
-  if (course !== 'landfall') light = 'day'
+  if (!surveys.has(course)) light = 'day'
   showLight()
   for (const b of one('#courses').children) {
     if (b.dataset.course === course) b.setAttribute('aria-current', 'true')
@@ -120,11 +139,8 @@ function pick(card) {
   }
   one('#courses button[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   one('#location').textContent =
-    (course === 'landfall'
-      ? '白鹿径 VI'
-      : ['dew', 'cordon', 'cask'].includes(course)
-        ? '青鸟峭壁'
-        : '霜降峰') + ' · 北辰航路署'
+    (surveys.get(course)?.body ?? (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰')) +
+    ' · 北辰航路署'
   one('#time').textContent = plan.time
   one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
   one('#title').textContent = plan.name
@@ -146,18 +162,20 @@ function guide(visible) {
 }
 function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
-  if (selected.course === 'landfall' && step < 3) {
+  const flight = surveys.get(selected.course)
+  if (flight && step < 3) {
+    const { site, sample } = flight
     const tip = [
       '',
       '正在进近。等登陆舰停在平台上方，看到「净空确认」再按 F。',
       '平台净空确认。按 F 放下起落架，等支脚落稳。',
-      '按 L 打开地图，选 A-01 雾杉谷，再按 R 引导至平台。',
-      '选中光藻簇 · 01 后，关掉地图，在目标附近按 C 采样。',
+      `按 L 打开地图，选 A-01 ${site}，再按 R 引导至平台。`,
+      `选中${sample} · 01 后，关掉地图，在目标附近按 C 采样。`,
       '采样中。保持停驻，等测绘站确认。',
       '等待登陆舰与母舰会合。升轨完成后还要交接样品。',
-      '点「任务面板」重新出动，选 A-01 雾杉谷并点「引导进近」。',
+      `点「任务面板」重新出动，选 A-01 ${site} 并点「引导进近」。`,
       '正在落地。支脚承重后就能采样。',
-      '离开样区了。按 L 选「光藻簇 · 01」，再按 R 飞回采样点。',
+      `离开样区了。按 L 选「${sample} · 01」，再按 R 飞回采样点。`,
     ][route]
     if (tip) steps[step] = tip
   }
@@ -321,7 +339,7 @@ addEventListener('message', (e) => {
   const m = e.data
   if (m?.type === 'flight-ready') {
     e.source.postMessage(
-      { type: 'flight-seat', key: active.pass, light: selected.course === 'landfall' ? light : 'day' },
+      { type: 'flight-seat', key: active.pass, light: surveys.has(selected.course) ? light : 'day' },
       active.origin,
     )
   } else if (

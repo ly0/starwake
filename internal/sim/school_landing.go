@@ -11,10 +11,14 @@ type surveyClass struct {
 	Sample cargoSample `json:"sample"`
 }
 
-func (r *harborClass) enterSurveyOrbit() error {
-	b, ok := bodyAt(1, 6)
-	if !ok || b.Planet != 6 || b.Moon != 0 || b.Terrain != 7 {
-		return fmt.Errorf("missing sixth planet")
+func (r *harborClass) enterSurveyOrbit(course string) error {
+	realm, planet, terrain := 1, 6, 7
+	if course == "redsalt" {
+		realm, planet, terrain = 0, 1, 5
+	}
+	b, ok := bodyAt(realm, planet)
+	if !ok || b.Planet != planet || b.Moon != 0 || b.Terrain != terrain {
+		return fmt.Errorf("missing survey planet for %s", course)
 	}
 	chart := airChart(b)
 	p := r.passengers[0]

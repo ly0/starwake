@@ -11,7 +11,7 @@ func TestRehearsalAdmission(t *testing.T) {
 			t.Fatal("unlisted course", bad)
 		}
 	}
-	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit", "salvage", "furnace", "slipway", "dew", "cordon", "cask", "retort", "landfall"} {
+	for _, course := range []string{"cast", "contract", "relay", "approach", "silence", "break", "balance", "sweep", "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit", "salvage", "furnace", "slipway", "dew", "cordon", "cask", "retort", "landfall", "redsalt"} {
 		t.Run(course, func(t *testing.T) {
 			c, err := NewRehearsal(course)
 			if err != nil {
@@ -86,8 +86,8 @@ func TestRehearsalAdmission(t *testing.T) {
 				if p.sector != other.Realm || !p.receiving() {
 					t.Fatal("transit", p.notices)
 				}
-			case "landfall":
-				testHomeLanding(t, w, p, s)
+			case "landfall", "redsalt":
+				testHomeLanding(t, w, p, s, course)
 			case "dew", "cordon", "cask", "retort":
 				testLabShift(t, w, p, course, s)
 			case "salvage", "slipway", "furnace":

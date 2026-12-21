@@ -83,14 +83,14 @@ try {
         p.url(),
       )
         ? '#services [data-act=gunPost]'
-        : p.url() === link('landfall')
+        : [link('landfall'), link('redsalt')].includes(p.url())
           ? '#sw-landing.da-ready'
           : [link('undertow'), link('cordon')].includes(p.url())
             ? '#world'
             : '#dialog[open] #content',
     )
     const light = await game.evaluate(() => sessionStorage.swFieldLight || 'day')
-    assert.equal(light, p.url() === link('landfall') ? sky : 'day')
+    assert.equal(light, [link('landfall'), link('redsalt')].includes(p.url()) ? sky : 'day')
     return game
   }
   const click = async (f, cmd, word) => {
@@ -106,23 +106,24 @@ try {
   }
   const sky = process.argv.find((k) => k.startsWith('--sky='))?.slice(6) || 'day'
   assert.ok(['day', 'dusk', 'night'].includes(sky))
-  const link = (k) => origin + '/?yard=' + k + (k === 'landfall' && sky !== 'day' ? '&sky=' + sky : '')
+  const isFlight = (k) => k === 'landfall' || k === 'redsalt'
+  const link = (k) => origin + '/?yard=' + k + (isFlight(k) && sky !== 'day' ? '&sky=' + sky : '')
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 24)
+    assert.equal(await p.locator('#courses button').count(), 25)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      24,
+      25,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
-    if (k === 'landfall') {
+    if (isFlight(k)) {
       assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), sky)
-      assert.equal(await p.getAttribute('#image', 'src'), '/yard/landfall' + (sky === 'day' ? '' : '-' + sky))
+      assert.equal(await p.getAttribute('#image', 'src'), '/yard/' + k + (sky === 'day' ? '' : '-' + sky))
     } else assert.ok(await p.isHidden('#skies'))
     await shot(k + '-catalog')
     await p.click('#embark')
@@ -148,7 +149,7 @@ try {
   try {
     if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 24)
+      assert.equal(status.workshops, 25)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -187,6 +188,7 @@ try {
           'retort',
           'landfall',
           'cast',
+          'redsalt',
           'balance',
           'break',
           'silence',
@@ -221,20 +223,21 @@ try {
                 'cask',
                 'retort',
                 'landfall',
+                'redsalt',
                 'salvage',
               ].includes(course))
           )
             await shot(course + '-' + width)
-          if (course === 'landfall') {
+          if (isFlight(course)) {
             assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), 'day')
             for (const mode of ['dusk', 'night', 'day', 'night']) {
               await p.locator('#skies [data-sky=' + mode + ']').press('Enter')
               const suffix = mode === 'day' ? '' : '&sky=' + mode
-              assert.equal(p.url(), origin + '/?yard=landfall' + suffix)
+              assert.equal(p.url(), origin + '/?yard=' + course + suffix)
               assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), mode)
               assert.equal(
                 await p.getAttribute('#image', 'src'),
-                '/yard/landfall' + (suffix ? '-' + mode : ''),
+                '/yard/' + course + (suffix ? '-' + mode : ''),
               )
               await p.evaluate(() => document.querySelector('#image').decode())
               assert.ok(
@@ -400,6 +403,7 @@ try {
             'cask',
             'retort',
             'landfall',
+            'redsalt',
             'salvage',
             'furnace',
           ]
@@ -408,22 +412,22 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
-        if (k === 'landfall') {
+        if (isFlight(k)) {
           const act = (key) => f.click('#sw-landing [data-air="' + key + '"]:visible')
           await act('close')
           await p.click('#panel')
           await f.waitForSelector('#sw-landing.da-ready [data-air=launch]:enabled')
-          assert.match(await f.innerText('.da-captioning'), /白鹿径 VI/)
+          assert.match(await f.innerText('.da-captioning'), k === 'redsalt' ? /曙光星系 I/ : /白鹿径 VI/)
           assert(await f.isVisible('.da-approach-note'))
           await act('launch')
           await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 50000 })
           await p.waitForSelector('#metrics:text("净空确认")')
-          await shot('landfall-air')
+          await shot(k + '-air')
           assert.equal(await p.getAttribute('#stage', 'data-progress'), '0')
           await p.keyboard.press('f')
           await state(1)
           await f.waitForSelector('#sw-landing[data-phase=ground]')
-          await shot('landfall-ground')
+          await shot(k + '-ground')
           const before = room.live
           await p.reload()
           f = await ready()
@@ -433,18 +437,21 @@ try {
           await f.locator('#sw-landing [data-air=map]:visible').first().click()
           await f.click('.da-waylist [data-fix="8"]')
           await f.waitForSelector('.da-waylist [data-fix="8"][aria-current=true]')
-          await shot('landfall-map')
+          await shot(k + '-map')
           await act('hide')
           await p.keyboard.press('c')
           await p.waitForSelector('#metrics:text("采样中")')
           assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
-          await shot('landfall-read')
+          await shot(k + '-read')
           await state(2)
           await act('return')
           await f.waitForSelector('#sw-landing[data-phase=climb]')
           assert.equal(await p.getAttribute('#stage', 'data-progress'), '2')
           await state(3, 40000)
-          assert.match(await p.innerText('#metrics'), /光藻簇 × 173 已入舱/)
+          assert.match(
+            await p.innerText('#metrics'),
+            k === 'redsalt' ? /地幔铁 × 223 已入舱/ : /光藻簇 × 173 已入舱/,
+          )
           await f.waitForSelector('#deep-card [data-act=landingDesk]')
         } else if (k === 'dew') {
           const primary = f.locator('.dg-node').first()

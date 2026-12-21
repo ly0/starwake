@@ -298,6 +298,18 @@ const courses = [
       '点右上角「返舰」，等母舰确认收到样品。',
     ],
   ],
+  [
+    'redsalt',
+    '赤盐盆地试飞',
+    '登陆',
+    '1–3 分钟',
+    '从曙光星系 I 的临空航标出发。沿红色岩柱间的缓坡进近，降落在 A-01 平台。采集地幔铁后，可以顺着谷地低飞一圈再返舰。',
+    [
+      '选 A-01 赤盐盆地，点「引导进近」。看到「净空确认」后按 F 着陆。',
+      '停稳后按 L，选「地幔铁 · 01」。关地图，按 C 采样。',
+      '可按 F 起飞，越过平台外围的缓坡。点「返舰」，等母舰确认收货。',
+    ],
+  ],
 ]
 const catalog = courses.map(([course, name, topic, time, story, steps], i) => ({
   course,
@@ -332,9 +344,12 @@ export async function school(game, assets) {
     assets.set('/yard/' + key, [join(base, 'art', key + '.webp'), 'image/webp'])
   }
   const routes = new Set(catalog.map((x) => '/?yard=' + x.course))
-  for (const sky of ['dusk', 'night']) {
-    routes.add('/?yard=landfall&sky=' + sky)
-    assets.set('/yard/landfall-' + sky, [join(base, 'art', 'landfall-' + sky + '.webp'), 'image/webp'])
+  for (const course of ['landfall', 'redsalt']) {
+    for (const sky of ['dusk', 'night']) {
+      routes.add('/?yard=' + course + '&sky=' + sky)
+      const art = course + '-' + sky
+      assets.set('/yard/' + art, [join(base, 'art', art + '.webp'), 'image/webp'])
+    }
   }
   return {
     ...game,

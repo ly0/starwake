@@ -179,6 +179,7 @@
       : '生产队列 · 领取成品'
   }
   const landing = home.landing
+  const district = course === 'redsalt' ? '赤盐盆地' : '雾杉谷'
   let flightRoute = 0
   // The course observes pilot-only survey receipts. A button press, a visit
   // to a different platform or starting a scan does not grant a badge.
@@ -190,7 +191,7 @@
       return line
     }
     if (s.scene.sector.id !== landing.sector || s.scene.sector.orbit !== landing.way)
-      return step(0, '已离开白鹿径 VI · 可离场重试')
+      return step(0, '已离开' + landing.name + ' · 可离场重试')
     const log = f?.log ?? s.self.footprint
     if (log && (f?.way ?? log.way) === landing.way && log.ports & 1) {
       advance(1)
@@ -206,17 +207,17 @@
     if (stage === 2) return step(0, sample.name + '待交接')
     if (f.phase === 'settle' && f.surface.site === 0) return step(8, 'A-01 · 垂直着陆')
     if (f.auto || ['depart', 'coast', 'entry'].includes(f.phase)) {
-      if (f.target === 0) return step(1, '飞往雾杉谷')
+      if (f.target === 0) return step(1, '飞往' + district)
       if (stage && f.target === 8) return step(4, '飞往采样点')
       return step(3, '核对目的地')
     }
     if (!stage) {
       if (f.phase === 'air' && f.surface.site === 0 && !f.risk) return step(2, 'A-01 · 净空确认')
-      return step(3, '目标 · A-01 雾杉谷')
+      return step(3, '目标 · A-01 ' + district)
     }
     if (f.reading === 8) return step(5, sample.name + ' · 采样中')
     if (f.target === 8 && f.candidate === 8 && !f.err) return step(4, sample.name + ' · 阵列就绪')
-    if (f.phase !== 'ground' || f.surface.site !== 0) return step(9, '返回雾杉谷样区')
+    if (f.phase !== 'ground' || f.surface.site !== 0) return step(9, '返回' + district + '样区')
     return step(0, 'A-01 已着陆 · 选择采样点')
   }
   const watch = home.lab

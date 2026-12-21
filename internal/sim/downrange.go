@@ -8,10 +8,11 @@ import (
 // ellipsoid is the catalogued sphere. East, north and the normal form
 // the local flight frame. Great circles remain continuous at both poles.
 const (
-	floatOrbit = 240000.
-	deckRise   = 4.4
-	footHeight = 2.071 * 3.2
-	padRadius  = 37.
+	floatOrbit       = 240000.
+	deckRise         = 4.4
+	footHeight       = 2.071 * 3.2
+	padRadius        = 37.
+	desertBasinStart = 117.
 )
 
 type globePoint [2]float64 // latitude, longitude
@@ -245,7 +246,7 @@ func (c *descentChart) faults(h, d float64, p axis3) float64 {
 	} else if c.Terrain == 7 {
 		h += rise * (small*147 + fine*40 - 157)
 	} else if c.Terrain == 5 {
-		h -= coastBlend((d-117)/638) * (1 - coastBlend((d-2245)/1463)) * 74
+		h -= coastBlend((d-desertBasinStart)/638) * (1 - coastBlend((d-2245)/1463)) * 74
 		rise *= .35 + .84*coastBlend((wall-.33)/.2)
 	}
 	scale := [8]float64{971, 0, 1270, 1270, 620, 923, 0, 1577}[c.Terrain]
@@ -273,7 +274,9 @@ func (c *descentChart) relief(p axis3) float64 {
 		corrugation := basalt(c.Seed+21, p, 333)*84 + basalt(c.Seed+22, p, 73)*9
 		h = mixHeight(h, around+corrugation*coastBlend((d-122)/374), 1-coastBlend((d-209)/1190))
 		h = mixHeight(h, around, 1-coastBlend((d-104)/106))
-		if d > 348 {
+		// On dry worlds the basin already slopes away at 117 m. Waiting
+		// for the island shoreline cuts a circular cliff into that slope.
+		if d > 348 || (c.Terrain == 5 && d > desertBasinStart) {
 			h = c.faults(h, d, p)
 		}
 	}

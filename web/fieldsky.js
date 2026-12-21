@@ -1,4 +1,4 @@
-// The two alternate watches belong only to the landfall exercise.
+// The two alternate watches belong only to planetary flight exercises.
 // Rotate the subsolar meridian around the pole, keeping the latitude,
 // map coordinates, terrain, controls and server survey unchanged.
 export function exerciseSky(plan, light) {

@@ -2,6 +2,7 @@
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
 const { sin, cos, atan2, abs, sqrt, floor, PI, imul, min, max } = Math
+const desertBasinStart = 117
 export const tau = PI * 2
 export const flightLevel = 240000
 export const deckRise = 4.4,
@@ -190,7 +191,7 @@ export class Crust {
       h -= smooth((d - 1413) / 727) * (1 - smooth((d - 4529) / 3932)) * 93
     } else if (this.terrain === 7) h += rise * (small * 147 + fine * 40 - 157)
     else if (this.terrain === 5) {
-      h -= smooth((d - 117) / 638) * (1 - smooth((d - 2245) / 1463)) * 74
+      h -= smooth((d - desertBasinStart) / 638) * (1 - smooth((d - 2245) / 1463)) * 74
       rise *= 0.35 + 0.84 * smooth((wall - 0.33) / 0.2)
     }
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
@@ -212,7 +213,8 @@ export class Crust {
         rockNoise(this.seed + 21, x, y, z, 333) * 84 + rockNoise(this.seed + 22, x, y, z, 73) * 9
       h = mix(h, around + corrugation * smooth((d - 122) / 374), 1 - smooth((d - 209) / 1190))
       h = mix(h, around, 1 - smooth((d - 104) / 106))
-      if (d > 348) h = this.faults(h, d, x, y, z)
+      // The dry basin starts inside the 348 m shoreline used by islands.
+      if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z)
     }
     for (let i = 0; i < 5; i++) {
       const f = nearSquared(this.cores[i], x, y, z)

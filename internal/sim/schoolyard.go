@@ -280,7 +280,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "dew", "cordon", "landfall":
+	case "dew", "cordon", "landfall", "redsalt":
 	case "cask":
 		lead = labLead
 	case "salvage", "furnace", "slipway", "retort":
@@ -331,8 +331,8 @@ func NewRehearsal(course string) (Rehearsal, error) {
 		if err := r.joinWatch(); err != nil {
 			return Rehearsal{}, err
 		}
-	case "landfall":
-		if err := r.enterSurveyOrbit(); err != nil {
+	case "landfall", "redsalt":
+		if err := r.enterSurveyOrbit(course); err != nil {
 			return Rehearsal{}, err
 		}
 	case "dew", "cordon", "cask":

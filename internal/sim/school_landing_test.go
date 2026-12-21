@@ -5,10 +5,14 @@ import (
 	"testing"
 )
 
-func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop) {
+func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop, course string) {
 	t.Helper()
 	site := s.Landing
-	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != "光藻簇" || site.Name != "白鹿径 VI" || site.Sample.Units < 1 || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
+	name, sample, units, other := "白鹿径 VI", "光藻簇", 173, 1
+	if course == "redsalt" {
+		name, sample, units, other = "曙光星系 I", "地幔铁", 223, 2
+	}
+	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != sample || site.Name != name || site.Sample.Units != units || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
 		t.Fatal("initial assignment", site)
 	}
 	launch := flightCmd(p, "launch", 0)
@@ -35,7 +39,10 @@ func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop) {
 	if !bytes.Contains(q.packet(true), []byte(`"footprint"`)) {
 		t.Fatal("compact client lost delivery")
 	}
-	b, _ := bodyAt(site.Sector, 1)
+	b, ok := bodyAt(site.Sector, other)
+	if !ok || b.orbit() == site.Way {
+		t.Fatal("no other orbit for receipt check")
+	}
 	w.placeInRealm(p, mouth{site.Sector, b.orbit()}, axis3{x: 1})
 	if p.currentFootprint() != (fieldStamp{}) {
 		t.Fatal("wrong orbit")

@@ -37,6 +37,20 @@ func exportTerrainProof(t *testing.T, path string) {
 				}
 				rows = append(rows, []any{at, h, y, r, props})
 			}
+			// Include the dry approach and both edges of the former
+			// step in the JavaScript flight mesh and collision comparison.
+			if c.Terrain == 5 {
+				for _, pad := range c.Sites {
+					for bearing := range 8 {
+						e, n := math.Sincos(float64(bearing) * math.Pi / 4)
+						for _, distance := range []float64{117, 210, 347.99, 348.01, 755} {
+							at := pad.At.offsetMeters(distance*e, distance*n, c.Radius)
+							h, level, _ := c.floor(at)
+							rows = append(rows, []any{at, h, level, 0, nil})
+						}
+					}
+				}
+			}
 			items = append(items, []any{c, rows})
 		}
 	}
@@ -97,6 +111,53 @@ func TestSurveyAllDistricts(t *testing.T) {
 		}
 	}
 	t.Log("terrain", count, "solid moons", moons, "broken", broken, "pads", pads)
+}
+
+// The desert terraces start inside the 348 m shoreline used on wet
+// planets. Compare the same two chord distances on both sides of each
+// boundary. A one-centimetre change in radius could lower the ground by 22 m.
+func TestTerrainDesertBasin(t *testing.T) {
+	const bearings = 16
+	var sampled int
+	var largest float64
+	for realm := range SectorCount + reachCount {
+		for _, b := range skySurvey(realm)[1:] {
+			if b.Terrain != 5 {
+				continue
+			}
+			c := airChart(b)
+			if !c.solid() {
+				continue
+			}
+			for i, pad := range c.Sites {
+				for bearing := range bearings {
+					e, n := math.Sincos(float64(bearing) * 2 * math.Pi / bearings)
+					height := func(chord float64) float64 {
+						dist := 2 * c.Radius * math.Asin(chord/(2*c.Radius))
+						at := pad.At.offsetMeters(dist*e, dist*n, c.Radius)
+						h, level, site := c.floor(at)
+						if site != -1 || h != level || !at.good() {
+							t.Fatalf("unexpected landing deck on %s near site %d", c.Name, i)
+						}
+						return h
+					}
+					for _, radius := range [...]float64{117, 348, 755} {
+						a, b := height(radius-.005), height(radius+.005)
+						delta := math.Abs(a - b)
+						if math.IsNaN(delta) || delta >= .1 {
+							t.Fatalf("%s site %d bearing %d at %.0f m: %.5f to %.5f", c.Name, i, bearing, radius, a, b)
+						}
+						largest = max(largest, delta)
+						sampled++
+					}
+				}
+			}
+		}
+	}
+	if sampled == 0 {
+		t.Fatal("no desert landing sites")
+	}
+	t.Logf("%d paired heights, maximum change %.6f m", sampled, largest)
 }
 
 func TestTerrainClearance(t *testing.T) {
