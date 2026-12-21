@@ -44,6 +44,11 @@ await game(
     assert.equal(await q(main + ' [data-reading=length]').innerText(), '4')
     assert.equal(await q(main + ' [data-reading=model]').innerText(), '归鸟')
     await snapshot('01-exchange')
+    // Ejection preserves the pilot row, but a fresh hull must never
+    // inherit a selection or a pending order from the previous hull.
+    await wait((s) => !document.querySelector(s)?.classList.contains('active'), other)
+    await click(other)
+    await wait((s) => document.querySelector(s)?.classList.contains('active'), other)
     await click('#overview-add')
     await click('[data-window-op=identify]')
     await wait(() => document.querySelector('#fleet-guide canvas')?.dataset.loaded === '214,0')

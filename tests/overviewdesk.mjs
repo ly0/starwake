@@ -62,7 +62,12 @@ await game(
     assert(await shown('#context [data-flyto]'))
     await key('Escape')
     await click(two + ' [data-sheet="2"]')
-    assert.equal(await p.locator(two + ' [data-address]').count(), stars[0].bodies.length)
+    // The primary occupies orbit 4. Planets and moons start at 5.
+    assert.deepEqual(
+      await p.locator(two + ' [data-address]').evaluateAll((buttons) =>
+        buttons.map((button) => Number(button.dataset.address)).sort((a, b) => a - b)),
+      [4, ...stars[0].bodies.map((_, i) => i + 5)],
+    )
     await click(two + ' [data-address="17"]')
     assert(await shown('#commands [data-flyto]'))
     await click(peer)

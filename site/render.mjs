@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>看着罗盘飞过雾杉谷</h2><p>掠过林冠，沿海湾左转。看懂前方余量，再跟随引导返回 A-01 着陆。</p></div>${linkArrow(guide('valley-course-306'),'查看低飞航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从重叠的舰标里选一艘船</h2><p>四艘船都在五千米外。看一眼高度，选中弦海，再锁定蓝砂。</p></div>${linkArrow(guide('overlap-307'),'查看编队图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

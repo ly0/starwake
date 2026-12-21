@@ -1,0 +1,179 @@
+/* The list is a layer outside the steering surface. Scrolling here
+   must not zoom the camera or arm the drag-to-lock rectangle. */
+#stack-count, #contact-stack, #stack-leader {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+#stack-count[hidden], #contact-stack[hidden], #stack-leader[hidden] { display: none }
+#stack-count {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #7dd9e0ad;
+  color: #acfcff;
+  background: linear-gradient(120deg,#102c39f2,#091b2cf7);
+  box-shadow: 0 1px 5px #0009, inset 2px 0 #78d5dd;
+  font: 600 12px/1 var(--digits);
+  touch-action: manipulation;
+}
+#stack-count:hover, #stack-count:focus-visible {
+  background: #275361;
+  border-color: #9deeff;
+}
+#contact-stack {
+  --cs-row: 32px;
+  --cs-head: 34px;
+  --cs-base: 24px;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: var(--cs-head) minmax(0,1fr) var(--cs-base);
+  border: 1px solid #598298;
+  color: #e1f0f8;
+  background: linear-gradient(115deg,#0e2334fa,#061322f7);
+  box-shadow: 0 8px 25px #02071085, inset 0 1px #7ed5dd26;
+  font-size: 12px;
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y;
+}
+#contact-stack[data-touch] {
+  --cs-row: 44px;
+  --cs-head: 42px;
+  --cs-base: 28px;
+}
+.cs-head {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(105deg, #21445995, #0f2331aa);
+  border-bottom: 1px solid #425c70b5;
+  gap: 7px;
+  padding-left: 10px;
+}
+.cs-head > svg { color: #80e6ec }
+.cs-head > strong { font-size: 13px; font-weight: 550; white-space: nowrap }
+.cs-head > span {
+  color: #9df0eb;
+  font: 550 12px/1.4 var(--digits);
+  white-space: nowrap;
+}
+#rows .row[data-stack-focus], .aux-rows .row[data-stack-focus],
+#locks [data-stack-focus] .lockThumb {
+  outline: 1px solid #9ce8ffbb;
+  outline-offset: -1px;
+  background-color: #5db9e527;
+}
+.cs-head > small {
+  margin-left: auto;
+  color: #a1c0cf;
+  font-size: 11px;
+}
+.cs-head > button {
+  width: var(--cs-head);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #a5bdce;
+}
+.cs-head > button:hover { color: white; background: #23607b80 }
+.cs-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: #547a8b #112336;
+}
+.cs-list > button {
+  flex: 0 0 var(--cs-row);
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0,1fr) 61px 62px;
+  padding: 0 10px 0 5px;
+  align-items: center;
+  gap: 3px;
+  text-align: left;
+  font-size: 12px;
+  color: #d3e3ed;
+  border-bottom: 1px solid #58789036;
+  outline-offset: -2px;
+}
+.cs-list > button:nth-child(even) { background: #56718e0f }
+.cs-list > button[aria-pressed=true] {
+  color: #bafffa;
+  background: linear-gradient(90deg,#2568718c,#25596538);
+  box-shadow: inset 2px 0 #7ce3e2;
+}
+.cs-list > button:enabled:is(:hover,:focus-visible,[data-linked]) {
+  color: #fff;
+  background: linear-gradient(90deg, #305675db, #25425eda);
+  box-shadow: inset 2px 0 var(--ink);
+}
+.cs-list > button:disabled { opacity: .47 }
+.cs-list > button > i { display: grid; place-items: center }
+.cs-list > button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.cs-list > button > small, .cs-list > button > b {
+  font: 500 12px/1.2 var(--digits);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cs-list > button > small { font-size: 11px; color: #9bb8cb }
+.cs-list > button[data-incoming] > i { filter: drop-shadow(0 0 4px #ff5750) }
+.cs-list > button[data-incoming] > small { color: #ff998a }
+.cs-list > button[data-slot] > small { color: #8ee4ed }
+.cs-list > button[data-scan] > small { color: #ffcb89 }
+.cs-list > button[data-slot]::after {
+  content: attr(data-slot);
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  color: #061624;
+  background: #99eaeb;
+  font: 700 10px/1 var(--digits);
+}
+.cs-list > button[data-scan]::after { background: #ffce90 }
+.cs-hint {
+  color: #9fbccd;
+  font: 11px/var(--cs-base) system-ui;
+  padding-left: 12px;
+  background: #05121d;
+  border-top: 1px solid #657e9238;
+}
+#stack-leader {
+  pointer-events: none;
+  z-index: 2;
+}
+#stack-leader::before, #stack-leader::after {
+  content: '';
+  position: absolute;
+}
+#stack-leader::before {
+  width: 26px;
+  height: 26px;
+  left: -14px;
+  top: -14px;
+  border: 1px solid;
+  border-radius: 50%;
+  box-shadow: 0 0 2px #000a, inset 0 0 2px #000a;
+}
+#stack-leader[data-count]::before { display: none }
+#stack-leader[data-count]::after { opacity: .48 }
+#stack-leader::after {
+  width: var(--cs-length);
+  height: 1px;
+  left: 0;
+  background: currentColor;
+  box-shadow: 0 0 2px #031527;
+  opacity: .74;
+  transform: rotate(var(--cs-angle)) translateX(14px);
+  transform-origin: left center;
+}

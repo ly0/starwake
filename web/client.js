@@ -3021,7 +3021,7 @@ function processAction(ev) {
     hud.redraw()
     return
   }
-  if (d.select) return select(d.select, !!el.closest('.aux-rows,#local-scope'))
+  if (d.select) return select(d.select, !!el.closest('.aux-rows,#local-scope,#contact-stack'))
   if (d.channel) {
     if (d.channel === 'union' && !s.social?.guild) return panel.open('guild')
     if (d.channel === 'coalition' && !s.social?.guild?.alliance) return panel.open('guild',{tab:'alliance'})

@@ -284,7 +284,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     ev.target.closest?.('input,textarea,select,[contenteditable]') ||
     ev.isComposing
   const modified = (ev) => ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey
-  const auxiliary = (ev) => !!ev?.target?.closest?.('.aux-rows,#local-scope') ||
+  const auxiliary = (ev) => !!ev?.target?.closest?.('.aux-rows,#local-scope,#contact-stack') ||
     (!!ev?.target?.closest?.('#markers') && !!s.overviewDesk?.independent())
   const entityID = (ev) => {
     const b = ev.target.closest('button')
@@ -520,7 +520,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (ev.ctrlKey || ev.metaKey) {
       if (sensorPress?.id === id && ev.pointerId === sensorPress.pointer) {
         if (sensorPress.handled) return
-        if (ev.button === 0 && ev.buttons === 1 && ev.target.closest('#local-scope')) {
+        if (ev.button === 0 && ev.buttons === 1 && ev.target.closest('#local-scope,#contact-stack')) {
           sensorPress.menu = ev.target.closest('button')
           return
         }

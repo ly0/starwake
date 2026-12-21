@@ -60,6 +60,7 @@ export function contactOrder(s, rows, refresh, { signal, filter = () => s.filter
     pointers = new Set()
   let last = [],
     context = '',
+    aimingUntil = 0,
     visibleTimer,
     releaseTimer,
     pending = false
@@ -72,6 +73,7 @@ export function contactOrder(s, rows, refresh, { signal, filter = () => s.filter
     clearTimeout(releaseTimer)
     held.clear()
     pointers.clear()
+    aimingUntil = 0
     pending = false
     if (panel.classList.contains('fixed-order')) panel.classList.remove('fixed-order')
   }
@@ -97,12 +99,22 @@ export function contactOrder(s, rows, refresh, { signal, filter = () => s.filter
       return true
     },
     dismiss() {
-      if (!active()) return false
+      if (!active() && !aimingUntil) return false
       clear()
       return true
     },
   }
   group.add(member)
+  // A ship overtaking the intended row between mouse arrival and the
+  // press should not inherit that press. Only real pointer movement
+  // renews the brief grace period. A resort can synthesize pointerover.
+  const stopAiming = () => { aimingUntil = 0 }
+  rows.addEventListener('pointermove', (ev) => {
+    if (ev.pointerType === 'touch' || ev.buttons || active()) return
+    aimingUntil = ev.target.closest('[data-select],[data-hop]') ? performance.now() + 650 : 0
+  }, capture)
+  for (const name of ['pointerleave', 'wheel', 'scroll'])
+    rows.addEventListener(name, stopAiming, { passive: true, signal })
   rows.addEventListener(
     'pointerdown',
     (ev) => {
@@ -137,7 +149,8 @@ export function contactOrder(s, rows, refresh, { signal, filter = () => s.filter
         clear()
         context = key
       }
-      last = active() ? holdPositions(last, live) : live
+      if (aimingUntil && aimingUntil <= performance.now()) stopAiming()
+      last = active() || aimingUntil ? holdPositions(last, live) : live
       return last
     },
     reset() {

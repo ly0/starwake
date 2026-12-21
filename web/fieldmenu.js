@@ -259,7 +259,7 @@ export function fieldMenu(s, { targets, select, toast }) {
   function place(ev) {
     if (!active()) return false
     const anchor = ev.target?.closest?.(
-      '.op-pins button,.row[data-select],#locks [data-contact],.marker',
+      '.op-pins button,.row[data-select],#locks [data-contact],.marker,#contact-stack [data-select]',
     )
     const r = anchor?.isConnected ? anchor.getBoundingClientRect() : null
     const portrait = anchor?.matches('#locks [data-contact]')

@@ -137,8 +137,8 @@ export function commandRose(s, handlers) {
       const d = button.dataset
       if (d.opTarget && !button.disabled && button.matches('.op-pins .op-act:not(.op-cycle),.op-who[data-op-action=select]'))
         return { id: d.opTarget }
-      if (button.closest('#markers,#rows,.aux-rows,#locks,#underfire,#local-scope') && (d.entity || d.select))
-        return { id: d.entity || d.select, preserve: !!button.closest('.aux-rows,#local-scope') ||
+      if (button.closest('#markers,#rows,.aux-rows,#locks,#underfire,#local-scope,#contact-stack') && (d.entity || d.select))
+        return { id: d.entity || d.select, preserve: !!button.closest('.aux-rows,#local-scope,#contact-stack') ||
           (!!button.closest('#markers') && !!s.overviewDesk?.independent()) }
       if (button.closest('#rows,.aux-rows') && d.hop != null) return { data: { hop: d.hop, navRef: d.navRef } }
       if (button.closest('#rows,.aux-rows') && d.address != null) return { data: { address: d.address, navRef: d.navRef }, preserve: !!button.closest('.aux-rows') }

@@ -17,6 +17,7 @@ import { drawTiming } from './linecaption.js'
 import { lineState } from './racepath.js'
 import { arrivalCard } from './arrivalcard.js'
 import { contactLabels, fieldBearing, maskedPoint } from './contactlabels.js'
+import { contactStack } from './contactstack.js'
 import { lossNotices } from './targetloss.js'
 import { lockBox } from './lockbox.js'
 import { rocketTrace } from './rockettrack.js'
@@ -65,6 +66,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     console.warn('3D renderer unavailable, tactical mode enabled', err)
   }
   if (!gl) $('[data-act=reel]').hidden = true
+  const viewport = $('#viewport')
   const radar = $('#radar').getContext('2d'),
     markers = $('#markers')
   const flight = flightPlate(radar, phaseOf)
@@ -79,6 +81,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     saver, crisp, density
   const readout = arrivalCard(markers)
   const arrange = contactLabels()
+  const overlaps = contactStack(s, viewport, markers, arrange.panels, sensors, () => gl?.reserveShip())
   const ending = lossNotices(s, markers)
   const captions = []
   const nodes = new Map(),
@@ -105,6 +108,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   window.addEventListener('resize', resize)
   const touches = new Map()
   function mode(on) {
+    overlaps.clear()
     dial.close(true)
     const before = s.tactical
     s.tactical = on || !gl
@@ -157,7 +161,6 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     if (effects.dataset.reach !== v) effects.dataset.reach = v
   }
   const chart = () => Math.min(w * (w < 900 ? 0.86 : 0.435), h * 0.58) / (halfGrid * 2)
-  const viewport = $('#viewport')
   const ruler = (s.pointHelm = pointHelm(s,gl,move))
   const meter = (s.portMeter = portMeter(s, viewport, ctx))
   function fly(ev) {
@@ -278,7 +281,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (ev.button !== 0 || !ev.isPrimary) return
       dismissal = null
       if (!viewport.contains(ev.target) || ev.target.closest('button')) return
-      if (!document.querySelector('#context:not([hidden]),#sky-menu:not([hidden]),#body-menu:not([hidden])')) return
+      if (!overlaps.dismissed(ev) &&
+          !document.querySelector('#context:not([hidden]),#sky-menu:not([hidden]),#body-menu:not([hidden])')) return
       if (s.tactical) ev.preventDefault()
       else dismissal = ev.pointerId
     },
@@ -799,6 +803,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   const tracks = flightPaths()
   function frame(ms) {
     requestAnimationFrame(frame)
+    overlaps.check()
     if (s.descent?.active()) return plotLocal.clear()
     if (ms - stamp < (s.scope?.active() ? 250 : s.saver ? 32 : 15)) return
     const dt = clamp((ms - stamp) / 1000, 0, 0.1)
@@ -996,6 +1001,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       )
     }
     const taken = []
+    const coverage = !s.tactical ? arrange.panels(t, w, h) : null
     const windows = field && optical && !field.outcome && !document.body.classList.contains('cinema')
       ? arrange.panels(t, w, h) : null
     const indicators = windows
@@ -1027,11 +1033,17 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
           y > 20 &&
           y < h - 34 &&
           (p.important || !s.minimal || e.kind === 'pirate'))
-      if (
-        !s.tactical &&
-        !p.important &&
-        taken.some((q) => Math.abs(x - q.x) < (q.label || q.important ? 86 : 30) && Math.abs(y - q.y) < 38)
-      ) {
+      p.inFrame = p.show && !p.back && !e.remote && x > 0 && x < w && y > 0 && y < h &&
+        e.id !== pairFocus && !crewInFrame?.has(e.id)
+      if (!s.tactical && !p.important && p.show) {
+        // A projection underneath an instrument cannot stand in for a
+        // nearby ship whose actual position is still in clear space.
+        p.behind = taken.find(
+          (q) => Math.abs(x - q.x) < (q.label || q.important ? 86 : 30) && Math.abs(y - q.y) < 38 &&
+            (q.clearOfHUD ??= !maskedPoint(q.x, q.y, coverage, 0)),
+        )
+      }
+      if (p.behind) {
         // Let the foreground lock own the symbol, while the station or
         // gate retains a displaced, clickable address where there is room.
         if (p.engaged || e.kind === 'station' || e.kind === 'gate' || e.kind === 'landmark')
@@ -1106,12 +1118,15 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       if (e.kind === 'gate' && !s.tactical && canvas.dataset.watchLane === 'mouth' && s.gateWatch.open())
         p.projection = true
+      if (p.projection) p.inFrame = false
       marker(p)
     }
     if (!card) readout.hide()
     let occupiedLabels
     if (!s.tactical || halfGrid > 48) {
       const marks = dial.reserve(origin) || []
+      const expanded = overlaps.reserve()
+      if (expanded) marks.push(expanded)
       if (!s.tactical && ruler.labels.length) marks.push(...ruler.labels)
       if (!s.tactical && captions.length && me.rimM) {
         const hull = gl.reserveShip()
@@ -1130,6 +1145,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         n.remove()
         nodes.delete(id)
       }
+    overlaps.frame(points, t, w, h, longExposure || berthContacts || pairFocus, occupiedLabels)
     selection.update()
     function beam(a, b, col, pulse) {
       if (a.back || b.back) return
