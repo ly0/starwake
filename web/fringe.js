@@ -5,7 +5,7 @@ import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
-export function groundCover(c, gl, data, center) {
+export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
   const g = grassTuft(c.seed),
     map = seedGrass(c.seed),
     m = new T.MeshLambertMaterial({
@@ -21,6 +21,7 @@ export function groundCover(c, gl, data, center) {
   const wind = { value: 0 }
   m.onBeforeCompile = (s) => {
     s.uniforms.breeze = wind
+    s.uniforms.showers = storm
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;',
@@ -50,14 +51,14 @@ export function groundCover(c, gl, data, center) {
     `,
       )
     s.vertexShader =
-      'uniform float breeze;\n' +
+      'uniform float breeze;\nuniform vec4 showers;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
        #include <begin_vertex>
        float phase=breeze*1.41+dot(instanceMatrix[0].xz,vec2(4.2,2.7));
        float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
-       transformed.x+=max(0.,position.y)*max(0.,position.y)*lean*.105;
+       transformed.x+=max(0.,position.y)*max(0.,position.y)*(lean*.105+showers.x*(.074+.163*lean));
        vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
        transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
        transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
@@ -69,7 +70,7 @@ export function groundCover(c, gl, data, center) {
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const floor = data && forestFloor(c, gl, data, center)
+  const floor = data && forestFloor(c, gl, data, center, storm)
   if (floor) mesh.add(floor.group)
   mesh.name = 'Meadow'
   const light = new T.Color()

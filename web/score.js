@@ -360,6 +360,68 @@ export function synth(ctx, withScore = true) {
   motor.connect(jet)
   motor.start()
 
+  // A pair of overlapping rain beds on the canopy. Build them only
+  // for a wet flight. Independent streams keep the score deterministic.
+  const canopy = gain(1, mix)
+  let rainBeds, rainVoices
+  function impacts(length, count, frequency, ring) {
+    const rate = 16000
+    const buffer = ctx.createBuffer(2, Math.round(length * rate), rate)
+    let seed = 2931 + count
+    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch)
+      let body = 0
+      for (let i = 0; i < data.length; i++) {
+        const x = rand() - 0.5
+        body += (x - body) * 0.28
+        data[i] = ring ? body * 0.42 : (x - body) * 0.15
+      }
+      // The high tick of a bead and the lower resonance of the panel.
+      // Wrap impact tails to keep the loop seamless.
+      for (let i = 0; i < count; i++) {
+        const first = Math.floor(rand() * data.length)
+        const step = 2 * Math.PI * frequency * (0.6 + 0.84 * rand()) / rate
+        const decay = 1 - (ring ? 125 : 220) * (0.7 + 0.53 * rand()) / rate
+        let level = 0.08 + 0.36 * rand() ** 3
+        for (let j = 0; level > 0.00012; j++) {
+          const sample = Math.sin(step * j) + (rand() - 0.5) * 0.7
+          data[(first + j) % data.length] += sample * level * Math.min(1, j * 0.5)
+          level *= decay
+        }
+      }
+    }
+    return buffer
+  }
+  function rainOnGlass(amount, t) {
+    if (amount <= 0.001) {
+      if (rainVoices) {
+        for (const { source, out } of rainVoices) {
+          out.gain.setTargetAtTime(0, t, 0.12)
+          source.stop(t + 1)
+        }
+        rainVoices = null
+      }
+      return
+    }
+    rainBeds ??= [impacts(4.033, 347, 2220, false), impacts(5.431, 148, 602, true)]
+    rainVoices ??= rainBeds.map((buffer) => {
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      const out = gain(0, canopy)
+      source.connect(out)
+      source.onended = () => {
+        source.disconnect()
+        out.disconnect()
+      }
+      source.start(t, t % buffer.duration)
+      return { source, out }
+    })
+    rainVoices[0].out.gain.setTargetAtTime(0.054 * amount ** 0.64, t, 0.29)
+    rainVoices[1].out.gain.setTargetAtTime(0.077 * amount ** 1.2, t, 0.37)
+  }
+
   const last = new Map()
   function cue(name, sample) {
     const time = now()
@@ -790,6 +852,7 @@ export function synth(ctx, withScore = true) {
     const charge = ship.action === 'jump' ? 1 : 0
     const t = now()
     const glide = (param, value) => param.setTargetAtTime(value, t, 0.34)
+    rainOnGlass(ship.docked ? 0 : clamp(ship.rain || 0), t)
     glide(thrust.gain, ship.docked ? 0 : 0.004 + thrustLevel * 0.015 + charge * 0.009)
     glide(exhaust.gain, thrustLevel * 0.069 + charge * 0.035)
     glide(rumble.frequency, 40 + 21 * v + 12 * boost + 19 * charge)
@@ -834,8 +897,9 @@ export function synth(ctx, withScore = true) {
       [fx, 0.9 * effects],
       [warnings, 0.9 * effects],
       [drives, effects],
+      [canopy, effects],
     ])
-      if (channel === warnings && !effects) {
+      if ((channel === warnings || channel === canopy) && !effects) {
         channel.gain.cancelScheduledValues(t)
         channel.gain.setValueAtTime(0,t)
       } else channel.gain.setTargetAtTime(n, t, 0.065)
@@ -942,6 +1006,7 @@ export function createAudio() {
       ship = {
         action: p.action,
         docked: !!p.docked,
+        rain: flight ? s.localRain || 0 : 0,
         speed: flight ? Math.hypot(flight.vs,flight.groundSpeed) : p.speed || 0,
         maxSpeed: flight ? flight.height > 13000 ? 9800 : 410 : topSpeed(s) || 1,
         load: flight ? Math.min(1,flight.thrust*.84+flight.lift*.59) : driveLoad(s),

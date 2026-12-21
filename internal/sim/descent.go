@@ -147,7 +147,7 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			if e == nil {
 				held = z.launchProblem(p, now)
 			}
-			answer, _ := json.Marshal(map[string]any{"type": "descentChart", "chart": field, "log": p.atlas[field.key()], "supplies": field.tray(), "grants": field.grants(), "available": field.surveySet(), "held": held})
+			answer, _ := json.Marshal(map[string]any{"type": "descentChart", "weatherMS": z.world.millis(), "chart": field, "log": p.atlas[field.key()], "supplies": field.tray(), "grants": field.grants(), "available": field.surveySet(), "held": held})
 			return answer
 		case c.Slot < 0 || c.Slot >= coreSlot || c.Pulse < 0 || c.Pulse > 1 || !field.solid() && c.Slot > 0 && c.Slot < signalSlot:
 			problem = "初始航线无效"

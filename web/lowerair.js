@@ -325,6 +325,8 @@ void main(){
       }
    }
  }
+ // Overcast attenuates the direct disk before the cloud pass.
+ col=mix(col,mix(mist,upper,smoothstep(.0,.75,ray.y)),storm.y*.72);
  gl_FragColor=vec4(col,1.);
 }
 `
@@ -392,6 +394,11 @@ export function airLight(c, assets) {
     sharpen: { value: 1 },
     companion: { value: assets.moon },
     starTime: { value: 0 },
+    rainFront: { value: new T.Vector4(0, 0, 0, 0) },
+    storm: { value: new T.Vector4(0, 0, 0, 0) },
+    cloudTrack: { value: new T.Vector3() },
+    rainBelt: { value: new T.Vector2() },
+    rippleAt: { value: new T.Vector3() },
     heightEye: { value: 0 },
     worldR: { value: c.R },
     kind: { value: kind },
@@ -447,7 +454,8 @@ export function airLight(c, assets) {
     uniforms.bathymetry.value = atlas
   }
   const base = new T.Matrix3()
-  function update(cam, at, h, t) {
+  const overcast = new T.Vector3()
+  function update(cam, at, h, t, weather) {
     const u = uniforms
     const day = localRay(at, sun)
     const skyLevel = smooth((day.y + 0.238) / 0.61)
@@ -489,6 +497,28 @@ export function airLight(c, assets) {
       }
     }
     cloud.visible = u.groundAir.value > 0.01 && c.solid && u.heightEye.value < 153000
+    u.storm.value.set(0, 0, 0, 0)
+    u.rainBelt.value.set(0, 0)
+    u.cloudTrack.value.set(0.015 * t, 0.003 * t, -0.008 * t)
+    if (weather) {
+      const { dim, cloud, wet, falling, field, seconds } = weather
+      u.storm.value.set(falling, dim, wet * (1 - smooth((h - 2100) / 2800)), field)
+      u.rainBelt.value.set(cloud, field)
+      u.rainFront.value.fromArray(weather.phase)
+      // Keep cloud positions bounded for long sessions. The phase
+      // follows the planet clock, not the browser's tab creation time.
+      u.cloudTrack.value.set(
+        1127 * Math.sin(seconds / 81000),
+        416 * Math.sin(seconds / 135000),
+        759 * Math.cos(seconds / 92000),
+      )
+      u.rippleAt.value.fromArray(unitPoint(at, c.R).map((x) => x % 256))
+      const tone = night * (1 - 0.137 * dim)
+      u.mist.value.lerp(overcast.set(0.57, 0.656, 0.712).multiplyScalar(tone), dim * 0.93)
+      u.upper.value.lerp(overcast.set(0.279, 0.365, 0.458).multiplyScalar(tone), dim)
+      u.dust.value += 0.000086 * dim + 0.000252 * falling
+      u.baseLight.value = night * (1 - 0.22 * dim)
+    }
     return { day, skyLevel, glow }
   }
   return {

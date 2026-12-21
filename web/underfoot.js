@@ -104,6 +104,47 @@ float serviceRoad(vec2 p, vec2 a, vec2 b){
 }
 ${slantPath}
 ${cloudShadow}
+
+// A light film accumulates on level shoulders and drains from steep
+// slopes. Sample in the same metre grid on both sides of a recenter.
+uniform vec3 rippleAt;
+vec3 weatherGrain(vec3 local){
+  vec3 q=rippleAt+globalFrame*local;
+  vec3 wt=abs(globalFrame[1]);
+  if(wt.x>wt.y && wt.x>wt.z)return q.yzx;
+  return wt.y>=wt.z?q.xzy:q;
+}
+vec3 rainSalt(vec3 p){
+  vec3 q=fract(p*vec3(.1031,.0919,.1113));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.xxy+q.yzz)*q.zyx);
+}
+float rainWaves(vec2 local,float seconds,float strength,float footprint){
+  float light=0.;
+  vec2 st=mod(local*2.,256.);
+  vec2 start=floor(st-.5);
+  for(int i=0;i<4;i++){
+    vec2 box=start+vec2(i&1,i>>1);
+    vec2 key=mod(box,256.);
+    vec3 interval=rainSalt(vec3(key,177.31));
+    float tick=seconds*1.19+interval.x;
+    float pulse=fract(tick)*(1.04+interval.z*.71);
+    vec3 noise=rainSalt(vec3(key,mod(floor(tick),137.)));
+    float amp=smoothstep(.0,.058,pulse)*(1.-smoothstep(.31,.89,pulse))*smoothstep(noise.z*1.26,noise.z*1.26+.09,strength);
+    vec2 offset=st-box-noise.xy;
+    float d=length(offset);
+    if(amp<=.003 || d>.492)continue;
+    float radius=.026+pulse*(.306+.132*interval.y);
+    float scale=.013+.021*pulse+footprint*1.67;
+    float q=(d-radius)/scale;
+    float u=(d-radius+.069)/scale;
+    float fade=amp*(1.-smoothstep(.401,.49,d))*(.032/scale)*(.45+interval.y);
+    float grad=(q*exp2(-q*q*1.2)+.48*u*exp2(-u*u*1.74))*fade;
+    float rim=grad*dot(offset,vec2(.82,.57))/max(.001,d);
+    light+=.51*rim+.29*abs(rim)+.18*abs(grad)+.41*fade*exp2(-d*d*71.)*(1.-smoothstep(.01,.21,pulse));
+  }
+  return light*(1.-smoothstep(.012,.086,footprint));
+}
 `
 const strata = `
 #ifdef BANKS
@@ -326,6 +367,7 @@ const sampleSurface = `
    if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
    float shoreline=0.;
+   float film=0.,puddle=0.;
    if(kind==0.||kind==7.){
       // Dark waterlogged sediment follows the same irregular beach in
       // both renderers. The wet strip is narrower on steep shores.
@@ -333,12 +375,24 @@ const sampleSurface = `
       if(formerWeight>0.)salt=mix(salt,ridge(formerPlace.xz*.87)+.43*ridge(formerPlace.xz*3.67),formerWeight);
       shoreline=(1.-smoothstep(.31,3.91,bed.x+salt*2.-1.4))*smoothstep(-9.,-1.3,bed.x);
       diffuseColor.rgb*=1.-vec3(.43,.34,.25)*shoreline;
+      if(storm.z>.001){
+        vec3 groundHit=localHit+cameraPosition;
+        float altitude=heightEye+localHit.y+dot(groundHit.xz,groundHit.xz)/(2.*worldR);
+        vec2 q=weatherGrain(groundHit).xy;
+        float pocket=.57*ridge(q*.5)+.28*ridge(q*2.)+.15*ridge(q*8.);
+        float upward=clamp(trueNormal.y,0.,1.);
+        float runOff=mix(.27,1.,smoothstep(.63,.985,upward));
+        float damp=storm.z*(1.-smoothstep(422.,930.,altitude))*smoothstep(-.19,.18,bed.x);
+        film=damp*runOff*(.59+.41*smoothstep(.12,.63,pocket));
+        puddle=film*smoothstep(.92,.999,upward)*(1.-smoothstep(.28,.55,pocket+.38*(1.-film)));
+        diffuseColor.rgb*=1.-vec3(.4,.355,.286)*film;
+      }
    }
 `
 const perturb = `
   vec3 slope=normalMatrix*soilColor.relief;
   vec3 bump=slope-normal*dot(normal,slope);
-  normal=normalize(normal-1.81*bump*(1.-.67*smoothstep(110.,840.,length(vViewPosition))));
+  normal=normalize(normal-1.81*bump*(1.-puddle*.84)*(1.-.67*smoothstep(110.,840.,length(vViewPosition))));
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
@@ -380,7 +434,8 @@ function bedMaterial(shared) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor=mix(soilColor.rough,.423+.17*smoothstep(16.,98.,length(vViewPosition)),shoreline);`,
+        roughnessFactor=mix(soilColor.rough,.423+.17*smoothstep(16.,98.,length(vViewPosition)),shoreline);
+        roughnessFactor=mix(roughnessFactor,.263-.144*puddle,film);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -399,6 +454,17 @@ function bedMaterial(shared) {
         `
           float distanceToEye=length(vViewPosition);
           gl_FragColor.rgb*=1.-.43*sunCover(localHit);
+          if(film>.01){
+             vec3 axis=normalize((vec4(normal,0.)*viewMatrix).xyz);
+             vec3 ray=normalize(localHit);
+             vec3 mirror=reflect(ray,axis);
+             float sheen=.062+.87*pow(1.-ramp(-dot(axis,ray)),4.);
+             vec3 sky=mix(mist,upper,ramp(mirror.y));
+             float band=.35+.65*smoothstep(.0,.34,mirror.y);
+             gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,band*film*(.064+.241*puddle+.53*sheen));
+             if(storm.x>.01 && puddle>.01 && width<.086)
+               gl_FragColor.rgb+=sky*puddle*rainWaves(weatherGrain(localHit+cameraPosition).xy,starTime,storm.x,width)*.51;
+          }
           gl_FragColor.rgb=overland(gl_FragColor.rgb,distanceToEye);
           gl_FragColor.a*=footprint(distanceToEye);
           // The liquid sheet covers its bed. Drawing both with the same
@@ -647,6 +713,11 @@ void main(){
       float lightPass=sunOnSlope(daylight.y);
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
+   }
+   float meter=sqrt(length(dFdx(eyeDiff))*length(dFdy(eyeDiff)));
+   if(storm.x>.001){
+      color=mix(color,mix(upper,mist,.54),.22*storm.x);
+      if(meter<.086)color+=.5*baseLight*rainWaves(weatherGrain(eyeDiff+cameraPosition).xy,starTime,storm.x,meter);
    }
    color*=1.-.43*sunCover(eyeDiff);
    color=overland(color,dist);

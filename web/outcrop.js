@@ -446,6 +446,7 @@ const pigment = `
   float layer=metres.y+1.43*broad.b+.26*fine.r-.083*metres.x+materialId.y;
   float grain=flakes*.37+fine.b*.18+broad.r*.45;
   float raggedness=.49*broad.b+.38*fine.b+.13*broad.r-.65*split;
+  float rockFilm=showers.z*(.41+.45*facing+.14*smoothstep(.2,.69,grain));
   float varnish=0.;
   if(materialId.x>.5){
      float vein=smoothstep(.57,.72,grain+broad.b*.12);
@@ -495,6 +496,7 @@ const pigment = `
     diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
     varnish+=clamp(.83-chipsAt.rough,-.16,.35)*.64;
   #endif
+  diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
 `
 
 const normal = `
@@ -513,10 +515,12 @@ const normal = `
     normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*.84);
   #endif
 `
-export function weatherStone(shader, c, stones) {
+export function weatherStone(shader, c, stones, storm) {
+  shader.uniforms.showers = storm
   if (stones) Object.assign(shader.uniforms, stones.uniforms)
   shader.uniforms.landscapeType = { value: c.terrain }
   shader.fragmentShader =
+    'uniform vec4 showers;\n' +
     stoneVaryings +
     mineralTiles +
     surface +
@@ -525,6 +529,6 @@ export function weatherStone(shader, c, stones) {
       .replace('#include <normal_fragment_maps>', normal)
       .replace(
         '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor-=varnish;',
+        '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor-varnish,.207,rockFilm);',
       )
 }

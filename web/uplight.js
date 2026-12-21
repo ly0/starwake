@@ -96,7 +96,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(72)
+  const frame = new Float32Array(80)
   let closed = false,
     attached = false,
     bridge,
@@ -264,6 +264,8 @@ export async function uplight(renderer, c, onFailure, surface) {
         if (!src.width || !src.height) return false
         const { color, depth, shade, rays, shadowGroup, rayGroup, viewGroup } = targets
         writeFrame(frame, c, cam, U, at, h, t, blend)
+        U.storm.value.toArray(frame, 72)
+        U.rainFront.value.toArray(frame, 76)
         // w of eye is the log-depth range. Only use the spare lanes of right and up.
         frame[11] = targets.near
         frame[15] = targets.far

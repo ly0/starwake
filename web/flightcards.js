@@ -1,3 +1,4 @@
+import { trialSkies } from './rainfield.js'
 import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { worlds } from './regions.js'
@@ -267,7 +268,20 @@ export function setLandLight(s, el) {
     note.textContent = lightNotes[s.landLight]
 }
 
-export function helpCard(preload = 'auto', light = 'auto') {
+function rainControl(weather) {
+  if (!weather) return ''
+  const picker = weather.training
+    ? `<select data-land-sky aria-label="演习天气">${Object.entries(trialSkies)
+        .map(
+          ([key, name]) =>
+            `<option value="${key}"${key === weather.preset ? ' selected' : ''}>${name}</option>`,
+        )
+        .join('')}</select>`
+    : ''
+  const note = weather.training ? '切换需要几秒。选择「随行星」恢复实况。' : '降雨随行星位置与时间变化。'
+  return `<label class="da-preload da-rain"><span>${weather.training ? '演习天气' : '当地天气'}<span class="da-span" data-air-forecast></span><small>${note}</small></span>${picker}</label>`
+}
+export function helpCard(preload = 'auto', light = 'auto', weather) {
   const list = [
     ['W / S', '手动调速和倒车。停驻时按 W 起飞。自动航段结束后重新按键接管。'],
     ['A / D', '向左或向右转向'],
@@ -296,6 +310,7 @@ export function helpCard(preload = 'auto', light = 'auto') {
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
  <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small data-preload-note>${preloadNotes[preloadMode(preload)]}</small></span>${preloadControl(preload)}</label>
  <label class="da-preload da-light"><span>星球画质<span class="da-span" role="status" data-light-status></span><small data-light-note>${lightNotes[lightMode(light)]}</small></span>${lightControl(light)}</label>
+ ${rainControl(weather)}
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
  </div>`

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock, loadBanks } from './bedrock.js'
+import { localWeather, hasRain } from './rainfield.js'
+import { rainfall } from './rainfall.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { airglow } from './airglow.js'
@@ -60,16 +62,22 @@ export async function landscape(canvas, chart, kin, quality) {
     sky = new T.Scene()
   const backdrop = airLight(c, assets)
   const U = backdrop.uniforms
+  const skyAt = localWeather(chart)
+  let currentSky
+  const rain = hasRain(chart) ? rainfall(c, U) : null
+  const drops = rain && new T.Scene()
+  if (rain) drops.add(rain.root)
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
   const stones = bindBedrock(gl, rocks, sediment)
-  const land = wilderness(c, gl, detail, stones)
+  const land = wilderness(c, gl, detail, stones, U.storm)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
   const station = port && surveyPort(c, port, (map) => gl.initTexture(map))
   if (station) scene.add(station.root)
+  const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
   const light = new T.DirectionalLight(0xffedda, 3.07)
   light.castShadow = true
@@ -81,7 +89,7 @@ export async function landscape(canvas, chart, kin, quality) {
   const edge = new T.DirectionalLight(0xaed9ff, 1.19)
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
-  const craft = sandpiper(hull, chart, assets.grain, station?.wash)
+  const craft = sandpiper(hull, chart, assets.grain, station?.wash, U)
   ring.shade?.track(light, craft.node)
   const effects = airglow(c, craft)
   scene.add(craft.node, light.target, effects.root)
@@ -429,7 +437,10 @@ export async function landscape(canvas, chart, kin, quality) {
     cam.lookAt(target)
     if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
     cam.updateMatrixWorld()
-    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t)
+    currentSky = skyAt(a, h + cam.position.y, options.weather)
+    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, currentSky)
+    rain?.update(a, h, state, cam, t, currentSky, canvas.height, fine, !!follow)
+    const cover = U.storm.value.y
     if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
     const blend = lighting?.weight(options.quality ?? quality, h, t) || 0
     // Replace part of the analytic haze with the integrated air column.
@@ -444,6 +455,10 @@ export async function landscape(canvas, chart, kin, quality) {
     edge.position.set(54, 40, -78)
     edge.intensity = 0.59 + approach * 1.15
     ambient.intensity = (0.41 + skyLevel * 1.18) * (1 - 0.43 * approach) * (1 - valley * 0.19)
+    light.intensity *= 1 - 0.825 * cover
+    edge.intensity *= 1 - 0.67 * cover
+    ambient.intensity *= 1 + 0.14 * cover
+    ambient.color.set(0xdce8ff).lerp(underCloud, cover)
     const frame = basis(a)
     actor(craft, state, frame, h, t)
     const visible = new Set()
@@ -453,7 +468,7 @@ export async function landscape(canvas, chart, kin, quality) {
       if (g > 9700 || g < 24) continue
       let pilot = peers.get(link.key)
       if (!pilot) {
-        pilot = sandpiper(hull, chart, assets.grain, station?.wash)
+        pilot = sandpiper(hull, chart, assets.grain, station?.wash, U)
         scene.add(pilot.node)
         peers.set(link.key, pilot)
       }
@@ -467,16 +482,23 @@ export async function landscape(canvas, chart, kin, quality) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    station?.update(a, h, t, state, options.force, skyLevel)
+    station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover))
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     ring.shade?.update(gl, scene, cam, a, h, day)
     gl.clear()
+    // A rain streak behind the water must fail its depth test even
+    // when the optional GPU compositor is off or still warming up.
+    const writeWater = !!(ring.surface && rain?.root.visible && !follow)
+    if (writeWater) ring.surface.material.depthWrite = true
     gl.render(sky, cam)
     gl.render(scene, cam)
     if (backdrop.cloud.visible) gl.render(veil, cam)
+    // Keep near drops over the distant clouds while testing the ground and water depth.
+    if (rain?.root.visible) gl.render(drops, cam)
     lighting?.present(cam, U, a, h, t, blend)
+    if (writeWater) ring.surface.material.depthWrite = false
   }
   return {
     gl,
@@ -499,6 +521,7 @@ export async function landscape(canvas, chart, kin, quality) {
     observed: () => displayedObserver,
     terrainStatus: ring.status,
     minerals: () => (stones ? (stones.uniforms.alpineFine.value ? 'fine' : 'standard') : 'basic'),
+    conditions: () => currentSky,
     lightStatus: () => lighting?.state() ?? 'compat',
     // The sheet already selected for display, not the requested size.
     groundSpan: () =>
@@ -509,6 +532,7 @@ export async function landscape(canvas, chart, kin, quality) {
       if (closed) return
       closed = true
       lighting?.dispose()
+      rain?.dispose()
       raster?.terminate()
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()

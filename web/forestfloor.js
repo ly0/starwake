@@ -16,7 +16,10 @@ const stratum = `
    float tip=max(0.,position.y);
    float bend=sin(breeze*1.13+dot(instanceMatrix[0].xz,vec2(18.2,7.42)));
    transformed.x+=tip*(.043*bend+.019*sin(breeze*2.3+4.5*tip));
-   transformed.z+=tip*(.017*bend);
+   float gust=showers.x*(.78+.22*sin(.61*breeze+position.y));
+   transformed.z+=tip*(.017*bend)*(1.+gust);
+   transformed.x+=tip*gust*(.094*bend+.023);
+   transformed.y-=gust*tip*.036;
  #endif
  transformed*=weight;
 `
@@ -38,7 +41,10 @@ function surface(bundle, clock, leaf, stems = false) {
   })
   function move(s) {
     s.uniforms.breeze = clock
-    s.vertexShader = 'uniform float breeze;\n' + s.vertexShader.replace('#include <begin_vertex>', stratum)
+    s.uniforms.showers = clock.storm
+    s.vertexShader =
+      'uniform float breeze;\nuniform vec4 showers;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', stratum)
   }
   if (leaf) {
     m.defines.STEM = 1
@@ -47,6 +53,16 @@ function surface(bundle, clock, leaf, stems = false) {
   depth.onBeforeCompile = move
   m.onBeforeCompile = (s) => {
     move(s)
+    s.fragmentShader =
+      'uniform vec4 showers;\n' +
+      s.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      roughnessFactor*=1.-.51*showers.z;
+      diffuseColor.rgb*=1.-showers.z*.135;
+    `,
+      )
     // The BC3 atlas contains sRGB colors and linear leaf opacity.
     if (!stems)
       s.fragmentShader = s.fragmentShader.replace(
@@ -66,13 +82,13 @@ function surface(bundle, clock, leaf, stems = false) {
   return { m, depth }
 }
 
-export function forestFloor(c, gl, data, center) {
+export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
   const atlas = forestMaterials(gl, data)
   for (let i = 0; i < 4; i++) atlas.shapes.push(wetland(i))
   const portraits = glade(gl, atlas, center, c.R)
   const group = new T.Group()
   group.name = 'Forest floor'
-  const wind = { value: 0 }
+  const wind = { value: 0, storm }
   const leaf = surface(atlas, wind, true),
     stone = surface(atlas, wind, false),
     reeds = surface(atlas, wind, true, true)

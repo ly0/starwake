@@ -19,6 +19,7 @@ import { pageMap, planetMap } from './flightatlas.js'
 import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './geodesy.js'
+import { hasRain, trialSkies, rainfallLabel, localOutlook } from './rainfield.js'
 import { exerciseSky } from './fieldsky.js'
 import { flightBuffer } from './flightbuffer.js'
 import { acceptsControls, flightHold } from './flightprogram.js'
@@ -105,6 +106,30 @@ export function landingDesk(s, { send, toast, route, audio }) {
   document.body.append(root)
   const el = (sel) => root.querySelector(sel)
   const track = flightBuffer()
+  let weather
+  function showWeather(conditions) {
+    s.localRain = state && conditions ? conditions.falling : 0
+    if (!weather || !state || !conditions) return
+    const out = el('[data-air-weather]')
+    if (out) {
+      const hidden = state.height > 4600
+      if (out.hidden !== hidden) out.hidden = hidden
+      const label = rainfallLabel(conditions.falling, conditions.dim)
+      const wet = conditions.wet > 0.28 && conditions.falling < 0.018 ? ' · 地表湿润' : ''
+      const value = label + wet
+      if (out.textContent !== value) out.textContent = value
+      const brief = el('[data-sky-brief]')
+      if (brief) {
+        if (brief.hidden !== hidden) brief.hidden = hidden
+        if (brief.textContent !== label) brief.textContent = label
+      }
+    }
+    if (page === 'help') {
+      const info = el('[data-air-forecast]')
+      const value = localOutlook(conditions)
+      if (info && info.textContent !== value) info.textContent = value
+    }
+  }
   let plan,
     state,
     seat,
@@ -167,6 +192,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
     call('input', { value: mask })
   }
   function dismount() {
+    weather = null
+    s.localRain = 0
     ++generation
     resetInput(false)
     cancelAnimationFrame(raf)
@@ -326,7 +353,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     const q = state ? track.pose(now) : hangar
     try {
-      const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload, quality: s.landLight })
+      const clock = weather && { seconds: weather.offset + now / 1000, preset: weather.preset }
+      const drawn = view.render(q, now / 1000, {
+        cut: !shown,
+        preload: s.landPreload,
+        quality: s.landLight,
+        weather: clock,
+      })
+      if (drawn !== false) showWeather(view.conditions())
       if (page === 'help' && drawn !== false) showGroundSpan()
       if (state && hud && hudVisible) {
         const button = el('[data-air=lens]')
@@ -454,6 +488,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const first = !plan
     const training = window.parent !== window && sessionStorage.swGuest
     plan = training ? exerciseSky(m, sessionStorage.swFieldLight) : m
+    if (hasRain(plan.chart) && Number.isFinite(m.weatherMS)) {
+      const saved = training && sessionStorage.swTrialSky
+      const preset = training && Object.hasOwn(trialSkies, saved) ? saved : 'auto'
+      if (!weather || first)
+        weather = { training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
+    } else weather = null
     const c = plan.chart
     if (first) {
       slot = available(m, 0) ? 0 : 3
@@ -548,7 +588,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       call('directory', { value: dir?.page || 0 })
     }
     if (page === 'help') {
-      layer.innerHTML = helpCard(s.landPreload, s.landLight)
+      layer.innerHTML = helpCard(s.landPreload, s.landLight, weather)
       showGroundSpan()
     }
     if (page === 'map' && view) {
@@ -715,6 +755,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
   root.addEventListener('change', (e) => {
     if (e.target.matches('select[data-land-preload]')) setPreload(s, e.target)
     if (e.target.matches('select[data-land-light]')) setLandLight(s, e.target)
+    if (
+      weather?.training &&
+      e.target.matches('select[data-land-sky]') &&
+      Object.hasOwn(trialSkies, e.target.value)
+    ) {
+      weather.preset = e.target.value
+      sessionStorage.swTrialSky = weather.preset
+    }
   })
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-air],[data-fix]')
@@ -764,7 +812,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     e.stopImmediatePropagation()
     // Arrow keys on graphics controls must not steer or change waypoints.
     if (
-      e.target.matches?.('select[data-land-preload], select[data-land-light]') &&
+      e.target.matches?.('select[data-land-preload], select[data-land-light], select[data-land-sky]') &&
       !['Escape', 'F1'].includes(e.code)
     )
       return

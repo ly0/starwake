@@ -1,7 +1,28 @@
 // Positions in this field are kilometres in the planet frame. The same
 // 3-D field is sampled by the view ray and by sunlight hitting the ground.
 // There is no accumulated screen offset to reset on a turn or at a pole.
+import { frontTerms } from './rainfield.js'
+
 export const weatherField = `
+uniform vec4 rainFront;
+uniform vec4 storm;
+uniform vec3 cloudTrack;
+uniform vec2 rainBelt;
+float humidity(vec3 delta){
+  vec4 q = rainFront + vec4(
+    dot(delta,vec3(${frontTerms[0]})),
+    dot(delta,vec3(${frontTerms[1]})),
+    dot(delta,vec3(${frontTerms[2]})),
+    dot(delta,vec3(${frontTerms[3]})));
+  return .474+.308*sin(q.x+.34*cos(q.y))+.179*cos(q.y-.31*sin(q.z))+.129*sin(q.z+.3*cos(q.w))+.049*cos(q.w);
+}
+float ceiling(vec3 local){
+  if(rainBelt.y<.001)return rainBelt.x;
+  // Project back to the surface in metres relative to the current fix.
+  vec3 delta=globalFrame*vec3(local.x,0.,local.z);
+  return mix(rainBelt.x,smoothstep(.358,.789,humidity(delta)),rainBelt.y);
+}
+
 float weatherNoise(vec3 p){
   vec3 i=mod(floor(p),256.),f=fract(p);
   f=f*f*(3.-2.*f);
@@ -16,7 +37,7 @@ float abundance(){
   return amount;
 }
 vec3 weatherPoint(vec3 local) {
-  return globalFrame*local*.001 + starTime*vec3(.015,.003,-.008);
+  return globalFrame*local*.001 + cloudTrack;
 }
 float banks(vec3 q) {
   float front=weatherNoise(q*.028);
@@ -38,6 +59,8 @@ float sunCover(vec3 offset){
   float lengthToCloud=span/max(1.,sqrt(b*b+span)+b);
   vec3 path=daylight*lengthToCloud;
   float over=banks(weatherPoint(hit+path));
+  float rain=ceiling(hit+path);
+  over=mix(over,max(.66,over+.22),rain*.9);
   return smoothstep(.47,.68,over)*smoothstep(.03,.22,daylight.y)*abundance();
 }
 `
@@ -59,12 +82,12 @@ export const cumulus =
   weatherField +
   shellRay +
   `
-float vapour(vec3 q,float h,vec3 detail){
+float vapour(vec3 q,float h,vec3 detail,float rain){
   if(h<=.046||h>=.921)return 0.;
   float base=smoothstep(.046,.239,h);
   float top=1.-smoothstep(.367,.921,h);
   float cut=.249*(1.-base*top);
-  float coarse=banks(q);
+  float coarse=banks(q)+.317*rain;
   if(coarse*.777+.223-cut<=.466)return 0.;
   float rim=mix(.5,weatherNoise(q*1.41+.006*starTime),detail.x);
   float grains=mix(.5,weatherNoise(q*3.24+rim*1.52),detail.y);
@@ -117,14 +140,20 @@ void main(){
     vec3 p=eye+ray*l;
     float height=(length(p)-worldR-base)/(top-base);
     vec3 q=weatherPoint(p);
-    float rho=vapour(q,height,detail);
+    float rain=ceiling(p);
+    float rho=vapour(q,height,detail,rain);
     if(rho>.002){
       float h=(length(p+light)-worldR-base)/(top-base);
-      float shadow=vapour(q+dir*.59,h,detail);
+      float shadow=vapour(q+dir*.59,h,detail,rain);
       float edge=keep(.698+(.39*rho-shadow)*.856);
       float silver=(1.-rho)*glow*.18;
       float blend=keep(.166+edge*.592+height*.396+silver);
       vec3 shade=mix(dim,beam,blend);
+      // The base is in shadow while the sun can still light the top.
+      float grey=dot(shade,vec3(.28,.61,.11));
+      vec3 damp=mix(shade,vec3(.78,.87,1.)*grey,.63);
+      float underside=(.78+.51*(banks(q*1.43)-.45)+.224*(rho-shadow));
+      shade=mix(shade,damp*mix(underside,1.08,smoothstep(.2,.74,height)),rain);
       float coverage=(1.-exp(-rho*span*.00116))*(1.-alpha);
       result+=coverage*shade;
       alpha+=coverage;
@@ -135,6 +164,10 @@ void main(){
   float slant=begin/max(4200.,heightEye-3500.);
   float fog=1.-exp(-mix(begin*.000025,.134*slant,smoothstep(3600.,19000.,heightEye)));
   wash=mix(wash,mix(mist,upper,.101*stretch),fog);
+  // Near the horizon, light scattered by the precipitation between
+  // the eye and the cloud base also covers the furthest visible ridges.
+  float curtain=1.-exp(-storm.y*max(0.,begin-1500.)*.000134);
+  wash=mix(wash,mist,curtain*.947);
   float cutoff=(1.-smoothstep(82000.,153000.,heightEye))*(1.-smoothstep(limit*.56,limit,begin));
   gl_FragColor=vec4(wash,alpha*abundance()*cutoff);
 }

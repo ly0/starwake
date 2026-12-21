@@ -1,5 +1,6 @@
 // Top-left screen coordinates, metres relative to the eye. The source
 // depth is logarithmic, including the aircraft, canopy and distant hills.
+import { frontTerms } from './rainfield.js'
 import { waterOptics } from './wateroptics.js'
 const frame = `
 struct Frame {
@@ -21,6 +22,8 @@ struct Frame {
   axis:vec4f,
   crossAxis:vec4f,
   channel:vec4f,
+  storm:vec4f,
+  front:vec4f,
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var rangeMap:texture_2d<f32>;
@@ -129,6 +132,17 @@ export const shafts =
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
 @group(0) @binding(4) var linearRepeat:sampler;
+// Offset in planet metres from the sub-aircraft point. Keep the time
+// and the large constant part of the phase on the CPU.
+fn localPrecipitation(at:vec3f)->f32{
+  let h=at.y+f.sky.w;
+  if(h>=3910. || (f.storm.x<.001 && f.storm.w<.001)){return 0.;}
+  let delta=at.x*f.east.xyz+at.z*f.south.xyz;
+  let q=f.front+vec4f(dot(delta,vec3f(${frontTerms[0]})),dot(delta,vec3f(${frontTerms[1]})),
+                        dot(delta,vec3f(${frontTerms[2]})),dot(delta,vec3f(${frontTerms[3]})));
+  let p=.474+.308*sin(q.x+.34*cos(q.y))+.179*cos(q.y-.31*sin(q.z))+.129*sin(q.z+.3*cos(q.w))+.049*cos(q.w);
+  return mix(f.storm.x,smoothstep(.59,.90,p),f.storm.w)*(1.-smoothstep(2370.,3910.,h));
+}
 fn visibility(samplePoint:vec3f,reach:f32)->f32{
   var shadow=0.;
   for(var j=0;j<6;j++){
@@ -173,14 +187,24 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
     let uv=(f.site.xy+pos.x*f.site.zw+pos.z*f.basis.xy+height*f.basis.zw+wind)/2048.;
     let plume=textureSampleLevel(weather,linearRepeat,uv,0.).rg;
     let detail=textureSampleLevel(weather,linearRepeat,uv*4.+wind*.0005,0.).r;
-    let density=(.000042+.00056*exp(-height*.0048)*smoothstep(.23,.75,plume.r*.69+detail*.31))
+    var density=(.000042+.00056*exp(-height*.0048)*smoothstep(.23,.75,plume.r*.69+detail*.31))
                  *exp(-height*.00056)*air;
+    let wet=localPrecipitation(pos);
+    if(wet>.004){
+      // Precipitation hangs in columns. Sample several vertical
+      // kilometres more slowly than one horizontal kilometre.
+      let down=(f.site.xy+pos.x*f.site.zw+pos.z*f.basis.xy+height*.043*f.basis.zw+wind)/2048.;
+      let curtain=textureSampleLevel(weather,linearRepeat,down*2.06,0.).rg;
+      let breakup=smoothstep(.217,.75,curtain.x*.66+curtain.y*.26+detail*.25);
+      density+=wet*(.000128+.000747*breakup)*air;
+    }
     let segment=stride*(.25+1.5*u);
     let intercepted=transmission*(1.-exp(-density*segment));
     var sun=1.;
     if(daylight>0. && i<16){
       sun=visibility(v,clamp(dist*.71,74.,550.));
     }
+    sun*=1.-.73*wet;
     direct+=sun*intercepted;
     shafts+=(sun-.7)*intercepted*(1.-smoothstep(600.,1700.,dist));
     transmission-=intercepted;
@@ -249,8 +273,9 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   let lit=smoothstep(.08,.61,luma);
   rgb*=mix(vec3f(.65,.77,.91),vec3f(1.33,1.15,.91),lit)*span+1.-span;
   let bounce=pow(f.haze.xyz,vec3f(2.2));
-  rgb=rgb*(1.-fog.x)+fog.x*bounce*vec3f(.105,.158,.192);
-  rgb+=sunColor*(fog.y*(.026+.051*phase)+fog.z*.19)*f.sun.w;
+  let fill=mix(vec3f(.105,.158,.192),vec3f(.867,.872,.841),f.storm.y);
+  rgb=rgb*(1.-fog.x)+fog.x*bounce*fill;
+  rgb+=sunColor*(fog.y*(.026+.051*phase)+fog.z*.19)*f.sun.w*(1.-.68*f.storm.y);
   let middle=pow(max(rgb,vec3f(0.)),vec3f(1./2.2));
   let bright=dot(middle,vec3f(.213,.715,.072));
   let contrast=middle+(middle-.39)*middle*(1.-middle)*.72;

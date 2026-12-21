@@ -116,7 +116,7 @@ fn skyLight(v:vec3f)->vec3f{
   let cloud=smoothstep(.37,.68,ripple(u*.123+.00024*f.haze.w).x+.04*ripple(u*.77).y);
   let light=mix(f.haze.rgb,f.sky.rgb,t);
   let overcast=mix(light,vec3f(.83,.875,.915)*f.sun.w,t*cloud*.71);
-  var color=overcast*overcast;
+  var color=mix(overcast*overcast,light*light,f.storm.y*.86);
   let q=project(v*112000.);
   if(!outside(q)&&depthAt(vec2i(q.xy))>108000.){
     color=mix(color,fetchColor(colorMap,q.xy),clearEdge(q.xy/f.extent.xy));
@@ -164,6 +164,55 @@ fn shoot(o:vec3f,d:vec3f,span:f32,under:bool,accurate:bool)->vec4f{
     high=high*growth+.066;
   }
   return vec4f(0.);
+}
+// Each visible ring can cross a cell boundary. Its maximum reach is
+// half a cell, so the four adjacent cells around the nearest vertex
+// contain all contributing sources, even at the edge of the chart.
+fn sprayHash(v:vec3f)->vec3f{
+  var s=fract(v*vec3f(.1031,.0919,.1113));
+  s+=dot(s,s.yzx+33.33);
+  return fract((s.xxy+s.yzz)*s.zyx);
+}
+fn impacts(uv:vec2f,clock:f32,intensity:f32,filterWidth:f32)->vec3f{
+  var impulse=vec3f(0.);
+  let start=floor(uv-.5);
+  for(var i=0;i<4;i++){
+    let box=start+vec2f(vec2i(i&1,i>>1));
+    let key=box-256.*floor(box/256.);
+    let interval=sprayHash(vec3f(key,177.31));
+    let tick=clock+interval.x;
+    let age=fract(tick);
+    let noise=sprayHash(vec3f(key,fract(floor(tick)/137.)*137.));
+    let pulse=age*(1.04+interval.z*.71);
+    let amp=smoothstep(.0,.058,pulse)*(1.-smoothstep(.31,.89,pulse))
+        *smoothstep(noise.z*1.26,noise.z*1.26+.09,intensity);
+    let offset=uv-box-noise.xy;
+    let d=length(offset);
+    if(amp<=.003 || d>.492){continue;}
+    let radius=.026+pulse*(.306+.132*interval.y);
+    let scale=.013+.021*pulse+filterWidth;
+    let q=(d-radius)/scale;
+    let u=(d-radius+.069)/scale;
+    let crest=q*exp2(-q*q*1.2);
+    let wake=u*exp2(-u*u*1.74);
+    let fade=amp*(1.-smoothstep(.401,.49,d))*(.032/scale)*(.45+interval.y);
+    let gradient=(crest+.48*wake)*fade;
+    let tip=exp2(-d*d*71.)*(1.-smoothstep(.01,.21,pulse));
+    impulse+=vec3f(gradient*offset/max(.001,d),fade*tip);
+  }
+  return impulse;
+}
+fn raindrops(p:vec3f,spacing:f32)->vec3f{
+  let a=abs(f.pole.xyz);
+  let axis=select(select(2,0,a.x>a.z),1,a.y>=max(a.x,a.z));
+  let uv=select(select(p.xy,p.yz,axis==0),p.xz,axis==1);
+  let q=fract(uv/256.)*256.;
+  let tilted=vec2f(3.*q.x+2.*q.y,-2.*q.x+3.*q.y);
+  let d=impacts(q*2.,f.haze.w*1.19,f.storm.x,spacing*1.67);
+  let h=impacts(tilted,f.haze.w*1.773,f.storm.x,spacing*3.);
+  let dot2=d.xy+vec2f(h.x*3.-h.y*2.,h.x*2.+h.y*3.)*.205;
+  let v=select(select(vec3f(dot2,0.),vec3f(0.,dot2),axis==0),vec3f(dot2.x,0.,dot2.y),axis==1);
+  return vec3f(dot(f.east.xyz,v),dot(f.south.xyz,v),d.z+h.z*.8)*(1.-smoothstep(.012,.086,spacing));
 }
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
@@ -220,6 +269,13 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let fizz=smoothstep(.43,.8,.16*jet.r+.38*streak.g+.27*curl.r+.19*grain.g);
     whitewater=current*mix(fizz,.33,smoothstep(.05,.42,span))*(.036+.95*seams)*(.011+.97*riffle);
   }
+  var splash=0.;
+  if(f.storm.x>.003 && spacing<.096){
+    let drops=raindrops(m,spacing);
+    tilt+=drops.xy*.211;
+    let rim=dot(drops.xy,vec2f(.82,.57));
+    splash=.397*drops.z+.32*rim+.218*abs(rim)+.105*length(drops.xy);
+  }
   let crest=slope(pixel,o);
   let swell=select(radial,crest,crest.y>.97&&dist<620.);
   let down=normalize(radial-vec3f(river.rise.x,0.,river.rise.y));
@@ -234,7 +290,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let sun=smoothstep(-.017,.17,light.y);
   let lit=clamp(max(raw.g,raw.b)*1.89,.33,1.);
   let sky=f.sun.w;
-  let bright=sun*lit;
+  let bright=sun*lit*(1.-.921*f.storm.y);
   let sunColor=mix(vec3f(1.,.38,.12),vec3f(1.,.91,.73),smoothstep(.016,.67,light.y));
   let ray=reflect(v,n);
   var mirror=skyLight(ray);
@@ -287,7 +343,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let halfway=normalize(light-v);
   let noH=saturate(dot(n,halfway));
   let noL=saturate(dot(light,n));
-  let alpha=.029+current*river.rapid*.049+.037*smoothstep(.05,1.56,spacing)+.019*a.x;
+  let alpha=.029+.059*f.storm.x+current*river.rapid*.049+.037*smoothstep(.05,1.56,spacing)+.019*a.x;
   let root=1.+noH*noH*(alpha*alpha-1.);
   let distribution=alpha*alpha/(3.14159*root*root);
   let specular=distribution*fresnel*noL*bright/(.192+2.1*noV);
@@ -301,6 +357,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let wash=runup*smoothstep(.586,.806,foamPattern);
   let foam=whitewater+wash*(.47+.29*current)+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
+  let sheen=clamp(.184*f.storm.x+.088*f.storm.y,0.,1.);
+  rgb=mix(rgb,mix(internal,mirror,.34),sheen);
+  rgb+=vec3f(.123,.128,.136)*splash*sky;
   let air=1.-exp(-max(0.,dist-69.)*f.origin.w);
   let color=sqrt(max(rgb,vec3f(0.)));
   return vec4f(mix(color,f.haze.xyz,air*f.planet.y),blend*smoothstep(.002,.028,gap));

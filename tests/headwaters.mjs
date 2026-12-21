@@ -77,7 +77,7 @@ async function probe(chart) {
       profile = flowTable(chart)
     const n = 256,
       len = 16 * n,
-      params = new Float32Array(72)
+      params = new Float32Array(80)
     const frame = buffer(params.byteLength, U.UNIFORM | U.COPY_DST)
     const info = buffer(profile.byteLength, U.STORAGE | U.COPY_DST)
     const samples = buffer(len, U.STORAGE | U.COPY_DST)

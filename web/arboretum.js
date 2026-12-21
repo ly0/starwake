@@ -53,11 +53,15 @@ const branchVisibility = `
       float flex=nearby*smoothstep(.018,.85,position.y);
       float wave=.016*sin(phase)+.006*sin(phase*1.9+position.y*4.);
       float tip=length(position.xz)*(.006*sin(3.1*phase+bough*5.)+.004*sin(phase*5.));
-      transformed.xz+=flex*vec2(wave+tip,.41*wave-.54*tip);
+      float gust=showers.x*(.76+.24*sin(.72*canopyTime+phase));
+      transformed.xz+=flex*((1.+gust*1.13)*vec2(wave+tip,.41*wave-.54*tip)+gust*vec2(.011,-.005));
       coverage=fade*smoothstep(0.,.18,spread);
 `
 function placeLayer(s, c, center, clearScope, wood, distant, clock) {
-  if (wood && !distant) s.uniforms.canopyTime = clock
+  if (wood && !distant) {
+    s.uniforms.canopyTime = clock
+    s.uniforms.showers = clock.storm
+  }
   s.uniforms.clearScope = clearScope
   s.uniforms.clipCenter = center
   s.uniforms.planRadius = { value: c.R }
@@ -65,7 +69,7 @@ function placeLayer(s, c, center, clearScope, wood, distant, clock) {
     (distant
       ? crownVertex
       : wood
-        ? 'uniform float canopyTime;\nattribute float bough;\nattribute vec3 spine;\n'
+        ? 'uniform float canopyTime;\nuniform vec4 showers;\nattribute float bough;\nattribute vec3 spine;\n'
         : stoneVertex) +
     `uniform bool clearScope;
        uniform vec2 clipCenter;
@@ -209,26 +213,26 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }
-    weatherStone(s, c, minerals)
+    weatherStone(s, c, minerals, clock.storm)
   }
   return m
 }
-export function wilderness(c, gl, understory, stones) {
+export function wilderness(c, gl, understory, stones, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
-  const clock = { value: 0 }
-  const cover = bark && groundCover(c, gl, understory, center)
+  const clock = { value: 0, storm }
+  const cover = bark && groundCover(c, gl, understory, center, storm)
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
   // once here, never while drawing a frame or a shadow pass.
   const ctx = bark && gl.getContext()
   const samples = ctx ? ctx.getParameter(ctx.SAMPLES) : 0
-  const stone = stoneLayer(c, center, clearScope, null, false, 0, stones),
+  const stone = stoneLayer(c, center, clearScope, null, false, 0, stones, clock),
     wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
     table = new Map()

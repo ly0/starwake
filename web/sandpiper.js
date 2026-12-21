@@ -39,11 +39,13 @@ export function sandpiperMesh() {
   return archive
 }
 
-function alloy(entry, wash) {
+function alloy(entry, wash, sky) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
   material.onBeforeCompile = (p) => {
     p.uniforms.streamAxis = entry.wake
     p.uniforms.shockPower = entry.strength
+    p.uniforms.showers = sky?.storm || { value: new T.Vector4(0, 0, 0, 0) }
+    p.uniforms.skyTint = sky?.mist || { value: new T.Vector3() }
     p.uniforms.portDeck = wash?.deck || { value: new T.Vector4(0, 0, 0, 0) }
     p.uniforms.portTower = wash?.tower || { value: new T.Vector3() }
     p.uniforms.portHangar = wash?.hangar || { value: new T.Vector3() }
@@ -53,6 +55,8 @@ function alloy(entry, wash) {
     p.fragmentShader =
       `uniform vec3 streamAxis;
     uniform float shockPower;
+    uniform vec4 showers;
+    uniform vec3 skyTint;
     uniform vec4 portDeck;
     uniform vec3 portTower,portHangar;
     varying vec3 workshop;
@@ -74,6 +78,10 @@ function alloy(entry, wash) {
     float lines=(1.-smoothstep(.0,.012+aa*.41,seams))*max(0.,1.-aa*3.);
     float paint=speckle(vec3(tile,1.));
     float abrasion=speckle(floor(workshop*vec3(317.,299.,170.)));
+    // Wet paint reflects the open sky. Drain the sides faster and let
+    // the airflow scour the underside and the hot jet panels.
+    float film=showers.x*(.34+.57*blade.y+.09*paint);
+    diffuseColor.rgb*=1.-.139*film;
     diffuseColor.rgb*=.947+paint*.05+abrasion*.082-lines*.285;
     diffuseColor.rgb+=vec3(.015,.021,.03)*(1.-blade.y)*smoothstep(.0,.8,paint);
     `,
@@ -105,6 +113,13 @@ function alloy(entry, wash) {
         vec3 spec=rimLight*pow(max(.0,dot(cold,lustre)),21.)+fillLight*pow(max(.0,dot(warm,lustre)),19.);
         totalEmissiveRadiance+=portDeck.w*(1.-smoothstep(6400.,40000.,dist2))*(soft+spec*.22);
       }
+      if(film>.001){
+         vec3 eye=normalize(vViewPosition);
+         vec3 direction=(vec4(reflect(-eye,normal),0.)*viewMatrix).xyz;
+         float incidence=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+         float sky=smoothstep(-.13,.67,direction.y);
+         totalEmissiveRadiance+=skyTint*skyTint*film*sky*(.053+.25*incidence);
+      }
       if(shockPower>0.){
          vec3 gas=(viewMatrix*vec4(streamAxis,0.)).xyz;
          float front=max(0.,-dot(normal,gas));
@@ -118,7 +133,7 @@ function alloy(entry, wash) {
       '#include <roughnessmap_fragment>',
       `
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(.37+.12*paint+.105*lines,.25,.83);
+    roughnessFactor=mix(clamp(.37+.12*paint+.105*lines,.25,.83),.165,film);
     `,
     )
   }
@@ -186,11 +201,11 @@ function jet(burn = { value: 0 }) {
   mat.forceSinglePass = true
   return mat
 }
-export function sandpiper({ rig, pieces, shock }, chart, grain, wash) {
+export function sandpiper({ rig, pieces, shock }, chart, grain, wash, sky) {
   const node = new T.Group()
   node.scale.setScalar(rig.scale)
   const entry = bowShock(node, shock, chart, grain)
-  const steel = alloy(entry, wash),
+  const steel = alloy(entry, wash, sky),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
   const boost = { value: 0.03 }

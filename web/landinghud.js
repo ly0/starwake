@@ -38,8 +38,8 @@ export function controls(plan) {
     solid = available(plan, 0)
   return `<canvas class="da-scope" aria-hidden="true"></canvas>
  <div class="da-veil"></div>
- <div class="da-place"><b>${icon('planet', 23)}${esc(plan.chart.name)}</b><span><span class="da-world-kind">${typeOf(plan.chart)}　·　</span><i data-read="phase"></i></span>
- <small data-read="coords"></small></div>
+ <div class="da-place"><b>${icon('planet', 23)}${esc(plan.chart.name)}</b><span><span class="da-world-kind">${typeOf(plan.chart)}　·　</span><em data-sky-brief hidden></em><i data-read="phase"></i></span>
+ <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><span data-read="message" role="status"></span><i><u></u></i></div>
