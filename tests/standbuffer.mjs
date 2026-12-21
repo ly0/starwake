@@ -291,6 +291,12 @@ export async function standWorkers(chart) {
         }
       }
     }
+    // Keep the old replies above intact for a tab from before the
+    // forest floor update. The next format covers the full 204 m fade.
+    for (let ref = 0; ref < 3; ref++) {
+      const next = await sample(workers[1], ref, 2, true, 0, false, true)
+      if (next.cells.length !== [289, 17, 33][ref]) throw Error('Incomplete forest floor strip')
+    }
     if (roots < 1000) throw Error('Empty root transfer')
     return { rows, bytes, strips, roots }
   } finally {

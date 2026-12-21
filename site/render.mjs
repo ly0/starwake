@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从杉林飞越雪线</h2><p>从雾杉谷转向 096°，迎着雪山飞过水湾。看岩层沿陡壁延伸，积雪沿沟壑落向山腰。</p></div>${linkArrow(guide('cirques-329'),'查看航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>林间低飞与机腹镜头</h2><p>在雾杉谷按 B 向下看。沿林缘找一块空地，放下起落架，用机腹镜头看风掠过草叶。</p></div>${linkArrow(guide('woodlot-330'),'查看试飞方法')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

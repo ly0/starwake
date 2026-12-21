@@ -50,6 +50,7 @@ const hotkeys = {
   KeyX: 'brake',
   KeyR: 'course',
   KeyU: 'hud',
+  KeyB: 'lens',
   KeyO: 'observe',
   KeyJ: 'book',
   KeyL: 'map',
@@ -327,6 +328,17 @@ export function landingDesk(s, { send, toast, route, audio }) {
     try {
       const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload, quality: s.landLight })
       if (page === 'help' && drawn !== false) showGroundSpan()
+      if (state && hud && hudVisible) {
+        const button = el('[data-air=lens]')
+        const power = view.lens()
+        const value = power.toFixed(1)
+        if (button && button.dataset.zoom !== value) {
+          button.dataset.zoom = value
+          button.setAttribute('aria-pressed', String(!!power))
+          button.querySelector('span').textContent = power ? '机腹 ' + value + '×' : '机腹镜头'
+          button.title = power ? '返回机外　B' : '机腹镜头　B'
+        }
+      }
       if (drawn === false) deferredAt ??= now
       else deferredAt = undefined
       if (drawn !== false && !ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
@@ -667,6 +679,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
       atlas?.command(key)
       return
     }
+    if (key === 'lens') {
+      if (!view || state.legs || !['air', 'ground', 'settle', 'lift'].includes(state.phase)) return
+      if (observer) follow()
+      view.lens(!view.lens())
+      return
+    }
     if (key === 'observe') {
       if (blocked(key)) return
       if (observer) return follow()
@@ -730,6 +748,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (page) return flip()
     if (observer) return follow()
     if (!hudVisible) return actionKey('hud')
+    if (view?.lens()) return view.lens(false)
     actionKey('help')
   }
   root.addEventListener('cancel', (e) => {

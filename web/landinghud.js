@@ -43,7 +43,7 @@ export function controls(plan) {
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><span data-read="message" role="status"></span><i><u></u></i></div>
- <div class="da-audio"><button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-audio">${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-tele">
  <div class="da-tag"><b>${vesselName}</b><small data-read="link"></small></div>
  <div class="da-major"><div><small>水平速度</small><b data-read="speed"></b></div><div><small data-read="sense"></small><b data-read="height"></b></div></div>
@@ -335,7 +335,8 @@ function finder(frame, plan, hits) {
       }
       ctx.restore()
     }
-    if (!s.recall && selected === s.target) pin(s.target, s.focus.at, s.focus.h, label(plan, s.target, s.mark), true)
+    if (!s.recall && selected === s.target)
+      pin(s.target, s.focus.at, s.focus.h, label(plan, s.target, s.mark), true)
     for (let k = 0; k < 13; k++)
       if ((k < 3 || k >= 8) && available(plan, k) && s.target !== k) {
         const q = k < 3 ? plan.chart.sites[k] : plan.chart.samples[k - 8]
@@ -543,6 +544,7 @@ export function landingHUD(box, plan) {
       }
     }
     btn('return').disabled = !!s.recall || s.phase === 'board'
+    btn('lens').hidden = !low || !!leg
     btn('course').disabled = !ok
     brake.disabled = !!leg && !leg.abort
     btn('next').disabled = !ok

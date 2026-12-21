@@ -14,7 +14,12 @@ self.onmessage = ({ data: m }) => {
     const close = m.shoreFormat === 1 && (m.slopeFormat === 1 ? true : shoreV1)
     source =
       m.trees === 2
-        ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4, m.localRoots === 1)
+        ? vergeCache(
+            c,
+            m.origin,
+            m.meadowFormat === 2 ? undefined : m.meadowFormat === 1 ? 6 : 4,
+            m.localRoots === 1,
+          )
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1, close, m.contactFormat === 1)
           : m.blockFormat === 1 || m.blockFormat === 2
@@ -50,7 +55,7 @@ self.onmessage = ({ data: m }) => {
             : [o.vertices.buffer],
       )
     : payload.cells
-      ? payload.cells.map((q) => q.instances.buffer)
+      ? payload.cells.flatMap((q) => [q.instances.buffer, q.understory.buffer])
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]
   if (payload.soundings) transfers.push(payload.soundings.points.buffer)
   self.postMessage({ payload, ref: m.ref }, transfers)

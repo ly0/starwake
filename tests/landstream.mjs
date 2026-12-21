@@ -255,7 +255,7 @@ await game(
       const { landscape } = await import('./landscape.js')
       const { offsetPoint, rangeBearing, smooth, flightSpan } = await import('./crust.js')
       const { chartSpan, gridBasis, planePoint, pitch, morphLo } = await import('./heightfield.js')
-      const { apron, vergeEdge } = await import('./stand.js')
+      const { apron, vergeEdge, vergeReach } = await import('./stand.js')
       let delayed = false,
         arrivals = 0
       const NativeWorker = window.Worker
@@ -675,7 +675,7 @@ await game(
             const tree = Math.hypot(u - v.trees[0], w - v.trees[1])
             const turf = Math.max(Math.abs(u - v.grass[0]), Math.abs(w - v.grass[1]))
             peak = Math.max(peak, fine)
-            if (fine > morphLo * pitch(0) || tree > apron || turf > vergeEdge - 79) outside++
+            if (fine > morphLo * pitch(0) || tree > apron || turf > vergeEdge - vergeReach) outside++
             frames++
           }
           delayed = false
@@ -727,7 +727,8 @@ await game(
               viewRange = Math.max(viewRange, Math.hypot(a - v.trees[0], b - v.trees[1]))
               if (v.grass) {
                 withGrass++
-                if (Math.max(Math.abs(a - v.grass[0]), Math.abs(b - v.grass[1])) <= vergeEdge - 79) covered++
+                if (Math.max(Math.abs(a - v.grass[0]), Math.abs(b - v.grass[1])) <= vergeEdge - vergeReach)
+                  covered++
               }
             }
             if (prev) {

@@ -93,9 +93,9 @@ for (let s = -1200; s < 1200; s += 3) {
 
 let boughs = 0
 for (const terrain of [0, 7]) {
-  for (let v = 0; v < 4; v++) {
+  for (let v = 0; v < 6; v++) {
     const whole = new Set()
-    const total = terrain === 0 ? 92 : 139
+    const total = v >= 4 ? 72 : terrain === 0 ? 92 : 139
     const plane = crownPlane(v)
     assert.equal(plane.index.count, 6)
     assert.equal(plane.attributes.position.count, 4)
@@ -146,8 +146,9 @@ for (const terrain of [0, 7]) {
         i += half * 2
         arms++
       }
-      assert.equal(trunks, lod === 1 ? 6 : 0)
-      assert.ok(arms >= 46)
+      assert.equal(trunks, lod === 1 ? 14 * 6 : 0)
+      const primary = Math.ceil(total / (terrain === 0 ? 2 : 3))
+      assert.equal(arms, lod === 1 ? primary : total - primary)
       assert.equal(geo.index.count, trunks * 6 + arms * (lod === 0 ? 24 : 12))
       geo.dispose()
     }

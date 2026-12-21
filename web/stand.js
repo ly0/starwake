@@ -1,4 +1,6 @@
-import { basis, scatter, tau, jitter, unitPoint } from './crust.js'
+import { plantingFrame } from './planting.js'
+import { forestStamps, understory } from './litter.js'
+import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
 import { mountainBand, refineCell } from './escarpment.js'
 import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
@@ -188,12 +190,15 @@ function service(x, z) {
 
 // Keep a halo beyond the blade fade. The outer cells are CPU data only,
 // shared between forecast replies and uploaded near the camera.
-export const vergeReach = 79,
+// The outer foliage silhouettes need two more 64 m cells per side.
+// Leave at least the former 337 m of turn reserve beyond their fade.
+export const bladeReach = 79,
+  vergeReach = 204,
   vergeTop = 721,
   vergeFade = 126,
   vergeCeiling = vergeTop + vergeFade + 2,
   vergeSize = 64,
-  vergeRings = 6,
+  vergeRings = 8,
   vergeExtra = 2,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 const spareRings = (wide, rapid) => (wide ? vergeExtra + Number(rapid) : 0)
@@ -210,6 +215,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     if (Number.isNaN(grid[index])) grid[index] = read(x, z)
     return grid[index]
   }
+  let dx, dz
   function ground(x, z, cx, cz) {
     const i = Math.floor(x / 2) * 2,
       j = Math.floor(z / 2) * 2
@@ -218,9 +224,16 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     const idx = ((j - cz + vergeSize * 0.5) * side + i - cx + vergeSize * 0.5) / 2
     const a = post(idx, i, j),
       t = post(idx + side + 1, i + 2, j + 2)
-    return sx < sz
-      ? a + (t - a) * sx + (post(idx + side, i, j + 2) - a) * (sz - sx)
-      : a + (t - a) * sz + (post(idx + 1, i + 2, j) - a) * (sx - sz)
+    if (sx < sz) {
+      const s = post(idx + side, i, j + 2)
+      dx = (t - s) * 0.5
+      dz = (s - a) * 0.5
+      return a + (t - a) * sx + (s - a) * (sz - sx)
+    }
+    const e = post(idx + 1, i + 2, j)
+    dx = (e - a) * 0.5
+    dz = (t - e) * 0.5
+    return a + (t - a) * sz + (e - a) * (sx - sz)
   }
   const radius = c.R,
     r = vergeSize * Math.SQRT1_2,
@@ -229,13 +242,33 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     step = Math.PI / rows
   const half = Math.ceil(r / (step * radius)) + 2
   const pads = c.chart.sites.map((v) => ({ pos: localPoint(frame, radius, v.at, v.h), axis: basis(v.at) }))
+  // The second pass uses 4 m posts. The outermost portrait retires
+  // at 204 m, ahead of the next split at 236 m. Both grids share the
+  // cell's original samples, including the diagonal at its boundary.
+  let tileX, tileZ
+  function parent(x, z) {
+    const i = Math.floor(x / 4) * 4,
+      j = Math.floor(z / 4) * 4
+    const sx = (x - i) * 0.25,
+      sz = (z - j) * 0.25
+    const n = ((j - tileZ + vergeSize * 0.5) * side + i - tileX + vergeSize * 0.5) / 2
+    const a = post(n, i, j),
+      t = post(n + side * 2 + 2, i + 4, j + 4)
+    return sx < sz
+      ? a + (t - a) * sx + (post(n + side * 2, i, j + 4) - a) * (sz - sx)
+      : a + (t - a) * sz + (post(n + 2, i + 4, j) - a) * (sx - sz)
+  }
+  const stamp = forestStamps(radius, plantingFrame(radius, origin), parent)
   function cell(cx, cz) {
+    tileX = cx
+    tileZ = cz
     const at = fromPlane(frame, c.R, cx, cz)
     const row = Math.floor((at[0] + Math.PI * 0.5) / step)
     const polar = Math.abs(at[0]) + (2 * r) / radius > Math.PI * 0.5
     const zone = pads.find(({ pos: p }) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
     grid.fill(NaN)
-    const roots = []
+    const roots = [],
+      floor = []
     for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
       const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
       const dw = tau / count,
@@ -267,7 +300,15 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
         }
         const h = ground(u, v, cx, cz)
         const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
+        understory(floor, c, p, id, u, h, v, elev, dx, dz, stamp)
         if (elev < 4 || elev > vergeTop) continue
+        // Wet hollows grow dense, pale meadow. Dry crests and steep
+        // shoulders break it into patches. The climate follows the
+        // same planet-wide field as the ferns, even across a chart edge.
+        const [east, high, north] = unitPoint(p, radius)
+        const moisture = rockNoise(c.seed + 130, east, high, north, 13.5)
+        const exposure = dx * dx + dz * dz
+        const vigour = Math.max(0.05, Math.min(1.64, 0.88 + 0.86 * moisture - 0.53 * exposure))
         // Subtract the centre in double precision. A blade near the end
         // of a 56 km chart would otherwise lose millimetres here and
         // again when projected in the vertex shader.
@@ -276,12 +317,12 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           h,
           v * (1 + h / radius) - (relative ? cz : 0),
           3.14 * jitter(id + 31),
-          0.5 + 0.36 * jitter(id + 8),
+          (0.49 + 0.317 * jitter(id + 8)) * (0.263 + 0.811 * vigour),
           jitter(id + 9),
         )
       }
     }
-    return { x: cx, z: cz, relative, instances: new Float32Array(roots) }
+    return { x: cx, z: cz, relative, instances: new Float32Array(roots), understory: new Float32Array(floor) }
   }
   // The outgoing strip overlaps the old square, even if the new square
   // is larger or smaller. No cell is generated twice on a resize.

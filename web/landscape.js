@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock } from './bedrock.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
@@ -32,12 +33,14 @@ export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin, quality) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
-  const [assets, hull, port, specs, rocks] = await Promise.all([
+  const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
+  const [assets, hull, port, specs, rocks, detail] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
-    c.solid && (c.terrain === 7 || c.terrain === 0) ? fieldAnimals() : null,
-    c.solid && (c.terrain === 7 || c.terrain === 0) ? loadBedrock() : null,
+    wooded ? fieldAnimals() : null,
+    wooded ? loadBedrock() : null,
+    wooded ? loadThicket() : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -58,9 +61,9 @@ export async function landscape(canvas, chart, kin, quality) {
   const U = backdrop.uniforms
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
-  const land = wilderness(c, gl)
-  scene.add(land.root)
   const stones = bindBedrock(gl, rocks)
+  const land = wilderness(c, gl, detail, stones)
+  scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
@@ -95,6 +98,9 @@ export async function landscape(canvas, chart, kin, quality) {
     pendingSubject,
     recoverUntil,
     lastProbe
+  let optic = null
+  const hullLayer = 2
+  light.shadow.camera.layers.enable(hullLayer)
   let tilt = 0,
     look = 0,
     scale = 1
@@ -176,14 +182,37 @@ export async function landscape(canvas, chart, kin, quality) {
     cam.aspect = w / h
     cam.updateProjectionMatrix()
   }
+  // A stabilised belly camera has its own bearing and optical zoom.
+  // Keep its parent hull in both shadow passes and the server scene.
+  function lens(enabled) {
+    if (enabled == null) return optic?.power || 0
+    if (!!optic === enabled) return
+    optic = enabled ? { yaw: 0, tilt: 0.11, power: 1 } : null
+    craft.node.traverse((o) => o.layers.set(enabled ? hullLayer : 0))
+    if (!enabled) {
+      cam.zoom = 1
+      cam.updateProjectionMatrix()
+      chase.reset()
+    }
+  }
   function drag(x, y) {
+    if (optic) {
+      optic.yaw += x / optic.power
+      optic.tilt = Math.min(1.562, Math.max(-1.26, optic.tilt + y / optic.power))
+      return
+    }
     look += x
     tilt += y
   }
   function zoom(k) {
+    if (optic) {
+      optic.power = Math.max(1, Math.min(5, optic.power / k))
+      return
+    }
     scale = Math.max(0.54, Math.min(4.55, k * scale))
   }
   function reset() {
+    lens(false)
     chase.reset()
     tilt = look = 0
     scale = 1
@@ -250,6 +279,8 @@ export async function landscape(canvas, chart, kin, quality) {
       if (viewport) resize(...viewport)
     }
     const follow = observing && state.life?.find((v) => v.id === observing)
+    if (optic && (follow || state.legs || !['air', 'ground', 'settle', 'lift'].includes(state.phase)))
+      lens(false)
     const focus = follow || state,
       a = focus.at,
       h = focus.height
@@ -312,9 +343,9 @@ export async function landscape(canvas, chart, kin, quality) {
     const track = groundTrack(state, options.preload, interval, follow)
     track.interrupted = jumped || elapsed > limit + 1e-6
     ring.update(a, h, options.force, follow, track, t)
-    if (follow || options.camera) chase.reset()
+    if (follow || options.camera || optic) chase.reset()
     const elevation =
-      follow || options.camera
+      follow || options.camera || optic
         ? slope
         : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw, state)
     const run = dist * Math.cos(elevation)
@@ -379,10 +410,23 @@ export async function landscape(canvas, chart, kin, quality) {
       cam.position.set(x, alt, z)
       target.set(0, goal, 0)
     }
+    if (optic) {
+      // Limit the vertical travel of the gimbal on uneven terrain.
+      const level = c.level(a)
+      const y = Math.max(-5.18, level + 1.57 - h)
+      const heading = state.yaw + optic.yaw,
+        run = Math.cos(optic.tilt)
+      cam.position.set(0, y, 0)
+      target.set(run * Math.sin(heading), y - Math.sin(optic.tilt), -run * Math.cos(heading))
+      if (cam.zoom !== optic.power) {
+        cam.zoom = optic.power
+        cam.updateProjectionMatrix()
+      }
+    }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
     cam.lookAt(target)
-    if (!follow) cam.rotateZ(state.bank * 0.16)
+    if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
     cam.updateMatrixWorld()
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t)
     if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
@@ -424,7 +468,7 @@ export async function landscape(canvas, chart, kin, quality) {
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
     station?.update(a, h, t, state, options.force, skyLevel)
     land.update(a, h, t, !!follow)
-    effects.update(state, cam, t, canvas.height, !!follow)
+    effects.update(state, cam, t, canvas.height, !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     ring.shade?.update(gl, scene, cam, a, h, day)
     gl.clear()
@@ -446,6 +490,7 @@ export async function landscape(canvas, chart, kin, quality) {
     startAtlas,
     drag,
     zoom,
+    lens,
     reset,
     project,
     observe,

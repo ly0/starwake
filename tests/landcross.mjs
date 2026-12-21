@@ -5,7 +5,7 @@ import { Group, MeshBasicMaterial, Vector2 } from 'three'
 import { Crust, offsetPoint } from '../web/crust.js'
 import { groundReserve } from '../web/landreserve.js'
 import { chartSpan, gridBasis, planePoint } from '../web/heightfield.js'
-import { forestCache, vergeCache, vergeEdge, vergeSize, vergeExtra, apron } from '../web/stand.js'
+import { forestCache, vergeCache, vergeEdge, vergeSize, vergeExtra, vergeReach, apron } from '../web/stand.js'
 import { rangeSheets } from '../web/contours.js'
 
 export function inspectCrossings(chart) {
@@ -39,7 +39,7 @@ export function inspectCrossings(chart) {
     }) {
       if (chart) {
         if (trees === 2) {
-          assert.equal(meadowFormat, 1)
+          assert.equal(meadowFormat, 2)
           assert.equal(localRoots, 1)
         }
         if (trees === true) assert.equal(contactFormat, 1)
@@ -201,7 +201,7 @@ export function inspectCrossings(chart) {
     if (sustained) assert.ok(gap < 1 && edge < 95, JSON.stringify(frames))
     if (delayed) assert.ok(overlap > 90 && overlap < 134, JSON.stringify(frames))
     else assert.ok(overlap > 0 && overlap < 90, JSON.stringify(frames))
-    assert.ok(gap < 76 && edge + 79 < vergeEdge && stand < apron, JSON.stringify(frames))
+    assert.ok(gap < 76 && edge + vergeReach < vergeEdge && stand < apron, JSON.stringify(frames))
   }
   try {
     globalThis.Worker = DelayedWorker

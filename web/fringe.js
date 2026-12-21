@@ -1,52 +1,65 @@
+import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
-import { jitter } from './crust.js'
+import { seedGrass, grassTuft } from './meadow.js'
 import { gridBasis, planePoint } from './heightfield.js'
-import { vergeEdge, vergeSize, vergeFade, vergeReach } from './stand.js'
+import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
-function rushes(seed) {
-  let k = seed
-  const points = [],
-    colors = []
-  function vertex(x, y, z, v) {
-    points.push(x, y, z)
-    colors.push(v * 0.81, v, v * 0.69)
-  }
-  for (let j = 0; j < 12; j++) {
-    const a = j * 2.39996,
-      b = 0.83 * jitter(++k)
-    const x = Math.sin(a) * b,
-      z = Math.cos(a) * b
-    const h = 0.54 + 0.43 * jitter(++k)
-    const w = h * 0.127 + 0.014
-    const dx = Math.cos(a) * w,
-      dz = -Math.sin(a) * w
-    vertex(x - dx, -0.056, z - dz, 0.13)
-    vertex(x + dx, -0.056, z + dz, 0.26)
-    vertex(x + h * 0.43 * Math.sin(a), h, z + h * 0.43 * Math.cos(a), 1.4 + 0.35 * jitter(++k))
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  g.computeVertexNormals()
-  return g
-}
-export function groundCover(c) {
-  const g = rushes(c.seed),
-    m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+export function groundCover(c, gl, data, center) {
+  const g = grassTuft(c.seed),
+    map = seedGrass(c.seed),
+    m = new T.MeshLambertMaterial({
+      map,
+      alphaTest: 0.238,
+      alphaToCoverage: true,
+      side: T.DoubleSide,
+      vertexColors: true,
+    })
+  const context = gl.getContext()
+  const samples = context.getParameter(context.SAMPLES)
+  if (samples > 1) m.defines = { GRASS_SAMPLES: samples.toFixed(1) }
   const wind = { value: 0 }
   m.onBeforeCompile = (s) => {
     s.uniforms.breeze = wind
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\nnormal *= faceDirection;',
+    )
+    // Apply coverage to the continuous blade profile, independent of
+    // the two-by-two derivative group containing a pixel. Some drivers
+    // resolve fractional alpha using a different pattern on each row.
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <alphatest_fragment>',
+        `
+      #ifdef GRASS_SAMPLES
+       diffuseColor.a=smoothstep(.089,.79,diffuseColor.a);
+       if(diffuseColor.a<.01)discard;
+      #else
+       if(diffuseColor.a<alphaTest)discard;
+      #endif
+    `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+      #include <opaque_fragment>
+      #ifdef GRASS_SAMPLES
+        gl_FragColor.a=floor(gl_FragColor.a*GRASS_SAMPLES+.5)/GRASS_SAMPLES;
+      #endif
+    `,
+      )
     s.vertexShader =
       'uniform float breeze;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
        #include <begin_vertex>
-       float lean=sin(breeze*.75+length(instanceMatrix[1].xyz)*37.47);
-       transformed.x+=max(0.,position.y)*lean*.14;
+       float phase=breeze*1.41+dot(instanceMatrix[0].xz,vec2(4.2,2.7));
+       float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
+       transformed.x+=max(0.,position.y)*max(0.,position.y)*lean*.105;
        vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-       transformed*=1.-smoothstep(48.,${vergeReach}.0,length(base.xz));
+       transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
        transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
     `,
       )
@@ -56,6 +69,8 @@ export function groundCover(c) {
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
+  const floor = data && forestFloor(c, gl, data, center)
+  if (floor) mesh.add(floor.group)
   mesh.name = 'Meadow'
   const light = new T.Color()
   let origin, frame, place
@@ -96,13 +111,13 @@ export function groundCover(c) {
         items[i + 1],
         items[i + 2] + oz,
         items[i + 3],
-        mult * 1.23,
-        mult * 0.83,
-        mult * 1.31,
+        mult * 1.545,
+        mult * (0.71 + 0.173 * items[i + 5]),
+        mult * 1.63,
         tile,
       )
       const pale = 0.28 + 0.13 * items[i + 5]
-      light.setRGB(pale * 0.74, pale, 0.092 + 0.076 * items[i + 5])
+      light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
       layer.setColorAt(j, light)
     }
     layer.count = n
@@ -110,6 +125,7 @@ export function groundCover(c) {
     tile.layer = layer
   }
   function grow(payload, at) {
+    floor?.refresh()
     const edge = vergeEdge + (payload.buffer || 0)
     for (const [key, tile] of cells) {
       if (origin === at && Math.abs(tile.x - payload.x) < edge && Math.abs(tile.z - payload.z) < edge)
@@ -135,6 +151,7 @@ export function groundCover(c) {
   function tick(t, at) {
     wind.value = t
     const [x, z] = planePoint(frame, c.R, at)
+    if (mesh.visible) floor?.update(t, origin, x, z, cells)
     let nearest,
       range = Infinity
     for (const tile of cells.values()) {
@@ -142,7 +159,7 @@ export function groundCover(c) {
       const dx = Math.max(0, Math.abs(tile.x - x) - vergeSize * 0.5)
       const dz = Math.max(0, Math.abs(tile.z - z) - vergeSize * 0.5)
       const d = dx * dx + dz * dz
-      const visible = d < (vergeReach + 3) ** 2
+      const visible = d < (bladeReach + 3) ** 2
       if (!tile.layer) {
         if (visible && mesh.visible) fill(tile)
         else if (d < range && d < 150 * 150) {
@@ -157,14 +174,20 @@ export function groundCover(c) {
     if (nearest) fill(nearest)
   }
   return {
+    timber: floor?.atlas,
     mesh,
     grow,
     tick,
     dispose() {
+      if (floor) {
+        floor.group.removeFromParent()
+        floor.dispose()
+      }
       for (const layer of mesh.children) layer.dispose()
       cells.clear()
       pool.length = 0
       mesh.clear()
+      map.dispose()
       g.dispose()
       m.dispose()
     },

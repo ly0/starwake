@@ -21,7 +21,8 @@ export function checkMeadows(c) {
   const rows = Math.ceil((Math.PI * radius) / 1.16),
     step = Math.PI / rows
   assert.ok(vergeCeiling > vergeTop + vergeFade)
-  assert.equal(vergeEdge - vergeReach, 337)
+  assert.equal(vergeReach, 204)
+  assert.equal(vergeEdge - vergeReach, 340)
   let tested = 0,
     cells = 0
   for (const origin of [

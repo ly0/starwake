@@ -134,7 +134,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
       z,
       // Older tabs still ask for nine or thirteen cells. Extra grass
       // rings are opt-in on each request, including after a resize.
-      meadowFormat: initial && trees === 2 ? 1 : undefined,
+      meadowFormat: initial && trees === 2 ? 2 : undefined,
       // Keep the strip width independent of the coordinate format.
       localRoots: initial && trees === 2 ? 1 : undefined,
       terrainFormat: initial ? 1 : undefined,
@@ -457,7 +457,10 @@ export function landWindow(c, zone, previous) {
         plants.request(u, v, force, !stream ? 1 : air ? slots.trees : 2)
     }
     if (close) {
-      const limit = manual ? vergeEdge + (long ? 3 : 2) * vergeSize : vergeEdge - vergeSize / 2
+      // Extend the visible range without moving the predicted centre
+      // farther into a turn. Keep the old response budget per strip.
+      const base = vergeEdge - 2 * vergeSize
+      const limit = manual ? base + (long ? 3 : 2) * vergeSize : base - vergeSize / 2
       const [u, v] = ahead(grass, turf, limit).map(vergeIndex)
       // At 620 m/s a diagonal flight can cross 18 cell boundaries in
       // 1.25 s. Leave a few more slots for the two sides of a turn.

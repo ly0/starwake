@@ -63,7 +63,7 @@ export function bindBedrock(renderer, bundle) {
   }
 }
 
-export const alpineRock = `
+export const mineralTiles = `
 #ifdef BEDROCK
 uniform highp sampler2DArray alpineTiles,alpineSlope;
 uniform float alpineFine;
@@ -97,6 +97,12 @@ void addRock(inout Mineral rock,vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,
   rock.tilt-=amount*gradient*2.;
   rock.rough+=amount*(stone.a-.88);
 }
+#endif
+`
+export const alpineRock =
+  mineralTiles +
+  `
+#ifdef BEDROCK
 Mineral stoneFaces(vec3 p,vec3 cliff,vec3 n,float rock,float moss,float len) {
   // Separate the characteristic size of each bed. Project the eroded
   // cliff in three directions so steep ledges keep their full texel width.

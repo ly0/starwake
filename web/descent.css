@@ -530,6 +530,12 @@
   display: flex;
   gap: 6px;
 }
+#sw-landing .da-audio [data-air='lens'][aria-pressed='true'] {
+  color: #adf9ee;
+  border-color: #78d6ca;
+  background: rgba(11, 61, 68, .92);
+  font-variant-numeric: tabular-nums;
+}
 #sw-landing .da-audio button {
   font-size: 12px;
   min-height: 29px;

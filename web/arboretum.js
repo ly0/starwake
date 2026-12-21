@@ -30,9 +30,11 @@ function upload(attribute, values) {
 const settleTrunk = `
       float spare=offsetY<0.?.12:.074;
       float travel=abs(offsetY);
-      float u=clamp((travel-spare+.03)/.06,0.,1.);
-      float stem=min(travel,spare+.03)-.03*u*u;
-      transformed.y+=offsetY-sign(offsetY)*stem;
+      // Evaluate the lift directly. Cancelling two equal heights
+      // after adding them to the vertex can change packed shadow depth.
+      float excess=max(0.,travel-(spare-.03));
+      float liftY=excess<.06?excess*excess/.12:excess-.03;
+      transformed.y+=sign(offsetY)*liftY;
 `
 const branchVisibility = `
       // Overlapping branches share a trunk. Retire only the branches
@@ -44,14 +46,27 @@ const branchVisibility = `
       // Close the two fans on their own stem. Do not drag the tips to
       // the axis of the trunk when their detail becomes sub-pixel.
       transformed+=(spine-position)*(1.-spread);
+      // Deform branches and their depth passes together. A fixed phase
+      // per tree survives a change in the local chart or camera heading.
+      float nearby=1.-smoothstep(88.,270.,distanceToEye);
+      float phase=canopyTime*1.04+dot(instanceMatrix[0].xz,vec2(1.34,-1.19));
+      float flex=nearby*smoothstep(.018,.85,position.y);
+      float wave=.016*sin(phase)+.006*sin(phase*1.9+position.y*4.);
+      float tip=length(position.xz)*(.006*sin(3.1*phase+bough*5.)+.004*sin(phase*5.));
+      transformed.xz+=flex*vec2(wave+tip,.41*wave-.54*tip);
       coverage=fade*smoothstep(0.,.18,spread);
 `
-function placeLayer(s, c, center, clearScope, wood, distant) {
+function placeLayer(s, c, center, clearScope, wood, distant, clock) {
+  if (wood && !distant) s.uniforms.canopyTime = clock
   s.uniforms.clearScope = clearScope
   s.uniforms.clipCenter = center
   s.uniforms.planRadius = { value: c.R }
   s.vertexShader =
-    (distant ? crownVertex : wood ? 'attribute float bough;\nattribute vec3 spine;\n' : stoneVertex) +
+    (distant
+      ? crownVertex
+      : wood
+        ? 'uniform float canopyTime;\nattribute float bough;\nattribute vec3 spine;\n'
+        : stoneVertex) +
     `uniform bool clearScope;
        uniform vec2 clipCenter;
        uniform float planRadius;
@@ -105,7 +120,7 @@ function placeLayer(s, c, center, clearScope, wood, distant) {
     `,
       )
 }
-function branchShadow(c, center, bark) {
+function branchShadow(c, center, bark, clock) {
   // Use the same height morph and branch fold in the sun's view. A
   // canopy without its trunk casts a detached shadow on the hillside.
   const m = new T.MeshDepthMaterial({
@@ -114,10 +129,10 @@ function branchShadow(c, center, bark) {
     alphaTest: 0.34,
     side: T.DoubleSide,
   })
-  m.onBeforeCompile = (s) => placeLayer(s, c, center, { value: false }, true, false)
+  m.onBeforeCompile = (s) => placeLayer(s, c, center, { value: false }, true, false, clock)
   return m
 }
-function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
+function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, minerals, clock, timber) {
   const wood = !!bark
   const m = wood
     ? new T.MeshLambertMaterial({
@@ -130,6 +145,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
     : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.026 })
   // Depth test the silhouette against the terrain and blend its last
   // few hundred metres. Do not punch holes in distant trees and rocks.
+  if (minerals) m.defines.BEDROCK = 1
   m.transparent = !wood || distant
   m.forceSinglePass = true
   if (wood && distant) m.defines = { LEAF_BLEND: 1 }
@@ -155,7 +171,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
     `,
       )
     if (!wood) s.uniforms.chips = { value: gravel() }
-    placeLayer(s, c, center, clearScope, wood, distant)
+    placeLayer(s, c, center, clearScope, wood, distant, clock)
     if (wood) {
       s.fragmentShader = s.fragmentShader
         .replace(
@@ -164,7 +180,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
         )
         .replace(
           '#include <map_fragment>',
-          distant ? 'diffuseColor*=crownAt(vMapUv);' : 'diffuseColor*=texture2D(map,vMapUv,1.32);',
+          distant ? 'diffuseColor*=crownAt(vMapUv);' : 'diffuseColor*=texture2D(map,vMapUv,.55);',
         )
         .replace(
           '#include <alphatest_fragment>',
@@ -189,36 +205,36 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
         if(!gl_FrontFacing)normal=-normal;
        `,
         )
+      if (timber && !distant) barkLayer(s, timber)
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }
-    weatherStone(s, c)
+    weatherStone(s, c, minerals)
   }
   return m
 }
-export function wilderness(c, gl) {
+export function wilderness(c, gl, understory, stones) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
-  const shadeMap = bark && branchShadow(c, center, bark)
+  const clock = { value: 0 }
+  const cover = bark && groundCover(c, gl, understory, center)
+  if (cover) root.add(cover.mesh)
+  const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
   // once here, never while drawing a frame or a shadow pass.
   const ctx = bark && gl.getContext()
   const samples = ctx ? ctx.getParameter(ctx.SAMPLES) : 0
-  const stone = stoneLayer(c, center, clearScope),
-    wood = bark && stoneLayer(c, center, clearScope, bark, false, samples),
+  const stone = stoneLayer(c, center, clearScope, null, false, 0, stones),
+    wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
     table = new Map()
   const branches = [],
     bounds = new WeakMap()
-  let origin, cover, meadow
-  if (c.terrain === 7 || c.terrain === 0) {
-    cover = groundCover(c)
-    root.add(cover.mesh)
-  }
+  let origin, meadow
   function populate(at, data, clipCenter, cx, cz, buffer) {
     center.value = clipCenter
     origin = at
@@ -238,7 +254,7 @@ export function wilderness(c, gl) {
             ? lod === 2
               ? crownPlane(key % 10)
               : conifer(c, lod, key % 10)
-            : outcrop(c, kind, lod, key % 10)
+            : outcrop(c, kind, lod, key % 10, understory?.models)
         layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : wood) : stone, 0)
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = kind === 1 ? lod < 2 : lod === 0
@@ -283,6 +299,7 @@ export function wilderness(c, gl) {
     }
   }
   function update(at, h, t, scope) {
+    clock.value = t || 0
     clearScope.value = scope
     if (cover) {
       // A meadow can be within arm's reach on the uphill side while
@@ -322,4 +339,51 @@ export function wilderness(c, gl) {
       }
     },
   }
+}
+
+// The lower quarter of the brush atlas also holds a tile of pine bark.
+// Derivatives come from the continuous coordinate, before wrapping.
+function barkLayer(s, atlas) {
+  s.uniforms.rind = { value: atlas.color }
+  s.uniforms.rindNormal = { value: atlas.normal }
+  s.vertexShader =
+    'varying vec3 timberUV;\n' +
+    s.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    float edge=length(instanceMatrix[0].xyz);
+    float height=length(instanceMatrix[1].xyz);
+    timberUV=vec3((uv.x-.048)*edge*.66, -position.y*height*.591,bough< -1.5?1.:0.);
+  `,
+    )
+  s.fragmentShader =
+    'uniform sampler2D rind,rindNormal;\nvarying vec3 timberUV;\n' +
+    s.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `
+    #include <color_fragment>
+    float stem=timberUV.z*(1.-smoothstep(68.,248.,length(vViewPosition)));
+    vec2 p=timberUV.xy;
+    vec2 dx=dFdx(p)*.234375,dy=dFdy(p)*.234375;
+    vec2 uvStem=vec2(.5078125,.7578125)+fract(p)*.234375;
+    vec2 barkNormal=vec2(0.);
+    if(stem>.001){
+      vec3 slice=textureGrad(rind,uvStem,dx,dy).rgb;
+      vec3 grain=sRGBTransferEOTF(vec4(slice,1.)).rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb*clamp(6.75*grain,vec3(.13),vec3(1.76)),stem);
+      ${atlas.normal ? 'barkNormal=textureGrad(rindNormal,uvStem,dx,dy).rg-.5;' : ''}
+    }
+  `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+    #include <normal_fragment_maps>
+    vec3 axis=mat3(viewMatrix)*vec3(0.,1.,0.);
+    vec3 across=cross(normal,axis);
+    normal=normalize(normal+1.7*stem*(barkNormal.x*across+barkNormal.y*cross(normal,across)));
+  `,
+      )
 }

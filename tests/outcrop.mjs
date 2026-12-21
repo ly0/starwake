@@ -3,7 +3,7 @@ import { outcrop } from '../web/outcrop.js'
 
 // Changing the range budget may add blocks but should not edit a
 // surviving triangle. Check the normals, tints and the retreat points.
-export function inspectOutcrops(charts) {
+export function inspectOutcrops(charts, scans) {
   let meshes = 0,
     stable = 0,
     triangles = 0
@@ -15,7 +15,7 @@ export function inspectOutcrops(charts) {
       for (let v = 0; v < 4; v++) {
         let previous
         for (const lod of kind === 4 ? [0] : [2, 1, 0]) {
-          const g = outcrop(c, kind, lod, v)
+          const g = outcrop(c, kind, lod, v, scans)
           const { position: p, normal: n, fragmentRoot: r, color: t } = g.attributes
           assert.ok(p.count > 0 && p.count % 3 === 0)
           assert.equal(p.count, r.count)

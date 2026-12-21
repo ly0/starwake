@@ -280,7 +280,16 @@ function feature(c, p, k) {
   let kind = 0,
     rise = 2.1 + 8.6 * b * b,
     width = rise * 0.79
-  if (c.terrain === 7 || c.terrain === 0) {
+  const wooded = c.terrain === 7 || c.terrain === 0
+  let h
+  if (wooded) {
+    h = c.height(...v)
+    if (h >= -5 && h < 15 && (h < 4 || a > 0.27)) {
+      if (a > 0.87) return
+      rise = 1.73 + b * b * 6.47
+      width = rise * (1.48 + 0.34 * jitter(k + 65))
+      return { at: p, kind: 0, h, rise, width, salt: k }
+    }
     if (rockNoise(c.seed + 28, ...v, 349) > -0.31 && a < 0.87) {
       kind = 1
       rise = 18 + b * 31
@@ -295,7 +304,7 @@ function feature(c, p, k) {
     rise = 7.8 + b * 32
     width = 6.6 + b * 4.1
   } else if (a > 0.235) return
-  const h = c.height(...v)
+  h ??= c.height(...v)
   if ((c.liquid && h < 2.5) || (kind === 1 && h > 640)) return
   // A tree requires soil on both axes, not just an isolated flat point.
   // Avoid conspicuous deposits of loose boulders on exposed summits.
@@ -311,6 +320,36 @@ function feature(c, p, k) {
     }
   }
   return { at: p, kind, h, rise, width, salt: k }
+}
+// A younger cohort grows along sheltered edges. Read a halo around
+// each survey so a stem can be visible with its parent just outside.
+function companion(c, f, k) {
+  const damp = f.h < 36
+  if (f.kind !== 1 && !damp) return
+  const score = jitter(k + 27)
+  if (score > (damp ? 0.89 : 0.48)) return
+  const a = PI * jitter(k + 28),
+    distance = 15.9 + 3.4 * jitter(k + 29)
+  const p = offsetPoint(f.at, distance * Math.sin(a), distance * Math.cos(a), c.R)
+  const v = unitPoint(p, c.R)
+  for (const u of c.pads) if (nearSquared(u, ...v) < 139 ** 2) return
+  for (const u of c.cores) if (nearSquared(u, ...v) < 61 ** 2) return
+  const h = c.height(...v)
+  if (h < -4.5 || h > 565) return
+  const b = 0.5 + 0.5 * jitter(k + 30)
+  let salt = imul(k ^ 0xbb67ae85, 0x6c8e9cf5) >>> 0
+  if (h < 6.8 || (h < 19 && score > 0.28)) {
+    const rise = 1.25 + b * b * 4.7
+    return { at: p, kind: 0, h, rise, width: rise * (1.74 + 0.39 * jitter(k + 31)), salt }
+  }
+  if (abs(h - f.h) > distance * 0.67) return
+  const grove = rockNoise(c.seed + 188, ...v, 87)
+  if (!damp && grove < -0.27 && score > -0.45) return
+  const broad = (h < 120 && grove > -0.32) || (h < 400 && grove > 0.14)
+  // The upper bit selects a leaf type on saplings. Lower bits
+  // distribute the crown and its orientation within that cohort.
+  salt = ((salt >>> 1) + (broad ? 2147483648 : 0)) >>> 0
+  return { at: p, kind: 1, h, rise: 5.3 + 12.6 * b, width: (broad ? 3.75 : 2.75) + 3.7 * b, salt }
 }
 export function scatter(c, pos, r, visit) {
   const R = c.R,
@@ -334,17 +373,19 @@ export function scatter(c, pos, r, visit) {
       if (inside(unitPoint(at, R))) visit({ at, kind: 5, h: sites[i].h, rise, width, salt })
     }
   }
+  const wooded = c.terrain === 7 || c.terrain === 0
+  const query = wooded ? r + 20 : r
   const rows = Math.ceil((PI * R) / stepMetres),
     h = PI / rows
   const near = floor((pos[0] + PI * 0.5) / h),
-    half = 2 + Math.ceil(r / (R * h))
+    half = 2 + Math.ceil(query / (R * h))
   for (let row = max(0, near - half); row <= min(rows - 1, near + half); row++) {
     const count = max(1, Math.round((tau * R * sin((row + 0.5) * h)) / stepMetres))
     const step = tau / count
     const k = min(count - 1, floor((pos[1] + PI) / step))
     let extra = half + 2
-    if (abs(pos[0]) + (2 * r) / R > 1.45) extra = half * 4 + 3
-    if (abs(pos[0]) + (2 * r) / R >= PI * 0.5) extra = count
+    if (abs(pos[0]) + (2 * query) / R > 1.45) extra = half * 4 + 3
+    if (abs(pos[0]) + (2 * query) / R >= PI * 0.5) extra = count
     for (let j = 0; j < min(2 * extra + 1, count); j++) {
       const col = (((k + j - extra) % count) + count) % count
       const salt = (c.seed + imul(row, 0x2c1b3c6d) + imul(col, 0x297a2d39)) >>> 0
@@ -352,9 +393,15 @@ export function scatter(c, pos, r, visit) {
         (row + 0.5 + 0.39 * jitter(salt)) * h - PI * 0.5,
         (col + 0.5 + 0.39 * jitter(salt + 1)) * step - PI,
       ]
-      if (!inside(unitPoint(at, R))) continue
+      const d = nearSquared(center, ...unitPoint(at, R))
+      if (d > query * query) continue
       const f = feature(c, at, salt)
-      if (f) visit(f)
+      if (!f) continue
+      if (d <= r * r) visit(f)
+      if (wooded) {
+        const q = companion(c, f, salt)
+        if (q && inside(unitPoint(q.at, R))) visit(q)
+      }
     }
   }
 }

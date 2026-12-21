@@ -1,0 +1,206 @@
+// A draw per specimen, independent of the number and arrangement of
+// meadow cells. Choose members outside the fade, never inside it.
+import { glade, carpetEdge } from './glade.js'
+import * as T from 'three'
+import { forestMaterials } from './thicket.js'
+import { litterStride } from './litter.js'
+import { bladeReach, vergeSize, vergeFade } from './stand.js'
+
+const stratum = `
+ #include <begin_vertex>
+ vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
+ float reach=length(anchor.xz);
+ float weight=(1.-smoothstep(49.,${bladeReach}.0,reach))*(1.-smoothstep(75.,${vergeFade}.0,abs(anchor.y)));
+ #ifdef STEM
+   float tip=max(0.,position.y);
+   float bend=sin(breeze*1.13+dot(instanceMatrix[0].xz,vec2(18.2,7.42)));
+   transformed.x+=tip*(.043*bend+.019*sin(breeze*2.3+4.5*tip));
+   transformed.z+=tip*(.017*bend);
+ #endif
+ transformed*=weight;
+`
+function surface(bundle, clock, leaf) {
+  const m = new T.MeshStandardMaterial({
+    map: bundle.color,
+    normalMap: bundle.normal,
+    side: leaf ? T.DoubleSide : T.FrontSide,
+    alphaTest: leaf ? 0.32 : 0,
+    normalScale: new T.Vector2(leaf ? 0.43 : 0.8, leaf ? 0.43 : 0.8),
+    roughness: leaf ? 0.69 : 0.84,
+  })
+  const depth = new T.MeshDepthMaterial({
+    depthPacking: T.RGBADepthPacking,
+    map: leaf ? bundle.color : null,
+    alphaTest: m.alphaTest,
+    side: m.side,
+  })
+  function move(s) {
+    s.uniforms.breeze = clock
+    s.vertexShader = 'uniform float breeze;\n' + s.vertexShader.replace('#include <begin_vertex>', stratum)
+  }
+  if (leaf) {
+    m.defines.STEM = 1
+    depth.defines = { ...depth.defines, STEM: 1 }
+  }
+  depth.onBeforeCompile = move
+  m.onBeforeCompile = (s) => {
+    move(s)
+    // The BC3 atlas contains sRGB colors and linear leaf opacity.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <map_fragment>',
+      'diffuseColor *= sRGBTransferEOTF(texture2D(map,vMapUv));',
+    )
+    if (leaf)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `
+      #include <lights_fragment_end>
+      float thin=smoothstep(.035,.32,diffuseColor.g);
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.17,.28,.083)*(.46+.54*thin);
+    `,
+      )
+  }
+  return { m, depth }
+}
+
+export function forestFloor(c, gl, data, center) {
+  const atlas = forestMaterials(gl, data)
+  const portraits = glade(gl, atlas, center, c.R)
+  const group = new T.Group()
+  group.name = 'Forest floor'
+  const wind = { value: 0 }
+  const leaf = surface(atlas, wind, true),
+    stone = surface(atlas, wind, false)
+  const batches = atlas.shapes.map((geo, id) => {
+    const entries = [],
+      distant = []
+    const plane = new T.InstancedMesh(portraits.shapes[id], portraits.material, 0)
+    plane.name = 'Understory at distance ' + id
+    plane.renderOrder = 0.7
+    plane.frustumCulled = plane.visible = false
+    plane.receiveShadow = true
+    group.add(plane)
+    const material = id < 8 ? leaf : stone
+    function mesh(n) {
+      const o = new T.InstancedMesh(geo, material.m, n)
+      o.name = 'Understory ' + id
+      o.count = 0
+      o.castShadow = o.receiveShadow = true
+      o.visible = o.frustumCulled = false
+      o.customDepthMaterial = material.depth
+      o.setColorAt(0, new T.Color())
+      o.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      o.instanceColor.setUsage(T.DynamicDrawUsage)
+      plane.geometry.setAttribute(
+        'stemShift',
+        new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage),
+      )
+      plane.instanceMatrix = o.instanceMatrix
+      plane.instanceColor = o.instanceColor
+      group.add(o)
+      return o
+    }
+    let layer = mesh(240)
+    function fill() {
+      const fine = entries.length / 2
+      const n = fine + distant.length / 2
+      if (n > layer.instanceMatrix.count) {
+        plane.dispose()
+        plane.geometry.dispose()
+        layer.removeFromParent()
+        layer.dispose()
+        layer = mesh(Math.ceil(n * 1.5))
+      }
+      layer.count = fine
+      layer.visible = fine > 0
+      plane.count = n
+      plane.visible = n > 0
+      if (!n) return
+      const matrix = layer.instanceMatrix,
+        color = layer.instanceColor
+      const rise = plane.geometry.getAttribute('stemShift')
+      let offset = 0
+      for (const group of [entries, distant]) {
+        for (let j = 0; j < group.length; j += 2) {
+          const data = group[j],
+            at = group[j + 1]
+          for (let k = 0; k < 16; k++) matrix.array[16 * offset + k] = data[at + k]
+          color.setXYZ(offset, data[at + 16], data[at + 17], data[at + 18])
+          rise.setX(offset, data[at + 19])
+          offset++
+        }
+        group.length = 0
+      }
+      for (const attr of [matrix, color, rise]) {
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0, n * attr.itemSize)
+        attr.needsUpdate = true
+      }
+    }
+    return {
+      entries,
+      distant,
+      fill,
+      dispose() {
+        layer.dispose()
+        plane.dispose()
+      },
+    }
+  })
+  let origin,
+    cx,
+    cz,
+    refill = true
+  const block = 20
+  // The furthest point in the current block is just over fourteen
+  // metres from its centre. Refresh while all changed roots are hidden.
+  const cover = carpetEdge + block * Math.SQRT1_2 + 3
+  const near = bladeReach + block * Math.SQRT1_2 + 3
+  function update(t, at, x, z, cells) {
+    wind.value = t
+    const u = Math.round(x / block) * block,
+      v = Math.round(z / block) * block
+    if (origin === at && cx === u && cz === v && !refill) return
+    origin = at
+    cx = u
+    cz = v
+    refill = false
+    for (const tile of cells.values()) {
+      if (Math.abs(tile.x - u) > cover + vergeSize * 0.5 || Math.abs(tile.z - v) > cover + vergeSize * 0.5)
+        continue
+      const roots = tile.understory
+      if (!roots) continue
+      for (let i = 0; i < roots.length; i += litterStride) {
+        const rx = roots[i + 12],
+          rz = roots[i + 14]
+        const project = c.R / (c.R + roots[i + 13])
+        const dx = rx * project - u,
+          dz = rz * project - v
+        const dist = dx * dx + dz * dz
+        if (dist > cover * cover) continue
+        const batch = batches[roots[i + 20]]
+        const output = dist <= near * near ? batch.entries : batch.distant
+        output.push(roots, i)
+      }
+    }
+    for (const batch of batches) batch.fill()
+  }
+  return {
+    atlas,
+    group,
+    update,
+    refresh() {
+      refill = true
+    },
+    dispose() {
+      for (const b of batches) b.dispose()
+      for (const p of [leaf, stone]) {
+        p.depth.dispose()
+        p.m.dispose()
+      }
+      group.clear()
+      portraits.dispose()
+      atlas.dispose()
+    },
+  }
+}

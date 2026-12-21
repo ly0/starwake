@@ -1,6 +1,7 @@
 // Shared by the survey worker and the local (non-worker) path. Nothing
 // here requires a renderer. Each batch owns views into one transfer.
-import { gridBasis } from './heightfield.js'
+import { plantingFrame } from './planting.js'
+export { plantingFrame } from './planting.js'
 import { treeStride, apron } from './stand.js'
 
 // The last live branches in the vertex shader reach 397 and 830 m.
@@ -8,59 +9,6 @@ import { treeStride, apron } from './stand.js'
 // the tangent-plane stretch near a chart edge.
 export const innerBranches = 399,
   outerBranches = 832
-
-// Orient each tree, rock and grass tuft to the actual ground vertical.
-// Write directly in the column-major order of the instance attribute.
-export function plantingFrame(radius, origin) {
-  const frame = gridBasis(origin)
-  const nx = frame.e[1],
-    ny = frame.u[1],
-    nz = -frame.n[1]
-  return function place(m, j, x, y, z, yaw, width, height, depth = width, cell) {
-    const v = radius + y
-    const inverse = 1 / Math.sqrt(x * x + v * v + z * z)
-    const ux = x * inverse,
-      uy = v * inverse,
-      uz = z * inverse
-    let ex = ny * uz - nz * uy,
-      ey = nz * ux - nx * uz,
-      ez = nx * uy - ny * ux
-    const len = ex * ex + ey * ey + ez * ez
-    if (len < 1e-20) {
-      ex = 1
-      ey = ez = 0
-    } else {
-      const scale = 1 / Math.sqrt(len)
-      ex *= scale
-      ey *= scale
-      ez *= scale
-    }
-    const sx = ey * uz - ez * uy,
-      sy = ez * ux - ex * uz,
-      sz = ex * uy - ey * ux
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw)
-    const i = j * 16
-    m[i] = (ex * c - sx * s) * width
-    m[i + 1] = (ey * c - sy * s) * width
-    m[i + 2] = (ez * c - sz * s) * width
-    m[i + 3] = 0
-    m[i + 4] = ux * height
-    m[i + 5] = uy * height
-    m[i + 6] = uz * height
-    m[i + 7] = 0
-    m[i + 8] = (ex * s + sx * c) * depth
-    m[i + 9] = (ey * s + sy * c) * depth
-    m[i + 10] = (ez * s + sz * c) * depth
-    m[i + 11] = 0
-    // The axes above need the full position on the sphere. A grass
-    // cell supplies its own translation through its parent mesh.
-    m[i + 12] = cell ? x - cell.x : x
-    m[i + 13] = y
-    m[i + 14] = cell ? z - cell.z : z
-    m[i + 15] = 1
-  }
-}
 
 // Include the displacement from every hillside mesh in the shadow bound.
 export function branchRadius(items, i, radius) {
@@ -88,7 +36,15 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
   for (let i = 0; i < items.length; i += treeStride) {
     const kind = items[i + 3],
       d2 = range2(i)
-    const key = kind * 100 + Math.floor(items[i + 6] * 3.9999)
+    // Young trees vary in leaf shape independently of the mature stand.
+    const tree = kind === 1 && items[i + 4] < 18
+    const seed = items[i + 6]
+    const variety = tree
+      ? seed >= 0.5
+        ? 4 + Number(seed >= 0.75)
+        : Math.floor(seed * 7.9999)
+      : Math.floor(seed * 3.9999)
+    const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
       const k = key + lod * 10
@@ -123,7 +79,8 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
     for (let j = 0; j < count; j++) {
       const i = indices[j],
         seed = items[i + 6]
-      place(matrix, j, items[i], items[i + 1], items[i + 2], seed * Math.PI * 2, items[i + 5], items[i + 4])
+      const turn = kind === 1 && items[i + 4] < 18 ? seed * 6 : seed
+      place(matrix, j, items[i], items[i + 1], items[i + 2], turn * Math.PI * 2, items[i + 5], items[i + 4])
       const shade = 0.76 + seed * 0.42
       color[3 * j] = shade
       color[3 * j + 1] = shade * (0.95 + 0.14 * seed)

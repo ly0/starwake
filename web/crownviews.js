@@ -1,12 +1,12 @@
 // On the way into a valley the lander can see the very same tree from
 // above, edge on, or even from below. Bake the actual boughs once per
-// surface. Eight instanced draws cover all four species and both branch
+// surface. Twelve instanced draws cover all six species and both branch
 // sets. The airframe and the survey never need to know about these views.
 import * as T from 'three'
 import { conifer } from './evergreen.js'
 
 const columns = 16,
-  rows = 12,
+  rows = 18,
   pixels = 96
 const girth = 0.35,
   frame = 1.38
@@ -63,7 +63,7 @@ export function crownViews(gl, c, bark) {
   const clear = gl.getClearColor(new T.Color()),
     alpha = gl.getClearAlpha()
   try {
-    for (let v = 0; v < 4; v++) {
+    for (let v = 0; v < 6; v++) {
       const views = Array.from({ length: 42 }, (_, i) => projection(v, i))
       for (const lod of [0, 1]) {
         const piece = new T.InstancedMesh(conifer(c, lod, v), material, views.length)

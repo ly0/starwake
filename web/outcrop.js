@@ -1,13 +1,14 @@
 // All measurements are fractions of the footprint and height of one
 // surveyed feature. Each nearer mesh starts with the same triangles as
 // the previous one. Only the smaller fragments have a retreat point.
+import { mineralTiles } from './bedrock.js'
 import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
 
 const pigments = [0x76695e, 0x565457, 0x58463d, 0x95adc1, 0x858184, 0xb76e40, 0x43484d, 0x79766c]
 const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595]
 
-export function outcrop(c, kind, lod, variety) {
+export function outcrop(c, kind, lod, variety, scans) {
   const ice = kind === 2
   const ore = kind === 4
   const basalt = kind === 3 && c.terrain === 2
@@ -99,6 +100,36 @@ export function outcrop(c, kind, lod, variety) {
         .lerp(smooth.get(p), round * (cap ? 0.43 : 1))
         .normalize()
       normals.push(q.x, q.y, q.z)
+    }
+  }
+
+  // Fit an actual boulder to the server's surveyed clearance. Preserve
+  // the planform and the fractured summit while burying the underside
+  // deep enough to meet a sloping bank. All distances share this shell.
+  function glacial({ position: p, normal: n, index }) {
+    let radius = 0,
+      high = 0,
+      low = 0
+    for (let i = 0; i < p.length; i += 3) {
+      radius = Math.max(radius, Math.hypot(p[i], p[i + 2]))
+      high = Math.max(high, p[i + 1])
+      low = Math.min(low, p[i + 1])
+    }
+    const depth = -low / 1.43
+    const xScale = 1 / radius
+    for (const j of index) {
+      const i = j * 3
+      const size = p[i + 1] < 0 ? depth : high
+      const y = p[i + 1] / size
+      points.push(p[i] * xScale, y, p[i + 2] * xScale)
+      const nx = n[i] * radius,
+        ny = n[i + 1] * size,
+        nz = n[i + 2] * radius
+      const k = 1 / Math.hypot(nx, ny, nz)
+      normals.push(nx * k, ny * k, nz * k)
+      const light = 0.7 + 0.53 * saturate(y + 0.15)
+      tints.push(light * bed.r, light * bed.g, light * bed.b)
+      fragments.push(0, -0.09, 0, 0)
     }
   }
 
@@ -293,6 +324,8 @@ export function outcrop(c, kind, lod, variety) {
         -0.125,
         0.139,
       )
+    } else if (scans && kind === 0) {
+      glacial(scans[8 + [3, 0, 2, 5][style]])
     } else {
       block(
         7,
@@ -446,6 +479,22 @@ const pigment = `
   }
   float relief=clamp(.49+grain*.97-split*.56,.24,1.44);
   diffuseColor.rgb*=landscapeType==3.?mix(1.,relief,.682):relief;
+  #ifdef BEDROCK
+    // Fractures are measured in metres on all sides of a boulder,
+    // including the haunches and the small pieces at its foot.
+    float distanceFade=(1.-smoothstep(215.,1090.,length(vViewPosition)))*(1.-materialId.x);
+    vec3 detail=p*vec3(.092,.134,.092);
+    vec3 nearGrain=p*.396;
+    float polish=mix(1.5,1.,alpineFine);
+    Mineral chipsAt=Mineral(vec3(1.),vec3(0.),.83);
+    addRock(chipsAt,detail,dFdx(detail)*polish,dFdy(detail)*polish,weights,0.,distanceFade*.82,vec3(.453,.306,.18));
+    float proximity=(1.-smoothstep(22.,153.,length(vViewPosition)))*distanceFade;
+    addRock(chipsAt,nearGrain,dFdx(nearGrain)*polish,dFdy(nearGrain)*polish,weights,1.,proximity*.87,vec3(.463,.371,.28));
+    diffuseColor.rgb*=clamp(chipsAt.color,vec3(.19),vec3(2.77));
+    float moss=distanceFade*smoothstep(.77,1.21,grain-.11*high+.37*facing+.12*chipsAt.color.g);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
+    varnish+=clamp(.83-chipsAt.rough,-.16,.35)*.64;
+  #endif
 `
 
 const normal = `
@@ -456,11 +505,20 @@ const normal = `
   vec3 along=cross(across,normal);
   vec3 grit=(raggedness-.5)*along+(fine.r-fine.b-.47*split)*across;
   normal=normalize(normal+.39*(1.-haze)*grit);
+  #ifdef BEDROCK
+    vec3 row=-dFdx(vViewPosition),col=-dFdy(vViewPosition);
+    vec3 ra=cross(col,normal),rb=cross(normal,row);
+    float area=dot(row,ra);
+    vec3 grad=dot(chipsAt.tilt,dFdx(metres))*ra+dot(chipsAt.tilt,dFdy(metres))*rb;
+    normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*.84);
+  #endif
 `
-export function weatherStone(shader, c) {
+export function weatherStone(shader, c, stones) {
+  if (stones) Object.assign(shader.uniforms, stones.uniforms)
   shader.uniforms.landscapeType = { value: c.terrain }
   shader.fragmentShader =
     stoneVaryings +
+    mineralTiles +
     surface +
     shader.fragmentShader
       .replace('#include <color_fragment>', pigment)

@@ -36,7 +36,18 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	shape := 0
 	rise := 2.1 + 8.6*v*v
 	width := rise * .79
-	if c.Terrain == 7 || c.Terrain == 0 {
+	wooded := c.Terrain == 7 || c.Terrain == 0
+	var h float64
+	if wooded {
+		h = c.relief(p)
+		if h >= -5 && h < 15 && (h < 4 || u > .27) {
+			if u > .87 {
+				return solidFeature{}, false
+			}
+			rise = 1.73 + v*v*6.47
+			width = rise * (1.48 + .34*plateRandom(k+65))
+			return solidFeature{at, 0, h, rise, width, k}, true
+		}
 		if basalt(c.Seed+28, p, 349) > -.31 && u < .87 {
 			shape = 1
 			rise = 18 + v*31
@@ -55,7 +66,9 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	} else if u > .235 {
 		return solidFeature{}, false
 	}
-	h := c.relief(p)
+	if !wooded {
+		h = c.relief(p)
+	}
 	if c.liquid() && h < 2.5 {
 		return solidFeature{}, false
 	}
@@ -81,6 +94,63 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	}
 	return solidFeature{at, shape, h, rise, width, k}, true
 }
+
+// A younger cohort grows along the edges of a stand. These are real
+// obstacles for both the landing computer and the flight controller.
+func (c *descentChart) companion(f solidFeature) (solidFeature, bool) {
+	k := f.Salt
+	damp := f.H < 36
+	if f.Kind != 1 && !damp {
+		return solidFeature{}, false
+	}
+	score := plateRandom(k + 27)
+	limit := .48
+	if damp {
+		limit = .89
+	}
+	if score > limit {
+		return solidFeature{}, false
+	}
+	e, n := math.Sincos(math.Pi * plateRandom(k+28))
+	d := 15.9 + 3.4*plateRandom(k+29)
+	at := f.At.offsetMeters(d*e, d*n, c.Radius)
+	p := at.up().mul(c.Radius)
+	for _, base := range c.pads {
+		if delta := p.sub(base); delta.dot(delta) < 139*139 {
+			return solidFeature{}, false
+		}
+	}
+	for _, core := range c.cores {
+		if delta := p.sub(core); delta.dot(delta) < 61*61 {
+			return solidFeature{}, false
+		}
+	}
+	h := c.relief(p)
+	if h < -4.5 || h > 565 {
+		return solidFeature{}, false
+	}
+	b := .5 + .5*plateRandom(k+30)
+	salt := (k ^ 0xbb67ae85) * 0x6c8e9cf5
+	if h < 6.8 || h < 19 && score > .28 {
+		rise := 1.25 + b*b*4.7
+		return solidFeature{at, 0, h, rise, rise * (1.74 + .39*plateRandom(k+31)), salt}, true
+	}
+	if math.Abs(h-f.H) > d*.67 {
+		return solidFeature{}, false
+	}
+	grove := basalt(c.Seed+188, p, 87)
+	if !damp && grove < -.27 && score > -.45 {
+		return solidFeature{}, false
+	}
+	width := 2.75
+	salt >>= 1
+	if h < 120 && grove > -.32 || h < 400 && grove > .14 {
+		width = 3.75
+		salt |= 1 << 31
+	}
+	return solidFeature{at, 1, h, 5.3 + 12.6*b, width + 3.7*b, salt}, true
+}
+
 func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeature)) {
 	radius := c.Radius
 	center := pos.up().mul(radius)
@@ -103,10 +173,16 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 			}
 		}
 	}
+	// A companion can lie just inside a query whose parent lies outside.
+	wooded := c.Terrain == 7 || c.Terrain == 0
+	query := r
+	if wooded {
+		query += 20
+	}
 	rows := int(math.Ceil(math.Pi * radius / terrainStep))
 	h := math.Pi / float64(rows)
 	near := int(math.Floor((pos[0] + math.Pi*.5) / h))
-	half := 2 + int(math.Ceil(r/(radius*h)))
+	half := 2 + int(math.Ceil(query/(radius*h)))
 	for row := max(0, near-half); row <= min(rows-1, near+half); row++ {
 		count := max(1, int(math.Round(2*math.Pi*radius*math.Sin((float64(row)+.5)*h)/terrainStep)))
 		step := 2 * math.Pi / float64(count)
@@ -114,21 +190,30 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 		// Use a wider longitude interval where parallel spacing changes
 		// appreciably inside one footprint. Close to the pole visit one ring.
 		extra := half + 2
-		if math.Abs(pos[0])+2*r/radius > 1.45 {
+		if math.Abs(pos[0])+2*query/radius > 1.45 {
 			extra = half*4 + 3
 		}
-		if math.Abs(pos[0])+2*r/radius >= math.Pi*.5 {
+		if math.Abs(pos[0])+2*query/radius >= math.Pi*.5 {
 			extra = count
 		}
 		for j := 0; j < min(2*extra+1, count); j++ {
 			col := ((k+j-extra)%count + count) % count
 			salt := c.Seed + uint32(row)*0x2c1b3c6d + uint32(col)*0x297a2d39
 			at := globePoint{(float64(row)+.5+.39*plateRandom(salt))*h - math.Pi*.5, (float64(col)+.5+.39*plateRandom(salt+1))*step - math.Pi}
-			if !inside(at.up().mul(radius)) {
+			v := center.sub(at.up().mul(radius))
+			d := v.dot(v)
+			if d > query*query {
 				continue
 			}
 			if obj, ok := c.feature(at, salt); ok {
-				visit(obj)
+				if d <= r*r {
+					visit(obj)
+				}
+				if wooded {
+					if f, valid := c.companion(obj); valid && inside(f.At.up().mul(radius)) {
+						visit(f)
+					}
+				}
 			}
 		}
 	}
