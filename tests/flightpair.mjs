@@ -33,6 +33,31 @@ export function boostTrack(hz, frames, leg, speed) {
   })
 }
 
+// Share the exact same helmsman between the bounds tests and the
+// WebGL replay. Each call returns the next interpolated ground chord.
+export function alternatingHelm(hz, velocity, course, path, cadence) {
+  const dt = 1 / hz,
+    tick = flightTickMs / 1000
+  let yaw = course,
+    rate = 0,
+    side = 0,
+    updates = 0
+  return (i) => {
+    // Fixed forward speed, alternating A/D, Q/E, or both.
+    // Use the 200 ms steering and jet response from pilotage().
+    const top = Math.max(velocity, 290)
+    const rudder = 1.31 / (1 + (0.73 * velocity) / top)
+    while (i * dt > updates * tick + 1e-8) {
+      const sign = Math.floor(updates / cadence) % 2 ? -1 : 1
+      rate += ((path === 'slide' ? 0 : sign * rudder) - rate) * 0.33
+      yaw += rate * tick
+      side += ((path === 'rudder' ? 0 : sign * top * 0.328) - side) * 0.22
+      updates++
+    }
+    return { bearing: yaw + Math.atan2(side, velocity), speed: Math.hypot(velocity, side), side }
+  }
+}
+
 // Run two copies of the renderer on the same instrument track. The
 // reference gets all worker replies before its next frame. The second
 // gets the *same real computations* with deterministic delivery stalls.
@@ -46,6 +71,7 @@ export async function pairedFlight({
   bursts = false,
   hardTurn = false,
   edge = false,
+  weave,
   departure,
 }) {
   const { landscape } = await import('./landscape.js')
@@ -53,10 +79,14 @@ export async function pairedFlight({
   const { gridBasis, planePoint, fromPlane } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
   const hz = edge ? 120 : 60,
-    frames = departure ? departure.length - 120 : Math.floor((length * hz) / speed),
-    warm = edge || departure || hardTurn ? 2 * hz : 36
+    frames = weave
+      ? weave.length - hz
+      : departure
+        ? departure.length - 120
+        : Math.floor((length * hz) / speed),
+    warm = weave || edge || departure || hardTurn ? 2 * hz : 36
   const width = 1024,
-    height = edge ? 608 : 576
+    height = edge || weave ? 608 : 576
   const requests = [0, 0]
   const views = []
   const NativeWorker = window.Worker
@@ -96,7 +126,7 @@ export async function pairedFlight({
         if (!msg.trees) requests[delayed ? 0 : 1]++
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
-        let delay = hardTurn ? 1.25 : 0.445 * stall
+        let delay = hardTurn || weave ? 1.25 : 0.445 * stall
         if (bursts || departure || edge) {
           // In the departure pass the stall straddles the change of bank.
           const t = (tick - 100 - warm + (departure ? 1.75 * hz : 0)) % (5.25 * hz)
@@ -128,6 +158,11 @@ export async function pairedFlight({
     const plane = gridBasis(base)
     const radius = 512
     const points = Array.from({ length: frames + hz }, (_, i) => {
+      if (weave) {
+        const { x, z, yaw } = weave[i]
+        const at = fromPlane(plane, c.R, x, z)
+        return { at, ground: c.level(at), yaw }
+      }
       const distance = speed * (i / hz)
       const a = Math.min(Math.PI / 2, distance / radius)
       const remaining = distance - (radius * Math.PI) / 2
@@ -139,15 +174,16 @@ export async function pairedFlight({
     return (i) => {
       const { at, ground, yaw } = points[i]
       let hill = ground
-      for (let j = -86; j <= 86; j++)
-        hill = Math.max(hill, points[Math.max(0, i + j)].ground - Math.abs(j) * 1.4)
+      const reach = weave ? hz : 86
+      for (let j = -reach; j <= reach; j++)
+        hill = Math.max(hill, points[Math.max(0, i + j)].ground - Math.abs(j) * (weave ? 135 / hz : 1.4))
       return {
         at,
         yaw,
         height: hill + clearance,
         phase: 'air',
-        speed: i ? speed : 0,
-        groundSpeed: i ? speed : 0,
+        speed: weave || i ? speed : 0,
+        groundSpeed: weave || i ? speed : 0,
         bank: 0,
         pitch: 0,
         thrust: 1,
@@ -223,7 +259,9 @@ export async function pairedFlight({
     cluster = 0,
     contrast = 0,
     over100 = 0
-  const offset = [0, 0]
+  const offset = [0, 0],
+    step = [0, 0],
+    previous = []
   function compare() {
     const [a, b] = images
     let changed = 0,
@@ -254,8 +292,12 @@ export async function pairedFlight({
       await new Promise((done) => view.startAtlas(() => done(), 1024))
       view.craft.node.visible = false
     }
-    const pose = (edge ? boundary : track)(views[0].c)
-    for (let j = -warm; j < frames; j++) {
+    const planeTrack = edge || weave
+    const pose = (planeTrack ? boundary : track)(views[0].c)
+    // Start at the pad to keep the same chart origin when resuming
+    // an already moving flight away from the middle of the grid.
+    const first = weave ? -warm - 1 : -warm
+    for (let j = first; j < frames; j++) {
       tick = 100 + j + warm
       for (const job of queued) {
         if (job.due > tick) continue
@@ -266,31 +308,35 @@ export async function pairedFlight({
         timed(() => job.worker.onmessage(event))
       }
       const state = pose(Math.max(0, j))
+      if (j < -warm) state.at = chart.sites[0].at
       const a = state.yaw + (j / frames) * 4 * Math.PI,
         u = 0.54 - 0.44 * Math.sin((j / frames) * Math.PI * 2)
       const dist = 84 + 71 * Math.cos(((3 * j) / frames) * Math.PI) ** 2
       const options = {
-        camera: edge
+        camera: planeTrack
           ? [-102 * Math.sin(state.yaw), 72, 102 * Math.cos(state.yaw)]
           : [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
         target: [0, 0, 0],
-        force: !edge && j === -warm,
-        cut: j === -warm,
+        force: !planeTrack && j === first,
+        cut: j === first,
       }
       for (const [i, view] of views.entries()) {
         delayed = i === 0
-        timed(() => view.render(state, (edge ? 90 : 900) + j / hz, options))
+        timed(() => view.render(state, (planeTrack ? 90 : 900) + j / hz, options))
         if (j < 0) continue
         const gl = view.gl.getContext()
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
         if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
         const { origin, center } = view.terrainStatus()
         const [x, z] = planePoint(gridBasis(origin), chart.radius, state.at)
+        if (previous[i])
+          step[i] = Math.max(step[i], Math.hypot(center[0] - previous[i][0], center[1] - previous[i][1]))
+        previous[i] = center.slice()
         offset[i] = Math.max(offset[i], Math.hypot(x - center[0], z - center[1]))
       }
       if (j >= 0) compare()
     }
-    return { frames, delivered, offset, peak, total, cluster, contrast, over100, requests }
+    return { frames, delivered, offset, step, peak, total, cluster, contrast, over100, requests }
   } finally {
     window.Worker = NativeWorker
     for (const view of views) view.dispose()

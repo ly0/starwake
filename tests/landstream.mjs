@@ -7,7 +7,7 @@ import { measureSwell } from './swell.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { groundWorkers, handover } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
-import { pairedFlight, boostTrack } from './flightpair.mjs'
+import { pairedFlight, boostTrack, alternatingHelm } from './flightpair.mjs'
 import { compareCharts } from './landcross.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
@@ -70,6 +70,26 @@ await game(
     assert.equal(departure.contrast, departure.frames)
     assert.ok(departure.delivered > 140 && departure.offset[1] < 0.01 && departure.offset[0] < 64)
     assert.ok(departure.peak < 64 && departure.cluster < 16 && departure.total < departure.frames * 2)
+    // At 510 m/s, reversing every four ticks leaves two sheets 70 m
+    // apart on frame 414. The finer layers can already span the gap.
+    const steer = alternatingHelm(60, 510, 0.58, 'rudder', 4)
+    let east = 121,
+      south = 254
+    const weave = Array.from({ length: 463 + 60 }, (_, i) => {
+      const { bearing, speed } = steer(i)
+      if (i) {
+        east += (speed / 60) * Math.sin(bearing)
+        south += (speed / 60) * Math.cos(bearing)
+      }
+      return { x: east, z: south, yaw: Math.PI - bearing }
+    })
+    const bank = await p.evaluate(pairedFlight, { chart, speed: 510, clearance: 70, weave })
+    console.log({ bank })
+    assert.equal(bank.frames, 463)
+    assert.equal(bank.contrast, bank.frames)
+    assert.ok(bank.step.every((n) => n < 9))
+    assert.ok(bank.offset.every((n) => n < 0.01))
+    assert.ok(bank.peak <= 100 && bank.cluster < 24 && bank.total < bank.frames * 4)
     // A 512 m arc ends on a sheet edge. Even the reference with
     // next-frame replies used to fall hundreds of metres behind here.
     const edge = await p.evaluate(pairedFlight, {

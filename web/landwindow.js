@@ -2,7 +2,15 @@ import { offsetPoint } from './crust.js'
 import { flightTickMs } from './flightbuffer.js'
 import { renderWindow } from './landreserve.js'
 import { heightCache, gridBasis, planePoint, pitch, shift, snapped } from './heightfield.js'
-import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit, cruiseLead } from './flightlead.js'
+import {
+  flightLead,
+  clipQueue,
+  clipFocus,
+  flareLead,
+  flightQueueLimit,
+  cruiseLead,
+  reserveTime,
+} from './flightlead.js'
 import {
   forestCache,
   standIndex,
@@ -18,7 +26,6 @@ import {
 
 // Ignore delays caused by a suspended tab, both while waiting and on arrival.
 const maxSampleAge = 1.38
-const reserveTime = 1.15
 const tick = flightTickMs / 1000
 const delayedLead = 1.3
 const strip = shift * pitch(0)
@@ -303,8 +310,10 @@ export function landWindow(c, zone, previous) {
         const count = ground.pending()
         const path = forecast.next(x, z, gx, gz, pending, entry, count, margin)
         if (!path) break
-        // Reserve the last eight slots for forward progress after a stall.
-        if (late && track.speed > wingSpeed && pending && count <= delayed.ground - 8) {
+        // Under load the last slot may be the only chance to cover
+        // the inside of a fast bend. The corner crosses one axis of
+        // the next sheet, so the next pass can continue from it.
+        if (late && track.speed > wingSpeed && pending && count < capacity) {
           const corner = insideCorner(x, z, path, pending)
           if (corner) ground.request(...corner, false, capacity)
         }

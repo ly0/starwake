@@ -1,12 +1,14 @@
 // Forecast in the same tangent plane as the clipmap. The velocity here
 // belongs to the displayed ground track (including wind and sideslip).
 // Neither the flight simulation nor the visible camera is extrapolated.
-import { clipBounds, levelCount, pitch, snapped, shift, morphLo } from './heightfield.js'
+import { clipBounds, clipRadius, levelCount, pitch, snapped, shift, morphLo } from './heightfield.js'
 import { assemble } from './landreserve.js'
 import { flightTickMs } from './flightbuffer.js'
 
 // Eight strips of 32 posts on the 2 m grid.
-export const cruiseLead = 8 * shift * pitch(0)
+const strip = shift * pitch(0)
+export const cruiseLead = 8 * strip
+export const reserveTime = 1.15
 const unit = (v) => Math.max(0, Math.min(1, v))
 
 export function flightLead() {
@@ -77,7 +79,7 @@ export function flightLead() {
     turn += (delta / dt - turn) * gain
     // After four ticks we can distinguish a sharp helm input from
     // the first direction estimate. Ease back into the arc over three
-    // ticks. A steady bank keeps its full radius.
+    // ticks. A steady bank clears this correction.
     const angularAcceleration = (turn - old) / dt
     const abrupt = age >= 4 * interval ? unit((Math.abs(angularAcceleration) - 2) / 2) : 0
     reversal = Math.max(abrupt, reversal - dt / (3 * interval))
@@ -94,19 +96,28 @@ export function flightLead() {
     // more influence (one third of the look-ahead). The measured
     // direction itself is centred half a tick behind the aircraft.
     const confidence = unit((age - 2 * interval) / interval)
-    // Stop projecting a change of rudder after one second or eight
-    // strips, whichever comes first. During a powered bank the same
-    // rudder input turns less as the ship gains speed. Keep some of the
-    // straight exit in reach too. A steady orbit keeps its full arc.
+    // A powered turn opens out as the ship picks up speed. Limit
+    // the change of turn rate to one second or eight strips.
     const trend = turnChange * confidence * (interval + Math.min(span, 1, cruiseLead / speed) / 3)
     const bank = unit((Math.abs(turn) - 0.2) / 0.4)
-    const factor = 1 - (7 / 16) * unit(acceleration / 32) * bank
-    // Sideways travel is already in the ground velocity. During a
-    // strafe or a quick change of bank, put less weight on continued
-    // rotation and even less on its derivative. Do not count both twice.
+    const powered = unit(acceleration / 32)
+    const factor = 1 - (7 / 16) * powered * bank
+
+    // Beyond one second the helm can reverse before the first reply.
+    // Keep the straight exit in reach as the forecast uses its final
+    // cruise strip. Fade out again when a second of travel needs the
+    // extended queue. Power and side thrust have their own corrections.
+    const longTurn =
+      unit((seconds - 1) / (reserveTime - 1)) *
+      unit((speed * seconds - cruiseLead + strip) / strip) *
+      unit((cruiseLead + strip - speed) / strip) *
+      (1 - drift) *
+      (1 - powered)
+    // The measured velocity already includes the sideways jet. Use
+    // the strongest correction to curvature and its derivative once.
     const bend =
-      turn * (1 - Math.max(0.4 * reversal, 0.5 * drift)) +
-      trend * (1 - Math.max(0.7 * reversal, 0.75 * drift))
+      turn * (1 - Math.max(0.4 * reversal, 0.5 * drift, 0.3 * longTurn)) +
+      trend * (1 - Math.max(0.7 * reversal, 0.75 * drift, 0.9 * longTurn))
     const rate = Math.max(-1.6, Math.min(1.6, bend)) * factor
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
@@ -158,8 +169,8 @@ export function clipFocus(x, z, center, speed, dt) {
   return [center.x + t * dx, center.y + t * dz]
 }
 
-// Workers send only changed rings. Keep each forecast as a complete set
-// of references so a cancelled turn never mixes two centre positions.
+// Apply worker deltas in order to complete snapshots. Temporary crops
+// of those snapshots never become the basis for the next worker delta.
 // Early results wait for the overlap. A reversal can bypass several
 // predictions without losing a coarser ring from an intermediate message.
 function miss({ left, right, top, bottom }, x, z) {
@@ -218,6 +229,29 @@ function crossing(active, chosen, recent, waiting, center, focus, x, z, gap) {
   focus[0] = via.u
   focus[1] = via.v
   return via.page
+}
+
+// A bank can skip a whole overlap while both sides of the gap are
+// already here. The small grids have spare blocks. A neighbouring
+// forecast can supply the wider sheet that was limiting their reach.
+// All levels must contain the very same point in this chart. After
+// cropping, their centres differ by at most 3 * travel < 2 * shift
+// fine posts. On the shared lattice that allows only 0 or one shift.
+function bridge(active, recent, waiting, x, z) {
+  if (!active.layers[0].compact) return
+  const pages = [active, ...recent, ...waiting].filter(
+    (p) => p.layers[0].compact && p.layers[2].shore === active.layers[2].shore,
+  )
+  const layers = []
+  for (let i = 0; i < levelCount; i++) {
+    const page = pages.find((p) => {
+      const layer = p.layers[i]
+      return Math.max(Math.abs(x - layer.x), Math.abs(z - layer.z)) <= clipRadius(layer, pitch(i))
+    })
+    if (!page) return
+    layers.push(page.layers[i])
+  }
+  return { layers, bounds: clipBounds(layers) }
 }
 
 export function clipQueue() {
@@ -370,7 +404,10 @@ export function clipQueue() {
         dist = d
       }
     }
-    if (advance && center && focus && dist > 0) {
+    // Try a shared crop only if no single forecast reaches this frame.
+    // Its source pages stay available to finish the turn or turn back.
+    const joined = center && focus && dist > 0 && active && bridge(active, recent, waiting, x, z)
+    if (!joined && advance && center && focus && dist > 0) {
       const chosen = best >= 0 ? waiting[best] : recent[back]
       const via = crossing(active, chosen, recent, waiting, center, focus, actualX, actualZ, gap)
       if (via === active) return
@@ -379,11 +416,11 @@ export function clipQueue() {
         back = recent.indexOf(via)
       }
     }
-    if (best < 0 && back < 0) return
+    if (!joined && best < 0 && back < 0) return
     // A burst can overshoot a turn and come back on the other axis.
     // Some unshown strips still reach past the new sheet on that turn.
-    const batch = best < 0 ? [] : waiting.splice(0, best + 1)
-    const p = best < 0 ? recent.splice(back, 1)[0] : batch.pop()
+    const batch = joined || best < 0 ? [] : waiting.splice(0, best + 1)
+    const p = joined || (best < 0 ? recent.splice(back, 1)[0] : batch.pop())
     function remember(q) {
       if (!q) return
       if (!contains(p.bounds, q.bounds)) recent.push(q)

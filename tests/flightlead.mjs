@@ -76,6 +76,28 @@ for (const hz of [24, 60, 120]) {
   assert.deepEqual(right.ahead(1, 400), bank.ahead(1, 400))
 }
 
+// With 1.3 seconds of lead, keep more of the straight exit within
+// reach at cruise. Check the bearing in radians after a uniform bank
+// of 0.6 rad/s. One second, low speed, boost and jets all have their
+// own forecasts. A short stall must not change those tracks.
+for (const hz of [24, 60, 120]) {
+  function bearing(speed, seconds, side = 0) {
+    const pilot = flightLead()
+    for (let i = -3 * hz; i <= 0; i++) {
+      const angle = (0.6 * i) / hz
+      pilot.step((speed * Math.sin(angle)) / 0.6, (speed * (1 - Math.cos(angle))) / 0.6, 1 / hz, speed, side)
+    }
+    const [x, z] = pilot.ahead(seconds, 920)
+    return Math.atan2(z, x)
+  }
+  assert.ok(Math.abs(bearing(510, 1) - 0.3) < 0.002)
+  assert.ok(Math.abs(bearing(300, 1.3) - 0.39) < 0.002)
+  assert.ok(Math.abs(bearing(620, 1.3) - 0.39) < 0.002)
+  assert.ok(Math.abs(bearing(510, 1.3) - 0.255) < 0.002)
+  assert.ok(Math.abs(bearing(510, 1.3, 32) - 0.165) < 0.002)
+  assert.equal(bearing(510, 1.3, -32), bearing(510, 1.3, 32))
+}
+
 // The forecast is rotating around the aircraft. The two endpoints
 // snap to (256,320) and (320,256). Stage (256,256) in between.
 const corner = clipQueue()

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { groundCourse } from '../web/downlook.js'
 import { flightTickMs } from '../web/flightbuffer.js'
-import { boostTrack } from './flightpair.mjs'
+import { alternatingHelm, boostTrack } from './flightpair.mjs'
 import { landWindow } from '../web/landwindow.js'
 import {
   fromPlane,
@@ -105,10 +105,8 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start 
   const launch = path === 'boost' && boostTrack(hz, 384, course, velocity)
   let [x, z] = start
   let center, previous
-  let yaw = course,
-    rate = 0,
-    side = 0,
-    updates = 0
+  const helm = cadence && alternatingHelm(hz, velocity, course, path, cadence)
+  let side = 0
   pending = []
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
@@ -143,20 +141,11 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start 
         bearing += Math.PI * (1 + Math.tanh(t - 5)) * 0.5
         if (t > 6.3) speed = velocity * (1 - Math.exp(-(t - 6.3) * 0.63))
     }
-    if (cadence) {
-      // Fixed forward speed, alternating A/D, Q/E, or both.
-      // Use the 200 ms steering and jet response from pilotage().
-      const top = Math.max(velocity, 290)
-      const rudder = 1.31 / (1 + (0.73 * velocity) / top)
-      while (i * dt > updates * tick + 1e-8) {
-        const sign = Math.floor(updates / cadence) % 2 ? -1 : 1
-        rate += ((path === 'slide' ? 0 : sign * rudder) - rate) * 0.33
-        yaw += rate * tick
-        side += ((path === 'rudder' ? 0 : sign * top * 0.328) - side) * 0.22
-        updates++
-      }
-      bearing = yaw + Math.atan2(side, velocity)
-      speed = Math.hypot(velocity, side)
+    if (helm) {
+      const command = helm(i)
+      bearing = command.bearing
+      speed = command.speed
+      side = command.side
     }
     if (launch) {
       // The flight profile uses north-positive coordinates. The chart
@@ -407,6 +396,20 @@ try {
     assert.ok(steering.outside < steering.frames / 1000)
     assert.ok(steering.ground < 240)
     assert.equal(steering.surges, 0)
+    // A simultaneous turn and sidestep can occupy the final request
+    // slot just before a corner. The second route reaches two disjoint
+    // snapshots but the component grids overlap across the missing 70 m.
+    const crossing = counters()
+    lag = 1250
+    bursts = false
+    for (const hz of [60, 120]) {
+      fly(hz, 475, 4.72, 'bank', crossing, true, 0, origin, 10)
+      fly(hz, 510, 0.58, 'rudder', crossing, true, 0, [121, 254], 4)
+    }
+    console.log({ crossing })
+    assert.equal(crossing.surges, 0)
+    assert.ok(crossing.step < 22)
+    assert.ok(crossing.ground < 118)
     // Sweep across the server tick at rates on either side of 60 Hz.
     // Report the delayed runs separately: flying beyond the fine area
     // is not the same as a visible discontinuity in the centre.
@@ -424,9 +427,11 @@ try {
                       fly(hz, v, course, path, lag > 1000 ? late : usual, true, 0, start, cadence)
       console.log({ usual, late })
       assert.equal(usual.surges, 0)
-      assert.ok(late.surges < 24)
+      assert.equal(late.surges, 0)
       assert.ok(Math.max(usual.ground, late.ground) < 240)
-      assert.ok(usual.outside + late.outside < (usual.frames + late.frames) / 4000)
+      // Across all steering reversals keep over 99.99% of poses inside
+      // all three reserves, including bursts on the 1.25 s setting.
+      assert.ok(usual.outside + late.outside < (usual.frames + late.frames) / 10000)
     }
     peak = regular
   }

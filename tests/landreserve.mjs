@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { clipFocus, clipQueue } from '../web/flightlead.js'
 import { groundReserve, assemble, renderWindow, uploadGround, shoreMesh } from '../web/landreserve.js'
 import { heightCache, levelCount, line, stride, shift, pitch, clipBounds } from '../web/heightfield.js'
 
@@ -160,6 +161,32 @@ function verifyWindow(c, compact, shore = false) {
     assert.equal(reserve.update(x, z).changes.length, 0)
   }
   compare(check(held, 0, 0))
+  if (compact) {
+    // Two complete snapshots 70 m apart. The higher-resolution grids
+    // of the second and the 16 m grid of the first reach the same
+    // position. Compare the crop to a full terrain rebuild, including
+    // shoreline posts and the rolling GPU upload, then apply a delta.
+    const queue = clipQueue()
+    queue.push(reserve.update(2431, 2367, true))
+    const first = queue.take(2431, 2367)
+    assert.equal(first.bounds.right, 2666)
+    compare(check(first, 2666, 2497))
+    queue.push(reserve.update(2879, 2369))
+    const center = { x: 2666, y: 2497 }
+    const focus = clipFocus(2788, 2526, center, 510, 1 / 60)
+    const joined = queue.take(...focus, 2788, 2526, center, focus)
+    assert.ok(joined)
+    assert.equal(joined.layers[0].x, 2880)
+    assert.equal(joined.layers[3], first.layers[3])
+    assert.ok(joined.bounds.left <= focus[0] && focus[0] <= joined.bounds.right)
+    compare(check(joined, ...focus))
+    queue.push(reserve.update(2945, 2369))
+    const exit = queue.take(2945, 2369)
+    assert.equal(exit.layers[0].x, 2944)
+    assert.equal(exit.layers[3].x, 3072)
+    compare(check(exit, 2945, 2369))
+    compare(check(joined, ...focus))
+  }
   if (compact && !shore) checkOverlap(held.layers[0])
   assert.ok(reused >= 90)
   return { windows, compared, reused, bytes }
