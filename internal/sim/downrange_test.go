@@ -51,6 +51,26 @@ func exportTerrainProof(t *testing.T, path string) {
 					}
 				}
 			}
+			// Compare both sides of each mountain transition against the
+			// renderer. Include prop footprints to check slope exclusion.
+			if c.Terrain == 0 || c.Terrain == 7 {
+				for _, pad := range c.Sites {
+					for i := range 8 {
+						e, n := math.Sincos(float64(i) * math.Pi / 4)
+						for _, d := range []float64{369.99, 370.01, 768, 1225, 1460, 2174, 2774, 4427, 7659, 7661, 9318, 11433.99, 11434.01} {
+							at := pad.At.offsetMeters(e*d, n*d, c.Radius)
+							h, level, _ := c.floor(at)
+							r := 0.
+							var props []solidFeature
+							if d == 768 || d == 4427 {
+								r = 121
+								c.obstacles(at, r, func(v solidFeature) { props = append(props, v) })
+							}
+							rows = append(rows, []any{at, h, level, r, props})
+						}
+					}
+				}
+			}
 			items = append(items, []any{c, rows})
 		}
 	}

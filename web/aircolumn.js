@@ -128,8 +128,11 @@ vec3 airSurvey(vec3 delta,float metres){
     vec3 strand=vec3(.558,.493,.322);
     pigment=mix(strand,grove,smoothstep(.0,14.,h+8.*folds-6.));
     pigment=mix(pigment,vec3(.313,.325,.314)*(.79+.44*soil),rock);
-    float snow=smoothstep(710.,1140.,h+237.*ribs-71.)*(1.-smoothstep(.39,.74,steep));
-    pigment=mix(pigment,vec3(.874,.91,.963),snow);
+    float lee=dot(trueNormal.xz,vec2(.57,-.82));
+    float hold=1.-smoothstep(.157,.399,steep+.06*lee+.14*bed.w+.186*(soil-.5));
+    float drift=136.*bed.z+86.*bed.y+62.*lee+129.*(ribs-.5)+87.*(soil-.5);
+    float snow=hold*smoothstep(695.,854.,h+drift+hold*86.);
+    pigment=mix(pigment,vec3(.776,.843,.89)*(.86+.24*soil),snow);
  }else if(kind==4.){
     float ash=smoothstep(.18,.86,strata+.19*folds-.057);
     pigment=mix(vec3(.243,.237,.237),vec3(.517,.501,.472),ash);

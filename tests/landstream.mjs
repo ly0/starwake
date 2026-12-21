@@ -167,12 +167,17 @@ await game(
     assert.ok(flash.flare > 1000 && flash.vertical > 800 && flash.turn > 350)
     assert.ok(flash.dim === 0 && flash.idle === 0)
     assert.ok(flash.burn > 300 && flash.burn > flash.rising && flash.rising > 5)
-    const sunlight = await p.evaluate(sunTrack, chart)
-    assert.ok(sunlight.clear > 1200 && sunlight.blocked > 400 && sunlight.grazing < 110)
-    assert.ok(sunlight.errors <= 2 && sunlight.fractional < 1e-6, JSON.stringify(sunlight))
-    assert.ok(sunlight.filteredErrors <= 2, JSON.stringify(sunlight))
-    assert.ok(sunlight.shaded > 3500, JSON.stringify(sunlight))
-    console.log({ sunlight })
+    const sunlight = await p.evaluate(sunTrack, { chart, dusk: false })
+    const evening = await p.evaluate(sunTrack, { chart, dusk: true })
+    for (const light of [sunlight, evening]) {
+      assert.ok(light.fractional < 1e-6, JSON.stringify(light))
+      assert.ok(light.clear + light.blocked + light.grazing >= 729)
+    }
+    assert.ok(sunlight.clear > 1200 && evening.blocked > 400 && sunlight.grazing + evening.grazing < 110)
+    assert.ok(sunlight.errors + evening.errors <= 2)
+    assert.ok(sunlight.filteredErrors + evening.filteredErrors <= 2)
+    assert.ok(evening.shaded > 3500, JSON.stringify(evening))
+    console.log({ sunlight, evening })
     const shadow = await p.evaluate(measurePenumbra)
     const { one, wall, slopeSamples, selfShadow } = shadow
     assert.ok(one.high <= 18 && Math.abs(one.sum - 1) < 0.04, JSON.stringify(shadow))
@@ -336,8 +341,9 @@ await game(
           // At this spur the drop under the keel crosses 250 m while the
           // grass beside the hull is still in frame. Hold the sky, wind,
           // camera and visible footprint identical to float precision.
-          const x = -2392,
-            z = 168
+          // The former spur at (-2392,168) is now under the lake.
+          const x = 2056,
+            z = 2376
           const at = offsetPoint(home.at, x, z, chart.radius)
           const altitude = view.c.level(at) + 250
           const group = view.scene.getObjectByName('Meadow')
@@ -438,8 +444,8 @@ await game(
         highland() {
           // Stay over one chart fix. Only altitude changes during the
           // oscillation, so a terrain handoff cannot hide a camera cut.
-          const x = -1181,
-            z = 2062
+          const x = 3096,
+            z = 2856
           const at = offsetPoint(home.at, x, z, chart.radius)
           const ground = view.c.level(at)
           const slope = offsetPoint(at, 0, 52, chart.radius)

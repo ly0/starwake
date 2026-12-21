@@ -1,6 +1,9 @@
 // Browser-side survey. Verify the renderer's live depth map against rays
 // through the analytic terrain, independently of mesh indices and cameras.
-export async function sunTrack(chart) {
+export async function sunTrack({ chart, dusk }) {
+  // The tall afternoon sun clears almost all the new cirques. Also trace
+  // across a drowned ravine at a lower elevation on the same survey.
+  if (dusk) chart.sun = [chart.sites[0].at[0] - 1.26, chart.sites[0].at[1] - 0.2]
   const T = await import('three')
   const { landscape } = await import('./landscape.js')
   const { offsetPoint, unitPoint, basis, polar } = await import('./crust.js')
@@ -119,11 +122,14 @@ export async function sunTrack(chart) {
     const night = pass(shadowSide, c.level(shadowSide) + 122)
     if (night.hillDay.value !== 0 || ctx.getError() !== ctx.NO_ERROR) throw Error('invalid night restart')
     if (pass(chart.sites[0].at, 7200).hillDay.value !== 0.5) throw Error('missing descent fade')
-    for (const [east, north] of [
-      [1984, 1152],
-      [-1920, -640],
-      [-1152, 1792],
-    ]) {
+    const grid = dusk
+      ? [[1584, -720]]
+      : [
+          [1984, 1152],
+          [-1920, -640],
+          [-1152, 1792],
+        ]
+    for (const [east, north] of grid) {
       const at = offsetPoint(chart.sites[0].at, east, north, c.R)
       const height = c.level(at) + 136
       const uniforms = pass(at, height)
@@ -163,7 +169,8 @@ export async function sunTrack(chart) {
     }
     // Compare the hull alone in a shadowed inlet, preserving material
     // detail, ambient light and the close-range directional shadow.
-    const inlet = offsetPoint(chart.sites[0].at, -1536, -3200, c.R)
+    const inlet = offsetPoint(chart.sites[0].at, 1584, -720, c.R)
+    if (c.level(inlet) > 0) throw Error('dry shadow probe')
     const controls = pass(inlet, 210)
     for (const node of view.scene.children) {
       if (!node.isLight && node !== view.craft.node) node.visible = false

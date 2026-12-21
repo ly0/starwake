@@ -3,7 +3,7 @@ import { flightTickMs } from './flightbuffer.js'
 import { steering, groundCourse } from './downlook.js'
 import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
 import { flightProgram, acceptsControls } from './flightprogram.js'
-import { rangeBearing, headingDelta, saturate } from './crust.js'
+import { rangeBearing, headingDelta, saturate } from './geodesy.js'
 import {
   action,
   available,

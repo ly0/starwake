@@ -3,16 +3,16 @@ import { contactField, localPoint } from './terrainkit.js'
 import { mountainBand, refineCell } from './escarpment.js'
 import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
 
-// Radius is an actual extra apron behind the last visible trees. The
-// 160 m placement grid is not also a border for altitude or visibility.
-export const standSize = 160,
-  apron = 416,
-  bankMargin = standSize / 2,
-  rapidMargin = 2 * standSize,
-  reach = 3650,
-  horizon = reach + apron,
-  surveyRadius = horizon + 835,
-  treeStride = 13
+import {
+  standSize,
+  apron,
+  bankMargin,
+  rapidMargin,
+  horizon,
+  surveyRadius,
+  treeStride,
+} from './standlimits.js'
+export * from './standlimits.js'
 const standBuffer = (wide, rapid) => (wide ? (rapid ? rapidMargin : bankMargin) : 0)
 export const standIndex = (v) => Math.round(v / standSize) * standSize
 

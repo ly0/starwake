@@ -1,4 +1,4 @@
-import { headingDelta, interpolatePoint, mix } from './crust.js'
+import { headingDelta, interpolatePoint, mix } from './geodesy.js'
 import { transportBearing } from './flightbearing.js'
 
 export function flightBlend(a, b, t) {

@@ -1,7 +1,7 @@
 import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { worlds } from './regions.js'
-import { rangeBearing } from './crust.js'
+import { rangeBearing } from './geodesy.js'
 export const phases = {
   depart: '脱离母舰',
   coast: '短距航行',
@@ -242,7 +242,7 @@ export function setPreload(s, el) {
 
 const lightNotes = {
   auto: '优先使用 WebGPU，按较低分辨率计算光照，保留全尺寸画面。',
-  high: 'WebGPU 全分辨率近景阴影和更细的体积光，占用更多显存。',
+  high: '提高地形采样和高分屏清晰度，使用 WebGPU 全分辨率近景阴影与更细的体积光。',
   compat: '使用 WebGL 绘制地形、植被和水面，关闭额外光照。',
 }
 function lightMode(value) {

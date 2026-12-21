@@ -1,7 +1,7 @@
 import { projection, mapGlobe, mapLocal } from './planisphere.js'
 import { groundPlate, coverage } from './mapframe.js'
 import { chartGlass } from './chartglass.js'
-import { offsetPoint, smooth, rangeBearing, entryFix } from './crust.js'
+import { offsetPoint, smooth, rangeBearing, entryFix } from './geodesy.js'
 
 // A software path for machines where Chrome cannot allocate a second
 // context. The globe is always computed at the requested centre. Local

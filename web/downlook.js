@@ -1,7 +1,7 @@
 // Advisory instruments. The server decides actual skid contact and whether
 // the site is clear. Neither rendering nor this estimate can command flight.
-import { basis, headingDelta, polar, rangeBearing, flightSpan, skidHeight } from './crust.js'
-import { surveyRadius } from './stand.js'
+import { basis, headingDelta, polar, rangeBearing, flightSpan, skidHeight } from './geodesy.js'
+import { surveyRadius } from './standlimits.js'
 const { sin, cos, atan2, abs, max, min, hypot, round } = Math
 
 // The nose vector is not necessarily the track. Lateral jets, reverse

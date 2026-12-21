@@ -62,6 +62,23 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	if shape == 1 && h > 640 {
 		return solidFeature{}, false
 	}
+	if (c.Terrain == 7 || c.Terrain == 0) && shape == 0 && h > 565 && u > .033 {
+		return solidFeature{}, false
+	}
+	if shape == 1 {
+		e := c.relief(at.offsetMeters(9, 0, c.Radius).up().mul(c.Radius)) - h
+		n := c.relief(at.offsetMeters(0, 9, c.Radius).up().mul(c.Radius)) - h
+		slope := e*e + n*n
+		limit := 5.3 + v*3.2
+		if slope > limit*limit {
+			if u > .17 || slope > 231 {
+				return solidFeature{}, false
+			}
+			shape = 0
+			rise = 2.1 + 8.6*v*v
+			width = rise * .87
+		}
+	}
 	return solidFeature{at, shape, h, rise, width, k}, true
 }
 func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeature)) {

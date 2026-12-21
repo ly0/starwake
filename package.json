@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.328.0",
+  "version": "0.329.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -35,6 +35,7 @@
     "test:firstflight": "go test ./internal/sim -run '^TestRehearsalAdmission/landfall' -count=1 && node tests/orbitaccess.mjs && node tests/landingstation.mjs && node tests/yardacademy.mjs --preload && node tests/yardacademy.mjs landfall",
     "test:flightmap": "node tests/planisphere.mjs && node tests/landmap.mjs && node tests/landmap.mjs --software",
     "test:director": "node tests/downlook.mjs && node tests/flightdirector.mjs",
+    "test:cirques": "node tests/cirques.mjs",
     "test:seas": "node tests/planetseas.mjs",
     "test:planetlight": "node tests/planetlight.mjs",
     "test:terrain": "node tests/canopy.mjs && node tests/flightbuffer.mjs && node tests/flightlead.mjs && node tests/airpath.mjs --fields && node tests/airpath.mjs --tails && node tests/terrainstream.mjs && node tests/landstream.mjs && node tests/landstream.mjs --fields --resume --rejoin && node tests/landpreload.mjs && node tests/sightline.mjs && node tests/landshadows.mjs && node tests/camerapass.mjs --all && node tests/padmarkings.mjs",

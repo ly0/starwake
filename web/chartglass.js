@@ -1,6 +1,6 @@
 // The pilot's map is a separate short-lived view of the same survey as
 // the air renderer. Pan and zoom change uniforms, not the survey pixels.
-import { basis, unitPoint } from './crust.js'
+import { basis, unitPoint } from './geodesy.js'
 import { relativeAxes } from './mapframe.js'
 const vertex = `#version 300 es
 void main(){

@@ -225,7 +225,7 @@ func (c *descentChart) rock(p axis3) float64 {
 
 // Fractured mountain chains, reef basins and lava fissures. The local
 // districts are sited in basins; the same faults extend behind the horizon.
-func (c *descentChart) faults(h, d float64, p axis3) float64 {
+func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 	s := c.Seed
 	region := basalt(s+41, p, 1871)
 	coast := basalt(s+42, p, 827)
@@ -250,7 +250,11 @@ func (c *descentChart) faults(h, d float64, p axis3) float64 {
 		rise *= .35 + .84*coastBlend((wall-.33)/.2)
 	}
 	scale := [8]float64{971, 0, 1270, 1270, 620, 923, 0, 1577}[c.Terrain]
-	return min(2690., h+scale*rise*relief)
+	elevation := h + scale*rise*relief
+	if c.Terrain == 7 || c.Terrain == 0 {
+		elevation = c.highlands(p, site, elevation, d, rise, region, coast, small, fine)
+	}
+	return min(2690., elevation)
 }
 func (c *descentChart) relief(p axis3) float64 {
 	h := c.rock(p)
@@ -263,7 +267,7 @@ func (c *descentChart) relief(p axis3) float64 {
 		d := math.Sqrt(sq)
 		around := c.Sites[i].H
 		if d > 2650 {
-			h = c.faults(h, d, p)
+			h = c.faults(h, d, p, i)
 			continue
 		}
 		if c.Terrain == 0 {
@@ -277,7 +281,7 @@ func (c *descentChart) relief(p axis3) float64 {
 		// On dry worlds the basin already slopes away at 117 m. Waiting
 		// for the island shoreline cuts a circular cliff into that slope.
 		if d > 348 || (c.Terrain == 5 && d > desertBasinStart) {
-			h = c.faults(h, d, p)
+			h = c.faults(h, d, p, i)
 		}
 	}
 	for i, v := range c.cores {

@@ -1,7 +1,7 @@
 // A plate has its own immutable centre and ground sampling distance.
 // Markers stay in the current map's coordinate system. Reprojecting a
 // plate never changes the coordinates sent to the flight computer.
-import { basis, dot3, rangeBearing, headingDelta } from './crust.js'
+import { basis, dot3, rangeBearing, headingDelta } from './geodesy.js'
 
 export function groundPlate(view, dpr, coarse = false) {
   const pad = coarse ? 2.32 : 1.62

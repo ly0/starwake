@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿湖岸看风浪与倒影</h2><p>按 L 选「近岸水域」，再按 R 飞往水湾。压低视线看远山倒影，俯视浅水中的石纹和亮斑。</p></div>${linkArrow(guide('soundings-328'),'飞往水湾')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从杉林飞越雪线</h2><p>从雾杉谷转向 096°，迎着雪山飞过水湾。看岩层沿陡壁延伸，积雪沿沟壑落向山腰。</p></div>${linkArrow(guide('cirques-329'),'查看航线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

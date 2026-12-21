@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bindBedrock, loadBedrock } from './bedrock.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { airglow } from './airglow.js'
@@ -31,11 +32,12 @@ export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin, quality) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
-  const [assets, hull, port, specs] = await Promise.all([
+  const [assets, hull, port, specs, rocks] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
     c.solid && (c.terrain === 7 || c.terrain === 0) ? fieldAnimals() : null,
+    c.solid && (c.terrain === 7 || c.terrain === 0) ? loadBedrock() : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -58,7 +60,8 @@ export async function landscape(canvas, chart, kin, quality) {
   veil.add(backdrop.cloud)
   const land = wilderness(c, gl)
   scene.add(land.root)
-  const ring = terrainRing(c, backdrop, land.populate, land.grass)
+  const stones = bindBedrock(gl, rocks)
+  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
   const station = port && surveyPort(c, port, (map) => gl.initTexture(map))
@@ -81,7 +84,8 @@ export async function landscape(canvas, chart, kin, quality) {
   const habitats = specs ? herd(c, specs) : null
   if (habitats) scene.add(habitats.root)
   const peers = new Map()
-  let ratio = 1,
+  let viewport,
+    full = quality === 'high',
     closed = false,
     prepared = false,
     previous = 0,
@@ -123,10 +127,16 @@ export async function landscape(canvas, chart, kin, quality) {
   // The first canopy allocates its meshes and vertex buffers. Give it a
   // limited window while the launch view is opening. Later replies still
   // go through the normal clipmap if a machine needs more time.
-  async function warmGround(at, preload) {
-    const deadline = performance.now() + 640
+  async function warmGround(at, preload, resume) {
+    // On a low-altitude rejoin the landing screen is already waiting for
+    // the first complete sheet. Build its buffers and canopy before the
+    // first camera frame so the turn can begin with a populated field.
+    const deadline = performance.now() + (resume ? 1450 : 640)
     while (!closed) {
-      if (ring.prime(at, preload)) return compileGround()
+      if (resume) {
+        ring.update(at, resume.height, false, null, resume, performance.now() / 1000)
+        if (ring.ready()) return compileGround()
+      } else if (ring.prime(at, preload)) return compileGround()
       if (performance.now() >= deadline) return
       await new Promise(requestAnimationFrame)
     }
@@ -136,12 +146,14 @@ export async function landscape(canvas, chart, kin, quality) {
   async function prepare(state, preload = false) {
     const { at, height } = state
     const first = c.solid && height > reliefCeiling && state.phase === 'depart'
-    if (!first) ring.update(at, height, false, null, { ...state, preload }, performance.now() / 1000)
+    const resume = c.solid && height < 6650 && state.phase !== 'entry'
+    if (!first && !resume)
+      ring.update(at, height, false, null, { ...state, preload }, performance.now() / 1000)
     const padReady = station?.prime(state)
     if (ring.shade) scene.traverse(ring.shade.bind)
     const shaders = Promise.all([
       ring.shade?.prepare(gl),
-      first && warmGround(at, preload),
+      (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
       padReady?.then(() => {
         if (closed) return
         if (ring.shade) station.root.traverse(ring.shade.bind)
@@ -158,9 +170,9 @@ export async function landscape(canvas, chart, kin, quality) {
     await shaders
   }
   function resize(w, h, dpr = 1) {
-    ratio = Math.min(dpr, Math.sqrt(2700000 / (w * h)))
-    gl.setPixelRatio(ratio)
-    gl.setSize(w, h, false)
+    viewport = [w, h, dpr]
+    const ratio = Math.min(dpr, full ? 2 : 1.66, Math.sqrt((full ? 4150000 : 2700000) / (w * h)))
+    gl.setDrawingBufferSize(w, h, ratio)
     cam.aspect = w / h
     cam.updateProjectionMatrix()
   }
@@ -232,6 +244,11 @@ export async function landscape(canvas, chart, kin, quality) {
   }
   function render(state, t, options = {}) {
     if (closed || !state) return
+    const fine = (options.quality ?? quality) === 'high'
+    if (full !== fine) {
+      full = fine
+      if (viewport) resize(...viewport)
+    }
     const follow = observing && state.life?.find((v) => v.id === observing)
     const focus = follow || state,
       a = focus.at,
@@ -368,6 +385,7 @@ export async function landscape(canvas, chart, kin, quality) {
     if (!follow) cam.rotateZ(state.bank * 0.16)
     cam.updateMatrixWorld()
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t)
+    if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
     const blend = lighting?.weight(options.quality ?? quality, h, t) || 0
     // Replace part of the analytic haze with the integrated air column.
     // Both are faded together during warmup and the climb to orbit.
@@ -434,6 +452,7 @@ export async function landscape(canvas, chart, kin, quality) {
     getAnchor: () => lastAt,
     observed: () => displayedObserver,
     terrainStatus: ring.status,
+    minerals: () => (stones ? (stones.uniforms.alpineFine.value ? 'fine' : 'standard') : 'basic'),
     lightStatus: () => lighting?.state() ?? 'compat',
     // The sheet already selected for display, not the requested size.
     groundSpan: () =>
@@ -451,6 +470,7 @@ export async function landscape(canvas, chart, kin, quality) {
       station?.dispose()
       land.dispose()
       ring.dispose()
+      stones?.dispose()
       craft.dispose()
       backdrop.dispose()
       hull.shock.dispose()

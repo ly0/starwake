@@ -1,58 +1,36 @@
 // Shared physical model with downrange.go. Positions use metres in a
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
-const { sin, cos, atan2, abs, sqrt, floor, PI, imul, min, max } = Math
+import { reliefField as heights } from './cirques.js'
+import {
+  tau,
+  deckRise,
+  padRadius,
+  saturate,
+  mix,
+  smooth,
+  basis,
+  unitPoint,
+  nearSquared,
+  offsetPoint,
+} from './geodesy.js'
+export * from './geodesy.js'
+
+function cirque(x, y) {
+  const ix = floor(x),
+    iy = floor(y),
+    u = x - ix,
+    v = y - iy
+  const left = ((ix % 768) + 768) % 768,
+    right = left === 767 ? 0 : left + 1
+  const a = (((iy % 768) + 768) % 768) * 768,
+    b = a === 767 * 768 ? 0 : a + 768
+  return (
+    mix(mix(heights[a + left], heights[a + right], u), mix(heights[b + left], heights[b + right], u), v) / 16
+  )
+}
+const { sin, abs, sqrt, floor, PI, imul, min, max } = Math
 const desertBasinStart = 117
-export const tau = PI * 2
-export const flightLevel = 240000
-export const deckRise = 4.4,
-  padRadius = 37,
-  skidHeight = 2.071 * 3.2,
-  flightSpan = 18.5
-export const saturate = (x) => max(0, min(1, x))
-export const mix = (a, b, u) => a + (b - a) * u
-export function smooth(x) {
-  x = saturate(x)
-  return x * x * (3 - 2 * x)
-}
-// Direct entry descends along the local vertical. A previously selected
-// waypoint is still available for a subsequent guided course.
-export function entryFix(state, at = state?.at) {
-  return state?.phase === 'entry' && !state.auto ? at : state?.focus?.at
-}
-export function basis([lat, lon]) {
-  const s = sin(lat),
-    c = cos(lat),
-    a = sin(lon),
-    b = cos(lon)
-  return { e: [b, 0, -a], n: [-s * a, c, -s * b], u: [c * a, s, c * b] }
-}
-export function polar([x, y, z]) {
-  return [atan2(y, Math.hypot(x, z)), atan2(x, z)]
-}
-export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-export const unitPoint = (p, r = 1) => [cos(p[0]) * sin(p[1]) * r, sin(p[0]) * r, cos(p[0]) * cos(p[1]) * r]
-export const nearSquared = (b, x, y, z) => (x - b[0]) ** 2 + (y - b[1]) ** 2 + (z - b[2]) ** 2
-export function offsetPoint(pos, x, n, radius) {
-  const { e, n: north, u } = basis(pos)
-  const d = Math.hypot(x, n)
-  if (d < 1e-9) return pos.slice()
-  const s = sin(d / radius) / d,
-    c = cos(d / radius)
-  return polar(u.map((v, i) => v * c + (e[i] * x + north[i] * n) * s))
-}
-export function rangeBearing(pos, to, radius) {
-  const { e, n, u } = basis(pos),
-    q = unitPoint(to)
-  const x = dot3(q, e),
-    y = dot3(q, n)
-  return { range: radius * atan2(Math.hypot(x, y), dot3(q, u)), az: atan2(x, y) }
-}
-export const headingDelta = (a, b) => atan2(sin(a - b), cos(a - b))
-export function interpolatePoint(a, b, t) {
-  const { range, az } = rangeBearing(a, b, 1)
-  return offsetPoint(a, range * t * sin(az), range * t * cos(az), 1)
-}
 
 const X = 0x9e3779b9,
   Y = 0x68e31da4,
@@ -170,10 +148,11 @@ export class Crust {
     this.terrain = chart.terrain
     this.liquid = [0, 2, 7].includes(this.terrain)
     this.solid = ![1, 6].includes(this.terrain) && !chart.broken
+    this.stoneAxes = this.liquid && this.terrain !== 2 && chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
   }
-  faults(h, d, x, y, z) {
+  faults(h, d, x, y, z, site) {
     const s = this.seed
     const region = rockNoise(s + 41, x, y, z, 1871)
     const coast = rockNoise(s + 42, x, y, z, 827)
@@ -195,6 +174,45 @@ export class Crust {
       rise *= 0.35 + 0.84 * smooth((wall - 0.33) / 0.2)
     }
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
+    // Preserve the dry apron, survey track and first shoreline. Blend
+    // the glacial district into the global spherical relief at its rim.
+    if (this.terrain === 7 || this.terrain === 0) {
+      const old = h + rise * scale * relief
+      if (d <= 370 || d >= 11434) return min(2690, old)
+      const frame = this.stoneAxes[site]
+      const a = frame.e,
+        b = frame.n,
+        r = this.pads[site]
+      const u = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2] + (s & 8191) + site * 4870
+      const v = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2] + ((s >>> 13) & 8191) - site * 3193
+      const source = cirque(u * 0.05 - 49 + region * 6, v * 0.05 + 85 + coast * 5)
+      const comb = cirque(-v * 0.223, u * 0.223)
+      const chips = cirque(u * 0.937, v * 0.937)
+      const high = rockNoise(s + 49, x, y, z, 42)
+      const grain = rockNoise(s + 50, x, y, z, 18.7)
+      const rim = 1 - smooth((d - 7660) / 3774)
+      const exposure = smooth((d - 370) / 684) * rim
+      const tooth = high * 5.4 + grain * 2.4 + chips * 0.029
+      const grade = source * 1.23 + 370 + comb * 0.119 + fine * 33 + small * 74 + tooth
+      const valley =
+        smooth((d - 1460) / 1314) * rim * (this.terrain === 7 ? 1 : 0.49 * smooth((old - 45) / 484))
+      const wear = exposure * smooth((old - 7) / 174)
+      const strata = old + comb * 0.077 + fine * 76
+      const a1 = strata / 81,
+        a2 = a1 - floor(a1)
+      const near =
+        old +
+        wear *
+          (comb * 0.071 + fine * 21 + tooth + (smooth((a2 - 0.22) / 0.41) - a2) * 37 - old * 0.368 * rise)
+      return min(
+        2690,
+        mix(
+          old > 7 ? max(old * 0.2, near) : old,
+          this.terrain === 7 ? grade : max(old * 0.23, grade),
+          valley,
+        ),
+      )
+    }
     return min(2690, h + scale * rise * relief)
   }
   height(x, y, z, footprint = 0) {
@@ -205,7 +223,7 @@ export class Crust {
       const d = sqrt(f),
         around = this.chart.sites[i].h
       if (d > 2650) {
-        h = this.faults(h, d, x, y, z)
+        h = this.faults(h, d, x, y, z, i)
         continue
       }
       if (this.terrain === 0) h = mix(h, -95 + min(51, h * 0.32), 1 - smooth((d - 1320) / 1330))
@@ -214,7 +232,7 @@ export class Crust {
       h = mix(h, around + corrugation * smooth((d - 122) / 374), 1 - smooth((d - 209) / 1190))
       h = mix(h, around, 1 - smooth((d - 104) / 106))
       // The dry basin starts inside the 348 m shoreline used by islands.
-      if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z)
+      if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z, i)
     }
     for (let i = 0; i < 5; i++) {
       const f = nearSquared(this.cores[i], x, y, z)
@@ -279,6 +297,19 @@ function feature(c, p, k) {
   } else if (a > 0.235) return
   const h = c.height(...v)
   if ((c.liquid && h < 2.5) || (kind === 1 && h > 640)) return
+  // A tree requires soil on both axes, not just an isolated flat point.
+  // Avoid conspicuous deposits of loose boulders on exposed summits.
+  if ((c.terrain === 7 || c.terrain === 0) && kind === 0 && h > 565 && a > 0.033) return
+  if (kind === 1) {
+    const ix = c.at(offsetPoint(p, 9, 0, c.R)) - h
+    const iz = c.at(offsetPoint(p, 0, 9, c.R)) - h
+    if (ix * ix + iz * iz > (5.3 + b * 3.2) ** 2) {
+      if (a > 0.17 || ix * ix + iz * iz > 231) return
+      kind = 0
+      rise = 2.1 + 8.6 * b * b
+      width = rise * 0.87
+    }
+  }
   return { at: p, kind, h, rise, width, salt: k }
 }
 export function scatter(c, pos, r, visit) {

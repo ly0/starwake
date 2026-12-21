@@ -18,7 +18,7 @@ import {
 import { pageMap, planetMap } from './flightatlas.js'
 import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
-import { rangeBearing } from './crust.js'
+import { rangeBearing } from './geodesy.js'
 import { exerciseSky } from './fieldsky.js'
 import { flightBuffer } from './flightbuffer.js'
 import { acceptsControls, flightHold } from './flightprogram.js'
@@ -299,7 +299,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function scaleCanvas() {
     const canvas = el('.da-sky')
     if (canvas?.clientWidth && canvas?.clientHeight)
-      view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 1.66))
+      view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 2))
   }
   function showGroundSpan() {
     const status = el('[data-light-status]')
@@ -744,8 +744,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     e.stopImmediatePropagation()
     // Arrow keys on graphics controls must not steer or change waypoints.
-    if (e.target.matches?.('select[data-land-preload], select[data-land-light]') &&
-        !['Escape', 'F1'].includes(e.code)) return
+    if (
+      e.target.matches?.('select[data-land-preload], select[data-land-light]') &&
+      !['Escape', 'F1'].includes(e.code)
+    )
+      return
     if (e.code === 'Tab' || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('button')))
       return
     e.preventDefault()

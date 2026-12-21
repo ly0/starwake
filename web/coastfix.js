@@ -1,4 +1,4 @@
-import { offsetPoint, rangeBearing, tau } from './crust.js'
+import { offsetPoint, rangeBearing, tau } from './geodesy.js'
 
 // Search in the same spherical terrain used by the flight computer. A
 // low-resolution map texel can cover a whole inlet. Require water on

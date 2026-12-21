@@ -12,6 +12,7 @@ import { cloudShadow } from './weather.js'
 import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
 import { gravelSlopes } from './gravel.js'
+import { alpineRock } from './bedrock.js'
 
 const reliefVertex = `
 attribute vec3 parentPosition;
@@ -131,10 +132,12 @@ vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
   vec2 cut=planeSlope(p.zy,x.zy,y.zy,cliff.x,chalk);
   return strength*vec3(top.x+ledge.x,ledge.y+cut.y,top.y+cut.x);
 }
+${alpineRock}
 struct Surface {
   vec3 albedo;
   vec3 relief;
   float glow;
+  float rough;
 };
 Surface readGround(vec3 spot) {
   vec3 n=normalize(trueNormal);
@@ -182,7 +185,7 @@ Surface readGround(vec3 spot) {
      crag=mix(crag,vec3(.212,.291,.169),.61*moss);
      crag=mix(crag,vec3(.206,.239,.215),.17*edge);
      pigment=mix(pigment,crag,chalk);
-     pigment=mix(pigment,vec3(.854,.865,.809),smoothstep(675.,1124.,h+bed.z*125.+bed.y*104.)*(1.-smoothstep(.28,.71,slope)));
+
      pigment*=.79+.34*veins;
   }else if(kind==3.){
      float edge=smoothstep(.22,.66,veins+h*.004+bed.w*.12);
@@ -205,10 +208,42 @@ Surface readGround(vec3 spot) {
      float ribs=reliefWave(spot.x*4.38+spot.z*2.98+4.*veins+bed.w*3.);
      pigment*=1.+.055*ribs*(1.-smoothstep(0.,74.,length(vViewPosition)));
   }
+  float rough=.91;
+  vec3 scanned=vec3(0.);
+  #ifdef BEDROCK
+    float observer=length(vViewPosition);
+    float wall=smoothstep(.042,.33,slope+bed.w*.066+.17*(deposit.b-.45));
+    float exposed=clamp(max(wall,.42*chalk),0.,1.);
+    float lichens=ramp(.37+bed.y*.39+bed.w*.56+deposit.b*.44);
+    Mineral veinsOfRock=stoneFaces(spot,cliff,n,exposed,lichens,observer);
+    float path=smoothstep(38.,54.,length(pathXZ));
+    float detail=path*(1.-smoothstep(3660.,7520.,observer));
+    vec3 mantle=mix(vec3(.23,.278,.166),vec3(.454,.427,.319),ramp(veins*.64+.024+.17*bed.w));
+    vec3 scree=mix(vec3(.357,.39,.418),vec3(.497,.431,.357),ramp(.34+.57*talus+bed.w*.48));
+    vec3 stone=mix(mantle,scree,exposed);
+    float cover=detail*smoothstep(3.,12.,h);
+    pigment=mix(pigment,stone,cover*mix(.22,.62,exposed));
+    pigment*=mix(vec3(1.),veinsOfRock.color,detail);
+    rough=mix(rough,veinsOfRock.rough,detail);
+    scanned=veinsOfRock.tilt*detail;
+  #endif
   float minerals=.72+stones*.38+.21*(grit-.5);
   float occlude=1.-.12*smoothstep(.59,.8,veins);
   pigment*=minerals*occlude;
   if(kind==7.||kind==0.)pigment*=mix(1.,.69,smoothstep(-.39,-.15,bed.y)*smoothstep(180.,1060.,length(vViewPosition))*(1.-chalk));
+  if(kind==7.||kind==0.){
+    // A rotten, broken snow line. The steepest rock stays exposed,
+    // and leeward gullies collect snow below the usual firn limit.
+    float lee=dot(n.xz,vec2(.57,-.82));
+    float scarp=slope+.19*scanned.y+.19*(w-.5)+.14*bed.w;
+    float drift=136.*bed.z+86.*bed.y+62.*lee+159.*(slips.b-.5)+49.*(veins-.5);
+    float hold=1.-smoothstep(.157,.399,scarp+.06*lee);
+    float coverIce=hold*smoothstep(695.,854.,h+drift+hold*86.);
+    vec3 snow=mix(vec3(.577,.684,.756),vec3(.868,.907,.927),clamp(hold*.61+.22+.32*(w-.4),0.,1.));
+    pigment=mix(pigment,snow,coverIce);
+    rough=mix(rough,.83,coverIce);
+    scanned*=1.-.86*coverIce;
+  }
   if(dot(pathXZ,pathXZ)<14920.){
      // The ground crews can walk from the elevator to the dock, lab,
      // relay and tank farm. All service paint lies flat on the usable
@@ -235,9 +270,9 @@ Surface readGround(vec3 spot) {
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
-  vec3 relief=rockSlope(spot,cliff,chalk);
+  vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
   float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
-  return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave));
+  return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave),rough);
 }
 `
 const sampleSurface = `
@@ -248,10 +283,14 @@ const sampleSurface = `
       soilColor.albedo=mix(soilColor.albedo,former.albedo,formerWeight);
       soilColor.relief=mix(soilColor.relief,transpose(formerAxes)*former.relief,formerWeight);
       soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);
+      soilColor.rough=mix(soilColor.rough,former.rough,formerWeight);
    }
    vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
    float width=max(length(dFdx(localHit)),length(dFdy(localHit)));
    float survey=smoothstep(1260.,4930.,length(vViewPosition));
+   #ifdef BEDROCK
+     survey=mix(survey,smoothstep(2450.,7040.,length(vViewPosition)),mix(.57,1.,alpineFine));
+   #endif
    if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
    float shoreline=0.;
@@ -271,6 +310,7 @@ const perturb = `
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
+  if (shared.alpineTiles) m.defines.BEDROCK = 1
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     Object.assign(s.uniforms, shared)
@@ -307,7 +347,7 @@ function bedMaterial(shared) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.31,shoreline);`,
+        roughnessFactor=mix(soilColor.rough,.31,shoreline);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -548,7 +588,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props, grass) {
+export function terrainRing(c, light, props, grass, stone) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -561,6 +601,7 @@ export function terrainRing(c, light, props, grass) {
   texture.needsUpdate = true
   const shared = {
     ...light.uniforms,
+    ...stone?.uniforms,
     slopeMap: { value: gravelSlopes() },
     canopy: { value: texture },
     clipCenter: { value: new T.Vector2() },

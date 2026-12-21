@@ -1,4 +1,4 @@
-import { headingDelta } from './crust.js'
+import { headingDelta } from './geodesy.js'
 
 // Bearings use local north, which itself turns along a great circle.
 // Transport the reference into the new tangent before measuring a rudder

@@ -11,7 +11,7 @@ import {
   tau,
   offsetPoint,
   rangeBearing,
-} from './crust.js'
+} from './geodesy.js'
 const { PI, abs, max, min, sqrt, atan2, round, floor, cos, sin } = Math
 export function projection(mode, w, h, center, radius, scale = 1) {
   const { e, n, u } = basis(center)

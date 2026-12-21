@@ -1,0 +1,134 @@
+// The four 1024² layers are ordered cliff, outcrop, alpine pasture and
+// forest soil. Each 4x4 block occupies 16 bytes, even at the two smallest
+// levels. Tools/bedrock.mjs bakes the full chain including occlusion.
+import * as T from 'three'
+const edge = 1024
+const layers = 4
+const bytes = 11185032
+let encoded
+
+export function materialLevels(data) {
+  if (data.byteLength !== bytes || new TextDecoder().decode(data.slice(0, 8)) !== 'SWBED001')
+    throw Error('山地材质文件损坏')
+  let offset = 8
+  function chain() {
+    const mipmaps = []
+    for (let width = edge; width >= 1; width >>= 1) {
+      const count = layers * Math.ceil(width / 4) ** 2 * 16
+      mipmaps.push({ width, height: width, data: new Uint8Array(data, offset, count) })
+      offset += count
+    }
+    return mipmaps
+  }
+  return [chain(), chain()]
+}
+export function loadBedrock() {
+  if (!encoded)
+    encoded = fetch(new URL('./media/descent/bedrock.bin', import.meta.url))
+      .then((r) => {
+        if (!r.ok) throw Error(String(r.status))
+        return r.arrayBuffer()
+      })
+      .then(materialLevels)
+      .catch(() => {
+        encoded = null
+        return null
+      })
+  return encoded
+}
+export function bindBedrock(renderer, bundle) {
+  if (
+    !bundle ||
+    !renderer.extensions.has('WEBGL_compressed_texture_s3tc') ||
+    !renderer.extensions.has('EXT_texture_compression_rgtc')
+  )
+    return null
+  const texture = (blocks, format) => {
+    const t = new T.CompressedArrayTexture(blocks, edge, edge, layers, format, T.UnsignedByteType)
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.magFilter = T.LinearFilter
+    t.minFilter = T.LinearMipmapLinearFilter
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    t.needsUpdate = true
+    return t
+  }
+  const albedo = texture(bundle[0], T.RGBA_S3TC_DXT5_Format)
+  const slope = texture(bundle[1], T.RED_GREEN_RGTC2_Format)
+  return {
+    uniforms: { alpineTiles: { value: albedo }, alpineSlope: { value: slope }, alpineFine: { value: 0 } },
+    dispose() {
+      albedo.dispose()
+      slope.dispose()
+    },
+  }
+}
+
+export const alpineRock = `
+#ifdef BEDROCK
+uniform highp sampler2DArray alpineTiles,alpineSlope;
+uniform float alpineFine;
+struct Mineral {
+  vec3 color;
+  vec3 tilt;
+  float rough;
+};
+void addRock(inout Mineral rock,vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,float amount,vec3 average){
+  if(amount<.001)return;
+  vec4 stone=vec4(0.);
+  vec3 gradient=vec3(0.);
+  if(weights.y>.003){
+    vec3 uv=vec3(q.xz,index);
+    stone+=weights.y*textureGrad(alpineTiles,uv,dx.xz,dy.xz);
+    gradient.xz+=weights.y*(textureGrad(alpineSlope,uv,dx.xz,dy.xz).rg-vec2(.50196));
+  }
+  if(weights.z>.003){
+    vec3 uv=vec3(q.xy,index);
+    stone+=weights.z*textureGrad(alpineTiles,uv,dx.xy,dy.xy);
+    gradient.xy+=weights.z*(textureGrad(alpineSlope,uv,dx.xy,dy.xy).rg-vec2(.50196));
+  }
+  if(weights.x>.003){
+    vec3 uv=vec3(q.zy,index);
+    stone+=weights.x*textureGrad(alpineTiles,uv,dx.zy,dy.zy);
+    gradient.zy+=weights.x*(textureGrad(alpineSlope,uv,dx.zy,dy.zy).rg-vec2(.50196));
+  }
+  vec3 rgb=stone.rgb/average;
+  float grey=dot(rgb,vec3(.26,.605,.135));
+  rock.color+=amount*(mix(vec3(grey),rgb,.38)-1.);
+  rock.tilt-=amount*gradient*2.;
+  rock.rough+=amount*(stone.a-.88);
+}
+Mineral stoneFaces(vec3 p,vec3 cliff,vec3 n,float rock,float moss,float len) {
+  // Separate the characteristic size of each bed. Project the eroded
+  // cliff in three directions so steep ledges keep their full texel width.
+  vec3 axis=vec3(.087*bed.z+.078*bed.w, .17*bed.y-.14*bed.w,.115*bed.w-.16*bed.y);
+  vec3 broad=p*vec3(.00432,.0071,.00432)+axis;
+  broad.y+=dot(p.xz,vec2(.00065,-.00029));
+  vec3 mid=p*vec3(.0261,.0317,.0261)+axis*1.8;
+  mid.y-=dot(p.xz,vec2(.001,.0027));
+  vec3 grass=p*.012+.23*axis;
+  vec3 vein=p*.1851;
+  vec3 soil=p*.309;
+  float bias=mix(1.52,1.0,alpineFine);
+  vec3 bd=dFdx(broad)*bias,be=dFdy(broad)*bias;
+  vec3 md=dFdx(mid)*bias,me=dFdy(mid)*bias;
+  vec3 gd=dFdx(grass)*bias,ge=dFdy(grass)*bias;
+  vec3 vd=dFdx(vein)*bias,ve=dFdy(vein)*bias;
+  vec3 sd=dFdx(soil)*bias,se=dFdy(soil)*bias;
+  Mineral sampleRock=Mineral(vec3(1.),vec3(0.),.88);
+  float close=1.-smoothstep(41.,248.,len);
+  float wide=1.-smoothstep(210.,1220.,len);
+  vec3 meadow=vec3(0.,1.,0.);
+  float nearRock=rock*wide;
+  addRock(sampleRock,broad,bd,be,cliff,0.,rock*(.94-.32*wide),vec3(.453,.306,.18));
+  addRock(sampleRock,mid,md,me,cliff,1.,nearRock*(.72-.19*close),vec3(.463,.371,.28));
+  addRock(sampleRock,grass,gd,ge,meadow,2.,(1.-rock)*1.3,vec3(.292,.284,.106));
+  addRock(sampleRock,soil,sd,se,meadow,3.,(1.-rock)*(.27+close*.75)*wide,vec3(.357,.303,.231));
+  addRock(sampleRock,vein,vd,ve,cliff,1.,rock*close*.68,vec3(.463,.371,.28));
+  float value=dot(sampleRock.color,vec3(.26,.605,.135));
+  sampleRock.color=clamp(sampleRock.color,vec3(.26),vec3(2.17));
+  sampleRock.color*=mix(vec3(1.),vec3(.7,.91,.62),smoothstep(.76,1.,moss)*rock*smoothstep(.28,.64,n.y));
+  sampleRock.rough=clamp(sampleRock.rough+.08*(1.-value),.44,.99);
+  return sampleRock;
+}
+#endif
+`

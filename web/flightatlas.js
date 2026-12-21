@@ -3,7 +3,7 @@ import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { coastFix, isWaterWorld, coastMark, rememberCoast } from './coastfix.js'
 import { anchored } from './mapframe.js'
-import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './crust.js'
+import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './geodesy.js'
 import {
   available,
   label,
