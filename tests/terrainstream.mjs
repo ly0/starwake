@@ -205,13 +205,16 @@ for (const chart of charts) {
     const cells = new Map()
     for (const tile of field.cells) {
       cells.set(tile.x + ':' + tile.z, tile.instances)
+      assert.equal(tile.relative, true)
       const v = tile.instances
       assert.ok(v.every(Number.isFinite))
       for (let i = 0; i < v.length; i += 6) {
         const k = c.R / (c.R + v[i + 1])
-        assert.ok(Math.abs(v[i] * k - tile.x) <= vergeSize * 0.5 + 0.002)
-        assert.ok(Math.abs(v[i + 2] * k - tile.z) <= vergeSize * 0.5 + 0.002)
-        const signature = v[i] + ':' + v[i + 2]
+        const x = tile.x + v[i],
+          z = tile.z + v[i + 2]
+        assert.ok(Math.abs(x * k - tile.x) <= vergeSize * 0.5 + 0.002)
+        assert.ok(Math.abs(z * k - tile.z) <= vergeSize * 0.5 + 0.002)
+        const signature = x + ':' + z
         assert.ok(!roots.has(signature))
         roots.add(signature)
       }

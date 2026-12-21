@@ -246,6 +246,10 @@ export function wilderness(c, gl) {
           layer.customDepthMaterial = shadeMap
         }
         layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
+        // Equal-depth transparent batches otherwise inherit creation
+        // order from the first survey. Keep each variety in the same
+        // slot between the ground (-2) and water (3) on every approach.
+        if (layer.material.transparent) layer.renderOrder = key / 1000
         layer.frustumCulled = false
         root.add(layer)
         table.set(key, layer)

@@ -1,8 +1,56 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { gridBasis } from '../web/heightfield.js'
+import { fromPlane, gridBasis } from '../web/heightfield.js'
+import { contactField, contactLand, contactSize, localPoint } from '../web/terrainkit.js'
 import { treeStride } from '../web/stand.js'
 import { packStand, plantingFrame } from '../web/standbuffer.js'
+
+// Elevation changes a point's local x and z, but not its chart address.
+// Place a tree and a rock on the same two rays at two different heights.
+// Moving the texture origin by one stand must preserve the shared texels.
+function inspectContactGrid() {
+  const c = { R: 524000, chart: { sun: [0.4, -0.3] } }
+  const rows = [
+    [0.71, 0.32, -0.56],
+    [-1.56, -2.1, 1.15],
+    [Math.PI / 2, 0, 0],
+  ]
+  const step = contactLand / contactSize
+  let pixels = 0
+  for (const origin of rows) {
+    const frame = gridBasis(origin)
+    const x = 7520,
+      z = -2240
+    function stamp(h, projected, dx = 0) {
+      const items = []
+      for (const [u, v, kind] of [
+        [-22, 37, 1],
+        [42, -43, 2],
+      ]) {
+        const at = fromPlane(frame, c.R, x + u, z + v)
+        items.push(...localPoint(frame, c.R, at, h), kind, 31, 8)
+      }
+      return contactField(c, origin, new Float32Array(items), x + dx, z, 6, projected)
+    }
+    const sea = stamp(0, true)
+    const high = stamp(1460, true)
+    const ahead = stamp(1460, true, 160)
+    const legacy = stamp(1460, false)
+    let sensitivity = 0,
+      peak = 0
+    for (let j = 0; j < sea.length; j++) {
+      if (!sea[j] && !high[j] && !legacy[j]) continue
+      const v = high[j]
+      if (v) pixels++
+      peak = Math.max(peak, v)
+      assert.ok(Math.abs(sea[j] - v) <= 1)
+      assert.equal(ahead[j - 160 / step], v)
+      sensitivity = Math.max(sensitivity, Math.abs(v - legacy[j]))
+    }
+    assert.ok(peak > 90 && sensitivity > 60)
+  }
+  return pixels
+}
 
 // Use the original local tangent construction as an independent reference
 // for packed poses, including the pole and a rotated projection.
@@ -112,7 +160,7 @@ export function inspectStandBuffers() {
       assert.equal(packStand(world, at, high, base, 0).layers.length, 3)
     }
   }
-  return { poses, layers }
+  return { poses, layers, contactPixels: inspectContactGrid() }
 }
 
 // Compare two actual module workers. Older open tabs expect the raw
@@ -126,7 +174,7 @@ export async function standWorkers(chart) {
   ]
   let rows = 0,
     bytes = 0
-  function sample(worker, ref, format, meadow = false, shore = 0) {
+  function sample(worker, ref, format, meadow = false, shore = 0, projected = false, relative = false) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(Error('Survey worker timed out')), 8000)
       worker.onerror = (e) => {
@@ -143,6 +191,8 @@ export async function standWorkers(chart) {
         : { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
       if (!ref) {
         message.chart = chart
+        if (projected) message.contactFormat = 1
+        if (relative) message.localRoots = 1
         if (shore) message.shoreFormat = message.terrainFormat = 1
         if (format) message[meadow ? 'meadowFormat' : 'standFormat'] = format
       }
@@ -150,11 +200,19 @@ export async function standWorkers(chart) {
     })
   }
   try {
-    for (const shore of [0, 1])
+    for (const [shore, projected] of [
+      [0, false],
+      [1, false],
+      [1, true],
+    ])
       for (let ref = 0; ref < 4; ref++) {
-        const [raw, payload] = await Promise.all(workers.map((w, i) => sample(w, ref, i, false, shore)))
+        const [raw, payload] = await Promise.all(
+          workers.map((w, i) => sample(w, ref, i, false, shore, projected)),
+        )
         if (raw.display || payload.instances || !raw.instances || !payload.display)
           throw Error('Mismatched survey protocol')
+        if (raw.projected !== projected || payload.projected !== projected)
+          throw Error('Mismatched contact projection')
         if (raw.x !== payload.x || raw.z !== payload.z) throw Error('Mismatched survey centre')
         const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z)
         const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
@@ -193,7 +251,35 @@ export async function standWorkers(chart) {
           throw Error('Grass placement changed between tabs')
       }
     }
-    return { rows, bytes, strips }
+    // The 13-cell reply from a previous worker uses absolute positions.
+    // The new worker can send local roots without changing the payload size.
+    let roots = 0
+    for (let ref = 0; ref < 3; ref++) {
+      const [legacy, local] = await Promise.all(workers.map((w, i) => sample(w, ref, 1, true, 0, false, !!i)))
+      if (legacy.cells.length !== local.cells.length) throw Error('Lost meadow strip')
+      for (const [i, cell] of local.cells.entries()) {
+        const old = legacy.cells[i]
+        if (!cell.relative || old.relative || old.x !== cell.x || old.z !== cell.z)
+          throw Error('Invalid cell reference')
+        const a = cell.instances,
+          b = old.instances
+        if (a.length !== b.length) throw Error('Lost meadow roots')
+        for (let j = 0; j < a.length; j += 6) {
+          if (Math.abs(a[j] + cell.x - b[j]) > 0.00005 || Math.abs(a[j + 2] + cell.z - b[j + 2]) > 0.00005)
+            throw Error('Moved meadow root')
+          if (
+            a[j + 1] !== b[j + 1] ||
+            a[j + 3] !== b[j + 3] ||
+            a[j + 4] !== b[j + 4] ||
+            a[j + 5] !== b[j + 5]
+          )
+            throw Error('Changed blade')
+          roots++
+        }
+      }
+    }
+    if (roots < 1000) throw Error('Empty root transfer')
+    return { rows, bytes, strips, roots }
   } finally {
     for (const w of workers) w.terminate()
   }

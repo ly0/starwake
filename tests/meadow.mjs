@@ -33,6 +33,7 @@ export function checkMeadows(c) {
     const frame = gridBasis(origin)
     const floor = floorSampler(flat, frame)
     const cache = vergeCache(flat, origin, 0)
+    const legacy = vergeCache(flat, origin, 0, false)
     for (const [cx, cz] of [
       [0, 0],
       [vergeSize, -vergeSize],
@@ -57,14 +58,18 @@ export function checkMeadows(c) {
           if (vergeIndex(x) !== cx || vergeIndex(z) !== cz) continue
           const h = floor.at(x, z, 2)
           const s = 1 + h / radius
-          expected.add([x * s, h, z * s, jitter(id + 9)].map(Math.fround).join())
+          expected.add([x * s, h, z * s, jitter(id + 9), x * s - cx, z * s - cz].map(Math.fround).join())
         }
       }
-      const [{ instances: q }] = cache.update(cx, cz).cells
+      const [{ instances: q, relative }] = cache.update(cx, cz).cells
+      const [{ instances: p }] = legacy.update(cx, cz).cells
+      assert.equal(relative, true)
+      assert.equal(q.length, p.length)
       assert.ok(expected.size > 1000)
       assert.equal(q.length, expected.size * 6)
       for (let i = 0; i < q.length; i += 6) {
-        assert.ok(expected.delete([q[i], q[i + 1], q[i + 2], q[i + 5]].join()))
+        assert.ok(expected.delete([p[i], q[i + 1], p[i + 2], q[i + 5], q[i], q[i + 2]].join()))
+        for (const j of [1, 3, 4, 5]) assert.equal(q[i + j], p[i + j])
         tested++
       }
       assert.equal(expected.size, 0)

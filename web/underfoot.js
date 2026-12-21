@@ -32,6 +32,7 @@ const stoneVertex =
   reliefVertex +
   `
 uniform vec2 contactOrigin;
+uniform bool projectedContact;
 attribute vec4 ground;
 varying vec4 bed;
 varying vec3 place;
@@ -280,7 +281,9 @@ function bedMaterial(shared) {
        #include <begin_vertex>
        transformed=mix(position,parentPosition,collapse);
        place=stoneAxes*transformed+bedOffset;
-       patchUv=(transformed.xz-contactOrigin)/${contactLand.toFixed(1)}+.5;
+       // A paired worker may predate the projected contact texture.
+       float contactScale=projectedContact ? worldR/(worldR+transformed.y) : 1.;
+       patchUv=(transformed.xz*contactScale-contactOrigin)/${contactLand.toFixed(1)}+.5;
        pathXZ=(stationAxes*(transformed-stationCenter)).xz;
        formerPlace=formerAxes*transformed+formerOffset;
        trueNormal=mix(stoneAxes*objectNormal,formerAxes*objectNormal,formerWeight);
@@ -537,6 +540,7 @@ export function terrainRing(c, light, props, grass) {
     seaPhase: { value: new T.Vector2() },
     priorSeaPhase: { value: new T.Vector2() },
     contactOrigin: { value: new T.Vector2() },
+    projectedContact: { value: false },
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
     stationAxes: { value: new T.Matrix3() },
@@ -609,6 +613,7 @@ export function terrainRing(c, light, props, grass) {
       texture.image.data = payload.shade
       texture.needsUpdate = true
       shared.contactOrigin.value.set(payload.x, payload.z)
+      shared.projectedContact.value = !!payload.projected
       props(at, payload.display || payload.instances, shared.clipCenter.value, payload.x, payload.z)
       seen = at
     },

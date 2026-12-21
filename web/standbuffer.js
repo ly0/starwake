@@ -18,7 +18,7 @@ export function plantingFrame(radius, origin) {
   const nx = frame.e[1],
     ny = frame.u[1],
     nz = -frame.n[1]
-  return function place(m, j, x, y, z, yaw, width, height, depth = width) {
+  return function place(m, j, x, y, z, yaw, width, height, depth = width, cell) {
     const v = radius + y
     const inverse = 1 / Math.sqrt(x * x + v * v + z * z)
     const ux = x * inverse,
@@ -55,9 +55,11 @@ export function plantingFrame(radius, origin) {
     m[i + 9] = (ey * s + sy * c) * depth
     m[i + 10] = (ez * s + sz * c) * depth
     m[i + 11] = 0
-    m[i + 12] = x
+    // The axes above need the full position on the sphere. A grass
+    // cell supplies its own translation through its parent mesh.
+    m[i + 12] = cell ? x - cell.x : x
     m[i + 13] = y
-    m[i + 14] = z
+    m[i + 14] = cell ? z - cell.z : z
     m[i + 15] = 1
   }
 }

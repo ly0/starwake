@@ -80,7 +80,7 @@ export function floorSampler(c, frame, detailed = true, close = true) {
   }
   return { at, clear: () => lattice.clear() }
 }
-export function forestCache(c, origin, detailed = true, close = true) {
+export function forestCache(c, origin, detailed = true, close = true, projected = true) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame, detailed, close)
   let data,
@@ -150,8 +150,8 @@ export function forestCache(c, origin, detailed = true, close = true) {
       used += treeStride
     }
     const instances = items.subarray(0, used)
-    const shade = contactField(c, origin, instances, x, z, treeStride)
-    return { x, z, instances, shade, soundings }
+    const shade = contactField(c, origin, instances, x, z, treeStride, projected)
+    return { x, z, instances, shade, soundings, projected }
   }
   return { update }
 }
@@ -187,7 +187,7 @@ export const vergeReach = 79,
   vergeRings = 6,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
-export function vergeCache(c, origin, rings = vergeRings) {
+export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   const edge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
     read = sampleHeight(c, frame)
@@ -257,17 +257,20 @@ export function vergeCache(c, origin, rings = vergeRings) {
         const h = ground(u, v, cx, cz)
         const elev = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
         if (elev < 4 || elev > vergeTop) continue
+        // Subtract the centre in double precision. A blade near the end
+        // of a 56 km chart would otherwise lose millimetres here and
+        // again when projected in the vertex shader.
         roots.push(
-          u * (1 + h / radius),
+          u * (1 + h / radius) - (relative ? cx : 0),
           h,
-          v * (1 + h / radius),
+          v * (1 + h / radius) - (relative ? cz : 0),
           3.14 * jitter(id + 31),
           0.5 + 0.36 * jitter(id + 8),
           jitter(id + 9),
         )
       }
     }
-    return { x: cx, z: cz, instances: new Float32Array(roots) }
+    return { x: cx, z: cz, relative, instances: new Float32Array(roots) }
   }
   let lastX, lastZ
   function update(x, z, complete = false) {

@@ -81,19 +81,25 @@ export function groundCover(c) {
       layer = null
     }
     layer ??= allocate(n)
+    // The renderer combines this translation with the chart matrix
+    // before passing floats to the GPU. Always reset a recycled layer.
+    layer.position.set(tile.x, 0, tile.z)
+    const ox = tile.relative ? tile.x : 0,
+      oz = tile.relative ? tile.z : 0
     for (let j = 0; j < n; j++) {
       const i = j * 6,
         mult = items[i + 4]
       place(
         layer.instanceMatrix.array,
         j,
-        items[i],
+        items[i] + ox,
         items[i + 1],
-        items[i + 2],
+        items[i + 2] + oz,
         items[i + 3],
         mult * 1.23,
         mult * 0.83,
         mult * 1.31,
+        tile,
       )
       const pale = 0.28 + 0.13 * items[i + 5]
       light.setRGB(pale * 0.74, pale, 0.092 + 0.076 * items[i + 5])

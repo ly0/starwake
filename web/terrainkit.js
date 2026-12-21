@@ -135,7 +135,7 @@ export function chartData(chart) {
 // branches. At a distance we preserve the density of their undergrowth.
 export const contactSize = 1024
 export const contactLand = 8192
-export function contactField(c, at, props, x0, z0, stride) {
+export function contactField(c, at, props, x0, z0, stride, projected = true) {
   const dim = contactSize,
     k = dim / contactLand
   const field = new Uint8Array(dim * dim)
@@ -150,8 +150,12 @@ export function contactField(c, at, props, x0, z0, stride) {
     const forest = props[i + 3] === 1
     const w = props[i + 5] * (forest ? 2.47 : 2.18) * k
     const h = min(w * 1.41, props[i + 4] * stretch * k) * 0.59
-    const ax = (props[i] - x0) * k + dim / 2 - 0.5 + east * h * 0.57,
-      ay = (props[i + 2] - z0) * k + dim / 2 - 0.5 + south * h * 0.57
+    // Sample on the same rays as the height grid. A rock on a high ledge
+    // can move several texels in the horizontal plane when we rebase.
+    // Keep the old coordinates for tabs with an older ground shader.
+    const scale = projected ? c.R / (c.R + props[i + 1]) : 1
+    const ax = (props[i] * scale - x0) * k + dim / 2 - 0.5 + east * h * 0.57,
+      ay = (props[i + 2] * scale - z0) * k + dim / 2 - 0.5 + south * h * 0.57
     const b = Math.ceil(w + h)
     const u = 1 / (w * w),
       v = 1 / ((w + h) * (w + h))

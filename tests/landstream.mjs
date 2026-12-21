@@ -8,6 +8,7 @@ import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { groundWorkers, handover } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { pairedFlight } from './flightpair.mjs'
+import { compareCharts } from './landcross.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
 import { checkCoverage, airSweep } from './aircolumn.mjs'
@@ -50,6 +51,19 @@ await game(
     // A bright lake exposes an entire row of displaced surface samples
     // when two reserve pages use different spacings on the same edge.
     const charts = await chartworld('terrainProof')
+    const [glacier] = charts.find(([c]) => c.name === '远帆海 III-1')
+    assert.equal(glacier.terrain, 3)
+    for (const [body, leg] of [
+      [glacier, 3],
+      [chart, 5],
+      [chart, 8],
+    ]) {
+      const views = await p.evaluate(compareCharts, { chart: body, leg })
+      console.log({ boundary: body.name, leg, views })
+      assert.equal(views.length, 4)
+      for (const v of views)
+        assert.ok(v.contrast > 35 && v.changed < 620 && v.cluster < 48, JSON.stringify(v))
+    }
     const [volcano] = charts.find(([c]) => c.name === '曙光星系 I-2')
     assert.equal(volcano.terrain, 2)
     const lava = await p.evaluate(pairedFlight, {

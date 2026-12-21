@@ -13,9 +13,9 @@ self.onmessage = ({ data: m }) => {
     const close = m.shoreFormat === 1
     source =
       m.trees === 2
-        ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4)
+        ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4, m.localRoots === 1)
         : m.trees
-          ? forestCache(c, m.origin, m.terrainFormat === 1, close)
+          ? forestCache(c, m.origin, m.terrainFormat === 1, close, m.contactFormat === 1)
           : m.blockFormat === 1 || m.blockFormat === 2
             ? groundReserve(c, m.origin, m.blockFormat === 2, close && m.blockFormat === 2)
             : heightCache(c, m.origin, m.terrainFormat === 1, 0, close)

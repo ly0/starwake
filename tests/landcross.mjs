@@ -22,9 +22,13 @@ export function inspectCrossings(chart) {
     sustained = false,
     delayed = false
   class DelayedWorker {
-    postMessage({ ref, trees, origin, x, z, chart, meadowFormat, blockFormat }) {
+    postMessage({ ref, trees, origin, x, z, chart, meadowFormat, blockFormat, contactFormat, localRoots }) {
       if (chart) {
-        if (trees === 2) assert.equal(meadowFormat, 1)
+        if (trees === 2) {
+          assert.equal(meadowFormat, 1)
+          assert.equal(localRoots, 1)
+        }
+        if (trees === true) assert.equal(contactFormat, 1)
         if (!trees) assert.equal(blockFormat, 2)
         this.source = trees
           ? (trees === 2 ? vergeCache : forestCache)(c, origin)
@@ -80,12 +84,14 @@ export function inspectCrossings(chart) {
           if (origin) swaps++
           origin = at
         },
-        plants(at) {
+        plants(at, payload) {
+          assert.equal(payload.projected, true)
           trees = at
         },
         grass(p, at) {
           turf = at
           assert.equal(p.cells.length, 169)
+          assert.ok(p.cells.every((q) => q.relative))
           assert.equal(new Set(p.cells.map((q) => [q.x, q.z].join())).size, 169)
           for (const q of p.cells)
             assert.ok(Math.abs(q.x - p.x) < vergeEdge && Math.abs(q.z - p.z) < vergeEdge)
@@ -169,5 +175,98 @@ export function inspectCrossings(chart) {
     if (normalWorker === undefined) delete globalThis.Worker
     else globalThis.Worker = normalWorker
     globalThis.performance = clock
+  }
+}
+
+// A worker timing check can miss a visible change if both flights switch
+// on the same tick. Hold one camera at the boundary and draw it separately
+// from each chart, including the actual landscape materials and shadows.
+export async function compareCharts({ chart, leg }) {
+  const { landscape } = await import('./landscape.js')
+  const { offsetPoint } = await import('./crust.js')
+  const { chartSpan, transportGrid } = await import('./heightfield.js')
+  const heading = (leg * Math.PI) / 6 + 0.26
+  const start = chart.sites[0].at
+  const point = (d) => offsetPoint(start, d * Math.sin(heading), d * Math.cos(heading), chart.radius)
+  const limit = chartSpan(chart.radius),
+    at = point(limit - 8)
+  const charts = [start, transportGrid(start, point(limit - 630), chart.radius)]
+  const w = 1024,
+    h = 576
+  const pixels = charts.map(() => new Uint8Array(w * h * 4))
+  const tiles = new Uint16Array((w * h) / 1024)
+  const state = {
+    phase: 'air',
+    pitch: -0.04,
+    bank: 0.232,
+    speed: 125,
+    groundSpeed: 125,
+    thrust: 0.38,
+    gear: 0,
+    lift: 0.37,
+    tilt: 0.3,
+  }
+  const views = [],
+    results = []
+  try {
+    for (const origin of charts) {
+      const v = await landscape(document.createElement('canvas'), chart)
+      views.push(v)
+      v.resize(w, h, 1)
+      v.craft.node.visible = false
+      await new Promise((done) =>
+        v.startAtlas((_, width) => {
+          if (width === 2048) done()
+        }, 2048),
+      )
+      v.render({ ...state, at: origin, height: v.c.level(origin) + 124, yaw: heading }, 102, {
+        force: true,
+        cut: true,
+      })
+    }
+    const height = Math.max(0, views[0].c.level(at)) + 52
+    for (const [k, [d, u]] of [
+      [45, 1.16],
+      [34, 0.82],
+      [84, 0.32],
+      [46, 0.62],
+    ].entries()) {
+      const yaw = heading + (k * Math.PI) / 2
+      const camera = [-d * Math.sin(yaw) * Math.cos(u), d * Math.sin(u), d * Math.cos(yaw) * Math.cos(u)]
+      for (const [i, view] of views.entries()) {
+        view.render({ ...state, at, yaw, height }, 113, {
+          camera,
+          target: [0, 0, 0],
+          force: k === 0,
+          cut: true,
+        })
+        if (view.terrainStatus().origin !== charts[i]) throw Error('Lost chart separation')
+        const gl = view.gl.getContext()
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels[i])
+        if (gl.getError() || gl.isContextLost()) throw Error('Missing chart frame')
+      }
+      const [a, b] = pixels
+      tiles.fill(0)
+      let changed = 0,
+        cluster = 0,
+        lo = 255,
+        hi = 0
+      for (let j = 0; j < a.length; j += 4) {
+        lo = Math.min(lo, a[j + 1])
+        hi = Math.max(hi, a[j + 1])
+        if (
+          Math.max(Math.abs(a[j] - b[j]), Math.abs(a[j + 1] - b[j + 1]), Math.abs(a[j + 2] - b[j + 2])) <= 12
+        )
+          continue
+        const n = j / 4
+        const bin = ((n % w) >> 5) + ((n / w) >> 5) * (w / 32)
+        cluster = Math.max(cluster, ++tiles[bin])
+        changed++
+      }
+      results.push({ changed, cluster, contrast: hi - lo })
+    }
+    return results
+  } finally {
+    for (const v of views) v.dispose()
   }
 }

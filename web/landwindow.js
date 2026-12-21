@@ -76,6 +76,8 @@ function channel(c, zone, trees, lag = 0) {
       // Existing tabs still reconstruct nine-cell strips; only an
       // expanded receiver may request thirteen-cell strips.
       meadowFormat: initial && trees === 2 ? 1 : undefined,
+      // Keep the strip width independent of the coordinate format.
+      localRoots: initial && trees === 2 ? 1 : undefined,
       terrainFormat: initial ? 1 : undefined,
       // Both tree roots and ground request the same shoreline survey.
       shoreFormat: initial && trees !== 2 ? 1 : undefined,
@@ -84,6 +86,7 @@ function channel(c, zone, trees, lag = 0) {
       // cannot serve this format falls back to full terrain sheets.
       blockFormat: initial && !trees ? 2 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
+      contactFormat: initial && trees === true ? 1 : undefined,
     })
   }
   const ready = () => !!jobs[0]?.payload

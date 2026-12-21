@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>赤盐盆地试飞</h2><p>从曙光星系 I 的轨道降到红色岩柱之间。向南飞出起降场，看看从前那道陡壁出现的地方。</p></div>${linkArrow(guide('red-salt-304'),'飞越赤盐盆地')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>冰原上的影子</h2><p>飞到远帆海的冰柱之间。拖动两组照片的分界线，观察交接前后岩石脚下的冰面。</p></div>${linkArrow(guide('ice-shadow-305'),'查看冰原对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
