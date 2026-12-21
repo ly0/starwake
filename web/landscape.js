@@ -17,6 +17,7 @@ import {
 } from './crust.js'
 import { groundCourse } from './downlook.js'
 import { chaseCamera } from './chase.js'
+import { reliefCeiling } from './aircolumn.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -126,7 +127,7 @@ export async function landscape(canvas, chart, kin) {
   // texture decode and first upload do not interrupt the approach.
   async function prepare(state) {
     const { at, height } = state
-    const first = c.solid && height > 34500 && state.phase === 'depart'
+    const first = c.solid && height > reliefCeiling && state.phase === 'depart'
     if (!first) ring.update(at, height, false, null, state, performance.now() / 1000)
     const padReady = station?.prime(state)
     if (ring.shade) scene.traverse(ring.shade.bind)
@@ -140,8 +141,8 @@ export async function landscape(canvas, chart, kin) {
       }),
       gl.compileAsync(sky, cam),
       gl.compileAsync(craft.node, cam, scene),
-      height < 34500 && c.solid && gl.compileAsync(ring.root, cam, scene),
-      height < 34500 && gl.compileAsync(veil, cam),
+      height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
+      height < reliefCeiling && gl.compileAsync(veil, cam),
     ])
     // Upload the decoded images while the first programs are linking.
     for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
@@ -346,7 +347,7 @@ export async function landscape(canvas, chart, kin) {
     station?.update(a, h, t, state, options.force)
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)
-    if (!prepared && ring.ready() && h > 34500) compileGround()
+    if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     ring.shade?.update(gl, scene, cam, a, h, day)
     gl.clear()
     gl.render(sky, cam)

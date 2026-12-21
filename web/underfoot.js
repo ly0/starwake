@@ -8,6 +8,8 @@ import { chartSpan, gridBasis, morphLo, morphHi } from './heightfield.js'
 import { hillShade, hillVertex, hillFragment } from './hillshade.js'
 import { rangeSheets } from './contours.js'
 import { fadeSunShadow } from './shadowfade.js'
+import { cloudShadow } from './weather.js'
+import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
 
 const reliefVertex = `
@@ -48,7 +50,8 @@ varying vec3 place;
 uniform sampler2D rockMap,planetPaint,grain,canopy;
 uniform vec3 mist,upper,daylight;
 uniform float shadeStrength;
-uniform vec2 weatherOrigin;
+uniform mat3 globalFrame;
+uniform float worldR;
 uniform float kind,starTime,heightEye,dust,groundAir,baseLight;
 float ramp(float v){return clamp(v,0.,1.);}
 float ridge(vec2 p){return texture2D(grain,p/256.).r;}
@@ -69,12 +72,11 @@ float serviceRoad(vec2 p, vec2 a, vec2 b){
   vec2 step=b-a;
   return length(p-a-step*clamp(dot(p-a,step)/dot(step,step),0.,1.));
 }
-float veil(float d){
- float k=1.-exp(-pow(max(0.,d-56.)*dust,1.09));
- return k;
-}
+${slantPath}
+${cloudShadow}
 `
 const strata = `
+${aerialRock}
 struct Surface {
   vec3 albedo;
   float relief;
@@ -151,10 +153,7 @@ Surface readGround(vec3 spot) {
   }
   float minerals=.72+stones*.38+.21*(grit-.5);
   float occlude=1.-.12*smoothstep(.59,.8,veins);
-  // Use the same cloud advection as the dome to break up large flats.
-  float cloudShade=.73+.27*smoothstep(.18,.67,ridge((st+starTime*18.)/1386.)+.18*ridge(st/327.));
-  if(groundAir<.05)cloudShade=1.;
-  pigment*=minerals*occlude*cloudShade;
+  pigment*=minerals*occlude;
   if(kind==7.||kind==0.)pigment*=mix(1.,.69,smoothstep(-.39,-.15,bed.y)*smoothstep(180.,1060.,length(vViewPosition))*(1.-chalk));
   if(dot(pathXZ,pathXZ)<14920.){
      // The ground crews can walk from the elevator to the dock, lab,
@@ -195,6 +194,10 @@ const sampleSurface = `
       soilColor.relief=mix(soilColor.relief,former.relief,formerWeight);
       soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);
    }
+   vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+   float width=max(length(dFdx(localHit)),length(dFdy(localHit)));
+   float survey=smoothstep(1260.,4930.,length(vViewPosition));
+   if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
 `
 const perturb = `
@@ -250,7 +253,15 @@ function bedMaterial(shared) {
         '#include <fog_fragment>',
         `
           float distanceToEye=length(vViewPosition);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,mist,veil(distanceToEye));
+          gl_FragColor.rgb*=1.-.43*sunCover(localHit);
+          gl_FragColor.rgb=overland(gl_FragColor.rgb,distanceToEye);
+          gl_FragColor.a*=footprint(distanceToEye);
+          // The liquid sheet covers its bed. Drawing both with the same
+          // partial alpha produces a second, dark outline of every coast.
+          if(kind==0.||kind==2.||kind==7.){
+            float deep=1.-smoothstep(-6.,.0,bed.x);
+            gl_FragColor.a*=1.-deep*smoothstep(4600.,13600.,heightEye);
+          }
        `,
       )
   }
@@ -337,6 +348,9 @@ void main(){
       float inner=exp(-max(.0,h)*.034);
       color=mix(depth,lagoon,inner);
       color=mix(color,vec3(.39,.8,.76),.71*exp(-max(.0,h)*.126));
+      float aerial=smoothstep(2100.,13400.,dist);
+      color=mix(color,mix(vec3(.012,.103,.181),vec3(.112,.399,.43),
+               exp(-max(.0,h)*.071))*(.793+.39*bed.z+.197*bed.y),aerial);
       float run=h+v*1.19+v2*.86;
       float surf=smoothstep(.36,.63,.42*v+.71*v2+.16*sin(run*1.65-time*1.65));
       float bank=1.-smoothstep(.5,11.7,h);
@@ -361,13 +375,14 @@ void main(){
              foam+=spray*wavefront*smoothstep(-wakeLine.y*3.,.13,behind)*(1.-smoothstep(3.,24.,behind))*hullTide;
           }
       }
-      color=mix(color,vec3(.907,.956,.94),ramp(foam));
+      color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
       float lightPass=sunOnSlope(daylight.y);
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
    }
-   color=mix(color,mist,veil(dist));
-   gl_FragColor=vec4(color,filmOpacity*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
+   color*=1.-.43*sunCover(eyeDiff);
+   color=overland(color,dist);
+   gl_FragColor=vec4(color,filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
 }
 `
 
@@ -408,10 +423,12 @@ export function terrainRing(c, light, props, grass) {
     formerWeight: { value: 0 },
     bedOffset: { value: new T.Vector3() },
     filmOpacity: { value: 1 },
+    outerRange: { value: 1 },
     observingDepth: { value: 0 },
     hullTide: { value: 0 },
     wakeLine: { value: new T.Vector3() },
   }
+  const reveal = surfaceReveal()
   const material = bedMaterial(shared)
   material.transparent = true
   material.depthWrite = true
@@ -475,7 +492,8 @@ export function terrainRing(c, light, props, grass) {
   function update(at, h, force = false, follow = null, track, t) {
     root.visible = false
     const origin = sheets.update(at, h, force, track)
-    if (!origin || h > 34500) return
+    const visibility = reveal(h, !!origin, t, force)
+    if (!origin || h > reliefCeiling) return
     root.visible = true
     if (remaining > 0) {
       if (lastTime != null)
@@ -497,7 +515,8 @@ export function terrainRing(c, light, props, grass) {
         -Math.cos(follow.yaw),
       )
     }
-    material.opacity = 1 - smooth((h - 11900) / 22600)
+    shared.outerRange.value = sheets.extent(at)
+    material.opacity = visibility * surfaceCover(h, rangeBearing(origin, at, c.R).range, chartSpan(c.R))
     if (water) shared.filmOpacity.value = material.opacity
   }
   return {

@@ -12,6 +12,7 @@ import {
 } from './heightfield.js'
 import { approachRange, finalApproach } from './flightlead.js'
 import { vergeCeiling } from './stand.js'
+import { reliefCeiling, groundLimit } from './aircolumn.js'
 import { landWindow } from './landwindow.js'
 
 const slices = [
@@ -230,7 +231,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     if (incoming && track.auto) approach ??= track.focus
     else approach = null
     const target = approach?.at || entryFix(track, at)
-    if (h > 34500 && !force) {
+    if (h > reliefCeiling && !force) {
       if (track?.phase === 'depart' && !target) prepare(at, true)
       else if (
         target &&
@@ -273,6 +274,11 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     },
     ready: () => !!origin && origin === cover,
     survey: () => (origin === cover ? survey : null),
+    extent(at) {
+      const [x, z] = planePoint(frame, c.R, at)
+      const edge = tiles[levelCount - 1]
+      return groundLimit(c.R, x, z, edge.x, edge.z)
+    },
     state: () => ({
       origin,
       anchor: tiles.map(({ x, z }) => [x, z]),

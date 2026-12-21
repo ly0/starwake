@@ -2,6 +2,8 @@
 // A unit ray, local radial height and a double-precision frame on the CPU
 // retain the outline of a distant sphere without losing the landing feet.
 import * as T from 'three'
+import { cumulus, weatherField, shellRay } from './weather.js'
+import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
 import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
 import { worlds, environment } from './regions.js'
@@ -53,7 +55,6 @@ uniform sampler2D grain;
 uniform mat3 globalFrame, lookRay;
 uniform vec3 daylight, mist, upper;
 uniform float groundAir, starTime, worldR, heightEye, dust, kind, baseLight;
-uniform vec2 weatherOrigin;
 const float pi=3.14159265359;
 float keep(float v){return clamp(v,0.,1.);}
 float sq(float v){return v*v;}
@@ -98,6 +99,9 @@ vec3 airDome(vec3 ray){
 
 const horizon =
   opticsField +
+  limb +
+  weatherField +
+  shellRay +
   `
 uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,firstPass,companion;
 uniform float sharpen;
@@ -147,8 +151,8 @@ vec3 landTint(float h,vec3 img,vec4 map,vec2 uv){
  float rock=keep((luma(img)-.31)*.84+map.g*.57+.32);
  vec3 col=img;
  if(kind==7.||kind==0.){
-    vec3 sea=mix(vec3(.014,.116,.192),vec3(.027,.358,.432),keep(.83+h*.0019));
-    sea=mix(sea,vec3(.19,.686,.66),.56*smoothstep(-117.,0.,h));
+    vec3 sea=mix(vec3(.018,.076,.146),vec3(.034,.155,.225),keep(.89+h*.00148));
+    sea=mix(sea,vec3(.137,.43,.481),.24*smoothstep(-85.,0.,h));
     vec3 land=mix(vec3(.15,.278,.179),vec3(.40,.435,.243),map.b*.85);
     land=mix(land,vec3(.59,.49,.35),smoothstep(303.,739.,h));
     land=mix(land,vec3(.96,.947,.887),smoothstep(739.,1420.,h));
@@ -229,6 +233,23 @@ vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
    float feather=cell(v*51.+q+flow*cover*4.5);
    float threads=smoothstep(.43,.73,cover*.39+mass*.28+feather*.33);
    cloud=keep(layer*(.82+threads*.27)+smoothstep(.516,.686,top+.066)*threads*.21);
+   if(shards<.5 && heightEye>6500.){
+     // Resolve distant cloud banks on a spherical sheet. As the observer
+     // approaches, the same field gains depth in the volume pass.
+     float span=band(eye,ray,4870.).x;
+     vec3 place=eye+ray*max(0.,span);
+     vec3 q=weatherPoint(place);
+     float cover=banks(q);
+     float footprint=max(length(dFdx(q)),length(dFdy(q)));
+     float rough=mix(.5,weatherNoise(q*.75+cover*1.62),1.-smoothstep(.18,1.19,footprint));
+     float ridge=mix(.5,weatherNoise(q*1.41+rough),1.-smoothstep(.109,.65,footprint));
+     float top=smoothstep(.462,.616,cover*.8+rough*.14+ridge*.06);
+     float area=smoothstep(6500.,40700.,heightEye)*(1.-smoothstep(279000.,880000.,span));
+     float reach=mix(67000.,246000.,smoothstep(4500.,73000.,heightEye));
+     float farLayer=1.-(1.-smoothstep(reach*.5,reach,span))*(1.-smoothstep(82000.,153000.,heightEye));
+     float streak=smoothstep(.491,.689,.56*cover+.27*threads+.17*detail);
+     cloud=mix(cloud,keep(top*(.6+.31*rough)+.34*streak)*farLayer,area);
+   }
    if(kind==2.||kind==5.)cloud*=.41;
    vec3 vapor=mix(vec3(.55,.631,.708),vec3(1.,.976,.94),keep(.86*cover+detail*.32+layer*.24-.2));
    col=mix(col*(1.-.23*threads),vapor,cloud);
@@ -240,12 +261,14 @@ vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  }
  if(kind==2.&&h<0.)lit+=vec3(.76,.23,.035)*(.7+.38*fine);
  if(kind==7.&&h>0.&&h<480.)lit+=vec3(.97,.62,.23)*(1.-noon)*.55*pow(keep(fine+.092),10.)*detail;
+ float remote=(!gas&&shards<.5)?max(1.-step(.01,groundAir),smoothstep(2300.,14400.,heightEye)):0.;
+ vec3 globe=upperGround(lit,facing,key);
  float atm=groundAir*noon;
  lit=mix(lit,mist,atm*keep(pow(1.-facing,3.1)*.74+.087));
  lit+=vec3(.088,.278,.5)*rim*atm*(gas?.52:1.);
  float high=1.-smoothstep(0.,14800.,heightEye);
  lit=mix(lit,mist,high*smoothstep(3700.,28500.,depth)*max(.46,groundAir));
- return lit;
+ return mix(lit,globe,remote);
 }
 void main(){
  vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
@@ -258,6 +281,7 @@ void main(){
     col=dayside(ray,n,depth,eye);
  }else{
     float miss=length(cross(eye,ray))-worldR;
+    vec3 highView=upperSky(col,ray,eye,miss);
     float glint=exp(-max(0.,miss)*.00008)*smoothstep(-.1,.05,-ray.y);
     glint*=groundAir*smoothstep(-.19,.18,dot(normalize(eye-ray*dot(eye,ray)),daylight));
     col+=vec3(.12,.46,1.)*glint;
@@ -266,6 +290,10 @@ void main(){
     float dome=min(1.,max(.49,groundAir)*step(.03,groundAir))*exp(-max(0.,heightEye-2550.)*.000072);
     dome=mix(dome,pow(dome,.37),1.-smoothstep(.0,.35,max(0.,ray.y)));
     col=mix(col,airDome(ray),min(1.,dome*(.925+.114*light)));
+    if(kind!=1.&&kind!=6.)col=mix(col,highView,smoothstep(7200.,45000.,heightEye));
+    float horizonShift=sqrt(max(0.,2.*heightEye/worldR));
+    float hazeLine=(1.-smoothstep(.0,.087,abs(ray.y+horizonShift)))*(1.-smoothstep(3600.,21600.,heightEye));
+    col=mix(col,mist,hazeLine*groundAir);
     float sun=length(ray-daylight),dist=sun/max(.0027,solarSize);
     col+=vec3(1.,.748,.46)*(.043/max(.012,sun+.004))*(.55+.45*light);
     col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.;
@@ -301,65 +329,7 @@ void main(){
 }
 `
 
-const vapour =
-  opticsField +
-  `
-// An altitude-limited cloud layer. Use a tiling volume reconstructed
-// from adjacent noise slices. The ship actually crosses the layer.
-float mass(vec3 p,float time){
- vec3 q=p*.000329;
- q.x+=time*.0046;
- float low=cell(q*.443+3.);
- float broad=cell(q+low);
- float billow=cell(q*2.41-.37*time*.012);
- float tuft=cell(q*5.9);
- float loss=abs(p.y-5180.)*.000231;
- float profile=1.-smoothstep(.095,.54,loss);
- float field=.41*broad+.315*low+.212*billow+.063*tuft;
- return smoothstep(.464,.722,field*profile);
-}
-void main(){
- gl_FragDepth=1.;
- vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
- float base=2770.,top=7460.;
- if((ray.y>=0.&&heightEye>top)||(ray.y<0.&&heightEye<base)){gl_FragColor=vec4(0.);return;}
- float c=ray.y>=0.?max(.044,ray.y):min(-.044,ray.y);
- float start=max(0.,((c>=0.?base:top)-heightEye)/c);
- float end=min(69000.,max(start,((c>=0.?top:base)-heightEye)/c));
- if(start>=end){gl_FragColor=vec4(0.);return;}
- float slice=(end-start)/13.;
- gl_FragDepth=log2(1.+max(180.,start+.33*slice)*max(.2,dot(-lookRay[2],ray)))/log2(460001.);
- vec3 local=vec3(cameraPosition.x+weatherOrigin.x,heightEye,cameraPosition.z+weatherOrigin.y);
- float dither=fract(52.982*(fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
- vec3 result=vec3(0.);
- float alpha=0.;
- for(int i=0;i<13;i++){
-   float l=start+(float(i)+dither)*slice;
-   vec3 p=local+ray*l;
-   float rho=mass(p,starTime);
-   if(rho>.003){
-      float edge=keep((rho-mass(p+daylight*540.,starTime))*.71+.5);
-      float high=keep((p.y-base)/(top-base));
-      float glow=pow(keep(dot(daylight,ray)),9.);
-      float day=smoothstep(-.26,.5,daylight.y);
-      vec3 bright=mix(vec3(.31,.267,.353),vec3(.96,.945,.926),day)+vec3(.37,.216,.11)*glow;
-      vec3 dim=mist*vec3(.66,.735,.79);
-      vec3 shade=mix(dim,bright,keep(.03+edge*.71+high*.34+glow*.22));
-      float coverage=(1.-exp(-rho*slice*.00119))*(1.-alpha);
-      result+=coverage*shade;
-      alpha+=coverage;
-      if(alpha>.973)break;
-   }
- }
- vec3 wash=result/max(.0001,alpha);
- float fog=1.-exp(-start*.000043);
- wash=mix(wash,mist,fog);
- float amount=min(1.,groundAir*1.4+.115);
- if(kind==2.||kind==5.)amount*=.51;
- if(kind==3.)amount*=.41;
- gl_FragColor=vec4(wash,alpha*amount*(1.-smoothstep(12500.,31600.,heightEye))*(1.-smoothstep(28800.,66000.,start)));
-}
-`
+const vapour = opticsField + cumulus
 
 const scheme = [
   [[0.112, 0.304, 0.54], [0.712, 0.823, 0.851], 0.000265],
@@ -432,7 +402,6 @@ export function airLight(c, assets) {
     dust: { value: density },
     baseLight: { value: 1 },
     groundAir: { value: chart.broken ? 0 : Math.min(1, chart.air > 0 ? 0.43 + 0.58 * chart.air : 0) },
-    weatherOrigin: { value: new T.Vector2(c.seed % 55533, (c.seed >> 5) % 88881) },
     bandProfile: { value: ring ? bandTexture(seed) : assets.grain },
     equator: { value: new T.Vector3() },
     hasRings: { value: +ring },
@@ -460,9 +429,7 @@ export function airLight(c, assets) {
   }
   const sky = screen(horizon, false),
     cloud = screen(vapour, true)
-  const anchor = new T.Vector3(),
-    work = new T.Vector3()
-  let prev, readyAt, atlas, firstPass, sharpenAt
+  let readyAt, atlas, firstPass, sharpenAt
   function setMap(data) {
     // The globe can already be on screen when the full resolution pass
     // arrives. Keep the 512 px preview registered through the handoff.
@@ -519,16 +486,7 @@ export function airLight(c, assets) {
         }
       }
     }
-    // Advection is local while the frame follows a great circle.
-    const current = work.fromArray(unitPoint(at, c.R))
-    if (prev && h < 40000) {
-      const delta = current.clone().sub(anchor).applyMatrix3(u.globalFrame.value.clone().transpose())
-      u.weatherOrigin.value.x += delta.x
-      u.weatherOrigin.value.y += delta.z
-    }
-    anchor.copy(current)
-    prev = true
-    cloud.visible = u.groundAir.value > 0.01 && c.solid && u.heightEye.value < 31600
+    cloud.visible = u.groundAir.value > 0.01 && c.solid && u.heightEye.value < 153000
     return { day, skyLevel, glow }
   }
   return {

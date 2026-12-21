@@ -6,6 +6,7 @@ import { sunTrack } from './suntrack.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
+import { checkCoverage, airSweep } from './aircolumn.mjs'
 import { checkStream, entryPixels } from './entryflow.mjs'
 import { cameraSurvey } from './chase.mjs'
 import { orbitalAddress } from '../web/reach.js'
@@ -24,6 +25,12 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    console.log(checkCoverage())
+    const { pairs: strata, arrival } = await p.evaluate(airSweep, chart)
+    assert.ok(arrival.peak < 0.002 && arrival.worst < 2 && arrival.total > 0.08, JSON.stringify(arrival))
+    assert.equal(strata.length, 22)
+    for (const pair of strata) assert.ok(pair.share < 0.001 && pair.avg < 0.6, JSON.stringify(pair))
+    console.log({ arrival, layers: strata.length, change: Math.max(...strata.map((p) => p.share)) })
     checkStream(chart)
     const flash = await p.evaluate(entryPixels, chart)
     console.log({ flash })
