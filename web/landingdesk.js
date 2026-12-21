@@ -17,6 +17,7 @@ import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './crust.js'
 import { flightBuffer } from './flightbuffer.js'
+import { acceptsControls, flightHold } from './flightprogram.js'
 
 const axes = [
   'KeyW',
@@ -137,7 +138,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     for (const b of root.querySelectorAll('.da-held')) b.classList.remove('da-held')
   }
   function pushInput(again = false) {
-    if (!state) return
+    if (!state || state.legs) return
     const mask = stick | hold
     if (!again && mask === link) return
     if (mask && !link) presses = setInterval(() => pushInput(true), 231)
@@ -430,6 +431,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const prev = state
     track.record(d, performance.now())
     state = d
+    // The server clears its input on every leg. Discard local holds too so
+    // neither key repeat nor touch can resume thrust at the next handover.
+    if (d.legs && (link || hold || stick)) resetInput(false)
+    if (prev && prev.phase !== d.phase) clearHold()
     if (!prev) start()
     else if (prev.log.seen !== d.log.seen) {
       audio.cue('reward')
@@ -475,10 +480,22 @@ export function landingDesk(s, { send, toast, route, audio }) {
         view.c,
         state,
         (k) => choose(k),
-        ([x, y]) => call('point', { x, y }),
+        ([x, y]) => blocked() || call('point', { x, y }),
         maps,
       )
     }
+  }
+  let caution = ''
+  function clearHold() {
+    if (warning && warning === caution) warn('')
+    caution = ''
+  }
+  function blocked(key) {
+    const text = flightHold(state, key)
+    if (!text) return false
+    caution = text
+    warn(text)
+    return true
   }
   function choose(k) {
     if (!plan) return
@@ -487,10 +504,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       updateList()
       return
     }
-    if (state.legs) {
-      warn('航段执行中 · X 中止')
-      return
-    }
+    if (blocked()) return
     if (page === 'book') flip()
     if (observer) follow()
     call('select', { value: k })
@@ -560,10 +574,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
     if (key === 'plot' || (key === 'course' && page === 'map')) {
-      if (!state.legs) {
-        flip()
-        call('course')
-      } else warn('请等待当前航段完成')
+      if (blocked('course')) return
+      flip()
+      call('course')
       return
     }
     if (key === 'next' || key === 'previous') {
@@ -573,6 +586,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       }
     }
     if (key === 'brake') {
+      if (blocked(key)) return
       resetInput()
       call('brake')
       return
@@ -582,10 +596,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'observe') {
+      if (blocked(key)) return
       if (observer) return follow()
       const focus = state.target >= 13 && state.target < 19 ? state.target - 13 : undefined
       const candidate = closestSpecies(plan.chart, state, focus) || closestSpecies(plan.chart, state)
-      if (!candidate || deltaView(view, state, candidate) > 2500 || state.legs)
+      if (!candidate || deltaView(view, state, candidate) > 2500)
         return warn('请在低空接近至 2.5 km 内 · Y 追踪，R 引导')
       follow(candidate)
       return
@@ -602,6 +617,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
     if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan'].includes(key)) return
+    if (blocked(key)) return
     if (key !== 'scan') {
       if (observer) follow()
       resetInput()
@@ -619,7 +635,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
   root.addEventListener('contextmenu', (e) => e.preventDefault())
   root.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-stick]')
-    if (!b || !state) return
+    if (!b || !acceptsControls(state, Number(b.dataset.stick))) return
     b.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, b)
     b.classList.add('da-held')
@@ -665,7 +681,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (!state || !ready) return
     const index = e.code === 'ShiftRight' ? 12 : axes.indexOf(e.code)
     if (index !== -1) {
-      if (down && page) return
+      if (down && (page || !acceptsControls(state, index))) return
       if (down && observer) follow()
       if (down) hold |= 1 << index
       else hold &= ~(1 << index)

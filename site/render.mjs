@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>穿过雾杉谷的云隙</h2><p>转到登陆舰上方，透过云隙寻找湖湾。穿过云底，沿着山脊飞回雾杉谷。</p></div>${linkArrow(guide('cloudbreak-292'),'对照云下的湖岸')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从进近到接管</h2><p>选好雾杉谷，跟着航段表飞到平台上方。看懂海拔和离地净空，确认着陆条件后再放下起落架。</p></div>${linkArrow(guide('handover-293'),'查看飞行图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

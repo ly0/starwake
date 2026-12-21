@@ -1,6 +1,7 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { steering, groundCourse } from './downlook.js'
 import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
+import { flightProgram, acceptsControls } from './flightprogram.js'
 import { rangeBearing, headingDelta, saturate } from './crust.js'
 import {
   action,
@@ -36,7 +37,7 @@ export function controls(plan) {
     solid = available(plan, 0)
   return `<canvas class="da-scope" aria-hidden="true"></canvas>
  <div class="da-veil"></div>
- <div class="da-place"><b>${icon('planet', 23)}${esc(plan.chart.name)}</b><span>${typeOf(plan.chart)}　·　<i data-read="phase"></i></span>
+ <div class="da-place"><b>${icon('planet', 23)}${esc(plan.chart.name)}</b><span><span class="da-world-kind">${typeOf(plan.chart)}　·　</span><i data-read="phase"></i></span>
  <small data-read="coords"></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
@@ -59,8 +60,14 @@ export function controls(plan) {
  </div>
  <div class="da-focus">
  <span class="da-target-note" data-read="scaninfo"></span><div class="da-path"><em data-read="guidance"></em><span data-read="landing"></span></div>
+ <div class="da-program" hidden>
+ <div class="da-leg"><b data-read="leg"></b>${icon('right', 14)}<span data-read="goal"></span>
+ <time><span data-read="seconds"></span> s</time></div>
+ <div class="da-rail" role="progressbar" aria-label="当前航段" aria-valuemin="0" aria-valuemax="100"><u></u></div>
+ <div class="da-instruction" data-read="instruction"></div>
+ </div>
  <div class="da-keyline">
- ${action('course', '引导', 'approach', 'R')}${action('brake', '制动', 'stop', 'X')}${solid ? action('gear', '着陆', 'lift', 'F', 'da-accent') : ''}
+ ${action('course', '引导', 'approach', 'R')}${action('brake', '制动', 'stop', 'X')}<small data-read="effect" hidden></small>${solid ? action('gear', '着陆', 'lift', 'F', 'da-accent') : ''}
  ${action('scan', '扫描', 'scan', 'C')}${solid ? action('direct', '进入', 'down', 'H') + action('orbit', '升轨', 'up', 'V') : ''}
  </div><div class="da-hint" data-read="tip"></div></div>
  <div class="da-bio"><small>生态观测阵列　/　<span data-read="spec"></span></small>
@@ -353,15 +360,45 @@ export function landingHUD(box, plan) {
   const compassRose = compass($('.da-bearing canvas')),
     radar = nearby($('.da-plot canvas'), plan),
     markers = finder(scope, plan, hits)
+  const program = $('.da-program'),
+    rail = $('.da-rail')
+  const sticks = [...box.querySelectorAll('[data-stick]')]
   let sample = 0
+  function showLeg(s, leg) {
+    const fresh = box.dataset.phase !== s.phase || program.hidden
+    box.classList.toggle('da-guided', !!leg)
+    program.hidden = !leg
+    $('.da-path').hidden = !!leg
+    $('.da-hint').hidden = !!leg
+    $('.da-touch').hidden = !!leg
+    $('.da-keyline').hidden = !!leg && !leg.abort
+    nodes.get('effect').hidden = !leg?.effect
+    for (const key of ['course', 'gear', 'scan']) if (btn(key)) btn(key).hidden = !!leg
+    for (const b of sticks) b.disabled = !acceptsControls(s, Number(b.dataset.stick))
+    if (!leg) return
+    put('leg', leg.name)
+    put('goal', leg.goal)
+    put('seconds', leg.seconds)
+    put('instruction', leg.note)
+    put('effect', leg.effect)
+    rail.setAttribute('aria-valuenow', String(round(leg.fraction * 100)))
+    rail.setAttribute('aria-valuetext', leg.name + ' · 本段剩余 ' + leg.seconds + ' 秒')
+    rail.classList.toggle('da-reset', fresh)
+    rail.style.setProperty('--travel', leg.fraction * 100 + '%')
+  }
   function update(s, animal, warning) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
+    // Above the landing radar's range the server sends sea-level altitude
+    // in both fields. Announce ground clearance only with a surface survey.
+    const surveyed = low && s.height <= 6000
     const park = s.phase === 'ground'
     const ok = trackable(s)
+    const leg = flightProgram(s)
+    showLeg(s, leg)
     director.update(s)
     box.dataset.phase = s.phase
     box.classList.toggle('da-watching', !!animal)
-    put('phase', phases[s.phase])
+    put('phase', s.phase === 'air' && !surveyed ? '高空飞行' : phases[s.phase])
     put('coords', position(s.at, low ? 4 : 2))
     put(
       'link',
@@ -374,13 +411,13 @@ export function landingHUD(box, plan) {
             : '链路在线',
     )
     put('speed', speed(s.groundSpeed))
-    put('sense', low ? '离地净空' : '海拔高度')
-    put('height', range(low ? s.skids : s.height))
+    put('sense', surveyed ? '离地净空' : '海拔高度')
+    put('height', range(surveyed ? s.skids : s.height))
     put('throttle', round(s.throttle * 100) + '%')
     put('heat', round(s.heat) + '%')
     const engine = low && plan.chart.air > 0
     put('wind', engine ? speed(hypot(...s.wind)) : '—')
-    put('grade', low && s.height <= 6000 ? s.surface.grade.toFixed(1) + '°' : '—')
+    put('grade', surveyed ? s.surface.grade.toFixed(1) + '°' : '—')
     put('vs', speed(s.vs))
     put('gear', s.gear < 0.01 ? '收拢' : s.gear > 0.99 ? (park ? '承重' : '放下') : round(s.gear * 100) + '%')
     bar('.da-band', abs(s.throttle))
@@ -417,8 +454,7 @@ export function landingHUD(box, plan) {
         : range(s.range) + ' · 可扫描'
     put('capacity', sensor ? hint : '航段结束后恢复')
     nodes.get('capacity').classList.toggle('can-read', sensor && !s.err)
-    const phase = s.legs ? phases[s.phase] + '　' + ((s.legs - (s.leg || 0)) / 5).toFixed(1) + ' s' : ''
-    put('guidance', phase || (park ? '已着陆' : s.auto ? '航线引导' : '手动驾驶'))
+    put('guidance', park ? '已着陆' : s.auto ? '航线引导' : '手动驾驶')
     put(
       'landing',
       low
@@ -441,7 +477,7 @@ export function landingHUD(box, plan) {
     )
     nodes.get('landing').classList.toggle('can-land', !s.risk && low)
     put('message', warning || s.message || '')
-    const progress = s.reading ? (s.pulse || 0) / 13 : s.legs ? (s.leg || 0) / s.legs : 0
+    const progress = s.reading ? (s.pulse || 0) / 13 : 0
     $('.da-tally i').hidden = !progress
     bar('.da-tally', progress)
     put(
@@ -450,24 +486,43 @@ export function landingHUD(box, plan) {
         ? 'W 起飞　·　拖动环视　·　滚轮缩放'
         : low
           ? 'W S 调速　 A D 转向　 I K 升降　 Shift 加力'
-          : 'W S 调速　 A D 转向　 N 切换目标',
+          : available(plan, 0)
+            ? 'H 星下点下降　 R 前往目标　 N 切换目标'
+            : 'R 前往信号源　 C 扫描　 N 切换目标',
     )
     change('course', s.auto && ok ? '解除' : '引导')
-    change('gear', park ? '起飞' : '着陆')
-    if (btn('direct')) btn('direct').hidden = low || s.phase === 'climb' || s.phase === 'entry'
-    if (btn('orbit')) btn('orbit').hidden = !btn('direct').hidden
-    if (btn('gear')) btn('gear').disabled = !low || !ok
+    const limit = s.phase === 'air' && s.risk
+    change('gear', park ? '起飞' : limit ? '复核' : '着陆')
+    change('brake', leg?.abort || '制动')
+    const brake = btn('brake')
+    brake.title = leg?.abort ? 'X　' + leg.abort + ' · ' + leg.effect : '制动　X'
+    if (btn('direct')) {
+      btn('direct').hidden = s.phase !== 'orbit'
+      btn('direct').disabled = s.phase !== 'orbit'
+      btn('orbit').hidden = leg ? !leg.rise : s.phase === 'orbit'
+      btn('orbit').disabled = btn('orbit').hidden
+    }
+    const gear = btn('gear')
+    if (gear) {
+      gear.disabled = !low || !ok
+      gear.classList.toggle('da-limit', !!limit)
+      if (limit) {
+        gear.title = limit + ' · 按 F 重新申请着陆'
+        gear.setAttribute('aria-label', '复核着陆条件 · ' + limit)
+      }
+    }
     btn('return').disabled = !!s.recall || s.phase === 'board'
     btn('course').disabled = !ok
-    btn('brake').disabled = s.phase === 'board' || s.phase === 'depart'
+    brake.disabled = !!leg && !leg.abort
     btn('next').disabled = !ok
     if (btn('native')) btn('native').disabled = !ok
     for (const b of box.querySelectorAll('[data-air=scan]')) {
       b.classList.toggle('da-ready', sensor && !s.err)
-      b.disabled = !sensor || !!s.reading
+      b.disabled = !!leg || !sensor || !!s.reading
       b.title = s.err || '启动扫描　C'
     }
     if (btn('observe')) {
+      btn('observe').disabled = !!leg
       put('bio', s.life?.length ? '探测到 ' + s.life.length + ' 个个体' : low ? 'Y 搜索新物种' : '低空可观察')
     }
     if (animal) {

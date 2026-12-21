@@ -194,8 +194,15 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         if (tag.textContent !== info) tag.textContent = info
       }
     }
-    q('[data-air=plot]').disabled = !!s.legs
-    q('[data-air=plot] span').textContent = s.auto ? '解除引导' : '引导飞行'
+    q('[data-air=next]').disabled = !!s.legs
+    const plot = q('[data-air=plot]')
+    plot.disabled = !!s.legs
+    const title = s.legs ? '航段执行中' : s.auto ? '解除引导' : '引导飞行'
+    if (plot.getAttribute('aria-label') !== title) {
+      plot.querySelector('span').textContent = title
+      plot.setAttribute('aria-label', title)
+      plot.title = title + (s.legs ? '' : '　R')
+    }
     rerender()
   }
   function draw() {
