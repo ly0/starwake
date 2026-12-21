@@ -483,7 +483,7 @@ export async function landscape(canvas, chart, kin, quality) {
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover))
-    land.update(a, h, t, !!follow)
+    land.update(a, h, t, !!follow, cam, day)
     effects.update(state, cam, t, canvas.height, !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     ring.shade?.update(gl, scene, cam, a, h, day)

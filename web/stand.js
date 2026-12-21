@@ -248,6 +248,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     const zone = pads.find(({ pos: p }) => Math.hypot(p[0] - cx, p[2] - cz) < r + 116)
     grid.fill(NaN)
     const roots = [],
+      inclines = [],
       floor = []
     for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
       const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
@@ -288,8 +289,18 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
         // same planet-wide field as the ferns, even across a chart edge.
         const [east, high, north] = unitPoint(p, radius)
         const moisture = rockNoise(c.seed + 130, east, high, north, 13.5)
-        const exposure = dx * dx + dz * dz
+        // Subtract the chart's own slope (up to 15 mm per metre)
+        // before measuring exposure or packing a gradient. An origin
+        // change otherwise resizes and tilts every blade in the view.
+        const curvature = (radius + h) / (radius * radius + u * u + v * v)
+        const gx = dx + u * curvature,
+          gz = dz + v * curvature
+        const exposure = gx * gx + gz * gz
         const vigour = Math.max(0.05, Math.min(1.64, 0.88 + 0.86 * moisture - 0.53 * exposure))
+        inclines.push(
+          Math.round(Math.max(-32767, Math.min(32767, 12288 * gx))),
+          Math.round(Math.max(-32767, Math.min(32767, 12288 * gz))),
+        )
         // Subtract the centre in double precision. A blade near the end
         // of a 56 km chart would otherwise lose millimetres here and
         // again when projected in the vertex shader.
@@ -303,7 +314,14 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
         )
       }
     }
-    return { x: cx, z: cz, relative, instances: new Float32Array(roots), understory: new Float32Array(floor) }
+    return {
+      x: cx,
+      z: cz,
+      relative,
+      instances: new Float32Array(roots),
+      inclines: new Int16Array(inclines),
+      understory: new Float32Array(floor),
+    }
   }
   // The outgoing strip overlaps the old square, even if the new square
   // is larger or smaller. No cell is generated twice on a resize.

@@ -10,6 +10,7 @@ import { standWorkers } from './standbuffer.mjs'
 import { pairedFlight, boostTrack, alternatingHelm, positions, views, unevenTimes } from './flightpair.mjs'
 import { compareCharts } from './landcross.mjs'
 import { crownFlight } from './crownflight.mjs'
+import { pastureFlight } from './pastureflight.mjs'
 import { facets } from './outcrop.mjs'
 import { checkCoverage, airSweep } from './aircolumn.mjs'
 import { checkStream, entryPixels } from './entryflow.mjs'
@@ -237,6 +238,12 @@ await game(
         maxStep: Math.max(...draws.map((d) => d.step)),
         maxLight: Math.max(...draws.map((d) => d.light)),
       })
+      const pasture = await p.evaluate(pastureFlight, { antialias })
+      assert.equal(pasture.frames, 12)
+      assert.equal(pasture.peak, 0, JSON.stringify(pasture))
+      assert.equal(pasture.cut, 0, JSON.stringify(pasture))
+      assert.ok(pasture.full > 8000 && pasture.saved / pasture.full > 0.55)
+      console.log({ antialias, pasture })
       const samples = await p.evaluate(facets, { chart, antialias })
       assert.equal(samples.length, 35)
       for (const key of ['pan', 'tilt', 'move']) {

@@ -55,7 +55,11 @@ self.onmessage = ({ data: m }) => {
             : [o.vertices.buffer],
       )
     : payload.cells
-      ? payload.cells.flatMap((q) => [q.instances.buffer, q.understory.buffer])
+      ? payload.cells.flatMap((q) => [
+          q.instances.buffer,
+          q.understory.buffer,
+          ...(q.inclines ? [q.inclines.buffer] : []),
+        ])
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]
   if (payload.soundings) transfers.push(payload.soundings.points.buffer)
   self.postMessage({ payload, ref: m.ref }, transfers)

@@ -1,3 +1,4 @@
+import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
 import { seedGrass, grassTuft } from './meadow.js'
@@ -60,6 +61,7 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
        float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
        transformed.x+=max(0.,position.y)*max(0.,position.y)*(lean*.105+showers.x*(.074+.163*lean));
        vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+       transformed*=smoothstep(4.5,12.,max(length(base.xz),abs(base.y)*.608));
        transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
        transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
     `,
@@ -70,6 +72,8 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
+  const live = meadowPlants(c, wind, storm)
+  mesh.add(live.root)
   const floor = data && forestFloor(c, gl, data, center, storm)
   if (floor) mesh.add(floor.group)
   mesh.name = 'Meadow'
@@ -112,11 +116,29 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
         items[i + 1],
         items[i + 2] + oz,
         items[i + 3],
-        mult * 1.545,
+        0.59 + mult * 0.62,
         mult * (0.71 + 0.173 * items[i + 5]),
-        mult * 1.63,
+        0.63 + mult * 0.624,
         tile,
       )
+      if (tile.inclines) {
+        const row = layer.instanceMatrix.array,
+          k = 16 * j,
+          a = tile.inclines[2 * j] / 12288,
+          b = tile.inclines[2 * j + 1] / 12288
+        // Add the tilt along the root's radial direction, including
+        // its two horizontal components in this chart. Keep the
+        // existing curvature in columns 0 and 2 of the planting frame.
+        const r = 1 / row[k + 5]
+        const dx = row[k + 4] * r,
+          dz = row[k + 6] * r
+        for (let col = k; col <= k + 8; col += 8) {
+          const d = row[col] * a + row[col + 2] * b
+          row[col] += d * dx
+          row[col + 1] += d
+          row[col + 2] += d * dz
+        }
+      }
       const pale = 0.28 + 0.13 * items[i + 5]
       light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
       layer.setColorAt(j, light)
@@ -149,10 +171,13 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
       if (!cells.has(key)) cells.set(key, { ...tile })
     }
   }
-  function tick(t, at) {
+  function tick(t, at, height) {
     wind.value = t
     const [x, z] = planePoint(frame, c.R, at)
-    if (mesh.visible) floor?.update(t, origin, x, z, cells)
+    if (mesh.visible) {
+      floor?.update(t, origin, x, z, cells)
+      live.update(origin, x, z, height, cells)
+    }
     let nearest,
       range = Infinity
     for (const tile of cells.values()) {
@@ -176,10 +201,13 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   }
   return {
     timber: floor?.atlas,
+    trim: live.trim,
     mesh,
     grow,
     tick,
     dispose() {
+      live.root.removeFromParent()
+      live.dispose()
       if (floor) {
         floor.group.removeFromParent()
         floor.dispose()

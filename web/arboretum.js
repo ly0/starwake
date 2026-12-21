@@ -336,7 +336,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
       }
     }
   }
-  function update(at, h, t, scope) {
+  function update(at, h, t, scope, camera, day) {
     clock.value = t || 0
     clearScope.value = scope
     if (cover) {
@@ -344,11 +344,12 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
       // there is a deep drop directly below the aircraft. Only the
       // individual tuft's displacement controls its fade.
       cover.mesh.visible = meadow === origin && h < vergeCeiling
-      if (meadow === origin && meadow) cover.tick(t, at)
+      if (meadow === origin && meadow) cover.tick(t, at, h)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
+    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day)
     for (const { layer, count, range } of branches) {
       layer.count = branchCount(layer, count, range, root.matrix)
       layer.visible = layer.count > 0

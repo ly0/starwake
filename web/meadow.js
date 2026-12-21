@@ -1,5 +1,5 @@
-// Arching grass, dried stalks and seed heads. Four distinct sprays on
-// folded ribbons share the same bending field and instance transforms.
+// Curved meadow blades and seed heads for the middle distance. Straight
+// UV bands let a curved blade lean without kinking at the shared edge.
 import * as T from 'three'
 import { jitter } from './crust.js'
 
@@ -20,14 +20,14 @@ export function seedGrass(seed) {
     ink.beginPath()
     ink.rect(6, 5, 500, 502)
     ink.clip()
-    for (let i = 0; i < 143; i++) {
+    for (let i = 0; i < 112; i++) {
       const base = 255 + (rnd() - 0.5) * 362
       const root = 483 + 18 * rnd()
       const length = 95 + 255 * rnd() + 50 * Math.sin((i + 6 * j) * 0.468)
       const drift = (rnd() - 0.52) * 194 + (base - 255) * 0.24
       const tip = Math.min(494, Math.max(16, base + drift))
       const height = root - length
-      const width = 1.6 + rnd() * 4
+      const width = 1.5 + rnd() * 3.5
       const bow = base + (tip - base) * (0.06 + 0.28 * rnd())
       const weft = base + (tip - base) * 0.63
       const bend = height - ((10 + rnd() * 107) * Math.abs(tip - base)) / 135
@@ -95,41 +95,29 @@ export function grassTuft(seed) {
     uv = [],
     indices = []
   const rnd = () => jitter(++seed)
-  for (let n = 0; n < 7; n++) {
+  for (let n = 0; n < 10; n++) {
     const az = n * 2.399963 + rnd() * 0.34
     const along = az + 1.1 + rnd() * 1.87
     const dx = Math.cos(along),
       dz = Math.sin(along)
-    const a = Math.sin(az) * (n ? 0.78 + 0.33 * rnd() : 0)
-    const b = Math.cos(az) * (n ? 0.78 + 0.33 * rnd() : 0)
-    const width = 0.47 + 0.14 * rnd()
-    const h = 0.83 + 0.28 * rnd()
+    const r = Math.sqrt(n * 0.109) * (0.965 + 0.182 * rnd())
+    const a = Math.sin(az) * r,
+      b = Math.cos(az) * r
+    const width = 0.54 + 0.12 * rnd()
+    const h = 0.76 + 0.247 * rnd()
     const reach = (0.16 + 0.07 * rnd()) * h
     const base = p.length / 3
-    for (let k = 0; k < 3; k++)
+    for (let k = 0; k < 2; k++)
       for (let s of [-1, 1]) {
-        const t = k * 0.5
-        const q = s * width * (0.68 + 0.48 * t)
-        p.push(a + q * dx - dz * t * t * reach, h * t - 0.064, b + q * dz + dx * t * t * reach)
+        const t = k
+        const q = s * width
+        p.push(a + q * dx - dz * t * t * reach, h * t - 0.041, b + q * dz + dx * t * t * reach)
         normal.push(-dz * 0.3, 0.95394, dx * 0.3)
         const shade = 0.42 + 1.02 * t + 0.09 * rnd()
         colors.push(shade * 0.91, shade, shade * 0.85)
         uv.push(0.5 * ((n % 2) + (s === 1 ? 0.994 : 0.006)), 0.5 * (((n >> 1) % 2) + 0.006 + t * 0.988))
       }
-    indices.push(
-      base,
-      base + 1,
-      base + 2,
-      base + 2,
-      base + 1,
-      base + 3,
-      base + 2,
-      base + 3,
-      base + 4,
-      base + 4,
-      base + 3,
-      base + 5,
-    )
+    indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3)
   }
   const g = new T.BufferGeometry()
   for (const [key, points] of Object.entries({ position: p, normal, color: colors, uv }))
