@@ -257,7 +257,36 @@ export async function crownFlight({ chart, antialias }) {
       }
       steep++
     }
+    // Existing band probes deliberately override the root transform.
+    // Step the real flight transform too, so the nearest branch batches
+    // and the shadowed transmission shader have to reach the screen.
     clip.set(0, 0)
+    standAt(-1, [0, 0, 0, 0])
+    place(0)
+    grove.update(origin, 0, 3, false)
+    const parts = grove.root.children.filter((o) => o.name === 'Crown wood' && o.visible)
+    if (
+      parts.reduce((n, p) => n + p.count, 0) !== 4 ||
+      parts.some((p) => !p.customDepthMaterial || !p.castShadow)
+    )
+      throw Error('Missing close branches')
+    const full = read(0, 0.04)
+    if (
+      !gl.info.programs.some((p) =>
+        ctx
+          .getAttachedShaders(p.program)
+          .some((id) => ctx.getShaderSource(id)?.includes('vec3 lightThrough')),
+      )
+    )
+      throw Error('Missing backlighting in compiled leaf shader')
+    for (const o of parts) o.visible = false
+    const bare = read(0, 0.04)
+    const pixels = full.reduce((n, v, j) => n + Number(j % 4 === 1 && Math.abs(v - bare[j]) >= 3), 0)
+    if (pixels < 30) throw Error('Unpainted branches ' + pixels)
+    place(0, 330)
+    grove.update(origin, 0, 3, false)
+    const after = read(0, 0.04)
+    if (full.some((v, j) => v !== after[j])) throw Error('Close branch flicker on refresh')
     items.fill(0)
     scene.remove(grove.root)
     grove.dispose()

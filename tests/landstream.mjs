@@ -212,7 +212,7 @@ await game(
       assert.equal(skyChecks.length, 8 * 7 * 3)
       assert.equal(roots, 16)
       assert.equal(steep, 6)
-      assert.equal(frames, 246 + 2 * (margins + roots + steep) + 8 * 7 * 4)
+      assert.equal(frames, 246 + 2 * (margins + roots + steep + 3) + 8 * 7 * 4)
       let unstable = 0,
         contrasted = 0
       for (const row of skyChecks) {

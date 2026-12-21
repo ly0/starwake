@@ -4,6 +4,7 @@ import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
 import { branchCount, branchShadows } from './branchrange.js'
 import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
+import { nearCrown } from './closeboughs.js'
 import { conifer, treeBark } from './evergreen.js'
 import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
@@ -41,7 +42,9 @@ const branchVisibility = `
       // that are becoming sub-pixel. Use an intact crown behind them
       // instead of alternating full tree meshes pixel by pixel.
       bool fine=upperRoot.w<.5;
-      float spread=fine ? 1.-smoothstep(194.,354.,distanceToEye+bough*43.) :
+      // Woody laterals share the live tree's wind. Retreat to its
+      // primary sprays before the fine boughs begin to fold.
+      float spread=upperRoot.w>5.5 ? 1.-smoothstep(48.,108.,distanceToEye+bough*9.) : fine ? 1.-smoothstep(194.,354.,distanceToEye+bough*43.) :
           1.-smoothstep(424.,760.,distanceToEye+max(-1.,bough)*70.);
       // Close the two fans on their own stem. Do not drag the tips to
       // the axis of the trunk when their detail becomes sub-pixel.
@@ -209,6 +212,27 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
         if(!gl_FrontFacing)normal=-normal;
        `,
         )
+      if (!distant) {
+        // Read the solar term after Three has applied the forest
+        // shadow map. The blue edge light must not produce backlighting.
+        s.fragmentShader = s.fragmentShader.replace(
+          /(getDirectionalLightInfo\( directionalLight, directLight \);[^]*?)(RE_Direct\( directLight,)/,
+          `$1
+          #if UNROLLED_LOOP_INDEX == 0
+             // Broad leaves and sprays scatter some of the light
+             // through to the shaded side facing the camera.
+             float leaf=step(.5,max(vMapUv.x,vMapUv.y));
+             float toward=max(0.,-dot(geometryViewDir,directLight.direction));
+             float scatter=toward*toward*toward;
+             float porous=smoothstep(.19,.94,diffuseColor.g*6.);
+             float nearLeaf=leaf*(1.-smoothstep(69.,235.,length(vViewPosition)));
+             vec3 wax=vec3(.992,1.,.686)*diffuseColor.rgb;
+             vec3 lightThrough=mix(directionalLight.color,directLight.color,.672);
+             reflectedLight.indirectDiffuse+=nearLeaf*lightThrough*wax*(.026+.047*porous+.258*scatter)*(.44+.56*instancePoint.y);
+          #endif
+          $2`,
+        )
+      }
       if (timber && !distant) barkLayer(s, timber)
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
@@ -235,7 +259,8 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
   const stone = stoneLayer(c, center, clearScope, null, false, 0, stones, clock),
     wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
-    table = new Map()
+    table = new Map(),
+    crownlets = new Map()
   const branches = [],
     bounds = new WeakMap()
   let origin, meadow
@@ -245,6 +270,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
     // Forced samples and browsers without workers use the same builder.
     const display = ArrayBuffer.isView(data) ? packStand(c.R, at, data, cx, cz, buffer) : data
     branches.length = 0
+    for (const d of crownlets.values()) d.align()
     for (const layer of table.values()) {
       layer.visible = false
       layer.count = 0
@@ -300,6 +326,14 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
       upload(layer.geometry.attributes.upperRoot, batch.upper)
       upload(layer.instanceMatrix, batch.matrix)
       upload(layer.instanceColor, batch.color)
+      if (kind === 1 && lod === 0) {
+        if (!crownlets.has(key)) {
+          const d = nearCrown(conifer(c, 3, key % 10), wood, shadeMap)
+          crownlets.set(key, d)
+          root.add(d.layer)
+        }
+        crownlets.get(key).align(layer, bounds.get(layer))
+      }
     }
   }
   function update(at, h, t, scope) {
@@ -319,6 +353,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
       layer.count = branchCount(layer, count, range, root.matrix)
       layer.visible = layer.count > 0
     }
+    for (const d of crownlets.values()) d.update(root.matrix)
     root.matrixWorldNeedsUpdate = true
   }
   return {
@@ -331,6 +366,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
     update,
     dispose() {
       cover?.dispose()
+      for (const d of crownlets.values()) d.dispose()
       stone.dispose()
       bark?.dispose()
       crowns?.dispose()
@@ -358,7 +394,9 @@ function barkLayer(s, atlas) {
     #include <begin_vertex>
     float edge=length(instanceMatrix[0].xyz);
     float height=length(instanceMatrix[1].xyz);
-    timberUV=vec3((uv.x-.048)*edge*.66, -position.y*height*.591,bough< -1.5?1.:0.);
+    bool limb=uv.x<.46 &&uv.y<.46&&upperRoot.w>5.5;
+    if(limb)timberUV=vec3(uv.x*edge*.21, -.38*length(spine.xz)*edge+uv.y*.25,1.);
+    else timberUV=vec3((uv.x-.048)*edge*.66, -position.y*height*.591,bough< -1.5?1.:0.);
   `,
     )
   s.fragmentShader =

@@ -1,6 +1,6 @@
 # 从停机坪看测站
 
-[进入雾杉谷首航](http://127.0.0.1:8793/?yard=landfall)　·　[黄昏进场](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[地表预载](reserve-324.md)
+[进入雾杉谷首航](http://127.0.0.1:8793/?yard=landfall)　·　[林冠下的枝叶](boughs-334.md)　·　[黄昏进场](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[地表预载](reserve-324.md)
 
 黄昏时，循着一圈地灯找到机库。门楣上的场地编号和停机坪两端的标记相同。放大镜头，等上几秒，能看到吊钩从货箱上方经过。
 
