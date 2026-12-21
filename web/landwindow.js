@@ -67,6 +67,7 @@ function channel(c, zone, trees, lag = 0) {
       origin: zone,
       x,
       z,
+      terrainFormat: initial ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
     })
   }

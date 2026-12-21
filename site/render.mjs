@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>掠过林线，连续换向</h2><p>从雾杉谷起飞，交替按 A 和 D 转向。看看机翼改平时，远处的山坡怎样划过视野。</p></div>${linkArrow(guide('bank-287'),'对照转弯与直飞')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷的雪线</h2><p>从 A-01 向西北爬升。越过树梢，看看湖湾上方两重山脊之间露出了多少天空。</p></div>${linkArrow(guide('snowline-288'),'对照远山的轮廓')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -1,6 +1,7 @@
 // Exercise the same moving window used by the Chrome worker. Verify all
 // nine parent cutouts, not just a view down the centre of the first pad.
 import assert from 'node:assert/strict'
+import { triangleAt, inspectRelief } from './escarpment.mjs'
 import { inspectCrossings } from './landcross.mjs'
 import { inspectOutcrops } from './outcrop.mjs'
 import { inspectSurface } from './chase.mjs'
@@ -40,6 +41,7 @@ for (const chart of charts) {
   types.add(chart.terrain)
   const c = new Crust(chart)
   views += inspectSurface(c)
+  if (chart.terrain === 7) console.log(inspectRelief(c))
   const origin = chart.sites[0].at
   const data = heightCache(c, origin)
   const tiles = Array(levelCount)
@@ -51,11 +53,9 @@ for (const chart of charts) {
     const d = pitch(f.i + 1)
     const u = (x - half) / 2 + half + (f.x - g.x) / d,
       v = (z - half) / 2 + half + (f.z - g.z) / d
-    const a = (Math.floor(v) * line + Math.floor(u)) * stride,
-      b = (Math.ceil(v) * line + Math.ceil(u)) * stride
+    const expected = triangleAt(g, c.R, u, v)
     const i = (z * line + x) * stride
-    for (let k = 0; k < 10; k++)
-      compare(f.vertices[i + 10 + k], Math.fround((g.vertices[a + k] + g.vertices[b + k]) * 0.5))
+    for (let k = 0; k < 10; k++) compare(f.vertices[i + 10 + k], Math.fround(expected(k)))
   }
   function move(x, z, initial = false) {
     const next = data.update(x, z)

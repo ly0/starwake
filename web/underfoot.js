@@ -87,7 +87,10 @@ Surface readGround(vec3 spot) {
   cliff/=dot(cliff,vec3(1.));
   vec2 st=spot.xz;
   float longWave=ridge(st*.0195);
-  float slope=1.-ramp(n.y);
+  // Opposing cliff normals can cancel across a narrow crest. Normalize
+  // the direction for triplanar texturing, but interpolate the actual
+  // up-facing fraction for snow and other slope-dependent deposits.
+  float slope=1.-ramp(min(n.y,trueNormal.y));
   vec3 deposit=layers(st)*cliff.y+layers(spot.xy)*cliff.z+layers(spot.zy)*cliff.x;
   float w=deposit.r;
   // A tilted bed is cut at two different angles by erosion. Domain

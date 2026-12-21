@@ -1,6 +1,15 @@
 import * as T from 'three'
 import { rangeBearing, smooth, interpolatePoint, entryFix } from './crust.js'
-import { indices, levelCount, stride, pitch, planePoint, transportGrid, chartSpan } from './heightfield.js'
+import {
+  trimFaces,
+  indices,
+  levelCount,
+  stride,
+  pitch,
+  planePoint,
+  transportGrid,
+  chartSpan,
+} from './heightfield.js'
 import { approachRange, finalApproach } from './flightlead.js'
 import { landWindow } from './landwindow.js'
 
@@ -17,8 +26,26 @@ function sheet() {
   // Always drawn in clipmap order. No bounding-sphere scan for a sheet
   // whose buffers are about to change again.
   geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1e7)
-  let a
-  function set(vertices) {
+  let a,
+    custom,
+    cut,
+    length = Infinity
+  function set({ vertices, faces, rows }) {
+    if (a && (a.array.length !== vertices.length || !!faces !== !!custom)) {
+      // WebGL buffers have a fixed size. Keep the geometry object used by
+      // ground, water and the sun pass. A shared regular index may still
+      // be in use by another sheet when this one first gains detail.
+      if (!custom) geometry.setIndex(null)
+      geometry.dispose()
+      geometry.setIndex(null)
+      a = custom = undefined
+    }
+    cut = faces && { faces, rows }
+    if (cut && !custom) {
+      custom = new T.BufferAttribute(new faces.constructor(faces.length), 1).setUsage(T.DynamicDrawUsage)
+      geometry.setIndex(custom)
+    }
+    length = Infinity
     if (!a) {
       a = new T.InterleavedBuffer(vertices, stride).setUsage(T.DynamicDrawUsage)
       for (const [name, n, offset] of slices)
@@ -28,7 +55,13 @@ function sheet() {
       a.needsUpdate = true
     }
   }
-  return { geometry, set }
+  function trim(x, z) {
+    if (!custom) return
+    length = trimFaces(cut, x, z, custom.array)
+    custom.needsUpdate = true
+    return custom
+  }
+  return { geometry, set, trim, show: () => geometry.setDrawRange(0, length) }
 }
 export function rangeSheets(c, root, surface, water, uniforms, notify) {
   const patterns = new Map()
@@ -36,6 +69,11 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     const d = pitch(i),
       x = fine && (fine.x - coarse.x) / d,
       z = fine && (fine.z - coarse.z) / d
+    if (coarse.pattern && coarse.left === x && coarse.top === z) return coarse.pattern
+    coarse.left = x
+    coarse.top = z
+    const split = coarse.trim(x, z)
+    if (split) return split
     const key = fine ? x + ':' + z : 'core'
     if (!patterns.has(key)) patterns.set(key, new T.BufferAttribute(indices(x, z), 1))
     return patterns.get(key)
@@ -79,7 +117,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     for (const tile of tiles) {
       tile.stone.visible = true
       if (tile.lake) tile.lake.visible = true
-      tile.geometry.setDrawRange(0, Infinity)
+      tile.show()
     }
     hidden = false
   }
@@ -98,16 +136,20 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     const changed = origin !== active.zone
     origin = active.zone
     frame = active.plane
-    for (const { i, x, z, vertices } of p.layers) {
+    for (const layer of p.layers) {
+      const { i, x, z } = layer
       const tile = tiles[i]
       if (!changed && tile.x === x && tile.z === z) continue
       tile.x = x
       tile.z = z
-      tile.set(vertices)
+      tile.pattern = null
+      tile.set(layer)
     }
     for (const [i, v] of tiles.entries()) {
       const pattern = topology(tiles[i - 1], v, i)
       if (v.geometry.index !== pattern) v.geometry.setIndex(pattern)
+      v.pattern = pattern
+      if (!hidden) v.show()
     }
     patch = p.bounds
     if (changed) notify.terrain(origin)

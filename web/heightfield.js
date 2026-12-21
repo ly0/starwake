@@ -1,6 +1,7 @@
 // A nested, world-locked geometry clipmap. The simulation still owns all
 // collisions. Only the newly exposed strips are sampled as the ship moves.
 // A sample at the same (x,z) in any two levels uses the same sphere ray.
+import { mountainBand, relief } from './escarpment.js'
 import { basis, unitPoint, dot3, rockNoise, polar } from './crust.js'
 
 export const half = 96,
@@ -61,7 +62,7 @@ export function transportGrid(origin, at, radius) {
 
 // The inner square is the exact footprint of the finer level. Its centre
 // can differ by one fine shift in either axis, hence only 9 hole patterns.
-// Fixing the diagonal also makes a collapsed patch identical to its parent.
+// Regular cells collapse along their fixed diagonal.
 export function indices(dx, dz) {
   const main = dx == null
   const count = 4 * half * half - (main ? 0 : half * half)
@@ -81,6 +82,25 @@ export function indices(dx, dz) {
       out[i++] = a + 1
     }
   return out
+}
+// Clip the same nine cutouts for variable-size rows, without a second
+// worker reply when just the inner sheet shifts.
+export function trimFaces({ rows, faces }, dx, dz, out) {
+  const x0 = half / 2 + dx,
+    z0 = half / 2 + dz
+  let cursor = 0
+  function span(start, end) {
+    out.set(faces.subarray(start, end), cursor)
+    cursor += end - start
+  }
+  span(0, rows[z0 * line + x0])
+  for (let row = z0; row < z0 + half; row++) {
+    const start = rows[row * line + x0 + half]
+    const end = rows[(row + 1) * line + (row === z0 + half - 1 ? 0 : x0)]
+    span(start, end)
+  }
+  span(rows[(z0 + half) * line], rows[(line - 1) * line - 1])
+  return cursor
 }
 function paint(c, frame, x, z, a, i) {
   const { R, seed } = c,
@@ -144,7 +164,7 @@ function pack(a, d) {
   return g
 }
 
-export function heightCache(c, origin) {
+export function heightCache(c, origin, detailed = true) {
   const frame = gridBasis(origin),
     sheets = []
   let spare = new Float32Array(size * size * channels)
@@ -190,15 +210,37 @@ export function heightCache(c, origin) {
   function update(x, z, complete = false) {
     const changes = []
     let sampled = 0
-    for (let i = 0; i < levelCount; i++) {
+    // A finer sheet follows the parent's published edges, including
+    // any extra samples. Build outside in, publish in render order.
+    for (let i = levelCount - 1; i >= 0; i--) {
       const d = pitch(i),
         cx = snapped(x, d),
         cz = snapped(z, d)
+      const older = sheets[i]
       const n = refresh(i, cx, cz)
       sampled += n
-      if (n || complete) changes.push({ i, x: cx, z: cz, vertices: pack(sheets[i].a, d) })
+      if (!n && !complete) continue
+      const sheet = sheets[i],
+        parent = sheets[i + 1]
+      const base = pack(sheet.a, d)
+      const patch =
+        detailed && (mountainBand(d) || parent?.detail)
+          ? relief({
+              sheet,
+              older,
+              parent,
+              d,
+              line,
+              stride,
+              base,
+              bed: (x, z) => sheet.a[((z + guard) * size + x + guard) * channels + 1],
+              sample: (x, z, a, k) => paint(c, frame, cx - half * d + x, cz - half * d + z, a, k),
+            })
+          : { vertices: base }
+      sampled += patch.sampled || 0
+      changes.push({ i, x: cx, z: cz, ...patch })
     }
-    return { x, z, changes, sampled }
+    return { x, z, changes: changes.reverse(), sampled }
   }
   return { update }
 }

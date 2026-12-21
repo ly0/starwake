@@ -10,7 +10,11 @@ self.onmessage = ({ data: m }) => {
     radius = c.R
     precompute = m.standFormat === 1
     source =
-      m.trees === 2 ? vergeCache(c, m.origin) : m.trees ? forestCache(c, m.origin) : heightCache(c, m.origin)
+      m.trees === 2
+        ? vergeCache(c, m.origin)
+        : m.trees
+          ? forestCache(c, m.origin, m.terrainFormat === 1)
+          : heightCache(c, m.origin, m.terrainFormat === 1)
   }
   let payload = source.update(m.x, m.z, m.complete)
   if (precompute && payload.instances) {
@@ -20,7 +24,9 @@ self.onmessage = ({ data: m }) => {
     payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z) }
   }
   const transfers = payload.changes
-    ? payload.changes.map((o) => o.vertices.buffer)
+    ? payload.changes.flatMap((o) =>
+        o.faces ? [o.vertices.buffer, o.faces.buffer, o.rows.buffer] : [o.vertices.buffer],
+      )
     : payload.cells
       ? payload.cells.map((q) => q.instances.buffer)
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]

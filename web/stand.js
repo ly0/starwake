@@ -1,5 +1,6 @@
 import { basis, scatter, tau, jitter, unitPoint } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
+import { mountainBand, steep } from './escarpment.js'
 import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
 
 // Radius is an actual extra apron behind the last visible trees. The
@@ -12,10 +13,9 @@ export const standSize = 160,
   treeStride = 13
 export const standIndex = (v) => Math.round(v / standSize) * standSize
 
-// Height of a point on a given continuous terrain triangle. The canopy
-// may stand on a very steep mountainside: use the same two triangles as
-// the terrain, then blend between those levels with the same GPU weight.
-function floorSampler(c, frame) {
+// Roots sample the same triangles as the ground. The vertex shader
+// blends the per-level heights with the terrain's distance weights.
+export function floorSampler(c, frame, detailed = true) {
   const { R } = c,
     { e, n, u } = frame
   const lattice = new Map()
@@ -33,11 +33,44 @@ function floorSampler(c, frame) {
     lattice.set(id, y)
     return y
   }
+  // Tree roots sample up through 64 m. The second split starts at 128 m,
+  // beyond the last tree. Use the same float posts as the mesh decision.
+  function split(x, z, d) {
+    return steep(
+      Math.fround(post(x, z)),
+      Math.fround(post(x + d, z)),
+      Math.fround(post(x, z + d)),
+      Math.fround(post(x + d, z + d)),
+      d,
+    )
+  }
   function at(x, z, d) {
     const i = Math.floor(x / d) * d,
       j = Math.floor(z / d) * d
     const sx = (x - i) / d,
       sz = (z - j) / d
+    if (detailed && mountainBand(d) && split(i, j, d)) {
+      // Project from the centre onto the nearest edge. The adjacent
+      // square determines whether that edge has its own midpoint.
+      const dist = Math.min(sx, sz, 1 - sx, 1 - sz)
+      const vertical = dist === sx || dist === 1 - sx
+      const right = vertical && sx > 0.5,
+        down = !vertical && sz > 0.5
+      const x0 = i + (right ? d : 0),
+        z0 = j + (down ? d : 0)
+      const u = vertical ? 0 : d,
+        v = vertical ? d : 0
+      const along = vertical ? sz : sx,
+        near = 1 - dist - along,
+        far = along - dist
+      const center = 2 * dist * post(i + d / 2, j + d / 2)
+      const start = post(x0, z0),
+        end = post(x0 + u, z0 + v)
+      if (!split(i + (right ? 1 : -1) * v, j + (down ? 1 : -1) * u, d))
+        return center + near * start + far * end
+      const mid = post(x0 + u * 0.5, z0 + v * 0.5)
+      return center + 2 * Math.min(near, far) * mid + Math.abs(near - far) * (along < 0.5 ? start : end)
+    }
     const a = post(i, j),
       t = post(i + d, j + d)
     return sx < sz
@@ -46,9 +79,9 @@ function floorSampler(c, frame) {
   }
   return { at, clear: () => lattice.clear() }
 }
-export function forestCache(c, origin) {
+export function forestCache(c, origin, detailed = true) {
   const frame = gridBasis(origin),
-    floor = floorSampler(c, frame)
+    floor = floorSampler(c, frame, detailed)
   let data,
     count = 0,
     oldX,
