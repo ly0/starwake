@@ -947,6 +947,20 @@
   border-bottom: 1px solid #86bfdb30;
   color: #def3fd;
 }
+#sw-landing .da-preload .da-span:not([hidden]) {
+  display: inline-block;
+  margin-left: 12px;
+  color: #91dae9;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  #sw-landing .da-preload .da-span:not([hidden]) {
+    display: block;
+    margin: 2px 0 0;
+  }
+}
 #sw-landing .da-preload small {
   display: block;
   color: #a5becd;

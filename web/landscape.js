@@ -206,6 +206,7 @@ export async function landscape(canvas, chart, kin) {
       auto: state.auto,
       speed,
       side: follow ? 0 : state.side,
+      boost: !follow && state.boost,
       course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
       dt,
     }
@@ -416,6 +417,9 @@ export async function landscape(canvas, chart, kin) {
     getAnchor: () => lastAt,
     observed: () => displayedObserver,
     terrainStatus: ring.status,
+    // The sheet already selected for display, not the requested size.
+    groundSpan: () =>
+      lastAt?.height <= reliefCeiling && ring.ready() ? ring.status().reserve.ground * shift * pitch(0) : 0,
     soundings: ring.survey,
     groundReady: () => !c.solid || ring.ready(),
     dispose() {

@@ -7,7 +7,7 @@ import { measureSwell } from './swell.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { groundWorkers, handover } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
-import { pairedFlight, boostTrack, alternatingHelm } from './flightpair.mjs'
+import { pairedFlight, boostTrack, alternatingHelm, positions, views } from './flightpair.mjs'
 import { compareCharts } from './landcross.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
@@ -31,6 +31,10 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    if (process.argv.includes('--fields')) {
+      await checkFields(p, process.argv.includes('--all'))
+      if (!process.argv.includes('--resume') && !process.argv.includes('--rejoin')) return
+    }
     if (process.argv.includes('--resume') || process.argv.includes('--rejoin')) {
       if (process.argv.includes('--resume')) await checkResume(p, chart)
       if (process.argv.includes('--rejoin')) await checkResume(p, chart, true)
@@ -859,6 +863,48 @@ await game(
   },
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
+
+// Same clock, camera and server track with prompt and delayed worker
+// delivery. A late result used to change the rim of the near crater.
+async function checkFields(p, all) {
+  // Landing field, helm trace, camera, frame rate, wider start, intermittent delay.
+  const passes = [
+    ['rock', 25, 3, 5],
+    ['ice', 31, 3, 5],
+    ['lava', 27, 9, 15, true],
+  ]
+  if (all)
+    passes.push(
+      ['rock', 37, 9, 5, true],
+      ['rock', 25, 3, 30],
+      ['ice', 17, 10, 5],
+      ['ice', 41, 3, 60, true],
+      ['lava', 27, 9, 15],
+      ['lava', 43, 9, 15],
+      ['lava', 43, 9, 30, true],
+      ['redsalt', 181, 3, 60, false, true],
+      ['valley', 23, 6, 30, false, true],
+    )
+  const fields = new Map()
+  for (const [name, id, mode, hz, preload = false, bursts = false] of passes) {
+    if (!fields.has(name)) fields.set(name, await chartworld('cameraProof/' + name))
+    const { chart, routes } = fields.get(name)
+    const frames = positions(routes[id], hz)
+    const pair = await p.evaluate(pairedFlight, {
+      chart,
+      weaveHz: hz,
+      bursts,
+      replay: { frames, view: views[mode], preload },
+    })
+    console.log({ name, id, mode, hz, preload, bursts, pair })
+    assert.equal(pair.frames, frames.length)
+    assert.ok(pair.delivered > 30 && pair.contrast === pair.frames)
+    assert.equal(pair.holds, 0)
+    assert.deepEqual(pair.outside, [0, 0])
+    assert.ok(Math.max(...pair.offset) < 0.01)
+    assert.ok(pair.peak < 35 && pair.cluster < 12 && pair.total < pair.frames * 2)
+  }
+}
 
 function turnTrack(hz, frames, velocity, course, path, cadence, x = 0, z = 0) {
   const helm = alternatingHelm(hz, velocity, course, path, cadence)

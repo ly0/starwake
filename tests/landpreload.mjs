@@ -60,6 +60,13 @@ await game(
       expanded,
       standard,
       standard,
+      expanded,
+      rapid,
+      rapid,
+      standard,
+      expanded,
+      expanded,
+      standard,
     ])
     assert.ok(sizes.contrast > 32 && sizes.peak < 16)
     await click('#deep-card [data-act=landingDesk]')
@@ -70,6 +77,7 @@ await game(
     const fix = await target()
     await key('F1')
     await manual.waitFor()
+    assert.equal(await p.locator(air + ' [data-ground-span]').isVisible(), false)
     assert.equal(await manual.inputValue(), 'wide')
     await manual.focus()
     // Native menus commit arrow navigation differently across platforms.
@@ -186,6 +194,7 @@ async function recoveryLabel() {
 // never blank the old view or move the selected grid under a hovering ship.
 async function stationary(chart) {
   const { landscape } = await import('./landscape.js')
+  const { pitch, shift } = await import('./heightfield.js')
   const Native = window.Worker
   const view = await landscape(document.createElement('canvas'), chart)
   const width = 720,
@@ -244,6 +253,7 @@ async function stationary(chart) {
       if (reference) throw Error('Lost the previous ground')
       return
     }
+    if (view.groundSpan() !== reserve.ground * shift * pitch(0)) throw Error('Incorrect loaded ground span')
     const key = JSON.stringify({ anchor, center, trees, grass })
     if (grid && grid !== key) throw Error('Moved the ground during resize')
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -308,6 +318,21 @@ async function stationary(chart) {
     ]) {
       state.groundSpeed = state.speed = speed
       await settle(false, wide, rapid)
+    }
+    // Widen on the first moving boost fix. Keep the largest tier
+    // through a powered climb, release it at rest in either mode.
+    for (const [speed, boost, preload, wide, rapid] of [
+      [15, true, false, true],
+      [523, true, false, true, true],
+      [160, true, false, true, true],
+      [0, true, false, false],
+      [24, true, true, true],
+      [0, false, true, true],
+      [0, false, false, false],
+    ]) {
+      state.groundSpeed = state.speed = speed
+      state.boost = boost
+      await settle(preload, wide, rapid)
     }
     // The departure and entry views prefetch an entire destination.
     // They must carry the preference but must not start predicting a

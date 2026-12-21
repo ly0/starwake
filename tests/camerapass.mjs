@@ -3,26 +3,11 @@ import { availableParallelism } from 'node:os'
 import { Worker, parentPort, workerData } from 'node:worker_threads'
 import { chartworld } from './chartworld.mjs'
 import { chaseCamera } from '../web/chase.js'
-import { flightBuffer, flightTickMs } from '../web/flightbuffer.js'
+import { flightTickMs } from '../web/flightbuffer.js'
+import { positions, views } from './flightpair.mjs'
 import { Crust, offsetPoint, rangeBearing } from '../web/crust.js'
 import { forestCache, surveyRadius } from '../web/stand.js'
 
-// Scale, azimuth offset and pitch offset. The first six cover the trail
-// and side views. Include low, forward and close views in the second set.
-const views = [
-  [1, 0, 0],
-  [4.55, 0, 0],
-  [4.55, 1.47, 0],
-  [2.7, -1.2, -0.34],
-  [1.7, 2.5, 0],
-  [4.55, -1.47, 0],
-  [0.54, 1.43, -0.64],
-  [1, Math.PI, -0.5],
-  [4.55, Math.PI, 0],
-  [2.5, -2.31, -0.22],
-  [4.55, 1.62, -0.46],
-  [2.4, 0.47, -0.31],
-]
 const trail = [
   [65, 3],
   [63, 3],
@@ -94,21 +79,6 @@ function polarPass() {
       assert.ok(range > 0 && Math.abs(Math.abs(az) - Math.PI) < 1e-5)
     }
   }
-}
-
-function positions(route, hz) {
-  const buffer = flightBuffer()
-  const frames = []
-  let tick = 0
-  for (let i = 0; i <= ((route.length - 1) * flightTickMs * hz) / 1000; i++) {
-    const ms = (1000 * i) / hz
-    while (tick < route.length && tick * flightTickMs <= ms + 1e-7) {
-      buffer.record(route[tick], tick * flightTickMs)
-      tick++
-    }
-    frames.push(buffer.pose(ms))
-  }
-  return frames
 }
 
 function run({ chart, batches, hz }) {

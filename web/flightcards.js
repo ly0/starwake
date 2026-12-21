@@ -246,7 +246,7 @@ export function helpCard(wide = false) {
     ['Esc', '收起面板或查看操作。联网飞行不会暂停。'],
   ]
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
- <label class="da-preload"><span>地表预载<small>全程扩展会在慢飞和悬停时多加载地形与植被，增加内存占用。</small></span>${preloadControl(wide)}</label>
+ <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small>加力起步会提前扩载。全程扩展在悬停时也多加载地形与植被，更占内存。</small></span>${preloadControl(wide)}</label>
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
  </div>`

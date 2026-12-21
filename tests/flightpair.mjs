@@ -1,4 +1,36 @@
-import { flightTickMs } from '../web/flightbuffer.js'
+import { flightBuffer, flightTickMs } from '../web/flightbuffer.js'
+
+// Scale, azimuth offset and pitch offset. The first six cover the trail
+// and side views. Include low, forward and close views in the second set.
+export const views = [
+  [1, 0, 0],
+  [4.55, 0, 0],
+  [4.55, 1.47, 0],
+  [2.7, -1.2, -0.34],
+  [1.7, 2.5, 0],
+  [4.55, -1.47, 0],
+  [0.54, 1.43, -0.64],
+  [1, Math.PI, -0.5],
+  [4.55, Math.PI, 0],
+  [2.5, -2.31, -0.22],
+  [4.55, 1.62, -0.46],
+  [2.4, 0.47, -0.31],
+]
+
+export function positions(route, hz) {
+  const buffer = flightBuffer()
+  const frames = []
+  let tick = 0
+  for (let i = 0; i <= ((route.length - 1) * flightTickMs * hz) / 1000; i++) {
+    const ms = (1000 * i) / hz
+    while (tick < route.length && tick * flightTickMs <= ms + 1e-7) {
+      buffer.record(route[tick], tick * flightTickMs)
+      tick++
+    }
+    frames.push(buffer.pose(ms))
+  }
+  return frames
+}
 
 // Follow a throttle ramp from hover and engage the booster. The
 // horizontal positions on either side of a 200 ms radio update form
@@ -73,6 +105,7 @@ export async function pairedFlight({
   edge = false,
   weave,
   weaveHz = 60,
+  replay,
   pause,
   stagger = false,
   departure,
@@ -81,20 +114,23 @@ export async function pairedFlight({
   const { offsetPoint } = await import('./crust.js')
   const { gridBasis, planePoint, fromPlane } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
-  const hz = weave ? weaveHz : edge ? 120 : 60,
-    frames = weave
-      ? weave.length - hz
-      : departure
-        ? departure.length - 120
-        : Math.floor((length * hz) / speed),
-    warm = weave || edge || departure || hardTurn ? 2 * hz : 36
+  const fixed = !!(weave || replay)
+  const hz = fixed ? weaveHz : edge ? 120 : 60,
+    frames = replay
+      ? replay.frames.length
+      : weave
+        ? weave.length - hz
+        : departure
+          ? departure.length - 120
+          : Math.floor((length * hz) / speed),
+    warm = fixed || edge || departure || hardTurn ? 2 * hz : 36
   const width = 1024,
-    height = edge || weave ? 608 : 576
+    height = edge || fixed ? 608 : 576
   const interval = (hz * flightTickMs) / 1000
   if (pause && !Number.isInteger(interval)) throw Error('Pause needs an integral number of frames per fix')
   const requests = [0, 0]
   const outside = [0, 0]
-  const { apron, vergeReach, vergeEdge } = await import('./stand.js')
+  const { apron, vergeReach, vergeEdge, vergeCeiling } = await import('./stand.js')
   const views = []
   const NativeWorker = window.Worker
   const now = Object.getOwnPropertyDescriptor(performance, 'now')
@@ -135,7 +171,7 @@ export async function pairedFlight({
         if (!msg.trees) requests[delayed ? 0 : 1]++
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
-        let delay = hardTurn || weave ? 1.25 : 0.445 * stall
+        let delay = hardTurn || fixed ? 1.25 : 0.445 * stall
         if (bursts || departure || edge) {
           // In the departure pass the stall straddles the change of bank.
           const t = (tick - 100 - warm + (departure ? 1.75 * hz : 0)) % (5.25 * hz)
@@ -144,7 +180,7 @@ export async function pairedFlight({
             delay = departure || edge ? 1.18 : 0.87
           else delay = stall > 1 ? 0.25 : 0.11
         }
-        if (weave && bursts) {
+        if (fixed && bursts) {
           // Offset the three streams independently, just like the clock
           // in airpath. Releasing a batch together can evict the last
           // displayed page if the history keeps only unshown forecasts.
@@ -312,13 +348,21 @@ export async function pairedFlight({
       views.push(view)
       view.resize(width, height, 1)
       await new Promise((done) => view.startAtlas(() => done(), 1024))
+      if (replay) {
+        delayed = i === 0
+        tick = 98
+        await timed(() => view.prepare(replay.frames[0], replay.preload))
+        const [scale, look, tilt] = replay.view
+        view.drag(look, tilt)
+        view.zoom(scale)
+      }
       view.craft.node.visible = false
     }
-    const planeTrack = edge || weave
-    const pose = (planeTrack ? boundary : track)(views[0].c)
+    const planeTrack = edge || fixed
+    const pose = replay ? (i) => replay.frames[i] : (planeTrack ? boundary : track)(views[0].c)
     // Start at the pad to keep the same chart origin when resuming
     // an already moving flight away from the middle of the grid.
-    const first = weave ? -warm - 1 : -warm
+    const first = fixed ? -warm - 1 : -warm
     for (let j = first; j < frames; j++) {
       tick = 100 + j + warm
       for (const job of queued) {
@@ -332,18 +376,20 @@ export async function pairedFlight({
       const state = pose(Math.max(0, j))
       const hidden = pause && j >= pause.start && j < pause.end
       if (pause) state.tick = Math.floor(j / interval)
-      if (j < -warm) state.at = chart.sites[0].at
+      if (weave && j < -warm) state.at = chart.sites[0].at
       const a = state.yaw + (j / frames) * 4 * Math.PI,
         u = 0.54 - 0.44 * Math.sin((j / frames) * Math.PI * 2)
       const dist = 84 + 71 * Math.cos(((3 * j) / frames) * Math.PI) ** 2
-      const options = {
-        camera: planeTrack
-          ? [-102 * Math.sin(state.yaw), 72, 102 * Math.cos(state.yaw)]
-          : [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
-        target: [0, 0, 0],
-        force: !planeTrack && j === first,
-        cut: j === first,
-      }
+      const options = replay
+        ? { preload: replay.preload, cut: j === first }
+        : {
+            camera: planeTrack
+              ? [-102 * Math.sin(state.yaw), 72, 102 * Math.cos(state.yaw)]
+              : [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
+            target: [0, 0, 0],
+            force: !planeTrack && j === first,
+            cut: j === first,
+          }
       let waiting = false
       for (const [i, view] of views.entries()) {
         delayed = i === 0
@@ -369,14 +415,17 @@ export async function pairedFlight({
         if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
         const { origin, center, trees, grass, reserve } = view.terrainStatus()
         const [x, z] = planePoint(gridBasis(origin), chart.radius, state.at)
-        if (
-          weave &&
-          (!trees ||
-            !grass ||
-            Math.hypot(x - trees[0], z - trees[1]) > apron + reserve.trees ||
-            Math.max(Math.abs(x - grass[0]), Math.abs(z - grass[1])) > vergeEdge + reserve.grass - vergeReach)
-        )
-          outside[i]++
+        if (fixed) {
+          const grassy =
+            weave || ((chart.terrain === 0 || chart.terrain === 7) && state.height < vergeCeiling)
+          const missedStand = !trees || Math.hypot(x - trees[0], z - trees[1]) > apron + reserve.trees
+          const missedGrass =
+            grassy &&
+            (!grass ||
+              Math.max(Math.abs(x - grass[0]), Math.abs(z - grass[1])) >
+                vergeEdge + reserve.grass - vergeReach)
+          if (missedStand || missedGrass) outside[i]++
+        }
         if (previous[i])
           step[i] = Math.max(step[i], Math.hypot(center[0] - previous[i][0], center[1] - previous[i][1]))
         previous[i] = center.slice()

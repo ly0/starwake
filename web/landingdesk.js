@@ -286,6 +286,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (canvas?.clientWidth && canvas?.clientHeight)
       view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 1.66))
   }
+  function showGroundSpan() {
+    const label = el('[data-ground-span]')
+    if (!label) return
+    const meters = view?.groundSpan?.() || 0
+    if (label.dataset.meters === String(meters)) return
+    label.dataset.meters = String(meters)
+    label.hidden = !meters
+    label.textContent = meters ? '精细地形边长 ' + meters.toLocaleString('zh-CN') + ' m' : ''
+  }
   function draw(now) {
     if (!view || !root.open) return
     if (warning && now > warnUntil) warn('')
@@ -296,6 +305,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const q = state ? track.pose(now) : hangar
     try {
       const drawn = view.render(q, now / 1000, { cut: !shown, preload: s.landPreload })
+      if (page === 'help' && drawn !== false) showGroundSpan()
       if (drawn === false) deferredAt ??= now
       else deferredAt = undefined
       if (drawn !== false && !ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
@@ -504,7 +514,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       showBook()
       call('directory', { value: dir?.page || 0 })
     }
-    if (page === 'help') layer.innerHTML = helpCard(s.landPreload)
+    if (page === 'help') {
+      layer.innerHTML = helpCard(s.landPreload)
+      showGroundSpan()
+    }
     if (page === 'map' && view) {
       layer.innerHTML = pageMap(plan, state)
       atlas = planetMap(

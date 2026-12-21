@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞越赤盐盆地与蓝脊冰架</h2><p>把航向对准 335°，贴着石柱飞向山脊。拉动分界线，看看远山在两帧间移动了多少。</p></div>${linkArrow(guide('spires-321'),'对照两条航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低空加力与地表预载</h2><p>从悬停加速，按 F1 看脚下已载入多大一片地形。拖动分界线，对照飞过西陨坑时的坑沿。</p></div>${linkArrow(guide('runup-322'),'查看实飞对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

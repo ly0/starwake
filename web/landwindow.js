@@ -285,15 +285,21 @@ export function landWindow(c, zone, previous) {
     // turn. Keep part of the peak inside the overlap to avoid overshoot.
     const lag = Math.max(ground.latency(), detail ? plants.latency() : 0, close ? grass.latency() : 0)
     const manual = air && !end
+    // A boost can cross several strips before the first reply. Start
+    // widening on the first moving fix, including a launch from hover.
+    const boosting = manual && track.boost && track.speed > 0
     // At four fine strips per second even unboosted cruise can use the
     // extra apron. Allow a strip of hysteresis for wind and sideslip.
-    if (track?.preload) coverage.wide = true
+    if (track?.preload || boosting) coverage.wide = true
     else if (!manual || track.speed < wingSpeed - strip) coverage.wide = false
     else if (track.speed >= wingSpeed) coverage.wide = true
-    // One second at this speed reaches the edge of the wider fine grid.
-    // Retain the six-grid reserve through a brief throttle cut.
-    if (!manual || track.speed < cruiseLead - strip) coverage.rapid = false
-    else if (track.speed >= cruiseLead) coverage.rapid = true
+    // A long reply or a coarse clock may leave no room to catch up.
+    // Hold the largest reserve through a climb while thrust continues.
+    // The usual exit threshold applies again as soon as boost ends.
+    const early = boosting && (track.dt > tick / 2 || lag * track.speed >= cruiseLead)
+    if (!manual || !coverage.wide) coverage.rapid = false
+    else if (track.speed >= cruiseLead || early) coverage.rapid = true
+    else if (!boosting && track.speed < cruiseLead - strip) coverage.rapid = false
     // If one second of travel already reaches the normal horizon, open
     // the extended queue as soon as the delay consumes that distance.
     const sparse = manual && track.dt > 0 && track.speed * track.dt > strip * 0.75

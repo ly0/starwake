@@ -3,10 +3,13 @@
 import assert from 'node:assert/strict'
 import { groundCourse } from '../web/downlook.js'
 import { flightTickMs } from '../web/flightbuffer.js'
-import { alternatingHelm, boostTrack } from './flightpair.mjs'
+import { chartworld } from './chartworld.mjs'
+import { Crust } from '../web/crust.js'
+import { alternatingHelm, boostTrack, positions } from './flightpair.mjs'
 import { landWindow } from '../web/landwindow.js'
 import {
   fromPlane,
+  planePoint,
   gridBasis,
   levelCount,
   pitch,
@@ -24,6 +27,7 @@ import {
   vergeRings,
   vergeSize,
   vergeReach,
+  vergeCeiling,
 } from '../web/stand.js'
 
 const origin = [0, 0],
@@ -257,6 +261,97 @@ function fly(
   stats.flights++
   air.cancel()
   assert.ok(pending.every(({ worker }) => worker.closed))
+}
+
+// Replay the same server fixes used in the camera tests. Only worker
+// delivery is synthetic. Hold the initial hover for the first survey.
+function fromHover(c, frames, hz, preload, result) {
+  const at = frames[0].at
+  const grid = gridBasis(at)
+  const air = landWindow(c, at)
+  const first = -2 * hz - 2
+  let center,
+    meadow = 0
+  pending = []
+  for (let i = first; i < frames.length; i++) {
+    now = i * (1000 / hz) + 1000
+    pending = pending.filter(deliver)
+    const s = frames[Math.max(i, 0)]
+    const track =
+      i === first
+        ? { preload }
+        : {
+            preload,
+            phase: s.phase,
+            boost: s.boost,
+            dt: i === first + 1 ? 0 : 1 / hz,
+            speed: s.groundSpeed,
+            side: s.side,
+            course: groundCourse(s, c),
+          }
+    const low = s.height < 2500 && (c.terrain === 7 || c.terrain === 0)
+    if (low && (s.height < vergeCeiling + 650 || s.height - c.level(s.at) < 650)) meadow = 1.5
+    else meadow = s.height >= 2500 ? 0 : Math.max(0, meadow - 1 / hz)
+    const page = air.sample(s.at, { track, detail: true, close: meadow > 0 }, center)
+    if (!page) {
+      assert.ok(i < 0 && !center, 'Lost the ground on departure')
+      continue
+    }
+    const {
+      terrain,
+      green,
+      turf,
+      focus: [cx, cz],
+    } = page
+    const { left, right, top, bottom } = terrain.bounds
+    center = { x: Math.max(left, Math.min(right, cx)), y: Math.max(top, Math.min(bottom, cz)) }
+    if (i < 0) continue
+    const [x, z] = planePoint(grid, c.R, s.at)
+    const gap = Math.hypot(center.x - x, center.y - z)
+    const margin = apron + green.buffer - Math.hypot(x - green.x, z - green.z)
+    result.ground = Math.max(result.ground, gap)
+    result.trees = Math.min(result.trees, margin)
+    if (low && s.height < vergeCeiling) {
+      const radius = Math.max(Math.abs(x - turf.x), Math.abs(z - turf.z))
+      result.grass = Math.min(result.grass, vergeEdge + turf.buffer - vergeReach - radius)
+    }
+    result.frames++
+  }
+  result.flights++
+  air.cancel()
+  assert.ok(pending.every(({ worker }) => worker.closed))
+}
+
+async function fieldPasses(all) {
+  const regular = peak
+  peak = [0, 0, 0]
+  lag = 1250
+  ordered = true
+  const rates = all
+    ? [5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 20, 24, 27, 30, 40, 45, 60, 90, 120]
+    : [5, 15, 18, 30, 60]
+  for (const name of ['trail', 'redsalt', 'lava', 'ice', 'ocean', 'rock', 'valley', 'coast']) {
+    const { chart, routes } = await chartworld(name === 'trail' ? 'cameraProof' : 'cameraProof/' + name)
+    const c = new Crust(chart)
+    assert.equal(routes.length, name === 'trail' || name === 'redsalt' ? 192 : 48)
+    const result = { flights: 0, frames: 0, ground: 0, trees: Infinity, grass: Infinity }
+    for (const hz of rates) {
+      for (const route of routes) {
+        const frames = positions(route, hz)
+        bursts = false
+        fromHover(c, frames, hz, false, result)
+        fromHover(c, frames, hz, true, result)
+        bursts = true
+        fromHover(c, frames, hz, false, result)
+      }
+    }
+    console.log({ name, ...result, peak })
+    assert.ok(result.ground < 1e-6, 'Ground fell behind a departure at ' + name)
+    assert.ok(result.trees >= 0 && result.grass >= 0, 'Plant coverage exhausted at ' + name)
+    if (name === 'trail') assert.ok(Number.isFinite(result.grass))
+    assert.ok(peak[0] <= 36 && peak[1] <= 10 && peak[2] <= 22)
+  }
+  peak = regular
 }
 
 const counters = () => ({
@@ -535,6 +630,7 @@ try {
     }
     peak = regular
   }
+  if (process.argv.includes('--fields')) await fieldPasses(process.argv.includes('--all'))
 } finally {
   globalThis.performance = original.performance
   if (original.Worker === undefined) delete globalThis.Worker
