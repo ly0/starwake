@@ -28,18 +28,21 @@ type rallyBook struct {
 	byStar map[int]map[int64]*rallyAd
 }
 type rallyListing struct {
-	ID     int64           `json:"id"`
-	Star   int             `json:"star"`
-	Plan   int             `json:"plan"`
-	Name   string          `json:"name"`
-	Until  int64           `json:"until"`
-	Need   int             `json:"need"`
-	Count  int             `json:"count"`
-	Roles  [rallyRoles]int `json:"roles"`
-	Jumps  int             `json:"jumps"`
-	Mine   bool            `json:"mine,omitempty"`
-	Aboard bool            `json:"aboard,omitempty"`
-	Role   int             `json:"role,omitempty"`
+	Limit   int             `json:"limit,omitempty"`
+	Review  bool            `json:"review,omitempty"`
+	Applied bool            `json:"applied,omitempty"`
+	ID      int64           `json:"id"`
+	Star    int             `json:"star"`
+	Plan    int             `json:"plan"`
+	Name    string          `json:"name"`
+	Until   int64           `json:"until"`
+	Need    int             `json:"need"`
+	Count   int             `json:"count"`
+	Roles   [rallyRoles]int `json:"roles"`
+	Jumps   int             `json:"jumps"`
+	Mine    bool            `json:"mine,omitempty"`
+	Aboard  bool            `json:"aboard,omitempty"`
+	Role    int             `json:"role,omitempty"`
 }
 
 func (a *rallyAd) visibleTo(p *peer) bool {
@@ -103,6 +106,7 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 			return "只有发布者能撤下本条招募"
 		}
 		b.withdraw(ad)
+		f.muster.endListing(f.muster.crews[p.team], ad)
 		return ""
 	}
 	if c.Slot < 1 || c.Slot > rallyRoles {
@@ -129,10 +133,21 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 		if ad != nil {
 			return "当前舰队已有招募"
 		}
-		// A participant cannot turn someone else's group into a public
-		// group. Only a new group or the sole occupant can opt in.
-		if p.team != "" && len(f.teams[p.team]) != 1 {
-			return "请单独组建公开舰队"
+		// A multi-pilot listing needs a fresh confirmation from its
+		// chief. Older bridges can still post a one-pilot public group.
+		if p.team != "" {
+			crew := f.muster.crews[p.team]
+			if crew == nil || crew.owner != p {
+				return "只有队长能发布招募"
+			}
+			if crew.policy == musterPrivate {
+				return "仅限邀请的舰队不能公开招募"
+			}
+			if (c.RunID != 0 || len(crew.members) > 1 || crew.policy != musterOpen) && c.RunID != crew.stamp {
+				return "舰队已变更，请重新确认招募方式"
+			}
+		} else if c.RunID != 0 {
+			return "请先确认当前舰队"
 		}
 		if p.team == "" {
 			for {
@@ -152,7 +167,7 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 		}
 		b.open(p, c, area.Star, t)
 		return ""
-	case "join":
+	case "join", "apply":
 		if p.team != "" {
 			return "你已在舰队中，请先离队"
 		}
@@ -169,6 +184,9 @@ func (f *fleets) relayRally(p *peer, c sim.Command, area sim.RallyArea, t time.T
 		}
 		if len(f.teams[code]) >= sim.FleetLimit {
 			return "舰队名额已满"
+		}
+		if c.Mode == "apply" {
+			return f.muster.apply(p, f.muster.crews[code], a, c.Slot, t)
 		}
 		if why := f.enlist(p, code); why != "" {
 			return why
@@ -192,6 +210,14 @@ func (f *fleets) collectRallies(p *peer, area sim.RallyArea, now int64) rallyVie
 			return
 		}
 		x := rallyListing{ID: a.id, Star: a.star, Plan: a.plan, Need: a.need, Until: a.expires, Count: len(f.teams[code]), Jumps: jumps, Mine: a.owner == p, Aboard: me, Role: a.roles[p]}
+		if crew := f.muster.crews[code]; crew != nil {
+			if _, excluded := crew.excluded[p.pilot.ID]; excluded {
+				return
+			}
+			x.Limit = crew.limit
+			x.Review = crew.policy == musterReview
+			x.Applied = pending(crew, p)
+		}
 		a.owner.pilot.mu.Lock()
 		x.Name = a.owner.pilot.Name
 		a.owner.pilot.mu.Unlock()
@@ -243,8 +269,10 @@ func (f *fleets) rallyOrder(p *peer, c sim.Command, at time.Time) {
 	}
 	area := p.server.world.RallyScope(p.pilot.ID, plan)
 	f.mu.Lock()
+	f.muster.expire(at)
 	msg := f.relayRally(p, c, area, at)
 	out := f.collectRallies(p, area, at.Unix())
+	f.muster.flush(at)
 	f.mu.Unlock()
 	if msg == "" {
 		out.Done = c.Mode

@@ -161,6 +161,7 @@ import { ingest } from './plasma.js'
 import { installWindows } from './windows.js'
 import { fleetAid } from './aidwatch.js'
 import { fleetCalls } from './fleetcalls.js'
+import { takeMuster, canRecruit } from './muster.js'
 import { contactFilter } from './overviewfilters.js'
 import { overviewDesk } from './overviewdesk.js'
 import { createAudio } from './score.js'
@@ -884,6 +885,10 @@ function connect() {
           }
         }
         break
+      case 'muster':
+        takeMuster(s, m, toast, line)
+        panel.refresh()
+        break
       case 'fleetCall':
         s.calls.receive(m)
         break
@@ -981,6 +986,7 @@ function connect() {
     set('#online', '重连中')
     meetingReady(s, { code: '' })
     wingInvite(s, { code: '' }, toast, line)
+    takeMuster(s, null)
     s.fleet = { code: '', members: [] }
     s.rally = s.operationStatus = s.operations = null
     $('#disconnected').hidden = false
@@ -2216,6 +2222,11 @@ function findBelt(item = 0, travel = false) {
   toast('已定位矿带 · S 折航 · 抵达后 2 采矿', false)
 }
 function act(op, subject, offsetKM = 0) {
+  if (op === 'crewInvite') {
+    const q = s.entities.find((e) => e.id === subject && e.kind === 'player')
+    if (!q || !canRecruit(s, q.id)) return toast('无法邀请这名飞行员', false)
+    return panel.open('fleet', { tab: 'muster', candidate: q.id, who: q.name, msPage: 'invite' })
+  }
   if (op === 'wingSigns') {
     s.hideWingNumbers = !s.hideWingNumbers
     return

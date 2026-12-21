@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"strconv"
 	"time"
 
 	"starwake/internal/sim"
@@ -49,5 +50,10 @@ func (f *fleets) moveSeat(p *peer, c sim.Command, now time.Time) {
 		return
 	}
 	p.seat = c.Slot
+	if c := f.muster.crews[p.team]; c != nil {
+		c.log(callSign(p) + "　转至 " + strconv.Itoa(p.seat) + " 号位")
+		f.muster.update(c)
+		f.muster.flush(now)
+	}
 	f.roster(p.team, nil)
 }

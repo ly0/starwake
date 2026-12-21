@@ -9,7 +9,7 @@ import (
 	"starwake/internal/sim"
 )
 
-// A public temporary squad, keyed by exact name across all sectors.
+// A temporary squad, keyed by exact name across all sectors.
 // Joining a code gives nobody the right to fly another pilot’s ship.
 type fleets struct {
 	mu         sync.Mutex
@@ -21,6 +21,7 @@ type fleets struct {
 	nextFlight int64
 	flights    map[string]*departure
 	rallies    rallyBook
+	muster     musterBook
 }
 
 func (f *fleets) change(p *peer, code string) {
@@ -31,6 +32,7 @@ func (f *fleets) change(p *peer, code string) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	defer f.muster.flush(time.Now())
 	if why := f.enlist(p, code); why != "" {
 		p.problem(why)
 	}
@@ -38,12 +40,19 @@ func (f *fleets) change(p *peer, code string) {
 
 // Caller holds f.mu. Both code entry and Finder admission assign seats here.
 func (f *fleets) enlist(p *peer, code string) string {
+	return f.admit(p, code, false)
+}
+
+func (f *fleets) admit(p *peer, code string, invited bool) string {
 	if code == p.team {
 		f.roster(code, p)
 		return ""
 	}
 	if len(f.teams[code]) >= sim.FleetLimit {
 		return "舰队已满，最多容纳 12 人"
+	}
+	if why := f.muster.crews[code].gate(p, invited); why != "" {
+		return why
 	}
 	kind := "team"
 	if code == "" {
@@ -80,17 +89,22 @@ func (f *fleets) assign(p *peer, code string) {
 	}
 	p.team = code
 	f.teams[code][p] = true
+	f.muster.arrived(p)
 	f.roster(code, nil)
 }
 
 func (f *fleets) leave(p *peer) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	p.musterReady = false
+	f.muster.clearMailbox(p)
 	f.remove(p)
+	f.muster.flush(time.Now())
 }
 
 func (f *fleets) remove(p *peer) {
 	if code := p.team; code != "" {
+		f.muster.depart(p)
 		f.rallies.depart(p)
 		f.stopSupport(p)
 		f.stopCalls(p)

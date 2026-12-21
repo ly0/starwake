@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>低空飞行的最大预载</h2><p>在雾杉谷悬停，按 F1 把精细地形扩展到 1,408 米。拖动分界线，看看飞越陨坑时的坑沿。</p></div>${linkArrow(guide('reserve-324'),'比较预载档位')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>邀请飞行员与审批入队</h2><p>右键邀请同伴，或从邻近星系申请维修岗位。收到邀请后按 F，核对队长与集合点。</p></div>${linkArrow(guide('muster-325'),'查看组队图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

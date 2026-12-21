@@ -29,6 +29,7 @@ import * as commerce from './commerce.js'
 import * as rescue from './rescue.js'
 import * as dossier from './dossier.js'
 import * as social from './social.js'
+import { pendingMuster } from './muster.js'
 import * as navigation from './navigation.js'
 import * as pilot from './pilot.js'
 import * as charter from './charterdesk.js'
@@ -160,7 +161,7 @@ const screens = {
     '舰队',
     'fleet',
     social,
-    { roster: '舰队编组', wing: '编队折航', meeting: '会合航标', beacon: '星系内飞行员' },
+    { roster: '舰队编组', muster: '入队管理', wing: '编队折航', meeting: '会合航标', beacon: '星系内飞行员' },
   ],
   mail: ['通讯', 'mail', social, { inbox: '收件箱', outbox: '已发送', write: '写信', friends: '联系人' }],
   map: [
@@ -226,6 +227,7 @@ function availablePage(s, page, tab) {
   if (page === 'skills' && tab === 'plans') return !!s.features?.studyPlans
   if (page === 'ship' && tab === 'battery') return !!s.features?.emitters
   if (page === 'tasks' && (tab === 'rescue' || tab === 'relaySurvey')) return !!s.features?.[tab]
+  if (page === 'fleet' && tab === 'muster') return !!s.features?.muster
   if (page === 'fleet' && tab === 'wing') return !!s.features?.wing
   return true
 }
@@ -400,6 +402,8 @@ export function panels(s, api) {
       } : {}
       s.request('social', { ...s.socialParams, note: s.search || '' })
     }
+    if (v.page === 'fleet' && s.features?.muster && ['muster', 'roster'].includes(v.tab))
+      send('muster', { mode: 'sync' })
     if (v.page === 'inspect' && v.target) s.request('inspect', { target: v.target })
     if (v.page === 'map' && ['atlas', 'nearby', 'planner'].includes(v.tab)) s.request('atlas')
     if (v.tab === 'regatta') s.request('regatta')
@@ -444,6 +448,9 @@ export function panels(s, api) {
   }
   function open(page, opts = {}, save = false) {
     if (page === 'fleet' && s.wingLesson && !opts.tab) opts = { ...opts, tab: 'wing' }
+    if (page === 'fleet' && !opts.tab && pendingMuster(s)) opts = { ...opts, tab: 'muster' }
+    if (page === 'fleet' && opts.tab === 'muster' && !opts.msPage && !s.fleet.code && s.muster?.pending?.length)
+      opts = { ...opts, msPage: 'inbox' }
     if (page === 'cockpit') return close()
     if (s.clinic && !['ship','logs','settings','options','fleet','object','inspect','info','combat'].includes(page))
       return toast('演练期间只开放飞行和救援操作。返回机库可选择正式驾驶员。',false)
@@ -637,7 +644,7 @@ export function panels(s, api) {
     if (v.tab === 'battery' && !s.features?.emitters) v.tab = 'fitting'
     if (v.tab === 'rescue' && !s.features?.rescue) v.tab = 'story'
     if (v.tab === 'relaySurvey' && !s.features?.relaySurvey) v.tab = 'story'
-    if (v.page === 'fleet' && v.tab === 'wing' && !s.features?.wing) v.tab = 'roster'
+    if (v.page === 'fleet' && !availablePage(s, v.page, v.tab)) v.tab = 'roster'
     const [heading, glyph, , tabs] = screens[v.page]
     const mod = activeModule()
     const z = s.scene.sector,

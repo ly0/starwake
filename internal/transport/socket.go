@@ -22,6 +22,8 @@ var upgrader = websocket.Upgrader{
 }
 
 type request struct {
+	Stamp       int64                 `json:"stamp,omitempty"`
+	Muster      musterSettings        `json:"muster,omitempty"`
 	Enrollment  *sim.EnrollmentChoice `json:"enrollment,omitempty"`
 	ClientBuild int                   `json:"clientBuild,omitempty"`
 	sim.Command
@@ -33,18 +35,23 @@ type request struct {
 }
 
 type peer struct {
-	server      *Server
-	pilot       *account
-	team        string               // owned by server.fleets
-	lastMark    time.Time            // owned by server.fleets
-	support     watchState           // owned by server.fleets
-	seat        int                  // assigned by the fleet, under fleets.mu
-	invitations map[*peer]invitation // sender's outstanding offers, under fleets.mu
-	conn        *websocket.Conn
-	queue       chan packet
-	bundle      bool
-	stale       chan struct{}
-	once        sync.Once
+	// Live roster connections only, all under server.fleets.mu.
+	musterReady, quiet      bool
+	nextInvite, nextRequest time.Time
+	nextOffer               map[string]time.Time
+	mailbox                 map[int64]*application
+	server                  *Server
+	pilot                   *account
+	team                    string               // owned by server.fleets
+	lastMark                time.Time            // owned by server.fleets
+	support                 watchState           // owned by server.fleets
+	seat                    int                  // assigned by the fleet, under fleets.mu
+	invitations             map[*peer]invitation // sender's outstanding offers, under fleets.mu
+	conn                    *websocket.Conn
+	queue                   chan packet
+	bundle                  bool
+	stale                   chan struct{}
+	once                    sync.Once
 }
 
 func encode(v any) []byte {
@@ -219,6 +226,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	// Send welcome first, even if a tick already enqueued snapshots.
 	hello := welcome(a.ID, a.Name, count)
 	hello["token"] = token
+	hello["features"].(map[string]bool)["muster"] = true
 	err = conn.WriteJSON(hello)
 	if err != nil {
 		return
@@ -316,6 +324,11 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(70 * time.Second)) })
 	finished := make(chan struct{})
 	go func() { p.write(); close(finished) }()
+	if first.ClientBuild >= 325 {
+		s.fleets.mu.Lock()
+		p.musterReady = true
+		s.fleets.mu.Unlock()
+	}
 	p.read()
 	s.fleets.leave(p)
 	p.once.Do(func() { close(p.stale) })
@@ -393,6 +406,13 @@ func (p *peer) read() {
 			s.fleets.refresh(p, true)
 		case "fleet":
 			s.fleets.change(p, m.Text)
+		case "muster":
+			if len(m.Target) > 64 || len(m.Mode) > 16 || len(m.Note) > 14*utf8.UTFMax {
+				p.problem("无效的入队请求")
+				continue
+			}
+			s.fleets.musterOrder(p, m, now)
+			s.commands.Add(1)
 		case "fleetSeat":
 			s.fleets.moveSeat(p, m.Command, now)
 			s.commands.Add(1)
@@ -499,6 +519,9 @@ func (p *peer) read() {
 			}
 			if reply := s.world.Command(a.ID, m.Command); len(reply) > 0 {
 				p.enqueue(reply)
+			}
+			if m.Op == "contact" && (m.Mode == "mute" || m.Mode == "unmute") {
+				s.fleets.contactChanged(p, now)
 			}
 			s.commands.Add(1)
 		}

@@ -1,4 +1,5 @@
 import { seatAction, seatChart, seatLabel } from './formationseats.js'
+import { musterPanel, musterHint, musterAction, musterSubmit, inviteLink } from './muster.js'
 import { crewWarning } from './berthwatch.js'
 import { vehicleSpec } from './capspec.js'
 import { opinions, personalMark, personalLabel } from './relations.js'
@@ -59,10 +60,11 @@ function fleet(s,v) {
       s.self?.action === 'cross' ? [] : s.entities.filter((e) => e.kind === 'player' && e.id !== s.id)
     return `<div class="fleet-spread"><div class="assembly">
       <div>${shipImg(2)}${shipImg(3)}${shipImg(4)}</div>
-      <div><small>战术网络　/　临时编组</small><h3>申领舰队通信频段</h3></div></div>
+      <div><small>战术网络　/　临时编组</small><h3>与其他飞行员组队</h3></div></div>
       ${inset(
-        `<p>与同伴输入相同代号即可跨星系组队。最多 12 人，知道代号的飞行员均可加入。下线后自动退队。</p>
+        `<p>输入代号可加入开放舰队。代号未被占用时，将新建一支最多 12 人的开放舰队。下线后自动退队。</p>
       <form class="line" data-form="fleet"><input id="fleetName" maxlength="14" placeholder="舰队代号" aria-label="舰队代号" required autocomplete="off"><button class="btn primary" ${crewWarning(s) ? 'disabled':''}>加入舰队</button></form><p class="seat-limit">${crewWarning(s)||'加入、离开或更换舰队后需交接 10 秒。'}</p>` +
+          musterHint(s) +
           (s.features?.rally ? go('tasks','作战行动 · 寻找舰队',{tab:'operations',opFamily:'rally'},'small'):'') +
           (s.features?.fleetAid ? '<a class="btn small" href="/clinic.html" target="_blank" rel="noopener noreferrer">飞行学院 · 单人救援演练 ↗</a>' : '') +
           section('同场飞行员', tab('beacon', '查看全部 ' + icon('right', 14), 'text')) +
@@ -109,8 +111,9 @@ function fleet(s,v) {
       '舰队　' + esc(f.code),
       icon('fleet', 36),
       button('roster', '刷新位置', {}, 'small'),
-      ordered.length + ' / 12 名飞行员',
+      ordered.length + ' / ' + (s.muster?.code === f.code ? s.muster.limit : 12) + ' 名飞行员',
     ) +
+      musterHint(s) +
       (s.features?.fleetCalls ? button('callDesk', icon('flag', 15) + ' 报靶记录', {}, 'small') + '　' : '') +
       (s.features?.fleetAid ? button('aidWatch', icon('rescue', 15) + ' 舰队支援 · Shift+J', {}, 'small') + '　' : '') +
       (s.features?.wing
@@ -147,7 +150,7 @@ function fleet(s,v) {
 }
 function player(s, e) {
   return `<div class="contactrow">${row(shipImg(e.class || 0), personalLabel(s, e.id) + esc(e.name), vehicleSpec(s.catalog, e.class || 0).name + (e.badge ? '　[' + esc(e.badge) + ']' : ''))}
- <span>${e.docked ? '已停靠' : dist(e.distance)}</span>${go('inspect', '档案', { target: e.id }, 'text small')}${markTool(s, e.id, e.name)}${mailTo(e.id, e.name)}</div>`
+ <span>${e.docked ? '已停靠' : dist(e.distance)}</span>${go('inspect', '档案', { target: e.id }, 'text small')}${inviteLink(s, e.id, e.name)}${markTool(s, e.id, e.name)}${mailTo(e.id, e.name)}</div>`
 }
 function around(s) {
   const crew = s.entities
@@ -245,6 +248,7 @@ export function contactTools(s, id, name) {
   return (
     cmd(follow ? '取消关注' : '关注', communication(follow ? 'unfollow' : 'follow', id), 'text small') +
     cmd(mute ? '解除屏蔽' : '屏蔽', communication(mute ? 'unmute' : 'mute', id), 'text small') +
+    inviteLink(s, id, name) +
     markTool(s, id, name)
   )
 }
@@ -358,6 +362,7 @@ function mail(s, v) {
   )
 }
 export function render(s, v) {
+  if (v.tab === 'muster') return musterPanel(s, v)
   if (v.tab === 'wing') return wingPanel(s, v)
   if (v.tab === 'meeting') return meetingPanel(s, v)
   if (v.tab === 'roster') return fleet(s,v)
@@ -376,6 +381,7 @@ export function render(s, v) {
   }
 }
 export function submit(form, ctx) {
+  if (form === 'musterSettings' || form === 'musterApply') return musterSubmit(form, ctx)
   const { s, v, update, commit, toast, send } = ctx
   if (form === 'fleet'&&crewWarning(s)) return toast(crewWarning(s))
   if (form === 'fleet') return send('fleet', { text: $('#fleetName').value.trim() })
@@ -407,6 +413,7 @@ export function after(ctx) {
   }
 }
 export function action(op, d, ctx) {
+  if (op === 'muster') return musterAction(d, ctx)
   const { s, v, send, close, commit, need, confirm } = ctx
   if(v.page==='guild'&&v.tab==='campaign'&&['warHop','warAim'].includes(op))return campaignClick(op,d,ctx)
   if (v.tab === 'wing' && ['wingUndock', 'sail'].includes(op)) return wingAction(op, d, ctx)

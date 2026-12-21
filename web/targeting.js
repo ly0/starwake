@@ -1,3 +1,4 @@
+import { canRecruit } from './muster.js'
 import { stationIssue, stationReadout, canMeasurePort } from './stationpass.js'
 import { portSignal, portWorker } from './harborcraft.js'
 import { pilotingPod } from './capspec.js'
@@ -477,6 +478,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       menu.hidden = true
       const contact = entity(menu.dataset.id)
       if (!contact) return
+      if (op === 'crewInvite') return act(op, menu.dataset.id)
       select(menu.dataset.id, menu.dataset.preserve === 'true')
       if (op === 'postIntel' || op === 'citadelDock' || op === 'citadelVisit' || op === 'citadelRename') {
         const ref = ticketOf(contact)
@@ -644,6 +646,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       opts.push(['escort', '加入护航编队', 'orbit'], ['shieldConvoy', '传输护盾 · C', 'shield'])
     if (!s.self.docked && !e.docked && vesselID(e) >= 0) opts.push(['parallel', '并航仪 · Alt + R', 'ruler'])
     if (e.kind === 'player') opts.push(['inspect', '飞行员档案', 'player'])
+    if (e.kind === 'player' && canRecruit(s, id))
+      opts.push(['crewInvite', s.fleet.code ? '邀请加入舰队' : '组队邀请', 'fleet'])
     if (npcHull(vesselID(e))) opts.push(['inspect', '舰影档案 · P', 'ship'])
     if (s.self.docked) opts.push(['market', '星港市场'], ['undock', '离港'])
     if (s.features?.fleetAid && e.kind === 'player' && id !== s.id && s.fleet.members?.some(q => q.id === id))

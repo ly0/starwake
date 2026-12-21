@@ -1,3 +1,4 @@
+import { canRecruit } from './muster.js'
 import { coolingBerth } from './berthwatch.js'
 import { icon, escapeHTML as esc, dist } from './icons.js'
 import { personalLabel, personalMark } from './relations.js'
@@ -152,6 +153,7 @@ const entry = (s, a, entity, reading) => {
       <span class="veil-tags">${flag ? `<em style="color:${rule.officialTone || rule.tone}">${esc(flag)}</em>` : ''}${mark}</span>
       ${icon('info', 13)}
     </button>` : ''}
+    ${canRecruit(s,a.id) ? `<button type="button" data-veil="invite" title="邀请${name}组队" aria-label="邀请${name}组队">${icon('fleet',16)}</button>` : ''}
     ${own ? '' : `<button type="button" data-veil="mail" title="写信给${name}" aria-label="写信给${name}">${icon('mail', 16)}</button>`}
   </div>`
 }
@@ -271,6 +273,8 @@ export function localDesk(s, { panel, select, send, toast }) {
       return
     }
     if(!who)return toast('这位飞行员已离开本地',false)
+    if(op==='invite')return canRecruit(s,target) ?
+      panel.open('fleet',{tab:'muster',candidate:target,who:who.name,msPage:'invite'}):toast('无法邀请这名飞行员',false)
     if(op==='mail')return panel.open('mail',{tab:'write',target,name:who.name})
     if(op==='guest'){
       if(s.me?.docked && s.entities.some(e=>visible(e)&&e.docked&&e.id===target))
