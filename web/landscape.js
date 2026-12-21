@@ -28,6 +28,7 @@ import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
+import { cloudPass } from './billow.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
@@ -70,6 +71,7 @@ export async function landscape(canvas, chart, kin, quality) {
   if (rain) drops.add(rain.root)
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
+  const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
   const land = wilderness(c, gl, detail, stones, U.storm)
   scene.add(land.root)
@@ -183,6 +185,7 @@ export async function landscape(canvas, chart, kin, quality) {
       gl.compileAsync(wing.root, cam, scene),
       height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
       height < reliefCeiling && gl.compileAsync(veil, cam),
+      height < reliefCeiling && clouds.prepare(gl, cam),
     ])
     // Upload the decoded images while the first programs are linking.
     for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
@@ -506,7 +509,7 @@ export async function landscape(canvas, chart, kin, quality) {
     if (writeWater) ring.surface.material.depthWrite = true
     gl.render(sky, cam)
     gl.render(scene, cam)
-    if (backdrop.cloud.visible) gl.render(veil, cam)
+    clouds.paint(gl, cam, fine)
     // Keep near drops over the distant clouds while testing the ground and water depth.
     if (rain?.root.visible) gl.render(drops, cam)
     lighting?.present(cam, U, a, h, t, blend)
@@ -555,6 +558,7 @@ export async function landscape(canvas, chart, kin, quality) {
       ring.dispose()
       stones?.dispose()
       craft.dispose()
+      clouds.dispose()
       backdrop.dispose()
       hull.shock.dispose()
       for (const part of hull.pieces) part.geometry.dispose()

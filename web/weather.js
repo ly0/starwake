@@ -4,10 +4,34 @@
 import { frontTerms } from './rainfield.js'
 
 export const weatherField = `
+uniform highp sampler3D cloudBody;
+uniform float hasCells;
 uniform vec4 rainFront;
 uniform vec4 storm;
 uniform vec3 cloudTrack;
 uniform vec2 rainBelt;
+
+vec3 lowSun(vec3 ray,float dip){
+   float lift=smoothstep(-.146,.031,daylight.y+dip);
+   float glare=.043/max(.028,length(ray-daylight)+.004);
+   return vec3(1.,.748,.46)*glare*lift*(1.-storm.y*.97)*(.55+.45*smoothstep(-.21,.0,daylight.y));
+}
+
+vec3 afterglow(vec3 col,vec3 ray,float depth){
+  // Sunlight still travels through a long column of air immediately
+  // below the geometric limb. Keep the bloom across the tangent,
+  // never the occulted stellar disc. Nearby peaks occlude both.
+  if(hasCells>.5&&depth>14000.){
+     float y=max(0.,heightEye);
+     float dip=sqrt(y*(worldR*2.+y))/(worldR+y);
+     float angle=max(0.,-ray.y-dip);
+     float depthAir=smoothstep(14000.,46800.,depth)*(1.-smoothstep(8600.,27800.,y));
+     float streak=exp(-angle*28.)*depthAir;
+     col=mix(col,mist,streak)+lowSun(ray,dip)*streak;
+  }
+  return col;
+}
+
 float humidity(vec3 delta){
   vec4 q = rainFront + vec4(
     dot(delta,vec3(${frontTerms[0]})),
@@ -47,14 +71,62 @@ float banks(vec3 q) {
   return .265*front+.244*fold+.252*roll+.239*cell;
 }
 `
+const billows = `
+// A rising cell expands as it climbs. Moist air forms broad flat
+// bottoms. Individual tops are lifted by larger lobes, then eroded at
+// three successively smaller scales. All coordinates are planet fixed.
+vec3 billow(vec3 q,float h,float rain,float lod){
+  float bank=banks(q);
+  float bend=weatherNoise(q*.217+2.414);
+  vec3 p=q*.114+vec3(.061*bank,.127*bend,.076*bank);
+  vec2 bud=textureLod(cloudBody,p,lod).rg;
+  vec2 lump=textureLod(cloudBody,q.yzx*.311+bud.g*.042,lod+.13).rg;
+  float root=.082+.023*(bend-.5)+.043*(bud.r-.48);
+  float support=smoothstep(.28,.698,bank+.28*rain);
+  float crown=.173+.511*support+.418*(bud.r-.459)+.078*lump.r;
+  float height=clamp((h-root)/max(.12,crown-root),0.,1.);
+  float foot=smoothstep(root-.037,root+.092,h);
+  float head=1.-smoothstep(crown-.182,crown+.047,h);
+  float edge=foot*head;
+  float mass=.609*bank+.211*bud.r+.086*bud.g+.094*lump.r;
+  float column=(mass+.179*rain-.116*height*height)-.273*(1.-edge);
+  return vec3(column,edge,height);
+}
+
+float skyShade(vec3 q,float h,float rain,float mip){
+  if(h<=.014||h>=.982)return 0.;
+  vec3 b=billow(q,h,rain,mip);
+  return b.y*smoothstep(.48,.589,b.x);
+}
+`
 export const cloudShadow =
   weatherField +
+  billows +
   `
 float sunCover(vec3 offset){
   if(groundAir<.03||daylight.y<=.03)return 0.;
   vec3 hit=offset+vec3(cameraPosition.x,heightEye+worldR,cameraPosition.z);
   float r=length(hit);
   float b=dot(daylight,hit);
+  if(hasCells>.5){
+    // Integrate three broad slices of the very same banks that the
+    // sun crosses in the sky. The spherical intersections also work
+    // near sunrise. Filter below the projected height of the cumulus.
+    float optical=0.;
+    for(int i=0;i<3;i++){
+      float alt=3470.+float(i)*860.;
+      float span=(worldR+alt-r)*(worldR+alt+r);
+      if(span<=0.)continue;
+      vec3 point=hit+daylight*(span/max(1.,sqrt(b*b+span)+b));
+      float h=(alt-2770.)/4690.;
+      float layer=skyShade(weatherPoint(point),h,ceiling(point),1.437);
+      optical+=layer;
+    }
+    // Heavy overcast has already extinguished most of the key light.
+    // Preserve the diffuse skylight under a continuous cloud deck.
+    float direct=1.-.885*storm.y;
+    return direct*smoothstep(.036,.93,1.-exp(-optical*.94))*smoothstep(.03,.22,daylight.y)*abundance();
+  }
   float span=max(0.,(worldR+4870.-r)*(worldR+4870.+r));
   float lengthToCloud=span/max(1.,sqrt(b*b+span)+b);
   vec3 path=daylight*lengthToCloud;
@@ -81,7 +153,18 @@ vec2 band(vec3 eye,vec3 ray,float h){
 export const cumulus =
   weatherField +
   shellRay +
+  billows +
   `
+float fluffy(vec3 q,float h,float rain,float mip){
+  if(h<=.014||h>=.982)return 0.;
+  vec3 stormCell=billow(q,h,rain,mip);
+  if(stormCell.x<.368)return 0.;
+  vec2 small=textureLod(cloudBody,q.zxy*.817+stormCell.z*.023,mip+.07).rg;
+  float hooks=textureLod(cloudBody,q*2.404+small.g*.054,mip+.72).r;
+  float curl=.068*(small.r-.49)+.033*(small.g-.49)+.027*(hooks-.49);
+  float detail=stormCell.x+curl;
+  return stormCell.y*smoothstep(.486,.584,detail);
+}
 float vapour(vec3 q,float h,vec3 detail,float rain){
   if(h<=.046||h>=.921)return 0.;
   float base=smoothstep(.046,.239,h);
@@ -118,6 +201,7 @@ void main(){
   // grain crawling across the cloud when the camera turns.
   float extent=end-begin;
   float steps=mix(24.,52.,smoothstep(5200.,27000.,extent));
+  if(hasCells>.5)steps=mix(33.,63.,smoothstep(5300.,28000.,extent));
   float slice=extent/steps;
   vec3 detail=1.-smoothstep(vec3(.275,.13,.041),vec3(1.08,.61,.244),vec3(slice*.00045));
   float forward=-(viewMatrix*vec4(ray,0.)).z;
@@ -133,16 +217,52 @@ void main(){
   float alpha=0.;
   vec3 dir=globalFrame*daylight;
   vec3 light=daylight*590.;
-  for(int i=0;i<52;i++){
+  float grainShift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+  for(int i=0;i<63;i++){
     if(float(i)>=steps)break;
     float span=slice*min(1.,steps-float(i));
     float l=begin+float(i)*slice+.5*span;
+    if(hasCells>.5){
+       float u=(float(i)+.5*min(1.,steps-float(i)))/steps;
+       float k=mix(.21,.78,smoothstep(6500.,46000.,extent));
+       span*=1.+k*(2.*u-1.);
+       l=begin+extent*mix(u,u*u,k)+span*grainShift*.83;
+    }
     vec3 p=eye+ray*l;
     float height=(length(p)-worldR-base)/(top-base);
     vec3 q=weatherPoint(p);
     float rain=ceiling(p);
-    float rho=vapour(q,height,detail,rain);
+    float mip=clamp(log2(max(.12,span*.00157)),0.,3.);
+    float rho=hasCells>.5?fluffy(q,height,rain,mip):vapour(q,height,detail,rain);
     if(rho>.002){
+      if(hasCells>.5){
+        float dz=daylight.y/4.69;
+        float near=skyShade(q+dir*.245,height+.245*dz,rain,mip+.25);
+        float mid=skyShade(q+dir*.766,height+.766*dz,rain,mip+.88);
+        float far=skyShade(q+dir*1.982,height+1.982*dz,rain,mip+1.42);
+        float optical=.49*rho+1.55*near+2.22*mid+3.21*far;
+        float clear=exp(-optical*.883);
+        float penumbra=exp(-optical*.26);
+        float flux=.42*penumbra+.58*clear;
+        float powder=1.-exp(-5.3*rho);
+        float lift=smoothstep(.04,.61,height);
+        float lightness=clamp(.092+.34*lift+.64*flux+.148*powder+.132*(rho-near),0.,1.);
+        vec3 ambient=mix(mist*vec3(.421,.496,.603),mix(mist,upper,.2),.13+.52*lift);
+        vec3 scatter=beam*(.961+.12*lift);
+        vec3 shade=mix(ambient,scatter,lightness);
+        float sunward=keep(dot(daylight,ray));
+        float glare=.17*pow(sunward,17.)+.53*pow(sunward,117.);
+        shade+=beam*(glare+.166*glow)*penumbra*(1.-.81*rho);
+        shade=mix(shade,vec3(.78,.87,1.)*dot(shade,vec3(.28,.61,.11))*(.84+.194*lift),rain*.7);
+        // A soft shoulder keeps the illuminated tops separated in SDR.
+        vec3 shoulder=max(shade-.847,vec3(0.));
+        shade-=shoulder-.153*(1.-exp(-shoulder*6.536));
+        float coverage=(1.-exp(-rho*span*.00176))*(1.-alpha);
+        result+=coverage*shade;
+        alpha+=coverage;
+        if(alpha>.991)break;
+        continue;
+      }
       float h=(length(p+light)-worldR-base)/(top-base);
       float shadow=vapour(q+dir*.59,h,detail,rain);
       float edge=keep(.698+(.39*rho-shadow)*.856);
@@ -163,6 +283,7 @@ void main(){
   vec3 wash=result/max(.0001,alpha);
   float slant=begin/max(4200.,heightEye-3500.);
   float fog=1.-exp(-mix(begin*.000025,.134*slant,smoothstep(3600.,19000.,heightEye)));
+  if(hasCells>.5)fog=max(fog,(1.-exp(-begin*.000018))*smoothstep(5000.,16500.,begin));
   wash=mix(wash,mix(mist,upper,.101*stretch),fog);
   // Near the horizon, light scattered by the precipitation between
   // the eye and the cloud base also covers the furthest visible ridges.
@@ -170,5 +291,6 @@ void main(){
   wash=mix(wash,mist,curtain*.947);
   float cutoff=(1.-smoothstep(82000.,153000.,heightEye))*(1.-smoothstep(limit*.56,limit,begin));
   gl_FragColor=vec4(wash,alpha*abundance()*cutoff);
+  if(hasCells>.5)gl_FragColor.rgb*=gl_FragColor.a;
 }
 `

@@ -529,7 +529,7 @@ function bedMaterial(shared) {
              if(storm.x>.01 && puddle>.01 && width<.086)
                gl_FragColor.rgb+=sky*puddle*rainWaves(weatherGrain(localHit+cameraPosition).xy,starTime,storm.x,width)*.51;
           }
-          gl_FragColor.rgb=overland(gl_FragColor.rgb,distanceToEye);
+          gl_FragColor.rgb=afterglow(overland(gl_FragColor.rgb,distanceToEye),normalize(localHit),distanceToEye);
           gl_FragColor.a*=footprint(distanceToEye);
           // The liquid sheet covers its bed. Drawing both with the same
           // partial alpha produces a second, dark outline of every coast.
@@ -784,7 +784,7 @@ void main(){
       if(meter<.086)color+=.5*baseLight*rainWaves(weatherGrain(eyeDiff+cameraPosition).xy,starTime,storm.x,meter);
    }
    color*=1.-.43*sunCover(eyeDiff);
-   color=overland(color,dist);
+   color=afterglow(overland(color,dist),normalize(eyeDiff),dist);
    gl_FragColor=vec4(color,filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
 }
 `

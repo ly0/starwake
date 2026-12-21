@@ -14,6 +14,7 @@ import { pastureFlight } from './pastureflight.mjs'
 import { facets } from './outcrop.mjs'
 import { checkCoverage, airSweep } from './aircolumn.mjs'
 import { formationFlight } from './formationflight.mjs'
+import { skyFlight } from './skyflight.mjs'
 import { checkStream, entryPixels } from './entryflow.mjs'
 import { cameraSurvey } from './chase.mjs'
 import { chartSpan } from '../web/heightfield.js'
@@ -164,6 +165,15 @@ await game(
     for (const pair of strata) assert.ok(pair.share < 0.001 && pair.avg < 0.6, JSON.stringify(pair))
     console.log({ arrival, layers: strata.length, change: Math.max(...strata.map((p) => p.share)) })
     checkStream(chart)
+    const sky = await p.evaluate(skyFlight, chart)
+    console.log({ sky })
+    assert.equal(sky.failures, 0)
+    assert.equal(sky.buffers, 0)
+    assert.equal(sky.resumed, 0)
+    assert.equal(sky.afterResize, 0)
+    assert.ok(sky.cover > 0.22 && sky.cover < 0.88)
+    assert.ok(sky.turned > 10 && sky.slow < 0.5 && sky.moved > 10 && sky.rain > 20)
+    assert.ok(sky.coarse < 4)
     const formation = await p.evaluate(formationFlight, chart)
     console.log({ formation })
     assert.deepEqual(formation, [16, 13, 16, 1, 1, 0, 0, 1, 2, 0])

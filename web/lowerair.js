@@ -3,6 +3,7 @@
 // retain the outline of a distant sphere without losing the landing feet.
 import * as T from 'three'
 import { cumulus, weatherField, shellRay } from './weather.js'
+import { cloudVolume } from './billow.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
 import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
@@ -134,7 +135,8 @@ vec3 stellar(vec3 ray,vec3 gd){
  nebula*=1.-smoothstep(.918,1.,abs(gd.y));
  float den=smoothstep(.0,.58,luma(nebula));
  float stars=sparkle(uv*vec2(2743.,1371.))+.35*sparkle(uv*vec2(4314.,2157.));
- vec3 black=vec3(.009,.015,.024)+nebula*(.34+.145*den)+stars*vec3(.95,.936,1.);
+ float skyDay=smoothstep(-.24,.146,daylight.y)*groundAir*(1.-smoothstep(14800.,74300.,heightEye));
+ vec3 black=vec3(.009,.015,.024)+(nebula*(.34+.145*den)+stars*vec3(.95,.936,1.))*(1.-skyDay);
  if(lookMoon>.5){
    float t=dot(moonRay,ray);
    vec3 p=t*ray-moonRay;
@@ -278,7 +280,7 @@ void main(){
  vec3 col=stellar(ray,gd);
  if(depth>0.){
     vec3 n=normalize(eye+depth*ray);
-    col=dayside(ray,n,depth,eye);
+    col=afterglow(dayside(ray,n,depth,eye),ray,depth);
  }else{
     float miss=length(cross(eye,ray))-worldR;
     vec3 highView=upperSky(col,ray,eye,miss);
@@ -296,6 +298,14 @@ void main(){
     col=mix(col,mist,hazeLine*groundAir);
     float sun=length(ray-daylight),dist=sun/max(.0027,solarSize);
     col+=vec3(1.,.748,.46)*(.043/max(.012,sun+.004))*(.55+.45*light);
+    if(hasCells>.5){
+       // Match the colour at the very same tangent used in the
+       // heightfield and sphere. The photosphere remains a hard disc.
+       float y=max(0.,heightEye);
+       float dip=sqrt(y*(worldR*2.+y))/(worldR+y);
+       float joinAir=(1.-smoothstep(.0,.033,abs(ray.y+dip)))*(1.-smoothstep(8600.,27800.,y));
+       col=mix(col,mist+lowSun(ray,dip),joinAir);
+    }
     col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.;
     if(kind==3.){
        vec3 dir=ray/max(.14,ray.y+.05);
@@ -349,6 +359,7 @@ export async function groundPictures(c, kin) {
   const scene = environment(c.chart.sector)
   const names = [scene.sky, worlds[c.terrain].map]
   if (kin) names.push(worlds[kin.terrain].map)
+  const clouds = cloudVolume(c)
   await Promise.all(
     [...new Set(names)].map(async (name) => {
       const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
@@ -358,8 +369,10 @@ export async function groundPictures(c, kin) {
       atlas[name] = image
     }),
   )
+  const cloudMap = await clouds
   const grain = turbulence(c.seed)
   return {
+    cloudMap,
     sky: atlas[scene.sky],
     ground: atlas[names[1]],
     moon: atlas[names[2]] || atlas[names[1]],
@@ -368,6 +381,7 @@ export async function groundPictures(c, kin) {
     kin,
     dispose() {
       for (const t of Object.values(atlas)) t.dispose()
+      cloudMap?.dispose()
       grain.dispose()
     },
   }
@@ -396,6 +410,8 @@ export function airLight(c, assets) {
     starTime: { value: 0 },
     rainFront: { value: new T.Vector4(0, 0, 0, 0) },
     storm: { value: new T.Vector4(0, 0, 0, 0) },
+    cloudBody: { value: assets.cloudMap },
+    hasCells: { value: assets.cloudMap ? 1 : 0 },
     cloudTrack: { value: new T.Vector3() },
     rainBelt: { value: new T.Vector2() },
     rippleAt: { value: new T.Vector3() },
