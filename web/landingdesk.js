@@ -4,7 +4,7 @@ import { icon, escapeHTML as esc } from './icons.js'
 import {
   action,
   available,
-  closestSpecies,
+  observationTarget,
   embark,
   helpCard,
   setPreload,
@@ -631,10 +631,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'observe') {
       if (blocked(key)) return
       if (observer) return follow()
-      const focus = state.target >= 13 && state.target < 19 ? state.target - 13 : undefined
-      const candidate = closestSpecies(plan.chart, state, focus) || closestSpecies(plan.chart, state)
-      if (!candidate || deltaView(view, state, candidate) > 2500)
-        return warn('请在低空接近至 2.5 km 内 · Y 追踪，R 引导')
+      const candidate = observationTarget(plan.chart, state)
+      if (!candidate) return warn('请在低空接近至 2.5 km 内 · Y 追踪，R 引导')
       follow(candidate)
       return
     }

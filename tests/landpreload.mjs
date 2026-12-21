@@ -130,6 +130,8 @@ await game(
       early: ['低空飞行', true, '000°'],
       alert: ['飞行中 · 地表更新', true, '090°'],
       clear: true,
+      observing: ['观察区 · 地表更新', true, '090°'],
+      returning: ['返回本舰 · 地表更新', true, '090°'],
       ready: ['低空飞行', false, '090°'],
     })
     assert.deepEqual(errors, [])
@@ -167,8 +169,13 @@ async function recoveryLabel() {
     const rose = rect('.da-bearing')
     const clear =
       place.width > 0 && rose.width > 0 && place.bottom <= rose.top && place.right <= rect('.da-actions').left
-    hud.draw(state, view, 1.3, false)
-    return { early, alert, clear, ready: status() }
+    hud.draw(state, view, 1.3, 1, 220)
+    const observing = status()
+    view.observed = () => 1
+    hud.draw(state, view, 1.4, false, 320)
+    const returning = status()
+    hud.draw(state, view, 1.5, false)
+    return { early, alert, clear, observing, returning, ready: status() }
   } finally {
     hud.dispose()
     panel.remove()

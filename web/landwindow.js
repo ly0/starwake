@@ -233,6 +233,21 @@ export function landWindow(c, zone, previous) {
     }
     ground.request(gx, gz, false, capacity)
   }
+  // When hovering over a selected habitat, send one off-centre page
+  // on idle queues. Keep the current view bound. On receipt the normal
+  // bounded histories serve both endpoints without extra workers.
+  function scout(at) {
+    if (typeof Worker === 'undefined' || ground.failed() || plants.failed() || grass.failed()) return
+    if (ground.pending() || plants.pending() || grass.pending()) return
+    const [x, z] = planePoint(plane, c.R, at)
+    if (!forecast.covers(x, z)) ground.request(x, z, false)
+    const u = standIndex(x),
+      v = standIndex(z)
+    if (!stands.has(u, v)) plants.request(u, v, false)
+    const i = vergeIndex(x),
+      j = vergeIndex(z)
+    if (!meadows.has(i, j)) grass.request(i, j, false)
+  }
   function sample(at, { detail, close, force, track, finalRange, target }, center, warming = false) {
     // Keep synchronous fallback sampling on the visible path only.
     if (track?.background && (ground.failed() || plants.failed() || grass.failed())) return null
@@ -436,6 +451,7 @@ export function landWindow(c, zone, previous) {
         if (d > vergeEdge - vergeReach + (live ? turf.buffer || 0 : -vergeSize)) return
       }
     }
+    if (!force && !warming && !track?.background && track?.sight && detail && close) scout(track.sight)
     visiblePage = renderWindow(terrain, aim[0], aim[1], visiblePage)
     return { terrain: visiblePage, green, turf, focus: aim }
   }

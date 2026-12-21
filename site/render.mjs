@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>编队折航与阵型领航</h2><p>从白鹿庭医研院出发，带十一艘僚舰以箭阵飞抵星门。调转航向，保持相对位置返航。</p></div>${linkArrow(guide('array-317'),'查看十二舰试航')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>林间观察与地表预载</h2><p>降落在雾杉谷，走近林间的梳冠麋。拖动对照图，看看切换镜头时动物脚边的草地。</p></div>${linkArrow(guide('glade-318'),'查看林地对照图')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

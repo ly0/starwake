@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { observationTarget } from './flightcards.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
@@ -82,7 +83,9 @@ export async function landscape(canvas, chart, kin) {
     prepared = false,
     previous = 0,
     lastAt,
+    displayedObserver = 0,
     prefetched,
+    pendingSubject,
     recoverUntil,
     lastProbe
   let tilt = 0,
@@ -198,7 +201,9 @@ export async function landscape(canvas, chart, kin) {
   }
   function groundTrack(state, preload, dt, follow) {
     const speed = state.phase === 'air' || state.phase === 'entry' ? state.groundSpeed : 0
+    const resting = state.phase === 'ground' || (state.phase === 'air' && speed < 0.5)
     return {
+      sight: !follow && resting && state.life?.length && observationTarget(chart, state, !!preload)?.at,
       focus: state.focus,
       preload,
       phase: state.phase,
@@ -229,7 +234,11 @@ export async function landscape(canvas, chart, kin) {
       h = focus.height
     const elapsed = Math.max(0, t - previous)
     const dt = Math.min(0.15, elapsed)
-    const first = previous === 0 || options.cut
+    const subject = follow?.id || 0
+    // A wildlife cut can jump further than a complete ground window in
+    // one frame, in either direction and without a gap on the flight clock.
+    const switching = !!lastAt && subject !== displayedObserver
+    const first = previous === 0 || options.cut || switching
     // A suspended main thread can draw once at its old fix before the
     // queued packets arrive. Detect the gap on the flight clock even
     // if the frame itself is short. A normal turn never enters this path.
@@ -244,19 +253,26 @@ export async function landscape(canvas, chart, kin) {
       state.ref === lastAt.ref &&
       state.tick - lastAt.tick > 2 &&
       rangeBearing(lastAt.at, a, c.R).range > morphLo * pitch(0)
-    if (jumped) {
+    if (jumped || (switching && !options.force && c.solid && h < 6700)) {
       // A tab can keep receiving fixes even while its workers are stalled.
-      // Check actual coverage before moving the view. Request the hull
-      // first, track it while waiting, and stop at the worker age limit.
-      recoverUntil ??= t + maxSampleAge
+      // Check coverage at the actual subject and follow it while waiting.
+      // A new target has its own deadline even if it replaces a pending cut.
+      if (pendingSubject !== subject) {
+        pendingSubject = subject
+        recoverUntil = t + maxSampleAge
+        lastProbe = undefined
+      }
       const step = lastProbe == null ? 0 : Math.min(0.4, Math.max(0, t - lastProbe))
       lastProbe = t
-      if (t < recoverUntil && ring.prefetch(a, h, groundTrack(state, options.preload, step), true) === false)
-        return false
+      if (t < recoverUntil) {
+        const request = groundTrack(state, options.preload, follow ? 0 : step, follow)
+        if (ring.prefetch(a, h, request, true) === false) return false
+      }
     }
-    recoverUntil = lastProbe = undefined
+    pendingSubject = recoverUntil = lastProbe = undefined
     previous = t
     lastAt = focus
+    displayedObserver = subject
     prefetched = null
     const approach = h >= 13000 ? smooth((h - 13000) / 100000) : 0
     const through = smooth((h - 166) / 3500)
@@ -416,6 +432,7 @@ export async function landscape(canvas, chart, kin) {
     project,
     observe,
     getAnchor: () => lastAt,
+    observed: () => displayedObserver,
     terrainStatus: ring.status,
     soundings: ring.survey,
     groundReady: () => !c.solid || ring.ready(),

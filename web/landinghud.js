@@ -384,10 +384,10 @@ export function landingHUD(box, plan) {
     rail = $('.da-rail')
   const sticks = [...box.querySelectorAll('[data-stick]')]
   let sample = 0,
-    recovering = false,
+    recovering = '',
     phase
   function showPhase() {
-    put('phase', recovering && box.dataset.phase === 'air' ? '飞行中 · 地表更新' : phase)
+    put('phase', recovering || phase)
   }
   function showLeg(s, leg) {
     const fresh = box.dataset.phase !== s.phase || program.hidden
@@ -588,10 +588,15 @@ export function landingHUD(box, plan) {
       // radar and terrain profile live, and skip notices for fast replies.
       const waiting = deferredMs != null
       if (scope.hidden !== waiting) scope.hidden = waiting
-      const showRecovery = waiting && deferredMs >= flightTickMs
-      if (recovering !== showRecovery) {
-        recovering = showRecovery
-        $('.da-place').classList.toggle('da-recovering', recovering)
+      let label = ''
+      if (waiting && deferredMs >= flightTickMs) {
+        if (observing) label = '观察区 · 地表更新'
+        else if (view.observed?.()) label = '返回本舰 · 地表更新'
+        else if (s.phase === 'air') label = '飞行中 · 地表更新'
+      }
+      if (recovering !== label) {
+        recovering = label
+        $('.da-place').classList.toggle('da-recovering', !!recovering)
         showPhase()
       }
       if (observing || waiting) hits.length = 0

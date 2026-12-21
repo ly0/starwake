@@ -468,5 +468,9 @@ export function clipQueue() {
     active = p
     return p
   }
-  return { reset, needed, next, push, take }
+  function covers(x, z) {
+    const has = (p) => !miss(p.bounds, x, z)
+    return (active && has(active)) || recent.some(has) || waiting.some(has)
+  }
+  return { reset, needed, next, push, take, covers }
 }
