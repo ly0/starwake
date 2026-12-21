@@ -5,7 +5,7 @@ import { groundCourse } from '../web/downlook.js'
 import { flightTickMs } from '../web/flightbuffer.js'
 import { chartworld } from './chartworld.mjs'
 import { Crust } from '../web/crust.js'
-import { alternatingHelm, boostTrack, positions } from './flightpair.mjs'
+import { alternatingHelm, boostTrack, positions, unevenTimes } from './flightpair.mjs'
 import { landWindow } from '../web/landwindow.js'
 import {
   fromPlane,
@@ -265,7 +265,7 @@ function fly(
 
 // Replay the same server fixes used in the camera tests. Only worker
 // delivery is synthetic. Hold the initial hover for the first survey.
-function fromHover(c, frames, hz, preload, result) {
+function fromHover(c, frames, hz, preload, result, times) {
   const at = frames[0].at
   const grid = gridBasis(at)
   const air = landWindow(c, at)
@@ -274,7 +274,8 @@ function fromHover(c, frames, hz, preload, result) {
     meadow = 0
   pending = []
   for (let i = first; i < frames.length; i++) {
-    now = i * (1000 / hz) + 1000
+    const dt = times && i > 0 ? (times[i] - times[i - 1]) / 1000 : 1 / hz
+    now = (times && i >= 0 ? times[i] : i * (1000 / hz)) + 1000
     pending = pending.filter(deliver)
     const s = frames[Math.max(i, 0)]
     const track =
@@ -284,14 +285,14 @@ function fromHover(c, frames, hz, preload, result) {
             preload,
             phase: s.phase,
             boost: s.boost,
-            dt: i === first + 1 ? 0 : 1 / hz,
+            dt: i === first + 1 ? 0 : dt,
             speed: s.groundSpeed,
             side: s.side,
             course: groundCourse(s, c),
           }
     const low = s.height < 2500 && (c.terrain === 7 || c.terrain === 0)
     if (low && (s.height < vergeCeiling + 650 || s.height - c.level(s.at) < 650)) meadow = 1.5
-    else meadow = s.height >= 2500 ? 0 : Math.max(0, meadow - 1 / hz)
+    else meadow = s.height >= 2500 ? 0 : Math.max(0, meadow - dt)
     const page = air.sample(s.at, { track, detail: true, close: meadow > 0 }, center)
     if (!page) {
       assert.ok(i < 0 && !center, 'Lost the ground on departure')
@@ -322,30 +323,44 @@ function fromHover(c, frames, hz, preload, result) {
   assert.ok(pending.every(({ worker }) => worker.closed))
 }
 
-async function fieldPasses(all) {
+async function fieldPasses(all, jitter) {
   const regular = peak
   peak = [0, 0, 0]
   lag = 1250
   ordered = true
-  const rates = all
-    ? [5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 20, 24, 27, 30, 40, 45, 60, 90, 120]
-    : [5, 15, 18, 30, 60]
-  for (const name of ['trail', 'redsalt', 'lava', 'ice', 'ocean', 'rock', 'valley', 'coast']) {
+  const sweep = jitter && all
+  const rates = sweep
+    ? [5, 6, 7, 8, 9, 10, 12, 15, 18, 24, 30, 45, 60, 90]
+    : jitter
+      ? [5, 6, 7, 8, 10, 12, 15, 18, 24, 30, 48, 60, 90]
+      : all
+        ? [5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 20, 24, 27, 30, 40, 45, 60, 90, 120]
+        : [5, 15, 18, 30, 60]
+  // Fast climbs over rock and ice consume the widest reserve.
+  const sites = sweep
+    ? ['rock', 'ice']
+    : ['trail', 'redsalt', 'lava', 'ice', 'ocean', 'rock', 'valley', 'coast']
+  for (const name of sites) {
     const { chart, routes } = await chartworld(name === 'trail' ? 'cameraProof' : 'cameraProof/' + name)
     const c = new Crust(chart)
     assert.equal(routes.length, name === 'trail' || name === 'redsalt' ? 192 : 48)
     const result = { flights: 0, frames: 0, ground: 0, trees: Infinity, grass: Infinity }
     for (const hz of rates) {
-      for (const route of routes) {
-        const frames = positions(route, hz)
-        bursts = false
-        fromHover(c, frames, hz, false, result)
-        fromHover(c, frames, hz, true, result)
-        bursts = true
-        fromHover(c, frames, hz, false, result)
+      for (const [id, route] of routes.entries()) {
+        for (let trial = 0; trial < (sweep ? 18 : 1); trial++) {
+          const times = jitter ? unevenTimes(route, hz, id, trial) : undefined
+          const frames = positions(route, hz, times)
+          bursts = false
+          fromHover(c, frames, hz, false, result, times)
+          fromHover(c, frames, hz, true, result, times)
+          if (!sweep) {
+            bursts = true
+            fromHover(c, frames, hz, false, result, times)
+          }
+        }
       }
     }
-    console.log({ name, ...result, peak })
+    console.log({ name, jitter, ...result, grass: Number.isFinite(result.grass) ? result.grass : null, peak })
     assert.ok(result.ground < 1e-6, 'Ground fell behind a departure at ' + name)
     assert.ok(result.trees >= 0 && result.grass >= 0, 'Plant coverage exhausted at ' + name)
     if (name === 'trail') assert.ok(Number.isFinite(result.grass))
@@ -630,7 +645,8 @@ try {
     }
     peak = regular
   }
-  if (process.argv.includes('--fields')) await fieldPasses(process.argv.includes('--all'))
+  const jitter = process.argv.includes('--jitter')
+  if (jitter || process.argv.includes('--fields')) await fieldPasses(process.argv.includes('--all'), jitter)
 } finally {
   globalThis.performance = original.performance
   if (original.Worker === undefined) delete globalThis.Worker

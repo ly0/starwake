@@ -17,12 +17,31 @@ export const views = [
   [2.4, 0.47, -0.31],
 ]
 
-export function positions(route, hz) {
+// An uneven render clock on top of unchanged 200 ms radio fixes.
+// Reuse the same timestamps for queue bounds and for Chrome pixels.
+export function unevenTimes(route, hz, id, trial = 0) {
+  let state = (47271 + hz * 7 + (id + trial * 311) * 65535) >>> 0
+  const random = () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+  const times = [0]
+  const tick = flightTickMs / 1000
+  const end = (route.length - 1) * flightTickMs
+  while (times.at(-1) < end - 1e-8) {
+    const step = Math.min(tick, (0.75 + 0.5 * random()) / hz)
+    times.push(times.at(-1) + 1000 * (random() < 0.8 / hz ? tick : step))
+  }
+  return times
+}
+
+export function positions(route, hz, times) {
   const buffer = flightBuffer()
   const frames = []
   let tick = 0
-  for (let i = 0; i <= ((route.length - 1) * flightTickMs * hz) / 1000; i++) {
-    const ms = (1000 * i) / hz
+  const count = times?.length ?? Math.floor(((route.length - 1) * flightTickMs * hz) / 1000) + 1
+  for (let i = 0; i < count; i++) {
+    const ms = times ? times[i] : (1000 * i) / hz
     while (tick < route.length && tick * flightTickMs <= ms + 1e-7) {
       buffer.record(route[tick], tick * flightTickMs)
       tick++
@@ -115,6 +134,7 @@ export async function pairedFlight({
   const { gridBasis, planePoint, fromPlane } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
   const fixed = !!(weave || replay)
+  const times = replay?.times
   const hz = fixed ? weaveHz : edge ? 120 : 60,
     frames = replay
       ? replay.frames.length
@@ -192,7 +212,9 @@ export async function pairedFlight({
         }
         if (stagger) delay += [0, 0.003, 0.001][Number(msg.trees)]
         if (pause?.frozen && tick >= 100 + warm + pause.end) delay = pause.reply / 1000
-        const due = tick + (delayed ? Math.ceil(delay * hz - 1e-8) : 1)
+        // An uneven run delivers on the first actual draw after the
+        // deadline. The reference view always gets the next draw.
+        const due = tick + (delayed ? delay * hz - 1e-8 : 0)
         const job = { worker: this, delayed, due }
         job.ready = new Promise((resolve) => {
           job.resolve = resolve
@@ -364,7 +386,8 @@ export async function pairedFlight({
     // an already moving flight away from the middle of the grid.
     const first = fixed ? -warm - 1 : -warm
     for (let j = first; j < frames; j++) {
-      tick = 100 + j + warm
+      const elapsed = times && j >= 0 ? times[j] / 1000 : j / hz
+      tick = 100 + (times && j >= 0 ? elapsed * hz : j) + warm
       for (const job of queued) {
         if (job.due > tick) continue
         queued.delete(job)
@@ -402,7 +425,7 @@ export async function pairedFlight({
           }
           continue
         }
-        const rendered = timed(() => view.render(state, (planeTrack ? 90 : 900) + j / hz, options))
+        const rendered = timed(() => view.render(state, (planeTrack ? 90 : 900) + elapsed, options))
         if (rendered === false) {
           if (!pause?.frozen || !delayed || j !== pause.end + holds)
             throw Error('Postponed a continuous frame')

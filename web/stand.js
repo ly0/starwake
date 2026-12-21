@@ -346,12 +346,16 @@ export function coverQueue(limit) {
     const dist = (p) =>
       p.cells ? Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) : Math.hypot(x - p.x, z - p.z)
     let best = pick ? dist(pick) : Infinity
-    const requested = (f) => (f.cells ? vergeSize * spareRings(wide, rapid) : standBuffer(wide, rapid))
+    const mismatch = (f) => {
+      const requested = f.cells ? vergeSize * spareRings(wide, rapid) : standBuffer(wide, rapid)
+      return Math.abs(requested - (f.buffer || 0))
+    }
     for (const f of frames) {
       const d = dist(f)
-      // A stationary pilot can change the preload setting. Prefer the
-      // requested width when both footprints are equally near.
-      if (d + 2 < best || (d === best && f.buffer === requested(f) && pick?.buffer !== f.buffer)) {
+      // A launch may request both larger sizes before either arrives.
+      // Use the intermediate reply immediately on a tie, and prefer
+      // the requested width once it is ready (also when shrinking).
+      if (d + 2 < best || (d === best && mismatch(f) < mismatch(pick))) {
         best = d
         pick = f
       }

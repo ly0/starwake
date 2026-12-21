@@ -303,7 +303,7 @@ export function clipQueue() {
   // A sudden acceleration or an increase in measured latency can move
   // the forecast several cells. Request the intervening strips first so
   // an early response cannot leave a hole between two usable regions.
-  function next(x, z, gx, gz, posted, guided = false, pending = 0, margin = 0) {
+  function next(x, z, gx, gz, posted, guided = false, pending = 0, margin = 0, tight = false) {
     const end = posted || endpoint
     if (end && !guided) {
       // Holding a cardinal course along a grid edge can put consecutive
@@ -327,7 +327,8 @@ export function clipQueue() {
     // the next turn. With half the queue full, fold nearby predictions
     // into the last request on croppable grids only. Five grids span
     // at least 234 m on each axis, enough to skip 96 m under load.
-    // Keep all outer sheet transitions and the guided approach intact.
+    // In a tight turn keep updates half as far apart. Preserve all
+    // outer sheet transitions and the guided approach in both modes.
     const crowded = pending >= flightQueueLimit / 2
     const room = latest?.[0]?.rolling && crowded
     const merge =
@@ -335,7 +336,8 @@ export function clipQueue() {
       posted &&
       latest?.[0]?.compact &&
       crowded &&
-      Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) < (room ? 1.5 : 0.75) * shift * pitch(0)
+      Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) <
+        (room && !tight ? 1.5 : 0.75) * shift * pitch(0)
     if (!needed(gx, gz, posted, merge ? firstSheet(latest[0]) : 0)) return
     if (end) {
       const u = gx - x,

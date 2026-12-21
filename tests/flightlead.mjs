@@ -143,6 +143,18 @@ assert.equal(pressure.next(0, 0, 34, 0, before, false, flightQueueLimit), undefi
 assert.ok(pressure.next(0, 0, 34, 0, before, true, flightQueueLimit))
 assert.ok(pressure.next(0, 0, 258, 0, { x: 255, z: 0 }, false, flightQueueLimit))
 
+// In a fast turn the remaining lateral overlap can be less than
+// one full 64 m strip. Keep the boundary at 48 m for this request.
+{
+  const turn = clipQueue()
+  turn.push({ changes: opening.layers.map((v) => ({ ...v, compact: v.i < 6, rolling: v.i < 6, side: 20 })) })
+  const probe = (x, tight) => turn.next(0, 0, x, 0, { x: 0, z: 0 }, false, flightQueueLimit, 0, tight)
+  assert.equal(probe(47, true), undefined)
+  assert.deepEqual(probe(48, true), [48, 0])
+  assert.equal(probe(95, false), undefined)
+  assert.deepEqual(probe(96, false), [96, 0])
+}
+
 // Opposite round-off errors on a straight course must leave an outer
 // sheet alone, including when the other axis needs an intermediate strip.
 for (const x of [512, -512]) {

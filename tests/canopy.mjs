@@ -7,7 +7,17 @@ import { inspectStandBuffers } from './standbuffer.mjs'
 import { branchCount, branchShadows } from '../web/branchrange.js'
 import { conifer } from '../web/evergreen.js'
 import { fadeSunShadow } from '../web/shadowfade.js'
-import { horizon, apron, reach, standIndex, coverQueue } from '../web/stand.js'
+import {
+  horizon,
+  apron,
+  reach,
+  standIndex,
+  coverQueue,
+  bankMargin,
+  rapidMargin,
+  vergeSize,
+  vergeExtra,
+} from '../web/stand.js'
 
 // The derivative has to wrap even across the four corners. Match the
 // source by finite differences, allowing for half a byte of rounding.
@@ -53,6 +63,26 @@ for (const grass of [false, true]) {
   queue.push({ ...cell, x: 320, z: 0 })
   queue.push({ ...cell, x: 256, z: 256 })
   assert.equal(queue.take(0, 0).x, grass ? 256 : 320)
+}
+// Same origin, three different radii. A still-larger request must not
+// hide an intermediate stand when the previous one is running out.
+for (const grass of [false, true]) {
+  const queue = coverQueue(3)
+  const mid = grass ? vergeExtra * vergeSize : bankMargin
+  const full = grass ? mid + vergeSize : rapidMargin
+  const put = (buffer) => queue.push({ x: 0, z: 0, buffer, cells: grass ? [] : undefined })
+  put(0)
+  assert.equal(queue.take(0, 0, false).buffer, 0)
+  put(mid)
+  assert.equal(queue.take(0, 0, true, true).buffer, mid)
+  put(0)
+  assert.equal(queue.take(0, 0, true, true), undefined)
+  put(full)
+  assert.equal(queue.take(0, 0, true, true).buffer, full)
+  put(mid)
+  assert.equal(queue.take(0, 0, false).buffer, mid)
+  put(0)
+  assert.equal(queue.take(0, 0, false).buffer, 0)
 }
 for (let s = -1200; s < 1200; s += 3) {
   // Sample a snapped cell during a turn, including lag in the opposite

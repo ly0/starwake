@@ -288,15 +288,25 @@ export function landWindow(c, zone, previous) {
     // A boost can cross several strips before the first reply. Start
     // widening on the first moving fix, including a launch from hover.
     const boosting = manual && track.boost && track.speed > 0
+    const acceleration = manual ? motion.acceleration() : 0
+    // A hard launch can cross two strips before the next survey.
+    // Include acceleration in the width decision when the worker
+    // delay exceeds two radio ticks. A 64 m/s² gain in ground speed
+    // is also the launch threshold for the two lateral requests.
+    const accelerating = acceleration > 64
+    const travel = manual ? (track.speed + (acceleration * delayedLead) / 2) * delayedLead : Infinity
+    const acceleratingLate = accelerating && lag > 2 * tick
     // At four fine strips per second even unboosted cruise can use the
     // extra apron. Allow a strip of hysteresis for wind and sideslip.
-    if (track?.preload || boosting) coverage.wide = true
+    if (track?.preload || boosting || (acceleratingLate && travel > 2 * strip)) coverage.wide = true
     else if (!manual || track.speed < wingSpeed - strip) coverage.wide = false
     else if (track.speed >= wingSpeed) coverage.wide = true
     // A long reply or a coarse clock may leave no room to catch up.
     // Hold the largest reserve through a climb while thrust continues.
     // The usual exit threshold applies again as soon as boost ends.
-    const early = boosting && (track.dt > tick / 2 || lag * track.speed >= cruiseLead)
+    const early =
+      boosting &&
+      (track.dt > tick / 2 || lag * track.speed >= cruiseLead || (acceleratingLate && travel > 5 * strip))
     if (!manual || !coverage.wide) coverage.rapid = false
     else if (track.speed >= cruiseLead || early) coverage.rapid = true
     else if (!boosting && track.speed < cruiseLead - strip) coverage.rapid = false
@@ -307,7 +317,6 @@ export function landWindow(c, zone, previous) {
     const late = manual && ((sparse && lag > 0.45) || lag > 1.02 || (fast && lag * track.speed > cruiseLead))
     const long = fast && late
     const slots = long ? boosted : late ? delayed : normal
-    const acceleration = manual ? motion.acceleration() : 0
     // Slow frames round worker delivery up to the next draw. Budget the
     // next interval and half a sample of rounding, less the existing
     // half-tick allowance. A tab suspension never extends the forecast.
@@ -344,8 +353,9 @@ export function landWindow(c, zone, previous) {
     // Leave at least one full strip beyond the predicted point, or
     // the distance covered in the next slow reply. If that exceeds
     // two strips, return to the full sequence of cruise requests.
-    const travel = manual ? (track.speed + (acceleration * delayedLead) / 2) * delayedLead : Infinity
-    const margin = travel <= 2 * strip ? Math.max(strip, travel) : 0
+    // Before any non-startup reply we have no latency measurement.
+    // Ask for the first new strip as soon as it enters the forecast.
+    const margin = travel <= 2 * strip && !(accelerating && !lag) ? Math.max(strip, travel) : 0
     const reach = entry ? 600 : long ? 896 : late ? 672 : fast ? 768 : cruiseLead
     const [gx, gz] = ahead(ground, terrain, reach)
     const before = held
@@ -358,7 +368,7 @@ export function landWindow(c, zone, previous) {
       previousSpeed > 0 &&
       previousSpeed * reserveTime < apron &&
       track.speed * reserveTime >= apron &&
-      acceleration > 64 &&
+      accelerating &&
       lag > 0.08
     previousSpeed = track?.speed || 0
     if (manual && moved && !force) {
@@ -384,10 +394,14 @@ export function landWindow(c, zone, previous) {
       for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
         const count = ground.pending()
+        // Above one strip per half tick a turn can consume the
+        // normal merge window before the following reply arrives.
+        // Leave the final quarter of the queue for corners.
+        const tight = long && count < capacity * 0.75 && track.speed * tick > 2 * strip
         const path =
           i === 1 && (sparse || track.rejoin)
             ? forecast.needed(gx, gz, pending) && [gx, gz]
-            : forecast.next(x, z, gx, gz, pending, entry, count, margin)
+            : forecast.next(x, z, gx, gz, pending, entry, count, margin, tight)
         if (!path) break
         // Under load the last slot may be the only chance to cover
         // the inside of a fast bend. The corner crosses one axis of
