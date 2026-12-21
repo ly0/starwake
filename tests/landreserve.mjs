@@ -316,10 +316,13 @@ export async function groundWorkers(chart) {
   ]
   let compared = 0,
     outerBytes = 0
-  for (const [version, format] of [0, 1, 2, 0, 2, 2, 2, 2].entries()) {
-    const ridge = version >= 5
-    const distant = version >= 6
-    const full = version === 7
+  // Legacy tabs still receive 8 m strips and an uncut core. The final
+  // pair compares the new 4 m fans with the full-sheet worker.
+  for (const [version, format] of [0, 1, 2, 0, 2, 2, 2, 2, 0, 2].entries()) {
+    const slopes = version >= 8
+    const ridge = version >= 5 && !!format
+    const distant = version >= 6 && !!format
+    const full = version >= 7 && !!format
     const levels = distant || !format ? 6 : ridge ? 5 : 3
     const shore = version >= 3
     const worker = new Worker('./landworker.js', { type: 'module' })
@@ -350,10 +353,12 @@ export async function groundWorkers(chart) {
                 hillFormat: distant ? 1 : undefined,
                 fullMargin: full ? 1 : undefined,
                 shoreFormat: shore ? 1 : undefined,
+                slopeFormat: slopes ? 1 : undefined,
               }
           worker.postMessage({ ...setup, ref, x, z, wide: ridge && ref === 1, rapid: distant && ref === 1 })
         })
         for (const part of reply.changes) {
+          if (part.i === 0 && format && !!part.shore !== slopes) throw Error('Unexpected 2 m topology format')
           if (part.i === 3 && !!part.blocks !== ridge) throw Error('Unexpected outer grid')
           if (part.i === 5 && !!part.blocks !== distant) throw Error('Wrong hill format')
           if (part.i < levels) {
@@ -455,7 +460,7 @@ export async function handover(chart) {
       } while (true)
       const { anchor } = api.state()
       if (anchor[3][0] !== 0) throw Error('Expected a stationary 16 m sheet')
-      for (let i = 5; i >= 1; i--) {
+      for (let i = 5; i >= 0; i--) {
         for (const layer of cache.update(...anchor[i]).changes) reference[layer.i] = layer
         const target = reference[i],
           geo = root.children[i].geometry
@@ -464,6 +469,18 @@ export async function handover(chart) {
           throw Error('Ground handover displaced ' + pitch(i) + ' m vertices at ' + x)
         if (i === 3) extra += target.faces ? target.vertices.length / stride - line * line : 0
         if (!target.faces) continue
+        if (i === 0) {
+          // There must be no cutout or unused buffer tail at the hull.
+          const n = target.rows[(line - 1) * line - 1]
+          if (
+            n < 6 * (line - 1) ** 2 ||
+            geo.drawRange.count !== n ||
+            !target.faces.subarray(0, n).every((v, j) => v === geo.index.array[j])
+          )
+            throw Error('Missing faces in the core')
+          checks++
+          continue
+        }
         const [u, v] = anchor[i - 1].map((q, j) => (q - anchor[i][j]) / pitch(i))
         const faces = new target.faces.constructor(target.faces.length)
         const count = trimFaces(target, u, v, faces)

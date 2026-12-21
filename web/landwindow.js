@@ -140,6 +140,9 @@ function channel(c, zone, trees, coverage, lag = 0) {
       terrainFormat: initial ? 1 : undefined,
       // Both tree roots and ground request the same shoreline survey.
       shoreFormat: initial && trees !== 2 ? 1 : undefined,
+      // Opt in for both workers. Each 4 m fan changes the ground and
+      // the resting height of objects rooted on it.
+      slopeFormat: initial && trees !== 2 ? 1 : undefined,
       // Format 2 keeps the parent normals but derives the remaining
       // parent attributes in the visible window. An older worker that
       // cannot serve this format falls back to full terrain sheets.

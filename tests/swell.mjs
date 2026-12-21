@@ -48,15 +48,38 @@ export async function measureSwell() {
         float theta=float(i%31)*.194;
         float radius=caseId==0 ? 40.*d : caseId==1 ? float((i*521)%700) : 720.;
         focus=p.xz-radius*vec2(cos(theta),sin(theta));
+        if(caseId==4){
+          // A 4 m half-step projects onto an edge connecting two points
+          // that can be true wave samples or chords on the 8 m surface.
+          // Cover both axes, both diagonals, all masks and negative cells.
+          int mask=i&3,side=(i>>2)%4;
+          d=4.;
+          vec3 a=floor(p/d)*d;
+          vec3 stepAB=side==0 ? vec3(d,0.,0.) : side==1 ? vec3(0.,0.,d) :
+             side==2 ? vec3(d,0.,d) : vec3(d,0.,-d);
+          vec3 b=a+stepAB;
+          p=.5*(a+b);
+          focus=p.xz-float((i*199)%590)*vec2(cos(theta),sin(theta));
+          float left=sampleAt(a,d,1.,float(mask&1));
+          float right=sampleAt(b,d,1.,float((mask>>1)&1));
+          float target=side==3 ? .5*(sampleAt(a,d,0.)+sampleAt(b,d,0.)) : .5*(left+right);
+          float raw=sampleAt(p,2.,0.);
+          float id=side==3?7.:float(3+mask);
+          result=vec4(sampleAt(p,d,0.,id)-raw,sampleAt(p,d,1.,id)-target,
+             sampleAt(p,d,.375,id)-mix(raw,target,.375),sampleAt(p,2.,1.,1.)-raw);
+          gl_Position=vec4(0.,0.,0.,1.);
+          return;
+        }
         if(caseId==3){
           // An inserted diagonal crossing is a chord on each mesh, even
           // though the two edges it follows have different orientations.
-          d=(i&4)==0?4.:8.;
+          d=exp2(1.+float((i>>2)%3));
           vec3 diagonal=vec3(.5*d,0.,.5*d);
           vec3 opposite=vec3(.5*d,0.,-.5*d);
           p=floor(p/(2.*d))*(2.*d)+vec3(d,0.,0.);
           focus=p.xz-float((i*199)%590)*vec2(cos(theta),sin(theta));
-          float kept=sampleAt(p,4.,1.,1.)-sampleAt(p,8.,0.);
+          float pinned=min(d,4.);
+          float kept=sampleAt(p,pinned,1.,1.)-sampleAt(p,2.*pinned,0.);
           p+=diagonal;
           float a=.5*(sampleAt(p-diagonal,d,0.)+sampleAt(p+diagonal,d,0.));
           float b=.5*(sampleAt(p-opposite,2.*d,0.)+sampleAt(p+opposite,2.*d,0.));
@@ -80,7 +103,7 @@ export async function measureSwell() {
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
     gl.useProgram(program)
-    const count = 4 * 8192
+    const count = 5 * 8192
     const data = new Float32Array(count * 4)
     gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buffer)
     gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, data.byteLength, gl.STREAM_READ)
@@ -95,18 +118,20 @@ export async function measureSwell() {
       mid = 0,
       pin = 0,
       diagonal = 0,
+      halfStep = 0,
       far = 0
     const crest = [0, 0, 0, 0]
     for (let i = 0; i < count; i++) {
       const band = (i >> 2) & 3
       if (i < 8192) crest[band] = Math.max(crest[band], Math.abs(data[i * 4]))
-      if (i >= 24576) diagonal = Math.max(diagonal, Math.abs(data[i * 4]))
+      if (i >= 32768) halfStep = Math.max(halfStep, Math.abs(data[i * 4]))
+      else if (i >= 24576) diagonal = Math.max(diagonal, Math.abs(data[i * 4]))
       else if (i >= 16384) far = Math.max(far, Math.abs(data[i * 4]))
       pin = Math.max(pin, Math.abs(data[i * 4 + 3]))
       edge = Math.max(edge, Math.abs(data[i * 4 + 1]))
       mid = Math.max(mid, Math.abs(data[i * 4 + 2]))
     }
-    return { count, crest, edge, mid, pin, diagonal, far }
+    return { count, crest, edge, mid, pin, diagonal, halfStep, far }
   } finally {
     gl.deleteBuffer(buffer)
     gl.deleteProgram(program)

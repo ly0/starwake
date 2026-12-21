@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>邀请飞行员与审批入队</h2><p>右键邀请同伴，或从邻近星系申请维修岗位。收到邀请后按 F，核对队长与集合点。</p></div>${linkArrow(guide('muster-325'),'查看组队图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>飞越雾杉谷的山脊与湖岸</h2><p>从白鹿径 VI 的 A-01 平台起飞，沿 081° 穿过杉林，观察近处的山坡、树根与水线。</p></div>${linkArrow(guide('ridges-326'),'查看试飞路线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

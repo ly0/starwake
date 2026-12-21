@@ -93,6 +93,12 @@ export function trimFaces({ rows, faces }, dx, dz, out) {
     out.set(faces.subarray(start, end), cursor)
     cursor += end - start
   }
+  // The 2 m core can now contain diagonal crossings. It has no hole.
+  // Ignore any unused capacity at the end of a recycled index array.
+  if (dx == null) {
+    span(0, rows[(line - 1) * line - 1])
+    return cursor
+  }
   span(0, rows[z0 * line + x0])
   for (let row = z0; row < z0 + half; row++) {
     const start = rows[row * line + x0 + half]
@@ -180,7 +186,7 @@ export function fillParents(g, edge, left = 0, top = 0, count = edge) {
   return g
 }
 
-// Each block begins on an even post. From 8 m outwards, carry the
+// Each block begins on an even post. From 4 m outwards, carry the
 // extra slope and shoreline posts with the same block.
 // Generate the same neighbours and the same two parent diagonals as a
 // full sheet, including both guard rows at each edge.
@@ -217,7 +223,7 @@ export function groundBlock(c, origin, compact = false, close = false) {
     spacing = d
     const regular = pack(a, d, edge, compact)
     let vertices = regular
-    if (close && d >= 8) {
+    if (close && mountainBand(d, close)) {
       vertices = shorePosts(
         regular,
         shift,

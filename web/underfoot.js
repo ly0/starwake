@@ -362,13 +362,27 @@ float waveChord(vec2 phase,mat3 axes,vec2 local,vec2 center,vec2 halfEdge){
   float b=wavePost(phase,axes,local+halfEdge,center);
   return .5*(a+b);
 }
+float joinedPost(vec2 phase,mat3 axes,vec2 local,vec2 center,vec2 grid,float spacing,bool retained){
+  if(retained)return wavePost(phase,axes,local,center);
+  return waveChord(phase,axes,local,center,mod(grid,2.)*spacing);
+}
 float surfaceSwell(vec2 phase,mat3 axes,vec2 center,vec2 local,vec2 grid,float spacing,float collapse,float edge){
   // A synthetic centre switches from one diagonal to the other.
-  bool flip=edge>1.5;
+  bool flip=edge==2.;
   float wave=flip ? waveChord(phase,axes,local,center,vec2(.5*spacing))
                   : wavePost(phase,axes,local,center);
   if(collapse<=0.)return wave;
   if(spacing>=8.)return wave*(1.-collapse);
+  // A measured half-step on the 4 m mesh starts on the wave and
+  // folds onto the line between its two 8 m projections. A fan can
+  // reverse the diagonal, with both endpoints retained (code 7).
+  if(edge>2.5){
+    if(edge>6.5)return mix(wave,waveChord(phase,axes,local,center,vec2(.5,-.5)*spacing),collapse);
+    vec2 delta=fract(grid);
+    float a=joinedPost(phase,axes,local-delta*spacing,center,grid-delta,spacing,mod(edge-3.,2.)>.5);
+    float b=joinedPost(phase,axes,local+delta*spacing,center,grid+delta,spacing,edge>4.5);
+    return mix(wave,.5*(a+b),collapse);
+  }
   // Retained samples are identical on both sheets. Other posts line
   // up with the two endpoints drawn by their parent.
   if(!flip && edge>.5)return wave;

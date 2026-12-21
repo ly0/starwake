@@ -2,7 +2,7 @@
 // terrain to both sides of a likely track, and move the small render
 // window inside it. The inner levels carry spare strips. Build
 // the finer faces on the cropped grid, after choosing the visible window.
-import { relief } from './escarpment.js'
+import { mountainBand, relief } from './escarpment.js'
 import {
   half,
   line,
@@ -70,7 +70,7 @@ export function groundReserve(
   distant = false,
   full = false,
 ) {
-  const rolling = moving && compact && shore
+  const rolling = moving && compact && !!shore
   const maximum = full ? fullMargins : rapidMargins
   const normal = rolling ? (distant ? extendedMargins : movingMargins) : compact ? wideMargins : oldMargins
   const outer = heightCache(c, origin, true, normal.length, shore)
@@ -88,7 +88,7 @@ export function groundReserve(
         const prior = complete ? null : last[i]
         const side = visible + 2 * margins[i]
         if (prior && prior.x === u && prior.z === v && prior.side === side) continue
-        const place = { i, x: u, z: v, side, rolling, shore: shore && i > 0 }
+        const place = { i, x: u, z: v, side, rolling, shore: !!shore && mountainBand(2 * d, shore) }
         const blocks = []
         visit(place, prior, (index, old, left, top) => {
           if (old !== -1) return
@@ -135,7 +135,7 @@ export function assemble(layer, prior) {
     const extra = data?.length - (compact ? compactBlockFloats : floats)
     if (
       extra !== 0 &&
-      !(shore && i >= 2 && extra > 0 && extra % 8 === 0 && extra <= 8 * (2 * shift + 1) ** 2)
+      !(shore && i >= 1 && extra > 0 && extra % 8 === 0 && extra <= 8 * (2 * shift + 1) ** 2)
     )
       throw Error('Incomplete ground block')
     blocks[index] = data
@@ -276,26 +276,7 @@ export function shoreMesh(layer, base, parent, pool) {
   const { i, x, z, blocks, side, start } = layer
   const d = pitch(i)
   let survey, sample
-  // An 8 m sheet may have detail only outside the 4 m footprint.
-  // Edges are split only between *two* retained centres. If there is
-  // no retained centre here, the entire crop is already regular.
-  if (d === 4 && parent?.detail) {
-    const half = (line - 1) / 2
-    const ox = half + (x - parent.x) / d,
-      oz = half + (z - parent.z) / d
-    const n = 2 * line - 1
-    let split = false
-    for (let v = 1; v < line && !split; v += 2) {
-      const p = (oz + v) * n + ox
-      for (let u = 1; u < line; u += 2)
-        if (parent.detail.posts[p + u] > 0) {
-          split = true
-          break
-        }
-    }
-    if (!split) return { vertices: base }
-  }
-  if (d >= 8) {
+  if (d >= 4) {
     const size = 2 * line - 1,
       span = 2 * shift + 1
     for (let v = 0; v < visible; v++)
@@ -310,7 +291,7 @@ export function shoreMesh(layer, base, parent, pool) {
           const k = src[j]
           const col = 2 * u * shift + (k % span),
             row = 2 * v * shift + Math.floor(k / span)
-          // Extra posts start at 8 m, at most 10 x 10 slots.
+          // At most 14 x 14 slots on the 4 m sheet. The low byte fits.
           survey[row * size + col] = ((j + 1) << 8) | slot
         }
       }
@@ -322,9 +303,29 @@ export function shoreMesh(layer, base, parent, pool) {
         for (let k = 0; k < 7; k++) out[j + k] = src[offset + k]
       }
   }
-  if (!survey && !parent?.detail) return { vertices: base }
+  if (!survey) {
+    if (!parent?.detail) return { vertices: base }
+    // A parent's extra centres can all fall outside this window.
+    // Extra edges always have a centre on both sides. With no centre
+    // in the crop, it needs neither new faces nor wave flags.
+    if (d <= 4) {
+      const ox = half + (x - parent.x) / d,
+        oz = half + (z - parent.z) / d
+      const n = 2 * line - 1
+      let split = false
+      for (let v = 1; v < line && !split; v += 2) {
+        const p = (oz + v) * n + ox
+        for (let u = 1; u < line; u += 2)
+          if (parent.detail.posts[p + u] > 0) {
+            split = true
+            break
+          }
+      }
+      if (!split) return { vertices: base }
+    }
+  }
   const sheet = { x, z }
   const draw = relief({ sheet, parent, d, line, stride, base, survey: survey || [], sample, pool })
-  if (d >= 8 && sheet.detail) draw.posts = sheet.detail.posts
+  if (d >= 4 && sheet.detail) draw.posts = sheet.detail.posts
   return draw
 }

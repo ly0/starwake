@@ -1,18 +1,24 @@
 // The decision belongs to a square on the planet, independent of the
-// eye and of the moving chart. Only the two innermost grids are regular.
-export const mountainBand = (d, close = true) => d >= (close ? 8 : 32) && d <= 512
+// eye and of the moving chart. Older landing decks cannot cut faces
+// in the innermost sheet or receive extra 4 m samples in a strip.
+export const shoreV1 = 'shore-v1'
+export function mountainBand(d, close = true) {
+  const first = close === shoreV1 ? 8 : close ? 4 : 32
+  return d >= first && d <= 512
+}
 
 // The diagonal midpoint differs from the average of all four corners
-// by |a+e-b-c| / 4. Keep smaller folds on the 32 m and 64 m sheets.
+// by |a+e-b-c| / 4. On the near sheets detect curvature separately
+// from rise so a flat, inclined face does not trigger a full subdivision.
 export function steep(a, b, c, e, d) {
   const fold = Math.abs(a + e - b - c)
   const rise = Math.max(a, b, c, e) - Math.min(a, b, c, e)
-  return d <= 64 ? fold > d / 4 || rise > 3 * d : fold > d / 2 || rise > 3.5 * d
+  return d <= 64 ? fold > d / 4 || rise > Math.max(12, 3 * d) : fold > d / 2 || rise > 3.5 * d
 }
 
 // An aligned ridge can have two identical diagonals. On each edge the
 // four-point cubic midpoint differs from its chord by (a+b-prev-next)/16.
-// For a predicted miss over 1/16 of the spacing, take real planet samples.
+// If the error is large enough, take real planet samples.
 // The prediction never becomes a height. Both neighbours are inside the
 // two guard rows even for cells just outside the mesh. The mesh indexes
 // posts by row and column, while the root sampler uses metres.
@@ -21,9 +27,10 @@ export function refineCell(bed, x, z, d, step = 1) {
     b = bed(x + step, z),
     c = bed(x, z + step),
     e = bed(x + step, z + step)
-  // Hold a common 25 cm threshold for the centre and the predicted
-  // edge error on the two shore grids. Keep positions in physical metres.
-  const tolerance = d < 32 ? 4 : d
+  // Centre and edge errors use the same limit in metres. A 4 m cell
+  // passes close to the camera, where a 6.25 cm error is already visible.
+  // At 8 and 16 m allow 12.5 cm, then 1.25 m and 2.5 m on the hills.
+  const tolerance = d === 4 ? 1 : d < 32 ? 2 : d <= 64 ? d * 0.625 : d
   if (steep(a, b, c, e, tolerance)) return true
   if (d > 64) return false
   return (
@@ -175,23 +182,39 @@ export function relief({
         const id = up.posts[(oz + z) * w + ox + x]
         if (id > 0) copyParent(id, base, (z * line + x) * stride + 10)
       }
-  for (let z = 0; z <= n; z++)
-    for (let x = 0; x <= n; x++) {
-      const k = 2 * (z * w + x),
-        a = z * line + x
-      if (x < n && (survey ? survey[k + 1] : active(x, z) && active(x, z - 1)))
-        posts[k + 1] = put(x + 0.5, z, old(2 * x + 1, 2 * z), a, a + 1)
-      if (z < n && (survey ? survey[k + w] : active(x, z) && active(x - 1, z)))
-        posts[k + w] = put(x, z + 0.5, old(2 * x, 2 * z + 1), a, a + line)
-      if (x >= n || z >= n) continue
-      if (survey ? survey[k + w + 1] : active(x, z))
-        posts[k + w + 1] = put(x + 0.5, z + 0.5, old(2 * x + 1, 2 * z + 1), a, a + 1, a + line, a + line + 1)
-      else if (cross(x, z)) {
-        const i = added++
-        if (!(i % block)) extra.push(slab())
-        posts[k + w + 1] = -(count + i)
+  if (survey?.length === 0) {
+    // The core has no measurements at half steps. Only two children
+    // of each retained centre need crossings, in row-major order.
+    for (let z = 0; z < n; z++)
+      for (let x = 1 - (z & 1); x < n; x += 2)
+        if (cross(x, z)) posts[2 * (z * w + x) + w + 1] = -(count + added++)
+  } else {
+    for (let z = 0; z <= n; z++)
+      for (let x = 0; x <= n; x++) {
+        const k = 2 * (z * w + x),
+          a = z * line + x
+        if (x < n && (survey ? survey[k + 1] : active(x, z) && active(x, z - 1)))
+          posts[k + 1] = put(x + 0.5, z, old(2 * x + 1, 2 * z), a, a + 1)
+        if (z < n && (survey ? survey[k + w] : active(x, z) && active(x - 1, z)))
+          posts[k + w] = put(x, z + 0.5, old(2 * x, 2 * z + 1), a, a + line)
+        if (x >= n || z >= n) continue
+        if (survey ? survey[k + w + 1] : active(x, z))
+          posts[k + w + 1] = put(
+            x + 0.5,
+            z + 0.5,
+            old(2 * x + 1, 2 * z + 1),
+            a,
+            a + 1,
+            a + line,
+            a + line + 1,
+          )
+        else if (cross(x, z)) {
+          const i = added++
+          if (!(i % block)) extra.push(slab())
+          posts[k + w + 1] = -(count + i)
+        }
       }
-    }
+  }
   // A second split is wholly inside a quarter whose four corners are
   // already real. The stricter threshold guarantees that this post also
   // exists as a first split in the next finer sheet (spacing d / 2).
@@ -229,9 +252,6 @@ export function relief({
   }
   if (!added) return { vertices: base, sampled }
   sheet.detail = { posts, tips, extra }
-  // Only the 4 m and 8 m surfaces have both vertical displacement
-  // and extra vertices. A retained 4 m point is also an 8 m crest.
-  // A synthetic centre interpolates across opposite diagonals.
   // A moving crop owns its working buffers. Grow in small slabs and
   // leave GPU storage in place if only a few cells change. A worker
   // snapshot is independently transferable and always tightly sized.
@@ -240,10 +260,12 @@ export function relief({
   const vertices = pool && capacity * stride === base.length ? base : new Float32Array(capacity * stride)
   if (vertices !== base) vertices.set(base)
   let waveEdges
-  if (close && (d === 4 || d === 8)) {
+  // At a shared post both sheets use the same wave. Flag 1 means a
+  // parent retained it, 2 means a synthetic crossing of two diagonals.
+  if (close && d <= 8) {
     waveEdges = pool?.edges?.length === capacity ? pool.edges.fill(0, 0, used) : new Uint8Array(capacity)
     if (pool) pool.edges = waveEdges
-    if (d === 4 && up)
+    if (d < 8 && up)
       for (let z = 0; z <= n; z++)
         for (let x = 0; x <= n; x++) if (up.posts[(oz + z) * w + ox + x] > 0) waveEdges[z * line + x] = 1
   }
@@ -254,6 +276,11 @@ export function relief({
       vertices[pos + j] = 0.5 * (vertices[a * stride + start + j] + vertices[b * stride + start + j])
   }
   function fill(id, a, b, parentId) {
+    // A real 4 m half-step must join the *projected* waves of its two
+    // endpoints. Codes 3..6 carry their two retention flags. A reversed
+    // diagonal (7) joins the opposite corner to a retained 8 m centre.
+    if (d === 4 && waveEdges && !waveEdges[id])
+      waveEdges[id] = b - a === line - 1 ? 7 : 3 + waveEdges[a] + 2 * waveEdges[b]
     const pos = id * stride
     if (parentId > 0) copyParent(parentId, vertices, pos + 10)
     else average(id, a, b, 10)
@@ -306,6 +333,14 @@ export function relief({
       }
       const flip = cross(x, z)
       fill(mid, flip ? b : a, flip ? c : e, up?.tips?.[(oz + z) * (w - 1) + ox + x])
+      if (id < 0) {
+        // Synthetic crossings never have split edges or further detail.
+        face(a, c, mid)
+        face(b, a, mid)
+        face(e, b, mid)
+        face(c, e, mid)
+        continue
+      }
       const h = posts[k + 2 * w + 1],
         r = posts[k + w + 2]
       function quarter(u, v, corner, left, right) {

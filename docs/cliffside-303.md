@@ -1,6 +1,6 @@
 # 沿着峭壁飞
 
-[本机试飞](http://127.0.0.1:8793/?yard=landfall)　·　[低空航迹](clearance-275.md)　·　[飞过浅滩](shallows-302.md)　·　[预载范围](wide-valley-300.md)
+[本机试飞](http://127.0.0.1:8793/?yard=landfall)　·　[低空航迹](clearance-275.md)　·　[飞过浅滩](shallows-302.md)　·　[预载范围](wide-valley-300.md)　·　[近地坡面与树根](ridges-326.md)
 
 雾杉谷东南有一道斜穿树林的山脊。从起降场看，它几乎和后面的坡地连成一片。过去，飞近时山脊会突然隆起，连着坡上的杉树一起抬高。
 

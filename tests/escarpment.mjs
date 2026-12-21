@@ -13,6 +13,7 @@ import {
   gridBasis,
 } from '../web/heightfield.js'
 import { floorSampler } from '../web/stand.js'
+import { shoreV1 } from '../web/escarpment.js'
 
 const full = indices()
 const memo = new WeakMap()
@@ -93,7 +94,46 @@ function checkCrests(tiles, radius) {
   return { checked, recovered }
 }
 
+// Put a narrow fold in the 118–148 m transition, independent of which
+// planet is used for the flight tests. Both sides of its crest have trees.
+function checkCore() {
+  const origin = [0, 0]
+  const c = {
+    R: 1940400,
+    seed: 17,
+    height(x, y) {
+      const u = x - 132
+      return 19 * Math.exp(-0.00056 * (u * u + y * y)) * (1 + 0.5 * Math.sin(x * 0.42) * Math.cos(0.28 * y))
+    },
+  }
+  const [core, slope] = heightCache(c, origin).update(0, 0).changes
+  assert.ok(core.waveEdges.includes(1) && core.waveEdges.includes(2))
+  for (let code = 3; code <= 7; code++) assert.ok(slope.waveEdges.includes(code))
+  // The core has no finer neighbour. Submit every triangle exactly once
+  // and leave the spare tail of a pooled buffer untouched.
+  const count = core.rows[side * line - 1]
+  const spare = new Uint32Array(count + 6).fill(0xffffffff)
+  const out = new Uint32Array(count + 6).fill(0xffffffff)
+  spare.set(core.faces.subarray(0, count))
+  assert.ok(count > side * side * 6)
+  assert.equal(trimFaces({ rows: core.rows, faces: spare }, undefined, undefined, out), count)
+  assert.deepEqual(out, spare)
+  const floor = floorSampler(c, gridBasis(origin))
+  for (let x = 119; x <= 147; x += 0.5)
+    for (let z = -24; z <= 24; z += 0.5) {
+      const fine = triangleAt(core, c.R, half + x / 2, half + z / 2)
+      const coarse = triangleAt(slope, c.R, half + x / 4, half + z / 4)
+      assert.ok(Math.abs(fine(11) - coarse(1)) < 0.00001)
+      assert.ok(Math.abs(floor.at(x, z, 4) - coarse(1)) < 0.00001)
+      if (x % 2 === 0 && z % 2 === 0) assert.equal(fine(1), coarse(1))
+    }
+  const old = heightCache(c, origin, true, 0, shoreV1).update(0, 0).changes
+  assert.equal(old[0].faces, undefined)
+  assert.equal(old[0].waveEdges, undefined)
+}
+
 export function inspectRelief(c) {
+  checkCore()
   const origin = c.chart.sites[0].at
   const cache = heightCache(c, origin)
   const tiles = cache.update(0, 0).changes
@@ -210,11 +250,11 @@ export function inspectRelief(c) {
   const previous = heightCache(c, origin, true, 0, false).update(0, 0)
   for (let i = 0; i <= 2; i++) {
     same(previous.changes[i], legacy.changes[i])
-    // Every old sample remains. The 4 m and 8 m sheets can now have
+    // Every old sample remains. The inner three sheets can now have
     // different parent targets and extra triangles between those posts.
     for (let k = 0; k < line * line * stride; k += stride)
       for (let j = 0; j < 10; j++) assert.equal(tiles[i].vertices[k + j], legacy.changes[i].vertices[k + j])
   }
-  same(tiles[0], legacy.changes[0])
+  same(heightCache(c, origin, true, 0, shoreV1).update(0, 0).changes[0], legacy.changes[0])
   return { additional, quarters, clipped, collapsed, roots, crests: checkCrests(tiles, c.R) }
 }

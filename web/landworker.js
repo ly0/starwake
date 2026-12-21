@@ -1,4 +1,5 @@
 import { Crust } from './crust.js'
+import { shoreV1 } from './escarpment.js'
 import { heightCache } from './heightfield.js'
 import { groundReserve } from './landreserve.js'
 import { forestCache, vergeCache } from './stand.js'
@@ -10,7 +11,7 @@ self.onmessage = ({ data: m }) => {
     const c = new Crust(m.chart)
     radius = c.R
     precompute = m.standFormat === 1
-    const close = m.shoreFormat === 1
+    const close = m.shoreFormat === 1 && (m.slopeFormat === 1 ? true : shoreV1)
     source =
       m.trees === 2
         ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4, m.localRoots === 1)
@@ -21,7 +22,7 @@ self.onmessage = ({ data: m }) => {
                 c,
                 m.origin,
                 m.blockFormat === 2,
-                close && m.blockFormat === 2,
+                m.blockFormat === 2 && close,
                 m.ridgeFormat === 1,
                 m.hillFormat === 1,
                 m.fullMargin === 1,
