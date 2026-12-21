@@ -1,9 +1,34 @@
-// The decision belongs to a square on the planet and survives a tile
-// shift. The two candidate diagonals disagree at the midpoint by more
-// than a quarter of the spacing, or the cell spans a steep cliff.
+// The decision belongs to a square on the planet, independent of the
+// eye and of the moving chart. The three inner grids remain regular.
 export const mountainBand = (d) => d >= 32 && d <= 512
+
+// The diagonal midpoint differs from the average of all four corners
+// by |a+e-b-c| / 4. Keep smaller folds on the 32 m and 64 m sheets.
 export function steep(a, b, c, e, d) {
-  return Math.abs(a + e - b - c) > 0.5 * d || Math.max(a, b, c, e) - Math.min(a, b, c, e) > 3.5 * d
+  const fold = Math.abs(a + e - b - c)
+  const rise = Math.max(a, b, c, e) - Math.min(a, b, c, e)
+  return d <= 64 ? fold > d / 4 || rise > 3 * d : fold > d / 2 || rise > 3.5 * d
+}
+
+// An aligned ridge can have two identical diagonals. On each edge the
+// four-point cubic midpoint differs from its chord by (a+b-prev-next)/16.
+// For a predicted miss over 1/16 of the spacing, take real planet samples.
+// The prediction never becomes a height. Both neighbours are inside the
+// two guard rows even for cells just outside the mesh. The mesh indexes
+// posts by row and column, while the root sampler uses metres.
+export function refineCell(bed, x, z, d, step = 1) {
+  const a = bed(x, z),
+    b = bed(x + step, z),
+    c = bed(x, z + step),
+    e = bed(x + step, z + step)
+  if (steep(a, b, c, e, d)) return true
+  if (d > 64) return false
+  return (
+    Math.abs(bed(x - step, z) + bed(x + 2 * step, z) - a - b) > d ||
+    Math.abs(bed(x - step, z + step) + bed(x + 2 * step, z + step) - c - e) > d ||
+    Math.abs(bed(x, z - step) + bed(x, z + 2 * step) - a - c) > d ||
+    Math.abs(bed(x + step, z - step) + bed(x + step, z + 2 * step) - b - e) > d
+  )
 }
 
 const block = 1024
@@ -28,13 +53,7 @@ export function relief({ sheet, older, parent, d, line, stride, base, bed, sampl
   if (mountainBand(d)) {
     for (let z = -1; z <= n; z++)
       for (let x = -1; x <= n; x++) {
-        selected[(z + 1) * (n + 2) + x + 1] = +steep(
-          bed(x, z),
-          bed(x + 1, z),
-          bed(x, z + 1),
-          bed(x + 1, z + 1),
-          d,
-        )
+        selected[(z + 1) * (n + 2) + x + 1] = +refineCell(bed, x, z, d)
       }
   }
   const posts = new Int32Array(w * w)

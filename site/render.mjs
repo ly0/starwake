@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>穿过山影</h2><p>从雾杉谷飞向西南海湾。沿峭壁转弯，看山影扫过水面和机翼。</p></div>${linkArrow(guide('ridge-shadows-298'),'查看山影图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷的双峰</h2><p>飞到起降场以北，向东望去。拖动分界线，看远处两座尖峰之间的山口。</p></div>${linkArrow(guide('far-ridges-299'),'对照两版山脊')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

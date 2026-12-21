@@ -1,6 +1,6 @@
 import { basis, scatter, tau, jitter, unitPoint } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
-import { mountainBand, steep } from './escarpment.js'
+import { mountainBand, refineCell } from './escarpment.js'
 import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
 
 // Radius is an actual extra apron behind the last visible trees. The
@@ -41,14 +41,9 @@ export function floorSampler(c, frame, detailed = true) {
   }
   // Tree roots sample up through 64 m. The second split starts at 128 m,
   // beyond the last tree. Use the same float posts as the mesh decision.
+  const bed = (x, z) => Math.fround(post(x, z))
   function split(x, z, d) {
-    return steep(
-      Math.fround(post(x, z)),
-      Math.fround(post(x + d, z)),
-      Math.fround(post(x, z + d)),
-      Math.fround(post(x + d, z + d)),
-      d,
-    )
+    return refineCell(bed, x, z, d, d)
   }
   function at(x, z, d) {
     const i = Math.floor(x / d) * d,

@@ -60,6 +60,39 @@ export function triangleAt(tile, R, x, z) {
   return triangles(tile, R).at(x, z)
 }
 
+// An actual post on the next finer sheet gives an independent reference
+// for each coarse cell centre. Restrict this check to low diagonal error
+// and modest rise, so neither diagonal nor cliff tests can refine them.
+function checkCrests(tiles, radius) {
+  let checked = 0,
+    recovered = 0
+  for (const coarse of tiles) {
+    const d = pitch(coarse.i)
+    if (d !== 32 && d !== 64) continue
+    const fine = tiles[coarse.i - 1].vertices
+    const mesh = triangles(coarse, radius)
+    const level = (x, z) => coarse.vertices[(z * line + x) * stride + 1]
+    for (let y = 0; y < half; y++)
+      for (let x = 0; x < half; x++) {
+        const u = half / 2 + x,
+          v = half / 2 + y
+        const a = level(u, v),
+          b = level(u + 1, v),
+          c = level(u, v + 1),
+          e = level(u + 1, v + 1)
+        if (Math.abs(a + e - b - c) > d / 4 || Math.max(a, b, c, e) - Math.min(a, b, c, e) > 3 * d) continue
+        const truth = fine[((2 * y + 1) * line + 2 * x + 1) * stride + 1]
+        const old = Math.abs((a + e) * 0.5 - truth)
+        const error = Math.abs(mesh.at(u + 0.5, v + 0.5)(1) - truth)
+        assert.ok(error <= old + 0.0001, 'centre moved away from planet')
+        if (old > d / 16 && error < 0.0001) recovered++
+        checked++
+      }
+  }
+  assert.ok(checked > 5000 && recovered > 100, 'missing aligned crests ' + [checked, recovered])
+  return { checked, recovered }
+}
+
 export function inspectRelief(c) {
   const origin = c.chart.sites[0].at
   const cache = heightCache(c, origin)
@@ -175,5 +208,5 @@ export function inspectRelief(c) {
   const legacy = heightCache(c, origin, false).update(0, 0)
   assert.ok(legacy.changes.every((q) => !q.faces && !q.rows && q.vertices.length === line * line * stride))
   for (let i = 0; i <= 2; i++) same(tiles[i], legacy.changes[i])
-  return { additional, quarters, clipped, collapsed, roots }
+  return { additional, quarters, clipped, collapsed, roots, crests: checkCrests(tiles, c.R) }
 }
