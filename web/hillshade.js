@@ -1,6 +1,7 @@
 // Light from the chart's star, projected onto the live terrain. The
 // light frame stays fixed to the planet as the ship and local grids move.
 import * as T from 'three'
+import { flightShadows } from './shadowfade.js'
 import { basis, dot3, smooth } from './crust.js'
 
 // The first eight terrain rings cover at least 20 km in each direction.
@@ -126,6 +127,7 @@ function receive(shader, uniforms) {
 }
 
 export function hillShade(c, source, material, shared, reliefVertex) {
+  let flight
   const sun = basis(c.chart.sun)
   const depth = new T.DepthTexture(resolution, resolution, T.UnsignedIntType)
   depth.compareFunction = T.LessEqualCompare
@@ -173,6 +175,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     m.onBeforeCompile = function (shader, gl) {
       compile.call(this, shader, gl)
       receive(shader, daylight)
+      flight?.receive(shader)
     }
   }
   function bind(node) {
@@ -181,11 +184,12 @@ export function hillShade(c, source, material, shared, reliefVertex) {
   }
   function prepare(gl) {
     gl.initRenderTarget(map)
-    return gl.compileAsync(terrain, eye)
+    return Promise.all([gl.compileAsync(terrain, eye), flight?.prepare(gl)])
   }
   function update(gl, scene, cam, at, h, day) {
     // Handles new stands, ports and other pilots appearing after warmup.
     scene.traverse(bind)
+    flight?.update(gl, at, h, day)
     daylight.hillDay.value = source.visible ? smooth(day.y / 0.11) * (1 - smooth((h - 5300) / 3800)) : 0
     if (!daylight.hillDay.value) {
       // WebGL still validates the shadow sampler on the night side. A
@@ -208,11 +212,15 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     }
   }
   return {
+    track(light, ship) {
+      flight = flightShadows(sun, c.R, light, ship)
+    },
     uniforms: daylight,
     prepare,
     bind,
     update,
     dispose() {
+      flight?.dispose()
       map.dispose()
       caster.dispose()
     },

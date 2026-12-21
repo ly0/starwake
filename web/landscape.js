@@ -73,6 +73,7 @@ export async function landscape(canvas, chart, kin) {
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
   const craft = sandpiper(hull, chart, assets.grain, station?.wash)
+  ring.shade?.track(light, craft.node)
   const effects = airglow(c, craft)
   scene.add(craft.node, light.target, effects.root)
   const habitats = specs ? herd(c, specs) : null
