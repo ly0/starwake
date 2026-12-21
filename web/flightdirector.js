@@ -145,7 +145,7 @@ export function flightDirector(box, scaled, put) {
       }
     }
   }
-  function draw(s, view, t, target) {
+  function draw(s, view, t, target, resized = false) {
     const flight = target && !s.auto
     if (vector.hidden === !!flight) vector.hidden = !flight
     if (flight) {
@@ -164,7 +164,7 @@ export function flightDirector(box, scaled, put) {
               : (closing < 0 ? '远离 ' : '接近 ') + speed(abs(closing)),
       )
     }
-    if (mode !== 'track' || t < sample + 0.105) return
+    if (mode !== 'track' || (!resized && t < sample + 0.105)) return
     sample = t
     // The interpolated camera can still be in the hover envelope on
     // the first moving frame. Start with the radio fix in that case.

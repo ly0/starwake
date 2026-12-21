@@ -76,27 +76,39 @@ export function controls(plan) {
  <div class="da-touch"><div>${input(4, '↤')}${input(0, '加速')}${input(5, '↦')}${input(2, '↶')}${input(1, '减速')}${input(3, '↷')}</div><div>${input(12, '加力')}${input(6, '↑')}${input(7, '↓')}</div></div>`
 }
 
-function scaled(node, init) {
-  const ctx = node.getContext('2d')
-  let w, h, scale
-  return () => {
-    if (!node.clientWidth) return
-    const d = min(2, devicePixelRatio)
-    if (w !== node.clientWidth || h !== node.clientHeight || scale !== d) {
-      w = node.clientWidth
-      h = node.clientHeight
-      scale = d
-      node.width = w * d
-      node.height = h * d
-      init?.(w, h)
+// Reading layout between course, terrain and marker updates forces Chrome
+// to lay out the instruments repeatedly within a single animation frame.
+// CSS owns the four content boxes, including the hidden radar and profile.
+function instrumentFrames(onResize) {
+  const sizes = new WeakMap()
+  const resize = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) sizes.set(target, contentRect)
+    onResize()
+  })
+  function scaled(node) {
+    const ctx = node.getContext('2d')
+    resize.observe(node)
+    let frame, scale
+    return () => {
+      const rect = sizes.get(node)
+      if (!rect?.width || !rect.height) return
+      const w = round(rect.width),
+        h = round(rect.height),
+        d = min(2, devicePixelRatio)
+      if (!frame || frame.w !== w || frame.h !== h || scale !== d) {
+        frame = { w, h, ctx }
+        scale = d
+        node.width = w * d
+        node.height = h * d
+      }
+      ctx.setTransform(d, 0, 0, d, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      return frame
     }
-    ctx.setTransform(d, 0, 0, d, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-    return { w, h, ctx }
   }
+  return { scaled, dispose: () => resize.disconnect() }
 }
-function compass(node) {
-  const frame = scaled(node)
+function compass(frame) {
   return (s, target, course) => {
     const f = frame()
     if (!f) return
@@ -159,8 +171,7 @@ function compass(node) {
     }
   }
 }
-function nearby(node, plan) {
-  const frame = scaled(node)
+function nearby(frame, plan) {
   const R = plan.chart.radius
   return (s) => {
     const f = frame()
@@ -236,9 +247,8 @@ function nearby(node, plan) {
     ctx.fill()
   }
 }
-function finder(node, plan, hits) {
-  const frame = scaled(node),
-    R = plan.chart.radius
+function finder(frame, plan, hits) {
+  const R = plan.chart.radius
   return (s, view, t) => {
     hits.length = 0
     const f = frame()
@@ -342,7 +352,12 @@ export function landingHUD(box, plan) {
   const nodes = new Map([...box.querySelectorAll('[data-read]')].map((q) => [q.dataset.read, q]))
   const put = (key, text) => {
     const node = nodes.get(key)
-    if (node && text !== node.textContent) node.textContent = text
+    if (!node || node.textContent === text) return
+    // Reuse the digit run. Removing and reinserting a text node makes
+    // ancestor selectors re-evaluate even when only the heading changed.
+    const value = node.firstChild
+    if (text && value === node.lastChild && value?.nodeType === Node.TEXT_NODE) value.data = text
+    else node.textContent = text
   }
   const btn = (key) => $('[data-air="' + key + '"]')
   const change = (key, title) => {
@@ -356,10 +371,14 @@ export function landingHUD(box, plan) {
   const bar = (cls, pct) => ($(cls + ' u').style.transform = 'scaleX(' + saturate(pct) + ')')
   const hits = [],
     scope = $('.da-scope')
+  let resized = false
+  const { scaled, dispose } = instrumentFrames(() => {
+    resized = true
+  })
   const director = flightDirector(box, scaled, put)
-  const compassRose = compass($('.da-bearing canvas')),
-    radar = nearby($('.da-plot canvas'), plan),
-    markers = finder(scope, plan, hits)
+  const compassRose = compass(scaled($('.da-bearing canvas'))),
+    radar = nearby(scaled($('.da-plot canvas')), plan),
+    markers = finder(scaled(scope), plan, hits)
   const program = $('.da-program'),
     rail = $('.da-rail')
   const sticks = [...box.querySelectorAll('[data-stick]')]
@@ -543,6 +562,7 @@ export function landingHUD(box, plan) {
   }
   return {
     update,
+    dispose,
     pick(clientX, clientY) {
       if (!hits.length) return
       const rect = scope.getBoundingClientRect()
@@ -555,14 +575,19 @@ export function landingHUD(box, plan) {
       if (observing) hits.length = 0
       if (!observing) {
         const target = steering(s, view.c)
-        put('heading', heading(s.yaw))
+        // Canvas text resolves fonts against the document. Finish the
+        // labelled layers before changing the text of the instruments.
         compassRose(s, target, target?.course ?? groundCourse(s, view.c))
-        director.draw(s, view, t, target)
-        if (t > sample + 0.09) {
+        // Repaint newly revealed instruments on the first measured frame,
+        // even if the previous size was sampled a few milliseconds ago.
+        if (resized || t > sample + 0.09) {
           radar(s)
           sample = t
         }
         markers(s, view, t)
+        director.draw(s, view, t, target, resized)
+        resized = false
+        put('heading', heading(s.yaw))
       }
     },
   }

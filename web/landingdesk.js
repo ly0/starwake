@@ -152,6 +152,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     resetInput(false)
     cancelAnimationFrame(raf)
     resize?.disconnect()
+    hud?.dispose?.()
     atlas?.dispose()
     maps?.dispose()
     view?.dispose()

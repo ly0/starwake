@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
 
+async function checkDisplays(p, radarVisible) {
+  const readings = await p.evaluate(() => {
+    const d = Math.min(2, devicePixelRatio)
+    return ['.da-scope', '.da-bearing canvas', '.da-profile canvas', '.da-plot canvas'].map((key) => {
+      const el = document.querySelector('#sw-landing ' + key)
+      if (!el.clientWidth || !el.clientHeight) return 'hidden'
+      return el.width === Math.floor(el.clientWidth * d) && el.height === Math.floor(el.clientHeight * d)
+    })
+  })
+  assert.deepEqual(readings, [true, true, true, radarVisible ? true : 'hidden'])
+}
+
 await game(
   async (pilot) => {
     const { p, wait, click, snapshot } = await pilot(1440, 864, 0, 1.25)
@@ -85,6 +97,11 @@ await game(
     assert.equal(await read('closing'), '静止')
     await snapshot('pick')
     await click('#sw-landing .da-audio [data-air=reset]')
+    await p.evaluate(() => {
+      const text = document.querySelector('.da-instruments [data-read=speed]').firstChild
+      const initial = text.data
+      window.speedChangedInPlace = () => text.isConnected && text.data !== initial
+    })
     await p.keyboard.down('w')
     try {
       await wait(
@@ -96,16 +113,45 @@ await game(
       await p.keyboard.up('w')
     }
     await wait(() => /接近|远离|横向/.test(document.querySelector('[data-read=closing]').textContent))
+    assert.ok(await p.evaluate(() => window.speedChangedInPlace()))
     assert.match(await read('margin'), /余量|当前| s/)
     await p.waitForTimeout(700)
+    await checkDisplays(p, true)
+    // Count synchronous layout reads during steady flight, after the
+    // pointer test, when all four instruments have begun painting.
+    const reads = await p.evaluate(async () => {
+      const panels = [...document.querySelectorAll('#sw-landing .da-instruments canvas')]
+      const keys = ['clientWidth', 'clientHeight']
+      let count = 0
+      for (const key of keys) {
+        const { get } = Object.getOwnPropertyDescriptor(Element.prototype, key)
+        for (const el of panels)
+          Object.defineProperty(el, key, {
+            configurable: true,
+            get() {
+              count++
+              return get.call(this)
+            },
+          })
+      }
+      try {
+        for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame)
+        return [panels.length, count]
+      } finally {
+        for (const el of panels) for (const key of keys) delete el[key]
+      }
+    })
+    assert.deepEqual(reads, [4, 0])
     await snapshot('track')
     for (const [width, height] of [
       [1260, 720],
       [963, 600],
       [390, 844],
+      [1440, 864],
     ]) {
       await p.setViewportSize({ width, height })
       await p.waitForTimeout(360)
+      await checkDisplays(p, width > 1010)
       const metrics = await p.evaluate(() => {
         const rect = (k) => document.querySelector(k).getBoundingClientRect()
         const r = rect('.da-profile canvas')
