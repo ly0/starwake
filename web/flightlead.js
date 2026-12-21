@@ -73,7 +73,11 @@ export function flightLead() {
     // more influence (one third of the look-ahead). The measured
     // direction itself is centred half a tick behind the aircraft.
     const confidence = Math.max(0, Math.min(1, (age - 2 * interval) / interval))
-    const rate = Math.max(-1.6, Math.min(1.6, turn + turnChange * confidence * (interval + span / 3)))
+    // A slow worker can need more than a second of lead. Continue the
+    // turn over the whole arc, but stop increasing the estimated rudder
+    // after one second. A slalom can already be turning the other way.
+    const trend = turnChange * confidence * (interval + Math.min(span, 1) / 3)
+    const rate = Math.max(-1.6, Math.min(1.6, turn + trend))
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
     const angle = half + rate * interval * 0.5
@@ -116,7 +120,10 @@ export function clipFocus(x, z, center, speed, dt) {
     dz = z - center.y
   const d = Math.hypot(dx, dz)
   if (!(dt > 0 && dt < 0.15) || d < 0.001 || d > 800) return [x, z]
-  const t = Math.min(1, ((Math.max(0, speed || 0) + 38) * dt * 1.12) / d + 1 - Math.exp(-dt * 5))
+  // A throttle cut can coincide with a whole batch of late strips.
+  // Bound recovery by twice the current travel plus one fine post.
+  const travel = Math.max(0, speed || 0) * dt
+  const t = Math.min(1, (2 * travel + pitch(0)) / d, ((travel + 38 * dt) * 1.12) / d + 1 - Math.exp(-dt * 5))
   return [center.x + t * dx, center.y + t * dz]
 }
 
@@ -130,10 +137,14 @@ function miss({ left, right, top, bottom }, x, z) {
   return dx * dx + dz * dz
 }
 
-// A 512 m manual forecast spans up to eight 64 m strips on one axis.
-// A diagonal can update either axis and several parent grids in turn.
-// Keep the full set of in-flight replies through a burst, sharing levels.
+// Keep a bounded history even when a stalled worker returns more
+// strips in one frame. The limit on outstanding requests is separate.
 export const flightQueueLimit = 22
+
+function contains(a, b) {
+  return a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom
+}
+
 export function clipQueue() {
   let latest, active, endpoint
   const waiting = [],
@@ -205,7 +216,19 @@ export function clipQueue() {
     latest = layers
     endpoint = { x: x ?? layers[0].x, z: z ?? layers[0].z }
     waiting.push({ layers, bounds: clipBounds(layers) })
-    if (waiting.length > flightQueueLimit) waiting.shift()
+    if (waiting.length > flightQueueLimit) {
+      // A course correction can snap back across a corner several
+      // times. Protect the near end if a later page covers a whole
+      // intermediate rectangle. Its deltas have already been applied.
+      let drop = 0
+      for (let i = waiting.length - 2; i > 0; i--) {
+        if (contains(waiting[i + 1].bounds, waiting[i].bounds)) {
+          drop = i
+          break
+        }
+      }
+      waiting.splice(drop, 1)
+    }
   }
   function take(x, z, actualX = x, actualZ = z) {
     let best = -1,
@@ -224,7 +247,9 @@ export function clipQueue() {
       const d = miss(p.bounds, actualX, actualZ)
       // A diagonal forecast may be one cell ahead on the other axis.
       // Do not jump past the hull to gain a metre on the inside of a turn.
-      if (advance && d > 0 && miss(p.bounds, x, z) > current + gap - d) return false
+      // Allow only a sixteenth of the reduction in squared hull
+      // distance to be spent on extra squared error at the eased centre.
+      if (advance && d > 0 && miss(p.bounds, x, z) > current + (gap - d) / 16) return false
       return advance ? d < gap : d <= gap
     }
     if (dist > 0)
@@ -249,9 +274,7 @@ export function clipQueue() {
     const p = best < 0 ? recent.splice(back, 1)[0] : batch.pop()
     function remember(q) {
       if (!q) return
-      const a = q.bounds,
-        b = p.bounds
-      if (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom) recent.push(q)
+      if (!contains(p.bounds, q.bounds)) recent.push(q)
     }
     remember(active)
     for (const q of batch) remember(q)

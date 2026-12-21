@@ -6,7 +6,7 @@ import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './hei
 // Radius is an actual extra apron behind the last visible trees. The
 // 160 m placement grid is not also a border for altitude or visibility.
 export const standSize = 160,
-  apron = 350,
+  apron = 416,
   reach = 3650,
   horizon = reach + apron,
   surveyRadius = horizon + 835,
@@ -320,7 +320,10 @@ export function coverQueue(limit) {
   }
   function take(x, z) {
     let pick = active
-    const dist = (p) => Math.hypot(x - p.x, z - p.z)
+    // Grass fills a square. A strip that is closer in a straight line
+    // may still end sooner along the axis facing the camera.
+    const dist = (p) =>
+      p.cells ? Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) : Math.hypot(x - p.x, z - p.z)
     let best = pick ? dist(pick) : Infinity
     for (const f of frames) {
       const d = dist(f)

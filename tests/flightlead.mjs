@@ -103,6 +103,17 @@ queue.reset()
 assert.ok(queue.needed(0, 0))
 assert.equal(queue.take(0, 0), undefined)
 
+// The outer 16 m sheet flips at 256 m without changing the safe
+// rectangle of the inner three. Those late deltas must be assembled,
+// but a full queue must not evict the sole page under the pilot.
+latest = []
+queue.push(snapshot(0, 0))
+for (let i = 0; i < flightQueueLimit; i++) queue.push(snapshot(i % 2 ? 257 : 255, 0))
+assert.equal(queue.take(0, 0).layers[0].x, 0)
+assert.deepEqual(queue.take(256, 0).layers, latest)
+queue.reset()
+assert.deepEqual(clipFocus(180, 0, { x: 0, y: 0 }, 0, 1 / 60), [pitch(0), 0])
+
 // Both replies cover the current position. The latest goes north,
 // but the unshown eastern strip is the only one that covers the turn.
 latest = []

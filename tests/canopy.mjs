@@ -7,7 +7,7 @@ import { inspectStandBuffers } from './standbuffer.mjs'
 import { branchCount, branchShadows } from '../web/branchrange.js'
 import { conifer } from '../web/evergreen.js'
 import { fadeSunShadow } from '../web/shadowfade.js'
-import { horizon, apron, reach, standIndex } from '../web/stand.js'
+import { horizon, apron, reach, standIndex, coverQueue } from '../web/stand.js'
 
 // The derivative has to wrap even across the four corners. Match the
 // source by finite differences, allowing for half a byte of rounding.
@@ -39,8 +39,21 @@ import { horizon, apron, reach, standIndex } from '../web/stand.js'
   assert.ok(strong > w * h * 0.45)
 }
 
-assert.equal(horizon, 4000)
+// The turn reserve changes the set of prepared roots, not the fade.
+assert.equal(reach, 3650)
+assert.equal(apron, 416)
+assert.equal(horizon, 4066)
 assert.equal(horizon - reach, apron)
+// Two grass footprints cover the aircraft. The diagonal one retains
+// a wider safety margin along its nearest edge, despite its greater
+// radial distance. A circular stand must make the opposite choice.
+for (const grass of [false, true]) {
+  const queue = coverQueue(2)
+  const cell = grass ? { cells: [] } : {}
+  queue.push({ ...cell, x: 320, z: 0 })
+  queue.push({ ...cell, x: 256, z: 256 })
+  assert.equal(queue.take(0, 0).x, grass ? 256 : 320)
+}
 for (let s = -1200; s < 1200; s += 3) {
   // Sample a snapped cell during a turn, including lag in the opposite
   // direction from the former prediction.

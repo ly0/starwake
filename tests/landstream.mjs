@@ -42,6 +42,21 @@ await game(
       // No large flicker, either dispersed or in a single 32 px tile.
       assert.ok(pair.peak < 96 && pair.cluster < 24 && pair.total < pair.frames * 5)
     }
+    // On the same shoreline the old queue could put the centre 198 m
+    // behind the aircraft. Test pixels as well as the scheduler bounds.
+    const turn = await p.evaluate(pairedFlight, {
+      chart,
+      leg: 0,
+      length: 3264,
+      speed: 510,
+      clearance: 55,
+      hardTurn: true,
+    })
+    console.log({ turn })
+    assert.equal(turn.frames, 384)
+    assert.equal(turn.contrast, turn.frames)
+    assert.ok(turn.delivered > 160 && turn.offset[1] < 0.01 && turn.offset[0] < 118)
+    assert.ok(turn.peak < 96 && turn.cluster < 24 && turn.total < turn.frames * 5)
     const swell = await p.evaluate(measureSwell)
     console.log({ swell })
     assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)

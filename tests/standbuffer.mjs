@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { fromPlane, gridBasis } from '../web/heightfield.js'
 import { contactField, contactLand, contactSize, localPoint } from '../web/terrainkit.js'
-import { treeStride } from '../web/stand.js'
+import { apron, treeStride } from '../web/stand.js'
 import { packStand, plantingFrame } from '../web/standbuffer.js'
 
 // Elevation changes a point's local x and z, but not its chart address.
@@ -87,7 +87,11 @@ export function inspectStandBuffers() {
       for (let k = 0; k < 16; k++) assert.equal(target[k] + 0, ref[k] + 0)
       poses++
     }
-    const points = [2356, 1184.25, 1184, 751.25, 751, 201, 37]
+    // Include the newly reserved roots in both branch ranges, with
+    // one probe on the boundary and another 25 cm beyond it.
+    const near = 401 + apron,
+      middle = 834 + apron
+    const points = [2356, middle + 0.25, middle, near + 0.25, near, 201, 37]
     const input = new Float32Array(points.length * 4 * treeStride)
     for (let type = 1; type <= 4; type++) {
       for (const [j, x] of points.entries()) {
@@ -125,7 +129,7 @@ export function inspectStandBuffers() {
           new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
         )
         assert.deepEqual(Array.from(lower.subarray(3 * j, 3 * j + 3)), [11, 12, 13])
-        const tier = kind === 4 ? 3 : lod === 1 && x > 751 ? 4 : lod === 2 && x > 1184 ? 5 : lod
+        const tier = kind === 4 ? 3 : lod === 1 && x > near ? 4 : lod === 2 && x > middle ? 5 : lod
         assert.deepEqual(Array.from(upper.subarray(4 * j, 4 * j + 4)), [14, 15, 16, tier])
         if (bounds)
           assert.ok(
@@ -154,9 +158,9 @@ export function inspectStandBuffers() {
     // hillside can have a projected displacement of several metres.
     const world = 524000
     for (const base of [-7500, 7500]) {
-      const x = (base + Math.sign(base) * 742) * (1 + 1350 / world)
+      const x = (base + Math.sign(base) * (near - 9)) * (1 + 1350 / world)
       const high = new Float32Array([x, 1350, 0, 1, 29, 9, 0.1, 1350, 1350, 1350, 1350, 1350, 1350])
-      assert.ok(Math.abs(x - base) > 751)
+      assert.ok(Math.abs(x - base) > near)
       assert.equal(packStand(world, at, high, base, 0).layers.length, 3)
     }
   }

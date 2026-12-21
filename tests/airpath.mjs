@@ -102,7 +102,8 @@ function fly(hz, velocity, course, path, stats, radio = false) {
   pending = []
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
-  for (let i = -hz; i <= 12 * hz; i++) {
+  const warm = lag > 1000 ? 2 * hz : hz
+  for (let i = -warm; i <= 12 * hz; i++) {
     // Exercise both a held first burst and an already-running clock.
     now = i * (1000 * dt) + (longDelays ? 1000 : 0)
     pending = pending.filter(deliver)
@@ -266,6 +267,31 @@ try {
       assert.ok(passes.ground <= (bursts ? 1e-6 : pitch(0) * shift * 1.5))
       assert.ok(passes.step <= pitch(0) * shift)
     }
+
+    // A long stall may open extra slots. Check the old budget separately
+    // so even an infrequent increase on a regular flight fails this test.
+    const regular = peak
+    lag = 1250
+    const sample = full ? angles : [0.048, 0.51, 2.19, Math.PI / 4 + 0.048]
+    for (bursts of [false, true]) {
+      peak = [0, 0, 0]
+      const passes = counters()
+      for (const hz of full ? [24, 30, 45, 60, 75, 120] : [24, 120])
+        for (const v of [425, 510])
+          for (const course of sample)
+            for (const path of paths)
+              for (ordered of [true, false]) {
+                fly(hz, v, course, path, passes)
+                fly(hz, v, course, path, passes, true)
+              }
+      console.log({ reserve: passes, lag, bursts, peak })
+      assert.equal(passes.outside, 0)
+      assert.equal(passes.surges, 0)
+      assert.ok(passes.ground < morphLo * pitch(0))
+      assert.ok(passes.step <= pitch(0) * shift)
+      assert.ok(peak[0] <= 32 && peak[1] <= 8 && peak[2] <= 18)
+    }
+    peak = regular
   }
 } finally {
   globalThis.performance = original.performance

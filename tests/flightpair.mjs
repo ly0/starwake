@@ -2,13 +2,14 @@
 // reference gets all worker replies before its next frame. The second
 // gets the *same real computations* with deterministic delivery stalls.
 // Do not compare adjacent images: a bank over a cliff moves most pixels.
-export async function pairedFlight({ chart, leg, length, speed, clearance, bursts = false }) {
+export async function pairedFlight({ chart, leg, length, speed, clearance, bursts = false, hardTurn = false }) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint } = await import('./crust.js')
   const { gridBasis, planePoint } = await import('./heightfield.js')
+  const { flightTickMs } = await import('./flightbuffer.js')
   const hz = 60,
     frames = Math.floor((length * hz) / speed),
-    warm = 36
+    warm = hardTurn ? 2 * hz : 36
   const width = 1024,
     height = 576
   const views = []
@@ -48,7 +49,7 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
       this.postMessage = (msg, ...args) => {
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
-        let delay = 0.445 * stall
+        let delay = hardTurn ? 1.25 : 0.445 * stall
         if (bursts) {
           const t = (tick - 100 - warm) % (5.25 * hz)
           if (t >= 90 && t <= 132) delay = 0.94
@@ -72,7 +73,14 @@ export async function pairedFlight({ chart, leg, length, speed, clearance, burst
   }
   function track(c) {
     const start = (leg * Math.PI) / 6 + 0.134
-    const yaw = (d) => start + 0.42 * Math.sin((d - 200) * 0.0018)
+    const yaw = (d) => {
+      if (!hardTurn) return start + 0.42 * Math.sin((d - 200) * 0.0018)
+      // A held pose followed by a bank at full speed. Measure each
+      // chord at the middle of a server tick, not per render frame.
+      const dt = flightTickMs / 1000
+      const t = d > 0 ? (Math.ceil(d / speed / dt - 1e-7) - 0.5) * dt : 0
+      return Math.PI - 2.19 - 0.87 * Math.sin(0.88 * t)
+    }
     // Integrate a winding track at ~8 m intervals. Look ahead and back
     // along it to get a smooth altitude over both sides of the ridge.
     const points = Array.from({ length: frames + 240 }, (_, i) => {

@@ -5,7 +5,7 @@ export async function crownFlight({ chart, antialias }) {
   const T = await import('three')
   const { wilderness } = await import('./arboretum.js')
   const { Crust } = await import('./crust.js')
-  const { treeStride } = await import('./stand.js')
+  const { treeStride, apron } = await import('./stand.js')
   const { pitch, morphLo, morphHi } = await import('./heightfield.js')
   const width = 512,
     height = 138
@@ -166,8 +166,11 @@ export async function crownFlight({ chart, antialias }) {
     // of the overlapping transparent layers even with the same camera.
     const { packStand } = await import('./standbuffer.js')
     for (let i = 0; i < 4; i++) items[i * treeStride] = (i - 1.5) * 2
-    place(1200)
-    const before = read(1200, 0.12)
+    // Leave 16 m beyond the last cached branch layer. At 1200 m
+    // the expanded stand now holds branches as well as crowns.
+    const distant = 850 + apron
+    place(distant)
+    const before = read(distant, 0.12)
     const first = grove.root.children.filter((n) => n.isInstancedMesh && n.visible)
     if (first.length !== 4) throw Error('Missing initial crowns')
     for (const count of [48, 96]) {
@@ -176,16 +179,16 @@ export async function crownFlight({ chart, antialias }) {
         many.set(items.subarray(0, treeStride), i * treeStride)
         many[i * treeStride] = i * 1.5 - 40
       }
-      const surplus = packStand(chart.radius, origin, many, 0, -1200)
-      grove.populate(origin, surplus, clip, 0, -1200)
-      read(1200, 0.12)
+      const surplus = packStand(chart.radius, origin, many, 0, -distant)
+      grove.populate(origin, surplus, clip, 0, -distant)
+      read(distant, 0.12)
       if (first[0].count !== count || first[0].instanceMatrix.count < count)
         throw Error('Stand changed identity')
       const empty = packStand(chart.radius, origin, new Float32Array(), 0, 0)
       grove.populate(origin, empty, clip, 0, 0)
-      if (read(1200, 0.12).some((v, j) => j % 4 !== 3 && v)) throw Error('Residue from retired stand')
-      place(1200)
-      const after = read(1200, 0.12)
+      if (read(distant, 0.12).some((v, j) => j % 4 !== 3 && v)) throw Error('Residue from retired stand')
+      place(distant)
+      const after = read(distant, 0.12)
       if (before.some((v, j) => v !== after[j])) throw Error('Layer reorder after turn')
     }
     // Hold the camera still and walk the grid through all five changes of
