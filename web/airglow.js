@@ -1,4 +1,4 @@
-// Engine wash, sensor fan and ion trail share the floating, metre-scale
+// Engine wash and sensor fan share the floating, metre-scale
 // tangent scene. No interaction or survey completion is inferred here.
 import * as T from 'three'
 import { smooth, saturate, basis, jitter, tau } from './crust.js'
@@ -64,14 +64,6 @@ const radiance = `
   float ray=cos(atan(p.y,p.x)*24.-clock*2.33);
   alpha=exp(-3710.*rim*rim)*(.83+.33*ray)+.53*wave+.14*(1.-smoothstep(.51,.78,r))+.23*exp(-17.*r*r);
 `
-const plasma = `
-  float k=cell.y;
-  float noise=.62+.15*cos(cell.x*18.84956+1.31*k)+.12*cos(cell.x*56.54867+3.*k-clock*2.);
-  float comb=pow(.5+.5*cos(6.283*(41.*cell.x+sin(cell.x*12.566+clock*.35)+k*.51)),2.);
-  float wake=cos(36.*k-clock*17.+cos(cell.x*6.283+clock));
-  alpha=(.036+.154*comb+.013*wake)*noise*pow(1.-k,2.);
-  tint=mix(tone,vec3(.135,.367,.97),smoothstep(.01,.9,k));
-`
 const dustVertex = `
   #include <common>
   #include <logdepthbuf_pars_vertex>
@@ -136,19 +128,16 @@ function dust(c) {
 }
 export function airglow(c, active) {
   const beam = volume(scanFan),
-    hot = volume(radiance, 0x64e6fa),
-    ion = volume(plasma, 0xff9838)
+    hot = volume(radiance, 0x64e6fa)
   const fan = new T.Mesh(new T.CylinderGeometry(1, 0.004, 1, 48, 1, true).translate(0, 0.5, 0), beam)
   const reading = new T.Mesh(new T.PlaneGeometry(2, 2), hot)
-  const surge = new T.Mesh(new T.CylinderGeometry(1, 0.408, 1, 53, 1, true).translate(0, 0.5, 0), ion)
   const wash = dust(c)
   const root = new T.Group()
-  root.add(fan, reading, surge, wash)
+  root.add(fan, reading, wash)
   const beamAxis = new T.Vector3()
   function update(state, cam, t, pixels, inspect) {
     const k = state.reading,
       s = state.phase
-    const burning = s === 'entry' && c.chart.air > 0
     const low = state.skids ?? Infinity
     const down = s === 'lift' || s === 'settle' || s === 'air'
     const haze = down ? state.lift * (1 - smooth((low - 7) / 48)) * saturate(1 - state.groundSpeed / 82) : 0
@@ -160,26 +149,6 @@ export function airglow(c, active) {
       u.level.value = state.surface.level - state.height
       u.scope.value = pixels * 0.92
       u.breeze.value.set(state.wind?.[0] || 0, -(state.wind?.[1] || 0))
-    }
-    const density = burning ? Math.sqrt(c.chart.air) * Math.exp(-Math.max(0, state.height) / 37700) : 0
-    const force = state.boost
-      ? 0.31
-      : burning
-        ? saturate((Math.abs(state.vs) + state.groundSpeed) / 11300) * Math.sqrt(density) * 1.68
-        : 0
-    surge.visible = force > 0.01 && !inspect
-    if (surge.visible) {
-      const flight = v3(
-        -Math.sin(state.yaw) * state.groundSpeed,
-        -state.vs,
-        Math.cos(state.yaw) * state.groundSpeed,
-      ).normalize()
-      surge.quaternion.setFromUnitVectors(up, flight)
-      surge.position.copy(flight).multiplyScalar(-11.8)
-      surge.scale.set(32, 71 + 36 * force, 32)
-      ion.uniforms.tone.value.set(burning ? 0xff862f : 0x76cbff)
-      ion.uniforms.power.value = force
-      ion.uniforms.clock.value = t
     }
     fan.visible = reading.visible = false
     if (!k || inspect) return

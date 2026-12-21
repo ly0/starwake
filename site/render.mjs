@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>掠过雾杉林</h2><p>飞到雾杉谷起降场南侧，减速回望。沿着树梢，找找林间的天线和停机坪。</p></div>${linkArrow(guide('canopy-290'),'对照林间的枝叶')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>舰腹前的弧光</h2><p>向雾杉谷俯冲，看弧光沿着舰腹亮起。穿过云层，试试双主机加力。</p></div>${linkArrow(guide('reentry-291'),'回看高速再入')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

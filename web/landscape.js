@@ -67,7 +67,7 @@ export async function landscape(canvas, chart, kin) {
   const edge = new T.DirectionalLight(0xaed9ff, 1.19)
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
-  const craft = sandpiper(hull)
+  const craft = sandpiper(hull, chart, assets.grain)
   const effects = airglow(c, craft)
   scene.add(craft.node, light.target, effects.root)
   const habitats = specs ? herd(c, specs) : null
@@ -179,7 +179,7 @@ export async function landscape(canvas, chart, kin) {
     vehicle.node.position.fromArray(localPoint(frame, c.R, state.at, state.height))
     vehicle.node.position.y -= height
     vehicle.node.rotation.set(state.pitch, -state.yaw, state.bank, 'YXZ')
-    vehicle.update(t, state.gear, state.tilt, state.thrust, state.lift, state.bank)
+    vehicle.update(t, state.gear, state.tilt, state.thrust, state.lift, state.bank, state)
   }
   function project(at, h) {
     if (!lastAt) return
@@ -329,7 +329,7 @@ export async function landscape(canvas, chart, kin) {
       if (g > 9700 || g < 24) continue
       let pilot = peers.get(link.key)
       if (!pilot) {
-        pilot = sandpiper(hull)
+        pilot = sandpiper(hull, chart, assets.grain)
         scene.add(pilot.node)
         peers.set(link.key, pilot)
       }
@@ -384,6 +384,7 @@ export async function landscape(canvas, chart, kin) {
       ring.dispose()
       craft.dispose()
       backdrop.dispose()
+      hull.shock.dispose()
       for (const part of hull.pieces) part.geometry.dispose()
       light.shadow.dispose()
       gl.dispose()

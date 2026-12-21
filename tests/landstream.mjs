@@ -6,6 +6,7 @@ import { sunTrack } from './suntrack.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
+import { checkStream, entryPixels } from './entryflow.mjs'
 import { cameraSurvey } from './chase.mjs'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
@@ -23,6 +24,12 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    checkStream(chart)
+    const flash = await p.evaluate(entryPixels, chart)
+    console.log({ flash })
+    assert.ok(flash.flare > 1000 && flash.vertical > 800 && flash.turn > 350)
+    assert.ok(flash.dim === 0 && flash.idle === 0)
+    assert.ok(flash.burn > 300 && flash.burn > flash.rising && flash.rising > 5)
     const sunlight = await p.evaluate(sunTrack, chart)
     assert.ok(sunlight.clear > 1200 && sunlight.blocked > 400 && sunlight.grazing < 110)
     assert.ok(sunlight.errors <= 2 && sunlight.fractional < 1e-6, JSON.stringify(sunlight))

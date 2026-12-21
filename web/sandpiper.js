@@ -3,6 +3,7 @@
 // the local pilot's steering pivots.
 import * as T from 'three'
 import { decode } from './keel.js'
+import { bowShock, shockGeometry } from './bowshock.js'
 import { submesh } from './rotors.js'
 import { modelRequest } from './modelrequest.js'
 
@@ -29,7 +30,7 @@ export function sandpiperMesh() {
       }
       for (const g of layers) g.dispose()
       if (triangles !== rig.triangles) throw Error('登陆舰机体数据不符')
-      return { rig, pieces }
+      return { rig, pieces, shock: shockGeometry() }
     })
     .catch((e) => {
       archive = null
@@ -38,14 +39,18 @@ export function sandpiperMesh() {
   return archive
 }
 
-function alloy() {
+function alloy(entry) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
   material.onBeforeCompile = (p) => {
+    p.uniforms.streamAxis = entry.wake
+    p.uniforms.shockPower = entry.strength
     p.vertexShader =
       'varying vec3 workshop;\n' +
       p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nworkshop=position;')
     p.fragmentShader =
-      `varying vec3 workshop;
+      `uniform vec3 streamAxis;
+    uniform float shockPower;
+    varying vec3 workshop;
     float speckle(vec3 p){
       p=fract(p*.1031);p+=dot(p,p.yxz+33.33);
       return fract((p.x+p.y)*p.z);
@@ -69,6 +74,19 @@ function alloy() {
     `,
     )
     p.fragmentShader = p.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `
+      #include <emissivemap_fragment>
+      if(shockPower>0.){
+         vec3 gas=(viewMatrix*vec4(streamAxis,0.)).xyz;
+         float front=max(0.,-dot(normal,gas));
+         float grazing=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+         float reflection=.014+.56*front*front+.26*grazing+.034*(1.-blade.y);
+         totalEmissiveRadiance+=vec3(1.,.235,.047)*shockPower*reflection;
+      }
+      `,
+    )
+    p.fragmentShader = p.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       `
     #include <roughnessmap_fragment>
@@ -78,9 +96,9 @@ function alloy() {
   }
   return material
 }
-function jet() {
+function jet(burn = { value: 0 }) {
   const mat = new T.ShaderMaterial({
-    uniforms: { power: { value: 1 }, time: { value: 0 } },
+    uniforms: { burn, power: { value: 1 }, time: { value: 0 } },
     depthWrite: false,
     blending: T.AdditiveBlending,
     transparent: true,
@@ -105,7 +123,7 @@ function jet() {
     #include <common>
     #include <logdepthbuf_pars_fragment>
     varying vec2 samplePoint;
-    uniform float power,time;
+    uniform float power,time,burn;
     void main(){
       #include <logdepthbuf_fragment>
       float along=samplePoint.y,side=abs(samplePoint.x);
@@ -115,6 +133,24 @@ function jet() {
       float shock=pow(.5+.5*sin(29.*along+sin(time*13.)),4.);
       float fade=pow(max(0.,1.-along),1.7);
       vec3 c=vec3(.09,.37,.96)*fringe+vec3(.46,.98,1.1)*(1.+shock*.55)*wake;
+      // Expansion and compression lobes stay attached to the exit.
+      if(burn>.001){
+        float s=along*(1.+.029*sin(time*4.));
+        float diamonds=cos(s*(52.-15.*s)-.32*sin(time*11.));
+        float throat=.184+.052*diamonds*(1.-s);
+        float ripple=sin(side*73.+s*21.-time*24.)*sin(s*39.-time*14.);
+        float r=side*(1.+.21*s*ripple);
+        float halo=exp(-9.*r*r);
+        float strands=.19*sin(45.*r+2.*sin(3.*s-time*5.)-s*7.);
+        float tips=cos(30.*s-16.*r-time*27.);
+        float stream=exp(-1.7*r*r/(throat*throat));
+        float shocks=pow(max(0.,diamonds),1.4)*exp(-162.*r*r);
+        vec3 flame=vec3(.021,.158,.66)*halo*(.91+strands+tips*.05)
+                  +vec3(.18,.66,1.)*stream*(1.39+.14*ripple)
+                  +vec3(.68,.73,.55)*shocks;
+        c=mix(c,flame,burn);
+        fade=mix(fade,(1.-smoothstep(.04,.967,s))*(1.-s*.48),burn);
+      }
       gl_FragColor=vec4(c,fade*power);
       #include <colorspace_fragment>
     }`,
@@ -122,10 +158,11 @@ function jet() {
   mat.forceSinglePass = true
   return mat
 }
-export function sandpiper({ rig, pieces }) {
+export function sandpiper({ rig, pieces, shock }, chart, grain) {
   const node = new T.Group()
   node.scale.setScalar(rig.scale)
-  const steel = alloy(),
+  const entry = bowShock(node, shock, chart, grain)
+  const steel = alloy(entry),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
   const boost = { value: 0.03 }
@@ -160,7 +197,8 @@ export function sandpiper({ rig, pieces }) {
     mesh.receiveShadow = !bright
     joints[name].add(mesh)
   }
-  const hot = jet(),
+  const burn = { value: 0 }
+  const hot = jet(burn),
     lift = jet()
   const flare = new T.PlaneGeometry(2, 1).translate(0, 0.5, 0)
   const jets = []
@@ -180,10 +218,16 @@ export function sandpiper({ rig, pieces }) {
   }
   let last = 0,
     phase = 0
-  function update(time, gear, tilt, thrust, power, bank = 0) {
-    phase = (phase + Math.max(0, Math.min(0.1, time - last)) * (power * 22 + thrust * 15)) % (Math.PI * 2)
+  function update(time, gear, tilt, thrust, power, bank = 0, state) {
+    entry.update(state, time)
+    const dt = Math.max(0, Math.min(0.1, time - last))
+    phase = (phase + dt * (power * 22 + thrust * 15)) % (Math.PI * 2)
+    if (state?.phase === 'air' || state?.phase === 'orbit') {
+      const demand = state.boost ? 1 : 0
+      burn.value += (demand - burn.value) * (1 - Math.exp(-dt * 15))
+    } else burn.value = 0
     last = time
-    boost.value = 0.016 + 1.54 * thrust
+    boost.value = 0.016 + 1.54 * thrust + 1.79 * burn.value
     liftLights.color.setScalar(0.025 + power * 1.35 + thrust * 0.23)
     hot.uniforms.power.value = 0.95 * thrust
     lift.uniforms.power.value = 0.73 * power
@@ -202,7 +246,7 @@ export function sandpiper({ rig, pieces }) {
     for (const { mesh, size, main } of jets) {
       const u = main ? thrust : power
       mesh.visible = u > 0.012
-      const thrustLength = main ? 3.23 : 1.78
+      const thrustLength = main ? 3.23 + 9.8 * burn.value : 1.78
       mesh.scale.set(
         size * 2,
         size * 2,
@@ -216,6 +260,7 @@ export function sandpiper({ rig, pieces }) {
     joints,
     update,
     dispose() {
+      entry.dispose()
       steel.dispose()
       light.dispose()
       liftLights.dispose()
