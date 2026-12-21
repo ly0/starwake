@@ -322,6 +322,45 @@ function bedMaterial(shared) {
   }
   return m
 }
+
+export const swellVertex = `
+// The two swell components have different wavelengths. Keep the long
+// crest on the 8 m grid, and let the fragment shader carry the ripples
+// beyond the last regularly sampled band.
+vec2 swellAmplitude(float spacing){
+  return vec2(.18,.24)*(1.-smoothstep(vec2(5.,2.),vec2(16.,12.),vec2(spacing)));
+}
+vec2 swellPhase(vec2 at){
+  return vec2(at.x*.081,at.y*.161-at.x*.08);
+}
+float surfaceSwell(vec3 at,mat3 axes,vec3 delta,float spacing,float collapse){
+  vec2 a=swellAmplitude(spacing);
+  if(collapse>0.){
+    // On a shared edge the parent draws a chord. Its midpoint is
+    // (sin(p-q)+sin(p+q))/2 = sin(p)*cos(q). Match that edge even
+    // when the old material chart has a different orientation.
+    vec2 q=swellPhase((axes*delta).xz);
+    a=mix(a,swellAmplitude(2.*spacing)*cos(q),collapse);
+  }
+  return dot(a,sin(swellPhase(at.xz)+vec2(starTime*1.43,starTime)));
+}
+
+float gridSwell(vec3 post,float invStep,float collapse,vec3 here,vec3 previous){
+  if(invStep<=1./16.)return 0.;
+  float spacing=1./invStep;
+  // Undo the planet projection before finding the odd posts. On the
+  // fixed diagonal an odd/odd post lies between (-d,-d) and (+d,+d).
+  vec2 grid=post.xz*(worldR/(worldR+post.y))*invStep;
+  vec2 halfEdge=mod(floor(grid+.5),2.)*spacing;
+  vec3 delta=vec3(halfEdge.x,0.,halfEdge.y);
+  float crest=surfaceSwell(here,stoneAxes,delta,spacing,collapse);
+  if(formerWeight>0.){
+    float old=surfaceSwell(previous,formerAxes,delta,spacing,collapse);
+    crest=mix(crest,old,formerWeight);
+  }
+  return crest;
+}
+`
 const waterVertex =
   reliefVertex +
   hillVertex +
@@ -334,9 +373,7 @@ varying vec3 place,eyeDiff;
 uniform float starTime;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
-float surfaceSwell(vec3 at){
-  return .18*sin(at.x*.081+starTime*1.43)+.24*sin(at.z*.161-at.x*.08+starTime);
-}
+${swellVertex}
 void main(){
    float collapse=parentWeight(position);
    bed=mix(ground,parentBed,collapse);
@@ -345,7 +382,7 @@ void main(){
    p*=worldR/(worldR+bed.x);
    place=stoneAxes*p+bedOffset;
    formerPlace=formerAxes*p+formerOffset;
-   p.y+=mix(surfaceSwell(place),surfaceSwell(formerPlace),formerWeight);
+   p.y+=gridSwell(position,parentVector.w,collapse,place,formerPlace);
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
    vec4 eye=viewMatrix*world;

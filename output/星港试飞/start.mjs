@@ -21,11 +21,11 @@ try{
           const status=await fetch(a.origin+'/training.html',{signal:AbortSignal.timeout(5000)})
           if(!status.ok||!(await status.text()).includes(room.origin))throw Error('无法进入试飞。')
         }
-        if(!ending)console.log('星潮 0.300.0 · 四处星港，九种站体，39 个起点。三套本机服务启动正常。')
+        if(!ending)console.log('星潮 0.301.0 · 四处星港，九种站体，39 个起点。三套本机服务启动正常。')
       }finally{await end()}
     }else if(ending)await end()
     else{
-      console.log('星潮 · 曙光星港试飞    0.300.0')
+      console.log('星潮 · 曙光星港试飞    0.301.0')
       console.log('本机临时驾驶员。请保留本窗口，按 Control + C 可结束。')
       console.log('下方入口只在本次试飞中有效，请勿转发。')
       console.log(room.link)

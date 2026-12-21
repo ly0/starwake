@@ -2,6 +2,8 @@
 // into the simulation and no command changes its clock or flight position.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { chartworld } from './chartworld.mjs'
+import { measureSwell } from './swell.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
 import { groundWorkers } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
@@ -39,6 +41,27 @@ await game(
       // No large flicker, either dispersed or in a single 32 px tile.
       assert.ok(pair.peak < 96 && pair.cluster < 24 && pair.total < pair.frames * 5)
     }
+    const swell = await p.evaluate(measureSwell)
+    console.log({ swell })
+    assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)
+    assert.ok(swell.crest[3] === 0 && swell.edge < 0.001 && swell.mid < 0.001)
+
+    // A bright lake exposes an entire row of displaced surface samples
+    // when two reserve pages use different spacings on the same edge.
+    const charts = await chartworld('terrainProof')
+    const [volcano] = charts.find(([c]) => c.name === '曙光星系 I-2')
+    assert.equal(volcano.terrain, 2)
+    const lava = await p.evaluate(pairedFlight, {
+      chart: volcano,
+      leg: 2,
+      speed: 510,
+      length: 2550,
+      clearance: 85,
+      bursts: true,
+    })
+    console.log({ lava })
+    assert.ok(lava.delivered > 90 && lava.contrast === lava.frames)
+    assert.ok(lava.peak < 55 && lava.cluster < 16 && lava.total < lava.frames * 2)
     console.log(checkCoverage())
     const { pairs: strata, arrival } = await p.evaluate(airSweep, chart)
     assert.ok(arrival.peak < 0.002 && arrival.worst < 2 && arrival.total > 0.08, JSON.stringify(arrival))
