@@ -11,38 +11,39 @@ const TickMS = 200
 // For offer, X is the quantity and Value the unit price. For trade, Y must
 // match the listing price so a repriced order cannot fill silently.
 type Command struct {
-	Wings    []wingSelection  `json:"wings,omitempty"`
-	Charge   int              `json:"charge,omitempty"`
-	Pins     *locationRequest `json:"pins,omitempty"`
-	Party    []string         `json:"-"` // Supplied only by the transport's current roster.
-	Work     *workRequest     `json:"work,omitempty"`
-	Parcel   *parcelRequest   `json:"parcel,omitempty"`
-	Mills    []millOrder      `json:"mills,omitempty"`
-	Press    *pressRequest    `json:"press,omitempty"`
-	Parts    [][2]int         `json:"parts,omitempty"`
-	Trade    int64            `json:"trade,omitempty"`
-	Training *trainingBid     `json:"training,omitempty"`
-	Fitting  *fittingBid      `json:"fitting,omitempty"`
-	Stow     *StowPlan        `json:"stow,omitempty"`
-	Refit    *RefitBid        `json:"refit,omitempty"`
-	RangeKM  int              `json:"rangeKm,omitempty"`
-	Lane     int              `json:"lane,omitempty"`
-	Pulse    int              `json:"pulse,omitempty"`
-	RunID    int64            `json:"runId,omitempty"`
-	Origin   int              `json:"origin,omitempty"`
-	Mode     string           `json:"mode,omitempty"`
-	Note     string           `json:"note,omitempty"`
-	Item     int              `json:"item,omitempty"`
-	Slot     int              `json:"slot,omitempty"`
-	Price    int              `json:"price,omitempty"`
-	Ref      int64            `json:"ref,omitempty"`
-	Op       string           `json:"op"`
-	Target   string           `json:"target,omitempty"`
-	Targets  []string         `json:"targets,omitempty"` // Ordered local sensor selection, never an attack.
-	X        float64          `json:"x,omitempty"`
-	Y        float64          `json:"y,omitempty"`
-	Z        float64          `json:"z,omitempty"`
-	Value    int              `json:"value,omitempty"`
+	Formation WingPlan         `json:"formation,omitzero"`
+	Wings     []wingSelection  `json:"wings,omitempty"`
+	Charge    int              `json:"charge,omitempty"`
+	Pins      *locationRequest `json:"pins,omitempty"`
+	Party     []string         `json:"-"` // Supplied only by the transport's current roster.
+	Work      *workRequest     `json:"work,omitempty"`
+	Parcel    *parcelRequest   `json:"parcel,omitempty"`
+	Mills     []millOrder      `json:"mills,omitempty"`
+	Press     *pressRequest    `json:"press,omitempty"`
+	Parts     [][2]int         `json:"parts,omitempty"`
+	Trade     int64            `json:"trade,omitempty"`
+	Training  *trainingBid     `json:"training,omitempty"`
+	Fitting   *fittingBid      `json:"fitting,omitempty"`
+	Stow      *StowPlan        `json:"stow,omitempty"`
+	Refit     *RefitBid        `json:"refit,omitempty"`
+	RangeKM   int              `json:"rangeKm,omitempty"`
+	Lane      int              `json:"lane,omitempty"`
+	Pulse     int              `json:"pulse,omitempty"`
+	RunID     int64            `json:"runId,omitempty"`
+	Origin    int              `json:"origin,omitempty"`
+	Mode      string           `json:"mode,omitempty"`
+	Note      string           `json:"note,omitempty"`
+	Item      int              `json:"item,omitempty"`
+	Slot      int              `json:"slot,omitempty"`
+	Price     int              `json:"price,omitempty"`
+	Ref       int64            `json:"ref,omitempty"`
+	Op        string           `json:"op"`
+	Target    string           `json:"target,omitempty"`
+	Targets   []string         `json:"targets,omitempty"` // Ordered local sensor selection, never an attack.
+	X         float64          `json:"x,omitempty"`
+	Y         float64          `json:"y,omitempty"`
+	Z         float64          `json:"z,omitempty"`
+	Value     int              `json:"value,omitempty"`
 }
 
 type Entity struct {

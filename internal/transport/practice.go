@@ -10,7 +10,7 @@ import (
 
 // practice runs on a private server without a profile store or a saver.
 // Only this connection's pilot can issue input. The course controls
-// the other two ships and settles requests through the private world.
+// the other ships and settles requests through the private world.
 type exercise interface {
 	World() *sim.World
 	Evaluate()
@@ -18,12 +18,14 @@ type exercise interface {
 }
 
 type classroom struct {
-	server   *Server
-	course   exercise
-	industry bool
-	crew     [3]*peer
-	ids      []string
-	last     []byte
+	server    *Server
+	course    exercise
+	industry  bool
+	convoy    bool
+	lastOffer time.Time
+	crew      []*peer
+	ids       []string
+	last      []byte
 }
 
 func (s *Server) practice(conn *websocket.Conn, first request, reject func(string, string)) {
@@ -40,7 +42,11 @@ func (s *Server) practice(conn *websocket.Conn, first request, reject func(strin
 	var err error
 	industry := first.Item >= 150 && first.Item <= 155
 	name := "星槎救援队"
-	if industry {
+	convoy := first.Note == "wing" && first.Item == 0 && first.Value == 0 && first.Charge == 0
+	if convoy {
+		lesson, err = sim.NewWingSchool()
+		name = "星原试航队"
+	} else if industry {
 		lesson, err = sim.NewFoundry(first.Item, first.Value == 1, first.Charge)
 		name = "熔潮工程队"
 	} else {
@@ -50,7 +56,7 @@ func (s *Server) practice(conn *websocket.Conn, first request, reject func(strin
 		reject("practice", err.Error())
 		return
 	}
-	room := &classroom{server: &Server{world: lesson.World()}, course: lesson, industry: industry}
+	room := &classroom{server: &Server{world: lesson.World()}, course: lesson, industry: industry, convoy: convoy, crew: make([]*peer, len(lesson.Lesson().Crew))}
 	for i, x := range lesson.Lesson().Crew {
 		room.ids = append(room.ids, x.ID)
 		room.crew[i] = &peer{server: room.server, pilot: &account{profile: profile{ID: x.ID, Name: x.Name}}, queue: make(chan packet, 64), stale: make(chan struct{})}
@@ -92,9 +98,11 @@ func (s *Server) practice(conn *websocket.Conn, first request, reject func(strin
 		}
 	}()
 	room.server.fleets.mu.Lock()
-	for _, i := range []int{1, 2, 0} {
-		room.server.fleets.assign(room.crew[i], name)
+	// Seat the simulated crew first, so the student receives one full roster.
+	for _, q := range room.crew[1:] {
+		room.server.fleets.assign(q, name)
 	}
+	room.server.fleets.assign(student, name)
 	room.server.fleets.mu.Unlock()
 	ticker := time.NewTicker(sim.TickMS * time.Millisecond)
 	defer ticker.Stop()
@@ -152,6 +160,17 @@ func (r *classroom) order(m request, now time.Time) {
 	if c.UsesRoster() {
 		c.Party = r.ids
 	}
+	if r.convoy {
+		switch c.Op {
+		case "wing":
+			r.wingOrder(c, now)
+			return
+		case "ping", "brief", "roster", "fleet", "stop":
+		default:
+			p.problem("试航演练中按 F 打开编队折航，可调整阵型或停船")
+			return
+		}
+	}
 	var response []byte
 	switch c.Op {
 	case "ping":
@@ -187,9 +206,12 @@ func (r *classroom) order(m request, now time.Time) {
 }
 
 func (r *classroom) update(now time.Time) {
+	if r.convoy {
+		r.wingStep(now)
+	}
 	r.course.Evaluate()
 	lesson := r.course.Lesson()
-	var wanted [3]string
+	var wanted [sim.FleetLimit]string
 	if lesson.Phase == "rescue" {
 		for _, v := range lesson.Tasks {
 			if !v.Done {

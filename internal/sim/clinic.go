@@ -32,13 +32,14 @@ type treatment struct {
 }
 type Lesson struct {
 	Type      string      `json:"type"`
-	Crew      [3]Cadet    `json:"crew"`
+	Crew      []Cadet     `json:"crew"`
 	Phase     string      `json:"phase"`
 	Tasks     []treatment `json:"tasks,omitempty"`
 	Round     int         `json:"round"`
 	Rounds    int         `json:"rounds"`
 	Completed int         `json:"completed"`
 	Total     int         `json:"total"`
+	Convoy    *WingReport `json:"convoy,omitempty"`
 	Foundry   *MillReport `json:"foundry,omitempty"`
 	Duration  int         `json:"duration"`
 	Elapsed   int         `json:"elapsed"`
@@ -51,7 +52,7 @@ func NewClinic(hull int, challenge bool) (*Clinic, error) {
 		return nil, errors.New("请从演练机库选择一艘辅助旗舰")
 	}
 	c := &Clinic{world: New(), state: Lesson{Type: "lesson", Phase: "core"}}
-	c.state.Crew = [3]Cadet{
+	c.state.Crew = []Cadet{
 		{"t0000000000000001", "星槎学员", hull},
 		{"t0000000000000002", "雁回", 156},
 		{"t0000000000000003", "飞霜", 172},

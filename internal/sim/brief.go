@@ -5,6 +5,7 @@ import "encoding/json"
 // The public scene stays small. Private records, bids and correspondence
 // are requested explicitly by the owner, never broadcast to the sector.
 type brief struct {
+	WingRanks  [2]int               `json:"wingRanks"`
 	Batteries  *batteryPlan         `json:"batteries,omitempty"`
 	PortSerial int64                `json:"portSerial,omitempty"`
 	Receipts   []berthReceipt       `json:"berthReceipts,omitempty"`
@@ -131,6 +132,7 @@ func (w *World) Details(id string, c Command) []byte {
 			Facilities: f, Mandate: m, Feats: scores, Mind: p.mind, Economy: p.subject(108),
 			Batteries: p.fittedBatteries(),
 			Channels:  p.channelsWith(0),
+			WingRanks: p.wingRanks(),
 		}
 	}
 	data, _ := json.Marshal(reply)

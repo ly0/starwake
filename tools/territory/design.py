@@ -7,6 +7,7 @@ import collections
 import hashlib
 import json
 import grading
+import fleet_course
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -708,6 +709,7 @@ dewglass.install(offer,folio)
 import retort
 retort.install(offer,courses,folio)
 grading.install(offer,courses,folio)
+fleet_course.install(offer,courses,folio)
 edition = dict(version=150,sensors=sensors,systems=systems,keels=keel_jobs,lunar=crescent['materials'],dispatch=pier["impacts"],rawSet=raw_set,drives=wells['drives'],source=meter['v'],build=meter['build'],groups=families,articles=folio,courses=courses,worlds=worlds,recipes=recipes,passages=meter['passages'],links=med)
 doc=(json.dumps(edition,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
 target=sim/'territory.json'
@@ -721,4 +723,3 @@ if __name__=='__main__':
     print('registry',len(folio),collections.Counter(a['group']for a in folio))
     print('study',len(courses),'cycles',len(recipes),'passages',len(edition['passages']))
     print(len(doc),hashlib.sha256(doc).hexdigest())
-

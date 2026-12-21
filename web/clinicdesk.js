@@ -1,3 +1,4 @@
+import { wingCoach } from './wingcoach.js'
 import { at, readings, remaining, clockText } from './shipdevices.js'
 import { aidStops } from './aidcamera.js'
 import { icon } from './icons.js'
@@ -23,7 +24,8 @@ const node = (tag, id, content) => {
   return el
 }
 
-export function clinicDesk(s, connect, release, access) {
+export function clinicDesk(s, connect, release, access, openWing) {
+  if (requested === 'wing') return wingCoach(s,connect,openWing)
   if (forgeStops(requested)) return millDesk(s, connect, release, access, requested, params)
   document.documentElement.classList.add('in-clinic')
   const tag = node(

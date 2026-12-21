@@ -69,15 +69,17 @@ await game(
           })
           return { clipped, below, buttons, ht: Math.round(core.height) }
         })
-        const problem =
-          data.clipped.length || data.below > 1 || !data.buttons.every(Boolean) || data.ht < 67
+        const problem = data.clipped.length || data.below > 1 || !data.buttons.every(Boolean) || data.ht < 67
         if (problem) problems.push([stage, width, height, data])
         if (problem || [320, 390, 568, 844, 1024, 1920].includes(width))
           await snapshot('wingfit-' + stage + '-' + width + '-' + height)
         assert.deepEqual(errors, [])
       }
     }
-    await click('[data-do=wingUndock]')
+    const undock = p.locator('[data-do=wingUndock]')
+    await wait(() => messages.self.change?.left && document.querySelector('[data-do=wingUndock]')?.disabled)
+    assert.match(await undock.getAttribute('title'), /加入舰队/)
+    await undock.click({ timeout: 17500 })
     await wait(() => !messages.self.docked)
     await p.locator('.wing-port').filter({ hasText: '长夜之冠' }).first().click()
     await measure('planning')

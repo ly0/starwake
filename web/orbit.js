@@ -2874,6 +2874,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     pick,
     celestial,
     clearPassage: () => {
+      armada.clear()
       glass.clear()
       echoes.clear()
       signals.clear()

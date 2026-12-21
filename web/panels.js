@@ -443,6 +443,7 @@ export function panels(s, api) {
     fit()
   }
   function open(page, opts = {}, save = false) {
+    if (page === 'fleet' && s.wingLesson && !opts.tab) opts = { ...opts, tab: 'wing' }
     if (page === 'cockpit') return close()
     if (s.clinic && !['ship','logs','settings','options','fleet','object','inspect','info','combat'].includes(page))
       return toast('演练期间只开放飞行和救援操作。返回机库可选择正式驾驶员。',false)

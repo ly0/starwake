@@ -21,15 +21,16 @@ import { button, tab, empty, go, pick } from './controls.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { shipImg } from './ui.js'
 import { scenery } from './regions.js'
+import { crewWarning } from './berthwatch.js'
+import { drillHint, wingProgress } from './wingcoach.js'
+import { relativeJoinHint, wingLabel, wingStamp } from './wingpatterns.js'
+import { wingOptions, changeChart, wingBoard, drawWing } from './wingdesk.js'
 
-const publicHub = (star, way) =>
-  !!star?.ways[way] && (!!star.ways[way][5] || gateDest(star, way) != null)
+const publicHub = (star, way) => !!star?.ways[way] && (!!star.ways[way][5] || gateDest(star, way) != null)
 const signed = (q, id) => q?.members?.some((row) => row.pilot === id)
 function place(a, i) {
   const exit = stars[gateDest(a, i)]
-  const name = exit
-    ? exit.name.replace(/星系$/, '') + '门'
-    : stationName(a.id, i).split(' · ').at(-1)
+  const name = exit ? exit.name.replace(/星系$/, '') + '门' : stationName(a.id, i).split(' · ').at(-1)
   const host = exit ? gateSite(a, i) : bodyCode(a.ways[i])
   const kind = exit ? passages[gateType(a, exit)] + '星门' : '空间站'
   return { name, host, kind, exit }
@@ -41,8 +42,7 @@ export function wingInvite(s, msg, toast, line) {
   const q = msg.wing
   const nav = document.querySelector('nav [data-page="fleet"]')
   if (nav) nav.classList.toggle('wing-on', !!q)
-  if (q && q.ref !== s.fleet?.wing?.ref)
-    document.querySelector('#panelNotice div[data-wing-end]')?.remove()
+  if (q && q.ref !== s.fleet?.wing?.ref) document.querySelector('#panelNotice div[data-wing-end]')?.remove()
   if (!q || q.ref === s.fleet?.wing?.ref || signed(q, s.id)) return
   const a = stars[q.system]
   const author = msg.members.find((e) => e.id === q.members[0].pilot)?.name || '领航员'
@@ -56,20 +56,14 @@ export function wingInvite(s, msg, toast, line) {
     place(a, q.to).name +
     ' · ' +
     separation(leg(a.id, q.from, q.to).au) +
+    (q.formation ? ' · ' + wingLabel(q.formation) : '') +
     ' · F 编队折航'
   line('team', '同行', str)
-  if (!document.querySelector('#dialog[open][data-page=fleet][data-tab=wing]:not(.folded)'))
-    toast(str, false)
+  if (!document.querySelector('#dialog[open][data-page=fleet][data-tab=wing]:not(.folded)')) toast(str, false)
 }
 export function wingStatus(s, to) {
   const q = s.fleet?.wing
-  if (
-    !q ||
-    q.system !== s.scene.sector.id ||
-    q.from !== orbitOf(s) ||
-    to !== q.to ||
-    !signed(q, s.id)
-  )
+  if (!q || q.system !== s.scene.sector.id || q.from !== orbitOf(s) || to !== q.to || !signed(q, s.id))
     return null
   const ready = q.members.filter((r) => r.ready).length
   return { ...q, ready, total: q.members.length, lead: q.members[0].pilot === s.id }
@@ -84,8 +78,9 @@ function courseFor(s, v) {
     a = stars[id]
   if (!publicHub(a, from) || s.self.action === 'cross') return null
   const items = stripChoices(id, from)
-  const lane = items[v.side]?.length ? v.side : items.first
-  const to = items[lane].find((q) => q.other === v.berth)?.other ?? items[lane][0]?.other
+  const home = s.wingLesson?.completed === 1 && from !== 0
+  const lane = items[v.side]?.length ? v.side : home ? 'ports' : items.first
+  const to = items[lane].find((q) => q.other === (v.berth ?? (home ? 0 : -1)))?.other ?? items[lane][0]?.other
   if (to == null) return null
   return { system: id, from, to, items, lane, pace: s.self.class ?? 0 }
 }
@@ -127,9 +122,10 @@ function track(a, q) {
  <div class="wing-site"><span>终点${label}<b>${separation(km / KM_AU)}</b></span><span>${ref}<b>${separation(solarRange(a, q.to))}</b></span></div></section>`
 }
 export function mountWing({ s, v }) {
-  const node = document.querySelector('.wing-profile canvas')
-  const q = node && courseFor(s, v)
+  const q = courseFor(s, v)
   if (!q) return
+  const node = document.querySelector('.wing-profile canvas')
+  if (!node) return drawWing(s, stars[q.system], q, wingOptions(s, v, q))
   const w = node.clientWidth,
     h = node.clientHeight
   if (w < 220 || h < 104) return
@@ -169,7 +165,7 @@ function team(s, q) {
     const id = r.pilot
     const e = s.scene.entities?.find((e) => e.id === id)
     const hull = r.class ?? e?.class ?? 0
-    const role = i === 0 ? '领航' : String(i + 1).padStart(2, '0')
+    const role = i === 0 ? '领航' : String(r.number || i + 1).padStart(2, '0')
     let text = q.trip ? '同行' : r.ready ? '就绪' : '定向中'
     if (waiting)
       text = r.moving
@@ -194,13 +190,18 @@ function team(s, q) {
  </div></section>`
 }
 
-function panelAction(s, q) {
+function panelAction(s, q, opt) {
+  if (!s.fleet.code && !q.trip)
+    return [
+      opt.why || '可在此预览阵型，加入舰队后发起同行',
+      (s.clinic
+        ? ''
+        : '<a class="btn small wp-practice" href="/?practice=wing" target="_blank" rel="noopener">单人试航</a>') +
+        tab('roster', '舰队编组', 'primary'),
+    ]
   const trip = q.trip
   if (trip)
-    return [
-      trip.remaining.toFixed(1) + ' 秒后抵达 · 船速已同步',
-      button('close', '观察编队', {}, 'primary'),
-    ]
+    return [trip.remaining.toFixed(1) + ' 秒后抵达 · 船速已同步', button('close', '观察编队', {}, 'primary')]
   const packet = {
     ref: q.ref || 0,
     origin: q.system + 1,
@@ -208,13 +209,21 @@ function panelAction(s, q) {
     value: q.to,
     slot: q.edition || 0,
     note: s.fleet.code,
+    pattern: wingStamp(opt.preset),
   }
-  const control = (mode, label, style, why = '') =>
-    button('sail', label, { ...packet, mode }, style, why)
+  const control = (mode, label, style, why = '') => button('sail', label, { ...packet, mode }, style, why)
   if (signed(q, s.id)) {
     const leader = q.members[0].pilot === s.id,
       n = q.members.length
-    const cause = n < 2 ? '至少两艘舰船' : !q.members.every((x) => x.ready) ? '等待全员定向' : ''
+    const cause =
+      q.problem ||
+      (s.wingLesson && n < s.wingLesson.crew.length
+        ? '等待僚舰确认'
+        : n < 2
+          ? '至少两艘舰船'
+          : !q.members.every((x) => x.ready)
+            ? '等待全员定向'
+            : '')
     const cancel = control('leave', leader ? '取消同行' : '退出同行', 'red')
     if (q.countdown) return ['出发倒计时 ' + q.countdown + ' s · 可按空格退出', cancel]
     const ready = q.members.filter((x) => x.ready).length
@@ -230,19 +239,33 @@ function panelAction(s, q) {
       go('map', '查看出发地', { tab: 'orbits', system: q.system, way: q.from }, 'primary'),
     ]
   if (q.countdown) return ['即将出发，名单已锁定', button('close', '返回太空', {}, 'small')]
-  if (s.self.docked)
-    return ['出发前请先离港，离港后仍需确认同行', button('wingUndock', '离港', {}, 'primary')]
+  if (opt.why)
+    return [
+      opt.why + ' · 可预览',
+      pick('改用集结', { wingShape: 0 }, 'small') +
+        go(
+          'skills',
+          '查看技能',
+          { tab: 'specialty', course: opt.why.includes('统筹') ? 300 : 299 },
+          'primary',
+        ),
+    ]
+  if (s.self.docked) {
+    const hold = crewWarning(s)
+    return [hold || '出发前请先离港，离港后仍需确认同行', button('wingUndock', '离港', {}, 'primary', hold)]
+  }
   const locked =
-    s.self.action !== 'idle' && !(s.self.action === 'standby' && s.self.target === 'way-' + q.to)
+    drillHint(s, q, opt) ||
+    relativeJoinHint(s, q) ||
+    (!q.ref && performance.now() < s.wingOfferAfter ? '正在收回上次邀请' : '') ||
+    q.problem ||
+    (s.self.action !== 'idle' && !(s.self.action === 'standby' && s.self.target === 'way-' + q.to)
       ? '请先停船'
       : s.self.energy < foldCost(s, q.to)
         ? '需要 ' + foldCost(s, q.to) + ' 点电容'
-        : ''
+        : '')
   return [
-    locked ||
-      (q.ref
-        ? '确认后定向，等待领航员出发 · ' + q.left + ' s'
-        : '发起后定向，等待队友确认 · 120 s'),
+    locked || (q.ref ? '确认后定向，等待领航员出发 · ' + q.left + ' s' : '发起后定向，等待队友确认 · 120 s'),
     q.ref
       ? control('join', '确认同行并定向', 'primary', locked)
       : control('offer', '发起同行并定向', 'primary', locked),
@@ -250,7 +273,7 @@ function panelAction(s, q) {
 }
 
 export function wingPanel(s, v) {
-  if (!s.fleet.code && !s.self.wing)
+  if (!s.fleet.code && !s.self.wing && !s.features?.wingPlan)
     return empty(
       '编队折航',
       '先和同行的舰长加入同一支舰队。每次只约定一个航段。',
@@ -268,25 +291,41 @@ export function wingPanel(s, v) {
   const a = stars[q.system],
     l = place(a, q.from),
     r = place(a, q.to)
-  const { au, time } = leg(q.system, q.from, q.to, q.pace)
-  const type = r.exit
-    ? 'gate' + gateType(a, r.exit)
-    : 'port' + installation(a, q.to, s.catalog).variant
-  const [hint, action] = panelAction(s, q)
+  const { au, time, rate } =
+    q.trip || leg(q.system, q.from, q.to, q.pace, null, q.items ? s.brief?.stats?.drive : undefined)
+  const charge = foldCost(s, q.to, q.from, q.system)
+  const type = r.exit ? 'gate' + gateType(a, r.exit) : 'port' + installation(a, q.to, s.catalog).variant
+  const opt = wingOptions(s, v, q)
+  const [hint, action] = panelAction(s, q, opt)
   const preview = !!q.items
   const banner = `<div class="wing-cover" style="--sky:url(media/${scenery[a.region].sky}.webp)">
   <img src="media/plan/${type}.webp" alt="">
+  ${opt.enable && (s.fleet.code || q.trip) ? changeChart(opt) : ''}
   <small>${esc(groups[a.group].name)}　/　${esc(a.name)}　·　${r.kind}</small>
   <div class="wing-names"><div><i>${esc(l.host)}</i><strong>${esc(l.name)}</strong></div>${icon('arrow', 19)}<div><i>${esc(r.host)}</i><strong>${esc(r.name)}</strong></div></div>
-  <div class="wing-measures"><b>${separation(au)}</b><span>${(time - 2.6).toFixed(1)} s 在途</span> <span>${q.to === 0 ? '免费返航' : '28 能量'}</span></div>
+  <div class="wing-measures"><b>${separation(au)}</b><span>${(time - 2.6).toFixed(1)} s 在途</span> <span>${q.trip ? '船速已同步' : charge ? '本舰 ' + charge + ' 电容' : '免费返航'}</span></div>
  </div>`
   const handoff = r.exit ? '接近至 2.5 km 内自行过门' : '自行接近并停靠'
-  const note = `<div class="wing-note">
- <span>${icon('send', 14)}${preview ? '本舰' : '编队'} ${warpSpeed[q.pace].toFixed(2)} AU/s　·　按最慢舰型同步</span>
- <span>${icon('orbit', 14)}落距 7.8 km　·　${handoff}</span></div>`
-  return `<div class="wing-room${preview ? ' planning' : ''}${q.countdown ? ' ticking' : ''}">
+  const gap = q.trip?.inbound?.gap
+  const arrival = q.trip?.inbound?.intercept
+    ? '牵滞截停'
+    : gap != null
+      ? '外缘 ' + (gap / 1000).toFixed(2) + ' km'
+      : opt.preset.shape
+        ? wingLabel(opt.preset)
+        : '集结 · 自动避让'
+  const note =
+    wingProgress(s) ||
+    `<div class="wing-note">
+ <span>${icon('send', 14)}${preview ? '本舰' : '编队'} ${(rate || q.trip?.inbound?.rate || warpSpeed[q.pace]).toFixed(2)} AU/s　·　按最慢舰型同步</span>
+ <span>${icon('orbit', 14)}${arrival}　·　${handoff}</span></div>`
+  const members = team(s, q)
+  const floor = opt.chart
+    ? wingBoard(opt, members, q)
+    : `<div class="wing-floor">${preview ? choice(a, q) : track(a, q)}${members}</div>`
+  return `<div style="--wp-sky:url(media/${scenery[a.region].sky}.webp)" class="wing-room${preview ? ' planning' : ''}${q.countdown ? ' ticking' : ''}${opt.chart ? ' wp-open' : ''}">
  ${banner}
- <div class="wing-floor">${preview ? choice(a, q) : track(a, q)}${team(s, q)}</div>
+ ${floor}
  ${note}
  <div class="wing-foot"><strong>${esc(hint)}</strong><div>${action}</div></div></div>`
 }
@@ -294,6 +333,8 @@ export function wingPanel(s, v) {
 export function wingAction(op, d, { s, v, route, send, toast }) {
   const q = courseFor(s, v)
   if (op === 'wingUndock') {
+    const hold = crewWarning(s)
+    if (hold) return toast(hold)
     route.interrupt()
     return send('undock')
   }
@@ -304,9 +345,17 @@ export function wingAction(op, d, { s, v, route, send, toast }) {
     +d.item !== q.from ||
     +d.ref !== (q.ref || 0) ||
     d.note !== s.fleet.code ||
-    (d.mode === 'fire' && +d.slot !== q.edition)
+    (d.mode !== 'leave' && d.pattern !== wingStamp(wingOptions(s, v, q).preset)) ||
+    ((d.mode === 'fire' || (d.mode === 'join' && q.formation)) && +d.slot !== q.edition)
   )
     return toast('同行航段或人员已变更，请重新确认')
+  const { preset, why } = wingOptions(s, v, q)
+  if (d.mode === 'offer' && why) return toast(why)
+  if (d.mode === 'join') {
+    const warning = relativeJoinHint(s, q)
+    if (warning) return toast(warning)
+  }
+  if (d.mode === 'offer') s.wingOfferAfter = performance.now() + 850
   if (d.mode === 'offer' || d.mode === 'join') route.interrupt()
   send('wing', {
     mode: d.mode,
@@ -316,5 +365,6 @@ export function wingAction(op, d, { s, v, route, send, toast }) {
     item: +d.item,
     value: +d.value,
     slot: +d.slot,
+    ...(preset.shape && d.mode !== 'leave' ? { formation: preset } : {}),
   })
 }

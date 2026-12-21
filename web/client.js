@@ -95,6 +95,7 @@ import { topSpeed, rangeLabel } from './propulsion.js'
 import { coasting } from './airplot.js'
 import { holdAt, standbyBanner, standbyData, standbySeconds, updateStandby, wingNote } from './standby.js'
 import { wingInvite, wingStatus } from './wing.js'
+import { wingShapes } from './wingpatterns.js'
 import { meetingReady, meetingEvent } from './meeting.js'
 import { fieldPick, fieldAt, oreDetail } from './minerals.js'
 import { onMark } from './mooring.js'
@@ -1396,7 +1397,7 @@ function receiveSelf(m) {
           ? '定点校准'
           : '定点滑跃'
         : flight?.group
-          ? '编队折航 ×' + flight.group
+          ? (wingShapes[m.wing?.formation?.shape] || '编队折航') + ' ×' + flight.group
           : actions[m.action]) +
       ' · ' +
       esc(label) +
@@ -1428,6 +1429,9 @@ function receiveSelf(m) {
         ? '<span class="fold-shift">避让 ' + flight.shiftM.toLocaleString('en-US') + ' m</span>'
         : '') +
       (m.action === 'align' || m.action === 'spool' ? '<button data-act="stop">取消校准</button>' : '')
+    if (m.wing?.formation?.shape && flight?.group && view.available && !s.tactical && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      banner += '<button type="button" class="wp-signs" data-act="wingSigns" aria-pressed="' + !s.hideWingNumbers + '" title="巡航时显示各舰阵位编号与舰长名">' + (s.hideWingNumbers ? '显示阵号' : '隐藏阵号') + '</button>'
+    }
     if (m.inbound?.screened || m.interdiction?.screened) {
       banner += ' <span class="screen-receipt" title="服务端已在下达起跳指令时确认保护。设备到期后仍保留本次落点。">免疫牵滞</span>'
     }
@@ -2212,6 +2216,10 @@ function findBelt(item = 0, travel = false) {
   toast('已定位矿带 · S 折航 · 抵达后 2 采矿', false)
 }
 function act(op, subject, offsetKM = 0) {
+  if (op === 'wingSigns') {
+    s.hideWingNumbers = !s.hideWingNumbers
+    return
+  }
   if (op === 'gunPost') return s.gunPost.open()
   if (practicing && ['guest','newPilot','reconnect'].includes(op)) return
   if (coolingBerth(s) && ['undock','castoff','lightDesk','leaveShip','returnShip','takeShip','eject'].includes(op)) return toast(portWarning(s),false)
@@ -3756,6 +3764,7 @@ setInterval(() => {
 }, 4500)
 if (practicing) {
   s.clinic = clinicDesk(s, connect, () => socket?.close(1000, 'Course finished'),
-    () => charter.access(panel, 'systems', { sysTab: 'industry' }, false))
+    () => charter.access(panel, 'systems', { sysTab: 'industry' }, false),
+    () => panel.open('fleet', {tab: 'wing'}))
   catalog.then(s.clinic.begin).catch(() => s.clinic.lost('无法读取演练机库，请刷新'))
 } else startAdmission(catalog, connect)

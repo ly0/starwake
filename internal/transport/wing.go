@@ -14,6 +14,10 @@ const releaseDelay = 3 * time.Second
 // not a display name, fleet code, character on reconnect or reused seat.
 type departure struct {
 	sim.ConvoyLeg
+	Formation sim.WingPlan `json:"formation,omitzero"`
+	// Never encode private launch vectors in the common roster.
+	plot      sim.WingPlot
+	Problem   string          `json:"problem,omitempty"`
 	Members   []sim.Readiness `json:"members"`
 	Edition   int             `json:"edition"`
 	Pace      int             `json:"pace"`
@@ -34,7 +38,9 @@ func (d *departure) ids() []string {
 
 func (d *departure) check(now time.Time, commit bool) (bool, error) {
 	prev, pace, seconds, remaining := d.Members, d.Pace, d.Countdown, d.Left
-	records, limit, err := d.pilots[0].server.world.CheckWing(d.ConvoyLeg, d.ids(), commit)
+	problem := d.Problem
+	records, limit, err := d.pilots[0].server.world.CheckFormation(d.ConvoyLeg, d.ids(), d.Formation, &d.plot, commit)
+	d.Problem = d.plot.Problem
 	if err != nil {
 		return false, err
 	}
@@ -44,7 +50,9 @@ func (d *departure) check(now time.Time, commit bool) (bool, error) {
 	if !d.release.IsZero() {
 		d.Countdown = ceil(d.release)
 	}
-	return !slices.Equal(prev, records) || pace != d.Pace || seconds != d.Countdown || remaining != d.Left, nil
+	// Refresh moving vectors with the one-second briefing clock, not every
+	// simulation step. A safety change is published immediately.
+	return problem != d.Problem || !slices.Equal(prev, records) || pace != d.Pace || seconds != d.Countdown || remaining != d.Left, nil
 }
 
 // All functions below run with fleets.mu held except sail and departures.
@@ -96,7 +104,7 @@ func (f *fleets) sail(p *peer, c sim.Command, now time.Time) {
 		d = nil
 	}
 	stale := func() {
-		p.problem("同行航程已变化，请检查出发地、目的地和成员")
+		p.problem("同行航程已变化，请检查航段、阵型和成员")
 		f.roster(code, p)
 	}
 	leg := sim.ConvoyLeg{Ref: c.Ref, System: c.Origin - 1, From: c.Item, To: c.Value}
@@ -107,8 +115,9 @@ func (f *fleets) sail(p *peer, c sim.Command, now time.Time) {
 		}
 		f.nextFlight++
 		leg.Ref = f.nextFlight
-		d = &departure{ConvoyLeg: leg, expires: now.Add(briefingTime)}
-	} else if d == nil || leg != d.ConvoyLeg {
+		d = &departure{ConvoyLeg: leg, Formation: c.Formation, expires: now.Add(briefingTime)}
+	} else if d == nil || leg != d.ConvoyLeg || c.Mode != "leave" && (c.Formation != d.Formation ||
+		c.Mode == "join" && d.Formation.Shape != 0 && c.Slot != d.Edition) {
 		stale()
 		return
 	}
@@ -118,7 +127,11 @@ func (f *fleets) sail(p *peer, c sim.Command, now time.Time) {
 			stale()
 			return
 		}
-		if err := p.server.world.EnrolWing(p.pilot.ID, leg); err != nil {
+		lead := p.pilot.ID
+		if len(d.pilots) != 0 {
+			lead = d.pilots[0].pilot.ID
+		}
+		if err := p.server.world.EnrolFormation(p.pilot.ID, leg, d.Formation, lead); err != nil {
 			p.problem(err.Error())
 			return
 		}
@@ -139,6 +152,16 @@ func (f *fleets) sail(p *peer, c sim.Command, now time.Time) {
 	case "fire":
 		if d.pilots[0] != p || !d.release.IsZero() || c.Slot != d.Edition {
 			stale()
+			return
+		}
+		if _, err := d.check(now, false); err != nil {
+			f.endFlight(code, err.Error(), false)
+			f.roster(code, nil)
+			return
+		}
+		if d.Problem != "" {
+			p.problem(d.Problem)
+			f.roster(code, nil)
 			return
 		}
 		if len(d.pilots) < 2 || slices.ContainsFunc(d.Members, func(q sim.Readiness) bool { return !q.Ready }) {

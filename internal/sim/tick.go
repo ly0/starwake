@@ -38,7 +38,7 @@ func (z *sector) init() {
 	} {
 		// A station is a service point. Static outlaw patrols live only in
 		// the frontier, away from berths. Belt visits have their own clock.
-		if e.Kind == "pirate" && (z.info.Security >= .5 || hasStation(z.info.ID, z.info.Orbit)) {
+		if e.Kind == "pirate" && (z.info.Security >= .5 || hasStation(z.info.ID, z.info.Orbit) || z.world != nil && z.world.flightSchool) {
 			continue
 		}
 		e.HP = e.MaxHP

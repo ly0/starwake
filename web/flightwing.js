@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { wingBrackets } from './wingbrackets.js'
 import { wingPaths, lineupAt, bearingFor, wingBounds, formationView } from './lineup.js'
 import { courseTangent } from './endpoints.js'
 
@@ -9,6 +10,11 @@ function tangent(out, path, t) {
 }
 export function flightWing(canvas, scene, actors, make, release) {
   let path, all, source, look, signature
+  const numbers = wingBrackets(canvas)
+  const local = vec(),
+    dest = vec(),
+    lens = new T.Quaternion(),
+    inverse = new T.Quaternion()
   const owned = new Map()
   const near = vec(),
     direction = vec(),
@@ -17,6 +23,7 @@ export function flightWing(canvas, scene, actors, make, release) {
     aligned = new T.Quaternion()
   function clear() {
     if (!path) return
+    numbers.clear()
     for (const obj of owned.values()) release(obj)
     owned.clear()
     path = all = source = look = signature = null
@@ -61,7 +68,7 @@ export function flightWing(canvas, scene, actors, make, release) {
       }
       near.fromArray(q.rel).applyQuaternion(basis)
       obj.position.copy(ship.position).add(near)
-      obj.visible = near.lengthSq() < 400 * 400
+      obj.visible = Boolean(s.self.wing.formation) || near.lengthSq() < 400 * 400
       if (!obj.visible) continue
       tangent(direction, q.track, transit).applyQuaternion(basis)
       aligned.setFromUnitVectors(forward, direction)
@@ -71,33 +78,78 @@ export function flightWing(canvas, scene, actors, make, release) {
       if (!s.saver) surface.inspect?.()
       obj.userData.animate(t, 1)
     }
+    const custom = !!s.self.wing.formation?.shape
+    const feather = custom ? Math.min(0.09, 6 / Math.max(1, s.self.inbound?.ticks || 1)) : 0
     const live =
       control &&
-      phase > 0.18 &&
-      phase < 0.81 &&
+      phase > 0.18 - feather &&
+      phase < 0.81 + feather &&
       Math.min(transfer.travelled, transfer.remaining) > 2500
     if (live) {
       const box = wingBounds(w, h, cinema, !document.getElementById('flightStrip').hidden)
       const { aim, view, range, ox, oy, fov } = formationView(group, look, w, h, box)
       near.fromArray(aim).applyQuaternion(basis).add(ship.position)
       direction.fromArray(view).applyQuaternion(basis)
+      // Blend in the pilot's camera frame. Interpolating two world-space
+      // camera positions directly can send the lens through the ship.
+      const weight = feather
+        ? Math.min(
+            T.MathUtils.smoothstep(phase, 0.18 - feather, 0.18),
+            1 - T.MathUtils.smoothstep(phase, 0.81, 0.81 + feather),
+          )
+        : 1
+      const blend = weight < 1
+      const fromFov = cam.fov
+      const fromX = cam.view?.enabled ? cam.view.offsetX : 0
+      const fromY = cam.view?.enabled ? cam.view.offsetY : 0
+      if (blend) {
+        lens.copy(cam.quaternion)
+        local.copy(cam.position).sub(ship.position).applyQuaternion(inverse.copy(lens).invert())
+      }
       cam.position.copy(near).addScaledVector(direction, -range)
       cam.up.set(0, 1, 0).applyQuaternion(basis)
       cam.lookAt(near)
       cam.up.set(0, 1, 0)
-      cam.fov = fov
-      cam.setViewOffset(w, h, w / 2 - ox, h / 2 - oy, w, h)
+      if (blend) {
+        dest.copy(cam.position).sub(ship.position).applyQuaternion(inverse.copy(cam.quaternion).invert())
+        const r0 = local.length(),
+          r1 = dest.length()
+        const radius = Math.exp(
+          T.MathUtils.lerp(Math.log(Math.max(r0, 0.001)), Math.log(Math.max(r1, 0.001)), weight),
+        )
+        cam.quaternion.copy(lens.slerp(cam.quaternion, weight))
+        local.normalize().lerp(dest.normalize(), weight).setLength(radius).applyQuaternion(cam.quaternion)
+        cam.position.copy(ship.position).add(local)
+      }
+      cam.fov = T.MathUtils.lerp(fromFov, fov, weight)
+      if (custom) cam.far = Math.max(cam.far, range * 1.6 + 32)
+      cam.setViewOffset(
+        w,
+        h,
+        T.MathUtils.lerp(fromX, w / 2 - ox, weight),
+        T.MathUtils.lerp(fromY, h / 2 - oy, weight),
+        w,
+        h,
+      )
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld()
-      const photo = group
-        .flatMap((q) => {
+      if (blend) {
+        numbers.clear()
+        if (canvas.dataset.formationEye) delete canvas.dataset.formationEye
+      } else {
+        const points = group.flatMap((q) => {
           near.copy(slot(q).position).project(cam)
           return [((near.x + 1) * w) / 2, ((1 - near.y) * h) / 2, near.z]
         })
-        .map((n) => n.toFixed(5))
-        .join(' ')
-      if (canvas.dataset.formationEye !== photo) canvas.dataset.formationEye = photo
-    } else if (canvas.dataset.formationEye) delete canvas.dataset.formationEye
+        if (custom && !cinema) numbers.paint(s, group, points, cam, w, h)
+        else numbers.clear()
+        const photo = points.map((n) => n.toFixed(5)).join(' ')
+        if (canvas.dataset.formationEye !== photo) canvas.dataset.formationEye = photo
+      }
+    } else {
+      numbers.clear()
+      if (canvas.dataset.formationEye) delete canvas.dataset.formationEye
+    }
     const values = group.map((q) => Math.hypot(...q.rel).toFixed(5)).join(' ')
     if (canvas.dataset.formation !== values) canvas.dataset.formation = values
   }

@@ -257,7 +257,7 @@ export function manifest(s) {
     left,
     speed,
     ...(shiftM ? { shiftM } : {}),
-    ...(m.wing ? { pace: m.wing.pace, group: m.wing.seats.length, rangeKm: 7.8 } : {}),
+    ...(m.wing ? { pace: m.wing.pace, group: m.wing.seats.length, rangeKm: m.inbound?.gap != null ? m.inbound.gap / 1000 : 7.8 } : {}),
     ...(m.orbitKm ? { rangeKm: m.orbitKm } : {}),
     ...(m.lane ? { lane: m.lane } : {}),
     ...(m.fix ? { fix: m.fix } : {}),

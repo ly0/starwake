@@ -49,7 +49,7 @@ func (z *sector) gateVolume(dest int) {
 		a := &z.crew[i]
 		switch i {
 		case 0, 1:
-			if z.info.Security >= .5 {
+			if z.info.Security >= .5 || a.ID == "" {
 				*a = npc{}
 				continue
 			}

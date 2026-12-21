@@ -17,22 +17,23 @@ import (
 // Membership changes only under exclusive ownership,
 // so a jump never has to hold two sector locks or tick one pilot twice.
 type World struct {
-	impulses    map[mouth][]catchField
-	hasNodes    atomic.Bool
-	launchSeq   atomic.Uint64
-	loadedGrids atomic.Int64
-	hub         clearingHouse
-	persist     atomic.Pointer[CaptureTimes]
-	mu          sync.RWMutex
-	step        sync.Mutex
-	registry    map[string]*pilot
-	sectors     []sector
-	nextHome    int
-	schoolNext  int
-	frame       uint64
-	sampled     int64
-	millis      func() int64
-	now         func() int64
+	flightSchool bool // isolated flight-only exercise, set before the first join
+	impulses     map[mouth][]catchField
+	hasNodes     atomic.Bool
+	launchSeq    atomic.Uint64
+	loadedGrids  atomic.Int64
+	hub          clearingHouse
+	persist      atomic.Pointer[CaptureTimes]
+	mu           sync.RWMutex
+	step         sync.Mutex
+	registry     map[string]*pilot
+	sectors      []sector
+	nextHome     int
+	schoolNext   int
+	frame        uint64
+	sampled      int64
+	millis       func() int64
+	now          func() int64
 }
 
 type sector struct {
@@ -202,6 +203,8 @@ type pilot struct {
 	guide        thrustRamp
 	launch       *pilotBoat
 	bound        int64 // one-shot consent, cleared on any change of course
+	wingChoice   WingPlan
+	wingNumber   int // 1..FleetLimit, zero for the legacy close formation
 	turn         steering
 	face         heading
 	listen       *sweepRequest

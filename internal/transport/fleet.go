@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -138,23 +139,31 @@ func (f *fleets) roster(code string, recipient *peer) {
 		members = append(members, member)
 	}
 	now := time.Now()
-	var common []byte
+	var common, confirmed []byte
 	deliver := func(p *peer) {
 		offers := f.pending(p, now)
-		if len(offers) == 0 && common != nil {
-			p.enqueue(common)
+		d := f.flights[code]
+		cache := &common
+		if d != nil && len(d.plot.Offsets) > 0 && slices.Contains(d.pilots, p) {
+			cache = &confirmed
+		}
+		if len(offers) == 0 && *cache != nil {
+			p.enqueue(*cache)
 			return
 		}
 		msg := map[string]any{"type": "fleet", "code": code, "members": members}
-		if d := f.flights[code]; d != nil {
+		if d != nil {
 			msg["wing"] = d
+			if cache == &confirmed {
+				msg["wingPlot"] = d.plot
+			}
 		}
 		if len(offers) > 0 {
 			msg["meet"] = offers
 		}
 		data := encode(msg)
 		if len(offers) == 0 {
-			common = data
+			*cache = data
 		}
 		p.enqueue(data)
 	}

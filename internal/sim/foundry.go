@@ -47,7 +47,7 @@ func NewFoundry(hull int, mining bool, feed int) (*Foundry, error) {
 		return nil, errors.New("请选择机库提供的副原料")
 	}
 	c := &Foundry{world: New(), state: Lesson{Type: "lesson", Phase: "core"}}
-	c.state.Crew = [3]Cadet{
+	c.state.Crew = []Cadet{
 		{"t0000000000000001", "星槎学员", hull},
 		{"t0000000000000002", "流金", 144},
 		{"t0000000000000003", "冷萤", 145},

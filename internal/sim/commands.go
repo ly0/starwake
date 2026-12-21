@@ -59,6 +59,7 @@ func (p *pilot) course(action, target string) {
 	p.Lane = 0
 	p.Fix, p.Drop, p.Inbound = nil, nil, nil
 	p.bound, p.Wing = 0, nil
+	p.wingChoice, p.wingNumber = WingPlan{}, 0
 	p.sensingStar = 0
 	p.Phase, p.slipTicks = 0, 0
 	p.TaskTime, p.Sync, p.Signal, p.calibrate, p.OrbitKM = 0, 0, 0, 0, 0
