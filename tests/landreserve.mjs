@@ -14,21 +14,23 @@ export function inspectReserve(c) {
   assert.ok(shore.bytes >= current.bytes && shore.reused === current.reused)
   const ridge = verifyWindow(c, true, true, true)
   assert.ok(ridge.reused > shore.reused && ridge.compared > shore.compared)
+  const distant = verifyWindow(c, true, true, true, true)
+  assert.ok(distant.reused > ridge.reused && distant.compared > ridge.compared)
   const trees = coverQueue(5)
-  for (const buffer of [0, 80, 0]) {
+  for (const buffer of [0, 80, 320, 80, 320, 0]) {
     trees.push({ x: 0, z: 0, buffer })
-    assert.equal(trees.take(0, 0, !!buffer).buffer, buffer)
+    assert.equal(trees.take(0, 0, !!buffer, buffer === 320).buffer, buffer)
   }
   // Waiting for the next expansion must not restore a stale copy.
   assert.equal(trees.take(0, 0, true), undefined)
-  return { legacy, current, shore, ridge }
+  return { legacy, current, shore, ridge, distant }
 }
 
-function verifyWindow(c, compact, shore = false, ridge = false) {
-  const levels = ridge ? 5 : 3
+function verifyWindow(c, compact, shore = false, ridge = false, distant = false) {
+  const levels = distant ? 6 : ridge ? 5 : 3
   const origin = c.chart.sites[0].at
   const stock = heightCache(c, origin, true, 0, shore),
-    reserve = groundReserve(c, origin, compact, shore, ridge)
+    reserve = groundReserve(c, origin, compact, shore, ridge, distant)
   const reference = [],
     buffers = [],
     uploaded = [],
@@ -66,7 +68,7 @@ function verifyWindow(c, compact, shore = false, ridge = false) {
     let parent = {
       x: outside.x,
       z: outside.z,
-      detail: outside.posts && { posts: outside.posts, vertices: outside.vertices },
+      detail: outside.posts && { posts: outside.posts, tips: outside.tips, vertices: outside.vertices },
     }
     let above = parent
     for (let i = levels - 1; i >= 0; i--) {
@@ -116,7 +118,7 @@ function verifyWindow(c, compact, shore = false, ridge = false) {
       compared++
     }
   }
-  for (const [x, z, rebuild, wide = false] of [
+  for (const [x, z, rebuild, wide = false, rapid = false] of [
     [0, 0],
     [64, 0],
     [128, 64],
@@ -127,6 +129,15 @@ function verifyWindow(c, compact, shore = false, ridge = false) {
           [128, 64],
           [128, 64, false, true],
           [384, 192, false, true],
+          ...(distant
+            ? [
+                [384, 192, false, true, true],
+                [1000, 1103, false, true, true],
+                [1833, 1056, false, true],
+                [1833, 1056, false, true, true],
+                [1833, 1056],
+              ]
+            : []),
           [-1024, 340, false, true],
           [-1024, 340],
         ]
@@ -137,12 +148,18 @@ function verifyWindow(c, compact, shore = false, ridge = false) {
     [-3072, 513],
     [-3072, 513, true],
   ]) {
-    const data = reserve.update(x, z, rebuild, wide)
+    const data = reserve.update(x, z, rebuild, wide, rapid)
     if (!held) {
       assert.equal(data.changes.length, levelCount)
       assert.deepEqual(
         data.changes.slice(0, levels).map((a) => a.blocks.length),
-        ridge ? [144, 100, 64, 64, 64] : compact ? [144, 100, 64] : [100, 64, 64],
+        distant
+          ? [144, 100, 64, 64, 64, 36]
+          : ridge
+            ? [144, 100, 64, 64, 64]
+            : compact
+              ? [144, 100, 64]
+              : [100, 64, 64],
       )
       for (const v of data.changes.slice(0, levels)) for (const a of v.blocks) bytes += a.byteLength
       assert.equal(data.changes[0].blocks[0].length, compact ? 33 * 33 * 10 + 17 * 17 * 3 : 33 * 33 * stride)
@@ -197,10 +214,11 @@ function verifyWindow(c, compact, shore = false, ridge = false) {
       compare(check(page, right, bottom))
     }
     if (ridge) {
-      assert.equal(layers[0].side, wide ? 16 : 12)
-      assert.equal(layers[1].side, wide ? 12 : 10)
+      assert.equal(layers[0].side, rapid ? 20 : wide ? 16 : 12)
+      assert.equal(layers[1].side, rapid ? 14 : wide ? 12 : 10)
+      if (distant) assert.equal(layers[5].side, rapid ? 8 : 6)
     }
-    assert.equal(reserve.update(x, z, false, wide).changes.length, 0)
+    assert.equal(reserve.update(x, z, false, wide, rapid).changes.length, 0)
   }
   compare(check(held, 0, 0))
   if (compact && !ridge) {
@@ -296,9 +314,10 @@ export async function groundWorkers(chart) {
   ]
   let compared = 0,
     outerBytes = 0
-  for (const [version, format] of [0, 1, 2, 0, 2, 2].entries()) {
-    const ridge = version === 5
-    const levels = ridge || !format ? 5 : 3
+  for (const [version, format] of [0, 1, 2, 0, 2, 2, 2].entries()) {
+    const ridge = version >= 5
+    const distant = version === 6
+    const levels = distant || !format ? 6 : ridge ? 5 : 3
     const shore = version >= 3
     const worker = new Worker('./landworker.js', { type: 'module' })
     const layers = [],
@@ -325,12 +344,14 @@ export async function groundWorkers(chart) {
                 terrainFormat: 1,
                 blockFormat: format || undefined,
                 ridgeFormat: ridge ? 1 : undefined,
+                hillFormat: distant ? 1 : undefined,
                 shoreFormat: shore ? 1 : undefined,
               }
-          worker.postMessage({ ...setup, ref, x, z, wide: ridge && ref === 1 })
+          worker.postMessage({ ...setup, ref, x, z, wide: ridge && ref === 1, rapid: distant && ref === 1 })
         })
         for (const part of reply.changes) {
           if (part.i === 3 && !!part.blocks !== ridge) throw Error('Unexpected outer grid')
+          if (part.i === 5 && !!part.blocks !== distant) throw Error('Wrong hill format')
           if (part.i < levels) {
             if (!!part.blocks !== !!format || !!part.compact !== (format === 2))
               throw Error('Wrong terrain format')
@@ -345,17 +366,18 @@ export async function groundWorkers(chart) {
           layers[part.i] = assemble(part, layers[part.i])
         }
         const page = renderWindow({ layers, bounds: clipBounds(layers) }, x, z)
-        if (ridge && page.layers[0].side !== (ref === 1 ? 16 : 12)) throw Error('Wrong inner margin')
+        if (ridge && page.layers[0].side !== (ref === 1 ? (distant ? 20 : 16) : 12))
+          throw Error('Wrong inner margin')
         const outside = page.layers[levels]
         let parent = {
           x: outside.x,
           z: outside.z,
-          detail: outside.posts && { posts: outside.posts, vertices: outside.vertices },
+          detail: outside.posts && { posts: outside.posts, tips: outside.tips, vertices: outside.vertices },
         }
         for (let i = levels - 1; i >= 0; i--) {
           const layer = page.layers[i]
           if (!format) {
-            reference[ref * 5 + i] = layer
+            reference[ref * 6 + i] = layer
             continue
           }
           const out = uploadGround(layer, buffers[i], uploaded[i])
@@ -369,7 +391,7 @@ export async function groundWorkers(chart) {
           }
           for (const field of ['vertices', 'rows', 'faces', 'waveEdges']) {
             const a = draw[field],
-              b = reference[ref * 5 + i][field]
+              b = reference[ref * 6 + i][field]
             if (!a && !b) continue
             if (!a || !b || a.constructor !== b.constructor || a.length !== b.length)
               throw Error('Incomplete ground transfer ' + [version, ref, i, field])

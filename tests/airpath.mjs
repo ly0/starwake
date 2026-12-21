@@ -15,7 +15,16 @@ import {
   shift,
   compactBlockFloats,
 } from '../web/heightfield.js'
-import { bankMargin, vergeExtra, apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
+import {
+  bankMargin,
+  rapidMargin,
+  vergeExtra,
+  apron,
+  vergeEdge,
+  vergeRings,
+  vergeSize,
+  vergeReach,
+} from '../web/stand.js'
 
 const origin = [0, 0],
   basis = gridBasis(origin)
@@ -41,21 +50,36 @@ const sheets = (sides) =>
     side,
     blocks: Array(side * side).fill(marker),
   }))
-const narrow = sheets([12, 10, 8, 8, 8])
-const deep = sheets([16, 12, 8, 8, 8])
+const narrow = sheets([12, 10, 8, 8, 8, 6])
+const deep = sheets([16, 12, 8, 8, 8, 6])
+const extended = sheets([20, 14, 10, 8, 8, 8])
 class DelayedWorker {
   layers = []
   latest = 0
   posted = 0
   outstanding = 0
-  postMessage({ trees, x, z, ref, chart, blockFormat, wide, ridgeFormat }) {
+  postMessage({ trees, x, z, ref, chart, blockFormat, wide, rapid = false, ridgeFormat, hillFormat }) {
     if (chart && !trees) {
       assert.equal(blockFormat, 2)
       assert.equal(ridgeFormat, 1)
+      assert.equal(hillFormat, 1)
+      if (rapid) assert.equal(wide, true)
     }
-    const regular = wide ? deep : narrow
+    const regular = rapid ? extended : wide ? deep : narrow
     const k = Number(trees),
-      payload = { x, z, buffer: wide ? (k === 1 ? bankMargin : k === 2 ? vergeSize * vergeExtra : 0) : 0 }
+      payload = {
+        x,
+        z,
+        buffer: wide
+          ? k === 1
+            ? rapid
+              ? rapidMargin
+              : bankMargin
+            : k === 2
+              ? vergeSize * (vergeExtra + Number(rapid))
+              : 0
+          : 0,
+      }
     peak[k] = Math.max(peak[k], ++this.outstanding)
     if (!trees) {
       requested++
@@ -71,7 +95,7 @@ class DelayedWorker {
         payload.changes.push(this.layers[i])
       }
     } else if (trees === 2) {
-      const rings = vergeRings + (wide ? vergeExtra : 0)
+      const rings = vergeRings + (wide ? vergeExtra + Number(rapid) : 0)
       payload.cells = []
       for (let i = -rings; i <= rings; i++)
         for (let j = -rings; j <= rings; j++) {
@@ -435,6 +459,31 @@ try {
     assert.equal(crossing.surges, 0)
     assert.ok(crossing.step < 22)
     assert.ok(crossing.ground < 118)
+    // A busy tab may render just one frame per 200 ms server tick.
+    // Include a switchback over a valley and a flight across the 64 m
+    // sheet boundary, with no changes to the helm or physics clock.
+    const slow = counters()
+    ordered = true
+    lag = 1250
+    bursts = true
+    fly(5, 510, 4.72, 'bank', slow, true, 0, [121, 254], 3)
+    fly(8, 510, 0.58, 'rudder', slow, true, 0, origin, 10)
+    bursts = false
+    fly(5, 510, 0.58, 'bank', slow, true, 0, [512, 127], 16)
+    if (process.argv.includes('--slow')) {
+      for (const hz of [5, 6, 7, 8, 9, 10, 12, 15, 20])
+        for (lag of [110, 490, 975, 1250])
+          for (const start of [origin, [121, 254], [512, 127]])
+            for (const course of [0, 0.58, 2.19, 4.72])
+              for (const cadence of [1, 2, 3, 4, 7, 10, 16])
+                for (bursts of [true, false])
+                  for (const v of [45, 96, 280, 475, 510])
+                    for (const path of ['rudder', 'slide', 'bank'])
+                      fly(hz, v, course, path, slow, true, 0, start, cadence)
+    }
+    console.log({ slow })
+    assert.equal(slow.surges + slow.outside, 0)
+    assert.ok(slow.ground < morphLo * pitch(0))
     // Sweep across the server tick at rates on either side of 60 Hz.
     // Report the delayed runs separately: flying beyond the fine area
     // is not the same as a visible discontinuity in the centre.

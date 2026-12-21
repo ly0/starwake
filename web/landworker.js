@@ -23,15 +23,16 @@ self.onmessage = ({ data: m }) => {
                 m.blockFormat === 2,
                 close && m.blockFormat === 2,
                 m.ridgeFormat === 1,
+                m.hillFormat === 1,
               )
             : heightCache(c, m.origin, m.terrainFormat === 1, 0, close)
   }
-  let payload = source.update(m.x, m.z, m.complete, m.wide === true)
+  let payload = source.update(m.x, m.z, m.complete, m.wide === true, m.rapid === true)
   if (precompute && payload.instances) {
     // Transfer one ready-to-draw buffer instead of retaining both the
     // survey rows and a second copy for the renderer.
     const { instances, ...rest } = payload
-    payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z) }
+    payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z, payload.buffer) }
   }
   const transfers = payload.changes
     ? payload.changes.flatMap((o) =>
@@ -42,7 +43,7 @@ self.onmessage = ({ data: m }) => {
                 o.vertices.buffer,
                 o.faces.buffer,
                 o.rows.buffer,
-                ...[o.posts, o.waveEdges].filter(Boolean).map((a) => a.buffer),
+                ...[o.posts, o.tips, o.waveEdges].filter(Boolean).map((a) => a.buffer),
               ]
             : [o.vertices.buffer],
       )

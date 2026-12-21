@@ -9,6 +9,8 @@ import { flightTickMs } from './flightbuffer.js'
 const strip = shift * pitch(0)
 export const cruiseLead = 8 * strip
 export const reserveTime = 1.15
+// At five draws per second a frame spans a complete server tick.
+const sampleLimit = (1.25 * flightTickMs) / 1000
 const unit = (v) => Math.max(0, Math.min(1, v))
 
 export function flightLead() {
@@ -38,7 +40,7 @@ export function flightLead() {
       dz = z - start?.z
     const distance = Math.hypot(dx, dz)
     const plausible = speed * dt * 1.65 + 1
-    if (!(dt > 0 && dt < 0.15 && speed > 0 && distance > 1e-6 && distance <= plausible)) {
+    if (!(dt > 0 && dt <= sampleLimit && speed > 0 && distance > 1e-6 && distance <= plausible)) {
       reset()
       // Signal a discontinuous fix to the loader, including a stationary
       // pose on a new camera. Never extrapolate across the jump.
@@ -126,12 +128,16 @@ export function flightLead() {
     // .67 of its yaw rate per tick. Integrate that decaying rate over
     // the arc with more weight on its near end. Keep one quarter of
     // the original rate for a continuous bank.
-    let curvature = bend
+    // When one second of flight exceeds the new fine half-width (640 m),
+    // a helm reversal can run outside either arc. Bring the ground and
+    // vegetation forecasts closer over the next strip.
+    const fast = unit((speed - 10 * strip) / strip) * unit((seconds - 0.7) / 0.35)
+    let curvature = cover ? bend : bend * (1 - 0.25 * fast)
     if (cover && speed > 6 * strip && span > 3 * interval) {
       const weight = unit((speed - 6 * strip) / strip) * unit((span - 3 * interval) / (2 * interval))
       const t = (-Math.log(0.67) * span) / interval
       const coast = (2 * (t + Math.expm1(-t))) / (t * t)
-      curvature *= 1 - 0.75 * weight * (1 - coast)
+      curvature *= 1 - (0.75 - 0.25 * fast) * weight * (1 - coast)
     }
     const rate = Math.max(-1.6, Math.min(1.6, curvature)) * factor
     const half = rate * span * 0.5
@@ -176,7 +182,7 @@ export function clipFocus(x, z, center, speed, dt) {
   const dx = x - center.x,
     dz = z - center.y
   const d = Math.hypot(dx, dz)
-  if (!(dt > 0 && dt < 0.15) || d < 0.001 || d > 800) return [x, z]
+  if (!(dt > 0 && dt <= sampleLimit) || d < 0.001 || d > 800) return [x, z]
   // A throttle cut can coincide with a whole batch of late strips.
   // Bound recovery by twice the current travel plus one fine post.
   const travel = Math.max(0, speed || 0) * dt

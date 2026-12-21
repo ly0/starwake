@@ -18,13 +18,22 @@ import {
 } from './heightfield.js'
 
 // Margins in 32-post blocks. Keep both three-grid formats for already
-// open tabs. New tabs also crop the 16 and 32 m grids. At speed the
-// 2 and 4 m margins grow without restarting the worker or the chart.
+// open tabs and the five-grid stream for earlier landing decks. The
+// sixth grid normally has no border. A boost can add its 64 m posts
+// without restarting the worker or changing the visible resolution.
 const oldMargins = [2, 1, 1]
 const wideMargins = [3, 2, 1]
 const movingMargins = [...wideMargins, 1, 1]
+const extendedMargins = [...movingMargins, 0]
 const fastMargins = [5, 3, 1, 1, 1]
-export const firstSheet = (layer) => (layer?.rolling ? movingMargins.length : wideMargins.length)
+const cruisingMargins = [...fastMargins, 0]
+const rapidMargins = [7, 4, 2, 1, 1, 1]
+export const firstSheet = (layer) =>
+  layer?.rolling
+    ? layer.side > visible + 2 * fastMargins[0]
+      ? extendedMargins.length
+      : movingMargins.length
+    : wideMargins.length
 const visible = (2 * half) / shift
 const edge = shift + 1
 const floats = edge * edge * stride
@@ -49,15 +58,16 @@ function visit(layer, prior, receive) {
     }
 }
 
-export function groundReserve(c, origin, compact = false, shore = false, moving = false) {
+export function groundReserve(c, origin, compact = false, shore = false, moving = false, distant = false) {
   const rolling = moving && compact && shore
-  const normal = rolling ? movingMargins : compact ? wideMargins : oldMargins
+  const normal = rolling ? (distant ? extendedMargins : movingMargins) : compact ? wideMargins : oldMargins
   const outer = heightCache(c, origin, true, normal.length, shore)
   const block = groundBlock(c, origin, compact, shore)
   const last = []
   return {
-    update(x, z, complete = false, wide = false) {
-      const margins = rolling && wide ? fastMargins : normal
+    update(x, z, complete = false, wide = false, rapid = false) {
+      const margins =
+        rolling && wide ? (distant ? (rapid ? rapidMargins : cruisingMargins) : fastMargins) : normal
       const page = outer.update(x, z, complete)
       const changes = []
       for (let i = 0; i < margins.length; i++) {
@@ -89,9 +99,10 @@ export function groundReserve(c, origin, compact = false, shore = false, moving 
 export function assemble(layer, prior) {
   if (!layer.blocks) return layer
   const { i, side, compact, shore, rolling } = layer
-  const margins = rolling ? movingMargins : compact ? wideMargins : oldMargins
+  const margins = rolling ? extendedMargins : compact ? wideMargins : oldMargins
   const normal = visible + 2 * margins[i]
-  const expanded = rolling && side === visible + 2 * fastMargins[i]
+  const expanded =
+    rolling && (side === visible + 2 * fastMargins[i] || side === visible + 2 * rapidMargins[i])
   if (
     (rolling && (!compact || (i > 0 && !shore))) ||
     (side !== normal && !expanded) ||
@@ -285,7 +296,7 @@ export function shoreMesh(layer, base, parent, pool) {
           const k = src[j]
           const col = 2 * u * shift + (k % span),
             row = 2 * v * shift + Math.floor(k / span)
-          // Extra posts appear only on the 8 x 8 grids (64 slots).
+          // Extra posts start at 8 m, at most 10 x 10 slots.
           survey[row * size + col] = ((j + 1) << 8) | slot
         }
       }

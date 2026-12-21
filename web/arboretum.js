@@ -219,11 +219,11 @@ export function wilderness(c, gl) {
     cover = groundCover(c)
     root.add(cover.mesh)
   }
-  function populate(at, data, clipCenter, cx, cz) {
+  function populate(at, data, clipCenter, cx, cz, buffer) {
     center.value = clipCenter
     origin = at
     // Forced samples and browsers without workers use the same builder.
-    const display = ArrayBuffer.isView(data) ? packStand(c.R, at, data, cx, cz) : data
+    const display = ArrayBuffer.isView(data) ? packStand(c.R, at, data, cx, cz, buffer) : data
     branches.length = 0
     for (const layer of table.values()) {
       layer.visible = false

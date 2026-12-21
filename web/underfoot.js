@@ -614,7 +614,14 @@ export function terrainRing(c, light, props, grass) {
       texture.needsUpdate = true
       shared.contactOrigin.value.set(payload.x, payload.z)
       shared.projectedContact.value = !!payload.projected
-      props(at, payload.display || payload.instances, shared.clipCenter.value, payload.x, payload.z)
+      props(
+        at,
+        payload.display || payload.instances,
+        shared.clipCenter.value,
+        payload.x,
+        payload.z,
+        payload.buffer,
+      )
       seen = at
     },
   })

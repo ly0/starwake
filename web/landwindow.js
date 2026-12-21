@@ -24,8 +24,9 @@ import {
   vergeSize,
 } from './stand.js'
 
-// Ignore delays caused by a suspended tab, both while waiting and on arrival.
-const maxSampleAge = 1.38
+// A 1.25 s result can first be seen 1.4 s after dispatch at five
+// frames per second. Ignore longer delays from a suspended tab.
+const maxSampleAge = 1.5
 const tick = flightTickMs / 1000
 const delayedLead = 1.3
 const strip = shift * pitch(0)
@@ -70,6 +71,7 @@ function insideCorner(x, z, [gx, gz], last, level) {
 function channel(c, zone, trees, coverage, lag = 0) {
   let worker,
     sentWide,
+    sentRapid,
     ref = 0,
     local,
     broken = false
@@ -87,7 +89,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
     if (jobs.length >= capacity) return
     if (force || broken || typeof Worker === 'undefined') {
       local ??= cache(c, zone)
-      jobs.push({ x, z, payload: local.update(x, z, force, coverage.wide) })
+      jobs.push({ x, z, payload: local.update(x, z, force, coverage.wide, coverage.rapid) })
       return
     }
     local = null
@@ -114,9 +116,11 @@ function channel(c, zone, trees, coverage, lag = 0) {
     // A tab opened before the update can still start workers from
     // the current server. Opt into the packed tree format explicitly.
     sentWide = coverage.wide
+    sentRapid = coverage.rapid
     worker.postMessage({
       ref,
       wide: sentWide,
+      rapid: sentRapid,
       chart: initial ? c.chart : undefined,
       trees,
       origin: zone,
@@ -137,6 +141,8 @@ function channel(c, zone, trees, coverage, lag = 0) {
       // Advertise the five-grid crop separately. A cached worker
       // can still deliver the three-grid compact format to this tab.
       ridgeFormat: initial && !trees ? 1 : undefined,
+      // Opt in separately so an open five-grid tab keeps its old deltas.
+      hillFormat: initial && !trees ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
       contactFormat: initial && trees === true ? 1 : undefined,
     })
@@ -144,7 +150,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
   const ready = () => !!jobs[0]?.payload
   return {
     request,
-    resizing: () => !!worker && coverage.wide !== sentWide,
+    resizing: () => !!worker && (coverage.wide !== sentWide || coverage.rapid !== sentRapid),
     // A newer reply can be fast while an older one still blocks the
     // queue. Its age is already a lower bound on the time we must cover.
     latency() {
@@ -170,7 +176,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
 export function landWindow(c, zone, previous) {
   const plane = gridBasis(zone)
   const lag = previous?.latency()
-  const coverage = { wide: false }
+  const coverage = { wide: false, rapid: false }
   const ground = channel(c, zone, false, coverage, lag?.[0]),
     plants = channel(c, zone, true, coverage, lag?.[1]),
     grass = channel(c, zone, 2, coverage, lag?.[2])
@@ -260,14 +266,23 @@ export function landWindow(c, zone, previous) {
     if (track?.preload) coverage.wide = true
     else if (!manual || track.speed < wingSpeed - strip) coverage.wide = false
     else if (track.speed >= wingSpeed) coverage.wide = true
+    // One second at this speed reaches the edge of the wider fine grid.
+    // Retain the six-grid reserve through a brief throttle cut.
+    if (!manual || track.speed < cruiseLead - strip) coverage.rapid = false
+    else if (track.speed >= cruiseLead) coverage.rapid = true
     // If one second of travel already reaches the normal horizon, open
     // the extended queue as soon as the delay consumes that distance.
-    const fast = manual && track.speed > cruiseLead
-    const late = manual && (lag > 1.02 || (fast && lag * track.speed > cruiseLead))
+    const sparse = manual && track.dt > 0 && track.speed * track.dt > strip * 0.75
+    const fast = manual && (track.speed > cruiseLead || sparse)
+    const late = manual && ((sparse && lag > 0.45) || lag > 1.02 || (fast && lag * track.speed > cruiseLead))
     const long = fast && late
     const slots = long ? boosted : late ? delayed : normal
     const acceleration = manual ? motion.acceleration() : 0
-    const reserve = (spare) => (manual && track.speed > 0 ? reserveTime - spare / track.speed : 0)
+    // Slow frames round worker delivery up to the next draw. Budget the
+    // next interval and half a sample of rounding, less the existing
+    // half-tick allowance. A tab suspension never extends the forecast.
+    const delay = Math.max(0, 1.5 * Math.min(tick, track?.dt || 0) - tick / 2)
+    const reserve = (spare) => (manual && track.speed > 0 ? reserveTime + delay - spare / track.speed : 0)
     const lead = Math.min(late ? reserveTime : 0.9, Math.max(reserve(standSize), (lag || 0.61) * 0.96 + 0.06))
     // The displayed course is measured across a tick, centred half
     // a tick behind the aircraft. Keep that margin on top of latency.
@@ -301,7 +316,7 @@ export function landWindow(c, zone, previous) {
     // two strips, return to the full sequence of cruise requests.
     const travel = manual ? (track.speed + (acceleration * delayedLead) / 2) * delayedLead : Infinity
     const margin = travel <= 2 * strip ? Math.max(strip, travel) : 0
-    const reach = entry ? 600 : long ? 712 : late ? 672 : fast ? 640 : cruiseLead
+    const reach = entry ? 600 : long ? 896 : late ? 672 : fast ? 768 : cruiseLead
     const [gx, gz] = ahead(ground, terrain, reach)
     const before = held
     held = manual && coasting && track.speed > wingSpeed ? held + track.dt : 0
@@ -332,13 +347,17 @@ export function landWindow(c, zone, previous) {
       }
     }
     if (stream && (!entry || end)) {
-      // Even at 24 Hz we can request one strip on each axis through
-      // a corner. The worker still only receives changed footprints.
+      // Normally step through both sides of a corner. A slow frame can
+      // travel several strips. Keep the first intermediate request, then
+      // send the endpoint before it moves again. Only deltas are sent.
       const capacity = air ? slots.ground : 12
       for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
         const count = ground.pending()
-        const path = forecast.next(x, z, gx, gz, pending, entry, count, margin)
+        const path =
+          i === 1 && sparse
+            ? forecast.needed(gx, gz, pending) && [gx, gz]
+            : forecast.next(x, z, gx, gz, pending, entry, count, margin)
         if (!path) break
         // Under load the last slot may be the only chance to cover
         // the inside of a fast bend. The corner crosses one axis of
@@ -363,7 +382,7 @@ export function landWindow(c, zone, previous) {
     if (detail) {
       // Tree centres snap to a 160 m lattice. Carry the next cell into
       // a long turn, but continue to show the nearest ready stand.
-      const limit = end ? 280 : long ? 4 * standSize : air ? apron + standSize : standSize * 2
+      const limit = end ? 280 : long ? 5 * standSize : air ? apron + standSize : standSize * 2
       const [u, v] = ahead(plants, green, limit).map(standIndex)
       if (force || plants.resizing() || (!plants.has(u, v) && !stands.has(u, v)))
         plants.request(u, v, force, !stream ? 1 : air ? slots.trees : 2)
@@ -379,8 +398,8 @@ export function landWindow(c, zone, previous) {
 
     drain()
     terrain = forecast.take(aim[0], aim[1], x, z, air ? center : null, manual && focus) || terrain
-    green = stands.take(x, z, coverage.wide) || green
-    turf = meadows.take(x, z, coverage.wide) || turf
+    green = stands.take(x, z, coverage.wide, coverage.rapid) || green
+    turf = meadows.take(x, z, coverage.wide, coverage.rapid) || turf
     if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return
     // The first reply references the launch position. Wait for the
     // trailing strips too. Leave room for turns after the handover.

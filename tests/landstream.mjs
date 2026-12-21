@@ -30,6 +30,7 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    if (process.argv.includes('--slow')) return checkTurns(p, chart, false, true)
     if (process.argv.includes('--turns')) return checkTurns(p, chart, true)
     const passes = [
       { leg: 4, length: 3550, speed: 458, clearance: 93 },
@@ -173,7 +174,8 @@ await game(
     assert.ok(transfer.extra > 0 && transfer.checks >= 8)
     console.log({ transfer })
     const terrain = await p.evaluate(groundWorkers, chart)
-    assert.equal(terrain.compared, 42)
+    assert.equal(terrain.compared, 60)
+    assert.equal(terrain.bytes[6], terrain.bytes[5])
     assert.equal(terrain.bytes[5], terrain.bytes[4])
     assert.ok(terrain.outerBytes > 0)
     assert.ok(terrain.bytes[4] >= terrain.bytes[2] && terrain.bytes[4] < terrain.bytes[1])
@@ -852,13 +854,22 @@ await game(
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
-async function checkTurns(p, chart, all = false) {
+async function checkTurns(p, chart, all = false, slow = false) {
   // A cut from the pad to a held airborne pose, then a turn in
   // which the first stalled 16 m sheet used to lag by 232 m.
-  const legs = [
-    [45, 191, 475, 3.7906459947295477, 'rudder', 5, 713.9966297149658, -964.4564881324768],
-    [60, 555, 510, 0, 'bank', 7, 512, 127],
-  ]
+  const legs = slow
+    ? [
+        [5, 61, 510, 4.72, 'bank', 3, 121, 254, true],
+        [5, 61, 510, 0, 'rudder', 16, 0, 0, true],
+        [8, 84, 510, 0.58, 'rudder', 10, 0, 0, true],
+        [5, 61, 475, 0.58, 'slide', 7, 512, 127, true],
+        [5, 61, 510, 0.58, 'bank', 16, 512, 127, false],
+        [6, 72, 510, 4.72, 'rudder', 7, 0, 0, true],
+      ]
+    : [
+        [45, 191, 475, 3.7906459947295477, 'rudder', 5, 713.9966297149658, -964.4564881324768],
+        [60, 555, 510, 0, 'bank', 7, 512, 127],
+      ]
   if (all)
     legs.push(
       [24, 218, 510, 0, 'bank', 16, 512, 127],
@@ -867,7 +878,7 @@ async function checkTurns(p, chart, all = false) {
       [120, 743, 510, 6.205799574038896, 'bank', 9, -751.1250886917114, -916.787362575531],
     )
   for (const [i, [hz, frames, velocity, course, path, cadence, x, z]] of legs.entries()) {
-    const bursts = i < 2
+    const bursts = slow ? legs[i][8] : i < 2
     const helm = alternatingHelm(hz, velocity, course, path, cadence)
     let u = x,
       v = z
@@ -893,7 +904,8 @@ async function checkTurns(p, chart, all = false) {
     assert.equal(turn.contrast, frames)
     assert.deepEqual(turn.outside, [0, 0])
     assert.ok(turn.delivered > 100 && turn.offset.every((d) => d < (bursts ? 2 : 6)))
-    assert.ok(turn.step.every((d) => d < (hz === 24 ? 23 : 12)))
+    assert.ok(turn.step.every((d) => d < (slow ? (1.08 * velocity) / hz : hz === 24 ? 23 : 12)))
+    if (slow) assert.ok(turn.peak < 16 && turn.cluster < 8 && turn.offset.every((v) => v < 0.01))
     assert.ok(turn.peak < 64 && turn.cluster < 16 && turn.total < frames * 2)
   }
 }

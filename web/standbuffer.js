@@ -8,8 +8,6 @@ import { treeStride, apron } from './stand.js'
 // the tangent-plane stretch near a chart edge.
 export const innerBranches = 399,
   outerBranches = 832
-const nearSquared = (innerBranches + apron + 2) ** 2
-const middleSquared = (outerBranches + apron + 2) ** 2
 
 // Orient each tree, rock and grass tuft to the actual ground vertical.
 // Write directly in the column-major order of the instance attribute.
@@ -73,7 +71,11 @@ export function branchRadius(items, i, radius) {
   return Math.hypot(items[i + 4] * 0.6, items[i + 5]) + lift + 1
 }
 
-export function packStand(radius, at, items, cx, cz) {
+export function packStand(radius, at, items, cx, cz, buffer = 0) {
+  // The nearest ready stand can still be the one from before a turn.
+  // Keep the close geometry over its entire advertised shoulder.
+  const nearSquared = (innerBranches + apron + buffer + 2) ** 2
+  const middleSquared = (outerBranches + apron + buffer + 2) ** 2
   const place = plantingFrame(radius, at)
   const groups = new Map()
   const range2 = (i) => {

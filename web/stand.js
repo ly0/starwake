@@ -8,10 +8,12 @@ import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './hei
 export const standSize = 160,
   apron = 416,
   bankMargin = standSize / 2,
+  rapidMargin = 2 * standSize,
   reach = 3650,
   horizon = reach + apron,
   surveyRadius = horizon + 835,
   treeStride = 13
+const standBuffer = (wide, rapid) => (wide ? (rapid ? rapidMargin : bankMargin) : 0)
 export const standIndex = (v) => Math.round(v / standSize) * standSize
 
 function sampleHeight(c, frame) {
@@ -125,10 +127,10 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
     count = data.length / 15
     return { at, points: new Float64Array(hazards) }
   }
-  function update(x, z, complete = false, wide = false) {
+  function update(x, z, complete = false, wide = false, rapid = false) {
     // Refill the survey one buffer sooner so its far edge still covers
     // every tree and obstacle included in the larger stand.
-    const buffer = wide ? bankMargin : 0
+    const buffer = standBuffer(wide, rapid)
     const cover = horizon + buffer
     const zone = apron + buffer
     const soundings =
@@ -194,6 +196,7 @@ export const vergeReach = 79,
   vergeRings = 6,
   vergeExtra = 2,
   vergeEdge = (vergeRings + 0.5) * vergeSize
+const spareRings = (wide, rapid) => (wide ? vergeExtra + Number(rapid) : 0)
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   const baseEdge = (rings + 0.5) * vergeSize
@@ -283,9 +286,9 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   // The outgoing strip overlaps the old square, even if the new square
   // is larger or smaller. No cell is generated twice on a resize.
   let lastX, lastZ, lastEdge
-  function update(x, z, complete = false, wide = false) {
+  function update(x, z, complete = false, wide = false, rapid = false) {
     const cells = []
-    const extra = wide ? vergeExtra : 0
+    const extra = spareRings(wide, rapid)
     const count = rings + extra
     const buffer = extra * vergeSize
     for (let i = -count; i <= count; i++) {
@@ -336,18 +339,19 @@ export function coverQueue(limit) {
   function has(x, z) {
     return (active?.x === x && active.z === z) || frames.some((p) => p.x === x && p.z === z)
   }
-  function take(x, z, wide) {
+  function take(x, z, wide, rapid = false) {
     let pick = active
     // Grass fills a square. A strip that is closer in a straight line
     // may still end sooner along the axis facing the camera.
     const dist = (p) =>
       p.cells ? Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) : Math.hypot(x - p.x, z - p.z)
     let best = pick ? dist(pick) : Infinity
+    const requested = (f) => (f.cells ? vergeSize * spareRings(wide, rapid) : standBuffer(wide, rapid))
     for (const f of frames) {
       const d = dist(f)
       // A stationary pilot can change the preload setting. Prefer the
       // requested width when both footprints are equally near.
-      if (d + 2 < best || (d === best && !!f.buffer === wide && !!pick?.buffer !== wide)) {
+      if (d + 2 < best || (d === best && f.buffer === requested(f) && pick?.buffer !== f.buffer)) {
         best = d
         pick = f
       }

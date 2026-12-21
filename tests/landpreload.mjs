@@ -43,7 +43,8 @@ await game(
     console.log({ sizes })
     assert.equal(sizes.workers, 3)
     const standard = [12, 0, 0],
-      expanded = [16, 80, 128]
+      expanded = [16, 80, 128],
+      rapid = [20, 320, 192]
     assert.deepEqual(sizes.widths, [
       standard,
       expanded,
@@ -51,6 +52,9 @@ await game(
       expanded,
       standard,
       expanded,
+      expanded,
+      rapid,
+      rapid,
       expanded,
       standard,
       standard,
@@ -213,12 +217,12 @@ async function stationary(chart) {
     }
     return [reserve.ground, reserve.trees, reserve.grass]
   }
-  async function settle(preload, wide = preload) {
+  async function settle(preload, wide = preload, rapid = false) {
     const until = performance.now() + 10000
     do {
       await new Promise(requestAnimationFrame)
       const s = paint(preload)
-      if (s?.join() === (wide ? '16,80,128' : '12,0,0')) {
+      if (s?.join() === (rapid ? '20,320,192' : wide ? '16,80,128' : '12,0,0')) {
         widths.push(s)
         return
       }
@@ -237,14 +241,17 @@ async function stationary(chart) {
     await settle(false)
     // Hold the camera still while replaying a coast past the two speed
     // thresholds. A small change of speed should keep the current size.
-    for (const [speed, wide] of [
+    for (const [speed, wide, rapid] of [
       [280, true],
       [245, true],
+      [512, true, true],
+      [480, true, true],
+      [447, true],
       [178, false],
       [245, false],
     ]) {
       state.groundSpeed = state.speed = speed
-      await settle(false, wide)
+      await settle(false, wide, rapid)
     }
     // The departure and entry views prefetch an entire destination.
     // They must carry the preference but must not start predicting a

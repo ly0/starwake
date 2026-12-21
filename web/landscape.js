@@ -196,7 +196,8 @@ export async function landscape(canvas, chart, kin) {
     const focus = follow || state,
       a = focus.at,
       h = focus.height
-    const dt = Math.min(0.15, Math.max(0, t - previous))
+    const elapsed = Math.max(0, t - previous)
+    const dt = Math.min(0.15, elapsed)
     const first = previous === 0 || options.cut
     previous = t
     lastAt = focus
@@ -240,7 +241,9 @@ export async function landscape(canvas, chart, kin) {
         speed,
         side: follow ? 0 : state.side,
         course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
-        dt: first || follow ? 0 : dt,
+        // The camera damper clips a long frame. Terrain forecasts use
+        // the elapsed time between actual fixes, up to a missed tick.
+        dt: first || follow ? 0 : Math.min(elapsed, 0.4),
       },
       t,
     )

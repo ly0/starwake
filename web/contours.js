@@ -45,7 +45,7 @@ function sheet() {
     const { vertices, faces, rows, waveEdges, posts } = draw
     // The coarser projection and its child always use the same earth
     // coordinates. A cropped child needs the parent's extra posts.
-    this.detail = posts && { posts, vertices }
+    this.detail = posts && { posts, tips: draw.tips, vertices }
     const used = draw.used ?? vertices.length / stride
     if (a && (a.array.length !== vertices.length || !!faces !== !!custom || !!waveEdges !== !!edges)) {
       // WebGL buffers have a fixed size. Keep the geometry object used by
@@ -128,7 +128,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   let origin, frame, cover, patch, green, turf, survey, approach, active, next
   let layout,
     overlapTime = 0,
-    warmFor = 0
+    warmFor = 0,
+    meadowTime = 0
   let staged = 0,
     hidden = false
   // WebGL allocates vertex buffers when projecting the scene. Submit one
@@ -175,13 +176,21 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     // needs the parent's post addresses, so switch all cropped levels
     // and that parent together even when the coordinates match.
     const inner = p.layers[2]
-    const format = p.layers[3].blocks ? 'moving' : !inner.blocks ? 'full' : inner.shore ? 'shore' : 'regular'
+    const format = p.layers[5].blocks
+      ? 'distant'
+      : p.layers[3].blocks
+        ? 'moving'
+        : !inner.blocks
+          ? 'full'
+          : inner.shore
+            ? 'shore'
+            : 'regular'
     // Resolve shared edges from outside in, then bind all cutouts.
     for (let i = p.layers.length - 1; i >= 0; i--) {
       const layer = p.layers[i]
       const { x, z } = layer
       const tile = tiles[i]
-      const reset = changed || (layout !== format && i <= 5)
+      const reset = changed || (layout !== format && i <= 6)
       if (!reset && tile.x === x && tile.z === z) continue
       tile.set(layer, reset ? null : tile, tiles[i + 1])
       tile.x = x
@@ -266,6 +275,11 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     if (!c.solid) return
     // While still in orbit spend spare frames on the destination rather
     // than on the sub-satellite point passing kilometres per second.
+    // Crossing a ravine can put the hull outside the prefetch height
+    // for a few frames. Keep sampling for one slow worker round trip.
+    // Drawing still stops at the vegetation ceiling.
+    if (force || !track?.dt || track.phase !== 'air' || h >= 2500) meadowTime = 0
+    else meadowTime = Math.max(0, meadowTime - track.dt)
     const incoming = track?.phase === 'entry'
     // The flight computer fixes its destination at the start of the leg.
     // A moving wildlife contact can change after that point.
@@ -291,15 +305,15 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     const high = approach ? smooth((h - (approach.h || 0) - 13000) / 21300) : 0
     const aim = range > 0 ? 1 - (approachRange(range) * (1 - high)) / range : 0
     const desired = aim > 0 ? interpolatePoint(at, target, aim) : at
+    const grassy = (c.terrain === 7 || c.terrain === 0) && h < 2500
+    const near = grassy && (h < vergeCeiling + 650 || h - c.level(at) < 650)
+    if (near && track?.phase === 'air') meadowTime = 1.5
     const focus = prepare(
       desired,
       h < 6700,
       force,
       track,
-      // Keep the same forecast over both sides of a ravine. Clearance
-      // directly below the hull can close much faster than a worker
-      // round trip. Leave a descent margin above the highest grass.
-      (c.terrain === 7 || c.terrain === 0) && h < 2500 && (h < vergeCeiling + 650 || h - c.level(at) < 650),
+      near || meadowTime > 0,
       !high && range < finalApproach ? range : 0,
     )
     if (!origin || rangeBearing(origin, at, c.R).range > limit * 1.88) return

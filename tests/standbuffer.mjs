@@ -89,79 +89,82 @@ export function inspectStandBuffers() {
     }
     // Include the newly reserved roots in both branch ranges, with
     // one probe on the boundary and another 25 cm beyond it.
-    const near = 401 + apron,
-      middle = 834 + apron
-    const points = [2356, middle + 0.25, middle, near + 0.25, near, 201, 37]
-    const input = new Float32Array(points.length * 4 * treeStride)
-    for (let type = 1; type <= 4; type++) {
-      for (const [j, x] of points.entries()) {
-        input.set(
-          [x, 13, 0, type, 31, 8, 0.625, 11, 12, 13, 14, 15, 16],
-          ((type - 1) * points.length + j) * treeStride,
-        )
-      }
-    }
-    const data = packStand(radius, at, input, 0, 0)
-    const moved = structuredClone(data, { transfer: [data.buffer] })
-    assert.equal(data.buffer.byteLength, 0)
-    const totals = []
-    let length = 0
-    for (const layer of moved.layers) {
-      layers++
-      const { key, kind, lod, matrix, color, lower, upper, bounds, count } = layer
-      assert.equal(key, kind * 100 + lod * 10 + 2)
-      assert.equal(!!bounds, kind === 1 && lod < 2)
-      totals.push([kind, lod, count])
-      for (const a of [matrix, color, lower, upper, bounds].filter(Boolean)) {
-        assert.equal(a.buffer, moved.buffer)
-        assert.equal(a.byteOffset, length)
-        length += a.byteLength
-      }
-      for (let j = 0; j < count; j++) {
-        const x = matrix[16 * j + 12]
-        assert.ok(points.includes(x))
-        if (bounds && j) assert.ok(matrix[16 * (j - 1) + 12] < x)
-        const ref = reference(x, 13, 0, 0.625 * Math.PI * 2, 8, 31)
-        assert.deepEqual(matrix.subarray(j * 16, j * 16 + 16), ref)
-        const shade = 0.76 + 0.625 * 0.42
-        assert.deepEqual(
-          color.subarray(3 * j, 3 * j + 3),
-          new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
-        )
-        assert.deepEqual(Array.from(lower.subarray(3 * j, 3 * j + 3)), [11, 12, 13])
-        const tier = kind === 4 ? 3 : lod === 1 && x > near ? 4 : lod === 2 && x > middle ? 5 : lod
-        assert.deepEqual(Array.from(upper.subarray(4 * j, 4 * j + 4)), [14, 15, 16, tier])
-        if (bounds)
-          assert.ok(
-            Math.abs(
-              bounds[j] - (Math.hypot(31 * 0.6, 8) + (3 * Math.hypot(x, radius + 13)) / (radius + 13) + 1),
-            ) < 0.00001,
+    for (const buffer of [0, 80, 320]) {
+      const near = 401 + apron + buffer,
+        middle = 834 + apron + buffer
+      const points = [2356, middle + 0.25, middle, near + 0.25, near, 201, 37]
+      const input = new Float32Array(points.length * 4 * treeStride)
+      for (let type = 1; type <= 4; type++) {
+        for (const [j, x] of points.entries()) {
+          input.set(
+            [x, 13, 0, type, 31, 8, 0.625, 11, 12, 13, 14, 15, 16],
+            ((type - 1) * points.length + j) * treeStride,
           )
-        poses++
+        }
       }
-    }
-    assert.deepEqual(totals.sort(), [
-      [1, 0, 3],
-      [1, 1, 5],
-      [1, 2, 7],
-      [2, 0, 3],
-      [2, 1, 2],
-      [2, 2, 2],
-      [3, 0, 3],
-      [3, 1, 2],
-      [3, 2, 2],
-      [4, 0, 7],
-    ])
-    assert.equal(length, moved.buffer.byteLength)
-    assert.equal(packStand(radius, at, new Float32Array(), 0, 0).layers.length, 0)
-    // Near the edge of a small world's chart the same ray through a
-    // hillside can have a projected displacement of several metres.
-    const world = 524000
-    for (const base of [-7500, 7500]) {
-      const x = (base + Math.sign(base) * (near - 9)) * (1 + 1350 / world)
-      const high = new Float32Array([x, 1350, 0, 1, 29, 9, 0.1, 1350, 1350, 1350, 1350, 1350, 1350])
-      assert.ok(Math.abs(x - base) > near)
-      assert.equal(packStand(world, at, high, base, 0).layers.length, 3)
+      const data = packStand(radius, at, input, 0, 0, buffer)
+      const moved = structuredClone(data, { transfer: [data.buffer] })
+      assert.equal(data.buffer.byteLength, 0)
+      const totals = []
+      let length = 0
+      for (const layer of moved.layers) {
+        layers++
+        const { key, kind, lod, matrix, color, lower, upper, bounds, count } = layer
+        assert.equal(key, kind * 100 + lod * 10 + 2)
+        assert.equal(!!bounds, kind === 1 && lod < 2)
+        totals.push([kind, lod, count])
+        for (const a of [matrix, color, lower, upper, bounds].filter(Boolean)) {
+          assert.equal(a.buffer, moved.buffer)
+          assert.equal(a.byteOffset, length)
+          length += a.byteLength
+        }
+        for (let j = 0; j < count; j++) {
+          const x = matrix[16 * j + 12]
+          assert.ok(points.includes(x))
+          if (bounds && j) assert.ok(matrix[16 * (j - 1) + 12] < x)
+          const ref = reference(x, 13, 0, 0.625 * Math.PI * 2, 8, 31)
+          assert.deepEqual(matrix.subarray(j * 16, j * 16 + 16), ref)
+          const shade = 0.76 + 0.625 * 0.42
+          assert.deepEqual(
+            color.subarray(3 * j, 3 * j + 3),
+            new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
+          )
+          assert.deepEqual(Array.from(lower.subarray(3 * j, 3 * j + 3)), [11, 12, 13])
+          const tier = kind === 4 ? 3 : lod === 1 && x > near ? 4 : lod === 2 && x > middle ? 5 : lod
+          assert.deepEqual(Array.from(upper.subarray(4 * j, 4 * j + 4)), [14, 15, 16, tier])
+          if (bounds)
+            assert.ok(
+              Math.abs(
+                bounds[j] - (Math.hypot(31 * 0.6, 8) + (3 * Math.hypot(x, radius + 13)) / (radius + 13) + 1),
+              ) < 0.00001,
+            )
+          poses++
+        }
+      }
+      assert.deepEqual(totals.sort(), [
+        [1, 0, 3],
+        [1, 1, 5],
+        [1, 2, 7],
+        [2, 0, 3],
+        [2, 1, 2],
+        [2, 2, 2],
+        [3, 0, 3],
+        [3, 1, 2],
+        [3, 2, 2],
+        [4, 0, 7],
+      ])
+      assert.equal(length, moved.buffer.byteLength)
+      assert.equal(packStand(radius, at, new Float32Array(), 0, 0, buffer).layers.length, 0)
+      // Near the edge of a small world's chart the same ray through a
+      // hillside can have a projected displacement of several metres.
+      const world = 524000
+      for (const base of [-7500, 7500]) {
+        const x = (base + Math.sign(base) * (near - 9)) * (1 + 1350 / world)
+        const high = new Float32Array([x, 1350, 0, 1, 29, 9, 0.1, 1350, 1350, 1350, 1350, 1350, 1350])
+        assert.ok(Math.abs(x - base) > near)
+        assert.equal(packStand(world, at, high, base, 0, buffer).layers.length, 3)
+        assert.equal(packStand(world, at, high, base, 0).layers.length, buffer ? 2 : 3)
+      }
     }
   }
   return { poses, layers, contactPixels: inspectContactGrid() }
@@ -193,6 +196,10 @@ export async function standWorkers(chart) {
       const message = meadow
         ? { ref, trees: 2, origin, x: [0, 64, 128][ref], z: ref === 2 ? 64 : 0 }
         : { ref, trees: true, origin, x: [0, 160, 960, 0][ref], z: -160 }
+      if (!meadow && projected) {
+        message.wide = ref === 1 || ref === 2
+        message.rapid = ref === 2
+      }
       if (!ref) {
         message.chart = chart
         if (projected) message.contactFormat = 1
@@ -218,7 +225,9 @@ export async function standWorkers(chart) {
         if (raw.projected !== projected || payload.projected !== projected)
           throw Error('Mismatched contact projection')
         if (raw.x !== payload.x || raw.z !== payload.z) throw Error('Mismatched survey centre')
-        const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z)
+        if (raw.buffer !== payload.buffer || raw.buffer !== (projected ? [0, 80, 320, 0][ref] : 0))
+          throw Error('Wrong tree apron')
+        const local = packStand(chart.radius, origin, raw.instances, raw.x, raw.z, raw.buffer)
         const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
         if (
           !same(raw.shade, payload.shade) ||

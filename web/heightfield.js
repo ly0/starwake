@@ -306,7 +306,12 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0, close = 
           : { vertices: base }
       // The outermost crop needs its parent's post addresses. Copy
       // them before transfer so the worker keeps its own intact.
-      if (close && firstLevel === i && d >= 16 && sheet.detail) patch.posts = sheet.detail.posts.slice()
+      if (close && firstLevel === i && d >= 16 && sheet.detail) {
+        patch.posts = sheet.detail.posts.slice()
+        // The 128 m mesh may split a second time inside a quarter.
+        // A cropped 64 m midpoint morphs to that actual peak, too.
+        if (sheet.detail.tips) patch.tips = sheet.detail.tips.slice()
+      }
       sampled += patch.sampled || 0
       changes.push({ i, x: cx, z: cz, ...patch })
     }

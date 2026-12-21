@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>低空飞行的地表预载</h2><p>飞越林梢，沿山谷拐进湖湾。按 F1 调整预载范围，让两侧山坡和树木提前载入。</p></div>${linkArrow(guide('preload-313'),'查看预载设置')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低帧率下飞越山谷</h2><p>从林梢转向湖岸，再加力绕过山壁。查看高速转弯时的地表预载和画面对照。</p></div>${linkArrow(guide('ravine-314'),'查看试飞图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
