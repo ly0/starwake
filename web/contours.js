@@ -165,21 +165,23 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     active = candidate
     staged = 0
   }
+  let currentSide = 0
   function accept(p) {
+    currentSide = p.layers[0].side || 0
     const changed = origin !== active.zone
     origin = active.zone
     frame = active.plane
-    // The first synchronous view carries finished triangles. Its 16 m
-    // sheet does not carry the post addresses needed by cropped children.
-    // Switch the entire 2–16 m set together even at the same coordinates.
+    // A synchronous mesh has finished triangles. A cropped mesh also
+    // needs the parent's post addresses, so switch all cropped levels
+    // and that parent together even when the coordinates match.
     const inner = p.layers[2]
-    const format = !inner.blocks ? 'full' : inner.shore ? 'shore' : 'regular'
+    const format = p.layers[3].blocks ? 'moving' : !inner.blocks ? 'full' : inner.shore ? 'shore' : 'regular'
     // Resolve shared edges from outside in, then bind all cutouts.
     for (let i = p.layers.length - 1; i >= 0; i--) {
       const layer = p.layers[i]
       const { x, z } = layer
       const tile = tiles[i]
-      const reset = changed || (layout !== format && i <= 3)
+      const reset = changed || (layout !== format && i <= 5)
       if (!reset && tile.x === x && tile.z === z) continue
       tile.set(layer, reset ? null : tile, tiles[i + 1])
       tile.x = x
@@ -271,12 +273,15 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     else approach = null
     const target = approach?.at || entryFix(track, at)
     if (h > reliefCeiling && !force) {
-      if (track?.phase === 'depart' && !target) prepare(at, true)
+      // Keep the pilot's preferred width while preparing a fixed
+      // landing site. Its terrain must not inherit the orbital velocity.
+      const destination = { preload: track?.preload }
+      if (track?.phase === 'depart' && !target) prepare(at, true, false, destination)
       else if (
         target &&
         (incoming || (track.auto && track.target !== null && (track.target < 3 || track.target >= 8)))
       )
-        prepare(target, true)
+        prepare(target, true, false, destination)
       uploadAhead()
       return
     }
@@ -307,8 +312,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   return {
     update,
-    prime(at) {
-      if (c.solid) prepare(at, true)
+    prime(at, preload = false) {
+      if (c.solid) prepare(at, true, false, { preload })
       return !!origin && origin === active.zone && cover === origin
     },
     ready: () => !!origin && origin === cover,
@@ -324,6 +329,11 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       trees: green && [green.x, green.z],
       grass: turf && [turf.x, turf.z],
       center: center.toArray(),
+      reserve: {
+        ground: currentSide,
+        trees: green?.buffer || 0,
+        grass: turf?.buffer || 0,
+      },
     }),
     dispose() {
       discardNext()

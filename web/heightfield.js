@@ -180,8 +180,8 @@ export function fillParents(g, edge, left = 0, top = 0, count = edge) {
   return g
 }
 
-// Each of the three closest layers starts on an even post. The
-// 8 m layer also carries any extra samples on a shoulder or bank.
+// Each block begins on an even post. From 8 m outwards, carry the
+// extra slope and shoreline posts with the same block.
 // Generate the same neighbours and the same two parent diagonals as a
 // full sheet, including both guard rows at each edge.
 export function groundBlock(c, origin, compact = false, close = false) {
@@ -217,12 +217,13 @@ export function groundBlock(c, origin, compact = false, close = false) {
     spacing = d
     const regular = pack(a, d, edge, compact)
     let vertices = regular
-    if (close && d === 8) {
+    if (close && d >= 8) {
       vertices = shorePosts(
         regular,
         shift,
         (x, z) => a[((z + guard) * width + x + guard) * channels + 1],
         (x, z, out, i) => paint(c, frame, left + x, top + z, out, i),
+        d,
       )
     }
     return { vertices, sampled: (width - start) * (width - row) + (vertices.length - regular.length) / 8 }
@@ -303,9 +304,9 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0, close = 
               sample: (x, z, a, k) => paint(c, frame, cx - half * d + x, cz - half * d + z, a, k),
             })
           : { vertices: base }
-      // The cropped 8 m receiver needs the 16 m post addresses. Take
-      // a copy so transferring it cannot detach this worker's cache.
-      if (close && firstLevel === i && d === 16 && sheet.detail) patch.posts = sheet.detail.posts.slice()
+      // The outermost crop needs its parent's post addresses. Copy
+      // them before transfer so the worker keeps its own intact.
+      if (close && firstLevel === i && d >= 16 && sheet.detail) patch.posts = sheet.detail.posts.slice()
       sampled += patch.sampled || 0
       changes.push({ i, x: cx, z: cz, ...patch })
     }

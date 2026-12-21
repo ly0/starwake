@@ -179,6 +179,17 @@
       : '生产队列 · 领取成品'
   }
   const landing = home.landing
+  // New flights get a new port. Send just the chosen display option
+  // back to the permanent training entrance for the next launch.
+  if (landing)
+    addEventListener(
+      'change',
+      (e) => {
+        if (e.target.matches?.('select[data-land-preload]') && authenticated && s.id === id)
+          report('yard-preload', { wide: e.target.value === 'wide' })
+      },
+      true,
+    )
   const district = course === 'redsalt' ? '赤盐盆地' : '雾杉谷'
   let flightRoute = 0
   // The course observes pilot-only survey receipts. A button press, a visit

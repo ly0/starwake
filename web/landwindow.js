@@ -1,6 +1,6 @@
 import { offsetPoint } from './crust.js'
 import { flightTickMs } from './flightbuffer.js'
-import { renderWindow } from './landreserve.js'
+import { firstSheet, renderWindow } from './landreserve.js'
 import { heightCache, gridBasis, planePoint, pitch, shift, snapped } from './heightfield.js'
 import {
   flightLead,
@@ -51,12 +51,12 @@ function extend(p, x, z, speed, acceleration, limit, surface, late) {
   return wanted > range ? [x + (dx * wanted) / range, z + (dz * wanted) / range] : p
 }
 
-// The 16 m grid is the first sheet without extra blocks to crop.
-// If the forecast runs diagonally across a corner, a turn or brake
+// Near the first sheet without extra blocks to crop, a diagonal
+// forecast may cross a corner too soon. A turn or brake
 // can carry the ship through the adjacent square instead. Keep a
 // second sample two posts inside that edge, in the same delta stream.
-function insideCorner(x, z, [gx, gz], last) {
-  const d = pitch(3)
+function insideCorner(x, z, [gx, gz], last, level) {
+  const d = pitch(level)
   const crosses = (a, b) => snapped(a, d) !== snapped(b, d)
   const toward = (a, b) => a + Math.max(-2 * d, Math.min(2 * d, b - a))
   const u = toward(gx, x)
@@ -67,8 +67,9 @@ function insideCorner(x, z, [gx, gz], last) {
 
 // Projection and timing are separate. Workers can be behind or deliver
 // immediately, but an incomplete or superseded set never reaches the GPU.
-function channel(c, zone, trees, lag = 0) {
+function channel(c, zone, trees, coverage, lag = 0) {
   let worker,
+    sentWide,
     ref = 0,
     local,
     broken = false
@@ -86,7 +87,7 @@ function channel(c, zone, trees, lag = 0) {
     if (jobs.length >= capacity) return
     if (force || broken || typeof Worker === 'undefined') {
       local ??= cache(c, zone)
-      jobs.push({ x, z, payload: local.update(x, z, force) })
+      jobs.push({ x, z, payload: local.update(x, z, force, coverage.wide) })
       return
     }
     local = null
@@ -112,15 +113,17 @@ function channel(c, zone, trees, lag = 0) {
     jobs.push({ ref: ++ref, x, z, posted: initial ? NaN : performance.now() })
     // A tab opened before the update can still start workers from
     // the current server. Opt into the packed tree format explicitly.
+    sentWide = coverage.wide
     worker.postMessage({
       ref,
+      wide: sentWide,
       chart: initial ? c.chart : undefined,
       trees,
       origin: zone,
       x,
       z,
-      // Existing tabs still reconstruct nine-cell strips; only an
-      // expanded receiver may request thirteen-cell strips.
+      // Older tabs still ask for nine or thirteen cells. Extra grass
+      // rings are opt-in on each request, including after a resize.
       meadowFormat: initial && trees === 2 ? 1 : undefined,
       // Keep the strip width independent of the coordinate format.
       localRoots: initial && trees === 2 ? 1 : undefined,
@@ -131,6 +134,9 @@ function channel(c, zone, trees, lag = 0) {
       // parent attributes in the visible window. An older worker that
       // cannot serve this format falls back to full terrain sheets.
       blockFormat: initial && !trees ? 2 : undefined,
+      // Advertise the five-grid crop separately. A cached worker
+      // can still deliver the three-grid compact format to this tab.
+      ridgeFormat: initial && !trees ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
       contactFormat: initial && trees === true ? 1 : undefined,
     })
@@ -138,6 +144,7 @@ function channel(c, zone, trees, lag = 0) {
   const ready = () => !!jobs[0]?.payload
   return {
     request,
+    resizing: () => !!worker && coverage.wide !== sentWide,
     // A newer reply can be fast while an older one still blocks the
     // queue. Its age is already a lower bound on the time we must cover.
     latency() {
@@ -163,9 +170,10 @@ function channel(c, zone, trees, lag = 0) {
 export function landWindow(c, zone, previous) {
   const plane = gridBasis(zone)
   const lag = previous?.latency()
-  const ground = channel(c, zone, false, lag?.[0]),
-    plants = channel(c, zone, true, lag?.[1]),
-    grass = channel(c, zone, 2, lag?.[2])
+  const coverage = { wide: false }
+  const ground = channel(c, zone, false, coverage, lag?.[0]),
+    plants = channel(c, zone, true, coverage, lag?.[1]),
+    grass = channel(c, zone, 2, coverage, lag?.[2])
   const forecast = clipQueue(),
     motion = flightLead(),
     stands = coverQueue(5),
@@ -234,17 +242,24 @@ export function landWindow(c, zone, previous) {
     // displayed mesh. Estimate its velocity in its own tangent plane.
     const air = track?.phase === 'air'
     const stream = !force && track?.dt > 0 && !!(center || air)
-    motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed, air && !finalRange ? track.side : 0)
+    const moved = motion.step(
+      x,
+      z,
+      stream && track.dt,
+      entry ? 2300 : track?.speed,
+      air && !finalRange ? track.side : 0,
+    )
     const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
     // The last reply on one stream may be fast while the other two
     // already see a stall. Use the longest active delay for the same
     // turn. Keep part of the peak inside the overlap to avoid overshoot.
     const lag = Math.max(ground.latency(), detail ? plants.latency() : 0, close ? grass.latency() : 0)
-    // Keep a little over a second in reach even if a fast worker stalls
-    // without warning. The first uncropped sheet has at least 80 m to
-    // spare after snapping (21 minus 16 posts at 16 m). Vegetation has
-    // at least one 160 m cell. Slow flight can use the measured lag.
     const manual = air && !end
+    // At four fine strips per second even unboosted cruise can use the
+    // extra apron. Allow a strip of hysteresis for wind and sideslip.
+    if (track?.preload) coverage.wide = true
+    else if (!manual || track.speed < wingSpeed - strip) coverage.wide = false
+    else if (track.speed >= wingSpeed) coverage.wide = true
     // If one second of travel already reaches the normal horizon, open
     // the extended queue as soon as the delay consumes that distance.
     const fast = manual && track.speed > cruiseLead
@@ -264,7 +279,7 @@ export function landWindow(c, zone, previous) {
       if (!visible && !source.started()) return [x, z]
       const seconds = !air ? source.entryLead() : source === ground ? groundLead : lead
       if (end) return flareLead(x, z, end, track.speed, seconds, limit)
-      const p = motion.ahead(seconds, limit)
+      const p = motion.ahead(seconds, limit, source !== ground && manual)
       // On a held network sample there is no displacement to measure.
       // Use the instrument track (wind, reverse and side jets included)
       // until two distinct displayed positions are available again.
@@ -301,6 +316,21 @@ export function landWindow(c, zone, previous) {
       acceleration > 64 &&
       lag > 0.08
     previousSpeed = track?.speed || 0
+    if (manual && moved && !force) {
+      // The first fix after a camera cut can land a full strip away
+      // from the primed position. Queue the hull before either forecast.
+      if (forecast.needed(x, z, ground.target())) ground.request(x, z, false, slots.ground)
+      if (detail) {
+        const u = standIndex(x),
+          v = standIndex(z)
+        if (!plants.has(u, v) && !stands.has(u, v)) plants.request(u, v, false, slots.trees)
+      }
+      if (close) {
+        const u = vergeIndex(x),
+          v = vergeIndex(z)
+        if (!grass.has(u, v) && !meadows.has(u, v)) grass.request(u, v, false, slots.grass)
+      }
+    }
     if (stream && (!entry || end)) {
       // Even at 24 Hz we can request one strip on each axis through
       // a corner. The worker still only receives changed footprints.
@@ -314,7 +344,7 @@ export function landWindow(c, zone, previous) {
         // the inside of a fast bend. The corner crosses one axis of
         // the next sheet, so the next pass can continue from it.
         if (late && track.speed > wingSpeed && pending && count < capacity) {
-          const corner = insideCorner(x, z, path, pending)
+          const corner = insideCorner(x, z, path, pending, terrain ? firstSheet(terrain.layers[0]) : 5)
           if (corner) ground.request(...corner, false, capacity)
         }
         ground.request(...path, false, capacity)
@@ -327,12 +357,15 @@ export function landWindow(c, zone, previous) {
     } else if (force || forecast.needed(gx, gz, ground.target())) {
       ground.request(gx, gz, force, stream ? 7 : 1)
     }
+    // A preference change at rest does not cross a request boundary.
+    // Queue a delta at the current width without tearing down the worker.
+    if (ground.resizing()) ground.request(gx, gz, false, stream ? slots.ground : 1)
     if (detail) {
       // Tree centres snap to a 160 m lattice. Carry the next cell into
       // a long turn, but continue to show the nearest ready stand.
       const limit = end ? 280 : long ? 4 * standSize : air ? apron + standSize : standSize * 2
       const [u, v] = ahead(plants, green, limit).map(standIndex)
-      if (force || (!plants.has(u, v) && !stands.has(u, v)))
+      if (force || plants.resizing() || (!plants.has(u, v) && !stands.has(u, v)))
         plants.request(u, v, force, !stream ? 1 : air ? slots.trees : 2)
     }
     if (close) {
@@ -340,14 +373,14 @@ export function landWindow(c, zone, previous) {
       const [u, v] = ahead(grass, turf, limit).map(vergeIndex)
       // At 620 m/s a diagonal flight can cross 18 cell boundaries in
       // 1.25 s. Leave a few more slots for the two sides of a turn.
-      if (force || (!grass.has(u, v) && !meadows.has(u, v)))
+      if (force || grass.resizing() || (!grass.has(u, v) && !meadows.has(u, v)))
         grass.request(u, v, force, !stream ? 1 : air ? slots.grass : 3)
     }
 
     drain()
     terrain = forecast.take(aim[0], aim[1], x, z, air ? center : null, manual && focus) || terrain
-    green = stands.take(x, z) || green
-    turf = meadows.take(x, z) || turf
+    green = stands.take(x, z, coverage.wide) || green
+    turf = meadows.take(x, z, coverage.wide) || turf
     if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return
     // The first reply references the launch position. Wait for the
     // trailing strips too. Leave room for turns after the handover.

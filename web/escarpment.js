@@ -50,12 +50,11 @@ function choices(bed, n, d) {
   return (x, z) => selected[(z + 1) * (n + 2) + x + 1]
 }
 
-// The 8 m strip carries just its new 4 m posts. Store the address on
-// the doubled grid and the seven original Float32 channels. Normals,
-// the collapse into the 16 m sheet and triangles use the same path as
-// a freshly surveyed full sheet.
-export function shorePosts(regular, n, bed, sample) {
-  const active = choices(bed, n, 8)
+// A strip carries its extra half-step posts on a doubled grid. Store
+// each address and the seven original Float32 channels. Normals,
+// parent attributes and faces follow the same path as a full sheet.
+export function shorePosts(regular, n, bed, sample, d = 8) {
+  const active = choices(bed, n, d)
   const side = 2 * n + 1
   const picks = []
   for (let z = 0; z <= n; z++)
@@ -72,7 +71,7 @@ export function shorePosts(regular, n, bed, sample) {
   let i = regular.length
   for (const k of picks) {
     out[i] = k
-    sample(4 * (k % side), 4 * Math.floor(k / side), out, i + 1)
+    sample((d / 2) * (k % side), (d / 2) * Math.floor(k / side), out, i + 1)
     i += 8
   }
   return out

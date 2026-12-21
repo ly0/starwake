@@ -339,9 +339,21 @@ addEventListener('message', (e) => {
   const m = e.data
   if (m?.type === 'flight-ready') {
     e.source.postMessage(
-      { type: 'flight-seat', key: active.pass, light: surveys.has(selected.course) ? light : 'day' },
+      {
+        type: 'flight-seat',
+        key: active.pass,
+        light: surveys.has(selected.course) ? light : 'day',
+        preload: surveys.has(selected.course) && localStorage.swLandPreload === 'wide',
+      },
       active.origin,
     )
+  } else if (
+    m?.type === 'yard-preload' &&
+    m.exercise === active.id &&
+    surveys.has(selected.course) &&
+    typeof m.wide === 'boolean'
+  ) {
+    localStorage.swLandPreload = m.wide ? 'wide' : 'auto'
   } else if (
     m?.type === 'yard-step' &&
     m.exercise === active.id &&

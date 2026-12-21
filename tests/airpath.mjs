@@ -15,12 +15,11 @@ import {
   shift,
   compactBlockFloats,
 } from '../web/heightfield.js'
-import { apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
+import { bankMargin, vergeExtra, apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
 
 const origin = [0, 0],
   basis = gridBasis(origin)
 const world = { R: 6260000, chart: { air: 1 } }
-const shape = (2 * vergeRings + 1) ** 2
 const original = { Worker: globalThis.Worker, performance: globalThis.performance }
 let now,
   pending,
@@ -33,21 +32,30 @@ const longDelays = process.argv.includes('--tails')
 // These tests move only bounds and references. The real blocks and their
 // deltas are compared byte for byte in landreserve.mjs.
 const marker = { length: compactBlockFloats }
-const regular = [12, 10, 8].map((side) => ({
-  full: true,
-  compact: true,
-  side,
-  blocks: Array(side ** 2).fill(marker),
-}))
+const sheets = (sides) =>
+  sides.map((side, i) => ({
+    full: true,
+    compact: true,
+    shore: i > 0,
+    rolling: true,
+    side,
+    blocks: Array(side * side).fill(marker),
+  }))
+const narrow = sheets([12, 10, 8, 8, 8])
+const deep = sheets([16, 12, 8, 8, 8])
 class DelayedWorker {
   layers = []
   latest = 0
   posted = 0
   outstanding = 0
-  postMessage({ trees, x, z, ref, chart, blockFormat }) {
-    if (chart && !trees) assert.equal(blockFormat, 2)
+  postMessage({ trees, x, z, ref, chart, blockFormat, wide, ridgeFormat }) {
+    if (chart && !trees) {
+      assert.equal(blockFormat, 2)
+      assert.equal(ridgeFormat, 1)
+    }
+    const regular = wide ? deep : narrow
     const k = Number(trees),
-      payload = { x, z }
+      payload = { x, z, buffer: wide ? (k === 1 ? bankMargin : k === 2 ? vergeSize * vergeExtra : 0) : 0 }
     peak[k] = Math.max(peak[k], ++this.outstanding)
     if (!trees) {
       requested++
@@ -58,17 +66,21 @@ class DelayedWorker {
         const u = snapped(x, pitch(i)),
           v = snapped(z, pitch(i))
         const prev = this.layers[i]
-        if (prev?.x === u && prev.z === v) continue
+        if (prev?.x === u && prev.z === v && prev.side === regular[i]?.side) continue
         this.layers[i] = { x: u, z: v, i, ...regular[i] }
         payload.changes.push(this.layers[i])
       }
     } else if (trees === 2) {
+      const rings = vergeRings + (wide ? vergeExtra : 0)
       payload.cells = []
-      for (let i = -vergeRings; i <= vergeRings; i++)
-        for (let j = -vergeRings; j <= vergeRings; j++) {
+      for (let i = -rings; i <= rings; i++)
+        for (let j = -rings; j <= rings; j++) {
           const u = x + i * vergeSize,
             v = z + j * vergeSize
-          if (this.prev && Math.max(Math.abs(u - this.prev.x), Math.abs(v - this.prev.z)) < vergeEdge)
+          if (
+            this.prev &&
+            Math.max(Math.abs(u - this.prev.x), Math.abs(v - this.prev.z)) < vergeEdge + this.prev.buffer
+          )
             continue
           payload.cells.push({ x: u, z: v })
         }
@@ -99,7 +111,18 @@ function deliver(job) {
   return false
 }
 
-function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start = origin, cadence = 0) {
+function fly(
+  hz,
+  velocity,
+  course,
+  path,
+  stats,
+  radio = false,
+  phase = 0,
+  start = origin,
+  cadence = 0,
+  cold = false,
+) {
   const air = landWindow(world, origin)
   const dt = 1 / hz
   const launch = path === 'boost' && boostTrack(hz, 384, course, velocity)
@@ -110,7 +133,7 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start 
   pending = []
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
-  const warm = lag > 1000 ? 2 * hz : hz
+  const warm = cold || lag > 1000 ? 2 * hz : hz
   const frames = launch ? 384 : 12 * hz + 1
   for (let i = -warm; i < frames; i++) {
     // Exercise both a held first burst and an already-running clock.
@@ -184,7 +207,7 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start 
     } = frame
     const { left, right, top, bottom } = terrain.bounds
     center = { x: Math.max(left, Math.min(right, cx)), y: Math.max(top, Math.min(bottom, cz)) }
-    assert.equal(turf.cells.length, shape)
+    assert.equal(turf.cells.length, (2 * (vergeRings + turf.buffer / vergeSize) + 1) ** 2)
     assert.ok(green.soundings)
     if (i < 0) continue
     const d = Math.hypot(center.x - x, center.y - z)
@@ -200,7 +223,12 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start 
     stats.trees = Math.max(stats.trees, trees)
     stats.grass = Math.max(stats.grass, grass)
     stats.frames++
-    if (d > morphLo * pitch(0) || trees > apron || grass > vergeEdge - vergeReach) stats.outside++
+    if (
+      d > morphLo * pitch(0) ||
+      trees > apron + green.buffer ||
+      grass > vergeEdge + turf.buffer - vergeReach
+    )
+      stats.outside++
   }
   stats.flights++
   air.cancel()
@@ -390,11 +418,8 @@ try {
                 }
     console.log({ steering, lateral })
     assert.equal(lateral.outside + lateral.surges, 0)
-    // Reversing both controls throughout a 1.25 s stall can still
-    // exhaust the reserve. Count these frames separately from coverage
-    // on the straight boundary and the slow flights above.
-    assert.ok(steering.outside < steering.frames / 1000)
-    assert.ok(steering.ground < 240)
+    assert.equal(steering.outside, 0)
+    assert.ok(steering.ground < morphLo * pitch(0))
     assert.equal(steering.surges, 0)
     // A simultaneous turn and sidestep can occupy the final request
     // slot just before a corner. The second route reaches two disjoint
@@ -428,10 +453,36 @@ try {
       console.log({ usual, late })
       assert.equal(usual.surges, 0)
       assert.equal(late.surges, 0)
-      assert.ok(Math.max(usual.ground, late.ground) < 240)
-      // Across all steering reversals keep over 99.99% of poses inside
-      // all three reserves, including bursts on the 1.25 s setting.
-      assert.ok(usual.outside + late.outside < (usual.frames + late.frames) / 10000)
+      assert.ok(Math.max(usual.ground, late.ground) < morphLo * pitch(0))
+      assert.equal(usual.outside + late.outside, 0)
+      // Also vary the offsets, angle and cadence independently of the
+      // regular sweep. A 200 ms reversal can otherwise hide an entire
+      // run of missed strips on an axis-aligned track.
+      for (const [seed, count, fast] of [
+        [131313, 5200, false],
+        [121, 2400, true],
+      ]) {
+        let state = seed
+        const random = () => {
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+          return state / 4294967296
+        }
+        const pick = (a) => a[Math.floor(random() * a.length)]
+        const mixed = counters()
+        for (let i = 0; i < count; i++) {
+          const hz = pick([24, 30, 45, 59, 60, 90, 120, 144])
+          const start = [random() * 2048 - 1024, random() * 2048 - 1024]
+          const course = random() * Math.PI * 2
+          const cadence = 1 + Math.floor(random() * 20)
+          lag = pick([940 + random() * 308, 1250, 1250])
+          bursts = random() < 0.5
+          const speed = fast ? 520 + 100 * random() : pick([475, 510, 440 + 72 * random()])
+          const path = pick(['bank', 'rudder', 'bank', 'slide'])
+          fly(hz, speed, course, path, mixed, true, 0, start, cadence, true)
+        }
+        console.log({ seed, mixed })
+        assert.equal(mixed.surges + mixed.outside, 0)
+      }
     }
     peak = regular
   }

@@ -30,6 +30,7 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    if (process.argv.includes('--turns')) return checkTurns(p, chart, true)
     const passes = [
       { leg: 4, length: 3550, speed: 458, clearance: 93 },
       { leg: 2, length: 4600, speed: 510, clearance: 78 },
@@ -90,6 +91,7 @@ await game(
     assert.ok(bank.step.every((n) => n < 9))
     assert.ok(bank.offset.every((n) => n < 0.01))
     assert.ok(bank.peak <= 100 && bank.cluster < 24 && bank.total < bank.frames * 4)
+    await checkTurns(p, chart)
     // A 512 m arc ends on a sheet edge. Even the reference with
     // next-frame replies used to fall hundreds of metres behind here.
     const edge = await p.evaluate(pairedFlight, {
@@ -171,7 +173,9 @@ await game(
     assert.ok(transfer.extra > 0 && transfer.checks >= 8)
     console.log({ transfer })
     const terrain = await p.evaluate(groundWorkers, chart)
-    assert.equal(terrain.compared, 27)
+    assert.equal(terrain.compared, 42)
+    assert.equal(terrain.bytes[5], terrain.bytes[4])
+    assert.ok(terrain.outerBytes > 0)
     assert.ok(terrain.bytes[4] >= terrain.bytes[2] && terrain.bytes[4] < terrain.bytes[1])
     assert.ok(terrain.bytes[2] < terrain.bytes[1] && terrain.bytes[2] > terrain.bytes[0])
     console.log({ terrain })
@@ -847,3 +851,49 @@ await game(
   },
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
+
+async function checkTurns(p, chart, all = false) {
+  // A cut from the pad to a held airborne pose, then a turn in
+  // which the first stalled 16 m sheet used to lag by 232 m.
+  const legs = [
+    [45, 191, 475, 3.7906459947295477, 'rudder', 5, 713.9966297149658, -964.4564881324768],
+    [60, 555, 510, 0, 'bank', 7, 512, 127],
+  ]
+  if (all)
+    legs.push(
+      [24, 218, 510, 0, 'bank', 16, 512, 127],
+      [120, 1036, 510, 0, 'bank', 10, 121, 254],
+      [45, 441, 490.9953756481409, 3.386378512349072, 'bank', 16, 332.71105909347534, 535.104775428772],
+      [120, 743, 510, 6.205799574038896, 'bank', 9, -751.1250886917114, -916.787362575531],
+    )
+  for (const [i, [hz, frames, velocity, course, path, cadence, x, z]] of legs.entries()) {
+    const bursts = i < 2
+    const helm = alternatingHelm(hz, velocity, course, path, cadence)
+    let u = x,
+      v = z
+    const flight = Array.from({ length: frames + hz }, (_, i) => {
+      const { bearing, speed, side } = helm(i)
+      if (i) {
+        u += (speed / hz) * Math.sin(bearing)
+        v += (speed / hz) * Math.cos(bearing)
+      }
+      return { x: u, z: v, yaw: Math.PI - bearing, groundSpeed: speed, side }
+    })
+    const turn = await p.evaluate(pairedFlight, {
+      chart,
+      speed: velocity,
+      clearance: 70,
+      weave: flight,
+      weaveHz: hz,
+      bursts,
+      stagger: true,
+    })
+    console.log({ hz, path, bursts, turn })
+    assert.equal(turn.frames, frames)
+    assert.equal(turn.contrast, frames)
+    assert.deepEqual(turn.outside, [0, 0])
+    assert.ok(turn.delivered > 100 && turn.offset.every((d) => d < (bursts ? 2 : 6)))
+    assert.ok(turn.step.every((d) => d < (hz === 24 ? 23 : 12)))
+    assert.ok(turn.peak < 64 && turn.cluster < 16 && turn.total < frames * 2)
+  }
+}

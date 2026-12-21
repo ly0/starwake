@@ -115,25 +115,25 @@ export async function landscape(canvas, chart, kin) {
   // The first canopy allocates its meshes and vertex buffers. Give it a
   // limited window while the launch view is opening. Later replies still
   // go through the normal clipmap if a machine needs more time.
-  async function warmGround(at) {
+  async function warmGround(at, preload) {
     const deadline = performance.now() + 640
     while (!closed) {
-      if (ring.prime(at)) return compileGround()
+      if (ring.prime(at, preload)) return compileGround()
       if (performance.now() >= deadline) return
       await new Promise(requestAnimationFrame)
     }
   }
   // Overlap shader work, destination sampling and the coarse atlas so
   // texture decode and first upload do not interrupt the approach.
-  async function prepare(state) {
+  async function prepare(state, preload = false) {
     const { at, height } = state
     const first = c.solid && height > reliefCeiling && state.phase === 'depart'
-    if (!first) ring.update(at, height, false, null, state, performance.now() / 1000)
+    if (!first) ring.update(at, height, false, null, { ...state, preload }, performance.now() / 1000)
     const padReady = station?.prime(state)
     if (ring.shade) scene.traverse(ring.shade.bind)
     const shaders = Promise.all([
       ring.shade?.prepare(gl),
-      first && warmGround(at),
+      first && warmGround(at, preload),
       padReady?.then(() => {
         if (closed) return
         if (ring.shade) station.root.traverse(ring.shade.bind)
@@ -233,6 +233,7 @@ export async function landscape(canvas, chart, kin) {
       follow,
       {
         focus: state.focus,
+        preload: options.preload,
         phase: state.phase,
         target: state.target,
         auto: state.auto,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { clipFocus, clipQueue } from '../web/flightlead.js'
+import { coverQueue } from '../web/stand.js'
 import { groundReserve, assemble, renderWindow, uploadGround, shoreMesh } from '../web/landreserve.js'
 import { heightCache, levelCount, line, stride, shift, pitch, clipBounds } from '../web/heightfield.js'
 
@@ -11,18 +12,28 @@ export function inspectReserve(c) {
   assert.ok(current.bytes < legacy.bytes && current.reused > legacy.reused)
   const shore = verifyWindow(c, true, true)
   assert.ok(shore.bytes >= current.bytes && shore.reused === current.reused)
-  return { legacy, current, shore }
+  const ridge = verifyWindow(c, true, true, true)
+  assert.ok(ridge.reused > shore.reused && ridge.compared > shore.compared)
+  const trees = coverQueue(5)
+  for (const buffer of [0, 80, 0]) {
+    trees.push({ x: 0, z: 0, buffer })
+    assert.equal(trees.take(0, 0, !!buffer).buffer, buffer)
+  }
+  // Waiting for the next expansion must not restore a stale copy.
+  assert.equal(trees.take(0, 0, true), undefined)
+  return { legacy, current, shore, ridge }
 }
 
-function verifyWindow(c, compact, shore = false) {
+function verifyWindow(c, compact, shore = false, ridge = false) {
+  const levels = ridge ? 5 : 3
   const origin = c.chart.sites[0].at
   const stock = heightCache(c, origin, true, 0, shore),
-    reserve = groundReserve(c, origin, compact, shore)
+    reserve = groundReserve(c, origin, compact, shore, ridge)
   const reference = [],
     buffers = [],
     uploaded = [],
     layers = Array(levelCount)
-  const pool = Array.from({ length: 3 }, () => ({ slabs: [] }))
+  const pool = Array.from({ length: levels }, () => ({ slabs: [] }))
   const active = [],
     previousCrop = []
   let held,
@@ -51,14 +62,14 @@ function verifyWindow(c, compact, shore = false) {
     return view
   }
   function compare(view) {
-    const outside = view.layers[3]
+    const outside = view.layers[levels]
     let parent = {
       x: outside.x,
       z: outside.z,
       detail: outside.posts && { posts: outside.posts, vertices: outside.vertices },
     }
     let above = parent
-    for (let i = 2; i >= 0; i--) {
+    for (let i = levels - 1; i >= 0; i--) {
       const layer = view.layers[i]
       const response = stock.update(layer.x, layer.z)
       for (const part of response.changes) reference[part.i] = part
@@ -105,27 +116,54 @@ function verifyWindow(c, compact, shore = false) {
       compared++
     }
   }
-  for (const [x, z, rebuild] of [
+  for (const [x, z, rebuild, wide = false] of [
     [0, 0],
     [64, 0],
     [128, 64],
+    // Grow and shrink at rest, then resize on both sides of a diagonal.
+    ...(ridge
+      ? [
+          [128, 64, false, true],
+          [128, 64],
+          [128, 64, false, true],
+          [384, 192, false, true],
+          [-1024, 340, false, true],
+          [-1024, 340],
+        ]
+      : []),
     [190, -69],
     [-150, -270],
-    [2880, 0],
+    [2880, 0, false, ridge],
     [-3072, 513],
     [-3072, 513, true],
   ]) {
-    const data = reserve.update(x, z, rebuild)
+    const data = reserve.update(x, z, rebuild, wide)
     if (!held) {
       assert.equal(data.changes.length, levelCount)
       assert.deepEqual(
-        data.changes.slice(0, 3).map((a) => a.blocks.length),
-        compact ? [144, 100, 64] : [100, 64, 64],
+        data.changes.slice(0, levels).map((a) => a.blocks.length),
+        ridge ? [144, 100, 64, 64, 64] : compact ? [144, 100, 64] : [100, 64, 64],
       )
-      for (const v of data.changes.slice(0, 3)) for (const a of v.blocks) bytes += a.byteLength
+      for (const v of data.changes.slice(0, levels)) for (const a of v.blocks) bytes += a.byteLength
       assert.equal(data.changes[0].blocks[0].length, compact ? 33 * 33 * 10 + 17 * 17 * 3 : 33 * 33 * stride)
       assert.throws(() => assemble({ ...data.changes[0], blocks: [] }), /Incomplete/)
-      assert.throws(() => assemble({ ...data.changes[2], compact: !compact }), /Incomplete/)
+      assert.throws(
+        () => assemble({ ...data.changes[2], compact: !compact }),
+        ridge ? /Missing/ : /Incomplete/,
+      )
+      if (ridge) {
+        const queue = clipQueue()
+        queue.push(data)
+        const initial = queue.take(0, 0)
+        queue.push(reserve.update(0, 0, false, true))
+        const expanded = queue.take(0, 0)
+        assert.ok(expanded.bounds.right > initial.bounds.right)
+        queue.push(reserve.update(0, 0))
+        assert.deepEqual(queue.take(0, 0).bounds, initial.bounds)
+        // A cancelled wide request must not pin its outer strips as
+        // if the pilot had turned back over a different patch of land.
+        assert.equal(queue.take(expanded.bounds.right, 0), undefined)
+      }
     }
     if (x === 64) {
       const strip = data.changes[0]
@@ -158,10 +196,14 @@ function verifyWindow(c, compact, shore = false) {
       compare(check(page, left, top))
       compare(check(page, right, bottom))
     }
-    assert.equal(reserve.update(x, z).changes.length, 0)
+    if (ridge) {
+      assert.equal(layers[0].side, wide ? 16 : 12)
+      assert.equal(layers[1].side, wide ? 12 : 10)
+    }
+    assert.equal(reserve.update(x, z, false, wide).changes.length, 0)
   }
   compare(check(held, 0, 0))
-  if (compact) {
+  if (compact && !ridge) {
     // Two complete snapshots 70 m apart. The higher-resolution grids
     // of the second and the 16 m grid of the first reach the same
     // position. Compare the crop to a full terrain rebuild, including
@@ -252,8 +294,11 @@ export async function groundWorkers(chart) {
     [256, -256],
     [-64, 128],
   ]
-  let compared = 0
-  for (const [version, format] of [0, 1, 2, 0, 2].entries()) {
+  let compared = 0,
+    outerBytes = 0
+  for (const [version, format] of [0, 1, 2, 0, 2, 2].entries()) {
+    const ridge = version === 5
+    const levels = ridge || !format ? 5 : 3
     const shore = version >= 3
     const worker = new Worker('./landworker.js', { type: 'module' })
     const layers = [],
@@ -279,31 +324,38 @@ export async function groundWorkers(chart) {
                 origin: chart.sites[0].at,
                 terrainFormat: 1,
                 blockFormat: format || undefined,
+                ridgeFormat: ridge ? 1 : undefined,
                 shoreFormat: shore ? 1 : undefined,
               }
-          worker.postMessage({ ...setup, ref, x, z })
+          worker.postMessage({ ...setup, ref, x, z, wide: ridge && ref === 1 })
         })
         for (const part of reply.changes) {
-          if (part.i < 3) {
+          if (part.i === 3 && !!part.blocks !== ridge) throw Error('Unexpected outer grid')
+          if (part.i < levels) {
             if (!!part.blocks !== !!format || !!part.compact !== (format === 2))
               throw Error('Wrong terrain format')
+            // Compare the same 2, 4 and 8 m grids across all encodings.
+            // The five-grid reserve also stores spare 16 and 32 m strips.
             if (!ref)
-              for (const a of part.blocks || [part.vertices])
-                bytes[version] = (bytes[version] || 0) + a.byteLength
+              for (const a of part.blocks || [part.vertices]) {
+                if (part.i < 3) bytes[version] = (bytes[version] || 0) + a.byteLength
+                else if (ridge) outerBytes += a.byteLength
+              }
           }
           layers[part.i] = assemble(part, layers[part.i])
         }
         const page = renderWindow({ layers, bounds: clipBounds(layers) }, x, z)
-        const outside = page.layers[3]
+        if (ridge && page.layers[0].side !== (ref === 1 ? 16 : 12)) throw Error('Wrong inner margin')
+        const outside = page.layers[levels]
         let parent = {
           x: outside.x,
           z: outside.z,
           detail: outside.posts && { posts: outside.posts, vertices: outside.vertices },
         }
-        for (let i = 2; i >= 0; i--) {
+        for (let i = levels - 1; i >= 0; i--) {
           const layer = page.layers[i]
           if (!format) {
-            reference[ref * 3 + i] = layer
+            reference[ref * 5 + i] = layer
             continue
           }
           const out = uploadGround(layer, buffers[i], uploaded[i])
@@ -317,7 +369,7 @@ export async function groundWorkers(chart) {
           }
           for (const field of ['vertices', 'rows', 'faces', 'waveEdges']) {
             const a = draw[field],
-              b = reference[ref * 3 + i][field]
+              b = reference[ref * 5 + i][field]
             if (!a && !b) continue
             if (!a || !b || a.constructor !== b.constructor || a.length !== b.length)
               throw Error('Incomplete ground transfer ' + [version, ref, i, field])
@@ -333,7 +385,7 @@ export async function groundWorkers(chart) {
       worker.terminate()
     }
   }
-  return { bytes, compared }
+  return { bytes, outerBytes, compared }
 }
 
 // A full first frame and a later block reply can have exactly the same
@@ -377,7 +429,7 @@ export async function handover(chart) {
       } while (true)
       const { anchor } = api.state()
       if (anchor[3][0] !== 0) throw Error('Expected a stationary 16 m sheet')
-      for (let i = 3; i >= 1; i--) {
+      for (let i = 5; i >= 1; i--) {
         for (const layer of cache.update(...anchor[i]).changes) reference[layer.i] = layer
         const target = reference[i],
           geo = root.children[i].geometry

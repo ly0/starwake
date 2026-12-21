@@ -147,7 +147,37 @@ try {
     assert.deepEqual(errors, [])
   }
   try {
-    if (process.argv.includes('--layout')) {
+    if (process.argv.includes('--preload')) {
+      for (const [course, mode, next] of [
+        ['landfall', 'auto', 'wide'],
+        ['redsalt', 'wide', 'auto'],
+        ['landfall', 'auto'],
+      ]) {
+        const { room, f } = await start(course)
+        assert.equal(await f.evaluate(() => sessionStorage.swLandPreload), mode)
+        // The flight is disposable. Only the training entrance should
+        // retain a choice after its temporary world is closed.
+        assert.equal(await f.evaluate(() => localStorage.swLandPreload), undefined)
+        if (next) {
+          await f.click('#sw-landing [data-air=manual]:enabled')
+          await f.waitForSelector('#sw-landing[data-phase=orbit]', { timeout: 32000 })
+          await p.keyboard.press('F1')
+          const control = f.locator('.da-manual select[data-land-preload]')
+          assert.equal(await control.inputValue(), mode)
+          await control.selectOption(next)
+          await p.waitForFunction((value) => localStorage.swLandPreload === value, next)
+          assert.equal(await f.evaluate(() => sessionStorage.swLandPreload), next)
+          assert.equal(await f.evaluate(() => localStorage.swLandPreload), undefined)
+          await p.keyboard.press('Escape')
+        }
+        await p.click('#exit')
+        await p.click('#confirm')
+        await p.waitForSelector('#embark:enabled')
+        assert(!room.live)
+        assert.equal(await p.evaluate(() => localStorage.swLandPreload), next || mode)
+      }
+      assert.deepEqual(errors, [])
+    } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
       assert.equal(status.workshops, 25)
       assert.equal(status.scenarios, 26)

@@ -17,10 +17,16 @@ self.onmessage = ({ data: m }) => {
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1, close, m.contactFormat === 1)
           : m.blockFormat === 1 || m.blockFormat === 2
-            ? groundReserve(c, m.origin, m.blockFormat === 2, close && m.blockFormat === 2)
+            ? groundReserve(
+                c,
+                m.origin,
+                m.blockFormat === 2,
+                close && m.blockFormat === 2,
+                m.ridgeFormat === 1,
+              )
             : heightCache(c, m.origin, m.terrainFormat === 1, 0, close)
   }
-  let payload = source.update(m.x, m.z, m.complete)
+  let payload = source.update(m.x, m.z, m.complete, m.wide === true)
   if (precompute && payload.instances) {
     // Transfer one ready-to-draw buffer instead of retaining both the
     // survey rows and a second copy for the renderer.

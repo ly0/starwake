@@ -72,13 +72,15 @@ export async function pairedFlight({
   hardTurn = false,
   edge = false,
   weave,
+  weaveHz = 60,
+  stagger = false,
   departure,
 }) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint } = await import('./crust.js')
   const { gridBasis, planePoint, fromPlane } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
-  const hz = edge ? 120 : 60,
+  const hz = weave ? weaveHz : edge ? 120 : 60,
     frames = weave
       ? weave.length - hz
       : departure
@@ -88,6 +90,8 @@ export async function pairedFlight({
   const width = 1024,
     height = edge || weave ? 608 : 576
   const requests = [0, 0]
+  const outside = [0, 0]
+  const { apron, vergeReach, vergeEdge } = await import('./stand.js')
   const views = []
   const NativeWorker = window.Worker
   const now = Object.getOwnPropertyDescriptor(performance, 'now')
@@ -121,6 +125,7 @@ export async function pairedFlight({
       this.addEventListener('error', () => {
         for (const job of pending.values()) job.resolve(null)
       })
+      let sent = 0
       const send = this.postMessage.bind(this)
       this.postMessage = (msg, ...args) => {
         if (!msg.trees) requests[delayed ? 0 : 1]++
@@ -135,7 +140,18 @@ export async function pairedFlight({
             delay = departure || edge ? 1.18 : 0.87
           else delay = stall > 1 ? 0.25 : 0.11
         }
-        const due = tick + (delayed ? Math.ceil(delay * hz) : 1)
+        if (weave && bursts) {
+          // Offset the three streams independently, just like the clock
+          // in airpath. Releasing a batch together can evict the last
+          // displayed page if the history keeps only unshown forecasts.
+          const k = Number(msg.trees)
+          const t = ((tick - 100 - warm) / hz) % 5.25
+          if (t >= 1.5 && t <= 2.2) delay = k === 2 ? 1.25 : 1.25 - 0.002 * k
+          else if (t >= 3.7 && t <= 4.39 && k !== 2) delay = 1.18
+          else delay = sent++ % 7 === 3 ? 0.25 : 0.11
+        }
+        if (stagger) delay += [0, 0.003, 0.001][Number(msg.trees)]
+        const due = tick + (delayed ? Math.ceil(delay * hz - 1e-8) : 1)
         const job = { worker: this, delayed, due }
         job.ready = new Promise((resolve) => {
           job.resolve = resolve
@@ -159,9 +175,9 @@ export async function pairedFlight({
     const radius = 512
     const points = Array.from({ length: frames + hz }, (_, i) => {
       if (weave) {
-        const { x, z, yaw } = weave[i]
+        const { x, z, yaw, groundSpeed, side } = weave[i]
         const at = fromPlane(plane, c.R, x, z)
-        return { at, ground: c.level(at), yaw }
+        return { at, ground: c.level(at), yaw, groundSpeed, side }
       }
       const distance = speed * (i / hz)
       const a = Math.min(Math.PI / 2, distance / radius)
@@ -183,7 +199,8 @@ export async function pairedFlight({
         height: hill + clearance,
         phase: 'air',
         speed: weave || i ? speed : 0,
-        groundSpeed: weave || i ? speed : 0,
+        groundSpeed: points[i].groundSpeed ?? (weave || i ? speed : 0),
+        side: points[i].side,
         bank: 0,
         pitch: 0,
         thrust: 1,
@@ -327,8 +344,16 @@ export async function pairedFlight({
         const gl = view.gl.getContext()
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
         if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
-        const { origin, center } = view.terrainStatus()
+        const { origin, center, trees, grass, reserve } = view.terrainStatus()
         const [x, z] = planePoint(gridBasis(origin), chart.radius, state.at)
+        if (
+          weave &&
+          (!trees ||
+            !grass ||
+            Math.hypot(x - trees[0], z - trees[1]) > apron + reserve.trees ||
+            Math.max(Math.abs(x - grass[0]), Math.abs(z - grass[1])) > vergeEdge + reserve.grass - vergeReach)
+        )
+          outside[i]++
         if (previous[i])
           step[i] = Math.max(step[i], Math.hypot(center[0] - previous[i][0], center[1] - previous[i][1]))
         previous[i] = center.slice()
@@ -336,7 +361,7 @@ export async function pairedFlight({
       }
       if (j >= 0) compare()
     }
-    return { frames, delivered, offset, step, peak, total, cluster, contrast, over100, requests }
+    return { frames, delivered, offset, step, peak, total, cluster, contrast, over100, requests, outside }
   } finally {
     window.Worker = NativeWorker
     for (const view of views) view.dispose()

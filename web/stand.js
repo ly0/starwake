@@ -7,6 +7,7 @@ import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './hei
 // 160 m placement grid is not also a border for altitude or visibility.
 export const standSize = 160,
   apron = 416,
+  bankMargin = standSize / 2,
   reach = 3650,
   horizon = reach + apron,
   surveyRadius = horizon + 835,
@@ -124,8 +125,14 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
     count = data.length / 15
     return { at, points: new Float64Array(hazards) }
   }
-  function update(x, z) {
-    const soundings = !data || Math.hypot(x - oldX, z - oldZ) > 740 ? replenish(x, z) : null
+  function update(x, z, complete = false, wide = false) {
+    // Refill the survey one buffer sooner so its far edge still covers
+    // every tree and obstacle included in the larger stand.
+    const buffer = wide ? bankMargin : 0
+    const cover = horizon + buffer
+    const zone = apron + buffer
+    const soundings =
+      !data || complete || Math.hypot(x - oldX, z - oldZ) > 740 - buffer ? replenish(x, z) : null
     const items = new Float32Array(count * treeStride)
     let used = 0
     for (let i = 0; i < data.length; i += 15) {
@@ -133,7 +140,7 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
         v = data[i + 8]
       const dx = u - x,
         dz = v - z
-      if (dx * dx + dz * dz > horizon * horizon) continue
+      if (dx * dx + dz * dz > cover * cover) continue
       const r = Math.max(Math.abs(dx), Math.abs(dz))
       for (let k = 0; k < 7; k++) items[used + k] = data[i + k]
       for (let k = 0; k < 6; k++) {
@@ -141,8 +148,8 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
         const j = i + 9 + k
         if (
           !Number.isFinite(data[j]) &&
-          r <= morphHi * d + apron + 8 &&
-          (!k || r >= morphLo * d * 0.5 - apron - 8)
+          r <= morphHi * d + zone + 8 &&
+          (!k || r >= morphLo * d * 0.5 - zone - 8)
         )
           data[j] = floor.at(u, v, d)
         items[used + 7 + k] = Number.isFinite(data[j]) ? data[j] : data[i + 1]
@@ -151,7 +158,7 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
     }
     const instances = items.subarray(0, used)
     const shade = contactField(c, origin, instances, x, z, treeStride, projected)
-    return { x, z, instances, shade, soundings, projected }
+    return { x, z, instances, shade, soundings, projected, buffer }
   }
   return { update }
 }
@@ -185,10 +192,11 @@ export const vergeReach = 79,
   vergeCeiling = vergeTop + vergeFade + 2,
   vergeSize = 64,
   vergeRings = 6,
+  vergeExtra = 2,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin, rings = vergeRings, relative = true) {
-  const edge = (rings + 0.5) * vergeSize
+  const baseEdge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
     read = sampleHeight(c, frame)
   // The grass always uses the two-metre grid. All points in a cell
@@ -272,20 +280,26 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     }
     return { x: cx, z: cz, relative, instances: new Float32Array(roots) }
   }
-  let lastX, lastZ
-  function update(x, z, complete = false) {
+  // The outgoing strip overlaps the old square, even if the new square
+  // is larger or smaller. No cell is generated twice on a resize.
+  let lastX, lastZ, lastEdge
+  function update(x, z, complete = false, wide = false) {
     const cells = []
-    for (let i = -rings; i <= rings; i++) {
-      for (let j = -rings; j <= rings; j++) {
+    const extra = wide ? vergeExtra : 0
+    const count = rings + extra
+    const buffer = extra * vergeSize
+    for (let i = -count; i <= count; i++) {
+      for (let j = -count; j <= count; j++) {
         const cx = x + i * vergeSize,
           cz = z + j * vergeSize
-        if (!complete && Math.abs(lastX - cx) < edge && Math.abs(lastZ - cz) < edge) continue
+        if (!complete && Math.abs(lastX - cx) < lastEdge && Math.abs(lastZ - cz) < lastEdge) continue
         cells.push(cell(cx, cz))
       }
     }
     lastX = x
     lastZ = z
-    return { x, z, cells }
+    lastEdge = baseEdge + buffer
+    return { x, z, cells, buffer }
   }
   return { update }
 }
@@ -304,21 +318,25 @@ export function coverQueue(limit) {
   function push(payload) {
     const last = frames.at(-1)
     if (payload.cells) {
-      const side = vergeRings * 2 + 1
+      const edge = vergeEdge + (payload.buffer || 0)
+      const side = (2 * edge) / vergeSize
       if (last && payload.cells.length < side * side) {
         const overlap = last.cells.filter(
-          (q) => Math.abs(q.x - payload.x) < vergeEdge && Math.abs(q.z - payload.z) < vergeEdge,
+          (q) => Math.abs(q.x - payload.x) < edge && Math.abs(q.z - payload.z) < edge,
         )
         payload = { ...payload, cells: overlap.concat(payload.cells) }
       }
     } else if (!payload.soundings && last) payload = { ...payload, soundings: last.soundings }
+    // Resize replies are relative to the previous footprint. Finish
+    // assembling the new one before releasing its duplicate at rest.
+    if (last && last.x === payload.x && last.z === payload.z) frames.pop()
     frames.push(payload)
     if (frames.length > limit) frames.shift()
   }
   function has(x, z) {
     return (active?.x === x && active.z === z) || frames.some((p) => p.x === x && p.z === z)
   }
-  function take(x, z) {
+  function take(x, z, wide) {
     let pick = active
     // Grass fills a square. A strip that is closer in a straight line
     // may still end sooner along the axis facing the camera.
@@ -327,7 +345,9 @@ export function coverQueue(limit) {
     let best = pick ? dist(pick) : Infinity
     for (const f of frames) {
       const d = dist(f)
-      if (d + 2 < best) {
+      // A stationary pilot can change the preload setting. Prefer the
+      // requested width when both footprints are equally near.
+      if (d + 2 < best || (d === best && !!f.buffer === wide && !!pick?.buffer !== wide)) {
         best = d
         pick = f
       }

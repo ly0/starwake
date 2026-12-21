@@ -1,4 +1,5 @@
 import { vehicleSpec } from './capspec.js'
+import { preloadControl, setPreload } from './flightcards.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
 import { $, roman, pads, shipImg, portrait, items } from './ui.js'
 import {
@@ -393,6 +394,10 @@ function preferences(s) {
         '随船体实际位移显示微尘，滑行时可据此判断方向。节能或系统减少动态效果时自动隐藏。',
         s.flightDust,
       ) +
+      '<div class="settingrow cr-pref">' +
+        row('', '地表预载', '默认随航速增加预载。全程扩展会在慢飞和悬停时多加载地形与植被，增加内存占用。飞行时按 F1 也可调整。') +
+        preloadControl(s.landPreload) +
+        '</div>' +
       toggle(
         'skyPref',
         '星表视角',
@@ -564,6 +569,7 @@ export function submit(form, { s, send, toast, confirm }) {
   }
 }
 export function input(el, { s, audio }, which) {
+  if (which === 'change' && el.dataset.landPreload != null) return setPreload(s, el)
   if (el.id === 'rose-delay' && which === 'change') {
     s.roseDelay = Number(el.value)
     localStorage.swRoseDelay = el.value

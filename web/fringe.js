@@ -110,12 +110,9 @@ export function groundCover(c) {
     tile.layer = layer
   }
   function grow(payload, at) {
+    const edge = vergeEdge + (payload.buffer || 0)
     for (const [key, tile] of cells) {
-      if (
-        origin === at &&
-        Math.abs(tile.x - payload.x) < vergeEdge &&
-        Math.abs(tile.z - payload.z) < vergeEdge
-      )
+      if (origin === at && Math.abs(tile.x - payload.x) < edge && Math.abs(tile.z - payload.z) < edge)
         continue
       if (tile.layer) {
         tile.layer.visible = false

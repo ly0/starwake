@@ -1,6 +1,6 @@
 // A strip can arrive after the ship has already turned. Keep actual
 // terrain to both sides of a likely track, and move the small render
-// window inside it. The inner three levels share spare strips. Build
+// window inside it. The inner levels carry spare strips. Build
 // the finer faces on the cropped grid, after choosing the visible window.
 import { relief } from './escarpment.js'
 import {
@@ -17,37 +17,47 @@ import {
   compactBlockFloats,
 } from './heightfield.js'
 
-// Extra blocks per side on the 2, 4 and 8 metre grids. Version 1
-// windows still unpack the original 10, 8 and 8 blocks across.
+// Margins in 32-post blocks. Keep both three-grid formats for already
+// open tabs. New tabs also crop the 16 and 32 m grids. At speed the
+// 2 and 4 m margins grow without restarting the worker or the chart.
 const oldMargins = [2, 1, 1]
 const wideMargins = [3, 2, 1]
+const movingMargins = [...wideMargins, 1, 1]
+const fastMargins = [5, 3, 1, 1, 1]
+export const firstSheet = (layer) => (layer?.rolling ? movingMargins.length : wideMargins.length)
 const visible = (2 * half) / shift
 const edge = shift + 1
 const floats = edge * edge * stride
 
 // Both ends derive the same block order from the last complete footprint.
 // A block includes its terminal row and column so it can stand alone.
+// Changing width moves the top-left corner even on a stationary grid.
+// Always address shared blocks with the preceding row stride.
 function visit(layer, prior, receive) {
   const { x, z, i, side } = layer
   const step = shift * pitch(i)
-  const dx = prior ? (x - prior.x) / step : side,
-    dz = prior ? (z - prior.z) / step : side
+  const oldSide = prior?.side || 0
+  const offset = (oldSide - side) / 2
+  const dx = prior ? (x - prior.x) / step + offset : 0,
+    dz = prior ? (z - prior.z) / step + offset : 0
   for (let v = 0; v < side; v++)
     for (let u = 0; u < side; u++) {
       const a = u + dx,
         b = v + dz
-      const old = a >= 0 && a < side && b >= 0 && b < side ? b * side + a : -1
+      const old = a >= 0 && a < oldSide && b >= 0 && b < oldSide ? b * oldSide + a : -1
       receive(v * side + u, old, x + (u - side / 2) * step, z + (v - side / 2) * step)
     }
 }
 
-export function groundReserve(c, origin, compact = false, shore = false) {
-  const margins = compact ? wideMargins : oldMargins
-  const outer = heightCache(c, origin, true, margins.length, shore)
+export function groundReserve(c, origin, compact = false, shore = false, moving = false) {
+  const rolling = moving && compact && shore
+  const normal = rolling ? movingMargins : compact ? wideMargins : oldMargins
+  const outer = heightCache(c, origin, true, normal.length, shore)
   const block = groundBlock(c, origin, compact, shore)
   const last = []
   return {
-    update(x, z, complete = false) {
+    update(x, z, complete = false, wide = false) {
+      const margins = rolling && wide ? fastMargins : normal
       const page = outer.update(x, z, complete)
       const changes = []
       for (let i = 0; i < margins.length; i++) {
@@ -55,8 +65,9 @@ export function groundReserve(c, origin, compact = false, shore = false) {
           u = snapped(x, d),
           v = snapped(z, d)
         const prior = complete ? null : last[i]
-        if (prior && prior.x === u && prior.z === v) continue
-        const place = { i, x: u, z: v, side: visible + 2 * margins[i], shore: shore && i > 0 }
+        const side = visible + 2 * margins[i]
+        if (prior && prior.x === u && prior.z === v && prior.side === side) continue
+        const place = { i, x: u, z: v, side, rolling, shore: shore && i > 0 }
         const blocks = []
         visit(place, prior, (index, old, left, top) => {
           if (old !== -1) return
@@ -77,11 +88,19 @@ export function groundReserve(c, origin, compact = false, shore = false) {
 // by several forecasts stay alive until the last forecast releases them.
 export function assemble(layer, prior) {
   if (!layer.blocks) return layer
-  const { i, side, compact, shore } = layer
-  const margins = compact ? wideMargins : oldMargins
+  const { i, side, compact, shore, rolling } = layer
+  const margins = rolling ? movingMargins : compact ? wideMargins : oldMargins
+  const normal = visible + 2 * margins[i]
+  const expanded = rolling && side === visible + 2 * fastMargins[i]
   if (
-    side !== visible + 2 * margins[i] ||
-    (!layer.full && (prior?.side !== side || !!prior.compact !== !!compact || !!prior.shore !== !!shore))
+    (rolling && (!compact || (i > 0 && !shore))) ||
+    (side !== normal && !expanded) ||
+    (!layer.full &&
+      (!prior ||
+        prior.i !== i ||
+        !!prior.rolling !== !!rolling ||
+        !!prior.compact !== !!compact ||
+        !!prior.shore !== !!shore))
   )
     throw Error('Missing ground strip')
   let k = 0
@@ -91,13 +110,23 @@ export function assemble(layer, prior) {
     const extra = data?.length - (compact ? compactBlockFloats : floats)
     if (
       extra !== 0 &&
-      !(shore && i === 2 && extra > 0 && extra % 8 === 0 && extra <= 8 * (2 * shift + 1) ** 2)
+      !(shore && i >= 2 && extra > 0 && extra % 8 === 0 && extra <= 8 * (2 * shift + 1) ** 2)
     )
       throw Error('Incomplete ground block')
     blocks[index] = data
   })
   if (k !== layer.blocks.length) throw Error('Excess ground blocks')
-  return { i, x: layer.x, z: layer.z, blocks, side, compact, shore, border: margins[i] * shift }
+  return {
+    i,
+    x: layer.x,
+    z: layer.z,
+    blocks,
+    side,
+    compact,
+    shore,
+    rolling,
+    border: ((side - visible) / 2) * shift,
+  }
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -121,15 +150,14 @@ export function renderWindow(page, x, z, previous) {
   )
     return previous
   const layers = page.layers.slice()
-  const margins = layers[0].compact ? wideMargins : oldMargins
-  for (let i = 0; i < margins.length; i++) {
+  for (let i = 0; layers[i]?.blocks; i++) {
     const layer = layers[i]
     const d = pitch(i),
       r = layer.border * d
     const a = clamp(snapped(u, d), layer.x - r, layer.x + r)
     const b = clamp(snapped(v, d), layer.z - r, layer.z + r)
-    const col = margins[i] + (a - layer.x) / (shift * d)
-    const row = margins[i] + (b - layer.z) / (shift * d)
+    const col = layer.border / shift + (a - layer.x) / (shift * d)
+    const row = layer.border / shift + (b - layer.z) / (shift * d)
     layers[i] = {
       i,
       x: a,
@@ -242,7 +270,7 @@ export function shoreMesh(layer, base, parent, pool) {
     }
     if (!split) return { vertices: base }
   }
-  if (d === 8) {
+  if (d >= 8) {
     const size = 2 * line - 1,
       span = 2 * shift + 1
     for (let v = 0; v < visible; v++)
@@ -257,13 +285,13 @@ export function shoreMesh(layer, base, parent, pool) {
           const k = src[j]
           const col = 2 * u * shift + (k % span),
             row = 2 * v * shift + Math.floor(k / span)
-          // Reserve the low eight bits for the block number (64 slots).
+          // Extra posts appear only on the 8 x 8 grids (64 slots).
           survey[row * size + col] = ((j + 1) << 8) | slot
         }
       }
     if (survey)
       sample = (px, pz, out, j) => {
-        const ref = survey[(pz / 4) * size + px / 4]
+        const ref = survey[((2 * pz) / d) * size + (2 * px) / d]
         const src = blocks[ref & 255],
           offset = ref >>> 8
         for (let k = 0; k < 7; k++) out[j + k] = src[offset + k]
@@ -272,6 +300,6 @@ export function shoreMesh(layer, base, parent, pool) {
   if (!survey && !parent?.detail) return { vertices: base }
   const sheet = { x, z }
   const draw = relief({ sheet, parent, d, line, stride, base, survey: survey || [], sample, pool })
-  if (d === 8 && sheet.detail) draw.posts = sheet.detail.posts
+  if (d >= 8 && sheet.detail) draw.posts = sheet.detail.posts
   return draw
 }

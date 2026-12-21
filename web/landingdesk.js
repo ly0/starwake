@@ -7,6 +7,7 @@ import {
   closestSpecies,
   embark,
   helpCard,
+  setPreload,
   journal,
   position,
   range,
@@ -264,7 +265,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       model.startAtlas((...args) => {
         if (id === generation) maps.source(...args)
       })
-      await model.prepare(state || hangar)
+      await model.prepare(state || hangar, s.landPreload)
       if (id === generation && view === model) draw(performance.now())
     } catch (e) {
       if (id === generation) failure(e)
@@ -291,7 +292,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     const q = state ? track.pose(now) : hangar
     try {
-      view.render(q, now / 1000, { cut: !shown })
+      view.render(q, now / 1000, { cut: !shown, preload: s.landPreload })
       if (!ready && shown && (!state || q.height >= 6650 || view.groundReady())) {
         ready = true
         el('.da-link').hidden = true
@@ -474,7 +475,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       showBook()
       call('directory', { value: dir?.page || 0 })
     }
-    if (page === 'help') layer.innerHTML = helpCard()
+    if (page === 'help') layer.innerHTML = helpCard(s.landPreload)
     if (page === 'map' && view) {
       layer.innerHTML = pageMap(plan, state)
       atlas = planetMap(
@@ -627,6 +628,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     call(key)
   }
+  root.addEventListener('change', (e) => {
+    if (e.target.matches('select[data-land-preload]')) setPreload(s, e.target)
+  })
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-air],[data-fix]')
     if (b) {
@@ -672,6 +676,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     e.stopImmediatePropagation()
+    // Arrow keys on the preload control must not steer or change waypoints.
+    if (e.target.matches?.('select[data-land-preload]') && !['Escape', 'F1'].includes(e.code)) return
     if (e.code === 'Tab' || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('button')))
       return
     e.preventDefault()

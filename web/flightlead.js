@@ -2,7 +2,7 @@
 // belongs to the displayed ground track (including wind and sideslip).
 // Neither the flight simulation nor the visible camera is extrapolated.
 import { clipBounds, clipRadius, levelCount, pitch, snapped, shift, morphLo } from './heightfield.js'
-import { assemble } from './landreserve.js'
+import { assemble, firstSheet } from './landreserve.js'
 import { flightTickMs } from './flightbuffer.js'
 
 // Eight strips of 32 posts on the 2 m grid.
@@ -37,9 +37,12 @@ export function flightLead() {
     const dx = x - start?.x,
       dz = z - start?.z
     const distance = Math.hypot(dx, dz)
-    if (!(dt > 0 && dt < 0.15 && speed > 0 && distance > 1e-6 && distance <= speed * dt * 1.65 + 1)) {
+    const plausible = speed * dt * 1.65 + 1
+    if (!(dt > 0 && dt < 0.15 && speed > 0 && distance > 1e-6 && distance <= plausible)) {
       reset()
-      return
+      // Signal a discontinuous fix to the loader, including a stationary
+      // pose on a new camera. Never extrapolate across the jump.
+      return distance > strip && distance > plausible
     }
     if (dx * vx + dz * vz <= 0) reset()
 
@@ -86,7 +89,7 @@ export function flightLead() {
     const change = Math.max(-1.25, Math.min(1.25, angularAcceleration))
     turnChange += (change - turnChange) * gain
   }
-  function ahead(seconds, limit) {
+  function ahead(seconds, limit, cover = false) {
     const decay = seconds * braking
     const coast = decay < 0.0001 ? seconds : (-seconds * Math.expm1(-decay)) / decay
     const speed = Math.max(0.001, Math.hypot(vx, vz))
@@ -118,7 +121,19 @@ export function flightLead() {
     const bend =
       turn * (1 - Math.max(0.4 * reversal, 0.5 * drift, 0.3 * longTurn)) +
       trend * (1 - Math.max(0.7 * reversal, 0.75 * drift, 0.9 * longTurn))
-    const rate = Math.max(-1.6, Math.min(1.6, bend)) * factor
+    // Vegetation follows a single predicted point. On a long lead,
+    // allow for the pilot releasing the rudder. A neutral helm retains
+    // .67 of its yaw rate per tick. Integrate that decaying rate over
+    // the arc with more weight on its near end. Keep one quarter of
+    // the original rate for a continuous bank.
+    let curvature = bend
+    if (cover && speed > 6 * strip && span > 3 * interval) {
+      const weight = unit((speed - 6 * strip) / strip) * unit((span - 3 * interval) / (2 * interval))
+      const t = (-Math.log(0.67) * span) / interval
+      const coast = (2 * (t + Math.expm1(-t))) / (t * t)
+      curvature *= 1 - 0.75 * weight * (1 - coast)
+    }
+    const rate = Math.max(-1.6, Math.min(1.6, curvature)) * factor
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
     const angle = half + rate * interval * 0.5
@@ -240,7 +255,10 @@ function crossing(active, chosen, recent, waiting, center, focus, x, z, gap) {
 function bridge(active, recent, waiting, x, z) {
   if (!active.layers[0].compact) return
   const pages = [active, ...recent, ...waiting].filter(
-    (p) => p.layers[0].compact && p.layers[2].shore === active.layers[2].shore,
+    (p) =>
+      p.layers[0].compact &&
+      p.layers[0].rolling === active.layers[0].rolling &&
+      p.layers[2].shore === active.layers[2].shore,
   )
   const layers = []
   for (let i = 0; i < levelCount; i++) {
@@ -301,15 +319,18 @@ export function clipQueue() {
     }
     // A succession of tiny corrections can use up every slot before
     // the next turn. With half the queue full, fold nearby predictions
-    // into the last request on the three wide, croppable grids only.
+    // into the last request on croppable grids only. Five grids span
+    // at least 234 m on each axis, enough to skip 96 m under load.
     // Keep all outer sheet transitions and the guided approach intact.
+    const crowded = pending >= flightQueueLimit / 2
+    const room = latest?.[0]?.rolling && crowded
     const merge =
       !guided &&
       posted &&
       latest?.[0]?.compact &&
-      pending >= flightQueueLimit / 2 &&
-      Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) < 0.75 * shift * pitch(0)
-    if (!needed(gx, gz, posted, merge ? 3 : 0)) return
+      crowded &&
+      Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) < (room ? 1.5 : 0.75) * shift * pitch(0)
+    if (!needed(gx, gz, posted, merge ? firstSheet(latest[0]) : 0)) return
     if (end) {
       const u = gx - x,
         v = gz - z,
@@ -318,7 +339,7 @@ export function clipQueue() {
       const gap = (1 - from) * Math.max(Math.abs(u), Math.abs(v))
       // Guided flight follows a known line. Leave at least one eighth
       // of a strip in reserve, or half a strip in a manual turn.
-      const parts = Math.ceil(gap / (pitch(0) * shift * (guided ? 0.875 : 0.5)))
+      const parts = Math.ceil(gap / (pitch(0) * shift * (guided ? 0.875 : room ? 1.5 : 0.5)))
       for (let i = 1; i < parts; i++) {
         const k = from + ((1 - from) * i) / parts
         const a = x + u * k,
@@ -422,11 +443,21 @@ export function clipQueue() {
     const batch = joined || best < 0 ? [] : waiting.splice(0, best + 1)
     const p = joined || (best < 0 ? recent.splice(back, 1)[0] : batch.pop())
     function remember(q) {
-      if (!q) return
-      if (!contains(p.bounds, q.bounds)) recent.push(q)
+      if (!q || contains(p.bounds, q.bounds)) return
+      // A smaller footprint at exactly the same grid centres replaces a
+      // larger one at hover. Do not pin its spare strips in turn history.
+      if (
+        q.layers[0].rolling &&
+        q.layers[0].side > p.layers[0].side &&
+        q.layers.every((v, i) => v.x === p.layers[i].x && v.z === p.layers[i].z)
+      )
+        return
+      recent.push(q)
     }
-    remember(active)
+    // Keep the last displayed snapshot after a burst fills the history.
+    // One frame later the pilot may cross back through the same corner.
     for (const q of batch) remember(q)
+    remember(active)
     if (recent.length > 4) recent.splice(0, recent.length - 4)
     active = p
     return p

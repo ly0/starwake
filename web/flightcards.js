@@ -189,7 +189,25 @@ export function embark(plan, k) {
  </section>`
 }
 
-export function helpCard() {
+// Academy cockpits use a disposable origin. Only the parent workshop
+// keeps the preference across seats, never the temporary game origin.
+export function preloadStorage() {
+  return window.parent !== window && sessionStorage.swGuest ? sessionStorage : localStorage
+}
+
+export function preloadControl(wide) {
+  return `<select data-land-preload aria-label="地表预载"><option value="auto"${wide ? '' : ' selected'}>随航速</option><option value="wide"${wide ? ' selected' : ''}>全程扩展</option></select>`
+}
+
+export function setPreload(s, el) {
+  s.landPreload = el.value === 'wide'
+  preloadStorage().swLandPreload = s.landPreload ? 'wide' : 'auto'
+  // The flight manual can be open over the pilot preferences.
+  for (const other of el.ownerDocument.querySelectorAll('select[data-land-preload]'))
+    if (other !== el) other.value = el.value
+}
+
+export function helpCard(wide = false) {
   const list = [
     ['W / S', '手动调速和倒车。停驻时按 W 起飞。自动航段结束后重新按键接管。'],
     ['A / D', '向左或向右转向'],
@@ -215,6 +233,7 @@ export function helpCard() {
     ['Esc', '收起面板或查看操作。联网飞行不会暂停。'],
   ]
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
+ <label class="da-preload"><span>地表预载<small>全程扩展会在慢飞和悬停时多加载地形与植被，增加内存占用。</small></span>${preloadControl(wide)}</label>
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>
  </div>`

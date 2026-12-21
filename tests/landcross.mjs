@@ -5,7 +5,7 @@ import { Group, MeshBasicMaterial, Vector2 } from 'three'
 import { Crust, offsetPoint } from '../web/crust.js'
 import { groundReserve } from '../web/landreserve.js'
 import { chartSpan, gridBasis, planePoint } from '../web/heightfield.js'
-import { forestCache, vergeCache, vergeEdge, apron } from '../web/stand.js'
+import { forestCache, vergeCache, vergeEdge, vergeSize, vergeExtra, apron } from '../web/stand.js'
 import { rangeSheets } from '../web/contours.js'
 
 export function inspectCrossings(chart) {
@@ -22,20 +22,39 @@ export function inspectCrossings(chart) {
     sustained = false,
     delayed = false
   class DelayedWorker {
-    postMessage({ ref, trees, origin, x, z, chart, meadowFormat, blockFormat, contactFormat, localRoots }) {
+    postMessage({
+      ref,
+      trees,
+      origin,
+      x,
+      z,
+      chart,
+      meadowFormat,
+      blockFormat,
+      contactFormat,
+      localRoots,
+      ridgeFormat,
+      shoreFormat,
+      wide,
+    }) {
       if (chart) {
         if (trees === 2) {
           assert.equal(meadowFormat, 1)
           assert.equal(localRoots, 1)
         }
         if (trees === true) assert.equal(contactFormat, 1)
-        if (!trees) assert.equal(blockFormat, 2)
+        if (!trees) {
+          assert.equal(blockFormat, 2)
+          assert.equal(ridgeFormat, 1)
+          assert.equal(shoreFormat, 1)
+        }
         this.source = trees
           ? (trees === 2 ? vergeCache : forestCache)(c, origin)
-          : groundReserve(c, origin, blockFormat === 2)
+          : groundReserve(c, origin, blockFormat === 2, true, !sustained)
         peak = Math.max(peak, ++busy)
       }
-      const payload = this.source.update(x, z)
+      // One pass still uses a cached worker which ignores additional buffers.
+      const payload = this.source.update(x, z, false, !sustained && wide)
       // Mix 150 and 267 ms, plus a cold start for each channel.
       const wait = delayed ? 39 : sustained || ++issued % 7 === 3 ? 16 : 9
       const lag = wait + (chart ? [8, 5, 9][Number(trees)] : 0)
@@ -90,11 +109,14 @@ export function inspectCrossings(chart) {
         },
         grass(p, at) {
           turf = at
-          assert.equal(p.cells.length, 169)
+          const buffer = p.buffer || 0
+          assert.ok(buffer === 0 || buffer === vergeExtra * vergeSize)
+          const reach = vergeEdge + buffer
+          const count = ((2 * reach) / vergeSize) ** 2
+          assert.equal(p.cells.length, count)
           assert.ok(p.cells.every((q) => q.relative))
-          assert.equal(new Set(p.cells.map((q) => [q.x, q.z].join())).size, 169)
-          for (const q of p.cells)
-            assert.ok(Math.abs(q.x - p.x) < vergeEdge && Math.abs(q.z - p.z) < vergeEdge)
+          assert.equal(new Set(p.cells.map((q) => [q.x, q.z].join())).size, count)
+          for (const q of p.cells) assert.ok(Math.abs(q.x - p.x) < reach && Math.abs(q.z - p.z) < reach)
         },
       },
     )
@@ -124,6 +146,9 @@ export function inspectCrossings(chart) {
     try {
       run(0, true)
       run(d - 1800, true)
+      // A forced local rebuild must not spawn and immediately retire
+      // workers for the same fix before the first streamed frame.
+      assert.equal(due.length, 0)
       for (let i = 0; i < 360; i++) {
         run(d - 1800 + (i * 500) / 60)
         if (cut && busy > 3) {
