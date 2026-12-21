@@ -59,14 +59,16 @@ export const cumulus =
   weatherField +
   shellRay +
   `
-float vapour(vec3 q,float h){
-  float coarse=banks(q);
-  float rim=weatherNoise(q*1.41+.006*starTime);
-  float grains=weatherNoise(q*3.24+rim*1.52);
-  float hooks=weatherNoise(q*8.21+grains+rim);
+float vapour(vec3 q,float h,vec3 detail){
+  if(h<=.046||h>=.921)return 0.;
   float base=smoothstep(.046,.239,h);
   float top=1.-smoothstep(.367,.921,h);
   float cut=.249*(1.-base*top);
+  float coarse=banks(q);
+  if(coarse*.777+.223-cut<=.466)return 0.;
+  float rim=mix(.5,weatherNoise(q*1.41+.006*starTime),detail.x);
+  float grains=mix(.5,weatherNoise(q*3.24+rim*1.52),detail.y);
+  float hooks=mix(.5,weatherNoise(q*8.21+grains+rim),detail.z);
   return base*top*smoothstep(.466,.653,coarse*.777+.126*rim+.066*grains+.031*hooks-cut);
 }
 void main(){
@@ -87,8 +89,16 @@ void main(){
   float limit=mix(67000.,246000.,stretch);
   end=min(end,limit);
   if(begin>=end)return;
-  float slice=(end-begin)/15.;
-  gl_FragDepth=log2(1.+max(180.,begin+.33*slice)*max(.2,dot(-lookRay[2],ray)))/log2(460001.);
+  // A grazing ray crosses many more cloud cells than a vertical one.
+  // Keep the spacing continuous and integrate the fractional last cell.
+  // This avoids both rings from integer step changes and screen-space
+  // grain crawling across the cloud when the camera turns.
+  float extent=end-begin;
+  float steps=mix(24.,52.,smoothstep(5200.,27000.,extent));
+  float slice=extent/steps;
+  vec3 detail=1.-smoothstep(vec3(.275,.13,.041),vec3(1.08,.61,.244),vec3(slice*.00045));
+  float forward=-(viewMatrix*vec4(ray,0.)).z;
+  gl_FragDepth=log2(1.+max(180.,begin+.33*slice)*max(.2,forward))/log2(460001.);
   float sun=keep(dot(daylight,ray));
   float glow=pow(sun,8.);
   float day=smoothstep(-.174,.394,daylight.y);
@@ -96,25 +106,26 @@ void main(){
   vec3 beam=mix(vec3(.344,.245,.358),vec3(.995,.982,.959),day)+vec3(.46,.284,.136)*glow;
   beam=mix(beam,vec3(1.,.57,.312)*(.76+.67*glow),dusk*.82);
   vec3 dim=mist*vec3(.397,.533,.709);
-  float jitter=fract(52.982*(fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
   vec3 result=vec3(0.);
   float alpha=0.;
   vec3 dir=globalFrame*daylight;
   vec3 light=daylight*590.;
-  for(int i=0;i<15;i++){
-    float l=begin+(float(i)+.13+jitter*.74)*slice;
+  for(int i=0;i<52;i++){
+    if(float(i)>=steps)break;
+    float span=slice*min(1.,steps-float(i));
+    float l=begin+float(i)*slice+.5*span;
     vec3 p=eye+ray*l;
     float height=(length(p)-worldR-base)/(top-base);
     vec3 q=weatherPoint(p);
-    float rho=vapour(q,height);
+    float rho=vapour(q,height,detail);
     if(rho>.002){
       float h=(length(p+light)-worldR-base)/(top-base);
-      float shadow=vapour(q+dir*.59,h);
+      float shadow=vapour(q+dir*.59,h,detail);
       float edge=keep(.698+(.39*rho-shadow)*.856);
       float silver=(1.-rho)*glow*.18;
       float blend=keep(.166+edge*.592+height*.396+silver);
       vec3 shade=mix(dim,beam,blend);
-      float coverage=(1.-exp(-rho*slice*.00116))*(1.-alpha);
+      float coverage=(1.-exp(-rho*span*.00116))*(1.-alpha);
       result+=coverage*shade;
       alpha+=coverage;
       if(alpha>.973)break;

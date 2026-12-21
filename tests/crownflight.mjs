@@ -22,16 +22,17 @@ export async function crownFlight({ chart, antialias }) {
   const dist = [
     80, 180, 220, 260, 300, 340, 380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820, 850, 1200,
   ]
+  const skyChecks = []
   let frames = 0,
     margins = 0
-  function read(d, angle, dx = 0) {
+  function read(d, angle, dx = 0, dy = 0) {
     aim.set(0, 16, -d)
     const y = Math.sin(angle),
       z = Math.cos(angle)
     cam.position.set(0, 16 + 108 * y, 108 * z - d)
     cam.up.set(0, z, -y)
     cam.lookAt(aim)
-    cam.setViewOffset(width, height, dx, 0, width, height)
+    cam.setViewOffset(width, height, dx, dy, width, height)
     gl.render(scene, cam)
     const pixels = new Uint8Array(width * height * 4)
     ctx.readPixels(0, 0, width, height, ctx.RGBA, ctx.UNSIGNED_BYTE, pixels)
@@ -96,6 +97,42 @@ export async function crownFlight({ chart, antialias }) {
         }
         margins++
       }
+      // A dark background can hide large coverage changes where a
+      // needle meets the sky. Shift this projection by whole pixels and
+      // compare the same silhouette with both branch layers in retreat.
+      gl.setClearColor(0xdff4ff)
+      for (const d of [80, 220, 340, 460, 580, 740, 850]) {
+        place(d)
+        const base = read(d, angle)
+        for (const [dx, dy] of [
+          [1, 0],
+          [0, 1],
+          [1, 1],
+        ]) {
+          const moved = read(d, angle, dx, dy)
+          let painted = 0,
+            changed = 0
+          for (let y = dy; y < height; y++)
+            for (let x = 0; x < width - dx; x++) {
+              const i = (y * width + x) * 4
+              const j = i + (dx - dy * width) * 4
+              let error = 0,
+                contrast = 0
+              for (let k = 0; k < 3; k++) {
+                error = Math.max(error, Math.abs(base[j + k] - moved[i + k]))
+                contrast = Math.max(
+                  contrast,
+                  Math.abs(base[j + k] - base[k]),
+                  Math.abs(moved[i + k] - base[k]),
+                )
+              }
+              if (contrast > 12) painted++
+              if (error > 12) changed++
+            }
+          skyChecks.push({ terrain, angle, d, dx, dy, painted, changed })
+        }
+      }
+      gl.setClearColor(0)
       const step = (series) => Math.max(...series.slice(1).map((n, i) => Math.abs(1 - n / series[i])))
       draws.push({
         terrain,
@@ -154,5 +191,5 @@ export async function crownFlight({ chart, antialias }) {
   }
   gl.dispose()
   gl.forceContextLoss()
-  return { draws, frames, margins }
+  return { draws, frames, margins, skyChecks }
 }

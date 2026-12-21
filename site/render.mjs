@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从进近到接管</h2><p>选好雾杉谷，跟着航段表飞到平台上方。看懂海拔和离地净空，确认着陆条件后再放下起落架。</p></div>${linkArrow(guide('handover-293'),'查看飞行图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从树梢望向起降场</h2><p>从雾杉谷往东飞，回头找塔台。拖动分界线，看看转向时两侧树梢的变化。</p></div>${linkArrow(guide('firlight-294'),'查看林区对照')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

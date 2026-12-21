@@ -11,6 +11,7 @@ import { fadeSunShadow } from './shadowfade.js'
 import { cloudShadow } from './weather.js'
 import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
+import { gravelSlopes } from './gravel.js'
 
 const reliefVertex = `
 attribute vec3 parentPosition;
@@ -56,12 +57,16 @@ uniform float kind,starTime,heightEye,dust,groundAir,baseLight;
 float ramp(float v){return clamp(v,0.,1.);}
 float ridge(vec2 p){return texture2D(grain,p/256.).r;}
 float soil(vec2 p){return texture2D(rockMap,p).r;}
+const mat2 stoneTurn=mat2(.8,.6,-.6,.8);
+const vec3 scales=vec3(.00243,.02071,.13351);
+const vec3 blendRock=vec3(.51,.31,.18);
+const vec2 driftUV=vec2(.217,.13);
+const float rockBias=1.32;
 vec3 layers(vec2 p){
- vec2 r=mat2(.8,.6,-.6,.8)*p;
- vec3 x=texture2D(rockMap,p*.00243,1.32).rgb;
- vec3 y=texture2D(rockMap,r*.02071+vec2(.217,.13),1.32).rgb;
- vec3 m=texture2D(rockMap,p*.13351,1.32).rgb;
- return x*.51+y*.31+m*.18;
+ vec3 x=texture2D(rockMap,p*scales.x,rockBias).rgb;
+ vec3 y=texture2D(rockMap,stoneTurn*p*scales.y+driftUV,rockBias).rgb;
+ vec3 m=texture2D(rockMap,p*scales.z,rockBias).rgb;
+ return x*blendRock.x+y*blendRock.y+m*blendRock.z;
 }
 // Suppress beds too narrow to be sampled at the current angle. In a
 // fast pass, unfiltered thin layers shimmer even on a fixed mesh.
@@ -77,9 +82,36 @@ ${cloudShadow}
 `
 const strata = `
 ${aerialRock}
+// Match the three projections and rotation in layers(). Taking derivatives
+// of a shaded colour in screen-space instead makes the light change when
+// a ridge crosses the hardware's two-pixel fragment groups.
+uniform sampler2D slopeMap;
+uniform mat3 normalMatrix,stoneAxes,formerAxes;
+vec2 slopeAt(vec2 uv,vec2 x,vec2 y,float scale,float chalk){
+   vec4 s=textureGrad(slopeMap,uv,x*scale,y*scale)-128./255.;
+   return (s.xy*(.8208*mix(.192,.76,chalk))+s.zw*(.25*chalk))*scale;
+}
+vec2 planeSlope(vec2 p,vec2 x,vec2 y,float weight,float chalk){
+   if(weight<.001)return vec2(0.);
+   vec2 a=slopeAt(p*scales.x,x,y,scales.x,chalk);
+   vec2 b=slopeAt(stoneTurn*p*scales.y+driftUV,stoneTurn*x,stoneTurn*y,scales.y,chalk);
+   vec2 c=slopeAt(p*scales.z,x,y,scales.z,chalk);
+   return (blendRock.x*a+blendRock.y*transpose(stoneTurn)*b+blendRock.z*c)*(float(textureSize(slopeMap,0).x)*weight*smoothstep(.001,.011,weight));
+}
+vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
+  // Keep derivatives outside all divergent branches. The footprint bias
+  // is identical to the one applied to the matching albedo texture.
+  vec3 x=dFdx(p)*exp2(rockBias),y=dFdy(p)*exp2(rockBias);
+  float strength=1.-smoothstep(910.,2010.,length(vViewPosition));
+  if(strength==0.)return vec3(0.);
+  vec2 top=planeSlope(p.xz,x.xz,y.xz,cliff.y,chalk);
+  vec2 ledge=planeSlope(p.xy,x.xy,y.xy,cliff.z,chalk);
+  vec2 cut=planeSlope(p.zy,x.zy,y.zy,cliff.x,chalk);
+  return strength*vec3(top.x+ledge.x,ledge.y+cut.y,top.y+cut.x);
+}
 struct Surface {
   vec3 albedo;
-  float relief;
+  vec3 relief;
   float glow;
 };
 Surface readGround(vec3 spot) {
@@ -181,17 +213,18 @@ Surface readGround(vec3 spot) {
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
-  float relief=mix(.192,.76,chalk)*(w*.72+.28*veins+grit*.022)+chalk*(.29*line+.08*deposit.b-.19*joint+.23*rift);
+  vec3 relief=rockSlope(spot,cliff,chalk);
   float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
   return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave));
 }
 `
 const sampleSurface = `
    Surface soilColor=readGround(place);
+   soilColor.relief=transpose(stoneAxes)*soilColor.relief;
    if(formerWeight>0.){
       Surface former=readGround(formerPlace);
       soilColor.albedo=mix(soilColor.albedo,former.albedo,formerWeight);
-      soilColor.relief=mix(soilColor.relief,former.relief,formerWeight);
+      soilColor.relief=mix(soilColor.relief,transpose(formerAxes)*former.relief,formerWeight);
       soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);
    }
    vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
@@ -201,12 +234,9 @@ const sampleSurface = `
    diffuseColor.rgb*=soilColor.albedo;
 `
 const perturb = `
-  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
-  vec3 tu=cross(py,normal),tv=cross(normal,px);
-  float det=dot(px,tu);
-  float relief=soilColor.relief;
-  vec3 bump=(dFdx(relief)*tu+dFdy(relief)*tv)*(1.-.71*smoothstep(90.,791.,length(vViewPosition)));
-  normal=normalize(abs(det)*normal-sign(det)*bump);
+  vec3 slope=normalMatrix*soilColor.relief;
+  vec3 bump=slope-normal*dot(normal,slope);
+  normal=normalize(normal-1.81*bump*(1.-.67*smoothstep(110.,840.,length(vViewPosition))));
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
@@ -411,6 +441,7 @@ export function terrainRing(c, light, props, grass) {
   texture.needsUpdate = true
   const shared = {
     ...light.uniforms,
+    slopeMap: { value: gravelSlopes() },
     canopy: { value: texture },
     clipCenter: { value: new T.Vector2() },
     contactOrigin: { value: new T.Vector2() },

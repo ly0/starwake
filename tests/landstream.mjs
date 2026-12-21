@@ -46,9 +46,21 @@ await game(
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })
     for (const antialias of [true, false]) {
-      const { draws, frames, margins } = await p.evaluate(crownFlight, { chart, antialias })
+      const { draws, frames, margins, skyChecks } = await p.evaluate(crownFlight, { chart, antialias })
       assert.equal(margins, 16)
-      assert.equal(frames, 246 + 2 * margins)
+      assert.equal(skyChecks.length, 8 * 7 * 3)
+      assert.equal(frames, 246 + 2 * margins + 8 * 7 * 4)
+      let unstable = 0,
+        contrasted = 0
+      for (const row of skyChecks) {
+        assert.ok(
+          row.painted > 2500 && row.changed <= Math.max(8, row.painted * 0.0015),
+          JSON.stringify({ antialias, ...row }),
+        )
+        unstable += row.changed
+        contrasted += row.painted
+      }
+      console.log({ antialias, skyPairs: skyChecks.length, unstable, contrasted })
       assert.equal(draws.length, 8)
       for (const q of draws) {
         assert.ok(q.coverage > (q.angle > 1.5 ? 0.91 : 0.82), JSON.stringify(q))
@@ -69,14 +81,7 @@ await game(
           painted = 0
         for (const sample of samples) {
           const q = sample[key]
-          // MSAA sample masks on actual near leaves can vary with pixel
-          // parity. Hold the opaque geometry, skyline, and cache changes
-          // to the original tolerance, with or without multisampling.
-          const twigs = antialias && sample.kind === 1 && sample.d <= 760 && key !== 'move'
-          assert.ok(
-            q.changed <= Math.max(8, q.painted * (twigs ? 0.015 : 0.0015)),
-            JSON.stringify({ key, antialias, sample }),
-          )
+          assert.ok(q.changed <= Math.max(8, q.painted * 0.0015), JSON.stringify({ key, antialias, sample }))
           changed += q.changed
           painted += q.painted
         }
@@ -329,6 +334,51 @@ await game(
             reversed: beta.slice(1).some((q, i) => q > beta[i] + 1e-6),
           }
         },
+        // Reproject identical rays after translating the viewport. Freeze
+        // the clock, the chart and the vehicle so only pixel placement
+        // changes. WebGL reads pixels from the lower left.
+        align(x, z, height, yaw) {
+          const w = innerWidth,
+            h = innerHeight
+          const altitude = view.c.level(offsetPoint(home.at, x, z, chart.radius)) + height
+          const shot = (u, v) => {
+            view.cam.setViewOffset(w, h, u, v, w, h)
+            frame(x, z, altitude, true, yaw, 700)
+            return read()
+          }
+          view.reset()
+          try {
+            shot(0, 0)
+            const origin = shot(0, 0)
+            return [
+              [1, 0],
+              [0, 1],
+              [1, 1],
+            ].map(([dx, dy]) => {
+              const moved = shot(dx, dy)
+              let changed = 0,
+                bright = 0,
+                contrast = 0
+              for (let v = dy; v < h; v++)
+                for (let u = 0; u < w - dx; u++) {
+                  const a = (v * w + u) * 4,
+                    b = a + (dx - dy * w) * 4
+                  const error = Math.max(
+                    Math.abs(origin[b] - moved[a]),
+                    Math.abs(origin[b + 1] - moved[a + 1]),
+                    Math.abs(origin[b + 2] - moved[a + 2]),
+                  )
+                  if (error > 12) changed++
+                  if (error > 32) bright++
+                  if (u && Math.abs(origin[b + 1] - origin[b - 3]) > 12) contrast++
+                }
+              return { dx, dy, changed, bright, contrast }
+            })
+          } finally {
+            view.cam.clearViewOffset()
+            view.reset()
+          }
+        },
         // Shift the viewport, keeping the terrain, lighting and aircraft
         // still. The half-pixel sample should be close to the midpoint of
         // its neighbours. Report the error separately for X and Y.
@@ -577,6 +627,18 @@ await game(
     const viewStep = await p.evaluate(() => window.walk.camera())
     console.log(viewStep)
     assert.ok(viewStep.maxStep < 1.5 && viewStep.hold > 70 && viewStep.flight < 20 && !viewStep.reversed)
+    for (const [name, args] of [
+      ['rock wall', [2880, 0, 111, 0]],
+      ['near grove', [320, 0, 75, Math.PI * 1.5]],
+      ['cloud edge', [640, -800, 218, Math.PI * 1.5]],
+    ]) {
+      const pairs = await p.evaluate((args) => window.walk.align(...args), args)
+      console.log({ name, pairs })
+      for (const pair of pairs) {
+        assert.ok(pair.contrast > 2000, JSON.stringify({ name, ...pair }))
+        assert.ok(pair.changed < 420 && pair.bright < 36, JSON.stringify({ name, ...pair }))
+      }
+    }
     for (const [name, args, max] of [
       ['cliff', [-1140, -740, 701, 4.556, [0.75, 0.32, 0.17, 0.37]], 1.23],
       ['ridge', [-700, -860, 412, 4.56, [0.72, 0.57, 0.2, 0.31]], 1.55],

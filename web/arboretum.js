@@ -104,7 +104,7 @@ function branchShadow(c, center, bark) {
   m.onBeforeCompile = (s) => placeLayer(s, c, center, { value: false }, true, false)
   return m
 }
-function stoneLayer(c, center, clearScope, bark, distant = false) {
+function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0) {
   const wood = !!bark
   const m = wood
     ? new T.MeshLambertMaterial({
@@ -120,6 +120,10 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
   m.transparent = !wood || distant
   m.forceSinglePass = true
   if (wood && distant) m.defines = { LEAF_BLEND: 1 }
+  // Alpha-to-coverage may alternate the sample count at adjacent
+  // framebuffer pixels. Use the actual levels of the flight surface.
+  // No code or thresholds change for portraits, depth or non-MSAA.
+  if (wood && !distant && samples > 1) m.defines = { NEEDLE_SAMPLES: samples.toFixed(1) }
   m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : 'crown') : 'rock')
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
@@ -130,6 +134,11 @@ function stoneLayer(c, center, clearScope, bark, distant = false) {
         `
       #include <opaque_fragment>
       gl_FragColor.a*=coverage;
+      #ifdef NEEDLE_SAMPLES
+        // Apply the retreat of each branch before rounding. Rounding
+        // the atlas value alone still flickers during the handover.
+        gl_FragColor.a=floor(gl_FragColor.a*NEEDLE_SAMPLES+.5)/NEEDLE_SAMPLES;
+      #endif
     `,
       )
     if (!wood) s.uniforms.chips = { value: gravel() }
@@ -182,8 +191,12 @@ export function wilderness(c, gl) {
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
   const shadeMap = bark && branchShadow(c, center, bark)
+  // The portrait atlas restores the cockpit framebuffer. Query it
+  // once here, never while drawing a frame or a shadow pass.
+  const ctx = bark && gl.getContext()
+  const samples = ctx ? ctx.getParameter(ctx.SAMPLES) : 0
   const stone = stoneLayer(c, center, clearScope),
-    wood = bark && stoneLayer(c, center, clearScope, bark),
+    wood = bark && stoneLayer(c, center, clearScope, bark, false, samples),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
     table = new Map()
   const branches = [],

@@ -446,13 +446,15 @@ export function airLight(c, assets) {
     atlas.needsUpdate = true
     uniforms.bathymetry.value = atlas
   }
+  const base = new T.Matrix3()
   function update(cam, at, h, t) {
     const u = uniforms
     const day = localRay(at, sun)
     const skyLevel = smooth((day.y + 0.238) / 0.61)
     const glow = (1 - smooth((day.y + 0.033) / 0.43)) * smooth((day.y + 0.3) * 4.7)
-    const tan = Math.tan((cam.fov * Math.PI) / 360)
-    const base = new T.Matrix3().set(tan * cam.aspect, 0, 0, 0, tan, 0, 0, 0, 1)
+    // Reconstruct the same ray as the terrain, including off-centre views.
+    const p = cam.projectionMatrix.elements
+    base.set(1 / p[0], 0, -p[8] / p[0], 0, 1 / p[5], -p[9] / p[5], 0, 0, 1)
     u.lookRay.value.setFromMatrix4(cam.matrixWorld).multiply(base)
     u.globalFrame.value.copy(localFrame(at))
     u.daylight.value.copy(day)

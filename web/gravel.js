@@ -70,3 +70,34 @@ export function gravel() {
   stone.needsUpdate = true
   return stone
 }
+
+// Differentiate the repeating stone field once, before projecting it onto
+// the landscape. RG is the gradient of its red channel. BA stores that of
+// the deposit and crack terms, scaled by four for the smaller range.
+// Preserve the sign of a half unit so a flat mip has no preferred slope.
+let slopes
+export function gravelSlopes() {
+  if (slopes) return slopes
+  const { data, width: side } = gravel().image
+  const out = new Uint8Array(data.length)
+  const byte = (x) => 128 + Math.sign(x) * Math.min(127, Math.round(Math.abs(x)))
+  function axis(k, a, b) {
+    out[k] = byte((data[b] - data[a]) * 0.5)
+    out[k + 2] = byte(((data[b + 2] - data[a + 2]) * 0.08 - (data[b + 1] - data[a + 1]) * 0.1406) * 2)
+  }
+  const pos = (u, v) => (((v + side) % side) * side + ((u + side) % side)) * 4
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const k = (y * side + x) * 4
+      axis(k, pos(x - 1, y), pos(x + 1, y))
+      axis(k + 1, pos(x, y - 1), pos(x, y + 1))
+    }
+  slopes = new T.DataTexture(out, side, side)
+  slopes.wrapS = slopes.wrapT = T.RepeatWrapping
+  slopes.magFilter = T.LinearFilter
+  slopes.minFilter = T.LinearMipmapLinearFilter
+  slopes.generateMipmaps = true
+  slopes.anisotropy = 4
+  slopes.needsUpdate = true
+  return slopes
+}

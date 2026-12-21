@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { gravel, gravelSlopes } from '../web/gravel.js'
 import { crownPlane } from '../web/crownviews.js'
 import { branchRadius } from '../web/standbuffer.js'
 import { inspectStandBuffers } from './standbuffer.mjs'
@@ -7,6 +8,36 @@ import { branchCount, branchShadows } from '../web/branchrange.js'
 import { conifer } from '../web/evergreen.js'
 import { fadeSunShadow } from '../web/shadowfade.js'
 import { horizon, apron, reach, standIndex } from '../web/stand.js'
+
+// The derivative has to wrap even across the four corners. Match the
+// source by finite differences, allowing for half a byte of rounding.
+{
+  const slope = gravelSlopes(),
+    stone = gravel()
+  assert.equal(gravelSlopes(), slope)
+  const { width: w, height: h, data: map } = stone.image
+  const { data: s } = slope.image
+  assert.equal(s.length, map.length)
+  for (const key of ['wrapS', 'wrapT', 'minFilter', 'magFilter', 'anisotropy', 'generateMipmaps'])
+    assert.equal(slope[key], stone[key])
+  const read = (x, y) => 4 * (((y + h) % h) * w + ((x + w) % w))
+  const mineral = (i) => 0.08 * map[i + 2] - 0.19 * 0.74 * map[i + 1]
+  let strong = 0
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = read(x, y)
+      const check = (off, a, b) => {
+        const r = (map[b] - map[a]) * 0.5
+        const m = 2 * (mineral(b) - mineral(a))
+        assert.ok(Math.abs(s[k + off] - 128 - r) <= 0.501)
+        assert.ok(Math.abs(s[k + off + 2] - 128 - m) <= 0.501)
+        if (Math.abs(r) > 4 || Math.abs(m) > 4) strong++
+      }
+      check(0, read(x - 1, y), read(x + 1, y))
+      check(1, read(x, y - 1), read(x, y + 1))
+    }
+  assert.ok(strong > w * h * 0.45)
+}
 
 assert.equal(horizon, 4000)
 assert.equal(horizon - reach, apron)
