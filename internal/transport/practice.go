@@ -59,6 +59,7 @@ func (s *Server) practice(conn *websocket.Conn, first request, reject func(strin
 	student.conn = conn
 	hello := welcome(student.pilot.ID, student.pilot.Name, 1)
 	hello["practice"] = true
+	delete(hello["features"].(map[string]bool), "fleetCalls")
 	if conn.WriteJSON(hello) != nil {
 		return
 	}

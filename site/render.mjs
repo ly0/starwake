@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从林梢转入湖湾</h2><p>飞出雾杉谷的林带，在岬角前收住左转。看懂树冠预警，沿右侧的水道绕过山坡。</p></div>${linkArrow(guide('inlet-311'),'查看试飞路线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>舰队报靶与回执</h2><p>让僚舰先待命。标出两座相位反射器，查看哪些队友收到了消息，再选一路锁定。</p></div>${linkArrow(guide('calls-312'),'查看报靶图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

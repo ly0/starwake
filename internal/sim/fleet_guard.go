@@ -40,7 +40,7 @@ func integrityPercent(hp, capacity int) uint8 {
 }
 
 func (p *pilot) fleetReading() FleetReading {
-	if p.Docked || p.masked() || p.crossing() || p.Action == "slip" || p.Hull <= 0 {
+	if !p.onFrequency() {
 		return FleetReading{}
 	}
 	r := FleetReading{

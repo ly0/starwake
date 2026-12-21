@@ -31,6 +31,7 @@ class Escort {
     this.next = new Map()
     this.log = []
     this.assigned = ''
+    this.signals = new Map()
     this.commands = 0
     this.attacks = 0
     this.station = true
@@ -49,7 +50,15 @@ class Escort {
           if (m.owner) this.me = m.owner
           this.last = since()
         } else if (m.type === 'self') this.me = m
-        else if (m.type === 'fleet') this.fleet = m
+        else if (m.type === 'fleet') {
+          if (this.fleet?.code !== m.code) this.signals.clear()
+          this.fleet = m
+        } else if (m.type === 'fleetCall' && m.code === this.code && this.fleet?.code === m.code &&
+            m.id === this.wing.keys[0] && this.i < 12) {
+          if (m.end || m.crew?.includes(this.wing.keys[this.i])) this.signals.delete(m.ref)
+          else if (m.left > 0 && !this.signals.has(m.ref))
+            this.signals.set(m.ref, { ...m, until:since()+m.left })
+        }
         else if (m.type === 'operationStatus') this.report = m
         else if (m.type === 'operations') {
           this.sheet = m
@@ -93,6 +102,20 @@ class Escort {
     return this.transmit('operations', {mode, origin:area.id+1, item:area.orbit||0,
       slot:this.me.class||0, ...params}, wait, mode)
   }
+  acknowledge() {
+    // A receipt confirms only a currently visible mission contact. Even in
+    // standby the escort can answer. Neither firing nor movement is implied.
+    const {pilot} = this.wing
+    const area = this.scene.sector
+    for (const [ref, m] of this.signals) {
+      if (m.until <= since()) { this.signals.delete(ref); continue }
+      if (m.answered || !pilot.online || !pilot.here || !this.grid || this.grid.outcome ||
+          area.id+1 !== m.origin || (area.orbit||0) !== m.orbit ||
+          !this.grid.marks?.some(x=>x.act==='attack' && x.id===m.target) ||
+          !this.scene.entities.some(e=>e.id===m.target && e.kind===m.kind)) continue
+      m.answered = this.transmit('fleetCall',{mode:'ack', ref, note:this.code, target:m.target},300)
+    }
+  }
   standby() {
     const p = this.me
     if (p.fire || p.sensors?.fire || p.action === 'attack') this.transmit('stop', {}, 1550)
@@ -124,6 +147,7 @@ class Escort {
     }
     if (this.grid) {
       this.arrival ||= since()
+      if (this.signals.size) this.acknowledge()
       this.task('status', {ref:this.grid.id}, 1900)
       if (!pilot.online || !pilot.here || order === 'wait') {
         this.standby()
@@ -290,4 +314,3 @@ export class Cohort {
     }
   }
 }
-

@@ -11,6 +11,8 @@ const entries = [
   '#underfire [data-select]',
   '#local-scope [data-select]',
   '#contact-stack [data-select]',
+  '#fleet-bar:not([hidden]) [data-call-target]',
+  '#fleet-calls:not([hidden]) [data-call-target]',
   '#receivers .ew-row[data-source]',
   '#incident .op-pins [data-op-target]:not(.op-cycle)',
   '#incident .op-who[data-op-target]',
@@ -37,7 +39,7 @@ function contactId(s, node) {
     return at(s, i)?.target || waveRun(me, i)?.target
   }
   if (node.id === 'subject' || node.classList.contains('cc-state')) return s.selected
-  return d.contact || d.select || d.entity || d.source || d.opTarget || d.gunFocus || d.lockOnly
+  return d.contact || d.select || d.entity || d.source || d.opTarget || d.gunFocus || d.lockOnly || d.callTarget
 }
 function available(s, id) {
   if (!id || s.minimal || !s.fireControl?.inOperation()) return false

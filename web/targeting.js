@@ -489,7 +489,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if (op === 'commandHub' && contact.variant === 5129 && contact.chain?.war) return act('citadelVisit', contact.chain.war.site)
       if (op === 'takeShip') return act(op, menu.dataset.id)
       if (op === 'aidWatch') return s.aidWatch.open(menu.dataset.id)
-      if (op === 'broadcast') send('broadcast', { target: menu.dataset.id })
+      if (op === 'broadcast') s.calls.post(menu.dataset.id)
       else if (op === 'lock') pin(menu.dataset.id, true)
       else act(op)
     },
@@ -648,7 +648,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     if (s.self.docked) opts.push(['market', '星港市场'], ['undock', '离港'])
     if (s.features?.fleetAid && e.kind === 'player' && id !== s.id && s.fleet.members?.some(q => q.id === id))
       opts.push(['aidWatch', '置顶监看这名队友', 'rescue'])
-    if (s.fleet.code) opts.push(['broadcast', '广播至舰队', 'fleet'])
+    if (s.fleet.code && !s.clinic) opts.push(['broadcast', s.features?.fleetCalls ? '舰队报靶 · Shift + Z' : '广播至舰队', 'fleet', !!(s.self.docked || e.docked)])
     if(s.features?.capsule) {
       if(id===s.id){
         opts.splice(0,opts.length,['podHangar','私人机库','ship'],['podWard','医疗母港','skills'])
@@ -729,4 +729,3 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
     track: (id) => contacts.get(id),
   }
 }
-

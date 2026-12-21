@@ -23,7 +23,7 @@ export function installWindows() {
   const desktop = matchMedia('(min-width: 900px)')
   const instances = new Map()
   let front = null
-  function install(id, bar, content, collapse, initial) {
+  function install(id, bar, content, collapse, initial, neighbours = []) {
     const controller = new AbortController()
     const on = (node, event, fn) => node.addEventListener(event, fn, { signal: controller.signal })
     const panel = document.getElementById(id)
@@ -201,7 +201,14 @@ export function installWindows() {
       observer.observe(el, { attributes: true, attributeFilter: ['class'] })
     // The first server frame fills in the target summary after prefs load.
     const selection = panel.querySelector('.selection')
-    const size = new ResizeObserver(apply)
+    const size = new ResizeObserver((changes) => {
+      // A companion panel can finish layout after the viewport's resize
+      // event. Respect manual positions, even while the window is moving.
+      if (automatic && !gesture && desktop.matches && changes.some(({ target }) => neighbours.includes(target)))
+        box = initial()
+      apply()
+    })
+    for (const el of neighbours) size.observe(el)
     if (selection) size.observe(selection)
     for (const item of panel.querySelectorAll('#watch-fields, #watch-tabs, .columns, .aux-fields, .aux-directory')) size.observe(item)
     function place(point) {

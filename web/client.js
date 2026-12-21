@@ -159,6 +159,7 @@ import {
 import { ingest } from './plasma.js'
 import { installWindows } from './windows.js'
 import { fleetAid } from './aidwatch.js'
+import { fleetCalls } from './fleetcalls.js'
 import { contactFilter } from './overviewfilters.js'
 import { overviewDesk } from './overviewdesk.js'
 import { createAudio } from './score.js'
@@ -880,6 +881,9 @@ function connect() {
           }
         }
         break
+      case 'fleetCall':
+        s.calls.receive(m)
+        break
       case 'aidCall':
       case 'fleetVitals':
         s.aidWatch.receive(m)
@@ -893,6 +897,7 @@ function connect() {
         wingInvite(s, m, toast, line)
         s.fleet = m
         s.aidWatch.join()
+        s.calls.join()
         s.fleetFrame = s.scene?.frame ?? 0
         panel.refresh()
         break
@@ -907,7 +912,7 @@ function connect() {
           (here ? e.name : '星系 #' + m.sector + ' · ' + bearingName(s, m.orbit || 0, m.sector))
         line('team', m.name, msg)
         toast(m.name + '  ' + msg)
-        if (here && e.id !== s.id) select(m.target)
+        // Legacy reports are informational. Selection belongs to the pilot.
         break
       }
     }
@@ -924,6 +929,7 @@ function connect() {
     if (ws === socket) {
       law.cancel()
       s.aidWatch?.reset()
+      s.calls?.reset()
       s.gunPost?.disconnect()
       s.descent?.disconnect()
       s.combatStrip?.disconnect()
@@ -1354,6 +1360,7 @@ function receiveSelf(m) {
   objective()
   flights.refresh()
   s.aidWatch?.refresh()
+  s.calls?.refresh()
   s.clinic?.refresh()
   netPanel($('#field-contact'),s)
   fieldStrip($('#field-screen'),s)
@@ -3095,6 +3102,7 @@ const view = startScene(
 const panel = panels(s, { readShip:transmitOrder, send, toast, act, select, cue: audio.cue, route, view, compact, audio })
 const flights = (s.flights = flightControl(s, { panel, send, select, act, toast }))
 s.damageDesk = damageDesk(s, { audio, battle, line, panel, toast })
+s.calls = fleetCalls(s, { windows, toast, select, targets, transmit: transmitOrder, line })
 s.aidWatch = fleetAid(s, { windows, targets, select, send, read: transmitOrder, panel, toast, line, view, makeSpace })
 installBerthMenu(s, { act, panel, toast })
 const law = lawDesk(s, { send, toast, select, route })
@@ -3373,7 +3381,7 @@ window.addEventListener('keydown', (ev) => {
       return
     }
     if (s.assay.close() || s.passing.close()) return
-    if (s.aidWatch.escape()) return
+    if (s.calls.escape() || s.aidWatch.escape()) return
     if (s.throttle.close()) return
     if (s.pilotage.escape()) return
     if (s.rescue.close()) return
@@ -3430,7 +3438,7 @@ window.addEventListener('keydown', (ev) => {
     ev.preventDefault()
     return local.open()
   }
-  if (ev.target.matches('#aidwatch button,#open-aid') && (ev.key === 'Enter' || ev.code === 'Space')) return
+  if (ev.target.matches('#aidwatch button,#open-aid,#fleet-bar button,#fleet-calls button') && (ev.key === 'Enter' || ev.code === 'Space')) return
   if (ev.target.matches('#range-console button,#range-toggle,#flight-grid') && ev.key === 'Enter') return
   if (ev.target.matches('#veil-open,#local-open,#battle-open,.gw-grace,#mooring-seal,#mooring-detail button') && (ev.code === 'Space' || ev.key === 'Enter'))
     return
@@ -3473,6 +3481,10 @@ window.addEventListener('keydown', (ev) => {
   }
   if (ev.target.closest?.('.meet-link,#passing,#pass-back') && (ev.key === 'Enter' || ev.code === 'Space'))
     return
+  if (ev.shiftKey && ev.code === 'KeyZ' && !ev.altKey && !ev.metaKey && !ev.ctrlKey && s.features?.fleetCalls) {
+    ev.preventDefault()
+    return s.calls.post(s.selected)
+  }
   if (ev.shiftKey && ev.code === 'KeyJ' && !ev.altKey && !ev.metaKey && !ev.ctrlKey && s.features?.fleetAid) {
     ev.preventDefault()
     if (!ev.repeat) s.aidWatch.toggle()

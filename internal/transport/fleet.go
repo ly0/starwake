@@ -15,6 +15,7 @@ type fleets struct {
 	teams      map[string]map[*peer]bool
 	nextInvite int64
 	nextSignal int64
+	calls      map[string]*callBoard
 	monitoring map[string]bool // fleets with an open watch or a live call
 	nextFlight int64
 	flights    map[string]*departure
@@ -91,6 +92,7 @@ func (f *fleets) remove(p *peer) {
 	if code := p.team; code != "" {
 		f.rallies.depart(p)
 		f.stopSupport(p)
+		f.stopCalls(p)
 		f.stepOut(p)
 		p.team = ""
 		p.seat = 0

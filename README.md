@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.312.0　舰队报靶与回执
+
+[进入黯星母舰演习](http://127.0.0.1:8793/?plan=22)　·　[图解两路报靶](docs/calls-312.md)。抵达后让僚舰待命，选中相位反射器，按 **Shift + Z** 报靶。通讯区显示队友的回执。点名称选中，按住 **Ctrl** 点击申请锁定。报靶、回复和撤回都保留接收者自己的选择、航向和火控。
+
 ## 0.311.0　从林梢转入湖湾
 
 [进入雾杉谷](http://127.0.0.1:8793/?yard=landfall)　·　[绕过岬角的试飞图解](docs/inlet-311.md)。从林带上方飞向湖岸，先左转，再绕到山坡右侧。连续转向时，客户端会从已载入的地形里拼齐近处和远处的网格，优先补上弯道内侧，减少山坡突然跳动的情况。
@@ -1620,4 +1624,3 @@ npm run test:release
 0.8 发布包已解压并分别使用内置服务和校验器测试。[macOS ARM64](docs/bench/darwin-08.txt) 启动 8 个测试角色，[Linux ARM64](docs/bench/linux-arm64-08.txt) 启动 400 个，[Linux AMD64](docs/bench/linux-amd64-08.txt) 在隔离容器中启动 64 个。每组角色均成功重载。可查阅[包摘要](docs/bench/archives-08.sha256)及[自动化实测记录](docs/bench/browser-08.txt)。
 
 [Three.js 许可证](web/vendor/three.LICENSE)随浏览器资源分发。发行包还包含 Go 和 Gorilla WebSocket 许可证。打包仅收录服务、页面、说明和许可证。
-

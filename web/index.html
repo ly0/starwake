@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070e19" />
-    <meta name="application-version" content="0.311.0" />
+    <meta name="application-version" content="0.312.0" />
     <title>星潮 · STARWAKE</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="preload" as="image" crossorigin href="media/vela.webp" />
@@ -71,6 +71,7 @@
     <link rel="stylesheet" href="trialdesk.css" />
     <link rel="stylesheet" href="watchlist.css" />
     <link rel="stylesheet" href="aidwatch.css" />
+    <link rel="stylesheet" href="fleetcalls.css" />
     <link rel="stylesheet" href="clinicdesk.css" />
     <link rel="stylesheet" href="passing.css" />
     <link rel="stylesheet" href="rescue.css" />
@@ -192,7 +193,7 @@
           <i data-icon="industry"></i>工业
         </button>
         <button data-page="skills" title="技能研习 [K]"><i data-icon="skills"></i>技能</button>
-        <button class="division" data-page="fleet" title="舰队协同 [F] · 舰队支援 [Shift+L]">
+        <button class="division" data-page="fleet" title="舰队协同 [F] · 舰队支援 [Shift+J]">
           <i data-icon="fleet"></i>舰队
         </button>
         <button data-page="guild" title="军团与领地 [G]"><i data-icon="guild"></i>军团</button>
@@ -395,8 +396,8 @@
         <button data-channel="team">舰队</button><button data-channel="union">军团</button>
         <button data-channel="coalition" hidden>联盟</button>
         <button data-channel="log" aria-label="航行日志"><span class="journal-long">航行</span>日志</button><span class="grow"></span>
-        <button type="button" class="square" id="open-aid" title="舰队支援 [Shift+L]" aria-label="舰队支援"
-          aria-controls="aidwatch" aria-keyshortcuts="Shift+L" aria-expanded="false" hidden><i data-icon="rescue"></i></button>
+        <button type="button" class="square" id="open-aid" title="舰队支援 [Shift+J]" aria-label="舰队支援"
+          aria-controls="aidwatch" aria-keyshortcuts="Shift+J" aria-expanded="false" hidden><i data-icon="rescue"></i></button>
         <button type="button" class="square" id="battle-open"
           title="战斗记录 [Shift+K] · 右键调整伤害提示" aria-label="战斗记录" aria-keyshortcuts="Shift+K"
           aria-controls="battle" aria-haspopup="dialog" aria-expanded="false"><i data-icon="battle"></i></button>

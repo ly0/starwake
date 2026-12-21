@@ -162,6 +162,7 @@ func (s *Server) run() {
 			done := time.Now()
 			out.deliver()
 			s.fleets.departures(time.Now())
+			s.fleets.transmitCalls(time.Now())
 			if s.ticks.Load()%2 == 0 {
 				s.fleets.transmitSupport(time.Now())
 			}

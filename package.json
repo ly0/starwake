@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.311.0",
+  "version": "0.312.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -248,6 +248,7 @@
     "test:gunnery": "npm run test:hitstrip && go test -count=1 -run '^Test(Plating|CombatReport|Ordnance|PublicHull|PackedOwnerParity|SlotPreviewParity)' ./internal/sim && node tests/salvos.mjs && node tests/socketproof.mjs && node tests/gunnery.mjs && node tests/firelight.mjs && node tests/firelight.mjs --calm && node tests/firelight.mjs --saver && node tests/resonancesound.mjs",
     "test:spectrum": "node tests/wavecatalog.mjs && go test -count=1 -run '^TestSignal' ./internal/sim && node tests/spectrum.mjs",
     "test:compression": "go test -count=1 -run '^Test(Foundry|PracticeFoundry|Compression)' ./internal/sim ./internal/transport && python3 -B tools/territory/pressrange.py --check && node tests/heatwings.mjs --industry && node tests/showroom.mjs --industry && node tests/pressfleet.mjs && node tests/siegeflight.mjs --industry && node tests/furnace.mjs --hangar && node tests/furnace.mjs --optics && node tests/furnace.mjs --code=CI-53 --optics --feed=rare && node tests/furnace.mjs --miner --feed=ice && node tests/furnace.mjs --code=IT-31 --small --feed=moon && node tests/furnace.mjs --miner --small --code=IT-72",
+    "test:fleetcalls": "go test -count=1 -run '^TestFleet(Plot|Call)' ./internal/sim ./internal/transport && node tests/fleetcalls.mjs && node tests/fleetcalls.mjs --small && node tests/fleetroom.mjs --source",
     "test:triage": "go test -count=1 -run '^Test(Clinic|Practice|Watch|Support)' ./internal/sim ./internal/transport && node tests/aidlog.mjs && node tests/aidframe.mjs && node tests/aidformation.mjs && node tests/heatwings.mjs --triage && node tests/showroom.mjs --triage && node tests/aidwatch.mjs && node tests/aidwatch.mjs --small && node tests/aidwatch.mjs --triage && node tests/aidwatch.mjs --small --triage && node tests/clinic.mjs --fleet && node tests/clinic.mjs --small && node tests/clinic.mjs --timed && node tests/clinic.mjs --small --timed && node tests/clinic.mjs --timeout && node tests/siegeflight.mjs --triage",
     "test:siege": "node tests/heatwings.mjs && node tests/showroom.mjs --siege && node tests/siegeflight.mjs && node tests/siegedrift.mjs --coast && node tests/rejoinsiege.mjs",
     "test:flightdeck": "node tests/launchports.mjs && node tests/flightbearings.mjs && node tests/flightdoors.mjs && node tests/gatepanels.mjs && node tests/runway.mjs && node tests/fighterformation.mjs && node tests/fighterviews.mjs && node tests/flightcontrol.mjs && node tests/squadvector.mjs",

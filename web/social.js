@@ -111,6 +111,7 @@ function fleet(s,v) {
       button('roster', '刷新位置', {}, 'small'),
       ordered.length + ' / 12 名飞行员',
     ) +
+      (s.features?.fleetCalls ? button('callDesk', icon('flag', 15) + ' 报靶记录', {}, 'small') + '　' : '') +
       (s.features?.fleetAid ? button('aidWatch', icon('rescue', 15) + ' 舰队支援 · Shift+J', {}, 'small') + '　' : '') +
       (s.features?.wing
         ? tab(
@@ -126,7 +127,7 @@ function fleet(s,v) {
       ) +
       seatChart(s,v)+members +
       notice(
-        '点击队友名看星图。选中身边的队友按 Shift+V 双舰同框。广播会让同区队友选中你的目标。',
+        '点击队友名看星图。选中身边的队友按 Shift+V 双舰同框。报靶后，队友可在通讯区选中目标、申请锁定或回复收到。',
         '',
         'flag',
       ) +
@@ -135,7 +136,7 @@ function fleet(s,v) {
         button('channel', '舰队频道', { channel: 'team' }),
         button(
           'broadcast',
-          '广播目标 · ' + esc(s.target()?.name || '未选择'),
+          (s.features?.fleetCalls ? '报靶 · ' : '广播目标 · ') + esc(s.target()?.name || '未选择'),
           {},
           'primary',
           s.target() ? '' : '请先选中目标',
@@ -422,9 +423,14 @@ export function action(op, d, ctx) {
     s.aidWatch?.open()
     return
   }
-  if (op === 'broadcast') {
-    send('broadcast', { target: s.selected })
+  if (op === 'callDesk') {
     close()
+    s.calls.open()
+    return
+  }
+  if (op === 'broadcast') {
+    close()
+    s.calls.post(s.selected)
     return
   }
   if (v.tab==='roster'&&['previewSeat','changeSeat'].includes(op))return seatAction(op,d,ctx)

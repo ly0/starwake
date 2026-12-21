@@ -19,6 +19,19 @@ export async function display(p) {
   })
   assert.deepEqual(graphics, [true, 5, true, false])
   const coords = () => p.locator(marker).boundingBox()
+  // The opening shot frames the harbour. R recentres on the ship, so
+  // compare two settled ship views rather than the arrival composition.
+  await p.keyboard.press('r')
+  await p.waitForFunction((selector) => new Promise((resolve) => {
+    let last, since
+    function frame(now) {
+      const x = document.querySelector(selector).getBoundingClientRect().x
+      if (x !== last) { last = x; since = now }
+      if (now - since > 350) return resolve(true)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }), marker)
   const port = await coords()
   await p.keyboard.press('Control+F9')
   assert.equal(await p.locator('body.cinema').count(), 1)
