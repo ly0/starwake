@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
 import { sunTrack } from './suntrack.mjs'
 import { standWorkers } from './standbuffer.mjs'
+import { pairedFlight } from './flightpair.mjs'
 import { crownFlight } from './crownflight.mjs'
 import { facets } from './outcrop.mjs'
 import { checkCoverage, airSweep } from './aircolumn.mjs'
@@ -25,6 +26,17 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    for (const pass of [
+      { leg: 4, length: 3550, speed: 458, clearance: 93 },
+      { leg: 2, length: 4600, speed: 510, clearance: 78 },
+    ]) {
+      const pair = await p.evaluate(pairedFlight, { chart, ...pass })
+      console.log({ speed: pass.speed, pair })
+      assert.ok(pair.delivered > 160 && pair.contrast > pair.frames * 0.95)
+      assert.ok(pair.offset[1] < 0.01 && pair.offset[0] < 2)
+      // No large flicker, either dispersed or in a single 32 px tile.
+      assert.ok(pair.peak < 240 && pair.cluster < 32 && pair.total < pair.frames * 10)
+    }
     console.log(checkCoverage())
     const { pairs: strata, arrival } = await p.evaluate(airSweep, chart)
     assert.ok(arrival.peak < 0.002 && arrival.worst < 2 && arrival.total > 0.08, JSON.stringify(arrival))

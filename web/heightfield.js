@@ -122,11 +122,11 @@ function paint(c, frame, x, z, a, i) {
 
 // Two guard posts give matching central differences at every possible seam,
 // including where the inner hole changes direction at a tile corner.
-function normal(a, i, step, b, k) {
+function normal(a, i, step, b, k, width) {
   const u = i - step * channels,
     v = i + step * channels
-  const s = i - step * channels * size,
-    t = i + step * channels * size
+  const s = i - step * channels * width,
+    t = i + step * channels * width
   const x = a[v] - a[u],
     y = a[v + 1] - a[u + 1],
     z = a[v + 2] - a[u + 2]
@@ -141,21 +141,22 @@ function normal(a, i, step, b, k) {
   b[k + 1] = ny * sum
   b[k + 2] = nz * sum
 }
-function pack(a, d) {
-  const g = new Float32Array(line * line * stride)
-  for (let z = 0; z < line; z++)
-    for (let x = 0; x < line; x++) {
-      const i = ((z + guard) * size + x + guard) * channels,
-        k = (z * line + x) * stride
+function pack(a, d, edge = line) {
+  const width = edge + 2 * guard
+  const g = new Float32Array(edge * edge * stride)
+  for (let z = 0; z < edge; z++)
+    for (let x = 0; x < edge; x++) {
+      const i = ((z + guard) * width + x + guard) * channels,
+        k = (z * edge + x) * stride
       for (let j = 0; j < 7; j++) g[k + j] = a[i + j]
-      normal(a, i, 1, g, k + 7)
-      if (((x | z) & 1) === 0) normal(a, i, 2, g, k + 17)
+      normal(a, i, 1, g, k + 7, width)
+      if (((x | z) & 1) === 0) normal(a, i, 2, g, k + 17, width)
       g[k + 20] = 1 / d
     }
-  for (let z = 0; z < line; z++)
-    for (let x = 0; x < line; x++) {
-      const k = (z * line + x) * stride
-      const delta = ((z & 1) * line + (x & 1)) * stride
+  for (let z = 0; z < edge; z++)
+    for (let x = 0; x < edge; x++) {
+      const k = (z * edge + x) * stride
+      const delta = ((z & 1) * edge + (x & 1)) * stride
       // At an odd/odd point interpolate only across the actual diagonal,
       // not the four corners. At a T junction this collapses to the edge.
       for (let j = 0; j < 7; j++) g[k + j + 10] = (g[k - delta + j] + g[k + delta + j]) * 0.5
@@ -164,7 +165,24 @@ function pack(a, d) {
   return g
 }
 
-export function heightCache(c, origin, detailed = true) {
+// The three closest layers are regular, even where an adaptive
+// mountainside begins on the 16 m grid. A block starts on an even post.
+// Generate the same neighbours and the same two parent diagonals as a
+// full sheet, including both guard rows at each edge.
+export function groundBlock(c, origin) {
+  const frame = gridBasis(origin)
+  const edge = shift + 1
+  const width = edge + 2 * guard
+  const a = new Float32Array(width * width * channels)
+  return (left, top, d) => {
+    for (let z = 0; z < width; z++)
+      for (let x = 0; x < width; x++)
+        paint(c, frame, left + (x - guard) * d, top + (z - guard) * d, a, (z * width + x) * channels)
+    return { vertices: pack(a, d, edge), sampled: width * width }
+  }
+}
+
+export function heightCache(c, origin, detailed = true, firstLevel = 0) {
   const frame = gridBasis(origin),
     sheets = []
   let spare = new Float32Array(size * size * channels)
@@ -212,7 +230,7 @@ export function heightCache(c, origin, detailed = true) {
     let sampled = 0
     // A finer sheet follows the parent's published edges, including
     // any extra samples. Build outside in, publish in render order.
-    for (let i = levelCount - 1; i >= 0; i--) {
+    for (let i = levelCount - 1; i >= firstLevel; i--) {
       const d = pitch(i),
         cx = snapped(x, d),
         cz = snapped(z, d)
@@ -259,7 +277,7 @@ export function clipBounds(layers) {
     top = -Infinity,
     bottom = Infinity
   for (const [i, v] of layers.entries()) {
-    const safe = travel * pitch(i)
+    const safe = (travel + (v.border || 0)) * pitch(i)
     left = Math.max(left, v.x - safe)
     right = Math.min(right, v.x + safe)
     top = Math.max(top, v.z - safe)

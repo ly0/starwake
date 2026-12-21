@@ -2,58 +2,81 @@
 // belongs to the displayed ground track (including wind and sideslip).
 // Neither the flight simulation nor the visible camera is extrapolated.
 import { clipBounds, levelCount, pitch, snapped, shift } from './heightfield.js'
+import { assemble } from './landreserve.js'
+import { flightTickMs } from './flightbuffer.js'
 
 export function flightLead() {
+  const interval = flightTickMs / 1000
+  const trail = []
   let prev,
     vx = 0,
     vz = 0,
     turn = 0,
     turnChange = 0,
+    age = 0,
     lastSpeed = 0,
     braking = 0
+  function reset() {
+    trail.length = 0
+    age = vx = vz = turn = turnChange = braking = 0
+  }
   function step(x, z, dt, speed) {
-    const dx = x - prev?.x,
-      dz = z - prev?.z
+    const start = prev
     prev = { x, z }
     const before = lastSpeed
     lastSpeed = speed || 0
-    const d = Math.hypot(dx, dz)
-    if (!(dt > 0 && dt < 0.15 && speed > 0 && d <= speed * dt * 1.65 + 1)) {
-      vx = vz = turn = turnChange = braking = 0
+    const dx = x - start?.x,
+      dz = z - start?.z
+    const distance = Math.hypot(dx, dz)
+    if (!(dt > 0 && dt < 0.15 && speed > 0 && distance > 1e-6 && distance <= speed * dt * 1.65 + 1)) {
+      reset()
       return
     }
-    const k = Math.min(1 / dt, speed / Math.max(0.0001, d))
-    // A throttle cut produces approximately exponential deceleration.
-    // Estimate it from the displayed ground track. Avoid a long reach
-    // through the stopping point, or an unstable ratio near a hover.
+    if (dx * vx + dz * vz <= 0) reset()
+
+    // The displayed position travels along a chord for one server tick.
+    // Measuring the change on a single render frame would alternate
+    // between a straight track and a sudden turn at each new chord.
+    // Look back one tick, interpolating the start even at uneven rates.
+    trail.push({ x: start.x, z: start.z, t: age })
+    age += dt
+    const from = age - interval
+    while (trail.length > 1 && trail[1].t <= from) trail.shift()
+    const [a, b] = trail
+    const w = b ? Math.max(0, (from - a.t) / (b.t - a.t)) : 0
+    const tx = x - a.x - (b ? b.x - a.x : 0) * w,
+      tz = z - a.z - (b ? b.z - a.z : 0) * w
+    const length = Math.hypot(tx, tz)
+    if (length < 1e-6) return reset()
+    const u = vx,
+      v = vz
+    vx = (tx * speed) / length
+    vz = (tz * speed) / length
+    if (!u && !v) return
+
+    // Use the current speed, not the average from before a throttle cut.
     const decay = Math.max(0, Math.min(1.35, (before - speed) / (Math.max(speed, 25) * dt)))
     braking += (decay - braking) * (1 - Math.exp(-dt * 16))
-    const restart = dx * vx + dz * vz <= 0
-    const f = restart ? 1 : 1 - Math.exp(-dt * 23)
-    const x0 = vx,
-      z0 = vz
-    vx += (dx * k - vx) * f
-    vz += (dz * k - vz) * f
-    if (restart) turn = turnChange = 0
-    else {
-      const delta = Math.atan2(x0 * vz - z0 * vx, x0 * vx + z0 * vz)
-      const previous = turn
-      turn += (delta / dt - turn) * (1 - Math.exp(-dt * 7))
-      const change = Math.max(-1.25, Math.min(1.25, (turn - previous) / dt))
-      turnChange += (change - turnChange) * (1 - Math.exp(-dt * 12))
-    }
+    const delta = Math.atan2(u * vz - v * vx, u * vx + v * vz)
+    const old = turn
+    const gain = 1 - Math.exp(-dt * 12)
+    turn += (delta / dt - turn) * gain
+    const change = Math.max(-1.25, Math.min(1.25, (turn - old) / dt))
+    turnChange += (change - turnChange) * gain
   }
   function ahead(seconds, limit) {
     const decay = seconds * braking
     const coast = decay < 0.0001 ? seconds : (-seconds * Math.expm1(-decay)) / decay
     const span = Math.min(coast, limit / Math.max(0.001, Math.hypot(vx, vz)))
-    // Integrating a changing turn rate into displacement weights the
-    // near end of the arc more heavily (one third of the span). Include
-    // the lag of the velocity and turn filters on the displayed track.
-    const rate = Math.max(-1.6, Math.min(1.6, turn + turnChange * (0.176 + span / 3)))
+    // Wait for two complete direction estimates before projecting a
+    // change of rudder. Integrating a turning arc gives the near end
+    // more influence (one third of the look-ahead). The measured
+    // direction itself is centred half a tick behind the aircraft.
+    const confidence = Math.max(0, Math.min(1, (age - 2 * interval) / interval))
+    const rate = Math.max(-1.6, Math.min(1.6, turn + turnChange * confidence * (interval + span / 3)))
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
-    const angle = half + rate * 0.041
+    const angle = half + rate * interval * 0.5
     const x = Math.cos(angle) * gain,
       z = Math.sin(angle) * gain
     return [prev.x + vx * x - vz * z, prev.z + vz * x + vx * z]
@@ -107,7 +130,7 @@ function miss({ left, right, top, bottom }, x, z) {
   return dx * dx + dz * dz
 }
 
-// At 510 m/s the leading 0.71 seconds can span six fine cells.
+// A 448 m manual forecast spans up to seven 64 m strips on one axis.
 // A diagonal can update either axis and several parent grids in turn.
 // Keep the full set of in-flight replies through a burst, sharing levels.
 export const flightQueueLimit = 22
@@ -168,7 +191,7 @@ export function clipQueue() {
   function push({ changes, x, z }) {
     if (!latest && changes.length !== levelCount) throw Error('Incomplete terrain')
     const layers = latest ? latest.slice() : Array(levelCount)
-    for (const v of changes) layers[v.i] = v
+    for (const v of changes) layers[v.i] = assemble(v, layers[v.i])
     latest = layers
     endpoint = { x: x ?? layers[0].x, z: z ?? layers[0].z }
     waiting.push({ layers, bounds: clipBounds(layers) })

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { Group, MeshBasicMaterial, Vector2 } from 'three'
 import { Crust, offsetPoint } from '../web/crust.js'
-import { chartSpan, heightCache, gridBasis, planePoint } from '../web/heightfield.js'
+import { groundReserve } from '../web/landreserve.js'
+import { chartSpan, gridBasis, planePoint } from '../web/heightfield.js'
 import { forestCache, vergeCache, vergeEdge, apron } from '../web/stand.js'
 import { rangeSheets } from '../web/contours.js'
 
@@ -21,10 +22,11 @@ export function inspectCrossings(chart) {
     sustained = false,
     delayed = false
   class DelayedWorker {
-    postMessage({ ref, trees, origin, x, z, chart, meadowFormat }) {
+    postMessage({ ref, trees, origin, x, z, chart, meadowFormat, blockFormat }) {
       if (chart) {
         if (trees === 2) assert.equal(meadowFormat, 1)
-        this.source = (trees === 2 ? vergeCache : trees ? forestCache : heightCache)(c, origin)
+        if (!trees) assert.equal(blockFormat, 1)
+        this.source = (trees === 2 ? vergeCache : trees ? forestCache : groundReserve)(c, origin)
         peak = Math.max(peak, ++busy)
       }
       const payload = this.source.update(x, z)

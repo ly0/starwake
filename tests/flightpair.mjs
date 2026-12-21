@@ -1,0 +1,187 @@
+// Run two copies of the renderer on the same instrument track. The
+// reference gets all worker replies before its next frame. The second
+// gets the *same real computations* with deterministic delivery stalls.
+// Do not compare adjacent images: a bank over a cliff moves most pixels.
+export async function pairedFlight({ chart, leg, length, speed, clearance }) {
+  const { landscape } = await import('./landscape.js')
+  const { offsetPoint } = await import('./crust.js')
+  const { gridBasis, planePoint } = await import('./heightfield.js')
+  const hz = 60,
+    frames = Math.floor((length * hz) / speed),
+    warm = 36
+  const width = 1024,
+    height = 576
+  const views = []
+  const NativeWorker = window.Worker
+  const now = Object.getOwnPropertyDescriptor(performance, 'now')
+  const queued = new Set()
+  let tick = 0,
+    delayed = false,
+    delivered = 0
+  function timed(callback) {
+    // Only the synchronous frame and delivery callbacks use the test
+    // clock. The rest of the game and the actual workers run normally.
+    Object.defineProperty(performance, 'now', { configurable: true, value: () => (tick * 1000) / hz })
+    try {
+      return callback()
+    } finally {
+      if (now) Object.defineProperty(performance, 'now', now)
+      else delete performance.now
+    }
+  }
+  class Replies extends NativeWorker {
+    constructor(url, opts) {
+      super(url, opts)
+      if (!String(url).endsWith('/landworker.js')) return
+      const pending = new Map()
+      this.addEventListener('message', (e) => {
+        e.stopImmediatePropagation()
+        const job = pending.get(e.data.ref)
+        if (!job) return
+        pending.delete(e.data.ref)
+        job.resolve(e)
+      })
+      this.addEventListener('error', () => {
+        for (const job of pending.values()) job.resolve(null)
+      })
+      const send = this.postMessage.bind(this)
+      this.postMessage = (msg, ...args) => {
+        const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
+        const due = tick + (delayed ? Math.ceil(0.445 * stall * hz) : 1)
+        const job = { worker: this, delayed, due }
+        job.ready = new Promise((resolve) => {
+          job.resolve = resolve
+        })
+        queued.add(job)
+        pending.set(msg.ref, job)
+        send(msg, ...args)
+      }
+    }
+    terminate() {
+      for (const job of queued) if (job.worker === this) queued.delete(job)
+      super.terminate()
+    }
+  }
+  function track(c) {
+    const start = (leg * Math.PI) / 6 + 0.134
+    const yaw = (d) => start + 0.42 * Math.sin((d - 200) * 0.0018)
+    // Integrate a winding track at ~8 m intervals. Look ahead and back
+    // along it to get a smooth altitude over both sides of the ridge.
+    const points = Array.from({ length: frames + 240 }, (_, i) => {
+      const d = ((i - 120) * speed) / hz
+      const n = Math.round(Math.abs(d) / 8) + 1,
+        step = d / n
+      let x = 0,
+        y = 0
+      for (let k = 0; k < n; k++) {
+        const a = yaw((k + 0.5) * step)
+        x += step * Math.sin(a)
+        y += step * Math.cos(a)
+      }
+      const at = offsetPoint(chart.sites[0].at, x, y, c.R)
+      return { at, base: c.level(at) }
+    })
+    for (let i = 48; i < points.length - 48; i++) {
+      let top = points[i].base
+      for (let k = -48; k < 48; k++) top = Math.max(top, points[i + k].base - 2.84 * Math.abs(k))
+      points[i].top = top
+    }
+    return (j) => {
+      const d = (j * speed) / hz,
+        { at, base } = points[j + 120]
+      let height = 0
+      for (let k = -17; k <= 17; k++) height += points[j + 120 + k].top / 35
+      height = Math.max(height + clearance, base + clearance - 29)
+      return {
+        at,
+        height,
+        phase: 'air',
+        yaw: yaw(d),
+        pitch: -0.004,
+        bank: 0.33 * Math.cos((d - 200) * 0.0018),
+        speed,
+        groundSpeed: speed,
+        thrust: 1,
+        gear: 0,
+        lift: 0.37,
+        tilt: 0.16,
+      }
+    }
+  }
+  const rgba = () => new Uint8Array(width * height * 4)
+  const images = [rgba(), rgba()],
+    bins = new Uint16Array((width * height) / 1024)
+  let peak = 0,
+    total = 0,
+    cluster = 0,
+    contrast = 0
+  const offset = [0, 0]
+  function compare() {
+    const [a, b] = images
+    let changed = 0,
+      lo = 255,
+      hi = 0
+    bins.fill(0)
+    for (let p = 0; p < a.length; p += 4) {
+      hi = Math.max(hi, a[p + 1])
+      lo = Math.min(lo, a[p + 1])
+      if (Math.max(Math.abs(a[p] - b[p]), Math.abs(a[p + 1] - b[p + 1]), Math.abs(a[p + 2] - b[p + 2])) <= 12)
+        continue
+      changed++
+      const q = p / 4
+      const bin = ((q % width) >> 5) + ((q / width) >> 5) * (width / 32)
+      cluster = Math.max(cluster, ++bins[bin])
+    }
+    if (hi - lo > 32) contrast++
+    total += changed
+    peak = Math.max(peak, changed)
+  }
+  try {
+    window.Worker = Replies
+    for (let i = 0; i < 2; i++) {
+      const view = await landscape(document.createElement('canvas'), chart)
+      views.push(view)
+      view.resize(width, height, 1)
+      await new Promise((done) => view.startAtlas(() => done(), 1024))
+      view.craft.node.visible = false
+    }
+    const pose = track(views[0].c)
+    for (let j = -warm; j < frames; j++) {
+      tick = 100 + j + warm
+      for (const job of queued) {
+        if (job.due > tick) continue
+        queued.delete(job)
+        const event = await job.ready
+        if (!event) throw Error('Land worker could not complete a strip')
+        if (job.delayed) delivered++
+        timed(() => job.worker.onmessage(event))
+      }
+      const state = pose(Math.max(0, j))
+      const a = state.yaw + (j / frames) * 4 * Math.PI,
+        u = 0.54 - 0.44 * Math.sin((j / frames) * Math.PI * 2)
+      const dist = 84 + 71 * Math.cos(((3 * j) / frames) * Math.PI) ** 2
+      const options = {
+        camera: [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
+        target: [0, 0, 0],
+        force: j === -warm,
+        cut: j === -warm,
+      }
+      for (const [i, view] of views.entries()) {
+        delayed = i === 0
+        timed(() => view.render(state, 900 + j / hz, options))
+        if (j < 0) continue
+        const gl = view.gl.getContext()
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
+        if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
+        const { origin, center } = view.terrainStatus()
+        const [x, z] = planePoint(gridBasis(origin), chart.radius, state.at)
+        offset[i] = Math.max(offset[i], Math.hypot(x - center[0], z - center[1]))
+      }
+      if (j >= 0) compare()
+    }
+    return { frames, delivered, offset, peak, total, cluster, contrast }
+  } finally {
+    window.Worker = NativeWorker
+    for (const view of views) view.dispose()
+  }
+}

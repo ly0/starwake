@@ -2,8 +2,18 @@
 // cover the real worker, WebGL uploads and pixel continuity separately.
 import assert from 'node:assert/strict'
 import { groundCourse } from '../web/downlook.js'
+import { flightTickMs } from '../web/flightbuffer.js'
 import { landWindow } from '../web/landwindow.js'
-import { fromPlane, gridBasis, levelCount, pitch, snapped, morphLo, shift } from '../web/heightfield.js'
+import {
+  fromPlane,
+  gridBasis,
+  levelCount,
+  pitch,
+  snapped,
+  morphLo,
+  shift,
+  stride,
+} from '../web/heightfield.js'
 import { apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
 
 const origin = [0, 0],
@@ -13,12 +23,17 @@ const shape = (2 * vergeRings + 1) ** 2
 const original = { Worker: globalThis.Worker, performance: globalThis.performance }
 let now, pending, lag, ordered, peak
 const longDelays = process.argv.includes('--tails')
+// These tests move only bounds and references. The real blocks and their
+// deltas are compared byte for byte in landreserve.mjs.
+const marker = { length: (shift + 1) ** 2 * stride }
+const regular = [10, 8, 8].map((side) => ({ full: true, side, blocks: Array(side ** 2).fill(marker) }))
 class DelayedWorker {
   layers = []
   latest = 0
   posted = 0
   outstanding = 0
-  postMessage({ trees, x, z, ref }) {
+  postMessage({ trees, x, z, ref, chart, blockFormat }) {
+    if (chart && !trees) assert.equal(blockFormat, 1)
     const k = Number(trees),
       payload = { x, z }
     peak[k] = Math.max(peak[k], ++this.outstanding)
@@ -31,7 +46,7 @@ class DelayedWorker {
           v = snapped(z, pitch(i))
         const prev = this.layers[i]
         if (prev?.x === u && prev.z === v) continue
-        this.layers[i] = { x: u, z: v, i }
+        this.layers[i] = { x: u, z: v, i, ...regular[i] }
         payload.changes.push(this.layers[i])
       }
     } else if (trees === 2) {
@@ -63,7 +78,7 @@ function deliver(job) {
   return false
 }
 
-function fly(hz, velocity, course, path, stats) {
+function fly(hz, velocity, course, path, stats, radio = false) {
   const air = landWindow(world, origin)
   const dt = 1 / hz
   let x = 0,
@@ -77,7 +92,10 @@ function fly(hz, velocity, course, path, stats) {
     // Exercise both a held first burst and an already-running clock.
     now = i * (1000 * dt) + (longDelays ? 1000 : 0)
     pending = pending.filter(deliver)
-    const t = Math.max(0, i) * dt
+    // Include tracks made of one straight segment per server tick,
+    // at render rates that do and do not divide that interval.
+    const tick = flightTickMs / 1000
+    const t = radio && i > 0 ? tick * (Math.ceil((i * dt) / tick - 1e-7) - 0.5) : Math.max(0, i) * dt
     let bearing = course,
       speed = velocity
     switch (path) {
@@ -164,7 +182,10 @@ try {
       for (const v of longDelays ? [280, 425, 510] : [280, 510])
         for (const course of full ? [0, 0.12, 0.58, 1.29, 2.19, 3.6] : [0.12, 1.29])
           for (const path of ['straight', 'slalom', 'turn', 'orbit', 'climb', 'brake'])
-            for (ordered of [true, false]) fly(hz, v, course, path, stats)
+            for (ordered of [true, false]) {
+              fly(hz, v, course, path, stats)
+              if (longDelays) fly(hz, v, course, path, stats, true)
+            }
 } finally {
   globalThis.performance = original.performance
   if (original.Worker === undefined) delete globalThis.Worker
@@ -172,6 +193,9 @@ try {
 }
 console.log({ ...stats, peak })
 assert.equal(stats.outside, 0)
-// At most one diagonal fine strip, even if many replies arrive at once.
-assert.ok(stats.step <= Math.SQRT2 * pitch(0) * shift)
+// Keep at least half a fine strip of tolerance on the recorded paths.
+// Catch-up must stay bounded even when delayed replies arrive together.
+assert.ok(stats.ground <= pitch(0) * shift * 0.5)
+assert.equal(stats.surges, 0)
+assert.ok(stats.step <= pitch(0) * shift)
 assert.ok(peak[0] <= 22 && peak[1] <= 5 && peak[2] <= 9)

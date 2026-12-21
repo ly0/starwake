@@ -98,8 +98,8 @@ function attitude(view, prev, old, a, b, t) {
 // tick, then absorb small variations in the time each packet arrives.
 // Every pose is bounded by two received samples. Commands and touchdown
 // permission still go straight to the server, outside this visual clock.
-const period = 200,
-  reserve = 42
+export const flightTickMs = 200
+const reserve = 42
 export function flightBuffer() {
   const frames = []
   let origin, lastPacket, shown, cursor, previousTurn, olderTurn
@@ -127,7 +127,7 @@ export function flightBuffer() {
     }
     const elapsed = sample.tick - tail?.tick
     if (!tail || tail.ref !== sample.ref || elapsed < 1 || elapsed > 4 || time - lastPacket > 1200) clear()
-    const zero = time - sample.tick * period
+    const zero = time - sample.tick * flightTickMs
     if (origin == null) origin = zero
     else origin += Math.min(4, Math.max(-4, (zero - origin) * 0.09))
     lastPacket = time
@@ -137,8 +137,8 @@ export function flightBuffer() {
   function pose(now) {
     if (!frames.length) return
     const latest = frames.at(-1)
-    const target = (now - origin - reserve) / period - 1
-    const step = (now - shown) / period
+    const target = (now - origin - reserve) / flightTickMs - 1
+    const step = (now - shown) / flightTickMs
     if (shown == null || step > 2.5 || step < 0) cursor = Math.min(latest.tick, target)
     else {
       // When a packet is late, wait at the last verified position. Ease

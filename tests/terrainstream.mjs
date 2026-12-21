@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { checkMeadows } from './meadow.mjs'
 import { triangleAt, inspectRelief } from './escarpment.mjs'
+import { inspectReserve } from './landreserve.mjs'
 import { inspectCrossings } from './landcross.mjs'
 import { inspectOutcrops } from './outcrop.mjs'
 import { inspectSurface } from './chase.mjs'
@@ -42,7 +43,7 @@ for (const chart of charts) {
   types.add(chart.terrain)
   const c = new Crust(chart)
   views += inspectSurface(c)
-  if (chart.terrain === 7) console.log(inspectRelief(c))
+  if (chart.terrain === 7) console.log(inspectRelief(c), inspectReserve(c))
   const origin = chart.sites[0].at
   const data = heightCache(c, origin)
   const tiles = Array(levelCount)

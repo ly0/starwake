@@ -1,4 +1,5 @@
 import { offsetPoint } from './crust.js'
+import { renderWindow } from './landreserve.js'
 import { heightCache, gridBasis, planePoint } from './heightfield.js'
 import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit } from './flightlead.js'
 import {
@@ -13,6 +14,9 @@ import {
   vergeReach,
   vergeSize,
 } from './stand.js'
+
+// Ignore delays caused by a suspended tab, both while waiting and on arrival.
+const maxSampleAge = 1.38
 
 // Projection and timing are separate. Workers can be behind or deliver
 // immediately, but an incomplete or superseded set never reaches the GPU.
@@ -48,7 +52,7 @@ function channel(c, zone, trees, lag = 0) {
         const job = jobs.find((j) => j.ref === data.ref)
         if (!job) return
         const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < 1.38) lag = Math.max(elapsed, lag * 0.989)
+        if (elapsed > 0 && elapsed < maxSampleAge) lag = Math.max(elapsed, lag * 0.989)
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -72,13 +76,22 @@ function channel(c, zone, trees, lag = 0) {
       // expanded receiver may request thirteen-cell strips.
       meadowFormat: initial && trees === 2 ? 1 : undefined,
       terrainFormat: initial ? 1 : undefined,
+      // Older cockpit tabs expect a full vertex array for every layer.
+      blockFormat: initial && !trees ? 1 : undefined,
       standFormat: initial && trees === true ? 1 : undefined,
     })
   }
   const ready = () => !!jobs[0]?.payload
   return {
     request,
-    latency: () => lag,
+    // A newer reply can be fast while an older one still blocks the
+    // queue. Its age is already a lower bound on the time we must cover.
+    latency() {
+      const posted = jobs[0]?.posted
+      if (!Number.isFinite(posted)) return lag
+      const age = (performance.now() - posted) * 0.001
+      return age > lag && age < maxSampleAge ? age : lag
+    },
     entryLead: () => Math.min(0.41, lag * 1.035 + 0.052),
     started: () => !!(worker || local),
     ready,
@@ -102,7 +115,7 @@ export function landWindow(c, zone, previous) {
     motion = flightLead(),
     stands = coverQueue(3),
     meadows = coverQueue(6)
-  let terrain, green, turf
+  let terrain, green, turf, visiblePage
   let initialWait = 0
   function drain() {
     while (ground.ready()) forecast.push(ground.take())
@@ -133,11 +146,14 @@ export function landWindow(c, zone, previous) {
     // turn. Keep part of the peak inside the overlap to avoid overshoot.
     const lag = Math.max(ground.latency(), detail ? plants.latency() : 0, close ? grass.latency() : 0)
     const lead = Math.min(0.71, (lag || 0.61) * 0.91 + 0.052)
+    // A ground strip can now cover a turn on either side. Allow for the
+    // full observed delay plus ingestion and a few display frames.
+    const groundLead = Math.min(0.9, (lag || 0.71) + 0.064)
     function ahead(source, visible, limit) {
       // Request the current position first. Once the initial reply has
       // drained, a forecast may already be ahead of the displayed patch.
       if (!visible && !source.started()) return [x, z]
-      const seconds = air ? lead : source.entryLead()
+      const seconds = !air ? source.entryLead() : source === ground ? groundLead : lead
       if (end) return flareLead(x, z, end, track.speed, seconds, limit)
       const p = motion.ahead(seconds, limit)
       // On a held network sample there is no displacement to measure.
@@ -153,7 +169,7 @@ export function landWindow(c, zone, previous) {
       }
       return p
     }
-    const [gx, gz] = ahead(ground, terrain, entry ? 600 : 384)
+    const [gx, gz] = ahead(ground, terrain, entry ? 600 : 448)
     if (stream && (!entry || end)) {
       // Even at 24 Hz we can request one strip on each axis through
       // a corner. The worker still only receives changed footprints.
@@ -197,7 +213,8 @@ export function landWindow(c, zone, previous) {
       if (detail && Math.hypot(x - green.x, z - green.z) > apron - standSize) return
       if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - vergeReach - vergeSize) return
     }
-    return { terrain, green, turf, focus: [cx, cz] }
+    visiblePage = renderWindow(terrain, cx, cz, visiblePage)
+    return { terrain: visiblePage, green, turf, focus: [cx, cz] }
   }
   function cancel() {
     ground.cancel()
@@ -206,7 +223,7 @@ export function landWindow(c, zone, previous) {
     forecast.reset()
     stands.reset()
     meadows.reset()
-    terrain = green = turf = null
+    terrain = green = turf = visiblePage = null
   }
   return {
     plane,

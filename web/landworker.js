@@ -1,5 +1,6 @@
 import { Crust } from './crust.js'
 import { heightCache } from './heightfield.js'
+import { groundReserve } from './landreserve.js'
 import { forestCache, vergeCache } from './stand.js'
 import { packStand } from './standbuffer.js'
 
@@ -14,7 +15,9 @@ self.onmessage = ({ data: m }) => {
         ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4)
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1)
-          : heightCache(c, m.origin, m.terrainFormat === 1)
+          : m.blockFormat === 1
+            ? groundReserve(c, m.origin)
+            : heightCache(c, m.origin, m.terrainFormat === 1)
   }
   let payload = source.update(m.x, m.z, m.complete)
   if (precompute && payload.instances) {
@@ -25,7 +28,11 @@ self.onmessage = ({ data: m }) => {
   }
   const transfers = payload.changes
     ? payload.changes.flatMap((o) =>
-        o.faces ? [o.vertices.buffer, o.faces.buffer, o.rows.buffer] : [o.vertices.buffer],
+        o.blocks
+          ? o.blocks.map((a) => a.buffer)
+          : o.faces
+            ? [o.vertices.buffer, o.faces.buffer, o.rows.buffer]
+            : [o.vertices.buffer],
       )
     : payload.cells
       ? payload.cells.map((q) => q.instances.buffer)

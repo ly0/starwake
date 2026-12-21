@@ -14,6 +14,7 @@ import { approachRange, finalApproach } from './flightlead.js'
 import { vergeCeiling } from './stand.js'
 import { reliefCeiling, groundLimit } from './aircolumn.js'
 import { landWindow } from './landwindow.js'
+import { uploadGround } from './landreserve.js'
 
 const slices = [
   ['position', 3, 0],
@@ -32,7 +33,11 @@ function sheet() {
     custom,
     cut,
     length = Infinity
-  function set({ vertices, faces, rows }) {
+  let pooled
+  function set(layer) {
+    const { faces, rows } = layer
+    if (layer.blocks) pooled = uploadGround(layer, pooled)
+    const vertices = layer.blocks ? pooled : layer.vertices
     if (a && (a.array.length !== vertices.length || !!faces !== !!custom)) {
       // WebGL buffers have a fixed size. Keep the geometry object used by
       // ground, water and the sun pass. A shared regular index may still
