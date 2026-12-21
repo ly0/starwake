@@ -96,7 +96,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   })
   const limit = chartSpan(c.R)
   let origin, frame, cover, patch, green, turf, survey, approach, active, next
-  let overlapTime = 0
+  let overlapTime = 0,
+    warmFor = 0
   let staged = 0,
     hidden = false
   // WebGL allocates vertex buffers when projecting the scene. Submit one
@@ -186,10 +187,15 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       origin &&
       origin === active.zone &&
       dist < limit * 1.12
-    // Allow up to 0.9 s at cruise. If the pilot turns away, avoid
-    // starting and killing workers repeatedly on a grazing approach.
-    const overlap = Math.min(limit * 0.12, 540)
-    const leadTime = 0.9
+    // On a slow stream, the launch mesh and first incremental strip
+    // can each cost a full round trip. Warm both before retiring the
+    // previous chart. Freeze this estimate once the overlap opens.
+    const leadTime = next
+      ? warmFor
+      : continuous
+        ? Math.min(2.2, Math.max(0.9, 0.4 + 2 * Math.max(...active.latency())))
+        : 0
+    const overlap = Math.min(limit * 0.12, 600 * leadTime)
     const advance = continuous ? Math.min(overlap, Math.max(0, track.speed || 0) * leadTime) : 0
     if (next && (!continuous || dist < limit - overlap - 120)) discardNext()
     if (!continuous && dist > limit) {
@@ -198,6 +204,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       if (!next) {
         next = landWindow(c, transportGrid(active.zone, at, c.R), active)
         overlapTime = 0
+        warmFor = leadTime
       }
       overlapTime += track.dt
       const ready = next.sample(at, options, null, true)

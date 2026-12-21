@@ -3,9 +3,13 @@
 import { gridBasis } from './heightfield.js'
 import { treeStride, apron } from './stand.js'
 
-const detailMargin = Math.min(apron, 228)
-const nearSquared = (399 + detailMargin) ** 2
-const middleSquared = (832 + detailMargin) ** 2
+// The last live branches in the vertex shader reach 397 and 830 m.
+// Keep the entire survey margin for both sets. Two extra metres cover
+// the tangent-plane stretch near a chart edge.
+export const innerBranches = 399,
+  outerBranches = 832
+const nearSquared = (innerBranches + apron + 2) ** 2
+const middleSquared = (outerBranches + apron + 2) ** 2
 
 // Orient each tree, rock and grass tuft to the actual ground vertical.
 // Write directly in the column-major order of the instance attribute.
@@ -70,7 +74,12 @@ export function branchRadius(items, i, radius) {
 export function packStand(radius, at, items, cx, cz) {
   const place = plantingFrame(radius, at)
   const groups = new Map()
-  const range2 = (i) => (items[i] - cx) ** 2 + (items[i + 2] - cz) ** 2
+  const range2 = (i) => {
+    // The survey centre is on the chart plane. A trunk on a ridge
+    // above it can have different x,z even on the same planet ray.
+    const project = radius / (radius + items[i + 1])
+    return (items[i] * project - cx) ** 2 + (items[i + 2] * project - cz) ** 2
+  }
   let size = 0
   for (let i = 0; i < items.length; i += treeStride) {
     const kind = items[i + 3],

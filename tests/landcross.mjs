@@ -18,7 +18,8 @@ export function inspectCrossings(chart) {
     peak = 0,
     issued = 0
   let due = [],
-    sustained = false
+    sustained = false,
+    delayed = false
   class DelayedWorker {
     postMessage({ ref, trees, origin, x, z, chart, meadowFormat }) {
       if (chart) {
@@ -28,7 +29,8 @@ export function inspectCrossings(chart) {
       }
       const payload = this.source.update(x, z)
       // Mix 150 and 267 ms, plus a cold start for each channel.
-      const lag = (sustained || ++issued % 7 === 3 ? 16 : 9) + (chart ? [8, 5, 9][Number(trees)] : 0)
+      const wait = delayed ? 39 : sustained || ++issued % 7 === 3 ? 16 : 9
+      const lag = wait + (chart ? [8, 5, 9][Number(trees)] : 0)
       due.push({
         frame: index + lag,
         deliver: () => {
@@ -125,7 +127,7 @@ export function inspectCrossings(chart) {
       mat.dispose()
     }
     assert.equal(busy, 0)
-    for (let i = 0; i < 30; i++) tick()
+    for (let i = 0; i < 50; i++) tick()
     assert.equal(due.length, 0)
     frames.push({
       gap: +gap.toFixed(2),
@@ -135,10 +137,12 @@ export function inspectCrossings(chart) {
       swaps,
       samples,
       sustained,
+      delayed,
     })
     assert.equal(swaps, cut ? 0 : 1)
     if (sustained) assert.ok(gap < 1 && edge < 95, JSON.stringify(frames))
-    assert.ok(overlap > 0 && overlap < 90, JSON.stringify(frames))
+    if (delayed) assert.ok(overlap > 90 && overlap < 134, JSON.stringify(frames))
+    else assert.ok(overlap > 0 && overlap < 90, JSON.stringify(frames))
     assert.ok(gap < 76 && edge + 79 < vergeEdge && stand < apron, JSON.stringify(frames))
   }
   try {
@@ -149,6 +153,11 @@ export function inspectCrossings(chart) {
     cross(0, false, true)
     sustained = true
     cross(0)
+    sustained = false
+    // At 650 ms per reply the first image and a replacement strip
+    // must both have time to arrive before handing over the chart.
+    delayed = true
+    cross(0.13)
     assert.equal(peak, 6)
     assert.ok(retired > 0)
     return { crossings: frames, peakWorkers: peak, lateMessages: retired }

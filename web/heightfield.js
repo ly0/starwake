@@ -245,15 +245,21 @@ export function heightCache(c, origin, detailed = true) {
   return { update }
 }
 
-// The same centre is used for every morph. There is a generous overlap
-// even during a delayed worker reply. A late frame never opens a gap.
+export const morphLo = 59,
+  morphHi = 74
+
+// Every point on a fine perimeter must have finished its morph while
+// its parent is still unmodified. In fine cells: half - r >= morphHi
+// and half + r <= 2 * morphLo. Retain a whole cell on both sides to
+// absorb projection roundoff, including on the outermost grid.
+const travel = Math.min(half - morphHi, 2 * morphLo - half) - 1
 export function clipBounds(layers) {
   let left = -Infinity,
     right = Infinity,
     top = -Infinity,
     bottom = Infinity
   for (const [i, v] of layers.entries()) {
-    const safe = 20 * pitch(i)
+    const safe = travel * pitch(i)
     left = Math.max(left, v.x - safe)
     right = Math.min(right, v.x + safe)
     top = Math.max(top, v.z - safe)
@@ -261,5 +267,3 @@ export function clipBounds(layers) {
   }
   return { left, right, top, bottom }
 }
-export const morphLo = 59,
-  morphHi = 74

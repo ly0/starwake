@@ -22,7 +22,8 @@ export async function crownFlight({ chart, antialias }) {
   const dist = [
     80, 180, 220, 260, 300, 340, 380, 420, 460, 500, 540, 580, 620, 660, 700, 740, 780, 820, 850, 1200,
   ]
-  let frames = 0
+  let frames = 0,
+    margins = 0
   function read(d, angle, dx = 0) {
     aim.set(0, 16, -d)
     const y = Math.sin(angle),
@@ -43,8 +44,8 @@ export async function crownFlight({ chart, antialias }) {
   for (const terrain of [0, 7]) {
     const grove = wilderness(new Crust({ ...chart, terrain }), gl)
     scene.add(grove.root)
-    function place(d) {
-      grove.populate(origin, items, clip, 0, -d)
+    function place(d, behind = 0) {
+      grove.populate(origin, items, clip, 0, d + behind)
       grove.root.matrix.makeTranslation(0, 0, -d)
       grove.root.matrixWorldNeedsUpdate = true
     }
@@ -81,6 +82,19 @@ export async function crownFlight({ chart, antialias }) {
             sampled++
           }
         }
+      }
+      // Hold the eye and the four stems still. At 320 m the fine
+      // boughs are fading, at 730 m the larger limbs are fading.
+      // A delayed survey must show the same tree in both bands.
+      for (const d of [320, 730]) {
+        place(d)
+        const fresh = read(d, angle)
+        place(d, 350)
+        const held = read(d, angle)
+        for (let i = 0; i < fresh.length; i++) {
+          if (Math.abs(fresh[i] - held[i]) > 8) throw Error('Incomplete branches ' + [terrain, d, angle, i])
+        }
+        margins++
       }
       const step = (series) => Math.max(...series.slice(1).map((n, i) => Math.abs(1 - n / series[i])))
       draws.push({
@@ -140,5 +154,5 @@ export async function crownFlight({ chart, antialias }) {
   }
   gl.dispose()
   gl.forceContextLoss()
-  return { draws, frames }
+  return { draws, frames, margins }
 }

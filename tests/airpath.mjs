@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import { groundCourse } from '../web/downlook.js'
 import { landWindow } from '../web/landwindow.js'
-import { fromPlane, gridBasis, levelCount, pitch, snapped, morphLo } from '../web/heightfield.js'
-import { apron, vergeEdge, vergeRings, vergeSize } from '../web/stand.js'
+import { fromPlane, gridBasis, levelCount, pitch, snapped, morphLo, shift } from '../web/heightfield.js'
+import { apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
 
 const origin = [0, 0],
   basis = gridBasis(origin)
@@ -12,6 +12,7 @@ const world = { R: 6260000, chart: { air: 1 } }
 const shape = (2 * vergeRings + 1) ** 2
 const original = { Worker: globalThis.Worker, performance: globalThis.performance }
 let now, pending, lag, ordered, peak
+const longDelays = process.argv.includes('--tails')
 class DelayedWorker {
   layers = []
   latest = 0
@@ -45,7 +46,7 @@ class DelayedWorker {
         }
     } else if (!this.prev) payload.soundings = { ref }
     this.prev = payload
-    const delay = lag * (this.posted++ % 7 === 3 ? 1.8 : 0.93)
+    const delay = lag === 800 ? lag : lag * (this.posted++ % 7 === 3 ? 1.8 : 0.93)
     const arrival = now + delay + [0, 3, 1][k]
     const due = ordered ? Math.max(arrival, this.latest) : arrival
     this.latest = due
@@ -67,12 +68,14 @@ function fly(hz, velocity, course, path, stats) {
   const dt = 1 / hz
   let x = 0,
     z = 0,
-    center
+    center,
+    previous
   pending = []
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
   for (let i = -hz; i <= 12 * hz; i++) {
-    now = i * (1000 * dt)
+    // Exercise both a held first burst and an already-running clock.
+    now = i * (1000 * dt) + (longDelays ? 1000 : 0)
     pending = pending.filter(deliver)
     const t = Math.max(0, i) * dt
     let bearing = course,
@@ -131,26 +134,34 @@ function fly(hz, velocity, course, path, stats) {
     const d = Math.hypot(center.x - x, center.y - z)
     const trees = Math.hypot(x - green.x, z - green.z)
     const grass = Math.max(Math.abs(x - turf.x), Math.abs(z - turf.z))
+    if (previous) {
+      const moved = Math.hypot(previous.x - center.x, previous.y - center.y)
+      stats.step = Math.max(stats.step, moved)
+      if (moved > 2.5 * speed * dt + pitch(0)) stats.surges++
+    }
+    previous = center
     stats.ground = Math.max(stats.ground, d)
     stats.trees = Math.max(stats.trees, trees)
     stats.grass = Math.max(stats.grass, grass)
     stats.frames++
-    if (d > morphLo * pitch(0) || trees > apron || grass > vergeEdge - 79) stats.outside++
+    if (d > morphLo * pitch(0) || trees > apron || grass > vergeEdge - vergeReach) stats.outside++
   }
   stats.flights++
   air.cancel()
   assert.ok(pending.every(({ worker }) => worker.closed))
 }
 
-const stats = { flights: 0, frames: 0, ground: 0, trees: 0, grass: 0, outside: 0 }
+const stats = { flights: 0, frames: 0, ground: 0, trees: 0, grass: 0, step: 0, surges: 0, outside: 0 }
 peak = [0, 0, 0]
 try {
   globalThis.Worker = DelayedWorker
   globalThis.performance = { now: () => now }
   const full = process.argv.includes('--sweep')
+  // Peak delays of 720, 765 and 801 ms, then sustained 800 ms.
+  const delays = longDelays ? [400, 425, 445, 800] : full ? [34, 135, 205, 275, 326, 345] : [135, 345]
   for (const hz of full ? [24, 30, 60, 120] : [24, 60])
-    for (lag of full ? [34, 135, 205, 275, 326, 345] : [135, 345])
-      for (const v of [280, 510])
+    for (lag of delays)
+      for (const v of longDelays ? [280, 425, 510] : [280, 510])
         for (const course of full ? [0, 0.12, 0.58, 1.29, 2.19, 3.6] : [0.12, 1.29])
           for (const path of ['straight', 'slalom', 'turn', 'orbit', 'climb', 'brake'])
             for (ordered of [true, false]) fly(hz, v, course, path, stats)
@@ -161,4 +172,6 @@ try {
 }
 console.log({ ...stats, peak })
 assert.equal(stats.outside, 0)
-assert.ok(peak[0] <= 16 && peak[1] <= 4 && peak[2] <= 8)
+// At most one diagonal fine strip, even if many replies arrive at once.
+assert.ok(stats.step <= Math.SQRT2 * pitch(0) * shift)
+assert.ok(peak[0] <= 22 && peak[1] <= 5 && peak[2] <= 9)

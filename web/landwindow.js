@@ -48,7 +48,7 @@ function channel(c, zone, trees, lag = 0) {
         const job = jobs.find((j) => j.ref === data.ref)
         if (!job) return
         const elapsed = (performance.now() - job.posted) * 0.001
-        if (elapsed > 0 && elapsed < 0.85) lag = Math.max(elapsed, lag * 0.989)
+        if (elapsed > 0 && elapsed < 1.38) lag = Math.max(elapsed, lag * 0.989)
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -79,10 +79,8 @@ function channel(c, zone, trees, lag = 0) {
   return {
     request,
     latency: () => lag,
-    // A reconnect can start at cruise speed before the first timing
-    // sample. Once replies arrive use measured seconds plus upload time.
-    // Entry has a known route and a separate, shorter prediction window.
-    lead: (inFlight) => Math.min(inFlight ? 0.61 : 0.41, (lag || (inFlight ? 0.45 : 0)) * 1.035 + 0.052),
+    entryLead: () => Math.min(0.41, lag * 1.035 + 0.052),
+    started: () => !!(worker || local),
     ready,
     target: () => jobs.at(-1),
     has: (x, z) => jobs.some((q) => q.x === x && q.z === z),
@@ -130,11 +128,16 @@ export function landWindow(c, zone, previous) {
     const stream = !force && track?.dt > 0 && !!(center || air)
     motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed)
     const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
+    // The last reply on one stream may be fast while the other two
+    // already see a stall. Use the longest active delay for the same
+    // turn. Keep part of the peak inside the overlap to avoid overshoot.
+    const lag = Math.max(ground.latency(), detail ? plants.latency() : 0, close ? grass.latency() : 0)
+    const lead = Math.min(0.71, (lag || 0.61) * 0.91 + 0.052)
     function ahead(source, visible, limit) {
-      // Acquire the patch under the aircraft before forecasting. Never
-      // expose a leading snapshot as the first frame on a cold connection.
-      if (!visible && !source.target()) return [x, z]
-      const seconds = source.lead(air)
+      // Request the current position first. Once the initial reply has
+      // drained, a forecast may already be ahead of the displayed patch.
+      if (!visible && !source.started()) return [x, z]
+      const seconds = air ? lead : source.entryLead()
       if (end) return flareLead(x, z, end, track.speed, seconds, limit)
       const p = motion.ahead(seconds, limit)
       // On a held network sample there is no displacement to measure.
@@ -166,14 +169,14 @@ export function landWindow(c, zone, previous) {
       ground.request(gx, gz, force, stream ? 7 : 1)
     }
     if (detail) {
-      const [u, v] = ahead(plants, green, end ? 280 : standSize * 1.5).map(standIndex)
+      const [u, v] = ahead(plants, green, end ? 280 : standSize * 2).map(standIndex)
       if (force || (!plants.has(u, v) && !stands.has(u, v)))
-        plants.request(u, v, force, stream ? (air ? 4 : 2) : 1)
+        plants.request(u, v, force, stream ? (air ? 5 : 2) : 1)
     }
     if (close) {
       const [u, v] = ahead(grass, turf, vergeEdge - vergeSize / 2).map(vergeIndex)
       if (force || (!grass.has(u, v) && !meadows.has(u, v)))
-        grass.request(u, v, force, stream ? (air ? 8 : 3) : 1)
+        grass.request(u, v, force, stream ? (air ? 9 : 3) : 1)
     }
 
     drain()

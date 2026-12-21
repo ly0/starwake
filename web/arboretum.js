@@ -11,7 +11,7 @@ import { gravel } from './gravel.js'
 import { rangeBearing } from './crust.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
 import { reach, vergeCeiling } from './stand.js'
-import { packStand } from './standbuffer.js'
+import { packStand, innerBranches, outerBranches } from './standbuffer.js'
 import { morphLo, morphHi } from './heightfield.js'
 
 function upload(attribute, values) {
@@ -244,7 +244,7 @@ export function wilderness(c, gl) {
       layer.count = count
       if (batch.bounds) {
         bounds.get(layer).set(batch.bounds)
-        branches.push({ layer, count, range: lod === 0 ? 399 : 832 })
+        branches.push({ layer, count, range: lod === 0 ? innerBranches : outerBranches })
       }
       upload(layer.geometry.attributes.lowerRoot, batch.lower)
       upload(layer.geometry.attributes.upperRoot, batch.upper)

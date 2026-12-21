@@ -32,8 +32,9 @@ await game(
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })
     for (const antialias of [true, false]) {
-      const { draws, frames } = await p.evaluate(crownFlight, { chart, antialias })
-      assert.equal(frames, 246)
+      const { draws, frames, margins } = await p.evaluate(crownFlight, { chart, antialias })
+      assert.equal(margins, 16)
+      assert.equal(frames, 246 + 2 * margins)
       assert.equal(draws.length, 8)
       for (const q of draws) {
         assert.ok(q.coverage > (q.angle > 1.5 ? 0.91 : 0.82), JSON.stringify(q))

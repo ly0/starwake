@@ -7,34 +7,50 @@ export function flightLead() {
   let prev,
     vx = 0,
     vz = 0,
-    turn = 0
+    turn = 0,
+    turnChange = 0,
+    lastSpeed = 0,
+    braking = 0
   function step(x, z, dt, speed) {
     const dx = x - prev?.x,
       dz = z - prev?.z
     prev = { x, z }
+    const before = lastSpeed
+    lastSpeed = speed || 0
     const d = Math.hypot(dx, dz)
     if (!(dt > 0 && dt < 0.15 && speed > 0 && d <= speed * dt * 1.65 + 1)) {
-      vx = vz = turn = 0
+      vx = vz = turn = turnChange = braking = 0
       return
     }
     const k = Math.min(1 / dt, speed / Math.max(0.0001, d))
+    // A throttle cut produces approximately exponential deceleration.
+    // Estimate it from the displayed ground track. Avoid a long reach
+    // through the stopping point, or an unstable ratio near a hover.
+    const decay = Math.max(0, Math.min(1.35, (before - speed) / (Math.max(speed, 25) * dt)))
+    braking += (decay - braking) * (1 - Math.exp(-dt * 16))
     const restart = dx * vx + dz * vz <= 0
     const f = restart ? 1 : 1 - Math.exp(-dt * 23)
     const x0 = vx,
       z0 = vz
     vx += (dx * k - vx) * f
     vz += (dz * k - vz) * f
-    if (restart) turn = 0
+    if (restart) turn = turnChange = 0
     else {
       const delta = Math.atan2(x0 * vz - z0 * vx, x0 * vx + z0 * vz)
+      const previous = turn
       turn += (delta / dt - turn) * (1 - Math.exp(-dt * 7))
+      const change = Math.max(-1.25, Math.min(1.25, (turn - previous) / dt))
+      turnChange += (change - turnChange) * (1 - Math.exp(-dt * 12))
     }
   }
   function ahead(seconds, limit) {
-    const span = Math.min(seconds, limit / Math.max(0.001, Math.hypot(vx, vz)))
-    // The chord of an arc points through its middle. Include the short
-    // lag of the velocity filter, with a bounded estimate for sharp turns.
-    const rate = Math.max(-1.6, Math.min(1.6, turn))
+    const decay = seconds * braking
+    const coast = decay < 0.0001 ? seconds : (-seconds * Math.expm1(-decay)) / decay
+    const span = Math.min(coast, limit / Math.max(0.001, Math.hypot(vx, vz)))
+    // Integrating a changing turn rate into displacement weights the
+    // near end of the arc more heavily (one third of the span). Include
+    // the lag of the velocity and turn filters on the displayed track.
+    const rate = Math.max(-1.6, Math.min(1.6, turn + turnChange * (0.176 + span / 3)))
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
     const angle = half + rate * 0.041
@@ -91,10 +107,10 @@ function miss({ left, right, top, bottom }, x, z) {
   return dx * dx + dz * dz
 }
 
-// At 500 m/s the leading 0.61 seconds can span five fine cells.
+// At 510 m/s the leading 0.71 seconds can span six fine cells.
 // A diagonal can update either axis and several parent grids in turn.
 // Keep the full set of in-flight replies through a burst, sharing levels.
-export const flightQueueLimit = 16
+export const flightQueueLimit = 22
 export function clipQueue() {
   let latest, active, endpoint
   const waiting = [],
@@ -138,6 +154,14 @@ export function clipQueue() {
           b = z + v * k
         if (needed(a, b, posted)) return [a, b]
       }
+      // A turn can advance one coordinate while pulling the other
+      // back across a row. Request the inside corner first so a
+      // delayed reply cannot skip the strip between the two tracks.
+      if (!guided && needed(gx, end.z, end) && needed(end.x, gz, end)) {
+        const backX = Math.abs(u) < Math.abs(end.x - x)
+        const backZ = Math.abs(v) < Math.abs(end.z - z)
+        if (backX !== backZ) return backX ? [gx, end.z] : [end.x, gz]
+      }
     }
     return [gx, gz]
   }
@@ -160,10 +184,14 @@ export function clipQueue() {
     const recovering = active && (actualX !== x || actualZ !== z)
     const gap = recovering ? miss(active.bounds, actualX, actualZ) : 0
     const advance = dist > 0 && gap > 0
+    const current = dist
     if (advance) dist = Infinity
     function eligible(p) {
       if (!recovering) return true
       const d = miss(p.bounds, actualX, actualZ)
+      // A diagonal forecast may be one cell ahead on the other axis.
+      // Do not jump past the hull to gain a metre on the inside of a turn.
+      if (advance && d > 0 && miss(p.bounds, x, z) > current + gap - d) return false
       return advance ? d < gap : d <= gap
     }
     if (dist > 0)

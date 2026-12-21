@@ -84,6 +84,11 @@ for (const chart of charts) {
     for (let i = 1; i < levelCount; i++) {
       const fine = tiles[i - 1],
         coarse = tiles[i]
+      // The most displaced permitted centre must leave a full fine
+      // cell before either side of the joint can start changing.
+      const travel =
+        Math.max(b.right - fine.x, fine.x - b.left, b.bottom - fine.z, fine.z - b.top) / pitch(i - 1)
+      assert.ok(half - travel >= morphHi + 1 && half + travel <= 2 * morphLo - 1)
       const dx = (fine.x - coarse.x) / pitch(i),
         dz = (fine.z - coarse.z) / pitch(i)
       const key = dx + ':' + dz

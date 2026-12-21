@@ -24,6 +24,27 @@ for (const dt of [0, 0.04, 1]) {
   motion.step(1100, 200, dt, 100)
   assert.deepEqual(motion.ahead(0.12, 70), [1100, 200])
 }
+// Integrate a one-second exponential stop instead of projecting the
+// instantaneous velocity all the way through the intended turn.
+const stop = flightLead()
+let distance = 0
+for (let i = 0; i <= 120; i++) {
+  const speed = 420 * Math.exp(-i / 60)
+  distance += speed / 60
+  stop.step(distance, 0, i ? 1 / 60 : 0, speed)
+}
+const coast = stop.ahead(0.65, 600)[0] - distance
+assert.ok(Math.abs(coast - 420 * Math.exp(-2) * (1 - Math.exp(-0.65))) < 1.2)
+
+// The forecast is rotating around the aircraft. The two endpoints
+// snap to (256,320) and (320,256). Stage (256,256) in between.
+const corner = clipQueue()
+const elbow = corner.next(30, 42, 295, 285, { x: 258, z: 299 })
+assert.deepEqual(elbow, [258, 285])
+assert.deepEqual(corner.next(30, 42, 295, 285, { x: elbow[0], z: elbow[1] }), [295, 285])
+assert.deepEqual(corner.next(42, 30, 285, 295, { x: 299, z: 258 }), [285, 258])
+assert.deepEqual(corner.next(30, 42, 295, 285, { x: 258, z: 299 }, true), [295, 285])
+
 const queue = clipQueue()
 assert.ok(queue.needed(0, 0))
 assert.equal(queue.needed(30, 0, { x: 0, z: 0 }), false)

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>谷口的草坡</h2><p>从雾杉谷向西飞。掠过山脊时，看看左舷的草坡和右舷下方通向湖湾的杉林。</p></div>${linkArrow(guide('meadow-289'),'看看提前加载了多远')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>掠过雾杉林</h2><p>飞到雾杉谷起降场南侧，减速回望。沿着树梢，找找林间的天线和停机坪。</p></div>${linkArrow(guide('canopy-290'),'对照林间的枝叶')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
