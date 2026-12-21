@@ -51,6 +51,31 @@ for (const hz of [24, 60, 120]) {
   assert.deepEqual(engine.ahead(1, 500), [500, 0])
 }
 
+// Two identical tracks can be a steady bank or a turn helped by a
+// lateral jet. Extrapolate less rotation until the jet dies away.
+for (const hz of [24, 60, 120]) {
+  const bank = flightLead(),
+    left = flightLead(),
+    right = flightLead()
+  for (let i = 0; i <= 3 * hz; i++) {
+    const t = i / hz - 2
+    const step = [300 * Math.sin(t), 300 * (1 - Math.cos(t)), 1 / hz, 300]
+    const side = t <= 0 ? 30 : 0
+    bank.step(...step)
+    left.step(...step, -side)
+    right.step(...step, side)
+    if (t === 0) {
+      const [x, z] = bank.ahead(1, 400)
+      const slip = left.ahead(1, 400)
+      assert.ok(Math.hypot(x - 300 * Math.sin(1), z - 300 * (1 - Math.cos(1))) < 1)
+      assert.ok(slip[0] > x && slip[1] > 0 && slip[1] < 0.6 * z)
+      assert.deepEqual(right.ahead(1, 400), slip)
+    }
+  }
+  assert.deepEqual(left.ahead(1, 400), bank.ahead(1, 400))
+  assert.deepEqual(right.ahead(1, 400), bank.ahead(1, 400))
+}
+
 // The forecast is rotating around the aircraft. The two endpoints
 // snap to (256,320) and (320,256). Stage (256,256) in between.
 const corner = clipQueue()
@@ -95,6 +120,35 @@ assert.ok(pressure.next(0, 0, 34, 0, before))
 assert.equal(pressure.next(0, 0, 34, 0, before, false, flightQueueLimit), undefined)
 assert.ok(pressure.next(0, 0, 34, 0, before, true, flightQueueLimit))
 assert.ok(pressure.next(0, 0, 258, 0, { x: 255, z: 0 }, false, flightQueueLimit))
+
+// Opposite round-off errors on a straight course must leave an outer
+// sheet alone, including when the other axis needs an intermediate strip.
+for (const x of [512, -512]) {
+  const line = { x: x - 1e-8, z: 0 }
+  assert.equal(queue.next(x, 0, x + 1e-8, 0, line), undefined)
+  const [along, across] = queue.next(x, 0, x + 1e-8, 70, line)
+  assert.equal(along, line.x)
+  assert.ok(across > 32 && across < 70)
+  assert.ok(queue.next(x, 0, x + 0.5, 0, line))
+  assert.ok(queue.next(x, 0, x + 1e-8, 0, line, true))
+}
+
+// The first three compact layers have a reserve in both directions.
+// A queued delta moves that footprint before the reply can be inspected.
+const shelter = clipQueue()
+shelter.push({
+  x: 0,
+  z: 0,
+  changes: opening.layers.map((v) => ({ ...v, compact: v.i < 3, border: [96, 64, 32][v.i] || 0 })),
+})
+assert.equal(shelter.next(0, 0, 140, 0, undefined, false, 0, 64), undefined)
+assert.ok(shelter.next(0, 0, 171, 0, undefined, false, 0, 64))
+assert.ok(shelter.next(0, 0, 140, -171, undefined, false, 0, 64))
+assert.ok(shelter.next(0, 0, 140, 0, undefined, true, 0, 64))
+assert.equal(shelter.next(14, 0, 200, 0, { x: 128, z: 0 }, false, 1, 64), undefined)
+assert.ok(shelter.next(14, 0, -44, 0, { x: 128, z: 0 }, false, 1, 64))
+assert.ok(queue.next(0, 0, 140, 0, undefined, false, 0, 64))
+
 const post = { x: 55, z: 0 }
 assert.equal(queue.needed(0, 0, post), true)
 assert.equal(queue.needed(59, 0, post), false)
@@ -158,6 +212,27 @@ queue.push(snapshot(140, 0))
 const edge = { x: old.bounds.right, y: 0 }
 const next = clipFocus(130, 0, edge, 0, 1 / 60)
 assert.equal(queue.take(...next, 130, 0, edge).layers[0].x, 128)
+
+// The next strip is 22 m to one side. The far strip reaches the ship
+// but cannot be reached from the current centre in one 8 m step.
+queue.reset()
+latest = []
+queue.push(snapshot(0, 0))
+const shelf = queue.take(0, 0)
+assert.equal(shelf.bounds.right, 42)
+queue.push(snapshot(50, 50))
+queue.push(snapshot(120, 0))
+for (const z of [0, 8, 16]) {
+  const focus = [50, z]
+  const landed = queue.take(...focus, 144, 0, { x: 42, y: z }, focus)
+  assert.deepEqual(focus, [42, Math.min(z + 8, 22)])
+  if (z < 16) assert.equal(landed, undefined)
+  else {
+    assert.equal(landed.bounds.top, 22)
+    assert.equal(landed.bounds.right, 84)
+  }
+}
+queue.reset()
 
 assert.deepEqual(flareLead(0, 0, { to: [0, 0], range: 0 }, 800, 0.3, 140), [0, 0])
 assert.deepEqual(flareLead(4, 7, { to: [10, 27], range: 21 }, 0, 0.3, 140), [4, 7])

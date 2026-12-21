@@ -20,12 +20,14 @@ export function flightLead() {
     age = 0,
     lastSpeed = 0,
     acceleration = 0,
-    braking = 0
+    braking = 0,
+    drift = 0,
+    reversal = 0
   function reset() {
     trail.length = 0
-    age = vx = vz = turn = turnChange = braking = acceleration = 0
+    age = vx = vz = turn = turnChange = braking = acceleration = drift = reversal = 0
   }
-  function step(x, z, dt, speed) {
+  function step(x, z, dt, speed, side = 0) {
     const start = prev
     prev = { x, z }
     const before = lastSpeed
@@ -62,13 +64,24 @@ export function flightLead() {
     // Filter the signed change over one radio interval. A throttle cut
     // must also clear the positive reserve from a previous boost.
     acceleration += ((speed - before) / dt - acceleration) * (1 - Math.exp(-dt / interval))
+    // A sideways jet bends the ground track even with the rudder
+    // centred. Give it full weight after one fine post of sideways
+    // motion per tick. Decay across neutral as the jets reverse.
+    const slip = unit((Math.abs(side) * interval) / pitch(0))
+    drift = Math.max(slip, drift - dt / interval)
     const decay = Math.max(0, Math.min(1.35, (before - speed) / (Math.max(speed, 25) * dt)))
     braking += (decay - braking) * (1 - Math.exp(-dt * 16))
     const delta = Math.atan2(u * vz - v * vx, u * vx + v * vz)
     const old = turn
     const gain = 1 - Math.exp(-dt * 12)
     turn += (delta / dt - turn) * gain
-    const change = Math.max(-1.25, Math.min(1.25, (turn - old) / dt))
+    // After four ticks we can distinguish a sharp helm input from
+    // the first direction estimate. Ease back into the arc over three
+    // ticks. A steady bank keeps its full radius.
+    const angularAcceleration = (turn - old) / dt
+    const abrupt = age >= 4 * interval ? unit((Math.abs(angularAcceleration) - 2) / 2) : 0
+    reversal = Math.max(abrupt, reversal - dt / (3 * interval))
+    const change = Math.max(-1.25, Math.min(1.25, angularAcceleration))
     turnChange += (change - turnChange) * gain
   }
   function ahead(seconds, limit) {
@@ -88,7 +101,13 @@ export function flightLead() {
     const trend = turnChange * confidence * (interval + Math.min(span, 1, cruiseLead / speed) / 3)
     const bank = unit((Math.abs(turn) - 0.2) / 0.4)
     const factor = 1 - (7 / 16) * unit(acceleration / 32) * bank
-    const rate = Math.max(-1.6, Math.min(1.6, turn + trend)) * factor
+    // Sideways travel is already in the ground velocity. During a
+    // strafe or a quick change of bank, put less weight on continued
+    // rotation and even less on its derivative. Do not count both twice.
+    const bend =
+      turn * (1 - Math.max(0.4 * reversal, 0.5 * drift)) +
+      trend * (1 - Math.max(0.7 * reversal, 0.75 * drift))
+    const rate = Math.max(-1.6, Math.min(1.6, bend)) * factor
     const half = rate * span * 0.5
     const gain = Math.abs(half) < 0.0001 ? span : (span * Math.sin(half)) / half
     const angle = half + rate * interval * 0.5
@@ -157,12 +176,56 @@ function contains(a, b) {
   return a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom
 }
 
+// A turn can pin the eased centre to the edge of a ready strip.
+// Choose a reachable overlap before the next sheet would require a
+// jump. Only the detail centre moves. The layers stay together.
+function crossing(active, chosen, recent, waiting, center, focus, x, z, gap) {
+  const nearest = (value, low, high) => Math.min(high, Math.max(low, value))
+  const step = Math.hypot(focus[0] - center.x, focus[1] - center.y)
+  if (chosen) {
+    const b = chosen.bounds
+    const u = nearest(focus[0], b.left, b.right)
+    const v = nearest(focus[1], b.top, b.bottom)
+    if (Math.hypot(u - center.x, v - center.y) <= step) return
+  }
+
+  let via,
+    cost = Infinity
+  for (const p of [...recent, ...waiting]) {
+    const b = p.bounds
+    const remaining = miss(b, x, z)
+    if (remaining >= gap) continue
+    const u = nearest(center.x, b.left, b.right)
+    const v = nearest(center.y, b.top, b.bottom)
+    const dx = u - center.x,
+      dz = v - center.y
+    const distance = Math.hypot(dx, dz)
+    // Prefer a near crossing. Count its approach twice because the
+    // ship can be moving away from it on the other axis.
+    const score = remaining + 2 * distance ** 2
+    if (score >= cost) continue
+    if (distance <= step) {
+      via = { page: p, u, v }
+    } else {
+      const across = center.x + (dx * step) / distance
+      const along = center.y + (dz * step) / distance
+      if (miss(active.bounds, across, along)) continue
+      via = { page: active, u: across, v: along }
+    }
+    cost = score
+  }
+  if (!via) return
+  focus[0] = via.u
+  focus[1] = via.v
+  return via.page
+}
+
 export function clipQueue() {
-  let latest, active, endpoint
+  let latest, active, endpoint, bounds
   const waiting = [],
     recent = []
   function reset() {
-    latest = active = endpoint = null
+    latest = active = endpoint = bounds = null
     waiting.length = recent.length = 0
   }
   function needed(x, z, queued, first = 0) {
@@ -182,7 +245,26 @@ export function clipQueue() {
   // A sudden acceleration or an increase in measured latency can move
   // the forecast several cells. Request the intervening strips first so
   // an early response cannot leave a hole between two usable regions.
-  function next(x, z, gx, gz, posted, guided = false, pending = 0) {
+  function next(x, z, gx, gz, posted, guided = false, pending = 0, margin = 0) {
+    const end = posted || endpoint
+    if (end && !guided) {
+      // Holding a cardinal course along a grid edge can put consecutive
+      // projections a few nanometres apart on opposite sides. Anchor
+      // each quiet axis to the last request, including intermediate
+      // strips. Actual flight and the rendered centre keep full precision.
+      const tolerance = pitch(0) / 8
+      if (Math.abs(gx - end.x) < tolerance) gx = end.x
+      if (Math.abs(gz - end.z) < tolerance) gz = end.z
+      if (Math.abs(x - end.x) < tolerance) x = end.x
+      if (Math.abs(z - end.z) < tolerance) z = end.z
+
+      // At low speed the existing reserve can already cover the turn.
+      // Ask for more only when the forecast approaches one of its edges.
+      if (margin && latest?.[0]?.compact) {
+        const b = posted ? clipBounds(latest, posted) : bounds
+        if (Math.min(gx - b.left, b.right - gx, gz - b.top, b.bottom - gz) >= margin) return
+      }
+    }
     // A succession of tiny corrections can use up every slot before
     // the next turn. With half the queue full, fold nearby predictions
     // into the last request on the three wide, croppable grids only.
@@ -194,7 +276,6 @@ export function clipQueue() {
       pending >= flightQueueLimit / 2 &&
       Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) < 0.75 * shift * pitch(0)
     if (!needed(gx, gz, posted, merge ? 3 : 0)) return
-    const end = posted || endpoint
     if (end) {
       const u = gx - x,
         v = gz - z,
@@ -227,7 +308,8 @@ export function clipQueue() {
     for (const v of changes) layers[v.i] = assemble(v, layers[v.i])
     latest = layers
     endpoint = { x: x ?? layers[0].x, z: z ?? layers[0].z }
-    waiting.push({ layers, bounds: clipBounds(layers) })
+    bounds = clipBounds(layers)
+    waiting.push({ layers, bounds })
     if (waiting.length > flightQueueLimit) {
       // A course correction can snap back across a corner several
       // times. Protect the near end if a later page covers a whole
@@ -242,7 +324,9 @@ export function clipQueue() {
       waiting.splice(drop, 1)
     }
   }
-  function take(x, z, actualX = x, actualZ = z, center) {
+  // The optional focus is this frame's mutable detail centre, in the
+  // same chart as x and z. Only a manual turn can reroute it.
+  function take(x, z, actualX = x, actualZ = z, center, focus) {
     let best = -1,
       back = -1,
       dist = active ? miss(active.bounds, x, z) : Infinity
@@ -284,6 +368,15 @@ export function clipQueue() {
       if (d <= dist && eligible(p)) {
         best = i
         dist = d
+      }
+    }
+    if (advance && center && focus && dist > 0) {
+      const chosen = best >= 0 ? waiting[best] : recent[back]
+      const via = crossing(active, chosen, recent, waiting, center, focus, actualX, actualZ, gap)
+      if (via === active) return
+      if (via) {
+        best = waiting.indexOf(via)
+        back = recent.indexOf(via)
       }
     }
     if (best < 0 && back < 0) return

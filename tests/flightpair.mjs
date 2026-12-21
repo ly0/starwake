@@ -45,17 +45,19 @@ export async function pairedFlight({
   clearance,
   bursts = false,
   hardTurn = false,
+  edge = false,
   departure,
 }) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint } = await import('./crust.js')
-  const { gridBasis, planePoint } = await import('./heightfield.js')
+  const { gridBasis, planePoint, fromPlane } = await import('./heightfield.js')
   const { flightTickMs } = await import('./flightbuffer.js')
-  const hz = 60,
+  const hz = edge ? 120 : 60,
     frames = departure ? departure.length - 120 : Math.floor((length * hz) / speed),
-    warm = departure || hardTurn ? 2 * hz : 36
+    warm = edge || departure || hardTurn ? 2 * hz : 36
   const width = 1024,
-    height = 576
+    height = edge ? 608 : 576
+  const requests = [0, 0]
   const views = []
   const NativeWorker = window.Worker
   const now = Object.getOwnPropertyDescriptor(performance, 'now')
@@ -91,14 +93,16 @@ export async function pairedFlight({
       })
       const send = this.postMessage.bind(this)
       this.postMessage = (msg, ...args) => {
+        if (!msg.trees) requests[delayed ? 0 : 1]++
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
         // A sudden stall after a period of fast replies, then recovery.
         let delay = hardTurn ? 1.25 : 0.445 * stall
-        if (bursts || departure) {
+        if (bursts || departure || edge) {
           // In the departure pass the stall straddles the change of bank.
           const t = (tick - 100 - warm + (departure ? 1.75 * hz : 0)) % (5.25 * hz)
-          if (t >= 90 && t <= 132) delay = departure ? 1.25 : 0.94
-          else if (t >= 222 && t <= 263 && msg.trees !== 2) delay = departure ? 1.18 : 0.87
+          if (t >= 1.5 * hz && t <= 2.2 * hz) delay = departure || edge ? 1.25 : 0.94
+          else if (t >= 3.7 * hz && t <= (263 * hz) / 60 && msg.trees !== 2)
+            delay = departure || edge ? 1.18 : 0.87
           else delay = stall > 1 ? 0.25 : 0.11
         }
         const due = tick + (delayed ? Math.ceil(delay * hz) : 1)
@@ -114,6 +118,43 @@ export async function pairedFlight({
     terminate() {
       for (const job of queued) if (job.worker === this) queued.delete(job)
       super.terminate()
+    }
+  }
+  // Turn through a quarter circle onto the boundary between two
+  // 32 m sheets. Stay exactly on it through two worker stalls, with
+  // the normal planet-to-grid round trip on both sides of the worker.
+  function boundary(c) {
+    const base = chart.sites[0].at
+    const plane = gridBasis(base)
+    const radius = 512
+    const points = Array.from({ length: frames + hz }, (_, i) => {
+      const distance = speed * (i / hz)
+      const a = Math.min(Math.PI / 2, distance / radius)
+      const remaining = distance - (radius * Math.PI) / 2
+      const x = remaining < 0 ? radius * Math.sin(a) : radius
+      const z = remaining < 0 ? radius * (1 - Math.cos(a)) : radius + remaining
+      const at = i ? fromPlane(plane, c.R, x, z) : base
+      return { at, ground: c.level(at), yaw: Math.PI / 2 + a }
+    })
+    return (i) => {
+      const { at, ground, yaw } = points[i]
+      let hill = ground
+      for (let j = -86; j <= 86; j++)
+        hill = Math.max(hill, points[Math.max(0, i + j)].ground - Math.abs(j) * 1.4)
+      return {
+        at,
+        yaw,
+        height: hill + clearance,
+        phase: 'air',
+        speed: i ? speed : 0,
+        groundSpeed: i ? speed : 0,
+        bank: 0,
+        pitch: 0,
+        thrust: 1,
+        gear: 0,
+        tilt: 0.16,
+        lift: 0.42,
+      }
     }
   }
   function track(c) {
@@ -213,7 +254,7 @@ export async function pairedFlight({
       await new Promise((done) => view.startAtlas(() => done(), 1024))
       view.craft.node.visible = false
     }
-    const pose = track(views[0].c)
+    const pose = (edge ? boundary : track)(views[0].c)
     for (let j = -warm; j < frames; j++) {
       tick = 100 + j + warm
       for (const job of queued) {
@@ -229,14 +270,16 @@ export async function pairedFlight({
         u = 0.54 - 0.44 * Math.sin((j / frames) * Math.PI * 2)
       const dist = 84 + 71 * Math.cos(((3 * j) / frames) * Math.PI) ** 2
       const options = {
-        camera: [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
+        camera: edge
+          ? [-102 * Math.sin(state.yaw), 72, 102 * Math.cos(state.yaw)]
+          : [-dist * Math.sin(a) * Math.cos(u), dist * Math.sin(u), dist * Math.cos(a) * Math.cos(u)],
         target: [0, 0, 0],
-        force: j === -warm,
+        force: !edge && j === -warm,
         cut: j === -warm,
       }
       for (const [i, view] of views.entries()) {
         delayed = i === 0
-        timed(() => view.render(state, 900 + j / hz, options))
+        timed(() => view.render(state, (edge ? 90 : 900) + j / hz, options))
         if (j < 0) continue
         const gl = view.gl.getContext()
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
@@ -247,7 +290,7 @@ export async function pairedFlight({
       }
       if (j >= 0) compare()
     }
-    return { frames, delivered, offset, peak, total, cluster, contrast, over100 }
+    return { frames, delivered, offset, peak, total, cluster, contrast, over100, requests }
   } finally {
     window.Worker = NativeWorker
     for (const view of views) view.dispose()

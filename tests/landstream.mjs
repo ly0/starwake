@@ -70,6 +70,21 @@ await game(
     assert.equal(departure.contrast, departure.frames)
     assert.ok(departure.delivered > 140 && departure.offset[1] < 0.01 && departure.offset[0] < 64)
     assert.ok(departure.peak < 64 && departure.cluster < 16 && departure.total < departure.frames * 2)
+    // A 512 m arc ends on a sheet edge. Even the reference with
+    // next-frame replies used to fall hundreds of metres behind here.
+    const edge = await p.evaluate(pairedFlight, {
+      chart,
+      speed: 510,
+      length: 6120,
+      clearance: 70,
+      edge: true,
+    })
+    console.log({ edge })
+    assert.equal(edge.frames, 1440)
+    assert.equal(edge.contrast, edge.frames)
+    assert.ok(edge.requests.every((n) => n >= 100 && n <= 320))
+    assert.ok(edge.offset[0] < 118 && edge.offset[1] < 0.01)
+    assert.ok(edge.peak <= 100 && edge.cluster < 24 && edge.total <= edge.frames * 3)
     const swell = await p.evaluate(measureSwell)
     console.log({ swell })
     assert.ok(swell.crest[0] > 0.4 && swell.crest[1] > 0.34 && swell.crest[2] > 0.17)

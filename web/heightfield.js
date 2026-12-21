@@ -322,17 +322,22 @@ export const morphLo = 59,
 // and half + r <= 2 * morphLo. Retain a whole cell on both sides to
 // absorb projection roundoff, including on the outermost grid.
 const travel = Math.min(half - morphHi, 2 * morphLo - half) - 1
-export function clipBounds(layers) {
+// A pending request uses the same snapping and borders as the last
+// complete response. Only its footprint can be predicted here.
+export function clipBounds(layers, request) {
   let left = -Infinity,
     right = Infinity,
     top = -Infinity,
     bottom = Infinity
   for (const [i, v] of layers.entries()) {
-    const safe = (travel + (v.border || 0)) * pitch(i)
-    left = Math.max(left, v.x - safe)
-    right = Math.min(right, v.x + safe)
-    top = Math.max(top, v.z - safe)
-    bottom = Math.min(bottom, v.z + safe)
+    const d = pitch(i)
+    const safe = (travel + (v.border || 0)) * d
+    const x = request ? snapped(request.x, d) : v.x
+    const z = request ? snapped(request.z, d) : v.z
+    left = Math.max(left, x - safe)
+    right = Math.min(right, x + safe)
+    top = Math.max(top, z - safe)
+    bottom = Math.min(bottom, z + safe)
   }
   return { left, right, top, bottom }
 }

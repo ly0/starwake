@@ -1,7 +1,7 @@
 import { offsetPoint } from './crust.js'
 import { flightTickMs } from './flightbuffer.js'
 import { renderWindow } from './landreserve.js'
-import { heightCache, gridBasis, planePoint } from './heightfield.js'
+import { heightCache, gridBasis, planePoint, pitch, shift, snapped } from './heightfield.js'
 import { flightLead, clipQueue, clipFocus, flareLead, flightQueueLimit, cruiseLead } from './flightlead.js'
 import {
   forestCache,
@@ -21,6 +21,8 @@ const maxSampleAge = 1.38
 const reserveTime = 1.15
 const tick = flightTickMs / 1000
 const delayedLead = 1.3
+const strip = shift * pitch(0)
+const wingSpeed = 4 * strip
 const normal = { ground: flightQueueLimit, trees: 5, grass: 12 }
 const delayed = { ground: 32, trees: 8, grass: 18 }
 const boosted = { ground: 36, trees: 10, grass: 22 }
@@ -40,6 +42,20 @@ function extend(p, x, z, speed, acceleration, limit, surface, late) {
   const reserve = acceleration ? reserveTime * mean - (surface ? 80 : standSize) : 0
   const wanted = Math.min(limit, Math.max(range + restart, reserve))
   return wanted > range ? [x + (dx * wanted) / range, z + (dz * wanted) / range] : p
+}
+
+// The 16 m grid is the first sheet without extra blocks to crop.
+// If the forecast runs diagonally across a corner, a turn or brake
+// can carry the ship through the adjacent square instead. Keep a
+// second sample two posts inside that edge, in the same delta stream.
+function insideCorner(x, z, [gx, gz], last) {
+  const d = pitch(3)
+  const crosses = (a, b) => snapped(a, d) !== snapped(b, d)
+  const toward = (a, b) => a + Math.max(-2 * d, Math.min(2 * d, b - a))
+  const u = toward(gx, x)
+  const v = toward(gz, z)
+  if (crosses(gx, last.x) && crosses(gz, v)) return [gx, v]
+  if (crosses(gz, last.z) && crosses(gx, u)) return [u, gz]
 }
 
 // Projection and timing are separate. Workers can be behind or deliver
@@ -167,6 +183,16 @@ export function landWindow(c, zone, previous) {
     const fast = speed > cruiseLead
     const width = fast ? 2.5 * tick : 2 * tick
     const ahead = fast ? reserveTime - tick / 2 : reserveTime
+    // The final pair can land across an outer sheet boundary while
+    // the ship is still halfway into the bank. Keep the inside pair
+    // too, leaving the three original slots for the far end and exit.
+    if (!fast && ground.pending() + 5 <= capacity) {
+      for (const cross of [-width, width]) {
+        const a = x + 0.75 * (u * ahead + v * cross)
+        const b = z + 0.75 * (v * ahead - u * cross)
+        if (!ground.has(a, b)) ground.request(a, b, false, capacity)
+      }
+    }
     for (const cross of [-width, width]) {
       const a = x + u * ahead + v * cross,
         b = z + v * ahead - u * cross
@@ -190,7 +216,7 @@ export function landWindow(c, zone, previous) {
       !force && center && (track?.phase === 'air' || finalRange)
         ? clipFocus(x, z, center, track.speed, track.dt)
         : null
-    const [cx, cz] = focus || [x, z]
+    const aim = focus || [x, z]
     if (force) {
       forecast.reset()
       if (detail) stands.reset()
@@ -201,7 +227,7 @@ export function landWindow(c, zone, previous) {
     // displayed mesh. Estimate its velocity in its own tangent plane.
     const air = track?.phase === 'air'
     const stream = !force && track?.dt > 0 && !!(center || air)
-    motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed)
+    motion.step(x, z, stream && track.dt, entry ? 2300 : track?.speed, air && !finalRange ? track.side : 0)
     const end = stream && finalRange && { to: planePoint(plane, c.R, target), range: finalRange }
     // The last reply on one stream may be fast while the other two
     // already see a stall. Use the longest active delay for the same
@@ -248,11 +274,15 @@ export function landWindow(c, zone, previous) {
         ? extend(p, x, z, track.speed, acceleration, limit, source === ground, late)
         : p
     }
+    // Leave at least one full strip beyond the predicted point, or
+    // the distance covered in the next slow reply. If that exceeds
+    // two strips, return to the full sequence of cruise requests.
+    const travel = manual ? (track.speed + (acceleration * delayedLead) / 2) * delayedLead : Infinity
+    const margin = travel <= 2 * strip ? Math.max(strip, travel) : 0
     const reach = entry ? 600 : long ? 712 : late ? 672 : fast ? 640 : cruiseLead
     const [gx, gz] = ahead(ground, terrain, reach)
     const before = held
-    const threshold = 2 * standSize
-    held = manual && coasting && track.speed > threshold ? held + track.dt : 0
+    held = manual && coasting && track.speed > wingSpeed ? held + track.dt : 0
     // Under hard acceleration the next turn can start before the first
     // stalled reply. Preload the sides once as the projected travel
     // crosses the forest apron. Fast replies can follow the turn directly.
@@ -270,8 +300,14 @@ export function landWindow(c, zone, previous) {
       const capacity = air ? slots.ground : 12
       for (let i = 0; i < (entry || air ? 2 : 1); i++) {
         const pending = ground.target()
-        const path = forecast.next(x, z, gx, gz, pending, entry, ground.pending())
+        const count = ground.pending()
+        const path = forecast.next(x, z, gx, gz, pending, entry, count, margin)
         if (!path) break
+        // Reserve the last eight slots for forward progress after a stall.
+        if (late && track.speed > wingSpeed && pending && count <= delayed.ground - 8) {
+          const corner = insideCorner(x, z, path, pending)
+          if (corner) ground.request(...corner, false, capacity)
+        }
         ground.request(...path, false, capacity)
         if (ground.target() === pending) break
       }
@@ -300,7 +336,7 @@ export function landWindow(c, zone, previous) {
     }
 
     drain()
-    terrain = forecast.take(cx, cz, x, z, air ? center : null) || terrain
+    terrain = forecast.take(aim[0], aim[1], x, z, air ? center : null, manual && focus) || terrain
     green = stands.take(x, z) || green
     turf = meadows.take(x, z) || turf
     if (!terrain || (!center && ((detail && !green) || (close && !turf)))) return
@@ -317,8 +353,8 @@ export function landWindow(c, zone, previous) {
       if (detail && Math.hypot(x - green.x, z - green.z) > apron - standSize) return
       if (close && Math.hypot(x - turf.x, z - turf.z) > vergeEdge - vergeReach - vergeSize) return
     }
-    visiblePage = renderWindow(terrain, cx, cz, visiblePage)
-    return { terrain: visiblePage, green, turf, focus: [cx, cz] }
+    visiblePage = renderWindow(terrain, aim[0], aim[1], visiblePage)
+    return { terrain: visiblePage, green, turf, focus: aim }
   }
   function cancel() {
     ground.cancel()

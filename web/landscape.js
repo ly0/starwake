@@ -237,6 +237,7 @@ export async function landscape(canvas, chart, kin) {
         target: state.target,
         auto: state.auto,
         speed,
+        side: follow ? 0 : state.side,
         course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
         dt: first || follow ? 0 : dt,
       },

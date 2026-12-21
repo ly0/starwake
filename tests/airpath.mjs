@@ -22,7 +22,12 @@ const origin = [0, 0],
 const world = { R: 6260000, chart: { air: 1 } }
 const shape = (2 * vergeRings + 1) ** 2
 const original = { Worker: globalThis.Worker, performance: globalThis.performance }
-let now, pending, lag, ordered, peak
+let now,
+  pending,
+  lag,
+  ordered,
+  peak,
+  requested = 0
 let bursts = false
 const longDelays = process.argv.includes('--tails')
 // These tests move only bounds and references. The real blocks and their
@@ -45,6 +50,7 @@ class DelayedWorker {
       payload = { x, z }
     peak[k] = Math.max(peak[k], ++this.outstanding)
     if (!trees) {
+      requested++
       // Same delta contract as heightCache. The queue must apply every
       // intermediate parent movement, even if its image is never shown.
       payload.changes = []
@@ -93,14 +99,16 @@ function deliver(job) {
   return false
 }
 
-function fly(hz, velocity, course, path, stats, radio = false, phase = 0) {
+function fly(hz, velocity, course, path, stats, radio = false, phase = 0, start = origin, cadence = 0) {
   const air = landWindow(world, origin)
   const dt = 1 / hz
   const launch = path === 'boost' && boostTrack(hz, 384, course, velocity)
-  let x = 0,
-    z = 0,
-    center,
-    previous
+  let [x, z] = start
+  let center, previous
+  let yaw = course,
+    rate = 0,
+    side = 0,
+    updates = 0
   pending = []
   // A verified cruise pose can be displayed for several frames during
   // reconnection. The first actual strip must still cover that pose.
@@ -135,6 +143,21 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0) {
         bearing += Math.PI * (1 + Math.tanh(t - 5)) * 0.5
         if (t > 6.3) speed = velocity * (1 - Math.exp(-(t - 6.3) * 0.63))
     }
+    if (cadence) {
+      // Fixed forward speed, alternating A/D, Q/E, or both.
+      // Use the 200 ms steering and jet response from pilotage().
+      const top = Math.max(velocity, 290)
+      const rudder = 1.31 / (1 + (0.73 * velocity) / top)
+      while (i * dt > updates * tick + 1e-8) {
+        const sign = Math.floor(updates / cadence) % 2 ? -1 : 1
+        rate += ((path === 'slide' ? 0 : sign * rudder) - rate) * 0.33
+        yaw += rate * tick
+        side += ((path === 'rudder' ? 0 : sign * top * 0.328) - side) * 0.22
+        updates++
+      }
+      bearing = yaw + Math.atan2(side, velocity)
+      speed = Math.hypot(velocity, side)
+    }
     if (launch) {
       // The flight profile uses north-positive coordinates. The chart
       // is south-positive. Use the interpolated ground speed on the dial.
@@ -158,7 +181,7 @@ function fly(hz, velocity, course, path, stats, radio = false, phase = 0) {
       groundSpeed: speed,
       speed: reverse ? -speed : speed,
     }
-    const track = { phase: pose.phase, dt, speed, course: groundCourse(pose, world) }
+    const track = { phase: pose.phase, dt, speed, side, course: groundCourse(pose, world) }
     const frame = air.sample(at, { track, detail: true, close: true }, center)
     if (!frame) {
       assert.ok(i < 0 && !center, 'Missing terrain during a pass')
@@ -323,6 +346,88 @@ try {
     assert.equal(takeoff.surges, 0)
     assert.ok(takeoff.ground < morphLo * pitch(0))
     assert.ok(peak[0] <= 36 && peak[1] <= 10 && peak[2] <= 22)
+    // The first point of a reconnect can be close to a corner or
+    // exactly on the boundary between two 32 m sheets. Vary the offset
+    // independently of speed, heading, radio cadence and reply order.
+    const edges = counters()
+    const starts = full
+      ? [origin, [121, 254], [512, 127], [-290, 200], [30, -31], [-2080, 2]]
+      : [
+          [512, 127],
+          [-290, 200],
+          [30, -31],
+        ]
+    for (const hz of full ? [24, 60, 120] : [120])
+      for (lag of full ? [110, 475, 820, 1070, 1250] : [110, 1250])
+        for (const start of starts)
+          for (const v of [300, 510])
+            for (const course of full ? [0, 0.58, 1.29, 2.19, 3.6] : [0, 0.58])
+              for (const path of full ? paths : ['straight', 'turn', 'orbit', 'brake'])
+                for (ordered of [true, false])
+                  for (bursts of [true, false]) fly(hz, v, course, path, edges, ordered, 0, start)
+    console.log({ edges })
+    assert.equal(edges.outside, 0)
+    assert.equal(edges.surges, 0)
+    assert.ok(edges.ground < morphLo * pitch(0))
+
+    // Turning back over the same hillside should reuse the compact
+    // footprint, even with a pending reply and a changing forecast.
+    const grove = counters()
+    requested = 0
+    for (const hz of [30, 60])
+      for (lag of [110, 1250])
+        for (const start of [origin, [121, 254]])
+          for (const v of [30, 45, 60, 75, 96])
+            for (const course of [0.12, 2.19])
+              for (const path of paths)
+                for (ordered of [true, false]) fly(hz, v, course, path, grove, ordered, 0, start)
+    console.log({ grove, requested })
+    assert.ok(grove.ground < 1e-6)
+    assert.equal(grove.surges + grove.outside, 0)
+    assert.ok(requested < 18000)
+
+    const steering = counters()
+    const lateral = counters()
+    ordered = true
+    for (const v of [45, 96, 280, 475, 510])
+      for (const path of ['rudder', 'slide', 'bank'])
+        for (lag of [110, 1250])
+          for (const start of [origin, [121, 254]])
+            for (const course of [0, 2.19])
+              for (const cadence of [1, 2, 3, 4, 7, 10, 16])
+                for (bursts of [true, false]) {
+                  const stats = path === 'slide' ? lateral : steering
+                  fly(60, v, course, path, stats, true, 0, start, cadence)
+                }
+    console.log({ steering, lateral })
+    assert.equal(lateral.outside + lateral.surges, 0)
+    // Reversing both controls throughout a 1.25 s stall can still
+    // exhaust the reserve. Count these frames separately from coverage
+    // on the straight boundary and the slow flights above.
+    assert.ok(steering.outside < steering.frames / 1000)
+    assert.ok(steering.ground < 240)
+    assert.equal(steering.surges, 0)
+    // Sweep across the server tick at rates on either side of 60 Hz.
+    // Report the delayed runs separately: flying beyond the fine area
+    // is not the same as a visible discontinuity in the centre.
+    if (full) {
+      const usual = counters(),
+        late = counters()
+      for (const hz of [24, 60, 120])
+        for (lag of [110, 490, 975, 1250])
+          for (const start of [origin, [121, 254], [512, 127]])
+            for (const course of [0, 0.58, 2.19, 4.72])
+              for (const cadence of [1, 2, 3, 4, 7, 10, 16])
+                for (bursts of [true, false])
+                  for (const v of [45, 96, 280, 475, 510])
+                    for (const path of ['rudder', 'slide', 'bank'])
+                      fly(hz, v, course, path, lag > 1000 ? late : usual, true, 0, start, cadence)
+      console.log({ usual, late })
+      assert.equal(usual.surges, 0)
+      assert.ok(late.surges < 24)
+      assert.ok(Math.max(usual.ground, late.ground) < 240)
+      assert.ok(usual.outside + late.outside < (usual.frames + late.frames) / 4000)
+    }
     peak = regular
   }
 } finally {
