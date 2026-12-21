@@ -89,6 +89,8 @@ try {
             ? '#world'
             : '#dialog[open] #content',
     )
+    const light = await game.evaluate(() => sessionStorage.swFieldLight || 'day')
+    assert.equal(light, p.url() === link('landfall') ? sky : 'day')
     return game
   }
   const click = async (f, cmd, word) => {
@@ -102,7 +104,9 @@ try {
     await click(f, 'commit')
     await f.waitForSelector('.ct-veil', { state: 'hidden' })
   }
-  const link = (k) => origin + '/?yard=' + k
+  const sky = process.argv.find((k) => k.startsWith('--sky='))?.slice(6) || 'day'
+  assert.ok(['day', 'dusk', 'night'].includes(sky))
+  const link = (k) => origin + '/?yard=' + k + (k === 'landfall' && sky !== 'day' ? '&sky=' + sky : '')
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
@@ -116,6 +120,10 @@ try {
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
     assert.equal(p.url(), link(k))
+    if (k === 'landfall') {
+      assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), sky)
+      assert.equal(await p.getAttribute('#image', 'src'), '/yard/landfall' + (sky === 'day' ? '' : '-' + sky))
+    } else assert.ok(await p.isHidden('#skies'))
     await shot(k + '-catalog')
     await p.click('#embark')
     const f = await ready()
@@ -217,6 +225,28 @@ try {
               ].includes(course))
           )
             await shot(course + '-' + width)
+          if (course === 'landfall') {
+            assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), 'day')
+            for (const mode of ['dusk', 'night', 'day', 'night']) {
+              await p.locator('#skies [data-sky=' + mode + ']').press('Enter')
+              const suffix = mode === 'day' ? '' : '&sky=' + mode
+              assert.equal(p.url(), origin + '/?yard=landfall' + suffix)
+              assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), mode)
+              assert.equal(
+                await p.getAttribute('#image', 'src'),
+                '/yard/landfall' + (suffix ? '-' + mode : ''),
+              )
+              await p.evaluate(() => document.querySelector('#image').decode())
+              assert.ok(
+                await p.evaluate(() =>
+                  ['html', '#skies', '.launch'].every((selector) => {
+                    const el = document.querySelector(selector)
+                    return el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 2
+                  }),
+                ),
+              )
+            }
+          } else assert.ok(await p.isHidden('#skies'))
           if (width === 1600 && course === 'break') await shot('lights')
         }
       }
@@ -345,7 +375,7 @@ try {
       await finish('silence', room)
     } else {
       const divert = process.argv.includes('--divert')
-      const keys = process.argv.slice(2).filter((x) => x !== '--divert')
+      const keys = process.argv.slice(2).filter((x) => x !== '--divert' && !x.startsWith('--sky='))
       const list = keys.length
         ? keys
         : [

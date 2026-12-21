@@ -1,6 +1,7 @@
 // Check the actual landing deck textures transferred to Chrome. ImageBitmap
 // must be flipped at decode time. The local canvas is flipped by WebGL.
 import assert from 'node:assert/strict'
+import { fieldTest } from './approachlights.mjs'
 import { game } from './harness.mjs'
 import { orbitalAddress } from '../web/reach.js'
 const way = orbitalAddress(0, 10)
@@ -90,6 +91,30 @@ await game(
     assert.equal(result.switched, 3)
     assert.equal(result.uploads, 4)
     assert.ok(result.fallback && result.released)
+    const field = await p.evaluate(fieldTest, chart)
+    console.log({ field })
+    assert.ok(field.sun[0] > 50 && Math.abs(field.sun[1] + 2) < 1e-6 && field.sun[2] < -45)
+    assert.ok(field.counts[0] > 300 && field.counts[1] >= 10)
+    assert.deepEqual(field.modes, [
+      'approach',
+      'clear',
+      'hold',
+      'approach',
+      'approach',
+      'approach',
+      'clear',
+      'parked',
+      'approach',
+      'hold',
+      'hold',
+      'approach',
+      'hold',
+      'approach',
+      'approach',
+    ])
+    assert.ok(field.green > 100 && field.orange > 200 && field.escaped === 0)
+    assert.ok(field.farthest >= 18.2 && field.farthest <= 18.75)
+    assert.ok(field.peak < 120 && field.cells < 16 && field.bright < 30)
   },
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

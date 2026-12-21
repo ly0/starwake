@@ -39,17 +39,22 @@ export function sandpiperMesh() {
   return archive
 }
 
-function alloy(entry) {
+function alloy(entry, wash) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
   material.onBeforeCompile = (p) => {
     p.uniforms.streamAxis = entry.wake
     p.uniforms.shockPower = entry.strength
+    p.uniforms.portDeck = wash?.deck || { value: new T.Vector4(0, 0, 0, 0) }
+    p.uniforms.portTower = wash?.tower || { value: new T.Vector3() }
+    p.uniforms.portHangar = wash?.hangar || { value: new T.Vector3() }
     p.vertexShader =
       'varying vec3 workshop;\n' +
       p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nworkshop=position;')
     p.fragmentShader =
       `uniform vec3 streamAxis;
     uniform float shockPower;
+    uniform vec4 portDeck;
+    uniform vec3 portTower,portHangar;
     varying vec3 workshop;
     float speckle(vec3 p){
       p=fract(p*.1031);p+=dot(p,p.yxz+33.33);
@@ -77,6 +82,29 @@ function alloy(entry) {
       '#include <emissivemap_fragment>',
       `
       #include <emissivemap_fragment>
+      if(portDeck.w>0.){
+        // The landing disk is an extended source. A bright edge on a
+        // turning nacelle or skid belongs to the field, not the camera.
+        vec3 toDeck=(viewMatrix*vec4(portDeck.xyz,1.)).xyz+vViewPosition;
+        vec3 toTower=(viewMatrix*vec4(portTower,1.)).xyz+vViewPosition;
+        vec3 toHangar=(viewMatrix*vec4(portHangar,1.)).xyz+vViewPosition;
+        vec3 eye=normalize(vViewPosition);
+        float dist2=dot(toDeck,toDeck);
+        vec3 up=viewMatrix[1].xyz;
+        float facing=clamp(.37-.63*dot(up,normal),0.,1.);
+        float plate=facing*980./(dist2+950.);
+        vec3 bounced=vec3(.21,.37,.49)*plate;
+        vec3 cold=normalize(toTower);
+        vec3 warm=normalize(toHangar);
+        float c=clamp(dot(cold,normal),0.,1.);
+        float w=clamp(dot(warm,normal),0.,1.);
+        vec3 lustre=reflect(-eye,normal);
+        vec3 rimLight=vec3(.43,.76,1.)*min(1.,5200./(350.+dot(toTower,toTower)));
+        vec3 fillLight=vec3(1.,.69,.37)*min(1.,3500./(350.+dot(toHangar,toHangar)));
+        vec3 soft=diffuseColor.rgb*(bounced+rimLight*c*.73+fillLight*w*.49);
+        vec3 spec=rimLight*pow(max(.0,dot(cold,lustre)),21.)+fillLight*pow(max(.0,dot(warm,lustre)),19.);
+        totalEmissiveRadiance+=portDeck.w*(1.-smoothstep(6400.,40000.,dist2))*(soft+spec*.22);
+      }
       if(shockPower>0.){
          vec3 gas=(viewMatrix*vec4(streamAxis,0.)).xyz;
          float front=max(0.,-dot(normal,gas));
@@ -158,11 +186,11 @@ function jet(burn = { value: 0 }) {
   mat.forceSinglePass = true
   return mat
 }
-export function sandpiper({ rig, pieces, shock }, chart, grain) {
+export function sandpiper({ rig, pieces, shock }, chart, grain, wash) {
   const node = new T.Group()
   node.scale.setScalar(rig.scale)
   const entry = bowShock(node, shock, chart, grain)
-  const steel = alloy(entry),
+  const steel = alloy(entry, wash),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
   const boost = { value: 0.03 }

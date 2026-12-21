@@ -331,6 +331,11 @@ export async function school(game, assets) {
   for (const [key] of courses) {
     assets.set('/yard/' + key, [join(base, 'art', key + '.webp'), 'image/webp'])
   }
+  const routes = new Set(catalog.map((x) => '/?yard=' + x.course))
+  for (const sky of ['dusk', 'night']) {
+    routes.add('/?yard=landfall&sky=' + sky)
+    assets.set('/yard/landfall-' + sky, [join(base, 'art', 'landfall-' + sky + '.webp'), 'image/webp'])
+  }
   return {
     ...game,
     roster: catalog,
@@ -338,6 +343,6 @@ export async function school(game, assets) {
     blueprint,
     receivers,
     attach: await readFile(join(base, 'coach.js'), 'utf8'),
-    routes: new Set(catalog.map((x) => '/?yard=' + x.course)),
+    routes,
   }
 }

@@ -267,6 +267,59 @@ article {
   stroke: currentColor;
   fill: #183140;
 }
+#skies {
+  display: inline-flex;
+  margin-top: 16px;
+  max-width: 100%;
+  gap: 1px;
+  background: #081620da;
+  border: 1px solid #acd3de52;
+}
+#skies button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  color: #c3dbe5;
+  border: 0;
+  padding: 0 clamp(10px, 1.1vw, 19px);
+  gap: 8px;
+  white-space: nowrap;
+  min-height: 40px;
+  background: none;
+}
+#skies svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.35;
+}
+#skies button:hover {
+  background: #7fccd022;
+}
+#skies button[aria-pressed='true'] {
+  color: #a2f6f8;
+  background: #245460a3;
+  box-shadow: inset 0 -2px #7dd7db;
+}
+#skies button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+@media (max-width: 450px) {
+  #skies {
+    display: flex;
+  }
+  #skies button {
+    font-size: 13px;
+    padding: 0 4px;
+    flex: 1;
+    gap: 5px;
+  }
+}
 .title {
   margin: 7% 5% 4%;
   text-shadow: 0 2px 6px #011423;
@@ -553,6 +606,11 @@ form {
     padding: 12px 0 0;
     border-top: 1px solid var(--line);
     gap: 7px;
+  }
+  article:has(#skies:not([hidden])) .launch {
+    order: -1;
+    padding: 0;
+    border: 0;
   }
   #hero {
     min-height: 274px;

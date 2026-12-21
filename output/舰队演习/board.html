@@ -19,6 +19,9 @@ if (window.parent!==window) {
     // game does not add them to the regular pilot picker or localStorage.
     delete sessionStorage.swPending
     sessionStorage.swGuest=event.data.key
+    const light=event.data.light
+    if (light==='night' || light==='dusk') sessionStorage.swFieldLight=light
+    else delete sessionStorage.swFieldLight
     location.replace('/?quick=1')
   })
   request()

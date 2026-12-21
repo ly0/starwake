@@ -68,7 +68,7 @@ export async function landscape(canvas, chart, kin) {
   const edge = new T.DirectionalLight(0xaed9ff, 1.19)
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
-  const craft = sandpiper(hull, chart, assets.grain)
+  const craft = sandpiper(hull, chart, assets.grain, station?.wash)
   const effects = airglow(c, craft)
   scene.add(craft.node, light.target, effects.root)
   const habitats = specs ? herd(c, specs) : null
@@ -330,7 +330,7 @@ export async function landscape(canvas, chart, kin) {
       if (g > 9700 || g < 24) continue
       let pilot = peers.get(link.key)
       if (!pilot) {
-        pilot = sandpiper(hull, chart, assets.grain)
+        pilot = sandpiper(hull, chart, assets.grain, station?.wash)
         scene.add(pilot.node)
         peers.set(link.key, pilot)
       }
@@ -344,7 +344,7 @@ export async function landscape(canvas, chart, kin) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    station?.update(a, h, t, state, options.force)
+    station?.update(a, h, t, state, options.force, skyLevel)
     land.update(a, h, t, !!follow)
     effects.update(state, cam, t, canvas.height, !!follow)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()

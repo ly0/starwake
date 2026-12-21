@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿雾杉谷飞向海湾</h2><p>从林冠上方飞到水面。最细的地形向四周各延伸 128 米，转弯时提前备好接下来的山坡。</p></div>${linkArrow(guide('foothills-295'),'查看低空航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷夜航</h2><p>从雾杉林上空找到塔台，沿蓝色进近线对准 A-01。绿环闭合、仪表确认净空后，放下起落架。</p></div>${linkArrow(guide('nightwatch-296'),'查看进场图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

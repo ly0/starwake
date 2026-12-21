@@ -5,6 +5,7 @@ import { modelRequest } from './modelrequest.js'
 import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
 import { chartMatrix } from './underfoot.js'
+import { lenses, fieldLights } from './approachlights.js'
 import { gravel } from './gravel.js'
 
 let source
@@ -37,7 +38,7 @@ export function portMesh() {
         layer.setIndex(indices)
         const geometry = submesh(layer, 0, indices.length, pivot.clone().divideScalar(rig.scale))
         geometry.scale(rig.scale, rig.scale, rig.scale)
-        pieces.push({ geometry, pivot, name, light })
+        pieces.push({ geometry, pivot, name, light, data: light ? lenses(geometry, name === 'radar') : null })
       }
       layers.forEach((g) => g.dispose())
       return pieces
@@ -67,12 +68,13 @@ export function surveyPort(c, pieces, upload) {
   root.add(group)
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
   steel.onBeforeCompile = (s) => {
+    s.uniforms.night = field.night
     s.uniforms.scree = { value: gravel() }
     s.vertexShader =
       'varying vec3 factory;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n factory=position;')
     s.fragmentShader =
-      'uniform sampler2D scree; varying vec3 factory;\n' +
+      'uniform float night; uniform sampler2D scree; varying vec3 factory;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -88,17 +90,40 @@ export function surveyPort(c, pieces, upload) {
       diffuseColor.rgb*=.61+.39*smoothstep(.02,2.5,factory.y);
     `,
       )
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `      #include <emissivemap_fragment>
+      vec2 q=factory.xz;
+      vec3 wash=vec3(.0);
+      if(night>.001){
+        float tower=length(q-vec2(-76.,-38.));
+        float head=1.-smoothstep(2.6,7.,abs(factory.y-31.));
+        wash+=vec3(.18,.54,.84)*(1.-smoothstep(13.,17.,tower))*(.145+.85*head);
+        vec2 door=(q-vec2(60.,-42.))*vec2(.54,1.);
+        float gate=exp2(-.023*dot(door,door));
+        wash+=vec3(.95,.54,.19)*gate*(.12+.88*smoothstep(.0,11.,factory.y));
+        vec2 dish=q-vec2(.0,-90.);
+        wash+=vec3(.32,.53,.97)*(.31+.23*smoothstep(12.,22.,factory.y))*exp2(-.004*dot(dish,dish));
+        vec2 pier=q-vec2(-67.,36.);
+        wash+=vec3(.23,.52,.74)*.48*exp2(-.012*dot(pier,pier));
+        wash+=vec3(.17,.52,.81)*.41*exp2(-.19*abs(length(q)-36.));
+        totalEmissiveRadiance+=night*wash*diffuseColor.rgb;
+      }
+`,
+    )
   }
   const lights = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.7, 1.54, 1.31) })
   const rotor = []
-  for (const { geometry, pivot, name, light } of pieces) {
+  const paint = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.19, roughness: 0.79 })
+  const field = fieldLights(c, paint)
+  for (const { geometry, pivot, name, light, data } of pieces) {
     const mesh = new T.Mesh(geometry, light ? lights : steel)
     mesh.position.copy(pivot)
     if (name === 'radar') rotor.push(mesh)
     mesh.castShadow = mesh.receiveShadow = !light
+    if (data) field.connect(mesh, data)
     group.add(mesh)
   }
-  const paint = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.19, roughness: 0.79 })
   const deck = new T.Mesh(new T.CircleGeometry(33.23, 144), paint)
   deck.position.y = 4.399
   deck.rotation.x = -Math.PI * 0.5
@@ -180,7 +205,13 @@ export function surveyPort(c, pieces, upload) {
     const dest = destination(state)
     return prepare(state.height < 18100 && near >= 0 ? near : dest >= 0 ? dest : near)
   }
-  function update(at, h, t, state, force) {
+  const wash = {
+    deck: { value: new T.Vector4(0, 0, 0, 0) },
+    tower: { value: new T.Vector3() },
+    hangar: { value: new T.Vector3() },
+  }
+  function update(at, h, t, state, force, skyLevel = 1) {
+    wash.deck.value.w = 0
     root.visible = false
     const near = h < 42000 ? closest(at, 31000) : -1
     const i =
@@ -192,13 +223,19 @@ export function surveyPort(c, pieces, upload) {
     }
     if (i < 0 || i !== live) return
     const site = c.chart.sites[i]
+    field.update(i, state, at, skyLevel)
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
+    wash.deck.value.set(0, site.h + 4.4, 0, 1).applyMatrix4(root.matrix)
+    wash.deck.value.w = 1 - skyLevel
+    wash.tower.value.set(-76, site.h + 31, -38).applyMatrix4(root.matrix)
+    wash.hangar.value.set(60, site.h + 11, -42).applyMatrix4(root.matrix)
     root.matrixWorldNeedsUpdate = true
     for (const mesh of rotor) mesh.rotation.y = t * 0.67
   }
   return {
     root,
+    wash,
     prime,
     update,
     dispose() {
@@ -206,6 +243,7 @@ export function surveyPort(c, pieces, upload) {
       cancel()
       steel.dispose()
       lights.dispose()
+      field.dispose()
       closePaint(paint.map)
       paint.dispose()
       deck.geometry.dispose()

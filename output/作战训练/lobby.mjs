@@ -63,7 +63,7 @@ export async function openLobby(port=8793) {
       return send(res,403,{error:'仅限本机访问。'})
     if (closing) return send(res,503,{error:'演习入口正在关闭。'})
     if (req.method==='GET') {
-      if (req.url==='/status') return send(res,200,{service:type,edition:'0.295.0',scenarios:game.catalog.length,workshops:academy.catalog.length})
+      if (req.url==='/status') return send(res,200,{service:type,edition:'0.296.0',scenarios:game.catalog.length,workshops:academy.catalog.length})
       if (/^\/\?plan=(?:[1-9]|1\d|2[0-6])$/.test(req.url)) req.url='/'
       if (academy.routes.has(req.url)) req.url='/academy.html'
       return pages.handle(req,res)

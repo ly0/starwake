@@ -37,6 +37,16 @@ await game(
     assert.equal(check[0].other, check[1].id)
     assert.equal(check[0].visits, 1)
     assert.equal(check[1].visits, 0)
+    const signal = ({ p }) =>
+      p.evaluate(async () => {
+        const { deckSignal } = await import('./approachlights.js')
+        const { Crust } = await import('./crust.js')
+        const d = messages.self.descent
+        const c = new Crust(messages.descentChart.chart)
+        return deckSignal(c, 0, d, d.at)
+      })
+    assert.equal(await signal(a), 'parked')
+    assert.equal(await signal(b), 'hold')
     const review = b.p.locator('.da-keyline [data-air=gear]')
     assert.match(await review.getAttribute('aria-label'), /占用/)
     assert.match(await review.innerText(), /复核/)
@@ -60,8 +70,10 @@ await game(
     await a.p.keyboard.press('x')
     await b.wait(() => !messages.self.descent.risk)
     assert.equal(await review.getAttribute('aria-label'), '着陆')
+    assert.equal(await signal(b), 'clear')
     await b.p.keyboard.press('f')
     await b.wait(() => messages.self.descent?.phase === 'ground')
+    assert.equal(await signal(b), 'parked')
     await b.snapshot('cleared')
     console.log('PASS shared arrival, mutual transponders, protected pad, release, separate log')
   },

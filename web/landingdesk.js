@@ -16,6 +16,7 @@ import { pageMap, planetMap } from './flightatlas.js'
 import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './crust.js'
+import { exerciseSky } from './fieldsky.js'
 import { flightBuffer } from './flightbuffer.js'
 import { acceptsControls, flightHold } from './flightprogram.js'
 
@@ -396,8 +397,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (m.type !== 'descentChart' || m.chart.sector !== seat.sector || m.chart.way !== seat.way) return
     waiting = false
     const first = !plan
-    plan = m
-    const c = m.chart
+    const training = window.parent !== window && sessionStorage.swGuest
+    plan = training ? exerciseSky(m, sessionStorage.swFieldLight) : m
+    const c = plan.chart
     if (first) {
       slot = available(m, 0) ? 0 : 3
       hangar = preview(c)

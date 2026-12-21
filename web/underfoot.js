@@ -73,6 +73,27 @@ vec3 layers(vec2 p){
 float reliefWave(float a){
  return sin(a)*(1.-smoothstep(.58,2.8,fwidth(a)));
 }
+  // Recessed lamps on the shoulder, floodlights over the two open
+  // hangar doors, mast and service access. Use the station axes on
+  // the receiving surface so the pools stay put during a rebase.
+  float footprint2(vec2 p){return dot(p,p);}
+  vec3 nightApron(vec2 p){
+    float radius=length(p);
+    vec2 v=p/max(.01,radius);
+    float c=v.x*(4.*v.x*v.x-3.);
+    c=2.*c*c-1.;
+    float sectors=.61+.39*(2.*c*c-1.);
+    float ledge=abs(radius-36.5);
+    float spill=exp2(-.018*ledge*ledge)*smoothstep(35.,37.,radius);
+    vec3 ramp=mix(vec3(.36,.81,1.),vec3(1.,.62,.27),sectors);
+    vec3 wash=ramp*(.40+.34*sectors)*spill;
+    wash+=vec3(.18,.34,.61)*exp2(-.0028*footprint2(p-vec2(-76.,-38.)));
+    wash+=vec3(.24,.57,.63)*exp2(-.008*footprint2(p-vec2(-68.,33.)));
+    wash+=vec3(.34,.58,.93)*exp2(-.009*footprint2(p-vec2(0.,-77.)));
+    wash+=vec3(.74,.33,.095)*exp2(-.007*footprint2(p-vec2(83.,16.)));
+    wash+=vec3(.91,.59,.22)*exp2(-.005*footprint2((p-vec2(59.,-42.))*vec2(1.,1.7)));
+    return wash*(1.-smoothstep(95.,120.,radius));
+  }
 float serviceRoad(vec2 p, vec2 a, vec2 b){
   vec2 step=b-a;
   return length(p-a-step*clamp(dot(p-a,step)/dot(step,step),0.,1.));
@@ -274,6 +295,10 @@ function bedMaterial(shared) {
       .replace(
         '#include <emissivemap_fragment>',
         `
+          if(dot(pathXZ,pathXZ)<14400. && daylight.y<.372){
+             float night=1.-smoothstep(-.238,.372,daylight.y);
+             totalEmissiveRadiance+=nightApron(pathXZ)*soilColor.albedo*night*(1.-survey);
+          }
           if(kind==2.){
              totalEmissiveRadiance+=vec3(1.,.155,.016)*soilColor.glow*(1.-smoothstep(312.,3200.,length(vViewPosition)));
           }

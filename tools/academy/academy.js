@@ -12,7 +12,16 @@ let ticket = '',
   catalog = [],
   lastStep = 0,
   heartbeat = false
-const requested = new URL(location.href).searchParams.get('yard')
+const query = new URL(location.href).searchParams
+const requested = query.get('yard')
+const watches = one('#skies')
+const lightNames = { day: '白昼', dusk: '暮光', night: '夜航' }
+const landfallNotes = {
+  dusk: '恒星刚落到雾杉谷的山脊后面。沿蓝色弧线对准 A-01，等绿环合拢、仪表确认净空，再放下起落架。',
+  night: '从白鹿径 VI 的夜面进近。蓝弧标出着陆区，琥珀色叉号提示暂缓着陆。等绿环合拢、仪表确认净空后按 F。',
+}
+let light =
+  requested === 'landfall' && ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
 const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 const message = (e) => {
   one('#notice').hidden = false
@@ -81,11 +90,30 @@ function render() {
     list.append(entry)
   }
 }
+function showLight() {
+  const { course, plan } = selected
+  const flight = course === 'landfall'
+  const alternate = flight && light !== 'day'
+  const source = '/yard/' + course + (alternate ? '-' + light : '')
+  history.replaceState(null, '', '/?yard=' + course + (alternate ? '&sky=' + light : ''))
+  document.title = plan.name + (alternate ? ' · ' + lightNames[light] : '') + ' · 军团演习 · 星潮'
+  watches.hidden = !flight
+  for (const b of watches.children) b.setAttribute('aria-pressed', String(b.dataset.sky === light))
+  if (one('#image').getAttribute('src') !== source) one('#image').src = source
+  one('#mission').textContent = plan.name + (alternate ? ' · ' + lightNames[light] : '')
+  one('#story').textContent = alternate ? landfallNotes[light] : plan.story
+}
+for (const b of watches.children)
+  b.onclick = () => {
+    if (active || pending || selected.course !== 'landfall') return
+    light = b.dataset.sky
+    showLight()
+  }
 function pick(card) {
   selected = card
   const { plan, course } = card
-  history.replaceState(null, '', '/?yard=' + course)
-  document.title = plan.name + ' · 军团演习 · 星潮'
+  if (course !== 'landfall') light = 'day'
+  showLight()
   for (const b of one('#courses').children) {
     if (b.dataset.course === course) b.setAttribute('aria-current', 'true')
     else b.removeAttribute('aria-current')
@@ -97,12 +125,9 @@ function pick(card) {
       : ['dew', 'cordon', 'cask'].includes(course)
         ? '青鸟峭壁'
         : '霜降峰') + ' · 北辰航路署'
-  one('#image').src = '/yard/' + course
   one('#time').textContent = plan.time
   one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
   one('#title').textContent = plan.name
-  one('#story').textContent = plan.story
-  one('#mission').textContent = plan.name
   for (const sel of ['#instructions', '#walk ol']) {
     one(sel).replaceChildren(
       ...plan.steps.map((label) => {
@@ -295,7 +320,10 @@ addEventListener('message', (e) => {
   if (!active || e.origin !== active.origin || e.source !== frame.contentWindow) return
   const m = e.data
   if (m?.type === 'flight-ready') {
-    e.source.postMessage({ type: 'flight-seat', key: active.pass }, active.origin)
+    e.source.postMessage(
+      { type: 'flight-seat', key: active.pass, light: selected.course === 'landfall' ? light : 'day' },
+      active.origin,
+    )
   } else if (
     m?.type === 'yard-step' &&
     m.exercise === active.id &&

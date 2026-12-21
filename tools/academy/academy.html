@@ -13,9 +13,7 @@
     <div class="notice" role="alert" id="notice" hidden><span></span> <a href="">重新连接</a></div>
     <main id="port">
       <header>
-        <a class="brand" href="/"
-          ><img src="/logo.svg" alt="星潮" /><b>星潮</b><small>STARWAKE</small></a
-        >
+        <a class="brand" href="/"><img src="/logo.svg" alt="星潮" /><b>星潮</b><small>STARWAKE</small></a>
         <nav aria-label="训练科目">
           <a href="/">作战训练</a><a href="?yard=cast" aria-current="page" id="here">军团演习</a>
         </nav>
@@ -46,6 +44,24 @@
               <samp id="index"></samp>
               <h1 id="title">军团演习</h1>
               <p id="story">正在读取科目…</p>
+              <div id="skies" role="group" aria-label="演习光照" hidden>
+                <button type="button" data-sky="day" aria-pressed="true">
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="3.7" />
+                    <path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2" /></svg
+                  >白昼
+                </button>
+                <button type="button" data-sky="dusk" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 12a5 5 0 0 1 10 0M10 1v3M3 5l2 2m12-2-2 2M1 13h18M5 16h10" /></svg
+                  >暮光
+                </button>
+                <button type="button" data-sky="night" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M9 2a8 8 0 1 0 9 10A8 8 0 0 1 9 2ZM15 2v6m-3-3h6" /></svg
+                  >夜航
+                </button>
+              </div>
             </div>
           </div>
           <div class="below">
@@ -61,9 +77,7 @@
           </div>
         </article>
       </div>
-      <footer>
-        <span>岸灯航运共同体　/　航路训练处</span><span>可收藏单个科目 · 刷新继续本场</span>
-      </footer>
+      <footer><span>岸灯航运共同体　/　航路训练处</span><span>可收藏单个科目 · 刷新继续本场</span></footer>
     </main>
     <div id="stage" hidden>
       <div class="strip">
@@ -101,8 +115,7 @@
       <h2>结束本场演习</h2>
       <p>本场演习中的舰船、设施和进度将清除。</p>
       <form method="dialog">
-        <button value="cancel" autofocus>继续演习</button
-        ><button value="exit" id="confirm">确认离场</button>
+        <button value="cancel" autofocus>继续演习</button><button value="exit" id="confirm">确认离场</button>
       </form>
     </dialog>
   </body>
