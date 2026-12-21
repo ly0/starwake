@@ -41,6 +41,59 @@ export function flightBlend(a, b, t) {
   return i
 }
 
+// Bearings use local north, which itself turns along a great circle.
+// Transport the reference into the new tangent before measuring a rudder
+// change. In particular a pole crossing can flip the compass by 180°
+// while the hull and the chase camera continue straight ahead.
+function transportBearing(from, to) {
+  const half = headingDelta(to[1], from[1]) * 0.5
+  return (
+    2 *
+    Math.atan2(
+      Math.sin((from[0] + to[0]) * 0.5) * Math.sin(half),
+      Math.cos((from[0] - to[0]) * 0.5) * Math.cos(half),
+    )
+  )
+}
+function turn(a, b) {
+  return headingDelta(b.yaw, a.yaw + transportBearing(a.at, b.at))
+}
+
+// Each step is an angle swept in one server tick. Estimate the rate
+// at its end from the two preceding intervals. Keep a small positive
+// fraction when slowing so that the view cannot stop early or rewind.
+function endRate(step, prior) {
+  return step === 0 ? 0 : step * Math.min(1.5, Math.max(0.1, 1.5 - (0.5 * prior) / step))
+}
+function sweep(step, prior, older, t) {
+  if (Math.abs(step) < 1e-10 || !Number.isFinite(prior + older)) return step * t
+  const start = Math.max(0, endRate(prior, older) / step)
+  const end = endRate(step, prior) / step
+  // A hard brake can leave too little angle for a monotone cubic.
+  // Integrate a linear slowdown then coast at the end rate. The area
+  // under both pieces is exactly one interval, with no overshoot.
+  if (start > 2.5) {
+    const duration = (2 * (1 - end)) / (start - end)
+    const brake = Math.min(t / duration, 1)
+    return step * (end * t + (1 - end) * brake * (2 - brake))
+  }
+  return step * (t + t * (1 - t) * ((1 - t) * (start - 1) - t * (end - 1)))
+}
+function attitude(view, prev, old, a, b, t) {
+  if (a.phase !== 'air' || b.phase !== 'air') return
+  const origin = a.yaw + transportBearing(a.at, view.at)
+  const delta = turn(a, b)
+  if (!prev || b.tick !== a.tick + 1) {
+    view.yaw = origin + delta * t
+    return
+  }
+  view.yaw = origin + sweep(delta, prev.yaw, old.yaw, t)
+  for (const key of ['pitch', 'bank']) {
+    if (!Number.isFinite(a[key]) || !Number.isFinite(b[key])) continue
+    view[key] = a[key] + sweep(b[key] - a[key], prev[key], old[key], t)
+  }
+}
+
 // The grid advances every 200 ms. Anchor playback to the simulation
 // tick, then absorb small variations in the time each packet arrives.
 // Every pose is bounded by two received samples. Commands and touchdown
@@ -49,10 +102,22 @@ const period = 200,
   reserve = 42
 export function flightBuffer() {
   const frames = []
-  let origin, lastPacket, shown, cursor
+  let origin, lastPacket, shown, cursor, previousTurn, olderTurn
   function clear() {
     frames.length = 0
     cursor = shown = origin = lastPacket = undefined
+    previousTurn = olderTurn = undefined
+  }
+  // Save only the two last measured rotations. Never wait for an
+  // extra sample, and never smooth across a missed tick or a landing.
+  function advance() {
+    const a = frames.shift()
+    const b = frames[0]
+    olderTurn = previousTurn
+    previousTurn =
+      a.phase === 'air' && b.phase === 'air' && b.tick === a.tick + 1
+        ? { yaw: turn(a, b), pitch: b.pitch - a.pitch, bank: b.bank - a.bank }
+        : undefined
   }
   function record(sample, time) {
     const tail = frames.at(-1)
@@ -67,7 +132,7 @@ export function flightBuffer() {
     else origin += Math.min(4, Math.max(-4, (zero - origin) * 0.09))
     lastPacket = time
     frames.push(sample)
-    if (frames.length > 7) frames.shift()
+    if (frames.length > 7) advance()
   }
   function pose(now) {
     if (!frames.length) return
@@ -83,10 +148,13 @@ export function flightBuffer() {
       cursor = Math.min(latest.tick, cursor + step * rate)
     }
     shown = now
-    while (frames.length > 1 && cursor >= frames[1].tick) frames.shift()
+    while (frames.length > 1 && cursor >= frames[1].tick) advance()
     const [a, b] = frames
     if (!b || cursor <= a.tick) return a
-    return flightBlend(a, b, (cursor - a.tick) / (b.tick - a.tick))
+    const t = (cursor - a.tick) / (b.tick - a.tick)
+    const view = flightBlend(a, b, t)
+    attitude(view, previousTurn, olderTurn || previousTurn, a, b, t)
+    return view
   }
   return { clear, record, pose }
 }

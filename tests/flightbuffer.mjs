@@ -2,7 +2,7 @@
 // video clock. Include a longitude wrap and a turn through +/- pi.
 import assert from 'node:assert/strict'
 import { flightBuffer, flightBlend } from '../web/flightbuffer.js'
-import { headingDelta } from '../web/crust.js'
+import { headingDelta, offsetPoint, rangeBearing } from '../web/crust.js'
 
 const radius = 7964000
 const start = Math.PI - 0.00032
@@ -99,3 +99,145 @@ console.log('Hz, loss, minimum, maximum, earlier maximum (m/s), held frames')
 for (const hz of [30, 60, 90, 120, 144]) {
   console.log(replay(hz), replay(hz, true))
 }
+
+// A steady great-circle course through either pole changes the compass
+// heading by half a turn without changing the direction of the aircraft.
+function meridian(from, dx, dy, r) {
+  const destination = offsetPoint(from, 900 * dx, 900 * dy, r)
+  const packet = (tick) => {
+    const at = offsetPoint(from, tick * dx * 24, tick * dy * 24, r)
+    const yaw = rangeBearing(at, destination, r).az
+    return { at, yaw, tick, ref: 7, phase: 'air', bank: 0, pitch: 0, height: 114 }
+  }
+  const motion = flightBuffer()
+  let worst = 0,
+    legacy = 0
+  const packets = Array.from({ length: 18 }, (_, i) => packet(i))
+  for (let frame = 0; frame < 16 * 24; frame++) {
+    const tick = Math.floor(frame / 24)
+    if (!frame) motion.record(packets[0], 0)
+    if (frame % 24 === 0) motion.record(packets[tick + 1], (tick + 1) * 200)
+    const pose = motion.pose(242 + (frame * 1000) / 120)
+    const direct = flightBlend(packets[tick], packets[tick + 1], (frame % 24) / 24)
+    const course = rangeBearing(pose.at, destination, r).az
+    worst = Math.max(worst, Math.abs(headingDelta(pose.yaw, course)))
+    legacy = Math.max(legacy, Math.abs(headingDelta(direct.yaw, course)))
+  }
+  assert.ok(worst < 1e-7, String(worst))
+  return legacy
+}
+for (const r of [64000, 9663000, 82000000]) {
+  for (const sign of [-1, 1]) {
+    const pole = [sign * (Math.PI / 2 - 132 / r), Math.PI - 0.000001]
+    assert.ok(meridian(pole, 0, sign, r) > 1.3)
+    meridian(pole, 0.01, sign, r)
+    meridian([0.73, sign * (Math.PI - 0.000001)], sign, 0.3, r)
+  }
+}
+
+function between(x, y, z) {
+  assert.ok(y >= Math.min(x, z) - 1e-9 && y <= Math.max(x, z) + 1e-9, JSON.stringify([x, y, z]))
+}
+// Start with a real 5 Hz steering response, reverse the rudder under
+// thrust, then include instant stops and very short residual turns.
+function reversing(hz) {
+  const motion = flightBuffer()
+  const frames = [],
+    ticks = 136
+  let velocity = 0,
+    yaw = Math.PI - 0.14,
+    bank = 0
+  for (let tick = 0; tick <= ticks; tick++) {
+    const turn = tick < 6 || tick > 115 ? 0 : tick % 18 < 9 ? 1 : -1
+    velocity += (turn * 1.16 - velocity) * 0.33
+    yaw = headingDelta(yaw + (tick < 125 ? velocity * 0.2 : tick % 3 === 1 ? 1e-9 : 0), 0)
+    bank += (-0.45 * velocity - bank) * 0.25
+    frames.push(
+      Object.freeze({
+        ...packet(tick),
+        phase: 'air',
+        yaw,
+        bank,
+        pitch: Math.sin(tick * 0.37) * 0.23,
+        height: 135 + Math.sin(tick * 0.124) * 39,
+        speed: Math.max(0, Math.min(300, (124 - tick) * 30)),
+        groundSpeed: tick < 115 ? 300 : 0,
+      }),
+    )
+  }
+  let last,
+    priorSpeed,
+    priorLinear,
+    peak = 0,
+    before = 0,
+    lastTurn
+  let updates = 0
+  for (let j = 0; j < (ticks * hz) / 5; j++) {
+    const step = (j * 5) / hz
+    const tick = Math.floor(step)
+    const t = step - tick
+    const a = frames[tick],
+      b = frames[tick + 1]
+    if (!j) motion.record(a, 0)
+    if (!t) {
+      motion.record(b, 200 * b.tick)
+      if (tick % 7 === 3) motion.record({ ...b }, 200 * b.tick + 6)
+    }
+    const q = motion.pose(242 + (j * 1000) / hz)
+    const line = flightBlend(a, b, t)
+    const angle = headingDelta(q.yaw, a.yaw)
+    const complete = headingDelta(b.yaw, a.yaw)
+    between(0, angle, complete)
+    for (const key of ['pitch', 'bank']) between(a[key], q[key], b[key])
+    for (const key of ['speed', 'groundSpeed', 'height']) close(line[key], q[key])
+    close(metres(q), metres(line))
+    close(metres(q.life[0]), metres(line.life[0]))
+    close(metres(q.traffic[0]), metres(line.traffic[0]))
+    if (!t) {
+      close(angle, 0)
+      close(q.pitch, a.pitch)
+      close(q.bank, a.bank)
+      lastTurn = 0
+    }
+    between(lastTurn, angle, complete)
+    lastTurn = angle
+    if (last) {
+      const speed = headingDelta(q.yaw, last.q.yaw) * hz
+      const linear = headingDelta(line.yaw, last.line.yaw) * hz
+      if (priorSpeed != null) {
+        peak = Math.max(peak, Math.abs(speed - priorSpeed))
+        before = Math.max(before, Math.abs(linear - priorLinear))
+      }
+      priorSpeed = speed
+      priorLinear = linear
+    }
+    last = { q, line }
+    updates++
+  }
+  assert.ok(peak < before * (0.18 + 15 / hz), JSON.stringify({ hz, peak, before }))
+  return { hz, updates, peak, before }
+}
+console.log('Continuous turns', [30, 60, 90, 120, 240].map(reversing))
+
+// A gap, a pilot change and a new flight must not replay old angular rates.
+const air = (tick, yaw, ref = 8) => ({ ...packet(tick, ref), phase: 'air', yaw })
+const skipped = flightBuffer()
+for (const [tick, yaw] of [
+  [0, 0],
+  [1, 0.3],
+  [2, 0.36],
+  [4, 0.49],
+  [5, 0.7],
+]) {
+  skipped.record(air(tick, yaw), tick * 200)
+}
+close(skipped.pose(842).yaw, 0.425)
+close(skipped.pose(1142).yaw, 0.595)
+skipped.record(air(0, 2.6, 77), 1500)
+skipped.record(air(1, 2.75, 77), 1700)
+close(skipped.pose(1842).yaw, 2.675)
+skipped.clear()
+skipped.record({ ...air(4, 0), phase: 'lift' }, 800)
+skipped.record(air(5, 0.2), 1000)
+skipped.record(air(6, -0.1), 1200)
+close(skipped.pose(1342).yaw, 0.05)
