@@ -547,7 +547,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
         view.c,
         state,
         (k) => choose(k),
-        ([x, y]) => blocked() || call('point', { x, y }),
+        ([x, y]) => {
+          if (blocked()) return false
+          if (observer) follow()
+          call('point', { x, y })
+          return true
+        },
         maps,
       )
     }

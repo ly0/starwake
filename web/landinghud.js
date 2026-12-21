@@ -335,7 +335,7 @@ function finder(frame, plan, hits) {
       }
       ctx.restore()
     }
-    if (!s.recall && selected === s.target) pin(s.target, s.focus.at, s.focus.h, label(plan, s.target), true)
+    if (!s.recall && selected === s.target) pin(s.target, s.focus.at, s.focus.h, label(plan, s.target, s.mark), true)
     for (let k = 0; k < 13; k++)
       if ((k < 3 || k >= 8) && available(plan, k) && s.target !== k) {
         const q = k < 3 ? plan.chart.sites[k] : plan.chart.samples[k - 8]
@@ -450,7 +450,7 @@ export function landingHUD(box, plan) {
     bar('.da-band', abs(s.throttle))
     bar('.da-heat', s.heat / 100)
     $('.da-heat').classList.toggle('hot', s.hot || s.heat > 84)
-    put('label', s.recall ? '归还登陆舰' : label(plan, s.target))
+    put('label', s.recall ? '归还登陆舰' : label(plan, s.target, s.mark))
     put('distance', s.recall ? '' : range(s.distance))
     put('type', s.recall ? '母舰会合' : badge(s.target) + '　' + kindOf(s.target))
     put(

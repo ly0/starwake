@@ -254,6 +254,15 @@ const sampleSurface = `
    float survey=smoothstep(1260.,4930.,length(vViewPosition));
    if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
+   float shoreline=0.;
+   if(kind==0.||kind==7.){
+      // Dark waterlogged sediment follows the same irregular beach in
+      // both renderers. The wet strip is narrower on steep shores.
+      float salt=ridge(place.xz*.87)+.43*ridge(place.xz*3.67);
+      if(formerWeight>0.)salt=mix(salt,ridge(formerPlace.xz*.87)+.43*ridge(formerPlace.xz*3.67),formerWeight);
+      shoreline=(1.-smoothstep(.31,3.91,bed.x+salt*2.-1.4))*smoothstep(-9.,-1.3,bed.x);
+      diffuseColor.rgb*=1.-vec3(.43,.34,.25)*shoreline;
+   }
 `
 const perturb = `
   vec3 slope=normalMatrix*soilColor.relief;
@@ -295,6 +304,11 @@ function bedMaterial(shared) {
       .replace('void main() {', strata + '\nvoid main() {')
       .replace('#include <map_fragment>', sampleSurface)
       .replace('#include <normal_fragment_maps>', perturb)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.31,shoreline);`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `
@@ -680,6 +694,7 @@ export function terrainRing(c, light, props, grass) {
     root,
     update,
     shade,
+    surface: water && c.terrain !== 2 ? { material: water, last: sheets.lastSheet } : null,
     prime: sheets.prime,
     prefetch: sheets.prefetch,
     ready: sheets.ready,

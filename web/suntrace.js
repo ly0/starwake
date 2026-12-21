@@ -1,5 +1,6 @@
 // Top-left screen coordinates, metres relative to the eye. The source
 // depth is logarithmic, including the aircraft, canopy and distant hills.
+import { waterOptics } from './wateroptics.js'
 const frame = `
 struct Frame {
   extent:vec4f,
@@ -13,6 +14,10 @@ struct Frame {
   planet:vec4f,
   site:vec4f,
   basis:vec4f,
+  origin:vec4f,
+  east:vec4f,
+  south:vec4f,
+  pole:vec4f,
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var rangeMap:texture_2d<f32>;
@@ -187,6 +192,7 @@ export const print =
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;
 @group(0) @binding(4) var hazeMap:texture_2d<f32>;
+${waterOptics}
 @vertex fn vertex(@builtin(vertex_index) k:u32)->@builtin(position) vec4f{
   return vec4f(vec2f(f32((k<<1u)&2u),f32(k&2u))*2.-1.,0.,1.);
 }
@@ -208,7 +214,7 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
 }
 @fragment fn fragment(@builtin(position) at:vec4f)->@location(0) vec4f{
   let p=vec2i(at.xy);
-  let source=textureLoad(colorMap,p,0).rgb;
+  var source=textureLoad(colorMap,p,0).rgb;
   let depth=depthAt(p);
   let v=normalize(sight(at.xy));
   var occ=vec3f(0.);
@@ -216,6 +222,12 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
     occ=textureLoad(shadeMap,p,0).xyz;
   }else{
     occ=resolve(shadeMap,(at.xy-1.5)*.5,depth,.043);
+  }
+  if(f.forward.w>.001 && depth<10240.){
+    let before=textureLoad(surfaceMap,p,0).rgb;
+    let sea=water(at.xy,depth,before);
+    source=saturate(source+(sea.rgb-before)*sea.w);
+    occ*=1.-.91*sea.w;
   }
   let fog=resolve(hazeMap,(at.xy-.5*f.up.w-.5)/f.up.w,depth,.013);
   let cone=clamp(dot(f.sun.xyz,v),-1.,1.);

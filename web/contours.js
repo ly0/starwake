@@ -326,6 +326,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     return origin
   }
   return {
+    lastSheet: tiles.at(-1)?.lake,
     update,
     prefetch(at, h, track, rejoin = false) {
       if (!origin || typeof Worker === 'undefined') return

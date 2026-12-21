@@ -1,6 +1,7 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
+import { coastFix, isWaterWorld, coastMark, rememberCoast } from './coastfix.js'
 import { anchored } from './mapframe.js'
 import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './crust.js'
 import {
@@ -19,13 +20,15 @@ import {
 export function pageMap(plan, state) {
   const btn = (id, name) => `<button data-air="proj-${id}">${name}</button>`
   const local = available(plan, 0)
+  const shore = local && isWaterWorld(plan.chart)
   return `<main class="da-sheet da-atlas">
  <div class="da-sheet-head"><h2>${icon('planet', 22)}　${esc(plan.chart.name)}</h2>${action('hide', '收起', 'close', 'L')}</div>
  <div class="da-split">
   <section class="da-plates">
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : ''}</div>
    <section>${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
-   <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span></div>
+   <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
+   ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button><output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
   <aside><div class="da-fixhead">导航目标 <small>大圆距离</small></div>
@@ -117,6 +120,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   const canvas = q('.da-map canvas'),
     ctx = canvas.getContext('2d')
   const cursor = q('.da-map span')
+  const shore = q('[data-air=shore]')
+  const status = q('.da-sights output')
+  let coastal = false,
+    failed = false
   const maps = shared || chartCache(crust)
   let state = initial,
     grab,
@@ -161,6 +168,22 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     rerender()
   }
   function command(key) {
+    if (key === 'shore' && shore && !state.legs) {
+      const fix = coastFix(crust, state.at)
+      if (!fix) {
+        failed = true
+        status.textContent = '未找到近岸水域'
+        return
+      }
+      if (pointAt(fix.at) === false) return
+      failed = false
+      rememberCoast(plan.chart, fix)
+      setMode('local')
+      center = fix.at.slice()
+      scale = bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      status.textContent = '正在设定航点'
+      return
+    }
     if (key.startsWith('proj-')) setMode(key.slice(5))
     if (key === 'aim' || key === 'locate') {
       center = (key === 'aim' ? state.focus.at : state.at).slice()
@@ -170,7 +193,30 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   function update(s) {
     state = s
-    const current = [s.target, s.log?.seen, s.log?.visits, s.log?.ports, mode, !!s.auto].join(':')
+    const suggested = s.target === 20 ? coastMark(plan.chart, s.mark) : null
+    coastal = !!suggested
+    if (shore) {
+      shore.disabled = !!s.legs
+      shore.setAttribute('aria-pressed', String(coastal))
+      if (!failed) {
+        const note = coastal
+          ? '水深约 ' +
+            range(suggested.depth) +
+            (s.auto ? ' · 引导中' : s.distance < 16 ? ' · 已抵达' : ' · R 引导')
+          : ''
+        if (status.textContent !== note) status.textContent = note
+      }
+    }
+    const current = [
+      s.target,
+      s.log?.seen,
+      s.log?.visits,
+      s.log?.ports,
+      mode,
+      !!s.auto,
+      coastal,
+      s.target === 20 ? s.mark : '',
+    ].join(':')
     if (current !== prior) {
       const list = q('.da-waylist')
       const oldTop = list.scrollTop
@@ -323,7 +369,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       if (!p || (!active && pins.some(([x, y]) => hypot(p[0] - x, p[1] - y) < (mode === 'local' ? 13 : 21))))
         return
       pins.push(p)
-      const title = active || k < 3 || mode === 'local' ? label(plan, k) : badge(k)
+      const title = active || k < 3 || mode === 'local' ? label(plan, k, s.mark) : badge(k)
       mark(
         p,
         k,

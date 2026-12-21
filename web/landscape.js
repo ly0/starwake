@@ -45,7 +45,6 @@ export async function landscape(canvas, chart, kin, quality) {
     stencil: quality != null && c.solid,
     logarithmicDepthBuffer: true,
   })
-  const lighting = quality == null ? null : planetLight(gl, c, quality)
   gl.shadowMap.enabled = true
   gl.shadowMap.type = T.PCFShadowMap
   gl.autoClear = false
@@ -61,6 +60,7 @@ export async function landscape(canvas, chart, kin, quality) {
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass)
   scene.add(ring.root)
+  const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
   const station = port && surveyPort(c, port, (map) => gl.initTexture(map))
   if (station) scene.add(station.root)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)

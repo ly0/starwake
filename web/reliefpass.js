@@ -50,14 +50,16 @@ export function reliefPass(renderer, device) {
   const program = packingProgram(gl)
   const flag = gl.getUniformLocation(program, 'encode')
   const vao = gl.createVertexArray()
-  let fb, rgb, z
+  let fb, rgb, z, bedFB, bedZ
   function free() {
     if (fb) gl.deleteFramebuffer(fb)
     if (rgb) gl.deleteTexture(rgb)
     if (z) gl.deleteTexture(z)
-    fb = rgb = z = null
+    if (bedFB) gl.deleteFramebuffer(bedFB)
+    if (bedZ) gl.deleteTexture(bedZ)
+    fb = rgb = z = bedFB = bedZ = null
   }
-  function resize(w, h) {
+  function resize(w, h, water = false) {
     free()
     fb = gl.createFramebuffer()
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb)
@@ -75,13 +77,43 @@ export function reliefPass(renderer, device) {
       z = put(gl.DEPTH24_STENCIL8, gl.DEPTH_STENCIL_ATTACHMENT)
       if (gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
         throw Error('Depth surface incomplete')
+      if (water) {
+        bedFB = gl.createFramebuffer()
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, bedFB)
+        gl.drawBuffers([gl.NONE])
+        bedZ = put(gl.DEPTH24_STENCIL8, gl.DEPTH_STENCIL_ATTACHMENT)
+        if (gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Bed surface incomplete')
+      }
     } finally {
       gl.bindTexture(gl.TEXTURE_2D, null)
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
       renderer.resetState()
     }
   }
-  function capture(color, depth) {
+  // Called once between the bottom and the first transparent sheet.
+  // Both passes use the same MSAA sample layout and projection. Do not
+  // disturb any renderer state while Three is still drawing the scene.
+  function below(color) {
+    if (
+      !bedFB ||
+      gl.drawingBufferWidth !== color.width ||
+      gl.drawingBufferHeight !== color.height ||
+      gl.isContextLost()
+    )
+      return false
+    const w = color.width,
+      h = color.height
+    device.queue.copyExternalImageToTexture({ source: gl.canvas }, { texture: color }, [w, h])
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, bedFB)
+    try {
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST)
+    } finally {
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
+    }
+    return true
+  }
+  function capture(color, depth, bottom) {
     const w = color.width,
       h = color.height
     const submit = (texture) =>
@@ -112,6 +144,10 @@ export function reliefPass(renderer, device) {
     try {
       transfer(z, 1)
       submit(depth)
+      if (bottom) {
+        transfer(bedZ, 1)
+        submit(bottom)
+      }
     } finally {
       transfer(rgb, 0)
       gl.enable(gl.DITHER)
@@ -123,6 +159,7 @@ export function reliefPass(renderer, device) {
   return {
     resize,
     capture,
+    below,
     dispose() {
       free()
       gl.deleteProgram(program)

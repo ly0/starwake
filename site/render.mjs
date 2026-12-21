@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>杉林上空的光与影</h2><p>低空按 F1 切换星球画质，看林下阴影和穿过山口的体积光。飞行手册会显示 WebGPU 是否生效。</p></div>${linkArrow(guide('uplight-327'),'设置星球画质')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>沿湖岸看风浪与倒影</h2><p>按 L 选「近岸水域」，再按 R 飞往水湾。压低视线看远山倒影，俯视浅水中的石纹和亮斑。</p></div>${linkArrow(guide('soundings-328'),'飞往水湾')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

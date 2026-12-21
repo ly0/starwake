@@ -1,3 +1,4 @@
+import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { worlds } from './regions.js'
 import { rangeBearing } from './crust.js'
@@ -97,7 +98,8 @@ export const count = (value = 0) => {
   return n
 }
 export const padCode = (k) => 'ABC'[k] + '-0' + (k + 1)
-export function label(plan, k) {
+export function label(plan, k, mark) {
+  if (k === 20 && coastMark(plan.chart, mark)) return '近岸水域'
   if (k < 3) return districts[plan.chart.terrain][k] || '无着陆区'
   if (k < 8) return signals[k - 3]
   if (k < 13) return (plan.supplies[k - 8]?.name || '岩芯') + ' · ' + String(k - 7).padStart(2, '0')
@@ -180,7 +182,7 @@ export function boardList(plan, s, filter = 'map') {
     const d = pos && rangeBearing(s.at, pos, plan.chart.radius).range
     const note = fixed ? position(pos, 2) : k >= 13 && k < 19 && !pos ? '待追踪' : range(d)
     return `<button data-fix="${k}" class="da-way" aria-current="${s.target === k}" title="${kindOf(k)}　${position(pos)}">
-    ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k))}</b><small>${badge(k)}　${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
+    ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k, s.mark))}</b><small>${badge(k)}　${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
   }).join('')
 }
 export function embark(plan, k) {

@@ -1,6 +1,6 @@
 // Keep flight and its terrain workers alive during a graphics switch.
 // A device request can finish after the player has left the planet.
-export function planetLight(renderer, c, initial) {
+export function planetLight(renderer, c, initial, surface) {
   let current,
     active,
     generation = 0,
@@ -35,7 +35,7 @@ export function planetLight(renderer, c, initial) {
     try {
       const { uplight } = await import('./uplight.js')
       if (key !== generation) return
-      const next = await uplight(renderer, c, () => fail(key, 'lost'))
+      const next = await uplight(renderer, c, () => fail(key, 'lost'), surface)
       if (key !== generation) {
         next?.dispose()
         return
@@ -44,9 +44,18 @@ export function planetLight(renderer, c, initial) {
       active = next
       reason = 'ready'
       since = undefined
-    } catch {
+    } catch (e) {
+      console.warn('Planet lighting unavailable', e.message)
       fail(key, 'unavailable')
     }
+  }
+  if (surface) {
+    // The same sheet material covers all rings. One copy before water
+    // and one after it leave later transparent effects in the foreground.
+    surface.material.onBeforeRender = () => {
+      if (active?.bed()) surface.material.depthWrite = true
+    }
+    surface.last.onAfterRender = () => active?.sheet()
   }
   select(initial)
   return {
@@ -55,10 +64,17 @@ export function planetLight(renderer, c, initial) {
       if (!active) return 0
       since ??= t
       const u = Math.min(1, Math.max(0, (t - since) * 2))
-      return u * u * (3 - 2 * u) * (1 - Math.min(1, Math.max(0, (h - 11000) / 20000)))
+      const weight = u * u * (3 - 2 * u) * (1 - Math.min(1, Math.max(0, (h - 11000) / 20000)))
+      active.begin(h, weight, current === 'high')
+      if (surface && active) surface.last.renderOrder = 3.125
+      return active ? weight : 0
     },
     present(cam, uniforms, at, h, t, weight) {
-      if (active) visible = active.render(cam, uniforms, at, h, t, weight, current === 'high')
+      if (surface) {
+        surface.material.depthWrite = false
+        surface.last.renderOrder = 3
+      }
+      if (active) visible = active.render(cam, uniforms, at, h, t, weight)
     },
     state() {
       return active ? (visible ? (current === 'high' ? 'high' : 'balanced') : 'standby') : reason

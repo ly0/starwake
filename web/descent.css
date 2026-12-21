@@ -840,6 +840,36 @@
   color: #e1f4ff;
   pointer-events: none;
 }
+#sw-landing .da-sights {
+  position: absolute;
+  inset: 11px 10px auto 11px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#sw-landing .da-sights button {
+  pointer-events: auto;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 32px;
+  background: #081f2bf0;
+  color: #b4e8f9;
+  border-color: #558ba9;
+}
+#sw-landing .da-sights button:is([aria-pressed='true'],:hover) {
+  border-color: #8fe3f4;
+  background: #16495df0;
+  color: white;
+}
+#sw-landing .da-sights output:not(:empty) {
+  background: #06111ee6;
+  border-left: 2px solid #7fcade;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #d9f4ff;
+}
 #sw-landing .da-caption {
   padding: 11px 15px;
   color: #b2cddd;

@@ -1,6 +1,7 @@
 import { contact, shafts, print } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
+import { seaState } from './seastate.js'
 import { basis, unitPoint } from './crust.js'
 
 async function moduleFor(device, label, code) {
@@ -62,13 +63,25 @@ function writeFrame(data, c, cam, U, at, h, t, blend) {
   U.upper.value.toArray(data, 28)
   data[31] = h
   data.set([c.R, U.groundAir.value, c.terrain, blend], 32)
-  const site = projectWeather(unitPoint(at, c.R)),
+  const position = unitPoint(at, c.R),
+    site = projectWeather(position),
     grid = basis(at)
   data.set([site[0] % 2048, site[1] % 2048, ...projectWeather(grid.e)], 36)
   data.set([...projectWeather(grid.n).map((v) => -v), ...projectWeather(grid.u)], 40)
+  data.set(
+    position.map((v) => v % 2048),
+    44,
+  )
+  data[47] = U.dust.value
+  data.set(grid.e, 48)
+  data.set(
+    grid.n.map((v) => -v),
+    52,
+  )
+  data.set(grid.u, 56)
 }
 
-export async function uplight(renderer, c, onFailure) {
+export async function uplight(renderer, c, onFailure, surface) {
   const api = navigator.gpu
   if (!api || !isSecureContext || !c.solid) return null
   const adapter = await api.requestAdapter({ powerPreference: 'high-performance' })
@@ -81,13 +94,14 @@ export async function uplight(renderer, c, onFailure) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(44)
+  const frame = new Float32Array(60)
   let closed = false,
     attached = false,
     bridge,
     targets
   const fail = (reason) => {
     if (closed) return
+    if (reason) console.warn('Planet lighting closed', reason)
     dispose()
     onFailure(reason)
   }
@@ -107,7 +121,10 @@ export async function uplight(renderer, c, onFailure) {
   }
   try {
     if (!context) throw Error('No GPU surface')
-    const [shadows, light, display] = await pipelines(device, format)
+    const [[shadows, light, display], sea] = await Promise.all([
+      pipelines(device, format),
+      seaState(device, c.chart),
+    ])
     if (closed) return null
     const mist = uploadMist(device, c.seed)
     const wind = device.createSampler({
@@ -115,6 +132,7 @@ export async function uplight(renderer, c, onFailure) {
       addressModeV: 'repeat',
       magFilter: 'linear',
       minFilter: 'linear',
+      mipmapFilter: 'linear',
     })
     const buffer = device.createBuffer({
       label: 'Planet lighting',
@@ -122,6 +140,9 @@ export async function uplight(renderer, c, onFailure) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     bridge = reliefPass(renderer, device)
+    let captured = false,
+      wanted = false,
+      complete = false
     function allocate(w, h, high) {
       targets?.release()
       if (w > device.limits.maxTextureDimension2D || h > device.limits.maxTextureDimension2D)
@@ -129,7 +150,7 @@ export async function uplight(renderer, c, onFailure) {
       frame[0] = canvas.width = w
       frame[1] = canvas.height = h
       context.configure({ device, format, alphaMode: 'opaque' })
-      bridge.resize(w, h)
+      bridge.resize(w, h, !!surface)
       const near = high ? 1 : 2,
         far = high ? 2 : 4
       function texture(label, d, imported = false) {
@@ -147,13 +168,27 @@ export async function uplight(renderer, c, onFailure) {
       const color = texture('Planet colour', 1, true),
         depth = texture('Log depth', 1, true),
         shade = texture('Local shadow', near),
-        rays = texture('Aerial light', far)
+        rays = texture('Aerial light', far),
+        bedColor = texture('Bed colour', surface ? 1 : Math.max(w, h), true),
+        bedDepth = texture('Bed depth', surface ? 1 : Math.max(w, h), true),
+        waterColor = texture('Water before emissions', surface ? 1 : Math.max(w, h), true)
       const globals = [{ buffer }, depth.createView()]
       const shadeView = shade.createView(),
         raysView = rays.createView()
       const shadowGroup = bind(device, shadows, [...globals, shadeView])
       const rayGroup = bind(device, light, [...globals, raysView, mist.createView(), wind])
-      const viewGroup = bind(device, display, [...globals, color.createView(), shadeView, raysView])
+      const viewGroup = bind(device, display, [
+        ...globals,
+        color.createView(),
+        shadeView,
+        raysView,
+        bedColor.createView(),
+        bedDepth.createView(),
+        mist.createView(),
+        wind,
+        sea.view,
+        waterColor.createView(),
+      ])
       targets = {
         color,
         depth,
@@ -162,15 +197,53 @@ export async function uplight(renderer, c, onFailure) {
         shadowGroup,
         rayGroup,
         viewGroup,
+        bedDepth,
+        bedColor,
+        waterColor,
         near,
         far,
         high,
         release() {
-          for (const tex of [color, depth, shade, rays]) tex.destroy()
+          for (const tex of [color, depth, shade, rays, bedColor, bedDepth, waterColor]) tex.destroy()
         },
       }
     }
-    function render(cam, U, at, h, t, blend = 1, high = false) {
+    function begin(h, blend, high) {
+      captured = wanted = complete = false
+      if (closed || h >= 31000 || blend <= 0) return
+      const src = renderer.domElement
+      if (!src.width || !src.height) return
+      try {
+        if (frame[0] !== src.width || frame[1] !== src.height || targets?.high !== high)
+          allocate(src.width, src.height, high)
+        wanted = !!surface && h < 5600 && surface.material.uniforms.filmOpacity.value > 0.001
+      } catch (error) {
+        fail(error.message)
+      }
+    }
+    function bed() {
+      if (!wanted || closed || captured) return false
+      try {
+        return (captured = bridge.below(targets.bedColor))
+      } catch (error) {
+        fail(error.message)
+        return false
+      }
+    }
+    function sheet() {
+      if (!captured || closed || complete) return
+      const texture = targets.waterColor
+      try {
+        device.queue.copyExternalImageToTexture({ source: renderer.domElement }, { texture }, [
+          texture.width,
+          texture.height,
+        ])
+        complete = true
+      } catch (error) {
+        fail(error.message)
+      }
+    }
+    function render(cam, U, at, h, t, blend = 1) {
       if (closed) return false
       if (h >= 31000 || blend <= 0) {
         canvas.hidden = true
@@ -179,16 +252,17 @@ export async function uplight(renderer, c, onFailure) {
       try {
         const src = renderer.domElement
         if (!src.width || !src.height) return false
-        if (frame[0] !== src.width || frame[1] !== src.height || targets?.high !== high)
-          allocate(src.width, src.height, high)
         const { color, depth, shade, rays, shadowGroup, rayGroup, viewGroup } = targets
         writeFrame(frame, c, cam, U, at, h, t, blend)
         // w of eye is the log-depth range. Only use the spare lanes of right and up.
         frame[11] = targets.near
         frame[15] = targets.far
+        frame[19] = complete ? surface.material.uniforms.filmOpacity.value : 0
+        frame[59] = complete ? surface.material.uniforms.observingDepth.value : 0
         device.queue.writeBuffer(buffer, 0, frame)
-        bridge.capture(color, depth)
+        bridge.capture(color, depth, complete ? targets.bedDepth : null)
         const encoder = device.createCommandEncoder()
+        if (complete) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)
         const pass = encoder.beginRenderPass({
@@ -217,7 +291,7 @@ export async function uplight(renderer, c, onFailure) {
         return false
       }
     }
-    return { render, canvas, dispose, format: mist.format }
+    return { begin, bed, sheet, render, canvas, dispose, format: mist.format }
   } catch (error) {
     dispose()
     throw error
