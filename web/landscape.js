@@ -11,8 +11,6 @@ import {
   rangeBearing,
   offsetPoint,
   unitPoint,
-  smooth,
-  mix,
   saturate,
   headingDelta,
 } from './crust.js'
@@ -25,7 +23,7 @@ import { maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
-import { sandpiperMesh, sandpiper, skidHeight } from './sandpiper.js'
+import { sandpiperMesh, sandpiper } from './sandpiper.js'
 
 export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin) {
@@ -91,12 +89,8 @@ export async function landscape(canvas, chart, kin) {
     lastProbe
   let tilt = 0,
     look = 0,
-    scale = 1,
-    extra = 0,
-    offset = 0
-  let target = new T.Vector3(),
-    overhead = 0,
-    standoff = 0
+    scale = 1
+  const target = new T.Vector3()
   let raster,
     observing = 0,
     observerYaw = 0,
@@ -275,41 +269,28 @@ export async function landscape(canvas, chart, kin) {
     lastAt = focus
     displayedObserver = subject
     prefetched = null
-    const approach = h >= 13000 ? smooth((h - 13000) / 100000) : 0
-    const through = smooth((h - 166) / 3500)
-    const sitting = state.phase === 'ground'
-    const park = sitting || state.phase === 'settle' ? 1 : 0
-    const topAngle = Math.acos(Math.min(1, c.R / (c.R + Math.max(0, h))))
-    const angle = mix(0.335 + 0.264 * through, Math.min(1.483, topAngle + 0.257), approach)
-    const adjust = first ? 1 : 1 - Math.exp(-dt * 2.76)
-    extra += (park * 0.726 - extra) * adjust
-    offset += (park * -0.098 - offset) * adjust
-    // A slow hover can be close to a plateau at any altitude. Switching
-    // to sea level mid-climb moves the camera even on a stationary fix.
-    const surfaceHeight = c.solid ? Math.max(0, h - c.level(a) - skidHeight) : h
-    const nearGround = state.phase === 'settle' || state.phase === 'air' || state.phase === 'entry'
-    // Crossfade the belly view into trail view over the take-off run.
-    // A single threshold lets a gust at cruise toggle the entire camera.
-    const overheadSpeed = 1 - smooth(((state.groundSpeed || 0) - 11) / 56)
-    const over = nearGround
-      ? overheadSpeed * (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
-      : 0
-    overhead += (over - overhead) * adjust
-    standoff += (park * (1 - overhead) - standoff) * adjust
-    const beta = state.yaw + look + extra * (1 - overhead)
-    const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
-    const framing = Math.min(2.26, Math.max(1, 0.95 / cam.aspect))
-    const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
+    const { beta, slope, dist, aim, approach } = chase.frame(
+      state,
+      focus,
+      look,
+      tilt,
+      scale,
+      cam.aspect,
+      dt,
+      first,
+    )
     // The camera damper clips a long frame. Terrain forecasts use
     // the elapsed time between actual fixes, up to a missed tick.
     const interval = first || follow ? 0 : jumped ? 0.4 : Math.min(elapsed, 0.4)
     ring.update(a, h, options.force, follow, groundTrack(state, options.preload, interval, follow), t)
     if (follow || options.camera) chase.reset()
     const elevation =
-      follow || options.camera ? slope : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first)
+      follow || options.camera
+        ? slope
+        : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw)
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
-    target.set(0, dist * (mix(0.087, -0.103, overhead) - 0.069 * park - 0.058 * Math.min(1, framing - 1)), 0)
+    target.set(0, aim, 0)
     if (follow) {
       const f = follow.kind,
         sea = f === 1 || f === 2

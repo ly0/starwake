@@ -4,14 +4,18 @@ import {
   basis,
   flightSpan,
   headingDelta,
+  mix,
   offsetPoint,
   rangeBearing,
   skidHeight,
   smooth,
   unitPoint,
 } from './crust.js'
+import { transportBearing } from './flightbearing.js'
 import { surveyRadius } from './stand.js'
 const { sin, cos, atan2, acos, min, max, abs, sqrt } = Math
+const riseRate = 1.28,
+  fallRate = 1.08 // radians per second
 
 // A ridge can be cleared by looking over it or by ending the horizontal
 // run before it. The latter is important when the last few metres of the
@@ -25,7 +29,13 @@ function over(top, near, far) {
 }
 
 export function chaseCamera(c) {
-  let field, center, reach, held, previous
+  let field,
+    center,
+    reach,
+    held,
+    previous,
+    reserve,
+    velocity = 0
   const nearby = []
   function collect(at, distance, survey) {
     if (!survey || rangeBearing(survey.at, at, c.R).range + distance + 64 > surveyRadius) return
@@ -43,9 +53,10 @@ export function chaseCamera(c) {
     return nearby
   }
   function reset() {
-    previous = held = undefined
+    velocity = 0
+    previous = held = reserve = undefined
   }
-  function required(at, height, yaw, distance, slope, survey, preview = false) {
+  function required(at, height, yaw, distance, slope, survey, step = 2) {
     const { u, e, n } = basis(at)
     const a = sin(yaw),
       b = cos(yaw)
@@ -55,7 +66,6 @@ export function chaseCamera(c) {
     // Sample along a great circle, including pads and water. Keep a
     // half-step guard for a crest between two samples.
     const R = c.R
-    const step = preview ? 7 : 2
     for (let r = step; r <= distance + step; r += r < 120 ? step : step * 2) {
       const near = max(0.5, r - step)
       if (near >= distance) break
@@ -111,42 +121,110 @@ export function chaseCamera(c) {
     }
     return min(1.547, angle)
   }
-  function solve(at, height, yaw, distance, slope, survey, dt, cut = false) {
+  // Turn the aircraft's path through an arc. Looking around with the
+  // mouse rotates the boom, but must not steer the predicted flight.
+  function preview(at, height, yaw, distance, slope, survey, dt, heading, floor) {
+    if (slope >= 1.48) return floor
+    const { range, az } = rangeBearing(at, previous.at, c.R)
+    const north = transportBearing(previous.at, at)
+    const pan = headingDelta(yaw, previous.yaw + north) / dt
+    const turn = headingDelta(heading, previous.heading + north) / dt
+    const v = range / dt
+    const climb = max(-120, min(280, (height - previous.height) / dt))
+    if (v >= 960 || abs(pan) >= 5 || abs(turn) >= 5) return floor
+    if (v <= 1 && abs(pan) <= 0.015 && climb >= -1) return floor
+
+    // A steep bank can reach the camera before the next radio fix.
+    // Don't project the current, sometimes enormous, gap over a lake
+    // onto that bank. At longer leads allow room for the climb assist.
+    const clearance = min(max(skidHeight, height - c.level(at)), max(24, distance * 0.58))
+    let target = floor
+    for (const t of [0.04, 0.1, 0.18, 0.28, 0.4, 0.56, 0.73, 0.92]) {
+      const half = (turn * t) / 2
+      const chord = v * t * (abs(half) < 0.001 ? 1 : sin(half) / half)
+      const pos = offsetPoint(at, -chord * sin(az + half), -chord * cos(az + half), c.R)
+      const gap = min(clearance, 24 + 62 * smooth((t - 0.06) / 0.34))
+      const h = max(height + climb * t, c.level(pos) + gap)
+      const beta = yaw + pan * t + transportBearing(at, pos)
+      // A low camera can graze a crest near the end of the boom.
+      const step = slope < 0.2 && t <= 0.1 ? 4 : 7
+      const next = required(pos, h, beta, distance, slope, survey, step)
+      // Small margin for a crest between probes. Taper it to zero so
+      // a completely clear path leaves mouse movement untouched.
+      const margin = 0.064 * smooth((next - slope) / 0.073)
+      target = max(target, next - 0.57 * t + margin)
+    }
+    return min(1.547, target)
+  }
+  function solve(at, height, yaw, distance, slope, survey, dt, cut = false, heading = yaw) {
     if (!c.solid || height >= 4200) {
       reset()
       return slope
     }
     if (cut) reset()
     const floor = required(at, height, yaw, distance, slope, survey)
-    let angle = floor
-    // Preview the approach to a wall before it can fill the frame.
-    // Angles along a turn are unwrapped so crossing north is continuous.
-    if (previous && dt > 0 && slope < 1.48) {
-      const { range, az } = rangeBearing(at, previous.at, c.R)
-      const turn = headingDelta(yaw, previous.yaw) / dt
-      const v = range / dt,
-        climb = max(-120, min(280, (height - previous.height) / dt))
-      if ((abs(turn) > 0.015 || v > 1 || climb < -1) && abs(turn) < 5 && v < 960) {
-        const clearance = min(70, max(skidHeight, height - c.level(at)))
-        for (const t of [0.033, 0.075, 0.125, 0.185, 0.25, 0.32, 0.4, 0.5]) {
-          const pos = offsetPoint(at, -v * t * sin(az), -v * t * cos(az), c.R)
-          const h = max(height + climb * t, c.level(pos) + clearance)
-          const next = required(pos, h, yaw + turn * t, distance, slope, survey, true)
-          angle = max(angle, next - 0.7 * t)
-        }
-      }
-    }
-    previous = { at: at.slice(), height, yaw }
-    // Only damp the correction. Unobstructed mouse input stays immediate.
-    // Always enforce the current minimum, including after a cut or hitch.
     const prior = held ?? slope
-    if (angle > prior) angle = max(floor, min(angle, prior + dt * 1.19))
-    if (held != null && angle < held) {
-      const drop = (held - angle) * (1 - Math.exp(-dt * 5.2))
-      angle = max(floor, held - min(1.08 * dt, drop))
+    let angle = floor
+    if (previous && dt > 0) {
+      // The server can arrest horizontal motion for a tick on a steep
+      // climb. Let the forecast subside at the same rate as the boom.
+      const target = max(
+        preview(at, height, yaw, distance, slope, survey, dt, heading, floor),
+        (reserve ?? slope) - fallRate * dt,
+      )
+      reserve = target > slope ? min(target, prior + 0.52) : undefined
+      if (held != null || target > slope) {
+        // Ease both the onset and the release of automatic lift. The
+        // current sightline always wins, even after a hitch.
+        const error = target - prior
+        const rate = error > 0 ? min(riseRate, error * min(20, 1 / dt)) : max(-fallRate, error * 5.2)
+        const change = 22 * dt
+        const speed = max(velocity - change, min(velocity + change, rate))
+        angle = max(floor, min(1.547, prior + speed * dt))
+        velocity = max(-fallRate, min(riseRate, (angle - prior) / dt))
+      } else velocity = 0
+    } else if (previous) {
+      angle = max(floor, prior)
     }
+    previous = { at: at.slice(), height, yaw, heading }
     held = angle > slope + 0.0001 ? angle : undefined
     return angle
   }
-  return { solve, reset }
+  // Keep automatic framing independent of boom clearance. A hard cut
+  // starts at the new framing immediately, including a wildlife return.
+  let extra = 0,
+    offset = 0,
+    overhead = 0,
+    standoff = 0
+  function frame(state, focus, look, tilt, scale, aspect, dt, first) {
+    const { at: a, height: h } = focus
+    const approach = h >= 13000 ? smooth((h - 13000) / 100000) : 0
+    const through = smooth((h - 166) / 3500)
+    const sitting = state.phase === 'ground'
+    const park = sitting || state.phase === 'settle' ? 1 : 0
+    const topAngle = Math.acos(Math.min(1, c.R / (c.R + Math.max(0, h))))
+    const angle = mix(0.335 + 0.264 * through, Math.min(1.483, topAngle + 0.257), approach)
+    const adjust = first ? 1 : 1 - Math.exp(-dt * 2.76)
+    extra += (park * 0.726 - extra) * adjust
+    offset += (park * -0.098 - offset) * adjust
+    // A slow hover can be close to a plateau at any altitude. Switching
+    // to sea level mid-climb moves the camera even on a stationary fix.
+    const surfaceHeight = c.solid ? Math.max(0, h - c.level(a) - skidHeight) : h
+    const nearGround = state.phase === 'settle' || state.phase === 'air' || state.phase === 'entry'
+    // Crossfade the belly view into trail view over the take-off run.
+    // A single threshold lets a gust at cruise toggle the entire camera.
+    const overheadSpeed = 1 - smooth(((state.groundSpeed || 0) - 11) / 56)
+    const over = nearGround
+      ? overheadSpeed * (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
+      : 0
+    overhead += (over - overhead) * adjust
+    standoff += (park * (1 - overhead) - standoff) * adjust
+    const beta = state.yaw + look + extra * (1 - overhead)
+    const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
+    const framing = Math.min(2.26, Math.max(1, 0.95 / aspect))
+    const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
+    const aim = dist * (mix(0.087, -0.103, overhead) - 0.069 * park - 0.058 * Math.min(1, framing - 1))
+    return { beta, slope, dist, aim, approach }
+  }
+  return { frame, solve, reset }
 }

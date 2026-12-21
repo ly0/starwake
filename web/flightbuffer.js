@@ -1,4 +1,5 @@
 import { headingDelta, interpolatePoint, mix } from './crust.js'
+import { transportBearing } from './flightbearing.js'
 
 export function flightBlend(a, b, t) {
   if (!a || a.ref !== b.ref || t >= 1) return { ...b }
@@ -41,20 +42,6 @@ export function flightBlend(a, b, t) {
   return i
 }
 
-// Bearings use local north, which itself turns along a great circle.
-// Transport the reference into the new tangent before measuring a rudder
-// change. In particular a pole crossing can flip the compass by 180°
-// while the hull and the chase camera continue straight ahead.
-function transportBearing(from, to) {
-  const half = headingDelta(to[1], from[1]) * 0.5
-  return (
-    2 *
-    Math.atan2(
-      Math.sin((from[0] + to[0]) * 0.5) * Math.sin(half),
-      Math.cos((from[0] - to[0]) * 0.5) * Math.cos(half),
-    )
-  )
-}
 function turn(a, b) {
   return headingDelta(b.yaw, a.yaw + transportBearing(a.at, b.at))
 }

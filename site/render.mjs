@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>杉林与机翼下的影子</h2><p>在雾杉谷上空侧飞，看树影留在坡面，机翼的影子从林间掠过。</p></div>${linkArrow(guide('sundial-319'),'查看低空试飞')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>飞过湖湾，侧看山壁</h2><p>拉远镜头掠过陡坡，拖动分界线看湖岸在两帧之间移动了多少。</p></div>${linkArrow(guide('headland-320'),'对照飞行画面')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

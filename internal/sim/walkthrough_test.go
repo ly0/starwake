@@ -21,6 +21,10 @@ func TestChartWalkthrough(t *testing.T) {
 		exportBiota(t, path)
 		return
 	}
+	if os.Getenv("SW_TEST_STAGE") == "cameraProof" {
+		exportCameraPasses(t, path)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "terrainProof" {
 		exportTerrainProof(t, path)
 		return
