@@ -2,6 +2,9 @@
 // Parts are index ranges in the baked local frame. No remote actor shares
 // the local pilot's steering pivots.
 import * as T from 'three'
+import { flightMeshes } from './airformation.js'
+import { plateCoordinates, serviceMarks } from './tailcode.js'
+import { skidLinkage } from './skidlink.js'
 import { decode } from './keel.js'
 import { bowShock, shockGeometry } from './bowshock.js'
 import { submesh } from './rotors.js'
@@ -13,10 +16,23 @@ export { skidHeight } from './crust.js'
 export function sandpiperMesh() {
   if (archive) return archive
   archive = Promise.all([
+    modelRequest(new URL('./media/descent/sandpiper-flight.bin', import.meta.url), (r) =>
+      r.arrayBuffer(),
+    ).catch(() => null),
     modelRequest(new URL('./media/descent/sandpiper.bin', import.meta.url), (r) => r.arrayBuffer()),
     modelRequest(new URL('./media/descent/sandpiper.json', import.meta.url), (r) => r.json()),
   ])
-    .then(([bytes, rig]) => {
+    .then(([far, bytes, rig]) => {
+      // A missing traffic proxy must not prevent the crew taking off.
+      // Keep every transponder visible with full detail on a failed read.
+      let traffic = []
+      if (far) {
+        try {
+          traffic = flightMeshes(far, rig.flight)
+        } catch (error) {
+          console.warn('远景舰模无法读取，保留完整舰模', error)
+        }
+      }
       const { layers } = decode(bytes, null)
       const pieces = []
       let triangles = 0
@@ -26,11 +42,13 @@ export function sandpiperMesh() {
         const bright = !!part.light
         const [start, n] = part.light || part.steel
         triangles += n / 3
-        pieces.push({ name: part.group, bright, geometry: submesh(layers[+bright], start, n, pivot) })
+        const geometry = submesh(layers[+bright], start, n, pivot)
+        plateCoordinates(geometry, part.group)
+        pieces.push({ name: part.group, bright, geometry })
       }
       for (const g of layers) g.dispose()
       if (triangles !== rig.triangles) throw Error('登陆舰机体数据不符')
-      return { rig, pieces, shock: shockGeometry() }
+      return { rig, pieces, traffic, transfers: serviceMarks(), shock: shockGeometry() }
     })
     .catch((e) => {
       archive = null
@@ -39,9 +57,77 @@ export function sandpiperMesh() {
   return archive
 }
 
-function alloy(entry, wash, sky) {
+// Forward panes have their own seal and a single translucent outer
+// skin. Atmospheric colours come from the same frame as the horizon.
+export function canopyGlass(sky) {
+  const glass = new T.MeshStandardMaterial({
+    color: 0x173953,
+    roughness: 0.145,
+    metalness: 0.36,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    opacity: 0.36,
+  })
+  glass.forceSinglePass = true
+  glass.onBeforeCompile = (s) => {
+    s.uniforms.horizon = sky?.mist || { value: new T.Vector3(0.64, 0.72, 0.81) }
+    s.uniforms.zenith = sky?.upper || { value: new T.Vector3(0.21, 0.36, 0.53) }
+    s.uniforms.showers = sky?.storm || { value: new T.Vector4() }
+    s.uniforms.keyDirection = sky?.daylight || { value: new T.Vector3(0, 1, 0) }
+    s.uniforms.windTime = sky?.starTime || { value: 0 }
+    s.vertexShader =
+      'varying vec3 pane;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npane=position;')
+    s.fragmentShader =
+      `
+    uniform vec3 horizon,zenith,keyDirection;
+    uniform vec4 showers;
+    uniform float windTime;
+    varying vec3 pane;
+    vec3 droplets(vec2 q) {
+       vec2 cell=floor(q);
+       vec3 salt=fract(vec3(cell.xyx)*vec3(.1031,.1197,.0982));
+       salt+=dot(salt,salt.yzx+31.61);
+       vec3 mixup=fract((salt.xxy+salt.yzz)*salt.zyx);
+       vec2 offset=(fract(q)-.5-(mixup.xy-.5)*.56)*vec2(1.,.85);
+       float age=fract(windTime*.114+mixup.z);
+       float wet=smoothstep(.0,.28,age)*(1.-smoothstep(.61,1.,age));
+       float edge=length(offset)/(.054+.108*mixup.x);
+       float bead=(1.-smoothstep(.372,1.,edge))*wet;
+       return vec3(9.*offset*bead,bead);
+    }
+    ` +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 eye=normalize(vViewPosition);
+        vec2 paneUV=vec2(pane.x+pane.z*.33,pane.y*1.93+pane.z*.314)*28.;
+        float gleam=1.-smoothstep(.54,1.35,length(fwidth(paneUV)));
+        vec3 bead=droplets(paneUV)*(showers.z*gleam);
+        vec3 axis=normalize(normal+vec3(bead.xy*.56,0.));
+        float lean=clamp(dot(eye,axis),0.,1.);
+        vec3 lightRay=(vec4(reflect(-eye,axis),0.)*viewMatrix).xyz;
+        float upperSide=smoothstep(-.086,.062,lightRay.y);
+        float fresnel=.11+.78*pow(1.-lean,3.65);
+        vec3 reflection=mix(horizon,zenith,smoothstep(.03,.72,lightRay.y));
+        float sun=pow(max(dot(keyDirection,lightRay),0.),122.);
+        reflection=reflection*reflection*mix(vec3(.094,.14,.162),vec3(.69,.91,1.),upperSide);
+        reflection+=vec3(.81,.63,.45)*sun*(1.-showers.y);
+        vec3 tintGlass=mix(vec3(.031,.101,.109),vec3(.109,.069,.091),1.-lean);
+        outgoingLight=outgoingLight*.44+reflection*(.4+fresnel*.67)+tintGlass*.21+bead.z*.068;
+        diffuseColor.a=clamp(.23+fresnel+bead.z*.26,.27,.96);
+        #include <opaque_fragment>
+      `,
+      )
+  }
+  return glass
+}
+
+function alloy(entry, wash, sky, transfers) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
   material.onBeforeCompile = (p) => {
+    p.uniforms.ink = { value: transfers }
     p.uniforms.streamAxis = entry.wake
     p.uniforms.shockPower = entry.strength
     p.uniforms.showers = sky?.storm || { value: new T.Vector4(0, 0, 0, 0) }
@@ -50,8 +136,11 @@ function alloy(entry, wash, sky) {
     p.uniforms.portTower = wash?.tower || { value: new T.Vector3() }
     p.uniforms.portHangar = wash?.hangar || { value: new T.Vector3() }
     p.vertexShader =
-      'varying vec3 workshop;\n' +
-      p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nworkshop=position;')
+      'varying vec2 transfer;varying vec3 workshop;\n' +
+      p.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nworkshop=position;transfer=uv;',
+      )
     p.fragmentShader =
       `uniform vec3 streamAxis;
     uniform float shockPower;
@@ -59,6 +148,8 @@ function alloy(entry, wash, sky) {
     uniform vec3 skyTint;
     uniform vec4 portDeck;
     uniform vec3 portTower,portHangar;
+    uniform sampler2D ink;
+    varying vec2 transfer;
     varying vec3 workshop;
     float speckle(vec3 p){
       p=fract(p*.1031);p+=dot(p,p.yxz+33.33);
@@ -69,20 +160,30 @@ function alloy(entry, wash, sky) {
       '#include <color_fragment>',
       `
     #include <color_fragment>
-    vec3 key=workshop*vec3(6.0,5.,4.);
+    vec3 key=workshop*vec3(1.91,2.07,1.48);
     vec3 blade=abs(normalize(cross(dFdx(workshop),dFdy(workshop))));
     vec2 cells=blade.y>max(blade.x,blade.z)?key.xz:blade.z>blade.x?key.xy:key.zy;
-    vec2 tile=floor(cells);
     float aa=clamp(length(fwidth(cells)),.002,1.);
-    float seams=min(abs(fract(cells.x+.5)-.5),abs(fract(cells.y+.5)-.5));
-    float lines=(1.-smoothstep(.0,.012+aa*.41,seams))*max(0.,1.-aa*3.);
+    float row=floor(cells.y+.015);
+    cells.x+=floor(4.*speckle(vec3(1.,row,.725)))*.25;
+    vec2 tile=floor(cells);
+    vec2 grid=abs(fract(cells+.5)-.5);
+    float bevel=min(grid.x,grid.y);
+    float stamp=step(.0001,transfer.x);
+    float lines=(1.-smoothstep(.0,.004+aa*.46,bevel))*(1.-smoothstep(.01,.196,aa))*(1.-stamp);
     float paint=speckle(vec3(tile,1.));
-    float abrasion=speckle(floor(workshop*vec3(317.,299.,170.)));
+    vec2 bolt=grid-vec2(.027,.019);
+    float stud=1.-smoothstep(.003,.004+aa*.36,length(bolt));
+    lines+=stud*max(0.,1.-aa*47.)*(1.-stamp);
+    float detail=(1.-smoothstep(.002,.021,aa));
+    float abrasion=mix(.5,speckle(floor(workshop*vec3(317.,299.,170.))),detail);
+    vec4 printInk=texture2D(ink,transfer);
+    diffuseColor.rgb=mix(diffuseColor.rgb, printInk.rgb,printInk.a*stamp);
     // Wet paint reflects the open sky. Drain the sides faster and let
     // the airflow scour the underside and the hot jet panels.
     float film=showers.x*(.34+.57*blade.y+.09*paint);
     diffuseColor.rgb*=1.-.139*film;
-    diffuseColor.rgb*=.947+paint*.05+abrasion*.082-lines*.285;
+    diffuseColor.rgb*=.969+paint*.037+abrasion*.031-lines*.226;
     diffuseColor.rgb+=vec3(.015,.021,.03)*(1.-blade.y)*smoothstep(.0,.8,paint);
     `,
     )
@@ -201,13 +302,14 @@ function jet(burn = { value: 0 }) {
   mat.forceSinglePass = true
   return mat
 }
-export function sandpiper({ rig, pieces, shock }, chart, grain, wash, sky) {
+export function sandpiper({ rig, pieces, shock, transfers }, chart, grain, wash, sky) {
   const node = new T.Group()
   node.scale.setScalar(rig.scale)
   const entry = bowShock(node, shock, chart, grain)
-  const steel = alloy(entry, wash, sky),
+  const steel = alloy(entry, wash, sky, transfers),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
+  const glass = canopyGlass(sky)
   const boost = { value: 0.03 }
   light.onBeforeCompile = (p) => {
     p.uniforms.exhaustGlow = boost
@@ -235,11 +337,16 @@ export function sandpiper({ rig, pieces, shock }, chart, grain, wash, sky) {
     joints[name] = o
   }
   for (const { geometry, bright, name } of pieces) {
-    const mesh = new T.Mesh(geometry, bright ? (name === 'pressureHull' ? light : liftLights) : steel)
-    mesh.castShadow = !bright
+    const glazing = name === 'windscreen'
+    const mesh = new T.Mesh(
+      geometry,
+      glazing ? glass : bright ? (name === 'pressureHull' ? light : liftLights) : steel,
+    )
+    mesh.castShadow = !bright && !glazing
     mesh.receiveShadow = !bright
     joints[name].add(mesh)
   }
+  const undercarriage = skidLinkage(rig.groups, joints)
   const burn = { value: 0 }
   const hot = jet(burn),
     lift = jet()
@@ -275,14 +382,11 @@ export function sandpiper({ rig, pieces, shock }, chart, grain, wash, sky) {
     hot.uniforms.power.value = 0.95 * thrust
     lift.uniforms.power.value = 0.73 * power
     hot.uniforms.time.value = lift.uniforms.time.value = time
+    undercarriage(gear)
     for (const [name, o] of Object.entries(joints)) {
       const { motion, pivot } = rig.groups[name]
       const side = Math.sign(pivot[0])
-      if (motion === 'gear') {
-        o.scale.y = 0.044 + gear * 0.956
-        o.position.x = pivot[0] - side * 0.397 * (1 - gear)
-        o.position.y = pivot[1] - 0.019 * (1 - gear)
-      } else if (motion === 'tilt') {
+      if (motion === 'tilt') {
         o.rotation.x = clamp(tilt) * Math.PI * 0.5 + side * bank * 0.155
       } else if (motion === 'rotor') o.rotation.z = phase * side
     }
@@ -307,6 +411,7 @@ export function sandpiper({ rig, pieces, shock }, chart, grain, wash, sky) {
       steel.dispose()
       light.dispose()
       liftLights.dispose()
+      glass.dispose()
       flare.dispose()
       lift.dispose()
       hot.dispose()

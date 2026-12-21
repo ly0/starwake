@@ -29,6 +29,7 @@ import { expandedPreload, maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
 import { localPoint } from './terrainkit.js'
 import { groundPictures, airLight } from './lowerair.js'
+import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
 
 export { flightBlend } from './flightbuffer.js'
@@ -96,6 +97,9 @@ export async function landscape(canvas, chart, kin, quality) {
   const habitats = specs ? herd(c, specs) : null
   if (habitats) scene.add(habitats.root)
   const peers = new Map()
+  const wing = formation(hull)
+  scene.add(wing.root)
+  const remote = new T.Vector3()
   let viewport,
     full = quality === 'high',
     closed = false,
@@ -176,6 +180,7 @@ export async function landscape(canvas, chart, kin, quality) {
       }),
       gl.compileAsync(sky, cam),
       gl.compileAsync(craft.node, cam, scene),
+      gl.compileAsync(wing.root, cam, scene),
       height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
       height < reliefCeiling && gl.compileAsync(veil, cam),
     ])
@@ -218,7 +223,9 @@ export async function landscape(canvas, chart, kin, quality) {
       optic.power = Math.max(1, Math.min(5, optic.power / k))
       return
     }
-    scale = Math.max(0.54, Math.min(4.55, k * scale))
+    // Keep a minimum standoff of 22.8 m around the 32 m lander.
+    // Wildlife observation keeps the original collision margin.
+    scale = Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
   }
   function reset() {
     lens(false)
@@ -462,11 +469,15 @@ export async function landscape(canvas, chart, kin, quality) {
     const frame = basis(a)
     actor(craft, state, frame, h, t)
     const visible = new Set()
+    wing.begin()
     for (const link of state.traffic || []) {
       const d = rangeBearing(link.at, a, c.R).range,
         g = Math.hypot(d, h - link.height)
       if (g > 9700 || g < 24) continue
       let pilot = peers.get(link.key)
+      remote.fromArray(localPoint(frame, c.R, link.at, link.height))
+      remote.y -= h
+      if (!detailedShip(cam, canvas.height, remote, !!pilot) && wing.add(remote, link)) continue
       if (!pilot) {
         pilot = sandpiper(hull, chart, assets.grain, station?.wash, U)
         scene.add(pilot.node)
@@ -475,6 +486,7 @@ export async function landscape(canvas, chart, kin, quality) {
       actor(pilot, link, frame, h, t)
       visible.add(link.key)
     }
+    wing.finish()
     for (const [key, other] of peers)
       if (!visible.has(key)) {
         scene.remove(other.node)
@@ -536,6 +548,7 @@ export async function landscape(canvas, chart, kin, quality) {
       raster?.terminate()
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()
+      wing.dispose()
       effects.dispose()
       station?.dispose()
       land.dispose()
