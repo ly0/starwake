@@ -141,20 +141,35 @@ function normal(a, i, step, b, k, width) {
   b[k + 1] = ny * sum
   b[k + 2] = nz * sum
 }
-function pack(a, d, edge = line) {
+// The inner grids can recover their complete parent attributes from a
+// block. Preserve all 10 fine attributes, plus a parent normal at every
+// even/even post. No height, material coordinate or normal is quantized.
+const anchorSide = shift / 2 + 1
+export const compactBlockFloats = 10 * (shift + 1) ** 2 + 3 * anchorSide ** 2
+
+function pack(a, d, edge = line, compact = false) {
   const width = edge + 2 * guard
-  const g = new Float32Array(edge * edge * stride)
+  const channelsOut = compact ? 10 : stride
+  const g = new Float32Array(compact ? compactBlockFloats : edge * edge * stride)
+  let parent = edge * edge * 10
   for (let z = 0; z < edge; z++)
     for (let x = 0; x < edge; x++) {
       const i = ((z + guard) * width + x + guard) * channels,
-        k = (z * edge + x) * stride
+        k = (z * edge + x) * channelsOut
       for (let j = 0; j < 7; j++) g[k + j] = a[i + j]
       normal(a, i, 1, g, k + 7, width)
-      if (((x | z) & 1) === 0) normal(a, i, 2, g, k + 17, width)
-      g[k + 20] = 1 / d
+      if (((x | z) & 1) === 0) {
+        normal(a, i, 2, g, compact ? parent : k + 17, width)
+        parent += 3
+      }
+      if (!compact) g[k + 20] = 1 / d
     }
-  for (let z = 0; z < edge; z++)
-    for (let x = 0; x < edge; x++) {
+  return compact ? g : fillParents(g, edge)
+}
+
+export function fillParents(g, edge, left = 0, top = 0, count = edge) {
+  for (let z = top; z < top + count; z++)
+    for (let x = left; x < left + count; x++) {
       const k = (z * edge + x) * stride
       const delta = ((z & 1) * edge + (x & 1)) * stride
       // At an odd/odd point interpolate only across the actual diagonal,
@@ -169,16 +184,38 @@ function pack(a, d, edge = line) {
 // mountainside begins on the 16 m grid. A block starts on an even post.
 // Generate the same neighbours and the same two parent diagonals as a
 // full sheet, including both guard rows at each edge.
-export function groundBlock(c, origin) {
+export function groundBlock(c, origin, compact = false) {
   const frame = gridBasis(origin)
   const edge = shift + 1
   const width = edge + 2 * guard
   const a = new Float32Array(width * width * channels)
-  return (left, top, d) => {
-    for (let z = 0; z < width; z++)
-      for (let x = 0; x < width; x++)
+  // Adjacent blocks share their last post and both guard rows. A strip
+  // is made in row order. The tile to the left is still in scratch and
+  // one bottom border per column suffices for the tiles immediately above.
+  const shared = width - shift
+  const bottom = []
+  let east, north, spacing
+  return (left, top, d, column = 0) => {
+    const previous = (bottom[column] ??= { heights: new Float32Array(shared * width * channels) })
+    const row = previous.left === left && previous.top === top && previous.d === d ? shared : 0
+    const start = left === east && top === north && d === spacing ? shared : 0
+    if (row) a.set(previous.heights)
+    for (let z = row; z < width; z++) {
+      if (start) {
+        const dst = z * width * channels
+        a.copyWithin(dst, dst + shift * channels, dst + width * channels)
+      }
+      for (let x = start; x < width; x++)
         paint(c, frame, left + (x - guard) * d, top + (z - guard) * d, a, (z * width + x) * channels)
-    return { vertices: pack(a, d, edge), sampled: width * width }
+    }
+    previous.left = left
+    previous.top = top + shift * d
+    previous.d = d
+    previous.heights.set(a.subarray(shift * width * channels))
+    east = left + shift * d
+    north = top
+    spacing = d
+    return { vertices: pack(a, d, edge, compact), sampled: (width - start) * (width - row) }
   }
 }
 

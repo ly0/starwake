@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   flightLead,
+  flightQueueLimit,
   clipQueue,
   clipFocus,
   flareLead,
@@ -70,6 +71,16 @@ function snapshot(x, z) {
 queue.push(snapshot(0, 0))
 const opening = queue.take(0, 0)
 assert.equal(opening.layers.length, levelCount)
+// The same correction can wait if a wide block is already on its way.
+// Still deliver the first regular sheet beyond the three wide grids.
+const pressure = clipQueue()
+pressure.push({ changes: opening.layers.map((v) => ({ ...v, compact: v.i < 3 })) })
+const before = { x: 31, z: 0 }
+assert.ok(queue.next(0, 0, 34, 0, before, false, flightQueueLimit))
+assert.ok(pressure.next(0, 0, 34, 0, before))
+assert.equal(pressure.next(0, 0, 34, 0, before, false, flightQueueLimit), undefined)
+assert.ok(pressure.next(0, 0, 34, 0, before, true, flightQueueLimit))
+assert.ok(pressure.next(0, 0, 258, 0, { x: 255, z: 0 }, false, flightQueueLimit))
 const post = { x: 55, z: 0 }
 assert.equal(queue.needed(0, 0, post), true)
 assert.equal(queue.needed(59, 0, post), false)
@@ -91,6 +102,17 @@ assert.deepEqual(queue.take(0, 0).layers, opening.layers)
 queue.reset()
 assert.ok(queue.needed(0, 0))
 assert.equal(queue.take(0, 0), undefined)
+
+// Both replies cover the current position. The latest goes north,
+// but the unshown eastern strip is the only one that covers the turn.
+latest = []
+queue.push(snapshot(0, 0))
+queue.take(0, 0)
+queue.push(snapshot(44, 0))
+queue.push(snapshot(0, 44))
+assert.equal(queue.take(32, 32).layers[0].z, 64)
+assert.equal(queue.take(72, 0).layers[0].x, 64)
+queue.reset()
 
 // upload() runs twice in one frame. Once a strip wins the race to the
 // aircraft it cannot be replaced by a rectangle behind the eased centre.

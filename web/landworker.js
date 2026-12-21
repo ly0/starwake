@@ -15,8 +15,8 @@ self.onmessage = ({ data: m }) => {
         ? vergeCache(c, m.origin, m.meadowFormat === 1 ? undefined : 4)
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1)
-          : m.blockFormat === 1
-            ? groundReserve(c, m.origin)
+          : m.blockFormat === 1 || m.blockFormat === 2
+            ? groundReserve(c, m.origin, m.blockFormat === 2)
             : heightCache(c, m.origin, m.terrainFormat === 1)
   }
   let payload = source.update(m.x, m.z, m.complete)

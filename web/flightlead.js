@@ -130,7 +130,7 @@ function miss({ left, right, top, bottom }, x, z) {
   return dx * dx + dz * dz
 }
 
-// A 448 m manual forecast spans up to seven 64 m strips on one axis.
+// A 512 m manual forecast spans up to eight 64 m strips on one axis.
 // A diagonal can update either axis and several parent grids in turn.
 // Keep the full set of in-flight replies through a burst, sharing levels.
 export const flightQueueLimit = 22
@@ -142,11 +142,11 @@ export function clipQueue() {
     latest = active = endpoint = null
     waiting.length = recent.length = 0
   }
-  function needed(x, z, queued) {
+  function needed(x, z, queued, first = 0) {
     // A second chart may already have several strips in flight
     // before the first complete height field arrives.
     if (!latest && !queued) return true
-    for (let i = 0; i < levelCount; i++) {
+    for (let i = first; i < levelCount; i++) {
       const d = pitch(i)
       if (
         snapped(x, d) !== (queued ? snapped(queued.x, d) : latest[i].x) ||
@@ -159,8 +159,18 @@ export function clipQueue() {
   // A sudden acceleration or an increase in measured latency can move
   // the forecast several cells. Request the intervening strips first so
   // an early response cannot leave a hole between two usable regions.
-  function next(x, z, gx, gz, posted, guided = false) {
-    if (!needed(gx, gz, posted)) return
+  function next(x, z, gx, gz, posted, guided = false, pending = 0) {
+    // A succession of tiny corrections can use up every slot before
+    // the next turn. With half the queue full, fold nearby predictions
+    // into the last request on the three wide, croppable grids only.
+    // Keep all outer sheet transitions and the guided approach intact.
+    const merge =
+      !guided &&
+      posted &&
+      latest?.[0]?.compact &&
+      pending >= flightQueueLimit / 2 &&
+      Math.max(Math.abs(gx - posted.x), Math.abs(gz - posted.z)) < 0.75 * shift * pitch(0)
+    if (!needed(gx, gz, posted, merge ? 3 : 0)) return
     const end = posted || endpoint
     if (end) {
       const u = gx - x,
@@ -233,9 +243,19 @@ export function clipQueue() {
       }
     }
     if (best < 0 && back < 0) return
-    const p = best < 0 ? recent.splice(back, 1)[0] : waiting.splice(0, best + 1).at(-1)
-    if (active && Object.keys(p.bounds).some((k) => active.bounds[k] !== p.bounds[k])) recent.push(active)
-    if (recent.length > 4) recent.shift()
+    // A burst can overshoot a turn and come back on the other axis.
+    // Some unshown strips still reach past the new sheet on that turn.
+    const batch = best < 0 ? [] : waiting.splice(0, best + 1)
+    const p = best < 0 ? recent.splice(back, 1)[0] : batch.pop()
+    function remember(q) {
+      if (!q) return
+      const a = q.bounds,
+        b = p.bounds
+      if (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom) recent.push(q)
+    }
+    remember(active)
+    for (const q of batch) remember(q)
+    if (recent.length > 4) recent.splice(0, recent.length - 4)
     active = p
     return p
   }

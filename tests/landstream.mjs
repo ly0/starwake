@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
 import { sunTrack, measurePenumbra } from './suntrack.mjs'
+import { groundWorkers } from './landreserve.mjs'
 import { standWorkers } from './standbuffer.mjs'
 import { pairedFlight } from './flightpair.mjs'
 import { crownFlight } from './crownflight.mjs'
@@ -26,16 +27,17 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
-    for (const pass of [
+    const passes = [
       { leg: 4, length: 3550, speed: 458, clearance: 93 },
       { leg: 2, length: 4600, speed: 510, clearance: 78 },
-    ]) {
+    ]
+    for (const pass of [...passes, ...passes.map((p) => ({ ...p, bursts: true }))]) {
       const pair = await p.evaluate(pairedFlight, { chart, ...pass })
-      console.log({ speed: pass.speed, pair })
+      console.log({ speed: pass.speed, bursts: !!pass.bursts, pair })
       assert.ok(pair.delivered > 160 && pair.contrast > pair.frames * 0.95)
       assert.ok(pair.offset[1] < 0.01 && pair.offset[0] < 2)
       // No large flicker, either dispersed or in a single 32 px tile.
-      assert.ok(pair.peak < 240 && pair.cluster < 32 && pair.total < pair.frames * 10)
+      assert.ok(pair.peak < 96 && pair.cluster < 24 && pair.total < pair.frames * 5)
     }
     console.log(checkCoverage())
     const { pairs: strata, arrival } = await p.evaluate(airSweep, chart)
@@ -64,6 +66,10 @@ await game(
       JSON.stringify(shadow),
     )
     console.log({ shadow })
+    const terrain = await p.evaluate(groundWorkers, chart)
+    assert.equal(terrain.compared, 18)
+    assert.ok(terrain.bytes[2] < terrain.bytes[1] && terrain.bytes[2] > terrain.bytes[0])
+    console.log({ terrain })
     const packed = await p.evaluate(standWorkers, chart)
     assert.ok(packed.rows > 1000 && packed.bytes >= packed.rows * 26 * 4)
     console.log({ packed })

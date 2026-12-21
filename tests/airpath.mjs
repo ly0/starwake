@@ -12,7 +12,7 @@ import {
   snapped,
   morphLo,
   shift,
-  stride,
+  compactBlockFloats,
 } from '../web/heightfield.js'
 import { apron, vergeEdge, vergeRings, vergeSize, vergeReach } from '../web/stand.js'
 
@@ -22,18 +22,24 @@ const world = { R: 6260000, chart: { air: 1 } }
 const shape = (2 * vergeRings + 1) ** 2
 const original = { Worker: globalThis.Worker, performance: globalThis.performance }
 let now, pending, lag, ordered, peak
+let bursts = false
 const longDelays = process.argv.includes('--tails')
 // These tests move only bounds and references. The real blocks and their
 // deltas are compared byte for byte in landreserve.mjs.
-const marker = { length: (shift + 1) ** 2 * stride }
-const regular = [10, 8, 8].map((side) => ({ full: true, side, blocks: Array(side ** 2).fill(marker) }))
+const marker = { length: compactBlockFloats }
+const regular = [12, 10, 8].map((side) => ({
+  full: true,
+  compact: true,
+  side,
+  blocks: Array(side ** 2).fill(marker),
+}))
 class DelayedWorker {
   layers = []
   latest = 0
   posted = 0
   outstanding = 0
   postMessage({ trees, x, z, ref, chart, blockFormat }) {
-    if (chart && !trees) assert.equal(blockFormat, 1)
+    if (chart && !trees) assert.equal(blockFormat, 2)
     const k = Number(trees),
       payload = { x, z }
     peak[k] = Math.max(peak[k], ++this.outstanding)
@@ -61,7 +67,15 @@ class DelayedWorker {
         }
     } else if (!this.prev) payload.soundings = { ref }
     this.prev = payload
-    const delay = lag === 800 ? lag : lag * (this.posted++ % 7 === 3 ? 1.8 : 0.93)
+    let delay
+    if (bursts) {
+      // A low-latency stream suddenly stalls. First all three queues,
+      // later only ground and canopy. Resume within the same turn.
+      const t = (now - 1000) % 5250
+      if (t >= 1500 && t <= 2200) delay = k === 2 ? lag : lag - 2 * k
+      else if (t >= 3700 && t <= 4390 && k !== 2) delay = lag - 70
+      else delay = this.posted++ % 7 === 3 ? 250 : 110
+    } else delay = lag >= 800 ? lag : lag * (this.posted++ % 7 === 3 ? 1.8 : 0.93)
     const arrival = now + delay + [0, 3, 1][k]
     const due = ordered ? Math.max(arrival, this.latest) : arrival
     this.latest = due
@@ -169,7 +183,18 @@ function fly(hz, velocity, course, path, stats, radio = false) {
   assert.ok(pending.every(({ worker }) => worker.closed))
 }
 
-const stats = { flights: 0, frames: 0, ground: 0, trees: 0, grass: 0, step: 0, surges: 0, outside: 0 }
+const counters = () => ({
+  flights: 0,
+  frames: 0,
+  ground: 0,
+  trees: 0,
+  grass: 0,
+  step: 0,
+  surges: 0,
+  outside: 0,
+})
+const stats = counters()
+const paths = ['straight', 'slalom', 'turn', 'orbit', 'climb', 'brake']
 peak = [0, 0, 0]
 try {
   globalThis.Worker = DelayedWorker
@@ -181,11 +206,67 @@ try {
     for (lag of delays)
       for (const v of longDelays ? [280, 425, 510] : [280, 510])
         for (const course of full ? [0, 0.12, 0.58, 1.29, 2.19, 3.6] : [0.12, 1.29])
-          for (const path of ['straight', 'slalom', 'turn', 'orbit', 'climb', 'brake'])
+          for (const path of paths)
             for (ordered of [true, false]) {
               fly(hz, v, course, path, stats)
               if (longDelays) fly(hz, v, course, path, stats, true)
             }
+  // A diagonal orbit can use more than nine meadow requests while the
+  // worker stalls for almost a second. Check the whole visible range
+  // (including the blade fade) and turns in both thrust directions.
+  if (longDelays) {
+    const stalled = counters()
+    for (const hz of full ? [30, 75] : [30])
+      for (lag of full ? [430, 493, 539, 825, 900, 975] : [975])
+        for (const v of full ? [340, 438, 510] : [510])
+          for (const course of full ? [0.51, 1.71, 3.6, 4.72] : [0.51, 3.6])
+            for (const path of full ? paths : ['orbit', 'turn', 'slalom'])
+              for (ordered of [true, false]) {
+                fly(hz, v, course, path, stalled)
+                fly(hz, v, course, path, stalled, true)
+              }
+    console.log({ stalled })
+    assert.equal(stalled.outside, 0)
+    assert.equal(stalled.surges, 0)
+    assert.ok(stalled.ground <= pitch(0) * shift)
+    assert.ok(stalled.step <= pitch(0) * shift)
+
+    // Check the two 24 Hz turns that exhausted the trees, and rotate
+    // through the grid to vary the phase of a corner crossing.
+    const angles = full
+      ? [
+          0,
+          0.12,
+          0.58,
+          1.29,
+          2.19,
+          3.6,
+          0.51,
+          1.71,
+          4.72,
+          ...Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 32 + 0.048),
+        ]
+      : [0.58, 2.19]
+    for (bursts of [false, true]) {
+      const passes = counters()
+      const rates = bursts ? [24, 30, 60, 120] : [24, 30, 45, 60, 75, 120]
+      const waits = bursts ? [480, 800, 940] : [539, 900, 975]
+      for (const hz of full ? rates : [24])
+        for (lag of full ? waits : waits.slice(-1))
+          for (const v of bursts && full ? [425, 510] : [510])
+            for (const course of angles)
+              for (const path of ['slalom', 'orbit', 'turn'])
+                for (ordered of [true, false]) {
+                  fly(hz, v, course, path, passes)
+                  fly(hz, v, course, path, passes, true)
+                }
+      console.log(bursts ? { bursts: passes } : { turns: passes })
+      assert.equal(passes.outside, 0)
+      assert.equal(passes.surges, 0)
+      assert.ok(passes.ground <= (bursts ? 1e-6 : pitch(0) * shift * 1.5))
+      assert.ok(passes.step <= pitch(0) * shift)
+    }
+  }
 } finally {
   globalThis.performance = original.performance
   if (original.Worker === undefined) delete globalThis.Worker
@@ -198,4 +279,5 @@ assert.equal(stats.outside, 0)
 assert.ok(stats.ground <= pitch(0) * shift * 0.5)
 assert.equal(stats.surges, 0)
 assert.ok(stats.step <= pitch(0) * shift)
-assert.ok(peak[0] <= 22 && peak[1] <= 5 && peak[2] <= 9)
+if (longDelays) assert.ok(stats.ground < 1e-6, 'late terrain on the delayed turn')
+assert.ok(peak[0] <= 22 && peak[1] <= 5 && peak[2] <= (longDelays ? 12 : 9))

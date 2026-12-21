@@ -34,9 +34,9 @@ function sheet() {
     cut,
     length = Infinity
   let pooled
-  function set(layer) {
+  function set(layer, previous) {
     const { faces, rows } = layer
-    if (layer.blocks) pooled = uploadGround(layer, pooled)
+    if (layer.blocks) pooled = uploadGround(layer, pooled, pooled && a?.array === pooled ? previous : null)
     const vertices = layer.blocks ? pooled : layer.vertices
     if (a && (a.array.length !== vertices.length || !!faces !== !!custom)) {
       // WebGL buffers have a fixed size. Keep the geometry object used by
@@ -148,10 +148,10 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       const { i, x, z } = layer
       const tile = tiles[i]
       if (!changed && tile.x === x && tile.z === z) continue
+      tile.set(layer, changed ? null : tile)
       tile.x = x
       tile.z = z
       tile.pattern = null
-      tile.set(layer)
     }
     for (const [i, v] of tiles.entries()) {
       const pattern = topology(tiles[i - 1], v, i)

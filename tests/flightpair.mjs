@@ -2,7 +2,7 @@
 // reference gets all worker replies before its next frame. The second
 // gets the *same real computations* with deterministic delivery stalls.
 // Do not compare adjacent images: a bank over a cliff moves most pixels.
-export async function pairedFlight({ chart, leg, length, speed, clearance }) {
+export async function pairedFlight({ chart, leg, length, speed, clearance, bursts = false }) {
   const { landscape } = await import('./landscape.js')
   const { offsetPoint } = await import('./crust.js')
   const { gridBasis, planePoint } = await import('./heightfield.js')
@@ -47,7 +47,15 @@ export async function pairedFlight({ chart, leg, length, speed, clearance }) {
       const send = this.postMessage.bind(this)
       this.postMessage = (msg, ...args) => {
         const stall = Math.floor(tick / 2) % 7 === 3 ? 1.8 : 0.93
-        const due = tick + (delayed ? Math.ceil(0.445 * stall * hz) : 1)
+        // A sudden stall after a period of fast replies, then recovery.
+        let delay = 0.445 * stall
+        if (bursts) {
+          const t = (tick - 100 - warm) % (5.25 * hz)
+          if (t >= 90 && t <= 132) delay = 0.94
+          else if (t >= 222 && t <= 263 && msg.trees !== 2) delay = 0.87
+          else delay = stall > 1 ? 0.25 : 0.11
+        }
+        const due = tick + (delayed ? Math.ceil(delay * hz) : 1)
         const job = { worker: this, delayed, due }
         job.ready = new Promise((resolve) => {
           job.resolve = resolve

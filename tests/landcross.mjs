@@ -25,8 +25,10 @@ export function inspectCrossings(chart) {
     postMessage({ ref, trees, origin, x, z, chart, meadowFormat, blockFormat }) {
       if (chart) {
         if (trees === 2) assert.equal(meadowFormat, 1)
-        if (!trees) assert.equal(blockFormat, 1)
-        this.source = (trees === 2 ? vergeCache : trees ? forestCache : groundReserve)(c, origin)
+        if (!trees) assert.equal(blockFormat, 2)
+        this.source = trees
+          ? (trees === 2 ? vergeCache : forestCache)(c, origin)
+          : groundReserve(c, origin, blockFormat === 2)
         peak = Math.max(peak, ++busy)
       }
       const payload = this.source.update(x, z)

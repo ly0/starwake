@@ -12,9 +12,14 @@ import {
   clipBounds,
   heightCache,
   groundBlock,
+  fillParents,
+  compactBlockFloats,
 } from './heightfield.js'
 
-const margins = [2, 1, 1]
+// Extra blocks per side on the 2, 4 and 8 metre grids. Version 1
+// windows still unpack the original 10, 8 and 8 blocks across.
+const oldMargins = [2, 1, 1]
+const wideMargins = [3, 2, 1]
 const visible = (2 * half) / shift
 const edge = shift + 1
 const floats = edge * edge * stride
@@ -35,9 +40,10 @@ function visit(layer, prior, receive) {
     }
 }
 
-export function groundReserve(c, origin) {
+export function groundReserve(c, origin, compact = false) {
+  const margins = compact ? wideMargins : oldMargins
   const outer = heightCache(c, origin, true, margins.length)
-  const block = groundBlock(c, origin)
+  const block = groundBlock(c, origin, compact)
   const last = []
   return {
     update(x, z, complete = false) {
@@ -51,14 +57,14 @@ export function groundReserve(c, origin) {
         if (prior && prior.x === u && prior.z === v) continue
         const place = { i, x: u, z: v, side: visible + 2 * margins[i] }
         const blocks = []
-        visit(place, prior, (_, old, left, top) => {
+        visit(place, prior, (index, old, left, top) => {
           if (old !== -1) return
-          const part = block(left, top, d)
+          const part = block(left, top, d, index % place.side)
           blocks.push(part.vertices)
           page.sampled += part.sampled
         })
         last[i] = place
-        changes.push({ ...place, blocks, full: !prior })
+        changes.push({ ...place, blocks, full: !prior, compact })
       }
       page.changes = changes.concat(page.changes)
       return page
@@ -70,18 +76,22 @@ export function groundReserve(c, origin) {
 // by several forecasts stay alive until the last forecast releases them.
 export function assemble(layer, prior) {
   if (!layer.blocks) return layer
-  const { i, side } = layer
-  if (side !== visible + 2 * margins[i] || (!layer.full && prior?.side !== side))
+  const { i, side, compact } = layer
+  const margins = compact ? wideMargins : oldMargins
+  if (
+    side !== visible + 2 * margins[i] ||
+    (!layer.full && (prior?.side !== side || !!prior.compact !== !!compact))
+  )
     throw Error('Missing ground strip')
   let k = 0
   const blocks = []
   visit(layer, layer.full ? null : prior, (index, old) => {
     const data = old < 0 ? layer.blocks[k++] : prior.blocks[old]
-    if (data?.length !== floats) throw Error('Incomplete ground block')
+    if (data?.length !== (compact ? compactBlockFloats : floats)) throw Error('Incomplete ground block')
     blocks[index] = data
   })
   if (k !== layer.blocks.length) throw Error('Excess ground blocks')
-  return { i, x: layer.x, z: layer.z, blocks, side, border: margins[i] * shift }
+  return { i, x: layer.x, z: layer.z, blocks, side, compact, border: margins[i] * shift }
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -105,6 +115,7 @@ export function renderWindow(page, x, z, previous) {
   )
     return previous
   const layers = page.layers.slice()
+  const margins = layers[0].compact ? wideMargins : oldMargins
   for (let i = 0; i < margins.length; i++) {
     const layer = layers[i]
     const d = pitch(i),
@@ -113,14 +124,77 @@ export function renderWindow(page, x, z, previous) {
     const b = clamp(snapped(v, d), layer.z - r, layer.z + r)
     const col = margins[i] + (a - layer.x) / (shift * d)
     const row = margins[i] + (b - layer.z) / (shift * d)
-    layers[i] = { i, x: a, z: b, blocks: layer.blocks, side: layer.side, start: row * layer.side + col }
+    layers[i] = {
+      i,
+      x: a,
+      z: b,
+      blocks: layer.blocks,
+      compact: layer.compact,
+      side: layer.side,
+      start: row * layer.side + col,
+    }
   }
   return { layers, bounds: clipBounds(layers), source: page }
 }
 
-// Assemble straight into one reusable upload buffer per visible level.
-// A shared edge is bit-identical in either block. Write it just once.
-export function uploadGround({ blocks, side, start }, out = new Float32Array(line * line * stride)) {
+// Only reuse a buffer from this sheet in the same chart. Copy towards
+// the vacated edge, before unpacking a single new post. The shared last
+// row and column are included so either neighbour can supply a seam.
+function scroll(out, dx, dz) {
+  const x = Math.max(0, -dx) * shift
+  const z = Math.max(0, -dz) * shift
+  const rows = line - Math.abs(dz) * shift
+  const span = (line - Math.abs(dx) * shift) * stride
+  const delta = (dz * line + dx) * shift * stride
+  if (dx === 0) {
+    const start = z * line * stride
+    out.copyWithin(start, start + delta, start + delta + rows * span)
+    return
+  }
+  for (let i = 0; i < rows; i++) {
+    const row = z + (dz < 0 ? rows - i - 1 : i)
+    const start = (row * line + x) * stride
+    out.copyWithin(start, start + delta, start + delta + span)
+  }
+}
+
+function unpack(src, out, x, z, inverse) {
+  let n = edge * edge * 10
+  for (let row = 0; row < edge; row++) {
+    let a = ((z + row) * line + x) * stride
+    let b = row * edge * 10
+    for (let col = 0; col < edge; col++, a += stride, b += 10) {
+      for (let j = 0; j < 10; j++) out[a + j] = src[b + j]
+      out[a + 20] = inverse
+      if (!((row | col) & 1)) {
+        out[a + 17] = src[n++]
+        out[a + 18] = src[n++]
+        out[a + 19] = src[n++]
+      }
+    }
+  }
+  fillParents(out, line, x, z, edge)
+}
+
+// The previous coordinates are supplied only with the matching existing
+// buffer. No reference to the old blocks needs to survive a chart switch.
+export function uploadGround(layer, out = new Float32Array(line * line * stride), previous) {
+  const { blocks, side, start, compact, i } = layer
+  if (compact) {
+    const d = pitch(i),
+      step = d * shift
+    const dx = previous ? (layer.x - previous.x) / step : visible
+    const dz = previous ? (layer.z - previous.z) / step : visible
+    const reuse = Math.abs(dx) < visible && Math.abs(dz) < visible
+    if (reuse) scroll(out, dx, dz)
+    for (let v = 0; v < visible; v++)
+      for (let u = 0; u < visible; u++) {
+        if (reuse && u + dx >= 0 && u + dx < visible && v + dz >= 0 && v + dz < visible) continue
+        unpack(blocks[start + v * side + u], out, u * shift, v * shift, 1 / d)
+      }
+    return out
+  }
+  // Legacy worker sending complete vertex attributes in each block.
   for (let v = 0; v < visible; v++)
     for (let u = 0; u < visible; u++) {
       const src = blocks[start + v * side + u]
