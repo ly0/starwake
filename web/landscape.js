@@ -16,6 +16,8 @@ import {
   headingDelta,
 } from './crust.js'
 import { groundCourse } from './downlook.js'
+import { flightTickMs } from './flightbuffer.js'
+import { pitch, shift } from './heightfield.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { terrainRing } from './underfoot.js'
@@ -78,7 +80,8 @@ export async function landscape(canvas, chart, kin) {
     closed = false,
     prepared = false,
     previous = 0,
-    lastAt
+    lastAt,
+    prefetched
   let tilt = 0,
     look = 0,
     scale = 1,
@@ -190,6 +193,31 @@ export async function landscape(canvas, chart, kin) {
     if (v.z >= -0.01) return
     return v.applyMatrix4(cam.projectionMatrix)
   }
+  function groundTrack(state, preload, dt, follow) {
+    const speed = state.phase === 'air' || state.phase === 'entry' ? state.groundSpeed : 0
+    return {
+      focus: state.focus,
+      preload,
+      phase: state.phase,
+      target: state.target,
+      auto: state.auto,
+      speed,
+      side: follow ? 0 : state.side,
+      course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
+      dt,
+    }
+  }
+  function prefetch(state, preload) {
+    if (closed || observing || !lastAt || !c.solid || state.phase !== 'air' || state.height >= 6700) return
+    const from = prefetched || lastAt
+    const ticks = state.tick - from.tick
+    // Wait for half a fine strip. A hover, a repeated packet and a slow
+    // drift inside the current strip should not wake the terrain workers.
+    if (!(ticks > 0) || rangeBearing(from.at, state.at, c.R).range < (shift * pitch(0)) / 2) return
+    const dt = (Math.min(2, ticks) * flightTickMs) / 1000
+    ring.prefetch(state.at, state.height, groundTrack(state, preload, dt))
+    prefetched = { at: state.at, tick: state.tick }
+  }
   function render(state, t, options = {}) {
     if (closed || !state) return
     const follow = observing && state.life?.find((v) => v.id === observing)
@@ -201,6 +229,7 @@ export async function landscape(canvas, chart, kin) {
     const first = previous === 0 || options.cut
     previous = t
     lastAt = focus
+    prefetched = null
     const approach = h >= 13000 ? smooth((h - 13000) / 100000) : 0
     const through = smooth((h - 166) / 3500)
     const sitting = state.phase === 'ground'
@@ -226,27 +255,10 @@ export async function landscape(canvas, chart, kin) {
     const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
     const framing = Math.min(2.26, Math.max(1, 0.95 / cam.aspect))
     const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
-    const speed = state.phase === 'air' || state.phase === 'entry' ? state.groundSpeed : 0
-    ring.update(
-      a,
-      h,
-      options.force,
-      follow,
-      {
-        focus: state.focus,
-        preload: options.preload,
-        phase: state.phase,
-        target: state.target,
-        auto: state.auto,
-        speed,
-        side: follow ? 0 : state.side,
-        course: !follow && speed > 0 && state.phase === 'air' ? groundCourse(state, c) : undefined,
-        // The camera damper clips a long frame. Terrain forecasts use
-        // the elapsed time between actual fixes, up to a missed tick.
-        dt: first || follow ? 0 : Math.min(elapsed, 0.4),
-      },
-      t,
-    )
+    // The camera damper clips a long frame. Terrain forecasts use
+    // the elapsed time between actual fixes, up to a missed tick.
+    const interval = first || follow ? 0 : Math.min(elapsed, 0.4)
+    ring.update(a, h, options.force, follow, groundTrack(state, options.preload, interval, follow), t)
     if (follow || options.camera) chase.reset()
     const elevation =
       follow || options.camera ? slope : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first)
@@ -366,6 +378,7 @@ export async function landscape(canvas, chart, kin) {
     craft,
     c,
     render,
+    prefetch,
     resize,
     prepare,
     startAtlas,

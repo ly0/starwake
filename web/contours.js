@@ -225,6 +225,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     return focus
   }
   function prepare(at, detail, force = false, track, close = false, finalRange) {
+    const background = track?.background
     const dist = active ? rangeBearing(active.zone, at, c.R).range : Infinity
     const options = { detail, force, track, close, finalRange, target: approach?.at }
     // A long low pass can outrun the first full window while its workers
@@ -236,7 +237,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       track?.phase === 'air' &&
       track.dt > 0 &&
       origin &&
-      origin === active.zone &&
+      (background || origin === active.zone) &&
       dist < limit * 1.12
     // On a slow stream, the launch mesh and first incremental strip
     // can each cost a full round trip. Warm both before retiring the
@@ -265,21 +266,29 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       if (ready && (dist >= limit || overlapTime >= leadTime)) {
         promote(next)
         next = null
-        return publish(ready)
+        if (!background) return publish(ready)
+        return
       }
     }
-    const page = active.sample(at, options, origin === active.zone ? center : null)
-    return page && publish(page)
+    const visible = !background && origin === active.zone
+    const page = active.sample(at, options, visible ? center : null, background)
+    if (page && !background) return publish(page)
+  }
+  function nearMeadow(at, h, track, force) {
+    // Keep sampling across a ravine for up to one slow worker round trip.
+    // Drawing still stops at the vegetation ceiling.
+    if (force || !track?.dt || track.phase !== 'air' || h >= 2500) meadowTime = 0
+    else meadowTime = Math.max(0, meadowTime - track.dt)
+    const grassy = (c.terrain === 7 || c.terrain === 0) && h < 2500
+    const near = grassy && (h < vergeCeiling + 650 || h - c.level(at) < 650)
+    if (near && track?.phase === 'air') meadowTime = 1.5
+    return near || meadowTime > 0
   }
   function update(at, h, force, track) {
     if (!c.solid) return
     // While still in orbit spend spare frames on the destination rather
     // than on the sub-satellite point passing kilometres per second.
-    // Crossing a ravine can put the hull outside the prefetch height
-    // for a few frames. Keep sampling for one slow worker round trip.
-    // Drawing still stops at the vegetation ceiling.
-    if (force || !track?.dt || track.phase !== 'air' || h >= 2500) meadowTime = 0
-    else meadowTime = Math.max(0, meadowTime - track.dt)
+    const close = nearMeadow(at, h, track, force)
     const incoming = track?.phase === 'entry'
     // The flight computer fixes its destination at the start of the leg.
     // A moving wildlife contact can change after that point.
@@ -305,17 +314,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     const high = approach ? smooth((h - (approach.h || 0) - 13000) / 21300) : 0
     const aim = range > 0 ? 1 - (approachRange(range) * (1 - high)) / range : 0
     const desired = aim > 0 ? interpolatePoint(at, target, aim) : at
-    const grassy = (c.terrain === 7 || c.terrain === 0) && h < 2500
-    const near = grassy && (h < vergeCeiling + 650 || h - c.level(at) < 650)
-    if (near && track?.phase === 'air') meadowTime = 1.5
-    const focus = prepare(
-      desired,
-      h < 6700,
-      force,
-      track,
-      near || meadowTime > 0,
-      !high && range < finalApproach ? range : 0,
-    )
+    const focus = prepare(desired, h < 6700, force, track, close, !high && range < finalApproach ? range : 0)
     if (!origin || rangeBearing(origin, at, c.R).range > limit * 1.88) return
     activate()
     const [x, z] = focus || planePoint(frame, c.R, desired)
@@ -326,6 +325,12 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   return {
     update,
+    prefetch(at, h, track) {
+      if (!origin || typeof Worker === 'undefined') return
+      // Advance only the bounded worker queues, including their overlap
+      // at a chart boundary. Publish a complete page on the next draw.
+      prepare(at, true, false, { ...track, background: true }, nearMeadow(at, h, track))
+    },
     prime(at, preload = false) {
       if (c.solid) prepare(at, true, false, { preload })
       return !!origin && origin === active.zone && cover === origin

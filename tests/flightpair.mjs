@@ -73,6 +73,7 @@ export async function pairedFlight({
   edge = false,
   weave,
   weaveHz = 60,
+  pause,
   stagger = false,
   departure,
 }) {
@@ -89,6 +90,8 @@ export async function pairedFlight({
     warm = weave || edge || departure || hardTurn ? 2 * hz : 36
   const width = 1024,
     height = edge || weave ? 608 : 576
+  const interval = (hz * flightTickMs) / 1000
+  if (pause && !Number.isInteger(interval)) throw Error('Pause needs an integral number of frames per fix')
   const requests = [0, 0]
   const outside = [0, 0]
   const { apron, vergeReach, vergeEdge } = await import('./stand.js')
@@ -325,6 +328,8 @@ export async function pairedFlight({
         timed(() => job.worker.onmessage(event))
       }
       const state = pose(Math.max(0, j))
+      const hidden = pause && j >= pause.start && j < pause.end
+      if (pause) state.tick = Math.floor(j / interval)
       if (j < -warm) state.at = chart.sites[0].at
       const a = state.yaw + (j / frames) * 4 * Math.PI,
         u = 0.54 - 0.44 * Math.sin((j / frames) * Math.PI * 2)
@@ -339,8 +344,17 @@ export async function pairedFlight({
       }
       for (const [i, view] of views.entries()) {
         delayed = i === 0
+        if (hidden && delayed) {
+          // Only the radio continues on the hidden side. By the time a
+          // position is drawn it is about one fix behind the live sample.
+          if (j % interval === 0) {
+            const fix = { ...pose(j + interval), tick: state.tick + 1 }
+            timed(() => view.prefetch(fix))
+          }
+          continue
+        }
         timed(() => view.render(state, (planeTrack ? 90 : 900) + j / hz, options))
-        if (j < 0) continue
+        if (j < 0 || (pause && j < pause.end)) continue
         const gl = view.gl.getContext()
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, images[i])
         if (gl.getError() || gl.isContextLost()) throw Error('Missing flight frame')
@@ -359,9 +373,21 @@ export async function pairedFlight({
         previous[i] = center.slice()
         offset[i] = Math.max(offset[i], Math.hypot(x - center[0], z - center[1]))
       }
-      if (j >= 0) compare()
+      if (j >= (pause?.end || 0)) compare()
     }
-    return { frames, delivered, offset, step, peak, total, cluster, contrast, over100, requests, outside }
+    return {
+      frames: frames - (pause?.end || 0),
+      delivered,
+      offset,
+      step,
+      peak,
+      total,
+      cluster,
+      contrast,
+      over100,
+      requests,
+      outside,
+    }
   } finally {
     window.Worker = NativeWorker
     for (const view of views) view.dispose()

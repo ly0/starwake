@@ -102,6 +102,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     slot = 0,
     observer = 0,
     shown = 0,
+    prefetchFailed = false,
     generation = 0,
     waiting = false
   let raf,
@@ -305,6 +306,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     shown = now
+    prefetchFailed = false
     raf = requestAnimationFrame(draw)
   }
   function attachCamera(canvas) {
@@ -435,6 +437,25 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const prev = state
     track.record(d, performance.now())
     state = d
+    // A hidden tab can keep receiving flight fixes while animation frames
+    // are suspended. Only the workers need these positions. Leave the
+    // playback cursor and view anchored at the last displayed frame.
+    if (
+      ready &&
+      document.hidden &&
+      !prefetchFailed &&
+      prev?.tick < d.tick &&
+      d.phase === 'air' &&
+      !observer
+    ) {
+      try {
+        view?.prefetch?.(d, s.landPreload)
+      } catch (e) {
+        // An unavailable worker must not interrupt the flight link.
+        prefetchFailed = true
+        console.warn('后台地表预载暂停', e?.message)
+      }
+    }
     // The server clears its input on every leg. Discard local holds too so
     // neither key repeat nor touch can resume thrust at the next handover.
     if (d.legs && (link || hold || stick)) resetInput(false)

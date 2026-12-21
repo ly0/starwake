@@ -667,6 +667,7 @@ export function terrainRing(c, light, props, grass) {
     update,
     shade,
     prime: sheets.prime,
+    prefetch: sheets.prefetch,
     ready: sheets.ready,
     survey: sheets.survey,
     status: () => ({ ...sheets.state(), formerWeight: shared.formerWeight.value }),

@@ -160,6 +160,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
       return age > lag && age < maxSampleAge ? age : lag
     },
     entryLead: () => Math.min(0.41, lag * 1.035 + 0.052),
+    failed: () => broken,
     started: () => !!(worker || local),
     ready,
     target: () => jobs.at(-1),
@@ -232,6 +233,8 @@ export function landWindow(c, zone, previous) {
     ground.request(gx, gz, false, capacity)
   }
   function sample(at, { detail, close, force, track, finalRange, target }, center, warming = false) {
+    // Keep synchronous fallback sampling on the visible path only.
+    if (track?.background && (ground.failed() || plants.failed() || grass.failed())) return
     const [x, z] = planePoint(plane, c.R, at)
     const focus =
       !force && center && (track?.phase === 'air' || finalRange)

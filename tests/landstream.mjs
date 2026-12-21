@@ -30,6 +30,7 @@ await game(
     assert.equal(chart.name, '白鹿径 VI')
     console.log(cameraSurvey(chart))
     await click('#sw-landing [data-air=close]')
+    if (process.argv.includes('--resume')) return checkResume(p, chart)
     if (process.argv.includes('--slow')) return checkTurns(p, chart, false, true)
     if (process.argv.includes('--turns')) return checkTurns(p, chart, true)
     const passes = [
@@ -854,6 +855,52 @@ await game(
   { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
+function turnTrack(hz, frames, velocity, course, path, cadence, x = 0, z = 0) {
+  const helm = alternatingHelm(hz, velocity, course, path, cadence)
+  let u = x,
+    v = z
+  return Array.from({ length: frames + hz }, (_, i) => {
+    const { bearing, speed, side } = helm(i)
+    if (i) {
+      u += (speed / hz) * Math.sin(bearing)
+      v += (speed / hz) * Math.cos(bearing)
+    }
+    return { x: u, z: v, yaw: Math.PI - bearing, groundSpeed: speed, side }
+  })
+}
+
+// Compare the first two seconds after drawing resumes with an uninterrupted
+// view at the same coordinates. A missing stand can occupy a large patch of
+// the screen even when the slope and camera are already in the right place.
+async function checkResume(p, chart) {
+  const hz = 20
+  const pause = { start: 2 * hz, end: 2 * hz + 19 * (hz / 5) }
+  const frames = pause.end + 2 * hz
+  for (const [velocity, course, path, cadence, bursts] of [
+    [290, 1.977, 'slide', 9, true],
+    [510, 0.58, 'bank', 16, false],
+    [510, 4.72, 'rudder', 7, true],
+    [475, 0.58, 'slide', 7, false],
+  ]) {
+    const pass = await p.evaluate(pairedFlight, {
+      chart,
+      speed: velocity,
+      clearance: 70,
+      weave: turnTrack(hz, frames, velocity, course, path, cadence),
+      weaveHz: hz,
+      bursts,
+      stagger: true,
+      pause,
+    })
+    console.log({ velocity, path, bursts, pass })
+    assert.equal(pass.frames, 2 * hz)
+    assert.equal(pass.contrast, pass.frames)
+    assert.deepEqual(pass.outside, [0, 0])
+    assert.ok(pass.delivered > 100 && pass.offset.every((v) => v < 0.01))
+    assert.ok(pass.peak < 16 && pass.cluster < 8 && pass.total < pass.frames * 2)
+  }
+}
+
 async function checkTurns(p, chart, all = false, slow = false) {
   // A cut from the pad to a held airborne pose, then a turn in
   // which the first stalled 16 m sheet used to lag by 232 m.
@@ -879,17 +926,7 @@ async function checkTurns(p, chart, all = false, slow = false) {
     )
   for (const [i, [hz, frames, velocity, course, path, cadence, x, z]] of legs.entries()) {
     const bursts = slow ? legs[i][8] : i < 2
-    const helm = alternatingHelm(hz, velocity, course, path, cadence)
-    let u = x,
-      v = z
-    const flight = Array.from({ length: frames + hz }, (_, i) => {
-      const { bearing, speed, side } = helm(i)
-      if (i) {
-        u += (speed / hz) * Math.sin(bearing)
-        v += (speed / hz) * Math.cos(bearing)
-      }
-      return { x: u, z: v, yaw: Math.PI - bearing, groundSpeed: speed, side }
-    })
+    const flight = turnTrack(hz, frames, velocity, course, path, cadence, x, z)
     const turn = await p.evaluate(pairedFlight, {
       chart,
       speed: velocity,

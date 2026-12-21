@@ -42,6 +42,8 @@ await game(
     const sizes = await p.evaluate(stationary, chart)
     console.log({ sizes })
     assert.equal(sizes.workers, 3)
+    const [gap, trees, grass] = sizes.resumed
+    assert.ok(gap < 1 && trees < 160 && grass < 80)
     const standard = [12, 0, 0],
       expanded = [16, 80, 128],
       rapid = [20, 320, 192]
@@ -178,6 +180,8 @@ async function stationary(chart) {
   const gl = view.gl.getContext()
   const widths = []
   let reference,
+    resumeJobs,
+    resumed,
     grid,
     peak = 0,
     contrast = 0
@@ -279,10 +283,62 @@ async function stationary(chart) {
           throw Error('Wrong destination reserve ' + phase)
       }
     }
+    // Stop rendering, keep the server's 5 Hz fix stream and resume on the
+    // first visible frame. No camera, GPU or survey state may move early.
+    const { offsetPoint } = await import('./crust.js')
+    const { gridBasis, planePoint } = await import('./heightfield.js')
+    const { flightTickMs } = await import('./flightbuffer.js')
+    const fix = (tick, distance = (tick * flightTickMs * 290) / 1000) => ({
+      ...state,
+      tick,
+      at: offsetPoint(at, 0, distance, view.c.R),
+      speed: 290,
+      groundSpeed: 290,
+    })
+    const first = fix(0)
+    view.render(first, 92, { cut: true, preload: true })
+    const saved = JSON.stringify(view.terrainStatus())
+    const survey = view.soundings()
+    const frame = view.gl.info.render.frame
+    requests.length = 0
+    view.prefetch(fix(0, 850), true)
+    view.prefetch(fix(1, 0), true)
+    view.prefetch(fix(2, 23), true)
+    view.prefetch({ ...fix(3), phase: 'orbit' }, true)
+    view.prefetch({ ...fix(4), height: 8100 }, true)
+    view.observe(1)
+    view.prefetch(fix(5), true)
+    view.observe(0)
+    if (requests.length) throw Error('Idle or excluded fix posted a terrain job')
+    for (let i = 1; i <= 19; i++) {
+      view.prefetch(fix(i), true)
+      const count = requests.length
+      view.prefetch(fix(i, 2300), true)
+      if (requests.length !== count) throw Error('Duplicate radio tick')
+      await new Promise((done) => setTimeout(done, flightTickMs))
+    }
+    if (
+      saved !== JSON.stringify(view.terrainStatus()) ||
+      survey !== view.soundings() ||
+      view.getAnchor() !== first ||
+      frame !== view.gl.info.render.frame
+    )
+      throw Error('Updated the hidden view')
+    resumeJobs = [0, 1, 2].map((k) => requests.filter(([i]) => k === i).length)
+    if (!resumeJobs.every((n) => n > 0) || requests.some(([, wide]) => !wide))
+      throw Error('Missing hidden prefetch')
+    const cursor = fix(19)
+    view.render(cursor, 92 + (19 * flightTickMs) / 1000, { preload: true })
+    const v = view.terrainStatus()
+    const [x, z] = planePoint(gridBasis(v.origin), view.c.R, cursor.at)
+    const distance = (p) => Math.hypot(x - p[0], z - p[1])
+    resumed = [distance(v.center), distance(v.trees), distance(v.grass)]
+    if (!view.groundReady() || !view.soundings() || gl.getError() || gl.isContextLost())
+      throw Error('Lost terrain on resume')
   } finally {
     window.Worker = Native
     view.dispose()
   }
   if (active.size) throw Error('Leaked ground worker')
-  return { workers, widths, contrast, peak }
+  return { workers, widths, contrast, peak, resumeJobs, resumed }
 }

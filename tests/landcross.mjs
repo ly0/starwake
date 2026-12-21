@@ -78,7 +78,7 @@ export function inspectCrossings(chart) {
     for (const q of due) if (q.frame <= index) q.deliver()
     due = due.filter((q) => q.frame > index)
   }
-  function cross(heading, cut = false, ravine = false) {
+  function cross(heading, cut = false, ravine = false, pause = false) {
     const start = chart.sites[0].at
     const d = chartSpan(chart.radius)
     const mat = new MeshBasicMaterial()
@@ -120,14 +120,23 @@ export function inspectCrossings(chart) {
         },
       },
     )
-    const run = (range, force = false) => {
+    const run = (range, force = false, i = -1) => {
       tick()
       const at = offsetPoint(start, Math.sin(heading) * range, Math.cos(heading) * range, c.R)
       // Keep crossing strips at cruise while clearance over the valley
       // floor swings outside the old 650 m loading threshold.
       const low = c.level(at) + 54
       const high = ravine && range < d - 40 ? Math.max(810, low) : low
-      const o = sheets.update(at, high, force, { phase: 'air', speed: 500, dt: 1 / 60 })
+      // Suspend drawing for 19 radio fixes at 500 m/s. The flight crosses
+      // a chart boundary with both projections still receiving deltas.
+      if (pause && i >= 60 && i < 288) {
+        if (i % 12 === 11) sheets.prefetch(at, high, { phase: 'air', speed: 500, course: heading, dt: 0.2 })
+        if (busy > 3) overlap++
+        return
+      }
+      const resume = pause && i === 288
+      const o = sheets.update(at, high, force, { phase: 'air', speed: 500, dt: resume ? 0.4 : 1 / 60 })
+      if (resume) assert.equal(swaps, 1)
       assert.ok(o && sheets.ready() && sheets.survey())
       assert.equal(o, origin)
       assert.equal(o, trees)
@@ -149,8 +158,21 @@ export function inspectCrossings(chart) {
       // A forced local rebuild must not spawn and immediately retire
       // workers for the same fix before the first streamed frame.
       assert.equal(due.length, 0)
+      const image = () => [
+        sheets.state(),
+        root.children.map(({ geometry }) => geometry.attributes.position.data.version),
+        origin,
+        trees,
+        turf,
+      ]
+      let before
       for (let i = 0; i < 360; i++) {
-        run(d - 1800 + (i * 500) / 60)
+        if (pause && i === 60) before = image()
+        if (pause && i === 288) {
+          assert.equal(swaps, 0)
+          assert.deepEqual(image(), before)
+        }
+        run(d - 1800 + (i * 500) / 60, false, i)
         if (cut && busy > 3) {
           run(0, true)
           for (let j = 0; j < 45; j++) run(j * 3)
@@ -173,6 +195,7 @@ export function inspectCrossings(chart) {
       samples,
       sustained,
       delayed,
+      pause,
     })
     assert.equal(swaps, cut ? 0 : 1)
     if (sustained) assert.ok(gap < 1 && edge < 95, JSON.stringify(frames))
@@ -193,6 +216,7 @@ export function inspectCrossings(chart) {
     // must both have time to arrive before handing over the chart.
     delayed = true
     cross(0.13)
+    cross(0.37, false, true, true)
     assert.equal(peak, 6)
     assert.ok(retired > 0)
     return { crossings: frames, peakWorkers: peak, lateMessages: retired }
