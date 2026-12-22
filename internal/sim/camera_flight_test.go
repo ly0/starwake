@@ -12,8 +12,7 @@ import (
 // terrain protection stops horizontal progress but the aircraft climbs.
 func exportCameraPasses(t *testing.T, path, scene string) {
 	t.Helper()
-	// Two full compass sweeps and six shorter runs. Retain extra pads
-	// on the same body to separate terrain type from local topography.
+	// Cover both the primary aprons and the outlying survey fields.
 	field, ok := map[string]struct{ realm, body, pad, bearings int }{
 		"cameraProof": {1, 6, 0, 48},
 		"redsalt":     {0, 1, 0, 48},
@@ -23,6 +22,11 @@ func exportCameraPasses(t *testing.T, path, scene string) {
 		"rock":        {0, 2, 0, 12},
 		"valley":      {1, 6, 1, 12},
 		"coast":       {1, 6, 2, 12},
+		"blueice":     {0, 5, 1, 12},
+		"iceShelf":    {0, 5, 2, 12},
+		"cinder":      {0, 10, 1, 12},
+		"mare":        {0, 2, 1, 12},
+		"coral":       {0, 3, 2, 12},
 	}[scene]
 	if !ok {
 		t.Fatalf("unknown camera scene %q", scene)

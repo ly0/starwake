@@ -46,11 +46,19 @@ const sites = {
   ice: {
     clips: [
       [41, 3],
+      // At high boost the old path clipped a ridge between radio
+      // fixes, forcing the low camera up through 59 degrees.
+      [31, 3],
       [37, 10],
       [41, 9],
       [7, 9],
     ],
   },
+  blueice: { clips: [[31, 3]] },
+  iceShelf: { clips: [[21, 4]] },
+  cinder: { clips: [[43, 5]] },
+  mare: { clips: [[41, 9]] },
+  coral: { clips: [[37, 1]] },
   valley: { clips: [[23, 6]] },
   ocean: { clips: [[5, 3]] },
   rock: { clips: [[5, 10]] },

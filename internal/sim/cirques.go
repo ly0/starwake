@@ -14,27 +14,34 @@ var cirques string
 
 const massifWidth = 768
 
-var alpineField = func() [massifWidth * massifWidth]int16 {
-	var field [massifWidth * massifWidth]int16
-	if len(cirques) != 2*len(field) {
-		panic("invalid alpine relief size")
+var alpineField = readRelief(cirques)
+
+type reliefGrid [massifWidth * massifWidth]int16
+
+func readRelief(blob string) *reliefGrid {
+	field := new(reliefGrid)
+	if len(blob) != 2*len(field) {
+		panic("invalid relief size")
 	}
 	for i := range field {
-		field[i] = int16(binary.LittleEndian.Uint16([]byte(cirques[i*2 : i*2+2])))
+		field[i] = int16(binary.LittleEndian.Uint16([]byte(blob[i*2 : i*2+2])))
 	}
 	return field
-}()
+}
+func cirque(x, y float64) float64 { return alpineField.at(x, y) }
 
-func cirque(x, y float64) float64 {
+// The four corners wrap independently to preserve interpolation across
+// both seams. All tile families store sixteenths of a metre.
+func (field *reliefGrid) at(x, y float64) float64 {
 	ix, iy := math.Floor(x), math.Floor(y)
 	u, v := x-ix, y-iy
 	left := (int(ix)%massifWidth + massifWidth) % massifWidth
 	right := (left + 1) % massifWidth
 	a := (int(iy)%massifWidth + massifWidth) % massifWidth * massifWidth
-	b := (a + massifWidth) % len(alpineField)
+	b := (a + massifWidth) % len(field)
 	return mixHeight(
-		mixHeight(float64(alpineField[a+left]), float64(alpineField[a+right]), u),
-		mixHeight(float64(alpineField[b+left]), float64(alpineField[b+right]), u), v) / 16
+		mixHeight(float64(field[a+left]), float64(field[a+right]), u),
+		mixHeight(float64(field[b+left]), float64(field[b+right]), u), v) / 16
 }
 
 // Keep the port, service track and first shoreline in their charted

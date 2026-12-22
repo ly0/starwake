@@ -6,21 +6,26 @@ import (
 )
 
 func TestTerrainMesaTile(t *testing.T) {
+	checkReliefTile(t, canyonField, 18.084, 4e-6)
+}
+
+func checkReliefTile(t *testing.T, field *reliefGrid, maximum, epsilon float64) {
+	t.Helper()
 	// Projected talus reaches both seams. No virtual cliff is allowed
 	// between the last and first posts, even at the corners.
 	const n = massifWidth
 	largest := 0.
 	for y := 0; y < n; y++ {
 		for x := 0; x < n; x++ {
-			a := float64(canyonField[y*n+x]) / 16
-			if a != mesaPost(float64(x-n), float64(y+n)) {
+			a := float64(field[y*n+x]) / 16
+			if a != field.at(float64(x-n), float64(y+n)) {
 				t.Fatal("wrapped integer post", x, y)
 			}
 			for _, d := range [4][2]int{{1, 0}, {1, 1}, {0, 1}, {-1, 1}} {
-				b := float64(canyonField[((y+d[1])%n)*n+(x+n+d[0])%n]) / 16
+				b := float64(field[((y+d[1])%n)*n+(x+n+d[0])%n]) / 16
 				grade := math.Abs(a-b) / math.Hypot(float64(d[0]), float64(d[1]))
 				largest = max(largest, grade)
-				if grade > 18.084 {
+				if grade > maximum {
 					t.Fatalf("excess drop at %d,%d by %v: %g", x, y, d, grade)
 				}
 			}
@@ -30,17 +35,17 @@ func TestTerrainMesaTile(t *testing.T) {
 			for _, x := range []float64{-n, 0, n} {
 				eps := 1e-7
 				for _, delta := range []float64{
-					mesaPost(x-eps, v) - mesaPost(x+eps, v),
-					mesaPost(v, x-eps) - mesaPost(v, x+eps),
+					field.at(x-eps, v) - field.at(x+eps, v),
+					field.at(v, x-eps) - field.at(v, x+eps),
 				} {
-					if math.Abs(delta) > 4e-6 {
+					if math.Abs(delta) > epsilon {
 						t.Fatalf("seam %.6f at %.3f", delta, v)
 					}
 				}
 			}
 		}
 	}
-	t.Log("shelf", len(canyonField), "posts, maximum drop per cell", largest)
+	t.Log("shelf", len(field), "posts, maximum drop per cell", largest)
 }
 
 func TestTerrainMesaRoutes(t *testing.T) {

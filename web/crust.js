@@ -3,6 +3,7 @@
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
 import { reliefField as alpine } from './cirques.js'
 import { mesaField } from './mesas.js'
+import { iceField } from './icefall.js'
 import {
   tau,
   deckRise,
@@ -64,6 +65,134 @@ function cirque(x, y, heights = alpine) {
   return (
     mix(mix(heights[a + left], heights[a + right], u), mix(heights[b + left], heights[b + right], u), v) / 16
   )
+}
+// Sample sheltered cirques and valley mouths in the relief field. Translate
+// each landing district independently and turn it toward a different pass.
+const iceAxes = [
+  [477, 237],
+  [536, 151],
+  [159, 327],
+  [480, 714],
+  [247, 439],
+  [603, 343],
+  [325, 146],
+  [641, 730],
+]
+// Follow a chain of hanging valleys from the apron to the salt pools.
+// Constrain the upper envelope before grading the last 31 m or a survey
+// patch on a mountain can leave a kilometre-deep circular shaft.
+function iceValleys(c) {
+  return c.stoneAxes.map(({ e, n }, site) => {
+    const a = c.pads[site],
+      valleys = []
+    for (let i = 1; i < c.cores.length; i++) {
+      const b = c.cores[i]
+      if (nearSquared(b, ...a) > 5500 * 5500) continue
+      const x = b[0] - a[0],
+        y = b[1] - a[1],
+        z = b[2] - a[2]
+      const east = x * e[0] + y * e[1] + z * e[2],
+        north = x * n[0] + y * n[1] + z * n[2]
+      const length = sqrt(east * east + north * north)
+      if (length > 0) valleys.push({ length, x: east / length, y: north / length, h: c.chart.samples[i].h })
+    }
+    return valleys
+  })
+}
+function incise(arms, h, e, n, apron, coast, small, fine, high, grain, patch, scallop, rib) {
+  for (const v of arms) {
+    const run = e * v.x + n * v.y
+    const t = saturate(run / v.length)
+    const tail = run - v.length * t
+    const edge = e * v.y - n * v.x
+    const bend = smooth((min(t, 1 - t) * v.length) / 731) * (coast * 241 + small * 94 + fine * 18)
+    const side = edge - bend
+    const length = sqrt(side * side + tail * tail * 1.14)
+    const width = smooth((length - 33) / 628)
+    const shoulder = length * (0.518 + 0.47 * smooth((length - 285) / 887)) - 83 * smooth(length / 322)
+    const relief =
+      coast * 142 +
+      small * 102 +
+      fine * 32 +
+      high * 8.17 +
+      grain * 2.57 +
+      patch * 75 +
+      scallop * 16 +
+      smooth((length - 448) / 462) * rib
+    const floor = 22 + mix(apron, v.h, smooth(t)) + max(0, shoulder) + width * relief
+    const contact = max(0, 1 - abs(h - floor) / 123)
+    h = min(h, floor) - 30.75 * contact * contact
+  }
+  return h
+}
+function icefall(arms, seed, site, e, n, apron, old, d, high, grain, region, coast, small, fine) {
+  const at = iceAxes[((seed & 7) + site) % 8]
+  const ax = at[0] + ((seed & 31) - 15.5) * 1.14,
+    ay = at[1] + (((seed >>> 5) & 31) - 15.5) * 0.88
+  const shift = (((seed >>> 10) & 15) + site * 5) % 16
+  const az = (shift - 15.15) * 0.39269908169872414
+  const c = Math.cos(az),
+    s = Math.sin(az)
+  const along = e * s - n * c,
+    across = e * c + n * s
+  const weave = joints(seed + 971, across * 0.0023 + along * 0.0018, along * 0.0029)
+  const patch = joints(seed + 972, across * 0.0052 - along * 0.00167, along * 0.0041)
+  const scallop = joints(seed + 973, across * 0.0143 + along * 0.011, along * 0.0177 - across * 0.0097)
+  const field = iceField()
+  const x = ax + across * 0.0524 + region * 7.7 + weave * 1.6 + high * 0.18
+  const y = ay + along * 0.0524 + coast * 4.4 + patch * 0.98 + grain * 0.099
+  const relief = cirque(x, y, field) - cirque(ax, ay, field)
+  const rim = smooth((relief - 51) / 585)
+  // Turn the steep flanks into spurs and shallow avalanche chutes.
+  const shoulder = cirque(612 - y * 3.11, x * 3.56 - 217, field)
+  const shelf = relief * (0.932 - rim * 0.13) + rim * (shoulder * 0.056 + region * 58 + small * 77)
+  const rib = 1 - smooth(abs(weave + patch * 0.33 + scallop * 0.09) * 3.79)
+  const wash = 1 - smooth(abs(scallop + grain * 0.12) * 4.82)
+  const flank =
+    shelf +
+    coast * 40 +
+    small * 24 +
+    fine * 11.87 +
+    high * 3.69 +
+    grain * 0.887 -
+    rim * (rib * 53 + wash * 7.13 + 19 * abs(patch + 0.43 * scallop))
+  // Hanging valleys cut into the dark ribs. Warp the ridge line with
+  // independent folds so it cannot form a set of parallel ramparts.
+  const foot = across + along * 0.625 + weave * 44 + high * 4
+  const run = along - across * 0.321 + small * 84
+  const bed = joints(seed + 979, foot * 0.00139, run * 0.00188)
+  const spur = joints(seed + 980, foot * 0.0044 + bed * 0.39, run * 0.00363)
+  const split = joints(seed + 981, foot * 0.0183 + run * 0.0071, run * 0.00525 - high * 0.059)
+  const tooth = max(0, 0.83 - abs(bed + spur * 0.36 + patch * 0.119 + split * 0.073) * 1.35)
+  const crown = smooth((relief - 93) / 871)
+  const arete =
+    (tooth * tooth * 266 + 103 * abs(spur + split * 0.28) + 34 * abs(scallop + grain * 0.35) - 112) * crown
+  // Two sizes of pressure folds follow the bend of the main valley.
+  const channel = across + along * 0.219 + coast * 299 + small * 105 + fine * 41 + high * 3
+  const band = joints(seed + 974, channel * 0.0079, along * 0.00104 + weave * 0.17)
+  const crack = joints(seed + 975, channel * 0.00531, along * 0.0253 + patch * 0.65 + high * 0.057)
+  const seam = 1 - smooth(abs(crack + scallop * 0.19 + grain * 0.07) * 4.75)
+  const apronBed = -29 + small * 20 + coast * 74 + fine * 9.86 + high * 2.18 + grain * 0.54
+  const support = apronBed + smooth((flank - apronBed) / 120) * max(0, flank - apronBed)
+  const ridge = (1 - smooth(abs(band + 0.091) * 3.45)) * (17.89 + fine * 6.8)
+  const floor = apron + support + arete * 0.612 + (1 - rim) * (ridge - 6.81 * seam)
+  const rise = smooth((d - 358) / 836) * (1 - smooth((d - 7473) / 3854))
+  const graded = incise(
+    arms,
+    floor,
+    e,
+    n,
+    apron,
+    coast,
+    small,
+    fine,
+    high,
+    grain,
+    patch,
+    scallop,
+    arete * 0.727,
+  )
+  return mix(old, graded, rise)
 }
 function basin(seed, u, v, old, d, high, grain, region, coast, small, fine) {
   const bend = joints(seed + 815, u * 0.00206, v * 0.00296)
@@ -212,9 +341,11 @@ export class Crust {
     this.liquid = [0, 2, 7].includes(this.terrain)
     this.solid = ![1, 6].includes(this.terrain) && !chart.broken
     this.stoneAxes =
-      (this.terrain === 5 || (this.liquid && this.terrain !== 2)) && chart.sites.map((b) => basis(b.at))
+      (this.terrain === 3 || this.terrain === 5 || (this.liquid && this.terrain !== 2)) &&
+      chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
+    if (this.terrain === 3) this.valleys = iceValleys(this)
     if (chart.streams?.length) {
       this.channels = []
       for (const r of chart.streams) this.channels[r.site] = reach(chart, r)
@@ -244,15 +375,42 @@ export class Crust {
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
     // Preserve the dry apron, survey track and first shoreline. Blend
     // the glacial district into the global spherical relief at its rim.
-    if (this.terrain === 7 || this.terrain === 0 || this.terrain === 5) {
+    if (this.terrain === 7 || this.terrain === 0 || this.terrain === 3 || this.terrain === 5) {
       const old = h + rise * scale * relief
-      if (d <= (this.terrain === 5 ? 346 : 370) || d >= 11434) return min(2690, old)
+      if (d <= (this.terrain === 5 ? 346 : this.terrain === 3 ? 358 : 370) || d >= 11434)
+        return min(2690, old)
       const frame = this.stoneAxes[site]
       const a = frame.e,
         b = frame.n,
         r = this.pads[site]
-      const u = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2] + (s & 8191) + site * 4870
-      const v = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2] + ((s >>> 13) & 8191) - site * 3193
+      const e = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2]
+      const n = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2]
+      if (this.terrain === 3) {
+        if (d >= 11327) return min(2690, old)
+        const high = rockNoise(s + 976, x, y, z, 37.91)
+        const grain = rockNoise(s + 977, x, y, z, 11.46)
+        return min(
+          2690,
+          icefall(
+            this.valleys[site],
+            s,
+            site,
+            e,
+            n,
+            this.chart.sites[site].h,
+            old,
+            d,
+            high,
+            grain,
+            region,
+            coast,
+            small,
+            fine,
+          ),
+        )
+      }
+      const u = e + (s & 8191) + site * 4870
+      const v = n + ((s >>> 13) & 8191) - site * 3193
       if (this.terrain === 5) {
         if (d >= 11373) return min(2690, old)
         const high = rockNoise(s + 821, x, y, z, 37.7)

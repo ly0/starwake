@@ -42,6 +42,13 @@ export const snowBed = `
 // Thin windward sheets leave strips of glass in the lee of a step.
 // A low crest and a sharper leeward face share a phase. Filter them
 // independently so sub-pixel ripples cannot turn into moving stripes.
+// Orthogonal cuts through the rock. Rotate point and normal together
+// and factor all three directions into the gradient at steep inclines.
+vec3 firnBands(vec3 u,vec3 m){
+    return m.x*texture2D(rockMap,u.zy).rgb+
+           m.y*texture2D(rockMap,u.xz).rgb+
+           m.z*texture2D(rockMap,u.xy).rgb;
+}
 struct Glacier { vec3 color; vec3 tilt; float rough; };
 Glacier flowIce(vec3 p, vec3 n, vec3 cliff, float h, float slope,
   float line, float grit, float joint, float talus, float grain, float distanceToEye){
@@ -64,7 +71,11 @@ Glacier flowIce(vec3 p, vec3 n, vec3 cliff, float h, float slope,
    float level=.683-.191*split+.62*(gust-.48)+.47*(spine-.5)+.32*(grain-.49);
    level+=.613*(spread-.648)+.13*smoothstep(76.,440.,h)+.08*(grit-.55);
    float snow=smoothstep(.238,.57,level-.34*slope)*belt;
-   float bare=smoothstep(.154,.43,max(slope,angle)+.2*talus+.14*(joint-.57));
+   float high=smoothstep(181.,893.,h);
+   float aspect=dot(n.xz,vec2(.81,.587));
+   float bed=smoothstep(.14,.387,max(slope,angle)+.12*talus+
+                          .135*(joint-.57)+.111*high+.097*aspect);
+   float bare=bed*smoothstep(.077,.242,slope+.033*aspect+.043*high);
    float steps=p.y*.723+a.y*.113+5.2*bands+2.1*grind+line*2.1;
    float layer=.43*reliefWave(steps)+.21*reliefWave(2.3*steps+.86*chip);
    vec3 blue=mix(vec3(.17,.409,.557),vec3(.502,.757,.861),drift);
@@ -99,10 +110,38 @@ Glacier flowIce(vec3 p, vec3 n, vec3 cliff, float h, float slope,
    tilt.xz+=slip;
    cover*=.93+.195*drift+.102*ripple+.11*layer*(1.-snow);
    // Leave dark, tilted bands of exposed bedrock on steep ridges.
-   vec3 rock=mix(vec3(.112,.159,.221),vec3(.405,.449,.476),talus);
-   rock*=.804+.4*grain+.21*line+.28*layer;
-   float ridge=bare*smoothstep(.173,.556,.45*joint+.41*gust+.205*split+.082*layer);
+   // Layers under the ice are tilted away from the valley floor.
+   // Use a normal-weighted projection even when a face points along
+   // the main bedding plane. Avoid a collapsed texture axis on cliffs.
+   mat3 axe=mat3(.8,.36,-.48, 0.,.8,.6, .6,-.48,.64);
+   vec3 q=axe*p;
+   vec3 axis=abs(axe*n);
+   vec3 wt=axis*axis;
+   vec3 flow=firnBands(q*vec3(.000311,.000478,.000327),wt);
+   vec3 stone=q+vec3(18.,13.,22.)*(flow.rbg-.4);
+   stone.y+=.116*stone.z;
+   vec3 plates=firnBands(stone*vec3(.00112,.00225,.00198),wt);
+   vec3 chips=firnBands((stone+plates.gbr*2.75)*vec3(.0061,.0129,.0087),wt);
+   float flake=clamp(.68*plates.g+.46*chips.g,0.,1.);
+   float banded=.39*flow.r+.28*plates.r+.18*chips.r+.15*plates.b-.124*flake;
+   float trans=clamp(.33*flow.b+.39*plates.r+.28*chips.b,0.,1.);
+   vec3 ribbon=mix(vec3(.04,.216,.322),vec3(.594,.798,.886),smoothstep(.298,.776,trans));
+   ribbon*=.715+.53*banded;
+   float chipWeight=smoothstep(.058,.21,max(angle,slope));
+   cover=mix(cover,ribbon,chipWeight*(1.-.88*snow)*.928);
+   float scree=clamp(.29*plates.b+.24*chips.r+.35*banded+.12*grain-.18*flake,0.,1.);
+   vec3 rock=mix(vec3(.035,.047,.068),vec3(.298,.28,.267),scree);
+   rock*=.475+.61*banded+.146*layer+.254*chips.b;
+   float fault=abs(.29*plates.b+.43*flow.r+.28*chips.r-.557);
+   float icy=1.-smoothstep(.009,.104,fault);
+   float lens=smoothstep(.275,.581,.54*banded+.26*flow.b+.268*trans+.069*high+.045*bed-.11*icy-.146);
+   rock*=.78+.414*banded+.281*plates.b;
+   vec3 firn=mix(vec3(.113,.357,.424),vec3(.84,.906,.971),smoothstep(.37,.804,.6*flow.b+.33*chips.r+.19*plates.b+.094*layer));
+   cover=mix(cover,firn,chipWeight*.562*icy);
+   float ridge=bare*min(.955,lens);
    cover=mix(cover,rock,ridge);
+   vec3 faceN=vec3(plates.r-chips.r,plates.b-chips.b,plates.g-chips.g);
+   tilt=mix(tilt,transpose(axe)*faceN*.27,chipWeight*.74);
    return Glacier(cover,tilt,mix(rough,.86,ridge));
 }
 `

@@ -258,7 +258,15 @@ func (e *nearFlight) pilotage() {
 		if math.Abs(e.VSpeed) < .011 {
 			e.VSpeed = 0
 		}
+		prior := e.GroundSpeed
 		e.GroundSpeed = math.Hypot(east, north)
+		if ratio := e.climbPace(east, north, e.GroundSpeed, prior); ratio < 1 {
+			east *= ratio
+			north *= ratio
+			e.Speed *= ratio
+			e.Side *= ratio
+			e.GroundSpeed *= ratio
+		}
 		distance := e.GroundSpeed * flightStep
 		safe := e.Surface.Ceiling
 		// Resolve the swept path, including high-speed flight between
@@ -269,11 +277,14 @@ func (e *nearFlight) pilotage() {
 				d := float64(j) * flightStep / float64(n)
 				at := e.At.offsetMeters(d*east, d*north, c.Radius)
 				_, level, _ := c.floor(at)
-				safe = max(safe, level)
 				if e.Height-level < 150 {
 					v := c.surveyLanding(at, e.Yaw)
-					safe = max(safe, v.Ceiling)
+					level = max(level, v.Ceiling)
 				}
+				// The craft has only climbed for d seconds at this sample.
+				// Project that contact envelope to the end of the 200 ms tick.
+				// A summit between two safe endpoints can be above their chord.
+				safe = max(safe, level+max(0., e.VSpeed)*(flightStep-d))
 			}
 		}
 		low := safe + footHeight + 6.8
@@ -286,7 +297,7 @@ func (e *nearFlight) pilotage() {
 				e.VSpeed = min(266., e.VSpeed+19)
 			}
 			if low > e.Height+12 {
-				east, north = 0, 0
+				east, north, e.GroundSpeed = 0, 0, 0
 			}
 		}
 		e.displace(east*flightStep, north*flightStep)
@@ -299,4 +310,48 @@ func (e *nearFlight) pilotage() {
 	if e.Boost {
 		e.Thrust = 1
 	}
+}
+
+// Reduce the horizontal component before the skids reach a rising
+// face. Follow the current turn as well as the tangent. A change in
+// helm cannot cancel a warning from the ridge straight ahead.
+func (e *nearFlight) climbPace(east, north, speed, prior float64) float64 {
+	if speed < 75 || e.Height >= 3070 || e.VSpeed <= 22 {
+		return 1
+	}
+	c := e.world
+	limit := 1.
+	brg := math.Atan2(east, north)
+	margin := min(93., speed*.124+18) + footHeight
+	for ray := 0; ray < 2; ray++ {
+		if ray == 1 && math.Abs(e.yawRate) < .083 {
+			break
+		}
+		for j := range 23 {
+			t := .2 + float64(j)*.088
+			half := float64(ray) * e.yawRate * (t - flightStep) * .5
+			arc := speed * t
+			if math.Abs(half) > .001 {
+				arc *= math.Sin(half) / half
+			}
+			sn, cs := math.Sincos(brg + half)
+			arc += flightSpan
+			q := e.At.offsetMeters(arc*sn, arc*cs, c.Radius)
+			_, level, _ := c.floor(q)
+			rise := level - e.Height + margin
+			if rise <= 0 {
+				continue
+			}
+			// Count only available lift at short lead times. At longer
+			// horizons allow for acceleration up to the normal climb rate.
+			budget := t * min(258., e.VSpeed+min(94., t*51))
+			if rise > budget {
+				limit = min(limit, budget/rise)
+			}
+		}
+	}
+	// Brake against actual ground speed, before this tick's thrust.
+	// Boost cannot replace all the speed that a safety brake removes.
+	brake := min(prior, speed)*(1-flightStep*.66) - 48*flightStep
+	return max(.37, brake/speed, limit)
 }

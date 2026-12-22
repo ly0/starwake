@@ -72,6 +72,7 @@ type descentChart struct {
 	Broken   bool          `json:"broken"`
 	Streams  []riverRoute  `json:"streams,omitempty"`
 	channels [3]*riverBed
+	valleys  [3][]iceArm
 	// Geometry caches live only on the server. The renderer makes the
 	// same arrays when it receives the chart.
 	pads  [3]axis3
@@ -125,6 +126,9 @@ func airChart(b skyBody) *descentChart {
 		c.Samples[i] = fieldPoint{pos, 22 + math.Floor(198*c.seed(201+i))}
 	}
 	c.Samples[0].H = c.Sites[0].H + 18
+	if c.Terrain == 3 {
+		c.iceValleys()
+	}
 	return c
 }
 
@@ -255,6 +259,8 @@ func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 	elevation := h + scale*rise*relief
 	if c.Terrain == 7 || c.Terrain == 0 {
 		elevation = c.highlands(p, site, elevation, d, rise, region, coast, small, fine)
+	} else if c.Terrain == 3 {
+		elevation = c.icefall(p, site, elevation, d, region, coast, small, fine)
 	} else if c.Terrain == 5 {
 		elevation = c.basin(p, site, elevation, d, region, coast, small, fine)
 	}

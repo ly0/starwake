@@ -37,6 +37,36 @@ func exportTerrainProof(t *testing.T, path string) {
 				}
 				rows = append(rows, []any{at, h, y, r, props})
 			}
+			// Compare both lips of the glacial troughs and their rolling
+			// shoulders. Include the four transitions onto and off the DEM.
+			if c.Terrain == 3 {
+				for _, pad := range c.Sites {
+					for i := range 18 {
+						e, n := math.Sincos((float64(i) + .813) * math.Pi / 9)
+						for _, d := range []float64{357.99, 358.01, 1193.99, 1194.01, 2353, 3140, 3762, 5211, 5517, 6483, 7472.99, 7473.01, 9161, 10426, 11326.99, 11327.01} {
+							at := pad.At.offsetMeters(e*d, n*d, c.Radius)
+							h, level, _ := c.floor(at)
+							rows = append(rows, []any{at, h, level, 0, nil})
+						}
+					}
+				}
+				for _, pool := range c.Samples {
+					for i := range 9 {
+						e, n := math.Sincos((float64(i) + .285) * math.Pi * 2 / 9)
+						for j, d := range []float64{31, 87, 201, 286, 484.9, 485.1, 631, 887, 1202} {
+							at := pool.At.offsetMeters(e*d, n*d, c.Radius)
+							h, level, _ := c.floor(at)
+							radius := 0.
+							var posts []solidFeature
+							if j == 3 || j == 7 {
+								radius = 141
+								c.obstacles(at, radius, func(v solidFeature) { posts = append(posts, v) })
+							}
+							rows = append(rows, []any{at, h, level, radius, posts})
+						}
+					}
+				}
+			}
 			// Include the dry approach and both edges of the former
 			// step in the JavaScript flight mesh and collision comparison.
 			if c.Terrain == 5 {

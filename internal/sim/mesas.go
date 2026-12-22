@@ -2,7 +2,6 @@ package sim
 
 import (
 	_ "embed"
-	"encoding/binary"
 	"math"
 )
 
@@ -13,28 +12,9 @@ import (
 //go:embed mesas.bin
 var mesas string
 
-var canyonField = func() [massifWidth * massifWidth]int16 {
-	var field [massifWidth * massifWidth]int16
-	if len(mesas) != 2*len(field) {
-		panic("invalid canyon relief size")
-	}
-	for i := range field {
-		field[i] = int16(binary.LittleEndian.Uint16([]byte(mesas[i*2 : i*2+2])))
-	}
-	return field
-}()
+var canyonField = readRelief(mesas)
 
-func mesaPost(x, y float64) float64 {
-	ix, iy := math.Floor(x), math.Floor(y)
-	u, v := x-ix, y-iy
-	left := (int(ix)%massifWidth + massifWidth) % massifWidth
-	right := (left + 1) % massifWidth
-	a := (int(iy)%massifWidth + massifWidth) % massifWidth * massifWidth
-	b := (a + massifWidth) % len(canyonField)
-	return mixHeight(
-		mixHeight(float64(canyonField[a+left]), float64(canyonField[a+right]), u),
-		mixHeight(float64(canyonField[b+left]), float64(canyonField[b+right]), u), v) / 16
-}
+func mesaPost(x, y float64) float64 { return canyonField.at(x, y) }
 
 // Preserve the surveyed apron. Blend the first wash toward the walls,
 // then fault the shelf without cutting discontinuities in the flight
