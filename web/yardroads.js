@@ -6,7 +6,12 @@ export const serviceRoutes = [
   [30, -32, 74, -42],
   [30, 33, 83, 29],
   [0, -44, 0, -91],
+  [17, 43, 30, 76],
 ]
+// The terminal faces the loop. The server uses the same centre in
+// east/north metres. Heights include the highest aerial on each roof.
+const roofs = { 0: 19.75, 2: 20.5, 3: 17.75, 4: 16.75, 5: 18.25, 7: 19 }
+export const concourse = (terrain) => [30, -76, roofs[terrain] ?? 19, 20.75]
 export const roadLines = serviceRoutes
   .map(([x, z, u, v]) => `service=min(service,serviceRoad(p,vec2(${x}.,${z}.),vec2(${u}.,${v}.)));`)
   .join('\n')
@@ -17,6 +22,7 @@ export function service(x, z) {
   const d = Math.hypot(x, z)
   if (d < 51) return true
   if (d > 112) return false
+  if (Math.hypot(x - 30, z - 76) < 21.6) return true
   // The concrete fan at the hangar door narrows to the access road.
   const along = ((74 - x) * 44 + (z + 42) * 10) / Math.hypot(44, 10)
   const across = Math.abs((x - 74) * 10 + (z + 42) * 44) / Math.hypot(44, 10)

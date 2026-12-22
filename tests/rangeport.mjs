@@ -12,30 +12,32 @@ const rig = JSON.parse(await resource('json'))
 const raw = await resource('bin')
 const { layers, wear } = decode(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), null)
 const hosts = ['tower', 'hangar', 'fuel', 'reef', 'array']
+const facilities = [...hosts, 'concourse']
 const parents = { radar: 'tower', hoist: 'hangar', tracking: 'array', cloche: 'reef' }
 const limits = { deck: [deckRise, padRadius] }
 const charts = await chartworld('terrainProof')
-assert.equal(serviceRoutes.length, hosts.length)
+assert.equal(serviceRoutes.length, facilities.length)
 const terminals = new Map(serviceRoutes.map(([, , x, z]) => [x + ',' + z, [x, z]]))
 let surveys = 0
 for (const [chart, rows] of charts) {
   const c = new Crust(chart)
   const server = rows[0][4].filter((o) => o.kind === 5)
-  assert.equal(server.length, hosts.length)
+  assert.equal(server.length, facilities.length)
   for (const site of chart.sites) {
     const local = []
     scatter(c, site.at, 136, (o) => {
       if (o.kind === 5) local.push(o)
     })
-    assert.equal(local.length, hosts.length)
+    assert.equal(local.length, facilities.length)
     for (const [i, o] of local.entries()) {
-      const name = hosts[i],
+      const name = facilities[i],
         ref = server[i]
       const dims = [ref.rise, ref.width]
-      limits[name] ??= dims
-      assert.deepEqual(limits[name], dims)
+      const slot = name === 'concourse' ? name + c.terrain : name
+      limits[slot] ??= dims
+      assert.deepEqual(limits[slot], dims)
       assert.deepEqual([o.rise, o.width, o.salt, ref.salt], [...dims, i, i])
-      const [x, y, z] = rig.units[name]
+      const [x, y, z] = name === 'concourse' ? [30, 0, 76] : rig.units[name]
       assert.equal(y, 0)
       assert.deepEqual(terminals.get(x + ',' + z), [x, z])
       const e = rangeBearing(site.at, o.at, c.R)

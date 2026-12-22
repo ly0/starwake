@@ -115,6 +115,7 @@ float paintedStrip(float delta,float strip,float aa){
     float spill=exp2(-.018*ledge*ledge)*smoothstep(35.,37.,radius);
     vec3 ramp=mix(vec3(.36,.81,1.),vec3(1.,.62,.27),sectors);
     vec3 wash=ramp*(.40+.34*sectors)*spill;
+    wash+=vec3(.36,.74,.91)*.74*exp2(-.030*footprint2(p-vec2(25.12,63.6)));
     wash+=vec3(.18,.34,.61)*exp2(-.0028*footprint2(p-vec2(-76.,-38.)));
     float lane=pavedRoads(p,radius);
     float bead=abs(lane-3.11);
@@ -565,6 +566,36 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
      tarmac=mix(tarmac,vec3(.987,.701,.162),max(max(access,border),rail)*finish);
      tarmac=mix(tarmac,vec3(.883,.883,.841),broken*finish);
      pavement=max(apron,1.-smoothstep(3.34,3.65,service));
+     // The passenger ramp widens into a paved court. Mark a pedestrian
+     // crossing on the approach side, clear of the ends of the stairs.
+     vec2 gate=pathXZ-vec2(30.,76.);
+     if(dot(gate,gate)<572.) {
+       vec2 across=vec2(dot(gate,normalize(vec2(76.,-30.))),dot(gate,normalize(vec2(30.,76.))));
+       vec2 av=abs(across);
+       float apronEdge=max(max(av.x-18.25,av.y-13.16),.707107*(av.x+av.y-26.31));
+       float walkEdge=max(max(av.x-9.4,across.y+9.6),max(-across.y-18.1,.707107*(av.x-across.y-23.694)));
+       float limit=min(apronEdge,walkEdge);
+       float court=1.-smoothstep(-.16,.14,limit);
+       float band=1.-smoothstep(.92,1.+aa,abs(across.y+20.31));
+       float bars=paintedStrip(fract(across.x*1.5)-.5,.219,.071+aa)*(1.-smoothstep(2.3,2.72,abs(across.x)));
+       float trim=paintedStrip(limit+.434,.093,aa)*smoothstep(3.62,3.84,av.x);
+       vec2 gridLine=abs(fract(across*vec2(.345,.425)+.5)-.5)*vec2(2.9,2.35);
+       float joints=1.-smoothstep(.018,.049+aa*.47,min(gridLine.x,gridLine.y));
+       float drain=paintedStrip(av.y-12.06,.16,aa)*smoothstep(6.3,10.31,av.x);
+       float hazard=paintedStrip(limit+1.119,.557,aa)*smoothstep(12.1,14.033,av.x);
+       float chalkStripe=1.-smoothstep(.22,.3+aa*.42,abs(fract((av.x+av.y)*.785)-.5));
+       float lane=paintedStrip(av.x-4.428,.127,aa)*smoothstep(12.83,13.64,-across.y);
+       vec3 stoneSlab=concrete*(1.-.44*drain-.266*joints)*(.718+.245*grit+.14*line);
+       stoneSlab=mix(stoneSlab,mix(vec3(.135,.155,.177),vec3(.957,.59,.126),chalkStripe),hazard*finish);
+       float frostBox=max(abs(av.x-11.836)-2.13,abs(av.y-7.255)-1.735);
+       float side=max(av.x-14.409,av.y-8.66);
+       float base=kind==3.?min(frostBox,max(av.x-4.,abs(across.y+3.5)-3.65)):side;
+       base=min(base,max(av.x-4.44,abs(across.y+10.419)-1.893));
+       stoneSlab*=.548+.452*smoothstep(-.66,1.43,base);
+       tarmac=mix(tarmac,stoneSlab,court);
+       tarmac=mix(tarmac,vec3(.93,.879,.738),finish*max(trim,max(lane*court,band*bars)));
+       pavement=max(pavement,court);
+     }
      pigment=mix(pigment,tarmac,pavement);
      rough=mix(rough,.73+.13*w,pavement);
      pigment*=.63+.37*smoothstep(35.,40.,radius);

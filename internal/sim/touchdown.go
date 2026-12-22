@@ -165,6 +165,26 @@ func (c *descentChart) companion(f solidFeature) (solidFeature, bool) {
 	return solidFeature{at, 1, h, 5.3 + 12.6*b, width + 3.7*b, salt}, true
 }
 
+// Terrain-specific terminals share a footprint, but the crown and
+// equipment heights are measured from each station's local datum.
+// Keep the survey in step with the roofs in web/yardroads.js.
+func concourseRoof(terrain int) float64 {
+	switch terrain {
+	case 0:
+		return 19.75
+	case 2:
+		return 20.5
+	case 3:
+		return 17.75
+	case 4:
+		return 16.75
+	case 5:
+		return 18.25
+	default:
+		return 19
+	}
+}
+
 func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeature)) {
 	radius := c.Radius
 	center := pos.up().mul(radius)
@@ -180,7 +200,7 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 			continue
 		}
 		b := c.Sites[i]
-		for j, item := range [][4]float64{{-76, 38, 55, 18}, {74, 42, 26, 19}, {83, -29, 18, 17}, {-68, -47, 14, 17}, {0, 91, 28, 19}} {
+		for j, item := range [][4]float64{{-76, 38, 55, 18}, {74, 42, 26, 19}, {83, -29, 18, 17}, {-68, -47, 14, 17}, {0, 91, 28, 19}, {30, -76, concourseRoof(c.Terrain), 20.75}} {
 			at := b.At.offsetMeters(item[0], item[1], radius)
 			if inside(at.up().mul(radius)) {
 				visit(solidFeature{at, 5, b.H, item[2], item[3], uint32(j)})

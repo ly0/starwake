@@ -4,10 +4,10 @@
   const script=new URL(document.currentScript.src)
   const root=new URL('./',script)
   // GitHub Pages serves the custom 404 for direct old figure bookmarks.
-  // Only accept a loose figure or one named chapter directory. Leave unrelated 404s alone.
+  // Only accept a loose figure, a chapter directory or an exact slide digest.
   if(document.body.classList.contains('missing')&&location.pathname.startsWith(root.pathname)){
     const key=location.pathname.slice(root.pathname.length)
-    if(/^docs\/(?:[\w-]+-\d+\/)?[\w-]+\.jpg$/i.test(key)){
+    if(/^docs\/(?:[\w-]+-\d+\/)?[\w-]+\.jpg$/i.test(key)||/^frames\/[0-9a-f]{64}\.jpg$/.test(key)){
       const next=new URL(key.slice(0,-4)+'.avif',root)
       fetch(next,{method:'HEAD',redirect:'error'}).then(r=>{
         if(r.ok && r.headers.get('Content-Type')?.startsWith('image/'))location.replace(next.href)

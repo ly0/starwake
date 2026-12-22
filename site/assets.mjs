@@ -63,15 +63,18 @@ const albums=new Map([
   ['docs/flight-school.html',27], ['output/曙光-星港实景.html',27],
   ['output/星潮-作战实测.html',26], ['output/白鹿径-初次出击.html',18]
 ])
-function publishFrames(name,html){
+function publishFrames(name,html,slides){
   if(!galleries.has(name)&&!albums.has(name))return html
   let count=0
   const store=(kind,payload)=>{
     const bytes=Buffer.from(payload,'base64')
     if(bytes.toString('base64')!==payload)throw Error(name+' has malformed image data')
     const id=createHash('sha256').update(bytes).digest('hex')
-    const file='frames/'+id+'.'+(kind==='jpeg'?'jpg':kind)
-    put(file,bytes)
+    const file='frames/'+id+'.'+(kind==='jpeg'?'avif':kind)
+    // An identical slide can appear in several exhibits. Queue one
+    // conversion per source, independent of the exhibit order.
+    if(kind==='jpeg')slides.set(file,bytes)
+    else put(file,bytes)
     count++
     return href(file)
   }
@@ -109,7 +112,7 @@ function componentURLs(html){
   if(count!==208||start<0||end<=start)throw Error('Inspect fitting photograph loader and '+count+' images')
   return page.slice(0,start)+'function picture(id,exploded=false){return images[media[id]][+exploded]}\n'+page.slice(end)
 }
-function adapt(name,html){
+function adapt(name,html,slides){
   const from=path.dirname(name)
   // Preserve each self-contained exhibit's original event handlers and hashes.
   const bridge=`<link rel="icon" href="${href('web/logo.svg')}"><script src="${resource('bridge.js')}" defer></script>`
@@ -153,20 +156,20 @@ function adapt(name,html){
     html=next
   }
   if(name==='docs/fitting-139.html')html=componentURLs(html)
-  return publishFrames(name,html)
+  return publishFrames(name,html,slides)
 }
-async function picture(key,name,small){
-  const original=source(key)
-  const bytes=readFileSync(original)
+async function picture(key,name,small,slide){
+  const bytes=slide||readFileSync(source(key))
   const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
-  const dest=figurePath(name), avif=dest!==name
-  const sig=createHash('sha256').update(avif?'avif-v1-60-444':'v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
+  const dest=slide?name:figurePath(name), avif=!!slide||dest!==name
+  const sig=createHash('sha256').update(slide?'slide-v1-65-444':avif?'avif-v1-60-444':'v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
   const stored=path.join(stage,sig+(avif?'.avif':'.jpg'))
   if(!existsSync(stored)){
-    const image=sharp(bytes,{limitInputPixels:80000000}).resize({...options,withoutEnlargement:true})
+    const image=sharp(bytes,{limitInputPixels:80000000})
+    if(!slide)image.resize({...options,withoutEnlargement:true})
     // Fine coloured text and in-world ranging marks need full resolution
     // chroma. Encode once from the original, never from a web thumbnail.
-    const buf=await (avif?image.avif({quality:60,effort:2,chromaSubsampling:'4:4:4'}):
+    const buf=await (avif?image.avif({quality:slide?65:60,effort:2,chromaSubsampling:'4:4:4'}):
       image.jpeg({quality:small?82:84,mozjpeg:true})).toBuffer()
     writeFileSync(stored,avif||buf.length<bytes.length?buf:bytes)
   }
@@ -185,25 +188,26 @@ function storeModel(src,dest,transform){
   return file.length
 }
 export async function assets(){
-  const pending=[]
+  const pending=[],slides=new Map()
+  const pageHTML=(name,html)=>adapt(name,html,slides)
   mkdirSync(stage,{recursive:true})
   for(const f of list(source('docs'))){
     const k=path.relative(project,f), ext=path.extname(k)
     if(k.includes('-src/')||k.includes('-template-')||k.includes('/.'))continue
-    if(ext==='.html')put(k,adapt(k,get(k)))
+    if(ext==='.html')put(k,pageHTML(k,get(k)))
     else if(ext==='.jpg')pending.push([k,k,false])
     else if(/\.(?:js|css|json|csv|png|webp|svg|sha256|vtt|txt)$/.test(k))copy(k)
   }
   for(const f of list(source('site/archive'))){
     const sub=path.relative(source('site/archive'),f), name='output/'+sub, key='site/archive/'+sub
-    if(path.extname(name)==='.html')put(name,adapt(name,get(key)))
+    if(path.extname(name)==='.html')put(name,pageHTML(name,get(key)))
     else if(path.extname(name)==='.js')put(name,script(name,get(key)))
     else if(path.extname(name)==='.jpg')pending.push([key,name,false])
     else copy(key,name)
   }
   for(const name of displays){
     const k='output/'+name+'.html'
-    put(k,adapt(k,get(k)))
+    put(k,pageHTML(k,get(k)))
   }
   for(const pattern of ['Starwake-151/Chrome-8791','Starwake-153/flight','Starwake-154','Starwake-155']){
     const dir=source('output/'+pattern)
@@ -235,7 +239,7 @@ export async function assets(){
   for(const f of ['ship.js','torch.js','keelscale.js','keel.js','steel.js','modelrequest.js','profilemesh.js',
     'flightgroups.js','flightline.js','flightline.choice.js','flightline.css','flightline.json','flightline.studio.js']) copy('web/'+f)
   const page='web/flightline.html'
-  put(page,adapt(page,get(page).replace('data-mesh="raw"','data-mesh="gzip"')))
+  put(page,pageHTML(page,get(page).replace('data-mesh="raw"','data-mesh="gzip"')))
   let bytes=0, models=0
   for(const {model} of JSON.parse(get('web/flightline.json')).ships){
     const base='web/media/hulls/'+model
@@ -244,7 +248,7 @@ export async function assets(){
   }
   for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.signal.js','fieldbook.beacon.js','fieldbook.court.js','fieldbook.css','fieldbook.json','fieldmetal.js','fieldtypes.js'])copy('web/'+f)
   const decks='web/fieldbook.html'
-  put(decks,adapt(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
+  put(decks,pageHTML(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
   for(const {id} of JSON.parse(get('web/fieldbook.json'))){
     const base='web/art/mill/'+id
     bytes+=storeModel(base+'.bin',base+'.swd',castingArchive)
@@ -257,6 +261,7 @@ export async function assets(){
   console.log('Verified',models,'lossless 3D archives,',bytes,'bytes')
   for(const f of ['web/logo.svg','tools/ship/Courier.png'])copy(f)
   for(const f of ['theme.css','reader.js','bridge.js'])copy('site/'+f,f)
+  for(const [name,bytes] of slides)pending.push([null,name,false,bytes])
   let next=0
   const jobs=async()=>{while(next<pending.length){const i=next++;await picture(...pending[i]);if((i+1)%300===0)console.log('Figures',i+1,'/',pending.length)}}
   await Promise.all(Array.from({length:4},jobs))

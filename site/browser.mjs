@@ -63,7 +63,7 @@ try{
   await open('output/星潮-作战实测.html')
   const slide=()=>page.locator('img#photo').evaluate(async e=>{await e.decode();return e.src})
   const first=await slide()
-  assert.match(first,/\/frames\/[a-f0-9]{64}\.jpg$/)
+  assert.match(first,/\/frames\/[a-f0-9]{64}\.avif$/)
   await page.locator('#next').click()
   await page.waitForFunction(old=>document.querySelector('img#photo').src!==old,first)
   assert.notEqual(await slide(),first)
@@ -80,7 +80,15 @@ try{
     assert.equal(original.status(),404)
     await bookmark.waitForURL(new URL('docs/rangeport-333/bay.avif',base).href)
     assert.equal(await bookmark.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth}),1512)
-    console.log('Figure, zoom, loose and chapter bookmarks OK',width)
+    const id='frames/0060e9016ca6fb09e4df8be3caaea5ea2c95180bd594df902ee92c42a1f28087'
+    const slide=await bookmark.goto(new URL(id+'.jpg',base).href,{waitUntil:'commit'})
+    assert.equal(slide.status(),404)
+    await bookmark.waitForURL(new URL(id+'.avif',base).href)
+    assert.deepEqual(await bookmark.locator('img').evaluate(async img=>{
+      await img.decode()
+      return [img.naturalWidth,img.naturalHeight]
+    }),[1440,900])
+    console.log('Figure, zoom, loose, chapter and slide bookmarks OK',width)
   }finally{await bookmark.close()}
 
   for(const path of ['read/welcome/','docs/helm-140.html','output/Starwake-151.html','output/Starwake-158/index.html','output/白鹿径-星门实测.html']){
@@ -117,6 +125,11 @@ try{
       const area=pair.locator('.compare-frame'),images=area.locator('img')
       await area.scrollIntoViewIfNeeded()
       const sizes=await images.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+        if(!img.complete)await new Promise(resolve=>{
+          img.addEventListener('load',resolve,{once:true})
+          img.addEventListener('error',resolve,{once:true})
+        })
+        if(!img.naturalWidth)throw Error('Comparison image failed '+img.src)
         await img.decode()
         return [img.naturalWidth,img.naturalHeight]
       })))

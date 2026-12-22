@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从树冠降到草尖</h2><p>在约九十米高处俯看林地，顺着树影下降，再到羽鲸湾寻找疏落的海滨草丛。</p></div>${linkArrow(guide('pasture-365'),'飞进雾杉谷')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>六座行星航站</h2><p>在雾杉谷、羽鲸湾和四座荒原测站上空，认出自己的平台号。</p></div>${linkArrow(guide('atrium-366'),'飞进雾杉谷')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

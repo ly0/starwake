@@ -20,6 +20,12 @@ let links=0,pages=0,local=0
 const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:project,encoding:'utf8',maxBuffer:8*1024*1024}).split('\0'))
 // Each loose or chapter figure has exactly one web representation. Keep the original
 // JPEG name for static exhibits that build their own links at runtime.
+const slides=[...files.keys()].filter(k=>/^frames\/[0-9a-f]{64}\.avif$/.test(k))
+assert.equal(slides.length,187)
+for(const k of slides){
+  assert(!files.has(k.slice(0,-4)+'jpg'),k)
+  assert.equal(readFileSync(join(out,k)).toString('ascii',4,12),'ftypavif',k)
+}
 const formats={jpeg:0,avif:0}
 for(const key of tracked){
   if(!/^docs\/[\w-]+\.jpg$/.test(key)&&!guidePicture(key))continue

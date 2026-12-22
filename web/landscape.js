@@ -25,6 +25,7 @@ import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
+import { hallMesh } from './atrium.js'
 import { portMesh, surveyPort } from './rangeport.js'
 import {
   scatter,
@@ -62,7 +63,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
-    c.solid ? portMesh() : null,
+    c.solid ? Promise.all([portMesh(), hallMesh(c.terrain)]).then(([yard, gate]) => yard.concat(gate)) : null,
     wooded ? fieldAnimals() : null,
     wooded
       ? loadBedrock()

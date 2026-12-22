@@ -7,7 +7,7 @@ import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
 import { chartMatrix } from './underfoot.js'
 import { lenses, fieldLights } from './approachlights.js'
-import { fieldPlates } from './fieldplates.js'
+import { arrivalBoard, fieldPlates } from './fieldplates.js'
 import { gravel } from './gravel.js'
 
 let source
@@ -182,6 +182,24 @@ export function surveyPort(c, pieces, upload, sky) {
          vec3 lamps=vec3(1.,.754,.527)*(.86*stripe+.67*pointLight*volume)+vec3(.35,.53,.78)*volume*.6;
          totalEmissiveRadiance+=lamps*(diffuseColor.rgb*.96+vec3(.014,.013,.012));
       }
+      // Warm concourse lights and a cooler pool under the outer canopy.
+      vec2 terminal=q-vec2(30.,76.);
+      if(dot(terminal,terminal)<442.){
+        vec2 ref=vec2(dot(terminal,normalize(vec2(76.,-30.))),dot(terminal,normalize(vec2(30.,76.))));
+        float lobby=exp2(-.047*pow(abs(ref.y+7.),2.))*(1.-smoothstep(4.7,10.1,factory.y));
+        float boarding=exp2(-.166*abs(ref.x)-.43*abs(ref.y+12.5))*(1.-smoothstep(4.2,6.3,factory.y));
+        float pool=.26+.74*pow(abs(cos(.802*ref.x)),5.);
+        float openRoom=(1.-smoothstep(9.15,10.17,abs(ref.y)))*(1.-smoothstep(13.88,15.74,abs(ref.x)));
+        float aisle=smoothstep(.61,1.24,factory.y)*(1.-smoothstep(5.69,6.14,factory.y));
+        float upper=smoothstep(5.82,6.22,factory.y)*(1.-smoothstep(10.91,14.22,factory.y));
+        float ceiling=exp2(-.117*pow(abs(factory.y-5.68),2.));
+        float lightwell=exp2(-.197*abs(ref.x)-.112*abs(ref.y));
+        vec3 indirect=vec3(.656,.816,1.)*upper*(.434+1.42*lightwell)
+           +vec3(1.,.688,.356)*aisle*(.715+.71*ceiling+.55*pool);
+        totalEmissiveRadiance+=indirect*openRoom*(diffuseColor.rgb+.035)*(.51+.72*night)*(1.-glazing*.63);
+        totalEmissiveRadiance+=(vec3(1.,.658,.314)*lobby*pool+vec3(.266,.648,1.)*boarding)
+              *(.684+1.6*night)*(diffuseColor.rgb+.042);
+      }
       // Four growing racks with overhead lights, behind transparent glass.
       vec2 greenhouse=q-vec2(-68.,47.);
       if (dot(greenhouse,greenhouse)<286.) {
@@ -235,8 +253,10 @@ export function surveyPort(c, pieces, upload, sky) {
   shell.transparent = true
   shell.opacity = 0.37
   const lights = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.7, 1.54, 1.31) })
-  const plates = fieldPlates(pieces.find((x) => x.signs)?.signs)
+  const plates = fieldPlates(pieces.flatMap((x) => x.signs || []))
   if (plates) group.add(plates.mesh)
+  const board = arrivalBoard(c, pieces.find((p) => p.display)?.display)
+  if (board) group.add(board.mesh)
   const rotor = [],
     tracker = []
   let hoist
@@ -262,8 +282,10 @@ export function surveyPort(c, pieces, upload, sky) {
       )
   }
   for (const { geometry, pivot, name, light, data } of pieces) {
-    const glass = name === 'cloche'
+    const glass = name === 'cloche' || name === 'curtain'
     const mesh = new T.Mesh(geometry, light ? lights : glass ? shell : steel)
+    if (name === 'hall' || name === 'curtain')
+      mesh.name = glass ? 'Terminal windows' : light ? 'Terminal lights' : 'Terminal hall'
     if (glass) mesh.renderOrder = 2
     mesh.position.copy(pivot)
     if (name === 'radar') rotor.push(mesh)
@@ -375,6 +397,7 @@ export function surveyPort(c, pieces, upload, sky) {
     if (i < 0 || i !== live) return
     const site = c.chart.sites[i]
     field.update(i, state, at, skyLevel)
+    board?.paint(i, state, at)
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
     yardFrame.value.copy(root.matrix).invert()
@@ -402,6 +425,7 @@ export function surveyPort(c, pieces, upload, sky) {
       steel.dispose()
       shell.dispose()
       plates?.dispose()
+      board?.dispose()
       lights.dispose()
       field.dispose()
       closePaint(paint.map)
