@@ -62,6 +62,14 @@ assert.notEqual(scopeIdentity(state), scopeIdentity({ ...state, scene: { sector:
 assert.equal(scopeIdentity({ ...state, self: { docked: true } }), undefined)
 assert.equal(scopeIdentity({ ...state, self: { action: 'cross' } }), undefined)
 assert.equal(scopeIdentity({ ...state, me: null }), undefined)
+const waiting = { ...state, self: null }
+assert.equal(scopeIdentity(waiting), undefined)
+assert.equal(scopeIdentity({ ...waiting, self: undefined }), undefined)
+waiting.self = state.self
+assert.ok(scopeIdentity(waiting))
+assert.equal(scopeIdentity(waiting), scopeIdentity(state))
+waiting.self = null
+assert.equal(scopeIdentity(waiting), undefined)
 const fix = { ...escorts[0], distance: 11.98 }
 const extrapolated = localProjection(state, me, 0, 16, [{ plot: point(fix.id, 2, 11, 2), e: fix }])
   .contacts[0]

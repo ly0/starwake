@@ -11,8 +11,11 @@ const up = Math.sqrt(1 - tilt * tilt)
 
 export function scopeIdentity(s) {
   const grid = s.scene?.sector
-  if (!grid || !s.me || s.self?.docked || s.self?.action === 'cross') return
-  return [s.id, s.self?.class, grid.id, grid.orbit || 0].join('/')
+  // A sector snapshot can identify our hull before the first pilot
+  // state supplies its class and activity. Wait for both sides so a
+  // partial key cannot expose controls or start a stale scope session.
+  if (!grid || !s.me || !s.self || s.self.docked || s.self.action === 'cross') return
+  return [s.id, s.self.class, grid.id, grid.orbit || 0].join('/')
 }
 export const radius = 184
 const stops = [

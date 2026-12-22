@@ -14,7 +14,7 @@ try {
   const status = await (await fetch(origin + '/status')).json()
   assert.equal(status.scenarios, 26)
   assert.equal(status.workshops, 29)
-  assert.equal(status.edition, '0.387.0')
+  assert.equal(status.edition, '0.387.1')
   assert.deepEqual(game.catalog.map(x => x.plan.id), Array.from({length:26}, (_, i) => i + 1))
   browser = await chromium.launch({channel:'chrome', headless:true, args:['--enable-gpu','--enable-unsafe-swiftshader']})
   const c = await browser.newContext({locale:'zh-CN', serviceWorkers:'block', viewport:{width:1440,height:900}})
