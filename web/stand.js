@@ -86,6 +86,13 @@ export function floorSampler(c, frame, detailed = true, close = true) {
   }
   return { at, clear: () => lattice.clear() }
 }
+export function surveySeed(seed, salt) {
+  const index = (salt - seed) >>> 0
+  // A margin on either side keeps all five slots distinct, including
+  // a chart with a salt straddling the end of uint32.
+  const spin = (Math.imul((salt ^ (salt >>> 16)) >>> 0, 0x9e3779b1) >>> 0) / 4294967296
+  return (index + 0.04 + 0.92 * spin) / 5
+}
 export function forestCache(c, origin, detailed = true, close = true, projected = true) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame, detailed, close)
@@ -115,7 +122,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
         v.kind,
         v.rise,
         v.width,
-        v.salt / 4294967296,
+        // Geological sites use consecutive uint32 salts. Encode their
+        // survey slots before the worker narrows the array to float32.
+        v.kind === 4 ? surveySeed(c.seed, v.salt) : v.salt / 4294967296,
         u,
         n,
         NaN,

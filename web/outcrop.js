@@ -6,7 +6,7 @@ import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
 
 const pigments = [0x76695e, 0x565457, 0x58463d, 0x95adc1, 0x858184, 0xb76e40, 0x43484d, 0x79766c]
-const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595]
+const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595, 0x825c48]
 
 export function outcrop(c, kind, lod, variety, scans) {
   const ice = kind === 2
@@ -393,6 +393,7 @@ const stoneVaryings = `
   varying vec3 facet;
   varying vec3 fractureAxis;
   varying vec3 materialId;
+  varying vec4 sampleFinish;
 `
 export const stoneVertex = 'attribute vec4 fragmentRoot;\n' + stoneVaryings
 export const stoneDetail = `
@@ -407,6 +408,14 @@ export const stoneDetail = `
     transformed+=(position-pivot)*(extent-1.);
   }
   coverage=extent>0.?fade:0.;
+  sampleFinish=vec4(0.);
+  if(bandId<-.5){
+    float tag=floor(-bandId*.25);
+    sampleFinish=vec4(fragmentRoot.xyz,1.+tag);
+    bandId+=tag*4.;
+    if(bandId<-2.5)coverage*=1.-smoothstep(233.,452.,distanceToEye);
+    else if(bandId<-1.5)coverage*=1.-smoothstep(652.,1080.,distanceToEye);
+  }
   metres=position*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
   facet=normal;
   vec3 axis=abs(facet.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);
@@ -420,7 +429,7 @@ export const stoneDetail = `
 
 const surface = `
   uniform sampler2D chips;
-  uniform float landscapeType;
+  uniform float landscapeType,sampleTime;
   varying vec3 instancePoint;
   // Use metre-scaled, mipmapped sediment and cracks on the three main
   // planes. Vertical facets need the same resolution as snow-covered ledges.
@@ -452,7 +461,29 @@ const pigment = `
   float raggedness=.49*broad.b+.38*fine.b+.13*broad.r-.65*split;
   float rockFilm=showers.z*(.41+.45*facing+.14*smoothstep(.2,.69,grain));
   float varnish=0.;
-  if(materialId.x>.5){
+  if(sampleFinish.w>.5){
+     float dry=sampleFinish.x;
+     float band=strata(layer-.42*metres.z,6.7,pixel);
+     float stria=strata(layer+.19*metres.x,22.,pixel);
+     vec3 veins=weather(p*vec3(.224,.433,.191),weights);
+     float crack=1.-smoothstep(.012,.081+.16*pixel,abs(veins.b+.21*grain-.526));
+     float cavity=clamp(veins.g*.77+veins.r*.87+.36*fine.g,.143,1.62);
+     float patina=clamp(.74+cavity*.31+.104*band+.083*stria-.274*crack,.3,1.39);
+     diffuseColor.rgb*=mix(.853+.238*veins.g,patina,dry);
+     raggedness+=dry*.197*(veins.g-.77*crack);
+     if(sampleFinish.w>1.5&&sampleFinish.w<159.){
+        float l=(sampleFinish.w-2.)/126.;
+        float sweep=metres.y-l*(.661+.152*l)+.17*broad.g+.049*fine.r;
+        float pulp=strata(sweep,12.19,pixel)+.64*strata(sweep,32.,pixel);
+        float lengthwise=strata(l+.012*veins.g,89.,abs(fwidth(l)));
+        diffuseColor.rgb*=vec3(.889,.917,.843)+vec3(.14,.103,.12)*pulp+.098*lengthwise;
+        diffuseColor.rgb+=vec3(.053,.042,.014)*smoothstep(.76,1.34,pulp)*(1.-l)*(.52+.48*veins.g);
+        raggedness+=pulp*.43;
+     }
+     varnish=.78-clamp(dry+.19*(grain-.56),.086,.94);
+     raggedness=(raggedness+.15*band+.035*stria)*(.33+.67*dry);
+     rockFilm*=clamp(dry*1.82,.26,1.);
+  }else if(materialId.x>.5){
      float vein=smoothstep(.57,.72,grain+broad.b*.12);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.103,.093),1.-smoothstep(-.17,.46,high+grain*.33));
      diffuseColor.rgb+=vec3(.34,.15,.042)*vein;
@@ -483,11 +514,12 @@ const pigment = `
      raggedness+=weathering*.097;
   }
   float relief=clamp(.49+grain*.97-split*.56,.24,1.44);
-  diffuseColor.rgb*=landscapeType==3.?mix(1.,relief,.682):relief;
+  diffuseColor.rgb*=sampleFinish.w>.5?mix(1.,relief,.23+.43*sampleFinish.x):landscapeType==3.?mix(1.,relief,.682):relief;
   #ifdef BEDROCK
     // Fractures are measured in metres on all sides of a boulder,
     // including the haunches and the small pieces at its foot.
-    float distanceFade=(1.-smoothstep(215.,1090.,length(vViewPosition)))*(1.-materialId.x);
+    float detailWeight=sampleFinish.w>.5?.87*smoothstep(.23,.61,sampleFinish.x):1.-materialId.x;
+    float distanceFade=(1.-smoothstep(215.,1090.,length(vViewPosition)))*detailWeight;
     vec3 detail=p*vec3(.092,.134,.092);
     vec3 nearGrain=p*.396;
     float polish=mix(1.5,1.,alpineFine);
@@ -525,7 +557,13 @@ const normal = `
   vec3 across=normalize(cross(normal,fractureAxis));
   vec3 along=cross(across,normal);
   vec3 grit=(raggedness-.5)*along+(fine.r-fine.b-.47*split)*across;
-  normal=normalize(normal+(.39-.24*frost)*(1.-haze)*grit);
+  if(sampleFinish.w>194.&&sampleFinish.w<207.){
+    vec2 run=metres.xz+fine.g*.114;
+    vec2 phase=vec2(dot(run,vec2(2.54,1.523)),dot(run,vec2(-1.72,4.262)));
+    phase=sin(phase*3.51+sampleTime*vec2(2.134,-1.54));
+    normal=normalize(normal+.044*(phase.x*along+phase.y*across));
+  }
+  normal=normalize(normal+(.39-.24*frost)*(1.-haze)*grit*(sampleFinish.w>.5?(.13+.67*sampleFinish.x):1.));
   #ifdef BEDROCK
     vec3 row=-dFdx(vViewPosition),col=-dFdy(vViewPosition);
     vec3 ra=cross(col,normal),rb=cross(normal,row);
@@ -534,7 +572,8 @@ const normal = `
     normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*(.84-.65*frost));
   #endif
 `
-export function weatherStone(shader, c, stones, storm) {
+export function weatherStone(shader, c, stones, storm, clock) {
+  shader.uniforms.sampleTime = clock || { value: 0 }
   shader.uniforms.showers = storm
   if (stones) Object.assign(shader.uniforms, stones.uniforms)
   shader.uniforms.landscapeType = { value: c.terrain }
@@ -546,6 +585,48 @@ export function weatherStone(shader, c, stones, storm) {
     shader.fragmentShader
       .replace('#include <color_fragment>', pigment)
       .replace('#include <normal_fragment_maps>', normal)
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `
+        #include <metalnessmap_fragment>
+        if(sampleFinish.w>.5)metalnessFactor=sampleFinish.y;
+      `,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `
+        #include <emissivemap_fragment>
+        if(sampleFinish.w>.5){
+           // Cool skylight on polished seams. Diffuse cavities stay dark.
+           vec3 n=normalize(vViewPosition);
+           vec3 bounce=reflect(-n,normal);
+           float sky=smoothstep(-.17,.61,dot(bounce,viewMatrix[1].xyz));
+           float rim=pow(1.-clamp(dot(n,normal),0.,1.),3.);
+           float gloss=clamp(1.-roughnessFactor,0.,1.);
+           vec3 sheen=mix(vec3(.732,.876,.973),diffuseColor.rgb,metalnessFactor);
+           float noon=0.;
+           #if NUM_DIR_LIGHTS > 0
+             noon=clamp(dot(directionalLights[0].color,vec3(.193,.22,.16)),.032,1.);
+           #endif
+           totalEmissiveRadiance+=sheen*gloss*sky*noon*(.032+.24*metalnessFactor+.147*rim);
+           float gleam=.956+.086*sin(sampleTime*2.27+metres.y*1.11+broad.r*7.);
+           if(sampleFinish.w>215.&&sampleFinish.w<225.){
+              // Cooled flakes drift down the channel. Keep derivative
+              // filtering for the hot cracks on the dark surface.
+              float flow=metres.y+sampleTime*.724;
+              vec3 stone=weather(vec3(metres.x,flow,metres.z)*.192,weights);
+              float crust=smoothstep(.47,.714,.76*stone.g+.243*stone.r+.114*fine.g);
+              float fire=.76+.22*sin(flow*2.54+metres.x+metres.z+stone.b*4.);
+              gleam=fire*(1.-crust*.98);
+              totalEmissiveRadiance+=vec3(.065,.013,.009)*fire;
+           }else if(sampleFinish.w>234.){
+              float field=.5+.5*sin(-metres.y*.82+sampleTime*6.26+metres.z*.74);
+              gleam=.4+.7*field+.54*pow(field,11.);
+           }
+           totalEmissiveRadiance+=diffuseColor.rgb*sampleFinish.z*2.62*gleam;
+        }
+      `,
+      )
       .replace(
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor-varnish,.207,rockFilm);',

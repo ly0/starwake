@@ -1,6 +1,6 @@
 # 河湾上的四圈水纹
 
-[进入雾杉谷首航](http://127.0.0.1:8793/?yard=landfall)　·　[跟住林间的航点](viewfinder-340.md)　·　[沿河飞行](headwaters-331.md)　·　[沿湖岸看风浪与倒影](soundings-328.md)
+[进入雾杉谷首航](http://127.0.0.1:8793/?yard=landfall)　·　[从光藻簇到绿核苔](lodes-342.md)　·　[跟住林间的航点](viewfinder-340.md)　·　[沿河飞行](headwaters-331.md)　·　[沿湖岸看风浪与倒影](soundings-328.md)
 
 矶鹬的两台前风扇比后面那对小。在河面上，让机身水平停稳，看看能不能从水纹的大小分出哪边是舰首。
 

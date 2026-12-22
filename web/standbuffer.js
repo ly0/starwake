@@ -39,11 +39,14 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
     // Young trees vary in leaf shape independently of the mature stand.
     const tree = kind === 1 && items[i + 4] < 18
     const seed = items[i + 6]
-    const variety = tree
-      ? seed >= 0.5
-        ? 4 + Number(seed >= 0.75)
-        : Math.floor(seed * 7.9999)
-      : Math.floor(seed * 3.9999)
+    const variety =
+      kind === 4
+        ? Math.min(4, Math.floor(seed * 5))
+        : tree
+          ? seed >= 0.5
+            ? 4 + Number(seed >= 0.75)
+            : Math.floor(seed * 7.9999)
+          : Math.floor(seed * 3.9999)
     const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
@@ -79,12 +82,12 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
     for (let j = 0; j < count; j++) {
       const i = indices[j],
         seed = items[i + 6]
-      const turn = kind === 1 && items[i + 4] < 18 ? seed * 6 : seed
+      const turn = kind === 4 ? seed * 5 : kind === 1 && items[i + 4] < 18 ? seed * 6 : seed
       place(matrix, j, items[i], items[i + 1], items[i + 2], turn * Math.PI * 2, items[i + 5], items[i + 4])
-      const shade = 0.76 + seed * 0.42
+      const shade = kind === 4 ? 1 : 0.76 + seed * 0.42
       color[3 * j] = shade
-      color[3 * j + 1] = shade * (0.95 + 0.14 * seed)
-      color[3 * j + 2] = shade * (0.98 + 0.096 * seed)
+      color[3 * j + 1] = kind === 4 ? 1 : shade * (0.95 + 0.14 * seed)
+      color[3 * j + 2] = kind === 4 ? 1 : shade * (0.98 + 0.096 * seed)
       for (let k = 0; k < 3; k++) {
         lower[3 * j + k] = items[i + 7 + k]
         upper[4 * j + k] = items[i + 10 + k]

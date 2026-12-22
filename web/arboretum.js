@@ -11,6 +11,7 @@ import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { rangeBearing } from './crust.js'
+import { sampleRange } from './lode.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
 import { reach, vergeCeiling } from './stand.js'
 import { packStand, innerBranches, outerBranches } from './standbuffer.js'
@@ -239,7 +240,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }
-    weatherStone(s, c, minerals, clock.storm)
+    weatherStone(s, c, minerals, clock.storm, clock)
     frost(s, clock.flurry, 'mineral')
   }
   return m
@@ -252,6 +253,7 @@ export function wilderness(
   storm = { value: new T.Vector4(0, 0, 0, 0) },
   flurry,
   field,
+  deposits,
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -295,8 +297,10 @@ export function wilderness(
             ? lod === 2
               ? crownPlane(key % 10)
               : conifer(c, lod, key % 10)
-            : outcrop(c, kind, lod, key % 10, understory?.models)
+            : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
+              outcrop(c, kind, lod, key % 10, understory?.models))
         layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : wood) : stone, 0)
+        if (kind === 4) layer.name = geom.name || 'Mineral sample'
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = kind === 1 ? lod < 2 : lod === 0
         if (kind === 1 && lod < 2) {
@@ -365,6 +369,7 @@ export function wilderness(
       layer.count = branchCount(layer, count, range, root.matrix)
       layer.visible = layer.count > 0
     }
+    for (const [key, layer] of table) if (key >= 400 && key < 405) sampleRange(layer, root.matrix)
     for (const d of crownlets.values()) d.update(root.matrix)
     root.matrixWorldNeedsUpdate = true
   }

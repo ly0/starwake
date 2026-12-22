@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { loadLodes } from './lode.js'
 import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock, loadBanks } from './bedrock.js'
 import { snowPack } from './snowpack.js'
@@ -37,11 +38,11 @@ import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
 
 export { flightBlend } from './flightbuffer.js'
-export async function landscape(canvas, chart, kin, quality) {
+export async function landscape(canvas, chart, kin, quality, supplies) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment] = await Promise.all([
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
@@ -49,6 +50,7 @@ export async function landscape(canvas, chart, kin, quality) {
     wooded ? loadBedrock() : null,
     wooded ? loadThicket() : null,
     wooded ? loadBanks() : null,
+    c.solid ? loadLodes(supplies) : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -81,7 +83,7 @@ export async function landscape(canvas, chart, kin, quality) {
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
-  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread)
+  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)

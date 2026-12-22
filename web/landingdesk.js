@@ -301,7 +301,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     try {
       const mod = await import('./landscape.js')
       if (id !== generation) return
-      const model = await mod.landscape(canvas, c, companion(c), s.landLight)
+      const model = await mod.landscape(canvas, c, companion(c), s.landLight, plan.supplies)
       if (id !== generation) {
         model.dispose()
         return

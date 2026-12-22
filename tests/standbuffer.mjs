@@ -110,7 +110,9 @@ export function inspectStandBuffers() {
       for (const layer of moved.layers) {
         layers++
         const { key, kind, lod, matrix, color, lower, upper, bounds, count } = layer
-        assert.equal(key, kind * 100 + lod * 10 + 2)
+        // A survey root encodes five sample slots and a full revolution
+        // within each slot. 0.625 is the fourth specimen, 1/8 turn in.
+        assert.equal(key, kind === 4 ? 403 : kind * 100 + lod * 10 + 2)
         assert.equal(!!bounds, kind === 1 && lod < 2)
         totals.push([kind, lod, count])
         for (const a of [matrix, color, lower, upper, bounds].filter(Boolean)) {
@@ -122,12 +124,14 @@ export function inspectStandBuffers() {
           const x = matrix[16 * j + 12]
           assert.ok(points.includes(x))
           if (bounds && j) assert.ok(matrix[16 * (j - 1) + 12] < x)
-          const ref = reference(x, 13, 0, 0.625 * Math.PI * 2, 8, 31)
+          const ref = reference(x, 13, 0, (kind === 4 ? 3.125 : 0.625) * Math.PI * 2, 8, 31)
           assert.deepEqual(matrix.subarray(j * 16, j * 16 + 16), ref)
           const shade = 0.76 + 0.625 * 0.42
           assert.deepEqual(
             color.subarray(3 * j, 3 * j + 3),
-            new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
+            kind === 4
+              ? new Float32Array([1, 1, 1])
+              : new Float32Array([shade, shade * (0.95 + 0.14 * 0.625), shade * (0.98 + 0.096 * 0.625)]),
           )
           assert.deepEqual(Array.from(lower.subarray(3 * j, 3 * j + 3)), [11, 12, 13])
           const tier = kind === 4 ? 3 : lod === 1 && x > near ? 4 : lod === 2 && x > middle ? 5 : lod

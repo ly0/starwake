@@ -12,7 +12,9 @@ export function pointLens(o, state, height, radius) {
   const focus = state.focus
   if (!focus?.at || !Number.isFinite(focus.h) || (state.target >= 3 && state.target < 8)) return null
   const { range, az } = rangeBearing(state.at, focus.at, radius)
-  const h = focus.h
+  // The radar fix is the summit. Centre the optics halfway down the
+  // 21 m sampling volume so the crown and the base both fit on screen.
+  const h = focus.h - (state.target >= 8 && state.target < 13 ? 10.5 : 0)
   const horizon = (x) => radius * Math.acos(min(1, radius / (radius + max(0, x))))
   if (range > horizon(height) + horizon(h) + 12) return null
   const arc = range / radius

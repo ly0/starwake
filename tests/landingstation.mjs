@@ -5,6 +5,10 @@ const address = orbitalAddress(0, 10)
 await game(
   async (pilot) => {
     const { p, wait, click, snapshot } = await pilot(1512, 944, 0)
+    let lodes = false
+    p.on('response', (response) => {
+      if (new URL(response.url()).pathname.endsWith('/media/descent/lodes.bin') && response.ok()) lodes = true
+    })
     const shot = async (name, ms = 370) => {
       await p.waitForTimeout(ms)
       await snapshot(name)
@@ -79,6 +83,9 @@ await game(
       return [throttle, groundSpeed, !!boost]
     })
     assert.deepEqual(motion, [0, 0, false])
+    const products = await p.evaluate(() => messages.descentChart.supplies.map((q) => q.id))
+    assert.deepEqual(products, [6934, 6936, 6940, 6941, 6942])
+    assert.ok(lodes)
     await p.keyboard.up('w')
     await p.keyboard.up('Shift')
     assert(await p.locator('#sw-landing .da-notice').isHidden())
