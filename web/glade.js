@@ -3,6 +3,8 @@
 // interpolate neighbouring bearings including the view from overhead.
 import { morphLo, morphHi } from './heightfield.js'
 import * as T from 'three'
+import { pastureShade } from './pasture.js'
+import { contactLand } from './terrainkit.js'
 import { vergeReach } from './stand.js'
 
 const edge = 64,
@@ -21,7 +23,7 @@ function portrait(id, j, center, width) {
     .multiply(new T.Matrix4().set(c, 0, -s, 0, -s * v, h, -c * v, 0, s * h, v, c * h, 0, 0, 0, 0, 1))
     .multiply(new T.Matrix4().makeTranslation(-center.x, -center.y, -center.z))
 }
-export function glade(renderer, bundle, center, radius) {
+export function glade(renderer, bundle, center, radius, grass = false) {
   const rows = bundle.shapes.length
   const target = new T.WebGLRenderTarget(edge * columns, edge * rows, {
     minFilter: T.LinearMipMapLinearFilter,
@@ -31,7 +33,11 @@ export function glade(renderer, bundle, center, radius) {
     cam = new T.OrthographicCamera(-0.5, columns - 0.5, rows - 0.5, -0.5, 1, 8)
   cam.position.z = 4
   const bake = new T.MeshBasicMaterial({ map: bundle.color, alphaTest: 0.29, side: T.DoubleSide })
-  const reeds = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+  const reeds = new T.MeshBasicMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    ...(grass && { map: bundle.color, alphaTest: 0.238 }),
+  })
   reeds.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <color_fragment>',
@@ -84,14 +90,22 @@ export function glade(renderer, bundle, center, radius) {
     forceSinglePass: true,
     depthWrite: true,
   })
-  m.customProgramCacheKey = () => 'forest-floor-portraits'
+  if (grass) {
+    m.depthWrite = false
+    m.defines = { ...m.defines, TUSSOCKS: 1 }
+  }
+  m.customProgramCacheKey = () => (grass ? 'meadow-portraits' : 'forest-floor-portraits')
   m.onBeforeCompile = (s) => {
     s.uniforms.clipCenter = center
     s.uniforms.planRadius = { value: radius }
     s.vertexShader =
       `uniform vec2 clipCenter;
      uniform float planRadius;
-     attribute float stemShift;
+     #ifdef TUSSOCKS
+       attribute vec3 pasture;
+     #else
+       attribute float stemShift;
+     #endif
      attribute vec4 stemFrame;
      attribute float stemId;
      flat varying vec4 angles;
@@ -116,17 +130,31 @@ export function glade(renderer, bundle, center, radius) {
     vec2 bearing=length(ray.xz)<.00001?vec2(0.,1.):normalize(ray.xz);
     vec3 right=vec3(bearing.y,0.,-bearing.x);
     vec3 up=cross(ray,right);
+    #ifdef TUSSOCKS
+      float horizontal=length(stem[3].xz);
+      float high=abs(stem[3].y);
+      float intake=max(smoothstep(40.,74.,horizontal),smoothstep(80.,120.,high));
+      float cover=intake*(1.-smoothstep(112.,${carpetEdge}.0,horizontal))*(1.-smoothstep(103.,126.,high));
+    #else
     float outer=max(length(stem[3].xz),abs(stem[3].y)*1.04);
     float intake=stemId<19.5?smoothstep(41.,64.,max(length(stem[3].xz),abs(stem[3].y)*.66)):
       smoothstep(23.,39.,max(length(stem[3].xz),abs(stem[3].y)*.81));
     float cover=(1.-smoothstep(147.,${carpetEdge}.0,outer))*intake;
+    #endif
     transformed=stemFrame.xyz+stemFrame.w*(right*position.x+up*position.y)*step(.001,cover);
     vec3 foot=instanceMatrix[3].xyz;
+    #ifdef TUSSOCKS
+      foot.xz+=pasture.yz;
+    #endif
     vec2 raySlope=foot.xz/(planRadius+foot.y);
     vec2 below=abs(raySlope*planRadius-clipCenter);
     float weight=smoothstep(${morphLo}.0,${morphHi}.0,.5*max(below.x,below.y));
+    #ifdef TUSSOCKS
+      transformed.y+=pasture.x*weight/instanceMatrix[1].y;
+    #else
     vec3 lift=stemShift*weight*vec3(raySlope.x,1.,raySlope.y);
     transformed+=(lift*mat3(instanceMatrix))/sizes;
+    #endif
     angles=vec4(atan(bearing.x,bearing.y)*1.273239545,clamp(asin(clamp(ray.y,0.,1.))*1.273239545,0.,2.),stemId,cover);
     sunTurn=vec3(bearing.y,bearing.x,stemId<7.5?1.:0.);
    `,
@@ -158,13 +186,18 @@ export function glade(renderer, bundle, center, radius) {
        vec4 top=max(abs(polar.x),abs(polar.y))>.47?vec4(0.):viewOfPlant(map,polar,lod,16.);
        card=mix(card,top,angles.y-1.);
      }
-     float strength=smoothstep(.062,.64,card.a)*angles.w;
+     #ifdef TUSSOCKS
+       float strength=smoothstep(.034,.827,card.a)*angles.w*mix(.94,.455,angles.y*.5);
+     #else
+       float strength=smoothstep(.062,.64,card.a)*angles.w;
+     #endif
      if(strength<.028)discard;
      card.rgb/=max(card.a,.01);
      diffuseColor.rgb*=sRGBTransferEOTF(vec4(card.rgb,1.)).rgb*mix(.76,.95,sunTurn.z);
      diffuseColor.a*=strength;
    `,
       )
+    if (grass) pastureShade(s, grass, radius, contactLand)
   }
   return {
     material: m,

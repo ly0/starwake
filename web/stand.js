@@ -1,3 +1,4 @@
+import { parentHeight, parentMask } from './pasture.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
 import { forestStamps, understory } from './litter.js'
@@ -217,7 +218,7 @@ export const bladeReach = 79,
   vergeEdge = (vergeRings + 0.5) * vergeSize
 const spareRings = (wide, rapid) => (wide ? vergeExtra + Number(rapid) : 0)
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
-export function vergeCache(c, origin, rings = vergeRings, relative = true) {
+export function vergeCache(c, origin, rings = vergeRings, relative = true, close = true) {
   const ice = c.terrain === 3
   const lava = c.terrain === 2
   const lunar = c.terrain === 4
@@ -263,18 +264,24 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   // The second pass uses 4 m posts. The outermost portrait retires
   // at 204 m, ahead of the next split at 236 m. Both grids share the
   // cell's original samples, including the diagonal at its boundary.
-  let tileX, tileZ
+  let tileX, tileZ, splits
+  function edge(x, z) {
+    return read(tileX + x * 4 - vergeSize * 0.5, tileZ + z * 4 - vergeSize * 0.5)
+  }
+  function vertex(x, z) {
+    return post((z * side + x) * 2, tileX + x * 4 - vergeSize * 0.5, tileZ + z * 4 - vergeSize * 0.5)
+  }
+  function resolve() {
+    if (close === true && !splits) splits = parentMask(vergeSize, vertex, edge)
+    return splits
+  }
   function parent(x, z) {
-    const i = Math.floor(x / 4) * 4,
-      j = Math.floor(z / 4) * 4
-    const sx = (x - i) * 0.25,
-      sz = (z - j) * 0.25
-    const n = ((j - tileZ + vergeSize * 0.5) * side + i - tileX + vergeSize * 0.5) / 2
-    const a = post(n, i, j),
-      t = post(n + side * 2 + 2, i + 4, j + 4)
-    return sx < sz
-      ? a + (t - a) * sx + (post(n + side * 2, i, j + 4) - a) * (sz - sx)
-      : a + (t - a) * sz + (post(n + 2, i + 4, j) - a) * (sx - sz)
+    return parentHeight(
+      vertex,
+      resolve(),
+      (x - tileX + vergeSize * 0.5) * 0.25,
+      (z - tileZ + vergeSize * 0.5) * 0.25,
+    )
   }
   const stamp = forestStamps(radius, plantingFrame(radius, origin), parent)
   function looseGrid(cx, cz) {
@@ -293,6 +300,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
     return field
   }
   function cell(cx, cz) {
+    splits = undefined
     tileX = cx
     tileZ = cz
     const at = fromPlane(frame, c.R, cx, cz)
@@ -402,6 +410,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       x: cx,
       z: cz,
       relative,
+      ...(!scree && roots.length && { splits: resolve() }),
       ...((lunar || !scree) && roots.length && { loose: looseGrid(cx, cz) }),
       instances: new Float32Array(roots),
       inclines: new Int16Array(inclines),

@@ -2,6 +2,9 @@ import { rubbleFloor, groundTilt } from './rubble.js'
 import { spalls, screePaint } from './spalls.js'
 import { frost } from './snowfall.js'
 import { washInputs, washGroup, bendStalk } from './downwash.js'
+import { glade, carpetEdge } from './glade.js'
+import { contactLand } from './terrainkit.js'
+import { pastureShade, pastureGrid } from './pasture.js'
 import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
@@ -38,6 +41,7 @@ export function groundCover(
   const lunar = c.terrain === 4
   if (lunar && data) return rubbleFloor(c, gl, data)
   const scree = ice || lava || lunar || c.terrain === 5
+  const turf = scree ? null : {}
   const wind = { value: 0 }
   const g = scree ? spalls(c.seed, ice, lava) : grassTuft(c.seed, c.terrain === 7)
   const map = scree ? null : seedGrass(c.seed, c.terrain === 7)
@@ -104,6 +108,7 @@ export function groundCover(
        transformed=heel+visible*(transformed-heel);
     `,
         )
+      pastureShade(s, turf, c.R, contactLand, true)
     }
   // Keep the blades and their wind phase on a fixed grid, but only
   // submit cells whose footprints intersect the visible circle.
@@ -111,6 +116,7 @@ export function groundCover(
     cells = new Map(),
     pool = []
   const live = scree ? null : meadowPlants(c, wind, storm, flurry, field)
+  const pasture = scree ? null : glade(gl, { shapes: [g], color: map }, center, c.R, turf)
   if (live) mesh.add(live.root)
   const floor = data && !scree ? forestFloor(c, gl, data, center, storm, flurry) : null
   if (floor) mesh.add(floor.group)
@@ -131,6 +137,22 @@ export function groundCover(
     layer.setColorAt(0, light)
     layer.instanceMatrix.setUsage(T.DynamicDrawUsage)
     layer.instanceColor.setUsage(T.DynamicDrawUsage)
+    if (pasture) {
+      const card = pasture.shapes[0].clone()
+      const data = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
+        T.DynamicDrawUsage,
+      )
+      card.setAttribute('pasture', data)
+      layer.geometry.setAttribute('pasture', data)
+      const field = (layer.field = new T.InstancedMesh(card, pasture.material, 0))
+      field.instanceMatrix = layer.instanceMatrix
+      field.instanceColor = layer.instanceColor
+      field.frustumCulled = field.visible = false
+      field.receiveShadow = true
+      field.renderOrder = 0.62
+      field.name = 'Pasture at distance'
+      mesh.add(field)
+    }
     mesh.add(layer)
     return layer
   }
@@ -141,6 +163,11 @@ export function groundCover(
     let layer = pool.pop()
     if (layer && layer.instanceMatrix.count < n) {
       mesh.remove(layer)
+      if (layer.field) {
+        layer.field.removeFromParent()
+        layer.field.geometry.dispose()
+        layer.field.dispose()
+      }
       if (!scree) layer.geometry.dispose()
       layer.dispose()
       layer = null
@@ -188,7 +215,18 @@ export function groundCover(
       } else light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
       layer.setColorAt(j, light)
     }
-    if (!scree) settleGrass(tile, layer.instanceMatrix.array, n, c.R, layer.geometry, vergeSize)
+    if (layer.field) {
+      const field = layer.field
+      field.position.copy(layer.position)
+      const match = field.geometry.attributes.pasture
+      const shift = pastureGrid(tile, c.R, vergeSize)
+      for (let j = 0; j < n; j++) match.setXYZ(j, shift(layer.instanceMatrix.array, j), tile.x, tile.z)
+      field.count = n
+      match.clearUpdateRanges()
+      match.addUpdateRange(0, 3 * n)
+      match.needsUpdate = true
+      layer.grounded = false
+    }
     layer.count = n
     layer.instanceMatrix.needsUpdate = layer.instanceColor.needsUpdate = true
     tile.layer = layer
@@ -201,6 +239,7 @@ export function groundCover(
         continue
       if (tile.layer) {
         tile.layer.visible = false
+        if (tile.layer.field) tile.layer.field.visible = false
         pool.push(tile.layer)
       }
       cells.delete(key)
@@ -224,6 +263,7 @@ export function groundCover(
       floor?.update(t, origin, x, z, cells)
       live?.update(origin, x, z, height, cells)
     }
+    const envelope = (pasture ? carpetEdge : bladeReach) + 3
     let nearest,
       range = Infinity
     for (const tile of cells.values()) {
@@ -232,20 +272,36 @@ export function groundCover(
       const dz = Math.max(0, Math.abs(tile.z - z) - vergeSize * 0.5)
       const d = dx * dx + dz * dz
       const visible = d < (bladeReach + 3) ** 2
+      const far = d < envelope ** 2
+      if (tile.layer && pasture && d > (envelope + vergeSize * 1.5) ** 2) {
+        tile.layer.field.visible = tile.layer.visible = false
+        pool.push(tile.layer)
+        tile.layer = null
+      }
       if (!tile.layer) {
-        if (visible && mesh.visible) fill(tile)
-        else if (d < range && d < 150 * 150) {
+        if (far && mesh.visible) fill(tile)
+        else if (d < range && d < (envelope + vergeSize) ** 2) {
           nearest = tile
           range = d
         }
       }
-      if (tile.layer) tile.layer.visible = visible
+      const layer = tile.layer
+      if (layer) {
+        layer.visible = visible
+        if (!layer.field) continue
+        layer.field.visible = far
+        if (!layer.grounded && d < (bladeReach + 20) ** 2) {
+          settleGrass(tile, layer.instanceMatrix.array, layer.count, c.R, layer.geometry, vergeSize)
+          layer.grounded = true
+        }
+      }
     }
     // Prepare one more neighbouring cell each frame while it is still
     // out of range. A slow upload never hides a cell under the aircraft.
     if (nearest) fill(nearest)
   }
   return {
+    turf,
     timber: floor?.atlas,
     trim: live?.trim || (() => {}),
     mesh,
@@ -255,6 +311,7 @@ export function groundCover(
       live?.root.removeFromParent()
       live?.dispose()
       depth?.dispose()
+      pasture?.dispose()
       if (floor) {
         floor.group.removeFromParent()
         floor.dispose()

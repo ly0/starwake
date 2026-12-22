@@ -136,7 +136,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     bindBedrock(gl, rind),
   )
   scene.add(land.root)
-  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
+  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones, land.turf)
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)

@@ -1076,7 +1076,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props, grass, stone) {
+export function terrainRing(c, light, props, grass, stone, turf) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -1120,6 +1120,10 @@ export function terrainRing(c, light, props, grass, stone) {
     observingDepth: { value: 0 },
     hullTide: { value: 0 },
     wakeLine: { value: new T.Vector3() },
+  }
+  if (turf) {
+    const { canopy, contactOrigin, projectedContact, shadeStrength } = shared
+    Object.assign(turf, { canopy, contactOrigin, projectedContact, shadeStrength })
   }
   const reveal = surfaceReveal()
   const material = bedMaterial(shared)

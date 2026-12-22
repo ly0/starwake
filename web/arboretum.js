@@ -401,6 +401,7 @@ export function wilderness(
   }
   return {
     root,
+    turf: cover?.turf,
     lithics: c.terrain === 4 ? { table, center, chips: cover?.scanned } : null,
     sweep,
     site: (i) => (root.visible ? table.get(400 + i) : null),

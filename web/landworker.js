@@ -20,6 +20,7 @@ self.onmessage = ({ data: m }) => {
             m.origin,
             m.meadowFormat === 2 ? undefined : m.meadowFormat === 1 ? 6 : 4,
             m.localRoots === 1,
+            close,
           )
         : m.trees
           ? forestCache(c, m.origin, m.terrainFormat === 1, close, m.contactFormat === 1)
@@ -60,6 +61,7 @@ self.onmessage = ({ data: m }) => {
           q.instances.buffer,
           q.understory.buffer,
           ...(q.inclines ? [q.inclines.buffer] : []),
+          ...(q.splits ? [q.splits.buffer] : []),
           ...(q.loose ? [q.loose.buffer] : []),
         ])
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]
