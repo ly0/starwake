@@ -37,6 +37,7 @@ export function flightBlend(a, b, t) {
     'tilt',
     'pitch',
     'bank',
+    'curl',
     'thrust',
     'lift',
     'throttle',
@@ -50,6 +51,8 @@ export function flightBlend(a, b, t) {
     i.pulse = mix(a.pulse || 0, b.pulse, t)
   i.at = interpolatePoint(a.at, b.at, t)
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
+  if (Number.isFinite(a.stroke) && Number.isFinite(b.stroke))
+    i.stroke = a.stroke + headingDelta(b.stroke, a.stroke) * t
   // The airfield clock is shared. Interpolate only the same vehicle at
   // the same pad. A door must not move until its wheels come to rest.
   if (b.service && a.service) {

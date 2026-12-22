@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在羽鲸湾跟拍云帆鳐</h2><p>翼尖先往上收，发光的长须落在后面。</p></div>${linkArrow(guide('windray-371'),'去羽鲸湾')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>跟着铜帜梭追浪</h2><p>从水下的蓝色亮点一路看到浪尖上的橙色背帆。</p></div>${linkArrow(guide('pennant-372'),'看铜帜梭')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

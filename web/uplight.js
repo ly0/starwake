@@ -1,5 +1,5 @@
 import { flowFrame, flowTable } from './river.js'
-import { contact, shafts, print } from './suntrace.js'
+import { contact, shafts, print, lightFrameFloats } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
 import { uploadFroth } from './spindrift.js'
@@ -101,7 +101,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(160)
+  const frame = new Float32Array(lightFrameFloats)
   const localDust = frame.subarray(120, 128)
   const patch = frame.subarray(80, 84)
   let closed = false,
@@ -304,6 +304,12 @@ export async function uplight(renderer, c, onFailure, surface) {
         basin.write(frame, U.sandLayer?.value, at, h)
         if (complete && c.terrain === 2) sea.update(encoder, t, at, h, frame, surface)
         if (U.fissures) frame.set(U.fissures.value, 128)
+        const count = U.schoolCount?.value || 0
+        frame[160] = count
+        for (let i = 0; i < count; i++) {
+          U.swimmerLines.value[i].toArray(frame, 164 + 8 * i)
+          U.swimmerStrokes.value[i].toArray(frame, 168 + 8 * i)
+        }
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)
         if (complete && c.terrain !== 2) sea.update(encoder, t)

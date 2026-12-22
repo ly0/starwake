@@ -1,3 +1,4 @@
+import { swimmers } from './swimwake.js'
 import { powderField } from './snowpack.js'
 import { roadLines, waitFrames } from './yardroads.js'
 // Large-scale glacial cuts, sediment layers and dark volcanic shelves
@@ -989,8 +990,8 @@ vec4 river(vec3 w){
    float rapid=smoothstep(.026,.15,-tangent.y/width)*fade;
    return vec4(knot.w,side,rapid,tail*span);
 }
-uniform float filmOpacity,observingDepth,hullTide;
-uniform vec3 wakeLine;
+uniform float filmOpacity,observingDepth;
+${swimmers}
 uniform vec4 jets[12],jetWater[3];
 uniform int jetCount;
 float wave(vec2 uv,float t){
@@ -1092,15 +1093,7 @@ void main(){
           if(formerWeight>0.)ripple=mix(ripple,wave(formerPlace.xz*vec2(2.1,3.61),time*2.23),formerWeight);
           color+=vec3(.125,.154,.175)*(ripple-.4)*nearWater;
           color+=vec3(.55,.53,.46)*pow(max(0.,2.3*(ripple-.47)),6.)*nearWater;
-          if(observingDepth>0.){
-             vec3 atSea=eyeDiff+cameraPosition;
-             float behind=dot(atSea.xz,-wakeLine.xz);
-             float side=abs(dot(atSea.xz,vec2(wakeLine.z,-wakeLine.x)));
-             float trace=abs(side-max(.1,wakeLine.y+.24*behind+1.47*(ripple-.52)));
-             float wavefront=1.-smoothstep(.13,1.7,trace);
-             float spray=smoothstep(.19,.69,ripple+.28*v2);
-             foam+=spray*wavefront*smoothstep(-wakeLine.y*3.,.13,behind)*(1.-smoothstep(3.,24.,behind))*hullTide;
-          }
+          if(schoolCount>0)foam+=surfaceTrail((eyeDiff+cameraPosition).xz,ripple,v2);
       }
       vec4 flow=river(eyeDiff+cameraPosition);
       if(flow.w>.001){
@@ -1209,8 +1202,6 @@ export function terrainRing(c, light, props, grass, stone, turf) {
     filmOpacity: { value: 1 },
     outerRange: { value: 1 },
     observingDepth: { value: 0 },
-    hullTide: { value: 0 },
-    wakeLine: { value: new T.Vector3() },
   }
   if (turf) {
     const { canopy, contactOrigin, projectedContact, shadeStrength } = shared
@@ -1310,14 +1301,7 @@ export function terrainRing(c, light, props, grass, stone, turf) {
     shared.shadeStrength.value = seen === origin ? smooth((t - age) * 2.8) : 0
     const wet = follow && (follow.kind === 1 || follow.kind === 2)
     shared.observingDepth.value = wet ? 0.388 : 0
-    if (wet) {
-      shared.hullTide.value = smooth((h + 4.2) / 4.4)
-      shared.wakeLine.value.set(
-        Math.sin(follow.yaw),
-        (follow.kind === 1 ? 1.02 : 4.24) * (follow.small ? 0.59 : 1),
-        -Math.cos(follow.yaw),
-      )
-    }
+
     shared.outerRange.value = sheets.extent(at)
     material.opacity = visibility * surfaceCover(h, rangeBearing(origin, at, c.R).range, chartSpan(c.R))
     if (water) {

@@ -43,7 +43,9 @@ await game(
       assert.ok(
         oneLeft.h[0] < -0.06 && oneLeft.f[0] > 0.4 && oneLeft.f[3] < 0.055 && Math.abs(oneLeft.h[3]) < 0.01,
       )
-      console.log('Rotor wash, shoreline, shared water, decay and teleport', wash)
+      console.log('Rotor wash, shoreline, schools, shared water, decay and teleport', wash)
+      assert(wash.surfacing.peak > 0.033 && wash.surfacing.lowest < -0.021 && wash.surfacing.foam > 0.161)
+      assert(wash.calm.peak < 0.01 && wash.calm.lowest > -0.01 && wash.calm.foam < 0.05)
       await p.evaluate(() => {
         const copy = GPUQueue.prototype.copyExternalImageToTexture
         const apply = GPUComputePassEncoder.prototype.setPipeline
@@ -55,7 +57,7 @@ await game(
         }
         GPUComputePassEncoder.prototype.setPipeline = function (pipeline) {
           if (pipeline.label === 'columns') window.rows++
-          if (pipeline.label === 'Rotor wash') window.pressureSteps++
+          if (pipeline.label === 'Downwash and trailing wakes') window.pressureSteps++
           return apply.call(this, pipeline)
         }
       })

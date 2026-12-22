@@ -1,51 +1,11 @@
 // The wing is continuous, from the dorsal saddle through two flexible
 // margins to the amber tips. Markings live in the unposed skin space.
 import * as T from 'three'
-import { modelRequest } from './modelrequest.js'
-import { faunaMesh, articulate } from './naturalist.js'
-import { gravel } from './gravel.js'
+import { specimenModel, detailSwitch, articulate } from './naturalist.js'
+import { iridescence } from './iridescence.js'
 
-let asset
-export function windrayMesh() {
-  return (asset ??= modelRequest(new URL('./media/descent/windray.bin', import.meta.url), async (response) =>
-    faunaMesh(await response.arrayBuffer(), 'windray'),
-  ).catch((e) => {
-    asset = null
-    throw e
-  }))
-}
+export const windrayMesh = specimenModel('windray', new URL('./media/descent/windray.bin', import.meta.url))
 
-const vertex = `
-attribute vec3 pigment;
-attribute vec4 traits;
-attribute vec2 mantle;
-varying vec3 shell,bindSite;
-varying vec4 finish;
-varying vec2 camber;
-`
-const interfaceCode = `
-varying vec3 shell,bindSite;
-varying vec4 finish;
-varying vec2 camber;
-uniform sampler2D pores;
-uniform vec3 mistTint,vault;
-uniform vec4 life;
-vec3 fleckHash(vec2 cell){
-    vec3 p=fract(cell.xyx*vec3(.11369,.1071,.13787));
-    p+=dot(p,p.yzx+33.33);
-    return fract((p.xxy+p.yzz)*p.zyx);
-}
-// Jittered, isolated spots. Integrate the margin over the pixel instead
-// of leaving blinking pinpoints at a shallow incidence.
-float flecks(vec2 point,float limit){
-    float edge=clamp(.54*length(fwidth(point)),.013,.42);
-    vec3 cell=fleckHash(floor(point));
-    vec2 d=fract(point)-(.22+.56*cell.xy);
-    float r=.053+cell.z*cell.z*.149;
-    float pulse=1.-smoothstep(r-edge,r+edge,length(d));
-    return pulse*smoothstep(limit,limit+.14,cell.z)*(1.-smoothstep(.09,.36,edge));
-}
-`
 const pigment = `
 vec3 pigmentValue=pow(max(shell,vec3(0.)),vec3(2.2));
 vec2 uv=bindSite.xz+vec2(.265,.719)*bindSite.y;
@@ -82,71 +42,6 @@ float signal=finish.y*(.829+.168*cos(.49*ax-1.3*life.x));
 float bump=(cells*.88+web*.54*ribs+.42*pin)*binding;
 `
 
-function mantleMaterial(life, sky) {
-  const m = new T.MeshStandardMaterial({ roughness: 0.5, metalness: 0.067 })
-  m.customProgramCacheKey = () => 'windray'
-  m.onBeforeCompile = (s) => {
-    s.uniforms.pores = { value: gravel() }
-    s.uniforms.life = { value: life }
-    s.uniforms.mistTint = sky?.mist || { value: new T.Vector3(0.389, 0.567, 0.771) }
-    s.uniforms.vault = sky?.upper || { value: new T.Vector3(0.079, 0.248, 0.485) }
-    s.vertexShader =
-      vertex +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-      #include <begin_vertex>
-      shell=pigment;
-      bindSite=position;
-      camber=mantle;
-      finish=traits;
-    `,
-      )
-    s.fragmentShader = interfaceCode + s.fragmentShader
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <color_fragment>', pigment)
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `
-     #include <roughnessmap_fragment>
-     roughnessFactor=clamp(finish.x+.156*(poresAt.r-.5)*binding+.04*grain,.128,.858);
-     `,
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `
-     #include <normal_fragment_maps>
-     vec3 dx=dFdx(-vViewPosition);
-     vec3 dy=dFdy(-vViewPosition);
-     vec3 nx=cross(dy,normal);
-     vec3 ny=cross(normal,dx);
-     float basisDet=dot(dx,nx);
-     vec3 slope=(dFdx(bump)*nx+dFdy(bump)*ny)*sign(basisDet);
-     normal=normalize(normal-.00206*slope/max(.000005,abs(basisDet)));
-     `,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `
-     #include <emissivemap_fragment>
-     vec3 eye=normalize(vViewPosition);
-     vec3 rayDir=reflect(-eye,normal);
-     vec3 outer=inverseTransformDirection(rayDir,viewMatrix);
-     float grazing=pow(1.-max(.001,dot(eye,normal)),3.);
-     float up=smoothstep(-.08,.41,outer.y);
-     vec3 glint=mix(.246*mistTint,mix(mistTint,vault,smoothstep(.013,.736,outer.y)),up);
-     float pearl=finish.z;
-     float nacre=.4+.39*cos(5.23*grazing+.816*ax+2.31*tintBias);
-     totalEmissiveRadiance+=glint*(grazing*.281+.006)*(1.+pearl*2.7);
-     totalEmissiveRadiance+=glint*pow(pearl,3.)*(.19+.72*exp(-abs(outer.y-.46)*9.));
-     totalEmissiveRadiance+=back*face*vec3(.036,.243,.236)*(.25+grazing)*nacre*(.33+glint);
-     totalEmissiveRadiance+=signal*diffuseColor.rgb*(1.513+.442*life.y);
-     `,
-      )
-  }
-  return m
-}
-
 const { sin, cos } = Math
 const ease = (v) => {
   v = Math.max(0, Math.min(1, v))
@@ -154,9 +49,9 @@ const ease = (v) => {
 }
 export function windray(model, sky, small) {
   const life = new T.Vector4(0, 0, 0, small ? 1 : 0)
-  const animal = articulate(model, mantleMaterial(life, sky), small)
-  const { bones, rig } = animal
-  rig.name = 'Cloud ray'
+  const animal = articulate(model, iridescence('windray', pigment, life, sky), small)
+  const { bones } = animal
+  animal.rig.name = 'Cloud ray'
   const collect = (stem, n) => Array.from({ length: n }, (_, i) => bones[stem + '.' + i])
   const tail = collect('tail', 12)
   const wings = [-1, 1].map((s) => ({
@@ -228,12 +123,6 @@ export function windray(model, sky, small) {
   }
   // Keep all levels registered on the same skeleton with a common
   // phase. One draw per individual, with hysteresis in both directions.
-  let level = 2
-  function detail(metres) {
-    const d = metres / (small ? 0.59 : 1)
-    level = d < (level === 0 ? 182 : 146) ? 0 : d < (level <= 1 ? 583 : 466) ? 1 : 2
-    rig.geometry = model.levels[level]
-    return level
-  }
+  const detail = detailSwitch(animal, model, small, 146, 182, 466, 583)
   return { ...animal, pose, detail }
 }

@@ -66,7 +66,10 @@ await game(
           const flock = messages.self.descent?.life?.filter((q) => q.kind === 0)
           if (flock?.length !== 5 || flock.some((q) => !Number.isFinite(q.bank) || !Number.isFinite(q.pitch)))
             throw Error('missing airborne rays')
-          samples.add(JSON.stringify([rows, staff, riders, flock]))
+          const shoal = messages.self.descent?.life?.filter((q) => q.kind === 1)
+          if (shoal?.length !== 6 || shoal.some((q) => !Number.isFinite(q.stroke) || q.height >= 0))
+            throw Error('missing school')
+          samples.add(JSON.stringify([rows, staff, riders, flock, shoal]))
           await new Promise((resume) => setTimeout(resume, 42))
         }
         return [...samples]

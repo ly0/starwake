@@ -55,7 +55,7 @@ async function probe(chart) {
     const { Crust, basis, unitPoint, offsetPoint } = await import('./crust.js')
     const { flowTable, flowFrame, riverPoint } = await import('./river.js')
     const { localPoint } = await import('./terrainkit.js')
-    const { print } = await import('./suntrace.js')
+    const { print, lightFrameFloats } = await import('./suntrace.js')
     const code =
       print +
       `
@@ -79,7 +79,7 @@ async function probe(chart) {
       len = 16 * n,
       // Bind the whole Frame used by print, including the lighting and
       // vent fields that follow the part consumed by stream().
-      params = new Float32Array(160)
+      params = new Float32Array(lightFrameFloats)
     const frame = buffer(params.byteLength, U.UNIFORM | U.COPY_DST)
     const info = buffer(profile.byteLength, U.STORAGE | U.COPY_DST)
     const samples = buffer(len, U.STORAGE | U.COPY_DST)

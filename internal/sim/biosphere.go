@@ -47,17 +47,21 @@ type wildTrack struct {
 	Speed  float64    `json:"speed"`
 	Pitch  float64    `json:"pitch,omitempty"`
 	Bank   float64    `json:"bank,omitempty"`
+	Stroke float64    `json:"stroke,omitempty"`
+	Curl   float64    `json:"curl,omitempty"`
 }
 type specimen struct {
 	wildTrack
-	home  globePoint
-	tide  float64
-	reach float64
-	scale float64
-	alarm int
-	rest  int
-	ridge *windShelf
-	climb float64
+	home   globePoint
+	tide   float64
+	reach  float64
+	scale  float64
+	alarm  int
+	rest   int
+	ridge  *windShelf
+	climb  float64
+	school *shoalRoute
+	row    int
 }
 type biosphere struct {
 	world *descentChart
@@ -113,6 +117,10 @@ func seedBiosphere(c *descentChart) *biosphere {
 			}
 			anchor := c.nursery(site, kind)
 			var ridge *windShelf
+			var school *shoalRoute
+			if kind == shoalFin {
+				school = c.shoalWater(site, anchor)
+			}
 			if kind == glideRay {
 				ridge = flightHeights(c, anchor)
 			}
@@ -126,6 +134,11 @@ func seedBiosphere(c *descentChart) *biosphere {
 				}
 				v := specimen{wildTrack: wildTrack{ID: id, Kind: kind, Small: young, At: anchor, Yaw: turn},
 					home: anchor, tide: turn, ridge: ridge, reach: []float64{322, 116, 223, 164, 426, 408}[kind], scale: size}
+				if school != nil {
+					school.seedFish(&v, j, c)
+					b.units = append(b.units, v)
+					continue
+				}
 				step := 8.
 				if kind == wakeWhale {
 					step = 49
@@ -244,6 +257,10 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 	group := flyers[:0]
 	for i := range b.units {
 		u := &b.units[i]
+		if u.school != nil {
+			u.schoolStep(b, z)
+			continue
+		}
 		rangeHome, dir := u.At.fix(u.home, b.world.Radius)
 		dir += math.Pi * .54
 		cruise := []float64{28, 7, 9, 1.3, 2.35, 37}[u.Kind]

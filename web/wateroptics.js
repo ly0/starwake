@@ -254,6 +254,38 @@ fn swash(m:vec3f,t:f32,spacing:f32,depth:f32,sea:vec4f,a:vec2f,b:vec2f,grain:vec
    let broken=smoothstep(.024,.96,.33*b.y+.467*a.x+.26*grain.y+.25*cut);
    return foam*broken*(1.-smoothstep(.51,2.28+1.38*a.x,depth));
 }
+// The first opaque pixel under the sheet can be a dorsal fin rather
+// than the seabed. Keep shore breakers away from the moving silhouette.
+fn swimming(at:vec2f,grain:vec2f,noise:f32,t:f32)->vec2f{
+  var wake=0.;
+  var mask=0.;
+  for(var i=0;i<i32(f.shoal.x);i++){
+     let line=f.swimmers[i*2];
+     let speed=f.swimmers[i*2+1];
+     let point=(at-line.xy)/speed.x;
+     let d2=dot(point,point);
+     if(d2>1110.){continue;}
+     let y=dot(point,-line.zw);
+     let x=dot(point,vec2f(line.w,-line.z));
+     let r=length(vec2f(x*.34,y*.117));
+     mask=max(mask,1.-smoothstep(.82,1.73,r));
+     if(y< -5.3||y>29.){continue;}
+     let eddy=sin(3.29*y+1.33*x+2.71*t+1.13*noise);
+     let pattern=.41*noise+.4*grain.r+.19*grain.g+.054*eddy;
+     let run=max(0.,y+3.93);
+     let off=abs(x)-.38-.272*run+.411*(noise-.5);
+     let bow=(1.-smoothstep(.033,.28+run*.068,abs(off)))*
+       smoothstep(-4.93,-1.78,y)*(1.-smoothstep(3.,17.,y));
+     let drag=x-.731*speed.z-.554*(noise-.5);
+     let tail=(1.-smoothstep(.21,1.069+run*.031,abs(drag)))*
+       smoothstep(2.86,5.46,y)*(1.-smoothstep(6.19,24.,y));
+     let shoulder=(1.-smoothstep(.24,.81,abs(abs(x)-.56)))*
+       smoothstep(-4.7,-2.9,y)*(1.-smoothstep(-1.,3.1,y));
+     let bubbles=smoothstep(.433,.697,pattern);
+     wake=max(wake,speed.y*(.14+.86*bubbles)*(.85*bow+.62*tail+.45*shoulder));
+  }
+  return vec2f(mask,wake);
+}
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
@@ -270,9 +302,10 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let river=stream(at);
   let surfaceError=min(abs(altitude),abs(altitude-river.level));
   if(surfaceError>1.65+dist*.0012){return vec4f(0.);}
-  // Keep the near-camera transparency and wake of a tracked swimmer.
+  // Use a single transmitted image when a swimmer is near the camera.
+  // Blending the unbent view back in would double every submerged feature.
   let observe=f.pole.w*(1.-smoothstep(12.,77.,dist));
-  let blend=f.forward.w*(1.-1.93*observe)*(1.-smoothstep(3000.,9100.,dist))*(1.-smoothstep(2400.,5600.,f.sky.w));
+  let blend=f.forward.w*(1.-smoothstep(3000.,9100.,dist))*(1.-smoothstep(2400.,5600.,f.sky.w));
   if(blend<.001){return vec4f(0.);}
   let t=f.haze.w;
   let m=coast(at);
@@ -376,7 +409,13 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
       mirror=mix(mirror,scene,hit.w*(1.-smoothstep(1560.,2800.,dist)));
     }
   }
-  let through=refract(v,n,.75);
+  var passage=vec2f(0.);
+  if(dist<277. && f.shoal.x>.5){
+     let small=ripple(m.xz*.544+sea.xy*.077+vec2f(.047,-.064)*t);
+     passage=swimming(at.xz,grain.xy,small.x,t);
+  }
+  let calm=passage.x*max(.34,smoothstep(0.,.37,observe));
+  let through=normalize(mix(refract(v,n,.75),v,.93*calm));
   var travel=depth/max(.111,-dot(through,radial));
   var spot=fetchColor(bedColour,screen);
   if(travel<45.&&dist<1750.){
@@ -392,13 +431,13 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let beam=refract(-light,radial,.75);
     let entry=at+travel*through-beam*vertical/max(.14,-dot(beam,radial));
     let concentration=focus(coast(entry),vertical,spacing);
-    spot+=sunColor*bright*concentration*(spot+.141)*.68;
+    spot+=sunColor*bright*concentration*(spot+.141)*.68*(1.-.61*calm);
   }
   let teal=exp(-vertical*.094);
   let ocean=mix(vec3f(.0025,.047,.083),vec3f(.029,.306,.235),teal);
   let glacial=mix(vec3f(.003,.036,.049),vec3f(.025,.193,.152),exp(-vertical*.158));
   let scatter=mix(ocean,glacial,current);
-  let transmission=exp(-vec3f(.335,.129,.089)*travel);
+  let transmission=exp(-vec3f(.335,.129,.089)*travel*(1.-.716*observe));
   let internal=mix(scatter*sky*(.35+.65*lit),max(spot,vec3f(0.)),transmission);
   var rgb=mix(internal,mirror*1.21,fresnel);
   // Isotropic GGX distribution with a filtered roughness for long views.
@@ -422,7 +461,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let lace=swash(m,t,spacing,depth,sea,a,b,grain);
     lather=mix(lace,lather,max(current,smoothstep(639.,1350.,dist)));
   }
-  let foam=blown+whitewater+lather+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
+  let foam=blown+passage.y+whitewater+(1.-.966*passage.x)*lather+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
   let sheen=clamp(.184*f.storm.x+.088*f.storm.y,0.,1.);
   rgb=mix(rgb,mix(internal,mirror,.34),sheen);

@@ -108,10 +108,10 @@ class Animal:
         self.labels.append((color, rig, mark))
         return len(self.points) - 1
 
-    def loft(self, rings, n, section, *, keep=False):
+    def loft(self, rings, n, section, *, max_stride=None):
         # Continuous circumferential seam. Keep two proper pole verts
         # instead of duplicating a collapsed ring into zero-area faces.
-        self.strips.append((len(self.points), len(self.faces), rings, n, keep))
+        self.strips.append((len(self.points), len(self.faces), rings, n, max_stride))
         sides = []
         for j in range(rings + 1):
             u = j / rings
@@ -139,7 +139,7 @@ class Animal:
         axes=None,
         mark=(0, 0),
         *,
-        keep=False,
+        max_stride=None,
     ):
         x, y, z = axes if axes is not None else (X, Y, Z)
         centre = V(centre)
@@ -154,9 +154,9 @@ class Animal:
             )
             return v, color, bone, mark
 
-        self.loft(rings, n, section, keep=keep)
+        self.loft(rings, n, section, max_stride=max_stride)
 
-    def filament(self, count, n, axis, paint, rig, up=Y, *, keep=False):
+    def filament(self, count, n, axis, paint, rig, up=Y, *, max_stride=None):
         """Swept ellipse with a parallel-transport frame along its spine."""
         sections = []
         tangent = up.copy()
@@ -183,20 +183,20 @@ class Animal:
                 (0, 0),
             )
 
-        self.loft(count, n, sample, keep=keep)
+        self.loft(count, n, sample, max_stride=max_stride)
 
     def levels(self, mesh, skip, threshold):
         # Both distant meshes reference the *same* centres, bind
         # coordinates, normals and joints as the close mesh. Thin ribs
         # may fall below a pixel but the wing tips never change phase.
         result = bytearray()
-        for start, first, rings, n, keep in self.strips:
+        for start, first, rings, n, max_stride in self.strips:
             i = start + (rings // 2) * n
             width = max((self.points[i] - p).length for p in self.points[i : i + n])
             # A narrow filament may still span dozens of pixels. Keep the
             # full curve at both distance levels when it is long enough.
             length = (self.points[start] - self.points[start + rings * n]).length
-            if not keep and width < threshold and length < threshold * 7:
+            if max_stride is None and width < threshold and length < threshold * 7:
                 continue
             face = list(mesh.polygons[first].vertices)
             assert set(face) == {start, start + 1, start + 1 + n}
@@ -205,7 +205,13 @@ class Animal:
             def triangle(a, b, c, flip=reverse):
                 result.extend(struct.pack("<3H", a, c if flip else b, b if flip else c))
 
-            stride = 1 if keep else min(2.5, skip) if length > 30 * width else skip
+            stride = (
+                min(max_stride, skip)
+                if max_stride
+                else min(2.5, skip)
+                if length > 30 * width
+                else skip
+            )
             around = max(4, round(n / stride))
             steps = max(3, round(rings / stride))
             long = [start + round(rings * j / steps) * n for j in range(steps + 1)]
@@ -219,7 +225,7 @@ class Animal:
                 triangle(centre + 1, long[-1] + k, long[-1] + h)
         return result
 
-    def write(self, dest):
+    def write(self, dest, *, far=(4.5, 0.256)):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.points, [], self.faces)
@@ -241,7 +247,7 @@ class Animal:
         assert len(mesh.polygons) == 2 * len(mesh.vertices) - 4 * self.shells
         lo = [min(p[i] for p in self.points) for i in range(3)]
         span = [max(p[i] for p in self.points) - lo[i] for i in range(3)]
-        lods = [self.levels(mesh, 2.5, 0.077), self.levels(mesh, 4.5, 0.256)]
+        lods = [self.levels(mesh, 2.5, 0.077), self.levels(mesh, *far)]
         header = json.dumps(
             {
                 "joints": self.joints,

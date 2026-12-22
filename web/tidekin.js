@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
 import { decode } from './keel.js'
-import { windray } from './windray.js'
+import { windray, windrayMesh } from './windray.js'
+import { pennant, pennantMesh } from './pennant.js'
+
+const animate = [windray, pennant]
+export function wildlife(terrain) {
+  if (terrain === 0) return Promise.all([windrayMesh(), pennantMesh()])
+  return null
+}
 import { gravel } from './gravel.js'
 import { mix, smooth, interpolatePoint, headingDelta, rangeBearing, basis } from './crust.js'
 import { localPoint } from './terrainkit.js'
@@ -222,8 +229,8 @@ export function livingModel(spec, young = false) {
     },
   }
 }
-function flyer(spec, sky, young) {
-  const { rig, bones, pose, detail, dispose } = windray(spec, sky, young)
+function specimen(spec, sky, track) {
+  const { rig, bones, pose, detail, dispose } = animate[track.kind](spec, sky, track.small)
   const node = new T.Group()
   node.add(rig)
   return {
@@ -237,11 +244,12 @@ function flyer(spec, sky, young) {
     },
   }
 }
-export function herd(c, specs, wild, sky) {
+export function herd(c, specs, wild, sky, tide) {
   const root = new T.Group(),
     units = new Map()
   function update(player, t, focus = false, zoom = 1) {
     const have = new Set()
+    tide.clear()
     const frame = basis(player.at)
     if (player.height < 6500)
       for (const v of player.life || []) {
@@ -249,7 +257,7 @@ export function herd(c, specs, wild, sky) {
         if (r > 3390 && !focus) continue
         let a = units.get(v.id)
         if (!a) {
-          a = v.kind === 0 && wild ? flyer(wild, sky, v.small) : livingModel(specs[v.kind], v.small)
+          a = wild?.[v.kind] ? specimen(wild[v.kind], sky, v) : livingModel(specs[v.kind], v.small)
           a.node.name = 'field-' + v.id
           units.set(v.id, a)
           root.add(a.node)
@@ -261,6 +269,7 @@ export function herd(c, specs, wild, sky) {
         a.node.visible = true
         a.mesh.castShadow = r < 362 || !!focus
         a.update(t, v, Math.hypot(r, v.height - player.height) / Math.max(0.51, zoom))
+        tide.mark(v, a, player.height)
       }
     for (const [i, u] of units) if (!have.has(i)) u.node.visible = false
   }
@@ -271,7 +280,7 @@ export function herd(c, specs, wild, sky) {
     dispose() {
       for (const a of units.values()) a.dispose()
       for (const s of specs) s.geometry.dispose()
-      if (wild) for (const g of wild.levels) g.dispose()
+      if (wild) for (const model of wild) if (model) for (const g of model.levels) g.dispose()
     },
   }
 }

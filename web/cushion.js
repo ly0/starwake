@@ -11,7 +11,7 @@ const compute = `
 struct Pressure {
   scroll:vec4f,
   time:vec4f,
-  fan:array<vec4f,12>,
+  fan:array<vec4f,30>,
 }
 @group(0) @binding(0) var<uniform> drive:Pressure;
 @group(0) @binding(1) var old:texture_2d<f32>;
@@ -42,6 +42,17 @@ fn main(@builtin(global_invocation_id) i:vec3u) {
     let q=dot(rel,rel);
     if(q>=9.){continue;}
     let r=sqrt(q);
+    if(j>=12){
+      // Travel of a submerged body lifts a shallow bow wave. The
+      // alternating thrust of the tail sheds a narrower band of foam.
+      let tail=(j&1)!=0;
+      let pulse=exp(-1.51*q)*(1.-1.51*q);
+      let scatter=cos(6.18*rel.x+3.07*rel.y+13.3*drive.time.z);
+      let air=select(.32,.97,tail);
+      impulse+=s.w*(select(.93,-.86,tail)+scatter*.19)*pulse/(s.z*s.z);
+      aeration+=s.w*air*(1.+.26*scatter)*exp(-.89*q);
+      continue;
+    }
     // A pressure sink and a compensating ring displace water outwards.
     // Modulated by blade passage and turbulence, never by display fps.
     let phase=drive.time.z+f32(j)*7.17;
@@ -83,6 +94,7 @@ export function wakeGrid(radius, options = {}) {
     limit: cap = limit,
     duration = 5.25,
     mask = 'jetWater',
+    swimmers = false,
   } = options
   let place,
     col,
@@ -90,8 +102,10 @@ export function wakeGrid(radius, options = {}) {
     prior = -Infinity,
     keep = -Infinity,
     time
-  const last = new Float64Array(48),
-    now = new Float64Array(48)
+  const capacity = swimmers ? 30 : 12
+  const previousId = new Int32Array(capacity)
+  const last = new Float64Array(capacity * 4),
+    now = new Float64Array(capacity * 4)
   const { min, max, abs, round, floor } = Math
   return (at, t, out, write, commit) => {
     write[0] = 1e6
@@ -99,8 +113,17 @@ export function wakeGrid(radius, options = {}) {
     const fans = out?.jets?.value,
       exposure = out?.[mask]?.value,
       count = out?.jetCount?.value || 0
+    const marine = swimmers && out?.surfaceContacts?.value
+    const scope = marine ? 2 * (out?.schoolCount?.value || 0) : 0
+    const active =
+      scope > 0 &&
+      marine.points.some(
+        (v, i) =>
+          i < scope && v.w > 0.001 && Math.max(Math.abs(v.x), Math.abs(v.y)) < size * cell * 0.5 + v.z * 3,
+      )
     const live =
-      count > 0 && fans.some((f, i) => i < count && f.w * exposure[i >> 2].getComponent(i & 3) > 0.001)
+      active ||
+      (count > 0 && fans.some((f, i) => i < count && f.w * exposure[i >> 2].getComponent(i & 3) > 0.001))
     if (!live && (t >= keep || t < prior || t - prior > 0.25)) {
       place = null
       return
@@ -143,10 +166,14 @@ export function wakeGrid(radius, options = {}) {
         dz = cz - row
       x -= cx * cell
       z -= cz * cell
-      for (let i = 0; i < 12; i++) {
-        const f = i < count ? fans[i] : null,
-          k = i * 4
-        if (!f || !live || f.w * exposure[i >> 2].getComponent(i & 3) < 0.001) {
+      for (let i = 0; i < capacity; i++) {
+        const id = i >= 12 && i < 12 + scope ? marine.ids[(i - 12) >> 1] : 0
+        const changed = previousId[i] !== id
+        previousId[i] = id
+        const f = i < 12 ? (i < count ? fans[i] : null) : id && active ? marine.points[i - 12] : null
+        const k = i * 4
+        const power = f ? f.w * (id ? 1 : exposure[i >> 2].getComponent(i & 3)) : 0
+        if (!live || power < 0.001) {
           now[k] = last[k] - dx * cell
           now[k + 1] = last[k + 1] - dz * cell
           now[k + 2] = max(1, last[k + 2])
@@ -155,10 +182,11 @@ export function wakeGrid(radius, options = {}) {
           now[k] = x + cos * f.x - sin * f.y
           now[k + 1] = z + sin * f.x + cos * f.y
           now[k + 2] = max(f.z, 0.6)
-          now[k + 3] = f.w * exposure[i >> 2].getComponent(i & 3)
+          now[k + 3] = power
         }
         if (
           reset ||
+          (changed && id !== 0) ||
           last[k + 3] < 0.001 ||
           ticks > cap ||
           (i >= 4 && Math.hypot(last[k] - dx * cell - now[k], last[k + 1] - dz * cell - now[k + 1]) > 4)
@@ -215,14 +243,14 @@ export async function wakeWaves(device, c) {
   const next = texture().createView()
   const program = device.createShaderModule({ label: 'Jet pressure and gravity waves', code: compute })
   const pipeline = await device.createComputePipelineAsync({
-    label: 'Rotor wash',
+    label: 'Downwash and trailing wakes',
     layout: 'auto',
     compute: { module: program, entryPoint: 'main' },
   })
   const stride = maxStride(device.limits.minUniformBufferOffsetAlignment)
   const data = new Float32Array((limit * 2 * stride) / 4)
   const drive = device.createBuffer({
-    label: 'Fan axes',
+    label: 'Jet and swimmer pressure',
     size: data.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
@@ -230,25 +258,25 @@ export async function wakeWaves(device, c) {
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: { buffer: drive, size: 224, offset: i * stride } },
+        { binding: 0, resource: { buffer: drive, size: 512, offset: i * stride } },
         { binding: 1, resource: i % 2 ? next : view },
         { binding: 2, resource: i % 2 ? view : next },
       ],
     }),
   )
-  const step = wakeGrid(c.R)
+  const step = wakeGrid(c.R, { swimmers: true })
   const speedSq = Math.max(4, Math.min(100, c.chart.gravity * 3.41))
   function update(encoder, at, t, U, m) {
     let used = 0
     step(at, t, U, m, (i, dx, dz, reset, time, last, now, u) => {
       const k = (i * stride) / 4
       data.set([dx, dz, +reset, 0, 1 / (rate * 2), pitch, time % 6283.18530718, speedSq], k)
-      for (let v = 0; v < 48; v++) {
+      for (let v = 0; v < 120; v++) {
         const amount = last[v] * (1 - u) + now[v] * u
         data[k + 8 + v] = amount
         if (v % 4 === 3 && amount > 0.001) data[k + 3] = (v + 1) / 4
       }
-      used = k + 56
+      used = k + 128
       const pass = encoder.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, batches[i])
@@ -260,5 +288,5 @@ export async function wakeWaves(device, c) {
   return { view, texture: first, update }
 }
 function maxStride(unit) {
-  return Math.ceil(224 / unit) * unit
+  return Math.ceil(512 / unit) * unit
 }

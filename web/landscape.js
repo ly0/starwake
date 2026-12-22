@@ -23,8 +23,7 @@ import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
-import { windrayMesh } from './windray.js'
-import { fieldAnimals, herd } from './tidekin.js'
+import { fieldAnimals, herd, wildlife } from './tidekin.js'
 import { wilderness } from './arboretum.js'
 import { suitMesh, dutyCamera, passengerMesh } from './marshal.js'
 import { waysideMesh } from './wayside.js'
@@ -46,6 +45,7 @@ import { groundCourse } from './downlook.js'
 import { canAim, eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
 import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
+import { marineTracks } from './swimwake.js'
 import { fanFootprints, washGroup } from './downwash.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
@@ -107,7 +107,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     c.solid ? roadMesh() : null,
     c.solid ? suitMesh() : null,
     c.solid ? passengerMesh() : null,
-    wooded && c.terrain === 0 ? windrayMesh() : null,
+    wooded ? wildlife(c.terrain) : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -128,7 +128,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const U = backdrop.uniforms
   const fleet = washGroup()
   const { local: field, spread } = fleet
-  Object.assign(U, spread)
+  const tide = marineTracks()
+  Object.assign(U, spread, tide.uniforms)
   const skyAt = localWeather(chart)
   const observerSky = localWeather(chart)
   const sandAt = sandBelt(chart),
@@ -189,7 +190,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
   scene.add(craft.node, light.target, effects.root)
-  const habitats = specs ? herd(c, specs, wild, U) : null
+  const habitats = specs ? herd(c, specs, wild, U, tide) : null
   if (habitats) scene.add(habitats.root)
   const peers = new Map()
   const wing = formation(hull)

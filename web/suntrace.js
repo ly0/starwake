@@ -355,8 +355,10 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 }
 `
 
+// The presentation pass also carries nine pairs of surface tracks.
+export const lightFrameFloats = 160 + 4 + 18 * 4
 export const print =
-  frame(`airFields:array<vec4f,11>,valves:array<vec4f,8>,`) +
+  frame(`airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,`) +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;

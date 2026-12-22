@@ -110,8 +110,32 @@ export async function pressureCheck() {
     spread.jetCount.value = 8
     steps(185, 0, 976)
     const oneLeft = await sample()
+    const { marineTracks } = await import('./swimwake.js')
+    const { Group } = await import('three')
+    const school = marineTracks()
+    Object.assign(spread, school.uniforms)
+    spread.jetCount.value = 0
+    for (let i = 0; i < 9; i++) {
+      const node = new Group()
+      const x = ((i % 3) - 1) * 18,
+        z = (((i / 3) | 0) - 1) * 18
+      node.position.set(x, -0.48, z)
+      const fork = new Group()
+      fork.position.set(0.96, 0, 4.3)
+      node.add(fork)
+      school.mark(
+        { id: 1 + i, kind: 1, stroke: 1.42, yaw: 0, height: -0.48, speed: 9 },
+        { node, bones: { fork } },
+        0,
+      )
+    }
+    steps(61, 0, 1600)
+    const surfacing = await sample()
+    school.clear()
+    steps(206, 0, 1661)
+    const calm = await sample()
     read.destroy()
-    return { errors, steady, scrolled, late, idle, cleared, shared, oneLeft }
+    return { errors, steady, scrolled, late, idle, cleared, shared, oneLeft, surfacing, calm }
   } finally {
     device.destroy()
   }

@@ -302,9 +302,11 @@ def features(s):
                 0.08,
             ),
             lambda t, w=whisk: chain(w, t),
-            keep=True,
+            max_stride=1,
         )
-        ray.egg(whisker(1), (0.072, 0.087, 0.181), bright, whisk[-1], 6, 10, keep=True)
+        ray.egg(
+            whisker(1), (0.072, 0.087, 0.181), bright, whisk[-1], 6, 10, max_stride=1
+        )
     # Gill arches run up the belly; the rear edge is lifted over a
     # darker inner lamella. Anchor each along the curved section.
     for j in range(5):
@@ -414,7 +416,7 @@ ray.filament(
         (ink if sin(a) > 0 else ivory).lerp(coral, ease(0.773, 0.963, t)), 0.439
     ),
     lambda u: chain(tendril, u),
-    keep=True,
+    max_stride=1,
 )
 for s in [-1, 1]:
 
@@ -437,7 +439,7 @@ for s in [-1, 1]:
             (0, 0),
         )
 
-    ray.loft(26, 13, plume, keep=True)
+    ray.loft(26, 13, plume, max_stride=1)
 
 
 # Short dorsal crest and visible tendons rising from the saddle.

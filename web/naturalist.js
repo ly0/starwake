@@ -1,6 +1,7 @@
 // Quantised bind geometry. Wings, patagia and highlights all follow
 // the same skin weights, including when drawing the sun shadow.
 import * as T from 'three'
+import { modelRequest } from './modelrequest.js'
 
 export function faunaMesh(buffer, name) {
   const data = new DataView(buffer)
@@ -133,4 +134,23 @@ export function articulate({ geometry, joints }, material, small) {
     material.dispose()
   }
   return { rig, bones, dispose }
+}
+
+export function specimenModel(name, url) {
+  let asset
+  return () =>
+    (asset ??= modelRequest(url, async (r) => faunaMesh(await r.arrayBuffer(), name)).catch((e) => {
+      asset = null
+      throw e
+    }))
+}
+
+export function detailSwitch({ rig }, model, small, near, out, far, end) {
+  let level = 2
+  return (range) => {
+    const d = range / (small ? 0.59 : 1)
+    level = d < (level === 0 ? out : near) ? 0 : d < (level <= 1 ? end : far) ? 1 : 2
+    rig.geometry = model.levels[level]
+    return level
+  }
 }
