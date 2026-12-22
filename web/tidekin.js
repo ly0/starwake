@@ -4,9 +4,11 @@ import { decode } from './keel.js'
 import { windray, windrayMesh } from './windray.js'
 import { pennant, pennantMesh } from './pennant.js'
 
-const animate = [windray, pennant]
+import { baleen, baleenMesh } from './baleen.js'
+import { exhalation } from './exhalation.js'
+const animate = [windray, pennant, baleen]
 export function wildlife(terrain) {
-  if (terrain === 0) return Promise.all([windrayMesh(), pennantMesh()])
+  if (terrain === 0) return Promise.all([windrayMesh(), pennantMesh(), baleenMesh()])
   return null
 }
 import { gravel } from './gravel.js'
@@ -229,18 +231,23 @@ export function livingModel(spec, young = false) {
     },
   }
 }
-function specimen(spec, sky, track) {
+function specimen(spec, sky, track, gravity) {
   const { rig, bones, pose, detail, dispose } = animate[track.kind](spec, sky, track.small)
   const node = new T.Group()
   node.add(rig)
+  const spray = track.kind === 2 ? exhalation(node, bones, sky, track.small, gravity) : null
   return {
     node,
     bones,
     mesh: rig,
-    dispose,
-    update(t, state, d) {
+    dispose() {
+      spray?.dispose()
+      dispose()
+    },
+    update(t, state, d, observer) {
       detail(d)
       pose(t, state)
+      spray?.update(state, d, observer)
     },
   }
 }
@@ -257,7 +264,9 @@ export function herd(c, specs, wild, sky, tide) {
         if (r > 3390 && !focus) continue
         let a = units.get(v.id)
         if (!a) {
-          a = wild?.[v.kind] ? specimen(wild[v.kind], sky, v) : livingModel(specs[v.kind], v.small)
+          a = wild?.[v.kind]
+            ? specimen(wild[v.kind], sky, v, c.chart.gravity)
+            : livingModel(specs[v.kind], v.small)
           a.node.name = 'field-' + v.id
           units.set(v.id, a)
           root.add(a.node)
@@ -268,7 +277,7 @@ export function herd(c, specs, wild, sky, tide) {
         a.node.rotation.set(v.pitch || 0, -v.yaw, v.bank || 0, 'YXZ')
         a.node.visible = true
         a.mesh.castShadow = r < 362 || !!focus
-        a.update(t, v, Math.hypot(r, v.height - player.height) / Math.max(0.51, zoom))
+        a.update(t, v, Math.hypot(r, v.height - player.height) / Math.max(0.51, zoom), player)
         tide.mark(v, a, player.height)
       }
     for (const [i, u] of units) if (!have.has(i)) u.node.visible = false
@@ -279,7 +288,7 @@ export function herd(c, specs, wild, sky, tide) {
     update,
     dispose() {
       for (const a of units.values()) a.dispose()
-      for (const s of specs) s.geometry.dispose()
+      if (specs) for (const s of specs) s.geometry.dispose()
       if (wild) for (const model of wild) if (model) for (const g of model.levels) g.dispose()
     },
   }

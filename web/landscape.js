@@ -87,7 +87,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           yard.concat(gate, stops),
         )
       : null,
-    wooded ? fieldAnimals() : null,
+    wooded && c.terrain !== 0 ? fieldAnimals() : null,
     wooded
       ? loadBedrock()
       : c.solid && c.terrain === 5
@@ -190,7 +190,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
   scene.add(craft.node, light.target, effects.root)
-  const habitats = specs ? herd(c, specs, wild, U, tide) : null
+  const habitats = specs || wild ? herd(c, specs, wild, U, tide) : null
   if (habitats) scene.add(habitats.root)
   const peers = new Map()
   const wing = formation(hull)

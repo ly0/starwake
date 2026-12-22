@@ -194,9 +194,27 @@ const collect = (i, dx, dz, reset, t, previous, next) => {
 march(base.at, 0, group, sample, collect)
 assert.equal(calls, 2)
 work.clear()
-work.mark({ ...state, height: -4 }, adults[0], 0)
-assert.equal(group.schoolCount.value, 0)
-for (let i = 1; i <= 260; i++) march(base.at, i / 48, group, sample, () => {})
+// An underwater silhouette still participates in refraction. Move the
+// rig as well as the report: a fork which actually touches the interface
+// should still produce pressure even with the fish's centre underwater.
+for (let k = 0; k < 2; k++) {
+  const body = adults[k]
+  body.node.position.y = -4
+  body.node.updateMatrixWorld(true)
+  work.mark({ ...state, height: -4, small: !!k, id: k + 3 }, body, 0)
+}
+assert.equal(group.schoolCount.value, 2)
+assert.deepEqual([...ids.slice(0, 2)], [3, 4])
+assert.deepEqual([...group.surfaceContacts.value.surfaceHeights.slice(0, 2)], [-4, -4])
+for (const contact of points.slice(0, 4)) assert.equal(contact.w, 0)
+for (const stroke of group.swimmerStrokes.value.slice(0, 2)) assert.equal(stroke.y, 0)
+let settling = 0
+for (let i = 1; i <= 260; i++)
+  march(base.at, i / 48, group, sample, (_step, _dx, _dz, _reset, _t, _previous, next) => {
+    for (let j = 51; j < next.length; j += 4) assert.equal(next[j], 0)
+    settling++
+  })
+assert(settling > 0)
 assert(sample[0] > 1000)
 for (const [distance, lod] of [
   [601, 2],

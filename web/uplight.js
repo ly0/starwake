@@ -309,6 +309,9 @@ export async function uplight(renderer, c, onFailure, surface) {
         for (let i = 0; i < count; i++) {
           U.swimmerLines.value[i].toArray(frame, 164 + 8 * i)
           U.swimmerStrokes.value[i].toArray(frame, 168 + 8 * i)
+          // Optical projection needs the actual dive depth. The surface
+          // wake already incorporates the speed used by the WebGL pass.
+          frame[171 + 8 * i] = U.surfaceContacts.value.surfaceHeights[i]
         }
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)

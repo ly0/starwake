@@ -21,6 +21,9 @@ const (
 	resting
 	deepDive
 	soaring
+	surfacing
+	exhaling
+	cruising
 )
 
 func (c *descentChart) speciesSet() uint16 {
@@ -49,6 +52,7 @@ type wildTrack struct {
 	Bank   float64    `json:"bank,omitempty"`
 	Stroke float64    `json:"stroke,omitempty"`
 	Curl   float64    `json:"curl,omitempty"`
+	Breath float64    `json:"breath,omitempty"`
 }
 type specimen struct {
 	wildTrack
@@ -61,6 +65,7 @@ type specimen struct {
 	ridge  *windShelf
 	climb  float64
 	school *shoalRoute
+	pod    *deepPassage
 	row    int
 }
 type biosphere struct {
@@ -118,6 +123,10 @@ func seedBiosphere(c *descentChart) *biosphere {
 			anchor := c.nursery(site, kind)
 			var ridge *windShelf
 			var school *shoalRoute
+			var pod *deepPassage
+			if kind == wakeWhale {
+				pod = c.whaleWater(site, anchor, b.units)
+			}
 			if kind == shoalFin {
 				school = c.shoalWater(site, anchor)
 			}
@@ -134,6 +143,11 @@ func seedBiosphere(c *descentChart) *biosphere {
 				}
 				v := specimen{wildTrack: wildTrack{ID: id, Kind: kind, Small: young, At: anchor, Yaw: turn},
 					home: anchor, tide: turn, ridge: ridge, reach: []float64{322, 116, 223, 164, 426, 408}[kind], scale: size}
+				if pod != nil {
+					pod.seedWhale(&v, j, c)
+					b.units = append(b.units, v)
+					continue
+				}
 				if school != nil {
 					school.seedFish(&v, j, c)
 					b.units = append(b.units, v)
@@ -257,6 +271,10 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 	group := flyers[:0]
 	for i := range b.units {
 		u := &b.units[i]
+		if u.pod != nil {
+			u.whaleStep(b, z)
+			continue
+		}
 		if u.school != nil {
 			u.schoolStep(b, z)
 			continue

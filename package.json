@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.372.0",
+  "version": "0.373.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -73,6 +73,7 @@
     "test:passengers": "node tests/passengers.mjs",
     "test:windray": "node tests/windray.mjs && node tests/aspect.mjs",
     "test:pennant": "node tests/pennant.mjs",
+    "test:baleen": "node tests/baleen.mjs",
     "test:skids": "node tests/skidlink.mjs && node tests/airformation.mjs",
     "test:headwaters": "go test ./internal/sim -run '^TestRiver' -count=1 && node tests/headwaters.mjs",
     "test:woodlot": "node tests/woodlot.mjs",

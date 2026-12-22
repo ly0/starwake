@@ -69,7 +69,14 @@ await game(
           const shoal = messages.self.descent?.life?.filter((q) => q.kind === 1)
           if (shoal?.length !== 6 || shoal.some((q) => !Number.isFinite(q.stroke) || q.height >= 0))
             throw Error('missing school')
-          samples.add(JSON.stringify([rows, staff, riders, flock, shoal]))
+          const pod = messages.self.descent?.life?.filter((q) => q.kind === 2)
+          if (
+            pod?.length !== 3 ||
+            pod.some((q) => !Number.isFinite(q.breath) || !Number.isFinite(q.stroke) || q.height >= 0) ||
+            pod.filter((q) => q.small).length !== 1
+          )
+            throw Error('missing pod')
+          samples.add(JSON.stringify([rows, staff, riders, flock, shoal, pod]))
           await new Promise((resume) => setTimeout(resume, 42))
         }
         return [...samples]

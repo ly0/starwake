@@ -256,19 +256,27 @@ fn swash(m:vec3f,t:f32,spacing:f32,depth:f32,sea:vec4f,a:vec2f,b:vec2f,grain:vec
 }
 // The first opaque pixel under the sheet can be a dorsal fin rather
 // than the seabed. Keep shore breakers away from the moving silhouette.
-fn swimming(at:vec2f,grain:vec2f,noise:f32,t:f32)->vec2f{
+fn swimming(at:vec3f,ray:vec3f,grain:vec2f,noise:f32,t:f32)->vec2f{
   var wake=0.;
   var mask=0.;
   for(var i=0;i<i32(f.shoal.x);i++){
      let line=f.swimmers[i*2];
      let speed=f.swimmers[i*2+1];
-     let point=(at-line.xy)/speed.x;
+     let point=(at.xz-line.xy)/speed.x;
      let d2=dot(point,point);
-     if(d2>1110.){continue;}
+
      let y=dot(point,-line.zw);
      let x=dot(point,vec2f(line.w,-line.z));
-     let r=length(vec2f(x*.34,y*.117));
-     mask=max(mask,1.-smoothstep(.82,1.73,r));
+     // A ray to a submerged flipper may enter the water many metres
+     // in front of the animal. Project onto its oriented ellipsoid
+     // along the same view ray instead of using a disk on the water.
+     let lateral=vec2f(line.w,-line.z);
+     let axis=vec3f(.213,.143,.364);
+     let origin=vec3f(x,y,(at.y-speed.w)/speed.x)*axis;
+     let direction=normalize(vec3f(dot(ray.xz,lateral),dot(ray.xz,-line.zw),ray.y)*axis);
+     let nearest=length(origin-direction*min(0.,dot(origin,direction)));
+     mask=max(mask,1.-smoothstep(.93,1.51,nearest));
+     if(d2>1110.){continue;}
      if(y< -5.3||y>29.){continue;}
      let eddy=sin(3.29*y+1.33*x+2.71*t+1.13*noise);
      let pattern=.41*noise+.4*grain.r+.19*grain.g+.054*eddy;
@@ -412,10 +420,10 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   var passage=vec2f(0.);
   if(dist<277. && f.shoal.x>.5){
      let small=ripple(m.xz*.544+sea.xy*.077+vec2f(.047,-.064)*t);
-     passage=swimming(at.xz,grain.xy,small.x,t);
+     passage=swimming(at,v,grain.xy,small.x,t);
   }
-  let calm=passage.x*max(.34,smoothstep(0.,.37,observe));
-  let through=normalize(mix(refract(v,n,.75),v,.93*calm));
+  let calm=passage.x*(.61+.39*smoothstep(0.,.36,f.pole.w));
+  let through=normalize(mix(refract(v,n,.75),v,.987*calm));
   var travel=depth/max(.111,-dot(through,radial));
   var spot=fetchColor(bedColour,screen);
   if(travel<45.&&dist<1750.){

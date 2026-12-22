@@ -66,7 +66,18 @@ export const species = [
     note: '沿升力带滑翔。分节翼尖在阵风中各自偏转，贴近谷口时抬升。',
   },
 ]
-export const wildStates = ['觅食', '跟随亲体', '受惊回避', '追猎', '休整', '下潜', '滑翔']
+export const wildStates = [
+  '觅食',
+  '跟随亲体',
+  '受惊回避',
+  '追猎',
+  '休整',
+  '下潜',
+  '滑翔',
+  '浮升',
+  '换气',
+  '巡游',
+]
 export const number = (n) => Math.round(n || 0).toLocaleString('en-US')
 export const speed = (n) => (Math.abs(n) >= 10000 ? (n / 1000).toFixed(1) + ' km/s' : number(n) + ' m/s')
 export const range = (n) =>

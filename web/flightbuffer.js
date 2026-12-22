@@ -53,6 +53,8 @@ export function flightBlend(a, b, t) {
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
   if (Number.isFinite(a.stroke) && Number.isFinite(b.stroke))
     i.stroke = a.stroke + headingDelta(b.stroke, a.stroke) * t
+  if (Number.isFinite(a.breath) && Number.isFinite(b.breath))
+    i.breath = a.breath + headingDelta(b.breath, a.breath) * t
   // The airfield clock is shared. Interpolate only the same vehicle at
   // the same pad. A door must not move until its wheels come to rest.
   if (b.service && a.service) {

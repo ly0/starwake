@@ -13,12 +13,13 @@ export function marineTracks() {
   const strokes = Array.from({ length: pairs }, () => new T.Vector4())
   const contacts = Array.from({ length: pairs * 2 }, () => new T.Vector4())
   const ids = new Int32Array(pairs)
+  const surfaceHeights = new Float32Array(pairs)
   const vertex = new T.Vector3()
   const uniforms = {
     schoolCount: { value: 0 },
     swimmerLines: { value: lines },
     swimmerStrokes: { value: strokes },
-    surfaceContacts: { value: { ids, points: contacts } },
+    surfaceContacts: { value: { ids, points: contacts, surfaceHeights } },
   }
   function clear() {
     uniforms.schoolCount.value = 0
@@ -33,17 +34,24 @@ export function marineTracks() {
     const near = 1 - smooth((Math.sqrt(distSq) - 108) / 40)
     const speed = smooth(v.speed / (adult === 1 ? 8.6 : 10.1))
     const rise = near * speed * smooth((v.height / size + 2.13) * 0.613)
-    if (rise < 0.001) return
+    // A diving animal remains optically visible after it stops driving waves.
     const i = uniforms.schoolCount.value++
     const e = Math.sin(v.yaw),
       z = -Math.cos(v.yaw)
     ids[i] = v.id
+    surfaceHeights[i] = p.y
     lines[i].set(p.x, p.z, e, z)
     const beat = v.stroke ?? 0
     strokes[i].set(size, rise, Math.sin(beat), speed)
     const bow = contacts[i * 2],
       tail = contacts[i * 2 + 1]
     bow.set(p.x + e * 2.91 * size, p.z + z * 2.91 * size, 0.962 * size, rise * 0.554)
+    if (v.kind === 2 && a.bones.heart) {
+      vertex.set(0, 0.563, -13.1)
+      a.bones.heart.localToWorld(vertex)
+      const washes = smooth(((vertex.y + origin) / size + 1.19) * 1.072)
+      bow.set(vertex.x, vertex.z, 1.071 * size, washes * near * speed * 0.724)
+    }
     if (a.bones.fork) {
       a.bones.fork.getWorldPosition(vertex)
       const exposed = smooth(((vertex.y + origin) / size + 1.961) * 0.673)
