@@ -746,7 +746,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
-    land.update(a, h, t, subject > 0, cam, day)
+    land.update(a, h, t, subject > 0, cam, day, light)
     const tracing = probe?.update(state, a, h, canvas, dt, first, subject > 0)
     effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic)
     if (deferredSurface && (previewDraws >= 2 || h <= reliefCeiling)) {

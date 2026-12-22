@@ -165,7 +165,9 @@ if (!process.argv.includes('--data')) {
         assert.ok(s.visible > 7000)
         if (stage === 'damaged') assert.equal(s.draws, 0)
         else {
-          assert.ok(s.draws >= 4 && s.textured > 50)
+          assert.ok(s.draws >= 4 && s.textured > 0)
+          assert.ok(s.all > 50 && s.all > s.textured)
+          assert.equal(s.difference, 0)
           assert.ok(s.effect > 700 && s.back < s.effect * 0.1)
         }
       }
@@ -255,6 +257,23 @@ async function renderShore({ chart, state, stage }) {
           count++
       return count
     }
+    // Measure the complete survey as well as the smaller draw list. At
+    // this fixed camera, forcing every bounding sphere in must leave the
+    // same rocks and shadows in the picture.
+    const { Frustum } = await import('three')
+    const original = Frustum.prototype.intersectsSphere
+    let all = 0, difference = 0
+    try {
+      Frustum.prototype.intersectsSphere = () => true
+      draw()
+      view.scene.traverse((obj) => {
+        if (obj.material?.defines?.TIDAL_SCAN && obj.geometry?.attributes?.uv && obj.count > 0)
+          all += obj.count
+      })
+      difference = compare(snap())
+    } finally {
+      Frustum.prototype.intersectsSphere = original
+    }
     for (const material of list) material.visible = false
     draw()
     const effect = compare(snap())
@@ -262,7 +281,7 @@ async function renderShore({ chart, state, stage }) {
     draw()
     const back = compare(snap())
     if (view.gl.getContext().getError()) throw Error('shore renderer')
-    return { mode, visible, draws, textured, effect, back }
+    return { mode, visible, draws, textured, effect, back, all, difference }
   } finally {
     view.dispose()
     canvas.remove()

@@ -3,7 +3,8 @@
 import { frost } from './snowfall.js'
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
-import { branchCount, branchShadows } from './branchrange.js'
+import { branchShadows } from './branchrange.js'
+import { standRows, surveyViews } from './woodline.js'
 import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
 import { nearCrown } from './closeboughs.js'
 import { conifer, treeBark } from './evergreen.js'
@@ -293,6 +294,7 @@ export function wilderness(
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true, 0, null, clock),
     table = new Map(),
     crownlets = new Map()
+  const project = surveyViews()
   const branches = [],
     bounds = new WeakMap()
   let origin, meadow
@@ -359,7 +361,6 @@ export function wilderness(
       layer.count = count
       if (batch.bounds) {
         bounds.get(layer).set(batch.bounds)
-        branches.push({ layer, count, range: lod === 0 ? innerBranches : outerBranches })
       }
       upload(layer.geometry.attributes.lowerRoot, batch.lower)
       upload(layer.geometry.attributes.upperRoot, batch.upper)
@@ -373,9 +374,19 @@ export function wilderness(
         }
         crownlets.get(key).align(layer, bounds.get(layer))
       }
+      // A portrait is only two triangles and faces the camera.
+      // Sample deposits have their own observation range.
+      if (kind !== 4 && !(kind === 1 && lod === 2)) {
+        const range = batch.bounds ? (lod === 0 ? innerBranches : outerBranches) : 0
+        branches.push({
+          layer,
+          trim: standRows(c.R, layer, batch, bounds.get(layer), range),
+          twig: crownlets.get(key),
+        })
+      }
     }
   }
-  function update(at, h, t, scope, camera, day) {
+  function update(at, h, t, scope, camera, day, light) {
     clock.value = t || 0
     clearScope.value = scope
     if (cover) {
@@ -390,10 +401,10 @@ export function wilderness(
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
-    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day)
-    for (const { layer, count, range } of branches) {
-      layer.count = branchCount(layer, count, range, root.matrix)
-      layer.visible = layer.count > 0
+    const views = project(root.matrix, camera, light)
+    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day, views)
+    for (const { layer, trim, twig } of branches) {
+      if (trim(root.matrix, views)) twig?.align(layer, bounds.get(layer))
     }
     for (const [key, layer] of table) if (key >= 400 && key < 405) sampleRange(layer, root.matrix)
     for (const d of crownlets.values()) d.update(root.matrix)

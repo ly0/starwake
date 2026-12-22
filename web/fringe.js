@@ -2,6 +2,7 @@ import { rubbleFloor, groundTilt } from './rubble.js'
 import { spalls, screePaint } from './spalls.js'
 import { frost } from './snowfall.js'
 import { washInputs, washGroup, bendStalk } from './downwash.js'
+import { bladeRows } from './woodline.js'
 import { glade, carpetEdge } from './glade.js'
 import { contactLand } from './terrainkit.js'
 import { pastureShade, pastureGrid } from './pasture.js'
@@ -143,10 +144,11 @@ export function groundCover(
         T.DynamicDrawUsage,
       )
       card.setAttribute('pasture', data)
-      layer.geometry.setAttribute('pasture', data)
-      const field = (layer.field = new T.InstancedMesh(card, pasture.material, 0))
-      field.instanceMatrix = layer.instanceMatrix
-      field.instanceColor = layer.instanceColor
+      layer.geometry.setAttribute('pasture', data.clone().setUsage(T.DynamicDrawUsage))
+      const field = (layer.field = new T.InstancedMesh(card, pasture.material, capacity))
+      field.setColorAt(0, light)
+      field.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      field.instanceColor.setUsage(T.DynamicDrawUsage)
       field.frustumCulled = field.visible = false
       field.receiveShadow = true
       field.renderOrder = 0.62
@@ -176,13 +178,14 @@ export function groundCover(
     // The renderer combines this translation with the chart matrix
     // before passing floats to the GPU. Always reset a recycled layer.
     layer.position.set(tile.x, 0, tile.z)
+    const bank = layer.field || layer
     const ox = tile.relative ? tile.x : 0,
       oz = tile.relative ? tile.z : 0
     for (let j = 0; j < n; j++) {
       const i = j * 6,
         mult = items[i + 4]
       place(
-        layer.instanceMatrix.array,
+        bank.instanceMatrix.array,
         j,
         items[i] + ox,
         items[i + 1],
@@ -193,7 +196,7 @@ export function groundCover(
         scree ? mult * (1 - 0.308 * items[i + 5]) : 0.63 + mult * 0.624,
         tile,
       )
-      if (tile.inclines) groundTilt(layer.instanceMatrix.array, j, tile.inclines)
+      if (tile.inclines) groundTilt(bank.instanceMatrix.array, j, tile.inclines)
       const pale = 0.28 + 0.13 * items[i + 5]
       if (ice) {
         const glass = items[i + 5] * 0.5 + 0.5
@@ -213,14 +216,14 @@ export function groundCover(
           0.043 + buff * 0.038 + flint * 0.303,
         )
       } else light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
-      layer.setColorAt(j, light)
+      bank.setColorAt(j, light)
     }
     if (layer.field) {
       const field = layer.field
       field.position.copy(layer.position)
       const match = field.geometry.attributes.pasture
       const shift = pastureGrid(tile, c.R, vergeSize)
-      for (let j = 0; j < n; j++) match.setXYZ(j, shift(layer.instanceMatrix.array, j), tile.x, tile.z)
+      for (let j = 0; j < n; j++) match.setXYZ(j, shift(field.instanceMatrix.array, j), tile.x, tile.z)
       field.count = n
       match.clearUpdateRanges()
       match.addUpdateRange(0, 3 * n)
@@ -228,7 +231,7 @@ export function groundCover(
       layer.grounded = false
     }
     layer.count = n
-    layer.instanceMatrix.needsUpdate = layer.instanceColor.needsUpdate = true
+    bank.instanceMatrix.needsUpdate = bank.instanceColor.needsUpdate = true
     tile.layer = layer
   }
   function grow(payload, at) {
@@ -291,7 +294,16 @@ export function groundCover(
         if (!layer.field) continue
         layer.field.visible = far
         if (!layer.grounded && d < (bladeReach + 20) ** 2) {
-          settleGrass(tile, layer.instanceMatrix.array, layer.count, c.R, layer.geometry, vergeSize)
+          settleGrass(
+            tile,
+            layer.field.instanceMatrix.array,
+            layer.field.count,
+            c.R,
+            layer.geometry,
+            vergeSize,
+          )
+          layer.blades ??= bladeRows(layer)
+          layer.blades.reset()
           layer.grounded = true
         }
       }
@@ -303,7 +315,14 @@ export function groundCover(
   return {
     turf,
     timber: floor?.atlas,
-    trim: live?.trim || (() => {}),
+    trim(matrix, camera, day, views) {
+      live?.trim(matrix, camera, day)
+      if (!pasture) return
+      for (const tile of cells.values()) {
+        const layer = tile.layer
+        if (layer?.visible && layer.grounded) layer.blades.trim(views?.view, field)
+      }
+    },
     mesh,
     grow,
     tick,

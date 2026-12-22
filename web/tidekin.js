@@ -18,6 +18,12 @@ import { localPoint } from './terrainkit.js'
 
 function specimen(spec, sky, track, gravity, field) {
   const { rig, bones, pose, detail, dispose } = animate[track.kind](spec, sky, track.small)
+  // All three levels have the same bind bounds. Enclose the entire
+  // wing stroke and tail sweep so the camera and the sun can reject
+  // separate draws without recomputing an animated mesh each frame.
+  const size = spec.geometry.boundingBox.getSize(new T.Vector3()).length()
+  rig.boundingSphere = new T.Sphere(new T.Vector3(), size * 1.375)
+  rig.frustumCulled = true
   const node = new T.Group()
   node.add(rig)
   const spray = track.kind === 2 ? exhalation(node, bones, sky, track.small, gravity) : null
