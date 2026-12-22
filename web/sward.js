@@ -1,6 +1,7 @@
 // Near field in small patches. The survey owns the outer set of roots.
 // Each new blade group samples the same two-metre triangle under its own
 // base, including the thin strip on the other side of a tile boundary.
+import { frost } from './snowfall.js'
 import * as T from 'three'
 import { jitter } from './crust.js'
 import { gridBasis } from './heightfield.js'
@@ -27,7 +28,7 @@ const placement = `
   transformed*=w;
 `
 
-function surfaces(wind, storm) {
+function surfaces(wind, storm, flurry) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const depth = new T.MeshDepthMaterial({ side: T.DoubleSide, depthPacking: T.RGBADepthPacking })
   function bend(s) {
@@ -39,6 +40,7 @@ function surfaces(wind, storm) {
   }
   depth.onBeforeCompile = bend
   m.onBeforeCompile = (s) => {
+    frost(s, flurry, 'grass')
     bend(s)
     fadeSunShadow(s)
     s.fragmentShader =
@@ -67,10 +69,10 @@ function surfaces(wind, storm) {
   return { m, depth }
 }
 
-export function meadowPlants(c, wind, storm) {
+export function meadowPlants(c, wind, storm, flurry) {
   const root = new T.Group()
   root.name = 'Grass blades'
-  const { m, depth } = surfaces(wind, storm)
+  const { m, depth } = surfaces(wind, storm, flurry)
   // With the guard narrower than half a tile the near field can
   // touch at most two neighbouring columns and rows. Keep their
   // local translations unchanged as the aircraft moves between them.

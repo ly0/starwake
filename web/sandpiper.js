@@ -46,6 +46,7 @@ export function sandpiperMesh() {
         plateCoordinates(geometry, part.group)
         pieces.push({ name: part.group, bright, geometry })
       }
+      markSnowAccess(pieces, rig.groups)
       for (const g of layers) g.dispose()
       if (triangles !== rig.triangles) throw Error('登陆舰机体数据不符')
       return { rig, pieces, traffic, transfers: serviceMarks(), shock: shockGeometry() }
@@ -55,6 +56,51 @@ export function sandpiperMesh() {
       throw e
     })
   return archive
+}
+
+// Glazing and hull share the same rest frame. Trace up through the
+// actual panes once per assembly, before sharing it between pilots.
+// Moving blades, warm actuators and the heated visor stay clear.
+export function markSnowAccess(pieces, groups) {
+  const roof = new T.Box3(),
+    panes = [],
+    ray = new T.Ray(new T.Vector3(), new T.Vector3(0, 1, 0)),
+    hit = new T.Vector3()
+  for (const { geometry, name } of pieces) {
+    if (name !== 'windscreen') continue
+    const src = geometry.attributes.position
+    roof.union(new T.Box3().setFromBufferAttribute(src))
+    for (let i = 0; i < geometry.index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) =>
+        new T.Vector3().fromBufferAttribute(src, geometry.index.getX(i + j)),
+      )
+      panes.push(new T.Triangle(a, b, c))
+    }
+  }
+  const covered = ({ a, b, c }) => ray.intersectTriangle(a, b, c, false, hit) !== null
+  for (const { geometry, bright, name } of pieces) {
+    if (bright || name === 'windscreen') continue
+    const p = geometry.attributes.position,
+      access = new Uint8Array(p.count)
+    if (groups[name].motion === 'tilt') access.fill(105)
+    if (name === 'pressureHull') {
+      access.fill(255)
+      for (let i = 0; i < p.count; i++) {
+        const pt = ray.origin.fromBufferAttribute(p, i)
+        if (
+          pt.x < roof.min.x ||
+          pt.x > roof.max.x ||
+          pt.z < roof.min.z ||
+          pt.z > roof.max.z ||
+          pt.y > roof.max.y
+        )
+          continue
+        pt.y += 0.003
+        if (panes.some(covered)) access[i] = 0
+      }
+    }
+    geometry.setAttribute('snowAccess', new T.BufferAttribute(access, 1, true))
+  }
 }
 
 // Forward panes have their own seal and a single translucent outer
@@ -124,10 +170,11 @@ export function canopyGlass(sky) {
   return glass
 }
 
-function alloy(entry, wash, sky, transfers) {
+function alloy(entry, wash, sky, transfers, frost) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.49 })
   material.onBeforeCompile = (p) => {
     p.uniforms.ink = { value: transfers }
+    p.uniforms.coating = frost
     p.uniforms.streamAxis = entry.wake
     p.uniforms.shockPower = entry.strength
     p.uniforms.showers = sky?.storm || { value: new T.Vector4(0, 0, 0, 0) }
@@ -136,15 +183,17 @@ function alloy(entry, wash, sky, transfers) {
     p.uniforms.portTower = wash?.tower || { value: new T.Vector3() }
     p.uniforms.portHangar = wash?.hangar || { value: new T.Vector3() }
     p.vertexShader =
-      'varying vec2 transfer;varying vec3 workshop;\n' +
+      'attribute float snowAccess; varying float exposure; varying vec2 transfer;varying vec3 workshop;\n' +
       p.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nworkshop=position;transfer=uv;',
+        '#include <begin_vertex>\nworkshop=position;transfer=uv;exposure=snowAccess;',
       )
     p.fragmentShader =
       `uniform vec3 streamAxis;
     uniform float shockPower;
     uniform vec4 showers;
+    uniform float coating;
+    varying float exposure;
     uniform vec3 skyTint;
     uniform vec4 portDeck;
     uniform vec3 portTower,portHangar;
@@ -154,6 +203,12 @@ function alloy(entry, wash, sky, transfers) {
     float speckle(vec3 p){
       p=fract(p*.1031);p+=dot(p,p.yxz+33.33);
       return fract((p.x+p.y)*p.z);
+    }
+    float drift(vec2 p){
+       vec2 base=floor(p),r=fract(p);
+       r=r*r*(3.-2.*r);
+       return mix(mix(speckle(vec3(base,.67)),speckle(vec3(base+vec2(1.,0.),.67)),r.x),
+                  mix(speckle(vec3(base+vec2(0.,1.),.67)),speckle(vec3(base+1.,.67)),r.x),r.y);
     }
     ` + p.fragmentShader
     p.fragmentShader = p.fragmentShader.replace(
@@ -186,6 +241,29 @@ function alloy(entry, wash, sky, transfers) {
     diffuseColor.rgb*=.969+paint*.037+abrasion*.031-lines*.226;
     diffuseColor.rgb+=vec3(.015,.021,.03)*(1.-blade.y)*smoothstep(.0,.8,paint);
     `,
+    )
+    p.fragmentShader = p.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `
+      #include <normal_fragment_maps>
+      // Wet snow gathers along seams and on the upper plates. Keep
+      // engine collars, illuminated details and hot nozzles clear.
+      if(coating>.001 && exposure>.001){
+         float upward=dot(normal,viewMatrix[1].xyz);
+         float clean=smoothstep(.37,.953,upward);
+         float dirt=paint*.44+.36*abrasion+.20*speckle(vec3(tile,32.));
+         float cooler=1.-smoothstep(3.2,4.12,workshop.z);
+         vec2 q=workshop.xz*vec2(6.4,4.7);
+         float grain=mix(.5,drift(q*6.3+vec2(0.,.71)),1.-smoothstep(.019,.067,aa));
+         float heaps=drift(q)*.63+grain*.37;
+         float depth=coating*exposure*cooler*clean;
+         float ice=smoothstep(.247,1.09,depth*(.824+.86*(heaps-.5)+.45*(dirt-.48)+.37*lines-.26*stamp));
+         vec3 powder=vec3(.498,.567,.665)*(.89+.163*abrasion);
+         diffuseColor.rgb=mix(diffuseColor.rgb,powder,ice);
+         roughnessFactor=mix(roughnessFactor,.82,ice);
+         metalnessFactor*=1.-ice;
+      }
+      `,
     )
     p.fragmentShader = p.fragmentShader.replace(
       '#include <emissivemap_fragment>',
@@ -306,7 +384,8 @@ export function sandpiper({ rig, pieces, shock, transfers }, chart, grain, wash,
   const node = new T.Group()
   node.scale.setScalar(rig.scale)
   const entry = bowShock(node, shock, chart, grain)
-  const steel = alloy(entry, wash, sky, transfers),
+  const frost = { value: 0 }
+  const steel = alloy(entry, wash, sky, transfers, frost),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
   const glass = canopyGlass(sky)
@@ -371,6 +450,19 @@ export function sandpiper({ rig, pieces, shock, transfers }, chart, grain, wash,
   function update(time, gear, tilt, thrust, power, bank = 0, state) {
     entry.update(state, time)
     const dt = Math.max(0, Math.min(0.1, time - last))
+    if (state && sky?.flurry) {
+      // Decay under relative airflow or engine heat. The cockpit
+      // glass is heated separately and never receives this layer.
+      const washout = clamp((Math.hypot(state.groundSpeed || 0, state.vs || 0) - 2.5) / 66)
+      const weather = sky.flurry.value
+      const cold = clamp((state.height - weather.x + 46) / 92)
+      const settling = cold * weather.y * (1 - washout) * clamp(1 - 0.38 * power - 0.42 * thrust)
+      const rate =
+        settling > frost.value
+          ? 0.093 + 0.128 * weather.z
+          : 0.083 + (1 - cold) * 0.32 + washout * 1.7 + thrust
+      frost.value += (settling - frost.value) * (1 - Math.exp(-dt * rate))
+    }
     phase = (phase + dt * (power * 22 + thrust * 15)) % (Math.PI * 2)
     if (state?.phase === 'air' || state?.phase === 'orbit') {
       const demand = state.boost ? 1 : 0

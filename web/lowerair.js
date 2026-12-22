@@ -410,6 +410,9 @@ export function airLight(c, assets) {
     starTime: { value: 0 },
     rainFront: { value: new T.Vector4(0, 0, 0, 0) },
     storm: { value: new T.Vector4(0, 0, 0, 0) },
+    flurry: { value: new T.Vector4(720, 0, 0, 0) },
+    adhesion: { value: new T.Vector2() },
+    mantleMap: { value: null },
     cloudBody: { value: assets.cloudMap },
     hasCells: { value: assets.cloudMap ? 1 : 0 },
     cloudTrack: { value: new T.Vector3() },
@@ -435,6 +438,8 @@ export function airLight(c, assets) {
     shards: { value: +!!chart.broken },
   }
   const quad = new T.PlaneGeometry(2, 2)
+  // Instanced foliage receives just this small group of weather uniforms.
+  Object.assign(uniforms.flurry, { adhesion: uniforms.adhesion, mantleMap: uniforms.mantleMap })
   function screen(fragmentShader, transparent) {
     const q = new T.Mesh(
       quad,
@@ -514,11 +519,14 @@ export function airLight(c, assets) {
     }
     cloud.visible = u.groundAir.value > 0.01 && c.solid && u.heightEye.value < 153000
     u.storm.value.set(0, 0, 0, 0)
+    u.flurry.value.set(720, 0, 0, 0)
     u.rainBelt.value.set(0, 0)
     u.cloudTrack.value.set(0.015 * t, 0.003 * t, -0.008 * t)
     if (weather) {
       const { dim, cloud, wet, falling, field, seconds } = weather
-      u.storm.value.set(falling, dim, wet * (1 - smooth((h - 2100) / 2800)), field)
+      const damp = wet * (1 - smooth((h - 2100) / 2800))
+      u.storm.value.set(weather.rain, dim, damp * (1 - weather.front), field)
+      u.flurry.value.set(weather.freeze, wet, weather.snow, u.heightEye.value - weather.freeze)
       u.rainBelt.value.set(cloud, field)
       u.rainFront.value.fromArray(weather.phase)
       // Keep cloud positions bounded for long sessions. The phase

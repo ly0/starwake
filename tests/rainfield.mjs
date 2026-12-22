@@ -3,6 +3,7 @@
 // rendered offline, without changing the system output.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
+import { precipitationMap } from './sleetflight.mjs'
 import { orbitalAddress } from '../web/reach.js'
 import { offsetPoint } from '../web/geodesy.js'
 import { groundWeather, hasRain, localOutlook, localWeather, rainfallLabel } from '../web/rainfield.js'
@@ -129,7 +130,30 @@ async function shower({ chart, state }) {
         await new Promise(requestAnimationFrame)
       }
     }
-    return { rows, device: !!gpu }
+    // Keep the aircraft on the freezing line while the lens moves
+    // either side of it. Only the visible particles should change.
+    const { snowLine } = await import('./rainfield.js')
+    const series = []
+    const capture = (h, offset, preset, seconds) => {
+      v.render({ ...state, height: h }, seconds, {
+        quality: 'high',
+        weather: { seconds, preset },
+        camera: [0, offset, 34],
+        force: true,
+        cut: true,
+      })
+      if (gl.getError()) throw Error('Flurries draw failed')
+      const { rain, snow, falling, cold } = v.conditions()
+      return { rain, snow, falling, cold, calls: v.gl.info.render.calls }
+    }
+    const seconds = tick + 30
+    const freeze = snowLine(chart, state.at[0], seconds)
+    capture(freeze, 0, 'squall', seconds - 4)
+    for (const offset of [-172, 0, 172, 0]) series.push(capture(freeze, offset, 'squall', seconds))
+    capture(state.height, 0, 'flurry', seconds + 1)
+    series.push(capture(state.height, 0, 'flurry', seconds + 5))
+    series.push(capture(4300, 0, 'flurry', seconds + 5.6))
+    return { rows, series, device: !!gpu }
   } finally {
     v.dispose()
   }
@@ -166,7 +190,23 @@ await game(
     await snapshot('weather')
     await p.keyboard.press('Escape')
     const state = await p.evaluate(() => messages.self.descent)
-    const { rows, device } = await p.evaluate(shower, { chart, state })
+    const samples = await p.evaluate(precipitationMap, chart)
+    console.log('Precipitation history', samples)
+    assert.equal(samples.count, 5292)
+    assert.ok(samples.worst < 0.0022 && samples.dry > 0 && samples.damp > 0)
+    assert.equal(samples.buffers, 0)
+    const { rows, series, device } = await p.evaluate(shower, { chart, state })
+    for (const point of series.slice(0, 4)) {
+      assert.equal(point.rain, point.snow)
+      assert.equal(point.cold, 0.5)
+    }
+    console.log('Camera at -172, 0, 172, 0 m relative to freezing', series)
+    assert.deepEqual(
+      series.slice(0, 5).map((v) => v.calls),
+      [3, 6, 3, 6, 3],
+    )
+    assert.ok(series[4].snow > 0.85 && series[4].rain === 0)
+    assert.equal(series[5].falling, 0)
     console.log('Precipitation draws', rows)
     if (process.argv.includes('--require-device')) assert.ok(device)
     for (const [i, r] of rows.entries()) {

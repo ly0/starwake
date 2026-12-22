@@ -1,3 +1,4 @@
+import { frost } from './snowfall.js'
 import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
@@ -6,7 +7,7 @@ import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
-export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
+export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
   const g = grassTuft(c.seed),
     map = seedGrass(c.seed),
     m = new T.MeshLambertMaterial({
@@ -21,6 +22,7 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   if (samples > 1) m.defines = { GRASS_SAMPLES: samples.toFixed(1) }
   const wind = { value: 0 }
   m.onBeforeCompile = (s) => {
+    frost(s, flurry, 'grass')
     s.uniforms.breeze = wind
     s.uniforms.showers = storm
     s.fragmentShader = s.fragmentShader.replace(
@@ -72,9 +74,9 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const live = meadowPlants(c, wind, storm)
+  const live = meadowPlants(c, wind, storm, flurry)
   mesh.add(live.root)
-  const floor = data && forestFloor(c, gl, data, center, storm)
+  const floor = data && forestFloor(c, gl, data, center, storm, flurry)
   if (floor) mesh.add(floor.group)
   mesh.name = 'Meadow'
   const light = new T.Color()

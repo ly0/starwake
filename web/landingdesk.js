@@ -108,14 +108,17 @@ export function landingDesk(s, { send, toast, route, audio }) {
   const track = flightBuffer()
   let weather
   function showWeather(conditions) {
-    s.localRain = state && conditions ? conditions.falling : 0
+    s.localRain = state && conditions ? conditions.rain : 0
     if (!weather || !state || !conditions) return
     const out = el('[data-air-weather]')
     if (out) {
       const hidden = state.height > 4600
       if (out.hidden !== hidden) out.hidden = hidden
-      const label = rainfallLabel(conditions.falling, conditions.dim)
-      const wet = conditions.wet > 0.28 && conditions.falling < 0.018 ? ' · 地表湿润' : ''
+      const label = conditions.above
+        ? '高空无降水'
+        : rainfallLabel(conditions.falling, conditions.dim, conditions.cold)
+      const wet =
+        conditions.wet > 0.28 && conditions.falling < 0.018 && conditions.cold < 0.14 ? ' · 地表湿润' : ''
       const value = label + wet
       if (out.textContent !== value) out.textContent = value
       const brief = el('[data-sky-brief]')
@@ -590,6 +593,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (page === 'help') {
       layer.innerHTML = helpCard(s.landPreload, s.landLight, weather)
       showGroundSpan()
+      if (weather && view) showWeather(view.conditions())
     }
     if (page === 'map' && view) {
       layer.innerHTML = pageMap(plan, state)

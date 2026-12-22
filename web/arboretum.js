@@ -1,5 +1,6 @@
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
+import { frost } from './snowfall.js'
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
 import { branchCount, branchShadows } from './branchrange.js'
@@ -234,22 +235,24 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
         )
       }
       if (timber && !distant) barkLayer(s, timber)
+      frost(s, clock.flurry, distant ? 'skyline' : 'conifer')
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }
     weatherStone(s, c, minerals, clock.storm)
+    frost(s, clock.flurry, 'mineral')
   }
   return m
 }
-export function wilderness(c, gl, understory, stones, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
+export function wilderness(c, gl, understory, stones, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
-  const clock = { value: 0, storm }
-  const cover = bark && groundCover(c, gl, understory, center, storm)
+  const clock = { value: 0, storm, flurry }
+  const cover = bark && groundCover(c, gl, understory, center, storm, flurry)
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
@@ -258,7 +261,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
   const samples = ctx ? ctx.getParameter(ctx.SAMPLES) : 0
   const stone = stoneLayer(c, center, clearScope, null, false, 0, stones, clock),
     wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
-    skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true),
+    skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true, 0, null, clock),
     table = new Map(),
     crownlets = new Map()
   const branches = [],

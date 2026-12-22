@@ -1,3 +1,4 @@
+import { frost } from './snowfall.js'
 import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
@@ -79,6 +80,7 @@ export function surveyPort(c, pieces, upload, sky) {
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
   const yardFrame = { value: new T.Matrix4() }
   steel.onBeforeCompile = (s) => {
+    frost(s, sky?.flurry, 'hangar')
     s.uniforms.yardFrame = yardFrame
     s.uniforms.night = field.night
     s.uniforms.airLine = sky?.mist || { value: new T.Vector3(0.54, 0.64, 0.69) }
@@ -240,6 +242,25 @@ export function surveyPort(c, pieces, upload, sky) {
   let hoist
   const paint = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.19, roughness: 0.79 })
   const field = fieldLights(c, paint)
+  const runway = paint.onBeforeCompile
+  paint.onBeforeCompile = (s) => {
+    runway(s)
+    frost(s, sky?.flurry, 'deck')
+    s.uniforms.driftMap = { value: gravel() }
+    s.uniforms.showers = sky?.storm || { value: new T.Vector4() }
+    s.fragmentShader =
+      'uniform sampler2D driftMap;uniform vec4 showers;\n' +
+      s.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `
+         #include <roughnessmap_fragment>
+         float film=showers.z*(.43+.57*texture2D(driftMap,plateAt*.105).b);
+         float heated=1.-smoothstep(16.2,20.,length(plateAt));
+         roughnessFactor=mix(roughnessFactor,.215,film*(1.-.37*heated));
+         diffuseColor.rgb*=1.-.146*film;
+       `,
+      )
+  }
   for (const { geometry, pivot, name, light, data } of pieces) {
     const glass = name === 'cloche'
     const mesh = new T.Mesh(geometry, light ? lights : glass ? shell : steel)

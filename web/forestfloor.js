@@ -1,5 +1,6 @@
 // A draw per specimen, independent of the number and arrangement of
 // meadow cells. Choose members outside the fade, never inside it.
+import { frost } from './snowfall.js'
 import { glade, carpetEdge } from './glade.js'
 import * as T from 'three'
 import { wetland } from './marsh.js'
@@ -53,6 +54,7 @@ function surface(bundle, clock, leaf, stems = false) {
   depth.onBeforeCompile = move
   m.onBeforeCompile = (s) => {
     move(s)
+    frost(s, clock.flurry, 'brush')
     s.fragmentShader =
       'uniform vec4 showers;\n' +
       s.fragmentShader.replace(
@@ -82,13 +84,13 @@ function surface(bundle, clock, leaf, stems = false) {
   return { m, depth }
 }
 
-export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }) {
+export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
   const atlas = forestMaterials(gl, data)
   for (let i = 0; i < 4; i++) atlas.shapes.push(wetland(i))
   const portraits = glade(gl, atlas, center, c.R)
   const group = new T.Group()
   group.name = 'Forest floor'
-  const wind = { value: 0, storm }
+  const wind = { value: 0, storm, flurry }
   const leaf = surface(atlas, wind, true),
     stone = surface(atlas, wind, false),
     reeds = surface(atlas, wind, true, true)

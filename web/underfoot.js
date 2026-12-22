@@ -1,3 +1,4 @@
+import { powderField } from './snowpack.js'
 import { roadLines } from './yardroads.js'
 // Large-scale glacial cuts, sediment layers and dark volcanic shelves
 // share the collision lattice. Fine albedo and normal detail remains
@@ -131,6 +132,7 @@ ${cloudShadow}
 // A light film accumulates on level shoulders and drains from steep
 // slopes. Sample in the same metre grid on both sides of a recenter.
 uniform vec3 rippleAt;
+${powderField}
 vec3 weatherGrain(vec3 local){
   vec3 q=rippleAt+globalFrame*local;
   vec3 wt=abs(globalFrame[1]);
@@ -208,7 +210,7 @@ struct Surface {
   float glow;
   float rough;
 };
-Surface readGround(vec3 spot) {
+Surface readGround(vec3 spot, float depositWeight) {
   vec3 n=normalize(trueNormal);
   vec3 side=abs(n);
   vec3 cliff=pow(max(side,vec3(.001)),vec3(5.));
@@ -403,8 +405,24 @@ Surface readGround(vec3 spot) {
      rough=mix(rough,.73+.13*w,pavement);
      pigment*=.63+.37*smoothstep(35.,40.,radius);
   }
+  // The last few minutes of precipitation collect first in the lees.
+  // Clear the centre of the operating pad and thin out on sheer faces,
+  // open water and the heated approach lines.
+  if(depositWeight>.001 && h>flurry.x-131.){
+     float loose=depositWeight*smoothstep(flurry.x-131.,flurry.x+103.,h);
+     float ridges=ridge(st*vec2(.082,.206)+slips.g*.73);
+     float powder=.19*longWave+.36*ridges+.26*grit+.19*deposit.g;
+     float rest=smoothstep(.14,.83,loose+.82*(powder-.5));
+     float angle=1.-smoothstep(.164,.342,slope+.1*(w-.46));
+     float pack=smoothstep(.001,.31,loose)*rest*angle*smoothstep(-.04,.84,bed.x)*(1.-.97*pavement);
+     vec3 crystals=vec3(.785,.843,.893)*(.862+.204*powder+.077*line-.047*joint);
+     pigment=mix(pigment,crystals,pack*.893);
+     rough=mix(rough,.828,pack);
+     scanned*=1.-pack*.69;
+  }
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
-  float contact=1.-floorDirt*1.08*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
+  float diffuseSky=depositWeight*smoothstep(flurry.x-131.,flurry.x+103.,h);
+  float contact=1.-floorDirt*(1.08-.52*diffuseSky)*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
   relief*=1.-.906*pavement;
@@ -413,16 +431,18 @@ Surface readGround(vec3 spot) {
 }
 `
 const sampleSurface = `
-   Surface soilColor=readGround(place);
+   vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+   vec3 groundHit=localHit+cameraPosition;
+   float depositWeight=kind==0.||kind==7.?accretion(groundHit.xz):0.;
+   Surface soilColor=readGround(place,depositWeight);
    soilColor.relief=transpose(stoneAxes)*soilColor.relief;
    if(formerWeight>0.){
-      Surface former=readGround(formerPlace);
+      Surface former=readGround(formerPlace,depositWeight);
       soilColor.albedo=mix(soilColor.albedo,former.albedo,formerWeight);
       soilColor.relief=mix(soilColor.relief,transpose(formerAxes)*former.relief,formerWeight);
       soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);
       soilColor.rough=mix(soilColor.rough,former.rough,formerWeight);
    }
-   vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
    float width=max(length(dFdx(localHit)),length(dFdy(localHit)));
    float survey=smoothstep(1260.,4930.,length(vViewPosition));
    #ifdef BEDROCK
@@ -439,14 +459,13 @@ const sampleSurface = `
       if(formerWeight>0.)salt=mix(salt,ridge(formerPlace.xz*.87)+.43*ridge(formerPlace.xz*3.67),formerWeight);
       shoreline=(1.-smoothstep(.31,3.91,bed.x+salt*2.-1.4))*smoothstep(-9.,-1.3,bed.x);
       diffuseColor.rgb*=1.-vec3(.43,.34,.25)*shoreline;
-      if(storm.z>.001){
-        vec3 groundHit=localHit+cameraPosition;
+      if(depositWeight>.001){
         float altitude=heightEye+localHit.y+dot(groundHit.xz,groundHit.xz)/(2.*worldR);
         vec2 q=weatherGrain(groundHit).xy;
         float pocket=.57*ridge(q*.5)+.28*ridge(q*2.)+.15*ridge(q*8.);
         float upward=clamp(trueNormal.y,0.,1.);
         float runOff=mix(.27,1.,smoothstep(.63,.985,upward));
-        float damp=storm.z*(1.-smoothstep(422.,930.,altitude))*smoothstep(-.19,.18,bed.x);
+        float damp=depositWeight*adhesion.y*(1.-smoothstep(flurry.x-136.,flurry.x+136.,altitude))*(1.-smoothstep(422.,930.,altitude))*smoothstep(-.19,.18,bed.x);
         film=damp*runOff*(.59+.41*smoothstep(.12,.63,pocket));
         puddle=film*smoothstep(.92,.999,upward)*(1.-smoothstep(.28,.55,pocket+.38*(1.-film)));
         diffuseColor.rgb*=1.-vec3(.4,.355,.286)*film;

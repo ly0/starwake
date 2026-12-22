@@ -278,7 +278,9 @@ function rainControl(weather) {
         )
         .join('')}</select>`
     : ''
-  const note = weather.training ? '切换需要几秒。选择「随行星」恢复实况。' : '降雨随行星位置与时间变化。'
+  const note = weather.training
+    ? '选「风雪」在谷底看雪，选「随行星」恢复实况。'
+    : '气温随高度变化。穿过雪线时，雨会转成雪。'
   return `<label class="da-preload da-rain"><span>${weather.training ? '演习天气' : '当地天气'}<span class="da-span" data-air-forecast></span><small>${note}</small></span>${picker}</label>`
 }
 export function helpCard(preload = 'auto', light = 'auto', weather) {

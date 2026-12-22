@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock, loadBanks } from './bedrock.js'
-import { localWeather, hasRain } from './rainfield.js'
+import { snowPack } from './snowpack.js'
+import { localWeather, hasRain, atAltitude } from './rainfield.js'
 import { rainfall } from './rainfall.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
@@ -65,15 +66,17 @@ export async function landscape(canvas, chart, kin, quality) {
   const backdrop = airLight(c, assets)
   const U = backdrop.uniforms
   const skyAt = localWeather(chart)
+  const observerSky = localWeather(chart)
   let currentSky
   const rain = hasRain(chart) ? rainfall(c, U) : null
+  const mantle = rain && snowPack(U)
   const drops = rain && new T.Scene()
   if (rain) drops.add(rain.root)
   sky.add(backdrop.sky)
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
-  const land = wilderness(c, gl, detail, stones, U.storm)
+  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
@@ -186,6 +189,7 @@ export async function landscape(canvas, chart, kin, quality) {
       height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
       height < reliefCeiling && gl.compileAsync(veil, cam),
       height < reliefCeiling && clouds.prepare(gl, cam),
+      height < reliefCeiling && mantle?.prepare(gl, cam),
     ])
     // Upload the decoded images while the first programs are linking.
     for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
@@ -447,9 +451,14 @@ export async function landscape(canvas, chart, kin, quality) {
     cam.lookAt(target)
     if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
     cam.updateMatrixWorld()
-    currentSky = skyAt(a, h + cam.position.y, options.weather)
-    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, currentSky)
-    rain?.update(a, h, state, cam, t, currentSky, canvas.height, fine, !!follow)
+    currentSky = skyAt(state.at, state.height, options.weather)
+    // The field may be observed from an animal far from the aircraft.
+    const nearby = follow
+      ? observerSky(a, h + cam.position.y, options.weather)
+      : atAltitude(currentSky, h + cam.position.y)
+    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby)
+    rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow)
+    mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
     if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
     const blend = lighting?.weight(options.quality ?? quality, h, t) || 0
@@ -501,19 +510,27 @@ export async function landscape(canvas, chart, kin, quality) {
     land.update(a, h, t, !!follow, cam, day)
     effects.update(state, cam, t, canvas.height, !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
-    ring.shade?.update(gl, scene, cam, a, h, day)
-    gl.clear()
-    // A rain streak behind the water must fail its depth test even
-    // when the optional GPU compositor is off or still warming up.
+    // Weather attenuates the scene's shadow strength for this pass only.
+    const strength = light.shadow.intensity
     const writeWater = !!(ring.surface && rain?.root.visible && !follow)
-    if (writeWater) ring.surface.material.depthWrite = true
-    gl.render(sky, cam)
-    gl.render(scene, cam)
-    clouds.paint(gl, cam, fine)
-    // Keep near drops over the distant clouds while testing the ground and water depth.
-    if (rain?.root.visible) gl.render(drops, cam)
-    lighting?.present(cam, U, a, h, t, blend)
-    if (writeWater) ring.surface.material.depthWrite = false
+    const depth = writeWater && ring.surface.material.depthWrite
+    try {
+      light.shadow.intensity = strength * (1 - 0.73 * cover * U.flurry.value.z)
+      ring.shade?.update(gl, scene, cam, a, h, day)
+      gl.clear()
+      // A rain streak behind the water must fail its depth test even
+      // when the optional GPU compositor is off or still warming up.
+      if (writeWater) ring.surface.material.depthWrite = true
+      gl.render(sky, cam)
+      gl.render(scene, cam)
+      clouds.paint(gl, cam, fine)
+      // Keep near drops over the distant clouds while testing the ground and water depth.
+      if (rain?.root.visible) gl.render(drops, cam)
+      lighting?.present(cam, U, a, h, t, blend)
+    } finally {
+      light.shadow.intensity = strength
+      if (writeWater) ring.surface.material.depthWrite = depth
+    }
   }
   return {
     gl,
@@ -548,6 +565,7 @@ export async function landscape(canvas, chart, kin, quality) {
       closed = true
       lighting?.dispose()
       rain?.dispose()
+      mantle?.dispose()
       raster?.terminate()
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()
