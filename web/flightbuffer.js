@@ -27,6 +27,22 @@ export function flightBlend(a, b, t) {
     i.pulse = mix(a.pulse || 0, b.pulse, t)
   i.at = interpolatePoint(a.at, b.at, t)
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
+  // The airfield clock is shared. Interpolate only the same vehicle at
+  // the same pad. A door must not move until its wheels come to rest.
+  if (b.service && a.service) {
+    i.service = b.service.map((next) => {
+      const prev = a.service.find((v) => v.id === next.id)
+      if (!prev || next.travel < prev.travel || next.travel - prev.travel > 4.8) return next
+      const q = { ...next }
+      q.x = mix(prev.x, next.x, t)
+      q.z = mix(prev.z, next.z, t)
+      q.turn = prev.turn + headingDelta(next.turn, prev.turn) * t
+      q.travel = mix(prev.travel, next.travel, t)
+      q.speed = mix(prev.speed, next.speed, t)
+      q.open = q.speed === 0 ? mix(prev.open || 0, next.open || 0, t) : 0
+      return q
+    })
+  }
   if (b.life && a.life)
     i.life = b.life.map((q) =>
       flightBlend(

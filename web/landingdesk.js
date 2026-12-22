@@ -55,6 +55,7 @@ const hotkeys = {
   KeyR: 'course',
   KeyU: 'hud',
   KeyB: 'lens',
+  KeyZ: 'yardcam',
   KeyT: 'frame',
   KeyG: 'place',
   KeyO: 'observe',
@@ -295,7 +296,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
       view?.observe(0)
     }
     root.dataset.phase = state.phase
-    hud.update(state, observer ? found : null, '')
+    if (
+      view?.serviceCamera() &&
+      (state.phase !== 'ground' || state.surface?.site < 0 || state.service?.length !== 2)
+    )
+      view.reset()
+    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0)
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -691,6 +697,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (key === 'reset') {
       view?.reset()
+      paint()
       return
     }
     if (key === 'return' && state) {
@@ -765,10 +772,19 @@ export function landingDesk(s, { send, toast, route, audio }) {
       call('point', { x: fix.at[0], y: fix.at[1] })
       return
     }
+    if (key === 'yardcam') {
+      const site = state.surface?.site
+      if (!view || page || state.phase !== 'ground' || !(site >= 0) || state.service?.length !== 2) return
+      if (observer) follow()
+      view.serviceCamera((view.serviceCamera() + 1) % 3)
+      paint()
+      return
+    }
     if (key === 'lens') {
       if (!view || !canAim(state)) return
       if (observer) follow()
       view.lens(!view.lens())
+      paint()
       return
     }
     if (key === 'observe') {
@@ -848,6 +864,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (page) return flip()
     if (observer) return follow()
     if (!hudVisible) return actionKey('hud')
+    if (view?.serviceCamera()) return actionKey('reset')
     if (view?.lens()) return view.lens(false)
     actionKey('help')
   }

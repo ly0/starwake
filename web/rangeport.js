@@ -2,6 +2,7 @@ import { frost } from './snowfall.js'
 import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
+import { carModels } from './airside.js'
 import { modelRequest } from './modelrequest.js'
 import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
@@ -72,11 +73,28 @@ function localMarkings(data) {
   return new T.CanvasTexture(canvas)
 }
 
-export function surveyPort(c, pieces, upload, sky) {
+export function surveyPort(c, pieces, upload, sky, cars, apron) {
   const root = new T.Group(),
     group = new T.Group()
   root.matrixAutoUpdate = false
   root.add(group)
+  const fleet = cars && carModels(cars, sky)
+  if (fleet) for (const { root } of fleet.vehicles) group.add(root)
+  function groundCrew(i, at, h, state, zoom) {
+    if (!fleet) return
+    const distance =
+      i < 0 ? Infinity : Math.hypot(h - c.chart.sites[i].h, rangeBearing(at, c.chart.sites[i].at, c.R).range)
+    fleet.vehicles.forEach((car, j) => {
+      const q = distance < 1700 && state.service?.find((v) => v.id === i * 2 + j + 1)
+      car.root.visible = !!q
+      if (!q) {
+        apron?.[j].set(1e4, 1e4, 0, 1)
+        return
+      }
+      car.pose(q, distance / zoom)
+      apron?.[j].set(q.x, q.z, Math.sin(q.turn), Math.cos(q.turn))
+    })
+  }
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
   const yardFrame = { value: new T.Matrix4() }
   steel.onBeforeCompile = (s) => {
@@ -383,7 +401,7 @@ export function surveyPort(c, pieces, upload, sky) {
     tower: { value: new T.Vector3() },
     hangar: { value: new T.Vector3() },
   }
-  function update(at, h, t, state, force, skyLevel = 1) {
+  function update(at, h, t, state, force, skyLevel = 1, zoom = 1) {
     wash.deck.value.w = 0
     root.visible = false
     const near = h < 42000 ? closest(at, 31000) : -1
@@ -394,6 +412,7 @@ export function surveyPort(c, pieces, upload, sky) {
       const dest = destination(state)
       prepare(dest >= 0 ? dest : near)
     }
+    groundCrew(i === live ? i : -1, at, h, state, zoom)
     if (i < 0 || i !== live) return
     const site = c.chart.sites[i]
     field.update(i, state, at, skyLevel)
@@ -426,6 +445,7 @@ export function surveyPort(c, pieces, upload, sky) {
       shell.dispose()
       plates?.dispose()
       board?.dispose()
+      fleet?.dispose()
       lights.dispose()
       field.dispose()
       closePaint(paint.map)

@@ -26,6 +26,7 @@ import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
 import { hallMesh } from './atrium.js'
+import { roadMesh, servicePose } from './airside.js'
 import { portMesh, surveyPort } from './rangeport.js'
 import {
   scatter,
@@ -46,7 +47,7 @@ import { fanFootprints, washGroup } from './downwash.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
-import { terrainRing } from './underfoot.js'
+import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
 import { cloudPass } from './billow.js'
@@ -60,28 +61,33 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind] = await Promise.all([
-    groundPictures(c, kin),
-    sandpiperMesh(),
-    c.solid ? Promise.all([portMesh(), hallMesh(c.terrain)]).then(([yard, gate]) => yard.concat(gate)) : null,
-    wooded ? fieldAnimals() : null,
-    wooded
-      ? loadBedrock()
-      : c.solid && c.terrain === 5
-        ? loadPlaya()
-        : c.solid && c.terrain === 3
-          ? loadBrash()
-          : c.solid && c.terrain === 2
-            ? loadScoria()
-            : airless
-              ? loadRegolith()
-              : null,
-    wooded ? loadThicket() : airless ? loadRubble() : null,
-    wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
-    c.solid ? loadLodes(supplies) : null,
-    wooded && c.terrain === 0 ? loadSkerries() : null,
-    wooded && c.terrain === 0 ? loadRind() : null,
-  ])
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars] = await Promise.all(
+    [
+      groundPictures(c, kin),
+      sandpiperMesh(),
+      c.solid
+        ? Promise.all([portMesh(), hallMesh(c.terrain)]).then(([yard, gate]) => yard.concat(gate))
+        : null,
+      wooded ? fieldAnimals() : null,
+      wooded
+        ? loadBedrock()
+        : c.solid && c.terrain === 5
+          ? loadPlaya()
+          : c.solid && c.terrain === 3
+            ? loadBrash()
+            : c.solid && c.terrain === 2
+              ? loadScoria()
+              : airless
+                ? loadRegolith()
+                : null,
+      wooded ? loadThicket() : airless ? loadRubble() : null,
+      wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
+      c.solid ? loadLodes(supplies) : null,
+      wooded && c.terrain === 0 ? loadSkerries() : null,
+      wooded && c.terrain === 0 ? loadRind() : null,
+      c.solid ? roadMesh() : null,
+    ],
+  )
   const gl = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -141,7 +147,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
-  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U)
+  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron)
   if (station) scene.add(station.root)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
@@ -180,6 +186,14 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     recoverUntil,
     lastProbe
   let optic = null
+  let roadside = 0
+  const roadFrame = new T.Matrix4()
+  function serviceCamera(n) {
+    if (n === undefined) return roadside
+    reset()
+    roadside = n
+    return roadside
+  }
   const hullLayer = 2
   light.shadow.camera.layers.enable(hullLayer)
   let tilt = 0,
@@ -304,6 +318,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function lens(enabled) {
     if (enabled == null) return optic?.power || 0
+    if (enabled && roadside) reset()
     if (!!optic === enabled) return
     optic = enabled ? { yaw: 0, tilt: 0.11, power: 1 } : null
     shadeHull(enabled || displayedObserver < 0)
@@ -352,6 +367,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         : Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
   }
   function reset() {
+    roadside = 0
     lens(false)
     chase.reset()
     tilt = look = 0
@@ -420,6 +436,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (viewport) resize(...viewport)
     }
     const follow = observing && fieldSubject(chart, state, observing)
+    if (
+      roadside &&
+      (follow ||
+        (options.controls || state).phase !== 'ground' ||
+        !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside))
+    )
+      reset()
     if (optic && (follow || !canAim(state, options.controls))) lens(false)
     const focus = follow || state,
       a = focus.at,
@@ -485,9 +508,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const track = groundTrack(state, options.preload, interval, follow)
     track.interrupted = jumped || elapsed > limit + 1e-6
     ring.update(a, h, options.force, follow, track, t)
-    if (follow || options.camera || optic) chase.reset()
+    if (follow || options.camera || optic || roadside) chase.reset()
     const elevation =
-      follow || options.camera || optic
+      follow || options.camera || optic || roadside
         ? slope
         : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw, state)
     const run = dist * Math.cos(elevation)
@@ -587,6 +610,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       target.set(run * Math.sin(heading), y - Math.sin(optic.tilt), -run * Math.cos(heading))
       magnify(optic.power)
     }
+    if (roadside) {
+      const pad = chart.sites[state.surface.site]
+      chartMatrix(roadFrame, c, a, pad.at, h)
+      servicePose(roadside, state, chart, roadFrame, cam, target, look, tilt, scale)
+    }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
     cam.lookAt(target)
@@ -680,7 +708,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         peers.delete(key)
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
-    station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover))
+    station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day)
@@ -729,6 +757,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     drag,
     zoom,
     lens,
+    serviceCamera,
     trackLens,
     opticReading,
     soundLens,

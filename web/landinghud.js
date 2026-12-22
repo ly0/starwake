@@ -1,3 +1,4 @@
+import { roadStops } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { coreTarget, fieldNotes, fieldSubject } from './specimen.js'
 import { flightTickMs } from './flightbuffer.js'
@@ -43,8 +44,8 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><span data-read="message" role="status"></span><i><u></u></i></div>
- <div class="da-audio">${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-tally"><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-audio">${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="机腹测绘" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
      <path d="M18 30V18H30 M82 18H94V30 M94 82V94H82 M30 94H18V82"/>
@@ -468,12 +469,24 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning) {
+  function update(s, animal, warning, roadside = 0) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
     const surveyed = low && s.height <= 6000
     const park = s.phase === 'ground'
+    const yard = btn('yardcam')
+    const vehicle = roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + roadside)
+    if (yard) {
+      const show = park && s.surface?.site >= 0 && s.service?.length === 2
+      if (yard.hidden === show) yard.hidden = !show
+      if (!show && yard.getAttribute('aria-pressed') === 'true') yard.setAttribute('aria-pressed', 'false')
+      if (show) {
+        change('yardcam', roadside === 1 ? '看货运车' : roadside === 2 ? '返回舰船' : '地勤镜头')
+        const pressed = String(!!vehicle)
+        if (yard.getAttribute('aria-pressed') !== pressed) yard.setAttribute('aria-pressed', pressed)
+      }
+    }
     const ok = trackable(s)
     const leg = flightProgram(s)
     showLeg(s, leg)
@@ -564,14 +577,26 @@ export function landingHUD(box, plan) {
     // as soon as this frame shows thrust in either direction, even if
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
+    let notice = ''
+    if (vehicle) {
+      const station = roadStops[vehicle.stop]
+      const type = roadside === 1 ? '接驳车' : '货运车'
+      const span = Math.ceil(Math.abs(vehicle.ticks) / 5)
+      const arrival = vehicle.ticks < 0
+      const timing = arrival ? span + ' 秒后发车' : span + ' 秒后抵达'
+      notice = type + '　' + (arrival ? '停靠 ' : '驶向 ') + station + '　' + timing
+    }
     put('message', warning || (oldBrake ? '' : s.message) || '')
+    put('stopclock', notice)
     const progress = s.reading ? (s.pulse || 0) / 13 : 0
     $('.da-tally i').hidden = !progress
     bar('.da-tally', progress)
     put(
       'tip',
       park
-        ? 'W 起飞　·　拖动环视　·　滚轮缩放'
+        ? vehicle
+          ? 'Z 切换　·　拖动环视　·　Home 返回舰船'
+          : 'W 起飞　·　拖动环视　·　滚轮缩放'
         : low
           ? 'W S 调速　 A D 转向　 I K 升降　 Shift 加力'
           : available(plan, 0)
@@ -685,7 +710,10 @@ export function landingHUD(box, plan) {
       // An old view cannot project fresh contacts. Keep the compass,
       // radar and terrain profile live, and skip notices for fast replies.
       const waiting = deferredMs != null
-      if (scope.hidden !== waiting) scope.hidden = waiting
+      // Labels on a 7 m vehicle would hide its doors and route sign.
+      // The radar, terrain profile and bearing still refer to the ship.
+      const screenLabels = !waiting && !view.serviceCamera?.()
+      if (scope.hidden === screenLabels) scope.hidden = !screenLabels
       let label = ''
       if (waiting && deferredMs >= flightTickMs) {
         if (observing) label = '观察区 · 地表更新'
@@ -698,7 +726,7 @@ export function landingHUD(box, plan) {
         showPhase()
       }
       readCamera(view, t, waiting, s.auto)
-      if (observing || waiting) hits.length = 0
+      if (observing || !screenLabels) hits.length = 0
       if (!observing) {
         const target = steering(s, view.c)
         // Canvas text resolves fonts against the document. Finish the
@@ -710,7 +738,7 @@ export function landingHUD(box, plan) {
           radar(s)
           sample = t
         }
-        if (!waiting) markers(s, view, t)
+        if (screenLabels) markers(s, view, t)
         director.draw(s, view, t, target, resized)
         resized = false
         put('heading', heading(s.yaw))

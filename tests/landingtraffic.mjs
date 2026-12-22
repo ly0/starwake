@@ -47,6 +47,46 @@ await game(
       })
     assert.equal(await signal(a), 'parked')
     assert.equal(await signal(b), 'hold')
+    // Both pilots must see the same two service vehicles even though
+    // their individual launch clocks differ. Compare the intersection
+    // of short timelines to tolerate network and renderer scheduling.
+    const watchRoad = ({ p }) =>
+      p.evaluate(async () => {
+        const samples = new Set()
+        const end = performance.now() + 2250
+        while (performance.now() < end) {
+          const rows = messages.self.descent?.service
+          if (!rows || rows.length !== 2) throw Error('missing apron vehicles')
+          samples.add(JSON.stringify(rows))
+          await new Promise((resume) => setTimeout(resume, 42))
+        }
+        return [...samples]
+      })
+    const [first, second] = await Promise.all([watchRoad(a), watchRoad(b)])
+    const shared = first.filter((s) => second.includes(s))
+    assert.ok(shared.length >= 2, 'no common moving service feed')
+    console.log('Same apron messages', first.length, second.length, shared.length)
+    const view = a.p.locator('[data-air=yardcam]')
+    assert(await view.isVisible())
+    assert(await b.p.locator('[data-air=yardcam]').isHidden())
+    await a.p.keyboard.press('z')
+    await a.wait(() => document.querySelector('[data-air=yardcam][aria-pressed=true]'))
+    await a.wait(() => document.querySelector('.da-scope').hidden === true)
+    assert.match(
+      await a.p.locator('[data-read=stopclock]').textContent(),
+      /^接驳车.+(停靠|驶向).+秒后(发车|抵达)$/,
+    )
+    await a.p.keyboard.press('z')
+    await a.wait(() => document.querySelector('[data-air=yardcam] span')?.textContent === '返回舰船')
+    await a.wait(() => document.querySelector('.da-scope').hidden === true)
+    assert.match(
+      await a.p.locator('[data-read=stopclock]').textContent(),
+      /^货运车.+(停靠|驶向).+秒后(发车|抵达)$/,
+    )
+    await a.p.keyboard.press('Home')
+    await a.wait(() => document.querySelector('[data-air=yardcam][aria-pressed=false]'))
+    await a.wait(() => document.querySelector('.da-scope').hidden === false)
+    assert.equal(await a.p.locator('[data-read=stopclock]').textContent(), '')
     const review = b.p.locator('.da-keyline [data-air=gear]')
     assert.match(await review.getAttribute('aria-label'), /占用/)
     assert.match(await review.innerText(), /复核/)
@@ -75,6 +115,41 @@ await game(
     await b.wait(() => messages.self.descent?.phase === 'ground')
     assert.equal(await signal(b), 'parked')
     await b.snapshot('cleared')
+    // On a short screen the camera switch used to cover the compass.
+    // At laptop widths its shortcut could wrap over the departure time.
+    const yard = b.p.locator('[data-air=yardcam]')
+    await yard.click()
+    await b.wait(() => document.querySelector('[data-read=stopclock]').textContent.includes('接驳车'))
+    for (const width of [1110, 1024, 390, 320]) {
+      await b.p.setViewportSize({ width, height: width < 700 ? 844 : 720 })
+      const overlap = await b.p.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const extent = (sel) => document.querySelector('#sw-landing ' + sel).getBoundingClientRect()
+        const panel = extent('.da-audio')
+        return ['.da-tally', '.da-bearing'].filter((sel) => {
+          const area = extent(sel)
+          return (
+            panel.left < area.right &&
+            panel.right > area.left &&
+            panel.top < area.bottom &&
+            panel.bottom > area.top
+          )
+        })
+      })
+      assert.deepEqual(overlap, [], 'apron buttons at ' + width)
+      assert(await yard.isVisible())
+    }
+    await yard.click()
+    await b.wait(() => document.querySelector('[data-read=stopclock]').textContent.includes('货运车'))
+    await b.p.keyboard.press('f')
+    await b.wait(() => messages.self.descent.phase === 'air')
+    await b.wait(
+      () =>
+        document.querySelector('[data-air=yardcam]').hidden && !document.querySelector('.da-scope').hidden,
+    )
+    assert.equal(await b.p.locator('[data-read=stopclock]').textContent(), '')
+    assert.equal(await yard.getAttribute('aria-pressed'), 'false')
     console.log('PASS shared arrival, mutual transponders, protected pad, release, separate log')
   },
   {

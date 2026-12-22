@@ -530,7 +530,7 @@
   display: flex;
   gap: 6px;
 }
-#sw-landing .da-audio [data-air='lens'][aria-pressed='true'] {
+#sw-landing .da-instruments .da-audio :is([data-air='lens'], [data-air='yardcam'])[aria-pressed='true'] {
   color: #adf9ee;
   border-color: #78d6ca;
   background: rgba(11, 61, 68, 0.92);
@@ -1104,6 +1104,11 @@
     padding: 0 7px;
   }
 }
+@media (max-width: 1260px) {
+  #sw-landing .da-audio:has([data-air='yardcam']:not([hidden])) :is(kbd, [data-air='reset'] span) {
+    display: none;
+  }
+}
 @media (max-width: 1010px), (max-height: 615px) {
   #sw-landing {
     --da-padding: 12px;
@@ -1651,6 +1656,12 @@
   }
   #sw-landing .da-bearing {
     width: calc(100vw - 116px);
+  }
+}
+@media (max-width: 562px) {
+  #sw-landing .da-instruments .da-bearing {
+    left: calc(50% - 62px);
+    width: min(261px, calc(100vw - 152px));
   }
 }
 @media (max-width: 370px), (max-height: 480px) {

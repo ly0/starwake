@@ -140,6 +140,7 @@ const shapes = {
   cargo: 'M3 6h18v14H3ZM7 10v6m5-6v6m5-6v6M5 6l2-3h10l2 3',
   landmark: 'M3 17l9-14 9 14-9 4-9-4ZM12 3v18m-8-5 8-4 8 4',
   beacon: 'M5 20h14M9 20l3-14 3 14M5 6l7-4 7 4M6 11l6-3 6 3M4 16l8-3 8 3',
+  shuttle: 'M6 20v2m12-2v2M4 17V6Q4 2 12 2t8 4v11q0 2-2 2H6q-2 0-2-2ZM4 7h16M4 13h16M12 7v6M7 16h1m8 0h1M2 8v3m20-3v3M10 5h4',
   optical: 'M2 10l11-5 3 7-11 4Zm12-6 4-2 4 10-4 2ZM6 9l2 5M12 14l-5 8m5-8 5 8m-5-8v5',
   ruler: 'M3 16 16 3l5 5L8 21ZM7 12l3 3m1-7 2 2m1-5 3 3',
   ferry:

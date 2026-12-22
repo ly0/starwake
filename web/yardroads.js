@@ -36,3 +36,5 @@ export function service(x, z) {
   }
   return false
 }
+
+export const roadStops = ['塔台', '温室', '航站', '燃料站', '机库', '中继站']

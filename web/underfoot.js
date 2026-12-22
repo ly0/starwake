@@ -61,6 +61,24 @@ varying vec4 bed;
 varying vec3 place;
 uniform sampler2D rockMap,planetPaint,grain,canopy;
 uniform vec3 mist,upper,daylight;
+uniform vec4 crew[2];
+vec2 carSpace(vec2 p, vec4 vehicle){
+   vec2 q=p-vehicle.xy;
+   return vec2(dot(q,vec2(vehicle.w,-vehicle.z)),-dot(q,vehicle.zw));
+}
+float underside(vec2 p,float lengthM){
+   vec2 box=max(abs(p)-vec2(.756,lengthM),0.);
+   return exp2(-dot(box,box)*2.53);
+}
+vec3 headlamps(vec2 p,float lengthM){
+   float t=p.y-lengthM;
+   float eye=abs(p.x)-.672;
+   float d=eye/(.612+.173*max(0.,t));
+   float cone=exp2(-1.02*d*d-.029*t*t)*smoothstep(-.17,.45,t);
+   float rear=p.y+lengthM;
+   float tail=exp2(-2.2*eye*eye-.431*rear*rear)*(1.-smoothstep(-.33,.44,rear));
+   return vec3(.849,.927,1.)*cone*1.91+vec3(.544,.084,.031)*tail;
+}
 uniform float shadeStrength;
 uniform mat3 globalFrame;
 uniform float worldR;
@@ -128,6 +146,9 @@ float paintedStrip(float delta,float strip,float aa){
     wash+=vec3(.74,.33,.095)*exp2(-.007*footprint2(p-vec2(67.,29.)));
     wash+=vec3(.91,.59,.22)*exp2(-.005*footprint2((p-vec2(59.,-38.))*vec2(1.,1.7)));
     float aa=clamp(.55*length(fwidth(p)),.018,.31);
+    if(abs(radius-46.)<16.){
+       wash+=headlamps(carSpace(p,crew[0]),3.55)+headlamps(carSpace(p,crew[1]),2.91);
+    }
     float stud=paintedStrip(bead,.119,aa)*paintedStrip(spot,.068,.13*aa);
     return wash*(1.-smoothstep(95.,120.,radius))+vec3(4.,6.4,8.9)*stud*(1.-smoothstep(67.,73.,radius))
       *smoothstep(27.,31.,length(p-vec2(74.,-42.)));
@@ -564,7 +585,18 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
      tarmac=mix(tarmac,mix(vec3(.126,.145,.166),vec3(.982,.609,.15),yellow),stripe*finish);
      float rail=apron*paintedStrip(abs(bay.y)-5.4,.101,aa)*(1.-smoothstep(17.,21.,bay.x));
      tarmac=mix(tarmac,vec3(.987,.701,.162),max(max(access,border),rail)*finish);
+     // Broken centreline around the apron. Matching first and last dashes
+     // eliminates the seam at the direction wrap.
+     if(abs(radius-46.)<6.){
+        float mark=fract(atan(pathXZ.y,pathXZ.x)*(46./6.28318530718));
+        float lane=paintedStrip(radius-46.,.067,aa)*paintedStrip((mark-.5)*6.28,1.443,aa);
+        broken=max(broken,lane);
+     }
      tarmac=mix(tarmac,vec3(.883,.883,.841),broken*finish);
+     if(abs(radius-46.)<5.){
+        float shade=underside(carSpace(pathXZ,crew[0]),2.881)+underside(carSpace(pathXZ,crew[1]),2.42);
+        tarmac*=1.-min(.73,shade*.689);
+     }
      pavement=max(apron,1.-smoothstep(3.34,3.65,service));
      // The passenger ramp widens into a paved court. Mark a pedestrian
      // crossing on the approach side, clear of the ends of the stairs.
@@ -1123,7 +1155,9 @@ export function terrainRing(c, light, props, grass, stone, turf) {
     : null
   if (profiles) profiles.needsUpdate = true
   const stream = new Float32Array(12)
+  const apron = [new T.Vector4(1e4, 1e4, 0, 1), new T.Vector4(1e4, 1e4, 0, 1)]
   const shared = {
+    crew: { value: apron },
     streamMap: { value: profiles },
     channel: { value: new T.Vector4(0, 0, 0, 0) },
     streamF: { value: new T.Vector4() },
@@ -1277,6 +1311,7 @@ export function terrainRing(c, light, props, grass, stone, turf) {
     root,
     update,
     shade,
+    apron,
     surface: water
       ? { material: water, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
       : null,

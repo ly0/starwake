@@ -290,6 +290,11 @@ func (c *descentChart) surveyLanding(pos globePoint, yaw float64) contactSurvey 
 		if d <= padRadius+flightSpan {
 			out.Block = "机翼越过平台边缘"
 			out.Ceiling = math.Max(out.Ceiling, c.Sites[i].H+deckRise)
+		} else if d <= laneLimit+flightSpan {
+			// Protect both lanes even while a vehicle is away. A stationary
+			// ship cannot be allowed to block a later trip round the loop.
+			out.Block = "机翼侵入地勤车道"
+			out.Ceiling = math.Max(out.Ceiling, c.Sites[i].H+laneClear)
 		}
 	}
 	// Fit the plane under the undercarriage separately from the full
