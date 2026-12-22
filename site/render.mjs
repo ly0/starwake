@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>风扇下的四股沙流</h2><p>在起降台边缘停住。左侧风扇吹起第一缕沙，右侧还在硬化地面上方。</p></div>${linkArrow(guide('suspension-348'),'侧移到沙地')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>四份野外采样单</h2><p>从白夜谷 B-02 起飞，飞出约 1.17 公里，近看阶梯状的盐水池。</p></div>${linkArrow(guide('traverses-349'),'选择采样航线')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

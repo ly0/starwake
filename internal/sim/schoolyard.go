@@ -280,7 +280,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "cast", "contract", "relay":
-	case "dew", "cordon", "landfall", "redsalt":
+	case "dew", "cordon":
 	case "cask":
 		lead = labLead
 	case "salvage", "furnace", "slipway", "retort":
@@ -296,7 +296,9 @@ func NewRehearsal(course string) (Rehearsal, error) {
 			lead += 305
 		}
 	default:
-		return Rehearsal{}, fmt.Errorf("unknown rehearsal")
+		if _, field := trainingFields[course]; !field {
+			return Rehearsal{}, fmt.Errorf("unknown rehearsal")
+		}
 	}
 	r := &harborClass{World: New(), now: time.Now().Unix() - anchorWeek - 10*sovDay - lead - 3, syllabus: Rehearsal{Course: course}}
 	r.World.now = func() int64 { return r.now }
@@ -323,16 +325,17 @@ func NewRehearsal(course string) (Rehearsal, error) {
 			return Rehearsal{}, err
 		}
 	}
+	if _, field := trainingFields[course]; field {
+		if err := r.enterSurveyOrbit(course); err != nil {
+			return Rehearsal{}, err
+		}
+	}
 	chapter := &r.syllabus
 	stop := chapter.Stops[0]
 	p := r.passengers[0]
 	switch course {
 	case "watch", "arc", "signal", "ripple", "undertow", "sortie", "aircover", "refit":
 		if err := r.joinWatch(); err != nil {
-			return Rehearsal{}, err
-		}
-	case "landfall", "redsalt":
-		if err := r.enterSurveyOrbit(course); err != nil {
 			return Rehearsal{}, err
 		}
 	case "dew", "cordon", "cask":

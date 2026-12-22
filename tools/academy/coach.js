@@ -195,13 +195,17 @@
       },
       true,
     )
-  const district = course === 'redsalt' ? '赤盐盆地' : '雾杉谷'
+  // A training brief sets the initial selection only. It never calls
+  // launch, scan or return. Every completion bit comes from this orbit.
+  if (landing) s.trainingField = landing
+  const district = landing?.label
   let flightRoute = 0
   // The course observes pilot-only survey receipts. A button press, a visit
   // to a different platform or starting a scan does not grant a badge.
   function flightStatus() {
     const f = s.self.descent
-    const sample = landing.sample
+    const { pad, target, sample } = landing
+    const flag = 1 << (target - 3)
     const step = (route, line) => {
       flightRoute = route
       return line
@@ -209,10 +213,10 @@
     if (s.scene.sector.id !== landing.sector || s.scene.sector.orbit !== landing.way)
       return step(0, '已离开' + landing.name + ' · 可离场重试')
     const log = f?.log ?? s.self.footprint
-    if (log && (f?.way ?? log.way) === landing.way && log.ports & 1) {
+    if (log && (f?.way ?? log.way) === landing.way && log.ports & (1 << pad)) {
       advance(1)
-      if (log.seen & 32) advance(2)
-      if (!f && log.handed & 32) advance(3)
+      if (log.seen & flag) advance(2)
+      if (!f && log.handed & flag) advance(3)
     }
     if (stage === 3) return step(0, sample.name + ' × ' + sample.units + ' 已入舱')
     if (!f) {
@@ -221,20 +225,21 @@
     }
     if (f.recall || f.phase === 'board') return step(6, '返舰中 · 等待交接')
     if (stage === 2) return step(0, sample.name + '待交接')
-    if (f.phase === 'settle' && f.surface.site === 0) return step(8, 'A-01 · 垂直着陆')
+    if (f.phase === 'settle' && f.surface.site === pad) return step(8, district + ' · 垂直着陆')
     if (f.auto || ['depart', 'coast', 'entry'].includes(f.phase)) {
-      if (f.target === 0) return step(1, '飞往' + district)
-      if (stage && f.target === 8) return step(4, '飞往采样点')
+      if (f.target === pad) return step(1, '飞往' + district)
+      if (stage && f.target === target) return step(10, '飞往采样点')
       return step(3, '核对目的地')
     }
     if (!stage) {
-      if (f.phase === 'air' && f.surface.site === 0 && !f.risk) return step(2, 'A-01 · 净空确认')
-      return step(3, '目标 · A-01 ' + district)
+      if (f.phase === 'air' && f.surface.site === pad && !f.risk) return step(2, district + ' · 净空确认')
+      return step(3, '目标 · ' + district)
     }
-    if (f.reading === 8) return step(5, sample.name + ' · 采样中')
-    if (f.target === 8 && f.candidate === 8 && !f.err) return step(4, sample.name + ' · 阵列就绪')
-    if (f.phase !== 'ground' || f.surface.site !== 0) return step(9, '返回' + district + '样区')
-    return step(0, 'A-01 已着陆 · 选择采样点')
+    if (f.reading === target) return step(5, sample.name + ' · 采样中')
+    if (f.target === target && f.candidate === target && !f.err) return step(4, sample.name + ' · 阵列就绪')
+    if (f.target === target) return step(11, sample.name + ' · R 引导飞行')
+    if (f.phase !== 'ground' || f.surface.site !== pad) return step(9, '选择' + sample.name + '采样点')
+    return step(0, district + '已着陆')
   }
   const watch = home.lab
   let assayRoute = 0

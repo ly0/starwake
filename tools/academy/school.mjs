@@ -310,9 +310,141 @@ const courses = [
       '可按 F 起飞，越过平台外围的缓坡。点「返舰」，等母舰确认收货。',
     ],
   ],
+  [
+    'blueice',
+    '白夜谷盐卤',
+    '登陆',
+    '2–4 分钟',
+    '在曙光星系 V，沿冰谷寻找封存的盐水。从 B-02 着陆，再贴地飞出 1.17 公里。靠近后可按 O 观察盐晶。',
+    [
+      '选 B-02 白夜谷，点「引导进近」。等净空确认后按 F 着陆。',
+      '按 L 选「盐水 · 02」。关地图按 R 引导。就绪后按 O 观察，C 采样。',
+      '按 O 返回机外，再点「返舰」，核对母舰入舱数量。',
+    ],
+  ],
+  [
+    'cinder',
+    '炽川的热流',
+    '登陆',
+    '2–4 分钟',
+    '曙光星系 I 的第二颗卫星有一座火山站。降落在 B-02，沿地堑飞向 3.66 公里外的硅酸岩浆。',
+    [
+      '选 B-02 炽川地堑，点「引导进近」。等净空确认后按 F 着陆。',
+      '按 L 选「硅酸岩浆 · 04」。关地图按 R 引导。就绪后按 O 观察，C 采样。',
+      '按 O 返回机外，再点「返舰」，核对母舰入舱数量。',
+    ],
+  ],
+  [
+    'mare',
+    '静海勘银',
+    '登陆',
+    '2–4 分钟',
+    '曙光星系 II 没有大气。借平台灯带判断高度，在 B-02 着陆。随后横穿 3.66 公里真空岩地，寻找镜银矿。',
+    [
+      '选 B-02 静海台地，点「引导进近」。等净空确认后按 F 着陆。',
+      '按 L 选「镜银矿 · 04」。关地图按 R 引导。就绪后按 O 观察，C 采样。',
+      '按 O 返回机外，再点「返舰」，核对母舰入舱数量。',
+    ],
+  ],
+  [
+    'coral',
+    '羽鲸湾微光',
+    '登陆',
+    '2–4 分钟',
+    '在曙光星系 III 的海岸着陆。C-03 的水文班想知道潮线外有什么。飞出 2.36 公里，观察漂浮微群并带回样品。',
+    [
+      '选 C-03 羽鲸湾，点「引导进近」。等净空确认后按 F 着陆。',
+      '按 L 选「漂浮微群 · 03」。关地图按 R 引导。就绪后按 O 观察，C 采样。',
+      '按 O 返回机外，再点「返舰」，核对母舰入舱数量。',
+    ],
+  ],
 ]
+// The catalogue may be read before the first local simulation has started.
+// Check the actual charter against this briefing before opening the seat.
+const fields = new Map([
+  [
+    'landfall',
+    {
+      body: '白鹿径 VI',
+      pad: 0,
+      code: 'A-01',
+      site: '雾杉谷',
+      target: 8,
+      sample: '光藻簇',
+      dusk: '恒星刚落到雾杉谷的山脊后面。沿蓝色弧线对准 A-01，等绿环合拢、仪表确认净空，再放下起落架。',
+      night:
+        '从白鹿径 VI 的夜面进近。蓝弧标出着陆区，琥珀色叉号提示暂缓着陆。等绿环合拢、仪表确认净空后按 F。',
+    },
+  ],
+  [
+    'redsalt',
+    {
+      body: '曙光星系 I',
+      pad: 0,
+      code: 'A-01',
+      site: '赤盐盆地',
+      target: 8,
+      sample: '地幔铁',
+      dusk: '恒星沉到岩柱后面。顺着橙红色的坡面飞向 A-01，等平台净空后按 F。着陆后按 L 找到地幔铁。',
+      night: '夜航穿过赤盐盆地。沿蓝色弧线对准 A-01，留意石柱和前方净空。等绿环合拢、仪表确认净空后按 F。',
+    },
+  ],
+  [
+    'blueice',
+    {
+      body: '曙光星系 V',
+      pad: 1,
+      code: 'B-02',
+      site: '白夜谷',
+      target: 9,
+      sample: '盐水',
+      dusk: '白夜谷的冰面先暗下来。沿蓝弧抵达 B-02，采样点藏在冰架另一侧。',
+      night: '白夜谷的地灯连成一线。认准 B-02，先着陆，再向盐水采样点低飞。',
+    },
+  ],
+  [
+    'cinder',
+    {
+      body: '曙光星系 I-2',
+      pad: 1,
+      code: 'B-02',
+      site: '炽川地堑',
+      target: 11,
+      sample: '硅酸岩浆',
+      dusk: '暮光落在炽川地堑，沿引导弧下降。等 B-02 确认净空再按 F。',
+      night: '从夜面接近这颗火山卫星。认准 B-02 的引导灯，留意地堑里的热源。',
+    },
+  ],
+  [
+    'mare',
+    {
+      body: '曙光星系 II',
+      pad: 1,
+      code: 'B-02',
+      site: '静海台地',
+      target: 11,
+      sample: '镜银矿',
+      dusk: '阳光正擦过静海台地。岩影很长，保持引导，等 B-02 确认净空再按 F。',
+      night: '静海台地没有天光。沿蓝弧飞向 B-02，核对净空再放下起落架。',
+    },
+  ],
+  [
+    'coral',
+    {
+      body: '曙光星系 III',
+      pad: 2,
+      code: 'C-03',
+      site: '羽鲸湾',
+      target: 10,
+      sample: '漂浮微群',
+      dusk: '太阳落到羽鲸湾西面。对准 C-03，停稳后再去漂浮微群采样点。',
+      night: '羽鲸湾的水岸在暗处。用蓝弧确认 C-03 的位置，净空确认后按 F。',
+    },
+  ],
+])
 const catalog = courses.map(([course, name, topic, time, story, steps], i) => ({
   course,
+  flight: fields.get(course),
   plan: { id: i + 1, name, topic, time, story, steps },
 }))
 async function blueprint(binary, item) {
@@ -330,6 +462,18 @@ async function blueprint(binary, item) {
     !p.universe
   )
     throw Error('演习世界准备失败')
+  if (item.flight) {
+    const v = item.flight
+    const seat = p.stops[0].landing
+    if (
+      seat?.name !== v.body ||
+      seat.pad !== v.pad ||
+      seat.target !== v.target ||
+      seat.sample.name !== v.sample
+    )
+      throw Error('演习简报与当前航标不符。请核对训练资料。')
+    seat.label = v.code + ' ' + v.site
+  }
   return p
 }
 export async function school(game, assets) {
@@ -344,7 +488,7 @@ export async function school(game, assets) {
     assets.set('/yard/' + key, [join(base, 'art', key + '.webp'), 'image/webp'])
   }
   const routes = new Set(catalog.map((x) => '/?yard=' + x.course))
-  for (const course of ['landfall', 'redsalt']) {
+  for (const course of fields.keys()) {
     for (const sky of ['dusk', 'night']) {
       routes.add('/?yard=' + course + '&sky=' + sky)
       const art = course + '-' + sky

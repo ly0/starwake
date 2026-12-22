@@ -8,36 +8,62 @@ import (
 func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop, course string) {
 	t.Helper()
 	site := s.Landing
-	name, sample, units, other := "白鹿径 VI", "光藻簇", 173, 1
-	if course == "redsalt" {
-		name, sample, units, other = "曙光星系 I", "地幔铁", 223, 2
-	}
-	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != sample || site.Name != name || site.Sample.Units != units || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
+	want := map[string]struct {
+		body, sample       string
+		units, pad, target int
+	}{
+		"landfall": {"白鹿径 VI", "光藻簇", 173, 0, 8},
+		"redsalt":  {"曙光星系 I", "地幔铁", 223, 0, 8},
+		"blueice":  {"曙光星系 V", "盐水", 251, 1, 9},
+		"cinder":   {"曙光星系 I-2", "硅酸岩浆", 156, 1, 11},
+		"mare":     {"曙光星系 II", "镜银矿", 248, 1, 11},
+		"coral":    {"曙光星系 III", "漂浮微群", 159, 2, 10},
+	}[course]
+	ports, marks := uint8(1)<<want.pad, uint16(1)<<(want.target-signalSlot)
+	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != want.sample || site.Name != want.body || site.Sample.Units != want.units || site.Pad != want.pad || site.Target != want.target || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
 		t.Fatal("initial assignment", site)
 	}
 	launch := flightCmd(p, "launch", 0)
 	launch.Pulse = 1
+	launch.Slot = want.pad
 	if v := w.Command(p.ID, launch); len(v) > 0 || p.nearFlight == nil {
 		t.Fatalf("launch: %s", v)
 	}
-	phaseBy(t, w, p, "air", 176)
+	flightArrives(t, w, p, "air", 176)
 	radio(w, p, "gear")
 	phaseBy(t, w, p, "ground", 30)
-	radio(w, p, "select", 8)
+	if p.nearFlight.Surface.Site != want.pad {
+		t.Fatal("wrong landing pad")
+	}
+	radio(w, p, "select", want.target)
+	if want.pad != 0 {
+		if p.nearFlight.Err == "" {
+			t.Fatal("assigned sample should require a second leg")
+		}
+		radio(w, p, "course")
+		flightArrives(t, w, p, "air", 270)
+		if v := p.nearFlight; v.Candidate != want.target || v.Err != "" || v.Range > withinField(want.target) {
+			t.Fatalf("wrong survey range %d %s %.1f", v.Candidate, v.Err, v.Range)
+		}
+	}
 	radio(w, p, "scan")
 	steps(w, readFrames)
-	if v := p.nearFlight.Seen; v.Ports != 1 || v.Seen != 32 || v.Handed != 0 || p.Load[site.Sample.ID] != 0 || p.currentFootprint() != (fieldStamp{}) {
+	if v := p.nearFlight.Seen; v.Ports != ports || v.Seen != marks || v.Handed != 0 || p.Load[site.Sample.ID] != 0 || p.currentFootprint() != (fieldStamp{}) {
 		t.Fatal("incomplete geology", v)
 	}
 	radio(w, p, "return")
 	phaseBy(t, w, p, "", 160)
 	mark := p.currentFootprint()
-	if mark != (fieldStamp{site.Way, 1, 1, 32, 32}) || p.Load[site.Sample.ID] != site.Sample.Units {
+	if mark != (fieldStamp{site.Way, 1, ports, marks, marks}) || p.Load[site.Sample.ID] != site.Sample.Units {
 		t.Fatal("not delivered", mark, p.Load)
 	}
 	q := Self{Type: "self", Footprint: mark}
 	if !bytes.Contains(q.packet(true), []byte(`"footprint"`)) {
 		t.Fatal("compact client lost delivery")
+	}
+	other := 1
+	if course == "redsalt" {
+		other = 2
 	}
 	b, ok := bodyAt(site.Sector, other)
 	if !ok || b.orbit() == site.Way {

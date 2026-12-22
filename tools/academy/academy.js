@@ -16,30 +16,8 @@ const query = new URL(location.href).searchParams
 const requested = query.get('yard')
 const watches = one('#skies')
 const lightNames = { day: '白昼', dusk: '暮光', night: '夜航' }
-const surveys = new Map([
-  [
-    'landfall',
-    {
-      body: '白鹿径 VI',
-      site: '雾杉谷',
-      sample: '光藻簇',
-      dusk: '恒星刚落到雾杉谷的山脊后面。沿蓝色弧线对准 A-01，等绿环合拢、仪表确认净空，再放下起落架。',
-      night:
-        '从白鹿径 VI 的夜面进近。蓝弧标出着陆区，琥珀色叉号提示暂缓着陆。等绿环合拢、仪表确认净空后按 F。',
-    },
-  ],
-  [
-    'redsalt',
-    {
-      body: '曙光星系 I',
-      site: '赤盐盆地',
-      sample: '地幔铁',
-      dusk: '恒星沉到岩柱后面。顺着橙红色的坡面飞向 A-01，等平台净空后按 F。着陆后按 L 找到地幔铁。',
-      night: '夜航穿过赤盐盆地。沿蓝色弧线对准 A-01，留意石柱和前方净空。等绿环合拢、仪表确认净空后按 F。',
-    },
-  ],
-])
-let light = surveys.has(requested) && ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
+const surveys = new Map()
+let light = ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
 const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 const message = (e) => {
   one('#notice').hidden = false
@@ -88,6 +66,10 @@ const paths = [
   'M11 3h10m-8 0v9l-9 13 2 4h20l2-4-9-13V3M9 19h14m-8 4h1m3 2h2',
   'M16 3v14m-6-6 6 6 6-6M3 22l6-5m20 5-6-5M3 24q13-8 26 0M7 28h18',
   'M2 27h28M4 27l4-13 5-1 2 14m3 0 2-9h5l3 9M8 13V7l4-4 3 4-2 6m4-3 5 3 7-8',
+  'M16 2v28M4 9l24 14M4 23 28 9M12 5l4 4 4-4M12 27l4-4 4 4M5 14l5-2-1-5M27 18l-5 2 1 5M5 18l5 2-1 5M27 14l-5-2 1-5',
+  'M2 26h28M4 26l8-16 4 3 4-3 8 16M11 14l3 4 3-2 3 4 3-4M16 8V2M11 7 7 3M21 7l4-4',
+  'M25 21A13 13 0 0 1 12 3 13 13 0 1 0 29 20ZM22 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+  'M2 17q3-4 7 0t7 0 7 0 7 0M2 24q3-4 7 0t7 0 7 0 7 0M9 12a7 7 0 0 1 14 0M16 2v1M6 5l2 2M26 5l-2 2',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -164,18 +146,21 @@ function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
   const flight = surveys.get(selected.course)
   if (flight && step < 3) {
-    const { site, sample } = flight
+    const { code, site, sample, target } = flight
+    const marker = sample + ' · ' + num(target - 7)
     const tip = [
       '',
       '正在进近。等登陆舰停在平台上方，看到「净空确认」再按 F。',
       '平台净空确认。按 F 放下起落架，等支脚落稳。',
-      `按 L 打开地图，选 A-01 ${site}，再按 R 引导至平台。`,
-      `选中${sample} · 01 后，关掉地图，在目标附近按 C 采样。`,
+      `按 L 打开地图，选 ${code} ${site}，再按 R 引导至平台。`,
+      `阵列就绪。按 O 观察「${marker}」，按 C 采样，再按 O 返回。`,
       '采样中。保持停驻，等测绘站确认。',
       '等待登陆舰与母舰会合。升轨完成后还要交接样品。',
-      `点「任务面板」重新出动，选 A-01 ${site} 并点「引导进近」。`,
+      `点「任务面板」重新出动，选 ${code} ${site} 并点「引导进近」。`,
       '正在落地。支脚承重后就能采样。',
-      `离开样区了。按 L 选「${sample} · 01」，再按 R 飞回采样点。`,
+      `按 L 选「${marker}」。关地图，按 R 飞向采样点。`,
+      '引导飞行中。等待「阵列就绪」，再按 O 观察样本。',
+      `已选「${marker}」。关地图，按 R 起飞，等阵列就绪。`,
     ][route]
     if (tip) steps[step] = tip
   }
@@ -410,6 +395,7 @@ try {
   sessionStorage.yardSeat = ticket
   const session = await api('/session')
   catalog = session.catalog
+  for (const c of catalog) if (c.flight) surveys.set(c.course, c.flight)
   render()
   pick(catalog.find((c) => c.course === requested) || catalog[0])
   if (session.active) show(session.active)

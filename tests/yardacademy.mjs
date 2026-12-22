@@ -83,14 +83,14 @@ try {
         p.url(),
       )
         ? '#services [data-act=gunPost]'
-        : [link('landfall'), link('redsalt')].includes(p.url())
+        : atField()
           ? '#sw-landing.da-ready'
           : [link('undertow'), link('cordon')].includes(p.url())
             ? '#world'
             : '#dialog[open] #content',
     )
     const light = await game.evaluate(() => sessionStorage.swFieldLight || 'day')
-    assert.equal(light, [link('landfall'), link('redsalt')].includes(p.url()) ? sky : 'day')
+    assert.equal(light, atField() ? sky : 'day')
     return game
   }
   const click = async (f, cmd, word) => {
@@ -106,17 +106,29 @@ try {
   }
   const sky = process.argv.find((k) => k.startsWith('--sky='))?.slice(6) || 'day'
   assert.ok(['day', 'dusk', 'night'].includes(sky))
-  const isFlight = (k) => k === 'landfall' || k === 'redsalt'
+  const fields = new Map([
+    ['landfall', { body: '白鹿径 VI', pad: 0, site: '雾杉谷', target: 8, sample: '光藻簇', units: 173 }],
+    ['redsalt', { body: '曙光星系 I', pad: 0, site: '赤盐盆地', target: 8, sample: '地幔铁', units: 223 }],
+    ['blueice', { body: '曙光星系 V', pad: 1, site: '白夜谷', target: 9, sample: '盐水', units: 251 }],
+    [
+      'cinder',
+      { body: '曙光星系 I-2', pad: 1, site: '炽川地堑', target: 11, sample: '硅酸岩浆', units: 156 },
+    ],
+    ['mare', { body: '曙光星系 II', pad: 1, site: '静海台地', target: 11, sample: '镜银矿', units: 248 }],
+    ['coral', { body: '曙光星系 III', pad: 2, site: '羽鲸湾', target: 10, sample: '漂浮微群', units: 159 }],
+  ])
+  const isFlight = (k) => fields.has(k)
+  const atField = () => [...fields.keys()].some((k) => p.url() === link(k))
   const link = (k) => origin + '/?yard=' + k + (isFlight(k) && sky !== 'day' ? '&sky=' + sky : '')
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 25)
+    assert.equal(await p.locator('#courses button').count(), 29)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      25,
+      29,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -173,7 +185,23 @@ try {
             assert.equal(await f.evaluate(() => localStorage.swTrialSky), undefined)
             assert.equal(await p.evaluate(() => localStorage.swTrialSky), undefined)
             await f.waitForSelector('[data-air-forecast]:text("骤雨")')
-          } else assert.equal(await weather.count(), 0)
+            const below = f.locator('[data-air-forecast]')
+            assert.equal(await below.textContent(), '高空无降水 · 地表骤雨')
+            await weather.selectOption('flurry')
+            await f.waitForSelector('[data-air-forecast]:text("地表大雪")')
+            assert.equal(await below.textContent(), '高空无降水 · 地表大雪')
+          } else {
+            assert.equal(course, 'redsalt')
+            assert.equal(await weather.inputValue(), 'auto')
+            assert.equal(await weather.locator('option[value="squall"]').count(), 0)
+            assert.equal(await weather.locator('option[value="flurry"]').count(), 0)
+            await weather.selectOption('gust')
+            await f.waitForSelector('[data-air-forecast]:text("浓沙幕")')
+            assert.equal(await f.evaluate(() => sessionStorage.swTrialDust), 'gust')
+            assert.equal(await f.evaluate(() => sessionStorage.swTrialSky), undefined)
+            assert.equal(await f.evaluate(() => localStorage.swTrialDust), undefined)
+            assert.equal(await p.evaluate(() => localStorage.swTrialDust), undefined)
+          }
           const control = f.locator('.da-manual select[data-land-preload]')
           assert.equal(await control.inputValue(), mode)
           const lighting = f.locator('.da-manual select[data-land-light]')
@@ -198,7 +226,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 25)
+      assert.equal(status.workshops, 29)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -239,8 +267,13 @@ try {
           'cast',
           'redsalt',
           'balance',
+          'blueice',
           'break',
+          'cinder',
           'silence',
+          'mare',
+          'cast',
+          'coral',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -271,8 +304,7 @@ try {
                 'cordon',
                 'cask',
                 'retort',
-                'landfall',
-                'redsalt',
+                ...fields.keys(),
                 'salvage',
               ].includes(course))
           )
@@ -451,8 +483,7 @@ try {
             'cordon',
             'cask',
             'retort',
-            'landfall',
-            'redsalt',
+            ...fields.keys(),
             'salvage',
             'furnace',
           ]
@@ -466,7 +497,11 @@ try {
           await act('close')
           await p.click('#panel')
           await f.waitForSelector('#sw-landing.da-ready [data-air=launch]:enabled')
-          assert.match(await f.innerText('.da-captioning'), k === 'redsalt' ? /曙光星系 I/ : /白鹿径 VI/)
+          const { body, pad, site, target, sample, units } = fields.get(k)
+          assert.equal(await f.innerText('.da-captioning h2'), body)
+          const initial = f.locator('.da-prep .da-way[aria-current=true]')
+          assert.equal(await initial.getAttribute('data-fix'), String(pad))
+          assert((await initial.innerText()).includes(site))
           assert(await f.isVisible('.da-approach-note'))
           await act('launch')
           await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 50000 })
@@ -484,23 +519,43 @@ try {
           assert.equal(room.live, before)
           await f.waitForSelector('#sw-landing[data-phase=ground]')
           await f.locator('#sw-landing [data-air=map]:visible').first().click()
-          await f.click('.da-waylist [data-fix="8"]')
-          await f.waitForSelector('.da-waylist [data-fix="8"][aria-current=true]')
+          const marker = '.da-waylist [data-fix="' + target + '"]'
+          assert((await f.innerText(marker)).includes(sample))
+          await f.click(marker)
+          await f.waitForSelector(marker + '[aria-current=true]')
           await shot(k + '-map')
           await act('hide')
+          if (pad !== 0) {
+            await p.waitForSelector('#metrics:text("引导飞行")')
+            await p.keyboard.press('r')
+            await p.waitForSelector('#metrics:text("飞往采样点")')
+            await p.waitForSelector('#metrics:text("阵列就绪")', { timeout: 56000 })
+            await f.waitForSelector('#sw-landing[data-phase=air]')
+            assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+            await shot(k + '-arrive')
+            await p.keyboard.press('o')
+            await f.waitForSelector('.da-watching')
+            assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+            await shot(k + '-observe')
+          }
           await p.keyboard.press('c')
           await p.waitForSelector('#metrics:text("采样中")')
           assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
           await shot(k + '-read')
+          if (pad !== 0) {
+            await p.waitForTimeout(725)
+            await shot(k + '-slice')
+          }
           await state(2)
+          if (pad !== 0) {
+            await p.keyboard.press('o')
+            await f.waitForSelector('.da-watching', { state: 'hidden' })
+          }
           await act('return')
           await f.waitForSelector('#sw-landing[data-phase=climb]')
           assert.equal(await p.getAttribute('#stage', 'data-progress'), '2')
           await state(3, 40000)
-          assert.match(
-            await p.innerText('#metrics'),
-            k === 'redsalt' ? /地幔铁 × 223 已入舱/ : /光藻簇 × 173 已入舱/,
-          )
+          assert.match(await p.innerText('#metrics'), new RegExp(sample + ' × ' + units + ' 已入舱'))
           await f.waitForSelector('#deep-card [data-act=landingDesk]')
         } else if (k === 'dew') {
           const primary = f.locator('.dg-node').first()

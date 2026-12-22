@@ -21,7 +21,7 @@ import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './geodesy.js'
 import { hasSand, windSkies, sandReport } from './wadi.js'
-import { hasRain, trialSkies, rainfallLabel, localOutlook } from './rainfield.js'
+import { hasRain, trialSkies, rainfallLabel, localOutlook, atAltitude } from './rainfield.js'
 import { exerciseSky } from './fieldsky.js'
 import { flightBuffer } from './flightbuffer.js'
 import { acceptsControls, flightHold } from './flightprogram.js'
@@ -135,7 +135,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (page === 'help') {
       const info = el('[data-air-forecast]')
-      const value = conditions.sand ? sandReport(conditions, true) : localOutlook(conditions)
+      let value
+      if (conditions.sand) value = sandReport(conditions, true)
+      else if (conditions.above && state.at) {
+        const below = atAltitude(conditions, view.c.level(state.at))
+        const surface = below.above ? '无降水' : rainfallLabel(below.falling, below.dim, below.cold)
+        value = '高空无降水 · 地表' + surface
+      } else value = localOutlook(conditions)
       if (info && info.textContent !== value) info.textContent = value
     }
   }
@@ -497,7 +503,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
     waiting = false
     const first = !plan
     const training = window.parent !== window && sessionStorage.swGuest
-    plan = training ? exerciseSky(m, sessionStorage.swFieldLight) : m
+    const brief = training && s.trainingField
+    const pad =
+      brief && brief.way === seat.way && brief.sector === seat.sector && m.chart.sites[brief.pad]
+        ? brief.pad
+        : 0
+    plan = training ? exerciseSky(m, sessionStorage.swFieldLight, pad) : m
     const sand = hasSand(plan.chart)
     if ((sand || hasRain(plan.chart)) && Number.isFinite(m.weatherMS)) {
       const saved = training && (sand ? sessionStorage.swTrialDust : sessionStorage.swTrialSky)
@@ -507,7 +518,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     } else weather = null
     const c = plan.chart
     if (first) {
-      slot = available(m, 0) ? 0 : 3
+      slot = available(m, pad) ? pad : 3
       hangar = preview(c)
       el('.da-captioning').innerHTML =
         `<div><span>${icon('lift', 21)} 行星考察　/　${typeOf(c)}</span><h2>${esc(c.name)}</h2>
