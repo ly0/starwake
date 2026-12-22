@@ -245,7 +245,8 @@ func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 	rise := coastBlend((d-705)/1378) * (1 - coastBlend((d-7050)/4387))
 	if c.Terrain == 0 {
 		// A flooded caldera with discontinuous basalt islets and shelves.
-		bay := coastBlend((d-348)/503) * (1 - coastBlend((d-1778)/1855))
+		surge := coastBlend((d-348)/229) * (173*small + 69*fine)
+		bay := coastBlend((d-348+surge)/503) * (1 - coastBlend((d-1778)/1855))
 		basin := -54 + 52*coast + 32*small + 14*fine
 		h = mixHeight(h, basin, bay)
 		h -= coastBlend((d-1413)/727) * (1 - coastBlend((d-4529)/3932)) * 93
@@ -292,6 +293,15 @@ func (c *descentChart) baseRelief(p axis3) float64 {
 		corrugation := basalt(c.Seed+21, p, 333)*84 + basalt(c.Seed+22, p, 73)*9
 		h = mixHeight(h, around+corrugation*coastBlend((d-122)/374), 1-coastBlend((d-209)/1190))
 		h = mixHeight(h, around, 1-coastBlend((d-104)/106))
+		if c.Terrain == 0 && d > 162 && d < 819 {
+			plate := basalt(c.Seed+2171, p, 239)
+			branch := basalt(c.Seed+2172, p, 108)
+			vein := basalt(c.Seed+2173, p, 47)
+			rib := 1 - coastBlend(math.Abs(plate+.23*branch+.078*vein)/.418)
+			spur := basalt(c.Seed+2174, p, 341)
+			crest := coastBlend((d-162)/208) * (1 - coastBlend((d-407)/412))
+			h += crest * (rib*(66+37*spur) + 47*branch + 22*vein + 123*spur - 9)
+		}
 		// On dry worlds the basin already slopes away at 117 m. Waiting
 		// for the island shoreline cuts a circular cliff into that slope.
 		if d > 348 || (c.Terrain == 5 && d > desertBasinStart) {
@@ -309,7 +319,20 @@ func (c *descentChart) baseRelief(p axis3) float64 {
 		if i == 0 {
 			span = 196
 		}
-		h = mixHeight(h, c.Samples[i].H, 1-coastBlend((d-31)/span))
+		// Preserve the level coring apron and taper the erosion completely
+		// before the outer boundary, including on the steep inland shore.
+		bench := c.Samples[i].H
+		w := (d - 31) / span
+		if c.Terrain == 0 && i > 0 && w > 0 {
+			t := coastBlend(w) * (1 - coastBlend(w))
+			point := basalt(c.Seed+2157, p, 175)
+			rib := basalt(c.Seed+2158, p, 63)
+			cut := basalt(c.Seed+2159, p, 24)
+			reach := 1 - coastBlend((math.Abs(h-bench)-94)/181)
+			w += t * (1.14*point + .61*rib + .219*cut) * reach
+			h += t * (46*point + 66*rib + 24*cut)
+		}
+		h = mixHeight(h, bench, 1-coastBlend(w))
 	}
 	// A graded survey track connects the first coring rig to the port.
 	// Keep the line of sight clear, even from the parked vehicle.

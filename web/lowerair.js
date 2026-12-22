@@ -158,6 +158,11 @@ vec3 landTint(float h,vec3 img,vec4 map,vec2 uv){
     vec3 land=mix(vec3(.15,.278,.179),vec3(.40,.435,.243),map.b*.85);
     land=mix(land,vec3(.59,.49,.35),smoothstep(303.,739.,h));
     land=mix(land,vec3(.96,.947,.887),smoothstep(739.,1420.,h));
+    if(kind==0.){
+       sea=mix(sea,vec3(.11,.479,.46),smoothstep(-67.,0.,h)*.63);
+       land=mix(vec3(.097,.224,.143),vec3(.379,.464,.198),map.b);
+       land=mix(land,vec3(.347,.251,.183),.63*smoothstep(437.,1130.,h));
+    }
     col=mix(sea*(.84+.23*rock),land*(.63+.55*rock),smoothstep(-13.,56.,h));
  }else if(kind==2.){
     col=mix(vec3(.11,.093,.088),vec3(.49,.359,.27),rock*.59);

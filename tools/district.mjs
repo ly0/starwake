@@ -82,7 +82,7 @@ export async function makeDistrict({
     return excess
   }
   let largest = Infinity
-  for (let pass = 0; pass < 512 && largest > 0.02; pass++) {
+  for (let pass = 0; pass < 8192 && largest > 0.02; pass++) {
     largest = 0
     for (let i = 0; i < field.length; i++) {
       const p = pass % 2 ? field.length - 1 - i : i,

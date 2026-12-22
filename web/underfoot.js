@@ -259,7 +259,11 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
      vec3 turf=mix(vec3(.165,.277,.206),vec3(.47,.532,.267),smoothstep(-.19,.98,bed.y*.56+longWave*.72+bed.w*.48));
      float edge=smoothstep(-.6,.58,bed.y+bed.w*.19);
      turf=mix(vec3(.521,.448,.294),turf,.51+edge*.49);
-     if(kind==0.)turf=mix(turf,vec3(.198,.385,.245),.29);
+     if(kind==0.){
+        float grove=smoothstep(-.148,.766,bed.y*.83+.53*longWave+.31*bed.w);
+        turf=mix(vec3(.078,.197,.13),vec3(.447,.56,.214),grove);
+        turf*=.76+.37*veins+.19*bed.z;
+     }
      turf=mix(turf,vec3(.375,.317,.218),smoothstep(.554,.76,veins)*.78);
      vec3 strand=mix(vec3(.55,.453,.315),vec3(.836,.759,.579),ramp(h*.21+w*.33));
      float grown=smoothstep(4.,14.,h+bed.z*11.+(longWave-.5)*5.);
@@ -372,9 +376,18 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     float detail=path*(1.-smoothstep(3660.,7520.,observer));
     vec3 mantle=mix(vec3(.23,.278,.166),vec3(.454,.427,.319),ramp(veins*.64+.024+.17*bed.w));
     vec3 scree=mix(vec3(.357,.39,.418),vec3(.497,.431,.357),ramp(.34+.57*talus+bed.w*.48));
+    if(kind==0.){
+       float tuff=smoothstep(.28,.72,veins*.63+.31*joint+.38*bed.w+.11*talus);
+       vec3 basalt=mix(vec3(.217,.177,.157),vec3(.474,.35,.25),tuff);
+       float ridges=clamp(.22*bed.y+.27*bed.z+.38*veins+.24*joint+.25*longWave,0.,1.);
+       vec3 forest=mix(vec3(.084,.196,.127),vec3(.346,.461,.193),ridges);
+       float fall=smoothstep(.24,.52,slope+bed.w*.17-.24*(veins-.41)+.13*(joint-.51));
+       scree=mix(forest,basalt,fall);
+       mantle=mix(forest,vec3(.59,.426,.256),.21*talus*(1.-ridges));
+    }
     vec3 stone=mix(mantle,scree,exposed);
     float cover=detail*smoothstep(3.,12.,h);
-    pigment=mix(pigment,stone,cover*mix(.22,.62,exposed));
+    pigment=mix(pigment,stone,cover*(kind==0.?mix(.47,.935,exposed):mix(.22,.62,exposed)));
     pigment*=mix(vec3(1.),veinsOfRock.color,detail);
     rough=mix(rough,veinsOfRock.rough,detail);
     scanned=veinsOfRock.tilt*detail;
@@ -411,7 +424,7 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   float occlude=1.-.12*smoothstep(.59,.8,veins);
   pigment*=minerals*occlude;
   if(kind==7.||kind==0.)pigment*=mix(1.,.69,smoothstep(-.39,-.15,bed.y)*smoothstep(180.,1060.,length(vViewPosition))*(1.-chalk));
-  if(kind==7.||kind==0.){
+  if(kind==7.){
     // Wind strips the sharp ribs. Discontinuous patches of old blue
     // ice border the windward rock, with finer fans of fresh snow in
     // the shelter of the crest. All break-up is in terrain metres.

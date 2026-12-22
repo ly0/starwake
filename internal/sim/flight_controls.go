@@ -338,6 +338,20 @@ func (e *nearFlight) climbPace(east, north, speed, prior float64) float64 {
 			arc += flightSpan
 			q := e.At.offsetMeters(arc*sn, arc*cs, c.Radius)
 			_, level, _ := c.floor(q)
+			// A summit under a wing can carry trees whose crowns extend
+			// beyond the flight envelope. Probe both sides of the near
+			// corridor before the full collision sweep has to intervene.
+			if (c.Terrain == 0 || c.Terrain == 7) && t <= 1.38 && e.Height < 890 && level+209 > e.Height {
+				for _, hand := range [...]float64{-1., 1.} {
+					reach := hand * (flightSpan + 6)
+					wing := e.At.offsetMeters(arc*sn+reach*cs, arc*cs-reach*sn, c.Radius)
+					_, high, _ := c.floor(wing)
+					level = max(level, high)
+				}
+				if level < 690 {
+					level += 37
+				}
+			}
 			rise := level - e.Height + margin
 			if rise <= 0 {
 				continue

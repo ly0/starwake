@@ -4,6 +4,7 @@
 import { reliefField as alpine } from './cirques.js'
 import { mesaField } from './mesas.js'
 import { iceField } from './icefall.js'
+import { coastField } from './pali.js'
 import { polarField } from './shackleton.js'
 import { craterField } from './caldera.js'
 import {
@@ -36,6 +37,91 @@ function joints(seed, x, y) {
     ? west + a * (east - west) + (b - a) * (jitter(key + 0x6ad75239) - west)
     : west + b * (east - west) + (a - b) * (jitter(key + 0x1f123bb5) - west)
 }
+// The shore and its submarine terrace come from the same survey.
+// Keep the three approaches in one local east/north chart. Each headland
+// faces its own strait; the old island, stream and port remain at the core.
+function strand(seed, site, e, n, d, home, region, coast, small, fine, high, grain) {
+  const turn = (((seed >>> 9) & 31) + 6 * site + 27) * 0.19634954084936207
+  const along = e * sin(turn) + n * cos(turn)
+  const side = e * cos(turn) - n * sin(turn)
+  const dx = [334, 392, 432][site] + ((seed & 15) - 7) * 1.11
+  const dy = [352, 321, 277][site] + (((seed >>> 14) & 15) - 7) * 1.6
+  const plait = joints(seed + 2147, 0.00297 * along - 0.00191 * side, 0.00338 * side)
+  const crack = joints(seed + 2148, 0.0083 * along + 0.0031 * side, 0.0123 * side - 0.00134 * along)
+  const fault = joints(seed + 2149, 0.0203 * along, 0.0219 * side)
+  const breakline = 0.85 * plait + 0.19 * crack + 0.077 * fault
+  const head = along + 0.45 * side + 111 * coast + 57 * small
+  const water = -max(5.2, 38 + region * 37 + coast * 21 + small * 6) - smooth((d - 2304) / 2876) * 192
+  // Shoals on the seaward side of the bay. The reef never entirely
+  // closes: one passage cuts across the bank, another along its axis.
+  const oval = d + 0.127 * side + 0.37 * along + 121 * coast + 63 * small + 18 * fine + 11 * plait
+  const run = abs(oval - 1731 - 119 * region)
+  const reach = 1 - smooth((run - 41) / 384)
+  const crown = 1 - smooth((run - 12) / 86)
+  const opening =
+    smooth((abs(side + 204 + 84 * small) - 52) / 196) * smooth((abs(head + 653 + 98 * small) - 57) / 155)
+  const shelf = 1 - smooth((oval - 1623) / 566)
+  const lagoon = -13.9 + 5.71 * plait + 3.7 * small + 4.2 * fine
+  const trench = mix(water, lagoon, shelf)
+  const gap = 3.86 * small + 1.78 * fine + 2.91 * plait + 1.62 * high + 0.463 * grain + 0.847 * crack
+  const reef = mix(trench, -6.71 + gap + 4.69 * crown, reach * opening)
+  const grid = coastField()
+  const fwd = along * 0.066 + region * 5.71 + small * 1.62 + breakline * 0.573
+  const arc = side * 0.066 + coast * 6.11 + fine * 0.96 + crack * 0.16
+  const x = dx + 0.546 * fwd + 0.838 * arc
+  const y = dy + 0.838 * fwd - 0.546 * arc
+  const ledge = cirque(x, y, grid)
+  const dry = smooth((ledge + 4) / 73)
+  const seam = smooth((x - 169) / 99) * smooth((y - 195) / 91) * (1 - smooth((x - 697) / 76))
+  const cape =
+    seam *
+    smooth((along - 173 + 347 * coast + 48 * small) / 791) *
+    (1 - smooth((abs(side) - 2079 - 461 * region) / 1781))
+  const spine = smooth((abs(plait + 0.29 * crack) - 0.048) / 0.48)
+  const flutes = 7.13 * crack + 7.81 * plait + 17 * (spine - 0.824) + 4.63 * high + 2.16 * grain
+  const bed = ledge + dry * (small * 18.4 + fine * 12.86 + flutes) + 0.39 * gap
+  const main = mix(reef, bed, cape)
+  // Two coastal stacks, cut from separate folds of the same heights.
+  const sx = side + 1583 + 188 * coast
+  const sy = along + 1028 + 312 * region
+  const bay = sx + 0.471 * sy + 219 * small + 89 * fine + 42 * plait + 9 * crack
+  const point = sqrt(bay * bay + 0.318 * sy * sy) + 91 * region + 18 * high
+  const west = 1 - smooth((point - 137) / 713)
+  const tx = side - 2783 - 217 * coast
+  const ty = along + 1267 - 286 * small
+  const spur = ty - 0.241 * tx + 316 * small + 71 * fine + 85 * plait + 23 * crack
+  const toe = sqrt(0.329 * tx * tx + spur * spur) + 191 * region + 21 * high
+  const east = 1 - smooth((toe - 256) / 1024)
+  const wave = cirque(514 + 0.185 * sx + 8.2 * small, 524 - 0.149 * sy + 4.7 * fine, grid)
+  const rift = cirque(312 + 0.113 * tx + 7 * region, 577 + 0.162 * ty + 4.9 * plait, grid)
+  // Break up the ridge itself, including where a spur meets the sea.
+  const ribs = abs(bay + 94 * plait + 21 * crack - 0.166 * sy)
+  const notch = abs(spur + 173 * plait - 46 * crack + 0.342 * tx)
+  const gouge = 19.1 * crack + 33 * plait + 9.18 * fault + flutes
+  const reefTop = 0.308 * wave + gouge - 91 - 0.221 * ribs + 81 * (1 - smooth(ribs / 95))
+  const headland = mix(main, reefTop, west)
+  const pillar = 0.539 * rift + gouge - 103 - 0.258 * notch + 107 * (1 - smooth(notch / 194))
+  const silhouette = mix(headland, pillar, east)
+  const coastHeight = fluting(seed, e, n, silhouette, 0.573 + spine * 0.31, high, grain, ledge)
+  const blend = smooth((d - 741) / 628) * (1 - smooth((d - 6816) / 4548))
+  // Two intersecting lava dikes run out from the old caldera.
+  // They taper at the waterline and leave the base and its track clear.
+  const rim = side + 0.57 * along - 139 * small - 38 * plait - 21 * fine - 8 * crack
+  const eastWall = along - 0.263 * side + 73 * small + 47 * plait + 12 * crack
+  const sill = 1 - smooth((abs(rim) - 13) / 221)
+  const notchWall = 1 - smooth((abs(eastWall) - 5) / 148)
+  const dike =
+    sill * (117 + 43 * small) +
+    notchWall * 79 +
+    55 * plait +
+    42 * fine +
+    15 * crack +
+    5.8 * fault +
+    9.1 * high
+  const core = smooth((d - 370) / 178) * (1 - smooth((d - 683) / 528))
+  return mix(home + core * dike, coastHeight, blend)
+}
+
 function fluting(seed, u, v, h, exposure, high, grain, comb) {
   if (h <= 330) return h
   const weight = smooth((h - 330) / 384) * exposure
@@ -682,7 +768,8 @@ export class Crust {
     const relief = (0.54 * wall + 0.38 * core + 0.07 * small + 0.038 * fine) * (0.23 + peak * 0.93)
     let rise = smooth((d - 705) / 1378) * (1 - smooth((d - 7050) / 4387))
     if (this.terrain === 0) {
-      const bay = smooth((d - 348) / 503) * (1 - smooth((d - 1778) / 1855))
+      const surge = smooth((d - 348) / 229) * (173 * small + 69 * fine)
+      const bay = smooth((d - 348 + surge) / 503) * (1 - smooth((d - 1778) / 1855))
       h = mix(h, -54 + 52 * coast + 32 * small + 14 * fine, bay)
       h -= smooth((d - 1413) / 727) * (1 - smooth((d - 4529) / 3932)) * 93
     } else if (this.terrain === 7) h += rise * (small * 147 + fine * 40 - 157)
@@ -774,7 +861,10 @@ export class Crust {
         this.terrain === 7 ? grade : max(old * 0.23, grade),
         valley,
       )
-      return min(2690, fluting(s, u, v, height, exposure, high, grain, comb))
+      const home = fluting(s, u, v, height, exposure, high, grain, comb)
+      if (this.terrain === 0 && d > 370 && d < 11364)
+        return min(2690, strand(s, site, e, n, d, home, region, coast, small, fine, high, grain))
+      return min(2690, home)
     }
     return min(2690, h + scale * rise * relief)
   }
@@ -803,6 +893,15 @@ export class Crust {
         rockNoise(this.seed + 21, x, y, z, 333) * 84 + rockNoise(this.seed + 22, x, y, z, 73) * 9
       h = mix(h, around + corrugation * smooth((d - 122) / 374), 1 - smooth((d - 209) / 1190))
       h = mix(h, around, 1 - smooth((d - 104) / 106))
+      if (this.terrain === 0 && d > 162 && d < 819) {
+        const plate = rockNoise(this.seed + 2171, x, y, z, 239)
+        const branch = rockNoise(this.seed + 2172, x, y, z, 108)
+        const vein = rockNoise(this.seed + 2173, x, y, z, 47)
+        const rib = 1 - smooth(abs(plate + 0.23 * branch + 0.078 * vein) / 0.418)
+        const spur = rockNoise(this.seed + 2174, x, y, z, 341)
+        const crest = smooth((d - 162) / 208) * (1 - smooth((d - 407) / 412))
+        h += crest * (rib * (66 + 37 * spur) + 47 * branch + 22 * vein + 123 * spur - 9)
+      }
       // The dry basin starts inside the 348 m shoreline used by islands.
       if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z, i, hit)
     }
@@ -810,7 +909,20 @@ export class Crust {
       const f = nearSquared(this.cores[i], x, y, z)
       if (f > 485 * 485) continue
       const d = sqrt(f)
-      h = mix(h, this.chart.samples[i].h, 1 - smooth((d - 31) / (i === 0 ? 196 : 454)))
+      // Keep the coring rig's flat apron. Outside it, curve individual
+      // fingers of the islet and vary the crest as well as the waterline.
+      const bench = this.chart.samples[i].h
+      let w = (d - 31) / (i === 0 ? 196 : 454)
+      if (this.terrain === 0 && i > 0 && w > 0) {
+        const t = smooth(w) * (1 - smooth(w))
+        const point = rockNoise(this.seed + 2157, x, y, z, 175)
+        const rib = rockNoise(this.seed + 2158, x, y, z, 63)
+        const cut = rockNoise(this.seed + 2159, x, y, z, 24)
+        const reach = 1 - smooth((abs(h - bench) - 94) / 181)
+        w += t * (1.14 * point + 0.61 * rib + 0.219 * cut) * reach
+        h += t * (46 * point + 66 * rib + 24 * cut)
+      }
+      h = mix(h, bench, 1 - smooth(w))
     }
     if (nearSquared(this.pads[0], x, y, z) < 550 * 550) {
       const a = this.pads[0],
@@ -871,6 +983,10 @@ function feature(c, p, k) {
     if (h >= water - 5 && h < water + 15 && (h < water + 4 || a > 0.27)) {
       if (water > 0 && h < water - 1.4) return
       if (a > 0.87) return
+      if (c.terrain === 0 && water === 0) {
+        const ledge = rockNoise(c.seed + 2163, ...v, 136)
+        if (a > 0.27 + 0.54 * ledge + 0.016 * h) return
+      }
       rise = 1.73 + b * b * 6.47
       width = rise * (1.48 + 0.34 * jitter(k + 65))
       return { at: p, kind: 0, h, rise, width, salt: k }

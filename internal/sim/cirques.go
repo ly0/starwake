@@ -78,7 +78,11 @@ func (c *descentChart) highlands(p axis3, site int, old, d, rise, region, coast,
 		b := a - math.Floor(a)
 		near = max(old*.2, old+wear*(comb*.071+fine*21+tooth+(coastBlend((b-.22)/.41)-b)*37-old*.368*rise))
 	}
-	return fluting(c.Seed, u, v, mixHeight(near, grade, valley), exposure, high, grain, comb)
+	home := fluting(c.Seed, u, v, mixHeight(near, grade, valley), exposure, high, grain, comb)
+	if c.Terrain == 0 && d > 370 && d < 11364 {
+		return strand(c.Seed, site, q.dot(east), q.dot(north), d, home, region, coast, small, fine, high, grain)
+	}
+	return home
 }
 
 // The district axes stay fixed as the camera moves. Interpolate the

@@ -47,6 +47,12 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 			if u > .87 {
 				return solidFeature{}, false
 			}
+			if c.Terrain == 0 && water == 0 {
+				ledge := basalt(c.Seed+2163, p, 136)
+				if u > .27+.54*ledge+.016*h {
+					return solidFeature{}, false
+				}
+			}
 			rise = 1.73 + v*v*6.47
 			width = rise * (1.48 + .34*plateRandom(k+65))
 			return solidFeature{at, 0, h, rise, width, k}, true
