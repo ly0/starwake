@@ -50,6 +50,7 @@ type wildTrack struct {
 	Speed  float64    `json:"speed"`
 	Pitch  float64    `json:"pitch,omitempty"`
 	Bank   float64    `json:"bank,omitempty"`
+	Power  float64    `json:"power,omitempty"`
 	Stroke float64    `json:"stroke,omitempty"`
 	Curl   float64    `json:"curl,omitempty"`
 	Breath float64    `json:"breath,omitempty"`
@@ -130,7 +131,7 @@ func seedBiosphere(c *descentChart) *biosphere {
 			if kind == shoalFin {
 				school = c.shoalWater(site, anchor)
 			}
-			if kind == glideRay {
+			if kind == glideRay || kind == sailBird {
 				ridge = flightHeights(c, anchor)
 			}
 			for j := range []int{5, 6, 3, 7, 2, 5}[kind] {
@@ -153,12 +154,20 @@ func seedBiosphere(c *descentChart) *biosphere {
 					b.units = append(b.units, v)
 					continue
 				}
+				if kind == sailBird {
+					v.Power = .085
+					v.Stroke = turn
+				}
 				step := 8.
 				if kind == wakeWhale {
 					step = 49
 				}
-				if kind == glideRay || kind == sailBird {
+				if kind == glideRay {
 					step = 33
+				} else if kind == sailBird {
+					// Leave room to bank even when a pilot startles a
+					// pair before it has accelerated to cruising speed.
+					step = 63
 				}
 				offset := float64(j) * step
 				for attempt := range 96 {
@@ -215,21 +224,8 @@ func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
 			return false
 		}
 		a.Height = h
-	case glideRay:
+	case glideRay, sailBird:
 		a.Height = a.soar(c, q, y, t)
-	case sailBird:
-		next := y + 119 + 35*math.Sin(.37*t+a.tide) + a.tide*8
-		if a.Height > 0 {
-			// Look ahead before crossing a steep saddle.
-			sn, cs := math.Sincos(a.Yaw)
-			for k := 1; k <= 4; k++ {
-				d := float64(k) * 42
-				_, ridge, _ := c.floor(q.offsetMeters(d*sn, d*cs, c.Radius))
-				next = max(next, ridge+102-d*.38)
-			}
-			next = max(y+67, a.Height+airLimit(next-a.Height, 10.2))
-		}
-		a.Height = next
 	}
 	a.At = q
 	return true
@@ -280,10 +276,18 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 			continue
 		}
 		rangeHome, dir := u.At.fix(u.home, b.world.Radius)
-		dir += math.Pi * .54
 		cruise := []float64{28, 7, 9, 1.3, 2.35, 37}[u.Kind]
-		dir += .38 * math.Sin(t*.46+u.tide)
-		dir -= min(1.37, rangeHome/u.reach) * 1.12
+		if u.Kind == sailBird {
+			// Cross the moving band of lift in broad arcs. The bearing to
+			// home is close to perpendicular when on the target contour.
+			// A slight outward bias during the turn counters chord drift.
+			band := .66 + .155*math.Sin(.129*t+u.tide) + .069*math.Sin(.236*t-u.tide)
+			dir += math.Pi*.5 + 1.83*(band-rangeHome/u.reach)
+		} else {
+			dir += math.Pi * .54
+			dir += .38 * math.Sin(t*.46+u.tide)
+			dir -= min(1.37, rangeHome/u.reach) * 1.12
+		}
 		u.State = browsing
 		if u.Kind == glideRay || u.Kind == sailBird {
 			u.State = soaring
@@ -354,13 +358,13 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 			_, dir = u.At.fix(u.home, b.world.Radius)
 			cruise = max(cruise, 6.)
 		}
-		if u.Kind == glideRay {
+		if u.Kind == glideRay || u.Kind == sailBird {
 			group = append(group, airMove(u, b.world.Radius))
 		}
 		turn := math.Atan2(math.Sin(dir-u.Yaw), math.Cos(dir-u.Yaw))
 		u.Yaw = wrapped(u.Yaw + max(-.24, min(.24, turn)))
 		u.Speed += (cruise*(.63+.37*u.scale) - u.Speed) * .18
-		if u.Kind == glideRay {
+		if u.Kind == glideRay || u.Kind == sailBird {
 			continue
 		}
 		sn, cs := math.Sincos(u.Yaw)

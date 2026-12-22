@@ -14,30 +14,47 @@ func skyDistance(a0, a1, b0, b1 axis3) float64 {
 	return p.add(v.mul(max(0., r))).length()
 }
 
-func TestWindrayFlock(t *testing.T) {
+func TestWindrayFlock(t *testing.T) { checkSkyFlock(t, 0, glideRay, 12) }
+func TestPinionFlock(t *testing.T)  { checkSkyFlock(t, 7, sailBird, 12) }
+
+func checkSkyFlock(t *testing.T, terrain, kind, count int) {
+	coasting, active, beats := 0, 0, 0
+	clearRun, steep, tight := 0, 0, 0
 	tested, alarms, brakes, checks := 0, 0, 0, 0
 	start := 99.
 	var climb, bump, maxSlope float64
 	clear := math.Inf(1)
 	var bank, pitch, rollRate, climbRate float64
 	closest, turn, loss, slowest := 1.e9, 0., 0., 1.e9
-	for id := 0; id < SectorCount && tested < 12; id++ {
+	for id := 0; id < SectorCount && tested < count; id++ {
 		for _, s := range skySurvey(id) {
-			if s.Index == 0 || s.Moon != 0 || s.Terrain != 0 || tested >= 12 {
+			if s.Index == 0 || s.Moon != 0 || int(s.Terrain) != terrain || tested >= count {
 				continue
 			}
 			c := airChart(s)
-			if c.speciesSet()&1 == 0 {
+			if c.speciesSet()&(1<<kind) == 0 {
 				continue
 			}
 			b := seedBiosphere(c)
 			group := b.units[:0]
 			for _, q := range b.units {
-				if q.Kind == glideRay {
+				if q.Kind == kind {
 					group = append(group, q)
 				}
 			}
 			b.units = group
+			if kind == sailBird && tested == 0 && len(group) > 0 {
+				// A bird returning across the edge of a stale survey
+				// must start looking beyond it before it reaches the rim.
+				lead := group[0]
+				origin := lead.ridge
+				pos := lead.At.offsetMeters(601, 0, c.Radius)
+				_, surface, _ := c.floor(pos)
+				lead.soar(c, pos, surface, 0)
+				if lead.ridge == origin || lead.ridge.origin.sub(pos.up().mul(c.Radius)).length() > .01 {
+					t.Fatal("lookahead margin")
+				}
+			}
 			if len(group) != 15 {
 				t.Fatal("flyers", c.Name, len(group))
 			}
@@ -69,6 +86,30 @@ func TestWindrayFlock(t *testing.T) {
 					}
 					if q.Speed < before[i].Speed-1e-6 {
 						brakes++
+					}
+					if kind == sailBird {
+						if step > 60 && q.State == soaring {
+							clearRun++
+							if math.Abs(q.Bank) > .56 {
+								steep++
+							}
+							if radius, _ := q.At.fix(q.home, c.Radius); radius < 140 {
+								tight++
+							}
+						}
+						d := wrapped(q.Stroke - before[i].Stroke)
+						if !(d > .48 && d < 1.46 && q.Power > 0 && q.Power <= 1 && math.Abs(q.Power-before[i].Power) < .191) {
+							t.Fatal("pinion crank", i, d, q.Power)
+						}
+						if q.Power < .16 {
+							coasting++
+						}
+						if q.Power > .76 {
+							active++
+						}
+						if q.Stroke < before[i].Stroke {
+							beats++
+						}
 					}
 					start = min(start, q.Speed)
 					rise := (q.Height - before[i].Height) / flightStep
@@ -110,7 +151,20 @@ func TestWindrayFlock(t *testing.T) {
 		t.Fatal("attitude")
 	}
 	t.Log("planets", tested, "checks", checks, "closest", closest, "alarms", alarms, "braking", brakes, "maxTurn", turn, "maxLoss", loss, "slowest", slowest, "start", start)
-	if tested != 12 || alarms == 0 || turn > .240001 || checks != 1260000 || slowest < 18 || loss > 11 {
+	if kind == sailBird {
+		t.Log("coast", coasting, "active", active, "beats", beats)
+		t.Log("gliding", clearRun, "steep", steep, "tight", tight)
+		if clearRun < count*7000 || steep > clearRun/6 || tight > clearRun/6 {
+			t.Fatal("tight circling")
+		}
+		if coasting < 1000*count || active < 1000*count || beats < 1000*count {
+			t.Fatal("stroke coverage")
+		}
+	}
+	if kind == sailBird && (clear < 92 || loss > 5.5) {
+		t.Fatal("canopy or turn clearance")
+	}
+	if tested != count || alarms == 0 || turn > .240001 || checks != count*105000 || slowest < 18 || loss > 11 {
 		t.Fatal("coverage")
 	}
 }

@@ -6,9 +6,11 @@ import { pennant, pennantMesh } from './pennant.js'
 
 import { baleen, baleenMesh } from './baleen.js'
 import { exhalation } from './exhalation.js'
-const animate = [windray, pennant, baleen]
+import { pinion, pinionMesh } from './pinion.js'
+const animate = [windray, pennant, baleen, null, null, pinion]
 export function wildlife(terrain) {
   if (terrain === 0) return Promise.all([windrayMesh(), pennantMesh(), baleenMesh()])
+  if (terrain === 7) return Promise.all([null, null, null, null, null, pinionMesh()])
   return null
 }
 import { gravel } from './gravel.js'

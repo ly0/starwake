@@ -108,10 +108,22 @@ class Animal:
         self.labels.append((color, rig, mark))
         return len(self.points) - 1
 
-    def loft(self, rings, n, section, *, max_stride=None):
+    def loft(
+        self, rings, n, section, *, max_stride=None, tip_rings=0, keep_section=False
+    ):
         # Continuous circumferential seam. Keep two proper pole verts
         # instead of duplicating a collapsed ring into zero-area faces.
-        self.strips.append((len(self.points), len(self.faces), rings, n, max_stride))
+        self.strips.append(
+            (
+                len(self.points),
+                len(self.faces),
+                rings,
+                n,
+                max_stride,
+                tip_rings,
+                keep_section,
+            )
+        )
         sides = []
         for j in range(rings + 1):
             u = j / rings
@@ -190,7 +202,7 @@ class Animal:
         # coordinates, normals and joints as the close mesh. Thin ribs
         # may fall below a pixel but the wing tips never change phase.
         result = bytearray()
-        for start, first, rings, n, max_stride in self.strips:
+        for start, first, rings, n, max_stride, tip_rings, keep_section in self.strips:
             i = start + (rings // 2) * n
             width = max((self.points[i] - p).length for p in self.points[i : i + n])
             # A narrow filament may still span dozens of pixels. Keep the
@@ -212,9 +224,17 @@ class Animal:
                 if length > 30 * width
                 else skip
             )
-            around = max(4, round(n / stride))
+            around = n if keep_section else max(4, round(n / stride))
             steps = max(3, round(rings / stride))
             long = [start + round(rings * j / steps) * n for j in range(steps + 1)]
+            if tip_rings:
+                # Long vanes taper rapidly in the last few percent.
+                # Add the missing sections at that end only.
+                long = sorted(
+                    set(long).union(
+                        start + i * n for i in range(max(0, rings - tip_rings), rings)
+                    )
+                )
             short = [round(n * k / around) for k in range(around)] + [0]
             centre = start + (rings + 1) * n
             for k, h in itertools.pairwise(short):

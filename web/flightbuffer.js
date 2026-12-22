@@ -38,6 +38,7 @@ export function flightBlend(a, b, t) {
     'pitch',
     'bank',
     'curl',
+    'power',
     'thrust',
     'lift',
     'throttle',

@@ -3,7 +3,7 @@ package sim
 import "math"
 
 // Flying low across a cliff requires starting the climb well out over
-// the water. The five animals in a coastal flock share this local field.
+// the water or forest. All five animals in the flock share the field.
 // Relax the minimum climb height along eight directions, then interpolate
 // the resulting slopes. A ravine between two summits is no longer an
 // instruction to dive down one wall and fly straight up the other.
@@ -11,7 +11,6 @@ const (
 	wingPitch   = 28.
 	wingReach   = 35
 	wingSamples = 2*wingReach + 1
-	wingSlope   = .264
 )
 
 type windShelf struct {
@@ -20,6 +19,12 @@ type windShelf struct {
 }
 
 func flightHeights(c *descentChart, p globePoint) *windShelf {
+	// Forest birds fly faster than rays. Start crossing a ridge earlier
+	// so that even at alarm speed its slope fits the climb budget.
+	wingSlope := .264
+	if c.speciesSet()&(1<<sailBird) != 0 {
+		wingSlope = .181
+	}
 	e, n, u := p.basis()
 	a := &windShelf{east: e, north: n, origin: u.mul(c.Radius)}
 	for j := 0; j < wingSamples; j++ {
@@ -75,11 +80,21 @@ func (v *specimen) soar(c *descentChart, q globePoint, ground, t float64) float6
 	}
 	p := q.up().mul(c.Radius)
 	h, ok := v.ridge.sample(p)
-	if !ok {
+	// A startled bird can cross the current survey on its way out
+	// and approach the same cliff from behind on its return. Refresh
+	// before reaching the margin, leaving at least 400 m of overlap.
+	const edge = (wingReach-1)*wingPitch - 400.
+	relative := p.sub(v.ridge.origin)
+	if !ok || (v.Kind == sailBird && relative.dot(relative) > edge*edge) {
 		v.ridge = flightHeights(c, q)
 		h, _ = v.ridge.sample(p)
 	}
 	offset := 133. + 14.*math.Sin(.237*t+v.tide) + v.tide*6
+	// The canopy extends above the terrain. Leave space for the tops
+	// and a full downstroke when passing an upwind shoulder.
+	if v.Kind == sailBird {
+		offset += 22
+	}
 	if v.Height == 0 {
 		return max(ground+93, h+offset)
 	}

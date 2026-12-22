@@ -137,6 +137,9 @@ func (b *biosphere) fly(group []skyMotion, t float64) {
 		sn, cs := math.Sincos(v.Yaw)
 		v.seek(b.world, v.At.offsetMeters(sn*v.Speed*flightStep, cs*v.Speed*flightStep, b.world.Radius), t)
 		v.attitude(group[i].yaw, height)
+		if v.Kind == sailBird {
+			v.pinions(t)
+		}
 	}
 }
 
@@ -149,4 +152,20 @@ func (v *specimen) attitude(yaw, height float64) {
 	pitch := airLimit(math.Atan2(v.Height-height, max(2., v.Speed*flightStep))*.78, .512)
 	v.Bank += airLimit((bank-v.Bank)*.35, .133)
 	v.Pitch += airLimit((pitch-v.Pitch)*.36, .116)
+}
+
+// At the top of a climb birds coast with spread primaries. Falling out
+// of the lift band, gaining height and evasive turns call for short
+// powered runs. Keep one continuous crank angle while the stroke fades
+// so an observer arriving mid-turn sees the same wingbeat as the flock.
+func (v *specimen) pinions(t float64) {
+	thermal := .5 + .5*math.Sin(.399*t+v.tide+.42*math.Cos(.61*t+v.tide))
+	demand := max(0., (.327-thermal)*2.81, v.climb*.077)
+	if v.State == running {
+		demand = max(demand, .95)
+	}
+	power := min(1., .042+demand+.143*math.Abs(v.Bank))
+	v.Power += airLimit((power-v.Power)*.412, .19)
+	hz := .584 + .271*v.Power + .0037*v.Speed + .034*math.Sin(v.tide)
+	v.Stroke = math.Mod(v.Stroke+2*math.Pi*hz*flightStep, 2*math.Pi)
 }
