@@ -44,6 +44,17 @@ export function controls(plan) {
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><span data-read="message" role="status"></span><i><u></u></i></div>
  <div class="da-audio">${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-optics" role="group" aria-label="机腹测绘" hidden>
+   <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
+     <path d="M18 30V18H30 M82 18H94V30 M94 82V94H82 M30 94H18V82"/>
+     <path d="M56 42V49 M56 63V70 M42 56H49 M63 56H70 M33 54V58 M79 54V58 M54 33H58 M54 79H58"/>
+     <circle cx="56" cy="56" r="1"/>
+   </svg>
+   <div class="da-camera">
+    <div class="da-readout"><b><small>镜头</small><span data-read="azimuth"></span></b><span data-read="pitch"></span><small>地表</small><span data-read="slant"></span></div>
+    <div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
+   </div>
+ </div>
  <div class="da-tele">
  <div class="da-tag"><b>${vesselName}</b><small data-read="link"></small></div>
  <div class="da-major"><div><small>水平速度</small><b data-read="speed"></b></div><div><small data-read="sense"></small><b data-read="height"></b></div></div>
@@ -265,7 +276,8 @@ function finder(frame, plan, hits) {
       const d = rangeBearing(s.at, at, R).range
       if (k >= 3 && k < 8 && s.height < 100000) return
       if (k < 3 && s.phase === 'ground' && s.surface.site === k) return
-      const n = hypot(2 * Math.sqrt((R + s.height) * (R + height)) * sin(d / (2 * R)), s.height - height)
+      const h0 = view.opticReading?.()?.height ?? s.height
+      const n = hypot(2 * Math.sqrt((R + h0) * (R + height)) * sin(d / (2 * R)), h0 - height)
       if (n < 28 || (!active && (n > 4100 || n < 75))) return
       // A ground marker on the opposite hemisphere must never be drawn
       // through the visible surface. The heading strip remains active.
@@ -377,6 +389,45 @@ export function landingHUD(box, plan) {
   const { scaled, dispose } = instrumentFrames(() => {
     resized = true
   })
+  const optics = $('.da-optics')
+  const followLens = btn('frame'),
+    place = btn('place')
+  let nextRead = 0,
+    lastHold
+  function readCamera(view, t, waiting, automatic) {
+    const aim = view.opticReading?.()
+    if (!aim) {
+      if (!optics.hidden) optics.hidden = true
+      nextRead = 0
+      return
+    }
+    if (optics.hidden) optics.hidden = false
+    if (aim.tracking !== lastHold) {
+      lastHold = aim.tracking
+      nextRead = 0
+      followLens.setAttribute('aria-pressed', String(lastHold))
+      optics.classList.toggle('da-locked', lastHold)
+      change('frame', lastHold ? '解除跟随' : '跟随目标')
+      followLens.setAttribute('aria-label', lastHold ? '解除跟随' : '跟随目标')
+    }
+    put('azimuth', heading(aim.bearing))
+    const angle = (aim.tilt * 180) / PI
+    put('pitch', abs(angle) < 0.05 ? '平视' : (angle > 0 ? '俯 ' : '仰 ') + abs(angle).toFixed(1) + '°')
+    if (waiting || t >= nextRead) {
+      const hit = !waiting && view.soundLens()
+      put('slant', waiting ? '更新中' : hit ? range(hit.range) : '—')
+      const behind = aim.tracking && hit && hit.range + max(3, aim.distance * 0.002) < aim.distance
+      put('masked', behind ? '地形遮挡' : '')
+      if (place.disabled !== !hit) place.disabled = !hit
+      nextRead = waiting ? 0 : t + 0.123
+    }
+    const title = automatic
+      ? '请先按 X 解除引导，再标记地表'
+      : place.disabled
+        ? '俯视地表，测程 12 km'
+        : '设为导航点　G'
+    if (place.title !== title) place.title = title
+  }
   const director = flightDirector(box, scaled, put)
   const compassRose = compass(scaled($('.da-bearing canvas'))),
     radar = nearby(scaled($('.da-plot canvas')), plan),
@@ -601,6 +652,7 @@ export function landingHUD(box, plan) {
         $('.da-place').classList.toggle('da-recovering', !!recovering)
         showPhase()
       }
+      readCamera(view, t, waiting, s.auto)
       if (observing || waiting) hits.length = 0
       if (!observing) {
         const target = steering(s, view.c)

@@ -1983,3 +1983,93 @@
     display: block;
   }
 }
+
+/* The camera readout belongs to the belly optics. The main ribbon
+   remains tied to the airframe, even while following a point. */
+#sw-landing .da-optics {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+#sw-landing .da-cross {
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:clamp(75px,11vmin,116px);
+  transform:translate(-50%,-50%);
+  color:#e1faff;
+  stroke:currentColor;
+  stroke-width:1.3;
+  filter:drop-shadow(0 1px 1.5px #001023) drop-shadow(0 0 2px #0b263e98);
+}
+#sw-landing .da-locked .da-cross {
+  color:#96ffe4;
+}
+#sw-landing .da-camera {
+  position:absolute;
+  top:calc(var(--da-padding) + 84px);
+  right:var(--da-padding);
+  text-align:right;
+  font-size:13px;
+  color:#edfaff;
+  font-variant-numeric:tabular-nums;
+}
+#sw-landing .da-readout {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:7px;
+  padding:6px 9px 6px 20px;
+  border-right:2px solid #86dee1;
+  background:linear-gradient(90deg, transparent, #061524d0 11%, #061524d0);
+}
+#sw-landing .da-readout small {
+  font-size:11.5px;
+  font-weight:400;
+}
+#sw-landing .da-readout b {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:#a8eff3;
+}
+#sw-landing [data-read='pitch'] {min-width:55px;}
+#sw-landing [data-read='slant'] {min-width:56px;}
+#sw-landing .da-photo {
+  margin-top:4px;
+  display:flex;
+  gap:5px;
+  justify-content:flex-end;
+}
+#sw-landing .da-photo button {
+  padding:0 7px;
+  min-height:29px;
+  font-size:12px;
+  background:#071828d0;
+}
+#sw-landing .da-photo [aria-pressed='true'] {
+  background:#115453dd;
+  border-color:#8be3db;
+  color:#c2ffed;
+}
+@media(max-width:1120px) {
+  #sw-landing .da-photo :is(svg,kbd) {display:none;}
+}
+@media(max-width:780px) {
+  #sw-landing .da-camera {top:129px;right:12px;}
+  #sw-landing .da-readout {padding:4px 7px 4px 20px;font-size:12px;}
+  #sw-landing .da-photo button {font-size:11px;}
+}
+@media(max-height:540px) {
+  #sw-landing .da-camera {top:90px;right:10px;}
+  #sw-landing .da-photo button {min-height:26px;}
+  #sw-landing .da-readout {font-size:11px; padding:3px 4px;}
+}
+#sw-landing [data-read='masked']:not(:empty) {
+  padding:0 7px;
+  font-size:11.5px;
+  color:#ffe2a0;
+  background:#341c0fdb;
+  display:flex;
+  align-items:center;
+}

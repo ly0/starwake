@@ -52,6 +52,8 @@ const hotkeys = {
   KeyR: 'course',
   KeyU: 'hud',
   KeyB: 'lens',
+  KeyT: 'frame',
+  KeyG: 'place',
   KeyO: 'observe',
   KeyJ: 'book',
   KeyL: 'map',
@@ -721,6 +723,20 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (page) {
       atlas?.command(key)
+      return
+    }
+    if (key === 'frame' || key === 'place') {
+      if (!view?.lens() || observer) return
+      if (key === 'frame') {
+        if (!view.trackLens()) warn('目标超出镜头范围，请选择附近的地表目标')
+        return
+      }
+      if (!hudVisible || blocked()) return
+      if (state.auto) return warn('请先按 X 解除引导，再标记地表')
+      if (deferredAt != null) return warn('等待地表更新')
+      const fix = view.soundLens()
+      if (!fix) return warn('未测到地表 · 向下看，测程 12 km')
+      call('point', { x: fix.at[0], y: fix.at[1] })
       return
     }
     if (key === 'lens') {

@@ -22,6 +22,7 @@ import {
   headingDelta,
 } from './crust.js'
 import { groundCourse } from './downlook.js'
+import { eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
 import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
 import { chaseCamera } from './chase.js'
@@ -216,10 +217,28 @@ export async function landscape(canvas, chart, kin, quality) {
       chase.reset()
     }
   }
+  function trackLens() {
+    if (!optic || !lastAt) return false
+    if (optic.tracking) {
+      optic.tracking = false
+      return true
+    }
+    if (!pointLens(optic, lastAt, lastAt.height + cam.position.y, c.R)) return false
+    optic.tracking = true
+    return true
+  }
+  function opticReading() {
+    return optic?.reading
+  }
+  function soundLens() {
+    const fix = optic?.reading
+    return fix ? sightline(c, fix, fix.bearing, fix.tilt) : null
+  }
   function drag(x, y) {
     if (optic) {
+      if (x || y) optic.tracking = false
       optic.yaw += x / optic.power
-      optic.tilt = Math.min(1.562, Math.max(-1.26, optic.tilt + y / optic.power))
+      optic.tilt = pitchStop(optic.tilt + y / optic.power)
       return
     }
     look += x
@@ -436,9 +455,27 @@ export async function landscape(canvas, chart, kin, quality) {
     if (optic) {
       // Limit the vertical travel of the gimbal on uneven terrain.
       const level = c.level(a)
-      const y = Math.max(-5.18, level + 1.57 - h)
+      const y = eyeLevel(h, level) - h
+      let distance
+      if (optic.tracking) {
+        const selected = pointLens(optic, state, h + y, c.R)
+        if (selected) {
+          optic.yaw = selected.yaw
+          optic.tilt = selected.tilt
+          distance = selected.range
+        } else optic.tracking = false
+      }
       const heading = state.yaw + optic.yaw,
         run = Math.cos(optic.tilt)
+      optic.reading = {
+        at: a,
+        height: h + y,
+        bearing: heading,
+        tilt: optic.tilt,
+        zoom: optic.power,
+        tracking: !!optic.tracking,
+        distance,
+      }
       cam.position.set(0, y, 0)
       target.set(run * Math.sin(heading), y - Math.sin(optic.tilt), -run * Math.cos(heading))
       if (cam.zoom !== optic.power) {
@@ -546,6 +583,9 @@ export async function landscape(canvas, chart, kin, quality) {
     drag,
     zoom,
     lens,
+    trackLens,
+    opticReading,
+    soundLens,
     reset,
     project,
     observe,

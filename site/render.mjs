@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>雾杉谷的第一场雪</h2><p>转到矶鹬 26 的翼面上方，看积雪慢慢盖住接缝。起飞后向山口加速，松雪会随风散去。</p></div>${linkArrow(guide('snowfall-339'),'飞进雪里')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>跟住林间的航点</h2><p>从雾杉谷俯看针叶林。让镜头跟住目标，看看转过舰首之后，原来那棵树还在不在十字中心。</p></div>${linkArrow(guide('viewfinder-340'),'打开测绘镜头')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
