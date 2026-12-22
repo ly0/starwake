@@ -4,6 +4,7 @@
 import { reliefField as alpine } from './cirques.js'
 import { mesaField } from './mesas.js'
 import { iceField } from './icefall.js'
+import { craterField } from './caldera.js'
 import {
   tau,
   deckRise,
@@ -78,10 +79,10 @@ const iceAxes = [
   [325, 146],
   [641, 730],
 ]
-// Follow a chain of hanging valleys from the apron to the salt pools.
+// Follow the survey valleys from the apron to the outlying samples.
 // Constrain the upper envelope before grading the last 31 m or a survey
 // patch on a mountain can leave a kilometre-deep circular shaft.
-function iceValleys(c) {
+function surveyValleys(c) {
   return c.stoneAxes.map(({ e, n }, site) => {
     const a = c.pads[site],
       valleys = []
@@ -332,6 +333,132 @@ export function rockDepth(s, t, x, y, z, radius = Math.hypot(x, y, z), footprint
       return 0
   }
 }
+// The approach follows a breached caldera toward a sunken lake. The
+// higher bench is folded against the outer scarp. The exit channel and
+// its raised edges continue downstream after the large pool runs out.
+function volcano(c, site, e, n, d, old, region, coast, small, fine, high, grain) {
+  const seed = c.seed
+  const az = (((((seed >>> 12) & 15) + site * 5) % 16) + 0.631) * 0.39269908169872414
+  const cs = Math.cos(az),
+    sn = Math.sin(az)
+  const along = e * sn + n * cs,
+    across = e * cs - n * sn
+  const bend = joints(seed + 1611, along * 0.00177, across * 0.00061)
+  const cut = joints(seed + 1612, across * 0.0043 - along * 0.00182, along * 0.00374)
+  const edge = joints(seed + 1613, across * 0.0173 + along * 0.0083, along * 0.01387)
+  const axis = along - 1781
+  const cross = across + 72 + 99 * bend + 54 * small + 23 * cut + 18 * fine + 4.7 * high
+  const grid = craterField()
+  const shift = (seed & 31) - 15.5
+  const source = cirque(
+    554 + shift * 0.891 + across * 0.0664 + 8.9 * coast + 3.03 * cut,
+    502 - axis * 0.0777 + 5.6 * small + 2.38 * edge,
+    grid,
+  )
+  const flank = cirque(373 + along * 0.0473 + across * 0.053, 459 + across * 0.061 - along * 0.0232, grid)
+  const bench = cirque(504 + across * 0.258 - along * 0.089, 389 + along * 0.174 + across * 0.123, grid)
+  const arc =
+    sqrt(axis * axis * 0.617 + cross * cross * 1.225) +
+    167 * coast +
+    103 * small +
+    39 * cut +
+    23 * fine +
+    9 * high +
+    4 * edge
+  const wear = 8.62 * high + 3.55 * grain + 8.36 * edge
+  const plate = 0.54 * flank + 0.25 * source + 0.072 * bench + small * 76 + fine * 29 + cut * 17
+  const lake = max(0, arc - 532)
+  const crescent = 1 - smooth((abs(arc - 1226 + 123 * region) - 139) / 760)
+  const back = smooth((along + 53) / 1477)
+  const buttress = smooth((abs(across) - 473) / 1337)
+  const raw = smooth((d - 417) / 2822)
+  const bare = max(0, 132 + plate + 67 * coast + 65 * region)
+  const drop = c.chart.sites[site].h + 0.54 * plate - 31
+  const mountains = raw * (max(0, source + 52) * 1.51 + bare * 0.873 + 72.3)
+  const apron = drop + mountains + wear
+  const lip = back * (0.67 + 0.33 * buttress)
+  const basin = -44 + max(-40, min(69, source + 29)) * 0.603 + fine * 24 + 6 * cut + wear
+  const broken = max(0, 0.52 + 0.34 * region + 0.31 * coast + 0.089 * small + 0.079 * edge)
+  const caldera = apron + crescent * lip * (102 + 391 * broken + 86 * cut + 16 * edge + 26 * fine)
+  const shelf = basin + lake * (0.656 + smooth(lake / 1240) * 0.33)
+  let height = min(caldera, shelf) - max(0, 81 - abs(caldera - shelf)) ** 2 / 324
+  // A sinuous young flow takes the low side of the rift. The flank
+  // furthest from the opening has a wider, partly collapsed levee.
+  const feed = across - 107 * bend - 98 * coast - 69 * small - 23 * cut - 11 * fine - 4 * high
+  const lobe = abs(feed) - 54 - 37 * small - 17 * fine - 8 * edge
+  const levee = 1 - smooth((abs(lobe - 33) - 9) / 53)
+  const margins = max(0, lobe)
+  const side = smooth((feed + 183) / 696)
+  const add = 29 * levee + margins * (0.304 + 0.335 * side + 0.16 * smooth(margins / 713))
+  const bed = -24 + 11 * fine + 8 * cut + 4.8 * edge + 2.9 * high + 1.4 * grain
+  const ends = max(0, 771 - along, along - 3811)
+  const flow = bed + add + ends * 0.547 + 54 * smooth(margins / 288)
+  height = min(height, flow) - max(0, 64 - abs(height - flow)) ** 2 / 256
+  // Half-buried clinker islands extend from one bank into the melt.
+  // Their broad roots merge into the floor below the liquid surface.
+  const front = along - 1556 - 147 * region
+  const crack = across + 148 + front * 0.62 + 16 * fine + 7 * high + 26 * cut
+  const left =
+    67 + 47 * cut + 22 * small + 6 * edge + 6 * grain - sqrt(front * front * 0.263 + crack * crack * 0.822)
+  const rib = along - 2114 + 81 * coast
+  const notch = across - 132 - rib * 0.38 + 31 * cut + 17 * fine + 6 * high
+  const right =
+    88 + 31 * cut + 16 * edge + 14 * fine + 3.7 * grain - sqrt(rib * rib * 0.117 + notch * notch * 0.307)
+  height = max(height, left, right)
+  // Two spatter rims. The younger one has a low margin facing the
+  // breached wall. The broader cone is open toward the lava lake.
+  const x = along - 1342 + 93 * small + 26 * fine
+  const y = across + 986 + 114 * coast + 23 * cut + 6 * high
+  const r = sqrt(0.68 * x * x + y * y) + 16 * small + 13 * cut + 3.1 * edge
+  const cinder =
+    528 +
+    78 * coast +
+    46 * small +
+    17 * fine +
+    wear -
+    0.532 * max(0, r - 129) -
+    0.213 * max(y, 0) -
+    0.935 * max(0, 166 - r)
+  const u = along - 2690 + 63 * small + 27 * cut
+  const v = across - 751 - 83 * region + 31 * fine + 5 * high
+  const radius = sqrt(u * u * 0.861 + v * v) + 18 * cut + 9 * edge
+  const cone =
+    532 +
+    123 * region +
+    37 * small +
+    13 * cut +
+    wear -
+    0.761 * max(0, radius - 156) -
+    1.38 * max(0, 166 - radius) -
+    0.269 * max(-v, 0)
+  const mound = max(cinder, cone)
+  height = max(height, mound) + max(0, 94 - abs(height - mound)) ** 2 / 376
+  // Lamination in the steep sides and small slump blocks in the scree.
+  const seam = (height + 13 * coast + 9 * cut + 3 * edge) / 55
+  const seamU = seam - floor(seam)
+  height +=
+    smooth((height - 38) / 284) * ((smooth((seamU - 0.22) / 0.5) - seamU) * 14.7 + 4.37 * edge + 6.31 * high)
+  const amount = smooth((d - 373) / 449) * (1 - smooth((d - 7494) / 3791))
+  const vent = incise(
+    c.valleys[site],
+    height,
+    e,
+    n,
+    c.chart.sites[site].h,
+    coast,
+    small,
+    fine,
+    high,
+    grain,
+    cut,
+    edge,
+    9 * bench * 0.031,
+  )
+  const clinker = smooth((vent + 6) / 52) * (1 - smooth((vent - 156) / 420))
+  const fold = abs(joints(seed + 1616, along * 0.041 + cut * 0.62, across * 0.038 + fine * 0.39))
+  const rubble = clinker * (6.64 * (fold - 0.37) + 3.42 * edge + 2.13 * grain)
+  return mix(old, vent + rubble, amount)
+}
 export class Crust {
   constructor(chart) {
     this.chart = chart
@@ -341,11 +468,10 @@ export class Crust {
     this.liquid = [0, 2, 7].includes(this.terrain)
     this.solid = ![1, 6].includes(this.terrain) && !chart.broken
     this.stoneAxes =
-      (this.terrain === 3 || this.terrain === 5 || (this.liquid && this.terrain !== 2)) &&
-      chart.sites.map((b) => basis(b.at))
+      (this.terrain === 3 || this.terrain === 5 || this.liquid) && chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
-    if (this.terrain === 3) this.valleys = iceValleys(this)
+    if (this.terrain === 3 || this.terrain === 2) this.valleys = surveyValleys(this)
     if (chart.streams?.length) {
       this.channels = []
       for (const r of chart.streams) this.channels[r.site] = reach(chart, r)
@@ -375,7 +501,7 @@ export class Crust {
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
     // Preserve the dry apron, survey track and first shoreline. Blend
     // the glacial district into the global spherical relief at its rim.
-    if (this.terrain === 7 || this.terrain === 0 || this.terrain === 3 || this.terrain === 5) {
+    if (this.liquid || this.terrain === 3 || this.terrain === 5) {
       const old = h + rise * scale * relief
       if (d <= (this.terrain === 5 ? 346 : this.terrain === 3 ? 358 : 370) || d >= 11434)
         return min(2690, old)
@@ -385,6 +511,12 @@ export class Crust {
         r = this.pads[site]
       const e = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2]
       const n = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2]
+      if (this.terrain === 2) {
+        if (d >= 11285) return min(2690, old)
+        const high = rockNoise(s + 1614, x, y, z, 36.75)
+        const grain = rockNoise(s + 1615, x, y, z, 12.2)
+        return min(2690, volcano(this, site, e, n, d, old, region, coast, small, fine, high, grain))
+      }
       if (this.terrain === 3) {
         if (d >= 11327) return min(2690, old)
         const high = rockNoise(s + 976, x, y, z, 37.91)

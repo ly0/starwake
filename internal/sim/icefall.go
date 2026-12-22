@@ -65,11 +65,11 @@ func (c *descentChart) icefall(p axis3, site int, old, d, region, coast, small, 
 	return mixHeight(old, cut, rise)
 }
 
-// Project each salt pool on its district's tangent plane once. Avoid
+// Project each survey point on its district's tangent plane once. Avoid
 // flattening a high ridge in the last few hundred metres of the route.
-type iceArm struct{ length, x, y, h float64 }
+type surveyArm struct{ length, x, y, h float64 }
 
-func (c *descentChart) iceValleys() {
+func (c *descentChart) surveyValleys() {
 	for site, a := range c.pads {
 		e, n, _ := c.Sites[site].At.basis()
 		for i := 1; i < len(c.cores); i++ {
@@ -80,7 +80,7 @@ func (c *descentChart) iceValleys() {
 			east, north := q.dot(e), q.dot(n)
 			length := math.Sqrt(east*east + north*north)
 			if length > 0 {
-				c.valleys[site] = append(c.valleys[site], iceArm{length, east / length, north / length, c.Samples[i].H})
+				c.valleys[site] = append(c.valleys[site], surveyArm{length, east / length, north / length, c.Samples[i].H})
 			}
 		}
 	}
@@ -88,7 +88,7 @@ func (c *descentChart) iceValleys() {
 
 // A winding valley with an apron and a rounded head. The soft minimum
 // at the lip leaves natural spurs where the bed is already below it.
-func inciseValley(arms []iceArm, h, e, n, apron, coast, small, fine, high, grain, patch, scallop, rib float64) float64 {
+func inciseValley(arms []surveyArm, h, e, n, apron, coast, small, fine, high, grain, patch, scallop, rib float64) float64 {
 	for _, v := range arms {
 		run := e*v.x + n*v.y
 		t := max(0., min(1., run/v.length))
