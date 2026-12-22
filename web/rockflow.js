@@ -1,6 +1,9 @@
 // Waterline cuts of the actual render mesh. Work in metres in the
 // district frame, then rotate each cut to the local current direction.
-import { basis, dot3, mix, smooth } from './geodesy.js'
+import { basis, dot3, mix, smooth, polar } from './geodesy.js'
+import { gridBasis } from './heightfield.js'
+import { localPoint } from './terrainkit.js'
+import { flowTable } from './river.js'
 import { jitter } from './crust.js'
 import { riverBlocks } from './riffle.js'
 
@@ -119,9 +122,8 @@ function envelopes({ edges, front, back, left, right }) {
   return rows
 }
 
-function layField(image, river, q, cut, grid) {
+function layField(image, river, q, cut, grid, profile) {
   const { front, back, left, right, p } = cut
-  const profile = envelopes(cut)
   const step = (river.step * 255) / size
   const width = (right - left) * 0.5
   const length = back - front
@@ -196,14 +198,87 @@ function layField(image, river, q, cut, grid) {
   }
 }
 
+// Locate the nozzle on the wet, upstream side of each rock silhouette.
+// Motion is evaluated in the same tangent frame as all ground instances.
+// One record per small section of the lip, shared by sheets and beads.
+export const lipStride = 12
+
+function impactSites(c, bed, q, cut, profile, frame, times, output) {
+  const { route: r, origin, along, side } = bed
+  const { p, left, right } = cut
+  const span = right - left
+  const cap = q.h + q.rise - q.stage
+  if (span < 0.41 || cap < 0.09) return
+  const count = min(9, max(2, ceil(span / 0.79)))
+  const pitch = span / count
+  const dir = (axis) => dot3(frame.e, axis)
+  const south = (axis) => -dot3(frame.n, axis)
+  const ex = dir(along),
+    ez = south(along)
+  const ux = p.x * ex + p.y * dir(side),
+    uz = p.x * ez + p.y * south(side)
+  for (let j = 0; j < count; j++) {
+    const key = (q.salt + Math.imul(0x4321fb, j + 1)) >>> 0
+    const k = floor(((j + 0.5 + 0.19 * jitter(key)) * 65) / count)
+    const f = (k + 0.5) / 65
+    const y = mix(left, right, f)
+    const margin = 0.18 + 0.092 * min(2, pitch) + 0.081 * jitter(key + 1)
+    const x = profile[k * 4 + 2] - margin
+    if (profile[k * 4 + 2] >= profile[k * 4 + 3]) continue
+    const s = q.s + p.x * x - p.y * y,
+      t = q.t + p.y * x + p.x * y
+    const u = (s - r.start) / r.step,
+      i = floor(u)
+    if (i < 0 || i >= 255) continue
+    const a = r.nodes[i],
+      b = r.nodes[i + 1]
+    const m = 4 * (r.site * 256 + i) + 3
+    const speed = (b[3] - a[3]) / (times[m + 4] - times[m])
+    const gain = smooth((speed - 1.61) / 3.6) * smooth(cap / 0.59) * smooth((span - 0.41) / 0.84)
+    if (gain < 0.065) continue
+    const stage = mix(a[1], b[1], u - i)
+    const rise = (b[1] - a[1]) / r.step
+    const up = sqrt(c.R * c.R - s * s - t * t)
+    const at = polar(origin.map((v, n) => up * v + s * along[n] + t * side[n]))
+    const depth = stage - c.at(at)
+    if (depth < 0.081) continue
+    const spot = localPoint(frame, c.R, at, stage)
+    const flank = (f - 0.5) * 2
+    const v = speed * (0.62 + 0.38 * gain)
+    const impulse =
+      min(sqrt(2 * c.chart.gravity * (0.26 + cap * 0.66)), v * (0.506 + 0.086 * jitter(key + 3))) *
+      (0.64 + 0.36 * smooth(depth / 0.87))
+    if (impulse < 0.81) continue
+    // The middle rebounds, the shoulders peel laterally downstream.
+    const forward = v * (-0.223 + 0.524 * flank * flank + 0.081 * jitter(key + 4))
+    const across = v * (flank * 0.445 + 0.07 * jitter(key + 5))
+    output.push(
+      ...spot,
+      key & 0xfffff,
+      ux,
+      uz,
+      rise * ex - spot[0] / c.R,
+      rise * ez - spot[2] / c.R,
+      forward,
+      across,
+      impulse,
+      pitch,
+    )
+  }
+}
+
 export function streamImage(c, shells, report) {
   if (!c.channels || !shells) return null
   const height = c.chart.sites.length * rows
   const pixels = new Uint8Array(size * height * 4)
   for (let i = 1; i < pixels.length; i += 4) pixels[i] = 128
+  const lips = c.chart.sites.map(() => new Float32Array(0))
+  const times = flowTable(c.chart)
   for (const bed of c.channels) {
     if (!bed) continue
-    const r = bed.route
+    const r = bed.route,
+      frame = gridBasis(c.chart.sites[r.site].at),
+      lip = []
     const grid = Array.from({ length: size }, (_, i) => {
       const p = trace(r, r.start + ((i + 0.5) * r.step * 255) / size)
       return { t: p.t, range: 2 * max(51, 2.2 * p.width + 12) }
@@ -211,9 +286,12 @@ export function streamImage(c, shells, report) {
     for (const q of riverBlocks(c, bed, jitter)) {
       const cut = waterline(c, bed, q, shells[q.salt >>> 30])
       if (!cut) continue
-      layField(pixels, r, q, cut, grid)
+      const profile = envelopes(cut)
+      layField(pixels, r, q, cut, grid, profile)
+      impactSites(c, bed, q, cut, profile, frame, times, lip)
       if (report) report(q, r, cut)
     }
+    lips[r.site] = new Float32Array(lip)
   }
-  return { pixels, width: size, height }
+  return { pixels, width: size, height, lips }
 }
