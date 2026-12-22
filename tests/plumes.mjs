@@ -1,110 +1,126 @@
-// Exercise the production plume shader in a headless WebGL2 context.
-// A unit nozzle in profile, 24 pixels per diameter, filmic boost off.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
-await game(async (pilot) => {
-  const { p } = await pilot(960, 815)
-  const data = await p.evaluate(async (volume) => {
-    const T = await import('three')
-    const plumes = volume ? (await import('/iondrive.js')).ionDrive : (await import('/ship.js')).plumes
-    const width = 480,
-      height = 96
-    const scene = new T.Scene(),
-      camera = new T.OrthographicCamera(-18, 2, 2, -2, 0.1, 40)
-    const r = new T.WebGLRenderer({ alpha: false, antialias: false })
-    r.setSize(width, height)
-    const target = new T.WebGLRenderTarget(width, height)
-    r.setRenderTarget(target)
-    const jet = plumes([[0, 0, 0, 0.5]], 0x47c6ff)
-    scene.add(jet)
-    function measure(power, phase = 0, behind = false) {
-      camera.position.set(behind ? -10 : 0, 0, behind ? 0 : 10)
-      camera.lookAt(0, 0, 0)
-      jet.material.uniforms.power.value = power
-      jet.material.uniforms.stream.value = phase
-      r.render(scene, camera)
-      const pixels = new Uint8Array(width * height * 4)
-      r.readRenderTargetPixels(target, 0, 0, width, height, pixels)
-      let a = width,
-        b = 0,
-        energy = 0,
-        active = 0
-      const sums = []
-      for (let x = 0; x < width; x++) {
-        let sum = 0
-        for (let y = 0; y < height; y++) {
-          const i = 4 * (x + y * width)
-          const value = pixels[i] + pixels[i + 1] + pixels[i + 2]
-          if (value > 21) {
-            a = Math.min(a, x)
-            b = Math.max(b, x)
-            active++
-          }
-          sum += value
+import { chartworld } from './chartworld.mjs'
+const { chart, routes } = await chartworld('cameraProof/cinder')
+
+await game(
+  async (pilot, errors) => {
+    const { p } = await pilot(1220, 800, 0)
+    const result = await p.evaluate(inspect, { chart, base: routes[1][0] })
+    assert.deepEqual(errors, [])
+    console.log(result)
+    assert.equal(result.gl, 0)
+    if (process.argv.includes('--require-device')) assert.equal(result.mode, 'high')
+    assert(result.spray > 400)
+    assert(result.shards > 75)
+    if (result.mode === 'high') assert(result.vapour > 450)
+    assert.equal(result.still, 0)
+    assert(result.masked > 19000 && result.leak === 0)
+  },
+  { states: [{ Sector: 1, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+)
+
+async function inspect({ chart, base }) {
+  const T = await import('three')
+  const { landscape } = await import('./landscape.js')
+  const { offsetPoint } = await import('./geodesy.js')
+  const { mouths } = await import('./fissures.js')
+  const canvas = document.createElement('canvas')
+  document.body.append(canvas)
+  const view = await landscape(canvas, chart, undefined, 'high')
+  try {
+    const v = mouths(view.c, 1).find((v) => v.band === 6)
+    const second = 15 * v.period - v.phase
+    const at = offsetPoint(v.at, 0, -87, chart.radius)
+    const h = Math.max(16, view.c.level(at) + 10)
+    const state = {
+      ...base,
+      at,
+      height: h,
+      eyeView: true,
+      yaw: 0,
+      skids: h - view.c.level(at) - 6.627,
+      speed: 0,
+      groundSpeed: 0,
+      pitch: 0,
+      bank: 0,
+      gear: 0,
+      thrust: 0,
+      tilt: 0,
+      vs: 0,
+      boost: false,
+      throttle: 0,
+    }
+    view.resize(960, 540, 1)
+    await view.prepare(state, 'max')
+    for (let i = 0; i < 500 && view.lightStatus() === 'warming'; i++) await new Promise(requestAnimationFrame)
+    view.lens(true)
+    view.drag(0, 0.068)
+    const sample = document.createElement('canvas')
+    sample.width = 960
+    sample.height = 540
+    const ctx = sample.getContext('2d', { willReadFrequently: true })
+    const fountain = view.scene.getObjectByName('Lava fountains')
+    const sheet = view.scene.getObjectByName('Bursting lava')
+    function draw(time, phase) {
+      view.render(state, time, { quality: 'high', cut: true, force: true, volcanicTime: second + phase })
+      ctx.drawImage(
+        view.lightStatus() === 'high' ? document.querySelector('.da-uplight') : canvas,
+        0,
+        0,
+        960,
+        540,
+      )
+      return ctx.getImageData(0, 0, 960, 540).data
+    }
+    function diff(a, b, amount = 26, limits = [0, 0, 960, 540]) {
+      let changed = 0
+      const [x, y, w, h] = limits
+      for (let v = y; v < y + h; v++)
+        for (let u = x; u < x + w; u++) {
+          const i = (v * 960 + u) * 4
+          if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > amount)
+            changed++
         }
-        sums.push(sum)
-        energy += sum
-      }
-      return { width: b - a + 1, energy, active, sums }
+      return changed
     }
-    const line = [0, 0.25, 0.5, 0.75, 1].map((power) => measure(power))
-    const sample = measure(1, Math.PI)
-    const change = sample.sums.reduce((v, s, i) => v + Math.abs(s - line[4].sums[i]), 0)
-    const back = [measure(0, 0, true), measure(1, 0, true)]
-    let along
-    if (volume) {
-      // A telephoto camera can cross the exhaust's back cap. Test both
-      // sides, including from inside the burning column.
-      // The even-sized side view has no pixel on its optical axis.
-      // Use an odd-sized target for centreline irradiance, otherwise
-      // the sample drifts off axis as the lens moves away.
-      const axis = new T.WebGLRenderTarget(101, 101)
-      r.setRenderTarget(axis)
-      const eye = new T.PerspectiveCamera(28, 1, 0.01, 60)
-      const pixel = new Uint8Array(4)
-      const read = (x, z = 0) => {
-        eye.position.set(-x, 0, z)
-        eye.lookAt(0, 0, 0)
-        r.render(scene, eye)
-        r.readRenderTargetPixels(axis, 50, 50, 1, 1, pixel)
-        return pixel[0] + pixel[1] + pixel[2]
-      }
-      along = [1, 3, 5, 6, 7, 8, 9, 10, 12, 16, 20].map((x) => read(x))
-      r.setRenderTarget(target)
-      axis.dispose()
-      const beam = measure(1, 2 * Math.PI)
-      const seam = beam.sums.reduce((v, s, i) => v + Math.abs(s - line[4].sums[i]), 0)
-      jet.material.uniforms.overdrive.value = 1
-      const boost = measure(1)
-      if (seam > line[4].energy * 0.001 || boost.width <= line[4].width || boost.energy <= line[4].energy)
-        throw Error('exhaust seam or boost')
+    draw(100, 1.3)
+    const fire = draw(101, 1.3)
+    const repeat = draw(101, 1.3)
+    sheet.material.visible = false
+    const molten = draw(101, 1.3)
+    fountain.material.visible = false
+    const steam = draw(101, 1.3)
+    const quiet = draw(101, 0.1)
+    // Place a foreground hull at five metres, over the centre of the
+    // eruption. The bilateral air reconstruction must respect its depth.
+    const cover = new T.Mesh(new T.BoxGeometry(2.4, 1.8, 0.27), new T.MeshBasicMaterial({ color: 0x2e789b }))
+    cover.position.set(0, 0, -5).applyMatrix4(view.cam.matrixWorld)
+    cover.quaternion.copy(view.cam.quaternion)
+    view.scene.add(cover)
+    const covered = draw(101, 0.1)
+    sheet.material.visible = true
+    fountain.material.visible = true
+    const erupt = draw(101, 1.3)
+    const pane = [390, 200, 180, 140]
+    cover.removeFromParent()
+    cover.geometry.dispose()
+    cover.material.dispose()
+    const result = {
+      mode: view.lightStatus(),
+      gl: view.gl.getContext().getError(),
+      h,
+      spray: diff(fire, molten),
+      shards: diff(molten, steam),
+      vapour: diff(steam, quiet, 8, [0, 0, 960, 225]),
+      still: diff(fire, repeat),
+      masked: diff(covered, quiet, 28, pane),
+      leak: diff(erupt, covered, 3, pane),
     }
-    const err = r.getContext().getError()
-    jet.geometry.dispose()
-    jet.material.dispose()
-    target.dispose()
-    r.dispose()
-    return {
-      line: line.map(({ sums, ...m }) => m),
-      back: back.map(({ sums, ...m }) => m),
-      change,
-      along,
-      err,
-    }
-  }, process.argv.includes('--volume'))
-  console.log(data)
-  assert.equal(data.err, 0)
-  if (data.along) {
-    assert(data.along.every((x) => x > 30 && x < 730))
-    assert(Math.abs(data.along.at(-2) - data.along.at(-1)) < 10)
+    await new Promise(requestAnimationFrame)
+    return result
+  } finally {
+    view.dispose()
+    canvas.remove()
   }
-  for (let i = 1; i < data.line.length; i++) {
-    const low = data.line[i - 1],
-      high = data.line[i]
-    assert.ok(high.width > low.width && high.energy > low.energy && low.active > 0)
-  }
-  assert.ok(data.back[0].active > 0 && data.back[1].energy > data.back[0].energy)
-  assert.ok(data.line[4].width > data.line[0].width * 6)
-  assert.ok(data.change > 0 && data.change < data.line[4].energy * 0.1)
-})
-console.log('PASS idle nozzle, forward thrust and rear halo')
+}

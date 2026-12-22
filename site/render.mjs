@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>炽川的流火</h2><p>在熔岩湖面上悬停，看机翼下方亮红的热流绕过岩岛。</p></div>${linkArrow(guide('magma-354'),'观察流动的岩壳')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>夜航寻火</h2><p>水平方向找热环，抬起镜头等一轮喷发，跟着火珠看它们落回湖里。</p></div>${linkArrow(guide('fumaroles-355'),'在夜里找喷口')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

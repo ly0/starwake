@@ -1,6 +1,6 @@
 # 炽川的流火
 
-[进入炽川地堑](http://127.0.0.1:8793/?yard=cinder)　·　[炽川夜航](http://127.0.0.1:8793/?yard=cinder&sky=night)　·　[沿熔岩湖追日落](caldera-353.md)　·　[机腹镜头](viewfinder-340.md)
+[进入炽川地堑](http://127.0.0.1:8793/?yard=cinder)　·　[炽川夜航](http://127.0.0.1:8793/?yard=cinder&sky=night)　·　[夜航寻火](fumaroles-355.md)　·　[沿熔岩湖追日落](caldera-353.md)　·　[机腹镜头](viewfinder-340.md)
 
 顺着火山口西侧的裂谷向下看，红光会在一片片暗壳之间穿行。把一处岩尖放在取景框中央，等几秒钟。岸边的暗壳缓缓挤在一起，湖心的亮线已经转过了弯。
 

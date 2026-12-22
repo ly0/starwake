@@ -125,7 +125,20 @@ fn magma(at:vec3f,spacing:f32,dist:f32,v:vec3f,radial:vec3f,gap:f32)->vec3f{
   let film=smoothstep(.374,.906,live+.185*seam+.103*(skin.a-.5)+.083*(tissue.y-.5));
   let cracks=smoothstep(.127,.809,seam)*(.62+.38*live);
   let rim=1.-smoothstep(.036,1.48,gap);
-  let emission=clamp(film*(.336+.24*live)+cracks*.735+.181*rim+stream*.968,0.,1.);
+  var spring=0.;
+  for(var i=0;i<8;i++){
+     let vent=f.valves[i];
+     if(vent.w<.025){continue;}
+     let to=at.xz-vent.xz;
+     if(dot(to,to)<1960.){
+        let radius=length(to+(.7+vent.w)*(med-.5)+1.34*(tissue-.5));
+        let ring=.5+.5*sin(radius*1.383-5.41*t+1.45*tissue.y);
+        let diffuse=1.-smoothstep(2.86*vent.w,22.6*vent.w,radius);
+        let throat=1.-smoothstep(1.7*vent.w,5.46*vent.w,radius);
+        spring=max(spring,(.343+.21*seam+.18*ring)*diffuse+.377*throat);
+     }
+  }
+  let emission=clamp(spring+film*(.336+.24*live)+cracks*.735+.181*rim+stream*.968,0.,1.);
   let color=incandescent(emission);
   let crust=cold*(.416+.62*clamp(f.sun.w,0.,1.))*(.633+.533*rip.y+.383*med.r*fine);
   let grazing=pow(clamp(1.+dot(radial,v),0.,1.),3.);

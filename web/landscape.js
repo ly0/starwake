@@ -36,6 +36,7 @@ import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
 import { terrainRing } from './underfoot.js'
+import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
 import { cloudPass } from './billow.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -100,6 +101,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
+  const boiling = spatter(c)
+  if (boiling) {
+    scene.add(boiling.root)
+    U.fissures = { value: boiling.field }
+  }
   const sedimentFlow = driftGrains(c, U)
   const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits, sedimentFlow)
   scene.add(land.root)
@@ -601,6 +607,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       visible.add(link.key)
     }
     wing.finish()
+    boiling?.update(a, h, options.volcanicTime ?? t)
     fleet.update(c, state, t, state.traffic, peers, !!follow)
     sedimentFlow?.update(sand, cam, canvas.height, h)
     for (const [key, other] of peers)
@@ -685,6 +692,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       station?.dispose()
       land.dispose()
       sedimentFlow?.dispose()
+      boiling?.dispose()
       ring.dispose()
       stones?.dispose()
       craft.dispose()

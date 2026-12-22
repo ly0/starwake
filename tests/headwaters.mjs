@@ -77,12 +77,15 @@ async function probe(chart) {
       profile = flowTable(chart)
     const n = 256,
       len = 16 * n,
-      params = new Float32Array(84)
+      // Bind the whole Frame used by print, including the lighting and
+      // vent fields that follow the part consumed by stream().
+      params = new Float32Array(160)
     const frame = buffer(params.byteLength, U.UNIFORM | U.COPY_DST)
     const info = buffer(profile.byteLength, U.STORAGE | U.COPY_DST)
     const samples = buffer(len, U.STORAGE | U.COPY_DST)
     const output = buffer(len, U.STORAGE | U.COPY_SRC)
     const read = buffer(len, U.COPY_DST | U.MAP_READ)
+    gpu.pushErrorScope('validation')
     const inputs = gpu.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [frame, info, samples, output].map((buffer, i) => ({
@@ -90,6 +93,8 @@ async function probe(chart) {
         resource: { buffer },
       })),
     })
+    const validation = await gpu.popErrorScope()
+    if (validation) throw Error('Stream bindings: ' + validation.message)
     gpu.queue.writeBuffer(info, 0, profile)
     let level = 0,
       motion = 0,

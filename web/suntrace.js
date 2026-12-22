@@ -1,6 +1,7 @@
 // Top-left screen coordinates, metres relative to the eye. The source
 // depth is logarithmic, including the aircraft, canopy and distant hills.
 import { frontTerms } from './rainfield.js'
+import { eddies, currents } from './shimmer.js'
 import { waterOptics } from './wateroptics.js'
 const frame = (extra = '') => `
 struct Frame {
@@ -137,7 +138,8 @@ export const shafts =
   windN:vec4f,
   windU:vec4f,
   rotor:vec4f,
-  rotorBed:vec4f,`) +
+  rotorBed:vec4f,
+  valves:array<vec4f,8>,`) +
   `
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
@@ -145,6 +147,8 @@ export const shafts =
 @group(0) @binding(5) var desert:texture_2d<f32>;
 @group(0) @binding(6) var fineHeight:texture_2d<f32>;
 @group(0) @binding(7) var suspension:texture_3d<f32>;
+${eddies}
+${currents}
 // Trace the cloud in its own coordinate system. The interval is
 // bounded by the first opaque fragment, including other vehicles.
 fn washLight(dir:vec3f,stop:f32)->vec3f{
@@ -290,6 +294,14 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
   let pt=nearPixel(out*scale+vec2i(scale/2));
   let z=depthAt(pt);
   let air=f.planet.y*(1.-smoothstep(2100.,8600.,f.sky.w));
+  if(f.planet.z==2.){
+    var gas=vec3f(0.);
+    if(air>.001 && z>=2. && f.forward.w>.001 && f.channel.w>.001){
+       let view=sight(vec2f(pt)+.5);
+       gas=convection(normalize(view),min(1250.,z*length(view)))*f.forward.w*f.channel.w;
+    }
+    textureStore(updraft,out,vec4f(gas,min(z,60000.)));
+  }
   if(air<.001||z<2.) {
     textureStore(fog,out,vec4f(0.,0.,0.,min(z,60000.)));
     return;
@@ -344,12 +356,13 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 `
 
 export const print =
-  frame() +
+  frame(`airFields:array<vec4f,11>,valves:array<vec4f,8>,`) +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;
 @group(0) @binding(4) var hazeMap:texture_2d<f32>;
 ${waterOptics}
+@group(0) @binding(14) var hotAir:texture_2d<f32>;
 @vertex fn vertex(@builtin(vertex_index) k:u32)->@builtin(position) vec4f{
   return vec4f(vec2f(f32((k<<1u)&2u),f32(k&2u))*2.-1.,0.,1.);
 }
@@ -370,10 +383,22 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   return sum.xyz/(sum.w+floorBias);
 }
 @fragment fn fragment(@builtin(position) at:vec4f)->@location(0) vec4f{
-  let p=vec2i(at.xy);
+  var p=vec2i(at.xy);
+  var depth=depthAt(p);
+  var gas=vec3f(0.);
+  if(f.planet.z==2. && f.forward.w>.001 && f.channel.w>.001){
+    gas=resolve(hotAir,(at.xy-.5*f.up.w-.5)/f.up.w,depth,.019);
+    let d=vec2f(gas.x*.69,gas.x)*min(1.34,f.extent.y/978.)*smoothstep(18.,57.,depth);
+    let q=nearPixel(vec2i(at.xy+d));
+    let test=depthAt(q);
+    if(abs(test-depth)<min(2.65,.017*depth)){
+       p=q;
+       depth=test;
+    }
+  }
+  let samplePoint=vec2f(p)+.5;
   var source=textureLoad(colorMap,p,0).rgb;
-  let depth=depthAt(p);
-  let v=normalize(sight(at.xy));
+  let v=normalize(sight(samplePoint));
   var occ=vec3f(0.);
   if(f.right.w==1.){
     occ=textureLoad(shadeMap,p,0).xyz;
@@ -383,7 +408,7 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   var film=0.;
   if(f.forward.w>.001 && depth<10240.){
     let before=textureLoad(surfaceMap,p,0).rgb;
-    let sea=water(at.xy,depth,before);
+    let sea=water(samplePoint,depth,before);
     source=saturate(source+(sea.rgb-before)*sea.w);
     occ*=1.-.91*sea.w;
     film=sea.w;
@@ -405,13 +430,18 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   let lit=smoothstep(.08,.61,luma);
   rgb*=mix(vec3f(.65,.77,.91),vec3f(1.33,1.15,.91),lit)*span+1.-span;
   if(f.planet.z==2. && f.forward.w>.001 && f.channel.w>.001 && film<.99 && depth<950.){
-    rgb+=bankHeat(p,sight(at.xy),depth,source)*f.forward.w*f.channel.w*(1.-film);
+    rgb+=bankHeat(p,sight(samplePoint),depth,source)*f.forward.w*f.channel.w*(1.-film);
   }
   let bounce=pow(f.haze.xyz,vec3f(2.2));
   let fill=mix(vec3f(.105,.158,.192),vec3f(.867,.872,.841),f.storm.y);
   rgb=rgb*(1.-fog.x)+fog.x*bounce*fill;
   let glint=select(sunColor,sunColor*vec3f(1.53,.924,.469),f.planet.z==5.);
   rgb+=(sunColor*fog.y*(.026+.051*phase)+glint*fog.z*.19)*f.sun.w*(1.-.68*f.storm.y);
+  if(f.planet.z==2.){
+     let smoke=mix(vec3f(.042,.032,.042),vec3f(.354,.311,.304),f.sun.w);
+     rgb=mix(rgb,smoke,.731*gas.z);
+     rgb=rgb*(1.-.152*gas.y)+vec3f(.364,.047,.008)*gas.y;
+  }
   let middle=pow(max(rgb,vec3f(0.)),vec3f(1./2.2));
   let bright=dot(middle,vec3f(.213,.715,.072));
   let contrast=middle+(middle-.39)*middle*(1.-middle)*.72;

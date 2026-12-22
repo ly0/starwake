@@ -789,6 +789,9 @@ float wave(vec2 uv,float t){
 }
 // The ordinary WebGL path can use the hot folds already uploaded for
 // the shoreline. Keep both projections alive while the terrain rebases.
+#ifdef CINDER_MOUTHS
+uniform vec4 fissures[8];
+#endif
 #ifdef CINDER_SKIN
 uniform highp sampler2DArray alpineTiles;
 #endif
@@ -834,6 +837,15 @@ void main(){
    if(kind==2.){
       color=cooledPlates(st,time,sea,h);
       if(formerWeight>0.)color=mix(color,cooledPlates(formerPlace.xz,time,sea,h),formerWeight);
+      #ifdef CINDER_MOUTHS
+      for(int i=0;i<8;i++){
+         vec4 point=fissures[i];
+         if(point.w<.025)continue;
+         float radius=length(eyeDiff.xz+cameraPosition.xz-point.xz+1.236*(sea.xy-.5));
+         float heat=1.-smoothstep(1.75*point.w,14.6*point.w,radius);
+         color=mix(color,vec3(1.,.274+.263*sea.x,.079),.836*heat);
+      }
+      #endif
    }else{
       vec3 n=normalize(vec3((v-.5)*.41,1.,(v2-.5)*.53));
       float f=pow(1.-ramp(dot(n,-ray)),4.);
@@ -985,7 +997,10 @@ export function terrainRing(c, light, props, grass, stone) {
   const water = c.liquid
     ? new T.ShaderMaterial({
         uniforms: shared,
-        defines: c.terrain === 2 && shared.alpineTiles ? { CINDER_SKIN: 1 } : {},
+        defines:
+          c.terrain === 2
+            ? { ...(shared.fissures && { CINDER_MOUTHS: 1 }), ...(shared.alpineTiles && { CINDER_SKIN: 1 }) }
+            : {},
         vertexShader: waterVertex,
         fragmentShader: waterFragment,
         transparent: true,

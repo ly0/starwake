@@ -100,7 +100,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(128)
+  const frame = new Float32Array(160)
   const localDust = frame.subarray(120, 128)
   const patch = frame.subarray(80, 84)
   let closed = false,
@@ -188,6 +188,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         depth = texture('Log depth', 1, true),
         shade = texture('Local shadow', near),
         rays = texture('Aerial light', far),
+        plume = texture('Hot air over the caldera', c.terrain === 2 ? far : Math.max(w, h)),
         bedColor = texture('Bed colour', surface ? 1 : Math.max(w, h), true),
         bedDepth = texture('Bed depth', surface ? 1 : Math.max(w, h), true),
         waterColor = texture('Water before emissions', surface ? 1 : Math.max(w, h), true)
@@ -203,6 +204,8 @@ export async function uplight(renderer, c, onFailure, surface) {
         basin.view,
         basin.fine,
         silt.view,
+        sea.view,
+        plume.createView(),
       ])
       const viewGroup = bind(device, display, [
         ...globals,
@@ -218,6 +221,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         { buffer: channels },
         wake.view,
         plates,
+        plume.createView(),
       ])
       targets = {
         color,
@@ -234,7 +238,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         far,
         high,
         release() {
-          for (const tex of [color, depth, shade, rays, bedColor, bedDepth, waterColor]) tex.destroy()
+          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor]) tex.destroy()
         },
       }
     }
@@ -296,6 +300,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         silt.update(encoder, at, t, U, localDust)
         basin.write(frame, U.sandLayer?.value, at, h)
         if (complete && c.terrain === 2) sea.update(encoder, t, at, h, frame, surface)
+        if (U.fissures) frame.set(U.fissures.value, 128)
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)
         if (complete && c.terrain !== 2) sea.update(encoder, t)
