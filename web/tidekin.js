@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
 import { decode } from './keel.js'
+import { windray } from './windray.js'
 import { gravel } from './gravel.js'
 import { mix, smooth, interpolatePoint, headingDelta, rangeBearing, basis } from './crust.js'
 import { localPoint } from './terrainkit.js'
@@ -221,10 +222,25 @@ export function livingModel(spec, young = false) {
     },
   }
 }
-export function herd(c, specs) {
+function flyer(spec, sky, young) {
+  const { rig, bones, pose, detail, dispose } = windray(spec, sky, young)
+  const node = new T.Group()
+  node.add(rig)
+  return {
+    node,
+    bones,
+    mesh: rig,
+    dispose,
+    update(t, state, d) {
+      detail(d)
+      pose(t, state)
+    },
+  }
+}
+export function herd(c, specs, wild, sky) {
   const root = new T.Group(),
     units = new Map()
-  function update(player, t, focus = false) {
+  function update(player, t, focus = false, zoom = 1) {
     const have = new Set()
     const frame = basis(player.at)
     if (player.height < 6500)
@@ -233,7 +249,7 @@ export function herd(c, specs) {
         if (r > 3390 && !focus) continue
         let a = units.get(v.id)
         if (!a) {
-          a = livingModel(specs[v.kind], v.small)
+          a = v.kind === 0 && wild ? flyer(wild, sky, v.small) : livingModel(specs[v.kind], v.small)
           a.node.name = 'field-' + v.id
           units.set(v.id, a)
           root.add(a.node)
@@ -241,10 +257,10 @@ export function herd(c, specs) {
         have.add(v.id)
         a.node.position.fromArray(localPoint(frame, c.R, v.at, v.height))
         a.node.position.y -= player.height
-        a.node.rotation.y = -v.yaw
+        a.node.rotation.set(v.pitch || 0, -v.yaw, v.bank || 0, 'YXZ')
         a.node.visible = true
         a.mesh.castShadow = r < 362 || !!focus
-        a.update(t, v)
+        a.update(t, v, Math.hypot(r, v.height - player.height) / Math.max(0.51, zoom))
       }
     for (const [i, u] of units) if (!have.has(i)) u.node.visible = false
   }
@@ -255,6 +271,7 @@ export function herd(c, specs) {
     dispose() {
       for (const a of units.values()) a.dispose()
       for (const s of specs) s.geometry.dispose()
+      if (wild) for (const g of wild.levels) g.dispose()
     },
   }
 }

@@ -63,7 +63,10 @@ await game(
           const riders = messages.self.descent?.riders
           if (riders?.length !== 2 || riders.some((q, i) => q.id !== i + 1 || !Number.isFinite(q.phase)))
             throw Error('missing shuttle passengers')
-          samples.add(JSON.stringify([rows, staff, riders]))
+          const flock = messages.self.descent?.life?.filter((q) => q.kind === 0)
+          if (flock?.length !== 5 || flock.some((q) => !Number.isFinite(q.bank) || !Number.isFinite(q.pitch)))
+            throw Error('missing airborne rays')
+          samples.add(JSON.stringify([rows, staff, riders, flock]))
           await new Promise((resume) => setTimeout(resume, 42))
         }
         return [...samples]

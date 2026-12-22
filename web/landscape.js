@@ -23,6 +23,7 @@ import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
+import { windrayMesh } from './windray.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
 import { suitMesh, dutyCamera, passengerMesh } from './marshal.js'
@@ -63,36 +64,51 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars, suit, travellers] =
-    await Promise.all([
-      groundPictures(c, kin),
-      sandpiperMesh(),
-      c.solid
-        ? Promise.all([portMesh(), hallMesh(c.terrain), waysideMesh()]).then(([yard, gate, stops]) =>
-            yard.concat(gate, stops),
-          )
-        : null,
-      wooded ? fieldAnimals() : null,
-      wooded
-        ? loadBedrock()
-        : c.solid && c.terrain === 5
-          ? loadPlaya()
-          : c.solid && c.terrain === 3
-            ? loadBrash()
-            : c.solid && c.terrain === 2
-              ? loadScoria()
-              : airless
-                ? loadRegolith()
-                : null,
-      wooded ? loadThicket() : airless ? loadRubble() : null,
-      wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
-      c.solid ? loadLodes(supplies) : null,
-      wooded && c.terrain === 0 ? loadSkerries() : null,
-      wooded && c.terrain === 0 ? loadRind() : null,
-      c.solid ? roadMesh() : null,
-      c.solid ? suitMesh() : null,
-      c.solid ? passengerMesh() : null,
-    ])
+  const [
+    assets,
+    hull,
+    port,
+    specs,
+    rocks,
+    detail,
+    sediment,
+    deposits,
+    coast,
+    rind,
+    cars,
+    suit,
+    travellers,
+    wild,
+  ] = await Promise.all([
+    groundPictures(c, kin),
+    sandpiperMesh(),
+    c.solid
+      ? Promise.all([portMesh(), hallMesh(c.terrain), waysideMesh()]).then(([yard, gate, stops]) =>
+          yard.concat(gate, stops),
+        )
+      : null,
+    wooded ? fieldAnimals() : null,
+    wooded
+      ? loadBedrock()
+      : c.solid && c.terrain === 5
+        ? loadPlaya()
+        : c.solid && c.terrain === 3
+          ? loadBrash()
+          : c.solid && c.terrain === 2
+            ? loadScoria()
+            : airless
+              ? loadRegolith()
+              : null,
+    wooded ? loadThicket() : airless ? loadRubble() : null,
+    wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
+    c.solid ? loadLodes(supplies) : null,
+    wooded && c.terrain === 0 ? loadSkerries() : null,
+    wooded && c.terrain === 0 ? loadRind() : null,
+    c.solid ? roadMesh() : null,
+    c.solid ? suitMesh() : null,
+    c.solid ? passengerMesh() : null,
+    wooded && c.terrain === 0 ? windrayMesh() : null,
+  ])
   const gl = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -173,7 +189,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
   scene.add(craft.node, light.target, effects.root)
-  const habitats = specs ? herd(c, specs) : null
+  const habitats = specs ? herd(c, specs, wild, U) : null
   if (habitats) scene.add(habitats.root)
   const peers = new Map()
   const wing = formation(hull)
@@ -730,7 +746,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         other.dispose()
         peers.delete(key)
       }
-    habitats?.update({ ...state, at: a, height: h }, t, !!follow)
+    habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.

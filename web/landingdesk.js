@@ -498,7 +498,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (!root.open) return
     if (m.type === 'fieldDirectory') {
       dir = m
-      if (page === 'book') showBook()
+      if (page === 'book') showBook(true)
       return
     }
     if (m.type === 'descentDenied') {
@@ -609,8 +609,20 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function bookKey() {
     return [state.log.visits, state.log.seen, state.log.handed].join(':')
   }
-  function showBook() {
+  function showBook(directoryOnly = false) {
     const layer = el('.da-overlay')
+    // Directory replies arrive after the journal opens. Keep the animal
+    // and sample buttons under the pointer while replacing the other list.
+    const recent = directoryOnly && layer.querySelector('.da-chapters section:last-child')
+    if (recent && lastRadio === bookKey()) {
+      const sheet = document.createElement('template')
+      sheet.innerHTML = journal(plan, state, dir)
+      const contents = sheet.content.querySelector('.da-chapters section:last-child')
+      const scroll = recent.scrollTop
+      recent.replaceChildren(...contents.childNodes)
+      recent.scrollTop = scroll
+      return
+    }
     const before = [...layer.querySelectorAll('.da-chapters section')].map((n) => n.scrollTop)
     layer.innerHTML = journal(plan, state, dir)
     for (const [i, b] of [...layer.querySelectorAll('.da-chapters section')].entries())

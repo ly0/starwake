@@ -45,6 +45,8 @@ type wildTrack struct {
 	Height float64    `json:"height"`
 	Yaw    float64    `json:"yaw"`
 	Speed  float64    `json:"speed"`
+	Pitch  float64    `json:"pitch,omitempty"`
+	Bank   float64    `json:"bank,omitempty"`
 }
 type specimen struct {
 	wildTrack
@@ -54,6 +56,8 @@ type specimen struct {
 	scale float64
 	alarm int
 	rest  int
+	ridge *windShelf
+	climb float64
 }
 type biosphere struct {
 	world *descentChart
@@ -108,6 +112,10 @@ func seedBiosphere(c *descentChart) *biosphere {
 				continue
 			}
 			anchor := c.nursery(site, kind)
+			var ridge *windShelf
+			if kind == glideRay {
+				ridge = flightHeights(c, anchor)
+			}
 			for j := range []int{5, 6, 3, 7, 2, 5}[kind] {
 				id := 1 + len(b.units)
 				turn := c.seed(950+id) * 2 * math.Pi
@@ -117,7 +125,7 @@ func seedBiosphere(c *descentChart) *biosphere {
 					size = .59
 				}
 				v := specimen{wildTrack: wildTrack{ID: id, Kind: kind, Small: young, At: anchor, Yaw: turn},
-					home: anchor, tide: turn, reach: []float64{322, 116, 223, 164, 426, 408}[kind], scale: size}
+					home: anchor, tide: turn, ridge: ridge, reach: []float64{322, 116, 223, 164, 426, 408}[kind], scale: size}
 				step := 8.
 				if kind == wakeWhale {
 					step = 49
@@ -180,7 +188,9 @@ func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
 			return false
 		}
 		a.Height = h
-	case glideRay, sailBird:
+	case glideRay:
+		a.Height = a.soar(c, q, y, t)
+	case sailBird:
 		next := y + 119 + 35*math.Sin(.37*t+a.tide) + a.tide*8
 		if a.Height > 0 {
 			// Look ahead before crossing a steep saddle.
@@ -230,6 +240,8 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 	}
 	b.tick = frame
 	t := float64(frame) * flightStep
+	var flyers [15]skyMotion
+	group := flyers[:0]
 	for i := range b.units {
 		u := &b.units[i]
 		rangeHome, dir := u.At.fix(u.home, b.world.Radius)
@@ -307,14 +319,23 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 			_, dir = u.At.fix(u.home, b.world.Radius)
 			cruise = max(cruise, 6.)
 		}
+		if u.Kind == glideRay {
+			group = append(group, airMove(u, b.world.Radius))
+		}
 		turn := math.Atan2(math.Sin(dir-u.Yaw), math.Cos(dir-u.Yaw))
 		u.Yaw = wrapped(u.Yaw + max(-.24, min(.24, turn)))
 		u.Speed += (cruise*(.63+.37*u.scale) - u.Speed) * .18
+		if u.Kind == glideRay {
+			continue
+		}
 		sn, cs := math.Sincos(u.Yaw)
 		q := u.At.offsetMeters(sn*u.Speed*flightStep, cs*u.Speed*flightStep, b.world.Radius)
 		if !u.seek(b.world, q, t) {
 			u.Yaw = wrapped(u.Yaw + 1.27)
 			u.Speed *= .55
 		}
+	}
+	if len(group) > 0 {
+		b.fly(group, t)
 	}
 }
