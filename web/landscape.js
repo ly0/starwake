@@ -227,6 +227,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     observing = 0,
     observerYaw = 0,
     avoid = 0,
+    clearance = NaN,
     avoidAt = 0
   function startAtlas(onmap, quality = 2048) {
     raster?.terminate()
@@ -400,7 +401,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (id !== observing) {
       observing = id
       observerYaw = NaN
-      avoid = avoidAt = 0
+      avoid = 0
+      clearance = NaN
+      avoidAt = -Infinity
       reset()
     }
   }
@@ -598,11 +601,18 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
               }
             }
         }
-        side += avoid
+        // Keep the first sightline clear, then ease around obstacles.
+        // Replacing the angle at every survey snapped across the herd.
+        if (!Number.isFinite(clearance)) clearance = avoid
+        const turn = headingDelta(avoid, clearance)
+        const rate = Math.max(0, Math.min(0.075, dt))
+        clearance += Math.sign(turn) * Math.min(rate * 1.445, Math.abs(turn) * (1 - Math.exp(-rate * 5.5)))
+        side += clearance
       }
       const x = -Math.sin(side) * length * Math.cos(ang),
         z = Math.cos(side) * length * Math.cos(ang)
-      const goal = (f === 3 ? 3.96 : f === 4 ? 2.1 : 0) * (follow.small ? 0.59 : 1)
+      const goal =
+        (f === 3 ? 3.23 - 0.736 * (follow.graze || 0) : f === 4 ? 2.1 : 0) * (follow.small ? 0.59 : 1)
       const alt = Math.max(goal + length * Math.sin(ang), c.level(offsetPoint(a, x, -z, c.R)) - h + 2.08)
       cam.position.set(x, alt, z)
       target.set(0, goal, 0)

@@ -51,7 +51,7 @@ export const species = [
     name: '梳冠麋',
     habitat: '林缘',
     scale: '肩高 4 米',
-    note: '在草坡觅食，幼体依靠成体遮护。追猎者逼近时整群转向开阔地。',
+    note: '留意成麋角尖的青光和幼麋背上的白斑。猎兽逼近时，鹿群会沿林间空隙奔逃。',
   },
   {
     name: '棘背猎兽',
@@ -162,6 +162,21 @@ export function closestSpecies(c, state, k) {
   }
   return q
 }
+// Use a stable local sequence so that two individuals overtaking
+// each other cannot move the controls under the pilot's finger.
+// A current subject may be inside the 250 m return margin.
+export function observationGroup(chart, state, subject) {
+  if (!subject || subject.id <= 0) return []
+  return (state.life || [])
+    .filter(
+      (q) =>
+        q.kind === subject.kind &&
+        (q.id === subject.id ||
+          Math.hypot(rangeBearing(state.at, q.at, chart.radius).range, state.height - q.height) <= 2500),
+    )
+    .sort((a, b) => a.id - b.id)
+}
+
 // The O key and the idle terrain worker must agree on the individual,
 // including the nearest fallback after a species leaves radio range.
 export function observationTarget(chart, state, nearest = true) {

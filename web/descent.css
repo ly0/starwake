@@ -739,11 +739,48 @@
   font-weight: 530;
   margin: 7px 0 3px;
 }
+#sw-landing .da-observed h2 {
+  white-space: nowrap;
+}
+#sw-landing .da-observed {
+  align-items: center;
+  justify-content: space-between;
+}
+#sw-landing .da-members {
+  flex: 0 0 auto;
+  flex-flow: row nowrap;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--da-ice);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#sw-landing .da-members button {
+  width: 31px;
+  min-height: 31px;
+  padding: 0;
+  justify-content: center;
+  color: var(--da-ice);
+  font: 21px/1 sans-serif;
+}
 #sw-landing .da-bio p {
   margin: 9px 0 16px;
   font-size: 13px;
   color: #d6e1dc;
   line-height: 1.75;
+}
+@media (max-width: 345px) {
+  #sw-landing .da-observed h2 {
+    font-size: 16px;
+  }
+  #sw-landing .da-members {
+    gap: 2px;
+  }
+  #sw-landing .da-members button {
+    width: 28px;
+  }
 }
 #sw-landing .da-bio div {
   display: flex;
@@ -2199,7 +2236,7 @@
   background: #0e443fee;
   box-shadow: inset 0 -2px #88e6d4;
 }
-@media (max-width: 760px), (max-height: 510px) {
+@media (max-width: 680px), (max-height: 510px) {
   #sw-landing .da-instruments .da-posts button {
     min-height: 26px;
     font-size: 11px;

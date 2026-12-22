@@ -28,6 +28,20 @@ await game(
         while (performance.now() < until) {
           const { life } = messages.self.descent
           if (!life || life.length !== 14) throw Error('missing valley animals')
+          const deer = life.filter((q) => q.kind === 3)
+          if (
+            deer.length !== 7 ||
+            deer.filter((q) => q.small).length !== 2 ||
+            deer.some(
+              (q) =>
+                q.feet?.length !== 4 ||
+                q.feet.some(
+                  (row) =>
+                    row.length !== 6 || row[4] < 0 || row[4] > 1000 || row.some((x) => !Number.isInteger(x)),
+                ),
+            )
+          )
+            throw Error('hoof telemetry')
           const birds = life.filter((q) => q.kind === 5)
           if (
             birds.length !== 5 ||
@@ -46,14 +60,77 @@ await game(
     assert(shared.length >= 4)
     console.log('shared valley', aFeed.length, bFeed.length, shared.length)
     for (const seat of [a, b]) {
-      await seat.p.keyboard.press('j')
-      await seat.click('.da-overlay [data-fix="18"]')
-      await seat.wait(() => messages.self.descent.target === 18)
-      await seat.p.keyboard.press('o')
-      await seat.wait(() => document.querySelector('.da-watching'))
-      await seat.snapshot('above')
-      await seat.p.keyboard.press('Escape')
-      await seat.wait(() => !document.querySelector('.da-watching'))
+      for (const fix of [18, 16]) {
+        await seat.p.keyboard.press('j')
+        await seat.click('.da-overlay [data-fix="' + fix + '"]')
+        await seat.wait((k) => messages.self.descent.target === k, fix)
+        await seat.p.keyboard.press('o')
+        await seat.wait(() => document.querySelector('.da-watching'))
+        await seat.snapshot(fix === 18 ? 'above' : 'below')
+        const observer = seat.p.locator('.da-members')
+        assert(await observer.isVisible())
+        const horizontal = async () =>
+          assert(
+            await observer.evaluate((node) => {
+              const [prev, status, next] = [...node.children].map((n) => n.getBoundingClientRect())
+              const heading = node.previousElementSibling.getBoundingClientRect()
+              const card = node.closest('.da-bio').getBoundingClientRect()
+              return (
+                heading.height < 40 &&
+                heading.right <= prev.left &&
+                prev.right <= status.left &&
+                status.right <= next.left &&
+                next.right <= card.right + 0.5 &&
+                Math.abs(prev.y - next.y) < 1
+              )
+            }),
+          )
+        const ordinal = () => observer.locator('span').textContent()
+        const start = await ordinal()
+        const count = Number(start.split('/')[1])
+        assert.equal(count, fix === 18 ? 5 : 7)
+        const title = seat.p.locator('.da-bio [data-read=animal]')
+        const distinct = new Map()
+        const track = () =>
+          seat.p.evaluate(() => {
+            const s = messages.self.descent
+            return { target: s.target, legs: s.legs, phase: s.phase }
+          })
+        const original = await track()
+        for (let j = 0; j < count; j++) {
+          await horizontal()
+          distinct.set(await ordinal(), await title.textContent())
+          if (j % 2) await seat.p.keyboard.press(']')
+          else await seat.click('.da-members [data-air=memberNext]')
+          assert.deepEqual(await track(), original)
+        }
+        assert.equal(await ordinal(), start)
+        assert.equal(distinct.size, count)
+        if (fix === 16) {
+          for (const label of ['幼体', '长角'])
+            assert.equal([...distinct.values()].filter((s) => s.includes(label)).length, 2)
+        }
+        await seat.p.keyboard.press('[')
+        assert.notEqual(await ordinal(), start)
+        await seat.click('.da-members [data-air=memberNext]')
+        assert.equal(await ordinal(), start)
+        if (fix === 16 && seat === a) {
+          const size = seat.p.viewportSize()
+          for (const [width, height] of [
+            [390, 844],
+            [720, 390],
+            [320, 568],
+          ]) {
+            await seat.p.setViewportSize({ width, height })
+            await seat.p.waitForFunction(() => document.querySelector('.da-members').offsetWidth > 50)
+            await horizontal()
+            await seat.snapshot('watch' + width)
+          }
+          await seat.p.setViewportSize(size)
+        }
+        await seat.p.keyboard.press('Escape')
+        await seat.wait(() => !document.querySelector('.da-watching'))
+      }
     }
     assert.equal(await a.p.evaluate(() => messages.self.descent.phase), 'ground')
     assert.equal(await b.p.evaluate(() => messages.self.descent.phase), 'air')

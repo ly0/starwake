@@ -1,6 +1,6 @@
 import { roadStops, coachStages } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
-import { coreTarget, fieldNotes, fieldSubject } from './specimen.js'
+import { combScale, coreTarget, fieldNotes, fieldSubject } from './specimen.js'
 import { flightTickMs } from './flightbuffer.js'
 import { steering, groundCourse } from './downlook.js'
 import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
@@ -24,6 +24,7 @@ import {
   typeOf,
   vesselName,
   wildStates,
+  observationGroup,
 } from './flightcards.js'
 const { PI, min, max, cos, sin, round, hypot, abs } = Math
 const tone = (k) =>
@@ -85,7 +86,12 @@ export function controls(plan) {
  ${action('scan', '扫描', 'scan', 'C')}${solid ? action('direct', '进入', 'down', 'H') + action('orbit', '升轨', 'up', 'V') : ''}
  </div><div class="da-hint" data-read="tip"></div></div>
  <div class="da-bio"><small><span data-read="instrument"></span>　/　<span data-read="spec"></span></small>
- <h2 data-read="animal"></h2><div data-read="study"></div>
+ <div class="da-observed"><h2 data-read="animal"></h2>
+ <span role="group" class="da-members" aria-label="切换观察个体" hidden>
+ <button type="button" data-air="memberBack" aria-label="上一只" aria-keyshortcuts="[" title="上一只　[">‹</button>
+ <span data-read="member" aria-live="polite"></span>
+ <button type="button" data-air="memberNext" aria-label="下一只" aria-keyshortcuts="]" title="下一只　]">›</button>
+ </span></div><div data-read="study"></div>
  <p data-read="description"></p><div>${action('observe', '返回舰船', 'cockpit', 'O')}${action('scan', '扫描', 'scan', 'C')}</div></div>
  <div class="da-touch"><div>${input(4, '↤')}${input(0, '加速')}${input(5, '↦')}${input(2, '↶')}${input(1, '减速')}${input(3, '↷')}</div><div>${input(12, '加力')}${input(6, '↑')}${input(7, '↓')}</div></div>`
 }
@@ -395,6 +401,7 @@ export function landingHUD(box, plan) {
   })
   const locatorStrip = $('.da-viewfinder')
   const study = $('.da-bio')
+  const members = $('.da-members')
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
@@ -710,6 +717,10 @@ export function landingHUD(box, plan) {
               : '低空可观察',
       )
     }
+    const group = observationGroup(plan.chart, s, animal)
+    const solitary = group.length < 2
+    if (members.hidden !== solitary) members.hidden = solitary
+    if (group.length > 1) put('member', group.findIndex((q) => q.id === animal.id) + 1 + ' / ' + group.length)
     study.classList.toggle('da-sample', !!animal?.sample)
     if (animal?.sample) {
       const k = animal.sample
@@ -739,10 +750,18 @@ export function landingHUD(box, plan) {
       put('instrument', '生态观测阵列')
       const v = species[animal.kind]
       put('spec', v.habitat + '　/　' + v.scale)
-      put('animal', v.name + '　' + (animal.small ? '幼体' : ''))
+      const crown = animal.kind === 3 && combScale(animal.id, animal.small) > 0.5
+      put('animal', v.name + (animal.small ? '　幼体' : crown ? '　长角' : ''))
+      // Rest starts with a braking interval. A grazer beyond the
+      // clearing may also walk home before it settles down.
+      let behaviour = wildStates[animal.state ?? 0]
+      if (animal.state === 4) {
+        if (animal.speed > 0.2) behaviour = '移动中'
+        else if (animal.graze > 0.94) behaviour = '低头取食'
+      }
       put(
         'study',
-        wildStates[animal.state ?? 0] +
+        behaviour +
           '　·　' +
           speed(animal.speed) +
           (logged(s.log, animal.kind + 13) ? '　·　已收录' : '　·　待收录'),

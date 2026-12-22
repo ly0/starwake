@@ -24,6 +24,62 @@ export function platformView(vehicle, bay, riders) {
   const s = Math.max(0, Math.min(1, v))
   return s * s * (3 - 2 * s)
 }
+// A foot remains on the planet when the body turns. Interpolate in
+// metres before applying the inverse body yaw in the leg solver. During
+// a swing, ease the tip at both ends while the torso keeps moving.
+function swingBetween(a, b, t) {
+  const d = b.speed * flightTickMs
+  const dx = d * Math.sin(b.yaw),
+    dz = -d * Math.cos(b.yaw)
+  const dh = (b.height - a.height) * 1000
+  const feet = b.feet.map((next, i) => {
+    const old = a.feet[i]
+    if (!old) return next
+    const p = old[4] < 1000 ? old[4] * 0.001 : 0,
+      q = next[4] * 0.001
+    const f = mix(p, q, t)
+    const cubic = (x) => x * x * (3 - 2 * x)
+    const k = q > p ? (cubic(f) - cubic(p)) / (cubic(q) - cubic(p)) : t
+    const travel = k - t
+    return [
+      mix(old[0], next[0], k) + dx * travel,
+      mix(old[1], next[1], k) + dh * travel,
+      mix(old[2], next[2], k) + dz * travel,
+      old[3] + headingDelta(0.001 * next[3], 0.001 * old[3]) * 1000 * k,
+      f * 1000,
+      next[5],
+    ]
+  })
+  // A forefoot leaving the ground and a hind foot coming down on
+  // the same side do not necessarily have the same easing curve.
+  // Preserve the server's diagonal passing order between contacts.
+  const span = (a.small ? 0.59 : 1) * 557
+  const yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
+  const x = Math.cos(yaw),
+    z = Math.sin(yaw)
+  const free = (f) => {
+    const p = f[4] * 0.001
+    return p * p * (1 - p) * (1 - p)
+  }
+  for (let i = 0; i < 2; i++) {
+    const head = feet[i],
+      rear = feet[i + 2]
+    const f = free(head),
+      r = free(rear)
+    if (f + r < 1e-8) continue
+    const sign = i === 0 ? -0.805 : 0.805
+    const dx = x * sign - 0.593 * z,
+      dz = z * sign + 0.593 * x
+    const room = dx * (rear[0] - head[0]) + dz * (rear[2] - head[2])
+    if (room >= span) continue
+    const shift = (span - room) / (f + r)
+    head[0] -= dx * f * shift
+    head[2] -= dz * f * shift
+    rear[0] += dx * r * shift
+    rear[2] += dz * r * shift
+  }
+  return feet
+}
 export function flightBlend(a, b, t) {
   if (!a || a.ref !== b.ref || t >= 1) return { ...b }
   const i = { ...b }
@@ -54,6 +110,12 @@ export function flightBlend(a, b, t) {
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
   if (Number.isFinite(a.stroke) && Number.isFinite(b.stroke))
     i.stroke = a.stroke + headingDelta(b.stroke, a.stroke) * t
+  if (a.feet && b.feet) {
+    i.feet = swingBetween(a, b, t)
+    if (a.graze || b.graze) i.graze = mix(a.graze || 0, b.graze || 0, t)
+    if (a.stroke != null || b.stroke != null)
+      i.stroke = (a.stroke || 0) + headingDelta(b.stroke || 0, a.stroke || 0) * t
+  }
   if (Number.isFinite(a.breath) && Number.isFinite(b.breath))
     i.breath = a.breath + headingDelta(b.breath, a.breath) * t
   // The airfield clock is shared. Interpolate only the same vehicle at

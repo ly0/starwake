@@ -7,6 +7,7 @@ import {
   action,
   available,
   observationTarget,
+  observationGroup,
   embark,
   helpCard,
   getLandLight,
@@ -63,6 +64,8 @@ const hotkeys = {
   KeyT: 'frame',
   KeyG: 'place',
   KeyO: 'observe',
+  BracketLeft: 'memberBack',
+  BracketRight: 'memberNext',
   KeyJ: 'book',
   KeyL: 'map',
   KeyP: 'map',
@@ -818,6 +821,19 @@ export function landingDesk(s, { send, toast, route, audio }) {
       if (!view || !canAim(state)) return
       if (observer) follow()
       view.lens(!view.lens())
+      paint()
+      return
+    }
+    if (key === 'memberBack' || key === 'memberNext') {
+      if (observer <= 0 || !view || page || blocked('observe')) return
+      const current = fieldSubject(plan.chart, state, observer)
+      const group = observationGroup(plan.chart, state, current)
+      const i = group.findIndex((q) => q.id === observer)
+      if (i < 0 || group.length < 2) return
+      // Only the camera changes. Keep the selected species, scan
+      // queue and pilot's course untouched.
+      observer = group[(i + group.length + (key === 'memberNext' ? 1 : -1)) % group.length].id
+      view.observe(observer)
       paint()
       return
     }

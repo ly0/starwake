@@ -17,6 +17,10 @@ func TestChartWalkthrough(t *testing.T) {
 	if path == "" {
 		t.Skip("invoked by the browser harness")
 	}
+	if os.Getenv("SW_TEST_STAGE") == "hoofProof" {
+		exportHooves(t, path)
+		return
+	}
 	if os.Getenv("SW_TEST_STAGE") == "lifeProof" {
 		exportBiota(t, path)
 		return

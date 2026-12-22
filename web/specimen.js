@@ -3,6 +3,13 @@
 import { offsetPoint, rangeBearing } from './geodesy.js'
 const { min, max, sin, cos, hypot, asin } = Math
 export const coreTarget = (k) => Number.isInteger(k) && k >= 8 && k < 13
+// Each valley district has fourteen radio identities. Its first
+// and fourth grazers carry the two long racks. The HUD and pose
+// must identify the same animal, regardless of arrival order.
+export function combScale(id, small) {
+  const place = (id - 1) % 14
+  return small ? 0.06 : place === 0 ? 1 : place === 3 ? 0.838 : 0.111
+}
 export function fieldSubject(chart, state, id) {
   if (id > 0) return state.life?.find((q) => q.id === id)
   const k = -id

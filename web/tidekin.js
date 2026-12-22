@@ -7,10 +7,11 @@ import { pennant, pennantMesh } from './pennant.js'
 import { baleen, baleenMesh } from './baleen.js'
 import { exhalation } from './exhalation.js'
 import { pinion, pinionMesh } from './pinion.js'
-const animate = [windray, pennant, baleen, null, null, pinion]
+import { tine, tineMesh } from './tine.js'
+const animate = [windray, pennant, baleen, tine, null, pinion]
 export function wildlife(terrain) {
   if (terrain === 0) return Promise.all([windrayMesh(), pennantMesh(), baleenMesh()])
-  if (terrain === 7) return Promise.all([null, null, null, null, null, pinionMesh()])
+  if (terrain === 7) return Promise.all([null, null, null, tineMesh(), null, pinionMesh()])
   return null
 }
 import { gravel } from './gravel.js'
@@ -233,7 +234,7 @@ export function livingModel(spec, young = false) {
     },
   }
 }
-function specimen(spec, sky, track, gravity) {
+function specimen(spec, sky, track, gravity, field) {
   const { rig, bones, pose, detail, dispose } = animate[track.kind](spec, sky, track.small)
   const node = new T.Group()
   node.add(rig)
@@ -248,7 +249,7 @@ function specimen(spec, sky, track, gravity) {
     },
     update(t, state, d, observer) {
       detail(d)
-      pose(t, state)
+      pose(t, state, field, d)
       spray?.update(state, d, observer)
     },
   }
@@ -267,7 +268,7 @@ export function herd(c, specs, wild, sky, tide) {
         let a = units.get(v.id)
         if (!a) {
           a = wild?.[v.kind]
-            ? specimen(wild[v.kind], sky, v, c.chart.gravity)
+            ? specimen(wild[v.kind], sky, v, c.chart.gravity, c)
             : livingModel(specs[v.kind], v.small)
           a.node.name = 'field-' + v.id
           units.set(v.id, a)

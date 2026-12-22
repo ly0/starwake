@@ -53,6 +53,8 @@ type wildTrack struct {
 	Power  float64    `json:"power,omitempty"`
 	Stroke float64    `json:"stroke,omitempty"`
 	Curl   float64    `json:"curl,omitempty"`
+	Graze  float64    `json:"graze,omitempty"`
+	Feet   *footholds `json:"feet,omitempty"`
 	Breath float64    `json:"breath,omitempty"`
 }
 type specimen struct {
@@ -63,6 +65,7 @@ type specimen struct {
 	scale  float64
 	alarm  int
 	rest   int
+	path   *woodTrack
 	ridge  *windShelf
 	climb  float64
 	school *shoalRoute
@@ -76,17 +79,14 @@ type biosphere struct {
 }
 
 func (c *descentChart) nursery(site, kind int) globePoint {
-	// Predators and grazers share the edge of a clearing. Offshore pods
-	// need a genuine stretch of water, never the interior of an island.
+	// Offshore pods need open water. The two birds take to the air
+	// from the district itself. Ground colonies are surveyed separately.
 	origin := c.Sites[site].At
 	turn := c.seed(801+site) * 2 * math.Pi
 	start := []float64{540, 1360, 2080, 338, 614, 796}[kind]
 	for j := range 76 {
 		a := turn + float64(j)*2.399963
 		d := start + float64(j)*11
-		if kind == reedCat {
-			a += .17
-		}
 		if kind == wakeWhale {
 			a += .34
 		}
@@ -101,23 +101,19 @@ func (c *descentChart) nursery(site, kind int) globePoint {
 		if (kind == shoalFin || kind == wakeWhale) && water == 0 && h < -14 {
 			return q
 		}
-		if (kind == reedCat || kind == reedDeer) && h >= water+5 && h < 580 {
-			s := specimen{wildTrack: wildTrack{Kind: kind}}
-			if s.seek(c, q, 0) {
-				return q
-			}
-		}
-	}
-	// The basalt shelf of the district keeps the edge of the apron dry.
-	if kind == reedCat || kind == reedDeer {
-		return origin.offsetMeters(0, -82, c.Radius)
 	}
 	return origin.offsetMeters(-1320, 0, c.Radius)
 }
 func seedBiosphere(c *descentChart) *biosphere {
 	b := &biosphere{world: c}
 	for site := range c.Sites {
+		if c.speciesSet()&(1<<reedDeer) != 0 {
+			b.plantHerd(site)
+		}
 		for kind := range 6 {
+			if kind == reedDeer || kind == reedCat {
+				continue
+			}
 			if (c.speciesSet()>>kind)&1 == 0 {
 				continue
 			}
@@ -137,7 +133,7 @@ func seedBiosphere(c *descentChart) *biosphere {
 			for j := range []int{5, 6, 3, 7, 2, 5}[kind] {
 				id := 1 + len(b.units)
 				turn := c.seed(950+id) * 2 * math.Pi
-				young := (kind == reedDeer || kind == wakeWhale || kind == shoalFin) && j%3 == 2
+				young := (kind == wakeWhale || kind == shoalFin) && j%3 == 2
 				size := 1.
 				if young {
 					size = .59
@@ -188,7 +184,7 @@ func seedBiosphere(c *descentChart) *biosphere {
 	return b
 }
 func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
-	h, y, site := c.floor(q)
+	h, y, _ := c.floor(q)
 	switch a.Kind {
 	case shoalFin, wakeWhale:
 		if y > 0 || h > -8 {
@@ -202,30 +198,12 @@ func (a *specimen) seek(c *descentChart, q globePoint, t float64) bool {
 				a.State = deepDive
 			}
 		}
-	case reedCat, reedDeer:
-		if site >= 0 || h < 2 || y > h || h > 600 {
-			return false
-		}
-		if a.Height > 0 && math.Abs(h-a.Height) > max(4., a.Speed*flightStep) {
-			return false
-		}
-		blocked := false
-		c.obstacles(q, 23, func(v solidFeature) {
-			d := q.up().sub(v.At.up()).length() * c.Radius
-			w := v.Width
-			if v.Kind == 1 {
-				w *= .28
-			}
-			if d < w+1.4 {
-				blocked = true
-			}
-		})
-		if blocked {
-			return false
-		}
-		a.Height = h
 	case glideRay, sailBird:
 		a.Height = a.soar(c, q, y, t)
+	default:
+		// Ground animals require a checked path for all four feet.
+		// A free point in air or water cannot authorize a step.
+		return false
 	}
 	a.At = q
 	return true
@@ -263,6 +241,11 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 	}
 	b.tick = frame
 	t := float64(frame) * flightStep
+	for i := range b.units {
+		if a := b.units[i].path; a != nil {
+			a.start = a.pos
+		}
+	}
 	var flyers [15]skyMotion
 	group := flyers[:0]
 	for i := range b.units {
@@ -320,7 +303,8 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 				cruise = min(16., cruise+d*.14)
 				u.State = protectedYoung
 			}
-		} else if u.Kind == reedDeer && math.Sin(.17*t+u.tide) > .984 {
+		}
+		if u.Kind == reedDeer && u.State == browsing && math.Sin(.17*t+u.tide) > .984 {
 			u.rest = 28
 		}
 		danger := math.Inf(1)
@@ -332,6 +316,12 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 			if dist := math.Hypot(d, dy); dist < r && dist < danger {
 				danger = dist
 				dir = ang + math.Pi + .24*math.Cos(u.tide)
+				// Directly overhead the azimuth is undefined. Follow
+				// the animal's heading instead of reversing towards a
+				// bearing selected by numerical noise.
+				if u.path != nil && d < .25 {
+					dir = u.Yaw
+				}
 				u.alarm = 23
 			}
 		}
@@ -358,21 +348,14 @@ func (b *biosphere) advance(z *sector, frame uint64) {
 			_, dir = u.At.fix(u.home, b.world.Radius)
 			cruise = max(cruise, 6.)
 		}
-		if u.Kind == glideRay || u.Kind == sailBird {
-			group = append(group, airMove(u, b.world.Radius))
-		}
-		turn := math.Atan2(math.Sin(dir-u.Yaw), math.Cos(dir-u.Yaw))
-		u.Yaw = wrapped(u.Yaw + max(-.24, min(.24, turn)))
-		u.Speed += (cruise*(.63+.37*u.scale) - u.Speed) * .18
-		if u.Kind == glideRay || u.Kind == sailBird {
+		if u.path != nil {
+			u.trail(b, dir, cruise)
 			continue
 		}
-		sn, cs := math.Sincos(u.Yaw)
-		q := u.At.offsetMeters(sn*u.Speed*flightStep, cs*u.Speed*flightStep, b.world.Radius)
-		if !u.seek(b.world, q, t) {
-			u.Yaw = wrapped(u.Yaw + 1.27)
-			u.Speed *= .55
-		}
+		group = append(group, airMove(u, b.world.Radius))
+		turn := wrapped(dir - u.Yaw)
+		u.Yaw = wrapped(u.Yaw + airLimit(turn, .24))
+		u.Speed += (cruise*(.63+.37*u.scale) - u.Speed) * .18
 	}
 	if len(group) > 0 {
 		b.fly(group, t)

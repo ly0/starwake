@@ -4,6 +4,15 @@ import { game } from './harness.mjs'
 import assert from 'node:assert/strict'
 const cases = [
   {
+    name: 'tine',
+    bands: [
+      [0, 1, 76],
+      [0, 1, 93],
+      [1, 2, 214],
+      [1, 2, 267],
+    ],
+  },
+  {
     name: 'pinion',
     bands: [
       [0, 1, 119],

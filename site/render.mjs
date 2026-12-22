@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>跟着金翎隼飞过雾杉谷</h2><p>从雾杉谷起降台追踪一只金翎隼，等它展开羽翼飞过湖面。</p></div>${linkArrow(guide('pinion-374'),'去看金翎隼')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>林间寻麋</h2><p>从雾杉谷的起降台找梳冠麋，跟到林间观察它的步法。</p></div>${linkArrow(guide('tine-375'),'去找梳冠麋')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
