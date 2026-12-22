@@ -778,6 +778,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     try {
       light.shadow.intensity = strength * (1 - 0.73 * cover * U.flurry.value.z)
       ring.shade?.update(gl, scene, cam, a, h, day)
+      if (blend > 0) lighting?.clouds(cam, ring.shade?.uniforms)
       gl.clear()
       // A rain streak behind the water must fail its depth test even
       // when the optional GPU compositor is off or still warming up.

@@ -1,5 +1,6 @@
 // Top-left screen coordinates, metres relative to the eye. The source
 // depth is logarithmic, including the aircraft, canopy and distant hills.
+import { beamFields, beamStart, sunColumn } from './beamcode.js'
 import { frontTerms } from './rainfield.js'
 import { eddies, currents } from './shimmer.js'
 import { waterOptics } from './wateroptics.js'
@@ -139,7 +140,8 @@ export const shafts =
   windU:vec4f,
   rotor:vec4f,
   rotorBed:vec4f,
-  valves:array<vec4f,8>,`) +
+  valves:array<vec4f,8>,
+  shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}`) +
   `
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
@@ -147,6 +149,7 @@ export const shafts =
 @group(0) @binding(5) var desert:texture_2d<f32>;
 @group(0) @binding(6) var fineHeight:texture_2d<f32>;
 @group(0) @binding(7) var suspension:texture_3d<f32>;
+${sunColumn(10, 'linearRepeat')}
 ${eddies}
 ${currents}
 // Trace the cloud in its own coordinate system. The interval is
@@ -344,7 +347,7 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
     if(daylight>0. && i<16){
       sun=visibility(v,clamp(dist*.71,74.,550.));
     }
-    sun*=1.-.73*wet;
+    sun*=cloudLight(pos,height+dot(pos.xz,pos.xz)/max(1.,2.*f.planet.x))*(1.-.73*wet);
     let sand=airborneDust/max(.000001,density+airborneDust);
     direct+=sun*intercepted*(1.+sand*.94);
     shafts+=intercepted*sand*(.68+.62*sun);
@@ -356,14 +359,17 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 `
 
 // The presentation pass also carries nine pairs of surface tracks.
-export const lightFrameFloats = 160 + 4 + 18 * 4
+export const lightFrameFloats = beamStart + 12
 export const print =
-  frame(`airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,`) +
+  frame(
+    `airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}`,
+  ) +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;
 @group(0) @binding(4) var hazeMap:texture_2d<f32>;
 ${waterOptics}
+${sunColumn(16, 'wrap')}
 @group(0) @binding(14) var hotAir:texture_2d<f32>;
 @vertex fn vertex(@builtin(vertex_index) k:u32)->@builtin(position) vec4f{
   return vec4f(vec2f(f32((k<<1u)&2u),f32(k&2u))*2.-1.,0.,1.);

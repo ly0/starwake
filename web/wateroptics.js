@@ -393,7 +393,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let sun=smoothstep(-.017,.17,light.y);
   let lit=clamp(max(raw.g,raw.b)*1.89,.33,1.);
   let sky=f.sun.w;
-  let bright=sun*lit*(1.-.921*f.storm.y);
+  let bright=sun*lit*(1.-.921*f.storm.y)*cloudLight(at,altitude);
   let sunColor=mix(vec3f(1.,.38,.12),vec3f(1.,.91,.73),smoothstep(.016,.67,light.y));
   let ray=reflect(v,n);
   var mirror=skyLight(ray);

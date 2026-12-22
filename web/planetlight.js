@@ -69,6 +69,9 @@ export function planetLight(renderer, c, initial, surface) {
       if (surface && active) surface.last.renderOrder = 3.125
       return active ? weight : 0
     },
+    clouds(cam, uniforms) {
+      active?.clouds(cam, uniforms)
+    },
     present(cam, uniforms, at, h, t, weight) {
       if (surface) {
         surface.material.depthWrite = false

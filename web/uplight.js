@@ -1,3 +1,5 @@
+import { beamPlate, beamTarget } from './beamtransfer.js'
+import { beamStart } from './beamcode.js'
 import { flowFrame, flowTable } from './river.js'
 import { contact, shafts, print, lightFrameFloats } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
@@ -107,6 +109,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   let closed = false,
     attached = false,
     bridge,
+    beams,
     targets
   const fail = (reason) => {
     if (closed) return
@@ -125,6 +128,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     canvas.remove()
     targets?.release()
     bridge?.dispose()
+    beams?.dispose()
     context?.unconfigure()
     device.destroy()
   }
@@ -161,6 +165,7 @@ export async function uplight(renderer, c, onFailure, surface) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     bridge = reliefPass(renderer, device)
+    beams = beamPlate(renderer, device)
     let captured = false,
       wanted = false,
       complete = false
@@ -194,6 +199,8 @@ export async function uplight(renderer, c, onFailure, surface) {
         bedColor = texture('Bed colour', surface ? 1 : Math.max(w, h), true),
         bedDepth = texture('Bed depth', surface ? 1 : Math.max(w, h), true),
         waterColor = texture('Water before emissions', surface ? 1 : Math.max(w, h), true)
+      const sun = beamTarget(device, w, h),
+        columns = sun.createView()
       const globals = [{ buffer }, depth.createView()]
       const shadeView = shade.createView(),
         raysView = rays.createView()
@@ -208,6 +215,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         silt.view,
         sea.view,
         plume.createView(),
+        columns,
       ])
       const viewGroup = bind(device, display, [
         ...globals,
@@ -225,8 +233,10 @@ export async function uplight(renderer, c, onFailure, surface) {
         plates,
         plume.createView(),
         froth.createView(),
+        columns,
       ])
       targets = {
+        sun,
         color,
         depth,
         shade,
@@ -241,12 +251,14 @@ export async function uplight(renderer, c, onFailure, surface) {
         far,
         high,
         release() {
-          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor]) tex.destroy()
+          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor, sun])
+            tex.destroy()
         },
       }
     }
     function begin(h, blend, high) {
       captured = wanted = complete = false
+      frame[beamStart + 8] = 0
       if (closed || h >= 31000 || blend <= 0) return
       const src = renderer.domElement
       if (!src.width || !src.height) return
@@ -254,6 +266,16 @@ export async function uplight(renderer, c, onFailure, surface) {
         if (frame[0] !== src.width || frame[1] !== src.height || targets?.high !== high)
           allocate(src.width, src.height, high)
         wanted = !!surface && h < 5600 && surface.material.uniforms.filmOpacity.value > 0.001
+      } catch (error) {
+        fail(error.message)
+      }
+    }
+    // Copy the sunlight before clearing the main view. At this point the
+    // hill and cloud maps are complete and no sky or hull has been drawn.
+    function clouds(cam, u) {
+      if (closed || !targets || !u) return
+      try {
+        beams.send(cam, u, targets.sun, frame)
       } catch (error) {
         fail(error.message)
       }
@@ -344,7 +366,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         return false
       }
     }
-    return { begin, bed, sheet, render, canvas, dispose, format: mist.format }
+    return { begin, clouds, bed, sheet, render, canvas, dispose, format: mist.format }
   } catch (error) {
     dispose()
     throw error

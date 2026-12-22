@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>看云影越过山口</h2><p>升到树冠上方，等阳光重新落在山坡的草地上。</p></div>${linkArrow(guide('skyprint-384'),'看山谷里的光')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从雪峰看向湖上的暮光</h2><p>悬在平台上方，看逆光中的山脊和山脚下的一角湖水。</p></div>${linkArrow(guide('beamtransfer-385'),'对照湖上的光')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
