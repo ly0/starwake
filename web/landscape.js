@@ -3,7 +3,7 @@ import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
 import { loadThicket } from './thicket.js'
-import { bindBedrock, loadBedrock, loadBanks, loadPlaya } from './bedrock.js'
+import { bindBedrock, loadBedrock, loadBanks, loadPlaya, loadBrash } from './bedrock.js'
 import { snowPack } from './snowpack.js'
 import { driftGrains } from './saltation.js'
 import { sandBelt } from './wadi.js'
@@ -52,7 +52,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     sandpiperMesh(),
     c.solid ? portMesh() : null,
     wooded ? fieldAnimals() : null,
-    wooded ? loadBedrock() : c.solid && c.terrain === 5 ? loadPlaya() : null,
+    wooded
+      ? loadBedrock()
+      : c.solid && c.terrain === 5
+        ? loadPlaya()
+        : c.solid && c.terrain === 3
+          ? loadBrash()
+          : null,
     wooded ? loadThicket() : null,
     wooded ? loadBanks() : null,
     c.solid ? loadLodes(supplies) : null,

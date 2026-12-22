@@ -2,7 +2,9 @@
 // surveyed feature. Each nearer mesh starts with the same triangles as
 // the previous one. Only the smaller fragments have a retreat point.
 import { mineralTiles } from './bedrock.js'
+import { brash } from './brash.js'
 import { hoodoos } from './hoodoos.js'
+import { seracs } from './seracs.js'
 import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
 
@@ -12,15 +14,17 @@ const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595, 0x825c48]
 // The baked mesh is closed, including the sill and the inside of
 // the window. Cache the indexed points, normals and sky visibility.
 // Every LOD shares the same exposed faces down to the last bit.
-const capstones = []
-function weathered(style) {
+const cache = new Map()
+function weathered(models, style) {
+  if (!cache.has(models)) cache.set(models, [])
+  const capstones = cache.get(models)
   if (capstones[style]) return capstones[style]
-  const raw = atob(hoodoos[style])
+  const raw = atob(models[style])
   const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
   const view = new DataView(bytes.buffer)
   const n = view.getUint16(0, true),
     count = view.getUint16(2, true)
-  if (4 + 7 * n + 6 * count !== bytes.length) throw Error('Invalid sandstone relief')
+  if (4 + 7 * n + 6 * count !== bytes.length) throw Error('Invalid outcrop relief')
   const row = []
   let at = 4
   for (let i = 0; i < n; i++, at += 7) {
@@ -254,50 +258,25 @@ export function outcrop(c, kind, lod, variety, scans) {
     // foundation. The smaller parts below cannot replace the summit.
     const style = variety % 4
     if (ice) {
-      // The cap is stepped across the crevasse. Alternate narrow faults
-      // with wider, wind-scoured tables and leaning pairs.
-      const cleft = [0.41, 0.22, 0.36, 0.125][style]
-      const angle = [0.048, 0.124, 0.053, 0.083][style]
-      const height = [0.91, 0.54, 0.765, 0.635][style] + noise() * 0.081
-      const width = [0.518, 0.746, 0.51, 0.762][style]
-      const ledge = [0.914, 0.65, 0.84, 0.956][style]
-      block(
-        7,
-        -cleft,
-        0.012,
-        width,
-        0.736 + noise() * 0.121,
-        1,
-        [
-          [-1.24, 1.21],
-          [0.267, 1.149, 0.068],
-          [0.739, 1, 0.06],
-          [0.931, 0.98, 0.023],
-          [1, ledge, 0.009],
-        ],
-        0.13,
-        1.05,
-        -0.056 + noise() * 0.121,
-        angle,
-      )
-      block(
-        6,
-        0.422,
-        -0.124,
-        0.42,
-        0.754,
-        height,
-        [
-          [-0.93, 1.23],
-          [0.691, 1, 0.047],
-          [0.895, 0.94, 0.043],
-          [1, 0.762, 0.025],
-        ],
-        0.093,
-        0.89,
-        0.112 * noise(),
-        0.094,
-      )
+      for (const { tri, face } of weathered(seracs, style)) {
+        for (const { point: p, normal: n, sky } of tri) {
+          // Keep sheared faces sharp. Smooth the snowy upper lips and
+          // echo the baked occlusion in the walls below them.
+          const lobe = face.dot(n) > 0.73 ? 0.82 : 0.239
+          const v = face.clone().lerp(n, lobe).normalize()
+          const shade = (0.258 + 0.914 * sky) * (0.587 + 0.413 * saturate(0.314 + 1.573 * p.y))
+          const band = p.y + 0.16 * p.x + 0.088 * p.z
+          const dust = 0.089 * Math.cos(18.7 * band + style * 3.081)
+          points.push(p.x, p.y, p.z)
+          normals.push(v.x, v.y, v.z)
+          tints.push(
+            shade * bed.r * (0.79 + dust),
+            shade * bed.g * (1.039 + dust),
+            shade * bed.b * (1.081 + 0.67 * dust),
+          )
+          fragments.push(0, -0.09, 0, 0)
+        }
+      }
     } else if (basalt) {
       const lean = [0.073, 0.263, -0.18, -0.034][style]
       block(6, -0.041, 0, 0.476, 0.503, 1, pillar, 0.057, 1.09, lean)
@@ -326,7 +305,7 @@ export function outcrop(c, kind, lod, variety, scans) {
         lean * 0.83,
       )
     } else if (sandstone) {
-      for (const { tri, face } of weathered(style)) {
+      for (const { tri, face } of weathered(hoodoos, style)) {
         for (const { point: p, normal: n, sky } of tri) {
           const smooth = face.dot(n) > 0.35 ? 0.814 : 0.171
           const v = face.clone().lerp(n, smooth).normalize()
@@ -377,7 +356,7 @@ export function outcrop(c, kind, lod, variety, scans) {
         const r = (fine ? 0.818 : 0.644) + 0.088 * noise()
         const w = (fine ? 0.157 : 0.293) + 0.055 * noise()
         const h =
-          (sandstone ? [0.43, 0.56, 0.273, 0.51][style] : 1) *
+          (ice ? 0.48 : sandstone ? [0.43, 0.56, 0.273, 0.51][style] : 1) *
           ((fine ? 0.185 : 0.472) + (fine ? 0.115 : 0.21) * noise()) *
           (kind === 0 ? 0.71 : 1)
         const x = r * Math.cos(az),
@@ -487,6 +466,7 @@ const pigment = `
   float raggedness=.49*broad.b+.38*fine.b+.13*broad.r-.65*split;
   float rockFilm=showers.z*(.41+.45*facing+.14*smoothstep(.2,.69,grain));
   float varnish=0.;
+  float frostline=0.;
   if(sampleFinish.w>.5){
      float dry=sampleFinish.x;
      float band=strata(layer-.42*metres.z,6.7,pixel);
@@ -516,7 +496,8 @@ const pigment = `
      varnish=.39;
   }else if(landscapeType==3.){
      float line=strata(metres.y+metres.z*.29+2.*broad.b,3.91,pixel);
-     float snow=smoothstep(.48,.81,high*.55+facing*.51+flakes*.38+line*.038);
+     float snow=smoothstep(.45,.704,.238*high+.645*facing+.076+flakes*.435+line*.038);
+     frostline=snow;
      float water=smoothstep(.21,.73,.61*broad.r+fine.b*.33+high*.24);
      vec3 glass=mix(vec3(.057,.281,.459),vec3(.382,.784,.935),water);
      vec3 albedo=mix(glass,vec3(.985,1.,1.01),snow);
@@ -550,6 +531,17 @@ const pigment = `
     vec3 nearGrain=p*.396;
     float polish=mix(1.5,1.,alpineFine);
     Mineral chipsAt=Mineral(vec3(1.),vec3(0.),.83);
+    if(landscapeType==3.){
+      float joint=smoothstep(.29,.724,grain+.137*split);
+      float shelf=smoothstep(.154,.93,.53*flakes+.28*broad.g+.24*high);
+      Mineral serac=frozenLayer(p,weights,frostline,joint,shelf,length(vViewPosition));
+      float band=strata(layer-.31*metres.z,4.49,pixel);
+      float film=(sampleFinish.w>.5?.239:1.)*distanceFade;
+      chipsAt.tilt=serac.tilt*film;
+      vec3 column=serac.color*(.91+.064*band+.24*grain);
+      diffuseColor.rgb=mix(diffuseColor.rgb,column*column,.768*film);
+      varnish=mix(varnish,.866-serac.rough,film);
+    }else{
     bool arid=landscapeType==5.;
     vec3 cliffTone=arid?vec3(.596,.569,.533):vec3(.453,.306,.18);
     vec3 veinTone=arid?vec3(.631,.588,.529):vec3(.463,.371,.28);
@@ -560,6 +552,7 @@ const pigment = `
     float moss=distanceFade*smoothstep(.77,1.21,grain-.11*high+.37*facing+.12*chipsAt.color.g);
     if(!arid)diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
     varnish+=clamp(.83-chipsAt.rough,-.16,.35)*.64;
+    }
   #endif
   float frost=0.;
   if((landscapeType==7.||landscapeType==0.)&&materialId.x<.5){
@@ -611,6 +604,7 @@ export function weatherStone(shader, c, stones, storm, clock) {
     'uniform vec4 showers;\n' +
     stoneVaryings +
     mineralTiles +
+    brash +
     surface +
     shader.fragmentShader
       .replace('#include <color_fragment>', pigment)
@@ -626,6 +620,18 @@ export function weatherStone(shader, c, stones, storm, clock) {
         '#include <emissivemap_fragment>',
         `
         #include <emissivemap_fragment>
+        #if NUM_DIR_LIGHTS > 0
+        if(landscapeType==3. && sampleFinish.w<.5){
+           vec3 eye=normalize(vViewPosition);
+           vec3 back=directionalLights[0].direction;
+           float horizon=pow(1.-clamp(dot(eye,normal),0.,1.),2.7);
+           float wrap=clamp(.39+dot(back,normal)*.57,0.,1.);
+           float beam=pow(max(0.,dot(-eye,back)),3.);
+           float thin=clamp(.12+.97*high+.042*grain,.061,1.)*(1.-frostline*.87);
+           totalEmissiveRadiance+=directionalLights[0].color*vec3(.0053,.084,.103)
+             *thin*(.182*wrap+beam*(.32+.71*horizon)+.58*horizon);
+        }
+        #endif
         if(sampleFinish.w>.5){
            // Cool skylight on polished seams. Diffuse cavities stay dark.
            vec3 n=normalize(vViewPosition);

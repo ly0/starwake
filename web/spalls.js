@@ -4,7 +4,7 @@
 import * as T from 'three'
 import { jitter, tau } from './crust.js'
 
-export function spalls(seed) {
+export function spalls(seed, ice = false) {
   let k = seed + 913
   const noise = () => jitter(++k)
   const vertices = [],
@@ -37,7 +37,8 @@ export function spalls(seed) {
       const hh = h * (0.846 + 0.129 * noise() + (ridge * dx) / width)
       outer.push([x + dx * 0.84, -0.67 * h, z + dz * 0.84])
       rim.push([x + dx, hh * (0.264 + 0.084 * noise()), z + dz])
-      cap.push([x + dx * 0.642 + tilt * width, hh, z + dz * 0.642])
+      const lip = ice ? 0.233 : 0.642
+      cap.push([x + dx * lip + tilt * width, hh, z + dz * lip])
     }
     const center = [x + tilt * width, h, z]
     const bottom = [x, -0.679 * h, z]
@@ -54,10 +55,19 @@ export function spalls(seed) {
       face(cap[i], center, cap[j], shade * 1.18)
     }
   }
-  fragment(8, 0, 0, 0.203, 0.146, 0.158, 0.121, 0.99)
-  fragment(5, -0.231, 0.161, 0.084, 0.052, 0.053, 0.042, 1.15)
-  fragment(4, 0.247, 0.085, 0.055, 0.042, 0.072, -0.146, 0.78)
-  fragment(4, 0.084, -0.245, 0.032, 0.052, 0.047, 0.031, 1.43)
+  if (ice) {
+    // Short fins left in groups along wind-packed snow. The fragments
+    // are low enough to sit entirely below the aircraft's skid struts.
+    fragment(6, 0, 0, 0.142, 0.239, 0.206, 0.56, 0.98)
+    fragment(5, -0.112, -0.15, 0.114, 0.095, 0.145, 0.28, 0.85)
+    fragment(5, 0.224, -0.043, 0.043, 0.116, 0.135, 0.31, 1.13)
+    fragment(4, -0.17, 0.127, 0.076, 0.163, 0.108, 0.34, 1.05)
+  } else {
+    fragment(8, 0, 0, 0.203, 0.146, 0.158, 0.121, 0.99)
+    fragment(5, -0.231, 0.161, 0.084, 0.052, 0.053, 0.042, 1.15)
+    fragment(4, 0.247, 0.085, 0.055, 0.042, 0.072, -0.146, 0.78)
+    fragment(4, 0.084, -0.245, 0.032, 0.052, 0.047, 0.031, 1.43)
+  }
   const g = new T.BufferGeometry()
   for (const [key, data] of [
     ['position', vertices],
@@ -68,8 +78,8 @@ export function spalls(seed) {
   return g
 }
 
-export function screePaint() {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.818 })
+export function screePaint(ice = false) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.417 : 0.818 })
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
   // Match the shadow pass to each chip's taper. Scaling in local
   // coordinates keeps a planted foot, even at a shallow grazing angle.

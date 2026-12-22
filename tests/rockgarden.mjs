@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
 import { chartworld } from './chartworld.mjs'
 
-const { chart, routes } = await chartworld('cameraProof/redsalt')
+const ice = process.argv.includes('--ice')
+const key = ice ? 'brash.bin' : 'playa.bin'
+const { chart, routes } = await chartworld(ice ? 'cameraProof/ice' : 'cameraProof/redsalt')
 await game(
   async (pilot, errors) => {
     const { p } = await pilot(1220, 800, 0)
@@ -10,15 +12,19 @@ await game(
     const requests = []
     p.on('request', (r) => {
       const filename = new URL(r.url()).pathname.split('/').pop()
-      if (['playa.bin', 'shingle.bin', 'bedrock.bin', 'thicket.bin'].includes(filename))
+      if (['brash.bin', 'playa.bin', 'shingle.bin', 'bedrock.bin', 'thicket.bin'].includes(filename))
         requests.push(filename)
     })
     // A truncated response is recoverable and must not poison the cache.
-    await p.route('**/media/descent/playa.bin', (r) => r.fulfill({ status: 200, body: 'SWPLAY01' }), {
-      times: 1,
-    })
+    await p.route(
+      '**/media/descent/' + key,
+      (r) => r.fulfill({ status: 200, body: ice ? 'SWBRSH01' : 'SWPLAY01' }),
+      {
+        times: 1,
+      },
+    )
     for (const test of ['truncated', 'coarse', 'fine']) {
-      const pass = await p.evaluate(examine, { chart, base: routes[181][0], test })
+      const pass = await p.evaluate(examine, { chart, base: routes[ice ? 25 : 181][0], test })
       if (test === 'truncated') assert.equal(pass.finish, 'basic')
       else if (process.argv.includes('--require-device')) {
         assert.equal(pass.finish, test === 'fine' ? 'fine' : 'standard')
@@ -27,7 +33,7 @@ await game(
       assert(pass.pixels > 100 && pass.count > 200 && pass.residual === 0)
       passes.push(pass)
     }
-    assert.deepEqual(requests, ['playa.bin', 'playa.bin'])
+    assert.deepEqual(requests, [key, key])
     assert.deepEqual(errors, [])
     console.log({ requests, passes })
   },
@@ -54,7 +60,7 @@ async function examine({ chart, base, test }) {
     const draw = () => view.render(state, 37.1, options)
     view.render(state, 36.3, options)
     await new Promise(requestAnimationFrame)
-    const bed = view.scene.getObjectByName('Loose stones')
+    const bed = view.scene.getObjectByName(chart.terrain === 3 ? 'Snow fins' : 'Loose stones')
     if (!bed?.visible) throw Error('Missing field')
     const layers = bed.children.filter((x) => x.visible && x.count)
     const count = layers.reduce((s, l) => s + l.count, 0)
@@ -64,7 +70,7 @@ async function examine({ chart, base, test }) {
       draw()
       const data = new Uint8Array(canvas.width * canvas.height * 4)
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data)
-      if (gl.getError()) throw Error('Invalid desert pass')
+      if (gl.getError()) throw Error('Invalid relief pass')
       return data
     }
     const actual = photograph()

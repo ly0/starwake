@@ -18,6 +18,7 @@ import { localFrame } from './lowerair.js'
 import { gravelSlopes } from './gravel.js'
 import { alpineRock } from './bedrock.js'
 import { playa } from './playa.js'
+import { brash, snowBed } from './brash.js'
 
 const reliefVertex = `
 attribute vec3 parentPosition;
@@ -206,6 +207,8 @@ vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
 }
 ${alpineRock}
 ${playa}
+${brash}
+${snowBed}
 struct Surface {
   vec3 albedo;
   vec3 relief;
@@ -263,11 +266,10 @@ Surface readGround(vec3 spot, float depositWeight) {
 
      pigment*=.79+.34*veins;
   }else if(kind==3.){
-     float edge=smoothstep(.22,.66,veins+h*.004+bed.w*.12);
-     vec3 blue=mix(vec3(.08,.315,.461),vec3(.234,.648,.723),smoothstep(.28,.6,veins));
-     pigment=mix(blue,vec3(.73,.825,.894),edge);
-     pigment=mix(pigment,vec3(.248,.481,.644)*(.77+stones*.41),chalk*.92);
-     pigment=mix(pigment,vec3(.71,.833,.906),smoothstep(.012,.058,h/570.)*(1.-chalk)*.53);
+     Glacier rind=flowIce(spot,n,cliff,h,slope,line,grit,joint,talus,w,length(vViewPosition));
+     pigment=rind.color;
+     scanned=rind.tilt;
+     rough=rind.rough;
   }else if(kind==4.){
      pigment=mix(vec3(.257,.246,.242),vec3(.55,.547,.546),smoothstep(-.29,.86,bed.z*.68+longWave));
      pigment=mix(pigment,crag*.72,chalk);
@@ -434,6 +436,7 @@ Surface readGround(vec3 spot, float depositWeight) {
   float contact=1.-floorDirt*(1.08-.52*diffuseSky)*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
+  if(kind==3.)relief=mix(scanned*.94,relief,.26+.48*chalk);
   relief*=1.-.906*pavement;
   float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
   return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave),rough);
@@ -546,6 +549,21 @@ function bedMaterial(shared) {
         `
           float distanceToEye=length(vViewPosition);
           gl_FragColor.rgb*=1.-.43*sunCover(localHit);
+          if(kind==3.){
+             // Grazing reflections and transmitted light leave the deep
+             // blue matrix visible through a crust of rime.
+             vec3 upIce=normalize((vec4(normal,0.)*viewMatrix).xyz);
+             vec3 dir=normalize(localHit);
+             vec3 ray=reflect(dir,upIce);
+             float clearIce=(1.-smoothstep(.32,.665,soilColor.rough))*(1.-survey);
+             float glare=pow(1.-ramp(-dot(upIce,dir)),4.);
+             vec3 sky=mix(mist,upper,ramp(ray.y));
+             float soft=smoothstep(-.22,.11,daylight.y);
+             float glimmer=pow(ramp(dot(ray,daylight)),43.);
+             vec3 depth=vec3(.018,.196,.282)*glimmer*soft;
+             float fresnel=(.028+.61*glare)*smoothstep(-.16,.421,ray.y);
+             gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,fresnel*clearIce)+depth*clearIce;
+          }
           if(film>.01){
              vec3 axis=normalize((vec4(normal,0.)*viewMatrix).xyz);
              vec3 ray=normalize(localHit);

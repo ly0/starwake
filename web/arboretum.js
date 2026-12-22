@@ -265,7 +265,7 @@ export function wilderness(
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
   const clock = { value: 0, storm, flurry, sweep }
   const cover =
-    bark || c.terrain === 5
+    bark || c.terrain === 3 || c.terrain === 5
       ? groundCover(c, gl, understory, center, storm, flurry, field, sedimentFlow)
       : null
   if (cover) root.add(cover.mesh)
@@ -363,7 +363,7 @@ export function wilderness(
       // A meadow can be within arm's reach on the uphill side while
       // there is a deep drop directly below the aircraft. Only the
       // individual tuft's displacement controls its fade.
-      cover.mesh.visible = meadow === origin && h < (c.terrain === 5 ? 3500 : vergeCeiling)
+      cover.mesh.visible = meadow === origin && h < (c.terrain === 3 || c.terrain === 5 ? 3500 : vergeCeiling)
       if (meadow === origin && meadow) cover.tick(t, at, h)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000

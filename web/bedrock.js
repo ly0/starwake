@@ -4,7 +4,7 @@
 import * as T from 'three'
 const edge = 1024
 const groups = new Map()
-const volumes = { bedrock: 'SWBED001', shingle: 'SWBANK01', playa: 'SWPLAY01' }
+const volumes = { bedrock: 'SWBED001', shingle: 'SWBANK01', playa: 'SWPLAY01', brash: 'SWBRSH01' }
 
 export function materialLevels(data, name = 'bedrock') {
   // Boolean forms are accepted by older shoreline tools.
@@ -45,6 +45,7 @@ function load(name) {
 export const loadBedrock = () => load('bedrock')
 export const loadBanks = () => load('shingle')
 export const loadPlaya = () => load('playa')
+export const loadBrash = () => load('brash')
 
 export function bindBedrock(renderer, bundle, shore) {
   if (

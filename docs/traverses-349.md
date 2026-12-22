@@ -1,6 +1,6 @@
 # 四份野外采样单
 
-[飞往白夜谷](http://127.0.0.1:8793/?yard=blueice)　·　[炽川夜航](http://127.0.0.1:8793/?yard=cinder&sky=night)　·　[静海暮光](http://127.0.0.1:8793/?yard=mare&sky=dusk)　·　[去羽鲸湾](http://127.0.0.1:8793/?yard=coral)　·　[风扇下的四股沙流](suspension-348.md)
+[飞往白夜谷](http://127.0.0.1:8793/?yard=blueice)　·　[炽川夜航](http://127.0.0.1:8793/?yard=cinder&sky=night)　·　[静海暮光](http://127.0.0.1:8793/?yard=mare&sky=dusk)　·　[去羽鲸湾](http://127.0.0.1:8793/?yard=coral)　·　[白夜谷的蓝冰](brash-350.md)　·　[风扇下的四股沙流](suspension-348.md)
 
 盐池在平台外一公里多。即便在地面上能望见它，停在平台上也够不到。先着陆，等教官收到记录，再起飞去找样品。
 

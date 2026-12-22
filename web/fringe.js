@@ -32,12 +32,13 @@ export function groundCover(
   field = washGroup().spread,
   sedimentFlow,
 ) {
-  const dry = c.terrain === 5
+  const ice = c.terrain === 3
+  const scree = ice || c.terrain === 5
   const wind = { value: 0 }
-  const g = dry ? spalls(c.seed) : grassTuft(c.seed)
-  const map = dry ? null : seedGrass(c.seed)
-  const { m, depth } = dry ? screePaint() : { m: grassSurface(gl, map) }
-  if (!dry)
+  const g = scree ? spalls(c.seed, ice) : grassTuft(c.seed)
+  const map = scree ? null : seedGrass(c.seed)
+  const { m, depth } = scree ? screePaint(ice) : { m: grassSurface(gl, map) }
+  if (!scree)
     m.onBeforeCompile = (s) => {
       frost(s, flurry, 'grass')
       Object.assign(s.uniforms, field)
@@ -96,11 +97,11 @@ export function groundCover(
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const live = dry ? null : meadowPlants(c, wind, storm, flurry, field)
+  const live = scree ? null : meadowPlants(c, wind, storm, flurry, field)
   if (live) mesh.add(live.root)
   const floor = data && forestFloor(c, gl, data, center, storm, flurry)
   if (floor) mesh.add(floor.group)
-  mesh.name = dry ? 'Loose stones' : 'Meadow'
+  mesh.name = ice ? 'Snow fins' : scree ? 'Loose stones' : 'Meadow'
   const light = new T.Color()
   let origin, frame, place
   function allocate(n) {
@@ -108,7 +109,7 @@ export function groundCover(
     layer.count = 0
     layer.visible = layer.frustumCulled = false
     layer.receiveShadow = true
-    if (dry) {
+    if (scree) {
       layer.castShadow = true
       layer.customDepthMaterial = depth
       sedimentFlow?.bind(layer)
@@ -145,9 +146,9 @@ export function groundCover(
         items[i + 1],
         items[i + 2] + oz,
         items[i + 3],
-        dry ? mult : 0.59 + mult * 0.62,
-        dry ? mult * (0.812 + 0.164 * items[i + 5]) : mult * (0.71 + 0.173 * items[i + 5]),
-        dry ? mult * (1 - 0.308 * items[i + 5]) : 0.63 + mult * 0.624,
+        scree ? mult : 0.59 + mult * 0.62,
+        scree ? mult * (0.812 + 0.164 * items[i + 5]) : mult * (0.71 + 0.173 * items[i + 5]),
+        scree ? mult * (1 - 0.308 * items[i + 5]) : 0.63 + mult * 0.624,
         tile,
       )
       if (tile.inclines) {
@@ -169,7 +170,10 @@ export function groundCover(
         }
       }
       const pale = 0.28 + 0.13 * items[i + 5]
-      if (dry) {
+      if (ice) {
+        const glass = items[i + 5] * 0.5 + 0.5
+        light.setRGB(0.21 + 0.51 * glass, 0.468 + 0.286 * glass, 0.635 + 0.188 * glass)
+      } else if (scree) {
         const buff = items[i + 5] * 0.5 + 0.5
         const flint = buff ** 3
         light.setRGB(

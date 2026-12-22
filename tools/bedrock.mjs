@@ -1,5 +1,6 @@
 // Offline texture compiler. See the illustrated geology page for CC0 credits.
-// Input: the 2k JPG diffuse, ARM, displacement and OpenGL normal maps
+// The brash pack reads ambientCG 2K-JPG downloads by their full names.
+// Other packs use the 2k JPG diffuse, ARM, displacement and OpenGL normal maps
 // from Poly Haven. Keep the names from the asset downloads. Sharp is an
 // authoring dependency of the handbook, never required by a game server.
 import { encode, half } from './blocks.mjs'
@@ -13,16 +14,39 @@ const sharp = createRequire(new URL('../site/package.json', import.meta.url))('s
 const source = process.argv[2]
 const shore = process.argv.includes('--shore')
 const playa = process.argv.includes('--playa')
-assert(!(playa && shore))
-const name = playa ? 'playa' : shore ? 'shingle' : 'bedrock'
+const polar = process.argv.includes('--brash')
+assert(Number(shore) + Number(playa) + Number(polar) <= 1)
+const name = polar ? 'brash' : playa ? 'playa' : shore ? 'shingle' : 'bedrock'
 const output =
   (!process.argv[3]?.startsWith('--') && process.argv[3]) ||
   new URL('../web/media/descent/' + name + '.bin', import.meta.url)
-const ordered = playa
-  ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
-  : shore
-    ? ['ganges_river_pebbles', 'low_tide_rocks']
-    : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const ordered = polar
+  ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
+  : playa
+    ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
+    : shore
+      ? ['ganges_river_pebbles', 'low_tide_rocks']
+      : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const polarMaps = {
+  'Snow008A_2K-JPG_AmbientOcclusion.jpg': '68b9decd7b3081485c458d903e793295cdbbe3cc5c3b2ad68d1c272b6cfad471',
+  'Snow008A_2K-JPG_Color.jpg': '57fb9985019f0a0adad12347eacface0f7b1789f140abfad47af0904dabf344c',
+  'Snow008A_2K-JPG_Displacement.jpg': '9dd91a1ddf12e76873528a908987ede324292dc72f3fd53efe4bd590f92ba584',
+  'Snow008A_2K-JPG_NormalGL.jpg': 'f466f5efb724d2da1c59dc4e0284062f4d0c3de6b3516603b1b534288478126f',
+  'Snow008A_2K-JPG_Roughness.jpg': 'ff96701a99758ee12828ca60704008e4de56fc45148fd222a278a23d38839849',
+  'Snow010A_2K-JPG_AmbientOcclusion.jpg': 'cc9009fec9e0aba53f1f56f7817097d31de622944044cae6cb6125c7ab7e70f9',
+  'Snow010A_2K-JPG_Color.jpg': '4e70505d5563869a67633924bb74b0c4b058c613cf3b6cb9c18a9c513abce704',
+  'Snow010A_2K-JPG_Displacement.jpg': 'acff4a8334a6ed3e53d6b45c734c607f3a246d1a7baf221b24e44c439a1508f2',
+  'Snow010A_2K-JPG_NormalGL.jpg': '5f8ac9fcc1eb9f40b1e8dfc37ab1bb3ba4fbb71f16af0181ca6372798a7f20c7',
+  'Snow010A_2K-JPG_Roughness.jpg': 'e2b90d7ee366cdc1af96a44c0ed08429f5bffa02c550d8e544780d251a719d73',
+  'Ice001_2K-JPG_Color.jpg': '397e2fcf9b79c53a5c131a0d7029e52dd955dafe18084b2fbf933f973b0b6124',
+  'Ice001_2K-JPG_Displacement.jpg': 'b282c0845d98e9da724d20425a7a1cea7f93032cab89cea1c557cc97c8f83ce7',
+  'Ice001_2K-JPG_NormalGL.jpg': '2014646e3132ab14678539905d9790d3dbb8e31708830155caf8f7a69a8d3b10',
+  'Ice001_2K-JPG_Roughness.jpg': 'c747048e5f5803086becaf9ebc4e99c39f9c209c450a2b364c38daaecf19822a',
+  'Ice002_2K-JPG_Color.jpg': '51c8739c243f91a62cdd03d239e7901ff9d6b71fa05f614822baf1905f94ddfe',
+  'Ice002_2K-JPG_Displacement.jpg': '3c8357ed17f2f09bba9477203abb3de031fc3057511d3298dae562b27c199ca8',
+  'Ice002_2K-JPG_NormalGL.jpg': 'f036a5f3b492c1223dd6b63d9ad5eb4bd27c18bd3016491f1e3c0ed1e272cc42',
+  'Ice002_2K-JPG_Roughness.jpg': '67e4bdaf10cb286efc3654d157021ee873336adc2259581558c792a393120fe0',
+}
 const hashes = {
   marble_cliff_05_arm: 'fce24f3c8de2096d58da03f2e1cd22cfe65af97de81247c23db03e7334cda7b0',
   marble_cliff_05_diff: '3b3cc8260290b381a0625047d8c6220f2a4ce7b1d1c7613c41cf2180288e7518',
@@ -67,8 +91,8 @@ const hashes = {
 }
 const width = 1024
 async function read(name) {
-  const raw = await readFile(join(source, name + '_2k.jpg'))
-  assert.equal(createHash('sha256').update(raw).digest('hex'), hashes[name], name)
+  const raw = await readFile(join(source, polar ? name : name + '_2k.jpg'))
+  assert.equal(createHash('sha256').update(raw).digest('hex'), polar ? polarMaps[name] : hashes[name], name)
   const { data, info } = await sharp(raw)
     .toColourspace('srgb')
     .flip()
@@ -80,7 +104,19 @@ async function read(name) {
 // Linear albedo, roughness and signed average normal XY. Preserve
 // orientation by flipping the rows once at the image/texture boundary.
 async function material(asset) {
-  const [d, n, a, h] = await Promise.all(['diff', 'nor_gl', 'arm', 'disp'].map((k) => read(asset + '_' + k)))
+  // The ice volumes have separate roughness and no ambient map.
+  // Snow has an additional ambient occlusion channel.
+  const [d, n, a, h, shade] = polar
+    ? await Promise.all(
+        [
+          'Color',
+          'NormalGL',
+          'Roughness',
+          'Displacement',
+          ...(asset.startsWith('Snow') ? ['AmbientOcclusion'] : []),
+        ].map((k) => read(asset + '_2K-JPG_' + k + '.jpg')),
+      )
+    : await Promise.all(['diff', 'nor_gl', 'arm', 'disp'].map((k) => read(asset + '_' + k)))
   const texels = new Uint8Array(width * width * 6)
   for (let row = 0, write = 0; row < width; row++) {
     for (let x = 0; x < width; x++) {
@@ -92,7 +128,8 @@ async function material(asset) {
         v = 0
       for (let k = 0; k < 4; k++) {
         const i = 3 * ((row * 2 + (k >> 1)) * width * 2 + x * 2 + (k & 1))
-        const ambient = (0.18 + 0.82 * (a[i] / 255) ** 1.47) * (0.86 + (0.24 * h[i]) / 255)
+        const ambient =
+          (0.18 + 0.82 * ((polar ? (shade?.[i] ?? 255) : a[i]) / 255) ** 1.47) * (0.86 + (0.24 * h[i]) / 255)
         r += d[i] * d[i] * ambient
         g += d[i + 1] * d[i + 1] * ambient
         b += d[i + 2] * d[i + 2] * ambient
@@ -122,7 +159,7 @@ for (let size = width; size >= 1; size >>= 1) {
   normal.push(normals)
 }
 const bytes = Buffer.concat([
-  Buffer.from(playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001'),
+  Buffer.from(polar ? 'SWBRSH01' : playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001'),
   ...albedo,
   ...normal,
 ])

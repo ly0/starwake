@@ -12,15 +12,20 @@ import { Crust } from '../web/crust.js'
 import { gridBasis } from '../web/heightfield.js'
 import { service } from '../web/yardroads.js'
 import { chartworld } from './chartworld.mjs'
-const file = await readFile(new URL('../web/media/descent/playa.bin', import.meta.url))
+const ice = process.argv.includes('--ice')
+const biome = ice ? 'brash' : 'playa'
+const file = await readFile(new URL('../web/media/descent/' + biome + '.bin', import.meta.url))
 assert.equal(
   createHash('sha256').update(file).digest('hex'),
-  '4bd917acccd771fe9f7936fe9304e3aa2715a872465de035233101fa0f48eaa8',
+  ice
+    ? '640ce7251d3f810138a9795028d11bd4ec2d12a574ca1d17d9c1df8a51d0fd3c'
+    : '4bd917acccd771fe9f7936fe9304e3aa2715a872465de035233101fa0f48eaa8',
 )
 const raw = file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 assert.throws(() => materialLevels(raw))
-assert.throws(() => materialLevels(raw.slice(0, -1), 'playa'))
-const levels = materialLevels(raw, 'playa')
+assert.throws(() => materialLevels(raw.slice(0, -1), biome))
+assert.throws(() => materialLevels(raw, ice ? 'playa' : 'brash'))
+const levels = materialLevels(raw, biome)
 let total = 8
 for (const chain of levels) {
   assert.equal(chain.length, 11)
@@ -35,7 +40,7 @@ for (const chain of levels) {
 assert.equal(total, file.length)
 let faces = 0
 for (const seed of [401, 1234, 25214474, 19932187]) {
-  const g = spalls(seed)
+  const g = spalls(seed, ice)
   const positions = g.attributes.position
   for (let j = 0; j < positions.count; j += 3) {
     const a = new T.Vector3().fromBufferAttribute(positions, j)
@@ -43,13 +48,13 @@ for (const seed of [401, 1234, 25214474, 19932187]) {
     const c = new T.Vector3().fromBufferAttribute(positions, j + 2).sub(a)
     const normal = new T.Vector3().fromBufferAttribute(g.attributes.normal, j)
     assert(b.cross(c).dot(normal) > 1e-8)
-    assert(a.y < 0.174 && a.y > -0.119)
-    assert(a.length() < 0.41)
+    assert(ice ? a.y < 0.234 && a.y > -0.142 : a.y < 0.174 && a.y > -0.119)
+    assert(a.length() < (ice ? 0.44 : 0.41))
     faces++
   }
   g.dispose()
 }
-const { chart } = await chartworld('cameraProof/redsalt')
+const { chart } = await chartworld(ice ? 'cameraProof/ice' : 'cameraProof/redsalt')
 const original = new Crust(chart)
 let clasts = 0,
   highest = 0,
@@ -83,7 +88,7 @@ for (const [at, x, z, polar] of [
       const k = c.R / (c.R + y)
       delta = Math.max(delta, Math.abs(sampler.at(X * k, Z * k, 2) - y))
       const scale = p[i + 4]
-      const height = 0.174 * scale * (0.812 + 0.164 * p[i + 5])
+      const height = (ice ? 0.234 : 0.174) * scale * (0.812 + 0.164 * p[i + 5])
       highest = Math.max(highest, height)
       minSize = Math.min(minSize, scale)
       maxSize = Math.max(maxSize, scale)
@@ -91,5 +96,5 @@ for (const [at, x, z, polar] of [
     }
   }
 }
-assert(clasts > 8000 && delta < 0.0003 && highest < 0.24 && minSize < 0.2 && maxSize > 1)
+assert(clasts > 8000 && delta < 0.0003 && highest < 0.24 && minSize < 0.2 && maxSize > (ice ? 0.93 : 1))
 console.log({ faces, total, clasts, highest, delta, minSize, maxSize })

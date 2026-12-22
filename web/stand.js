@@ -208,7 +208,8 @@ export const bladeReach = 79,
 const spareRings = (wide, rapid) => (wide ? vergeExtra + Number(rapid) : 0)
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin, rings = vergeRings, relative = true) {
-  const dry = c.terrain === 5
+  const ice = c.terrain === 3
+  const scree = ice || c.terrain === 5
   const baseEdge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
     read = sampleHeight(c, frame)
@@ -293,7 +294,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       for (let j = 0; j < Math.min(extent * 2 + 1, count); j++) {
         const k = (((col - extent + j) % count) + count) % count
         const id = c.seed + Math.imul(i, 0x5d9b9cf3) + Math.imul(k, 0x63d83595)
-        if (jitter(id) < (dry ? 0.178 : -0.23)) continue
+        if (jitter(id) < (ice ? 0.113 : scree ? 0.178 : -0.23)) continue
         const p = [
           (i + 0.5 + jitter(id + 1) * 0.49) * step - Math.PI * 0.5,
           (k + 0.5 + jitter(id + 2) * 0.49) * dw - Math.PI,
@@ -305,7 +306,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           if (service(x, z)) continue
         }
         const h = ground(u, v, cx, cz)
-        if (dry) {
+        if (scree) {
           // Wind sweeps the fine sand clean in patches. Keep the chips
           // under the skids and taper their weight up a gully side.
           // The same geography is sampled on either side of a chart cut.
@@ -320,12 +321,14 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           const cover = 0.79 * patch + 0.47 * field + Math.min(0.48, grade * 3.9)
           if (cover < 0.062 + 0.371 * jitter(id + 539)) continue
           const run = 0.5 + 0.5 * jitter(id + 45)
-          const stretch = 0.19 + (0.83 + 0.38 * Math.min(0.871, cover)) * run * run
+          const stretch = ice
+            ? 0.188 + 0.75 * run * run
+            : 0.19 + (0.83 + 0.38 * Math.min(0.871, cover)) * run * run
           roots.push(
             u * (1 + h / radius) - (relative ? cx : 0),
             h,
             v * (1 + h / radius) - (relative ? cz : 0),
-            Math.PI * jitter(id + 19),
+            ice ? 0.51 + 0.41 * field + 0.269 * jitter(id + 19) : Math.PI * jitter(id + 19),
             stretch,
             Math.min(1, Math.max(-1, jitter(id + 9) * 0.821 + field * 0.46)),
           )

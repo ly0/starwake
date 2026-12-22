@@ -383,10 +383,28 @@ function feature(c, p, k) {
       rise = 18 + b * 31
       width = 8.8 + 5.1 * b
     } else if (a > 0.19) return
-  } else if (c.terrain === 3 && a > 0.762) {
-    kind = 2
-    rise = 10.4 + b * b * 51
-    width = 5.8 + 7.4 * b
+  } else if (c.terrain === 3) {
+    // Long pressure fronts interrupted by pockets of gentler ice.
+    // Evaluate on the sphere, including the join at the antimeridian.
+    if (a > 0.173 && a < 0.703) return
+    const stress = rockNoise(c.seed + 861, ...v, 419)
+    const breakage = rockNoise(c.seed + 862, ...v, 98)
+    const front = 1 - smooth((abs(stress + 0.27 * breakage - 0.086) - 0.031) / 0.213)
+    if (a >= 0.703) {
+      if (a < 0.98 - 0.261 * front) return
+      kind = 2
+      rise = (8.7 + b * b * 48.5) * (0.348 + 0.652 * front)
+      width = (10.6 + b * 10.7) * (0.664 + 0.336 * front)
+    } else {
+      if (a > 0.027 + 0.117 * front + 0.029 * breakage) return
+      rise = (1.03 + 7.43 * b * b) * (0.66 + 0.34 * front)
+      width = rise * (1.24 + 0.431 * jitter(k + 963))
+    }
+    h = c.height(...v)
+    const u = min(width, 12)
+    const sx = c.at(offsetPoint(p, u, 0, c.R)) - h
+    const sz = c.at(offsetPoint(p, 0, u, c.R)) - h
+    if (sx * sx + sz * sz > u * u * (kind === 2 ? 0.236 : 0.416)) return
   } else if ((c.terrain === 5 || c.terrain === 2) && a > 0.918) {
     kind = 3
     rise = 7.8 + b * 32
