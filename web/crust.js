@@ -1,7 +1,8 @@
 // Shared physical model with downrange.go. Positions use metres in a
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
-import { reliefField as heights } from './cirques.js'
+import { reliefField as alpine } from './cirques.js'
+import { mesaField } from './mesas.js'
 import {
   tau,
   deckRise,
@@ -51,7 +52,7 @@ function fluting(seed, u, v, h, exposure, high, grain, comb) {
   const gully = smooth((h - 389) / 590) * (100.1 * buttress)
   return h - weight * (gully + cut * cut * 38.6 + chute * (8.71 + 5.2 * abs(spur)) + ribs + ledge * 21.5)
 }
-function cirque(x, y) {
+function cirque(x, y, heights = alpine) {
   const ix = floor(x),
     iy = floor(y),
     u = x - ix,
@@ -63,6 +64,33 @@ function cirque(x, y) {
   return (
     mix(mix(heights[a + left], heights[a + right], u), mix(heights[b + left], heights[b + right], u), v) / 16
   )
+}
+function basin(seed, u, v, old, d, high, grain, region, coast, small, fine) {
+  const bend = joints(seed + 815, u * 0.00206, v * 0.00296)
+  const notch = joints(seed + 819, u * 0.01363 + v * 0.0082, v * 0.0143 - u * 0.0061)
+  const flow = joints(seed + 820, u * 0.0407 - v * 0.028, v * 0.022 + u * 0.008)
+  const rx = (0.63 * u - 0.777 * v) * 0.075 + 589 + region * 4 + bend * 1.29 + high * 0.43
+  const ry = 908 - (0.777 * u + 0.63 * v) * 0.075 + coast * 5.4 + notch * 0.614 + grain * 0.21
+  const field = mesaField()
+  const raw = cirque(rx, ry, field)
+  const ledge = cirque(ry * 4.54 + 179, -rx * 4.54 + 461, field)
+  const cap = smooth((raw - 104) / 191)
+  const steps = raw * 1.98 - 212 + 36 * small + 16 * fine + 18 * region
+  const rock = steps + cap * ((ledge - 346) * 0.084 + 17 * high + 6 * grain)
+  const folded = rock + 0.041 * u - 0.019 * v + notch * 5 + grain * 0.84
+  const plane = folded / 67.6
+  const line = plane - floor(plane)
+  const rim = (smooth((line - 0.298) / 0.405) - line) * 21.25
+  const trough = max(0, 1 - abs(bend + notch * 0.24) * 2.84)
+  const split = max(0, 1 - abs(notch + flow * 0.255) * 3.6)
+  const shelf = rock + cap * (rim - 53 * trough * trough - 19 * split * split - 4 * abs(flow))
+  const erosion = max(0, 1 - abs(flow) * 2.5)
+  const bank = old + high * 1.47 + grain * 0.721 + notch * 4.19 - erosion * 0.91
+  const extent = smooth((d - 346) / 437) * (1 - smooth((d - 7720) / 3653))
+  const channel = 36 + small * 11.63 + fine * 8.23 + coast * 71 + high * 1.56 + grain * 0.38
+  const floorWash = mix(channel, max(channel, shelf), smooth((shelf - channel) / 75))
+  const arid = mix(bank, floorWash, smooth((d - 629) / 1051))
+  return mix(old, arid, extent)
 }
 const { sin, abs, sqrt, floor, PI, imul, min, max } = Math
 const desertBasinStart = 117
@@ -183,7 +211,8 @@ export class Crust {
     this.terrain = chart.terrain
     this.liquid = [0, 2, 7].includes(this.terrain)
     this.solid = ![1, 6].includes(this.terrain) && !chart.broken
-    this.stoneAxes = this.liquid && this.terrain !== 2 && chart.sites.map((b) => basis(b.at))
+    this.stoneAxes =
+      (this.terrain === 5 || (this.liquid && this.terrain !== 2)) && chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
     if (chart.streams?.length) {
@@ -215,15 +244,21 @@ export class Crust {
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
     // Preserve the dry apron, survey track and first shoreline. Blend
     // the glacial district into the global spherical relief at its rim.
-    if (this.terrain === 7 || this.terrain === 0) {
+    if (this.terrain === 7 || this.terrain === 0 || this.terrain === 5) {
       const old = h + rise * scale * relief
-      if (d <= 370 || d >= 11434) return min(2690, old)
+      if (d <= (this.terrain === 5 ? 346 : 370) || d >= 11434) return min(2690, old)
       const frame = this.stoneAxes[site]
       const a = frame.e,
         b = frame.n,
         r = this.pads[site]
       const u = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2] + (s & 8191) + site * 4870
       const v = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2] + ((s >>> 13) & 8191) - site * 3193
+      if (this.terrain === 5) {
+        if (d >= 11373) return min(2690, old)
+        const high = rockNoise(s + 821, x, y, z, 37.7)
+        const grain = rockNoise(s + 822, x, y, z, 13.4)
+        return min(2690, basin(s, u, v, old, d, high, grain, region, coast, small, fine))
+      }
       const source = cirque(u * 0.05 - 49 + region * 6, v * 0.05 + 85 + coast * 5)
       const comb = cirque(-v * 0.223, u * 0.223)
       const chips = cirque(u * 0.937, v * 0.937)
@@ -358,6 +393,29 @@ function feature(c, p, k) {
     width = 6.6 + b * 4.1
   } else if (a > 0.235) return
   h ??= c.height(...v)
+  if (c.terrain === 5) {
+    // Retain the approach and close survey course. Farther afield,
+    // eroded caprock survives in bands; keep loose pieces off cliffs.
+    const local = c.pads.some((q) => nearSquared(q, ...v) < 276 * 276)
+    if (!local) {
+      const band = rockNoise(c.seed + 501, ...v, 277)
+      const fringe = rockNoise(c.seed + 504, ...v, 83)
+      const bank = smooth((0.79 * band + 0.51 * fringe + 0.084) / 0.57)
+      if (kind === 3) {
+        if (bank < 0.69 || a < 0.961 - 0.048 * bank) return
+        rise *= 0.59 + 0.38 * bank
+        width *= 0.91 + 0.3 * bank
+      } else {
+        if (a > 0.026 + bank * 0.216) return
+        rise *= 0.61 + 0.39 * bank
+        width *= 0.92 + 0.38 * bank
+      }
+      const across = min(9, width)
+      const ix = c.at(offsetPoint(p, across, 0, c.R)) - h
+      const iz = c.at(offsetPoint(p, 0, across, c.R)) - h
+      if (ix * ix + iz * iz > across * across * 0.593) return
+    }
+  }
   if ((c.liquid && h < water + 2.5) || (kind === 1 && h > 640)) return
   // A tree requires soil on both axes, not just an isolated flat point.
   // Avoid conspicuous deposits of loose boulders on exposed summits.
@@ -406,6 +464,37 @@ function companion(c, f, k) {
   salt = ((salt >>> 1) + (broad ? 2147483648 : 0)) >>> 0
   return { at: p, kind: 1, h, rise: 5.3 + 12.6 * b, width: (broad ? 3.75 : 2.75) + 3.7 * b, salt }
 }
+// Keep the server's fallen slabs in the visible scatter, including a
+// chute whose parent pillar lies just beyond the survey boundary.
+function talus(c, f, inside, visit) {
+  if (f.kind !== 3) return
+  const k = f.salt
+  const level = (e, n) => c.at(offsetPoint(f.at, e, n, c.R))
+  const dx = level(f.width, 0) - f.h,
+    dy = level(0, f.width) - f.h
+  const phase = PI * jitter(k + 936)
+  const base = Math.atan2(1.75 * Math.sin(phase) - dx, 1.75 * Math.cos(phase) - dy)
+  for (let i = 0; i < 9; i++) {
+    const salt = (imul(k ^ 0x482641ad, 0x4a5727c9) + imul(i, 0x9e3779b9)) >>> 0
+    let a = base + jitter(salt + 1) * 0.79
+    if (i >= 6) a += PI + 0.73 * jitter(salt + 4)
+    const reach = 0.57 + (i % 3) * 0.405 + 0.153 * jitter(salt + 2)
+    const distance = f.width * reach
+    const at = offsetPoint(f.at, distance * Math.sin(a), distance * Math.cos(a), c.R)
+    const v = unitPoint(at, c.R)
+    if (
+      !inside(v) ||
+      c.pads.some((q) => nearSquared(q, ...v) < 129 * 129) ||
+      c.cores.some((q) => nearSquared(q, ...v) < 56 * 56)
+    )
+      continue
+    const h = c.height(...v)
+    if (h - f.h > 1.33 || f.h - h > 0.55 * distance) continue
+    const width = f.width * (0.144 + 0.066 * jitter(salt + 3)) * (2 - reach)
+    const rise = width * (0.537 + 0.197 * jitter(salt + 5)) * (i % 3 === 0 ? 1.29 : 1)
+    visit({ at, kind: 0, h, rise, width, salt })
+  }
+}
 export function scatter(c, pos, r, visit) {
   const R = c.R,
     center = unitPoint(pos, R)
@@ -429,7 +518,7 @@ export function scatter(c, pos, r, visit) {
     }
   }
   const wooded = c.terrain === 7 || c.terrain === 0
-  const query = wooded ? r + 20 : r
+  const query = c.terrain === 5 ? r + 22 : wooded ? r + 20 : r
   const rows = Math.ceil((PI * R) / stepMetres),
     h = PI / rows
   const near = floor((pos[0] + PI * 0.5) / h),
@@ -453,6 +542,7 @@ export function scatter(c, pos, r, visit) {
       const f = feature(c, at, salt)
       if (!f) continue
       if (d <= r * r) visit(f)
+      if (c.terrain === 5) talus(c, f, inside, visit)
       if (wooded) {
         const q = companion(c, f, salt)
         if (q && inside(unitPoint(q.at, R))) visit(q)

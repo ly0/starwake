@@ -93,6 +93,17 @@ export function surveySeed(seed, salt) {
   const spin = (Math.imul((salt ^ (salt >>> 16)) >>> 0, 0x9e3779b1) >>> 0) / 4294967296
   return (index + 0.04 + 0.92 * spin) / 5
 }
+// A sandstone window needs a long enough lintel and sound piers.
+// Most of the remaining, narrow formations are unbroken fins.
+export function remnantSeed(feature) {
+  const a = feature.salt / 4294967296
+  if (a < 0.5 || a >= 0.75) return a
+  const ratio = feature.rise / feature.width
+  if (a >= 0.67 && a < 0.71 && ratio >= 1.23 && ratio <= 2.74) return 0.504 + 0.242 * ((a - 0.67) / 0.04)
+  const pick = jitter(feature.salt + 135792)
+  const slot = pick < -0.673 ? 0 : pick > 0.39 ? 3 : 1
+  return (slot + 0.016 + 0.968 * ((a - 0.5) * 4)) / 4
+}
 export function forestCache(c, origin, detailed = true, close = true, projected = true) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame, detailed, close)
@@ -124,7 +135,11 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
         v.width,
         // Geological sites use consecutive uint32 salts. Encode their
         // survey slots before the worker narrows the array to float32.
-        v.kind === 4 ? surveySeed(c.seed, v.salt) : v.salt / 4294967296,
+        v.kind === 4
+          ? surveySeed(c.seed, v.salt)
+          : v.kind === 3 && c.terrain === 5
+            ? remnantSeed(v)
+            : v.salt / 4294967296,
         u,
         n,
         NaN,

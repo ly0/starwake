@@ -189,6 +189,18 @@ export function chaseCamera(c) {
       const close = climbing > 0 && padded - ground < 155 && t <= 0.45
       const step = close ? 2 : slope < 0.2 && t <= 0.1 ? 4 : 7
       const next = required(pos, h, beta, distance, slope, survey, step, max(0, predicted - h))
+      // In a steep desert cut, flaring the wing above a ridge can
+      // coincide with a reversal of helm between two radio fixes.
+      // A side camera may sweep a different ridge altogether. Project
+      // the straight departure as well as the unbroken turn.
+      if (c.terrain === 5 && climbing > 0.42 && slope < 0.29 && t > 0.09 && t < 0.74 && distance < 146) {
+        const run = v * t
+        const side = offsetPoint(at, -run * sin(az), -run * cos(az), c.R)
+        const level = c.level(side)
+        const drift = yaw + (pan - turn) * t + transportBearing(at, side)
+        const h2 = max(padded, level + gap)
+        target = max(target, required(side, h2, drift, distance, slope, survey, 4, 5) - 0.66 * t)
+      }
       // Small margin for a crest between probes. Taper it to zero so
       // a completely clear path leaves mouse movement untouched.
       const margin = 0.064 * smooth((next - slope) / 0.073)

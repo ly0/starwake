@@ -255,6 +255,8 @@ func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 	elevation := h + scale*rise*relief
 	if c.Terrain == 7 || c.Terrain == 0 {
 		elevation = c.highlands(p, site, elevation, d, rise, region, coast, small, fine)
+	} else if c.Terrain == 5 {
+		elevation = c.basin(p, site, elevation, d, region, coast, small, fine)
 	}
 	return min(2690., elevation)
 }

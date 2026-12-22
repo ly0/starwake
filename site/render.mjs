@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>赤盐盆地的碎岩</h2><p>在红崖边停稳。低头看脚下薄壳的裂隙，抬头找一条被风蚀切断的浅色岩层。</p></div>${linkArrow(guide('playa-345'),'飞往赤盐盆地')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从风蚀窗飞向台地</h2><p>在平台南面找到石窗，透过它看远处的崖壁。第二段航程沿谷向西，带你飞到台地上空。</p></div>${linkArrow(guide('mesas-346'),'去看风蚀窗')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

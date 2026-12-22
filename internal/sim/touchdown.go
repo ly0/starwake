@@ -72,6 +72,9 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 	if !wooded {
 		h = c.relief(p)
 	}
+	if c.Terrain == 5 {
+		return c.remnant(at, p, k, shape, h, rise, width, u)
+	}
 	if c.liquid() && h < water+2.5 {
 		return solidFeature{}, false
 	}
@@ -179,7 +182,9 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 	// A companion can lie just inside a query whose parent lies outside.
 	wooded := c.Terrain == 7 || c.Terrain == 0
 	query := r
-	if wooded {
+	if c.Terrain == 5 {
+		query += 22
+	} else if wooded {
 		query += 20
 	}
 	rows := int(math.Ceil(math.Pi * radius / terrainStep))
@@ -211,6 +216,13 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 			if obj, ok := c.feature(at, salt); ok {
 				if d <= r*r {
 					visit(obj)
+				}
+				if c.Terrain == 5 && obj.Kind == 3 {
+					c.talus(obj, func(f solidFeature) {
+						if inside(f.At.up().mul(radius)) {
+							visit(f)
+						}
+					})
 				}
 				if wooded {
 					if f, valid := c.companion(obj); valid && inside(f.At.up().mul(radius)) {

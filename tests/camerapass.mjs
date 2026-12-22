@@ -29,6 +29,10 @@ const sites = {
       [181, 3, 15],
       [181, 6],
       [159, 9],
+      // The high mesa and a short, low boom can cross the rock face
+      // while the aircraft passes safely beside it, reversing helm.
+      [83, 6],
+      [79, 1],
     ],
   },
   lava: {

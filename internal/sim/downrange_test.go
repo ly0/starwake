@@ -51,6 +51,29 @@ func exportTerrainProof(t *testing.T, path string) {
 					}
 				}
 			}
+			// Check both sides of the shelf transitions, inside the
+			// main escarpment and out on the dry plateau. Compare
+			// obstacle rejection as well as elevations at matching posts.
+			if c.Terrain == 5 {
+				for _, pad := range c.Sites {
+					for i := range 24 {
+						e, n := math.Sincos((float64(i) + .167) * math.Pi / 12)
+						for j, d := range []float64{275.99, 276.01, 345.99, 346.01, 628.99, 629.01, 783, 976, 1679.99, 1680.01, 1530, 1867, 2387, 2757, 3691, 4578, 5120, 5902, 6650, 7102, 7719.99, 7720.01, 9021, 11372.99, 11373.01} {
+							for _, side := range []float64{-.811, .811} {
+								at := pad.At.offsetMeters(e*d+n*side, n*d-e*side, c.Radius)
+								h, level, _ := c.floor(at)
+								radius := 0.
+								var posts []solidFeature
+								if side < 0 && j%4 == 1 {
+									radius = 149
+									c.obstacles(at, radius, func(v solidFeature) { posts = append(posts, v) })
+								}
+								rows = append(rows, []any{at, h, level, radius, posts})
+							}
+						}
+					}
+				}
+			}
 			// Compare both sides of each mountain transition against the
 			// renderer. Include prop footprints to check slope exclusion.
 			if c.Terrain == 0 || c.Terrain == 7 {

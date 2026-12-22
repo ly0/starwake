@@ -2,11 +2,48 @@
 // surveyed feature. Each nearer mesh starts with the same triangles as
 // the previous one. Only the smaller fragments have a retreat point.
 import { mineralTiles } from './bedrock.js'
+import { hoodoos } from './hoodoos.js'
 import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
 
 const pigments = [0x76695e, 0x565457, 0x58463d, 0x95adc1, 0x858184, 0xb76e40, 0x43484d, 0x79766c]
 const deposits = [0xce732c, 0x50a8c3, 0xe5ac44, 0x7ab595, 0x825c48]
+
+// The baked mesh is closed, including the sill and the inside of
+// the window. Cache the indexed points, normals and sky visibility.
+// Every LOD shares the same exposed faces down to the last bit.
+const capstones = []
+function weathered(style) {
+  if (capstones[style]) return capstones[style]
+  const raw = atob(hoodoos[style])
+  const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
+  const view = new DataView(bytes.buffer)
+  const n = view.getUint16(0, true),
+    count = view.getUint16(2, true)
+  if (4 + 7 * n + 6 * count !== bytes.length) throw Error('Invalid sandstone relief')
+  const row = []
+  let at = 4
+  for (let i = 0; i < n; i++, at += 7) {
+    const read = (j) => view.getInt16(at + j, true) / 16384
+    row.push({
+      point: new T.Vector3(read(0), read(2), read(4)),
+      normal: new T.Vector3(),
+      sky: bytes[at + 6] / 255,
+    })
+  }
+  const shell = []
+  for (let i = 0; i < count; i++, at += 6) {
+    const tri = [0, 2, 4].map((j) => row[view.getUint16(at + j, true)])
+    const [a, b, c] = tri.map((v) => v.point)
+    const face = new T.Vector3().subVectors(b, a).cross(new T.Vector3().subVectors(c, a))
+    // Weight the vertex normal by the square root of triangle area.
+    face.multiplyScalar(1 / Math.sqrt(face.length()))
+    for (const q of tri) q.normal.add(face)
+    shell.push({ tri, face: face.normalize() })
+  }
+  for (const q of row) q.normal.normalize()
+  return (capstones[style] = shell)
+}
 
 export function outcrop(c, kind, lod, variety, scans) {
   const ice = kind === 2
@@ -289,41 +326,25 @@ export function outcrop(c, kind, lod, variety, scans) {
         lean * 0.83,
       )
     } else if (sandstone) {
-      const cap = 0.77 + 0.073 * noise()
-      const neck = [0.49, 0.864, 0.426, 0.75][style]
-      block(
-        7,
-        -0.061,
-        0,
-        0.691,
-        0.703,
-        1,
-        [
-          [-1.24, 1.34],
-          [0.147, 1.14, 0.079],
-          [0.488, 0.734, 0.062],
-          [cap, neck, 0.028],
-          [cap + 0.081, style === 3 ? 0.612 : 0.777, 0.021],
-          [0.979, 0.609, 0.034],
-        ],
-        0.171,
-        1.032,
-        noise() * 0.197,
-        0.089,
-      )
-      block(
-        6,
-        -0.41,
-        0.399,
-        0.359,
-        0.407,
-        [0.639, 0.796, 0.522, 0.76][style] + 0.068 * noise(),
-        shoulder,
-        0.16,
-        0.957,
-        -0.125,
-        0.139,
-      )
+      for (const { tri, face } of weathered(style)) {
+        for (const { point: p, normal: n, sky } of tri) {
+          const smooth = face.dot(n) > 0.35 ? 0.814 : 0.171
+          const v = face.clone().lerp(n, smooth).normalize()
+          const shade = (0.32 + 0.811 * sky) * (0.536 + 0.464 * saturate(0.196 + 1.819 * p.y))
+          const seam = p.y + 0.024 * p.x - 0.057 * p.z
+          const coat = 0.5 + 0.5 * Math.sin(seam * 27 + style * 3.041)
+          const iron = coat * coat * Math.max(0.16, 1 - v.y * 0.69)
+          const oxide = 0.35 * (1 - sky) + 0.17 * iron
+          points.push(p.x, p.y, p.z)
+          normals.push(v.x, v.y, v.z)
+          tints.push(
+            shade * bed.r * (1.057 - oxide * 0.39),
+            shade * bed.g * (1.134 - oxide),
+            shade * bed.b * (1.168 - oxide * 0.78),
+          )
+          fragments.push(0, -0.09, 0, 0)
+        }
+      }
     } else if (scans && kind === 0) {
       glacial(scans[8 + [3, 0, 2, 5][style]])
     } else {
@@ -355,7 +376,10 @@ export function outcrop(c, kind, lod, variety, scans) {
         const az = (tau * (i + noise() * 0.21)) / count + layer * 0.71
         const r = (fine ? 0.818 : 0.644) + 0.088 * noise()
         const w = (fine ? 0.157 : 0.293) + 0.055 * noise()
-        const h = ((fine ? 0.185 : 0.472) + (fine ? 0.115 : 0.21) * noise()) * (kind === 0 ? 0.71 : 1)
+        const h =
+          (sandstone ? [0.43, 0.56, 0.273, 0.51][style] : 1) *
+          ((fine ? 0.185 : 0.472) + (fine ? 0.115 : 0.21) * noise()) *
+          (kind === 0 ? 0.71 : 1)
         const x = r * Math.cos(az),
           z = r * Math.sin(az)
         if (sandstone && !fine)
