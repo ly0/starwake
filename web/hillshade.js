@@ -1,6 +1,7 @@
 // Light from the chart's star, projected onto the live terrain. The
 // light frame stays fixed to the planet as the ship and local grids move.
 import * as T from 'three'
+import { lithicShade } from './lithicshade.js'
 import { flightShadows } from './shadowfade.js'
 import { basis, dot3, smooth } from './crust.js'
 
@@ -16,12 +17,14 @@ const range = 14500
 // the star. Discard integer texels in doubles before uploading the matrix:
 // an unchanged point keeps its exact subtexel coordinates on every turn,
 // even at a pole, after a map handoff, or over a large planet.
-export function ridgeMatrix(at, h, radius, sun, out = new T.Matrix4()) {
+export function ridgeMatrix(at, h, radius, sun, out = new T.Matrix4(), raster) {
+  const stepSize = raster?.pitch ?? pitch
+  const width = raster?.span ?? span
   const { e, n, u } = basis(at)
   const row = (axis, extent, snap) => {
     const radial = dot3(axis, u)
     const base = radius * radial
-    const residual = snap ? base - Math.round(base / pitch) * pitch : 0
+    const residual = snap ? base - Math.round(base / stepSize) * stepSize : 0
     return [
       dot3(axis, e) / extent,
       radial / extent,
@@ -30,9 +33,9 @@ export function ridgeMatrix(at, h, radius, sun, out = new T.Matrix4()) {
     ]
   }
   return out.set(
-    ...row(sun.e, span, true),
-    ...row(sun.n, span, true),
-    ...row(sun.u, -range, false),
+    ...row(sun.e, width, true),
+    ...row(sun.n, width, true),
+    ...row(sun.u, -(raster?.range ?? range), false),
     0,
     0,
     0,
@@ -127,7 +130,7 @@ function receive(shader, uniforms) {
 }
 
 export function hillShade(c, source, material, shared, reliefVertex) {
-  let flight
+  let flight, lithic
   const sun = basis(c.chart.sun)
   const depth = new T.DepthTexture(resolution, resolution, T.UnsignedIntType)
   depth.compareFunction = T.LessEqualCompare
@@ -175,6 +178,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     m.onBeforeCompile = function (shader, gl) {
       compile.call(this, shader, gl)
       receive(shader, daylight)
+      if (m === material) lithic?.receive(shader)
       flight?.receive(shader)
     }
   }
@@ -184,6 +188,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
   }
   function prepare(gl) {
     gl.initRenderTarget(map)
+    lithic?.prepare(gl)
     return Promise.all([gl.compileAsync(terrain, eye), flight?.prepare(gl)])
   }
   function update(gl, scene, cam, at, h, day) {
@@ -191,6 +196,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     scene.traverse(bind)
     flight?.update(gl, at, h, day)
     daylight.hillDay.value = source.visible ? smooth(day.y / 0.11) * (1 - smooth((h - 5300) / 3800)) : 0
+    lithic?.update(gl, cam, at, h, daylight.hillDay.value)
     if (!daylight.hillDay.value) {
       // WebGL still validates the shadow sampler on the night side. A
       // restored session may draw before prepare() or the first sunlit pass.
@@ -212,7 +218,8 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     }
   }
   return {
-    track(light, ship) {
+    track(light, ship, land) {
+      if (land?.lithics) lithic = lithicShade(land, c.R, sun, ridgeMatrix)
       flight = flightShadows(sun, c.R, light, ship)
     },
     uniforms: daylight,
@@ -220,6 +227,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     bind,
     update,
     dispose() {
+      lithic?.dispose()
       flight?.dispose()
       map.dispose()
       caster.dispose()

@@ -19,6 +19,7 @@ import { gravelSlopes } from './gravel.js'
 import { alpineRock } from './bedrock.js'
 import { playa } from './playa.js'
 import { brash, snowBed } from './brash.js'
+import { regolith } from './regolith.js'
 import { scoria } from './scoria.js'
 
 const reliefVertex = `
@@ -211,13 +212,14 @@ ${playa}
 ${brash}
 ${snowBed}
 ${scoria}
+${regolith}
 struct Surface {
   vec3 albedo;
   vec3 relief;
   float glow;
   float rough;
 };
-Surface readGround(vec3 spot, float depositWeight) {
+Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   vec3 n=normalize(trueNormal);
   vec3 side=abs(n);
   vec3 cliff=pow(max(side,vec3(.001)),vec3(5.));
@@ -277,6 +279,16 @@ Surface readGround(vec3 spot, float depositWeight) {
      pigment=mix(vec3(.257,.246,.242),vec3(.55,.547,.546),smoothstep(-.29,.86,bed.z*.68+longWave));
      pigment=mix(pigment,crag*.72,chalk);
      pigment*=.47+.65*stones;
+     #ifdef BEDROCK
+       vec3 eye=groundAxes*normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
+       Mineral dust=lunarSoil(spot,n,cliff,eye,.57*talus+.43*veins,.56*w+.44*longWave,grit,length(vViewPosition));
+       vec3 ash=mix(vec3(.341,.336,.339),vec3(.533,.521,.502),smoothstep(-.26,.93,bed.z*.67+longWave));
+       ash*=.79+.38*stones+.102*line-.254*joint;
+       ash=mix(ash,crag*.841,chalk*.77);
+       pigment=mix(pigment,ash*dust.color,.92);
+       scanned=dust.tilt;
+       rough=dust.rough;
+     #endif
   }else if(kind==2.){
      float windward=clamp(.38+.39*slips.g+.27*bed.w+.4*bed.z,.04,1.);
      float gravel=smoothstep(.265,.645,.48*talus+.55*veins+.262*bed.y+.138*bed.w)*(1.-.71*chalk);
@@ -473,6 +485,7 @@ Surface readGround(vec3 spot, float depositWeight) {
   float contact=1.-floorDirt*(1.08-.52*diffuseSky)*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
+  if(kind==4.)relief=mix(scanned*.78,relief,.339+.285*chalk);
   if(kind==3.)relief=mix(scanned*.94,relief,.26+.48*chalk);
   relief*=1.-.906*pavement;
   return Surface(pigment*pigment,relief,melt*(1.-pavement),rough);
@@ -482,10 +495,10 @@ const sampleSurface = `
    vec3 localHit=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
    vec3 groundHit=localHit+cameraPosition;
    float depositWeight=kind==0.||kind==7.?accretion(groundHit.xz):0.;
-   Surface soilColor=readGround(place,depositWeight);
+   Surface soilColor=readGround(place,depositWeight,stoneAxes);
    soilColor.relief=transpose(stoneAxes)*soilColor.relief;
    if(formerWeight>0.){
-      Surface former=readGround(formerPlace,depositWeight);
+      Surface former=readGround(formerPlace,depositWeight,formerAxes);
       soilColor.albedo=mix(soilColor.albedo,former.albedo,formerWeight);
       soilColor.relief=mix(soilColor.relief,transpose(formerAxes)*former.relief,formerWeight);
       soilColor.glow=mix(soilColor.glow,former.glow,formerWeight);

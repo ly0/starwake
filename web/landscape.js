@@ -2,8 +2,16 @@ import * as T from 'three'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
-import { loadThicket } from './thicket.js'
-import { bindBedrock, loadBedrock, loadBanks, loadPlaya, loadBrash, loadScoria } from './bedrock.js'
+import { loadThicket, loadRubble } from './thicket.js'
+import {
+  bindBedrock,
+  loadBedrock,
+  loadBanks,
+  loadPlaya,
+  loadBrash,
+  loadScoria,
+  loadRegolith,
+} from './bedrock.js'
 import { snowPack } from './snowpack.js'
 import { driftGrains } from './saltation.js'
 import { sandBelt } from './wadi.js'
@@ -47,6 +55,7 @@ export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin, quality, supplies) {
   const c = new Crust(chart)
   const chase = chaseCamera(c)
+  const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
   const [assets, hull, port, specs, rocks, detail, sediment, deposits] = await Promise.all([
     groundPictures(c, kin),
@@ -61,8 +70,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           ? loadBrash()
           : c.solid && c.terrain === 2
             ? loadScoria()
-            : null,
-    wooded ? loadThicket() : null,
+            : airless
+              ? loadRegolith()
+              : null,
+    wooded ? loadThicket() : airless ? loadRubble() : null,
     wooded ? loadBanks() : null,
     c.solid ? loadLodes(supplies) : null,
   ])
@@ -128,7 +139,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
   const craft = sandpiper(hull, chart, assets.grain, station?.wash, U)
-  ring.shade?.track(light, craft.node)
+  ring.shade?.track(light, craft.node, land)
   const probe = c.solid ? corePulse(c, craft, land) : null
   if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
@@ -581,10 +592,20 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     edge.position.set(54, 40, -78)
     edge.intensity = 0.59 + approach * 1.15
     ambient.intensity = (0.41 + skyLevel * 1.18) * (1 - 0.43 * approach) * (1 - valley * 0.19)
+    if (airless) {
+      // No bright atmosphere on a vacuum world. Keep a little broad
+      // bounce from the surrounding sunlit soil and cockpit instruments.
+      const noon = smooth(skyLevel * 0.98)
+      edge.intensity *= 0.176 + 0.158 * (1 - noon)
+      ambient.intensity *= 0.418 + 0.39 * (1 - noon)
+      light.intensity *= 1.39
+      light.color.set(0xfff8ed)
+      ambient.color.set(0xb9c8e1)
+    }
     light.intensity *= 1 - 0.825 * cover
     edge.intensity *= 1 - 0.67 * cover
     ambient.intensity *= 1 + 0.14 * cover
-    ambient.color.set(0xdce8ff).lerp(underCloud, cover)
+    if (!airless) ambient.color.set(0xdce8ff).lerp(underCloud, cover)
     const frame = basis(a)
     actor(craft, state, frame, h, t)
     fanFootprints(c, craft, state, field, !!follow)

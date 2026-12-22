@@ -2,24 +2,29 @@
 // the offline round-trip tests. The binary contains no external URIs.
 import * as T from 'three'
 
-let survey
-export function loadThicket() {
-  if (!survey)
-    survey = fetch(new URL('./media/descent/thicket.bin', import.meta.url))
+const surveys = new Map()
+function scanSet(name, lunar = false) {
+  if (!surveys.has(name)) {
+    const request = fetch(new URL('./media/descent/' + name + '.bin', import.meta.url))
       .then((response) => {
         if (!response.ok) throw Error(String(response.status))
         return response.arrayBuffer()
       })
-      .then(readThicket)
+      .then((data) => readThicket(data, lunar))
       .catch(() => {
-        survey = null
+        surveys.delete(name)
         return null
       })
-  return survey
+    surveys.set(name, request)
+  }
+  return surveys.get(name)
 }
-export function readThicket(data) {
+export const loadThicket = () => scanSet('thicket')
+export const loadRubble = () => scanSet('rubble', true)
+export function readThicket(data, lunar = false) {
   const d = new DataView(data)
-  if (new TextDecoder().decode(data.slice(0, 8)) !== 'SWGLEN01') throw Error('林下模型格式无效')
+  if (new TextDecoder().decode(data.slice(0, 8)) !== (lunar ? 'SWMOON01' : 'SWGLEN01'))
+    throw Error('地表模型格式无效')
   let off = 8
   const u16 = () => {
     off += 2
@@ -28,7 +33,7 @@ export function readThicket(data) {
   function part() {
     const n = u16(),
       count = u16()
-    if (n < 3 || n > 4096 || !count || count > 12288 || count % 3) throw Error('林下模型大小无效')
+    if (n < 3 || n > 4096 || !count || count > 12288 || count % 3) throw Error('地表模型大小无效')
     const position = new Float32Array(n * 3)
     const normal = new Int16Array(n * 3),
       uv = new Uint16Array(n * 2)
@@ -40,7 +45,7 @@ export function readThicket(data) {
       uv[2 * j + 1] = u16()
     }
     const index = new Uint16Array(count)
-    for (let j = 0; j < count; j++) if ((index[j] = u16()) >= n) throw Error('林下模型索引无效')
+    for (let j = 0; j < count; j++) if ((index[j] = u16()) >= n) throw Error('地表模型索引无效')
     return { position, normal, uv, index }
   }
   function tiles(size) {
@@ -52,10 +57,10 @@ export function readThicket(data) {
     }
     return maps
   }
-  const models = Array.from({ length: 16 }, part)
+  const models = Array.from({ length: lunar ? 21 : 16 }, part)
   const diffuse = tiles(2048),
-    bump = tiles(1024)
-  if (off !== data.byteLength) throw Error('林下模型长度无效')
+    bump = tiles(lunar ? 2048 : 1024)
+  if (off !== data.byteLength) throw Error('地表模型长度无效')
   return { models, diffuse, bump }
 }
 

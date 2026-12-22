@@ -210,7 +210,8 @@ export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   const ice = c.terrain === 3
   const lava = c.terrain === 2
-  const scree = ice || lava || c.terrain === 5
+  const lunar = c.terrain === 4
+  const scree = ice || lava || lunar || c.terrain === 5
   const baseEdge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
     read = sampleHeight(c, frame)
@@ -266,6 +267,21 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       : a + (t - a) * sz + (post(n + 2, i + 4, j) - a) * (sx - sz)
   }
   const stamp = forestStamps(radius, plantingFrame(radius, origin), parent)
+  function looseGrid(cx, cz) {
+    // One extra post outside each side lets a smaller fragment land
+    // across a tile edge without waiting for a neighbour to arrive.
+    // Store the same interpolated surface as the visible triangle grid.
+    const field = new Float32Array((side + 2) ** 2)
+    for (let i = -1; i <= side; i++) {
+      for (let j = -1; j <= side; j++) {
+        const x = cx + 2 * j - vergeSize * 0.5,
+          z = cz + 2 * i - vergeSize * 0.5
+        field[(i + 1) * (side + 2) + j + 1] =
+          i < 0 || i === side || j < 0 || j === side ? read(x, z) : post(i * side + j, x, z)
+      }
+    }
+    return field
+  }
   function cell(cx, cz) {
     tileX = cx
     tileZ = cz
@@ -295,7 +311,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       for (let j = 0; j < Math.min(extent * 2 + 1, count); j++) {
         const k = (((col - extent + j) % count) + count) % count
         const id = c.seed + Math.imul(i, 0x5d9b9cf3) + Math.imul(k, 0x63d83595)
-        if (jitter(id) < (ice ? 0.113 : scree ? 0.178 : -0.23)) continue
+        if (jitter(id) < (ice ? 0.113 : lunar ? -0.16 : scree ? 0.178 : -0.23)) continue
         const p = [
           (i + 0.5 + jitter(id + 1) * 0.49) * step - Math.PI * 0.5,
           (k + 0.5 + jitter(id + 2) * 0.49) * dw - Math.PI,
@@ -320,7 +336,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           const patch = rockNoise(c.seed + 278, x, y, z, 11.48)
           const field = rockNoise(c.seed + 515, x, y, z, 65.4)
           const cover = 0.79 * patch + 0.47 * field + Math.min(0.48, grade * 3.9)
-          if (cover < 0.062 + 0.371 * jitter(id + 539)) continue
+          if (cover < (lunar ? -0.056 : 0.062) + 0.371 * jitter(id + 539)) continue
           const run = 0.5 + 0.5 * jitter(id + 45)
           const stretch = ice
             ? 0.188 + 0.75 * run * run
@@ -376,6 +392,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       x: cx,
       z: cz,
       relative,
+      ...(lunar && roots.length && { loose: looseGrid(cx, cz) }),
       instances: new Float32Array(roots),
       inclines: new Int16Array(inclines),
       understory: new Float32Array(floor),

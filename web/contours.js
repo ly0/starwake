@@ -279,7 +279,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   function nearMeadow(at, h, track, force) {
     // Keep sampling across a ravine for up to one slow worker round trip.
     // Drawing still stops at the vegetation ceiling.
-    const icyOrDry = c.terrain === 2 || c.terrain === 3 || c.terrain === 5
+    const icyOrDry = c.terrain === 2 || c.terrain === 3 || c.terrain === 4 || c.terrain === 5
     const ceiling = icyOrDry ? 3500 : 2500
     if (force || track?.phase !== 'air' || h >= ceiling || (!track.dt && !track.background)) meadowTime = 0
     else if (track.dt) meadowTime = Math.max(0, meadowTime - track.dt)

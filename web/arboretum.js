@@ -15,7 +15,7 @@ import { sampleRange } from './lode.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
 import { reach, vergeCeiling } from './stand.js'
 import { packStand, innerBranches, outerBranches } from './standbuffer.js'
-import { morphLo, morphHi } from './heightfield.js'
+import { mountFields, mountBand, mountHeight } from './rockfoot.js'
 
 function upload(attribute, values) {
   attribute.array.set(values)
@@ -77,15 +77,10 @@ function placeLayer(s, c, center, clearScope, wood, distant, clock) {
         ? 'uniform float canopyTime;\nuniform vec4 showers;\nattribute float bough;\nattribute vec3 spine;\n'
         : stoneVertex) +
     `uniform bool clearScope;
-       uniform vec2 clipCenter;
-       uniform float planRadius;
-       attribute vec3 lowerRoot;
-       attribute vec4 upperRoot;
+${mountFields}
        varying float coverage;
        varying vec3 instancePoint;
-       float band(float v){
-         return smoothstep(${morphLo}.0,${morphHi}.0,v);
-       }
+${mountBand}
      ` +
     s.vertexShader
       .replace(
@@ -93,16 +88,7 @@ function placeLayer(s, c, center, clearScope, wood, distant, clock) {
         `
       #include <begin_vertex>
       instancePoint=position;
-      vec3 mount=instanceMatrix[3].xyz;
-      vec2 below=abs(mount.xz*(planRadius/(planRadius+mount.y))-clipCenter);
-      float span=max(below.x,below.y)*.5;
-      float h=mix(lowerRoot.x,lowerRoot.y,band(span));
-      h=mix(h,lowerRoot.z,band(span*.5));
-      h=mix(h,upperRoot.x,band(span*.25));
-      h=mix(h,upperRoot.y,band(span*.125));
-      h=mix(h,upperRoot.z,band(span*.0625));
-      float lift=(h-mount.y)*length(vec3(mount.x,planRadius+mount.y,mount.z))/(planRadius+mount.y);
-      float offsetY=lift/max(.01,length(instanceMatrix[1].xyz));
+${mountHeight}
       ${wood ? settleTrunk : 'transformed.y+=offsetY;'}
       vec3 under=(modelMatrix*vec4(mount,1.)).xyz;
       float groundDistance=length(under.xz);
@@ -155,6 +141,10 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
   // Depth test the silhouette against the terrain and blend its last
   // few hundred metres. Do not punch holes in distant trees and rocks.
   if (minerals) m.defines.BEDROCK = 1
+  if (!wood && clock.rubble) {
+    m.defines.LUNAR_SCAN = 1
+    if (clock.rubble.normal) m.defines.LUNAR_GRAIN = 1
+  }
   m.transparent = !wood || distant
   m.forceSinglePass = true
   if (wood && distant) m.defines = { LEAF_BLEND: 1 }
@@ -265,10 +255,11 @@ export function wilderness(
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
   const clock = { value: 0, storm, flurry, sweep }
   const cover =
-    bark || c.terrain === 2 || c.terrain === 3 || c.terrain === 5
+    bark || c.terrain === 2 || c.terrain === 3 || c.terrain === 4 || c.terrain === 5
       ? groundCover(c, gl, understory, center, storm, flurry, field, sedimentFlow)
       : null
   if (cover) root.add(cover.mesh)
+  if (cover?.rubble) clock.rubble = cover.rubble
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
   // once here, never while drawing a frame or a shadow pass.
@@ -364,7 +355,8 @@ export function wilderness(
       // there is a deep drop directly below the aircraft. Only the
       // individual tuft's displacement controls its fade.
       cover.mesh.visible =
-        meadow === origin && h < (c.terrain === 2 || c.terrain === 3 || c.terrain === 5 ? 3500 : vergeCeiling)
+        meadow === origin &&
+        h < (c.terrain === 2 || c.terrain === 3 || c.terrain === 4 || c.terrain === 5 ? 3500 : vergeCeiling)
       if (meadow === origin && meadow) cover.tick(t, at, h)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
@@ -381,6 +373,7 @@ export function wilderness(
   }
   return {
     root,
+    lithics: c.terrain === 4 ? { table, center, chips: cover?.scanned } : null,
     sweep,
     site: (i) => (root.visible ? table.get(400 + i) : null),
     populate,

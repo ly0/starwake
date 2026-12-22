@@ -10,6 +10,7 @@ const volumes = {
   playa: 'SWPLAY01',
   brash: 'SWBRSH01',
   scoria: 'SWSCR001',
+  regolith: 'SWDUST01',
 }
 
 export function materialLevels(data, name = 'bedrock') {
@@ -53,6 +54,7 @@ export const loadBanks = () => load('shingle')
 export const loadPlaya = () => load('playa')
 export const loadBrash = () => load('brash')
 export const loadScoria = () => load('scoria')
+export const loadRegolith = () => load('regolith')
 
 export function bindBedrock(renderer, bundle, shore) {
   if (

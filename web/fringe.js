@@ -1,3 +1,4 @@
+import { rubbleFloor, groundTilt } from './rubble.js'
 import { spalls, screePaint } from './spalls.js'
 import { frost } from './snowfall.js'
 import { washInputs, washGroup, bendStalk } from './downwash.js'
@@ -34,7 +35,9 @@ export function groundCover(
 ) {
   const ice = c.terrain === 3
   const lava = c.terrain === 2
-  const scree = ice || lava || c.terrain === 5
+  const lunar = c.terrain === 4
+  if (lunar && data) return rubbleFloor(c, gl, data)
+  const scree = ice || lava || lunar || c.terrain === 5
   const wind = { value: 0 }
   const g = scree ? spalls(c.seed, ice, lava) : grassTuft(c.seed)
   const map = scree ? null : seedGrass(c.seed)
@@ -100,7 +103,7 @@ export function groundCover(
     pool = []
   const live = scree ? null : meadowPlants(c, wind, storm, flurry, field)
   if (live) mesh.add(live.root)
-  const floor = data && forestFloor(c, gl, data, center, storm, flurry)
+  const floor = data && !scree ? forestFloor(c, gl, data, center, storm, flurry) : null
   if (floor) mesh.add(floor.group)
   mesh.name = ice ? 'Snow fins' : lava ? 'Clinker chips' : scree ? 'Loose stones' : 'Meadow'
   const light = new T.Color()
@@ -152,24 +155,7 @@ export function groundCover(
         scree ? mult * (1 - 0.308 * items[i + 5]) : 0.63 + mult * 0.624,
         tile,
       )
-      if (tile.inclines) {
-        const row = layer.instanceMatrix.array,
-          k = 16 * j,
-          a = tile.inclines[2 * j] / 12288,
-          b = tile.inclines[2 * j + 1] / 12288
-        // Add the tilt along the root's radial direction, including
-        // its two horizontal components in this chart. Keep the
-        // existing curvature in columns 0 and 2 of the planting frame.
-        const r = 1 / row[k + 5]
-        const dx = row[k + 4] * r,
-          dz = row[k + 6] * r
-        for (let col = k; col <= k + 8; col += 8) {
-          const d = row[col] * a + row[col + 2] * b
-          row[col] += d * dx
-          row[col + 1] += d
-          row[col + 2] += d * dz
-        }
-      }
+      if (tile.inclines) groundTilt(layer.instanceMatrix.array, j, tile.inclines)
       const pale = 0.28 + 0.13 * items[i + 5]
       if (ice) {
         const glass = items[i + 5] * 0.5 + 0.5
@@ -177,6 +163,9 @@ export function groundCover(
       } else if (lava) {
         const rust = 0.5 + items[i + 5] * 0.5
         light.setRGB(0.029 + 0.158 * rust * rust, 0.024 + 0.056 * rust, 0.034 + 0.026 * rust)
+      } else if (lunar) {
+        const grey = 0.189 + 0.121 * items[i + 5]
+        light.setRGB(grey, grey * 0.986, grey * 0.957)
       } else if (scree) {
         const buff = items[i + 5] * 0.5 + 0.5
         const flint = buff ** 3

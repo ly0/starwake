@@ -6,6 +6,8 @@ import { brash } from './brash.js'
 import { hoodoos } from './hoodoos.js'
 import { seracs } from './seracs.js'
 import { clinkers } from './clinkers.js'
+import { looseEdge } from './rockfoot.js'
+import { regolith } from './regolith.js'
 import { scoria } from './scoria.js'
 import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
@@ -62,7 +64,8 @@ export function outcrop(c, kind, lod, variety, scans) {
   const points = [],
     tints = [],
     normals = [],
-    fragments = []
+    fragments = [],
+    uvScan = []
   let layer = 0
 
   // The same faults run up all the courses of a block. A tilted crest
@@ -149,7 +152,7 @@ export function outcrop(c, kind, lod, variety, scans) {
   // Fit an actual boulder to the server's surveyed clearance. Preserve
   // the planform and the fractured summit while burying the underside
   // deep enough to meet a sloping bank. All distances share this shell.
-  function glacial({ position: p, normal: n, index }) {
+  function glacial({ position: p, normal: n, index, uv }, burial = 0, x = 0, z = 0, w = 1, h = 1, tilt = 0) {
     let radius = 0,
       high = 0,
       low = 0
@@ -158,21 +161,27 @@ export function outcrop(c, kind, lod, variety, scans) {
       high = Math.max(high, p[i + 1])
       low = Math.min(low, p[i + 1])
     }
-    const depth = -low / 1.43
-    const xScale = 1 / radius
+    const horizon = (high - low) * burial
+    high -= horizon
+    const depth = (horizon - low) / 1.43
+    const xScale = w / radius
+    const co = Math.cos(tilt),
+      si = Math.sin(tilt)
+    const pivot = [x, -0.09, z, layer ? layer + 0.14 * noise() : 0]
     for (const j of index) {
       const i = j * 3
-      const size = p[i + 1] < 0 ? depth : high
-      const y = p[i + 1] / size
-      points.push(p[i] * xScale, y, p[i + 2] * xScale)
-      const nx = n[i] * radius,
-        ny = n[i + 1] * size,
-        nz = n[i + 2] * radius
+      const size = p[i + 1] < horizon ? depth : high
+      const y = (p[i + 1] - horizon) / size
+      points.push(x + (co * p[i] + si * p[i + 2]) * xScale, y * h, z + (co * p[i + 2] - si * p[i]) * xScale)
+      const nx = ((co * n[i] + si * n[i + 2]) * radius) / w,
+        ny = (n[i + 1] * size) / h,
+        nz = ((co * n[i + 2] - si * n[i]) * radius) / w
       const k = 1 / Math.hypot(nx, ny, nz)
       normals.push(nx * k, ny * k, nz * k)
       const light = 0.7 + 0.53 * saturate(y + 0.15)
       tints.push(light * bed.r, light * bed.g, light * bed.b)
-      fragments.push(0, -0.09, 0, 0)
+      fragments.push(...pivot)
+      if (burial) uvScan.push(uv[2 * j], uv[2 * j + 1])
     }
   }
 
@@ -335,6 +344,10 @@ export function outcrop(c, kind, lod, variety, scans) {
           fragments.push(0, -0.09, 0, 0)
         }
       }
+    } else if (scans && kind === 0 && c.terrain === 4) {
+      // The whole base is below the radar surface. Use the same 378
+      // triangles at every range, right out to the silhouette pass.
+      glacial(scans[3 * [1, 0, 4, 6][style] + 1], 0.16)
     } else if (scans && kind === 0) {
       glacial(scans[8 + [3, 0, 2, 5][style]])
     } else {
@@ -384,7 +397,10 @@ export function outcrop(c, kind, lod, variety, scans) {
           (kind === 0 ? 0.71 : 1)
         const x = r * Math.cos(az),
           z = r * Math.sin(az)
-        if (sandstone && !fine)
+        if (scans && kind === 0 && c.terrain === 4) {
+          const number = (2 + style * 3 + i * 2 + (fine ? 1 : 0)) % 7
+          glacial(scans[3 * number + 2], 0.169, x, z, Math.min(w, 0.999 - r), h, az + noise() * 3.11)
+        } else if (sandstone && !fine)
           block(
             6,
             x,
@@ -408,6 +424,7 @@ export function outcrop(c, kind, lod, variety, scans) {
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  if (uvScan.length) g.setAttribute('uv', new T.Uint16BufferAttribute(uvScan, 2, true))
   g.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
   g.setAttribute('fragmentRoot', new T.Float32BufferAttribute(fragments, 4))
   g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
@@ -415,6 +432,9 @@ export function outcrop(c, kind, lod, variety, scans) {
 }
 
 const stoneVaryings = `
+  #ifdef LUNAR_SCAN
+    varying vec2 sampleUV;
+  #endif
   varying vec3 metres;
   varying vec3 facet;
   varying vec3 fractureAxis;
@@ -425,15 +445,11 @@ export const stoneVertex = 'attribute vec4 fragmentRoot;\nuniform vec4 surveySwe
 export const stoneDetail = `
   // Outer skirts taper into the ground before the CPU releases them.
   // The triangle groups making up the summit never dissolve or resize.
-  float bandId=fragmentRoot.w;
-  float extent=1.;
-  if(bandId>0.5){
-    float d=distanceToEye+143.*(bandId-floor(bandId+.5));
-    extent=bandId>1.5?1.-smoothstep(146.,376.,d):1.-smoothstep(362.,803.,d);
-    vec3 pivot=fragmentRoot.xyz;
-    transformed+=(position-pivot)*(extent-1.);
-  }
+${looseEdge}
   coverage=extent>0.?fade:0.;
+  #ifdef LUNAR_SCAN
+    sampleUV=uv;
+  #endif
   sampleFinish=vec4(0.);
   if(bandId<-.5){
     float tag=floor(-bandId*.25);
@@ -455,6 +471,12 @@ export const stoneDetail = `
 `
 
 const surface = `
+  #ifdef LUNAR_SCAN
+    uniform sampler2D sourceRock;
+    #ifdef LUNAR_GRAIN
+      uniform sampler2D sourceEtch;
+    #endif
+  #endif
   uniform sampler2D chips;
   uniform float landscapeType,sampleTime;
   uniform vec4 surveySweep;
@@ -571,6 +593,13 @@ const pigment = `
       diffuseColor.rgb*=mix(vec3(1.),clamp(glass.color*glass.color*16.,.173,2.43),film);
       chipsAt.tilt=glass.tilt*film;
       varnish=mix(varnish,.89-glass.rough,film);
+    }else if(landscapeType==4.){
+       dustSample(chipsAt,p*.219,dFdx(p)*.219,dFdy(p)*.219,weights,2.,distanceFade*.983,2.16);
+       dustSample(chipsAt,p*.664,dFdx(p)*.664,dFdy(p)*.664,weights,1.,distanceFade*.812,1.67);
+       float value=dot(diffuseColor.rgb,vec3(.26,.65,.09));
+       diffuseColor.rgb=mix(diffuseColor.rgb,value*mix(vec3(.87,.94,1.08),vec3(1.114,1.01,.91),broad.g),.73);
+       diffuseColor.rgb*=chipsAt.color;
+       varnish+=clamp(.927-chipsAt.rough,-.13,.13);
     }else{
     bool arid=landscapeType==5.;
     vec3 cliffTone=arid?vec3(.596,.569,.533):vec3(.453,.306,.18);
@@ -599,11 +628,32 @@ const pigment = `
      rockFilm*=1.-cold;
      varnish=mix(varnish,.012,frost);
   }
+  #ifdef LUNAR_SCAN
+    if(materialId.x<.5 && sampleFinish.w<.5){
+      vec4 coat=texture2D(sourceRock,sampleUV);
+      vec3 scan=sRGBTransferEOTF(coat).rgb;
+      vec3 gravel=clamp(1.+(scan-vec3(.226,.204,.171))*4.44,vec3(.21),vec3(2.39));
+      diffuseColor.rgb*=gravel;
+      varnish=mix(varnish,1.-coat.a,.57);
+    }
+  #endif
   diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
 `
 
 const normal = `
   #include <normal_fragment_maps>
+  #ifdef LUNAR_GRAIN
+    if(materialId.x<.5 && sampleFinish.w<.5){
+      vec3 tRow=cross(-dFdy(vViewPosition),normal);
+      vec3 tCol=cross(normal,-dFdx(vViewPosition));
+      vec2 tU=dFdx(sampleUV),tV=dFdy(sampleUV);
+      vec3 axisA=tRow*tU.x+tCol*tV.x;
+      vec3 axisB=tRow*tU.y+tCol*tV.y;
+      vec2 scuff=texture2D(sourceEtch,sampleUV).rg*2.-1.;
+      float mag=max(dot(axisA,axisA),dot(axisB,axisB));
+      normal=normalize(normal+1.279*(axisA*scuff.x+axisB*scuff.y)*inversesqrt(max(1.e-18,mag)));
+    }
+  #endif
   // Anchor roughness to the chipped stone. Neighbouring screen pixels
   // belong to different derivative quads as the camera crosses a texel.
   vec3 across=normalize(cross(normal,fractureAxis));
@@ -629,6 +679,10 @@ export function weatherStone(shader, c, stones, storm, clock) {
   shader.uniforms.surveySweep = clock?.sweep || { value: new T.Vector4(0, 0, 0, 0) }
   shader.uniforms.showers = storm
   if (stones) Object.assign(shader.uniforms, stones.uniforms)
+  if (clock?.rubble) {
+    shader.uniforms.sourceRock = { value: clock.rubble.color }
+    shader.uniforms.sourceEtch = { value: clock.rubble.normal }
+  }
   shader.uniforms.landscapeType = { value: c.terrain }
   shader.fragmentShader =
     'uniform vec4 showers;\n' +
@@ -636,6 +690,7 @@ export function weatherStone(shader, c, stones, storm, clock) {
     mineralTiles +
     brash +
     scoria +
+    regolith +
     surface +
     shader.fragmentShader
       .replace('#include <color_fragment>', pigment)

@@ -59,6 +59,7 @@ self.onmessage = ({ data: m }) => {
           q.instances.buffer,
           q.understory.buffer,
           ...(q.inclines ? [q.inclines.buffer] : []),
+          ...(q.loose ? [q.loose.buffer] : []),
         ])
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]
   if (payload.soundings) transfers.push(payload.soundings.points.buffer)

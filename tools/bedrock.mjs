@@ -15,21 +15,34 @@ const source = process.argv[2]
 const shore = process.argv.includes('--shore')
 const playa = process.argv.includes('--playa')
 const polar = process.argv.includes('--brash')
+const lunar = process.argv.includes('--regolith')
 const volcanic = process.argv.includes('--scoria')
-assert([shore, playa, polar, volcanic].filter(Boolean).length <= 1)
-const name = volcanic ? 'scoria' : polar ? 'brash' : playa ? 'playa' : shore ? 'shingle' : 'bedrock'
+assert([shore, playa, polar, volcanic, lunar].filter(Boolean).length <= 1)
+const name = lunar
+  ? 'regolith'
+  : volcanic
+    ? 'scoria'
+    : polar
+      ? 'brash'
+      : playa
+        ? 'playa'
+        : shore
+          ? 'shingle'
+          : 'bedrock'
 const output =
   (!process.argv[3]?.startsWith('--') && process.argv[3]) ||
   new URL('../web/media/descent/' + name + '.bin', import.meta.url)
-const ordered = volcanic
-  ? ['dark_rock_02', 'rocky_gravel', 'Lava001', 'Lava003']
-  : polar
-    ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
-    : playa
-      ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
-      : shore
-        ? ['ganges_river_pebbles', 'low_tide_rocks']
-        : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const ordered = lunar
+  ? ['moon_01', 'moon_04', 'moon_dusted_03', 'moon_meteor_02']
+  : volcanic
+    ? ['dark_rock_02', 'rocky_gravel', 'Lava001', 'Lava003']
+    : polar
+      ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
+      : playa
+        ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
+        : shore
+          ? ['ganges_river_pebbles', 'low_tide_rocks']
+          : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
 const ambientMaps = {
   'Lava001_2K-JPG_Color.jpg': '706a012169adf13c4465e1798f34df0edb744b0a3d1d3bd3334ac95de83b1a21',
   'Lava001_2K-JPG_Displacement.jpg': '47c86f7b2b475375963df38c449f4e4ef0ebd47885bbbc19a62808e12503c5f7',
@@ -61,6 +74,22 @@ const ambientMaps = {
   'Ice002_2K-JPG_Roughness.jpg': '67e4bdaf10cb286efc3654d157021ee873336adc2259581558c792a393120fe0',
 }
 const hashes = {
+  moon_01_arm: 'bb26c585fbabaf2c52c32bbe7bd50301e7e917e264c7e2fef55a651c67146a85',
+  moon_01_diff: '9527d2c2abba5751c84df872514227e49f64e5041b7ee48178e5cb5da0a6b374',
+  moon_01_disp: '63f074dec515d82a45b890eb1d791f70785c81cf91bdd286df7caacc5f088cce',
+  moon_01_nor_gl: '073f01d6540b346f338dd41eaf04f2d5594fb5e90ec0fec34d6c690e0b9b219f',
+  moon_04_arm: '98fb6301ed8e1cf03a5a3ad6c8db98e53b9b901afb2edd0f8f0a644f40479c8e',
+  moon_04_diff: '8d0021790b5ccbb7fce0ea09a59bd1b8579439ae1d05c4469a38eb783f3d262d',
+  moon_04_disp: '9f2b89bb5453e389057f6a62ed2228384ed1b023744f560d03276671cbe55ee3',
+  moon_04_nor_gl: 'f73d40eee1c1353271ae3baa489a21fa418abdf974d9106de5c80ea5bdc0486b',
+  moon_dusted_03_arm: '845c2adf910524fab37b69f835660d1d3920a30bf64efdfa70b8c8db1c229e46',
+  moon_dusted_03_diff: '6898563858ec0c448d908b77924266160c636ee1fedc0ed630deb333079886ec',
+  moon_dusted_03_disp: '8083a0566eb67df724cc09bc2f228c4205ac8275954afa700bc097611e1daf7d',
+  moon_dusted_03_nor_gl: 'a4b06601162c79803ac349fa2c396a4fa16475d72e6fbf91208f4f939828d320',
+  moon_meteor_02_arm: '2a66cfe67b88a02379f94fbaca884e4d105df5fd625d550680f75bf49da8c4e5',
+  moon_meteor_02_diff: 'de84c5919fe8098918c4ff4891262ab920a71196697c6e7d359fc50b8ad5ace6',
+  moon_meteor_02_disp: 'df1a65bf8d9b4c95ff2241d9d09488a728fc1a9790a98c0cc467ff074e6ca8d4',
+  moon_meteor_02_nor_gl: 'b8d8d77710d5800b3b38f27480c74330f944829fa5ba82c082d37c71048ff74f',
   dark_rock_02_arm: 'e34aa572f0c578eadbf9d812ad514a22775880c7b19a6b98e979d99474fccbb5',
   dark_rock_02_diff: 'da78fb6dd90414ada98f6e1627aca6bc1acb480c8bce7aabfbde8e3beb666a71',
   dark_rock_02_disp: '65cf6d7072bfabab4736d165e986c4ae6e0cb2789be1babbb55618bf010779ea',
@@ -154,7 +183,15 @@ async function material(asset) {
         const ambient =
           (0.18 + 0.82 * ((hot ? 255 : polar ? (shade?.[i] ?? 255) : a[i]) / 255) ** 1.47) *
           (0.86 + (0.24 * h[i]) / 255)
-        if (hot) {
+        if (lunar) {
+          // Keep the elevation profile in the independent 8-bit channel.
+          // RG is dust reflectance and ambient, B surface roughness.
+          const luma = 0.26 * d[i] + 0.651 * d[i + 1] + 0.089 * d[i + 2]
+          r += luma * luma
+          g += a[i] ** 2
+          b += a[i + 1] ** 2
+          m += h[i]
+        } else if (hot) {
           // Use the independent BC3 alpha endpoints for the seam temperature.
           // RG keeps the dark crust and reflected red, B carries roughness.
           r += d[i + 2] ** 2 * ambient
@@ -193,7 +230,17 @@ for (let size = width; size >= 1; size >>= 1) {
 }
 const bytes = Buffer.concat([
   Buffer.from(
-    volcanic ? 'SWSCR001' : polar ? 'SWBRSH01' : playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001',
+    lunar
+      ? 'SWDUST01'
+      : volcanic
+        ? 'SWSCR001'
+        : polar
+          ? 'SWBRSH01'
+          : playa
+            ? 'SWPLAY01'
+            : shore
+              ? 'SWBANK01'
+              : 'SWBED001',
   ),
   ...albedo,
   ...normal,
