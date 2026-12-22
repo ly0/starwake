@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>寻找杉林里的小秋天</h2><p>几棵金叶树藏在林缘，往身旁望去，还有一簇。</p></div>${linkArrow(guide('greenwood-381'),'找一找金叶树')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从雾杉谷飞向山间湖</h2><p>从平台出发，迎着山口加速，再减速停在湖面上方。</p></div>${linkArrow(guide('glissade-382'),'向西试飞')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

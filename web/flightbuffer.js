@@ -79,9 +79,29 @@ function swingBetween(a, b, t, d = b.speed * flightTickMs, heading = b.yaw) {
   }
   return feet
 }
-export function flightBlend(a, b, t) {
+// Each confirmed air interval is a great-circle segment with a linear
+// climb. Ground speed and climb rate in the *second* report describe the
+// distance covered during that interval. Change only the time parameter.
+// In particular the camera cannot cut across an untested bank in a turn.
+function transit(a, b, t, prior) {
+  if (a.phase !== 'air' || b.phase !== 'air' || b.tick !== a.tick + 1) return t
+  const step = Math.hypot(b.groundSpeed, b.vs)
+  const last = Math.hypot(a.groundSpeed, a.vs)
+  // A contact correction, a missing telemetry channel or a different
+  // simulation step does not describe a free-flight velocity segment.
+  if (
+    !(step > 0.001) ||
+    !Number.isFinite(step + last) ||
+    Math.abs(b.height - a.height - 0.001 * flightTickMs * b.vs) > 0.002
+  )
+    return t
+  const older = Number.isFinite(prior) ? prior : last
+  return Math.max(0, Math.min(1, sweep(step, last, older, t, true) / step))
+}
+export function flightBlend(a, b, t, prior) {
   if (!a || a.ref !== b.ref || t >= 1) return { ...b }
   const i = { ...b }
+  const along = transit(a, b, t, prior)
   for (const key of [
     'height',
     'speed',
@@ -99,13 +119,14 @@ export function flightBlend(a, b, t) {
     'throttle',
     'skids',
   ]) {
-    if (Number.isFinite(a[key]) && Number.isFinite(b[key])) i[key] = mix(a[key], b[key], t)
+    if (Number.isFinite(a[key]) && Number.isFinite(b[key]))
+      i[key] = mix(a[key], b[key], key === 'height' || key === 'skids' ? along : t)
   }
   // Smooth only successive acknowledgements of a single scan. No
   // free-running phase when the server interrupts or finishes a read.
   if (b.reading && a.reading === b.reading && (b.pulse || 0) > (a.pulse || 0))
     i.pulse = mix(a.pulse || 0, b.pulse, t)
-  i.at = interpolatePoint(a.at, b.at, t)
+  i.at = interpolatePoint(a.at, b.at, along)
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
   if (Number.isFinite(a.stroke) && Number.isFinite(b.stroke))
     i.stroke = a.stroke + headingDelta(b.stroke, a.stroke) * t
@@ -210,13 +231,13 @@ function turn(a, b) {
   return headingDelta(b.yaw, a.yaw + transportBearing(a.at, b.at))
 }
 
-// Each step is an angle swept in one server tick. Estimate the rate
+// A step is an angle or a length per server tick. Estimate the rate
 // at its end from the two preceding intervals. Keep a small positive
 // fraction when slowing so that the view cannot stop early or rewind.
 function endRate(step, prior) {
   return step === 0 ? 0 : step * Math.min(1.5, Math.max(0.1, 1.5 - (0.5 * prior) / step))
 }
-function sweep(step, prior, older, t) {
+function sweep(step, prior, older, t, translating = false) {
   if (Math.abs(step) < 1e-10 || !Number.isFinite(prior + older)) return step * t
   const start = Math.max(0, endRate(prior, older) / step)
   const end = endRate(step, prior) / step
@@ -228,7 +249,14 @@ function sweep(step, prior, older, t) {
     const brake = Math.min(t / duration, 1)
     return step * (end * t + (1 - end) * brake * (2 - brake))
   }
-  return step * (t + t * (1 - t) * ((1 - t) * (start - 1) - t * (end - 1)))
+  // Ease sudden changes of acceleration during a climb. This quartic
+  // keeps both endpoint velocities and vanishes on constant acceleration.
+  // The derivative is affine in the two rates. For increasing speed
+  // they are in [0,1.5] x [0.1,1.5], for braking [0,2.5] x [0.1,1].
+  // In either rectangle it is nonnegative at all four corners.
+  const arc = t * (1 - t)
+  const arcBias = translating ? 0.375 * arc * (start + end - 2) : 0
+  return step * (t + arc * ((1 - t) * (start - 1) - t * (end - 1) + arcBias))
 }
 function attitude(view, prev, old, a, b, t) {
   if (a.phase !== 'air' || b.phase !== 'air') return
@@ -259,7 +287,7 @@ export function flightBuffer() {
     cursor = shown = origin = lastPacket = undefined
     previousTurn = olderTurn = undefined
   }
-  // Save only the two last measured rotations. Never wait for an
+  // Keep two rotations and the preceding speed. Never wait for an
   // extra sample, and never smooth across a missed tick or a landing.
   function advance() {
     const a = frames.shift()
@@ -267,7 +295,12 @@ export function flightBuffer() {
     olderTurn = previousTurn
     previousTurn =
       a.phase === 'air' && b.phase === 'air' && b.tick === a.tick + 1
-        ? { yaw: turn(a, b), pitch: b.pitch - a.pitch, bank: b.bank - a.bank }
+        ? {
+            yaw: turn(a, b),
+            pitch: b.pitch - a.pitch,
+            bank: b.bank - a.bank,
+            approach: Math.hypot(a.groundSpeed, a.vs),
+          }
         : undefined
   }
   function record(sample, time) {
@@ -312,7 +345,7 @@ export function flightBuffer() {
     const [a, b] = frames
     if (!b || cursor <= a.tick) return a
     const t = (cursor - a.tick) / (b.tick - a.tick)
-    const view = flightBlend(a, b, t)
+    const view = flightBlend(a, b, t, previousTurn?.approach)
     attitude(view, previousTurn, olderTurn || previousTurn, a, b, t)
     return view
   }

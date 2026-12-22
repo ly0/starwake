@@ -35,7 +35,10 @@ export const nearSquared = (b, x, y, z) => (x - b[0]) ** 2 + (y - b[1]) ** 2 + (
 export function offsetPoint(pos, x, n, radius) {
   const { e, n: north, u } = basis(pos)
   const d = Math.hypot(x, n)
-  if (d < 1e-9) return pos.slice()
+  // interpolatePoint works on the unit sphere. A fixed metre epsilon
+  // there can freeze horizontal travel for millimetres while height
+  // still changes. Only the zero vector lacks a bearing.
+  if (d === 0) return pos.slice()
   const s = sin(d / radius) / d,
     c = cos(d / radius)
   return polar(u.map((v, i) => v * c + (e[i] * x + north[i] * n) * s))
