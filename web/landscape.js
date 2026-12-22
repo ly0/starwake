@@ -2,7 +2,7 @@ import * as T from 'three'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
-import { loadThicket, loadRubble } from './thicket.js'
+import { loadThicket, loadRubble, loadSkerries } from './thicket.js'
 import {
   bindBedrock,
   loadBedrock,
@@ -58,7 +58,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits] = await Promise.all([
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
@@ -77,6 +77,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     wooded ? loadThicket() : airless ? loadRubble() : null,
     wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
     c.solid ? loadLodes(supplies) : null,
+    wooded && c.terrain === 0 ? loadSkerries() : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -119,7 +120,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     U.fissures = { value: boiling.field }
   }
   const sedimentFlow = driftGrains(c, U)
-  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits, sedimentFlow)
+  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits, sedimentFlow, coast)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)

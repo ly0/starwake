@@ -3,14 +3,14 @@
 import * as T from 'three'
 
 const surveys = new Map()
-function scanSet(name, lunar = false) {
+function scanSet(name, layout = false) {
   if (!surveys.has(name)) {
     const request = fetch(new URL('./media/descent/' + name + '.bin', import.meta.url))
       .then((response) => {
         if (!response.ok) throw Error(String(response.status))
         return response.arrayBuffer()
       })
-      .then((data) => readThicket(data, lunar))
+      .then((data) => readThicket(data, layout))
       .catch(() => {
         surveys.delete(name)
         return null
@@ -21,9 +21,12 @@ function scanSet(name, lunar = false) {
 }
 export const loadThicket = () => scanSet('thicket')
 export const loadRubble = () => scanSet('rubble', true)
-export function readThicket(data, lunar = false) {
+export const loadSkerries = () => scanSet('skerries', 'shore')
+export function readThicket(data, layout = false) {
+  const shore = layout === 'shore'
+  const lunar = layout === true
   const d = new DataView(data)
-  if (new TextDecoder().decode(data.slice(0, 8)) !== (lunar ? 'SWMOON01' : 'SWGLEN01'))
+  if (new TextDecoder().decode(data.slice(0, 8)) !== (shore ? 'SWSKRY01' : lunar ? 'SWMOON01' : 'SWGLEN01'))
     throw Error('地表模型格式无效')
   let off = 8
   const u16 = () => {
@@ -57,9 +60,9 @@ export function readThicket(data, lunar = false) {
     }
     return maps
   }
-  const models = Array.from({ length: lunar ? 21 : 16 }, part)
+  const models = Array.from({ length: shore ? 8 : lunar ? 21 : 16 }, part)
   const diffuse = tiles(2048),
-    bump = tiles(lunar ? 2048 : 1024)
+    bump = tiles(lunar || shore ? 2048 : 1024)
   if (off !== data.byteLength) throw Error('地表模型长度无效')
   return { models, diffuse, bump }
 }

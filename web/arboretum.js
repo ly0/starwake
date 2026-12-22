@@ -7,6 +7,7 @@ import { branchCount, branchShadows } from './branchrange.js'
 import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
 import { nearCrown } from './closeboughs.js'
 import { conifer, treeBark } from './evergreen.js'
+import { forestMaterials } from './thicket.js'
 import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
@@ -142,8 +143,9 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
   // few hundred metres. Do not punch holes in distant trees and rocks.
   if (minerals) m.defines.BEDROCK = 1
   if (!wood && clock.rubble) {
-    m.defines.LUNAR_SCAN = 1
-    if (clock.rubble.normal) m.defines.LUNAR_GRAIN = 1
+    m.defines.STONE_SCAN = 1
+    if (clock.shore) m.defines.TIDAL_SCAN = 1
+    if (clock.rubble.normal) m.defines.STONE_GRAIN = 1
   }
   m.transparent = !wood || distant
   m.forceSinglePass = true
@@ -245,6 +247,7 @@ export function wilderness(
   field,
   deposits,
   sedimentFlow,
+  coast,
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -259,7 +262,9 @@ export function wilderness(
       ? groundCover(c, gl, understory, center, storm, flurry, field, sedimentFlow)
       : null
   if (cover) root.add(cover.mesh)
-  if (cover?.rubble) clock.rubble = cover.rubble
+  const skerries = coast && forestMaterials(gl, coast)
+  clock.rubble = skerries || cover?.rubble
+  clock.shore = !!skerries
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
   // once here, never while drawing a frame or a shadow pass.
@@ -277,7 +282,9 @@ export function wilderness(
     center.value = clipCenter
     origin = at
     // Forced samples and browsers without workers use the same builder.
-    const display = ArrayBuffer.isView(data) ? packStand(c.R, at, data, cx, cz, buffer) : data
+    const display = ArrayBuffer.isView(data)
+      ? packStand(c.R, at, data, cx, cz, buffer, c.terrain === 0)
+      : data
     branches.length = 0
     for (const d of crownlets.values()) d.align()
     for (const layer of table.values()) {
@@ -294,7 +301,7 @@ export function wilderness(
               ? crownPlane(key % 10)
               : conifer(c, lod, key % 10)
             : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
-              outcrop(c, kind, lod, key % 10, understory?.models))
+              outcrop(c, kind, lod, key % 10, understory?.models, coast?.models))
         layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : wood) : stone, 0)
         if (kind === 4) layer.name = geom.name || 'Mineral sample'
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
@@ -384,6 +391,7 @@ export function wilderness(
     update,
     dispose() {
       cover?.dispose()
+      skerries?.dispose()
       for (const d of crownlets.values()) d.dispose()
       stone.dispose()
       bark?.dispose()

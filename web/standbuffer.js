@@ -1,5 +1,6 @@
 // Shared by the survey worker and the local (non-worker) path. Nothing
 // here requires a renderer. Each batch owns views into one transfer.
+import { jitter } from './crust.js'
 import { plantingFrame } from './planting.js'
 export { plantingFrame } from './planting.js'
 import { treeStride, apron } from './stand.js'
@@ -19,7 +20,10 @@ export function branchRadius(items, i, radius) {
   return Math.hypot(items[i + 4] * 0.6, items[i + 5]) + lift + 1
 }
 
-export function packStand(radius, at, items, cx, cz, buffer = 0) {
+// The survey salt advances by a fixed step across neighbouring cells.
+// Separating these channels prevents rows of identical, aligned slabs.
+const skerry = (seed, channel) => 0.5 + 0.5 * jitter(Math.trunc(seed * 4294967296) + channel)
+export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) {
   // The nearest ready stand can still be the one from before a turn.
   // Keep the close geometry over its entire advertised shoulder.
   const nearSquared = (innerBranches + apron + buffer + 2) ** 2
@@ -38,7 +42,7 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
       d2 = range2(i)
     // Young trees vary in leaf shape independently of the mature stand.
     const tree = kind === 1 && items[i + 4] < 18
-    const seed = items[i + 6]
+    const seed = shore && kind === 0 ? skerry(items[i + 6], 93) : items[i + 6]
     const variety =
       kind === 4
         ? Math.min(4, Math.floor(seed * 5))
@@ -81,8 +85,15 @@ export function packStand(radius, at, items, cx, cz, buffer = 0) {
     if (bounds) indices.sort((a, b) => range2(a) - range2(b))
     for (let j = 0; j < count; j++) {
       const i = indices[j],
-        seed = items[i + 6]
-      const turn = kind === 4 ? seed * 5 : kind === 1 && items[i + 4] < 18 ? seed * 6 : seed
+        coastal = shore && kind === 0,
+        seed = coastal ? skerry(items[i + 6], 1981) : items[i + 6]
+      const turn = coastal
+        ? skerry(items[i + 6], 607)
+        : kind === 4
+          ? seed * 5
+          : kind === 1 && items[i + 4] < 18
+            ? seed * 6
+            : seed
       place(matrix, j, items[i], items[i + 1], items[i + 2], turn * Math.PI * 2, items[i + 5], items[i + 4])
       const shade = kind === 4 ? 1 : 0.76 + seed * 0.42
       color[3 * j] = shade

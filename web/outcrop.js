@@ -53,7 +53,7 @@ function weathered(models, style) {
   return (capstones[style] = shell)
 }
 
-export function outcrop(c, kind, lod, variety, scans) {
+export function outcrop(c, kind, lod, variety, scans, coast) {
   const ice = kind === 2
   const ore = kind === 4
   const basalt = kind === 3 && c.terrain === 2
@@ -152,7 +152,7 @@ export function outcrop(c, kind, lod, variety, scans) {
   // Fit an actual boulder to the server's surveyed clearance. Preserve
   // the planform and the fractured summit while burying the underside
   // deep enough to meet a sloping bank. All distances share this shell.
-  function glacial({ position: p, normal: n, index, uv }, burial = 0, x = 0, z = 0, w = 1, h = 1, tilt = 0) {
+  function sculpt({ position: p, normal: n, index, uv }, burial = 0, x = 0, z = 0, w = 1, h = 1, tilt = 0) {
     let radius = 0,
       high = 0,
       low = 0
@@ -344,12 +344,16 @@ export function outcrop(c, kind, lod, variety, scans) {
           fragments.push(0, -0.09, 0, 0)
         }
       }
+    } else if (coast && kind === 0) {
+      // A low shelf, a broken boulder, two split slabs and a bluff.
+      // The cut edge of each scan lives below the survey surface.
+      sculpt(coast[style * 2], [0.265, 0.157, 0.191, 0.149][style])
     } else if (scans && kind === 0 && c.terrain === 4) {
       // The whole base is below the radar surface. Use the same 378
       // triangles at every range, right out to the silhouette pass.
-      glacial(scans[3 * [1, 0, 4, 6][style] + 1], 0.16)
+      sculpt(scans[3 * [1, 0, 4, 6][style] + 1], 0.16)
     } else if (scans && kind === 0) {
-      glacial(scans[8 + [3, 0, 2, 5][style]])
+      sculpt(scans[8 + [3, 0, 2, 5][style]])
     } else {
       block(
         7,
@@ -397,9 +401,20 @@ export function outcrop(c, kind, lod, variety, scans) {
           (kind === 0 ? 0.71 : 1)
         const x = r * Math.cos(az),
           z = r * Math.sin(az)
-        if (scans && kind === 0 && c.terrain === 4) {
+        if (coast && kind === 0) {
+          const group = (style + 1 + i + (fine ? 1 : 0)) % 4
+          sculpt(
+            coast[group * 2 + 1],
+            group ? 0.189 : 0.276,
+            x,
+            z,
+            Math.min(w, 0.999 - r),
+            h,
+            az + noise() * 2.71,
+          )
+        } else if (scans && kind === 0 && c.terrain === 4) {
           const number = (2 + style * 3 + i * 2 + (fine ? 1 : 0)) % 7
-          glacial(scans[3 * number + 2], 0.169, x, z, Math.min(w, 0.999 - r), h, az + noise() * 3.11)
+          sculpt(scans[3 * number + 2], 0.169, x, z, Math.min(w, 0.999 - r), h, az + noise() * 3.11)
         } else if (sandstone && !fine)
           block(
             6,
@@ -432,7 +447,7 @@ export function outcrop(c, kind, lod, variety, scans) {
 }
 
 const stoneVaryings = `
-  #ifdef LUNAR_SCAN
+  #ifdef STONE_SCAN
     varying vec2 sampleUV;
   #endif
   varying vec3 metres;
@@ -447,7 +462,7 @@ export const stoneDetail = `
   // The triangle groups making up the summit never dissolve or resize.
 ${looseEdge}
   coverage=extent>0.?fade:0.;
-  #ifdef LUNAR_SCAN
+  #ifdef STONE_SCAN
     sampleUV=uv;
   #endif
   sampleFinish=vec4(0.);
@@ -471,9 +486,9 @@ ${looseEdge}
 `
 
 const surface = `
-  #ifdef LUNAR_SCAN
+  #ifdef STONE_SCAN
     uniform sampler2D sourceRock;
-    #ifdef LUNAR_GRAIN
+    #ifdef STONE_GRAIN
       uniform sampler2D sourceEtch;
     #endif
   #endif
@@ -628,13 +643,27 @@ const pigment = `
      rockFilm*=1.-cold;
      varnish=mix(varnish,.012,frost);
   }
-  #ifdef LUNAR_SCAN
+  #ifdef STONE_SCAN
     if(materialId.x<.5 && sampleFinish.w<.5){
       vec4 coat=texture2D(sourceRock,sampleUV);
       vec3 scan=sRGBTransferEOTF(coat).rgb;
-      vec3 gravel=clamp(1.+(scan-vec3(.226,.204,.171))*4.44,vec3(.21),vec3(2.39));
-      diffuseColor.rgb*=gravel;
-      varnish=mix(varnish,1.-coat.a,.57);
+      #ifdef TIDAL_SCAN
+        // Keep the wet margin at the same elevation across a tall face.
+        // Vary its edge with fine structure and the incoming wave train.
+        float level=materialId.z+metres.y;
+        float splash=level-.22-.18*sin(sampleTime*.999+2.9*broad.r)-.64*(grain-.44)-.25*facing;
+        float wet=1.-smoothstep(.04,.45,splash);
+        float algae=(1.-smoothstep(.19,1.09,abs(splash+.16)))*smoothstep(.22,.74,grain+.133*facing);
+        vec3 grainTint=clamp(.23+scan*vec3(3.67,3.91,4.03),vec3(.29),vec3(2.21));
+        diffuseColor.rgb*=mix(grainTint,vec3(1.),frost);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.78,.52),algae);
+        rockFilm=max(rockFilm,.91*wet);
+        varnish=mix(varnish,.78-coat.a,.78*(1.-frost));
+      #else
+        vec3 gravel=clamp(1.+(scan-vec3(.226,.204,.171))*4.44,vec3(.21),vec3(2.39));
+        diffuseColor.rgb*=gravel;
+        varnish=mix(varnish,1.-coat.a,.57);
+      #endif
     }
   #endif
   diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
@@ -642,7 +671,7 @@ const pigment = `
 
 const normal = `
   #include <normal_fragment_maps>
-  #ifdef LUNAR_GRAIN
+  #ifdef STONE_GRAIN
     if(materialId.x<.5 && sampleFinish.w<.5){
       vec3 tRow=cross(-dFdy(vViewPosition),normal);
       vec3 tCol=cross(normal,-dFdx(vViewPosition));

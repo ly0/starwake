@@ -5,11 +5,12 @@ import { groundReserve } from './landreserve.js'
 import { forestCache, vergeCache } from './stand.js'
 import { packStand } from './standbuffer.js'
 
-let source, radius, precompute
+let source, radius, precompute, shore
 self.onmessage = ({ data: m }) => {
   if (m.chart) {
     const c = new Crust(m.chart)
     radius = c.R
+    shore = c.terrain === 0
     precompute = m.standFormat === 1
     const close = m.shoreFormat === 1 && (m.slopeFormat === 1 ? true : shoreV1)
     source =
@@ -39,7 +40,7 @@ self.onmessage = ({ data: m }) => {
     // Transfer one ready-to-draw buffer instead of retaining both the
     // survey rows and a second copy for the renderer.
     const { instances, ...rest } = payload
-    payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z, payload.buffer) }
+    payload = { ...rest, display: packStand(radius, m.origin, instances, m.x, m.z, payload.buffer, shore) }
   }
   const transfers = payload.changes
     ? payload.changes.flatMap((o) =>
