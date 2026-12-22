@@ -1,6 +1,6 @@
 {
- "ver": "0.362.0",
- "source": "a0aba1383e5ddc23886639198ab194ade86cacdb38c64f336eda17012d16d613",
+ "ver": "0.363.0",
+ "source": "806a927be7b69b11007d5376141154c391c18417c59f2a688faa215eb1b40eac",
  "stock": "9726ca50a3d989523362660f5b5a8359b4324dfeaf881f7694dbdab08caf4fe1",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",

@@ -5,7 +5,7 @@ import { washInputs, washGroup, bendStalk } from './downwash.js'
 import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
-import { seedGrass, grassTuft } from './meadow.js'
+import { seedGrass, grassTuft, grassCell, settleGrass } from './meadow.js'
 import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
@@ -39,8 +39,8 @@ export function groundCover(
   if (lunar && data) return rubbleFloor(c, gl, data)
   const scree = ice || lava || lunar || c.terrain === 5
   const wind = { value: 0 }
-  const g = scree ? spalls(c.seed, ice, lava) : grassTuft(c.seed)
-  const map = scree ? null : seedGrass(c.seed)
+  const g = scree ? spalls(c.seed, ice, lava) : grassTuft(c.seed, c.terrain === 7)
+  const map = scree ? null : seedGrass(c.seed, c.terrain === 7)
   const { m, depth } = scree ? screePaint(ice, lava) : { m: grassSurface(gl, map) }
   if (!scree)
     m.onBeforeCompile = (s) => {
@@ -78,21 +78,30 @@ export function groundCover(
         )
       s.vertexShader =
         washInputs +
-        'uniform float breeze;\nuniform vec4 showers;\n' +
+        'attribute vec3 tussock; attribute vec4 footA,footB,footC;\nuniform float breeze;\nuniform vec4 showers;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
           `
        #include <begin_vertex>
-       float phase=breeze*1.41+dot(instanceMatrix[0].xz,vec2(4.2,2.7));
-       float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
-       transformed.x+=max(0.,position.y)*max(0.,position.y)*(lean*.105+showers.x*(.074+.163*lean));
-       vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+       int index=int(tussock.z+.5);
+       float contact=index<4?footA[index]:index<8?footB[index-4]:footC[index-8];
+       vec3 heel=vec3(tussock.x,contact,tussock.y);
+       transformed.y+=contact;
+       vec3 anchor=(modelMatrix*instanceMatrix*vec4(heel,1.)).xyz;
        float tip=max(0.,position.y);
-       vec3 anchor=base;
+       float phase=breeze*1.41+dot(instanceMatrix[0].xz,vec2(4.2,2.7))+dot(tussock.xy,vec2(.88,.46));
+       float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
+       float gust=showers.x*(.78+.22*cos(phase*.84+breeze*.13));
+       transformed.x+=tip*tip*(lean*.094+gust*(.074+.163*lean));
+       transformed.z+=tip*tip*(.051*cos(phase*1.48)+gust*.064);
+       transformed.y-=tip*tip*.042*gust;
        ${bendStalk}
-       transformed*=smoothstep(4.5,12.,max(length(base.xz),abs(base.y)*.608));
-       transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
-       transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
+       // Fade around each rooted clump. Shrinking the whole collection
+       // toward a single centre makes the stems sweep across the soil.
+       float visible=smoothstep(4.5,12.,max(length(anchor.xz),abs(anchor.y)*.608));
+       visible*=1.-smoothstep(43.,${bladeReach}.0,length(anchor.xz));
+       visible*=1.-smoothstep(81.,${vergeFade}.0,abs(anchor.y));
+       transformed=heel+visible*(transformed-heel);
     `,
         )
     }
@@ -109,7 +118,8 @@ export function groundCover(
   const light = new T.Color()
   let origin, frame, place
   function allocate(n) {
-    const layer = new T.InstancedMesh(g, m, Math.max(2160, n))
+    const capacity = Math.max(2160, n)
+    const layer = new T.InstancedMesh(scree ? g : grassCell(g, capacity), m, capacity)
     layer.count = 0
     layer.visible = layer.frustumCulled = false
     layer.receiveShadow = true
@@ -131,6 +141,7 @@ export function groundCover(
     let layer = pool.pop()
     if (layer && layer.instanceMatrix.count < n) {
       mesh.remove(layer)
+      if (!scree) layer.geometry.dispose()
       layer.dispose()
       layer = null
     }
@@ -177,6 +188,7 @@ export function groundCover(
       } else light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
       layer.setColorAt(j, light)
     }
+    if (!scree) settleGrass(tile, layer.instanceMatrix.array, n, c.R, layer.geometry, vergeSize)
     layer.count = n
     layer.instanceMatrix.needsUpdate = layer.instanceColor.needsUpdate = true
     tile.layer = layer
@@ -247,7 +259,10 @@ export function groundCover(
         floor.group.removeFromParent()
         floor.dispose()
       }
-      for (const layer of mesh.children) layer.dispose()
+      for (const layer of mesh.children) {
+        if (!scree) layer.geometry.dispose()
+        layer.dispose()
+      }
       cells.clear()
       pool.length = 0
       mesh.clear()

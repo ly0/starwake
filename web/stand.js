@@ -278,7 +278,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   }
   const stamp = forestStamps(radius, plantingFrame(radius, origin), parent)
   function looseGrid(cx, cz) {
-    // One extra post outside each side lets a smaller fragment land
+    // One extra post outside each side lets grass or a loose fragment land
     // across a tile edge without waiting for a neighbour to arrive.
     // Store the same interpolated surface as the visible triangle grid.
     const field = new Float32Array((side + 2) ** 2)
@@ -402,7 +402,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
       x: cx,
       z: cz,
       relative,
-      ...(lunar && roots.length && { loose: looseGrid(cx, cz) }),
+      ...((lunar || !scree) && roots.length && { loose: looseGrid(cx, cz) }),
       instances: new Float32Array(roots),
       inclines: new Int16Array(inclines),
       understory: new Float32Array(floor),

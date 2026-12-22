@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿沙坡找花</h2><p>从沙滩上的粉色小花找到林荫下的阔叶。</p></div>${linkArrow(guide('islandfloor-362'),'飞进羽鲸湾')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从林间草甸到花滩</h2><p>先在雾杉谷上空辨认草穗，再沿着羽鲸湾的沙坡看那些长在花丛之间的草。</p></div>${linkArrow(guide('tussocks-363'),'飞进雾杉谷')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
