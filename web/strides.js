@@ -56,7 +56,10 @@ function limb(bones, i) {
         .applyAxisAngle(up, yaw)
       sole.premultiply(delta.setFromUnitVectors(up, normal))
     }
-    sole.multiply(delta.setFromAxisAngle(right, -0.546 * arc * (1.41 - 1.8 * k)))
+    // The toes extend farther past the ankle than the hoof. A paw
+    // rolls off the ground only after there is room to tuck its toes.
+    const flex = bones.withers ? 0.469 * min(1, height * 5.42) : 0.546
+    sole.multiply(delta.setFromAxisAngle(right, -flex * arc * (1.41 - 1.8 * k)))
     toe.copy(up).multiplyScalar(0.245).applyQuaternion(sole).add(pad)
     return h * inverseSize
   }
@@ -131,7 +134,8 @@ function limb(bones, i) {
 export function strides(bones, small) {
   const legs = Array.from({ length: 4 }, (_, i) => limb(bones, i))
   const heights = new Float64Array(4)
-  const pivot = new T.Vector3(0, 2.91, 0)
+  const feline = !!bones.withers
+  const pivot = new T.Vector3(0, feline ? 2.25 : 2.91, 0)
   const inverse = small ? 1 / 0.59 : 1
   const heart = bones.heart,
     back = bones.haunch
@@ -167,16 +171,30 @@ export function strides(bones, small) {
     }
     const tilt = clip(Math.atan(rake), -0.414, 0.414)
     const roll = clip(Math.atan(bank), -0.241, 0.241)
+    const bound = feline ? v.power || 0 : 0
+    const curve = feline ? v.curl || 0 : 0
+    // The forefeet release before the hind pair on a full bound.
+    // Alternate spinal flexion with extension, and keep the sternum
+    // close to the ground when stalking at a walking pace.
+    const extension = sin(cycle + 1.09) * bound
     heart.rotation.set(
-      tilt + 0.028 * pace * sin(2 * cycle),
+      tilt + 0.028 * pace * sin(2 * cycle) + extension * 0.067,
       0.031 * sin(cycle) * pace,
-      roll * 0.46 + 0.019 * pace * cos(cycle),
+      roll * 0.46 + 0.019 * pace * cos(cycle) - 0.082 * curve,
       'YXZ',
     )
     heart.position.copy(pivot).applyQuaternion(heart.quaternion).negate().add(pivot)
     heart.position.y +=
       y + 0.013 * wave - (0.206 + 0.272 * Math.abs(tilt)) * pace - 0.043 * pace * cos(2 * cycle)
-    back.rotation.set(0.044 * pace * cos(cycle), -0.057 * pace * sin(cycle), 0)
+    if (feline) {
+      heart.position.y += 0.099 * bound - 0.127 * (1 - pace) + 0.083 * extension
+      back.position.z = 0.29 - 0.113 * extension
+    }
+    back.rotation.set(
+      0.044 * pace * cos(cycle) - 0.194 * extension,
+      -0.057 * pace * sin(cycle) + 0.092 * curve,
+      0,
+    )
     let drop = 0
     for (const leg of legs) drop = min(drop, leg.available())
     heart.position.y += drop

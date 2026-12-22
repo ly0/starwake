@@ -209,9 +209,7 @@ func (b *biosphere) plantHerd(site int) {
 				path.facing = heading
 				group[j] = specimen{wildTrack: wildTrack{ID: id, Kind: kind, Small: young, At: at, Yaw: heading, Height: z},
 					home: anchor, tide: heading, scale: scale, reach: reach, path: path}
-				if kind == reedDeer {
-					group[j].seedFeet()
-				}
+				group[j].seedFeet()
 				placed++
 				break
 			}
@@ -399,6 +397,7 @@ func (v *specimen) trail(b *biosphere, bearing, cruise float64) {
 		speed = 0
 	}
 	p := a.pos.add(trackVector(v.Yaw).mul(speed * flightStep))
+	priorHeight := v.Height
 	at := a.field.project(p)
 	h, level, site := b.world.floor(at)
 	if level > h || h < 2 || site >= 0 || !a.field.supports(p, a.radius) {
@@ -418,8 +417,10 @@ func (v *specimen) trail(b *biosphere, bearing, cruise float64) {
 			} else {
 				v.Graze = max(0., v.Graze-.2)
 			}
+			v.footfalls(flightStep)
+		} else {
+			v.bound(priorHeight)
 		}
-		v.footfalls()
 	}
 	a.end = a.pos.add(trackVector(v.Yaw).mul(stoppingRoom(speed) - speed*flightStep))
 }

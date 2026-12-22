@@ -62,7 +62,10 @@ func checkValley(t *testing.T, count, steps int) {
 				b.advance(z, uint64(tick))
 				for i, v := range group {
 					a := v.path
-					if v.Kind == reedDeer {
+					if v.Kind == reedDeer || v.Kind == reedCat {
+						if v.Kind == reedCat && (v.HalfStep == nil || math.Abs(v.Curl) > 1. || math.Abs(v.Power-prior[i].Power) > .271) {
+							t.Fatal("missing pounce", v.ID)
+						}
 						if v.Feet == nil || prior[i].Feet == nil {
 							t.Fatal("no feet")
 						}
@@ -84,7 +87,7 @@ func checkValley(t *testing.T, count, steps int) {
 							if touch[4] == 0 || touch[4] == 1000 {
 								ground++
 								heightErr = max(heightErr, math.Abs(h-v.Height-float64(touch[1])*.001))
-								if touch[4] == 0 {
+								if touch[4] == 0 && (v.HalfStep == nil || v.HalfStep[leg][4] == 0) {
 									hold++
 									u := prior[i].Feet[leg]
 									delta := trackPoint{float64(touch[0]-u[0]) * .001, -float64(touch[2]-u[2]) * .001}

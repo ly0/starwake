@@ -42,6 +42,22 @@ await game(
             )
           )
             throw Error('hoof telemetry')
+          const cats = life.filter((q) => q.kind === 4)
+          if (
+            cats.length !== 2 ||
+            cats.some(
+              (q) =>
+                !Number.isFinite(q.stroke) ||
+                Math.abs(q.curl || 0) > 1 ||
+                (q.power || 0) > 1 ||
+                [q.feet, q.halfStep].some(
+                  (step) =>
+                    step?.length !== 4 ||
+                    step.some((p) => p.length !== 6 || p[4] < 0 || p[4] > 1000 || !p.every(Number.isInteger)),
+                ),
+            )
+          )
+            throw Error('paw telemetry')
           const birds = life.filter((q) => q.kind === 5)
           if (
             birds.length !== 5 ||
@@ -60,13 +76,13 @@ await game(
     assert(shared.length >= 4)
     console.log('shared valley', aFeed.length, bFeed.length, shared.length)
     for (const seat of [a, b]) {
-      for (const fix of [18, 16]) {
+      for (const fix of [18, 17, 16]) {
         await seat.p.keyboard.press('j')
         await seat.click('.da-overlay [data-fix="' + fix + '"]')
         await seat.wait((k) => messages.self.descent.target === k, fix)
         await seat.p.keyboard.press('o')
         await seat.wait(() => document.querySelector('.da-watching'))
-        await seat.snapshot(fix === 18 ? 'above' : 'below')
+        await seat.snapshot(fix === 18 ? 'above' : fix === 17 ? 'cat' : 'below')
         const observer = seat.p.locator('.da-members')
         assert(await observer.isVisible())
         const horizontal = async () =>
@@ -88,7 +104,7 @@ await game(
         const ordinal = () => observer.locator('span').textContent()
         const start = await ordinal()
         const count = Number(start.split('/')[1])
-        assert.equal(count, fix === 18 ? 5 : 7)
+        assert.equal(count, fix === 18 ? 5 : fix === 17 ? 2 : 7)
         const title = seat.p.locator('.da-bio [data-read=animal]')
         const distinct = new Map()
         const track = () =>

@@ -27,10 +27,9 @@ export function platformView(vehicle, bay, riders) {
 // A foot remains on the planet when the body turns. Interpolate in
 // metres before applying the inverse body yaw in the leg solver. During
 // a swing, ease the tip at both ends while the torso keeps moving.
-function swingBetween(a, b, t) {
-  const d = b.speed * flightTickMs
-  const dx = d * Math.sin(b.yaw),
-    dz = -d * Math.cos(b.yaw)
+function swingBetween(a, b, t, d = b.speed * flightTickMs, heading = b.yaw) {
+  const dx = d * Math.sin(heading),
+    dz = -d * Math.cos(heading)
   const dh = (b.height - a.height) * 1000
   const feet = b.feet.map((next, i) => {
     const old = a.feet[i]
@@ -111,7 +110,20 @@ export function flightBlend(a, b, t) {
   if (Number.isFinite(a.stroke) && Number.isFinite(b.stroke))
     i.stroke = a.stroke + headingDelta(b.stroke, a.stroke) * t
   if (a.feet && b.feet) {
-    i.feet = swingBetween(a, b, t)
+    if (b.halfStep) {
+      // The server places the paws twice in a single position
+      // interval. Both halves translate along the committed track,
+      // while the body is free to turn over the planted feet.
+      const mid = {
+        height: mix(a.height, b.height, 0.5),
+        feet: b.halfStep,
+        yaw: a.yaw + 0.5 * headingDelta(b.yaw, a.yaw),
+      }
+      const d = b.speed * flightTickMs * 0.5
+      i.feet = t < 0.5 ? swingBetween(a, mid, t * 2, d, b.yaw) : swingBetween(mid, b, t * 2 - 1, d, b.yaw)
+      i.power = mix(a.power || 0, b.power || 0, t)
+      i.curl = mix(a.curl || 0, b.curl || 0, t)
+    } else i.feet = swingBetween(a, b, t)
     if (a.graze || b.graze) i.graze = mix(a.graze || 0, b.graze || 0, t)
     if (a.stroke != null || b.stroke != null)
       i.stroke = (a.stroke || 0) + headingDelta(b.stroke || 0, a.stroke || 0) * t

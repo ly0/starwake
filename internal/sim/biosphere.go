@@ -40,22 +40,23 @@ func (c *descentChart) speciesSet() uint16 {
 }
 
 type wildTrack struct {
-	ID     int        `json:"id"`
-	Kind   int        `json:"kind"`
-	Small  bool       `json:"small,omitempty"`
-	State  int        `json:"state,omitempty"`
-	At     globePoint `json:"at"`
-	Height float64    `json:"height"`
-	Yaw    float64    `json:"yaw"`
-	Speed  float64    `json:"speed"`
-	Pitch  float64    `json:"pitch,omitempty"`
-	Bank   float64    `json:"bank,omitempty"`
-	Power  float64    `json:"power,omitempty"`
-	Stroke float64    `json:"stroke,omitempty"`
-	Curl   float64    `json:"curl,omitempty"`
-	Graze  float64    `json:"graze,omitempty"`
-	Feet   *footholds `json:"feet,omitempty"`
-	Breath float64    `json:"breath,omitempty"`
+	ID       int        `json:"id"`
+	Kind     int        `json:"kind"`
+	Small    bool       `json:"small,omitempty"`
+	State    int        `json:"state,omitempty"`
+	At       globePoint `json:"at"`
+	Height   float64    `json:"height"`
+	Yaw      float64    `json:"yaw"`
+	Speed    float64    `json:"speed"`
+	Pitch    float64    `json:"pitch,omitempty"`
+	Bank     float64    `json:"bank,omitempty"`
+	Power    float64    `json:"power,omitempty"`
+	Stroke   float64    `json:"stroke,omitempty"`
+	Curl     float64    `json:"curl,omitempty"`
+	Graze    float64    `json:"graze,omitempty"`
+	HalfStep *footholds `json:"halfStep,omitempty"`
+	Feet     *footholds `json:"feet,omitempty"`
+	Breath   float64    `json:"breath,omitempty"`
 }
 type specimen struct {
 	wildTrack
