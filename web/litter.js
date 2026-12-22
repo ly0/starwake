@@ -5,11 +5,70 @@ import { jitter, rockNoise, unitPoint } from './crust.js'
 // Column-major transform, linear tint, parent-grid displacement and specimen.
 export const litterStride = 21
 
+// The meadow worker uses the same global 1.16 m lattice after a turn.
+// Keep wet banks and salt spray separate. Older stands lose the sun-lit
+// shoreline runners, and an open patch can cut a lane through a grove.
+export const firstCoastal = 20
+export const coastalShapes = 10
+function coastalBed(
+  items,
+  c,
+  point,
+  id,
+  u,
+  h,
+  v,
+  level,
+  dx,
+  dz,
+  stamp,
+  altitude,
+  ocean,
+  density,
+  patch,
+  broad,
+  rank,
+) {
+  const grade = dx * dx + dz * dz
+  const damp = rockNoise(c.seed + 8151, ...point, 32.2)
+  const fan = rockNoise(c.seed + 2897, ...point, 9.3)
+  const bank = Math.min(1, Math.max(0, (altitude - 2.69) * 0.45))
+  const sun = 0.46 * patch + 1.13 * fan + 0.62 * damp + 0.21 * rockNoise(c.seed + 8009, ...point, 4.61)
+  const pick = jitter(id + 286)
+  let model, growth
+  if (ocean && level < 9.2 && grade < 0.153 && sun > -0.235 && (level < 5.94 || pick < -0.09)) {
+    if (density > bank * (0.091 + 0.392 * sun)) return false
+    // A creeping stem and a few bells on the back of the beach.
+    model = pick > 0.47 ? 21 : 20
+    growth = 1.17 + 0.32 * jitter(id + 244)
+  } else {
+    const rich = 0.073 + 0.383 * sun + 0.126 * broad - 0.13 * grade
+    if (density > rich * bank || level < 4.5 || grade > 0.8) return false
+    const species = rockNoise(c.seed + 8301, ...point, 16) + 0.26 * pick
+    if (species < -0.13 || (ocean && level < 10.83)) {
+      model = 28
+    } else if (damp < -0.18 || grade > 0.36 || pick < -0.37) {
+      model = 22
+    } else if (species > 0.27 && pick > 0.21) {
+      model = 26
+    } else {
+      model = 24
+    }
+    // Keep stalks low enough to bend beneath a landed airframe.
+    growth = (0.58 + 0.86 * rank) * Math.min(1.38, Math.max(0.57, 1.03 + 0.41 * patch + 0.25 * fan))
+    if (altitude > 123) growth *= Math.max(0.52, 1 - (altitude - 123) / 222)
+    model += Number(jitter(id + 294) > 0)
+  }
+  const dye = (model >= 28 ? 0.54 : 0.622) + 0.115 * jitter(id + 199) + 0.064 * patch
+  stamp(items, u, h, v, dx, dz, model, Math.PI * jitter(id + 211), growth, dye, jitter(id + 213))
+  return true
+}
 export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altitude = h) {
   const shore = level < 12
   if (level < -6.2 || level > 703) return
   const density = 0.5 + 0.5 * jitter(id + 67)
-  if (density > (shore ? 0.56 : 0.14)) return
+  const island = c.terrain === 0 && altitude < 242 && level > 2.69
+  if (density > (shore ? 0.56 : island ? 0.383 : 0.14)) return
   const norm2 = dx * dx + dz * dz
   if (norm2 > 3.5) return
   const q = unitPoint(p, c.R)
@@ -28,6 +87,14 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altit
   // local Y can be several metres below the geodetic altitude.
   // Distinguish river stage from mean sea level before placing rushes.
   const tidal = c.terrain === 0 && altitude - level < 2.8
+  if (
+    island &&
+    norm2 < 0.8 &&
+    density < 0.383 &&
+    coastalBed(items, c, q, id, u, h, v, level, dx, dz, stamp, altitude, tidal, density, patch, broad, rank)
+  )
+    return
+  if (!shore && density > 0.14) return
   if (!tidal && level > -0.61 && level < 3.85 && norm2 < 0.49) {
     const damp = rockNoise(c.seed + 136, ...q, 29) + patch * 0.71
     if (density < 0.285 + 0.32 * damp && type > 0.23) {
@@ -94,16 +161,41 @@ export function forestStamps(radius, place, parent) {
   const m = new Float64Array(16)
   return function stamp(items, u, h, v, dx, dz, id, turn, size, tint, drift) {
     const stony = id >= 8 && id < 14
-    const burial = (id >= 16 ? 0.083 : id < 8 ? 0.03 : stony ? 0.075 : id === 14 ? 0.044 : 0.065) * size
+    const vine = id === firstCoastal || id === firstCoastal + 1
+    const burial =
+      (vine
+        ? 0.012
+        : id >= firstCoastal
+          ? 0.042
+          : id >= 16
+            ? 0.083
+            : id < 8
+              ? 0.03
+              : stony
+                ? 0.075
+                : id === 14
+                  ? 0.044
+                  : 0.065) * size
     const height = size * (stony ? 0.78 : 1)
+    const spread = size * (id >= 22 ? 1.71 + 0.2 * drift : vine ? 1.15 : 1)
     const y = h - burial
-    place(m, 0, u * (1 + y / radius), y, v * (1 + y / radius), turn, size, height, size)
+    place(m, 0, u * (1 + y / radius), y, v * (1 + y / radius), turn, spread, height, spread)
     // Rotate the local vertical to the slope using the shortest arc.
     // A woody stem grows upright. Scree and fallen limbs rest on the bank.
     const ax = m[4] / height,
       ay = m[5] / height,
       az = m[6] / height
-    const slope = id >= 16 ? 0.22 : id < 4 ? 0.57 : id < 8 ? 0.29 : 1
+    const slope = vine
+      ? 0.985
+      : id === 22 || id === 23
+        ? 0.62
+        : id >= 16
+          ? 0.22
+          : id < 4
+            ? 0.57
+            : id < 8
+              ? 0.29
+              : 1
     const k = slope / Math.sqrt(dx * dx + dz * dz + 1)
     let x = ax * (1 - slope) - dx * k,
       z = az * (1 - slope) - dz * k

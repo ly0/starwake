@@ -117,7 +117,9 @@ export function glade(renderer, bundle, center, radius) {
     vec3 right=vec3(bearing.y,0.,-bearing.x);
     vec3 up=cross(ray,right);
     float outer=max(length(stem[3].xz),abs(stem[3].y)*1.04);
-    float cover=(1.-smoothstep(147.,${carpetEdge}.0,outer))*smoothstep(41.,64.,max(length(stem[3].xz),abs(stem[3].y)*.66));
+    float intake=stemId<19.5?smoothstep(41.,64.,max(length(stem[3].xz),abs(stem[3].y)*.66)):
+      smoothstep(23.,39.,max(length(stem[3].xz),abs(stem[3].y)*.81));
+    float cover=(1.-smoothstep(147.,${carpetEdge}.0,outer))*intake;
     transformed=stemFrame.xyz+stemFrame.w*(right*position.x+up*position.y)*step(.001,cover);
     vec3 foot=instanceMatrix[3].xyz;
     vec2 raySlope=foot.xz/(planRadius+foot.y);
