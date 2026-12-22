@@ -991,9 +991,10 @@ const waterFragment =
 varying vec3 eyeDiff;
 // Sampling the profile at the visible surface keeps current speed
 // independent of the diagonal or LOD of the triangle below the water.
-uniform highp sampler2D streamMap;
+uniform highp sampler2D streamMap,streamPrint;
 uniform vec4 streamF,streamS,channel;
-vec4 river(vec3 w){
+vec4 river(vec3 w,out vec4 obstruction){
+   obstruction=vec4(0.);
    if(channel.x<=0.)return vec4(0.);
    float height=heightEye+eyeDiff.y+dot(w.xz,w.xz)/(2.*worldR);
    float shrink=worldR/(worldR+height);
@@ -1011,6 +1012,12 @@ vec4 river(vec3 w){
    vec2 lo=texelFetch(streamMap,ivec2(max(i-1,0),row),0).xy;
    vec2 hi=texelFetch(streamMap,ivec2(min(i+2,255),row),0).xy;
    vec2 tangent=mix((b.xy-lo)/(i==0?1.:2.),(hi-a.xy)/(i==254?1.:2.),u-float(i));
+   float range=max(51.,2.2*knot.z+12.);
+   float cross=.5+.5*side/range;
+   if(s>1. && s<len-1. && cross>.005 && cross<.995) {
+     obstruction=textureLod(streamPrint,vec2(s/len,(float(row)+cross)/3.),0.);
+     obstruction.g=(obstruction.g*255.-128.)/26.;
+   }
    float width=length(vec2(channel.x,tangent.x));
    side*=channel.x/width;
    float span=1.-smoothstep(0.,9.,abs(side)-knot.z);
@@ -1124,9 +1131,13 @@ void main(){
           color+=vec3(.55,.53,.46)*pow(max(0.,2.3*(ripple-.47)),6.)*nearWater;
           if(schoolCount>0)foam+=surfaceTrail((eyeDiff+cameraPosition).xz,ripple,v2);
       }
-      vec4 flow=river(eyeDiff+cameraPosition);
+      vec4 obstruction;
+      vec4 flow=river(eyeDiff+cameraPosition,obstruction);
       if(flow.w>.001){
-        vec2 down=flow.xy-vec2(time,0.);
+        vec2 down=flow.xy-vec2(time,obstruction.g);
+        float shelter=obstruction.b;
+        float spill=obstruction.r;
+        float shoulder=obstruction.a;
         float curve=ridge(st*.93);
         float chop=wave(vec2(down.x*6.4,down.y*2.3)+curve*1.6,time*.13);
         float eddy=ridge(down*vec2(1.88,1.2)+vec2(v,curve)*.9);
@@ -1135,10 +1146,13 @@ void main(){
         float glass=mix(.37,.08,f);
         vec3 stream=mix(vec3(.079,.26,.271),vec3(.258,.509,.436),exp(-max(.0,h)*.22));
         stream=mix(stream,mix(mist,upper,.44),.48*f);
-        stream+=vec3(.24,.27,.31)*((v-.46)*glass+chop-.5);
+        float quiet=wave(vec2(flow.x*.3125+time*.09375,flow.y*.142)+curve*.161,time*.067);
+        stream+=vec3(.24,.27,.31)*((v-.46)*glass+chop-.5)*(1.+.34*shoulder-.793*shelter);
+        stream+=vec3(.06,.094,.112)*((quiet-.63)*shelter+.207*shoulder);
         color=mix(color,stream,flow.w);
         float rim=1.-smoothstep(.08,1.51,h);
-        foam=mix(foam,rim*rough+.89*flow.z*rough*shoal,flow.w);
+        float broken=spill*(.097+.39*eddy+.97*rough)+shoulder*rough*.155;
+        foam=mix(foam,(rim*rough+.89*flow.z*rough*shoal)*(1.-.74*shelter)+broken,flow.w);
       }
       if(jetCount>0 && nearWater>0.){
          vec2 nearPoint=(eyeDiff+cameraPosition).xz;
@@ -1186,7 +1200,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props, grass, stone, turf, mountain) {
+export function terrainRing(c, light, props, grass, stone, turf, mountain, currentMap) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -1201,6 +1215,13 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain) {
     ? new T.DataTexture(flowTable(c.chart), riverSamples, c.chart.sites.length, T.RGBAFormat, T.FloatType)
     : null
   if (profiles) profiles.needsUpdate = true
+  const deflection = currentMap
+    ? new T.DataTexture(currentMap.pixels, currentMap.width, currentMap.height)
+    : null
+  if (deflection) {
+    deflection.minFilter = deflection.magFilter = T.LinearFilter
+    deflection.needsUpdate = true
+  }
   const stream = new Float32Array(12)
   const apron = [new T.Vector4(1e4, 1e4, 0, 1), new T.Vector4(1e4, 1e4, 0, 1)]
   const alpine = mountain ? mountainMap(mountain) : null
@@ -1208,6 +1229,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain) {
     ...(alpine && { scarpMap: { value: alpine }, ridgeOffset: { value: new T.Vector2() } }),
     crew: { value: apron },
     streamMap: { value: profiles },
+    streamPrint: { value: deflection },
     channel: { value: new T.Vector4(0, 0, 0, 0) },
     streamF: { value: new T.Vector4() },
     streamS: { value: new T.Vector4() },
@@ -1357,7 +1379,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain) {
     shade,
     apron,
     surface: water
-      ? { material: water, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
+      ? { material: water, currentMap, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
       : null,
     prime: sheets.prime,
     prefetch: sheets.prefetch,
@@ -1370,6 +1392,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain) {
       sheets.dispose()
       texture.dispose()
       material.dispose()
+      deflection?.dispose()
       profiles?.dispose()
       alpine?.dispose()
       water?.dispose()

@@ -493,6 +493,20 @@ ${looseEdge}
   float level=mount.y+dot(mount.xz,mount.xz)/(length(vec3(mount.x,shell,mount.z))+shell);
   float tracing=surveySweep.w*(1.-step(12.,length(under.xz-surveySweep.xy)));
   materialId=vec4(upperRoot.w==3.?1.:0.,instanceColor.r*41.3,level,tracing);
+  #ifdef STREAM_STONE
+    if(sampleFinish.w<-.5&&stoneRiver.x>0.){
+      // Two sides of a rock in a descending reach can differ in stage by
+      // over a metre. Read the profile at the position of this vertex.
+      vec3 tip=under+mat3(modelMatrix)*mat3(instanceMatrix)*transformed;
+      float shrink=planRadius/(planRadius+level+lift+metres.y);
+      float s=(dot(stoneAxis.xyz,tip)+stoneAxis.w+stoneRiver.w)*shrink-stoneRiver.w;
+      float u=clamp(s/stoneRiver.x,0.,255.);
+      int k=min(254,int(u)), row=int(stoneRiver.y)/256;
+      float a=texelFetch(stoneStage,ivec2(k,row),0).y;
+      float b=texelFetch(stoneStage,ivec2(k+1,row),0).y;
+      sampleFinish.x=mix(a,b,u-float(k))-level-lift;
+    }
+  #endif
 `
 
 const surface = `
@@ -725,6 +739,15 @@ const normal = `
   #endif
 `
 export function weatherStone(shader, c, stones, storm, clock) {
+  if (clock?.waterTable) {
+    const { streamMap, streamF, channel } = clock.waterTable
+    Object.assign(shader.uniforms, { stoneStage: streamMap, stoneAxis: streamF, stoneRiver: channel })
+    shader.vertexShader =
+      `#define STREAM_STONE
+      uniform highp sampler2D stoneStage;
+      uniform vec4 stoneAxis,stoneRiver;
+      ` + shader.vertexShader
+  }
   shader.uniforms.sampleTime = clock || { value: 0 }
   shader.uniforms.surveySweep = clock?.sweep || { value: new T.Vector4(0, 0, 0, 0) }
   shader.uniforms.showers = storm

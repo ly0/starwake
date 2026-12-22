@@ -51,6 +51,7 @@ import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
 import { mountainSurvey } from './aretes.js'
+import { streamPrint } from './flowforms.js'
 import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
@@ -110,6 +111,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     wooded ? wildlife(c.terrain) : null,
     wooded && c.terrain === 7 ? mountainSurvey() : null,
   ])
+  const currentMap = streamPrint(c, detail, coast)
   const gl = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -166,7 +168,17 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     bindBedrock(gl, rind),
   )
   scene.add(land.root)
-  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones, land.turf, mountain)
+  const ring = terrainRing(
+    c,
+    backdrop,
+    land.populate,
+    land.grass,
+    stones,
+    land.turf,
+    mountain,
+    await currentMap,
+  )
+  if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)

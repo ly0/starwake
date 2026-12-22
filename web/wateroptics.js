@@ -7,6 +7,7 @@ export const waterOptics = `
 @group(0) @binding(7) var micro:texture_2d<f32>;
 @group(0) @binding(8) var wrap:sampler;
 @group(0) @binding(11) var<storage,read> rivers:array<vec4f>;
+@group(0) @binding(17) var rockFlow:texture_2d<f32>;
 
 struct Current {
   uv:vec2f,
@@ -15,6 +16,8 @@ struct Current {
   level:f32,
   inFlow:f32,
   rapid:f32,
+  waterline:vec2f,
+  travel:f32,
 }
 fn stream(at:vec3f)->Current{
   var out:Current;
@@ -40,6 +43,11 @@ fn stream(at:vec3f)->Current{
   let bank=abs(side)*len-node.z;
   let bound=1.-smoothstep(0.,9.,bank);
   let terminal=mix(1.,smoothstep(.02,4.7,node.y),f.channel.z);
+  let extent=max(51.,2.2*node.z+12.);
+  let across=.5+.5*side/extent;
+  if(s>1. && s<span-1. && across>.005 && across<.995){
+    out.waterline=vec2f(s/span,(f.channel.y/256.+across)/3.);
+  }
   out.level=node.y;
   out.inFlow=terminal*bound;
   let fade=smoothstep(.01,37.,s)*(1.-smoothstep(span-39.,span+6.,s));
@@ -47,6 +55,7 @@ fn stream(at:vec3f)->Current{
   out.rise=f.axis.xz*diff.y;
   out.rapid=smoothstep(.026,.15,-diff.y*len)*fade;
   out.uv=vec2f(node.w-f.haze.w,side*len);
+  out.travel=node.w;
   return out;
 }
 fn floorAt(p:vec2i)->f32{
@@ -331,7 +340,15 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let current=river.inFlow;
   if(current>.001){
     let riffle=river.rapid;
-    let q=river.uv;
+    var obstacle=vec4f(0.);
+    if(river.waterline.x>0.){
+      obstacle=textureSampleLevel(rockFlow,wrap,river.waterline,0.);
+      obstacle.g=(obstacle.g*255.-128.)/26.;
+    }
+    let spill=obstacle.r;
+    let lee=obstacle.b;
+    let rush=obstacle.a;
+    let q=river.uv-vec2f(0.,obstacle.g);
     let warp=oceanNoise(m*vec3f(46.,43.,61.)/2048.);
     let span=spacing*inverseSqrt(max(.21,-dot(v,radial)));
     let level=log2(max(.03125,span*256.));
@@ -342,14 +359,37 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let curl=riffles(q*vec2f(1.317,.85)+.17*streak+.13*(grain-.5)*chop,level-.07);
     let streaks=(jet-.5)*.52+(streak-.5)*.74+(curl-.5)*.46;
     let crossFlow=vec2f(-river.path.y,river.path.x);
-    let moving=(river.path*streaks.x+crossFlow*streaks.y)*(.105+.201*riffle);
+    let moving=(river.path*streaks.x+crossFlow*streaks.y)*(.105+.201*riffle)*(1.+rush*.691+spill*.77);
     let patterned=moving*(1.-smoothstep(.04,.51,spacing));
     let filtered=sea.xy+.057*(a-.5)+.071*(b-.5)*(1.-smoothstep(.15,.95,span))+.089*(grain-.5)*chop;
-    tilt=mix(tilt,filtered*(.55+riffle*.44)+patterned,current);
+    // In a lee pocket the surface rolls back toward the rock. Keep
+    // this phase in metres, independent of the main channel speed.
+    // Advect in the channel's own coordinates. Integrating time along
+    // a per-texel tangent stretches even a gentle turn into a comb.
+    let pool=vec2f(river.travel*.3125+fract(t*.09375),river.uv.y*.142);
+    let pocket=riffles(pool+.221*warp+vec2f(.119,-.084)*jet.g,level-2.61);
+    let rolls=(.119*(pocket-.5)+.06*(warp-.5))*(1.-smoothstep(.05,.84,spacing));
+    let crest=river.path*spill*(.11+.15*(curl.x-.5))+crossFlow*(.068*obstacle.g);
+    tilt=mix(tilt,mix(filtered*(.55+riffle*.44)+patterned+crest,rolls,.827*lee),current);
     let shoal=smoothstep(.24,.68,.78*warp.g+.43*a.y-.22*warp.r);
     let seams=(1.-smoothstep(.14,1.,abs(eddies.x-.5)*4.))*shoal;
     let fizz=smoothstep(.43,.8,.16*jet.r+.38*streak.g+.27*curl.r+.19*grain.g);
-    whitewater=current*mix(fizz,.33,smoothstep(.05,.42,span))*(.036+.95*seams)*(.011+.97*riffle);
+    let tuft=.44*jet.r+.27*streak.g+.37*curl.x+.21*grain.x-.091;
+    let air=smoothstep(.386,.669,tuft+spill*.126);
+    var flecks=.54;
+    if((spill+lee+rush)>.006 && span<.226){
+      // Advection is in travel time along the bent channel. The two
+      // bands use a single period in time even as the reach steepens.
+      let d=vec2f(.036,-.047)*(pocket-.5)+.032*(jet-.5)+.018*(streak-.5);
+      let contact=vec2f(river.travel-fract(t*.125)*8.,q.y);
+      let churn=textureSampleLevel(froth,wrap,contact*vec2f(.5,.183)+d,level-1.1).rg;
+      let burst=textureSampleLevel(froth,wrap,contact*vec2f(1.125,.448)-d*1.36,level+.17).rg;
+      let fizzles=.52*churn.x+.65*churn.y+.37*burst.y+.24*burst.x;
+      flecks=mix(clamp(fizzles-.24+.47*(grain.x-.42),.01,1.12),.54,smoothstep(.072,.226,span));
+    }
+    let crestFoam=spill*(.19+1.07*flecks)*(.094+.87*air+.31*fizz)*(.68+.378*riffle)+.19*rush*fizz*flecks;
+    let trough=lee*smoothstep(.554,.81,.38*pocket.x+.41*pocket.y+.27*grain.x)*.249;
+    whitewater=current*((1.-.863*lee)*mix(fizz,.33,smoothstep(.05,.42,span))*(.036+.95*seams)*(.011+.97*riffle)+(crestFoam+trough)*(1.-smoothstep(.54,1.53,span)));
   }
   var splash=0.;
   if(f.storm.x>.003 && spacing<.096){

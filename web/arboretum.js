@@ -431,6 +431,9 @@ export function wilderness(
   }
   return {
     root,
+    waterTable(uniforms) {
+      clock.waterTable = uniforms
+    },
     turf: cover?.turf,
     lithics: c.terrain === 4 ? { table, center, chips: cover?.scanned } : null,
     sweep,

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>低飞过河湾的石滩</h2><p>顺着河道飞向湖口，留意白浪中露出的岩石。</p></div>${linkArrow(guide('riffle-386'),'沿河低飞')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从河口回看绕石的急流</h2><p>在入湖的坡道上，沿着岩石两侧辨认分流和缓流。</p></div>${linkArrow(guide('rockflow-387'),'看绕石的水流')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

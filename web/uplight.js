@@ -1,3 +1,4 @@
+import { uploadCurrent } from './flowforms.js'
 import { beamPlate, beamTarget } from './beamtransfer.js'
 import { beamStart } from './beamcode.js'
 import { flowFrame, flowTable } from './river.js'
@@ -141,6 +142,7 @@ export async function uplight(renderer, c, onFailure, surface) {
       settleDust(device, c),
     ])
     if (closed) return null
+    const currents = uploadCurrent(device, surface?.currentMap)
     const profile = flowTable(c.chart)
     const channels = device.createBuffer({
       label: 'River profiles',
@@ -149,7 +151,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     })
     device.queue.writeBuffer(channels, 0, profile)
     const mist = uploadMist(device, c.seed)
-    const froth = c.terrain === 0 ? uploadFroth(device, c.seed) : mist
+    const froth = c.terrain === 0 || surface?.currentMap ? uploadFroth(device, c.seed) : mist
     const basin = sandSheet(device, c)
     const plates = meltTexture(device, surface?.plates)
     const wind = device.createSampler({
@@ -234,6 +236,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         plume.createView(),
         froth.createView(),
         columns,
+        currents,
       ])
       targets = {
         sun,
