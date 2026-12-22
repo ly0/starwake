@@ -170,6 +170,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     full = quality === 'high',
     closed = false,
     prepared = false,
+    preflightError,
     previous = 0,
     lastAt,
     displayedObserver = 0,
@@ -204,6 +205,16 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     w.postMessage({ chart, width: 512 })
     if (quality > 512) w.postMessage({ width: quality })
   }
+  // compileAsync queues the actual links synchronously. Even after its
+  // promise resolves, a first-use query for the hull can wait behind
+  // those links. Submit them only after both interactive preview draws.
+  let deferredSurface,
+    previewDraws = 0
+  function prefetchShaders(task) {
+    task.catch((error) => {
+      if (!closed) preflightError ??= error || new Error('terrain compilation')
+    })
+  }
   function compileGround() {
     if (ring.shade) scene.traverse(ring.shade.bind)
     prepared = true
@@ -228,30 +239,43 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   // Overlap shader work, destination sampling and the coarse atlas so
   // texture decode and first upload do not interrupt the approach.
-  async function prepare(state, preload = false) {
+  async function prepare(state, preload = false, preview = false) {
     const { at, height } = state
     const first = c.solid && height > reliefCeiling && state.phase === 'depart'
     const resume = c.solid && height < 6650 && state.phase !== 'entry'
     if (!first && !resume)
       ring.update(at, height, false, null, { ...state, preload }, performance.now() / 1000)
-    const padReady = station?.prime(state)
+    deferredSurface = undefined
+    previewDraws = 0
     if (ring.shade) scene.traverse(ring.shade.bind)
-    const shaders = Promise.all([
-      ring.shade?.prepare(gl),
-      (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
-      padReady?.then(() => {
-        if (closed) return
-        if (ring.shade) station.root.traverse(ring.shade.bind)
-        return gl.compileAsync(station.root, cam, scene)
-      }),
+    const orbital = preview && first
+    // Request the visible programs first on drivers with a serial queue.
+    const skyPrograms = [
       gl.compileAsync(sky, cam),
       gl.compileAsync(craft.node, cam, scene),
       gl.compileAsync(wing.root, cam, scene),
-      height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
-      height < reliefCeiling && gl.compileAsync(veil, cam),
-      height < reliefCeiling && clouds.prepare(gl, cam),
-      height < reliefCeiling && mantle?.prepare(gl, cam),
-    ])
+    ]
+    if (orbital) ring.prime(at, preload)
+    const surface = () =>
+      Promise.all([
+        ring.shade?.prepare(gl),
+        !orbital && (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
+        station?.prime(state)?.then(() => {
+          if (closed) return
+          if (ring.shade) station.root.traverse(ring.shade.bind)
+          return gl.compileAsync(station.root, cam, scene)
+        }),
+        height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
+        height < reliefCeiling && gl.compileAsync(veil, cam),
+        height < reliefCeiling && clouds.prepare(gl, cam),
+        height < reliefCeiling && mantle?.prepare(gl, cam),
+      ])
+    // When the desk owns an orbital preview, rangeSheets.update takes
+    // over priming on frame one, including retargets during deployment.
+    // A low rejoin always waits for the survey and the ground programs.
+    if (orbital) deferredSurface = surface
+    else skyPrograms.push(surface())
+    const shaders = Promise.all(skyPrograms)
     // Upload the decoded images while the first programs are linking.
     for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
       gl.initTexture(map)
@@ -388,6 +412,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function render(state, t, options = {}) {
     if (closed || !state) return
+    if (preflightError) throw preflightError
     const fine = (options.quality ?? quality) === 'high'
     if (full !== fine) {
       full = fine
@@ -660,7 +685,12 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     land.update(a, h, t, subject > 0, cam, day)
     const tracing = probe?.update(state, a, h, canvas, dt, first, subject > 0)
     effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic)
-    if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
+    if (deferredSurface && (previewDraws >= 2 || h <= reliefCeiling)) {
+      const submit = deferredSurface
+      deferredSurface = undefined
+      prefetchShaders(submit())
+    }
+    if (!deferredSurface && !prepared && ring.ready() && h > reliefCeiling) prefetchShaders(compileGround())
     // Weather attenuates the scene's shadow strength for this pass only.
     const strength = light.shadow.intensity
     const writeWater = !!(ring.surface && (rain?.root.visible || spread.jetCount.value > 0) && !follow)
@@ -678,6 +708,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       // Keep near drops over the distant clouds while testing the ground and water depth.
       if (rain?.root.visible) gl.render(drops, cam)
       lighting?.present(cam, U, a, h, t, blend)
+      if (deferredSurface) previewDraws++
     } finally {
       light.shadow.intensity = strength
       if (writeWater) ring.surface.material.depthWrite = depth
@@ -717,6 +748,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     dispose() {
       if (closed) return
       closed = true
+      deferredSurface = undefined
       lighting?.dispose()
       rain?.dispose()
       mantle?.dispose()
