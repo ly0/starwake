@@ -392,10 +392,10 @@ const stoneVaryings = `
   varying vec3 metres;
   varying vec3 facet;
   varying vec3 fractureAxis;
-  varying vec3 materialId;
+  varying vec4 materialId;
   varying vec4 sampleFinish;
 `
-export const stoneVertex = 'attribute vec4 fragmentRoot;\n' + stoneVaryings
+export const stoneVertex = 'attribute vec4 fragmentRoot;\nuniform vec4 surveySweep;\n' + stoneVaryings
 export const stoneDetail = `
   // Outer skirts taper into the ground before the CPU releases them.
   // The triangle groups making up the summit never dissolve or resize.
@@ -424,12 +424,14 @@ export const stoneDetail = `
   // floats here would round the snow line differently in each chart.
   float shell=planRadius+mount.y;
   float level=mount.y+dot(mount.xz,mount.xz)/(length(vec3(mount.x,shell,mount.z))+shell);
-  materialId=vec3(upperRoot.w==3.?1.:0.,instanceColor.r*41.3,level);
+  float tracing=surveySweep.w*(1.-step(12.,length(under.xz-surveySweep.xy)));
+  materialId=vec4(upperRoot.w==3.?1.:0.,instanceColor.r*41.3,level,tracing);
 `
 
 const surface = `
   uniform sampler2D chips;
   uniform float landscapeType,sampleTime;
+  uniform vec4 surveySweep;
   varying vec3 instancePoint;
   // Use metre-scaled, mipmapped sediment and cracks on the three main
   // planes. Vertical facets need the same resolution as snow-covered ledges.
@@ -574,6 +576,7 @@ const normal = `
 `
 export function weatherStone(shader, c, stones, storm, clock) {
   shader.uniforms.sampleTime = clock || { value: 0 }
+  shader.uniforms.surveySweep = clock?.sweep || { value: new T.Vector4(0, 0, 0, 0) }
   shader.uniforms.showers = storm
   if (stones) Object.assign(shader.uniforms, stones.uniforms)
   shader.uniforms.landscapeType = { value: c.terrain }
@@ -624,6 +627,18 @@ export function weatherStone(shader, c, stones, storm, clock) {
               gleam=.4+.7*field+.54*pow(field,11.);
            }
            totalEmissiveRadiance+=diffuseColor.rgb*sampleFinish.z*2.62*gleam;
+           if(materialId.w>.5){
+             // Filter a metre-space return footprint. The section must
+             // vanish in the gaps between stalks and through an arch.
+             float d=metres.y-surveySweep.z;
+             float width=clamp(fwidth(d),.011,1.26);
+             float core=(1.-smoothstep(.038,.08+width,abs(d)))*min(1.,.22/width);
+             float halo=exp(-2.94*abs(d));
+             float tail=exp(-.78*abs(d))*smoothstep(.1,.86,d);
+             float ticks=pow(max(0.,cos(15.*metres.y+5.*metres.x)),5.);
+             totalEmissiveRadiance+=vec3(.03,.68,.82)*(2.53*core+.48*halo+tail*(.047+.075*ticks));
+             totalEmissiveRadiance+=vec3(.41,.74,.72)*core*core;
+           }
         }
       `,
       )

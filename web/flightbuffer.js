@@ -21,6 +21,10 @@ export function flightBlend(a, b, t) {
   ]) {
     if (Number.isFinite(a[key]) && Number.isFinite(b[key])) i[key] = mix(a[key], b[key], t)
   }
+  // Smooth only successive acknowledgements of a single scan. No
+  // free-running phase when the server interrupts or finishes a read.
+  if (b.reading && a.reading === b.reading && (b.pulse || 0) > (a.pulse || 0))
+    i.pulse = mix(a.pulse || 0, b.pulse, t)
   i.at = interpolatePoint(a.at, b.at, t)
   i.yaw = a.yaw + headingDelta(b.yaw, a.yaw) * t
   if (b.life && a.life)

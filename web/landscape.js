@@ -9,6 +9,7 @@ import { localWeather, hasRain, atAltitude } from './rainfield.js'
 import { rainfall } from './rainfall.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
+import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
@@ -106,6 +107,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
   const craft = sandpiper(hull, chart, assets.grain, station?.wash, U)
   ring.shade?.track(light, craft.node)
+  const probe = c.solid ? corePulse(c, craft, land) : null
+  if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
   scene.add(craft.node, light.target, effects.root)
   const habitats = specs ? herd(c, specs) : null
@@ -588,7 +591,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day)
-    effects.update(state, cam, t, canvas.height, !!follow || !!optic)
+    const tracing = probe?.update(state, a, h, canvas, dt, first, subject > 0)
+    effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     // Weather attenuates the scene's shadow strength for this pass only.
     const strength = light.shadow.intensity
@@ -653,6 +657,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()
       wing.dispose()
+      probe?.dispose()
       effects.dispose()
       station?.dispose()
       land.dispose()

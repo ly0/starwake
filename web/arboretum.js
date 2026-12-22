@@ -261,7 +261,8 @@ export function wilderness(
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
-  const clock = { value: 0, storm, flurry }
+  const sweep = { value: new T.Vector4(0, 0, 0, 0) }
+  const clock = { value: 0, storm, flurry, sweep }
   const cover = bark && groundCover(c, gl, understory, center, storm, flurry, field)
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
@@ -375,6 +376,8 @@ export function wilderness(
   }
   return {
     root,
+    sweep,
+    site: (i) => (root.visible ? table.get(400 + i) : null),
     populate,
     grass(payload, at) {
       meadow = at
