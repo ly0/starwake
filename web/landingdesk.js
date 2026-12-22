@@ -1,3 +1,4 @@
+import { coreTarget, fieldSubject } from './specimen.js'
 import { orbitOf } from './astrometry.js'
 import { celestialIndex } from './ephemerides.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -272,12 +273,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function follow(q) {
     observer = q?.id || 0
     view?.observe(observer)
-    if (observer && state.target !== q.kind + 13) call('select', { value: q.kind + 13 })
+    if (observer > 0 && state.target !== q.kind + 13) call('select', { value: q.kind + 13 })
     paint()
   }
   function paint() {
     if (!state || !hud) return
-    const found = observer && state.life?.find((q) => q.id === observer)
+    const found = observer && fieldSubject(plan.chart, state, observer)
     if (observer && (!found || !view || deltaView(view, state, found) > 2750 || state.legs)) {
       observer = 0
       view?.observe(0)
@@ -364,6 +365,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
         preload: s.landPreload,
         quality: s.landLight,
         weather: clock,
+        instruments: hudVisible,
       })
       if (drawn !== false) showWeather(view.conditions())
       if (page === 'help' && drawn !== false) showGroundSpan()
@@ -749,6 +751,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       if (blocked(key)) return
       if (observer) return follow()
       const candidate = observationTarget(plan.chart, state)
+      if (!candidate && coreTarget(state.target)) {
+        if (state.candidate === state.target && state.err?.startsWith('山脊遮挡')) return warn(state.err)
+        return warn('靠近所选岩芯至 1 km 内 · R 引导，X 悬停')
+      }
       if (!candidate) return warn('请在低空接近至 2.5 km 内 · Y 追踪，R 引导')
       follow(candidate)
       return
@@ -766,6 +772,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
     if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan'].includes(key)) return
     if (blocked(key)) return
+    if (key === 'scan' && observer < 0 && state.candidate !== -observer) return warn('请等待阵列对准所选岩芯')
     if (key !== 'scan') {
       if (observer) follow()
       resetInput()

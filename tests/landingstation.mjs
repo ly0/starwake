@@ -115,8 +115,27 @@ await game(
     await wait(() => messages.fieldDirectory?.visits === 1)
     await shot('book')
     await p.keyboard.press('j')
+    const readout = p.locator('.da-bio')
     await p.keyboard.press('o')
-    await wait(() => document.querySelector('.da-watching'))
+    await wait(() => document.querySelector('.da-watching .da-sample'))
+    assert.match(await readout.innerText(), /光藻簇/)
+    assert.match(await readout.innerText(), /已封存/)
+    assert(await readout.locator('[data-air=scan]').isDisabled())
+    await shot('specimen', 1660)
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const d = messages.self.descent
+        return [d.target, d.phase, d.groundSpeed]
+      }),
+      [8, 'ground', 0],
+    )
+    await p.keyboard.press('Escape')
+    await wait(() => !document.querySelector('.da-watching'))
+    await p.keyboard.press('y')
+    await wait(() => messages.self.descent.target >= 13 && messages.self.descent.target < 19)
+    await p.keyboard.press('o')
+    await wait(() => document.querySelector('.da-watching .da-bio:not(.da-sample)'))
+    assert.match(await readout.innerText(), /生态观测阵列/)
     await shot('life', 1040)
     await p.keyboard.press('Escape')
     await act('return')

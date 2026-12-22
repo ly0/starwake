@@ -115,6 +115,13 @@ await game(
     await shot('local', 760)
     await press('Escape')
     await press('o')
+    await wait(() => document.querySelector('.da-watching .da-sample'))
+    await shot('specimen', 1280)
+    await press('Escape')
+    await press('y')
+    await wait(() => messages.self.descent.target >= 13 && messages.self.descent.target < 19)
+    await press('o')
+    await wait(() => document.querySelector('.da-watching .da-bio:not(.da-sample)'))
     await shot('wild', 840)
     await press('Escape')
     // Hold the land workers while reconnecting. A sky-only image must

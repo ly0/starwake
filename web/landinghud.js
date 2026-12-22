@@ -1,4 +1,5 @@
 import { icon, escapeHTML as esc } from './icons.js'
+import { coreTarget, fieldNotes, fieldSubject } from './specimen.js'
 import { flightTickMs } from './flightbuffer.js'
 import { steering, groundCourse } from './downlook.js'
 import { flightDirector, profilePanel, vectorPanel } from './flightdirector.js'
@@ -68,7 +69,7 @@ export function controls(plan) {
   <div class="da-plot"><canvas data-air="map" width="300" height="300" aria-label="打开星球地图"></canvas>
   <div><small>考察进度　<span data-read="book"></span></small><b data-read="candidate"></b><span data-read="capacity"></span>
   <div class="da-calls">${action('next', '切换', 'right', 'N')}${life ? action('native', '追踪', 'scan', 'Y') : ''}</div></div></div>
-  ${life ? `<div class="da-viewfinder">${action('observe', '生态观察', 'optical', 'O')}<small data-read="bio"></small></div>` : ''}
+  ${life || solid ? `<div class="da-viewfinder">${action('observe', '生态观察', 'optical', 'O')}<small data-read="bio"></small></div>` : ''}
  </div>
  <div class="da-focus">
  <span class="da-target-note" data-read="scaninfo"></span><div class="da-path"><em data-read="guidance"></em><span data-read="landing"></span></div>
@@ -82,7 +83,7 @@ export function controls(plan) {
  ${action('course', '引导', 'approach', 'R')}${action('brake', '制动', 'stop', 'X')}<small data-read="effect" hidden></small>${solid ? action('gear', '着陆', 'lift', 'F', 'da-accent') : ''}
  ${action('scan', '扫描', 'scan', 'C')}${solid ? action('direct', '进入', 'down', 'H') + action('orbit', '升轨', 'up', 'V') : ''}
  </div><div class="da-hint" data-read="tip"></div></div>
- <div class="da-bio"><small>生态观测阵列　/　<span data-read="spec"></span></small>
+ <div class="da-bio"><small><span data-read="instrument"></span>　/　<span data-read="spec"></span></small>
  <h2 data-read="animal"></h2><div data-read="study"></div>
  <p data-read="description"></p><div>${action('observe', '返回舰船', 'cockpit', 'O')}${action('scan', '扫描', 'scan', 'C')}</div></div>
  <div class="da-touch"><div>${input(4, '↤')}${input(0, '加速')}${input(5, '↦')}${input(2, '↶')}${input(1, '减速')}${input(3, '↷')}</div><div>${input(12, '加力')}${input(6, '↑')}${input(7, '↓')}</div></div>`
@@ -389,6 +390,10 @@ export function landingHUD(box, plan) {
   const { scaled, dispose } = instrumentFrames(() => {
     resized = true
   })
+  const locatorStrip = $('.da-viewfinder')
+  const study = $('.da-bio')
+  const collect = $('.da-bio [data-air=scan]')
+  const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
   const followLens = btn('frame'),
     place = btn('place')
@@ -605,11 +610,52 @@ export function landingHUD(box, plan) {
       b.disabled = !!leg || !sensor || !!s.reading
       b.title = s.err || '启动扫描　C'
     }
-    if (btn('observe')) {
+    if (locatorStrip) {
+      const sample = coreTarget(s.target)
+      locatorStrip.hidden = !sample && !organisms
+      change('observe', sample ? '环绕观察' : '生态观察')
       btn('observe').disabled = !!leg
-      put('bio', s.life?.length ? '探测到 ' + s.life.length + ' 个个体' : low ? 'Y 搜索新物种' : '低空可观察')
+      const near = sample && fieldSubject(plan.chart, s, -s.target)
+      put(
+        'bio',
+        sample
+          ? near
+            ? '拖动环视'
+            : '靠近至 1 km'
+          : s.life?.length
+            ? '探测到 ' + s.life.length + ' 个个体'
+            : low
+              ? 'Y 搜索新物种'
+              : '低空可观察',
+      )
     }
-    if (animal) {
+    study.classList.toggle('da-sample', !!animal?.sample)
+    if (animal?.sample) {
+      const k = animal.sample
+      const item = plan.supplies[k - 8]
+      const bits = s.log || plan.log
+      const resolved = !!(bits?.handed & (1 << (k - 3)))
+      const seen = logged(bits, k)
+      const status = resolved ? '已交接' : seen ? '已封存 · 返舰交接' : s.reading === k ? hint : '待采样'
+      put('instrument', badge(k) + '　岩芯')
+      put('spec', '距本舰 ' + range(animal.distance))
+      put('animal', item?.name || label(plan, k))
+      put('study', (item ? item.units + ' 单位　·　' : '') + status)
+      put('description', fieldNotes[item?.id] || '拖动环视，滚轮缩放。完成采样后返舰交接。')
+      collect.disabled = collect.disabled || s.candidate !== k || !!s.err || seen
+      collect.classList.toggle('da-ready', !collect.disabled)
+      const text = seen ? '已收录' : s.reading === k ? '采集中' : '采样'
+      if (collect.getAttribute('aria-label') !== text) {
+        collect.querySelector('span').textContent = text
+        collect.setAttribute('aria-label', text)
+      }
+      if (!seen && s.err) put('study', s.err)
+    } else if (animal) {
+      if (collect.getAttribute('aria-label') !== '扫描') {
+        collect.querySelector('span').textContent = '扫描'
+        collect.setAttribute('aria-label', '扫描')
+      }
+      put('instrument', '生态观测阵列')
       const v = species[animal.kind]
       put('spec', v.habitat + '　/　' + v.scale)
       put('animal', v.name + '　' + (animal.small ? '幼体' : ''))
@@ -621,8 +667,7 @@ export function landingHUD(box, plan) {
           (logged(s.log, animal.kind + 13) ? '　·　已收录' : '　·　待收录'),
       )
       put('description', v.note)
-      const scan = $('.da-bio [data-air=scan]')
-      scan.disabled = scan.disabled || s.candidate !== 13 + animal.kind
+      collect.disabled = collect.disabled || s.candidate !== 13 + animal.kind
     }
   }
   return {

@@ -533,7 +533,7 @@
 #sw-landing .da-audio [data-air='lens'][aria-pressed='true'] {
   color: #adf9ee;
   border-color: #78d6ca;
-  background: rgba(11, 61, 68, .92);
+  background: rgba(11, 61, 68, 0.92);
   font-variant-numeric: tabular-nums;
 }
 #sw-landing .da-audio button {
@@ -864,7 +864,7 @@
   color: #b4e8f9;
   border-color: #558ba9;
 }
-#sw-landing .da-sights button:is([aria-pressed='true'],:hover) {
+#sw-landing .da-sights button:is([aria-pressed='true'], :hover) {
   border-color: #8fe3f4;
   background: #16495df0;
   color: white;
@@ -1941,7 +1941,7 @@
   color: #b3e4f3;
   font-size: 12px;
   line-height: 1.45;
-  letter-spacing: .05em;
+  letter-spacing: 0.05em;
   text-shadow: 0 1px 3px #071526;
 }
 #sw-landing [data-sky-brief] {
@@ -1987,89 +1987,185 @@
 /* The camera readout belongs to the belly optics. The main ribbon
    remains tied to the airframe, even while following a point. */
 #sw-landing .da-optics {
-  position:absolute;
-  inset:0;
-  pointer-events:none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 #sw-landing .da-cross {
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:clamp(75px,11vmin,116px);
-  transform:translate(-50%,-50%);
-  color:#e1faff;
-  stroke:currentColor;
-  stroke-width:1.3;
-  filter:drop-shadow(0 1px 1.5px #001023) drop-shadow(0 0 2px #0b263e98);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(75px, 11vmin, 116px);
+  transform: translate(-50%, -50%);
+  color: #e1faff;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 1px 1.5px #001023) drop-shadow(0 0 2px #0b263e98);
 }
 #sw-landing .da-locked .da-cross {
-  color:#96ffe4;
+  color: #96ffe4;
 }
 #sw-landing .da-camera {
-  position:absolute;
-  top:calc(var(--da-padding) + 84px);
-  right:var(--da-padding);
-  text-align:right;
-  font-size:13px;
-  color:#edfaff;
-  font-variant-numeric:tabular-nums;
+  position: absolute;
+  top: calc(var(--da-padding) + 84px);
+  right: var(--da-padding);
+  text-align: right;
+  font-size: 13px;
+  color: #edfaff;
+  font-variant-numeric: tabular-nums;
 }
 #sw-landing .da-readout {
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  gap:7px;
-  padding:6px 9px 6px 20px;
-  border-right:2px solid #86dee1;
-  background:linear-gradient(90deg, transparent, #061524d0 11%, #061524d0);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 6px 9px 6px 20px;
+  border-right: 2px solid #86dee1;
+  background: linear-gradient(90deg, transparent, #061524d0 11%, #061524d0);
 }
 #sw-landing .da-readout small {
-  font-size:11.5px;
-  font-weight:400;
+  font-size: 11.5px;
+  font-weight: 400;
 }
 #sw-landing .da-readout b {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  color:#a8eff3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a8eff3;
 }
-#sw-landing [data-read='pitch'] {min-width:55px;}
-#sw-landing [data-read='slant'] {min-width:56px;}
+#sw-landing [data-read='pitch'] {
+  min-width: 55px;
+}
+#sw-landing [data-read='slant'] {
+  min-width: 56px;
+}
 #sw-landing .da-photo {
-  margin-top:4px;
-  display:flex;
-  gap:5px;
-  justify-content:flex-end;
+  margin-top: 4px;
+  display: flex;
+  gap: 5px;
+  justify-content: flex-end;
 }
 #sw-landing .da-photo button {
-  padding:0 7px;
-  min-height:29px;
-  font-size:12px;
-  background:#071828d0;
+  padding: 0 7px;
+  min-height: 29px;
+  font-size: 12px;
+  background: #071828d0;
 }
 #sw-landing .da-photo [aria-pressed='true'] {
-  background:#115453dd;
-  border-color:#8be3db;
-  color:#c2ffed;
+  background: #115453dd;
+  border-color: #8be3db;
+  color: #c2ffed;
 }
-@media(max-width:1120px) {
-  #sw-landing .da-photo :is(svg,kbd) {display:none;}
+@media (max-width: 1120px) {
+  #sw-landing .da-photo :is(svg, kbd) {
+    display: none;
+  }
 }
-@media(max-width:780px) {
-  #sw-landing .da-camera {top:129px;right:12px;}
-  #sw-landing .da-readout {padding:4px 7px 4px 20px;font-size:12px;}
-  #sw-landing .da-photo button {font-size:11px;}
+@media (max-width: 780px) {
+  #sw-landing .da-camera {
+    top: 129px;
+    right: 12px;
+  }
+  #sw-landing .da-readout {
+    padding: 4px 7px 4px 20px;
+    font-size: 12px;
+  }
+  #sw-landing .da-photo button {
+    font-size: 11px;
+  }
 }
-@media(max-height:540px) {
-  #sw-landing .da-camera {top:90px;right:10px;}
-  #sw-landing .da-photo button {min-height:26px;}
-  #sw-landing .da-readout {font-size:11px; padding:3px 4px;}
+@media (max-height: 540px) {
+  #sw-landing .da-camera {
+    top: 90px;
+    right: 10px;
+  }
+  #sw-landing .da-photo button {
+    min-height: 26px;
+  }
+  #sw-landing .da-readout {
+    font-size: 11px;
+    padding: 3px 4px;
+  }
 }
 #sw-landing [data-read='masked']:not(:empty) {
-  padding:0 7px;
-  font-size:11.5px;
-  color:#ffe2a0;
-  background:#341c0fdb;
-  display:flex;
-  align-items:center;
+  padding: 0 7px;
+  font-size: 11.5px;
+  color: #ffe2a0;
+  background: #341c0fdb;
+  display: flex;
+  align-items: center;
+}
+
+/* Leave the specimen in the centre, with collection controls anchored
+   at the lower edge even on a short landscape viewport. */
+#sw-landing .da-bio.da-sample {
+  border-top: 1px solid #ffc27fbd;
+  background: linear-gradient(112deg, #08131df2, #13202dcc);
+  font-variant-numeric: tabular-nums;
+}
+#sw-landing .da-sample > small {
+  color: #ffcf91;
+  letter-spacing: 0.055em;
+}
+#sw-landing .da-sample [data-read='study'] {
+  color: #bceaff;
+  font-size: 13px;
+  line-height: 1.55;
+}
+#sw-landing .da-sample p {
+  margin-block: 8px 12px;
+}
+#sw-landing .da-sample h2 {
+  color: #fff5e7;
+  letter-spacing: 0.06em;
+}
+#sw-landing .da-sample button {
+  min-width: 107px;
+  white-space: nowrap;
+  justify-content: center;
+}
+@media (max-height: 585px), (max-width: 480px) {
+  #sw-landing .da-bio {
+    padding: 10px 12px;
+  }
+  #sw-landing .da-bio p {
+    line-height: 1.55;
+    margin-block: 5px 9px;
+  }
+  #sw-landing .da-bio h2 {
+    font-size: 18px;
+    margin-block: 4px;
+  }
+}
+@media (max-height: 520px) {
+  #sw-landing .da-bio {
+    width: min(279px, calc(100vw - 20px));
+    padding: 7px 10px;
+  }
+  #sw-landing .da-bio p {
+    display: none;
+  }
+  #sw-landing .da-bio div:last-child {
+    margin-top: 6px;
+  }
+  #sw-landing .da-bio button {
+    min-height: 28px;
+    padding: 2px 6px;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 760px) {
+  #sw-landing .da-bio.da-sample {
+    width: min(224px, calc(100vw - 20px));
+  }
+  #sw-landing .da-sample button {
+    min-width: 88px;
+    padding: 2px 5px;
+  }
+  #sw-landing .da-sample kbd {
+    display: none;
+  }
+  #sw-landing .da-sample > small {
+    letter-spacing: normal;
+  }
 }

@@ -1,3 +1,4 @@
+import { coreTarget, fieldSubject } from './specimen.js'
 import { trialSkies } from './rainfield.js'
 import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -153,6 +154,7 @@ export function closestSpecies(c, state, k) {
 // including the nearest fallback after a species leaves radio range.
 export function observationTarget(chart, state, nearest = true) {
   const k = state.target
+  if (coreTarget(k)) return fieldSubject(chart, state, -k)
   const selected = k >= 13 && k < 19
   if (!selected && !nearest) return
   const animal = (selected && closestSpecies(chart, state, k - 13)) || closestSpecies(chart, state)
@@ -304,7 +306,10 @@ export function helpCard(preload = 'auto', light = 'auto', weather) {
     ['R', '开始或解除引导，进入低空后手动着陆'],
     ['F', '放下起落架或起飞。「复核」会重新检查着陆条件，未通过时保持飞行。'],
     ['C', '扫描 2.6 秒。轨道 12 km、岩芯 1 km、生态 2.5 km。'],
-    ['Y / O', 'Y 追踪未收录的物种。2.5 km 内按 O 观察，再按返回。悬停时会预载目标附近的地表。'],
+    [
+      'Y / O',
+      'Y 追踪物种。选岩芯后在 1 km 内按 O 环绕，物种可在 2.5 km 内观察。拖动旋转，滚轮缩放，再按 O 返回。',
+    ],
     ['J', '考察日志和待交接货物'],
     ['V', '从地面、低空或进近中升轨。要交接样本，请点右上角「返舰」。'],
     ['U / M', '隐藏或恢复界面、开关屏幕驾驶按键。'],

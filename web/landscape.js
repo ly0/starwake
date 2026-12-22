@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
+import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
 import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock, loadBanks } from './bedrock.js'
@@ -212,14 +214,24 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   // A stabilised belly camera has its own bearing and optical zoom.
   // Keep its parent hull in both shadow passes and the server scene.
+  let hullHidden = false
+  function shadeHull(hidden) {
+    if (hidden === hullHidden) return
+    hullHidden = hidden
+    craft.node.traverse((o) => o.layers.set(hidden ? hullLayer : 0))
+  }
+  function magnify(power) {
+    if (cam.zoom === power) return
+    cam.zoom = power
+    cam.updateProjectionMatrix()
+  }
   function lens(enabled) {
     if (enabled == null) return optic?.power || 0
     if (!!optic === enabled) return
     optic = enabled ? { yaw: 0, tilt: 0.11, power: 1 } : null
-    craft.node.traverse((o) => o.layers.set(enabled ? hullLayer : 0))
+    shadeHull(enabled || displayedObserver < 0)
     if (!enabled) {
-      cam.zoom = 1
-      cam.updateProjectionMatrix()
+      magnify(1)
       chase.reset()
     }
   }
@@ -257,7 +269,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     // Keep a minimum standoff of 22.8 m around the 32 m lander.
     // Wildlife observation keeps the original collision margin.
-    scale = Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
+    scale =
+      observing < 0
+        ? Math.max(0.22, Math.min(2.36, k * scale))
+        : Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
   }
   function reset() {
     lens(false)
@@ -294,7 +309,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       sight:
         !follow &&
         resting &&
-        state.life?.length &&
+        (coreTarget(state.target) || state.life?.length) &&
         observationTarget(chart, state, expandedPreload(preload))?.at,
       focus: state.focus,
       preload,
@@ -326,7 +341,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       full = fine
       if (viewport) resize(...viewport)
     }
-    const follow = observing && state.life?.find((v) => v.id === observing)
+    const follow = observing && fieldSubject(chart, state, observing)
     if (optic && (follow || state.legs || !['air', 'ground', 'settle', 'lift'].includes(state.phase)))
       lens(false)
     const focus = follow || state,
@@ -335,7 +350,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const elapsed = Math.max(0, t - previous)
     const dt = Math.min(0.15, elapsed)
     const subject = follow?.id || 0
-    // A wildlife cut can jump further than a complete ground window in
+    // An observation cut can jump further than a complete ground window in
     // one frame, in either direction and without a gap on the flight clock.
     const switching = !!lastAt && subject !== displayedObserver
     const first = previous === 0 || options.cut || switching
@@ -373,6 +388,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     previous = t
     lastAt = focus
     displayedObserver = subject
+    shadeHull(!!optic || subject < 0)
+    if (!optic && subject >= 0) magnify(1)
     prefetched = null
     const { beta, slope, dist, aim, approach } = chase.frame(
       state,
@@ -399,7 +416,14 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
     target.set(0, aim, 0)
-    if (follow) {
+    if (follow?.sample) {
+      const i = follow.sample - 8
+      const spin = surveySeed(c.seed, (c.seed + i) >>> 0) * 10 * Math.PI
+      const pose = specimenPose(c, follow, supplies?.[i]?.id, spin, cam.aspect, look, tilt, scale)
+      cam.position.set(pose.x, pose.y, pose.z)
+      target.set(0, 0, 0)
+      magnify(pose.zoom)
+    } else if (follow) {
       const f = follow.kind,
         sea = f === 1 || f === 2
       const length =
@@ -484,15 +508,24 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       }
       cam.position.set(0, y, 0)
       target.set(run * Math.sin(heading), y - Math.sin(optic.tilt), -run * Math.cos(heading))
-      if (cam.zoom !== optic.power) {
-        cam.zoom = optic.power
-        cam.updateProjectionMatrix()
-      }
+      magnify(optic.power)
     }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
     cam.lookAt(target)
     if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
+    // Frame above the card in portrait, to its right on short screens.
+    // Off-axis projection would break ray reconstruction in the GPU pass.
+    if (follow?.sample && options.instruments && viewport) {
+      const [w, h] = viewport
+      const tang = Math.tan((cam.fov * Math.PI) / 360) / cam.zoom
+      const portrait = 1 - smooth((cam.aspect - 0.52) / 0.38)
+      const low = 1 - smooth((h - 500) / 126)
+      const narrow = 1 - smooth((w - 530) / 455)
+      const shift = (1 - portrait) * narrow * (0.07 + 0.18 * low)
+      cam.rotateY(Math.atan(shift * cam.aspect * tang))
+      cam.rotateX(-Math.atan((0.064 + 0.11 * portrait) * tang * narrow))
+    }
     cam.updateMatrixWorld()
     currentSky = skyAt(state.at, state.height, options.weather)
     // The field may be observed from an animal far from the aircraft.
@@ -552,7 +585,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       }
     habitats?.update({ ...state, at: a, height: h }, t, !!follow)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover))
-    land.update(a, h, t, !!follow, cam, day)
+    // A tree can hide a moving animal. A surveyed outcrop is itself
+    // the subject and lives inside a clearing, so never cull it here.
+    land.update(a, h, t, subject > 0, cam, day)
     effects.update(state, cam, t, canvas.height, !!follow || !!optic)
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     // Weather attenuates the scene's shadow strength for this pass only.
