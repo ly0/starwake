@@ -12,6 +12,28 @@ export const serviceRoutes = [
 // east/north metres. Heights include the highest aerial on each roof.
 const roofs = { 0: 19.75, 2: 20.5, 3: 17.75, 4: 16.75, 5: 18.25, 7: 19 }
 export const concourse = (terrain) => [30, -76, roofs[terrain] ?? 19, 20.75]
+// The server sets the four stops back by different angles to keep the ramps clear.
+// Local X points to the kerb. Local -Z points along the bus's nose.
+export const coachStages = [0, 1, 2, 4]
+export const supplyStages = [3, 1, 5, 4]
+export const waysides = coachStages.map((stop, index) => {
+  const [x, z] = serviceRoutes[[0, 1, 5, 2][index]]
+  const angle = Math.atan2(z, x) + [0.255, 0.3, 0.255, 0.362][index]
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  return { stop, angle, c, s, bounds: [51.96 * c + 1.6 * s, -51.96 * s + 1.6 * c, 3.65, 7.84] }
+})
+// Find the short walk from each ramp to its branch road. Keep metres
+// in the same frame as the shelter and use the closest rather than
+// summing light from a neighbouring bay.
+export const waitFrames = waysides
+  .map(
+    ({ c, s }) =>
+      `lane=vec2(${c.toFixed(9)},${s.toFixed(9)});
+   vec=vec2(dot(lane,pathXZ)-47.55,dot(vec2(-lane.y,lane.x),pathXZ));
+   if(dot(vec,vec)<dot(waitAt,waitAt))waitAt=vec;`,
+  )
+  .join('\n')
 export const roadLines = serviceRoutes
   .map(([x, z, u, v]) => `service=min(service,serviceRoad(p,vec2(${x}.,${z}.),vec2(${u}.,${v}.)));`)
   .join('\n')
@@ -22,6 +44,12 @@ export function service(x, z) {
   const d = Math.hypot(x, z)
   if (d < 51) return true
   if (d > 112) return false
+  if (d <= 58.7)
+    for (const { s, c } of waysides) {
+      const u = x * c + z * s
+      const v = z * c - x * s
+      if (u <= 55.9 && u >= 48 && v >= -9.15 && v <= 6.05) return true
+    }
   if (Math.hypot(x - 30, z - 76) < 21.6) return true
   // The concrete fan at the hangar door narrows to the access road.
   const along = ((74 - x) * 44 + (z + 42) * 10) / Math.hypot(44, 10)

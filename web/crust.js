@@ -1,7 +1,7 @@
 // Shared physical model with downrange.go. Positions use metres in a
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
-import { concourse } from './yardroads.js'
+import { concourse, waysides } from './yardroads.js'
 import { reliefField as alpine } from './cirques.js'
 import { mesaField } from './mesas.js'
 import { iceField } from './icefall.js'
@@ -1217,6 +1217,7 @@ export function scatter(c, pos, r, visit) {
       [-68, -47, 14, 17],
       [0, 91, 28, 19],
       concourse(c.terrain),
+      ...waysides.map((q) => q.bounds),
     ]
     for (const [salt, [x, n, rise, width]] of spec.entries()) {
       const at = offsetPoint(sites[i].at, x, n, R)

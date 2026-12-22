@@ -2,7 +2,8 @@
 // in the same east / south metres as the taxiways, under the station root.
 import * as T from 'three'
 import { gravel } from './gravel.js'
-import { roadStops } from './yardroads.js'
+import { waitingEase } from './flightbuffer.js'
+import { roadStops, waysides } from './yardroads.js'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
 import { modelRequest } from './modelrequest.js'
@@ -205,6 +206,59 @@ export function carModels(geometry, sky) {
 
 // The road camera is a local observation mode. Only a ship with its
 // struts on this pad can use it. No route or target command goes out.
+// The shelter can cross the sight line before it reaches the camera.
+// Trace the horizontal segment through two padded volumes per stop.
+// Sample every 22 cm at most and include both ends. The inner .15 m
+// rim keeps the sight line above the eaves between samples.
+function riseBy(x) {
+  x = Math.max(0, Math.min(1, x))
+  return x * x * (3 - 2 * x)
+}
+export function clearPavilion(car, x, z, aim, y) {
+  const dx = x - car.x,
+    dz = z - car.z
+  if (Math.hypot(x, z) < 48.4) return y
+  let grade = 0
+  const n = 88
+  const waiting = car.rest ?? waitingEase(car)
+  for (const { c, s } of waysides) {
+    const start = c * car.x + s * car.z - 47.55,
+      end = c * x + s * z - 47.55
+    if (end < 0.28) continue
+    const offset = c * car.z - s * car.x
+    if (Math.abs(offset) > 31) continue
+    const ux = (end - start) / n,
+      uz = (c * dz - s * dx) / n
+    // Looking at the nose means the roof crosses the ray on the inbound
+    // side. Retain the leading margin there, even during a dwell.
+    const relax = waiting * riseBy((uz * n + 0.6) / 3.8)
+    for (let j = 1; j <= n; j++) {
+      const u = start + j * ux,
+        w = offset + j * uz
+      if (u < 0.28 || u > 10.4 || w < -22.0 || w > 7.8) continue
+      const side = riseBy((10.4 - u) / 3) * riseBy((w + 22.0) / 15.21)
+      const roof =
+        riseBy((u - 0.28) / 1.78) *
+        (riseBy((7.8 - w) / 8.64) * (1 - relax) + riseBy((2.42 - w) / 3.26) * relax)
+      const screen =
+        riseBy((u - 2.21) / 1.89) *
+        (riseBy((7.8 - w) / 8.21) * (1 - relax) + riseBy((3.88 - w) / 4.29) * relax)
+      // Bound the gradient outside the solid part of each volume.
+      // At a shallow grazing angle the first weighted sample can be
+      // closer to the vehicle than the leading lip.
+      const lip = Math.min(n / j, Math.max(1, (end - start) / (2.02 - start)))
+      const post = Math.min(n / j, Math.max(1, (end - start) / (4.1 - start)))
+      grade = Math.max(grade, side * Math.max(roof * lip, screen * post))
+    }
+  }
+  const raised = aim + (3.814 - aim) * grade
+  const band = Math.min(y - aim, 2.5)
+  if (y >= raised + band) return y
+  if (y <= raised - band) return raised
+  const gap = raised + band - y
+  return y + (gap * gap) / (4 * band)
+}
+
 export function servicePose(mode, state, chart, frame, cam, target, look, tilt, scale) {
   const site = state.surface.site
   const vehicle = state.service.find((v) => v.id === site * 2 + mode)
@@ -247,6 +301,7 @@ export function servicePose(mode, state, chart, frame, cam, target, look, tilt, 
     x *= shrink
     z *= shrink
   }
+  y = clearPavilion(vehicle, x, z, aim, y)
   cam.position.set(x, h + y, z).applyMatrix4(frame)
 }
 

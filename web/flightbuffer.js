@@ -1,6 +1,15 @@
 import { headingDelta, interpolatePoint, mix } from './geodesy.js'
 import { transportBearing } from './flightbearing.js'
 
+// Allow the tracking camera to settle during a dwell. Evaluate on
+// both server frames so reversing the timer at departure never steps.
+export function waitingEase(v) {
+  if (!Number.isFinite(v?.ticks)) return 0
+  // Descend only as the bus approaches the kerb, anticipate the next
+  // canopy as the doors close. Both legs reach 1 on the arrival tick.
+  const r = Math.min(1, Math.max(0, v.ticks < 0 ? -v.ticks / 14 : (25 - v.ticks) / 12))
+  return r * r * (3 - 2 * r)
+}
 export function flightBlend(a, b, t) {
   if (!a || a.ref !== b.ref || t >= 1) return { ...b }
   const i = { ...b }
@@ -38,6 +47,7 @@ export function flightBlend(a, b, t) {
       q.z = mix(prev.z, next.z, t)
       q.turn = prev.turn + headingDelta(next.turn, prev.turn) * t
       q.travel = mix(prev.travel, next.travel, t)
+      q.rest = mix(waitingEase(prev), waitingEase(next), t)
       q.speed = mix(prev.speed, next.speed, t)
       q.open = q.speed === 0 ? mix(prev.open || 0, next.open || 0, t) : 0
       return q

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿着环场路看地勤</h2><p>让接驳车带你看一圈雾杉谷，赶上开往航站的班次。</p></div>${linkArrow(guide('airside-367'),'看环场班车')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在夜班车站等一班车</h2><p>在暖光下读站牌，跟着夜间接驳车从塔台出发，经过温室和航站。</p></div>${linkArrow(guide('wayside-368'),'看夜间时刻表')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -24,7 +24,11 @@ func TestTerrainServiceRuns(t *testing.T) {
 			}
 			if q.Open == 1 {
 				stops[q.Stop] = true
-				if delta := wrapped(junctions[q.Stop] - math.Atan2(q.Z, q.X)); math.Abs(delta-line.direction*.226) > .00001 {
+				expected := .226
+				if i == 0 {
+					expected = [...]float64{.255, .3, .255, 0, .362, 0}[q.Stop]
+				}
+				if delta := wrapped(junctions[q.Stop] - math.Atan2(q.Z, q.X)); math.Abs(delta-line.direction*expected) > .00001 {
 					t.Fatalf("stop misaligned: %.6f", delta)
 				}
 			}

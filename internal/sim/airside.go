@@ -21,7 +21,10 @@ type serviceVehicle struct {
 	Stop   int     `json:"stop"`
 	Ticks  int     `json:"ticks"`          // positive to arrival, negative while berthed
 	Open   float64 `json:"open,omitempty"` // door or loading ramp, 0..1
-	Brake  bool    `json:"brake,omitempty"`
+	// In route order, ticks to arrival, negative during the dwell.
+	// Calculated from the same frame as the doors, including across laps.
+	Boards [4]int `json:"boards"`
+	Brake  bool   `json:"brake,omitempty"`
 }
 type roadLeg struct {
 	angle, distance float64
@@ -42,21 +45,43 @@ var junctions = [...]float64{
 	math.Atan2(33, 30), math.Atan2(-32, 30), -math.Pi / 2,
 }
 
+// The approaches from the greenhouse and the hangar meet the
+// loop at an angle. Stop farther back so their aprons remain driveable.
+// The counter-running hauler still uses the inside lane's original marks.
+func stopAngle(dir float64, stop int) float64 {
+	if dir > 0 {
+		return junctions[stop] - .226
+	}
+	return junctions[stop] + [...]float64{.255, .300, .255, 0, .362, 0}[stop]
+}
+
 var scheduled = [...]serviceLine{
 	serviceRoute(47.55, -1, 5.86, 36, 16, 0, 1, 2, 4),
 	serviceRoute(44.45, 1, 4.47, 29, 14, 3, 1, 5, 4),
 }
 
+// Each waiting area is measured in the local frame of the stopped
+// shuttle. The kerb, canopy, seats, signs and two access slopes share
+// one conservative clearance envelope. Z points towards the rear axle.
+var waitingAreas = func() [4][4]float64 {
+	var areas [4][4]float64
+	for i, stop := range scheduled[0].legs {
+		s, c := math.Sincos(stop.angle)
+		areas[i] = [4]float64{51.96*c + 1.60*s, -51.96*s + 1.60*c, 3.65, 7.84}
+	}
+	return areas
+}()
+
 func serviceRoute(radius, dir, maxSpeed float64, dwell, ramp uint64, order ...int) serviceLine {
 	route := serviceLine{radius: radius, direction: dir, dwell: dwell, ramp: ramp}
 	for j, src := range order {
 		dest := order[(j+1)%len(order)]
-		span := math.Mod(dir*(junctions[dest]-junctions[src])+2*math.Pi, 2*math.Pi)
+		span := math.Mod(dir*(stopAngle(dir, dest)-stopAngle(dir, src))+2*math.Pi, 2*math.Pi)
 		length := span * radius
 		// Cosine acceleration and braking integrate to one full-speed
 		// ramp together. Round the cruise duration up, never the speed.
 		travel := ramp + uint64(math.Ceil(length*yardHz/maxSpeed))
-		route.legs = append(route.legs, roadLeg{junctions[src] - dir*.226, length, src, dest, travel})
+		route.legs = append(route.legs, roadLeg{stopAngle(dir, src), length, src, dest, travel})
 		route.period += travel + dwell
 	}
 	return route
@@ -82,6 +107,7 @@ func roadPrecision(a float64) float64 { return math.Round(a*10000) / 10000 }
 func (line *serviceLine) at(frame uint64, id int) serviceVehicle {
 	laps, t := frame/line.period, frame%line.period
 	travel := float64(laps) * (2 * math.Pi * line.radius)
+	phase := t
 	for _, leg := range line.legs {
 		if t >= line.dwell+leg.duration {
 			t -= line.dwell + leg.duration
@@ -89,6 +115,16 @@ func (line *serviceLine) at(frame uint64, id int) serviceVehicle {
 			continue
 		}
 		q := serviceVehicle{ID: id, Stop: leg.stop}
+		var first uint64
+		for i, segment := range line.legs {
+			delta := (phase + line.period - first) % line.period
+			if delta < line.dwell {
+				q.Boards[i] = -int(line.dwell - delta)
+			} else {
+				q.Boards[i] = int(line.period - delta)
+			}
+			first += line.dwell + segment.duration
+		}
 		d := 0.
 		if t < line.dwell {
 			q.Ticks = -int(line.dwell - t)

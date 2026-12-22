@@ -2,6 +2,7 @@ import { frost } from './snowfall.js'
 import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
+import { waitingMesh, stopClocks } from './wayside.js'
 import { carModels } from './airside.js'
 import { modelRequest } from './modelrequest.js'
 import { rangeBearing, entryFix } from './crust.js'
@@ -78,12 +79,17 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
     group = new T.Group()
   root.matrixAutoUpdate = false
   root.add(group)
+  const shelters = []
+  const clocks = pieces.some((p) => p.name === 'waiting') ? stopClocks() : null
+  if (clocks) group.add(clocks.mesh)
   const fleet = cars && carModels(cars, sky)
   if (fleet) for (const { root } of fleet.vehicles) group.add(root)
   function groundCrew(i, at, h, state, zoom) {
     if (!fleet) return
     const distance =
       i < 0 ? Infinity : Math.hypot(h - c.chart.sites[i].h, rangeBearing(at, c.chart.sites[i].at, c.R).range)
+    for (const mesh of shelters) mesh.visible = distance / zoom < 2630
+    clocks?.paint(i, state, distance / zoom)
     fleet.vehicles.forEach((car, j) => {
       const q = distance < 1700 && state.service?.find((v) => v.id === i * 2 + j + 1)
       car.root.visible = !!q
@@ -107,13 +113,13 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
     s.uniforms.showers = sky?.storm || { value: new T.Vector4() }
     s.uniforms.scree = { value: gravel() }
     s.vertexShader =
-      'attribute float pane; uniform mat4 yardFrame; varying float glazing; varying vec3 factory;\n' +
+      'attribute float pane; uniform mat4 yardFrame; varying vec3 canopyLocal; varying float glazing; varying vec3 factory;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n factory=(yardFrame*modelMatrix*vec4(position,1.)).xyz;glazing=pane;',
+        '#include <begin_vertex>\n canopyLocal=position; vec4 panelWorld=vec4(position,1.);\n#ifdef USE_INSTANCING\n panelWorld=instanceMatrix*panelWorld;\n#endif\nfactory=(yardFrame*modelMatrix*panelWorld).xyz;glazing=pane;',
       )
     s.fragmentShader =
-      'uniform float night; uniform sampler2D scree; varying vec3 factory; varying float glazing; uniform vec3 airLine,airTop,portSun; uniform vec4 showers;\n' +
+      'uniform float night; uniform sampler2D scree; varying vec3 factory; varying vec3 canopyLocal; varying float glazing; uniform vec3 airLine,airTop,portSun; uniform vec4 showers;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -125,6 +131,13 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
       vec2 cell=wall*vec2(.72,1.27);
       vec2 edge=abs(fract(cell)-.5)*2.;
       float joint=smoothstep(.93,1.,max(edge.x,edge.y))*(1.-smoothstep(.0,.38,length(fwidth(cell))));
+      #ifdef SHUTTLE_CANOPY
+        if(canopyLocal.y<.327 && snap.y>.74){
+          vec2 square=(canopyLocal.xz+vec2(.23,.352))*vec2(.75,.751);
+          vec2 tile=abs(fract(square)-.5)*2.;
+          joint=smoothstep(.96,1.,max(tile.x,tile.y))*(1.-smoothstep(.045,.188,length(fwidth(square))));
+        }else joint=0.;
+      #endif
       float film=showers.z*(.44+.51*snap.y)*(1.-glazing);
       diffuseColor.rgb*=1.-.31*film;
       float drip=(texture2D(scree,wall*vec2(.22,.032)).x-.47)*(.11+.32*film);
@@ -262,10 +275,52 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
         wash+=vec3(.23,.52,.74)*.48*exp2(-.012*dot(pier,pier));
         wash+=vec3(.17,.52,.81)*.41*exp2(-.19*abs(length(q)-36.));
         totalEmissiveRadiance+=night*wash*diffuseColor.rgb;
+        #ifdef SHUTTLE_CANOPY
+          // Integrate four facing elements per soffit strip in the shelter
+          // frame. The pools stay on the pavement during a terrain rebase.
+          vec3 panelN=normalize(cross(dFdx(canopyLocal),dFdy(canopyLocal)));
+          float irradiance=0.;
+          for(int strip=0;strip<2;strip++){
+             vec2 head=strip==0?vec2(2.746,3.048):vec2(4.876,2.913);
+             for(int l=0;l<4;l++){
+                vec3 emitter=vec3(head,-5.461+float(l)*1.119)-canopyLocal;
+                float rec=1./(.634+dot(emitter,emitter));
+                // The seats overhang the rail. Weight their projected
+                // shadows by each light's distance and its line of sight.
+                float clearLamp=1.;
+                if(canopyLocal.y<.57){
+                  vec2 hit=canopyLocal.xz+emitter.xz*((.713-canopyLocal.y)/emitter.y);
+                  vec2 seat=abs(hit-vec2(5.536,-3.817))-vec2(.31,1.693);
+                  float edgeSeat=max(seat.x,seat.y);
+                  clearLamp=.064+.936*smoothstep(-.052,.119,edgeSeat);
+                }
+                irradiance+=clearLamp*max(.0,dot(emitter,panelN))*max(.0,emitter.y)*rec*rec;
+             }
+          }
+          vec3 route=canopyLocal-vec3(5.224,1.639,-1.073);
+          float boardLobe=abs(dot(route.xz,vec2(.362,.932)));
+          float signage=boardLobe*max(.0,-dot(panelN,route))/pow(.8+dot(route,route),2.);
+          float foot=1.;
+          if(canopyLocal.y<.272){
+             vec2 base=abs(canopyLocal.xz-vec2(5.44,-3.8145));
+             vec2 bench=max(vec2(0.),vec2(base.x-.27,abs(base.y-1.5075)-.111));
+             vec2 signAt=canopyLocal.xz-vec2(5.224,-1.073);
+             vec2 post=max(vec2(0.),abs(mat2(.932,.362,-.362,.932)*signAt)-vec2(.692,.182));
+             foot-=.932*exp2(-38.*min(dot(post,post),dot(bench,bench)));
+          }
+          vec3 reflected=diffuseColor.rgb+.027;
+          vec3 warm=irradiance*vec3(1.,.674,.361)*2.596;
+          totalEmissiveRadiance+=foot*reflected*(warm+vec3(.38,.977,.893)*signage)*(.146+.886*night);
+        #endif
       }
 `,
     )
   }
+  // Three defines USE_INSTANCING for vertex programs. The matching
+  // fragment program needs an explicit flag for local lighting.
+  const waitingSteel = steel.clone()
+  waitingSteel.onBeforeCompile = steel.onBeforeCompile
+  waitingSteel.defines = { ...steel.defines, SHUTTLE_CANOPY: 1 }
   const shell = steel.clone()
   shell.onBeforeCompile = steel.onBeforeCompile
   shell.transparent = true
@@ -299,9 +354,11 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
        `,
       )
   }
-  for (const { geometry, pivot, name, light, data } of pieces) {
-    const glass = name === 'cloche' || name === 'curtain'
-    const mesh = new T.Mesh(geometry, light ? lights : glass ? shell : steel)
+  for (const { geometry, pivot, name, light, data, glass: pane } of pieces) {
+    const glass = pane || name === 'cloche' || name === 'curtain'
+    const material = light ? lights : glass ? shell : name === 'waiting' ? waitingSteel : steel
+    const mesh = name === 'waiting' ? waitingMesh(geometry, material) : new T.Mesh(geometry, material)
+    if (name === 'waiting') shelters.push(mesh)
     if (name === 'hall' || name === 'curtain')
       mesh.name = glass ? 'Terminal windows' : light ? 'Terminal lights' : 'Terminal hall'
     if (glass) mesh.renderOrder = 2
@@ -441,10 +498,13 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
     dispose() {
       closed = true
       cancel()
+      waitingSteel.dispose()
       steel.dispose()
       shell.dispose()
       plates?.dispose()
       board?.dispose()
+      for (const mesh of shelters) mesh.dispose()
+      clocks?.dispose()
       fleet?.dispose()
       lights.dispose()
       field.dispose()

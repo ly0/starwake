@@ -25,6 +25,7 @@ import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
+import { waysideMesh } from './wayside.js'
 import { hallMesh } from './atrium.js'
 import { roadMesh, servicePose } from './airside.js'
 import { portMesh, surveyPort } from './rangeport.js'
@@ -66,7 +67,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       groundPictures(c, kin),
       sandpiperMesh(),
       c.solid
-        ? Promise.all([portMesh(), hallMesh(c.terrain)]).then(([yard, gate]) => yard.concat(gate))
+        ? Promise.all([portMesh(), hallMesh(c.terrain), waysideMesh()]).then(([yard, gate, stops]) =>
+            yard.concat(gate, stops),
+          )
         : null,
       wooded ? fieldAnimals() : null,
       wooded

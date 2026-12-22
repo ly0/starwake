@@ -5,18 +5,19 @@ import { readFile } from 'node:fs/promises'
 import { chartworld } from './chartworld.mjs'
 import { decode } from '../web/keel.js'
 import { Crust, deckRise, padRadius, rangeBearing, scatter } from '../web/crust.js'
-import { service, serviceRoutes } from '../web/yardroads.js'
+import { service, serviceRoutes, waysides } from '../web/yardroads.js'
 
 const resource = (suffix) => readFile(new URL('../web/media/descent/rangeport.' + suffix, import.meta.url))
 const rig = JSON.parse(await resource('json'))
 const raw = await resource('bin')
 const { layers, wear } = decode(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), null)
 const hosts = ['tower', 'hangar', 'fuel', 'reef', 'array']
-const facilities = [...hosts, 'concourse']
+const buildings = [...hosts, 'concourse']
+const facilities = [...buildings, ...waysides.map(({ stop }) => 'kerb' + stop)]
 const parents = { radar: 'tower', hoist: 'hangar', tracking: 'array', cloche: 'reef' }
 const limits = { deck: [deckRise, padRadius] }
 const charts = await chartworld('terrainProof')
-assert.equal(serviceRoutes.length, facilities.length)
+assert.equal(serviceRoutes.length, buildings.length)
 const terminals = new Map(serviceRoutes.map(([, , x, z]) => [x + ',' + z, [x, z]]))
 let surveys = 0
 for (const [chart, rows] of charts) {
@@ -37,9 +38,15 @@ for (const [chart, rows] of charts) {
       limits[slot] ??= dims
       assert.deepEqual(limits[slot], dims)
       assert.deepEqual([o.rise, o.width, o.salt, ref.salt], [...dims, i, i])
-      const [x, y, z] = name === 'concourse' ? [30, 0, 76] : rig.units[name]
+      const bounds = waysides[i - buildings.length]?.bounds
+      const [x, y, z] = bounds
+        ? [bounds[0], 0, -bounds[1]]
+        : name === 'concourse'
+          ? [30, 0, 76]
+          : rig.units[name]
       assert.equal(y, 0)
-      assert.deepEqual(terminals.get(x + ',' + z), [x, z])
+      if (bounds) assert.deepEqual(bounds.slice(2), dims)
+      else assert.deepEqual(terminals.get(x + ',' + z), [x, z])
       const e = rangeBearing(site.at, o.at, c.R)
       const serverOffset = rangeBearing(chart.sites[0].at, ref.at, c.R)
       for (const { range, az } of [e, serverOffset])

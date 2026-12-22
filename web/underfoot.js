@@ -1,5 +1,5 @@
 import { powderField } from './snowpack.js'
-import { roadLines } from './yardroads.js'
+import { roadLines, waitFrames } from './yardroads.js'
 // Large-scale glacial cuts, sediment layers and dark volcanic shelves
 // share the collision lattice. Fine albedo and normal detail remains
 // locked to the bedrock while the tangent origin moves with the camera.
@@ -135,6 +135,15 @@ float paintedStrip(float delta,float strip,float aa){
     vec3 wash=ramp*(.40+.34*sectors)*spill;
     wash+=vec3(.36,.74,.91)*.74*exp2(-.030*footprint2(p-vec2(25.12,63.6)));
     wash+=vec3(.18,.34,.61)*exp2(-.0028*footprint2(p-vec2(-76.,-38.)));
+    if(radius>43. && radius<59.){
+       vec2 waitAt=vec2(90.),lane,vec;
+       ${waitFrames.replaceAll('pathXZ', 'p')}
+       vec2 lit=vec2(waitAt.x-2.746,max(.0,abs(waitAt.y+3.78)-1.883));
+       float edge=exp2(-.233*dot(lit,lit));
+       vec2 shift=waitAt-vec2(4.7,-1.);
+       wash+=vec3(.851,.523,.297)*edge;
+       wash+=vec3(.13,.493,.53)*exp2(-.683*dot(shift,shift));
+    }
     float lane=pavedRoads(p,radius);
     float bead=abs(lane-3.11);
     float way=radius<50.?max(abs(v.x),abs(v.y))*4.:radius*.123;
@@ -627,6 +636,23 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
        tarmac=mix(tarmac,stoneSlab,court);
        tarmac=mix(tarmac,vec3(.93,.879,.738),finish*max(trim,max(lane*court,band*bars)));
        pavement=max(pavement,court);
+     }
+     if(radius>48.4 && radius<59.){
+        vec2 waitAt=vec2(90.),lane,vec;
+        ${waitFrames}
+        vec2 central=abs(waitAt-vec2(4.31,-3.74));
+        float approach=max(abs(waitAt.x-3.765)-1.392,abs(waitAt.y+9.08)-2.49);
+        float exitPath=max(abs(waitAt.x-3.07)-1.361,abs(waitAt.y-4.98)-1.48);
+        float branch=1.-smoothstep(-aa,.07+aa,min(exitPath,approach));
+        branch*=smoothstep(2.89-aa,3.29+aa,service);
+        float tile=paintedStrip(abs(fract(waitAt.y*.694+.5)-.5),.019,aa*.84);
+        vec3 slab=vec3(.438,.427,.399)*(.774+stones*.18+w*.162-.22*tile);
+        tarmac=mix(tarmac,slab,branch);
+        pavement=max(pavement,branch);
+        float ambient=length(max(central-vec2(2.18,2.57),vec2(0.)));
+        float shadow=1.-smoothstep(.03,1.13,ambient);
+        tarmac*=1.-shadow*.351;
+        pigment*=1.-shadow*.351;
      }
      pigment=mix(pigment,tarmac,pavement);
      rough=mix(rough,.73+.13*w,pavement);

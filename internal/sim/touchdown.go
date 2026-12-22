@@ -200,11 +200,17 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 			continue
 		}
 		b := c.Sites[i]
-		for j, item := range [][4]float64{{-76, 38, 55, 18}, {74, 42, 26, 19}, {83, -29, 18, 17}, {-68, -47, 14, 17}, {0, 91, 28, 19}, {30, -76, concourseRoof(c.Terrain), 20.75}} {
+		visitApron := func(j int, item [4]float64) {
 			at := b.At.offsetMeters(item[0], item[1], radius)
 			if inside(at.up().mul(radius)) {
 				visit(solidFeature{at, 5, b.H, item[2], item[3], uint32(j)})
 			}
+		}
+		for j, item := range [][4]float64{{-76, 38, 55, 18}, {74, 42, 26, 19}, {83, -29, 18, 17}, {-68, -47, 14, 17}, {0, 91, 28, 19}, {30, -76, concourseRoof(c.Terrain), 20.75}} {
+			visitApron(j, item)
+		}
+		for j, item := range waitingAreas {
+			visitApron(j+6, item)
 		}
 	}
 	// A companion can lie just inside a query whose parent lies outside.
