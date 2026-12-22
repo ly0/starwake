@@ -73,7 +73,17 @@ function anchor(at, radius) {
 // Use an Earth-fixed tangent, including on longitude wrap and a pole.
 // Only the integral pixel delta moves the field. Subpixel travel and
 // change of bearing are handled when mapping the surface to this grid.
-export function wakeGrid(radius) {
+export function wakeGrid(radius, options = {}) {
+  // The same world-locked transport also carries suspended dust.
+  // Each field supplies its own clock, resolution and exposure mask.
+  const {
+    pitch: cell = pitch,
+    side: size = side,
+    rate: hz = rate,
+    limit: cap = limit,
+    duration = 5.25,
+    mask = 'jetWater',
+  } = options
   let place,
     col,
     row,
@@ -87,10 +97,10 @@ export function wakeGrid(radius) {
     write[0] = 1e6
     if (!Number.isFinite(t)) return
     const fans = out?.jets?.value,
-      water = out?.jetWater?.value,
+      exposure = out?.[mask]?.value,
       count = out?.jetCount?.value || 0
     const live =
-      count > 0 && fans.some((f, i) => i < count && f.w * water[i >> 2].getComponent(i & 3) > 0.001)
+      count > 0 && fans.some((f, i) => i < count && f.w * exposure[i >> 2].getComponent(i & 3) > 0.001)
     if (!live && (t >= keep || t < prior || t - prior > 0.25)) {
       place = null
       return
@@ -101,12 +111,12 @@ export function wakeGrid(radius) {
     const b = basis(at)
     let x = dot3(delta, place.e),
       z = dot3(delta, place.south)
-    let cx = round(x / pitch),
-      cz = round(z / pitch)
+    let cx = round(x / cell),
+      cz = round(z / cell)
     let reset =
       snap ||
-      Math.abs(cx - col) >= side / 2 ||
-      Math.abs(cz - row) >= side / 2 ||
+      Math.abs(cx - col) >= size / 2 ||
+      Math.abs(cz - row) >= size / 2 ||
       abs(x) > 2048 ||
       abs(z) > 2048 ||
       dot3(b.u, place.start) < radius * 0.99
@@ -119,49 +129,49 @@ export function wakeGrid(radius) {
       cx = cz = x = z = 0
     }
     prior = t
-    if (live) keep = t + 5.25
+    if (live) keep = t + duration
     const cos = dot3(b.e, place.e),
       sin = dot3(b.e, place.south)
     if (reset) {
       col = row = 0
-      time = t - 1 / rate
+      time = t - 1 / hz
     }
-    const ticks = floor((t - time) * rate + 1e-6)
+    const ticks = floor((t - time) * hz + 1e-6)
     if (ticks > 0) {
-      const steps = min(limit, ticks) * 2
+      const steps = min(cap, ticks) * 2
       const dx = cx - col,
         dz = cz - row
-      x -= cx * pitch
-      z -= cz * pitch
+      x -= cx * cell
+      z -= cz * cell
       for (let i = 0; i < 12; i++) {
         const f = i < count ? fans[i] : null,
           k = i * 4
-        if (!f || !live || f.w * water[i >> 2].getComponent(i & 3) < 0.001) {
-          now[k] = last[k] - dx * pitch
-          now[k + 1] = last[k + 1] - dz * pitch
+        if (!f || !live || f.w * exposure[i >> 2].getComponent(i & 3) < 0.001) {
+          now[k] = last[k] - dx * cell
+          now[k + 1] = last[k + 1] - dz * cell
           now[k + 2] = max(1, last[k + 2])
           now[k + 3] = 0
         } else {
           now[k] = x + cos * f.x - sin * f.y
           now[k + 1] = z + sin * f.x + cos * f.y
           now[k + 2] = max(f.z, 0.6)
-          now[k + 3] = f.w * water[i >> 2].getComponent(i & 3)
+          now[k + 3] = f.w * exposure[i >> 2].getComponent(i & 3)
         }
         if (
           reset ||
           last[k + 3] < 0.001 ||
-          ticks > limit ||
-          (i >= 4 && Math.hypot(last[k] - dx * pitch - now[k], last[k + 1] - dz * pitch - now[k + 1]) > 4)
+          ticks > cap ||
+          (i >= 4 && Math.hypot(last[k] - dx * cell - now[k], last[k + 1] - dz * cell - now[k + 1]) > 4)
         ) {
           last.set(now.subarray(k, k + 4), k)
         } else {
-          last[k] -= dx * pitch
-          last[k + 1] -= dz * pitch
+          last[k] -= dx * cell
+          last[k + 1] -= dz * cell
         }
       }
       col = cx
       row = cz
-      time += ticks / rate
+      time += ticks / hz
       for (let i = 0; i < steps; i++) {
         const u = (i + 1) / steps
         commit(
@@ -169,7 +179,7 @@ export function wakeGrid(radius) {
           i === 0 ? dx : 0,
           i === 0 ? dz : 0,
           i === 0 && reset,
-          time - (steps - i - 1) / (2 * rate),
+          time - (steps - i - 1) / (2 * hz),
           last,
           now,
           u,
@@ -177,8 +187,8 @@ export function wakeGrid(radius) {
       }
       last.set(now)
     } else {
-      x -= col * pitch
-      z -= row * pitch
+      x -= col * cell
+      z -= row * cell
     }
     write[0] = x
     write[1] = z

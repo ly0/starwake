@@ -8,6 +8,8 @@ const vertexShader = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 uniform vec4 lift;
+uniform vec4 jets[12],jetSoil[3];
+uniform int jetCount;
 uniform vec4 cameraScale;
 uniform vec3 lightVector;
 varying vec2 point;
@@ -23,7 +25,7 @@ void main(){
   point=position.xy;
   vec3 base=(modelMatrix*instanceMatrix[3]).xyz;
   float range=length(base);
-  if(range>75.||abs(base.y)>57. ||lift.w<.018){
+  if(range>75.||abs(base.y)>57.){
      gl_Position=vec4(0.,0.,4.,1.);
      return;
   }
@@ -33,12 +35,27 @@ void main(){
   float s=length(instanceMatrix[1].xyz);
   float id=floor(s*6001.)+position.z*628.23;
   float q=hash(id+564.22),p=hash(id+12.48),k=hash(id-23.063);
-  float gust=lift.w;
+  vec2 jet=vec2(0.);
+  for(int i=0;i<jetCount;i++){
+    vec4 f=jets[i];
+    if(f.w<.001)continue;
+    vec2 radial=(base.xz-f.xy)/f.z;
+    float r2=dot(radial,radial);
+    if(r2>19.)continue;
+    float pulse=1.14+.146*sin(lift.z*6.2831853*1.5-2.87*r2);
+    jet+=radial*jetSoil[i/4][i%4]*f.w*1.638*pulse*exp2(-.39*r2);
+  }
+  float push=clamp(length(jet),0.,1.);
+  float gust=min(1.,lift.w+push);
+  if(gust<.018){
+    gl_Position=vec4(0.,0.,4.,1.);
+    return;
+  }
   float suspended=step(4.5,position.z);
   float cycles=mix(29.+floor(52.*p),7.+floor(11.*k),suspended);
   float age=fract((lift.z/32.)*cycles+q);
   float lifetime=32./cycles;
-  vec2 w=lift.xy;
+  vec2 w=lift.xy*(1.-push*.74)+jet*11.46;
   float speed=max(.5,length(w));
   vec2 direction=w/speed;
   curl=vec2(6.28318*(q+age*.378),k*6.28318-age*2.7);
@@ -46,7 +63,8 @@ void main(){
   float jitter=k-.5;
   vec2 offset=side*(jitter*1.157+.064*sin(age*5.+q*6.));
   vec3 normal=normalize(cross(bed[2],bed[0]));
-  vec2 along=direction*min(3.9,speed*.721)*lifetime;
+  vec2 along=direction*min(3.9+8.7*push,speed*.721)*lifetime;
+  along*=mix(1.,1.-.63*push,suspended);
   vec2 xz=offset+along*(.16+.84*p)*age;
   vec3 delta=vec3(xz.x,0.,xz.y);
   delta.y=-dot(normal,delta)/max(normal.y,.53);
@@ -55,8 +73,8 @@ void main(){
   float rebound=.715;
   float t=age<rebound?age:age-rebound;
   float span=age<rebound?rebound:1.-rebound;
-  float altitude=.037+.5*cameraScale.z*lifetime*lifetime*t*(span-t);
-  altitude=mix(altitude,.192+age*(.46+q*1.34),suspended);
+  float altitude=.037+.5*cameraScale.z*lifetime*lifetime*t*(span-t)*(1.+push*1.46);
+  altitude=mix(altitude,.192+age*(.46+q*1.34+push*1.96),suspended);
   vec3 center=base+delta+vec3(0.,altitude,0.);
   vec3 eye=(viewMatrix*vec4(center,1.)).xyz;
   vec3 tangent=vec3(w.x*.75, .5*cameraScale.z*lifetime*(span-2.*t), w.y*.75);
@@ -68,6 +86,7 @@ void main(){
   vec2 rad=vec2(width+streak,width);
   float liftCloud=suspended*smoothstep(.11,.79,gust);
   rad=mix(rad,vec2(2.17+1.97*k,.275+.36*p)*(.43+.64*age),liftCloud);
+  rad.y*=1.+.94*push*liftCloud;
   vec2 size=max(rad,vec2(metre*.93));
   float cover=min(1.,rad.x*rad.y/(size.x*size.y));
   vec2 advect=normalize((viewMatrix*vec4(w.x,0.,w.y,0.)).xy+vec2(.00013,.00021));
@@ -81,7 +100,7 @@ void main(){
   float hit=clamp(dot(normal,lightVector),0.,1.);
   vec3 chalk=mix(vec3(.44,.194,.087),vec3(.976,.788,.512),.27+.73*q);
   beam.rgb=chalk*(.073+cameraScale.y*(.457+.517*hit));
-  beam.a=cover*gust*life*fade*mix(.94,.134*liftCloud,suspended);
+  beam.a=cover*gust*life*fade*mix(.94,(.134+.087*push)*liftCloud,suspended);
   haze=suspended;
 }
 `
@@ -128,7 +147,14 @@ export function driftGrains(c, U) {
     transparent: true,
     depthTest: true,
     depthWrite: false,
-    uniforms: { lift, cameraScale, lightVector: U.daylight },
+    uniforms: {
+      lift,
+      cameraScale,
+      lightVector: U.daylight,
+      jets: U.jets,
+      jetCount: U.jetCount,
+      jetSoil: U.jetSoil,
+    },
   })
   const emitters = new Set()
   function bind(parent) {
@@ -148,7 +174,8 @@ export function driftGrains(c, U) {
     })
   }
   function update(sky, cam, scale, h) {
-    const active = !!(sky && sky.load > 0.018 && h + cam.position.y < 3300)
+    const forced = U.jetCount.value > 0 && U.jetSoil.value.some((v) => v.lengthSq() > 0.0001)
+    const active = !!(sky && (sky.load > 0.018 || forced) && h + cam.position.y < 3300)
     for (const layer of emitters) {
       layer.visible = active
       layer.count = layer.parent.count

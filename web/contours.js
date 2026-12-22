@@ -346,7 +346,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     survey: () => (origin === cover ? survey : null),
     // The wind field samples the same regular eight-metre posts as
     // the third clipmap ring, including its hidden centre.
-    sand: () => (origin && c.terrain === 5 ? tiles[2] : null),
+    sand: (level = 2) => (origin && c.terrain === 5 ? tiles[level] : null),
     extent(at) {
       const [x, z] = planePoint(frame, c.R, at)
       const edge = tiles[levelCount - 1]

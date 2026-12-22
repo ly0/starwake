@@ -3,6 +3,7 @@ import { contact, shafts, print } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
 import { wakeWaves } from './cushion.js'
+import { settleDust } from './suspension.js'
 import { sandSheet } from './driftmap.js'
 import { seaState } from './seastate.js'
 import { basis, unitPoint } from './crust.js'
@@ -98,7 +99,8 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(120)
+  const frame = new Float32Array(128)
+  const localDust = frame.subarray(120, 128)
   const patch = frame.subarray(80, 84)
   let closed = false,
     attached = false,
@@ -126,10 +128,11 @@ export async function uplight(renderer, c, onFailure, surface) {
   }
   try {
     if (!context) throw Error('No GPU surface')
-    const [[shadows, light, display], sea, wake] = await Promise.all([
+    const [[shadows, light, display], sea, wake, silt] = await Promise.all([
       pipelines(device, format),
       seaState(device, c.chart),
       wakeWaves(device, c),
+      settleDust(device, c),
     ])
     if (closed) return null
     const profile = flowTable(c.chart)
@@ -190,7 +193,15 @@ export async function uplight(renderer, c, onFailure, surface) {
       const shadeView = shade.createView(),
         raysView = rays.createView()
       const shadowGroup = bind(device, shadows, [...globals, shadeView])
-      const rayGroup = bind(device, light, [...globals, raysView, mist.createView(), wind, basin.view])
+      const rayGroup = bind(device, light, [
+        ...globals,
+        raysView,
+        mist.createView(),
+        wind,
+        basin.view,
+        basin.fine,
+        silt.view,
+      ])
       const viewGroup = bind(device, display, [
         ...globals,
         color.createView(),
@@ -270,7 +281,6 @@ export async function uplight(renderer, c, onFailure, surface) {
         if (!src.width || !src.height) return false
         const { color, depth, shade, rays, shadowGroup, rayGroup, viewGroup } = targets
         writeFrame(frame, c, cam, U, at, h, t, blend)
-        basin.write(frame, U.sandLayer?.value, at, h)
         U.storm.value.toArray(frame, 72)
         U.rainFront.value.toArray(frame, 76)
         // w of eye is the log-depth range. Only use the spare lanes of right and up.
@@ -280,6 +290,8 @@ export async function uplight(renderer, c, onFailure, surface) {
         frame[59] = complete ? surface.material.uniforms.observingDepth.value : 0
         const encoder = device.createCommandEncoder()
         wake.update(encoder, at, t, U, patch)
+        silt.update(encoder, at, t, U, localDust)
+        basin.write(frame, U.sandLayer?.value, at, h)
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)
         if (complete) sea.update(encoder, t)

@@ -2,13 +2,25 @@
 // The hull and all projected patches are in metres about this flight fix.
 // Do not attach spray to the camera or light up remote water through a bank.
 import * as T from 'three'
-import { offsetPoint, smooth, saturate, rangeBearing, skidHeight, padRadius } from './geodesy.js'
+import { service } from './yardroads.js'
+import {
+  offsetPoint,
+  smooth,
+  saturate,
+  rangeBearing,
+  skidHeight,
+  padRadius,
+  unitPoint,
+  dot3,
+  nearSquared,
+} from './geodesy.js'
 const { max, min, abs, hypot, exp } = Math
 
 export const engines = ['leadL', 'leadR', 'tailL', 'tailR']
 export function washField() {
   return {
     fans: { value: engines.map(() => new T.Vector4(0, 0, 1, 0)) },
+    soil: { value: new T.Vector4(0, 0, 0, 0) },
     afloat: { value: new T.Vector4(0, 0, 0, 0) },
     floorY: { value: new T.Vector4(0, 0, 0, 0) },
     margins: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)) },
@@ -28,10 +40,22 @@ function bed(c, s, x, z) {
     foot.wet && c.terrain !== 2
       ? smooth((foot.water - foot.h) / 0.264) * (1 - smooth((h - foot.water - 0.012) / 0.095))
       : 0
-  return [h - s.height, wet]
+  let loose = 0
+  if (c.terrain === 5 && c.chart?.air > 0) {
+    const p = unitPoint(at, c.R)
+    loose = 1
+    for (let i = 0; i < c.pads.length; i++) {
+      if (nearSquared(c.pads[i], ...p) > 113 * 113) continue
+      const frame = c.stoneAxes[i]
+      if (service(dot3(frame.e, p), -dot3(frame.n, p))) loose = 0
+      break
+    }
+  }
+  return [h - s.height, wet, loose]
 }
 export function fanFootprints(c, craft, s, out, away = false) {
-  const { fans, afloat, floorY, blast } = out
+  const { fans, afloat, floorY, blast, soil } = out
+  soil.value.set(0, 0, 0, 0)
   blast.value = 0
   afloat.value.set(0, 0, 0, 0)
   for (const patch of fans.value) patch.w = 0
@@ -58,6 +82,7 @@ export function fanFootprints(c, craft, s, out, away = false) {
     let flight = max(0, (anchor.y + s.height - (s.surface?.level ?? c.level(s.at))) / down)
     let floor = 0,
       wet = 0,
+      loose = 0,
       x = 0,
       z = 0
     for (let j = 0; j < 4; j++) {
@@ -68,6 +93,7 @@ export function fanFootprints(c, craft, s, out, away = false) {
       const result = bed(c, s, x, z)
       floor = result[0]
       wet = result[1]
+      loose = result[2]
       const correction = (anchor.y - floor) / down
       if (abs(correction - flight) < 0.12) break
       flight = min(66, max(0, correction))
@@ -80,15 +106,18 @@ export function fanFootprints(c, craft, s, out, away = false) {
     floorY.value.setComponent(i, floor)
     // Sample around each plume separately. A rotor crossing the
     // bank can blow dry grass and throw spray in the same frame.
-    let sum = 2 * wet
+    let sum = 2 * wet,
+      dry = 2 * loose
     for (let j = 0; j < 8; j++) {
       const [a, b] = rim[j]
-      const [y, amount] = bed(c, s, x + a * radius, z + b * radius)
+      const [y, amount, exposed] = bed(c, s, x + a * radius, z + b * radius)
       const fraction = amount * (1 - smooth((Math.abs(y - floor) - 0.44) / 1.66))
       out.margins.value[j].setComponent(i, fraction)
       sum += fraction
+      dry += exposed * (1 - smooth((abs(y - floor) - 0.65) / 2.34))
     }
     afloat.value.setComponent(i, sum * 0.1)
+    soil.value.setComponent(i, dry * 0.1)
     blast.value = max(blast.value, power)
   }
 }
@@ -131,6 +160,7 @@ export function washGroup() {
   const fields = [local, ...others.map((o) => o.field)]
   const spread = {
     jets: { value: fields.flatMap((o) => o.fans.value) },
+    jetSoil: { value: fields.map((o) => o.soil.value) },
     jetWater: { value: fields.map((o) => o.afloat.value) },
     jetCount: { value: 0 },
   }

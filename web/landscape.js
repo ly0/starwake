@@ -543,14 +543,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // The field may be observed from an animal far from the aircraft.
     const sand =
       follow && duneAt ? duneAt(a, h + cam.position.y, options.weather, state.wind) : sandAt && currentSky
-    dry.value = sand && { sky: sand, sheet: ring.sand(), matrix: ring.root.matrix }
+    dry.value = sand && { sky: sand, sheet: ring.sand(), floor: ring.sand(0), matrix: ring.root.matrix }
     const nearby = sandAt
       ? null
       : follow
         ? observerSky(a, h + cam.position.y, options.weather)
         : atAltitude(currentSky, h + cam.position.y)
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby)
-    sedimentFlow?.update(sand, cam, canvas.height, h)
     rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow)
     mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
@@ -595,6 +594,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     wing.finish()
     fleet.update(c, state, t, state.traffic, peers, !!follow)
+    sedimentFlow?.update(sand, cam, canvas.height, h)
     for (const [key, other] of peers)
       if (!visible.has(key)) {
         scene.remove(other.node)

@@ -18,34 +18,50 @@ export function packSand(data, sheet) {
 export function sandSheet(device, c) {
   const active = hasSand(c.chart)
   const size = active ? line : 1
-  const layer = device.createTexture({
-    label: 'Sand clearance',
-    size: [size, size],
-    format: 'rgba8unorm',
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const bytes = new Uint8Array(size * size * 4),
+  function make() {
+    const layer = device.createTexture({
+      label: 'Sand clearance',
+      size: [size, size],
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    })
+    const bytes = new Uint8Array(size * size * 4)
+    let previous, version
+    function update(sheet) {
+      const buffer = sheet?.geometry.attributes.position?.data
+      if (!buffer || buffer.count < line * line) return false
+      if (previous !== buffer || version !== buffer.version) {
+        packSand(bytes, buffer.array)
+        device.queue.writeTexture({ texture: layer }, bytes, { bytesPerRow: line * 4 }, [line, line])
+        previous = buffer
+        version = buffer.version
+      }
+      return true
+    }
+    return { view: layer.createView(), update }
+  }
+  const ground = make(),
+    near = make(),
     inverse = new T.Matrix4()
-  let previous, version
   function write(frame, layerState, at, h) {
     frame[102] = 0
-    if (!active || h > 3830 || !layerState) return
-    const { sky, sheet, matrix } = layerState
-    const buffer = sheet?.geometry.attributes.position?.data
-    if (!buffer || buffer.count < line * line || sky.load < 0.001) return
-    if (previous !== buffer || version !== buffer.version) {
-      packSand(bytes, buffer.array)
-      device.queue.writeTexture({ texture: layer }, bytes, { bytesPerRow: line * 4 }, [line, line])
-      previous = buffer
-      version = buffer.version
+    if (!active || h > 3830 || !layerState) {
+      frame[126] = 0
+      return
     }
-    const q = dustFrame(c.chart, at, sky.seconds)
+    const { sky, sheet, floor, matrix } = layerState
+    if (frame[126] > 0.0001) {
+      if (near.update(floor)) frame.set([floor.x, floor.z], 124)
+      else frame[126] = 0
+    }
     inverse.copy(matrix).invert().toArray(frame, 84)
+    if (sky.load < 0.001 || !ground.update(sheet)) return
+    const q = dustFrame(c.chart, at, sky.seconds)
     frame.set([sheet.x, sheet.z, sky.load, sky.seconds % 32], 100)
     frame.set([...q.origin, sky.wind[0]], 104)
     frame.set([...q.e, sky.wind[1]], 108)
     frame.set([...q.n, 0], 112)
     frame.set([...q.u, 0], 116)
   }
-  return { view: layer.createView(), write }
+  return { view: ground.view, fine: near.view, write }
 }

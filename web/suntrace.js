@@ -135,12 +135,78 @@ export const shafts =
   drift:vec4f,
   windE:vec4f,
   windN:vec4f,
-  windU:vec4f,`) +
+  windU:vec4f,
+  rotor:vec4f,
+  rotorBed:vec4f,`) +
   `
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
 @group(0) @binding(4) var linearRepeat:sampler;
 @group(0) @binding(5) var desert:texture_2d<f32>;
+@group(0) @binding(6) var fineHeight:texture_2d<f32>;
+@group(0) @binding(7) var suspension:texture_3d<f32>;
+// Trace the cloud in its own coordinate system. The interval is
+// bounded by the first opaque fragment, including other vehicles.
+fn washLight(dir:vec3f,stop:f32)->vec3f{
+   if(f.rotorBed.z<.0001||stop<.44){return vec3f(1.,0.,0.);}
+   let width=vec3f(textureDimensions(suspension));
+   let cell=vec3f(1.,1.,f.rotorBed.w);
+   let e=f.rotor.zw;
+   let s=vec2f(-e.y,e.x);
+   let eye=f.rotor.xy+e*f.eye.x+s*f.eye.z;
+   let ray=e*dir.x+s*dir.z;
+   let mid=width.xy*.5;
+   let edge=mid-1.;
+   let inv=sign(ray)/max(abs(ray),vec2f(1e-6));
+   let a=(-edge-eye)*inv;
+   let b=(edge-eye)*inv;
+   let entryRange=select(min(a,b),vec2f(-1e6),abs(ray)<vec2f(1e-6));
+   let exitRange=select(max(a,b),vec2f(1e6),abs(ray)<vec2f(1e-6));
+   let lo=max(.21,max(entryRange.x,entryRange.y));
+   let hi=min(min(122.,stop),min(exitRange.x,exitRange.y));
+   if(hi<=lo){return vec3f(1.,0.,0.);}
+   let start=(f.ground*vec4f(f.eye.xyz,1.)).xyz;
+   let deltaPos=(f.ground*vec4f(dir,0.)).xyz;
+   let count=i32(clamp(ceil((hi-lo)/1.47),7.,30.));
+   let stride=(hi-lo)/f32(count);
+   let light=vec3f(e*f.sun.x+s*f.sun.z,f.sun.y)/cell;
+   var trans=1.;
+   var dust=0.;
+   for(var i=0;i<count;i++){
+     let offset=lo+(f32(i)+.5)*stride;
+     let surface=start+deltaPos*offset;
+     let post=(surface.xz*(f.planet.x/(f.planet.x+surface.y))-f.rotorBed.xy)*.5;
+     if(any(abs(post)>vec2f(95.))){continue;}
+     let ground=textureSampleLevel(fineHeight,linearRepeat,(post+96.5)/193.,0.).xy;
+     let y=surface.y+4096.-dot(ground,vec2f(8160.,31.875));
+     if(y< -.31||y>=width.z*cell.z){continue;}
+     let uv=vec3f(mid+eye+ray*offset,max(.5,y/cell.z))/width;
+     let cloud=textureSampleLevel(suspension,linearRepeat,uv,0.);
+     let layer=cloud.w;
+     if(layer<.001){continue;}
+     let q=clamp(uv+light*(2.8/width),vec3f(.004,.004,.017),vec3f(.996,.996,.983));
+     let shade=textureSampleLevel(suspension,linearRepeat,q,0.).w;
+     // Two scales of eddies break the smooth volume into billows.
+     // Use world coordinates so that a sideways slew never drags them.
+     let hit=f.eye.xyz+dir*offset;
+     let plane=f.site.xy+hit.x*f.site.zw+hit.z*f.basis.xy+(hit.y+f.sky.w)*f.basis.zw;
+     let scroll=vec2f(f.haze.w*.63+.116*cloud.z,-f.haze.w*.87+.226*cloud.x);
+     let bend=textureSampleLevel(weather,linearRepeat,(plane+scroll)*(39./2048.),0.).rg;
+     let torn=textureSampleLevel(weather,linearRepeat,(plane-scroll)*(109./2048.)+bend*.165,0.).rg;
+     let split=dot(bend,vec2f(.31,.33))+.36*torn.y;
+     let mass=layer*smoothstep(-.31,.23,y)*(.083+1.73*smoothstep(.365,.742,split));
+     let near=mix(.38,1.,smoothstep(2.,17.,offset));
+     let loss=trans*(1.-exp(-stride*.317*f.rotorBed.z*near*mass));
+     dust+=loss*(.344+.82*exp(-1.97*shade-.65*mass));
+     trans-=loss;
+     if(trans<.062){break;}
+   }
+   // Preserve some contrast for the ground camera during a brownout.
+   // The shoulder is monotone across the entire opacity interval.
+   let veil=1.-trans;
+   let contrast=1./(1.+.35*veil*veil);
+   return vec3f(1.-veil*contrast,dust*1.68*contrast,dust*.983*contrast);
+}
 // Reproject a point on the sightline into the terrain's tangent
 // plane. The wind sampler repeats, so leave a two-cell guard where
 // the distant haze takes over. Steep rock faces shed the dust.
@@ -234,9 +300,10 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
   let stride=limit/18.;
   let wind=f.haze.w*vec2f(1.7,-.71);
   let daylight=smoothstep(-.04,.26,f.sun.y);
-  var transmission=1.;
-  var direct=0.;
-  var shafts=0.;
+  let local=washLight(dir,limit);
+  var transmission=local.x;
+  var direct=local.y;
+  var shafts=local.z;
   // Concentrate samples near the eye without varying them between frames.
   for(var i=0;i<18;i++){
     let u=(f32(i)+.5)/18.;
