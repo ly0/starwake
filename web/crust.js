@@ -20,6 +20,7 @@ import {
   nearSquared,
   offsetPoint,
 } from './geodesy.js'
+import { riverBlocks } from './riffle.js'
 import { channelSearch, reach, carve, bankLevel } from './river.js'
 export * from './geodesy.js'
 
@@ -1284,6 +1285,10 @@ export function scatter(c, pos, r, visit) {
     center = unitPoint(pos, R)
   const inside = (v) => nearSquared(center, ...v) <= r * r
   const { sites, samples } = c.chart
+  for (const bed of c.channels ?? []) {
+    if (!bed || nearSquared(center, ...c.pads[bed.route.site]) > (r + channelSearch) ** 2) continue
+    for (const rock of riverBlocks(c, bed, jitter)) if (inside(rock.p)) visit(rock)
+  }
   for (const [i, q] of c.cores.entries()) {
     if (inside(q)) visit({ ...samples[i], kind: 4, rise: 21, width: 13, salt: (c.seed + i) >>> 0 })
   }

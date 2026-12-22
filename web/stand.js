@@ -1,3 +1,4 @@
+import { riverCode } from './riffle.js'
 import { parentHeight, parentMask } from './pasture.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
@@ -153,7 +154,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
               ? c.terrain === 7
                 ? groveCode(c.seed, v, p)
                 : treeSeed(c.terrain, v)
-              : v.salt / 4294967296,
+              : Number.isFinite(v.stage)
+                ? riverCode(v)
+                : v.salt / 4294967296,
         u,
         n,
         NaN,

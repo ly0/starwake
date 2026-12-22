@@ -54,6 +54,7 @@ function weathered(models, style) {
 }
 
 export function outcrop(c, kind, lod, variety, scans, coast) {
+  const stream = kind === 0 && variety >= 4
   const ice = kind === 2
   const ore = kind === 4
   const basalt = kind === 3 && c.terrain === 2
@@ -171,10 +172,14 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
     for (const j of index) {
       const i = j * 3
       const size = p[i + 1] < horizon ? depth : high
-      const y = (p[i + 1] - horizon) / size
+      const relief = (p[i + 1] - horizon) / size
+      // Water-worn shoulders. Broaden the top of the buried scan and
+      // transform its normals by the inverse derivative of the profile.
+      const swell = stream && !layer && relief > 0 ? [0.67, 0.382, 0.748, 0.591][variety % 4] : 0
+      const y = relief * (1 + swell * (1 - relief))
       points.push(x + (co * p[i] + si * p[i + 2]) * xScale, y * h, z + (co * p[i + 2] - si * p[i]) * xScale)
       const nx = ((co * n[i] + si * n[i + 2]) * radius) / w,
-        ny = (n[i + 1] * size) / h,
+        ny = (n[i + 1] * size) / (h * (1 + swell * (1 - 2 * relief))),
         nz = ((co * n[i + 2] - si * n[i]) * radius) / w
       const k = 1 / Math.hypot(nx, ny, nz)
       normals.push(nx * k, ny * k, nz * k)
@@ -353,7 +358,8 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
       // triangles at every range, right out to the silhouette pass.
       sculpt(scans[3 * [1, 0, 4, 6][style] + 1], 0.16)
     } else if (scans && kind === 0) {
-      sculpt(scans[8 + [3, 0, 2, 5][style]])
+      // Only slots 8..13 are mossy rock scans. The last pair are wood.
+      sculpt(scans[8 + (stream ? [1, 4, 3, 0] : [3, 0, 2, 5])[style]])
     } else {
       block(
         7,
@@ -466,6 +472,10 @@ ${looseEdge}
     sampleUV=uv;
   #endif
   sampleFinish=vec4(0.);
+  if(instanceColor.g<0.){
+    vColor.g=color.g*instanceColor.r;
+    sampleFinish=vec4(instanceColor.g+24.,0.,0.,-1.);
+  }
   if(bandId<-.5){
     float tag=floor(-bandId*.25);
     sampleFinish=vec4(fragmentRoot.xyz,1.+tag);
@@ -666,6 +676,17 @@ const pigment = `
       #endif
     }
   #endif
+  if(sampleFinish.w<-.5){
+     // Spill water onto the lower face. A ragged darker rim extends
+     // above the water, with moss in sheltered hollows above the rim.
+     float line=metres.y-sampleFinish.x+.24*(grain-.46)+.133*(flakes-.4);
+     float wick=1.-smoothstep(.034,.384+.268*grain,line);
+     float lichen=smoothstep(.36,.59,grain+.31*split)*smoothstep(.16,.69,facing);
+     float moss=(1.-wick)*lichen*max(.23,1.-smoothstep(.99,2.16,line));
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.66+vec3(.059,.114,.022),moss);
+     diffuseColor.rgb*=mix(vec3(.91,.92,.93),vec3(.63,.76,.876),wick);
+     rockFilm=max(rockFilm,.852*wick);
+  }
   diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
 `
 

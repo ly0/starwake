@@ -21,6 +21,7 @@ type riverRoute struct {
 type riverBed struct {
 	path        *riverRoute
 	along, side axis3
+	rocks       []riverBlock
 }
 
 func flightChart(b skyBody) *descentChart {
@@ -37,13 +38,18 @@ func flightChart(b skyBody) *descentChart {
 		c.Streams = append(c.Streams, stream)
 		c.channels[i] = c.reachOf(&c.Streams[len(c.Streams)-1])
 	}
+	for _, bed := range c.channels {
+		if bed != nil {
+			bed.rocks = bed.boulders(c)
+		}
+	}
 	return c
 }
 
 func (c *descentChart) reachOf(p *riverRoute) *riverBed {
 	e, n, _ := c.Sites[p.Site].At.basis()
 	u, v := p.Axis[0], p.Axis[1]
-	return &riverBed{p, e.mul(u).add(n.mul(v)), e.mul(v).sub(n.mul(u))}
+	return &riverBed{path: p, along: e.mul(u).add(n.mul(v)), side: e.mul(v).sub(n.mul(u))}
 }
 func (c *descentChart) relief(p axis3) float64 {
 	h, _ := c.reliefWater(p)

@@ -51,7 +51,12 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
       d2 = range2(i)
     // Young trees vary in leaf shape independently of the mature stand.
     const tree = kind === 1 && items[i + 4] < 18
-    const seed = shore && kind === 0 ? skerry(items[i + 6], 93) : items[i + 6]
+    const stream = kind === 0 && items[i + 6] >= 2
+    const seed = stream
+      ? (((items[i + 6] - 2) * 4194304) % 4096) / 4096
+      : shore && kind === 0
+        ? skerry(items[i + 6], 93)
+        : items[i + 6]
     const bits = kind === 1 ? groveBits(seed) : -1
     const variety =
       bits >= 0
@@ -64,7 +69,7 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
               ? seed >= 0.5
                 ? 4 + Number(seed >= 0.75)
                 : Math.floor(seed * 7.9999)
-              : Math.floor(seed * 3.9999)
+              : (stream ? 4 : 0) + Math.floor(seed * (stream ? 4 : 3.9999))
     const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
@@ -99,19 +104,23 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
     if (bounds) indices.sort((a, b) => range2(a) - range2(b))
     for (let j = 0; j < count; j++) {
       const i = indices[j],
-        coastal = (shore && kind === 0) || (kind === 1 && items[i + 6] <= -1),
-        seed = coastal ? skerry(items[i + 6], 1981) : items[i + 6]
+        stream = kind === 0 && items[i + 6] >= 2,
+        word = stream ? (items[i + 6] - 2) * 4194304 : 0,
+        coastal = (shore && kind === 0 && !stream) || (kind === 1 && items[i + 6] <= -1),
+        seed = stream ? (word % 4096) / 4096 : coastal ? skerry(items[i + 6], 1981) : items[i + 6]
       const bits = kind === 1 ? groveBits(seed) : -1
       const turn =
         bits >= 0
           ? ((bits >> 4) & 511) / 512
-          : coastal
-            ? skerry(items[i + 6], 607)
-            : kind === 4
-              ? seed * 5
-              : kind === 1 && items[i + 4] < 18
-                ? seed * 6
-                : seed
+          : stream
+            ? (seed * 4) % 1
+            : coastal
+              ? skerry(items[i + 6], 607)
+              : kind === 4
+                ? seed * 5
+                : kind === 1 && items[i + 4] < 18
+                  ? seed * 6
+                  : seed
       // Side growth is sometimes curtailed. Preserve the server's
       // longest radius, the full height and the planted position.
       const breadth = items[i + 5]
@@ -121,7 +130,8 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
       else {
         const shade = kind === 4 ? 1 : 0.76 + seed * 0.42
         color[3 * j] = shade
-        color[3 * j + 1] = kind === 4 ? 1 : shade * (0.95 + 0.14 * seed)
+        // Negative green carries depth to the material without adding a vertex stream.
+        color[3 * j + 1] = stream ? (word >>> 12) * 0.01 - 26 : kind === 4 ? 1 : shade * (0.95 + 0.14 * seed)
         color[3 * j + 2] = kind === 4 ? 1 : shade * (0.98 + 0.096 * seed)
       }
       for (let k = 0; k < 3; k++) {

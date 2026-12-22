@@ -189,6 +189,19 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 	radius := c.Radius
 	center := pos.up().mul(radius)
 	inside := func(q axis3) bool { d := center.sub(q); return d.dot(d) <= r*r }
+	for i, bed := range c.channels {
+		if bed == nil {
+			continue
+		}
+		if d := center.sub(c.pads[i]); d.dot(d) > (r+channelSearch)*(r+channelSearch) {
+			continue
+		}
+		for j := range bed.rocks {
+			if rock := &bed.rocks[j]; inside(rock.pos) {
+				visit(rock.peak)
+			}
+		}
+	}
 	for i, q := range c.cores {
 		if inside(q) {
 			b := c.Samples[i]
