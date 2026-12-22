@@ -44,7 +44,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}</button>`).join('')}</div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}</div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="机腹测绘" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -484,9 +484,22 @@ export function landingHUD(box, plan) {
       roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + (bay >= 0 ? 1 : roadside))
     const staffed = park && s.surface?.site >= 0 && s.crew?.length === 4
     if (stations.hidden === staffed) stations.hidden = !staffed
+    const coach = staffed && s.service?.find((v) => v.id === s.surface.site * 2 + 1)
     if (staffed)
       stops.forEach((b, index) => {
         const pressed = String(bay === index)
+        const flow = coach?.flow?.[index] || 0
+        if (b.dataset.flow !== String(flow)) {
+          b.dataset.flow = String(flow)
+          const event = flow ? (flow > 0 ? '上' : '下') : ''
+          b.querySelector('em').textContent = event
+          b.title =
+            roadStops[coachStages[index]] +
+            '站镜头　' +
+            (index + 1) +
+            (event ? '　' + (Math.abs(flow) === 1 ? '黄衣' : '青衣') + '乘客' + event + '车' : '')
+          b.setAttribute('aria-label', b.title)
+        }
         if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed)
       })
     if (yard) {
@@ -597,19 +610,26 @@ export function landingHUD(box, plan) {
     if (marshal && vehicle?.boards?.[bay]) {
       const clock = vehicle.boards[bay]
       const t = Math.ceil(Math.abs(clock) / 5)
-      const cue = marshal.clear
-        ? '放行'
-        : marshal.guide
-          ? '引导进站'
-          : marshal.check
-            ? '核对班次'
-            : marshal.stride > 0 && marshal.stride < 8
-              ? '前往站台'
-              : marshal.stride > 8 && marshal.stride < 16
-                ? '返回值守'
-                : clock < 0
-                  ? '停靠中'
-                  : '候车'
+      const rider = s.riders?.find((v) => v.bay === bay)
+      const cue = rider?.step
+        ? rider.turn > 0
+          ? '乘客登车'
+          : '乘客下车'
+        : rider?.sit
+          ? '乘客就座'
+          : marshal.clear
+            ? '放行'
+            : marshal.guide
+              ? '引导进站'
+              : marshal.check
+                ? '核对班次'
+                : marshal.stride > 0 && marshal.stride < 8
+                  ? '前往站台'
+                  : marshal.stride > 8 && marshal.stride < 16
+                    ? '返回值守'
+                    : clock < 0
+                      ? '停靠中'
+                      : '候车'
       notice =
         roadStops[coachStages[bay]] + '站　·　' + cue + '　·　' + t + (clock < 0 ? ' 秒后发车' : ' 秒后抵达')
     } else if (vehicle) {

@@ -4,21 +4,56 @@
 import * as T from 'three'
 import { waysides } from './yardroads.js'
 import { waitsAt } from './wayside.js'
+import { platformView } from './flightbuffer.js'
 import { decode } from './keel.js'
 import { modelRequest } from './modelrequest.js'
 
 const patterns = ['pelvis', 'jacket', 'helmet', 'upperarm', 'forearm', 'glove', 'thigh', 'calf', 'boot']
-let loading
-export function suitMesh() {
-  return (loading ??= modelRequest(new URL('./media/descent/marshal.bin', import.meta.url), async (r) =>
-    readSuit(await r.arrayBuffer()),
+// Crew and commuters share the same seven hard points. Fetch those
+// meshes once. Only the low-profile cabin jacket and hood differ.
+let loading, transit, fabric
+function common() {
+  return (fabric ??= modelRequest(new URL('./media/descent/marshal.bin', import.meta.url), (r) =>
+    r.arrayBuffer(),
   ).catch((e) => {
-    loading = null
+    fabric = null
     throw e
   }))
 }
+export function suitMesh() {
+  return (loading ??= common()
+    .then((bytes) => readSuit(bytes))
+    .catch((e) => {
+      fabric = loading = null
+      throw e
+    }))
+}
+export function passengerMesh() {
+  return (transit ??= Promise.all([
+    common(),
+    modelRequest(new URL('./media/descent/passengers.bin', import.meta.url), (r) => r.arrayBuffer()),
+  ])
+    .then(([base, trim]) => readPassengers(base, trim))
+    .catch((e) => {
+      transit = null
+      throw e
+    }))
+}
 
-export function readSuit(bytes) {
+export function readPassengers(base, trim) {
+  const table = new DataView(trim)
+  if (
+    trim.byteLength < 20 ||
+    new TextDecoder().decode(new Uint8Array(trim, 0, 8)) !== 'SWPASS01' ||
+    table.getUint32(8, true) !== 2
+  )
+    throw Error('通勤服清单无效')
+  const a = table.getUint32(12, true),
+    b = table.getUint32(16, true)
+  if (a < 24 || b < 24 || 20 + a + b !== trim.byteLength) throw Error('通勤服缺少部件')
+  return readSuit(base, [null, trim.slice(20, 20 + a), trim.slice(20 + a)])
+}
+export function readSuit(bytes, alternate) {
   const table = new DataView(bytes)
   if (
     bytes.byteLength < 48 ||
@@ -37,7 +72,7 @@ export function readSuit(bytes) {
   for (let part = 0; part < patterns.length; part++) {
     const size = table.getUint32(12 + part * 4, true)
     if (size < 24 || cursor + size > bytes.byteLength) throw Error('地勤服缺少部件')
-    const { layers, wear } = decode(bytes.slice(cursor, cursor + size), null)
+    const { layers, wear } = decode(alternate?.[part] ?? bytes.slice(cursor, cursor + size), null)
     cursor += size
     try {
       if (!wear.length || wear.length !== layers[0].attributes.position.count) throw Error('地勤服材质缺失')
@@ -91,14 +126,17 @@ export function readSuit(bytes) {
   return g
 }
 
-const palettes = [0xff6b1b, 0x17a9ab, 0xffba2f, 0x44aaff]
+const palettes = [0xff6b1b, 0x17a9ab, 0xffba2f, 0x44aaff, 0xf1ad1e, 0x1cb999]
 function suitMaterial(slot, sky) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.114 })
-  const hue = new T.Color(palettes[slot % 4]),
+  const hue = new T.Color(palettes[slot % palettes.length]),
     accent = { value: hue }
   const apron = { value: new T.Vector4() }
+  const wearer = { value: new T.Vector2(1, 0.246) }
   material.userData.apron = apron
+  material.userData.wearer = wearer
   material.onBeforeCompile = (s) => {
+    s.uniforms.wearer = wearer
     s.uniforms.apronLight = apron
     s.uniforms.dye = accent
     s.uniforms.sunAxis = sky?.daylight || { value: new T.Vector3(0.372, 0.686, 0.624) }
@@ -106,7 +144,7 @@ function suitMaterial(slot, sky) {
     s.uniforms.airDome = sky?.upper || { value: new T.Vector3(0.09, 0.257, 0.558) }
     s.uniforms.visorWet = sky?.storm || { value: new T.Vector4() }
     s.vertexShader =
-      'uniform vec4 apronLight; attribute vec3 tag; varying vec3 cover,stitch; varying float lamp;\n' +
+      'uniform vec2 wearer; uniform vec4 apronLight; attribute vec3 tag; varying vec3 cover,stitch; varying float lamp;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncover=tag;stitch=position;')
     s.vertexShader = s.vertexShader.replace(
       '#include <skinning_vertex>',
@@ -116,9 +154,17 @@ function suitMaterial(slot, sky) {
        // skinned position back to that frame as the marshal turns.
        float sn=sin(apronLight.z), cs=cos(apronLight.z);
        mat2 face=mat2(cs,-sn,sn,cs);
-       vec3 cloth=transformed+vec3(.0,.246,.0);
-       cloth.xz=apronLight.xy+face*transformed.xz;
+       vec3 cloth=wearer.x*transformed+vec3(.0,wearer.y,.0);
+       cloth.xz=apronLight.xy+face*cloth.xz;
        lamp=0.;
+       if(wearer.x<.99){
+         // Soft strip lighting in the low-floor section, with a short
+         // falloff in the doorway. It travels with the suspended car.
+         float interior=1.-smoothstep(.93,1.891,cloth.x);
+         vec3 beam=vec3(.566*sign(cloth.x),2.52,clamp(cloth.z,-1.152,1.152))-cloth;
+         beam.xz=beam.xz*face;
+         lamp+=interior*(.26+.74*max(0.,dot(normalize(objectNormal),normalize(beam))))*(.345+.72*apronLight.w);
+       }
        if(apronLight.w>.001){
          for(int panel=0;panel<2;panel++){
             vec3 lightAt=panel==0?vec3(2.746,3.048,-3.784):vec3(4.876,2.913,-3.784);
@@ -126,9 +172,9 @@ function suitMaterial(slot, sky) {
             vec3 ray=lightAt-cloth;
             ray.xz=ray.xz*face;
             float k=1./(1.+dot(ray,ray));
-            lamp+=max(.0,dot(normalize(objectNormal),normalize(ray))+.184)*k;
+            lamp+=max(.0,dot(normalize(objectNormal),normalize(ray))+.184)*k*apronLight.w;
          }
-         lamp*=apronLight.w;
+
        }
    `,
     )
@@ -259,7 +305,7 @@ function cuffTarget(elbow, screen) {
     x = y.clone().cross(z)
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z))
 }
-const readout = cuffTarget(new T.Vector3(-0.807, -0.457, 0.369), new T.Vector3(-0.13, -0.61, -0.795))
+export const readout = cuffTarget(new T.Vector3(-0.807, -0.457, 0.369), new T.Vector3(-0.13, -0.61, -0.795))
 const raised = [1, -1].map((s) =>
   cuffTarget(new T.Vector3(-s * 0.21, -0.899, 0.385), new T.Vector3(0.75, -0.167, s * 0.53)),
 )
@@ -267,6 +313,21 @@ const bend = new T.Quaternion()
 const roll = new T.Quaternion(),
   yAxis = new T.Vector3(0, 1, 0),
   xAxis = new T.Vector3(1, 0, 0)
+// Both suits have the same hip, knee and ankle joints in local metres.
+export function supportLeg(side, height) {
+  const { thigh, calf, foot, offset, rise, flex } = side
+  const drop = height - soleHeight - rise
+  const h = Math.hypot(side.lean, drop)
+  const reach = Math.hypot(h, offset)
+  const knee = -Math.acos((reach ** 2 - hipReach ** 2 - kneeReach ** 2) / (2 * hipReach * kneeReach))
+  const angle =
+    Math.atan2(offset, h) - Math.atan2(kneeReach * Math.sin(knee), hipReach + kneeReach * Math.cos(knee))
+  thigh.rotation.set(angle, 0, Math.atan2(side.lean, drop), 'ZXY')
+  calf.rotation.x = knee
+  foot.quaternion.multiplyQuaternions(thigh.quaternion, calf.quaternion).invert()
+  foot.quaternion.multiply(roll.setFromAxisAngle(yAxis, side.turn))
+  foot.quaternion.multiply(roll.setFromAxisAngle(xAxis, flex))
+}
 export function dutyPose(rig, q) {
   const { mesh, pelvis, spine, head, sides } = rig
   mesh.position.set(q.x, 0.2461, q.z)
@@ -335,19 +396,8 @@ export function dutyPose(rig, q) {
     'YXZ',
   )
   for (const side of sides) {
-    const { s, arm, fore, hand, thigh, calf, foot, offset, rise, flex } = side
-    const drop = height - soleHeight - rise
-    const h = Math.hypot(side.lean, drop)
-    const reach = Math.hypot(h, offset)
-    const knee = -Math.acos((reach ** 2 - hipReach ** 2 - kneeReach ** 2) / (2 * hipReach * kneeReach))
-    const angle =
-      Math.atan2(offset, h) - Math.atan2(kneeReach * Math.sin(knee), hipReach + kneeReach * Math.cos(knee))
-    thigh.rotation.set(angle, 0, Math.atan2(side.lean, drop), 'ZXY')
-    calf.rotation.x = knee
-    foot.quaternion.multiplyQuaternions(thigh.quaternion, calf.quaternion).invert()
-    foot.quaternion.multiply(roll.setFromAxisAngle(yAxis, side.turn))
-    foot.quaternion.multiply(roll.setFromAxisAngle(xAxis, flex))
-
+    const { s, arm, fore, hand } = side
+    supportLeg(side, height)
     const lift = s > 0 ? guide : release
     const inspect = s < 0 ? check : 0
     const hail = Math.sin(phase * 63) * lift
@@ -378,7 +428,7 @@ export function dutyPose(rig, q) {
 
 // One translucent draw for the contact shadows of all eight boots.
 // The sun still uses the articulated mesh in the normal shadow map.
-function soles(group) {
+export function soles(group) {
   const g = new T.PlaneGeometry(0.84, 1.12).rotateX(-Math.PI / 2)
   const m = new T.ShaderMaterial({
     transparent: true,
@@ -483,20 +533,55 @@ export function dutyCamera(bay, state, chart, frame, cam, target, look, tilt, sc
   const h = chart.sites[site].h,
     platform = platforms[bay]
   const swivel = Math.tanh(look)
-  const x = 2.472 + (swivel > 0 ? 1.867 : 0.742) * swivel
-  const z = 2.263 - 0.766 * swivel * swivel
+  const bus = state.service?.find((v) => v.id === site * 2 + 1)
+  const active = bus?.platform?.[bay] ?? platformView(bus, bay, state.riders)
+  const traveller =
+    state.riders?.find((v) => v.bay === bay) || (active > 0 && state.riders?.find((v) => v.bay === -1))
+  const portrait = unit((1.09 - cam.aspect) / 0.649)
+  const wait = traveller ? cubic(unit((traveller.x - 1.58) / 2.35)) : 0
+  const inside = traveller ? cubic(unit((1.973 - traveller.x) / 2.03)) : 0
+  const frameOutside = Math.max(active, wait)
+  const x =
+    2.472 +
+    active * (1.433 + 0.53 * inside) -
+    0.811 * active * wait +
+    0.713 * portrait * wait * (1 - active) +
+    (swivel > 0 ? 1.867 - active * 1.543 : 0.742) * swivel
+  const z =
+    2.263 +
+    wait * 1.022 -
+    active * (0.597 + 0.64 * inside - 0.31 * (traveller?.sit || 0)) -
+    (0.766 - 0.49 * active) * swivel * swivel
   const y = 1.654 + 1.044 * Math.tanh(tilt * 1.96)
   cam.position.set(x, y, z).applyMatrix4(platform)
   const wide = Math.min(1, Math.max(0, (scale - 0.332) / 0.67))
   const compact = screen ? unit((527 - screen) / 154) : 0
-  const portrait = screen ? unit((1.09 - cam.aspect) / 0.649) : 0
   const focus = 0.245 + 0.983 + 0.456 * (1 - wide) - wide * (0.268 * portrait + 0.044 * compact)
-  target.set(q.x - (0.413-0.134*portrait) * wide + swivel * 0.48, focus + 0.47 * Math.tanh(tilt), q.z).applyMatrix4(platform)
+  const follow =
+    1.047 +
+    0.526 * wait +
+    Math.max(0, (traveller?.x ?? 0) - 1.04) * (0.531 + 0.253 * portrait) -
+    inside * 0.722
+  const observer = q.x - (0.413 - 0.134 * portrait) * wide + wait * (4.045 + 0.263 * portrait - q.x)
+  target
+    .set(
+      observer + (follow - observer) * active + swivel * 0.48,
+      focus + 0.47 * Math.tanh(tilt) + active * 0.064,
+      q.z * (1 - active) * (1 - 0.59 * wait) + active * (-0.237 + 0.241 * inside),
+    )
+    .applyMatrix4(platform)
   cam.position.y += h
   target.y += h
   cam.position.applyMatrix4(frame)
   target.applyMatrix4(frame)
   const distance = cam.position.distanceTo(target)
-  const halfFrame = (1.639 + 0.652 * portrait + 0.405 * compact) * Math.min(1.76, scale)
+  const halfFrame =
+    (1.639 +
+      0.209 * frameOutside +
+      0.391 * wait -
+      0.527 * active * inside +
+      0.652 * portrait +
+      0.405 * compact) *
+    Math.min(1.76, scale)
   return Math.max(0.48, Math.min(5.64, (distance * Math.tan((cam.fov * Math.PI) / 360)) / halfFrame))
 }

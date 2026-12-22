@@ -103,6 +103,48 @@ const centres = carAxles.map((row, i) =>
   ),
 )
 
+// A single sliding carriage below the door sill. Recess the rubber
+// grooves so the rib tops and yellow nose agree with the 417mm tread.
+function poweredStep(parent, material) {
+  const plate = new T.BoxGeometry()
+  const position = [],
+    normal = [],
+    color = [],
+    index = []
+  const block = (x, y, z, w, h, d, rgb) => {
+    const base = position.length / 3
+    const { position: p, normal: n } = plate.attributes
+    const tint = new T.Color(rgb)
+    for (let i = 0; i < p.count; i++) {
+      position.push(x + w * p.getX(i), y + h * p.getY(i), z + d * p.getZ(i))
+      normal.push(n.getX(i), n.getY(i), n.getZ(i))
+      color.push(tint.r, tint.g, tint.b)
+    }
+    for (const j of plate.index.array) index.push(base + j)
+  }
+  block(1.252, 0.368, 0, 0.526, 0.069, 1.238, 0x334455)
+  block(1.297, 0.402, 0, 0.402, 0.012, 1.187, 0x181c22)
+  block(1.501, 0.409, 0, 0.05, 0.016, 1.236, 0xffb737)
+  block(1.518, 0.382, 0, 0.016, 0.038, 1.212, 0xffa520)
+  for (let n = 0; n < 13; n++)
+    block(1.113 + n * 0.028, 0.412, 0, 0.017, 0.01, 1.154, n % 3 ? 0x73818a : 0x8c9ca3)
+  for (const sign of [-1, 1]) {
+    block(1.21, 0.402, 0.601 * sign, 0.518, 0.03, 0.05, 0xffb936)
+    block(1.185, 0.326, 0.451 * sign, 0.562, 0.038, 0.062, 0x192830)
+    for (let i = 0; i < 4; i++) block(1.516, 0.352, sign * (0.126 + i * 0.114), 0.006, 0.011, 0.094, 0xffdda8)
+  }
+  plate.dispose()
+  const geometry = new T.BufferGeometry()
+  for (const [k, data] of Object.entries({ position, normal, color }))
+    geometry.setAttribute(k, new T.Float32BufferAttribute(data, 3))
+  geometry.setIndex(index)
+  const mesh = new T.Mesh(geometry, material)
+  mesh.name = 'Sliding tread'
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.visible = false
+  parent.add(mesh)
+  return mesh
+}
 export function carModels(geometry, sky) {
   const body = new T.MeshStandardMaterial({ roughness: 0.492, metalness: 0.24, vertexColors: true })
   const glass = new T.MeshPhysicalMaterial({
@@ -145,6 +187,7 @@ export function carModels(geometry, sky) {
         close.add(panel)
         panels.push(panel)
       }
+    const step = i ? null : poweredStep(close, body)
     const ramp = i ? new T.Group() : null
     if (ramp) {
       ramp.name = 'Loading platform'
@@ -178,6 +221,10 @@ export function carModels(geometry, sky) {
       }
       wheels.instanceMatrix.needsUpdate = true
       const open = q.open || 0
+      if (step) {
+        step.visible = open > 0
+        step.position.x = -0.574 * (1 - Math.min(open / 0.879, 1))
+      }
       if (ramp) {
         ramp.rotation.x = Math.PI * 0.5 * Math.min(1, open / 0.64)
         ramp.position.set(0, 1.087 - 0.837 * Math.max(0, (open - 0.64) / 0.36), 2.559)
@@ -189,6 +236,7 @@ export function carModels(geometry, sky) {
       pose,
       root,
       dispose() {
+        step?.geometry.dispose()
         wheels.dispose()
         display?.dispose()
       },

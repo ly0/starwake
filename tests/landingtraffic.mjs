@@ -60,7 +60,10 @@ await game(
           const staff = messages.self.descent?.crew
           if (staff?.length !== 4 || staff.some((q, i) => q.id !== i + 1 || !Number.isFinite(q.phase)))
             throw Error('missing station attendants')
-          samples.add(JSON.stringify([rows, staff]))
+          const riders = messages.self.descent?.riders
+          if (riders?.length !== 2 || riders.some((q, i) => q.id !== i + 1 || !Number.isFinite(q.phase)))
+            throw Error('missing shuttle passengers')
+          samples.add(JSON.stringify([rows, staff, riders]))
           await new Promise((resume) => setTimeout(resume, 42))
         }
         return [...samples]

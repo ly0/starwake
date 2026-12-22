@@ -10,6 +10,20 @@ export function waitingEase(v) {
   const r = Math.min(1, Math.max(0, v.ticks < 0 ? -v.ticks / 14 : (25 - v.ticks) / 12))
   return r * r * (3 - 2 * r)
 }
+// Blend through the station clock's +1 / -36 change at arrival.
+export function platformView(vehicle, bay, riders) {
+  if (!vehicle?.flow) return 0
+  const call = vehicle.flow[bay]
+  const left = vehicle.boards[bay]
+  // On the 465 tick service the departure clock flips from -1 to
+  // 429. Follow a seated traveller through the window for the next
+  // three seconds, even when the new call is a different reservation.
+  const away = left > 414 && riders?.some((p) => p.bay === -1)
+  if (!call && !away) return 0
+  const v = away ? (left - 414) / 15 : left > 0 ? (47 - left) / 16 : call > 0 ? 1 : -left / 12
+  const s = Math.max(0, Math.min(1, v))
+  return s * s * (3 - 2 * s)
+}
 export function flightBlend(a, b, t) {
   if (!a || a.ref !== b.ref || t >= 1) return { ...b }
   const i = { ...b }
@@ -48,14 +62,19 @@ export function flightBlend(a, b, t) {
       q.turn = prev.turn + headingDelta(next.turn, prev.turn) * t
       q.travel = mix(prev.travel, next.travel, t)
       q.rest = mix(waitingEase(prev), waitingEase(next), t)
+      if (next.flow && next.id % 2)
+        q.platform = next.flow.map((_, i) =>
+          mix(platformView(prev, i, a.riders), platformView(next, i, b.riders), t),
+        )
       q.speed = mix(prev.speed, next.speed, t)
       q.open = q.speed === 0 ? mix(prev.open || 0, next.open || 0, t) : 0
       return q
     })
   }
-  if (b.crew && a.crew) {
-    i.crew = b.crew.map((next) => {
-      const prev = a.crew.find((v) => v.id === next.id)
+  for (const key of ['crew', 'riders']) {
+    if (!b[key] || !a[key]) continue
+    i[key] = b[key].map((next) => {
+      const prev = a[key].find((v) => v.id === next.id)
       if (!prev || Math.abs(headingDelta(next.phase, prev.phase)) > 0.12) return next
       const q = { ...next }
       for (const k of ['turn', 'phase']) q[k] = prev[k] + headingDelta(next[k], prev[k]) * t
@@ -63,6 +82,20 @@ export function flightBlend(a, b, t) {
         const a = prev.pivot || [prev.turn, prev.turn, 0],
           b = next.pivot || [next.turn, next.turn, 0]
         q.pivot = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+      }
+      if (key === 'riders') {
+        // Never drag a planted boot when the animation changes support.
+        // Finish the previous arc exactly at the new footprint. A missing
+        // intermediate update cannot be reconstructed from just one arc.
+        if (Math.abs(headingDelta(next.phase, prev.phase)) > 0.014) return next
+        for (const k of ['x', 'y', 'check', 'sit']) q[k] = mix(prev[k] || 0, next[k] || 0, t)
+        const p = prev.step,
+          n = next.step
+        if (p) {
+          const held = n && n.leg === p.leg && n.from[0] === p.from[0] && n.to[0] === p.to[0]
+          q.step = { ...p, u: mix(p.u, held ? n.u : 1, t) }
+        }
+        return q
       }
       for (const k of ['x', 'z', 'guide', 'clear', 'check', 'stride']) {
         const v = prev[k] || 0,

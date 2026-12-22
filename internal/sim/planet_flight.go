@@ -70,6 +70,7 @@ type nearbyShip struct {
 type descentView struct {
 	landerState
 	Traffic []nearbyShip     `json:"traffic,omitempty"`
+	Riders  []traveller      `json:"riders,omitempty"`
 	Crew    []rampMarshal    `json:"crew,omitempty"`
 	Service []serviceVehicle `json:"service,omitempty"`
 	Life    []wildTrack      `json:"life,omitempty"`
@@ -413,6 +414,7 @@ func (z *sector) publicAir(p *pilot) *descentView {
 	if e.world != nil && z.world != nil {
 		v.Service = e.world.apron(e.At, e.Height, z.world.frame)
 		v.Crew = marshals(v.Service)
+		v.Riders = e.world.passengers(v.Service, z.world.frame)
 	}
 	if e.Height < 6900 && z.biota != nil {
 		v.Life = z.biota.visible(e.At)

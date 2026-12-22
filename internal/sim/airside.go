@@ -23,8 +23,9 @@ type serviceVehicle struct {
 	Open   float64 `json:"open,omitempty"` // door or loading ramp, 0..1
 	// In route order, ticks to arrival, negative during the dwell.
 	// Calculated from the same frame as the doors, including across laps.
-	Boards [4]int `json:"boards"`
-	Brake  bool   `json:"brake,omitempty"`
+	Boards [4]int  `json:"boards"`
+	Flow   [4]int8 `json:"flow"` // +/- passenger number for boarding / leaving at the indicated call
+	Brake  bool    `json:"brake,omitempty"`
 }
 type roadLeg struct {
 	angle, distance float64
@@ -123,6 +124,13 @@ func (line *serviceLine) at(frame uint64, id int) serviceVehicle {
 			} else {
 				q.Boards[i] = int(line.period - delta)
 			}
+			if id%2 == 1 {
+				call := laps % 5
+				if phase >= first+line.dwell {
+					call++
+				}
+				q.Flow[i] = shuttleCall(int(call)*4 + i)
+			}
 			first += line.dwell + segment.duration
 		}
 		d := 0.
@@ -151,6 +159,11 @@ func (line *serviceLine) at(frame uint64, id int) serviceVehicle {
 	panic("apron schedule has no leg")
 }
 
+func (c *descentChart) serviceTime(line, site int, frame uint64) uint64 {
+	id := 2*site + line + 1
+	return frame + uint64(c.Seed+uint32(id)*0x9e3779b9)%scheduled[line].period
+}
+
 func (c *descentChart) apron(at globePoint, h float64, frame uint64) []serviceVehicle {
 	if !c.solid() || h > 3200 {
 		return nil
@@ -164,8 +177,7 @@ func (c *descentChart) apron(at globePoint, h float64, frame uint64) []serviceVe
 		vehicles := make([]serviceVehicle, len(scheduled))
 		for i := range scheduled {
 			id := 2*site + i + 1
-			offset := uint64(c.Seed+uint32(id)*0x9e3779b9) % scheduled[i].period
-			vehicles[i] = scheduled[i].at(frame+offset, id)
+			vehicles[i] = scheduled[i].at(c.serviceTime(i, site, frame), id)
 		}
 		return vehicles
 	}

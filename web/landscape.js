@@ -25,7 +25,7 @@ import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
-import { suitMesh, dutyCamera } from './marshal.js'
+import { suitMesh, dutyCamera, passengerMesh } from './marshal.js'
 import { waysideMesh } from './wayside.js'
 import { hallMesh } from './atrium.js'
 import { roadMesh, servicePose } from './airside.js'
@@ -63,7 +63,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars, suit] =
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars, suit, travellers] =
     await Promise.all([
       groundPictures(c, kin),
       sandpiperMesh(),
@@ -91,6 +91,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       wooded && c.terrain === 0 ? loadRind() : null,
       c.solid ? roadMesh() : null,
       c.solid ? suitMesh() : null,
+      c.solid ? passengerMesh() : null,
     ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -151,7 +152,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
-  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron, suit)
+  const station =
+    port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron, suit, travellers)
   if (station) scene.add(station.root)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
