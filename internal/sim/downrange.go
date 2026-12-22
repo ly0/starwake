@@ -126,7 +126,7 @@ func airChart(b skyBody) *descentChart {
 		c.Samples[i] = fieldPoint{pos, 22 + math.Floor(198*c.seed(201+i))}
 	}
 	c.Samples[0].H = c.Sites[0].H + 18
-	if c.Terrain == 3 || c.Terrain == 2 {
+	if c.Terrain == 3 || c.Terrain == 2 || c.Terrain == 4 {
 		c.surveyValleys()
 	}
 	return c
@@ -261,6 +261,8 @@ func (c *descentChart) faults(h, d float64, p axis3, site int) float64 {
 		elevation = c.highlands(p, site, elevation, d, rise, region, coast, small, fine)
 	} else if c.Terrain == 3 {
 		elevation = c.icefall(p, site, elevation, d, region, coast, small, fine)
+	} else if c.Terrain == 4 {
+		elevation = c.impact(p, site, elevation, d, region, coast, small, fine)
 	} else if c.Terrain == 2 {
 		elevation = c.volcano(p, site, elevation, d, region, coast, small, fine)
 	} else if c.Terrain == 5 {

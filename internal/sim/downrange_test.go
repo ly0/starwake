@@ -37,6 +37,26 @@ func exportTerrainProof(t *testing.T, path string) {
 				}
 				rows = append(rows, []any{at, h, y, r, props})
 			}
+			// Include the old and new apron boundaries and the ramps into
+			// the floor. Compare boulder dimensions at both lips and in valleys.
+			if c.Terrain == 4 {
+				for _, pad := range c.Sites {
+					for i := range 24 {
+						e, n := math.Sincos((float64(i) + .131) * math.Pi / 12)
+						for j, d := range []float64{361.99, 362.01, 364, 366, 368, 369.99, 370.01, 537, 638, 721, 822, 973, 1156.99, 1157.01, 1296, 1544, 2615, 3188, 4544, 6577, 7059.99, 7060.01, 8533, 9718, 11331.99, 11332.01} {
+							at := pad.At.offsetMeters(e*d, n*d, c.Radius)
+							h, level, _ := c.floor(at)
+							var props []solidFeature
+							r := 0.
+							if j == 5 || j == 9 || j == 11 || j == 19 {
+								r = 126
+								c.obstacles(at, r, func(v solidFeature) { props = append(props, v) })
+							}
+							rows = append(rows, []any{at, h, level, r, props})
+						}
+					}
+				}
+			}
 			// Compare both lips of the glacial troughs and their rolling
 			// shoulders. Include the four transitions onto and off the DEM.
 			if c.Terrain == 3 {

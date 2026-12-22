@@ -58,6 +58,8 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 		} else if u > .19 {
 			return solidFeature{}, false
 		}
+	} else if c.Terrain == 4 {
+		return c.ejectaBlock(at, p, k, u, v)
 	} else if c.Terrain == 3 {
 		return c.iceFront(at, p, k, u, v)
 	} else if c.Terrain == 2 {

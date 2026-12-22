@@ -122,9 +122,11 @@ function paint(c, frame, x, z, a, i) {
   a[i + 1] = R * (scale - 1)
   a[i + 2] = z * scale
   a[i + 3] = h - hit.water
-  a[i + 4] = rockNoise(seed + 28, px, py, pz, 349)
+  // Airless ground needs no forest density. Reuse its two masks
+  // for the ejecta and terrace streaks sampled at this very post.
+  a[i + 4] = c.terrain === 4 ? hit.ash : rockNoise(seed + 28, px, py, pz, 349)
   a[i + 5] = rockNoise(seed + 210, px, py, pz, 970)
-  a[i + 6] = rockNoise(seed + 70, px, py, pz, 76)
+  a[i + 6] = rockNoise(seed + 70, px, py, pz, 76) + (hit.lines || 0) * 0.834
 }
 
 // Two guard posts give matching central differences at every possible seam,

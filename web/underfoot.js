@@ -276,16 +276,38 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
      scanned=rind.tilt;
      rough=rind.rough;
   }else if(kind==4.){
-     pigment=mix(vec3(.257,.246,.242),vec3(.55,.547,.546),smoothstep(-.29,.86,bed.z*.68+longWave));
-     pigment=mix(pigment,crag*.72,chalk);
-     pigment*=.47+.65*stones;
+     // A recent excavation exposes cool, high-reflectance material.
+     // Older deposits on the floor and at the foot of the cliffs are
+     // darker. The mask comes from the same impact that cut the mesh.
+     float brim=smoothstep(.018,.908,bed.y+.141*(veins-.44)+.071*bed.w);
+     float glass=smoothstep(.043,.574,-bed.y-.082*(w-.47));
+     float shelf=smoothstep(276.,1046.,h+bed.z*208.-111.*bed.w);
+     float faceWeight=smoothstep(.034,.298,slope+.029*bed.w+.013*(w-.5));
+     float gritBand=.54*bed.z+.67*bed.w+.34*line+.12*(longWave-.5);
+     // Breccia runs diagonally through the escarpment in broad, broken
+     // ledges. Sample both sides on a cliff; a single top projection
+     // stretches badly where the inner crater wall becomes vertical.
+     vec3 pt=(spot+vec3(17.*bed.w,11.*bed.z,14.*bed.y))*.00189;
+     pt.xz=stoneTurn*pt.xz;
+     vec3 scar1=texture2D(rockMap,pt.zy,1.18).rgb;
+     vec3 scar2=texture2D(rockMap,pt.xy,1.18).rgb;
+     vec3 plates=scar1*cliff.x+scar2*cliff.z+deposit*cliff.y;
+     float fall=.39*cuts.b+.46*plates.b+.15*veins;
+     float seam=smoothstep(.079,.316,plates.g*.74+joint*.32+.035*bed.w);
+     float face=.29*line+.36*(veins-.52)+.34*bed.w+.89*(plates.r-.5);
+     float scar=smoothstep(.016,.887,.61+.38*gritBand+.68*face-.43*seam);
+     vec3 mare=mix(vec3(.207,.22,.256),vec3(.397,.404,.435),smoothstep(-.95,.98,gritBand+.06*longWave));
+     vec3 ledge=mix(vec3(.174,.188,.213),vec3(.483,.509,.546),scar);
+     ledge*=1.08+.35*(plates.r-.5)+.143*line+.158*(veins-.49)-.21*seam;
+     vec3 ash=mix(mare,mare*1.23,shelf);
+     ash*=.974+.238*(stones-.57)+.132*line-.169*joint-.082*glass;
+     ash=mix(ash,ledge,.843*faceWeight);
+     ash=mix(ash,vec3(.542,.558,.586)*(.91+.228*(fall-.25)+.157*line-.137*joint),brim*.82);
+     pigment=ash;
      #ifdef BEDROCK
        vec3 eye=groundAxes*normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
-       Mineral dust=lunarSoil(spot,n,cliff,eye,.57*talus+.43*veins,.56*w+.44*longWave,grit,length(vViewPosition));
-       vec3 ash=mix(vec3(.341,.336,.339),vec3(.533,.521,.502),smoothstep(-.26,.93,bed.z*.67+longWave));
-       ash*=.79+.38*stones+.102*line-.254*joint;
-       ash=mix(ash,crag*.841,chalk*.77);
-       pigment=mix(pigment,ash*dust.color,.92);
+       Mineral dust=lunarSoil(spot,n,cliff,eye,.51*talus+.37*veins+.21*brim,.41*w+.22*longWave+.34*fall,grit,length(vViewPosition));
+       pigment*=dust.color;
        scanned=dust.tilt;
        rough=dust.rough;
      #endif

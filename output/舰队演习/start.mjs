@@ -17,10 +17,10 @@ try{
       await room.switchTo(1)
       await room.switchTo(22)
       if(room.live.wing.seats.length!==15)throw Error('僚舰报到异常')
-      console.log('星潮 0.356.0 · 26 项演习，单人与 16 人临时机库启动正常。')
+      console.log('星潮 0.357.0 · 26 项演习，单人与 16 人临时机库启动正常。')
     }finally{await finish()}
   }else{
-    console.log('星潮 · 舰队演习    0.356.0')
+    console.log('星潮 · 舰队演习    0.357.0')
     console.log('临时角色及报酬只在本场有效。请保留此窗口，按 Control + C 可结束。')
     console.log('仅本机本次有效的演习入口，请勿分享')
     console.log(room.link)

@@ -17,6 +17,10 @@ export async function makeDistrict({
   spacing,
   datum,
   grade,
+  centerX = (cols - 1) / 2,
+  centerY = (rows - 1) / 2,
+  heightScale = 1,
+  credit = 'USGS 3DEP',
 }) {
   const path = process.argv[2],
     dest = process.argv[3] || process.cwd()
@@ -37,8 +41,9 @@ export async function makeDistrict({
       let sum = 0
       for (let j = 0; j < 3; j++) {
         for (let i = 0; i < 3; i++) {
-          const u = (cols - 1) / 2 + (x - 511.5 + (i - 1) / 3) * (spacing / east)
-          const v = (rows - 1) / 2 + (y - 511.5 + (j - 1) / 3) * (spacing / north)
+          const u = centerX + (x - 511.5 + (i - 1) / 3) * (spacing / east)
+          const v = centerY + (y - 511.5 + (j - 1) / 3) * (spacing / north)
+          assert(u >= 0 && v >= 0 && u < cols - 1 && v < rows - 1)
           const k = Math.floor(v) * cols + Math.floor(u)
           const a = u % 1
           sum += mix(mix(source[k], source[k + 1], a), mix(source[k + cols], source[k + cols + 1], a), v % 1)
@@ -49,7 +54,7 @@ export async function makeDistrict({
     }
   // Keep the metre scale. Fold opposite edges through a 256-cell strip.
   function delta(x, y) {
-    return base[index(x, y)] - datum
+    return (base[index(x, y)] - datum) * heightScale
   }
   const field = new Float64Array(width * width)
   for (let y = 0; y < width; y++)
@@ -117,7 +122,7 @@ export async function makeDistrict({
       last = value
     }
   }
-  const module = `// Generated from USGS 3DEP with tools/${name}.mjs.
+  const module = `// Generated from ${credit} with tools/${name}.mjs.
 // Sixteenths of a metre. Decoded field SHA-256 ${digest}
 let values
 export function ${getter}(){

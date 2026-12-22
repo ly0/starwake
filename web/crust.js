@@ -4,6 +4,7 @@
 import { reliefField as alpine } from './cirques.js'
 import { mesaField } from './mesas.js'
 import { iceField } from './icefall.js'
+import { polarField } from './shackleton.js'
 import { craterField } from './caldera.js'
 import {
   tau,
@@ -130,6 +131,192 @@ function incise(arms, h, e, n, apron, coast, small, fine, high, grain, patch, sc
   }
   return h
 }
+// Three families of secondary impacts. The lip flattens into its own
+// floor and decays completely before the boundary of the host cell.
+// Positions and dimensions are metres in the district's tangent plane.
+function pock(seed, x, y, pitch, hit) {
+  const u = x / pitch
+  const v = y / pitch
+  const i = floor(u)
+  const j = floor(v)
+  const k = seed + imul(i, 0x1f123bb5) + imul(j, 0x6ad75239)
+  const dx = u - i - 0.5 - 0.122 * jitter(k)
+  const dy = v - j - 0.5 - 0.118 * jitter(k + 5)
+  const r = 0.154 + 0.092 * jitter(k + 11)
+  const q = dx * dx + dy * dy
+  if (q >= 2.25 * r * r) return 0
+  const dist = sqrt(q) / r
+  const age = 0.646 + 0.345 * jitter(k + 14)
+  const lip = 0.088 + 0.035 * jitter(k + 17)
+  const debt = 0.224 + 0.091 * jitter(k + 21)
+  const bowl = 1 - smooth((dist - 0.184) / 0.768)
+  const rim = smooth((dist - 0.699) / 0.27) * (1 - smooth((dist - 0.969) / 0.528))
+  if (hit) hit.ash += age * min(1, pitch * 0.004) * (0.537 * rim - 0.189 * bowl)
+  return pitch * r * age * (lip * rim - debt * bowl)
+}
+// Two main strings of blocks and a weaker interrupted fan across the rim.
+// Keep each ray's physical width in the crater's own frame, even where
+// the bearing crosses the seam of a longitude tile.
+function rays(seed, x, y) {
+  const r = sqrt(x * x + y * y)
+  if (r < 0.611 || r > 3.21) return 0
+  const wobble = joints(seed + 1936, x * 3.83, y * 3.83) * 0.039
+  const first = abs(0.832 * x + 0.554 * y + wobble + 0.076)
+  const second = abs(0.166 * x - 0.986 * y + wobble - 0.012)
+  const fan = abs(0.481 * x - 0.876 * y - wobble - 0.194)
+  const lead = (1 - smooth((first - 0.039) / (0.078 + 0.084 * r))) * smooth((y + 0.3) * 2.71)
+  const tail = (1 - smooth((second - 0.028) / (0.063 + 0.044 * r))) * smooth((0.27 - x) * 3.34)
+  const scattering = (1 - smooth((fan - 0.013) / (0.069 + 0.036 * r))) * smooth((x + 0.43) * 2.92)
+  const damping = smooth((r - 0.611) / 0.334) * (1 - smooth((r - 1.07) / 2.14))
+  return damping * min(1, lead + tail * 0.796 + scattering * 0.706)
+}
+// Only obstacle candidates call this extra projection. In a terrain
+// sample the same local coordinates are already needed to cut the bowl.
+function ejecta(seed, site, e, n) {
+  const course = (((seed >>> 9) & 31) + 9 * site + 17.5) * 0.19634954084936207
+  const scale = 159 + 3 * ((seed >>> 16) & 15)
+  const x = (e * sin(course) + n * cos(course) - 822) / scale
+  const y = (e * cos(course) - n * sin(course)) / scale
+  const lip = 1 - smooth((abs(sqrt(x * x + y * y) - 1.075) - 0.031) / 0.263)
+  return max(lip * 0.673, rays(seed, x, y))
+}
+// The closest satellite crater in the survey sequence. Its lip, two
+// fallen shelves and smaller scours all refer to the same oblique axis.
+// Keep the rim discontinuous where impacts overlap; fade the ejecta to
+// zero before it reaches either the unmodified apron or district edge.
+function shell(seed, site, e, n, grainLine, high, grain, hit) {
+  const course = (((seed >>> 9) & 31) + 9 * site + 17.5) * 0.19634954084936207
+  const axis = e * sin(course) + n * cos(course)
+  if (axis < 174 || axis > 1455) return 0
+  const wing = e * cos(course) - n * sin(course)
+  if (wing > 603 || wing < -635) return 0
+  const scale = 159 + 3 * ((seed >>> 16) & 15)
+  const u = (axis - 822) / scale
+  const v = wing / scale
+  const x = u + 0.023 * v + 0.011 * grainLine + 0.006 * high
+  const y = v * 1.034 + 0.007 * high + 0.013 * grainLine
+  const q = x * x + y * y
+  const r = sqrt(q)
+  const east = x / max(0.33, r)
+  const north = y / max(0.33, r)
+  const flutes = joints(
+    seed + 1917,
+    east * 3.728 + grainLine * 0.32 + x * 0.451,
+    north * 3.73 + high * 0.279 + y * 0.692,
+  )
+  const rill = joints(seed + 1918, east * 12.34 + north * 0.93 + v * 3.221, north * 12.27 + u * 2.824)
+  const spur = rays(seed, u, v)
+  const wall = r - 0.018 * flutes - 0.008 * rill
+  const halo = 1 - smooth((wall - 0.89) / 1.86)
+  const bound =
+    smooth((axis - 210) / 201) * (1 - smooth((axis - 1288) / 121)) * (1 - smooth((abs(wing) - 449) / 99))
+  const carve = smooth((wall - 0.284) / 0.764)
+  const bowl = (1 - carve) * 0.67 + (1 - smooth((wall - 0.15) / 0.852)) * 0.33
+  const shelf = smooth((wall - 0.53) / 0.088) * (1 - smooth((wall - 0.632) / 0.084))
+  const lip = smooth((wall - 0.79) / 0.219) * (1 - smooth((wall - 1.009) / 0.309))
+  const skirt = smooth((wall - 0.91) / 0.194) * (1 - smooth((wall - 1.023) / 0.797))
+  const fresh = 0.721 + 0.209 * flutes + 0.057 * rill - 0.164 * north
+  const ramp = 0.113 + 0.054 * north + 0.079 * flutes
+  const main =
+    scale *
+    (0.108 * lip * fresh +
+      0.018 * skirt +
+      (0.012 * spur + 0.006 * rill + 0.008 * grainLine) * halo * smooth((wall - 0.45) / 0.52) -
+      0.382 * bowl +
+      shelf * ramp * 0.139)
+  const dx = x - 0.491
+  const dy = y + 1.33
+  const cut = sqrt(dx * dx + dy * dy)
+  const flank = smooth((cut - 0.218) / 0.087) * (1 - smooth((cut - 0.305) / 0.127))
+  const gouge = 1 - smooth((cut - 0.044) / 0.268)
+  const secondary = scale * (0.031 * flank - 0.081 * gouge)
+  const sliver = smooth((wall - 0.66) / 0.418) * halo
+  if (hit)
+    hit.ash =
+      bound *
+      (lip * 0.719 +
+        skirt * 0.346 +
+        spur * 1.121 +
+        sliver * (0.156 + 0.25 * flutes + 0.146 * rill) +
+        flank * 0.641 -
+        gouge * 0.427 -
+        bowl * 0.147)
+  return bound * (main + secondary + grain * 1.047 * halo)
+}
+function impact(c, site, e, n, d, old, region, coast, small, fine, high, grain, hit) {
+  const seed = c.seed
+  const ax = [455, 581, 521][site] + ((seed & 15) - 7.5) * 1.9
+  const ay = [468, 462, 597][site] + (((seed >>> 5) & 15) - 7.5) * 1.5
+  const turn = (((((seed >>> 15) % 24) + 7 * site) % 24) + 0.849) * 0.2617993877991494
+  const along = e * sin(turn) + n * cos(turn)
+  const across = e * cos(turn) - n * sin(turn)
+  const patch = joints(seed + 1901, 0.00371 * along - 0.0021 * across, 0.00431 * across)
+  const grainLine = joints(seed + 1902, 0.0134 * along, 0.0115 * across + along * 0.0167)
+  const x = ax + 0.0504 * along + region * 3.45 + small * 1.44 + patch * 0.268
+  const y = ay + 0.0504 * across + coast * 4.76 + fine * 0.67 + grainLine * 0.083
+  const grid = polarField()
+  const sample = cirque(x, y, grid)
+  // At the scale of a landing zone the inner escarpment has lost
+  // most of its smaller impacts to mass wasting. Read the regional
+  // grade independently of the much steeper slopes of the new bowls.
+  const gx = cirque(x + 1.86, y, grid) - cirque(x - 1.86, y, grid)
+  const gy = cirque(x, y + 1.86, grid) - cirque(x, y - 1.86, grid)
+  const scarp = smooth((gx * gx + gy * gy - 322) / 3458)
+  const apron = c.chart.sites[site].h
+  const dx = x - 524
+  const dy = y - 498
+  const radius = sqrt(dx * dx + dy * dy)
+  const out = smooth((radius - 122) / 113)
+  const flank = smooth((radius - 68) / 88) * (1 - smooth((radius - 204) / 64))
+  const radial = 4381 / max(2271, radius * 19.841)
+  const spray = joints(seed + 1904, dx * radial * 0.084 + coast * 0.55, dy * radial * 0.089 + small * 0.225)
+  const plane = sample + 1042 + small * 32 + fine * 10 + high * 2.74 + grain * 0.517
+  const facet = smooth((0.416 * spray + 0.521 * patch + 0.071 * high + 0.023 * grain) / 0.387)
+  const slip = scarp * (14.8 * facet + 4.34 * grainLine + 2.16 * high)
+  const grooves = flank * (36.2 * spray + 12.98 * patch + 4.28 * grainLine) + slip
+  const cut = incise(
+    c.valleys[site],
+    plane + grooves,
+    e,
+    n,
+    apron,
+    coast,
+    small,
+    fine,
+    high,
+    grain,
+    0.29 * patch,
+    0.42 * grainLine,
+    14 * spray,
+  )
+  const near = shell(seed, site, e, n, grainLine, high, grain, hit)
+  const large = pock(
+    seed + 1913,
+    along + 51 * region + 14 * small + 508,
+    across + 28 * coast + 3 * fine + 131,
+    927,
+    hit,
+  )
+  const next = pock(seed + 1914, across + 2 * high - 32, along + small * 24 - 2 * grain + 67, 188, hit)
+  const tiny = pock(
+    seed + 1915,
+    along * 0.798 - across * 0.602 + 27,
+    across * 0.798 + along * 0.602 + 14,
+    46,
+    hit,
+  )
+  const survival = 1 - 0.793 * scarp
+  const floorBed = cut + survival * ((large + next) * (0.862 + 0.246 * out) + tiny) + 0.642 * grainLine
+  const blend = smooth((d - 362) / 795) * (1 - smooth((d - 7060) / 4272))
+  const floorMask = smooth((d - 362) / 287) * (1 - smooth((d - 1587) / 466))
+  if (hit) {
+    hit.ash *= max(0.89 * floorMask, blend) * mix(1, survival, smooth((d - 1465) / 373))
+    hit.lines =
+      blend * (flank * (spray * 0.642 + patch * 0.343) + grainLine * 0.264 + scarp * (0.64 * facet - 0.211))
+  }
+  return mix(old, max(19, floorBed), blend) + near * floorMask
+}
+
 function icefall(arms, seed, site, e, n, apron, old, d, high, grain, region, coast, small, fine) {
   const at = iceAxes[((seed & 7) + site) % 8]
   const ax = at[0] + ((seed & 31) - 15.5) * 1.14,
@@ -226,7 +413,7 @@ function basin(seed, u, v, old, d, high, grain, region, coast, small, fine) {
   const arid = mix(bank, floorWash, smooth((d - 629) / 1051))
   return mix(old, arid, extent)
 }
-const { sin, abs, sqrt, floor, PI, imul, min, max } = Math
+const { sin, cos, abs, sqrt, floor, PI, imul, min, max } = Math
 const desertBasinStart = 117
 
 const X = 0x9e3779b9,
@@ -472,16 +659,17 @@ export class Crust {
     this.liquid = [0, 2, 7].includes(this.terrain)
     this.solid = ![1, 6].includes(this.terrain) && !chart.broken
     this.stoneAxes =
-      (this.terrain === 3 || this.terrain === 5 || this.liquid) && chart.sites.map((b) => basis(b.at))
+      (this.terrain === 3 || this.terrain === 4 || this.terrain === 5 || this.liquid) &&
+      chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
-    if (this.terrain === 3 || this.terrain === 2) this.valleys = surveyValleys(this)
+    if (this.terrain === 3 || this.terrain === 2 || this.terrain === 4) this.valleys = surveyValleys(this)
     if (chart.streams?.length) {
       this.channels = []
       for (const r of chart.streams) this.channels[r.site] = reach(chart, r)
     }
   }
-  faults(h, d, x, y, z, site) {
+  faults(h, d, x, y, z, site, hit) {
     const s = this.seed
     const region = rockNoise(s + 41, x, y, z, 1871)
     const coast = rockNoise(s + 42, x, y, z, 827)
@@ -505,9 +693,12 @@ export class Crust {
     const scale = [971, 0, 1270, 1270, 620, 923, 0, 1577][this.terrain]
     // Preserve the dry apron, survey track and first shoreline. Blend
     // the glacial district into the global spherical relief at its rim.
-    if (this.liquid || this.terrain === 3 || this.terrain === 5) {
+    if (this.liquid || this.terrain === 3 || this.terrain === 4 || this.terrain === 5) {
       const old = h + rise * scale * relief
-      if (d <= (this.terrain === 5 ? 346 : this.terrain === 3 ? 358 : 370) || d >= 11434)
+      if (
+        d <= (this.terrain === 5 ? 346 : this.terrain === 3 ? 358 : this.terrain === 4 ? 362 : 370) ||
+        d >= 11434
+      )
         return min(2690, old)
       const frame = this.stoneAxes[site]
       const a = frame.e,
@@ -515,6 +706,12 @@ export class Crust {
         r = this.pads[site]
       const e = (x - r[0]) * a[0] + (y - r[1]) * a[1] + (z - r[2]) * a[2]
       const n = (x - r[0]) * b[0] + (y - r[1]) * b[1] + (z - r[2]) * b[2]
+      if (this.terrain === 4) {
+        if (d <= 362 || d >= 11332) return min(2690, old)
+        const high = rockNoise(s + 1905, x, y, z, 38.91)
+        const grain = rockNoise(s + 1906, x, y, z, 9.67)
+        return min(2690, impact(this, site, e, n, d, old, region, coast, small, fine, high, grain, hit))
+      }
       if (this.terrain === 2) {
         if (d >= 11285) return min(2690, old)
         const high = rockNoise(s + 1614, x, y, z, 36.75)
@@ -583,7 +780,13 @@ export class Crust {
   }
   height(x, y, z, footprint = 0, hit) {
     let bed
-    if (hit) hit.water = 0
+    if (hit) {
+      hit.water = 0
+      if (this.terrain === 4) {
+        hit.ash = 0
+        hit.lines = 0
+      }
+    }
     let h = rockDepth(this.seed, this.terrain, x, y, z, this.R, footprint)
     for (let i = 0; i < 3; i++) {
       const f = nearSquared(this.pads[i], x, y, z)
@@ -592,7 +795,7 @@ export class Crust {
       const d = sqrt(f),
         around = this.chart.sites[i].h
       if (d > 2650) {
-        h = this.faults(h, d, x, y, z, i)
+        h = this.faults(h, d, x, y, z, i, hit)
         continue
       }
       if (this.terrain === 0) h = mix(h, -95 + min(51, h * 0.32), 1 - smooth((d - 1320) / 1330))
@@ -601,7 +804,7 @@ export class Crust {
       h = mix(h, around + corrugation * smooth((d - 122) / 374), 1 - smooth((d - 209) / 1190))
       h = mix(h, around, 1 - smooth((d - 104) / 106))
       // The dry basin starts inside the 348 m shoreline used by islands.
-      if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z, i)
+      if (d > 348 || (this.terrain === 5 && d > desertBasinStart)) h = this.faults(h, d, x, y, z, i, hit)
     }
     for (let i = 0; i < 5; i++) {
       const f = nearSquared(this.cores[i], x, y, z)
@@ -677,6 +880,39 @@ function feature(c, p, k) {
       rise = 18 + b * 31
       width = 8.8 + 5.1 * b
     } else if (a > 0.19) return
+  } else if (c.terrain === 4) {
+    // Keep the operating apron intact. Farther out, groups lie along
+    // the outer lip and the same bright rays used by the ground shader.
+    if (a > 0.79) return
+    let facing = 0
+    for (let i = 0; i < 3; i++) {
+      const u = c.pads[i]
+      const sq = nearSquared(u, ...v)
+      if (sq >= 1580 * 1580) continue
+      if (sq <= 362 * 362) {
+        if (a > 0.235) return
+        return { at: p, kind: 0, h: c.height(...v), rise, width, salt: k }
+      }
+      const { e, n } = c.stoneAxes[i]
+      const x = v[0] - u[0],
+        y = v[1] - u[1],
+        z = v[2] - u[2]
+      facing = ejecta(c.seed, i, x * e[0] + y * e[1] + z * e[2], x * n[0] + y * n[1] + z * n[2])
+      break
+    }
+    const band = rockNoise(c.seed + 1937, ...v, 227)
+    const chip = rockNoise(c.seed + 1938, ...v, 58)
+    const loose = smooth((0.691 * band + 0.677 * chip - 0.096) / 0.487)
+    const bank = max(facing, 0.423 * loose)
+    if (a > 0.018 + 0.77 * bank) return
+    const scale = 0.372 + 0.773 * bank
+    rise = (2.3 + 9.7 * b * b) * scale
+    width = min(15.65, rise * (1.063 + 0.215 * jitter(k + 845)))
+    h = c.height(...v)
+    const across = min(10, width)
+    const dx = c.at(offsetPoint(p, across, 0, c.R)) - h
+    const dz = c.at(offsetPoint(p, 0, across, c.R)) - h
+    if (dx * dx + dz * dz > across * across * (0.336 + 0.227 * bank)) return
   } else if (c.terrain === 3) {
     // Long pressure fronts interrupted by pockets of gentler ice.
     // Evaluate on the sphere, including the join at the antimeridian.
