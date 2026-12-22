@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>追着水花看一段浅滩</h2><p>从水花的方向看出水流迎上哪一面石壁。</p></div>${linkArrow(guide('bowwave-388'),'细看浅滩的水花')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>浅滩上磨圆的青石</h2><p>借斜光辨认浅滩青石的裂缝和水痕。</p></div>${linkArrow(guide('cobble-389'),'找浅滩上的圆石')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

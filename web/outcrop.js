@@ -1,6 +1,7 @@
 // All measurements are fractions of the footprint and height of one
 // surveyed feature. Each nearer mesh starts with the same triangles as
 // the previous one. Only the smaller fragments have a retreat point.
+import { waterWorn } from './cobble.js'
 import { mineralTiles } from './bedrock.js'
 import { brash } from './brash.js'
 import { hoodoos } from './hoodoos.js'
@@ -175,7 +176,7 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
       const relief = (p[i + 1] - horizon) / size
       // Water-worn shoulders. Broaden the top of the buried scan and
       // transform its normals by the inverse derivative of the profile.
-      const swell = stream && !layer && relief > 0 ? [0.67, 0.382, 0.748, 0.591][variety % 4] : 0
+      const swell = stream && burial && !layer && relief > 0 ? [0.67, 0.382, 0.748, 0.591][variety % 4] : 0
       const y = relief * (1 + swell * (1 - relief))
       points.push(x + (co * p[i] + si * p[i + 2]) * xScale, y * h, z + (co * p[i + 2] - si * p[i]) * xScale)
       const nx = ((co * n[i] + si * n[i + 2]) * radius) / w,
@@ -359,7 +360,8 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
       sculpt(scans[3 * [1, 0, 4, 6][style] + 1], 0.16)
     } else if (scans && kind === 0) {
       // Only slots 8..13 are mossy rock scans. The last pair are wood.
-      sculpt(scans[8 + (stream ? [1, 4, 3, 0] : [3, 0, 2, 5])[style]])
+      const scan = scans[8 + (stream ? [1, 4, 3, 0] : [3, 0, 2, 5])[style]]
+      sculpt(stream ? waterWorn(scan, style) : scan)
     } else {
       block(
         7,

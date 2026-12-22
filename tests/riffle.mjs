@@ -115,12 +115,12 @@ for (let variety = 4; variety < 8; variety++) {
     const g = outcrop(new Crust(samples[0].chart), 0, lod, variety, stones)
     const p = g.attributes.position,
       n = g.attributes.normal
-    const shell = Array.from(p.array.slice(0, 236 * 9))
+    const shell = Array.from(p.array.slice(0, 1280 * 9))
     if (expected) assert.deepEqual(shell, expected)
     expected = shell
     let max = -Infinity,
       min = Infinity
-    for (let i = 0; i < 236 * 3; i++) {
+    for (let i = 0; i < 1280 * 3; i++) {
       max = Math.max(max, p.getY(i))
       min = Math.min(min, p.getY(i))
       assert(Math.hypot(p.getX(i), p.getZ(i)) < 1.00001)
