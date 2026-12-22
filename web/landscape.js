@@ -25,6 +25,7 @@ import { groundCourse } from './downlook.js'
 import { eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
 import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
+import { fanFootprints, washGroup } from './downwash.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
@@ -66,6 +67,9 @@ export async function landscape(canvas, chart, kin, quality) {
     sky = new T.Scene()
   const backdrop = airLight(c, assets)
   const U = backdrop.uniforms
+  const fleet = washGroup()
+  const { local: field, spread } = fleet
+  Object.assign(U, spread)
   const skyAt = localWeather(chart)
   const observerSky = localWeather(chart)
   let currentSky
@@ -77,7 +81,7 @@ export async function landscape(canvas, chart, kin, quality) {
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
-  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry)
+  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
@@ -98,7 +102,7 @@ export async function landscape(canvas, chart, kin, quality) {
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
   const craft = sandpiper(hull, chart, assets.grain, station?.wash, U)
   ring.shade?.track(light, craft.node)
-  const effects = airglow(c, craft)
+  const effects = airglow(c, craft, fleet, U)
   scene.add(craft.node, light.target, effects.root)
   const habitats = specs ? herd(c, specs) : null
   if (habitats) scene.add(habitats.root)
@@ -517,6 +521,7 @@ export async function landscape(canvas, chart, kin, quality) {
     ambient.color.set(0xdce8ff).lerp(underCloud, cover)
     const frame = basis(a)
     actor(craft, state, frame, h, t)
+    fanFootprints(c, craft, state, field, !!follow)
     const visible = new Set()
     wing.begin()
     for (const link of state.traffic || []) {
@@ -536,6 +541,7 @@ export async function landscape(canvas, chart, kin, quality) {
       visible.add(link.key)
     }
     wing.finish()
+    fleet.update(c, state, t, state.traffic, peers, !!follow)
     for (const [key, other] of peers)
       if (!visible.has(key)) {
         scene.remove(other.node)
@@ -549,7 +555,7 @@ export async function landscape(canvas, chart, kin, quality) {
     if (!prepared && ring.ready() && h > reliefCeiling) compileGround()
     // Weather attenuates the scene's shadow strength for this pass only.
     const strength = light.shadow.intensity
-    const writeWater = !!(ring.surface && rain?.root.visible && !follow)
+    const writeWater = !!(ring.surface && (rain?.root.visible || spread.jetCount.value > 0) && !follow)
     const depth = writeWater && ring.surface.material.depthWrite
     try {
       light.shadow.intensity = strength * (1 - 0.73 * cover * U.flurry.value.z)

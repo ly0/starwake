@@ -1,4 +1,5 @@
 import { frost } from './snowfall.js'
+import { washInputs, washGroup, bendStalk } from './downwash.js'
 import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
@@ -7,7 +8,15 @@ import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
-export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
+export function groundCover(
+  c,
+  gl,
+  data,
+  center,
+  storm = { value: new T.Vector4(0, 0, 0, 0) },
+  flurry,
+  field = washGroup().spread,
+) {
   const g = grassTuft(c.seed),
     map = seedGrass(c.seed),
     m = new T.MeshLambertMaterial({
@@ -23,6 +32,7 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   const wind = { value: 0 }
   m.onBeforeCompile = (s) => {
     frost(s, flurry, 'grass')
+    Object.assign(s.uniforms, field)
     s.uniforms.breeze = wind
     s.uniforms.showers = storm
     s.fragmentShader = s.fragmentShader.replace(
@@ -54,6 +64,7 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
     `,
       )
     s.vertexShader =
+      washInputs +
       'uniform float breeze;\nuniform vec4 showers;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
@@ -63,6 +74,9 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
        float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
        transformed.x+=max(0.,position.y)*max(0.,position.y)*(lean*.105+showers.x*(.074+.163*lean));
        vec3 base=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+       float tip=max(0.,position.y);
+       vec3 anchor=base;
+       ${bendStalk}
        transformed*=smoothstep(4.5,12.,max(length(base.xz),abs(base.y)*.608));
        transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
        transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
@@ -74,7 +88,7 @@ export function groundCover(c, gl, data, center, storm = { value: new T.Vector4(
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const live = meadowPlants(c, wind, storm, flurry)
+  const live = meadowPlants(c, wind, storm, flurry, field)
   mesh.add(live.root)
   const floor = data && forestFloor(c, gl, data, center, storm, flurry)
   if (floor) mesh.add(floor.group)

@@ -1,6 +1,7 @@
 // Near field in small patches. The survey owns the outer set of roots.
 // Each new blade group samples the same two-metre triangle under its own
 // base, including the thin strip on the other side of a tile boundary.
+import { washInputs, washGroup, bendStalk } from './downwash.js'
 import { frost } from './snowfall.js'
 import * as T from 'three'
 import { jitter } from './crust.js'
@@ -25,16 +26,19 @@ const placement = `
   transformed.x+=tip*tip*((.15+gust*.173)*rattle+.257*gust);
   transformed.z+=tip*tip*(.082*cos(phase*1.61)+gust*.09);
   transformed.y-=tip*tip*gust*.101;
+  ${bendStalk}
   transformed*=w;
 `
 
-function surfaces(wind, storm, flurry) {
+function surfaces(wind, storm, flurry, field) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const depth = new T.MeshDepthMaterial({ side: T.DoubleSide, depthPacking: T.RGBADepthPacking })
   function bend(s) {
+    Object.assign(s.uniforms, field)
     s.uniforms.breeze = wind
     s.uniforms.showers = storm
     s.vertexShader =
+      washInputs +
       'uniform float breeze;uniform vec4 showers;\n' +
       s.vertexShader.replace('#include <begin_vertex>', placement)
   }
@@ -69,10 +73,10 @@ function surfaces(wind, storm, flurry) {
   return { m, depth }
 }
 
-export function meadowPlants(c, wind, storm, flurry) {
+export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread) {
   const root = new T.Group()
   root.name = 'Grass blades'
-  const { m, depth } = surfaces(wind, storm, flurry)
+  const { m, depth } = surfaces(wind, storm, flurry, field)
   // With the guard narrower than half a tile the near field can
   // touch at most two neighbouring columns and rows. Keep their
   // local translations unchanged as the aircraft moves between them.

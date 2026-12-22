@@ -1,7 +1,8 @@
 // Engine wash and sensor fan share the floating, metre-scale
 // tangent scene. No interaction or survey completion is inferred here.
 import * as T from 'three'
-import { smooth, saturate, basis, jitter, tau } from './crust.js'
+import { smooth, basis } from './crust.js'
+import { entrained } from './rotorwash.js'
 import { localPoint } from './terrainkit.js'
 import { closestSpecies } from './flightcards.js'
 
@@ -64,91 +65,26 @@ const radiance = `
   float ray=cos(atan(p.y,p.x)*24.-clock*2.33);
   alpha=exp(-3710.*rim*rim)*(.83+.33*ray)+.53*wave+.14*(1.-smoothstep(.51,.78,r))+.23*exp(-17.*r*r);
 `
-const dustVertex = `
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  uniform float clock,level,power,scope,terrain;
-  uniform vec2 breeze;
-  varying float vTint,opacity;
-  void main(){
-     float a=position.x;
-     float cycle=fract(clock*(.81+.44*position.y)+position.z);
-     float whirl=a+cycle*(.352+position.y*.178);
-     float radius=(5.+position.y*6.)+cycle*(24.+12.*position.z);
-     vec2 d=vec2(sin(whirl),cos(whirl));
-     vec2 p=radius*d+breeze*cycle;
-     float lift=sin(cycle*3.14159);
-     float y=level+.7+lift*(1.7+3.13*position.y)+sin(a*3.+6.*cycle)*.5;
-     vec4 local=modelViewMatrix*vec4(p.x,y,p.y,1.);
-     gl_Position=projectionMatrix*local;
-     gl_PointSize=min(157.,(3.41+5.18*cycle)*scope/max(1.,-local.z));
-     opacity=power*(.52+.48*position.y)*lift*lift*(.49+.44*position.z);
-     vTint=position.z+cycle*.4;
-     #include <logdepthbuf_vertex>
-  }
-`
-const dustFragment = `
-  #include <common>
-  #include <logdepthbuf_pars_fragment>
-  varying float vTint,opacity;
-  uniform vec3 tint;
-  void main(){
-     #include <logdepthbuf_fragment>
-     vec2 uv=gl_PointCoord*2.-1.;
-     float r2=dot(uv,uv);
-     if(r2>=1.)discard;
-     float v=exp(-3.72*r2);
-     gl_FragColor=vec4(tint*(.84+.33*vTint),opacity*v);
-  }
-`
-function dust(c) {
-  const color = [0xc4dee0, 0xaec5d8, 0xc39278, 0xd5efff, 0xbdb5aa, 0xe3b178, 0xb4c9cd, 0xb4a080][c.terrain]
-  const material = new T.ShaderMaterial({
-    uniforms: {
-      tint: { value: new T.Color(color).convertLinearToSRGB() },
-      level: { value: 0 },
-      clock: { value: 0 },
-      scope: { value: 720 },
-      breeze: { value: new T.Vector2() },
-      power: { value: 0 },
-    },
-    vertexShader: dustVertex,
-    fragmentShader: dustFragment,
-    transparent: true,
-    depthWrite: false,
-  })
-  const points = []
-  for (let i = 0; i < 471; i++)
-    points.push(i * 2.39996, 0.5 + 0.5 * jitter(i + 104), 0.5 + 0.5 * jitter(i + 442))
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  const p = new T.Points(g, material)
-  p.frustumCulled = false
-  return p
-}
-export function airglow(c, active) {
+export function airglow(c, active, fleet, U) {
   const beam = volume(scanFan),
     hot = volume(radiance, 0x64e6fa)
   const fan = new T.Mesh(new T.CylinderGeometry(1, 0.004, 1, 48, 1, true).translate(0, 0.5, 0), beam)
   const reading = new T.Mesh(new T.PlaneGeometry(2, 2), hot)
-  const wash = dust(c)
+  const spray = entrained(c, fleet.local, U)
+  const shared = []
   const root = new T.Group()
-  root.add(fan, reading, wash)
+  root.add(fan, reading, spray.mesh)
   const beamAxis = new T.Vector3()
   function update(state, cam, t, pixels, inspect) {
-    const k = state.reading,
-      s = state.phase
-    const low = state.skids ?? Infinity
-    const down = s === 'lift' || s === 'settle' || s === 'air'
-    const haze = down ? state.lift * (1 - smooth((low - 7) / 48)) * saturate(1 - state.groundSpeed / 82) : 0
-    wash.visible = haze > 0.009 && !inspect
-    if (wash.visible) {
-      const u = wash.material.uniforms
-      u.clock.value = t
-      u.power.value = haze * (state.surface?.site >= 0 ? 0.176 : 0.31)
-      u.level.value = state.surface.level - state.height
-      u.scope.value = pixels * 0.92
-      u.breeze.value.set(state.wind?.[0] || 0, -(state.wind?.[1] || 0))
+    const k = state.reading
+    spray.update(state, cam, t, pixels)
+    for (const [i, slot] of fleet.others.entries()) {
+      if (!shared[i] && slot.field.blast.value > 0.002) {
+        const next = entrained(c, slot.field, U)
+        shared[i] = next
+        root.add(next.mesh)
+      }
+      shared[i]?.update(slot.state, cam, t + 3.731 * (i + 1), pixels)
     }
     fan.visible = reading.visible = false
     if (!k || inspect) return

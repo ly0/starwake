@@ -1,171 +1,118 @@
-// A live protected core and its repair ship. Watch the quiet part of every
-// cycle as well as the impacts. No client-side prediction or fake contacts.
-import assert from 'node:assert/strict'
-import { game } from './harness.mjs'
-import { chartworld } from './chartworld.mjs'
-const scene = await chartworld('operation-3')
-const quiet = process.argv.includes('--reduced')
-await game(
-  async (pilot, errors) => {
-    const { p, wait, snapshot } = await pilot(quiet ? 1040 : 1760, quiet ? 740 : 1010, 0)
-    try {
-      await wait(() => document.querySelector('#incident .op-pins button.is-active'))
-      const { id, core } = await p.evaluate(() => {
-        const marks = messages.scene.rift.objective.marks
-        const id = marks.find((v) => v.role === 'medic').id
-        const core = marks.find((v) => v.role === 'core').id
-        const shots = [],
-          stages = [],
-          echoes = []
-        window.incomingRecord = { shots, stages, echoes }
-        const track = (id, area) => document.querySelector(area + '[data-select="' + id + '"]')
-        new MutationObserver((records) => {
-          for (const m of records)
-            for (const el of m.addedNodes) {
-              if (!el.classList?.contains('pressure-echo')) continue
-              const from = el.closest('[data-select],[data-entity],[data-contact]')
-              const peer = from?.dataset.select || from?.dataset.entity || from?.dataset.contact
-              const root = el.closest('#rows,#locks,#markers')?.id
-              if (root && peer)
-                echoes.push({
-                  peer,
-                  root,
-                  quiet: el.classList.contains('steady'),
-                  pointer: getComputedStyle(el).pointerEvents,
-                  animation: getComputedStyle(el).animationName,
-                })
-            }
-        }).observe(document.body, { childList: true, subtree: true })
-        window.testOnSnapshot = (m) => {
-          if (m.type === 'battle')
-            for (const r of m.rows)
-              if (r.way === -1 && r.effect !== 'link' && r.hp.some(Boolean))
-                shots.push({ peer: r.peer, frame: r.frame })
-          if (m.type !== 'scene') return
-          const snap = messages.scene
-          requestAnimationFrame(() => {
-            if (snap.frame !== messages.scene.frame) return
-            for (const key of [id, core]) {
-              const e = snap.entities.find((e) => e.id === key)
-              if (!e || e.target !== messages.self.id) continue
-              const marker = document.querySelector('#markers [data-entity="' + key + '"]:not([hidden])')
-              const dial = document.querySelector('#locks [data-contact="' + key + '"]')
-              const row = track(key, '#rows .row')
-              stages.push({
-                peer: key,
-                action: e.action,
-                row: row?.dataset.pressure,
-                fx: !!snap.effects?.some((v) => v.source === key && v.victim === messages.self.id),
-                marker: marker ? marker.dataset.pressure || '-' : null,
-                dial: dial ? dial.dataset.pressure || '-' : null,
-                frame: snap.frame,
-              })
-            }
-          })
-        }
-        return { id, core }
-      })
-      const row = p.locator(`#rows .row[data-select="${id}"]`)
-      const dial = p.locator(`#locks > [data-contact="${id}"]`)
-      await row.click({ modifiers: ['Control'] })
-      await p.mouse.move(380, 288)
-      await wait(() => window.incomingRecord.stages.some((v) => v.row === 'chase'))
-      await snapshot('tracking')
-      await wait(() => document.querySelector('#locks [data-pressure="active"] .pressure-echo'))
-      await snapshot('volley')
-      await wait(() => document.querySelector('#locks [data-locked][data-pressure="active"]'))
-      await wait(
-        () =>
-          !document.querySelector('.pressure-echo') &&
-          !messages.scene.effects?.some((f) => f.victim === messages.self.id),
-      )
-      await snapshot('cooldown')
-      assert.match(await dial.locator('.subject').getAttribute('aria-label'), /正在攻击本舰/)
-      assert.equal(await dial.locator('.sight-threat').isVisible(), true)
-      assert.match(await row.getAttribute('title'), /正在攻击本舰/)
-      await wait(
-        (args) => args.every((k) => window.incomingRecord.shots.filter((v) => v.peer === k).length >= 4),
-        [id, core],
-        21000,
-      )
-      await p.waitForTimeout(90)
-      const { shots, stages, echoes } = await p.evaluate(() => window.incomingRecord)
-      for (const peer of [id, core]) {
-        const v = stages.filter((n) => n.peer === peer)
-        const attack = v.filter((n) => n.action === 'attack')
-        const scan = v.filter((n) => n.action === 'approach')
-        assert(scan.some((n) => n.row === 'chase'))
-        assert(attack.length > 20 && attack.filter((n) => !n.fx).length >= 10)
-        assert(
-          attack.every((n) => n.row === 'active'),
-          JSON.stringify(attack.filter((n) => n.row !== 'active')),
-        )
-        assert(scan.every((n) => n.row === 'chase'))
-        for (const n of [...scan, ...attack]) {
-          if (n.marker) assert.equal(n.marker, n.row)
-          if (n.dial) assert.equal(n.dial, n.row)
-        }
-        const count = shots.filter((n) => n.peer === peer).length
-        const rings = echoes.filter((n) => n.peer === peer && n.root === 'rows')
-        assert.equal(rings.length, count)
-        console.log(
-          peer === id ? 'medic' : 'core',
-          'scanning',
-          scan.length,
-          'attacking',
-          attack.length,
-          'between salvos',
-          attack.filter((n) => !n.fx).length,
-          'hits',
-          count,
-        )
+// Read the solver itself. Sampling the final colour would conflate
+// surface pressure with reflection, clouds, bathymetry and particles.
+export async function pressureCheck() {
+  const adapter = await navigator.gpu?.requestAdapter()
+  if (!adapter) return null
+  const device = await adapter.requestDevice()
+  const errors = []
+  device.onuncapturederror = (e) => {
+    e.preventDefault()
+    errors.push(e.error.message)
+  }
+  try {
+    const { wakeWaves, side, pitch } = await import('./cushion.js')
+    const { offsetPoint } = await import('./geodesy.js')
+    const { washGroup } = await import('./downwash.js')
+    const c = { R: 6799900, chart: { gravity: 9.73 }, liquid: true, terrain: 7 }
+    const wave = await wakeWaves(device, c)
+    const { local: pad, spread, others } = washGroup()
+    spread.jetCount.value = 4
+    const data = new Float32Array(4)
+    pad.blast.value = 1
+    pad.afloat.value.set(1, 1, 0, 1)
+    const centres = [
+      [-11, -8],
+      [11, -8],
+      [-11, 8],
+      [11, 8],
+    ]
+    pad.fans.value.forEach((f, i) => f.set(...centres[i], 3, 1))
+    const read = device.createBuffer({
+      size: side * side * 8,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    })
+    const p = [0.645, Math.PI - 1e-7]
+    const steps = (frames, offset = 0, tick = 0) => {
+      for (let i = 0; i < frames; i++) {
+        const e = device.createCommandEncoder()
+        wave.update(e, offsetPoint(p, offset, 0, c.R), (i + tick) / 48, spread, data)
+        device.queue.submit([e.finish()])
       }
-      assert(stages.some((n) => n.marker === 'active'))
-      assert(echoes.some((n) => n.root === 'markers'))
-      assert(echoes.some((n) => n.root === 'locks' && n.peer === id))
-      assert(
-        echoes.every(
-          (n) =>
-            n.pointer === 'none' &&
-            n.quiet === quiet &&
-            n.animation === (quiet ? 'none' : 'pressure-ring'),
-        ),
-      )
-      const totals = await p
-        .locator('#underfire button')
-        .evaluateAll((nodes) =>
-          nodes.map((n) => [
-            Number(n.querySelector('strong').innerText.slice(1)),
-            parseFloat(n.style.getPropertyValue('--share')),
-          ]),
-        )
-      if (quiet) assert.deepEqual(totals, [])
-      else {
-        assert.equal(totals.length, 2)
-        const sum = totals.reduce((a, [hp]) => a + hp, 0)
-        for (const [hp, share] of totals) assert(Math.abs(share - (100 * hp) / sum) < 0.06)
-      }
-      await wait(() => !document.querySelector('.pressure-echo'))
-      assert.deepEqual(errors, [])
-      console.log('PASS incoming fire and independent hit echoes', quiet, totals)
-    } catch (e) {
-      console.log(
-        await p.evaluate(() => [
-          window.incomingRecord?.stages?.slice(-4),
-          window.incomingRecord?.echoes?.slice(-5),
-          document.querySelector('#locks')?.innerText,
-        ]),
-        errors,
-      )
-      await snapshot('error')
-      throw e
     }
-  },
-  {
-    ...scene,
-    pilotNames: ['暮潮'],
-    gpu: !quiet,
-    serverBinary: process.env.SW_SYSTEM_SERVER,
-    prepare: quiet ? (p) => p.emulateMedia({ reducedMotion: 'reduce' }) : undefined,
-  },
-)
+    async function sample(offset = 0) {
+      const e = device.createCommandEncoder()
+      e.copyTextureToBuffer({ texture: wave.texture }, { buffer: read, bytesPerRow: side * 8 }, [side, side])
+      device.queue.submit([e.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      const v = new DataView(read.getMappedRange())
+      const values = centres.map(() => [0, 0, 0, 0])
+      let lowest = 0,
+        peak = 0,
+        rim = 0,
+        foam = 0,
+        tail = 0
+      for (let y = 0; y < side; y++)
+        for (let x = 0; x < side; x++) {
+          const j = 8 * (y * side + x)
+          const h = v.getFloat16(j, true)
+          const f = v.getFloat16(j + 4, true)
+          const dx = (x + 0.5 - side * 0.5) * pitch - data[0] + offset,
+            dz = (y + 0.5 - side * 0.5) * pitch - data[1]
+          peak = Math.max(peak, h)
+          lowest = Math.min(lowest, h)
+          foam = Math.max(foam, f)
+          if (Math.max(Math.abs(dx), Math.abs(dz)) > 39) rim = Math.max(rim, Math.abs(h), f)
+          if (Math.hypot(dx + 11, dz + 8) > 6.9 && dx < -11 && dz < -8) tail = Math.max(tail, Math.abs(h))
+          for (const [i, [u, w]] of centres.entries()) {
+            const d = Math.hypot(u - dx, w - dz)
+            if (d < 0.76) {
+              values[i][0] += h
+              values[i][1]++
+            }
+            if (d >= 2.1 && d <= 4.2) {
+              values[i][2] += f
+              values[i][3]++
+            }
+          }
+        }
+      read.unmap()
+      return {
+        peak,
+        lowest,
+        rim,
+        foam,
+        tail,
+        h: values.map((x) => x[0] / x[1]),
+        f: values.map((x) => x[2] / x[3]),
+      }
+    }
+    steps(78)
+    const steady = await sample()
+    spread.jetCount.value = 0
+    steps(1, 5, 78)
+    const scrolled = await sample(5)
+    steps(190, 5, 79)
+    const late = await sample(5)
+    steps(1, 5, 490)
+    const idle = data[0]
+    spread.jetCount.value = 4
+    pad.afloat.value.set(0, 0, 1, 0)
+    steps(1, -18, 591)
+    const cleared = await sample(-18)
+    spread.jetCount.value = 12
+    for (const fan of pad.fans.value) fan.w = 0
+    others[0].field.afloat.value.set(0, 1, 0, 0)
+    others[0].field.fans.value[1].set(...centres[0], 3, 1)
+    others[1].field.afloat.value.set(0, 0, 0, 1)
+    others[1].field.fans.value[3].set(...centres[3], 3, 1)
+    steps(78, 0, 898)
+    const shared = await sample()
+    spread.jetCount.value = 8
+    steps(185, 0, 976)
+    const oneLeft = await sample()
+    read.destroy()
+    return { errors, steady, scrolled, late, idle, cleared, shared, oneLeft }
+  } finally {
+    device.destroy()
+  }
+}

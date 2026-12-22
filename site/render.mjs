@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>跟住林间的航点</h2><p>从雾杉谷俯看针叶林。让镜头跟住目标，看看转过舰首之后，原来那棵树还在不在十字中心。</p></div>${linkArrow(guide('viewfinder-340'),'打开测绘镜头')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>河湾上的四圈水纹</h2><p>从河湾上空缓缓下降。让一侧的风扇掠过沙滩，另一侧留在水上，看气流同时卷起水雾和沙尘。</p></div>${linkArrow(guide('downwash-341'),'飞到河面上方')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

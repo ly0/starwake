@@ -244,7 +244,15 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
   }
   return m
 }
-export function wilderness(c, gl, understory, stones, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
+export function wilderness(
+  c,
+  gl,
+  understory,
+  stones,
+  storm = { value: new T.Vector4(0, 0, 0, 0) },
+  flurry,
+  field,
+) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
@@ -252,7 +260,7 @@ export function wilderness(c, gl, understory, stones, storm = { value: new T.Vec
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const crowns = bark && crownViews(gl, c, bark)
   const clock = { value: 0, storm, flurry }
-  const cover = bark && groundCover(c, gl, understory, center, storm, flurry)
+  const cover = bark && groundCover(c, gl, understory, center, storm, flurry, field)
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it

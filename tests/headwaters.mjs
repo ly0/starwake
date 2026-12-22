@@ -59,8 +59,8 @@ async function probe(chart) {
     const code =
       print +
       `
-       @group(0) @binding(12) var<storage,read> checks:array<vec4f>;
-       @group(0) @binding(13) var<storage,read_write> report:array<vec4f>;
+       @group(0) @binding(13) var<storage,read> checks:array<vec4f>;
+       @group(0) @binding(14) var<storage,read_write> report:array<vec4f>;
        @compute @workgroup_size(64)
        fn gauge(@builtin(global_invocation_id) p:vec3u) {
           let flow=stream(checks[p.x].xyz);
@@ -77,7 +77,7 @@ async function probe(chart) {
       profile = flowTable(chart)
     const n = 256,
       len = 16 * n,
-      params = new Float32Array(80)
+      params = new Float32Array(84)
     const frame = buffer(params.byteLength, U.UNIFORM | U.COPY_DST)
     const info = buffer(profile.byteLength, U.STORAGE | U.COPY_DST)
     const samples = buffer(len, U.STORAGE | U.COPY_DST)
@@ -86,7 +86,7 @@ async function probe(chart) {
     const inputs = gpu.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [frame, info, samples, output].map((buffer, i) => ({
-        binding: [0, 11, 12, 13][i],
+        binding: [0, 11, 13, 14][i],
         resource: { buffer },
       })),
     })

@@ -2,6 +2,7 @@ import { flowFrame, flowTable } from './river.js'
 import { contact, shafts, print } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
+import { wakeWaves } from './cushion.js'
 import { seaState } from './seastate.js'
 import { basis, unitPoint } from './crust.js'
 
@@ -96,7 +97,8 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
-  const frame = new Float32Array(80)
+  const frame = new Float32Array(84)
+  const patch = frame.subarray(80)
   let closed = false,
     attached = false,
     bridge,
@@ -123,9 +125,10 @@ export async function uplight(renderer, c, onFailure, surface) {
   }
   try {
     if (!context) throw Error('No GPU surface')
-    const [[shadows, light, display], sea] = await Promise.all([
+    const [[shadows, light, display], sea, wake] = await Promise.all([
       pipelines(device, format),
       seaState(device, c.chart),
+      wakeWaves(device, c),
     ])
     if (closed) return null
     const profile = flowTable(c.chart)
@@ -198,6 +201,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         sea.view,
         waterColor.createView(),
         { buffer: channels },
+        wake.view,
       ])
       targets = {
         color,
@@ -271,9 +275,10 @@ export async function uplight(renderer, c, onFailure, surface) {
         frame[15] = targets.far
         frame[19] = complete ? surface.material.uniforms.filmOpacity.value : 0
         frame[59] = complete ? surface.material.uniforms.observingDepth.value : 0
+        const encoder = device.createCommandEncoder()
+        wake.update(encoder, at, t, U, patch)
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)
-        const encoder = device.createCommandEncoder()
         if (complete) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)

@@ -1,4 +1,6 @@
+import { side, pitch } from './cushion.js'
 export const waterOptics = `
+@group(0) @binding(12) var cushion:texture_2d<f32>;
 @group(0) @binding(5) var bedColour:texture_2d<f32>;
 @group(0) @binding(6) var bedRange:texture_2d<f32>;
 @group(0) @binding(7) var micro:texture_2d<f32>;
@@ -276,6 +278,27 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let rim=dot(drops.xy,vec2f(.82,.57));
     splash=.397*drops.z+.32*rim+.218*abs(rim)+.105*length(drops.xy);
   }
+  var blown=0.;
+  if(f.impact.x<1000.){
+    let toGrid=mat2x2f(f.impact.z,f.impact.w,-f.impact.w,f.impact.z);
+    let offset=(a-.5)*2.71+(b-.5)*1.58+(grain-.5)*.36;
+    let uv=vec2f(.5)+(f.impact.xy+toGrid*(at.xz+offset))/${(side * pitch).toFixed(3)};
+    let cover=1.-smoothstep(.405,.485,max(abs(uv.x-.5),abs(uv.y-.5)));
+    if(cover>.001){
+       let dx=vec2f(1./${side}.,0.);
+       let x0=textureSampleLevel(cushion,wrap,uv-dx.xy,0.).x;
+       let x1=textureSampleLevel(cushion,wrap,uv+dx.xy,0.).x;
+       let y0=textureSampleLevel(cushion,wrap,uv-dx.yx,0.).x;
+       let y1=textureSampleLevel(cushion,wrap,uv+dx.yx,0.).x;
+       let bend=transpose(toGrid)*vec2f(x1-x0,y1-y0)/${(pitch * 2).toFixed(4)};
+       let wash=textureSampleLevel(cushion,wrap,uv,0.);
+       let eddy=mix(b,grain,.71);
+       let gust=cover*wash.w;
+       tilt+=cover*bend+gust*(eddy-.5)*.49;
+       let crest=smoothstep(.38,.695,.54*grain.x+.36*a.y+.42*b.x-.16+.37*wash.y-.19*(a.x-b.y));
+       blown=cover*clamp(wash.z*.82+wash.w*.48,0.,1.)*(.072+.92*crest);
+    }
+  }
   let crest=slope(pixel,o);
   let swell=select(radial,crest,crest.y>.97&&dist<620.);
   let down=normalize(radial-vec3f(river.rise.x,0.,river.rise.y));
@@ -355,7 +378,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let bubbles=ripple(m.xz*vec2f(.625,.8125)+sea.xy*.12+vec2f(.12,-.14)*t);
   let foamPattern=.44*grain.x+.41*b.y+.39*(bubbles.x-.5)+.29*a.y-.14*sea.w;
   let wash=runup*smoothstep(.586,.806,foamPattern);
-  let foam=whitewater+wash*(.47+.29*current)+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
+  let foam=blown+whitewater+wash*(.47+.29*current)+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
   let sheen=clamp(.184*f.storm.x+.088*f.storm.y,0.,1.);
   rgb=mix(rgb,mix(internal,mirror,.34),sheen);

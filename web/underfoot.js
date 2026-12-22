@@ -709,6 +709,8 @@ vec4 river(vec3 w){
 }
 uniform float filmOpacity,observingDepth,hullTide;
 uniform vec3 wakeLine;
+uniform vec4 jets[12],jetWater[3];
+uniform int jetCount;
 float wave(vec2 uv,float t){
   mat2 g=mat2(1.53,1.37,-1.37,1.53);
   float a=.49*ridge(uv+vec2(.32,.47)*t);uv=g*uv;
@@ -791,6 +793,24 @@ void main(){
         color=mix(color,stream,flow.w);
         float rim=1.-smoothstep(.08,1.51,h);
         foam=mix(foam,rim*rough+.89*flow.z*rough*shoal,flow.w);
+      }
+      if(jetCount>0 && nearWater>0.){
+         vec2 nearPoint=(eyeDiff+cameraPosition).xz;
+         float rip=0.;
+         for(int j=0;j<jetCount;j++){
+            vec4 cone=jets[j];
+            float area=cone.w*jetWater[j/4][j%4];
+            if(area<.001)continue;
+            vec2 r=nearPoint-cone.xy+1.71*(vec2(v,v2)-.5);
+            float d=length(r)/cone.z;
+            if(d>4.)continue;
+            float spray=exp2(-3.86*(d-1.)*(d-1.));
+            float wave=sin(13.*d-10.*time+v*1.67);
+            float froth=smoothstep(.32,.76,v*.49+v2*.34+.18*wave+.24*ridge(st*1.13));
+            foam+=area*spray*(.047+.96*froth);
+            rip+=wave*area*exp2(-.46*d*d)*.062;
+         }
+         color=max(vec3(0.),color+vec3(.82,.98,1.)*rip);
       }
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
       float lightPass=sunOnSlope(daylight.y);

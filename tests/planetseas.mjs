@@ -5,6 +5,7 @@ import { game } from './harness.mjs'
 import { orbitalAddress } from '../web/reach.js'
 import { Crust, rangeBearing } from '../web/crust.js'
 import { coastFix } from '../web/coastfix.js'
+import { pressureCheck } from './pressure.mjs'
 import { geography, waveCheck } from './seaoptics.mjs'
 geography()
 const way = orbitalAddress(0, 10)
@@ -25,17 +26,36 @@ await game(
     if (waves) {
       assert.ok(waves.count === 224 && waves.movement > 0.15)
       console.log('Ocean spectrum versus direct summation', waves)
+      const wash = await p.evaluate(pressureCheck)
+      assert.deepEqual(wash.errors, [])
+      const { steady, scrolled, late, idle, cleared } = wash
+      for (const i of [0, 1, 3]) {
+        assert.ok(steady.h[i] < -0.07 && steady.h[i] > -0.4 && steady.f[i] > 0.4)
+        assert.ok(Math.abs(steady.h[i] - scrolled.h[i]) < 0.018)
+        assert.ok(Math.abs(steady.f[i] - scrolled.f[i]) < 0.048)
+      }
+      assert.ok(Math.abs(steady.h[2]) < 0.005 && steady.f[2] < 0.001 && steady.tail > 0.001)
+      assert.ok(steady.rim < 0.001 && late.foam < 0.055 && late.peak < 0.01 && late.lowest > -0.01)
+      assert.ok(idle > 2000 && cleared.rim < 0.001 && cleared.foam < 0.175 && cleared.foam > 0.005)
+      const { shared, oneLeft } = wash
+      assert.ok(shared.h[0] < -0.06 && shared.h[3] < -0.06 && shared.f[0] > 0.4 && shared.f[3] > 0.4)
+      assert.ok(shared.f[1] < 0.001 && shared.f[2] < 0.001)
+      assert.ok(
+        oneLeft.h[0] < -0.06 && oneLeft.f[0] > 0.4 && oneLeft.f[3] < 0.055 && Math.abs(oneLeft.h[3]) < 0.01,
+      )
+      console.log('Rotor wash, shoreline, shared water, decay and teleport', wash)
       await p.evaluate(() => {
         const copy = GPUQueue.prototype.copyExternalImageToTexture
         const apply = GPUComputePassEncoder.prototype.setPipeline
         window.surfaces = 0
-        window.rows = 0
+        window.rows = window.pressureSteps = 0
         GPUQueue.prototype.copyExternalImageToTexture = function (src, dst, ...args) {
           if (dst.texture.label === 'Water before emissions') window.surfaces++
           return copy.call(this, src, dst, ...args)
         }
         GPUComputePassEncoder.prototype.setPipeline = function (pipeline) {
           if (pipeline.label === 'columns') window.rows++
+          if (pipeline.label === 'Rotor wash') window.pressureSteps++
           return apply.call(this, pipeline)
         }
       })
@@ -113,6 +133,20 @@ await game(
       await select.selectOption('high')
       await p.waitForSelector('[data-light-status][data-mode=high]')
       await wait(([a, b]) => window.rows > a + 1 && window.surfaces > b + 1, before)
+      await press('Escape')
+      await p.keyboard.down('k')
+      try {
+        await wait(() => messages.self.descent.skids < 13, null, 12000)
+      } finally {
+        await p.keyboard.up('k')
+      }
+      await press('x')
+      await wait(() => Math.abs(messages.self.descent.vs) < 1)
+      const initial = await p.evaluate(() => window.pressureSteps)
+      await wait((n) => window.pressureSteps > n + 16, initial)
+      await snapshot('fans')
+      await press('F1')
+      await select.waitFor()
       await select.selectOption('compat')
       await p.waitForSelector('[data-light-status][data-mode=compat]')
       assert.equal(await p.locator('#sw-landing .da-uplight').count(), 0)
