@@ -99,43 +99,7 @@ float skyShade(vec3 q,float h,float rain,float mip){
   return b.y*smoothstep(.48,.589,b.x);
 }
 `
-export const cloudShadow =
-  weatherField +
-  billows +
-  `
-float sunCover(vec3 offset){
-  if(groundAir<.03||daylight.y<=.03)return 0.;
-  vec3 hit=offset+vec3(cameraPosition.x,heightEye+worldR,cameraPosition.z);
-  float r=length(hit);
-  float b=dot(daylight,hit);
-  if(hasCells>.5){
-    // Integrate three broad slices of the very same banks that the
-    // sun crosses in the sky. The spherical intersections also work
-    // near sunrise. Filter below the projected height of the cumulus.
-    float optical=0.;
-    for(int i=0;i<3;i++){
-      float alt=3470.+float(i)*860.;
-      float span=(worldR+alt-r)*(worldR+alt+r);
-      if(span<=0.)continue;
-      vec3 point=hit+daylight*(span/max(1.,sqrt(b*b+span)+b));
-      float h=(alt-2770.)/4690.;
-      float layer=skyShade(weatherPoint(point),h,ceiling(point),1.437);
-      optical+=layer;
-    }
-    // Heavy overcast has already extinguished most of the key light.
-    // Preserve the diffuse skylight under a continuous cloud deck.
-    float direct=1.-.885*storm.y;
-    return direct*smoothstep(.036,.93,1.-exp(-optical*.94))*smoothstep(.03,.22,daylight.y)*abundance();
-  }
-  float span=max(0.,(worldR+4870.-r)*(worldR+4870.+r));
-  float lengthToCloud=span/max(1.,sqrt(b*b+span)+b);
-  vec3 path=daylight*lengthToCloud;
-  float over=banks(weatherPoint(hit+path));
-  float rain=ceiling(hit+path);
-  over=mix(over,max(.66,over+.22),rain*.9);
-  return smoothstep(.47,.68,over)*smoothstep(.03,.22,daylight.y)*abundance();
-}
-`
+export const cloudDensity = weatherField + billows
 
 export const shellRay = `
 // Intersect a concentric sphere with the camera ray. The nearest hit is

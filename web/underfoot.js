@@ -13,7 +13,8 @@ import { chartSpan, gridBasis, planePoint, morphLo, morphHi } from './heightfiel
 import { hillShade, hillVertex, hillFragment } from './hillshade.js'
 import { rangeSheets } from './contours.js'
 import { fadeSunShadow } from './shadowfade.js'
-import { cloudShadow } from './weather.js'
+import { solarMask } from './skyprint.js'
+import { weatherField } from './weather.js'
 import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
 import { gravelSlopes } from './gravel.js'
@@ -165,7 +166,7 @@ float paintedStrip(float delta,float strip,float aa){
       *smoothstep(27.,31.,length(p-vec2(74.,-42.)));
   }
 ${slantPath}
-${cloudShadow}
+${weatherField}
 
 // A light film accumulates on level shoulders and drains from steep
 // slopes. Sample in the same metre grid on both sides of a recenter.
@@ -828,7 +829,6 @@ function bedMaterial(shared) {
         '#include <fog_fragment>',
         `
           float distanceToEye=length(vViewPosition);
-          gl_FragColor.rgb*=1.-.43*sunCover(localHit);
           if(kind==3.){
              // Grazing reflections and transmitted light leave the deep
              // blue matrix visible through a crust of rime.
@@ -839,7 +839,7 @@ function bedMaterial(shared) {
              float glare=pow(1.-ramp(-dot(upIce,dir)),4.);
              vec3 sky=mix(mist,upper,ramp(ray.y));
              float soft=smoothstep(-.22,.11,daylight.y);
-             float glimmer=pow(ramp(dot(ray,daylight)),43.);
+             float glimmer=pow(ramp(dot(ray,daylight)),43.)*throughCloud();
              vec3 depth=vec3(.018,.196,.282)*glimmer*soft;
              float fresnel=(.028+.61*glare)*smoothstep(-.16,.421,ray.y);
              gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,fresnel*clearIce)+depth*clearIce;
@@ -984,6 +984,7 @@ void main(){
 const waterFragment =
   common +
   hillFragment +
+  solarMask +
   `
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -1158,7 +1159,7 @@ void main(){
          color=max(vec3(0.),color+vec3(.82,.98,1.)*rip);
       }
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
-      float lightPass=sunOnSlope(daylight.y);
+      float lightPass=sunOnSlope(daylight.y)*throughCloud();
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
    }
@@ -1167,7 +1168,6 @@ void main(){
       color=mix(color,mix(upper,mist,.54),.22*storm.x);
       if(meter<.086)color+=.5*baseLight*rainWaves(weatherGrain(eyeDiff+cameraPosition).xy,starTime,storm.x,meter);
    }
-   color*=1.-.43*sunCover(eyeDiff);
    color=afterglow(overland(color,dist),normalize(eyeDiff),dist);
    float rimFade=kind==0.?mix(smoothstep(.005,.205,h),1.,smoothstep(266.,612.,dist)):1.;
    gl_FragColor=vec4(color,rimFade*filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));

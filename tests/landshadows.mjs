@@ -70,9 +70,9 @@ await game(
     await wait(() => document.querySelector('#sw-landing.da-ready') && messages.descentChart?.chart)
     const chart = await p.evaluate(() => messages.descentChart.chart)
     await click('#sw-landing [data-air=close]')
-    const { floor, wing, cast, fade } = await p.evaluate(shadows, chart)
+    const { floor, wing, cast, fade, cloudy } = await p.evaluate(shadows, chart)
     const skies = await p.evaluate(twilight, chart)
-    console.log(JSON.stringify({ floor, wing, cast, fade, skies }))
+    console.log(JSON.stringify({ floor, wing, cast, fade, cloudy, skies }))
     assert.ok(skies[0].sun > 0 && skies[1].sun === 0)
     for (const sky of skies) {
       assert.ok(sky.lit > 500 && sky.textures > 5 && sky.growth === 0)
@@ -83,6 +83,10 @@ await game(
     assert.ok(cast.every((s) => s.pixels > 10000))
     assert.ok(cast[1].x - cast[0].x > 30 && cast[0].x - cast[2].x > 56)
     assert.ok(Math.abs(cast[3].x - cast[0].x) <= 1)
+    // The same hull under a moving cloud casts a fainter shadow.
+    // Retain the original full-sun thresholds for the unfiltered light.
+    assert.ok(cloudy[0] > 100000 && cloudy[0] < fade[0] * 0.75 && cloudy.at(-1) === 0)
+    for (let j = 2; j < 6; j++) assert.ok(cloudy[j] < cloudy[j - 1] && cloudy[j] <= fade[j])
     assert.ok(fade[0] > 600000 && fade.at(-1) === 0)
     for (let i = 2; i < 6; i++) assert.ok(fade[i] < fade[i - 1])
     assert.ok(fade[3] > fade[0] * 0.25 && fade[3] < fade[0] * 0.75)
@@ -185,7 +189,14 @@ async function shadows(chart) {
     // Hide only the colour pass of the ship. Its moving silhouette
     // must still reach the ground, cross both sides of the pad and
     // follow a continuous fade before the far plane of its light.
+    let fullSun = false,
+      receiver
+    view.scene.traverse((node) => {
+      if (node.material?.uniforms?.cloudLoss) receiver = node.material.uniforms
+    })
+    if (!receiver?.beamAmount.value) throw Error('No cloud mask')
     view.scene.onBeforeRender = () => {
+      if (fullSun) receiver.beamAmount.value = 0
       hull.visible = false
     }
     const h = view.c.level(origin)
@@ -208,7 +219,11 @@ async function shadows(chart) {
       return compare(shadow, bare, true)
     }
     const cast = [0, 6, -11, 0].map((dx) => footprint(dx, 45))
-    const fade = [250, 300, 320, 350, 375, 400, 422, 440].map((d) => footprint(0, d).mass)
+    const sweep = () => [250, 300, 320, 350, 375, 400, 422, 440].map((d) => footprint(0, d).mass)
+    const cloudy = sweep()
+    fullSun = true
+    const fade = sweep()
+    fullSun = false
     // Look at only the hull, at close range. A ground-fixed pass
     // shared by both objects makes wing shadows crawl over the rivets.
     view.scene.onBeforeRender = () => {
@@ -238,7 +253,7 @@ async function shadows(chart) {
       light.shadow.intensity = 1
       wing.push({ worst, shade })
     }
-    return { floor, wing, cast, fade }
+    return { floor, wing, cast, fade, cloudy }
   } finally {
     view.dispose()
   }

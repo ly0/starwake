@@ -70,6 +70,8 @@ if (!process.argv.includes('--data')) {
       assert.ok(stats.atlas.tile >= 48)
       assert.ok(stats.mid.changed > 1000 && stats.near.changed > 3000)
       for (const result of [stats.mid, stats.near]) {
+        assert.ok(result.cloudy > 0 && result.cloudy < result.changed)
+        assert.equal(result.maskRestored, 0)
         assert.ok(result.repeated < result.changed * 0.01)
         assert.ok(result.restored < result.changed * 0.01)
         assert.equal(result.error, 0)
@@ -170,16 +172,33 @@ async function lookAcross({ chart, state }) {
         await new Promise(requestAnimationFrame)
         if (ok !== false && i > 3 && ['high', 'unavailable'].includes(view.lightStatus())) break
       }
+      // The same timetable can now place this stand under a dense
+      // cloud. Measure the attenuation there, then repeat the original
+      // unfiltered comparison without changing the sun or camera.
+      let receiver
+      view.scene.traverse((node) => {
+        if (node.material?.uniforms?.cloudLoss) receiver = node.material.uniforms
+      })
+      if (!receiver?.beamAmount.value) throw Error('Missing cloud mask')
+      const onBefore = view.scene.onBeforeRender
+      let clear = false
+      view.scene.onBeforeRender = function (...args) {
+        onBefore.apply(this, args)
+        if (clear) receiver.beamAmount.value = 0
+      }
+      draw()
+      const muted = shot()
+      clear = true
       draw()
       const before = shot()
-      const compare = () => {
+      const compare = (ref = before) => {
         const a = shot()
         let changed = 0
         for (let i = 0; i < a.length; i += 4) {
           const delta =
-            Math.abs(a[i] - before[i]) +
-            Math.abs(a[i + 1] - before[i + 1]) +
-            Math.abs(a[i + 2] - before[i + 2])
+            Math.abs(a[i] - ref[i]) +
+            Math.abs(a[i + 1] - ref[i + 1]) +
+            Math.abs(a[i + 2] - ref[i + 2])
           if (delta > 22) changed++
         }
         return changed
@@ -202,13 +221,20 @@ async function lookAcross({ chart, state }) {
       }
       draw()
       const changed = compare()
+      clear = false
+      draw()
+      const cloudy = compare(muted)
       for (const m of materials) {
         m.defines.SKY_LATTICE = 1
         m.needsUpdate = true
       }
       draw()
+      const maskRestored = compare(muted)
+      clear = true
+      draw()
       const restored = compare()
-      return { changed, repeated, restored, error: view.gl.getContext().getError() }
+      view.scene.onBeforeRender = onBefore
+      return { changed, repeated, cloudy, maskRestored, restored, error: view.gl.getContext().getError() }
     }
     const mid = await scene(0, 0, 440, 86, 2.1, 0.54)
     const near = await scene(12, 18, 85, 75, 1.15, 0.07)

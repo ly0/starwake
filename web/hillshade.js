@@ -2,6 +2,7 @@
 // light frame stays fixed to the planet as the ship and local grids move.
 import * as T from 'three'
 import { lithicShade } from './lithicshade.js'
+import { solarMask, cloudMask } from './skyprint.js'
 import { flightShadows } from './shadowfade.js'
 import { basis, dot3, smooth } from './crust.js'
 
@@ -116,6 +117,7 @@ function receive(shader, uniforms) {
     )
   shader.fragmentShader =
     hillFragment +
+    solarMask +
     shader.fragmentShader
       .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin)
       .replace(
@@ -123,7 +125,7 @@ function receive(shader, uniforms) {
         direct +
           `
       #if UNROLLED_LOOP_INDEX == 0
-        directLight.color*=sunOnSlope(dot(geometryNormal,directLight.direction));
+        directLight.color*=sunOnSlope(dot(geometryNormal,directLight.direction))*throughCloud();
       #endif
     `,
       )
@@ -137,7 +139,9 @@ export function hillShade(c, source, material, shared, reliefVertex) {
   depth.minFilter = depth.magFilter = T.LinearFilter
   const map = new T.WebGLRenderTarget(resolution, resolution, { format: T.RedFormat, depthTexture: depth })
   const frame = new T.Matrix4()
+  const beams = cloudMask(shared, span, range)
   const daylight = {
+    ...beams.sky,
     hillDepth: { value: depth },
     hillDay: { value: 0 },
     hillView: { value: new T.Matrix4() },
@@ -189,7 +193,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
   function prepare(gl) {
     gl.initRenderTarget(map)
     lithic?.prepare(gl)
-    return Promise.all([gl.compileAsync(terrain, eye), flight?.prepare(gl)])
+    return Promise.all([gl.compileAsync(terrain, eye), flight?.prepare(gl), beams.prepare(gl)])
   }
   function update(gl, scene, cam, at, h, day) {
     // Handles new stands, ports and other pilots appearing after warmup.
@@ -197,13 +201,14 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     flight?.update(gl, at, h, day)
     daylight.hillDay.value = source.visible ? smooth(day.y / 0.11) * (1 - smooth((h - 5300) / 3800)) : 0
     lithic?.update(gl, cam, at, h, daylight.hillDay.value)
+    if (daylight.hillDay.value) ridgeMatrix(at, h, c.R, sun, frame)
+    beams.update(gl, frame, h, daylight.hillDay.value)
     if (!daylight.hillDay.value) {
       // WebGL still validates the shadow sampler on the night side. A
       // restored session may draw before prepare() or the first sunlit pass.
       gl.initRenderTarget(map)
       return
     }
-    ridgeMatrix(at, h, c.R, sun, frame)
     ground.value.multiplyMatrices(frame, source.matrix)
     daylight.hillView.value.multiplyMatrices(frame, cam.matrixWorld)
     const target = gl.getRenderTarget()
@@ -229,6 +234,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     dispose() {
       lithic?.dispose()
       flight?.dispose()
+      beams.dispose()
       map.dispose()
       caster.dispose()
     },
