@@ -79,6 +79,10 @@ const iceAxes = [
   [325, 146],
   [641, 730],
 ]
+// The longitudinal axis is shared by the bed and the thermal flow.
+export const calderaAzimuth = (seed, site) =>
+  (((((seed >>> 12) & 15) + site * 5) % 16) + 0.631) * 0.39269908169872414
+
 // Follow the survey valleys from the apron to the outlying samples.
 // Constrain the upper envelope before grading the last 31 m or a survey
 // patch on a mountain can leave a kilometre-deep circular shaft.
@@ -338,7 +342,7 @@ export function rockDepth(s, t, x, y, z, radius = Math.hypot(x, y, z), footprint
 // its raised edges continue downstream after the large pool runs out.
 function volcano(c, site, e, n, d, old, region, coast, small, fine, high, grain) {
   const seed = c.seed
-  const az = (((((seed >>> 12) & 15) + site * 5) % 16) + 0.631) * 0.39269908169872414
+  const az = calderaAzimuth(seed, site)
   const cs = Math.cos(az),
     sn = Math.sin(az)
   const along = e * sn + n * cs,

@@ -2,6 +2,17 @@
 // and range are in the local spherical frame used by the flight solver.
 import { basis, headingDelta, polar, rangeBearing } from './geodesy.js'
 const { atan2, sin, cos, min, max, hypot, sqrt } = Math
+// The flight buffer may still be drawing the final entry frame when
+// the pilot is already in control. Only the current flight may arm it.
+export function canAim(pose, controls = pose) {
+  return (
+    !!controls &&
+    pose?.ref === controls.ref &&
+    !controls.legs &&
+    ['air', 'ground', 'settle', 'lift'].includes(controls.phase)
+  )
+}
+
 export const scopeLimit = 12000
 export const pitchStop = (angle) => min(1.562, max(-1.26, angle))
 export const eyeLevel = (height, floor) => max(height - 5.18, floor + 1.57)

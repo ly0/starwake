@@ -1,4 +1,5 @@
 import { side, pitch } from './cushion.js'
+import { molten } from './meltlight.js'
 export const waterOptics = `
 @group(0) @binding(12) var cushion:texture_2d<f32>;
 @group(0) @binding(5) var bedColour:texture_2d<f32>;
@@ -216,6 +217,7 @@ fn raindrops(p:vec3f,spacing:f32)->vec3f{
   let v=select(select(vec3f(dot2,0.),vec3f(0.,dot2),axis==0),vec3f(dot2.x,0.,dot2.y),axis==1);
   return vec3f(dot(f.east.xyz,v),dot(f.south.xyz,v),d.z+h.z*.8)*(1.-smoothstep(.012,.086,spacing));
 }
+${molten}
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
@@ -240,6 +242,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let m=coast(at);
   let radial=normalize(vec3f(at.x,f.planet.x+f.sky.w+at.y,at.z));
   let spacing=(2.*z*f.extent.w/f.extent.y)*inverseSqrt(max(.09,-dot(v,radial)));
+  if(f.planet.z==2.){return vec4f(magma(at,spacing,dist,v,radial,gap),blend*smoothstep(.002,.023,gap));}
   let a=oceanNoise((m*vec3f(4.,6.,5.)+vec3f(7.,-2.,4.)*t)/2048.);
   let b=oceanNoise((m*vec3f(23.,37.,29.)+vec3f(-9.,13.,7.)*t)/2048.+a.xyx*.035);
   let grain=oceanNoise((m*vec3f(110.,168.,141.)+vec3f(23.,-17.,16.)*t)/2048.+b.yxy*.037);

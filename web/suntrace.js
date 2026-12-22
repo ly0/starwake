@@ -380,11 +380,13 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   }else{
     occ=resolve(shadeMap,(at.xy-1.5)*.5,depth,.043);
   }
+  var film=0.;
   if(f.forward.w>.001 && depth<10240.){
     let before=textureLoad(surfaceMap,p,0).rgb;
     let sea=water(at.xy,depth,before);
     source=saturate(source+(sea.rgb-before)*sea.w);
     occ*=1.-.91*sea.w;
+    film=sea.w;
   }
   let fog=resolve(hazeMap,(at.xy-.5*f.up.w-.5)/f.up.w,depth,.013);
   let cone=clamp(dot(f.sun.xyz,v),-1.,1.);
@@ -402,6 +404,9 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   let span=f.sun.w*influence*(1.-smoothstep(1500.,7000.,depth));
   let lit=smoothstep(.08,.61,luma);
   rgb*=mix(vec3f(.65,.77,.91),vec3f(1.33,1.15,.91),lit)*span+1.-span;
+  if(f.planet.z==2. && f.forward.w>.001 && f.channel.w>.001 && film<.99 && depth<950.){
+    rgb+=bankHeat(p,sight(at.xy),depth,source)*f.forward.w*f.channel.w*(1.-film);
+  }
   let bounce=pow(f.haze.xyz,vec3f(2.2));
   let fill=mix(vec3f(.105,.158,.192),vec3f(.867,.872,.841),f.storm.y);
   rgb=rgb*(1.-fog.x)+fog.x*bounce*fill;

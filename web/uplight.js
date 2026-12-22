@@ -6,6 +6,7 @@ import { wakeWaves } from './cushion.js'
 import { settleDust } from './suspension.js'
 import { sandSheet } from './driftmap.js'
 import { seaState } from './seastate.js'
+import { magmaState, meltTexture } from './magma.js'
 import { basis, unitPoint } from './crust.js'
 
 async function moduleFor(device, label, code) {
@@ -130,7 +131,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     if (!context) throw Error('No GPU surface')
     const [[shadows, light, display], sea, wake, silt] = await Promise.all([
       pipelines(device, format),
-      seaState(device, c.chart),
+      c.terrain === 2 && surface ? magmaState(device, c) : seaState(device, c.chart),
       wakeWaves(device, c),
       settleDust(device, c),
     ])
@@ -144,6 +145,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     device.queue.writeBuffer(channels, 0, profile)
     const mist = uploadMist(device, c.seed)
     const basin = sandSheet(device, c)
+    const plates = meltTexture(device, surface?.plates)
     const wind = device.createSampler({
       addressModeU: 'repeat',
       addressModeV: 'repeat',
@@ -215,6 +217,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         waterColor.createView(),
         { buffer: channels },
         wake.view,
+        plates,
       ])
       targets = {
         color,
@@ -292,9 +295,10 @@ export async function uplight(renderer, c, onFailure, surface) {
         wake.update(encoder, at, t, U, patch)
         silt.update(encoder, at, t, U, localDust)
         basin.write(frame, U.sandLayer?.value, at, h)
+        if (complete && c.terrain === 2) sea.update(encoder, t, at, h, frame, surface)
         device.queue.writeBuffer(buffer, 0, frame)
         bridge.capture(color, depth, complete ? targets.bedDepth : null)
-        if (complete) sea.update(encoder, t)
+        if (complete && c.terrain !== 2) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)
         const pass = encoder.beginRenderPass({

@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.353.0",
+  "version": "0.354.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -54,6 +54,7 @@
     "test:icefall": "node tests/icefall.mjs",
     "test:scoria": "node tests/clinkers.mjs && node tests/playa.mjs --lava && node tests/rockgarden.mjs --lava",
     "test:caldera": "node tests/caldera.mjs",
+    "test:magma": "node tests/raft.mjs && node tests/thermal.mjs && node tests/meltlight.mjs",
     "test:skids": "node tests/skidlink.mjs && node tests/airformation.mjs",
     "test:headwaters": "go test ./internal/sim -run '^TestRiver' -count=1 && node tests/headwaters.mjs",
     "test:woodlot": "node tests/woodlot.mjs",

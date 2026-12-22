@@ -28,7 +28,7 @@ import {
   headingDelta,
 } from './crust.js'
 import { groundCourse } from './downlook.js'
-import { eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
+import { canAim, eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
 import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
 import { fanFootprints, washGroup } from './downwash.js'
@@ -105,6 +105,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
+  if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
   const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U)
   if (station) scene.add(station.root)
@@ -360,8 +361,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (viewport) resize(...viewport)
     }
     const follow = observing && fieldSubject(chart, state, observing)
-    if (optic && (follow || state.legs || !['air', 'ground', 'settle', 'lift'].includes(state.phase)))
-      lens(false)
+    if (optic && (follow || !canAim(state, options.controls))) lens(false)
     const focus = follow || state,
       a = focus.at,
       h = focus.height

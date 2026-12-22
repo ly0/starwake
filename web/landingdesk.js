@@ -1,4 +1,5 @@
 import { coreTarget, fieldSubject } from './specimen.js'
+import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
 import { celestialIndex } from './ephemerides.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -371,6 +372,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       const clock = weather && { seconds: weather.offset + now / 1000, preset: weather.preset }
       const drawn = view.render(q, now / 1000, {
         cut: !shown,
+        controls: state,
         preload: s.landPreload,
         quality: s.landLight,
         weather: clock,
@@ -757,7 +759,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'lens') {
-      if (!view || state.legs || !['air', 'ground', 'settle', 'lift'].includes(state.phase)) return
+      if (!view || !canAim(state)) return
       if (observer) follow()
       view.lens(!view.lens())
       return

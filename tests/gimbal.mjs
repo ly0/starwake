@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict'
-import { eyeLevel, pitchStop, pointLens, scopeLimit, sightline } from '../web/gimbal.js'
+import { canAim, eyeLevel, pitchStop, pointLens, scopeLimit, sightline } from '../web/gimbal.js'
 import { headingDelta, offsetPoint, rangeBearing } from '../web/geodesy.js'
 import { game } from './harness.mjs'
 import { orbitalAddress } from '../web/reach.js'
+
+// The first accepted B press outlives the last buffered entry frame.
+const entry = { ref: 12, phase: 'entry', tick: 130, legs: [{ left: 1 }] }
+const free = { ref: 12, phase: 'air', tick: 131 }
+assert.equal(canAim(entry), false)
+assert.equal(canAim(entry, free), true)
+assert.equal(canAim(free, entry), false)
+assert.equal(canAim(free, { ...free, phase: 'climb' }), false)
+assert.equal(canAim(free, { ...free, legs: entry.legs }), false)
+assert.equal(canAim(free, { ...free, ref: 13 }), false)
+for (const phase of ['air', 'ground', 'settle', 'lift']) assert.ok(canAim({ ...free, phase }))
 
 assert.equal(eyeLevel(110, 106), 107.57)
 assert.equal(eyeLevel(100, 8), 94.82)
@@ -151,6 +162,14 @@ if (!process.argv.includes('--data')) {
       assert.equal(await p.locator(hud + '[data-air=frame]').getAttribute('aria-pressed'), 'false')
       await key('b')
       await camera.waitFor({ state: 'hidden' })
+      await key('b')
+      await camera.waitFor()
+      await button('return').click()
+      await wait(() => messages.self.descent?.recall)
+      await camera.waitFor({ state: 'hidden' })
+      await key('b')
+      await p.waitForTimeout(350)
+      assert.equal(await camera.isVisible(), false)
       console.log(
         'Chrome bearing, occlusion, target, independent slew, zoom, drag, autopilot and reset',
         start,

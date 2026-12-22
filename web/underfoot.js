@@ -787,6 +787,34 @@ float wave(vec2 uv,float t){
   a+=.15*ridge(uv+vec2(-.33,.65)*t);uv=g*uv;
   return a+.105*ridge(uv+.37*t);
 }
+// The ordinary WebGL path can use the hot folds already uploaded for
+// the shoreline. Keep both projections alive while the terrain rebases.
+#ifdef CINDER_SKIN
+uniform highp sampler2DArray alpineTiles;
+#endif
+vec3 cooledPlates(vec2 coord,float t,vec3 breakup,float depth){
+   vec2 flow=coord-vec2(.78,.303)*t;
+   float m=soil(flow*.00296+breakup.xy*.009);
+   float w=ridge(flow*.109);
+   float r=ridge(flow*.527+w*1.77);
+   vec2 knots=flow+vec2(m,w)*8.1+vec2(r,breakup.y);
+   float intensity=smoothstep(.23,.88,.64*breakup.x+.61*breakup.y-.173);
+   float clast=m*.36+r*.64;
+   #ifdef CINDER_SKIN
+      vec4 islands=texture(alpineTiles,vec3(knots*vec2(.0351,.0664),2.));
+      vec4 stress=texture(alpineTiles,vec3(stoneTurn*(knots+breakup.xy*.31)*.145,3.));
+      clast=mix(islands.r,stress.r,.49);
+      intensity=smoothstep(.11,.72,islands.a*.903+islands.g*.21+stress.a*.337+.22*(breakup.y-.5));
+   #endif
+   float heat=smoothstep(.386,.783,.57*m+.42*w+.387*(r-.5)+.219*(breakup.x-.5));
+   float opening=smoothstep(.23,.727,heat*.816+intensity*.328);
+   float bank=1.-smoothstep(.0,3.8,depth);
+   float hot=ramp(.79*intensity+opening*(.28+.351*heat)+.124*bank);
+   vec3 coal=mix(vec3(.059,.052,.072),vec3(.367,.343,.371),clast)*(.47+.53*baseLight);
+   float red=smoothstep(.019,.332,hot);
+   vec3 glow=vec3(red,.061*red+.791*smoothstep(.288,.968,hot),.418*smoothstep(.757,1.,hot));
+   return mix(coal,glow,smoothstep(.034,.216,hot));
+}
 vec3 waterDetail(vec2 st,float time){
    vec2 q=st*vec2(.074,.136);
    float a=kind==2.?soil(st*.003253+vec2(time*.00089,0.)):0.;
@@ -804,12 +832,8 @@ void main(){
    float v=sea.x,v2=sea.y;
    vec3 color;
    if(kind==2.){
-      float a=sea.z;
-      float crust=smoothstep(.31,.58,v*(a+.55)+v2*.19);
-      float hot=smoothstep(.39,.64,v2*.67+a*.5);
-      color=mix(vec3(1.,.283,.034),vec3(1.,.83,.32),hot);
-      color=mix(color,vec3(.243,.071,.034)*(.82+v2),crust*.89);
-      color+=vec3(.52,.144,.029)*(1.-smoothstep(.0,3.5,h));
+      color=cooledPlates(st,time,sea,h);
+      if(formerWeight>0.)color=mix(color,cooledPlates(formerPlace.xz,time,sea,h),formerWeight);
    }else{
       vec3 n=normalize(vec3((v-.5)*.41,1.,(v2-.5)*.53));
       float f=pow(1.-ramp(dot(n,-ray)),4.);
@@ -961,6 +985,7 @@ export function terrainRing(c, light, props, grass, stone) {
   const water = c.liquid
     ? new T.ShaderMaterial({
         uniforms: shared,
+        defines: c.terrain === 2 && shared.alpineTiles ? { CINDER_SKIN: 1 } : {},
         vertexShader: waterVertex,
         fragmentShader: waterFragment,
         transparent: true,
@@ -1071,7 +1096,9 @@ export function terrainRing(c, light, props, grass, stone) {
     root,
     update,
     shade,
-    surface: water && c.terrain !== 2 ? { material: water, last: sheets.lastSheet } : null,
+    surface: water
+      ? { material: water, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
+      : null,
     prime: sheets.prime,
     prefetch: sheets.prefetch,
     ready: sheets.ready,
