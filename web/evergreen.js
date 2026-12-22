@@ -1,6 +1,7 @@
 // Each bough carries two folded halves. The same geometry and needle
 // texture are used to make the oblique and overhead views at altitude.
 import * as T from 'three'
+import { oldCrown } from './oldwood.js'
 import { islandCrown } from './coastal.js'
 import { woodyLimbs } from './laterals.js'
 import { foliage } from './needles.js'
@@ -36,7 +37,7 @@ export function treeBark(coastal) {
 }
 
 export function conifer(c, lod, v, portrait = false) {
-  if (v >= 6) return islandCrown(lod, v, portrait)
+  if (v >= 6) return c.terrain === 7 ? oldCrown(lod, v) : islandCrown(lod, v, portrait)
   const coastal = c.terrain === 0
   let seed = (coastal ? 3279 : 937) + v * 900
   const next = () => jitter(++seed)

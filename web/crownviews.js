@@ -64,7 +64,7 @@ function recordLight(material) {
   }
 }
 export function crownViews(gl, c, bark, island, skies) {
-  const count = island ? 10 : 6
+  const count = island || c.terrain === 7 ? 10 : 6
   const rows = (count * stride) / columns
   const pixels = crownTileSize(count, gl.capabilities.maxTextureSize)
   const atlas = new T.WebGLRenderTarget(columns * pixels, rows * pixels, {
@@ -98,7 +98,7 @@ export function crownViews(gl, c, bark, island, skies) {
       if (skies) skies[v] = skyLattice(pieces)
       for (const shape of pieces) {
         if (skies) skyProbes(skies[v], shape)
-        const piece = new T.InstancedMesh(shape, v < 6 ? material : leaves, views.length)
+        const piece = new T.InstancedMesh(shape, leaves && v >= 6 ? leaves : material, views.length)
         piece.frustumCulled = false
         views.forEach((matrix, i) => piece.setMatrixAt(i, matrix))
         scene.add(piece)

@@ -13,7 +13,7 @@ let inner = 0,
   n = 0,
   m = 0,
   outward = 0
-for (let v = 0; v < 6; v++) {
+for (let v = 0; v < 10; v++) {
   const parts = [0, 1, 3].map((lod) => conifer({ terrain: 7 }, lod, v))
   const bare = parts.slice(0, 2)
   const left = skyLattice(bare)
@@ -63,7 +63,7 @@ if (!process.argv.includes('--data')) {
       console.log('crowns', stats)
       assert.equal(stats.terrain, 7)
       if (process.argv.includes('--require-device')) assert.equal(stats.mode, 'high')
-      assert.equal(stats.atlas.images, 6 * 42)
+      assert.equal(stats.atlas.images, 10 * 42)
       assert.equal(stats.atlas.unlit, 0)
       assert.equal(stats.atlas.bad, 0)
       assert.ok(stats.atlas.filled > 40000)
@@ -96,7 +96,7 @@ async function lookAcross({ chart, state }) {
       bad = 0,
       images = 0,
       unlit = 0
-    for (let t = 0; t < 288; t++) {
+    for (let t = 0; t < 480; t++) {
       let seen = 0,
         lit = 0
       for (let y = 0; y < tile; y++)

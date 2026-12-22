@@ -9,7 +9,7 @@ let stems = 0,
   triangles = 0,
   joins = 0
 for (const terrain of [0, 7]) {
-  for (let v = 0; v < 6; v++) {
+  for (let v = 0; v < (terrain === 7 ? 10 : 6); v++) {
     const levels = [0, 1, 3].map((lod) => conifer({ terrain }, lod, v))
     const extra = levels[2]
     const { position, normal, color, uv, bough, spine } = extra.attributes

@@ -16,15 +16,16 @@ let count = 0,
 const colours = new Float32Array(3)
 for (const { at } of chart.sites) {
   const rows = new Map()
-  const headings = Array.from({ length: 6 }, () => new Uint32Array(24))
-  const tones = Array.from({ length: 6 }, () => new Set())
+  const headings = Array.from({ length: 10 }, () => new Uint32Array(24))
+  const tones = Array.from({ length: 10 }, () => new Set())
   function check(v) {
     const code = groveCode(c.seed, v, unitPoint(v.at, c.R))
     assert.equal(code, Math.fround(code))
     const word = groveBits(code)
     const shape = word & 15
-    assert.ok(shape < 6 && Number.isInteger(word) && word >= 0 && word < 2 ** 22)
-    if (v.rise >= 18) assert.ok(shape < 4)
+    assert.ok(shape < 10 && Number.isInteger(word) && word >= 0 && word < 2 ** 22)
+    if (v.rise >= 18) assert.ok(![4, 5, 8].includes(shape))
+    else assert.ok(![6, 9].includes(shape))
     tintTree(colours, 0, word)
     assert(colours.every((v) => v > 0.42 && v < 1.8))
     return code
@@ -48,7 +49,7 @@ for (const { at } of chart.sites) {
     assert.equal(check(v), rows.get(v.at.join('/')))
     reentry++
   })
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 10; k++) {
     assert.ok(headings[k].every((value) => value > 0))
     assert.ok(tones[k].size >= 50)
   }

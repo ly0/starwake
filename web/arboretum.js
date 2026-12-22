@@ -332,7 +332,7 @@ export function wilderness(
     }
     for (const batch of display.layers) {
       const { key, kind, lod, count } = batch
-      const palm = kind === 1 && key % 10 >= 6
+      const palm = island && kind === 1 && key % 10 >= 6
       const timber = palm ? tropical : wood
       const shadow = palm ? canopyShadow : shadeMap
       let layer = table.get(key)

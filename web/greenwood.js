@@ -33,6 +33,15 @@ export function groveCode(seed, specimen, point) {
     const u = jitter(salt + 1917) + 0.64 * edge
     kind = u < -0.5 ? 0 : u < 0 ? 3 : u < 0.54 ? 2 : 1
   }
+  // Coppice occupies sheltered clearings. Long-lived, storm-broken tops
+  // belong to the high canopy. Keep all four island trees in their own
+  // biome: these four slots are shared only in the instance buffer.
+  const form = unit(salt + 18643)
+  if (kind >= 4) {
+    if (form < 0.34 + 0.23 * pocket - 0.044 * hill) kind = 8
+  } else if (!young && form < 0.056 + 0.026 * hill) kind = 9
+  else if (!young && form < 0.328 - 0.065 * hill) kind = 6
+  else if (form > 0.76 - 0.176 * hill - 0.143 * district) kind = 7
   const heading = floor(unit(salt + 9223) * 512)
   const light = min(
     15,
