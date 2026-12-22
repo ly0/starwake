@@ -56,6 +56,10 @@ const hotkeys = {
   KeyU: 'hud',
   KeyB: 'lens',
   KeyZ: 'yardcam',
+  Digit1: 'watch1',
+  Digit2: 'watch2',
+  Digit3: 'watch3',
+  Digit4: 'watch4',
   KeyT: 'frame',
   KeyG: 'place',
   KeyO: 'observe',
@@ -298,7 +302,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
     root.dataset.phase = state.phase
     if (
       view?.serviceCamera() &&
-      (state.phase !== 'ground' || state.surface?.site < 0 || state.service?.length !== 2)
+      (state.phase !== 'ground' ||
+        state.surface?.site < 0 ||
+        state.service?.length !== 2 ||
+        (view.serviceCamera() >= 3 && state.crew?.length !== 4))
     )
       view.reset()
     hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0)
@@ -772,11 +779,26 @@ export function landingDesk(s, { send, toast, route, audio }) {
       call('point', { x: fix.at[0], y: fix.at[1] })
       return
     }
+    if (/^watch[1-4]$/.test(key)) {
+      if (
+        !view ||
+        page ||
+        state.phase !== 'ground' ||
+        !(state.surface?.site >= 0) ||
+        state.crew?.length !== 4
+      )
+        return
+      if (observer) follow()
+      const mode = Number(key.slice(-1)) + 2
+      view.serviceCamera(view.serviceCamera() === mode ? 0 : mode)
+      paint()
+      return
+    }
     if (key === 'yardcam') {
       const site = state.surface?.site
       if (!view || page || state.phase !== 'ground' || !(site >= 0) || state.service?.length !== 2) return
       if (observer) follow()
-      view.serviceCamera((view.serviceCamera() + 1) % 3)
+      view.serviceCamera(view.serviceCamera() >= 3 ? 1 : (view.serviceCamera() + 1) % 3)
       paint()
       return
     }

@@ -1,4 +1,4 @@
-import { roadStops } from './yardroads.js'
+import { roadStops, coachStages } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { coreTarget, fieldNotes, fieldSubject } from './specimen.js'
 import { flightTickMs } from './flightbuffer.js'
@@ -44,7 +44,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}</button>`).join('')}</div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="机腹测绘" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -375,6 +375,8 @@ export function landingHUD(box, plan) {
     if (text && value === node.lastChild && value?.nodeType === Node.TEXT_NODE) value.data = text
     else node.textContent = text
   }
+  const stations = $('.da-posts'),
+    stops = stations.querySelectorAll('button')
   const btn = (key) => $('[data-air="' + key + '"]')
   const change = (key, title) => {
     const el = btn(key)
@@ -476,13 +478,26 @@ export function landingHUD(box, plan) {
     const surveyed = low && s.height <= 6000
     const park = s.phase === 'ground'
     const yard = btn('yardcam')
-    const vehicle = roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + roadside)
+    const bay = roadside - 3
+    const marshal = bay >= 0 && park && s.crew?.find((q) => q.id === 4 * s.surface?.site + bay + 1)
+    const vehicle =
+      roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + (bay >= 0 ? 1 : roadside))
+    const staffed = park && s.surface?.site >= 0 && s.crew?.length === 4
+    if (stations.hidden === staffed) stations.hidden = !staffed
+    if (staffed)
+      stops.forEach((b, index) => {
+        const pressed = String(bay === index)
+        if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed)
+      })
     if (yard) {
       const show = park && s.surface?.site >= 0 && s.service?.length === 2
       if (yard.hidden === show) yard.hidden = !show
       if (!show && yard.getAttribute('aria-pressed') === 'true') yard.setAttribute('aria-pressed', 'false')
       if (show) {
-        change('yardcam', roadside === 1 ? '看货运车' : roadside === 2 ? '返回舰船' : '地勤镜头')
+        change(
+          'yardcam',
+          roadside === 1 ? '看货运车' : roadside === 2 ? '返回舰船' : marshal ? '看接驳车' : '地勤镜头',
+        )
         const pressed = String(!!vehicle)
         if (yard.getAttribute('aria-pressed') !== pressed) yard.setAttribute('aria-pressed', pressed)
       }
@@ -493,6 +508,7 @@ export function landingHUD(box, plan) {
     director.update(s)
     box.dataset.phase = s.phase
     box.classList.toggle('da-watching', !!animal)
+    box.classList.toggle('da-at-stop', !!marshal)
     phase = s.phase === 'air' && !surveyed ? '高空飞行' : phases[s.phase]
     showPhase()
     put('coords', position(s.at, low ? 4 : 2))
@@ -578,7 +594,25 @@ export function landingHUD(box, plan) {
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
     let notice = ''
-    if (vehicle) {
+    if (marshal && vehicle?.boards?.[bay]) {
+      const clock = vehicle.boards[bay]
+      const t = Math.ceil(Math.abs(clock) / 5)
+      const cue = marshal.clear
+        ? '放行'
+        : marshal.guide
+          ? '引导进站'
+          : marshal.check
+            ? '核对班次'
+            : marshal.stride > 0 && marshal.stride < 8
+              ? '前往站台'
+              : marshal.stride > 8 && marshal.stride < 16
+                ? '返回值守'
+                : clock < 0
+                  ? '停靠中'
+                  : '候车'
+      notice =
+        roadStops[coachStages[bay]] + '站　·　' + cue + '　·　' + t + (clock < 0 ? ' 秒后发车' : ' 秒后抵达')
+    } else if (vehicle) {
       const station = roadStops[vehicle.stop]
       const type = roadside === 1 ? '接驳车' : '货运车'
       const span = Math.ceil(Math.abs(vehicle.ticks) / 5)
@@ -594,9 +628,11 @@ export function landingHUD(box, plan) {
     put(
       'tip',
       park
-        ? vehicle
-          ? 'Z 切换　·　拖动环视　·　Home 返回舰船'
-          : 'W 起飞　·　拖动环视　·　滚轮缩放'
+        ? marshal
+          ? '1–4 选站　·　滚轮缩放　·　Home 返回舰船'
+          : vehicle
+            ? 'Z 切换　·　拖动环视　·　Home 返回舰船'
+            : 'W 起飞　·　拖动环视　·　滚轮缩放'
         : low
           ? 'W S 调速　 A D 转向　 I K 升降　 Shift 加力'
           : available(plan, 0)

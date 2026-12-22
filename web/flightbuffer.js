@@ -53,6 +53,27 @@ export function flightBlend(a, b, t) {
       return q
     })
   }
+  if (b.crew && a.crew) {
+    i.crew = b.crew.map((next) => {
+      const prev = a.crew.find((v) => v.id === next.id)
+      if (!prev || Math.abs(headingDelta(next.phase, prev.phase)) > 0.12) return next
+      const q = { ...next }
+      for (const k of ['turn', 'phase']) q[k] = prev[k] + headingDelta(next[k], prev[k]) * t
+      if (prev.pivot || next.pivot) {
+        const a = prev.pivot || [prev.turn, prev.turn, 0],
+          b = next.pivot || [next.turn, next.turn, 0]
+        q.pivot = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+      }
+      for (const k of ['x', 'z', 'guide', 'clear', 'check', 'stride']) {
+        const v = prev[k] || 0,
+          w = next[k] || 0
+        // The last footprint and the first share the same standing
+        // pose. Do not replay the entire walk at the idle wrap.
+        q[k] = k === 'stride' && Math.abs(v - w) > 4 ? w : mix(v, w, t)
+      }
+      return q
+    })
+  }
   if (b.life && a.life)
     i.life = b.life.map((q) =>
       flightBlend(

@@ -2,6 +2,7 @@ import { frost } from './snowfall.js'
 import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
+import { dutyWatch } from './marshal.js'
 import { waitingMesh, stopClocks } from './wayside.js'
 import { carModels } from './airside.js'
 import { modelRequest } from './modelrequest.js'
@@ -74,7 +75,7 @@ function localMarkings(data) {
   return new T.CanvasTexture(canvas)
 }
 
-export function surveyPort(c, pieces, upload, sky, cars, apron) {
+export function surveyPort(c, pieces, upload, sky, cars, apron, suit) {
   const root = new T.Group(),
     group = new T.Group()
   root.matrixAutoUpdate = false
@@ -82,6 +83,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
   const shelters = []
   const clocks = pieces.some((p) => p.name === 'waiting') ? stopClocks() : null
   if (clocks) group.add(clocks.mesh)
+  const watch = suit && dutyWatch(suit, sky, group)
   const fleet = cars && carModels(cars, sky)
   if (fleet) for (const { root } of fleet.vehicles) group.add(root)
   function groundCrew(i, at, h, state, zoom) {
@@ -90,6 +92,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
       i < 0 ? Infinity : Math.hypot(h - c.chart.sites[i].h, rangeBearing(at, c.chart.sites[i].at, c.R).range)
     for (const mesh of shelters) mesh.visible = distance / zoom < 2630
     clocks?.paint(i, state, distance / zoom)
+    watch?.pose(i, state, distance / zoom, field.night.value)
     fleet.vehicles.forEach((car, j) => {
       const q = distance < 1700 && state.service?.find((v) => v.id === i * 2 + j + 1)
       car.root.visible = !!q
@@ -505,6 +508,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron) {
       board?.dispose()
       for (const mesh of shelters) mesh.dispose()
       clocks?.dispose()
+      watch?.dispose()
       fleet?.dispose()
       lights.dispose()
       field.dispose()

@@ -57,7 +57,10 @@ await game(
         while (performance.now() < end) {
           const rows = messages.self.descent?.service
           if (!rows || rows.length !== 2) throw Error('missing apron vehicles')
-          samples.add(JSON.stringify(rows))
+          const staff = messages.self.descent?.crew
+          if (staff?.length !== 4 || staff.some((q, i) => q.id !== i + 1 || !Number.isFinite(q.phase)))
+            throw Error('missing station attendants')
+          samples.add(JSON.stringify([rows, staff]))
           await new Promise((resume) => setTimeout(resume, 42))
         }
         return [...samples]
@@ -69,6 +72,22 @@ await game(
     const view = a.p.locator('[data-air=yardcam]')
     assert(await view.isVisible())
     assert(await b.p.locator('[data-air=yardcam]').isHidden())
+    assert(await b.p.locator('.da-posts').isHidden())
+    for (const [i, stop] of ['塔台', '温室', '航站', '机库'].entries()) {
+      const button = a.p.locator('[data-air=watch' + (i + 1) + ']')
+      if (i % 2) await button.click()
+      else await a.p.keyboard.press(String(i + 1))
+      await a.wait(
+        (name) => document.querySelector('[data-read=stopclock]').textContent.includes(name + '站'),
+        stop,
+      )
+      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      assert.equal(await a.p.locator('.da-posts button[aria-pressed=true]').count(), 1)
+    }
+    await a.p.keyboard.press('4')
+    await a.wait(() => !document.querySelector('.da-posts button[aria-pressed=true]'))
+    await a.p.keyboard.press('1')
+    await a.wait(() => document.querySelector('[data-air=watch1][aria-pressed=true]'))
     await a.p.keyboard.press('z')
     await a.wait(() => document.querySelector('[data-air=yardcam][aria-pressed=true]'))
     await a.wait(() => document.querySelector('.da-scope').hidden === true)

@@ -25,6 +25,7 @@ import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { fieldAnimals, herd } from './tidekin.js'
 import { wilderness } from './arboretum.js'
+import { suitMesh, dutyCamera } from './marshal.js'
 import { waysideMesh } from './wayside.js'
 import { hallMesh } from './atrium.js'
 import { roadMesh, servicePose } from './airside.js'
@@ -62,8 +63,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars] = await Promise.all(
-    [
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind, cars, suit] =
+    await Promise.all([
       groundPictures(c, kin),
       sandpiperMesh(),
       c.solid
@@ -89,8 +90,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       wooded && c.terrain === 0 ? loadSkerries() : null,
       wooded && c.terrain === 0 ? loadRind() : null,
       c.solid ? roadMesh() : null,
-    ],
-  )
+      c.solid ? suitMesh() : null,
+    ])
   const gl = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -150,7 +151,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
-  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron)
+  const station = port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron, suit)
   if (station) scene.add(station.root)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
@@ -443,7 +444,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       roadside &&
       (follow ||
         (options.controls || state).phase !== 'ground' ||
-        !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside))
+        (roadside >= 3
+          ? !state.crew?.some((q) => q.id === 4 * state.surface?.site + roadside - 2)
+          : !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside)))
     )
       reset()
     if (optic && (follow || !canAim(state, options.controls))) lens(false)
@@ -492,7 +495,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     lastAt = focus
     displayedObserver = subject
     shadeHull(!!optic || subject < 0)
-    if (!optic && subject >= 0) magnify(1)
+    if (!optic && subject >= 0 && roadside < 3) magnify(1)
     prefetched = null
     const { beta, slope, dist, aim, approach } = chase.frame(
       state,
@@ -616,7 +619,22 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (roadside) {
       const pad = chart.sites[state.surface.site]
       chartMatrix(roadFrame, c, a, pad.at, h)
-      servicePose(roadside, state, chart, roadFrame, cam, target, look, tilt, scale)
+      if (roadside >= 3)
+        magnify(
+          dutyCamera(
+            roadside - 3,
+            state,
+            chart,
+            roadFrame,
+            cam,
+            target,
+            look,
+            tilt,
+            scale,
+            options.instruments ? viewport?.[1] : 0,
+          ),
+        )
+      else servicePose(roadside, state, chart, roadFrame, cam, target, look, tilt, scale)
     }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
