@@ -11,6 +11,7 @@ import { forestMaterials } from './thicket.js'
 import { groundCover } from './fringe.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
+import { islandBark, stemShader } from './coastal.js'
 import { rangeBearing } from './crust.js'
 import { sampleRange } from './lode.js'
 import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
@@ -128,10 +129,22 @@ function branchShadow(c, center, bark, clock) {
   m.onBeforeCompile = (s) => placeLayer(s, c, center, { value: false }, true, false, clock)
   return m
 }
-function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, minerals, clock, timber) {
+function stoneLayer(
+  c,
+  center,
+  clearScope,
+  bark,
+  distant = false,
+  samples = 0,
+  minerals,
+  clock,
+  timber,
+  rind,
+) {
   const wood = !!bark
+  const Plant = rind ? T.MeshStandardMaterial : T.MeshLambertMaterial
   const m = wood
-    ? new T.MeshLambertMaterial({
+    ? new Plant({
         vertexColors: !distant,
         map: bark,
         side: T.DoubleSide,
@@ -154,7 +167,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
   // framebuffer pixels. Use the actual levels of the flight surface.
   // No code or thresholds change for portraits, depth or non-MSAA.
   if (wood && !distant && samples > 1) m.defines = { NEEDLE_SAMPLES: samples.toFixed(1) }
-  m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : 'crown') : 'rock')
+  m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : timber ? 'crown' : 'island') : 'rock')
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     s.fragmentShader =
@@ -228,6 +241,7 @@ function stoneLayer(c, center, clearScope, bark, distant = false, samples = 0, m
         )
       }
       if (timber && !distant) barkLayer(s, timber)
+      if (rind) stemShader(s, rind)
       frost(s, clock.flurry, distant ? 'skyline' : 'conifer')
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
@@ -248,13 +262,15 @@ export function wilderness(
   deposits,
   sedimentFlow,
   coast,
+  rind,
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const center = { value: new T.Vector2() }
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
-  const crowns = bark && crownViews(gl, c, bark)
+  const island = c.terrain === 0 ? islandBark() : null
+  const crowns = bark && crownViews(gl, c, bark, island)
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
   const clock = { value: 0, storm, flurry, sweep }
   const cover =
@@ -265,6 +281,7 @@ export function wilderness(
   const skerries = coast && forestMaterials(gl, coast)
   clock.rubble = skerries || cover?.rubble
   clock.shore = !!skerries
+  const canopyShadow = island && branchShadow(c, center, island, clock)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
   // once here, never while drawing a frame or a shadow pass.
@@ -272,6 +289,7 @@ export function wilderness(
   const samples = ctx ? ctx.getParameter(ctx.SAMPLES) : 0
   const stone = stoneLayer(c, center, clearScope, null, false, 0, stones, clock),
     wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
+    tropical = island && stoneLayer(c, center, clearScope, island, false, samples, null, clock, null, rind),
     skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true, 0, null, clock),
     table = new Map(),
     crownlets = new Map()
@@ -293,6 +311,9 @@ export function wilderness(
     }
     for (const batch of display.layers) {
       const { key, kind, lod, count } = batch
+      const palm = kind === 1 && key % 10 >= 6
+      const timber = palm ? tropical : wood
+      const shadow = palm ? canopyShadow : shadeMap
       let layer = table.get(key)
       if (!layer) {
         const geom =
@@ -302,12 +323,12 @@ export function wilderness(
               : conifer(c, lod, key % 10)
             : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
               outcrop(c, kind, lod, key % 10, understory?.models, coast?.models))
-        layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : wood) : stone, 0)
+        layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : timber) : stone, 0)
         if (kind === 4) layer.name = geom.name || 'Mineral sample'
         layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
         layer.castShadow = kind === 1 ? lod < 2 : lod === 0
         if (kind === 1 && lod < 2) {
-          layer.customDepthMaterial = shadeMap
+          layer.customDepthMaterial = shadow
         }
         layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
         // Equal-depth transparent batches otherwise inherit creation
@@ -346,7 +367,7 @@ export function wilderness(
       upload(layer.instanceColor, batch.color)
       if (kind === 1 && lod === 0) {
         if (!crownlets.has(key)) {
-          const d = nearCrown(conifer(c, 3, key % 10), wood, shadeMap)
+          const d = nearCrown(conifer(c, 3, key % 10), timber, shadow)
           crownlets.set(key, d)
           root.add(d.layer)
         }
@@ -394,6 +415,10 @@ export function wilderness(
       skerries?.dispose()
       for (const d of crownlets.values()) d.dispose()
       stone.dispose()
+      island?.dispose()
+      rind?.dispose()
+      tropical?.dispose()
+      canopyShadow?.dispose()
       bark?.dispose()
       crowns?.dispose()
       shadeMap?.dispose()

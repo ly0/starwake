@@ -12,6 +12,7 @@ const volumes = {
   scoria: 'SWSCR001',
   regolith: 'SWDUST01',
   littoral: 'SWFOAM01',
+  rind: 'SWRIND01',
 }
 
 export function materialLevels(data, name = 'bedrock') {
@@ -22,13 +23,14 @@ export function materialLevels(data, name = 'bedrock') {
   if (typeof name === 'boolean') name = name ? 'shingle' : 'bedrock'
   const bank = name === 'shingle'
   const layers = bank ? 2 : 4
-  const bytes = bank ? 5592520 : 11185032
+  const rind = name === 'rind'
+  const bytes = rind ? 2796424 : bank ? 5592520 : 11185032
   if (data.byteLength !== bytes || new TextDecoder().decode(data.slice(0, 8)) !== volumes[name])
     throw Error('山地材质文件损坏')
   let offset = 8
   function chain() {
     const mipmaps = []
-    for (let width = edge; width >= 1; width >>= 1) {
+    for (let width = rind ? 512 : edge; width >= 1; width >>= 1) {
       const count = layers * Math.ceil(width / 4) ** 2 * 16
       mipmaps.push({ width, height: width, data: new Uint8Array(data, offset, count) })
       offset += count
@@ -55,6 +57,7 @@ function load(name) {
 }
 export const loadBedrock = () => load('bedrock')
 export const loadBanks = () => load('shingle')
+export const loadRind = () => load('rind')
 export const loadLittoral = () => load('littoral')
 export const loadPlaya = () => load('playa')
 export const loadBrash = () => load('brash')
@@ -69,7 +72,8 @@ export function bindBedrock(renderer, bundle, shore) {
   )
     return null
   const texture = (blocks, format, layers = 4) => {
-    const t = new T.CompressedArrayTexture(blocks, edge, edge, layers, format, T.UnsignedByteType)
+    const width = blocks[0].width
+    const t = new T.CompressedArrayTexture(blocks, width, width, layers, format, T.UnsignedByteType)
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.magFilter = T.LinearFilter
     t.minFilter = T.LinearMipmapLinearFilter

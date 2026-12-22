@@ -104,6 +104,14 @@ export function remnantSeed(feature) {
   const slot = pick < -0.673 ? 0 : pick > 0.39 ? 3 : 1
   return (slot + 0.016 + 0.968 * ((a - 0.5) * 4)) / 4
 }
+// Set the lowland flag before the tangent frame and float32 conversion.
+// A coastal summit on the edge of the biome must keep its species on a
+// rebase. Keep the server salt in [0,1) for every other placement.
+export function treeSeed(terrain, feature) {
+  const seed = feature.salt / 4294967296
+  if (terrain === 0 && feature.h < 123 + 71 * jitter(feature.salt + 10047)) return -1 - seed
+  return seed
+}
 export function forestCache(c, origin, detailed = true, close = true, projected = true) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame, detailed, close)
@@ -139,7 +147,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
           ? surveySeed(c.seed, v.salt)
           : v.kind === 3 && c.terrain === 5
             ? remnantSeed(v)
-            : v.salt / 4294967296,
+            : v.kind === 1
+              ? treeSeed(c.terrain, v)
+              : v.salt / 4294967296,
         u,
         n,
         NaN,

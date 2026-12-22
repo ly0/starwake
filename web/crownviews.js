@@ -1,13 +1,10 @@
 // On the way into a valley the lander can see the very same tree from
 // above, edge on, or even from below. Bake the actual boughs once per
-// surface. Twelve instanced draws cover all six species and both branch
-// sets. The airframe and the survey never need to know about these views.
+// surface. Two instanced draws cover each species and its branch sets. The airframe and the survey never need to know about these views.
 import * as T from 'three'
 import { conifer } from './evergreen.js'
 
-const columns = 16,
-  rows = 18,
-  pixels = 96
+const columns = 16
 const girth = 0.35,
   frame = 1.38
 // 5 rings at 30 degree steps plus the two poles. Reserve a multiple of
@@ -44,7 +41,15 @@ function projection(v, i) {
     1,
   )
 }
-export function crownViews(gl, c, bark) {
+export function crownTileSize(species, limit) {
+  // Preserve the 42-view layout on smaller WebGL implementations.
+  const rows = (species * stride) / columns
+  return Math.max(8, Math.min(96, 8 * Math.floor(limit / (8 * Math.max(columns, rows)))))
+}
+export function crownViews(gl, c, bark, island) {
+  const count = island ? 10 : 6
+  const rows = (count * stride) / columns
+  const pixels = crownTileSize(count, gl.capabilities.maxTextureSize)
   const atlas = new T.WebGLRenderTarget(columns * pixels, rows * pixels, {
     colorSpace: T.SRGBColorSpace,
     minFilter: T.LinearMipMapLinearFilter,
@@ -59,14 +64,16 @@ export function crownViews(gl, c, bark) {
     alphaTest: 0.34,
     side: T.DoubleSide,
   })
+  const leaves = island && material.clone()
+  if (leaves) leaves.map = island
   const previous = gl.getRenderTarget()
   const clear = gl.getClearColor(new T.Color()),
     alpha = gl.getClearAlpha()
   try {
-    for (let v = 0; v < 6; v++) {
+    for (let v = 0; v < count; v++) {
       const views = Array.from({ length: 42 }, (_, i) => projection(v, i))
       for (const lod of [0, 1]) {
-        const piece = new T.InstancedMesh(conifer(c, lod, v), material, views.length)
+        const piece = new T.InstancedMesh(conifer(c, lod, v, true), v < 6 ? material : leaves, views.length)
         piece.frustumCulled = false
         views.forEach((matrix, i) => piece.setMatrixAt(i, matrix))
         scene.add(piece)
@@ -87,6 +94,7 @@ export function crownViews(gl, c, bark) {
       piece.dispose()
       piece.geometry.dispose()
     }
+    leaves?.dispose()
     material.dispose()
   }
 }
@@ -131,12 +139,13 @@ export const sampleCrown = `
   flat varying vec3 atlasView;
   flat varying vec2 poleRotation;
   vec4 leafTile(float index,vec2 p,float level){
-    const vec2 size=vec2(${columns}.,${rows}.);
+    vec2 res=vec2(textureSize(map,0));
+    vec2 size=res*(${columns}./res.x);
     index=floor(index+.5);
     vec2 cell=vec2(mod(index,${columns}.),floor(index/${columns}.));
     // Rotated views of the polar tile can leave its square.
     vec2 inset=abs(p);
-    if(max(inset.x,inset.y)>.5-4./${pixels}.)return vec4(0.);
+    if(max(inset.x,inset.y)>.5-4./(res.x/${columns}.))return vec4(0.);
     return textureLod(map,(cell+.5+p)/size,level);
   }
   vec4 leafRing(float row,vec2 point,float level){
@@ -154,7 +163,8 @@ export const sampleCrown = `
   vec4 crownAt(vec2 uv){
     vec2 point=uv-.5;
     float span=max(length(dFdx(uv)),length(dFdy(uv)));
-    float level=clamp(log2(max(span*${pixels}.,1.)),0.,3.);
+    float tileSide=float(textureSize(map,0).x)/${columns}.;
+    float level=clamp(log2(max(span*tileSide,1.)),0.,3.);
     float ring=floor(atlasView.y);
     vec4 a=leafRing(ring,point,level);
     vec4 b=leafRing(ring+1.,point,level);

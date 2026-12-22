@@ -8,6 +8,7 @@ import {
   loadBedrock,
   loadBanks,
   loadLittoral,
+  loadRind,
   loadPlaya,
   loadBrash,
   loadScoria,
@@ -58,7 +59,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast] = await Promise.all([
+  const [assets, hull, port, specs, rocks, detail, sediment, deposits, coast, rind] = await Promise.all([
     groundPictures(c, kin),
     sandpiperMesh(),
     c.solid ? portMesh() : null,
@@ -78,6 +79,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
     c.solid ? loadLodes(supplies) : null,
     wooded && c.terrain === 0 ? loadSkerries() : null,
+    wooded && c.terrain === 0 ? loadRind() : null,
   ])
   const gl = new T.WebGLRenderer({
     canvas,
@@ -120,7 +122,19 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     U.fissures = { value: boiling.field }
   }
   const sedimentFlow = driftGrains(c, U)
-  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits, sedimentFlow, coast)
+  const land = wilderness(
+    c,
+    gl,
+    detail,
+    stones,
+    U.storm,
+    U.flurry,
+    spread,
+    deposits,
+    sedimentFlow,
+    coast,
+    bindBedrock(gl, rind),
+  )
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)

@@ -23,6 +23,14 @@ export function branchRadius(items, i, radius) {
 // The survey salt advances by a fixed step across neighbouring cells.
 // Separating these channels prevents rows of identical, aligned slabs.
 const skerry = (seed, channel) => 0.5 + 0.5 * jitter(Math.trunc(seed * 4294967296) + channel)
+// Support-root groves give way to tall palms, then spreading hardwoods.
+// The island colour and azimuth are decorrelated from the species.
+function islandTree(seed, height) {
+  const coin = skerry(seed, 439)
+  if (height < 12.1 || (height < 18 && coin < 0.26)) return 6
+  if (height < 23 || (height < 29 && coin < 0.56)) return 7
+  return coin < 0.57 ? 8 : 9
+}
 export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) {
   // The nearest ready stand can still be the one from before a turn.
   // Keep the close geometry over its entire advertised shoulder.
@@ -44,13 +52,15 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
     const tree = kind === 1 && items[i + 4] < 18
     const seed = shore && kind === 0 ? skerry(items[i + 6], 93) : items[i + 6]
     const variety =
-      kind === 4
-        ? Math.min(4, Math.floor(seed * 5))
-        : tree
-          ? seed >= 0.5
-            ? 4 + Number(seed >= 0.75)
-            : Math.floor(seed * 7.9999)
-          : Math.floor(seed * 3.9999)
+      kind === 1 && seed <= -1
+        ? islandTree(-1 - seed, items[i + 4])
+        : kind === 4
+          ? Math.min(4, Math.floor(seed * 5))
+          : tree
+            ? seed >= 0.5
+              ? 4 + Number(seed >= 0.75)
+              : Math.floor(seed * 7.9999)
+            : Math.floor(seed * 3.9999)
     const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
@@ -85,7 +95,7 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
     if (bounds) indices.sort((a, b) => range2(a) - range2(b))
     for (let j = 0; j < count; j++) {
       const i = indices[j],
-        coastal = shore && kind === 0,
+        coastal = (shore && kind === 0) || (kind === 1 && items[i + 6] <= -1),
         seed = coastal ? skerry(items[i + 6], 1981) : items[i + 6]
       const turn = coastal
         ? skerry(items[i + 6], 607)

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>绕过羽鲸湾的礁石</h2><p>从羽鲸湾出发，贴着水面辨认悬挑的岩石和海边的裂隙。</p></div>${linkArrow(guide('skerries-360'),'飞进羽鲸湾')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>羽鲸湾的沿岸树林</h2><p>从河口看椰树的叶脊和树干，在小岛上找露兜树的支根。</p></div>${linkArrow(guide('palms-361'),'飞进羽鲸湾')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
