@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿着叶片扫下去</h2><p>一束光掠过叶尖，在叶片间断开。让矶鹬停在林冠上方，观察一次完整的采样。</p></div>${linkArrow(guide('corepulse-344'),'看一次采样')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>赤盐盆地的碎岩</h2><p>在红崖边停稳。低头看脚下薄壳的裂隙，抬头找一条被风蚀切断的浅色岩层。</p></div>${linkArrow(guide('playa-345'),'飞往赤盐盆地')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

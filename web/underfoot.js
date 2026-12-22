@@ -17,6 +17,7 @@ import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } fro
 import { localFrame } from './lowerair.js'
 import { gravelSlopes } from './gravel.js'
 import { alpineRock } from './bedrock.js'
+import { playa } from './playa.js'
 
 const reliefVertex = `
 attribute vec3 parentPosition;
@@ -204,6 +205,7 @@ vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
   return strength*vec3(top.x+ledge.x,ledge.y+cut.y,top.y+cut.x);
 }
 ${alpineRock}
+${playa}
 struct Surface {
   vec3 albedo;
   vec3 relief;
@@ -243,6 +245,8 @@ Surface readGround(vec3 spot, float depositWeight) {
   vec3 crag=mix(vec3(.247,.278,.292),vec3(.508,.448,.367),talus);
   crag*=.67+.48*w+.18*line-.24*joint+.102*rift;
   float chalk=smoothstep(.086,.535,slope+bed.w*.079+w*.111+.17*(deposit.b-.5));
+  float rough=.91;
+  vec3 scanned=vec3(0.);
   if(kind==7.||kind==0.){
      vec3 turf=mix(vec3(.165,.277,.206),vec3(.47,.532,.267),smoothstep(-.19,.98,bed.y*.56+longWave*.72+bed.w*.48));
      float edge=smoothstep(-.6,.58,bed.y+bed.w*.19);
@@ -272,17 +276,21 @@ Surface readGround(vec3 spot, float depositWeight) {
      pigment=mix(vec3(.132,.12,.12),vec3(.435,.333,.288),smoothstep(.32,.69,veins+bed.y*.06));
      pigment=mix(pigment,crag*.66,.75*chalk);
   }else{
-     float layer=reliefWave(h*.102+reliefWave(h*.491)*.33+bed.y*4.47+w*2.2+sin(st.x*.012)*.55);
-     vec3 bank=mix(vec3(.476,.211,.118),vec3(.769,.467,.286),ramp(stones*.59+layer*.104+bed.z*.46));
-     vec3 loess=mix(vec3(.642,.412,.297),vec3(.893,.652,.419),longWave*.57+bed.w*.43);
-     pigment=mix(loess,bank,smoothstep(.09,.25,slope+bed.z*.163));
-     float ribs=reliefWave(spot.x*4.38+spot.z*2.98+4.*veins+bed.w*3.);
-     pigment*=1.+.055*ribs*(1.-smoothstep(0.,74.,length(vViewPosition)));
+     SaltFlat pan=panSurface(spot,n,slope,h,joint,talus,deposit,w,longWave,veins,stones,line);
+     pigment=pan.tint;
+     scanned=pan.tilt;
+     rough=pan.rough;
+     #ifdef BEDROCK
+       Mineral sand=saltBed(spot,cliff,pan,length(vViewPosition));
+       float cover=smoothstep(38.,54.,length(pathXZ))*(1.-smoothstep(3360.,7230.,length(vViewPosition)));
+       pigment*=mix(vec3(1.),sand.color,cover);
+       scanned+=sand.tilt*cover;
+       rough=mix(rough,sand.rough,cover);
+     #endif
   }
-  float rough=.91;
-  vec3 scanned=vec3(0.);
   #ifdef BEDROCK
     float observer=length(vViewPosition);
+    if(kind==7.||kind==0.){
     float wall=smoothstep(.042,.33,slope+bed.w*.066+.17*(deposit.b-.45));
     float exposed=clamp(max(wall,.42*chalk),0.,1.);
     float lichens=ramp(.37+bed.y*.39+bed.w*.56+deposit.b*.44);
@@ -297,6 +305,7 @@ Surface readGround(vec3 spot, float depositWeight) {
     pigment*=mix(vec3(1.),veinsOfRock.color,detail);
     rough=mix(rough,veinsOfRock.rough,detail);
     scanned=veinsOfRock.tilt*detail;
+    }
   #endif
   #ifdef BANKS
     // Both scans cover 2.2 m. Pebble size changes across the sand

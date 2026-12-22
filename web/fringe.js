@@ -1,3 +1,4 @@
+import { spalls, screePaint } from './spalls.js'
 import { frost } from './snowfall.js'
 import { washInputs, washGroup, bendStalk } from './downwash.js'
 import { meadowPlants } from './sward.js'
@@ -8,6 +9,19 @@ import { gridBasis, planePoint } from './heightfield.js'
 import { vergeEdge, vergeSize, vergeFade, bladeReach } from './stand.js'
 import { plantingFrame } from './standbuffer.js'
 
+function grassSurface(gl, map) {
+  const m = new T.MeshLambertMaterial({
+    map,
+    alphaTest: 0.238,
+    alphaToCoverage: true,
+    side: T.DoubleSide,
+    vertexColors: true,
+  })
+  const context = gl.getContext()
+  const samples = context.getParameter(context.SAMPLES)
+  if (samples > 1) m.defines = { GRASS_SAMPLES: samples.toFixed(1) }
+  return m
+}
 export function groundCover(
   c,
   gl,
@@ -17,35 +31,28 @@ export function groundCover(
   flurry,
   field = washGroup().spread,
 ) {
-  const g = grassTuft(c.seed),
-    map = seedGrass(c.seed),
-    m = new T.MeshLambertMaterial({
-      map,
-      alphaTest: 0.238,
-      alphaToCoverage: true,
-      side: T.DoubleSide,
-      vertexColors: true,
-    })
-  const context = gl.getContext()
-  const samples = context.getParameter(context.SAMPLES)
-  if (samples > 1) m.defines = { GRASS_SAMPLES: samples.toFixed(1) }
+  const dry = c.terrain === 5
   const wind = { value: 0 }
-  m.onBeforeCompile = (s) => {
-    frost(s, flurry, 'grass')
-    Object.assign(s.uniforms, field)
-    s.uniforms.breeze = wind
-    s.uniforms.showers = storm
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal *= faceDirection;',
-    )
-    // Apply coverage to the continuous blade profile, independent of
-    // the two-by-two derivative group containing a pixel. Some drivers
-    // resolve fractional alpha using a different pattern on each row.
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <alphatest_fragment>',
-        `
+  const g = dry ? spalls(c.seed) : grassTuft(c.seed)
+  const map = dry ? null : seedGrass(c.seed)
+  const { m, depth } = dry ? screePaint() : { m: grassSurface(gl, map) }
+  if (!dry)
+    m.onBeforeCompile = (s) => {
+      frost(s, flurry, 'grass')
+      Object.assign(s.uniforms, field)
+      s.uniforms.breeze = wind
+      s.uniforms.showers = storm
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal *= faceDirection;',
+      )
+      // Apply coverage to the continuous blade profile, independent of
+      // the two-by-two derivative group containing a pixel. Some drivers
+      // resolve fractional alpha using a different pattern on each row.
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <alphatest_fragment>',
+          `
       #ifdef GRASS_SAMPLES
        diffuseColor.a=smoothstep(.089,.79,diffuseColor.a);
        if(diffuseColor.a<.01)discard;
@@ -53,22 +60,22 @@ export function groundCover(
        if(diffuseColor.a<alphaTest)discard;
       #endif
     `,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
       #include <opaque_fragment>
       #ifdef GRASS_SAMPLES
         gl_FragColor.a=floor(gl_FragColor.a*GRASS_SAMPLES+.5)/GRASS_SAMPLES;
       #endif
     `,
-      )
-    s.vertexShader =
-      washInputs +
-      'uniform float breeze;\nuniform vec4 showers;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
+        )
+      s.vertexShader =
+        washInputs +
+        'uniform float breeze;\nuniform vec4 showers;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
        #include <begin_vertex>
        float phase=breeze*1.41+dot(instanceMatrix[0].xz,vec2(4.2,2.7));
        float lean=sin(phase)+.34*sin(2.3*phase+length(instanceMatrix[1].xyz)*17.47);
@@ -81,18 +88,18 @@ export function groundCover(
        transformed*=1.-smoothstep(48.,${bladeReach}.0,length(base.xz));
        transformed*=1.-smoothstep(81.,${vergeFade}.0,abs(base.y));
     `,
-      )
-  }
+        )
+    }
   // Keep the blades and their wind phase on a fixed grid, but only
   // submit cells whose footprints intersect the visible circle.
   const mesh = new T.Group(),
     cells = new Map(),
     pool = []
-  const live = meadowPlants(c, wind, storm, flurry, field)
-  mesh.add(live.root)
+  const live = dry ? null : meadowPlants(c, wind, storm, flurry, field)
+  if (live) mesh.add(live.root)
   const floor = data && forestFloor(c, gl, data, center, storm, flurry)
   if (floor) mesh.add(floor.group)
-  mesh.name = 'Meadow'
+  mesh.name = dry ? 'Loose stones' : 'Meadow'
   const light = new T.Color()
   let origin, frame, place
   function allocate(n) {
@@ -100,6 +107,10 @@ export function groundCover(
     layer.count = 0
     layer.visible = layer.frustumCulled = false
     layer.receiveShadow = true
+    if (dry) {
+      layer.castShadow = true
+      layer.customDepthMaterial = depth
+    }
     layer.setColorAt(0, light)
     layer.instanceMatrix.setUsage(T.DynamicDrawUsage)
     layer.instanceColor.setUsage(T.DynamicDrawUsage)
@@ -132,9 +143,9 @@ export function groundCover(
         items[i + 1],
         items[i + 2] + oz,
         items[i + 3],
-        0.59 + mult * 0.62,
-        mult * (0.71 + 0.173 * items[i + 5]),
-        0.63 + mult * 0.624,
+        dry ? mult : 0.59 + mult * 0.62,
+        dry ? mult * (0.812 + 0.164 * items[i + 5]) : mult * (0.71 + 0.173 * items[i + 5]),
+        dry ? mult * (1 - 0.308 * items[i + 5]) : 0.63 + mult * 0.624,
         tile,
       )
       if (tile.inclines) {
@@ -156,7 +167,15 @@ export function groundCover(
         }
       }
       const pale = 0.28 + 0.13 * items[i + 5]
-      light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
+      if (dry) {
+        const buff = items[i + 5] * 0.5 + 0.5
+        const flint = buff ** 3
+        light.setRGB(
+          0.115 + buff * 0.356 + flint * 0.22,
+          0.055 + buff * 0.083 + flint * 0.384,
+          0.043 + buff * 0.038 + flint * 0.303,
+        )
+      } else light.setRGB(pale * (0.84 - 0.25 * items[i + 5]), pale, 0.074 + 0.054 * items[i + 5])
       layer.setColorAt(j, light)
     }
     layer.count = n
@@ -192,7 +211,7 @@ export function groundCover(
     const [x, z] = planePoint(frame, c.R, at)
     if (mesh.visible) {
       floor?.update(t, origin, x, z, cells)
-      live.update(origin, x, z, height, cells)
+      live?.update(origin, x, z, height, cells)
     }
     let nearest,
       range = Infinity
@@ -217,13 +236,14 @@ export function groundCover(
   }
   return {
     timber: floor?.atlas,
-    trim: live.trim,
+    trim: live?.trim || (() => {}),
     mesh,
     grow,
     tick,
     dispose() {
-      live.root.removeFromParent()
-      live.dispose()
+      live?.root.removeFromParent()
+      live?.dispose()
+      depth?.dispose()
       if (floor) {
         floor.group.removeFromParent()
         floor.dispose()
@@ -232,7 +252,7 @@ export function groundCover(
       cells.clear()
       pool.length = 0
       mesh.clear()
-      map.dispose()
+      map?.dispose()
       g.dispose()
       m.dispose()
     },

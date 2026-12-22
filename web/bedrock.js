@@ -1,17 +1,18 @@
-// The four 1024² layers are ordered cliff, outcrop, alpine pasture and
-// forest soil. Each 4x4 block occupies 16 bytes, even at the two smallest
-// levels. Tools/bedrock.mjs bakes the full chain including occlusion.
+// Each 4x4 block occupies 16 bytes, even at the two smallest levels.
+// Tools/bedrock.mjs packs independent banks of the same size. Keep the
+// tags distinct so an old or misrouted reply cannot become a new biome.
 import * as T from 'three'
 const edge = 1024
-let encoded, banks
+const groups = new Map()
+const volumes = { bedrock: 'SWBED001', shingle: 'SWBANK01', playa: 'SWPLAY01' }
 
-export function materialLevels(data, bank = false) {
+export function materialLevels(data, name = 'bedrock') {
+  // Boolean forms are accepted by older shoreline tools.
+  if (typeof name === 'boolean') name = name ? 'shingle' : 'bedrock'
+  const bank = name === 'shingle'
   const layers = bank ? 2 : 4
   const bytes = bank ? 5592520 : 11185032
-  if (
-    data.byteLength !== bytes ||
-    new TextDecoder().decode(data.slice(0, 8)) !== (bank ? 'SWBANK01' : 'SWBED001')
-  )
+  if (data.byteLength !== bytes || new TextDecoder().decode(data.slice(0, 8)) !== volumes[name])
     throw Error('山地材质文件损坏')
   let offset = 8
   function chain() {
@@ -25,34 +26,26 @@ export function materialLevels(data, bank = false) {
   }
   return [chain(), chain()]
 }
-export function loadBedrock() {
-  if (!encoded)
-    encoded = fetch(new URL('./media/descent/bedrock.bin', import.meta.url))
+function load(name) {
+  if (!groups.has(name)) {
+    const request = fetch(new URL('./media/descent/' + name + '.bin', import.meta.url))
       .then((r) => {
         if (!r.ok) throw Error(String(r.status))
         return r.arrayBuffer()
       })
-      .then(materialLevels)
+      .then((data) => materialLevels(data, name))
       .catch(() => {
-        encoded = null
+        groups.delete(name)
         return null
       })
-  return encoded
+    groups.set(name, request)
+  }
+  return groups.get(name)
 }
-export function loadBanks() {
-  if (!banks)
-    banks = fetch(new URL('./media/descent/shingle.bin', import.meta.url))
-      .then((r) => {
-        if (!r.ok) throw Error(String(r.status))
-        return r.arrayBuffer()
-      })
-      .then((data) => materialLevels(data, true))
-      .catch(() => {
-        banks = null
-        return null
-      })
-  return banks
-}
+export const loadBedrock = () => load('bedrock')
+export const loadBanks = () => load('shingle')
+export const loadPlaya = () => load('playa')
+
 export function bindBedrock(renderer, bundle, shore) {
   if (
     !bundle ||

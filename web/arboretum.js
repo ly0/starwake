@@ -263,7 +263,7 @@ export function wilderness(
   const crowns = bark && crownViews(gl, c, bark)
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
   const clock = { value: 0, storm, flurry, sweep }
-  const cover = bark && groundCover(c, gl, understory, center, storm, flurry, field)
+  const cover = bark || c.terrain === 5 ? groundCover(c, gl, understory, center, storm, flurry, field) : null
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it
@@ -359,7 +359,7 @@ export function wilderness(
       // A meadow can be within arm's reach on the uphill side while
       // there is a deep drop directly below the aircraft. Only the
       // individual tuft's displacement controls its fade.
-      cover.mesh.visible = meadow === origin && h < vergeCeiling
+      cover.mesh.visible = meadow === origin && h < (c.terrain === 5 ? 3500 : vergeCeiling)
       if (meadow === origin && meadow) cover.tick(t, at, h)
     }
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000

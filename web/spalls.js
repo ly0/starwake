@@ -1,0 +1,89 @@
+// Small loose plates are below the clearance of the aircraft. The
+// surveyed outcrops above them still use the authoritative height map.
+// Each radial ring runs clockwise viewed from above (+Y).
+import * as T from 'three'
+import { jitter, tau } from './crust.js'
+
+export function spalls(seed) {
+  let k = seed + 913
+  const noise = () => jitter(++k)
+  const vertices = [],
+    colors = [],
+    normals = []
+  const a = new T.Vector3(),
+    b = new T.Vector3()
+  function face(p, q, r, light) {
+    a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2])
+    b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])
+    a.cross(b).normalize()
+    const tint = light * (1 + 0.091 * noise())
+    for (const v of [p, q, r]) {
+      vertices.push(...v)
+      const pigment = tint * Math.min(1.11, 0.4 + 0.71 * Math.max(0, v[1] / 0.114))
+      colors.push(pigment, pigment * (1 + 0.119 * v[1]), pigment)
+      normals.push(a.x, a.y, a.z)
+    }
+  }
+  function fragment(sides, x, z, width, depth, h, tilt, shade) {
+    const outer = [],
+      rim = [],
+      cap = []
+    const ridge = noise() * 0.112
+    for (let i = 0; i < sides; i++) {
+      const u = ((i + 0.14 * noise()) * tau) / sides
+      const d = 1 + 0.182 * noise()
+      const dx = Math.cos(u) * width * d,
+        dz = Math.sin(u) * depth * d
+      const hh = h * (0.846 + 0.129 * noise() + (ridge * dx) / width)
+      outer.push([x + dx * 0.84, -0.67 * h, z + dz * 0.84])
+      rim.push([x + dx, hh * (0.264 + 0.084 * noise()), z + dz])
+      cap.push([x + dx * 0.642 + tilt * width, hh, z + dz * 0.642])
+    }
+    const center = [x + tilt * width, h, z]
+    const bottom = [x, -0.679 * h, z]
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides
+      face(bottom, outer[i], outer[j], shade * 0.72)
+      for (const [low, high] of [
+        [outer, rim],
+        [rim, cap],
+      ]) {
+        face(low[i], high[i], high[j], shade)
+        face(low[i], high[j], low[j], shade)
+      }
+      face(cap[i], center, cap[j], shade * 1.18)
+    }
+  }
+  fragment(8, 0, 0, 0.203, 0.146, 0.158, 0.121, 0.99)
+  fragment(5, -0.231, 0.161, 0.084, 0.052, 0.053, 0.042, 1.15)
+  fragment(4, 0.247, 0.085, 0.055, 0.042, 0.072, -0.146, 0.78)
+  fragment(4, 0.084, -0.245, 0.032, 0.052, 0.047, 0.031, 1.43)
+  const g = new T.BufferGeometry()
+  for (const [key, data] of [
+    ['position', vertices],
+    ['normal', normals],
+    ['color', colors],
+  ])
+    g.setAttribute(key, new T.Float32BufferAttribute(data, 3))
+  return g
+}
+
+export function screePaint() {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.818 })
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+  // Match the shadow pass to each chip's taper. Scaling in local
+  // coordinates keeps a planted foot, even at a shallow grazing angle.
+  m.onBeforeCompile = depth.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vec3 centre=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+      float extent=clamp(length(instanceMatrix[1].xyz),.15,1.05);
+      float d=length(centre);
+      transformed*=1.-smoothstep(18.+extent*24.,29.+extent*41.,d);
+    `,
+    )
+  }
+  return { m, depth }
+}

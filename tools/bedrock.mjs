@@ -12,14 +12,34 @@ import assert from 'node:assert/strict'
 const sharp = createRequire(new URL('../site/package.json', import.meta.url))('sharp')
 const source = process.argv[2]
 const shore = process.argv.includes('--shore')
-const name = shore ? 'shingle' : 'bedrock'
+const playa = process.argv.includes('--playa')
+assert(!(playa && shore))
+const name = playa ? 'playa' : shore ? 'shingle' : 'bedrock'
 const output =
-  (process.argv[3] !== '--shore' && process.argv[3]) ||
+  (!process.argv[3]?.startsWith('--') && process.argv[3]) ||
   new URL('../web/media/descent/' + name + '.bin', import.meta.url)
-const ordered = shore
-  ? ['ganges_river_pebbles', 'low_tide_rocks']
-  : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const ordered = playa
+  ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
+  : shore
+    ? ['ganges_river_pebbles', 'low_tide_rocks']
+    : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
 const hashes = {
+  marble_cliff_05_arm: 'fce24f3c8de2096d58da03f2e1cd22cfe65af97de81247c23db03e7334cda7b0',
+  marble_cliff_05_diff: '3b3cc8260290b381a0625047d8c6220f2a4ce7b1d1c7613c41cf2180288e7518',
+  marble_cliff_05_disp: 'ddd73ee439e87be54731826216a1ab5603616ca352a197c0b2b7c52faed3b87a',
+  marble_cliff_05_nor_gl: '98ba11141e4d6e7e12430ac1c88f388935736b68e35b7db63db9d377e9b035a3',
+  rock_boulder_dry_arm: '9ef398eebef2a9477daa6a260ebe85003de0790bb7d8f7e5fd0d80b6943ea70e',
+  rock_boulder_dry_diff: 'c66de7f7b48ef1ba542c17af780787ca6d43da2160a46ff3544dd9fcdf65ca30',
+  rock_boulder_dry_disp: 'e8ef6d94411f6b8396425426c08d9848feb0c81ac29c4a6acae28342786f17a1',
+  rock_boulder_dry_nor_gl: '72a3c96d563fc17ac36c568802e106222e6480512d98e07318e1f431cea33dd6',
+  dry_ground_rocks_arm: 'b50476ee925418fe81560bc0b2cb709f7f2d0309eed4e4ada89c6f47330f018f',
+  dry_ground_rocks_diff: 'ebfb8b98b48a4fcafac354d1e206944824c549e93ea6d977f69664f0dc3dbb6a',
+  dry_ground_rocks_disp: 'a0fea34701a09a6d073768ac35d3b979e7ec7befb1fdc83976cd15f8eaeca63e',
+  dry_ground_rocks_nor_gl: '6e4d9e19c8fb010aaebf7b95105d8b501c08590a0e03e0dbcc8cf98886edae4e',
+  cracked_red_ground_arm: 'b7fed827ba46fb798baa2cf978c096ad31c76c81fa16b6e44589f00aa7c665b4',
+  cracked_red_ground_diff: 'c8ad67508a7bd54c7490a8b7d619b09b3c48a1fb7794c99fde286407272f2db0',
+  cracked_red_ground_disp: 'f6d020181b2ef55341bb6dfb6c5eef0bda647ed8cd0d58ba4680493258e21704',
+  cracked_red_ground_nor_gl: '53b92d5436f6c5faadf0f43a2e49541a68d6416e1b47c68938f3093ec16defc5',
   ganges_river_pebbles_diff: '4284c19b6a546c8536a2d5383e5dcdbbae83ab6c2c337c7a0fb25284b0bea419',
   ganges_river_pebbles_nor_gl: 'c73e2ea059f50f25d7f8dd719048d26bc0ca355d3009b0ef806898531231d03b',
   ganges_river_pebbles_arm: '0eff7b74b212195259a5b84daaa06bf57f8d4cb22ff9c568dd89bccc1b0a55dc',
@@ -101,6 +121,10 @@ for (let size = width; size >= 1; size >>= 1) {
   albedo.push(colors)
   normal.push(normals)
 }
-const bytes = Buffer.concat([Buffer.from(shore ? 'SWBANK01' : 'SWBED001'), ...albedo, ...normal])
+const bytes = Buffer.concat([
+  Buffer.from(playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001'),
+  ...albedo,
+  ...normal,
+])
 console.log(bytes.length, createHash('sha256').update(bytes).digest('hex'))
 await writeFile(output, bytes)

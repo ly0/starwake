@@ -526,12 +526,15 @@ const pigment = `
     vec3 nearGrain=p*.396;
     float polish=mix(1.5,1.,alpineFine);
     Mineral chipsAt=Mineral(vec3(1.),vec3(0.),.83);
-    addRock(chipsAt,detail,dFdx(detail)*polish,dFdy(detail)*polish,weights,0.,distanceFade*.82,vec3(.453,.306,.18));
+    bool arid=landscapeType==5.;
+    vec3 cliffTone=arid?vec3(.596,.569,.533):vec3(.453,.306,.18);
+    vec3 veinTone=arid?vec3(.631,.588,.529):vec3(.463,.371,.28);
+    addRock(chipsAt,detail,dFdx(detail)*polish,dFdy(detail)*polish,weights,0.,distanceFade*(arid?1.32:.82),cliffTone);
     float proximity=(1.-smoothstep(22.,153.,length(vViewPosition)))*distanceFade;
-    addRock(chipsAt,nearGrain,dFdx(nearGrain)*polish,dFdy(nearGrain)*polish,weights,1.,proximity*.87,vec3(.463,.371,.28));
+    addRock(chipsAt,nearGrain,dFdx(nearGrain)*polish,dFdy(nearGrain)*polish,weights,1.,proximity*(arid?1.17:.87),veinTone);
     diffuseColor.rgb*=clamp(chipsAt.color,vec3(.19),vec3(2.77));
     float moss=distanceFade*smoothstep(.77,1.21,grain-.11*high+.37*facing+.12*chipsAt.color.g);
-    diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
+    if(!arid)diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.93,.46),moss);
     varnish+=clamp(.83-chipsAt.rough,-.16,.35)*.64;
   #endif
   float frost=0.;
