@@ -1,5 +1,7 @@
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
+import { canopyLight } from './canopylight.js'
+import { skyProbes } from './skylattice.js'
 import { frost } from './snowfall.js'
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
@@ -169,6 +171,14 @@ function stoneLayer(
   // No code or thresholds change for portraits, depth or non-MSAA.
   if (wood && !distant && samples > 1) m.defines = { NEEDLE_SAMPLES: samples.toFixed(1) }
   m.customProgramCacheKey = () => (wood ? (distant ? 'woodline' : timber ? 'crown' : 'island') : 'rock')
+  if (wood && clock.windows) {
+    m.defines = { ...m.defines, SKY_LATTICE: 1 }
+    const base = m.customProgramCacheKey()
+    m.customProgramCacheKey = () => base + '-transmission'
+  }
+  // Without multisampling the solid trees cover more edge pixels.
+  // Match the brightness of a distant crown to that same solid silhouette.
+  const skylineGain = !clock.windows ? '.96' : samples > 1 ? '1.18' : '1.46'
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     s.fragmentShader =
@@ -211,7 +221,7 @@ function stoneLayer(
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-        diffuseColor.rgb*= ${distant ? '.96' : '(1.17+.22*instancePoint.y)'};`,
+        diffuseColor.rgb*= ${distant ? skylineGain : '(1.17+.22*instancePoint.y)'};`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -241,6 +251,10 @@ function stoneLayer(
           $2`,
         )
       }
+      // Three can restore an already linked program after a define
+      // changes. Its material still needs the very same texture slot.
+      if (distant && clock.windows) s.uniforms.canopyWindows = { value: clock.windows }
+      if (m.defines?.SKY_LATTICE) canopyLight(s, distant)
       if (timber && !distant) barkLayer(s, timber)
       if (rind) stemShader(s, rind)
       frost(s, clock.flurry, distant ? 'skyline' : 'conifer')
@@ -271,9 +285,14 @@ export function wilderness(
   const clearScope = { value: false }
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const island = c.terrain === 0 ? islandBark() : null
-  const crowns = bark && crownViews(gl, c, bark, island)
+  const skies = c.terrain === 7 ? [] : null
+  const crowns = bark && crownViews(gl, c, bark, island, skies)
+  function tree(lod, v) {
+    const geometry = conifer(c, lod, v)
+    return skies ? skyProbes(skies[v], geometry) : geometry
+  }
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
-  const clock = { value: 0, storm, flurry, sweep }
+  const clock = { value: 0, storm, flurry, sweep, windows: skies && crowns.textures[1] }
   const cover =
     bark || c.terrain === 2 || c.terrain === 3 || c.terrain === 4 || c.terrain === 5
       ? groundCover(c, gl, understory, center, storm, flurry, field, sedimentFlow)
@@ -291,7 +310,7 @@ export function wilderness(
   const stone = stoneLayer(c, center, clearScope, null, false, 0, stones, clock),
     wood = bark && stoneLayer(c, center, clearScope, bark, false, samples, null, clock, cover.timber),
     tropical = island && stoneLayer(c, center, clearScope, island, false, samples, null, clock, null, rind),
-    skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true, 0, null, clock),
+    skyline = crowns && stoneLayer(c, center, clearScope, crowns.texture, true, samples, null, clock),
     table = new Map(),
     crownlets = new Map()
   const project = surveyViews()
@@ -322,7 +341,7 @@ export function wilderness(
           kind === 1
             ? lod === 2
               ? crownPlane(key % 10)
-              : conifer(c, lod, key % 10)
+              : tree(lod, key % 10)
             : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
               outcrop(c, kind, lod, key % 10, understory?.models, coast?.models))
         layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : timber) : stone, 0)
@@ -368,7 +387,7 @@ export function wilderness(
       upload(layer.instanceColor, batch.color)
       if (kind === 1 && lod === 0) {
         if (!crownlets.has(key)) {
-          const d = nearCrown(conifer(c, 3, key % 10), timber, shadow)
+          const d = nearCrown(tree(3, key % 10), timber, shadow)
           crownlets.set(key, d)
           root.add(d.layer)
         }

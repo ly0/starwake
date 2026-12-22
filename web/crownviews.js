@@ -4,9 +4,9 @@
 import * as T from 'three'
 import { conifer } from './evergreen.js'
 
+import { crownGirth as girth, skyLattice, skyProbes } from './skylattice.js'
 const columns = 16
-const girth = 0.35,
-  frame = 1.38
+const frame = 1.38
 // 5 rings at 30 degree steps plus the two poles. Reserve a multiple of
 // a row per variant so the lookup never straddles two species.
 const stride = 48
@@ -46,24 +46,46 @@ export function crownTileSize(species, limit) {
   const rows = (species * stride) / columns
   return Math.max(8, Math.min(96, 8 * Math.floor(limit / (8 * Math.max(columns, rows)))))
 }
-export function crownViews(gl, c, bark, island) {
+function recordLight(material) {
+  material.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'attribute vec4 windowLight; varying vec4 probe;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n probe=windowLight;')
+    // Include alpha here, before mip generation. The main atlas owns
+    // coverage for both targets, including empty margins of a tile.
+    s.fragmentShader =
+      'layout(location=1) out highp vec4 lightTransfer; varying vec4 probe;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      #include <opaque_fragment>
+      lightTransfer=probe*gl_FragColor.a;`,
+      )
+  }
+}
+export function crownViews(gl, c, bark, island, skies) {
   const count = island ? 10 : 6
   const rows = (count * stride) / columns
   const pixels = crownTileSize(count, gl.capabilities.maxTextureSize)
   const atlas = new T.WebGLRenderTarget(columns * pixels, rows * pixels, {
     colorSpace: T.SRGBColorSpace,
+    count: skies ? 2 : 1,
     minFilter: T.LinearMipMapLinearFilter,
     generateMipmaps: true,
   })
+  if (skies) atlas.textures[1].colorSpace = T.NoColorSpace
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-0.5, columns - 0.5, rows - 0.5, -0.5, 1, 8)
   camera.position.z = 4
   const material = new T.MeshBasicMaterial({
     vertexColors: true,
     map: bark,
-    alphaTest: 0.34,
+    // Preserve fine gaps and the outer sprays when solid branches recede.
+    // The canted views of a needle cluster retain less alpha than a palm.
+    alphaTest: skies ? 0.405 : 0.34,
     side: T.DoubleSide,
   })
+  if (skies) recordLight(material)
   const leaves = island && material.clone()
   if (leaves) leaves.map = island
   const previous = gl.getRenderTarget()
@@ -72,8 +94,11 @@ export function crownViews(gl, c, bark, island) {
   try {
     for (let v = 0; v < count; v++) {
       const views = Array.from({ length: 42 }, (_, i) => projection(v, i))
-      for (const lod of [0, 1]) {
-        const piece = new T.InstancedMesh(conifer(c, lod, v, true), v < 6 ? material : leaves, views.length)
+      const pieces = [0, 1].map((lod) => conifer(c, lod, v, true))
+      if (skies) skies[v] = skyLattice(pieces)
+      for (const shape of pieces) {
+        if (skies) skyProbes(skies[v], shape)
+        const piece = new T.InstancedMesh(shape, v < 6 ? material : leaves, views.length)
         piece.frustumCulled = false
         views.forEach((matrix, i) => piece.setMatrixAt(i, matrix))
         scene.add(piece)
@@ -138,7 +163,7 @@ export const faceCrown = `
 export const sampleCrown = `
   flat varying vec3 atlasView;
   flat varying vec2 poleRotation;
-  vec4 leafTile(float index,vec2 p,float level){
+  vec4 leafTile(sampler2D bufferMap, float index,vec2 p,float level){
     vec2 res=vec2(textureSize(map,0));
     vec2 size=res*(${columns}./res.x);
     index=floor(index+.5);
@@ -146,29 +171,32 @@ export const sampleCrown = `
     // Rotated views of the polar tile can leave its square.
     vec2 inset=abs(p);
     if(max(inset.x,inset.y)>.5-4./(res.x/${columns}.))return vec4(0.);
-    return textureLod(map,(cell+.5+p)/size,level);
+    return textureLod(bufferMap,(cell+.5+p)/size,level);
   }
-  vec4 leafRing(float row,vec2 point,float level){
+  vec4 leafRing(sampler2D bufferMap,float row,vec2 point,float level){
     if(abs(row)>2.5){
       vec2 q=poleRotation;
       q.y*=sign(row);
-      return leafTile(atlasView.z+(row<0.?40.:41.),mat2(q.x,q.y,-q.y,q.x)*point,level);
+      return leafTile(bufferMap,atlasView.z+(row<0.?40.:41.),mat2(q.x,q.y,-q.y,q.x)*point,level);
     }
     float origin=atlasView.z+8.*(2.+row);
     float a=floor(atlasView.x);
-    vec4 first=leafTile(origin+mod(a,8.),point,level);
-    vec4 next=leafTile(origin+mod(a+1.,8.),point,level);
+    vec4 first=leafTile(bufferMap,origin+mod(a,8.),point,level);
+    vec4 next=leafTile(bufferMap,origin+mod(a+1.,8.),point,level);
     return mix(first,next,fract(atlasView.x));
   }
-  vec4 crownAt(vec2 uv){
+  vec4 sampleRing(sampler2D bufferMap,vec2 uv){
     vec2 point=uv-.5;
     float span=max(length(dFdx(uv)),length(dFdy(uv)));
     float tileSide=float(textureSize(map,0).x)/${columns}.;
     float level=clamp(log2(max(span*tileSide,1.)),0.,3.);
     float ring=floor(atlasView.y);
-    vec4 a=leafRing(ring,point,level);
-    vec4 b=leafRing(ring+1.,point,level);
-    vec4 pixels=mix(a,b,fract(atlasView.y));
+    vec4 a=leafRing(bufferMap,ring,point,level);
+    vec4 b=leafRing(bufferMap,ring+1.,point,level);
+    return mix(a,b,fract(atlasView.y));
+  }
+  vec4 crownAt(vec2 uv){
+    vec4 pixels=sampleRing(map,uv);
     // Mipmaps include the transparent background. Unpremultiply after
     // blending to keep the outside needles from acquiring a dark halo.
     return vec4(pixels.rgb/max(pixels.a,.035),pixels.a);
