@@ -254,6 +254,7 @@ export function wilderness(
   flurry,
   field,
   deposits,
+  sedimentFlow,
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -263,7 +264,10 @@ export function wilderness(
   const crowns = bark && crownViews(gl, c, bark)
   const sweep = { value: new T.Vector4(0, 0, 0, 0) }
   const clock = { value: 0, storm, flurry, sweep }
-  const cover = bark || c.terrain === 5 ? groundCover(c, gl, understory, center, storm, flurry, field) : null
+  const cover =
+    bark || c.terrain === 5
+      ? groundCover(c, gl, understory, center, storm, flurry, field, sedimentFlow)
+      : null
   if (cover) root.add(cover.mesh)
   const shadeMap = bark && branchShadow(c, center, bark, clock)
   // The portrait atlas restores the cockpit framebuffer. Query it

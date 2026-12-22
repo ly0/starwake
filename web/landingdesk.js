@@ -20,6 +20,7 @@ import { pageMap, planetMap } from './flightatlas.js'
 import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './geodesy.js'
+import { hasSand, windSkies, sandReport } from './wadi.js'
 import { hasRain, trialSkies, rainfallLabel, localOutlook } from './rainfield.js'
 import { exerciseSky } from './fieldsky.js'
 import { flightBuffer } from './flightbuffer.js'
@@ -117,9 +118,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (out) {
       const hidden = state.height > 4600
       if (out.hidden !== hidden) out.hidden = hidden
-      const label = conditions.above
-        ? '高空无降水'
-        : rainfallLabel(conditions.falling, conditions.dim, conditions.cold)
+      const label = conditions.sand
+        ? sandReport(conditions)
+        : conditions.above
+          ? '高空无降水'
+          : rainfallLabel(conditions.falling, conditions.dim, conditions.cold)
       const wet =
         conditions.wet > 0.28 && conditions.falling < 0.018 && conditions.cold < 0.14 ? ' · 地表湿润' : ''
       const value = label + wet
@@ -132,7 +135,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (page === 'help') {
       const info = el('[data-air-forecast]')
-      const value = localOutlook(conditions)
+      const value = conditions.sand ? sandReport(conditions, true) : localOutlook(conditions)
       if (info && info.textContent !== value) info.textContent = value
     }
   }
@@ -495,11 +498,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const first = !plan
     const training = window.parent !== window && sessionStorage.swGuest
     plan = training ? exerciseSky(m, sessionStorage.swFieldLight) : m
-    if (hasRain(plan.chart) && Number.isFinite(m.weatherMS)) {
-      const saved = training && sessionStorage.swTrialSky
-      const preset = training && Object.hasOwn(trialSkies, saved) ? saved : 'auto'
+    const sand = hasSand(plan.chart)
+    if ((sand || hasRain(plan.chart)) && Number.isFinite(m.weatherMS)) {
+      const saved = training && (sand ? sessionStorage.swTrialDust : sessionStorage.swTrialSky)
+      const preset = training && Object.hasOwn(sand ? windSkies : trialSkies, saved) ? saved : 'auto'
       if (!weather || first)
-        weather = { training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
+        weather = { sand, training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
     } else weather = null
     const c = plan.chart
     if (first) {
@@ -785,10 +789,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (
       weather?.training &&
       e.target.matches('select[data-land-sky]') &&
-      Object.hasOwn(trialSkies, e.target.value)
+      Object.hasOwn(weather.sand ? windSkies : trialSkies, e.target.value)
     ) {
       weather.preset = e.target.value
-      sessionStorage.swTrialSky = weather.preset
+      if (weather.sand) sessionStorage.swTrialDust = weather.preset
+      else sessionStorage.swTrialSky = weather.preset
     }
   })
   root.addEventListener('click', (e) => {

@@ -522,6 +522,18 @@ export function airLight(c, assets) {
     u.flurry.value.set(720, 0, 0, 0)
     u.rainBelt.value.set(0, 0)
     u.cloudTrack.value.set(0.015 * t, 0.003 * t, -0.008 * t)
+    const salt = uniforms.sandLayer?.value?.sky
+    if (salt) {
+      const sand = salt.load * (1 - smooth((h - 2510) / 2850))
+      u.dust.value += sand * 0.000164
+      u.baseLight.value *= 1 - 0.135 * sand
+      u.mist.value.lerp(overcast.set(0.97, 0.726, 0.472).multiplyScalar(night), sand * 0.421)
+      u.cloudTrack.value.set(
+        1127 * Math.sin(salt.seconds / 81000),
+        416 * Math.sin(salt.seconds / 135000),
+        759 * Math.cos(salt.seconds / 92000),
+      )
+    }
     if (weather) {
       const { dim, cloud, wet, falling, field, seconds } = weather
       const damp = wet * (1 - smooth((h - 2100) / 2800))

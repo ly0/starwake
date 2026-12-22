@@ -5,6 +5,8 @@ import { loadLodes } from './lode.js'
 import { loadThicket } from './thicket.js'
 import { bindBedrock, loadBedrock, loadBanks, loadPlaya } from './bedrock.js'
 import { snowPack } from './snowpack.js'
+import { driftGrains } from './saltation.js'
+import { sandBelt } from './wadi.js'
 import { localWeather, hasRain, atAltitude } from './rainfield.js'
 import { rainfall } from './rainfall.js'
 import { planetLight } from './planetlight.js'
@@ -77,6 +79,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   Object.assign(U, spread)
   const skyAt = localWeather(chart)
   const observerSky = localWeather(chart)
+  const sandAt = sandBelt(chart),
+    duneAt = sandBelt(chart)
+  const dry = { value: null }
+  if (sandAt) U.sandLayer = dry
   let currentSky
   const rain = hasRain(chart) ? rainfall(c, U) : null
   const mantle = rain && snowPack(U)
@@ -86,7 +92,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
-  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits)
+  const sedimentFlow = driftGrains(c, U)
+  const land = wilderness(c, gl, detail, stones, U.storm, U.flurry, spread, deposits, sedimentFlow)
   scene.add(land.root)
   const ring = terrainRing(c, backdrop, land.populate, land.grass, stones)
   scene.add(ring.root)
@@ -530,12 +537,20 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       cam.rotateX(-Math.atan((0.064 + 0.11 * portrait) * tang * narrow))
     }
     cam.updateMatrixWorld()
-    currentSky = skyAt(state.at, state.height, options.weather)
+    currentSky = sandAt
+      ? sandAt(state.at, state.height, options.weather, state.wind)
+      : skyAt(state.at, state.height, options.weather)
     // The field may be observed from an animal far from the aircraft.
-    const nearby = follow
-      ? observerSky(a, h + cam.position.y, options.weather)
-      : atAltitude(currentSky, h + cam.position.y)
+    const sand =
+      follow && duneAt ? duneAt(a, h + cam.position.y, options.weather, state.wind) : sandAt && currentSky
+    dry.value = sand && { sky: sand, sheet: ring.sand(), matrix: ring.root.matrix }
+    const nearby = sandAt
+      ? null
+      : follow
+        ? observerSky(a, h + cam.position.y, options.weather)
+        : atAltitude(currentSky, h + cam.position.y)
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby)
+    sedimentFlow?.update(sand, cam, canvas.height, h)
     rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow)
     mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
@@ -661,6 +676,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       effects.dispose()
       station?.dispose()
       land.dispose()
+      sedimentFlow?.dispose()
       ring.dispose()
       stones?.dispose()
       craft.dispose()

@@ -2,7 +2,7 @@
 // depth is logarithmic, including the aircraft, canopy and distant hills.
 import { frontTerms } from './rainfield.js'
 import { waterOptics } from './wateroptics.js'
-const frame = `
+const frame = (extra = '') => `
 struct Frame {
   extent:vec4f,
   eye:vec4f,
@@ -25,6 +25,7 @@ struct Frame {
   storm:vec4f,
   front:vec4f,
   impact:vec4f,
+  ${extra}
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var rangeMap:texture_2d<f32>;
@@ -72,7 +73,7 @@ fn clearEdge(uv:vec2f)->f32{
 // foreground branch cannot supply the slope of the hillside behind it.
 // The contact trace follows the planet's actual light vector.
 export const contact =
-  frame +
+  frame() +
   `
 @group(0) @binding(2) var occlusion:texture_storage_2d<rgba16float,write>;
 fn blocked(o:vec3f,z:f32,n:vec3f)->f32{
@@ -128,11 +129,69 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 // a bright spot into the clouds. Each ray stops at its first visible
 // surface. All taps in a column share the same, world-anchored air.
 export const shafts =
-  frame +
+  frame(`
+  ground:mat4x4f,
+  wash:vec4f,
+  drift:vec4f,
+  windE:vec4f,
+  windN:vec4f,
+  windU:vec4f,`) +
   `
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
 @group(0) @binding(4) var linearRepeat:sampler;
+@group(0) @binding(5) var desert:texture_2d<f32>;
+// Reproject a point on the sightline into the terrain's tangent
+// plane. The wind sampler repeats, so leave a two-cell guard where
+// the distant haze takes over. Steep rock faces shed the dust.
+fn airborne(pos:vec3f,dist:f32,segment:f32)->f32{
+  if(f.wash.z<.002 || dist>=538.){return 0.;}
+  let surface=(f.ground*vec4f(pos,1.)).xyz;
+  let post=(surface.xz*(f.planet.x/(f.planet.x+surface.y))-f.wash.xy)*.125;
+  let border=max(abs(post.x),abs(post.y));
+  if(border>=94.){return 0.;}
+  let ground=textureSampleLevel(desert,linearRepeat,(post+96.5)/193.,0.);
+  let y=surface.y+4096.-dot(ground.xy,vec2f(8160.,31.875));
+  if(y< -3. || y>121.){return 0.;}
+  let steep=smoothstep(.478,.88,ground.z);
+  let fringe=(1.-smoothstep(83.,94.,border))*(1.-smoothstep(364.,538.,dist));
+  let gust=f.wash.z;
+  // A large advected eddy shears into layers near the ground.
+  // Only integral periods are used across the globe-coordinate wrap.
+  let height=max(0.,y);
+  // The first coordinate follows longitude around the spin axis. The
+  // second is almost stationary in the wind: this pulls individual
+  // ridges out into long ribbons over each local salt flat.
+  let floor=f.drift.xyz+pos.x*f.windE.xyz-pos.z*f.windN.xyz;
+  let q=vec2f(floor.x-floor.z,floor.z+floor.y)/2048.;
+  let phase=6.2831853*f.wash.w/32.;
+  let lift=.031*sin(phase+6.2831853*(5.*q.x+7.*q.y))+.022*cos(phase*2.);
+  let crest=textureSampleLevel(weather,linearRepeat,q*5.,0.).rg;
+  let run=vec2f(q.x*14.,q.y*27.)+vec2f(height*.0017,lift+height*.003);
+  let fold=textureSampleLevel(weather,linearRepeat,run+crest*.167,0.).rg;
+  let wall=crest.x*.47+fold.y*.33+fold.x*.2;
+  let supply=smoothstep(.486,.779,wall+.074*gust+.093*(ground.w-.5));
+  let crestHeight=4.+gust*(5.+44.*supply);
+  let plume=.0089*supply*exp(-height/crestHeight);
+
+  // A thin, turbulent, ground-hugging layer travels below the front.
+  // Keep the tiny ripples out of the gaps between distant ray taps.
+  let sharpness=1.-smoothstep(2.8,18.,segment);
+  let lateral=1.-smoothstep(.85,.994,abs(f.windU.y));
+  let side=floor.y/2048.;
+  let shear=.027*sin(2.*phase+6.2831853*(9.*q.x+3.*q.y));
+  let twist=(fold.x-.5)*.139+.047*(crest.y-.5);
+  let stream=vec2f(17.*q.x+11.*q.y+height*.016,108.*side+height*.032+shear+twist);
+  let plait=textureSampleLevel(weather,linearRepeat,stream,0.).rg;
+  let close=vec2f(q.x*53.+plait.x*.123,side*251.+plait.y*.127+height*.101+twist*2.);
+  let chips=textureSampleLevel(weather,linearRepeat,close,0.).g;
+  let broken=lateral*sharpness*(.24*(plait.y-.5)+.28*(chips-.5));
+  let wisps=smoothstep(.451,.77,mix(fold.y,plait.x,.73*lateral)+broken);
+  let raceHeight=.64+2.93*wisps*gust+2.4*fold.y;
+  let sheets=(.013+.064*sharpness)*wisps*(.51+.88*supply)*exp(-height/raceHeight);
+  let scud=.12*lateral*sharpness*sharpness*smoothstep(.46,.88,plait.y+.45*(chips-.5))*exp(-height*.882);
+  return (sheets+plume+scud)*steep*fringe*gust*smoothstep(-3.,.22,y);
+}
 // Offset in planet metres from the sub-aircraft point. Keep the time
 // and the large constant part of the phase on the CPU.
 fn localPrecipitation(at:vec3f)->f32{
@@ -200,13 +259,16 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
       density+=wet*(.000128+.000747*breakup)*air;
     }
     let segment=stride*(.25+1.5*u);
-    let intercepted=transmission*(1.-exp(-density*segment));
+    let airborneDust=airborne(pos,dist,segment)*air;
+    let intercepted=transmission*(1.-exp(-(density+airborneDust)*segment));
     var sun=1.;
     if(daylight>0. && i<16){
       sun=visibility(v,clamp(dist*.71,74.,550.));
     }
     sun*=1.-.73*wet;
-    direct+=sun*intercepted;
+    let sand=airborneDust/max(.000001,density+airborneDust);
+    direct+=sun*intercepted*(1.+sand*.94);
+    shafts+=intercepted*sand*(.68+.62*sun);
     shafts+=(sun-.7)*intercepted*(1.-smoothstep(600.,1700.,dist));
     transmission-=intercepted;
   }
@@ -215,7 +277,7 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 `
 
 export const print =
-  frame +
+  frame() +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;
@@ -276,7 +338,8 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   let bounce=pow(f.haze.xyz,vec3f(2.2));
   let fill=mix(vec3f(.105,.158,.192),vec3f(.867,.872,.841),f.storm.y);
   rgb=rgb*(1.-fog.x)+fog.x*bounce*fill;
-  rgb+=sunColor*(fog.y*(.026+.051*phase)+fog.z*.19)*f.sun.w*(1.-.68*f.storm.y);
+  let glint=select(sunColor,sunColor*vec3f(1.53,.924,.469),f.planet.z==5.);
+  rgb+=(sunColor*fog.y*(.026+.051*phase)+glint*fog.z*.19)*f.sun.w*(1.-.68*f.storm.y);
   let middle=pow(max(rgb,vec3f(0.)),vec3f(1./2.2));
   let bright=dot(middle,vec3f(.213,.715,.072));
   let contrast=middle+(middle-.39)*middle*(1.-middle)*.72;

@@ -30,6 +30,7 @@ export function groundCover(
   storm = { value: new T.Vector4(0, 0, 0, 0) },
   flurry,
   field = washGroup().spread,
+  sedimentFlow,
 ) {
   const dry = c.terrain === 5
   const wind = { value: 0 }
@@ -110,6 +111,7 @@ export function groundCover(
     if (dry) {
       layer.castShadow = true
       layer.customDepthMaterial = depth
+      sedimentFlow?.bind(layer)
     }
     layer.setColorAt(0, light)
     layer.instanceMatrix.setUsage(T.DynamicDrawUsage)

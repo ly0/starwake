@@ -1,4 +1,5 @@
 import { coreTarget, fieldSubject } from './specimen.js'
+import { windSkies } from './wadi.js'
 import { trialSkies } from './rainfield.js'
 import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -273,16 +274,20 @@ export function setLandLight(s, el) {
 function rainControl(weather) {
   if (!weather) return ''
   const picker = weather.training
-    ? `<select data-land-sky aria-label="演习天气">${Object.entries(trialSkies)
+    ? `<select data-land-sky aria-label="演习天气">${Object.entries(weather.sand ? windSkies : trialSkies)
         .map(
           ([key, name]) =>
             `<option value="${key}"${key === weather.preset ? ' selected' : ''}>${name}</option>`,
         )
         .join('')}</select>`
     : ''
-  const note = weather.training
-    ? '选「风雪」在谷底看雪，选「随行星」恢复实况。'
-    : '气温随高度变化。穿过雪线时，雨会转成雪。'
+  const note = weather.sand
+    ? weather.training
+      ? '选「浓沙幕」看谷底的沙流。「随行星」恢复实况。'
+      : '山口和谷底有扬沙，近地留意雷达净空。'
+    : weather.training
+      ? '选「风雪」在谷底看雪，选「随行星」恢复实况。'
+      : '气温随高度变化。穿过雪线时，雨会转成雪。'
   return `<label class="da-preload da-rain"><span>${weather.training ? '演习天气' : '当地天气'}<span class="da-span" data-air-forecast></span><small>${note}</small></span>${picker}</label>`
 }
 export function helpCard(preload = 'auto', light = 'auto', weather) {

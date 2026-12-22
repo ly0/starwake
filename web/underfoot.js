@@ -1016,6 +1016,7 @@ export function terrainRing(c, light, props, grass, stone) {
     prefetch: sheets.prefetch,
     ready: sheets.ready,
     survey: sheets.survey,
+    sand: sheets.sand,
     status: () => ({ ...sheets.state(), formerWeight: shared.formerWeight.value }),
     dispose() {
       shade?.dispose()
