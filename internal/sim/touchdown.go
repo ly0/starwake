@@ -259,8 +259,12 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 					})
 				}
 				if wooded {
-					if f, valid := c.companion(obj); valid && inside(f.At.up().mul(radius)) {
+					f, valid := c.companion(obj)
+					if valid && inside(f.At.up().mul(radius)) && (c.Terrain != 7 || f.Kind != 1 || !c.crowded(f.At, h, rows, salt)) {
 						visit(f)
+					}
+					if c.Terrain == 7 {
+						c.woodPatch(obj, f, valid, row, col, step, h, rows, inside, visit)
 					}
 				}
 			}

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞到雪线以上</h2><p>从雾杉谷向东飞，沿着山脊寻找背风处的积雪。</p></div>${linkArrow(guide('aretes-378'),'飞到雪线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>穿过雾杉谷的密林</h2><p>从树梢上空到梳冠麋取食的草地，看看森林中间的那一层。</p></div>${linkArrow(guide('midstory-379'),'去看密林')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

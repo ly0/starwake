@@ -2,6 +2,7 @@ import * as T from 'three'
 import { combScale } from './specimen.js'
 import { specimenModel, articulate, detailSwitch } from './naturalist.js'
 import { iridescence } from './iridescence.js'
+import { offsetPoint } from './geodesy.js'
 import { strides } from './strides.js'
 
 export const tineMesh = specimenModel('tine', new URL('./media/descent/tine.bin', import.meta.url))
@@ -55,6 +56,20 @@ export function tine(model, sky, small) {
   const step = strides(bones, small)
   const neck = [0, 1, 2, 3].map((n) => bones['neck.' + n])
   const horns = bones.crown
+  const muzzle = new T.Vector3()
+  const unit = small ? 0.59 : 1
+  // The grazing point can lie more than two metres beyond the front
+  // hooves. Sample below the lip in bind scale before the world camera
+  // is applied, including the animal's neck pose and jaw movement.
+  function clearance(v, field, bone, y, z) {
+    muzzle.set(0, y, z)
+    for (let joint = bone; joint !== animal.rig; joint = joint.parent) {
+      muzzle.applyQuaternion(joint.quaternion).add(joint.position)
+    }
+    const east = unit * (cos(v.yaw) * muzzle.x - sin(v.yaw) * muzzle.z)
+    const north = -unit * (sin(v.yaw) * muzzle.x + cos(v.yaw) * muzzle.z)
+    return muzzle.y + (v.height - field.level(offsetPoint(v.at, east, north, field.R))) / unit
+  }
   const ears = [bones['ear-1'], bones.ear1]
   const detail = detailSwitch(animal, model, small, 76, 93, 214, 267)
   function pose(t, v, field, distance = 0) {
@@ -82,6 +97,15 @@ export function tine(model, sky, small) {
       -0.079 * sin(0.486 * t + phase),
     )
     bones.jaw.rotation.x = -0.024 - 0.167 * (0.51 + 0.49 * sin(8.59 * t + phase)) * (grazing + 0.143)
+    if (grazing > 0.6 && contact > 0 && field) {
+      const gap = Math.min(
+        clearance(v, field, bones.poll, -0.64, -1.4),
+        clearance(v, field, bones.jaw, -0.655, -1.15),
+      )
+      const press = 0.056 - gap
+      const raise = 0.5 * (press + Math.sqrt(press * press + 0.0004))
+      neck[0].rotation.x += Math.min(0.162, 0.422 * raise) * smooth((grazing - 0.6) * 2.5) * contact
+    }
     for (let j = 0; j < 2; j++) {
       const twitch = smooth((sin((2.63 + j * 0.394) * t + phase) - 0.844) * 6.9)
       ears[j].rotation.set(

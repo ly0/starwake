@@ -1,6 +1,6 @@
 # 飞到雪线以上
 
-[雾杉谷日航](http://127.0.0.1:8793/?yard=landfall)　·　[雾杉谷黄昏](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[转身看林海](woodline-377.md)
+[雾杉谷日航](http://127.0.0.1:8793/?yard=landfall)　·　[雾杉谷黄昏](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[穿过雾杉谷的密林](midstory-379.md)　·　[转身看林海](woodline-377.md)
 
 0.378.0　·　从白鹿径 VI 的 **A-01 雾杉谷** 向东飞。湖对面有一堵被冰雪切开的山墙。一侧的岩壁晒得发亮，另一侧只剩细窄的雪沟。
 

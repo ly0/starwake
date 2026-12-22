@@ -1169,6 +1169,85 @@ function companion(c, f, k) {
   salt = ((salt >>> 1) + (broad ? 2147483648 : 0)) >>> 0
   return { at: p, kind: 1, h, rise: 5.3 + 12.6 * b, width: (broad ? 3.75 : 2.75) + 3.7 * b, salt }
 }
+// A companion of another cell can reach up to 19.3 m from its own
+// centre. Check its possible footprint even if that cell is outside
+// the caller's survey. This decision cannot depend on visit order.
+function crowded(c, at, arc, rows, parent) {
+  const R=c.R, lng=at[1]+PI, lat=at[0]+.5*PI, scale=R*cos(at[0])
+  const near=floor(lat/arc)
+  // Converging meridians make the inexpensive tangent test unreliable
+  // inside a few hundred metres of a pole.
+  const polar=min(near,rows-near-1)<24
+  const unit=polar?unitPoint(at,R):null
+  for(let y=max(0,near-1); y<=min(rows-1,near+1);y++){
+    const count=max(1,Math.round(tau*R*sin((y+.5)*arc)/stepMetres))
+    const step=tau/count, x=min(count-1,floor(lng/step))
+    const first=polar?0:x-1,last=polar?count-1:x+1
+    for(let i=first;i<=last;i++){
+      const col=i<0?i+count:i>=count?i-count:i
+      const key=(c.seed+imul(y,0x2c1b3c6d)+imul(col,0x297a2d39))>>>0
+      if(key===parent)continue
+      const base=(y+.5+.39*jitter(key))*arc
+      const az=(i+.5+.39*jitter(key+1))*step
+      const north=(base-lat)*R, east=(az-lng)*scale
+      const r=north*north+east*east
+      if(!polar&&r>27**2)continue
+      if(polar){
+        const p=[base-PI*.5,az-PI]
+        if(nearSquared(unit,...unitPoint(p,R))<5.65**2)return true
+        const yaw=PI*jitter(key+28),d=15.9+3.4*jitter(key+29)
+        const q=offsetPoint(p,sin(yaw)*d,cos(yaw)*d,R)
+        if(nearSquared(unit,...unitPoint(q,R))<5.65**2)return true
+      }else{
+        if(r<5.65**2)return true
+        const yaw=PI*jitter(key+28),d=15.9+3.4*jitter(key+29)
+        if((north+cos(yaw)*d)**2+(east+sin(yaw)*d)**2<5.65**2)return true
+      }
+    }
+  }
+  return false
+}
+// A suppressed middle storey grows at the edges of established stands.
+// Keep the 31 m parent cells and the 20 m query halo used by the pilot,
+// the wildlife navigator and the survey worker.
+function woodPatch(c, f, sapling, row, col, step, arc, rows, inside, visit) {
+  if(f.kind!==1 || f.h>585 || min(row,rows-row-1)<8)return
+  const k=f.salt, anchor=unitPoint(f.at,c.R)
+  const cover=rockNoise(c.seed+613,...anchor,219)
+  const pocket=rockNoise(c.seed+188,...anchor,87)
+  const density=.855+.542*cover+.327*pocket-.64*smooth((f.h-345)/245)
+  if(density<.097)return
+  const other=sapling && unitPoint(sapling.at,c.R)
+  const base=imul(k^0xc2b2ae3d,0x27d4eb2d)
+  const core=(base+imul(4,0x45d9f3b))>>>0
+  const u=.115*jitter(core+67), v=.115*jitter(core+68)
+  let middle=true
+  for(let j=0;j<5;j++){
+    const salt=(base+imul(j,0x45d9f3b))>>>0
+    if(.5+.5*jitter(salt+64)>density)continue
+    const x=(j===4?0:j&1?.25:-.25)+.115*jitter(salt+67)
+    const y=(j===4?0:j&2?.25:-.25)+.115*jitter(salt+68)
+    const at=[(row+.5+y)*arc-PI*.5,(col+.5+x)*step-PI]
+    const p=unitPoint(at,c.R)
+    if(j<4&&(x-u)**2+(y-v)**2<.218**2)middle=false
+    if(j===4&&!middle)continue
+    const d=nearSquared(anchor,...p)
+    if(d<8.95**2||d>19.95**2||!inside(p))continue
+    if(other && nearSquared(other,...p)<7.1**2)continue
+    let open=true
+    for(const u of c.pads)if(nearSquared(u,...p)<171**2)open=false
+    for(const u of c.cores)if(nearSquared(u,...p)<62**2)open=false
+    if(!open||crowded(c,at,arc,rows,k))continue
+    const hit={water:0}
+    const h=c.height(...p,0,hit)
+    if(h<hit.water+10.5||h>596||(h-f.h)**2>d*.361)continue
+    const i=.5+.5*jitter(salt+69)
+    const b=saturate(.8*i+.12*cover+.12*pocket+.087)
+    const rise=12.16+22.3*b
+    const width=7.55+5.29*b+.94*jitter(salt+72)
+    visit({kind:1, at,h,rise,width,salt})
+  }
+}
 // Keep the server's fallen slabs in the visible scatter, including a
 // chute whose parent pillar lies just beyond the survey boundary.
 function talus(c, f, inside, visit) {
@@ -1252,7 +1331,8 @@ export function scatter(c, pos, r, visit) {
       if (c.terrain === 5) talus(c, f, inside, visit)
       if (wooded) {
         const q = companion(c, f, salt)
-        if (q && inside(unitPoint(q.at, R))) visit(q)
+        if (q && inside(unitPoint(q.at, R)) && (c.terrain!==7||q.kind!==1||!crowded(c,q.at,h,rows,salt))) visit(q)
+        if(c.terrain===7)woodPatch(c,f,q,row,col,step,h,rows,inside,visit)
       }
     }
   }

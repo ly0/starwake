@@ -36,6 +36,7 @@ function limb(bones, i) {
       k = row[4] * 0.001
     const arc = 16 * k * k * (1 - k) * (1 - k)
     const height = arc * row[5] * 0.001
+    release = height * inverseSize
     const yaw = v.yaw || 0
     pad
       .set(x, h + height, z)
@@ -79,11 +80,14 @@ function limb(bones, i) {
     hip.applyQuaternion(bones.heart.quaternion).add(bones.heart.position)
     const span = (hip.x - toe.x) ** 2 + (hip.z - toe.z) ** 2
     travel = toe.y - hip.y + sqrt(max(0.01, (length - 0.009) ** 2 - span))
-    return travel + (i < 2 ? 0.247 : 0.156)
+    // The leg folds off the supporting plane. Do not let the lift
+    // of the hoof release the pelvis the instant that it leaves a bank.
+    return travel + (i < 2 ? 0.247 : 0.156) - (bones.withers ? 0 : release * 0.84)
   }
   const compression = new T.Vector3(),
     basis = new T.Quaternion()
   let travel = 0
+  let release = 0
   function solve(drop) {
     hip.y += drop
     const sag = min(0, travel - drop)
@@ -196,7 +200,12 @@ export function strides(bones, small) {
       0,
     )
     let drop = 0
-    for (const leg of legs) drop = min(drop, leg.available())
+    for (const leg of legs) {
+      const limit = leg.available()
+      // Soften the transfer of weight while respecting every reach limit.
+      const band = feline ? 0 : max(0, 0.154 - Math.abs(drop - limit))
+      drop = min(drop, limit) - (band * band) / 0.616
+    }
     heart.position.y += drop
     for (const leg of legs) leg.solve(drop)
   }
