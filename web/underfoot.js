@@ -17,6 +17,7 @@ import { cloudShadow } from './weather.js'
 import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
 import { gravelSlopes } from './gravel.js'
+import { mountainMap, alpineDrainage } from './aretes.js'
 import { alpineRock } from './bedrock.js'
 import { playa } from './playa.js'
 import { brash, snowBed } from './brash.js'
@@ -213,6 +214,7 @@ const strata = `
 uniform highp sampler2DArray siltColor,siltSlope;
 #endif
 ${aerialRock}
+${alpineDrainage}
 // Match the three projections and rotation in layers(). Taking derivatives
 // of a shaded colour in screen-space instead makes the light change when
 // a ridge crosses the hardware's two-pixel fragment groups.
@@ -408,6 +410,9 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     Mineral veinsOfRock=stoneFaces(spot,cliff,n,exposed,lichens,observer);
     float path=smoothstep(38.,54.,length(pathXZ));
     float detail=path*(1.-smoothstep(3660.,7520.,observer));
+    #ifdef ARETES
+      detail=max(detail,smoothstep(358.,675.,h)*(1.-smoothstep(7200.,16750.,observer)));
+    #endif
     vec3 mantle=mix(vec3(.23,.278,.166),vec3(.454,.427,.319),ramp(veins*.64+.024+.17*bed.w));
     vec3 scree=mix(vec3(.357,.39,.418),vec3(.497,.431,.357),ramp(.34+.57*talus+bed.w*.48));
     if(kind==0.){
@@ -559,6 +564,9 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     pigment=mix(pigment,snow,coverIce);
     rough=mix(rough,.641+.195*rime,coverIce);
     scanned*=1.-.73*coverIce;
+    #ifdef ARETES
+      snowChutes(pigment,scanned,rough,n,groundAxes,h,length(vViewPosition),line,veins,joint,lee,talus,hold,rime);
+    #endif
   }
   float pavement=0.;
   if(dot(pathXZ,pathXZ)<14920.){
@@ -703,6 +711,9 @@ const sampleSurface = `
    #ifdef BEDROCK
      survey=mix(survey,smoothstep(2450.,7040.,length(vViewPosition)),mix(.57,1.,alpineFine));
    #endif
+   #ifdef ARETES
+     survey*=1.-smoothstep(165.,525.,bed.x)*(1.-smoothstep(8410.,19100.,length(vViewPosition)))*(1.-smoothstep(10110.,11434.,length(pathXZ)));
+   #endif
    if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
    float shoreline=0.;
@@ -735,6 +746,7 @@ const perturb = `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   if (shared.alpineTiles) m.defines.BEDROCK = 1
+  if (shared.scarpMap) m.defines.ARETES = 1
   if (shared.siltColor) {
     m.defines.BANKS = 1
     if (shared.siltColor.value.image.depth === 4) m.defines.LITTORAL = 1
@@ -777,6 +789,22 @@ function bedMaterial(shared) {
       .replace('void main() {', strata + '\nvoid main() {')
       .replace('#include <map_fragment>', sampleSurface)
       .replace('#include <normal_fragment_maps>', perturb)
+      .replace(
+        '#include <aomap_fragment>',
+        `#include <aomap_fragment>
+         #ifdef ARETES
+           // The white ice keeps the colour of the sky in cast shadows.
+           // Measure the actual direct diffuse term after both shadow maps.
+           vec3 valueWeights=vec3(.26,.616,.124);
+           float directIrradiance=dot(reflectedLight.directDiffuse,valueWeights);
+           float ambientIrradiance=dot(reflectedLight.indirectDiffuse,valueWeights);
+           float shadowTint=1.-smoothstep(.0,1.96,directIrradiance/max(.003,ambientIrradiance));
+           float highSlope=smoothstep(272.,644.,bed.x)*smoothstep(-.045,.31,daylight.y);
+           float snowBrightness=smoothstep(.097,.353,dot(soilColor.albedo,valueWeights));
+           float cavity=(.67+.33*shadowTint)*(.61+.39*snowBrightness);
+           reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.394,.559,.842),highSlope*cavity);
+         #endif`,
+      )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -1158,7 +1186,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props, grass, stone, turf) {
+export function terrainRing(c, light, props, grass, stone, turf, mountain) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -1175,7 +1203,9 @@ export function terrainRing(c, light, props, grass, stone, turf) {
   if (profiles) profiles.needsUpdate = true
   const stream = new Float32Array(12)
   const apron = [new T.Vector4(1e4, 1e4, 0, 1), new T.Vector4(1e4, 1e4, 0, 1)]
+  const alpine = mountain ? mountainMap(mountain) : null
   const shared = {
+    ...(alpine && { scarpMap: { value: alpine }, ridgeOffset: { value: new T.Vector2() } }),
     crew: { value: apron },
     streamMap: { value: profiles },
     channel: { value: new T.Vector4(0, 0, 0, 0) },
@@ -1258,6 +1288,10 @@ export function terrainRing(c, light, props, grass, stone, turf) {
         (q) => rangeBearing(q.at, at, c.R).range < 92000 && rangeBearing(q.at, at, c.R).range < c.R * 0.43,
       )
       if (port) {
+        if (alpine) {
+          const site = c.chart.sites.indexOf(port)
+          shared.ridgeOffset.value.set((c.seed & 8191) + site * 4870, site * 3193 - ((c.seed >>> 13) & 8191))
+        }
         shared.stationCenter.value.fromArray(localPoint(frame, c.R, port.at, port.h))
         shared.stationAxes.value.copy(localFrame(port.at).transpose().multiply(axes))
       } else {
@@ -1337,6 +1371,7 @@ export function terrainRing(c, light, props, grass, stone, turf) {
       texture.dispose()
       material.dispose()
       profiles?.dispose()
+      alpine?.dispose()
       water?.dispose()
     },
   }

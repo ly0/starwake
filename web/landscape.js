@@ -50,6 +50,7 @@ import { fanFootprints, washGroup } from './downwash.js'
 import { chaseCamera } from './chase.js'
 import { reliefCeiling } from './aircolumn.js'
 import { expandedPreload, maxSampleAge } from './landwindow.js'
+import { mountainSurvey } from './aretes.js'
 import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
@@ -64,36 +65,51 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
-  const [assets, hull, port, rocks, detail, sediment, deposits, coast, rind, cars, suit, travellers, wild] =
-    await Promise.all([
-      groundPictures(c, kin),
-      sandpiperMesh(),
-      c.solid
-        ? Promise.all([portMesh(), hallMesh(c.terrain), waysideMesh()]).then(([yard, gate, stops]) =>
-            yard.concat(gate, stops),
-          )
-        : null,
-      wooded
-        ? loadBedrock()
-        : c.solid && c.terrain === 5
-          ? loadPlaya()
-          : c.solid && c.terrain === 3
-            ? loadBrash()
-            : c.solid && c.terrain === 2
-              ? loadScoria()
-              : airless
-                ? loadRegolith()
-                : null,
-      wooded ? loadThicket() : airless ? loadRubble() : null,
-      wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
-      c.solid ? loadLodes(supplies) : null,
-      wooded && c.terrain === 0 ? loadSkerries() : null,
-      wooded && c.terrain === 0 ? loadRind() : null,
-      c.solid ? roadMesh() : null,
-      c.solid ? suitMesh() : null,
-      c.solid ? passengerMesh() : null,
-      wooded ? wildlife(c.terrain) : null,
-    ])
+  const [
+    assets,
+    hull,
+    port,
+    rocks,
+    detail,
+    sediment,
+    deposits,
+    coast,
+    rind,
+    cars,
+    suit,
+    travellers,
+    wild,
+    mountain,
+  ] = await Promise.all([
+    groundPictures(c, kin),
+    sandpiperMesh(),
+    c.solid
+      ? Promise.all([portMesh(), hallMesh(c.terrain), waysideMesh()]).then(([yard, gate, stops]) =>
+          yard.concat(gate, stops),
+        )
+      : null,
+    wooded
+      ? loadBedrock()
+      : c.solid && c.terrain === 5
+        ? loadPlaya()
+        : c.solid && c.terrain === 3
+          ? loadBrash()
+          : c.solid && c.terrain === 2
+            ? loadScoria()
+            : airless
+              ? loadRegolith()
+              : null,
+    wooded ? loadThicket() : airless ? loadRubble() : null,
+    wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
+    c.solid ? loadLodes(supplies) : null,
+    wooded && c.terrain === 0 ? loadSkerries() : null,
+    wooded && c.terrain === 0 ? loadRind() : null,
+    c.solid ? roadMesh() : null,
+    c.solid ? suitMesh() : null,
+    c.solid ? passengerMesh() : null,
+    wooded ? wildlife(c.terrain) : null,
+    wooded && c.terrain === 7 ? mountainSurvey() : null,
+  ])
   const gl = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -150,7 +166,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     bindBedrock(gl, rind),
   )
   scene.add(land.root)
-  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones, land.turf)
+  const ring = terrainRing(c, backdrop, land.populate, land.grass, stones, land.turf, mountain)
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
   const lighting = quality == null ? null : planetLight(gl, c, quality, ring.surface)
