@@ -5,7 +5,7 @@ import { jitter, rockNoise, unitPoint } from './crust.js'
 // Column-major transform, linear tint, parent-grid displacement and specimen.
 export const litterStride = 21
 
-export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp) {
+export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altitude = h) {
   const shore = level < 12
   if (level < -6.2 || level > 703) return
   const density = 0.5 + 0.5 * jitter(id + 67)
@@ -25,7 +25,10 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp) {
   let scale = 1
   // Damp meadow grades into reeds. The small wind-swept crowns are
   // rooted just under the bank and share the same global scatter key.
-  if (level > -0.61 && level < 3.85 && norm2 < 0.49) {
+  // local Y can be several metres below the geodetic altitude.
+  // Distinguish river stage from mean sea level before placing rushes.
+  const tidal = c.terrain === 0 && altitude - level < 2.8
+  if (!tidal && level > -0.61 && level < 3.85 && norm2 < 0.49) {
     const damp = rockNoise(c.seed + 136, ...q, 29) + patch * 0.71
     if (density < 0.285 + 0.32 * damp && type > 0.23) {
       const seed =
@@ -48,7 +51,12 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp) {
     }
   }
   if (shore || norm2 > 0.425 || broad < -0.31 || level > 583) {
-    const load = shore ? 0.25 + 0.23 * patch : 0.072 + 0.106 * patch
+    const load =
+      tidal && shore
+        ? 0.119 + 0.333 * patch + (level < 0 ? 0.124 : 0)
+        : shore
+          ? 0.25 + 0.23 * patch
+          : 0.072 + 0.106 * patch
     if (density > load) return
     if (!riverbed && level > 3 && norm2 < 0.21 && type < 0.18 && level < 518) {
       model = rank < 0.45 ? 14 : 15

@@ -11,9 +11,13 @@ const volumes = {
   brash: 'SWBRSH01',
   scoria: 'SWSCR001',
   regolith: 'SWDUST01',
+  littoral: 'SWFOAM01',
 }
 
 export function materialLevels(data, name = 'bedrock') {
+  // Support exact views as well as network ArrayBuffers. The typed
+  // array constructor ignores offset and length when copying a view.
+  if (ArrayBuffer.isView(data)) data = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
   // Boolean forms are accepted by older shoreline tools.
   if (typeof name === 'boolean') name = name ? 'shingle' : 'bedrock'
   const bank = name === 'shingle'
@@ -51,6 +55,7 @@ function load(name) {
 }
 export const loadBedrock = () => load('bedrock')
 export const loadBanks = () => load('shingle')
+export const loadLittoral = () => load('littoral')
 export const loadPlaya = () => load('playa')
 export const loadBrash = () => load('brash')
 export const loadScoria = () => load('scoria')
@@ -76,8 +81,10 @@ export function bindBedrock(renderer, bundle, shore) {
   const slope = texture(bundle[1], T.RED_GREEN_RGTC2_Format)
   const uniforms = { alpineTiles: { value: albedo }, alpineSlope: { value: slope }, alpineFine: { value: 0 } }
   if (shore) {
-    uniforms.siltColor = { value: texture(shore[0], T.RGBA_S3TC_DXT5_Format, 2) }
-    uniforms.siltSlope = { value: texture(shore[1], T.RED_GREEN_RGTC2_Format, 2) }
+    // BC3 and BC5 each use exactly one byte per texel in level zero.
+    const layers = shore[0][0].data.length / (edge * edge)
+    uniforms.siltColor = { value: texture(shore[0], T.RGBA_S3TC_DXT5_Format, layers) }
+    uniforms.siltSlope = { value: texture(shore[1], T.RED_GREEN_RGTC2_Format, layers) }
   }
   return {
     uniforms,

@@ -15,34 +15,39 @@ const source = process.argv[2]
 const shore = process.argv.includes('--shore')
 const playa = process.argv.includes('--playa')
 const polar = process.argv.includes('--brash')
+const littoral = process.argv.includes('--littoral')
 const lunar = process.argv.includes('--regolith')
 const volcanic = process.argv.includes('--scoria')
-assert([shore, playa, polar, volcanic, lunar].filter(Boolean).length <= 1)
-const name = lunar
-  ? 'regolith'
-  : volcanic
-    ? 'scoria'
-    : polar
-      ? 'brash'
-      : playa
-        ? 'playa'
-        : shore
-          ? 'shingle'
-          : 'bedrock'
+assert([shore, playa, polar, volcanic, lunar, littoral].filter(Boolean).length <= 1)
+const name = littoral
+  ? 'littoral'
+  : lunar
+    ? 'regolith'
+    : volcanic
+      ? 'scoria'
+      : polar
+        ? 'brash'
+        : playa
+          ? 'playa'
+          : shore
+            ? 'shingle'
+            : 'bedrock'
 const output =
   (!process.argv[3]?.startsWith('--') && process.argv[3]) ||
   new URL('../web/media/descent/' + name + '.bin', import.meta.url)
-const ordered = lunar
-  ? ['moon_01', 'moon_04', 'moon_dusted_03', 'moon_meteor_02']
-  : volcanic
-    ? ['dark_rock_02', 'rocky_gravel', 'Lava001', 'Lava003']
-    : polar
-      ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
-      : playa
-        ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
-        : shore
-          ? ['ganges_river_pebbles', 'low_tide_rocks']
-          : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const ordered = littoral
+  ? ['coast_sand_03', 'coast_sand_04', 'coral_ground_02', 'coral_mud_01']
+  : lunar
+    ? ['moon_01', 'moon_04', 'moon_dusted_03', 'moon_meteor_02']
+    : volcanic
+      ? ['dark_rock_02', 'rocky_gravel', 'Lava001', 'Lava003']
+      : polar
+        ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
+        : playa
+          ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
+          : shore
+            ? ['ganges_river_pebbles', 'low_tide_rocks']
+            : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
 const ambientMaps = {
   'Lava001_2K-JPG_Color.jpg': '706a012169adf13c4465e1798f34df0edb744b0a3d1d3bd3334ac95de83b1a21',
   'Lava001_2K-JPG_Displacement.jpg': '47c86f7b2b475375963df38c449f4e4ef0ebd47885bbbc19a62808e12503c5f7',
@@ -74,6 +79,22 @@ const ambientMaps = {
   'Ice002_2K-JPG_Roughness.jpg': '67e4bdaf10cb286efc3654d157021ee873336adc2259581558c792a393120fe0',
 }
 const hashes = {
+  coast_sand_03_arm: '10870cd287cdcb13fcc3fbc4060f3fac6b3daf3223c9a2f90ec2626e1043eced',
+  coast_sand_03_diff: 'b64e5eb08f7d83d05ef2f277e67c78e4619bd1b87a34638458f03868def2fb89',
+  coast_sand_03_disp: 'f8626c7fe4f342ac15d7a2b60d50dc10bdc84770b4038f9cda30e94cc68386e7',
+  coast_sand_03_nor_gl: '4f3c0865e73288670522f5c426d18e21f53bf122e88b2b61e442af94cf8cb623',
+  coast_sand_04_arm: '40ea69a79f8f88a1158ca62c3211f54a756e6014b835415021469b225d47f6c4',
+  coast_sand_04_diff: '02744081f9aef538b829b00db8ef9d5a11d25c22fc439d5acb4c4353d7dcd4dc',
+  coast_sand_04_disp: '1ff0807523f41af8f8a3a894cbd6dfc4a430d5a1684b4767a5f3d69d658fc806',
+  coast_sand_04_nor_gl: 'c2cd2fdd652229e0f4978ac7d6db2935d9845bcccb3dadecb01d6005221e17df',
+  coral_ground_02_arm: '65523533461cd3b07c9d2d5559a6351e31585609f23884b9834e50c01032937d',
+  coral_ground_02_diff: '2905e2711da7e5945bd0e92d22277102c30d58388f9dd3719611c80646e03797',
+  coral_ground_02_disp: '4e2525d789cf88ace0279fac8dd386cc67851dcd8643ebfb32323640e0431e3a',
+  coral_ground_02_nor_gl: '9d97d761d7bae874cbda178c8d3d8ed22c8ac88b03754c58b3519e4ec8373e34',
+  coral_mud_01_arm: 'b1836f91403b08a8027eaef00e819c5b8956c4463490e7956397523242b5375f',
+  coral_mud_01_diff: '1487c5b8ab1189460dd63f64a0f57fd9e7288f78e222af1d03e5087f7a0edafa',
+  coral_mud_01_disp: '5802489b01717be2e06c2b674be7b8fc62ae2dd18ab100290ec47721f0430ec9',
+  coral_mud_01_nor_gl: '05e4d1ce25646c55e99380b7cb45959ce14fad9790a771bc960c6d577e1df9a5',
   moon_01_arm: 'bb26c585fbabaf2c52c32bbe7bd50301e7e917e264c7e2fef55a651c67146a85',
   moon_01_diff: '9527d2c2abba5751c84df872514227e49f64e5041b7ee48178e5cb5da0a6b374',
   moon_01_disp: '63f074dec515d82a45b890eb1d791f70785c81cf91bdd286df7caacc5f088cce',
@@ -140,6 +161,51 @@ const hashes = {
   rocky_terrain_02_nor_gl: '556ed903180a9431b253fc1c334c769dc4615c5c0f4ef1cedf20533ae8409ce8',
 }
 const width = 1024
+// The scans carry a broad illumination ramp. Removing it once here
+// keeps the shore from repeating a square shadow every 3–4 metres.
+// Use two separable box passes with a wrapped border, so the correction
+// and its slope are continuous in every mip level.
+function levelBeach(texels) {
+  const w = width,
+    total = w * w
+  const src = new Float64Array(total),
+    scratch = new Float64Array(total)
+  function row(input, output, span) {
+    for (let y = 0; y < w; y++) {
+      const off = y * w
+      let sum = 0
+      for (let k = -span; k <= span; k++) sum += input[off + ((k + w) % w)]
+      for (let x = 0; x < w; x++) {
+        output[x * w + y] = sum / (2 * span + 1)
+        sum += input[off + ((x + span + 1) % w)] - input[off + ((x - span + w) % w)]
+      }
+    }
+  }
+  for (const [channel, amount] of [
+    [0, 0.976],
+    [1, 0.88],
+    [2, 0.89],
+    [3, 0.76],
+    [4, 0.86],
+    [5, 0.86],
+  ]) {
+    let avg = 0
+    for (let i = 0; i < total; i++) {
+      src[i] = texels[6 * i + channel]
+      avg += src[i]
+    }
+    avg /= total
+    for (const span of [29, 31]) {
+      row(src, scratch, span)
+      row(scratch, src, span)
+    }
+    if (channel >= 4) avg = 128
+    for (let i = 0; i < total; i++) {
+      const value = texels[6 * i + channel] + amount * (avg - src[i])
+      texels[6 * i + channel] = Math.round(Math.min(255, Math.max(0, value)))
+    }
+  }
+}
 async function read(name) {
   const raw = await readFile(join(source, name.endsWith('.jpg') ? name : name + '_2k.jpg'))
   assert.equal(createHash('sha256').update(raw).digest('hex'), ambientMaps[name] ?? hashes[name], name)
@@ -183,7 +249,16 @@ async function material(asset) {
         const ambient =
           (0.18 + 0.82 * ((hot ? 255 : polar ? (shade?.[i] ?? 255) : a[i]) / 255) ** 1.47) *
           (0.86 + (0.24 * h[i]) / 255)
-        if (lunar) {
+        if (littoral) {
+          // Store warm mineral colour along a luminance and a red-blue
+          // axis. Roughness occupies B. Keep relief independent of both
+          // endpoint palettes for the short, grazing tide-line rays.
+          const value = 0.273 * d[i] + 0.611 * d[i + 1] + 0.116 * d[i + 2]
+          r += value * value * (0.53 + (0.47 * a[i]) / 255)
+          g += Math.min(255, Math.max(0, 83 + 1.68 * (d[i] - d[i + 2]))) ** 2
+          b += a[i + 1] ** 2
+          m += h[i]
+        } else if (lunar) {
           // Keep the elevation profile in the independent 8-bit channel.
           // RG is dust reflectance and ambient, B surface roughness.
           const luma = 0.26 * d[i] + 0.651 * d[i + 1] + 0.089 * d[i + 2]
@@ -211,6 +286,7 @@ async function material(asset) {
       for (const l of [m, u, v]) texels[write++] = Math.round(l * 0.25)
     }
   }
+  if (littoral && asset.startsWith('coast_sand_')) levelBeach(texels)
   return texels
 }
 let inputs = []
@@ -230,17 +306,19 @@ for (let size = width; size >= 1; size >>= 1) {
 }
 const bytes = Buffer.concat([
   Buffer.from(
-    lunar
-      ? 'SWDUST01'
-      : volcanic
-        ? 'SWSCR001'
-        : polar
-          ? 'SWBRSH01'
-          : playa
-            ? 'SWPLAY01'
-            : shore
-              ? 'SWBANK01'
-              : 'SWBED001',
+    littoral
+      ? 'SWFOAM01'
+      : lunar
+        ? 'SWDUST01'
+        : volcanic
+          ? 'SWSCR001'
+          : polar
+            ? 'SWBRSH01'
+            : playa
+              ? 'SWPLAY01'
+              : shore
+                ? 'SWBANK01'
+                : 'SWBED001',
   ),
   ...albedo,
   ...normal,

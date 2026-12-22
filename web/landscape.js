@@ -7,6 +7,7 @@ import {
   bindBedrock,
   loadBedrock,
   loadBanks,
+  loadLittoral,
   loadPlaya,
   loadBrash,
   loadScoria,
@@ -74,7 +75,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
               ? loadRegolith()
               : null,
     wooded ? loadThicket() : airless ? loadRubble() : null,
-    wooded ? loadBanks() : null,
+    wooded ? (c.terrain === 0 ? loadLittoral() : loadBanks()) : null,
     c.solid ? loadLodes(supplies) : null,
   ])
   const gl = new T.WebGLRenderer({

@@ -356,7 +356,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
         }
         const altitude = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
         const elev = altitude - (c.channels ? c.bank(p, altitude) : 0)
-        understory(floor, c, p, id, u, h, v, elev, dx, dz, stamp)
+        understory(floor, c, p, id, u, h, v, elev, dx, dz, stamp, altitude)
         if (elev < 4 || elev > vergeTop) continue
         // Wet hollows grow dense, pale meadow. Dry crests and steep
         // shoulders break it into patches. The climate follows the

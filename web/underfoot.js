@@ -19,6 +19,7 @@ import { gravelSlopes } from './gravel.js'
 import { alpineRock } from './bedrock.js'
 import { playa } from './playa.js'
 import { brash, snowBed } from './brash.js'
+import { littoral } from './littoral.js'
 import { regolith } from './regolith.js'
 import { scoria } from './scoria.js'
 
@@ -213,6 +214,7 @@ ${brash}
 ${snowBed}
 ${scoria}
 ${regolith}
+${littoral}
 struct Surface {
   vec3 albedo;
   vec3 relief;
@@ -393,7 +395,74 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     scanned=veinsOfRock.tilt*detail;
     }
   #endif
-  #ifdef BANKS
+  #ifdef LITTORAL
+    // Local depth includes upland streams. Restrict the marine layer to
+    // sea level so a mountain spring never grows a reef.
+    vec2 tideDX=dFdx(st)*mix(1.34,1.,alpineFine);
+    vec2 tideDY=dFdy(st)*mix(1.34,1.,alpineFine);
+    float terrace=h+bed.w*2.3+1.8*(w-.51)+3.7*(longWave-.5);
+    float dryLimit=max(0.,terrace)+smoothstep(.11,.37,slope)*6.;
+    float beachZone=(1.-smoothstep(4.1,13.1,dryLimit))*smoothstep(-25.,-14.,h)*(1.-smoothstep(.37,.71,slope));
+    float delta=1.-smoothstep(.18,4.,h-bed.x);
+    float underwater=(1.-smoothstep(-5.,.16,terrace))*delta;
+    float bank=(1.-smoothstep(2.,6.7,bed.x))*smoothstep(-10.,-3.,bed.x);
+    float shoreWeight=max(beachZone,bank*(1.-delta)*(1.-smoothstep(.24,.55,slope)));
+    if(shoreWeight>.001){
+       float splay=smoothstep(.21,.75,.45*veins+.27*longWave+.38*bed.w+.21*bed.z+.22*line);
+       float shoal=smoothstep(.304,.735,.27*veins+.33*grit+.21*longWave+.174*bed.z+.26*bed.w+.26*talus);
+       vec3 sandColor=mix(vec3(.704,.621,.465),vec3(.886,.827,.679),splay);
+       vec3 reefColor=mix(vec3(.163,.293,.198),vec3(.556,.447,.293),shoal);
+       vec3 bar=mix(sandColor,reefColor,underwater*(.31+.59*shoal));
+       float view=1.-smoothstep(132.,494.,observer);
+       vec2 relief=vec2(0.);
+       float gritRough=.841;
+       if(view>0.){
+          vec3 toEye=groundAxes*normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
+          vec2 parallax=toEye.xz/max(.269,toEye.y);
+          float close=(1.-smoothstep(4.,14.,observer))*alpineFine;
+          vec2 drift=vec2(bed.w,bed.z)*.29+vec2(.189,.311)*longWave;
+          // Small folds of sand run across wide sweeps of the tide.
+          // Split and turn them with the same ground-fixed drift as the
+          // grain, then retire the narrowest ripples before they alias.
+          vec2 bend=vec2(ridge(st*.044+drift),ridge(st.yx*.101+drift.yx))-.5;
+          drift+=bend*.92;
+          vec2 point=st+drift;
+          Grain fan=beachSample(0.,point,tideDX,tideDY,mat2(.961,.277,-.277,.961),3.,parallax,.024*close);
+          Grain bits=beachSample(1.,point-drift*1.6,tideDX,tideDY,mat2(.523,-.852,.852,.523),3.94,parallax,.041*close);
+          float debris=clamp(.338+.59*shoal+.24*bed.w+.19*(w-.5)-.16*splay,.0,1.);
+          Grain cover=bankBlend(fan,bits,debris);
+          vec3 grainColor=cover.rgb*vec3(1.91,1.891,1.842);
+          float rubble=(1.-smoothstep(-.87,2.25,bed.x+1.7*(w-.5)))*(.38+.62*shoal)*delta;
+          if(rubble>.001){
+             Grain gravel=beachSample(2.,point,tideDX,tideDY,mat2(.695,.719,-.719,.695),2.,parallax,.077*close);
+             Grain pools=beachSample(3.,point+drift,tideDX,tideDY,mat2(-.222,-.975,.975,-.222),2.,parallax,.063*close);
+             Grain heads=bankBlend(gravel,pools,splay);
+             rubble=smoothstep(.085,.88,rubble+.573*(heads.height-cover.height));
+             vec3 reef=vec3(1.06,1.21,1.24)*heads.rgb*mix(vec3(.677,.921,.68),vec3(1.034,.954,.953),shoal);
+             grainColor=mix(grainColor,reef,rubble);
+             cover=bankBlend(cover,heads,rubble);
+          }
+          float cavity=mix(.72,1.065,smoothstep(.055,.56,cover.height));
+          bar=mix(bar,clamp(grainColor*cavity,.025,1.02),.89*view);
+          relief=cover.tilt*mix(1.34,.565,smoothstep(15.,137.,observer));
+          float spread=max(length(tideDX),length(tideDY));
+          float dune=(1.-smoothstep(.024,.158,spread))*(1.-smoothstep(.16,.42,slope))*
+              smoothstep(-3.,-.24,bed.x)*(1.-smoothstep(3.3,11.6,bed.x));
+          float trail=smoothstep(.218,.746,splay*.67+.4*veins-.258*shoal+1.102*bend.x);
+          vec2 across=vec2(.793,.609);
+          float rib=dot(st,across)*15.71+21.*bend.x+7.*bend.y+bed.x*1.23+sin(point.y*1.96+drift.x*2.34)*1.44;
+          float ripple=sin(rib)+.19*sin(rib*1.999+.773);
+          float curl=(cos(rib)+.381*cos(rib*1.999+.773))*dune*trail;
+          relief+=.031*curl*across;
+          bar*=1.+.048*ripple*dune*trail+.236*bend.y+.102*bend.x;
+          gritRough=cover.rough;
+       }
+       float mineral=smoothstep(-11.,4.,h);
+       pigment=mix(pigment,bar*(.849+.283*longWave+.128*(mineral-.58)),shoreWeight);
+       rough=mix(rough,mix(.56,.982,gritRough),shoreWeight);
+       scanned=mix(scanned,vec3(relief.x,0.,relief.y),shoreWeight*view);
+    }
+  #elif defined(BANKS)
     // Both scans cover 2.2 m. Pebble size changes across the sand
     // bar, and the wet sediment follows the actual local waterline.
     // Use the unswizzled gradients even across diverging shore pixels.
@@ -576,7 +645,10 @@ const perturb = `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   if (shared.alpineTiles) m.defines.BEDROCK = 1
-  if (shared.siltColor) m.defines.BANKS = 1
+  if (shared.siltColor) {
+    m.defines.BANKS = 1
+    if (shared.siltColor.value.image.depth === 4) m.defines.LITTORAL = 1
+  }
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     Object.assign(s.uniforms, shared)
@@ -765,7 +837,7 @@ const waterVertex =
 attribute vec4 ground;
 varying vec4 bed;
 varying vec3 place,eyeDiff;
-uniform float starTime;
+uniform float starTime,kind;
 uniform vec3 bedOffset;
 uniform mat3 stoneAxes;
 uniform vec2 seaCenter,seaPhase,priorSeaPhase;
@@ -778,7 +850,11 @@ void main(){
    p-=normalize(p+vec3(0.,worldR,0.))*bed.x;
    place=stoneAxes*p+bedOffset;
    formerPlace=formerAxes*p+formerOffset;
-   p.y+=gridSwell(position,parentVector.w,collapse,seaPhase,priorSeaPhase,seaCenter,waveEdge);
+   float lift=gridSwell(position,parentVector.w,collapse,seaPhase,priorSeaPhase,seaCenter,waveEdge);
+   p.y+=lift;
+   // Track the actual displaced depth at the three vertices of the
+   // wet triangle. A fully opaque film shows through a shallow margin.
+   if(kind==0.)bed.x-=lift;
    vec4 world=modelMatrix*vec4(p,1.);
    eyeDiff=world.xyz-cameraPosition;
    vec4 eye=viewMatrix*world;
@@ -911,6 +987,12 @@ void main(){
       float surf=smoothstep(.36,.63,.42*v+.71*v2+.16*sin(run*1.65-time*1.65));
       float bank=1.-smoothstep(.5,11.7,h);
       float foam=bank*(.44+.56*surf)*(.31+.69*crest)+.17*crest+(1.-smoothstep(.4,2.1,run-.64));
+      if(kind==0.){
+         float crestFace=.52+.37*sin(.83*time+3.1*v2+1.4*v);
+         float ridgelet=1.-smoothstep(.02,.67,abs(h-crestFace-.412*(v-.53)));
+         float lace=smoothstep(.42,.735,.73*v+.36*v2+.18*surf);
+         foam=foam*.16+ridgelet*lace*.81+crest*.18;
+      }
       color=mix(color,mix(upper,mist,.74),f*.91);
       color+=.092*(v-.44)+.061*(v2-.42);
       // Fine capillary ripples and a trailing displacement wave above a
@@ -977,7 +1059,8 @@ void main(){
    }
    color*=1.-.43*sunCover(eyeDiff);
    color=afterglow(overland(color,dist),normalize(eyeDiff),dist);
-   gl_FragColor=vec4(color,filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
+   float rimFade=kind==0.?mix(smoothstep(.005,.205,h),1.,smoothstep(266.,612.,dist)):1.;
+   gl_FragColor=vec4(color,rimFade*filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
 }
 `
 

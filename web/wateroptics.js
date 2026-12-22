@@ -218,6 +218,42 @@ fn raindrops(p:vec3f,spacing:f32)->vec3f{
   return vec3f(dot(f.east.xyz,v),dot(f.south.xyz,v),d.z+h.z*.8)*(1.-smoothstep(.012,.086,spacing));
 }
 ${molten}
+@group(0) @binding(15) var froth:texture_2d<f32>;
+fn spindrift(uvw:vec3f,d:vec2f,lod:f32)->vec2f{
+   let weight=f.pole.xyz*f.pole.xyz;
+   return weight.x*textureSampleLevel(froth,wrap,uvw.yz+d,lod).rg
+     +weight.y*textureSampleLevel(froth,wrap,uvw.zx+d,lod).rg
+     +weight.z*textureSampleLevel(froth,wrap,uvw.xy+d,lod).rg;
+}
+
+// Resolve the broken lip, the receding foam and the small holes that
+// open between patches. The advance slows as the water thins out.
+fn swash(m:vec3f,t:f32,spacing:f32,depth:f32,sea:vec4f,a:vec2f,b:vec2f,grain:vec2f)->f32{
+   let near=1.-smoothstep(.063,.593,spacing);
+   let brine=sea.z+.31*(a.y-.5)+.132*(b.x-.5);
+   let swell=sqrt(max(0.,depth+.08))-.287+.116*(a.x-.5)-brine*.511;
+   let cut=smoothstep(.04,.43,-sea.w+.211*(a.y-.5));
+   let surf=fract(swell*.429+t*.159+.056*(a.y-.5)+.032*(b.y-.5)+.43);
+   let band=surf-.39;
+   let v=grain-.5;
+   let mist=oceanNoise((m*vec3f(245.,341.,382.)+vec3f(-31.,19.,28.)*t)/2048.+v.yxy*.062);
+   let fault=(.121*v.x+.079*(mist.x-.5)+.077*(b.y-.5))*(.31+.69*near);
+   let lip=1.-smoothstep(.005,.069+.021*cut,abs(band-fault));
+   let fan=smoothstep(-.024,.09,band-fault)*(1.-smoothstep(.087,.383,band+fault));
+   let thread=1.-smoothstep(.001,.032,abs(band-.247+fault));
+   let shore=1.-smoothstep(.017,.196,abs(swell+.168*(v.y+mist.y-.5)-.067));
+   let drift=vec2f(.097,-.049)*sin(t*.769)+vec2f(-.051,.036)*t;
+   let churn=.016*sea.xy+.031*(b-.5)+.029*v+.004*(mist.x-.5);
+   let prefilter=log2(max(.001,spacing*109.5));
+   let pool=spindrift(m*vec3f(387.,443.,389.)/2048.,churn+drift,prefilter);
+   let spray=spindrift(m*vec3f(-957.,1283.,913.)/2048.,churn*2.-drift*.83,prefilter+1.42);
+   let tail=smoothstep(.02,.19,band+fault)*(1.-smoothstep(.291,.537,band));
+   let cells=(.364*pool.y+.56*pool.x+.18*spray.y+.28*spray.x+.127*grain.x);
+   let lace=mix(.29,clamp(cells-.163-.31*tail+.53*(mist.x-.43),0.,1.),near);
+   let foam=lip*(.077+1.41*lace)+fan*lace*.762+thread*lace*.55+shore*(.046+.864*lace);
+   let broken=smoothstep(.024,.96,.33*b.y+.467*a.x+.26*grain.y+.25*cut);
+   return foam*broken*(1.-smoothstep(.51,2.28+1.38*a.x,depth));
+}
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
@@ -381,12 +417,24 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let bubbles=ripple(m.xz*vec2f(.625,.8125)+sea.xy*.12+vec2f(.12,-.14)*t);
   let foamPattern=.44*grain.x+.41*b.y+.39*(bubbles.x-.5)+.29*a.y-.14*sea.w;
   let wash=runup*smoothstep(.586,.806,foamPattern);
-  let foam=blown+whitewater+wash*(.47+.29*current)+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
+  var lather=wash*(.47+.29*current);
+  if(f.planet.z==0.&&depth<3.73&&dist<1350.&&current<1.){
+    let lace=swash(m,t,spacing,depth,sea,a,b,grain);
+    lather=mix(lace,lather,max(current,smoothstep(639.,1350.,dist)));
+  }
+  let foam=blown+whitewater+lather+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
   let sheen=clamp(.184*f.storm.x+.088*f.storm.y,0.,1.);
   rgb=mix(rgb,mix(internal,mirror,.34),sheen);
   rgb+=vec3f(.123,.128,.136)*splash*sky;
   let air=1.-exp(-max(0.,dist-69.)*f.origin.w);
+  if(f.planet.z==0.&&depth<.24&&dist<520.){
+    // Fade from the captured wet sand, not the raw lake pass, at the
+    // exact screen-space contact. Never sample behind a foreground rock.
+    let rim=smoothstep(.004,.093+.045*grain.x,depth);
+    let coat=mix(rim,1.,smoothstep(271.,520.,dist));
+    rgb=mix(fetchColor(bedColour,screen),rgb,coat);
+  }
   let color=sqrt(max(rgb,vec3f(0.)));
   return vec4f(mix(color,f.haze.xyz,air*f.planet.y),blend*smoothstep(.002,.028,gap));
 }

@@ -83,10 +83,10 @@ export function packMist(pixels, size) {
 // scratch. At grazing incidence one water pixel can cover many metres.
 // Stop at a single 4x4 BC block. The last octave is faded in the shader.
 export function windLevels(seed) {
-  const levels = []
-  let size = 256,
-    a = weatherMap(seed, size)
-  levels.push(a)
+  return densityLevels(weatherMap(seed), 256)
+}
+export function densityLevels(a, size) {
+  const levels = [a]
   for (; size > 4; size >>= 1) {
     const b = new Uint8Array(a.length >> 2)
     for (let y = 0, i = 0; y < size; y += 2)
@@ -102,11 +102,12 @@ export function windLevels(seed) {
   return levels
 }
 export function uploadMist(device, seed) {
-  const size = 256
-  const levels = windLevels(seed)
+  return uploadDensity(device, windLevels(seed), 256, 'Wind field')
+}
+export function uploadDensity(device, levels, size, label) {
   const bc = device.features.has('texture-compression-bc')
   const texture = device.createTexture({
-    label: 'Wind field',
+    label,
     size: [size, size],
     mipLevelCount: levels.length,
     format: bc ? 'bc5-rg-unorm' : 'rg8unorm',

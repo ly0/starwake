@@ -2,6 +2,7 @@ import { flowFrame, flowTable } from './river.js'
 import { contact, shafts, print } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
+import { uploadFroth } from './spindrift.js'
 import { wakeWaves } from './cushion.js'
 import { settleDust } from './suspension.js'
 import { sandSheet } from './driftmap.js'
@@ -144,6 +145,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     })
     device.queue.writeBuffer(channels, 0, profile)
     const mist = uploadMist(device, c.seed)
+    const froth = c.terrain === 0 ? uploadFroth(device, c.seed) : mist
     const basin = sandSheet(device, c)
     const plates = meltTexture(device, surface?.plates)
     const wind = device.createSampler({
@@ -222,6 +224,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         wake.view,
         plates,
         plume.createView(),
+        froth.createView(),
       ])
       targets = {
         color,
