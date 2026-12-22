@@ -33,11 +33,12 @@ export function groundCover(
   sedimentFlow,
 ) {
   const ice = c.terrain === 3
-  const scree = ice || c.terrain === 5
+  const lava = c.terrain === 2
+  const scree = ice || lava || c.terrain === 5
   const wind = { value: 0 }
-  const g = scree ? spalls(c.seed, ice) : grassTuft(c.seed)
+  const g = scree ? spalls(c.seed, ice, lava) : grassTuft(c.seed)
   const map = scree ? null : seedGrass(c.seed)
-  const { m, depth } = scree ? screePaint(ice) : { m: grassSurface(gl, map) }
+  const { m, depth } = scree ? screePaint(ice, lava) : { m: grassSurface(gl, map) }
   if (!scree)
     m.onBeforeCompile = (s) => {
       frost(s, flurry, 'grass')
@@ -101,7 +102,7 @@ export function groundCover(
   if (live) mesh.add(live.root)
   const floor = data && forestFloor(c, gl, data, center, storm, flurry)
   if (floor) mesh.add(floor.group)
-  mesh.name = ice ? 'Snow fins' : scree ? 'Loose stones' : 'Meadow'
+  mesh.name = ice ? 'Snow fins' : lava ? 'Clinker chips' : scree ? 'Loose stones' : 'Meadow'
   const light = new T.Color()
   let origin, frame, place
   function allocate(n) {
@@ -173,6 +174,9 @@ export function groundCover(
       if (ice) {
         const glass = items[i + 5] * 0.5 + 0.5
         light.setRGB(0.21 + 0.51 * glass, 0.468 + 0.286 * glass, 0.635 + 0.188 * glass)
+      } else if (lava) {
+        const rust = 0.5 + items[i + 5] * 0.5
+        light.setRGB(0.029 + 0.158 * rust * rust, 0.024 + 0.056 * rust, 0.034 + 0.026 * rust)
       } else if (scree) {
         const buff = items[i + 5] * 0.5 + 0.5
         const flint = buff ** 3

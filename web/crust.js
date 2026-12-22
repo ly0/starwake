@@ -563,7 +563,47 @@ function feature(c, p, k) {
     const sx = c.at(offsetPoint(p, u, 0, c.R)) - h
     const sz = c.at(offsetPoint(p, 0, u, c.R)) - h
     if (sx * sx + sz * sz > u * u * (kind === 2 ? 0.236 : 0.416)) return
-  } else if ((c.terrain === 5 || c.terrain === 2) && a > 0.918) {
+  } else if (c.terrain === 2) {
+    // Overturned plates and spatter ridges form broken lines along
+    // cooling fronts. The height is measured above the local footing.
+    if (a > 0.139 && a < 0.813) return
+    const stream = rockNoise(c.seed + 1401, ...v, 357)
+    const breaks = rockNoise(c.seed + 1402, ...v, 86)
+    const d = abs(stream + 0.34 * breaks - 0.123)
+    const ledge = 1 - smooth((d - 0.049) / 0.228)
+    let grade = 0.351
+    if (a >= 0.813) {
+      if (a < 0.994 - 0.181 * ledge) return
+      kind = 3
+      const style = floor((k / 4294967296) * 3.9999)
+      const scale = 0.671 + 0.329 * ledge
+      width = (11.4 + 9.41 * b) * scale
+      const r = 0.5 + 0.5 * jitter(k + 914)
+      if (style === 0) {
+        if (ledge < 0.313) return
+        rise = width * (1.074 + 0.897 * r)
+        grade = 0.207
+      } else if (style === 1) {
+        rise = width * (0.586 + 0.628 * r)
+        grade = 0.155
+      } else if (style === 2) {
+        rise = width * (0.571 + 0.487 * r)
+        grade = 0.08
+      } else {
+        rise = width * (0.367 + 0.574 * r)
+        grade = 0.063
+      }
+    } else {
+      if (a > 0.043 + 0.092 * ledge + 0.031 * breaks) return
+      rise = (1.03 + 6.72 * b * b) * (0.7 + 0.3 * ledge)
+      width = rise * (1.384 + 0.364 * jitter(k + 963))
+    }
+    h = c.height(...v)
+    const u = min(width, 13)
+    const sx = c.at(offsetPoint(p, u, 0, c.R)) - h
+    const sz = c.at(offsetPoint(p, 0, u, c.R)) - h
+    if (sx * sx + sz * sz > u * u * grade) return
+  } else if (c.terrain === 5 && a > 0.918) {
     kind = 3
     rise = 7.8 + b * 32
     width = 6.6 + b * 4.1

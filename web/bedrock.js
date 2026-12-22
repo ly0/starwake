@@ -4,7 +4,13 @@
 import * as T from 'three'
 const edge = 1024
 const groups = new Map()
-const volumes = { bedrock: 'SWBED001', shingle: 'SWBANK01', playa: 'SWPLAY01', brash: 'SWBRSH01' }
+const volumes = {
+  bedrock: 'SWBED001',
+  shingle: 'SWBANK01',
+  playa: 'SWPLAY01',
+  brash: 'SWBRSH01',
+  scoria: 'SWSCR001',
+}
 
 export function materialLevels(data, name = 'bedrock') {
   // Boolean forms are accepted by older shoreline tools.
@@ -46,6 +52,7 @@ export const loadBedrock = () => load('bedrock')
 export const loadBanks = () => load('shingle')
 export const loadPlaya = () => load('playa')
 export const loadBrash = () => load('brash')
+export const loadScoria = () => load('scoria')
 
 export function bindBedrock(renderer, bundle, shore) {
   if (
@@ -90,10 +97,9 @@ struct Mineral {
   vec3 tilt;
   float rough;
 };
-void addRock(inout Mineral rock,vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,float amount,vec3 average){
-  if(amount<.001)return;
+vec4 stoneTile(vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,out vec3 gradient){
   vec4 stone=vec4(0.);
-  vec3 gradient=vec3(0.);
+  gradient=vec3(0.);
   if(weights.y>.003){
     vec3 uv=vec3(q.xz,index);
     stone+=weights.y*textureGrad(alpineTiles,uv,dx.xz,dy.xz);
@@ -109,6 +115,12 @@ void addRock(inout Mineral rock,vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,
     stone+=weights.x*textureGrad(alpineTiles,uv,dx.zy,dy.zy);
     gradient.zy+=weights.x*(textureGrad(alpineSlope,uv,dx.zy,dy.zy).rg-vec2(.50196));
   }
+  return stone;
+}
+void addRock(inout Mineral rock,vec3 q,vec3 dx,vec3 dy,vec3 weights,float index,float amount,vec3 average){
+  if(amount<.001)return;
+  vec3 gradient;
+  vec4 stone=stoneTile(q,dx,dy,weights,index,gradient);
   vec3 rgb=stone.rgb/average;
   float grey=dot(rgb,vec3(.26,.605,.135));
   rock.color+=amount*(mix(vec3(grey),rgb,.38)-1.);

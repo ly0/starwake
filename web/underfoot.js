@@ -19,6 +19,7 @@ import { gravelSlopes } from './gravel.js'
 import { alpineRock } from './bedrock.js'
 import { playa } from './playa.js'
 import { brash, snowBed } from './brash.js'
+import { scoria } from './scoria.js'
 
 const reliefVertex = `
 attribute vec3 parentPosition;
@@ -209,6 +210,7 @@ ${alpineRock}
 ${playa}
 ${brash}
 ${snowBed}
+${scoria}
 struct Surface {
   vec3 albedo;
   vec3 relief;
@@ -249,6 +251,7 @@ Surface readGround(vec3 spot, float depositWeight) {
   crag*=.67+.48*w+.18*line-.24*joint+.102*rift;
   float chalk=smoothstep(.086,.535,slope+bed.w*.079+w*.111+.17*(deposit.b-.5));
   float rough=.91;
+  float melt=0.;
   vec3 scanned=vec3(0.);
   if(kind==7.||kind==0.){
      vec3 turf=mix(vec3(.165,.277,.206),vec3(.47,.532,.267),smoothstep(-.19,.98,bed.y*.56+longWave*.72+bed.w*.48));
@@ -275,8 +278,42 @@ Surface readGround(vec3 spot, float depositWeight) {
      pigment=mix(pigment,crag*.72,chalk);
      pigment*=.47+.65*stones;
   }else if(kind==2.){
-     pigment=mix(vec3(.132,.12,.12),vec3(.435,.333,.288),smoothstep(.32,.69,veins+bed.y*.06));
-     pigment=mix(pigment,crag*.66,.75*chalk);
+     float windward=clamp(.38+.39*slips.g+.27*bed.w+.4*bed.z,.04,1.);
+     float gravel=smoothstep(.265,.645,.48*talus+.55*veins+.262*bed.y+.138*bed.w)*(1.-.71*chalk);
+     float faces=smoothstep(.0,.709,.71*stones+.173*talus+.21*windward-.214*joint);
+     float tapes=smoothstep(.09,.81,.56*faces+.314*line+.24*slips.g+.34*bed.w);
+     // Cracks follow the flanks of meandering pressure ridges. Glass
+     // cools around the pad and on the sheer faces above the flow field.
+     vec2 field=vec2(ridge(st*.0061),ridge(st.yx*.00816+47.));
+     vec2 wav=vec2(ridge(st*.0181+14.7),ridge(st.yx*.0231+6.27));
+     vec2 flow=st+(field-.5)*93.+(wav-.5)*13.+3.74*vec2(longWave,w-.5);
+     float channel=abs(.716*ridge(flow*vec2(.0067,.0051)+37.6)
+        +.23*ridge(flow.yx*.0151)+.054*veins-.517);
+     float seam=1.-smoothstep(.008,.082,channel+.057*(w-.45));
+     float heat=clamp(.135+.12*bed.y-.034*joint+.731*seam+.211*(wav.r-.5)
+        +.192*(field.x-.5)+.088*veins-.64*chalk,0.,1.);
+     heat=max(heat,1.-smoothstep(1.,12.,h))*smoothstep(83.,147.,length(pathXZ));
+     pigment=mix(vec3(.147,.145,.165),vec3(.453,.299,.18),windward*gravel);
+     pigment=mix(pigment,crag*.633,.78*chalk)*(.593+.671*tapes);
+     melt=(1.-smoothstep(.0,.019,abs(w-.42)))*smoothstep(.38,.94,heat);
+     #ifdef BEDROCK
+       vec2 scar=vec2(ridge(face*.0067+47.),ridge(run*.0089-13.2));
+       vec3 arch=vec3(.263*spot.y+36.*(scar.r-.5),48.*(scar.r-scar.g),.378*spot.y+32.6*(scar.g-.5));
+       vec3 surface=spot+vec3(flow.x-st.x,24.*(field.x-field.y)+5.*(wav.x-.5)+2.33*(w-.5),flow.y-st.y)*.538+arch*.821;
+       surface.y+=.169*st.x-.21*st.y+.183*spot.y;
+       float plate=smoothstep(.273,.652,.314*tapes+.285*faces+.24*field.g+.117*wav.r+.126*slips.g);
+       Mineral clinker=lavaFloor(surface,cliff,smoothstep(.063,.29,slope),gravel,plate,heat,
+           mix(talus,w,.41),length(vViewPosition),melt);
+       pigment=clinker.color*(.73+.5*faces+.23*line-.153*joint+.19*windward);
+       float offshoot=clamp(.413*windward+.348*scar.x+.243*joint+.23*bed.z,0.,1.);
+       vec3 dike=mix(vec3(.306,.279,.285),vec3(.837,.726,.664),offshoot);
+       vec2 steps=vec2(dot(st,vec2(-.015,.008)),.0264*strata+1.6*(scar.x-.5)+.236*longWave);
+       float ribbons=smoothstep(.273,.75,ridge(steps)*.732+.263*ridge(steps.yx*2.814)+.18*(gravel-.5));
+       float fold=.812+.25*ribbons+.277*line-.39*joint;
+       pigment=mix(pigment,pigment.bgr*dike*fold,.784*chalk);
+       scanned=clinker.tilt;
+       rough=clinker.rough;
+     #endif
   }else{
      SaltFlat pan=panSurface(spot,n,slope,h,joint,talus,deposit,w,longWave,veins,stones,line);
      pigment=pan.tint;
@@ -438,8 +475,7 @@ Surface readGround(vec3 spot, float depositWeight) {
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
   if(kind==3.)relief=mix(scanned*.94,relief,.26+.48*chalk);
   relief*=1.-.906*pavement;
-  float fissure=kind==2.?(1.-smoothstep(.0,.013,abs(w-.42)))*smoothstep(.29,.78,bed.y):0.;
-  return Surface(pigment*pigment,relief,fissure*(.41+.28*longWave),rough);
+  return Surface(pigment*pigment,relief,melt*(1.-pavement),rough);
 }
 `
 const sampleSurface = `
@@ -499,6 +535,11 @@ function bedMaterial(shared) {
     s.vertexShader =
       stoneVertex +
       s.vertexShader
+        // At a fully collapsed midpoint the coarse triangle interpolates
+        // the two endpoint normals. Preserve their *length* too, otherwise
+        // an early normalization changes the highlight when a strip arrives.
+        // The standard fragment shader normalizes after interpolation.
+        .replace('#include <normal_vertex>', 'vNormal = transformedNormal;')
         .replace(
           '#include <beginnormal_vertex>',
           `
@@ -540,7 +581,8 @@ function bedMaterial(shared) {
              totalEmissiveRadiance+=nightApron(pathXZ)*soilColor.albedo*night*(1.-survey);
           }
           if(kind==2.){
-             totalEmissiveRadiance+=vec3(1.,.155,.016)*soilColor.glow*(1.-smoothstep(312.,3200.,length(vViewPosition)));
+             vec3 incandescence=mix(vec3(1.,.046,.006),vec3(1.,.403,.039),smoothstep(.16,3.1,soilColor.glow));
+             totalEmissiveRadiance+=incandescence*soilColor.glow*(1.-smoothstep(312.,3200.,length(vViewPosition)));
           }
        `,
       )

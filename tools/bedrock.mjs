@@ -1,5 +1,5 @@
 // Offline texture compiler. See the illustrated geology page for CC0 credits.
-// The brash pack reads ambientCG 2K-JPG downloads by their full names.
+// Brash and the two hot layers in the scoria pack read ambientCG 2K-JPG downloads by their full names.
 // Other packs use the 2k JPG diffuse, ARM, displacement and OpenGL normal maps
 // from Poly Haven. Keep the names from the asset downloads. Sharp is an
 // authoring dependency of the handbook, never required by a game server.
@@ -15,19 +15,32 @@ const source = process.argv[2]
 const shore = process.argv.includes('--shore')
 const playa = process.argv.includes('--playa')
 const polar = process.argv.includes('--brash')
-assert(Number(shore) + Number(playa) + Number(polar) <= 1)
-const name = polar ? 'brash' : playa ? 'playa' : shore ? 'shingle' : 'bedrock'
+const volcanic = process.argv.includes('--scoria')
+assert([shore, playa, polar, volcanic].filter(Boolean).length <= 1)
+const name = volcanic ? 'scoria' : polar ? 'brash' : playa ? 'playa' : shore ? 'shingle' : 'bedrock'
 const output =
   (!process.argv[3]?.startsWith('--') && process.argv[3]) ||
   new URL('../web/media/descent/' + name + '.bin', import.meta.url)
-const ordered = polar
-  ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
-  : playa
-    ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
-    : shore
-      ? ['ganges_river_pebbles', 'low_tide_rocks']
-      : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
-const polarMaps = {
+const ordered = volcanic
+  ? ['dark_rock_02', 'rocky_gravel', 'Lava001', 'Lava003']
+  : polar
+    ? ['Snow008A', 'Snow010A', 'Ice001', 'Ice002']
+    : playa
+      ? ['marble_cliff_05', 'rock_boulder_dry', 'dry_ground_rocks', 'cracked_red_ground']
+      : shore
+        ? ['ganges_river_pebbles', 'low_tide_rocks']
+        : ['cliff_side', 'rock_face_03', 'rocky_terrain_02', 'forest_ground_04']
+const ambientMaps = {
+  'Lava001_2K-JPG_Color.jpg': '706a012169adf13c4465e1798f34df0edb744b0a3d1d3bd3334ac95de83b1a21',
+  'Lava001_2K-JPG_Displacement.jpg': '47c86f7b2b475375963df38c449f4e4ef0ebd47885bbbc19a62808e12503c5f7',
+  'Lava001_2K-JPG_Emission.jpg': 'b28b107ba8ea09ad297b4319b305d1711b0c99886c42371f2f64e5e069d5586b',
+  'Lava001_2K-JPG_NormalGL.jpg': 'd491accb2653228f9fd18655b01d440a2f4bae0f3cf740d4e8d9bd85d2887c49',
+  'Lava001_2K-JPG_Roughness.jpg': 'e9a1baf35bcb5bcb29463e91b788da893feede5f3f100c1109671902c27fca2a',
+  'Lava003_2K-JPG_Color.jpg': 'aebd90431b9023346709f9bcaab71c10dfd3c0e22c0133fc56e98e3750961412',
+  'Lava003_2K-JPG_Displacement.jpg': '5eddd6bbf66d0110fcc44c4d7b5974c096654857712f8e24083e517b712239aa',
+  'Lava003_2K-JPG_Emission.jpg': '3dc1e4c247ae21ed93eb5b10d98eec3cecdb66862b3647146136a0f1ad6624c2',
+  'Lava003_2K-JPG_NormalGL.jpg': 'c1dbb4f6226eb51d606f5437e75732a6aa3d37f761ba1546a4b731872abb7bf5',
+  'Lava003_2K-JPG_Roughness.jpg': '85a88cd149807576eac0276d9cdc97beaaf5030ceb531f6d665093819297e71c',
   'Snow008A_2K-JPG_AmbientOcclusion.jpg': '68b9decd7b3081485c458d903e793295cdbbe3cc5c3b2ad68d1c272b6cfad471',
   'Snow008A_2K-JPG_Color.jpg': '57fb9985019f0a0adad12347eacface0f7b1789f140abfad47af0904dabf344c',
   'Snow008A_2K-JPG_Displacement.jpg': '9dd91a1ddf12e76873528a908987ede324292dc72f3fd53efe4bd590f92ba584',
@@ -48,6 +61,14 @@ const polarMaps = {
   'Ice002_2K-JPG_Roughness.jpg': '67e4bdaf10cb286efc3654d157021ee873336adc2259581558c792a393120fe0',
 }
 const hashes = {
+  dark_rock_02_arm: 'e34aa572f0c578eadbf9d812ad514a22775880c7b19a6b98e979d99474fccbb5',
+  dark_rock_02_diff: 'da78fb6dd90414ada98f6e1627aca6bc1acb480c8bce7aabfbde8e3beb666a71',
+  dark_rock_02_disp: '65cf6d7072bfabab4736d165e986c4ae6e0cb2789be1babbb55618bf010779ea',
+  dark_rock_02_nor_gl: '37710c782598f158e07310dcbd3a8a89247d31255e6f21136707f66c3653bdec',
+  rocky_gravel_arm: '856d37d4ab6b2e0ab6e4e217ef3f5f0264995fdf9040367e19af8e60f3e16adc',
+  rocky_gravel_diff: '641b0a87d3c793c1670f6e6c68f4799e8c5045268b5c42632b8a4b6dddef4697',
+  rocky_gravel_disp: '7ff7e4e1b61c9617e581511f53d68853378db13a642b9d76b62a8ec4c6ed219b',
+  rocky_gravel_nor_gl: '12769e23229fa996ac5b8173410304cbe6f536baf69969def7c2d0ee1d8fc2a3',
   marble_cliff_05_arm: 'fce24f3c8de2096d58da03f2e1cd22cfe65af97de81247c23db03e7334cda7b0',
   marble_cliff_05_diff: '3b3cc8260290b381a0625047d8c6220f2a4ce7b1d1c7613c41cf2180288e7518',
   marble_cliff_05_disp: 'ddd73ee439e87be54731826216a1ab5603616ca352a197c0b2b7c52faed3b87a',
@@ -91,8 +112,8 @@ const hashes = {
 }
 const width = 1024
 async function read(name) {
-  const raw = await readFile(join(source, polar ? name : name + '_2k.jpg'))
-  assert.equal(createHash('sha256').update(raw).digest('hex'), polar ? polarMaps[name] : hashes[name], name)
+  const raw = await readFile(join(source, name.endsWith('.jpg') ? name : name + '_2k.jpg'))
+  assert.equal(createHash('sha256').update(raw).digest('hex'), ambientMaps[name] ?? hashes[name], name)
   const { data, info } = await sharp(raw)
     .toColourspace('srgb')
     .flip()
@@ -106,17 +127,19 @@ async function read(name) {
 async function material(asset) {
   // The ice volumes have separate roughness and no ambient map.
   // Snow has an additional ambient occlusion channel.
-  const [d, n, a, h, shade] = polar
-    ? await Promise.all(
-        [
-          'Color',
-          'NormalGL',
-          'Roughness',
-          'Displacement',
-          ...(asset.startsWith('Snow') ? ['AmbientOcclusion'] : []),
-        ].map((k) => read(asset + '_2K-JPG_' + k + '.jpg')),
-      )
-    : await Promise.all(['diff', 'nor_gl', 'arm', 'disp'].map((k) => read(asset + '_' + k)))
+  const hot = asset.startsWith('Lava')
+  const [d, n, a, h, shade] =
+    polar || hot
+      ? await Promise.all(
+          [
+            'Color',
+            'NormalGL',
+            'Roughness',
+            'Displacement',
+            ...(asset.startsWith('Snow') ? ['AmbientOcclusion'] : hot ? ['Emission'] : []),
+          ].map((k) => read(asset + '_2K-JPG_' + k + '.jpg')),
+        )
+      : await Promise.all(['diff', 'nor_gl', 'arm', 'disp'].map((k) => read(asset + '_' + k)))
   const texels = new Uint8Array(width * width * 6)
   for (let row = 0, write = 0; row < width; row++) {
     for (let x = 0; x < width; x++) {
@@ -129,11 +152,21 @@ async function material(asset) {
       for (let k = 0; k < 4; k++) {
         const i = 3 * ((row * 2 + (k >> 1)) * width * 2 + x * 2 + (k & 1))
         const ambient =
-          (0.18 + 0.82 * ((polar ? (shade?.[i] ?? 255) : a[i]) / 255) ** 1.47) * (0.86 + (0.24 * h[i]) / 255)
-        r += d[i] * d[i] * ambient
-        g += d[i + 1] * d[i + 1] * ambient
-        b += d[i + 2] * d[i + 2] * ambient
-        m += a[i + 1]
+          (0.18 + 0.82 * ((hot ? 255 : polar ? (shade?.[i] ?? 255) : a[i]) / 255) ** 1.47) *
+          (0.86 + (0.24 * h[i]) / 255)
+        if (hot) {
+          // Use the independent BC3 alpha endpoints for the seam temperature.
+          // RG keeps the dark crust and reflected red, B carries roughness.
+          r += d[i + 2] ** 2 * ambient
+          g += d[i] ** 2 * ambient
+          b += a[i + 1] ** 2
+          m += shade[i] * 0.71 + shade[i + 1] * 0.26 + shade[i + 2] * 0.03
+        } else {
+          r += d[i] * d[i] * ambient
+          g += d[i + 1] * d[i + 1] * ambient
+          b += d[i + 2] * d[i + 2] * ambient
+          m += a[i + 1]
+        }
         u += n[i]
         v += n[i + 1]
       }
@@ -159,7 +192,9 @@ for (let size = width; size >= 1; size >>= 1) {
   normal.push(normals)
 }
 const bytes = Buffer.concat([
-  Buffer.from(polar ? 'SWBRSH01' : playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001'),
+  Buffer.from(
+    volcanic ? 'SWSCR001' : polar ? 'SWBRSH01' : playa ? 'SWPLAY01' : shore ? 'SWBANK01' : 'SWBED001',
+  ),
   ...albedo,
   ...normal,
 ])

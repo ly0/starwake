@@ -209,7 +209,8 @@ const spareRings = (wide, rapid) => (wide ? vergeExtra + Number(rapid) : 0)
 export const vergeIndex = (x) => Math.round(x / vergeSize) * vergeSize
 export function vergeCache(c, origin, rings = vergeRings, relative = true) {
   const ice = c.terrain === 3
-  const scree = ice || c.terrain === 5
+  const lava = c.terrain === 2
+  const scree = ice || lava || c.terrain === 5
   const baseEdge = (rings + 0.5) * vergeSize
   const frame = gridBasis(origin),
     read = sampleHeight(c, frame)
@@ -314,7 +315,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           const gx = dx + u * curvature,
             gz = dz + v * curvature
           const grade = gx * gx + gz * gz
-          if (grade > 0.44) continue
+          if (grade > 0.44 || (lava && c.liquid && h < 0.125)) continue
           const [x, y, z] = unitPoint(p, radius)
           const patch = rockNoise(c.seed + 278, x, y, z, 11.48)
           const field = rockNoise(c.seed + 515, x, y, z, 65.4)
@@ -323,7 +324,9 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true) {
           const run = 0.5 + 0.5 * jitter(id + 45)
           const stretch = ice
             ? 0.188 + 0.75 * run * run
-            : 0.19 + (0.83 + 0.38 * Math.min(0.871, cover)) * run * run
+            : lava
+              ? 0.195 + 1.04 * run * run
+              : 0.19 + (0.83 + 0.38 * Math.min(0.871, cover)) * run * run
           roots.push(
             u * (1 + h / radius) - (relative ? cx : 0),
             h,

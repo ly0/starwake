@@ -1,4 +1,4 @@
-// A desert cell has its own palette, and may occur above the forest
+// Each rocky or frozen area has its own palette, and may occur above the forest
 // ceiling. Test high plateaux, shared edges, runway exclusion and the
 // two-metre post under each clast before reading the real Chrome pass.
 import assert from 'node:assert/strict'
@@ -13,13 +13,16 @@ import { gridBasis } from '../web/heightfield.js'
 import { service } from '../web/yardroads.js'
 import { chartworld } from './chartworld.mjs'
 const ice = process.argv.includes('--ice')
-const biome = ice ? 'brash' : 'playa'
+const lava = process.argv.includes('--lava')
+const biome = lava ? 'scoria' : ice ? 'brash' : 'playa'
 const file = await readFile(new URL('../web/media/descent/' + biome + '.bin', import.meta.url))
 assert.equal(
   createHash('sha256').update(file).digest('hex'),
-  ice
-    ? '640ce7251d3f810138a9795028d11bd4ec2d12a574ca1d17d9c1df8a51d0fd3c'
-    : '4bd917acccd771fe9f7936fe9304e3aa2715a872465de035233101fa0f48eaa8',
+  lava
+    ? '7e8b67b66c5c7566c5c40f60ed1b8574f1c85770ae6867216b23d92149b2fe5c'
+    : ice
+      ? '640ce7251d3f810138a9795028d11bd4ec2d12a574ca1d17d9c1df8a51d0fd3c'
+      : '4bd917acccd771fe9f7936fe9304e3aa2715a872465de035233101fa0f48eaa8',
 )
 const raw = file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 assert.throws(() => materialLevels(raw))
@@ -40,7 +43,7 @@ for (const chain of levels) {
 assert.equal(total, file.length)
 let faces = 0
 for (const seed of [401, 1234, 25214474, 19932187]) {
-  const g = spalls(seed, ice)
+  const g = spalls(seed, ice, lava)
   const positions = g.attributes.position
   for (let j = 0; j < positions.count; j += 3) {
     const a = new T.Vector3().fromBufferAttribute(positions, j)
@@ -48,13 +51,17 @@ for (const seed of [401, 1234, 25214474, 19932187]) {
     const c = new T.Vector3().fromBufferAttribute(positions, j + 2).sub(a)
     const normal = new T.Vector3().fromBufferAttribute(g.attributes.normal, j)
     assert(b.cross(c).dot(normal) > 1e-8)
-    assert(ice ? a.y < 0.234 && a.y > -0.142 : a.y < 0.174 && a.y > -0.119)
-    assert(a.length() < (ice ? 0.44 : 0.41))
+    assert(
+      lava ? a.y < 0.196 && a.y > -0.143 : ice ? a.y < 0.234 && a.y > -0.142 : a.y < 0.174 && a.y > -0.119,
+    )
+    assert(a.length() < (ice || lava ? 0.44 : 0.41))
     faces++
   }
   g.dispose()
 }
-const { chart } = await chartworld(ice ? 'cameraProof/ice' : 'cameraProof/redsalt')
+const { chart } = await chartworld(
+  lava ? 'cameraProof/cinder' : ice ? 'cameraProof/ice' : 'cameraProof/redsalt',
+)
 const original = new Crust(chart)
 let clasts = 0,
   highest = 0,
@@ -88,7 +95,7 @@ for (const [at, x, z, polar] of [
       const k = c.R / (c.R + y)
       delta = Math.max(delta, Math.abs(sampler.at(X * k, Z * k, 2) - y))
       const scale = p[i + 4]
-      const height = (ice ? 0.234 : 0.174) * scale * (0.812 + 0.164 * p[i + 5])
+      const height = (lava ? 0.196 : ice ? 0.234 : 0.174) * scale * (0.812 + 0.164 * p[i + 5])
       highest = Math.max(highest, height)
       minSize = Math.min(minSize, scale)
       maxSize = Math.max(maxSize, scale)

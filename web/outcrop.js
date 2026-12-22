@@ -5,6 +5,8 @@ import { mineralTiles } from './bedrock.js'
 import { brash } from './brash.js'
 import { hoodoos } from './hoodoos.js'
 import { seracs } from './seracs.js'
+import { clinkers } from './clinkers.js'
+import { scoria } from './scoria.js'
 import * as T from 'three'
 import { jitter, saturate, tau } from './crust.js'
 
@@ -185,10 +187,11 @@ export function outcrop(c, kind, lod, variety, scans) {
     [0.31, 1, 0.097],
     [0.88, 0.54, 0.12],
   ]
-  const pillar = [
-    [-0.8, 1.14],
-    [0.77, 1, 0.032],
-    [0.974, 0.91, 0.031],
+  const basaltToe = [
+    [-0.71, 0.79],
+    [0.077, 1, 0.063],
+    [0.56, 0.68, 0.19],
+    [0.845, 0.374, 0.114],
   ]
   function shard(x, z, w, h, fine) {
     const a = 1 + 0.27 * noise()
@@ -211,7 +214,21 @@ export function outcrop(c, kind, lod, variety, scans) {
         0.16,
       )
     } else if (basalt) {
-      block(6, x, z, w, w * a, h, pillar, 0.069, 0.91 + 0.22 * noise(), x * 0.075)
+      // Broken talus, with the high edge dipping toward the cliff.
+      const stretch = 0.882 + 0.397 * noise()
+      block(
+        fine ? 5 : 7,
+        x,
+        z,
+        w * stretch,
+        w * a,
+        h,
+        fine ? debris : basaltToe,
+        0.251,
+        0.79 + 0.31 * noise(),
+        -x * w * 0.623,
+        0.343,
+      )
     } else {
       block(
         fine ? 5 : 6,
@@ -278,32 +295,26 @@ export function outcrop(c, kind, lod, variety, scans) {
         }
       }
     } else if (basalt) {
-      const lean = [0.073, 0.263, -0.18, -0.034][style]
-      block(6, -0.041, 0, 0.476, 0.503, 1, pillar, 0.057, 1.09, lean)
-      block(
-        6,
-        -0.538,
-        -0.19,
-        0.354,
-        0.363,
-        [0.735, 0.54, 0.945, 0.711][style] + noise() * 0.039,
-        pillar,
-        0.04,
-        1.22,
-        lean * 0.77,
-      )
-      block(
-        6,
-        0.469,
-        0.36,
-        0.327,
-        0.398,
-        [0.849, 0.673, 0.54, 0.96][style] + noise() * 0.028,
-        pillar,
-        0.062,
-        0.93,
-        lean * 0.83,
-      )
+      for (const { tri, face } of weathered(clinkers, style)) {
+        for (const { point: p, normal: n, sky } of tri) {
+          const smooth = face.dot(n) > (style < 2 ? 0.845 : 0.434)
+          const v = face
+            .clone()
+            .lerp(n, smooth ? 0.81 : 0.112)
+            .normalize()
+          const shade = (0.176 + sky * 1.015) * (0.557 + 0.443 * saturate(0.282 + 1.71 * p.y))
+          const band = 15.06 * p.y + 4.1 * p.z - 3.41 * p.x
+          const oxide = saturate(0.332 + 0.154 * Math.cos(band) + 0.151 * v.y + 0.12 * p.x)
+          points.push(p.x, p.y, p.z)
+          normals.push(v.x, v.y, v.z)
+          tints.push(
+            shade * bed.r * (0.473 + oxide * 0.859),
+            shade * bed.g * (0.881 + oxide * 0.272),
+            shade * bed.b * (1.451 - oxide * 0.452),
+          )
+          fragments.push(0, -0.09, 0, 0)
+        }
+      }
     } else if (sandstone) {
       for (const { tri, face } of weathered(hoodoos, style)) {
         for (const { point: p, normal: n, sky } of tri) {
@@ -350,13 +361,25 @@ export function outcrop(c, kind, lod, variety, scans) {
     // piece about its own foot, keeping the primary surface intact.
     for (layer = 1; layer <= 2 - lod; layer++) {
       const fine = layer === 2
-      const count = kind === 0 ? (fine ? 4 : 2) : fine ? 8 : 5
+      const count = basalt ? (fine ? 19 : 11) : kind === 0 ? (fine ? 4 : 2) : fine ? 8 : 5
       for (let i = 0; i < count; i++) {
         const az = (tau * (i + noise() * 0.21)) / count + layer * 0.71
-        const r = (fine ? 0.818 : 0.644) + 0.088 * noise()
-        const w = (fine ? 0.157 : 0.293) + 0.055 * noise()
+        const r = basalt ? (fine ? 0.847 : 0.692) + 0.134 * noise() : (fine ? 0.818 : 0.644) + 0.088 * noise()
+        const w = basalt
+          ? fine
+            ? 0.089 + 0.042 * noise()
+            : 0.216 + 0.065 * noise()
+          : (fine ? 0.157 : 0.293) + 0.055 * noise()
         const h =
-          (ice ? 0.48 : sandstone ? [0.43, 0.56, 0.273, 0.51][style] : 1) *
+          (ice
+            ? 0.48
+            : basalt
+              ? style === 0
+                ? 0.216
+                : 0.342
+              : sandstone
+                ? [0.43, 0.56, 0.273, 0.51][style]
+                : 1) *
           ((fine ? 0.185 : 0.472) + (fine ? 0.115 : 0.21) * noise()) *
           (kind === 0 ? 0.71 : 1)
         const x = r * Math.cos(az),
@@ -512,7 +535,7 @@ const pigment = `
   }else if(landscapeType==2.){
      float fissure=smoothstep(.64,.96,strata(layer,2.19,pixel))*(1.-haze);
      float rust=smoothstep(.4,.72,broad.b+.076*fine.r-.19*facing);
-     diffuseColor.rgb*=mix(vec3(.7,.866,1.13),vec3(1.48,.97,.65),rust);
+     diffuseColor.rgb*=mix(vec3(.603,.857,1.256),vec3(1.178,.976,.861),rust*rust);
      diffuseColor.rgb*=.68+.38*facing+.39*grain-.29*fissure;
      raggedness-=fissure*.3;
   }else{
@@ -541,6 +564,13 @@ const pigment = `
       vec3 column=serac.color*(.91+.064*band+.24*grain);
       diffuseColor.rgb=mix(diffuseColor.rgb,column*column,.768*film);
       varnish=mix(varnish,.866-serac.rough,film);
+    }else if(landscapeType==2.){
+      float breccia=smoothstep(.287,.847,.54*grain+.48*broad.r+.164*facing);
+      Mineral glass=basaltSkin(p,weights,breccia,.527,length(vViewPosition));
+      float film=(sampleFinish.w>.5?.192:1.)*distanceFade;
+      diffuseColor.rgb*=mix(vec3(1.),clamp(glass.color*glass.color*16.,.173,2.43),film);
+      chipsAt.tilt=glass.tilt*film;
+      varnish=mix(varnish,.89-glass.rough,film);
     }else{
     bool arid=landscapeType==5.;
     vec3 cliffTone=arid?vec3(.596,.569,.533):vec3(.453,.306,.18);
@@ -605,6 +635,7 @@ export function weatherStone(shader, c, stones, storm, clock) {
     stoneVaryings +
     mineralTiles +
     brash +
+    scoria +
     surface +
     shader.fragmentShader
       .replace('#include <color_fragment>', pigment)

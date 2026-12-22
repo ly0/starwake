@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>白夜谷的两条航线</h2><p>先在平台上方爬高，找出左侧的谷口和右侧的刀脊，再选一条路飞进去。</p></div>${linkArrow(guide('icefall-351'),'选一条航线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>炽川地堑的黑色岩壳</h2><p>白天用山脊认路。换到夜面，沿着发光的裂隙找到柱状的玄武岩。</p></div>${linkArrow(guide('scoria-352'),'去炽川地堑')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -60,7 +60,9 @@ func (c *descentChart) feature(at globePoint, k uint32) (solidFeature, bool) {
 		}
 	} else if c.Terrain == 3 {
 		return c.iceFront(at, p, k, u, v)
-	} else if (c.Terrain == 5 || c.Terrain == 2) && u > .918 {
+	} else if c.Terrain == 2 {
+		return c.flowFront(at, p, k, u, v)
+	} else if c.Terrain == 5 && u > .918 {
 		shape = 3
 		rise = 7.8 + v*32
 		width = 6.6 + v*4.1

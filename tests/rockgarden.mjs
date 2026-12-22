@@ -3,8 +3,11 @@ import { game } from './harness.mjs'
 import { chartworld } from './chartworld.mjs'
 
 const ice = process.argv.includes('--ice')
-const key = ice ? 'brash.bin' : 'playa.bin'
-const { chart, routes } = await chartworld(ice ? 'cameraProof/ice' : 'cameraProof/redsalt')
+const lava = process.argv.includes('--lava')
+const key = lava ? 'scoria.bin' : ice ? 'brash.bin' : 'playa.bin'
+const { chart, routes } = await chartworld(
+  lava ? 'cameraProof/cinder' : ice ? 'cameraProof/ice' : 'cameraProof/redsalt',
+)
 await game(
   async (pilot, errors) => {
     const { p } = await pilot(1220, 800, 0)
@@ -12,19 +15,23 @@ await game(
     const requests = []
     p.on('request', (r) => {
       const filename = new URL(r.url()).pathname.split('/').pop()
-      if (['brash.bin', 'playa.bin', 'shingle.bin', 'bedrock.bin', 'thicket.bin'].includes(filename))
+      if (
+        ['scoria.bin', 'brash.bin', 'playa.bin', 'shingle.bin', 'bedrock.bin', 'thicket.bin'].includes(
+          filename,
+        )
+      )
         requests.push(filename)
     })
     // A truncated response is recoverable and must not poison the cache.
     await p.route(
       '**/media/descent/' + key,
-      (r) => r.fulfill({ status: 200, body: ice ? 'SWBRSH01' : 'SWPLAY01' }),
+      (r) => r.fulfill({ status: 200, body: lava ? 'SWSCR001' : ice ? 'SWBRSH01' : 'SWPLAY01' }),
       {
         times: 1,
       },
     )
     for (const test of ['truncated', 'coarse', 'fine']) {
-      const pass = await p.evaluate(examine, { chart, base: routes[ice ? 25 : 181][0], test })
+      const pass = await p.evaluate(examine, { chart, base: routes[lava ? 1 : ice ? 25 : 181][0], test })
       if (test === 'truncated') assert.equal(pass.finish, 'basic')
       else if (process.argv.includes('--require-device')) {
         assert.equal(pass.finish, test === 'fine' ? 'fine' : 'standard')
@@ -48,7 +55,7 @@ async function examine({ chart, base, test }) {
   const view = await landscape(canvas, chart, undefined, 'auto')
   const gl = view.gl.getContext()
   try {
-    const at = offsetPoint(chart.sites[0].at, -138, -62, chart.radius)
+    const at = offsetPoint(chart.sites[chart.terrain === 2 ? 1 : 0].at, -138, -62, chart.radius)
     const height = view.c.level(at) + 11
     const state = { ...base, at, height, groundSpeed: 0, speed: 0, skids: 4.4 }
     view.resize(1024, 640, 1)
@@ -60,7 +67,9 @@ async function examine({ chart, base, test }) {
     const draw = () => view.render(state, 37.1, options)
     view.render(state, 36.3, options)
     await new Promise(requestAnimationFrame)
-    const bed = view.scene.getObjectByName(chart.terrain === 3 ? 'Snow fins' : 'Loose stones')
+    const bed = view.scene.getObjectByName(
+      chart.terrain === 2 ? 'Clinker chips' : chart.terrain === 3 ? 'Snow fins' : 'Loose stones',
+    )
     if (!bed?.visible) throw Error('Missing field')
     const layers = bed.children.filter((x) => x.visible && x.count)
     const count = layers.reduce((s, l) => s + l.count, 0)
