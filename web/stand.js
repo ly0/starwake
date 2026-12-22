@@ -1,6 +1,7 @@
 import { parentHeight, parentMask } from './pasture.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
+import { groveCode } from './greenwood.js'
 import { forestStamps, understory } from './litter.js'
 import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
@@ -149,7 +150,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
           : v.kind === 3 && c.terrain === 5
             ? remnantSeed(v)
             : v.kind === 1
-              ? treeSeed(c.terrain, v)
+              ? c.terrain === 7
+                ? groveCode(c.seed, v, p)
+                : treeSeed(c.terrain, v)
               : v.salt / 4294967296,
         u,
         n,

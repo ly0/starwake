@@ -1,5 +1,6 @@
 // Shared by the survey worker and the local (non-worker) path. Nothing
 // here requires a renderer. Each batch owns views into one transfer.
+import { groveBits, tintTree } from './greenwood.js'
 import { jitter } from './crust.js'
 import { plantingFrame } from './planting.js'
 export { plantingFrame } from './planting.js'
@@ -51,16 +52,19 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
     // Young trees vary in leaf shape independently of the mature stand.
     const tree = kind === 1 && items[i + 4] < 18
     const seed = shore && kind === 0 ? skerry(items[i + 6], 93) : items[i + 6]
+    const bits = kind === 1 ? groveBits(seed) : -1
     const variety =
-      kind === 1 && seed <= -1
-        ? islandTree(-1 - seed, items[i + 4])
-        : kind === 4
-          ? Math.min(4, Math.floor(seed * 5))
-          : tree
-            ? seed >= 0.5
-              ? 4 + Number(seed >= 0.75)
-              : Math.floor(seed * 7.9999)
-            : Math.floor(seed * 3.9999)
+      bits >= 0
+        ? bits & 15
+        : kind === 1 && seed <= -1
+          ? islandTree(-1 - seed, items[i + 4])
+          : kind === 4
+            ? Math.min(4, Math.floor(seed * 5))
+            : tree
+              ? seed >= 0.5
+                ? 4 + Number(seed >= 0.75)
+                : Math.floor(seed * 7.9999)
+              : Math.floor(seed * 3.9999)
     const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
@@ -97,18 +101,29 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
       const i = indices[j],
         coastal = (shore && kind === 0) || (kind === 1 && items[i + 6] <= -1),
         seed = coastal ? skerry(items[i + 6], 1981) : items[i + 6]
-      const turn = coastal
-        ? skerry(items[i + 6], 607)
-        : kind === 4
-          ? seed * 5
-          : kind === 1 && items[i + 4] < 18
-            ? seed * 6
-            : seed
-      place(matrix, j, items[i], items[i + 1], items[i + 2], turn * Math.PI * 2, items[i + 5], items[i + 4])
-      const shade = kind === 4 ? 1 : 0.76 + seed * 0.42
-      color[3 * j] = shade
-      color[3 * j + 1] = kind === 4 ? 1 : shade * (0.95 + 0.14 * seed)
-      color[3 * j + 2] = kind === 4 ? 1 : shade * (0.98 + 0.096 * seed)
+      const bits = kind === 1 ? groveBits(seed) : -1
+      const turn =
+        bits >= 0
+          ? ((bits >> 4) & 511) / 512
+          : coastal
+            ? skerry(items[i + 6], 607)
+            : kind === 4
+              ? seed * 5
+              : kind === 1 && items[i + 4] < 18
+                ? seed * 6
+                : seed
+      // Side growth is sometimes curtailed. Preserve the server's
+      // longest radius, the full height and the planted position.
+      const breadth = items[i + 5]
+      const depth = bits < 0 ? breadth : breadth * (0.893 + 0.107 * jitter(bits + 8821))
+      place(matrix, j, items[i], items[i + 1], items[i + 2], turn * Math.PI * 2, breadth, items[i + 4], depth)
+      if (bits >= 0) tintTree(color, j * 3, bits)
+      else {
+        const shade = kind === 4 ? 1 : 0.76 + seed * 0.42
+        color[3 * j] = shade
+        color[3 * j + 1] = kind === 4 ? 1 : shade * (0.95 + 0.14 * seed)
+        color[3 * j + 2] = kind === 4 ? 1 : shade * (0.98 + 0.096 * seed)
+      }
       for (let k = 0; k < 3; k++) {
         lower[3 * j + k] = items[i + 7 + k]
         upper[4 * j + k] = items[i + 10 + k]
