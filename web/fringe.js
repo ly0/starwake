@@ -321,6 +321,7 @@ export function groundCover(
     timber: floor?.atlas,
     trim(matrix, camera, day, views) {
       live?.trim(matrix, camera, day)
+      floor?.trim(matrix, views)
       bars?.trim(matrix, camera, views?.view)
       if (!pasture) return
       for (const tile of cells.values()) {

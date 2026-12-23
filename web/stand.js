@@ -3,7 +3,7 @@ import { parentHeight, parentMask } from './pasture.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
 import { groveCode } from './greenwood.js'
-import { forestStamps, understory } from './litter.js'
+import { forestStamps, understory, litterStride, firstCoastal } from './litter.js'
 import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
 import { mountainBand, refineCell } from './escarpment.js'
@@ -305,6 +305,12 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
     }
     return field
   }
+  function hasRushes(floor) {
+    for (let j = 20; j < floor.length; j += litterStride) {
+      if (floor[j] >= 16 && floor[j] < firstCoastal) return true
+    }
+    return false
+  }
   function cell(cx, cz) {
     splits = undefined
     tileX = cx
@@ -430,7 +436,9 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
       z: cz,
       relative,
       ...(!scree && roots.length && { splits: resolve() }),
-      ...((((lunar || !scree) && roots.length) || bars.length) && { loose: looseGrid(cx, cz) }),
+      ...((((lunar || !scree) && roots.length) || bars.length || hasRushes(floor)) && {
+        loose: looseGrid(cx, cz),
+      }),
       ...(bars.length && { bars: new Float32Array(bars) }),
       instances: new Float32Array(roots),
       inclines: new Int16Array(inclines),

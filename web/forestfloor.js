@@ -3,7 +3,7 @@
 import { frost } from './snowfall.js'
 import { glade, carpetEdge } from './glade.js'
 import * as T from 'three'
-import { wetland } from './marsh.js'
+import { wetland, seatCrowns, rushDraw, reedAttributes, reedMotion, reedSurface } from './marsh.js'
 import { forestMaterials } from './thicket.js'
 import { litterStride, firstCoastal, coastalShapes } from './litter.js'
 import { coastalSprig, bladeSurface } from './sprout.js'
@@ -19,7 +19,9 @@ const stratum = `
    // matching the portraits even in a steep overhead dive.
    weight=1.-smoothstep(26.,48.,max(reach,abs(anchor.y)*.81));
  #endif
- #ifdef STEM
+ #ifdef RUSH
+   ${reedMotion}
+ #elif defined(STEM)
    float tip=max(0.,position.y);
    float bend=sin(breeze*1.13+dot(instanceMatrix[0].xz,vec2(18.2,7.42)));
    transformed.x+=tip*(.043*bend+.019*sin(breeze*2.3+4.5*tip));
@@ -30,7 +32,7 @@ const stratum = `
  #endif
  transformed*=weight;
 `
-function surface(bundle, clock, leaf, stems = false, grove = false) {
+function surface(bundle, clock, leaf, stems = false, grove = false, awns = false) {
   const m = new T.MeshStandardMaterial({
     map: stems ? null : bundle.color,
     vertexColors: stems,
@@ -50,6 +52,7 @@ function surface(bundle, clock, leaf, stems = false, grove = false) {
     s.uniforms.breeze = clock
     s.uniforms.showers = clock.storm
     s.vertexShader =
+      (stems && !grove ? reedAttributes : '') +
       'uniform float breeze;\nuniform vec4 showers;\n' +
       s.vertexShader.replace('#include <begin_vertex>', stratum)
   }
@@ -60,6 +63,10 @@ function surface(bundle, clock, leaf, stems = false, grove = false) {
   if (grove) {
     m.defines.GROVE = 1
     depth.defines.GROVE = 1
+  }
+  if (stems && !grove) {
+    m.defines.RUSH = depth.defines.RUSH = 1
+    if (awns) m.defines.AWNS = depth.defines.AWNS = 1
   }
   depth.onBeforeCompile = move
   m.onBeforeCompile = (s) => {
@@ -76,6 +83,7 @@ function surface(bundle, clock, leaf, stems = false, grove = false) {
       diffuseColor.rgb*=1.-showers.z*.135;
     `,
       )
+    if (stems && !grove) reedSurface(s)
     // The BC3 atlas contains sRGB colors and linear leaf opacity.
     if (!stems)
       s.fragmentShader = s.fragmentShader.replace(
@@ -97,7 +105,8 @@ function surface(bundle, clock, leaf, stems = false, grove = false) {
 
 export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(0, 0, 0, 0) }, flurry) {
   const atlas = forestMaterials(gl, data)
-  for (let i = 0; i < 4; i++) atlas.shapes.push(wetland(i))
+  const extras = []
+  for (let i = 0; i < 4; i++) atlas.shapes.push(wetland(i, extras))
   if (c.terrain === 0) {
     for (let n = 0; n < coastalShapes; n++) atlas.shapes.push(coastalSprig(n))
   }
@@ -107,10 +116,12 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
   const wind = { value: 0, storm, flurry }
   const leaf = surface(atlas, wind, true),
     stone = surface(atlas, wind, false),
+    awns = surface(atlas, wind, true, true, false, true),
     reeds = surface(atlas, wind, true, true),
     grove = c.terrain === 0 && surface(atlas, wind, true, true, true)
   const batches = atlas.shapes.map((geo, id) => {
-    const entries = [],
+    const close = [],
+      entries = [],
       distant = []
     const plane = new T.InstancedMesh(portraits.shapes[id], portraits.material, 0)
     plane.name = 'Understory at distance ' + id
@@ -119,6 +130,18 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
     plane.receiveShadow = true
     group.add(plane)
     const material = id >= firstCoastal ? grove : geo.hasAttribute('color') ? reeds : id < 8 ? leaf : stone
+    // Pack the complete meadow in portrait order, grouping the two
+    // geometric ranges before the distant roots. They reuse the same
+    // transforms even when only a subset is submitted to the renderer.
+    let pads, stems, floretsNear
+    const detail = material === reeds ? new T.InstancedMesh(extras[id - 16], awns.m, 0) : null
+    if (detail) {
+      detail.name = 'Florets ' + id
+      detail.frustumCulled = detail.visible = false
+      detail.castShadow = detail.receiveShadow = true
+      detail.customDepthMaterial = awns.depth
+      group.add(detail)
+    }
     function mesh(n) {
       const o = new T.InstancedMesh(geo, material.m, n)
       o.name = 'Understory ' + id
@@ -135,39 +158,72 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
       )
       plane.instanceMatrix = o.instanceMatrix
       plane.instanceColor = o.instanceColor
+      if (detail) {
+        function buffer(stride) {
+          return new T.InstancedBufferAttribute(new Float32Array(n * stride), stride).setUsage(
+            T.DynamicDrawUsage,
+          )
+        }
+        pads = new Float32Array(n * 3)
+        plane.instanceMatrix = buffer(16)
+        plane.instanceColor = buffer(3)
+        geo.setAttribute('crownPads', buffer(3))
+        detail.geometry.setAttribute('crownPads', buffer(3))
+        detail.instanceMatrix = buffer(16)
+        detail.instanceColor = buffer(3)
+      }
       group.add(o)
       return o
     }
     let layer = mesh(240)
     function fill() {
-      const fine = entries.length / 2
+      const florets = close.length / 2,
+        fine = florets + entries.length / 2
       const n = fine + distant.length / 2
       if (n > layer.instanceMatrix.count) {
+        if (detail) {
+          detail.dispose()
+          detail.geometry.dispose()
+          geo.dispose()
+        }
         plane.dispose()
         plane.geometry.dispose()
         layer.removeFromParent()
         layer.dispose()
         layer = mesh(Math.ceil(n * 1.5))
       }
+      if (detail) {
+        detail.count = florets
+        detail.visible = florets > 0
+      }
       layer.count = fine
       layer.visible = fine > 0
       plane.count = n
       plane.visible = n > 0
-      if (!n) return
-      const matrix = layer.instanceMatrix,
-        color = layer.instanceColor
+      if (!n) {
+        stems = floretsNear = undefined
+        return
+      }
+      const matrix = plane.instanceMatrix,
+        color = plane.instanceColor
       const rise = plane.geometry.getAttribute('stemShift')
       let offset = 0
-      for (const group of [entries, distant]) {
+      for (const group of [close, entries, distant]) {
         for (let j = 0; j < group.length; j += 2) {
-          const data = group[j],
+          const tile = group[j],
+            data = tile.understory,
             at = group[j + 1]
           for (let k = 0; k < 16; k++) matrix.array[16 * offset + k] = data[at + k]
+          if (pads && offset < fine) seatCrowns(c.R, tile, at, geo.userData.bases, pads, offset * 3)
           color.setXYZ(offset, data[at + 16], data[at + 17], data[at + 18])
           rise.setX(offset, data[at + 19])
           offset++
         }
         group.length = 0
+      }
+      if (detail) {
+        stems = rushDraw(layer, plane, pads, fine, bladeReach, vergeFade)
+        floretsNear = rushDraw(detail, plane, pads, florets, 31, 31 / 0.83)
       }
       for (const attr of [matrix, color, rise]) {
         attr.clearUpdateRanges()
@@ -176,10 +232,17 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
       }
     }
     return {
+      close,
       entries,
       distant,
       fill,
+      trim(frame, views) {
+        stems?.(frame, views)
+        floretsNear?.(frame, views)
+      },
       dispose() {
+        detail?.dispose()
+        detail?.geometry.dispose()
         layer.dispose()
         plane.dispose()
       },
@@ -193,6 +256,7 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
   // The furthest point in the current block is just over fourteen
   // metres from its centre. Refresh while all changed roots are hidden.
   const cover = carpetEdge + block * Math.SQRT1_2 + 3
+  const floretRange = 31 + block * Math.SQRT1_2 + 3
   const near = bladeReach + block * Math.SQRT1_2 + 3
   const groveRange = 48 + block * Math.SQRT1_2 + 3
   function update(t, at, x, z, cells) {
@@ -219,8 +283,13 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
         if (dist > cover * cover) continue
         const batch = batches[roots[i + 20]]
         const limit = roots[i + 20] >= firstCoastal ? groveRange : near
-        const output = dist <= limit * limit ? batch.entries : batch.distant
-        output.push(roots, i)
+        const output =
+          roots[i + 20] >= 16 && roots[i + 20] < firstCoastal && dist <= floretRange * floretRange
+            ? batch.close
+            : dist <= limit * limit
+              ? batch.entries
+              : batch.distant
+        output.push(tile, i)
       }
     }
     for (const batch of batches) batch.fill()
@@ -229,12 +298,15 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
     atlas,
     group,
     update,
+    trim(frame, views) {
+      for (let i = 16; i < firstCoastal; i++) batches[i].trim(frame, views)
+    },
     refresh() {
       refill = true
     },
     dispose() {
       for (const b of batches) b.dispose()
-      for (const p of [leaf, stone, reeds, grove]) {
+      for (const p of [leaf, stone, reeds, awns, grove]) {
         if (!p) continue
         p.depth.dispose()
         p.m.dispose()

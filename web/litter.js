@@ -68,7 +68,8 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altit
   if (level < -6.2 || level > 703) return
   const density = 0.5 + 0.5 * jitter(id + 67)
   const island = c.terrain === 0 && altitude < 242 && level > 2.69
-  if (density > (shore ? 0.56 : island ? 0.383 : 0.14)) return
+  const wet = level > -0.61 && level < 3.85 && (c.terrain !== 0 || altitude - level >= 2.8)
+  if (density > (wet ? 0.95 : shore ? 0.56 : island ? 0.383 : 0.14)) return
   const norm2 = dx * dx + dz * dz
   if (norm2 > 3.5) return
   const q = unitPoint(p, c.R)
@@ -95,12 +96,24 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altit
   )
     return
   if (!shore && density > 0.14) return
-  if (!tidal && level > -0.61 && level < 3.85 && norm2 < 0.49) {
+  if (wet && norm2 < 0.49) {
+    // Several shoots share wet soil and light. A side channel cuts
+    // back into a colony at a smaller scale than its valley exposure.
+    const channel = rockNoise(c.seed + 3921, ...q, 4.6)
     const damp = rockNoise(c.seed + 136, ...q, 29) + patch * 0.71
-    if (density < 0.285 + 0.32 * damp && type > 0.23) {
+    const rim = rockNoise(c.seed + 3923, ...q, 10.3)
+    const cover = 0.418 + 0.568 * damp + 0.432 * channel - 0.235 * norm2
+    if (density < cover && type > 0.074) {
+      const fringe = level - 0.23 * channel + 0.14 * (rank - 0.5)
       const seed =
-        level < 0.46 ? 16 : level < 1.45 && rank > 0.38 ? 17 : level < 2.85 && rank > 0.82 ? 19 : 18
-      const size = (0.53 + 0.62 * growth) * (1.02 + 0.162 * patch)
+        fringe < 0.48 || level < 0.11
+          ? 16
+          : level < 2.84 && level > 0.2 && rim + 0.36 * (rank - 0.5) > 0.339
+            ? 19
+            : fringe < 1.68 && rim + 0.48 * (growth - 0.5) > -0.284
+              ? 17
+              : 18
+      const size = (0.526 + 0.556 * growth) * (0.966 + 0.208 * patch + 0.118 * channel)
       stamp(
         items,
         u,
@@ -117,6 +130,7 @@ export function understory(items, c, p, id, u, h, v, level, dx, dz, stamp, altit
       return
     }
   }
+  if (density > 0.56) return
   if (shore || norm2 > 0.425 || broad < -0.31 || level > 583) {
     const load =
       tidal && shore
@@ -168,7 +182,7 @@ export function forestStamps(radius, place, parent) {
         : id >= firstCoastal
           ? 0.042
           : id >= 16
-            ? 0.083
+            ? 0.058
             : id < 8
               ? 0.03
               : stony
@@ -190,7 +204,7 @@ export function forestStamps(radius, place, parent) {
       : id === 22 || id === 23
         ? 0.62
         : id >= 16
-          ? 0.22
+          ? 1
           : id < 4
             ? 0.57
             : id < 8
