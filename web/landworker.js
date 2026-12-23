@@ -60,6 +60,7 @@ self.onmessage = ({ data: m }) => {
       ? payload.cells.flatMap((q) => [
           q.instances.buffer,
           q.understory.buffer,
+          ...(q.bars ? [q.bars.buffer] : []),
           ...(q.inclines ? [q.inclines.buffer] : []),
           ...(q.splits ? [q.splits.buffer] : []),
           ...(q.loose ? [q.loose.buffer] : []),

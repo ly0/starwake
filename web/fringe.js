@@ -6,6 +6,7 @@ import { bladeRows } from './woodline.js'
 import { glade, carpetEdge } from './glade.js'
 import { contactLand } from './terrainkit.js'
 import { pastureShade, pastureGrid } from './pasture.js'
+import { shingle } from './shingle.js'
 import { meadowPlants } from './sward.js'
 import { forestFloor } from './forestfloor.js'
 import * as T from 'three'
@@ -119,6 +120,8 @@ export function groundCover(
   const live = scree ? null : meadowPlants(c, wind, storm, flurry, field)
   const pasture = scree ? null : glade(gl, { shapes: [g], color: map }, center, c.R, turf)
   if (live) mesh.add(live.root)
+  const bars = c.terrain === 0 || c.terrain === 7 ? shingle(c, storm) : null
+  if (bars) mesh.add(bars.root)
   const floor = data && !scree ? forestFloor(c, gl, data, center, storm, flurry) : null
   if (floor) mesh.add(floor.group)
   mesh.name = ice ? 'Snow fins' : lava ? 'Clinker chips' : scree ? 'Loose stones' : 'Meadow'
@@ -265,6 +268,7 @@ export function groundCover(
     if (mesh.visible) {
       floor?.update(t, origin, x, z, cells)
       live?.update(origin, x, z, height, cells)
+      bars?.update(origin, x, z, cells)
     }
     const envelope = (pasture ? carpetEdge : bladeReach) + 3
     let nearest,
@@ -317,6 +321,7 @@ export function groundCover(
     timber: floor?.atlas,
     trim(matrix, camera, day, views) {
       live?.trim(matrix, camera, day)
+      bars?.trim(matrix, camera, views?.view)
       if (!pasture) return
       for (const tile of cells.values()) {
         const layer = tile.layer
@@ -329,6 +334,8 @@ export function groundCover(
     dispose() {
       live?.root.removeFromParent()
       live?.dispose()
+      bars?.root.removeFromParent()
+      bars?.dispose()
       depth?.dispose()
       pasture?.dispose()
       if (floor) {

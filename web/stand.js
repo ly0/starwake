@@ -316,7 +316,8 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
     grid.fill(NaN)
     const roots = [],
       inclines = [],
-      floor = []
+      floor = [],
+      bars = []
     for (let i = Math.max(0, row - half); i <= Math.min(rows - 1, row + half); i++) {
       const count = Math.max(1, Math.round((tau * radius * Math.sin((i + 0.5) * step)) / inc))
       const dw = tau / count,
@@ -381,6 +382,18 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
         const altitude = Math.sqrt((radius + h) ** 2 * (1 + (u * u + v * v) / (radius * radius))) - radius
         const elev = altitude - (c.channels ? c.bank(p, altitude) : 0)
         understory(floor, c, p, id, u, h, v, elev, dx, dz, stamp, altitude)
+        // Small lenses of gravel in the splash zone. Keep only the
+        // anchor in the worker reply. The local grid has a two-metre
+        // border so every displaced pebble can sample its own triangle.
+        if ((c.terrain === 7 || c.terrain === 0) && elev > -1.74 && elev < 4.85 && dx * dx + dz * dz < 0.89) {
+          const q = unitPoint(p, radius)
+          const patch = rockNoise(c.seed + 1544, ...q, 12.41) + 0.48 * rockNoise(c.seed + 1547, ...q, 3.71)
+          const distance = Math.abs(elev - 0.39)
+          const exposed = c.terrain === 0 && altitude - elev < 2.8
+          const bank = (0.87 + 0.77 * patch - 0.089 * distance) * (exposed ? 0.51 : 1)
+          if (0.565 + 0.565 * jitter(id + 339) < bank)
+            bars.push(u - cx, v - cz, id >>> 8, Math.max(0.1, Math.min(1.32, bank)), altitude - elev, h)
+        }
         if (elev < 4 || elev > vergeTop) continue
         // Wet hollows grow dense, pale meadow. Dry crests and steep
         // shoulders break it into patches. The climate follows the
@@ -417,7 +430,8 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
       z: cz,
       relative,
       ...(!scree && roots.length && { splits: resolve() }),
-      ...((lunar || !scree) && roots.length && { loose: looseGrid(cx, cz) }),
+      ...((((lunar || !scree) && roots.length) || bars.length) && { loose: looseGrid(cx, cz) }),
+      ...(bars.length && { bars: new Float32Array(bars) }),
       instances: new Float32Array(roots),
       inclines: new Int16Array(inclines),
       understory: new Float32Array(floor),
