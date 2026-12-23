@@ -1,4 +1,5 @@
 import { side, pitch } from './cushion.js'
+import { bankLight } from './thinwater.js'
 import { molten } from './meltlight.js'
 export const waterOptics = `
 @group(0) @binding(12) var cushion:texture_2d<f32>;
@@ -303,11 +304,24 @@ fn swimming(at:vec3f,ray:vec3f,grain:vec2f,noise:f32,t:f32)->vec2f{
   }
   return vec2f(mask,wake);
 }
+${bankLight}
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
   let gap=floorZ-z;
-  if(gap<max(.002,.000002*z)){return vec4f(0.);}
+  if(gap<max(.002,.000002*z)){
+    // An MSAA silhouette can contain both rock and water colour while
+    // the winning depth sample still belongs to the dry foreground.
+    // Only remove the residual film where the two captures disagree.
+    if(f.planet.z==7. && z<780. && abs(gap)<.009){
+      let bed=textureLoad(bedColour,pixel,0).rgb;
+      let delta=abs(raw-bed);
+      if(max(max(delta.x,delta.y),delta.z)>.003){
+        return vec4f(bed,f.forward.w*(1.-smoothstep(350.,780.,z)));
+      }
+    }
+    return vec4f(0.);
+  }
   let accurate=f.right.w==1.;
   let line=sight(screen);
   let o=line*z;
@@ -337,6 +351,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   // The two octaves are sampled in seconds down the thalweg and
   // metres across it. Thin bright streaks accelerate in the rapids.
   var whitewater=0.;
+  var abutment=0.;
   let current=river.inFlow;
   if(current>.001){
     let riffle=river.rapid;
@@ -348,6 +363,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let spill=obstacle.r;
     let lee=obstacle.b;
     let rush=obstacle.a;
+    abutment=current*smoothstep(.025,.63,spill+.28*rush);
     let q=river.uv-vec2f(0.,obstacle.g);
     let warp=oceanNoise(m*vec3f(46.,43.,61.)/2048.);
     let span=spacing*inverseSqrt(max(.21,-dot(v,radial)));
@@ -427,7 +443,11 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let noV=saturate(dot(-v,n));
   let f0=.02037;
   let fresnel=f0+(1.-f0)*pow(1.-noV,5.);
-  let incidence=clamp(dot(-v,radial),.027,1.);
+  // Use the change of height *relative to the local stage* along the
+  // viewing ray. Looking uphill and downhill at the same thin layer
+  // gives different ray lengths. Normalising would lose the grade.
+  let contactNormal=radial-current*vec3f(river.rise.x,0.,river.rise.y);
+  let incidence=clamp(dot(-v,contactNormal),.027,1.35);
   let depth=gap*length(line)*incidence;
   let light=f.sun.xyz;
   let sun=smoothstep(-.017,.17,light.y);
@@ -509,12 +529,24 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     let lace=swash(m,t,spacing,depth,sea,a,b,grain);
     lather=mix(lace,lather,max(current,smoothstep(639.,1350.,dist)));
   }
-  let foam=blown+passage.y+whitewater+(1.-.966*passage.x)*lather+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
+  var edge=1.;
+  var broken=1.;
+  if(f.planet.z==7. && depth<1.82 && dist<780.){
+    let pockets=smoothstep(.235,.757,.37*b.y+.42*bubbles.g+.25*grain.y);
+    let skin=bankSkin(depth,dist,t,river.travel,river.uv.y,a.x,b.x,grain.y,pockets,abutment);
+    edge=skin.x;
+    broken=skin.y;
+    lather=mix(lather,.127*lather+.56*skin.z,skin.w);
+  }
+  let foam=blown+passage.y+broken*whitewater+(1.-.966*passage.x)*lather+smoothstep(.86,1.61,-sea.w)*smoothstep(.54,.81,b.x+.1*grain.y)*.26;
   rgb=mix(rgb,vec3f(.87,.96,.92)*sky*(.19+.81*lit),clamp(foam,0.,.87)*(1.-smoothstep(410.,1750.,dist)));
   let sheen=clamp(.184*f.storm.x+.088*f.storm.y,0.,1.);
   rgb=mix(rgb,mix(internal,mirror,.34),sheen);
   rgb+=vec3f(.123,.128,.136)*splash*sky;
   let air=1.-exp(-max(0.,dist-69.)*f.origin.w);
+  if(edge<1.){
+    rgb=mix(fetchColor(bedColour,screen),rgb,edge);
+  }
   if(f.planet.z==0.&&depth<.24&&dist<520.){
     // Fade from the captured wet sand, not the raw lake pass, at the
     // exact screen-space contact. Never sample behind a foreground rock.
@@ -523,6 +555,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     rgb=mix(fetchColor(bedColour,screen),rgb,coat);
   }
   let color=sqrt(max(rgb,vec3f(0.)));
-  return vec4f(mix(color,f.haze.xyz,air*f.planet.y),blend*smoothstep(.002,.028,gap));
+  let wet=mix(smoothstep(.002,.028,gap),1.,select(0.,1.-smoothstep(350.,780.,dist),f.planet.z==7.));
+  return vec4f(mix(color,f.haze.xyz,air*f.planet.y),blend*wet);
 }
 `

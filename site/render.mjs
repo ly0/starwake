@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>机翼下的卵石滩</h2><p>把河心的青石留在画面右边，顺着碎石和水草找到岸边的背阴处。</p></div>${linkArrow(guide('shingle-390'),'低空看卵石滩')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>浅水里的碎浪</h2><p>在芦苇根下辨认水纹和散开的白沫。</p></div>${linkArrow(guide('bankfilm-391'),'到浅滩看碎浪')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

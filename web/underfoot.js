@@ -17,6 +17,7 @@ import { solarMask } from './skyprint.js'
 import { weatherField } from './weather.js'
 import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } from './aircolumn.js'
 import { localFrame } from './lowerair.js'
+import { bankFilm } from './thinwater.js'
 import { gravelSlopes } from './gravel.js'
 import { mountainMap, alpineDrainage } from './aretes.js'
 import { alpineRock } from './bedrock.js'
@@ -1026,6 +1027,7 @@ vec4 river(vec3 w,out vec4 obstruction){
    float rapid=smoothstep(.026,.15,-tangent.y/width)*fade;
    return vec4(knot.w,side,rapid,tail*span);
 }
+${bankFilm}
 uniform float filmOpacity,observingDepth;
 ${swimmers}
 uniform vec4 jets[12],jetWater[3];
@@ -1079,6 +1081,7 @@ void main(){
    vec3 ray=eyeDiff/dist;
    vec2 st=place.xz;
    float h=-bed.x;
+   float thin=1.;
    float time=starTime;
    vec3 sea=waterDetail(st,time);
    if(formerWeight>0.)sea=mix(sea,waterDetail(formerPlace.xz,time),formerWeight);
@@ -1172,6 +1175,13 @@ void main(){
          }
          color=max(vec3(0.),color+vec3(.82,.98,1.)*rip);
       }
+      if(kind==7. && h<1.82 && dist<780.){
+        float pocket=smoothstep(.28,.75,.37*v+.42*v2+.21*crest);
+        float face=flow.w*smoothstep(.025,.63,obstruction.r+.28*obstruction.a);
+        vec4 skin=bankSkin(h,dist,time,flow.x,flow.y,v2,v,mix(v,v2,.366),pocket,face);
+        thin=skin.x;
+        foam=foam*skin.y+skin.z*skin.w*.26;
+      }
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
       float lightPass=sunOnSlope(daylight.y)*throughCloud();
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
@@ -1184,7 +1194,7 @@ void main(){
    }
    color=afterglow(overland(color,dist),normalize(eyeDiff),dist);
    float rimFade=kind==0.?mix(smoothstep(.005,.205,h),1.,smoothstep(266.,612.,dist)):1.;
-   gl_FragColor=vec4(color,rimFade*filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
+   gl_FragColor=vec4(color,thin*rimFade*filmOpacity*footprint(dist)*(1.-observingDepth*(1.-smoothstep(12.,76.,dist))));
 }
 `
 
