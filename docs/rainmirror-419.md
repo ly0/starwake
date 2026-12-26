@@ -1,6 +1,6 @@
 # 沿着雨夜的车灯进站
 
-[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[雾杉谷黄昏](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[从杉梢望向雪线](treeline-418.md)
+[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[雾杉谷黄昏](http://127.0.0.1:8793/?yard=landfall&sky=dusk)　·　[在海峡上空回望双峰](tideline-420.md)　·　[从杉梢望向雪线](treeline-418.md)
 
 0.419.0　·　看一眼接驳车的后轮，再把视线往后挪半个车身。轮胎卷起的水珠已经落地，两道暗色的弧线还留在弯道上。等车辆停稳，雨水会重新铺满这片路面。
 

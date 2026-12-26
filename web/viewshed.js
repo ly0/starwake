@@ -15,7 +15,7 @@ function offset(rows, x, z) {
   return rows ? rows[z * line + x] : 6 * (z * cells + x)
 }
 
-function scan(box, mesh, i, marked, wet, radius, terrain) {
+function scan(box, mesh, i, marked, water, radius, terrain) {
   const { vertices: a, faces, rows } = mesh
   const left = (i % across) * span,
     top = Math.floor(i / across) * span
@@ -25,7 +25,9 @@ function scan(box, mesh, i, marked, wet, radius, terrain) {
     x1 = -Infinity,
     y1 = -Infinity,
     z1 = -Infinity
-  let low = 0,
+  let seaMin = Infinity,
+    seaMax = -Infinity,
+    low = 0,
     high = 0
   const size = terrain ? terrain.span : span
   // Scan the same topology for visibility and the lower bound on
@@ -48,7 +50,9 @@ function scan(box, mesh, i, marked, wet, radius, terrain) {
           highY = Math.max(highY, a[p + 1], a[p + 11])
           z0 = Math.min(z0, a[p + 2], a[p + 12])
           z1 = Math.max(z1, a[p + 2], a[p + 12])
-          if (wet) {
+          if (water) {
+            seaMin = Math.min(seaMin, a[p + 1] - a[p + 3], a[p + 11] - a[p + 13])
+            seaMax = Math.max(seaMax, a[p + 1] - a[p + 3], a[p + 11] - a[p + 13])
             low = Math.min(low, a[p + 3], a[p + 13])
             high = Math.max(high, a[p + 3], a[p + 13])
           }
@@ -62,18 +66,31 @@ function scan(box, mesh, i, marked, wet, radius, terrain) {
       y1 = Math.max(y1, highY)
     }
   }
-  // The water vertex subtracts a radial unit vector times interpolated
-  // ground height above water. Bound that vector over the entire box.
-  if (!Number.isFinite(x0 + y0 + z0 + x1 + y1 + z1 + high + low + radius)) return box.makeEmpty()
+  // The two meshes share vertices, but not their final positions.
+  // Keep the opaque surface tight around both ends of the geomorph.
+  if (!Number.isFinite(x0 + y0 + z0 + x1 + y1 + z1 + high + low + radius)) {
+    box.makeEmpty()
+    water?.makeEmpty()
+    return
+  }
   const depth = Math.max(high, -low)
   const up = radius + y0
-  const sx = depth * (up > 0 ? Math.min(1, Math.max(-x0, x1) / up) : 1)
-  const sz = depth * (up > 0 ? Math.min(1, Math.max(-z0, z1) / up) : 1)
-  box.min.set(x0 - sx, y0 - (up > 0 ? high : depth), z0 - sz)
-  box.max.set(x1 + sx, y1 + (up > 0 ? -low : depth), z1 + sz)
-  // 0.42 m of swell plus a guard for rounded frame matrices on the
-  // outermost grids. A nonfinite source fails open in select().
-  box.expandByScalar(2 + Math.max(-x0, x1, -z0, z1, -y0, y1, depth) * 0.00001)
+  const x = Math.max(-x0, x1),
+    z = Math.max(-z0, z1)
+  const guard = 2 + Math.max(x, z, -y0, y1, depth) * 0.00001
+  box.min.set(x0, y0, z0)
+  box.max.set(x1, y1, z1)
+  box.expandByScalar(guard)
+  if (!water) return
+  // For p=mix(position,parent,t) and bed=mix(h,hParent,t), p.y-bed
+  // is affine in t. The only vertical remainder before wave motion
+  // is bed*(1-normal.y); bound it by the steepest radial direction.
+  const sx = depth * (up > 0 ? Math.min(1, x / up) : 1)
+  const sz = depth * (up > 0 ? Math.min(1, z / up) : 1)
+  const bend = up > 0 ? 1 - up / Math.sqrt(up * up + x * x + z * z) : 2
+  water.min.set(x0 - sx, seaMin + low * bend, z0 - sz)
+  water.max.set(x1 + sx, seaMax + high * bend, z1 + sz)
+  water.expandByScalar(guard)
 }
 
 // Cover the projected sub-pixel gaps between one edge and its two
@@ -139,23 +156,24 @@ function stitch(out, source, mask) {
 
 export function screenSheet(geometry, hillsize = 0) {
   const bounds = Array.from({ length: blocks }, () => new T.Box3())
-  const mask = new Uint8Array(blocks),
-    wanted = new Uint8Array(blocks)
-  let previousX, previousZ
+  let sea
+  function bucket() {
+    return { mask: new Uint8Array(blocks), wanted: new Uint8Array(blocks), screen: null, dirty: true }
+  }
+  const shore = bucket(),
+    ocean = bucket()
   const terrain = hillsize
     ? { span: hillsize, across: cells / hillsize, layers: new Float32Array(2 * (cells / hillsize) ** 2) }
     : null
   let data,
     marked,
-    screen,
-    next = blocks,
-    changed = true
+    next = blocks
   const edges = terrain ? new Uint32Array(cells * 18) : null
   function load({ vertices, faces, rows }, posts) {
     if (!faces) regular ??= indices()
     const seams = edges ? seamFaces(vertices, posts, edges) : null
     data = { vertices, faces: faces || regular, rows, seams }
-    changed = true
+    shore.dirty = ocean.dirty = true
     next = 0
   }
   function build(budget, radius, wet) {
@@ -164,19 +182,28 @@ export function screenSheet(geometry, hillsize = 0) {
     if (!marked || marked.length < count)
       marked = terrain ? new Uint16Array(count) : new Uint8Array(count)
     else if (!next) marked.fill(0)
+    if (wet) sea ??= Array.from({ length: blocks }, () => new T.Box3())
     const first = next,
       end = Math.min(blocks, first + budget)
-    for (; next < end; next++) scan(bounds[next], data, next, marked, wet, radius, terrain)
+    for (; next < end; next++)
+      scan(bounds[next], data, next, marked, wet ? sea[next] : undefined, radius, terrain)
     return next - first
   }
   geometry.addEventListener('dispose', () => {
-    screen?.dispose()
-    screen = undefined
+    for (const bin of [shore, ocean]) {
+      bin.screen?.dispose()
+      bin.screen = null
+    }
     data = undefined
     marked = undefined
     next = blocks
   })
-  function select(frustum, x, z, margin) {
+  const combined = new T.Box3()
+  function select(frustum, x, z, part = 'both', margin) {
+    const bin = part === 'liquid' ? ocean : shore
+    let shared = bin === ocean && !shore.dirty && shore.screen
+    const { mask, wanted } = bin
+    let { screen } = bin
     // The outer seam also covers a freshly loaded sheet, while the
     // interior visibility bounds are still being built over several frames.
     if (!data || (next < blocks && !data.seams) || !geometry.index || geometry.drawRange.count === 0)
@@ -194,7 +221,13 @@ export function screenSheet(geometry, hillsize = 0) {
       const u = (i % across) * span,
         v = Math.floor(i / across) * span
       const active = !(hole && u >= left && u < left + half && v >= top && v < top + half)
-      const keep = active && (next < blocks || bounds[i].isEmpty() || frustum.intersectsBox(bounds[i]))
+      const surface =
+        part === 'both' && sea && next === blocks
+          ? combined.copy(bounds[i]).union(sea[i])
+          : bin === ocean && sea
+            ? sea[i]
+            : bounds[i]
+      const keep = active && (next < blocks || surface.isEmpty() || frustum.intersectsBox(surface))
       if (keep) {
         needed++
         if (!mask[i]) missing++
@@ -202,7 +235,7 @@ export function screenSheet(geometry, hillsize = 0) {
         if (active) rejected++
         if (mask[i]) surplus++
       }
-      const ahead = margin && active && !keep && margin.intersectsBox(bounds[i])
+      const ahead = margin && active && !keep && margin.intersectsBox(surface)
       wanted[i] = keep ? 1 : ahead ? 2 : 0
       if (ahead) extra++
     }
@@ -214,26 +247,28 @@ export function screenSheet(geometry, hillsize = 0) {
     if (
       margin &&
       screen &&
-      !changed &&
+      !bin.dirty &&
       next === blocks &&
-      previousX === x &&
-      previousZ === z &&
+      bin.previousX === x &&
+      bin.previousZ === z &&
       !missing &&
       surplus <= budget
     )
       return screen
-    previousX = x
-    previousZ = z
+    bin.previousX = x
+    bin.previousZ = z
     for (let i = 0; i < blocks; i++) {
       const value = Number(wanted[i] === 1 || (wanted[i] === 2 && extra <= budget))
+      if (shared && shore.mask[i] !== value) shared = null
       if (mask[i] !== value) {
         mask[i] = value
-        changed = true
+        bin.dirty = true
       }
     }
+    if (shared) return shared
     if (!screen) {
       const index = geometry.index
-      screen = new T.BufferGeometry()
+      screen = bin.screen = new T.BufferGeometry()
       screen.attributes = geometry.attributes
       screen.boundingSphere = geometry.boundingSphere
       screen.setIndex(
@@ -243,7 +278,7 @@ export function screenSheet(geometry, hillsize = 0) {
         ).setUsage(T.DynamicDrawUsage),
       )
     }
-    if (changed) {
+    if (bin.dirty) {
       const index = screen.index
       let count = stitch(index.array, data, mask)
       if (count && data.seams) {
@@ -256,7 +291,7 @@ export function screenSheet(geometry, hillsize = 0) {
         index.needsUpdate = true
       }
       screen.setDrawRange(0, count)
-      changed = false
+      bin.dirty = false
     }
     return screen
   }
@@ -299,9 +334,9 @@ export function sightLines(root, tiles, radius) {
     }
     try {
       for (const v of tiles) {
-        const shown = v.limits.select(frustum, v.left, v.top, margin)
-        v.stone.geometry = shown
-        if (v.lake) v.lake.geometry = shown
+        v.stone.geometry = v.limits.select(frustum, v.left, v.top, 'bed', margin)
+        if (v.lake && v.lake.visible !== false)
+          v.lake.geometry = v.limits.select(frustum, v.left, v.top, 'liquid', margin)
       }
       renderer.render(scene, camera)
     } finally {
