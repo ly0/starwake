@@ -1,7 +1,7 @@
 // All measurements are fractions of the footprint and height of one
 // surveyed feature. Each nearer mesh starts with the same triangles as
 // the previous one. Only the smaller fragments have a retreat point.
-import { waterWorn } from './cobble.js'
+import { spillLedge, waterWorn } from './cobble.js'
 import { mineralTiles } from './bedrock.js'
 import { brash } from './brash.js'
 import { hoodoos } from './hoodoos.js'
@@ -63,6 +63,8 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
   let seed = c.seed + variety * 6781 + kind * 164
   const noise = () => jitter(++seed)
   const bed = new T.Color(ice ? 0x9ac8db : ore ? deposits[variety] : pigments[c.terrain])
+  const shelf = stream && variety >= 8
+  if (shelf) bed.lerp(new T.Color(variety === 8 ? 0xaaa18f : 0xa5a4a1), 0.43)
   const points = [],
     tints = [],
     normals = [],
@@ -350,6 +352,8 @@ export function outcrop(c, kind, lod, variety, scans, coast) {
           fragments.push(0, -0.09, 0, 0)
         }
       }
+    } else if (shelf) {
+      sculpt(spillLedge(variety - 8))
     } else if (coast && kind === 0) {
       // A low shelf, a broken boulder, two split slabs and a bluff.
       // The cut edge of each scan lives below the survey surface.
@@ -496,17 +500,31 @@ ${looseEdge}
   float tracing=surveySweep.w*(1.-step(12.,length(under.xz-surveySweep.xy)));
   materialId=vec4(upperRoot.w==3.?1.:0.,instanceColor.r*41.3,level,tracing);
   #ifdef STREAM_STONE
-    if(sampleFinish.w<-.5&&stoneRiver.x>0.){
+    if(sampleFinish.w<-.5){
       // Two sides of a rock in a descending reach can differ in stage by
       // over a metre. Read the profile at the position of this vertex.
       vec3 tip=under+mat3(modelMatrix)*mat3(instanceMatrix)*transformed;
       float shrink=planRadius/(planRadius+level+lift+metres.y);
-      float s=(dot(stoneAxis.xyz,tip)+stoneAxis.w+stoneRiver.w)*shrink-stoneRiver.w;
-      float u=clamp(s/stoneRiver.x,0.,255.);
-      int k=min(254,int(u)), row=int(stoneRiver.y)/256;
-      float a=texelFetch(stoneStage,ivec2(k,row),0).y;
-      float b=texelFetch(stoneStage,ivec2(k+1,row),0).y;
-      sampleFinish.x=mix(a,b,u-float(k))-level-lift;
+      vec4 profile=stoneRiver;
+      float s=(dot(stoneAxis.xyz,tip)+stoneAxis.w+profile.w)*shrink-profile.w;
+      #ifdef HANGING_STONE
+      if(stoneBranch.x>0.){
+        float offset=(dot(stoneRun.xyz,tip)+stoneRun.w+stoneBranch.w)*shrink-stoneBranch.w;
+        float across=(dot(stoneCross.xyz,tip)+stoneCross.w)*shrink;
+        int row=int(stoneBranch.y)/256;
+        float mouth=texelFetch(stoneStage,ivec2(255,row),0).x;
+        if(offset>=0.&&offset<=255.*stoneBranch.x&&abs(across-mouth)<39.){
+          s=offset;profile=stoneBranch;
+        }
+      }
+      #endif
+      if(profile.x>0.){
+        float u=clamp(s/profile.x,0.,255.);
+        int k=min(254,int(u)), row=int(profile.y)/256;
+        float a=texelFetch(stoneStage,ivec2(k,row),0).y;
+        float b=texelFetch(stoneStage,ivec2(k+1,row),0).y;
+        sampleFinish.x=mix(a,b,u-float(k))-level-lift;
+      }
     }
   #endif
 `
@@ -749,6 +767,14 @@ export function weatherStone(shader, c, stones, storm, clock) {
       uniform highp sampler2D stoneStage;
       uniform vec4 stoneAxis,stoneRiver;
       ` + shader.vertexShader
+    if (c.spring?.blocks?.length) {
+      const { tributary, bankSide, branch } = clock.waterTable
+      Object.assign(shader.uniforms, { stoneRun: tributary, stoneCross: bankSide, stoneBranch: branch })
+      shader.vertexShader =
+        `#define HANGING_STONE
+         uniform vec4 stoneRun,stoneCross,stoneBranch;
+       ` + shader.vertexShader
+    }
   }
   shader.uniforms.sampleTime = clock || { value: 0 }
   shader.uniforms.surveySweep = clock?.sweep || { value: new T.Vector4(0, 0, 0, 0) }

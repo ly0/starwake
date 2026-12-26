@@ -363,10 +363,13 @@ export function clipBounds(layers, request) {
 // level that uses it. The extra ring feeds the same normal stencil as
 // ordinary land, including when the projected location crosses a seam.
 export const springOuter = 32
-export function springGrid(c, origin) {
+const springCells = springOuter / baseStep
+export function springReverse(col, row) {
+  return (col % springCells) + (row % springCells) === springCells - 1
+}
+export function springBounds(c, frame) {
   const s = c.spring
   if (!s) return null
-  const frame = gridBasis(origin)
   const gap = frame.u.map((q, k) => q * c.R - s.origin[k])
   if (dot3(gap, gap) > (chartSpan(c.R) * 2 + 8192) ** 2) return null
   let x0 = Infinity,
@@ -382,6 +385,14 @@ export function springGrid(c, origin) {
       z0 = Math.min(z0, Math.floor(z / springOuter) * springOuter)
       z1 = Math.max(z1, Math.ceil(z / springOuter) * springOuter)
     }
+  return { x0, x1, z0, z1 }
+}
+export function springGrid(c, origin) {
+  if (!c.spring) return null
+  const frame = gridBasis(origin)
+  const bounds = springBounds(c, frame)
+  if (!bounds) return null
+  const { x0, x1, z0, z1 } = bounds
   const cols = (x1 - x0) / baseStep + 1,
     rows = (z1 - z0) / baseStep + 1
   const width = cols + 2

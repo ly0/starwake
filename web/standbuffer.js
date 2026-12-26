@@ -51,9 +51,11 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
       d2 = range2(i)
     // Young trees vary in leaf shape independently of the mature stand.
     const tree = kind === 1 && items[i + 4] < 18
-    const stream = kind === 0 && items[i + 6] >= 2
+    // A signed instance tag selects the overhanging shelves while
+    // retaining the full 12-bit strike and 11-bit water depth.
+    const stream = kind === 0 && Math.abs(items[i + 6]) >= 2
     const seed = stream
-      ? (((items[i + 6] - 2) * 4194304) % 4096) / 4096
+      ? (((Math.abs(items[i + 6]) - 2) * 4194304) % 4096) / 4096
       : shore && kind === 0
         ? skerry(items[i + 6], 93)
         : items[i + 6]
@@ -69,7 +71,9 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
               ? seed >= 0.5
                 ? 4 + Number(seed >= 0.75)
                 : Math.floor(seed * 7.9999)
-              : (stream ? 4 : 0) + Math.floor(seed * (stream ? 4 : 3.9999))
+              : stream && items[i + 6] < 0
+                ? 8 + Number(seed >= 0.5)
+                : (stream ? 4 : 0) + Math.floor(seed * (stream ? 4 : 3.9999))
     const key = kind * 100 + variety
     for (let lod = 0; lod <= 2; lod++) {
       if (kind !== 4 && ((lod === 0 && d2 > nearSquared) || (lod === 1 && d2 > middleSquared))) continue
@@ -104,8 +108,8 @@ export function packStand(radius, at, items, cx, cz, buffer = 0, shore = false) 
     if (bounds) indices.sort((a, b) => range2(a) - range2(b))
     for (let j = 0; j < count; j++) {
       const i = indices[j],
-        stream = kind === 0 && items[i + 6] >= 2,
-        word = stream ? (items[i + 6] - 2) * 4194304 : 0,
+        stream = kind === 0 && Math.abs(items[i + 6]) >= 2,
+        word = stream ? (Math.abs(items[i + 6]) - 2) * 4194304 : 0,
         coastal = (shore && kind === 0 && !stream) || (kind === 1 && items[i + 6] <= -1),
         seed = stream ? (word % 4096) / 4096 : coastal ? skerry(items[i + 6], 1981) : items[i + 6]
       const bits = kind === 1 ? groveBits(seed) : -1

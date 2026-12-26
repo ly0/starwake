@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从瀑布上空看河湾</h2><p>把瀑布拉近，最上面有一段青绿色的水面。飞到它上方，才看得见那道弯是怎样绕过崖壁的。</p></div>${linkArrow(guide('basinmesh-410'),'飞越悬谷')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在石阶间找水路</h2><p>山口的岩石有的只露出一点尖顶，有的从岸边伸进河心。沿着潭水的边缘，就能一路找到瀑布。</p></div>${linkArrow(guide('spillbank-411'),'沿石阶飞行')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

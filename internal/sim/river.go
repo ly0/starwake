@@ -39,6 +39,9 @@ func flightChart(b skyBody) *descentChart {
 		c.channels[i] = c.reachOf(&c.Streams[len(c.Streams)-1])
 	}
 	c.Spring = c.hangingValley()
+	if c.Spring != nil {
+		c.Spring.gradeBanks(c)
+	}
 	for _, bed := range c.channels {
 		if bed != nil {
 			bed.rocks = bed.boulders(c)

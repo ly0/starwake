@@ -14,6 +14,8 @@ type springRun struct {
 	Rise              float64    `json:"rise"`
 	Speed             float64    `json:"speed"`
 	origin, run, side axis3
+	Blocks            [][5]int16 `json:"blocks,omitempty"`
+	rocks             []riverBlock
 }
 
 func (c *descentChart) hangingValley() *springRun {
@@ -47,10 +49,10 @@ func (s *springRun) section(p axis3, h, stage float64) (float64, float64) {
 		return h, stage
 	}
 	t := max(d, 0.)
-	u := 6.4 + coastBlend(t/42)*(7.72*math.Sin(t*.074)-5.2*math.Sin(t*.032))
+	u := springChannel(t)
 	w := x - u
 	ripple := math.Sin(x*.33+d*.14) * math.Cos(x*.107-d*.29)
-	throat := 11.6 + 1.32*math.Sin(d*.19) + .61*ripple + 3.8*coastBlend((t-6)/13) - 4.1*coastBlend((t-34)/14) + 4.9*coastBlend((t-88)/15)
+	throat := springRadius(d, t, ripple)
 	edge := math.Abs(w) - throat
 	canyon := coastBlend((d+84)/46) * (1 - coastBlend((d-147)/69)) * (1 - coastBlend((math.Abs(x)-44)/65))
 	base := s.Rise + .109*t + 5.7*coastBlend((t-16)/17) + 8.9*coastBlend((t-47)/27) + 23.4*coastBlend((t-89)/40)

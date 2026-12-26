@@ -1,7 +1,7 @@
 // Retain a narrow elevated stream when adjacent clipmap levels have
 // steps as large as its width. Each exit ring still has its original
 // edges and row addresses for moving cutouts and camera culling.
-import { baseStep, line, stride, indices, springOuter } from './heightfield.js'
+import { baseStep, line, stride, indices, springOuter, springReverse } from './heightfield.js'
 
 let full
 const cells = line - 1
@@ -60,9 +60,8 @@ export function springMesh(patch, mesh, left, top, step, radius, pool = {}) {
   // A 64 m fan also splits its NE and SW quarters along the
   // reverse diagonal. Use the same 2 m edges at every detail level,
   // independent of how the camera partitions the reach.
-  const spanCells = springOuter / baseStep
   function square(i, x, z) {
-    if ((x % spanCells) + (z % spanCells) === spanCells - 1) {
+    if (springReverse(x, z)) {
       tri(i, i + cols, i + 1)
       tri(i + 1, i + cols, i + cols + 1)
     } else {

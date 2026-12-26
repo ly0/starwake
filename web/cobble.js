@@ -146,3 +146,77 @@ export function waterWorn(scan, style) {
   if (!shapes) caches.set(scan, (shapes = []))
   return (shapes[style] ??= dress(scan, style))
 }
+
+// Two families of low granite shelves. A cut through the radial hull
+// follows the joint planes to the bank. Erode the exposed rims and cut
+// smaller bedding grooves across them, keeping the broad crown intact.
+// The sealed underside remains available for waterline cuts.
+const ledges = []
+export function spillLedge(style) {
+  if (ledges[style]) return ledges[style]
+  const model = directions(11)
+  const positions = []
+  const phase = style ? 1.61 : -0.33
+  for (const v of model.vectors) {
+    const { x, y, z } = v
+    const q = y + 0.077 * x - 0.096 * z
+    const planes = [
+      x - 0.18 * y + 0.2 * z,
+      -x + 0.12 * y + 0.124 * z,
+      z / (style ? 0.79 : 0.595) + 0.131 * x - 0.108 * y,
+      -z / (style ? 0.72 : 0.61) + 0.099 * x + 0.13 * y,
+      q / (style ? 0.73 : 0.479),
+      -q / 0.79,
+      -0.78 * x - 0.86 * z + 0.28 * y,
+      0.96 * x + 0.55 * y + 0.381 * z,
+      -0.654 * x + 1.03 * z + 0.51 * y,
+      0.615 * x - 0.997 * z + 0.29 * y,
+      (style ? -0.9 : 0.693) * x + 0.389 * y - 1.01 * z,
+      (style ? 0.61 : -0.79) * x + 0.8 * y - 0.21 * z,
+      (style ? 0.75 : -0.68) * x + 0.88 * z + 0.15 * y,
+      (style ? -0.73 : 0.93) * x - 0.32 * y - 0.714 * z,
+    ]
+    // Smooth only the transition between the two supporting faces.
+    let limit = 0
+    for (const p of planes) {
+      const f = max(0, 0.116 - abs(limit - p))
+      limit = max(limit, p) + (f * f) / (4 * 0.116)
+    }
+    limit = limit * 0.684 + 0.316 * Math.hypot(0.99 * x, 1.28 * y, (style ? 1.29 : 1.55) * z)
+    const a = x / limit,
+      b = y / limit,
+      c = z / limit
+    const face = sin(6.47 * a + phase + 1.8 * c) * cos(9.38 * b - 2.31 * c)
+    const seam = b + 0.099 * a - 0.144 * c + 0.041 * face
+    const cleft = abs(a + 0.281 * c - 0.13 * b - (style ? -0.287 : 0.386) + 0.036 * face)
+    const r =
+      1 +
+      0.049 * face -
+      0.053 * exp(-275 * (seam - 0.21) ** 2) -
+      0.115 * exp(-125 * cleft * cleft) +
+      0.008 * sin(35 * seam + 0.6 * c)
+    const crown = min(1, max(0, b * 3.8))
+    const lift =
+      crown *
+      (0.033 * cos(8.4 * c + phase) +
+        0.016 * face -
+        0.077 * exp(-145 * cleft * cleft) +
+        0.045 * Math.tanh((c - 0.19) * 14 + phase))
+    positions.push(
+      a * r + 0.095 * b,
+      b * r + lift,
+      c * r * (1 + 0.048 * cos(17.43 * seam + phase)) + 0.079 * a * b,
+    )
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setIndex(model.index)
+  g.computeVertexNormals()
+  const shell = {
+    position: g.attributes.position.array,
+    normal: g.attributes.normal.array,
+    index: g.index.array,
+  }
+  g.dispose()
+  return (ledges[style] = shell)
+}

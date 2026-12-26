@@ -7,7 +7,18 @@ import { forestStamps, understory, litterStride, firstCoastal } from './litter.j
 import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
 import { mountainBand, refineCell } from './escarpment.js'
-import { gridBasis, fromPlane, planePoint, pitch, morphLo, morphHi } from './heightfield.js'
+import {
+  gridBasis,
+  fromPlane,
+  planePoint,
+  pitch,
+  morphLo,
+  morphHi,
+  springReverse,
+  springOuter,
+  springBounds,
+  baseStep,
+} from './heightfield.js'
 
 import {
   standSize,
@@ -38,6 +49,7 @@ function sampleHeight(c, frame) {
 // Roots sample the same triangles as the ground. The vertex shader
 // blends the per-level heights with the terrain's distance weights.
 export function floorSampler(c, frame, detailed = true, close = true) {
+  const inset = springBounds(c, frame)
   const read = sampleHeight(c, frame),
     lattice = new Map()
   function post(x, z) {
@@ -55,11 +67,25 @@ export function floorSampler(c, frame, detailed = true, close = true) {
     return refineCell(bed, x, z, d, d)
   }
   function at(x, z, d, blade = false) {
-    const i = Math.floor(x / d) * d,
+    // The inner two-metre triangles and their diagonal choice persist
+    // across every near sheet. Only the outer stitching strip and the
+    // 64 m parent follow the reduced grid.
+    const shelf =
+      inset &&
+      d <= springOuter &&
+      x >= inset.x0 + baseStep &&
+      x < inset.x1 - baseStep &&
+      z >= inset.z0 + baseStep &&
+      z < inset.z1 - baseStep
+    if (shelf) d = baseStep
+    const west = Math.floor(x / d) * d,
       j = Math.floor(z / d) * d
-    const sx = (x - i) / d,
+    const reverse = shelf && springReverse((west - inset.x0) / d, (j - inset.z0) / d)
+    const along = reverse ? -d : d
+    const i = reverse ? west + d : west
+    const sx = (x - i) / along,
       sz = (z - j) / d
-    if (!blade && detailed && mountainBand(d, close) && split(i, j, d)) {
+    if (!shelf && !blade && detailed && mountainBand(d, close) && split(i, j, d)) {
       // Project from the centre onto the nearest edge. The adjacent
       // square determines whether that edge has its own midpoint.
       const dist = Math.min(sx, sz, 1 - sx, 1 - sz)
@@ -82,15 +108,15 @@ export function floorSampler(c, frame, detailed = true, close = true) {
       return center + 2 * Math.min(near, far) * mid + Math.abs(near - far) * (along < 0.5 ? start : end)
     }
     const a = post(i, j),
-      t = post(i + d, j + d)
+      t = post(i + along, j + d)
     const south = sx < sz
-    const b = south ? post(i, j + d) : post(i + d, j)
+    const b = south ? post(i, j + d) : post(i + along, j)
     const h = south ? a + (t - a) * sx + (b - a) * (sz - sx) : a + (t - a) * sz + (b - a) * (sx - sz)
     if (blade) {
       // A sprig can land on the opposite triangle or in another cell.
       // Remove the radial component before checking its actual footing.
       const curvature = (c.R + h) / (c.R * c.R + x * x + z * z)
-      const gx = (south ? t - b : b - a) / d + x * curvature
+      const gx = (south ? t - b : b - a) / along + x * curvature
       const gz = (south ? b - a : t - b) / d + z * curvature
       if (gx * gx + gz * gz >= grassLimit) return null
     }
@@ -164,7 +190,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
                 ? groveCode(c.seed, v, p)
                 : treeSeed(c.terrain, v)
               : Number.isFinite(v.stage)
-                ? riverCode(v)
+                ? v.ledge
+                  ? -riverCode(v)
+                  : riverCode(v)
                 : v.salt / 4294967296,
         u,
         n,
