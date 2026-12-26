@@ -599,6 +599,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
     target.set(0, aim, 0)
+    // Land animals can walk through the orbit while the player turns.
+    // Pose the neighbours once, before choosing the final eye height.
+    const watchingHerd = follow?.kind === 3 || follow?.kind === 4
+    if (watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, true, cam.zoom)
     if (follow?.sample) {
       const i = follow.sample - 8
       const spin = surveySeed(c.seed, (c.seed + i) >>> 0) * 10 * Math.PI
@@ -670,6 +674,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         (f === 3 ? 3.23 - 0.736 * (follow.graze || 0) : f === 4 ? 2.1 : 0) * (follow.small ? 0.59 : 1)
       const alt = Math.max(goal + length * Math.sin(ang), c.level(offsetPoint(a, x, -z, c.R)) - h + 2.08)
       cam.position.set(x, alt, z)
+      if (watchingHerd) habitats?.clearEye?.(cam, follow.id)
       target.set(0, goal, 0)
     }
     if (optic) {
@@ -815,7 +820,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         other.dispose()
         peers.delete(key)
       }
-    habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
+    if (!watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.

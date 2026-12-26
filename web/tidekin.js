@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { herdRoom } from './herdroom.js'
 import { fieldPrograms } from './fieldprograms.js'
 import { bristle, bristleMesh } from './bristle.js'
 import { windray, windrayMesh } from './windray.js'
@@ -98,6 +99,7 @@ export function herd(c, wild, sky, tide) {
   return {
     root,
     units,
+    clearEye: c.terrain === 7 ? herdRoom(wild, units) : null,
     prepare,
     update,
     dispose() {
