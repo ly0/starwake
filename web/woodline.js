@@ -31,7 +31,7 @@ function envelope(geometry) {
   return result
 }
 
-// The two passes share the tree's static vertices. Only transforms,
+// Both passes share each model's static vertices. Only transforms,
 // colour and the six hillside heights depend on the list of instances.
 export function shadowGeometry(source) {
   const geometry = new T.BufferGeometry()
@@ -124,11 +124,20 @@ function gather(dst, source, indices, count) {
   dst.needsUpdate = true
 }
 
-export function standRows(radius, layer, batch, shadowBounds, range = 0, trunkBounds, empty = false) {
+export function standRows(
+  radius,
+  layer,
+  batch,
+  shadowBounds,
+  range = 0,
+  bounds,
+  empty = false,
+  centred = !!bounds,
+) {
   const { matrix: m, count } = batch
   const source = { instanceMatrix: { array: m } }
   const sphere = new T.Sphere()
-  const radii = trunkBounds || standBounds(radius, layer.geometry, batch)
+  const radii = bounds || standBounds(radius, layer.geometry, batch)
   const indices = new Uint32Array(count)
   for (let i = 0; i < count; i++) indices[i] = i
   let previous = empty ? 0 : count
@@ -140,7 +149,7 @@ export function standRows(radius, layer, batch, shadowBounds, range = 0, trunkBo
       if (single || (views && (!layer.castShadow || views.shadow))) {
         const i = j * 16
         sphere.center.fromArray(m, i + 12)
-        if (trunkBounds) {
+        if (centred) {
           sphere.center.x += trunkCentre * m[i + 4]
           sphere.center.y += trunkCentre * m[i + 5]
           sphere.center.z += trunkCentre * m[i + 6]

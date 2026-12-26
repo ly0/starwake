@@ -335,8 +335,12 @@ export function wilderness(
     }
     while (cursor < display.layers.length) {
       const batch = display.layers[cursor++]
-      const envelope = install(batch, false)
-      if (batch.bounds) install(batch, true, envelope)
+      // A boulder behind the observer may still shade a flower in
+      // front of the lens. Let the two passes select independent roots.
+      // Mineral targets keep their own visibility and sampling rules.
+      const separate = !!batch.bounds || (batch.kind !== 1 && batch.kind !== 4 && batch.lod === 0)
+      const envelope = install(batch, separate, false)
+      if (separate) install(batch, separate, true, envelope)
       if (deadline && performance.now() >= deadline) return false
     }
     return true
@@ -351,7 +355,7 @@ export function wilderness(
     assemble(display)
     pending = undefined
   }
-  function install(batch, shade, envelope) {
+  function install(batch, separate, shade, envelope) {
     const { key, kind, lod, count } = batch
     // Negative keys reserve the second set of instance rows. Static
     // geometry is shared, and both lists keep the original draw order.
@@ -405,7 +409,7 @@ export function wilderness(
     layer.count = shade ? 0 : count
     // The shadow mesh first draws after culling. Avoid sending a whole
     // woodland to the GPU for its initial frame.
-    if (batch.bounds) layer.castShadow = true
+    if (separate) layer.castShadow = true
     if (!shade) {
       if (batch.bounds) bounds.get(layer).set(batch.bounds)
       upload(layer.geometry.attributes.lowerRoot, batch.lower)
@@ -430,12 +434,12 @@ export function wilderness(
     if (kind !== 4 && !(kind === 1 && lod === 2)) {
       const range = batch.bounds ? (lod === 0 ? innerBranches : outerBranches) : 0
       const twig = crownlets.get(slot)
-      if (batch.bounds) envelope ??= standBounds(c.R, layer.geometry, batch, twig?.layer.geometry, true)
+      if (separate) envelope ??= standBounds(c.R, layer.geometry, batch, twig?.layer.geometry, !!batch.bounds)
       branches.push({
         layer,
-        trim: standRows(c.R, layer, batch, bounds.get(layer), range, envelope, shade),
+        trim: standRows(c.R, layer, batch, bounds.get(layer), range, envelope, shade, !!batch.bounds),
         twig,
-        tree: !!batch.bounds,
+        caster: separate,
         shade,
       })
     }
@@ -463,17 +467,17 @@ export function wilderness(
       views?.shadow &&
       light.shadow.camera.layers.isEnabled(forestShadowLayer) &&
       !camera.layers.isEnabled(forestShadowLayer)
-    for (const { layer, trim, twig, shade, tree } of branches) {
+    for (const { layer, trim, twig, shade, caster } of branches) {
       if (shade && !separate) {
         layer.visible = false
         if (twig) twig.layer.visible = false
         continue
       }
-      if (tree) {
+      if (caster) {
         layer.castShadow = shade || !separate
         if (twig) twig.layer.castShadow = layer.castShadow
       }
-      const pass = tree && separate ? (shade ? views.shadow : views.view) : null
+      const pass = caster && separate ? (shade ? views.shadow : views.view) : null
       if (trim(root.matrix, views, pass)) twig?.align(layer, bounds.get(layer))
       twig?.update(root.matrix)
     }

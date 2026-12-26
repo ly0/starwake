@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在海峡上空回望双峰</h2><p>从海峡这一侧望向棕榈林。林梢上方露出两座青色山峰，浪花沿着脚下的沙滩铺开。</p></div>${linkArrow(guide('tideline-420'),'飞去看海峡')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从站台看林间的光</h2><p>站在机库站等车，视线正好越过站台的边缘，能看到草地、松林和一架大型天线。</p></div>${linkArrow(guide('shadowcast-421'),'去站台等车')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
