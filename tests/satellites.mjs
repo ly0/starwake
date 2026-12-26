@@ -9,6 +9,9 @@ await game(
     assert(r.fields >= 90 && r.rays > 5500 && r.maximum < 1e-10 && r.radius < 1e-10 && r.phase < 1e-9)
     assert(r.eclipses > 0 && r.parents > 20 && r.rings > 50)
     assert(r.beamError < 0.05 && r.halfError < 0.002 && r.blind === 0 && r.hidden === 0)
+    assert.equal(r.cold, 0, 'first moon in frame required a new program')
+    assert.equal(r.lazy, 0, 'first moon in frame had to resolve uniforms')
+    assert.equal(r.warmed, 3)
     assert(r.cycles === 3 && r.initial > 50000 && r.restored === 0 && r.crescent > 0)
     assert(r.bright > r.crescent * 1.9 && r.relief > 250 && r.contact < 0.015)
     assert(r.leak === 0 && r.foreground === 0 && r.clean === true)
@@ -159,13 +162,49 @@ async function measure() {
     leak = 0,
     foreground = 0,
     contact = 0
-  let ref
+  let ref,
+    warmed = 0,
+    cold = 0,
+    lazy = 0
+  const api = gl.getContext(),
+    link = api.linkProgram,
+    query = api.getActiveUniform
+  const parallel = gl.extensions.has('KHR_parallel_shader_compile')
   for (const preset of ['night', 'dusk', 'night']) {
     const set = skyFamily(chart(preset))
     const layer = satelliteLayer(set, u, { ground: texture, picture: () => texture })
-    await layer.prepare(gl)
-    look(aim)
-    layer.observe(gl, cam)
+    const before = cycles === 1 ? reference : null
+    gl.setRenderTarget(before)
+    const linked = new Set(),
+      inspected = new Set()
+    api.linkProgram = function (program) {
+      linked.add(program)
+      return link.call(this, program)
+    }
+    api.getActiveUniform = function (program, index) {
+      inspected.add(program)
+      return query.call(this, program, index)
+    }
+    try {
+      const calls = gl.info.render.calls
+      const pending = layer.prepare(gl)
+      if (gl.getRenderTarget() !== before) throw Error('Target held during prepare')
+      await pending
+      if (gl.getRenderTarget() !== before || gl.info.render.calls !== calls)
+        throw Error('Unexpected draw')
+      warmed += linked.size
+      const staged = new Set(linked)
+      linked.clear()
+      inspected.clear()
+      gl.setRenderTarget(reference)
+      look(aim)
+      layer.observe(gl, cam)
+      cold += linked.size
+      if (parallel) for (const program of inspected) if (staged.has(program)) lazy++
+    } finally {
+      api.linkProgram = link
+      api.getActiveUniform = query
+    }
     if (
       gl.getRenderTarget() !== reference ||
       gl.getClearAlpha() !== 0.4375 ||
@@ -214,6 +253,9 @@ async function measure() {
   const clean = !gl.info.memory.geometries && !gl.info.memory.textures && gpu.getError() === gpu.NO_ERROR
   gl.dispose()
   return {
+    warmed,
+    cold,
+    lazy,
     fields,
     rays,
     maximum,

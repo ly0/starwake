@@ -3,6 +3,7 @@
 // The two nonstandard exercise watches rotate the light about the host,
 // never the orbits or the geodetic grid.
 import * as T from 'three'
+import { fieldPrograms } from './fieldprograms.js'
 import { celestialIndex } from './ephemerides.js'
 import { unitPoint } from './geodesy.js'
 import { worlds } from './regions.js'
@@ -334,7 +335,19 @@ export function satelliteLayer(family, u, assets) {
   return {
     family,
     observe,
-    prepare: (gl) => gl.compileAsync(brush, camera),
+    prepare(gl) {
+      // The linear plate and the display use different program keys.
+      // Queue the actual pass and restore the caller before waiting.
+      const old = gl.getRenderTarget(),
+        face = gl.getActiveCubeFace(),
+        mip = gl.getActiveMipmapLevel()
+      try {
+        gl.setRenderTarget(plate)
+        return fieldPrograms(gl, brush, camera)
+      } finally {
+        gl.setRenderTarget(old, face, mip)
+      }
+    },
     dispose() {
       box.set(0, 0, 0, 0)
       map.value = null
