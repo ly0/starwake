@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.407.0",
+  "version": "0.408.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -110,6 +110,8 @@
     "test:turncache": "node tests/turncache.mjs",
     "test:sheeting": "node tests/sheeting.mjs",
     "test:screegrass": "node tests/screegrass.mjs",
+    "test:clefts": "node tests/clefts.mjs",
+    "test:landstream": "node tests/landstream.mjs",
     "test:telephoto": "node tests/telephoto.mjs",
     "test:skids": "node tests/skidlink.mjs && node tests/airformation.mjs",
     "test:headwaters": "go test ./internal/sim -run '^TestRiver' -count=1 && node tests/headwaters.mjs",

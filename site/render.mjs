@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>草坡到哪里为止</h2><p>从林下向上看，先找到草丛中的碎石，再抬头寻找断面之上的杉树。</p></div>${linkArrow(guide('screegrass-407'),'看林下的岩台')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在岩槽之间看湖湾</h2><p>山壁把湖水遮去一半。转过山肩，越过杉林，水面从深绿渐渐变蓝。</p></div>${linkArrow(guide('clefts-408'),'飞越岩槽')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -143,6 +143,56 @@ function fluting(seed, u, v, h, exposure, high, grain, comb) {
   const gully = smooth((h - 389) / 590) * (100.1 * buttress)
   return h - weight * (gully + cut * cut * 38.6 + chute * (8.71 + 5.2 * abs(spur)) + ribs + ledge * 21.5)
 }
+// Jointed granite in temperate flight districts. The river planner still
+// surveys the uncut massif. Recess the dry face afterwards, tapering the
+// displacement to zero at pads, survey benches and the chart boundary.
+function planeDistance(x, spacing) {
+  return abs(x - spacing * floor(x / spacing + 0.5))
+}
+export function graniteFace(seed, u, v, h, weight) {
+  const x = 0.802 * u + 0.597 * v
+  const z = 0.802 * v - 0.597 * u
+  const seam = joints(seed + 4922, x / 225, z / 271)
+  const chip = joints(seed + 4923, x / 49, z / 63)
+  const slew = joints(seed + 4924, (z + x * 0.685) / 117, (x - z * 0.326) / 143)
+  const face = x + z * 0.263 + seam * 26 + slew * 6
+  const cross = z - 0.41 * x - 0.16 * h - 22 * slew + 11 * seam
+  // Two intersecting steep joint sets split up the ridge. The narrow
+  // incision lies inside a broader break. Their throw changes along strike.
+  const gap = planeDistance(face, 123)
+  const span = planeDistance(cross, 174)
+  const rift = 1 - smooth((gap - 1.7) / 21.6)
+  const canyon = 1 - smooth((span - 2.6) / 32.8)
+  const opening = rift * (20 + 12 * slew) + canyon * (24 - 13 * seam)
+  const lip = 1 - smooth(planeDistance(face + cross * 0.457 + chip * 3.6, 48.4) / 11.8)
+  const notch = lip * (6.9 - 4.3 * chip)
+  // Sheet joints can form benches below a vertical scarp. Recess
+  // gradually across the shelf and meet the next course on a bevel.
+  const bed = (h - opening * 0.65 + u * 0.089 + v * 0.122 + chip * 3.5 + seam * 13) / 54
+  const layer = bed - floor(bed)
+  const step = max(0, layer - smooth((layer - 0.56) / 0.44))
+  const ledge = step * (32 + 10.5 * seam)
+  return h - weight * (opening + notch + ledge)
+}
+function districtFace(c, site, x, y, z, h, water) {
+  const r = c.pads[site]
+  const d = sqrt(nearSquared(r, x, y, z))
+  if (d <= 728 || d >= 11128) return h
+  let weight = smooth((d - 728) / 427) * (1 - smooth((d - 7936) / 3192))
+  weight *= smooth((h - 124) / 210) * smooth((h - water - 36) / 128)
+  for (const core of c.cores) {
+    const q = nearSquared(core, x, y, z)
+    if (q < 378 * 378) weight *= smooth((sqrt(q) - 78) / 300)
+  }
+  if (weight <= 0) return h
+  const { e, n } = c.stoneAxes[site]
+  const dx = x - r[0],
+    dy = y - r[1],
+    dz = z - r[2]
+  const u = dx * e[0] + dy * e[1] + dz * e[2] + (c.seed & 8191) + site * 4870
+  const v = dx * n[0] + dy * n[1] + dz * n[2] + ((c.seed >>> 13) & 8191) - site * 3193
+  return graniteFace(c.seed, u, v, h, weight)
+}
 function cirque(x, y, heights = alpine) {
   const ix = floor(x),
     iy = floor(y),
@@ -871,7 +921,8 @@ export class Crust {
     return min(2690, h + scale * rise * relief)
   }
   height(x, y, z, footprint = 0, hit) {
-    let bed
+    let bed,
+      district = -1
     if (hit) {
       hit.water = 0
       if (this.terrain === 4) {
@@ -884,6 +935,7 @@ export class Crust {
       const f = nearSquared(this.pads[i], x, y, z)
       if (f > 11500 * 11500) continue
       if (this.channels && f < channelSearch * channelSearch) bed = this.channels[i]
+      if (this.terrain === 7) district = i
       const d = sqrt(f),
         around = this.chart.sites[i].h
       if (d > 2650) {
@@ -940,7 +992,11 @@ export class Crust {
       if (d < 112)
         h = mix(h, this.chart.sites[0].h + 18 * smooth((u - 0.33) / 0.55), 1 - smooth((d - 16) / 96))
     }
-    return bed ? carve(bed, x, y, z, h, this.seed, rockNoise, hit) : h
+    if (bed) {
+      if (district >= 0) hit ??= { water: 0 }
+      h = carve(bed, x, y, z, h, this.seed, rockNoise, hit)
+    }
+    return district >= 0 && h > 124 ? districtFace(this, district, x, y, z, h, hit?.water || 0) : h
   }
   surface(p) {
     const hit = { water: 0 }
@@ -1174,35 +1230,43 @@ function companion(c, f, k) {
 // centre. Check its possible footprint even if that cell is outside
 // the caller's survey. This decision cannot depend on visit order.
 function crowded(c, at, arc, rows, parent) {
-  const R=c.R, lng=at[1]+PI, lat=at[0]+.5*PI, scale=R*cos(at[0])
-  const near=floor(lat/arc)
+  const R = c.R,
+    lng = at[1] + PI,
+    lat = at[0] + 0.5 * PI,
+    scale = R * cos(at[0])
+  const near = floor(lat / arc)
   // Converging meridians make the inexpensive tangent test unreliable
   // inside a few hundred metres of a pole.
-  const polar=min(near,rows-near-1)<24
-  const unit=polar?unitPoint(at,R):null
-  for(let y=max(0,near-1); y<=min(rows-1,near+1);y++){
-    const count=max(1,Math.round(tau*R*sin((y+.5)*arc)/stepMetres))
-    const step=tau/count, x=min(count-1,floor(lng/step))
-    const first=polar?0:x-1,last=polar?count-1:x+1
-    for(let i=first;i<=last;i++){
-      const col=i<0?i+count:i>=count?i-count:i
-      const key=(c.seed+imul(y,0x2c1b3c6d)+imul(col,0x297a2d39))>>>0
-      if(key===parent)continue
-      const base=(y+.5+.39*jitter(key))*arc
-      const az=(i+.5+.39*jitter(key+1))*step
-      const north=(base-lat)*R, east=(az-lng)*scale
-      const r=north*north+east*east
-      if(!polar&&r>27**2)continue
-      if(polar){
-        const p=[base-PI*.5,az-PI]
-        if(nearSquared(unit,...unitPoint(p,R))<5.65**2)return true
-        const yaw=PI*jitter(key+28),d=15.9+3.4*jitter(key+29)
-        const q=offsetPoint(p,sin(yaw)*d,cos(yaw)*d,R)
-        if(nearSquared(unit,...unitPoint(q,R))<5.65**2)return true
-      }else{
-        if(r<5.65**2)return true
-        const yaw=PI*jitter(key+28),d=15.9+3.4*jitter(key+29)
-        if((north+cos(yaw)*d)**2+(east+sin(yaw)*d)**2<5.65**2)return true
+  const polar = min(near, rows - near - 1) < 24
+  const unit = polar ? unitPoint(at, R) : null
+  for (let y = max(0, near - 1); y <= min(rows - 1, near + 1); y++) {
+    const count = max(1, Math.round((tau * R * sin((y + 0.5) * arc)) / stepMetres))
+    const step = tau / count,
+      x = min(count - 1, floor(lng / step))
+    const first = polar ? 0 : x - 1,
+      last = polar ? count - 1 : x + 1
+    for (let i = first; i <= last; i++) {
+      const col = i < 0 ? i + count : i >= count ? i - count : i
+      const key = (c.seed + imul(y, 0x2c1b3c6d) + imul(col, 0x297a2d39)) >>> 0
+      if (key === parent) continue
+      const base = (y + 0.5 + 0.39 * jitter(key)) * arc
+      const az = (i + 0.5 + 0.39 * jitter(key + 1)) * step
+      const north = (base - lat) * R,
+        east = (az - lng) * scale
+      const r = north * north + east * east
+      if (!polar && r > 27 ** 2) continue
+      if (polar) {
+        const p = [base - PI * 0.5, az - PI]
+        if (nearSquared(unit, ...unitPoint(p, R)) < 5.65 ** 2) return true
+        const yaw = PI * jitter(key + 28),
+          d = 15.9 + 3.4 * jitter(key + 29)
+        const q = offsetPoint(p, sin(yaw) * d, cos(yaw) * d, R)
+        if (nearSquared(unit, ...unitPoint(q, R)) < 5.65 ** 2) return true
+      } else {
+        if (r < 5.65 ** 2) return true
+        const yaw = PI * jitter(key + 28),
+          d = 15.9 + 3.4 * jitter(key + 29)
+        if ((north + cos(yaw) * d) ** 2 + (east + sin(yaw) * d) ** 2 < 5.65 ** 2) return true
       }
     }
   }
@@ -1212,41 +1276,43 @@ function crowded(c, at, arc, rows, parent) {
 // Keep the 31 m parent cells and the 20 m query halo used by the pilot,
 // the wildlife navigator and the survey worker.
 function woodPatch(c, f, sapling, row, col, step, arc, rows, inside, visit) {
-  if(f.kind!==1 || f.h>585 || min(row,rows-row-1)<8)return
-  const k=f.salt, anchor=unitPoint(f.at,c.R)
-  const cover=rockNoise(c.seed+613,...anchor,219)
-  const pocket=rockNoise(c.seed+188,...anchor,87)
-  const density=.855+.542*cover+.327*pocket-.64*smooth((f.h-345)/245)
-  if(density<.097)return
-  const other=sapling && unitPoint(sapling.at,c.R)
-  const base=imul(k^0xc2b2ae3d,0x27d4eb2d)
-  const core=(base+imul(4,0x45d9f3b))>>>0
-  const u=.115*jitter(core+67), v=.115*jitter(core+68)
-  let middle=true
-  for(let j=0;j<5;j++){
-    const salt=(base+imul(j,0x45d9f3b))>>>0
-    if(.5+.5*jitter(salt+64)>density)continue
-    const x=(j===4?0:j&1?.25:-.25)+.115*jitter(salt+67)
-    const y=(j===4?0:j&2?.25:-.25)+.115*jitter(salt+68)
-    const at=[(row+.5+y)*arc-PI*.5,(col+.5+x)*step-PI]
-    const p=unitPoint(at,c.R)
-    if(j<4&&(x-u)**2+(y-v)**2<.218**2)middle=false
-    if(j===4&&!middle)continue
-    const d=nearSquared(anchor,...p)
-    if(d<8.95**2||d>19.95**2||!inside(p))continue
-    if(other && nearSquared(other,...p)<7.1**2)continue
-    let open=true
-    for(const u of c.pads)if(nearSquared(u,...p)<171**2)open=false
-    for(const u of c.cores)if(nearSquared(u,...p)<62**2)open=false
-    if(!open||crowded(c,at,arc,rows,k))continue
-    const hit={water:0}
-    const h=c.height(...p,0,hit)
-    if(h<hit.water+10.5||h>596||(h-f.h)**2>d*.361)continue
-    const i=.5+.5*jitter(salt+69)
-    const b=saturate(.8*i+.12*cover+.12*pocket+.087)
-    const rise=12.16+22.3*b
-    const width=7.55+5.29*b+.94*jitter(salt+72)
-    visit({kind:1, at,h,rise,width,salt})
+  if (f.kind !== 1 || f.h > 585 || min(row, rows - row - 1) < 8) return
+  const k = f.salt,
+    anchor = unitPoint(f.at, c.R)
+  const cover = rockNoise(c.seed + 613, ...anchor, 219)
+  const pocket = rockNoise(c.seed + 188, ...anchor, 87)
+  const density = 0.855 + 0.542 * cover + 0.327 * pocket - 0.64 * smooth((f.h - 345) / 245)
+  if (density < 0.097) return
+  const other = sapling && unitPoint(sapling.at, c.R)
+  const base = imul(k ^ 0xc2b2ae3d, 0x27d4eb2d)
+  const core = (base + imul(4, 0x45d9f3b)) >>> 0
+  const u = 0.115 * jitter(core + 67),
+    v = 0.115 * jitter(core + 68)
+  let middle = true
+  for (let j = 0; j < 5; j++) {
+    const salt = (base + imul(j, 0x45d9f3b)) >>> 0
+    if (0.5 + 0.5 * jitter(salt + 64) > density) continue
+    const x = (j === 4 ? 0 : j & 1 ? 0.25 : -0.25) + 0.115 * jitter(salt + 67)
+    const y = (j === 4 ? 0 : j & 2 ? 0.25 : -0.25) + 0.115 * jitter(salt + 68)
+    const at = [(row + 0.5 + y) * arc - PI * 0.5, (col + 0.5 + x) * step - PI]
+    const p = unitPoint(at, c.R)
+    if (j < 4 && (x - u) ** 2 + (y - v) ** 2 < 0.218 ** 2) middle = false
+    if (j === 4 && !middle) continue
+    const d = nearSquared(anchor, ...p)
+    if (d < 8.95 ** 2 || d > 19.95 ** 2 || !inside(p)) continue
+    if (other && nearSquared(other, ...p) < 7.1 ** 2) continue
+    let open = true
+    for (const u of c.pads) if (nearSquared(u, ...p) < 171 ** 2) open = false
+    for (const u of c.cores) if (nearSquared(u, ...p) < 62 ** 2) open = false
+    if (!open || crowded(c, at, arc, rows, k)) continue
+    const hit = { water: 0 }
+    const h = c.height(...p, 0, hit)
+    if (h < hit.water + 10.5 || h > 596 || (h - f.h) ** 2 > d * 0.361) continue
+    const i = 0.5 + 0.5 * jitter(salt + 69)
+    const b = saturate(0.8 * i + 0.12 * cover + 0.12 * pocket + 0.087)
+    const rise = 12.16 + 22.3 * b
+    const width = 7.55 + 5.29 * b + 0.94 * jitter(salt + 72)
+    visit({ kind: 1, at, h, rise, width, salt })
   }
 }
 // Keep the server's fallen slabs in the visible scatter, including a
@@ -1336,8 +1402,13 @@ export function scatter(c, pos, r, visit) {
       if (c.terrain === 5) talus(c, f, inside, visit)
       if (wooded) {
         const q = companion(c, f, salt)
-        if (q && inside(unitPoint(q.at, R)) && (c.terrain!==7||q.kind!==1||!crowded(c,q.at,h,rows,salt))) visit(q)
-        if(c.terrain===7)woodPatch(c,f,q,row,col,step,h,rows,inside,visit)
+        if (
+          q &&
+          inside(unitPoint(q.at, R)) &&
+          (c.terrain !== 7 || q.kind !== 1 || !crowded(c, q.at, h, rows, salt))
+        )
+          visit(q)
+        if (c.terrain === 7) woodPatch(c, f, q, row, col, step, h, rows, inside, visit)
       }
     }
   }

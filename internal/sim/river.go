@@ -57,16 +57,26 @@ func (c *descentChart) relief(p axis3) float64 {
 }
 func (c *descentChart) reliefWater(p axis3) (float64, float64) {
 	h := c.baseRelief(p)
-	if len(c.Streams) == 0 {
-		return h, 0
-	}
-	for i, bed := range c.channels {
-		d := p.sub(c.pads[i])
-		if bed != nil && d.dot(d) < channelSearch*channelSearch {
-			return bed.section(p, h, c.Seed)
+	stage := 0.
+	if len(c.Streams) > 0 {
+		for i, bed := range c.channels {
+			d := p.sub(c.pads[i])
+			if bed != nil && d.dot(d) < channelSearch*channelSearch {
+				h, stage = bed.section(p, h, c.Seed)
+				break
+			}
 		}
 	}
-	return h, 0
+	if c.Terrain == 7 && h > 124 {
+		for i := len(c.pads) - 1; i >= 0; i-- {
+			d := p.sub(c.pads[i])
+			if d.dot(d) <= 11500*11500 {
+				h = c.districtFace(p, i, h, stage)
+				break
+			}
+		}
+	}
+	return h, stage
 }
 func (c *descentChart) streamEdge(at globePoint, h float64) bool {
 	if len(c.Streams) == 0 {
