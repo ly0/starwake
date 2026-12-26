@@ -423,15 +423,31 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
     // correction belongs behind it. Limit it around the falls when the
     // post-water pass has deposited spray or opaque aerated water.
     var weight=sea.w;
-    if(f.plumeBounds.w>0. && weight>0.){
+    if(f.plumeBounds.w>0. && f.branch.x>0.){
       let ray=sight(samplePoint);
       let center=f.plumeBounds.xyz;
       let near=clamp(dot(center,ray)/dot(ray,ray),0.,depth);
       let d=length(center-near*ray)/f.plumeBounds.w;
       if(d<1.){
+        // At the brink a few wet triangles plunge into the rock behind
+        // the falling sheet. Their depth discontinuities do not cast
+        // contact shadows on water that has already left the riverbed.
+        let hit=ray*depth+f.eye.xyz;
+        let h=hit.y+f.sky.w+dot(hit.xz,hit.xz)/max(1.,2.*f.planet.x);
+        let scale=f.planet.x/(f.planet.x+h);
+        let s=(dot(f.tributary.xyz,hit)+f.tributary.w+f.branch.w)*scale-f.branch.w;
+        let tip=rivers[i32(f.branch.y)+255];
+        let x=(dot(f.bankSide.xyz,hit)+f.bankSide.w)*scale-tip.x;
+        let y=h-tip.y;
+        let along=s-255.*f.branch.x;
+        let strip=(1.-smoothstep(tip.z-.8,tip.z+2.,abs(x)))*
+          (1.-smoothstep(1.5,6.3,abs(along)))*
+          (1.-smoothstep(2.,6.,max(y,-y*.28)));
         let delta=abs(source-before);
         let cover=smoothstep(.012,.242,max(delta.x,max(delta.y,delta.z)));
-        weight*=1.-cover*(1.-smoothstep(.8,1.,d));
+        let shield=cover*(1.-smoothstep(.8,1.,d));
+        weight*=1.-shield;
+        occ*=1.-max(strip,shield);
       }
     }
     source=saturate(source+(sea.rgb-before)*weight);

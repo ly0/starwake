@@ -1049,10 +1049,11 @@ vec4 river(vec3 w,out vec4 obstruction){
    vec2 lo=texelFetch(streamMap,ivec2(max(i-1,0),row),0).xy;
    vec2 hi=texelFetch(streamMap,ivec2(min(i+2,255),row),0).xy;
    vec2 tangent=mix((b.xy-lo)/(i==0?1.:2.),(hi-a.xy)/(i==254?1.:2.),u-float(i));
-   float range=max(51.,2.2*knot.z+12.);
+   float range=row==3?30.:max(51.,2.2*knot.z+12.);
+   float layers=float(textureSize(streamPrint,0).y)/256.;
    float cross=.5+.5*side/range;
-   if(row<3 && s>1. && s<len-1. && cross>.005 && cross<.995) {
-     obstruction=textureLod(streamPrint,vec2(s/len,(float(row)+cross)/3.),0.);
+   if(float(row)<layers && layers>=1. && s>1. && s<len-1. && cross>.005 && cross<.995) {
+     obstruction=textureLod(streamPrint,vec2(s/len,(float(row)+cross)/layers),0.);
      obstruction.g=(obstruction.g*255.-128.)/26.;
    }
    float width=length(vec2(profile.x,tangent.x));

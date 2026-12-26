@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在石阶间找水路</h2><p>山口的岩石有的只露出一点尖顶，有的从岸边伸进河心。沿着潭水的边缘，就能一路找到瀑布。</p></div>${linkArrow(guide('spillbank-411'),'沿石阶飞行')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>跟着白沫穿过石潭</h2><p>雾杉谷的石潭。水翻过浅石，沿两道石脊汇入瀑布。</p></div>${linkArrow(guide('rills-412'),'看石间水流')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

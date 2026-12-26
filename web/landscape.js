@@ -365,6 +365,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (orbital) deferredSurface = surface
     else skyPrograms.push(surface())
     const shaders = Promise.all(skyPrograms)
+    // Upload the river footprints before the first sheet appears.
+    // All four reaches share one immutable, uncompressed atlas.
+    const flow = ring.surface?.material.uniforms.streamPrint.value
+    if (flow) gl.initTexture(flow)
     // Upload the decoded images while the first programs are linking.
     for (const map of new Set([
       assets.sky,

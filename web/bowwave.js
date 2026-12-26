@@ -237,7 +237,8 @@ export function bowWaves(c, image, U, shade, chartMatrix) {
       g.boundingSphere.radius += 18
       root.add(new T.Mesh(g, material))
     }
-    return { root, origin: c.chart.sites[i].at }
+    const district = i < c.chart.sites.length ? i : c.spring.site
+    return { root, origin: c.chart.sites[district].at, pad: c.pads[district] }
   })
   function update(at, h, cam, height, t) {
     const pos = unitPoint(at, c.R)
@@ -245,9 +246,9 @@ export function bowWaves(c, image, U, shade, chartMatrix) {
     uniforms.span.value = focal
     uniforms.clock.value = t % 128
     let visible = false
-    for (const [i, { root, origin }] of zones.entries()) {
+    for (const { root, origin, pad } of zones) {
       root.visible = false
-      if (!root.children.length || nearSquared(c.pads[i], ...pos) > 8000 ** 2) continue
+      if (!root.children.length || nearSquared(pad, ...pos) > 8000 ** 2) continue
       chartMatrix(root.matrix, c, at, origin, h)
       root.matrixWorldNeedsUpdate = true
       for (const mesh of root.children) {

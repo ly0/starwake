@@ -184,3 +184,34 @@ export function springFlow(target, index, c, grid, at, h) {
     index,
   )
 }
+
+// The hanging stream runs toward its lip. Its tangent coordinates refer
+// to the same launch district as the deck but use a fourth profile row.
+// Accumulate arc length separately from elapsed time for droplet speeds.
+export function springBed(c) {
+  const s = c.spring
+  if (!s?.blocks?.length) return null
+  const origin = unitPoint(c.chart.sites[s.site].at)
+  const across = dot3(s.origin, s.side)
+  let prior,
+    arc = 0
+  const nodes = Array.from({ length: riverSamples }, (_, i) => {
+    const d = springEnd - springStep * i
+    const t = springCenter(d) + across
+    if (i) arc += Math.hypot(springStep, t - prior)
+    prior = t
+    return [t, springStage(s, d), springWidth(d, 0), arc]
+  })
+  return {
+    route: {
+      site: c.chart.sites.length,
+      step: springStep,
+      start: -dot3(s.origin, s.run) - s.lip - springEnd,
+      nodes,
+    },
+    district: s.site,
+    origin,
+    along: s.run.map((v) => -v),
+    side: s.side,
+  }
+}

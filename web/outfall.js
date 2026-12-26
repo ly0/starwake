@@ -62,11 +62,17 @@ const vertex =
      point.x=x+flight*(sin(1.83*x+turn(born,31.))*.56+.61*cos(2.43*x)+x*.11)+
          body*(1.31*sin(.312*x+turn(born,51.))+.84*sin(phase*31.+turn(born,33.)));
      point.y=high*(1.-flight*flight)+.56-min(point.z,0.)*.109;
-     point.y+=.15*sin(x*2.51+turn(born,169.))+.09*sin(35.*phase-turn(age,71.)+x*4.34);
+     // Transport intersecting ripples at the launch velocity. They
+     // remain within the surveyed 24 cm envelope. An evenly pitched
+     // standing wave would repeat its specular highlight across the rim.
+     float fold=.118*sin(.69*x+1.56*knot+turn(born,48.))+
+         .071*cos(1.39*x+.47*pulse+turn(born,107.)+12.*stream.z)+
+         .035*sin(3.16*x+.63*knot+.22*pulse-turn(born,147.));
+     point.y+=fold*mix(.68,1.,smoothstep(-.15,.09,phase));
      point.x+=pow(flight,1.79)*(.561*x+1.822*sin(x*.454)+1.434*sin(x*1.23+turn(born,29.))+2.73*cos(.719*x+turn(born,63.)));
      point.z+=body*(.72*sin(x*.92+turn(born,41.))+.91*cos(32.*phase+turn(born,83.)));
      detail=vec4(x,phase,lane,stream.z);
-     alpha=stream.w*smoothstep(-.18,-.07,phase);
+     alpha=stream.w*smoothstep(-.151,-.015,phase+.021*knot+.011*pulse);
    #endif
    #ifdef BASIN
      vec2 d=position.xy;
@@ -220,21 +226,41 @@ const fragment =
      vec2 fold=cells(uv.zyx*vec3(1.4,2.,3.5)+vec3(wave.x*.021,wave.y*.014,x*.006));
      vec2 salt=cells(uv*vec3(12.,7.,4.7)+vec3(fold*.043,wave.x*.037));
      float textureValue=(wave.r-.5)*1.52+fold.y-.5+.61*(salt.y-.5);
-     float channel=.066*sin(3.02*x)+.072*sin(x*6.91)+.17*cos(x*.861);
+     vec2 knots=cells(vec3(uv.x*3.1,phase*6.,.38+.062*wave.y));
+     float channel=.073*sin(2.04*x+fold.y*6.41)+.086*cos(1.16*x+4.1*knots.x)+.22*(knots.y-.5);
      float depth=pow(abs(detail.z),3.);
      float core=1.-smoothstep(.53,1.,abs(detail.z)+.23*textureValue);
      float veillet=.78+.53*channel-depth*.29+textureValue*mix(.18,.74,bend)-.26*bend;
      float opening=smoothstep(.08,.71,veillet);
      alpha*=mix(.88,.51,bend)*opening*(1.-.88*depth)*mix(.86,core+.13,bend);
      float churn=smoothstep(-.5,.41,textureValue+.29*bend+.32*channel);
-     float spray=smoothstep(-.11,.26,f+.19*textureValue+.15*channel);
+     float downstream=smoothstep(.012,.19,f);
+     float lip=smoothstep(-.138,.047,f+.069*textureValue+.17*channel);
+     float grains=smoothstep(.107,.63,textureValue+.293*salt.y-.172+channel);
+     float spray=mix((.18+.82*grains)*lip,smoothstep(-.11,.26,f+.19*textureValue+.15*channel),downstream);
+     alpha*=mix(.28+.72*lip,1.,downstream);
      vec3 normal=normalize(cross(dFdx(sightLine),dFdy(sightLine)));
      float through=abs(dot(normal,daylight));
      vec3 water=vec3(.198,.429,.414)*sky+light*sun*(.14+.29*through);
      water+=vec3(.229,.248,.252)*churn*sky;
+     vec3 runnel=vec3(.106,.246,.227)*sky+vec3(.137,.19,.246)*sun*through;
+     water=mix(runnel,water,smoothstep(-.06,.15,f));
      float sparkle=pow(max(.0,dot(reflect(view,normal),daylight)),19.);
      float tone=.64+.241*churn+.082*through+.246*(salt.x-.5);
-     color=mix(water,foam*tone,clamp(spray+.31*churn,0.,1.))+sun*light*.6*sparkle;
+     // Dense translucent water keeps the receding wet mesh behind it.
+     // Stretch entrained air along launch time and disrupt the upstream
+     // edge of each patch independently of the larger sheet folds.
+     float soaked=smoothstep(-.149,-.042,f+channel*.037+.031*textureValue)*
+         (1.-smoothstep(-.013,.104,f))*smoothstep(.03,.89,core);
+     alpha=mix(alpha,.86*veil,soaked);
+     vec2 spume=cells(vec3(x*.153+fold.x*.046,phase*62.+.08*salt.y,detail.w*5.7+wave.y*.113));
+     vec2 flake=cells(vec3(x*.456,phase*236.,13.*detail.w)+vec3(spume.yx*.039,fold.x*.152));
+     float grit=(spume.x-.5)+.59*(flake.y-.5);
+     float fleck=smoothstep(.02,.51,grit+.28*channel+.31*textureValue);
+     float bubbles=spray+churn*mix(.087,.31,downstream)+
+           (.071*grit+fleck*(.13+.37*lip))*(1.-downstream);
+     float glint=mix(.095,.6,downstream)*mix(.17,1.,salt.x);
+     color=mix(water,foam*tone,clamp(bubbles,0.,1.))+sun*light*glint*sparkle;
    #endif
    #ifdef BASIN
      vec2 d=detail.xy;

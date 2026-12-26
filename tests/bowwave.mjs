@@ -11,6 +11,8 @@ await game(
     const rows = await p.evaluate(probe, charts)
     for (const row of rows) {
       console.log(row)
+      if (row.cascade) assert(row.upstream > 16)
+      else assert.equal(row.upstream, 0)
       assert(row.samples > 600 && row.workerError === 0 && row.dry === 0)
       assert(row.gradeError < 0.001 && row.stageError < 0.002 && row.unitError < 1e-6)
       assert(row.beads > 6000 && row.rebounds > 250 && row.lateral > 240 && row.clips === 0)
@@ -26,7 +28,7 @@ async function probe(charts) {
   const { polar, dot3, mix } = await import('./geodesy.js')
   const { gridBasis } = await import('./heightfield.js')
   const { flowForms, streamPrint } = await import('./flowforms.js')
-  const { streamImage, lipStride } = await import('./rockflow.js')
+  const { streamImage, lipStride, streamBeds } = await import('./rockflow.js')
   const { loadThicket, loadSkerries } = await import('./thicket.js')
   const { bowWaves, bowTemplate } = await import('./bowwave.js')
   const detail = await loadThicket(),
@@ -167,16 +169,18 @@ async function probe(charts) {
         if (Math.hypot(source.getX(i) - x, source.getY(i) - y, source.getZ(i) - z) > bounds.radius - 17.99)
           clips++
     })
-    for (const bed of c.channels) {
+    let upstream = 0
+    for (const bed of streamBeds(c)) {
       if (!bed) continue
       const { route: r, along } = bed
-      const { u, e, n } = gridBasis(chart.sites[r.site].at)
+      const { u, e, n } = gridBasis(chart.sites[bed.district ?? r.site].at)
       const src = field.lips[r.site],
         dest = replica.lips[r.site]
       if (src.length !== dest.length || src.length % lipStride !== 0) throw Error('record size')
       for (let k = 0; k < src.length; k++) if (src[k] !== dest[k] || !Number.isFinite(dest[k])) workerError++
       for (let k = 0; k < src.length; k += lipStride) {
         samples++
+        if (bed.district !== undefined) upstream++
         const record = src.subarray(k, k + lipStride)
         const [x, y, z, , ax, az, sx, sz, f, v] = record
         if (f < -0.21) rebounds++
@@ -205,6 +209,8 @@ async function probe(charts) {
     }
     rows.push({
       g: chart.gravity,
+      cascade: !!c.spring?.blocks?.length,
+      upstream,
       samples,
       workerError,
       dry,

@@ -19,6 +19,7 @@ struct Current {
   rapid:f32,
   waterline:vec2f,
   travel:f32,
+  launch:f32,
 }
 fn stream(at:vec3f)->Current{
   var out:Current;
@@ -55,11 +56,16 @@ fn stream(at:vec3f)->Current{
   let bank=abs(side)*len-node.z;
   let bound=1.-smoothstep(0.,9.,bank);
   let terminal=mix(1.,smoothstep(.02,4.7,node.y),profile.z);
-  let extent=max(51.,2.2*node.z+12.);
+  let extent=select(max(51.,2.2*node.z+12.),30.,row==768);
   let across=.5+.5*side/extent;
-  if(row<768 && s>1. && s<span-1. && across>.005 && across<.995){
-    out.waterline=vec2f(s/span,(profile.y/256.+across)/3.);
+  if(s>1. && s<span-1. && across>.005 && across<.995){
+    out.waterline=vec2f(s/span,profile.y/256.+across);
   }
+  // At the break in slope the wet mesh turns under a transparent
+  // sheet. End the depth reconstruction upstream of that edge. A
+  // fragment there may sample dry rock one triangle past the last
+  // surveyed cross-section, even when the ribbon completely covers it.
+  if(row==768){out.launch=1.-smoothstep(2.,11.,span-s);}
   out.level=node.y;
   out.inFlow=terminal*bound;
   let fade=smoothstep(.01,37.,s)*(1.-smoothstep(span-39.,span+6.,s));
@@ -69,6 +75,13 @@ fn stream(at:vec3f)->Current{
   out.uv=vec2f(node.w-f.haze.w,side*len);
   out.travel=node.w;
   return out;
+}
+// Keep profile lookup independent of the texture so flight instruments
+// can query the river without loading any obstruction fields.
+fn waterlineUV(uv:vec2f)->vec2f{
+  let layers=f32(textureDimensions(rockFlow,0).y)/256.;
+  if(layers<1. || uv.y>=layers){return vec2f(0.);}
+  return vec2f(uv.x,uv.y/layers);
 }
 fn floorAt(p:vec2i)->f32{
   let bytes=textureLoad(bedRange,nearPixel(p),0).rgb;
@@ -348,7 +361,8 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   // Blending the unbent view back in would double every submerged feature.
   let observe=f.pole.w*(1.-smoothstep(12.,77.,dist));
   let blend=f.forward.w*(1.-smoothstep(3000.,9100.,dist))*(1.-smoothstep(2400.,5600.,f.sky.w));
-  if(blend<.001){return vec4f(0.);}
+  let optics=blend*(1.-river.launch);
+  if(optics<.001){return vec4f(0.);}
   let t=f.haze.w;
   let m=coast(at);
   let radial=normalize(vec3f(at.x,f.planet.x+f.sky.w+at.y,at.z));
@@ -367,8 +381,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   if(current>.001){
     let riffle=river.rapid;
     var obstacle=vec4f(0.);
-    if(river.waterline.x>0.){
-      obstacle=textureSampleLevel(rockFlow,wrap,river.waterline,0.);
+    let wetUV=waterlineUV(river.waterline);
+    if(wetUV.x>0.){
+      obstacle=textureSampleLevel(rockFlow,wrap,wetUV,0.);
       obstacle.g=(obstacle.g*255.-128.)/26.;
     }
     let spill=obstacle.r;
@@ -567,6 +582,6 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   }
   let color=sqrt(max(rgb,vec3f(0.)));
   let wet=mix(smoothstep(.002,.028,gap),1.,select(0.,1.-smoothstep(350.,780.,dist),f.planet.z==7.));
-  return vec4f(mix(color,f.haze.xyz,air*f.planet.y),blend*wet);
+  return vec4f(mix(color,f.haze.xyz,air*f.planet.y),optics*wet);
 }
 `

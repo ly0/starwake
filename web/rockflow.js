@@ -3,7 +3,8 @@
 import { basis, dot3, mix, smooth, polar } from './geodesy.js'
 import { gridBasis } from './heightfield.js'
 import { localPoint } from './terrainkit.js'
-import { flowTable } from './river.js'
+import { flowTable, springBed } from './river.js'
+import { spillStones } from './spillbank.js'
 import { jitter } from './crust.js'
 import { riverBlocks } from './riffle.js'
 
@@ -267,24 +268,44 @@ function impactSites(c, bed, q, cut, profile, frame, times, output) {
   }
 }
 
+// A pre-update tab may send only the four ordinary shells. It must get
+// its original three-row map and three arrays of ejection sites back.
+export function streamBeds(c, shelves = true) {
+  const rivers = c.chart.sites.map((_, index) => {
+    const bed = c.channels[index]
+    return bed && { ...bed, rocks: riverBlocks(c, bed, jitter) }
+  })
+  const spring = shelves && springBed(c)
+  if (spring) {
+    spring.rocks = spillStones(c).map((rock) => ({
+      ...rock,
+      s: dot3(spring.along, rock.p),
+      t: dot3(spring.side, rock.p),
+    }))
+    rivers.push(spring)
+  }
+  return rivers
+}
+
 export function streamImage(c, shells, report) {
   if (!c.channels || !shells) return null
-  const height = c.chart.sites.length * rows
+  const beds = streamBeds(c, shells.length >= 6)
+  const height = beds.length * rows
   const pixels = new Uint8Array(size * height * 4)
   for (let i = 1; i < pixels.length; i += 4) pixels[i] = 128
-  const lips = c.chart.sites.map(() => new Float32Array(0))
+  const lips = Array.from(beds, () => new Float32Array(0))
   const times = flowTable(c.chart)
-  for (const bed of c.channels) {
+  for (const bed of beds) {
     if (!bed) continue
     const r = bed.route,
-      frame = gridBasis(c.chart.sites[r.site].at),
+      frame = gridBasis(c.chart.sites[bed.district ?? r.site].at),
       lip = []
     const grid = Array.from({ length: size }, (_, i) => {
       const p = trace(r, r.start + ((i + 0.5) * r.step * 255) / size)
-      return { t: p.t, range: 2 * max(51, 2.2 * p.width + 12) }
+      return { t: p.t, range: bed.district === undefined ? 2 * max(51, 2.2 * p.width + 12) : 60 }
     })
-    for (const q of riverBlocks(c, bed, jitter)) {
-      const cut = waterline(c, bed, q, shells[q.salt >>> 30])
+    for (const q of bed.rocks) {
+      const cut = waterline(c, bed, q, shells[q.ledge ? 4 + (q.salt >>> 31) : q.salt >>> 30])
       if (!cut) continue
       const profile = envelopes(cut)
       layField(pixels, r, q, cut, grid, profile)

@@ -2,7 +2,7 @@
 import { outcrop } from './outcrop.js'
 export function flowForms(c, detail, coast) {
   if (!c.channels) return null
-  return Array.from({ length: 4 }, (_, i) => {
+  return Array.from({ length: c.spring?.blocks?.length ? 6 : 4 }, (_, i) => {
     const g = outcrop(c, 0, 2, 4 + i, detail?.models, coast?.models)
     const p = g.attributes.position.array
     g.dispose()

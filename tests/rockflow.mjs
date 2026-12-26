@@ -8,12 +8,25 @@ for (const name of ['cameraProof', 'cameraProof/ocean']) charts.push((await char
 await game(
   async (pilot, errors) => {
     const { p } = await pilot(1216, 806, 0)
+    for (const [i, chart] of [...charts, (await chartworld('cameraProof/lava')).chart].entries()) {
+      const warm = await p.evaluate(upload, { chart, quality: i === 0 ? 'high' : null })
+      console.log('River texture', warm)
+      assert.equal(warm.bytes, [4096 * 1024 * 4, 4096 * 768 * 4, 0][i])
+      assert.equal(warm.uploads, i < 2 ? 1 : 0)
+      assert.equal(warm.different, 0)
+      assert.equal(warm.gl, 0)
+    }
     const result = await p.evaluate(probe, charts)
     if (process.argv.includes('--require-device')) assert(result)
     if (result)
       for (const row of result) {
         console.log(row)
-        assert.equal(row.pixels, 4096 * 768)
+        assert.equal(row.pixels, 4096 * (row.cascade ? 1024 : 768))
+        if (row.cascade) {
+          assert(row.lipChecks > 100 && row.inlet > 15)
+          assert.equal(row.oldPixels, 4096 * 768)
+          assert.equal(row.oldDrift, 0)
+        } else assert.equal(row.lipChecks + row.inlet, 0)
         assert.equal(row.diverged, 0)
         assert.equal(row.worker, 1)
         assert(row.shores > 900 && row.contacts > 31000)
@@ -33,11 +46,11 @@ async function probe(charts) {
   const gpu = await adapter.requestDevice()
   const { basis, Crust, unitPoint } = await import('./crust.js')
   const { localPoint } = await import('./terrainkit.js')
-  const { flowFrame, flowTable, riverPoint } = await import('./river.js')
+  const { flowFrame, flowTable, riverPoint, springFlow } = await import('./river.js')
   const { flowForms, streamPrint, uploadCurrent } = await import('./flowforms.js')
-  const { streamImage } = await import('./rockflow.js')
+  const { streamImage, streamBeds } = await import('./rockflow.js')
   const { loadThicket, loadSkerries } = await import('./thicket.js')
-  const { print, lightFrameFloats } = await import('./suntrace.js')
+  const { print, lightFrameFloats, springStart } = await import('./suntrace.js')
   const detail = await loadThicket(),
     coast = await loadSkerries()
   const module = gpu.createShaderModule({
@@ -50,8 +63,9 @@ async function probe(charts) {
     fn riverCheck(@builtin(global_invocation_id) p:vec3u){
        if(p.x>=arrayLength(&anchors)){return;}
        let flow=stream(anchors[p.x].xyz);
-       outData[p.x*2]=vec4f(flow.waterline,flow.travel,flow.rapid);
-       outData[p.x*2+1]=textureSampleLevel(rockFlow,wrap,flow.waterline,0.);
+       let uv=waterlineUV(flow.waterline);
+       outData[p.x*2]=vec4f(uv,flow.travel,flow.rapid);
+       outData[p.x*2+1]=textureSampleLevel(rockFlow,wrap,uv,0.);
     }`,
   })
   const pipeline = await gpu.createComputePipelineAsync({
@@ -87,10 +101,15 @@ async function probe(charts) {
       worker = 0
       const forms = flowForms(c, detail, shore)
       let shores = 0,
+        lipChecks = 0,
+        inlet = 0,
+        oldPixels = 0,
+        oldDrift = 0,
         contacts = 0
       const field = streamImage(c, forms, (q, r, cut) => {
         if (cut.edges.length % 4 !== 0 || cut.edges.some((n) => !Number.isFinite(n)))
           throw Error('unpaired crossing')
+        if (r.site === chart.sites.length) inlet++
         shores++
         contacts += cut.edges.length / 4
       })
@@ -126,7 +145,13 @@ async function probe(charts) {
         [11, { buffer: nodes }],
         [17, uploadCurrent(gpu, replica)],
       ])
-      for (const bed of c.channels) {
+      if (chart.spring?.blocks?.length) {
+        const legacy = streamImage(c, forms.slice(0, 4))
+        oldPixels = legacy.width * legacy.height
+        for (let i = 0; i < legacy.pixels.length; i++) if (legacy.pixels[i] !== field.pixels[i]) oldDrift++
+      }
+      for (const bed of streamBeds(c)) {
+        if (!bed) continue
         const r = bed.route
         const rows = []
         const span = 255 * r.step
@@ -137,10 +162,10 @@ async function probe(charts) {
           const a = r.nodes[lo],
             b = r.nodes[lo + 1]
           const side = q.t - (a[0] + f * (b[0] - a[0]))
-          const extent = Math.max(51, 2.2 * (a[2] + f * (b[2] - a[2])) + 12)
+          const extent = bed.district !== undefined ? 30 : Math.max(51, 2.2 * (a[2] + f * (b[2] - a[2])) + 12)
           const v = 0.5 + (0.5 * side) / extent
           if (v < 0.02 || v > 0.98) continue
-          rows.push({ q, x: (u * width) / 255 - 0.5, y: ((v + r.site) * height) / 3 - 0.5 })
+          rows.push({ q, x: (u * width) / 255 - 0.5, y: (v + r.site) * 256 - 0.5 })
         }
         const pos = new Float32Array(rows.length * 4)
         const n = pos.byteLength
@@ -166,6 +191,7 @@ async function probe(charts) {
           params[31] = h
           params[32] = c.R
           flowFrame(params, 60, c, grid, unitPoint(at, c.R), h)
+          springFlow(params, springStart, c, grid, unitPoint(at, c.R), h)
           gpu.queue.writeBuffer(frame, 0, params)
           gpu.queue.writeBuffer(input, 0, pos)
           const enc = gpu.createCommandEncoder()
@@ -195,6 +221,7 @@ async function probe(charts) {
               sum += err
               worst = Math.max(err, worst)
             }
+            if (bed.district !== undefined) lipChecks++
             crossings++
           }
           download.unmap()
@@ -208,6 +235,11 @@ async function probe(charts) {
       stats.push({
         kind: c.terrain,
         pixels: width * height,
+        cascade: !!chart.spring?.blocks?.length,
+        inlet,
+        lipChecks,
+        oldPixels,
+        oldDrift,
         worker,
         diverged,
         shores,
@@ -228,5 +260,58 @@ async function probe(charts) {
   } finally {
     window.Worker = WorkerCtor
     gpu.destroy()
+  }
+}
+
+// A lava plain has no river image. Where there is a river, verify
+// the entire WebGL image before the first visible frame, including the
+// original three rivers on a world without the waterfall.
+async function upload({ chart, quality }) {
+  const { landscape } = await import('./landscape.js')
+  const renderer = await landscape(document.createElement('canvas'), chart, undefined, quality)
+  const gl = renderer.gl.getContext()
+  const send = gl.texSubImage2D
+  let bytes = 0,
+    uploads = 0,
+    different = 0,
+    map
+  try {
+    renderer.scene.traverse((node) => {
+      const flow = node.material?.uniforms?.streamPrint?.value
+      if (!flow) return
+      if (map && map !== flow) throw Error('Duplicate stream atlas')
+      map = flow
+    })
+    gl.texSubImage2D = function (...args) {
+      if (map && args.at(-1) === map.image.data) uploads++
+      return send.apply(this, args)
+    }
+    renderer.resize(720, 448, 1)
+    await renderer.prepare({ at: chart.home, height: chart.start, phase: 'depart' }, 'max', true)
+    if (map) {
+      const texture = renderer.gl.properties.get(map).__webglTexture
+      if (!texture) throw Error('Cold stream atlas')
+      const previous = gl.getParameter(gl.FRAMEBUFFER_BINDING)
+      const fb = gl.createFramebuffer()
+      try {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Incomplete stream atlas')
+        const { width, height, data } = map.image
+        const pixels = new Uint8Array(width * height * 4)
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        bytes = pixels.length
+        for (let i = 0; i < pixels.length; i++) if (data[i] !== pixels[i]) different++
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, previous)
+        gl.deleteFramebuffer(fb)
+      }
+      renderer.gl.initTexture(map)
+    }
+    return { bytes, uploads, different, gl: gl.getError() }
+  } finally {
+    gl.texSubImage2D = send
+    renderer.dispose()
   }
 }
