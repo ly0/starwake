@@ -25,7 +25,7 @@ import { observationTarget } from './flightcards.js'
 import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { herd, wildlife } from './tidekin.js'
-import { wilderness } from './arboretum.js'
+import { wilderness, forestShadowLayer } from './arboretum.js'
 import { suitMesh, dutyCamera, passengerMesh } from './marshal.js'
 import { waysideMesh } from './wayside.js'
 import { hallMesh } from './atrium.js'
@@ -238,6 +238,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   const hullLayer = 2
   light.shadow.camera.layers.enable(hullLayer)
+  light.shadow.camera.layers.enable(forestShadowLayer)
   let tilt = 0,
     look = 0,
     scale = 1

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import assert from 'node:assert/strict'
-import { bladeRows, standRows, standBounds, surveyViews } from '../web/woodline.js'
+import { bladeRows, freeRows, shadowGeometry, standRows, standBounds, surveyViews } from '../web/woodline.js'
 import { conifer } from '../web/evergreen.js'
 import { grassTuft, grassCell } from '../web/meadow.js'
 import { packStand } from '../web/standbuffer.js'
@@ -66,6 +66,9 @@ let tested = 0,
   cycles = 0,
   reset = 0
 const history = []
+let eyeDraws = 0,
+  sunDraws = 0,
+  bothDraws = 0
 for (const batch of data.layers) {
   if (batch.lod === 2) continue
   const geom = conifer({ terrain: 7 }, batch.lod, 0)
@@ -77,26 +80,55 @@ for (const batch of data.layers) {
   geom.setAttribute('upperRoot', attribute(batch.upper, 4))
   const bounds = batch.bounds.slice()
   const live = standRows(R, tree, batch, bounds)
+  const copy = shadowGeometry(geom)
+  assert.equal(copy.index, geom.index)
+  for (const [name, attr] of Object.entries(geom.attributes)) {
+    if (attr.isInstancedBufferAttribute) assert.equal(copy.getAttribute(name), undefined)
+    else assert.equal(copy.getAttribute(name), attr)
+  }
+  const caster = draw(copy, batch.count)
+  caster.castShadow = true
+  caster.instanceMatrix.array.set(batch.matrix)
+  caster.instanceColor.array.set(batch.color)
+  copy.setAttribute('lowerRoot', attribute(batch.lower, 3))
+  copy.setAttribute('upperRoot', attribute(batch.upper, 4))
+  const shadowBounds = batch.bounds.slice()
+  const shade = standRows(R, caster, batch, shadowBounds)
   const radii = standBounds(R, geom, batch)
   assert(radii.every((r) => Number.isFinite(r) && r > 22))
+  const tips = batch.lod === 0 ? conifer({ terrain: 7 }, 3, 0) : null
+  const centred = standBounds(R, geom, batch, tips, true)
+  assert(centred.every((r, i) => r > 0 && r < radii[i]))
+  const anchor = new T.Vector3()
   const positions = geom.attributes.position
   // Check every vertex in selected storms on the highest and lowest
   // supports. A trunk rooted on a blend of levels must also fit.
   for (let j = 0; j < 24; j++) {
     const instance = new T.Matrix4().fromArray(batch.matrix, j * 16)
     root.setFromMatrixPosition(instance)
+    anchor.set(0, 0.41, 0).applyMatrix4(instance)
     const heights = [...batch.lower.subarray(j * 3, j * 3 + 3), ...batch.upper.subarray(j * 4, j * 4 + 3)]
     const alt = Math.max(...heights.map((y) => Math.abs(y - root.y)))
     for (let k = 0; k < positions.count; k++) {
       post.fromBufferAttribute(positions, k).applyMatrix4(instance)
       assert(post.distanceTo(root) + alt < radii[j])
+      assert(post.distanceTo(anchor) + alt < centred[j])
+    }
+    if (tips) {
+      const vertices = tips.attributes.position
+      for (let k = 0; k < vertices.count; k++) {
+        post.fromBufferAttribute(vertices, k).applyMatrix4(instance)
+        assert(post.distanceTo(anchor) + alt < centred[j])
+      }
     }
   }
   for (let k = 0; k < 147; k++) {
     const v = view(k)
     const before = tree.instanceMatrix.version
     if (live(matrix, v)) reset++
-    const slots = []
+    const slots = [],
+      eye = [],
+      shadow = []
     for (let i = 0; i < batch.count; i++) {
       tested++
       disk.center.fromArray(batch.matrix, 16 * i + 12).applyMatrix4(matrix)
@@ -104,6 +136,9 @@ for (const batch of data.layers) {
       const visible = clip.intersectsSphere(disk)
       const sun = beam.shadow.getFrustum().intersectsSphere(disk)
       if (visible || sun) slots.push(i)
+      if (visible) eye.push(i)
+      if (sun) shadow.push(i)
+      if (visible && sun) bothDraws++
       if (sun && !visible) casts++
     }
     assert.equal(tree.count, slots.length)
@@ -121,11 +156,70 @@ for (const batch of data.layers) {
     cycles++
     history.push(tree.count)
     selected += tree.count
+    eyeDraws += eye.length
+    sunDraws += shadow.length
+    live(matrix, v, v.view)
+    shade(matrix, v, v.shadow)
+    assert.equal(live(matrix, v, v.view), false)
+    assert.equal(shade(matrix, v, v.shadow), false)
+    for (const [layer, indices, radii] of [
+      [tree, eye, bounds],
+      [caster, shadow, shadowBounds],
+    ]) {
+      assert.equal(layer.count, indices.length)
+      assert.equal(layer.visible, indices.length > 0)
+      for (const [j, index] of indices.entries()) {
+        same(layer.instanceMatrix, batch.matrix, j, index)
+        same(layer.instanceColor, batch.color, j, index)
+        same(layer.geometry.attributes.lowerRoot, batch.lower, j, index)
+        same(layer.geometry.attributes.upperRoot, batch.upper, j, index)
+        assert.equal(radii[j], batch.bounds[index])
+      }
+    }
   }
   live(matrix, null)
   assert.equal(tree.count, batch.count)
   assert.deepEqual(tree.instanceMatrix.array, batch.matrix)
   assert.deepEqual(bounds, batch.bounds)
+  // A new survey can fill only the sun list. Nothing has initialized
+  // its prefix yet, even if the selected indices start exactly at zero.
+  caster.instanceMatrix.array.fill(NaN)
+  caster.instanceColor.array.fill(NaN)
+  const sunlight = standRows(R, caster, batch, shadowBounds, 0, centred, true)
+  const miss = new T.Frustum()
+  for (const plane of miss.planes) plane.constant = -1e6
+  const v = view(0)
+  sunlight(matrix, v, miss)
+  assert.equal(caster.count, 0)
+  const entire = new T.Frustum()
+  for (const plane of entire.planes) plane.constant = 1e6
+  sunlight(matrix, v, entire)
+  assert.deepEqual(caster.instanceMatrix.array, batch.matrix)
+  assert.deepEqual(caster.instanceColor.array, batch.color)
+  for (let k = 0; k < 120; k++) {
+    const v = view(k)
+    sunlight(matrix, v, v.shadow)
+    let kept = 0
+    for (let j = 0; j < batch.count; j++) {
+      const instance = new T.Matrix4().fromArray(batch.matrix, 16 * j)
+      disk.center.set(0, 0.41, 0).applyMatrix4(instance).applyMatrix4(matrix)
+      disk.radius = centred[j]
+      if (!beam.shadow.getFrustum().intersectsSphere(disk)) continue
+      same(caster.instanceMatrix, batch.matrix, kept, j)
+      assert.equal(shadowBounds[kept++], batch.bounds[j])
+    }
+    assert.equal(caster.count, kept)
+  }
+  let disposed = false
+  copy.addEventListener('dispose', () => {
+    assert.equal(copy.index, null)
+    assert.deepEqual(Object.keys(copy.attributes).sort(), ['lowerRoot', 'upperRoot'])
+    disposed = true
+  })
+  freeRows(caster)
+  assert(disposed)
+  assert.equal(copy.index, geom.index)
+  assert.equal(copy.attributes.position, geom.attributes.position)
 }
 assert(
   casts > 100 &&
@@ -135,7 +229,10 @@ assert(
     selected > 0.029 * tested &&
     selected < 0.78 * tested,
 )
-console.log({ tested, casts, cycles, reset, selected })
+console.log({ tested, casts, cycles, reset, selected, eyeDraws, sunDraws, bothDraws })
+assert.equal(selected, eyeDraws + sunDraws - bothDraws)
+assert.equal(sunDraws - bothDraws, casts)
+assert(eyeDraws > bothDraws && bothDraws > 0)
 
 let fans = 0,
   kept = 0,

@@ -1,6 +1,6 @@
 # 在山口寻星
 
-[月弦谷夜航](http://127.0.0.1:8793/?yard=ringmoon&sky=night)　·　[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[光环下的月弦谷](oculus-397.md)
+[月弦谷夜航](http://127.0.0.1:8793/?yard=ringmoon&sky=night)　·　[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[在林下转身](understory-399.md)　·　[光环下的月弦谷](oculus-397.md)
 
 0.398.0　·　两侧的山墙遮住了大半个天空。停在月弦谷上方，把镜头交给寻星仪。从山脊背后升起的那段亮弧，属于天琴月 IV 的光环。
 

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { branchShadows } from './branchrange.js'
+import { freeRows } from './woodline.js'
 
 // Only the plants inside the volume of the nearest level need solid
 // twigs. The latest survey can be from before a turn. Test the same
@@ -25,8 +26,7 @@ export function nearCrown(geometry, wood, shadeMap) {
   const rows = []
   function allocate(capacity) {
     if (layer.instanceMatrix.count) {
-      layer.dispose()
-      geometry.dispose()
+      freeRows(layer)
     }
     const attr = (w) =>
       new T.InstancedBufferAttribute(new Float32Array(w * capacity), w).setUsage(T.DynamicDrawUsage)

@@ -5,11 +5,14 @@ import * as T from 'three'
 import { branchCount } from './branchrange.js'
 
 const dimensions = new WeakMap()
+// Centre tree bounds between the roots and the leader, as in branchShadows.
+const trunkCentre = 0.41
 function envelope(geometry) {
   if (dimensions.has(geometry)) return dimensions.get(geometry)
   const { position, spine, fragmentRoot } = geometry.attributes
   let radial = 0,
-    axial = 0
+    axial = 0,
+    offset = 0
   // Deformed vertices are on segments between these endpoints.
   for (const a of [position, spine, fragmentRoot]) {
     if (!a) continue
@@ -18,17 +21,49 @@ function envelope(geometry) {
         z = a.getZ(j)
       radial = Math.max(radial, x * x + z * z)
       axial = Math.max(axial, Math.abs(a.getY(j)))
+      offset = Math.max(offset, Math.abs(a.getY(j) - trunkCentre))
     }
   }
   // Full storm and twig flex in branchVisibility, in mesh units.
   const spread = Math.sqrt(radial) * (spine ? 1.032 : 1) + (spine ? 0.076 : 0)
-  const result = { side: spread * spread, up: axial * axial }
+  const result = { side: spread * spread, up: axial * axial, shifted: offset * offset }
   dimensions.set(geometry, result)
   return result
 }
 
-export function standBounds(radius, geometry, batch) {
-  const { side, up } = envelope(geometry)
+// The two passes share the tree's static vertices. Only transforms,
+// colour and the six hillside heights depend on the list of instances.
+export function shadowGeometry(source) {
+  const geometry = new T.BufferGeometry()
+  geometry.setIndex(source.index)
+  for (const [key, attribute] of Object.entries(source.attributes)) {
+    if (!attribute.isInstancedBufferAttribute) geometry.setAttribute(key, attribute)
+  }
+  return geometry
+}
+
+// On growth release only the old instance buffers. The other pass can
+// still be using every static attribute, including the index.
+export function freeRows(layer) {
+  layer.dispose()
+  const g = layer.geometry
+  const { index, attributes } = g
+  const { lowerRoot, upperRoot } = attributes
+  g.index = null
+  g.attributes = { lowerRoot, upperRoot }
+  try {
+    g.dispose()
+  } finally {
+    g.index = index
+    g.attributes = attributes
+  }
+}
+
+export function standBounds(radius, geometry, batch, twigs, centred = false) {
+  const trunk = envelope(geometry)
+  const crown = twigs ? envelope(twigs) : trunk
+  const side = Math.max(trunk.side, crown.side)
+  const up = centred ? Math.max(trunk.shifted, crown.shifted) : Math.max(trunk.up, crown.up)
   const { matrix: m, upper, lower, count } = batch
   const bounds = new Float32Array(count)
   for (let j = 0; j < count; j++) {
@@ -89,23 +124,31 @@ function gather(dst, source, indices, count) {
   dst.needsUpdate = true
 }
 
-export function standRows(radius, layer, batch, shadowBounds, range = 0) {
+export function standRows(radius, layer, batch, shadowBounds, range = 0, trunkBounds, empty = false) {
   const { matrix: m, count } = batch
   const source = { instanceMatrix: { array: m } }
   const sphere = new T.Sphere()
-  const radii = standBounds(radius, layer.geometry, batch)
+  const radii = trunkBounds || standBounds(radius, layer.geometry, batch)
   const indices = new Uint32Array(count)
   for (let i = 0; i < count; i++) indices[i] = i
-  let previous = count
-  return function trim(matrix, views) {
+  let previous = empty ? 0 : count
+  return function trim(matrix, views, single) {
     const end = range ? branchCount(source, count, range, matrix) : count
     let n = 0,
       changed = false
     for (let j = 0; j < end; j++) {
-      if (views && (!layer.castShadow || views.shadow)) {
-        sphere.center.fromArray(m, j * 16 + 12)
+      if (single || (views && (!layer.castShadow || views.shadow))) {
+        const i = j * 16
+        sphere.center.fromArray(m, i + 12)
+        if (trunkBounds) {
+          sphere.center.x += trunkCentre * m[i + 4]
+          sphere.center.y += trunkCentre * m[i + 5]
+          sphere.center.z += trunkCentre * m[i + 6]
+        }
         sphere.radius = radii[j]
-        if (
+        if (single) {
+          if (!single.intersectsSphere(sphere)) continue
+        } else if (
           !views.view.intersectsSphere(sphere) &&
           !(layer.castShadow && views.shadow.intersectsSphere(sphere))
         )

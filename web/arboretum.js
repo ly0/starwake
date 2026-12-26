@@ -6,7 +6,7 @@ import { frost } from './snowfall.js'
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
 import { branchShadows } from './branchrange.js'
-import { standRows, surveyViews } from './woodline.js'
+import { freeRows, shadowGeometry, standBounds, standRows, surveyViews } from './woodline.js'
 import { crownPlane, crownViews, faceCrown, crownVertex, sampleCrown } from './crownviews.js'
 import { nearCrown } from './closeboughs.js'
 import { conifer, treeBark } from './evergreen.js'
@@ -21,6 +21,8 @@ import { outcrop, stoneVertex, stoneDetail, weatherStone } from './outcrop.js'
 import { reach, vergeCeiling } from './stand.js'
 import { packStand, innerBranches, outerBranches } from './standbuffer.js'
 import { mountFields, mountBand, mountHeight } from './rockfoot.js'
+
+export const forestShadowLayer = 3
 
 function upload(attribute, values) {
   attribute.array.set(values)
@@ -331,79 +333,99 @@ export function wilderness(
       layer.count = 0
     }
     for (const batch of display.layers) {
-      const { key, kind, lod, count } = batch
-      const palm = island && kind === 1 && key % 10 >= 6
-      const timber = palm ? tropical : wood
-      const shadow = palm ? canopyShadow : shadeMap
-      let layer = table.get(key)
-      if (!layer) {
-        const geom =
-          kind === 1
-            ? lod === 2
-              ? crownPlane(key % 10)
-              : tree(lod, key % 10)
-            : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
-              outcrop(c, kind, lod, key % 10, understory?.models, coast?.models))
-        layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : timber) : stone, 0)
-        if (kind === 4) layer.name = geom.name || 'Mineral sample'
-        layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
-        layer.castShadow = kind === 1 ? lod < 2 : lod === 0
-        if (kind === 1 && lod < 2) {
-          layer.customDepthMaterial = shadow
-        }
-        layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
-        // Equal-depth transparent batches otherwise inherit creation
-        // order from the first survey. Keep each variety in the same
-        // slot between the ground (-2) and water (3) on every approach.
-        if (layer.material.transparent) layer.renderOrder = key / 1000
-        layer.frustumCulled = false
-        root.add(layer)
-        table.set(key, layer)
+      const envelope = install(batch, false)
+      if (batch.bounds) install(batch, true, envelope)
+    }
+  }
+  function install(batch, shade, envelope) {
+    const { key, kind, lod, count } = batch
+    // Negative keys reserve the second set of instance rows. Static
+    // geometry is shared, and both lists keep the original draw order.
+    const slot = shade ? -key - 1 : key
+    const palm = island && kind === 1 && key % 10 >= 6
+    const timber = palm ? tropical : wood
+    const shadow = palm ? canopyShadow : shadeMap
+    let layer = table.get(slot)
+    if (!layer) {
+      const geom = shade
+        ? shadowGeometry(table.get(key).geometry)
+        : kind === 1
+          ? lod === 2
+            ? crownPlane(key % 10)
+            : tree(lod, key % 10)
+          : ((kind === 4 ? deposits?.[key % 10]?.() : null) ??
+            outcrop(c, kind, lod, key % 10, understory?.models, coast?.models))
+      layer = new T.InstancedMesh(geom, kind === 1 ? (lod === 2 ? skyline : timber) : stone, 0)
+      if (kind === 4) layer.name = geom.name || 'Mineral sample'
+      layer.boundingSphere = new T.Sphere(new T.Vector3(), 1e6)
+      layer.castShadow = kind === 1 ? lod < 2 : lod === 0
+      if (kind === 1 && lod < 2) {
+        layer.customDepthMaterial = shadow
       }
-      if (count > layer.instanceMatrix.count) {
-        // Transparent groups at the same depth use mesh identity for
-        // their draw order. Grow the buffers without replacing the mesh.
-        if (layer.instanceMatrix.count) {
-          layer.dispose()
-          layer.geometry.dispose()
-        }
-        const size = Math.max(32, Math.ceil(count * 1.48))
-        const attribute = (n) =>
-          new T.InstancedBufferAttribute(new Float32Array(size * n), n).setUsage(T.DynamicDrawUsage)
-        layer.instanceMatrix = attribute(16)
-        layer.instanceColor = attribute(3)
-        layer.geometry.setAttribute('lowerRoot', attribute(3))
-        layer.geometry.setAttribute('upperRoot', attribute(4))
-        if (batch.bounds) bounds.set(layer, branchShadows(layer))
+      layer.receiveShadow = lod === 0 || (kind === 1 && lod === 1)
+      // Equal-depth transparent batches otherwise inherit creation
+      // order from the first survey. Keep each variety in the same
+      // slot between the ground (-2) and water (3) on every approach.
+      if (layer.material.transparent) layer.renderOrder = key / 1000
+      layer.frustumCulled = false
+      if (shade) layer.layers.set(forestShadowLayer)
+      root.add(layer)
+      table.set(slot, layer)
+    }
+    if (count > layer.instanceMatrix.count) {
+      // Transparent groups at the same depth use mesh identity for
+      // their draw order. Grow the buffers without replacing the mesh.
+      if (layer.instanceMatrix.count) {
+        freeRows(layer)
       }
-      layer.visible = true
-      layer.count = count
-      if (batch.bounds) {
-        bounds.get(layer).set(batch.bounds)
-      }
+      const size = Math.max(32, Math.ceil(count * 1.48))
+      const attribute = (n) =>
+        new T.InstancedBufferAttribute(new Float32Array(size * n), n).setUsage(T.DynamicDrawUsage)
+      layer.instanceMatrix = attribute(16)
+      layer.instanceColor = attribute(3)
+      layer.geometry.setAttribute('lowerRoot', attribute(3))
+      layer.geometry.setAttribute('upperRoot', attribute(4))
+      if (batch.bounds) bounds.set(layer, branchShadows(layer))
+    }
+    layer.visible = !shade
+    layer.count = shade ? 0 : count
+    // The shadow mesh first draws after culling. Avoid sending a whole
+    // woodland to the GPU for its initial frame.
+    if (batch.bounds) layer.castShadow = true
+    if (!shade) {
+      if (batch.bounds) bounds.get(layer).set(batch.bounds)
       upload(layer.geometry.attributes.lowerRoot, batch.lower)
       upload(layer.geometry.attributes.upperRoot, batch.upper)
       upload(layer.instanceMatrix, batch.matrix)
       upload(layer.instanceColor, batch.color)
-      if (kind === 1 && lod === 0) {
-        if (!crownlets.has(key)) {
-          const d = nearCrown(tree(3, key % 10), timber, shadow)
-          crownlets.set(key, d)
-          root.add(d.layer)
-        }
-        crownlets.get(key).align(layer, bounds.get(layer))
-      }
-      // A portrait is only two triangles and faces the camera.
-      // Sample deposits have their own observation range.
-      if (kind !== 4 && !(kind === 1 && lod === 2)) {
-        const range = batch.bounds ? (lod === 0 ? innerBranches : outerBranches) : 0
-        branches.push({
-          layer,
-          trim: standRows(c.R, layer, batch, bounds.get(layer), range),
-          twig: crownlets.get(key),
-        })
-      }
     }
+    if (kind === 1 && lod === 0) {
+      if (!crownlets.has(slot)) {
+        const geometry = shade ? shadowGeometry(crownlets.get(key).layer.geometry) : tree(3, key % 10)
+        const d = nearCrown(geometry, timber, shadow)
+        if (shade) d.layer.layers.set(forestShadowLayer)
+        crownlets.set(slot, d)
+        root.add(d.layer)
+      }
+      const twig = crownlets.get(slot)
+      twig.layer.castShadow = true
+      twig.align(layer, bounds.get(layer))
+    }
+    // A portrait is only two triangles and faces the camera.
+    // Sample deposits have their own observation range.
+    if (kind !== 4 && !(kind === 1 && lod === 2)) {
+      const range = batch.bounds ? (lod === 0 ? innerBranches : outerBranches) : 0
+      const twig = crownlets.get(slot)
+      if (batch.bounds) envelope ??= standBounds(c.R, layer.geometry, batch, twig?.layer.geometry, true)
+      branches.push({
+        layer,
+        trim: standRows(c.R, layer, batch, bounds.get(layer), range, envelope, shade),
+        twig,
+        tree: !!batch.bounds,
+        shade,
+      })
+    }
+    return envelope
   }
   function update(at, h, t, scope, camera, day, light) {
     clock.value = t || 0
@@ -422,11 +444,26 @@ export function wilderness(
     chartMatrix(root.matrix, c, at, origin, h)
     const views = project(root.matrix, camera, light)
     if (cover?.mesh.visible) cover.trim(root.matrix, camera, day, views)
-    for (const { layer, trim, twig } of branches) {
-      if (trim(root.matrix, views)) twig?.align(layer, bounds.get(layer))
+    // Standalone viewers without a shadow-only layer retain the union.
+    const separate =
+      views?.shadow &&
+      light.shadow.camera.layers.isEnabled(forestShadowLayer) &&
+      !camera.layers.isEnabled(forestShadowLayer)
+    for (const { layer, trim, twig, shade, tree } of branches) {
+      if (shade && !separate) {
+        layer.visible = false
+        if (twig) twig.layer.visible = false
+        continue
+      }
+      if (tree) {
+        layer.castShadow = shade || !separate
+        if (twig) twig.layer.castShadow = layer.castShadow
+      }
+      const pass = tree && separate ? (shade ? views.shadow : views.view) : null
+      if (trim(root.matrix, views, pass)) twig?.align(layer, bounds.get(layer))
+      twig?.update(root.matrix)
     }
     for (const [key, layer] of table) if (key >= 400 && key < 405) sampleRange(layer, root.matrix)
-    for (const d of crownlets.values()) d.update(root.matrix)
     root.matrixWorldNeedsUpdate = true
   }
   return {

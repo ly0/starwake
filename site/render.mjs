@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在山口寻星</h2><p>从月弦谷看向母行星。行星的光环在山峰后面，升高后能沿着环面寻找巨大的暗影。</p></div>${linkArrow(guide('azimuth-398'),'去月弦谷寻星')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在林下转身</h2><p>先从高处俯看林冠，再跟着幼麋穿过树影。转身时，镜头后面的树也能把影子投到面前的草地上。</p></div>${linkArrow(guide('understory-399'),'跟着幼麋进林')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
