@@ -1,0 +1,245 @@
+// Cull the camera draw in terrain-chart coordinates. Each 16x16 patch
+// contains both endpoints of the geomorph, the entire water displacement
+// and the additional shoreline posts. Keep the original triangle order
+// for the wet film, including the diagonal joins at finer grid levels.
+import * as T from 'three'
+import { half, line, stride, indices } from './heightfield.js'
+
+const span = 16
+const across = (line - 1) / span
+const blocks = across * across
+const cells = line - 1
+let regular
+
+function offset(rows, x, z) {
+  return rows ? rows[z * line + x] : 6 * (z * cells + x)
+}
+
+function scan(box, mesh, i, marked, wet, radius) {
+  const { vertices: a, faces, rows } = mesh
+  const left = (i % across) * span,
+    top = Math.floor(i / across) * span
+  let x0 = Infinity,
+    y0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity,
+    z1 = -Infinity
+  let low = 0,
+    high = 0
+  for (let z = top; z < top + span; z++) {
+    const end = offset(rows, left + span, z)
+    for (let k = offset(rows, left, z); k < end; k++) {
+      const v = faces[k]
+      if (marked[v] === i + 1) continue
+      marked[v] = i + 1
+      const p = v * stride
+      x0 = Math.min(x0, a[p], a[p + 10])
+      x1 = Math.max(x1, a[p], a[p + 10])
+      y0 = Math.min(y0, a[p + 1], a[p + 11])
+      y1 = Math.max(y1, a[p + 1], a[p + 11])
+      z0 = Math.min(z0, a[p + 2], a[p + 12])
+      z1 = Math.max(z1, a[p + 2], a[p + 12])
+      if (wet) {
+        low = Math.min(low, a[p + 3], a[p + 13])
+        high = Math.max(high, a[p + 3], a[p + 13])
+      }
+    }
+  }
+  // The water vertex subtracts a radial unit vector times interpolated
+  // ground height above water. Bound that vector over the entire box.
+  if (!Number.isFinite(x0 + y0 + z0 + x1 + y1 + z1 + high + low + radius)) return box.makeEmpty()
+  const depth = Math.max(high, -low)
+  const up = radius + y0
+  const sx = depth * (up > 0 ? Math.min(1, Math.max(-x0, x1) / up) : 1)
+  const sz = depth * (up > 0 ? Math.min(1, Math.max(-z0, z1) / up) : 1)
+  box.min.set(x0 - sx, y0 - (up > 0 ? high : depth), z0 - sz)
+  box.max.set(x1 + sx, y1 + (up > 0 ? -low : depth), z1 + sz)
+  // 0.42 m of swell plus a guard for rounded frame matrices on the
+  // outermost grids. A nonfinite source fails open in select().
+  box.expandByScalar(2 + Math.max(-x0, x1, -z0, z1, -y0, y1, depth) * 0.00001)
+}
+
+function stitch(out, source, mask) {
+  const { faces, rows } = source
+  let first = 0,
+    index = 0,
+    skip = true
+  for (let z = 0; z < cells; z++) {
+    const base = Math.floor(z / span) * across
+    for (let i = 0; i < across; i++) {
+      const visible = mask[base + i]
+      if (skip !== !!visible) continue
+      const p = offset(rows, i * span, z)
+      if (visible) first = p
+      else {
+        out.set(faces.subarray(first, p), index)
+        index += p - first
+      }
+      skip = !visible
+    }
+  }
+  if (!skip) {
+    const end = offset(rows, cells, cells - 1)
+    out.set(faces.subarray(first, end), index)
+    index += end - first
+  }
+  return index
+}
+
+export function screenSheet(geometry) {
+  const bounds = Array.from({ length: blocks }, () => new T.Box3())
+  const mask = new Uint8Array(blocks),
+    wanted = new Uint8Array(blocks)
+  let previousX, previousZ
+  let data,
+    marked,
+    screen,
+    next = blocks,
+    changed = true
+  function load({ vertices, faces, rows }) {
+    if (!faces) regular ??= indices()
+    data = { vertices, faces: faces || regular, rows }
+    changed = true
+    next = 0
+  }
+  function build(budget, radius, wet) {
+    if (!data || next === blocks || budget <= 0) return 0
+    const count = data.vertices.length / stride
+    if (!marked || marked.length < count) marked = new Uint8Array(count)
+    else if (!next) marked.fill(0)
+    const first = next,
+      end = Math.min(blocks, first + budget)
+    for (; next < end; next++) scan(bounds[next], data, next, marked, wet, radius)
+    return next - first
+  }
+  geometry.addEventListener('dispose', () => {
+    screen?.dispose()
+    screen = undefined
+    data = undefined
+    marked = undefined
+    next = blocks
+  })
+  function select(frustum, x, z, margin) {
+    if (!data || next < blocks || !geometry.index || geometry.drawRange.count === 0) return geometry
+    const hole = x != null
+    const left = hole ? half / 2 + x : 0,
+      top = hole ? half / 2 + z : 0
+    if (hole && (!Number.isInteger(left / span) || !Number.isInteger(top / span))) return geometry
+    let rejected = 0,
+      needed = 0,
+      missing = 0,
+      surplus = 0,
+      extra = 0
+    for (let i = 0; i < blocks; i++) {
+      const u = (i % across) * span,
+        v = Math.floor(i / across) * span
+      const active = !(hole && u >= left && u < left + half && v >= top && v < top + half)
+      const keep = active && (bounds[i].isEmpty() || frustum.intersectsBox(bounds[i]))
+      if (keep) {
+        needed++
+        if (!mask[i]) missing++
+      } else {
+        if (active) rejected++
+        if (mask[i]) surplus++
+      }
+      const ahead = margin && active && !keep && margin.intersectsBox(bounds[i])
+      wanted[i] = keep ? 1 : ahead ? 2 : 0
+      if (ahead) extra++
+    }
+    if (rejected < 8) return geometry
+    // The predicted field is only a hint. Always check coverage with
+    // the actual camera. A newly exposed cell, a fresh survey or a
+    // different hole for the finer level cannot reuse this index.
+    const budget = needed ? Math.max(4, Math.ceil(needed * 0.28)) : 0
+    if (
+      margin &&
+      screen &&
+      !changed &&
+      next === blocks &&
+      previousX === x &&
+      previousZ === z &&
+      !missing &&
+      surplus <= budget
+    )
+      return screen
+    previousX = x
+    previousZ = z
+    for (let i = 0; i < blocks; i++) {
+      const value = Number(wanted[i] === 1 || (wanted[i] === 2 && extra <= budget))
+      if (mask[i] !== value) {
+        mask[i] = value
+        changed = true
+      }
+    }
+    if (!screen) {
+      const index = geometry.index
+      screen = new T.BufferGeometry()
+      screen.attributes = geometry.attributes
+      screen.boundingSphere = geometry.boundingSphere
+      screen.setIndex(
+        new T.BufferAttribute(new index.array.constructor(index.count), 1).setUsage(T.DynamicDrawUsage),
+      )
+    }
+    if (changed) {
+      const index = screen.index
+      const count = stitch(index.array, data, mask)
+      index.clearUpdateRanges()
+      if (count) {
+        index.addUpdateRange(0, count)
+        index.needsUpdate = true
+      }
+      screen.setDrawRange(0, count)
+      changed = false
+    }
+    return screen
+  }
+  return { load, build, select }
+}
+
+// Bound CPU work while climbing or crossing many tile boundaries. Draw
+// unpruned geometry until the last patch is ready. The original mesh
+// remains active for hill shadows, sensing and worker updates.
+export function sightLines(root, tiles, radius) {
+  const clip = new T.Matrix4(),
+    frustum = new T.Frustum(),
+    margin = new T.Frustum(),
+    heading = new T.Vector3()
+  let cursor = 0
+  return function draw(renderer, scene, camera) {
+    if (!root.visible) return renderer.render(scene, camera)
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrix)
+    frustum.setFromProjectionMatrix(clip)
+    // Project the preceding look direction through the new camera.
+    // Extend the leading side by up to six frames of a steady pan.
+    // The row of W is the current forward axis in chart coordinates.
+    const m = clip.elements
+    for (let k = 0; k < 2; k++) {
+      const motion = heading.x * m[k] + heading.y * m[k + 4] + heading.z * m[k + 8]
+      const bias = Math.max(-0.24, Math.min(0.24, -3 * motion))
+      const scale = 1 / (1 + Math.abs(bias))
+      for (let i = 0; i < 16; i += 4) m[i + k] = (m[i + k] - m[i + 3] * bias) * scale
+    }
+    heading.set(m[3], m[7], m[11])
+    margin.setFromProjectionMatrix(clip)
+    let remaining = 48
+    for (let j = 0; j < tiles.length && remaining > 0; j++) {
+      const tile = tiles[cursor]
+      cursor = (cursor + 1) % tiles.length
+      remaining -= tile.limits.build(remaining, radius, !!tile.lake)
+    }
+    try {
+      for (const v of tiles) {
+        const shown = v.limits.select(frustum, v.left, v.top, margin)
+        v.stone.geometry = shown
+        if (v.lake) v.lake.geometry = shown
+      }
+      renderer.render(scene, camera)
+    } finally {
+      for (const v of tiles) {
+        v.stone.geometry = v.geometry
+        if (v.lake) v.lake.geometry = v.geometry
+      }
+    }
+  }
+}

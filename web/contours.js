@@ -16,6 +16,8 @@ import { reliefCeiling, groundLimit } from './aircolumn.js'
 import { landWindow } from './landwindow.js'
 import { uploadGround, shoreMesh } from './landreserve.js'
 
+import { screenSheet, sightLines } from './viewshed.js'
+
 const slices = [
   ['position', 3, 0],
   ['ground', 4, 3],
@@ -26,6 +28,7 @@ const slices = [
 ]
 function sheet() {
   const geometry = new T.BufferGeometry()
+  const limits = screenSheet(geometry)
   // Register the real layout at zero length. Three chooses a different
   // shader when position or normal is missing during orbital preflight.
   function bind(buffer) {
@@ -86,6 +89,7 @@ function sheet() {
       a.array = vertices
       update(a, used * stride)
     }
+    limits.load(draw)
   }
   function update(attribute, length) {
     attribute.clearUpdateRanges()
@@ -98,7 +102,7 @@ function sheet() {
     update(custom, length)
     return custom
   }
-  return { geometry, set, trim, show: () => geometry.setDrawRange(0, length) }
+  return { geometry, limits, set, trim, show: () => geometry.setDrawRange(0, length) }
 }
 export function rangeSheets(c, root, surface, water, uniforms, notify) {
   const patterns = new Map()
@@ -351,6 +355,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     return origin
   }
   return {
+    draw: sightLines(root, tiles, c.R),
     lastSheet: tiles.at(-1)?.lake,
     update,
     prefetch(at, h, track, rejoin = false) {

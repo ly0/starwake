@@ -875,7 +875,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       backdrop.polar?.render(gl, cam)
       lights?.update(gl)
       gl.render(sky, cam)
-      gl.render(scene, cam)
+      ring.draw(gl, scene, cam)
       clouds.paint(gl, cam, fine)
       // Keep near drops over the distant clouds while testing the ground and water depth.
       if (sprayVisible) gl.render(spray.scene, cam)
