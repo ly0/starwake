@@ -3,7 +3,7 @@
 // occlusion at the root and a lobe cast by the refracted sun at the lip.
 // Keep off-camera colonies so a turn does not erase their shadows.
 import * as T from 'three'
-import { reefSpan } from './reefscape.js'
+import { reefSpan, grassRadius, grassStride } from './reefscape.js'
 import { reefRadius } from './reefchart.js'
 import { smooth } from './geodesy.js'
 
@@ -13,21 +13,52 @@ const extent = 1024,
 // R8 stores 32 steps per metre. Only shallow water can carry breaking
 // waves here. Blend into the chart around the edge of each colony.
 export function reefImprint(data, f, dx, dz, age) {
-  if (f.depth > 6 || age <= 0) return
-  const u = dx + extent * 0.5 - 0.5,
-    v = dz + extent * 0.5 - 0.5
-  const r = f.size + 1.28,
+  floorStamp(data, f.depth, f.size, dx, dz, age)
+}
+function floorStamp(data, depth, size, dx, dz, age, width = extent) {
+  if (depth > 6 || age <= 0) return
+  const u = dx + width * 0.5 - 0.5,
+    v = dz + width * 0.5 - 0.5
+  const r = size + 1.28,
     outer = r + 1.6
   const low = Math.max(0, Math.ceil(u - outer)),
-    high = Math.min(extent - 1, Math.floor(u + outer))
-  const bottom = f.depth * 32 * age
-  for (let j = Math.max(0, Math.ceil(v - outer)); j <= Math.min(extent - 1, v + outer); j++) {
+    high = Math.min(width - 1, Math.floor(u + outer))
+  const bottom = depth * 32 * age
+  for (let j = Math.max(0, Math.ceil(v - outer)); j <= Math.min(width - 1, v + outer); j++) {
     for (let i = low; i <= high; i++) {
       const dist = (i - u) ** 2 + (j - v) ** 2
       const strength = 1 - smooth((dist - r * r) / (outer * outer - r * r))
-      const index = j * extent + i
+      const index = j * width + i
       data[index] = Math.max(data[index], Math.round(strength * bottom))
     }
+  }
+}
+
+// Neighbouring frames share the same one-metre grid. Once the patch
+// has opened, keep a small R8 stencil with its tile for the near field.
+// At the fading edge, round only after applying that frame's weight.
+function shadeFloor(data, tile, index, dx, dz, depth, size, age) {
+  if (depth > 6 || age <= 0) return
+  if (age < 1) return floorStamp(data, depth, size, dx, dz, age)
+  const row = Math.floor(dz),
+    col = Math.floor(dx)
+  const cache = (tile.ink ??= [])
+  let spot = cache[index]
+  if (!spot) {
+    // The extra half metre covers the fractional part of the root's
+    // position between pixel centres. Only full-weight stamps are reused.
+    const half = Math.ceil(size + 1.28 + 1.6 + 0.5)
+    const w = half * 2
+    const value = new Uint8Array(w * w)
+    floorStamp(value, depth, size, dx - col, dz - row, 1, w)
+    spot = cache[index] = { value, half }
+  }
+  // Full weight ends well inside the chart, so no clipping is needed.
+  const w = 2 * spot.half
+  let base = extent * (extent / 2 + row - spot.half) + extent / 2 + col - spot.half
+  let k = 0
+  for (let j = 0; j < w; j++, base += extent) {
+    for (let i = 0; i < w; i++) data[base + i] = Math.max(data[base + i], spot.value[k++])
   }
 }
 
@@ -160,6 +191,10 @@ export function seabedShade(link) {
         q.rows?.length > 0 &&
         ((q.i + 0.5) * reefSpan - x) ** 2 + ((q.k + 0.5) * reefSpan - z) ** 2 < (reefRadius + 85) ** 2
       if (q.near) count += q.rows.length
+      q.grassNear =
+        q.grass?.length > 0 &&
+        ((q.i + 0.5) * reefSpan - x) ** 2 + ((q.k + 0.5) * reefSpan - z) ** 2 < (grassRadius + 77) ** 2
+      if (q.grassNear) count += q.grass.length / grassStride
     }
     if (!count) {
       guide.z = 0
@@ -173,14 +208,15 @@ export function seabedShade(link) {
     let i = 0
     for (const q of tiles.values())
       if (q.near)
-        for (const a of q.rows) {
+        for (let j = 0; j < q.rows.length; j++) {
+          const a = q.rows[j]
           const dx = a.x - x,
             dz = a.z - z
           const d = Math.sqrt(dx * dx + dz * dz + (a.y - level) ** 2)
           const extent = reefRadius - 28 * a.depth - 36 * a.phase
           if (d >= extent) continue
           const opacity = smooth(q.age) * smooth((extent - d) / 87)
-          reefImprint(floor.data, a, dx, dz, opacity)
+          shadeFloor(floor.data, q, j, dx, dz, a.depth, a.size, opacity)
           data[i++] = dx
           data[i++] = dz
           data[i++] = a.size
@@ -190,6 +226,30 @@ export function seabedShade(link) {
           data[i++] = a.aspect
           data[i++] = opacity * (0.91 - 0.14 * (a.kind === 1))
         }
+    // A small, soft contact under each fan uses the existing R8 atlas.
+    // A permeable leaf must not become a solid obstacle to breaking waves.
+    for (const q of tiles.values()) {
+      if (!q.grassNear) continue
+      const v = q.grass
+      const gain = smooth(q.age)
+      for (let k = 0; k < v.length; k += grassStride) {
+        const dx = v[k] - x,
+          dz = v[k + 2] - z
+        const d = Math.sqrt(dx * dx + dz * dz + (v[k + 1] - level) ** 2)
+        const end = grassRadius - 8 * v[k + 4] - 13 * v[k + 7]
+        if (d >= end) continue
+        const amount = gain * smooth((end - d) / 53)
+        shadeFloor(floor.data, q, q.rows.length + k / grassStride, dx, dz, v[k + 4], v[k + 3] * 0.63, amount)
+        data[i++] = dx
+        data[i++] = dz
+        data[i++] = 0.27 + 0.35 * v[k + 3]
+        data[i++] = 0.54
+        data[i++] = 1
+        data[i++] = 0
+        data[i++] = 0.88
+        data[i++] = 0.46 * amount
+      }
+    }
     if (!i) {
       guide.z = 0
       link.bedInk.value = link.canopy.value

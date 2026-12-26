@@ -5,7 +5,8 @@ import { apparentShelf } from './waterlens.js'
 import * as T from 'three'
 import { seabedShade } from './reefshade.js'
 import { chartMatrix } from './underfoot.js'
-import { reefBounds, reefDatum, reefSpan } from './reefscape.js'
+import { grassBeds } from './seagrass.js'
+import { reefBounds, reefDatum, reefSpan, grassRadius, grassStride } from './reefscape.js'
 import { reefChart, reefRadius } from './reefchart.js'
 import { corallum, growthForms, profileOf, reefParents } from './corallum.js'
 import { smooth } from './geodesy.js'
@@ -243,6 +244,7 @@ export function livingReef(c, uniforms, gl) {
   const material = reefSkin(uniforms, true)
   const distant = reefSkin(uniforms, false)
   const shade = seabedShade(uniforms)
+  const plants = grassBeds(root, uniforms)
   const local = new T.Matrix4()
   const { layers, submit, dispose } = batches(root, material, distant)
   const vp = new T.Matrix4(),
@@ -281,9 +283,9 @@ export function livingReef(c, uniforms, gl) {
     let drawn = 0,
       settled = 0
     for (const entry of grid.tiles.values()) {
-      if (!entry.rows?.length) continue
+      if (!entry.rows?.length && !entry.grass?.length) continue
       entry.age = Math.min(1, entry.age + elapsed * 2.45)
-      settled += Math.floor(4 * entry.age) * entry.rows.length
+      settled += Math.floor(4 * entry.age) * (entry.rows.length + (entry.grass?.length ?? 0) / grassStride)
       const x = (entry.i + 0.5) * reefSpan,
         z = (entry.k + 0.5) * reefSpan
       const y = -6.5 - (x * x + z * z) / (2 * c.R)
@@ -295,6 +297,8 @@ export function livingReef(c, uniforms, gl) {
       )
         continue
       const start = smooth(entry.age)
+      if (entry.grass?.length && ball.center.distanceToSquared(eye) < (grassRadius + tileRadius) ** 2)
+        plants.select(entry.grass, eye, window, pixels, start)
       for (const item of entry.rows) {
         reefBounds(ball, item, uniforms.shelfView.value.z)
         if (!window.intersectsSphere(ball)) continue
@@ -315,6 +319,7 @@ export function livingReef(c, uniforms, gl) {
       }
     }
     submit()
+    drawn += plants.flush()
     root.visible = drawn > 0
     if (root.visible) shade.update(gl, grid.tiles, eye, settled, local.copy(root.matrix).invert(), day)
     else shade.clear()
@@ -327,6 +332,7 @@ export function livingReef(c, uniforms, gl) {
       closed = true
       tiles?.dispose()
       dispose()
+      plants.dispose()
       shade.dispose()
       material.dispose()
       distant.dispose()

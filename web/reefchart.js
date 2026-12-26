@@ -37,7 +37,8 @@ export function reefChart(
     stop()
     fallback = true
   }
-  function accept(entry, rows) {
+  function accept(entry, rows, grass) {
+    entry.grass = grass
     entry.rows = rows
     entry.age = 0
   }
@@ -55,7 +56,7 @@ export function reefChart(
         worker.onmessage = ({ data }) => {
           if (closed || fallback) return
           const entry = tiles.get(data.key)
-          if (entry && entry.serial === data.serial) accept(entry, data.rows)
+          if (entry && entry.serial === data.serial) accept(entry, data.rows, data.grass)
           if (data.tail) {
             clearTimeout(timeout)
             inFlight = false
@@ -107,7 +108,10 @@ export function reefChart(
     }
     if (fallback && queue.length) {
       const entry = queue.shift()
-      if (!entry.rows) accept(entry, plan.tile(entry.i, entry.k))
+      if (!entry.rows) {
+        const rows = plan.tile(entry.i, entry.k)
+        accept(entry, rows, plan.shoots(entry.i, entry.k, rows))
+      }
     }
     return { x, z, tiles }
   }

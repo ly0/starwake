@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>浪花退去后的湿沙</h2><p>把机腹镜头转向海滩，看看白沫经过碎石的那一刻。拖动两组对照图，看看先前横穿湿沙的青线消失在哪里。</p></div>${linkArrow(guide('swash-426'),'看浪花退去')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>珊瑚间的海草床</h2><p>在双峰山口上空开透水镜头。沿着沙底的绿纹找过去，等水流推开细长的叶片。</p></div>${linkArrow(guide('seagrass-427'),'去浅滩看海草')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -7,6 +7,8 @@ const { sin, cos, min, max, abs, imul, hypot, PI } = Math
 const unit = 10,
   side = 8
 export const reefSpan = side * unit
+export const grassStride = 8
+export const grassRadius = 226
 
 // Enclose the buried foot, the open crown and the virtual image raised
 // by a flat interface. The remaining margin covers the change of up
@@ -115,8 +117,68 @@ export function patchSurvey(c, port) {
       }
     return colonies
   }
+  // Sea grass spreads along short, curved runners in the sandy gaps.
+  // Use a separate random stream so an extra plant can never move a reef.
+  // Anchors are surveyed once. Wave motion only affects the live blades.
+  function shoots(i, k, colonies) {
+    const plants = []
+    for (let a = 0; a < side; a++)
+      for (let b = 0; b < side; b++) {
+        const s = i * side + a,
+          t = k * side + b
+        const rand = pattern(seed ^ 0x524797e5, s, t)
+        const x = (s + 0.06 + 0.88 * rand()) * unit,
+          z = (t + 0.06 + 0.88 * rand()) * unit
+        const drift =
+          sin(0.123 * x + 0.039 * z + phi + 1.47 * sin(0.081 * z)) + 0.71 * cos(0.091 * z - 0.024 * x + beta)
+        if (rand() > 0.13 + 0.7 * smooth(0.59 + 0.53 * drift)) continue
+        const floor = c.at(sample(x, z))
+        if (floor > -0.52 || floor < -9.2) continue
+        const yaw = phi + 0.57 * sin(0.029 * x - 0.044 * z) + 0.7 * (rand() - 0.5)
+        const u = cos(yaw),
+          v = sin(yaw)
+        const hue = rand(),
+          phase = rand(),
+          mass = 0.54 + 0.54 * rand()
+        const extent = 1.26 + 2.5 * rand(),
+          thicket = rand() ** 2
+        const n = 7 + Math.floor(rand() * 9 + 4 * mass + 13 * thicket)
+        // Short side runners divide occasionally. Edges are tapered
+        // toward isolated pairs, with brighter, younger leaves mixed in.
+        const fork = (rand() < 0.5 ? -1 : 1) * (0.6 + rand() * 0.92)
+        const spread = 0.27 + 0.57 * rand() + 0.38 * thicket
+        for (let j = 0; j < n; j++) {
+          const t = (2 * (j + rand())) / n - 1,
+            along = t * extent
+          const node = rand() < 0.41 + 0.06 * t
+          const cross =
+            0.53 * sin(phase * 2 * PI + along * 1.4) +
+            spread * (rand() + rand() - 1) +
+            (node ? fork * (0.61 + 0.73 * t) : 0)
+          const e = x + u * along - v * cross,
+            h = z + v * along + u * cross
+          let crowded = false
+          for (const q of colonies) {
+            if ((q.x - e) ** 2 + (q.z - h) ** 2 < (0.92 * q.size + 0.21) ** 2) {
+              crowded = true
+              break
+            }
+          }
+          if (crowded) continue
+          const at = sample(e, h),
+            depth = -c.at(at)
+          if (depth < 1.06 || depth > 8.6) continue
+          const wet = mass * (0.68 + 0.58 * rand()) * (1.15 - 0.29 * t * t) * (node ? 0.8 : 1)
+          const height = min(depth - 0.74, wet) * smooth((9 - depth) / 2.6)
+          if (height < 0.29) continue
+          const [px, py, pz] = localPoint(frame, R, at, -depth)
+          plants.push(px, py, pz, height, depth, rand() * 2 * PI, 0.73 * hue + 0.27 * rand(), rand())
+        }
+      }
+    return new Float32Array(plants)
+  }
   function where(at) {
     return localPoint(frame, R, at)
   }
-  return { tile, where }
+  return { tile, where, shoots }
 }
