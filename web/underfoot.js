@@ -21,6 +21,7 @@ import { bankFilm } from './thinwater.js'
 import { gravelSlopes } from './gravel.js'
 import { mountainMap, alpineDrainage } from './aretes.js'
 import { alpineRock } from './bedrock.js'
+import { sheeting } from './sheeting.js'
 import { playa } from './playa.js'
 import { brash, snowBed } from './brash.js'
 import { littoral } from './littoral.js'
@@ -249,6 +250,7 @@ vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
   return strength*vec3(top.x+ledge.x,ledge.y+cut.y,top.y+cut.x);
 }
 ${alpineRock}
+${sheeting}
 ${playa}
 ${brash}
 ${snowBed}
@@ -414,6 +416,9 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     float exposed=clamp(max(wall,.42*chalk),0.,1.);
     float lichens=ramp(.37+bed.y*.39+bed.w*.56+deposit.b*.44);
     Mineral veinsOfRock=stoneFaces(spot,cliff,n,exposed,lichens,observer);
+    #ifdef SHEETING
+      readSheets(veinsOfRock,spot,n,cliff,groundAxes,observer);
+    #endif
     float path=smoothstep(38.,54.,length(pathXZ));
     float detail=path*(1.-smoothstep(3660.,7520.,observer));
     #ifdef ARETES
@@ -753,6 +758,7 @@ function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   if (shared.icePole) m.defines.AURORAL_ICE = 1
   if (shared.alpineTiles) m.defines.BEDROCK = 1
+  if (shared.alpineTiles?.value.image.depth === 5) m.defines.SHEETING = 1
   if (shared.scarpMap) m.defines.ARETES = 1
   if (shared.siltColor) {
     m.defines.BANKS = 1

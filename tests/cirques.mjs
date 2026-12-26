@@ -17,7 +17,9 @@ assert.equal(
   createHash('sha256').update(maps).digest('hex'),
   '05b5c0f4d17f5a1e3a56637c0fe6df113582b66f77f4145df2c49b8cbf992d0c',
 )
+const sheeting = await readFile(new URL('../web/media/descent/sheeting.bin', import.meta.url))
 const { chart, routes } = await chartworld('cameraProof')
+assert.equal(chart.terrain, 7)
 const samples = [routes[60][11], routes[43][17], routes[43][32]]
 await game(
   async (pilot) => {
@@ -27,7 +29,9 @@ await game(
         performance
           .getEntriesByType('resource')
           .map((r) => new URL(r.name).pathname)
-          .filter((s) => s.endsWith('/cirques.js') || s.endsWith('/bedrock.bin')),
+          .filter(
+            (s) => s.endsWith('/cirques.js') || s.endsWith('/bedrock.bin') || s.endsWith('/sheeting.bin'),
+          ),
       ),
       [],
     )
@@ -41,7 +45,7 @@ await game(
         const ext = WebGL2RenderingContext.prototype
         const upload = ext.compressedTexSubImage3D
         ext.compressedTexSubImage3D = function (...args) {
-          if (args[0] === this.TEXTURE_2D_ARRAY && args[7] === 4)
+          if (args[0] === this.TEXTURE_2D_ARRAY && args[7] === 5)
             uploads.push([args[1], args[5], args[6], args[8], args[9].byteLength])
           return upload.apply(this, args)
         }
@@ -97,12 +101,12 @@ await game(
       assert.equal(info.uploads.length, 22)
       assert.equal(
         info.uploads.reduce((sum, r) => sum + r[4], 0),
-        maps.byteLength - 8,
+        maps.byteLength + sheeting.byteLength - 16,
       )
       for (const [level, x, y, , size] of info.uploads) {
         assert.equal(x, 1024 >> level)
         assert.equal(x, y)
-        assert.equal(size, 64 * Math.ceil(x / 4) ** 2)
+        assert.equal(size, 80 * Math.ceil(x / 4) ** 2)
       }
     }
     for (const [q, texture, w, h] of info.heights) {

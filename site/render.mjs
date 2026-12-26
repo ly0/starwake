@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从杉梢转向河湾</h2><p>朝西看杉梢，在树冠间找出谷口。沿平台原来的航向飞到河滩，看水底的砾石和对岸的树影。</p></div>${linkArrow(guide('viewshed-405'),'去看雾杉谷的河滩')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>飞过裂谷的岩壁</h2><p>东南面是岩壁，转向东边能看见谷底一湾蓝水。沿着水线，找侧光照亮的薄岩片。</p></div>${linkArrow(guide('sheeting-406'),'飞过山口')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

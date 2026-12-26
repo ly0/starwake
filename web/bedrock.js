@@ -2,10 +2,12 @@
 // Tools/bedrock.mjs packs independent banks of the same size. Keep the
 // tags distinct so an old or misrouted reply cannot become a new biome.
 import * as T from 'three'
+import { jointedStone } from './sheeting.js'
 const edge = 1024
 const groups = new Map()
 const volumes = {
   bedrock: 'SWBED001',
+  sheeting: 'SWJOINT1',
   shingle: 'SWBANK01',
   playa: 'SWPLAY01',
   brash: 'SWBRSH01',
@@ -22,9 +24,10 @@ export function materialLevels(data, name = 'bedrock') {
   // Boolean forms are accepted by older shoreline tools.
   if (typeof name === 'boolean') name = name ? 'shingle' : 'bedrock'
   const bank = name === 'shingle'
-  const layers = bank ? 2 : 4
+  const slab = name === 'sheeting'
+  const layers = slab ? 1 : bank ? 2 : 4
   const rind = name === 'rind'
-  const bytes = rind ? 2796424 : bank ? 5592520 : 11185032
+  const bytes = slab ? 2796264 : rind ? 2796424 : bank ? 5592520 : 11185032
   if (data.byteLength !== bytes || new TextDecoder().decode(data.slice(0, 8)) !== volumes[name])
     throw Error('山地材质文件损坏')
   let offset = 8
@@ -55,7 +58,14 @@ function load(name) {
   }
   return groups.get(name)
 }
-export const loadBedrock = () => load('bedrock')
+let granite
+export function loadBedrock(terrain) {
+  if (terrain !== 7) return load('bedrock')
+  return (granite ??= Promise.all([load('bedrock'), load('sheeting')]).then(([bed, extra]) => {
+    if (!bed || !extra) granite = undefined
+    return jointedStone([bed, extra])
+  }))
+}
 export const loadBanks = () => load('shingle')
 export const loadRind = () => load('rind')
 export const loadLittoral = () => load('littoral')
@@ -81,8 +91,10 @@ export function bindBedrock(renderer, bundle, shore) {
     t.needsUpdate = true
     return t
   }
-  const albedo = texture(bundle[0], T.RGBA_S3TC_DXT5_Format)
-  const slope = texture(bundle[1], T.RED_GREEN_RGTC2_Format)
+  const width = bundle[0][0].width
+  const depth = bundle[0][0].data.length / (width * width)
+  const albedo = texture(bundle[0], T.RGBA_S3TC_DXT5_Format, depth)
+  const slope = texture(bundle[1], T.RED_GREEN_RGTC2_Format, depth)
   const uniforms = { alpineTiles: { value: albedo }, alpineSlope: { value: slope }, alpineFine: { value: 0 } }
   if (shore) {
     // BC3 and BC5 each use exactly one byte per texel in level zero.

@@ -99,7 +99,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         )
       : null,
     wooded
-      ? loadBedrock()
+      ? loadBedrock(c.terrain)
       : c.solid && c.terrain === 5
         ? loadPlaya()
         : c.solid && c.terrain === 3
