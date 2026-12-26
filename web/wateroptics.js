@@ -189,6 +189,24 @@ fn shoot(o:vec3f,d:vec3f,span:f32,under:bool,accurate:bool)->vec4f{
       let tolerance=.31+.026*high+.0015*q.z;
       let same=bed-top<max(.009,.000003*top);
       let found=select(same,!same,under);
+      // Keep a ray at a submerged depth step in the refracted image.
+      // Falling back to the original pixel would add a second outline.
+      if(under && accurate && f.shoal.y>.001 && found && span<21. && q.z<558.){
+        let edge=clearEdge(q.xy/f.extent.xy);
+        if(margin<tolerance*.33){return vec4f(q.xy,high,edge);}
+        let outer=project(o+d*low);
+        let index=vec2i(outer.xy);
+        let rear=floorAt(index);
+        let water=depthAt(index);
+        if(rear>water+max(.009,.000003*water) && rear<water+83. && rear>=bed){
+          // At a silhouette the floor jumps from bed to branch. Retain
+          // partial coverage on both sides of that pair of texel centres.
+          let around=clamp(margin/max(.0001,margin+rear-outer.z),0.,1.);
+          let coverage=smoothstep(.12,.88,around);
+          let sample=mix(vec2f(p),vec2f(index),coverage)+.5;
+          return vec4f(sample,mix(high,low,coverage),edge);
+        }
+      }
       if(found&&margin<=tolerance*1.7){
         let edge=clearEdge(q.xy/f.extent.xy);
         let weight=edge*(1.-smoothstep(tolerance*.35,tolerance*1.7,margin));
@@ -474,7 +492,13 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   // gives different ray lengths. Normalising would lose the grade.
   let contactNormal=radial-current*vec3f(river.rise.x,0.,river.rise.y);
   let incidence=clamp(dot(-v,contactNormal),.027,1.35);
-  let depth=gap*length(line)*incidence;
+  // Undo the vertical compression of the virtual seabed for absorption
+  // and caustics. The ray still travels in metres through physical water.
+  let k=clamp(.75*incidence*inverseSqrt(.4375+.5625*incidence*incidence),.26,.75);
+  let bending=f.shoal.y*(1.-smoothstep(440.,940.,dist))*(1.-current);
+  let flatten=mix(1.,k,bending);
+  let visibleDepth=gap*length(line)*incidence;
+  let depth=visibleDepth/flatten;
   let light=f.sun.xyz;
   let sun=smoothstep(-.017,.17,light.y);
   let lit=clamp(max(raw.g,raw.b)*1.89,.33,1.);
@@ -503,21 +527,36 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
       mirror=mix(mirror,scene,hit.w*(1.-smoothstep(1560.,2800.,dist)));
     }
   }
+  // The ellipsoid follows the real dive. Undo the compression of the
+  // apparent image before testing it. Keep the calm layer around the
+  // swimmer in the same space as the rest of the shallows.
+  let swimmerRay=normalize(vec3f(v.x,v.y/flatten,v.z));
   var passage=vec2f(0.);
   if(dist<277. && f.shoal.x>.5){
      let small=ripple(m.xz*.544+sea.xy*.077+vec2f(.047,-.064)*t);
-     passage=swimming(at,v,grain.xy,small.x,t);
+     passage=swimming(at,swimmerRay,grain.xy,small.x,t);
   }
   let calm=passage.x*(.61+.39*smoothstep(0.,.36,f.pole.w));
-  let through=normalize(mix(refract(v,n,.75),v,.987*calm));
+  let through=normalize(mix(refract(v,n,.75),swimmerRay,.987*calm));
   var travel=depth/max(.111,-dot(through,radial));
   var spot=fetchColor(bedColour,screen);
   if(travel<45.&&dist<1750.){
-    let hit=shoot(o,through,travel,true,accurate);
+    let virtualDirection=through+vec3f(0.,(flatten-1.)*through.y,0.);
+    let hit=shoot(o,virtualDirection,travel,true,accurate);
     let weight=hit.w*(1.-smoothstep(28.,45.,travel))*(1.-smoothstep(1150.,1750.,dist));
     if(weight>.001){
       travel=mix(travel,hit.z,weight);
-      spot=mix(spot,fetchColor(bedColour,hit.xy),weight);
+      var transmitted=fetchColor(bedColour,hit.xy);
+      if (bending>.015 && accurate && dist<770.){
+        // A subpixel footprint attenuates one-frame pinpricks between
+        // branches without masking the outline of a large formation.
+        let dx=vec2f(.55,.24);
+        let dy=vec2f(-dx.y,dx.x);
+        let cone=.25*(fetchColor(bedColour,hit.xy-dx)+fetchColor(bedColour,hit.xy+dx)
+                     +fetchColor(bedColour,hit.xy-dy)+fetchColor(bedColour,hit.xy+dy));
+        transmitted=mix(transmitted,cone,.58*bending);
+      }
+      spot=mix(spot,transmitted,weight);
     }
   }
   let vertical=travel*max(.111,-dot(through,radial));
@@ -531,7 +570,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let ocean=mix(vec3f(.0025,.047,.083),vec3f(.029,.306,.235),teal);
   let glacial=mix(vec3f(.003,.036,.049),vec3f(.025,.193,.152),exp(-vertical*.158));
   let scatter=mix(ocean,glacial,current);
-  let transmission=exp(-vec3f(.335,.129,.089)*travel*(1.-.716*observe));
+  let clearWater=(1.-smoothstep(7.,22.,vertical))*bending;
+  let attenuation=mix(vec3f(.335,.129,.089),vec3f(.255,.110,.077),clearWater);
+  let transmission=exp(-attenuation*travel*(1.-.716*observe));
   let internal=mix(scatter*sky*(.35+.65*lit),max(spot,vec3f(0.)),transmission);
   var rgb=mix(internal,mirror*1.21,fresnel);
   // Isotropic GGX distribution with a filtered roughness for long views.
@@ -543,16 +584,26 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let distribution=alpha*alpha/(3.14159*root*root);
   let specular=distribution*fresnel*noL*bright/(.192+2.1*noV);
   rgb+=sunColor*specular/(1.+.74*specular);
-  // Shallow foam is broken by each wave, fading towards the open lake.
-  let breaker=sin(depth*4.1-t*2.3+a.y*3.9+sea.z*17.);
-  let surge=depth-1.52*sea.z-.29*breaker;
+  // A colony intercepts transmitted light, but a wave breaks over the
+  // underlying shelf. Fade the estimate where colonies meet wet sand.
+  var surfDepth=mix(depth,vertical,bending);
+  if(f.shoal.z>0. && bending>.001 && surfDepth<3.73){
+     let coord=vec4f(at,1.);
+     let disk=vec2f(dot(f.valves[0],coord),dot(f.valves[1],coord))*f.shoal.z;
+     if(max(abs(disk.x),abs(disk.y))<.499){
+       let base=textureSampleLevel(basalt,wrap,disk+.5,0,0.).r*(255./32.);
+       surfDepth=mix(surfDepth,max(base,surfDepth),bending*smoothstep(.25,.55,surfDepth));
+     }
+  }
+  let breaker=sin(surfDepth*4.1-t*2.3+a.y*3.9+sea.z*17.);
+  let surge=surfDepth-1.52*sea.z-.29*breaker;
   let runup=1.-smoothstep(.17,1.32+1.6*(a.x-.5),surge);
   let bubbles=ripple(m.xz*vec2f(.625,.8125)+sea.xy*.12+vec2f(.12,-.14)*t);
   let foamPattern=.44*grain.x+.41*b.y+.39*(bubbles.x-.5)+.29*a.y-.14*sea.w;
   let wash=runup*smoothstep(.586,.806,foamPattern);
   var lather=wash*(.47+.29*current);
-  if(f.planet.z==0.&&depth<3.73&&dist<1350.&&current<1.){
-    let lace=swash(m,t,spacing,depth,sea,a,b,grain);
+  if(f.planet.z==0.&&surfDepth<3.73&&dist<1350.&&current<1.){
+    let lace=swash(m,t,spacing,surfDepth,sea,a,b,grain);
     lather=mix(lace,lather,max(current,smoothstep(639.,1350.,dist)));
   }
   var edge=1.;

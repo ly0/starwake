@@ -1,3 +1,4 @@
+import { apparentShelf } from './waterlens.js'
 import * as T from 'three'
 import { gravel } from './gravel.js'
 
@@ -52,6 +53,7 @@ export function iridescence(name, pigment, life, sky) {
       finish=traits;
     `,
       )
+    if (name === 'pennant' || name === 'baleen') apparentShelf(s, sky)
     s.fragmentShader = interfaceCode + s.fragmentShader
     s.fragmentShader = s.fragmentShader
       .replace('#include <color_fragment>', pigment)

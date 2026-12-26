@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>把观察镜对准山口</h2><p>登陆艇悬停在海峡上空，观察镜朝着山口，准星落在岩壁和草坡相接的地方。</p></div>${linkArrow(guide('seamark-423'),'从航图去看海崖')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>羽鲸湾的浅水珊瑚</h2><p>浪花退去后，靠近礁石的沙地上露出一串金色圆盘。再把镜头推近，圆盘旁边还有一丛浅紫色的枝杈。</p></div>${linkArrow(guide('lagoon-424'),'从岛边找珊瑚')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

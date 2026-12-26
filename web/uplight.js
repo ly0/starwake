@@ -156,6 +156,19 @@ export async function uplight(renderer, c, onFailure, surface) {
       settleDust(device, c),
     ])
     if (closed) return null
+    // Basalt plates and their vent frame are used only by lava worlds.
+    // On an ocean world the same texture slot carries one layer of shelf
+    // depths. Reuse two vent vectors for the local X and Z transforms.
+    const shelf = c.terrain === 0 && surface?.material.uniforms.reefFloor?.value
+    const shelfDepth =
+      shelf &&
+      device.createTexture({
+        label: 'Coastal bed under the reef',
+        size: [shelf.extent, shelf.extent],
+        format: 'r8unorm',
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      })
+    let floorVersion = 0
     const currents = uploadCurrent(device, surface?.currentMap)
     const profile = flowTable(c.chart)
     const channels = device.createBuffer({
@@ -167,7 +180,9 @@ export async function uplight(renderer, c, onFailure, surface) {
     const mist = uploadMist(device, c.seed)
     const froth = c.terrain === 0 || surface?.currentMap ? uploadFroth(device, c.seed) : mist
     const basin = sandSheet(device, c)
-    const plates = meltTexture(device, surface?.plates)
+    const plates = shelfDepth
+      ? shelfDepth.createView({ dimension: '2d-array' })
+      : meltTexture(device, surface?.plates)
     const wind = device.createSampler({
       addressModeU: 'repeat',
       addressModeV: 'repeat',
@@ -346,6 +361,27 @@ export async function uplight(renderer, c, onFailure, surface) {
         if (U.fissures) frame.set(U.fissures.value, 128)
         const count = U.schoolCount?.value || 0
         frame[160] = count
+        frame[162] = 0
+        if (complete && shelfDepth && shelf.guide.z > 0) {
+          if (floorVersion !== shelf.version) {
+            device.queue.writeTexture({ texture: shelfDepth }, shelf.data, { bytesPerRow: shelf.extent }, [
+              shelf.extent,
+              shelf.extent,
+            ])
+            floorVersion = shelf.version
+          }
+          const e = shelf.space.elements
+          frame[128] = e[0]
+          frame[129] = e[4]
+          frame[130] = e[8]
+          frame[131] = e[12] - shelf.guide.x
+          frame[132] = e[2]
+          frame[133] = e[6]
+          frame[134] = e[10]
+          frame[135] = e[14] - shelf.guide.y
+          frame[162] = 1 / shelf.extent
+        }
+        frame[161] = complete ? (surface.material.uniforms.shelfView?.value.z ?? 0) : 0
         for (let i = 0; i < count; i++) {
           U.swimmerLines.value[i].toArray(frame, 164 + 8 * i)
           U.swimmerStrokes.value[i].toArray(frame, 168 + 8 * i)

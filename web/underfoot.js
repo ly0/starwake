@@ -1,3 +1,4 @@
+import { apparentShelf } from './waterlens.js'
 import { swimmers } from './swimwake.js'
 import { powderField } from './snowpack.js'
 import { apronOptics } from './rainmirror.js'
@@ -221,6 +222,9 @@ float rainWaves(vec2 local,float seconds,float strength,float footprint){
 const strata = `
 #ifdef BANKS
 uniform highp sampler2DArray siltColor,siltSlope;
+#ifdef LITTORAL
+uniform vec3 bedCentre;
+#endif
 #endif
 ${aerialRock}
 ${alpineDrainage}
@@ -510,6 +514,16 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
           bar*=1.+.048*ripple*dune*trail+.236*bend.y+.102*bend.x;
           gritRough=cover.rough;
        }
+       if(bedCentre.z>0. && h<0.){
+          vec2 bedUV=(pathXZ-bedCentre.xy)*bedCentre.z+.5;
+          float edge=max(abs(bedUV.x-.5),abs(bedUV.y-.5));
+          if(edge<.5){
+             bedUV.x=(1.+2.*bedUV.x)/3.;
+             float shelter=textureLod(canopy,bedUV,0.).r;
+             float contact=smoothstep(.08,.82,-h)*shelter*(1.-smoothstep(.45,.5,edge));
+             bar*=1.-vec3(.874,.81,.758)*contact;
+          }
+       }
        float mineral=smoothstep(-11.,4.,h);
        pigment=mix(pigment,bar*(.849+.283*longWave+.128*(mineral-.58)),shoreWeight);
        rough=mix(rough,mix(.56,.982,gritRough),shoreWeight);
@@ -701,7 +715,14 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   #ifdef CAPES
     islandFaces(pigment,scanned,rough,n,groundAxes,h,length(vViewPosition),line,joint,veins,w,longWave);
   #endif
-  float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
+  vec2 treeUV=patchUv;
+  #ifdef LITTORAL
+    if(bedCentre.z>0.){
+      // Exact texel centres in the unscaled 1024-square contact tile.
+      treeUV=clamp(treeUV,.5/1024.,1.-.5/1024.)*vec2(1./3.,.5);
+    }
+  #endif
+  float floorDirt=texture2D(canopy,treeUV).r*shadeStrength;
   float diffuseSky=depositWeight*smoothstep(flurry.x-131.,flurry.x+103.,h);
   float contact=1.-floorDirt*(1.08-.52*diffuseSky)*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
   pigment*=max(.33,contact);
@@ -765,6 +786,7 @@ const perturb = `
   vec3 bump=slope-normal*dot(normal,slope);
   normal=normalize(normal-1.81*bump*(1.-puddle*.84)*(1.-.67*smoothstep(110.,840.,length(vViewPosition))));
 `
+
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
   if (shared.puddleMatrix) m.defines.APRON_REFLECTIONS = 1
@@ -780,6 +802,7 @@ function bedMaterial(shared) {
   m.onBeforeCompile = (s) => {
     fadeSunShadow(s)
     Object.assign(s.uniforms, shared)
+    if (shared.bedInk && m.defines.LITTORAL) s.uniforms.canopy = shared.bedInk
     s.vertexShader =
       stoneVertex +
       s.vertexShader
@@ -810,6 +833,7 @@ function bedMaterial(shared) {
        bed=mix(ground,parentBed,collapse);
     `,
         )
+    apparentShelf(s,shared)
     s.fragmentShader = common + 'varying vec2 patchUv,pathXZ;varying vec3 trueNormal;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader
       .replace('void main() {', strata + '\nvoid main() {')
@@ -1084,7 +1108,7 @@ vec4 river(vec3 w,out vec4 obstruction){
    return vec4(knot.w,side,rapid,tail*span);
 }
 ${bankFilm}
-uniform float filmOpacity,observingDepth;
+uniform float filmOpacity,observingDepth,coastGlass;
 ${swimmers}
 uniform vec4 jets[12],jetWater[3];
 uniform int jetCount;
@@ -1242,6 +1266,17 @@ void main(){
       float lightPass=sunOnSlope(daylight.y)*throughCloud();
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
+      if(coastGlass>.001 && dist<590. && h<19.){
+         // Approximate single transmission using the depth of the wet
+         // triangle and the refracted path length. Leave the crest, sun
+         // disk and grazing reflection in the foreground.
+         float down=ramp(dot(-ray,n));
+         float path=max(0.,h)*inversesqrt(.4375+.5625*down*down);
+         float pass=exp(-.094*path)*(1.-smoothstep(10.,19.,path));
+         pass*=(1.-smoothstep(315.,590.,dist))*smoothstep(.025,.24,-ray.y);
+         float film=ramp(.96*foam+lightPass*spec+.89*f);
+         thin*=1.-.916*coastGlass*pass*(1.-film)*(1.-flow.w);
+      }
    }
    float meter=sqrt(length(dFdx(eyeDiff))*length(dFdy(eyeDiff)));
    if(storm.x>.001){
@@ -1300,6 +1335,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   const coast = c.solid && c.terrain === 0 ? capeMaps(c) : null
   const shared = {
     ...coast?.uniforms,
+    ...(coast && { shelfView:{value:new T.Vector3()}, bedCentre: { value: new T.Vector3() }, bedInk: { value: texture } }),
     ...(alpine && { scarpMap: { value: alpine }, ridgeOffset: { value: new T.Vector2() } }),
     crew: { value: apron },
     streamMap: { value: profiles },
@@ -1329,6 +1365,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     formerWeight: { value: 0 },
     bedOffset: { value: new T.Vector3() },
     filmOpacity: { value: 1 },
+    coastGlass: { value: 0 },
     outerRange: { value: 1 },
     observingDepth: { value: 0 },
   }

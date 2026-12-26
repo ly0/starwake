@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { fieldPrograms } from './fieldprograms.js'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
+import { livingReef } from './patchreef.js'
 import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
 import { loadThicket, loadRubble, loadSkerries } from './thicket.js'
@@ -192,8 +193,12 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     await currentMap,
     land.assemble,
   )
+  const shelf = ring.surface?.material.uniforms.shelfView
+  if (shelf) U.shelfView = shelf
+  const reef = livingReef(c, ring.surface?.material.uniforms, gl)
+  if (reef) scene.add(reef.root)
   const clouds = cloudPass(veil, backdrop.cloud, U, ring.ridge)
-  if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
+  if ((c.channels || shelf) && ring.surface) land.waterTable(ring.surface.material.uniforms)
   const falls = outfall(c, U, ring.shade, chartMatrix, ring.surface)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)
   scene.add(ring.root)
@@ -309,6 +314,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return Promise.all([
       gl.compileAsync(ring.root, cam, scene),
       gl.compileAsync(land.root, cam, scene),
+      reef && gl.compileAsync(reef.root, cam, scene),
       spray && gl.compileAsync(spray.scene, cam),
       falls && gl.compileAsync(falls.scene, cam),
     ])
@@ -860,6 +866,15 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day, light)
+    if (shelf) {
+      // Both renderers share the virtual image. While WebGPU warms up
+      // (or if it is unavailable) let the WebGL film transmit that image.
+      const eye = U.heightEye.value
+      const weight = fine && !follow && eye < 940 ? smooth(eye / 1.7) : 0
+      shelf.value.set(eye, 0.5 / c.R, weight)
+      ring.surface.material.uniforms.coastGlass.value = weight * (1 - blend)
+    }
+    reef?.update(a, h, cam, fine, t, canvas.height, day)
     const tracing = probe?.update(state, a, h, canvas, dt, first, subject > 0)
     effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic)
     if (deferredSurface && (previewDraws >= 2 || h <= reliefCeiling)) {
@@ -964,6 +979,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       effects.dispose()
       station?.dispose()
       land.dispose()
+      reef?.dispose()
       sedimentFlow?.dispose()
       boiling?.dispose()
       reflection?.dispose()

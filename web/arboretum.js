@@ -1,3 +1,4 @@
+import { apparentShelf } from './waterlens.js'
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
 import { canopyLight } from './canopylight.js'
@@ -199,6 +200,7 @@ function stoneLayer(
       )
     if (!wood) s.uniforms.chips = { value: gravel() }
     placeLayer(s, c, center, clearScope, wood, distant, clock)
+    if (!wood && clock.shore) apparentShelf(s, clock.waterTable)
     if (wood) {
       s.fragmentShader = s.fragmentShader
         .replace(
