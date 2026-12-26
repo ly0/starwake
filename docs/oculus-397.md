@@ -1,6 +1,6 @@
 # 光环下的月弦谷
 
-[进入月弦谷](http://127.0.0.1:8793/?yard=ringmoon)　·　[黄昏着陆](http://127.0.0.1:8793/?yard=ringmoon&sky=dusk)　·　[夜航看环影](http://127.0.0.1:8793/?yard=ringmoon&sky=night)　·　[冰原上空的两种月相](moonrise-396.md)
+[进入月弦谷](http://127.0.0.1:8793/?yard=ringmoon)　·　[黄昏着陆](http://127.0.0.1:8793/?yard=ringmoon&sky=dusk)　·　[夜航看环影](http://127.0.0.1:8793/?yard=ringmoon&sky=night)　·　[在山口寻星](azimuth-398.md)　·　[冰原上空的两种月相](moonrise-396.md)
 
 0.397.0　·　在天琴月 IV 的第一颗卫星上，谷口的两片山崖恰好框住了母行星。停在平台上方，光环的一头藏在右侧山坡后面。往上飞一小段，整圈光环就露出来了。
 

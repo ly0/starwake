@@ -1,3 +1,4 @@
+import { skyLink, skyMenu, skyPanel } from './skyguide.js'
 import { roadStops, coachStages } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { combScale, coreTarget, fieldNotes, fieldSubject } from './specimen.js'
@@ -56,8 +57,10 @@ export function controls(plan) {
    <div class="da-camera">
     <div class="da-readout"><b><small>镜头</small><span data-read="azimuth"></span></b><span data-read="pitch"></span><small>地表</small><span data-read="slant"></span></div>
     <div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
-    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}</div>
+    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}${action('skyMenu', '寻星', 'planet', 'F3')}</div>
+    ${skyLink}
    </div>
+   ${skyMenu}
  </div>
  <div class="da-tele">
  <div class="da-tag"><b>${vesselName}</b><small data-read="link"></small></div>
@@ -406,6 +409,7 @@ export function landingHUD(box, plan) {
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
+  const sky = skyPanel(optics)
   const aperture = btn('aperture')
   const followLens = btn('frame'),
     place = btn('place')
@@ -413,6 +417,7 @@ export function landingHUD(box, plan) {
     lastHold
   function readCamera(view, t, waiting, automatic) {
     const aim = view.opticReading?.()
+    sky.draw(view, aim, t)
     if (!aim) {
       if (!optics.hidden) optics.hidden = true
       nextRead = 0
@@ -452,7 +457,8 @@ export function landingHUD(box, plan) {
       const hit = !waiting && view.soundLens()
       put('slant', waiting ? '更新中' : hit ? range(hit.range) : '—')
       const behind = aim.tracking && hit && hit.range + max(3, aim.distance * 0.002) < aim.distance
-      put('masked', behind ? '地形遮挡' : '')
+      const ridge = hit && aim.tracked && !aim.tracked.slewing
+      put('masked', behind || ridge ? '地形遮挡' : '')
       if (place.disabled !== !hit) place.disabled = !hit
       nextRead = waiting ? 0 : t + 0.123
     }
@@ -793,6 +799,7 @@ export function landingHUD(box, plan) {
   return {
     update,
     dispose,
+    sky,
     pick(clientX, clientY) {
       if (!hits.length) return
       const rect = scope.getBoundingClientRect()

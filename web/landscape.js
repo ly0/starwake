@@ -58,6 +58,7 @@ import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
 import { cloudPass } from './billow.js'
 import { primaryField } from './distant.js'
+import { candidates, acquire, pointOrb } from './skyfinder.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
@@ -403,6 +404,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       return true
     }
     if (!pointLens(optic, lastAt, lastAt.height + cam.position.y, c.R)) return false
+    optic.aim = undefined
     optic.tracking = true
     return true
   }
@@ -415,7 +417,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function drag(x, y) {
     if (optic) {
-      if (x || y) optic.tracking = false
+      if (x || y) {
+        optic.tracking = false
+        optic.aim = undefined
+      }
       optic.yaw += x / optic.power
       optic.tilt = pitchStop(optic.tilt + y / optic.power)
       return
@@ -675,6 +680,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           distance = selected.range
         } else optic.tracking = false
       }
+      const tracked = pointOrb(optic, assets.family, a, h + y, c.R, state.yaw, t)
       const heading = state.yaw + optic.yaw,
         run = Math.cos(optic.tilt)
       optic.reading = {
@@ -685,6 +691,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         zoom: optic.power,
         picture: apertureAvailable() ? optic.portrait : null,
         tracking: !!optic.tracking,
+        tracked,
         distance,
       }
       cam.position.set(0, y, 0)
@@ -868,6 +875,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     trackLens,
     focusLens,
     opticReading,
+    orbitList: () => candidates(assets.family, optic?.reading, c.R),
+    aimOrbit: (key) => acquire(optic, assets.family, c.R, key),
     soundLens,
     reset,
     project,

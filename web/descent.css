@@ -2284,3 +2284,113 @@
 @media (max-width: 480px), (max-height: 510px) {
   #sw-landing .da-instruments .da-posts button { padding: 0 4px; }
 }
+
+/* Local horizon index. Keep the bearing and the reticle separate from
+   navigation on the flight deck. Only the picker accepts pointer input. */
+#sw-landing .da-optics .da-star-list[hidden],
+#sw-landing .da-camera .da-star-link[hidden] {display:none}
+#sw-landing .da-star-list {
+  position:absolute;
+  z-index:8;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  right:var(--da-padding);
+  top:calc(var(--da-padding) + 81px);
+  width:min(396px, calc(100% - 24px));
+  max-height:min(502px,calc(100% - 170px));
+  background:linear-gradient(135deg,#102734f7,#060f19f5 64%);
+  backdrop-filter:blur(16px);
+  border:1px solid #97cbe44a;
+  border-top:2px solid #94dfe3;
+  box-shadow:0 14px 48px #0105099e;
+  pointer-events:auto;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+#sw-landing .da-star-band {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:11px 10px 10px 16px;
+}
+#sw-landing .da-star-band b {font-size:16px;font-weight:550;letter-spacing:.14em}
+#sw-landing .da-star-band > span {font-size:12px;color:#b8e3eb}
+#sw-landing .da-star-list .da-star-band button {
+  min-height:27px;
+  margin-left:auto;
+  padding:0 7px;
+  gap:4px;
+  font-size:12px;
+}
+#sw-landing .da-star-labels,
+#sw-landing .da-star-rows button {
+  display:grid;
+  grid-template-columns:39px minmax(68px,1fr) 102px 56px;
+  align-items:center;
+  text-align:right;
+  gap:6px;
+  padding:0 14px 0 10px;
+}
+#sw-landing .da-star-labels {
+  min-height:23px;
+  font-size:11px;
+  color:#aac3d5;
+  background:#7198b619;
+}
+#sw-landing .da-star-labels span:first-child {grid-column:1/3;text-align:left;padding-left:6px}
+#sw-landing .da-star-rows {
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#75b0c366 #18283147;
+}
+#sw-landing .da-instruments .da-star-rows button:not(.da-held) {
+  width:100%;
+  border:0;
+  border-left:2px solid transparent;
+  border-bottom:1px solid #a9cee71f;
+  background:none;
+  font-size:12px;
+  min-height:49px;
+  backdrop-filter:none;
+}
+#sw-landing .da-star-rows i {display:block;width:38px;height:38px}
+#sw-landing .da-star-rows i svg {width:100%;height:100%}
+#sw-landing .da-instruments .da-star-rows button:is(:focus-visible,[aria-pressed='true']):not([disabled]) {
+  background:#20505b91;
+  outline-offset:-2px;
+  border-left-color:#90efec;
+}
+#sw-landing .da-star-rows button:not([disabled]) > span:last-child {color:#9ae2e6}
+#sw-landing .da-star-rows button span:nth-child(2) {text-align:left;display:grid;gap:2px}
+#sw-landing .da-star-rows b,#sw-landing .da-star-rows small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+#sw-landing .da-star-rows b {font-size:13px}
+#sw-landing .da-star-rows small {font-size:11px;color:#a7c2d5}
+#sw-landing .da-star-list p {
+  margin:0;
+  padding:9px 10px 10px 16px;
+  font-size:11.5px;
+  line-height:1.5;
+  color:#a8c6d7;
+}
+#sw-landing .da-camera .da-star-link {
+  min-height:33px;
+  margin-top:4px;
+  border-right:2px solid #a4ebe1;
+  padding:0 8px 0 12px;
+  gap:11px;
+  font-size:12px;
+}
+#sw-landing .da-star-link b {font-size:13px;color:#a4ebe1;font-weight:500}
+#sw-landing .da-star-link i {font-size:18px;font-style:normal;color:#b2d4de}
+@media(max-width:780px),(max-height:540px){
+  #sw-landing .da-star-list {right:12px;top:59px;max-height:calc(100% - 82px)}
+  #sw-landing .da-star-list .da-star-band {padding:6px 9px}
+  #sw-landing .da-camera .da-star-link {min-height:26px;font-size:11px;gap:6px}
+  #sw-landing .da-star-link b {font-size:12px}
+  #sw-landing .da-star-labels,#sw-landing .da-star-rows button {grid-template-columns:32px minmax(60px,1fr) 86px 52px;padding:0 9px 0 6px;gap:4px}
+  #sw-landing .da-star-rows i {width:32px;height:32px}
+  #sw-landing .da-instruments .da-star-rows button:not(.da-held) {font-size:11px}
+}

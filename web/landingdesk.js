@@ -57,6 +57,7 @@ const hotkeys = {
   KeyU: 'hud',
   KeyB: 'lens',
   F2: 'aperture',
+  F3: 'skyMenu',
   KeyZ: 'yardcam',
   Digit1: 'watch1',
   Digit2: 'watch2',
@@ -449,6 +450,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     canvas.addEventListener('pointerdown', (e) => {
       if (drag || page) return
+      hud?.sky.close()
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId, marker: e.button === 0 ? hit(e) : undefined }
       canvas.setPointerCapture(e.pointerId)
     })
@@ -634,6 +636,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     lastRadio = bookKey()
   }
   function flip(key = '') {
+    hud?.sky.close()
     if (!state || !plan) return
     resetInput()
     atlas?.dispose()
@@ -781,6 +784,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
       atlas?.command(key)
       return
     }
+    if (key === 'skyMenu' || key === 'dropStar' || key.startsWith('body/')) {
+      if (!view?.lens() || !hudVisible || observer || !hud) return
+      if (key === 'skyMenu') return hud.sky.open(view)
+      if (!view.aimOrbit(key === 'dropStar' ? null : key.slice(5))) return warn('天体中心已移出镜头范围')
+      hud.sky.close(true)
+      return
+    }
     if (key === 'aperture') {
       if (!view?.lens() || observer) return
       if (!view.focusLens())
@@ -861,6 +871,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'hud') {
+      hud?.sky.close()
       hudVisible = !hudVisible
       el('.da-sky')?.classList.remove('da-pointing')
       root.classList.toggle('da-hidden', !hudVisible)
@@ -926,6 +937,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (observer) return follow()
     if (!hudVisible) return actionKey('hud')
     if (view?.serviceCamera()) return actionKey('reset')
+    if (hud?.sky.close(true)) return
     if (view?.lens()) return view.lens(false)
     actionKey('help')
   }
@@ -956,6 +968,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (!state || !ready) return
+    if (down && hudVisible && hud?.sky.move(e.code)) return
     const index = e.code === 'ShiftRight' ? 12 : axes.indexOf(e.code)
     if (index !== -1) {
       if (down && (page || !acceptsControls(state, index))) return

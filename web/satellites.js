@@ -67,6 +67,9 @@ export function skyFamily(chart) {
       const q = {
         host: chart.sector,
         key: b.key,
+        name: index.star.name + ' ' + b.code,
+        code: b.code,
+        kind: b.kind,
         way: b.host,
         type: b.moon ? 'moon' : 'planet',
         no: b.no,
