@@ -5,6 +5,7 @@ import * as T from 'three'
 import { basis, dot3, nearSquared, offsetPoint, unitPoint } from './geodesy.js'
 import { hillVertex, hillFragment } from './hillshade.js'
 import { solarMask } from './skyprint.js'
+import { bowShader, sprayLight } from './waterbow.js'
 import { springCenter } from './overfall.js'
 
 export function flightSpan(s, g) {
@@ -26,6 +27,7 @@ const common = `
  uniform vec4 run;
  uniform float age,span,presence;
  varying vec3 sightLine;
+ varying vec3 sprayRay,sprayOrigin,sprayEye,spraySun;
  varying vec4 detail;
  varying vec3 fallPose;
  varying float veil;
@@ -38,6 +40,7 @@ const vertex =
   hillVertex +
   common +
   `
+ uniform vec3 daylight;
  #include <logdepthbuf_pars_vertex>
  attribute vec4 stream;
  void main(){
@@ -183,6 +186,13 @@ const vertex =
      mvPosition.xy+=corner*r;
      alpha*=smoothstep(.25,1.36,rangeToEye/r)*smoothstep(.55,2.41,r/max(.001,footprint));
    #endif
+   // Use each fragment's ray, including camera-facing billboard
+   // offsets. Using only the particle centre gives coloured dots.
+   sprayRay=mvPosition.xyz*mat3(viewMatrix);
+   sprayEye=-sprayRay*mat3(modelMatrix);
+   spraySun=daylight*mat3(modelMatrix);
+   sprayOrigin=((cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix)-sprayEye-
+       vec3(1.,8.,extent))*vec3(.064,.065,.085);
    fallPose=point;
    sightLine=(modelMatrix*vec4(point,1.)).xyz-cameraPosition;
    hillUV=(hillView*mvPosition).xyz;
@@ -202,6 +212,7 @@ const fragment =
  uniform float dust,baseLight,hasCells;
  uniform vec4 storm;
  uniform highp sampler3D cloudBody;
+ ${bowShader}
  vec2 cells(vec3 st){
     if(hasCells>.5)return texture(cloudBody,st).rg;
     vec3 v=6.28318530718*st;
@@ -281,6 +292,7 @@ const fragment =
      float edge=dot(detail.xy,detail.xy);
      alpha*=.38*(1.-smoothstep(.06,1.,edge));
      color=foam*(1.+.45*sun+.12*detail.w);
+     color=radianceOfSpray(color,light,sun,.21);
    #endif
    #ifdef CLOUDLET
      vec2 uv=detail.xy;
@@ -301,6 +313,11 @@ const fragment =
      alpha*=nz*optical*clump*smoothstep(0.,.42,nz);
      vec3 vapor=sky*vec3(.535,.606,.694)+light*sun*(.063+.267*scatter);
      color=vapor*(.95+.18*curl);
+     float grain=.51+2.14*id+.59*rad;
+     #ifdef SPINDRIFT
+       grain+=2.44*smoothstep(7.,34.,fallPose.y);
+     #endif
+     color=radianceOfSpray(color,light,sun,grain);
    #endif
    #ifdef JET
      vec2 pulse=cells(vec3(detail.x*.081,detail.z*.42,detail.w));
@@ -308,6 +325,7 @@ const fragment =
      float motes=smoothstep(.24,.85,1.37*pulse.x+.55*beads.x-.25);
      alpha*=motes*(1.-smoothstep(.06,1.,abs(detail.x)));
      color=foam*(.82+.14*motes+.21*beads.g);
+     color=radianceOfSpray(color,light,sun,.48+.85*detail.y);
    #endif
    if(alpha<.003)discard;
    float a=length(sightLine)*dust;
@@ -398,6 +416,7 @@ export function outfall(c, U, shade, chartMatrix) {
   const uniforms = {
     ...shade.uniforms,
     daylight: U.daylight,
+    scattering: { value: sprayLight() },
     storm: U.storm,
     mist: U.mist,
     baseLight: U.baseLight,
@@ -461,6 +480,7 @@ export function outfall(c, U, shade, chartMatrix) {
     scene,
     update,
     dispose() {
+      uniforms.scattering.value.dispose()
       for (const mesh of root.children) {
         mesh.geometry.dispose()
         mesh.material.dispose()

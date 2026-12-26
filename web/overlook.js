@@ -36,6 +36,9 @@ export function overlooks(chart) {
     frame('lakeview', '湖上望瀑', '悬瀑远眺', '悬瀑', 1432, -544, 0.685),
     frame('lowview', '瀑下仰望', '瀑下仰望', '崖口', 1712, -713, 0.379),
     frame('rimview', '俯瞰石潭', '石潭上空', '石潭', 1915, -872, 0, 53),
+    // The daylight route looks down at the impact from the sunward
+    // side. It never changes the sun, sky, or spray to force a bow.
+    frame('bowview', '水雾寻虹', '水雾寻虹', '水雾', 1682, -779, 0.96),
   ]
   sheets.set(chart, stations)
   return stations
