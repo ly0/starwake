@@ -31,6 +31,8 @@ node output/作战训练/start.mjs --source --terminal
 
 [去白夜谷看月相](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[冰原上空的两种月相](docs/moonrise-396.md)。在白夜谷看细月和盈月，穿过雾杉谷的云层，寻找熔岩卫星。
 
+**0.396.1**　更新[行星反照光](docs/art.md#行星反照光)的三张实机图。八处实景分别核对舰船与站门的反光，游戏亮度保持不变。
+
 ## 0.395.0　从冰谷仰望落帆
 
 [去白夜谷找星](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[从冰谷仰望落帆](docs/meridian-395.md)。夜航时沿星带向上，在晨星湾和落帆之间辨认航路。
