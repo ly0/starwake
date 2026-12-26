@@ -48,6 +48,16 @@ try{
   await page.keyboard.press('Escape')
   await zoom.waitFor({state:'detached'})
 
+  // This tower has no literal portrait URL in the historical exhibits.
+  // Exercise the catalogue's runtime image lookup through the actual search.
+  await open('web/fieldbook.html')
+  await page.waitForSelector('#list button')
+  await page.fill('#query','5331')
+  const tower=page.locator('#list button[data-id="5331"] img')
+  const portrait=await tower.evaluate(async img=>{await img.decode();return img.src})
+  assert.equal(portrait,new URL('web/art/mill/5331.webp',base).href)
+  console.log('Facility portrait from the live catalogue OK')
+
   // Check both photographs through the original controls. Some old
   // simulators load the second URL only on demand, well after DOMContentLoaded.
   await open('docs/fitting-139.html')

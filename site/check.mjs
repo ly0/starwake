@@ -4,13 +4,18 @@ import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {out,home,href,project,source,clips,filmURL,edition,guide,resource,figurePath,guidePicture} from './paths.mjs'
-import {list} from './assets.mjs'
+import {list,galleryImage,galleryImages} from './assets.mjs'
 import {archives,articles,exhibits,rootURL,repo} from './catalog.mjs'
 import assert from 'node:assert/strict'
 
 const files=new Map(list(out).map(f=>[relative(out,f),statSync(f).size]))
 const siteSize=[...files.values()].reduce((sum,n)=>sum+n)
 assert(siteSize<980000000,'The Pages artifact is approaching the 1 GB limit')
+const portraits=galleryImages()
+assert.deepEqual(new Set([...files.keys()].filter(galleryImage)),portraits)
+for(const name of portraits){
+  assert(readFileSync(source(name)).equals(readFileSync(join(out,name))),name)
+}
 const errors=[]
 const ids=new Map()
 const anchors=[]

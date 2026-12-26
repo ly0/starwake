@@ -187,6 +187,24 @@ function storeModel(src,dest,transform){
   put(dest,file)
   return file.length
 }
+// Three large game collections also supply a few handbook galleries. Match
+// literal paths in the finished exhibits, including slide data inside scripts.
+// The facility viewer also builds portrait URLs from its catalogue at runtime.
+export function galleryImage(name){
+  return /^web\/(?:art\/mill|media\/(?:sections|plan))\/[\w.-]+\.(?:webp|png|jpg|svg)$/.test(name)
+}
+export function galleryImages(){
+  const images=new Set()
+  for(const {id} of JSON.parse(get('web/fieldbook.json')))images.add('web/art/mill/'+id+'.webp')
+  for(const file of list(out)){
+    if(!/\.(?:html|js|json|css|svg)$/.test(file))continue
+    const text=readFileSync(file,'utf8')
+    for(const [name] of text.matchAll(/\b(?:art\/mill|media\/(?:sections|plan))\/[\w.-]+\.(?:webp|png|jpg|svg)\b/g)){
+      images.add('web/'+name)
+    }
+  }
+  return images
+}
 export async function assets(){
   const pending=[],slides=new Map()
   const pageHTML=(name,html)=>adapt(name,html,slides)
@@ -228,7 +246,8 @@ export async function assets(){
   }
   for(const dir of ['web/media','web/art']){
     for(const f of list(source(dir))){
-      if(/\.(webp|png|jpg|svg)$/.test(f))copy(path.relative(project,f))
+      const name=path.relative(project,f)
+      if(/\.(webp|png|jpg|svg)$/.test(name)&&!galleryImage(name))copy(name)
     }
   }
   // Only the public model reader and its textures are needed in the orbital gallery.
