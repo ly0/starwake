@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.406.0",
+  "version": "0.406.1",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -79,6 +79,7 @@
     "test:bristle": "node tests/bristle.mjs",
     "test:flightmaps": "node tests/flightmaps.mjs",
     "test:groundwarmup": "node tests/groundwarmup.mjs",
+    "test:portwarmup": "node tests/portwarmup.mjs",
     "test:fieldwarmup": "node tests/fieldwarmup.mjs",
     "test:woodline": "node tests/woodline.mjs",
     "test:aretes": "node tests/aretes.mjs",

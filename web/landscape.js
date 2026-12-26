@@ -337,8 +337,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       gl.compileAsync(sky, cam),
       backdrop.polar?.prepare(gl, cam),
       backdrop.system?.prepare(gl),
-      gl.compileAsync(craft.node, cam, scene),
-      gl.compileAsync(wing.root, cam, scene),
+      fieldPrograms(gl, craft.node, cam, scene),
+      fieldPrograms(gl, wing.root, cam, scene),
     ]
     if (orbital) ring.prime(at, preload)
     const surface = () =>
@@ -349,7 +349,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         station?.prime(state)?.then(() => {
           if (closed) return
           if (ring.shade) station.root.traverse(ring.shade.bind)
-          return gl.compileAsync(station.root, cam, scene)
+          return fieldPrograms(gl, station.root, cam, scene)
         }),
         (height < reliefCeiling || orbital) && c.solid && fieldPrograms(gl, ring.root, cam, scene),
         height < reliefCeiling && gl.compileAsync(veil, cam),

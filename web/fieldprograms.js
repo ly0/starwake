@@ -7,8 +7,11 @@ export function fieldPrograms(gl, root, camera, scene) {
   const programs = new Set()
   root.traverse(({ material }) => {
     if (!material || !gl.properties.has(material)) return
-    const program = gl.properties.get(material).currentProgram
-    if (program) programs.add(program)
+    // A material can be used by both single and instanced meshes, or
+    // require two culling modes. Keep all of its linked variants.
+    const { currentProgram, programs: variants } = gl.properties.get(material)
+    if (variants) for (const program of variants.values()) programs.add(program)
+    else if (currentProgram) programs.add(currentProgram)
   })
   return submitted.then(() => {
     for (const program of programs) {
