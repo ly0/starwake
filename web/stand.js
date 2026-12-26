@@ -54,12 +54,12 @@ export function floorSampler(c, frame, detailed = true, close = true) {
   function split(x, z, d) {
     return refineCell(bed, x, z, d, d)
   }
-  function at(x, z, d) {
+  function at(x, z, d, blade = false) {
     const i = Math.floor(x / d) * d,
       j = Math.floor(z / d) * d
     const sx = (x - i) / d,
       sz = (z - j) / d
-    if (detailed && mountainBand(d, close) && split(i, j, d)) {
+    if (!blade && detailed && mountainBand(d, close) && split(i, j, d)) {
       // Project from the centre onto the nearest edge. The adjacent
       // square determines whether that edge has its own midpoint.
       const dist = Math.min(sx, sz, 1 - sx, 1 - sz)
@@ -83,11 +83,20 @@ export function floorSampler(c, frame, detailed = true, close = true) {
     }
     const a = post(i, j),
       t = post(i + d, j + d)
-    return sx < sz
-      ? a + (t - a) * sx + (post(i, j + d) - a) * (sz - sx)
-      : a + (t - a) * sz + (post(i + d, j) - a) * (sx - sz)
+    const south = sx < sz
+    const b = south ? post(i, j + d) : post(i + d, j)
+    const h = south ? a + (t - a) * sx + (b - a) * (sz - sx) : a + (t - a) * sz + (b - a) * (sx - sz)
+    if (blade) {
+      // A sprig can land on the opposite triangle or in another cell.
+      // Remove the radial component before checking its actual footing.
+      const curvature = (c.R + h) / (c.R * c.R + x * x + z * z)
+      const gx = (south ? t - b : b - a) / d + x * curvature
+      const gz = (south ? b - a : t - b) / d + z * curvature
+      if (gx * gx + gz * gz >= grassLimit) return null
+    }
+    return h
   }
-  return { at, clear: () => lattice.clear() }
+  return { at, blade: (x, z) => at(x, z, 2, true), clear: () => lattice.clear() }
 }
 export function surveySeed(seed, salt) {
   const index = (salt - seed) >>> 0
@@ -213,6 +222,9 @@ export function forestCache(c, origin, detailed = true, close = true, projected 
 // shared between forecast replies and uploaded near the camera.
 // The outer foliage silhouettes need two more 64 m cells per side.
 // Leave at least the former 337 m of turn reserve beyond their fade.
+// Grass thins on the shoulders above a 1:2 grade. Allow narrow benches
+// on a steep hillside, but never a root above a 1:1 grade.
+const grassLimit = 1
 export const bladeReach = 79,
   vergeReach = 204,
   vergeTop = 721,
@@ -413,6 +425,8 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
         const gx = dx + u * curvature,
           gz = dz + v * curvature
         const exposure = gx * gx + gz * gz
+        if (exposure > 0.25 && exposure >= 0.25 + (grassLimit - 0.25) * (0.5 + 0.5 * jitter(id + 982)))
+          continue
         const vigour = Math.max(0.05, Math.min(1.64, 0.88 + 0.86 * moisture - 0.53 * exposure))
         inclines.push(
           Math.round(Math.max(-32767, Math.min(32767, 12288 * gx))),

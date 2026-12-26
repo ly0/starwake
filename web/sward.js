@@ -120,6 +120,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       straw = rnd()
     const n = 11 + Math.floor(rnd() * 6)
     const row = new Float32Array(n * stride)
+    let used = 0
     // Offsets follow true east and south even when a chart has been
     // transported across the pole. Reproject before sampling the floor.
     place(horizonAxes, 0, x, items[i + 1], z, 0, 1, 1)
@@ -135,7 +136,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       const project = c.R / (c.R + items[i + 1] + east * ax[1] + south * ax[9])
       const u = (x + east * ax[0] + south * ax[8]) * project
       const v = (z + east * ax[2] + south * ax[10]) * project
-      const h = foot.at(u, v, 2)
+      const h = foot.blade(u, v)
       const type = rnd()
       const id =
         k === 0 && roll < 0.197
@@ -152,17 +153,22 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       const growth = 0.273 + mult * 1.219
       const y = (0.73 + 0.5 * rnd()) * growth * (1.104 - 0.38 * f)
       const w = (0.857 + 0.57 * rnd()) * (0.68 + 0.41 * growth)
-      const at = k * stride
+      // Draws for a missing sprig still advance the sequence. Every
+      // other leaf retains its colour and position across the break.
+      const turn = a + rnd() * 6.283
+      const tint = 0.823 + 0.396 * rnd()
+      if (h === null) continue
+      const at = used
+      used += stride
       const burial = 0.008 * min(y, 1) + 0.002
       const r = 1 + (h - burial) / c.R
-      place(row.subarray(at, at + 16), 0, u * r, h - burial, v * r, a + rnd() * 6.283, w, y, w, tile)
-      const tint = 0.823 + 0.396 * rnd()
+      place(row.subarray(at, at + 16), 0, u * r, h - burial, v * r, turn, w, y, w, tile)
       row[at + 16] = tint * (1 - 0.139 * pale)
       row[at + 17] = tint * (1 + 0.065 * pale)
       row[at + 18] = tint * (1 + 0.173 * pale)
       row[at + 19] = id
     }
-    return row
+    return used === row.length ? row : row.subarray(0, used)
   }
   function grow(layer) {
     const count = layer.count
