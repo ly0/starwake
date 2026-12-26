@@ -60,6 +60,9 @@ import { localPoint } from './terrainkit.js'
 import { cloudPass } from './billow.js'
 import { primaryField } from './distant.js'
 import { candidates, acquire, pointOrb } from './skyfinder.js'
+import { hasCloudSea } from './cloudsea.js'
+import { reservePlate } from './surveybackup.js'
+import { surveyPixels } from './weatherplate.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
@@ -245,6 +248,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     look = 0,
     scale = 1
   const target = new T.Vector3()
+  let backup
   let raster,
     observing = 0,
     observerYaw = 0,
@@ -253,6 +257,17 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     avoidAt = 0
   function startAtlas(onmap, quality = 2048) {
     raster?.terminate()
+    if (hasCloudSea(chart)) {
+      // No surface DEM or landing tiles on the gas giants. Only the
+      // survey map needs a copy of the distant planet portrait.
+      if (onmap)
+        onmap(surveyPixels(assets.ground, quality), quality, quality / 2, (ctx, proj, drag) => {
+          if (closed) return false
+          backup ??= reservePlate(gl, chart, assets)
+          return backup.draw(ctx, proj, drag)
+        })
+      return
+    }
     const w = (raster = new Worker(new URL('./airworker.js', import.meta.url), { type: 'module' }))
     w.onmessage = ({ data }) => {
       if (closed || raster !== w) return
@@ -916,6 +931,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       spray?.dispose()
       mantle?.dispose()
       raster?.terminate()
+      backup?.dispose()
       habitats?.dispose()
       for (const other of peers.values()) other.dispose()
       wing.dispose()

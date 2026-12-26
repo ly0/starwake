@@ -3,6 +3,35 @@
 // sizes, light direction and projected positions still depend on the eye.
 import { offsetPoint, rangeBearing, unitPoint } from './geodesy.js'
 
+export const hasCloudSea = (c) => !c.broken && (c.terrain === 1 || c.terrain === 6)
+
+// The two viewing instruments sample the same periodic noise volume.
+// Store contiguous slices in R and G for a single bilinear lookup.
+export function turbulenceBytes(seed) {
+  const texels = new Uint8Array(256 * 256 * 4)
+  let state = seed | 1
+  for (let i = 0; i < texels.length; i += 4) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    texels[i] = state >>> 24
+    texels[i + 2] = (state >>> 16) & 255
+    texels[i + 3] = 255
+  }
+  for (let i = 0; i < 65536; i++) {
+    const x = i & 255,
+      y = i >> 8
+    texels[i * 4 + 1] = texels[(((x + 37) & 255) + (((y + 17) & 255) << 8)) * 4]
+  }
+  return texels
+}
+
+export const weatherCell = `float cell(vec3 p){
+ vec3 k=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ vec2 uv=k.xz+k.y*vec2(37.,17.)+f.xz;
+ vec2 t=texture2D(grain,(uv+.5)/256.,-10.).rg;
+ return mix(t.r,t.g,f.y);
+}`
+
 export function cycloneField(chart) {
   const bands = new Float32Array(16)
   let bits = (chart.seed ^ 0xd13a3b47) >>> 0
@@ -44,8 +73,7 @@ export function cycloneField(chart) {
 
 // Distances below are kilometres. Use a full three-dimensional velocity
 // field around each vortex, avoiding seams on the meridian and pole.
-export const gasClouds = `
-#ifdef CLOUD_SEA
+export const jetBands = `
 uniform vec4 jetCores[4];
 uniform float jetPhase, jetSpark;
 float drift(vec3 p, float span){
@@ -156,6 +184,11 @@ vec3 cloudDeckColour(vec3 g,vec3 p,vec3 sun,float pixel,vec3 paint){
   return body;
 }
 
+`
+
+export const gasClouds = `
+#ifdef CLOUD_SEA
+${jetBands}
 // A lower deck and a raised population of ice towers share the planet
 // frame. At grazing incidence the same tower is seen from the side.
 float summit(vec3 p,float pixel){

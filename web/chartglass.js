@@ -1,5 +1,7 @@
 // The pilot's map is a separate short-lived view of the same survey as
 // the air renderer. Pan and zoom change uniforms, not the survey pixels.
+import { hasCloudSea } from './cloudsea.js'
+import { weatherPlate, bindWeather } from './weatherplate.js'
 import { basis, unitPoint } from './geodesy.js'
 import { relativeAxes } from './mapframe.js'
 const vertex = `#version 300 es
@@ -7,7 +9,7 @@ void main(){
   vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
   gl_Position=vec4(2.*p-1.,0.,1.);
 }`
-const fragment = `#version 300 es
+const fragment = (gas) => `#version 300 es
 precision highp float;
 uniform mat3 world, fromA, fromB;
 uniform vec2 frame,canvasSize, apertureA,apertureB;
@@ -17,6 +19,7 @@ uniform int mode;
 uniform sampler2D planet,layerA,layerB;
 out vec4 colour;
 const float pi=3.14159265359;
+${gas ? weatherPlate : ''}
 vec3 globe(vec3 normal,float facing){
   float x=length(normal.xz)>1.e-8?atan(normal.x,normal.z):0.;
   vec2 uv=vec2(.5+x/(2.*pi),.5-asin(clamp(normal.y,-1.,1.))/pi);
@@ -25,6 +28,9 @@ vec3 globe(vec3 normal,float facing){
   dx.x-=round(dx.x);
   dy.x-=round(dy.x);
   vec3 source=textureGrad(planet,uv,dx,dy).rgb;
+  #ifdef WEATHER_MAP
+  source=stormColour(normal,source);
+  #endif
   float light=dot(normal,sun);
   float limb=pow(max(0.,1.-facing),3.)*(.52+.37*light);
   source*= (.51+.49*clamp(.43+light*1.86,0.,1.))*(.81+.26*facing);
@@ -66,6 +72,11 @@ void main(){
   }
 }`
 
+export function chartShaders() {
+  const source = (s) => s.slice(s.indexOf('\n') + 1)
+  return { vertexShader: source(vertex), fragmentShader: source(fragment(true)) }
+}
+
 export function chartGlass(chart) {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', {
@@ -75,10 +86,11 @@ export function chartGlass(chart) {
     preserveDrawingBuffer: true,
   })
   if (!gl) return
+  const gas = hasCloudSea(chart)
   const program = gl.createProgram()
   for (const [kind, src] of [
     [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
+    [gl.FRAGMENT_SHADER, fragment(gas)],
   ]) {
     const shader = gl.createShader(kind)
     gl.shaderSource(shader, src)
@@ -103,6 +115,7 @@ export function chartGlass(chart) {
   gl.uniform1i(loc.planet, 0)
   gl.uniform1i(loc.layerA, 1)
   gl.uniform1i(loc.layerB, 2)
+  const weather = gas ? bindWeather(gl, loc, chart) : null
   const maps = new Map()
   const blank = { pixels: new Uint8Array([14, 40, 58, 255]), width: 1, height: 1 }
   function bind(unit, level) {
@@ -154,6 +167,7 @@ export function chartGlass(chart) {
     gl.uniform1f(loc.lon, point[1])
     gl.uniform1f(loc.lat, view.latitude)
     gl.uniform1f(loc.fade, fade)
+    weather?.update(view)
     bind(0, source)
     patch(1, view, previous, loc.fromA, loc.apertureA)
     patch(2, view, current, loc.fromB, loc.apertureB)
@@ -172,6 +186,7 @@ export function chartGlass(chart) {
     forget,
     dispose() {
       for (const page of maps.keys()) forget(page)
+      weather?.dispose()
       gl.deleteProgram(program)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },

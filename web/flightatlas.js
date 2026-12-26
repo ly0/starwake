@@ -1,4 +1,6 @@
 import { icon, escapeHTML as esc } from './icons.js'
+import { hasCloudSea } from './cloudsea.js'
+import { stormCentres, stormOrder, drawWeather } from './weatherplate.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { coastFix, isWaterWorld, coastMark, rememberCoast, channelFix, stages } from './coastfix.js'
@@ -36,7 +38,7 @@ export function pageMap(plan, state) {
  <div class="da-sheet-head"><h2>${icon('planet', 22)}　${esc(plan.chart.name)}</h2>${action('hide', '收起', 'close', 'L')}</div>
  <div class="da-split">
   <section class="da-plates">
-   <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : ''}</div>
+   <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
    <section>${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + '<output aria-live="polite"></output></div>' : ''}</div>
@@ -173,6 +175,9 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   const canvas = q('.da-map canvas'),
     ctx = canvas.getContext('2d')
   const cursor = q('.da-map span')
+  const winds = hasCloudSea(plan.chart) ? stormCentres(plan.chart) : null
+  const caption = q('.da-caption')
+  let selected, sequence
   const shore = q('[data-air=shore]')
   const buttons = [...root.querySelectorAll('.da-sights button')]
   const lines =
@@ -213,7 +218,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     scale = bound(
       scale * k,
       mode === 'globe' ? 0.7 : mode === 'flat' ? 1 : 0.18,
-      mode === 'globe' ? 3.7 : mode === 'flat' ? 2.25 : 11,
+      mode === 'globe' ? (winds ? crust.R / 132000 : 3.7) : mode === 'flat' ? 2.25 : 11,
     )
     if (anchor) center = anchored(projectionNow(), anchor, ...cursor)
     rerender()
@@ -242,6 +247,21 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       rerender()
       status.textContent = '正在设定航点'
       return
+    }
+    if (key === 'proj-storm' && winds) {
+      if (!sequence) sequence = stormOrder(winds, state.focus.at, crust.R)
+      const next = sequence.shift()
+      sequence.push(next)
+      selected = next
+      mode = 'globe'
+      center = next.at.slice()
+      scale = crust.R / (2.27 * next.span)
+      cursorPos = null
+      rerender()
+      return
+    }
+    if (key === 'aim' || key === 'locate' || key.startsWith('proj-')) {
+      selected = sequence = undefined
     }
     if (key.startsWith('proj-')) setMode(key.slice(5))
     if (key === 'aim' || key === 'locate') {
@@ -287,7 +307,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       if (prior.split(':')[0] !== String(s.target)) {
         const chosen = list.querySelector('[aria-current=true]')
         chosen?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-        if (prior !== '') center = s.focus.at.slice()
+        if (prior !== '') {
+          if (winds) selected = sequence = undefined
+          center = s.focus.at.slice()
+        }
       }
       for (const x of root.querySelectorAll('[data-air^=proj-]'))
         x.setAttribute('aria-current', String(x.dataset.air === 'proj-' + mode))
@@ -333,6 +356,22 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx.clearRect(0, 0, w, h)
     maps.draw(ctx, proj, d, !!grab)
     paintGrid(ctx, place, proj, w, h, mode, plan.chart)
+    if (winds) {
+      const name = selected ? 'storm' : mode
+      for (const el of root.querySelectorAll('[data-air^=proj-]')) {
+        const on = el.dataset.air === 'proj-' + name
+        if (el.getAttribute('aria-current') !== String(on)) el.setAttribute('aria-current', String(on))
+      }
+      const text = selected
+        ? '气旋 ' +
+          String(selected.id).padStart(2, '0') +
+          '　·　距目标 ' +
+          range(selected.range) +
+          '　·　再次点击切换'
+        : '拖动旋转　·　滚轮缩放　·　气旋查看目标附近的风暴'
+      if (caption.textContent !== text) caption.textContent = text
+      if (mode === 'globe') drawWeather(ctx, proj, winds, selected)
+    }
     if (mode === 'local') flowLines(ctx, proj, lines)
     hits.length = 0
     const s = state

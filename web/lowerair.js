@@ -7,7 +7,7 @@ import { skyFamily, satelliteLayer, transit, skyLamps, satelliteAir } from './sa
 import { chartCentre } from './distant.js'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
-import { cycloneField, gasClouds } from './cloudsea.js'
+import { cycloneField, gasClouds, hasCloudSea, turbulenceBytes, weatherCell } from './cloudsea.js'
 import { northernLights } from './aurora.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
@@ -25,19 +25,7 @@ export function localRay(at, d) {
   return new T.Vector3(dot3(d, e), dot3(d, u), -dot3(d, n))
 }
 function turbulence(seed) {
-  const texels = new Uint8Array(256 * 256 * 4)
-  let state = seed | 1
-  for (let i = 0; i < texels.length; i += 4) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    texels[i] = state >>> 24
-    texels[i + 2] = (state >>> 16) & 255
-    texels[i + 3] = 255
-  }
-  for (let i = 0; i < 65536; i++) {
-    const x = i & 255,
-      y = i >> 8
-    texels[i * 4 + 1] = texels[(((x + 37) & 255) + (((y + 17) & 255) << 8)) * 4]
-  }
+  const texels = turbulenceBytes(seed)
   const t = new T.DataTexture(texels, 256, 256)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.magFilter = T.LinearFilter
@@ -82,13 +70,7 @@ float cloudy(vec2 p){
  a+=.079*oct(p);p=r*p;
  return a+.048*oct(p);
 }
-float cell(vec3 p){
- vec3 k=floor(p),f=fract(p);
- f=f*f*(3.-2.*f);
- vec2 uv=k.xz+k.y*vec2(37.,17.)+f.xz;
- vec2 t=texture2D(grain,(uv+.5)/256.,-10.).rg;
- return mix(t.r,t.g,f.y);
-}
+${weatherCell}
 float haze(float h){
  return groundAir*exp(-max(0.,h)*.000074);
 }
@@ -521,7 +503,7 @@ export function airLight(c, assets) {
   const brightness = { value: survey.galaxyGain.value }
   sky.material.uniforms = { ...uniforms, ...survey, galaxyGain: brightness }
   let quiet, discharge
-  if (!chart.broken && (kind === 1 || kind === 6)) {
+  if (hasCloudSea(chart)) {
     quiet = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
     discharge = { value: 0 }
     sky.material.uniforms.jetSpark = discharge

@@ -160,7 +160,9 @@ export function chartCache(c, renderer = chartGlass) {
     if (glass === undefined) glass = renderer(c.chart) || null
     const a = local ? previous : undefined,
       b = local ? current : undefined
-    if (!glass?.draw(ctx, view, source, a, b, fade)) software(ctx, view, c.chart, source, a, b, fade, drag)
+    if (glass?.draw(ctx, view, source, a, b, fade)) return
+    if (!local && source?.reserve?.(ctx, view, drag)) return
+    software(ctx, view, c.chart, source, a, b, fade, drag)
   }
   return {
     draw,
@@ -170,10 +172,10 @@ export function chartCache(c, renderer = chartGlass) {
         if (active === redraw) active = null
       }
     },
-    source(pixels, width, height) {
+    source(pixels, width, height, reserve) {
       if (closed) return
       forget(source)
-      source = { pixels, width, height }
+      source = { pixels, width, height, reserve }
       active?.()
     },
     // A landing pass normally has several seconds before the pilot needs

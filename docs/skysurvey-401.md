@@ -1,6 +1,6 @@
 # 横越靛蓝急流
 
-[云眼之上](http://127.0.0.1:8793/?yard=cloudsea)　·　[横越靛蓝急流](http://127.0.0.1:8793/?yard=jetstream)　·　[急流夜航](http://127.0.0.1:8793/?yard=jetstream&sky=night)　·　[风眼上空的勘测舰](cloudsea-400.md)
+[云眼之上](http://127.0.0.1:8793/?yard=cloudsea)　·　[横越靛蓝急流](http://127.0.0.1:8793/?yard=jetstream)　·　[急流夜航](http://127.0.0.1:8793/?yard=jetstream&sky=night)　·　[把航图对准风眼](weatherplate-402.md)　·　[风眼上空的勘测舰](cloudsea-400.md)
 
 0.401.0　·　想看赭色风暴选第一场。想看行星环和蓝紫色云海选第二场。两场都从已经抵达临空航标的母舰出发。
 

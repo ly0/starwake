@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>横越靛蓝急流</h2><p>在曙光星系 VI 的高空，记录晨侧磁尾和高层粒子带。让勘测舰在 240 公里轨道上横越风暴。</p></div>${linkArrow(guide('skysurvey-401'),'去看巨行星')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>把航图对准风眼</h2><p>从氨云巨行星的全貌推到风眼，在四处风暴之间切换，看看它们和观测点相隔多远。</p></div>${linkArrow(guide('weatherplate-402'),'打开风暴航图')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
