@@ -226,8 +226,13 @@ if (!process.argv.includes('--data')) {
           assert.equal(await glass.getAttribute('aria-pressed'), 'true')
         }
         const occluded = await p.locator('#sw-landing .da-camera').evaluate((root) => {
+          // There is no celestial lock in this view. A release control
+          // must not cover the finder or intercept a pointer until lock.
+          const release = root.querySelector('[data-air=dropStar]')
           const bad = []
+          if (!release?.hidden || release.getClientRects().length) bad.push('unexpected release')
           for (const node of root.querySelectorAll('button')) {
+            if (node === release) continue
             const b = node.getBoundingClientRect()
             if (
               !b.width ||
