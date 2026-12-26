@@ -2,6 +2,7 @@
 // Only the current region loads a full-resolution plate. Textures belong
 // to their renderer: the main sky and the gate share the same two maps.
 import * as T from 'three'
+import { environment } from './regions.js'
 import { skyPlume } from './stardust.js'
 import { cloudFields, plateTransform } from './clouds.js'
 import { stars } from './galaxy.js'
@@ -51,14 +52,7 @@ export function alignClouds(uniforms, id, origin, redraw = null) {
   sightLight(uniforms, id, redraw)
   const frame = uniforms.cloudFrames
   const last = frame.position
-  if (
-    last &&
-    last.id === id &&
-    last.x === origin[0] &&
-    last.y === origin[1] &&
-    last.z === origin[2]
-  )
-    return
+  if (last && last.id === id && last.x === origin[0] && last.y === origin[1] && last.z === origin[2]) return
   frame.position = { id, x: origin[0], y: origin[1], z: origin[2] }
   uniforms.localPlate.value = stars[id].region
   plateTransform(frame.value, cloudFields(id, origin))
@@ -121,3 +115,24 @@ export const dustlight = `
    return substrate*exp(-1.8*opticalDepth)+radiance/(1.+.44*max(0.,opticalDepth-1.));
  }
 `
+
+// Both the optical camera and the descent see this same celestial sphere.
+export const panorama = `
+uniform sampler2D pano,cloud;
+${dustlight}
+uniform mat3 axes;
+uniform float exposure;
+vec3 skyAt(vec3 d){
+ return vec3(.004,.006,.012)+carrier(d,axes*d,pano,cloud)*exposure;
+}
+`
+export function setSurveySky(bg, id, get) {
+  const s = stars[id],
+    env = environment(id)
+  const forward = new T.Vector3(-s.x - 17, -s.z - 3, -s.y + 12).normalize()
+  const up = new T.Vector3(-0.18, 1, 0.047)
+  up.addScaledVector(forward, -forward.dot(up)).normalize()
+  const right = new T.Vector3().crossVectors(forward, up)
+  bg.axes.value.set(...right.toArray(), ...up.toArray(), ...forward.toArray())
+  bg.cloud.value = get(env.sky)
+}

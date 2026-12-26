@@ -2,10 +2,9 @@
 // until subtraction of the target's direction. A 10 arcsecond planet and
 // a nearby 140 degree moon use the same tangent ray projection.
 import * as T from 'three'
-import { stars } from './galaxy.js'
-import { alignClouds, dropLight, backdrop, dustlight } from './dustlight.js'
+import { alignClouds, dropLight, backdrop, panorama, setSurveySky } from './dustlight.js'
 import { fieldStars } from './starfield.js'
-import { environment, worlds } from './regions.js'
+import { worlds } from './regions.js'
 import { cloudShader, setClouds } from './clouddeck.js'
 import { jetShader } from './jets.js'
 import { nightShader, setNightways } from './nightways.js'
@@ -41,15 +40,7 @@ vec3 instrumentRay(vec2 sensor){
 #endif
 }
 `
-export const panorama = `
-uniform sampler2D pano,cloud;
-${dustlight}
-uniform mat3 axes;
-uniform float exposure;
-vec3 skyAt(vec3 d){
- return vec3(.004,.006,.012)+carrier(d,axes*d,pano,cloud)*exposure;
-}
-`
+export { panorama, setSurveySky }
 const sky =
   common +
   panorama +
@@ -327,23 +318,11 @@ export function writeSphere(u, field, q, local, get, pixelSize, gain = 1, detail
   u.tilt.value = ringed ? ringTilt(system, q.way) : 0.4 * Math.cos(key)
   u.strata.value = ringed ? bandTexture(ringSeed(system, q.way, q.terrain)) : null
   u.sourceRadius.value =
-    ringed && q.xyz && field.light?.radius
-      ? Math.min(0.2, field.light.radius / Math.hypot(...q.xyz))
-      : 0
+    ringed && q.xyz && field.light?.radius ? Math.min(0.2, field.light.radius / Math.hypot(...q.xyz)) : 0
   u.aa.value = Math.min(0.77, 0.78 / pixelSize)
   u.boost.value = gain
 }
 
-export function setSurveySky(bg, id, get) {
-  const s = stars[id],
-    env = environment(id)
-  const forward = new T.Vector3(-s.x - 17, -s.z - 3, -s.y + 12).normalize()
-  const up = new T.Vector3(-0.18, 1, 0.047)
-  up.addScaledVector(forward, -forward.dot(up)).normalize()
-  const right = new T.Vector3().crossVectors(forward, up)
-  bg.axes.value.set(...right.toArray(), ...up.toArray(), ...forward.toArray())
-  bg.cloud.value = get(env.sky)
-}
 export function optics(canvas, invalidate, spherical = false) {
   const context = canvas.getContext('webgl2', {
     alpha: false,
@@ -394,8 +373,7 @@ export function optics(canvas, invalidate, spherical = false) {
       },
       vertexShader: vertex,
       fragmentShader: source,
-      defines:
-        spherical === 'hammer' ? { STARWAKE_HAMMER: 1 } : spherical ? { STARWAKE_EQUATOR: 1 } : {},
+      defines: spherical === 'hammer' ? { STARWAKE_HAMMER: 1 } : spherical ? { STARWAKE_EQUATOR: 1 } : {},
       transparent,
       depthTest: false,
       depthWrite: false,
@@ -469,18 +447,12 @@ export function optics(canvas, invalidate, spherical = false) {
     points.draw(gl, camera, field, lens, res)
     plane.material = detail
     const diagonal = Math.hypot(w, h) / (2 * focal)
-    const fieldRadius = lens.hammer
-      ? Math.PI
-      : spherical
-        ? Math.min(Math.PI, diagonal)
-        : Math.atan(diagonal)
+    const fieldRadius = lens.hammer ? Math.PI : spherical ? Math.min(Math.PI, diagonal) : Math.atan(diagonal)
     // Opaque spheres and thin atmospheric rims. Nearer disks are drawn last.
     const annulus = (q) => dustBands(q, rings === true || rings === q.key)
     const visible = field.discs
       .filter(
-        (q) =>
-          (!q.shadow?.full || annulus(q) > 0) &&
-          offset(q.n, f) < fieldRadius + reach(q, annulus(q)),
+        (q) => (!q.shadow?.full || annulus(q) > 0) && offset(q.n, f) < fieldRadius + reach(q, annulus(q)),
       )
       .sort((a, b) => b.distance - a.distance)
     for (const q of visible) {
@@ -500,15 +472,8 @@ export function optics(canvas, invalidate, spherical = false) {
       // Scissor only when the entire cone is in the front hemisphere.
       // Additional padding accounts for oblique stretching at field edges.
       const limit = u.dust.value ? reach(q, u.dust.value) : q.half * (sun ? 6.3 : 1.42)
-      if (
-        !lens.hammer &&
-        pos &&
-        (spherical ? Math.abs(pos.lat) + limit < 1.42 : cos > 0.5) &&
-        limit < 0.21
-      ) {
-        const bound = spherical
-          ? Math.cos(Math.abs(pos.lat) + limit)
-          : cos * (cos - Math.sin(limit))
+      if (!lens.hammer && pos && (spherical ? Math.abs(pos.lat) + limit < 1.42 : cos > 0.5) && limit < 0.21) {
+        const bound = spherical ? Math.cos(Math.abs(pos.lat) + limit) : cos * (cos - Math.sin(limit))
         const pad = Math.ceil((limit * focal) / bound + 4)
         const x = Math.max(0, Math.floor(pos.x - pad)),
           y = Math.max(0, Math.floor(h - pos.y - pad))
@@ -526,8 +491,7 @@ export function optics(canvas, invalidate, spherical = false) {
     used.add(bg.pano.value)
     used.add(bg.skyMosaic.value)
     used.add(bg.highDust.value)
-    for (const q of visible)
-      used.add(textures.get(q.spectral != null ? 'helium' : worlds[q.terrain].map))
+    for (const q of visible) used.add(textures.get(q.spectral != null ? 'helium' : worlds[q.terrain].map))
     if (preview) return
     for (const [key, t] of textures) {
       if (textures.size <= 9) break

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { relativeLights as luminous } from './starlight.js'
 import { hammerXY } from './hammer.js'
 import { KM_UNIT } from './astrometry.js'
 import { stars, starTints, lyPerUnit } from './galaxy.js'
@@ -7,7 +8,7 @@ import { stars, starTints, lyPerUnit } from './galaxy.js'
 // baseline matters at arcsecond precision. Remove it in double precision
 // before projecting to NDC, then let the GPU apply a compact optical PSF.
 const tint = starTints.map((hex) => new T.Color(hex).convertLinearToSRGB())
-const luminous = [0.87, 1.24, 1.3, 0.72, 1.41, 0.43, 1.1]
+
 export function fieldStars() {
   const count = stars.length
   const geometry = new T.BufferGeometry()

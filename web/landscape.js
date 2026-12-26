@@ -57,6 +57,7 @@ import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
 import { cloudPass } from './billow.js'
+import { primaryField } from './distant.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
@@ -146,6 +147,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const drops = rain && new T.Scene()
   if (rain) drops.add(rain.root)
   sky.add(backdrop.sky)
+  const lights = primaryField(chart, backdrop.uniforms)
+  if (lights) sky.add(lights.root)
   veil.add(backdrop.cloud)
   const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
@@ -336,7 +339,16 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     else skyPrograms.push(surface())
     const shaders = Promise.all(skyPrograms)
     // Upload the decoded images while the first programs are linking.
-    for (const map of new Set([assets.sky, assets.ground, assets.moon, assets.grain, assets.rock]))
+    for (const map of new Set([
+      assets.sky,
+      assets.meridian,
+      assets.skychart,
+      assets.intertide,
+      assets.ground,
+      assets.moon,
+      assets.grain,
+      assets.rock,
+    ]))
       gl.initTexture(map)
     await shaders
   }
@@ -820,6 +832,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       // when the optional GPU compositor is off or still warming up.
       if (writeWater) ring.surface.material.depthWrite = true
       backdrop.polar?.render(gl, cam)
+      lights?.update(gl)
       gl.render(sky, cam)
       gl.render(scene, cam)
       clouds.paint(gl, cam, fine)
@@ -890,6 +903,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       stones?.dispose()
       craft.dispose()
       clouds.dispose()
+      lights?.dispose()
       backdrop.dispose()
       hull.shock.dispose()
       for (const part of hull.pieces) part.geometry.dispose()

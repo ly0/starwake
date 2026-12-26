@@ -2,6 +2,8 @@
 // A unit ray, local radial height and a double-precision frame on the CPU
 // retain the outline of a distant sphere without losing the landing feet.
 import * as T from 'three'
+import { alignClouds, dropLight, panorama, setSurveySky } from './dustlight.js'
+import { chartCentre } from './distant.js'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
 import { northernLights } from './aurora.js'
@@ -100,6 +102,7 @@ vec3 airDome(vec3 ray){
 `
 
 const horizon =
+  panorama +
   opticsField +
   limb +
   weatherField +
@@ -114,7 +117,7 @@ vec3 spreadSky(vec2 uv,float lod){
      +textureLod(auroraMap,uv+vec2(w.x,-w.y),lod).rgb+textureLod(auroraMap,uv+vec2(-w.x,w.y),lod).rgb);
 }
 #endif
-uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,firstPass,companion;
+uniform sampler2D bandProfile,planetPaint,bathymetry,firstPass,companion;
 uniform float sharpen;
 uniform vec3 equator,moonRay;
 uniform float chartReady,hasRings,shards,lookMoon,moonRadius,solarSize;
@@ -129,24 +132,12 @@ vec3 warpDusk(vec3 p){
  float r=dot(p,vec3(.32,.45,.23));
  return vec3(.20,.43,.59)*pow(keep(1.3*r),4.);
 }
-float sparkle(vec2 p){
- vec2 i=floor(p),uv=fract(p)-.5;
- vec4 f=fract(vec4(i.xy,i.yx)*vec4(.1731,.1713,.2393,.4212));
- f+=dot(f,f.wzxy+51.2);
- float a=fract((f.x+f.z)*f.y);
- return smoothstep(.988,1.,a)*exp(-19.*dot(uv,uv));
-}
 vec3 stellar(vec3 ray,vec3 gd){
- vec2 uv=sphereUV(gd);
- uv.y=.13+.74*uv.y;
- // Match the two edges of the panorama and fade the polar caps.
- vec2 border=vec2(1.-uv.x,uv.y);
- vec3 nebula=mix(texture2D(starchart,uv).rgb,texture2D(starchart,border).rgb,.5*smoothstep(.372,.499,abs(uv.x-.5)));
- nebula*=1.-smoothstep(.918,1.,abs(gd.y));
- float den=smoothstep(.0,.58,luma(nebula));
- float stars=sparkle(uv*vec2(2743.,1371.))+.35*sparkle(uv*vec2(4314.,2157.));
+ // Composite the same sixteen plates, diffuse dust volume and
+ // galactic disk as the orbital survey before atmospheric scattering.
  float skyDay=smoothstep(-.24,.146,daylight.y)*groundAir*(1.-smoothstep(14800.,74300.,heightEye));
- vec3 black=vec3(.009,.015,.024)+(nebula*(.34+.145*den)+stars*vec3(.95,.936,1.))*(1.-skyDay);
+ vec3 radiance=skyAt(gd);
+ vec3 black=vec3(.009,.015,.024)+(1.-skyDay)*radiance/(1.+.51*radiance);
  if(lookMoon>.5){
    float t=dot(moonRay,ray);
    vec3 p=t*ray-moonRay;
@@ -378,7 +369,7 @@ export async function groundPictures(c, kin) {
   if (kin) names.push(worlds[kin.terrain].map)
   const clouds = cloudVolume(c)
   await Promise.all(
-    [...new Set(names)].map(async (name) => {
+    [...new Set(names.concat(['meridian', 'skychart', 'intertide']))].map(async (name) => {
       const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
       await image.image.decode()
       image.wrapS = image.wrapT = T.RepeatWrapping
@@ -391,6 +382,9 @@ export async function groundPictures(c, kin) {
   return {
     cloudMap,
     sky: atlas[scene.sky],
+    meridian: atlas.meridian,
+    skychart: atlas.skychart,
+    intertide: atlas.intertide,
     ground: atlas[names[1]],
     moon: atlas[names[2]] || atlas[names[1]],
     rock: gravel(),
@@ -418,7 +412,6 @@ export function airLight(c, assets) {
     globalFrame: { value: new T.Matrix3() },
     grain: { value: assets.grain },
     planetPaint: { value: assets.ground },
-    starchart: { value: assets.sky },
     rockMap: { value: assets.rock },
     bathymetry: { value: assets.ground },
     firstPass: { value: assets.ground },
@@ -474,10 +467,28 @@ export function airLight(c, assets) {
   }
   const sky = screen(horizon, false),
     cloud = screen(vapour, true)
+  const survey = {
+    cloudFrames: { value: new Float32Array(256) },
+    axes: { value: new T.Matrix3() },
+    localPlate: { value: -1 },
+    cloud: { value: assets.sky },
+    pano: { value: assets.meridian },
+    skyMosaic: { value: assets.skychart },
+    highDust: { value: assets.intertide },
+    galaxyGain: { value: 0 },
+    galaxyLight: { value: null },
+    exposure: { value: 0.62 },
+  }
+  setSurveySky(survey, chart.sector, () => assets.sky)
+  alignClouds(survey, chart.sector, chartCentre(chart))
+  // Start a blend only when a new, uncached density plate arrives.
+  let litAt = survey.galaxyLight.value ? -Infinity : undefined
+  const brightness = { value: survey.galaxyGain.value }
+  sky.material.uniforms = { ...uniforms, ...survey, galaxyGain: brightness }
   const polar = northernLights(c, uniforms)
   if (polar) {
     sky.material.defines.POLAR_CURTAINS = 1
-    sky.material.uniforms = { ...uniforms, ...polar.surface }
+    Object.assign(sky.material.uniforms, polar.surface)
   }
   let readyAt, atlas, firstPass, sharpenAt
   function setMap(data) {
@@ -526,6 +537,12 @@ export function airLight(c, assets) {
     u.heightEye.value = h + cam.position.y
     u.starTime.value = t
     polar?.update(planetTime)
+    if (survey.galaxyLight.value) {
+      litAt ??= t
+      // A replay can seek backwards in simulation time. Do not un-develop
+      // a plate that is already exposed and resident in the renderer.
+      brightness.value = Math.max(brightness.value, survey.galaxyGain.value * smooth((t - litAt) / 1.1))
+    }
     u.groundAir.value = chart.broken ? 0 : Math.min(1, chart.air > 0 ? 0.43 + 0.58 * chart.air : 0)
     if (atlas) {
       readyAt ??= t
@@ -588,6 +605,7 @@ export function airLight(c, assets) {
     update,
     setMap,
     dispose() {
+      dropLight(survey)
       polar?.dispose()
       quad.dispose()
       sky.material.dispose()
