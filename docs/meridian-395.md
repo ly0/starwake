@@ -1,6 +1,6 @@
 # 从冰谷仰望落帆
 
-[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[白夜谷上空的极光](aurora-394.md)
+[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[冰原上空的两种月相](moonrise-396.md)　·　[白夜谷上空的极光](aurora-394.md)
 
 0.395.0　·　曙光星系 V 的夜里，有一条星带从冰墙背后升起。等绿色的光幕飘开，低处能看到晨星湾。再沿星带向右上方找，就是落帆。
 

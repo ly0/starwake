@@ -3,6 +3,7 @@
 // retain the outline of a distant sphere without losing the landing feet.
 import * as T from 'three'
 import { alignClouds, dropLight, panorama, setSurveySky } from './dustlight.js'
+import { skyFamily, satelliteLayer, transit, skyLamps, satelliteAir } from './satellites.js'
 import { chartCentre } from './distant.js'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
@@ -117,6 +118,8 @@ vec3 spreadSky(vec2 uv,float lod){
      +textureLod(auroraMap,uv+vec2(w.x,-w.y),lod).rgb+textureLod(auroraMap,uv+vec2(-w.x,w.y),lod).rgb);
 }
 #endif
+${transit}
+${satelliteAir}
 uniform sampler2D bandProfile,planetPaint,bathymetry,firstPass,companion;
 uniform float sharpen;
 uniform vec3 equator,moonRay;
@@ -284,6 +287,8 @@ void main(){
  vec3 eye=vec3(cameraPosition.x,worldR+heightEye,cameraPosition.z);
  float depth=sphereDistance(eye,ray,heightEye);
  vec3 col=stellar(ray,gd);
+ vec4 transit=transitLight();
+ col=col*(1.-transit.a)+transit.rgb;
  if(depth>0.){
     vec3 n=normalize(eye+depth*ray);
     col=afterglow(dayside(ray,n,depth,eye),ray,depth);
@@ -297,10 +302,18 @@ void main(){
     float light=smoothstep(-.21,.0,daylight.y);
     float dome=min(1.,max(.49,groundAir)*step(.03,groundAir))*exp(-max(0.,heightEye-2550.)*.000072);
     dome=mix(dome,pow(dome,.37),1.-smoothstep(.0,.35,max(0.,ray.y)));
-    col=mix(col,airDome(ray),min(1.,dome*(.925+.114*light)));
+    float cover=min(1.,dome*(.925+.114*light));
+    // The optical survey measures reflected light above the scattering
+    // layer. Sky radiance and beam transmission are distinct quantities.
+    col=mix(col,airDome(ray),cover);
+    float airMass=groundAir*exp(-max(.0,heightEye)*.000104)*inversesqrt(.022+ray.y*ray.y);
+    col+=transit.rgb*cover*exp(-vec3(.129,.176,.248)*airMass)*(.96-.46*light);
+    if(airMass>.005&&light<.99)col+=throughHaze(gd,airMass)*(1.-light)*(1.-.87*transit.a);
     if(kind==3.){
        float dusk=(1.-smoothstep(-.19,.01,daylight.y))*(1.-smoothstep(3500.,42000.,heightEye));
        col=mix(col,col*vec3(.44,.78,1.)+vec3(.006,.067,.114)*(1.-.7*max(0.,ray.y)),dusk);
+       // Retain the neutral ice colour above the blue surface bounce.
+       col+=vec3(.27,.107,.005)*transit.rgb*dusk*exp(-.21*airMass);
     }
     if(kind!=1.&&kind!=6.)col=mix(col,highView,smoothstep(7200.,45000.,heightEye));
     float horizonShift=sqrt(max(0.,2.*heightEye/worldR));
@@ -316,7 +329,7 @@ void main(){
        float joinAir=(1.-smoothstep(.0,.033,abs(ray.y+dip)))*(1.-smoothstep(8600.,27800.,y));
        col=mix(col,mist+lowSun(ray,dip),joinAir);
     }
-    col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.;
+    col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.*(1.-transit.a);
  }
  if(hasRings>.5){
    float denom=dot(equator,ray);
@@ -367,9 +380,11 @@ export async function groundPictures(c, kin) {
   const scene = environment(c.chart.sector)
   const names = [scene.sky, worlds[c.terrain].map]
   if (kin) names.push(worlds[kin.terrain].map)
+  const family = skyFamily(c.chart)
+  const surfacePictures = family ? [...family.pictures] : []
   const clouds = cloudVolume(c)
   await Promise.all(
-    [...new Set(names.concat(['meridian', 'skychart', 'intertide']))].map(async (name) => {
+    [...new Set(names.concat(['meridian', 'skychart', 'intertide'], surfacePictures))].map(async (name) => {
       const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
       await image.image.decode()
       image.wrapS = image.wrapT = T.RepeatWrapping
@@ -381,6 +396,8 @@ export async function groundPictures(c, kin) {
   const grain = turbulence(c.seed)
   return {
     cloudMap,
+    family,
+    picture: (name) => atlas[name],
     sky: atlas[scene.sky],
     meridian: atlas.meridian,
     skychart: atlas.skychart,
@@ -406,7 +423,7 @@ export function airLight(c, assets) {
   const pole = ringPole(chart.sector, host),
     sun = unitPoint(chart.sun)
   const [zenith, rim, density] = scheme[kind]
-  const kin = assets.kin
+  const kin = assets.family ? undefined : assets.kin
   const uniforms = {
     lookRay: { value: new T.Matrix3() },
     globalFrame: { value: new T.Matrix3() },
@@ -444,6 +461,9 @@ export function airLight(c, assets) {
     moonRay: { value: new T.Vector3() },
     moonRadius: { value: 0 },
     lookMoon: { value: +!!kin },
+    satellitePlate: { value: null },
+    satelliteBox: { value: new T.Vector4() },
+    ...skyLamps(),
     solarSize: { value: chart.solar || 0.0077 },
     shards: { value: +!!chart.broken },
   }
@@ -485,6 +505,7 @@ export function airLight(c, assets) {
   let litAt = survey.galaxyLight.value ? -Infinity : undefined
   const brightness = { value: survey.galaxyGain.value }
   sky.material.uniforms = { ...uniforms, ...survey, galaxyGain: brightness }
+  const system = assets.family ? satelliteLayer(assets.family, uniforms, assets) : undefined
   const polar = northernLights(c, uniforms)
   if (polar) {
     sky.material.defines.POLAR_CURTAINS = 1
@@ -600,6 +621,7 @@ export function airLight(c, assets) {
   return {
     uniforms,
     sky,
+    system,
     polar,
     cloud,
     update,
@@ -607,6 +629,7 @@ export function airLight(c, assets) {
     dispose() {
       dropLight(survey)
       polar?.dispose()
+      system?.dispose()
       quad.dispose()
       sky.material.dispose()
       cloud.material.dispose()

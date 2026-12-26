@@ -5,6 +5,7 @@ import * as T from 'three'
 import { stars, starTints, KM_LY, lyPerUnit } from './galaxy.js'
 import { celestialIndex } from './ephemerides.js'
 import { cloudFields, sightUV } from './clouds.js'
+import { transit } from './satellites.js'
 import { relativeLights } from './starlight.js'
 
 const tints = starTints.map((hex) => new T.Color(hex).convertLinearToSRGB())
@@ -174,6 +175,7 @@ void main(){
 }
 `
 const fragment = `
+${transit}
 uniform float hasRings,worldR,heightEye;
 uniform vec3 equator;
 uniform sampler2D bandProfile;
@@ -182,7 +184,7 @@ varying vec3 energy;
 varying float gain;
 varying vec3 dir;
 void main(){
-  vec3 col=energy;
+  vec3 col=energy*(1.-transitLight().a);
   float r2=dot(offset,offset);
   if(r2>90.)discard;
   if(hasRings>.5){
@@ -228,7 +230,12 @@ export function primaryField(chart, u) {
   g.instanceCount = count
   const screenSize = new T.Vector2()
   const m = new T.ShaderMaterial({
-    uniforms: { ...u, screenSize: { value: screenSize } },
+    uniforms: {
+      satelliteBox: { value: new T.Vector4() },
+      satellitePlate: { value: null },
+      ...u,
+      screenSize: { value: screenSize },
+    },
     vertexShader: vertex,
     fragmentShader: fragment,
     transparent: true,

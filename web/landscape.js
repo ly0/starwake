@@ -314,6 +314,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const skyPrograms = [
       gl.compileAsync(sky, cam),
       backdrop.polar?.prepare(gl, cam),
+      backdrop.system?.prepare(gl),
       gl.compileAsync(craft.node, cam, scene),
       gl.compileAsync(wing.root, cam, scene),
     ]
@@ -831,6 +832,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       // A rain streak behind the water must fail its depth test even
       // when the optional GPU compositor is off or still warming up.
       if (writeWater) ring.surface.material.depthWrite = true
+      backdrop.system?.observe(gl, cam)
       backdrop.polar?.render(gl, cam)
       lights?.update(gl)
       gl.render(sky, cam)
