@@ -119,6 +119,38 @@ export const cumulus =
   shellRay +
   billows +
   `
+#if defined(RIDGE_LINE)
+uniform highp sampler2D contourLine;
+uniform mat3 toGround;
+uniform float margin;
+bool behindHill(vec3 dir){
+  // The footprint includes the rotated bilinear taps in the full-
+  // resolution composite. Test all bearings and the steepest elevation
+  // of the resulting ray cone. Never extrapolate across a cube corner.
+  if(margin<=0.||abs(dir.y)+margin>=.6)return false;
+  bool across=abs(dir.x)>abs(dir.z);
+  float forward=across?dir.x:dir.z;
+  float side=across?dir.z:dir.x;
+  float depth=abs(forward);
+  float nearD=depth-margin;
+  if(abs(side)+margin>=nearD)return false;
+  float m=.5*float(RIDGE_LINE);
+  int which=across?(forward>0.?2:3):(forward>0.?0:1);
+  float reach=margin*2.*m/nearD+.0001;
+  if(reach>2.)return false;
+  float j=(1.+side/depth)*m;
+  int a=int(floor(j-reach));
+  int b=int(floor(j+reach));
+  if(a<0||b>=RIDGE_LINE)return false;
+  float high=dir.y+margin;
+  float slope=high/(high>0.?nearD:depth+margin)+.00024;
+  for(int k=0;k<5;k++){
+      if(k+a>b)break;
+      if(texelFetch(contourLine,ivec2(a+k,which),0).r<=slope)return false;
+  }
+  return true;
+}
+#endif
 float fluffy(vec3 q,float h,float rain,float mip){
   if(h<=.014||h>=.982)return 0.;
   vec3 stormCell=billow(q,h,rain,mip);
@@ -159,6 +191,9 @@ void main(){
   float limit=mix(67000.,246000.,stretch);
   end=min(end,limit);
   if(begin>=end)return;
+  #ifdef RIDGE_LINE
+    if(behindHill(toGround*ray))return;
+  #endif
   // A grazing ray crosses many more cloud cells than a vertical one.
   // Keep the spacing continuous and integrate the fractional last cell.
   // This avoids both rings from integer step changes and screen-space

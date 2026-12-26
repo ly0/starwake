@@ -18,6 +18,7 @@ import { reliefCeiling, groundLimit } from './aircolumn.js'
 import { landWindow } from './landwindow.js'
 import { uploadGround, shoreMesh } from './landreserve.js'
 
+import { crestFrame } from './treeline.js'
 import { screenSheet, sightLines } from './viewshed.js'
 
 const slices = [
@@ -28,9 +29,9 @@ const slices = [
   ['parentBed', 4, 13],
   ['parentVector', 4, 17],
 ]
-function sheet() {
+function sheet(hillsize) {
   const geometry = new T.BufferGeometry()
-  const limits = screenSheet(geometry)
+  const limits = screenSheet(geometry, hillsize)
   // Register the real layout at zero length. Three chooses a different
   // shader when position or normal is missing during orbital preflight.
   function bind(buffer) {
@@ -100,7 +101,7 @@ function sheet() {
       a.array = buffer
       update(a, used * stride)
     }
-    limits.load(draw)
+    limits.load(draw, posts)
   }
   function update(attribute, length) {
     attribute.clearUpdateRanges()
@@ -131,7 +132,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     return patterns.get(key)
   }
   const tiles = Array.from({ length: levelCount }, (_, i) => {
-    const m = sheet()
+    const m = sheet(c.terrain === 7 && i < 5 ? 4 : 0)
     m.stone = new T.Mesh(m.geometry, surface)
     m.stone.frustumCulled = false
     m.stone.receiveShadow = true
@@ -367,6 +368,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   return {
     draw: sightLines(root, tiles, c.R),
+    ridge: c.terrain === 7 ? crestFrame(c.R, root, tiles, surface) : null,
     lastSheet: tiles.at(-1)?.lake,
     update,
     prefetch(at, h, track, rejoin = false) {

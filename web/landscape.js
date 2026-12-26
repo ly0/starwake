@@ -159,7 +159,6 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const lights = primaryField(chart, backdrop.uniforms)
   if (lights) sky.add(lights.root)
   veil.add(backdrop.cloud)
-  const clouds = cloudPass(veil, backdrop.cloud, U)
   const stones = bindBedrock(gl, rocks, sediment)
   const boiling = spatter(c)
   if (boiling) {
@@ -192,6 +191,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     await currentMap,
     land.assemble,
   )
+  const clouds = cloudPass(veil, backdrop.cloud, U, ring.ridge)
   if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
   const falls = outfall(c, U, ring.shade, chartMatrix, ring.surface)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)

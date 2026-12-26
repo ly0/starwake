@@ -1445,6 +1445,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       ? { material: water, currentMap, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
       : null,
     draw: sheets.draw,
+    ridge: sheets.ridge,
     prime: sheets.prime,
     prefetch: sheets.prefetch,
     ready: sheets.ready,

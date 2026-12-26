@@ -15,7 +15,7 @@ function offset(rows, x, z) {
   return rows ? rows[z * line + x] : 6 * (z * cells + x)
 }
 
-function scan(box, mesh, i, marked, wet, radius) {
+function scan(box, mesh, i, marked, wet, radius, terrain) {
   const { vertices: a, faces, rows } = mesh
   const left = (i % across) * span,
     top = Math.floor(i / across) * span
@@ -27,23 +27,39 @@ function scan(box, mesh, i, marked, wet, radius) {
     z1 = -Infinity
   let low = 0,
     high = 0
-  for (let z = top; z < top + span; z++) {
-    const end = offset(rows, left + span, z)
-    for (let k = offset(rows, left, z); k < end; k++) {
-      const v = faces[k]
-      if (marked[v] === i + 1) continue
-      marked[v] = i + 1
-      const p = v * stride
-      x0 = Math.min(x0, a[p], a[p + 10])
-      x1 = Math.max(x1, a[p], a[p + 10])
-      y0 = Math.min(y0, a[p + 1], a[p + 11])
-      y1 = Math.max(y1, a[p + 1], a[p + 11])
-      z0 = Math.min(z0, a[p + 2], a[p + 12])
-      z1 = Math.max(z1, a[p + 2], a[p + 12])
-      if (wet) {
-        low = Math.min(low, a[p + 3], a[p + 13])
-        high = Math.max(high, a[p + 3], a[p + 13])
+  const size = terrain ? terrain.span : span
+  // Scan the same topology for visibility and the lower bound on
+  // ridge elevation. Refine only those sheets that can hide clouds.
+  for (let row = top; row < top + span; row += size) {
+    for (let column = left; column < left + span; column += size) {
+      let lowY = Infinity,
+        highY = -Infinity
+      const id = terrain ? (row / size) * terrain.across + column / size : i
+      for (let z = row; z < row + size; z++) {
+        const end = offset(rows, column + size, z)
+        for (let k = offset(rows, column, z); k < end; k++) {
+          const v = faces[k]
+          if (marked[v] === id + 1) continue
+          marked[v] = id + 1
+          const p = v * stride
+          x0 = Math.min(x0, a[p], a[p + 10])
+          x1 = Math.max(x1, a[p], a[p + 10])
+          lowY = Math.min(lowY, a[p + 1], a[p + 11])
+          highY = Math.max(highY, a[p + 1], a[p + 11])
+          z0 = Math.min(z0, a[p + 2], a[p + 12])
+          z1 = Math.max(z1, a[p + 2], a[p + 12])
+          if (wet) {
+            low = Math.min(low, a[p + 3], a[p + 13])
+            high = Math.max(high, a[p + 3], a[p + 13])
+          }
+        }
       }
+      if (terrain) {
+        terrain.layers[2 * id] = lowY
+        terrain.layers[2 * id + 1] = highY
+      }
+      y0 = Math.min(y0, lowY)
+      y1 = Math.max(y1, highY)
     }
   }
   // The water vertex subtracts a radial unit vector times interpolated
@@ -58,6 +74,40 @@ function scan(box, mesh, i, marked, wet, radius) {
   // 0.42 m of swell plus a guard for rounded frame matrices on the
   // outermost grids. A nonfinite source fails open in select().
   box.expandByScalar(2 + Math.max(-x0, x1, -z0, z1, -y0, y1, depth) * 0.00001)
+}
+
+// Cover the projected sub-pixel gaps between one edge and its two
+// half-edges. Connect only points coincident at full geomorph. An odd
+// post that exists on BOTH grids follows the surveyed peak instead.
+export function seamFaces(vertices, posts, storage = new Uint32Array(cells * 18)) {
+  let n = 0
+  const w = 2 * cells + 1
+  function bridge(a, b, c) {
+    for (let k = 10; k <= 12; k++)
+      if (
+        Math.fround((vertices[a * stride + k] + vertices[c * stride + k]) * 0.5) !==
+        vertices[b * stride + k]
+      )
+        return
+    storage[n++] = a
+    storage[n++] = b
+    storage[n++] = c
+  }
+  function connect(i, d, j, t) {
+    bridge(i, i + d, i + 2 * d)
+    if (!posts) return
+    const left = posts[j + t],
+      right = posts[j + 3 * t]
+    if (left > 0) bridge(i, left, i + d)
+    if (right > 0) bridge(i + d, right, i + 2 * d)
+  }
+  for (let i = 0; i < cells; i += 2) {
+    connect(i, 1, 2 * i, 1)
+    connect(cells * line + i + 2, -1, 2 * (cells * w + i + 2), -1)
+    connect(line * (i + 2), -line, 2 * (i + 2) * w, -w)
+    connect(line * i + cells, line, 2 * (i * w + cells), w)
+  }
+  return storage.subarray(0, n)
 }
 
 function stitch(out, source, mask) {
@@ -87,30 +137,36 @@ function stitch(out, source, mask) {
   return index
 }
 
-export function screenSheet(geometry) {
+export function screenSheet(geometry, hillsize = 0) {
   const bounds = Array.from({ length: blocks }, () => new T.Box3())
   const mask = new Uint8Array(blocks),
     wanted = new Uint8Array(blocks)
   let previousX, previousZ
+  const terrain = hillsize
+    ? { span: hillsize, across: cells / hillsize, layers: new Float32Array(2 * (cells / hillsize) ** 2) }
+    : null
   let data,
     marked,
     screen,
     next = blocks,
     changed = true
-  function load({ vertices, faces, rows }) {
+  const edges = terrain ? new Uint32Array(cells * 18) : null
+  function load({ vertices, faces, rows }, posts) {
     if (!faces) regular ??= indices()
-    data = { vertices, faces: faces || regular, rows }
+    const seams = edges ? seamFaces(vertices, posts, edges) : null
+    data = { vertices, faces: faces || regular, rows, seams }
     changed = true
     next = 0
   }
   function build(budget, radius, wet) {
     if (!data || next === blocks || budget <= 0) return 0
     const count = data.vertices.length / stride
-    if (!marked || marked.length < count) marked = new Uint8Array(count)
+    if (!marked || marked.length < count)
+      marked = terrain ? new Uint16Array(count) : new Uint8Array(count)
     else if (!next) marked.fill(0)
     const first = next,
       end = Math.min(blocks, first + budget)
-    for (; next < end; next++) scan(bounds[next], data, next, marked, wet, radius)
+    for (; next < end; next++) scan(bounds[next], data, next, marked, wet, radius, terrain)
     return next - first
   }
   geometry.addEventListener('dispose', () => {
@@ -121,7 +177,10 @@ export function screenSheet(geometry) {
     next = blocks
   })
   function select(frustum, x, z, margin) {
-    if (!data || next < blocks || !geometry.index || geometry.drawRange.count === 0) return geometry
+    // The outer seam also covers a freshly loaded sheet, while the
+    // interior visibility bounds are still being built over several frames.
+    if (!data || (next < blocks && !data.seams) || !geometry.index || geometry.drawRange.count === 0)
+      return geometry
     const hole = x != null
     const left = hole ? half / 2 + x : 0,
       top = hole ? half / 2 + z : 0
@@ -135,7 +194,7 @@ export function screenSheet(geometry) {
       const u = (i % across) * span,
         v = Math.floor(i / across) * span
       const active = !(hole && u >= left && u < left + half && v >= top && v < top + half)
-      const keep = active && (bounds[i].isEmpty() || frustum.intersectsBox(bounds[i]))
+      const keep = active && (next < blocks || bounds[i].isEmpty() || frustum.intersectsBox(bounds[i]))
       if (keep) {
         needed++
         if (!mask[i]) missing++
@@ -147,7 +206,7 @@ export function screenSheet(geometry) {
       wanted[i] = keep ? 1 : ahead ? 2 : 0
       if (ahead) extra++
     }
-    if (rejected < 8) return geometry
+    if (rejected < 8 && !data.seams) return geometry
     // The predicted field is only a hint. Always check coverage with
     // the actual camera. A newly exposed cell, a fresh survey or a
     // different hole for the finer level cannot reuse this index.
@@ -178,12 +237,19 @@ export function screenSheet(geometry) {
       screen.attributes = geometry.attributes
       screen.boundingSphere = geometry.boundingSphere
       screen.setIndex(
-        new T.BufferAttribute(new index.array.constructor(index.count), 1).setUsage(T.DynamicDrawUsage),
+        new T.BufferAttribute(
+          new index.array.constructor(index.count + (hillsize ? cells * 18 : 0)),
+          1,
+        ).setUsage(T.DynamicDrawUsage),
       )
     }
     if (changed) {
       const index = screen.index
-      const count = stitch(index.array, data, mask)
+      let count = stitch(index.array, data, mask)
+      if (count && data.seams) {
+        index.array.set(data.seams, count)
+        count += data.seams.length
+      }
       index.clearUpdateRanges()
       if (count) {
         index.addUpdateRange(0, count)
@@ -194,7 +260,10 @@ export function screenSheet(geometry) {
     }
     return screen
   }
-  return { load, build, select }
+  function hills() {
+    if (data && next === blocks && geometry.index && geometry.drawRange.count !== 0) return terrain
+  }
+  return { load, build, select, hills }
 }
 
 // Bound CPU work while climbing or crossing many tile boundaries. Draw

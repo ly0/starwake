@@ -2,6 +2,7 @@
 // shapes large updrafts, the green channel breaks their edges into curls.
 // Keep the older analytical field usable while offline or without a map.
 import * as T from 'three'
+import { bins } from './treeline.js'
 
 export function cellTexture(bytes) {
   const n = 80
@@ -49,9 +50,33 @@ export function underHorizon(look, cam, height, radius) {
 // March only the smooth atmospheric field at reduced resolution. The
 // final depth test against the terrain, trees and wings still runs at
 // the physical resolution of the view. No colour history crosses a turn.
-export function cloudPass(veil, cloud, uniforms) {
+export function cloudPass(veil, cloud, uniforms, ridge) {
   const volume = !!uniforms.hasCells.value
   const layer = new T.Scene()
+  let profile
+  if (volume && ridge) {
+    profile = new T.DataTexture(new Float32Array(4 * bins), bins, 4, T.RedFormat, T.FloatType)
+    profile.needsUpdate = true
+    cloud.material.defines.RIDGE_LINE = bins
+    Object.assign(cloud.material.uniforms, {
+      contourLine: { value: profile },
+      toGround: { value: new T.Matrix3() },
+      margin: { value: 0 },
+    })
+  }
+  function trace(cam, w, h) {
+    if (!profile) return
+    const u = cloud.material.uniforms
+    const contour = ridge(cam, uniforms.heightEye.value, u.toGround.value)
+    u.margin.value = 0
+    if (!contour) return
+    profile.image.data = contour
+    profile.needsUpdate = true
+    const p = cam.projectionMatrix.elements
+    // A two-texel halo in both axes bounds interpolation, jitter
+    // reconstruction and partial pixel coverage on an MSAA surface.
+    u.margin.value = 4.2 * Math.hypot(1 / (w * p[0]), 1 / (h * p[5])) + 0.00015
+  }
   let sheet
   if (volume) {
     cloud.material.depthWrite = true
@@ -111,6 +136,7 @@ export function cloudPass(veil, cloud, uniforms) {
       layer.children[0].material.uniforms.haze.value = sheet.texture
       layer.children[0].material.uniforms.depth.value = depthTexture
     }
+    trace(cam, w, h)
     gl.setRenderTarget(sheet)
     gl.clear()
     gl.render(veil, cam)
@@ -123,6 +149,7 @@ export function cloudPass(veil, cloud, uniforms) {
       if (volume) return gl.compileAsync(layer, cam)
     },
     dispose() {
+      profile?.dispose()
       sheet?.dispose()
       layer.children[0]?.material.dispose()
       layer.clear()
