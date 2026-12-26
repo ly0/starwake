@@ -45,6 +45,38 @@ function specimen(spec, sky, track, gravity, field) {
 export function herd(c, wild, sky, tide) {
   const root = new T.Group(),
     units = new Map()
+  const reserve = new Map()
+  // Queue one skin per species while the chart is loading. Keep each
+  // rig off the scene until its first adult is present in a flight tick.
+  // The smaller specimen uses the same program with a different scale.
+  let preparing
+  function prepare(gl, camera, scene, shade) {
+    if (preparing || !gl.extensions.has('KHR_parallel_shader_compile')) return preparing
+    const skins = new T.Group()
+    for (const [kind, model] of wild.entries()) {
+      if (!model) continue
+      const adult = specimen(model, sky, { kind, small: false }, c.chart.gravity, c)
+      reserve.set(kind, adult)
+      if (shade) shade.bind(adult.mesh)
+      skins.add(adult.node)
+    }
+    // compileAsync queues the links immediately. Three leaves program
+    // diagnostics and uniform discovery for the first visible draw. A
+    // late query can drain the frame queue during a turn in dense cover.
+    const submitted = gl.compileAsync(skins, camera, scene)
+    const programs = []
+    for (const { mesh, node } of reserve.values()) {
+      skins.remove(node)
+      const program = gl.properties.get(mesh.material)?.currentProgram
+      if (program) programs.push(program)
+    }
+    preparing = submitted.then(() => {
+      for (const program of programs) {
+        if (program.program && program.isReady?.()) program.getUniforms?.()
+      }
+    })
+    return preparing
+  }
   function update(player, t, focus = false, zoom = 1) {
     const have = new Set()
     tide.clear()
@@ -56,7 +88,10 @@ export function herd(c, wild, sky, tide) {
         let a = units.get(v.id)
         if (!a) {
           if (!wild[v.kind]) continue
-          a = specimen(wild[v.kind], sky, v, c.chart.gravity, c)
+          if (!v.small && reserve.has(v.kind)) {
+            a = reserve.get(v.kind)
+            reserve.delete(v.kind)
+          } else a = specimen(wild[v.kind], sky, v, c.chart.gravity, c)
           a.node.name = 'field-' + v.id
           units.set(v.id, a)
           root.add(a.node)
@@ -75,8 +110,10 @@ export function herd(c, wild, sky, tide) {
   return {
     root,
     units,
+    prepare,
     update,
     dispose() {
+      for (const a of reserve.values()) a.dispose()
       for (const a of units.values()) a.dispose()
       if (wild) for (const model of wild) if (model) for (const g of model.levels) g.dispose()
     },

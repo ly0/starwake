@@ -324,6 +324,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const surface = () =>
       Promise.all([
         ring.shade?.prepare(gl),
+        habitats?.prepare(gl, cam, scene, ring.shade),
         !orbital && (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
         station?.prime(state)?.then(() => {
           if (closed) return

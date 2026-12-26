@@ -31,6 +31,8 @@ node output/作战训练/start.mjs --source --terminal
 
 [去雾杉谷试飞](http://127.0.0.1:8793/?yard=landfall)　·　[在林下转身](docs/understory-399.md)。从梳冠麋的肩头看树梢和地上的影子，镜头扫过林子时，背后的树仍能投影。
 
+**0.399.1**　[在林下转身](docs/understory-399.md)时，提前准备林间和近海动物的材质，减少它们第一次入镜时的停顿。
+
 ## 0.398.0　在山口寻星
 
 [去月弦谷寻星](http://127.0.0.1:8793/?yard=ringmoon&sky=night)　·　[在山口寻星](docs/azimuth-398.md)。让望远镜跟住母星或卫星，看清亮面与环影，分辨前方的山脊和远天的掩星。
