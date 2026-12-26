@@ -22,38 +22,49 @@ struct Current {
 }
 fn stream(at:vec3f)->Current{
   var out:Current;
-  if(f.channel.x<=0.){return out;}
   let altitude=f.sky.w+at.y+dot(at.xz,at.xz)/max(1.,2.*f.planet.x);
   let shrink=f.planet.x/(f.planet.x+altitude);
-  let s=(dot(f.axis.xyz,at)+f.axis.w+f.channel.w)*shrink-f.channel.w;
-  let span=f.channel.x*255.;
+  var profile=f.channel;
+  var normalAxis=f.crossAxis;
+  var flowAxis=f.axis;
+  if(f.branch.x>0.){
+    let along=(dot(f.tributary.xyz,at)+f.tributary.w+f.branch.w)*shrink-f.branch.w;
+    let across=(dot(f.bankSide.xyz,at)+f.bankSide.w)*shrink;
+    let mid=rivers[i32(f.branch.y)+255].x;
+    if(along>=0.&&along<=255.*f.branch.x&&abs(across-mid)<39.){
+      profile=f.branch;normalAxis=f.bankSide;flowAxis=f.tributary;
+    }
+  }
+  if(profile.x<=0.){return out;}
+  let s=(dot(flowAxis.xyz,at)+flowAxis.w+profile.w)*shrink-profile.w;
+  let span=profile.x*255.;
   if(s< -115.||s>span+115.){return out;}
-  let u=clamp(s/f.channel.x,0.,255.);
+  let u=clamp(s/profile.x,0.,255.);
   let i=min(i32(u),254);
   let k=u-f32(i);
-  let row=i32(f.channel.y);
+  let row=i32(profile.y);
   let a=rivers[row+i];
   let b=rivers[row+i+1];
   let node=mix(a,b,k);
-  let side=(dot(f.crossAxis.xyz,at)+f.crossAxis.w)*shrink-node.x;
+  let side=(dot(normalAxis.xyz,at)+normalAxis.w)*shrink-node.x;
   if(abs(side)>node.z*2.1+11.){return out;}
   let lo=rivers[row+max(0,i-1)];
   let hi=rivers[row+min(255,i+2)];
-  let diff=mix((b-lo)/select(2.,1.,i==0),(hi-a)/select(2.,1.,i==254),k)/f.channel.x;
+  let diff=mix((b-lo)/select(2.,1.,i==0),(hi-a)/select(2.,1.,i==254),k)/profile.x;
   let len=inverseSqrt(1.+diff.x*diff.x);
   let bank=abs(side)*len-node.z;
   let bound=1.-smoothstep(0.,9.,bank);
-  let terminal=mix(1.,smoothstep(.02,4.7,node.y),f.channel.z);
+  let terminal=mix(1.,smoothstep(.02,4.7,node.y),profile.z);
   let extent=max(51.,2.2*node.z+12.);
   let across=.5+.5*side/extent;
-  if(s>1. && s<span-1. && across>.005 && across<.995){
-    out.waterline=vec2f(s/span,(f.channel.y/256.+across)/3.);
+  if(row<768 && s>1. && s<span-1. && across>.005 && across<.995){
+    out.waterline=vec2f(s/span,(profile.y/256.+across)/3.);
   }
   out.level=node.y;
   out.inFlow=terminal*bound;
   let fade=smoothstep(.01,37.,s)*(1.-smoothstep(span-39.,span+6.,s));
-  out.path=normalize(f.axis.xz+diff.x*f.crossAxis.xz);
-  out.rise=f.axis.xz*diff.y;
+  out.path=normalize(flowAxis.xz+diff.x*normalAxis.xz);
+  out.rise=flowAxis.xz*diff.y;
   out.rapid=smoothstep(.026,.15,-diff.y*len)*fade;
   out.uv=vec2f(node.w-f.haze.w,side*len);
   out.travel=node.w;

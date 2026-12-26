@@ -1,5 +1,7 @@
 import { basis, dot3, mix, nearSquared, polar, smooth, unitPoint } from './geodesy.js'
 
+import { springCenter, springStage, springWidth, springFrame } from './overfall.js'
+
 // A profile is chosen by the sector owner. Rebuild the same orthographic
 // frame in terrain workers, the map, the camera and the lighting pass.
 export const channelSearch = 3900
@@ -90,7 +92,10 @@ export function bankLevel(c, at, h, noise) {
 // Integrate the reciprocal speed along the curving bed. Multiplying
 // wall time by a different speed at every bend would tear the texture.
 export function flowTable(chart) {
-  const data = new Float32Array(4 * riverSamples * chart.sites.length)
+  const s = springFrame(chart)
+  const capacity = 4 * riverSamples * chart.sites.length
+  const data = new Float32Array(capacity + (s ? 4 * riverSamples : 0))
+  if (s) springProfile(s, data, capacity)
   for (const { site, nodes } of chart.streams || []) {
     let elapsed = 0
     for (let i = 0; i < riverSamples; i++) {
@@ -125,10 +130,57 @@ export function flowFrame(target, index, c, grid, at, h) {
       )
     axis(along, route.start, 0)
     axis(side, 0, 4)
-    target.set(
-      [route.step, route.site * riverSamples, route.sea ? 1 : 0, route.start],
-      index + 8,
-    )
+    target.set([route.step, route.site * riverSamples, route.sea ? 1 : 0, route.start], index + 8)
     break
   }
+}
+
+// Reserve a fourth row only for the short upstream run. Keep the three
+// district rivers and their boulder atlas untouched, even in this valley.
+const springEnd = 142
+const springStep = springEnd / (riverSamples - 1)
+function springProfile(s, data, offset) {
+  let elapsed = 0,
+    old,
+    grade
+  const side = dot3(s.origin, s.side)
+  for (let i = 0; i < riverSamples; i++) {
+    const d = springEnd - i * springStep
+    const center = springCenter(d),
+      h = springStage(s, d)
+    const radius = springWidth(d, 0)
+    if (i) {
+      const distance = Math.hypot(springStep, old - center)
+      const speed = mix(3.7 + 4.3 * smooth((grade - h) / (0.38 * distance)), s.speed, 1 - smooth(d / 24))
+      elapsed += distance / speed
+    }
+    data.set([side + center, h, radius, elapsed], offset + i * 4)
+    old = center
+    grade = h
+  }
+}
+export function springFlow(target, index, c, grid, at, h) {
+  target[index + 8] = 0
+  const s = c.spring
+  if (!s || nearSquared(c.pads[s.site], ...at) > 14600 ** 2) return
+  const origin = -dot3(s.origin, s.run) - s.lip - springEnd
+  const run = s.run,
+    side = s.side
+  target.set(
+    [
+      -dot3(grid.e, run),
+      -dot3(grid.u, run),
+      dot3(grid.n, run),
+      -dot3(at, run) - h * dot3(grid.u, run) - origin,
+      dot3(grid.e, side),
+      dot3(grid.u, side),
+      -dot3(grid.n, side),
+      dot3(at, side) + h * dot3(grid.u, side),
+      springStep,
+      c.chart.sites.length * riverSamples,
+      0,
+      origin,
+    ],
+    index,
+  )
 }

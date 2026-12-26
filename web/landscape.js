@@ -19,6 +19,7 @@ import { snowPack } from './snowpack.js'
 import { driftGrains } from './saltation.js'
 import { sandBelt } from './wadi.js'
 import { localWeather, hasRain, atAltitude } from './rainfield.js'
+import { outfall } from './outfall.js'
 import { bowWaves } from './bowwave.js'
 import { rainfall } from './rainfall.js'
 import { planetLight } from './planetlight.js'
@@ -191,6 +192,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     land.assemble,
   )
   if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
+  const falls = outfall(c, U, ring.shade, chartMatrix)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]
@@ -301,6 +303,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       gl.compileAsync(ring.root, cam, scene),
       gl.compileAsync(land.root, cam, scene),
       spray && gl.compileAsync(spray.scene, cam),
+      falls && gl.compileAsync(falls.scene, cam),
     ])
   }
   // The first canopy allocates its meshes and vertex buffers. Give it a
@@ -857,10 +860,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     // Weather attenuates the scene's shadow strength for this pass only.
     const strength = light.shadow.intensity
+    const fallsVisible = falls?.update(a, h, cam, canvas.height, t)
     const sprayVisible = spray?.update(a, h, cam, canvas.height, t)
     const writeWater = !!(
       ring.surface &&
-      (sprayVisible || ((rain?.root.visible || spread.jetCount.value > 0) && !follow))
+      (fallsVisible || sprayVisible || ((rain?.root.visible || spread.jetCount.value > 0) && !follow))
     )
     const depth = writeWater && ring.surface.material.depthWrite
     try {
@@ -878,6 +882,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       ring.draw(gl, scene, cam)
       clouds.paint(gl, cam, fine)
       // Keep near drops over the distant clouds while testing the ground and water depth.
+      if (fallsVisible) gl.render(falls.scene, cam)
       if (sprayVisible) gl.render(spray.scene, cam)
       if (rain?.root.visible) gl.render(drops, cam)
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
@@ -931,6 +936,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       deferredSurface = undefined
       lighting?.dispose()
       rain?.dispose()
+      falls?.dispose()
       spray?.dispose()
       mantle?.dispose()
       raster?.terminate()

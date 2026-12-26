@@ -71,6 +71,7 @@ type descentChart struct {
 	Moon     bool          `json:"moon"`
 	Broken   bool          `json:"broken"`
 	Streams  []riverRoute  `json:"streams,omitempty"`
+	Spring   *springRun    `json:"spring,omitempty"`
 	channels [3]*riverBed
 	valleys  [3][]surveyArm
 	// Geometry caches live only on the server. The renderer makes the

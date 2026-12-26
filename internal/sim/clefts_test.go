@@ -24,6 +24,7 @@ func TestTerrainGranite(t *testing.T) {
 		t.Fatal("district")
 	}
 	c := flightChart(body)
+	c.Spring = nil // Isolate the granite pass from the local hanging valley.
 	if c.Terrain != 7 {
 		t.Fatal(c.Terrain)
 	}
@@ -116,6 +117,7 @@ func exportGraniteSurvey(t *testing.T, path string) {
 				continue
 			}
 			c = flightChart(b)
+			c.Spring = nil // Compare only the joint geometry.
 			seen[c.Seed] = true
 			var rows []any
 			for _, site := range c.Sites {

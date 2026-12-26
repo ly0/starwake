@@ -2,8 +2,8 @@ import { portraitCamera } from './telephoto.js'
 import { uploadCurrent } from './flowforms.js'
 import { beamPlate, beamTarget } from './beamtransfer.js'
 import { beamStart } from './beamcode.js'
-import { flowFrame, flowTable } from './river.js'
-import { contact, shafts, print, lightFrameFloats } from './suntrace.js'
+import { springFlow, flowFrame, flowTable } from './river.js'
+import { contact, shafts, print, springStart, lightFrameFloats } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
 import { uploadFroth } from './spindrift.js'
@@ -90,6 +90,17 @@ function writeFrame(data, c, cam, U, at, h, t, blend) {
   )
   data.set(grid.u, 56)
   flowFrame(data, 60, c, grid, position, h)
+  springFlow(data, springStart, c, grid, position, h)
+  data[springStart + 15] = 0
+  if (c.spring && data[springStart + 8] > 0) {
+    const s = c.spring,
+      diff = s.origin.map((n, i) => n - position[i])
+    const coord = (d) => diff[0] * d[0] + diff[1] * d[1] + diff[2] * d[2]
+    data.set(
+      [coord(grid.e) - x, coord(grid.u) - h + s.rise * 0.5 - y, -coord(grid.n) - z, 216],
+      springStart + 12,
+    )
+  }
 }
 
 export async function uplight(renderer, c, onFailure, surface) {

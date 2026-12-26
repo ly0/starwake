@@ -5,7 +5,7 @@ import { roadLines, waitFrames } from './yardroads.js'
 // share the collision lattice. Fine albedo and normal detail remains
 // locked to the bedrock while the tangent origin moves with the camera.
 import * as T from 'three'
-import { flowTable, flowFrame, riverSamples } from './river.js'
+import { flowTable, springFlow, flowFrame, riverSamples } from './river.js'
 import { unitPoint } from './geodesy.js'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
@@ -1018,36 +1018,47 @@ varying vec3 eyeDiff;
 // Sampling the profile at the visible surface keeps current speed
 // independent of the diagonal or LOD of the triangle below the water.
 uniform highp sampler2D streamMap,streamPrint;
-uniform vec4 streamF,streamS,channel;
+uniform vec4 streamF,streamS,channel,tributary,bankSide,branch;
 vec4 river(vec3 w,out vec4 obstruction){
    obstruction=vec4(0.);
-   if(channel.x<=0.)return vec4(0.);
    float height=heightEye+eyeDiff.y+dot(w.xz,w.xz)/(2.*worldR);
    float shrink=worldR/(worldR+height);
-   float s=(dot(streamF.xyz,w)+streamF.w+channel.w)*shrink-channel.w;
-   float len=channel.x*255.;
+   vec4 profile=channel;
+   vec4 flowAxis=streamF;
+   vec4 normalAxis=streamS;
+   if(branch.x>0.){
+     float along=(dot(tributary.xyz,w)+tributary.w+branch.w)*shrink-branch.w;
+     float across=(dot(bankSide.xyz,w)+bankSide.w)*shrink;
+     float mid=texelFetch(streamMap,ivec2(255,3),0).x;
+     if(along>=0.&&along<=255.*branch.x&&abs(across-mid)<39.){
+       profile=branch;flowAxis=tributary;normalAxis=bankSide;
+     }
+   }
+   if(profile.x<=0.)return vec4(0.);
+   float s=(dot(flowAxis.xyz,w)+flowAxis.w+profile.w)*shrink-profile.w;
+   float len=profile.x*255.;
    if(s< -115.||s>len+115.)return vec4(0.);
-   float u=clamp(s/channel.x,0.,255.);
+   float u=clamp(s/profile.x,0.,255.);
    int i=min(int(u),254);
-   int row=int(channel.y)/256;
+   int row=int(profile.y)/256;
    vec4 a=texelFetch(streamMap,ivec2(i,row),0);
    vec4 b=texelFetch(streamMap,ivec2(i+1,row),0);
    vec4 knot=mix(a,b,u-float(i));
-   float side=(dot(streamS.xyz,w)+streamS.w)*shrink-knot.x;
+   float side=(dot(normalAxis.xyz,w)+normalAxis.w)*shrink-knot.x;
    if(abs(side)>2.1*knot.z+11.)return vec4(0.);
    vec2 lo=texelFetch(streamMap,ivec2(max(i-1,0),row),0).xy;
    vec2 hi=texelFetch(streamMap,ivec2(min(i+2,255),row),0).xy;
    vec2 tangent=mix((b.xy-lo)/(i==0?1.:2.),(hi-a.xy)/(i==254?1.:2.),u-float(i));
    float range=max(51.,2.2*knot.z+12.);
    float cross=.5+.5*side/range;
-   if(s>1. && s<len-1. && cross>.005 && cross<.995) {
+   if(row<3 && s>1. && s<len-1. && cross>.005 && cross<.995) {
      obstruction=textureLod(streamPrint,vec2(s/len,(float(row)+cross)/3.),0.);
      obstruction.g=(obstruction.g*255.-128.)/26.;
    }
-   float width=length(vec2(channel.x,tangent.x));
-   side*=channel.x/width;
+   float width=length(vec2(profile.x,tangent.x));
+   side*=profile.x/width;
    float span=1.-smoothstep(0.,9.,abs(side)-knot.z);
-   float tail=mix(1.,smoothstep(.02,4.7,knot.y),channel.z);
+   float tail=mix(1.,smoothstep(.02,4.7,knot.y),profile.z);
    float fade=smoothstep(.01,37.,s)*(1.-smoothstep(len-39.,len+6.,s));
    float rapid=smoothstep(.026,.15,-tangent.y/width)*fade;
    return vec4(knot.w,side,rapid,tail*span);
@@ -1247,7 +1258,13 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   texture.minFilter = texture.magFilter = T.LinearFilter
   texture.needsUpdate = true
   const profiles = c.liquid
-    ? new T.DataTexture(flowTable(c.chart), riverSamples, c.chart.sites.length, T.RGBAFormat, T.FloatType)
+    ? new T.DataTexture(
+        flowTable(c.chart),
+        riverSamples,
+        c.chart.sites.length + (c.spring ? 1 : 0),
+        T.RGBAFormat,
+        T.FloatType,
+      )
     : null
   if (profiles) profiles.needsUpdate = true
   const deflection = currentMap
@@ -1257,7 +1274,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     deflection.minFilter = deflection.magFilter = T.LinearFilter
     deflection.needsUpdate = true
   }
-  const stream = new Float32Array(12)
+  const stream = new Float32Array(24)
   const apron = [new T.Vector4(1e4, 1e4, 0, 1), new T.Vector4(1e4, 1e4, 0, 1)]
   const alpine = mountain ? mountainMap(mountain) : null
   const shared = {
@@ -1268,6 +1285,9 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     channel: { value: new T.Vector4(0, 0, 0, 0) },
     streamF: { value: new T.Vector4() },
     streamS: { value: new T.Vector4() },
+    branch: { value: new T.Vector4() },
+    tributary: { value: new T.Vector4() },
+    bankSide: { value: new T.Vector4() },
     ...light.uniforms,
     ...stone?.uniforms,
     slopeMap: { value: gravelSlopes() },
@@ -1402,6 +1422,12 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
         shared.streamF.value.fromArray(stream, 0)
         shared.streamS.value.fromArray(stream, 4)
         shared.channel.value.fromArray(stream, 8)
+        if (c.spring) {
+          springFlow(stream, 12, c, basis(at), unitPoint(at, c.R), h)
+          shared.tributary.value.fromArray(stream, 12)
+          shared.bankSide.value.fromArray(stream, 16)
+          shared.branch.value.fromArray(stream, 20)
+        }
       }
       shared.seaCenter.value.fromArray(planePoint(seaFrame, c.R, at))
       waveOrigin(shared.seaPhase.value, textureHome, at, c.R, t)

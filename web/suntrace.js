@@ -359,10 +359,12 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 `
 
 // The presentation pass also carries nine pairs of surface tracks.
-export const lightFrameFloats = beamStart + 12
+export const springStart = beamStart + 12
+export const lightFrameFloats = springStart + 16
 export const print =
   frame(
-    `airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}`,
+    `airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}
+    tributary:vec4f,bankSide:vec4f,branch:vec4f,plumeBounds:vec4f,`,
   ) +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;
@@ -417,7 +419,22 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   if(f.forward.w>.001 && depth<10240.){
     let before=textureLoad(surfaceMap,p,0).rgb;
     let sea=water(samplePoint,depth,before);
-    source=saturate(source+(sea.rgb-before)*sea.w);
+    // A foreground layer can obscure most of a lake pixel. The optical
+    // correction belongs behind it. Limit it around the falls when the
+    // post-water pass has deposited spray or opaque aerated water.
+    var weight=sea.w;
+    if(f.plumeBounds.w>0. && weight>0.){
+      let ray=sight(samplePoint);
+      let center=f.plumeBounds.xyz;
+      let near=clamp(dot(center,ray)/dot(ray,ray),0.,depth);
+      let d=length(center-near*ray)/f.plumeBounds.w;
+      if(d<1.){
+        let delta=abs(source-before);
+        let cover=smoothstep(.012,.242,max(delta.x,max(delta.y,delta.z)));
+        weight*=1.-cover*(1.-smoothstep(.8,1.,d));
+      }
+    }
+    source=saturate(source+(sea.rgb-before)*weight);
     occ*=1.-.91*sea.w;
     film=sea.w;
   }

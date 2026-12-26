@@ -20,6 +20,7 @@ import {
   nearSquared,
   offsetPoint,
 } from './geodesy.js'
+import { springFrame, springCut } from './overfall.js'
 import { riverBlocks } from './riffle.js'
 import { channelSearch, reach, carve, bankLevel } from './river.js'
 export * from './geodesy.js'
@@ -801,6 +802,7 @@ export class Crust {
       chart.sites.map((b) => basis(b.at))
     this.pads = chart.sites.map((b) => unitPoint(b.at, this.R))
     this.cores = chart.samples.map((b) => unitPoint(b.at, this.R))
+    this.spring = springFrame(chart)
     if (this.terrain === 3 || this.terrain === 2 || this.terrain === 4) this.valleys = surveyValleys(this)
     if (chart.streams?.length) {
       this.channels = []
@@ -996,7 +998,8 @@ export class Crust {
       if (district >= 0) hit ??= { water: 0 }
       h = carve(bed, x, y, z, h, this.seed, rockNoise, hit)
     }
-    return district >= 0 && h > 124 ? districtFace(this, district, x, y, z, h, hit?.water || 0) : h
+    if (district >= 0 && h > 124) h = districtFace(this, district, x, y, z, h, hit?.water || 0)
+    return this.spring ? springCut(this.spring, x, y, z, h, hit, joints) : h
   }
   surface(p) {
     const hit = { water: 0 }
