@@ -7,6 +7,7 @@ import { skyFamily, satelliteLayer, transit, skyLamps, satelliteAir } from './sa
 import { chartCentre } from './distant.js'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
+import { cycloneField, gasClouds } from './cloudsea.js'
 import { northernLights } from './aurora.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
@@ -177,11 +178,15 @@ vec3 landTint(float h,vec3 img,vec4 map,vec2 uv){
  else if(kind==5.)col=mix(img,vec3(.705,.403,.231)*(.59+.49*rock),.5);
  return col;
 }
+${gasClouds}
 vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  vec3 g=globalFrame*n;
  vec3 sunlight=globalFrame*daylight;
  vec2 uv=sphereUV(g);
  vec3 img=texture2D(planetPaint,uv).rgb;
+ #ifdef CLOUD_SEA
+   return gasDeck(globalFrame*ray,g,sunlight,depth,keep(-dot(n,ray)),img);
+ #else
  vec4 chart=texture2D(bathymetry,uv);
  if(sharpen<1.)chart=mix(texture2D(firstPass,uv),chart,sharpen);
  float h=(chart.r-.5)*3760.;
@@ -281,6 +286,7 @@ vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  float high=1.-smoothstep(0.,14800.,heightEye);
  lit=mix(lit,mist,high*smoothstep(3700.,28500.,depth)*max(.46,groundAir));
  return mix(lit,globe,remote);
+ #endif
 }
 void main(){
  vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
@@ -514,6 +520,14 @@ export function airLight(c, assets) {
   let litAt = survey.galaxyLight.value ? -Infinity : undefined
   const brightness = { value: survey.galaxyGain.value }
   sky.material.uniforms = { ...uniforms, ...survey, galaxyGain: brightness }
+  let quiet, discharge
+  if (!chart.broken && (kind === 1 || kind === 6)) {
+    quiet = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+    discharge = { value: 0 }
+    sky.material.uniforms.jetSpark = discharge
+    sky.material.defines.CLOUD_SEA = 1
+    Object.assign(sky.material.uniforms, cycloneField(chart))
+  }
   const system = assets.family ? satelliteLayer(assets.family, uniforms, assets) : undefined
   const polar = northernLights(c, uniforms)
   if (polar) {
@@ -566,6 +580,7 @@ export function airLight(c, assets) {
     u.dust.value = density / (1 + Math.max(0, h - 3750) * 0.0003)
     u.heightEye.value = h + cam.position.y
     u.starTime.value = t
+    if (discharge) discharge.value = quiet?.matches ? 0 : 1
     polar?.update(planetTime)
     if (survey.galaxyLight.value) {
       litAt ??= t

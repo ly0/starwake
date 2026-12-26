@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在林下转身</h2><p>先从高处俯看林冠，再跟着幼麋穿过树影。转身时，镜头后面的树也能把影子投到面前的草地上。</p></div>${linkArrow(guide('understory-399'),'跟着幼麋进林')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>风眼上空的勘测舰</h2><p>在曙光星系 IV 和 VI 采集轨道信号，贴近云带看风暴的旋臂。也可以从月弦谷仰望另一颗有环的巨行星。</p></div>${linkArrow(guide('cloudsea-400'),'去看风眼与光环')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

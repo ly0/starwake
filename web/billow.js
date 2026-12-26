@@ -17,7 +17,7 @@ export function cellTexture(bytes) {
 }
 
 export async function cloudVolume(c) {
-  if (!c.solid || !c.chart.air || c.chart.broken || ![0, 7].includes(c.terrain)) return null
+  if (!c.chart.air || c.chart.broken || ![0, 1, 6, 7].includes(c.terrain)) return null
   try {
     const r = await fetch(new URL('./media/descent/cells.bin', import.meta.url), {
       signal: AbortSignal.timeout(5500),
