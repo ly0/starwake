@@ -4,13 +4,40 @@ import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {out,home,href,project,source,clips,filmURL,edition,guide,resource,figurePath,guidePicture} from './paths.mjs'
-import {list,galleryImage,galleryImages} from './assets.mjs'
+import {gunzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
+import {list,galleryImage,galleryImages,embedded} from './assets.mjs'
 import {archives,articles,exhibits,rootURL,repo} from './catalog.mjs'
 import assert from 'node:assert/strict'
 
 const files=new Map(list(out).map(f=>[relative(out,f),statSync(f).size]))
 const siteSize=[...files.values()].reduce((sum,n)=>sum+n)
 assert(siteSize<980000000,'The Pages artifact is approaching the 1 GB limit')
+// Check each online resource against its offline counterpart in order.
+// A count alone cannot detect swapping the detailed and distant meshes.
+const referenced=new Set()
+let uses=0
+for(const [name,[count]] of embedded){
+  const key=name.replace(/^output\/Starwake-/, 'site/archive/Starwake-')
+  const original=readFileSync(source(key),'utf8')
+  const html=readFileSync(join(out,name),'utf8')
+  const before=[...original.matchAll(/(?:^|[">])(H4sI[A-Za-z0-9+/]+={0,2})["<]/gm)]
+  const after=[...html.matchAll(/(blocks\/[a-f0-9]{64}\.swz)/g)]
+  assert.equal(before.length,count,name)
+  assert.equal(after.length,count,name)
+  assert(!html.includes('atob('),name)
+  for(const [i,match] of after.entries()){
+    const file=match[1]
+    assert.equal(html.slice(match.index-home.length,match.index),home,name)
+    const data=gunzipSync(readFileSync(join(out,file)))
+    assert.equal(file,'blocks/'+createHash('sha256').update(data).digest('hex')+'.swz')
+    assert(data.equals(gunzipSync(Buffer.from(before[i][1],'base64'))),name+' block '+i)
+    referenced.add(file)
+    uses++
+  }
+}
+assert.deepEqual(new Set([...files.keys()].filter(k=>k.startsWith('blocks/'))),referenced)
+console.log({uses,blocks:referenced.size})
 const portraits=galleryImages()
 assert.deepEqual(new Set([...files.keys()].filter(galleryImage)),portraits)
 for(const name of portraits){

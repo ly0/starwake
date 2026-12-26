@@ -112,10 +112,58 @@ function componentURLs(html){
   if(count!==208||start<0||end<=start)throw Error('Inspect fitting photograph loader and '+count+' images')
   return page.slice(0,start)+'function picture(id,exploded=false){return images[media[id]][+exploded]}\n'+page.slice(end)
 }
+// The offline viewers carry their own compressed models, textures,
+// scripts and replay data. On Pages fetch just the selected resources.
+// Preserve the viewer's original gzip decoder and all bytes it receives.
+const yardLoader='Uint8Array.fromBase64?Uint8Array.fromBase64(b):Uint8Array.from(atob(b),s=>s.charCodeAt(0))'
+export const embedded=new Map([
+  ['output/Starwake-151-3D.html',[18,
+    'const str=atob(a), bytes=new Uint8Array(str.length)\n  for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i)',
+    'a']],
+  ['output/Starwake-152.html',[1,'Uint8Array.from(atob(e),L=>L.charCodeAt(0))','e']],
+  ['output/Starwake-153.html',[6,'Uint8Array.from(atob(n.textContent.trim()),r=>r.charCodeAt(0))','n.textContent.trim()']],
+  ['docs/circuit-137-replay.html',[14,'Uint8Array.from(atob(base64), (b) => b.charCodeAt(0))','base64']],
+  ['output/星潮-星港分级.html',[13,yardLoader,'b']],
+  ['output/星潮-星港改型试验.html',[50,yardLoader,'b']],
+])
+// Inlined at the one existing decoding site in each viewer.
+async function readBlock(url){
+  const reply=await fetch(url,{mode:'same-origin'})
+  if(!reply.ok)throw Error('Missing exhibit data '+reply.status)
+  return reply.arrayBuffer()
+}
+function separateBlocks(name,html){
+  if(!embedded.has(name))return html
+  const [expected,decoder,key]=embedded.get(name)
+  if(html.split(decoder).length!==2)throw Error(name+' changed its archive reader')
+  let count=0
+  const page=html.replace(/(?<=["\x3e])H4sI[A-Za-z0-9+/]+={0,2}(?=["<])/g,text=>{
+    const bytes=Buffer.from(text,'base64')
+    if(bytes.toString('base64')!==text)throw Error(name+' has malformed model data')
+    // Keep the smaller gzip stream when two encoders packed the same asset.
+    const raw=gunzipSync(bytes)
+    const file='blocks/'+createHash('sha256').update(raw).digest('hex')+'.swz'
+    const dest=target(file)
+    const prior=existsSync(dest)&&readFileSync(dest)
+    if(prior&&!raw.equals(gunzipSync(prior)))throw Error('Block mismatch '+name)
+    if(!prior||bytes.length<prior.length)put(file,bytes)
+    count++
+    return href(file)
+  })
+  if(count!==expected)throw Error(name+' changed. Inspect its '+count+' blocks.')
+  const read='await ('+readBlock.toString()+')('+key+')'
+  // Only the online copy needs same-origin reads. Preserve blob access
+  // where the original viewer imports modules from its private bundle.
+  return page.replace(decoder,key==='a'?'const bytes='+read:read)
+    .replace("connect-src 'none'","connect-src 'self'")
+    .replace("connect-src blob:","connect-src 'self' blob:")
+    .replace("default-src 'none'; img-src", "default-src 'none'; connect-src 'self'; img-src")
+}
 function adapt(name,html,slides){
   const from=path.dirname(name)
   // Preserve each self-contained exhibit's original event handlers and hashes.
-  const bridge=`<link rel="icon" href="${href('web/logo.svg')}"><script src="${resource('bridge.js')}" defer></script>`
+  const icon=embedded.has(name)&&html.includes('<link rel="icon" href="data:image/')?'':`<link rel="icon" href="${href('web/logo.svg')}">`
+  const bridge=icon+`<script src="${resource('bridge.js')}" defer></script>`
   // Some archived documents use an implicit head.
   html=html.replace(/<\/title\s*>/i,tag=>tag+bridge)
     .replaceAll("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'")
@@ -156,7 +204,7 @@ function adapt(name,html,slides){
     html=next
   }
   if(name==='docs/fitting-139.html')html=componentURLs(html)
-  return publishFrames(name,html,slides)
+  return separateBlocks(name,publishFrames(name,html,slides))
 }
 async function picture(key,name,small,slide){
   const bytes=slide||readFileSync(source(key))
