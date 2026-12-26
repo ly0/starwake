@@ -31,6 +31,8 @@ node output/作战训练/start.mjs --source --terminal
 
 [去白夜谷找星](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[从冰谷仰望落帆](docs/meridian-395.md)。夜航时沿星带向上，在晨星湾和落帆之间辨认航路。
 
+**0.395.1**　按现役空间站和星门的轮廓更新[影界搜索](docs/scale.md#从船坞的阴影到另一颗主星)。按 **M** 搜「长夜隘 跨影界」，打开远洋船坞的外景，按 **L** 比较两端的日照。
+
 ## 0.394.0　白夜谷上空的极光
 
 [去白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[白夜谷上空的极光](docs/aurora-394.md)。夜航白夜谷，越过冰脊，抬头寻找折返的光带。
@@ -1462,7 +1464,7 @@ macOS 用户双击 `start.command`。从源码启动需要 Go 1.24 或更新版�
 
 按 **M** 搜「墨玉要塞 新旧门址」，回车后点「外景」。**A** 切换[深空原址](docs/feeder-before.jpg)和[行星高轨现址](docs/feeder-after.jpg)，空格去空间站看距离。生态园到门前要飞 **8.08 AU**，再去同颗行星上的另一座门只需 **33,738 km**。详见[两座门在同一颗行星上空](docs/scale.md#两座门在同一颗行星上空)。
 
-按 **M** 搜「跨影界」，回车后点「外景」，按 **L** 看[船坞上的明暗分界](docs/sundial-edge.jpg)，按 **H** 看[自然光](docs/sundial-deck.jpg)。从这座船坞到最近的星门要飞 **37.1140 AU**。可以看[从云雀渡口飞到止水桥的录像](https://ly0.github.io/starwake/films/sundial/)或查看[站门距离与轨道位置](docs/scale.md#从船坞的阴影到另一颗主星)。
+按 **M** 搜「云雀渡口 跨影界」，回车后点「外景」，按 **L** 看[船坞上的明暗分界](docs/sundial-edge.jpg)，按 **H** 看[自然光](docs/sundial-deck.jpg)。从这座船坞到最近的星门要飞 **37.1140 AU**。可以看[从云雀渡口飞到止水桥的录像](https://ly0.github.io/starwake/films/sundial/)或查看[站门距离与轨道位置](docs/scale.md#从船坞的阴影到另一颗主星)。
 
 停靠时点 **外景**，按空格在[岚港](docs/zenith-dawn.jpg)和[信风门](docs/zenith-wind.jpg)之间比较。按 **M** 量两端距离。想看低轨，回到星图搜「静水岛 中心港高度」，回车点「外景」，按 **A** 看[原址和现址](docs/scale.md#在同一机位看两条轨道)。[玉簪座 70 秒实飞](https://ly0.github.io/starwake/films/zenith/)包括离港、过门、进港和航迹簿。
 

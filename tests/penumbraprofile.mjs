@@ -134,8 +134,8 @@ console.log({
   transparent,
 })
 assert.equal(spots, 310)
-// Smaller satellite yards end before five penumbras and four shadow boundaries.
-assert.equal(matches.length, 153)
+// Include the full silhouettes of the current hubs, orbital yards and gates.
+assert.equal(matches.length, 157)
 assert.equal(gates, 7)
 assert.ok(maxReach < reachKM)
 assert.ok(maxDelta < 0.00002)
@@ -147,8 +147,10 @@ const changed = structuredClone(catalog)
 changed.sectors = changed.sectors.map((item) => ({ ...item, portClass: 0 }))
 assert.deepEqual(terminators(changed, limbTable), terminators(changed))
 const query = (s) => terminatorSearch(s, catalog, 500).map((x) => [x.id, x.way])
-assert.equal(edges.length, 41)
-assert.deepEqual(query('跨影界').slice(0,3), [[88,10],[541,8],[949,10]])
+assert.equal(edges.length, 46)
+assert.deepEqual(query('跨影界').slice(0, 3), [[88, 10], [113, 0], [541, 8]])
+assert.deepEqual(query('#1656 跨影界'), [[1656, 12]])
+assert.deepEqual(query('#2253 影界'), [])
 assert.deepEqual(query('云雀渡口 跨影界'), [[2996,13]])
 assert.deepEqual(query('影界').sort(), matches.sort())
 assert.deepEqual(query('跨影界').sort(), edges.sort())

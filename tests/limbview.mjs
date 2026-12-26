@@ -67,6 +67,10 @@ await game(
           (p) => p.scrollWidth <= p.clientWidth + 1 && p.scrollHeight <= p.clientHeight + 1,
         ),
       )
+      if (id === 1656) {
+        assert.match(read, /100%/)
+        assert.equal(count, 2)
+      }
       if (id === 2996) {
         assert.match(read, /100%/)
         assert.equal(count, 2)
@@ -95,6 +99,7 @@ await game(
       await close()
     }
     try {
+      await view('长夜隘 跨影界', 1656, 12, 'ridge')
       await view('云雀渡口 跨影界', 2996, 13, 'edge')
       if (!flat) {
         await view('鹭羽原 船坞影界', 2638, 10, 'twilight')

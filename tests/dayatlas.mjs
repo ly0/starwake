@@ -86,7 +86,13 @@ try {
         const index = terminatorSearch('影界', catalog, 500)
         const elapsed = performance.now() - start
         const exact = terminators(catalog)
+        if (exact.length !== index.length) {
+          throw Error(`Shadow index has ${index.length} sites, geometry has ${exact.length}`)
+        }
         return {
+          crossings: index.filter((site) => site.crosses).length,
+          ridge: terminatorSearch('#1656 影界', catalog).map((site) => site.way),
+          clear: terminatorSearch('#2253 影界', catalog).length,
           sameLabels:
             JSON.stringify(exact.map(({ range, contrast, ...r }) => r)) ===
             JSON.stringify(index.map(({ range, contrast, ...r }) => r)),
@@ -122,10 +128,18 @@ try {
     assert.ok(got.sameLabels)
     // JS engines can differ in the final bit of a trig function.
     assert.ok(got.discrepancy < 2e-10)
-    // This is an envelope intersection count, distinct from the number
-    // of stellar events. The compact satellites clear five of the earlier sightlines.
-    if (['new', 'eight', 'prefrontier', 'missing'].includes(kind)) assert.equal(got.count, 153)
-    if (kind === 'preflight' || kind === 'prior') assert.equal(got.count, 152)
+    // Each count is for a different generation of orbital sites. Old
+    // charts must still get the same result as a direct envelope scan.
+    if (['new', 'eight', 'prefrontier', 'missing'].includes(kind)) {
+      assert.equal(got.count, 157)
+      assert.equal(got.crossings, 46)
+      assert.deepEqual(got.ridge, [12])
+      assert.equal(got.clear, 0)
+    } else if (kind === 'preflight' || kind === 'prior') {
+      assert.equal(got.count, 156)
+    } else {
+      assert.equal(got.count, 144)
+    }
     console.log('yard index', kind, got.count, got.shadows)
     console.log(kind, got.baked, got.entries.length, Math.round(got.cost), 'ms')
     assert.equal(got.baked, ['old', 'interim', 'prior', 'new','eight','prefrontier'].includes(kind))

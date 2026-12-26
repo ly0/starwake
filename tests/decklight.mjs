@@ -48,6 +48,7 @@ await game(
           [2638, 10],
           [3202, 5],
           [3630, 28],
+          [1656, 12],
         ]) {
           const site = structure(id, way, catalog)
           const base = fieldAt(id, way)
@@ -60,13 +61,21 @@ await game(
           const offset = new T.Vector3(...modelOffset(site.e))
           const limb = deckSurvey(site)
           const { right, sun } = limb
-          // Keep the registration at the actual centre of the installation.
-          // The larger hull can straddle a sharp eclipse far from its centre.
+          // Register at the actual centre. For a crossing, slide the test
+          // plate along the local gradient to bracket the limb. Its full
+          // width may be smaller than the offset to the new hull centre.
           const normal = local.clone().transpose()
-          const shift = limb.line.pen < res
+          const shift = limb.crosses
             ? -fieldShift(limb.line, offset.clone().applyMatrix3(normal)).clearance
             : 0
           const centre = offset.clone().addScaledVector(right, shift)
+          // The centre ray grazes the planet, but a curved limb need
+          // not occult exactly half of a large apparent stellar disc.
+          const clearance = (dx) =>
+            fieldShift(limb.line, centre.clone().addScaledVector(right, dx).applyMatrix3(normal)).clearance
+          if (limb.crosses && !(clearance(-res / 2) < 0 && clearance(res / 2) > 0)) {
+            throw Error('calibration plate missed the limb')
+          }
           const plate = yard(4326)
           plate.metal.box(1000 * shift / scale, -16 / scale, 0, 6480 / scale, 32 / scale, 512 / scale, 0xdddddd)
           const root = new T.Group()
@@ -179,6 +188,7 @@ await game(
             unstable,
             transition,
             partial,
+            crosses: limb.crosses,
             lo,
             hi,
             bleed,
@@ -212,11 +222,14 @@ await game(
       assert.ok(r.peak < 0.0001)
       assert.ok(r.transition < 2)
       assert.ok(Math.abs(r.at - r.exact) <= 1)
+      if (r.crosses) assert.ok(r.exact > 0 && r.exact < 1536)
     }
     assert.ok(readings[0].lo < 5 && readings[0].hi > 35)
     assert.ok(readings[1].partial > 500)
+    assert.ok(readings[4].partial > 350)
+    assert.deepEqual(readings.map((r) => r.crosses), [true, true, true, false, true])
     assert.deepEqual(errors, [])
-    console.log('PASS four registered plates and 6144 physical sightlines')
+    console.log('PASS five registered plates and 7680 physical sightlines')
   },
   { gpu: true, states: [{ Docked: true }] },
 )
