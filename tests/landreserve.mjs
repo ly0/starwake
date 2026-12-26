@@ -427,7 +427,8 @@ export async function handover(chart) {
   const T = await import('three')
   const { rangeSheets } = await import('./contours.js')
   const { Crust } = await import('./crust.js')
-  const { heightCache, fromPlane, gridBasis, trimFaces, pitch, line, stride } =
+  const { springMesh } = await import('./basinmesh.js')
+  const { heightCache, fromPlane, gridBasis, trimFaces, pitch, line, stride, half, springGrid } =
     await import('./heightfield.js')
   const root = new T.Group()
   const center = new T.Vector2()
@@ -442,9 +443,11 @@ export async function handover(chart) {
   )
   const origin = chart.sites[0].at
   const cache = heightCache(c, origin),
-    reference = []
+    reference = [],
+    inset = springGrid(c, origin)
   let extra = 0,
-    checks = 0
+    checks = 0,
+    attached = 0
   try {
     // Above the canopy ceiling, only the ground worker is needed.
     api.update(origin, 7200, true)
@@ -462,12 +465,30 @@ export async function handover(chart) {
       if (anchor[3][0] !== 0) throw Error('Expected a stationary 16 m sheet')
       for (let i = 5; i >= 0; i--) {
         for (const layer of cache.update(...anchor[i]).changes) reference[layer.i] = layer
-        const target = reference[i],
+        // Compare the live worker handover with a fresh, unpooled mesh.
+        // The outer rings keep their relief, including the original
+        // vertex prefix on any layer that receives the stream.
+        const base = reference[i],
+          d = pitch(i),
+          target = springMesh(inset, base, base.x - half * d, base.z - half * d, d, c.R),
           geo = root.children[i].geometry
         const data = geo.attributes.position.data.array
-        if (target.vertices.length > data.length || !target.vertices.every((v, j) => v === data[j]))
-          throw Error('Ground handover displaced ' + pitch(i) + ' m vertices at ' + x)
-        if (i === 3) extra += target.faces ? target.vertices.length / stride - line * line : 0
+        // A retained shore slab can have spare slots before the stream.
+        // Translate only its appended indices. Check every active vertex
+        // and every submitted face against the compact reference.
+        const first = base.vertices.length / stride
+        const spare = target === base ? 0 : (data.length - target.vertices.length) / stride
+        const index = (id) => (id < first ? id : id + spare)
+        const same = (v, j) => index(v) === geo.index.array[j]
+        if (
+          target.vertices.length > data.length ||
+          spare < 0 ||
+          !Number.isInteger(spare) ||
+          !target.vertices.every((v, j) => v === data[j < base.vertices.length ? j : j + spare * stride])
+        )
+          throw Error('Ground handover displaced ' + d + ' m vertices at ' + x)
+        if (target !== base) attached++
+        if (i === 3) extra += base.faces ? base.vertices.length / stride - line * line : 0
         if (!target.faces) continue
         if (i === 0) {
           // There must be no cutout or unused buffer tail at the hull.
@@ -475,7 +496,7 @@ export async function handover(chart) {
           if (
             n < 6 * (line - 1) ** 2 ||
             geo.drawRange.count !== n ||
-            !target.faces.subarray(0, n).every((v, j) => v === geo.index.array[j])
+            !target.faces.subarray(0, n).every(same)
           )
             throw Error('Missing faces in the core')
           checks++
@@ -486,13 +507,14 @@ export async function handover(chart) {
         const count = trimFaces(target, u, v, faces)
         if (
           geo.drawRange.count !== count ||
-          !faces.subarray(0, count).every((v, j) => v === geo.index.array[j])
+          !faces.subarray(0, count).every(same)
         )
-          throw Error('Ground handover changed faces')
+          throw Error('Ground handover changed ' + pitch(i) + ' m faces at ' + x)
         checks++
       }
     }
-    return { extra, checks }
+    if (!inset || attached < 4) throw Error('Stream missing from ground handover')
+    return { extra, checks, attached }
   } finally {
     api.dispose()
     root.children[0].material.dispose()

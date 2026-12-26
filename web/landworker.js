@@ -1,14 +1,16 @@
 import { Crust } from './crust.js'
 import { shoreV1 } from './escarpment.js'
-import { heightCache } from './heightfield.js'
+import { heightCache, springGrid } from './heightfield.js'
 import { groundReserve } from './landreserve.js'
 import { forestCache, vergeCache } from './stand.js'
 import { packStand } from './standbuffer.js'
 
 let source, radius, precompute, shore
 self.onmessage = ({ data: m }) => {
+  let inset
   if (m.chart) {
     const c = new Crust(m.chart)
+    if (m.insetFormat === 1 && !m.trees) inset = springGrid(c, m.origin)
     radius = c.R
     shore = c.terrain === 0
     precompute = m.standFormat === 1
@@ -67,5 +69,6 @@ self.onmessage = ({ data: m }) => {
         ])
       : [(payload.display || payload.instances).buffer, payload.shade.buffer]
   if (payload.soundings) transfers.push(payload.soundings.points.buffer)
-  self.postMessage({ payload, ref: m.ref }, transfers)
+  if (inset) transfers.push(inset.posts.buffer)
+  self.postMessage({ payload, ref: m.ref, inset }, transfers)
 }

@@ -358,3 +358,49 @@ export function clipBounds(layers, request) {
   }
   return { left, right, top, bottom }
 }
+
+// One 2 m survey for the narrow spring. The grid is aligned to every
+// level that uses it. The extra ring feeds the same normal stencil as
+// ordinary land, including when the projected location crosses a seam.
+export const springOuter = 32
+export function springGrid(c, origin) {
+  const s = c.spring
+  if (!s) return null
+  const frame = gridBasis(origin)
+  const gap = frame.u.map((q, k) => q * c.R - s.origin[k])
+  if (dot3(gap, gap) > (chartSpan(c.R) * 2 + 8192) ** 2) return null
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity
+  for (const along of [-22, 163])
+    for (const dx of [-45, 50]) {
+      const at = polar(s.origin.map((q, k) => q + (along + s.lip) * s.run[k] + dx * s.side[k]))
+      const [x, z] = planePoint(frame, c.R, at)
+      x0 = Math.min(x0, Math.floor(x / springOuter) * springOuter)
+      x1 = Math.max(x1, Math.ceil(x / springOuter) * springOuter)
+      z0 = Math.min(z0, Math.floor(z / springOuter) * springOuter)
+      z1 = Math.max(z1, Math.ceil(z / springOuter) * springOuter)
+    }
+  const cols = (x1 - x0) / baseStep + 1,
+    rows = (z1 - z0) / baseStep + 1
+  const width = cols + 2
+  const a = new Float32Array(width * (rows + 2) * channels)
+  for (let z = -1; z <= rows; z++)
+    for (let x = -1; x <= cols; x++) {
+      paint(c, frame, x0 + baseStep * x, z0 + baseStep * z, a, ((z + 1) * width + x + 1) * channels)
+    }
+  const posts = new Float32Array(cols * rows * stride)
+  for (let z = 0; z < rows; z++)
+    for (let x = 0; x < cols; x++) {
+      const i = ((z + 1) * width + x + 1) * channels
+      const k = (z * cols + x) * stride
+      for (let j = 0; j < channels; j++) posts[k + j] = a[i + j]
+      normal(a, i, 1, posts, k + 7, width)
+      for (let j = 0; j < 10; j++) posts[k + 10 + j] = posts[k + j]
+      // This patch holds detail to the 32 m transition. The next sheet
+      // still receives the unmodified projected positions at that seam.
+      posts[k + 20] = 1 / springOuter
+    }
+  return { posts, x0, x1, z0, z1, cols, rows }
+}

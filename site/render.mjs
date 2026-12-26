@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞到悬谷瀑布前</h2><p>山坳里的一条小河跌下近两百米。转过山肩，崖口、悬在半空的水帘、湖面上的白沫才一起出现在眼前。</p></div>${linkArrow(guide('overfall-409'),'从山肩看瀑布')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从瀑布上空看河湾</h2><p>把瀑布拉近，最上面有一段青绿色的水面。飞到它上方，才看得见那道弯是怎样绕过崖壁的。</p></div>${linkArrow(guide('basinmesh-410'),'飞越悬谷')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

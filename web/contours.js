@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { springMesh } from './basinmesh.js'
 import { rangeBearing, smooth, interpolatePoint, entryFix } from './crust.js'
 import {
+  half,
   trimFaces,
   indices,
   levelCount,
@@ -45,19 +47,28 @@ function sheet() {
     length = Infinity
   let pooled, edges
   const pool = { slabs: [] }
-  function set(layer, previous, parent) {
+  const inset = {}
+  function set(layer, previous, parent, grid, step, radius) {
     let draw = layer
     if (layer.blocks) {
       pooled = uploadGround(layer, pooled, pooled && previous)
       draw = layer.shore ? shoreMesh(layer, pooled, parent, pool) : { vertices: pooled }
       pooled = draw.vertices
     } else pooled = undefined
-    const { vertices, faces, rows, waveEdges, posts } = draw
+    const { vertices, posts } = draw
     // The coarser projection and its child always use the same earth
     // coordinates. A cropped child needs the parent's extra posts.
     this.detail = posts && { posts, tips: draw.tips, vertices }
-    const used = draw.used ?? vertices.length / stride
-    if (a && (a.array.length !== vertices.length || !!faces !== !!custom || !!waveEdges !== !!edges)) {
+    draw = springMesh(grid, draw, layer.x - half * step, layer.z - half * step, step, radius, inset)
+    const { faces, rows, waveEdges, vertices: buffer } = draw
+    const used = draw.used ?? buffer.length / stride
+    if (
+      a &&
+      (a.array.length !== buffer.length ||
+        !!faces !== !!custom ||
+        (faces && (custom.array.length < faces.length || custom.array.constructor !== faces.constructor)) ||
+        !!waveEdges !== !!edges)
+    ) {
       // WebGL buffers have a fixed size. Keep the geometry object used by
       // ground, water and the sun pass. A shared regular index may still
       // be in use by another sheet when this one first gains detail.
@@ -83,10 +94,10 @@ function sheet() {
     }
     length = Infinity
     if (!a) {
-      a = new T.InterleavedBuffer(vertices, stride).setUsage(T.DynamicDrawUsage)
+      a = new T.InterleavedBuffer(buffer, stride).setUsage(T.DynamicDrawUsage)
       bind(a)
     } else {
-      a.array = vertices
+      a.array = buffer
       update(a, used * stride)
     }
     limits.load(draw)
@@ -205,7 +216,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       const tile = tiles[i]
       const reset = changed || (layout !== format && i <= 6)
       if (!reset && tile.x === x && tile.z === z) continue
-      tile.set(layer, reset ? null : tile, tiles[i + 1])
+      tile.set(layer, reset ? null : tile, tiles[i + 1], active.inset(), pitch(i), c.R)
       tile.x = x
       tile.z = z
       tile.pattern = null

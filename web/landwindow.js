@@ -1,7 +1,7 @@
 import { offsetPoint } from './crust.js'
 import { flightTickMs } from './flightbuffer.js'
 import { firstSheet, renderWindow } from './landreserve.js'
-import { heightCache, gridBasis, planePoint, pitch, shift, snapped } from './heightfield.js'
+import { heightCache, springGrid, gridBasis, planePoint, pitch, shift, snapped } from './heightfield.js'
 import {
   flightLead,
   clipQueue,
@@ -110,6 +110,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
         // but keep startup and shader time out of the course forecast.
         slowStart = job.initial && elapsed >= 5 * tick && elapsed < maxSampleAge
         if (!job.initial && elapsed > 0 && elapsed < maxSampleAge) lag = Math.max(elapsed, lag * 0.989)
+        if (data.inset !== undefined && coverage.inset === undefined) coverage.inset = data.inset
         job.payload = data.payload
       }
       worker.onerror = () => {
@@ -128,6 +129,7 @@ function channel(c, zone, trees, coverage, lag = 0) {
       wide: sentWide,
       rapid: sentRapid,
       chart: initial ? c.chart : undefined,
+      insetFormat: initial && !trees && c.spring && coverage.inset === undefined ? 1 : undefined,
       trees,
       origin: zone,
       x,
@@ -517,6 +519,11 @@ export function landWindow(c, zone, previous) {
     zone,
     sample,
     cancel,
+    inset() {
+      // The local survey and pre-update workers can both lack the extra posts.
+      if (coverage.inset === undefined) coverage.inset = springGrid(c, zone)
+      return coverage.inset
+    },
     latency: () => [ground.latency(), plants.latency(), grass.latency()],
   }
 }
