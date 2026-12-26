@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fieldPrograms } from './fieldprograms.js'
 import { bristle, bristleMesh } from './bristle.js'
 import { windray, windrayMesh } from './windray.js'
 import { pennant, pennantMesh } from './pennant.js'
@@ -60,21 +61,8 @@ export function herd(c, wild, sky, tide) {
       if (shade) shade.bind(adult.mesh)
       skins.add(adult.node)
     }
-    // compileAsync queues the links immediately. Three leaves program
-    // diagnostics and uniform discovery for the first visible draw. A
-    // late query can drain the frame queue during a turn in dense cover.
-    const submitted = gl.compileAsync(skins, camera, scene)
-    const programs = []
-    for (const { mesh, node } of reserve.values()) {
-      skins.remove(node)
-      const program = gl.properties.get(mesh.material)?.currentProgram
-      if (program) programs.push(program)
-    }
-    preparing = submitted.then(() => {
-      for (const program of programs) {
-        if (program.program && program.isReady?.()) program.getUniforms?.()
-      }
-    })
+    preparing = fieldPrograms(gl, skins, camera, scene)
+    skins.clear()
     return preparing
   }
   function update(player, t, focus = false, zoom = 1) {

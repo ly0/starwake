@@ -319,6 +319,28 @@ export function wilderness(
   const branches = [],
     bounds = new WeakMap()
   let origin, meadow
+  // Keep the two views of each batch together. Only the first survey
+  // can start this work before populate, while the forest is invisible.
+  let pending, cursor
+  function assemble(display, deadline) {
+    if (display !== pending) {
+      pending = display
+      cursor = 0
+      branches.length = 0
+      for (const d of crownlets.values()) d.align()
+      for (const layer of table.values()) {
+        layer.visible = false
+        layer.count = 0
+      }
+    }
+    while (cursor < display.layers.length) {
+      const batch = display.layers[cursor++]
+      const envelope = install(batch, false)
+      if (batch.bounds) install(batch, true, envelope)
+      if (deadline && performance.now() >= deadline) return false
+    }
+    return true
+  }
   function populate(at, data, clipCenter, cx, cz, buffer) {
     center.value = clipCenter
     origin = at
@@ -326,16 +348,8 @@ export function wilderness(
     const display = ArrayBuffer.isView(data)
       ? packStand(c.R, at, data, cx, cz, buffer, c.terrain === 0)
       : data
-    branches.length = 0
-    for (const d of crownlets.values()) d.align()
-    for (const layer of table.values()) {
-      layer.visible = false
-      layer.count = 0
-    }
-    for (const batch of display.layers) {
-      const envelope = install(batch, false)
-      if (batch.bounds) install(batch, true, envelope)
-    }
+    assemble(display)
+    pending = undefined
   }
   function install(batch, shade, envelope) {
     const { key, kind, lod, count } = batch
@@ -476,6 +490,7 @@ export function wilderness(
     sweep,
     site: (i) => (root.visible ? table.get(400 + i) : null),
     populate,
+    assemble,
     grass(payload, at) {
       meadow = at
       cover?.grow(payload, at)

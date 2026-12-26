@@ -1229,7 +1229,7 @@ export function chartMatrix(matrix, c, root, origin, altitude) {
   matrix.setPosition(point[0], point[1] - altitude, point[2])
   return matrix
 }
-export function terrainRing(c, light, props, grass, stone, turf, mountain, currentMap) {
+export function terrainRing(c, light, props, grass, stone, turf, mountain, currentMap, assemble) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
   const texture = new T.DataTexture(
@@ -1314,6 +1314,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   let seaFrame
   const sheets = rangeSheets(c, root, material, water, shared, {
     grass,
+    assemble,
     terrain(at) {
       const continuous = priorOrigin && rangeBearing(priorOrigin, at, c.R).range < chartSpan(c.R) * 1.9
       const reach = Math.min(134000, c.R * 0.12)

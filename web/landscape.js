@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fieldPrograms } from './fieldprograms.js'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { surveySeed } from './stand.js'
 import { loadLodes } from './lode.js'
@@ -182,6 +183,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     land.turf,
     mountain,
     await currentMap,
+    land.assemble,
   )
   if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)
@@ -267,7 +269,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   // compileAsync queues the actual links synchronously. Even after its
   // promise resolves, a first-use query for the hull can wait behind
   // those links. Submit them only after both interactive preview draws.
-  let deferredSurface,
+  let buffersStarted = false,
+    deferredSurface,
     previewDraws = 0
   function prefetchShaders(task) {
     task.catch((error) => {
@@ -331,7 +334,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           if (ring.shade) station.root.traverse(ring.shade.bind)
           return gl.compileAsync(station.root, cam, scene)
         }),
-        height < reliefCeiling && c.solid && gl.compileAsync(ring.root, cam, scene),
+        (height < reliefCeiling || orbital) && c.solid && fieldPrograms(gl, ring.root, cam, scene),
         height < reliefCeiling && gl.compileAsync(veil, cam),
         height < reliefCeiling && clouds.prepare(gl, cam),
         height < reliefCeiling && mantle?.prepare(gl, cam),
@@ -824,7 +827,12 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       deferredSurface = undefined
       prefetchShaders(submit())
     }
-    if (!deferredSurface && !prepared && ring.ready() && h > reliefCeiling) prefetchShaders(compileGround())
+    if (!deferredSurface && !prepared && ring.ready() && h > reliefCeiling) {
+      // Leave the first zero-length terrain upload alone. Queue the
+      // additional stand and spray links on the following frame.
+      if (buffersStarted) prefetchShaders(compileGround())
+      buffersStarted = true
+    }
     // Weather attenuates the scene's shadow strength for this pass only.
     const strength = light.shadow.intensity
     const sprayVisible = spray?.update(a, h, cam, canvas.height, t)

@@ -26,6 +26,13 @@ const slices = [
 ]
 function sheet() {
   const geometry = new T.BufferGeometry()
+  // Register the real layout at zero length. Three chooses a different
+  // shader when position or normal is missing during orbital preflight.
+  function bind(buffer) {
+    for (const [name, n, offset] of slices)
+      geometry.setAttribute(name, new T.InterleavedBufferAttribute(buffer, n, offset))
+  }
+  bind(new T.InterleavedBuffer(new Float32Array(0), stride))
   // Always drawn in clipmap order. No bounding-sphere scan for a sheet
   // whose buffers are about to change again.
   geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1e7)
@@ -74,8 +81,7 @@ function sheet() {
     length = Infinity
     if (!a) {
       a = new T.InterleavedBuffer(vertices, stride).setUsage(T.DynamicDrawUsage)
-      for (const [name, n, offset] of slices)
-        geometry.setAttribute(name, new T.InterleavedBufferAttribute(a, n, offset))
+      bind(a)
     } else {
       a.array = vertices
       update(a, used * stride)
@@ -166,12 +172,15 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     active = candidate
     staged = 0
   }
-  let currentSide = 0
-  function accept(p) {
-    currentSide = p.layers[0].side || 0
+  let currentSide = 0,
+    building,
+    remaining
+  function accept(p, plants, deadline) {
     const changed = origin !== active.zone
-    origin = active.zone
-    frame = active.plane
+    // Only the first, still invisible orbital page can pause. Its coarse
+    // sheets precede their children and a different page starts afresh.
+    const start = building === p ? remaining : p.layers.length - 1
+    building = p
     // A synchronous mesh has finished triangles. A cropped mesh also
     // needs the parent's post addresses, so switch all cropped levels
     // and that parent together even when the coordinates match.
@@ -186,7 +195,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
             ? 'shore'
             : 'regular'
     // Resolve shared edges from outside in, then bind all cutouts.
-    for (let i = p.layers.length - 1; i >= 0; i--) {
+    for (let i = start; i >= 0; i--) {
       const layer = p.layers[i]
       const { x, z } = layer
       const tile = tiles[i]
@@ -196,7 +205,18 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
       tile.x = x
       tile.z = z
       tile.pattern = null
+      if (deadline && performance.now() >= deadline) {
+        remaining = i - 1
+        return false
+      }
     }
+    remaining = -1
+    if (deadline && plants?.display && notify.assemble && !notify.assemble(plants.display, deadline))
+      return false
+    building = undefined
+    currentSide = p.layers[0].side || 0
+    origin = active.zone
+    frame = active.plane
     for (const [i, v] of tiles.entries()) {
       const pattern = topology(tiles[i - 1], v, i)
       if (v.geometry.index !== pattern) v.geometry.setIndex(pattern)
@@ -206,6 +226,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     layout = format
     patch = p.bounds
     if (changed) notify.terrain(origin)
+    return true
   }
   function acceptCover(p) {
     if (!p || p === green) return
@@ -215,8 +236,8 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     cover = origin
     notify.plants(origin, p)
   }
-  function publish({ terrain, green: plants, turf: grass, focus }) {
-    if (patch !== terrain.bounds) accept(terrain)
+  function publish({ terrain, green: plants, turf: grass, focus }, deadline) {
+    if (patch !== terrain.bounds && !accept(terrain, plants, deadline)) return
     acceptCover(plants)
     if (grass && grass !== turf) {
       turf = grass
@@ -274,7 +295,9 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     // Only a pending worker warrants a wait. A failed one needs its
     // foreground fallback, which a background probe cannot run.
     if (background) return page === null ? undefined : !!page
-    if (page) return publish(page)
+    // An approach, forced draw or rejoin below the reserve height
+    // finishes the same page immediately. No partial sheet is visible.
+    if (page) return publish(page, !origin && track?.staging ? performance.now() + 3.3 : 0)
   }
   function nearMeadow(at, h, track, force) {
     // Keep sampling across a ravine for up to one slow worker round trip.
@@ -302,7 +325,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
     if (h > reliefCeiling && !force) {
       // Keep the pilot's preferred width while preparing a fixed
       // landing site. Its terrain must not inherit the orbital velocity.
-      const destination = { preload: track?.preload }
+      const destination = { preload: track?.preload, staging: h > reliefCeiling + 6000 }
       if (track?.phase === 'depart' && !target) prepare(at, true, false, destination)
       else if (
         target &&
