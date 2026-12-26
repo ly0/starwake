@@ -346,7 +346,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
       model.startAtlas((...args) => {
         if (id === generation) maps.source(...args)
       })
-      await model.prepare(state || hangar, s.landPreload, !state)
+      const preparing = model.prepare(state || hangar, s.landPreload, !state)
+      if (!state && parent !== window && sessionStorage.swGuest) audio.prepare()
+      await preparing
       if (id === generation && view === model) draw(performance.now())
     } catch (e) {
       if (id === generation) failure(e)

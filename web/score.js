@@ -907,7 +907,9 @@ export function synth(ctx, withScore = true) {
   return { schedule, cue, update, master, volume }
 }
 
-// No AudioContext is created until the player interacts with the document.
+// Only a local training session started in the launch window can
+// reserve a suspended output while loading. Playback still starts
+// with an interaction in the game.
 // A muted or background tab stops both the audio clock and the scheduler.
 export function createAudio() {
   const Context = window.AudioContext || window.webkitAudioContext
@@ -915,6 +917,7 @@ export function createAudio() {
     ['music', 'effects'].map((k) => [k, Math.min(100, Math.max(0, Number(localStorage['sw.' + k] ?? 100)))]),
   )
   let ctx,
+    reserved,
     engine,
     enabled = false,
     disposed = false,
@@ -926,12 +929,35 @@ export function createAudio() {
     ship = null
   const alive = () => enabled && !disposed && !leaving && !document.hidden
   const cleanups = []
+  const waiting = []
   function listen(target, type, handler) {
     target.addEventListener(type, handler, true)
     cleanups.push(() => target.removeEventListener(type, handler, true))
   }
 
+  const options = { latencyHint: 'interactive' }
+  function release() {
+    const device = reserved
+    reserved = null
+    if (device && device.state !== 'closed') device.close().catch(() => {})
+  }
+  function prepare() {
+    if (!alive() || !Context || ctx || reserved || pending) return
+    // The embedded game cannot select an output. Open the default
+    // while the loading screen is up and park it without any sources.
+    try {
+      const device = new Context(options)
+      reserved = device
+      device.suspend().catch(() => {
+        if (reserved === device) release()
+      })
+    } catch {
+      release()
+    }
+  }
   function sleep() {
+    release()
+    waiting.length = 0
     clearInterval(timer)
     clearTimeout(suspendTimer)
     running = false
@@ -943,32 +969,55 @@ export function createAudio() {
     if (leaving || document.hidden) pause()
     else suspendTimer = setTimeout(pause, 95)
   }
-  function wake() {
+  async function wake() {
     if (!alive() || !Context || pending || (running && ctx?.state === 'running')) return
     clearTimeout(suspendTimer)
+    pending = true
     try {
-      ctx ??= new Context({ latencyHint: 'interactive' })
-      pending = true
-      const resumed = ctx.resume()
+      if (reserved) {
+        // If a gesture arrived before suspension completed, avoid a
+        // late suspend interrupting a new sound.
+        if (reserved.state === 'suspended') {
+          ctx = reserved
+          reserved = null
+        } else release()
+      }
+      if (!ctx) {
+        // Opening a device synchronously can block the first launch click.
+        // On supporting browsers start without a device, then asynchronously
+        // attach the system default. No device enumeration or capture.
+        if (
+          window.isSecureContext &&
+          typeof Context.prototype.setSinkId === 'function' &&
+          document.featurePolicy?.allowsFeature?.('speaker-selection') !== false
+        ) {
+          try {
+            ctx = new Context({ ...options, sinkId: { type: 'none' } })
+            if (ctx.sinkId?.type === 'none') await ctx.setSinkId('')
+          } catch {
+            if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
+            ctx = null
+          }
+        }
+        if (!alive()) return sleep()
+        ctx ??= new Context(options)
+      }
+      await ctx.resume()
+      if (!alive()) return sleep()
       if (!engine) engine = synth(ctx)
       engine.volume(levels.music / 100, levels.effects / 100)
       if (ship) engine.update(ship, false)
-      resumed
-        .then(() => {
-          if (!alive()) return sleep()
-          running = true
-          engine.master.gain.setTargetAtTime(0.87, ctx.currentTime, 0.045)
-          engine.schedule()
-          clearInterval(timer)
-          timer = setInterval(engine.schedule, 750)
-        })
-        .catch(() => {})
-        .finally(() => {
-          pending = false
-        })
+      running = true
+      engine.master.gain.setTargetAtTime(0.87, ctx.currentTime, 0.045)
+      engine.schedule()
+      clearInterval(timer)
+      timer = setInterval(engine.schedule, 750)
+      for (const [name, sample] of waiting) engine.cue(name, sample)
     } catch {
       // Missing audio support or a denied output device must not prevent play.
+    } finally {
       pending = false
+      waiting.length = 0
     }
   }
   function visibility() {
@@ -986,6 +1035,7 @@ export function createAudio() {
     visibility()
   })
   return {
+    prepare,
     volume(key, value) {
       if (!['music', 'effects'].includes(key)) return
       levels[key] = Math.max(0, Math.min(100, value))
@@ -1033,11 +1083,17 @@ export function createAudio() {
       if (running && alive()) engine.update(ship)
     },
     cue(name, sample) {
-      if (engine && alive() && (running || pending)) engine.cue(name, sample)
+      if (!alive()) return
+      if (running) return engine.cue(name, sample)
+      // The silent clock advances during startup. Keep the first cues
+      // for the real output, with a bound for a stalled device.
+      if (pending && waiting.length < 16) waiting.push([name, sample])
     },
     dispose() {
       if (disposed) return
       disposed = true
+      release()
+      waiting.length = 0
       clearInterval(timer)
       clearTimeout(suspendTimer)
       cleanups.forEach((fn) => fn())
