@@ -80,6 +80,19 @@ if (!process.argv.includes('--data')) {
       ]) {
         await p.setViewportSize({ width, height })
         await p.waitForTimeout(250)
+        const mark = (await current()).focus.at
+        await btn('portview').click()
+        await wait(() => document.querySelector('#sw-landing [data-air=proj-local][aria-current=true]'))
+        const after = await current()
+        assert.equal(after.target, 20)
+        assert(!after.auto)
+        assert(rangeBearing(mark, after.focus.at, R).range < 0.05)
+        const clearance = await atlas.evaluate((node) => {
+          const tape = node.querySelector('.da-tape')
+          const groups = [...tape.children].map((el) => el.getBoundingClientRect())
+          return Math.min(tape.clientWidth - tape.scrollWidth, groups[1].left - groups[0].right)
+        })
+        assert(clearance >= -1, 'Port view toolbar at ' + width + ': ' + clearance)
         const rect = await atlas.evaluate((node) => {
           const box = node.querySelector('.da-map').getBoundingClientRect()
           return [...node.querySelectorAll('.da-sights button,.da-sights output')].map((b) => {

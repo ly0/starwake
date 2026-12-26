@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在近地地图上读山势和水深</h2><p>羽鲸湾的浅滩沿岛屿勾出一圈亮边。换到雾杉谷，顺着河心线能追到悬谷瀑布的落水点。</p></div>${linkArrow(guide('hypsometry-414'),'查看新地图')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>俯瞰港区，量一量塔高</h2><p>一键拉近航图，在平台外的树冠中找出塔台和候机厅。把光标放在楼顶，看看这段进场方向上有哪些障碍物。</p></div>${linkArrow(guide('aerodrome-415'),'看港区地图')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -1,6 +1,7 @@
 import { icon, escapeHTML as esc } from './icons.js'
 import { hasCloudSea } from './cloudsea.js'
 import { stormCentres, stormOrder, drawWeather } from './weatherplate.js'
+import { roofAt } from './aerodrome.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { coastFix, isWaterWorld, coastMark, rememberCoast, channelFix, stages } from './coastfix.js'
@@ -54,7 +55,7 @@ export function pageMap(plan, state) {
  <div class="da-split">
   <section class="da-plates">
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
-   <section>${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
+   <section>${local ? action('portview', '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
@@ -309,7 +310,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     scale = bound(
       scale * k,
       mode === 'globe' ? 0.7 : mode === 'flat' ? 1 : 0.18,
-      mode === 'globe' ? (winds ? crust.R / 132000 : 3.7) : mode === 'flat' ? 2.25 : 11,
+      mode === 'globe' ? (winds ? crust.R / 132000 : 3.7) : mode === 'flat' ? 2.25 : 48,
     )
     if (anchor) center = anchored(projectionNow(), anchor, ...cursor)
     rerender()
@@ -322,6 +323,25 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     rerender()
   }
   function command(key) {
+    // Fit the six roofs, the asphalt loop and the two rows of controls.
+    // Looking at a port never retargets the ship or cancels a flight.
+    if (key === 'portview' && crust.solid && plan.chart.sites?.length) {
+      const sites = plan.chart.sites
+      const nearest = sites.reduce((a, b) =>
+        rangeBearing(state.at, b.at, crust.R).range < rangeBearing(state.at, a.at, crust.R).range ? b : a,
+      )
+      const port = sites[state.target] || nearest
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight
+      const top = q('.da-sights')?.offsetHeight || 0
+      const margin = Math.max(44, top + 21)
+      const usable = Math.max(0.39 * h, h - 2 * margin)
+      setMode('local')
+      center = port.at.slice()
+      scale = bound((9400 / Math.max(1, Math.min(w, h))) * Math.min(w / 271, usable / 243), 1, 34)
+      cursorPos = null
+      return
+    }
     if (shore && !state.legs && buttons.some((b) => b.dataset.air === key)) {
       const fix =
         key === 'shore'
@@ -663,7 +683,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         mode === 'local'
           ? (w < 520 ? (crust.terrain === 2 ? '熔岩深 ' : '水深 ') : name + ' · 深 ') + deep
           : name
-      note = '　·　' + (wet ? sound : range(h))
+      const roof = mode === 'local' && proj.metres < 3 ? roofAt(crust, point) : 0
+      note =
+        '　·　' +
+        (wet ? sound : roof >= 1 ? (w >= 540 ? range(h) + ' · ' : '') + '建筑高约 ' + roof + ' m' : range(h))
     }
     cursor.textContent = (read ? '' : '中心　') + position(point, mode === 'local' ? 5 : 3) + note
   }

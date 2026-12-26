@@ -1,8 +1,9 @@
+import { remnantSeed } from './stoneform.js'
 import { riverCode } from './riffle.js'
 import { parentHeight, parentMask } from './pasture.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
-import { groveCode } from './greenwood.js'
+import { treeSeed, groveCode } from './greenwood.js'
 import { forestStamps, understory, litterStride, firstCoastal } from './litter.js'
 import { basis, scatter, tau, jitter, unitPoint, rockNoise } from './crust.js'
 import { contactField, localPoint } from './terrainkit.js'
@@ -131,25 +132,8 @@ export function surveySeed(seed, salt) {
   const spin = (Math.imul((salt ^ (salt >>> 16)) >>> 0, 0x9e3779b1) >>> 0) / 4294967296
   return (index + 0.04 + 0.92 * spin) / 5
 }
-// A sandstone window needs a long enough lintel and sound piers.
-// Most of the remaining, narrow formations are unbroken fins.
-export function remnantSeed(feature) {
-  const a = feature.salt / 4294967296
-  if (a < 0.5 || a >= 0.75) return a
-  const ratio = feature.rise / feature.width
-  if (a >= 0.67 && a < 0.71 && ratio >= 1.23 && ratio <= 2.74) return 0.504 + 0.242 * ((a - 0.67) / 0.04)
-  const pick = jitter(feature.salt + 135792)
-  const slot = pick < -0.673 ? 0 : pick > 0.39 ? 3 : 1
-  return (slot + 0.016 + 0.968 * ((a - 0.5) * 4)) / 4
-}
-// Set the lowland flag before the tangent frame and float32 conversion.
-// A coastal summit on the edge of the biome must keep its species on a
-// rebase. Keep the server salt in [0,1) for every other placement.
-export function treeSeed(terrain, feature) {
-  const seed = feature.salt / 4294967296
-  if (terrain === 0 && feature.h < 123 + 71 * jitter(feature.salt + 10047)) return -1 - seed
-  return seed
-}
+export { remnantSeed } from './stoneform.js'
+export { treeSeed } from './greenwood.js'
 export function forestCache(c, origin, detailed = true, close = true, projected = true) {
   const frame = gridBasis(origin),
     floor = floorSampler(c, frame, detailed, close)

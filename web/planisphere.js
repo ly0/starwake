@@ -11,6 +11,8 @@ import {
   offsetPoint,
   rangeBearing,
 } from './geodesy.js'
+import { mapObjects } from './mapobjects.js'
+import { drawAirfields } from './aerodrome.js'
 import { reliefPlate } from './hypsometry.js'
 const { PI, abs, max, min, sqrt, atan2, floor, cos, sin } = Math
 export function projection(mode, w, h, center, radius, scale = 1) {
@@ -142,5 +144,8 @@ export function mapLocal(crust, dim) {
       if (water) water[y * stride + x] = hit.water
     }
   }
-  return reliefPlate(crust, width, height, metres, depth, water)
+  const colors = reliefPlate(crust, width, height, metres, depth, water)
+  mapObjects(crust, dim, metres, colors)
+  drawAirfields(crust, dim, metres, colors)
+  return colors
 }
