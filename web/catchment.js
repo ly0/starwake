@@ -2,7 +2,7 @@
 export const edge = 768
 const pack = (v) => Math.max(0, Math.min(255, Math.round(128 + v)))
 
-export function drain(heights, size) {
+export function drain(heights, size, wrap = true) {
   // Steepest descent to one of eight neighbours. Sweep by signed
   // sixteenth-metre height so a tributary is counted before its outlet.
   if (
@@ -23,14 +23,19 @@ export function drain(heights, size) {
     bins[h] = i + 1
   }
   const dir = new Int32Array(8)
+  // On a bounded survey, an out-of-range coordinate stays put. A
+  // collapsed diagonal then duplicates a steeper cardinal downhill
+  // neighbour or the current cell. Neither can win the strict test.
+  const horizontal = wrap ? size - 1 : 0,
+    vertical = wrap ? n - size : 0
   const weights = [1, 1, 1, 1, Math.SQRT1_2, Math.SQRT1_2, Math.SQRT1_2, Math.SQRT1_2]
   for (let h = bins.length - 1; h >= 0; h--) {
     for (let i = bins[h] - 1; i >= 0; i = next[i] - 1) {
       const x = i % size
-      const left = x === 0 ? size - 1 : -1,
-        right = x === size - 1 ? 1 - size : 1
-      const top = i < size ? n - size : -size,
-        bottom = i >= n - size ? size - n : size
+      const left = x === 0 ? horizontal : -1,
+        right = x === size - 1 ? -horizontal : 1
+      const top = i < size ? vertical : -size,
+        bottom = i >= n - size ? -vertical : size
       dir[0] = left
       dir[1] = right
       dir[2] = top

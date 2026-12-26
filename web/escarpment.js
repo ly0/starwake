@@ -16,13 +16,36 @@ export function steep(a, b, c, e, d) {
   return d <= 64 ? fold > d / 4 || rise > Math.max(12, 3 * d) : fold > d / 2 || rise > 3.5 * d
 }
 
+// A sea cliff can run parallel to a whole strip. Its diagonals agree
+// even when the ridge misses the middle of a coarse triangle. Reserve
+// the highest sampling density for the foreground and the opposite
+// headland. Keep the coarsest sheets on their original budget.
+function coastalRise(a, b, c, e, d) {
+  if (d < 32 || d > 128) return 0
+  const high = Math.max(a, b, c, e)
+  return high > 27 ? (high - Math.min(a, b, c, e)) / d : 0
+}
+function steepCoast(a, b, c, e, d, rise) {
+  return rise > 0.59 || (rise > 0.125 && Math.abs(a + e - b - c) > 0.079 * d)
+}
+
+// A quarter post belongs to the next finer level too. Test a subset
+// of that level's selection using the same four heights; never depend
+// on an unseen neighbour to preserve the peak across a blend.
+export function quarterCut(a, b, c, e, d, coastal) {
+  if (steep(a, b, c, e, d * 0.625)) return true
+  if (!coastal || d !== 128) return false
+  const rise = coastalRise(a, b, c, e, d / 2)
+  return rise > 0.41 && steepCoast(a, b, c, e, d / 2, rise)
+}
+
 // An aligned ridge can have two identical diagonals. On each edge the
 // four-point cubic midpoint differs from its chord by (a+b-prev-next)/16.
 // If the error is large enough, take real planet samples.
 // The prediction never becomes a height. Both neighbours are inside the
 // two guard rows even for cells just outside the mesh. The mesh indexes
 // posts by row and column, while the root sampler uses metres.
-export function refineCell(bed, x, z, d, step = 1) {
+export function refineCell(bed, x, z, d, step = 1, coastal = false) {
   const a = bed(x, z),
     b = bed(x + step, z),
     c = bed(x, z + step),
@@ -32,12 +55,15 @@ export function refineCell(bed, x, z, d, step = 1) {
   // At 8 and 16 m allow 12.5 cm, then 1.25 m and 2.5 m on the hills.
   const tolerance = d === 4 ? 1 : d < 32 ? 2 : d <= 64 ? d * 0.625 : d
   if (steep(a, b, c, e, tolerance)) return true
-  if (d > 64) return false
+  const rise = coastal ? coastalRise(a, b, c, e, d) : 0
+  if (steepCoast(a, b, c, e, d, rise)) return true
+  if (d > 64 && rise <= 0.125) return false
+  const limit = rise > 0.125 ? Math.min(tolerance, 0.29 * d) : tolerance
   return (
-    Math.abs(bed(x - step, z) + bed(x + 2 * step, z) - a - b) > tolerance ||
-    Math.abs(bed(x - step, z + step) + bed(x + 2 * step, z + step) - c - e) > tolerance ||
-    Math.abs(bed(x, z - step) + bed(x, z + 2 * step) - a - c) > tolerance ||
-    Math.abs(bed(x + step, z - step) + bed(x + step, z + 2 * step) - b - e) > tolerance
+    Math.abs(bed(x - step, z) + bed(x + 2 * step, z) - a - b) > limit ||
+    Math.abs(bed(x - step, z + step) + bed(x + 2 * step, z + step) - c - e) > limit ||
+    Math.abs(bed(x, z - step) + bed(x, z + 2 * step) - a - c) > limit ||
+    Math.abs(bed(x + step, z - step) + bed(x + step, z + 2 * step) - b - e) > limit
   )
 }
 
@@ -50,18 +76,18 @@ function copyPost(extra, i, out, at) {
 
 // Extra samples in a reserve block and on a full sheet must use the
 // same decision, including the ghost cells outside all four sides.
-function choices(bed, n, d) {
+function choices(bed, n, d, coastal) {
   const selected = new Uint8Array((n + 2) ** 2)
   for (let z = -1; z <= n; z++)
-    for (let x = -1; x <= n; x++) selected[(z + 1) * (n + 2) + x + 1] = +refineCell(bed, x, z, d)
+    for (let x = -1; x <= n; x++) selected[(z + 1) * (n + 2) + x + 1] = +refineCell(bed, x, z, d, 1, coastal)
   return (x, z) => selected[(z + 1) * (n + 2) + x + 1]
 }
 
 // A strip carries its extra half-step posts on a doubled grid. Store
 // each address and the seven original Float32 channels. Normals,
 // parent attributes and faces follow the same path as a full sheet.
-export function shorePosts(regular, n, bed, sample, d = 8) {
-  const active = choices(bed, n, d)
+export function shorePosts(regular, n, bed, sample, d = 8, coastal = false) {
+  const active = choices(bed, n, d, coastal)
   const side = 2 * n + 1
   const picks = []
   for (let z = 0; z <= n; z++)
@@ -99,6 +125,7 @@ export function relief({
   sample,
   survey,
   close = true,
+  coastal = false,
   pool,
 }) {
   const n = line - 1,
@@ -107,7 +134,7 @@ export function relief({
   const up = parent?.detail
   const ox = up ? n / 2 + (sheet.x - parent.x) / d : 0,
     oz = up ? n / 2 + (sheet.z - parent.z) / d : 0
-  const active = !survey && mountainBand(d, close) ? choices(bed, n, d) : () => false
+  const active = !survey && mountainBand(d, close) ? choices(bed, n, d, coastal) : () => false
   const copyParent = (id, out, at) => {
     if (up.vertices) {
       for (let j = 0; j < 10; j++) out[at + j] = up.vertices[id * stride + j]
@@ -230,7 +257,7 @@ export function relief({
               b = posts[k + 1 + 2 * v * w],
               c = posts[k + w + 2 * u],
               e = posts[k + w + 1]
-            if (!b || !c || !steep(read(a, 1), read(b, 1), read(c, 1), read(e, 1), d * 0.625)) continue
+            if (!b || !c || !quarterCut(read(a, 1), read(b, 1), read(c, 1), read(e, 1), d, coastal)) continue
             const px = 2 * x + u,
               pz = 2 * z + v
             const last =

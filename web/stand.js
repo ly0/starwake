@@ -65,7 +65,7 @@ export function floorSampler(c, frame, detailed = true, close = true) {
   // beyond the last tree. Use the same float posts as the mesh decision.
   const bed = (x, z) => Math.fround(post(x, z))
   function split(x, z, d) {
-    return refineCell(bed, x, z, d, d)
+    return refineCell(bed, x, z, d, d, c.terrain === 0)
   }
   function at(x, z, d, blade = false) {
     // The inner two-metre triangles and their diagonal choice persist

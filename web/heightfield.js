@@ -233,6 +233,7 @@ export function groundBlock(c, origin, compact = false, close = false) {
         (x, z) => a[((z + guard) * width + x + guard) * channels + 1],
         (x, z, out, i) => paint(c, frame, left + x, top + z, out, i),
         d,
+        c.terrain === 0,
       )
     }
     return { vertices, sampled: (width - start) * (width - row) + (vertices.length - regular.length) / 8 }
@@ -303,6 +304,7 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0, close = 
           ? relief({
               sheet,
               close,
+              coastal: c.terrain === 0,
               older,
               parent,
               d,

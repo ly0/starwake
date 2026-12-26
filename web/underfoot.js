@@ -20,6 +20,7 @@ import { surfaceCover, surfaceReveal, reliefCeiling, slantPath, aerialRock } fro
 import { localFrame } from './lowerair.js'
 import { bankFilm } from './thinwater.js'
 import { gravelSlopes } from './gravel.js'
+import { capeMaps, cliffFaces } from './headland.js'
 import { mountainMap, alpineDrainage } from './aretes.js'
 import { alpineRock } from './bedrock.js'
 import { sheeting } from './sheeting.js'
@@ -251,6 +252,7 @@ vec3 rockSlope(vec3 p,vec3 cliff,float chalk){
   return strength*vec3(top.x+ledge.x,ledge.y+cut.y,top.y+cut.x);
 }
 ${alpineRock}
+${cliffFaces}
 ${sheeting}
 ${playa}
 ${brash}
@@ -696,6 +698,9 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
      rough=mix(rough,.828,pack);
      scanned*=1.-pack*.69;
   }
+  #ifdef CAPES
+    islandFaces(pigment,scanned,rough,n,groundAxes,h,length(vViewPosition),line,joint,veins,w,longWave);
+  #endif
   float floorDirt=texture2D(canopy,patchUv).r*shadeStrength;
   float diffuseSky=depositWeight*smoothstep(flurry.x-131.,flurry.x+103.,h);
   float contact=1.-floorDirt*(1.08-.52*diffuseSky)*(.89+.31*longWave)*(1.-smoothstep(1910.,3470.,length(vViewPosition)));
@@ -727,6 +732,9 @@ const sampleSurface = `
    #endif
    #ifdef ARETES
      survey*=1.-smoothstep(165.,525.,bed.x)*(1.-smoothstep(8410.,19100.,length(vViewPosition)))*(1.-smoothstep(10110.,11434.,length(pathXZ)));
+   #endif
+   #ifdef CAPES
+     survey*=1.-capeStrength*smoothstep(12.,94.,bed.x)*(1.-smoothstep(7180.,17600.,length(vViewPosition)))*(1.-smoothstep(8450.,10400.,length(pathXZ)));
    #endif
    if(survey>0.)soilColor.albedo=mix(soilColor.albedo,airSurvey(localHit,width),survey);
    diffuseColor.rgb*=soilColor.albedo;
@@ -764,6 +772,7 @@ function bedMaterial(shared) {
   if (shared.alpineTiles) m.defines.BEDROCK = 1
   if (shared.alpineTiles?.value.image.depth === 5) m.defines.SHEETING = 1
   if (shared.scarpMap) m.defines.ARETES = 1
+  if (shared.capeMap) m.defines.CAPES = 1
   if (shared.siltColor) {
     m.defines.BANKS = 1
     if (shared.siltColor.value.image.depth === 4) m.defines.LITTORAL = 1
@@ -1288,7 +1297,9 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   const stream = new Float32Array(24)
   const apron = [new T.Vector4(1e4, 1e4, 0, 1), new T.Vector4(1e4, 1e4, 0, 1)]
   const alpine = mountain ? mountainMap(mountain) : null
+  const coast = c.solid && c.terrain === 0 ? capeMaps(c) : null
   const shared = {
+    ...coast?.uniforms,
     ...(alpine && { scarpMap: { value: alpine }, ridgeOffset: { value: new T.Vector2() } }),
     crew: { value: apron },
     streamMap: { value: profiles },
@@ -1359,6 +1370,8 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   let remaining = 0,
     lastTime
   let seaFrame
+  const stationReach = Math.min(92000, c.R * 0.43)
+  const siteAt = (at) => c.chart.sites.findIndex((q) => rangeBearing(q.at, at, c.R).range < stationReach)
   const sheets = rangeSheets(c, root, material, water, shared, {
     grass,
     assemble,
@@ -1383,12 +1396,11 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
         shared.formerAxes.value.copy(localFrame(priorHome).transpose().multiply(axes))
         shared.formerOffset.value.fromArray(localPoint(basis(priorHome), c.R, at))
       }
-      const port = c.chart.sites.find(
-        (q) => rangeBearing(q.at, at, c.R).range < 92000 && rangeBearing(q.at, at, c.R).range < c.R * 0.43,
-      )
+      const site = siteAt(at)
+      const port = c.chart.sites[site]
+      coast?.select(site)
       if (port) {
         if (alpine) {
-          const site = c.chart.sites.indexOf(port)
           shared.ridgeOffset.value.set((c.seed & 8191) + site * 4870, site * 3193 - ((c.seed >>> 13) & 8191))
         }
         shared.stationCenter.value.fromArray(localPoint(frame, c.R, port.at, port.h))
@@ -1419,8 +1431,13 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
   function update(at, h, force = false, follow = null, track, t) {
     root.visible = false
     const origin = sheets.update(at, h, force, track)
+    // On a low rejoin the first ground sheet can outlast shader warmup.
+    // Start the survey in parallel. The sheet's actual origin above
+    // confirms or replaces this choice before its uniforms are drawn.
+    if (coast && !origin && !priorOrigin && h < 6700) coast.select(siteAt(at))
     const visibility = reveal(h, !!origin, t, force)
     if (!origin || h > reliefCeiling) return
+    coast?.update(t)
     root.visible = true
     if (remaining > 0) {
       if (lastTime != null)
@@ -1460,6 +1477,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     root,
     update,
     shade,
+    headland: coast?.prepared,
     apron,
     surface: water
       ? { material: water, currentMap, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
@@ -1481,6 +1499,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       deflection?.dispose()
       profiles?.dispose()
       alpine?.dispose()
+      coast?.dispose()
       water?.dispose()
     },
   }

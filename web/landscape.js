@@ -391,6 +391,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     ]))
       gl.initTexture(map)
     await shaders
+    if (resume && !closed) await ring.headland?.()
   }
   function resize(w, h, dpr = 1) {
     viewport = [w, h, dpr]
