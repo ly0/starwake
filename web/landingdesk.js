@@ -1,4 +1,5 @@
 import { coreTarget, fieldSubject } from './specimen.js'
+import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
 import { celestialIndex } from './ephemerides.js'
@@ -409,8 +410,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
         if (button && button.dataset.zoom !== value) {
           button.dataset.zoom = value
           button.setAttribute('aria-pressed', String(!!power))
-          button.querySelector('span').textContent = power ? '机腹 ' + value + '×' : '机腹镜头'
-          button.title = power ? '返回机外　B' : '机腹镜头　B'
+          const name = hasCloudSea(plan.chart) ? '轨道' : '机腹'
+          button.querySelector('span').textContent = power ? name + ' ' + value + '×' : name + '镜头'
+          button.title = power ? '返回机外　B' : name + '镜头　B'
         }
       }
       if (drawn === false) deferredAt ??= now
@@ -789,10 +791,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'skyMenu' || key === 'dropStar' || key.startsWith('body/')) {
       if (!view?.lens() || !hudVisible || observer || !hud) return
       if (key === 'skyMenu') return hud.sky.open(view)
-      if (!view.aimOrbit(key === 'dropStar' ? null : key.slice(5))) return warn('天体中心已移出镜头范围')
+      if (!view.aimOrbit(key === 'dropStar' ? null : key.slice(5))) return warn('目标中心已移出镜头范围')
       hud.sky.close(true)
       return
     }
+    if (['aperture', 'frame', 'place'].includes(key) && hasCloudSea(plan.chart)) return
     if (key === 'aperture') {
       if (!view?.lens() || observer) return
       if (!view.focusLens())
@@ -841,7 +844,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'lens') {
-      if (!view || !canAim(state)) return
+      if (!view || !canAim(state, state, hasCloudSea(plan.chart))) return
       if (observer) follow()
       view.lens(!view.lens())
       paint()

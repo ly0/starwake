@@ -1,6 +1,6 @@
 // HUD only. Neither opening this index nor changing its subject issues a
 // flight command. The screen positions come from the rendered camera pose.
-import { heading, action } from './flightcards.js'
+import { badge as signalCode, heading, action } from './flightcards.js'
 import { KM_AU } from './foldspeed.js'
 const { abs, round, PI } = Math
 const deg = 180 / PI
@@ -21,6 +21,10 @@ export const skyMenu = `
 export const skyLink = `<button type="button" class="da-star-link" aria-label="解除天体跟踪" title="解除天体跟踪" data-air="dropStar" hidden><b></b><span></span><i aria-hidden="true">×</i></button>`
 
 function globe(q) {
+  if (q.cloud)
+    return `<svg aria-hidden="true" viewBox="-20 -20 40 40"><circle r="14.5" fill="#1b313b" stroke="#4b6b78"/><g fill="none" stroke="#96dfdf" stroke-linecap="round">
+    <path d="M-13 8Q-8 12 .3 9C12 5 8-5 1-5M13-8 Q8-12 -.3-9C-12-5 -8 5 -1 5" stroke-width="2.4"/>
+    <path d="M-17 1Q-15 4 -11 4M17-1Q15-4 11-4"/><circle r="2" stroke="#ffd19c"/></g></svg>`
   // Sweep from pole to pole along the terminator. Its projected width is
   // the phase cosine. Draw one half of the ring behind the globe.
   const r = q.dust ? 8.7 : 13.3
@@ -37,17 +41,29 @@ function globe(q) {
 function write(n, value) {
   if (n.textContent !== value) n.textContent = value
 }
-export function skyPanel(root) {
+export function skyPanel(root, clouds = false) {
   const menu = root.querySelector('.da-star-list')
   const badge = root.querySelector('.da-star-link')
   const toggle = root.querySelector('[data-air="skyMenu"]')
   const list = menu.querySelector('.da-star-rows')
   const summary = menu.querySelector('.da-star-band span')
+  if (clouds) {
+    menu.classList.add('da-cloud-list')
+    const heading = '风眼与天体'
+    menu.setAttribute('aria-label', heading)
+    menu.querySelector('.da-star-band b').textContent = heading
+    menu.querySelector('.da-star-labels span').textContent = '目标'
+    menu.querySelector('.da-star-labels span:last-child').textContent = '斜距'
+    badge.setAttribute('aria-label', '解除跟踪')
+  }
   const rows = new Map()
   let next = 0,
-    saved
+    saved,
+    pending = false
   function close(focus = false) {
-    if (menu.hidden) return false
+    const queued = pending
+    pending = false
+    if (menu.hidden) return queued
     menu.hidden = true
     toggle.setAttribute('aria-expanded', 'false')
     if (focus) toggle.focus({ preventScroll: true })
@@ -61,13 +77,29 @@ export function skyPanel(root) {
   function populate(view) {
     const visible = view.orbitList()
     const active = view.opticReading()?.tracked?.key
+    if (clouds) {
+      const signal = !visible.some((q) => q.cloud) && view.cloudPost()
+      write(
+        menu.querySelector('p'),
+        signal
+          ? '风眼在地平线外。按 L 选 ' + signalCode(signal) + '，再按 R 前往。'
+          : '风眼按斜距排列。拖动解除跟踪，航点保持不变。',
+      )
+    }
     const present = new Set(visible.map((v) => v.key))
     for (const [k, entry] of rows)
       if (!present.has(k)) {
         entry.el.remove()
         rows.delete(k)
       }
-    write(summary, visible.length ? '地平线上方　' + visible.length : '地平线上方暂无天体')
+    write(
+      summary,
+      clouds
+        ? '可见风眼　' + visible.filter((q) => q.cloud).length
+        : visible.length
+          ? '地平线上方　' + visible.length
+          : '地平线上方暂无天体',
+    )
     for (const q of visible) {
       let row = rows.get(q.key)
       if (!row) {
@@ -102,20 +134,23 @@ export function skyPanel(root) {
               : (q.dust ? '有环 · ' : '') + q.kind,
       )
       write(position, heading(q.bearing) + ' / ' + (deg * q.elevation).toFixed(1) + '°')
-      write(size, measure(2 * deg * q.half))
+      write(size, clouds ? km(q.distance) : measure(2 * deg * q.half))
       const detail =
-        '距中心 ' +
-        km(q.distance) +
-        '　亮面约 ' +
-        round(q.phase * 100) +
-        '%' +
+        (q.cloud
+          ? '瞄准云面风眼　斜距 ' + km(q.distance)
+          : '距中心 ' + km(q.distance) + '　亮面约 ' + round(q.phase * 100) + '%') +
         (held ? '　再次选择解除跟踪' : '')
       if (el.title !== detail) el.title = detail
     }
   }
   function open(view) {
-    if (!menu.hidden) return close(true)
-    if (!view?.opticReading?.() || !view.orbitList) return
+    if (!menu.hidden || pending) return close(true)
+    if (!view?.orbitList) return
+    // B and F3 can arrive between the same two animation frames.
+    if (!view.opticReading?.()) {
+      pending = !!view.lens?.()
+      return
+    }
     list.replaceChildren()
     rows.clear()
     populate(view)
@@ -151,8 +186,13 @@ export function skyPanel(root) {
   }
   function draw(view, aim, t) {
     if (!aim) {
+      if (pending && view.lens?.()) return
       reset()
       return
+    }
+    if (pending) {
+      pending = false
+      open(view)
     }
     const q = aim.tracked
     if (badge.hidden !== !q) badge.hidden = !q
@@ -162,9 +202,13 @@ export function skyPanel(root) {
         ? '转向中'
         : q.foreground
           ? '被 ' + q.foreground + ' 遮挡'
-          : km(q.distance) + '　亮面约 ' + round(100 * q.phase) + '%'
+          : q.cloud
+            ? '斜距 ' + km(q.distance)
+            : km(q.distance) + '　亮面约 ' + round(100 * q.phase) + '%'
       write(badge.children[1], info)
-      if (saved !== q.key) badge.title = '解除对' + q.name + '的跟踪　距离按天体中心计算'
+      if (saved !== q.key)
+        badge.title =
+          '解除对' + q.name + (q.cloud ? '的跟踪　距离按风眼中心计算' : '的跟踪　距离按天体中心计算')
       saved = q.key
     }
     if (!menu.hidden && (t >= next || next - t > 1)) {

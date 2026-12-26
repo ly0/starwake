@@ -1,3 +1,4 @@
+import { hasCloudSea } from './cloudsea.js'
 import { skyLink, skyMenu, skyPanel } from './skyguide.js'
 import { roadStops, coachStages } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -38,6 +39,7 @@ export function deltaView(view, state, q) {
 export function controls(plan) {
   const row = (name, code) => `<div><dt>${name}</dt><dd data-read="${code}"></dd></div>`
   const input = (v, t) => `<button data-stick="${v}">${t}</button>`
+  const clouds = hasCloudSea(plan.chart)
   const life = !!(plan.available & ~1023),
     solid = available(plan, 0)
   return `<canvas class="da-scope" aria-hidden="true"></canvas>
@@ -47,17 +49,21 @@ export function controls(plan) {
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}</div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
- <div class="da-audio">${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
- <div class="da-optics" role="group" aria-label="机腹测绘" hidden>
+ <div class="da-audio">${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
      <path d="M18 30V18H30 M82 18H94V30 M94 82V94H82 M30 94H18V82"/>
      <path d="M56 42V49 M56 63V70 M42 56H49 M63 56H70 M33 54V58 M79 54V58 M54 33H58 M54 79H58"/>
      <circle cx="56" cy="56" r="1"/>
    </svg>
    <div class="da-camera">
-    <div class="da-readout"><b><small>镜头</small><span data-read="azimuth"></span></b><span data-read="pitch"></span><small>地表</small><span data-read="slant"></span></div>
-    <div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
-    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}${action('skyMenu', '寻星', 'planet', 'F3')}</div>
+    <div class="da-readout"><b><small>镜头</small><span data-read="azimuth"></span></b><span data-read="pitch"></span><small>${clouds ? '云面' : '地表'}</small><span data-read="slant"></span></div>
+    ${
+      clouds
+        ? `<div class="da-photo da-plane">${action('skyMenu', '风眼与天体', 'planet', 'F3')}</div>`
+        : `<div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
+    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}${action('skyMenu', '寻星', 'planet', 'F3')}</div>`
+    }
     ${skyLink}
    </div>
    ${skyMenu}
@@ -409,7 +415,8 @@ export function landingHUD(box, plan) {
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
-  const sky = skyPanel(optics)
+  const clouds = hasCloudSea(plan.chart)
+  const sky = skyPanel(optics, clouds)
   const aperture = btn('aperture')
   const followLens = btn('frame'),
     place = btn('place')
@@ -417,13 +424,21 @@ export function landingHUD(box, plan) {
     lastHold
   function readCamera(view, t, waiting, automatic) {
     const aim = view.opticReading?.()
+    // A queued menu can focus its first row on this frame only if the
+    // containing instrument has already become part of the tab order.
+    if (optics.hidden !== !aim) optics.hidden = !aim
     sky.draw(view, aim, t)
     if (!aim) {
-      if (!optics.hidden) optics.hidden = true
       nextRead = 0
       return
     }
-    if (optics.hidden) optics.hidden = false
+    put('azimuth', heading(aim.bearing))
+    const angle = (aim.tilt * 180) / PI
+    put('pitch', abs(angle) < 0.05 ? '平视' : (angle > 0 ? '俯 ' : '仰 ') + abs(angle).toFixed(1) + '°')
+    if (clouds) {
+      put('slant', aim.deck == null ? '—' : range(aim.deck))
+      return
+    }
     const frameFocus = aim.picture
     const mode = frameFocus?.mode ?? 0
     const warming = frameFocus?.warming
@@ -450,9 +465,6 @@ export function landingHUD(box, plan) {
       change('frame', lastHold ? '解除跟随' : '跟随目标')
       followLens.setAttribute('aria-label', lastHold ? '解除跟随' : '跟随目标')
     }
-    put('azimuth', heading(aim.bearing))
-    const angle = (aim.tilt * 180) / PI
-    put('pitch', abs(angle) < 0.05 ? '平视' : (angle > 0 ? '俯 ' : '仰 ') + abs(angle).toFixed(1) + '°')
     if (waiting || t >= nextRead) {
       const hit = !waiting && view.soundLens()
       put('slant', waiting ? '更新中' : hit ? range(hit.range) : '—')
@@ -690,7 +702,9 @@ export function landingHUD(box, plan) {
           ? 'W S 调速　 A D 转向　 I K 升降　 Shift 加力'
           : available(plan, 0)
             ? 'H 星下点下降　 R 前往目标　 N 切换目标'
-            : 'R 前往信号源　 C 扫描　 N 切换目标',
+            : clouds
+              ? 'R 前往信号　 C 扫描　 B 轨道镜头'
+              : 'R 前往信号源　 C 扫描　 N 切换目标',
     )
     change('course', s.auto && ok ? '解除' : '引导')
     const limit = s.phase === 'air' && s.risk
@@ -714,7 +728,7 @@ export function landingHUD(box, plan) {
       }
     }
     btn('return').disabled = !!s.recall || s.phase === 'board'
-    btn('lens').hidden = !low || !!leg
+    btn('lens').hidden = (!low && !(clouds && s.phase === 'orbit')) || !!leg
     btn('course').disabled = !ok
     brake.disabled = !!leg && !leg.abort
     btn('next').disabled = !ok

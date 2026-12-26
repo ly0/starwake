@@ -4,12 +4,12 @@ import { basis, headingDelta, polar, rangeBearing } from './geodesy.js'
 const { atan2, sin, cos, min, max, hypot, sqrt } = Math
 // The flight buffer may still be drawing the final entry frame when
 // the pilot is already in control. Only the current flight may arm it.
-export function canAim(pose, controls = pose) {
+export function canAim(pose, controls = pose, clouds = false) {
   return (
     !!controls &&
     pose?.ref === controls.ref &&
     !controls.legs &&
-    ['air', 'ground', 'settle', 'lift'].includes(controls.phase)
+    (['air', 'ground', 'settle', 'lift'].includes(controls.phase) || (clouds && controls.phase === 'orbit'))
   )
 }
 

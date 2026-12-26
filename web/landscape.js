@@ -61,6 +61,7 @@ import { cloudPass } from './billow.js'
 import { primaryField } from './distant.js'
 import { candidates, acquire, pointOrb } from './skyfinder.js'
 import { hasCloudSea } from './cloudsea.js'
+import { cloudEyes, deckRange, vantage } from './cloudfinder.js'
 import { reservePlate } from './surveybackup.js'
 import { surveyPixels } from './weatherplate.js'
 import { groundPictures, airLight } from './lowerair.js'
@@ -70,6 +71,7 @@ import { sandpiperMesh, sandpiper } from './sandpiper.js'
 export { flightBlend } from './flightbuffer.js'
 export async function landscape(canvas, chart, kin, quality, supplies) {
   const c = new Crust(chart)
+  const eyes = cloudEyes(chart)
   const chase = chaseCamera(c)
   const airless = c.solid && c.terrain === 4
   const wooded = c.solid && (c.terrain === 7 || c.terrain === 0)
@@ -398,7 +400,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (enabled == null) return optic?.power || 0
     if (enabled && roadside) reset()
     if (!!optic === enabled) return
-    optic = enabled ? { yaw: 0, tilt: 0.11, power: 1, portrait: { mode: 0 } } : null
+    optic = enabled ? { yaw: 0, tilt: eyes ? 0.48 : 0.11, power: 1, portrait: { mode: 0 } } : null
     shadeHull(enabled || displayedObserver < 0)
     if (!enabled) {
       magnify(1)
@@ -407,7 +409,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function apertureAvailable() {
     const state = lighting?.state()
-    return !!optic && !optic.portrait.failed && (state === 'balanced' || state === 'high')
+    return !eyes && !!optic && !optic.portrait.failed && (state === 'balanced' || state === 'high')
   }
   function focusLens() {
     if (!apertureAvailable()) return false
@@ -418,7 +420,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return true
   }
   function trackLens() {
-    if (!optic || !lastAt) return false
+    if (eyes || !optic || !lastAt) return false
     if (optic.tracking) {
       optic.tracking = false
       return true
@@ -433,7 +435,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function soundLens() {
     const fix = optic?.reading
-    return fix ? sightline(c, fix, fix.bearing, fix.tilt) : null
+    return !eyes && fix ? sightline(c, fix, fix.bearing, fix.tilt) : null
   }
   function drag(x, y) {
     if (optic) {
@@ -541,7 +543,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           : !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside)))
     )
       reset()
-    if (optic && (follow || !canAim(state, options.controls))) lens(false)
+    if (optic && (follow || !canAim(state, options.controls, !!eyes))) lens(false)
     const focus = follow || state,
       a = focus.at,
       h = focus.height
@@ -694,8 +696,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     if (optic) {
       // Limit the vertical travel of the gimbal on uneven terrain.
-      const level = c.level(a)
-      const y = eyeLevel(h, level) - h
+      const y = eyes ? -5.18 : eyeLevel(h, c.level(a)) - h
       let distance
       if (optic.tracking) {
         const selected = pointLens(optic, state, h + y, c.R)
@@ -719,6 +720,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         tracked,
         distance,
       }
+      if (eyes) optic.reading.deck = deckRange(optic.reading, c.R)
       cam.position.set(0, y, 0)
       target.set(run * Math.sin(heading), y - Math.sin(optic.tilt), -run * Math.cos(heading))
       magnify(optic.power)
@@ -905,8 +907,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     trackLens,
     focusLens,
     opticReading,
-    orbitList: () => candidates(assets.family, optic?.reading, c.R),
-    aimOrbit: (key) => acquire(optic, assets.family, c.R, key),
+    cloudPost: () => vantage(chart, eyes, optic?.reading),
+    orbitList: () => candidates(assets.family, optic?.reading, c.R, eyes),
+    aimOrbit: (key) => acquire(optic, assets.family, c.R, key, eyes),
     soundLens,
     reset,
     project,

@@ -2323,10 +2323,11 @@
   gap:4px;
   font-size:12px;
 }
+#sw-landing .da-star-list.da-cloud-list {--da-right-column:78px}
 #sw-landing .da-star-labels,
 #sw-landing .da-star-rows button {
   display:grid;
-  grid-template-columns:39px minmax(68px,1fr) 102px 56px;
+  grid-template-columns:39px minmax(68px,1fr) 102px var(--da-right-column,56px);
   align-items:center;
   text-align:right;
   gap:6px;
@@ -2390,7 +2391,8 @@
   #sw-landing .da-star-list .da-star-band {padding:6px 9px}
   #sw-landing .da-camera .da-star-link {min-height:26px;font-size:11px;gap:6px}
   #sw-landing .da-star-link b {font-size:12px}
-  #sw-landing .da-star-labels,#sw-landing .da-star-rows button {grid-template-columns:32px minmax(60px,1fr) 86px 52px;padding:0 9px 0 6px;gap:4px}
+  #sw-landing .da-star-list.da-cloud-list {--da-right-column:68px}
+  #sw-landing .da-star-labels,#sw-landing .da-star-rows button {grid-template-columns:32px minmax(60px,1fr) 86px var(--da-right-column,52px);padding:0 9px 0 6px;gap:4px}
   #sw-landing .da-star-rows i {width:32px;height:32px}
   #sw-landing .da-instruments .da-star-rows button:not(.da-held) {font-size:11px}
 }

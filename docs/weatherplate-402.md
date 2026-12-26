@@ -1,6 +1,6 @@
 # 把航图对准风眼
 
-[曙光星系 VI](http://127.0.0.1:8793/?yard=jetstream)　·　[曙光星系 IV](http://127.0.0.1:8793/?yard=cloudsea)　·　[横越靛蓝急流](skysurvey-401.md)
+[曙光星系 VI](http://127.0.0.1:8793/?yard=jetstream)　·　[曙光星系 IV](http://127.0.0.1:8793/?yard=cloudsea)　·　[环下追风眼](cloudwatch-403.md)　·　[横越靛蓝急流](skysurvey-401.md)
 
 0.402.0　·　在曙光星系 VI 看云海时，舰艏左侧常能看见一条旋臂。按 **L** 打开地图，点左上方的「气旋」。航图会推近到当前导航目标附近的一处风眼。
 

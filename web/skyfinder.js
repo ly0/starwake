@@ -5,6 +5,7 @@ import { Vector3 } from 'three'
 import { basis, dot3, headingDelta } from './geodesy.js'
 import { skyDirection } from './satellites.js'
 import { ringPole } from './annuli.js'
+import { cloudFix } from './cloudfinder.js'
 import { pitchStop } from './gimbal.js'
 
 const { min, max, asin, acos, atan2, hypot } = Math
@@ -83,29 +84,38 @@ function foreground(family, frame, q) {
   return front
 }
 
-export function candidates(family, eye, radius) {
-  if (!family || !eye) return []
+export function candidates(family, eye, radius, eyes) {
+  if (!eye) return []
   const f = observer(eye.at, eye.height, radius)
-  const rows = family.bodies.map((b) => target(b, f)).filter((q) => q.visible)
+  const rows = (family?.bodies || []).map((b) => target(b, f)).filter((q) => q.visible)
   for (const q of rows) {
     glyph(q, f)
     q.foreground = foreground(family, f, q)
   }
   // Keep the largest accessible targets first, even on the far side of
   // a longitude seam. Moving the ship must not change the focused key.
-  return rows.sort(
-    (a, b) =>
-      Number(a.high || a.horizon) - Number(b.high || b.horizon) || b.half - a.half || a.body.way - b.body.way,
+  const local =
+    eyes
+      ?.map((b) => cloudFix(b, f, radius))
+      .filter((q) => q.visible)
+      .sort((a, b) => a.distance - b.distance) || []
+  return local.concat(
+    rows.sort(
+      (a, b) =>
+        Number(a.high || a.horizon) - Number(b.high || b.horizon) ||
+        b.half - a.half ||
+        a.body.way - b.body.way,
+    ),
   )
 }
 
-export function acquire(optic, family, radius, key) {
+export function acquire(optic, family, radius, key, eyes) {
   if (!optic) return false
   if (key == null || optic.aim?.key === key) {
     optic.aim = undefined
     return true
   }
-  const q = candidates(family, optic.reading, radius).find((b) => b.key === key)
+  const q = candidates(family, optic.reading, radius, eyes).find((b) => b.key === key)
   if (!q || q.high || q.horizon) return false
   const from = optic.reading
   const angle = hypot(headingDelta(q.bearing, from.bearing), q.elevation + from.tilt)
@@ -125,7 +135,7 @@ export function pointOrb(optic, family, at, height, radius, yaw, t) {
   const a = optic.aim
   if (!a) return
   const f = observer(at, height, radius)
-  const q = target(a.body, f)
+  const q = a.body.cloud ? cloudFix(a.body, f, radius) : target(a.body, f)
   if (q.high || q.horizon) {
     optic.aim = undefined
     return
@@ -143,8 +153,9 @@ export function pointOrb(optic, family, at, height, radius, yaw, t) {
   a.arc = arc
   const bearing = a.bearing + arc * weight
   optic.yaw = headingDelta(bearing, yaw)
-  optic.tilt = pitchStop((1 - weight) * a.tilt - weight * q.elevation)
+  const tilt = (1 - weight) * a.tilt - weight * q.elevation
+  optic.tilt = q.cloud ? min(Math.PI / 2 - 1e-7, tilt) : pitchStop(tilt)
   if (u < 1) q.slewing = true
-  else q.foreground = foreground(family, f, q)
+  else if (!q.cloud) q.foreground = foreground(family, f, q)
   return q
 }

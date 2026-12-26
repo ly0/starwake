@@ -1,4 +1,5 @@
 import { coreTarget, fieldSubject } from './specimen.js'
+import { hasCloudSea } from './cloudsea.js'
 import { windSkies } from './wadi.js'
 import { trialSkies } from './rainfield.js'
 import { coastMark } from './coastfix.js'
@@ -238,7 +239,7 @@ export function embark(plan, k) {
  <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
  <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">着陆区　03</button>` : ''}
  <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
- ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。返舰时交接遥测。</p>' : ''}
+ ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。' + (hasCloudSea(plan.chart) ? '按 B 打开镜头，F3 寻找风眼。' : '') + '返舰时交接遥测。</p>' : ''}
  <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
  ${pads ? '<p class="da-approach-note"><b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。</p>' : ''}
  <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>
@@ -337,10 +338,16 @@ export function helpCard(preload = 'auto', light = 'auto', weather) {
     ['I / K', '垂直爬升或下降'],
     ['↑ / ↓', '抬头或压低机头'],
     [', / .', '横滚，拖动视野可环看，滚轮缩放'],
-    ['B', '低空或着陆后切换机腹镜头。拖动环视，滚轮变焦 1–16 倍。B 或 Home 回到机外。'],
+    [
+      'B',
+      '低空或着陆后打开机腹镜头。巨行星停泊后打开轨道镜头。拖动环视，滚轮变焦 1–16 倍。B 或 Home 回到机外。',
+    ],
     ['F2', '低空 WebGPU 机腹镜头下，依次切换中心追焦、锁焦、关闭景深。锁焦后拖动可以重新取景。'],
     ['Z', '在起降台停稳后，依次看接驳车、货运车和本舰。拖动环视，滚轮拉近，Home 返回。'],
-    ['F3', '在机腹镜头中打开寻星。选择天体，或用方向键和回车转动镜头。拖动解除跟踪。不会改变飞行航点。'],
+    [
+      'F3',
+      '在机腹镜头中寻星。气态行星停稳后，按 B 打开轨道镜头，按 F3 选择风眼或天体。用方向键和回车对准，滚轮放大，拖动解除跟踪。航点保持不变。',
+    ],
     ['T / G', '机腹镜头下，T 跟随所选目标，拖动解除。G 把十字中心的地形或水面设为航点，R 接通引导。'],
     ['Shift', '推进加力。过热后需先降温。'],
     ['X', '手动制动。轨道转场时留轨。进近或升轨时，海拔高于 8.1 km 回轨，否则悬停。母舰交接时不可中止。'],
