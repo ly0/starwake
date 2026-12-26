@@ -10,6 +10,7 @@ import { cloudVolume } from './billow.js'
 import { northernLights } from './aurora.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
+import { skyTexture } from './skytexture.js'
 import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
 import { worlds, environment } from './regions.js'
 import { bandTexture, ringSeed, ringPole } from './annuli.js'
@@ -375,24 +376,33 @@ const scheme = [
   [[0.072, 0.254, 0.442], [0.631, 0.769, 0.87], 0.000208],
 ]
 export async function groundPictures(c, kin) {
-  const loader = new T.TextureLoader()
   const atlas = {}
   const scene = environment(c.chart.sector)
   const names = [scene.sky, worlds[c.terrain].map]
   if (kin) names.push(worlds[kin.terrain].map)
   const family = skyFamily(c.chart)
   const surfacePictures = family ? [...family.pictures] : []
-  const clouds = cloudVolume(c)
-  await Promise.all(
-    [...new Set(names.concat(['meridian', 'skychart', 'intertide'], surfacePictures))].map(async (name) => {
-      const image = await loader.loadAsync(new URL('./media/' + name + '.webp', import.meta.url).href)
-      await image.image.decode()
-      image.wrapS = image.wrapT = T.RepeatWrapping
-      image.anisotropy = 4
-      atlas[name] = image
-    }),
-  )
-  const cloudMap = await clouds
+  // Borrow the decoded sky and moon images from the orbital view.
+  // Each renderer owns its own sampler and uploads only visible moons.
+  const list = new Set(names.concat(['meridian', 'skychart', 'intertide'], surfacePictures))
+  async function load(name) {
+    const texture = await new Promise((resolve, reject) => {
+      atlas[name] = skyTexture(name, true, resolve, () => reject(Error('无法加载星图 ' + name)))
+      atlas[name].wrapT = T.RepeatWrapping
+    })
+    if (texture.image.decode) await texture.image.decode()
+  }
+  const results = await Promise.allSettled([cloudVolume(c), ...Array.from(list, load)])
+  const cloudMap = results[0].value
+  function release() {
+    for (const t of Object.values(atlas)) t.dispose()
+    cloudMap?.dispose()
+  }
+  const failed = results.find((item) => item.status === 'rejected')
+  if (failed) {
+    release()
+    throw failed.reason
+  }
   const grain = turbulence(c.seed)
   return {
     cloudMap,
@@ -408,8 +418,7 @@ export async function groundPictures(c, kin) {
     grain,
     kin,
     dispose() {
-      for (const t of Object.values(atlas)) t.dispose()
-      cloudMap?.dispose()
+      release()
       grain.dispose()
     },
   }
