@@ -27,6 +27,16 @@ export const districts = [
   [],
   ['雾杉谷', '桦泉湖', '青羽岭'],
 ]
+// Use the full address. The body's chart index is local to its system,
+// and a moon is a different district from its parent planet.
+const lyra = ['隔弦坑', '月弦谷', '七弦峰']
+export function district(chart, i) {
+  const list =
+    chart.sector === 1073 && chart.body === 12 && chart.moon && chart.terrain === 4
+      ? lyra
+      : districts[chart.terrain]
+  return list?.[i]
+}
 export const signals = ['晨侧磁尾', '高层粒子带', '星风采样阵', '晨昏交界', '远侧电离谱']
 export const species = [
   {
@@ -117,7 +127,7 @@ export function label(plan, k, mark) {
     const fixed = coastMark(plan.chart, mark)
     if (fixed) return fixed.label || '近岸水域'
   }
-  if (k < 3) return districts[plan.chart.terrain][k] || '无着陆区'
+  if (k < 3) return district(plan.chart, k) || '无着陆区'
   if (k < 8) return signals[k - 3]
   if (k < 13) return (plan.supplies[k - 8]?.name || '岩芯') + ' · ' + String(k - 7).padStart(2, '0')
   if (k < 19) return species[k - 13].name

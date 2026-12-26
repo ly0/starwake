@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { districts } from './flightcards.js'
+import { district } from './flightcards.js'
 import { deckSignal } from './approachlights.js'
 import { concourse } from './yardroads.js'
 
@@ -150,7 +150,7 @@ export function arrivalBoard(c, display) {
     ctx.fillText(['A-01', 'B-02', 'C-03'][i], 53, 125, 195)
     ctx.fillStyle = '#d7f3ff'
     ctx.font = 'bold 82px system-ui,sans-serif'
-    ctx.fillText(districts[c.terrain]?.[i] || '观测站', 304, 119, 460)
+    ctx.fillText(district(c.chart, i) || '观测站', 304, 119, 460)
     ctx.fillStyle = '#426072'
     ctx.fillRect(43, 184, 721, 5)
     ctx.fillStyle = ink

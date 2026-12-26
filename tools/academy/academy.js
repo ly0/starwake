@@ -70,6 +70,7 @@ const paths = [
   'M2 26h28M4 26l8-16 4 3 4-3 8 16M11 14l3 4 3-2 3 4 3-4M16 8V2M11 7 7 3M21 7l4-4',
   'M25 21A13 13 0 0 1 12 3 13 13 0 1 0 29 20ZM22 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
   'M2 17q3-4 7 0t7 0 7 0 7 0M2 24q3-4 7 0t7 0 7 0 7 0M9 12a7 7 0 0 1 14 0M16 2v1M6 5l2 2M26 5l-2 2',
+  'M8 13a9 9 0 0 1 16 8m-1 1a9 9 0 0 1-16-7M8 9q-14-1 3 9t16 3l-3-3M3 29l5-4 5 4',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -163,6 +164,11 @@ function progress(step, detail, ready, route = 0) {
       `已选「${marker}」。关地图，按 R 起飞，等阵列就绪。`,
     ][route]
     if (tip) steps[step] = tip
+    if (selected.course === 'ringmoon' && step === 1) {
+      if (route === 9) steps[step] = selected.plan.steps[1]
+      if (route === 10) steps[step] = '跨区航程 381.83 公里。等升轨、滑行、再入结束，看到「阵列就绪」再采样。'
+      if (route === 11) steps[step] = '关地图按 R。登陆舰会先升轨，再进入七弦峰附近的采样区。'
+    }
   }
   if (selected.course === 'slipway') {
     if (route & 1) [steps[0], steps[1]] = [steps[1], steps[0]]

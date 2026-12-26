@@ -358,6 +358,18 @@ const courses = [
       '按 O 返回机外，再点「返舰」，核对母舰入舱数量。',
     ],
   ],
+  [
+    'ringmoon',
+    '光环下的月弦谷',
+    '登陆',
+    '3–5 分钟',
+    '天琴月 IV-1 是一颗没有大气的石质卫星。从月弦谷看母行星的光环。再升入轨道，前往 381.83 公里外的七弦峰一带，采集黑碳酯。',
+    [
+      '选 B-02 月弦谷，点「引导进近」。等净空确认后按 F 着陆。',
+      '按 B，拖到 059°、仰角 28° 看母行星。再按 B，按 L 选「黑碳酯 · 05」。',
+      '关地图按 R。等升轨和再入结束，按 C 采样，点「返舰」，核对 180 单位黑碳酯。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.
@@ -439,6 +451,19 @@ const fields = new Map([
       sample: '漂浮微群',
       dusk: '太阳落到羽鲸湾西面。对准 C-03，停稳后再去漂浮微群采样点。',
       night: '羽鲸湾的水岸在暗处。用蓝弧确认 C-03 的位置，净空确认后按 F。',
+    },
+  ],
+  [
+    'ringmoon',
+    {
+      body: '天琴月 IV-1',
+      pad: 1,
+      code: 'B-02',
+      site: '月弦谷',
+      target: 12,
+      sample: '黑碳酯',
+      dusk: '在月弦谷看暮光下的母行星。落到 B-02，按 B 朝 059° 仰视 28°。',
+      night: '山口在暗处，认准 B-02 的灯带。落地后按 B 朝 059° 仰视 28°，寻找天琴月 IV 的光环。',
     },
   ],
 ])

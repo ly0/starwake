@@ -24,6 +24,7 @@ var trainingFields = map[string]surveyDestination{
 	"cinder":   {0, 10, 1, 2, 2, 1, 3},
 	"mare":     {0, 2, 2, 0, 4, 1, 3},
 	"coral":    {0, 3, 3, 0, 0, 2, 2},
+	"ringmoon": {1073, 12, 4, 1, 4, 1, 4},
 }
 
 func (r *harborClass) enterSurveyOrbit(course string) error {

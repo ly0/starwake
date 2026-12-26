@@ -18,6 +18,7 @@ func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop, course st
 		"cinder":   {"曙光星系 I-2", "硅酸岩浆", 156, 1, 11},
 		"mare":     {"曙光星系 II", "镜银矿", 248, 1, 11},
 		"coral":    {"曙光星系 III", "漂浮微群", 159, 2, 10},
+		"ringmoon": {"天琴月 IV-1", "黑碳酯", 180, 1, 12},
 	}[course]
 	ports, marks := uint8(1)<<want.pad, uint16(1)<<(want.target-signalSlot)
 	if site == nil || p.Docked || site.Way != p.grid.info.Orbit || p.sector != site.Sector || site.Sample.Name != want.sample || site.Name != want.body || site.Sample.Units != want.units || site.Pad != want.pad || site.Target != want.target || p.Load[site.Sample.ID] != 0 || len(p.atlas) > 0 || p.nearFlight != nil {
@@ -40,7 +41,18 @@ func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop, course st
 		if p.nearFlight.Err == "" {
 			t.Fatal("assigned sample should require a second leg")
 		}
+		if course == "ringmoon" {
+			e := p.nearFlight
+			d, _ := e.At.fix(e.world.Samples[4].At, e.world.Radius)
+			last, _ := e.world.Sites[2].At.fix(e.world.Samples[4].At, e.world.Radius)
+			if !e.world.Moon || e.world.Sector != 1073 || e.world.Body != 12 || d < 381825 || d >= 381835 || last < 5189.99 || last > 5190.01 {
+				t.Fatalf("wrong moon or training distances: %s, %.2f, %.2f", e.world.Name, d, last)
+			}
+		}
 		radio(w, p, "course")
+		if e := p.nearFlight; course == "ringmoon" && (e.Phase != "lift" || e.mode != "climb" || !e.Auto) {
+			t.Fatal("long transfer omitted orbital ascent")
+		}
 		flightArrives(t, w, p, "air", 270)
 		if v := p.nearFlight; v.Candidate != want.target || v.Err != "" || v.Range > withinField(want.target) {
 			t.Fatalf("wrong survey range %d %s %.1f", v.Candidate, v.Err, v.Range)

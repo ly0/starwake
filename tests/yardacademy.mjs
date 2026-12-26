@@ -115,6 +115,7 @@ try {
       { body: '曙光星系 I-2', pad: 1, site: '炽川地堑', target: 11, sample: '硅酸岩浆', units: 156 },
     ],
     ['mare', { body: '曙光星系 II', pad: 1, site: '静海台地', target: 11, sample: '镜银矿', units: 248 }],
+    ['ringmoon', { body: '天琴月 IV-1', pad: 1, site: '月弦谷', target: 12, sample: '黑碳酯', units: 180 }],
     ['coral', { body: '曙光星系 III', pad: 2, site: '羽鲸湾', target: 10, sample: '漂浮微群', units: 159 }],
   ])
   const isFlight = (k) => fields.has(k)
@@ -123,12 +124,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 29)
+    assert.equal(await p.locator('#courses button').count(), 30)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      29,
+      30,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -226,7 +227,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 29)
+      assert.equal(status.workshops, 30)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -244,6 +245,9 @@ try {
         [1400, 900],
       ]) {
         await p.setViewportSize({ width, height })
+        // A direct change of landing site preserves the selected watch.
+        // Passing through a non-flight mission returns to the default.
+        let watch = 'day'
         for (const course of [
           'contract',
           'relay',
@@ -274,10 +278,12 @@ try {
           'mare',
           'cast',
           'coral',
+          'ringmoon',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
-          await p.waitForURL(link(course))
+          if (!isFlight(course)) watch = 'day'
+          await p.waitForURL(origin + '/?yard=' + course + (watch === 'night' ? '&sky=night' : ''))
           await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
           assert.deepEqual(
             await p.evaluate(() =>
@@ -310,7 +316,12 @@ try {
           )
             await shot(course + '-' + width)
           if (isFlight(course)) {
-            assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), 'day')
+            assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), watch)
+            assert.equal(
+              await p.getAttribute('#image', 'src'),
+              '/yard/' + course + (watch === 'night' ? '-night' : ''),
+            )
+            watch = 'night'
             for (const mode of ['dusk', 'night', 'day', 'night']) {
               await p.locator('#skies [data-sky=' + mode + ']').press('Enter')
               const suffix = mode === 'day' ? '' : '&sky=' + mode
@@ -511,6 +522,8 @@ try {
           await p.keyboard.press('f')
           await state(1)
           await f.waitForSelector('#sw-landing[data-phase=ground]')
+          if (k === 'ringmoon')
+            await p.waitForFunction(() => document.querySelector('#walk ol').textContent.includes('059°'))
           await shot(k + '-ground')
           const before = room.live
           await p.reload()
@@ -529,6 +542,13 @@ try {
             await p.waitForSelector('#metrics:text("引导飞行")')
             await p.keyboard.press('r')
             await p.waitForSelector('#metrics:text("飞往采样点")')
+            if (k === 'ringmoon') {
+              for (const phase of ['climb', 'coast', 'entry']) {
+                await f.waitForSelector('#sw-landing[data-phase=' + phase + ']', { timeout: 22000 })
+                assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+                await shot(k + '-' + phase)
+              }
+            }
             await p.waitForSelector('#metrics:text("阵列就绪")', { timeout: 56000 })
             await f.waitForSelector('#sw-landing[data-phase=air]')
             assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')

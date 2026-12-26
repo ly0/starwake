@@ -1,6 +1,6 @@
 # 冰原上空的两种月相
 
-[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[白夜谷黄昏](http://127.0.0.1:8793/?yard=blueice&sky=dusk)　·　[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[从冰谷仰望落帆](meridian-395.md)
+[白夜谷夜航](http://127.0.0.1:8793/?yard=blueice&sky=night)　·　[白夜谷黄昏](http://127.0.0.1:8793/?yard=blueice&sky=dusk)　·　[雾杉谷夜航](http://127.0.0.1:8793/?yard=landfall&sky=night)　·　[光环下的月弦谷](oculus-397.md)　·　[从冰谷仰望落帆](meridian-395.md)
 
 0.396.0　·　朝白夜谷的西北面看。越过冰墙，在极光与星带相遇的地方，有一颗蓝白色的卫星。把镜头推近，可以看见它表面的裂谷。
 
