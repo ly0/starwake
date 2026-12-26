@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>跟着白沫穿过石潭</h2><p>雾杉谷的石潭。水翻过浅石，沿两道石脊汇入瀑布。</p></div>${linkArrow(guide('rills-412'),'看石间水流')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在地图上选一处看瀑布</h2><p>从湖面到石潭，有三个角度可以看这座瀑布。先在地图上选好位置，抵达后再按 B、T，镜头就会转向水面。</p></div>${linkArrow(guide('overlook-413'),'看三处观景航点')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

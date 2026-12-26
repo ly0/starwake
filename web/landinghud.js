@@ -1,4 +1,5 @@
 import { hasCloudSea } from './cloudsea.js'
+import { overlookAt } from './overlook.js'
 import { skyLink, skyMenu, skyPanel } from './skyguide.js'
 import { roadStops, coachStages } from './yardroads.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -422,7 +423,7 @@ export function landingHUD(box, plan) {
     place = btn('place')
   let nextRead = 0,
     lastHold
-  function readCamera(view, t, waiting, automatic) {
+  function readCamera(view, t, waiting, automatic, outlook) {
     const aim = view.opticReading?.()
     // A queued menu can focus its first row on this frame only if the
     // containing instrument has already become part of the tab order.
@@ -457,13 +458,14 @@ export function landingHUD(box, plan) {
       'plane',
       !mode ? '' : d ? '焦平面 ' + (d >= 12000 ? '∞' : d < 120 ? d.toFixed(2) + ' m' : range(d)) : '测焦中',
     )
-    if (aim.tracking !== lastHold) {
-      lastHold = aim.tracking
+    const action = aim.tracking ? '解除跟随' : outlook ? '对准' + outlook.subject : '跟随目标'
+    if (action !== lastHold) {
+      lastHold = action
       nextRead = 0
-      followLens.setAttribute('aria-pressed', String(lastHold))
-      optics.classList.toggle('da-locked', lastHold)
-      change('frame', lastHold ? '解除跟随' : '跟随目标')
-      followLens.setAttribute('aria-label', lastHold ? '解除跟随' : '跟随目标')
+      followLens.setAttribute('aria-pressed', String(aim.tracking))
+      optics.classList.toggle('da-locked', aim.tracking)
+      change('frame', action)
+      followLens.setAttribute('aria-label', action)
     }
     if (waiting || t >= nextRead) {
       const hit = !waiting && view.soundLens()
@@ -596,16 +598,19 @@ export function landingHUD(box, plan) {
     $('.da-heat').classList.toggle('hot', s.hot || s.heat > 84)
     put('label', s.recall ? '归还登陆舰' : label(plan, s.target, s.mark))
     put('distance', s.recall ? '' : range(s.distance))
-    put('type', s.recall ? '母舰会合' : badge(s.target) + '　' + kindOf(s.target))
+    const outlook = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark)
+    put('type', s.recall ? '母舰会合' : outlook ? '观景航点' : badge(s.target) + '　' + kindOf(s.target))
     put(
       'bearing',
       s.recall
         ? ''
-        : s.distance < 4
-          ? s.phase === 'air' && s.height - s.focus.h > 5
-            ? '正下方'
-            : '已抵达'
-          : '方位 ' + heading(s.bearing),
+        : outlook && !s.auto && s.distance < 20
+          ? 'B 镜头 · T 对准'
+          : s.distance < 4
+            ? s.phase === 'air' && s.height - s.focus.h > 5
+              ? '正下方'
+              : '已抵达'
+            : '方位 ' + heading(s.bearing),
     )
     put('book', count(s.log.seen) + ' / ' + count(plan.available))
     const sensor = !!s.candidate
@@ -841,7 +846,7 @@ export function landingHUD(box, plan) {
         $('.da-place').classList.toggle('da-recovering', !!recovering)
         showPhase()
       }
-      readCamera(view, t, waiting, s.auto)
+      readCamera(view, t, waiting, s.auto, s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark))
       if (observing || !screenLabels) hits.length = 0
       if (!observing) {
         const target = steering(s, view.c)

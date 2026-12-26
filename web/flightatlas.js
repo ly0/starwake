@@ -5,6 +5,7 @@ import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { coastFix, isWaterWorld, coastMark, rememberCoast, channelFix, stages } from './coastfix.js'
 import { riverPoint } from './river.js'
+import { overlooks, overlookAt } from './overlook.js'
 import { anchored } from './mapframe.js'
 import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './geodesy.js'
 import {
@@ -25,6 +26,18 @@ export function pageMap(plan, state) {
   const btn = (id, name) => `<button data-air="proj-${id}">${name}</button>`
   const local = available(plan, 0)
   const shore = local && isWaterWorld(plan.chart)
+  const stations = shore ? overlooks(plan.chart) : []
+  const views = stations.length
+    ? '<div class="da-views" role="group" aria-label="观景航点">' +
+      icon('focus', 16) +
+      stations
+        .map(
+          ({ key, title }) =>
+            `<button type="button" data-air="${key}" title="将${title}设为观景航点">${title}</button>`,
+        )
+        .join('') +
+      '</div>'
+    : ''
   const streams =
     shore && plan.chart.streams?.length
       ? stages
@@ -41,7 +54,7 @@ export function pageMap(plan, state) {
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
    <section>${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
-   ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + '<output aria-live="polite"></output></div>' : ''}</div>
+   ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
   <aside><div class="da-fixhead">导航目标 <small>大圆距离</small></div>
@@ -232,7 +245,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   function command(key) {
     if (shore && !state.legs && buttons.some((b) => b.dataset.air === key)) {
-      const fix = key === 'shore' ? coastFix(crust, state.at) : channelFix(crust, state.at, key)
+      const fix =
+        key === 'shore'
+          ? coastFix(crust, state.at)
+          : overlooks(plan.chart).find((v) => v.key === key) || channelFix(crust, state.at, key)
       if (!fix) {
         failed = true
         status.textContent = key === 'shore' ? '未找到近岸水域' : '未找到合适河段'
@@ -243,7 +259,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       rememberCoast(plan.chart, fix)
       setMode('local')
       center = fix.at.slice()
-      scale = fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      scale = fix.subject ? 5.8 : fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
       rerender()
       status.textContent = '正在设定航点'
       return
@@ -280,12 +296,18 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         b.setAttribute('aria-pressed', String(coastal && b.dataset.air === (suggested.key || 'shore')))
       }
       if (!failed) {
-        const note = coastal
-          ? (suggested.key ? '顺流 ' + heading(suggested.az) + ' · ' : '') +
-            '水深约 ' +
-            range(suggested.depth) +
-            (s.auto ? ' · 引导中' : s.distance < 16 ? ' · 已抵达' : ' · R 引导')
-          : ''
+        const note = suggested?.subject
+          ? s.auto
+            ? '飞往' + suggested.label
+            : s.distance < 20
+              ? 'B 镜头 · T 对准' + suggested.subject
+              : 'R 引导 · 抵达后依次按 B、T'
+          : coastal
+            ? (suggested.key ? '顺流 ' + heading(suggested.az) + ' · ' : '') +
+              '水深约 ' +
+              range(suggested.depth) +
+              (s.auto ? ' · 引导中' : s.distance < 16 ? ' · 已抵达' : ' · R 引导')
+            : ''
         if (status.textContent !== note) status.textContent = note
       }
     }
@@ -392,6 +414,38 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.textBaseline = 'middle'
+    const viewpoint = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark)
+    // Show which way the camera will be facing. The thin sight line is
+    // never a continuation of the amber path the pilot will fly.
+    let lens
+    if (viewpoint && mode === 'local') {
+      const p = place(viewpoint.at),
+        q = place(viewpoint.focus.at)
+      if (p && q && Math.hypot(q[0] - p[0], q[1] - p[1]) > 18) {
+        const angle = Math.atan2(q[1] - p[1], q[0] - p[0])
+        const span = Math.hypot(q[0] - p[0], q[1] - p[1])
+        const long = Math.min(87, span * 0.78)
+        const cone = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], long)
+        cone.addColorStop(0, 'rgba(123,232,222,.5)')
+        cone.addColorStop(1, 'rgba(123,232,222,.025)')
+        ctx.save()
+        ctx.fillStyle = cone
+        ctx.beginPath()
+        ctx.moveTo(...p)
+        ctx.arc(p[0], p[1], long, angle - 0.41, angle + 0.41)
+        ctx.closePath()
+        ctx.fill()
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = '#96dfd6'
+        ctx.setLineDash([2, 4])
+        ctx.beginPath()
+        ctx.moveTo(...p)
+        ctx.lineTo(...q)
+        ctx.stroke()
+        ctx.restore()
+        lens = q
+      }
+    }
     const busy = []
     const mark = (p, k, title, tint, active, rotation) => {
       if (!p || p[0] < -9 || p[0] > w + 9 || p[1] < -9 || p[1] > h + 9) return
@@ -491,6 +545,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       )
     }
     pin(s.target)
+    if (lens) mark(lens, -2, viewpoint.subject, '#a5ffed', false)
     for (let k = 0; k < 20; k++) {
       // Samples closest to the pad share a single pixel at globe
       // scale. Prefer the pad and its local chart to a stack of labels.

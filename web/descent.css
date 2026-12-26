@@ -906,6 +906,38 @@
   background: #16495df0;
   color: white;
 }
+#sw-landing .da-views {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  background: #071c25ee;
+  border-left: 2px solid #95d7c6;
+  color: #b7e8da;
+}
+#sw-landing .da-views > svg {
+  margin: 0 5px;
+}
+#sw-landing .da-views button {
+  color: #c2e9e1;
+  border-color: #447776;
+  background: #0a232b;
+  padding-inline: clamp(5px, 0.7vw, 11px);
+}
+#sw-landing .da-views button:is([aria-pressed='true'], :hover, :focus-visible) {
+  color: #eefffb;
+  background: #194743;
+  border-color: #97e1cf;
+}
+@media (max-width: 760px), (max-height: 595px) {
+  #sw-landing .da-sights {
+    gap: 3px;
+  }
+  #sw-landing .da-sights button {
+    font-size: 12px;
+    min-height: 26px;
+    padding: 3px 6px;
+  }
+}
 #sw-landing .da-sights output:not(:empty) {
   background: #06111ee6;
   border-left: 2px solid #7fcade;

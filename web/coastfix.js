@@ -1,5 +1,6 @@
 import { offsetPoint, rangeBearing, tau } from './geodesy.js'
 import { riverPoint } from './river.js'
+import { overlookAt } from './overlook.js'
 
 // Search in the same spherical terrain used by the flight computer. A
 // low-resolution map texel can cover a whole inlet. Require water on
@@ -70,6 +71,8 @@ export function rememberCoast(chart, fix) {
   shores.set(chart, fix)
 }
 export function coastMark(chart, mark) {
+  const sight = overlookAt(chart, mark)
+  if (sight) return sight
   const shore = shores.get(chart)
   return shore && mark && rangeBearing(shore.at, mark, chart.radius).range < 1 ? shore : null
 }

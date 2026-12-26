@@ -45,6 +45,7 @@ import {
   headingDelta,
 } from './crust.js'
 import { groundCourse } from './downlook.js'
+import { framedTarget } from './overlook.js'
 import { canAim, eyeLevel, pitchStop, pointLens, sightline } from './gimbal.js'
 import { flightTickMs } from './flightbuffer.js'
 import { morphLo, pitch, shift } from './heightfield.js'
@@ -432,7 +433,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       optic.tracking = false
       return true
     }
-    if (!pointLens(optic, lastAt, lastAt.height + cam.position.y, c.R)) return false
+    if (!pointLens(optic, framedTarget(chart, lastAt), lastAt.height + cam.position.y, c.R)) return false
     optic.aim = undefined
     optic.tracking = true
     return true
@@ -706,7 +707,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       const y = eyes ? -5.18 : eyeLevel(h, c.level(a)) - h
       let distance
       if (optic.tracking) {
-        const selected = pointLens(optic, state, h + y, c.R)
+        const selected = pointLens(optic, framedTarget(chart, state), h + y, c.R)
         if (selected) {
           optic.yaw = selected.yaw
           optic.tilt = selected.tilt
