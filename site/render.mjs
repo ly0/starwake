@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从杉梢望向雪线</h2><p>从石潭上空仰望，近处崖顶的树冠和远处的雪峰相隔几层山脊。朝西转，还能看到黄昏的云。</p></div>${linkArrow(guide('treeline-418'),'寻找雪峰')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>沿着雨夜的车灯进站</h2><p>弯道上一排蓝灯映进水里。接驳车进站，雨滴被灯光照亮，车轮后的水花渐渐收住。</p></div>${linkArrow(guide('rainmirror-419'),'跟上夜班车')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

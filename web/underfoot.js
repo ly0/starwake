@@ -1,5 +1,6 @@
 import { swimmers } from './swimwake.js'
 import { powderField } from './snowpack.js'
+import { apronOptics } from './rainmirror.js'
 import { roadLines, waitFrames } from './yardroads.js'
 // Large-scale glacial cuts, sediment layers and dark volcanic shelves
 // share the collision lattice. Fine albedo and normal detail remains
@@ -257,11 +258,13 @@ ${snowBed}
 ${scoria}
 ${regolith}
 ${littoral}
+${apronOptics}
 struct Surface {
   vec3 albedo;
   vec3 relief;
   float glow;
   float rough;
+  float paving;
 };
 Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   vec3 n=normalize(trueNormal);
@@ -701,7 +704,7 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   if(kind==4.)relief=mix(scanned*.78,relief,.339+.285*chalk);
   if(kind==3.)relief=mix(scanned*.94,relief,.26+.48*chalk);
   relief*=1.-.906*pavement;
-  return Surface(pigment*pigment,relief,melt*(1.-pavement),rough);
+  return Surface(pigment*pigment,relief,melt*(1.-pavement),rough,pavement);
 }
 `
 const sampleSurface = `
@@ -756,6 +759,7 @@ const perturb = `
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
+  if (shared.puddleMatrix) m.defines.APRON_REFLECTIONS = 1
   if (shared.icePole) m.defines.AURORAL_ICE = 1
   if (shared.alpineTiles) m.defines.BEDROCK = 1
   if (shared.alpineTiles?.value.image.depth === 5) m.defines.SHEETING = 1
@@ -878,8 +882,14 @@ function bedMaterial(shared) {
              vec3 sky=mix(mist,upper,ramp(mirror.y));
              float band=.35+.65*smoothstep(.0,.34,mirror.y);
              gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,band*film*(.064+.241*puddle+.53*sheen));
-             if(storm.x>.01 && puddle>.01 && width<.086)
-               gl_FragColor.rgb+=sky*puddle*rainWaves(weatherGrain(localHit+cameraPosition).xy,starTime,storm.x,width)*.51;
+             float ring=0.;
+             if(storm.x>.01 && (puddle>.01||soilColor.paving>.02) && width<.086){
+               ring=rainWaves(weatherGrain(groundHit).xy,starTime,storm.x,width);
+               if(puddle>.01)gl_FragColor.rgb+=sky*puddle*ring*.51;
+             }
+             #ifdef APRON_REFLECTIONS
+              gl_FragColor.rgb=wetReflection(gl_FragColor.rgb,groundHit,soilColor.paving,film,puddle,sheen,width,ring);
+             #endif
           }
           gl_FragColor.rgb=afterglow(overland(gl_FragColor.rgb,distanceToEye),normalize(localHit),distanceToEye);
           gl_FragColor.a*=footprint(distanceToEye);
@@ -1315,6 +1325,16 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     const { canopy, contactOrigin, projectedContact, shadeStrength } = shared
     Object.assign(turf, { canopy, contactOrigin, projectedContact, shadeStrength })
   }
+  const film =
+    c.solid && (c.terrain === 0 || c.terrain === 7)
+      ? {
+          puddleScreen: { value: null },
+          puddleMatrix: { value: new T.Matrix4() },
+          puddleScale: { value: new T.Vector3() },
+          trackSpan: { value: [new T.Vector4(), new T.Vector4()] },
+        }
+      : null
+  if (film) Object.assign(shared, film)
   const reveal = surfaceReveal()
   const material = bedMaterial(shared)
   material.transparent = true
@@ -1445,6 +1465,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       ? { material: water, currentMap, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
       : null,
     draw: sheets.draw,
+    film,
     ridge: sheets.ridge,
     prime: sheets.prime,
     prefetch: sheets.prefetch,

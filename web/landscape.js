@@ -59,6 +59,7 @@ import { streamPrint } from './flowforms.js'
 import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
+import { wetApron } from './rainmirror.js'
 import { cloudPass } from './billow.js'
 import { primaryField } from './distant.js'
 import { candidates, acquire, pointOrb } from './skyfinder.js'
@@ -224,6 +225,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const peers = new Map()
   const wing = formation(hull)
   scene.add(wing.root)
+  const reflection = wetApron(gl, station, U, ring.film, (node) => {
+    if (node === craft.node || node === wing.root) return true
+    for (const pilot of peers.values()) if (pilot.node === node) return true
+    return false
+  })
   const remote = new T.Vector3()
   let viewport,
     full = quality === 'high',
@@ -359,7 +365,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         height < reliefCeiling && gl.compileAsync(veil, cam),
         height < reliefCeiling && clouds.prepare(gl, cam),
         height < reliefCeiling && mantle?.prepare(gl, cam),
-      ])
+      ]).then(() => {
+        if (!closed) return reflection?.prepare(scene, cam)
+      })
     // When the desk owns an orbital preview, rangeSheets.update takes
     // over priming on frame one, including retargets during deployment.
     // A low rejoin always waits for the survey and the ground programs.
@@ -783,7 +791,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         ? observerSky(a, h + cam.position.y, options.weather)
         : atAltitude(currentSky, h + cam.position.y)
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby, options.planetTime)
-    rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow)
+    rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow, roadside, roadFrame)
     mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
     if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
@@ -847,6 +855,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       }
     if (!watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
+    rain?.headlights(station, ring.apron, cam.position)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day, light)
@@ -874,6 +883,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const depth = writeWater && ring.surface.material.depthWrite
     try {
       light.shadow.intensity = strength * (1 - 0.73 * cover * U.flurry.value.z)
+      reflection?.reflect(scene, cam)
       ring.shade?.update(gl, scene, cam, a, h, day)
       if (blend > 0) lighting?.clouds(cam, ring.shade?.uniforms)
       gl.clear()
@@ -955,6 +965,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       land.dispose()
       sedimentFlow?.dispose()
       boiling?.dispose()
+      reflection?.dispose()
       ring.dispose()
       stones?.dispose()
       craft.dispose()

@@ -3,6 +3,7 @@
 // The shutter follows the motion relative to the aircraft. The falling
 // particles themselves stay in the same place when the pilot pans.
 import * as T from 'three'
+import { waitFrames } from './yardroads.js'
 import { flakeVertex, flakeFragment } from './snowfall.js'
 import { unitPoint } from './geodesy.js'
 
@@ -18,7 +19,59 @@ uniform vec4 storm;
 uniform vec3 daylight;
 uniform float baseLight;
 varying vec3 streak;
+// Current road lighting in the terminal's local metres. Keep each
+// beam attached to its own vehicle as the ground chart is rebased.
+uniform mat4 weatherApron;
+uniform vec4 weatherCar[2];
+uniform float weatherLights;
+uniform int baseDrops;
+varying vec3 stray;
+vec3 lampCone(vec3 p,vec4 car,float nose){
+   vec2 rel=p.xz-car.xy;
+   float fore=-dot(rel,car.zw)-nose;
+   if(fore<=0.||fore>=14.)return vec3(0.);
+   float side=abs(dot(rel,vec2(car.w,-car.z)))-.765;
+   vec2 reach=vec2(side,p.y-.79+.031*fore)/vec2(.31+.204*fore,.251+.093*fore);
+   float beam=exp2(-1.54*dot(reach,reach))/(1.+.044*fore*fore);
+   return vec3(.847,.929,1.)*beam*3.35;
+}
+vec3 localLamps(vec3 q){
+   if(weatherLights<=.0)return vec3(0.);
+   vec3 p=(weatherApron*vec4(q,1.)).xyz;
+   if(abs(p.y-3.)>8.||dot(p.xz,p.xz)>16200.)return vec3(0.);
+   vec3 col=lampCone(p,weatherCar[0],3.55)+lampCone(p,weatherCar[1],2.91);
+   float d=length(p.xz);
+   // 36 pairs of marker lamps, centred on the same 10-degree
+   // sectors as the apron mesh. One sector in three is amber.
+   if(d>28.&&d<49.){
+      float bearing=atan(p.z,p.x)*5.729577951;
+      float sector=floor(bearing+.5);
+      float gap=abs(bearing-sector)*6.391;
+      vec3 r=vec3((d-36.62)*.25,(p.y-3.26)*.51,(gap-1.29)*.92);
+      vec3 hue=mod(sector,3.)<.5?vec3(1.12,.69,.25):vec3(.32,.912,1.21);
+      col+=exp2(-dot(r,r))*hue;
+   }
+   // Grazing light on the falling drops near a kerb. The lit
+   // intervals and shelter lamps use the same metres as the pavement.
+   if(d>36. && d<62.){
+     float edge=abs(d-46.)-3.11;
+     float stud=abs(fract(max(abs(p.x),abs(p.z))*4./max(.01,d))-.5);
+     float strip=exp2(-.21*edge*edge-13.*stud*stud-.081*pow(abs(p.y-1.15),2.));
+     col+=vec3(.228,.513,.698)*strip;
+     vec2 waitAt=vec2(90.),lane,vec;
+     ${waitFrames.replaceAll('pathXZ', 'p.xz')}
+     vec3 gate=vec3(waitAt.x-2.746,max(.0,abs(waitAt.y+3.78)-1.883),p.y-2.18);
+     vec3 info=vec3(waitAt-vec2(4.7,-1.),p.y-1.33);
+     col+=vec3(1.17,.705,.303)*exp2(-.18*dot(gate,gate));
+     col+=vec3(.168,.641,.69)*exp2(-.41*dot(info,info));
+   }
+   // The diffuse glow of the landing lights falls away outside the apron.
+   // Keep the unlit sky and the original long-distance rain undisturbed.
+   float back=(1.-smoothstep(5.,13.,p.y))*(1.-smoothstep(50.,86.,d));
+   return (col+vec3(.117,.185,.231)*back)*weatherLights;
+}
 void main() {
+  stray=vec3(0.);
   vec3 offset=transpose(globalFrame)*((fract(drop.xyz-drift+.5)-.5)*shell.x);
   vec3 eye=mat3(viewMatrix)*offset;
   float range=length(eye);
@@ -45,6 +98,13 @@ void main() {
   float alpha=valve*(.32+.68*randomSize)*(.378+.125*ray)*shell.w;
   alpha*=.25+.75*baseLight;
   alpha*=min(1.,.75+14./max(1.,length(relative)));
+  stray=localLamps(cameraPosition+offset);
+  // A denser set of illuminated drops near the actual light cones.
+  // The first set remains fixed during lighting and quality changes.
+  if(gl_InstanceID>=baseDrops) {
+    float gleam=max(stray.r,max(stray.g,stray.b));
+    alpha*=smoothstep(.035,.375,gleam)*smoothstep(.13,.83,storm.x);
+  }
   streak=vec3(position.xy,alpha*strength*visibility);
   eye+=relative*(position.y*.5*exposure);
   eye.xy+=lateral*width*position.x;
@@ -55,6 +115,7 @@ void main() {
 const fragment = `
 #include <logdepthbuf_pars_fragment>
 varying vec3 streak;
+varying vec3 stray;
 uniform float baseLight;
 uniform vec3 mist;
 void main(){
@@ -62,11 +123,13 @@ void main(){
   float blur=(1.-smoothstep(.08,1.,abs(streak.x)))*(1.-smoothstep(.23,1.,abs(streak.y)));
   float bead=.81+.33*smoothstep(.32,.86,streak.y);
   vec3 tint=mix(vec3(.565,.673,.786),vec3(.831,.934,1.),baseLight);
-  gl_FragColor=vec4(mix(tint,mist,.18),streak.z*blur*bead);
+  float boost=max(stray.r,max(stray.g,stray.b));
+  gl_FragColor=vec4(mix(tint,mist,.18)+.24*stray,min(.79,streak.z*blur*bead*(1.+4.28*boost)));
 }
 `
 function column(seed, U, width, near, enter, weight, count, speed, snow = false) {
-  const seeds = new Float32Array(count * 4)
+  const dense = !snow && width === 23 ? count * 3 : count
+  const seeds = new Float32Array(dense * 4)
   for (let i = 0; i < seeds.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     seeds[i] = seed / 4294967296
@@ -83,6 +146,7 @@ function column(seed, U, width, near, enter, weight, count, speed, snow = false)
     fragmentShader: snow ? flakeFragment : fragment,
     uniforms: {
       ...U,
+      baseDrops: { value: count },
       shell: { value: new T.Vector4(width, near, enter, weight) },
       drift: { value: drift },
       shutter: { value: shutter },
@@ -110,7 +174,7 @@ function column(seed, U, width, near, enter, weight, count, speed, snow = false)
         .sub(travel)
         .multiplyScalar(1 / width)
       drift.sub(v.copy(drift).floor())
-      g.instanceCount = high ? count : Math.ceil(0.63 * count)
+      g.instanceCount = high ? (U.weatherLights.value > 0.015 ? dense : count) : Math.ceil(0.63 * count)
     },
     dispose() {
       g.dispose()
@@ -118,6 +182,20 @@ function column(seed, U, width, near, enter, weight, count, speed, snow = false)
     },
   }
 }
+// A parked lander has no horizontal velocity. Its chase camera
+// travels on a different arc from each vehicle. Project that arc
+// velocity into the local sky frame without differencing cuts or pans.
+export function roadVelocity(out, eye, frame, car, track) {
+  const a = frame.elements
+  const dx = eye.x - a[12],
+    dy = eye.y - a[13],
+    dz = eye.z - a[14]
+  const omega = car.speed / (track === 1 ? 47.55 : -44.45)
+  const x = (dx * a[8] + dy * a[9] + dz * a[10]) * omega
+  const z = -(dx * a[0] + dy * a[1] + dz * a[2]) * omega
+  return out.set(x * a[0] + z * a[8], x * a[1] + z * a[9], x * a[2] + z * a[10])
+}
+
 export function rainfall(c, U) {
   const root = new T.Group()
   root.name = 'Precipitation'
@@ -126,8 +204,12 @@ export function rainfall(c, U) {
     offset = new T.Vector3(),
     wind = new T.Vector3(),
     velocity = new T.Vector3()
+  const weatherApron = { value: new T.Matrix4() }
+  const weatherLights = { value: 0 }
+  const weatherCar = { value: [new T.Vector4(), new T.Vector4()] }
+  U = { ...U, weatherApron, weatherLights, weatherCar }
   let columns, flakes, last
-  function update(at, h, state, cam, t, sky, pixels, high, observer) {
+  function update(at, h, state, cam, t, sky, pixels, high, observer, roadside = 0, roadFrame) {
     const on = !!sky && sky.falling > 0.001
     root.visible = on
     const dt = Math.min(0.1, Math.max(0, t - (last ?? t)))
@@ -161,6 +243,10 @@ export function rainfall(c, U) {
       side = state.side || 0
     velocity.set(forward * sn + side * cs, state.vs || 0, -forward * cs + side * sn)
     if (observer) velocity.set(0, 0, 0)
+    else if (roadside === 1 || roadside === 2) {
+      const car = state.service?.find((v) => v.id === 2 * state.surface.site + roadside)
+      if (car) roadVelocity(velocity, cam.position, roadFrame, car, roadside)
+    }
     if (columns)
       for (const layer of columns) {
         layer.mesh.visible = rain
@@ -177,6 +263,16 @@ export function rainfall(c, U) {
   return {
     root,
     update,
+    headlights(station, cars, eye) {
+      weatherLights.value =
+        station?.root.visible && cars && eye.distanceToSquared(station.wash.deck.value) < 182 * 182
+          ? station.wash.deck.value.w
+          : 0
+      if (weatherLights.value > 0) {
+        weatherApron.value.copy(station.yardFrame.value)
+        weatherCar.value = cars
+      }
+    },
     dispose() {
       if (columns) for (const layer of columns) layer.dispose()
       if (flakes) for (const layer of flakes) layer.dispose()

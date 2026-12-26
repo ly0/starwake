@@ -5,7 +5,8 @@ import { submesh } from './rotors.js'
 import { passengers } from './passengers.js'
 import { dutyWatch } from './marshal.js'
 import { waitingMesh, stopClocks } from './wayside.js'
-import { carModels } from './airside.js'
+import { carAxles, carModels } from './airside.js'
+import { wheelHistory, tyreWater } from './rainmirror.js'
 import { modelRequest } from './modelrequest.js'
 import { rangeBearing, entryFix } from './crust.js'
 import { apronWidth, padMarkings } from './padmarkings.js'
@@ -88,6 +89,13 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   const watch = suit && dutyWatch(suit, sky, group)
   const fleet = cars && carModels(cars, sky)
   if (fleet) for (const { root } of fleet.vehicles) group.add(root)
+  const history = [wheelHistory(), wheelHistory()]
+  const plumes =
+    fleet && sky?.storm && sky.starTime && [0, 7].includes(c.terrain) && c.chart.gravity > 0
+      ? fleet.vehicles.map((car, i) =>
+          tyreWater(car.root, carAxles[i], i ? -44.45 : 47.55, c.chart.gravity, sky),
+        )
+      : null
   function groundCrew(i, at, h, state, zoom) {
     if (!fleet) return
     const distance =
@@ -99,11 +107,13 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     fleet.vehicles.forEach((car, j) => {
       const q = distance < 1700 && state.service?.find((v) => v.id === i * 2 + j + 1)
       car.root.visible = !!q
+      history[j].mark(sky?.starTime?.value, q)
       if (!q) {
         apron?.[j].set(1e4, 1e4, 0, 1)
         return
       }
       car.pose(q, distance / zoom)
+      plumes?.[j].run(q, distance / zoom)
       apron?.[j].set(q.x, q.z, Math.sin(q.turn), Math.cos(q.turn))
     })
   }
@@ -499,6 +509,8 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   return {
     root,
     wash,
+    yardFrame,
+    trackSpan: history.map((t) => t.span),
     prime,
     update,
     dispose() {
@@ -513,6 +525,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
       clocks?.dispose()
       watch?.dispose()
       cabin?.dispose()
+      if (plumes) for (const trail of plumes) trail.dispose()
       fleet?.dispose()
       lights.dispose()
       field.dispose()
