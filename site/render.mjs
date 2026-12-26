@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在双峰山口转动偏振镜</h2><p>海面上的白光下面有一块小石头。按一次 F4，石头旁边还藏着一丛淡紫色的珊瑚。拖动分界线，看看同一道波纹下的两种景象。</p></div>${linkArrow(guide('polarizer-425'),'试试偏振镜')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>浪花退去后的湿沙</h2><p>把机腹镜头转向海滩，看看白沫经过碎石的那一刻。拖动两组对照图，看看先前横穿湿沙的青线消失在哪里。</p></div>${linkArrow(guide('swash-426'),'看浪花退去')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

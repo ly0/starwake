@@ -353,11 +353,12 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
   let gap=floorZ-z;
+  let coastOrBank=f.planet.z==0.||f.planet.z==7.;
   if(gap<max(.002,.000002*z)){
     // An MSAA silhouette can contain both rock and water colour while
     // the winning depth sample still belongs to the dry foreground.
     // Only remove the residual film where the two captures disagree.
-    if(f.planet.z==7. && z<780. && abs(gap)<.009){
+    if(coastOrBank && z<780. && abs(gap)<.009){
       let bed=textureLoad(bedColour,pixel,0).rgb;
       let delta=abs(raw-bed);
       if(max(max(delta.x,delta.y),delta.z)>.003){
@@ -642,7 +643,10 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
     rgb=mix(fetchColor(bedColour,screen),rgb,coat);
   }
   let color=sqrt(max(rgb,vec3f(0.)));
-  let wet=mix(smoothstep(.002,.028,gap),1.,select(0.,1.-smoothstep(350.,780.,dist),f.planet.z==7.));
+  // At the waterline the depth fade above already resolves against
+  // wet sand or rock. Fading the correction again here would expose a
+  // strip of the coarse water pass in the last few centimetres.
+  let wet=mix(smoothstep(.002,.028,gap),1.,select(0.,1.-smoothstep(350.,780.,dist),coastOrBank));
   return vec4f(mix(color,f.haze.xyz,air*f.planet.y),optics*wet);
 }
 `
