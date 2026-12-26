@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>环下追风眼</h2><p>先看第一处信号下方的云带，再沿行星环寻找第二处风暴。镜头和星图标出了同一批风眼。</p></div>${linkArrow(guide('cloudwatch-403'),'用轨道镜头看风暴')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从风眼看向云墙</h2><p>低层云脊围着风眼缓缓转动，上层白云会挡住一部分旋臂。沿行星环寻找下一处风暴。</p></div>${linkArrow(guide('eyewall-404'),'看风暴近景')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

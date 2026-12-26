@@ -2,6 +2,7 @@
 // and the other survey sites provide fixed geographic references. Angular
 // sizes, light direction and projected positions still depend on the eye.
 import { offsetPoint, rangeBearing, unitPoint } from './geodesy.js'
+import { eyewall } from './eyewall.js'
 
 export const hasCloudSea = (c) => !c.broken && (c.terrain === 1 || c.terrain === 6)
 
@@ -24,11 +25,14 @@ export function turbulenceBytes(seed) {
   return texels
 }
 
+// Conditional sun samples do not execute in all four fragment lanes.
+// Fetch the underlying periodic noise explicitly at level zero. Screen
+// footprints are applied by the caller, never by divergent derivatives.
 export const weatherCell = `float cell(vec3 p){
  vec3 k=floor(p),f=fract(p);
  f=f*f*(3.-2.*f);
  vec2 uv=k.xz+k.y*vec2(37.,17.)+f.xz;
- vec2 t=texture2D(grain,(uv+.5)/256.,-10.).rg;
+ vec2 t=textureLod(grain,(uv+.5)/256.,0.).rg;
  return mix(t.r,t.g,f.y);
 }`
 
@@ -81,6 +85,7 @@ float drift(vec3 p, float span){
   return mix(n,.5,smoothstep(.33,1.33,span));
 }
 mat2 sweepJet(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+${eyewall}
 
 vec3 shear(vec3 point,vec3 up,float pixel,out vec4 stormData){
   vec3 p=point;
@@ -149,10 +154,9 @@ vec3 cloudDeckColour(vec3 g,vec3 p,vec3 sun,float pixel,vec3 paint){
   weave+=vec3(6.,4.,-7.)*(roll-.5)*(1.+.88*eye.z);
   float ribbon=.5+.5*sin(.122*weave.y+plume*9.+wind+longitude);
   ribbon=mix(ribbon,.5,smoothstep(1.6,8.,pixel));
-  // Use the distorted footprint to suppress aliasing in stretched
-  // filaments, in particular across the narrow side of a cyclone.
-  float strand=clamp(max(length(dFdx(weave)),length(dFdy(weave))),pixel,4.8*pixel);
-  pixel=mix(pixel,strand,.57);
+  // Widen the footprint across sheared bands. Differentiating the
+  // warped texture itself makes the result depend on quad alignment.
+  pixel*=1.49+.89*eye.z+.39*eye.y+.25*abs(wind);
   float grainy=drift(weave*.061+hook,pixel*.091);
   float curl=drift(weave*.145+grainy*.64,pixel*.22);
   float lace=drift(weave*.317+curl*.58,pixel*.45);
@@ -181,7 +185,11 @@ vec3 cloudDeckColour(vec3 g,vec3 p,vec3 sun,float pixel,vec3 paint){
   float velvet=.913+.244*diffuse+.228*(lace-.5)+.13*(fleck-.5)+.144*(ice-.5);
   body*=mix(1.,velvet,1.-smoothstep(4.,23.,pixel));
   body+=pale*(.068*flare+.092*eye.y)*smoothstep(.44,.63,plume);
+#ifdef WEATHER_MAP
+  return windFront(nearestEye(g,vec3(0.)),sun,body,pixel);
+#else
   return body;
+#endif
 }
 
 `
@@ -205,10 +213,20 @@ float summit(vec3 p,float pixel){
   vec2 brush=textureLod(cloudBody,p.yxz*.043+tuft.x*.131,lod+.92).rg;
   return q+.098*(brush.x-.5)+.051*(brush.y-.5);
 }
-float raised(vec3 p,float h,float px){
+float raised(vec3 p,float h,float px,Storm b,vec2 xy){
   float support=smoothstep(1.2,9.,h)*(1.-smoothstep(31.,57.,h));
   vec3 v=p+vec3(11.8,-2.6,5.4)*sin(.0033*starTime+jetPhase);
-  return support*smoothstep(.513,.613,summit(v,px)-.09*sq(h/52.));
+  float wall=wallProfile(b,xy,h);
+  if(wall<-.487)return 0.;
+  float q=summit(v,px)+wall;
+  if(q<.46)return 0.;
+  if(b.radius<2.24){
+    vec3 c=vec3(xy,h);
+    c+=vec3(2.5,4.,-2.)*cell(c*.18+b.phase);
+    float lobe=.075*(drift(c*.438+b.phase,px*.479)-.5)+.046*(drift(c*1.127+b.phase,px*1.33)-.5);
+    q+=lobe*b.weight;
+  }
+  return support*smoothstep(.513,.613,q-.09*sq(h/52.));
 }
 // Diffuse intracloud discharges behind the top layer. Two overlapping
 // three-dimensional grids keep flashes on the same bank in a banked turn.
@@ -243,13 +261,30 @@ vec3 nightWeather(vec3 p,vec3 ray,float radius,float facing,float pixel,vec3 low
    }
    return night;
 }
-vec3 gasDeck(vec3 ray,vec3 g,vec3 sun,float depth,float facing,vec3 paint){
+vec2 weatherGradient(vec3 g,vec3 d){
+  float rr=max(1.e-10,dot(g.xz,g.xz));
+  return vec2((g.z*d.x-g.x*d.z)*(.15915494309/rr),-.31830988618*d.y*inversesqrt(rr));
+}
+vec3 gasDeck(vec3 ray,vec3 g,vec3 sun,float depth,float facing){
   float R=worldR*.001;
   vec3 p=g*R;
-  float pixel=max(length(dFdx(p)),length(dFdy(p)));
+  // Intersect the ray differential with the local tangent plane. Two
+  // adjacent absolute positions have already lost too many low bits
+  // for a stable sub-kilometre footprint through the 16x telescope.
+  vec3 ax=globalFrame*lookRay[0]*skyPixel.x;
+  vec3 ay=globalFrame*lookRay[1]*skyPixel.y;
+  float projection=depth*.001;
+  ax+=ray*(dot(ax,g)/max(.000001,facing));
+  ay+=ray*(dot(ay,g)/max(.000001,facing));
+  float pixel=max(length(ax),length(ay))*projection;
+  vec3 paint=textureGrad(planetPaint,sphereUV(g),weatherGradient(g,ax*(projection/R)),
+                         weatherGradient(g,ay*(projection/R))).rgb;
   float key=dot(g,sun);
   float noon=smoothstep(-.119,.13,key);
   vec3 low=cloudDeckColour(g,p,sun,pixel,paint);
+  vec3 local=globalFrame*vec3(cameraPosition.x,heightEye,cameraPosition.z)*.001+ray*(depth*.001);
+  Storm weather=nearestEye(g,local);
+    low=windFront(weather,sun,low,pixel);
   float farDeck=smoothstep(.016,.148,depth/worldR);
   low=mix(low,paint,farDeck);
   float body=smoothstep(.025,.135,facing)*(1.-smoothstep(3.,14.,pixel));
@@ -257,10 +292,13 @@ vec3 gasDeck(vec3 ray,vec3 g,vec3 sun,float depth,float facing,vec3 paint){
     // Project the upper cloud field onto the lower clouds along the
     // starlight. The distance is in kilometres along the sun ray.
     float slope=max(.167,key);
+    vec2 look=horizontal(weather,ray);
+    vec2 lightXY=horizontal(weather,sun);
+    low=behindTower(weather,look,lightXY,low,facing,key,pixel);
     float shadow=0.;
     for(int j=0;j<5;j++){
       float h=6.+float(j)*9.;
-      shadow+=raised(p+sun*h/slope,h,max(1.,pixel));
+      shadow+=raised(p+sun*h/slope,h,max(1.,pixel),weather,weather.at+lightXY*h/slope);
     }
     vec3 bed=low*mix(vec3(1.),vec3(.37,.442,.59),1.-exp(-.57*shadow/slope));
     float shaft=R*facing;
@@ -279,11 +317,12 @@ vec3 gasDeck(vec3 ray,vec3 g,vec3 sun,float depth,float facing,vec3 paint){
       float d=span-(float(j)+jitter)*stepKm;
       float h=d*(2.*shaft+d)/(2.*R);
       vec3 at=p-ray*d;
-      float rho=raised(at,h,footprint);
+      vec2 xy=weather.at-look*d;
+      float rho=raised(at,h,footprint,weather,xy);
       if(rho>.001){
         float fill=1.-exp(-.177*rho*stepKm);
-        float k=raised(at+sun*4.2,h+4.2*key,footprint);
-        k+=.72*raised(at+sun*13.7,h+13.7*key,footprint);
+        float k=raised(at+sun*4.2,h+4.2*key,footprint,weather,xy+lightXY*4.2);
+        k+=.72*raised(at+sun*13.7,h+13.7*key,footprint,weather,xy+lightXY*13.7);
         float bevel=exp(-k*1.52);
         float light=clamp(.072+h*.012+.605*bevel,.0,1.);
         vec3 topCol=mix(vec3(.283,.377,.524),vec3(.985,.958,.876),light);

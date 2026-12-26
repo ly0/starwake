@@ -1,6 +1,6 @@
 # 环下追风眼
 
-[曙光星系 IV](http://127.0.0.1:8793/?yard=cloudsea)　·　[曙光星系 VI](http://127.0.0.1:8793/?yard=jetstream)　·　[把航图对准风眼](weatherplate-402.md)
+[曙光星系 IV](http://127.0.0.1:8793/?yard=cloudsea)　·　[曙光星系 VI](http://127.0.0.1:8793/?yard=jetstream)　·　[从风眼看向云墙](eyewall-404.md)　·　[把航图对准风眼](weatherplate-402.md)
 
 0.403.0　·　选「前往信号」，等右下角的阵列就绪。按 **B** 打开轨道镜头，再按 **F3**。列表最上面是脚下的风暴，往下能找到地平线上的卫星和其他行星。
 

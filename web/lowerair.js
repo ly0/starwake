@@ -8,6 +8,7 @@ import { chartCentre } from './distant.js'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
 import { cycloneField, gasClouds, hasCloudSea, turbulenceBytes, weatherCell } from './cloudsea.js'
+import { stormBase } from './eyewall.js'
 import { northernLights } from './aurora.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
@@ -160,15 +161,18 @@ vec3 landTint(float h,vec3 img,vec4 map,vec2 uv){
  else if(kind==5.)col=mix(img,vec3(.705,.403,.231)*(.59+.49*rock),.5);
  return col;
 }
+// Unnormalised angular step on each screen axis, before neighbouring
+// rays take different planet, star and ring branches.
+vec2 skyPixel;
 ${gasClouds}
 vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  vec3 g=globalFrame*n;
  vec3 sunlight=globalFrame*daylight;
+ #ifdef CLOUD_SEA
+   return gasDeck(globalFrame*ray,g,sunlight,depth,keep(-dot(n,ray)));
+ #else
  vec2 uv=sphereUV(g);
  vec3 img=texture2D(planetPaint,uv).rgb;
- #ifdef CLOUD_SEA
-   return gasDeck(globalFrame*ray,g,sunlight,depth,keep(-dot(n,ray)),img);
- #else
  vec4 chart=texture2D(bathymetry,uv);
  if(sharpen<1.)chart=mix(texture2D(firstPass,uv),chart,sharpen);
  float h=(chart.r-.5)*3760.;
@@ -271,7 +275,9 @@ vec3 dayside(vec3 ray, vec3 n,float depth,vec3 eye){
  #endif
 }
 void main(){
- vec3 ray=normalize(lookRay*vec3(windowXY,-1.));
+ vec3 cameraRay=lookRay*vec3(windowXY,-1.);
+ vec3 ray=normalize(cameraRay);
+ skyPixel=vec2(dFdx(windowXY.x),dFdy(windowXY.y))/length(cameraRay);
  vec3 gd=globalFrame*ray;
  vec3 eye=vec3(cameraPosition.x,worldR+heightEye,cameraPosition.z);
  float depth=sphereDistance(eye,ray,heightEye);
@@ -322,12 +328,17 @@ void main(){
  }
  if(hasRings>.5){
    float denom=dot(equator,ray);
-   float t=-dot(equator,eye)/denom;
+   float t=abs(denom)>1.e-8?-dot(equator,eye)/denom:-1.;
    if(t>0.&&(depth<0.||t<depth)){
       vec3 pos=(eye+ray*t)/worldR;
       float r=length(pos);
       if(r>1.23&&r<2.21){
-        vec3 band=texture2D(bandProfile,vec2((r-1.23)/.98,.5)).rgb;
+        // Project both screen axes onto the ring plane before taking
+        // radial texture gradients. An adjacent ray can miss the ring.
+        vec3 radial=pos/r;
+        vec3 slope=radial-equator*dot(ray,radial)/denom;
+        vec2 dr=vec2(dot(slope,lookRay[0]),dot(slope,lookRay[1]))*skyPixel*(t/(.98*worldR));
+        vec3 band=textureGrad(bandProfile,vec2((r-1.23)/.98,.5),vec2(dr.x,0.),vec2(dr.y,0.)).rgb;
         float trans=1.-exp(-band.r*1.7/max(.02,abs(denom)));
         float shadow=length(cross(daylight,pos));
         float light=dot(daylight,pos)<0.?smoothstep(.95,1.05,shadow):1.;
@@ -502,13 +513,15 @@ export function airLight(c, assets) {
   let litAt = survey.galaxyLight.value ? -Infinity : undefined
   const brightness = { value: survey.galaxyGain.value }
   sky.material.uniforms = { ...uniforms, ...survey, galaxyGain: brightness }
-  let quiet, discharge
+  let quiet, discharge, jetStart
   if (hasCloudSea(chart)) {
     quiet = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
     discharge = { value: 0 }
     sky.material.uniforms.jetSpark = discharge
     sky.material.defines.CLOUD_SEA = 1
-    Object.assign(sky.material.uniforms, cycloneField(chart))
+    const storms = cycloneField(chart)
+    jetStart = stormBase(chart, storms.jetCores.value)
+    Object.assign(sky.material.uniforms, storms, { jetStart })
   }
   const system = assets.family ? satelliteLayer(assets.family, uniforms, assets) : undefined
   const polar = northernLights(c, uniforms)
@@ -545,6 +558,7 @@ export function airLight(c, assets) {
     base.set(1 / p[0], 0, -p[8] / p[0], 0, 1 / p[5], -p[9] / p[5], 0, 0, 1)
     u.lookRay.value.setFromMatrix4(cam.matrixWorld).multiply(base)
     u.globalFrame.value.copy(localFrame(at))
+    jetStart?.update(at)
     u.daylight.value.copy(day)
     u.equator.value.copy(localRay(at, pole))
     if (kin) {
