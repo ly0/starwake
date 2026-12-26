@@ -116,6 +116,8 @@ try {
     ],
     ['mare', { body: '曙光星系 II', pad: 1, site: '静海台地', target: 11, sample: '镜银矿', units: 248 }],
     ['ringmoon', { body: '天琴月 IV-1', pad: 1, site: '月弦谷', target: 12, sample: '黑碳酯', units: 180 }],
+    ['cloudsea', { body: '曙光星系 IV', target: 3, orbital: true }],
+    ['jetstream', { body: '曙光星系 VI', target: 4, orbital: true }],
     ['coral', { body: '曙光星系 III', pad: 2, site: '羽鲸湾', target: 10, sample: '漂浮微群', units: 159 }],
   ])
   const isFlight = (k) => fields.has(k)
@@ -124,12 +126,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 30)
+    assert.equal(await p.locator('#courses button').count(), 32)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      30,
+      32,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -227,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 30)
+      assert.equal(status.workshops, 32)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -279,6 +281,8 @@ try {
           'cast',
           'coral',
           'ringmoon',
+          'cloudsea',
+          'jetstream',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -511,6 +515,51 @@ try {
           const { body, pad, site, target, sample, units } = fields.get(k)
           assert.equal(await f.innerText('.da-captioning h2'), body)
           const initial = f.locator('.da-prep .da-way[aria-current=true]')
+          if (fields.get(k).orbital) {
+            assert.equal(await initial.getAttribute('data-fix'), '3')
+            assert.match(await initial.innerText(), /晨侧磁尾/)
+            assert.match(await f.innerText('[data-air=launch]'), /前往信号/)
+            await act('launch')
+            await f.waitForSelector('#sw-landing[data-phase=orbit]', { timeout: 32000 })
+            assert.equal(await f.locator('#sw-landing [data-air=gear]').count(), 0)
+            await p.waitForSelector('#metrics:text("阵列就绪")')
+            const pair = target === 4
+            assert.equal(await p.getAttribute('#stage', 'data-progress'), pair ? '0' : '1')
+            await shot(k + '-first')
+            await p.keyboard.press('c')
+            await state(pair ? 1 : 2)
+            const session = room.live
+            await p.reload()
+            f = await ready()
+            await state(pair ? 1 : 2)
+            assert.equal(room.live, session)
+            await f.waitForSelector('#sw-landing[data-phase=orbit]')
+            if (pair) {
+              await act('map')
+              const marker = '.da-waylist [data-fix="4"]'
+              assert.match(await f.innerText(marker), /高层粒子带/)
+              await f.click(marker)
+              await f.waitForSelector(marker + '[aria-current=true]')
+              await shot(k + '-map')
+              await act('hide')
+              await p.keyboard.press('r')
+              await f.waitForSelector('#sw-landing[data-phase=coast]')
+              assert.equal(await p.getAttribute('#stage', 'data-progress'), '1')
+              await f.waitForSelector('#sw-landing[data-phase=orbit]', { timeout: 40000 })
+              await p.waitForSelector('#metrics:text("阵列就绪")')
+              await shot(k + '-second')
+              await p.keyboard.press('c')
+              await state(2)
+            }
+            await act('return')
+            await f.waitForSelector(pair ? '#sw-landing[data-phase=coast]' : '#sw-landing[data-phase=board]')
+            assert.equal(await p.getAttribute('#stage', 'data-progress'), '2')
+            await state(3, 40000)
+            assert.match(await p.innerText('#metrics'), pair ? /两组遥测已交接/ : /晨侧磁尾已交接/)
+            await f.waitForSelector('#deep-card [data-act=landingDesk]')
+            await finish(k, room)
+            continue
+          }
           assert.equal(await initial.getAttribute('data-fix'), String(pad))
           assert((await initial.innerText()).includes(site))
           assert(await f.isVisible('.da-approach-note'))

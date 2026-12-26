@@ -2,6 +2,7 @@ package sim
 
 import (
 	"bytes"
+	"maps"
 	"testing"
 )
 
@@ -84,5 +85,64 @@ func testHomeLanding(t *testing.T, w *World, p *pilot, s trainingStop, course st
 	w.placeInRealm(p, mouth{site.Sector, b.orbit()}, axis3{x: 1})
 	if p.currentFootprint() != (fieldStamp{}) {
 		t.Fatal("wrong orbit")
+	}
+}
+
+func testSkySurvey(t *testing.T, w *World, p *pilot, s trainingStop, course string) {
+	t.Helper()
+	dest := s.Landing
+	index, terrain, title, final := 4, 1, "曙光星系 IV", signalSlot
+	if course == "jetstream" {
+		index, terrain, title, final = 6, 6, "曙光星系 VI", signalSlot+1
+	}
+	if dest == nil || p.Docked || p.grid.info.Orbit != dest.Way || p.sector != dest.Sector || dest.Name != title || !dest.Orbital || dest.Pad != -1 || dest.Sample != nil || dest.Target != final || len(p.atlas) != 0 || p.nearFlight != nil {
+		t.Fatal("unexpected survey seat", dest)
+	}
+	before := maps.Clone(p.Load)
+	credits, pay := p.Credits, 0
+	launch := flightCmd(p, "launch", 0)
+	launch.Pulse = 1
+	launch.Slot = signalSlot
+	if v := w.Command(p.ID, launch); len(v) > 0 || p.nearFlight == nil {
+		t.Fatalf("launch: %s", v)
+	}
+	flightArrives(t, w, p, "orbit", 138)
+	e := p.nearFlight
+	if e.world.solid() || e.world.Body != index || e.world.Terrain != terrain || e.Height != floatOrbit || e.Target != signalSlot || e.Seen.Seen != 0 {
+		t.Fatal("wrong orbit", e.world.Name, e.Height, e.Target)
+	}
+	var seen uint16
+	for slot := signalSlot; slot <= final; slot++ {
+		if slot > signalSlot {
+			radio(w, p, "select", slot)
+			if e.Distance < 6615539 || e.Distance > 6615541 {
+				t.Fatal("unexpected baseline", e.Distance)
+			}
+			radio(w, p, "course")
+			if e.Phase != "coast" || e.Height != floatOrbit {
+				t.Fatal("expected a transfer in orbit")
+			}
+			flightArrives(t, w, p, "orbit", 140)
+		}
+		if e.Candidate != slot || e.Range > withinField(slot) || e.Seen.Seen != seen || e.Err != "" {
+			t.Fatal("wrong signal", e.Candidate, e.Range, e.Seen.Seen, e.Err)
+		}
+		radio(w, p, "scan")
+		steps(w, readFrames-1)
+		if e.Seen.Seen != seen {
+			t.Fatal("credited before scan completed")
+		}
+		steps(w, 1)
+		seen |= 1 << (slot - signalSlot)
+		pay += surveyOffer(slot-signalSlot, e.world)
+		if e.Seen.Seen != seen || e.Seen.Ports != 0 || e.Seen.Handed != 0 || p.currentFootprint() != (fieldStamp{}) {
+			t.Fatal("wrong scan state", e.Seen)
+		}
+	}
+	radio(w, p, "return")
+	phaseBy(t, w, p, "", 218)
+	m := p.currentFootprint()
+	if m.Seen != seen || m.Way != dest.Way || m.Ports != 0 || m.Visits != 0 || m.Handed != seen || p.Credits != credits+pay || !maps.Equal(before, p.Load) {
+		t.Fatal("wrong orbital receipt", m)
 	}
 }

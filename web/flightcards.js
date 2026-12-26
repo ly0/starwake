@@ -238,7 +238,7 @@ export function embark(plan, k) {
  <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
  <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">着陆区　03</button>` : ''}
  <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
- ${!solid ? '<p class="da-info">没有连续固体地表。可在轨道切换航向、追踪和采集信号。</p>' : ''}
+ ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。返舰时交接遥测。</p>' : ''}
  <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
  ${pads ? '<p class="da-approach-note"><b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。</p>' : ''}
  <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>

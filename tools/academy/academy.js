@@ -71,6 +71,8 @@ const paths = [
   'M25 21A13 13 0 0 1 12 3 13 13 0 1 0 29 20ZM22 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
   'M2 17q3-4 7 0t7 0 7 0 7 0M2 24q3-4 7 0t7 0 7 0 7 0M9 12a7 7 0 0 1 14 0M16 2v1M6 5l2 2M26 5l-2 2',
   'M8 13a9 9 0 0 1 16 8m-1 1a9 9 0 0 1-16-7M8 9q-14-1 3 9t16 3l-3-3M3 29l5-4 5 4',
+  'M4 20a12 12 0 1 1 21 4M8 19a8 8 0 1 1 12 4C11 28-3 26 2 20M12 17a4 4 0 1 1 4 3',
+  'M3 19c3-10 24-15 26-9S5 27 3 19M7 11a10 10 0 0 1 19 5M7 17a10 10 0 0 0 19 4M13 15h6',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -146,7 +148,20 @@ function guide(visible) {
 function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
   const flight = surveys.get(selected.course)
-  if (flight && step < 3) {
+  if (flight?.orbital && step < 3) {
+    const signal = flight.target === 4 && step === 1 ? '高层粒子带' : '晨侧磁尾'
+    const tip = [
+      '',
+      '轨道转移中。拖动镜头看云层，等勘测舰停稳。',
+      '按 L 打开地图，选「' + signal + '」，收起地图后按 R。',
+      '「' + signal + '」已就绪。按 C 扫描，等待记录写入。',
+      '正在扫描。保持停驻，等阵列确认。',
+      '正在返舰。等母舰确认已交接的遥测。',
+      '点「任务面板」重新出动。选「' + signal + '」并点「前往信号」。',
+      '已选「' + signal + '」。收起地图后按 R 引导。',
+    ][route]
+    if (tip) steps[step] = tip
+  } else if (flight && step < 3) {
     const { code, site, sample, target } = flight
     const marker = sample + ' · ' + num(target - 7)
     const tip = [

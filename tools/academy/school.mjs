@@ -370,6 +370,30 @@ const courses = [
       '关地图按 R。等升轨和再入结束，按 C 采样，点「返舰」，核对 180 单位黑碳酯。',
     ],
   ],
+  [
+    'cloudsea',
+    '云眼之上',
+    '轨道',
+    '1–2 分钟',
+    '从曙光星系 IV 的 240 公里轨道俯瞰赭色气旋。拖动镜头，从旋臂转向背后的行星环。在晨侧磁尾记录一组遥测。',
+    [
+      '保留「晨侧磁尾」，点「前往信号」。等待勘测舰停在轨道上。',
+      '阵列就绪后按 C 扫描。按 U 隐藏仪表，拖动看云海和行星环。',
+      '再按 U 恢复仪表，点「返舰」。等母舰确认遥测交接。',
+    ],
+  ],
+  [
+    'jetstream',
+    '横越靛蓝急流',
+    '轨道',
+    '1–3 分钟',
+    '在曙光星系 VI 记录两组轨道信号。向西南掠过 6,615.54 公里的蓝紫云带，对照第二处信号上空的云眼。',
+    [
+      '选「晨侧磁尾」，点「前往信号」。阵列就绪后按 C 扫描。',
+      '按 L 选「高层粒子带」，收起地图，按 R 引导。抵达后按 C。',
+      '两组信号都已收录后点「返舰」，等勘测舰回到母舰。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.
@@ -466,6 +490,32 @@ const fields = new Map([
       night: '山口在暗处，认准 B-02 的灯带。落地后按 B 朝 059° 仰视 28°，寻找天琴月 IV 的光环。',
     },
   ],
+  [
+    'cloudsea',
+    {
+      body: '曙光星系 IV',
+      pad: -1,
+      orbital: true,
+      code: 'OR 01',
+      site: '晨侧磁尾',
+      target: 3,
+      dusk: '在晨昏线旁观测赭色风暴。拖动镜头找到发亮的云缘，再从 240 公里轨道收录晨侧磁尾。',
+      night: '从 240 公里高处向夜侧俯看，寻找云层里的蓝白色光斑。收录晨侧磁尾，等勘测舰归航。',
+    },
+  ],
+  [
+    'jetstream',
+    {
+      body: '曙光星系 VI',
+      pad: -1,
+      orbital: true,
+      code: 'OR 02',
+      site: '高层粒子带',
+      target: 4,
+      dusk: '从晨昏线附近出发，前往 6,615.54 公里外的高层粒子带。留意行星环下的云海怎样由暗转亮。',
+      night: '飞越 6,615.54 公里的夜面云带，记录晨侧磁尾和高层粒子带。按 U 看云闪，再按 U 找回仪表。',
+    },
+  ],
 ])
 const catalog = courses.map(([course, name, topic, time, story, steps], i) => ({
   course,
@@ -494,7 +544,8 @@ async function blueprint(binary, item) {
       seat?.name !== v.body ||
       seat.pad !== v.pad ||
       seat.target !== v.target ||
-      seat.sample.name !== v.sample
+      !!seat.orbital !== !!v.orbital ||
+      (v.orbital ? seat.sample != null : seat.sample?.name !== v.sample)
     )
       throw Error('演习简报与当前航标不符。请核对训练资料。')
     seat.label = v.code + ' ' + v.site

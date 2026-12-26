@@ -213,6 +213,28 @@
     if (s.scene.sector.id !== landing.sector || s.scene.sector.orbit !== landing.way)
       return step(0, '已离开' + landing.name + ' · 可离场重试')
     const log = f?.log ?? s.self.footprint
+    if (landing.orbital) {
+      // A scan is a record. Only the post-flight receipt confirms that
+      // the mother ship took it and paid, including after a second sortie.
+      const single = target === 3
+      const required = single ? 1 : 3
+      const local = (f?.way ?? log?.way) === landing.way
+      const seen = local ? (log?.seen ?? 0) & required : 0
+      if ((single && local && f?.phase === 'orbit') || seen & 1) advance(1)
+      if (seen === required) advance(2)
+      if (!f && local && (log?.handed & required) === required) advance(3)
+      if (stage === 3) return step(0, single ? '晨侧磁尾已交接' : '两组遥测已交接')
+      if (!f) return step(stage ? 6 : 0, landing.name + ' · 轨道考察')
+      if (f.recall || f.phase === 'board') return step(5, '交接航程中')
+      if (seen === required) return step(0, single ? '晨侧磁尾已收录' : '两组遥测已收录')
+      const slot = seen & 1 ? 4 : 3
+      const marker = slot === 3 ? '晨侧磁尾' : '高层粒子带'
+      if (f.reading === slot) return step(4, marker + ' · 正在扫描')
+      if (f.phase !== 'orbit') return step(1, '飞向轨道信号')
+      if (f.candidate === slot && !f.err) return step(3, marker + ' · 阵列就绪')
+      if (f.target === slot) return step(7, marker + ' · R 引导')
+      return step(2, marker + ' · L 选点')
+    }
     if (log && (f?.way ?? log.way) === landing.way && log.ports & (1 << pad)) {
       advance(1)
       if (log.seen & flag) advance(2)
