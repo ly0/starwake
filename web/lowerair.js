@@ -4,6 +4,7 @@
 import * as T from 'three'
 import { cumulus, weatherField, shellRay } from './weather.js'
 import { cloudVolume } from './billow.js'
+import { northernLights } from './aurora.js'
 import { limb } from './aircolumn.js'
 import { gravel } from './gravel.js'
 import { mix, smooth, saturate, basis, unitPoint, dot3 } from './crust.js'
@@ -104,6 +105,15 @@ const horizon =
   weatherField +
   shellRay +
   `
+#ifdef POLAR_CURTAINS
+uniform sampler2D auroraMap;
+uniform float auroraRadius;
+vec3 spreadSky(vec2 uv,float lod){
+ vec2 w=.62*exp2(lod)/vec2(textureSize(auroraMap,0));
+ return .25*(textureLod(auroraMap,uv+w,lod).rgb+textureLod(auroraMap,uv-w,lod).rgb
+     +textureLod(auroraMap,uv+vec2(w.x,-w.y),lod).rgb+textureLod(auroraMap,uv+vec2(-w.x,w.y),lod).rgb);
+}
+#endif
 uniform sampler2D bandProfile,planetPaint,starchart,bathymetry,firstPass,companion;
 uniform float sharpen;
 uniform vec3 equator,moonRay;
@@ -297,6 +307,10 @@ void main(){
     float dome=min(1.,max(.49,groundAir)*step(.03,groundAir))*exp(-max(0.,heightEye-2550.)*.000072);
     dome=mix(dome,pow(dome,.37),1.-smoothstep(.0,.35,max(0.,ray.y)));
     col=mix(col,airDome(ray),min(1.,dome*(.925+.114*light)));
+    if(kind==3.){
+       float dusk=(1.-smoothstep(-.19,.01,daylight.y))*(1.-smoothstep(3500.,42000.,heightEye));
+       col=mix(col,col*vec3(.44,.78,1.)+vec3(.006,.067,.114)*(1.-.7*max(0.,ray.y)),dusk);
+    }
     if(kind!=1.&&kind!=6.)col=mix(col,highView,smoothstep(7200.,45000.,heightEye));
     float horizonShift=sqrt(max(0.,2.*heightEye/worldR));
     float hazeLine=(1.-smoothstep(.0,.087,abs(ray.y+horizonShift)))*(1.-smoothstep(3600.,21600.,heightEye));
@@ -312,17 +326,6 @@ void main(){
        col=mix(col,mist+lowSun(ray,dip),joinAir);
     }
     col+=vec3(1.,.94,.75)*(1.-smoothstep(.89,1.11,dist))*2.;
-    if(kind==3.){
-       vec3 dir=ray/max(.14,ray.y+.05);
-       float y=dir.z*.55+dir.x;
-       float a=gr(vec2(y*2.+starTime*.19,1.));
-       float u=dir.x*.51-dir.z*.5+.41*a;
-       float v=sin(u*5.+sin(y*4.+starTime*.11))*.083;
-       float strip=exp(-abs(u+.36*cos(y*3.+starTime*.19)+v-.55)*4.);
-       float f=gr(vec2(y*241.,.4*starTime));
-       vec3 veil=mix(vec3(.021,.81,.69),vec3(.233,.338,.932),keep(.41+.57*u));
-       col+=veil*(.15+.65*f)*strip*smoothstep(.04,.32,ray.y)*(1.-smoothstep(9400.,65000.,heightEye))*(1.-.72*light);
-    }
  }
  if(hasRings>.5){
    float denom=dot(equator,ray);
@@ -340,6 +343,15 @@ void main(){
       }
    }
  }
+ #ifdef POLAR_CURTAINS
+ if(auroraRadius>=0.){
+    vec2 uv=windowXY*.5+.5;
+    float size=auroraRadius;
+    vec3 polar=.26*spreadSky(uv,max(.0,size-.75))+.48*spreadSky(uv,size+.77)+.42*spreadSky(uv,size+2.86);
+    float mask=depth>0.?smoothstep(6000.,79000.,depth):1.;
+    col+=max(vec3(0.),1.-col)*polar*mask;
+ }
+ #endif
  // Overcast attenuates the direct disk before the cloud pass.
  col=mix(col,mix(mist,upper,smoothstep(.0,.75,ray.y)),storm.y*.72);
  gl_FragColor=vec4(col,1.);
@@ -462,6 +474,11 @@ export function airLight(c, assets) {
   }
   const sky = screen(horizon, false),
     cloud = screen(vapour, true)
+  const polar = northernLights(c, uniforms)
+  if (polar) {
+    sky.material.defines.POLAR_CURTAINS = 1
+    sky.material.uniforms = { ...uniforms, ...polar.surface }
+  }
   let readyAt, atlas, firstPass, sharpenAt
   function setMap(data) {
     // The globe can already be on screen when the full resolution pass
@@ -481,7 +498,7 @@ export function airLight(c, assets) {
   }
   const base = new T.Matrix3()
   const overcast = new T.Vector3()
-  function update(cam, at, h, t, weather) {
+  function update(cam, at, h, t, weather, planetTime = t) {
     const u = uniforms
     const day = localRay(at, sun)
     const skyLevel = smooth((day.y + 0.238) / 0.61)
@@ -508,6 +525,7 @@ export function airLight(c, assets) {
     u.dust.value = density / (1 + Math.max(0, h - 3750) * 0.0003)
     u.heightEye.value = h + cam.position.y
     u.starTime.value = t
+    polar?.update(planetTime)
     u.groundAir.value = chart.broken ? 0 : Math.min(1, chart.air > 0 ? 0.43 + 0.58 * chart.air : 0)
     if (atlas) {
       readyAt ??= t
@@ -565,10 +583,12 @@ export function airLight(c, assets) {
   return {
     uniforms,
     sky,
+    polar,
     cloud,
     update,
     setMap,
     dispose() {
+      polar?.dispose()
       quad.dispose()
       sky.material.dispose()
       cloud.material.dispose()

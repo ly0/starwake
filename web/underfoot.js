@@ -64,6 +64,10 @@ varying vec3 formerPlace;
 varying vec4 bed;
 varying vec3 place;
 uniform sampler2D rockMap,planetPaint,grain,canopy;
+#ifdef AURORAL_ICE
+uniform sampler2D icePole;
+uniform float icePoleStrength;
+#endif
 uniform vec3 mist,upper,daylight;
 uniform vec4 crew[2];
 vec2 carSpace(vec2 p, vec4 vehicle){
@@ -747,6 +751,7 @@ const perturb = `
 `
 function bedMaterial(shared) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
+  if (shared.icePole) m.defines.AURORAL_ICE = 1
   if (shared.alpineTiles) m.defines.BEDROCK = 1
   if (shared.scarpMap) m.defines.ARETES = 1
   if (shared.siltColor) {
@@ -844,6 +849,20 @@ function bedMaterial(shared) {
              vec3 depth=vec3(.018,.196,.282)*glimmer*soft;
              float fresnel=(.028+.61*glare)*smoothstep(-.16,.421,ray.y);
              gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,fresnel*clearIce)+depth*clearIce;
+             #ifdef AURORAL_ICE
+             if(icePoleStrength>0.){
+               // Reflections must persist when the light source leaves
+               // the screen. Snow takes a broader lobe than exposed ice.
+               vec2 r=.5+.485*ray.xz/max(.6,1.+ray.y);
+               vec3 band=textureLod(icePole,r,mix(4.9,1.4,clearIce)).rgb;
+               vec2 hemi=.5+.22*upIce.xz;
+               vec3 flux=textureLod(icePole,hemi,5.9).rgb;
+               float open=smoothstep(-.012,.14,ray.y);
+               float gloss=(fresnel+.058)*(.22+.78*clearIce);
+               vec3 diffuse=flux*(.42+.36*upIce.y)*soilColor.albedo;
+               gl_FragColor.rgb+=icePoleStrength*(1.-survey)*(diffuse+open*band*gloss);
+             }
+             #endif
           }
           if(film>.01){
              vec3 axis=normalize((vec4(normal,0.)*viewMatrix).xyz);

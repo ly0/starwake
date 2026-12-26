@@ -121,7 +121,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
   const el = (sel) => root.querySelector(sel)
   const track = flightBuffer()
   let weather,
-    eruptionOffset = 0
+    planetOffset = 0
   function showWeather(conditions) {
     s.localRain = state && conditions ? conditions.rain : 0
     if (!weather || !state || !conditions) return
@@ -394,7 +394,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
         preload: s.landPreload,
         quality: s.landLight,
         weather: clock,
-        volcanicTime: now / 1000 + eruptionOffset,
+        planetTime: now / 1000 + planetOffset,
         instruments: hudVisible,
       })
       if (drawn !== false) showWeather(view.conditions())
@@ -531,8 +531,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
         : 0
     plan = training ? exerciseSky(m, sessionStorage.swFieldLight, pad) : m
     if (first)
-      eruptionOffset =
-        plan.chart.terrain === 2 && Number.isFinite(m.weatherMS)
+      planetOffset =
+        (plan.chart.terrain === 2 || plan.chart.terrain === 3) && Number.isFinite(m.weatherMS)
           ? (m.weatherMS - performance.now()) / 1000
           : 0
     const sand = hasSand(plan.chart)

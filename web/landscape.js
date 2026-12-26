@@ -310,6 +310,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // Request the visible programs first on drivers with a serial queue.
     const skyPrograms = [
       gl.compileAsync(sky, cam),
+      backdrop.polar?.prepare(gl, cam),
       gl.compileAsync(craft.node, cam, scene),
       gl.compileAsync(wing.root, cam, scene),
     ]
@@ -726,7 +727,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       : follow
         ? observerSky(a, h + cam.position.y, options.weather)
         : atAltitude(currentSky, h + cam.position.y)
-    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby)
+    const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby, options.planetTime)
     rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow)
     mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
@@ -780,7 +781,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       visible.add(link.key)
     }
     wing.finish()
-    boiling?.update(a, h, options.volcanicTime ?? t)
+    boiling?.update(a, h, options.volcanicTime ?? options.planetTime ?? t)
     fleet.update(c, state, t, state.traffic, peers, !!follow)
     sedimentFlow?.update(sand, cam, canvas.height, h)
     for (const [key, other] of peers)
@@ -818,6 +819,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       // A rain streak behind the water must fail its depth test even
       // when the optional GPU compositor is off or still warming up.
       if (writeWater) ring.surface.material.depthWrite = true
+      backdrop.polar?.render(gl, cam)
       gl.render(sky, cam)
       gl.render(scene, cam)
       clouds.paint(gl, cam, fine)
