@@ -193,7 +193,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     land.assemble,
   )
   if (c.channels && ring.surface) land.waterTable(ring.surface.material.uniforms)
-  const falls = outfall(c, U, ring.shade, chartMatrix)
+  const falls = outfall(c, U, ring.shade, chartMatrix, ring.surface)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)
   scene.add(ring.root)
   if (ring.surface && c.terrain === 2) ring.surface.plates = rocks?.[0]

@@ -10,7 +10,7 @@ import { coastMark } from '../web/coastfix.js'
 const [chart] = await chartworld('overfallProof')
 const c = new Crust(chart)
 const views = overlooks(chart)
-assert.equal(views.length, 4)
+assert.equal(views.length, 5)
 assert.deepEqual(overlooks({ ...chart, spring: null }), [])
 assert.deepEqual(overlooks({ ...chart, broken: true }), [])
 const R = chart.radius
@@ -109,7 +109,7 @@ if (!process.argv.includes('--data')) {
         })
         console.log(width, height, rect.length, Math.min(...rect.flat()))
         await snapshot('size' + width)
-        assert.equal(rect.length, 9)
+        assert.equal(rect.length, 10)
         assert(Math.min(...rect.flat()) >= -1)
       }
       const sight = views[0]

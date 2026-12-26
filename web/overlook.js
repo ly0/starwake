@@ -13,10 +13,10 @@ export function overlooks(chart) {
   const center = chart.sites[s.site].at
   const point = (x, z) => offsetPoint(center, x, z, chart.radius)
   const reach = s.speed * Math.sqrt((2 * s.rise) / chart.gravity)
-  // The first two sight lines meet the jet in flight. The last follows
+  // The first two sight lines meet the jet in flight. The third follows
   // the surveyed bend upstream. The chart uses the rim's tangent frame.
-  function frame(key, title, label, subject, x, z, t, stage = 0) {
-    const up = s.lip + stage - reach * t
+  function frame(key, title, label, subject, x, z, t, stage = 0, drift = 0) {
+    const up = s.lip + stage - reach * t - drift
     const side = springCenter(stage)
     const [a, b] = s.axis
     const [east, north] = s.mouth
@@ -39,6 +39,8 @@ export function overlooks(chart) {
     // The daylight route looks down at the impact from the sunward
     // side. It never changes the sun, sky, or spray to force a bow.
     frame('bowview', '水雾寻虹', '水雾寻虹', '水雾', 1682, -779, 0.96),
+    // Centre the lens on foam already travelling away from the jet.
+    frame('eddyview', '瀑下回流', '瀑下回流', '回流', 1711, -678, 1, 0, 18.5),
   ]
   sheets.set(chart, stations)
   return stations

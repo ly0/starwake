@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>沿瀑布的水雾寻虹</h2><p>飞到瀑布的向阳一侧，俯看落水点的水雾。看懂主虹和副虹的颜色顺序，再在暮色下重飞一次。</p></div>${linkArrow(guide('waterbow-416'),'查看寻虹路线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从半空追踪瀑下的回流</h2><p>七股落水冲进湖里。从半空看白沫漂向湖心，再拉近镜头看岸边的回流。</p></div>${linkArrow(guide('plunge-417'),'看瀑下回流')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

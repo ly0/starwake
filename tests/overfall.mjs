@@ -82,7 +82,7 @@ await game(
     assert(view.glints > 15000 && view.sheets > 58000 && view.plumes > 1000)
     assert(view.tests > 47500 && view.deviation < 0.002 && view.clock < 0.002)
     assert(view.basin < -2 && view.under < 0.00001 && view.rim < 0.0001)
-    assert(view.disposed === 13)
+    assert(view.disposed === 14)
     assert.deepEqual(errors, [])
   },
   { states: [{ Sector: 1, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
@@ -145,10 +145,14 @@ async function replay(chart) {
   }
   if (!Number.isFinite(basin)) throw Error('no impact samples')
   const scattering = sheets.material.uniforms.scattering.value
+  const pool = sheets.material.uniforms.pool.value
+  if (root.children.some((m) => m.material.uniforms.pool.value !== pool))
+    throw Error('duplicated current atlas')
   if (root.children.some((m) => m.material.uniforms.scattering.value !== scattering))
     throw Error('duplicated spectral texture')
   let disposed = 0
   scattering.addEventListener('dispose', () => disposed++)
+  pool.addEventListener('dispose', () => disposed++)
   for (const m of root.children) {
     for (const v of [m.geometry, m.material]) v.addEventListener('dispose', () => disposed++)
   }

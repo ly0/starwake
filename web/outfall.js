@@ -7,6 +7,9 @@ import { hillVertex, hillFragment } from './hillshade.js'
 import { solarMask } from './skyprint.js'
 import { bowShader, sprayLight } from './waterbow.js'
 import { springCenter } from './overfall.js'
+import { swellVertex } from './underfoot.js'
+import { jets } from './cascadejets.js'
+import { currents, samplePool, poolVertex, poolFragment, backtrace } from './plunge.js'
 
 export function flightSpan(s, g) {
   const time = Math.sqrt((2 * s.rise) / g)
@@ -24,6 +27,7 @@ export function lipPoint(c) {
 
 const common = `
  #include <common>
+ ${samplePool}
  uniform vec4 run;
  uniform float age,span,presence;
  varying vec3 sightLine;
@@ -41,6 +45,13 @@ const vertex =
   common +
   `
  uniform vec3 daylight;
+ #ifdef BASIN
+   uniform float worldR, formerWeight;
+   uniform mat4 lakeMatrix;
+   uniform vec2 seaPhase, priorSeaPhase, seaCenter;
+   uniform mat3 stoneAxes, formerAxes;
+   ${swellVertex}
+ #endif
  #include <logdepthbuf_pars_vertex>
  attribute vec4 stream;
  void main(){
@@ -77,14 +88,7 @@ const vertex =
      detail=vec4(x,phase,lane,stream.z);
      alpha=stream.w*smoothstep(-.151,-.015,phase+.021*knot+.011*pulse);
    #endif
-   #ifdef BASIN
-     vec2 d=position.xy;
-     float radius=length(d);
-     float crest=sin(radius*1.87-turn(age,104.));
-     point=vec3(d.x,.18+(.26+.12*crest)*(1.-smoothstep(15.,46.,radius)),d.y+extent);
-     detail=vec4(d,crest,0.);
-     alpha=1.-smoothstep(18.,47.,radius);
-   #endif
+ ${poolVertex}
    #ifdef JET
      float u=position.y;
      float wide=position.x;
@@ -218,6 +222,7 @@ const fragment =
     vec3 v=6.28318530718*st;
     return vec2(.5)+.168*sin(v.xy*11.+2.*sin(v.yz*4.))+.097*cos(v.zx*21.+v.yz*6.);
  }
+ ${backtrace}
  void main(){
    #include <logdepthbuf_fragment>
    float alpha=veil;
@@ -273,21 +278,7 @@ const fragment =
      float glint=mix(.095,.6,downstream)*mix(.17,1.,salt.x);
      color=mix(water,foam*tone,clamp(bubbles,0.,1.))+sun*light*glint*sparkle;
    #endif
-   #ifdef BASIN
-     vec2 d=detail.xy;
-     float radius=length(d*vec2(.798,1.));
-     vec2 ray=d/max(length(d),.1);
-     float swing=radius*.013-age*(7./128.);
-     vec2 wave=cells(vec3(ray*.17,swing));
-     vec2 spray=cells(vec3(d*.047+wave*.067,swing*3.));
-     vec2 foamBits=cells(vec3(d*.21+spray*.13,swing*6.));
-     float crest=wave.g*.64+spray.x*.51+foamBits.y*.24;
-     float lace=smoothstep(.49,.88,crest);
-     float rim=sin(radius*1.76+1.9*spray.g-turn(age,104.));
-     float speck=1.-smoothstep(.0,.62,abs(crest-.512));
-     alpha*=clamp(.72*(1.-smoothstep(4.,20.,radius))+.41*lace+.136*rim*speck,0.,.95);
-     color=foam*(.57+.4*lace+.126*spray.y)+vec3(.044,.132,.146)*sky*(1.-lace);
-   #endif
+ ${poolFragment}
    #ifdef DROPS
      float edge=dot(detail.xy,detail.xy);
      alpha*=.38*(1.-smoothstep(.06,1.,edge));
@@ -352,11 +343,11 @@ export function pourGeometry(kind) {
     hi = 0.643
   }
   if (kind === 'BASIN') {
-    nx = 72
-    ny = 72
-    x = 48
-    lo = -48
-    hi = 48
+    nx = 128
+    ny = 128
+    x = 52
+    lo = -52
+    hi = 52
   }
   const grid = new T.PlaneGeometry(2 * x, hi - lo, nx, ny)
   grid.translate(0, (hi + lo) * 0.5, 0)
@@ -364,12 +355,7 @@ export function pourGeometry(kind) {
   geom.setIndex(grid.index)
   geom.setAttribute('position', grid.attributes.position)
   let layers = [0, 0, 0, 1]
-  if (kind === 'SPILL') {
-    layers = [
-      -2.8, 7.5, 0.917, 0.813, 5.1, 5.63, 0.955, 0.672, -0.7, 11.4, 1.006, 0.92, -5.65, 4.94, 1.09, 0.652,
-      2.2, 4.92, 1.099, 0.86, 8.55, 1.91, 1.131, 0.86, -1.8, 3.81, 1.154, 0.389,
-    ]
-  }
+  if (kind === 'SPILL') layers = jets
   if (kind === 'JET' || kind === 'DROPS' || kind === 'SCUD' || kind === 'COLUMN') {
     let key = 0x981a4ec
     function rand() {
@@ -403,7 +389,7 @@ export function pourGeometry(kind) {
   geom.instanceCount = layers.length / 4
   return geom
 }
-export function outfall(c, U, shade, chartMatrix) {
+export function outfall(c, U, shade, chartMatrix, surface) {
   if (!c.spring || !shade) return
   const s = c.spring
   const scene = new T.Scene()
@@ -417,6 +403,14 @@ export function outfall(c, U, shade, chartMatrix) {
     ...shade.uniforms,
     daylight: U.daylight,
     scattering: { value: sprayLight() },
+    pool: { value: currents() },
+    worldR: { value: c.R },
+    lakeMatrix: { value: surface?.matrix || new T.Matrix4() },
+    ...Object.fromEntries(
+      ['seaPhase', 'priorSeaPhase', 'seaCenter', 'formerWeight', 'stoneAxes', 'formerAxes']
+        .filter((name) => surface?.material.uniforms[name])
+        .map((name) => [name, surface.material.uniforms[name]]),
+    ),
     storm: U.storm,
     mist: U.mist,
     baseLight: U.baseLight,
@@ -481,6 +475,7 @@ export function outfall(c, U, shade, chartMatrix) {
     update,
     dispose() {
       uniforms.scattering.value.dispose()
+      uniforms.pool.value.dispose()
       for (const mesh of root.children) {
         mesh.geometry.dispose()
         mesh.material.dispose()
