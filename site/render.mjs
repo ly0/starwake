@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>海草上方的金鳍鱼群</h2><p>把镜头对准海草。金色的胸鳍先闪了一下，后面几条小鱼也跟着转了弯。</p></div>${linkArrow(guide('silversides-428'),'去珊瑚间看鱼群')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>透过细浪看清珊瑚</h2><p>调到 14 倍，等一道浪从珊瑚上方滚过。透过碎光找找细枝之间的空隙。</p></div>${linkArrow(guide('shelfoptics-429'),'去浅滩看细浪')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

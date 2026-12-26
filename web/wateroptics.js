@@ -397,8 +397,13 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let a=oceanNoise((m*vec3f(4.,6.,5.)+vec3f(7.,-2.,4.)*t)/2048.);
   let b=oceanNoise((m*vec3f(23.,37.,29.)+vec3f(-9.,13.,7.)*t)/2048.+a.xyx*.035);
   let grain=oceanNoise((m*vec3f(110.,168.,141.)+vec3f(23.,-17.,16.)*t)/2048.+b.yxy*.037);
-  let sea=waves(m,spacing);
+  // Keep both parts of waves() for the transmission filter below.
+  let waterLod=log2(max(.25,spacing*2.));
+  let swellBand=oceanBand(m,0,max(0.,waterLod));
+  let rippleBand=oceanBand(m,1,max(0.,waterLod+3.));
+  let sea=swellBand+rippleBand;
   var tilt=sea.xy+.067*(a-.5)+.096*(b-.5)*(1.-smoothstep(.21,1.26,spacing))+.131*(grain-.5)*(1.-smoothstep(.044,.29,spacing));
+  let windSlopes=tilt;
   // The two octaves are sampled in seconds down the thalweg and
   // metres across it. Thin bright streaks accelerate in the rapids.
   var whitewater=0.;
@@ -552,7 +557,20 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
      school=textureSampleLevel(basalt,wrap,place+.5,0,1.).r;
   }
   let calm=passage.x*(.61+.39*smoothstep(0.,.36,f.pole.w));
-  let through=normalize(mix(refract(v,n,.75),swimmerRay,.987*calm));
+  // Reserve the sharpest slopes for specular glints. When the
+  // shelf fills the lens, refracting every capillary wave at full
+  // strength folds the image of the sand back on itself. Use the
+  // existing bands, preserving the separate wake and rain terms.
+  // The footprint must not jump at a silhouette in the bed image.
+  let footprint=bending*(1.-smoothstep(.022,.156,spacing));
+  var transmissionNormal=n;
+  if(footprint>0.){
+    let bandSlope=.4*swellBand.xy+.12*rippleBand.xy+.02*(windSlopes-sea.xy);
+    let slope=bandSlope+(tilt-windSlopes);
+    let facet=normalize(radial-vec3f(slope.x,0.,slope.y));
+    transmissionNormal=normalize(mix(n,facet,footprint));
+  }
+  let through=normalize(mix(refract(v,transmissionNormal,.75),swimmerRay,.987*calm));
   var travel=depth/max(.111,-dot(through,radial));
   var spot=fetchColor(bedColour,screen);
   if(travel<45.&&dist<1750.){
