@@ -1,3 +1,4 @@
+import { waterAnalyzer } from './polarizer.js'
 import { apparentShelf } from './waterlens.js'
 import { swimmers } from './swimwake.js'
 import { powderField } from './snowpack.js'
@@ -1108,7 +1109,8 @@ vec4 river(vec3 w,out vec4 obstruction){
    return vec4(knot.w,side,rapid,tail*span);
 }
 ${bankFilm}
-uniform float filmOpacity,observingDepth,coastGlass;
+${waterAnalyzer(false)}
+uniform float filmOpacity,observingDepth,coastGlass,polarizer;
 ${swimmers}
 uniform vec4 jets[12],jetWater[3];
 uniform int jetCount;
@@ -1183,6 +1185,11 @@ void main(){
       vec3 n=normalize(vec3((v-.5)*.41,1.,(v2-.5)*.53));
       float f=pow(1.-ramp(dot(n,-ray)),4.);
       float spec=pow(ramp(dot(daylight,reflect(ray,n))),92.);
+      if(polarizer!=0.){
+         vec3 axis=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+         f=ramp(f*polarized(-ray,n,axis,polarizer));
+         spec*=polarized(-ray,normalize(daylight-ray),axis,polarizer);
+      }
       float crest=smoothstep(.643,.80,v2+.052*v);
       vec3 depth=vec3(.015,.165,.228)*(.92+.29*bed.z);
       vec3 lagoon=mix(vec3(.044,.45,.537),vec3(.225,.739,.68),.27+.56*bed.y+v*.31);
@@ -1366,6 +1373,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     bedOffset: { value: new T.Vector3() },
     filmOpacity: { value: 1 },
     coastGlass: { value: 0 },
+    polarizer: { value: 0 },
     outerRange: { value: 1 },
     observingDepth: { value: 0 },
   }

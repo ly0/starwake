@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>羽鲸湾的浅水珊瑚</h2><p>浪花退去后，靠近礁石的沙地上露出一串金色圆盘。再把镜头推近，圆盘旁边还有一丛浅紫色的枝杈。</p></div>${linkArrow(guide('lagoon-424'),'从岛边找珊瑚')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在双峰山口转动偏振镜</h2><p>海面上的白光下面有一块小石头。按一次 F4，石头旁边还藏着一丛淡紫色的珊瑚。拖动分界线，看看同一道波纹下的两种景象。</p></div>${linkArrow(guide('polarizer-425'),'试试偏振镜')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

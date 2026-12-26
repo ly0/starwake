@@ -68,6 +68,7 @@ import { hasCloudSea } from './cloudsea.js'
 import { cloudEyes, deckRange, vantage } from './cloudfinder.js'
 import { reservePlate } from './surveybackup.js'
 import { surveyPixels } from './weatherplate.js'
+import { hasWaterFilm } from './polarizer.js'
 import { groundPictures, airLight } from './lowerair.js'
 import { detailedShip, formation } from './airformation.js'
 import { sandpiperMesh, sandpiper } from './sandpiper.js'
@@ -430,6 +431,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       chase.reset()
     }
   }
+  // Changing the analyzer only rotates the lens. Leave focus, region
+  // selection, zoom and any active subject tracking alone.
+  function polarize() {
+    if (!optic || !hasWaterFilm(chart) || !ring.surface) return false
+    optic.polarizer = optic.polarizer === 1 ? -1 : optic.polarizer === -1 ? 0 : 1
+    return true
+  }
   function apertureAvailable() {
     const state = lighting?.state()
     return !eyes && !!optic && !optic.portrait.failed && (state === 'balanced' || state === 'high')
@@ -739,6 +747,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         tilt: optic.tilt,
         zoom: optic.power,
         picture: apertureAvailable() ? optic.portrait : null,
+        polarizer: optic.polarizer || 0,
         tracking: !!optic.tracking,
         tracked,
         distance,
@@ -866,6 +875,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day, light)
+    const filter = ring.surface?.material.uniforms.polarizer
+    if (filter) filter.value = optic?.polarizer || 0
     if (shelf) {
       // Both renderers share the virtual image. While WebGPU warms up
       // (or if it is unavailable) let the WebGL film transmit that image.
@@ -942,6 +953,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     serviceCamera,
     trackLens,
     focusLens,
+    polarize,
     opticReading,
     cloudPost: () => vantage(chart, eyes, optic?.reading),
     orbitList: () => candidates(assets.family, optic?.reading, c.R, eyes),

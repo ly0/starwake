@@ -59,6 +59,7 @@ const hotkeys = {
   KeyB: 'lens',
   F2: 'aperture',
   F3: 'skyMenu',
+  F4: 'polarize',
   KeyZ: 'yardcam',
   Digit1: 'watch1',
   Digit2: 'watch2',
@@ -796,6 +797,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (['aperture', 'frame', 'place'].includes(key) && hasCloudSea(plan.chart)) return
+    if (key === 'polarize') {
+      if (view?.lens() && !observer) view.polarize()
+      return
+    }
     if (key === 'aperture') {
       if (!view?.lens() || observer) return
       if (!view.focusLens())

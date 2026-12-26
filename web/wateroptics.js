@@ -1,7 +1,9 @@
 import { side, pitch } from './cushion.js'
 import { bankLight } from './thinwater.js'
+import { waterAnalyzer } from './polarizer.js'
 import { molten } from './meltlight.js'
 export const waterOptics = `
+${waterAnalyzer(true)}
 @group(0) @binding(12) var cushion:texture_2d<f32>;
 @group(0) @binding(5) var bedColour:texture_2d<f32>;
 @group(0) @binding(6) var bedRange:texture_2d<f32>;
@@ -574,15 +576,23 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let attenuation=mix(vec3f(.335,.129,.089),vec3f(.255,.110,.077),clearWater);
   let transmission=exp(-attenuation*travel*(1.-.716*observe));
   let internal=mix(scatter*sky*(.35+.65*lit),max(spot,vec3f(0.)),transmission);
-  var rgb=mix(internal,mirror*1.21,fresnel);
   // Isotropic GGX distribution with a filtered roughness for long views.
   let halfway=normalize(light-v);
+  var film=fresnel;
+  var glint=fresnel;
+  // The environment uses the wave normal. Only a facet half way
+  // between the light and the eye can send the sun into the lens.
+  if(f.shoal.w!=0.){
+    film*=polarized(-v,n,f.up.xyz,f.shoal.w);
+    glint*=polarized(-v,halfway,f.up.xyz,f.shoal.w);
+  }
+  var rgb=mix(internal,mirror*1.21,saturate(film));
   let noH=saturate(dot(n,halfway));
   let noL=saturate(dot(light,n));
   let alpha=.029+.059*f.storm.x+current*river.rapid*.049+.037*smoothstep(.05,1.56,spacing)+.019*a.x;
   let root=1.+noH*noH*(alpha*alpha-1.);
   let distribution=alpha*alpha/(3.14159*root*root);
-  let specular=distribution*fresnel*noL*bright/(.192+2.1*noV);
+  let specular=distribution*glint*noL*bright/(.192+2.1*noV);
   rgb+=sunColor*specular/(1.+.74*specular);
   // A colony intercepts transmitted light, but a wave breaks over the
   // underlying shelf. Fade the estimate where colonies meet wet sand.

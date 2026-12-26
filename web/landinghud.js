@@ -1,3 +1,4 @@
+import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
 import { overlookAt } from './overlook.js'
 import { skyLink, skyMenu, skyPanel } from './skyguide.js'
@@ -41,6 +42,7 @@ export function controls(plan) {
   const row = (name, code) => `<div><dt>${name}</dt><dd data-read="${code}"></dd></div>`
   const input = (v, t) => `<button data-stick="${v}">${t}</button>`
   const clouds = hasCloudSea(plan.chart)
+  const filter = hasWaterFilm(plan.chart) ? action('polarize', '偏振', 'polarizer', 'F4') : ''
   const life = !!(plan.available & ~1023),
     solid = available(plan, 0)
   return `<canvas class="da-scope" aria-hidden="true"></canvas>
@@ -63,7 +65,7 @@ export function controls(plan) {
       clouds
         ? `<div class="da-photo da-plane">${action('skyMenu', '风眼与天体', 'planet', 'F3')}</div>`
         : `<div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
-    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}${action('skyMenu', '寻星', 'planet', 'F3')}</div>`
+    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}${action('skyMenu', '寻星', 'planet', 'F3')}${filter}</div>`
     }
     ${skyLink}
    </div>
@@ -419,6 +421,8 @@ export function landingHUD(box, plan) {
   const clouds = hasCloudSea(plan.chart)
   const sky = skyPanel(optics, clouds)
   const aperture = btn('aperture')
+  const filter = btn('polarize')
+  let lastFilter
   const followLens = btn('frame'),
     place = btn('place')
   let nextRead = 0,
@@ -439,6 +443,16 @@ export function landingHUD(box, plan) {
     if (clouds) {
       put('slant', aim.deck == null ? '—' : range(aim.deck))
       return
+    }
+    if (filter && lastFilter !== aim.polarizer) {
+      lastFilter = aim.polarizer
+      const label = lastFilter === 1 ? '透水' : lastFilter === -1 ? '映光' : '偏振'
+      const next = lastFilter === 1 ? '增强倒影' : lastFilter === -1 ? '关闭偏振' : '减弱水面反光'
+      change('polarize', label)
+      filter.dataset.filter = label
+      filter.setAttribute('aria-pressed', String(!!lastFilter))
+      filter.setAttribute('aria-label', label + ' · ' + next)
+      filter.title = next + '　F4'
     }
     const frameFocus = aim.picture
     const mode = frameFocus?.mode ?? 0

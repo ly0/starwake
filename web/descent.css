@@ -2142,6 +2142,14 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+#sw-landing .da-photo [data-filter='映光'][aria-pressed='true'] {
+  background: #634922ed;
+  border-color: #ffd493;
+  color: #ffebbb;
+}
+#sw-landing .da-photo [data-filter='透水'] svg {
+  transform: rotate(90deg);
+}
 #sw-landing .da-photo [aria-pressed='true'] {
   background: #115453dd;
   border-color: #8be3db;

@@ -362,6 +362,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         const count = U.schoolCount?.value || 0
         frame[160] = count
         frame[162] = 0
+        frame[163] = complete ? (surface.material.uniforms.polarizer?.value ?? 0) : 0
         if (complete && shelfDepth && shelf.guide.z > 0) {
           if (floorVersion !== shelf.version) {
             device.queue.writeTexture({ texture: shelfDepth }, shelf.data, { bytesPerRow: shelf.extent }, [
