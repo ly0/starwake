@@ -349,6 +349,11 @@ fn swimming(at:vec3f,ray:vec3f,grain:vec2f,noise:f32,t:f32)->vec2f{
   return vec2f(mask,wake);
 }
 ${bankLight}
+fn freeWater(pixel:vec2i,limit:f32) ->bool{
+  return floorAt(pixel)>limit &&
+         min(min(floorAt(pixel+vec2i(-1,-1)),floorAt(pixel+vec2i(1,-1))),
+             min(floorAt(pixel+vec2i(-1,1)),floorAt(pixel+vec2i(1,1))))>limit;
+}
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
@@ -539,13 +544,66 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
      let small=ripple(m.xz*.544+sea.xy*.077+vec2f(.047,-.064)*t);
      passage=swimming(at,swimmerRay,grain.xy,small.x,t);
   }
+  var school=0.;
+  if(dist<173.&&accurate&&f.shoal.z>0.&&f.valves[2].x>0.&&bending>.01){
+     let depthToLane=(1.89+altitude/flatten)/max(.13,-dot(swimmerRay,radial));
+     let medium=vec4f(at+swimmerRay*depthToLane,1.);
+     let place=vec2f(dot(f.valves[0],medium),dot(f.valves[1],medium))*f.valves[2].x;
+     school=textureSampleLevel(basalt,wrap,place+.5,0,1.).r;
+  }
   let calm=passage.x*(.61+.39*smoothstep(0.,.36,f.pole.w));
   let through=normalize(mix(refract(v,n,.75),swimmerRay,.987*calm));
   var travel=depth/max(.111,-dot(through,radial));
   var spot=fetchColor(bedColour,screen);
   if(travel<45.&&dist<1750.){
     let virtualDirection=through+vec3f(0.,(flatten-1.)*through.y,0.);
-    let hit=shoot(o,virtualDirection,travel,true,accurate);
+    var hit=shoot(o,virtualDirection,travel,true,accurate);
+    if(school>.05){
+       // A pelagic swimmer is not a vertical column extending to the bed.
+       // Test a shallow slice first, using a smoother normal for the short
+       // path. Otherwise let the ray through to the original bottom.
+       // A finite footprint at the shallow slice resolves the long
+       // swell without aliasing the tiny capillary highlights on fins.
+       let swellOnly=oceanBand(m,0,max(1.75,log2(max(.25,spacing*2.)))).xy;
+       let facet=normalize(radial+vec3f(-swellOnly.x,0.,-swellOnly.y));
+       let nearRay=normalize(mix(refract(v,normalize(mix(facet,n,.07)),.75),swimmerRay,.987*calm));
+       let d=nearRay*vec3f(1.,flatten,1.);
+       let entry=max(.06,-dot(d,radial));
+       let vStep=max(dot(d,f.forward.xyz),.1);
+       let nearLength=(altitude+1.89*flatten)/entry;
+       let image=project(o+d*nearLength);
+       let zNear=floorAt(vec2i(image.xy));
+       let cutoff=z+(altitude+2.76*flatten)/entry*vStep;
+       let lineLength=max(.08,dot(virtualDirection,f.forward.xyz));
+       let wide=z+(altitude+2.76*flatten)/max(.06,-dot(virtualDirection,radial))*lineLength;
+
+       if(!outside(image) && zNear>z+.03 && zNear<cutoff){
+         hit=mix(hit,vec4f(image.xy,(zNear-z)/vStep,1.),school);
+       } else if(!freeWater(vec2i(hit.xy),wide+.08) || (!freeWater(pixel,wide)&&hit.w<.997)){
+         var t0=(altitude+5.5*flatten)/max(.08,-dot(virtualDirection,radial));
+         var best=vec4f(0.);
+         for(var j=0;j<4;j++){
+           let bg=project(o+virtualDirection*t0);
+           if(outside(bg)){break;}
+           let behind=floorAt(vec2i(bg.xy));
+           if(freeWater(vec2i(bg.xy),wide+.15)){
+             best=vec4f(bg.xy,t0,1.);
+             t0=(behind-z)/lineLength;
+           }else{t0+=.75;}
+         }
+         if(best.w<.5){
+           let missing=project(o+virtualDirection*t0);
+           for(var k=0;k<8;k++){
+             let angle=f32(k)*2.4;
+             let uv=missing.xy+vec2f(cos(angle),sin(angle))*(4.+5.*f32(k));
+             if(freeWater(vec2i(uv),wide+.15)){
+               best=vec4f(uv,t0,1.);break;
+             }
+           }
+         }
+         if(best.w>.5){hit=mix(hit,best,school);}
+       }
+    }
     let weight=hit.w*(1.-smoothstep(28.,45.,travel))*(1.-smoothstep(1150.,1750.,dist));
     if(weight>.001){
       travel=mix(travel,hit.z,weight);
@@ -598,6 +656,9 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   // A colony intercepts transmitted light, but a wave breaks over the
   // underlying shelf. Fade the estimate where colonies meet wet sand.
   var surfDepth=mix(depth,vertical,bending);
+  // Fins intercept the refracted ray. The shelf under this lane has
+  // been sounded to at least 3.54 metres and cannot generate breakers.
+  surfDepth=mix(surfDepth,max(surfDepth,3.54),school*bending);
   if(f.shoal.z>0. && bending>.001 && surfDepth<3.73){
      let coord=vec4f(at,1.);
      let disk=vec2f(dot(f.valves[0],coord),dot(f.valves[1],coord))*f.shoal.z;

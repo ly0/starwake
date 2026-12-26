@@ -8,6 +8,7 @@ import { reefRadius } from './reefchart.js'
 import { smooth } from './geodesy.js'
 
 const extent = 1024,
+  laneExtent = extent / 2,
   grid = 16
 
 // R8 stores 32 steps per metre. Only shallow water can carry breaking
@@ -158,7 +159,8 @@ export function seabedShade(link) {
     link.bedInk.value = link.canopy.value
     prior = undefined
   }
-  function update(gl, tiles, view, settled, local, sun) {
+  function update(gl, tiles, view, settled, local, sun, swimmers) {
+    floor.swimming = swimmers > 0
     floor.space = local
     const x = Math.round(view.x / grid) * grid,
       z = Math.round(view.z / grid) * grid
@@ -203,6 +205,7 @@ export function seabedShade(link) {
     }
     reserve(count)
     floor.data.fill(0)
+    floor.lanes?.fill(0)
     floor.version++
     const data = records.array
     let i = 0
@@ -229,6 +232,25 @@ export function seabedShade(link) {
     // A small, soft contact under each fan uses the existing R8 atlas.
     // A permeable leaf must not become a solid obstacle to breaking waves.
     for (const q of tiles.values()) {
+      // The smaller map covers the near field with the same one-metre spacing.
+      // All stencils stay inside it even between two grid updates.
+      if (q.fish?.length && (q.near || q.grassNear)) {
+        for (let j = 0; j < q.fish.length; j++) {
+          const lane = q.fish[j],
+            dx = lane.x - x,
+            dz = lane.z - z
+          if (dx * dx + dz * dz > 187 ** 2) continue
+          floor.lanes ??= new Uint8Array(laneExtent * laneExtent)
+          const u = dx + laneExtent * 0.5,
+            v = dz + laneExtent * 0.5,
+            reach = lane.track + 2.35
+          for (let h = Math.floor(v - reach - 1); h <= v + reach + 1; h++)
+            for (let b = Math.floor(u - reach - 1); b <= u + reach + 1; b++) {
+              const r = Math.hypot(b + 0.5 - u, h + 0.5 - v)
+              floor.lanes[laneExtent * h + b] = Math.round(255 * smooth((reach + 1.3 - r) / 1.8))
+            }
+        }
+      }
       if (!q.grassNear) continue
       const v = q.grass
       const gain = smooth(q.age)

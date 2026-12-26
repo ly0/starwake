@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>珊瑚间的海草床</h2><p>在双峰山口上空开透水镜头。沿着沙底的绿纹找过去，等水流推开细长的叶片。</p></div>${linkArrow(guide('seagrass-427'),'去浅滩看海草')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>海草上方的金鳍鱼群</h2><p>把镜头对准海草。金色的胸鳍先闪了一下，后面几条小鱼也跟着转了弯。</p></div>${linkArrow(guide('silversides-428'),'去珊瑚间看鱼群')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

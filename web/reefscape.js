@@ -177,8 +177,74 @@ export function patchSurvey(c, port) {
       }
     return new Float32Array(plants)
   }
+  // Reserve whole swimming lanes in the water column, with room for the
+  // tails, plants and crowns. All soundings are in the same coordinates
+  // as the colony survey and do not consume any of its random stream.
+  function shoals(i, k, rows, grass) {
+    const lanes = []
+    if (!rows.length && !grass.length) return lanes
+    const cells = 3
+    for (let u = 0; u < cells; u++)
+      for (let v = 0; v < cells; v++) {
+        const rand = pattern(seed ^ 0x154e6717, i * cells + u, k * cells + v)
+        if (rand() > 0.56) continue
+        const e = (i + (u + 0.5) / cells) * reefSpan + 3.2 * (rand() - 0.5)
+        const s = (k + (v + 0.5) / cells) * reefSpan + 3.2 * (rand() - 0.5)
+        const centre = sample(e, s),
+          bottom = -c.at(centre)
+        if (bottom < 3.65 || bottom > 11.62) continue
+        const track = 3.18 + 0.81 * rand(),
+          edge = track + 2.02
+        let shallow = bottom,
+          obstacle = false,
+          close = false
+        for (const a of rows) {
+          const dist = (a.x - e) ** 2 + (a.z - s) ** 2
+          if (dist < 15 ** 2) close = true
+          if (dist < (edge + 1.22 * a.size) ** 2 && a.depth - a.top < 2.85) {
+            obstacle = true
+            break
+          }
+        }
+        if (obstacle) continue
+        for (let b = 0; b < grass.length; b += grassStride) {
+          const dist = (grass[b] - e) ** 2 + (grass[b + 2] - s) ** 2
+          if (dist < 15 ** 2) close = true
+          if (dist < edge ** 2 && grass[b + 4] - grass[b + 3] < 2.85) {
+            obstacle = true
+            break
+          }
+        }
+        if (obstacle || !close) continue
+        for (let j = 0; j < 24; j++) {
+          const a = (2 * PI * j) / 16
+          const r = j < 16 ? edge : 2.51
+          shallow = min(shallow, -c.at(sample(e + r * cos(a), s + r * sin(a))))
+          if (shallow < 3.54) break
+        }
+        if (shallow < 3.54) continue
+        const depth = 1.76 + 0.26 * rand()
+        const [x, y, z] = localPoint(frame, R, centre, -depth)
+        lanes.push({
+          x,
+          y,
+          z,
+          depth,
+          track,
+          shallow,
+          stretch: 0.85 + 0.16 * rand(),
+          angle: rand() * PI * 2,
+          bearing: rand() * PI * 2,
+          rate: (rand() > 0.5 ? 1 : -1) * (0.253 + 0.092 * rand()),
+          hue: rand(),
+          size: 0.89 + 0.19 * rand(),
+          count: 8 + Math.floor(9 * rand()),
+        })
+      }
+    return lanes
+  }
   function where(at) {
     return localPoint(frame, R, at)
   }
-  return { tile, where, shoots }
+  return { tile, where, shoots, shoals }
 }

@@ -157,14 +157,15 @@ export async function uplight(renderer, c, onFailure, surface) {
     ])
     if (closed) return null
     // Basalt plates and their vent frame are used only by lava worlds.
-    // On an ocean world the same texture slot carries one layer of shelf
-    // depths. Reuse two vent vectors for the local X and Z transforms.
+    // Ocean worlds keep shelf depths in level 0. Level 1 is an independent
+    // near-field mask at the same scale. Both use the same local origin.
     const shelf = c.terrain === 0 && surface?.material.uniforms.reefFloor?.value
     const shelfDepth =
       shelf &&
       device.createTexture({
         label: 'Coastal bed under the reef',
         size: [shelf.extent, shelf.extent],
+        mipLevelCount: 2,
         format: 'r8unorm',
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       })
@@ -369,6 +370,15 @@ export async function uplight(renderer, c, onFailure, surface) {
               shelf.extent,
               shelf.extent,
             ])
+            if (shelf.lanes) {
+              const side = shelf.extent / 2
+              device.queue.writeTexture(
+                { texture: shelfDepth, mipLevel: 1 },
+                shelf.lanes,
+                { bytesPerRow: side },
+                [side, side],
+              )
+            }
             floorVersion = shelf.version
           }
           const e = shelf.space.elements
@@ -380,6 +390,7 @@ export async function uplight(renderer, c, onFailure, surface) {
           frame[133] = e[6]
           frame[134] = e[10]
           frame[135] = e[14] - shelf.guide.y
+          frame[136] = shelf.swimming && shelf.lanes ? 2 / shelf.extent : 0
           frame[162] = 1 / shelf.extent
         }
         frame[161] = complete ? (surface.material.uniforms.shelfView?.value.z ?? 0) : 0

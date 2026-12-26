@@ -1,3 +1,4 @@
+import { silversides, shoalRadius } from './silversides.js'
 import { apparentShelf } from './waterlens.js'
 // Render the colonies as opaque geometry before the water copy. This
 // supplies both the submerged colour and depth to the refraction pass.
@@ -245,6 +246,7 @@ export function livingReef(c, uniforms, gl) {
   const distant = reefSkin(uniforms, false)
   const shade = seabedShade(uniforms)
   const plants = grassBeds(root, uniforms)
+  const fish = silversides(root, uniforms, c.R)
   const local = new T.Matrix4()
   const { layers, submit, dispose } = batches(root, material, distant)
   const vp = new T.Matrix4(),
@@ -299,6 +301,8 @@ export function livingReef(c, uniforms, gl) {
       const start = smooth(entry.age)
       if (entry.grass?.length && ball.center.distanceToSquared(eye) < (grassRadius + tileRadius) ** 2)
         plants.select(entry.grass, eye, window, pixels, start)
+      if (entry.fish?.length && ball.center.distanceToSquared(eye) < (shoalRadius + tileRadius) ** 2)
+        fish.select(entry.fish, eye, window, pixels, start, now)
       for (const item of entry.rows) {
         reefBounds(ball, item, uniforms.shelfView.value.z)
         if (!window.intersectsSphere(ball)) continue
@@ -319,9 +323,11 @@ export function livingReef(c, uniforms, gl) {
       }
     }
     submit()
-    drawn += plants.flush()
+    const swimmers = fish.flush()
+    drawn += plants.flush() + swimmers
     root.visible = drawn > 0
-    if (root.visible) shade.update(gl, grid.tiles, eye, settled, local.copy(root.matrix).invert(), day)
+    if (root.visible)
+      shade.update(gl, grid.tiles, eye, settled, local.copy(root.matrix).invert(), day, swimmers)
     else shade.clear()
   }
   return {
@@ -333,6 +339,7 @@ export function livingReef(c, uniforms, gl) {
       tiles?.dispose()
       dispose()
       plants.dispose()
+      fish.dispose()
       shade.dispose()
       material.dispose()
       distant.dispose()

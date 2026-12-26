@@ -12,6 +12,9 @@ self.onmessage = ({ data: { chart, port, batch } }) => {
     const { i, k, key, serial } = job
     const rows = survey.tile(i, k)
     const grass = survey.shoots(i, k, rows)
-    self.postMessage({ key, serial, rows, grass, tail: job === batch[batch.length - 1] }, [grass.buffer])
+    const fish = survey.shoals(i, k, rows, grass)
+    self.postMessage({ key, serial, rows, grass, fish, tail: job === batch[batch.length - 1] }, [
+      grass.buffer,
+    ])
   }
 }
