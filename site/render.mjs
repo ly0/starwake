@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>河弯里的黄花</h2><p>越过河弯的白浪，寻找靠近砂砾与浅滩的花穗。</p></div>${linkArrow(guide('marsh-392'),'近看岸边的花穗')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>把焦点留在花上</h2><p>锁住花瓣前缘的焦点，让更远的草丛柔和下来。</p></div>${linkArrow(guide('closeup-393'),'用长焦看雾杉谷')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

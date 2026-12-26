@@ -363,12 +363,24 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (enabled == null) return optic?.power || 0
     if (enabled && roadside) reset()
     if (!!optic === enabled) return
-    optic = enabled ? { yaw: 0, tilt: 0.11, power: 1 } : null
+    optic = enabled ? { yaw: 0, tilt: 0.11, power: 1, portrait: { mode: 0 } } : null
     shadeHull(enabled || displayedObserver < 0)
     if (!enabled) {
       magnify(1)
       chase.reset()
     }
+  }
+  function apertureAvailable() {
+    const state = lighting?.state()
+    return !!optic && !optic.portrait.failed && (state === 'balanced' || state === 'high')
+  }
+  function focusLens() {
+    if (!apertureAvailable()) return false
+    const p = optic.portrait
+    if (p.warming) return false
+    if (p.mode === 2) optic.portrait = { mode: 0 }
+    else p.mode++
+    return true
   }
   function trackLens() {
     if (!optic || !lastAt) return false
@@ -399,7 +411,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function zoom(k) {
     if (optic) {
-      optic.power = Math.max(1, Math.min(5, optic.power / k))
+      optic.power = Math.max(1, Math.min(16, optic.power / k))
       return
     }
     // Keep a minimum standoff of 22.8 m around the 32 m lander.
@@ -657,6 +669,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         bearing: heading,
         tilt: optic.tilt,
         zoom: optic.power,
+        picture: apertureAvailable() ? optic.portrait : null,
         tracking: !!optic.tracking,
         distance,
       }
@@ -811,6 +824,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       // Keep near drops over the distant clouds while testing the ground and water depth.
       if (sprayVisible) gl.render(spray.scene, cam)
       if (rain?.root.visible) gl.render(drops, cam)
+      if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
+      cam.userData.portrait = optic?.portrait
       lighting?.present(cam, U, a, h, t, blend)
       if (deferredSurface) previewDraws++
     } finally {
@@ -834,6 +849,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     lens,
     serviceCamera,
     trackLens,
+    focusLens,
     opticReading,
     soundLens,
     reset,

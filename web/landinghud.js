@@ -56,6 +56,7 @@ export function controls(plan) {
    <div class="da-camera">
     <div class="da-readout"><b><small>镜头</small><span data-read="azimuth"></span></b><span data-read="pitch"></span><small>地表</small><span data-read="slant"></span></div>
     <div class="da-photo"><span data-read="masked"></span>${action('frame', '跟随目标', 'optical', 'T')}${action('place', '标记地表', 'map', 'G')}</div>
+    <div class="da-photo da-plane"><span data-read="plane"></span>${action('aperture', '开启景深', 'scan', 'F2')}</div>
    </div>
  </div>
  <div class="da-tele">
@@ -405,6 +406,7 @@ export function landingHUD(box, plan) {
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
+  const aperture = btn('aperture')
   const followLens = btn('frame'),
     place = btn('place')
   let nextRead = 0,
@@ -417,6 +419,24 @@ export function landingHUD(box, plan) {
       return
     }
     if (optics.hidden) optics.hidden = false
+    const frameFocus = aim.picture
+    const mode = frameFocus?.mode ?? 0
+    const warming = frameFocus?.warming
+    const text = warming ? '镜头准备中' : mode === 2 ? '焦点已锁定' : mode === 1 ? '中心追焦' : '开启景深'
+    if (aperture.dataset.plane !== text || aperture.disabled !== (!frameFocus || !!warming)) {
+      aperture.dataset.plane = text
+      change('aperture', text)
+      aperture.setAttribute('aria-pressed', String(!!mode))
+      aperture.disabled = !frameFocus || !!warming
+      aperture.title = !frameFocus
+        ? '需低空 WebGPU 光照'
+        : (mode === 2 ? '关闭景深' : mode === 1 ? '锁定当前焦点' : '开启中心追焦') + '　F2'
+    }
+    const d = frameFocus?.distance
+    put(
+      'plane',
+      !mode ? '' : d ? '焦平面 ' + (d >= 12000 ? '∞' : d < 120 ? d.toFixed(2) + ' m' : range(d)) : '测焦中',
+    )
     if (aim.tracking !== lastHold) {
       lastHold = aim.tracking
       nextRead = 0

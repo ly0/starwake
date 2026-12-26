@@ -157,18 +157,43 @@ if (!process.argv.includes('--data')) {
       await p.mouse.down()
       await p.mouse.move(px - 158, py - 57, { steps: 12 })
       await p.mouse.up()
-      for (let i = 0; i < 4; i++) await p.mouse.wheel(0, -555)
-      await zoom('5.0')
+      for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -555)
+      await zoom('16.0')
       await snapshot('optic-zoom')
+      const glass = p.locator('#sw-landing [data-air=aperture]')
+      if (process.argv.includes('--require-device')) {
+        await key('F2')
+        const meter = p.locator('#sw-landing [data-read=plane]')
+        await wait(() =>
+          document.querySelector('#sw-landing [data-read=plane]')?.textContent.startsWith('焦平面'),
+        )
+        await act('aperture')
+        await wait(
+          () => document.querySelector('#sw-landing [data-air=aperture]')?.dataset.plane === '焦点已锁定',
+        )
+        await p.waitForTimeout(550)
+        const distance = await meter.textContent()
+        await p.setViewportSize({ width: 1103, height: 733 })
+        await p.waitForTimeout(560)
+        assert.equal(await meter.textContent(), distance)
+        await key('F2')
+        await wait(
+          () =>
+            document.querySelector('#sw-landing [data-air=aperture]')?.getAttribute('aria-pressed') ===
+            'false',
+        )
+        await p.setViewportSize({ width: 1440, height: 900 })
+        assert.equal(await meter.textContent(), '')
+      }
       await key('F1')
       await select.waitFor()
       await key('Escape')
-      await zoom('5.0')
+      await zoom('16.0')
       await key('u')
       await wait(() => document.querySelector('#sw-landing.da-hidden'))
       await key('Escape')
       await wait(() => !document.querySelector('#sw-landing.da-hidden'))
-      await zoom('5.0')
+      await zoom('16.0')
       await key('Escape')
       await zoom('0.0')
       assert.equal(await lens.getAttribute('aria-pressed'), 'false')
@@ -193,6 +218,30 @@ if (!process.argv.includes('--data')) {
           )
         })
         assert.ok(visible, [width, height].join('x'))
+        if (process.argv.includes('--require-device')) {
+          await act('aperture')
+          await wait(() =>
+            document.querySelector('#sw-landing [data-read=plane]')?.textContent.startsWith('焦平面'),
+          )
+          assert.equal(await glass.getAttribute('aria-pressed'), 'true')
+        }
+        const occluded = await p.locator('#sw-landing .da-camera').evaluate((root) => {
+          const bad = []
+          for (const node of root.querySelectorAll('button')) {
+            const b = node.getBoundingClientRect()
+            if (
+              !b.width ||
+              b.left < 0 ||
+              b.right > innerWidth ||
+              b.top < 0 ||
+              b.bottom > innerHeight ||
+              !node.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+            )
+              bad.push(node.dataset.air)
+          }
+          return bad
+        })
+        assert.deepEqual(occluded, [], [width, height, occluded].join('/'))
         await snapshot('optic-' + width)
         await key('Home')
         await zoom('0.0')

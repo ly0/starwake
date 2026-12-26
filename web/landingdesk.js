@@ -56,6 +56,7 @@ const hotkeys = {
   KeyR: 'course',
   KeyU: 'hud',
   KeyB: 'lens',
+  F2: 'aperture',
   KeyZ: 'yardcam',
   Digit1: 'watch1',
   Digit2: 'watch2',
@@ -778,6 +779,16 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (page) {
       atlas?.command(key)
+      return
+    }
+    if (key === 'aperture') {
+      if (!view?.lens() || observer) return
+      if (!view.focusLens())
+        warn(
+          view.opticReading()?.picture?.warming
+            ? '镜头正在准备'
+            : '景深需要低空 WebGPU 光照，请在 F1 选择自动或精细',
+        )
       return
     }
     if (key === 'frame' || key === 'place') {

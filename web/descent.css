@@ -2099,6 +2099,17 @@
   font-size: 12px;
   background: #071828d0;
 }
+#sw-landing .da-plane {
+  align-items: center;
+}
+#sw-landing .da-plane [data-read='plane']:not(:empty) {
+  background: #061524d0;
+  border-left: 2px solid #8be3db;
+  color: #cbf6ef;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 #sw-landing .da-photo [aria-pressed='true'] {
   background: #115453dd;
   border-color: #8be3db;

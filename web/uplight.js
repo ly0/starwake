@@ -1,3 +1,4 @@
+import { portraitCamera } from './telephoto.js'
 import { uploadCurrent } from './flowforms.js'
 import { beamPlate, beamTarget } from './beamtransfer.js'
 import { beamStart } from './beamcode.js'
@@ -104,6 +105,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   canvas.setAttribute('aria-hidden', 'true')
   const context = canvas.getContext('webgpu')
   const format = api.getPreferredCanvasFormat()
+  const glass = portraitCamera(device, format)
   const frame = new Float32Array(lightFrameFloats)
   const localDust = frame.subarray(120, 128)
   const patch = frame.subarray(80, 84)
@@ -126,6 +128,7 @@ export async function uplight(renderer, c, onFailure, surface) {
   function dispose() {
     if (closed) return
     closed = true
+    glass.dispose()
     canvas.remove()
     targets?.release()
     bridge?.dispose()
@@ -308,6 +311,7 @@ export async function uplight(renderer, c, onFailure, surface) {
     function render(cam, U, at, h, t, blend = 1) {
       if (closed) return false
       if (h >= 31000 || blend <= 0) {
+        glass.drop()
         canvas.hidden = true
         return false
       }
@@ -343,10 +347,13 @@ export async function uplight(renderer, c, onFailure, surface) {
         if (complete && c.terrain !== 2) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)
+        const control = cam.userData?.portrait
+        const film = glass.begin(control, depth)
+        const output = context.getCurrentTexture().createView()
         const pass = encoder.beginRenderPass({
           colorAttachments: [
             {
-              view: context.getCurrentTexture().createView(),
+              view: film?.picture ?? output,
               loadOp: 'clear',
               storeOp: 'store',
               clearValue: [0, 0, 0, 1],
@@ -357,7 +364,9 @@ export async function uplight(renderer, c, onFailure, surface) {
         pass.setBindGroup(0, viewGroup)
         pass.draw(3)
         pass.end()
+        if (film) film.expose(encoder, output, frame, t, control.mode)
         device.queue.submit([encoder.finish()])
+        if (film) glass.read(control)
         if (!attached) {
           src.after(canvas)
           attached = true
