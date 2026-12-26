@@ -660,7 +660,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       if (weather && view) showWeather(view.conditions())
     }
     if (page === 'map' && view) {
-      layer.innerHTML = pageMap(plan, state)
+      layer.innerHTML = pageMap(plan, state, view.c)
       atlas = planetMap(
         layer,
         plan,

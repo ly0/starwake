@@ -32,6 +32,12 @@ export function polar([x, y, z]) {
 export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const unitPoint = (p, r = 1) => [cos(p[0]) * sin(p[1]) * r, sin(p[0]) * r, cos(p[0]) * cos(p[1]) * r]
 export const nearSquared = (b, x, y, z) => (x - b[0]) ** 2 + (y - b[1]) ** 2 + (z - b[2]) ** 2
+// The shoreline and the camera stations use a common district
+// orientation. Its zero direction is geographic north.
+export function strandHeading(seed, site) {
+  return (((seed >>> 9) & 31) + 6 * site + 27) * 0.19634954084936207
+}
+
 export function offsetPoint(pos, x, n, radius) {
   const { e, n: north, u } = basis(pos)
   const d = Math.hypot(x, n)

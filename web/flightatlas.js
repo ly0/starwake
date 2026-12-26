@@ -25,11 +25,11 @@ import {
   boardList,
 } from './flightcards.js'
 
-export function pageMap(plan, state) {
+export function pageMap(plan, state, ground) {
   const btn = (id, name) => `<button data-air="proj-${id}">${name}</button>`
   const local = available(plan, 0)
   const shore = local && isWaterWorld(plan.chart)
-  const stations = shore ? overlooks(plan.chart) : []
+  const stations = shore ? overlooks(plan.chart, state.at, ground) : []
   const views = stations.length
     ? '<div class="da-views" role="group" aria-label="观景航点">' +
       icon('focus', 16) +
@@ -269,6 +269,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   const caption = q('.da-caption')
   let selected, sequence
   const shore = q('[data-air=shore]')
+  const views = shore ? overlooks(plan.chart, initial.at, crust) : []
   const buttons = [...root.querySelectorAll('.da-sights button')]
   const lines =
     crust.channels
@@ -346,7 +347,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       const fix =
         key === 'shore'
           ? coastFix(crust, state.at)
-          : overlooks(plan.chart).find((v) => v.key === key) || channelFix(crust, state.at, key)
+          : views.find((v) => v.key === key) || channelFix(crust, state.at, key)
       if (!fix) {
         failed = true
         status.textContent = key === 'shore' ? '未找到近岸水域' : '未找到合适河段'
@@ -357,7 +358,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       rememberCoast(plan.chart, fix)
       setMode('local')
       center = fix.at.slice()
-      scale = fix.subject ? 5.8 : fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      scale = fix.subject ? (fix.scale || 5.8) : fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
       rerender()
       status.textContent = '正在设定航点'
       return
@@ -515,7 +516,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.textBaseline = 'middle'
-    const viewpoint = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark)
+    const viewpoint = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark, crust)
     // Show which way the camera will be facing. The thin sight line is
     // never a continuation of the amber path the pilot will fly.
     let lens

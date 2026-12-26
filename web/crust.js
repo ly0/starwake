@@ -18,6 +18,7 @@ import {
   basis,
   unitPoint,
   nearSquared,
+  strandHeading,
   offsetPoint,
 } from './geodesy.js'
 import { springFrame, springCut } from './overfall.js'
@@ -45,7 +46,7 @@ function joints(seed, x, y) {
 // Keep the three approaches in one local east/north chart. Each headland
 // faces its own strait; the old island, stream and port remain at the core.
 function strand(seed, site, e, n, d, home, region, coast, small, fine, high, grain) {
-  const turn = (((seed >>> 9) & 31) + 6 * site + 27) * 0.19634954084936207
+  const turn = strandHeading(seed, site)
   const along = e * sin(turn) + n * cos(turn)
   const side = e * cos(turn) - n * sin(turn)
   const dx = [334, 392, 432][site] + ((seed & 15) - 7) * 1.11
