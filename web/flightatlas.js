@@ -4,7 +4,9 @@ import { stormCentres, stormOrder, drawWeather } from './weatherplate.js'
 import { projection } from './planisphere.js'
 import { chartCache } from './chartcache.js'
 import { coastFix, isWaterWorld, coastMark, rememberCoast, channelFix, stages } from './coastfix.js'
-import { riverPoint } from './river.js'
+import { riverPoint, springBed } from './river.js'
+import { springCenter } from './overfall.js'
+import { reliefLegend } from './hypsometry.js'
 import { overlooks, overlookAt } from './overlook.js'
 import { anchored } from './mapframe.js'
 import { interpolatePoint, headingDelta, offsetPoint, rangeBearing, entryFix } from './geodesy.js'
@@ -63,6 +65,78 @@ export function pageMap(plan, state) {
  </div></main>`
 }
 
+// Only trace the wetted, contiguous part of the headstream. The flight
+// profile includes dry guard samples upstream, and the pool below the
+// cliff is reached in free fall, not by a river crossing the ridge.
+export function springCourse(c) {
+  const bed = springBed(c)
+  if (!bed || !c.liquid) return null
+  const path = []
+  const end = bed.route.nodes.length - 1
+  for (let i = end; i >= 0; i -= 3) {
+    const p = riverPoint(bed, c.R, i)
+    const surface = c.surface(p)
+    if (!surface.wet || surface.water <= 0) break
+    path.push(p)
+  }
+  if (path.length < 2) return null
+  const s = c.spring
+  const reach = s.speed * Math.sqrt((2 * s.rise) / c.chart.gravity)
+  const mid = springCenter(0)
+  const lead = s.lip - reach
+  const [a, b] = s.axis
+  return {
+    path: path.reverse(),
+    impact: offsetPoint(
+      c.chart.sites[s.site].at,
+      s.mouth[0] + a * lead + b * mid,
+      s.mouth[1] + b * lead - a * mid,
+      c.R,
+    ),
+  }
+}
+
+function drawFall(ctx, proj, fall) {
+  if (!fall) return
+  const [x, y] = proj.place(fall.path.at(-1))
+  const [u, v] = proj.place(fall.impact)
+  const len = Math.hypot(x - u, y - v)
+  if (
+    len < 5 ||
+    !Number.isFinite(len) ||
+    x < -len ||
+    x > proj.width + len ||
+    y < -len ||
+    y > proj.height + len
+  )
+    return
+  ctx.save()
+  ctx.strokeStyle = '#c2f9fb'
+  ctx.fillStyle = '#7de5ec50'
+  ctx.shadowColor = '#062c45'
+  ctx.shadowBlur = 3
+  ctx.lineWidth = 1.7
+  // A break across the stream at the lip, a dashed line through the
+  // air, and an open circle at the plunge pool.
+  const a = ((v - y) / len) * 3.6,
+    b = ((x - u) / len) * 3.6
+  ctx.beginPath()
+  ctx.moveTo(x + a, y + b)
+  ctx.lineTo(x - a, y - b)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.lineTo(u, v)
+  ctx.setLineDash([2, 3])
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.beginPath()
+  ctx.arc(u, v, Math.min(5, 0.23 * len), 0, 2 * Math.PI)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
 const { sin, cos, PI, hypot, min, max } = Math
 const bound = (n, l, h) => max(l, min(h, n))
 // The close height raster resolves the banks. Retain flow direction
@@ -107,7 +181,7 @@ function flowLines(ctx, proj, lines) {
   }
   ctx.restore()
 }
-function paintGrid(ctx, place, proj, w, h, mode, chart) {
+function paintGrid(ctx, place, proj, w, h, mode, chart, sampling) {
   const { axis, radiusPX, metres } = proj
   ctx.lineWidth = 0.78
   ctx.strokeStyle = 'rgba(179,225,244,.22)'
@@ -131,6 +205,8 @@ function paintGrid(ctx, place, proj, w, h, mode, chart) {
     ctx.fillRect(16 + d, h - 22, 1, 6)
     ctx.font = '11px system-ui'
     ctx.fillText(range(step), 16, h - 28)
+    const start = 34 + d
+    reliefLegend(ctx, chart.terrain, start, h - 20, sampling, w - start - 396)
     return
   }
   if (mode === 'globe') {
@@ -197,6 +273,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     crust.channels
       ?.filter(Boolean)
       .map((bed) => bed.route.nodes.map((_, i) => riverPoint(bed, crust.R, i))) || []
+  const fall = springCourse(crust)
+  if (fall) lines.push(fall.path)
   const status = q('.da-sights output')
   let coastal = false,
     failed = false
@@ -377,7 +455,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     ctx.setTransform(d, 0, 0, d, 0, 0)
     ctx.clearRect(0, 0, w, h)
     maps.draw(ctx, proj, d, !!grab)
-    paintGrid(ctx, place, proj, w, h, mode, plan.chart)
+    paintGrid(ctx, place, proj, w, h, mode, plan.chart, maps.sampling?.())
     if (winds) {
       const name = selected ? 'storm' : mode
       for (const el of root.querySelectorAll('[data-air^=proj-]')) {
@@ -394,7 +472,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       if (caption.textContent !== text) caption.textContent = text
       if (mode === 'globe') drawWeather(ctx, proj, winds, selected)
     }
-    if (mode === 'local') flowLines(ctx, proj, lines)
+    if (mode === 'local') {
+      flowLines(ctx, proj, lines)
+      drawFall(ctx, proj, fall)
+    }
     hits.length = 0
     const s = state
     const track = s.recall ? plan.chart.home : entryFix(s)
@@ -575,9 +656,14 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     let note = ''
     if (crust.solid && point) {
       const { h, water, wet } = crust.surface(point)
-      note =
-        '　·　' +
-        (wet ? (crust.terrain === 2 ? '熔岩' : water > 0 ? '河面 ' + range(water) : '水面') : range(h))
+      const name = crust.terrain === 2 ? '熔岩' : water > 0 ? '河面 ' + range(water) : '水面'
+      const d = water - h
+      const deep = d < 10 ? d.toFixed(1) + ' m' : range(d)
+      const sound =
+        mode === 'local'
+          ? (w < 520 ? (crust.terrain === 2 ? '熔岩深 ' : '水深 ') : name + ' · 深 ') + deep
+          : name
+      note = '　·　' + (wet ? sound : range(h))
     }
     cursor.textContent = (read ? '' : '中心　') + position(point, mode === 'local' ? 5 : 3) + note
   }

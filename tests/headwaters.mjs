@@ -150,7 +150,35 @@ async function probe(chart) {
   }
 }
 
+// The local chart grades shallow water from green to blue. At these
+// river centres relief and contour lines scale all three channels alike.
+// Check the ratios against the depth stops, independently of the map LUT.
+function riverTint(pixel, depth) {
+  const stops = [
+    [0, 153, 207, 190],
+    [3, 76, 164, 149],
+    [9, 51, 130, 136],
+    [19, 37, 105, 120],
+  ]
+  const i = stops.findIndex(([d]) => d >= depth)
+  assert.ok(i > 0)
+  const a = stops[i - 1],
+    b = stops[i]
+  const t = (depth - a[0]) / (b[0] - a[0])
+  const tone = (k) => a[k] + (b[k] - a[k]) * t
+  const [r, g, blue, alpha] = pixel
+  const shade = g / tone(2)
+  // Allow for two rounds of byte quantisation and the measured shade.
+  return (
+    alpha === 255 &&
+    g > r + 20 &&
+    Math.abs(r - shade * tone(1)) <= 2 &&
+    Math.abs(blue - shade * tone(3)) <= 2
+  )
+}
+
 function survey(c) {
+  const dry = { R: c.R, terrain: c.terrain, liquid: false, height: c.height.bind(c) }
   const profile = flowTable(c.chart)
   let points = 0
   for (const bed of c.channels) {
@@ -169,9 +197,11 @@ function survey(c) {
     for (const [key] of stages) {
       const fix = channelFix(c, c.chart.sites[site].at, key)
       assert.ok(fix && fix.depth > 1.74 && fix.level > 0)
-      const image = mapLocal(c, { point: fix.at, step: 1, width: 17, height: 17 })
+      const dim = { point: fix.at, step: 1, width: 17, height: 17 }
       const center = (8 * 17 + 8) * 4
-      assert.ok(image[center + 2] > image[center + 1] && image[center + 1] > image[center])
+      const pixel = (crust) => mapLocal(crust, dim).subarray(center, center + 4)
+      assert.ok(riverTint(pixel(c), fix.depth))
+      assert.ok(!riverTint(pixel(dry), fix.depth))
     }
   }
   assert.equal(points, 768)

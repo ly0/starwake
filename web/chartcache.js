@@ -166,6 +166,7 @@ export function chartCache(c, renderer = chartGlass) {
   }
   return {
     draw,
+    sampling: () => current?.step,
     open(redraw) {
       active = redraw
       return () => {
