@@ -87,7 +87,7 @@ export function controls(plan) {
   ${life || solid ? `<div class="da-viewfinder">${action('observe', '生态观察', 'optical', 'O')}<small data-read="bio"></small></div>` : ''}
  </div>
  <div class="da-focus">
- <span class="da-target-note" data-read="scaninfo"></span><div class="da-path"><em data-read="guidance"></em><span data-read="landing"></span></div>
+ <span class="da-target-note" data-read="scaninfo"></span><div class="da-path"><em data-read="guidance"></em><b data-read="impact"></b><span data-read="landing"></span></div>
  <div class="da-program" hidden>
  <div class="da-leg"><b data-read="leg"></b>${icon('right', 14)}<span data-read="goal"></span>
  <time><span data-read="seconds"></span> s</time></div>
@@ -522,6 +522,7 @@ export function landingHUD(box, plan) {
     if (place.title !== title) place.title = title
   }
   const director = flightDirector(box, scaled, put)
+  const profile = $('.da-profile')
   const compassRose = compass(scaled($('.da-bearing canvas'))),
     radar = nearby(scaled($('.da-plot canvas')), plan),
     markers = finder(scaled(scope), plan, hits)
@@ -912,6 +913,10 @@ export function landingHUD(box, plan) {
       // An old view cannot project fresh contacts. Keep the compass,
       // radar and terrain profile live, and skip notices for fast replies.
       const waiting = deferredMs != null
+      // Keep the controls under a held finger until the pilot lets go.
+      const reading = !!view.readingPanel?.()
+      if (box.classList.contains('da-reading') !== reading && !box.querySelector('.da-held'))
+        box.classList.toggle('da-reading', reading)
       // Labels on a 7 m vehicle would hide its doors and route sign.
       // The radar, terrain profile and bearing still refer to the ship.
       const screenLabels = !waiting && !view.serviceCamera?.()
@@ -942,6 +947,10 @@ export function landingHUD(box, plan) {
         }
         if (screenLabels) markers(s, view, t)
         director.draw(s, view, t, target, resized)
+        // The profile is folded while reading a display. Keep its live
+        // terrain warning beside the landing conditions.
+        const danger = box.classList.contains('da-reading') && !profile.hidden && profile.dataset.tone === 'danger'
+        put('impact', danger ? nodes.get('margin').textContent : '')
         resized = false
         put('heading', heading(s.yaw))
       }

@@ -1033,6 +1033,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     lookAtTraffic: stationSeat.look,
     panelAt: (x, y) => stationSeat.panelAt(cam, x, y),
     panelGuard: (w, h) => stationSeat.panelGuard(cam, w, h),
+    readingPanel: () => frontSeat() && stationSeat.head.reading(),
     inspectPanel: stationSeat.inspect,
     centreCamera() {
       if (frontSeat()) stationSeat.centre()

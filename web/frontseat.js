@@ -21,6 +21,7 @@ export function pilotHead() {
       yaw = pitch = 0
       power = 1
     },
+    reading: () => !!panel,
     inspect(value) {
       if (panel === value) return this.centre()
       panel = value

@@ -83,6 +83,18 @@ for (const [width, height] of [[1512, 944], [844, 390], [390, 844], [320, 736], 
   }
 }
 assert.equal(covered.size, 14)
+const plate = { x: -0.435, y: 0.822, z: -2.989, width: 0.291 }
+for (const release of [
+  () => deck.turn(0.02, 0),
+  () => deck.head.zoom(1.1),
+  () => deck.inspect(plate),
+  () => deck.centre(),
+]) {
+  deck.inspect(plate)
+  assert(deck.head.reading())
+  release()
+  assert(!deck.head.reading())
+}
 deck.set(false)
 assert.equal(deck.panelGuard(cam, 1512, 944), undefined)
 deck.dispose()

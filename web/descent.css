@@ -2655,3 +2655,234 @@
     top: 147px;
   }
 }
+
+#sw-landing [data-read='impact']:empty,
+#sw-landing .da-path:has([data-read='impact']:not(:empty)) em {
+  display: none;
+}
+#sw-landing [data-read='impact'] {
+  color: #ffac86;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leave the centre of a magnified instrument free. Keep the landing
+   reminder with its flight controls, including during guided approach. */
+#sw-landing.da-seated .da-instruments.da-reading .da-focus {
+  position: absolute;
+  display: flex;
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+#sw-landing.da-seated .da-instruments.da-reading :is(.da-path, .da-keyline) {
+  position: static;
+  transform: none;
+}
+#sw-landing.da-seated .da-instruments.da-reading .da-path {
+  padding: 4px 12px;
+  background: #061521ce;
+  font-size: 12px;
+}
+#sw-landing.da-seated .da-instruments.da-reading :is(.da-hint, .da-target-note) {
+  display: none;
+}
+#sw-landing.da-seated .da-reading.da-guided .da-focus {
+  width: min(440px, calc(100% - 24px));
+  padding: 6px 10px;
+}
+#sw-landing.da-seated .da-reading .da-touch {
+  top: auto;
+  bottom: 82px;
+  gap: 6px;
+}
+#sw-landing.da-seated .da-reading .da-touch div {
+  grid-template-columns: repeat(3, 38px);
+  gap: 3px;
+}
+#sw-landing.da-seated .da-reading .da-touch button {
+  min-height: 37px;
+  font-size: 11px;
+}
+#sw-landing.da-seated .da-instruments.da-reading :is(.da-tele, .da-ranging) {
+  top: auto;
+  bottom: 8px;
+  width: min(260px, calc(50% - 225px));
+  padding: 6px 8px;
+  margin: 0;
+}
+#sw-landing.da-seated .da-instruments.da-reading .da-tele {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+#sw-landing.da-seated .da-reading .da-tele :is(.da-tag, .da-profile, .da-major small, .da-band i, dl),
+#sw-landing.da-seated .da-reading .da-ranging :is(.da-plot canvas, .da-plot small, .da-plot b, .da-vector, .da-viewfinder small, [data-read='capacity']),
+#sw-landing.da-seated .da-reading :is(.da-viewfinder, .da-calls) button :is(span, kbd) {
+  display: none;
+}
+#sw-landing.da-seated .da-reading .da-major {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 16px;
+  margin: 0;
+}
+#sw-landing.da-seated .da-reading .da-major b {
+  font-size: 14px;
+}
+#sw-landing.da-seated .da-reading .da-band {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+#sw-landing.da-seated .da-reading .da-band b {
+  width: auto;
+  min-width: 0;
+}
+#sw-landing.da-seated .da-instruments.da-reading .da-ranging {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#sw-landing.da-seated .da-reading .da-aim {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+#sw-landing.da-seated .da-reading .da-aim > div + div {
+  display: none;
+}
+#sw-landing.da-seated .da-reading .da-aim > div {
+  flex-wrap: wrap;
+}
+#sw-landing.da-seated .da-instruments.da-reading :is(.da-plot, .da-plot > div, .da-calls, .da-viewfinder) {
+  display: contents;
+}
+#sw-landing.da-seated .da-reading :is(.da-viewfinder, .da-calls) button {
+  padding: 0;
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
+}
+#sw-landing.da-seated .da-reading :is(.da-viewfinder, .da-calls) button svg {
+  display: block;
+}
+
+/* Short windows keep the three target controls down the right edge. */
+@media (max-width: 900px), (max-height: 600px) {
+  #sw-landing.da-seated .da-instruments.da-reading .da-tele,
+  #sw-landing.da-seated .da-instruments.da-reading.da-guided .da-ranging {
+    display: none;
+  }
+  #sw-landing.da-seated .da-reading .da-touch {
+    bottom: 8px;
+  }
+  #sw-landing.da-seated .da-instruments.da-reading .da-ranging {
+    bottom: 50%;
+    transform: translateY(50%);
+    width: auto;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  #sw-landing.da-seated .da-reading .da-aim,
+  #sw-landing.da-seated .da-reading .da-keyline :is(kbd, svg) {
+    display: none;
+  }
+  #sw-landing.da-seated .da-reading .da-keyline button {
+    min-width: clamp(46px, 8.5vw, 65px);
+    min-height: 36px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 480px) {
+  #sw-landing.da-seated .da-reading.da-guided .da-focus {
+    padding: 3px 7px;
+  }
+  #sw-landing.da-seated .da-reading .da-instruction {
+    display: none;
+  }
+}
+@media (max-width: 680px) and (max-height: 480px) {
+  #sw-landing.da-seated .da-reading .da-bearing {
+    display: none;
+  }
+  #sw-landing.da-seated .da-reading .da-tally {
+    top: 49px;
+  }
+}
+@media (min-width: 520px) and (max-height: 600px) {
+  #sw-landing.da-seated .da-reading:has(.da-posts:not([hidden])) .da-bearing {
+    display: none;
+  }
+  #sw-landing.da-seated .da-reading:has(.da-posts:not([hidden])) .da-tally {
+    top: var(--da-padding);
+  }
+  #sw-landing.da-seated .da-reading .da-tally span:not(:empty) {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+@media (min-width: 520px) and (max-width: 820px) and (max-height: 600px) {
+  #sw-landing.da-seated .da-reading:has(.da-posts:not([hidden])) .da-place {
+    display: none;
+  }
+  #sw-landing.da-seated .da-reading:has(.da-posts:not([hidden])) .da-tally {
+    left: var(--da-padding);
+    transform: none;
+  }
+}
+/* Portrait. Keep both control groups below the bearing tape. */
+@media (max-width: 519px) {
+  #sw-landing.da-seated .da-instruments.da-reading .da-ranging {
+    bottom: 88px;
+    right: 12px;
+    left: 12px;
+    padding: 5px;
+    transform: none;
+    flex-direction: row;
+    background: #081622d9;
+  }
+  #sw-landing.da-seated .da-reading .da-aim {
+    display: block;
+  }
+  #sw-landing.da-seated .da-reading .da-touch {
+    top: max(117px, calc(34% - 86px));
+    bottom: auto;
+  }
+  #sw-landing.da-seated .da-reading .da-touch button {
+    min-height: 34px;
+  }
+  #sw-landing.da-seated .da-reading .da-tally {
+    top: 89px;
+    left: 0;
+    right: 0;
+    margin: auto;
+    transform: none;
+  }
+  #sw-landing.da-seated .da-reading .da-tally span:not(:empty) {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  #sw-landing.da-seated .da-reading .da-posts {
+    margin: 0 auto;
+  }
+  #sw-landing.da-seated .da-reading .da-posts:not([hidden]) + span {
+    position: fixed;
+    inset: auto 8px 136px;
+  }
+}
+@media (max-width: 519px) and (max-height: 575px) {
+  #sw-landing.da-seated .da-reading .da-touch div {
+    --da-switch: min(40px, calc((100vw - 54px) / 9));
+    grid-template-columns: repeat(6, var(--da-switch));
+  }
+  #sw-landing.da-seated .da-reading .da-touch div + div {
+    grid-template-columns: repeat(3, var(--da-switch));
+  }
+}

@@ -44,6 +44,14 @@ await game(
               // Project the actual centre of the attitude display.
               middle.set(-0.435, 0.822, -2.989).applyMatrix4(hull.matrixWorld).project(cam)
               probe.meter = [middle.x, middle.y]
+              if (Math.hypot(middle.x, middle.y) < 1e-5) {
+                const mesh = deck.children[1]
+                const corners = mesh.geometry.getAttribute('position')
+                probe.bounds = [0, 1, 2, 5].map((i) => {
+                  middle.fromBufferAttribute(corners, i).applyMatrix4(mesh.matrixWorld).project(cam)
+                  return [(1 + middle.x) / 2, (1 - middle.y) / 2]
+                })
+              }
               probe.draws++
             }
           }
@@ -91,6 +99,35 @@ await game(
       })
     const focused = () => wait(() => Math.hypot(...seatProbe.meter) < 1e-5 && seatProbe.offset > 0.2)
     const reset = () => wait(() => seatProbe.offset < 1e-5)
+    async function clearDisplay() {
+      await wait(() => document.querySelector('#sw-landing .da-instruments.da-reading'))
+      const report = await p.evaluate(() => {
+        const root = document.querySelector('#sw-landing')
+        const focus = root.querySelector('.da-sky').getBoundingClientRect()
+        const x = seatProbe.bounds.map(([u]) => focus.left + u * focus.width)
+        const y = seatProbe.bounds.map(([, v]) => focus.top + v * focus.height)
+        const items = '.da-path, .da-tally, .da-tele, .da-ranging, .da-instruments button'
+        const seen = []
+        const misses = []
+        for (const el of root.querySelectorAll(items)) {
+          if (!el.offsetHeight) continue
+          const b = el.getBoundingClientRect()
+          const label = el.dataset.air ?? el.dataset.stick ?? el.className
+          if (el.tagName === 'BUTTON' && !el.disabled) {
+            const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)
+            if (!el.contains(top)) misses.push(label + ' covered')
+          }
+          const dx = Math.min(b.right, Math.max(...x)) - Math.max(b.left, Math.min(...x))
+          const dy = Math.min(b.bottom, Math.max(...y)) - Math.max(b.top, Math.min(...y))
+          if (dx > 1 && dy > 1) misses.push(label + ' on display')
+          seen.push(label)
+        }
+        return { misses, seen }
+      })
+      assert.deepEqual(report.misses, [])
+      for (const item of ['da-path', 'pilot', 'gear', 'brake', '0', '6', '7'])
+        assert(report.seen.includes(item), 'missing ' + item)
+    }
     const heading = () =>
       p.evaluate(() => {
         const { target, ref, yaw } = messages.self.descent
@@ -100,9 +137,11 @@ await game(
     await p.mouse.click(...(await meter()))
     await focused()
     assert((await p.evaluate(() => seatProbe.fov)) < wide - 20)
+    await clearDisplay()
     await snapshot('pilot-instrument')
     await p.mouse.click(...(await meter()))
     await reset()
+    await wait(() => !document.querySelector('#sw-landing .da-reading'))
     assert.deepEqual(await heading(), before)
     const [px, py] = await meter()
     await p.mouse.move(px, py)
@@ -194,6 +233,11 @@ await game(
           await seated()
           await focused()
           assert(await p.locator('#sw-landing.da-hidden').count())
+          await key('u')
+          await clearDisplay()
+          await snapshot('pilot-read-' + w)
+          await key('u')
+          await wait(() => document.querySelector('#sw-landing.da-hidden'))
         }
         await p.touchscreen.tap(...(await meter()))
         await wait((v) => Math.abs(seatProbe.offset - v) < 1e-5, base)
@@ -286,6 +330,7 @@ await game(
     await seated()
     await wait(() => !seatProbe.marks.length)
     await snapshot('pilot-guard')
+    await p.evaluate(checkWarnings)
     await p.mouse.click(...(await meter()))
     await focused()
     assert.deepEqual(await heading(), clearSky)
@@ -318,3 +363,43 @@ await game(
   },
   { touch: true, states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
+
+// Test a separate HUD with an artificial ridge across the flight path.
+// Keep a held control in place, then surface the live warning when released.
+async function checkWarnings() {
+  const { landingHUD, controls } = await import('./landinghud.js')
+  const plan = messages.descentChart
+  const box = document.createElement('div')
+  box.className = 'da-instruments'
+  box.innerHTML = controls(plan)
+  document.querySelector('#sw-landing').append(box)
+  const hud = landingHUD(box, plan)
+  try {
+    const state = { ...messages.self.descent, phase: 'air', height: 800, speed: 45, groundSpeed: 45 }
+    let ridge = 820
+    const view = {
+      c: { R: plan.chart.radius, chart: plan.chart, solid: true, level: () => ridge },
+      readingPanel: () => true,
+      project: () => null,
+      soundings: () => null,
+    }
+    const stick = box.querySelector('[data-stick="6"]')
+    const impact = box.querySelector('[data-read=impact]')
+    const margin = box.querySelector('[data-read=margin]')
+    hud.update(state)
+    stick.classList.add('da-held')
+    hud.draw(state, view, 1, false)
+    if (box.classList.contains('da-reading') || impact.textContent) throw Error('moved held control')
+    stick.classList.remove('da-held')
+    hud.draw(state, view, 2, false)
+    if (!box.classList.contains('da-reading')) throw Error('missed release')
+    if (!impact.offsetHeight || !impact.textContent || impact.textContent !== margin.textContent)
+      throw Error('missing terrain warning')
+    ridge = 100
+    hud.draw(state, view, 3, false)
+    if (impact.textContent || impact.offsetHeight) throw Error('stale terrain warning')
+  } finally {
+    hud.dispose()
+    box.remove()
+  }
+}
