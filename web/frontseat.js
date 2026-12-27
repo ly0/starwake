@@ -130,6 +130,9 @@ export function pilotStation(craft, radius) {
         tracking = (contact ?? (state && wingContact(state, radius)))?.key
       }
     },
+    panelGuard(cam, w, h) {
+      if (active) return panel.guard(cam, w, h)
+    },
     panelAt(cam, x, y) {
       if (!active) return
       const plate = panel.panelAt(cam, x, y)

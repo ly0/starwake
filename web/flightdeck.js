@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { panelGuard } from './panelguard.js'
 import { instruments } from './deckmeters.js'
 
 // Local dimensions are in the baked airframe coordinates, before scaling.
@@ -197,6 +198,7 @@ export function flightDeck(node) {
       last = -Infinity
       tick = undefined
     },
+    guard: panelGuard(meters),
     panelAt(cam, x, y) {
       probe.setFromCamera(pointOnScreen.set(x, y), cam)
       const hit = probe.intersectObject(meters, false)[0]

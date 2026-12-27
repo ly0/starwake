@@ -477,13 +477,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
   }
   function attachCamera(canvas) {
     const hit = (e) => {
-      let meter
       if (state && view?.frontSeat() && !page && deferredAt == null) {
         const b = canvas.getBoundingClientRect()
         const x = ((e.clientX - b.left) / b.width) * 2 - 1
         const y = 1 - ((e.clientY - b.top) / b.height) * 2
-        meter = view.panelAt(x, y)
-        if (meter?.traffic) return meter
+        // A label from the previous frame may still be moving off this display.
+        const meter = view.panelAt(x, y)
+        if (meter) return meter
       }
       if (
         !state ||
@@ -496,10 +496,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
         state.legs ||
         state.reading
       )
-        return meter
-      // Projected navigation labels are drawn in front of the deck.
+        return
       const k = hud?.pick(e.clientX, e.clientY)
-      return k != null && k !== state.target ? k : meter
+      if (k != null && k !== state.target) return k
     }
     let pinch
     canvas.addEventListener('pointerdown', (e) => {

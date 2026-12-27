@@ -252,6 +252,46 @@ await game(
     await key('f')
     await wait(() => messages.self.descent?.phase === 'air')
     await seated()
+    // A climb directly over A-01 puts the first survey marker behind
+    // the attitude indicator. Check both its canvas ink and its hit box.
+    await p.evaluate(() => {
+      const sky = document.querySelector('#sw-landing .da-scope').getContext('2d')
+      const write = sky.fillText.bind(sky)
+      const clear = sky.clearRect.bind(sky)
+      seatProbe.marks = []
+      sky.clearRect = (...args) => {
+        seatProbe.marks = []
+        return clear(...args)
+      }
+      sky.fillText = (label, ...args) => {
+        if (String(label).endsWith(' · 01')) seatProbe.marks.push(sky.getTransform().f / devicePixelRatio)
+        return write(label, ...args)
+      }
+    })
+    await wait(() => seatProbe.marks.length === 1)
+    const clearSky = await heading()
+    await p.keyboard.down('i')
+    try {
+      await wait(() => messages.self.descent.skids > 193)
+    } finally {
+      await p.keyboard.up('i')
+    }
+    await wait(() => Math.abs(messages.self.descent.vs) < 0.25)
+    await seated()
+    assert.deepEqual(await p.evaluate(() => seatProbe.marks), [])
+    await key('0')
+    await seated(false)
+    await wait(() => seatProbe.marks.length === 1)
+    await key('0')
+    await seated()
+    await wait(() => !seatProbe.marks.length)
+    await snapshot('pilot-guard')
+    await p.mouse.click(...(await meter()))
+    await focused()
+    assert.deepEqual(await heading(), clearSky)
+    assert.deepEqual(await p.evaluate(() => seatProbe.marks), [])
+    await key('Home')
+    await reset()
     await p.keyboard.down('w')
     await p.keyboard.down('d')
     try {

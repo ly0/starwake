@@ -280,6 +280,18 @@ function nearby(frame, plan) {
     ctx.fill()
   }
 }
+// The caption may swap sides. Keep its leader, text and click target
+// together on the same side of the unshifted diamond.
+export function markerOffset(guard, x, y, w, width, lead) {
+  const offset = x < w * 0.66 ? lead : -lead - width
+  if (!guard) return offset
+  const blocked = (dx) =>
+    guard(x + min(0, dx) - 3, y - 20, x + max(0, dx + width) + 3, y + 22)
+  if (!blocked(offset)) return offset
+  const other = -offset - width
+  if (x + other >= 3 && x + other + width <= w - 3 && !blocked(other)) return other
+}
+
 function finder(frame, plan, hits) {
   const R = plan.chart.radius
   return (s, view, t) => {
@@ -291,6 +303,7 @@ function finder(frame, plan, hits) {
     const top = compact ? 76 : 110,
       bottom = h - (compact ? 147 : 178)
     const selected = s.reading || s.target
+    const guard = view.panelGuard?.(w, h)
     const marks = []
     const pin = (k, at, height, title, active = false) => {
       if (!at) return
@@ -313,8 +326,24 @@ function finder(frame, plan, hits) {
       if (compact && y > h - (w <= 680 ? 312 : 203) && (w <= 680 || x < 215 || x > w - 230)) return
       if (marks.some((m) => abs(m[0] - x) < 81 && abs(m[1] - y) < 32)) return
       if (abs(x - w * 0.5) < w * 0.076 && abs(y - 0.55 * h) < h * 0.056 && s.phase !== 'air') return
-      marks.push([x, y])
+      // Leave room for the scanning ring as well as the diamond.
+      if (guard?.(x - 20, y - 20, x + 20, y + 20)) return
       ctx.save()
+      let caption, width, ax
+      const lead = active ? 34 : 19
+      if (active || k < 13 || s.candidate === k) {
+        caption = (k >= 0 && k < 13 ? '斜距 ' : '') + range(n)
+        ctx.font = '11px system-ui'
+        const subWidth = ctx.measureText(caption).width
+        ctx.font = 'bold 12px system-ui'
+        width = Math.ceil(max(ctx.measureText(title).width, subWidth)) + 16
+        ax = markerOffset(guard, x, y, w, width, lead)
+        if (ax === undefined) {
+          ctx.restore()
+          return
+        }
+      }
+      marks.push([x, y])
       ctx.translate(x, y)
       ctx.shadowColor = '#030619'
       ctx.shadowBlur = 3
@@ -335,18 +364,11 @@ function finder(frame, plan, hits) {
         ctx.arc(0, 0, 16 + sin(t * 6), -PI / 2, -PI / 2 + (PI * 2 * (s.pulse || 0)) / 13)
         ctx.stroke()
       }
-      if (active || k < 13 || s.candidate === k) {
-        const dir = x < w * 0.66 ? 1 : -1
-        const caption = (k >= 0 && k < 13 ? '斜距 ' : '') + range(n)
+      if (caption) {
+        const dir = ax > 0 ? 1 : -1
+        const xx = dir * (lead + 7)
         const ink = ctx.fillStyle
         ctx.textAlign = dir > 0 ? 'left' : 'right'
-        ctx.font = '11px system-ui'
-        const subWidth = ctx.measureText(caption).width
-        ctx.font = 'bold 12px system-ui'
-        const width = Math.ceil(max(ctx.measureText(title).width, subWidth)) + 16
-        const lead = active ? 34 : 19
-        const xx = dir * (lead + 7),
-          ax = dir > 0 ? lead : -lead - width
         ctx.lineWidth = 1
         ctx.strokeStyle = ink
         ctx.beginPath()

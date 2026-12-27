@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>一座机库，两个视角</h2><p>矶鹬停在亮起蓝灯的珊瑚岬。坐进驾驶席，橙色门框正好落在两根窗棂之间。</p></div>${linkArrow(guide('changeover-459'),'到珊瑚岬换个视角')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从左舷找光藻簇</h2><p>从左座看向舷窗。光藻簇的名字排在菱形左边，油门表和地平仪依然清楚。</p></div>${linkArrow(guide('clearplate-460'),'到珊瑚岬找光藻簇')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
