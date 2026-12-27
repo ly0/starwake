@@ -289,3 +289,94 @@ export function pastureBounds(field, box = new T.Box3()) {
   }
   return box.expandByScalar(radius * Math.sqrt(scale) + 0.25)
 }
+
+const brushDimensions = new WeakMap()
+function brushExtent(geometry) {
+  if (brushDimensions.has(geometry)) return brushDimensions.get(geometry)
+  const positions = geometry.attributes.position
+  // For a storm of strength one, the largest offsets of a stem in
+  // stratum are (.179, .036, .034) times its positive tip height.
+  // Distance fade contracts that entire shape towards the same pivot.
+  let extent = 0
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      y = positions.getY(i),
+      z = positions.getZ(i)
+    extent = Math.max(extent, Math.hypot(x, y, z) + 0.2 * Math.max(0, y))
+  }
+  brushDimensions.set(geometry, extent)
+  return extent
+}
+
+// The distance portraits keep their original order, including roots
+// beyond the close model. A near plant can cast into the view from
+// outside it, so each pass compacts its own prefix of that survey.
+export function brushRows(colour, depth, source, count, reach, ceiling) {
+  const matrices = source.instanceMatrix.array
+  const colors = source.instanceColor.array
+  const sphere = new T.Sphere()
+  const pivot = new T.Vector3()
+  const bounds = new Float32Array(count)
+  const extent = brushExtent(colour.geometry)
+  for (let k = 0; k < count; k++) {
+    const base = k * 16
+    let scale = 0
+    for (let j = 0; j < 12; j += 4) {
+      const off = base + j
+      scale += matrices[off] ** 2 + matrices[off + 1] ** 2 + matrices[off + 2] ** 2
+    }
+    // Frobenius norm also bounds an inclined or non-uniform basis.
+    bounds[k] = extent * Math.sqrt(scale) + 0.625
+  }
+  function list(layer) {
+    const ids = new Uint32Array(count)
+    let prior = 0,
+      changed = false,
+      n = 0
+    return {
+      push(k) {
+        if (ids[n] !== k) changed = true
+        ids[n++] = k
+      },
+      publish() {
+        layer.count = n
+        layer.visible = n > 0
+        if (n && (changed || n > prior)) {
+          gather(layer.instanceMatrix, matrices, ids, n)
+          gather(layer.instanceColor, colors, ids, n)
+        }
+        prior = n
+        changed = false
+        n = 0
+      },
+    }
+  }
+  const eye = list(colour),
+    sun = list(depth)
+  return function trim(frame, views) {
+    const split = views?.shadow && views.shadowLayer != null
+    colour.castShadow = !split
+    if (split) depth.layers.set(views.shadowLayer)
+    for (let k = 0; k < count; k++) {
+      sphere.center.fromArray(matrices, k * 16 + 12)
+      pivot.copy(sphere.center).applyMatrix4(frame)
+      if (
+        Math.abs(pivot.y) > ceiling + 0.625 ||
+        pivot.x * pivot.x + pivot.z * pivot.z > (reach + 0.625) ** 2
+      )
+        continue
+      sphere.radius = bounds[k]
+      if (!split) {
+        // Without a separate depth camera, keep the union. With no
+        // shadow frustum assume every nearby plant may cast.
+        if (!views?.shadow || views.view.intersectsSphere(sphere) || views.shadow.intersectsSphere(sphere))
+          eye.push(k)
+      } else {
+        if (views.view.intersectsSphere(sphere)) eye.push(k)
+        if (views.shadow.intersectsSphere(sphere)) sun.push(k)
+      }
+    }
+    eye.publish()
+    sun.publish()
+  }
+}

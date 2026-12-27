@@ -17,9 +17,10 @@ for (const flag of ['cameraProof', 'cameraProof/coral']) {
       console.log(flag, report)
       assert.equal(report.gl, 0)
       assert.equal(report.control, 0)
-      assert(report.frames >= 12 && report.stable > 2000000)
+      assert(report.frames === 36 && report.stable > 2000000)
       assert(report.casters > 0 && report.visible > 0 && report.skipped > 10000 && report.extra > 0)
       assert.equal(report.different, 0)
+      assert(report.brush > 0 && report.brushDepth > 0 && report.skipBrush > 0 && report.skipDepth > 0)
       assert.deepEqual(errors, [])
     },
     { states: [{ Sector: 1, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
@@ -57,6 +58,10 @@ async function splitShadow({ chart, state }) {
     gl: 0,
     control: 0,
     peak: 0,
+    brush: 0,
+    brushDepth: 0,
+    skipBrush: 0,
+    skipDepth: 0,
   }
   const poses = [
     [site.at, site.h + 11, 0.1],
@@ -79,6 +84,11 @@ async function splitShadow({ chart, state }) {
         if (camera === shadow) stats.casters += submitted
         if (camera === view.cam) stats.visible += submitted
       }
+      if (stats && /^Understory [0-9]+$/.test(object.name) && !geometry.hasAttribute('crownPads')) {
+        const submitted = ((geometry.index?.count ?? geometry.attributes.position.count) * object.count) / 3
+        if (camera === shadow) stats.brushDepth += submitted
+        if (camera === view.cam) stats.brush += submitted
+      }
       return draw.call(this, camera, scene, geometry, material, object, group)
     }
     for (const [at, height, yaw] of poses) {
@@ -96,7 +106,13 @@ async function splitShadow({ chart, state }) {
         bank: 0,
       }
       await view.prepare(pose, 'max')
-      for (let j = -48; j < 9; j++) {
+      // The full sun camera often covers all the ground plants. Also
+      // sweep a narrow depth frame past both sides of a clearing.
+      for (let j = -48; j < 18; j++) {
+        if (j === -48 || j === 9) {
+          shadow.zoom = j === 9 ? 6 : 1
+          shadow.updateProjectionMatrix()
+        }
         await next()
         const t = 260 + j / 30,
           az = yaw + Math.max(j, 0) * 0.47
@@ -113,7 +129,7 @@ async function splitShadow({ chart, state }) {
         }
         const counts = []
         for (let k = 0; k < 3; k++) {
-          stats = { casters: 0, visible: 0 }
+          stats = { casters: 0, visible: 0, brush: 0, brushDepth: 0 }
           if (k === 1) shadow.layers.disable(forestShadowLayer)
           try {
             view.render(pose, t, options)
@@ -141,6 +157,12 @@ async function splitShadow({ chart, state }) {
           r.peak = Math.max(r.peak, change)
         }
         r.frames++
+        r.brush += counts[0].brush
+        r.brushDepth += counts[0].brushDepth
+        if (counts[0].brushDepth > counts[1].brushDepth || counts[0].brush > counts[1].brush)
+          throw Error('extra understory')
+        r.skipBrush += counts[1].brush - counts[0].brush
+        r.skipDepth += counts[1].brushDepth - counts[0].brushDepth
         r.casters += counts[0].casters
         r.visible += counts[0].visible
         if (counts[0].casters > counts[1].casters || counts[0].visible > counts[1].visible)

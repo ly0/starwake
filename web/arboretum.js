@@ -468,13 +468,14 @@ export function wilderness(
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
     const views = project(root.matrix, camera, light)
-    if (cover?.mesh.visible)
-      cover.trim(root.matrix, camera, day, views, track && track(at, h, t, life, reset))
     // Standalone viewers without a shadow-only layer retain the union.
     const separate =
       views?.shadow &&
       light.shadow.camera.layers.isEnabled(forestShadowLayer) &&
       !camera.layers.isEnabled(forestShadowLayer)
+    if (views) views.shadowLayer = separate ? forestShadowLayer : null
+    if (cover?.mesh.visible)
+      cover.trim(root.matrix, camera, day, views, track && track(at, h, t, life, reset))
     for (const { layer, trim, twig, shade, caster } of branches) {
       if (shade && !separate) {
         layer.visible = false

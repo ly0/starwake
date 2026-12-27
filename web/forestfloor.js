@@ -1,5 +1,6 @@
 // A draw per specimen, independent of the number and arrangement of
 // meadow cells. Choose members outside the fade, never inside it.
+import { brushRows } from './woodline.js'
 import { frost } from './snowfall.js'
 import { glade, carpetEdge } from './glade.js'
 import * as T from 'three'
@@ -133,7 +134,7 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
     // Pack the complete meadow in portrait order, grouping the two
     // geometric ranges before the distant roots. They reuse the same
     // transforms even when only a subset is submitted to the renderer.
-    let pads, stems, floretsNear
+    let pads, stems, floretsNear, shade
     const detail = material === reeds ? new T.InstancedMesh(extras[id - 16], awns.m, 0) : null
     if (detail) {
       detail.name = 'Florets ' + id
@@ -152,35 +153,37 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
       o.setColorAt(0, new T.Color())
       o.instanceMatrix.setUsage(T.DynamicDrawUsage)
       o.instanceColor.setUsage(T.DynamicDrawUsage)
+      group.add(o)
+      return o
+    }
+    function reservePortraits(n) {
       plane.geometry.setAttribute(
         'stemShift',
         new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage),
       )
-      plane.instanceMatrix = o.instanceMatrix
-      plane.instanceColor = o.instanceColor
+      function buffer(stride) {
+        return new T.InstancedBufferAttribute(new Float32Array(n * stride), stride).setUsage(
+          T.DynamicDrawUsage,
+        )
+      }
+      plane.instanceMatrix = buffer(16)
+      plane.instanceColor = buffer(3)
       if (detail) {
-        function buffer(stride) {
-          return new T.InstancedBufferAttribute(new Float32Array(n * stride), stride).setUsage(
-            T.DynamicDrawUsage,
-          )
-        }
         pads = new Float32Array(n * 3)
-        plane.instanceMatrix = buffer(16)
-        plane.instanceColor = buffer(3)
         geo.setAttribute('crownPads', buffer(3))
         detail.geometry.setAttribute('crownPads', buffer(3))
         detail.instanceMatrix = buffer(16)
         detail.instanceColor = buffer(3)
       }
-      group.add(o)
-      return o
     }
     let layer = mesh(240)
+    if (!detail) shade = mesh(240)
+    reservePortraits(240)
     function fill() {
       const florets = close.length / 2,
         fine = florets + entries.length / 2
       const n = fine + distant.length / 2
-      if (n > layer.instanceMatrix.count) {
+      if (n > plane.instanceMatrix.count) {
         if (detail) {
           detail.dispose()
           detail.geometry.dispose()
@@ -188,13 +191,25 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
         }
         plane.dispose()
         plane.geometry.dispose()
+        reservePortraits(Math.ceil(n * 1.5))
+      }
+      // Do not size two near passes for a whole horizon of portraits.
+      const capacity = detail ? n : fine
+      if (capacity > layer.instanceMatrix.count) {
+        shade?.removeFromParent()
+        shade?.dispose()
         layer.removeFromParent()
         layer.dispose()
-        layer = mesh(Math.ceil(n * 1.5))
+        layer = mesh(Math.ceil(capacity * 1.5))
+        if (!detail) shade = mesh(layer.instanceMatrix.count)
       }
       if (detail) {
         detail.count = florets
         detail.visible = florets > 0
+      }
+      if (shade) {
+        shade.visible = false
+        shade.count = 0
       }
       layer.count = fine
       layer.visible = fine > 0
@@ -224,6 +239,11 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
       if (detail) {
         stems = rushDraw(layer, plane, pads, fine, bladeReach, vergeFade)
         floretsNear = rushDraw(detail, plane, pads, florets, 31, 31 / 0.83)
+      } else {
+        const coastal = id >= firstCoastal
+        stems = fine
+          ? brushRows(layer, shade, plane, fine, coastal ? 48 : bladeReach, coastal ? 48 / 0.81 : vergeFade)
+          : undefined
       }
       for (const attr of [matrix, color, rise]) {
         attr.clearUpdateRanges()
@@ -244,6 +264,7 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
         detail?.dispose()
         detail?.geometry.dispose()
         layer.dispose()
+        shade?.dispose()
         plane.dispose()
       },
     }
@@ -299,7 +320,7 @@ export function forestFloor(c, gl, data, center, storm = { value: new T.Vector4(
     group,
     update,
     trim(frame, views) {
-      for (let i = 16; i < firstCoastal; i++) batches[i].trim(frame, views)
+      for (const batch of batches) batch.trim(frame, views)
     },
     refresh() {
       refill = true
