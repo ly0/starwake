@@ -12,6 +12,9 @@ await game(
       assert.equal(r.error, 0)
       if (process.argv.includes('--require-device')) assert.equal(r.quality, mode === 'compat' ? 'compat' : 'high')
       assert.equal(r.requests, 1)
+      if (mode === 'high') assert(r.hidden && r.seeded && r.retained)
+      if (mode === 'compat') assert(!r.hidden && !r.seeded && r.cancelled)
+      assert.equal(r.deckCount, 1)
       if (mode === 'fault') {
         assert.equal(r.seated, true)
         assert.equal(r.draws + r.images, 0)
@@ -53,6 +56,12 @@ async function storm({ chart, state, mode }) {
     requests: 0, images: 0, draws: 0, disposed: 0, captured: 0, cover: 0, panel: 0,
     visible: 0, single: true, sameShader: true, finite: true,
   }
+  // Give one flight spare time, then enter before any spare time in the
+  // second flight. Keep the timing deterministic even on a busy GPU.
+  const request = window.requestIdleCallback
+  const cancel = window.cancelIdleCallback
+  const pending = new Map()
+  let idleHandle = 0
   const buffers = new Set()
   let handle, sheet, t = 202, before, capture
   const pixels = () => {
@@ -120,6 +129,13 @@ async function storm({ chart, state, mode }) {
       t += step
       capture = photograph && it === n - 1
       view.render(aircraft, t, { weather: { seconds: t, preset }, preload: 'max' })
+      if (mode === 'high') {
+        const next = pending.entries().next().value
+        if (next) {
+          pending.delete(next[0])
+          next[1]({ timeRemaining: () => 10 })
+        }
+      }
       if (sheet?.material.uniforms.outside.value) stats.visible++
     }
     return stats.draws - old
@@ -130,9 +146,25 @@ async function storm({ chart, state, mode }) {
     await view.prepare(aircraft, 'max')
     handle = sheet && gl.properties.get(sheet.material).currentProgram
     stats.prepared = !!handle
+    window.requestIdleCallback = (run) => {
+      pending.set(idleHandle, run)
+      return idleHandle++
+    }
+    window.cancelIdleCallback = (id) => {
+      if (pending.delete(id)) stats.cancelled = true
+    }
     stats.exterior = await frames(15, 'squall')
+    const panels = () => view.craft.node.children.filter((o) => o.name === 'Sandpiper instruments')
+    const [panel] = panels()
+    stats.hidden = panel?.visible === false
+    const samples = sheet?.geometry.getAttribute('bead')
+    stats.seeded = !!samples
     stats.seated = view.frontSeat(true)
+    window.requestIdleCallback = request
+    window.cancelIdleCallback = cancel
     await frames(15, 'squall', 1/60, true)
+    stats.deckCount = panels().length
+    stats.retained = panel?.visible && panel === panels()[0] && sheet.geometry.getAttribute('bead') === samples
     if (mode !== 'fault') {
       view.drag(.61, -.17)
       view.resize(390, 844, 1)
@@ -149,6 +181,8 @@ async function storm({ chart, state, mode }) {
     stats.error = ctx.getError()
     return stats
   } finally {
+    window.requestIdleCallback = request
+    window.cancelIdleCallback = cancel
     gl.compileAsync = prepare
     gl.copyFramebufferToTexture = copy
     gl.render = render

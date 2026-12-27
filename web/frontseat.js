@@ -90,6 +90,11 @@ export function pilotStation(craft, radius) {
     contact,
     panel,
     active = false
+  function prepare() {
+    if (panel) return
+    panel = flightDeck(craft.node)
+    panel.visible(active)
+  }
   function set(value) {
     if (value === undefined || active === value) return active
     contact = tracking = undefined
@@ -97,7 +102,7 @@ export function pilotStation(craft, radius) {
     active = value
     if (value) {
       head.centre()
-      panel ??= flightDeck(craft.node)
+      prepare()
     }
     craft.inCabin.value = active
     if (panel) panel.visible(active)
@@ -105,6 +110,7 @@ export function pilotStation(craft, radius) {
   }
   return {
     set,
+    prepare,
     head,
     centre() {
       tracking = undefined

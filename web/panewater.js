@@ -115,8 +115,7 @@ function glazing(gravity, sky) {
   const quad = new T.PlaneGeometry(2, 2)
   batch.setIndex(quad.index)
   batch.setAttribute('position', quad.attributes.position)
-  // Shader preparation needs no surface samples or viewport-sized
-  // texture. Create them on the first wet frame from the cockpit.
+  // Leave the viewport-sized texture until the first wet frame.
   let field, buffer
   function populate(glass, scale) {
     field = glassFlow(glass, scale)
@@ -154,6 +153,13 @@ function glazing(gravity, sky) {
   const air = new T.Vector3()
   const size = uniforms.size.value
   let outside
+  function prime(hull) {
+    if (field) return true
+    const glass = hull.getObjectByName('windscreen')?.children[0]
+    if (!glass) return false
+    populate(glass.geometry, hull.scale.x)
+    return true
+  }
   function release() {
     outside?.dispose()
     outside = uniforms.outside.value = null
@@ -161,13 +167,10 @@ function glazing(gravity, sky) {
   }
   return {
     release,
+    prime,
     prepare: (gl, cam) => fieldPrograms(gl, scene, cam),
     paint(gl, cam, hull, s, wet, t, dt) {
-      if (!field) {
-        const glass = hull.getObjectByName('windscreen')?.children[0]
-        if (!glass) return
-        populate(glass.geometry, hull.scale.x)
-      }
+      if (!prime(hull)) return
       sheet.quaternion.copy(hull.quaternion)
       sheet.position.copy(hull.position)
       inverse.copy(hull.quaternion).invert()
@@ -226,6 +229,7 @@ export function canopyRain(hull, gravity, sky) {
         console.warn('跳过风挡雨珠', error)
       }
     },
+    prime: () => failed || (ready && drops.prime(hull)),
     draw(gl, cam, state, t, rain) {
       if (!ready || (!wet && !rain)) return
       const dt = last === undefined ? 0 : Math.min(0.1, Math.max(0, t - last))

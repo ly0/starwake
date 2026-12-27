@@ -3,6 +3,7 @@ import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
 import { fieldPrograms } from './fieldprograms.js'
+import { idleDeck } from './idledeck.js'
 import { flowerLens } from './flowerlens.js'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { livingReef } from './patchreef.js'
@@ -256,9 +257,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     lastProbe
   const stationSeat = pilotStation(craft, c.R)
   const streaks = rain && canopyRain(craft.node, chart.gravity, U)
+  const cockpit = idleDeck(stationSeat, streaks)
   function frontSeat(enabled) {
     if (enabled === undefined) return stationSeat.set()
     if (enabled) {
+      cockpit.stop()
       if (observing) observe(0)
       roadside = 0
       lens(false)
@@ -1003,6 +1006,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       cam.userData.portrait = flowers?.portrait || optic?.portrait
       lighting?.present(cam, U, a, h, t, blend, light)
       if (options.parked) lighting?.sent(t)
+      if (!seated && !options.camera) cockpit.afterFrame(nearby?.rain > 0)
       if (deferredSurface) previewDraws++
     } finally {
       light.shadow.intensity = strength
@@ -1083,6 +1087,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       reflection?.dispose()
       ring.dispose()
       stones?.dispose()
+      cockpit.stop()
       streaks?.dispose()
       stationSeat.dispose()
       craft.dispose()
