@@ -72,17 +72,17 @@ chest = [
     (-1.386, 2.903, 0.667, 1.1),
     (-0.925, 2.929, 0.696, 0.989),
     (-0.42, 2.857, 0.721, 0.887),
-    (0.162, 2.813, 0.696, 0.83),
-    (0.743, 2.873, 0.604, 0.827),
-    (1.262, 2.923, 0.702, 0.954),
-    (1.677, 2.871, 0.644, 0.869),
-    (1.935, 2.856, 0.46, 0.677),
-    (2.134, 2.902, 0.031, 0.092),
+    (0.162, 2.849, 0.683, 0.806),
+    (0.699, 2.982, 0.592, 0.727),
+    (1.237, 3.052, 0.644, 0.77),
+    (1.62, 3.081, 0.602, 0.697),
+    (1.905, 3.146, 0.413, 0.486),
+    (2.08, 3.164, 0.031, 0.071),
 ]
 
 
 def barrel(t, a):
-    z = -2.014 + 4.148 * t
+    z = -2.014 + 4.094 * t
     h, w, d = spline(chest, z)
     up = sin(a)
     light = ease(0.636, 1.912, z) * ease(0.388, -0.643, up)
@@ -92,8 +92,15 @@ def barrel(t, a):
     base = base.lerp(navy, ease(-0.481, -1.648, z) * (0.795 + 0.184 * up))
     base = base.lerp(bone, 0.83 * light)
     side = w * cos(a) * (1 + 0.113 * up)
+    # Tuck the flank between the thighs and taper the underside
+    # towards the tail. Measure from the back, independent of ring size.
+    y = h + d * up
+    hip = ease(0.356, 1.621, z) * ease(3.562, 2.265, y)
+    y += 0.12 * hip * ease(0.535, 0.012, abs(side))
+    side *= 1 + 0.093 * hip
+    z -= 0.205 * ease(1.331, 2.013, z) * ease(3.373, 2.186, y)
     return (
-        V((side, h + d * up, z)),
+        V((side, y, z)),
         dye(base, 0.756, 0, 0.086),
         skin(0, back, ease(0.142, 0.963, z)),
         (0.371 + 0.236 * t, 0.5 + 0.49 * up),
@@ -452,13 +459,22 @@ for i in range(4):
             (0.955, 0.113),
             (1, 0.095),
         ]
-        return spline(w, t)[0] * (1 if front else 1 + 0.17 * ease(0.59, 0.132, t))
+        return spline(w, t)[0] * (1 if front else 1 + 0.177 * ease(0.552, 0.145, t))
 
-    def shape(t, elbow=elbow, pivot=pivot, wrist=wrist, sole=sole, radius=radius):
+    def shape(
+        t, elbow=elbow, pivot=pivot, wrist=wrist, sole=sole, radius=radius, front=front
+    ):
         j = min(2, int(t * 3))
         points = [pivot, elbow, wrist, sole]
         ctr = points[j].lerp(points[j + 1], t * 3 - j)
         w = radius(t)
+        if not front:
+            # Round the back of the thigh above the stifle while
+            # keeping the same joint centres and bearing surfaces.
+            haunch = ease(0, 0.143, t) * ease(0.356, 0.181, t)
+            ctr.z += 0.108 * haunch
+            girth = w * (1 + 0.654 * ease(0.427, 0.107, t))
+            return ctr, girth, w * (1 - 0.11 * haunch)
         return ctr, w * (1 + 0.512 * ease(0.487, 0.05, t)), w
 
     # Rings at the bends are bisectors, so the end of one segment
@@ -537,7 +553,7 @@ for vertex in range(first_pelt, len(elk.points)):
     base = base.lerp(bark, top * 0.798)
     shade = russet.lerp(navy, 0.53 + 0.414 * ruff)
     base = base.lerp(shade, mantle)
-    base = base.lerp(bone, 0.897 * cream)
+    base = base.lerp(bone, 0.668 * cream)
     base = mat[0].lerp(base, ease(1.25, 2.87, y) * ease(4.985, 4.281, y))
     elk.labels[vertex] = (dye(base, 0.738, 0, 0.108), weights, (0.487, uv[1]))
 elk.write(Path(sys.argv[sys.argv.index("--") + 1]) / "tine.bin", far=(4.2, 0.126))
