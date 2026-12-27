@@ -15,9 +15,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Include the cold image conversion, link checks and full Pages upload.
+    timeout-minutes: 40
     outputs:
       front: ${{ steps.handbook.outputs.front }}
+      artifact: ${{ steps.handbook.outputs.artifact }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,9 +84,13 @@ jobs:
           npm run build --prefix site
           npm test --prefix site
           echo "front=$(sha256sum _site/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          # A timed-out build can leave its artifact behind. Deploy-only
+          # retries must still use the name from the successful build.
+          echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ./_site
+          name: ${{ steps.handbook.outputs.artifact }}
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -98,6 +104,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
       - name: Check the published handbook against this build
         timeout-minutes: 4
         env:
