@@ -2,7 +2,7 @@ import { rubbleFloor, groundTilt } from './rubble.js'
 import { spalls, screePaint } from './spalls.js'
 import { frost } from './snowfall.js'
 import { washInputs, washGroup, bendStalk } from './downwash.js'
-import { bladeRows } from './woodline.js'
+import { bladeRows, pastureBounds } from './woodline.js'
 import { glade, carpetEdge } from './glade.js'
 import { contactLand } from './terrainkit.js'
 import { pastureShade, pastureGrid } from './pasture.js'
@@ -229,6 +229,8 @@ export function groundCover(
       const shift = pastureGrid(tile, c.R, vergeSize)
       for (let j = 0; j < n; j++) match.setXYZ(j, shift(field.instanceMatrix.array, j), tile.x, tile.z)
       field.count = n
+      layer.inRange = false
+      layer.fieldBounds = pastureBounds(field, layer.fieldBounds)
       match.clearUpdateRanges()
       match.addUpdateRange(0, 3 * n)
       match.needsUpdate = true
@@ -297,7 +299,7 @@ export function groundCover(
       if (layer) {
         layer.visible = visible
         if (!layer.field) continue
-        layer.field.visible = far
+        layer.inRange = layer.field.visible = far
         if (!layer.grounded && d < (bladeReach + 20) ** 2) {
           settleGrass(
             tile,
@@ -329,6 +331,7 @@ export function groundCover(
       if (!pasture) return
       for (const tile of cells.values()) {
         const layer = tile.layer
+        if (layer?.inRange) layer.field.visible = !views?.view || views.view.intersectsBox(layer.fieldBounds)
         if (layer?.visible && layer.grounded) layer.blades.trim(views?.view, field)
       }
     },

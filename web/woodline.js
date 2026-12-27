@@ -256,3 +256,36 @@ export function bladeRows(layer) {
   }
   return { reset, trim }
 }
+
+// The far grass cards face the eye. Their roots travel along the local
+// vertical from the fine grid to the parent surface. The same box must
+// include both ends, even for a cell reused on a different hillside.
+export function pastureBounds(field, box = new T.Box3()) {
+  const { position, stemFrame, pasture } = field.geometry.attributes
+  const p = new T.Vector3()
+  let radius = 0
+  for (let i = 0; i < position.count; i++) {
+    const centre = p.fromBufferAttribute(stemFrame, i).length()
+    radius = Math.max(radius, centre + stemFrame.getW(i) * p.fromBufferAttribute(position, i).length())
+  }
+  const m = field.instanceMatrix.array
+  let scale = 0
+  box.makeEmpty()
+  for (let j = 0; j < field.count; j++) {
+    const i = j * 16
+    p.fromArray(m, i + 12).add(field.position)
+    box.expandByPoint(p)
+    const rise = pasture.getX(j)
+    const step = rise / m[i + 5]
+    p.x += step * m[i + 4]
+    p.y += rise
+    p.z += step * m[i + 6]
+    box.expandByPoint(p)
+    // Bound the transformed card by the Frobenius norm, independent
+    // of its azimuth, inclination and the relative scale of the axes.
+    let squared = 0
+    for (let k = 0; k < 12; k++) squared += m[i + k] * m[i + k]
+    scale = Math.max(scale, squared)
+  }
+  return box.expandByScalar(radius * Math.sqrt(scale) + 0.25)
+}
