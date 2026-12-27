@@ -76,6 +76,8 @@ const hotkeys = {
   Numpad6: 'traffic',
   Digit7: 'factory',
   Numpad7: 'factory',
+  Digit8: 'circuit',
+  Numpad8: 'circuit',
   BracketLeft: 'memberBack',
   BracketRight: 'memberNext',
   KeyJ: 'book',
@@ -641,7 +643,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const sand = hasSand(plan.chart)
     if ((sand || hasRain(plan.chart)) && Number.isFinite(m.weatherMS)) {
       const saved = training && (sand ? sessionStorage.swTrialDust : sessionStorage.swTrialSky)
-      const preset = training && Object.hasOwn(sand ? windSkies : trialSkies, saved) ? saved : 'auto'
+      const preset = training && Object.hasOwn(sand ? windSkies : trialSkies, saved)
+        ? saved
+        : brief?.tour && !sand ? 'clear' : 'auto'
       if (!weather || first)
         weather = { sand, training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
     } else weather = null
@@ -1066,13 +1070,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
-    if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan'].includes(key)) return
+    if (key === 'circuit' && (page || !plan.chart.terminal || !(plan.chart.ports?.built & 1))) return
+    if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan', 'circuit'].includes(key)) return
     if (blocked(key)) return
     if (key === 'scan' && view?.bloom()) return warn('按 5 回到跟拍，再扫描动物')
     if (key === 'scan' && observer < 0 && state.candidate !== -observer)
       return warn('请等待阵列对准所选岩芯')
     if (key !== 'scan') {
       if (observer) follow()
+      if (key === 'circuit' && view?.serviceCamera()) view.serviceCamera(0)
       resetInput()
     }
     call(key)

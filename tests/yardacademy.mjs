@@ -120,18 +120,18 @@ try {
     ['jetstream', { body: '曙光星系 VI', target: 4, orbital: true }],
     ['coral', { body: '曙光星系 III', pad: 2, site: '羽鲸湾', target: 10, sample: '漂浮微群', units: 159 }],
   ])
-  const isFlight = (k) => fields.has(k)
-  const atField = () => [...fields.keys()].some((k) => p.url() === link(k))
+  const isFlight = (k) => k === 'tidal' || fields.has(k)
+  const atField = () => ['tidal', ...fields.keys()].some((k) => p.url() === link(k))
   const link = (k) => origin + '/?yard=' + k + (isFlight(k) && sky !== 'day' ? '&sky=' + sky : '')
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 36)
+    assert.equal(await p.locator('#courses button').count(), 37)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      36,
+      37,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -229,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 36)
+      assert.equal(status.workshops, 37)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -287,6 +287,7 @@ try {
           'quarry',
           'charter',
           'picket',
+          'tidal',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -515,6 +516,27 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
+        // Explicit 9-minute flight. A real receipt at the end of the
+        // controller path is needed even if we land on the right pad.
+        if (k === 'tidal') {
+          const act = (key) => f.click('#sw-landing [data-air="' + key + '"]:visible')
+          await act('launch')
+          await state(1, 73000)
+          await act('pilot')
+          await act('circuit')
+          await p.waitForFunction(() => document.querySelector('.strip').innerText.includes('1 / 8'))
+          await p.keyboard.press('u')
+          await p.waitForSelector('#stage.scenic')
+          await shot('tidal-seat')
+          await p.waitForSelector('#stage.scenic .strip', { state: 'hidden' })
+          await p.keyboard.press('Escape')
+          await p.waitForSelector('.strip', { state: 'visible' })
+          await state(2, 570000)
+          await act('gear')
+          await state(3, 34000)
+          await finish(k, room)
+          continue
+        }
         if (k === 'quarry') {
           await f.waitForSelector('.ct-ore-profile')
           await sign(f, '整线投建', 'quarry-quote')

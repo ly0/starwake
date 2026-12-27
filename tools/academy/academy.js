@@ -77,6 +77,7 @@ const paths = [
   'M2 26h28M4 26V13l7-5v6l7-5v5l4-2V4h5v22M8 19h3m3 0h3m3 0h3',
   'M16 2 28 7 27 19 23 25 16 30 9 25 5 19 4 7zM12 21V9l9 3-9 3M9 21h14',
   'M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6Z M5 12H9 M15 12H19 M12 5V9 M12 15V19 M15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12Z',
+  'M16 1v9m-3 0h6l2 6H11zM8 28l5-12m11 12-5-12M1 23h30M4 14q12-9 24 0M3 29h26',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -165,7 +166,7 @@ function progress(step, detail, ready, route = 0) {
       '已选「' + signal + '」。收起地图后按 R 引导。',
     ][route]
     if (tip) steps[step] = tip
-  } else if (flight && step < 3) {
+  } else if (flight && selected.course !== 'tidal' && step < 3) {
     const { code, site, sample, target } = flight
     const marker = sample + ' · ' + num(target - 7)
     const tip = [
@@ -307,6 +308,7 @@ setInterval(() => {
   if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
 }, 175)
 function show(value) {
+  stage.classList.remove('scenic')
   active = value
   readout.hidden = !active || !circuits.has(catalog[active?.plan - 1]?.course)
   runButton.hidden = true
@@ -348,6 +350,7 @@ addEventListener('message', (e) => {
   if (!active || e.origin !== active.origin || e.source !== frame.contentWindow) return
   const m = e.data
   if (m?.type === 'flight-ready') {
+    stage.classList.remove('scenic')
     e.source.postMessage(
       {
         type: 'flight-seat',
@@ -362,6 +365,12 @@ addEventListener('message', (e) => {
       },
       active.origin,
     )
+  } else if (
+    m?.type === 'yard-scenic' &&
+    m.exercise === active.id &&
+    typeof m.clear === 'boolean'
+  ) {
+    stage.classList.toggle('scenic', m.clear)
   } else if (
     m?.type === 'yard-preload' &&
     m.exercise === active.id &&

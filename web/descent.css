@@ -2986,3 +2986,38 @@
   #sw-landing .da-posts:has([data-air='factory']:not([hidden])) kbd { display:none; }
   #sw-landing .da-works-map { bottom: 31px; }
 }
+
+#sw-landing .da-instruments .da-circuit {
+  margin: 2px auto 4px;
+  min-height: 32px;
+  padding: 0 13px;
+  color: #d6f7ff;
+  border-color: #81cdda;
+  background: linear-gradient(104deg, #193748f5, #081c2af2);
+  font-size: 13px;
+  letter-spacing: .035em;
+  gap: 8px;
+}
+#sw-landing .da-instruments .da-circuit:hover {
+  background: #195064;
+}
+#sw-landing .da-circuit b {
+  font-weight: 500;
+}
+#sw-landing .da-circuit em:not(:empty) {
+  border-left: 1px solid #5e818d;
+  color: #ffdaa2;
+  padding-left: 9px;
+  font-style: normal;
+}
+#sw-landing .da-circuit em:empty {
+  display: none;
+}
+@media (max-height: 520px), (max-width: 650px) {
+  #sw-landing .da-instruments .da-circuit {
+    min-height: 26px;
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+}

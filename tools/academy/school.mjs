@@ -442,10 +442,34 @@ const courses = [
       '将交战指令设为「执法」。装填完成后，只有嫌犯、罪犯或法外舰会遭到拦截。友军与逃生舱受保护。',
     ],
   ],
+  [
+    'tidal',
+    '穿越珊瑚岬吊港',
+    '飞行',
+    '9–11 分钟',
+    '从曙光 III 的轨道进入大气。贴着海面穿过运矿桥，从炉塔旁拉起，在吊港的承重索之间盘旋，最后回到 A-01。全程约 41 公里。',
+    [
+      '点「引导进近」。等矶鹬在 A-01 上空悬停。按 0 坐进驾驶舱，也可以留在机外。',
+      '按 8 开始绕港。再按 8 暂停或继续，按 U 收起界面，按 X 可随时接管。完成八段巡航后自动悬停。',
+      '回到珊瑚岬，按 U 或 Esc 恢复界面。确认平台净空后按 F 着陆。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.
 const fields = new Map([
+  [
+    'tidal',
+    {
+      body: '曙光星系 III',
+      pad: 0,
+      code: 'A-01',
+      site: '珊瑚岬',
+      target: 0,
+      dusk: '恒星刚落到海面以下。认准海峡尽头的两排灯，越过桥腹，沿着铜色的吊索升到云层里。',
+      night: '桥下的冷白灯照亮水雾，机组的暖光从转轮间透出来。按 8 进入航线，跟着远处的吊舱穿过塔群。',
+    },
+  ],
   [
     'landfall',
     {

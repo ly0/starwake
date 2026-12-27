@@ -197,13 +197,31 @@
     )
   // A training brief sets the initial selection only. It never calls
   // launch, scan or return. Every completion bit comes from this orbit.
-  if (landing) s.trainingField = landing
+  if (landing) s.trainingField = course === 'tidal' ? { ...landing, tour: true } : landing
   const district = landing?.label
   let flightRoute = 0
   // The course observes pilot-only survey receipts. A button press, a visit
   // to a different platform or starting a scan does not grant a badge.
   function flightStatus() {
     const f = s.self.descent
+    if (course === 'tidal') {
+      if (!f || f.way !== landing.way) return '珊瑚岬 · 选择 A-01 引导进近'
+      if (f.phase === 'entry') return '正在下降 · 0 切换驾驶舱'
+      if (f.circuited) {
+        advance(2)
+        if (f.phase === 'ground' && f.distance < 48) advance(3)
+        return stage === 3 ? '已完成吊港巡航及着陆' : '已绕港一周 · 在 A-01 按 F 着陆'
+      }
+      if (f.circuit) {
+        advance(1)
+        return f.circuit < 0 ? '悬停观察 · 8 继续' : '吊港巡航 ' + f.circuit + ' / 8 · U 收起界面'
+      }
+      if ((f.phase === 'air' || f.phase === 'ground') && f.distance < 100) {
+        advance(1)
+        return 'A-01 · 按 8 开始巡航'
+      }
+      return '请回到 A-01 悬停 · 8 从头巡航'
+    }
     const { pad, target, sample } = landing
     const flag = 1 << (target - 3)
     const step = (route, line) => {
@@ -826,7 +844,13 @@
     }
     return ''
   }
+  let clear = false
   setInterval(() => {
+    const scenic = !!document.querySelector('#sw-landing[open].da-hidden')
+    if (scenic !== clear) {
+      clear = scenic
+      report('yard-scenic', { clear })
+    }
     if (!(authenticated && s.scene?.sector && s.self && s.brief && s.id === id && s.catalog)) return
     if (!started) {
       started = true

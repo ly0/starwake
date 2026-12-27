@@ -5,6 +5,7 @@ import * as T from 'three'
 import { flightMeshes } from './airformation.js'
 import { plateCoordinates, serviceMarks } from './tailcode.js'
 import { skidLinkage } from './skidlink.js'
+import { fitPressureShell } from './inlay.js'
 import { decode } from './keel.js'
 import { bowShock, shockGeometry } from './bowshock.js'
 import { submesh } from './rotors.js'
@@ -43,6 +44,7 @@ export function sandpiperMesh() {
         const [start, n] = part.light || part.steel
         triangles += n / 3
         const geometry = submesh(layers[+bright], start, n, pivot)
+        if (!bright && part.group === 'pressureHull') fitPressureShell(geometry)
         plateCoordinates(geometry, part.group)
         pieces.push({ name: part.group, bright, geometry })
       }

@@ -14,11 +14,16 @@ export function pilotHead() {
     panel,
     yaw = 0,
     pitch = 0,
-    power = 1
+    power = 1,
+    lift = 0,
+    lead = 0,
+    framed = false
   return {
     centre() {
       panel = mask = undefined
       yaw = pitch = 0
+      lift = lead = 0
+      framed = false
       power = 1
     },
     reading: () => !!panel,
@@ -27,7 +32,14 @@ export function pilotHead() {
       panel = value
     },
     turn(x, y) {
-      if (x || y) panel = undefined
+      if (x || y) {
+        panel = undefined
+        // Preserve exactly where the pilot is looking on takeover.
+        yaw += lead
+        pitch -= lift
+        lift = lead = 0
+        framed = true
+      }
       yaw = clamp(yaw + x / power, -1.94, 1.94)
       pitch = clamp(pitch + y / power, Math.min(-1.18, pitch), 1.08)
     },
@@ -35,7 +47,7 @@ export function pilotHead() {
       if (k !== 1) panel = undefined
       power = clamp(power / k, 0.84, 2.35)
     },
-    pose(cam, scale, s, contact, dt) {
+    pose(cam, scale, s, contact, dt = 0) {
       cam.rotation.set(s.pitch, -s.yaw, s.bank, 'YXZ')
       cam.position.copy(eye).multiplyScalar(scale).applyQuaternion(cam.quaternion)
       // Leave room below the panel for touch instruments in portrait.
@@ -52,7 +64,8 @@ export function pilotHead() {
       }
       if (contact) {
         // Find the line from the left seat, not the aircraft origin.
-        aim.set(contact.x, contact.y, contact.z)
+        aim
+          .set(contact.x, contact.y, contact.z)
           .sub(cam.position)
           .applyQuaternion(inverse.copy(cam.quaternion).invert())
         const flat = Math.hypot(aim.x, aim.z)
@@ -62,7 +75,7 @@ export function pilotHead() {
         const overhead = aim.y > flat * 3.7
         const bearing = overhead ? 0 : Math.atan2(aim.x, -aim.z)
         const depression = -Math.atan2(aim.y, flat)
-        const low = depression > (mask === 'LOW' ? 0.21 : 0.30)
+        const low = depression > (mask === 'LOW' ? 0.21 : 0.3)
         const aft = Math.abs(bearing) > (mask === 'AFT' ? 1.83 : 1.97)
         mask = contact.near ? 'NEAR' : low ? 'LOW' : aft ? 'AFT' : undefined
         contact.mask = mask
@@ -72,8 +85,16 @@ export function pilotHead() {
         yaw += (az - yaw) * rate
         pitch += (clamp(el - down, -1.67, 1.08) - pitch) * rate
       } else mask = undefined
-      cam.rotateY(-yaw)
-      cam.rotateX(-down - pitch)
+      // Lift the gaze off the instruments during inspection and lead
+      // a banking turn slightly. A look gesture takes priority until
+      // the player recentres, including while the controller is paused.
+      if (panel || contact) lift = lead = 0
+      const tour = !framed && !panel && !contact && !!s.circuit
+      const response = 1 - Math.exp(-3.8 * clamp(dt, 0, 0.28))
+      lift += ((tour ? 0.149 : 0) - lift) * response
+      lead += ((tour ? -0.252 * s.bank : 0) - lead) * response
+      cam.rotateY(-yaw - lead)
+      cam.rotateX(lift - down - pitch)
       // Keep the horizon and the primary display in view on short screens.
       // Use the regular perspective matrix so the terrain, shadows and
       // lighting compositor all see the same rays.
@@ -93,7 +114,7 @@ export function pilotStation(craft, radius) {
     active = false
   function prepare() {
     if (panel) return
-    panel = flightDeck(craft.node)
+    panel = flightDeck(craft.node, !!craft.joints)
     panel.visible(active)
   }
   function set(value) {

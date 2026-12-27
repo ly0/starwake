@@ -247,6 +247,7 @@ export function chaseCamera(c) {
   let extra = 0,
     offset = 0,
     overhead = 0,
+    passage = 0,
     standoff = 0
   function frame(state, focus, look, tilt, scale, aspect, dt, first) {
     const { at: a, height: h } = focus
@@ -266,16 +267,24 @@ export function chaseCamera(c) {
     // Crossfade the belly view into trail view over the take-off run.
     // A single threshold lets a gust at cruise toggle the entire camera.
     const overheadSpeed = 1 - smooth(((state.groundSpeed || 0) - 11) / 56)
-    const over = nearGround
+    // Keep the far span above the bow as the pilot eases out of the
+    // apron hover. The clearance solver remains authoritative on turns.
+    const touring = !!state.circuit
+    const launch = state.phase === 'air' && c.chart?.terminal && (c.chart.ports?.built & 1) &&
+      state.target === 0 && !state.auto && surfaceHeight >= 46 && surfaceHeight < 245 &&
+      rangeBearing(a, c.chart.sites[0].at, c.R).range < 116
+    const over = !touring && !launch && nearGround
       ? overheadSpeed * (1 - smooth((surfaceHeight - 131) / 194)) * smooth((surfaceHeight - 9) / 67)
       : 0
     overhead += (over - overhead) * adjust
     standoff += (park * (1 - overhead) - standoff) * adjust
     const beta = state.yaw + look + extra * (1 - overhead)
-    const slope = Math.max(-1.31, Math.min(1.547, mix(angle + offset, 1.229, overhead) + tilt))
+    passage += ((touring || launch ? 1 : 0) - passage) * (first ? 1 : 1 - Math.exp(-dt * 1.84))
+    const chase = mix(mix(angle + offset, 1.229, overhead), 0.103 - 0.6 * (state.pitch || 0), passage)
+    const slope = Math.max(-1.31, Math.min(1.547, chase + tilt))
     const framing = Math.min(2.26, Math.max(1, 0.95 / aspect))
-    const dist = (75 + through * 11 - standoff * 6 + overhead * 46) * scale * framing
-    const aim = dist * (mix(0.087, -0.103, overhead) - 0.069 * park - 0.058 * Math.min(1, framing - 1))
+    const dist = mix(75 + through * 11 - standoff * 6 + overhead * 46, 150, passage) * scale * framing
+    const aim = dist * (mix(mix(0.087, -0.103, overhead), 0.128, passage) - 0.069 * park - 0.058 * Math.min(1, framing - 1))
     return { beta, slope, dist, aim, approach }
   }
   return { frame, solve, reset }

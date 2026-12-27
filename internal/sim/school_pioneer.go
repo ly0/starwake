@@ -55,7 +55,7 @@ func (r *harborClass) pioneer() error {
 		}
 		r.now += landingBuildSeconds + 1
 	}
-	if r.syllabus.Course == "charter" {
+	if r.syllabus.Course == "charter" || r.syllabus.Course == "tidal" {
 		// Leave the extraction program running on the first real login.
 		r.now = max(r.now, time.Now().Unix()-4*3600-2)
 		// Include a private plot, not just an empty company. On a successful
@@ -64,6 +64,17 @@ func (r *harborClass) pioneer() error {
 		station := r.hub.district(0, planet).Stations[0]
 		if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "plantBuild", Mode: "kit", Ticket: station.ID, Planet: planet}); err != nil {
 			return err
+		}
+		if r.syllabus.Course == "tidal" {
+			// The flight opens in orbit. Build the same real terminal and
+			// start a line, leaving the entire piloting sequence to the player.
+			b, ok := bodyAt(0, planet)
+			if !ok {
+				return fmt.Errorf("missing tidal harbour")
+			}
+			r.syllabus.Stops[0].Landing = &surveyClass{Way: b.orbit(), Name: airChart(b).Name}
+			r.now += 4 * 3600
+			return nil
 		}
 		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}); err != nil {
 			return err

@@ -287,6 +287,7 @@ func (z *sector) groundOrder(e *nearFlight, c Command) string {
 		if _, ok := e.target(c.Value, z.biota); !ok {
 			return "该地点不可用"
 		}
+		e.stopCircuit()
 		e.Auto = false
 		e.Target = c.Value
 		e.guide(z.biota)
@@ -310,6 +311,7 @@ func (z *sector) groundOrder(e *nearFlight, c Command) string {
 		if chosen < 0 {
 			return "本地物种已经全部收录"
 		}
+		e.stopCircuit()
 		e.Auto = false
 		e.Target = chosen
 		e.guide(z.biota)
@@ -331,6 +333,8 @@ func (z *sector) groundOrder(e *nearFlight, c Command) string {
 		e.clearOrders()
 		e.leg("settle", e.At, e.Surface.Level+footHeight, max(16, int(math.Ceil(max(0., e.Skids)*.175))))
 		e.say("净空确认 · 放下起落架")
+	case "circuit":
+		return e.beginCircuit()
 	case "course":
 		if e.Auto {
 			e.armBrake()
@@ -385,7 +389,9 @@ func (z *sector) landingTick(p *pilot, frame uint64) {
 	}
 	switch e.Phase {
 	case "air", "orbit":
-		e.pilotage()
+		if !e.circuitTick() {
+			e.pilotage()
+		}
 	case "ground":
 		e.manualBoost(0, e.world.Air)
 	default:

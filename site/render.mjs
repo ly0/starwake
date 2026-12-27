@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从吊港的桥下穿过去</h2><p>穿过输送桥，在主塔下抬头看转轮。</p></div>${linkArrow(guide('tidal-472'),'去珊瑚岬穿桥')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在承重索之间绕港一周</h2><p>从海面到云层，在吊港承重索之间飞一圈。</p></div>${linkArrow(guide('bearing-473'),'开始绕港')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

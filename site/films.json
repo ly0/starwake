@@ -1170,6 +1170,16 @@
    "title": "三座门 · 从曙光到白鹿径",
    "w": 1920
   },
+  "docs/tidal-lift-473.mp4": {
+   "bytes": 281842495,
+   "duration": 149,
+   "file": "tidal-lift-473.mp4",
+   "h": 1080,
+   "release": "v0.473.0",
+   "sha256": "e536159e3753f50fc4ac4e2a5507e5699ee645cc94f1cc79eb4268a63ac563d0",
+   "title": "穿越珊瑚岬吊港",
+   "w": 1920
+  },
   "docs/towers.mp4": {
    "bytes": 32488992,
    "duration": 50.42,

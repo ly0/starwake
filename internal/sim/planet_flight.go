@@ -28,6 +28,8 @@ type groundTrack struct {
 	Phase  string     `json:"phase"`
 }
 type landerState struct {
+	Circuit   int  `json:"circuit,omitempty"`
+	Circuited bool `json:"circuited,omitempty"`
 	groundTrack
 	Ref         int64         `json:"ref"`
 	Tick        uint64        `json:"tick"`
@@ -78,6 +80,7 @@ type descentView struct {
 	Life    []wildTrack      `json:"life,omitempty"`
 }
 type nearFlight struct {
+	run          *cargoRun
 	construction bool
 	landerState
 	world                            *descentChart
@@ -97,6 +100,7 @@ func flightEase(x float64) float64    { return x * x * x * (x*(x*6-15) + 10) }
 func descentTime(dist float64) int    { return 19 + min(94, int(6*math.Log1p(dist/49000))) }
 func (e *nearFlight) say(text string) { e.Message = text; e.infoFor = 24 }
 func (e *nearFlight) clearOrders() {
+	e.stopCircuit()
 	e.keys, e.until = 0, 0
 	e.Auto, e.Recall, e.keep = false, false, false
 	e.mode = ""
@@ -399,6 +403,11 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 		e.stage("air")
 		if e.mode == "climb" {
 			e.rise()
+		} else if e.mode == "circuit" {
+			e.mode = ""
+			if why := e.beginCircuit(); why != "" {
+				e.say(why)
+			}
 		} else {
 			e.say("离地 · 已收起起落架")
 		}

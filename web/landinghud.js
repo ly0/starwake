@@ -36,6 +36,7 @@ import {
 const { PI, min, max, cos, sin, round, hypot, abs } = Math
 const tone = (k) =>
   k < 3 ? '#86e8fe' : k < 8 ? '#d7bbff' : k < 13 ? '#ffc174' : k < 19 ? '#93f3bd' : '#a5ebf9'
+const circuitNames = ['','出港货桥','主塔底部','精炼塔','环内通道','吊升塔顶','外侧下降','远侧货桥','返港']
 const trackable = (q) => q.phase === 'air' || q.phase === 'ground' || q.phase === 'orbit'
 
 export function deltaView(view, state, q) {
@@ -54,7 +55,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -419,6 +420,25 @@ export function landingHUD(box, plan) {
     if (text && value === node.lastChild && value?.nodeType === Node.TEXT_NODE) value.data = text
     else node.textContent = text
   }
+  const circuit = $('.da-circuit')
+  function showCircuit(s) {
+    const c = plan.chart
+    const near = !!(c.terminal && (c.ports?.built & 1)) &&
+      !s.auto && !s.recall && !s.reading && s.groundSpeed <= 6 && abs(s.vs || 0) <= 6 &&
+      ((s.phase === 'ground' && s.surface?.site === 0) || (s.phase === 'air' && s.skids >= 46)) &&
+      s.height <= c.sites[0].h + 251 && rangeBearing(s.at, c.sites[0].at, c.radius).range <= 115
+    const show = !!s.circuit || near
+    if (circuit.hidden === show) circuit.hidden = !show
+    if (!show) return
+    const leg = circuitNames[abs(s.circuit || 0)]
+    const title = s.circuit < 0 ? '继续巡航' : s.circuit > 0 ? '暂停巡航' : '绕港巡航'
+    const b = circuit.querySelector('b')
+    const note = circuit.lastElementChild
+    if (b.textContent !== title) b.textContent = title
+    if (note.textContent !== leg) note.textContent = leg
+    const tip = title + '　8　·　' + (leg ? leg + '　·　X 制动接管' : '约 8 分钟，穿桥绕塔后回到 A-01 上空')
+    if (circuit.title !== tip) circuit.title = tip
+  }
   const stations = $('.da-posts'),
     stops = stations.querySelectorAll('button:not([data-air=factory])'),
     factory = stations.querySelector('[data-air=factory]')
@@ -567,6 +587,7 @@ export function landingHUD(box, plan) {
     // in both fields. Announce ground clearance only with a surface survey.
     const surveyed = low && s.height <= 6000
     const park = s.phase === 'ground'
+    showCircuit(s)
     const yard = btn('yardcam')
     const viewing = roadside === 7 || roadside === 8
     const site = park ? plantAt(plan.chart,s.surface?.site) : 0
@@ -694,7 +715,7 @@ export function landingHUD(box, plan) {
         : range(s.range) + ' · 可扫描'
     put('capacity', sensor ? hint : '航段结束后恢复')
     nodes.get('capacity').classList.toggle('can-read', sensor && !s.err)
-    put('guidance', park ? '已着陆' : s.auto ? '航线引导' : '手动驾驶')
+    put('guidance', s.circuit ? (s.circuit < 0 ? '巡航暂停' : '绕港巡航') : park ? '已着陆' : s.auto ? '航线引导' : '手动驾驶')
     put(
       'landing',
       low
@@ -768,7 +789,9 @@ export function landingHUD(box, plan) {
     bar('.da-tally', progress)
     put(
       'tip',
-      park
+      s.circuit
+        ? '0 驾驶席　·　拖动环视　·　U 隐藏界面　·　X 接管'
+        : park
         ? marshal
           ? '1–4 选站　·　滚轮缩放　·　Home 返回舰船'
           : vehicle

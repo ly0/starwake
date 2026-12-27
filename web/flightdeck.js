@@ -1,10 +1,11 @@
 import * as T from 'three'
+import { installTrim } from './inlay.js'
 import { panelGuard } from './panelguard.js'
 import { instruments } from './deckmeters.js'
 
 // Local dimensions are in the baked airframe coordinates, before scaling.
 // The twin consoles share one batch of solid parts and one emissive atlas.
-export function flightDeck(node) {
+export function flightDeck(node, fitted = false) {
   const group = new T.Group()
   group.name = 'Sandpiper instruments'
   const metal = [],
@@ -98,11 +99,11 @@ export function flightDeck(node) {
       }
     }
     // Guard the centre stick and bevel the switch housing.
-    box(x, 0.702, -2.866, 0.148, 0.045, 0.056, black)
-    box(x, 0.723, -2.862, 0.128, 0.012, 0.057, grey)
+    box(x, 0.682, -2.866, 0.096, 0.045, 0.056, black)
+    box(x, 0.703, -2.862, 0.083, 0.012, 0.057, grey)
     for (const side of [-1, 1]) {
-      box(x + side * 0.054, 0.706, -2.837, 0.032, 0.028, 0.014, grey)
-      box(x + side * 0.054, 0.708, -2.828, 0.021, 0.012, 0.006, side < 0 ? orange : black)
+      box(x + side * 0.035, 0.686, -2.837, 0.021, 0.028, 0.014, grey)
+      box(x + side * 0.035, 0.688, -2.828, 0.014, 0.012, 0.006, side < 0 ? orange : black)
     }
     box(x, 0.537, -3.02, 0.636, 0.023, 0.046, grey)
     for (const i of [-1, 1]) box(x + i * 0.301, 0.537, -2.995, 0.018, 0.012, 0.003, orange)
@@ -188,6 +189,7 @@ export function flightDeck(node) {
   const meters = new T.Mesh(faces, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
   group.add(shell, meters)
   node.add(group)
+  const trim = fitted ? installTrim(group) : null
   const probe = new T.Raycaster()
   const pointOnScreen = new T.Vector2()
   let last = -Infinity,
@@ -204,7 +206,7 @@ export function flightDeck(node) {
       const hit = probe.intersectObject(meters, false)[0]
       if (!hit) return
       const cover = probe.intersectObject(shell, false)[0]
-      if (cover && cover.distance < hit.distance) return
+      if ((cover && cover.distance < hit.distance) || trim?.blocks(probe, hit.distance)) return
       return displays[Math.floor(hit.faceIndex / 2)]
     },
     update(state, t, contact, watching) {
@@ -224,6 +226,7 @@ export function flightDeck(node) {
       atlas.needsUpdate = true
     },
     dispose() {
+      trim?.close()
       group.removeFromParent()
       for (const mesh of group.children) {
         mesh.geometry.dispose()
