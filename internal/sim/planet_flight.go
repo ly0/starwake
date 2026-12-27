@@ -226,6 +226,14 @@ func (e *nearFlight) orbitalRoute() {
 	if e.Distance < arc*1.18 {
 		back = e.Yaw + math.Pi
 	}
+	// Re-enter through the clear approach under the outer loop. A
+	// straight descent over the far side can meet an inclined stay at
+	// 4-6 km even though the apron itself has full vertical clearance.
+	if f := e.world.terminal(); f != nil {
+		if d, _ := to.fix(e.world.Sites[0].At, e.world.Radius); d < 550 {
+			back = f.Bearing + math.Pi
+		}
+	}
 	top := to.offsetMeters(math.Sin(back)*arc, math.Cos(back)*arc, e.world.Radius)
 	d, _ := e.At.fix(top, e.world.Radius)
 	if d < 4300 {
@@ -245,6 +253,9 @@ func (e *nearFlight) rise() {
 		e.Height = floatOrbit
 		e.stage("orbit")
 		e.orbitalRoute()
+		return
+	}
+	if e.leaveTerminal() {
 		return
 	}
 	ticks := max(17, int(60*math.Sqrt((floatOrbit-e.Height)/floatOrbit)))
@@ -333,6 +344,11 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 	}
 	if e.Leg == e.Legs {
 		e.At, e.Height = e.to, e.goal
+	}
+	if c.terminalHit(last, old, e.At, e.Height) {
+		e.At, e.Height = last, old
+		e.holdClear()
+		return
 	}
 	e.VSpeed = (e.Height - old) / flightStep
 	length, _ := last.fix(e.At, c.Radius)

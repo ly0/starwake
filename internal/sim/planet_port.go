@@ -422,6 +422,9 @@ func (z *sector) syncStations(p *pilot, e *nearFlight, now int64) {
 		return
 	}
 	e.construction = updated.pendingRoof(c, e)
+	if c.terminal() == nil && updated.terminalHit(e.At, e.Height-32, e.At, e.Height+92) {
+		e.construction = true
+	}
 	for i, b := range c.Sites {
 		if !c.industrial(i) && updated.industrial(i) && e.Height < b.H+26 {
 			for _, roof := range worksRoofs {

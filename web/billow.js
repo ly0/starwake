@@ -50,9 +50,14 @@ export function underHorizon(look, cam, height, radius) {
 // March only the smooth atmospheric field at reduced resolution. The
 // final depth test against the terrain, trees and wings still runs at
 // the physical resolution of the view. No colour history crosses a turn.
-export function cloudPass(veil, cloud, uniforms, ridge) {
+export function cloudPass(veil, cloud, uniforms, ridge, terminal) {
   const volume = !!uniforms.hasCells.value
   const layer = new T.Scene()
+  if (terminal) {
+    cloud.material.defines.HARBOUR_DEPTH = 1
+    cloud.material.uniforms.harbourDepth = { value: null }
+    cloud.material.uniforms.clipHarbour = { value: false }
+  }
   let profile
   if (volume && ridge) {
     profile = new T.DataTexture(new Float32Array(4 * bins), bins, 4, T.RedFormat, T.FloatType)
@@ -113,7 +118,11 @@ export function cloudPass(veil, cloud, uniforms, ridge) {
     face.frustumCulled = false
     layer.add(face)
   }
-  function paint(gl, cam, fine) {
+  function paint(gl, cam, fine, opaque) {
+    if (terminal) {
+      cloud.material.uniforms.harbourDepth.value = opaque || null
+      cloud.material.uniforms.clipHarbour.value = !!opaque
+    }
     if (
       !cloud.visible ||
       underHorizon(uniforms.lookRay.value, cam.position, uniforms.heightEye.value, uniforms.worldR.value)

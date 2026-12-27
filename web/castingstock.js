@@ -1,0 +1,54 @@
+// Shared binary format written by tools/ship/castings.py. Positions are
+// normalised per axis. The fifth byte stores the finish independently
+// of the colour and baked ambient occlusion of each vertex.
+export function unpackCastings(data, limits) {
+  const view = new DataView(data)
+  const ushort = (i) => view.getUint16(i, true)
+  const uint = (i) => view.getUint32(i, true)
+  const require = (ok) => {
+    if (!ok) throw Error('Invalid port casting')
+  }
+  require(view.getUint32(0) === 0x53574350 && ushort(4) === 1 && ushort(6) === Object.keys(limits).length)
+  const stock = new Map()
+  const decode = new TextDecoder()
+  const linear = Array.from({ length: 256 }, (_, i) => Math.round(255 * (i / 255) ** 2.2))
+  let p = 8
+  for (let k = 0; k < ushort(6); k++) {
+    const key = decode.decode(new Uint8Array(data, p, 16)).replace(/\0+$/, '')
+    const count = uint(p + 16),
+      size = uint(p + 20)
+    require(
+      Object.hasOwn(limits, key) &&
+        !stock.has(key) &&
+        count > 0 &&
+        count < 65536 &&
+        size > 0 &&
+        size % 3 === 0,
+    )
+    const scale = [24, 28, 32].map((n) => view.getFloat32(p + n, true) / 32760)
+    require(scale.every((v) => v > 0 && v < 0.01))
+    p += 36
+    require(p + 16 * count + 2 * size <= view.byteLength)
+    const pos = new Float32Array(3 * count),
+      nrm = new Int8Array(3 * count),
+      col = new Uint8Array(3 * count)
+    const code = new Float32Array(2 * count)
+    for (let j = 0; j < count; j++, p += 16) {
+      const occlusion = view.getUint8(p + 12) / 255
+      const mode = view.getUint8(p + 13)
+      require(mode <= 4)
+      for (let d = 0; d < 3; d++) {
+        pos[3 * j + d] = view.getInt16(p + 2 * d, true) * scale[d]
+        nrm[3 * j + d] = view.getInt8(p + 6 + d)
+        col[3 * j + d] = Math.round(linear[view.getUint8(p + 9 + d)] * (mode >= 2 ? 1 : occlusion))
+      }
+      code[2 * j] = mode
+    }
+    const index = new Uint16Array(data, p, size)
+    require(index.every((i) => i < count))
+    p += 2 * size
+    stock.set(key, { pos, nrm, col, code, index })
+  }
+  require(p === data.byteLength)
+  return stock
+}

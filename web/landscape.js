@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { nearbyBuilding } from './fieldnames.js'
+import { liftPort } from './liftport.js'
 import { buildPlots, plotCamera } from './fieldplant.js'
 import { plantAt, yardPose } from './factorymark.js'
 import { canopyRain } from './panewater.js'
@@ -207,7 +208,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (shelf) U.shelfView = shelf
   const reef = livingReef(c, ring.surface?.material.uniforms, gl)
   if (reef) scene.add(reef.root)
-  const clouds = cloudPass(veil, backdrop.cloud, U, ring.ridge)
+  const clouds = cloudPass(veil, backdrop.cloud, U, ring.ridge, chart.terminal)
   if ((c.channels || shelf) && ring.surface) land.waterTable(ring.surface.material.uniforms)
   const falls = outfall(c, U, ring.shade, chartMatrix, ring.surface)
   const spray = bowWaves(c, ring.surface?.currentMap, U, ring.shade, chartMatrix)
@@ -219,6 +220,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (station) scene.add(station.root)
   const facilities=buildPlots(c,chartMatrix)
   scene.add(facilities.root)
+  const terminal = liftPort(c, chartMatrix, gl, ring.shade?.uniforms)
+  if(terminal)scene.add(terminal.root,terminal.hearth)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
   const light = new T.DirectionalLight(0xffedda, 3.07)
@@ -232,7 +235,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
   const craft = sandpiper(hull, chart, assets.grain, station?.wash, U)
-  ring.shade?.track(light, craft.node, land)
+  ring.shade?.track(light, craft.node, land, terminal)
   const probe = c.solid ? corePulse(c, craft, land) : null
   if (probe) scene.add(probe.mesh)
   const effects = airglow(c, craft, fleet, U)
@@ -385,6 +388,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const surface = () =>
       Promise.all([
         ring.shade?.prepare(gl),
+        terminal?.ready(),
         habitats?.prepare(gl, cam, scene, ring.shade),
         // A late ground survey can miss the warm-up window on rejoin.
         // The petal program needs no terrain data or colour capture.
@@ -722,6 +726,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw, state)
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
+    terminal?.place(a,h)
+    terminal?.chase(follow||options.camera||optic||roadside||seated ? null : cam.position,dt,first)
     target.set(0, aim, 0)
     // Land animals can walk through the orbit while the player turns.
     // Pose the neighbours once, before choosing the final eye height.
@@ -958,6 +964,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (!watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     facilities.update(a,h,t,cam.zoom)
+    terminal?.update(h, t, cam.zoom, skyLevel * (1 - .72 * cover), cam, day, options.planetTime)
     rain?.headlights(station, ring.apron, cam.position)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
@@ -993,7 +1000,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const sprayVisible = spray?.update(a, h, cam, canvas.height, t)
     const writeWater = !!(
       ring.surface &&
-      (fallsVisible || sprayVisible || ((rain?.root.visible || spread.jetCount.value > 0) && !follow))
+      (terminal?.lighting() || fallsVisible || sprayVisible || ((rain?.root.visible || spread.jetCount.value > 0) && !follow))
     )
     const depth = writeWater && ring.surface.material.depthWrite
     try {
@@ -1010,7 +1017,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       lights?.update(gl)
       gl.render(sky, cam)
       ring.draw(gl, scene, cam)
-      clouds.paint(gl, cam, fine)
+      clouds.paint(gl, cam, fine, terminal?.opaque(h, fine))
+      terminal?.scattering(cam, t, day)
       // Keep near drops over the distant clouds while testing the ground and water depth.
       if (fallsVisible) gl.render(falls.scene, cam)
       if (sprayVisible) gl.render(spray.scene, cam)
@@ -1096,6 +1104,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       probe?.dispose()
       effects.dispose()
       facilities.dispose()
+      terminal?.dispose()
       station?.dispose()
       land.dispose()
       reef?.dispose()

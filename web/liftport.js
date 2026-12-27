@@ -1,0 +1,357 @@
+import * as T from 'three'
+import { rangeBearing } from './geodesy.js'
+import { dockMist } from './yardmist.js'
+import { floodlights } from './docklight.js'
+import { machineShop } from './trunnions.js'
+import { foundryPaint } from './foundrypaint.js'
+import { processHeat } from './processheat.js'
+import { assembleTerminal } from './foundry.js'
+
+// The same structural meshes feed the kilometre-scale terrain depth pass.
+// Omit moving cargo and small fittings from this cached pass. They still
+// participate in the local sun shadow map with the aircraft.
+function skyline(objects) {
+  const frame = { value: new T.Matrix4() },
+    scene = new T.Scene()
+  const mat = new T.ShaderMaterial({
+    uniforms: { terminalLight: frame },
+    side: T.DoubleSide,
+    colorWrite: false,
+    vertexShader: `
+      uniform mat4 terminalLight;
+      void main(){gl_Position=terminalLight*instanceMatrix*vec4(position,1.);}
+    `,
+    fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
+  })
+  for (const m of objects) {
+    const copy = new T.InstancedMesh(m.geometry, mat, m.count)
+    copy.instanceMatrix.copy(m.instanceMatrix)
+    copy.frustumCulled = false
+    scene.add(copy)
+  }
+  return {
+    draw(gl, eye, light, model) {
+      frame.value.multiplyMatrices(light, model)
+      gl.render(scene, eye)
+    },
+    dispose() {
+      for (const mesh of scene.children) mesh.dispose()
+      mat.dispose()
+    },
+  }
+}
+
+function beacons(marks) {
+  const geo = new T.BufferGeometry()
+  geo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      marks.flatMap((m) => m.at.toArray()),
+      3,
+    ),
+  )
+  geo.setAttribute(
+    'tint',
+    new T.Float32BufferAttribute(
+      marks.flatMap((m) => m.color.toArray()),
+      3,
+    ),
+  )
+  geo.setAttribute(
+    'radius',
+    new T.Float32BufferAttribute(
+      marks.map((m) => m.size),
+      1,
+    ),
+  )
+  const sun = { value: 1 }
+  const mat = new T.ShaderMaterial({
+    uniforms: { sun },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 tint;
+      attribute float radius;
+      varying vec3 lamp;
+      void main(){
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        float d=length(v.xyz);
+        gl_Position=projectionMatrix*v;
+        gl_PointSize=clamp(470.*radius*projectionMatrix[1][1]/max(d,20.),4.,116.);
+        lamp=tint*(1.-smoothstep(1400.,6800.,d));
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec3 lamp;
+      uniform float sun;
+      void main(){
+        #include <logdepthbuf_fragment>
+        vec2 p=gl_PointCoord*2.-1.;
+        float falloff=exp(-4.*dot(p,p));
+        gl_FragColor=vec4(lamp,(.27-.14*sun)*falloff+exp(-138.*dot(p,p)));
+      }`,
+  })
+  const mesh = new T.Points(geo, mat)
+  return {
+    mesh,
+    sun,
+    dispose() {
+      geo.dispose()
+      mat.dispose()
+    },
+  }
+}
+
+function freight(rows, material) {
+  const count = rows.reduce((n, r) => n + (r.rope ? 9 : 4), 2)
+  const shape = new T.BoxGeometry(1, 1, 1)
+  const plate = new T.InstancedBufferAttribute(new Float32Array(count * 4 * 2), 2)
+  shape.setAttribute('plate', plate)
+  const mesh = new T.InstancedMesh(shape, material, 4 * count)
+  mesh.name = 'Ore trains and climbing cages'
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.frustumCulled = false
+  mesh.castShadow = mesh.receiveShadow = true
+  const local = new T.Matrix4(),
+    m = new T.Matrix4(),
+    color = new T.Color(),
+    tmp = new T.Matrix4()
+  let index = 0
+  function cargo(colour, x, y, z, w, h, d, code) {
+    mesh.setMatrixAt(index, m.multiplyMatrices(local, tmp.makeScale(w, h, d).setPosition(x, y, z)))
+    if (!painted) {
+      mesh.setColorAt(index, color.set(colour))
+      plate.setXY(index, code, 0)
+    }
+    index++
+  }
+  let painted = false
+  function update(t, travel) {
+    index = 0
+    for (const { matrix, w, h, d, rope } of rows) {
+      if (rope) {
+        for (const s of [-1, 1]) {
+          const x = 0.5 + 0.5 * Math.sin(0.021 * t + s * 1.26 + matrix.elements[12] * 0.002)
+          local.multiplyMatrices(matrix, tmp.makeTranslation((x - 0.5) * (w - 179), 0, s * 0.183 * d))
+          cargo(0x494e51, 0, 14, 0, 137, 9, 33, 0)
+          cargo(0x949d9c, 0, 16, 0, 141, 4, 35, 0)
+          for (let j = -1; j <= 1; j++) {
+            cargo(0x19252c, j * 42, -1, 0, 41, 22, 32, 1)
+            cargo(j === 0 ? 0xa84f21 : 0x7a8689, j * 42, -14, 0, 39, 8, 33, 0)
+            cargo(0x291f1a, j * 42, -18, 0, 42, 3, 26, 0)
+            cargo(0xffc06a, j * 42, -8, s * 16.6, 23, 1.5, 1.5, 2)
+          }
+          for (const dir of [-1, 1]) {
+            cargo(0x383e42, dir * 65, 6, 0, 6, 18, 35, 0)
+            cargo(dir === s ? 0xa7e6ff : 0xff6222, dir * 69, 6, 0, 2, 3, 31, 2)
+          }
+        }
+        continue
+      }
+      for (let j = 0; j < 4; j++) {
+        const x = ((j * 0.25 + (travel * 34) / w) % 1) - 0.5
+        local.multiplyMatrices(matrix, tmp.makeTranslation(x * (w - 96), h * 0.32, 0))
+        cargo(0x222c32, 0, 0, 0, 94, 8, d * 0.27, 0)
+        cargo(j % 2 ? 0xc3ba9c : 0xc05926, 0, 11, 0, 79, 16, d * 0.226, 0)
+        cargo(0x334952, 26, 12, 0, 11, 20, d * 0.24, 1)
+        cargo(0xffc36a, 45, 6, 0, 4, 6, d * 0.205, 2)
+      }
+    }
+    for (const side of [-1, 1]) {
+      const y = 3500 + ((((side * t * 83) % 8500) + 8500) % 8500)
+      local.makeTranslation(0, y, -3260)
+      cargo(0x34445a, 0, 0, 0, 117, 175, 89, 1)
+      cargo(0xd3cec2, 0, 22, 0, 120, 74, 104, 0)
+      cargo(0xdd5822, 0, 67, 0, 121, 19, 105, 0)
+      cargo(0xffb553, 0, -72, 0, 123, 9, 108, 2)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+    painted = true
+  }
+  return {
+    mesh,
+    update,
+    dispose() {
+      shape.dispose()
+      mesh.dispose()
+    },
+  }
+}
+
+// A cable or inclined shore can be behind the pilot and in front of
+// the chase camera. Cast the camera boom into the same oriented boxes
+// as the server. Contract on contact, then ease out after clearing.
+export function boomGuard(plan) {
+  const blocks = plan.parts.map(({ center, size, turn = 0, lean = 0, round }) => {
+    const inverse = new T.Matrix4().makeRotationFromEuler(new T.Euler(0, turn, lean, 'YZX'))
+    inverse.setPosition(...center).invert()
+    const half = new T.Vector3().fromArray(size).multiplyScalar(0.5).addScalar(1.75)
+    return { inverse, limit: new T.Box3(half.clone().negate(), half), round }
+  })
+  const model = new T.Matrix4(),
+    loc = new T.Ray(),
+    bound = new T.Ray()
+  const hit = new T.Vector3()
+  let previous = Infinity
+  return (position, matrix, dt, cut) => {
+    if (!matrix || !position) {
+      previous = Infinity
+      return
+    }
+    const length = position.length()
+    if (length < 1) return
+    loc.origin.set(0, 0, 0)
+    loc.direction.copy(position).normalize()
+    loc.applyMatrix4(model.copy(matrix).invert())
+    let max = length
+    for (const { inverse, limit, round } of blocks) {
+      bound.copy(loc).applyMatrix4(inverse)
+      if (!bound.intersectBox(limit, hit)) continue
+      if (round) {
+        const p = bound.origin,
+          v = bound.direction
+        const r = limit.max.x
+        const g = p.x * p.x + p.z * p.z - r * r
+        const u = v.x * v.x + v.z * v.z
+        if (u < 1e-14) {
+          if (g > 0) continue
+        } else {
+          const b = p.x * v.x + p.z * v.z
+          const delta = b * b - u * g
+          if (delta < 0) continue
+          const t = (-b - Math.sqrt(delta)) / u
+          if (t > bound.origin.distanceTo(hit)) bound.at(t, hit)
+          if (Math.abs(hit.y) > limit.max.y + 1e-5 || Math.hypot(hit.x, hit.z) > r + 1e-5) continue
+        }
+      }
+      max = Math.min(max, bound.origin.distanceTo(hit))
+    }
+    if (!cut) max = Math.min(max, previous + dt * Math.max(64, length * 1.24))
+    position.multiplyScalar(max / length)
+    previous = max
+  }
+}
+
+export function liftPort(c, chartMatrix, renderer, shadow) {
+  const plan = c.chart.terminal
+  if (!plan || !c.chart.ports) return null
+  const root = new T.Group(),
+    placement = new T.Matrix4()
+  root.name = 'A-01 / Tidal lift'
+  root.visible = false
+  root.matrixAutoUpdate = false
+  placement.makeRotationY(-plan.bearing).setPosition(0, plan.datum, 0)
+  const guard = boomGuard(plan)
+  let paint,
+    work,
+    fittings,
+    silhouette,
+    traffic,
+    bulbs,
+    vapour,
+    marine,
+    density = 0,
+    spin = 0,
+    travel = 0,
+    then,
+    distance
+  const hearth = new T.PointLight(0xff7e38, 0, 1240, 2)
+  hearth.position.set(0, 827, -3260)
+  function build() {
+    paint = foundryPaint()
+    work = assembleTerminal(plan, paint.mat)
+    silhouette = skyline(work.cast)
+    traffic = freight(work.carriers, paint.mat)
+    bulbs = beacons(work.marks)
+    vapour = processHeat(plan, paint.shared, c.chart.air)
+    paint.shared.yardFlux.value = floodlights(work.marks, work.fixtures, work.carriers)
+    marine = dockMist(renderer, shadow, vapour.gas, c.chart.air, paint.shared.yardFlux)
+    root.add(work.root, traffic.mesh, bulbs.mesh, vapour.root)
+    fittings = machineShop(c, paint.mat, root)
+  }
+  const enabled = () => !!(c.chart.ports?.built & 1)
+  if (enabled()) build()
+  return {
+    root,
+    hearth,
+    ready: () => fittings?.ready,
+    lighting: () => root.visible && !!marine && distance < 14400,
+    place(at, h) {
+      distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
+      root.visible = enabled() && distance < 42000 && h < 64000
+      if (!root.visible) {
+        then = undefined
+        hearth.intensity = 0
+        return
+      }
+      if (!work) build()
+      chartMatrix(root.matrix, c, at, c.chart.sites[0].at, h).multiply(placement)
+      root.matrixWorldNeedsUpdate = true
+      hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
+    },
+    chase(position, dt, cut) {
+      guard(position, root.visible && distance < 13400 ? root.matrix : null, dt, cut)
+    },
+    update(h, t, zoom, sun, cam, day, clock = t) {
+      if (!root.visible) return
+      const load = c.chart.ports.mills?.[0] || 0
+      paint.shared.keyDir.value.copy(day)
+      paint.shared.millSun.value = bulbs.sun.value = sun
+      paint.shared.millLoad.value = load & 8192 ? 1 : 0
+      paint.shared.millFire.value = load & 4096 ? 0.89 + 0.08 * Math.sin(t * 4.7) : load & 8192 ? 0.19 : 0
+      hearth.intensity = paint.shared.millFire.value * 203000
+      for (const mesh of work.near) mesh.visible = Math.hypot(distance, h) < 9000 * zoom
+      const local = paint.shared.localNormal.value
+      local.setFromMatrix4(root.matrix).transpose()
+      work.bays.update(root.matrix, cam)
+      fittings.update(work.bays, zoom, clock)
+      const dt = then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
+      if (load & 8192) spin += dt * 0.131
+      if (load & 2048) travel += dt
+      then = t
+      work.flywheel.rotation.y = spin
+      const range = Math.hypot(
+        root.matrix.elements[12] - 3260 * root.matrix.elements[8],
+        h - 810,
+        root.matrix.elements[14] - 3260 * root.matrix.elements[10],
+      )
+      vapour.update(t, range)
+      traffic.update(t, travel)
+    },
+    opaque(h, fine) {
+      density = 0
+      if (!root.visible || !marine) return
+      const r = Math.hypot(
+        root.matrix.elements[12] - 3260 * root.matrix.elements[8],
+        root.matrix.elements[14] - 3260 * root.matrix.elements[10],
+      )
+      const amount =
+        (1 - T.MathUtils.smoothstep(r, 7210, 13500)) * (1 - T.MathUtils.smoothstep(h, 5300, 10700))
+      const depth = marine.opaque(amount, fine)
+      if (depth) density = amount
+      return depth
+    },
+    scattering(cam, t, day) {
+      if (density) marine.draw(cam, root, t, day, paint.shared, density)
+    },
+    project(gl, eye, frame) {
+      if (root.visible) silhouette.draw(gl, eye, frame, root.matrix)
+    },
+    dispose() {
+      silhouette?.dispose()
+      traffic?.dispose()
+      bulbs?.dispose()
+      marine?.dispose()
+      vapour?.dispose()
+      work?.dispose()
+      fittings?.dispose()
+      paint?.dispose()
+      hearth.dispose()
+    },
+  }
+}

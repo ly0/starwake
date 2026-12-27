@@ -173,6 +173,10 @@ float vapour(vec3 q,float h,vec3 detail,float rain){
   float hooks=mix(.5,weatherNoise(q*8.21+grains+rim),detail.z);
   return base*top*smoothstep(.466,.653,coarse*.777+.126*rim+.066*grains+.031*hooks-cut);
 }
+#ifdef HARBOUR_DEPTH
+uniform highp sampler2D harbourDepth;
+uniform bool clipHarbour;
+#endif
 void main(){
   gl_FragColor=vec4(0.);
   gl_FragDepth=1.;
@@ -190,6 +194,16 @@ void main(){
   float stretch=smoothstep(4500.,73000.,heightEye);
   float limit=mix(67000.,246000.,stretch);
   end=min(end,limit);
+  #ifdef HARBOUR_DEPTH
+    // A pier can pass through the centre of the cloud deck. Stop at
+    // the metal along this ray. Using the depth of the cloud base for
+    // the whole column would paint the far side across the near cables.
+    if(clipHarbour){
+      float z=texture2D(harbourDepth,windowXY*.5+.5).r;
+      float stop=exp2(z*log2(460001.))-1.;
+      end=min(end,stop/max(.001,-(viewMatrix*vec4(ray,0.)).z));
+    }
+  #endif
   if(begin>=end)return;
   #ifdef RIDGE_LINE
     if(behindHill(toGround*ray))return;

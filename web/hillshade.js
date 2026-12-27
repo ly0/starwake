@@ -259,7 +259,11 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
       mesh.frustumCulled = false
       terrain.add(mesh)
     }
-  const ridge = ridgePass(map, terrain, eye, shared, drawSun)
+  let terminal, casting=false
+  const ridge = ridgePass(map, terrain, eye, shared, (gl, scene, camera, matrix)=>{
+    drawSun(gl,scene,camera,matrix)
+    if(casting)terminal.project(gl,camera,frame)
+  })
   function attach(m) {
     if (!m || ready.has(m) || (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial)) return
     ready.add(m)
@@ -301,10 +305,15 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     }
     ground.value.multiplyMatrices(frame, source.matrix)
     daylight.hillView.value.multiplyMatrices(frame, cam.matrixWorld)
+    if(casting!==!!terminal?.root.visible){
+      casting=!!terminal?.root.visible
+      ridge.forget()
+    }
     ridge.draw(gl, ground.value)
   }
   return {
-    track(light, ship, land) {
+    track(light, ship, land, port) {
+      terminal=port
       if (land?.lithics) lithic = lithicShade(land, c.R, sun, ridgeMatrix)
       flight = flightShadows(sun, c.R, light, ship)
     },

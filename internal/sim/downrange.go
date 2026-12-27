@@ -52,6 +52,7 @@ type fieldPoint struct {
 	H  float64    `json:"h"`
 }
 type descentChart struct {
+	Terminal  *terminalFrame    `json:"terminal,omitempty"`
 	Buildings []surfaceBuilding `json:"buildings,omitempty"`
 	parcels   *surfaceDistrict
 	Ports     *landingPermit `json:"ports,omitempty"`

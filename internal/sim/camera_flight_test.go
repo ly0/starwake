@@ -19,6 +19,7 @@ func exportCameraPasses(t *testing.T, path, scene string) {
 		"lava":        {0, 10, 0, 12},
 		"ice":         {0, 5, 0, 12},
 		"ocean":       {0, 3, 0, 12},
+		"terminal":    {0, 3, 0, 1},
 		"rock":        {0, 2, 0, 12},
 		"valley":      {1, 6, 1, 12},
 		"coast":       {1, 6, 2, 12},
@@ -39,6 +40,10 @@ func exportCameraPasses(t *testing.T, path, scene string) {
 	if !c.solid() || field.pad >= len(c.Sites) {
 		t.Fatalf("missing landing field for %q", scene)
 	}
+	if scene == "terminal" {
+		c.Terminal = freightTerminal(c)
+		c.Ports = &landingPermit{Built: 1, Open: 1, Mills: [3]uint16{1<<13 | 1<<10 | 1<<11 | 1<<12 | 341}}
+	}
 	start := c.Sites[field.pad].At
 	_, level, _ := c.floor(start)
 	z := &sector{}
@@ -48,6 +53,9 @@ func exportCameraPasses(t *testing.T, path, scene string) {
 			e := &nearFlight{world: c}
 			e.At, e.Height = start, level+footHeight+86
 			e.Yaw = 2 * math.Pi * float64(heading) / float64(field.bearings)
+			if scene == "terminal" {
+				e.Yaw = c.Terminal.Bearing
+			}
 			e.Phase, e.Tick, e.Tilt = "air", 300, 1
 			z.landingRadio(e)
 			trail := []landerState{e.landerState}

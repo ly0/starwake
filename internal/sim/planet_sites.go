@@ -183,6 +183,15 @@ func (b *surfaceDistrict) foundation(c *descentChart, p *parcelAddress) bool {
 				hi = max(hi, f.H+f.Rise)
 			}
 		})
+		// Reserve the footing before concrete arrives. Do not move a
+		// legacy plot on each subsequent change of ownership or access.
+		if f := c.Terminal; f != nil {
+			p0 := f.local(c, at, hi-4)
+			p1 := f.local(c, at, hi+buildingRise+165)
+			if f.sweep(p0, p1, buildingRadius+flightSpan) < 1 {
+				continue
+			}
+		}
 		rank := hi - lo + .065*float64(k)
 		if rank < best {
 			best = rank

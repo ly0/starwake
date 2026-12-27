@@ -64,6 +64,7 @@ func (z *sector) landingZone(p *pilot, c Command) (*descentChart, string) {
 	// pilots. Archive lookups only need the lightweight orbital survey.
 	if z.flightMap == nil || z.flightMap.Body != b.Index || z.flightMap.Realm != b.Realm {
 		z.flightMap = flightChart(b)
+		z.flightMap.Terminal = freightTerminal(z.flightMap)
 	}
 	if e := p.nearFlight; e != nil && e.world != nil && e.world.key() == z.flightMap.key() {
 		return e.world, ""
@@ -94,6 +95,11 @@ func (z *sector) newDescent(p *pilot, c *descentChart, save *flightSave, now int
 		e.At, e.Yaw, e.Heat, e.Target, e.Mark = save.At, save.Yaw, save.Heat, save.Target, save.Mark
 		e.Hot = e.Heat >= 100
 		e.Height = save.Height
+		// A new pier could have gone up around a disconnected pilot.
+		if c.terminalHit(e.At, e.Height, e.At, e.Height) {
+			e.At = c.Sites[0].At
+			e.Height = c.Sites[0].H + 148
+		}
 		// Never replay a held key or a half-completed scan, and never jump
 		// a new ship onto another pilot's legs during a reconnect.
 		if !c.solid() || e.Height > 13000 {

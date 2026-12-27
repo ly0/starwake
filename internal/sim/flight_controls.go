@@ -71,8 +71,11 @@ func (z *sector) landingRadio(e *nearFlight) {
 	}
 	c := e.world
 	v := c.surveyLanding(e.At, e.Yaw)
+	if c.terminalHit(e.At, v.Level, e.At, max(v.Level+255, e.Height)) {
+		v.Block = "吊港设备区 · 请在支脚和吊梁外着陆"
+	}
 	if e.construction {
-		v.Block = "新登陆站启用 · 请先爬升至工地上空 100 米"
+		v.Block = "新登陆站启用 · 请先爬升或飞离施工带"
 	}
 	if z.fieldBusy(e) {
 		v.Block = "另一艘登陆舰占用着陆区"
@@ -332,8 +335,14 @@ func (e *nearFlight) pilotage() {
 				east, north, e.GroundSpeed = 0, 0, 0
 			}
 		}
+		e.approachSteel(&east, &north, low)
+		old, alt, heading := e.At, e.Height, e.Yaw
 		e.displace(east*flightStep, north*flightStep)
 		e.Height = max(min(low, e.Height+12), min(13000., e.Height+e.VSpeed*flightStep))
+		if c.terminalHit(old, alt, e.At, e.Height) {
+			e.At, e.Height, e.Yaw = old, alt, heading
+			e.holdClear()
+		}
 		e.Tilt += (1 - coastBlend((math.Abs(e.Speed)-40)/181) - e.Tilt) * .3
 		e.Gear = max(0., e.Gear-.14)
 		e.Lift = min(1., max(.064, e.Tilt*(.46+.011*c.Gravity+e.VSpeed*.004)))

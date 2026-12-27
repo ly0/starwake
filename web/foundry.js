@@ -1,157 +1,676 @@
-import { shipArt, shipModel } from './shipkeys.js'
-import { lightStage } from './showlight.js'
-import { description } from './loftframe.js'
-import { forgeStops } from './forgecamera.js'
-import { harborPlates } from './portcast.js'
-import { practiceHref, academyHref, courseFit, metre } from './millcourse.js'
+// The large pieces are enveloped by the authoritative terminal plan.
+// Every module has a local basis, so a span, a sloping shore and a fin
+// can share the same stock of beams, pipes, plates and inspection lights.
+import * as T from 'three'
+import { shipways } from './shipway.js'
+import { headworks } from './headworks.js'
+import { bayBatches } from './baybatches.js'
 
-const $ = (id) => document.getElementById(id)
-const seats = Array.from(document.querySelectorAll('[data-seat]'))
-const tools = Array.from($('tools').querySelectorAll('button'))
-const choose = (b, yes) => b.setAttribute('aria-pressed', String(yes))
-const mode = location.hash.slice(1).split('/')
-let miner = mode[1] === 'miner',
-  feed = mode[2],
-  ship,
-  roster,
-  stage,
-  ticket = 0,
-  chart,
-  catalog,
-  detail = false
-const canvas = $('preview'),
-  status = $('status')
-function selectTask() {
-  const spec = courseFit(chart, ship.id)
-  const source = spec.feeds.find((x) => x.key === feed) || spec.feeds[0]
-  feed = source.key
-  for (const button of seats) choose(button, miner === (button.dataset.seat === 'miner'))
-  $('craft').textContent = ship.name + ' · ' + ship.code
-  $('cycle').textContent = spec.core.stats.cycleMS / 1000 + ' s'
-  $('reach').textContent = metre(spec.reach)
-  const menu = $('feeds')
-  if (menu.dataset.hull !== ship.code) {
-    menu.dataset.hull = ship.code
-    menu.replaceChildren(
-      ...spec.feeds.map((item) => {
-        const b = document.createElement('button')
-        b.dataset.feed = item.key
-        b.textContent = item.label
-        b.onclick = () => {
-          feed = item.key
-          selectTask()
-        }
-        return b
-      }),
+const navy = 0x354046,
+  charcoal = 0x151d25,
+  blue = 0x53616a,
+  steel = 0x697479,
+  pewter = 0x919e9d
+const shell = 0xbabdb7,
+  bone = 0xe3decb,
+  red = 0x824831,
+  clay = 0xa46742,
+  gold = 0xb18c5c
+const aqua = 0x96cbdc,
+  amber = 0xffcb84,
+  heat = 0xff6b20,
+  white = 0xc8edff
+const two = Math.PI * 2,
+  half = Math.PI * 0.5,
+  both = [-1, 1]
+
+function casing() {
+  const path = new T.Shape()
+  for (const [i, [x, z]] of [
+    [-0.36, -0.5],
+    [0.36, -0.5],
+    [0.5, -0.36],
+    [0.5, 0.36],
+    [0.36, 0.5],
+    [-0.36, 0.5],
+    [-0.5, 0.36],
+    [-0.5, -0.36],
+  ].entries())
+    path[i ? 'lineTo' : 'moveTo'](x, z)
+  path.closePath()
+  return new T.ExtrudeGeometry(path, {
+    depth: 0.944,
+    bevelEnabled: true,
+    bevelThickness: 0.028,
+    bevelSize: 0.018,
+    bevelSegments: 1,
+  })
+    .translate(0, 0, -0.472)
+    .rotateX(-half)
+}
+const parts = {
+  steel: () => new T.BoxGeometry(1, 1, 1),
+  armour: casing,
+  duct: () => new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  drum: () => new T.CylinderGeometry(0.5, 0.5, 1, 40),
+  funnel: () => new T.CylinderGeometry(0.5, 0.37, 1, 40),
+  skirt: () => new T.CylinderGeometry(0.39, 0.5, 1, 40),
+}
+
+export function assembleTerminal(plan, material) {
+  const batches = new Map(),
+    marks = [],
+    fixtures = [],
+    carriers = []
+  const root = new T.Group(),
+    objects = []
+  const bays = bayBatches()
+  let tier = 0,
+    bay = 0
+  const cell = new T.Object3D(),
+    element = new T.Object3D()
+  const yAxis = new T.Vector3(0, 1, 0)
+  const put = (shape, c, x, y, z, w, h, d, style = 0, turn = 0, lean = 0, pitch = 0, q = null) => {
+    const id = tier + '-' + shape
+    if (!batches.has(id)) batches.set(id, { shape, tier, rows: [] })
+    element.position.set(x, y, z)
+    element.scale.set(w, h, d)
+    if (q) element.quaternion.copy(q)
+    else element.rotation.set(pitch, turn, lean, 'YZX')
+    element.updateMatrix()
+    const matrix = new T.Matrix4().multiplyMatrices(cell.matrix, element.matrix)
+    if (style === 2 && tier !== 2 && Math.max(w, h, d) > 8) fixtures.push({ matrix, c })
+    batches
+      .get(id)
+      .rows.push({ bay, matrix, c, code: style + (shape === 'armour' || shape === 'steel' ? 0 : 10) })
+  }
+  const box = (...row) => put('steel', ...row)
+  const pod = (...row) => put('armour', ...row)
+  const pipe = (c, x, y, z, r, h, style = 0, turn = 0, lean = 0, pitch = 0) =>
+    put('duct', c, x, y, z, r, h, r, style, turn, lean, pitch)
+  function bar(c, a, b, w, d = w, shape = 'steel', style = 0) {
+    const v = new T.Vector3().fromArray(a),
+      u = new T.Vector3().fromArray(b).sub(v)
+    const len = u.length()
+    v.addScaledVector(u, 0.5)
+    put(
+      shape,
+      c,
+      v.x,
+      v.y,
+      v.z,
+      w,
+      len,
+      d,
+      style,
+      0,
+      0,
+      0,
+      new T.Quaternion().setFromUnitVectors(yAxis, u.normalize()),
     )
   }
-  for (const b of menu.children) choose(b, b.dataset.feed === feed)
-  $('loadout').textContent =
-    '星砂矿 · 钛辉石 · ' +
-    (source.feed === 2 ? catalog.goods[2] : chart.articles.find((a) => a.id === source.feed)).name
-  $('objective').textContent = miner
-    ? '由队友驾驶' + ship.name + '。确认服务距离，使用对方的压缩机处理本舰三种原料。'
-    : '启用工业核心，启动矿石和' + source.label + '压缩机。处理本舰货单，等待两艘驳船结算。'
-  $('start').href = practiceHref(ship.code, miner, feed)
-  $('start').removeAttribute('aria-disabled')
-  $('exhibit').href = './showroom.html#' + ship.code + '/5334/ship/0/0/tour'
-  history.replaceState(null, '', academyHref(ship.code, miner, feed))
-}
-function stroke(u, target) {
-  const b = $('open')
-  b.style.setProperty('--level', Math.round(u * 100) + '%')
-  choose(b, target)
-  const text = target ? '收拢集能翼' : '展开集能翼'
-  const el = b.querySelector('span')
-  if (el.textContent !== text) el.textContent = text
-}
-function focusView(close) {
-  detail = close
-  stage.home(close ? 'core' : 'home')
-  choose($('detail'), close)
-  $('detail').textContent = close ? '查看全舰' : '近看炉心'
-}
-async function pick(next) {
-  const key = ++ticket
-  ship = next
-  $('hangar').removeAttribute('data-ready')
-  $('name').textContent = ship.name
-  $('code').textContent = ship.code
-  $('family').textContent = ship.family
-  $('length').textContent = ship.length.toLocaleString('en-US') + ' m'
-  $('position').textContent = '0' + (roster.indexOf(ship) + 1) + ' / 06'
-  document.title = ship.name + ' · 熔潮工场 · 星潮飞行学院'
-  for (const b of $('ships').children) choose(b, b.dataset.code === ship.code)
-  selectTask()
-  for (const b of tools) b.disabled = true
-  status.hidden = false
-  status.textContent = '正在调入 ' + ship.code
-  $('still').hidden = true
-  canvas.style.opacity = 0
-  try {
-    stage ??= lightStage(canvas, catalog, () => {}, stroke)
-    const loaded = await stage.select(description('s' + shipModel(ship.id), 1, catalog), 'home')
-    if (key !== ticket || !loaded) return
-    focusView(false)
-    stage.testSiege(true, true)
-    status.hidden = true
-    canvas.style.opacity = 1
-    for (const b of tools) b.disabled = false
-  } catch {
-    if (key !== ticket) return
-    $('still').src = shipArt(ship.id)
-    $('still').hidden = false
-    status.textContent = '已切换到舰船照片。驾驶舱需要 WebGL 2。'
+  function flare(x, y, z, c, size = 58) {
+    marks.push({ at: new T.Vector3(x, y, z).applyMatrix4(cell.matrix), color: new T.Color(c), size })
   }
-  $('hangar').dataset.ready = ship.code
-}
-async function begin() {
-  const [shipData, inventory] = await Promise.all([
-    fetch('./catalog.json').then((r) => r.json()),
-    harborPlates(),
-  ])
-  catalog = shipData
-  chart = inventory
-  roster = catalog.hulls.map((h, id) => ({ ...h, id })).filter((h) => forgeStops(h.code))
-  if (roster.length !== 6) throw Error('机库资料需要更新')
-  for (const h of roster) {
-    const b = document.createElement('button')
-    b.dataset.code = h.code
-    const name = document.createElement('b'),
-      ref = document.createElement('small'),
-      photo = document.createElement('img')
-    name.textContent = h.name
-    ref.textContent = h.code
-    photo.alt = ''
-    photo.src = shipArt(h.id)
-    b.append(photo, name, ref)
-    b.onclick = () => pick(h)
-    $('ships').appendChild(b)
+  function ring(c, r, y, h, kind = 'drum', style = 0) {
+    put(kind, c, 0, y, 0, r * 2, h, r * 2, style)
   }
-  for (const b of seats)
-    b.onclick = () => {
-      miner = b.dataset.seat === 'miner'
-      selectTask()
+  function radial(c, r, y, w, h, d, n, style = 0, offset = 0) {
+    for (let j = 0; j < n; j++) {
+      const a = (two * (j + offset)) / n
+      box(c, r * Math.sin(a), y, r * Math.cos(a), w, h, d, style, a)
     }
-  $('open').onclick = () => stage.testSiege()
-  $('detail').onclick = () => focusView(!detail)
-  $('reset').onclick = () => {
-    focusView(false)
-    stage.testSiege(true, true)
   }
-  document.addEventListener('keydown', (e) => {
-    if (!ship || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return
-    if (e.code === 'KeyG') $('open').click()
-    if (e.code === 'KeyR') $('reset').click()
-    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
-      e.preventDefault()
-      const i = (roster.indexOf(ship) + (e.code === 'ArrowRight' ? 1 : 5)) % 6
-      $('ships').children[i].click()
+  function dispatch(w, h, d, kind) {
+    const cap = h * 0.5
+    if (kind === 'quay') {
+      const edge = d * 0.5
+      pod(navy, 0, 0, 0, w * 0.99, h, d * 0.97)
+      pod(steel, 0, cap - 69, 0, w, 94, d)
+      pod(pewter, 0, cap - 43, 0, w, 19, d * 0.991)
+      pod(blue, 0, cap - 22, 0, w * 0.98, 22, d * 0.954)
+      pod(steel, 0, cap - 11, 0, w * 0.97, 8, d * 0.945)
+      for (const side of both) {
+        for (let i = -6; i <= 6; i++) {
+          const x = i * 58
+          box(charcoal, x, cap - 94, side * d * 0.481, 25, 166, 22)
+          box(gold, x, cap - 38, side * d * 0.484, 24, 19, 22)
+          box(amber, x, cap - 24, side * d * 0.495, 12, 3, 5, 2)
+          tier = 1
+          for (let j = 0; j < 5; j++) {
+            const shade = [red, pewter, gold, blue, navy][(i + 6 + j) % 5]
+            box(shade, x, cap - 4, side * (edge - 32 - 10 * j), 51, 7, 8)
+          }
+          tier = 0
+        }
+        for (let i = -2; i <= 2; i++) {
+          const z = i * 102
+          box(charcoal, side * w * 0.455, cap - 57, z, 46, 71, 81, 1)
+          box(shell, side * w * 0.465, cap - 58, z, 41, 5, 84)
+        }
+      }
+    } else if (kind === 'mast') {
+      pod(navy, 0, -98, 0, w, 71, d)
+      pod(shell, 0, -49, 0, w * 0.89, 36, d * 0.92)
+      pod(charcoal, 0, -24, 0, w * 0.81, 33, d * 0.87, 1)
+      pod(pewter, 0, -7, 0, w * 0.86, 7, d * 0.92)
+      for (const hand of both) {
+        bar(clay, [hand * 60, -16, 0], [hand * 24, 113, 0], 23, 76)
+        box(steel, 0, 52, hand * 51, 13, 139, 9)
+        box(gold, 0, -13, hand * 90, 86, 6, 4)
+        pipe(steel, hand * 53, -6, -77, 6, 161)
+        pipe(white, hand * 53, 73, -77, 8, 6, 2)
+      }
+      box(navy, 0, 109, 0, 92, 29, 88)
+      box(pewter, 0, 120, 0, 86, 17, 104)
+      box(heat, 0, 131, 0, 42, 6, 39, 2)
+      flare(0, 136, 0, heat, 69)
+    } else if (kind === 'hawser') {
+      for (const side of both) {
+        pipe(navy, 0, 0, side * 32, 6, w, 0, 0, half)
+        pipe(steel, 0, 0, side * 21, 5, w, 0, 0, half)
+      }
+    } else {
+      for (const side of both) {
+        box(red, 0, -22, side * 38, w, 14, 16)
+        box(shell, 0, 22, side * 38, w, 11, 17)
+        const step = w / 14
+        for (let i = 0; i < 14; i++) {
+          const x = (i - 7) * step
+          bar(
+            i % 2 ? clay : gold,
+            [x, i % 2 ? 21 : -21, 38 * side],
+            [x + step, i % 2 ? -21 : 21, 38 * side],
+            8,
+            9,
+          )
+          tier = 1
+          box(navy, x + 6, 0, side * 38, 5, 45, 6)
+          tier = 0
+        }
+      }
+      box(steel, 0, -28, 0, w, 7, 87)
+      const sign = Math.sign(cell.position.x)
+      box(navy, sign * (w * 0.5 - 51), -24, 0, 91, 42, 100)
+      box(gold, sign * (w * 0.5 - 33), -33, 0, 66, 33, 101)
+      box(amber, sign * (w * 0.5 - 3), -22, 0, 6, 22, 101, 2)
+      flare(sign * (w * 0.5 + 2), -23, 0, amber)
     }
-  })
-  await pick(roster.find((h) => h.code === mode[0]) || roster[2])
+  }
+  function pier(w, h, d, kind) {
+    // Build from the high water mark. Keep the far below-ground part
+    // separate from the skirting so metres stay metres on high planets.
+    const top = cell.position.y + h * 0.5,
+      bottom = -h * 0.5
+    pod(navy, 0, bottom + h * 0.5, 0, w * 0.87, h, d * 0.85)
+    const cap = h * 0.5
+    tier = 0
+    pod(steel, 0, cap - 99, 0, w * 0.94, 151, d * 0.94)
+    pod(charcoal, 0, cap - 47, 0, w, 46, d)
+    pod(pewter, 0, cap - 17, 0, w * 0.94, 23, d * 0.965)
+    pod(navy, 0, cap - 6, 0, w * 0.86, 12, d * 0.845)
+    for (const hand of both)
+      for (const face of both) {
+        const x = hand * w * 0.36,
+          z = face * d * 0.36
+        const span = top + 380
+        pod(steel, x, cap - span * 0.5 - 33, z, w * 0.205, span, d * 0.218)
+        pod(shell, x, cap - top * 0.28 - 65, z, w * 0.23, Math.max(53, top * 0.52), d * 0.229)
+        pod(red, x, cap - 119, z, w * 0.24, 34, d * 0.235)
+        tier = 1
+        pipe(pewter, hand * w * 0.2, cap - span * 0.5 - 38, face * d * 0.45, 14, span)
+        pipe(navy, hand * w * 0.25, cap - span * 0.5 - 38, face * d * 0.45, 10, span)
+        for (let k = 0; k < 4; k++)
+          box(pewter, hand * w * 0.375, cap - 178 - k * 96, face * d * 0.4, w * 0.24, 16, d * 0.199)
+        box(amber, x, cap - 45, face * d * 0.489, 26, 3, 4, 2)
+        flare(x, cap - 45, face * d * 0.501, amber)
+        tier = 0
+      }
+    for (let j = 1; j * 145 < top + 220; j++) {
+      const y = cap - 109 - j * 145
+      pod(charcoal, 0, y, 0, w * 0.92, 24, d * 0.934, 1)
+      pod(pewter, 0, y + 16, 0, w * 0.935, 11, d * 0.945)
+    }
+    // Narrow catwalks and vertical conduit banks on the seawall.
+    tier = 1
+    for (const sign of both) {
+      for (let j = 0; j < (kind === 'foot' ? 3 : 8); j++) {
+        const y = cap - 43 - j * 87
+        box(charcoal, 0, y, sign * d * 0.463, w * 0.595, 25, d * 0.051, 1)
+        box(steel, 0, y - 14, sign * d * 0.461, w * 0.622, 6, d * 0.079)
+        for (let k = 0; k < 3; k++) box(steel, 0, y - 4 + k * 6, sign * d * 0.491, w * 0.59, 2, 5)
+      }
+      for (let j = -4; j <= 4; j++) {
+        const z = 0.044 * d * j
+        pipe(j === 2 ? clay : steel, sign * w * 0.47, cap - top * 0.5 - 38, z, 14, top + 55)
+        for (let k = 0; k < (kind === 'foot' ? 2 : 5); k++)
+          pipe(navy, sign * w * 0.47, cap - 131 - k * 134, z, 21, 16)
+      }
+    }
+    tier = 0
+    if (kind === 'foot') return
+    for (const sign of both) {
+      if (kind === 'mill') {
+        tier = 1
+        for (let i = -2; i <= 2; i++) {
+          const z = i * d * 0.16
+          pipe(i % 2 ? pewter : steel, sign * w * 0.38, cap - 138, z, 92, 260)
+          pipe(charcoal, sign * w * 0.38, cap - 10, z, 104, 17)
+          pipe(red, sign * w * 0.38, cap - 52, z, 97, 31)
+        }
+        tier = 0
+      } else {
+        pod(blue, 0, cap - 198, sign * d * 0.4, w * 0.61, 312, d * 0.171)
+        box(navy, 0, cap - 295, sign * d * 0.465, w * 0.45, 104, 30, 1)
+        box(clay, 0, cap - 153, sign * d * 0.477, w * 0.56, 116, 19, 5, sign < 0 ? Math.PI : 0)
+        box(amber, 0, cap - 218, sign * d * 0.493, w * 0.162, 1.6, 5, 2)
+        tier = 1
+        for (let k = -3; k <= 3; k++) box(steel, k * w * 0.064, cap - 295, sign * d * 0.5, 3, 117, 6)
+        tier = 0
+        const x = sign * w * 0.38
+        box(charcoal, x, cap - 144, 0, w * 0.23, 256, d * 0.31, 1)
+        box(pewter, x, cap - 85, 0, w * 0.239, 18, d * 0.32)
+      }
+    }
+    tier = 0
+  }
+  function span(w, h, d) {
+    const n = Math.ceil(w / 155),
+      step = w / n
+    // In the distance only the chords, load-bearing diagonals and ore
+    // track remain. Do not fill in the truss with a wall in either LOD.
+    for (const s of both) {
+      const z = s * d * 0.365
+      for (const y of [-0.208, 0.253]) {
+        box(steel, 0, h * y, z, w, h * 0.056, d * 0.106)
+        box(navy, 0, h * y - h * 0.038, z, w, h * 0.024, d * 0.111)
+      }
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5 - n / 2) * step
+        for (const q of both) {
+          bar(steel, [x + step * 0.447 * q, -0.185 * h, z], [x, 0.262 * h, z], 0.047 * h, 0.056 * d)
+        }
+        box(navy, x, -0.38 * h, z * 0.42, 12, 6, d * 0.55)
+        if (!((i + 1) % 3)) {
+          box(white, x, -0.416 * h, z * 0.42, 4, 2, 14, 2)
+          flare(x, -0.424 * h, z * 0.42, white, 26)
+        }
+      }
+      for (const i of [0, 1, 2]) {
+        pipe([steel, navy, clay][i], 0, -0.26 * h, s * d * (0.131 + i * 0.064), h * 0.052, w, 0, 0, half)
+      }
+      box(navy, 0, h * 0.222, s * d * 0.202, w, 0.053 * h, d * 0.216)
+      box(pewter, 0, h * 0.283, s * d * 0.194, w, 0.04 * h, d * 0.066)
+    }
+    carriers.push({ matrix: cell.matrix.clone(), w, h, d })
+  }
+  function shore(w, h, d, kind) {
+    const long = kind === 'shore'
+    const n = long ? 12 : kind === 'rail' ? 13 : 6
+    const head = w * 0.213
+    // A deep clevis on either end, a dark central shear wall and four
+    // flanged box sections. The truss stands proud of the service riser.
+    pod(charcoal, 0, 0, 0, w * 0.421, h * 0.964, d * 0.526, 1)
+    for (const s of both) {
+      const x = s * w * 0.32,
+        z = s * d * 0.31
+      pod(steel, x, 0, 0, head, h, d * 0.65)
+      box(navy, x, 0, 0, w * 0.225, h * 0.856, d * 0.71)
+      box(blue, 0, 0, z * 0.905, w * 0.442, h * 0.83, 0.055 * d)
+      for (const sign of both) {
+        const z0 = sign * d * 0.36
+        box(pewter, x, 0, z0, w * 0.185, h * 0.973, d * 0.086)
+        box(navy, x + s * head * 0.38, 0, z0, w * 0.063, h * 0.957, d * 0.134)
+        box(steel, x - s * head * 0.38, 0, z0, w * 0.037, h * 0.952, d * 0.103)
+        pipe(s === sign ? clay : pewter, x + s * 0.123 * w, 0, sign * 0.226 * d, w * 0.046, h * 0.956)
+        pipe(steel, x + s * 0.123 * w, 0, sign * 0.162 * d, w * 0.048, h * 0.955)
+        tier = 1
+        for (let i = 0; i < n; i++) {
+          const y = ((i + 0.5) / n - 0.5) * h
+          box(i % 4 === 2 ? red : navy, x, y, z0, w * 0.222, h * 0.021, 0.101 * d)
+          box(steel, s * w * 0.416, y, 0.216 * d * sign, w * 0.117, 8, d * 0.173)
+          box(i % 3 ? steel : clay, x, y + 0.035 * h, z0 * 1.12, w * 0.128, h * (0.5 / n), 0.034 * d)
+          if (!(i % 3)) {
+            box(amber, x, y - 3, z0 * 1.174, 9, 1.55, 1.6, 2)
+            flare(x, y - 3, z0 * 1.18, amber, 16)
+          }
+        }
+        tier = 0
+      }
+      for (let j = 0; j < n; j++) {
+        const a = (j / n - 0.5) * h,
+          b = a + h / n
+        const z = (j % 2 ? -0.253 : 0.253) * d
+        bar(j % 3 ? steel : pewter, [x * 1.38, a, z], [x * 1.38, b, -z], 0.05 * w, 0.07 * w)
+        if (j % 3 === 2) bar(steel, [x * 1.39, a, -z], [x * 1.39, b, z], 0.039 * w, 0.048 * w)
+      }
+      for (let j = 0; j < 6; j++) {
+        const a = (j / 6 - 0.5) * h,
+          b = a + h / 6,
+          z = s * d * 0.354
+        bar(steel, [-w * 0.304, a, z], [w * 0.304, b, z], 0.055 * w, 0.04 * d)
+        bar(navy, [w * 0.304, a, z], [-w * 0.304, b, z], 0.052 * w, 0.04 * d)
+      }
+      for (const t of [-0.33, 0.33]) {
+        box(steel, 0, h * t, z * 1.22, w * 0.67, Math.min(h * 0.142, w * 0.547), d * 0.102)
+        box(navy, 0, h * t, z * 1.336, w * 0.614, Math.min(h * 0.142, w * 0.461), d * 0.031)
+      }
+    }
+    for (const y of [-0.488, -0.187, 0.175, 0.481]) {
+      pod(navy, 0, y * h, 0, w * 0.95, h * 0.027, d * 0.847)
+      pod(steel, 0, y * h + 7, 0, w * 0.987, h * 0.013, d * 0.858)
+    }
+  }
+  function collar(w, h, kind) {
+    const r = w * 0.5
+    const bell = kind === 'bell',
+      heavy = kind === 'drum',
+      top = kind === 'head'
+    const count = top ? 12 : 24
+    ring(navy, r * 0.812, h * 0.067, h * 0.861, bell ? 'funnel' : 'drum')
+    ring(charcoal, r * 0.88, h * 0.18, h * 0.372, 'drum', 1)
+    ring(steel, r * 0.944, h * 0.31, h * 0.13)
+    ring(heavy ? red : pewter, r * 0.9, h * 0.4, h * 0.095)
+    ring(charcoal, r * 0.924, -h * 0.19, h * 0.173, 'drum', 1)
+    ring(pewter, r * 0.974, -h * 0.125, h * 0.086)
+    ring(navy, r * 0.91, -h * 0.346, h * 0.183, heavy ? 'skirt' : 'funnel')
+    ring(red, r * 0.738, -h * 0.424, h * 0.08)
+    const step = (r * two) / count
+    tier = 1
+    for (let j = 0; j < count; j++) {
+      const a = (two * (j + 0.5)) / count,
+        x = Math.sin(a),
+        z = Math.cos(a)
+      for (let k = -1; k <= 1; k++) {
+        const r1 = r * (0.899 + 0.021 * k)
+        box(k === 0 ? clay : pewter, x * r1, -h * 0.287, z * r1, 0.286 * step, 17, r * 0.017, 0, a)
+      }
+      const k = j % 3 === 1 ? gold : steel
+      box(k, x * r * 0.989, h * 0.19, z * r * 0.989, step * 0.067, h * 0.221, r * 0.016, 0, a)
+      for (const sign of both) {
+        const b = a + (sign * 0.107 * two) / count
+        bar(
+          navy,
+          [r * 0.881 * Math.sin(b), h * 0.282, r * 0.881 * Math.cos(b)],
+          [r * 0.985 * x, -h * 0.216, r * 0.985 * z],
+          13,
+          16,
+        )
+      }
+    }
+    tier = 0
+    radial(heavy ? steel : navy, 0.889 * r, 0, step * 0.69, h * 0.82, r * 0.177, count)
+    radial(heavy ? blue : shell, 0.908 * r, -h * 0.018, step * 0.342, h * 0.616, r * 0.091, count)
+    radial(top ? gold : clay, 0.929 * r, 0.142 * h, step * 0.352, h * 0.071, r * 0.061, count)
+    radial(pewter, 0.905 * r, h * 0.291, step * 0.35, h * 0.379, r * 0.149, count, 0.0, 0.5)
+    radial(steel, 0.811 * r, -0.316 * h, step * 0.592, h * 0.34, r * 0.219, count, 0, 0.5)
+    radial(charcoal, 0.941 * r, -0.185 * h, step * 0.57, h * 0.242, r * 0.11, count, 1)
+    radial(amber, 0.994 * r, -0.26 * h, step * 0.25, h * 0.007, r * 0.012, count, 2)
+    radial(aqua, 0.937 * r, 0.026 * h, step * 0.183, h * 0.008, r * 0.04, count, 2, 0.5)
+    tier = 1
+    radial(steel, 0.904 * r, h * 0.044, step * 0.044, h * 0.46, r * 0.157, count * 4)
+    for (let j = 0; j < count; j++) {
+      const a = (two * j) / count,
+        x = Math.sin(a),
+        z = Math.cos(a)
+      if (j % 2 === 0) flare(x * 1.002 * r, -0.259 * h, z * 1.002 * r, amber, 88)
+      for (const hand of both) {
+        const b = (two * (j + hand * 0.294)) / count
+        pipe(pewter, Math.sin(b) * 0.937 * r, h * 0.035, Math.cos(b) * 0.937 * r, step * 0.062, h * 0.697)
+      }
+      box(blue, x * r * 0.608, -0.438 * h, z * r * 0.608, step * 0.28, 0.112 * h, 0.498 * r, 0, a)
+      box(white, x * r * 0.58, -0.497 * h, z * r * 0.58, step * 0.083, 0.005 * h, 0.14 * r, 2, a)
+    }
+    tier = 0
+    if (!bell) return
+    // Lower magnetic shoes and exposed heat exchanger. Never close
+    // the void between the shores with a solid skirt.
+    ring(charcoal, 474, -175, 21)
+    ring(steel, 419, -187, 14)
+    ring(red, 398, -193, 6)
+    ring(heat, 354, -195, 5, 'drum', 4)
+    ring(charcoal, 342, -196, 6)
+    ring(heat, 301, -198, 4, 'drum', 4)
+    ring(steel, 263, -199, 3)
+    ring(charcoal, 248, -200, 2)
+    ring(heat, 213, -201, 2, 'drum', 4)
+    ring(navy, 183, -202, 1)
+    ring(amber, 117, -202.6, 1, 'drum', 4)
+    ring(charcoal, 99, -203, 1)
+    ring(heat, 93, -203.2, 0.71, 'drum', 4)
+    ring(steel, 64, -203.42, 0.51)
+    radial(navy, 70, -203.78, 3.4, 0.42, 79, 72)
+    radial(steel, 338, -200.8, 16, 5, 174, 52)
+    radial(charcoal, 156, -203.2, 22, 1.6, 162, 24)
+    radial(pewter, 459, -197, 56, 12, 113, 24)
+    radial(heat, 442, -203, 41, 2, 55, 24, 4)
+    for (let i = 0; i < 24; i++) {
+      const a = (i * two) / 24
+      bar(
+        blue,
+        [Math.sin(a) * 592, -156, Math.cos(a) * 592],
+        [Math.sin(a) * 491, -188, Math.cos(a) * 491],
+        31,
+        22,
+      )
+    }
+  }
+  function dynamo() {
+    // Stator, cooling louvres and protected inner drum. The spinning
+    // section lives entirely inside the cylindrical intake's clearance.
+    radial(navy, 423, 0, 43, 96, 68, 24, 0, 0.5)
+    radial(pewter, 420, -16, 51, 35, 74, 24, 0, 0.5)
+    radial(amber, 420, -34, 35, 4, 65, 24, 2, 0.5)
+    radial(red, 375, 20, 35, 51, 32, 16)
+    radial(steel, 375, -3, 44, 12, 46, 16)
+    for (let i = 0; i < 16; i++) {
+      const a = (two * i) / 16
+      bar(
+        blue,
+        [375 * Math.sin(a), -6, 375 * Math.cos(a)],
+        [419 * Math.sin(a + 0.103), -39, 419 * Math.cos(a + 0.103)],
+        12,
+        14,
+      )
+    }
+    tier = 2
+    cell.position.set(0, 0, 0)
+    cell.updateMatrix()
+    for (let j = 0; j < 40; j++) {
+      const a = (two * j) / 40
+      const x = Math.sin(a),
+        z = Math.cos(a)
+      box(steel, 327 * x, -15, 327 * z, 53, 34, 44, 0, a)
+      box(navy, 325 * x, -34, 325 * z, 49, 12, 61, 0, a)
+      box(j % 5 === 0 ? amber : heat, 335 * x, -41, 335 * z, 32, 4, 5, 4, a)
+      box(charcoal, 227 * x, 2, 227 * z, 23, 49, 121, 0, a + 0.178)
+      box(pewter, 226 * x, -24, 226 * z, 12, 7, 137, 0, a + 0.178)
+      box(steel, 147 * x, -1, 147 * z, 23.5, 42, 34, 0, a)
+      box(heat, 145 * x, -22, 145 * z, 18, 4, 33, 4, a)
+    }
+    for (let j = 0; j < 10; j++) {
+      const a = (j * two) / 10,
+        x = Math.sin(a),
+        z = Math.cos(a)
+      box(navy, 228 * x, -21, 228 * z, 24, 46, 172, 0, a)
+      box(clay, 228 * x, -45, 228 * z, 15, 5, 115, 0, a)
+      box(amber, 218 * x, -47.8, 218 * z, 5, 0.4, 72, 4, a)
+    }
+    tier = 0
+  }
+  function kiln(w, h) {
+    const r = w * 0.5
+    ring(charcoal, r * 0.72, 0, h * 0.974)
+    ring(blue, r * 0.838, -h * 0.237, h * 0.461, 'skirt')
+    ring(navy, r * 0.784, h * 0.35, h * 0.254, 'funnel')
+    ring(red, r * 0.823, h * 0.424, 56)
+    ring(pewter, r * 0.857, h * 0.479, 29)
+    ring(charcoal, r * 0.769, h * 0.49, 12)
+    ring(heat, r * 0.679, h * 0.499, 1.15, 'drum', 4)
+    ring(charcoal, r * 0.621, h * 0.4997, 0.35)
+    radial(steel, r * 0.66, h * 0.4997, 13, 0.48, r * 0.335, 36)
+    for (let j = 0; j < 10; j++) {
+      const a = (j * two) / 10
+      const x = Math.sin(a) * r * 0.767,
+        z = Math.cos(a) * r * 0.767
+      pipe(j % 2 === 0 ? steel : pewter, x, -64, z, 53, h * 0.831)
+      pipe(navy, x, h * 0.294, z, 62, 44)
+      pipe(red, x, h * 0.126, z, 58, 72)
+      if (j % 2 === 0) {
+        pipe(amber, x, h * 0.354, z, 21, 9, 2)
+        flare(x, h * 0.357, z, amber)
+      }
+    }
+    for (const t of [-0.322, -0.123, 0.089, 0.286]) {
+      ring(steel, r * 0.965, t * h, 28)
+      ring(navy, r * 0.956, t * h + 23, 19, 'drum', 1)
+      ring(clay, r * 0.975, t * h + 34, 5)
+    }
+  }
+  function spindle(w, h, kind) {
+    const r = w * 0.5
+    if (kind === 'lift') {
+      // Only the latest section of the tether is a traversable volume.
+      // Segments above thin into the atmosphere on the way to the orbit.
+      for (const side of both) {
+        pipe(navy, side * 39, 0, 0, 26, h)
+        pipe(pewter, side * 47, 0, 0, 11, h)
+        for (const hand of both) pipe(steel, side * 22, 0, hand * 35, 13, h)
+      }
+      for (let j = 0; j < 20; j++) {
+        const y = h * (j / 20 - 0.485)
+        ring(steel, r * 0.994, y, 63)
+        ring(amber, r, y + 26, 7, 'drum', 2)
+      }
+      return
+    }
+    ring(blue, r * 0.889, 0, h)
+    radial(steel, r * 0.814, 0, r * 0.327, h * 0.96, r * 0.267, 12)
+    radial(navy, r * 0.868, 0, r * 0.196, h * 0.827, r * 0.091, 12)
+    radial(gold, r * 0.92, 0, r * 0.039, h * 0.697, r * 0.039, 12)
+    for (let j = 0; j < 4; j++) {
+      const y = h * (j - 1.5) * 0.246
+      ring(charcoal, r * 0.998, y, h * 0.077, 'drum', 1)
+      ring(pewter, r, y + h * 0.044, 0.018 * h)
+      ring(red, r, y - h * 0.048, 0.022 * h)
+      radial(aqua, 0.989 * r, y, r * 0.095, 3, r * 0.022, 24, 3)
+    }
+  }
+  const kit = { box, pod, pipe, bar, flare, put }
+  const dock = shipways(kit)
+  const { plant, quay } = headworks(kit)
+  for (const {
+    kind,
+    center,
+    size: [w, h, d],
+    turn = 0,
+    lean = 0,
+  } of plan.parts) {
+    bay++
+    cell.position.fromArray(center)
+    cell.rotation.set(0, turn, lean, 'YZX')
+    cell.updateMatrix()
+    tier = 0
+    switch (kind) {
+      case 'dock':
+        quay(w, h, d, cell.position, plan.datum)
+        break
+      case 'anchor':
+      case 'gantry':
+      case 'digestor':
+        plant(w, h, d, kind, cell.position, plan.datum)
+        break
+      case 'abutment':
+        dock.tower(w, h, d, cell.position.y)
+        break
+      case 'cablecar':
+        carriers.push({ matrix: cell.matrix.clone(), w, h, d, rope: true })
+        dock.run(w, h, d, kind)
+        break
+      case 'ribbon':
+      case 'rimway':
+      case 'stays':
+      case 'trunk':
+      case 'hanger':
+      case 'rack':
+        dock.run(w, h, d, kind)
+        break
+      case 'quay':
+      case 'mast':
+      case 'hawser':
+      case 'derrick':
+        dispatch(w, h, d, kind)
+        break
+      case 'dynamo':
+        dynamo()
+        break
+      case 'span':
+        span(w, h, d)
+        break
+      case 'shore':
+      case 'fin':
+      case 'rail':
+        shore(w, h, d, kind)
+        break
+      case 'foot':
+      case 'silo':
+      case 'mill':
+        pier(w, h, d, kind)
+        break
+      case 'kiln':
+        kiln(w, h)
+        break
+      case 'lift':
+      case 'shaft':
+      case 'spire':
+        spindle(w, h, kind)
+        break
+      default:
+        collar(w, h, kind)
+    }
+  }
+  const near = [],
+    cast = [],
+    flywheel = new T.Group()
+  root.add(flywheel)
+  const color = new T.Color()
+  for (const { shape, tier, rows } of batches.values()) {
+    const geometry = parts[shape]()
+    const mesh = new T.InstancedMesh(geometry, material, rows.length)
+    const plate = new Float32Array(rows.length * 2)
+    for (const [i, { matrix, c, code }] of rows.entries()) {
+      const seed = (i * 0.61803398875) % 1
+      mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, color.set(c).multiplyScalar(0.935 + 0.13 * seed))
+      plate[i * 2] = code
+      plate[i * 2 + 1] = seed
+    }
+    geometry.setAttribute('plate', new T.InstancedBufferAttribute(plate, 2))
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.name = 'Terminal ' + shape + ' ' + tier
+    if (tier) near.push(mesh)
+    else cast.push(mesh)
+    if (tier !== 2) bays.pack(mesh, rows)
+    if (tier === 2) flywheel.add(mesh)
+    else root.add(mesh)
+    objects.push(mesh)
+  }
+  const motor = plan.parts.find((p) => p.kind === 'dynamo')
+  if (motor) flywheel.position.fromArray(motor.center)
+  return {
+    root,
+    near,
+    cast,
+    marks,
+    fixtures,
+    bays,
+    carriers,
+    flywheel,
+    dispose() {
+      for (const m of objects) {
+        m.geometry.dispose()
+        m.dispose()
+      }
+    },
+  }
 }
-begin().catch(() => {
-  status.hidden = false
-  status.textContent = '无法读取机库。请确认本地试玩服已启动，然后刷新。'
-})
