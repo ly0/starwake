@@ -1,14 +1,15 @@
 import * as T from 'three'
 import assert from 'node:assert/strict'
 import { indices, trimFaces, line, half, stride } from '../web/heightfield.js'
-import { screenSheet, sightLines } from '../web/viewshed.js'
+import { screenSheet, sightLines, sunSheets } from '../web/viewshed.js'
 
 const radius = 2420000
 const cells = line - 1
 const side = 16
 const count = (cells / side) ** 2
 const regular = indices()
-let checks = 0,
+let sunFaces = 0,
+  checks = 0,
   sampleCount = 0,
   retained = 0
 
@@ -140,8 +141,19 @@ for (const extra of [false, true]) {
       }
       retained += n / 3
       assert.equal(reduced.drawRange.count, n)
+      const light = limits.select(region, dx, dz, 'sun')
+      assert.ok(light !== reduced, 'separate index for the sun')
+      assert.equal(light.drawRange.count, n)
+      const stable = light.index.array.slice(0, n)
+      if (!stable.every((v, i) => v === reduced.index.array[i])) assert.fail('sun disagreement')
+      sunFaces += n / 3
       const version = reduced.index.version
       assert.equal(limits.select(region, dx, dz).index.version, version)
+      const prior = light.index.version
+      limits.select(hide, dx, dz, 'liquid')
+      limits.select(hide, dx, dz, 'bed')
+      assert.equal(limits.select(region, dx, dz, 'sun').index.version, prior)
+      if (!stable.every((v, i) => v === light.index.array[i])) assert.fail('sun changed after film')
     }
   }
 
@@ -176,11 +188,103 @@ for (const extra of [false, true]) {
   )
   assert.equal(tile.stone.geometry, geometry)
   assert.equal(tile.lake.geometry, geometry)
+  const caster = { geometry }
+  const cast = sunSheets([tile])
+  const target = { children: [caster] }
+  // A real sun projection slices the sheet down the middle. The
+  // centre hole, and not the visitor's camera, determines the count.
+  for (const dx of [-16, 16]) {
+    set(dx, 0)
+    tile.left = dx
+    tile.top = 0
+    const faces = geometry.index.array
+    for (const east of [false, true]) {
+      const projection = new T.Matrix4().makeOrthographic(
+        east ? 45610 : 40600,
+        east ? 50600 : 45590,
+        0,
+        -1300,
+        100,
+        24000,
+      )
+      const render = () => {
+        const take = caster.geometry
+        assert.ok(take !== geometry, 'no solar crop')
+        let n = 0
+        for (let j = 0; j < faces.length; j += 3) {
+          let x = Infinity
+          for (let k = j; k < j + 3; k++) x = Math.min(x, faces[k] % line)
+          if (x >= half !== east) continue
+          for (let k = j; k < j + 3; k++)
+            if (take.index.array[n++] !== faces[k]) assert.fail('sun projection or inset')
+        }
+        assert.ok(n > 0)
+        assert.equal(take.drawRange.count, n)
+      }
+      cast({ render }, target, camera, projection)
+      assert.ok(caster.geometry === geometry, 'sun geometry was not restored')
+    }
+  }
+  set()
+  tile.left = tile.top = undefined
+  const light = limits.select(hide, null, null, 'sun')
+  assert.throws(
+    () =>
+      cast(
+        {
+          render(scene, eye) {
+            assert.equal(scene, target)
+            assert.equal(eye, camera)
+            assert.ok(caster.geometry === light, 'wrong light geometry')
+            assert.equal(caster.geometry.drawRange.count, 0)
+            throw stop
+          },
+        },
+        target,
+        camera,
+        new T.Matrix4(),
+      ),
+    (e) => e === stop,
+  )
+  assert.ok(caster.geometry === geometry, 'sun geometry was not restored')
   const detail = limits.select(hide)
   let disposals = 0
   detail.addEventListener('dispose', () => disposals++)
+  light.addEventListener('dispose', () => disposals++)
   geometry.dispose()
-  assert.equal(disposals, 1)
+  assert.equal(disposals, 2)
   assert.equal(limits.select(hide), geometry)
 }
-console.log({ sampleCount, checks, retained })
+// The hill-depth pass originally used the unstitched grid. Closing the
+// fine seam on screen must not insert even one triangle in that pass.
+{
+  const mesh = grid(false)
+  for (let i = 1; i < cells; i += 2) mesh.vertices[i * stride + 1] += 31
+  const geometry = new T.BufferGeometry()
+  geometry.setIndex(new T.BufferAttribute(regular, 1))
+  const limits = screenSheet(geometry, 4)
+  limits.load(mesh)
+  const region = { intersectsBox: (box) => box.min.z < -15300 }
+  assert.ok(limits.select(region, null, null, 'sun') === geometry, 'incomplete terrain')
+  limits.build(count, radius, true)
+  const camera = limits.select(region, null, null, 'bed')
+  const sun = limits.select(region, null, null, 'sun')
+  assert.ok(sun.drawRange.count > 0 && camera.drawRange.count > sun.drawRange.count)
+  for (let i = 0; i < sun.drawRange.count; i++)
+    if (sun.index.array[i] !== regular[i]) assert.fail('unmatched base grid')
+  const prior = sun.index.version
+  limits.load(mesh)
+  assert.ok(limits.select(region, null, null, 'sun') === geometry, 'pending bounds')
+  limits.build(count, radius, true)
+  const replacement = limits.select(region, null, null, 'sun', region)
+  assert.ok(replacement.index.version > prior, 'reloaded survey must upload again')
+  geometry.setDrawRange(0, 0)
+  assert.ok(limits.select(region, null, null, 'sun') === geometry, 'incomplete terrain')
+  geometry.setDrawRange(0, Infinity)
+  assert.ok(limits.select(region, 1, 0, 'sun') === geometry, 'unsnapped survey')
+  limits.load(mesh)
+  assert.ok(limits.select(region, null, null, 'sun') === geometry, 'incomplete terrain')
+  geometry.dispose()
+}
+assert.equal(sunFaces, retained)
+console.log({ sampleCount, checks, retained, sunFaces })

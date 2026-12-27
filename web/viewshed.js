@@ -161,7 +161,8 @@ export function screenSheet(geometry, hillsize = 0) {
     return { mask: new Uint8Array(blocks), wanted: new Uint8Array(blocks), screen: null, dirty: true }
   }
   const shore = bucket(),
-    ocean = bucket()
+    ocean = bucket(),
+    sun = bucket()
   const terrain = hillsize
     ? { span: hillsize, across: cells / hillsize, layers: new Float32Array(2 * (cells / hillsize) ** 2) }
     : null
@@ -173,7 +174,7 @@ export function screenSheet(geometry, hillsize = 0) {
     if (!faces) regular ??= indices()
     const seams = edges ? seamFaces(vertices, posts, edges) : null
     data = { vertices, faces: faces || regular, rows, seams }
-    shore.dirty = ocean.dirty = true
+    shore.dirty = ocean.dirty = sun.dirty = true
     next = 0
   }
   function build(budget, radius, wet) {
@@ -190,7 +191,7 @@ export function screenSheet(geometry, hillsize = 0) {
     return next - first
   }
   geometry.addEventListener('dispose', () => {
-    for (const bin of [shore, ocean]) {
+    for (const bin of [shore, ocean, sun]) {
       bin.screen?.dispose()
       bin.screen = null
     }
@@ -200,13 +201,16 @@ export function screenSheet(geometry, hillsize = 0) {
   })
   const combined = new T.Box3()
   function select(frustum, x, z, part = 'both', margin) {
-    const bin = part === 'liquid' ? ocean : shore
+    const bin = part === 'sun' ? sun : part === 'liquid' ? ocean : shore
+    // Only the camera closes the short edges between grid levels.
+    // Preserve the shadow caster's original topology on every cut.
+    const seams = bin !== sun && data?.seams
     let shared = bin === ocean && !shore.dirty && shore.screen
     const { mask, wanted } = bin
     let { screen } = bin
     // The outer seam also covers a freshly loaded sheet, while the
     // interior visibility bounds are still being built over several frames.
-    if (!data || (next < blocks && !data.seams) || !geometry.index || geometry.drawRange.count === 0)
+    if (!data || (next < blocks && !seams) || !geometry.index || geometry.drawRange.count === 0)
       return geometry
     const hole = x != null
     const left = hole ? half / 2 + x : 0,
@@ -239,7 +243,7 @@ export function screenSheet(geometry, hillsize = 0) {
       wanted[i] = keep ? 1 : ahead ? 2 : 0
       if (ahead) extra++
     }
-    if (rejected < 8 && !data.seams) return geometry
+    if (rejected < 8 && !seams) return geometry
     // The predicted field is only a hint. Always check coverage with
     // the actual camera. A newly exposed cell, a fresh survey or a
     // different hole for the finer level cannot reuse this index.
@@ -281,9 +285,9 @@ export function screenSheet(geometry, hillsize = 0) {
     if (bin.dirty) {
       const index = screen.index
       let count = stitch(index.array, data, mask)
-      if (count && data.seams) {
-        index.array.set(data.seams, count)
-        count += data.seams.length
+      if (count && seams) {
+        index.array.set(seams, count)
+        count += seams.length
       }
       index.clearUpdateRanges()
       if (count) {
@@ -301,9 +305,28 @@ export function screenSheet(geometry, hillsize = 0) {
   return { load, build, select, hills }
 }
 
+// The fixed light projection has a different horizon from the camera.
+// Its index must survive camera and water draws between shadow passes.
+export function sunSheets(tiles) {
+  const frustum = new T.Frustum()
+  return (renderer, scene, camera, ground) => {
+    frustum.setFromProjectionMatrix(ground)
+    const layers = scene.children
+    try {
+      for (let i = 0; i < layers.length; i++) {
+        const v = tiles[i]
+        layers[i].geometry = v.limits.select(frustum, v.left, v.top, 'sun', frustum)
+      }
+      renderer.render(scene, camera)
+    } finally {
+      for (let i = 0; i < layers.length; i++) layers[i].geometry = tiles[i].geometry
+    }
+  }
+}
+
 // Bound CPU work while climbing or crossing many tile boundaries. Draw
 // unpruned geometry until the last patch is ready. The original mesh
-// remains active for hill shadows, sensing and worker updates.
+// remains available to the terrain survey and its worker updates.
 export function sightLines(root, tiles, radius) {
   const clip = new T.Matrix4(),
     frustum = new T.Frustum(),

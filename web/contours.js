@@ -19,7 +19,7 @@ import { landWindow } from './landwindow.js'
 import { uploadGround, shoreMesh } from './landreserve.js'
 
 import { crestFrame } from './treeline.js'
-import { screenSheet, sightLines } from './viewshed.js'
+import { screenSheet, sightLines, sunSheets } from './viewshed.js'
 
 const slices = [
   ['position', 3, 0],
@@ -368,6 +368,7 @@ export function rangeSheets(c, root, surface, water, uniforms, notify) {
   }
   return {
     draw: sightLines(root, tiles, c.R),
+    drawSun: sunSheets(tiles),
     ridge: c.terrain === 7 ? crestFrame(c.R, root, tiles, surface) : null,
     lastSheet: tiles.at(-1)?.lake,
     update,

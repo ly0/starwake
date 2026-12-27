@@ -1471,7 +1471,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       seen = at
     },
   })
-  const shade = c.solid ? hillShade(c, root, material, shared, reliefVertex) : null
+  const shade = c.solid ? hillShade(c, root, material, shared, reliefVertex, sheets.drawSun) : null
   if (water && shade) Object.assign(water.uniforms, shade.uniforms)
   function update(at, h, force = false, follow = null, track, t) {
     root.visible = false

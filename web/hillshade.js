@@ -131,7 +131,7 @@ function receive(shader, uniforms) {
       )
 }
 
-export function hillShade(c, source, material, shared, reliefVertex) {
+export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
   let flight, lithic
   const sun = basis(c.chart.sun)
   const depth = new T.DepthTexture(resolution, resolution, T.UnsignedIntType)
@@ -161,7 +161,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
       }`,
     fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
   })
-  // Share the exact vertex/index buffers and LOD morph of each live
+  // Share the exact vertex buffers and LOD morph of each live
   // terrain ring. The terrain owner still controls uploads and disposal.
   const terrain = new T.Scene(),
     eye = new T.Camera(),
@@ -217,7 +217,7 @@ export function hillShade(c, source, material, shared, reliefVertex) {
     try {
       gl.setRenderTarget(map)
       gl.clear(false, true, false)
-      gl.render(terrain, eye)
+      drawSun(gl, terrain, eye, ground.value)
     } finally {
       gl.setRenderTarget(target, face, level)
     }

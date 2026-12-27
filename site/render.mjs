@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在跑道旁找一株蕨</h2><p>阳光穿过树冠，叶尖亮了起来。沿着叶轴往下看，靠近草丛的部分落在阴影里。</p></div>${linkArrow(guide('fernshade-447'),'到跑道旁看蕨叶')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>看山脊把阳光挡在哪一面</h2><p>顺着悬瀑向西望去，近处的山壁落在阴影里，河谷尽头的雪峰还映着日光。</p></div>${linkArrow(guide('slantlight-448'),'从石潭仰望山脊')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
