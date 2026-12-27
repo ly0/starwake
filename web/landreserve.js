@@ -90,9 +90,13 @@ export function groundReserve(
         if (prior && prior.x === u && prior.z === v && prior.side === side) continue
         const place = { i, x: u, z: v, side, rolling, shore: !!shore && mountainBand(2 * d, shore) }
         const blocks = []
+        // Only complete inner grids carry every block in row order.
+        // They still belong to this reply, before transfer to the renderer.
+        const inner = changes.at(-1)
+        const fine = inner?.i === i - 1 && inner.full ? inner : null
         visit(place, prior, (index, old, left, top) => {
           if (old !== -1) return
-          const part = block(left, top, d, index % place.side)
+          const part = block(left, top, d, index % place.side, fine)
           blocks.push(part.vertices)
           page.sampled += part.sampled
         })

@@ -204,7 +204,29 @@ export function groundBlock(c, origin, compact = false, close = false) {
   const shared = width - shift
   const bottom = []
   let east, north, spacing
-  return (left, top, d, column = 0) => {
+  return (left, top, d, column = 0, fine) => {
+    // On a full reserve, the next finer grid is already packed. Its
+    // regular posts include interior midpoints used by the cliff fans.
+    // Look up exact coordinates only. Outside its footprint and on
+    // incremental strips, use the ordinary sampler.
+    let sharedPosts = 0
+    function read(x, z, out, pos) {
+      if (fine) {
+        const size = fine.side * shift
+        const col = (2 * (x - fine.x)) / d + size / 2
+        const row = (2 * (z - fine.z)) / d + size / 2
+        if (col >= 0 && row >= 0 && col < size && row < size) {
+          const u = Math.floor(col / shift)
+          const v = Math.floor(row / shift)
+          const block = fine.blocks[v * fine.side + u]
+          const index = ((row - v * shift) * edge + (col - u * shift)) * (compact ? 10 : stride)
+          for (let i = 0; i < channels; i++) out[pos + i] = block[index + i]
+          sharedPosts++
+          return
+        }
+      }
+      paint(c, frame, x, z, out, pos)
+    }
     const previous = (bottom[column] ??= { heights: new Float32Array(shared * width * channels) })
     const row = previous.left === left && previous.top === top && previous.d === d ? shared : 0
     const start = left === east && top === north && d === spacing ? shared : 0
@@ -215,7 +237,7 @@ export function groundBlock(c, origin, compact = false, close = false) {
         a.copyWithin(dst, dst + shift * channels, dst + width * channels)
       }
       for (let x = start; x < width; x++)
-        paint(c, frame, left + (x - guard) * d, top + (z - guard) * d, a, (z * width + x) * channels)
+        read(left + (x - guard) * d, top + (z - guard) * d, a, (z * width + x) * channels)
     }
     previous.left = left
     previous.top = top + shift * d
@@ -231,12 +253,12 @@ export function groundBlock(c, origin, compact = false, close = false) {
         regular,
         shift,
         (x, z) => a[((z + guard) * width + x + guard) * channels + 1],
-        (x, z, out, i) => paint(c, frame, left + x, top + z, out, i),
+        (x, z, out, i) => read(left + x, top + z, out, i),
         d,
         c.terrain === 0,
       )
     }
-    return { vertices, sampled: (width - start) * (width - row) + (vertices.length - regular.length) / 8 }
+    return { vertices, sampled: (width - start) * (width - row) + (vertices.length - regular.length) / 8 - sharedPosts }
   }
 }
 
@@ -248,6 +270,12 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0, close = 
     const old = sheets[i],
       d = pitch(i)
     if (old && x === old.x && z === old.z) return 0
+    // The parent is already complete. Every second post in both
+    // directions has the very same ray, including our two guard rows.
+    // Use the raw seven channels and still build normals at this pitch.
+    const parent = sheets[i + 1]
+    const baseX = parent && (half + guard + (x - parent.x) / d) / 2
+    const baseZ = parent && (half + guard + (z - parent.z) / d) / 2
     const a = spare
     spare = old?.a || new Float32Array(a.length)
     const dx = old ? (x - old.x) / d : size,
@@ -265,6 +293,13 @@ export function heightCache(c, origin, detailed = true, firstLevel = 0, close = 
       for (let col = 0; col < size; col++) {
         if (hi > lo && col === lo) {
           col = hi - 1
+          continue
+        }
+        if (parent && ((row | col) & 1) === 0) {
+          const from = ((baseZ + row / 2) * size + baseX + col / 2) * channels
+          const to = (row * size + col) * channels
+          for (let k = 0; k < channels; k++) a[to + k] = parent.a[from + k]
+          count--
           continue
         }
         paint(
