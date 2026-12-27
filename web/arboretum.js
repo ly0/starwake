@@ -1,3 +1,4 @@
+import { wetCanopy } from './leafrain.js'
 import { apparentShelf } from './waterlens.js'
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
@@ -263,6 +264,7 @@ function stoneLayer(
       if (timber && !distant) barkLayer(s, timber)
       if (rind) stemShader(s, rind)
       frost(s, clock.flurry, distant ? 'skyline' : 'conifer')
+      if (m.defines?.SKY_LATTICE) wetCanopy(s, clock.storm, distant, clock.flurry)
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }

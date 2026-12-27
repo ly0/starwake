@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>杉枝之间的金色阔叶</h2><p>平台边沿的黄线还没退出画面。两棵杉树中间已经能看到金色。</p></div>${linkArrow(guide('leafatlas-442'),'看见林子深处')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雨落在林冠上</h2><p>雨丝划过青黑色的杉枝，林隙里的一簇金色阔叶还很亮。</p></div>${linkArrow(guide('leafrain-443'),'看杉枝上的冷光')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
