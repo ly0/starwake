@@ -36,6 +36,7 @@ await game(
       const r = await p.evaluate(apron, { chart, state: routes[157][10], fallback })
       console.log('First view', { ...r, missing: r.missing.length })
       assert.equal(r.gl, 0)
+      assert.equal(r.petals, 1)
       assert(r.port >= 8 && r.ship >= 3 && r.wing >= 1)
       assert(r.draws > 10 && r.stationDraws && r.shipDraws)
       assert(r.seen >= 8 && r.rain && r.clear)
@@ -115,6 +116,11 @@ async function apron({ chart, state, fallback }) {
     }
     let port = view.scene.getObjectByName('Terminal windows')
     while (port.parent !== view.scene) port = port.parent
+    // Check the program behind a hidden meadow detail too. Linking it
+    // without querying its uniforms can still stall the first wet frame.
+    const rain = view.scene.getObjectByName('Petal rain warmup')
+    if (!rain || rain.visible || rain.material.uniforms.ground.value) throw Error('Rain preflight')
+    stats.petals = collect(rain, 'petals')
     stats.port = collect(port, 'station')
     stats.ship = collect(view.craft.node, 'ship')
     stats.wing = collect(view.scene.getObjectByName('Distant dropships'), 'wing')

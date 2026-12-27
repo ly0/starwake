@@ -496,6 +496,7 @@ export function wilderness(
       clock.waterTable = uniforms
     },
     turf: cover?.turf,
+    rainProgram: cover?.rainProgram,
     blooms: () => root.visible && cover?.mesh.visible && cover.blooms?.(root.matrix),
     lithics: c.terrain === 4 ? { table, center, chips: cover?.scanned } : null,
     sweep,

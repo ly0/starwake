@@ -68,8 +68,8 @@ function pollen(put, indices, x, y, z, width, height, light) {
   }
 }
 
-export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level, detail) {
-  if (detail) return closeLeaf(point, indices, [x, y, z], azimuth, reach, level)
+export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level, detail, sites) {
+  if (detail) return closeLeaf(point, indices, [x, y, z], azimuth, reach, level, sites)
   const c = cos(azimuth),
     s = sin(azimuth)
   const width = 0.021 - level * 0.0016
@@ -153,12 +153,12 @@ function disk(put, indices, rays) {
   }
 }
 
-export function oxeye(point, indices, centre, turn, rand, detail) {
+export function oxeye(point, indices, centre, turn, rand, detail, sites) {
   // Keep two random samples per ray and seven per bell so the next stem stays rooted.
   const rays = Array.from({ length: 13 }, () => [rand(), rand()])
   const tilt = 0.15 + 0.51 * rays[0][0]
   const put = base(point, centre, turn, tilt)
-  if (detail) closeDisc(put, indices, rays)
+  if (detail) closeDisc(put, indices, rays, sites)
   else disk(put, indices, rays)
   const [x, y, z] = centre
   return [x + 0.014 * sin(tilt) * cos(turn), y + 0.014 * cos(tilt), z + 0.014 * sin(tilt) * sin(turn)]
@@ -205,7 +205,7 @@ function bell(put, indices, reach, spread, iris) {
   }
 }
 
-export function harebell(point, indices, centre, turn, rand, collar, order, detail) {
+export function harebell(point, indices, centre, turn, rand, collar, order, detail, sites) {
   const [tilt, yaw, bend, light, size, lip, flakes] = Array.from({ length: 7 }, rand)
   const angle = [0.81, 1.43, 1.91][order] + 0.52 * tilt
   const heading = turn + (yaw - 0.5) * 1.17
@@ -245,7 +245,7 @@ export function harebell(point, indices, centre, turn, rand, collar, order, deta
   const reach = 0.054 + 0.02 * size
   const spread = 0.031 + 0.011 * lip
   const iris = [0.344 + 0.137 * light, 0.141 + 0.071 * flakes, 0.785 + 0.124 * light]
-  if (detail) closeBell(put, indices, reach, spread, iris)
+  if (detail) closeBell(put, indices, reach, spread, iris, sites)
   else bell(put, indices, reach, spread, iris)
   const mid = 0.63 * reach
   return [place[0] + u * mid * sin(angle), place[1] + mid * cos(angle), place[2] + v * mid * sin(angle)]

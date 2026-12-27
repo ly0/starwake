@@ -120,6 +120,7 @@ export function groundCover(
   const live = scree ? null : meadowPlants(c, wind, storm, flurry, field)
   const pasture = scree ? null : glade(gl, { shapes: [g], color: map }, center, c.R, turf)
   if (live) mesh.add(live.root)
+  if (live?.rainProgram) mesh.add(live.rainProgram)
   const bars = c.terrain === 0 || c.terrain === 7 ? shingle(c, storm) : null
   if (bars) mesh.add(bars.root)
   const floor = data && !scree ? forestFloor(c, gl, data, center, storm, flurry) : null
@@ -319,6 +320,7 @@ export function groundCover(
   return {
     turf,
     timber: floor?.atlas,
+    rainProgram: live?.rainProgram,
     blooms: live?.blooms,
     trim(matrix, camera, day, views, press) {
       live?.trim(matrix, camera, day, press)

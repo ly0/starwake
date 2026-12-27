@@ -233,6 +233,7 @@ export function sprig(variant, seed, detail = false) {
         lamina(base, a + j * 2.0944, 0.041 + 0.034 * rand(), 0.032, 0.22, 0.71, [0.073, 0.198, 0.037], true)
     }
   const blooms = []
+  const sites = smooth ? [] : null
   if (variant >= 4)
     for (let i = 0; i < 3; i++) {
       const a = i * 2.4 + rand(),
@@ -248,18 +249,19 @@ export function sprig(variant, seed, detail = false) {
         const part = Math.floor(t * 3)
         const f = 1 + (part * part + (2 * part + 1) * (t * 3 - part)) / 9
         const start = [x * f, h * t - 0.035 * (1 - t), z * f]
-        stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j, detail)
+        stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j, detail, sites)
       }
       blooms.push(
         variant === 4
-          ? oxeye(point, indices, centre, a, rand, detail)
-          : harebell(point, indices, centre, a, rand, collar, i, detail),
+          ? oxeye(point, indices, centre, a, rand, detail, sites)
+          : harebell(point, indices, centre, a, rand, collar, i, detail, sites),
       )
     }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   if (blooms.length) g.userData.blooms = blooms
+  if (sites) g.userData.dew = sites
   g.setIndex(indices)
   if (smooth) g.computeVertexNormals()
   else g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))

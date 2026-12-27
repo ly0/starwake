@@ -22,41 +22,49 @@ export function join(indices, a, b, count, loop = true) {
 
 // Smooth ribs run along both the stalk leaves and the folded rays. Each
 // pair of neighbouring strips shares its vertices, right to the cut edge.
-function strip(indices, rows, halfWidth, emit) {
+function strip(indices, rows, halfWidth, emit, sites, kind) {
   const count = 2 * halfWidth + 1
   for (let i = 0; i <= rows; i++) {
     for (let j = -halfWidth; j <= halfWidth; j++) {
       const k = emit(i / rows, j / halfWidth)
+      if (sites && !i && j === -halfWidth) sites.push({ start: k, columns: count, rows, kind })
       if (i && j === -halfWidth) join(indices, k - count, k, count, false)
     }
   }
 }
 
-export function closeLeaf(point, indices, [x, y, z], azimuth, reach, level) {
+export function closeLeaf(point, indices, [x, y, z], azimuth, reach, level, sites) {
   const c = cos(azimuth),
     s = sin(azimuth)
   const width = 0.021 - level * 0.0016
   const twist = 0.38 * sin(azimuth + 0.42)
   const tilt = 0.23 + 0.084 * level
-  strip(indices, 16, 4, (t, n) => {
-    const r = reach * t
-    const lateral = abs(n)
-    const side = cos(10 * PI * (t - lateral * 0.12))
-    const edge = width * (0.043 + 0.98 * sin(3.1 * t) ** 0.83)
-    const d = n * edge * (1 + (lateral === 1 ? 0.039 * side : 0))
-    const h = y + r * (tilt + 1.13 * (1 - t)) + d * (twist * t - 0.145 * n)
-    const rib = edge * (0.04 * (1 - lateral) ** 5 + 0.022 * side * lateral)
-    return point(
-      x + c * r - s * d,
-      h + rib,
-      z + s * r + c * d,
-      0,
-      1,
-      0,
-      n ? green : vein,
-      (0.61 + 0.49 * t) * (0.92 + 0.14 * side * lateral + 0.13 * sin(3 * azimuth + n)),
-    )
-  })
+  strip(
+    indices,
+    16,
+    4,
+    (t, n) => {
+      const r = reach * t
+      const lateral = abs(n)
+      const side = cos(10 * PI * (t - lateral * 0.12))
+      const edge = width * (0.043 + 0.98 * sin(3.1 * t) ** 0.83)
+      const d = n * edge * (1 + (lateral === 1 ? 0.039 * side : 0))
+      const h = y + r * (tilt + 1.13 * (1 - t)) + d * (twist * t - 0.145 * n)
+      const rib = edge * (0.04 * (1 - lateral) ** 5 + 0.022 * side * lateral)
+      return point(
+        x + c * r - s * d,
+        h + rib,
+        z + s * r + c * d,
+        0,
+        1,
+        0,
+        n ? green : vein,
+        (0.61 + 0.49 * t) * (0.92 + 0.14 * side * lateral + 0.13 * sin(3 * azimuth + n)),
+      )
+    },
+    sites,
+    'leaf',
+  )
 }
 
 function sepals(put, indices, size, curl) {
@@ -115,7 +123,7 @@ function floret(put, indices, x, y, z, r, h, heading, gain) {
   }
 }
 
-export function closeDisc(put, indices, rays) {
+export function closeDisc(put, indices, rays, sites) {
   sepals(put, indices, 0.026, -0.001)
   for (const [i, [length, lift]] of rays.entries()) {
     const a = ((i + 0.16 * (lift - 0.5)) * turn) / rays.length
@@ -123,19 +131,26 @@ export function closeDisc(put, indices, rays) {
       s = sin(a),
       slope = 0.31 * lift - 0.185
     const reach = 0.048 + length * 0.011
-    strip(indices, 16, 6, (t, n) => {
-      const end = t ** 7
-      const w = (0.0039 + 0.0088 * sin(2.73 * t) ** 0.91) * (0.91 + 0.18 * lift)
-      const scallop = end * (0.00226 * n * n + 0.00058 * cos(3 * PI * n + lift))
-      const r = 0.008 + reach * t - scallop
-      const f = n * w + sin(PI * t) * 0.004 * (2 * length - 1)
-      const ridge = cos(n * 3 * PI + 0.31 * sin(4 * t + length))
-      const crease = 0.00042 * ridge * sin(2.9 * t) + 0.0011 * end * (0.4 + lift)
-      const bend = 0.0064 * sin(PI * 0.96 * t) + t * slope * reach
-      const h = 0.0015 + bend + n * w * (0.115 * n + (lift - 0.5) * t) + crease
-      const light = (0.603 + 0.427 * t + 0.079 * lift) * (1 + 0.061 * ridge - 0.068 * n * n)
-      return put(c * r - s * f, h, s * r + c * f, 0, 1, 0, t < 0.12 ? cream : ivory, light)
-    })
+    strip(
+      indices,
+      16,
+      6,
+      (t, n) => {
+        const end = t ** 7
+        const w = (0.0039 + 0.0088 * sin(2.73 * t) ** 0.91) * (0.91 + 0.18 * lift)
+        const scallop = end * (0.00226 * n * n + 0.00058 * cos(3 * PI * n + lift))
+        const r = 0.008 + reach * t - scallop
+        const f = n * w + sin(PI * t) * 0.004 * (2 * length - 1)
+        const ridge = cos(n * 3 * PI + 0.31 * sin(4 * t + length))
+        const crease = 0.00042 * ridge * sin(2.9 * t) + 0.0011 * end * (0.4 + lift)
+        const bend = 0.0064 * sin(PI * 0.96 * t) + t * slope * reach
+        const h = 0.0015 + bend + n * w * (0.115 * n + (lift - 0.5) * t) + crease
+        const light = (0.603 + 0.427 * t + 0.079 * lift) * (1 + 0.061 * ridge - 0.068 * n * n)
+        return put(c * r - s * f, h, s * r + c * f, 0, 1, 0, t < 0.12 ? cream : ivory, light)
+      },
+      sites,
+      'ray',
+    )
   }
   const cap = put(0, 0.017, 0, 0, 1, 0, yellow)
   let prev
@@ -213,7 +228,7 @@ function stamen(put, indices, angle, h) {
   }
 }
 
-export function closeBell(put, indices, reach, spread, iris) {
+export function closeBell(put, indices, reach, spread, iris, sites) {
   sepals(put, indices, 0.022, 0.012)
   const throat = put(0, -0.0033, 0, 0, -1, 0, cream, 0.63)
   const sides = 80
@@ -234,6 +249,7 @@ export function closeBell(put, indices, reach, spread, iris) {
       const veins = 1 + 0.073 * rib + 0.05 * cos(phase * 6)
       const value = (0.664 + 0.53 * t) * (0.81 + 0.45 * lobe) * veins
       const index = put(r * cos(f), h, r * sin(f), cos(f), 0, sin(f), tint, value)
+      if (sites && !j && !i) sites.push({ start: index, columns: sides, rows: 20, kind: 'bell' })
       if (!j) indices.push(throat, index, throat + 1 + ((i + 1) % sides))
       else if (!i) join(indices, index, index - sides, sides)
     }

@@ -375,6 +375,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       Promise.all([
         ring.shade?.prepare(gl),
         habitats?.prepare(gl, cam, scene, ring.shade),
+        // A late ground survey can miss the warm-up window on rejoin.
+        // The petal program needs no terrain data or colour capture.
+        land.rainProgram && fieldPrograms(gl, land.rainProgram, cam, scene),
         !orbital && (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
         station?.prime(state)?.then(() => {
           if (closed) return

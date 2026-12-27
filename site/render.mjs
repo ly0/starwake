@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从车顶换到花心</h2><p>车窗对着候车区。左右两对圆形格栅中间有一块深蓝色面板。</p></div>${linkArrow(guide('focusshift-440'),'在车道上练习锁焦')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>留在花瓣上的雨</h2><p>金心白花朝上开着，花盘左侧几颗雨珠沿着瓣尖排开。</p></div>${linkArrow(guide('dew-441'),'沿着花瓣找水珠')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -2,6 +2,7 @@
 // Each new blade group samples the same two-metre triangle under its own
 // base, including the thin strip on the other side of a tile boundary.
 import { washInputs, washGroup, bendStalk } from './downwash.js'
+import { caughtRain } from './dew.js'
 import { frost } from './snowfall.js'
 import * as T from 'three'
 import { jitter } from './crust.js'
@@ -17,12 +18,11 @@ const radius = 14,
 const stride = 20
 const { round, abs, sqrt, min, max, sin, cos } = Math
 const placement = `
-  #include <begin_vertex>
   vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
   float w=(1.-smoothstep(6.,${radius}.0,length(anchor.xz)))*(1.-smoothstep(13.,31.,abs(anchor.y)));
   float phase=breeze*1.47+dot(instanceMatrix[0].xz,vec2(3.02,4.27));
-  float rattle=sin(phase)+.37*sin(2.33*phase+position.x*6.);
-  float tip=max(0.,position.y);
+  float rattle=sin(phase)+.37*sin(2.33*phase+transformed.x*6.);
+  float tip=max(0.,transformed.y);
   float gust=showers.x*(.76+.24*sin(.79*phase+breeze*.1));
   transformed.x+=tip*tip*((.15+gust*.173)*rattle+.257*gust);
   transformed.z+=tip*tip*(.082*cos(phase*1.61)+gust*.09);
@@ -41,7 +41,7 @@ function surfaces(wind, storm, flurry, field) {
     s.vertexShader =
       washInputs +
       'uniform float breeze;uniform vec4 showers;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', placement)
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + placement)
   }
   depth.onBeforeCompile = bend
   m.onBeforeCompile = (s) => {
@@ -237,6 +237,18 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   const horizon = new T.Matrix4(),
     box = new T.Matrix4()
   let dirty = true
+  const light = new T.Vector3()
+  const rain =
+    c.terrain === 7
+      ? caughtRain(c.seed, wind, storm, light, field, {
+          inputs: washInputs,
+          bend: placement,
+        })
+      : null
+  function updateDrops() {
+    const layer = selected && close[selected.type]
+    rain?.select(layer?.visible ? layer : undefined)
+  }
   // Bound the extrusion along the shadow ray too. A tall bloom just
   // outside a zoomed-in frame can still throw its shadow on camera.
   function trim(frame, camera, day, press) {
@@ -251,7 +263,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       box.equals(previous) &&
       (!day || light.equals(day))
     )
-      return
+      return updateDrops()
     if (camera) {
       horizon.copy(transform)
       view.setFromProjectionMatrix(transform)
@@ -282,9 +294,9 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
           attr.needsUpdate = true
         }
     }
+    updateDrops()
   }
-  const previous = new T.Matrix4(),
-    light = new T.Vector3()
+  const previous = new T.Matrix4()
   function write(row, dx, dz, clip, press) {
     const slot = meadowTypes.length * (((dx / vergeSize) & 1) + 2 * ((dz / vergeSize) & 1))
     for (let j = 0; j < row.length; j += stride) {
@@ -366,10 +378,12 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
     root,
     update,
     trim,
+    rainProgram: rain?.program,
     blooms: (matrix) => floweringPatches(shapes, selection, stride, matrix.clone(), foot, c.R),
     dispose() {
       cache.clear()
       selection.length = 0
+      rain?.dispose()
       for (const layer of layers) layer.dispose()
       for (const shape of shapes) shape.dispose()
       root.clear()
