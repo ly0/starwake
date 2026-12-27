@@ -776,7 +776,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
           ctx.fillRect(-5,-5,10,10)
           ctx.strokeRect(-5,-5,10,10)
           ctx.restore()
-          const box=structures.length<7 && placard(ctx,w,h,p,0,'',reserved,avoid,Math.min(76,h*.3),siteLabel(a))
+          const box=structures.length<7 && placard(ctx,w,h,p,0,'',reserved,avoid,Math.min(76,h*.3),{kind:a.kind,name:siteLabel(a)})
           structures.push({a,x:p[0],y:p[1],box})
         }
       }

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>飞到自己建的工厂</h2><p>地表图上的工厂有自己的位置了。</p></div>${linkArrow(guide('works-470'),'去找初级加工厂')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在旋转的星球上找工厂</h2><p>转动行星，点厂名查看这块地。</p></div>${linkArrow(guide('globe-471'),'去轨道图看厂址')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

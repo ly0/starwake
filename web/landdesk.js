@@ -1,3 +1,4 @@
+import { globeDirectory, openSurface } from './landglobe.js'
 import { siteCode } from './fieldnames.js'
 import { plantLabel } from './factorymark.js'
 import { defenses } from './landring.js'
@@ -158,12 +159,14 @@ function renderMap(s, v, b, q, m) {
     u = q.usage,
     ring = m.tab === 'ring',
     globe = ring || v.globe === 'on' || q.climate === 9
+  const chart = globe && !ring && globeDirectory(q, v, m)
   const control = ring ? pads(...Array.from('ABC', (ch,i) =>
     modify(ch+' 轨位', { ringSlot:i }, i === (v.ringSlot||0) ? 'small selected' : 'small'))) : globe
     ? pads(
-        modify('向西转', { spin: (v.spin || 0) - 0.4 }, 'small'),
-        modify('向东转', { spin: (v.spin || 0) + 0.4 }, 'small'),
-        modify('正面', { spin: 0 }, 'small'),
+        modify('向西转', { spin: (v.spin || 0) - (chart ? -0.4 : 0.4) }, 'small'),
+        modify('向东转', { spin: (v.spin || 0) + (chart ? -0.4 : 0.4) }, 'small'),
+        modify(chart ? '居中' : '正面', { spin: 0, globePitch: 0 }, 'small'),
+        chart ? tab('globeOpen', '查看地表', { key: chart.selected.key }, 'small') : '',
         arc(s, v, q),
       )
     : pads(
@@ -182,7 +185,7 @@ function renderMap(s, v, b, q, m) {
       )
   return `<div class="ct-landplot">
   <div class="ct-panelrow">${
-    globe
+    chart ? option({}, 'globeTarget', chart.rows.map(r => [r.key, r.name]), chart.selected.key, '定位地表设施') : globe
       ? `<strong>${zone(q.sector, q.planet)}</strong>`
       : option(
           v,
@@ -193,7 +196,7 @@ function renderMap(s, v, b, q, m) {
         )
   }
   ${ring ? '<small>临空轨道 · 示意图</small>' : q.climate === 9 ? '' : chooser(globe ? 'on' : 'off', { off: '地表', on: '轨道' }, 'globe')}</div>
-  <canvas data-key="land-plot-${globe ? 'sphere' : 'ground'}-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0" aria-label="${ring ? '防御台示意图，可用下方按钮选择轨位' : globe ? '行星外观，拖动旋转' : '选取地面位置，方向键微调，拖动平移，滚轮缩放'}"></canvas>
+  <canvas data-key="land-plot-${globe ? 'sphere' : 'ground'}-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0" aria-label="${ring ? '防御台示意图，可用下方按钮选择轨位' : chart ? '地表设施分布，拖动旋转，点厂名打开地表' : globe ? '行星外观，拖动旋转' : '选取地面位置，方向键微调，拖动平移，滚轮缩放'}"></canvas>
   ${!globe && q.field.length ? '<div class="ct-gradient"><small>贫瘠</small><i></i><small>富集</small></div>' : ''}
   ${control}
   ${globe && !ring && q.district?.works?.some(a => a.built) ? pads(
@@ -213,7 +216,7 @@ function renderMap(s, v, b, q, m) {
           .join('')}</div>`
       : ''
   }
-  ${ring ? note('点选轨位查看防御台。橙色代表已下达交战指令。') : globe ? note('拖动行星改变观察方向。') : note(q.field.length ? (m.tab === 'title' ? '点选港区查看登陆站。菱形标记为指挥中心。' : m.tab === 'works' ? '选资源，点热图比较运距和丰度。已有产线的矿区固定。' : '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。') : '测绘超出距离，无法确定地表资源。')}
+  ${ring ? note('点选轨位查看防御台。橙色代表已下达交战指令。') : chart ? note('上方选择设施，点球面标记查看地表。拖动旋转，居中找回目标。') : globe ? note('拖动行星改变观察方向。') : note(q.field.length ? (m.tab === 'title' ? '点选港区查看登陆站。菱形标记为指挥中心。' : m.tab === 'works' ? '选资源，点热图比较运距和丰度。已有产线的矿区固定。' : '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。') : '测绘超出距离，无法确定地表资源。')}
  </div>`
 }
 function sites(s, v, b, q) {
@@ -692,6 +695,8 @@ function pick(c, i, j, page = 'control') {
     mapAnchor: null,
     mapZoom: null,
     spin: 0,
+    globePitch: 0,
+    globeLot: '',
     headEdit: 0,
   })
   c.need()
@@ -700,7 +705,7 @@ function focus(c, id) {
   const { v } = c,
     q = v.board.pages.planet
   const f = located(q, id)
-  Object.assign(v, { pin: id, drawn: null, attach: '', headEdit: 0, mapAnchor: f?.point })
+  Object.assign(v, { pin: id, globeLot: '', spin: 0, globePitch: 0, drawn: null, attach: '', headEdit: 0, mapAnchor: f?.point })
   if (v.fields) delete v.fields.facility
   c.refresh()
 }
@@ -713,6 +718,10 @@ function layer(c, id) {
 export function action(cmd, x, c) {
   const { s, v, route, refresh } = c
   const q = v.board.pages.planet
+  if (cmd === 'globeOpen') {
+    const catalog = globeDirectory(q, v, defaultView(s, v, q))
+    return openSurface(c, q, catalog?.rows.find(r => r.key === x.key))
+  }
   if (cmd === 'estatePick') {
     Object.assign(v,{ estateRef:x.ref, landTab:'control', pin:0, fields:{}, place:null, drawn:null,
       attach:'', mapAnchor:null, mapZoom:null,headEdit:0, globe:'off' })
@@ -820,6 +829,12 @@ function clearXY(v) {
 export function change(k, el, c) {
   const { s, v } = c,
     q = v.board.pages.planet
+  if (k === 'globeTarget') {
+    delete v.fields[k]
+    Object.assign(v, { globeLot: el.value, spin: 0, globePitch: 0 })
+    c.refresh()
+    return true
+  }
   const val = +el.value
   if (k === 'resource' || k === 'chooseBody' || k === 'chooseHolding' || k === 'facility') {
     delete v.fields[k]

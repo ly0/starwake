@@ -1,3 +1,5 @@
+import { globeDirectory, globeMarks, openSurface } from './landglobe.js'
+import { surveyFrame } from './surveyframe.js'
 import { siteLabel } from './fieldnames.js'
 import { placard, tagHit } from './factorymark.js'
 import { orbitPlot } from './landring.js'
@@ -140,16 +142,21 @@ function sunlight(q, angle) {
     sp = Math.sin(tilt)
   return { right: [-ay, ax, 0], down: [sp * ax, sp * ay, -cp], toward: [cp * ax, cp * ay, sp] }
 }
-function globe(el, c, q, mini = false) {
+function globe(el, c, q, mini = false, model) {
   const { v } = c
   const range = !mini && v.landTab === 'ring' && q.district?.title.owner
-  const canvas = scene(el, ['p', q.sector, q.planet, v.spin, mini, range && [v.ringSlot, q.district.ring]])
+  const chart = !mini && !range && globeDirectory(q, v, model)
+  // The board can update while the picture remains unchanged. Repaint
+  // against the newest copy when an image arrives or a gesture continues.
+  el._spherePaint = () => globe(el, c, q, mini, model)
+  const canvas = scene(el, ['p', q.sector, q.planet, v.spin, mini, range && [v.ringSlot, q.district.ring],
+    chart && [v.globePitch, chart.selected.key, chart.rows]])
   if (!canvas) return
   const { g, w, h, line, ring, text } = canvas
   const redraw = () => {
     if (el.isConnected) {
       el._print = null
-      globe(el, c, q, mini)
+      el._spherePaint()
     }
   }
   if (!mini) {
@@ -170,7 +177,8 @@ function globe(el, c, q, mini = false) {
   const handle = starFor(q),
     i = q.planet + 4,
     ang = v.spin || 0
-  if (!worldPlate(g, handle, i, sunlight(q, ang), x, y, r, w, h, redraw, !mini)) {
+  const survey = chart && surveyFrame(handle.id, i, chart.selected.point, ang, v.globePitch || 0)
+  if (!worldPlate(g, handle, i, survey ? survey.frame : sunlight(q, ang), x, y, r, w, h, redraw, !mini)) {
     const bg = g.createRadialGradient(x - r * 0.38, y - r * 0.26, r * 0.04, x, y, r)
     bg.addColorStop(0, '#96c8e8')
     bg.addColorStop(0.7, '#234665')
@@ -208,7 +216,8 @@ function globe(el, c, q, mini = false) {
   if (range) return orbitPlot(el, c, q.district, canvas, x, y, r)
   const px = x - r * Math.sin(ang) * 0.76,
     py = y - r * 0.16
-  if (Math.cos(ang) >= 0) {
+  const hit = chart && globeMarks(canvas, chart, survey, x, y, r)
+  if (!chart && Math.cos(ang) >= 0) {
     ring(px, py, 5, '#55f0d93a', '#a4ffed', 1)
     ring(px, py, 1.7, '#d4fff9')
     const dx = px < w * 0.63 ? 1 : -1
@@ -222,22 +231,41 @@ function globe(el, c, q, mini = false) {
       dx === 1 ? 'left' : 'right',
     )
   }
-  let grab
-  el.onpointerdown = (e) => {
-    grab = [e.clientX, v.spin || 0]
+  // Redrawing the planet installs fresh handlers, including on a texture
+  // load. Keep the pointer origin on the canvas until the gesture ends.
+  el.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return
+    el._sphereDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, spin: ang, pitch: v.globePitch || 0 }
     el.setPointerCapture(e.pointerId)
   }
-  el.onpointermove = (e) => {
-    if (!grab) return
-    v.spin = grab[1] + (e.clientX - grab[0]) * 0.011
-    el._print = null
-    requestAnimationFrame(() => {
-      if (el.isConnected) globe(el, c, q)
+  el.onpointermove = e => {
+    const grab = el._sphereDrag
+    if (grab?.id !== e.pointerId) return
+    const dx = e.clientX - grab.x, dy = e.clientY - grab.y
+    if (!grab.moved && Math.hypot(dx, dy) <= 6) return
+    grab.moved = true
+    v.spin = grab.spin + dx * 0.011
+    if (chart) {
+      const middle = (chart.selected.point[1] - 5000) * Math.PI / 10000
+      v.globePitch = limited(grab.pitch + dy * 0.011, middle - Math.PI / 2, middle + Math.PI / 2)
+    }
+    if (el._sphereTick) return
+    el._sphereTick = requestAnimationFrame(() => {
+      el._sphereTick = 0
+      if (el.isConnected) el._spherePaint()
     })
   }
-  el.onpointerup = el.onpointercancel = () => {
-    grab = null
+  el.onpointerup = e => {
+    const grab = el._sphereDrag
+    if (grab?.id !== e.pointerId) return
+    el._sphereDrag = null
+    if (grab.moved) return c.refresh()
+    if (!hit || Math.hypot(e.clientX - grab.x, e.clientY - grab.y) > 6) return
+    const box = el.getBoundingClientRect()
+    const row = hit(e.clientX - box.left - el.clientLeft, e.clientY - box.top - el.clientTop)
+    if (row) openSurface(c, q, row)
   }
+  el.onpointercancel = el.onlostpointercapture = () => { el._sphereDrag = null }
   el.onclick = null
   el.onwheel = null
 }
@@ -419,7 +447,7 @@ function terrain(el, c, q, model) {
       outlines.push([x-11,y-11,22,22])
     }
     installation=placard(g,w,h,project(selected.point),0,'',outlines,23,27,
-      siteLabel({kind:selected.kind,pin:selected.id,estate:q.estate}))
+      {kind:selected.kind,name:siteLabel({kind:selected.kind,pin:selected.id,estate:q.estate})})
   }
   if (q.district && !['build','lines','customs'].includes(model.tab)) {
     const busy = outlines, seen = new Set()
@@ -537,8 +565,12 @@ function terrain(el, c, q, model) {
   }
 }
 export function landMap(el, c, q, model) {
+  const { v } = c
   const mini = document.querySelector('.ct-bodydisc')
   if (mini) globe(mini, c, q, true)
-  if (model.tab === 'ring' || c.v.globe === 'on' || q.climate === 9) return globe(el, c, q)
+  if (model.tab === 'ring' || v.globe === 'on' || q.climate === 9) return globe(el, c, q, false, model)
+  v.globeLot = ''
+  v.globePitch = 0
+  v.spin = 0
   terrain(el, c, q, model)
 }

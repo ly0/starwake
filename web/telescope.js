@@ -11,6 +11,7 @@ import { nightShader, setNightways } from './nightways.js'
 import { microterrain } from './relief.js'
 import { torus, installLens } from './eventhorizon.js'
 import { offset } from './parallax.js'
+import { surfaceTurn, axialTilt } from './surveyframe.js'
 import { ringSeed, ringTilt, bandTexture } from './annuli.js'
 import { ringLight, dustBands, reach } from './ringlight.js'
 import { setShadow, shadowShader } from './shadowshader.js'
@@ -312,10 +313,10 @@ export function writeSphere(u, field, q, local, get, pixelSize, gain = 1, detail
   u.kind.value = sun ? -1 : q.terrain
   u.lightClass.value = q.spectral || 0
   if (sun && q.spectral === 5) installLens(u, q.remote ?? q.host ?? field.id)
-  u.spin.value = (key * 0.2147188) % 1
+  u.spin.value = surfaceTurn(key)
   const system = q.host ?? field.id
   const ringed = q.type === 'planet' && (q.terrain === 1 || q.terrain === 6)
-  u.tilt.value = ringed ? ringTilt(system, q.way) : 0.4 * Math.cos(key)
+  u.tilt.value = ringed ? ringTilt(system, q.way) : axialTilt(key)
   u.strata.value = ringed ? bandTexture(ringSeed(system, q.way, q.terrain)) : null
   u.sourceRadius.value =
     ringed && q.xyz && field.light?.radius ? Math.min(0.2, field.light.radius / Math.hypot(...q.xyz)) : 0
