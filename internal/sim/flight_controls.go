@@ -156,6 +156,10 @@ func (e *nearFlight) pilotage() {
 	if free {
 		top = min(62000., max(4930., c.Radius*.014))
 	}
+	const sideResponse = .22
+	coast := .77 + .21*air
+	coastWindow := 0.
+	braking := false
 	if e.Auto {
 		if mask != 0 {
 			e.Auto = false
@@ -170,11 +174,25 @@ func (e *nearFlight) pilotage() {
 			if e.Target >= trackSlot && e.Target < fieldSlot {
 				hold = 292
 			}
+			if e.Target == markSlot && !free {
+				// One step at the current speed plus the geometric tail
+				// of the slower of the two responses after thrust ends.
+				coastWindow = flightStep / min(sideResponse, 1-math.Exp(-flightStep/coast))
+			}
 			dist := e.Distance - hold
 			err := wrapped(e.Bearing - e.Yaw)
 			turn = airLimit(err*2.23-e.yawRate*.85, 1)
 			if dist > 11 {
 				e.Throttle = min(.92, dist/(top*2.3)) * max(0., math.Cos(err)) // no forward push in a turn
+				// Count the ground we would cover coasting to a stop.
+				// Taper thrust as the remaining approach runs out.
+				if coastWindow > 0 {
+					remaining := dist - math.Hypot(e.Speed, e.Side)*(coastWindow-flightStep)
+					if limit := max(0., remaining) / (top * coastWindow); e.Throttle > limit {
+						e.Throttle = limit
+						braking = true
+					}
+				}
 			} else {
 				e.Throttle = 0
 				if math.Abs(e.Speed) < 5 {
@@ -201,8 +219,8 @@ func (e *nearFlight) pilotage() {
 	}
 	tau := 1.37 + .025*c.Gravity + .34*air
 	want := e.Throttle * top
-	if math.Abs(e.Throttle) < .015 {
-		tau = .77 + .21*air
+	if math.Abs(e.Throttle) < .015 || (braking && want < e.Speed) {
+		tau = coast
 	}
 	e.Speed += (want - e.Speed) * (1 - math.Exp(-flightStep/tau))
 	if math.Abs(e.Speed) < .04 && want == 0 {
@@ -211,7 +229,7 @@ func (e *nearFlight) pilotage() {
 	rudder := 1.31 / (1 + .73*math.Abs(e.Speed/top))
 	e.yawRate += (turn*rudder - e.yawRate) * .33
 	e.Yaw = wrapped(e.Yaw + flightStep*e.yawRate)
-	e.Side += (strafe*top*.328 - e.Side) * .22
+	e.Side += (strafe*top*.328 - e.Side) * sideResponse
 	if math.Abs(e.Side) < .02 {
 		e.Side = 0
 	}
@@ -239,7 +257,18 @@ func (e *nearFlight) pilotage() {
 		// Follow the rising terrain before we reach the hard contact
 		// envelope. Down-thrust cannot override a ridge warning.
 		if speed := math.Hypot(east, north); speed > 48 && e.Height < 3100 {
-			ahead := e.anticipate(speed*4.9+214, math.Atan2(east, north))
+			heading := math.Atan2(east, north)
+			reach := speed*4.9 + 214
+			if e.Auto && coastWindow > 0 {
+				// Retain the long warning in a turn. Once the projected
+				// drift is within a hull span of the course, check through
+				// the stop or the coasting distance, whichever is farther.
+				drift := speed * coastWindow
+				if math.Abs(wrapped(e.Bearing-heading))*drift < flightSpan {
+					reach = min(reach, max(e.Distance, drift)+2*flightSpan)
+				}
+			}
+			ahead := e.anticipate(reach, heading)
 			headroom := ahead + min(156., speed*.32+27) - e.Height
 			if headroom > 0 {
 				dy = max(dy, min(258., headroom*1.17))

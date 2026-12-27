@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>三次悬停看一条瀑布</h2><p>从瀑下仰望崖口，水流从两边的山岩之间落下，分成几束白色的水丝。</p></div>${linkArrow(guide('fallwalk-452'),'去崖下仰望')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>沿着湖面飞向瀑布</h2><p>越过雾杉谷的树林，登陆艇正朝湖对岸的瀑布飞去。</p></div>${linkArrow(guide('levelrun-453'),'沿湖飞向瀑布')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
