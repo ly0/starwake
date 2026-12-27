@@ -131,6 +131,93 @@ function receive(shader, uniforms) {
       )
 }
 
+// A camera turn leaves the sun's depth image intact. The receiver
+// matrices, cloud mask and nearby moving shadows still run every frame.
+export function ridgePass(map, terrain, eye, shared, drawSun) {
+  const matrix = new Float32Array(16)
+  const casters = terrain.children.map(() => ({}))
+  let valid = false,
+    renderer,
+    x,
+    z,
+    radius
+  function forget() {
+    valid = false
+  }
+  function listen(next) {
+    renderer?.domElement.removeEventListener('webglcontextlost', forget)
+    renderer?.domElement.removeEventListener('webglcontextrestored', forget)
+    renderer = next
+    renderer?.domElement.addEventListener('webglcontextlost', forget)
+    renderer?.domElement.addEventListener('webglcontextrestored', forget)
+    forget()
+  }
+  // contours binds position, parentPosition and parentVector to one
+  // interleaved buffer. Indices may change in place when a child moves.
+  function unchanged(ground, center) {
+    if (!valid || center.x !== x || center.y !== z || shared.worldR.value !== radius) return false
+    for (let i = 0; i < 16; i++) if (Math.fround(ground.elements[i]) !== matrix[i]) return false
+    for (let i = 0; i < casters.length; i++) {
+      const { geometry, visible } = terrain.children[i]
+      const { index, attributes, drawRange } = geometry
+      const row = casters[i]
+      if (
+        row.buffer !== attributes.position.data ||
+        row.version !== row.buffer.version ||
+        row.index !== index ||
+        row.revision !== index?.version ||
+        row.visible !== visible ||
+        row.start !== drawRange.start ||
+        row.count !== drawRange.count
+      )
+        return false
+    }
+    return true
+  }
+  function remember(ground, center) {
+    matrix.set(ground.elements)
+    x = center.x
+    z = center.y
+    radius = shared.worldR.value
+    for (let i = 0; i < casters.length; i++) {
+      const { geometry, visible } = terrain.children[i]
+      const { index, attributes, drawRange } = geometry
+      const row = casters[i]
+      row.buffer = attributes.position.data
+      row.version = row.buffer.version
+      row.index = index
+      row.revision = index?.version
+      row.visible = visible
+      row.start = drawRange.start
+      row.count = drawRange.count
+    }
+    valid = true
+  }
+  function draw(gl, ground) {
+    if (renderer !== gl) listen(gl)
+    const center = shared.clipCenter.value
+    if (unchanged(ground, center)) return
+    forget()
+    const target = gl.getRenderTarget()
+    const face = gl.getActiveCubeFace(),
+      level = gl.getActiveMipmapLevel()
+    try {
+      gl.setRenderTarget(map)
+      gl.clear(false, true, false)
+      drawSun(gl, terrain, eye, ground)
+    } finally {
+      gl.setRenderTarget(target, face, level)
+    }
+    remember(ground, center)
+  }
+  function dispose() {
+    listen(undefined)
+    map.removeEventListener('dispose', forget)
+  }
+  map.addEventListener('dispose', forget)
+  return { draw, forget, dispose }
+}
+
 export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
   let flight, lithic
   const sun = basis(c.chart.sun)
@@ -172,6 +259,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
       mesh.frustumCulled = false
       terrain.add(mesh)
     }
+  const ridge = ridgePass(map, terrain, eye, shared, drawSun)
   function attach(m) {
     if (!m || ready.has(m) || (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial)) return
     ready.add(m)
@@ -191,6 +279,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     else attach(node.material)
   }
   function prepare(gl) {
+    ridge.forget()
     gl.initRenderTarget(map)
     lithic?.prepare(gl)
     return Promise.all([gl.compileAsync(terrain, eye), flight?.prepare(gl), beams.prepare(gl)])
@@ -204,6 +293,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     if (daylight.hillDay.value) ridgeMatrix(at, h, c.R, sun, frame)
     beams.update(gl, frame, h, daylight.hillDay.value)
     if (!daylight.hillDay.value) {
+      ridge.forget()
       // WebGL still validates the shadow sampler on the night side. A
       // restored session may draw before prepare() or the first sunlit pass.
       gl.initRenderTarget(map)
@@ -211,16 +301,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     }
     ground.value.multiplyMatrices(frame, source.matrix)
     daylight.hillView.value.multiplyMatrices(frame, cam.matrixWorld)
-    const target = gl.getRenderTarget()
-    const face = gl.getActiveCubeFace(),
-      level = gl.getActiveMipmapLevel()
-    try {
-      gl.setRenderTarget(map)
-      gl.clear(false, true, false)
-      drawSun(gl, terrain, eye, ground.value)
-    } finally {
-      gl.setRenderTarget(target, face, level)
-    }
+    ridge.draw(gl, ground.value)
   }
   return {
     track(light, ship, land) {
@@ -235,6 +316,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
       lithic?.dispose()
       flight?.dispose()
       beams.dispose()
+      ridge.dispose()
       map.dispose()
       caster.dispose()
     },
