@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从右舷看深井还原炉</h2><p>在珊瑚岬转过弯，从侧窗看炉塔、压力罐和汇入平台的管路。</p></div>${linkArrow(guide('reduction-475'),'绕过炉塔')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从舰桥穿过三道货运环</h2><p>坐进母舰驾驶舱，从低头读表到抬眼穿过三道货运环。</p></div>${linkArrow(guide('bridgeinlay-476'),'坐进母舰')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

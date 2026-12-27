@@ -107,6 +107,7 @@ const scratch = {
   rect() {},
   clip() {},
   save() {},
+  transform() {},
   restore() {},
   arc() {},
   stroke() {},

@@ -121,7 +121,8 @@ function visibleMark() {
   const marks = contacts.map(({ id, point, km }) => {
     const theta = Math.atan2(point.x - origin.x, origin.z - point.z) + bearing - Math.PI / 2
     const r = (94 * Math.log1p(km)) / Math.log(81)
-    return { id, km, x: 900 + r * Math.sin(theta), y: 119 - r * Math.cos(theta) }
+    const atlasWidth = (242 / 203) * (164 / 256)
+    return { id, km, x: 900 + atlasWidth * r * Math.sin(theta), y: 119 - r * Math.cos(theta) }
   })
   for (const m of marks) {
     if (

@@ -2805,7 +2805,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       )
       if (seat) {
         cockpit ??= bridgeGlass()
-        cockpit.draw(renderer, cam, seat, s, ship, actors, t)
+        cockpit.draw(renderer, cam, seat, s, ship, actors, t, keyLight)
       }
     } finally {
       relief.release()

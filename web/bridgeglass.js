@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { dialGlass, refitBridge } from './bridgeinlay.js'
 import { panelGuard } from './panelguard.js'
 import { bridgeDials, radarContact } from './bridgedials.js'
 
@@ -265,7 +266,7 @@ export function bridgeGlass() {
     scene.add(mesh)
     return mesh
   }
-  assemble(
+  const shell = assemble(
     casing,
     new T.MeshStandardMaterial({
       vertexColors: true,
@@ -274,8 +275,8 @@ export function bridgeGlass() {
       emissive: 0x05070b,
     }),
   )
-  assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
-  const displayMesh = assemble(screens, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
+  const bulbs = assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
+  const displayMesh = assemble(screens, dialGlass(atlas))
   const guard = panelGuard(displayMesh)
   const ambient = new T.HemisphereLight(0xbed4ec, 0x6999b0, 1.27)
   const glow = new T.DirectionalLight(0xcbeeff, 1.2)
@@ -306,7 +307,10 @@ export function bridgeGlass() {
       return { panel, id }
     }
   }
-  function draw(renderer, cam, seat, s, ship, actors, t) {
+  let fixtures
+  function draw(renderer, cam, seat, s, ship, actors, t, light) {
+    if (renderer.isWebGLRenderer) fixtures ??= refitBridge(shell, bulbs)
+    fixtures?.(cam, seat, s, light, t)
     if (pilot !== seat || t < last || t - last >= 1 / 20) {
       pilot = seat
       bridgeDials(ctx, s, ship, actors, marks)

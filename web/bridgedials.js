@@ -19,7 +19,13 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
   function text(value, x, y, size, shade = white) {
     ctx.font = '600 ' + size + 'px ui-monospace, monospace'
     ctx.fillStyle = shade
+    // The large display glass is wider than its atlas rectangle.
+    // Narrow glyphs about their centres without moving their anchors.
+    const width = y > 260 ? 1 : x > 250 && x < 770 ? 0.8 : 0.89
+    ctx.save()
+    ctx.transform(width, 0, 0, 1, x * (1 - width), 0)
     ctx.fillText(String(value), x, y)
+    ctx.restore()
   }
   function stroke(points, shade = ink, width = 2) {
     ctx.beginPath()
@@ -95,6 +101,11 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
 
   const x = 900,
     y = 119
+  // Keep the range rings round on the 203 x 164 mm glass. Apply
+  // the same scale to the contact coordinates kept for picking.
+  const aspect = (242 * 164) / (256 * 203)
+  ctx.save()
+  ctx.transform(aspect, 0, 0, 1, x * (1 - aspect), 0)
   for (let i = 1; i <= 3; i++) arc(x, y, 33 * i, 0, 2 * PI, i === 3 ? ink : '#25495c')
   for (let i = 0; i < 32; i++) {
     const a = (i * PI) / 16
@@ -122,7 +133,7 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
     if (marks) {
       const dot = (marks[count] ??= {})
       dot.id = e.id
-      dot.x = a
+      dot.x = x + (a - x) * aspect
       dot.y = b
       count++
     }
@@ -130,6 +141,7 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
   if (marks) marks.length = count
   if (selected) stroke([px, py - 9, px + 9, py, px, py + 9, px - 9, py, px, py - 9], gold, 3)
   stroke([x - 8, y + 8, x, y - 12, x + 8, y + 8, x, y + 4, x - 8, y + 8], white, 3)
+  ctx.restore()
   if (selected?.name) {
     // Keep a short identification beside the live range even in cinema.
     // Reserve the right half for the number on long-range selections.
