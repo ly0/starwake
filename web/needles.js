@@ -14,10 +14,13 @@ const gray = (value, warm = 0) => {
 export function foliage(q, cell, seed, coastal) {
   q.save()
   q.translate((cell % 2) * 512, (cell >> 1) * 512)
+  // The broadleaf cell shares its row with the opaque bark texture.
+  // Clear its gutter before clipping the strokes, or the branch edges
+  // sample a solid frame from the bark underneath.
+  q.clearRect(0, 0, 512, 512)
   q.beginPath()
   q.rect(8, 8, 496, 496)
   q.clip()
-  q.clearRect(0, 0, 512, 512)
   const rand = () => jitter(++seed)
   const line = (start, end, r, tone, warm = 0) => {
     q.lineWidth = r
