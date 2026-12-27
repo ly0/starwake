@@ -298,7 +298,7 @@ export function setPreload(s, el) {
 }
 
 const lightNotes = {
-  auto: '优先使用 WebGPU，按较低分辨率计算光照，保留全尺寸画面。',
+  auto: '优先使用 WebGPU，单独降低光照分辨率。大窗口会限制总像素。',
   high: '提高地形采样和高分屏清晰度，使用 WebGPU 全分辨率近景阴影与更细的体积光。',
   compat: '使用 WebGL 绘制地形、植被和水面，关闭额外光照。',
 }
@@ -390,6 +390,7 @@ export function helpCard(preload = 'auto', light = 'auto', weather) {
   return `<div class="da-sheet da-manual"><div class="da-sheet-head"><h2>飞行手册</h2>${action('hide', '收起', 'close', 'Esc')}</div>
  <label class="da-preload"><span>地表预载<span class="da-span" data-ground-span hidden></span><small data-preload-note>${preloadNotes[preloadMode(preload)]}</small></span>${preloadControl(preload)}</label>
  <label class="da-preload da-light"><span>星球画质<span class="da-span" role="status" data-light-status></span><small data-light-note>${lightNotes[lightMode(light)]}</small></span>${lightControl(light)}</label>
+ <label class="da-preload da-resolution"><span>绘制尺寸<span class="da-span" role="status" data-ground-pixels></span><small>超采样同时用于太空和地面，开启后退出节能模式。</small></span><span class="da-sampling"><input type="checkbox" data-land-crisp aria-label="超采样">超采样</span></label>
  ${rainControl(weather)}
  <ol>${list.map(([a, b]) => `<li><kbd>${a}</kbd><span>${b}</span></li>`).join('')}</ol>
  <p>可在合适的野外地形降落。保持离地高度低于 180 米、水平速度不超过 150 m/s、垂直速度不超过 22 m/s。避开水面、熔岩、林冠、建筑和过陡坡面。驻地平台需给机翼留出净空。</p>

@@ -15,6 +15,33 @@ export function renderScale(width, height, ratio, saver, crisp) {
   )
 }
 
+// Allocate the surface colour, depth, water and lighting passes together.
+// The screen ratio never enters steering, camera projection or HUD picks.
+// Keep room for multisample resolves and the second (WebGPU) image.
+export function groundScale(w, h, ratio, mode, saver, crisp, limit = 8192) {
+  const dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1
+  const boosted = crisp && !saver
+  const economical = saver || mode === 'compat'
+  const ordinary = mode === 'high' ? 4150000 : 3840000
+  const area = boosted ? 7077888 : economical ? 2700000 : ordinary
+  const wanted = boosted
+    ? Math.min(3, Math.max(1, dpr) * 1.5)
+    : Math.min(dpr, saver ? 1 : mode === 'compat' ? 1.66 : 2)
+  return Math.min(wanted, Math.min(8192, limit) / Math.max(w, h, 1), Math.sqrt(area / Math.max(1, w * h)))
+}
+
+// Both views share these two mutually exclusive choices.
+export function setSampling(s, key, enabled) {
+  const storage = { saver: 'swSaver', crisp: 'swSupersample' }
+  if (enabled) {
+    const other = key === 'crisp' ? 'saver' : 'crisp'
+    s[other] = false
+    localStorage[storage[other]] = 'false'
+  }
+  s[key] = enabled
+  localStorage[storage[key]] = String(enabled)
+}
+
 export function renderReport(canvas, mode, subject, focus) {
   const details = subject?.userData
   const name = focus === 'citadel' ? '城塞' : focus === 'inspect' ? '目标' : '本舰'

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { groundScale } from './displaybudget.js'
 import { nearbyBuilding } from './fieldnames.js'
 import { liftPort } from './liftport.js'
 import { buildPlots, plotCamera } from './fieldplant.js'
@@ -251,8 +252,14 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return false
   })
   const remote = new T.Vector3()
+  const context = gl.getContext()
+  const sizeLimit = Math.min(
+    gl.capabilities.maxTextureSize,
+    context.getParameter(context.MAX_RENDERBUFFER_SIZE),
+    ...context.getParameter(context.MAX_VIEWPORT_DIMS),
+  )
   let viewport,
-    full = quality === 'high',
+    profile = quality,
     closed = false,
     prepared = false,
     preflightError,
@@ -436,9 +443,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     await shaders
     if (resume && !closed) await ring.headland?.()
   }
-  function resize(w, h, dpr = 1) {
-    viewport = [w, h, dpr]
-    const ratio = Math.min(dpr, full ? 2 : 1.66, Math.sqrt((full ? 4150000 : 2700000) / (w * h)))
+  function resize(w, h, dpr = 1, saver = false, crisp = false) {
+    if (!(w > 0 && h > 0)) return
+    viewport = [w, h, dpr, saver, crisp]
+    const ratio = groundScale(w, h, dpr, profile, saver, crisp, sizeLimit)
     gl.setDrawingBufferSize(w, h, ratio)
     cam.aspect = w / h
     cam.updateProjectionMatrix()
@@ -632,9 +640,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   function render(state, t, options = {}) {
     if (closed || !state) return
     if (preflightError) throw preflightError
-    const fine = (options.quality ?? quality) === 'high'
-    if (full !== fine) {
-      full = fine
+    const mode = options.quality ?? quality
+    const fine = mode === 'high'
+    if (profile !== mode) {
+      profile = mode
       if (viewport) resize(...viewport)
     }
     const follow = observing && fieldSubject(chart, state, observing)

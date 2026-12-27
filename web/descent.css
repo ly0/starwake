@@ -1101,6 +1101,23 @@
   line-height: 1.5;
   font-size: 12px;
 }
+#sw-landing .da-sampling {
+  display: flex;
+  flex: none;
+  width: 106px;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+#sw-landing .da-sampling input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #75d7ee;
+}
+#sw-landing .da-resolution .da-span {
+  white-space: normal;
+}
 #sw-landing .da-preload select {
   width: 106px;
   flex: none;

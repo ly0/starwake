@@ -1,3 +1,4 @@
+import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
 import { hasCloudSea } from './cloudsea.js'
@@ -405,10 +406,12 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     showProgress('无法打开三维视图。请检查 Chrome 图形加速和网络连接。')
     if (!state) updateList()
   }
+  let density
   function scaleCanvas() {
     const canvas = el('.da-sky')
-    if (canvas?.clientWidth && canvas?.clientHeight)
-      view?.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 2))
+    if (!view || !canvas?.clientWidth || !canvas.clientHeight) return
+    density = devicePixelRatio || 1
+    view.resize(canvas.clientWidth, canvas.clientHeight, density, s.saver, s.crisp)
   }
   function showGroundSpan() {
     const status = el('[data-light-status]')
@@ -416,6 +419,13 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (status && mode && status.dataset.mode !== mode) {
       status.dataset.mode = mode
       status.textContent = lightStatus[mode]
+    }
+    const pixels = el('[data-ground-pixels]')
+    const canvas = el('.da-sky')
+    if (pixels && canvas?.clientWidth && canvas.clientHeight) {
+      const scale = Math.round(100 * canvas.width / (canvas.clientWidth * density))
+      const size = canvas.width + ' × ' + canvas.height + ' · ' + scale + '%' + (s.saver ? ' · 节能' : '')
+      if (pixels.textContent !== size) pixels.textContent = size
     }
     const label = el('[data-ground-span]')
     if (!label) return
@@ -440,6 +450,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       raf = requestAnimationFrame(draw)
       return
     }
+    if (density !== (devicePixelRatio || 1)) scaleCanvas()
     const q = state ? track.pose(now) : hangar
     try {
       const clock = weather && { seconds: weather.offset + now / 1000, preset: weather.preset }
@@ -789,6 +800,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     }
     if (page === 'help') {
       layer.innerHTML = helpCard(s.landPreload, s.landLight, weather)
+      el('[data-land-crisp]').checked = !!s.crisp
       showGroundSpan()
       if (weather && view) showWeather(view.conditions())
     }
@@ -1100,6 +1112,10 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
   root.addEventListener('change', (e) => {
     if (e.target.matches('select[data-land-preload]')) setPreload(s, e.target)
     if (e.target.matches('select[data-land-light]')) setLandLight(s, e.target)
+    if (e.target.matches('[data-land-crisp]')) {
+      setSampling(s, 'crisp', e.target.checked)
+      scaleCanvas()
+    }
     if (
       weather?.training &&
       e.target.matches('select[data-land-sky]') &&
@@ -1162,7 +1178,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     e.stopImmediatePropagation()
     // Arrow keys on graphics controls must not steer or change waypoints.
     if (
-      e.target.matches?.('select[data-land-preload], select[data-land-light], select[data-land-sky]') &&
+      e.target.matches?.('select[data-land-preload], select[data-land-light], select[data-land-sky], input[data-land-crisp]') &&
       !['Escape', 'F1'].includes(e.code)
     )
       return

@@ -1,3 +1,4 @@
+import { setSampling } from './displaybudget.js'
 import { vehicleSpec } from './capspec.js'
 import { lightControl, preloadControl, setLandLight, setPreload } from './flightcards.js'
 import { icon, num, escapeHTML as esc } from './icons.js'
@@ -376,7 +377,7 @@ function preferences(s) {
     section('画面与操控') +
       '<div class="render-check"><span>星潮 '+esc(document.querySelector('meta[name="application-version"]')?.content||'')+'</span><span id="sw-render-info">'+esc(s.renderInfo||'战术视图 · 三维渲染未启动')+'</span>'+
       '<button class="btn" data-do="refreshEdition"'+(s.nextEdition?'':' hidden')+'>刷新至 '+esc(s.nextEdition||'')+'</button></div>'+
-      toggle('crisp','超采样','提高三维画面的渲染分辨率，减少舰体锯齿。会增加显卡负载，开启时退出节能模式。',s.crisp)+
+      toggle('crisp','超采样','提高太空和地面画面的渲染分辨率，减少锯齿。增加显卡负载，开启后退出节能模式。',s.crisp)+
       toggle(
         'saver',
         '节能模式',
@@ -400,7 +401,7 @@ function preferences(s) {
         preloadControl(s.landPreload) +
         '</div>' +
       '<div class="settingrow cr-pref">' +
-        row('', '星球画质', '在星球上自动启用 WebGPU 光照。精细档提高近景阴影与体积光分辨率。设备不支持时保留 WebGL。飞行中按 F1 查看实际使用的渲染方式。') +
+        row('', '星球画质', '精细档提高近景阴影与体积光分辨率。设备不支持 WebGPU 时保留 WebGL。进入登陆舰后按 F1 查看实际绘制尺寸。') +
         lightControl(s.landLight) +
         '</div>' +
       toggle(
@@ -630,14 +631,10 @@ export function action(op, _d, { s, act, compact, refresh, confirm, need }) {
     return
   }
   if (op === 'sound' || op === 'skyPref') act(op)
-  if (['minimal', 'saver', 'crisp', 'flightDust', 'portFilm'].includes(op)) {
+  if (op === 'saver' || op === 'crisp') setSampling(s, op, !s[op])
+  if (['minimal', 'flightDust', 'portFilm'].includes(op)) {
     s[op] = !s[op]
-    const keys = { minimal: 'swMinimal', saver: 'swSaver', crisp:'swSupersample', flightDust: 'swFlightDust', portFilm: 'swPortFilm' }
-    if (s[op]&&(op==='saver'||op==='crisp')) {
-      const other=op==='crisp'?'saver':'crisp'
-      s[other]=false
-      localStorage[keys[other]]='false'
-    }
+    const keys = { minimal: 'swMinimal', flightDust: 'swFlightDust', portFilm: 'swPortFilm' }
     localStorage[keys[op]] = String(s[op])
   }
   if (op === 'dense') {
