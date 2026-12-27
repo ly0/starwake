@@ -56,8 +56,13 @@ func (r *harborClass) pioneer() error {
 		r.now += landingBuildSeconds + 1
 	}
 	if r.syllabus.Course == "charter" || r.syllabus.Course == "tidal" {
-		// Leave the extraction program running on the first real login.
-		r.now = max(r.now, time.Now().Unix()-4*3600-2)
+		// The claim exercise opens with a full store. Start the inspection
+		// instead during a real batch, leaving room for the whole flight.
+		age := int64(4 * 3600)
+		if r.syllabus.Course == "tidal" {
+			age = 12 * 60
+		}
+		r.now = max(r.now, time.Now().Unix()-age-2)
 		// Include a private plot, not just an empty company. On a successful
 		// claim the participant can open the exact same graph as an estate.
 		raw := landMaterials(0, planet)[0]
@@ -73,7 +78,7 @@ func (r *harborClass) pioneer() error {
 				return fmt.Errorf("missing tidal harbour")
 			}
 			r.syllabus.Stops[0].Landing = &surveyClass{Way: b.orbit(), Name: airChart(b).Name}
-			r.now += 4 * 3600
+			r.now += age
 			return nil
 		}
 		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}); err != nil {
@@ -82,7 +87,7 @@ func (r *harborClass) pioneer() error {
 		if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "piPreset", Planet: planet, Count: 24}); err != nil {
 			return err
 		}
-		r.now += 4 * 3600
+		r.now += age
 	}
 	return nil
 }

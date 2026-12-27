@@ -1,7 +1,7 @@
 """Finish and pack an industrial component in Blender 5.2 LTS.
 
 blender -b --factory-startup --python-exit-code 1 -P tools/ship/ironworks.py -- \
-    <crane> <source.glb> <stock.bin> [<assembly.blend>]
+    <crane|forge> <source.glb> <stock.bin> [<assembly.blend>]
 
 The received Tripo GLB is an input to the art process, not a runtime
 dependency. Work in metres at a 1000 m datum. Keep its original AIGC
@@ -247,6 +247,133 @@ def capture_arm():
     return [b.mount() for b in (bed, rails, detail)]
 
 
+def reduction_furnace():
+    hearth = Bench('01 / Refractory lining and hearth', 2)
+    works = Bench('02 / Heat recovery and inspection', 1)
+    detail = Bench('03 / Clamps, access and signalling', 0)
+
+    def radial(a, r, h, y=0):
+        return (math.cos(a)*r - math.sin(a)*y, math.sin(a)*r + math.cos(a)*y, h)
+
+    def course(stock, z, h, ri, ro, color, lamp=False, steps=40, slope=0.):
+        # Extrude an open annulus with the steel return on the inside.
+        # The void at the centre remains visible from above the mouth.
+        base = len(stock.vertices)
+        for i in range(steps):
+            a = TAU*i/steps
+            for r, level in [(ri, z), (ro, z), (ro+slope, z+h), (ri+slope, z+h)]:
+                stock.vertices.append(radial(a, r, level))
+        for i in range(steps):
+            u = base+i*4
+            v = base+(i+1) % steps*4
+            for j in range(4):
+                k = (j+1) % 4
+                stock.faces.append((u+j, v+j, v+k, u+k))
+                stock.finish.append((color, lamp))
+
+    hearth.pin((0, 0, 656), (0, 0, 674), 71, 0xFF4911, 32, True)
+    hearth.pin((0, 0, 673), (0, 0, 678), 46, 0xFFA14B, 32, True)
+    course(hearth, 668, 165, 57, 71, BLACK, steps=32, slope=12)
+    course(hearth, 825, 159, 65, 87, INSET, slope=102)
+    for i in range(4):
+        a = (0, 29, 71, 119)[i]
+        r = 61 + a*.644
+        course(hearth, 826+a, 11, r, r+11, 0xFD521B if i < 2 else 0xEA3314, True, slope=6.8)
+        course(works, 837+a, 5, r+4, r+16, STEEL, slope=4)
+    for z, r in [(710, 54), (755, 58), (795, 61)]:
+        course(works, z, 7, r, r+10, 0xFF7521, True, 28)
+    course(hearth, 980, 13, 161, 192, BLACK, slope=8)
+    course(hearth, 991, 7, 166, 189, STEEL, slope=4)
+    course(works, 994, 5, 184, 196, COPPER, steps=56)
+    for j in range(24):
+        a = j * TAU/24
+        # Vertical, water-cooled vanes divide the four radial manifolds.
+        works.pin(radial(a, 66, 821), radial(a, 166, 983), 6.7, INSET, 5, end=10)
+        detail.pin(radial(a, 64, 821), radial(a, 163, 984), 2.3, COPPER, 5, end=4)
+        detail.box(radial(a, 190, 995), (44, 12, 10), STEEL, 2., angle=a)
+        if j % 2 == 0:
+            works.box(radial(a, 226, 966), (43, 27, 35), BLACK, 6., angle=a)
+            detail.box(radial(a, 240, 977), (21, 18, 19), BRASS, 3., angle=a)
+            for y in [-6., 6.]:
+                detail.box(radial(a, 248, 971, y), (7, 3.5, 16), IVORY, lamp=True, angle=a)
+        else:
+            detail.pin(radial(a, 186, 991), radial(a, 186, 1001), 4, BLACK, 6)
+            detail.pin(radial(a, 186, 999), radial(a, 186, 1003), 2.4, STEEL, 6)
+
+    # The primary shell rises from a recessed foundation. A low annular
+    # collector under the outlet tanks takes the exhaust condensate.
+    course(hearth, 94, 31, 318, 377, INSET, slope=-7)
+    course(works, 121, 11, 315, 371, STEEL, steps=56)
+    course(hearth, 718, 17, 124, 232, INSET, steps=36)
+    course(works, 735, 5, 174, 236, COPPER, steps=36)
+    course(works, 733, 2.25, 230, 237, 0xFFAC51, True, 36)
+    course(works, 702, 8, 175, 220, STEEL, steps=36)
+    course(hearth, 910, 16, 186, 242, INSET, steps=48)
+    course(works, 923, 4, 213, 245, STEEL, steps=48)
+
+    # Trussed lifts and exposed insulated returns break the silhouette
+    # over the wider bays. Leave the enamel stripes visible between them.
+    for j in range(8):
+        a = TAU*(j + .41)/8
+        for z in [728, 914]:
+            detail.box(radial(a, 228, z), (38, 63, 16), INSET, 4., angle=a)
+            for y in [-23., -17., -11., -5., 1., 7., 13., 19., 25.]:
+                detail.box(radial(a, 247, z+1, y), (1.65, 4.25, 2.37), IVORY if j % 3 else BLUE, lamp=True, angle=a)
+            detail.box(radial(a, 243, z+8.), (15, 61, 2.4), STEEL, angle=a)
+        works.pin(radial(a, 318, 127), radial(a, 217, 724), 12., INSET, 7)
+        detail.pin(radial(a, 330, 127), radial(a, 229, 717), 3.9, COPPER, 7)
+        for z in [201, 326, 475, 615]:
+            r=318-101*(z-127)/597
+            detail.pin(radial(a, r+.9, z-6), radial(a, r-.9, z+6), 18., STEEL, 8)
+            detail.box(radial(a, r-35, z), (75, 16, 17), INSET, angle=a)
+        if j in (0, 2, 4, 6):
+            for y in (-22, 22):
+                detail.pin(radial(a, 338, 120, y), radial(a, 227, 725, y), 6, STEEL, 6)
+                works.box(radial(a, 327, 145, y), (39, 17, 51), RUST, 4., angle=a)
+            for i in range(8):
+                z=153+71*i
+                r=332-13*i
+                y=22 if i % 2 == 0 else -22
+                detail.pin(radial(a, r, z, y), radial(a, r-13, z+71, -y), 3, INSET, 5)
+            z = 302 + 32*j
+            r = 332 - (z-153)*13/71
+            works.box(radial(a, r+16, z), (38, 58, 85), BLACK, 6., angle=a)
+            works.box(radial(a, r+21, z+8), (38, 65, 47), BRASS, 4., angle=a)
+            detail.box(radial(a, r+37, z+12), (10, 60, 8.5), BLACK, angle=a)
+            for y in (-24,-18,-12,-6,0,6,12,18,24):
+                detail.box(radial(a, r+43, z+12, y), (2, 4., 2.8), BLUE, lamp=True, angle=a)
+
+    # Offset the service floor from the main body. Each of its three
+    # projecting control rooms has two rows of individually lit windows.
+    for a in (.13, 3.24, 4.772):
+        hearth.box(radial(a, 202, 414), (159, 133, 47), INSET, 16., angle=a)
+        works.box(radial(a, 274, 426), (48, 137, 41), STEEL, 8., angle=a)
+        works.box(radial(a, 291, 420), (19, 126, 26), BLACK, angle=a)
+        works.box(radial(a, 278, 449), (57, 158, 6), BRASS, 3., angle=a)
+        for s in (-1,1):
+            works.pin(radial(a, 272, 406, 43*s), radial(a, 244, 285, 43*s), 9, RUST, 6)
+            for i in range(11):
+                if i == 4 and s < 0:
+                    continue
+                detail.box(radial(a, 301, 420+6*s, i*10-50), (1.7, 5.4, 2.36),
+                           HOT if (i+s) % 7==1 else IVORY, lamp=True, angle=a)
+
+    # Guard rails, zinc caps and narrow inspection stairs.
+    for z, r in [(936, 241), (144, 363)]:
+        course(detail, z, 1.4, r-6, r, STEEL, steps=48)
+        for i in range(24):
+            a = TAU*i/24
+            detail.box(radial(a, r-3, z-6), (6, 4, 15), INSET, angle=a)
+            if i % 3==2:
+                detail.box(radial(a, r-2, z+2), (4, 7, 5), RED, lamp=True, angle=a)
+    for j in range(12):
+        a = TAU*(j+.5)/12
+        detail.box(radial(a, 212, 983), (14, 24, 14), INSET, angle=a)
+        for y in (-8,0,8):
+            detail.box(radial(a, 211, 991, y), (12, 3, 9), STEEL, angle=a)
+    return [hearth.mount(), works.mount(), detail.mount()]
+
+
 
 def clean(path, name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -271,6 +398,15 @@ def clean(path, name):
     work.from_mesh(mesh)
     bmesh.ops.remove_doubles(work, verts=list(work.verts), dist=.022)
     bmesh.ops.dissolve_degenerate(work, edges=list(work.edges), dist=.002)
+    if name == 'forge':
+        # Open up the shallow original dish, retaining its outer return
+        # and UVs behind the new segmented lining. Bury the casting sprue.
+        for v in work.verts:
+            if v.co.z > 795:
+                t = max(0., min(1., (85.-v.co.xy.length)/22.))
+                v.co.z -= 192.*t*t*(3.-2.*t)
+            elif v.co.z < 85:
+                v.co.z = 85. - .05*(85.-v.co.z)
     bmesh.ops.recalc_face_normals(work, faces=list(work.faces))
     for face in work.faces:
         face.smooth = True
@@ -302,7 +438,40 @@ def stock(path):
                      separators=(',', ':'), ensure_ascii=False).encode('utf-8')
 
 
-def bake(mesh, kit):
+def occlusion(skin, fittings):
+    from mathutils.bvhtree import BVHTree
+    vertices, faces = [], []
+    for mesh in [skin, *(piece.data for piece in fittings)]:
+        start = len(vertices)
+        vertices.extend(v.co.copy() for v in mesh.vertices)
+        mesh.calc_loop_triangles()
+        faces.extend(tuple(start+i for i in tri.vertices) for tri in mesh.loop_triangles)
+    tree = BVHTree.FromPolygons(vertices, faces, all_triangles=True)
+    up = Vector((0, 0, 1))
+    rays = []
+    for j in range(28):
+        r = ((j+.5)/28)**.5
+        a = j*math.pi*(3.-math.sqrt(5.))
+        rays.append(Vector((r*math.sin(a), r*math.cos(a), (1.-r*r)**.5)))
+    cache = {}
+
+    def exposure(p, n):
+        key = tuple(round(a*512) for a in (*p, *n))
+        if key not in cache:
+            origin = p + n*.51
+            rot = up.rotation_difference(n)
+            lost = 0.
+            for ray in rays:
+                d = tree.ray_cast(origin, rot @ ray, 212.)[3]
+                if d is not None:
+                    lost += 1/(1.+d/53.)**1.13
+            sky = max(0., 1.-lost/len(rays))
+            cache[key] = round(255*(.127+.873*sky**1.97))
+        return cache[key]
+    return exposure
+
+
+def bake(mesh, kit, exposure):
     mesh.calc_loop_triangles()
     uv = mesh.uv_layers.active
     corners = mesh.corner_normals
@@ -319,11 +488,20 @@ def bake(mesh, kit):
                 p = vertices[loops[i].vertex_index].co
                 normal = corners[i].vector
                 st = (0., 0.) if kit else uv.data[i].uv
+                # Ambient openness has a spare channel on either surface.
+                # Preserve both the UV pair and the measured material ID.
+                ink = tint
+                if exposure:
+                    light = exposure(p, normal)
+                    if kit:
+                        st = (light/255., 0.)
+                    else:
+                        ink = (light, 0, 0, 0)
                 assert min(st) > -.01 and max(st) < 1.01
                 cache[i] = struct.pack('<6h2H4B', *(round(a*25) for a in p),
                                        *(round(c*32767) for c in normal),
                                        *(min(65535, max(0, round(c*65535))) for c in st),
-                                       *tint)
+                                       *ink)
             yield cache[i]
 
 
@@ -337,8 +515,9 @@ def level(source, fittings, budget, rank):
     graph = bpy.context.evaluated_depsgraph_get()
     part = obj.evaluated_get(graph)
     ids, index = {}, bytearray()
+    exposure = occlusion(part.data, fittings) if source.name == '00 / Forge casting' else None
     def pack(mesh, kit):
-        for v in bake(mesh, kit):
+        for v in bake(mesh, kit, exposure):
             idx = ids.setdefault(v, len(ids))
             index.extend(struct.pack('<H', idx))
     pack(part.data, False)
@@ -353,10 +532,14 @@ def level(source, fittings, budget, rank):
 def run(name, src, out, saved=None):
     path = Path(src)
     obj = clean(path, name)
-    if name != 'crane':
+    if name == 'crane':
+        fitting = capture_arm()
+        budgets = [37200, 8400, 1840]
+    elif name == 'forge':
+        fitting = reduction_furnace()
+        budgets = [32400, 7800, 1700]
+    else:
         raise ValueError(name)
-    fitting = capture_arm()
-    budgets = [37200, 8400, 1840]
     chunks = [level(obj, fitting, b, n) for n, b in enumerate(budgets)]
     chunks.extend(stock(path))
     obj['attribution'] = chunks[-1].decode()
@@ -368,7 +551,7 @@ def run(name, src, out, saved=None):
             if area.type == 'VIEW_3D':
                 space = area.spaces.active
                 space.clip_end = 20000.
-                space.region_3d.view_location = (0, 500, 230)
+                space.region_3d.view_location = (0, 500, 230) if name == 'crane' else (0, 0, 540)
                 space.region_3d.view_distance = 1680.
                 space.shading.color_type = 'TEXTURE'
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(saved).resolve()), compress=True)

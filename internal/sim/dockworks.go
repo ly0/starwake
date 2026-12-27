@@ -70,13 +70,19 @@ func (f *terminalFrame) dockworks() {
 			side = -1
 		}
 		foot := at(a, 767, 1075)
-		knee := at(a+.049*side, 2565, 1253+float64(i%5)*77)
+		// Fan the two heat recovery galleries around the kiln outlets,
+		// including the low return cable beneath each gallery.
+		bend := .049
+		if i == 4 || i == 19 {
+			bend = .278
+		}
+		knee := at(a+bend*side, 2565, 1253+float64(i%5)*77)
 		track := at(a, radius, 1931+float64(i%4)*97)
 		if i != 1 && i != 22 {
 			link("ribbon", foot, knee, 102, 176)
 			link("ribbon", knee, track, 83, 123)
 			link("stays", knee, at(a, radius, 2676), 32, 47)
-			link("stays", at(a, 840, 1065), at(a+.049*side, 2608, knee.y-64), 26, 52)
+			link("stays", at(a, 840, 1065), at(a+bend*side, 2608, knee.y-64), 26, 52)
 		}
 		link("stays", at(a-.046, 693, 2094), at(a-.137, radius, 4510), 32, 73)
 		if i != 10 {

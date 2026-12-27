@@ -100,7 +100,7 @@ export function ironStock(url) {
 
 // UVs belong only to the casting. The new trim uses linear metal
 // colours, with a separate emission mask for inspection windows and lamps.
-export function paintIron(shader) {
+export function paintIron(shader, emission = 'totalEmissiveRadiance+=trim*filament*3.4;') {
   const varying = 'varying vec4 alloy; varying vec3 yardPoint,yardNormal;\n'
   shader.vertexShader =
     'attribute vec4 milled; ' +
@@ -152,7 +152,7 @@ export function paintIron(shader) {
       .replace(
         '#include <emissivemap_fragment>',
         `
-    totalEmissiveRadiance+=trim*filament*3.4;
+    ${emission}
  `,
       )
 }

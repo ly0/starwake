@@ -3,6 +3,25 @@
 import * as T from 'three'
 import { yardLight } from './docklight.js'
 
+export const portHaze = `
+
+      #ifdef USE_FOG
+        vec3 look=inverseTransformDirection(-normalize(vViewPosition),viewMatrix);
+        float len=length(vViewPosition);
+        float density=clamp(fogDensity*5420.,0.,1.);
+        float slope=abs(look.y);
+        float column=fogDensity*len*(.42-.166*slope);
+        float marine=clamp(1.-millPoint.y*.000265,.04,1.);
+        float depth=(.000076*len*marine+.000018*len)*(1.-.61*slope);
+        float along=clamp(dot(look,keyDir),0.,1.);
+        float silver=pow(along,7.);
+        vec3 tint=mix(fogColor,vec3(.44,.53,.61),.33*millSun);
+        tint=mix(tint,vec3(.94,.86,.76),millSun*silver*.81);
+        float weight=1.-exp(-column*column-depth*density*(.74+silver));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,weight);
+      #endif
+    `
+
 function cladding() {
   const c = document.createElement('canvas'),
     p = c.getContext('2d')
@@ -275,24 +294,7 @@ export function foundryPaint() {
         )
         .replace(
           '#include <fog_fragment>',
-          `
-
-      #ifdef USE_FOG
-        vec3 look=inverseTransformDirection(-normalize(vViewPosition),viewMatrix);
-        float len=length(vViewPosition);
-        float density=clamp(fogDensity*5420.,0.,1.);
-        float slope=abs(look.y);
-        float column=fogDensity*len*(.42-.166*slope);
-        float marine=clamp(1.-millPoint.y*.000265,.04,1.);
-        float depth=(.000076*len*marine+.000018*len)*(1.-.61*slope);
-        float along=clamp(dot(look,keyDir),0.,1.);
-        float silver=pow(along,7.);
-        vec3 tint=mix(fogColor,vec3(.44,.53,.61),.33*millSun);
-        tint=mix(tint,vec3(.94,.86,.76),millSun*silver*.81);
-        float weight=1.-exp(-column*column-depth*density*(.74+silver));
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,weight);
-      #endif
-    `,
+          portHaze,
         )
   }
   return {

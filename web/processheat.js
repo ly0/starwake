@@ -85,7 +85,7 @@ export function processHeat(plan, shared, air) {
     box = new T.BoxGeometry()
   const falloff = { value: 1 },
     seconds = { value: 0 }
-  const materials = []
+  const materials = [], chimneys = []
   function make(exhaust) {
     const mat = new T.ShaderMaterial({
       uniforms: { turbulence: { value: gas }, falloff, seconds, ...shared },
@@ -110,6 +110,7 @@ export function processHeat(plan, shared, air) {
       const plume = new T.Mesh(box, steam)
       plume.position.set(x + 54, y + h * 0.5 + 350, z)
       plume.scale.set(740, 700, 740)
+      chimneys.push(plume)
       root.add(plume)
     }
     if (kind === 'dynamo') {
@@ -122,6 +123,10 @@ export function processHeat(plan, shared, air) {
   return {
     root,
     gas,
+    integrateExhaust() {
+      // The depth-aware pass owns these outlets on capable hardware.
+      for (const cloud of chimneys) cloud.visible = false
+    },
     update(t, d) {
       seconds.value = t
       falloff.value = 1 - T.MathUtils.smoothstep(d, 4350, 8650)

@@ -65,6 +65,7 @@ export function assembleTerminal(plan, material) {
   const root = new T.Group(),
     objects = []
   const bays = bayBatches()
+  const ovens = []
   let tier = 0,
     bay = 0
   const cell = new T.Object3D(),
@@ -501,7 +502,8 @@ export function assembleTerminal(plan, material) {
   function kiln(w, h) {
     const r = w * 0.5
     ring(charcoal, r * 0.72, 0, h * 0.974)
-    ring(blue, r * 0.838, -h * 0.237, h * 0.461, 'skirt')
+    ring(blue, r * 1.357, -h * 0.237, h * 0.461, 'skirt')
+    ring(navy, r * 1.44, -h * 0.437, h * 0.105, 'skirt')
     ring(navy, r * 0.784, h * 0.35, h * 0.254, 'funnel')
     ring(red, r * 0.823, h * 0.424, 56)
     ring(pewter, r * 0.857, h * 0.479, 29)
@@ -617,7 +619,11 @@ export function assembleTerminal(plan, material) {
       case 'mill':
         pier(w, h, d, kind)
         break
+      case 'collector':
+        // Collision shoulders for the same casting.
+        break
       case 'kiln':
+        ovens.push({ bay, center })
         kiln(w, h)
         break
       case 'lift':
@@ -664,6 +670,7 @@ export function assembleTerminal(plan, material) {
     marks,
     fixtures,
     bays,
+    ovens,
     carriers,
     flywheel,
     dispose() {

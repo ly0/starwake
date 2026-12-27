@@ -47,7 +47,7 @@ export function pilotHead() {
       if (k !== 1) panel = undefined
       power = clamp(power / k, 0.84, 2.35)
     },
-    pose(cam, scale, s, contact, dt = 0) {
+    pose(cam, scale, s, contact, dt = 0, glance) {
       cam.rotation.set(s.pitch, -s.yaw, s.bank, 'YXZ')
       cam.position.copy(eye).multiplyScalar(scale).applyQuaternion(cam.quaternion)
       // Leave room below the panel for touch instruments in portrait.
@@ -91,8 +91,19 @@ export function pilotHead() {
       if (panel || contact) lift = lead = 0
       const tour = !framed && !panel && !contact && !!s.circuit
       const response = 1 - Math.exp(-3.8 * clamp(dt, 0, 0.28))
-      lift += ((tour ? 0.149 : 0) - lift) * response
-      lead += ((tour ? -0.252 * s.bank : 0) - lead) * response
+      let raise = tour ? 0.149 : 0
+      let bearing = tour ? -0.252 * s.bank : 0
+      if (tour && glance) {
+        aim.copy(glance.point).sub(cam.position).applyQuaternion(inverse.copy(cam.quaternion).invert())
+        const angle = Math.atan2(aim.x, -aim.z)
+        const vertical = Math.atan2(aim.y, Math.hypot(aim.x, aim.z))
+        // Aim through the upper half of the side window. The turn is
+        // optically independent of ship heading, pitch, bank and zoom.
+        bearing += (clamp(angle, 0, 1.54) - bearing) * glance.weight
+        raise += (clamp(vertical + down, 0.07, 1.07) - raise) * glance.weight
+      }
+      lift += (raise - lift) * response
+      lead += (bearing - lead) * response
       cam.rotateY(-yaw - lead)
       cam.rotateX(lift - down - pitch)
       // Keep the horizon and the primary display in view on short screens.
@@ -166,7 +177,7 @@ export function pilotStation(craft, radius) {
       tracking = undefined
       head.inspect(plate)
     },
-    draw(cam, state, t) {
+    draw(cam, state, t, glance) {
       const dt = t - last
       last = t
       contact = wingContact(state, radius, tracking)
@@ -175,7 +186,7 @@ export function pilotStation(craft, radius) {
         head.centre()
       }
       const watching = tracking != null
-      const zoom = head.pose(cam, craft.node.scale.x, state, watching && contact, dt)
+      const zoom = head.pose(cam, craft.node.scale.x, state, watching && contact, dt, glance)
       panel.update(state, t, contact, watching)
       return zoom
     },

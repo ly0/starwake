@@ -4,6 +4,7 @@ import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
+import { reductionPlant } from './reduction.js'
 import { processHeat } from './processheat.js'
 import { assembleTerminal } from './foundry.js'
 import { upperWorks } from './skyterminal.js'
@@ -249,9 +250,11 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
   placement.makeRotationY(-plan.bearing).setPosition(0, plan.datum, 0)
   const upper = upperWorks(plan)
   const guard = boomGuard(plan)
+  const glance = { point: new T.Vector3(), weight: 0 }
   let paint,
     work,
     fittings,
+    distillery,
     silhouette,
     traffic,
     bulbs,
@@ -273,8 +276,10 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
     vapour = processHeat(plan, paint.shared, c.chart.air)
     paint.shared.yardFlux.value = floodlights(work.marks, work.fixtures, work.carriers)
     marine = dockMist(renderer, shadow, vapour.gas, c.chart.air, paint.shared.yardFlux)
+    if (marine) vapour.integrateExhaust()
     root.add(work.root, traffic.mesh, bulbs.mesh, vapour.root)
     fittings = machineShop(c, paint.mat, root)
+    distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
   if (enabled()) build()
@@ -282,7 +287,7 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
     root,
     upper,
     hearth,
-    ready: () => fittings?.ready,
+    ready: () => Promise.all([fittings?.ready, distillery?.warm]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -300,6 +305,22 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
       }
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
+    },
+    inspection() {
+      // In the broad starboard turn the refinery is abeam. Tilt the
+      // pilot's head progressively from the crossing to its upper floor.
+      if (!root.visible || !work?.ovens.length) return
+      const m = root.matrix.elements
+      const x = -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14])
+      const weight = T.MathUtils.smoothstep(x, 1890, 2830)
+      if (!weight) return
+      const target = work.ovens.find((oven) => oven.center[0] > 0)
+      if (!target) return
+      glance.point.fromArray(target.center)
+      glance.point.y += 244
+      glance.point.applyMatrix4(root.matrix)
+      glance.weight = weight
+      return glance
     },
     chase(position, dt, cut) {
       guard(position, root.visible && distance < 13400 ? root.matrix : null, dt, cut)
@@ -357,6 +378,7 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
       marine?.dispose()
       vapour?.dispose()
       work?.dispose()
+      distillery?.dispose()
       fittings?.dispose()
       paint?.dispose()
       upper.userData.release?.()

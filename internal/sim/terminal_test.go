@@ -56,6 +56,12 @@ func TestTerminalEnvelopes(t *testing.T) {
 		{axis3{735, 1000, -2560}, axis3{735, 1000, -2695}, false},
 		{axis3{735, 1000, -2510}, axis3{735, 1000, -3110}, true},
 		{axis3{0, 374, -1470}, axis3{0, 374, -1470}, true},
+		// A wing can clear the top lip on this tangent, then contact
+		// the projecting distillation pipes on the same pass lower down.
+		{axis3{2128, 1110, -1920}, axis3{2128, 1110, -2990}, false},
+		{axis3{2128, 654, -1920}, axis3{2128, 654, -2990}, true},
+		{axis3{-2128, 1110, -1920}, axis3{-2128, 1110, -2990}, false},
+		{axis3{-2128, 654, -2990}, axis3{-2128, 654, -1920}, true},
 	} {
 		a, h := f.world(c, row.from)
 		b, k := f.world(c, row.to)
@@ -70,6 +76,56 @@ func TestTerminalEnvelopes(t *testing.T) {
 		}
 	}
 }
+func TestTerminalProduction(t *testing.T) {
+	// Load the same disposable world as the flight school. Both the
+	// circuit and its rehearsal delay must fit in real storage capacity.
+	deck, err := NewRehearsal("tidal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for i, k := range deck.IDs {
+		names[k] = deck.Names[i]
+	}
+	w := New()
+	if err := w.Restore(deck.Ledger, names); err != nil {
+		t.Fatal(err)
+	}
+	c := tidalChart(t)
+	d := w.hub.district(c.Realm, c.Body)
+	_, s, m := d.lot(0)
+	if s == nil || m == nil {
+		t.Fatal("missing works at A-01")
+	}
+	v := m.spec(c.Realm, c.Body, siteGrid(c.Sites[0]))
+	now := w.now()
+	for sec := int64(0); sec <= 900; sec += 10 {
+		load := m.skyline(c, 0, now+sec)
+		if load&(1<<13) == 0 || load&(1<<12) == 0 {
+			t.Fatalf("idle furnace at %d s, flags %d", sec, load)
+		}
+	}
+	after := m.settle(v, now+900)
+	before := m.settle(v, now)
+	if before.Stock <= 0 || after.Stock <= before.Stock || after.Stock >= v.StoreLimit {
+		t.Fatalf("output %d -> %d, storage %d", before.Stock, after.Stock, v.StoreLimit)
+	}
+	t.Logf("at login %d -> 15 minutes later %d / %d", before.Stock, after.Stock, v.StoreLimit)
+}
+
+func TestTerminalWellClearance(t *testing.T) {
+	f := tidalChart(t).terminal()
+	for _, hand := range []float64{-1, 1} {
+		for i := range 48 {
+			a := float64(i) * 2 * math.Pi / 48
+			at := axis3{1840*hand + 257*math.Sin(a), 1308, -2540 + 257*math.Cos(a)}
+			if f.sweep(at, at.add(axis3{0, 717, 0}), flightSpan) < 1 {
+				t.Errorf("obstructed exhaust side %v at %v", hand, i)
+			}
+		}
+	}
+}
+
 func TestTerminalPilotage(t *testing.T) {
 	c := tidalChart(t)
 	f := c.terminal()

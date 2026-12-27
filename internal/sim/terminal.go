@@ -31,7 +31,7 @@ func (f *terminalFrame) add(kind string, x, y, z, w, h, d, turn, lean float64) {
 	a, b := math.Sincos(lean)
 	round := false
 	switch kind {
-	case "bell", "drum", "shaft", "dynamo", "spire", "head", "kiln", "crown":
+	case "bell", "drum", "shaft", "dynamo", "spire", "head", "kiln", "collector", "crown":
 		round = true
 	}
 	f.Parts = append(f.Parts, terminalPart{
@@ -82,8 +82,13 @@ func freightTerminal(c *descentChart) *terminalFrame {
 		f.add("mast", hand*1500, 1124, -5020, 162, 269, 216, 0, 0)
 		f.add("derrick", hand*1694, 1067, -5020, 663, 102, 102, 0, hand*.211)
 		f.add("hawser", hand*1740, 1160, -5020, 488, 18, 74, 0, -hand*.182)
-		base("mill", hand*1840, -2540, 540, 880, 408)
-		f.add("kiln", hand*1840, 839, -2540, 385, 884, 385, 0, 0)
+		base("mill", hand*1840, -2540, 768, 880, 408)
+		// Protect the refractory well and the wider heat recovery stages.
+		// The upper rim remains narrow enough to bank over the shoulders.
+		f.add("kiln", hand*1840, 839, -2540, 496, 884, 496, 0, 0)
+		f.add("collector", hand*1840, 649, -2540, 636, 502, 636, 0, 0)
+		f.add("collector", hand*1840, 571, -2540, 680, 346, 680, 0, 0)
+		f.add("collector", hand*1840, 459, -2540, 732, 122, 732, 0, 0)
 		for _, edge := range []float64{-1, 1} {
 			// Inclined twin shores carry the drum, leaving the inside hollow.
 			z := -3260 + edge*675

@@ -868,8 +868,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
-    if (seated) magnify(stationSeat.draw(cam, state, t))
-    else {
+    if (seated) {
+      const glance = Math.abs(state.circuit) === 3 && terminal?.inspection()
+      magnify(stationSeat.draw(cam, state, t, glance))
+    } else {
       cam.lookAt(target)
       if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
     }

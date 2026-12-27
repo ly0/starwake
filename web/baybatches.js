@@ -5,6 +5,7 @@ import * as T from 'three'
 // hiding a distant pier also removes its piping, platforms and sheds.
 export function bayBatches() {
   const parts = []
+  const replaced = new Set()
   const cameraSpace = new T.Matrix4(),
     clip = new T.Frustum()
   const origin = new T.Vector3(),
@@ -42,6 +43,7 @@ export function bayBatches() {
         box.expandByPoint(near.center.set(centre.x + dx, centre.y + dy, centre.z + dz))
       }
       chunks.push({
+        bay: rows[i].bay,
         count: end - i,
         bounds: box.getBoundingSphere(new T.Sphere()),
         source: fields.map(({ itemSize }, j) => full[j].subarray(i * itemSize, end * itemSize)),
@@ -64,7 +66,7 @@ export function bayBatches() {
         first = Infinity,
         end = 0
       for (const chunk of chunks) {
-        if (!visible(chunk.bounds)) {
+        if (replaced.has(chunk.bay) || !visible(chunk.bounds)) {
           // Its old slot can be overwritten by any later visible chunk.
           chunk.offset = -1
           continue
@@ -87,5 +89,5 @@ export function bayBatches() {
         }
     }
   }
-  return { pack, update, visible, camera }
+  return { pack, update, visible, camera, replaced }
 }

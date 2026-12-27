@@ -17,13 +17,48 @@ const mist = `
  ${yardLight}
  uniform mat4 unproject,viewToPort,hillView;
  uniform vec3 keyDir;
- uniform float eyeLog,seconds,hillDay,millSun,millFire,vapour;
+ uniform float eyeLog,seconds,hillDay,millSun,millFire,vapour,millLoad;
  float lightAt(vec3 view){
    if(hillDay<=.0)return 0.;
    vec3 p=(hillView*vec4(view,1.)).xyz;
    float edge=max(max(abs(p.x),abs(p.y)),abs(p.z));
    if(edge>=1.)return .73;
    return mix(texture(hillDepth,p*.5+vec3(.5,.5,.49994)),.73,smoothstep(.83,1.,edge));
+ }
+
+ // The small jet can be shorter than a single distant fog step. Refine
+ // only the intersected segments, at the same physical depth as the mist.
+ // Clipping at the first surface lets the mouth eclipse the far half of
+ // the hot gas while the near half stays visible against the lining.
+ vec4 flue(vec3 p,float light,float forward){
+   float y=p.y-1281.;
+   vec2 axis=vec2(abs(p.x)-1840.,p.z+2540.);
+   float a=clamp(y/994.,0.,1.);
+   vec2 wind=vec2(sign(p.x)*(132.*a*a+43.*a),-67.*a);
+   float r=length(axis-wind);
+   float core=clamp(103.+y*.283,51.,151.);
+   if(r>max(core*1.37,179.+a*323.))return vec4(0.);
+   vec3 flow=vec3(axis.x-wind.x,y,axis.y-wind.y);
+   vec3 d=flow*vec3(.000187,.000132,.000187);
+   d.y-=.0056*seconds;
+   d.x+=sign(p.x)*.331;
+   float f=texture(turbulence,d).r;
+   f+=.48*texture(turbulence,d*2.38+vec3(.31,-.0013*seconds,.0)).r;
+   f+=.21*texture(turbulence,d*5.16-.138).r;
+   float heat=r/core;
+   float flame=exp(-1.8*heat*heat)*smoothstep(-366.,-219.,y)*(1.-smoothstep(-78.,126.,y));
+   float burn=flame*millFire*(.33+.91*f);
+   float radius=76.+a*214.+29.*sin(y*.018-.33*seconds);
+   float fold=(r+53.*(f-.77))/radius;
+   float emission=exp(-1.88*fold*fold)*smoothstep(-47.,135.,y)*(1.-smoothstep(285.,954.,y));
+   emission*=smoothstep(.37,1.25,f)*(.27+.73*millFire);
+   float air=emission*.0063*vapour;
+   float gas=burn*.0066;
+   vec3 warm=mix(vec3(1.,.178,.021),vec3(1.,.742,.231),clamp(.78-heat*.61-y*.0014,.0,1.));
+   vec3 rim=vec3(1.,.924,.79)*light*(.48+.97*pow(forward,9.));
+   vec3 vapourLight=(vec3(.26,.341,.425)+rim)*(.049+millSun*.82);
+   vapourLight+=vec3(.78,.232,.048)*millFire*exp(-max(y,0.)*.0097);
+   return vec4(gas*warm*1.32+air*vapourLight,air+gas);
  }
  float mistCell(vec3 p){
    // Scale in metres, advect in the terminal tangent. The smaller
@@ -84,6 +119,19 @@ const mist = `
      incoming+=vec3(1.,.303,.081)*millFire*max(0.,1.42-heat)*.9;
      glow+=through*atten*incoming;
      through*=1.-atten;
+
+     vec3 proximity=abs(vec3(abs(p.x)-1840.,p.y-1554.,p.z+2540.));
+     if(millLoad>.01&&all(lessThan(proximity,vec3(655.,732.,582.)+lengthStep))){
+       int count=int(clamp(ceil(lengthStep/33.),1.,11.));
+       float span=lengthStep/float(count);
+       for(int j=0;j<count;j++){
+         float q=next-lengthStep+span*(float(j)+.163+.674*jitter);
+         vec4 plume=flue(eye+ray*q,light,facing);
+         float extinct=1.-exp(-plume.a*span);
+         glow+=through*plume.rgb*(extinct/max(.0000001,plume.a));
+         through*=1.-extinct;
+       }
+     }
      if(through<.028)break;
    }
    gl_FragColor=vec4(sqrt(min(glow,vec3(1.))),through);
@@ -189,6 +237,7 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
     vapour: { value: Math.min(1, air * 1.54) },
     millSun: { value: 0 },
     millFire: { value: 0 },
+    millLoad: { value: 0 },
     hillView: shadow.hillView,
     hillDay: shadow.hillDay,
     hillDepth: shadow.hillDepth,
@@ -268,6 +317,7 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
       u.unproject.value.copy(cam.projectionMatrixInverse)
       u.millSun.value = load.millSun.value
       u.millFire.value = load.millFire.value
+      u.millLoad.value = load.millLoad.value
       u.amount.value = amount
       // Leave the original depth intact for rain and the WebGPU pass.
       try {
