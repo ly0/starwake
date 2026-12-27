@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>留在花瓣上的雨</h2><p>金心白花朝上开着，花盘左侧几颗雨珠沿着瓣尖排开。</p></div>${linkArrow(guide('dew-441'),'沿着花瓣找水珠')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从舰桥点选雷达回波</h2><p>把雷达拉到眼前，找一颗小蓝点。出港引航标离星港约十千米，白鹿护航队正在左舷。</p></div>${linkArrow(guide('radartouch-441'),'在舰桥里认船')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

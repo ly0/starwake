@@ -931,6 +931,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const end = line.at(t > (seat ? length : 0) ? Math.min(110, t) : 70, vec())
     return [end.x, -end.z]
   }
+  function bridgeHit(x, y, touch) {
+    if (seat) return cockpit?.hit(seat, (2 * x) / w - 1, 1 - (2 * y) / h, touch)
+  }
   function pick(x, y) {
     if (inside || lastAction === 'cross') return
     const ray = new T.Raycaster()
@@ -2777,7 +2780,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       )
       if (seat) {
         cockpit ??= bridgeGlass()
-        cockpit(renderer, cam, seat, s, ship, actors, t)
+        cockpit.draw(renderer, cam, seat, s, ship, actors, t)
       }
     } finally {
       relief.release()
@@ -2865,6 +2868,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     followSight,
     helmSeat,
     leaveSeat,
+    bridgeHit,
     clearBerth: () => {
       if (quayLens || exitLens) reset()
       outward.clear()

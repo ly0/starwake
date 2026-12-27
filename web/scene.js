@@ -56,15 +56,16 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   const phaseOf = foldClock()
   const touches = new Map()
   const seatButton = $('[data-act=helmSeat]')
-  let gl, helm
+  let gl, helm, consoleClick = false
   function seatChange(seat) {
     helm = seat
+    consoleClick = false
     touches.clear()
     drag = null
     const action = seat ? '返回机外视角' : '进入第一人称驾驶'
     seatButton.setAttribute('aria-pressed', String(!!seat))
     seatButton.setAttribute('aria-label', action)
-    seatButton.title = action + (seat ? ' [0] · 拖动环视 · 滚轮变焦 · Home 回正' : ' [0]')
+    seatButton.title = action + (seat ? ' [0] · 拖动环视 · 点仪表放大 · 点雷达回波选中目标 · Home 回正' : ' [0]')
   }
   try {
     const follow = $('#sight-follow')
@@ -214,7 +215,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     enabled:()=>dismissal==null && !drag && !dial.active() && !s.scope?.active() &&
       !s.lightDesk?.active() && !s.soundings?.current() && !s.wayGlass?.active() &&
       !s.finder?.active() && !s.panSearch?.active() && !sensors.movingKey(),
-    pick:(x,y)=>gl?.pick(x,y),
+    pick:(x,y)=>helm && gl.bridgeHit(x,y) ? undefined : gl?.pick(x,y),
     tap:(id,drop)=>drop?sensors.release(id):sensors.pin(id),
     submit:sensors.submitBox,
   })
@@ -227,6 +228,13 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       if (ev.target.closest('button')) return
       if (s.tactical) {
         if (type === 'contextmenu') s.skyMenu?.show(ev)
+        return
+      }
+      // A close-up can move the display away from the pointer before
+      // the second click of a double click. Keep both halves on deck.
+      if (type === 'click' && ev.detail < 2) consoleClick = false
+      if (consoleClick && (type === 'dblclick' || (type === 'click' && ev.detail >= 2))) {
+        ev.preventDefault()
         return
       }
       if (type === 'click') {
@@ -251,6 +259,20 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         (press.multi || press.dragged || Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 5)
       ) return
       if (type === 'click' && ev.button === 0 && meter.point(ev.clientX / w, ev.clientY / h)) return
+      if (helm) {
+        const touch = (ev.pointerType || press?.pointerType) === 'touch'
+        const hit = gl.bridgeHit(ev.clientX, ev.clientY, touch)
+        if (hit) {
+          ev.preventDefault()
+          if (type !== 'click' || ev.button !== 0) return
+          consoleClick = true
+          if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || press?.sensor) return
+          if (hit.id != null) {
+            if (s.selected !== hit.id) select(hit.id, s.overviewDesk?.independent())
+          } else if (hit.panel) helm.inspect(hit.panel)
+          return
+        }
+      }
       const node = nodes.get(gl.pick(ev.clientX, ev.clientY))
       if (!node) {
         if (type === 'contextmenu' || (type === 'click' && (ev.pointerType || press?.pointerType) === 'touch')) {
@@ -1358,12 +1380,12 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     castoffCamera: (cycle) => gl?.castoffCamera(cycle) || 0,
     berthCamera: (id) => gl?.berthCamera(id),
     lookAxis: () => gl?.bearingAt(w*.5,h*.5),
-    rosePick: (x, y) => gl?.pick(x, y),
+    rosePick: (x, y) => (helm && gl.bridgeHit(x, y) ? undefined : gl?.pick(x, y)),
     roseTake() {
       drag = null
       press = null
     },
-    celestial: (x, y) => gl?.celestial(x, y),
+    celestial: (x, y) => (helm && gl.bridgeHit(x, y) ? undefined : gl?.celestial(x, y)),
     sight: (q) => {
       dial.close(true)
       gl?.sight(q)

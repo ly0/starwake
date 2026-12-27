@@ -155,7 +155,7 @@ export function pointHelm(s, gl, move) {
     remember(ev)
     swallowed = { ...mouse, t: performance.now() }
     swallow(ev)
-    if (ev.button === 2) {
+    if (ev.button === 2 || (!id && gl.bridgeHit?.(ev.clientX, ev.clientY))) {
       cancel()
       return true
     }

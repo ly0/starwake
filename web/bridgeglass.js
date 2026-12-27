@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bridgeDials } from './bridgedials.js'
+import { bridgeDials, radarContact } from './bridgedials.js'
 
 // The grid uses kilometres. Build the interior in metres, sharing the
 // pilot's exact projection and rotating around the same optical centre.
@@ -59,7 +59,12 @@ export function bridgeGlass() {
     basis.makeRotationFromEuler(new T.Euler(xRot, yRot, 0, 'YXZ'))
     basis.setPosition(x, y, z)
   }
+  const panels = []
   function display(x, y, z, w, h, u, v0, du, dv) {
+    // One pair of triangles per display. The small duplicate readouts
+    // below each instrument bring up their parent display.
+    const center = new T.Vector3(x, y, z + 0.002).applyMatrix4(basis)
+    panels.push(w < 0.06 ? panels.at(-1) : { center, width: w })
     if (w < 0.06) {
       plate(x, y, z - 0.008, w + 0.014, h + 0.014, 0.017, enamel)
       plate(x, y, z, w + 0.007, h + 0.007, 0.002, rubber)
@@ -255,22 +260,54 @@ export function bridgeGlass() {
     if (batch.rgb) g.setAttribute('color', new T.Float32BufferAttribute(batch.rgb, 3))
     if (batch.uv) g.setAttribute('uv', new T.Float32BufferAttribute(batch.uv, 2))
     if (batch === casing) g.computeVertexNormals()
-    scene.add(new T.Mesh(g, material))
+    const mesh = new T.Mesh(g, material)
+    scene.add(mesh)
+    return mesh
   }
   assemble(
     casing,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.3, emissive: 0x05070b }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.3,
+      emissive: 0x05070b,
+    }),
   )
   assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
-  assemble(screens, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
+  const displayMesh = assemble(screens, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
   const ambient = new T.HemisphereLight(0xbed4ec, 0x6999b0, 1.27)
   const glow = new T.DirectionalLight(0xcbeeff, 1.2)
   glow.position.set(-0.7, 1.31, 0.92)
   scene.add(ambient, glow)
   let last = -Infinity
-  return function draw(renderer, cam, seat, s, ship, actors, t) {
-    if (t < last || t - last >= 1 / 20) {
-      bridgeDials(ctx, s, ship, actors)
+  const marks = []
+  const ray = new T.Raycaster()
+  const pointer = new T.Vector2()
+  const depth = new T.Vector3()
+  let pilot
+  // Cast against all three batches. A bezel can hide the screen behind
+  // it, and window posts must never act like open sky.
+  function hit(seat, x, y, touch) {
+    if (pilot !== seat) return
+    ray.setFromCamera(pointer.set(x, y), camera)
+    for (const strike of ray.intersectObjects(scene.children, false)) {
+      const d = -depth.copy(strike.point).applyMatrix4(camera.matrixWorldInverse).z
+      if (d < camera.near || d > camera.far) continue
+      if (strike.object !== displayMesh) return {}
+      const panel = panels[Math.floor(strike.faceIndex / 2)]
+      const id = radarContact(
+        marks,
+        strike.uv.x * instruments.width,
+        (1 - strike.uv.y) * instruments.height,
+        touch,
+      )
+      return { panel, id }
+    }
+  }
+  function draw(renderer, cam, seat, s, ship, actors, t) {
+    if (pilot !== seat || t < last || t - last >= 1 / 20) {
+      pilot = seat
+      bridgeDials(ctx, s, ship, actors, marks)
       atlas.needsUpdate = true
       last = t
     }
@@ -289,4 +326,5 @@ export function bridgeGlass() {
       renderer.autoClear = clear
     }
   }
+  return { draw, hit }
 }

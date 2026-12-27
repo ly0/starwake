@@ -11,7 +11,7 @@ const deg = (a) => (360 + (round((a * 180) / PI) % 360)) % 360
 
 // A heading-up plot of contacts already present in the local overview.
 // The deck has its own frame of reference even when the pilot looks aft.
-export function bridgeDials(ctx, s, ship, actors) {
+export function bridgeDials(ctx, s, ship, actors, marks) {
   const m = s.self
   const heading = PI * 0.5 - ship.rotation.y
   const limit = max(1, topSpeed(s))
@@ -101,7 +101,8 @@ export function bridgeDials(ctx, s, ship, actors) {
     const r = i % 4 ? 99 : 83
     stroke([x + r * sin(a), y - r * cos(a), x + 104 * sin(a), y - 104 * cos(a)], ink)
   }
-  let selected
+  let selected, px, py
+  let count = 0
   for (const e of s.entities) {
     if (e.id === s.id || !Number.isFinite(e.distance) || e.distance < 0) continue
     const p = actors.get(e.id)?.obj
@@ -112,11 +113,36 @@ export function bridgeDials(ctx, s, ship, actors) {
       b = y - r * cos(delta)
     if (e.id === s.selected) {
       selected = e
-      stroke([a, b - 9, a + 9, b, a, b + 9, a - 9, b, a, b - 9], gold, 3)
+      px = a
+      py = b
     } else if (e.distance <= 80) box(a - 2, b - 2, 5, 5, blue)
+    else continue
+    // Keep the marks from this paint. The next ship update can arrive
+    // before a tap on the displayed image.
+    if (marks) {
+      const dot = (marks[count] ??= {})
+      dot.id = e.id
+      dot.x = a
+      dot.y = b
+      count++
+    }
   }
+  if (marks) marks.length = count
+  if (selected) stroke([px, py - 9, px + 9, py, px, py + 9, px - 9, py, px, py - 9], gold, 3)
   stroke([x - 8, y + 8, x, y - 12, x + 8, y + 8, x, y + 4, x - 8, y + 8], white, 3)
-  text(selected ? selected.distance.toFixed(1) + ' km' : '80 km', x, 238, 25, selected ? gold : ink)
+  if (selected?.name) {
+    // Keep a short identification beside the live range even in cinema.
+    // Reserve the right half for the number on long-range selections.
+    const name = selected.name.replace(/\s*·\s*/g, '·')
+    const chars = Array.from(name)
+    const title = chars.length > 6 ? chars.slice(0, 5).join('') + '…' : name
+    ctx.font = '600 21px ui-monospace, monospace'
+    ctx.fillStyle = white
+    ctx.fillText(title, 842, 238, 114)
+    ctx.fillStyle = gold
+    ctx.fillText(selected.distance.toFixed(1) + ' km', 961, 238, 107)
+  } else
+    text(selected ? selected.distance.toFixed(1) + ' km' : '80 km', x, 238, 25, selected ? gold : ink)
   for (let i = 0; i < 8; i++) {
     const x = 64 + i * 128
     box(x - 49, 269, 98, 4, i === 4 || i === 7 ? gold : blue)
@@ -136,4 +162,20 @@ export function bridgeDials(ctx, s, ship, actors) {
     text(labels[i], x, 304, 22, ink)
     text(read, x, 349, String(read).length > 5 ? 21 : 29, white)
   }
+}
+
+// Coordinates here are in the shared instrument atlas. The same centre
+// and hit radius apply to an oblique view or a zoomed-in plot.
+export function radarContact(marks, x, y, touch) {
+  if (Math.hypot(x - 900, y - 119) > 108) return
+  let nearest,
+    limit = touch ? 24 : 14
+  for (const mark of marks) {
+    const d = Math.hypot(x - mark.x, y - mark.y)
+    if (d < limit) {
+      nearest = mark.id
+      limit = d
+    }
+  }
+  return nearest
 }

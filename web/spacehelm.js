@@ -57,16 +57,25 @@ export function helmCamera(model) {
   const angles = new T.Euler(0, 0, 0, 'YXZ')
   const head = new T.Quaternion()
   const axis = new T.Vector3()
+  let panel
   const seat = {
     axis,
     head,
     power: 1,
+    inspect(target) {
+      if (panel === target) return seat.home()
+      panel = target
+      const { x, y, z } = target.center
+      angles.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), 0)
+    },
     home() {
+      panel = undefined
       angles.set(0, 0, 0)
       seat.power = 1
       return true
     },
     drag(dx, dy) {
+      if (dx || dy) panel = undefined
       const k = 0.0045 / seat.power
       angles.y = clamp(angles.y + dx * k, -1.76, 1.76)
       angles.x = clamp(angles.x - dy * k, -1.16, 1.16)
@@ -75,6 +84,7 @@ export function helmCamera(model) {
       seat.zoom(Math.exp(-amount * 0.0016))
     },
     zoom(ratio) {
+      panel = undefined
       seat.power = clamp(seat.power * ratio, 0.8, 3)
     },
     apply(cam, ship, bank, w, h, shift) {
@@ -86,6 +96,9 @@ export function helmCamera(model) {
       cam.quaternion.setFromEuler(attitude).multiply(bow).multiply(head)
       cam.up.set(0, 1, 0).applyQuaternion(cam.quaternion)
       const aperture = 0.58 * clamp(h / w, 1, 1.75)
+      // Keep both edges of the enlarged display on a phone after rotation.
+      if (panel)
+        seat.power = clamp((1.55 * aperture * (w / h) * panel.center.length()) / panel.width, 0.8, 3)
       cam.fov = seat.fov = (2 * Math.atan(aperture / seat.power) * 180) / Math.PI
       cam.near = 0.003
       cam.far = 1200
