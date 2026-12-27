@@ -203,6 +203,11 @@ func (z *sector) targetBands(e *Entity) condition {
 		}
 		return condition{}
 	case "habitat", "depot":
+		for _, a := range z.pickets {
+			if a != nil && e == &a.Entity {
+				return defence(a.Shield, ringShield, a.HP, ringHull, ringHull, max(0, ringHull-a.HP))
+			}
+		}
 		if x := z.postFor(e.ID); x != nil && e == &x.Entity {
 			return x.plating
 		}

@@ -270,6 +270,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       <section class="da-instruments"></section>
       <div class="da-overlay" hidden></div>
       <div class="da-notice" role="alert" hidden></div>
+      <div class="da-lock" hidden><strong role="alert"></strong>${action('evac', '接管母舰', 'shield')}</div>
       <div class="da-link">${icon('signalNode', 21)} 正在连接近地测绘站…</div>
     </div><aside class="da-prep"></aside>
     <div class="da-exit">${action('close', '关闭', 'close')}</div>`
@@ -658,6 +659,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const prev = state
     track.record(d, performance.now())
     state = d
+    // The mother ship remains in real combat even during scene warmup,
+    // first-person flight, map inspection or HUD-free photography.
+    const alarm = el('.da-lock')
+    alarm.hidden = !d.alert
+    if (d.alert && (prev?.alert?.site !== d.alert.site || prev?.alert?.left !== d.alert.left)) {
+      alarm.querySelector('strong').textContent = `${'ABC'[d.alert.site]} 轨防御台 · ${d.alert.left
+        ? '母舰被锁定，' + d.alert.left + ' 秒后开火'
+        : '导弹来袭，请立即撤离'}`
+    }
     if (plan && d.ports) plan.chart.ports = d.ports
     // A hidden tab can keep receiving flight fixes while animation frames
     // are suspended. Only the workers need these positions. Leave the
@@ -805,6 +815,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'reset') {
       view?.centreCamera()
       paint()
+      return
+    }
+    if (key === 'evac' && state?.alert) {
+      resetInput(false)
+      call('evac')
       return
     }
     if (key === 'return' && state) {

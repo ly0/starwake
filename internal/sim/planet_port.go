@@ -21,6 +21,7 @@ type landingStation struct {
 }
 
 type planetDistrict struct {
+	Batteries [3]*orbitalBattery `json:"batteries,omitzero"`
 	groundTitle
 	Annexes  []annexStation     `json:"annexes,omitempty"`
 	Estates  []groundEstate     `json:"estates,omitempty"`
@@ -71,7 +72,7 @@ func (l *ledger) validateDistricts() error {
 	used := make(map[int64]bool)
 	for key, d := range l.Districts {
 		if d == nil || !stationWorld(d.Realm, d.Planet) || key != districtKey(d.Realm, d.Planet) ||
-			d.Revision <= 0 || d.Revision > 1<<30 || d.firstOpening() == 0 || !l.legalDistrict(d, used) {
+			d.Revision <= 0 || d.Revision > 1<<30 || d.firstOpening() == 0 || !l.legalDistrict(d, used) || !l.validBatteries(d, used) {
 			return fmt.Errorf("无效的行星开拓区 %d", key)
 		}
 		b, _ := bodyAt(d.Realm, d.Planet)
@@ -114,6 +115,7 @@ func groundLink(x *stead, now int64) bool {
 }
 
 type districtRead struct {
+	Ring    ringReport       `json:"ring"`
 	Title   districtReport   `json:"title"`
 	Pads    []int            `json:"pads"`
 	Bond    *orbitalBond     `json:"bond,omitempty"`
@@ -212,6 +214,7 @@ func (t *workTx) districtRead(realm, planet, raw int) *districtRead {
 			}
 		}
 	}
+	r.Ring = t.ringReading(d, x, r, realm)
 	t.worksRead(r, d, x, realm, planet, raw)
 	return r
 }
@@ -302,6 +305,8 @@ func bodyWay(realm, planet int) int {
 // A zero mask denotes untouched terrain. Nil is the standard exercise
 // chart used by the flight trainer and by terrain-only rendering tools.
 type landingPermit struct {
+	Guns      uint8     `json:"guns,omitempty"`
+	Risky     bool      `json:"risky,omitempty"`
 	Mills     [3]uint16 `json:"mills"`
 	Built     uint8     `json:"built"`
 	Open      uint8     `json:"open"`
@@ -360,6 +365,16 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 		return c
 	}
 	v := h.permits(c, id, now)
+	if d := h.district(c.Realm, c.Body); d != nil && !c.Moon && d.poweredBy(h.planetAnchor(c.Realm, c.Body), now) {
+		for i, x := range d.Batteries {
+			if x.active(now) {
+				v.Guns |= 1 << i
+				if p := z.players[id]; p != nil && h.foreignShip(d, x, p, now) {
+					v.Risky = true
+				}
+			}
+		}
+	}
 	if c.Ports != nil && *c.Ports == v {
 		return c
 	}
@@ -480,6 +495,7 @@ func (h *clearingHouse) releaseLandings(corp int64) {
 		changed := false
 		if d.Owner == corp {
 			d.groundTitle = groundTitle{}
+			d.safeBatteries()
 			changed = true
 		}
 		for k := range d.count() {

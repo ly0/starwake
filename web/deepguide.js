@@ -62,6 +62,17 @@ const archives = ['data', 'vault', 'relic', 'covert', 'laboratory']
 export function situation(s) {
   const { id, orbit: i } = s.scene.sector,
     k = reachKind(i)
+  const alert = s.self?.picket
+  if (alert) {
+    const remote = isolated(i)
+    return {
+      kind:'shield', op:remote ? 'passages' : 'dock', critical:true,
+      title:'ABC'[alert.site] + ' 轨防御台锁定', label:alert.left ? timer(alert.left) : '交火中',
+      detail:alert.left ? '即将开火，请立即跃迁离场' : '导弹来袭，请立即撤离',
+      hint:remote ? '选择离场航点' : '指令返港', key:remote ? 'M' : '5',
+      progress:space(100*(1-alert.left/18)),
+    }
+  }
   if(k===22){
    const target=s.entities.find(kiosk),gap=s.me&&target?range3(s.me,target):null
    return {title:target?.name||reachName(i),kind:'beacon',op:'barterVisit',label:gap==null?'定位中':fmt(gap),
@@ -421,7 +432,7 @@ export function watchField(s, update) {
   el.dataset.scene = k === 11 ? 'abyss' : night(i) ? 'sea' : 'field'
   update(
     el,
-    `<button type="button" data-act="${p.op}" aria-haspopup="dialog">
+    `<button type="button" data-act="${p.op}" ${p.op === 'dock' ? '' : 'aria-haspopup="dialog"'}>
   <span>${icon(p.kind, 17)}<b>${esc(p.title)}</b><strong>${esc(p.label)}</strong></span>
   <div class="dg-progress"><i style="width:${p.progress.toFixed(1)}%"></i></div>
   <span class="dg-step">${esc(p.detail)}</span>

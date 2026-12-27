@@ -280,7 +280,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var radio, watch, mill bool
 	var lead int64
 	switch course {
-	case "charter", "quarry", "frontier", "cast", "contract", "relay":
+	case "picket", "charter", "quarry", "frontier", "cast", "contract", "relay":
 	case "dew", "cordon":
 	case "cask":
 		lead = labLead
@@ -304,7 +304,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	r := &harborClass{World: New(), now: time.Now().Unix() - anchorWeek - 10*sovDay - lead - 3, syllabus: Rehearsal{Course: course}}
 	r.World.now = func() int64 { return r.now }
 	r.World.millis = func() int64 { return r.now * 1000 }
-	if course == "frontier" || course == "quarry" || course == "charter" {
+	if course == "frontier" || course == "quarry" || course == "charter" || course == "picket" {
 		if err := r.pioneer(); err != nil {
 			return Rehearsal{}, err
 		}

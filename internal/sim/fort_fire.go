@@ -10,6 +10,9 @@ import (
 // A weak target reference is only compared against the same grid's object
 // table. The shooter's identity and the tower position are value snapshots.
 type wallFlight struct {
+	picketID         int64
+	picketSlot       int
+	picketOwner      int64
 	serial           uint64
 	base             Entity
 	solution         fireSolution
@@ -74,20 +77,27 @@ func (z *sector) fireWall(h *clearingHouse, x *stead, d *fireDeck, v wallSpec, i
 	if repeat {
 		d.repeats[i] = wallTrigger{mount: r.Item, ammo: b.ID, stamp: next.Parts[i].Clip.Stamp, subject: e, id: e.ID}
 	}
+	z.wallRound(base, e, r.Item, b, shot, v.power(b), p.ID)
+	p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
+	p.fresh = true
+	z.fresh = true
+	return ""
+}
+
+// Crewed and automatic batteries use one missile integrator.
+func (z *sector) wallRound(base, e *Entity, rack int, b *article, shot gunSolution, power int, pilotID string) *wallFlight {
 	origin := flightCenter(base)
 	at := flightCenter(e)
 	dir := at.sub(origin)
 	origin = origin.add(dir.direction().mul(min(base.rim(), dir.length())))
 	serial := z.world.launchSeq.Add(1)
-	power := v.power(b)
+
 	f := &wallFlight{serial: serial, base: *base, position: origin, target: e, aim: at, course: dir.direction(), life: int(math.Round(shot.Duration * 1000)), shot: shot, payload: power, shellHP: b.n("hp"),
-		solution: fireSolution{unit: r.Item, charge: b.ID, pilot: p.ID, to: e.ID, phase: tideDrive, base: power, frame: z.world.frame}}
+		solution: fireSolution{unit: rack, charge: b.ID, pilot: pilotID, to: e.ID, phase: tideDrive, base: power, frame: z.world.frame}}
 	z.wallFlights = append(z.wallFlights, f)
 	z.setLoaded()
-	p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
-	p.fresh = true
 	z.fresh = true
-	return ""
+	return f
 }
 
 func (z *sector) advanceDecks() {
@@ -238,7 +248,7 @@ func (z *sector) advanceWallFlights() {
 		dt := min(TickMS, f.life)
 		e := z.objects[f.solution.to]
 		// Never reacquire a name after a warp, cloak, dock or ejection.
-		if e != f.target || !z.wallVisible(e) || z.wallRight(e, now) != "" {
+		if e != f.target || !z.wallVisible(e) || z.wallRight(e, now) != "" || !z.guidedPicket(f, e, now) {
 			f.detached = true
 			f.target = nil
 		}

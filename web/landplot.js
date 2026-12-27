@@ -1,3 +1,4 @@
+import { orbitPlot } from './landring.js'
 import { workSlot, haulRoute } from './landworks.js'
 import { surveyDots, nearestSite, locateStation } from './landports.js'
 import { stars, num, dots, limited } from './chartkit.js'
@@ -139,7 +140,8 @@ function sunlight(q, angle) {
 }
 function globe(el, c, q, mini = false) {
   const { v } = c
-  const canvas = scene(el, ['p', q.sector, q.planet, v.spin, mini])
+  const range = !mini && v.landTab === 'ring' && q.district?.title.owner
+  const canvas = scene(el, ['p', q.sector, q.planet, v.spin, mini, range && [v.ringSlot, q.district.ring]])
   if (!canvas) return
   const { g, w, h, line, ring, text } = canvas
   const redraw = () => {
@@ -162,7 +164,7 @@ function globe(el, c, q, mini = false) {
   }
   const x = w * 0.5,
     y = h * 0.49,
-    r = Math.min(w, h) * (mini ? 0.461 : 0.369)
+    r = Math.min(w, h) * (mini ? 0.461 : range ? 0.236 : 0.369)
   const handle = starFor(q),
     i = q.planet + 4,
     ang = v.spin || 0
@@ -201,6 +203,7 @@ function globe(el, c, q, mini = false) {
   const name = q.name + ' ' + outerDigits[q.planet]
   text(name, 14, 24, '#d7effe', '15px system-ui')
   text(num(q.radius) + ' km   ·   ' + q.worlds[q.planet - 1][2] + ' 颗卫星', 14, h - 15, '#b2c9dc')
+  if (range) return orbitPlot(el, c, q.district, canvas, x, y, r)
   const px = x - r * Math.sin(ang) * 0.76,
     py = y - r * 0.16
   if (Math.cos(ang) >= 0) {
@@ -482,6 +485,6 @@ function terrain(el, c, q, model) {
 export function landMap(el, c, q, model) {
   const mini = document.querySelector('.ct-bodydisc')
   if (mini) globe(mini, c, q, true)
-  if (c.v.globe === 'on' || q.climate === 9) return globe(el, c, q)
+  if (model.tab === 'ring' || c.v.globe === 'on' || q.climate === 9) return globe(el, c, q)
   terrain(el, c, q, model)
 }

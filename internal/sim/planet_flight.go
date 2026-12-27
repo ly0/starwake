@@ -68,6 +68,7 @@ type nearbyShip struct {
 	groundTrack
 }
 type descentView struct {
+	Alert *incomingLock  `json:"alert,omitempty"`
 	Ports *landingPermit `json:"ports,omitempty"`
 	landerState
 	Traffic []nearbyShip     `json:"traffic,omitempty"`
@@ -417,6 +418,7 @@ func (z *sector) publicAir(p *pilot) *descentView {
 	v := &descentView{landerState: e.landerState, Traffic: z.landingTraffic(e)}
 	if e.world != nil && z.world != nil {
 		v.Ports = e.world.Ports
+		v.Alert = z.ringThreat(p, z.world.now())
 		v.Service = e.world.apron(e.At, e.Height, z.world.frame)
 		v.Crew = marshals(v.Service)
 		v.Riders = e.world.passengers(v.Service, z.world.frame)

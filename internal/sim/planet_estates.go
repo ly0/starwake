@@ -91,6 +91,9 @@ func (t *workTx) takeDistrict(d planetDistrict, g *charter, proof districtReport
 		q.Label = fmt.Sprintf("接管 %s · %s → %s", name, proof.Name, g.Name)
 	}
 	q.Warning = fmt.Sprintf("整星转交 %d 座登陆站、%d 条军团产线、%d 处已接管园区和 %d 处个人殖民地（含 %d 座设施），包括全部地面库存和在制品。私人海关仓、在轨发射箱和舰船仍归原主。接管后仅本军团可新建站，公共港默认开放。", proof.Sites, proof.Lines, len(d.Estates), len(owners), pins)
+	if n := d.safeBatteries(); n > 0 {
+		q.Warning += fmt.Sprintf(" %d 座近轨防御台及余弹随行星转交，自动转为待机。", n)
+	}
 	t.apply = func(_ *holding) {
 		d.groundTitle = groundTitle{Owner: g.ID, Claimed: t.now, Build: ownUse, Port: publicUse}
 		d.Annexes = slices.Clone(d.Annexes)

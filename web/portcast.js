@@ -1,4 +1,5 @@
 import { squadronVisual } from './fighterformation.js'
+import { picketModel } from './picket.js'
 import {breakwater} from './breakwater.js'
 import { modelRequest } from './modelrequest.js'
 // One card and one casting key per product. Simulated identity and range
@@ -272,6 +273,7 @@ const glimmer = new T.ShaderMaterial({
 })
 const patch = new T.PlaneGeometry(2, 2)
 export function postCasting(e, scale) {
+  if (e.kind === 'habitat' && e.variant === 5394) return picketModel(e, scale)
   const root = new T.Group(),
     lod = new T.LOD(),
     body = new T.Group()

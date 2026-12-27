@@ -149,6 +149,11 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 	return a
 }
 func (z *sector) showPosts(show func(Entity)) {
+	for _, a := range z.pickets {
+		if a != nil {
+			show(a.Entity)
+		}
+	}
 	if len(z.posts) == 0 {
 		return
 	}
@@ -175,6 +180,7 @@ func (z *sector) checkYards(frame uint64) {
 	h := &z.world.hub
 	h.Lock()
 	defer h.Unlock()
+	z.sweepPickets(h, now)
 	z.inspectCitadelBerths(h, now)
 	z.inspectWakes(h, now)
 	if z.info.Security < .5 && validSector(z.realm()) && farKind(z.info.Orbit) != abyss {
@@ -330,6 +336,12 @@ func (z *sector) pullSalvage(a *yardActor, x *stead, h *clearingHouse, now int64
 	z.retire(wreck)
 }
 func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label string) {
+	for i, a := range z.pickets {
+		if a != nil && e == &a.Entity {
+			z.damagePicket(i, p, n, source, label)
+			return
+		}
+	}
 	h := &z.world.hub
 	now := z.world.now()
 	var post *yardActor

@@ -273,6 +273,16 @@ func TestDistrictContested(t *testing.T) {
 	host := h.Network.member(p.ID)
 	openLanding(t, w, p, now, x, 1)
 	openLanding(t, w, p, now, x, 2)
+	acquire(t, w, p, ringRack, 1)
+	acquire(t, w, p, ringRound, 4)
+	deploy := workRequest{Page: "planet", Planet: no, Action: "ringDeploy", Ticket: x.ID, Slot: 2}
+	doDeck(t, w, p, ringRack, deploy)
+	*now += ringWarmup
+	tower := h.district(0, no).Batteries[2].ID
+	deploy.Action, deploy.Ticket, deploy.Count = "ringLoad", tower, 4
+	doDeck(t, w, p, ringRound, deploy)
+	deploy.Action, deploy.Node, deploy.Count = "ringOrder", lawOnly, 0
+	doDeck(t, w, p, 0, deploy)
 	raw := landMaterials(0, no)[0]
 	old := h.district(0, no)
 	doDeck(t, w, p, 0, workRequest{Action: "planetPolicy", Planet: no, Ticket: old.Claimed, Slot: ownUse, Node: ownUse})
@@ -317,6 +327,11 @@ func TestDistrictContested(t *testing.T) {
 	if d.Owner != g.ID || d.Works[0].Stock < previous.Works[0].Stock || d.Port != publicUse || d.Build != ownUse || len(d.Annexes) != 1 || d.Annexes[0].Works.Made == 0 {
 		t.Fatal("new title", d)
 	}
+	if a := d.Batteries[2]; a == nil || a.ID != tower || a.Ammo != 4 || a.Mode != stayCold || previous.Batteries[2].Mode != lawOnly {
+		t.Fatal("armed annex")
+	}
+	denyDeck(t, w, p, 0, deploy)
+	doDeck(t, w, v, 0, deploy)
 	for k := range d.count() {
 		_, s, _ := d.lot(k)
 		if s.Corporation != g.ID || s.InTrust {

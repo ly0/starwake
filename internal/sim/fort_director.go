@@ -513,6 +513,11 @@ func (z *sector) deckOrder(p *pilot, c Command, now int64) string {
 // An entity pointer and even the pilot id can survive a transition to a
 // capsule. Invalidate in-flight and queued addresses before reusing either.
 func (z *sector) detachLock(e *Entity) {
+	for _, a := range z.pickets {
+		if a != nil && a.target == e {
+			a.target = nil
+		}
+	}
 	if len(z.shocks) > 0 {
 		z.shocks = slices.DeleteFunc(z.shocks, func(q rippleHit) bool { return e == q.target })
 		if len(z.shocks) == 0 {

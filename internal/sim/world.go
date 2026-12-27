@@ -74,6 +74,7 @@ type sector struct {
 	lode              crystalReading
 	charging          map[int64]int64
 	antenna           postProgress
+	pickets           [3]*orbitalPicket
 	posts             map[int64]*yardActor
 	defenseSlots      [4]int
 	operator          string
@@ -1318,6 +1319,10 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 			p.Crystal.Linked = p.linkedPrism
 		}
 		p.Descent = z.publicAir(p)
+		p.Picket = nil
+		if p.Descent == nil && farKind(z.info.Orbit) == observationOrbit {
+			p.Picket = z.ringThreat(p, now)
+		}
 		p.Footprint = p.currentFootprint()
 		p.Helm = p.helmReading()
 		p.Tether.Work = p.shoreSchedule()

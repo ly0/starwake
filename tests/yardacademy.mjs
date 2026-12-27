@@ -126,12 +126,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 35)
+    assert.equal(await p.locator('#courses button').count(), 36)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      35,
+      36,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -229,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 35)
+      assert.equal(status.workshops, 36)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -286,6 +286,7 @@ try {
           'frontier',
           'quarry',
           'charter',
+          'picket',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -505,6 +506,7 @@ try {
             'frontier',
             'quarry',
             'charter',
+            'picket',
             'salvage',
             'furnace',
           ]
@@ -535,6 +537,17 @@ try {
           await f.click('[data-policy="port"] button:has-text("本军团")')
           await f.waitForSelector('.ct-veil [data-cmd=commit]:enabled')
           await click(f,'commit')
+          await finish(k,room)
+          continue
+        }
+        if (k === 'picket') {
+          await f.waitForSelector('.ct-ring-card')
+          await sign(f,'部署防御台','picket-quote')
+          await state(1)
+          await f.waitForSelector('.ct-ring-orders',{timeout:66000})
+          await sign(f,'装入导弹')
+          await state(2)
+          await sign(f,'执法')
           await finish(k,room)
           continue
         }

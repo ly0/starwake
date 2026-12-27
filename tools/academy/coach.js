@@ -394,6 +394,13 @@
     if (stage === 1) return '行星已登记 · 打开军团园区'
     return holdingPlanet?.block || '曙光 III · 核对申领条件'
   }
+  let watchRing, watchTime
+  function picketStatus() {
+    if (stage === 3) return '近轨执法已授权 · 友军豁免'
+    if (stage === 2) return '弹仓就绪 · 下达执法指令'
+    if (stage === 1) return watchRing?.ready > watchTime ? '轨位施工 · 等待投运' : 'A 轨防御台 · 请补充弹药'
+    return '曙光 III · 在 A 轨位部署防御台'
+  }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
@@ -403,6 +410,9 @@
     })
     if (course === 'charter') return charter.access(panel, 'planet', {
       solar: home.sector, body: home.planet, landTab:'title', districtSlot:0, globe:'off',
+    })
+    if (course === 'picket') return charter.access(panel, 'planet', {
+      solar: home.sector, body: home.planet, landTab:'ring', ringSlot:0,
     })
     if (firstPort) {
       if (!opening || opening > s.now())
@@ -510,6 +520,18 @@
       }
       return
     }
+    if (course === 'picket') {
+      const q = m.pages?.planet
+      if (q?.sector !== home.sector || q.planet !== home.planet || q.district?.orbit !== home.hub) return
+      watchRing = q.district.ring?.sites[0]
+      watchTime = m.time
+      if (watchRing) {
+        advance(1)
+        if (watchRing.ammo > 0) advance(2)
+        if (stage >= 2 && watchRing.mode === 1) advance(3)
+      }
+      return
+    }
     if (firstPort) {
       const q = m.pages?.planet
       const site = q?.district?.stations[0]
@@ -602,6 +624,7 @@
   function status() {
     if (course === 'quarry') return quarryStatus()
     if (course === 'charter') return charterStatus()
+    if (course === 'picket') return picketStatus()
     if (firstPort) return frontierStatus()
     if (landing) return flightStatus()
     if (watch) return assayStatus()

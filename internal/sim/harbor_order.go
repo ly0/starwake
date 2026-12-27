@@ -510,6 +510,9 @@ func (t *workTx) plan() string {
 	if r.Action == "plantBuild" || r.Action == "plantSwitch" || r.Action == "plantSend" {
 		return t.plantOrder()
 	}
+	if strings.HasPrefix(r.Action, "ring") {
+		return t.ringOrder()
+	}
 	if r.Action == "planetClaim" || r.Action == "planetPolicy" {
 		return t.titleOrder()
 	}

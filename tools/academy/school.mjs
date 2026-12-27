@@ -430,6 +430,18 @@ const courses = [
       '回到「所有权」，把「公共港」改为「本军团」并确认。外来舰船仍可在港外迫降。',
     ],
   ],
+  [
+    'picket',
+    '曙光近轨哨戒',
+    '开拓',
+    '2–3 分钟',
+    '军团已经申领曙光 III。请从本地仓库调拨发射器与轻型城防导弹，在 A 轨位建立近轨防御。普通访客依然能勘察荒野。',
+    [
+      '选中「近轨防御」的 A 轨位，点「部署防御台」并核对发射器。施工需要 45 秒。',
+      '防御台建成后，点「装入导弹」并确认。每次开火都消耗实际库存。',
+      '将交战指令设为「执法」。装填完成后，只有嫌犯、罪犯或法外舰会遭到拦截。友军与逃生舱受保护。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

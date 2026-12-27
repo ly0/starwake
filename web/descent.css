@@ -2886,3 +2886,42 @@
     grid-template-columns: repeat(3, var(--da-switch));
   }
 }
+
+
+#sw-landing .da-caution.da-risk,
+#sw-landing .da-caution.da-risk svg {
+  color: #ffac86;
+  border-color: #ef8757aa;
+}
+#sw-landing .da-lock:not([hidden]) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: 95%;
+  padding: 5px 6px 5px 12px;
+  gap: 12px;
+  background: linear-gradient(95deg,#371010f5,#190e13f5);
+  box-shadow: inset 3px 0 #ff7845,0 8px 24px #0007;
+  border: 1px solid #ed8756b0;
+  color: #ffc49e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+#sw-landing .da-lock button {
+  flex: none;
+  min-height: 34px;
+  color: #ffdfc2;
+  background:#702810;
+  border-color:#f19b6b;
+}
+#sw-landing .da-lock button:is(:hover,:focus-visible) { background:#a43f18; }
+@media (max-height:500px) {
+  #sw-landing .da-lock:not([hidden]) { top: 19%; font-size: 12px; }
+}

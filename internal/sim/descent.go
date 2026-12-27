@@ -168,6 +168,10 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			}
 		}
 	} else if e != nil && e.Ref == c.Ref && p.sector+1 == c.Origin && z.info.Orbit == c.Item {
+		if c.Mode == "evac" && z.ringThreat(p, now) != nil {
+			p.endFlight("中断遥控 · 请立即驾驶母舰撤离临空轨道")
+			return nil
+		}
 		if c.Mode == "gear" {
 			z.syncStations(p, e, now)
 		}

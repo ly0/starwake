@@ -3518,3 +3518,30 @@
   .ct-title-mode .ct-rightland { order:-1 }
   .ct-title-mode .ct-terrain { height: clamp(230px,50vh,350px) }
 }
+
+
+.ct-ring-card .ct-ring-slots,
+.ct-ring-card .ct-ring-orders {
+  display:grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap:5px;
+  padding:6px 0;
+}
+.ct-ring-card .ct-ring-slots .btn,
+.ct-ring-card .ct-ring-orders .btn {
+  padding: 6px 2px;
+  min-width: 0;
+  min-height: 34px;
+  gap:5px;
+  font-variant-numeric: tabular-nums;
+}
+.ct-ring-slots b {
+  font-size: 14px;
+  color: #90dbed;
+}
+.ct-ring-card .ct-ring-orders .selected:disabled {
+  opacity:1;
+  color: #7eede6;
+  border-color: #419c9e;
+}
+.ct-ring-card .ct-pads { flex-wrap:wrap; }

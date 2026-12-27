@@ -32,6 +32,9 @@ func (r *harborClass) pioneer() error {
 	r.syllabus.Stops[0].Planet = planet
 	r.syllabus.Stops[0].Hub = id
 	r.syllabus.Stops[0].Approach = bodyWay(0, planet)
+	if r.syllabus.Course == "picket" {
+		return r.preparePicket(id, planet, center)
+	}
 	r.board(0, 5)
 	if _, err := r.order(0, center, workRequest{Action: "yardLoad", Count: 3}); err != nil {
 		return err
@@ -70,5 +73,35 @@ func (r *harborClass) pioneer() error {
 		}
 		r.now += 4 * 3600
 	}
+	return nil
+}
+
+// A fresh, private orbital range. The instructor starts docked. Only a
+// trainee actually joining the second seat brings a suspect into range.
+func (r *harborClass) preparePicket(id int64, planet, center int) error {
+	if _, err := r.order(0, center, workRequest{Page: "planet", Action: "buildLanding", Ticket: id, Planet: planet}); err != nil {
+		return err
+	}
+	r.now += landingBuildSeconds + 1
+	station := r.hub.district(0, planet).Stations[0]
+	raw := landMaterials(0, planet)[0]
+	if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "plantBuild", Mode: "kit", Ticket: station.ID, Planet: planet}); err != nil {
+		return err
+	}
+	r.now += 720
+	if _, err := r.order(0, 0, workRequest{Page: "planet", Action: "planetClaim", Planet: planet, Ticket: id}); err != nil {
+		return err
+	}
+	r.station(0, stockpile{ringRack: 1, ringRound: ringLimit()})
+	r.now = max(r.now, time.Now().Unix()-2)
+	r.board(1, 5)
+	p := r.passengers[1]
+	p.grid.command(p, Command{Op: "undock"})
+	if p.Docked {
+		return fmt.Errorf("picket departure")
+	}
+	p.clearPortClock()
+	r.placeInRealm(p, mouth{0, bodyWay(0, planet)}, axis3{x: 1})
+	p.Law.Suspect = r.now + 600
 	return nil
 }

@@ -1,3 +1,4 @@
+import { defenses } from './landring.js'
 import { charterTitle, estateHeader, titleHistory, occupancy } from './landtitle.js'
 import { workList, bondList, workSlot, hasWorks } from './landworks.js'
 import {
@@ -72,10 +73,10 @@ const climateTitle = (s, q) => s.products.worlds[q.climate - 1] || '破碎'
 const rights = (s, q) => (q.here !== q.sector ? '需要前往殖民地所在星系' : '')
 function defaultView(s, v, q) {
   let landTab = v.landTab || 'control'
-  if ((['ports','title'].includes(landTab) && !q.district) || (landTab === 'works' && !hasWorks(q,v.board)) ||
+  if ((landTab === 'ring' && !q.district?.title.owner) || (['ports','title'].includes(landTab) && !q.district) || (landTab === 'works' && !hasWorks(q,v.board)) ||
       (landTab === 'bond' && !q.district?.bond)) landTab = q.district ? 'ports' : 'control'
   const mill = landTab === 'works' ? q.district.works[workSlot(q,v)] : null
-  const pin = mill || landTab === 'title' ? null : located(q, v.pin) || q.colony?.pins[0]
+  const pin = mill || ['title','ring'].includes(landTab) ? null : located(q, v.pin) || q.colony?.pins[0]
   const pos = landTab === 'title' ? [5000,5000] : mill ? (mill.line?.site || mill.point) : v.place || pin?.point || [5000,5000]
   if (mill && !v.mapAnchor && !v.mapZoom) locateStation(v, q, workSlot(q,v))
   if (landTab === 'ports' && !v.mapAnchor && !v.mapZoom) locateStation(v, q, v.districtSlot || 0)
@@ -153,8 +154,10 @@ function arc(s, v, q) {
 function renderMap(s, v, b, q, m) {
   const f = m.selected,
     u = q.usage,
-    globe = v.globe === 'on' || q.climate === 9
-  const control = globe
+    ring = m.tab === 'ring',
+    globe = ring || v.globe === 'on' || q.climate === 9
+  const control = ring ? pads(...Array.from('ABC', (ch,i) =>
+    modify(ch+' 轨位', { ringSlot:i }, i === (v.ringSlot||0) ? 'small selected' : 'small'))) : globe
     ? pads(
         modify('向西转', { spin: (v.spin || 0) - 0.4 }, 'small'),
         modify('向东转', { spin: (v.spin || 0) + 0.4 }, 'small'),
@@ -185,12 +188,12 @@ function renderMap(s, v, b, q, m) {
           '资源分布',
         )
   }
-  ${q.climate === 9 ? '' : chooser(globe ? 'on' : 'off', { off: '地表', on: '轨道' }, 'globe')}</div>
-  <canvas data-key="land-plot-${globe ? 'sphere' : 'ground'}-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0" aria-label="${globe ? '行星外观，拖动旋转' : '选取地面位置，方向键微调，拖动平移，滚轮缩放'}"></canvas>
+  ${ring ? '<small>临空轨道 · 示意图</small>' : q.climate === 9 ? '' : chooser(globe ? 'on' : 'off', { off: '地表', on: '轨道' }, 'globe')}</div>
+  <canvas data-key="land-plot-${globe ? 'sphere' : 'ground'}-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0" aria-label="${ring ? '防御台示意图，可用下方按钮选择轨位' : globe ? '行星外观，拖动旋转' : '选取地面位置，方向键微调，拖动平移，滚轮缩放'}"></canvas>
   ${!globe && q.field.length ? '<div class="ct-gradient"><small>贫瘠</small><i></i><small>富集</small></div>' : ''}
   ${control}
   ${
-    q.colony && m.tab !== 'title'
+    q.colony && !ring && m.tab !== 'title'
       ? `<div class="ct-rails">${[
           ['CPU', u.cpu, u.maxCPU, 'tf'],
           ['能量栅格', u.mw, u.maxMW, 'MW'],
@@ -202,7 +205,7 @@ function renderMap(s, v, b, q, m) {
           .join('')}</div>`
       : ''
   }
-  ${globe ? note('拖动行星改变观察方向。') : note(q.field.length ? (m.tab === 'title' ? '点选港区查看登陆站。菱形标记为指挥中心。' : m.tab === 'works' ? '选资源，点热图比较运距和丰度。已有产线的矿区固定。' : '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。') : '测绘超出距离，无法确定地表资源。')}
+  ${ring ? note('点选轨位查看防御台。橙色代表已下达交战指令。') : globe ? note('拖动行星改变观察方向。') : note(q.field.length ? (m.tab === 'title' ? '点选港区查看登陆站。菱形标记为指挥中心。' : m.tab === 'works' ? '选资源，点热图比较运距和丰度。已有产线的矿区固定。' : '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。') : '测绘超出距离，无法确定地表资源。')}
  </div>`
 }
 function sites(s, v, b, q) {
@@ -621,6 +624,7 @@ export function render(s, v, b) {
   const scenes = {
     geo: '资源',
     ...(q.district ? { ports: '登陆站', title: '所有权' } : {}),
+    ...(q.district?.title.owner ? { ring:'近轨防御' } : {}),
     ...(hasWorks(q,b) ? { works: '军团产线' } : {}),
     ...(q.district?.bond ? { bond: '海关仓' } : {}),
     control: q.colony ? '设施' : '部署',
@@ -628,6 +632,7 @@ export function render(s, v, b) {
   }
   const show =
     m.tab === 'title' ? charterTitle(s,v,b,q)
+      : m.tab === 'ring' ? defenses(s,v,b,q)
       : m.tab === 'works'
       ? workList(s,v,b,q)
       : m.tab === 'bond'
@@ -649,12 +654,12 @@ export function render(s, v, b) {
                 : manage(s, v, b, q, m)
   return (
     banner(s, v, b, q) +
-    `<div class="ct-planet-split${m.tab==='title'?' ct-title-mode':''}">
+    `<div class="ct-planet-split${['title','ring'].includes(m.tab)?' ct-title-mode':''}">
   ${renderMap(s, v, b, q, m)}
   <div class="ct-rightland"><div class="ct-segments">${Object.entries(scenes)
     .map(([k, label]) => tab('landTab', label, { k }, m.tab === k ? 'selected' : ''))
     .join('')}</div>
-   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}-${q.estate||0}" class="ct-landscroll">${estateHeader(q)}${!openForWork(q, b) && !['ports','sites','title','bond'].includes(m.tab)
+   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}-${q.estate||0}" class="ct-landscroll">${estateHeader(q)}${!openForWork(q, b) && !['ports','sites','title','ring','bond'].includes(m.tab)
       ? `<section class="ct-ground-hold">${tab('landTab', '查看登陆站', { k: 'ports' }, 'small')}<b>未通航</b><span>${q.colony ? '原有产线暂停，地表库存仍在' : '可勘察和野外着陆'}</span></section>`
       : ''}${show}</div>
   </div></div>`
@@ -728,7 +733,7 @@ export function action(cmd, x, c) {
     if (x.k === 'ports' && q.district)
       locateStation(v, q, q.district.pads[v.districtSlot] || 0)
     v.landTab = x.k
-    if (x.k === 'title') requestAnimationFrame(()=>{
+    if (x.k === 'title' || x.k === 'ring') requestAnimationFrame(()=>{
       const area=document.querySelector('.ct-title-mode .ct-rightland')
       if (area?.getBoundingClientRect().top < 0 || area?.getBoundingClientRect().top > innerHeight*.55)
         area.scrollIntoView({block:'start'})

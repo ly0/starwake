@@ -236,7 +236,11 @@ export function embark(plan, k) {
     : c.ports && !(c.ports.open & (1 << k)) ? '<b>限行港</b> 可进入野外，请避开港区。'
     : '<b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。'
   ) + '</p>' : ''}
- <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>
+ <div class="da-caution${c.ports?.risky ? ' da-risk' : ''}">${icon('shield', 17)}<div><b>${c.ports?.risky
+    ? '近轨防御台可向你的母舰开火'
+    : c.ports?.guns ? '近轨防御台已布防 · 母舰留在太空' : '母舰将留在太空，仍可能遭受攻击'}</b><p>${c.ports?.risky
+      ? '野外勘察无需许可。母舰仍在射程内，锁定时请接管母舰并跃迁离场。'
+      : '受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。'}</p></div></div>
  ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
  <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
  </section>`
