@@ -765,6 +765,22 @@
   color: var(--da-ice);
   font: 21px/1 sans-serif;
 }
+#sw-landing .da-meadow div:last-child {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#sw-landing .da-meadow div:last-child button {
+  padding-inline: 6px;
+  gap: 4px;
+}
+#sw-landing .da-bio button[data-air=flowerView] {
+  color: var(--da-ice);
+}
+@media (max-width: 390px), (max-height: 520px) {
+  #sw-landing .da-meadow div:last-child .icon {
+    display: none;
+  }
+}
 #sw-landing .da-bio p {
   margin: 9px 0 16px;
   font-size: 13px;

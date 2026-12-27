@@ -68,6 +68,7 @@ const hotkeys = {
   KeyT: 'frame',
   KeyG: 'place',
   KeyO: 'observe',
+  Digit5: 'flowerView',
   BracketLeft: 'memberBack',
   BracketRight: 'memberNext',
   KeyJ: 'book',
@@ -171,6 +172,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     maps,
     slot = 0,
     observer = 0,
+    pendingFlower = 0,
     shown = 0,
     prefetchFailed = false,
     deferredAt,
@@ -193,7 +195,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
   const active = () => root.open
   const call = (mode, extra = {}) => {
     if (!seat) return false
-    return send('descent', { mode, origin: seat.sector + 1, item: seat.way, ref: state?.ref || 0, ...extra })
+    return send('descent', {
+      mode,
+      origin: seat.sector + 1,
+      item: seat.way,
+      ref: state?.ref || 0,
+      ...extra,
+    })
   }
   function warn(text) {
     warning = text
@@ -240,7 +248,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     view = plan = hud = state = seat = drag = atlas = maps = dir = hangar = resize = null
     ready = waiting = prompted = false
     page = lastRadio = warning = ''
-    observer = 0
+    pendingFlower = observer = 0
     shown = warnUntil = 0
     deferredAt = undefined
     hudVisible = true
@@ -294,6 +302,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     paint()
   }
   function follow(q) {
+    pendingFlower = 0
     observer = q?.id || 0
     view?.observe(observer)
     if (observer > 0 && state.target !== q.kind + 13) call('select', { value: q.kind + 13 })
@@ -303,7 +312,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (!state || !hud) return
     const found = observer && fieldSubject(plan.chart, state, observer)
     if (observer && (!found || !view || deltaView(view, state, found) > 2750 || state.legs)) {
-      observer = 0
+      pendingFlower = observer = 0
       view?.observe(0)
     }
     root.dataset.phase = state.phase
@@ -315,7 +324,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
         (view.serviceCamera() >= 3 && state.crew?.length !== 4))
     )
       view.reset()
-    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0)
+    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom())
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -402,6 +411,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
         planetTime: now / 1000 + planetOffset,
         instruments: hudVisible,
       })
+      // Picking a member updates the card before the ground window
+      // moves. Take a snapshot of the new patch after a successful draw.
+      if (pendingFlower && drawn !== false && view.observed() === pendingFlower) {
+        pendingFlower = 0
+        if (!view.flowerView()) warn('附近没有能看清的花丛，换一只跟拍或稍后再试')
+        paint()
+      }
       if (drawn !== false) showWeather(view.conditions())
       if (page === 'help' && drawn !== false) showGroundSpan()
       if (state && hud && hudVisible) {
@@ -721,7 +737,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       maps?.dispose()
       maps = null
       drag = null
-      observer = 0
+      pendingFlower = observer = 0
       if (page) flip()
       craft()
       return
@@ -801,6 +817,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
       if (view?.lens() && !observer) view.polarize()
       return
     }
+    if (key === 'flowerFocus' || (key === 'aperture' && view?.bloom())) {
+      if (page || !view?.bloom()) return
+      if (!view.flowerFocus()) return warn('景深需要 WebGPU 光照，可在飞行手册里选择精细')
+      paint()
+      return
+    }
     if (key === 'aperture') {
       if (!view?.lens() || observer) return
       if (!view.focusLens())
@@ -855,14 +877,31 @@ export function landingDesk(s, { send, toast, route, audio }) {
       paint()
       return
     }
+    if (key === 'flowerView') {
+      if (observer <= 0 || !view || page || plan.chart.terrain !== 7) return
+      if (view.bloom()) {
+        view.flowerView()
+        paint()
+        return
+      }
+      const target = fieldSubject(plan.chart, state, observer)
+      if ((target?.kind === 3 || target?.kind === 4) && !blocked('observe')) pendingFlower = observer
+      return
+    }
     if (key === 'memberBack' || key === 'memberNext') {
       if (observer <= 0 || !view || page || blocked('observe')) return
+      if (view.bloom()) {
+        view.nextBloom(key === 'memberNext' ? 1 : -1)
+        paint()
+        return
+      }
       const current = fieldSubject(plan.chart, state, observer)
       const group = observationGroup(plan.chart, state, current)
       const i = group.findIndex((q) => q.id === observer)
       if (i < 0 || group.length < 2) return
       // Only the camera changes. Keep the selected species, scan
       // queue and pilot's course untouched.
+      pendingFlower = 0
       observer = group[(i + group.length + (key === 'memberNext' ? 1 : -1)) % group.length].id
       view.observe(observer)
       paint()
@@ -894,7 +933,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
     if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan'].includes(key)) return
     if (blocked(key)) return
-    if (key === 'scan' && observer < 0 && state.candidate !== -observer) return warn('请等待阵列对准所选岩芯')
+    if (key === 'scan' && view?.bloom()) return warn('按 5 回到跟拍，再扫描动物')
+    if (key === 'scan' && observer < 0 && state.candidate !== -observer)
+      return warn('请等待阵列对准所选岩芯')
     if (key !== 'scan') {
       if (observer) follow()
       resetInput()
@@ -944,6 +985,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function cancel() {
     if (!state) return actionKey('close')
     if (page) return flip()
+    if (view?.bloom()) return actionKey('flowerView')
     if (observer) return follow()
     if (!hudVisible) return actionKey('hud')
     if (view?.serviceCamera()) return actionKey('reset')

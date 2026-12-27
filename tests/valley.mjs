@@ -20,10 +20,22 @@ await game(
     await a.p.keyboard.press('f')
     await a.wait(() => messages.self.descent?.phase === 'ground')
     await a.snapshot('valley')
+    // Shader compilation can deliver a group of scenes between two UI
+    // reads. Compare the decoded herds by world frame. The two landers
+    // have independent flight clocks.
+    for (const { p } of [a, b])
+      await p.evaluate(() => {
+        const frames = new Map()
+        window.testOnSnapshot = (scene) => {
+          const view = scene.owner?.descent
+          if (scene.type === 'scene' && view?.life?.length && ['air', 'ground'].includes(view.phase))
+            frames.set(scene.frame, JSON.stringify(view.life))
+        }
+        window.valleyFrames = () => [...frames]
+      })
     await start(b)
     const record = ({ p }) =>
       p.evaluate(async () => {
-        const set = new Set()
         const until = performance.now() + 2450
         while (performance.now() < until) {
           const { life } = messages.self.descent
@@ -37,7 +49,10 @@ await game(
                 q.feet?.length !== 4 ||
                 q.feet.some(
                   (row) =>
-                    row.length !== 6 || row[4] < 0 || row[4] > 1000 || row.some((x) => !Number.isInteger(x)),
+                    row.length !== 6 ||
+                    row[4] < 0 ||
+                    row[4] > 1000 ||
+                    row.some((x) => !Number.isInteger(x)),
                 ),
             )
           )
@@ -53,7 +68,9 @@ await game(
                 [q.feet, q.halfStep].some(
                   (step) =>
                     step?.length !== 4 ||
-                    step.some((p) => p.length !== 6 || p[4] < 0 || p[4] > 1000 || !p.every(Number.isInteger)),
+                    step.some(
+                      (p) => p.length !== 6 || p[4] < 0 || p[4] > 1000 || !p.every(Number.isInteger),
+                    ),
                 ),
             )
           )
@@ -62,19 +79,38 @@ await game(
           if (
             birds.length !== 5 ||
             birds.some(
-              (q) => !(q.power > 0 && q.power <= 1) || !Number.isFinite(q.stroke + q.yaw + q.bank + q.pitch),
+              (q) =>
+                !(q.power > 0 && q.power <= 1) || !Number.isFinite(q.stroke + q.yaw + q.bank + q.pitch),
             )
           )
             throw Error('bird telemetry')
-          set.add(JSON.stringify(life))
           await new Promise((r) => setTimeout(r, 57))
         }
-        return [...set]
+        const rows = window.valleyFrames()
+        delete window.testOnSnapshot
+        delete window.valleyFrames
+        return rows
       })
     const [aFeed, bFeed] = await Promise.all([record(a), record(b)])
-    const shared = aFeed.filter((q) => bFeed.includes(q))
-    assert(shared.length >= 4)
-    console.log('shared valley', aFeed.length, bFeed.length, shared.length)
+    const airborne = new Map(bFeed)
+    const shared = new Set()
+    for (const [frame, herd] of aFeed) {
+      if (!airborne.has(frame)) continue
+      assert(Number.isSafeInteger(frame))
+      assert.equal(JSON.parse(herd).length, 14)
+      assert(airborne.get(frame) === herd, 'Different herd in scene ' + frame)
+      shared.add(herd)
+    }
+    console.log('shared valley', aFeed.length, bFeed.length, shared.size)
+    assert(shared.size >= 4)
+    async function resized(seat, name) {
+      // Check the controls immediately. For the photo wait until Chrome
+      // has painted the resized surface before copying its bottom rows.
+      await seat.p.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+      await seat.snapshot(name)
+    }
     for (const seat of [a, b]) {
       for (const fix of [18, 17, 16]) {
         await seat.p.keyboard.press('j')
@@ -130,6 +166,86 @@ await game(
         assert.notEqual(await ordinal(), start)
         await seat.click('.da-members [data-air=memberNext]')
         assert.equal(await ordinal(), start)
+        const macro = seat.p.locator('.da-bio [data-air=flowerView]')
+        assert.equal(await macro.isVisible(), fix !== 18)
+        if (fix === 16) {
+          const p = seat.p
+          const label = await title.textContent()
+          const size = p.viewportSize()
+          const sticks = () => p.locator('#sw-landing').evaluate((el) => el.classList.contains('da-sticks'))
+          const initial = await sticks()
+          await p.keyboard.press('m')
+          assert.equal(await sticks(), !initial)
+          await p.keyboard.press('m')
+          assert.equal(await sticks(), initial)
+          if (seat === a) {
+            // A member change and a close-up request can land before
+            // the browser draws even one frame for the new animal.
+            await p.locator('.da-bio').evaluate((card) => {
+              card.querySelector('[data-air=memberBack]').click()
+              card.querySelector('[data-air=flowerView]').click()
+            })
+          } else await p.keyboard.press('5')
+          await seat.wait(() => document.querySelector('.da-bio.da-flower'))
+          const collect = p.locator('.da-bio [data-air=scan]')
+          assert.ok(await collect.isHidden())
+          const number = Number((await ordinal()).split('/')[1])
+          assert.ok(number >= 1 && number <= 8)
+          assert.match(await title.innerText(), /金心白花|紫色风铃/)
+          if (number > 1) {
+            await p.keyboard.press('[')
+            assert.equal(await ordinal(), number + ' / ' + number)
+            await seat.click('.da-members [data-air=memberNext]')
+            assert.equal(await ordinal(), '1 / ' + number)
+          }
+          const iris = p.locator('.da-bio [data-air=flowerFocus]')
+          if (await iris.isVisible()) {
+            await p.keyboard.press('F2')
+            assert.equal(await iris.getAttribute('aria-pressed'), 'false')
+            await iris.click()
+            assert.equal(await iris.getAttribute('aria-pressed'), 'true')
+          }
+          await p.keyboard.press('c')
+          assert.deepEqual(await track(), original)
+          if (seat === a)
+            for (const [width, height] of [
+              [390, 844],
+              [720, 390],
+              [320, 568],
+              [568, 320],
+            ]) {
+              await p.setViewportSize({ width, height })
+              if (number > 1) await horizontal()
+              assert(
+                await p.locator('.da-bio').evaluate((el) => {
+                  const card = el.getBoundingClientRect()
+                  const buttons = [...el.querySelectorAll('button')]
+                    .map((b) => b.getBoundingClientRect())
+                    .filter((r) => r.width)
+                  return (
+                    card.left >= 0 &&
+                    card.right <= innerWidth &&
+                    card.bottom <= innerHeight &&
+                    card.top >= 0 &&
+                    buttons.every((r) => r.left >= card.left && r.right <= card.right + 0.5)
+                  )
+                }),
+                'Clipped flower controls ' + width,
+              )
+              await resized(seat, 'macro' + width)
+            }
+          await p.setViewportSize(size)
+          await p.keyboard.press(seat === a ? 'Escape' : '5')
+          if (seat === a) {
+            assert.notEqual(await ordinal(), start)
+            await p.keyboard.press(']')
+          }
+          assert.equal(await ordinal(), start)
+          assert.equal(await title.textContent(), label)
+          assert.ok(await collect.isVisible())
+          assert.deepEqual(await track(), original)
+          console.log('Flower controls', original.phase, number)
+        }
         if (fix === 16 && seat === a) {
           const size = seat.p.viewportSize()
           for (const [width, height] of [
@@ -140,7 +256,7 @@ await game(
             await seat.p.setViewportSize({ width, height })
             await seat.p.waitForFunction(() => document.querySelector('.da-members').offsetWidth > 50)
             await horizontal()
-            await seat.snapshot('watch' + width)
+            await resized(seat, 'watch' + width)
           }
           await seat.p.setViewportSize(size)
         }

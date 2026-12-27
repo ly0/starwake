@@ -105,7 +105,7 @@ export function controls(plan) {
  <span data-read="member" aria-live="polite"></span>
  <button type="button" data-air="memberNext" aria-label="下一只" aria-keyshortcuts="]" title="下一只　]">›</button>
  </span></div><div data-read="study"></div>
- <p data-read="description"></p><div>${action('observe', '返回舰船', 'cockpit', 'O')}${action('scan', '扫描', 'scan', 'C')}</div></div>
+ <p data-read="description"></p><div>${action('observe', '返回舰船', 'cockpit', 'O')}${action('scan', '扫描', 'scan', 'C')}${action('flowerView', '看花', 'search', '5')}${action('flowerFocus', '景深', 'focus', 'F2')}</div></div>
  <div class="da-touch"><div>${input(4, '↤')}${input(0, '加速')}${input(5, '↦')}${input(2, '↶')}${input(1, '减速')}${input(3, '↷')}</div><div>${input(12, '加力')}${input(6, '↑')}${input(7, '↓')}</div></div>`
 }
 
@@ -415,6 +415,8 @@ export function landingHUD(box, plan) {
   const locatorStrip = $('.da-viewfinder')
   const study = $('.da-bio')
   const members = $('.da-members')
+  const blurButton = $('.da-bio [data-air=flowerFocus]')
+  const closeup = $('.da-bio [data-air=flowerView]')
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
   const optics = $('.da-optics')
@@ -532,7 +534,7 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning, roadside = 0) {
+  function update(s, animal, warning, roadside = 0, bloom) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
@@ -606,7 +608,10 @@ export function landingHUD(box, plan) {
     put('wind', engine ? speed(hypot(...s.wind)) : '—')
     put('grade', surveyed ? s.surface.grade.toFixed(1) + '°' : '—')
     put('vs', speed(s.vs))
-    put('gear', s.gear < 0.01 ? '收拢' : s.gear > 0.99 ? (park ? '承重' : '放下') : round(s.gear * 100) + '%')
+    put(
+      'gear',
+      s.gear < 0.01 ? '收拢' : s.gear > 0.99 ? (park ? '承重' : '放下') : round(s.gear * 100) + '%',
+    )
     bar('.da-band', abs(s.throttle))
     bar('.da-heat', s.heat / 100)
     $('.da-heat').classList.toggle('hot', s.hot || s.heat > 84)
@@ -695,7 +700,12 @@ export function landingHUD(box, plan) {
                       ? '停靠中'
                       : '候车'
       notice =
-        roadStops[coachStages[bay]] + '站　·　' + cue + '　·　' + t + (clock < 0 ? ' 秒后发车' : ' 秒后抵达')
+        roadStops[coachStages[bay]] +
+        '站　·　' +
+        cue +
+        '　·　' +
+        t +
+        (clock < 0 ? ' 秒后发车' : ' 秒后抵达')
     } else if (vehicle) {
       const station = roadStops[vehicle.stop]
       const type = roadside === 1 ? '接驳车' : '货运车'
@@ -777,11 +787,46 @@ export function landingHUD(box, plan) {
       )
     }
     const group = observationGroup(plan.chart, s, animal)
-    const solitary = group.length < 2
+    const possible = plan.chart.terrain === 7 && (animal?.kind === 3 || animal?.kind === 4)
+    if (closeup.hidden === possible) closeup.hidden = !possible
+    if (collect.hidden !== !!bloom) collect.hidden = !!bloom
+    if (study.classList.contains('da-flower') !== !!bloom) {
+      study.classList.toggle('da-flower', !!bloom)
+      members.setAttribute('aria-label', bloom ? '切换花丛' : '切换观察个体')
+      const arrows = members.querySelectorAll('button')
+      for (const [i, arrow] of arrows.entries()) {
+        const label = (i ? '下一' : '上一') + (bloom ? '丛' : '只')
+        arrow.setAttribute('aria-label', label)
+        arrow.title = label + '　' + (i ? ']' : '[')
+      }
+    }
+    study.classList.toggle('da-meadow', possible)
+    const focusable = bloom?.blur != null
+    if (blurButton.hidden === focusable) blurButton.hidden = !focusable
+    if (focusable && blurButton.getAttribute('aria-pressed') !== String(bloom.blur)) {
+      blurButton.classList.toggle('da-ready', bloom.blur)
+      blurButton.setAttribute('aria-pressed', String(bloom.blur))
+    }
+    change('flowerView', bloom ? '回到跟拍' : '看花')
+    const solitary = (bloom?.count ?? group.length) < 2
     if (members.hidden !== solitary) members.hidden = solitary
-    if (group.length > 1) put('member', group.findIndex((q) => q.id === animal.id) + 1 + ' / ' + group.length)
+    if (bloom) put('member', bloom.current + ' / ' + bloom.count)
+    else if (group.length > 1)
+      put('member', group.findIndex((q) => q.id === animal.id) + 1 + ' / ' + group.length)
     study.classList.toggle('da-sample', !!animal?.sample)
-    if (animal?.sample) {
+    if (bloom) {
+      const daisy = bloom.type === 4
+      put('instrument', '草甸近摄')
+      put('spec', '原地观察')
+      put('animal', daisy ? '金心白花' : '紫色风铃')
+      put('study', '拖动环视　·　滚轮拉近　·　双击复位')
+      put(
+        'description',
+        daisy
+          ? '从斜上方看，白色花瓣绕着一小簇金黄的花心。'
+          : '弯茎下的花钟朝外张开，绕到正面看五点金色花药。',
+      )
+    } else if (animal?.sample) {
       const k = animal.sample
       const item = plan.supplies[k - 8]
       const bits = s.log || plan.log

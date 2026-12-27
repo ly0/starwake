@@ -12,6 +12,7 @@ await game(
     for (const r of readings) {
       console.log(r)
       assert(r.focusError < 0.001 && r.lockError < 0.001 && r.returnError < 0.001)
+      assert(r.macroError < 1e-5)
       assert(r.sharp > 8000 && r.sharpDelta === 0)
       assert(r.tint === 0)
       assert(r.farContrast < 0.39 && r.nearContrast < 0.39)
@@ -97,6 +98,15 @@ async function bench() {
     prepare(29)
     const locked = await expose(2)
     const released = await expose(1)
+    // A grass blade at the centre should not drag a specified plane
+    // back to the middle layer, even immediately after a focus lock.
+    let macroError = 0
+    for (const range of [0.72, 1.28, 2.25]) {
+      const fixed = await expose(-1 / range)
+      macroError = Math.max(macroError, Math.abs(fixed.distance - range))
+    }
+    const normal = await expose(1)
+    macroError = Math.max(macroError, Math.abs(normal.distance - 29))
     lockError = Math.max(lockError, Math.abs(locked.distance - 14))
     const focusError = Math.abs(first.distance - 14),
       returnError = Math.abs(released.distance - 29)
@@ -129,6 +139,7 @@ async function bench() {
       w,
       h,
       focusError,
+      macroError,
       lockError,
       returnError,
       sharp,

@@ -63,7 +63,12 @@ fn slope(p:vec2i,at:vec3f)->vec3f{
   let dx=shorter(point(p+vec2i(1,0))-at,at-point(p-vec2i(1,0)));
   let dy=shorter(point(p+vec2i(0,1))-at,at-point(p-vec2i(0,1)));
   let n=cross(dy,dx);
-  if(dot(n,n)<1e-14){return -normalize(at);}
+  if(dot(n,n)<1e-14){
+    // On a petal a valid pixel can cover less than a tenth of a square
+    // millimetre. Test the angle of its tangents instead of their area.
+    let edge=any(p==vec2i(0))||any(p+1>=vec2i(f.extent.xy));
+    if(f.east.w<.5||edge||dot(n,n)<=1e-6*dot(dx,dx)*dot(dy,dy)){return -normalize(at);}
+  }
   return normalize(n)*select(1.,-1.,dot(n,at)>0.);
 }
 fn clearEdge(uv:vec2f)->f32{

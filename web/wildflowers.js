@@ -108,7 +108,8 @@ export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level) {
 export function oxeye(point, indices, centre, turn, rand) {
   // Keep two random samples per ray and seven per bell so the next stem stays rooted.
   const rays = Array.from({ length: 13 }, () => [rand(), rand()])
-  const put = base(point, centre, turn, 0.15 + 0.51 * rays[0][0])
+  const tilt = 0.15 + 0.51 * rays[0][0]
+  const put = base(point, centre, turn, tilt)
   sepals(put, indices, 0.026, leaf)
   for (const [i, [length, lift]] of rays.entries()) {
     const a = ((i + 0.16 * (lift - 0.5)) * circle) / rays.length
@@ -160,6 +161,8 @@ export function oxeye(point, indices, centre, turn, rand) {
     const a = 2.39996 * i
     pollen(put, indices, r * cos(a), 0.016 - 0.007 * t, r * sin(a), 0.0031, 0.0039, 0.81 + 0.36 * t)
   }
+  const [x, y, z] = centre
+  return [x + 0.014 * sin(tilt) * cos(turn), y + 0.014 * cos(tilt), z + 0.014 * sin(tilt) * sin(turn)]
 }
 
 export function harebell(point, indices, centre, turn, rand, collar, order) {
@@ -238,4 +241,6 @@ export function harebell(point, indices, centre, turn, rand, collar, order) {
     join(indices, first, first + 2, 2, false)
     pollen(put, indices, 0.012 * c, h, 0.012 * s, 0.0036, 0.0065, 1.22)
   }
+  const mid = 0.63 * reach
+  return [place[0] + u * mid * sin(angle), place[1] + mid * cos(angle), place[2] + v * mid * sin(angle)]
 }

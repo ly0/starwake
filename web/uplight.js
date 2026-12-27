@@ -85,6 +85,8 @@ function writeFrame(data, c, cam, U, at, h, t, blend) {
   )
   data[47] = U.dust.value
   data.set(grid.e, 48)
+  // A close-up has an explicit focus plane, even with lens blur off.
+  data[51] = cam.userData?.portrait?.plane > 0 ? 1 : 0
   data.set(
     grid.n.map((v) => -v),
     52,
@@ -429,9 +431,13 @@ export async function uplight(renderer, c, onFailure, surface) {
         pass.setBindGroup(0, viewGroup)
         pass.draw(3)
         pass.end()
-        if (film) film.expose(encoder, output, frame, t, control.mode)
+        // A known focal plane needs neither a GPU readback nor an
+        // autofocus sample. Keep the normal camera's meter independent.
+        const manual = control?.plane > 0
+        if (film)
+          film.expose(encoder, output, frame, t, manual ? -1 / control.plane : control.mode, !manual)
         device.queue.submit([encoder.finish()])
-        if (film) glass.read(control)
+        if (film && !manual) glass.read(control)
         if (!attached) {
           src.after(canvas)
           attached = true

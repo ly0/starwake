@@ -9,6 +9,7 @@ import { gridBasis } from './heightfield.js'
 import { plantingFrame } from './planting.js'
 import { floorSampler, vergeSize } from './stand.js'
 import { meadowTypes, sprig } from './sprigs.js'
+import { floweringPatches } from './flowerlens.js'
 import { fadeSunShadow } from './shadowfade.js'
 
 const radius = 14,
@@ -47,6 +48,18 @@ function surfaces(wind, storm, flurry, field) {
     frost(s, flurry, 'grass')
     bend(s)
     fadeSunShadow(s)
+    // Preserve bright detail in the petal folds on the eight-bit
+    // target, before the close lens separates near and distant layers.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+        float petalPeak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+        float high=max(petalPeak-.43,0.);
+        float closeGain=1.-smoothstep(1.15,1.85,length(vViewPosition));
+        outgoingLight*=1.-closeGain*high*(1.-1./(1.+2.2*high))/max(.43,petalPeak);
+        #include <opaque_fragment>
+      `,
+    )
     // A leaning tuft has a sheared height axis. The default shortcut
     // for perpendicular instance axes fails on it. Transform the
     // normal by the cofactor matrix (positive scale cancels later).
@@ -215,7 +228,14 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   function trim(frame, camera, day, press) {
     box.copy(frame)
     if (camera) transform.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    if (!dirty && !press && camera && transform.equals(horizon) && box.equals(previous) && (!day || light.equals(day)))
+    if (
+      !dirty &&
+      !press &&
+      camera &&
+      transform.equals(horizon) &&
+      box.equals(previous) &&
+      (!day || light.equals(day))
+    )
       return
     if (camera) {
       horizon.copy(transform)
@@ -296,7 +316,8 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
     dirty = true
     const keep = new Map()
     for (const tile of cells.values()) {
-      if (abs(tile.x - cx) > vergeSize * 0.5 + margin || abs(tile.z - cz) > vergeSize * 0.5 + margin) continue
+      if (abs(tile.x - cx) > vergeSize * 0.5 + margin || abs(tile.z - cz) > vergeSize * 0.5 + margin)
+        continue
       const items = tile.instances
       const old = cache.get(items),
         current = new Map()
@@ -308,7 +329,8 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
           h = c.R + items[i + 1]
         const px = (u * c.R) / h - cx,
           pz = (v * c.R) / h - cz
-        if (px * px + pz * pz > margin * margin || abs(sqrt(u * u + h * h + v * v) - c.R - ch) > 41) continue
+        if (px * px + pz * pz > margin * margin || abs(sqrt(u * u + h * h + v * v) - c.R - ch) > 41)
+          continue
         const row = old?.get(i) || brood(tile, i)
         current.set(i, row)
         selection.push(row, tile.x, tile.z)
@@ -321,6 +343,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
     root,
     update,
     trim,
+    blooms: (matrix) => floweringPatches(shapes, selection, stride, matrix.clone(), foot, c.R),
     dispose() {
       cache.clear()
       selection.length = 0

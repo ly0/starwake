@@ -26,24 +26,29 @@ export const measure =
 @group(0) @binding(2) var<storage,read_write> value:vec4f;
 @compute @workgroup_size(1)
 fn main() {
-  let centre=vec2i(g.view.xy*.5);
-  let step=max(1,i32(round(g.view.y*.0017)));
-  var samples:array<f32,9>;
-  for(var i=0;i<9;i++){
-    let entry=diopter(centre+vec2i(i%3-1,i/3-1)*step);
-    var j=i;
-    while(j>0){
-      if(samples[j-1]<=entry){break;}
-      samples[j]=samples[j-1];
-      j--;
+  // A moving flower has a known focus plane, even if the centre
+  // ray slips between its petals. Negative values encode dioptres.
+  var targetD=-g.iris.x;
+  if(g.iris.x>=0.) {
+    let centre=vec2i(g.view.xy*.5);
+    let step=max(1,i32(round(g.view.y*.0017)));
+    var samples:array<f32,9>;
+    for(var i=0;i<9;i++){
+      let entry=diopter(centre+vec2i(i%3-1,i/3-1)*step);
+      var j=i;
+      while(j>0){
+        if(samples[j-1]<=entry){break;}
+        samples[j]=samples[j-1];
+        j--;
+      }
+      samples[j]=entry;
     }
-    samples[j]=entry;
+    // Two thirds of the samples may still be distant when aiming at
+    // a slender reed. Hold this plane until continuous AF is selected.
+    targetD=samples[6];
+    if(g.iris.x>1.5&&value.z>.5){targetD=value.x;}
+    if(value.z>.5){targetD=mix(value.x,targetD,g.iris.y);}
   }
-  // Two thirds of the samples may still be distant when aiming at
-  // a slender reed. Hold this plane until continuous AF is selected.
-  var targetD=samples[6];
-  if(g.iris.x>1.5&&value.z>.5){targetD=value.x;}
-  if(value.z>.5){targetD=mix(value.x,targetD,g.iris.y);}
   // A 24 mm high sensor, a thin lens at f/N. Equal viewing angles at
   // different resolutions give the same angular circle of confusion.
   let focal=.024/(2.*g.view.w);

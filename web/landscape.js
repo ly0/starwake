@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { fieldPrograms } from './fieldprograms.js'
+import { flowerLens } from './flowerlens.js'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
 import { livingReef } from './patchreef.js'
 import { surveySeed } from './stand.js'
@@ -468,7 +469,38 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const fix = optic?.reading
     return !eyes && fix ? sightline(c, fix, fix.bearing, fix.tilt) : null
   }
+  let flowers,
+    onPatch = false
+  function bloom() {
+    if (!flowers) return
+    const state = lighting?.state()
+    const available = !flowers.portrait.failed && (state === 'balanced' || state === 'high')
+    flowers.status.blur = available ? !!flowers.portrait.mode : null
+    return flowers.status
+  }
+  function flowerFocus() {
+    if (bloom()?.blur == null) return false
+    flowers.portrait.mode = flowers.portrait.mode ? 0 : 1
+    return true
+  }
+  function flowerView() {
+    if (flowers) {
+      flowers = undefined
+      return true
+    }
+    if (
+      c.terrain !== 7 ||
+      observing <= 0 ||
+      observing !== displayedObserver ||
+      onPatch ||
+      ![3, 4].includes(lastAt?.kind)
+    )
+      return false
+    flowers = flowerLens(land.blooms(), lastAt)
+    return !!flowers
+  }
   function drag(x, y) {
+    if (flowers) return flowers.drag(x, y)
     if (optic) {
       if (x || y) {
         optic.tracking = false
@@ -482,6 +514,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     tilt += y
   }
   function zoom(k) {
+    if (flowers) return flowers.zoom(k)
     if (optic) {
       optic.power = Math.max(1, Math.min(16, optic.power / k))
       return
@@ -494,6 +527,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         : Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
   }
   function reset() {
+    if (flowers) return flowers.reset()
     roadside = 0
     lens(false)
     chase.reset()
@@ -502,6 +536,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function observe(id) {
     if (id !== observing) {
+      flowers = undefined
       observing = id
       observerYaw = NaN
       avoid = 0
@@ -575,7 +610,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     )
       reset()
     if (optic && (follow || !canAim(state, options.controls, !!eyes))) lens(false)
-    const focus = follow || state,
+    if (flowers && follow?.id !== flowers.anchor.id) flowers = undefined
+    const focus = flowers?.anchor || follow || state,
       a = focus.at,
       h = focus.height
     const elapsed = Math.max(0, t - previous)
@@ -583,7 +619,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const subject = follow?.id || 0
     // An observation cut can jump further than a complete ground window in
     // one frame, in either direction and without a gap on the flight clock.
-    const switching = !!lastAt && subject !== displayedObserver
+    const switching = !!lastAt && (subject !== displayedObserver || onPatch !== !!flowers)
     const first = previous === 0 || options.cut || switching
     // A suspended main thread can draw once at its old fix before the
     // queued packets arrive. Detect the gap on the flight clock even
@@ -619,8 +655,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     previous = t
     lastAt = focus
     displayedObserver = subject
+    onPatch = !!flowers
     shadeHull(!!optic || subject < 0)
-    if (!optic && subject >= 0 && roadside < 3) magnify(1)
+    if (!flowers && !optic && subject >= 0 && roadside < 3) magnify(1)
     prefetched = null
     const { beta, slope, dist, aim, approach } = chase.frame(
       state,
@@ -651,7 +688,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // Pose the neighbours once, before choosing the final eye height.
     const watchingHerd = follow?.kind === 3 || follow?.kind === 4
     if (watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, true, cam.zoom)
-    if (follow?.sample) {
+    if (flowers) {
+      magnify(flowers.frame(cam, target, t, U.storm.value.x))
+    } else if (follow?.sample) {
       const i = follow.sample - 8
       const spin = surveySeed(c.seed, (c.seed + i) >>> 0) * 10 * Math.PI
       const pose = specimenPose(c, follow, supplies?.[i]?.id, spin, cam.aspect, look, tilt, scale)
@@ -928,7 +967,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (sprayVisible) gl.render(spray.scene, cam)
       if (rain?.root.visible) gl.render(drops, cam)
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
-      cam.userData.portrait = optic?.portrait
+      cam.userData.portrait = flowers?.portrait || optic?.portrait
       lighting?.present(cam, U, a, h, t, blend, light)
       if (deferredSurface) previewDraws++
     } finally {
@@ -964,6 +1003,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     observe,
     getAnchor: () => lastAt,
     observed: () => displayedObserver,
+    flowerView,
+    bloom,
+    flowerFocus,
+    nextBloom: (delta) => flowers?.step(delta),
     terrainStatus: ring.status,
     minerals: () => (stones ? (stones.uniforms.alpineFine.value ? 'fine' : 'standard') : 'basic'),
     conditions: () => currentSky,

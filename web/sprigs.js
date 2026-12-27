@@ -227,6 +227,7 @@ export function sprig(variant, seed) {
       for (let j = 0; j < 3; j++)
         lamina(base, a + j * 2.0944, 0.041 + 0.034 * rand(), 0.032, 0.22, 0.71, [0.073, 0.198, 0.037], true)
     }
+  const blooms = []
   if (variant >= 4)
     for (let i = 0; i < 3; i++) {
       const a = i * 2.4 + rand(),
@@ -244,12 +245,16 @@ export function sprig(variant, seed) {
         const start = [x * f, h * t - 0.035 * (1 - t), z * f]
         stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j)
       }
-      if (variant === 4) oxeye(point, indices, centre, a, rand)
-      else harebell(point, indices, centre, a, rand, collar, i)
+      blooms.push(
+        variant === 4
+          ? oxeye(point, indices, centre, a, rand)
+          : harebell(point, indices, centre, a, rand, collar, i),
+      )
     }
   const g = new T.BufferGeometry()
   for (const [k, v] of Object.entries({ position: xyz, normal: norm, color: rgb }))
     g.setAttribute(k, new T.Float32BufferAttribute(v, 3))
+  if (blooms.length) g.userData.blooms = blooms
   g.setIndex(indices)
   g.computeBoundingSphere()
   return g

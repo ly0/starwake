@@ -437,7 +437,8 @@ export function wilderness(
     if (kind !== 4 && !(kind === 1 && lod === 2)) {
       const range = batch.bounds ? (lod === 0 ? innerBranches : outerBranches) : 0
       const twig = crownlets.get(slot)
-      if (separate) envelope ??= standBounds(c.R, layer.geometry, batch, twig?.layer.geometry, !!batch.bounds)
+      if (separate)
+        envelope ??= standBounds(c.R, layer.geometry, batch, twig?.layer.geometry, !!batch.bounds)
       branches.push({
         layer,
         trim: standRows(c.R, layer, batch, bounds.get(layer), range, envelope, shade, !!batch.bounds),
@@ -465,7 +466,8 @@ export function wilderness(
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
     const views = project(root.matrix, camera, light)
-    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day, views, track && track(at, h, t, life, reset))
+    if (cover?.mesh.visible)
+      cover.trim(root.matrix, camera, day, views, track && track(at, h, t, life, reset))
     // Standalone viewers without a shadow-only layer retain the union.
     const separate =
       views?.shadow &&
@@ -494,6 +496,7 @@ export function wilderness(
       clock.waterTable = uniforms
     },
     turf: cover?.turf,
+    blooms: () => root.visible && cover?.mesh.visible && cover.blooms?.(root.matrix),
     lithics: c.terrain === 4 ? { table, center, chips: cover?.scanned } : null,
     sweep,
     site: (i) => (root.visible ? table.get(400 + i) : null),
