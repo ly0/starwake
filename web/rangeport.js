@@ -495,7 +495,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     board?.paint(i, state, at)
     const mill = c.chart.ports?.mills?.[i] || 0
     const range = mill ? rangeBearing(at,site.at,c.R).range : 0
-    industry.update(mill, t, Math.hypot(range,h-site.h) / Math.max(1,zoom))
+    industry.update(mill, t, Math.hypot(range,h-site.h) / Math.max(1,zoom),c.chart.air,state.wind,skyLevel)
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
     yardFrame.value.copy(root.matrix).invert()

@@ -65,7 +65,8 @@ try {
           if(mesh){
             const meter=window.millCheck
             meter.frames++
-            meter.parts=node.children.reduce((a,b)=>a+b.count,0)
+            // Count the working yard independently of optional walkways and the vapour mesh.
+            meter.parts=node.children.reduce((total,part)=>total+(part.isInstancedMesh?part.count:0),0)
             const next=mesh.instanceMatrix.version
             if(prior!==undefined && prior!==next)meter.changed=true
             prior=next
@@ -81,7 +82,7 @@ try {
     await wait(()=>messages.self.descent?.phase==='air',null,52000)
     await wait(()=>window.millCheck.changed)
     const go=await p.evaluate(()=>[messages.self.descent.ports.mills[0],window.millCheck])
-    assert.ok(go[0] > 0 && go[1].parts>75)
+    assert.ok(go[0] > 0 && go[1].parts>75,JSON.stringify(go))
     await p.keyboard.press('f')
     await wait(()=>messages.self.descent?.phase==='ground')
     await p.keyboard.press('u')

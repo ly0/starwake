@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishMill, stackVapour } from './millfinish.js'
 import { worksBay } from './factorymark.js'
 
 // West of the terminal, three contiguous work pads share one loading ramp.
@@ -111,7 +112,7 @@ function build(mask) {
       for (const y of [6,7.12,11.72,12.31,15.42]) tube(rim,x,y,-.83,y>13?.84:1.31,.23)
       lamp(0xff6741,x,15.82,-.83,.42,.39,.42)
       piece('furnace',0xff8d36,x,3.42,2.245,1.98,.56,.1)
-      for(const z of [-2.29,.66]) tube(iron,x,8.6,z,.126,7.88)
+      for(const z of [-2.29,.54]) tube(iron,z<0?x:x+.89,8.6,z,.126,7.88)
     }
     box(iron,3.87,7.24,1.93,.17,5.72,.14)
     for(let i=0;i<13;i++) box(rim,3.47,4.9+i*.40,1.93,.85,.07,.07)
@@ -174,10 +175,14 @@ function build(mask) {
     parts.boundingSphere=new T.Sphere(new T.Vector3(0,7,0),27)
     movers.forEach(([,color],i)=>parts.setColorAt(i,tint.setHex(color)))
   }
-  let pump=0, load=0, fan=0, previous, flags=-1
-  function update(code,t,range) {
+  let pump=0, load=0, fan=0, previous, flags=-1, close
+  const exhaust=kiln ? stackVapour(root,kiln,worksBay.angle) : null
+  function update(code,t,range,air,wind,sky) {
+    exhaust?.update(t,code & 4096,air,wind,sky,range)
     const dt=previous==null?0:Math.max(0,Math.min(t-previous,.12))
     previous=t
+    if (!close && range<360) close=finishMill(root,levels,body,glow,hot)
+    if (close) close.group.visible=range<(close.group.visible ? 430 : 360)
     const powered=code & 8192
     glow.color.setScalar(powered ? 1.45 : .08)
     if (code & 4096) hot.color.setScalar(2+.17*Math.sin(t*4.27))
@@ -199,7 +204,11 @@ function build(mask) {
     }
     parts.instanceMatrix.needsUpdate=true
   }
-  return {root,update,dispose(){for(const item of resources)item.dispose()}}
+  return {root,update,dispose(){
+    close?.dispose()
+    exhaust?.dispose()
+    for(const item of resources)item.dispose()
+  }}
 }
 
 export function millYard(parent) {
@@ -212,7 +221,7 @@ export function millYard(parent) {
     }
     mask=0
   }
-  function update(code,time,range) {
+  function update(code,time,range,air=0,wind,sky=1) {
     const next=code & 1023
     if (mask!==next) {
       dispose()
@@ -223,7 +232,7 @@ export function millYard(parent) {
     }
     if (!plant) return
     plant.root.visible=range<4200
-    if (plant.root.visible) plant.update(code,time,range)
+    if (plant.root.visible) plant.update(code,time,range,air,wind,sky)
   }
   return {update,dispose}
 }
