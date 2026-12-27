@@ -1,5 +1,6 @@
 import { surfaceLibrary } from './telescope.js'
 import { ringLight } from './ringlight.js'
+import { marineAir } from './marineair.js'
 export { reach, dustBands } from './ringlight.js'
 
 // Dust follows the equator of each giant. The core and its atmosphere
@@ -10,6 +11,7 @@ export const limb =
   surfaceLibrary +
   `
 ${ringLight}
+${marineAir}
 uniform float cinema;
 vec4 planetLight(float r, vec3 n, vec3 sight, vec3 pole){
   vec4 body=planet(r,n,sight);
@@ -23,10 +25,13 @@ vec4 planetLight(float r, vec3 n, vec3 sight, vec3 pole){
   float twilight=pow(clamp(1.+dot(n,sight),0.,1.),3.);
   vec3 pale=mix(ink,vec3(.89,.94,1.),.32);
   body.rgb*=shadeFromRings(n,pole);
+  float sea=(kind==0.||kind==7.)?1.-smoothstep(.003,.013,aa):0.;
+  float km=0.;
+  if(sea>0.)km=rockRadius*max(length(dFdx(n)),length(dFdy(n)));
   float hot=kind==2.?1.:0.;
   if(r<1.){
     // Thin sunlit air. Ground lighting is shared with the observatory.
-    body.rgb+=primaryGain*airlight*(.08*ink+.54*twilight*ink);
+    body.rgb+=(1.-sea*.81)*primaryGain*airlight*(.08*ink+.54*twilight*ink);
     body.rgb+=hot*body.r*vec3(.16,.058,.012)*(.86+.14*sin(1.62*stellarTime));
     float rimLight=primaryGain*smoothstep(-.72,.23,illum)*(.13+.87*twilight);
     if(gas>.5) {
@@ -38,12 +43,18 @@ vec4 planetLight(float r, vec3 n, vec3 sight, vec3 pole){
     if(kind==0.||kind==7.){
       vec2 uv=lonlat(vec3(dot(n,vec3(pole.y,-pole.x,0.)),dot(n,pole),n.z))/vec2(2.*PI,PI)+vec2(spin,.5);
       vec3 land=skin(uv);
-      body.rgb+=air*ink*(.44*land*rimLight+.04*rimLight);
+      body.rgb+=(1.-sea)*air*ink*(.44*land*rimLight+.04*rimLight);
+      if(sea>0.)body.rgb=mix(body.rgb,tradeWinds(body.rgb,land,n,sight,pole,km,illum),sea);
     }
   }
-  float bloom=airlight*(.067*exp(-abs(r-1.)*14.)+.36*rim+.64*pow(rim,4.));
+  float bloom=(1.-sea*.76)*airlight*(.067*exp(-abs(r-1.)*14.)+.36*rim+.64*pow(rim,4.));
   float blend=body.a+(1.-body.a)*min(bloom,1.);
-  return vec4((body.a*body.rgb+pale*bloom*primaryGain)/max(.0001,blend),blend);
+  vec3 color=(body.a*body.rgb+pale*bloom*primaryGain)/max(.0001,blend);
+  if(sea>0.){
+    vec3 edge=vec3(.28,.54,.98)*airlight*primaryGain;
+    color=mix(color,oceanExposure(color)+edge*.12*rim,sea);
+  }
+  return vec4(color,blend);
 }
 void main(){
   vec3 ray=normalize(vec3((xy+sensorShift)*slope,1.));

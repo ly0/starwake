@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从舰桥穿过三道货运环</h2><p>坐进母舰驾驶舱，从低头读表到抬眼穿过三道货运环。</p></div>${linkArrow(guide('bridgeinlay-476'),'坐进母舰')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从轨道看海岸和云影</h2><p>返穿天衡港，透过舷窗看海洋行星。向着光照过来的一侧，能看见厚云和海岸之间的阴影。</p></div>${linkArrow(guide('cloudbanks-477'),'看轨道晨光')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
