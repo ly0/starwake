@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从湖面越过雾杉谷的山脊</h2><p>转过石壁，飞船下方露出杉林和河道，雪峰之间还藏着一片湖。</p></div>${linkArrow(guide('terrainposts-445'),'从湖面飞上山脊')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>换一只金翎隼看雾杉谷</h2><p>金翎隼掠过山脊，背上的短羽层层叠起，翼尖的长羽一片片分开。</p></div>${linkArrow(guide('falconview-446'),'跟拍金翎隼')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -11,6 +11,7 @@ import {
   pitch,
   snapped,
   clipBounds,
+  clipRadius,
   heightCache,
   groundBlock,
   fillParents,
@@ -183,8 +184,20 @@ export function renderWindow(page, x, z, previous) {
     const layer = layers[i]
     const d = pitch(i),
       r = layer.border * d
-    const a = clamp(snapped(u, d), layer.x - r, layer.x + r)
-    const b = clamp(snapped(v, d), layer.z - r, layer.z + r)
+    // A turn can move the finest crop without moving any larger
+    // ring. Hold a whole ring only while both axes fit, including
+    // after a resize or a new strip. Always address the NEW blocks.
+    // Within 21 posts of each centre, adjacent centres differ by at
+    // most 63 fine posts. Both are multiples of 32, so the cutout can
+    // still shift by at most one block.
+    const old = previous?.layers[i]
+    const keep =
+      old?.start != null &&
+      Math.abs(old.x - layer.x) <= r &&
+      Math.abs(old.z - layer.z) <= r &&
+      Math.max(Math.abs(old.x - u), Math.abs(old.z - v)) <= clipRadius(old, d)
+    const a = keep ? old.x : clamp(snapped(u, d), layer.x - r, layer.x + r)
+    const b = keep ? old.z : clamp(snapped(v, d), layer.z - r, layer.z + r)
     const col = layer.border / shift + (a - layer.x) / (shift * d)
     const row = layer.border / shift + (b - layer.z) / (shift * d)
     layers[i] = {
