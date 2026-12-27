@@ -498,6 +498,9 @@ func (t *workTx) plan() string {
 		}
 		return t.bayPlan()
 	}
+	if r.Action == "plantBuild" || r.Action == "plantSwitch" || r.Action == "plantSend" {
+		return t.plantOrder()
+	}
 	if r.Action == "buildLanding" {
 		return t.buildLanding()
 	}

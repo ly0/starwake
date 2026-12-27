@@ -376,10 +376,24 @@
     if (stage === 2) return 'A-01 · 等待悬停后按 F'
     return '已通航 · 点「任务面板」进近'
   }
+  let refinery
+  function quarryStatus() {
+    if (stage === 3) return '首批货物已抵达轨道海关'
+    if (!refinery?.built) return '珊瑚岬 · 选矿区后投建'
+    const m = refinery.line, f = refinery.flow
+    if (m.stock) return '成品仓 · ' + m.stock + ' 份可发运'
+    if (m.paused) return '产线已暂停 · 点恢复生产'
+    if (f.watt > f.power) return '供电不足 · 先扩建电站'
+    if (m.cycles) return '精炼中 · 余 ' + m.cycles + ' 个周期'
+    return '炉前存料 · ' + m.feed + ' / ' + f.dose
+  }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (course === 'quarry') return charter.access(panel, 'planet', {
+      solar: home.sector, body: home.planet, landTab: 'works', districtSlot: 0, globe: 'off',
+    })
     if (firstPort) {
       if (!opening || opening > s.now())
         return charter.access(panel, 'planet', { solar: home.sector, body: home.planet,
@@ -463,6 +477,18 @@
   panel.message = (m) => {
     receive(m)
     if (m.type !== 'workshop' || !authenticated || s.id !== id) return
+    if (course === 'quarry') {
+      const q = m.pages?.planet
+      if (q?.sector !== home.sector || q.planet !== home.planet ||
+          q.district?.stations?.[0]?.anchor !== home.hub) return
+      refinery = q.district.works[0]
+      if (refinery?.built && refinery.line) {
+        advance(1)
+        if (refinery.line.made > 0) advance(2)
+        if (refinery.line.sent > 0) advance(3)
+      }
+      return
+    }
     if (firstPort) {
       const q = m.pages?.planet
       const site = q?.district?.stations[0]
@@ -553,6 +579,7 @@
     }
   }
   function status() {
+    if (course === 'quarry') return quarryStatus()
     if (firstPort) return frontierStatus()
     if (landing) return flightStatus()
     if (watch) return assayStatus()

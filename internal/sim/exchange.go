@@ -27,13 +27,14 @@ type receipt struct {
 	Amount int    `json:"amount"`
 }
 type holding struct {
-	Transfers []prismReceipt   `json:"transfers,omitempty"`
-	Vacated   map[int64]string `json:"vacated,omitempty"`
-	Lands     []*colony        `json:"lands,omitempty"`
-	Deals     int64            `json:"deals,omitempty"`
-	Deeds     []shipDeed       `json:"deeds,omitempty"`
-	Press     *printStore      `json:"press,omitempty"`
-	Lot       *merchantLot     `json:"lot,omitempty"`
+	Bonds     map[int]*orbitalBond `json:"bonds,omitempty"`
+	Transfers []prismReceipt       `json:"transfers,omitempty"`
+	Vacated   map[int64]string     `json:"vacated,omitempty"`
+	Lands     []*colony            `json:"lands,omitempty"`
+	Deals     int64                `json:"deals,omitempty"`
+	Deeds     []shipDeed           `json:"deeds,omitempty"`
+	Press     *printStore          `json:"press,omitempty"`
+	Lot       *merchantLot         `json:"lot,omitempty"`
 	epoch     uint64
 	Proceeds  int             `json:"proceeds"`
 	Vaults    map[int]*locker `json:"vaults"`
@@ -104,6 +105,7 @@ func (m *markets) account(id string) *holding {
 		a := *old
 		a.epoch = m.epoch
 		a.Lands = slices.Clone(old.Lands)
+		a.Bonds = maps.Clone(old.Bonds)
 		a.Vacated = maps.Clone(old.Vacated)
 		a.Press = old.Press.copy()
 		a.Deeds = slices.Clone(old.Deeds)

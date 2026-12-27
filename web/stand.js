@@ -292,7 +292,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
     step = Math.PI / rows
   const half = Math.ceil(r / (step * radius)) + 2
   const pads = c.chart.sites.flatMap((v,i) => hasLanding(c.chart,i)
-    ? [{pos:localPoint(frame,radius,v.at,v.h),axis:basis(v.at)}] : [])
+    ? [{i,pos:localPoint(frame,radius,v.at,v.h),axis:basis(v.at)}] : [])
   // The second pass uses 4 m posts. The outermost portrait retires
   // at 204 m, ahead of the next split at 236 m. Both grids share the
   // cell's original samples, including the diagonal at its boundary.
@@ -377,7 +377,7 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
         if (vergeIndex(u) !== cx || vergeIndex(v) !== cz) continue
         if (zone) {
           const [x, , z] = localPoint(zone.axis, radius, p)
-          if (service(x, z)) continue
+          if (service(x, z, c.chart.ports?.mills?.[zone.i])) continue
         }
         const h = ground(u, v, cx, cz)
         if (scree) {

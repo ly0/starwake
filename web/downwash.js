@@ -48,7 +48,7 @@ function bed(c, s, x, z) {
     for (let i = 0; i < c.pads.length; i++) {
       if (!hasLanding(c.chart, i) || nearSquared(c.pads[i], ...p) > 113 * 113) continue
       const frame = c.stoneAxes[i]
-      if (service(dot3(frame.e, p), -dot3(frame.n, p))) loose = 0
+      if (service(dot3(frame.e, p), -dot3(frame.n, p), c.chart.ports?.mills?.[i])) loose = 0
       break
     }
   }

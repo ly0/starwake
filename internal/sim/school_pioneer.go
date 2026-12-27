@@ -43,5 +43,11 @@ func (r *harborClass) pioneer() error {
 	if why := p.grid.launchProblem(p, r.now); why != "" {
 		return fmt.Errorf("pioneer flight: %s", why)
 	}
+	if r.syllabus.Course == "quarry" {
+		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "buildLanding", Ticket: id, Planet: planet}); err != nil {
+			return err
+		}
+		r.now += landingBuildSeconds + 1
+	}
 	return nil
 }

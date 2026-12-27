@@ -1,3 +1,4 @@
+import { workList, bondList, workSlot, hasWorks } from './landworks.js'
 import {
   esc,
   num,
@@ -69,9 +70,13 @@ const goodsList = (s, o, emptyText = '空仓') =>
 const climateTitle = (s, q) => s.products.worlds[q.climate - 1] || '破碎'
 const rights = (s, q) => (q.here !== q.sector ? '需要前往殖民地所在星系' : '')
 function defaultView(s, v, q) {
-  const pin = located(q, v.pin) || q.colony?.pins[0]
-  const pos = v.place || pin?.point || [5000, 5000]
-  const landTab = v.landTab === 'ports' && !q.district ? 'control' : v.landTab || 'control'
+  let landTab = v.landTab || 'control'
+  if ((landTab === 'ports' && !q.district) || (landTab === 'works' && !hasWorks(q,v.board)) ||
+      (landTab === 'bond' && !q.district?.bond)) landTab = q.district ? 'ports' : 'control'
+  const mill = landTab === 'works' ? q.district.works[workSlot(q,v)] : null
+  const pin = mill ? null : located(q, v.pin) || q.colony?.pins[0]
+  const pos = mill ? (mill.line?.site || mill.point) : v.place || pin?.point || [5000,5000]
+  if (mill && !v.mapAnchor && !v.mapZoom) locateStation(v, q, workSlot(q,v))
   if (landTab === 'ports' && !v.mapAnchor && !v.mapZoom) locateStation(v, q, v.districtSlot || 0)
   const cnt = pin ? number(v, 'heads' + pin.id, pin.heads?.length || 2, 1, 10) : 0
   const heads =
@@ -101,7 +106,9 @@ export function source(s, v) {
   const chosen = item(s, v.product)
   const first = chosen?.branch === 'raw' ? chosen.id : 0
   const layer = v.stratum || first
-  return { sector: v.solar ?? here(s), planet: v.body || homeNo(s), z: layer, item: layer || prior?.raw || 0 }
+  const mine = v.landTab === 'works' && v.minePoint
+    ? { aim: 'mine', x: v.minePoint[0], y: v.minePoint[1] } : {}
+  return { sector: v.solar ?? here(s), planet: v.body || homeNo(s), z: layer, item: layer || prior?.raw || 0, ...mine }
 }
 function banner(s, v, b, q) {
   const current = zone(q.sector, q.planet)
@@ -193,7 +200,7 @@ function renderMap(s, v, b, q, m) {
           .join('')}</div>`
       : ''
   }
-  ${globe ? note('拖动行星改变观察方向。') : note(q.field.length ? '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。' : '测绘超出距离，无法确定地表资源。')}
+  ${globe ? note('拖动行星改变观察方向。') : note(q.field.length ? (m.tab === 'works' ? '选资源，点热图比较运距和丰度。已有产线的矿区固定。' : '点地表选址，点击圆形设施可管理。拖动平移，滚轮缩放。') : '测绘超出距离，无法确定地表资源。')}
  </div>`
 }
 function sites(s, v, b, q) {
@@ -206,6 +213,9 @@ function sites(s, v, b, q) {
  ${(q.lands || []).map((l) => pair(tab('landPick', zone(l.sector, l.planet), { i: l.sector, j: l.planet }, 'small text'), l.pins.length - 1 + ' 座设施 · ' + l.pins.filter((x) => x.next && !l.suspended).length + (l.suspended ? ' 运行 · 停产' : ' 运行'))).join('') || note('尚未部署指挥中心。')}
  ${pads(tab('landPick', '本地星系', { i: q.here, j: homeNo(s) }), jump('course', '跨行星统筹', { course: 55 }), jump('course', '遥感', { course: 58 }))}
  </div><div class="ct-card">
+ ${q.bonds?.length ? title('私人海关寄存','不占地面名额') +
+   q.bonds.map(([i,j])=>pair(tab('bondPick',zone(i,j),{i,j},'small text'),'查看海关仓')).join('') +
+   '</div><div class="ct-card">' : ''}
  ${title('远程测绘', '已知空间')}
  ${form('星系名称或编号', input(v, 'sky', '', '输入星系名或编号', 'maxlength="36"'))}
  ${found.map((k) => pair(tab('landPick', esc(k.name), { i: k.id, j: 1 }, 'text small'), k.planets + ' 颗行星 · ' + k.security.toFixed(1))).join('') || note('遥感等级决定可测绘范围。常规星系和虫洞空间之间不能跨区测绘。')}
@@ -539,6 +549,7 @@ function duty(s, v, b, q, m) {
     office = q.office
   const tier = office.fee + office.npc
   const transit = rights(s, q) || (!at && orbitOf(s) !== q.way ? '请先到达行星主轨道' : '')
+  const pickup = q.district?.overhead ? '' : transit
   const out = at ? b.stock : b.cargo
   const list = [...new Set([f.store, c.office, out].flatMap((o) => goods(s, o).map((a) => a[0])))]
   const k = +field(v, 'export' + f.id)
@@ -570,7 +581,7 @@ function duty(s, v, b, q, m) {
    form('数量', qty(v, 'batch', 1, 9999999)),
  )}
  <div class="ct-stats">${stat('地表', num(loadOf(f.store, id)))}${stat('海关', num(loadOf(c.office, id)))}${stat(at ? '本站' : '货舱', num(loadOf(out, id)))}</div>
- ${pads(cc ? dispatch('发射至主轨道', 'piLaunch', f.store, c.dispatch > s.now() ? '发射冷却中' : '') : '', pad ? dispatch('出口至海关', 'piExport', f.store, office.open ? '' : '无通行权') + dispatch('进口至发射台', 'piImport', c.office, office.open ? '' : '无通行权') : '', dispatch('送入海关', 'piConsign', out, transit), dispatch('海关提货', 'piCollect', c.office, transit))}
+ ${pads(cc ? dispatch('发射至主轨道', 'piLaunch', f.store, c.dispatch > s.now() ? '发射冷却中' : '') : '', pad ? dispatch('出口至海关', 'piExport', f.store, office.open ? '' : '无通行权') + dispatch('进口至发射台', 'piImport', c.office, office.open ? '' : '无通行权') : '', dispatch('送入海关', 'piConsign', out, transit), dispatch('海关提货', 'piCollect', c.office, pickup))}
  </div>`
     : note('还没有可调拨的行星物资。')
   const boxes = (c.launches || [])
@@ -600,11 +611,17 @@ export function render(s, v, b) {
   const scenes = {
     geo: '资源',
     ...(q.district ? { ports: '登陆站' } : {}),
+    ...(hasWorks(q,b) ? { works: '军团产线' } : {}),
+    ...(q.district?.bond ? { bond: '海关仓' } : {}),
     control: q.colony ? '设施' : '部署',
     ...(q.colony ? { build: '建造', lines: '物流', customs: '进出口' } : {}),
   }
   const show =
-    m.tab === 'ports'
+    m.tab === 'works'
+      ? workList(s,v,b,q)
+      : m.tab === 'bond'
+        ? bondList(s,v,b,q)
+        : m.tab === 'ports'
       ? portList(s, v, b, q)
       : m.tab === 'sites'
       ? sites(s, v, b, q)
@@ -632,7 +649,7 @@ export function render(s, v, b) {
   </div></div>`
   )
 }
-function pick(c, i, j) {
+function pick(c, i, j, page = 'control') {
   const { v } = c
   Object.assign(v, {
     solar: i,
@@ -642,8 +659,9 @@ function pick(c, i, j) {
     pin: 0,
     fields: {},
     product: null,
-    landTab: 'control',
+    landTab: page,
     districtSlot: 0,
+    minePoint: null,
     attach: '',
     drawn: null,
     mapAnchor: null,
@@ -671,10 +689,21 @@ export function action(cmd, x, c) {
   const { s, v, route, refresh } = c
   const q = v.board.pages.planet
   if (cmd === 'landPick') return pick(c, x.i, x.j)
+  if (cmd === 'bondPick') return pick(c,x.i,x.j,'bond')
   if (cmd === 'landNode') return focus(c, x.id)
   if (cmd === 'landLayer') return layer(c, x.id)
   if (cmd === 'landDistrict' && q.district?.areas[x.slot]) {
     locateStation(v, q, x.slot)
+    return refresh()
+  }
+  if (cmd === 'millSite' || cmd === 'millHome' || (cmd === 'landTab' && x.k === 'works')) {
+    const i = x.slot ?? workSlot(q,v)
+    if (!q.district?.stations[i]) return
+    locateStation(v,q,i)
+    const w = q.district.works[i]
+    Object.assign(v,{ landTab: 'works', minePoint: null, attach: '', heat: 'on' })
+    if (w.built && w.line) v.stratum = w.line.raw
+    c.need()
     return refresh()
   }
   if (cmd === 'landTab') {
@@ -705,7 +734,10 @@ export function action(cmd, x, c) {
       v.mapAnchor = [5000, 5000]
     } else if (x.factor < 0) {
       v.mapAnchor = m.selected?.point || strongest(q)
-      v.place = v.mapAnchor
+      if (v.landTab === 'works') {
+        v.minePoint = v.mapAnchor
+        c.need()
+      } else v.place = v.mapAnchor
       clearXY(v)
       v.mapZoom = m.selected ? 5 : 1.7
     } else {

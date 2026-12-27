@@ -3342,3 +3342,69 @@
   .ct-landing-row { padding: 7px; gap: 4px }
   .ct-landing-row small { font-size: 10px }
 }
+
+/* Planetary fabrication and cargo */
+.ct-worksite {
+  background: linear-gradient(160deg,#102836b0,#0a1723cf 55%);
+  padding: 12px;
+  border: 1px solid var(--ct-rule);
+  margin: 9px 0;
+}
+.ct-worksite .ct-pair { min-height: 25px; padding: 2px 0 }
+.ct-worksite .ct-pads input { max-width: 80px }
+.ct-works-flow {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  padding: 13px 0 10px;
+  margin: 8px 0;
+  background: #06131cc2;
+  border-block: 1px solid var(--ct-rule);
+}
+.ct-works-flow > div {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--ct-soft);
+  font-size: 12px;
+}
+.ct-works-flow small { font: 11px ui-monospace,monospace; font-variant-numeric: tabular-nums }
+.ct-works-flow > [data-state="active"] { color: #74e5c9 }
+.ct-works-flow > [data-state="empty"] { color: #f2aa6e }
+.ct-works-flow > div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(75% + 2px);
+  top: 12px;
+  width: calc(50% - 4px);
+  height: 3px;
+  background: repeating-linear-gradient(to right,currentColor 0 4px,transparent 4px 9px);
+  opacity: .5;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ct-works-flow > div[data-state="active"]:not(:last-child)::after {
+    animation: ct-feed 1.45s linear infinite;
+    opacity: .94;
+  }
+}
+@keyframes ct-feed { to { background-position: 18px 0 } }
+.ct-process-row, .ct-works-power {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  border-top: 1px solid var(--ct-rule);
+}
+.ct-works-power { min-height: 36px; border: 0; color: #76dfd2 }
+.ct-process-row > svg { color: #91bad1 }
+.ct-works-power i { height: 4px; background: #243d50 }
+.ct-works-power i span { display: block; height: 100%; background: currentColor }
+.ct-works-power.dark { color: #ffae6a }
+.ct-process-row small { display: block; font-size: 11px; color: var(--ct-soft) }
+@media (max-width: 520px) {
+  .ct-worksite { padding: 8px }
+  .ct-process-row { gap: 5px }
+  .ct-works-flow small { font-size: 10px }
+  .ct-works-flow > div:not(:last-child)::after { width: 14px; left: calc(100% - 7px) }
+}

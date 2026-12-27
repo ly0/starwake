@@ -20,6 +20,7 @@ type landingStation struct {
 }
 
 type planetDistrict struct {
+	Works    [3]*surfaceWorks   `json:"works"`
 	Realm    int                `json:"realm"`
 	Planet   int                `json:"planet"`
 	Revision int                `json:"revision"`
@@ -69,7 +70,12 @@ func (l *ledger) validateDistricts() error {
 			d.Revision <= 0 || d.Revision > 1<<30 || d.firstOpening() == 0 {
 			return fmt.Errorf("无效的行星开拓区 %d", key)
 		}
-		for _, s := range d.Stations {
+		b, _ := bodyAt(d.Realm, d.Planet)
+		sites := airChart(b).Sites
+		for i, s := range d.Stations {
+			if m := d.Works[i]; m != nil && !m.valid(d.Realm, d.Planet, siteGrid(sites[i]), s) {
+				return fmt.Errorf("行星产线无效 %d", key)
+			}
 			if s == nil {
 				continue
 			}
@@ -100,8 +106,14 @@ func groundLink(x *stead, now int64) bool {
 }
 
 type districtRead struct {
-	Terrain int           `json:"terrain"`
-	Areas   [3]fieldPoint `json:"areas"`
+	Bond    *orbitalBond     `json:"bond,omitempty"`
+	Works   [3]worksRead     `json:"works"`
+	Costs   [bayCount]int    `json:"costs"`
+	Watts   [bayCount]int    `json:"watts"`
+	Names   [bayCount]string `json:"names"`
+	Step    int64            `json:"step"`
+	Terrain int              `json:"terrain"`
+	Areas   [3]fieldPoint    `json:"areas"`
 
 	Allowed     bool               `json:"allowed"`
 	Label       string             `json:"label,omitempty"`
@@ -145,7 +157,7 @@ func (t *workTx) landingPermit(x *stead, realm, planet int) string {
 	return ""
 }
 
-func (t *workTx) districtRead(realm, planet int) *districtRead {
+func (t *workTx) districtRead(realm, planet, raw int) *districtRead {
 	if !stationWorld(realm, planet) || t.h.SurveySchool {
 		return nil
 	}
@@ -174,6 +186,7 @@ func (t *workTx) districtRead(realm, planet int) *districtRead {
 			}
 		}
 	}
+	t.worksRead(r, d, x, realm, planet, raw)
 	return r
 }
 
@@ -248,6 +261,7 @@ func bodyWay(realm, planet int) int {
 // A zero mask denotes untouched terrain. Nil is the standard exercise
 // chart used by the flight trainer and by terrain-only rendering tools.
 type landingPermit struct {
+	Mills     [3]uint16 `json:"mills"`
 	Built     uint8     `json:"built"`
 	Open      uint8     `json:"open"`
 	Operators [3]string `json:"operators"`
@@ -275,6 +289,7 @@ func (h *clearingHouse) permits(c *descentChart, id string, now int64) landingPe
 			}
 			v.Built |= 1 << i
 			v.Open |= 1 << i
+			v.Mills[i] = d.Works[i].skyline(c, i, now)
 			if g := h.Network.Charters[s.Corporation]; g != nil {
 				v.Operators[i] = g.Name
 			} else {
@@ -317,6 +332,15 @@ func (z *sector) syncStations(p *pilot, e *nearFlight, now int64) {
 		return
 	}
 	for i, b := range c.Sites {
+		if !c.industrial(i) && updated.industrial(i) && e.Height < b.H+26 {
+			for _, roof := range worksRoofs {
+				spot := b.At.offsetMeters(roof[0], roof[1], c.Radius)
+				if gap, _ := e.At.fix(spot, c.Radius); gap < roof[3]+flightSpan+2 {
+					e.construction = true
+					break
+				}
+			}
+		}
 		if !c.station(i) && updated.station(i) && e.Height < b.H+100 {
 			d, _ := e.At.fix(b.At, c.Radius)
 			if d < 160 {

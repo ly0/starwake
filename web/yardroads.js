@@ -8,6 +8,8 @@ export const serviceRoutes = [
   [0, -44, 0, -91],
   [17, 43, 30, 76],
 ]
+// The last spur only exists after the first machine is installed.
+export const yardRoads = [...serviceRoutes,[-22,-40,-42.5,-77]]
 // The terminal faces the loop. The server uses the same centre in
 // east/north metres. Heights include the highest aerial on each roof.
 const roofs = { 0: 19.75, 2: 20.5, 3: 17.75, 4: 16.75, 5: 18.25, 7: 19 }
@@ -40,7 +42,7 @@ export const roadLines = serviceRoutes
 
 // Roots use globally addressed cells, so a patch crossing cannot change
 // an individual tuft. The ornamental blades fit below skid clearance.
-export function service(x, z) {
+export function service(x, z, mill = false) {
   const d = Math.hypot(x, z)
   if (d < 51) return true
   if (d > 112) return false
@@ -55,8 +57,12 @@ export function service(x, z) {
   const along = ((74 - x) * 44 + (z + 42) * 10) / Math.hypot(44, 10)
   const across = Math.abs((x - 74) * 10 + (z + 42) * 44) / Math.hypot(44, 10)
   if (along >= 9 && along <= 28 && across < Math.min(12.25, 13.2 - (along - 13) * 0.58)) return true
-  for (const [a, b, u, v] of serviceRoutes) {
-    if (Math.hypot(x - u, z - v) < 17.3) return true
+  if (mill && x < -15 && z < -53) {
+    const a=x+42.5, b=z+77
+    if (Math.abs(a*.814 - b*.581) < 24.5 && Math.abs(a*.581 + b*.814) < 6.06) return true
+  }
+  for (const [a, b, u, v] of mill ? yardRoads : serviceRoutes) {
+    if (u !== -42.5 && Math.hypot(x - u, z - v) < 17.3) return true
     const p = u - a,
       q = v - b
     const s = Math.max(0, Math.min(1, ((x - a) * p + (z - b) * q) / (p * p + q * q)))

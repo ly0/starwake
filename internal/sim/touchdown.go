@@ -234,6 +234,11 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 		for j, item := range waitingAreas {
 			visitApron(j+6, item)
 		}
+		if c.industrial(i) {
+			for j, roof := range worksRoofs {
+				visitApron(j+6+len(waitingAreas), roof)
+			}
+		}
 	}
 	// A companion can lie just inside a query whose parent lies outside.
 	wooded := c.Terrain == 7 || c.Terrain == 0

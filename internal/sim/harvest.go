@@ -107,6 +107,7 @@ func (c *colony) advance(now int64) {
 	}
 }
 func (h *clearingHouse) advanceLands(id string, now int64) {
+	h.expireBonds(id, now)
 	m := &h.Markets
 	a := m.Investors[id]
 	for _, c := range a.farms() {
@@ -132,7 +133,7 @@ func (s stockpile) planetary(capacity int) bool {
 	return true
 }
 func (a *holding) landsValid() bool {
-	if len(a.Lands) > 6 {
+	if len(a.Lands) > 6 || !a.validBonds() {
 		return false
 	}
 	for _, c := range a.Lands {

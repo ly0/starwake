@@ -126,12 +126,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 33)
+    assert.equal(await p.locator('#courses button').count(), 34)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      33,
+      34,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -229,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 33)
+      assert.equal(status.workshops, 34)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -284,6 +284,7 @@ try {
           'cloudsea',
           'jetstream',
           'frontier',
+          'quarry',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -501,6 +502,7 @@ try {
             'retort',
             ...fields.keys(),
             'frontier',
+            'quarry',
             'salvage',
             'furnace',
           ]
@@ -509,6 +511,15 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
+        if (k === 'quarry') {
+          await f.waitForSelector('.ct-ore-profile')
+          await sign(f, '整线投建', 'quarry-quote')
+          await state(1)
+          await state(2,300000)
+          await sign(f, '发往私人海关仓', 'quarry-send')
+          await finish(k,room)
+          continue
+        }
         if (k === 'frontier') {
           await f.waitForSelector('.ct-landing-row[aria-pressed=true]')
           assert.equal(await f.locator('.ct-landing-row').count(), 3)

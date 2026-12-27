@@ -1,3 +1,4 @@
+import { millYard } from './millworks.js'
 import { hasLanding } from './geodesy.js'
 import { frost } from './snowfall.js'
 import * as T from 'three'
@@ -396,6 +397,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   let live = -1,
     pending,
     closed = false
+  const industry = millYard(group)
   function closest(at, reach) {
     if (!at) return -1
     return c.chart.sites.findIndex((v, i) => hasLanding(c.chart, i) && rangeBearing(at, v.at, c.R).range < reach)
@@ -491,6 +493,9 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     const site = c.chart.sites[i]
     field.update(i, state, at, skyLevel)
     board?.paint(i, state, at)
+    const mill = c.chart.ports?.mills?.[i] || 0
+    const range = mill ? rangeBearing(at,site.at,c.R).range : 0
+    industry.update(mill, t, Math.hypot(range,h-site.h) / Math.max(1,zoom))
     root.visible = true
     chartMatrix(root.matrix, c, at, site.at, h)
     yardFrame.value.copy(root.matrix).invert()
@@ -517,6 +522,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     dispose() {
       closed = true
       cancel()
+      industry.dispose()
       waitingSteel.dispose()
       steel.dispose()
       shell.dispose()

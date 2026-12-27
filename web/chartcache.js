@@ -66,11 +66,14 @@ export function chartCache(c, renderer = chartGlass) {
     started,
     clock = 0
   let lastPrime
-  let activePads = c.chart.ports?.built
+  // Changes in motion and power do not invalidate the building footprint.
+  const roofStamp = () => (c.chart.ports?.built ?? 7) |
+    (c.chart.ports?.mills || []).reduce((bits, m, i) => m ? bits | (8 << i) : bits, 0)
+  let activePads = roofStamp()
   // A worker owns a structured clone of the chart. Retire readings and
   // in-flight replies together when the surface gains an installation.
   function syncPads() {
-    const next = c.chart.ports?.built
+    const next = roofStamp()
     if (activePads === next || closed) return
     activePads = next
     for (const lane of [survey,preview]) {

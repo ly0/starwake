@@ -91,7 +91,7 @@ export function portList(s, v, b, q) {
   <div class="ct-card ct-site-order">
     ${title(padCode(slot) + '　' + district(d, slot), stage)}
     ${selected ? pair('运营军团',esc(d.banners[slot])) +
-      (stage === '通航' ? pads(tab('landTab', q.colony ? '查看个人产线' : '建立个人殖民地', {k:'control'}, 'primary'))
+      (stage === '通航' ? pads(tab('landTab', '军团产线', {k:'works',slot}, 'primary'), tab('landTab', q.colony ? '查看个人产线' : '建立个人殖民地', {k:'control'}, 'small'))
         : note('施工期间仍可在野外勘察。'))
       : pair(names(s, q.center), (b.docked ? '本站 ' : '随舰 ') + num(amount)) +
         pads(b.docked && atHome && cc && d.allowed

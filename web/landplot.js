@@ -1,3 +1,4 @@
+import { workSlot, haulRoute } from './landworks.js'
 import { surveyDots, nearestSite, locateStation } from './landports.js'
 import { stars, num, dots, limited } from './chartkit.js'
 import { worldPlate } from './worldplate.js'
@@ -254,6 +255,7 @@ function terrain(el, c, q, model) {
     q.colony?.pins,
     q.colony?.links,
     q.colony?.routes,
+    model.tab === 'works' ? [q.district, v.districtSlot] : null,
     model.tab === 'ports' ? [q.district, v.districtSlot, v.board.time >= q.district?.opened] : null,
     v.heat,
   ])
@@ -359,6 +361,7 @@ function terrain(el, c, q, model) {
     text(symbol[f.kind], x, y + 5, color, 'bold 13px system-ui', 'center')
     text('#' + f.id, x, y - 18, '#e2f4ff', '11px monospace', 'center')
   }
+  if (model.tab === 'works') haulRoute(canvas,q,v,project)
   if (model.tab === 'ports' && q.district) surveyDots(canvas, q.district, v, project)
   const [x, y] = project(pos)
   ring(x, y, 6, '#fff0b344', '#fff6bd', 1.2)
@@ -396,6 +399,11 @@ function terrain(el, c, q, model) {
     if (Math.hypot(x - a, y - b) > 7) {
       v.mapAnchor = back(w / 2 + a - x, h / 2 + b - y)
       return c.refresh()
+    }
+    if (model.tab === 'works') {
+      if (q.district.works[workSlot(q,v)].built) return
+      v.minePoint = back(x,y)
+      return c.need()
     }
     if (model.tab === 'ports' && q.district) {
       const i = nearestSite(q.district, project, x, y)
@@ -437,7 +445,13 @@ function terrain(el, c, q, model) {
     const delta = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] }[e.key]
     if (!delta) return
     e.preventDefault()
-    v.place = pos.map((x, i) => clamp(x + delta[i] * (e.shiftKey ? 1 : 25)))
+    const at = pos.map((x, i) => clamp(x + delta[i] * (e.shiftKey ? 1 : 25)))
+    if (model.tab === 'works') {
+      if (q.district.works[workSlot(q,v)].built) return
+      v.minePoint = at
+      return c.need()
+    }
+    v.place = at
     c.refresh()
   }
 }

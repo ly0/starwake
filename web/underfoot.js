@@ -66,6 +66,7 @@ varying vec2 pathXZ;
 `
 const common = `
 uniform float staffedApron;
+uniform float worksApron;
 uniform float formerWeight;
 varying vec3 formerPlace;
 varying vec4 bed;
@@ -124,6 +125,7 @@ float serviceRoad(vec2 p, vec2 a, vec2 b){
 float pavedRoads(vec2 p, float radius){
   float service=abs(radius-46.);
   ${roadLines}
+  if(worksApron>.5)service=min(service,serviceRoad(p,vec2(-22.,-40.),vec2(-42.5,-77.)));
   return service;
 }
 vec2 bayFront(vec2 p){
@@ -1368,6 +1370,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
     staffedApron: { value: 0 },
+    worksApron: { value: 0 },
     stationAxes: { value: new T.Matrix3() },
     stoneAxes: { value: new T.Matrix3() },
     formerAxes: { value: new T.Matrix3() },
@@ -1448,6 +1451,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       const port = c.chart.sites[site]
       // The cliffs still use the same local survey frame when there is no road.
       shared.staffedApron.value = hasLanding(c.chart, site) ? 1 : 0
+      shared.worksApron.value = c.chart.ports?.mills?.[site] ? 1 : 0
       coast?.select(site)
       if (port) {
         if (alpine) {

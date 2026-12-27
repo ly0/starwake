@@ -22,7 +22,7 @@ func (t *workTx) surveyRange(id int) bool {
 }
 func (t *workTx) mapPlanet() {
 	r, p, v := t.req, t.p, t.view
-	if !planetOK(r.Sector, r.Planet) || r.Sector >= SectorCount && r.Sector != t.z.realm() && t.a.fieldAt(r.Sector, r.Planet) == nil {
+	if !planetOK(r.Sector, r.Planet) || r.Sector >= SectorCount && r.Sector != t.z.realm() && t.a.fieldAt(r.Sector, r.Planet) == nil && t.a.bondAt(r.Sector, r.Planet) == nil {
 		r.Sector, r.Planet = t.z.realm(), 1
 	}
 	id, no := r.Sector, r.Planet
@@ -58,8 +58,8 @@ func (t *workTx) mapPlanet() {
 	center := matchCenter(kind)
 	public := t.taxPolicy(id, no)
 	v.Pages["planet"] = map[string]any{
-		"district": t.districtRead(id, no),
-		"sector":   id, "planet": no, "climate": kind, "center": center, "resources": resources, "raw": raw, "field": detail,
+		"district": t.districtRead(id, no, raw), "bonds": t.a.bondIndex(),
+		"sector": id, "planet": no, "climate": kind, "center": center, "resources": resources, "raw": raw, "field": detail,
 		"radius": outerRadius(id, no), "worlds": outerSystem(id), "here": t.z.realm(), "way": mainLane(id, no), "name": realmName(id), "flux": planetFlux(id, no), "rack": p.Truss, "broken": shattered(id), "survey": can, "colony": c, "capacity": 1 + p.subject(55), "next": next, "usage": usage, "works": landWorks, "lands": t.a.farms(), "office": public,
 	}
 }
@@ -163,6 +163,9 @@ func (t *workTx) colonyPlan() string {
 	}
 	old := t.a.fieldAt(id, no)
 	c := old.copy()
+	if c == nil && orbitalPickup(r.Action) && t.a.bondAt(id, no) != nil {
+		return t.collectBond()
+	}
 	if c == nil && r.Action != "piStart" {
 		return "尚未安装指挥中心"
 	}
@@ -206,11 +209,21 @@ func (t *workTx) colonyPlan() string {
 				q.Cargo = stockpile{v.ID: -1}
 			}
 		}
-		c = &colony{Sector: id, Planet: no, Serial: 1, Pins: []installationPin{{ID: 1, Kind: "center", Point: point}}}
+		c = t.a.orbitCopy(id, no)
+		c.Serial = max(c.Serial, 1)
+		c.Pins = []installationPin{{ID: 1, Kind: "center", Point: point}}
+		t.apply = func(a *holding) { a.putBond(id, no, nil, nil); a.putLand(nil, c) }
 		q.Label = "建立殖民地 · " + outerName(id, no)
 	case "piRemove":
 		q.Label = "收回殖民许可"
 		q.Warning = "指挥中心、全部设施、地表及轨道库存将永久销毁"
+		if stationWorld(id, no) && !t.h.SurveySchool {
+			q.Warning = "指挥中心、全部设施和地表库存将永久销毁。私人海关寄存和未到期的轨道发射箱保留。"
+			t.apply = func(a *holding) {
+				a.putLand(old, nil)
+				a.putBond(id, no, old.Office, old.Launches)
+			}
+		}
 		c = nil
 		return ""
 	case "piUpgrade":

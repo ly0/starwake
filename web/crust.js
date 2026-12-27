@@ -1377,6 +1377,11 @@ export function scatter(c, pos, r, visit) {
       [0, 91, 28, 19],
       concourse(c.terrain),
       ...waysides.map((q) => q.bounds),
+      ...(c.chart.ports?.mills?.[i] ? [
+        [-55.52, 67.70, 14.4, 10.4],
+        [-42.5, 77, 16.8, 10.4],
+        [-29.48, 86.30, 11.2, 10.4],
+      ] : []),
     ]
     for (const [salt, [x, n, rise, width]] of spec.entries()) {
       const at = offsetPoint(sites[i].at, x, n, R)

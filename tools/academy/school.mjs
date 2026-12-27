@@ -406,6 +406,18 @@ const courses = [
       '点「引导进近」，等登陆舰悬停后按 F，第一次正式停靠珊瑚岬。',
     ],
   ],
+  [
+    'quarry',
+    '珊瑚岬的第一炉',
+    '工业',
+    '3–6 分钟',
+    '从海岸找一处矿区。富矿能提高采掘量，距离会拖慢运输。让原料沿运输线进入精炼炉，再把第一批成品送到轨道。',
+    [
+      '在「军团产线」点资源图选址，或用「站边取料」。看每 10 秒的采掘量和运量，点「整线投建」并确认。',
+      '观察原料进入精炼炉。等成品仓有货，大约需要三分钟。扩建前先核对供电，缺电时生产会暂停。',
+      '在成品仓选择数量，点「发往私人海关仓」并确认。可在「海关仓」把货提上舰。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

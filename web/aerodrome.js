@@ -1,7 +1,7 @@
 // The map is north-up in its own azimuthal plane. Each terminal and
 // shelter stays aligned to the landing site's east/south axes.
 import { hasLanding, basis, dot3, rangeBearing, saturate, smooth } from './geodesy.js'
-import { service, serviceRoutes } from './yardroads.js'
+import { service, serviceRoutes, yardRoads } from './yardroads.js'
 import { density, roofSide, roofs } from './roofprints.js'
 const { min, max, abs, floor, ceil, sin, cos, sqrt } = Math
 
@@ -22,21 +22,40 @@ function unpack(height, key) {
     for (let j = 0; j < n; j++, at++) if ((v & 127) >= (height[at] & 127)) height[at] = v
   }
 }
-export function roofSurvey(terrain) {
+export function roofSurvey(terrain, mill = false) {
   const height = new Uint8Array(roofSide * roofSide)
   unpack(height, 'apron')
   unpack(height, roofs[terrain] ? terrain : 7)
+  if (mill) {
+    // Mirror the projected workers' deck, walking beam, retort and store.
+    // Values use the same half-metre roof samples as the terminal.
+    for (let j = 0; j < 66 * density; j++) {
+      for (let i = 35*density; i < 102*density; i++) {
+        const a = (i + .5 - roofSide*.5) / density + 42.5
+        const b = (j + .5 - roofSide*.5) / density + 77
+        const x = a*.814 - b*.581, z = a*.581 + b*.814
+        if (abs(x) > 24 || abs(z) > 5.3) continue
+        const at = j*roofSide+i
+        let roof = 1
+        if (abs(x+16)<3.2 && abs(z-.4)<3.2) roof = abs(x+16)<1 ? 26 : 21
+        else if (abs(x-.27)<4.1 && abs(z+.36)<2.7) roof = abs(x)<1.6 ? 30 : 10
+        else if (abs(x-17)<4.3 && abs(z+.38)<3.8) roof = 128 + 13
+        else if (x>-12 && x<14 && abs(z-3)<1.2) roof = 4
+        height[at] = roof
+      }
+    }
+  }
   return height
 }
 
-function kerb(x, z, d) {
+function kerb(x, z, d, mill) {
   if (d < 51) {
     if (d < 39) return 0.25
     if (abs(d - 48.2) < 0.53 || abs(d - 42.1) < 0.48) return 0.53
     if (abs(d - 45.2) < 0.29 && sin(Math.atan2(x, z) * 45) > -0.44) return 0.81
     return 0
   }
-  for (const [a, b, u, v] of serviceRoutes) {
+  for (const [a, b, u, v] of mill ? yardRoads : serviceRoutes) {
     const k = u - a,
       m = v - b
     const t = saturate(((x - a) * k + (z - b) * m) / (k * k + m * m))
@@ -67,9 +86,9 @@ const colors = [
   [135, 217, 238],
   [250, 158, 117],
 ]
-function build(terrain, site) {
+function build(terrain, site, mill) {
   const ink = colors[site] || colors[0]
-  const heights = roofSurvey(terrain)
+  const heights = roofSurvey(terrain,mill)
   const stride = roofSide
   const image = new Uint8ClampedArray(stride * stride * 4)
   const shade = new Float32Array(heights.length)
@@ -101,8 +120,8 @@ function build(terrain, site) {
         red = (pane ? 100 : 144) + lightness
         green = (pane ? 178 : 163) + lightness
         blue = (pane ? 202 : 166) + lightness
-      } else if (service(x, z)) {
-        const paint = kerb(x, z, d)
+      } else if (service(x, z, mill)) {
+        const paint = kerb(x, z, d, mill)
         red = 52 + paint * 164
         green = 64 + paint * 138
         blue = 72 + paint * 98
@@ -164,9 +183,11 @@ export function roofAt(c, point) {
     const x = floor(roofSide * 0.5 + sin(q.az) * q.range * density)
     const z = floor(roofSide * 0.5 - cos(q.az) * q.range * density)
     if (x < 0 || x >= roofSide || z < 0 || z >= roofSide) continue
-    if (!section || lastKind !== c.terrain) {
-      lastKind = c.terrain
-      section = roofSurvey(c.terrain)
+    const mill = !!c.chart.ports?.mills?.[site]
+    const key = 2*c.terrain + Number(mill)
+    if (!section || lastKind !== key) {
+      lastKind = key
+      section = roofSurvey(c.terrain,mill)
     }
     return (section[z * roofSide + x] & 127) * 0.5
   }
@@ -193,8 +214,9 @@ export function drawAirfields(c, dim, metres, pixels) {
     const local = basis(place.at)
     const east = dot3(axis.e, local.e),
       north = dot3(axis.n, local.e)
-    const key = 4 * c.terrain + site
-    if (!plans.has(key)) plans.set(key, build(c.terrain, site))
+    const mill = !!c.chart.ports?.mills?.[site]
+    const key = 4 * c.terrain + site + (mill ? 64 : 0)
+    if (!plans.has(key)) plans.set(key, build(c.terrain, site, mill))
     const set = plans.get(key)
     const lod = max(0, min(set.length - 1, Math.round(Math.log2(metres * density))))
     const { stride, image } = set[lod]

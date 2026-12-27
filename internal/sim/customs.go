@@ -48,7 +48,7 @@ func (t *workTx) dispatch(c *colony, f *installationPin) string {
 	}
 	k := x.ID
 	atStation := t.local >= 0 && t.z.realm() == c.Sector
-	orbit := !p.Docked && t.z.realm() == c.Sector && t.z.info.Orbit == mainLane(c.Sector, c.Planet) && !p.crossing() && p.Action != "slip"
+	orbit := !p.Docked && t.z.realm() == c.Sector && (t.z.info.Orbit == mainLane(c.Sector, c.Planet) || r.Action == "piCollect" && t.overPlanet(c.Sector, c.Planet)) && !p.crossing() && p.Action != "slip"
 	load := func(number int) {
 		if atStation {
 			q.Changes = stockpile{k: number}

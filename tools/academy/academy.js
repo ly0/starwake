@@ -74,6 +74,7 @@ const paths = [
   'M4 20a12 12 0 1 1 21 4M8 19a8 8 0 1 1 12 4C11 28-3 26 2 20M12 17a4 4 0 1 1 4 3',
   'M3 19c3-10 24-15 26-9S5 27 3 19M7 11a10 10 0 0 1 19 5M7 17a10 10 0 0 0 19 4M13 15h6',
   'M2 25h28M5 25V13h22v12M10 22v-6h12v6M16 2v8m-4-4 4 4 4-4',
+  'M2 26h28M4 26V13l7-5v6l7-5v5l4-2V4h5v22M8 19h3m3 0h3m3 0h3',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
