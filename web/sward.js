@@ -47,6 +47,24 @@ function surfaces(wind, storm, flurry, field) {
     frost(s, flurry, 'grass')
     bend(s)
     fadeSunShadow(s)
+    // A leaning tuft has a sheared height axis. The default shortcut
+    // for perpendicular instance axes fails on it. Transform the
+    // normal by the cofactor matrix (positive scale cancels later).
+    s.vertexShader = s.vertexShader.replace(
+      '#include <defaultnormal_vertex>',
+      `
+      #include <defaultnormal_vertex>
+      #ifdef HOOF_GRASS
+        mat3 roots=mat3(instanceMatrix);
+        if(abs(dot(roots[0],roots[1]))+abs(dot(roots[2],roots[1]))>.00001){
+          vec3 folded=cross(roots[1],roots[2])*objectNormal.x
+            +cross(roots[2],roots[0])*objectNormal.y
+            +cross(roots[0],roots[1])*objectNormal.z;
+          transformedNormal=normalMatrix*folded;
+        }
+      #endif
+    `,
+    )
     s.fragmentShader =
       'uniform vec4 showers;\n' +
       s.fragmentShader
@@ -77,6 +95,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   const root = new T.Group()
   root.name = 'Grass blades'
   const { m, depth } = surfaces(wind, storm, flurry, field)
+  if (c.terrain === 7) m.defines = { ...m.defines, HOOF_GRASS: 1 }
   // With the guard narrower than half a tile the near field can
   // touch at most two neighbouring columns and rows. Keep their
   // local translations unchanged as the aircraft moves between them.
@@ -193,10 +212,10 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   let dirty = true
   // Bound the extrusion along the shadow ray too. A tall bloom just
   // outside a zoomed-in frame can still throw its shadow on camera.
-  function trim(frame, camera, day) {
+  function trim(frame, camera, day, press) {
     box.copy(frame)
     if (camera) transform.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    if (!dirty && camera && transform.equals(horizon) && box.equals(previous) && (!day || light.equals(day)))
+    if (!dirty && !press && camera && transform.equals(horizon) && box.equals(previous) && (!day || light.equals(day)))
       return
     if (camera) {
       horizon.copy(transform)
@@ -204,7 +223,9 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
     }
     previous.copy(box)
     if (day) light.copy(day)
-    dirty = !camera || !day
+    // A stationary camera also needs the last frame of the grass
+    // returning upright after the final hoof has left.
+    dirty = !camera || !day || !!press
     // Include nearby relief in the projection. If the sun is low
     // keep the complete near field for the shadow pass.
     const clip = camera && (!day || day.y <= 0 || day.y > 0.19)
@@ -215,7 +236,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
     }
     for (const layer of layers) layer.count = 0
     for (let i = 0; i < selection.length; i += 3)
-      write(selection[i], selection[i + 1], selection[i + 2], clip)
+      write(selection[i], selection[i + 1], selection[i + 2], clip, press)
     for (const layer of layers) {
       layer.visible = layer.count > 0
       if (layer.visible)
@@ -228,7 +249,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   }
   const previous = new T.Matrix4(),
     light = new T.Vector3()
-  function write(row, dx, dz, clip) {
+  function write(row, dx, dz, clip, press) {
     const slot = meadowTypes.length * (((dx / vergeSize) & 1) + 2 * ((dz / vergeSize) & 1))
     for (let j = 0; j < row.length; j += stride) {
       tip.set(row[j + 12] + dx, row[j + 13], row[j + 14] + dz).applyMatrix4(box)
@@ -245,6 +266,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
         a = layer.instanceMatrix.array,
         b = i * 16
       for (let k = 0; k < 16; k++) a[b + k] = row[j + k]
+      if (press) press(tip, a, b, box)
       layer.instanceColor.setXYZ(i, row[j + 16], row[j + 17], row[j + 18])
     }
   }

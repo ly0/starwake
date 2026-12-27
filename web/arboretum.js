@@ -13,6 +13,7 @@ import { nearCrown } from './closeboughs.js'
 import { conifer, treeBark } from './evergreen.js'
 import { forestMaterials } from './thicket.js'
 import { groundCover } from './fringe.js'
+import { footfalls } from './footfalls.js'
 import { chartMatrix } from './underfoot.js'
 import { gravel } from './gravel.js'
 import { islandBark, stemShader } from './coastal.js'
@@ -447,7 +448,8 @@ export function wilderness(
     }
     return envelope
   }
-  function update(at, h, t, scope, camera, day, light) {
+  const track = c.terrain === 7 && footfalls(c)
+  function update(at, h, t, scope, camera, day, light, life, reset) {
     clock.value = t || 0
     clearScope.value = scope
     if (cover) {
@@ -463,7 +465,7 @@ export function wilderness(
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
     const views = project(root.matrix, camera, light)
-    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day, views)
+    if (cover?.mesh.visible) cover.trim(root.matrix, camera, day, views, track && track(at, h, t, life, reset))
     // Standalone viewers without a shadow-only layer retain the union.
     const separate =
       views?.shadow &&

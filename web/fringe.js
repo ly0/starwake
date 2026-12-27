@@ -319,8 +319,8 @@ export function groundCover(
   return {
     turf,
     timber: floor?.atlas,
-    trim(matrix, camera, day, views) {
-      live?.trim(matrix, camera, day)
+    trim(matrix, camera, day, views, press) {
+      live?.trim(matrix, camera, day, press)
       floor?.trim(matrix, views)
       bars?.trim(matrix, camera, views?.view)
       if (!pasture) return

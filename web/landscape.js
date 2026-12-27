@@ -874,7 +874,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     rain?.headlights(station, ring.apron, cam.position)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
-    land.update(a, h, t, subject > 0, cam, day, light)
+    land.update(a, h, t, subject > 0, cam, day, light, state.life, options.cut || jumped)
     const filter = ring.surface?.material.uniforms.polarizer
     if (filter) filter.value = optic?.polarizer || 0
     if (shelf) {
