@@ -73,13 +73,42 @@ function splat(g, matter) {
   }
 }
 
+// Retain centres of projected area in small blocks of the lighting
+// lattice. Coordinates are in the same local space as the live branches.
+function crownSamples(matter) {
+  const result = []
+  const block = 2
+  for (let y = 0; y < h; y += block)
+    for (let z = 0; z < w; z += block)
+      for (let x = 0; x < w; x += block) {
+        let sum = 0, px = 0, py = 0, pz = 0
+        for (let b = y; b < min(y + block, h); b++)
+          for (let c = z; c < min(z + block, w); c++)
+            for (let a = x; a < min(x + block, w); a++) {
+              const weight = matter[index(a,b,c)]
+              px += a * weight
+              py += b * weight
+              pz += c * weight
+              sum += weight
+            }
+        if (sum > 0) result.push(
+          (px / sum - half) / radius,
+          (py / sum - 1.5) / step,
+          (pz / sum - half) / radius,
+          sum / (radius * radius),
+        )
+      }
+  return new Float32Array(result)
+}
+
 // Symmetric quadrature on the sphere. The three rings of directions
 // integrate equal radiance, and have isotropic second moments. Along
 // each ray Beer extinction is additive in optical depth. Sweep toward
 // the tree from its lit boundary, one pass per direction.
-export function skyLattice(pieces) {
+export function skyLattice(pieces, catchment) {
   const matter = new Float32Array(cells)
   for (const geometry of pieces) splat(geometry, matter)
+  catchment?.push(crownSamples(matter))
   const optical = new Float32Array(cells)
   const moments = new Float32Array(cells * 4)
   for (let dy = -1; dy <= 1; dy++)

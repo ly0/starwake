@@ -5,11 +5,15 @@
 import * as T from 'three'
 import { waitFrames } from './yardroads.js'
 import { flakeVertex, flakeFragment } from './snowfall.js'
+import { rainShelter, throughfall } from './throughfall.js'
 import { unitPoint } from './geodesy.js'
 
 const vertex = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
+#ifdef CROWN_RAIN
+${throughfall}
+#endif
 attribute vec4 drop;
 uniform mat3 globalFrame;
 uniform vec4 shell;
@@ -82,6 +86,9 @@ void main() {
     streak=vec3(0.);
     return;
   }
+  #ifdef CROWN_RAIN
+  strength*=throughfall(cameraPosition+offset,range,fract(drop.y*13.1+drop.z*51.2));
+  #endif
   vec3 relative=mat3(viewMatrix)*shutter.xyz;
   float randomSize=fract(drop.x*13.31+drop.z*6.84);
   vec2 proj=relative.xy-relative.z*eye.xy/eye.z;
@@ -127,7 +134,7 @@ void main(){
   gl_FragColor=vec4(mix(tint,mist,.18)+.24*stray,min(.79,streak.z*blur*bead*(1.+4.28*boost)));
 }
 `
-function column(seed, U, width, near, enter, weight, count, speed, snow = false) {
+function column(seed, U, width, near, enter, weight, count, speed, snow = false, shelter) {
   const dense = !snow && width === 23 ? count * 3 : count
   const seeds = new Float32Array(dense * 4)
   for (let i = 0; i < seeds.length; i++) {
@@ -142,10 +149,12 @@ function column(seed, U, width, near, enter, weight, count, speed, snow = false)
   const drift = new T.Vector3(),
     shutter = new T.Vector4()
   const mat = new T.ShaderMaterial({
+    defines: shelter ? { CROWN_RAIN: 1 } : {},
     vertexShader: snow ? flakeVertex : vertex,
     fragmentShader: snow ? flakeFragment : fragment,
     uniforms: {
       ...U,
+      ...(shelter && { ...shelter.uniforms, rainStep: shelter.column(speed) }),
       baseDrops: { value: count },
       shell: { value: new T.Vector4(width, near, enter, weight) },
       drift: { value: drift },
@@ -215,19 +224,23 @@ export function rainfall(c, U) {
   const weatherLights = { value: 0 }
   const weatherCar = { value: [new T.Vector4(), new T.Vector4()] }
   U = { ...U, weatherApron, weatherLights, weatherCar }
+  const shelter = c.terrain === 7 ? rainShelter() : null
   let columns, flakes, last
   function update(at, h, state, cam, t, sky, pixels, high, observer, roadside = 0, roadFrame, cabin = false) {
     const on = !!sky && sky.falling > 0.001
     root.visible = on
     const dt = Math.min(0.1, Math.max(0, t - (last ?? t)))
     last = t
-    if (!on) return
+    if (!on) {
+      shelter?.setRain(false, wind)
+      return
+    }
     const rain = sky.rain > 0.001
     const snow = sky.snow > 0.001
     if (rain && !columns) {
       columns = [
-        column(c.seed, U, 23, 0.81, 2.85, 1.07, 7690, 7.87),
-        column(c.seed + 857, U, 59, 6.7, 11.2, 0.93, 12100, 9.33),
+        column(c.seed, U, 23, 0.81, 2.85, 1.07, 7690, 7.87, false, shelter),
+        column(c.seed + 857, U, 59, 6.7, 11.2, 0.93, 12100, 9.33, false, shelter),
         column(c.seed + 2069, U, 152, 19, 29, 0.85, 13660, 8.42),
       ]
       for (const layer of columns) root.add(layer.mesh)
@@ -242,6 +255,7 @@ export function rainfall(c, U) {
     }
     const [east, north] = state.wind || [0, 0]
     wind.set(east * 0.68, 0, -north * 0.68)
+    shelter?.setRain(rain, wind)
     center.fromArray(unitPoint(at, c.R + h)).add(offset.copy(cam.position).applyMatrix3(U.globalFrame.value))
     const a = state.yaw || 0,
       sn = Math.sin(a),
@@ -269,6 +283,7 @@ export function rainfall(c, U) {
   }
   return {
     root,
+    shelter,
     update,
     headlights(station, cars, eye) {
       weatherLights.value =
@@ -281,6 +296,7 @@ export function rainfall(c, U) {
       }
     },
     dispose() {
+      shelter?.dispose()
       if (columns) for (const layer of columns) layer.dispose()
       if (flakes) for (const layer of flakes) layer.dispose()
       root.clear()

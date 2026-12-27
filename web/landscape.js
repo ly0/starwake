@@ -184,6 +184,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     sedimentFlow,
     coast,
     bindBedrock(gl, rind),
+    rain?.shelter,
   )
   scene.add(land.root)
   const ring = terrainRing(
@@ -940,6 +941,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
     land.update(a, h, t, subject > 0, cam, day, light, state.life, options.cut || jumped)
+    rain?.shelter?.place(land.root, cam)
     const filter = ring.surface?.material.uniforms.polarizer
     if (filter) filter.value = optic?.polarizer || 0
     if (shelf) {

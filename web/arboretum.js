@@ -285,6 +285,7 @@ export function wilderness(
   sedimentFlow,
   coast,
   rind,
+  shelter,
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -293,7 +294,7 @@ export function wilderness(
   const bark = c.terrain === 7 || c.terrain === 0 ? treeBark(c.terrain === 0) : null
   const island = c.terrain === 0 ? islandBark() : null
   const skies = c.terrain === 7 ? [] : null
-  const crowns = bark && crownViews(gl, c, bark, island, skies)
+  const crowns = bark && crownViews(gl, c, bark, island, skies, shelter?.shapes)
   function tree(lod, v) {
     const geometry = conifer(c, lod, v)
     return skies ? skyProbes(skies[v], geometry) : geometry
@@ -358,6 +359,7 @@ export function wilderness(
       ? packStand(c.R, at, data, cx, cz, buffer, c.terrain === 0)
       : data
     assemble(display)
+    shelter?.survey(display)
     pending = undefined
   }
   function install(batch, separate, shade, envelope) {

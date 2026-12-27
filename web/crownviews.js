@@ -63,7 +63,7 @@ function recordLight(material) {
       )
   }
 }
-export function crownViews(gl, c, bark, island, skies) {
+export function crownViews(gl, c, bark, island, skies, catchment) {
   const count = island || c.terrain === 7 ? 10 : 6
   const rows = (count * stride) / columns
   const pixels = crownTileSize(count, gl.capabilities.maxTextureSize)
@@ -95,7 +95,7 @@ export function crownViews(gl, c, bark, island, skies) {
     for (let v = 0; v < count; v++) {
       const views = Array.from({ length: 42 }, (_, i) => projection(v, i))
       const pieces = [0, 1].map((lod) => conifer(c, lod, v, true))
-      if (skies) skies[v] = skyLattice(pieces)
+      if (skies) skies[v] = skyLattice(pieces, catchment)
       for (const shape of pieces) {
         if (skies) skyProbes(skies[v], shape)
         const piece = new T.InstancedMesh(shape, leaves && v >= 6 ? leaves : material, views.length)
