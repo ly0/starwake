@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.439.3",
+  "version": "0.440.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -153,6 +153,7 @@
     "test:spacehelm": "node tests/spacehelm.mjs && node tests/spacehelm.mjs --small && node tests/spacehelm.mjs --flat",
     "test:helmframe": "node tests/helmframe.mjs",
     "test:bridgefit": "node tests/bridgefit.mjs",
+    "test:lenswarmup": "node tests/lenswarmup.mjs",
     "test:telephoto": "node tests/telephoto.mjs",
     "test:skids": "node tests/skidlink.mjs && node tests/airformation.mjs",
     "test:headwaters": "go test ./internal/sim -run '^TestRiver' -count=1 && node tests/headwaters.mjs",

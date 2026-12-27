@@ -1,10 +1,19 @@
 import { measure, shrink, scatter, develop } from './bokeh.js'
 
-// Compiled on demand. Only a running exposure owns a full-size colour
-// attachment, two half-resolution pairs and a small moving focus plane.
+// Prepare pipeline objects alongside the other planet kernels. Only a
+// running exposure owns a full-size image and the half-size layers.
 export async function lensKernels(device, format) {
   const compile = async (label, code, draw = false) => {
-    const module = device.createShaderModule({ label, code })
+    // A bad optional shader should disable focus, leaving the planet lit.
+    // Pop synchronously so other tasks never run inside the lens scope.
+    let module, fault
+    device.pushErrorScope('validation')
+    try {
+      module = device.createShaderModule({ label, code })
+    } finally {
+      fault = await device.popErrorScope()
+    }
+    if (fault) throw Error(label + ' ' + fault.message)
     const log = await module.getCompilationInfo()
     for (const q of log.messages) {
       if (q.type === 'error') throw Error(label + ' ' + q.lineNum + ' ' + q.message)
@@ -179,6 +188,19 @@ export function portraitCamera(device, format) {
     sensor?.destroy()
     owner = sensor = plate = undefined
   }
+  function prepare() {
+    if (closed) return
+    setup ??= lensKernels(device, format)
+      .then((k) => {
+        if (!closed) kernels = k
+      })
+      .catch((err) => {
+        if (closed) return
+        error = err
+        console.warn('Lens unavailable', err.message)
+      })
+    return setup
+  }
   function begin(control, depth) {
     if (!control?.mode || closed) {
       drop()
@@ -186,21 +208,14 @@ export function portraitCamera(device, format) {
     }
     if (owner !== control) drop()
     if (error) {
+      control.warming = false
       control.failed = true
       control.mode = 0
       return
     }
     if (!kernels) {
       control.warming = true
-      setup ??= lensKernels(device, format)
-        .then((k) => {
-          if (!closed) kernels = k
-        })
-        .catch((err) => {
-          if (closed) return
-          error = err
-          console.warn('Lens unavailable', err.message)
-        })
+      prepare()
       return
     }
     control.warming = false
@@ -225,6 +240,7 @@ export function portraitCamera(device, format) {
       })
   }
   return {
+    prepare,
     begin,
     read,
     drop,

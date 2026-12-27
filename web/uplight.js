@@ -157,6 +157,7 @@ export async function uplight(renderer, c, onFailure, surface) {
       c.terrain === 2 && surface ? magmaState(device, c) : seaState(device, c.chart),
       wakeWaves(device, c),
       settleDust(device, c),
+      glass.prepare(),
     ])
     if (closed) return null
     // Basalt plates and their vent frame are used only by lava worlds.

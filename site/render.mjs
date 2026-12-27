@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>第一人称驾驶星舰</h2><p>从舰桥左舷望向星球。拖动转头，航向保持不变。双击前方的星空，看看主屏上的速度如何上升。</p></div>${linkArrow(guide('bridgehelm-439'),'走进舰桥')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从车顶换到花心</h2><p>车窗对着候车区。左右两对圆形格栅中间有一块深蓝色面板。</p></div>${linkArrow(guide('focusshift-440'),'在车道上练习锁焦')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
