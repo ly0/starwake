@@ -165,7 +165,14 @@ function column(seed, U, width, near, enter, weight, count, speed, snow = false)
     v = new T.Vector3()
   return {
     mesh,
-    frame(center, wind, velocity, dt, px, high) {
+    frame(center, wind, velocity, dt, px, high, cabin) {
+      // The lander's eye is behind the windscreen. Start the nearest
+      // layer beyond the nose and restore its original radii on exit.
+      if (near < 5.8) {
+        const bounds = mat.uniforms.shell.value
+        bounds.y = cabin ? 5.8 : near
+        bounds.z = cabin ? (snow ? 6.6 : 7.2) : enter
+      }
       v.set(wind.x, -speed, wind.z)
       shutter.set(v.x - velocity.x, v.y - velocity.y, v.z - velocity.z, px)
       travel.addScaledVector(v.applyMatrix3(U.globalFrame.value), dt)
@@ -209,7 +216,7 @@ export function rainfall(c, U) {
   const weatherCar = { value: [new T.Vector4(), new T.Vector4()] }
   U = { ...U, weatherApron, weatherLights, weatherCar }
   let columns, flakes, last
-  function update(at, h, state, cam, t, sky, pixels, high, observer, roadside = 0, roadFrame) {
+  function update(at, h, state, cam, t, sky, pixels, high, observer, roadside = 0, roadFrame, cabin = false) {
     const on = !!sky && sky.falling > 0.001
     root.visible = on
     const dt = Math.min(0.1, Math.max(0, t - (last ?? t)))
@@ -250,13 +257,13 @@ export function rainfall(c, U) {
     if (columns)
       for (const layer of columns) {
         layer.mesh.visible = rain
-        if (rain) layer.frame(center, wind, velocity, dt, 2 / pixels, high)
+        if (rain) layer.frame(center, wind, velocity, dt, 2 / pixels, high, cabin)
       }
     if (flakes) {
       wind.multiplyScalar(1.22)
       for (const layer of flakes) {
         layer.mesh.visible = snow
-        if (snow) layer.frame(center, wind, velocity, dt, 2 / pixels, high)
+        if (snow) layer.frame(center, wind, velocity, dt, 2 / pixels, high, cabin)
       }
     }
   }

@@ -105,7 +105,7 @@ export function markSnowAccess(pieces, groups) {
 
 // Forward panes have their own seal and a single translucent outer
 // skin. Atmospheric colours come from the same frame as the horizon.
-export function canopyGlass(sky) {
+export function canopyGlass(sky, inside = { value: false }) {
   const glass = new T.MeshStandardMaterial({
     color: 0x173953,
     roughness: 0.145,
@@ -117,6 +117,7 @@ export function canopyGlass(sky) {
   })
   glass.forceSinglePass = true
   glass.onBeforeCompile = (s) => {
+    s.uniforms.insideCanopy = inside
     s.uniforms.horizon = sky?.mist || { value: new T.Vector3(0.64, 0.72, 0.81) }
     s.uniforms.zenith = sky?.upper || { value: new T.Vector3(0.21, 0.36, 0.53) }
     s.uniforms.showers = sky?.storm || { value: new T.Vector4() }
@@ -127,6 +128,7 @@ export function canopyGlass(sky) {
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npane=position;')
     s.fragmentShader =
       `
+    uniform bool insideCanopy;
     uniform vec3 horizon,zenith,keyDirection;
     uniform vec4 showers;
     uniform float windTime;
@@ -163,6 +165,12 @@ export function canopyGlass(sky) {
         vec3 tintGlass=mix(vec3(.031,.101,.109),vec3(.109,.069,.091),1.-lean);
         outgoingLight=outgoingLight*.44+reflection*(.4+fresnel*.67)+tintGlass*.21+bead.z*.068;
         diffuseColor.a=clamp(.23+fresnel+bead.z*.26,.27,.96);
+        // The inner coating suppresses reflected skylight but leaves
+        // illuminated rain on the outside of the pane visible.
+        if(insideCanopy) {
+          outgoingLight=reflection*.32+vec3(.059,.099,.125)+bead.z*.24;
+          diffuseColor.a=.034+fresnel*.067+bead.z*.32;
+        }
         #include <opaque_fragment>
       `,
       )
@@ -388,7 +396,8 @@ export function sandpiper({ rig, pieces, shock, transfers }, chart, grain, wash,
   const steel = alloy(entry, wash, sky, transfers, frost),
     light = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const liftLights = light.clone()
-  const glass = canopyGlass(sky)
+  const inCabin = { value: false }
+  const glass = canopyGlass(sky, inCabin)
   const boost = { value: 0.03 }
   light.onBeforeCompile = (p) => {
     p.uniforms.exhaustGlow = boost
@@ -496,6 +505,7 @@ export function sandpiper({ rig, pieces, shock, transfers }, chart, grain, wash,
   update(0, 1, 1, 0, 0)
   return {
     node,
+    inCabin,
     joints,
     update,
     dispose() {

@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict'
+import { orbitalAddress } from '../web/reach.js'
+import { game } from './harness.mjs'
+
+const way = orbitalAddress(0, 7)
+await game(
+  async (pilot, errors) => {
+    const { p, wait, click, snapshot } = await pilot(1440, 900, 0)
+    const key = (k) => p.keyboard.press(k)
+    const action = (k) => click('#sw-landing [data-air=' + k + ']')
+    await wait(() => messages.self?.action === 'idle' && messages.scene?.sector && !messages.self.docked)
+    await p.evaluate(async () => {
+      const T = await import('three')
+      const probe = (window.seatProbe = { visible: false, bank: 0, draws: 0, frames: 0, text: [] })
+      const observe = T.Scene.prototype.onBeforeRender
+      const eye = new T.Vector3(-0.435, 1.125, -2.57)
+      const centre = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -0.231)
+      const fill = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = function (...args) {
+        if (this.canvas.width === 1024 && this.canvas.height === 512) {
+          probe.text.push(String(args[0]))
+          if (probe.text.length > 500) probe.text.shift()
+        }
+        return fill.apply(this, args)
+      }
+      let deck
+      T.Scene.prototype.onBeforeRender = function (renderer, scene, cam, ...args) {
+        if (renderer.domElement.classList?.contains('da-sky') && !renderer.getRenderTarget()) {
+          const found = this.getObjectByName('Sandpiper instruments')
+          if (found) {
+            if (deck && found !== deck) throw Error('duplicate instruments')
+            deck = found
+            probe.frames++
+            probe.visible = deck.visible
+            if (deck.visible) {
+              const hull = deck.parent
+              const local = hull.worldToLocal(cam.position.clone())
+              if (eye.distanceTo(local) > 1e-5) throw Error('pilot outside cabin ' + local.toArray())
+              const look = hull.quaternion.clone().invert().multiply(cam.quaternion)
+              probe.offset = look.angleTo(centre)
+              probe.bank = Math.max(probe.bank, Math.abs(hull.rotation.z))
+              probe.fov = cam.getEffectiveFOV()
+              probe.draws++
+            }
+          }
+        }
+        return observe.call(this, renderer, scene, cam, ...args)
+      }
+    })
+    const seated = async (on = true) => {
+      const frames = await p.evaluate(() => seatProbe.frames)
+      await wait(
+        ([v, f]) => {
+          const b = document.querySelector('#sw-landing [data-air=pilot]')
+          return (
+            b?.getAttribute('aria-pressed') === String(v) && seatProbe.frames > f && seatProbe.visible === v
+          )
+        },
+        [on, frames],
+        7500,
+      )
+    }
+    await click('#planet-call')
+    await click('#planet-desk [data-globe=descent]')
+    await wait(() => document.querySelector('#sw-landing.da-ready [data-air=launch]:enabled'))
+    await action('launch')
+    await wait(() => messages.self.descent?.ref && document.querySelector('#sw-landing [data-air=pilot]'))
+    await key('0')
+    await seated()
+    await wait(() => seatProbe.text.includes('ALT') && seatProbe.text.includes('AUTO'))
+    await snapshot('pilot-transfer')
+    await wait(() => messages.self.descent?.phase === 'air', null, 46500)
+    await key('x')
+    await wait(() => !messages.self.descent?.auto && messages.self.descent?.groundSpeed < 1)
+    await seated()
+    await wait(
+      () => seatProbe.text.includes('AGL') && seatProbe.text.includes('MAN') && seatProbe.offset < 1e-5,
+    )
+    const wide = await p.evaluate(() => seatProbe.fov)
+    assert(wide > 64 && wide < 98)
+    await snapshot('pilot-air')
+    const before = await p.evaluate(() => {
+      const { target, ref, yaw } = messages.self.descent
+      return { target, ref, yaw }
+    })
+    await p.mouse.move(735, 387)
+    await p.mouse.down({ button: 'right' })
+    await p.mouse.move(390, 461, { steps: 5 })
+    await p.mouse.up({ button: 'right' })
+    await p.mouse.wheel(0, -280)
+    await wait((v) => seatProbe.fov < v - 5 && seatProbe.offset > 0.6, wide)
+    await snapshot('pilot-side')
+    const after = await p.evaluate(() => {
+      const { target, ref, yaw } = messages.self.descent
+      return { target, ref, yaw }
+    })
+    assert.deepEqual(after, before)
+    await key('Home')
+    await wait((v) => seatProbe.offset < 1e-5 && Math.abs(seatProbe.fov - v) < 1e-6, wide)
+    await seated()
+    await key('b')
+    await seated(false)
+    await wait(() => document.querySelector('#sw-landing [data-air=lens][aria-pressed=true]'))
+    await action('pilot')
+    await seated()
+    await wait(() => document.querySelector('#sw-landing [data-air=lens][aria-pressed=false]'))
+    await key('f')
+    await wait(() => messages.self.descent?.phase === 'ground')
+    await seated()
+    await wait(() => seatProbe.text.includes('PARK'))
+    await key('u')
+    await wait(() => document.querySelector('#sw-landing.da-hidden'))
+    await seated()
+    await snapshot('pilot-cabin')
+    await key('u')
+    // Check the newly widened camera toolbar with the ground vehicles
+    // available and after the flight controls have changed to takeoff.
+    const sizes = [
+      [1440, 900],
+      [1280, 720],
+      [1024, 768],
+      [873, 656],
+      [844, 390],
+      [390, 844],
+      [360, 700],
+      [320, 568],
+    ]
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height })
+      await seated()
+      const covered = await p.evaluate(() => {
+        const list = document.querySelectorAll(
+          '#sw-landing .da-audio button, #sw-landing .da-keyline button, #sw-landing .da-posts button, #sw-landing .da-touch button',
+        )
+        const misses = []
+        for (const btn of list) {
+          if (!btn.offsetWidth) continue
+          const r = btn.getBoundingClientRect()
+          const box = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+          if (
+            r.left < 0 ||
+            r.right > innerWidth + 0.5 ||
+            r.top < 0 ||
+            r.bottom > innerHeight + 0.5 ||
+            !btn.contains(box)
+          )
+            misses.push(btn.dataset.air)
+        }
+        return misses
+      })
+      if (width === 390) {
+        await p.locator('#sw-landing [data-air=hud]').tap()
+        await wait(() => document.querySelector('#sw-landing.da-hidden'))
+        const fov = await p.evaluate(() => seatProbe.fov)
+        const input = await p.context().newCDPSession(p)
+        const gesture = (type, points) =>
+          input.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1 })),
+          })
+        try {
+          await gesture('touchStart', [
+            [132, 351],
+            [247, 351],
+          ])
+          await gesture('touchMove', [
+            [80, 351],
+            [308, 351],
+          ])
+          await gesture('touchEnd', [])
+          await wait((v) => seatProbe.fov < v - 15, fov)
+          assert(await p.locator('#sw-landing.da-hidden').count())
+          await key('Home')
+          await wait((v) => Math.abs(seatProbe.fov - v) < 1e-6, fov)
+        } finally {
+          await input.detach()
+        }
+        await p.touchscreen.tap(185, 342)
+        await wait(() => !document.querySelector('#sw-landing.da-hidden'))
+        await seated()
+      }
+      await snapshot('pilot-ground-' + width)
+      assert.deepEqual(covered, [], width + ' × ' + height)
+    }
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await key('z')
+    await seated(false)
+    await key('Numpad0')
+    await seated()
+    await key('F1')
+    const light = p.locator('#sw-landing select[data-land-light]')
+    const status = (mode) =>
+      wait((m) => document.querySelector('#sw-landing [data-light-status]')?.dataset.mode === m, mode)
+    if (process.argv.includes('--require-device')) {
+      await light.selectOption('high')
+      await status('high')
+      await seated()
+    }
+    await light.selectOption('compat')
+    await status('compat')
+    await key('Escape')
+    await seated()
+    await key('f')
+    await wait(() => messages.self.descent?.phase === 'air')
+    await seated()
+    await p.keyboard.down('w')
+    await p.keyboard.down('d')
+    try {
+      await wait(() => seatProbe.bank > 0.05 && messages.self.descent?.groundSpeed > 18, null, 8000)
+      await snapshot('pilot-turn')
+    } finally {
+      await p.keyboard.up('w')
+      await p.keyboard.up('d')
+    }
+    await key('x')
+    await key('Escape')
+    await seated(false)
+    await key('0')
+    await seated()
+    await key('0')
+    await seated(false)
+    const { draws, bank } = await p.evaluate(() => seatProbe)
+    assert(draws > 30 && bank > 0.05)
+    assert.deepEqual(errors, [])
+    console.log(
+      'PASS pilot seat, transfer, cabin instruments, independent look, landing, lighting, return and bank',
+      { draws, bank },
+    )
+  },
+  { touch: true, states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+)

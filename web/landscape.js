@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pilotStation } from './frontseat.js'
 import { fieldPrograms } from './fieldprograms.js'
 import { flowerLens } from './flowerlens.js'
 import { coreTarget, fieldSubject, specimenPose } from './specimen.js'
@@ -250,6 +251,17 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     pendingSubject,
     recoverUntil,
     lastProbe
+  const stationSeat = pilotStation(craft)
+  function frontSeat(enabled) {
+    if (enabled === undefined) return stationSeat.set()
+    if (enabled) {
+      if (observing) observe(0)
+      roadside = 0
+      lens(false)
+    }
+    chase.reset()
+    return stationSeat.set(enabled)
+  }
   let optic = null
   let roadside = 0
   const roadFrame = new T.Matrix4()
@@ -423,7 +435,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function lens(enabled) {
     if (enabled == null) return optic?.power || 0
-    if (enabled && roadside) reset()
+    if (enabled && (roadside || frontSeat())) reset()
     if (!!optic === enabled) return
     optic = enabled ? { yaw: 0, tilt: eyes ? 0.48 : 0.11, power: 1, portrait: { mode: 0 } } : null
     shadeHull(enabled || displayedObserver < 0)
@@ -500,6 +512,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return !!flowers
   }
   function drag(x, y) {
+    if (frontSeat()) return stationSeat.head.turn(x, y)
     if (flowers) return flowers.drag(x, y)
     if (optic) {
       if (x || y) {
@@ -514,6 +527,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     tilt += y
   }
   function zoom(k) {
+    if (frontSeat()) return stationSeat.head.zoom(k)
     if (flowers) return flowers.zoom(k)
     if (optic) {
       optic.power = Math.max(1, Math.min(16, optic.power / k))
@@ -528,6 +542,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   }
   function reset() {
     if (flowers) return flowers.reset()
+    frontSeat(false)
     roadside = 0
     lens(false)
     chase.reset()
@@ -657,7 +672,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     displayedObserver = subject
     onPatch = !!flowers
     shadeHull(!!optic || subject < 0)
-    if (!flowers && !optic && subject >= 0 && roadside < 3) magnify(1)
+    const seated = frontSeat() && !options.camera && !follow
+    if (!seated && !flowers && !optic && subject >= 0 && roadside < 3) magnify(1)
     prefetched = null
     const { beta, slope, dist, aim, approach } = chase.frame(
       state,
@@ -676,9 +692,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const track = groundTrack(state, options.preload, interval, follow)
     track.interrupted = jumped || elapsed > limit + 1e-6
     ring.update(a, h, options.force, follow, track, t)
-    if (follow || options.camera || optic || roadside) chase.reset()
+    if (follow || options.camera || optic || roadside || seated) chase.reset()
     const elevation =
-      follow || options.camera || optic || roadside
+      follow || options.camera || optic || roadside || seated
         ? slope
         : chase.solve(a, h, beta, dist, slope, ring.survey(), dt, first, state.yaw, state)
     const run = dist * Math.cos(elevation)
@@ -819,8 +835,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
-    cam.lookAt(target)
-    if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
+    if (seated) magnify(stationSeat.draw(cam, state, t))
+    else {
+      cam.lookAt(target)
+      if (!follow && !optic) cam.rotateZ(state.bank * 0.16)
+    }
     // Frame above the card in portrait, to its right on short screens.
     // Off-axis projection would break ray reconstruction in the GPU pass.
     if (follow?.sample && options.instruments && viewport) {
@@ -847,7 +866,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         ? observerSky(a, h + cam.position.y, options.weather)
         : atAltitude(currentSky, h + cam.position.y)
     const { day, skyLevel, glow } = backdrop.update(cam, a, h, t, nearby, options.planetTime)
-    rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow, roadside, roadFrame)
+    rain?.update(a, h, state, cam, t, nearby, canvas.height, fine, !!follow, roadside, roadFrame, seated)
     mantle?.update(gl, cam, nearby, h)
     const cover = U.storm.value.y
     if (stones) stones.uniforms.alpineFine.value = fine ? 1 : 0
@@ -927,7 +946,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     reef?.update(a, h, cam, fine, t, canvas.height, day)
     const tracing = probe?.update(state, a, h, canvas, dt, first, subject > 0)
-    effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic)
+    effects.update(state, cam, t, canvas.height, tracing || !!follow || !!optic || seated)
     if (deferredSurface && (previewDraws >= 2 || h <= reliefCeiling)) {
       const submit = deferredSurface
       deferredSurface = undefined
@@ -993,6 +1012,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     zoom,
     lens,
     serviceCamera,
+    frontSeat,
+    centreCamera() {
+      if (frontSeat()) stationSeat.head.centre()
+      else reset()
+    },
     trackLens,
     focusLens,
     polarize,
@@ -1043,6 +1067,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       reflection?.dispose()
       ring.dispose()
       stones?.dispose()
+      stationSeat.dispose()
       craft.dispose()
       clouds.dispose()
       lights?.dispose()

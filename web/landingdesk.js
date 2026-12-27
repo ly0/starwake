@@ -56,6 +56,8 @@ const hotkeys = {
   KeyX: 'brake',
   KeyR: 'course',
   KeyU: 'hud',
+  Digit0: 'pilot',
+  Numpad0: 'pilot',
   KeyB: 'lens',
   F2: 'aperture',
   F3: 'skyMenu',
@@ -324,6 +326,16 @@ export function landingDesk(s, { send, toast, route, audio }) {
         (view.serviceCamera() >= 3 && state.crew?.length !== 4))
     )
       view.reset()
+    const pilot = el('[data-air=pilot]')
+    const seated = !!view?.frontSeat()
+    if (pilot.getAttribute('aria-pressed') !== String(seated)) {
+      root.classList.toggle('da-seated', seated)
+      pilot.setAttribute('aria-pressed', String(seated))
+      pilot.title = seated ? '回到机外　0' : '第一人称驾驶　0'
+      pilot.setAttribute('aria-label', seated ? '回到机外' : '第一人称驾驶')
+      pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
+      el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
+    }
     hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom())
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
@@ -478,10 +490,22 @@ export function landingDesk(s, { send, toast, route, audio }) {
       const k = hud?.pick(e.clientX, e.clientY)
       if (k !== state.target) return k
     }
+    let pinch
     canvas.addEventListener('pointerdown', (e) => {
-      if (drag || page) return
+      if (page) return
+      if (drag) {
+        if (view?.frontSeat() && !pinch && e.pointerType === 'touch' && e.pointerId !== drag.id) {
+          pinch = { id: e.pointerId, x: e.clientX, y: e.clientY }
+          drag.tap = drag.marker = undefined
+          canvas.setPointerCapture(e.pointerId)
+        }
+        return
+      }
       hud?.sky.close()
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId, marker: e.button === 0 ? hit(e) : undefined }
+      // Once the HUD is hidden, a touch pilot needs a way back
+      // without interrupting a drag across the windscreen.
+      if (!hudVisible && e.pointerType === 'touch') drag.tap = [e.clientX, e.clientY]
       canvas.setPointerCapture(e.pointerId)
     })
     canvas.addEventListener('pointermove', (e) => {
@@ -489,7 +513,18 @@ export function landingDesk(s, { send, toast, route, audio }) {
         canvas.classList.toggle('da-pointing', hit(e) != null)
         return
       }
+      if (pinch && view?.frontSeat()) {
+        const span = () => Math.max(12, Math.hypot(drag.x - pinch.x, drag.y - pinch.y))
+        const point = e.pointerId === pinch.id ? pinch : e.pointerId === drag.id ? drag : null
+        if (!point) return
+        const before = span()
+        point.x = e.clientX
+        point.y = e.clientY
+        view.zoom(before / span())
+        return
+      }
       if (drag.id !== e.pointerId || !view) return
+      if (drag.tap && Math.hypot(drag.tap[0] - e.clientX, drag.tap[1] - e.clientY) > 5) drag.tap = null
       if (drag.marker != null) {
         if (Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) return
         drag.marker = undefined
@@ -501,7 +536,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
       drag.y = e.clientY
     })
     canvas.addEventListener('pointerup', (e) => {
-      if (drag?.id !== e.pointerId || drag.marker == null) return
+      if (drag?.id !== e.pointerId) return
+      if (drag.tap && !hudVisible) return actionKey('hud')
+      if (drag.marker == null) return
       const k = drag.marker
       drag.marker = undefined
       if (k === hit(e) && Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) {
@@ -512,8 +549,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
     })
     canvas.addEventListener('lostpointercapture', (e) => {
       if (drag?.id === e.pointerId) drag = null
+      if (!drag || e.pointerId === pinch?.id) pinch = null
     })
-    canvas.addEventListener('dblclick', () => view?.reset())
+    canvas.addEventListener('dblclick', () => view?.centreCamera())
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -752,7 +790,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (key === 'reset') {
-      view?.reset()
+      view?.centreCamera()
       paint()
       return
     }
@@ -868,6 +906,13 @@ export function landingDesk(s, { send, toast, route, audio }) {
       if (observer) follow()
       const mode = Number(key.slice(-1)) + 2
       view.serviceCamera(view.serviceCamera() === mode ? 0 : mode)
+      paint()
+      return
+    }
+    if (key === 'pilot') {
+      if (!view || page) return
+      if (observer) follow()
+      view.frontSeat(!view.frontSeat())
       paint()
       return
     }
@@ -998,6 +1043,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (observer) return follow()
     if (!hudVisible) return actionKey('hud')
     if (view?.serviceCamera()) return actionKey('reset')
+    if (view?.frontSeat()) return actionKey('pilot')
     if (hud?.sky.close(true)) return
     if (view?.lens()) return view.lens(false)
     actionKey('help')

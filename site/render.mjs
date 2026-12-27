@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>绕到花钟下</h2><p>白花的花心向上拱起，一圈小花沿着花盘边缘开放。</p></div>${linkArrow(guide('corolla-439'),'看看花钟里面')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>第一人称驾驶矶鹬 26</h2><p>坐到登陆舰左座，沿羽鲸湾的海岸转弯。看窗外的海面和舱内地平仪一起倾斜。</p></div>${linkArrow(guide('frontseat-439'),'进驾驶舱')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
