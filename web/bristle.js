@@ -24,7 +24,12 @@ vec2 follicle=vec2(tex.x,tex.y+.411*bindSite.z+.126*sin(bindSite.z*2.183)+.034*a
 float nap=texture2D(pores,follicle*vec2(3.416,20.12)).g;
 float strands=texture2D(pores,follicle*vec2(6.158,63.473)).b;
 float fibre=(nap-.5)*.441+(strands-.5)*.328+(grain-.5)*.29;
-vec2 area=vec2(2.641,3.128)*(tex+.075*poresAt.xy+.041*fibre+.104*vec2(cos(2.31*tex.y),sin(3.831*tex.x)));
+float pelt=furCover(side,bindSite);
+float brush=sweepFur(bindSite,mantleNormal,life.z,2.12);
+float locks=.542*brush;
+fibre=mix(fibre,locks-.201,pelt);
+tintBias=mix(tintBias,-.159+.063*(poresAt.r-.46),pelt);
+vec2 area=vec2(2.641,3.128)*(tex+.075*poresAt.xy+.021*fibre+.104*vec2(cos(2.31*tex.y),sin(3.831*tex.x)));
 vec3 cell=fleckHash(floor(area));
 vec2 local=(fract(area)-(.316+.368*cell.xy))*vec2(.981,1.053);
 float aa=clamp(.521*length(fwidth(area)),.016,.46);
@@ -42,7 +47,7 @@ vec3 ring=vec3(.47,.183,.052)*(.318+.849*cell.x+.536*fibre);
 pigmentValue=mix(pigmentValue,ring,spots*rim*.834);
 diffuseColor.rgb=max(pigmentValue,vec3(.0007));
 float signal=finish.y+.031*spots*rim;
-float bump=binding*(fibre*1.216+.096*spots*rim+.167*(nap-.5));
+float bump=binding*(mix(fibre*1.216+.167*(nap-.5),.395*locks,pelt)+.063*spots*rim);
 `
 
 const { cos, sin, min, max } = Math

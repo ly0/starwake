@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pelage } from './pelage.js'
 import { herdRoom } from './herdroom.js'
 import { fieldPrograms } from './fieldprograms.js'
 import { bristle, bristleMesh } from './bristle.js'
@@ -53,7 +54,11 @@ export function herd(c, wild, sky, tide) {
   // The smaller specimen uses the same program with a different scale.
   let preparing
   function prepare(gl, camera, scene, shade) {
-    if (preparing || !gl.extensions.has('KHR_parallel_shader_compile')) return preparing
+    if (preparing) return preparing
+    // Compiling a material alone leaves the first texture upload for
+    // the first visible animal, including on the synchronous path.
+    if (wild[3] || wild[4]) gl.initTexture(pelage())
+    if (!gl.extensions.has('KHR_parallel_shader_compile')) return
     const skins = new T.Group()
     for (const [kind, model] of wild.entries()) {
       if (!model) continue

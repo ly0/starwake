@@ -17,6 +17,8 @@ await game(
         assert.equal(r.gl, 0)
         assert(r.before === 0 && r.count === 6 && r.drawn === 6)
         assert.equal(r.programs, 3)
+        assert.equal(r.primed, r.terrain === 7)
+        assert.equal(r.stable, true)
         assert.equal(r.ready, r.parallel && !fallback ? 3 : 0)
         if (process.argv.includes('--require-device')) assert(r.parallel)
       }
@@ -31,6 +33,7 @@ await game(
 // depend on the queue left by previous frames and on the driver cache.
 async function encounter({ chart, pose, fallback }) {
   const { landscape } = await import('./landscape.js')
+  const { pelage } = await import('./pelage.js')
   const canvas = document.body.appendChild(document.createElement('canvas'))
   const scene = await landscape(canvas, chart, undefined, 'high')
   const renderer = scene.gl,
@@ -62,6 +65,9 @@ async function encounter({ chart, pose, fallback }) {
     scene.resize(960, 600, 1)
     await new Promise((resolve) => scene.startAtlas(resolve, 1024))
     await scene.prepare(pose, 'max')
+    const coat = pelage()
+    const handle = () => renderer.properties.has(coat) && renderer.properties.get(coat).__webglTexture
+    const first = handle()
     const before = count()
     const early = new Set(checked)
     renderer.renderBufferDirect = function (camera, world, geometry, material, object, group) {
@@ -100,6 +106,8 @@ async function encounter({ chart, pose, fallback }) {
       }
     return {
       terrain: chart.terrain,
+      primed: !!first,
+      stable: first === handle(),
       parallel,
       fallback,
       before,

@@ -1,3 +1,4 @@
+import { pelage, tracePelage } from './pelage.js'
 import { waterOnFur, wetNap, coatReflection } from './raincoat.js'
 import { apparentShelf } from './waterlens.js'
 import * as T from 'three'
@@ -39,17 +40,22 @@ export function iridescence(name, pigment, life, sky) {
   m.customProgramCacheKey = () => name
   m.onBeforeCompile = (s) => {
     const fur = name === 'tine' ? 0.487 : name === 'bristle' ? 0.46 : 0
-    if (fur) s.uniforms.coatStorm = sky?.storm || { value: new T.Vector4() }
+    if (fur) {
+      s.uniforms.coatStorm = sky?.storm || { value: new T.Vector4() }
+      s.uniforms.fibres = { value: pelage() }
+    }
     s.uniforms.pores = { value: gravel() }
     s.uniforms.life = { value: life }
     s.uniforms.mistTint = sky?.mist || { value: new T.Vector3(0.389, 0.567, 0.771) }
     s.uniforms.vault = sky?.upper || { value: new T.Vector3(0.079, 0.248, 0.485) }
     s.vertexShader =
+      (fur ? 'varying vec3 mantleNormal;\n' : '') +
       vertex +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
+      ${fur ? 'mantleNormal=normal;' : ''}
       shell=pigment;
       bindSite=position;
       camber=mantle;
@@ -57,7 +63,7 @@ export function iridescence(name, pigment, life, sky) {
     `,
       )
     if (name === 'pennant' || name === 'baleen') apparentShelf(s, sky)
-    s.fragmentShader = interfaceCode + (fur ? waterOnFur : '') + s.fragmentShader
+    s.fragmentShader = interfaceCode + (fur ? tracePelage + waterOnFur : '') + s.fragmentShader
     s.fragmentShader = s.fragmentShader
       .replace('#include <color_fragment>', pigment)
       .replace(
