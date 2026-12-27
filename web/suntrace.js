@@ -1,5 +1,6 @@
 // Top-left screen coordinates, metres relative to the eye. The source
 // depth is logarithmic, including the aircraft, canopy and distant hills.
+import { groveFields, groveLight } from './grovelight.js'
 import { beamFields, beamStart, sunColumn } from './beamcode.js'
 import { frontTerms } from './rainfield.js'
 import { eddies, currents } from './shimmer.js'
@@ -141,7 +142,8 @@ export const shafts =
   rotor:vec4f,
   rotorBed:vec4f,
   valves:array<vec4f,8>,
-  shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}`) +
+  shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}
+  riverFields:array<vec4f,4>,${groveFields}`) +
   `
 @group(0) @binding(2) var fog:texture_storage_2d<rgba16float,write>;
 @group(0) @binding(3) var weather:texture_2d<f32>;
@@ -150,6 +152,7 @@ export const shafts =
 @group(0) @binding(6) var fineHeight:texture_2d<f32>;
 @group(0) @binding(7) var suspension:texture_3d<f32>;
 ${sunColumn(10, 'linearRepeat')}
+${groveLight}
 ${eddies}
 ${currents}
 // Trace the cloud in its own coordinate system. The interval is
@@ -316,9 +319,10 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
   let wind=f.haze.w*vec2f(1.7,-.71);
   let daylight=smoothstep(-.04,.26,f.sun.y);
   let local=washLight(dir,limit);
-  var transmission=local.x;
+  let forest=canopyAir(dir,limit);
+  var transmission=local.x*(1.-forest.x);
   var direct=local.y;
-  var shafts=local.z;
+  var shafts=local.z+forest.y;
   // Concentrate samples near the eye without varying them between frames.
   for(var i=0;i<18;i++){
     let u=(f32(i)+.5)/18.;
@@ -360,7 +364,8 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 
 // The presentation pass also carries nine pairs of surface tracks.
 export const springStart = beamStart + 12
-export const lightFrameFloats = springStart + 16
+export const groveStart = springStart + 16
+export const lightFrameFloats = groveStart + 16
 export const print =
   frame(
     `airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}

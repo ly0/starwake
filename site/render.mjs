@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>透过细浪看清珊瑚</h2><p>调到 14 倍，等一道浪从珊瑚上方滚过。透过碎光找找细枝之间的空隙。</p></div>${linkArrow(guide('shelfoptics-429'),'去浅滩看细浪')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>鹿角间的光柱</h2><p>让草地上的长影朝自己伸过来，把太阳藏到杉树背后。等梳冠麋慢慢低头，光柱就会落到鹿角之间。</p></div>${linkArrow(guide('grovelight-430'),'去林间找斜光')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

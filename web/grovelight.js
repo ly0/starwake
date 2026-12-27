@@ -1,0 +1,182 @@
+// Use the orthographic sun camera that shaded the visible trees.
+// Sample at native resolution around the eye. The packed rows enter WebGPU
+// top first and the source shadow map uses a bottom-left origin.
+import { smooth } from './geodesy.js'
+export function groveTarget(device, w, h, wooded) {
+  const extent = wooded ? 640 : 1
+  return device.createTexture({
+    label: 'Light through the forest',
+    size: [Math.min(extent, w), Math.min(extent, h)],
+    format: 'rgba8unorm',
+    usage:
+      GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  })
+}
+
+export function groveFrame(renderer, target, light, c, at, h, cam, frame, start) {
+  frame[start + 12] = 0
+  if (
+    target.width < 128 ||
+    target.height < 128 ||
+    !renderer.shadowMap.enabled ||
+    !light?.castShadow ||
+    !light.visible ||
+    !light.shadow.map?.depthTexture ||
+    frame[21] <= 0.015 ||
+    h > 3200
+  )
+    return
+  const map = light.shadow.map
+  const depth = map.depthTexture
+  const { width: w, height: t } = target
+  if (w + 34 > map.width || t + 34 > map.height || !renderer.properties.has(depth)) return
+  const source = renderer.properties.get(depth).__webglTexture
+  if (!source) return
+  const level = h - c.level(at)
+  const above = level + cam.position.y
+  const strength =
+    smooth((frame[21] - 0.015) / 0.18) * (1 - smooth((above - 22) / 49)) * (1 - smooth((h - 2350) / 820))
+  if (strength <= 0) return
+  // Centre a native-resolution window on the camera, snapped to whole
+  // shadow texels. 640 texels span 109 m of the 350 m shadow map. Even
+  // a horizontal ray ends within 45 m. Keep the 17-texel overhang taps
+  // inside the source map when the camera pulls back past the trees.
+  const m = light.shadow.matrix.elements
+  const eye = cam.position
+  function windowStart(i, size, span) {
+    const centre = m[i] * eye.x + m[4 + i] * eye.y + m[8 + i] * eye.z + m[12 + i]
+    return Math.max(17, Math.min(size - span - 17, Math.round(centre * size - span * 0.5)))
+  }
+  const x = windowStart(0, map.width, w),
+    y = windowStart(1, map.height, t)
+  for (let i = 0; i < 4; i++) {
+    frame[start + i] = (m[i * 4] * map.width) / w
+    frame[start + 4 + i] = (-m[i * 4 + 1] * map.height) / t
+    frame[start + 8 + i] = m[i * 4 + 2]
+  }
+  frame[start + 3] -= x / w
+  frame[start + 7] += 1 + y / t
+  frame[start + 12] = strength
+  frame[start + 13] = level
+  frame[start + 14] = light.shadow.camera.far - light.shadow.camera.near
+  frame[start + 15] = light.shadow.intensity
+  return { source, target, x, y }
+}
+
+// The forest uses a 350 m shadow frustum. Compare neighbouring
+// blockers about 1.9 m and 4.1 m away to favour gaps near a crown.
+// Only this pass uses the third byte for cover. Screen and bed depths
+// continue to cross the same bridge at 24 bits.
+export const grovePacking = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D source;
+uniform ivec2 offsetPixel;
+out vec4 color;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy) + offsetPixel;
+  float depth = texelFetch(source, p, 0).r;
+  const ivec2 offset[8] = ivec2[8](
+    ivec2(-11, 0), ivec2(11, 0), ivec2(0, -11), ivec2(0, 11),
+    ivec2(-17,-17), ivec2(17,-17), ivec2(-17,17), ivec2(17,17)
+  );
+  float overhang = 0.;
+  for (int j = 0; j < 8; j++) {
+    float d = depth - texelFetch(source, p + offset[j], 0).r;
+    overhang += smoothstep(.004, .013, d);
+  }
+  uint z = uint(round(depth * 65535.));
+  color = vec4(vec2(uvec2(z >> 8u, z & 255u)) / 255., min(1., overhang * .205), 1.);
+}`
+
+export const groveFields = `
+  groveX:vec4f, groveY:vec4f, groveZ:vec4f, grove:vec4f,
+`
+export const groveProbe = `
+@group(0) @binding(11) var groveDepth:texture_2d<f32>;
+// Compare each depth before filtering. Interpolated depth would bridge
+// over a gap between two branches. Two bytes resolve about 12 mm.
+fn lightPoint(q:vec4f)->vec3f{
+  return vec3f(dot(q,f.groveX),dot(q,f.groveY),dot(q,f.groveZ));
+}
+fn aperture(shadow:vec3f)->vec2f{
+  let uv=shadow.xy;
+  let z=shadow.z;
+  let edge=max(abs(uv.x-.5),abs(uv.y-.5));
+  if(edge>=.493 || z<=0. || z>=1.){return vec2f(1.,0.);}
+  // Center a gather on the four requested texels. At a texel center,
+  // the texture unit can round across a boundary while fract rounds
+  // the other way. One wrong corner would expose the next branch.
+  let size=vec2f(textureDimensions(groveDepth));
+  let pixel=uv*size-.5;
+  let cell=(floor(pixel)+1.)/size;
+  let gaps=textureGather(2,groveDepth,linearRepeat,cell);
+  let r=textureGather(0,groveDepth,linearRepeat,cell);
+  let g=textureGather(1,groveDepth,linearRepeat,cell);
+  let d=(z-(r*256.+g)/257.)*f.grove.z;
+  let shade=smoothstep(vec4f(.045),vec4f(.27),d);
+  let st=fract(pixel);
+  let energy=(1.-shade)*(.054+2.84*gaps*gaps);
+  let visible=mix(mix(energy.w,energy.z,st.x),mix(energy.x,energy.y,st.x),st.y);
+  return vec2f(visible,1.-smoothstep(.42,.485,edge));
+}
+`
+export const groveLight =
+  groveProbe +
+  `
+fn canopyAir(dir:vec3f, distance:f32)->vec2f{
+  if(f.grove.x<=0.){return vec2f(0.);}
+  // Stay inside the layer and stop at the first opaque surface.
+  let height=f.grove.y+f.eye.y;
+  var start=0.;
+  var upper=min(45.,distance);
+  if(height>20.){
+    if(dir.y>=0.){return vec2f(0.);}
+    start=(20.-height)/dir.y;
+  }else if(dir.y>0.){
+    upper=min(upper,(20.-height)/dir.y);
+  }
+  if(upper<=start){return vec2f(0.);}
+  let origin=lightPoint(vec4f(f.eye.xyz,1.));
+  let rayDelta=lightPoint(vec4f(dir,0.));
+  let scale=vec2f(textureDimensions(groveDepth));
+  // Sample at sub-texel intervals in the bright forward lobe.
+  // Use longer steps to the sides where scattering is weak.
+  let facing=max(0.,dot(dir,f.sun.xyz));
+  let across=mix(.84,2.65,smoothstep(.12,.62,facing));
+  let rate=max(3.41,across*length(rayDelta.xy*scale));
+  let stride=1./rate;
+  let count=i32(ceil((upper-start)*rate));
+  let drift=f.haze.w*vec2f(.51,-.14);
+  let base=f.site.xy+f.eye.x*f.site.zw+f.eye.z*f.basis.xy+(f.eye.y+f.sky.w)*f.basis.zw;
+  let mistStep=dir.x*f.site.zw+dir.z*f.basis.xy+dir.y*f.basis.zw;
+  var mass=0.;
+  var lit=0.;
+  for(var j=0;j<count;j++){
+    // Keep the sample locations fixed when an animal crosses a ray.
+    // Only the length of the last segment changes with the surface.
+    let t=start+f32(j)*stride;
+    let size=max(0.,min(stride,upper-t));
+    let sun=aperture(origin+t*rayDelta);
+    let h=height+dir.y*t;
+    let mist=textureSampleLevel(weather,linearRepeat,(base+t*mistStep+drift)/64.,0.).rg;
+    let plume=.20+1.6*smoothstep(.17,.84,mist.x*.79+mist.y*.43);
+    let ground=(1.-smoothstep(7.,20.,h))*(.47+.53*smoothstep(1.,4.,h));
+    let w=size*.0047*smoothstep(.85,12.,t)*ground*sun.y*plume*(1.-smoothstep(25.,45.,t));
+    mass+=w;
+    // Integrate the gaps before the tone curve. Normalising by the
+    // visible path length would make a short section in front of
+    // a dark animal brighter than the whole column behind it.
+    let gap=max(0.,sun.x-1.31);
+    lit+=w*(.045*sun.x+gap*gap);
+  }
+  let opacity=(1.-exp(-mass*f.grove.x))*smoothstep(2.,5.,distance);
+  let sky=cloudLight(f.eye.xyz, max(0.,f.sky.w+f.eye.y));
+  // Forward scattering brightens the gaps facing the daylight.
+  // Limit the response when a long, unobstructed shaft fills the view.
+  let phase=.26+56.*pow(facing,5.4);
+  let ray=phase*sky*f.grove.w*lit*f.grove.x;
+  let response=1.-exp(-1.39*ray*(.2+.8*smoothstep(.01952,.061,lit)));
+  return vec2f(opacity*.10,response*1.91);
+}
+`

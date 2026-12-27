@@ -929,7 +929,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (rain?.root.visible) gl.render(drops, cam)
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
       cam.userData.portrait = optic?.portrait
-      lighting?.present(cam, U, a, h, t, blend)
+      lighting?.present(cam, U, a, h, t, blend, light)
       if (deferredSurface) previewDraws++
     } finally {
       light.shadow.intensity = strength

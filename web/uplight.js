@@ -1,9 +1,10 @@
+import { groveTarget, groveFrame } from './grovelight.js'
 import { portraitCamera } from './telephoto.js'
 import { uploadCurrent } from './flowforms.js'
 import { beamPlate, beamTarget } from './beamtransfer.js'
 import { beamStart } from './beamcode.js'
 import { springFlow, flowFrame, flowTable } from './river.js'
-import { contact, shafts, print, springStart, lightFrameFloats } from './suntrace.js'
+import { contact, shafts, print, springStart, groveStart, lightFrameFloats } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
 import { uploadFroth } from './spindrift.js'
@@ -208,7 +209,8 @@ export async function uplight(renderer, c, onFailure, surface) {
       frame[0] = canvas.width = w
       frame[1] = canvas.height = h
       context.configure({ device, format, alphaMode: 'opaque' })
-      bridge.resize(w, h, !!surface)
+      const wooded = high && c.terrain === 7
+      bridge.resize(w, h, !!surface, wooded)
       const near = high ? 1 : 2,
         far = high ? 2 : 4
       function texture(label, d, imported = false) {
@@ -231,6 +233,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         bedColor = texture('Bed colour', surface ? 1 : Math.max(w, h), true),
         bedDepth = texture('Bed depth', surface ? 1 : Math.max(w, h), true),
         waterColor = texture('Water before emissions', surface ? 1 : Math.max(w, h), true)
+      const grove = groveTarget(device, w, h, wooded)
       const sun = beamTarget(device, w, h),
         columns = sun.createView()
       const globals = [{ buffer }, depth.createView()]
@@ -248,6 +251,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         sea.view,
         plume.createView(),
         columns,
+        grove.createView(),
       ])
       const viewGroup = bind(device, display, [
         ...globals,
@@ -269,6 +273,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         currents,
       ])
       targets = {
+        grove,
         sun,
         color,
         depth,
@@ -284,7 +289,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         far,
         high,
         release() {
-          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor, sun])
+          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor, sun, grove])
             tex.destroy()
         },
       }
@@ -335,7 +340,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         fail(error.message)
       }
     }
-    function render(cam, U, at, h, t, blend = 1) {
+    function render(cam, U, at, h, t, blend = 1, lamp) {
       if (closed) return false
       if (h >= 31000 || blend <= 0) {
         glass.drop()
@@ -401,8 +406,9 @@ export async function uplight(renderer, c, onFailure, surface) {
           // wake already incorporates the speed used by the WebGL pass.
           frame[171 + 8 * i] = U.surfaceContacts.value.surfaceHeights[i]
         }
+        const imprint = groveFrame(renderer, targets.grove, lamp, c, at, h, cam, frame, groveStart)
         device.queue.writeBuffer(buffer, 0, frame)
-        bridge.capture(color, depth, complete ? targets.bedDepth : null)
+        bridge.capture(color, depth, complete ? targets.bedDepth : null, imprint)
         if (complete && c.terrain !== 2) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)

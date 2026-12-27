@@ -72,12 +72,12 @@ export function planetLight(renderer, c, initial, surface) {
     clouds(cam, uniforms) {
       active?.clouds(cam, uniforms)
     },
-    present(cam, uniforms, at, h, t, weight) {
+    present(cam, uniforms, at, h, t, weight, light) {
       if (surface) {
         surface.material.depthWrite = false
         surface.last.renderOrder = 3
       }
-      if (active) visible = active.render(cam, uniforms, at, h, t, weight)
+      if (active) visible = active.render(cam, uniforms, at, h, t, weight, light)
     },
     state() {
       return active ? (visible ? (current === 'high' ? 'high' : 'balanced') : 'standby') : reason

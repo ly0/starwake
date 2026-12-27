@@ -1,6 +1,8 @@
 // Resolve the colour and logarithmic depth from the same MSAA sample set.
 // The two canvas snapshots go to GPU textures within the render callback.
 // Restore the visible colour so a lost device can fall back immediately.
+import { grovePacking } from './grovelight.js'
+
 const vertex = `#version 300 es
 void main() {
   gl_Position = vec4(2. * vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) - 1.,0.,1.);
@@ -21,12 +23,12 @@ void main() {
   color = vec4(vec3(uvec3(bits>>16u, (bits>>8u)&255u, bits&255u))/255., 1.);
 }`
 
-function packingProgram(gl) {
+function packingProgram(gl, fragmentSource = fragment) {
   const program = gl.createProgram()
   try {
     for (const [type, src] of [
       [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
+      [gl.FRAGMENT_SHADER, fragmentSource],
     ]) {
       const shader = gl.createShader(type)
       gl.shaderSource(shader, src)
@@ -51,6 +53,7 @@ export function reliefPass(renderer, device) {
   const flag = gl.getUniformLocation(program, 'encode')
   const vao = gl.createVertexArray()
   let fb, rgb, z, bedFB, bedZ
+  let canopy, origin, nearest
   function free() {
     if (fb) gl.deleteFramebuffer(fb)
     if (rgb) gl.deleteTexture(rgb)
@@ -59,8 +62,17 @@ export function reliefPass(renderer, device) {
     if (bedZ) gl.deleteTexture(bedZ)
     fb = rgb = z = bedFB = bedZ = null
   }
-  function resize(w, h, water = false) {
+  function resize(w, h, water = false, wooded = false) {
     free()
+    if (wooded && !canopy) {
+      canopy = packingProgram(gl, grovePacking)
+      origin = gl.getUniformLocation(canopy, 'offsetPixel')
+      // Read raw depths without disabling PCF on Three's shadow texture.
+      nearest = gl.createSampler()
+      gl.samplerParameteri(nearest, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.samplerParameteri(nearest, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.samplerParameteri(nearest, gl.TEXTURE_COMPARE_MODE, gl.NONE)
+    }
     fb = gl.createFramebuffer()
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb)
     function put(internal, attachment) {
@@ -113,7 +125,7 @@ export function reliefPass(renderer, device) {
     }
     return true
   }
-  function capture(color, depth, bottom) {
+  function capture(color, depth, bottom, imprint) {
     const w = color.width,
       h = color.height
     const submit = (texture) =>
@@ -148,6 +160,27 @@ export function reliefPass(renderer, device) {
         transfer(bedZ, 1)
         submit(bottom)
       }
+      if (imprint) {
+        const { source, target, x, y } = imprint
+        const { width, height } = target
+        try {
+          gl.useProgram(canopy)
+          gl.viewport(0, 0, width, height)
+          gl.uniform2i(origin, x, y)
+          gl.bindSampler(0, nearest)
+          gl.bindTexture(gl.TEXTURE_2D, source)
+          gl.drawArrays(gl.TRIANGLES, 0, 3)
+          device.queue.copyExternalImageToTexture(
+            { source: gl.canvas, origin: [0, h - height] },
+            { texture: target },
+            [width, height],
+          )
+        } finally {
+          gl.bindSampler(0, null)
+          gl.viewport(0, 0, w, h)
+          gl.useProgram(program)
+        }
+      }
     } finally {
       transfer(rgb, 0)
       gl.enable(gl.DITHER)
@@ -163,6 +196,8 @@ export function reliefPass(renderer, device) {
     dispose() {
       free()
       gl.deleteProgram(program)
+      if (canopy) gl.deleteProgram(canopy)
+      if (nearest) gl.deleteSampler(nearest)
       gl.deleteVertexArray(vao)
     },
   }
