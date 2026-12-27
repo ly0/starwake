@@ -18,15 +18,15 @@ export function plantLabel(pad, status) {
 
 // A leader keeps the landing beacon and factory separately selectable even
 // at world scale. Only the plotted plaque is active, never the empty gap.
-export function placard(g, w, h, point, pad, status, busy = [], top = 0, bottom = 0) {
+export function placard(g, w, h, point, pad, status, busy = [], top = 0, bottom = 0, facility = '') {
   if (!point) return
   const [x, y] = point
   if (x < 0 || x > w || y < 0 || y > h || w < 64 || h < 56) return
   const color = ['精炼中','采运中','备料中'].includes(status) ? '#7df1ce' : '#ffd189'
   g.save()
   g.font = '600 12px system-ui'
-  const tx = plantLabel(pad, status)
-  const name = g.measureText(tx).width + 39 <= w - 10 ? tx : padCode(pad) + ' 厂区'
+  const tx = facility || plantLabel(pad, status)
+  const name = facility || g.measureText(tx).width + 39 <= w - 10 ? tx : padCode(pad) + ' 厂区'
   const width = Math.min(w - 6, Math.ceil(g.measureText(name).width) + 39)
   const height = 27
   const limit = Math.max(3, h - height - bottom)
@@ -46,6 +46,10 @@ export function placard(g, w, h, point, pad, status, busy = [], top = 0, bottom 
       }
     }
     if (!cost) break
+  }
+  if (facility && cost>=300) {
+    g.restore()
+    return
   }
   const [l,t]=best
   const a=bound(l+6,x,l+width-6), b=bound(t,y,t+height)

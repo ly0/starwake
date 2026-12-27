@@ -41,6 +41,8 @@ function panel(s, v, b, q, i, w) {
   const m = w.line
   const visit = w.built ? pads(
     tab('millFind','定位厂区',{slot:i},'small'),
+    m?.levels?.[0] && (m.site[0]!==w.point[0]||m.site[1]!==w.point[1]) ?
+      tab('millMine','前往矿点',{slot:i},'small',!d.overhead||b.docked?'请先到该行星临空轨道':'') : '',
     tab('millVisit','前往厂区',{slot:i},'primary',
       !d.overhead || b.docked ? '请先到该行星临空轨道' : ''),
   ) + note(d.overhead && !b.docked

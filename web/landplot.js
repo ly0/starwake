@@ -1,3 +1,4 @@
+import { siteLabel } from './fieldnames.js'
 import { placard, tagHit } from './factorymark.js'
 import { orbitPlot } from './landring.js'
 import { workSlot, haulRoute } from './landworks.js'
@@ -406,8 +407,22 @@ function terrain(el, c, q, model) {
     text('丰度 ' + dots(density(q, ...pos), 0) + '%', w - 12, 20, '#ffefc4', '12px system-ui', 'right')
   // The plant is at the port end of the haul, not at the material sample.
   const plants = []
+  let installation
+  const outlines=[]
+  if (selected && model.tab==='control' && v.attach!=='head') {
+    for(const f of pins) {
+      const [x,y]=project(f.point)
+      outlines.push([x-21,y-28,42,52])
+    }
+    for (const p of heads||[]) {
+      const [x,y]=project(p)
+      outlines.push([x-11,y-11,22,22])
+    }
+    installation=placard(g,w,h,project(selected.point),0,'',outlines,23,27,
+      siteLabel({kind:selected.kind,pin:selected.id,estate:q.estate}))
+  }
   if (q.district && !['build','lines','customs'].includes(model.tab)) {
-    const busy = [], seen = new Set()
+    const busy = outlines, seen = new Set()
     const slots = q.district.works || []
     const selected = workSlot(q,v)
     const order = model.tab === 'works' ? [selected] : [selected,...slots.keys()]
@@ -449,6 +464,11 @@ function terrain(el, c, q, model) {
     drag = null
     if (Math.hypot(x - a, y - b) > 7) {
       v.mapAnchor = back(w / 2 + a - x, h / 2 + b - y)
+      return c.refresh()
+    }
+    if (tagHit(installation,x,y)) {
+      v.mapAnchor=selected.point
+      v.mapZoom=Math.max(4,level)
       return c.refresh()
     }
     const factory = plants.find(v => tagHit(v.label,x,y))

@@ -1,3 +1,4 @@
+import { siteCode } from './fieldnames.js'
 import { plantLabel } from './factorymark.js'
 import { defenses } from './landring.js'
 import { charterTitle, estateHeader, titleHistory, occupancy } from './landtitle.js'
@@ -170,6 +171,8 @@ function renderMap(s, v, b, q, m) {
         tab('landZoom', '＋', { factor: 1.5 }, 'small'),
         tab('landZoom', '全区', { factor: 0 }, 'small'),
         tab('landZoom', f ? '定位设施' : '最富点', { factor: -1 }, 'small'),
+        f && q.district && openForWork(q,b) ?
+          tab('landVisit','前往设施',{pin:f.id},'small',!q.district.overhead || b.docked?'请先到该行星临空轨道':'') : '',
         modify(
           v.heat === 'off' ? '显示热图' : '隐藏热图',
           { heat: v.heat === 'off' ? 'on' : 'off' },
@@ -722,6 +725,21 @@ export function action(cmd, x, c) {
   if (cmd === 'landDistrict' && q.district?.areas[x.slot]) {
     locateStation(v, q, x.slot)
     return refresh()
+  }
+  if (cmd === 'landVisit' || cmd === 'millMine') {
+    const d=q.district
+    if(!d?.overhead||v.board.docked||!s.descent) return
+    let field
+    if (cmd==='landVisit') {
+      if(!located(q,x.pin))return
+      field=siteCode({pin:x.pin,estate:q.estate})
+    } else {
+      const w=d.works[x.slot]
+      if(!w?.built||!w.line?.levels?.[0]) return
+      field=siteCode({mine:x.slot+1})
+    }
+    c.close()
+    return s.descent.open({field})
   }
   if (cmd === 'millVisit' || cmd === 'millFind') {
     const d = q.district

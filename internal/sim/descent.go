@@ -152,7 +152,9 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			}
 			answer, _ := json.Marshal(map[string]any{"type": "descentChart", "weatherMS": z.world.millis(), "chart": field, "log": p.atlas[field.key()], "supplies": field.tray(), "grants": field.grants(), "available": field.surveySet(), "held": held})
 			return answer
-		case c.Slot < 0 || c.Slot >= coreSlot || c.Pulse < 0 || c.Pulse > 1 || !field.solid() && c.Slot > 0 && c.Slot < signalSlot:
+		case c.Slot == markSlot && !field.hasBuilding(globePoint{c.X, c.Y}):
+			problem = "设施位置已变更 · 请刷新航图"
+		case c.Slot < 0 || c.Slot >= coreSlot && c.Slot != markSlot || c.Pulse < 0 || c.Pulse > 1 || !field.solid() && c.Slot > 0 && c.Slot < signalSlot:
 			problem = "初始航线无效"
 		case c.Value != p.Active || c.Note != "acceptRisk":
 			problem = "请重新核对母舰和出动风险"
@@ -160,6 +162,9 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			problem = z.launchProblem(p, now)
 			if problem == "" {
 				z.newDescent(p, field, nil, now)
+				if c.Slot == markSlot {
+					p.nearFlight.Mark = globePoint{c.X, c.Y}
+				}
 				if c.Slot != 0 {
 					p.nearFlight.Target = c.Slot
 				}

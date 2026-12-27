@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { nearbyBuilding } from './fieldnames.js'
+import { buildPlots, plotCamera } from './fieldplant.js'
 import { plantAt, yardPose } from './factorymark.js'
 import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
@@ -215,6 +217,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const station =
     port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron, suit, travellers)
   if (station) scene.add(station.root)
+  const facilities=buildPlots(c,chartMatrix)
+  scene.add(facilities.root)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
   const light = new T.DirectionalLight(0xffedda, 3.07)
@@ -630,8 +634,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (viewport) resize(...viewport)
     }
     const follow = observing && fieldSubject(chart, state, observing)
+    const detail=roadside===8 && nearbyBuilding(chart,options.controls || state)
+    if(roadside===8 && (!detail || follow)) reset()
     if (
-      roadside &&
+      roadside && roadside!==8 &&
       (follow ||
         (options.controls || state).phase !== 'ground' ||
         (roadside === 7
@@ -831,9 +837,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       magnify(optic.power)
     }
     if (roadside) {
-      const pad = chart.sites[state.surface.site]
+      const pad = detail || chart.sites[state.surface.site]
       chartMatrix(roadFrame, c, a, pad.at, h)
-      if (roadside === 7)
+      if(detail)
+        magnify(plotCamera(detail,roadFrame,cam,target,look,tilt,scale))
+      else if (roadside === 7)
         magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale))
       else if (roadside >= 3)
         magnify(
@@ -949,6 +957,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       }
     if (!watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
+    facilities.update(a,h,t,cam.zoom)
     rain?.headlights(station, ring.apron, cam.position)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
@@ -1086,6 +1095,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       wing.dispose()
       probe?.dispose()
       effects.dispose()
+      facilities.dispose()
       station?.dispose()
       land.dispose()
       reef?.dispose()

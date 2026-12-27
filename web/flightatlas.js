@@ -1,3 +1,4 @@
+import { atBuilding, nearbyBuilding, plotRoof, siteLabel } from './fieldnames.js'
 import { plantAt, visibleProcess, worksBay, placard, tagHit } from './factorymark.js'
 import { padCode } from './landingnames.js'
 import { icon, escapeHTML as esc } from './icons.js'
@@ -58,7 +59,7 @@ export function pageMap(plan, state, ground) {
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
    <section>${local ? action('portview', plan.chart.ports ? '勘察区' : '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
-   ${local ? '<div class="da-works-map" hidden><button type="button" data-air="plantview">定位厂区</button><button type="button" data-air="factory" hidden>近看厂区</button></div>' : ''}
+   ${local ? '<div class="da-works-map" hidden><button type="button" data-air="plantview">定位厂区</button><select aria-label="设施航点" title="选取地面设施并设为航点" hidden></select><button type="button" data-air="factory" hidden>近看厂区</button></div>' : ''}
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
@@ -296,8 +297,25 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     abandoned = false,
     prior = '',
     cursorPos
-  const hits = [], factories = []
+  const hits = [], factories = [], structures=[]
+  let manifest
   const panel = q('.da-works-map')
+  const picker=panel?.querySelector('select')
+  function focusSite(site) {
+    if(!site)return
+    inspected=undefined
+    setMode('local')
+    center=site.at.slice()
+    scale=35
+    cursorPos=null
+    if(!state.legs)pointAt(site.at)
+    rerender()
+  }
+  if(picker)picker.onchange=()=>{
+    const at=picker.value
+    picker.value=''
+    if(at!=='')focusSite(manifest?.[Number(at)])
+  }
   let inspected
   const plants = () => (plan.chart.sites || []).map((_,k)=>k).filter(k=>plantAt(plan.chart,k))
   const worksPoint = pad => offsetPoint(plan.chart.sites[pad].at,worksBay.east,worksBay.north,crust.R)
@@ -436,10 +454,20 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     }
     if (panel) {
       const sites = plants()
-      if (panel.hidden === !!sites.length) panel.hidden = !sites.length
-      if (sites.length) {
+      if(manifest!==plan.chart.buildings) {
+        manifest=plan.chart.buildings
+        picker.hidden=!manifest?.length
+        picker.innerHTML=manifest?.length
+          ? '<option value="">设施航点 · '+manifest.length+'</option>'+
+            manifest.map((a,i)=>'<option value="'+i+'">'+esc(siteLabel(a))+'</option>').join('')
+          : ''
+      }
+      const any=!!(sites.length||manifest?.length)
+      if(panel.hidden===any) panel.hidden=!any
+      const zoom=panel.querySelector('[data-air=plantview]')
+      if(zoom.hidden===!!sites.length)zoom.hidden=!sites.length
+      if (any) {
         const near = s.surface?.site
-        const zoom = panel.querySelector('[data-air=plantview]')
         const label = sites.length > 1 && sites.includes(inspected) ? '下一厂区' : '定位厂区'
         if (zoom.textContent !== label) zoom.textContent = label
         const title = sites.map(k=>padCode(k)+' 厂区 · '+visibleProcess(plantAt(plan.chart,k))).join('、')
@@ -447,12 +475,17 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         const go = panel.querySelector('[data-air=factory]')
         const show = s.phase === 'ground' && sites.includes(near) && s.crew?.length === 4 &&
           (!sites.includes(inspected) || inspected === near)
-        if (go.hidden === show) go.hidden = !show
+        const close=!show && nearbyBuilding(plan.chart,s)
+        const titleText=close?'近看设施':'近看厂区'
+        if(go.textContent!==titleText)go.textContent=titleText
+        const allow=!!(show||close)
+        if (go.hidden === allow) go.hidden = !allow
       }
     }
     const current = [
       s.target,
       plan.chart.ports?.mills?.join(','),
+      plan.chart.ports?.surfaceVersion, manifest?.length,
       s.log?.seen,
       s.log?.visits,
       s.log?.ports,
@@ -538,6 +571,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     if (mode === 'local') {
       flowLines(ctx, proj, lines)
       drawFall(ctx, proj, fall)
+      if(manifest && proj.metres<=1.44) for (const plot of manifest) plotRoof(ctx,proj,plot,crust.R)
     }
     hits.length = 0
     const s = state
@@ -669,7 +703,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       if (!p || (!active && pins.some(([x, y]) => hypot(p[0] - x, p[1] - y) < (mode === 'local' ? 13 : 21))))
         return
       pins.push(p)
-      const title = active || k < 3 || mode === 'local' ? label(plan, k, s.mark) : badge(k)
+      const title = k===20 && atBuilding(plan.chart,s.mark) ? ''
+        : active || k < 3 || mode === 'local' ? label(plan, k, s.mark) : badge(k)
       mark(
         p,
         k,
@@ -715,6 +750,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         mark(p, t.kind + 13, '', '#81e8ae')
       }
     factories.length = 0
+    structures.length=0
     if (panel && !panel.hidden) {
       const avoid = Math.max(0, q('.da-sights')?.offsetHeight || 0)
       const reserved = [...busy]
@@ -723,6 +759,26 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         const spot = placard(ctx,w,h,place(worksPoint(k)),k,visibleProcess(plantAt(plan.chart,k)),
           reserved,avoid,Math.min(76,h*.3))
         if (spot) factories.push(spot)
+      }
+      if(manifest?.length) {
+        const chosen=s.target===20 && atBuilding(plan.chart,s.mark)
+        const priority=chosen?[chosen,...manifest.filter(k=>k!==chosen)]:manifest
+        for(const a of priority) {
+          const p=place(a.at)
+          if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue
+          if(structures.some(b=>hypot(b.x-p[0],b.y-p[1])<15))continue
+          ctx.save()
+          ctx.translate(p[0],p[1])
+          ctx.rotate(PI/4)
+          ctx.fillStyle=a===chosen?'#ffd791':'#80f4dd'
+          ctx.strokeStyle='#03141d'
+          ctx.lineWidth=2
+          ctx.fillRect(-5,-5,10,10)
+          ctx.strokeRect(-5,-5,10,10)
+          ctx.restore()
+          const box=structures.length<7 && placard(ctx,w,h,p,0,'',reserved,avoid,Math.min(76,h*.3),siteLabel(a))
+          structures.push({a,x:p[0],y:p[1],box})
+        }
       }
     }
     const read = cursorPos && proj.pick(...cursorPos)
@@ -799,6 +855,9 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     if (!tap) return
     const factory = factories.find(f=>tagHit(f,x,y))
     if (factory) return locatePlant(factory.pad)
+    const target=structures.find(b=>tagHit(b.box,x,y)) ||
+      structures.find(b=>hypot(x-b.x,y-b.y)<11)
+    if(target && plan.chart.buildings?.includes(target.a))return focusSite(target.a)
     let dist = e.pointerType === 'touch' ? 21 : 13,
       nearest
     for (const dot of hits) {

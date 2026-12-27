@@ -183,6 +183,11 @@ func (e *nearFlight) selectEntry(to globePoint) {
 		return
 	}
 	_, h, _ := e.world.floor(to)
+	if e.world.parcels != nil {
+		e.world.buildingRoofs(to.up().mul(e.world.Radius), flightSpan+buildingRadius, func(f solidFeature) {
+			h = max(h, f.H+f.Rise)
+		})
+	}
 	// Enter high up the inbound arc and flare to a safe stationary hover.
 	// The end fix stays on the same chart even if the target was an animal.
 	e.leg("entry", to, h+footHeight+86, 75)
@@ -361,7 +366,11 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 		e.stage("air")
 		e.Tilt = 1
 		e.Auto = false
-		e.say("低空悬停 · 检查净空后按 F 放下起落架")
+		if e.Target == markSlot && e.world.hasBuilding(e.Mark) {
+			e.say("设施上空悬停 · 按 7 近看 · 着陆请另选空地")
+		} else {
+			e.say("低空悬停 · 检查净空后按 F 放下起落架")
+		}
 	case "settle":
 		e.stage("ground")
 		e.Pitch, e.Bank = e.Surface.Pitch, e.Surface.Roll

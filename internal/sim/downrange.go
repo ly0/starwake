@@ -52,29 +52,31 @@ type fieldPoint struct {
 	H  float64    `json:"h"`
 }
 type descentChart struct {
-	Ports    *landingPermit `json:"ports,omitempty"`
-	Sector   int            `json:"sector"`
-	Way      int            `json:"way"`
-	Realm    int            `json:"realm"`
-	Body     int            `json:"body"`
-	Terrain  int            `json:"terrain"`
-	Seed     uint32         `json:"seed"`
-	Radius   float64        `json:"radius"`
-	Gravity  float64        `json:"gravity"`
-	Air      float64        `json:"air"`
-	Start    float64        `json:"start"`
-	Home     globePoint     `json:"home"`
-	Sun      globePoint     `json:"sun"`
-	Sites    [3]fieldPoint  `json:"sites"`
-	Signals  [5]fieldPoint  `json:"signals"`
-	Samples  [5]fieldPoint  `json:"samples"`
-	Name     string         `json:"name"`
-	Moon     bool           `json:"moon"`
-	Broken   bool           `json:"broken"`
-	Streams  []riverRoute   `json:"streams,omitempty"`
-	Spring   *springRun     `json:"spring,omitempty"`
-	channels [3]*riverBed
-	valleys  [3][]surveyArm
+	Buildings []surfaceBuilding `json:"buildings,omitempty"`
+	parcels   *surfaceDistrict
+	Ports     *landingPermit `json:"ports,omitempty"`
+	Sector    int            `json:"sector"`
+	Way       int            `json:"way"`
+	Realm     int            `json:"realm"`
+	Body      int            `json:"body"`
+	Terrain   int            `json:"terrain"`
+	Seed      uint32         `json:"seed"`
+	Radius    float64        `json:"radius"`
+	Gravity   float64        `json:"gravity"`
+	Air       float64        `json:"air"`
+	Start     float64        `json:"start"`
+	Home      globePoint     `json:"home"`
+	Sun       globePoint     `json:"sun"`
+	Sites     [3]fieldPoint  `json:"sites"`
+	Signals   [5]fieldPoint  `json:"signals"`
+	Samples   [5]fieldPoint  `json:"samples"`
+	Name      string         `json:"name"`
+	Moon      bool           `json:"moon"`
+	Broken    bool           `json:"broken"`
+	Streams   []riverRoute   `json:"streams,omitempty"`
+	Spring    *springRun     `json:"spring,omitempty"`
+	channels  [3]*riverBed
+	valleys   [3][]surveyArm
 	// Geometry caches live only on the server. The renderer makes the
 	// same arrays when it receives the chart.
 	pads  [3]axis3

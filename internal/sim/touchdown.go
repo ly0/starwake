@@ -188,6 +188,7 @@ func concourseRoof(terrain int) float64 {
 func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeature)) {
 	radius := c.Radius
 	center := pos.up().mul(radius)
+	c.buildingRoofs(center, r, visit)
 	inside := func(q axis3) bool { d := center.sub(q); return d.dot(d) <= r*r }
 	if s := c.Spring; s != nil {
 		if d := center.sub(s.origin); d.dot(d) <= (r+180)*(r+180) {

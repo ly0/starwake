@@ -1,4 +1,5 @@
 import { coreTarget, fieldSubject } from './specimen.js'
+import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
 import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
@@ -264,7 +265,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const sector = c?.sector ?? s.scene?.sector?.id,
       way = c?.way ?? orbitOf(s)
     if (sector == null || !way) return toast('请先到达临空轨道', false)
-    seat = { sector, way, factory: c?.factory }
+    seat = { sector, way, factory: c?.factory, field: c?.field }
     s.planetDesk?.close()
     root.dataset.mode = 'prep'
     root.innerHTML = `<div class="da-screen"><canvas class="da-sky" aria-label="登陆舰外部视角"></canvas>
@@ -284,6 +285,11 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function updateList() {
     if (!plan || state) return
     el('.da-prep').innerHTML = embark(plan, slot)
+    if (slot>=20) {
+      const group=el('.da-lots')
+      const selected=group?.querySelector('[aria-current=true]')
+      if(selected)group.scrollTop=selected.offsetTop-group.offsetTop
+    }
     for (const k of ['manual', 'launch'])
       el('[data-air="' + k + '"]').disabled = !ready || !!plan.held || prompted
     if (plan.held) {
@@ -323,8 +329,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
       view?.observe(0)
     }
     root.dataset.phase = state.phase
+    if (view?.serviceCamera()===8 && !nearbyBuilding(plan.chart,state)) view.centreCamera()
     if (
-      view?.serviceCamera() &&
+      view?.serviceCamera() && view.serviceCamera()!==8 &&
       (state.phase !== 'ground' ||
         state.surface?.site < 0 ||
         state.service?.length !== 2 ||
@@ -608,6 +615,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
       return
     }
     if (m.type !== 'descentChart' || m.chart.sector !== seat.sector || m.chart.way !== seat.way) return
+    if (plan && state) {
+      // Keep the live camera, terrain and open map bound to their chart.
+      plan.chart.buildings=m.chart.buildings
+      plan.chart.ports=m.chart.ports
+      seat.version=m.chart.ports?.surfaceVersion || 0
+      seat.requestedAt=undefined
+      waiting=false
+      return
+    }
     waiting = false
     const first = !plan
     const training = window.parent !== window && sessionStorage.swGuest
@@ -630,9 +646,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
         weather = { sand, training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
     } else weather = null
     const c = plan.chart
+    seat.version=c.ports?.surfaceVersion || 0
     if (first) {
       const destination = Number.isInteger(seat.factory) && c.sites?.[seat.factory] ? seat.factory : pad
       slot = available(m, destination) ? destination : 3
+      if(seat.field){
+        const i=directory(c).findIndex(a=>siteCode(a)===seat.field)
+        if(i>=0) slot=20+i
+        else toast('设施目录已变更，请重新选择目的地',false)
+      }
       hangar = preview(c)
       el('.da-captioning').innerHTML =
         `<div><span>${icon('lift', 21)} 行星考察　/　${typeOf(c)}</span><h2>${esc(c.name)}</h2>
@@ -673,7 +695,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
         ? '母舰被锁定，' + d.alert.left + ' 秒后开火'
         : '导弹来袭，请立即撤离'}`
     }
-    if (plan && d.ports) plan.chart.ports = d.ports
+    if (plan && d.ports) {
+      plan.chart.ports=d.ports
+      const now=performance.now()
+      if ((d.ports.surfaceVersion||0)!==seat.version && (seat.requestedAt==null || now-seat.requestedAt>2100)) {
+        seat.requestedAt=now
+        call('read')
+      }
+    }
     // A hidden tab can keep receiving flight fixes while animation frames
     // are suspended. Only the workers need these positions. Leave the
     // playback cursor and view anchored at the last displayed frame.
@@ -842,6 +871,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
         call('read')
         return
       }
+      if (key === 'facilities' && directory(plan.chart).length) return choose(20)
       if (key === 'ports' || key === 'signals') {
         slot = key === 'ports' ? 0 : 3
         updateList()
@@ -849,10 +879,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
       }
       if ((key !== 'launch' && key !== 'manual') || prompted || plan.held || !ready) return
       route.interrupt()
+      const field=slot>=20 && directory(plan.chart)[slot-20]
+      if(slot>=20 && !field) return
       prompted = call('launch', {
         note: 'acceptRisk',
         value: s.self.class || 0,
-        slot,
+        ...(field ? {slot:20, x:field.at[0], y:field.at[1]} : {slot}),
         pulse: key === 'launch' ? 1 : 0,
       })
       updateList()
@@ -864,12 +896,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
     if (key === 'factory') {
-      if (!view || (page && page !== 'map') || state.phase !== 'ground' ||
-          !plan.chart.ports?.mills?.[state.surface?.site] || state.crew?.length !== 4) return
-      const leave = !page && view.serviceCamera() === 7
+      if (!view || (page && page !== 'map')) return
+      const base=state.phase==='ground' && plan.chart.ports?.mills?.[state.surface?.site] && state.crew?.length===4
+      const next=base?7:nearbyBuilding(plan.chart,state)?8:0
+      if (!next) return
+      const leave = !page && view.serviceCamera() === next
       if (page) flip()
       if (observer) follow()
-      view.serviceCamera(leave ? 0 : 7)
+      view.serviceCamera(leave ? 0 : next)
       paint()
       return
     }

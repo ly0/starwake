@@ -305,12 +305,13 @@ func bodyWay(realm, planet int) int {
 // A zero mask denotes untouched terrain. Nil is the standard exercise
 // chart used by the flight trainer and by terrain-only rendering tools.
 type landingPermit struct {
-	Guns      uint8     `json:"guns,omitempty"`
-	Risky     bool      `json:"risky,omitempty"`
-	Mills     [3]uint16 `json:"mills"`
-	Built     uint8     `json:"built"`
-	Open      uint8     `json:"open"`
-	Operators [3]string `json:"operators"`
+	SurfaceVersion uint64    `json:"surfaceVersion,omitempty"`
+	Guns           uint8     `json:"guns,omitempty"`
+	Risky          bool      `json:"risky,omitempty"`
+	Mills          [3]uint16 `json:"mills"`
+	Built          uint8     `json:"built"`
+	Open           uint8     `json:"open"`
+	Operators      [3]string `json:"operators"`
 }
 
 func (c *descentChart) station(i int) bool {
@@ -360,8 +361,8 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 	}
 	h := &z.world.hub
 	h.Lock()
-	defer h.Unlock()
 	if h.SurveySchool {
+		h.Unlock()
 		return c
 	}
 	v := h.permits(c, id, now)
@@ -375,11 +376,35 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 			}
 		}
 	}
-	if c.Ports != nil && *c.Ports == v {
+
+	blocks, requests := z.groundLots(h, c, now)
+	var corp int64
+	if g := h.Network.member(id); g != nil {
+		corp = g.ID
+	}
+	h.Unlock()
+	if blocks != nil && blocks != z.parcels {
+		blocks.place(c, requests)
+	}
+	z.parcels = blocks
+	var flight *nearFlight
+	if p := z.players[id]; p != nil {
+		flight = p.nearFlight
+	}
+	sites := blocks.visible(c, id, corp, flight)
+	if c.Ports != nil {
+		v.SurfaceVersion = c.Ports.SurfaceVersion
+	}
+	if !slices.Equal(c.Buildings, sites) {
+		v.SurfaceVersion++
+	}
+	if c.Ports != nil && *c.Ports == v && blocks == c.parcels {
 		return c
 	}
 	chart := *c
 	chart.Ports = &v
+	chart.Buildings = sites
+	chart.parcels = blocks
 	return &chart
 }
 
@@ -396,6 +421,7 @@ func (z *sector) syncStations(p *pilot, e *nearFlight, now int64) {
 	if updated == c {
 		return
 	}
+	e.construction = updated.pendingRoof(c, e)
 	for i, b := range c.Sites {
 		if !c.industrial(i) && updated.industrial(i) && e.Height < b.H+26 {
 			for _, roof := range worksRoofs {

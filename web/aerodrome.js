@@ -176,6 +176,9 @@ function build(terrain, site, mill) {
 let lastKind, section
 export function roofAt(c, point) {
   if (!c.chart?.sites) return 0
+  for(const a of c.chart.buildings || []) {
+    if(rangeBearing(a.at,point,c.R).range<=16) return a.h+24-c.surface(point).h
+  }
   for (const [site, place] of c.chart.sites.entries()) {
     if (!hasLanding(c.chart,site)) continue
     const q = rangeBearing(place.at, point, c.R)

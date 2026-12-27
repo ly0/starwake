@@ -1,3 +1,4 @@
+import { nearbyBuilding, siteLabel } from './fieldnames.js'
 import { plantAt, visibleProcess } from './factorymark.js'
 import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
@@ -53,7 +54,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd>厂区</button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -567,10 +568,17 @@ export function landingHUD(box, plan) {
     const surveyed = low && s.height <= 6000
     const park = s.phase === 'ground'
     const yard = btn('yardcam')
-    const viewing = roadside === 7
+    const viewing = roadside === 7 || roadside === 8
     const site = park ? plantAt(plan.chart,s.surface?.site) : 0
+    const field = !site && nearbyBuilding(plan.chart,s)
     if (factory) {
-      if (factory.hidden === !!site) factory.hidden = !site
+      const shown = site || field
+      if (factory.hidden === !!shown) factory.hidden = !shown
+      const title=field?'设施':'厂区'
+      if (factory.lastElementChild.textContent!==title) {
+        factory.lastElementChild.textContent=title
+        factory.title='近看'+title+'　7'
+      }
       if (factory.getAttribute('aria-pressed') !== String(viewing))
         factory.setAttribute('aria-pressed',String(viewing))
     }
@@ -579,7 +587,11 @@ export function landingHUD(box, plan) {
     const vehicle =
       !viewing && roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + (bay >= 0 ? 1 : roadside))
     const staffed = park && s.surface?.site >= 0 && s.crew?.length === 4
-    if (stations.hidden === staffed) stations.hidden = !staffed
+    const visible=staffed || !!field
+    if (stations.hidden === visible) {
+      stations.hidden = !visible
+    }
+    stops.forEach(b=>{ if(b.hidden===staffed)b.hidden=!staffed })
     const coach = staffed && s.service?.find((v) => v.id === s.surface.site * 2 + 1)
     if (staffed)
       stops.forEach((b, index) => {
@@ -708,7 +720,9 @@ export function landingHUD(box, plan) {
     // as soon as this frame shows thrust in either direction, even if
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
-    let notice = viewing ? '厂区　·　' + visibleProcess(site) + '　·　7 返回舰船' : ''
+    let notice = roadside===8 && field ? siteLabel(field)+'　·　7 返回舰船'
+      : viewing ? '厂区　·　' + visibleProcess(site) + '　·　7 返回舰船'
+      : field ? siteLabel(field)+'　·　7 近看' : ''
     if (marshal && vehicle?.boards?.[bay]) {
       const clock = vehicle.boards[bay]
       const t = Math.ceil(Math.abs(clock) / 5)

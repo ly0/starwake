@@ -1,3 +1,4 @@
+import { directory, atBuilding, siteLabel } from './fieldnames.js'
 import { plantAt, visibleProcess } from './factorymark.js'
 import { district, padCode } from './landingnames.js'
 export { district, districts, padCode } from './landingnames.js'
@@ -107,6 +108,8 @@ export const count = (value = 0) => {
 }
 export function label(plan, k, mark) {
   if (k === 20) {
+    const site=atBuilding(plan.chart,mark)
+    if (site) return siteLabel(site)
     const fixed = coastMark(plan.chart, mark)
     if (fixed) return fixed.label || '近岸水域'
   }
@@ -226,14 +229,23 @@ export function embark(plan, k) {
   const c = plan.chart
   const solid = available(plan, 0)
   const pads = k < 3 && solid
+  const lots=directory(c)
+  const fields=k>=20 && k<20+lots.length
+  const entries=fields && lots.map((a,i)=>
+    `<button type="button" data-fix="${20+i}" class="da-way" aria-current="${k===20+i}">
+      ${icon('location',19)}<span><b>${esc(siteLabel(a))}</b>
+      <small>${a.afloat?'水上平台':'野外设施'}　${position(a.at,3)}</small></span>
+      <em>${range(a.h)}</em></button>`).join('')
   const title = solid ? '本地登陆舰' : '轨道勘测舰'
   const hover = { log: plan.log, target: k, at: c.home }
   return `<section class="da-docket"><div class="da-deckid"><small>${title}　/　S P – 2 6</small><h2>${vesselName}</h2><span>聚变矢量推进　·　32 m　·　不携带舰载武器</span></div>
  <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
- <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">${c.ports ? '勘察区' : '着陆区'}　03</button>` : ''}
- <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
+ <div class="da-tabs${lots.length ? ' da-has-lots' : ''}">${solid ? `<button data-air="ports" aria-current="${pads}">${c.ports ? '勘察区' : '着陆区'}　03</button>` : ''}
+ <button data-air="signals" aria-current="${!pads && !fields}">轨道信号　05</button>
+ ${lots.length ? '<button data-air="facilities" aria-current="'+fields+'">设施　'+lots.length+'</button>':''}</div>
  ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。' + (hasCloudSea(plan.chart) ? '按 B 打开镜头，F3 寻找风眼。' : '') + '返舰时交接遥测。</p>' : ''}
- <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ <div class="da-ports${fields?' da-lots':''}">${fields?entries:boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ ${fields ? '<p class="da-approach-note"><b>设施上空</b> 引导至上空悬停后按 <kbd>7</kbd> 观察。野外着陆请另选空地。</p>':''}
  ${pads ? '<p class="da-approach-note">' + (
     !hasLanding(c, k) ? '<b>野外勘察</b> 无地勤服务。找平地悬停，按 <kbd>F</kbd> 着陆。'
     : c.ports && !(c.ports.open & (1 << k)) ? '<b>限行港</b> 可进入野外，请避开港区。'
@@ -245,7 +257,7 @@ export function embark(plan, k) {
       ? '野外勘察无需许可。母舰仍在射程内，锁定时请接管母舰并跃迁离场。'
       : '受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。'}</p></div></div>
  ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
- <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
+ <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', fields ? '飞往设施' : pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
  </section>`
 }
 

@@ -39,6 +39,7 @@ type World struct {
 type sector struct {
 	biota             *biosphere
 	flightMap         *descentChart
+	parcels           *surfaceDistrict
 	fireDecks         map[int64]*fireDeck
 	patrols           []*guardWing
 	wallFlights       []*wallFlight
@@ -681,6 +682,7 @@ func (z *sector) remove(p *pilot) {
 	if len(z.pilots) == 1 {
 		z.biota = nil
 		z.flightMap = nil
+		z.parcels = nil
 		z.charging = nil
 	}
 	z.standDown(p)

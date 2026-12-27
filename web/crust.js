@@ -1357,6 +1357,10 @@ export function scatter(c, pos, r, visit) {
   const R = c.R,
     center = unitPoint(pos, R)
   const inside = (v) => nearSquared(center, ...v) <= r * r
+  if (c.chart.buildings) c.chart.buildings.forEach((site,i)=>{
+    if (inside(unitPoint(site.at,R)))
+      visit({at:site.at,kind:5,h:site.h,rise:24,width:16,salt:1000+i})
+  })
   const { sites, samples } = c.chart
   if (c.spring?.blocks?.length && nearSquared(center, ...c.spring.origin) <= (r + 180) ** 2)
     for (const rock of spillStones(c)) if (inside(rock.p)) visit(rock)

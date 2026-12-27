@@ -2935,6 +2935,33 @@
   align-items: center;
   gap: 5px;
 }
+#sw-landing .da-has-lots button {
+  padding-inline: 6px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+#sw-landing .da-lots {
+  position: relative;
+  min-height: 130px;
+  max-height: clamp(140px, 28vh, 305px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#sw-landing .da-works-map {
+  max-width: calc(100% - 18px);
+  flex-wrap: wrap;
+}
+#sw-landing .da-works-map select {
+  min-width: 86px;
+  max-width: clamp(110px, 18vw, 186px);
+  min-height: 34px;
+  padding: 4px 5px;
+  color: #c7fff5;
+  background: #123940;
+  border: 1px solid #54988a;
+  font: 13px system-ui;
+  border-radius: 2px;
+}
 #sw-landing .da-works-map button,
 #sw-landing .da-posts [data-air='factory'] {
   color: #9df3cf;
