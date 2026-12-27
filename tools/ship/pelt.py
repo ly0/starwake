@@ -55,6 +55,107 @@ def continuous(name, points, faces, step, target):
     return front, index
 
 
+def muscle_weights(points, triangles, rig, links, steps=960):
+    """Relax attachment to the moving shoulder and thigh over the joined hide."""
+    p = np.asarray(points, dtype=np.float64)
+    height = {name: point[1] for name, _, point in rig}
+    elbow = 0.5 * (height["leg0.1"] + height["leg2.1"])
+
+    def fade(a, b, x):
+        t = np.clip((x - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    # Preserve the muzzle, high collar and the contacts around each hoof.
+    # The joint layout and the two limb lengths differ between species.
+    y = p[:, 1] / elbow
+    band = fade(0.50, 0.94, y) * fade(1.82, 1.54, y) * fade(-2.32, -1.64, p[:, 2])
+    if "neck.3" in height:
+        # The long neck flexes down to the grass. Keep the attachment
+        # to the skull while diffusing across the top of the shoulders.
+        collar = fade(2.36, 3.06, p[:, 1]) * fade(-0.26, -0.95, p[:, 2])
+        crown = fade(5.24, 4.79, p[:, 1]) * fade(-3.0, -2.65, p[:, 2])
+        band = np.maximum(band, collar * crown)
+    active = np.flatnonzero(band > 0.001)
+
+    # On the thin triangles near a joint, equal neighbour weights pull
+    # the middle of a long edge away from the line between its endpoints.
+    # Use the two opposite cotangents for each edge of the closed mesh.
+    a, b, c = np.asarray(triangles, dtype=np.int64).T
+    u, v, w = (np.concatenate(triple) for triple in ((a, b, c), (b, c, a), (c, a, b)))
+    area = np.linalg.norm(np.cross(p[b] - p[a], p[c] - p[a]), axis=1)
+    assert np.all(area > 0)
+    cot = np.einsum("ij,ij->i", p[u] - p[w], p[v] - p[w]) / np.tile(area, 3)
+    key = np.concatenate([u, v]) * len(p) + np.concatenate([v, u])
+    order = np.argsort(key)
+    pair = key[order].reshape(-1, 2)
+    assert np.all(pair[:, 0] == pair[:, 1])
+    i, j = np.divmod(pair[:, 0], len(p))
+    degree = np.bincount(i)
+    slot = np.arange(len(i)) - np.repeat(np.cumsum(degree) - degree, degree)
+    neighbours = np.zeros((len(p), degree.max()), dtype=np.int32)
+    weights = np.zeros_like(neighbours, dtype=np.float64)
+    neighbours[i, slot] = j
+    weights[i, slot] = np.tile(cot, 2)[order].reshape(-1, 2).sum(axis=1)
+    neighbours, weights = neighbours[active], weights[active]
+    weights /= weights.sum(axis=1, keepdims=True)
+
+    # Offline diffusion. The underlying faces, pigment, rig and run-time
+    # vertex format stay fixed. Clamp negative lobes at obtuse corners.
+    used = np.flatnonzero(links[neighbours].max(axis=(0, 1)) > 0)
+    values = links[:, used].copy(order="C")
+    take = 0.60 * band[active, None]
+    for _ in range(steps):
+        mean = np.einsum("ij,ijk->ik", weights, values[neighbours])
+        result = (1 - take) * values[active] + take * mean
+        np.maximum(result, 0, out=result)
+        values[active] = result / result.sum(axis=1, keepdims=True)
+
+    # As the knee flexes the flank stays anchored to the torso. Return
+    # most of the lower limb's pull to the chest or haunch and the rest
+    # to the shoulder or thigh. Avoid dragging the belly across the
+    # midline when the two feet are moving in opposite directions.
+    reduced = values[active]
+    names = {rig[j][0]: i for i, j in enumerate(used)}
+    height_ratio = y[active]
+    upper = 0.8 * fade(0.58, 1.12, height_ratio)
+    inner = 0.84 * fade(0.53, 0.91, height_ratio)
+    for i in range(4):
+        start = names[f"leg{i}.0"]
+        knee = names[f"leg{i}.1"]
+        anchor = names["heart" if i < 2 else "haunch"]
+        pull = reduced[:, knee] * upper
+        reduced[:, knee] -= pull
+        reduced[:, start] += 0.33 * pull
+        reduced[:, anchor] += 0.67 * pull
+        lateral = p[active, 0] * (1 if i % 2 else -1)
+        centre = inner * fade(0.406, 0.04, lateral)
+        for joint in (start, knee):
+            return_to_body = reduced[:, joint] * centre
+            reduced[:, joint] -= return_to_body
+            reduced[:, anchor] += return_to_body
+
+    # Fade through zero where the fourth and fifth joints trade places.
+    # Dropping only the fifth link would leave a ridge under the skin.
+    cutoff = np.partition(reduced, -5, axis=1)[:, -5, None]
+    reduced = np.maximum(0, reduced - cutoff)
+    sums = reduced.sum(axis=1, keepdims=True)
+    assert np.all(sums > 0)
+    links[np.ix_(active, used)] = reduced / sums
+
+    if "withers" in height:
+        # The short wrist meets the paw at a wide angle. Weight the
+        # joined coat by height through that bend. The separate palm,
+        # claws and toe pads still travel rigidly with the foot.
+        joints = {name: i for i, (name, _, _) in enumerate(rig)}
+        for i in range(4):
+            wrist = joints[f"leg{i}.2"]
+            heel = joints[f"leg{i}.3"]
+            tuft = (p[:, 1] < 0.62) & (links[:, wrist] + links[:, heel] > 0.999)
+            blend = fade(0.17, 0.53, p[tuft, 1])
+            links[tuft, wrist] = blend
+            links[tuft, heel] = 1 - blend
+
+
 def transfer(points, faces, tags, rig, front, index):
     # Project from the old lofts, then diffuse over the new connected
     # surface. The links are averaged in joint space, not by index.
@@ -83,6 +184,7 @@ def transfer(points, faces, tags, rig, front, index):
         near = np.zeros_like(table)
         np.add.at(near, a, table[b])
         table += (near / degree - table) * mask
+    muscle_weights(front, edges, rig, table[:, 9:])
     for row in table:
         ids = np.argsort(-row[9:], kind="stable")[:4]
         weights = [(int(k), float(row[9 + k])) for k in ids if row[9 + k] > 0.0001]
