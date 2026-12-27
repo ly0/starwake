@@ -1,6 +1,7 @@
 import { remnantSeed } from './stoneform.js'
 import { riverCode } from './riffle.js'
 import { parentHeight, parentMask } from './pasture.js'
+import { hasLanding } from './geodesy.js'
 import { service } from './yardroads.js'
 import { plantingFrame } from './planting.js'
 import { treeSeed, groveCode } from './greenwood.js'
@@ -290,7 +291,8 @@ export function vergeCache(c, origin, rings = vergeRings, relative = true, close
   const rows = Math.ceil((Math.PI * radius) / inc),
     step = Math.PI / rows
   const half = Math.ceil(r / (step * radius)) + 2
-  const pads = c.chart.sites.map((v) => ({ pos: localPoint(frame, radius, v.at, v.h), axis: basis(v.at) }))
+  const pads = c.chart.sites.flatMap((v,i) => hasLanding(c.chart,i)
+    ? [{pos:localPoint(frame,radius,v.at,v.h),axis:basis(v.at)}] : [])
   // The second pass uses 4 m posts. The outermost portrait retires
   // at 204 m, ahead of the next split at 236 m. Both grids share the
   // cell's original samples, including the diagonal at its boundary.

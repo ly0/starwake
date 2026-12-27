@@ -1,3 +1,4 @@
+import { hasLanding } from './geodesy.js'
 // Shared physical model with downrange.go. Positions use metres in a
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
@@ -1019,7 +1020,8 @@ export class Crust {
   }
   levelXYZ(x, y, z) {
     for (let i = 0; i < 3; i++)
-      if (nearSquared(this.pads[i], x, y, z) <= padRadius * padRadius) return this.chart.sites[i].h + deckRise
+      if (hasLanding(this.chart, i) && nearSquared(this.pads[i], x, y, z) <= padRadius * padRadius)
+        return this.chart.sites[i].h + deckRise
     const hit = { water: 0 }
     const h = this.height(x, y, z, 0, hit)
     return this.liquid ? max(h, hit.water) : h
@@ -1366,7 +1368,7 @@ export function scatter(c, pos, r, visit) {
     if (inside(q)) visit({ ...samples[i], kind: 4, rise: 21, width: 13, salt: (c.seed + i) >>> 0 })
   }
   for (const [i, q] of c.pads.entries()) {
-    if (nearSquared(center, ...q) > (r + 128) ** 2) continue
+    if (!hasLanding(c.chart, i) || nearSquared(center, ...q) > (r + 128) ** 2) continue
     const spec = [
       [-76, 38, 55, 18],
       [74, 42, 26, 19],

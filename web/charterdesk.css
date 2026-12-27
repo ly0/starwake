@@ -3263,3 +3263,82 @@
  .mf-site small {grid-column:1/-1;text-align:left}
  .mf-rig {padding-inline:4px}
 }
+
+/* Landing sites share the active planet and chart scale with industry. */
+.ct-landscroll .ct-orbit-card,
+.ct-landscroll .ct-site-order {
+  padding: 9px 12px;
+}
+.ct-landscroll :is(.ct-orbit-card, .ct-site-order) .ct-pair {
+  min-height: 24px;
+  padding-block: 1px;
+}
+.ct-orbit-card .ct-pair button {
+  padding-left: 0;
+}
+.ct-landing-grid {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0;
+}
+.ct-landing-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 5px 10px;
+  text-align: left;
+  background: #0a1722;
+  color: #d7e9f3;
+  border: 1px solid var(--ct-rule);
+  border-left: 2px solid #587083;
+  cursor: pointer;
+}
+.ct-landing-row:hover, .ct-landing-row:focus-visible {
+  border-color: #a9d8ef;
+}
+.ct-landing-row[aria-pressed="true"] {
+  border-left-color: #79edff;
+  background: linear-gradient(100deg, #174355, #102130);
+}
+.ct-landing-row > span:first-child {
+  font: 13px ui-monospace, monospace;
+  letter-spacing: 0.5px;
+  color: var(--ct-ice);
+}
+.ct-landing-row small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.35;
+  color: var(--ct-soft);
+  font-variant-numeric: tabular-nums;
+}
+.ct-landing-row em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--ct-soft);
+}
+.ct-landing-row em[data-status="通航"] { color: #69e5c0 }
+.ct-landing-row em[data-status="施工"] { color: #ffcb77 }
+.ct-ground-hold {
+  min-height: 46px;
+  border: 1px solid #6d522e;
+  border-left: 2px solid #f1ba62;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  color: #ffcd81;
+  background: #3123199c;
+  line-height: 1.5;
+}
+.ct-ground-hold b, .ct-ground-hold span {
+  display: block;
+  font-size: 12px;
+}
+.ct-ground-hold span { color: #d6dce0 }
+.ct-ground-hold button { float: right; margin-left: 6px }
+@media(max-width: 500px) {
+  .ct-landing-row { padding: 7px; gap: 4px }
+  .ct-landing-row small { font-size: 10px }
+}

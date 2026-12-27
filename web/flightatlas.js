@@ -15,7 +15,6 @@ import {
   available,
   heading,
   label,
-  kindOf,
   badge,
   logged,
   position,
@@ -55,7 +54,7 @@ export function pageMap(plan, state, ground) {
  <div class="da-split">
   <section class="da-plates">
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
-   <section>${local ? action('portview', '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
+   <section>${local ? action('portview', plan.chart.ports ? '勘察区' : '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>

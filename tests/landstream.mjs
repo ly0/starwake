@@ -900,7 +900,7 @@ await game(
     assert.equal(coast.outside, 0)
     await p.evaluate(() => window.walk.dispose())
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
 // Same clock, camera and server track with prompt and delayed worker

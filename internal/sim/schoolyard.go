@@ -19,17 +19,18 @@ type Rehearsal struct {
 }
 
 type trainingStop struct {
-	Sector  int            `json:"sector"`
-	System  string         `json:"system"`
-	Guild   string         `json:"guild"`
-	Planet  int            `json:"planet"`
-	Hub     int64          `json:"hub"`
-	Fort    int64          `json:"fort,omitempty"`
-	Gate    int64          `json:"gate,omitempty"`
-	Light   int64          `json:"light,omitempty"`
-	Arrays  []int64        `json:"arrays,omitempty"`
-	Lab     *labAssignment `json:"lab,omitempty"`
-	Landing *surveyClass   `json:"landing,omitempty"`
+	Sector   int            `json:"sector"`
+	System   string         `json:"system"`
+	Guild    string         `json:"guild"`
+	Planet   int            `json:"planet"`
+	Hub      int64          `json:"hub"`
+	Fort     int64          `json:"fort,omitempty"`
+	Gate     int64          `json:"gate,omitempty"`
+	Light    int64          `json:"light,omitempty"`
+	Arrays   []int64        `json:"arrays,omitempty"`
+	Lab      *labAssignment `json:"lab,omitempty"`
+	Landing  *surveyClass   `json:"landing,omitempty"`
+	Approach int            `json:"approach,omitempty"`
 }
 
 type harborClass struct {
@@ -279,7 +280,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var radio, watch, mill bool
 	var lead int64
 	switch course {
-	case "cast", "contract", "relay":
+	case "frontier", "cast", "contract", "relay":
 	case "dew", "cordon":
 	case "cask":
 		lead = labLead
@@ -303,6 +304,14 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	r := &harborClass{World: New(), now: time.Now().Unix() - anchorWeek - 10*sovDay - lead - 3, syllabus: Rehearsal{Course: course}}
 	r.World.now = func() int64 { return r.now }
 	r.World.millis = func() int64 { return r.now * 1000 }
+	if course == "frontier" {
+		if err := r.pioneer(); err != nil {
+			return Rehearsal{}, err
+		}
+		return r.packClass()
+	}
+	// The course is generated into its own sealed, disposable universe.
+	r.hub.SurveySchool = true
 	if err := r.organize(); err != nil {
 		return Rehearsal{}, err
 	}
@@ -375,6 +384,12 @@ func NewRehearsal(course string) (Rehearsal, error) {
 		r.now += 305
 		r.hub.radioStatus(p.sector, r.now)
 	}
+	return r.packClass()
+}
+
+func (r *harborClass) packClass() (Rehearsal, error) {
+	chapter := &r.syllabus
+	course := chapter.Course
 	for range 6 {
 		r.Tick(nil)
 	}

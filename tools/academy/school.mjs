@@ -394,6 +394,18 @@ const courses = [
       '两组信号都已收录后点「返舰」，等勘测舰回到母舰。',
     ],
   ],
+  [
+    'frontier',
+    '珊瑚岬第一站',
+    '开拓',
+    '2–4 分钟',
+    '潮汐开拓社刚接通曙光 III 的轨道海关。你带着三座海洋指挥中心抵达，一座就能建起第一处公共港。',
+    [
+      '在「行星生产」的「登陆站」选择 A-01 珊瑚岬，点「部署 A-01」并确认投放。',
+      '等 60 秒通航，点「任务面板」进入飞行准备，确认 A-01 标为「军团登陆站」。',
+      '点「引导进近」，等登陆舰悬停后按 F，第一次正式停靠珊瑚岬。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

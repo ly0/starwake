@@ -170,6 +170,9 @@ func (c *descentChart) apron(at globePoint, h float64, frame uint64) []serviceVe
 	}
 	center := at.up().mul(c.Radius)
 	for site, v := range c.pads {
+		if !c.station(site) {
+			continue
+		}
 		d := center.sub(v)
 		if d.dot(d) > 2400*2400 {
 			continue

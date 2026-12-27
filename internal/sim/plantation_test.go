@@ -59,10 +59,11 @@ func TestLandCycleRange(t *testing.T) {
 	}
 }
 func TestLandTerminal(t *testing.T) {
-	w := New()
-	clock := justiceClock(w)
-	p := slotPilot(t, w, "tenant", 0, 0)
+	w, officer, clock := fleetOwner(t)
 	planet := 2
+	x := customsLanding(t, w, officer, clock, planet)
+	openLanding(t, w, officer, clock, x, 0)
+	p := slotPilot(t, w, "tenant", 0, 0)
 	kind := climate(0, planet)
 	center := matchCenter(kind)
 	r := workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}

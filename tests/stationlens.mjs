@@ -126,7 +126,7 @@ export async function checkStationLens(chart, views, sector, way, port, controls
       assert.deepEqual(errors, [])
     },
     {
-      states: [{ Sector: sector, Orbit: way, X: 1, Y: 0, Z: 0 }],
+      school: true, states: [{ Sector: sector, Orbit: way, X: 1, Y: 0, Z: 0 }],
       serverBinary: process.env.SW_SYSTEM_SERVER,
     },
   )

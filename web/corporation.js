@@ -361,7 +361,8 @@ export function guildAction(op, d, { s, v, update, confirm, commit, toast }) {
     if (rank(s) === 3 && (s.social.roll.total > 1 || g.bank > 0))
       return toast('请移交团长，或先清空金库和其他成员。')
     if (rank(s) === 3 && s.social.premises?.length) return toast('请先回收军团名下的建筑。')
-    risky(rank(s) === 3 ? '解散军团' : '退出军团', '你将离开「' + g.name + '」。', 'leave')
+    risky(rank(s) === 3 ? '解散军团' : '退出军团', '你将离开「' + g.name + '」。' +
+      (rank(s) === 3 ? '名下的行星登陆站将转为中立托管。' : ''), 'leave')
   }
   if (op === 'kick') risky('移除成员', '确定移除 ' + name + ' ？', 'kick', { target: d.id })
   if (op === 'changeRank')

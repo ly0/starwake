@@ -5,7 +5,14 @@ import { join } from 'node:path'
 // Seed one disposable legacy checkpoint to exercise migration as well as
 // distant locations. No runtime debug endpoints or credentials on disk.
 // Optional stable public pilot ids reproduce a particular approach lane.
-export async function fixtures(dir, states, pilotIds = [], pilotNames = [], universe) {
+export async function fixtures(dir, states, pilotIds = [], pilotNames = [], universe, school = false) {
+  // Flight school runs in a separate, sealed world with working pads.
+  // Ordinary migration and production fixtures never inherit this flag.
+  if (school) {
+    if (universe) throw Error('Use the supplied universe or a flight school fixture')
+    universe = { surveySchool: true }
+    states ??= [{}]
+  }
   if (!states?.length) return []
   await mkdir(dir, { mode: 0o700 })
   const tokens = states.map(() => randomBytes(32).toString('base64url'))
@@ -15,7 +22,7 @@ export async function fixtures(dir, states, pilotIds = [], pilotNames = [], univ
       hash: createHash('sha256').update(tokens[index]).digest('hex'),
       id: pilotIds[index] ?? 'u' + randomBytes(8).toString('hex'),
       name: pilotNames[index] ?? '试航员-' + (index + 1),
-      state: universe?state:{
+      state: universe && !school ? state : {
         Version: 1,
         Sector: 0,
         X: 0,

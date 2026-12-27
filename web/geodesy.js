@@ -2,6 +2,10 @@
 // right-handed planet frame, plus geodetic lat/lon angles in radians.
 // Chunks use an orthonormal tangent at their origin, never flat chart km.
 const { sin, cos, atan2, PI, min, max } = Math
+// Legacy survey exercises have all their teaching ports. A live chart
+// carries explicit bits so that an empty district stays ordinary terrain.
+export const hasLanding = (chart, i) =>
+  i >= 0 && i < 3 && (!chart.ports || !!(chart.ports.built & (1 << i)))
 export const tau = PI * 2
 export const flightLevel = 240000
 export const deckRise = 4.4,

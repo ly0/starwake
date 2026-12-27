@@ -156,7 +156,7 @@ await game(
     })
     assert.deepEqual(errors, [])
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
 // Use a separate set of instruments. A short wait must not flash a notice.

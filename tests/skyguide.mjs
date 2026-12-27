@@ -117,7 +117,7 @@ await game(
     assert.deepEqual(errors, [])
     console.log('PASS celestial camera, keyboard, headings, release, five dimensions')
   },
-  { states: [{ Sector: world, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: world, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
 async function sweep() {

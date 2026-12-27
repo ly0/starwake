@@ -1,3 +1,4 @@
+import { hasLanding } from './geodesy.js'
 import { waterAnalyzer } from './polarizer.js'
 import { apparentShelf } from './waterlens.js'
 import { swimmers } from './swimwake.js'
@@ -64,6 +65,7 @@ uniform mat3 stationAxes;
 varying vec2 pathXZ;
 `
 const common = `
+uniform float staffedApron;
 uniform float formerWeight;
 varying vec3 formerPlace;
 varying vec4 bed;
@@ -600,7 +602,7 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
     #endif
   }
   float pavement=0.;
-  if(dot(pathXZ,pathXZ)<14920.){
+  if(staffedApron>.5 && dot(pathXZ,pathXZ)<14920.){
      // The ground crews can walk from the elevator to the dock, lab,
      // relay and tank farm. All service paint lies flat on the usable
      // level apron, so it never creates an unmodelled obstruction.
@@ -865,7 +867,7 @@ function bedMaterial(shared) {
       .replace(
         '#include <emissivemap_fragment>',
         `
-          if(dot(pathXZ,pathXZ)<14400. && daylight.y<.372){
+          if(staffedApron>.5 && dot(pathXZ,pathXZ)<14400. && daylight.y<.372){
              float night=1.-smoothstep(-.238,.372,daylight.y);
              totalEmissiveRadiance+=nightApron(pathXZ)*soilColor.albedo*night*(1.-survey);
           }
@@ -1365,6 +1367,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     projectedContact: { value: false },
     shadeStrength: { value: 0 },
     stationCenter: { value: new T.Vector3() },
+    staffedApron: { value: 0 },
     stationAxes: { value: new T.Matrix3() },
     stoneAxes: { value: new T.Matrix3() },
     formerAxes: { value: new T.Matrix3() },
@@ -1443,6 +1446,8 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       }
       const site = siteAt(at)
       const port = c.chart.sites[site]
+      // The cliffs still use the same local survey frame when there is no road.
+      shared.staffedApron.value = hasLanding(c.chart, site) ? 1 : 0
       coast?.select(site)
       if (port) {
         if (alpine) {

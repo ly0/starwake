@@ -68,6 +68,7 @@ type nearbyShip struct {
 	groundTrack
 }
 type descentView struct {
+	Ports *landingPermit `json:"ports,omitempty"`
 	landerState
 	Traffic []nearbyShip     `json:"traffic,omitempty"`
 	Riders  []traveller      `json:"riders,omitempty"`
@@ -76,6 +77,7 @@ type descentView struct {
 	Life    []wildTrack      `json:"life,omitempty"`
 }
 type nearFlight struct {
+	construction bool
 	landerState
 	world                            *descentChart
 	keys                             int
@@ -141,7 +143,9 @@ func (e *nearFlight) target(slot int, b *biosphere) (fieldPoint, bool) {
 		return fieldPoint{}, false
 	case slot < signalSlot:
 		v := c.Sites[slot]
-		v.H += deckRise
+		if c.station(slot) {
+			v.H += deckRise
+		}
 		return v, true
 	case slot < trackSlot:
 		v := c.Samples[slot-coreSlot]
@@ -412,6 +416,7 @@ func (z *sector) publicAir(p *pilot) *descentView {
 	}
 	v := &descentView{landerState: e.landerState, Traffic: z.landingTraffic(e)}
 	if e.world != nil && z.world != nil {
+		v.Ports = e.world.Ports
 		v.Service = e.world.apron(e.At, e.Height, z.world.frame)
 		v.Crew = marshals(v.Service)
 		v.Riders = e.world.passengers(v.Service, z.world.frame)

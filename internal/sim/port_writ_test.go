@@ -73,6 +73,10 @@ func orbitalTrial(t *testing.T, w *World, tm *int64, arm ...bool) *claimTrial {
 			}
 			x := authorizeYard(t, w, p, orbitalLift, workRequest{Action: "yardDeploy", Mode: "public", Planet: i, Aim: fmt.Sprintf("%s · %02d", alias, i), Profile: a.f.ID, ProfileRevision: a.f.Revision, Price: 9})
 			if i <= 2 {
+				if stationWorld(realm, i) {
+					*tm = max(*tm, x.Finish, x.Ready)
+					openLanding(t, w, p, tm, x, 0)
+				}
 				c := matchCenter(climate(realm, i))
 				acquire(t, w, p, c, 1)
 				doDeck(t, w, p, c, workRequest{Action: "piStart", Sector: realm, Planet: i, X: 5400, Y: 4200})

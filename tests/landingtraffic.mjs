@@ -274,6 +274,7 @@ await game(
     console.log('PASS shared arrival, mutual transponders, protected pad, release, separate log')
   },
   {
+    school: true,
     states: [
       { Orbit: way, X: 0, Z: 1 },
       { Orbit: way, X: 19, Z: 23 },

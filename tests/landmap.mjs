@@ -234,5 +234,5 @@ await game(
     await p.evaluate(() => compareMap.end())
     console.log('PASS map prefetch, immediate drag, delayed return, projections and wheel')
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

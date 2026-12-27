@@ -13,6 +13,8 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	SurveySchool bool                        `json:"surveySchool,omitempty"`
+	Districts    map[int]*planetDistrict     `json:"districts,omitempty"`
 	ReactionLog  reactionLedger              `json:"reactionLog,omitempty"`
 	PrismBank    map[int64]prismDeposit      `json:"refractions,omitempty"`
 	Probes       map[int64]freeProbe         `json:"probes,omitempty"`
@@ -131,6 +133,9 @@ func (l *ledger) validate(known map[string]string) error {
 		return errors.New("invalid world sequence")
 	}
 	if err := l.Network.validate(known); err != nil {
+		return err
+	}
+	if err := l.validateDistricts(); err != nil {
 		return err
 	}
 	if err := l.validatePermissions(known); err != nil {
@@ -283,6 +288,7 @@ func (w *World) Restore(shared json.RawMessage, known map[string]string) error {
 	l.upgradeBatteries()
 	l.berthWings(w.now())
 	l.FleetEdition = fleetEdition
+	l.freezeLegacyLand(w.now())
 	w.hub.ledger = l
 	w.hub.optics = nil
 	w.hub.opSlots, w.hub.opPrune, w.hub.opRegions = nil, 0, nil
@@ -374,6 +380,7 @@ func (h *clearingHouse) frozen() ledger {
 	l.Awards = maps.Clone(l.Awards)
 	l.Airwaves = maps.Clone(l.Airwaves)
 	l.Yards = maps.Clone(l.Yards)
+	l.Districts = maps.Clone(l.Districts)
 	l.Safety = maps.Clone(l.Safety)
 	l.PrismBank = maps.Clone(l.PrismBank)
 	l.Packages = maps.Clone(l.Packages)

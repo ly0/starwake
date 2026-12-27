@@ -106,12 +106,15 @@ func (c *colony) advance(now int64) {
 		c.commission(when)
 	}
 }
-func (m *markets) advanceLands(id string, now int64) {
+func (h *clearingHouse) advanceLands(id string, now int64) {
+	m := &h.Markets
 	a := m.Investors[id]
 	for _, c := range a.farms() {
-		if c.needsTime(now) {
-			fresh := c.copy()
-			fresh.advance(now)
+		if c.needsTime(now) || c.Suspended != 0 && h.landOpen(c.Sector, c.Planet, now) {
+			fresh := h.settleLand(c, now)
+			if fresh == c {
+				continue
+			}
 			a = m.account(id)
 			a.putLand(c, fresh)
 		}
@@ -133,7 +136,7 @@ func (a *holding) landsValid() bool {
 		return false
 	}
 	for _, c := range a.Lands {
-		if c == nil || !planetOK(c.Sector, c.Planet) || climate(c.Sector, c.Planet) == 9 || a.fieldAt(c.Sector, c.Planet) != c || c.Level < 0 || c.Level > 5 || c.Serial < 1 || c.Serial > 1<<30 || len(c.Pins) < 1 || len(c.Pins) > 95 || len(c.Routes) > 192 || len(c.Links) > 160 || c.Pins[0].Kind != "center" || c.Pins[0].ID != 1 || !c.Office.planetary(35000) || c.Dispatch < 0 || c.Dispatch > 1<<52 || c.Express < 0 || c.Express > 1<<52 || len(c.Launches) > 48 {
+		if c == nil || !planetOK(c.Sector, c.Planet) || climate(c.Sector, c.Planet) == 9 || a.fieldAt(c.Sector, c.Planet) != c || c.Suspended < 0 || c.Suspended > 1<<52 || c.Level < 0 || c.Level > 5 || c.Serial < 1 || c.Serial > 1<<30 || len(c.Pins) < 1 || len(c.Pins) > 95 || len(c.Routes) > 192 || len(c.Links) > 160 || c.Pins[0].Kind != "center" || c.Pins[0].ID != 1 || !c.Office.planetary(35000) || c.Dispatch < 0 || c.Dispatch > 1<<52 || c.Express < 0 || c.Express > 1<<52 || len(c.Launches) > 48 {
 			return false
 		}
 		keys := landMaterials(c.Sector, c.Planet)

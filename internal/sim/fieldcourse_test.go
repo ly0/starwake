@@ -31,6 +31,7 @@ func TestDescentEntireSurvey(t *testing.T) {
 	for _, index := range []int{1, 3, 5, 7, 10, 11} {
 		t.Run(string(rune('A'+index)), func(t *testing.T) {
 			w := New()
+			w.hub.SurveySchool = true // Full survey course with all three teaching ports.
 			p := aboveOrbit(t, w, "traveller", index)
 			order := flightCmd(p, "launch", 0)
 			order.Slot = 3

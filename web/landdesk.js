@@ -40,6 +40,7 @@ import {
 import { badge, plate } from './batchcard.js'
 import { realmOf, seaName, outerDigits, reachKind, outerNo } from './reach.js'
 import { orbitOf } from './astrometry.js'
+import { portList, locateStation, openForWork } from './landports.js'
 import { landMap, strongest, drawHeads, density } from './landplot.js'
 import { exitPath } from './signalroom.js'
 const here = (s) => realmOf(s.scene.sector.id, orbitOf(s))
@@ -70,7 +71,8 @@ const rights = (s, q) => (q.here !== q.sector ? '需要前往殖民地所在星�
 function defaultView(s, v, q) {
   const pin = located(q, v.pin) || q.colony?.pins[0]
   const pos = v.place || pin?.point || [5000, 5000]
-  const landTab = v.landTab || 'control'
+  const landTab = v.landTab === 'ports' && !q.district ? 'control' : v.landTab || 'control'
+  if (landTab === 'ports' && !v.mapAnchor && !v.mapZoom) locateStation(v, q, v.districtSlot || 0)
   const cnt = pin ? number(v, 'heads' + pin.id, pin.heads?.length || 2, 1, 10) : 0
   const heads =
     pin?.kind === 'ecu' && landTab === 'control'
@@ -201,7 +203,7 @@ function sites(s, v, b, q) {
     : []
   return `<div class="ct-card">
  ${title('名下殖民地', (q.lands || []).length + ' / ' + q.capacity)}
- ${(q.lands || []).map((l) => pair(tab('landPick', zone(l.sector, l.planet), { i: l.sector, j: l.planet }, 'small text'), l.pins.length - 1 + ' 座设施 · ' + l.pins.filter((x) => x.next).length + ' 运行')).join('') || note('尚未部署指挥中心。')}
+ ${(q.lands || []).map((l) => pair(tab('landPick', zone(l.sector, l.planet), { i: l.sector, j: l.planet }, 'small text'), l.pins.length - 1 + ' 座设施 · ' + l.pins.filter((x) => x.next && !l.suspended).length + (l.suspended ? ' 运行 · 停产' : ' 运行'))).join('') || note('尚未部署指挥中心。')}
  ${pads(tab('landPick', '本地星系', { i: q.here, j: homeNo(s) }), jump('course', '跨行星统筹', { course: 55 }), jump('course', '遥感', { course: 58 }))}
  </div><div class="ct-card">
  ${title('远程测绘', '已知空间')}
@@ -259,7 +261,9 @@ function establish(s, v, b, q, m) {
   const current = q.here === q.sector
   const school = s.schools?.systems?.includes(q.sector)
   const cap = (q.lands || []).length >= q.capacity
-  const reason = !current
+  const reason = !openForWork(q, b)
+    ? '需先启用军团登陆站'
+    : !current
     ? '请到目标星系'
     : school
       ? '学区禁止设立殖民地'
@@ -269,8 +273,8 @@ function establish(s, v, b, q, m) {
           ? n
             ? ''
             : '请先购买对应的指挥中心'
-          : q.way !== orbitOf(s)
-            ? '请先抵达主轨道'
+          : q.way !== orbitOf(s) && !q.district?.overhead
+            ? '请先抵达行星轨道'
             : !(cargo || (s.self.class === 5 && rack))
               ? '请携带对应指挥中心'
               : ''
@@ -547,7 +551,8 @@ function duty(s, v, b, q, m) {
       { node: f.id, count: n },
       id,
       'small',
-      why || rights(s, q) || (loadOf(from, id) < n ? '库存不足' : ''),
+      (!openForWork(q, b) && act !== 'piCollect' ? '登陆站尚未通航' : why) || rights(s, q) ||
+        (loadOf(from, id) < n ? '库存不足' : ''),
     )
   const body = id
     ? `<div class="ct-card">${title('调拨', cubic(item(s, id).volume * n))}
@@ -594,11 +599,14 @@ export function render(s, v, b) {
   const m = defaultView(s, v, q)
   const scenes = {
     geo: '资源',
+    ...(q.district ? { ports: '登陆站' } : {}),
     control: q.colony ? '设施' : '部署',
     ...(q.colony ? { build: '建造', lines: '物流', customs: '进出口' } : {}),
   }
   const show =
-    m.tab === 'sites'
+    m.tab === 'ports'
+      ? portList(s, v, b, q)
+      : m.tab === 'sites'
       ? sites(s, v, b, q)
       : m.tab === 'geo'
         ? distribution(s, v, q)
@@ -618,7 +626,9 @@ export function render(s, v, b) {
   <div class="ct-rightland"><div class="ct-segments">${Object.entries(scenes)
     .map(([k, label]) => tab('landTab', label, { k }, m.tab === k ? 'selected' : ''))
     .join('')}</div>
-   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}" class="ct-landscroll">${show}</div>
+   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}" class="ct-landscroll">${!openForWork(q, b) && m.tab !== 'ports' && m.tab !== 'sites'
+      ? `<section class="ct-ground-hold">${tab('landTab', '查看登陆站', { k: 'ports' }, 'small')}<b>未通航</b><span>${q.colony ? '原有产线暂停，地表库存仍在' : '可勘察和野外着陆'}</span></section>`
+      : ''}${show}</div>
   </div></div>`
   )
 }
@@ -633,6 +643,7 @@ function pick(c, i, j) {
     fields: {},
     product: null,
     landTab: 'control',
+    districtSlot: 0,
     attach: '',
     drawn: null,
     mapAnchor: null,
@@ -662,7 +673,12 @@ export function action(cmd, x, c) {
   if (cmd === 'landPick') return pick(c, x.i, x.j)
   if (cmd === 'landNode') return focus(c, x.id)
   if (cmd === 'landLayer') return layer(c, x.id)
+  if (cmd === 'landDistrict' && q.district?.areas[x.slot]) {
+    locateStation(v, q, x.slot)
+    return refresh()
+  }
   if (cmd === 'landTab') {
+    if (x.k === 'ports' && q.district) locateStation(v, q, v.districtSlot || 0)
     v.landTab = x.k
     v.attach = ''
     if (x.k === 'build') {

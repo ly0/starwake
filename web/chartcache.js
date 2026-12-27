@@ -66,6 +66,21 @@ export function chartCache(c, renderer = chartGlass) {
     started,
     clock = 0
   let lastPrime
+  let activePads = c.chart.ports?.built
+  // A worker owns a structured clone of the chart. Retire readings and
+  // in-flight replies together when the surface gains an installation.
+  function syncPads() {
+    const next = c.chart.ports?.built
+    if (activePads === next || closed) return
+    activePads = next
+    for (const lane of [survey,preview]) {
+      lane.worker?.terminate()
+      lane.worker = lane.busy = null
+    }
+    for (const page of [...plates,...ports]) forget(page)
+    previous = current = lastPrime = null
+    ports.length = plates.length = nextPort = 0
+  }
   function forget(page) {
     if (page) glass?.forget(page)
   }
@@ -147,6 +162,7 @@ export function chartCache(c, renderer = chartGlass) {
     }
   }
   function draw(ctx, view, dpr, drag) {
+    syncPads()
     if (closed) return
     const now = performance.now()
     const local = view.mode === 'local'
@@ -182,6 +198,7 @@ export function chartCache(c, renderer = chartGlass) {
     // A landing pass normally has several seconds before the pilot needs
     // the local chart. Sample once near the final approach in a worker.
     prime(state) {
+      syncPads()
       if (closed || active || !c.solid || failed || typeof Worker === 'undefined') return
       // Keep a wider, inexpensive preview for each published landing
       // field. Launch at most one per state update, outside map gestures.

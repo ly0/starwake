@@ -1,3 +1,5 @@
+import { district, padCode } from './landingnames.js'
+export { district, districts, padCode } from './landingnames.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { hasCloudSea } from './cloudsea.js'
 import { windSkies } from './wadi.js'
@@ -5,7 +7,7 @@ import { trialSkies } from './rainfield.js'
 import { coastMark } from './coastfix.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { worlds } from './regions.js'
-import { rangeBearing } from './geodesy.js'
+import { rangeBearing, hasLanding } from './geodesy.js'
 export const phases = {
   depart: '脱离母舰',
   coast: '短距航行',
@@ -17,26 +19,6 @@ export const phases = {
   lift: '垂直起飞',
   climb: '升轨',
   board: '返舰交接',
-}
-export const districts = [
-  ['珊瑚岬', '暮潮礁', '羽鲸湾'],
-  [],
-  ['暗火盆地', '炽川地堑', '覆灰原'],
-  ['蓝脊冰架', '白夜谷', '星泉冰川'],
-  ['西陨坑', '静海台地', '重环山'],
-  ['赤盐盆地', '叠岩峡', '赭沙丘'],
-  [],
-  ['雾杉谷', '桦泉湖', '青羽岭'],
-]
-// Use the full address. The body's chart index is local to its system,
-// and a moon is a different district from its parent planet.
-const lyra = ['隔弦坑', '月弦谷', '七弦峰']
-export function district(chart, i) {
-  const list =
-    chart.sector === 1073 && chart.body === 12 && chart.moon && chart.terrain === 4
-      ? lyra
-      : districts[chart.terrain]
-  return list?.[i]
 }
 export const signals = ['晨侧磁尾', '高层粒子带', '星风采样阵', '晨昏交界', '远侧电离谱']
 export const species = [
@@ -122,7 +104,6 @@ export const count = (value = 0) => {
   for (; value; value &= value - 1) n++
   return n
 }
-export const padCode = (k) => 'ABC'[k] + '-0' + (k + 1)
 export function label(plan, k, mark) {
   if (k === 20) {
     const fixed = coastMark(plan.chart, mark)
@@ -146,6 +127,12 @@ export const badge = (k) =>
           : k === 19
             ? 'F 01'
             : 'FIX'
+export function approachName(plan, k) {
+  const c = plan.chart
+  if (k >= 3 || !c.ports) return kindOf(k)
+  if (!hasLanding(c, k)) return '野外勘察'
+  return c.ports.open & (1 << k) ? '军团登陆站' : '限行港'
+}
 export const kindOf = (k) =>
   k < 3
     ? '着陆区'
@@ -224,8 +211,11 @@ export function boardList(plan, s, filter = 'map') {
     const fixed = k < 3 && filter === 'ports',
       done = logged(bits, k)
     const d = pos && rangeBearing(s.at, pos, plan.chart.radius).range
-    const note = fixed ? position(pos, 2) : k >= 13 && k < 19 && !pos ? '待追踪' : range(d)
-    return `<button data-fix="${k}" class="da-way" aria-current="${s.target === k}" title="${kindOf(k)}　${position(pos)}">
+    const station = k < 3 && plan.chart.ports
+    const note = station
+      ? esc(approachName(plan, k) + (station.operators[k] ? ' · ' + station.operators[k] : ''))
+      : fixed ? position(pos, 2) : k >= 13 && k < 19 && !pos ? '待追踪' : range(d)
+    return `<button data-fix="${k}" class="da-way" aria-current="${s.target === k}" title="${approachName(plan, k)}　${position(pos)}">
     ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k, s.mark))}</b><small>${badge(k)}　${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
   }).join('')
 }
@@ -237,11 +227,15 @@ export function embark(plan, k) {
   const hover = { log: plan.log, target: k, at: c.home }
   return `<section class="da-docket"><div class="da-deckid"><small>${title}　/　S P – 2 6</small><h2>${vesselName}</h2><span>聚变矢量推进　·　32 m　·　不携带舰载武器</span></div>
  <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
- <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">着陆区　03</button>` : ''}
+ <div class="da-tabs">${solid ? `<button data-air="ports" aria-current="${pads}">${c.ports ? '勘察区' : '着陆区'}　03</button>` : ''}
  <button data-air="signals" aria-current="${!pads}">轨道信号　05</button></div>
  ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。' + (hasCloudSea(plan.chart) ? '按 B 打开镜头，F3 寻找风眼。' : '') + '返舰时交接遥测。</p>' : ''}
  <div class="da-ports">${boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
- ${pads ? '<p class="da-approach-note"><b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。</p>' : ''}
+ ${pads ? '<p class="da-approach-note">' + (
+    !hasLanding(c, k) ? '<b>野外勘察</b> 无地勤服务。找平地悬停，按 <kbd>F</kbd> 着陆。'
+    : c.ports && !(c.ports.open & (1 << k)) ? '<b>限行港</b> 可进入野外，请避开港区。'
+    : '<b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。'
+  ) + '</p>' : ''}
  <div class="da-caution">${icon('shield', 17)}<div><b>母舰将留在太空，仍可能遭受攻击</b><p>受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。</p></div></div>
  ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
  <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>

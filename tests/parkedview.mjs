@@ -81,5 +81,5 @@ await game(
     assert(await p.evaluate(() => probe.marks.every((phase) => phase === 'ground')))
     console.log('PASS parked view, lighting and takeoff', { gpu, air })
   },
-  { states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

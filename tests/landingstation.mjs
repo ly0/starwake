@@ -171,5 +171,5 @@ await game(
     assert.equal(await p.locator('#sw-landing[open]').count(), 0)
     console.log('PASS station orbit VI, two access routes, assisted landing, sample handoff')
   },
-  { states: [{ Sector: 1, Orbit: address, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: address, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

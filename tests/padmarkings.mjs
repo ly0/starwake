@@ -136,5 +136,5 @@ await game(
     assert.ok(field.farthest >= 18.2 && field.farthest <= 18.75)
     assert.ok(field.peak < 120 && field.cells < 16 && field.bright < 30)
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

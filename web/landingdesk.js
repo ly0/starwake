@@ -658,6 +658,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const prev = state
     track.record(d, performance.now())
     state = d
+    if (plan && d.ports) plan.chart.ports = d.ports
     // A hidden tab can keep receiving flight fixes while animation frames
     // are suspended. Only the workers need these positions. Leave the
     // playback cursor and view anchored at the last displayed frame.

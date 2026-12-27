@@ -1,6 +1,6 @@
 // The map is north-up in its own azimuthal plane. Each terminal and
 // shelter stays aligned to the landing site's east/south axes.
-import { basis, dot3, rangeBearing, saturate, smooth } from './geodesy.js'
+import { hasLanding, basis, dot3, rangeBearing, saturate, smooth } from './geodesy.js'
 import { service, serviceRoutes } from './yardroads.js'
 import { density, roofSide, roofs } from './roofprints.js'
 const { min, max, abs, floor, ceil, sin, cos, sqrt } = Math
@@ -157,7 +157,8 @@ function build(terrain, site) {
 let lastKind, section
 export function roofAt(c, point) {
   if (!c.chart?.sites) return 0
-  for (const place of c.chart.sites) {
+  for (const [site, place] of c.chart.sites.entries()) {
+    if (!hasLanding(c.chart,site)) continue
     const q = rangeBearing(place.at, point, c.R)
     if (q.range > 160 || q.range < 33.23) continue
     const x = floor(roofSide * 0.5 + sin(q.az) * q.range * density)
@@ -178,6 +179,7 @@ export function drawAirfields(c, dim, metres, pixels) {
   const axis = basis(point)
   const fade = 1 - smooth((metres - 3) / 5)
   for (const [site, place] of c.chart.sites.entries()) {
+    if (!hasLanding(c.chart,site)) continue
     const fix = rangeBearing(point, place.at, c.R)
     if (fix.range > sqrt(w * w + h * h) * 0.5 * metres + 161) continue
     const cx = w * 0.5 + (sin(fix.az) * fix.range) / metres - 0.5

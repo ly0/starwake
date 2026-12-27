@@ -118,5 +118,5 @@ await game(
     await snapshot('lunar')
     console.log('PASS moon free fix across longitudes, suborbital flight, lift and land')
   },
-  { states: [{ Orbit: way(address), X: 0, Z: 3 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Orbit: way(address), X: 0, Z: 3 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )

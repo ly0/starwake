@@ -70,6 +70,7 @@ func phaseBy(t *testing.T, w *World, p *pilot, phase string, ticks int) {
 }
 func TestDescentRevenue(t *testing.T) {
 	w := New()
+	w.hub.SurveySchool = true // Exercise the commissioned apron and its ground crew.
 	p := aboveOrbit(t, w, "wader", 7)
 	credits := p.Credits
 	id := p.ID
@@ -167,6 +168,7 @@ func TestDescentRevenue(t *testing.T) {
 }
 func TestDescentSharedOrbit(t *testing.T) {
 	w := New()
+	w.hub.SurveySchool = true // Exercise the commissioned apron and its ground crew.
 	a := aboveOrbit(t, w, "egret", 3)
 	b := aboveOrbit(t, w, "piper", 3)
 	f := rollOut(t, w, a)
@@ -287,6 +289,7 @@ func TestDescentEligibility(t *testing.T) {
 }
 func TestDescentFlightManual(t *testing.T) {
 	w := New()
+	w.hub.SurveySchool = true // Exercise the commissioned apron and its ground crew.
 	p := aboveOrbit(t, w, "geodesy", 5)
 	e := rollOut(t, w, p)
 	steps(w, 30)

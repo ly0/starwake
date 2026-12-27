@@ -71,6 +71,9 @@ func (z *sector) landingRadio(e *nearFlight) {
 	}
 	c := e.world
 	v := c.surveyLanding(e.At, e.Yaw)
+	if e.construction {
+		v.Block = "新登陆站启用 · 请先爬升至工地上空 100 米"
+	}
 	if z.fieldBusy(e) {
 		v.Block = "另一艘登陆舰占用着陆区"
 		v.Ceiling = max(v.Ceiling, v.Level+14)

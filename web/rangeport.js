@@ -1,3 +1,4 @@
+import { hasLanding } from './geodesy.js'
 import { frost } from './snowfall.js'
 import * as T from 'three'
 import { decode } from './keel.js'
@@ -397,7 +398,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     closed = false
   function closest(at, reach) {
     if (!at) return -1
-    return c.chart.sites.findIndex((v) => rangeBearing(at, v.at, c.R).range < reach)
+    return c.chart.sites.findIndex((v, i) => hasLanding(c.chart, i) && rangeBearing(at, v.at, c.R).range < reach)
   }
   function cancel() {
     if (!pending) return

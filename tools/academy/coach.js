@@ -360,10 +360,36 @@
     }
     return node?.open ? '监测台开启 · 提取配方' : '01 进料监测台 · 余 ' + (node?.tries ?? 0) + ' 次'
   }
+  const firstPort = course === 'frontier'
+  const dueKey = key + '-opening'
+  let opening = Number(sessionStorage.getItem(dueKey)) || 0
+  function frontierStatus() {
+    if (!opening) return '曙光 III · 选择 A-01'
+    const left = Math.ceil(opening - s.now())
+    if (left > 0) return '珊瑚岬施工中 · 余 ' + left + ' 秒'
+    const flight = s.self.descent
+    if (flight?.sector === home.sector && flight.way === home.approach && (flight.ports?.open & 1)) {
+      advance(2)
+      if (flight.log?.ports & 1) advance(3)
+    }
+    if (stage === 3) return '珊瑚岬已通航 · 首次着陆完成'
+    if (stage === 2) return 'A-01 · 等待悬停后按 F'
+    return '已通航 · 点「任务面板」进近'
+  }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
+    if (firstPort) {
+      if (!opening || opening > s.now())
+        return charter.access(panel, 'planet', { solar: home.sector, body: home.planet,
+          landTab: 'ports', districtSlot: 0, globe: 'off' })
+      if (!s.self.descent && !s.descent.active()) {
+        panel.close()
+        s.descent.open()
+      }
+      return
+    }
     if (landing) {
       if (!s.self.descent && !s.descent.active()) s.descent.open()
       return
@@ -437,6 +463,16 @@
   panel.message = (m) => {
     receive(m)
     if (m.type !== 'workshop' || !authenticated || s.id !== id) return
+    if (firstPort) {
+      const q = m.pages?.planet
+      const site = q?.district?.stations[0]
+      if (q?.sector === home.sector && q.planet === home.planet && site?.anchor === home.hub) {
+        opening = site.ready
+        sessionStorage.setItem(dueKey, String(opening))
+        advance(1)
+      }
+      return
+    }
     const y = m.pages?.stead
     if (course === 'retort') return assayDesk(m, y)
     if (apprentice) return surface(m, y)
@@ -517,6 +553,7 @@
     }
   }
   function status() {
+    if (firstPort) return frontierStatus()
     if (landing) return flightStatus()
     if (watch) return assayStatus()
     const q = s.scene.navigation,

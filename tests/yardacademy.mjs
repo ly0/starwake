@@ -126,12 +126,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 32)
+    assert.equal(await p.locator('#courses button').count(), 33)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      32,
+      33,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -229,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 32)
+      assert.equal(status.workshops, 33)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -283,6 +283,7 @@ try {
           'ringmoon',
           'cloudsea',
           'jetstream',
+          'frontier',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -474,7 +475,7 @@ try {
       await finish('silence', room)
     } else {
       const divert = process.argv.includes('--divert')
-      const keys = process.argv.slice(2).filter((x) => x !== '--divert' && !x.startsWith('--sky='))
+      const keys = process.argv.slice(2).filter((x) => x !== '--divert' && x !== '--source' && !x.startsWith('--sky='))
       const list = keys.length
         ? keys
         : [
@@ -499,6 +500,7 @@ try {
             'cask',
             'retort',
             ...fields.keys(),
+            'frontier',
             'salvage',
             'furnace',
           ]
@@ -507,6 +509,22 @@ try {
         await p.click('#guide')
         assert.equal(await p.locator('#walk li').count(), 3)
         await p.click('#back')
+        if (k === 'frontier') {
+          await f.waitForSelector('.ct-landing-row[aria-pressed=true]')
+          assert.equal(await f.locator('.ct-landing-row').count(), 3)
+          await sign(f, '部署 A-01', 'frontier-quote')
+          await state(1)
+          await p.waitForSelector('#metrics:text("已通航")', { timeout: 70000 })
+          await p.click('#panel')
+          await f.waitForSelector('#sw-landing.da-ready')
+          assert.match(await f.innerText('.da-prep [data-fix="0"]'), /军团登陆站/)
+          await f.click('#sw-landing [data-air=launch]:enabled')
+          await state(2)
+          await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 51000 })
+          await f.click('#sw-landing [data-air=gear]:visible')
+          await finish(k, room)
+          continue
+        }
         if (isFlight(k)) {
           const act = (key) => f.click('#sw-landing [data-air="' + key + '"]:visible')
           await act('close')

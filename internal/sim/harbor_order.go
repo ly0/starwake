@@ -144,7 +144,7 @@ func (z *sector) workbench(p *pilot, c Command, now int64, commit bool) []byte {
 	h.Lock()
 	defer h.Unlock()
 	h.Markets.expireParcels(p.ID, now)
-	h.Markets.advanceLands(p.ID, now)
+	h.advanceLands(p.ID, now)
 	req := workRequest{}
 	if c.Work != nil {
 		req = *c.Work
@@ -291,7 +291,7 @@ func (t *workTx) populate(c Command) {
 	if t.req.Page == "holds" {
 		v.Holds = t.bayLedger()
 	}
-	if t.req.Page == "planet" || strings.HasPrefix(t.req.Action, "pi") {
+	if t.req.Page == "planet" || strings.HasPrefix(t.req.Action, "pi") || t.req.Action == "buildLanding" {
 		t.mapPlanet()
 	}
 }
@@ -497,6 +497,9 @@ func (t *workTx) plan() string {
 			return t.fieldWork(t.bayPlan)
 		}
 		return t.bayPlan()
+	}
+	if r.Action == "buildLanding" {
+		return t.buildLanding()
 	}
 	if strings.HasPrefix(r.Action, "pi") {
 		return t.colonyPlan()

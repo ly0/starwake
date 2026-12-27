@@ -361,7 +361,7 @@ await game(
       { draws, bank },
     )
   },
-  { touch: true, states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { touch: true, school: true, states: [{ Orbit: way, X: 0, Z: 1 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
 // Test a separate HUD with an artificial ridge across the flight path.

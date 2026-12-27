@@ -17,6 +17,7 @@ import {
   count,
   fieldLocation,
   heading,
+  approachName,
   kindOf,
   label,
   logged,
@@ -641,7 +642,7 @@ export function landingHUD(box, plan) {
     put('label', s.recall ? '归还登陆舰' : label(plan, s.target, s.mark))
     put('distance', s.recall ? '' : range(s.distance))
     const outlook = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark)
-    put('type', s.recall ? '母舰会合' : outlook ? '观景航点' : badge(s.target) + '　' + kindOf(s.target))
+    put('type', s.recall ? '母舰会合' : outlook ? '观景航点' : badge(s.target) + '　' + approachName(plan, s.target))
     put(
       'bearing',
       s.recall

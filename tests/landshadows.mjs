@@ -91,7 +91,7 @@ await game(
     for (let i = 2; i < 6; i++) assert.ok(fade[i] < fade[i - 1])
     assert.ok(fade[3] > fade[0] * 0.25 && fade[3] < fade[0] * 0.75)
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
 
 async function shadows(chart) {

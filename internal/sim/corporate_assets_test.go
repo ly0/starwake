@@ -191,6 +191,7 @@ func TestCorporateCustomsIncome(t *testing.T) {
 	}
 	doDeck(t, w, officer, k, workRequest{Action: "yardComplete", Ticket: x.ID})
 	*now = w.hub.Yards[x.ID].Ready
+	openLanding(t, w, officer, now, x, 0)
 	center := matchCenter(climate(0, planet))
 	acquire(t, w, p, center, 1)
 	r := workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}

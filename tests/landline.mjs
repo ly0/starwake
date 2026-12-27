@@ -100,5 +100,5 @@ await game(
       'PASS planetary survey, deployment, upgrading, production, link upgrade, routing and holdings',
     )
   },
-  { states: [{ Docked: true, Credits: 1000000000 }] },
+  { school: true, states: [{ Docked: true, Credits: 1000000000 }] },
 )

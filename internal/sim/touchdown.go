@@ -218,7 +218,7 @@ func (c *descentChart) obstacles(pos globePoint, r float64, visit func(solidFeat
 		}
 	}
 	for i, q := range c.pads {
-		if d := center.sub(q); d.dot(d) > (r+128)*(r+128) {
+		if d := center.sub(q); !c.station(i) || d.dot(d) > (r+128)*(r+128) {
 			continue
 		}
 		b := c.Sites[i]
@@ -314,9 +314,15 @@ func (c *descentChart) surveyLanding(pos globePoint, yaw float64) contactSurvey 
 		return out
 	}
 	for i, b := range c.pads {
+		if !c.station(i) {
+			continue
+		}
 		d := v.sub(b).length()
 		if d <= padRadius-flightSpan {
 			out.Site = i
+			if !c.authorized(i) {
+				out.Block = "登陆站未授权靠港 · 请到港外寻找平地"
+			}
 			return out
 		}
 		if d <= padRadius+flightSpan {

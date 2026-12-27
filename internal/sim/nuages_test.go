@@ -79,6 +79,14 @@ func TestOuterColony(t *testing.T) {
 	denyDeck(t, w, p, center, r)
 	sounding(t, w, p, Command{Mode: "planet", Value: no}, true)
 	finishReach(t, w, p, mainLane(id, no))
+	if stationWorld(id, no) {
+		// This outer-world fixture has a settled port but no surviving
+		// orbital office. Its address must never alias the host star's.
+		denyDeck(t, w, p, center, r)
+		former := w.hub.next()
+		s := &landingStation{ID: w.hub.next(), Corporation: w.hub.Network.member(p.ID).ID, Anchor: former, Started: *clock - landingBuildSeconds, Ready: *clock}
+		w.hub.publishDistrict(&planetDistrict{Realm: id, Planet: no, Stations: [3]*landingStation{s}})
+	}
 	doDeck(t, w, p, center, r)
 	if len(p.Truss) != 0 || w.hub.Markets.Investors[p.ID].fieldAt(hostStar(id), no) != nil {
 		t.Fatal("host leak")

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>横屏点开三块舰桥仪表</h2><p>把三块舰桥仪表留在顶栏和舰船模块之间。</p></div>${linkArrow(guide('shortbridge-463'),'横屏走进舰桥')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>珊瑚岬的第一座登陆站</h2><p>在野外选好落点，给转运原料的舰船建一座港口。</p></div>${linkArrow(guide('landfall-464'),'在曙光 III 部署登陆站')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -58,7 +58,8 @@ func (t *workTx) mapPlanet() {
 	center := matchCenter(kind)
 	public := t.taxPolicy(id, no)
 	v.Pages["planet"] = map[string]any{
-		"sector": id, "planet": no, "climate": kind, "center": center, "resources": resources, "raw": raw, "field": detail,
+		"district": t.districtRead(id, no),
+		"sector":   id, "planet": no, "climate": kind, "center": center, "resources": resources, "raw": raw, "field": detail,
 		"radius": outerRadius(id, no), "worlds": outerSystem(id), "here": t.z.realm(), "way": mainLane(id, no), "name": realmName(id), "flux": planetFlux(id, no), "rack": p.Truss, "broken": shattered(id), "survey": can, "colony": c, "capacity": 1 + p.subject(55), "next": next, "usage": usage, "works": landWorks, "lands": t.a.farms(), "office": public,
 	}
 }
@@ -157,6 +158,9 @@ func (t *workTx) colonyPlan() string {
 	if farKind(t.z.info.Orbit) == abyss {
 		return "深渊内无法操作行星设施"
 	}
+	if !t.h.landOpen(id, no, t.now) && !orbitalPickup(r.Action) && r.Action != "piRemove" {
+		return "请先由军团在行星部署并启用登陆站"
+	}
 	old := t.a.fieldAt(id, no)
 	c := old.copy()
 	if c == nil && r.Action != "piStart" {
@@ -193,8 +197,8 @@ func (t *workTx) colonyPlan() string {
 			q.Charge = 250
 			q.Warning = "委托本星系驳船运送 1,000 m³ 指挥中心，含运输费 250 CR"
 		} else {
-			if t.z.info.Orbit != mainLane(id, no) || p.crossing() || p.Action == "slip" || p.Action == "spool" {
-				return "请到达行星轨道或停靠当地空间站"
+			if !t.overPlanet(id, no) || p.crossing() || p.Action == "slip" || p.Action == "spool" {
+				return "请到达该行星轨道或停靠当地空间站"
 			}
 			if p.Active == 5 && p.Truss[v.ID] > 0 {
 				q.Bulk = stockpile{v.ID: -1}
@@ -374,7 +378,9 @@ func (t *workTx) colonyPlan() string {
 		return why
 	}
 	q.Scale = b.Grid
-	c.commission(t.now)
+	if t.h.landOpen(id, no, t.now) {
+		c.commission(t.now)
+	}
 	test := holding{Lands: []*colony{c}}
 	if !test.landsValid() {
 		return "无法保存该地表布局，请调整设施或物流设置"

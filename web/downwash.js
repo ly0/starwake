@@ -1,3 +1,4 @@
+import { hasLanding } from './geodesy.js'
 // Project the four actual lift-fan axes. Scene x points east, z south.
 // The hull and all projected patches are in metres about this flight fix.
 // Do not attach spray to the camera or light up remote water through a bank.
@@ -45,7 +46,7 @@ function bed(c, s, x, z) {
     const p = unitPoint(at, c.R)
     loose = 1
     for (let i = 0; i < c.pads.length; i++) {
-      if (nearSquared(c.pads[i], ...p) > 113 * 113) continue
+      if (!hasLanding(c.chart, i) || nearSquared(c.pads[i], ...p) > 113 * 113) continue
       const frame = c.stoneAxes[i]
       if (service(dot3(frame.e, p), -dot3(frame.n, p))) loose = 0
       break
@@ -202,7 +203,7 @@ export function washGroup() {
       slot.key = q.key
       slot.time = t
       slot.at = q.at
-      const site = c.chart.sites.findIndex((v) => rangeBearing(q.at, v.at, c.R).range <= padRadius)
+      const site = c.chart.sites.findIndex((v, i) => hasLanding(c.chart, i) && rangeBearing(q.at, v.at, c.R).range <= padRadius)
       // The mesh is already offset from the local pilot's origin.
       slot.state = {
         at: state.at,

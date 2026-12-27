@@ -179,5 +179,5 @@ await game(
     await shot('handed', 300)
     console.log('PASS chrome approach, sensors, departure, landing, journal, resume, return')
   },
-  { serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, serverBinary: process.env.SW_SYSTEM_SERVER },
 )

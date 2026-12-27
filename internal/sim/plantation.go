@@ -42,17 +42,18 @@ type containerOrbit struct {
 	Until int64 `json:"until"`
 }
 type colony struct {
-	Sector   int               `json:"sector"`
-	Planet   int               `json:"planet"`
-	Level    int               `json:"level"`
-	Serial   int               `json:"serial"`
-	Pins     []installationPin `json:"pins"`
-	Links    []surfaceLink     `json:"links,omitempty"`
-	Routes   []surfaceLine     `json:"routes,omitempty"`
-	Launches []containerOrbit  `json:"launches,omitempty"`
-	Office   stockpile         `json:"office,omitempty"`
-	Dispatch int64             `json:"dispatch,omitempty"`
-	Express  int64             `json:"express,omitempty"`
+	Suspended int64             `json:"suspended,omitempty"`
+	Sector    int               `json:"sector"`
+	Planet    int               `json:"planet"`
+	Level     int               `json:"level"`
+	Serial    int               `json:"serial"`
+	Pins      []installationPin `json:"pins"`
+	Links     []surfaceLink     `json:"links,omitempty"`
+	Routes    []surfaceLine     `json:"routes,omitempty"`
+	Launches  []containerOrbit  `json:"launches,omitempty"`
+	Office    stockpile         `json:"office,omitempty"`
+	Dispatch  int64             `json:"dispatch,omitempty"`
+	Express   int64             `json:"express,omitempty"`
 }
 type pinCost struct {
 	Name  string `json:"name"`

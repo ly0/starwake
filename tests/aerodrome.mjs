@@ -102,6 +102,10 @@ for (const [chart] of await chartworld('terrainProof')) {
     const far = new Uint8ClampedArray(width * height * 4)
     const dim = { width, height, point, step: 0.72 }
     assert.equal(roofAt(c, point), 0)
+    const wilderness = Object.assign(Object.create(c), {chart:{...chart,ports:{built:0,open:0}}})
+    drawAirfields(wilderness, dim, .72, far)
+    assert(far.every(v=>v===0), 'an undeveloped coast has no roof tile')
+    assert.equal(roofAt(wilderness,offsetPoint(point,-76,38,c.R)),0)
     drawAirfields(c, dim, 9, far)
     mapObjects(c, dim, 9, far)
     assert(far.every((v) => v === 0))

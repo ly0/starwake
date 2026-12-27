@@ -65,7 +65,10 @@ func (z *sector) landingZone(p *pilot, c Command) (*descentChart, string) {
 	if z.flightMap == nil || z.flightMap.Body != b.Index || z.flightMap.Realm != b.Realm {
 		z.flightMap = flightChart(b)
 	}
-	return z.flightMap, ""
+	if e := p.nearFlight; e != nil && e.world != nil && e.world.key() == z.flightMap.key() {
+		return e.world, ""
+	}
+	return z.approachChart(z.flightMap, p.ID, z.world.now()), ""
 }
 func (z *sector) newDescent(p *pilot, c *descentChart, save *flightSave, now int64) {
 	if z.biota == nil && c.speciesSet() != 0 {
@@ -165,6 +168,9 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			}
 		}
 	} else if e != nil && e.Ref == c.Ref && p.sector+1 == c.Origin && z.info.Orbit == c.Item {
+		if c.Mode == "gear" {
+			z.syncStations(p, e, now)
+		}
 		problem = z.groundOrder(e, c)
 		if problem != "" {
 			e.say(problem)
@@ -359,6 +365,9 @@ func (z *sector) landingTick(p *pilot, frame uint64) {
 	}
 	e.guide(z.biota)
 	now := z.world.now()
+	if e.Tick%5 == 0 || e.Phase == "settle" {
+		z.syncStations(p, e, now)
+	}
 	switch e.Phase {
 	case "air", "orbit":
 		e.pilotage()

@@ -1,3 +1,4 @@
+import { surveyDots, nearestSite, locateStation } from './landports.js'
 import { stars, num, dots, limited } from './chartkit.js'
 import { worldPlate } from './worldplate.js'
 import { plate } from './skycontrol.js'
@@ -253,6 +254,7 @@ function terrain(el, c, q, model) {
     q.colony?.pins,
     q.colony?.links,
     q.colony?.routes,
+    model.tab === 'ports' ? [q.district, v.districtSlot, v.board.time >= q.district?.opened] : null,
     v.heat,
   ])
   if (!canvas) return
@@ -357,6 +359,7 @@ function terrain(el, c, q, model) {
     text(symbol[f.kind], x, y + 5, color, 'bold 13px system-ui', 'center')
     text('#' + f.id, x, y - 18, '#e2f4ff', '11px monospace', 'center')
   }
+  if (model.tab === 'ports' && q.district) surveyDots(canvas, q.district, v, project)
   const [x, y] = project(pos)
   ring(x, y, 6, '#fff0b344', '#fff6bd', 1.2)
   for (const dx of [-1, 1]) {
@@ -393,6 +396,13 @@ function terrain(el, c, q, model) {
     if (Math.hypot(x - a, y - b) > 7) {
       v.mapAnchor = back(w / 2 + a - x, h / 2 + b - y)
       return c.refresh()
+    }
+    if (model.tab === 'ports' && q.district) {
+      const i = nearestSite(q.district, project, x, y)
+      if (i >= 0) {
+        locateStation(v, q, i)
+        return c.refresh()
+      }
     }
     const hot = pins
       .map((f) => ({ f, d: Math.hypot(...project(f.point).map((k, i) => k - [x, y][i])) }))

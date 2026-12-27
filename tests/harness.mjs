@@ -13,7 +13,7 @@ import { join } from 'node:path'
 // Always run against a fresh server with isolated player profiles.
 export async function game(
   test,
-  { gpu = true, states, prepare, enroll, pilotIds, pilotNames, universe, serverBinary, touch = false } = {},
+  { gpu = true, states, prepare, enroll, pilotIds, pilotNames, universe, serverBinary, touch = false, school = false } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'starwake-check-'))
   let server, browser, base, tokens
@@ -191,7 +191,7 @@ export async function game(
   }
   try {
     if (!serverBinary) execFileSync('go', ['build', '-o', join(dir, 'server'), './cmd/server'])
-    tokens = await fixtures(join(dir, 'profiles'), states, pilotIds, pilotNames, universe)
+    tokens = await fixtures(join(dir, 'profiles'), states, pilotIds, pilotNames, universe, school)
     await run()
     browser = await chromium.launch({
       ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),

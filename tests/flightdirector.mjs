@@ -211,5 +211,5 @@ await game(
       'PASS Chrome hover checks, drag/click, hidden instruments, course preview, responsive readout and guided return',
     )
   },
-  { states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
 )
