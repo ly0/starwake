@@ -435,6 +435,19 @@ tips = [
 ]
 
 
+# Share the cambered cross section between the wing and the coverts.
+# Apply the offset before rounding the vertex to a Blender vector.
+def wing_skin(s, x, q, w, up=0, aft=0):
+    y, lo, hi, h = spline(spar, x)
+    return V(
+        (
+            x * s,
+            y + h * (w * (1.19 - 0.678 * q) + 0.291 - 0.549 * q * q) + up,
+            lo * (1 - q) + hi * q + aft,
+        )
+    )
+
+
 def wing(s):
     pitch = [0.426, 1.964, 3.554, 4.874]
     joints = []
@@ -457,16 +470,9 @@ def wing(s):
 
     def plane(t, a):
         x = 0.236 + 5.632 * t
-        y, lo, hi, h = spline(spar, x)
         q = 0.5 + 0.5 * cos(a)
         w = sin(a)
-        p = V(
-            (
-                x * s,
-                y + h * (w * (1.19 - 0.678 * q) + 0.291 - 0.549 * q * q),
-                lo * (1 - q) + hi * q,
-            )
-        )
+        p = wing_skin(s, x, q, w)
         cover = ease(0.532, 0.297, q) * ease(0.682, 2.473, x)
         tone = (
             (slate if w > 0 else shell)
@@ -601,8 +607,60 @@ def wing(s):
             roll=s * 0.163,
         )
 
+    return attach
 
-for s in (-1, 1):
-    wing(s)
+
+# The marginal coverts continue around the rounded leading edge. Each
+# vertex follows the same spar stations and skin weights as the wing
+# underneath, including the bend through the wrist. The first ring
+# sits inside the wing. A narrow rolled lip stands out on the next.
+def marginal(s, attach):
+    for under in (False, True):
+        for i in range(14):
+            f = i / 13
+            shaft = 0.601 + f * 4.259 + 0.055 * under
+            seed = ((bird.shells * 137 + 43) % 251) / 250
+            spread = (0.218 - 0.021 * f * f) * (0.95 + 0.068 * sin(i * 1.76))
+            sweep = 0.095 + 0.094 * f * f + 0.056 * sin(i * 1.93 + under)
+            reach = (1.393 if under else 1.23) * (
+                1.0 + 0.064 * cos(i * 2.3) + 0.027 * sin(i * 1.351)
+            )
+
+            def fold(t, angle):
+                side = cos(angle)
+                width = 0.056 + 0.944 * sin(pi * t) ** 0.629
+                x = shaft + sweep * (t**1.254) + spread * side * width
+                arc = -0.113 + reach * t - 0.022 * width * side * side
+                q = 0.5 - 0.5 * cos(arc)
+                sign = -1 if under else 1
+                w = sign * sin(arc)
+                lift = (
+                    0.004
+                    + 0.036 * sin(2.342 * t)
+                    - (0.033 + 0.042 * (1 - ease(0.65, 1.21, shaft))) * (1 - ease(0, 0.26, t))
+                    - 0.018 * width * side * side
+                    + (0.004 + 0.008 * width) * sin(angle)
+                )
+                p = wing_skin(s, x, q, w, up=lift * w, aft=-lift * cos(arc))
+                root = brass.lerp(gold, 0.257 + 0.482 * seed)
+                tone = root.lerp(shell if under else sun, t * (0.789 if under else 0.537))
+                tone = tone.lerp(umber, 0.14 * side**2 + 0.16 * ease(0.75, 1, t))
+                if not under:
+                    tone = tone.lerp(slate, 0.55 * ease(0.57, 0.96, t) * (0.763 + 0.237 * seed))
+                silk = 0.384 - 0.264 * side * side
+                return (
+                    p,
+                    dye(tone, 0.61, 0.018, silk, seed),
+                    attach(x),
+                    (0.062 + 0.938 * t, 0.5 + 0.5 * side),
+                )
+
+            bird.loft(4, 8, fold, max_stride=2)
+
+
+# Build the original shells first so their per-feather markings stay put.
+attachment = [(s, wing(s)) for s in (-1, 1)]
+for s, attach in attachment:
+    marginal(s, attach)
 
 bird.write(Path(sys.argv[sys.argv.index("--") + 1]) / "pinion.bin", far=(4, 0.144))

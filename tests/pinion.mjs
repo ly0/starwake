@@ -63,13 +63,80 @@ function plumage(level, root) {
   const primaries = plumes.filter((row) => row.peak === 0.508).length
   assert.equal(primaries, 22)
   // Only the two shortest vanes are absent from the far mesh.
-  assert.equal(plumes.length, level === levels[2] ? 394 : 396)
+  assert.equal(plumes.length, level === levels[2] ? 450 : 452)
   const phases = new Set(plumes.map((row) => row.phase))
   assert(phases.size > 240)
   for (const row of plumes) {
     assert(row.first < 0.063 && row.last === 1 && row.width > 0.999 && row.middle < 0.501)
   }
   console.log({ plumes: plumes.length, primaries, count, phases: phases.size })
+}
+
+// The extra row wraps around the leading edge. Recover the short coverts
+// and the two wing skins from their closed components in the fine mesh.
+// Each loft ends with the centres of its two caps, shared across levels.
+let coverts
+function marginalCoverts(root) {
+  const shells = new Map()
+  for (let i = 0; i < n; i++) {
+    const key = root(i)
+    if (!shells.has(key)) shells.set(key, [])
+    shells.get(key).push(i)
+  }
+  const groups = [...shells.values()]
+  const wings = groups.filter((ids) => ids.length === 57 * 24 + 2)
+  const plumes = groups.filter((ids) => ids.length === 5 * 8 + 2)
+  assert.equal(wings.length, 2)
+  assert.equal(plumes.length, 56)
+  const side = (i) => Math.sign(g.attributes.position.getX(i))
+  const points = new Map()
+  for (const wing of wings) for (const i of wing) points.set(i, new T.Vector3())
+  const ends = plumes.map((ids) => {
+    const [base, tip] = ids.slice(-2)
+    assert(g.attributes.mantle.getX(base) > 0 && g.attributes.mantle.getX(base) < 0.063)
+    assert.equal(g.attributes.mantle.getX(tip), 1)
+    return { base, tip }
+  })
+  const cuts = levels.map((level) => {
+    const tri = level.index.array
+    const used = new Set(tri)
+    for (const { base, tip } of ends) assert(used.has(base) && used.has(tip))
+    return wings.map((wing) => {
+      const s = side(wing[0])
+      const feathers = ends.filter(({ base }) => side(base) === s)
+      assert.equal(feathers.length, 28)
+      const faces = []
+      const ids = new Set(wing)
+      for (let j = 0; j < tri.length; j += 3) {
+        if (ids.has(tri[j]))
+          faces.push([points.get(tri[j]), points.get(tri[j + 1]), points.get(tri[j + 2])])
+      }
+      return { feathers, faces }
+    })
+  })
+  // Ray parity on the deformed wing. Use an oblique ray so a row of
+  // vertices along a spar cannot masquerade as several crossings.
+  const ray = new T.Ray(),
+    hit = new T.Vector3()
+  ray.direction.set(0.15461, 0.46378, -0.9521).normalize()
+  function inside(i, faces) {
+    ray.origin.fromArray(repeat, 3 * i)
+    let crossings = 0
+    for (const face of faces) {
+      if (ray.intersectTriangle(face[0], face[1], face[2], false, hit)) crossings++
+    }
+    return crossings % 2 === 1
+  }
+  return () => {
+    for (const [i, p] of points) p.fromArray(repeat, 3 * i)
+    for (const pair of cuts)
+      for (const { feathers, faces } of pair) {
+        for (const { base, tip } of feathers) {
+          assert(inside(base, faces), 'loose leading-edge feather')
+          assert(!inside(tip, faces), 'buried leading-edge feather')
+        }
+      }
+  }
 }
 
 function topology(level) {
@@ -118,6 +185,7 @@ function topology(level) {
   }
   for (let j = 0; j < n; j++) if (volume[j]) pieces.set(root(j), pieces.get(root(j)) + volume[j])
   plumage(level, root)
+  if (level === levels[0]) coverts = marginalCoverts(root)
   const enclosed = [...pieces.values()]
   assert.equal(flat, 0)
   assert(enclosed.every((v) => v > 0))
@@ -201,6 +269,7 @@ for (let k = 0; k < 242; k++) {
     if (k > 2 && k !== 122) step = Math.max(step, xyz.distanceTo(a.fromArray(repeat, 3 * j)))
     xyz.toArray(repeat, j * 3)
   }
+  coverts()
   deform(tips[0], a)
   deform(tips[1], b)
   minimum = Math.min(minimum, a.distanceTo(b))
