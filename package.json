@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.439.0",
+  "version": "0.439.1",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -145,6 +145,8 @@
     "test:flowerlens": "node tests/flowerlens.mjs",
     "test:valley": "node tests/valley.mjs",
     "test:macroshade": "node tests/macroshade.mjs",
+    "test:groundframes": "node tests/groundframes.mjs",
+    "test:parkedview": "node tests/parkedview.mjs",
     "test:corolla": "node tests/corolla.mjs",
     "test:telephoto": "node tests/telephoto.mjs",
     "test:skids": "node tests/skidlink.mjs && node tests/airformation.mjs",

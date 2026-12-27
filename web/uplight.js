@@ -449,7 +449,10 @@ export async function uplight(renderer, c, onFailure, surface) {
         return false
       }
     }
-    return { begin, clouds, bed, sheet, render, canvas, dispose, format: mist.format }
+    return {
+      begin, clouds, bed, sheet, render, canvas, dispose, format: mist.format,
+      submitted: () => device.queue.onSubmittedWorkDone(),
+    }
   } catch (error) {
     dispose()
     throw error

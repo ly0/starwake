@@ -395,7 +395,15 @@ export function landingDesk(s, { send, toast, route, audio }) {
   function draw(now) {
     if (!view || !root.open) return
     if (warning && now > warnUntil) warn('')
-    if (document.hidden || (page && now - shown < 92) || (!state && now - shown < 31)) {
+    // A parked craft can share a GPU with another pilot's arrival. Only
+    // defer the view. Input, network updates and flight remain independent.
+    const parked = ready && state?.phase === 'ground'
+    if (
+      document.hidden ||
+      (page && now - shown < 92) ||
+      (!state && now - shown < 31) ||
+      (parked && view.busyAtRest(now / 1000, s.landLight))
+    ) {
       raf = requestAnimationFrame(draw)
       return
     }
@@ -404,6 +412,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
       const clock = weather && { seconds: weather.offset + now / 1000, preset: weather.preset }
       const drawn = view.render(q, now / 1000, {
         cut: !shown,
+        parked,
         controls: state,
         preload: s.landPreload,
         quality: s.landLight,

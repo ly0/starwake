@@ -1,8 +1,54 @@
+// Queue completion is only a pacing hint. Never wait on the GPU in the
+// animation callback. Keep a separate window for each lighting device.
+export function groundFrames(gpu) {
+  const pending = new Set()
+  let tracking = true
+  let until = -Infinity
+  let outstanding = 0
+  function blocked(t) {
+    // Stay responsive if callbacks are delayed, including after tab suspension.
+    for (const ticket of pending) {
+      if (t - ticket.t < 0.1 && t >= ticket.t) break
+      pending.delete(ticket)
+    }
+    if (!pending.size) return false
+    const age = t - pending.values().next().value.t
+    if (age >= 0.056) {
+      until = t + 0.13
+      return true
+    }
+    return pending.size >= 3 || t < until
+  }
+  function sent(t) {
+    // An expired ticket can still have a live callback. Bound that count
+    // independently in case queue notifications stop arriving altogether.
+    if (!tracking || outstanding >= 6) return
+    const ticket = { t }
+    pending.add(ticket)
+    outstanding++
+    function done() {
+      pending.delete(ticket)
+      outstanding--
+    }
+    function stop() {
+      tracking = false
+      pending.clear()
+    }
+    try {
+      gpu.submitted().then(done, stop)
+    } catch {
+      stop()
+    }
+  }
+  return { blocked, sent }
+}
+
 // Keep flight and its terrain workers alive during a graphics switch.
 // A device request can finish after the player has left the planet.
 export function planetLight(renderer, c, initial, surface) {
   let current,
     active,
+    frames,
     generation = 0,
     reason,
     disposed = false,
@@ -11,7 +57,7 @@ export function planetLight(renderer, c, initial, surface) {
   const fail = (key, why) => {
     if (key !== generation || disposed) return
     generation++
-    active = null
+    active = frames = null
     reason = why
     visible = false
   }
@@ -21,7 +67,7 @@ export function planetLight(renderer, c, initial, surface) {
     if (mode === 'compat' || !c.solid) {
       generation++
       active?.dispose()
-      active = null
+      active = frames = null
       visible = false
       reason = c.solid ? 'compat' : 'remote'
       return
@@ -42,6 +88,7 @@ export function planetLight(renderer, c, initial, surface) {
       }
       if (!next) return fail(key, 'unavailable')
       active = next
+      frames = groundFrames(next)
       reason = 'ready'
       since = undefined
     } catch (e) {
@@ -79,6 +126,12 @@ export function planetLight(renderer, c, initial, surface) {
       }
       if (active) visible = active.render(cam, uniforms, at, h, t, weight, light)
     },
+    busy(t, mode) {
+      return visible && mode === current && !!frames?.blocked(t)
+    },
+    sent(t) {
+      if (visible) frames?.sent(t)
+    },
     state() {
       return active ? (visible ? (current === 'high' ? 'high' : 'balanced') : 'standby') : reason
     },
@@ -86,7 +139,7 @@ export function planetLight(renderer, c, initial, surface) {
       disposed = true
       generation++
       active?.dispose()
-      active = null
+      active = frames = null
     },
   }
 }

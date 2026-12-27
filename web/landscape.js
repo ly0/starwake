@@ -970,6 +970,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
       cam.userData.portrait = flowers?.portrait || optic?.portrait
       lighting?.present(cam, U, a, h, t, blend, light)
+      if (options.parked) lighting?.sent(t)
       if (deferredSurface) previewDraws++
     } finally {
       light.shadow.intensity = strength
@@ -983,6 +984,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     craft,
     c,
     render,
+    busyAtRest: (t, mode) => lighting?.busy(t, mode),
     prefetch,
     resize,
     prepare,
