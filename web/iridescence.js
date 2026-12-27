@@ -1,3 +1,4 @@
+import { waterOnFur, wetNap, coatReflection } from './raincoat.js'
 import { apparentShelf } from './waterlens.js'
 import * as T from 'three'
 import { gravel } from './gravel.js'
@@ -37,6 +38,8 @@ export function iridescence(name, pigment, life, sky) {
   const m = new T.MeshStandardMaterial({ roughness: 0.5, metalness: 0.067 })
   m.customProgramCacheKey = () => name
   m.onBeforeCompile = (s) => {
+    const fur = name === 'tine' ? 0.487 : name === 'bristle' ? 0.46 : 0
+    if (fur) s.uniforms.coatStorm = sky?.storm || { value: new T.Vector4() }
     s.uniforms.pores = { value: gravel() }
     s.uniforms.life = { value: life }
     s.uniforms.mistTint = sky?.mist || { value: new T.Vector3(0.389, 0.567, 0.771) }
@@ -54,7 +57,7 @@ export function iridescence(name, pigment, life, sky) {
     `,
       )
     if (name === 'pennant' || name === 'baleen') apparentShelf(s, sky)
-    s.fragmentShader = interfaceCode + s.fragmentShader
+    s.fragmentShader = interfaceCode + (fur ? waterOnFur : '') + s.fragmentShader
     s.fragmentShader = s.fragmentShader
       .replace('#include <color_fragment>', pigment)
       .replace(
@@ -75,6 +78,7 @@ export function iridescence(name, pigment, life, sky) {
      float basisDet=dot(dx,nx);
      vec3 slope=(dFdx(bump)*nx+dFdy(bump)*ny)*sign(basisDet);
      normal=normalize(normal-.00206*slope/max(.000005,abs(basisDet)));
+     ${fur ? wetNap(fur) : ''}
      `,
       )
       .replace(
@@ -93,6 +97,7 @@ export function iridescence(name, pigment, life, sky) {
      totalEmissiveRadiance+=glint*pow(pearl,3.)*(.19+.72*exp(-abs(outer.y-.46)*9.));
      totalEmissiveRadiance+=back*face*vec3(.036,.243,.236)*(.25+grazing)*nacre*(.33+glint);
      totalEmissiveRadiance+=signal*diffuseColor.rgb*(1.513+.442*life.y);
+     ${fur ? coatReflection : ''}
      `,
       )
   }

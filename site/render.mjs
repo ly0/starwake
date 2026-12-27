@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>肩背起伏的一步</h2><p>麋群上坡时，把镜头移到侧面，看前膝抬起、后腿蹬开。</p></div>${linkArrow(guide('stride-432'),'跟着麋群上坡')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雨落在肩头</h2><p>细雨落在麋背上。放大看，白斑间散着一颗颗小水珠。</p></div>${linkArrow(guide('raincoat-433'),'去雾杉谷看雨')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
