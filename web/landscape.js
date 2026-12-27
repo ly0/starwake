@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
 import { fieldPrograms } from './fieldprograms.js'
@@ -254,6 +255,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     recoverUntil,
     lastProbe
   const stationSeat = pilotStation(craft, c.R)
+  const streaks = rain && canopyRain(craft.node, chart.gravity, U)
   function frontSeat(enabled) {
     if (enabled === undefined) return stationSeat.set()
     if (enabled) {
@@ -262,6 +264,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       lens(false)
     }
     chase.reset()
+    if (!enabled) streaks?.stop()
     return stationSeat.set(enabled)
   }
   let optic = null
@@ -382,6 +385,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         // Resolve their uniforms even if no ground sheet arrives in time.
         spray && fieldPrograms(gl, spray.scene, cam),
         falls && fieldPrograms(gl, falls.scene, cam),
+        streaks?.prepare(gl, cam),
         !orbital && (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
         station?.prime(state)?.then(() => {
           if (closed) return
@@ -994,6 +998,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (fallsVisible) gl.render(falls.scene, cam)
       if (sprayVisible) gl.render(spray.scene, cam)
       if (rain?.root.visible) gl.render(drops, cam)
+      if (seated) streaks?.draw(gl, cam, state, t, nearby?.rain || 0)
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
       cam.userData.portrait = flowers?.portrait || optic?.portrait
       lighting?.present(cam, U, a, h, t, blend, light)
@@ -1077,6 +1082,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       reflection?.dispose()
       ring.dispose()
       stones?.dispose()
+      streaks?.dispose()
       stationSeat.dispose()
       craft.dispose()
       clouds.dispose()

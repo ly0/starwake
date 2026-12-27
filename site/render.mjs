@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>林子里还在下雨</h2><p>梳冠麋跑进杉树下。几道雨丝顺着风穿过枝叶，身后的草坡还亮着水光。</p></div>${linkArrow(guide('throughfall-456'),'到杉树下看雨')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>雨珠爬上风挡</h2><p>橙色机库上方挂着雨云。隔着风挡，树梢的绿光落进一颗颗小水珠。</p></div>${linkArrow(guide('windscreen-457'),'到珊瑚岬看雨')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
