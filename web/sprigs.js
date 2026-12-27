@@ -1,6 +1,7 @@
 // The nearest tuft has separate tapered leaves, with twist and a
 // drooping tip. Distances are metres, before a site's growth multiplier.
 import * as T from 'three'
+import { oxeye, harebell, stemLeaf } from './wildflowers.js'
 import { jitter } from './crust.js'
 const { cos, sin, PI } = Math
 export const meadowTypes = ['bent', 'rush', 'oat', 'shamrock', 'oxeye', 'harebell']
@@ -103,7 +104,8 @@ export function sprig(variant, seed) {
         )
         if (i) {
           const p = j < 2 ? k + 1 : k - 2
-          indices.push(k - 3, p - 3, k, k, p - 3, p)
+          if (variant >= 4) indices.push(k - 3, k, p - 3, k, p, p - 3)
+          else indices.push(k - 3, p - 3, k, k, p - 3, p)
         }
       }
     }
@@ -232,51 +234,18 @@ export function sprig(variant, seed) {
         x = cos(a) * d,
         z = sin(a) * d
       const h = 0.218 + 0.25 * rand()
-      const [xx, y, zz] = stemAt(x, z, x, z, h, 0.0048)
+      const centre = stemAt(x, z, x, z, h, 0.0048)
+      const collar = xyz.length / 3 - 3
       for (let j = 1; j < 5; j++) {
         const t = j * 0.182
-        lamina(
-          [x * (1 + t * t), h * t - 0.035 * (1 - t), z * (1 + t * t)],
-          a + j * 2.42,
-          0.066 + 0.06 * rand(),
-          0.018,
-          0.38,
-          1.4,
-          stem,
-        )
+        // Interpolate the straight stem segment under the leaf.
+        const part = Math.floor(t * 3)
+        const f = 1 + (part * part + (2 * part + 1) * (t * 3 - part)) / 9
+        const start = [x * f, h * t - 0.035 * (1 - t), z * f]
+        stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j)
       }
-      if (variant === 4) {
-        for (let j = 0; j < 13; j++)
-          lamina(
-            [xx, y, zz],
-            a + (j * 2 * PI) / 13,
-            0.047 + 0.02 * rand(),
-            0.011,
-            rand() * 0.44 - 0.27,
-            0.68,
-            [0.95, 0.94, 0.772],
-          )
-        const col = [0.98, 0.46, 0.014]
-        const p = point(xx, y + 0.017, zz, 0, 1, 0, col, 1.18)
-        for (let j = 0; j <= 9; j++) {
-          const t = (j * PI * 2) / 9
-          const k = point(xx + 0.019 * cos(t), y + 0.004, zz + 0.019 * sin(t), cos(t), 0.83, sin(t), col)
-          if (j) indices.push(p, k - 1, k)
-        }
-      } else {
-        for (let j = 0; j < 7; j++)
-          lamina(
-            [xx, y, zz],
-            a + (j * 2 * PI) / 7,
-            0.049,
-            0.018,
-            1 + rand() * 0.29,
-            -1.03,
-            [0.371, 0.174, 0.79],
-          )
-        for (let j = 0; j < 4; j++)
-          lamina([xx, y, zz], a + (j * PI) / 2, 0.028, 0.004, 1.87, -0.64, [0.91, 0.678, 0.182])
-      }
+      if (variant === 4) oxeye(point, indices, centre, a, rand)
+      else harebell(point, indices, centre, a, rand, collar, i)
     }
   const g = new T.BufferGeometry()
   for (const [k, v] of Object.entries({ position: xyz, normal: norm, color: rgb }))
