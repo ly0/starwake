@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>看金翎隼迎风的那排短羽</h2><p>金翎隼迎着镜头转弯，两排金色的短羽沿翼前缘向外展开，雪峰和湖泊留在身后。</p></div>${linkArrow(guide('coverts-451'),'绕到翼下')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>三次悬停看一条瀑布</h2><p>从瀑下仰望崖口，水流从两边的山岩之间落下，分成几束白色的水丝。</p></div>${linkArrow(guide('fallwalk-452'),'去崖下仰望')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

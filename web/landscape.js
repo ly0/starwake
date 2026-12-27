@@ -329,8 +329,6 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       gl.compileAsync(ring.root, cam, scene),
       gl.compileAsync(land.root, cam, scene),
       reef && gl.compileAsync(reef.root, cam, scene),
-      spray && gl.compileAsync(spray.scene, cam),
-      falls && gl.compileAsync(falls.scene, cam),
     ])
   }
   // The first canopy allocates its meshes and vertex buffers. Give it a
@@ -378,6 +376,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         // A late ground survey can miss the warm-up window on rejoin.
         // The petal program needs no terrain data or colour capture.
         land.rainProgram && fieldPrograms(gl, land.rainProgram, cam, scene),
+        // Both transparent passes have their own scenes and materials.
+        // Resolve their uniforms even if no ground sheet arrives in time.
+        spray && fieldPrograms(gl, spray.scene, cam),
+        falls && fieldPrograms(gl, falls.scene, cam),
         !orbital && (first || resume) && warmGround(at, preload, resume && { ...state, preload }),
         station?.prime(state)?.then(() => {
           if (closed) return
@@ -957,7 +959,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     }
     if (!deferredSurface && !prepared && ring.ready() && h > reliefCeiling) {
       // Leave the first zero-length terrain upload alone. Queue the
-      // additional stand and spray links on the following frame.
+      // additional stand links on the following frame.
       if (buffersStarted) prefetchShaders(compileGround())
       buffersStarted = true
     }
