@@ -62,7 +62,7 @@ await game(
         }
         const fill = CanvasRenderingContext2D.prototype.fillText
         CanvasRenderingContext2D.prototype.fillText = function (label, x, y, ...args) {
-          if (this.canvas.width === 1024 && this.canvas.height === 512 && x === 902) {
+          if ([1024, 2048].includes(this.canvas.width) && this.canvas.height * 2 === this.canvas.width && x === 902) {
             if (y === 21) panel.state = label
             if (y === 277) panel.range = label
           }

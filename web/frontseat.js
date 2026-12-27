@@ -177,7 +177,7 @@ export function pilotStation(craft, radius) {
       tracking = undefined
       head.inspect(plate)
     },
-    draw(cam, state, t, glance) {
+    draw(cam, state, t, glance, height = 0, saver = false) {
       const dt = t - last
       last = t
       contact = wingContact(state, radius, tracking)
@@ -187,7 +187,7 @@ export function pilotStation(craft, radius) {
       }
       const watching = tracking != null
       const zoom = head.pose(cam, craft.node.scale.x, state, watching && contact, dt, glance)
-      panel.update(state, t, contact, watching)
+      panel.update(state, t, contact, watching, height, cam.fov, zoom, saver)
       return zoom
     },
     dispose() {

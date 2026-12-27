@@ -879,7 +879,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (options.target) target.fromArray(options.target)
     if (seated) {
       const glance = Math.abs(state.circuit) === 3 && terminal?.inspection()
-      magnify(stationSeat.draw(cam, state, t, glance))
+      magnify(stationSeat.draw(cam, state, t, glance, canvas.height, viewport?.[3]))
     } else {
       cam.lookAt(target)
       if (!follow && !optic) cam.rotateZ(state.bank * 0.16)

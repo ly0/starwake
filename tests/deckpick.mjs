@@ -65,15 +65,11 @@ async function project() {
   const before = T.Scene.prototype.onBeforeRender
   const fill = CanvasRenderingContext2D.prototype.fillText
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
-    if (
-      this.canvas.width === 1024 &&
-      this.canvas.height === 384 &&
-      (x === 900 || x === 961) &&
-      y === 238
-    )
-      window.readout = text
-    if (this.canvas.width === 1024 && this.canvas.height === 384 && x === 842 && y === 238)
-      window.identity = text
+    const { width, height } = this.canvas
+    if ([1024, 2048].includes(width) && height * 8 === width * 3 && y === 238) {
+      if (x === 900 || x === 961) window.readout = text
+      if (x === 842) window.identity = text
+    }
     return fill.call(this, text, x, y, ...args)
   }
   T.Scene.prototype.onBeforeRender = function (renderer, scene, cam, ...args) {

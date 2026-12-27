@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { instrumentSheet } from './instrumentsheet.js'
 import { dialGlass, refitBridge } from './bridgeinlay.js'
 import { panelGuard } from './panelguard.js'
 import { bridgeDials, radarContact } from './bridgedials.js'
@@ -250,12 +251,7 @@ export function bridgeGlass() {
   unit.dispose()
   button.dispose()
 
-  const instruments = document.createElement('canvas')
-  instruments.width = 1024
-  instruments.height = 384
-  const ctx = instruments.getContext('2d', { alpha: false })
-  const atlas = new T.CanvasTexture(instruments)
-  atlas.colorSpace = T.SRGBColorSpace
+  const { ctx, atlas, refocus } = instrumentSheet(384)
   function assemble(batch, material) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(batch.data, 3))
@@ -298,12 +294,7 @@ export function bridgeGlass() {
       if (d < camera.near || d > camera.far) continue
       if (strike.object !== displayMesh) return {}
       const panel = panels[Math.floor(strike.faceIndex / 2)]
-      const id = radarContact(
-        marks,
-        strike.uv.x * instruments.width,
-        (1 - strike.uv.y) * instruments.height,
-        touch,
-      )
+      const id = radarContact(marks, strike.uv.x * 1024, (1 - strike.uv.y) * 384, touch)
       return { panel, id }
     }
   }
@@ -311,7 +302,8 @@ export function bridgeGlass() {
   function draw(renderer, cam, seat, s, ship, actors, t, light) {
     if (renderer.isWebGLRenderer) fixtures ??= refitBridge(shell, bulbs)
     fixtures?.(cam, seat, s, light, t)
-    if (pilot !== seat || t < last || t - last >= 1 / 20) {
+    const reset = refocus(renderer.domElement?.height || 0, cam.fov, cam.zoom, s.saver, t)
+    if (reset || pilot !== seat || t < last || t - last >= 1 / 20) {
       pilot = seat
       bridgeDials(ctx, s, ship, actors, marks)
       atlas.needsUpdate = true

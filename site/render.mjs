@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在飞行中查看绘制尺寸</h2><p>查看登陆舰实际画了多少像素。用相同的窗框和远处钢梁比较超采样前后。</p></div>${linkArrow(guide('groundpixels-478'),'比较画质')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>靠近看舱内仪表</h2><p>看清地平仪刻线、航速与雷达上的距离。舱内读数跟随镜头放大。</p></div>${linkArrow(guide('instrumentsheet-479'),'对准主屏')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

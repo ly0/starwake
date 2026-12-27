@@ -17,7 +17,7 @@ await game(
       const centre = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -0.231)
       const fill = CanvasRenderingContext2D.prototype.fillText
       CanvasRenderingContext2D.prototype.fillText = function (...args) {
-        if (this.canvas.width === 1024 && this.canvas.height === 512) {
+        if ([1024, 2048].includes(this.canvas.width) && this.canvas.height * 2 === this.canvas.width) {
           probe.text.push(String(args[0]))
           if (probe.text.length > 500) probe.text.shift()
         }

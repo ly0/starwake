@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { instrumentSheet } from './instrumentsheet.js'
 import { installTrim } from './inlay.js'
 import { panelGuard } from './panelguard.js'
 import { instruments } from './deckmeters.js'
@@ -178,12 +179,7 @@ export function flightDeck(node, fitted = false) {
       emissive: 0x080f17,
     }),
   )
-  const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 512
-  const ctx = canvas.getContext('2d', { alpha: false })
-  const atlas = new T.CanvasTexture(canvas)
-  atlas.colorSpace = T.SRGBColorSpace
+  const { ctx, atlas, refocus } = instrumentSheet(512)
   const faces = geometry(screens)
   faces.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   const meters = new T.Mesh(faces, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
@@ -209,7 +205,8 @@ export function flightDeck(node, fitted = false) {
       if ((cover && cover.distance < hit.distance) || trim?.blocks(probe, hit.distance)) return
       return displays[Math.floor(hit.faceIndex / 2)]
     },
-    update(state, t, contact, watching) {
+    update(state, t, contact, watching, height, fov, zoom, saver) {
+      if (refocus(height, fov, zoom, saver, t)) last = -Infinity
       if (t >= last && t - last < 1 / 24) return
       // While parked the readings can only change with a new fix.
       if (

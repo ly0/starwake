@@ -100,7 +100,8 @@ await game(
           const display = batches.find((e) => e.material.map)
           if (!display?.material.map.isCanvasTexture) throw Error('dark console')
           const { width, height } = display.material.map.image
-          if (width !== 1024 || height !== 384) throw Error('instrument atlas size')
+          if (![1024, 2048].includes(width) || height * 8 !== 3 * width) throw Error('instrument atlas size')
+          bridge.sheetWidth = width
           bridge.frames++
           bridge.rotation = cam.quaternion.clone()
           bridge.projection = cam.projectionMatrix.elements.slice()
@@ -111,7 +112,7 @@ await game(
       const draw = CanvasRenderingContext2D.prototype.fillText
       CanvasRenderingContext2D.prototype.fillText = function (...args) {
         const [v, x, y] = args
-        if (this.canvas.width === 1024 && this.canvas.height === 384) {
+        if ([1024, 2048].includes(this.canvas.width) && this.canvas.height * 8 === this.canvas.width * 3) {
           if (/NaN|Infinity|undefined/.test(v)) throw Error('invalid instrument')
           if (x === 512 && y === 139) {
             bridge.speed = Number(v)
@@ -142,6 +143,7 @@ await game(
     await wait(
       () => bridgeProbe.frames > 1 && bridgeProbe.paints > 0 && /^\d{3}°$/.test(bridgeProbe.heading),
     )
+    assert.equal(await p.evaluate(() => bridgeProbe.sheetWidth), small ? 1024 : 2048)
     await shot('ahead')
     await key('h')
     await wait(() => document.body.classList.contains('cinema') && helmView.enabled)
