@@ -1,10 +1,10 @@
 {
- "ver": "0.461.0",
- "source": "f1a73394c5686c8dc1edb944cee3d508ec9d9baba08e246428304eaec0798472",
- "stock": "226468917a3b6b1ae783224c529e38dabe3edf4ef976955b2b00a2d2bd576647",
+ "ver": "0.462.0",
+ "source": "b27f8b33e2cc0e3bc94c221ff9c60080a2298db049ba942e5952183900552b4d",
+ "stock": "1fde53e4120f7906f1e4f29e4fe74079bb9d59ab8cf79c223535edf06d27a0cf",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
-  "web/scene.js": "9e53409d003248fb4835b5a2c679d640b525f31ac451a18feeb0c6248896ff58",
+  "web/scene.js": "3ba04afab1eb1173ee1d0ea7ab0ce161952f933b4ba8404934e1b2e9841d4129",
   "web/orbit.js": "114c87ae1f7658f089755b48c5a441e8d20c50dd513bf8288e24a08a1755083f",
   "web/client.js": "6a6ab931dbe859432acf23acf64aa767f3592a903064b780973ef2fa878799ea",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "226468917a3b6b1ae783224c529e38dabe3edf4ef976955b2b00a2d2bd576647"
+   "server": "1fde53e4120f7906f1e4f29e4fe74079bb9d59ab8cf79c223535edf06d27a0cf"
   },
   {
    "key": "model2",

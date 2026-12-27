@@ -62,6 +62,7 @@ export function helmCamera(model) {
     axis,
     head,
     power: 1,
+    screens: [],
     inspect(target) {
       if (panel === target) return seat.home()
       panel = target

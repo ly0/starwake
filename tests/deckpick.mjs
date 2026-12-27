@@ -163,6 +163,40 @@ await game(
     await p.evaluate(project)
     await key('0')
     await wait(() => window.plate && window.bridgeState && window.readout)
+    if (small) {
+      // Sample the real, projected atlas with the full flight interface on.
+      // Pure geometry cannot see a DOM button intercepting a pilot's tap.
+      const clear = async (face) => {
+        const blocked = await p.evaluate((i) => {
+          const [left, right] = [[3,243],[261,763],[781,1021]][i]
+          let hits = 0
+          for (let u = 0; u <= 10; u++) for (let v = 0; v <= 10; v++) {
+            const [x,y] = plate(left + (right-left)*u/10, 2 + 248*v/10)
+            if (document.elementFromPoint(x,y)?.tagName !== 'CANVAS') hits++
+          }
+          return hits
+        },face)
+        assert.equal(blocked,0,JSON.stringify([p.viewportSize(),face,blocked]))
+      }
+      const focus = [[124,120], [512,126], [797,22]]
+      const dimensions = [[390,844]]
+      for (const [width,height] of dimensions) {
+        await p.setViewportSize({width,height})
+        await stable()
+        for (const face of [2,1,0]) {
+          if (height <= 620) await clear(face)
+          await point(...(await plate(...focus[face])))
+          await wait(() => bridgeState.power > 1)
+          await stable()
+          await clear(face)
+          await snapshot('panel-' + width + '-' + face)
+          await home()
+          await p.waitForTimeout(140)
+        }
+      }
+      await p.setViewportSize({width:390,height:844})
+      await stable()
+    }
     await key('h')
     await wait(() => document.body.classList.contains('cinema'))
     const initial = await p.evaluate(() => bridgeState.bearing)

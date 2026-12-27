@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { panelGuard } from './panelguard.js'
 import { bridgeDials, radarContact } from './bridgedials.js'
 
 // The grid uses kilometres. Build the interior in metres, sharing the
@@ -275,6 +276,7 @@ export function bridgeGlass() {
   )
   assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
   const displayMesh = assemble(screens, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
+  const guard = panelGuard(displayMesh)
   const ambient = new T.HemisphereLight(0xbed4ec, 0x6999b0, 1.27)
   const glow = new T.DirectionalLight(0xcbeeff, 1.2)
   glow.position.set(-0.7, 1.31, 0.92)
@@ -322,6 +324,9 @@ export function bridgeGlass() {
       renderer.autoClear = false
       renderer.clearDepth()
       renderer.render(scene, camera)
+      // Both the bridge and the stars use the offset of the navigation
+      // camera. Reserve CSS pixels on the actual tilted displays.
+      guard(camera, cam.view.fullWidth, cam.view.fullHeight, seat.screens)
     } finally {
       renderer.autoClear = clear
     }

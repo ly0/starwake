@@ -502,7 +502,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
     }
     const tracking = s.sensorTrack?.(e.id)
-    const large = active || (p.traced && !s.tactical) || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
+    const large = (helm && n.matches(':hover')) || active || (p.traced && !s.tactical) || s.route?.selected() === e.id || (p.direction === undefined && (p.label || !!tracking))
     n.toggleAttribute('data-aimed', !!tracking && !!s.fireControl?.aimsAt(e.id))
     const markerClass =
       'marker ' +
@@ -579,6 +579,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         x: Math.round(x),
         y: Math.round(y),
         selected: active,
+        displays: helm?.screens,
         // Never slide a clickable name away from the cursor that raised it.
         traced: p.traced && !s.combatLinks?.onMarker(),
         covered: p.covered,
@@ -990,7 +991,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       origin = camera.origin
       optical = camera.optical
-      if (camera.seat && !document.body.classList.contains('cinema')) {
+      if (camera.seat && !document.body.classList.contains('cinema') &&
+          !maskedPoint(optical.x, optical.y, camera.seat.screens, 19)) {
         ctx.save()
         ctx.translate(optical.x, optical.y)
         ctx.strokeStyle = '#b2f7ff'
@@ -1071,8 +1073,10 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     const taken = []
     const coverage = !s.tactical ? arrange.panels(t, w, h) : null
+    const displays = !s.tactical && helm?.screens.length ? helm.screens : null
+    const panels = displays ? coverage.concat(displays) : coverage
     const windows = field && optical && !field.outcome && !document.body.classList.contains('cinema')
-      ? arrange.panels(t, w, h) : null
+      ? panels : null
     const indicators = windows
       ? points.filter(p => !p.back && (p.important || p.engaged) && !maskedPoint(p.x,p.y,windows))
       : []
@@ -1102,6 +1106,9 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
           y > 20 &&
           y < h - 34 &&
           (p.important || !s.minimal || e.kind === 'pirate'))
+      // Never put a clickable world bracket over a cockpit button. A
+      // selected ship can still be found using its bearing or the radar.
+      if (displays && p.show && maskedPoint(x, y, displays, e.id === s.selected ? 41 : 30)) p.show = false
       p.inFrame = p.show && !p.back && !e.remote && x > 0 && x < w && y > 0 && y < h &&
         e.id !== pairFocus && !crewInFrame?.has(e.id)
       if (!s.tactical && !p.important && p.show) {
@@ -1134,7 +1141,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         !self.docked
       ) {
         if (windows) {
-          const place = fieldBearing(p, optical, w, h, right, windows, indicators)
+          const place = fieldBearing(p, optical, w, h, right, windows, indicators, displays ? 31 : 26)
           if (place) {
             const edge = { ...p, ...place, covered: false, show: true }
             indicators.push(edge)
@@ -1165,7 +1172,12 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
             edge[axis] = next
             if (!indicators.some(t => Math.hypot(t.x-edge.x,t.y-edge.y) < 44)) break
           }
-          indicators.push(edge)
+          if (displays && maskedPoint(edge.x, edge.y, displays, 30)) {
+            const place = fieldBearing(p, optical, w, h, right, panels, indicators, 31)
+            if (place) Object.assign(edge, place)
+            else edge.show = false
+          }
+          if (edge.show) indicators.push(edge)
           marker(edge)
           continue
         }
@@ -1196,6 +1208,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       const marks = dial.reserve(origin) || []
       if (helm) {
         const { x, y } = optical
+        marks.push(...helm.screens)
         marks.push({ left: x - 20, top: y - 10, right: x + 20, bottom: y + 10 })
       }
       const expanded = overlaps.reserve()

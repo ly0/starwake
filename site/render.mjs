@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>横过屏幕看航向</h2><p>矶鹬在珊瑚岬上空悬停。地平仪右边是净空，起落架离地 281 米。</p></div>${linkArrow(guide('readflight-461'),'去珊瑚岬读地平仪')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>让舷窗标记绕开仪表</h2><p>钛辉石在舷窗外，距离留在雷达上。</p></div>${linkArrow(guide('glassline-462'),'从舰桥读目标距离')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -40,6 +40,11 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
       dy = clamp(y, top, top + height) - y
     const d = Math.hypot(dx, dy)
     if (d < r - 2 || d > (locked ? 197 : 138)) return
+    if (p.displays?.length) {
+      // A leader can cross an instrument even when both ends are clear.
+      const span = at(x + Math.min(0, dx), y + Math.min(0, dy), Math.abs(dx), Math.abs(dy))
+      if (p.displays.some((b) => intersects(span, b, 2))) return
+    }
     const penalty = (id < 8 ? id * 4 : 25) + d * 0.64 - (id === previous ? 11 : 0)
     if (penalty >= best) return
     answer = {
@@ -163,7 +168,7 @@ export function maskedPoint(x, y, windows, gap = 8) {
 // Slide an arrow along its ray to the nearest free point. If several ships
 // share a bearing, slide subsequent arrows into the adjacent lane, keeping
 // their direction, original object and world-space coordinates untouched.
-export function fieldBearing(point, axis, w, h, right, windows, occupied) {
+export function fieldBearing(point, axis, w, h, right, windows, occupied, gap = 26) {
   const sign = point.back ? -1 : 1
   const dx = (point.x - axis.x) * sign
   const dy = (point.y - axis.y) * sign
@@ -193,16 +198,16 @@ export function fieldBearing(point, axis, w, h, right, windows, occupied) {
       y = ay
     for (let i = 0; i <= windows.length; i++) {
       const b = windows.find(
-        (b) => x > b.left - 26 && x < b.right + 26 && y > b.top - 26 && y < b.bottom + 26,
+        (b) => x > b.left - gap && x < b.right + gap && y > b.top - gap && y < b.bottom + gap,
       )
       if (!b) break
-      const tx = ax === cx ? -1 : ((ax > cx ? b.left - 27 : b.right + 27) - cx) / (ax - cx)
-      const ty = ay === cy ? -1 : ((ay > cy ? b.top - 27 : b.bottom + 27) - cy) / (ay - cy)
+      const tx = ax === cx ? -1 : ((ax > cx ? b.left - (gap + 1) : b.right + (gap + 1)) - cx) / (ax - cx)
+      const ty = ay === cy ? -1 : ((ay > cy ? b.top - (gap + 1) : b.bottom + (gap + 1)) - cy) / (ay - cy)
       const t = Math.max(tx, ty)
       x = cx + (ax - cx) * Math.max(0, t)
       y = cy + (ay - cy) * Math.max(0, t)
     }
-    if (Math.hypot(x - cx, y - cy) < 44 || maskedPoint(x, y, windows, 25)) continue
+    if (Math.hypot(x - cx, y - cy) < 44 || maskedPoint(x, y, windows, gap - 1)) continue
     if (occupied.some((p) => p !== point && Math.hypot(p.x - x, p.y - y) < 44)) continue
     return { x, y, direction }
   }
