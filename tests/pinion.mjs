@@ -25,6 +25,53 @@ const size = g.boundingBox.getSize(new T.Vector3())
 assert(Math.abs(size.x - 16) < 0.04 && size.y > 1.67 && Math.abs(size.z - 7) < 0.13)
 assert.equal(joints.length, 46)
 const n = g.attributes.position.count
+// Camber is zero on skin, eyes and talons. The other shells carry
+// one phase per feather, constant across both vanes and both end caps.
+// Recover the shine along the shaft from the across-vane coordinate.
+function plumage(level, root) {
+  const { mantle, traits } = level.attributes
+  assert.equal(mantle, g.attributes.mantle)
+  assert.equal(traits, g.attributes.traits)
+  const rows = new Map()
+  let count = 0
+  for (const i of new Set(level.index.array)) {
+    const group = root(i)
+    const along = mantle.getX(i)
+    const feather = along > 0
+    const phase = traits.getW(i)
+    if (!rows.has(group)) {
+      rows.set(group, { feather, phase, first: 1, last: 0, width: 0, middle: 1 })
+    }
+    const row = rows.get(group)
+    assert.equal(feather, row.feather)
+    if (!feather) continue
+    count++
+    assert(along > 0.061)
+    assert.equal(phase, row.phase)
+    const width = Math.abs(2 * mantle.getY(i) - 1)
+    const gloss = 255 * (traits.getZ(i) + 0.264 * width * width)
+    const peak = gloss > 114 ? 0.508 : 0.384
+    assert(Math.abs(gloss - 255 * peak) < 0.51)
+    row.peak ??= peak
+    assert.equal(peak, row.peak)
+    row.width = Math.max(width, row.width)
+    row.middle = Math.min(width, row.middle)
+    row.first = Math.min(along, row.first)
+    row.last = Math.max(along, row.last)
+  }
+  const plumes = [...rows.values()].filter((row) => row.feather)
+  const primaries = plumes.filter((row) => row.peak === 0.508).length
+  assert.equal(primaries, 22)
+  // Only the two shortest vanes are absent from the far mesh.
+  assert.equal(plumes.length, level === levels[2] ? 394 : 396)
+  const phases = new Set(plumes.map((row) => row.phase))
+  assert(phases.size > 240)
+  for (const row of plumes) {
+    assert(row.first < 0.063 && row.last === 1 && row.width > 0.999 && row.middle < 0.501)
+  }
+  console.log({ plumes: plumes.length, primaries, count, phases: phases.size })
+}
+
 function topology(level) {
   const pos = level.attributes.position
   const tri = level.index.array
@@ -70,6 +117,7 @@ function topology(level) {
     pieces.set(root(Math.floor(k / n)), 0)
   }
   for (let j = 0; j < n; j++) if (volume[j]) pieces.set(root(j), pieces.get(root(j)) + volume[j])
+  plumage(level, root)
   const enclosed = [...pieces.values()]
   assert.equal(flat, 0)
   assert(enclosed.every((v) => v > 0))

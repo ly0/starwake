@@ -16,19 +16,48 @@ float binding=finish.w;
 float warmth=(poresAt.y-.5)*.44+(grain-.5)*.57;
 float vane=step(.045,camber.x);
 float t=(camber.x-.062)/.938;
-float s=abs(2.*camber.y-1.);
-float shape=t-.37*s+.162*s*s+.033*t*s+.009*(poresAt.x-.5);
-float ridge=smoothstep(.735,1.,cos(shape*245.));
-float rib=sin(shape*425.+sin(shape*151.))*(1.-smoothstep(.961,4.8,423.*fwidth(shape)));
-float bars=sin(33.*shape+.28*life.z);
-float line=mix(.063,.015,smoothstep(.07,.916,t));
-float blur=clamp(fwidth(camber.y)*1.891,.019,.57);
-float rachis=(1.-smoothstep(line*.339,line+blur,s))*min(1.,line/blur);
-float inner=1.-smoothstep(.813,1.05,s);
-float broken=ridge*(1.-smoothstep(.001,.013,fwidth(shape)))*smoothstep(.617,.973,s);
+// A broad crescent, the groups of barbs and the individual filaments
+// each disappear at a different footprint. All three live on the vane.
+// Use the signed width for coverage, even at the fold over the shaft.
+// The fourth channel stores one constant per vane, including both
+// end caps. On the other surfaces it still controls the skin pores.
+float grainID=(finish.w-.5)*vane;
+binding=mix(binding,1.,vane);
+float sideQuill=camber.y*2.-1.;
+float s=abs(sideQuill);
+float acrossQuill=fwidth(sideQuill);
+float alongQuill=fwidth(t);
+float quillCover=1.-smoothstep(.095,.56,acrossQuill);
+float skew=sin(.956*life.z+1.136*track.x-1.54*track.y);
+float hand=sideQuill*(.6+.51*grainID);
+float bend=.034*hand+.022*skew+.103*grainID;
+float shape=t-s*(.263-.074*s-.066*t+bend)+.007*(poresAt.x-.5);
+// Bound the phase footprint even on a tiny triangle where the
+// sampled crest can fold across a single two-by-two fragment quad.
+float pitchQuill=alongQuill+acrossQuill*(.23-.10*s);
+float widthQuill=max(fwidth(shape),pitchQuill);
+float medium=1.-smoothstep(.012,.041,widthQuill);
+float nearQuill=1.-smoothstep(.0035,.011,widthQuill);
+float arc=shape*(143.+27.*grainID)+3.86*grainID+.76*sin(shape*32.+skew);
+float rib=.5*(sin(arc)+.51*cos(arc*1.74))*medium+.29*sin(408.*shape)*nearQuill;
+float ridge=smoothstep(.414,1.,cos(arc+.54*grain));
+float broken=ridge*medium*smoothstep(.576,1.,s);
+// Keep the broad crescent when the fine barbs disappear.
+float chevron=6.2831853*(t*(2.26+.041*skew+.107*grainID)-s*(.255-.084*s)+.043*hand+.132*skew+.37*grainID);
+float barShape=cos(chevron);
+float bands=quillCover*(1.-smoothstep(.035,.15,pitchQuill));
+float ink=bands*smoothstep(.23,.87,barShape)*(.71+.29*s);
+float cuff=bands*smoothstep(.58,.94,cos(chevron+1.33));
+float tip=(1.-smoothstep(.007,.028+1.1*alongQuill,abs(t-.914-.028*s*s-.053*grainID)))*bands;
+float line=mix(.050,.012,smoothstep(.11,.91,t));
+float blur=max(.008,acrossQuill*.54);
+float rachis=(1.-smoothstep(max(0.,line-blur),line+blur,s))*min(1.,line/blur);
+float inner=1.-smoothstep(.645,1.03,s);
+float edge=quillCover*(1.-inner);
 float cloud=sin(track.y*4.463+.77*sin(track.x*2.86)+.483*poresAt.x);
-vec3 vanes=featherColor*(.82+.16*inner+.132*rib+.067*bars-.46*broken);
-vanes+=vec3(.63,.38,.137)*rachis*.633;
+vec3 vanes=featherColor*(.959+.046*skew+.119*grainID-.279*edge+.236*rib-.405*broken-.266*ink+.088*cuff);
+vanes+=vec3(.32,.231,.109)*(.115*cuff+.277*tip)*smoothstep(.11,.53,t);
+vanes+=mix(vec3(.39,.188,.067),vec3(.869,.683,.378),t)*rachis*.59;
 vec3 feathered=mix(featherColor,vanes,vane);
 float down=1.-vane;
 float mottled=down*(.076*cloud+.157*warmth);
@@ -42,7 +71,7 @@ float tintBias=warmth;
 float face=mix(.314,1.,vane);
 float back=1.-gleam;
 float signal=finish.y+.038*gleam*vane;
-float bump=binding*((.53+down)*warmth+vane*(.24*rachis-.193*broken+.117*rib-.16*s));
+float bump=binding*((.53+down)*warmth+vane*(.37*rachis-.21*broken+.16*rib-.24*edge+.021*tip));
 `
 
 const { cos, sin } = Math

@@ -77,6 +77,9 @@ def vane(
     primary=False,
     shine=0,
 ):
+    # One stable value per feather. The fragment shader treats this
+    # channel as pore strength only on the skin, beak and eyes.
+    variation = ((bird.shells * 137 + 43) % 251) / 250
     a, b = V(base), V(tip)
     d = (b - a).normalized()
     x = up.cross(d).normalized()
@@ -100,9 +103,12 @@ def vane(
         p = a.lerp(b, t) + x * (f * sickle) + y * (arch * f)
         p += u * (r * u1) + n * (r * (0.113 * sin(v) - (0.064 + 0.091 * f) * q * q))
         color = shades(t, q) if callable(shades) else shades
+        # Keep the pearl highlight on the shaft. At a grazing angle the
+        # thin rolled edges would otherwise read as bright outlines.
+        silk = (0.508 if primary else 0.384) - 0.264 * q * q
         return (
             p,
-            dye(color, 0.61, shine, 0.629),
+            dye(color, 0.61, shine, silk, variation),
             rig(t) if callable(rig) else rig,
             (0.062 + 0.938 * t, 0.5 + 0.5 * q),
         )

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从海岬看风吹过海峡</h2><p>左岸的沙嘴伸向右岸山脚，海峡的水从近处的青绿渐渐变成一片碎银。</p></div>${linkArrow(guide('tidalwind-449'),'飞到海岬外看浪')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>跟着金翎隼认飞羽</h2><p>第四只金翎隼飞过山坡，蓝灰色的飞羽上，一根根浅色羽轴穿过金色横斑。</p></div>${linkArrow(guide('wingbars-450'),'跟拍飞羽')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
