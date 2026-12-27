@@ -9,6 +9,7 @@ export function flightDeck(node) {
   const metal = [],
     colors = [],
     screens = [],
+    displays = [],
     uv = []
   const point = new T.Vector3()
   const color = new T.Color()
@@ -48,6 +49,10 @@ export function flightDeck(node) {
       }
     }
     const [u, v, width, height] = skin
+    // Both seats show the same atlas tiles. Pick either screen in place,
+    // but read the pilot's copy so the centre pillar cannot mask a digit.
+    const primary = displays.find((d) => d.u === u && d.v === v)
+    displays.push(primary ?? { u, v, x, y, z, width: w, compass: u >= 776 })
     for (const [a, b] of [
       [0, 0],
       [0, 1],
@@ -192,12 +197,13 @@ export function flightDeck(node) {
       last = -Infinity
       tick = undefined
     },
-    dialAt(cam, x, y) {
+    panelAt(cam, x, y) {
       probe.setFromCamera(pointOnScreen.set(x, y), cam)
-      const uv = probe.intersectObject(meters, false)[0]?.uv
-      // Only the compass and its repeat display use the final atlas
-      // column. Keep the rest of the panel clear for look gestures.
-      return !!uv && uv.x >= 776 / 1024
+      const hit = probe.intersectObject(meters, false)[0]
+      if (!hit) return
+      const cover = probe.intersectObject(shell, false)[0]
+      if (cover && cover.distance < hit.distance) return
+      return displays[Math.floor(hit.faceIndex / 2)]
     },
     update(state, t, contact, watching) {
       if (t >= last && t - last < 1 / 24) return

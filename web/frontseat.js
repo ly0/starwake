@@ -7,30 +7,48 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
 // Left seat of the Sandpiper, in the same local coordinates as the
 // pressure hull. The head turns around the eyes, not around the ship.
 export function pilotHead() {
+  const eye = new Vector3(-0.435, 1.125, -2.57)
   const aim = new Vector3()
   const inverse = new Quaternion()
   let mask,
+    panel,
     yaw = 0,
     pitch = 0,
     power = 1
   return {
     centre() {
-      mask = undefined
+      panel = mask = undefined
       yaw = pitch = 0
       power = 1
     },
+    inspect(value) {
+      if (panel === value) return this.centre()
+      panel = value
+    },
     turn(x, y) {
+      if (x || y) panel = undefined
       yaw = clamp(yaw + x / power, -1.94, 1.94)
       pitch = clamp(pitch + y / power, Math.min(-1.18, pitch), 1.08)
     },
     zoom(k) {
+      if (k !== 1) panel = undefined
       power = clamp(power / k, 0.84, 2.35)
     },
     pose(cam, scale, s, contact, dt) {
       cam.rotation.set(s.pitch, -s.yaw, s.bank, 'YXZ')
-      cam.position.set(-0.435, 1.125, -2.57).multiplyScalar(scale).applyQuaternion(cam.quaternion)
+      cam.position.copy(eye).multiplyScalar(scale).applyQuaternion(cam.quaternion)
       // Leave room below the panel for touch instruments in portrait.
       const down = 0.231 + clamp((0.72 - cam.aspect) * 0.45, 0, 0.09)
+      const tangent = clamp(0.92 / cam.aspect, 0.803, 1.1)
+      if (panel && contact) this.centre()
+      if (panel) {
+        // Recompute the fit on rotation, even when the ship is parked.
+        const { x, y, z } = aim.subVectors(panel, eye)
+        yaw = Math.atan2(x, -z)
+        pitch = -Math.atan2(y, Math.hypot(x, z)) - down
+        const span = Math.hypot(x, y, z) * tangent * cam.aspect
+        power = clamp((1.47 * span) / panel.width, 0.84, 2.35)
+      }
       if (contact) {
         // Find the line from the left seat, not the aircraft origin.
         aim.set(contact.x, contact.y, contact.z)
@@ -58,7 +76,6 @@ export function pilotHead() {
       // Keep the horizon and the primary display in view on short screens.
       // Use the regular perspective matrix so the terrain, shadows and
       // lighting compositor all see the same rays.
-      const tangent = clamp(0.92 / cam.aspect, 0.803, 1.1)
       return (Math.tan((cam.fov * Math.PI) / 360) * power) / tangent
     },
   }
@@ -67,6 +84,7 @@ export function pilotHead() {
 // Build the close detail on demand. Only the local pilot sees this deck.
 export function pilotStation(craft, radius) {
   const head = pilotHead()
+  const radar = { traffic: true }
   let last = -Infinity,
     tracking,
     contact,
@@ -106,8 +124,16 @@ export function pilotStation(craft, radius) {
         tracking = (contact ?? (state && wingContact(state, radius)))?.key
       }
     },
-    dialAt(cam, x, y) {
-      return !!(active && contact && panel.dialAt(cam, x, y))
+    panelAt(cam, x, y) {
+      if (!active) return
+      const plate = panel.panelAt(cam, x, y)
+      // A pilot on the compass still takes priority over magnification.
+      return contact && plate?.compass ? radar : plate
+    },
+    inspect(plate) {
+      if (!active || !plate || plate === radar) return
+      tracking = undefined
+      head.inspect(plate)
     },
     draw(cam, state, t) {
       const dt = t - last

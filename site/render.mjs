@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>雨珠爬上风挡</h2><p>橙色机库上方挂着雨云。隔着风挡，树梢的绿光落进一颗颗小水珠。</p></div>${linkArrow(guide('windscreen-457'),'到珊瑚岬看雨')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低头看一眼地平仪</h2><p>矶鹬悬停在珊瑚岬上空。点主屏，看橙色小翼旁边的蓝棕分界线。</p></div>${linkArrow(guide('readings-458'),'坐到左座看仪表')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

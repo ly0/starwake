@@ -333,7 +333,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (pilot.getAttribute('aria-pressed') !== String(seated)) {
       root.classList.toggle('da-seated', seated)
       pilot.setAttribute('aria-pressed', String(seated))
-      pilot.title = seated ? '回到机外　0' : '第一人称驾驶　0'
+      pilot.title = seated ? '回到机外　0 · 点仪表放大 · Home 回正' : '第一人称驾驶　0'
       pilot.setAttribute('aria-label', seated ? '回到机外' : '第一人称驾驶')
       pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
       el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
@@ -476,13 +476,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     raf = requestAnimationFrame(draw)
   }
   function attachCamera(canvas) {
-    const radar = Symbol('contact')
     const hit = (e) => {
-      if (state?.traffic?.length && view?.frontSeat() && !page) {
+      let meter
+      if (state && view?.frontSeat() && !page && deferredAt == null) {
         const b = canvas.getBoundingClientRect()
         const x = ((e.clientX - b.left) / b.width) * 2 - 1
         const y = 1 - ((e.clientY - b.top) / b.height) * 2
-        if (view.trafficDial(x, y)) return radar
+        meter = view.panelAt(x, y)
+        if (meter?.traffic) return meter
       }
       if (
         !state ||
@@ -495,9 +496,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
         state.legs ||
         state.reading
       )
-        return
+        return meter
+      // Projected navigation labels are drawn in front of the deck.
       const k = hud?.pick(e.clientX, e.clientY)
-      if (k !== state.target) return k
+      return k != null && k !== state.target ? k : meter
     }
     let pinch
     canvas.addEventListener('pointerdown', (e) => {
@@ -546,13 +548,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     })
     canvas.addEventListener('pointerup', (e) => {
       if (drag?.id !== e.pointerId) return
-      if (drag.tap && !hudVisible && drag.marker !== radar) return actionKey('hud')
+      if (drag.tap && !hudVisible && drag.marker == null) return actionKey('hud')
       if (drag.marker == null) return
       const k = drag.marker
       drag.marker = undefined
       if (k === hit(e) && Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) {
         canvas.classList.remove('da-pointing')
-        if (k === radar) actionKey('traffic')
+        if (k.traffic) actionKey('traffic')
+        else if (typeof k === 'object') view.inspectPanel(k)
         else choose(k)
         audio.cue('click')
       }

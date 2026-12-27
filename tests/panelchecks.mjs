@@ -147,7 +147,7 @@ for (const aspect of [320 / 568, 390 / 844, 1, 4 / 3, 16 / 9, 3.6]) {
     }
   }
 }
-// In the real projection, only the right instrument responds to a tap.
+// In the real projection, only the compass and its repeater select traffic.
 // A second pilot can approach during a turn without changing who we watch.
 deck.centre()
 const at = [0.6, 3.14155]
@@ -167,7 +167,7 @@ const instrument = new T.Vector3()
 for (const i of [-1, 0, 1]) {
   instrument.set(-0.435 + i * 0.243, 0.818, -3.002)
   instrument.applyMatrix4(craft.node.matrixWorld).project(cam)
-  assert.equal(deck.dialAt(cam, instrument.x, instrument.y), i === 1)
+  assert.equal(!!deck.panelAt(cam, instrument.x, instrument.y)?.traffic, i === 1)
 }
 for (const aspect of [1.85, 1.33, 390 / 844, 360 / 800, 320 / 736]) {
   cam.aspect = aspect
@@ -175,7 +175,7 @@ for (const aspect of [1.85, 1.33, 390 / 844, 360 / 800, 320 / 736]) {
   for (const [i, offset] of [-0.212, -0.125, 0.125, 0.212].entries()) {
     instrument.set(-0.435 + offset, 0.627, -2.981)
     instrument.applyMatrix4(craft.node.matrixWorld).project(cam)
-    assert.equal(deck.dialAt(cam, instrument.x, instrument.y), i === 3)
+    assert.equal(!!deck.panelAt(cam, instrument.x, instrument.y)?.traffic, i === 3)
     if (i === 3 && aspect < 1) assert(Math.max(Math.abs(instrument.x), Math.abs(instrument.y)) < 0.88)
   }
 }
@@ -210,7 +210,7 @@ seat(both, 309)
 assert(free.angleTo(cam.quaternion) < 1e-6)
 deck.centre()
 seat(plane, 310)
-assert(!deck.dialAt(cam, instrument.x, instrument.y))
+assert(!deck.panelAt(cam, instrument.x, instrument.y)?.traffic)
 assert(home.angleTo(cam.quaternion) < 1e-6)
 assert.equal(read(902, 266), '8976 m')
 
@@ -236,13 +236,124 @@ for (const [label, east, north, up] of [
   if (label === 'LOOK') assert(dir.y > 0.965)
   else {
     assert(dir.x > 0.28 && dir.z < -0.65)
-    assert(deck.dialAt(cam, 0, 0))
+    assert(deck.panelAt(cam, 0, 0)?.traffic)
   }
   deck.look(s)
   seat(s, 315)
   assert.equal(read(902, 21), '[6]')
   assert(home.angleTo(cam.quaternion) < 1e-6)
 }
+
+// Project the actual triangles, then press the same plate twice. The
+// right-hand instrument can be offscreen until the pilot looks across.
+deck.set(false)
+deck.set(true)
+const atEye = new T.Vector3(-0.435, 1.125, -2.57)
+const corners = display.geometry.getAttribute('position')
+assert.equal(corners.count, 14 * 6)
+let inspected = 0, widest = 0
+let now = 403
+const probe = new T.Raycaster()
+const primaries = []
+let blocked = 0
+const attitude = { ...plane, yaw: 1.22, pitch: 0.48, bank: -0.35 }
+for (let index = 0; index < corners.count; index += 6) {
+  cam.aspect = 1.72
+  deck.centre()
+  seat(plane, now++)
+  const tile = (offset) => [0, 1, 2, 5].map((i) => new T.Vector3().fromBufferAttribute(corners, i + offset))
+  const plate = tile(index)
+  const local = tile(index % 42)
+  const centre = local[0].clone().lerp(local[2], 0.5)
+  const project = (point) => point.clone().applyMatrix4(display.matrixWorld).project(cam)
+  let target
+  // Compare against the nearest visible triangle, including the column
+  // that obscures the centre of the far left lower repeater.
+  for (const a of [0.1, 0.5, 0.9]) {
+    for (const b of [0.1, 0.5, 0.9]) {
+      const top = plate[0].clone().lerp(plate[3], a)
+      const bottom = plate[1].clone().lerp(plate[2], a)
+      const p = project(top.lerp(bottom, b))
+      probe.setFromCamera(p, cam)
+      const first = probe.intersectObjects(board.children, false)[0]
+      const hit = deck.panelAt(cam, p.x, p.y)
+      if (first.object !== display) {
+        assert.equal(hit, undefined)
+        blocked++
+        continue
+      }
+      assert(hit && !hit.traffic)
+      target ??= hit
+      assert.equal(hit, target)
+    }
+  }
+  assert(target, 'unreachable display ' + index / 6)
+  if (index < 42) primaries.push(target)
+  else assert.equal(target, primaries[index / 6 - 7])
+  const baseline = cam.quaternion.clone()
+  const position = cam.position.clone()
+  const body = craft.node.quaternion.clone()
+  deck.inspect(target)
+  for (const shape of [1.72, 390 / 844, 844 / 390, 320 / 736, 1]) {
+    cam.aspect = shape
+    for (const state of [plane, attitude]) {
+      seat(state, now++)
+      const pin = project(centre)
+      assert(Math.hypot(pin.x, pin.y) < 1e-5)
+      assert.equal(deck.panelAt(cam, 0, 0), target)
+      const rim = local.map(project)
+      const bound = Math.max(...rim.map((q) => Math.max(Math.abs(q.x), Math.abs(q.y))))
+      widest = Math.max(widest, bound)
+      assert(bound < 0.96, 'clipped instrument ' + index / 6 + ' at ' + shape + ' ' + bound)
+      assert(craft.node.worldToLocal(cam.position.clone()).distanceTo(atEye) < 1e-9)
+      inspected++
+    }
+  }
+  cam.aspect = 1.72
+  deck.inspect(target)
+  seat(plane, now++)
+  assert(position.distanceTo(cam.position) < 1e-9)
+  assert(body.angleTo(craft.node.quaternion) < 1e-6)
+  assert(baseline.angleTo(cam.quaternion) < 1e-6)
+  deck.inspect(target)
+  seat(plane, now++)
+  deck.turn(-0.021, 0.035)
+  seat(plane, now++)
+  assert(Math.abs(project(centre).y) > 0.005)
+  deck.centre()
+  seat(plane, now++)
+  assert(baseline.angleTo(cam.quaternion) < 1e-6)
+}
+assert(blocked > 0)
+assert.equal(new Set(primaries).size, 7)
+assert.equal(inspected, 140)
+console.log('PASS deck close-ups and resize', { inspected, widest, blocked })
+
+// Shift from a close-up to a real contact, then back to an instrument.
+// Neither path should revive an old zoom when the other mode ends.
+cam.aspect = 1.6
+deck.centre()
+seat(tandem, now++)
+const originalZoom = cam.zoom
+deck.inspect(primaries[0])
+seat(tandem, now++)
+assert(cam.zoom > originalZoom * 2)
+assert.equal(read(902, 21), '[6]')
+deck.look(tandem)
+seat(tandem, now++)
+assert.equal(cam.zoom, originalZoom)
+assert.equal(read(902, 21), 'LOOK')
+deck.inspect(primaries[1])
+seat(tandem, now++)
+assert.equal(deck.panelAt(cam, 0, 0), primaries[1])
+assert.equal(read(902, 21), '[6]')
+deck.head.zoom(1.5)
+seat(tandem, now++)
+assert(cam.zoom > originalZoom && cam.zoom < originalZoom * 2)
+deck.centre()
+seat(plane, now++)
+assert.equal(cam.zoom, originalZoom)
+
 
 const released = []
 for (const object of [atlas, ...board.children.flatMap((o) => [o.material, o.geometry])]) {

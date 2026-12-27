@@ -23,6 +23,7 @@ await game(
         }
         return fill.apply(this, args)
       }
+      const middle = new T.Vector3()
       let deck
       T.Scene.prototype.onBeforeRender = function (renderer, scene, cam, ...args) {
         if (renderer.domElement.classList?.contains('da-sky') && !renderer.getRenderTarget()) {
@@ -40,6 +41,9 @@ await game(
               probe.offset = look.angleTo(centre)
               probe.bank = Math.max(probe.bank, Math.abs(hull.rotation.z))
               probe.fov = cam.getEffectiveFOV()
+              // Project the actual centre of the attitude display.
+              middle.set(-0.435, 0.822, -2.989).applyMatrix4(hull.matrixWorld).project(cam)
+              probe.meter = [middle.x, middle.y]
               probe.draws++
             }
           }
@@ -79,10 +83,35 @@ await game(
     const wide = await p.evaluate(() => seatProbe.fov)
     assert(wide > 64 && wide < 98)
     await snapshot('pilot-air')
-    const before = await p.evaluate(() => {
-      const { target, ref, yaw } = messages.self.descent
-      return { target, ref, yaw }
-    })
+    const meter = () =>
+      p.evaluate(() => {
+        const [x, y] = seatProbe.meter
+        const b = document.querySelector('#sw-landing .da-sky').getBoundingClientRect()
+        return [b.left + ((x + 1) * b.width) / 2, b.top + ((1 - y) * b.height) / 2]
+      })
+    const focused = () => wait(() => Math.hypot(...seatProbe.meter) < 1e-5 && seatProbe.offset > 0.2)
+    const reset = () => wait(() => seatProbe.offset < 1e-5)
+    const heading = () =>
+      p.evaluate(() => {
+        const { target, ref, yaw } = messages.self.descent
+        return { target, ref, yaw }
+      })
+    const before = await heading()
+    await p.mouse.click(...(await meter()))
+    await focused()
+    assert((await p.evaluate(() => seatProbe.fov)) < wide - 20)
+    await snapshot('pilot-instrument')
+    await p.mouse.click(...(await meter()))
+    await reset()
+    assert.deepEqual(await heading(), before)
+    const [px, py] = await meter()
+    await p.mouse.move(px, py)
+    await p.mouse.down()
+    await p.mouse.move(px - 82, py, { steps: 4 })
+    await p.mouse.up()
+    await wait((v) => seatProbe.offset > 0.15 && Math.abs(seatProbe.fov - v) < 1e-6, wide)
+    await key('Home')
+    await reset()
     await p.mouse.move(735, 387)
     await p.mouse.down({ button: 'right' })
     await p.mouse.move(390, 461, { steps: 5 })
@@ -90,20 +119,19 @@ await game(
     await p.mouse.wheel(0, -280)
     await wait((v) => seatProbe.fov < v - 5 && seatProbe.offset > 0.6, wide)
     await snapshot('pilot-side')
-    const after = await p.evaluate(() => {
-      const { target, ref, yaw } = messages.self.descent
-      return { target, ref, yaw }
-    })
-    assert.deepEqual(after, before)
+    assert.deepEqual(await heading(), before)
     await key('Home')
     await wait((v) => seatProbe.offset < 1e-5 && Math.abs(seatProbe.fov - v) < 1e-6, wide)
     await seated()
+    await p.mouse.click(...(await meter()))
+    await focused()
     await key('b')
     await seated(false)
     await wait(() => document.querySelector('#sw-landing [data-air=lens][aria-pressed=true]'))
     await action('pilot')
     await seated()
     await wait(() => document.querySelector('#sw-landing [data-air=lens][aria-pressed=false]'))
+    await reset()
     await key('f')
     await wait(() => messages.self.descent?.phase === 'ground')
     await seated()
@@ -152,6 +180,24 @@ await game(
         await p.locator('#sw-landing [data-air=hud]').tap()
         await wait(() => document.querySelector('#sw-landing.da-hidden'))
         const fov = await p.evaluate(() => seatProbe.fov)
+        const parked = await heading()
+        // A narrow screen starts with a slightly lower line of sight.
+        const base = await p.evaluate(() => seatProbe.offset)
+        assert(Math.abs(base - 0.09) < 1e-5)
+        await p.touchscreen.tap(...(await meter()))
+        await focused()
+        assert((await p.evaluate(() => seatProbe.fov)) < fov - 5)
+        await snapshot('pilot-instrument-portrait')
+        for (const [w, h] of [[844, 390], [390, 844]]) {
+          await p.setViewportSize({ width: w, height: h })
+          await wait((width) => document.querySelector('#sw-landing .da-sky').clientWidth === width, w)
+          await seated()
+          await focused()
+          assert(await p.locator('#sw-landing.da-hidden').count())
+        }
+        await p.touchscreen.tap(...(await meter()))
+        await wait((v) => Math.abs(seatProbe.offset - v) < 1e-5, base)
+        assert.deepEqual(await heading(), parked)
         const input = await p.context().newCDPSession(p)
         const gesture = (type, points) =>
           input.send('Input.dispatchTouchEvent', {
@@ -159,16 +205,19 @@ await game(
             touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1 })),
           })
         try {
+          const [x, y] = await meter()
           await gesture('touchStart', [
-            [132, 351],
-            [247, 351],
+            [x, y],
+            [x + 104, y],
           ])
           await gesture('touchMove', [
-            [80, 351],
-            [308, 351],
+            [x - 122, y],
+            [x + 104, y],
           ])
           await gesture('touchEnd', [])
           await wait((v) => seatProbe.fov < v - 15, fov)
+          assert(Math.abs((await p.evaluate(() => seatProbe.offset)) - base) < 1e-5)
+          assert.deepEqual(await heading(), parked)
           assert(await p.locator('#sw-landing.da-hidden').count())
           await key('Home')
           await wait((v) => Math.abs(seatProbe.fov - v) < 1e-6, fov)
@@ -223,7 +272,7 @@ await game(
     assert(draws > 30 && bank > 0.05)
     assert.deepEqual(errors, [])
     console.log(
-      'PASS pilot seat, transfer, cabin instruments, independent look, landing, lighting, return and bank',
+      'PASS pilot seat, transfer, cabin instruments, panel zoom, touch, independent look, landing, lighting, return and bank',
       { draws, bank },
     )
   },

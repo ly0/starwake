@@ -1027,7 +1027,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     serviceCamera,
     frontSeat,
     lookAtTraffic: stationSeat.look,
-    trafficDial: (x, y) => stationSeat.dialAt(cam, x, y),
+    panelAt: (x, y) => stationSeat.panelAt(cam, x, y),
+    inspectPanel: stationSeat.inspect,
     centreCamera() {
       if (frontSeat()) stationSeat.centre()
       else reset()
