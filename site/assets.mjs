@@ -210,14 +210,18 @@ async function picture(key,name,small,slide){
   const bytes=slide||readFileSync(source(key))
   const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
   const dest=slide?name:figurePath(name), avif=!!slide||dest!==name
-  const sig=createHash('sha256').update(slide?'slide-v1-65-444':avif?'avif-v1-60-444':'v3-'+(small?'cover':'figure')).update(bytes).digest('hex')
+  // Include the AVIF quality in the key so a warm preview and
+  // a clean Pages build use the same guide images. Slides keep their preset.
+  const quality=slide?65:58
+  const preset=avif?`${slide?'slide':'avif'}-v1-${quality}-444`:'v3-'+(small?'cover':'figure')
+  const sig=createHash('sha256').update(preset).update(bytes).digest('hex')
   const stored=path.join(stage,sig+(avif?'.avif':'.jpg'))
   if(!existsSync(stored)){
     const image=sharp(bytes,{limitInputPixels:80000000})
     if(!slide)image.resize({...options,withoutEnlargement:true})
     // Fine coloured text and in-world ranging marks need full resolution
     // chroma. Encode once from the original, never from a web thumbnail.
-    const buf=await (avif?image.avif({quality:slide?65:60,effort:2,chromaSubsampling:'4:4:4'}):
+    const buf=await (avif?image.avif({quality,effort:2,chromaSubsampling:'4:4:4'}):
       image.jpeg({quality:small?82:84,mozjpeg:true})).toBuffer()
     writeFileSync(stored,avif||buf.length<bytes.length?buf:bytes)
   }

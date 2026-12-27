@@ -1,4 +1,5 @@
 import {parse} from 'parse5'
+import sharp from 'sharp'
 import MarkdownIt from 'markdown-it'
 import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join,dirname} from 'node:path'
@@ -70,6 +71,13 @@ for(const key of tracked){
   }else{
     assert(!files.has(key),key)
     assert.equal(file.toString('ascii',4,12),'ftypavif',dest)
+    // Keep small labels at source resolution and preserve aspect ratio
+    // for wider captures, even as the web compression preset changes.
+    const [raw,web]=await Promise.all([sharp(source(key)).metadata(),sharp(file).metadata()])
+    const scale=Math.min(1,2160/raw.width,1920/raw.height)
+    assert.equal(web.compression,'av1',dest)
+    assert.equal(web.width,Math.round(raw.width*scale),dest)
+    assert.equal(web.height,Math.round(raw.height*scale),dest)
     formats.avif++
   }
 }
