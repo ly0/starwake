@@ -63,6 +63,7 @@ export function helmCamera(model) {
     head,
     power: 1,
     screens: [],
+    reading: () => !!panel,
     inspect(target) {
       if (panel === target) return seat.home()
       panel = target
@@ -96,10 +97,35 @@ export function helmCamera(model) {
       head.setFromEuler(angles)
       cam.quaternion.setFromEuler(attitude).multiply(bow).multiply(head)
       cam.up.set(0, 1, 0).applyQuaternion(cam.quaternion)
-      const aperture = 0.58 * clamp(h / w, 1, 1.75)
-      // Keep both edges of the enlarged display on a phone after rotation.
-      if (panel)
-        seat.power = clamp((1.55 * aperture * (w / h) * panel.center.length()) / panel.width, 0.8, 3)
+      const room = seat.room
+      let aperture = 0.58 * clamp(h / w, 1, 1.75)
+      if (room?.bottom) {
+        // The outer corners of the tilted screens extend 0.498 sideways
+        // and 0.418 below the bore per unit depth. Leave a window above
+        // them and widen the lens only where the HUD needs the clearance.
+        const aim = Math.max(room.top + 12, h * 0.325)
+        const below = (0.209 * h) / Math.max(1, room.bottom - aim)
+        const across = (0.249 * h) / Math.max(1, room.edge)
+        aperture = clamp(Math.max(below, across), aperture, 0.92)
+      }
+      if (panel) {
+        const distance = panel.center.length()
+        const span = (aperture * distance) / h
+        let power = Math.min(3, (1.55 * aperture * (w / h) * distance) / panel.width)
+        // Reduce magnification only if a sidebar reaches the display.
+        // Leave space for its bezel without moving the pilot's sightline.
+        if (room && power * panel.width > 4 * span * room.edge)
+          power = (3.7 * span * room.edge) / panel.width
+        if (room?.bottom)
+          power = Math.min(power, (1.73 * span * (room.bottom - room.top)) / panel.height)
+        seat.power = Math.max(power, 0.8)
+      }
+      if (room?.bottom) {
+        const ahead = Math.max(h * 0.22, room.bottom - (0.209 * h) / aperture)
+        const focus = (room.top + room.bottom) * 0.5
+        const y = T.MathUtils.lerp(ahead, focus, panel ? 1 : clamp((seat.power - 1) * 1.5, 0, 1))
+        shift = Math.min(shift, y - h * 0.5)
+      }
       cam.fov = seat.fov = (2 * Math.atan(aperture / seat.power) * 180) / Math.PI
       cam.near = 0.003
       cam.far = 1200

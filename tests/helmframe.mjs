@@ -5,6 +5,7 @@ import * as T from 'three'
 import { atHelm, helmCamera } from '../web/spacehelm.js'
 import { hullAxes } from '../web/hullaxes.js'
 import { bridgeDials } from '../web/bridgedials.js'
+import { bridgeGlass } from '../web/bridgeglass.js'
 import { condition, reserve } from '../web/plating.js'
 
 const ship = new T.Group()
@@ -163,7 +164,89 @@ assert.equal(read(512, 56), '090°')
 assert.equal(read(900, 238), '32.0 km')
 assert.equal(dots.length, 1)
 assert(dots[0][0] === 900 && dots[0][1] < 119)
+// Exercise the actual display triangles and touch rays without a GPU.
+// Vary the fitted rack height and check the open desktop overview as well.
+let glass
+globalThis.document = { createElement: () => ({ getContext: () => scratch }) }
+try {
+  glass = bridgeGlass()
+} finally {
+  delete globalThis.document
+}
+const renderer = {
+  clearDepth() {},
+  render(scene, cam) {
+    scene.updateMatrixWorld()
+    cam.updateMatrixWorld()
+  },
+}
+const seat = helmCamera(0)
+const ray = new T.Raycaster()
+let inspections = 0
+for (const [w, h, top, bottom, edge] of [
+  [844, 390, 96, 251, 422],
+  [844, 390, 96, 223, 422],
+  [667, 375, 96, 236, 333],
+  [568, 320, 96, 173, 284],
+  [568, 320, 96, 146, 284],
+  [1024, 576, 56, 428, 238],
+  [1024, 576, 56, 398, 238],
+  [900, 620, 56, 445, 175],
+  [900, 390, 56, 210, 175],
+  [1512, 944, 0, 944, 423],
+  [1512, 944, 0, 944, 730],
+]) {
+  const compact = h <= 620
+  function view() {
+    seat.room = compact ? { top, bottom, edge } : seat.reading() ? { edge } : undefined
+    seat.apply(camera, ship, 0, w, h, 0)
+    camera.updateMatrixWorld()
+    ray.setFromCamera({ x: 0, y: 1 - (2 * seat.y) / h }, camera)
+    assert(ray.ray.direction.distanceTo(seat.axis) < 1e-9)
+    glass.draw(renderer, camera, seat, s, ship, actors, 1)
+  }
+  function clear(r) {
+    assert(r.left >= w / 2 - edge && r.right <= w / 2 + edge)
+    assert(r.top >= top && r.bottom <= bottom)
+  }
+  view()
+  const ahead = seat.y
+  const fov = camera.fov
+  if (compact) assert(ahead < h / 2 && fov < 86)
+  else assert.equal(ahead, h / 2)
+  // The centre, port and starboard displays precede their duplicate strips.
+  for (const i of [0, 1, 6]) {
+    const r = seat.screens[i]
+    clear(r)
+    const hit = glass.hit(seat, (r.left + r.right) / w - 1, 1 - (r.top + r.bottom) / h, true)
+    assert(hit?.panel)
+    seat.inspect(hit.panel)
+    view()
+    assert(camera.fov < fov)
+    clear(
+      seat.screens.find((e) =>
+        e.left < seat.x && e.right > seat.x && e.top < seat.y && e.bottom > seat.y),
+    )
+    assert.equal(glass.hit(seat, 0, 1 - (2 * seat.y) / h, true)?.panel, hit.panel)
+    if (!compact) {
+      assert.equal(seat.y, ahead)
+      if (i === 0 && edge === 423) assert(seat.power < 3)
+      else assert.equal(seat.power, 3)
+      const sight = seat.axis.clone()
+      seat.room = undefined
+      seat.apply(camera, ship, 0, w, h, 0)
+      assert.equal(seat.power, 3)
+      assert(sight.distanceTo(seat.axis) < 1e-9)
+    }
+    seat.home()
+    view()
+    assert.equal(seat.y, ahead)
+    assert.equal(camera.fov, fov)
+    inspections++
+  }
+}
 console.log('PASS bridge camera, instrument readings and contact bearings', {
+  inspections,
   models: hullAxes.length,
   poses,
   worst,

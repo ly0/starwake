@@ -179,7 +179,7 @@ await game(
         assert.equal(blocked,0,JSON.stringify([p.viewportSize(),face,blocked]))
       }
       const focus = [[124,120], [512,126], [797,22]]
-      const dimensions = [[390,844]]
+      const dimensions = [[390,844],[844,390],[1512,944],[1280,720],[1024,576],[667,375],[568,320]]
       for (const [width,height] of dimensions) {
         await p.setViewportSize({width,height})
         await stable()

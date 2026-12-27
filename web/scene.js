@@ -40,6 +40,42 @@ import { oreTones } from './oreplan.js'
 const $ = (s) => document.querySelector(s)
 const tau = Math.PI * 2,
   clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+// A fitted rack can rise well above the dial. Sample its real CSS bounds
+// at HUD cadence and immediately on rotation. Tall desktops only need the
+// side clearances when inspecting a display.
+function bridgeRoom(seat, t, w, h) {
+  if (w <= h || document.body.classList.contains('cinema')) return
+  if (h > 620 && (w < 900 || !seat.reading())) return
+  const last = seat.room
+  if (last && last.w === w && last.h === h && t - last.t < 0.125) return last
+  const mid = w * 0.5
+  let edge = mid
+  if (w >= 900) {
+    for (const el of document.querySelectorAll('#radio, #mission, #overview')) {
+      const r = el.getBoundingClientRect()
+      // At full magnification the tallest screen covers 38% of the view.
+      if (h > 620 && (r.top > h * 0.7 || r.bottom < h * 0.3)) continue
+      const gap = Math.max(mid - r.right, r.left - mid)
+      if (r.width && r.height && gap > 0) edge = Math.min(edge, gap - 6)
+    }
+  }
+  if (h > 620) return { w, h, t, edge }
+  let bottom = h
+  const controls = '.vitals, .vitals .stats, #safety-button, #modules, #equipment, #dc-open, .viewtools'
+  for (const el of document.querySelectorAll(controls)) {
+    const r = el.getBoundingClientRect()
+    if (r.width && r.height && r.top > h * 0.35 && r.left < mid + h * 0.44 && r.right > mid - h * 0.44)
+      bottom = Math.min(bottom, r.top - 6)
+  }
+  let top = Math.min(h * 0.3, w < 900 ? 96 : 56)
+  // The route can occupy a second row below the system name.
+  for (const el of document.querySelectorAll('.system-heading, #near-route')) {
+    const r = el.getBoundingClientRect()
+    if (r.width && r.height && r.right > mid - h * 0.62 && r.left < mid + h * 0.62)
+      top = Math.max(top, Math.min(h * 0.39, r.bottom + 6))
+  }
+  return { w, h, t, top, bottom, edge }
+}
 function seeded(s) {
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0
@@ -973,6 +1009,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
         p.y = tip
       }
     } else {
+      if (helm) helm.room = bridgeRoom(helm, t, w, h)
       const camera = gl.draw(s, t, dt, points, me)
       longExposure = camera.longExposure
       meter.frame(camera.probe, w, h, t)
@@ -1392,7 +1429,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     oreView: (id) => gl?.oreView(id),
     castoffCamera: (cycle) => gl?.castoffCamera(cycle) || 0,
     berthCamera: (id) => gl?.berthCamera(id),
-    lookAxis: () => gl?.bearingAt(w*.5,h*.5),
+    lookAxis: () => gl?.bearingAt(helm?.x ?? w * 0.5, helm?.y ?? h * 0.5),
     rosePick: (x, y) => (helm && gl.bridgeHit(x, y) ? undefined : gl?.pick(x, y)),
     roseTake() {
       drag = null

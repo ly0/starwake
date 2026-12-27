@@ -65,7 +65,7 @@ export function bridgeGlass() {
     // One pair of triangles per display. The small duplicate readouts
     // below each instrument bring up their parent display.
     const center = new T.Vector3(x, y, z + 0.002).applyMatrix4(basis)
-    panels.push(w < 0.06 ? panels.at(-1) : { center, width: w })
+    panels.push(w < 0.06 ? panels.at(-1) : { center, width: w, height: h })
     if (w < 0.06) {
       plate(x, y, z - 0.008, w + 0.014, h + 0.014, 0.017, enamel)
       plate(x, y, z, w + 0.007, h + 0.007, 0.002, rubber)
