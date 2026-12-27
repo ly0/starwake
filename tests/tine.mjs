@@ -11,7 +11,12 @@ const spacing = strideClearance()
 const { geometry: g, joints, levels } = model
 const size = g.boundingBox.getSize(new T.Vector3())
 assert(Math.abs(size.x - 3.106) < 0.011 && size.y > 6.97 && Math.abs(size.z - 6.57) < 0.03)
-assert.equal(joints.length, 28)
+assert.equal(joints.length, 32)
+for (let j = 1; j <= 4; j++) {
+  const [key, parent] = joints[27 + j]
+  assert.equal(key, 'mane.' + j)
+  assert.equal(joints[parent][0], j === 4 ? 'poll' : 'neck.' + j)
+}
 const n = g.attributes.position.count
 
 const { chart, line } = await chartworld('hoofProof')

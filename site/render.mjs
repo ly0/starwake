@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>侧看麋群上坡</h2><p>梳冠麋走过两束阳光之间的草坡，一条后腿向前收，另一条还伸在后面。</p></div>${linkArrow(guide('flank-435'),'去雾杉谷看麋群')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>低头时的鬃毛</h2><p>梳冠麋走到一片亮草前。沿着下颌看向胸口，能辨出一缕缕深色鬃毛。</p></div>${linkArrow(guide('mane-436'),'看麋群低头吃草')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

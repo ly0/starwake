@@ -160,31 +160,6 @@ def tuft(a, b, w, up, shade, weight, curl=0):
     elk.loft(8, 8, cut, max_stride=1.0 if w > 0.02 else None)
 
 
-for j in range(13):
-    k = (j + 0.48) / 14
-    for i in range(-2, 3):
-        a = 0.353 * i + 0.126 * sin(4.03 * j + i * 2.01)
-        side = V((sin(a), -0.687 * cos(a), -0.726 * cos(a)))
-        extent = 0.679 - 0.324 * k
-        length = (0.268 + 0.411 * (1.0 - k) + 0.16 * sin(1.415 * j + 1.78 * i)) * (
-            1.03 - 0.127 * abs(i)
-        )
-        p = nape(k) + side * extent * 0.394
-        q = (
-            nape(k)
-            + side * extent * 1.196
-            + V((sin(a) * 0.117, -length, 0.178 + 0.08 * cos(4.42 * j - i)))
-        )
-        tuft(
-            p,
-            q,
-            0.073 + 0.036 * (1 - k),
-            side,
-            bark.lerp(navy, 0.61 + 0.268 * cos(3.71 * k + i)),
-            lambda t, k=k: chain(collar + [head], k),
-            0.036 + 0.038 * cos(0.985 * j + i),
-        )
-
 elk.filament(
     16,
     16,
@@ -533,6 +508,94 @@ for i in range(4):
             bones[3],
             6,
             8,
+        )
+
+# The mane grows between the upper chest and jaw. Place a second
+# hinge below each neck joint in this span so the tips can hang
+# down as the parent joints turn through a deep grazing pose.
+comb = []
+for i, parent in enumerate(collar[1:] + [head], 1):
+    k = i / 4
+    origin = nape(k) + V((0, -0.687, -0.726)) * ((0.679 - 0.324 * k) * 0.256)
+    comb.append(elk.bone(f"mane.{i}", origin, parent))
+
+
+def mane(a, b, side, width, phase, shade, k):
+    axis = (b - a).normalized()
+    across = side.cross(axis).normalized()
+    out = axis.cross(across)
+    for lock in range(4):
+        spin = phase + lock * 2.39996
+        s, c = sin(spin), cos(spin)
+        size = width * (0.562 if not lock else 0.24 * (1 + 0.21 * c))
+        fan = (across * c + out * s) * width * (0.16 if not lock else 0.837)
+        reach = 0.982 + (0.052 if not lock else 0.124) * sin(1.77 * spin)
+        colour = shade.lerp(dusk, 0.204 + 0.146 * c)
+        glint = colour.lerp(ginger, 0.224 * (0.67 + 0.42 * s))
+
+        def section(t, angle):
+            tip = ease(0.48, 1, t)
+            roll = 0.48 * s * t + 0.19 * sin(t * 4 + phase)
+            x, y = cos(angle + roll), sin(angle + roll)
+            # The curves share a bend near the root but separate as
+            # the ends taper, retaining closed tips for the depth pass.
+            bow = sin(t * pi)
+            r = size * (0.31 + 0.69 * ease(0.03, 0.246, t))
+            r *= 0.046 + 0.954 * (1 - t**1.61) ** 0.88
+            p = a.lerp(b, reach * t) + fan * (0.41 + 0.779 * t)
+            p += out * (0.061 * bow + 0.038 * sin(t * 5 + phase) * bow)
+            p += across * (0.023 * sin(phase + 4 * t) * bow)
+            p += across * (x * r) + out * (y * 0.57 * r)
+            pigment = colour.lerp(glint, (0.72 + 0.23 * c * x) * (0.42 * t + 0.58 * tip))
+            spring = 0.88 + 0.12 * ease(0.0, 1.0, t)
+            links = chain(collar + [head], k)
+            bend = [(j, w * (1 - spring)) for j, w in links]
+            bend += [(j, w * spring) for j, w in chain(comb, (4 * k - 1) / 3)]
+            return (
+                p,
+                dye(pigment, 0.729, 0, 0.086),
+                bend,
+                (0.724 + 0.203 * t, (cos(angle) + 1) / 2),
+            )
+
+        # Keep the last bend of each lock through both distance changes.
+        # The longest strands protrude beyond their neighbours. Dropping
+        # a side there can cut a gap in a moving silhouette.
+        rings = 5 if lock else 6
+        elk.loft(
+            rings,
+            rings,
+            section,
+            max_stride=2.5,
+            tip_rings=1,
+            keep_section=lock != 0 and reach >= 1,
+        )
+
+
+# Keep both ends clear of the chest and jaw throughout the stride.
+for j in range(13):
+    k = 0.311 + j * 0.041
+    for i in range(-2, 3):
+        a = 0.353 * i + 0.126 * sin(4.03 * j + i * 2.01)
+        side = V((sin(a), -0.687 * cos(a), -0.726 * cos(a)))
+        extent = 0.679 - 0.324 * k
+        length = (0.281 + 0.439 * (1.0 - k) + 0.16 * sin(1.415 * j + 1.78 * i)) * (
+            1.03 - 0.127 * abs(i)
+        )
+        p = nape(k) + side * extent * 0.245
+        q = (
+            nape(k)
+            + side * extent * 1.206
+            + V((sin(a) * 0.117, -length, 0.178 + 0.08 * cos(4.42 * j - i)))
+        )
+        mane(
+            p,
+            q,
+            side,
+            0.073 + 0.036 * (1 - k),
+            0.985 * j + i,
+            bark.lerp(navy, 0.61 + 0.268 * cos(3.71 * k + i)),
+            k,
         )
 
 first_pelt = elk.fuse()

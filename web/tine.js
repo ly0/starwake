@@ -61,6 +61,10 @@ export function tine(model, sky, small) {
   animal.rig.name = 'Combcrown'
   const step = strides(bones, small)
   const neck = [0, 1, 2, 3].map((n) => bones['neck.' + n])
+  // A model already cached before the mane was rigged still has a usable neck.
+  const locks = bones['mane.1']
+    ? neck.slice(1).concat(bones.poll).map((parent, j) => ({ parent, lock: bones['mane.' + (j + 1)] }))
+    : []
   const horns = bones.crown
   const muzzle = new T.Vector3()
   const unit = small ? 0.59 : 1
@@ -111,6 +115,17 @@ export function tine(model, sky, small) {
       const press = 0.056 - gap
       const raise = 0.5 * (press + Math.sqrt(press * press + 0.0004))
       neck[0].rotation.x += Math.min(0.162, 0.422 * raise) * smooth((grazing - 0.6) * 2.5) * contact
+    }
+    // Counter the upward sweep of the lower neck while grazing.
+    // Drive the small flutter from the same gait clock as the feet.
+    let pitch = neck[0].rotation.x
+    for (let i = 1; i <= locks.length; i++) {
+      const { parent, lock } = locks[i - 1]
+      pitch += parent.rotation.x
+      const sway = sin(stroke * 2 + 0.42 * i + phase)
+      const drop = 0.635 + (0.461 - 0.083 * i) * grazing
+      const curl = -drop * pitch + stride * (0.061 * sway + 0.015)
+      lock.rotation.set(curl, 0, 0.022 * sin(2.61 * t + phase + i * 0.46))
     }
     for (let j = 0; j < 2; j++) {
       const twitch = smooth((sin((2.63 + j * 0.394) * t + phase) - 0.844) * 6.9)
