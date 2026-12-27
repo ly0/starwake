@@ -71,6 +71,8 @@ const hotkeys = {
   KeyG: 'place',
   KeyO: 'observe',
   Digit5: 'flowerView',
+  Digit6: 'traffic',
+  Numpad6: 'traffic',
   BracketLeft: 'memberBack',
   BracketRight: 'memberNext',
   KeyJ: 'book',
@@ -474,7 +476,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     raf = requestAnimationFrame(draw)
   }
   function attachCamera(canvas) {
+    const radar = Symbol('contact')
     const hit = (e) => {
+      if (state?.traffic?.length && view?.frontSeat() && !page) {
+        const b = canvas.getBoundingClientRect()
+        const x = ((e.clientX - b.left) / b.width) * 2 - 1
+        const y = 1 - ((e.clientY - b.top) / b.height) * 2
+        if (view.trafficDial(x, y)) return radar
+      }
       if (
         !state ||
         deferredAt != null ||
@@ -537,13 +546,14 @@ export function landingDesk(s, { send, toast, route, audio }) {
     })
     canvas.addEventListener('pointerup', (e) => {
       if (drag?.id !== e.pointerId) return
-      if (drag.tap && !hudVisible) return actionKey('hud')
+      if (drag.tap && !hudVisible && drag.marker !== radar) return actionKey('hud')
       if (drag.marker == null) return
       const k = drag.marker
       drag.marker = undefined
       if (k === hit(e) && Math.hypot(drag.x - e.clientX, drag.y - e.clientY) <= 5) {
         canvas.classList.remove('da-pointing')
-        choose(k)
+        if (k === radar) actionKey('traffic')
+        else choose(k)
         audio.cue('click')
       }
     })
@@ -907,6 +917,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       const mode = Number(key.slice(-1)) + 2
       view.serviceCamera(view.serviceCamera() === mode ? 0 : mode)
       paint()
+      return
+    }
+    if (key === 'traffic') {
+      if (!page && view?.frontSeat()) view.lookAtTraffic(state)
       return
     }
     if (key === 'pilot') {

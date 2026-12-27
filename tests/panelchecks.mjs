@@ -3,9 +3,12 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { pilotStation } from '../web/frontseat.js'
+import { wingContact } from '../web/wingcontact.js'
+import { offsetPoint } from '../web/geodesy.js'
 
+const radius = 6234000
 const craft = { node: new T.Group(), inCabin: { value: false } }
-const deck = pilotStation(craft)
+const deck = pilotStation(craft, radius)
 const texts = new Map()
 const rotations = []
 const scratch = {
@@ -19,6 +22,7 @@ const scratch = {
   translate() {},
   fillRect() {},
   stroke() {},
+  scale() {},
   arc() {},
   rotate(a) {
     rotations.push(a)
@@ -143,6 +147,103 @@ for (const aspect of [320 / 568, 390 / 844, 1, 4 / 3, 16 / 9, 3.6]) {
     }
   }
 }
+// In the real projection, only the right instrument responds to a tap.
+// A second pilot can approach during a turn without changing who we watch.
+deck.centre()
+const at = [0.6, 3.14155]
+const plane = { ...craftState, at, yaw: 0, bank: 0, pitch: 0, height: 650 }
+const near = { key: 12, at: offsetPoint(at, 280, 450, radius), height: 698 }
+const next = { key: 7, at: offsetPoint(at, -75, 70, radius), height: 550 }
+const tandem = { ...plane, traffic: [near] }
+function seat(s, t) {
+  craft.node.rotation.set(s.pitch, -s.yaw, s.bank, 'YXZ')
+  craft.node.updateMatrixWorld(true)
+  draw(s, t)
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld(true)
+}
+seat(tandem, 300)
+const instrument = new T.Vector3()
+for (const i of [-1, 0, 1]) {
+  instrument.set(-0.435 + i * 0.243, 0.818, -3.002)
+  instrument.applyMatrix4(craft.node.matrixWorld).project(cam)
+  assert.equal(deck.dialAt(cam, instrument.x, instrument.y), i === 1)
+}
+for (const aspect of [1.85, 1.33, 390 / 844, 360 / 800, 320 / 736]) {
+  cam.aspect = aspect
+  seat(tandem, 300)
+  for (const [i, offset] of [-0.212, -0.125, 0.125, 0.212].entries()) {
+    instrument.set(-0.435 + offset, 0.627, -2.981)
+    instrument.applyMatrix4(craft.node.matrixWorld).project(cam)
+    assert.equal(deck.dialAt(cam, instrument.x, instrument.y), i === 3)
+    if (i === 3 && aspect < 1) assert(Math.max(Math.abs(instrument.x), Math.abs(instrument.y)) < 0.88)
+  }
+}
+cam.aspect = 1.6
+seat(tandem, 300)
+const home = cam.quaternion.clone()
+const eyePosition = cam.position.clone()
+const body = craft.node.quaternion.clone()
+assert.equal(read(902, 21), '[6]')
+assert.equal(read(896, 443), '+48m')
+const selected = wingContact(tandem, radius)
+assert.equal(read(902, 277), Math.round(selected.distance) + 'm  +48')
+deck.look()
+const both = { ...plane, traffic: [next, near] }
+for (let i = 1; i <= 120; i++) seat(both, 300 + i / 30)
+const dir = new T.Vector3(selected.x, selected.y, selected.z).sub(eyePosition)
+assert(dir.angleTo(cam.getWorldDirection(new T.Vector3())) < 1e-6)
+assert(cam.position.distanceTo(eyePosition) < 1e-9)
+assert(craft.node.quaternion.angleTo(body) < 1e-9)
+assert.equal(read(902, 21), 'LOOK')
+assert.equal(read(902, 277), Math.round(selected.distance) + 'm  +48')
+
+seat({ ...plane, traffic: [next] }, 305)
+assert(home.angleTo(cam.quaternion) < 1e-6)
+seat(both, 306)
+deck.look()
+seat(both, 307)
+deck.turn(0.23, 0.1)
+seat(both, 308)
+const free = cam.quaternion.clone()
+seat(both, 309)
+assert(free.angleTo(cam.quaternion) < 1e-6)
+deck.centre()
+seat(plane, 310)
+assert(!deck.dialAt(cam, instrument.x, instrument.y))
+assert(home.angleTo(cam.quaternion) < 1e-6)
+assert.equal(read(902, 266), '8976 m')
+
+
+// Even when no frame has yet drawn, the active station can acquire a
+// contact from the latest flight report. A blind contact does not aim
+// the camera through the deck or imply that a pilot can see through it.
+for (const [label, east, north, up] of [
+  ['LOW', 0, 0, -86],
+  ['AFT', 30, -700, 14],
+  ['NEAR', 2, 7, 1],
+  ['LOOK', 0, 0, 86],
+]) {
+  deck.set(false)
+  deck.set(true)
+  const link = { key: 1, at: offsetPoint(at, east, north, radius), height: plane.height + up }
+  const s = { ...plane, traffic: [link] }
+  deck.look(s)
+  for (let j = 0; j < 50; j++) seat(s, 311 + j / 15)
+  assert.equal(read(902, 21), label)
+  assert(read(896, 373).startsWith(label + ' '))
+  const dir = cam.getWorldDirection(new T.Vector3())
+  if (label === 'LOOK') assert(dir.y > 0.965)
+  else {
+    assert(dir.x > 0.28 && dir.z < -0.65)
+    assert(deck.dialAt(cam, 0, 0))
+  }
+  deck.look(s)
+  seat(s, 315)
+  assert.equal(read(902, 21), '[6]')
+  assert(home.angleTo(cam.quaternion) < 1e-6)
+}
+
 const released = []
 for (const object of [atlas, ...board.children.flatMap((o) => [o.material, o.geometry])]) {
   object.addEventListener('dispose', () => released.push(object))

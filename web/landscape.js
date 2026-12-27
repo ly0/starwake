@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
 import { fieldPrograms } from './fieldprograms.js'
 import { flowerLens } from './flowerlens.js'
@@ -251,7 +252,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     pendingSubject,
     recoverUntil,
     lastProbe
-  const stationSeat = pilotStation(craft)
+  const stationSeat = pilotStation(craft, c.R)
   function frontSeat(enabled) {
     if (enabled === undefined) return stationSeat.set()
     if (enabled) {
@@ -517,7 +518,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return !!flowers
   }
   function drag(x, y) {
-    if (frontSeat()) return stationSeat.head.turn(x, y)
+    if (frontSeat()) return stationSeat.turn(x, y)
     if (flowers) return flowers.drag(x, y)
     if (optic) {
       if (x || y) {
@@ -910,7 +911,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     for (const link of state.traffic || []) {
       const d = rangeBearing(link.at, a, c.R).range,
         g = Math.hypot(d, h - link.height)
-      if (g > 9700 || g < 24) continue
+      if (g > 9700 || g < nearHull) continue
       let pilot = peers.get(link.key)
       remote.fromArray(localPoint(frame, c.R, link.at, link.height))
       remote.y -= h
@@ -1018,8 +1019,10 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     lens,
     serviceCamera,
     frontSeat,
+    lookAtTraffic: stationSeat.look,
+    trafficDial: (x, y) => stationSeat.dialAt(cam, x, y),
     centreCamera() {
-      if (frontSeat()) stationSeat.head.centre()
+      if (frontSeat()) stationSeat.centre()
       else reset()
     },
     trackLens,

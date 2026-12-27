@@ -182,6 +182,8 @@ export function flightDeck(node) {
   const meters = new T.Mesh(faces, new T.MeshBasicMaterial({ map: atlas, toneMapped: false }))
   group.add(shell, meters)
   node.add(group)
+  const probe = new T.Raycaster()
+  const pointOnScreen = new T.Vector2()
   let last = -Infinity,
     tick
   return {
@@ -190,7 +192,14 @@ export function flightDeck(node) {
       last = -Infinity
       tick = undefined
     },
-    update(state, t) {
+    dialAt(cam, x, y) {
+      probe.setFromCamera(pointOnScreen.set(x, y), cam)
+      const uv = probe.intersectObject(meters, false)[0]?.uv
+      // Only the compass and its repeat display use the final atlas
+      // column. Keep the rest of the panel clear for look gestures.
+      return !!uv && uv.x >= 776 / 1024
+    },
+    update(state, t, contact, watching) {
       if (t >= last && t - last < 1 / 24) return
       // While parked the readings can only change with a new fix.
       if (
@@ -203,7 +212,7 @@ export function flightDeck(node) {
         return
       last = t
       tick = state.phase === 'ground' && Math.abs(state.vs) < 0.01 ? state.tick : undefined
-      instruments(ctx, state)
+      instruments(ctx, state, contact, watching)
       atlas.needsUpdate = true
     },
     dispose() {

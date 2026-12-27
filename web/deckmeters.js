@@ -9,7 +9,7 @@ const green = '#87fabe'
 const angle = (a) => (((round((a * 180) / PI) % 360) + 360) % 360).toString().padStart(3, '0')
 const number = (x) => (abs(x) < 10000 ? round(x) : round(x / 1000) + 'k')
 
-export function instruments(ctx, s) {
+export function instruments(ctx, s, contact, watching) {
   const low = ['ground', 'air', 'lift', 'settle'].includes(s.phase) && s.height <= 6000
   const alt = low ? s.skids : s.height
   const flight = s.auto ? 'AUTO' : 'MAN'
@@ -128,6 +128,7 @@ export function instruments(ctx, s) {
   // Heading-up bearing dial. The diamond follows the selected waypoint.
   ctx.save()
   ctx.translate(902, 131)
+  if (contact) ctx.scale(0.86, 0.86)
   for (let i = 0; i < 36; i++) {
     const a = (i * PI) / 18 - s.yaw
     const x = sin(a),
@@ -142,6 +143,30 @@ export function instruments(ctx, s) {
     path([0, -105, 10, -89, 0, -73, -10, -89, 0, -105], amber, 5)
   }
   ctx.restore()
+  const echo = contact?.mask ? amber : watching ? green : cyan
+  const mode = watching ? contact.mask || 'LOOK' : '[6]'
+  let range, height
+  if (contact) {
+    const color = echo
+    const { x, z, distance, level } = contact
+    // The dot only encodes bearing. Read slant range and the altitude
+    // difference below it. An overhead contact has no compass bearing.
+    if (Math.hypot(x, z) >= 2) {
+      const a = Math.atan2(x, -z) - s.yaw
+      const u = 902 + 40 * sin(a)
+      const v = 131 - 40 * cos(a)
+      arc(u, v, 9, 0, 2 * PI, '#061421', 10)
+      arc(u, v, 9, 0, 2 * PI, color, 5)
+    } else {
+      arc(902, 131, 36, 0, 2 * PI, color, 4)
+    }
+    const h = round(level)
+    const sign = h > 0 ? '+' : ''
+    range = round(distance) + 'm'
+    height = sign + h
+    text(mode, 902, 21, 28, color)
+    text(range + '  ' + height, 902, 277, 29, color)
+  }
   path([882, 150, 902, 102, 922, 150, 902, 140, 882, 150], white, 5)
   text(
     s.recall
@@ -152,8 +177,8 @@ export function instruments(ctx, s) {
           ? round(s.distance / 1000) + ' km'
           : round(s.distance) + ' m',
     902,
-    266,
-    29,
+    contact ? 242 : 266,
+    contact ? 21 : 29,
     white,
   )
 
@@ -161,14 +186,17 @@ export function instruments(ctx, s) {
     ['ROLL', round((s.bank * 180) / PI) + '°'],
     ['PITCH', round((s.pitch * 180) / PI) + '°'],
     ['GEAR', round(s.gear * 100) + '%'],
-    ['BRG', angle(s.bearing) + '°'],
+    // In portrait the outer compass may be cropped. Repeat both values
+    // inside thumb reach. The primary display still carries the bearing.
+    contact ? [mode + ' ' + range, height + 'm'] : ['BRG', angle(s.bearing) + '°'],
   ]
   for (let i = 0; i < 4; i++) {
     const x = 128 + i * 256
-    const c = i === 2 ? green : i === 3 ? amber : cyan
+    const traffic = i === 3 && contact
+    const c = i === 2 ? green : i === 3 ? (traffic ? echo : amber) : cyan
     box(x - 98, 328, 196, 5, c)
-    text(readouts[i][0], x, 373, 34, c)
-    text(readouts[i][1], x, 443, 58, white)
+    text(readouts[i][0], x, 373, traffic ? 31 : 34, c)
+    text(readouts[i][1], x, 443, traffic ? 51 : 58, white)
     box(x - 98, 491, 196, 2, dim)
   }
 }
