@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { worksBay } from './factorymark.js'
 
 // West of the terminal, three contiguous work pads share one loading ramp.
 // Their centres and maximum height agree with the clearance survey in crust.js.
@@ -14,8 +15,8 @@ const half = Math.PI / 2
 function build(mask) {
   const root = new T.Group()
   root.name = 'West processing yard'
-  root.position.set(-42.5, 0, -77)
-  root.rotation.y = Math.atan2(9.3, 13.02)
+  root.position.set(worksBay.east, 0, -worksBay.north)
+  root.rotation.y = worksBay.angle
   const levels = Array.from({length:5},(_,i) => (mask >> (2*i)) & 3)
   const [drill, belt, kiln, generator, store] = levels
   const bins = new Map(), resources = new Set(), movers = []

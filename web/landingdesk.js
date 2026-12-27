@@ -73,6 +73,8 @@ const hotkeys = {
   Digit5: 'flowerView',
   Digit6: 'traffic',
   Numpad6: 'traffic',
+  Digit7: 'factory',
+  Numpad7: 'factory',
   BracketLeft: 'memberBack',
   BracketRight: 'memberNext',
   KeyJ: 'book',
@@ -262,7 +264,7 @@ export function landingDesk(s, { send, toast, route, audio }) {
     const sector = c?.sector ?? s.scene?.sector?.id,
       way = c?.way ?? orbitOf(s)
     if (sector == null || !way) return toast('请先到达临空轨道', false)
-    seat = { sector, way }
+    seat = { sector, way, factory: c?.factory }
     s.planetDesk?.close()
     root.dataset.mode = 'prep'
     root.innerHTML = `<div class="da-screen"><canvas class="da-sky" aria-label="登陆舰外部视角"></canvas>
@@ -326,7 +328,9 @@ export function landingDesk(s, { send, toast, route, audio }) {
       (state.phase !== 'ground' ||
         state.surface?.site < 0 ||
         state.service?.length !== 2 ||
-        (view.serviceCamera() >= 3 && state.crew?.length !== 4))
+        (view.serviceCamera() === 7
+          ? !plan.chart.ports?.mills?.[state.surface?.site]
+          : view.serviceCamera() >= 3 && state.crew?.length !== 4))
     )
       view.reset()
     const pilot = el('[data-air=pilot]')
@@ -627,7 +631,8 @@ export function landingDesk(s, { send, toast, route, audio }) {
     } else weather = null
     const c = plan.chart
     if (first) {
-      slot = available(m, pad) ? pad : 3
+      const destination = Number.isInteger(seat.factory) && c.sites?.[seat.factory] ? seat.factory : pad
+      slot = available(m, destination) ? destination : 3
       hangar = preview(c)
       el('.da-captioning').innerHTML =
         `<div><span>${icon('lift', 21)} 行星考察　/　${typeOf(c)}</span><h2>${esc(c.name)}</h2>
@@ -858,6 +863,16 @@ export function landingDesk(s, { send, toast, route, audio }) {
     if (['map', 'help', 'book'].includes(key)) return flip(key)
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
+    if (key === 'factory') {
+      if (!view || (page && page !== 'map') || state.phase !== 'ground' ||
+          !plan.chart.ports?.mills?.[state.surface?.site] || state.crew?.length !== 4) return
+      const leave = !page && view.serviceCamera() === 7
+      if (page) flip()
+      if (observer) follow()
+      view.serviceCamera(leave ? 0 : 7)
+      paint()
+      return
+    }
     if (key === 'plot' || (key === 'course' && page === 'map')) {
       if (blocked('course')) return
       flip()

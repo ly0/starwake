@@ -1,3 +1,4 @@
+import { placard, tagHit } from './factorymark.js'
 import { orbitPlot } from './landring.js'
 import { workSlot, haulRoute } from './landworks.js'
 import { surveyDots, nearestSite, locateStation } from './landports.js'
@@ -262,6 +263,7 @@ function terrain(el, c, q, model) {
     q.colony?.links,
     q.colony?.routes,
     model.tab === 'works' ? [q.district, v.districtSlot] : null,
+    q.district?.works?.map(w => w?.built && w.status),
     ['ports','title'].includes(model.tab) ? [q.district, v.districtSlot, v.board.time >= q.district?.opened] : null,
     v.heat,
   ])
@@ -402,6 +404,30 @@ function terrain(el, c, q, model) {
   text('X ' + pos[0] + '  Y ' + pos[1], 12, 20, '#e5f5ff', '12px monospace')
   if (q.survey)
     text('丰度 ' + dots(density(q, ...pos), 0) + '%', w - 12, 20, '#ffefc4', '12px system-ui', 'right')
+  // The plant is at the port end of the haul, not at the material sample.
+  const plants = []
+  if (q.district && !['build','lines','customs'].includes(model.tab)) {
+    const busy = [], seen = new Set()
+    const slots = q.district.works || []
+    const selected = workSlot(q,v)
+    const order = model.tab === 'works' ? [selected] : [selected,...slots.keys()]
+    for (const i of order) {
+      const a = slots[i]
+      if (!a?.built) continue
+      const pad = q.district.pads[i]
+      if (seen.has(pad)) continue
+      seen.add(pad)
+      const point = project(a.point)
+      const [x,y] = point
+      busy.push([x-40,y-39,80,78])
+      if (a.line?.site && model.tab === 'works') {
+        const [u,z] = project(a.line.site)
+        if (Math.hypot(u-x,z-y) > 19) busy.push([u-24,z-14,48,45])
+      }
+      const label = placard(g,w,h,point,pad,a.status,busy,23,27)
+      if (label) plants.push({label,i})
+    }
+  }
   const hit = (e) => {
     const r = el.getBoundingClientRect()
     return [e.clientX - r.left, e.clientY - r.top]
@@ -423,6 +449,14 @@ function terrain(el, c, q, model) {
     drag = null
     if (Math.hypot(x - a, y - b) > 7) {
       v.mapAnchor = back(w / 2 + a - x, h / 2 + b - y)
+      return c.refresh()
+    }
+    const factory = plants.find(v => tagHit(v.label,x,y))
+    if (factory) {
+      locateStation(v,q,factory.i)
+      Object.assign(v,{landTab:'works',minePoint:null,attach:'',heat:'on',mapZoom:10})
+      if (q.district.works[factory.i].line) v.stratum=q.district.works[factory.i].line.raw
+      c.need()
       return c.refresh()
     }
     if (model.tab === 'works') {

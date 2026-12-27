@@ -1,3 +1,4 @@
+import { plantAt, visibleProcess } from './factorymark.js'
 import { district, padCode } from './landingnames.js'
 export { district, districts, padCode } from './landingnames.js'
 import { coreTarget, fieldSubject } from './specimen.js'
@@ -212,11 +213,13 @@ export function boardList(plan, s, filter = 'map') {
       done = logged(bits, k)
     const d = pos && rangeBearing(s.at, pos, plan.chart.radius).range
     const station = k < 3 && plan.chart.ports
+    const factory = station && plantAt(plan.chart,k)
+    const works = factory ? '厂区 · ' + visibleProcess(factory) + '　' : ''
     const note = station
       ? esc(approachName(plan, k) + (station.operators[k] ? ' · ' + station.operators[k] : ''))
       : fixed ? position(pos, 2) : k >= 13 && k < 19 && !pos ? '待追踪' : range(d)
     return `<button data-fix="${k}" class="da-way" aria-current="${s.target === k}" title="${approachName(plan, k)}　${position(pos)}">
-    ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k, s.mark))}</b><small>${badge(k)}　${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
+    ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k, s.mark))}</b><small>${badge(k)}　${works}${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
   }).join('')
 }
 export function embark(plan, k) {

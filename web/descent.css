@@ -2925,3 +2925,37 @@
 @media (max-height:500px) {
   #sw-landing .da-lock:not([hidden]) { top: 19%; font-size: 12px; }
 }
+
+
+#sw-landing .da-works-map {
+  position: absolute;
+  left: 10px;
+  bottom: 41px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#sw-landing .da-works-map button,
+#sw-landing .da-posts [data-air='factory'] {
+  color: #9df3cf;
+  border-color: #4b9d86;
+  background: #0c3030f7;
+}
+#sw-landing .da-works-map button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+#sw-landing .da-works-map button:hover,
+#sw-landing .da-posts [data-air='factory']:hover {
+  color: #efffff;
+  background: #185452;
+}
+@media (max-height: 525px), (max-width: 580px) {
+  #sw-landing .da-instruments .da-posts:has([data-air='factory']:not([hidden])) button {
+    padding: 0 5px;
+    gap: 2px;
+  }
+  #sw-landing .da-posts:has([data-air='factory']:not([hidden])) kbd { display:none; }
+  #sw-landing .da-works-map { bottom: 31px; }
+}

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>曙光近轨哨戒</h2><p>先看轨道火力，再决定把母舰留在哪里。</p></div>${linkArrow(guide('picket-467'),'在临空轨道布防')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从地图找到我的厂</h2><p>点地图上的厂名，找到整线投建的位置。</p></div>${linkArrow(guide('foundry-468'),'去厂区看看')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

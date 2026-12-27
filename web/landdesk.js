@@ -1,3 +1,4 @@
+import { plantLabel } from './factorymark.js'
 import { defenses } from './landring.js'
 import { charterTitle, estateHeader, titleHistory, occupancy } from './landtitle.js'
 import { workList, bondList, workSlot, hasWorks } from './landworks.js'
@@ -192,6 +193,10 @@ function renderMap(s, v, b, q, m) {
   <canvas data-key="land-plot-${globe ? 'sphere' : 'ground'}-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0" aria-label="${ring ? '防御台示意图，可用下方按钮选择轨位' : globe ? '行星外观，拖动旋转' : '选取地面位置，方向键微调，拖动平移，滚轮缩放'}"></canvas>
   ${!globe && q.field.length ? '<div class="ct-gradient"><small>贫瘠</small><i></i><small>富集</small></div>' : ''}
   ${control}
+  ${globe && !ring && q.district?.works?.some(a => a.built) ? pads(
+    ...q.district.works.map((a,slot) => a.built ? tab('millSite',
+      esc(plantLabel(q.district.pads[slot],a.status)) + (slot >= 3 ? ' · 分站 #' + q.district.stations[slot].id : ''),
+      {slot},'small') : '')) : ''}
   ${
     q.colony && !ring && m.tab !== 'title'
       ? `<div class="ct-rails">${[
@@ -716,6 +721,19 @@ export function action(cmd, x, c) {
   if (cmd === 'landLayer') return layer(c, x.id)
   if (cmd === 'landDistrict' && q.district?.areas[x.slot]) {
     locateStation(v, q, x.slot)
+    return refresh()
+  }
+  if (cmd === 'millVisit' || cmd === 'millFind') {
+    const d = q.district
+    if (!d?.works[x.slot]?.built) return
+    if (cmd === 'millVisit') {
+      if (!d.overhead || v.board.docked || !s.descent) return
+      c.close()
+      return s.descent.open({ factory: d.pads[x.slot] })
+    }
+    locateStation(v,q,x.slot)
+    v.landTab = 'works'
+    v.mapZoom = 10
     return refresh()
   }
   if (cmd === 'millSite' || cmd === 'millHome' || (cmd === 'landTab' && x.k === 'works')) {

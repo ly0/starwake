@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { plantAt, yardPose } from './factorymark.js'
 import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
@@ -633,7 +634,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       roadside &&
       (follow ||
         (options.controls || state).phase !== 'ground' ||
-        (roadside >= 3
+        (roadside === 7
+          ? !plantAt(chart,state.surface?.site)
+          : roadside >= 3
           ? !state.crew?.some((q) => q.id === 4 * state.surface?.site + roadside - 2)
           : !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside)))
     )
@@ -830,7 +833,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (roadside) {
       const pad = chart.sites[state.surface.site]
       chartMatrix(roadFrame, c, a, pad.at, h)
-      if (roadside >= 3)
+      if (roadside === 7)
+        magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale))
+      else if (roadside >= 3)
         magnify(
           dutyCamera(
             roadside - 3,

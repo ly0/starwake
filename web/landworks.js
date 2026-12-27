@@ -39,7 +39,14 @@ function conveyor(d, w) {
 function panel(s, v, b, q, i, w) {
   const d = q.district
   const m = w.line
-  if (!m) return note(esc(w.hold || w.status))
+  const visit = w.built ? pads(
+    tab('millFind','定位厂区',{slot:i},'small'),
+    tab('millVisit','前往厂区',{slot:i},'primary',
+      !d.overhead || b.docked ? '请先到该行星临空轨道' : ''),
+  ) + note(d.overhead && !b.docked
+    ? d.title.berthOK ? '引导进近，悬停后按 F 着陆。按 7 近看厂区。' : '公共港限行。可在空中按 L 定位厂区。'
+    : '先驾驶母舰到这颗行星的临空轨道，再前往厂区。') : ''
+  if (!m) return visit + note(esc(w.hold || w.status))
   const f = w.flow
   const ticket = d.stations[i]?.id || 0
   const hold = w.hold || w.reason
@@ -59,6 +66,7 @@ function panel(s, v, b, q, i, w) {
   return `<section class="ct-worksite">
     ${title(district(d,d.pads[i]) + '　·　' + names(s,m.raw), w.status)}
     ${pair('每件 ' + names(s, f.item),f.dose + ' 份原料　·　精炼 ' + (f.ticks*d.step) + ' 秒')}
+    ${visit}
     ${w.built ? conveyor(d,w) : ''}
     ${pick}
     ${note(esc(hold), 'caution')}

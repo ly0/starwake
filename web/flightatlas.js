@@ -1,3 +1,5 @@
+import { plantAt, visibleProcess, worksBay, placard, tagHit } from './factorymark.js'
+import { padCode } from './landingnames.js'
 import { icon, escapeHTML as esc } from './icons.js'
 import { hasCloudSea } from './cloudsea.js'
 import { stormCentres, stormOrder, drawWeather } from './weatherplate.js'
@@ -56,6 +58,7 @@ export function pageMap(plan, state, ground) {
    <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
    <section>${local ? action('portview', plan.chart.ports ? '勘察区' : '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
+   ${local ? '<div class="da-works-map" hidden><button type="button" data-air="plantview">定位厂区</button><button type="button" data-air="factory" hidden>近看厂区</button></div>' : ''}
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
@@ -293,7 +296,20 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     abandoned = false,
     prior = '',
     cursorPos
-  const hits = []
+  const hits = [], factories = []
+  const panel = q('.da-works-map')
+  let inspected
+  const plants = () => (plan.chart.sites || []).map((_,k)=>k).filter(k=>plantAt(plan.chart,k))
+  const worksPoint = pad => offsetPoint(plan.chart.sites[pad].at,worksBay.east,worksBay.north,crust.R)
+  function locatePlant(pad) {
+    if (!plantAt(plan.chart,pad)) return
+    inspected = pad
+    setMode('local')
+    center = worksPoint(pad)
+    scale = 35
+    cursorPos = null
+    rerender()
+  }
   const observer = new ResizeObserver(() => {
     if (canvas.clientWidth && canvas.clientHeight) rerender()
   })
@@ -323,6 +339,15 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     rerender()
   }
   function command(key) {
+    if (key === 'plantview') {
+      const sites = plants()
+      if (!sites.length) return
+      const i = sites.indexOf(inspected)
+      return locatePlant(i >= 0 ? sites[(i+1)%sites.length] :
+        sites.includes(state.target) ? state.target : sites.reduce((a,b)=>
+          rangeBearing(state.at,worksPoint(a),crust.R).range <=
+          rangeBearing(state.at,worksPoint(b),crust.R).range ? a : b))
+    }
     // Fit the six roofs, the asphalt loop and the two rows of controls.
     // Looking at a port never retargets the ship or cancels a flight.
     if (key === 'portview' && crust.solid && plan.chart.sites?.length) {
@@ -409,8 +434,25 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         if (status.textContent !== note) status.textContent = note
       }
     }
+    if (panel) {
+      const sites = plants()
+      if (panel.hidden === !!sites.length) panel.hidden = !sites.length
+      if (sites.length) {
+        const near = s.surface?.site
+        const zoom = panel.querySelector('[data-air=plantview]')
+        const label = sites.length > 1 && sites.includes(inspected) ? '下一厂区' : '定位厂区'
+        if (zoom.textContent !== label) zoom.textContent = label
+        const title = sites.map(k=>padCode(k)+' 厂区 · '+visibleProcess(plantAt(plan.chart,k))).join('、')
+        if (zoom.title !== title) zoom.title = title
+        const go = panel.querySelector('[data-air=factory]')
+        const show = s.phase === 'ground' && sites.includes(near) && s.crew?.length === 4 &&
+          (!sites.includes(inspected) || inspected === near)
+        if (go.hidden === show) go.hidden = !show
+      }
+    }
     const current = [
       s.target,
+      plan.chart.ports?.mills?.join(','),
       s.log?.seen,
       s.log?.visits,
       s.log?.ports,
@@ -440,7 +482,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         const k = Number(b.dataset.fix),
           at = fieldLocation(plan, s, k)
         const d = at ? range(rangeBearing(s.at, at, crust.R).range) : '待追踪'
-        const info = badge(k) + '　' + d
+        const factory = k<3 && plantAt(plan.chart,k)
+        const info = badge(k) + '　' + (factory ? '厂区 · '+visibleProcess(factory)+'　' : '') + d
         const tag = b.querySelector('small')
         if (tag.textContent !== info) tag.textContent = info
       }
@@ -671,6 +714,17 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         pins.push(p)
         mark(p, t.kind + 13, '', '#81e8ae')
       }
+    factories.length = 0
+    if (panel && !panel.hidden) {
+      const avoid = Math.max(0, q('.da-sights')?.offsetHeight || 0)
+      const reserved = [...busy]
+      for (const [x,y] of pins) reserved.push([x-10,y-10,20,20])
+      for (const k of plants()) {
+        const spot = placard(ctx,w,h,place(worksPoint(k)),k,visibleProcess(plantAt(plan.chart,k)),
+          reserved,avoid,Math.min(76,h*.3))
+        if (spot) factories.push(spot)
+      }
+    }
     const read = cursorPos && proj.pick(...cursorPos)
     const point = read || center
     let note = ''
@@ -743,6 +797,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     grab = null
     rerender()
     if (!tap) return
+    const factory = factories.find(f=>tagHit(f,x,y))
+    if (factory) return locatePlant(factory.pad)
     let dist = e.pointerType === 'touch' ? 21 : 13,
       nearest
     for (const dot of hits) {
