@@ -141,6 +141,9 @@ func (h *clearingHouse) publishYard(x *stead) {
 		h.nextWatch = 0
 	}
 	x.Rev++
+	if prev := h.Yards[x.ID]; prev != nil && (x.Corporation != prev.Corporation || x.InTrust != prev.InTrust) {
+		h.detachClaims(prev)
+	}
 	h.nets.publish(h.Yards[x.ID], x)
 	h.Yards[x.ID] = x
 }

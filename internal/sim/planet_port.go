@@ -11,6 +11,7 @@ import (
 const landingBuildSeconds = 60
 
 type landingStation struct {
+	Former      bool  `json:"former,omitempty"`
 	ID          int64 `json:"id"`
 	InTrust     bool  `json:"trust,omitempty"`
 	Corporation int64 `json:"corp"`
@@ -20,6 +21,9 @@ type landingStation struct {
 }
 
 type planetDistrict struct {
+	groundTitle
+	Annexes  []annexStation     `json:"annexes,omitempty"`
+	Estates  []groundEstate     `json:"estates,omitempty"`
 	Works    [3]*surfaceWorks   `json:"works"`
 	Realm    int                `json:"realm"`
 	Planet   int                `json:"planet"`
@@ -67,13 +71,17 @@ func (l *ledger) validateDistricts() error {
 	used := make(map[int64]bool)
 	for key, d := range l.Districts {
 		if d == nil || !stationWorld(d.Realm, d.Planet) || key != districtKey(d.Realm, d.Planet) ||
-			d.Revision <= 0 || d.Revision > 1<<30 || d.firstOpening() == 0 {
+			d.Revision <= 0 || d.Revision > 1<<30 || d.firstOpening() == 0 || !l.legalDistrict(d, used) {
 			return fmt.Errorf("无效的行星开拓区 %d", key)
 		}
 		b, _ := bodyAt(d.Realm, d.Planet)
 		sites := airChart(b).Sites
-		for i, s := range d.Stations {
-			if m := d.Works[i]; m != nil && !m.valid(d.Realm, d.Planet, siteGrid(sites[i]), s) {
+		for i := range d.count() {
+			area, s, m := d.lot(i)
+			if area < 0 || area >= 3 || i >= 3 && s == nil {
+				return fmt.Errorf("登陆分站登记无效 %d", key)
+			}
+			if m != nil && !m.valid(d.Realm, d.Planet, siteGrid(sites[area]), s) {
 				return fmt.Errorf("行星产线无效 %d", key)
 			}
 			if s == nil {
@@ -102,12 +110,14 @@ func (h *clearingHouse) planetAnchor(realm, planet int) *stead {
 }
 
 func groundLink(x *stead, now int64) bool {
-	return x != nil && x.Corporation > 0 && x.built(now) && x.Retirement == 0 && x.Reinforced <= now
+	return x != nil && !x.InTrust && x.Corporation > 0 && !x.expired(now) && x.built(now) && x.Retirement == 0 && x.Reinforced <= now
 }
 
 type districtRead struct {
+	Title   districtReport   `json:"title"`
+	Pads    []int            `json:"pads"`
 	Bond    *orbitalBond     `json:"bond,omitempty"`
-	Works   [3]worksRead     `json:"works"`
+	Works   []worksRead      `json:"works"`
 	Costs   [bayCount]int    `json:"costs"`
 	Watts   [bayCount]int    `json:"watts"`
 	Names   [bayCount]string `json:"names"`
@@ -115,20 +125,20 @@ type districtRead struct {
 	Terrain int              `json:"terrain"`
 	Areas   [3]fieldPoint    `json:"areas"`
 
-	Allowed     bool               `json:"allowed"`
-	Label       string             `json:"label,omitempty"`
-	Reason      string             `json:"reason,omitempty"`
-	Orbit       int64              `json:"orbit,omitempty"`
-	Route       int                `json:"route,omitempty"`
-	Operator    string             `json:"operator,omitempty"`
-	Corporation int64              `json:"corp,omitempty"`
-	Above       bool               `json:"above,omitempty"`
-	Overhead    bool               `json:"overhead,omitempty"`
-	Opened      int64              `json:"opened,omitempty"`
-	Revision    int                `json:"revision,omitempty"`
-	Stations    [3]*landingStation `json:"stations"`
-	Banners     [3]string          `json:"banners"`
-	Wait        int                `json:"wait"`
+	Allowed     bool              `json:"allowed"`
+	Label       string            `json:"label,omitempty"`
+	Reason      string            `json:"reason,omitempty"`
+	Orbit       int64             `json:"orbit,omitempty"`
+	Route       int               `json:"route,omitempty"`
+	Operator    string            `json:"operator,omitempty"`
+	Corporation int64             `json:"corp,omitempty"`
+	Above       bool              `json:"above,omitempty"`
+	Overhead    bool              `json:"overhead,omitempty"`
+	Opened      int64             `json:"opened,omitempty"`
+	Revision    int               `json:"revision,omitempty"`
+	Stations    []*landingStation `json:"stations"`
+	Banners     []string          `json:"banners"`
+	Wait        int               `json:"wait"`
 }
 
 func (t *workTx) landingPermit(x *stead, realm, planet int) string {
@@ -142,13 +152,20 @@ func (t *workTx) landingPermit(x *stead, realm, planet int) string {
 		return "归航学区不开放军团建站"
 	}
 	g := t.h.Network.member(t.p.ID)
+	d := t.h.district(realm, planet)
 	switch {
 	case x == nil:
 		return "先在这颗行星部署轨道海关或吊港"
 	case !groundLink(x, t.now):
 		return "等待轨道设施建成并恢复运行"
-	case g == nil || g.ID != x.Corporation:
+	case g == nil:
+		return "须由军团部署登陆站"
+	case t.h.otherSovereign(g, realm):
+		return "该星系由其他阵营持有主权"
+	case g.ID != x.Corporation && (d == nil || d.Owner == 0 || d.Owner != x.Corporation):
 		return "须由控制本行星轨道设施的军团部署"
+	case g.ID != x.Corporation && !t.h.canSettle(d, g):
+		return "行星所有军团未向本军团开放建站"
 	case g.Members[t.p.ID] < 2:
 		return "请由团长或执行官核对建站"
 	case g.Founded+anchorWeek > t.now:
@@ -174,9 +191,18 @@ func (t *workTx) districtRead(realm, planet, raw int) *districtRead {
 			r.Operator, r.Corporation = g.Name, g.ID
 		}
 	}
+	r.Title = t.titleRead(d, x, realm, planet)
+	n := d.count()
+	r.Stations = make([]*landingStation, n)
+	r.Banners = make([]string, n)
+	r.Works = make([]worksRead, n)
+	r.Pads = make([]int, n)
+	for i := range n {
+		r.Pads[i], r.Stations[i], _ = d.lot(i)
+	}
 	if d != nil {
-		r.Revision, r.Stations = d.Revision, d.Stations
-		for i, s := range d.Stations {
+		r.Revision = d.Revision
+		for i, s := range r.Stations {
 			if s != nil {
 				if g := t.h.Network.Charters[s.Corporation]; g != nil {
 					r.Banners[i] = g.Name
@@ -214,8 +240,14 @@ func (t *workTx) buildLanding() string {
 	if d.Revision >= 1<<30 {
 		return "该行星的设施登记已满"
 	}
+	g := h.Network.member(p.ID)
+	annex := r.Mode == "annex"
 	if d.Stations[r.Slot] != nil {
-		return "该选址已有登陆站或正在施工"
+		if !annex || !d.sharedStrip(x, g) {
+			return "该选址已有登陆站或正在施工"
+		}
+	} else if r.Mode != "" {
+		return "请选择空置勘察区部署登陆站"
 	}
 	id := matchCenter(climate(realm, planet))
 	if id <= 0 || t.item == nil || t.item.ID != id {
@@ -234,13 +266,22 @@ func (t *workTx) buildLanding() string {
 	default:
 		return "请停靠本星系空间站，或携带指挥中心抵达行星轨道或设施 5 km 内"
 	}
-	g := h.Network.Charters[x.Corporation]
 	q.Label = fmt.Sprintf("部署军团登陆站 · %s · %c-%02d", outerName(realm, planet), 'A'+r.Slot, r.Slot+1)
 	q.Warning = fmt.Sprintf("消耗 %s × 1。%d 秒后接通地面港，归%s所有。建站不会自动取得整颗行星。", product(id).Name, landingBuildSeconds, g.Name)
 	q.Scale, q.Wait = d.Revision, landingBuildSeconds
-	q.Service = x.Corporation
+	q.Service = g.ID
+	if annex {
+		q.Label = fmt.Sprintf("增设登陆分站 · %s · %c-0%d", outerName(realm, planet), 'A'+r.Slot, r.Slot+1)
+		q.Warning += " 分站共用跑道，独立出资和生产，不接管原有设施。"
+	}
+	q.Warning += " 其他军团一旦申领成功，地表设施和库存将转归占领方。"
 	t.apply = func(_ *holding) {
-		d.Stations[r.Slot] = &landingStation{ID: h.next(), Corporation: g.ID, Anchor: x.ID, Started: t.now, Ready: t.now + landingBuildSeconds}
+		s := &landingStation{ID: h.next(), Corporation: g.ID, Anchor: x.ID, Started: t.now, Ready: t.now + landingBuildSeconds}
+		if annex {
+			d.Annexes = append(slices.Clone(d.Annexes), annexStation{r.Slot, s, nil})
+		} else {
+			d.Stations[r.Slot] = s
+		}
 		h.publishDistrict(&d)
 		g.note(t.now, p.sector, p.ship.Name+" · "+q.Label, 0)
 	}
@@ -283,13 +324,22 @@ func (h *clearingHouse) permits(c *descentChart, id string, now int64) landingPe
 		return v
 	}
 	if d := h.district(c.Realm, c.Body); d != nil {
-		for i, s := range d.Stations {
+		open := h.canBerth(d, h.Network.member(id))
+		for k := range d.count() {
+			i, s, m := d.lot(k)
 			if s == nil || s.Ready > now {
 				continue
 			}
 			v.Built |= 1 << i
-			v.Open |= 1 << i
-			v.Mills[i] = d.Works[i].skyline(c, i, now)
+			if open {
+				v.Open |= 1 << i
+			}
+			if m != nil && (v.Mills[i] == 0 || m.powered(m.spec(c.Realm, c.Body, siteGrid(c.Sites[i])))) {
+				v.Mills[i] = m.skyline(c, i, now)
+			}
+			if v.Operators[i] != "" {
+				continue
+			}
 			if g := h.Network.Charters[s.Corporation]; g != nil {
 				v.Operators[i] = g.Name
 			} else {
@@ -351,6 +401,12 @@ func (z *sector) syncStations(p *pilot, e *nearFlight, now int64) {
 	}
 	if !e.construction {
 		e.world = updated
+	} else if c.Ports.Open&^updated.Ports.Open != 0 {
+		// A delayed model swap must never extend a revoked clearance.
+		temp, copyPorts := *c, *c.Ports
+		copyPorts.Open &= updated.Ports.Open
+		temp.Ports = &copyPorts
+		e.world = &temp
 	}
 	if e.Phase == "settle" && (e.construction || e.Surface.Site >= 0 && !updated.authorized(e.Surface.Site)) {
 		e.armBrake()
@@ -422,14 +478,20 @@ func (h *clearingHouse) releaseLandings(corp int64) {
 	for _, previous := range h.Districts {
 		d := *previous
 		changed := false
-		for k, station := range d.Stations {
+		if d.Owner == corp {
+			d.groundTitle = groundTitle{}
+			changed = true
+		}
+		for k := range d.count() {
+			_, station, m := d.lot(k)
 			if station == nil || station.Corporation != corp {
 				continue
 			}
 			s := *station
 			s.Corporation = 0
 			s.InTrust = true
-			d.Stations[k] = &s
+			s.Former = true
+			d.modify(k, &s, m)
 			changed = true
 		}
 		if changed {

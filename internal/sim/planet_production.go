@@ -32,8 +32,8 @@ func (t *workTx) workAuthority(s *landingStation, x *stead, realm int) string {
 		return "请由团长或执行官调度"
 	case t.z.realm() != realm || farKind(t.z.info.Orbit) == abyss:
 		return "请先返回该行星所在星系"
-	case !groundLink(x, t.now) || x.Corporation != g.ID:
-		return "需要本军团控制且在线的轨道海关或吊港"
+	case x == nil || !groundLink(x, t.now):
+		return "需要在线的轨道海关或吊港"
 	}
 	return ""
 }
@@ -50,19 +50,20 @@ func (t *workTx) worksRead(r *districtRead, d *planetDistrict, x *stead, realm, 
 	r.Step = shiftTick
 	g := t.h.Network.member(t.p.ID)
 	for i, s := range r.Stations {
-		point := siteGrid(r.Areas[i])
+		area, _, line := d.lot(i)
+		point := siteGrid(r.Areas[area])
 		site := plannedSite(t.req, point)
 		w := worksRead{Hold: t.workAuthority(s, x, realm), Point: point}
 		w.Admin = w.Hold == ""
 		m := surfaceWorks{Raw: raw, Site: site, Levels: [bayCount]int{1, 1, 1, 1, 1}}
-		if d != nil && d.Works[i] != nil {
+		if line != nil {
 			w.Built = true
 			if g == nil || g.ID != s.Corporation {
 				w.Status = "军团产业区"
 				r.Works[i] = w
 				continue
 			}
-			m = *d.Works[i]
+			m = *line
 			w.Flow = m.spec(realm, planet, point)
 			m = m.settle(w.Flow, t.now)
 			w.Status = m.condition(w.Flow)
@@ -89,18 +90,19 @@ func (t *workTx) worksRead(r *districtRead, d *planetDistrict, x *stead, realm, 
 func (t *workTx) plantOrder() string {
 	h, r, q := t.h, t.req, t.q
 	realm, planet, i := r.Sector, r.Planet, r.Slot
-	if h.SurveySchool || !stationWorld(realm, planet) || i < 0 || i >= 3 {
+	if h.SurveySchool || !stationWorld(realm, planet) || i < 0 {
 		return "请选择可开发的行星和站点"
 	}
 	prev := h.district(realm, planet)
-	if prev == nil {
+	if prev == nil || i >= prev.count() {
 		return "需要先建设军团登陆站"
 	}
 	d := *prev
 	if d.Revision >= 1<<30 {
 		return "该行星的设施登记已满"
 	}
-	s, x := d.Stations[i], h.planetAnchor(realm, planet)
+	area, s, line := d.lot(i)
+	x := h.planetAnchor(realm, planet)
 	if why := t.workAuthority(s, x, realm); why != "" {
 		return why
 	}
@@ -108,10 +110,10 @@ func (t *workTx) plantOrder() string {
 		return "站点或物资已变化，请重新核对"
 	}
 	b, _ := bodyAt(realm, planet)
-	point := siteGrid(airChart(b).Sites[i])
+	point := siteGrid(airChart(b).Sites[area])
 	m := surfaceWorks{Raw: t.item.ID, Site: plannedSite(r, point), Last: t.now}
-	if d.Works[i] != nil {
-		m = *d.Works[i]
+	if line != nil {
+		m = *line
 		m = m.settle(m.spec(realm, planet, point), t.now)
 	} else if r.Action != "plantBuild" {
 		return "请先铺设产线"
@@ -129,10 +131,13 @@ func (t *workTx) plantOrder() string {
 	}
 	owner := h.Network.Charters[s.Corporation]
 	q.Scale, q.Service = d.Revision, s.Corporation
-	q.Label = fmt.Sprintf("%s · %c-0%d · ", outerName(realm, planet), 'A'+i, i+1)
+	q.Label = fmt.Sprintf("%s · %c-0%d · ", outerName(realm, planet), 'A'+area, area+1)
+	if i >= 3 {
+		q.Label += fmt.Sprintf("分站 #%d · ", s.ID)
+	}
 	var shipment *colony
 	t.apply = func(a *holding) {
-		d.Works[i] = &m
+		d.modify(i, s, &m)
 		h.publishDistrict(&d)
 		if shipment != nil {
 			a.putOrbit(shipment)
@@ -145,7 +150,7 @@ func (t *workTx) plantOrder() string {
 		if cost <= 0 {
 			return "选择尚未铺设或仍可升级的设备"
 		}
-		if d.Works[i] == nil {
+		if line == nil {
 			cost += flow.Distance * 4
 		}
 		flow = m.spec(realm, planet, point)

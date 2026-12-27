@@ -57,7 +57,7 @@ function panel(s, v, b, q, i, w) {
       </div>`
     : livePanel(s,v,b,q,d,w,r)
   return `<section class="ct-worksite">
-    ${title(district(d,i) + '　·　' + names(s,m.raw), w.status)}
+    ${title(district(d,d.pads[i]) + '　·　' + names(s,m.raw), w.status)}
     ${pair('每件 ' + names(s, f.item),f.dose + ' 份原料　·　精炼 ' + (f.ticks*d.step) + ' 秒')}
     ${w.built ? conveyor(d,w) : ''}
     ${pick}
@@ -104,7 +104,7 @@ function livePanel(s,v,b,q,d,w,r) {
 export function workList(s,v,b,q) {
   const d=q.district, i=workSlot(q,v)
   const row=d.stations.map((base,k) => base ?
-    tab('millSite',padCode(k) + ' ' + district(d,k), {slot:k}, k===i ? 'selected' : '') : '')
+    tab('millSite', k < 3 ? padCode(k) + ' ' + district(d,k) : padCode(d.pads[k]) + ' 分站 #' + base.id, {slot:k}, k===i ? 'selected' : '') : '')
   return `<div class="ct-segments ct-site-switch">${row.join('')}</div>` +
     panel(s,v,b,q,i,d.works[i])
 }
@@ -148,5 +148,5 @@ export function haulRoute({g,w,h,line,ring,text},q,v,project) {
   }
   if (x<0||y<0||x>w||y>h) return
   ring(x,y,18,'#062032ca','#7cd8f9',1.5)
-  text(padCode(i),x,Math.max(16, y-24),'#ebfbff','bold 13px system-ui','center')
+  text(padCode(q.district.pads[i]),x,Math.max(16, y-24),'#ebfbff','bold 13px system-ui','center')
 }

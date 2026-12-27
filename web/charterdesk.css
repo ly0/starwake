@@ -3408,3 +3408,113 @@
   .ct-works-flow small { font-size: 10px }
   .ct-works-flow > div:not(:last-child)::after { width: 14px; left: calc(100% - 7px) }
 }
+
+
+/* Planetary title, policy and the operator's current estate */
+.ct-landscroll .ct-title-report {
+  border-top: 2px solid #61d4df;
+  background: linear-gradient(115deg,#10303e94,transparent 78%);
+}
+.ct-landscroll .ct-title-report[data-disputed=true] {
+  border-color: #f3af66;
+}
+.ct-title-flag {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 6px;
+  color: #83dbed;
+}
+.ct-title-flag strong {
+  display: block;
+  margin-top: 2px;
+  color: #e6f5fa;
+  font-size: 16px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+[data-disputed=true] .ct-title-flag { color: #ffd196 }
+.ct-claim-steps {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding-block: 8px;
+}
+.ct-claim-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #91a8b5;
+  font-size: 12px;
+}
+.ct-claim-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 14px);
+  width: calc(100% - 28px);
+  height: 1px;
+  background: currentColor;
+  opacity: .5;
+}
+.ct-claim-step i {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  background: #0b1924;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 14px/1 system-ui;
+}
+.ct-claim-step[data-passed=true] { color: #77e4c3 }
+.ct-claim-step[data-passed=true] i { background: #14544799 }
+.ct-permission {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(56px,1.14fr) repeat(3,minmax(0,1fr));
+  gap: 3px;
+  font-size: 12px;
+  margin-block: 5px;
+}
+.ct-permission :is(button,span) {
+  padding: 6px 3px;
+  text-align: center;
+  min-width: 0;
+}
+.ct-permission [aria-current="true"] {
+  background: #154353;
+  color: #c6f5ff;
+  border-bottom: 2px solid #6cd6f2;
+}
+.ct-estate-row, .ct-estate-badge {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px;
+  min-height: 36px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  margin-block: 3px;
+  color: #d2ebf7;
+  background: #102735a8;
+  border: 1px solid #384e5c;
+}
+.ct-estate-row:is(:hover,:focus-visible) {
+  background: #123d50;
+  border-color: #67c1d7;
+}
+.ct-estate-row small { color: #a6c5d4 }
+.ct-estate-badge {
+  background: #223647;
+  border-left: 2px solid #efb96d;
+  color: #ffd69b;
+}
+
+
+@media (max-width:880px), (max-height:700px) {
+  .ct-title-mode .ct-rightland { order:-1 }
+  .ct-title-mode .ct-terrain { height: clamp(230px,50vh,350px) }
+}

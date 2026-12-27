@@ -239,10 +239,13 @@ function globe(el, c, q, mini = false) {
 function terrain(el, c, q, model) {
   const { v } = c
   const { pos, selected, heads } = model
-  const origin = v.mapAnchor || q.colony?.pins[0].point || [5000, 5000]
-  const level = v.mapZoom || (q.colony ? 4 : 1)
+  const registry = model.tab === 'title'
+  const plot = registry ? null : q.colony
+  const origin = v.mapAnchor || plot?.pins[0].point || [5000,5000]
+  const level = v.mapZoom || (plot ? 4 : 1)
   const canvas = scene(el, [
     'r',
+    model.tab,
     q.sector,
     q.planet,
     q.raw,
@@ -256,7 +259,7 @@ function terrain(el, c, q, model) {
     q.colony?.links,
     q.colony?.routes,
     model.tab === 'works' ? [q.district, v.districtSlot] : null,
-    model.tab === 'ports' ? [q.district, v.districtSlot, v.board.time >= q.district?.opened] : null,
+    ['ports','title'].includes(model.tab) ? [q.district, v.districtSlot, v.board.time >= q.district?.opened] : null,
     v.heat,
   ])
   if (!canvas) return
@@ -287,7 +290,7 @@ function terrain(el, c, q, model) {
   }
   const heat = heatMap(el, q)
   if (heat) {
-    g.globalAlpha = v.heat === 'off' ? 0.09 : 0.69
+    g.globalAlpha = v.heat === 'off' ? 0.09 : registry ? 0.36 : 0.69
     g.drawImage(heat, dx, dy, size, size)
     if (photo.naturalWidth) {
       g.globalAlpha = 0.51
@@ -306,17 +309,17 @@ function terrain(el, c, q, model) {
   }
   g.strokeStyle = '#abecf169'
   g.strokeRect(dx + 0.5, dy + 0.5, size - 1, size - 1)
-  const pins = q.colony?.pins || []
+  const pins = plot?.pins || []
   const pinAt = (id) => pins.find((f) => f.id === id)
   function segment(a, b, col, n) {
     line('#061320a6', n + 2, ...project(a), ...project(b))
     line(col, n, ...project(a), ...project(b))
   }
-  for (const [i, e] of (q.colony?.links || []).entries()) {
+  for (const [i, e] of (plot?.links || []).entries()) {
     const l = q.usage.links[i]
     segment(pinAt(e.a).point, pinAt(e.b).point, l.used > l.max * 0.85 ? '#ffaf78' : '#b2f8ff', 1.7)
   }
-  for (const r of q.colony?.routes || [])
+  for (const r of plot?.routes || [])
     for (let i = 1; i < r.path.length; i++) {
       const a = project(pinAt(r.path[i - 1]).point),
         b = project(pinAt(r.path[i]).point)
@@ -362,10 +365,29 @@ function terrain(el, c, q, model) {
     text('#' + f.id, x, y - 18, '#e2f4ff', '11px monospace', 'center')
   }
   if (model.tab === 'works') haulRoute(canvas,q,v,project)
-  if (model.tab === 'ports' && q.district) surveyDots(canvas, q.district, v, project)
+  if (['ports','title'].includes(model.tab) && q.district) surveyDots(canvas, q.district, v, project)
   const [x, y] = project(pos)
-  ring(x, y, 6, '#fff0b344', '#fff6bd', 1.2)
-  for (const dx of [-1, 1]) {
+  if (registry) {
+    const entries = [...(q.district?.title.estates || [])]
+    if (q.colony && !q.estate) entries.push({center:q.colony.pins[0].point})
+    const written=[]
+    for (const e of entries) {
+      const [u,z] = project(e.center)
+      if (u<0 || z<0 || u>w || z>h) continue
+      if (written.some(p=>Math.hypot(p[0]-u,p[1]-z)<22)) continue
+      written.push([u,z])
+      g.save()
+      g.translate(u,z)
+      g.rotate(Math.PI/4)
+      g.fillStyle='#0a202df0'
+      g.strokeStyle='#ffce7c'
+      g.fillRect(-6,-6,12,12)
+      g.strokeRect(-6,-6,12,12)
+      g.restore()
+      text(e.id ? '园区 #'+e.id : '个人指挥中心',u,z+23,'#ffdfa8','bold 12px system-ui','center')
+    }
+  } else ring(x, y, 6, '#fff0b344', '#fff6bd', 1.2)
+  if (!registry) for (const dx of [-1, 1]) {
     line('#fff9dd', 1.4, x + dx * 10, y, x + dx * 16, y)
     line('#fff9dd', 1.4, x, y + dx * 10, x, y + dx * 16)
   }
@@ -405,13 +427,15 @@ function terrain(el, c, q, model) {
       v.minePoint = back(x,y)
       return c.need()
     }
-    if (model.tab === 'ports' && q.district) {
+    if ((registry || model.tab === 'ports') && q.district) {
       const i = nearestSite(q.district, project, x, y)
       if (i >= 0) {
         locateStation(v, q, i)
+        v.landTab='ports'
         return c.refresh()
       }
     }
+    if (registry) return
     const hot = pins
       .map((f) => ({ f, d: Math.hypot(...project(f.point).map((k, i) => k - [x, y][i])) }))
       .sort((a, b) => a.d - b.d)[0]

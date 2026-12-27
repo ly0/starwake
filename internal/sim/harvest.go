@@ -133,7 +133,7 @@ func (s stockpile) planetary(capacity int) bool {
 	return true
 }
 func (a *holding) landsValid() bool {
-	if len(a.Lands) > 6 || !a.validBonds() {
+	if len(a.Lands) > 6 || !a.validBonds() || !a.validCessions() {
 		return false
 	}
 	for _, c := range a.Lands {

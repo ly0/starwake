@@ -126,12 +126,12 @@ try {
   const start = async (k) => {
     await p.goto(link(k))
     await p.waitForSelector('#embark:enabled')
-    assert.equal(await p.locator('#courses button').count(), 34)
+    assert.equal(await p.locator('#courses button').count(), 35)
     assert.equal(
       await p
         .locator('#courses path')
         .evaluateAll((nodes) => nodes.filter((n) => n.getTotalLength() > 10).length),
-      34,
+      35,
     )
     assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
     await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
@@ -229,7 +229,7 @@ try {
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--layout')) {
       const status = await (await fetch(origin + '/status')).json()
-      assert.equal(status.workshops, 34)
+      assert.equal(status.workshops, 35)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
@@ -285,6 +285,7 @@ try {
           'jetstream',
           'frontier',
           'quarry',
+          'charter',
           'approach',
         ]) {
           await p.click('[data-course="' + course + '"]')
@@ -503,6 +504,7 @@ try {
             ...fields.keys(),
             'frontier',
             'quarry',
+            'charter',
             'salvage',
             'furnace',
           ]
@@ -517,6 +519,22 @@ try {
           await state(1)
           await state(2,300000)
           await sign(f, '发往私人海关仓', 'quarry-send')
+          await finish(k,room)
+          continue
+        }
+        if (k === 'charter') {
+          await f.waitForSelector('.ct-title-report')
+          assert.equal(await f.locator('.ct-claim-step[data-passed=true]').count(),3)
+          await sign(f,'申领所有权','charter-deed')
+          await state(1)
+          await f.click('.ct-estate-row')
+          await f.waitForSelector('.ct-estate-badge')
+          await state(2)
+          await click(f,'landTab','物流')
+          await click(f,'landTab','所有权')
+          await f.click('[data-policy="port"] button:has-text("本军团")')
+          await f.waitForSelector('.ct-veil [data-cmd=commit]:enabled')
+          await click(f,'commit')
           await finish(k,room)
           continue
         }

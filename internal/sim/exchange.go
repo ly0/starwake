@@ -27,6 +27,7 @@ type receipt struct {
 	Amount int    `json:"amount"`
 }
 type holding struct {
+	Cessions  []changeOfTitle      `json:"cessions,omitempty"`
 	Bonds     map[int]*orbitalBond `json:"bonds,omitempty"`
 	Transfers []prismReceipt       `json:"transfers,omitempty"`
 	Vacated   map[int64]string     `json:"vacated,omitempty"`

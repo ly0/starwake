@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Start a real frontier with an established customs office, two neighboring
 // corporations, and no surface infrastructure. A station can only be built
@@ -43,11 +46,29 @@ func (r *harborClass) pioneer() error {
 	if why := p.grid.launchProblem(p, r.now); why != "" {
 		return fmt.Errorf("pioneer flight: %s", why)
 	}
-	if r.syllabus.Course == "quarry" {
+	if r.syllabus.Course != "frontier" {
 		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "buildLanding", Ticket: id, Planet: planet}); err != nil {
 			return err
 		}
 		r.now += landingBuildSeconds + 1
+	}
+	if r.syllabus.Course == "charter" {
+		// Leave the extraction program running on the first real login.
+		r.now = max(r.now, time.Now().Unix()-4*3600-2)
+		// Include a private plot, not just an empty company. On a successful
+		// claim the participant can open the exact same graph as an estate.
+		raw := landMaterials(0, planet)[0]
+		station := r.hub.district(0, planet).Stations[0]
+		if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "plantBuild", Mode: "kit", Ticket: station.ID, Planet: planet}); err != nil {
+			return err
+		}
+		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}); err != nil {
+			return err
+		}
+		if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "piPreset", Planet: planet, Count: 24}); err != nil {
+			return err
+		}
+		r.now += 4 * 3600
 	}
 	return nil
 }

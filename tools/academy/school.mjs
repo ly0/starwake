@@ -418,6 +418,18 @@ const courses = [
       '在成品仓选择数量，点「发往私人海关仓」并确认。可在「海关仓」把货提上舰。',
     ],
   ],
+  [
+    'charter',
+    '珊瑚岬的归属',
+    '开拓',
+    '2–3 分钟',
+    '潮汐开拓社控制着曙光 III 的轨道海关。军团第一条产线已出货，地面还有一处你个人的殖民地。现在由你签署整星接管。',
+    [
+      '在「所有权」核对三项条件，点「申领所有权」。确认个人地表资产将转交军团，私人海关寄存和舰船保留。',
+      '向下找到「军团接管园区」，打开原来的个人殖民地，查看指挥中心和物流。',
+      '回到「所有权」，把「公共港」改为「本军团」并确认。外来舰船仍可在港外迫降。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

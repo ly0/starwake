@@ -27,6 +27,19 @@ func (t *workTx) mapPlanet() {
 	}
 	id, no := r.Sector, r.Planet
 	c := t.a.fieldAt(id, no)
+	var history []changeOfTitle
+	if t.a != nil {
+		history = t.a.Cessions
+	}
+	var estate int64
+	if r.Profile > 0 {
+		d := t.h.district(id, no)
+		var index int
+		c, index = t.projectEstate(d, r.Profile)
+		if index >= 0 {
+			estate = r.Profile
+		}
+	}
 	kind := climate(id, no)
 	resources := landMaterials(id, no)
 	can := t.surveyRange(id) && kind != 9
@@ -58,7 +71,7 @@ func (t *workTx) mapPlanet() {
 	center := matchCenter(kind)
 	public := t.taxPolicy(id, no)
 	v.Pages["planet"] = map[string]any{
-		"district": t.districtRead(id, no, raw), "bonds": t.a.bondIndex(),
+		"district": t.districtRead(id, no, raw), "bonds": t.a.bondIndex(), "cessions": history, "estate": estate,
 		"sector": id, "planet": no, "climate": kind, "center": center, "resources": resources, "raw": raw, "field": detail,
 		"radius": outerRadius(id, no), "worlds": outerSystem(id), "here": t.z.realm(), "way": mainLane(id, no), "name": realmName(id), "flux": planetFlux(id, no), "rack": p.Truss, "broken": shattered(id), "survey": can, "colony": c, "capacity": 1 + p.subject(55), "next": next, "usage": usage, "works": landWorks, "lands": t.a.farms(), "office": public,
 	}
@@ -163,6 +176,28 @@ func (t *workTx) colonyPlan() string {
 	}
 	old := t.a.fieldAt(id, no)
 	c := old.copy()
+	d := t.h.district(id, no)
+	g := t.h.Network.member(p.ID)
+	index := -1
+	if d != nil {
+		if d.Revision >= 1<<30 {
+			return "行星登记已满"
+		}
+		q.Registry = d.Revision
+	}
+	if r.Profile != 0 {
+		if r.Action == "piStart" || r.Action == "piRemove" {
+			return "管理接管园区时不能新建或注销殖民地"
+		}
+		c, index = t.projectEstate(d, r.Profile)
+		if c == nil || index < 0 {
+			return "该园区不再由本军团持有"
+		}
+		if why := t.districtRank(g, id); why != "" {
+			return why
+		}
+		q.Service = g.ID
+	}
 	if c == nil && orbitalPickup(r.Action) && t.a.bondAt(id, no) != nil {
 		return t.collectBond()
 	}
@@ -177,9 +212,15 @@ func (t *workTx) colonyPlan() string {
 		f = c.pin(r.Node)
 	}
 	t.apply = func(a *holding) { a.putLand(old, c) }
+	if index >= 0 {
+		t.apply = t.estateCommit(*d, index, c)
+	}
 	point := surfacePoint{r.X, r.Y}
 	switch r.Action {
 	case "piStart":
+		if !t.h.canSettle(d, g) {
+			return "行星所有军团未向你开放新建站许可"
+		}
 		if old != nil {
 			return "每颗行星只能部署一座指挥中心"
 		}
@@ -214,6 +255,9 @@ func (t *workTx) colonyPlan() string {
 		c.Pins = []installationPin{{ID: 1, Kind: "center", Point: point}}
 		t.apply = func(a *holding) { a.putBond(id, no, nil, nil); a.putLand(nil, c) }
 		q.Label = "建立殖民地 · " + outerName(id, no)
+		if d != nil {
+			q.Warning += " 行星被申领或易主时，全部个人设施、产线和地面库存转归占领军团。私人海关仓和舰船仍归你所有。"
+		}
 	case "piRemove":
 		q.Label = "收回殖民许可"
 		q.Warning = "指挥中心、全部设施、地表及轨道库存将永久销毁"
@@ -391,10 +435,26 @@ func (t *workTx) colonyPlan() string {
 		return why
 	}
 	q.Scale = b.Grid
+	if index >= 0 {
+		q.Label = fmt.Sprintf("军团园区 #%d · %s", r.Profile, q.Label)
+		q.Warning += " 地表设施及在制品归军团。费用从你的账户支付，进出口使用你的私人海关仓。"
+	}
 	if t.h.landOpen(id, no, t.now) {
 		c.commission(t.now)
 	}
 	test := holding{Lands: []*colony{c}}
+	if index >= 0 {
+		// The operator's old launch IDs and a different colony's pin IDs
+		// are independent. Never renumber a box that is already in orbit.
+		land := *c
+		land.Office, land.Launches = nil, nil
+		test.Lands[0] = &land
+		orbit := holding{}
+		orbit.putBond(id, no, c.Office, c.Launches)
+		if !orbit.validBonds() {
+			return "无法登记轨道货物"
+		}
+	}
 	if !test.landsValid() {
 		return "无法保存该地表布局，请调整设施或物流设置"
 	}

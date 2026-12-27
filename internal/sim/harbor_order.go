@@ -45,6 +45,7 @@ type workRequest struct {
 	Birth           EnrollmentChoice `json:"birth,omitzero"`
 }
 type workQuote struct {
+	Registry    int               `json:"registry,omitempty"`
 	Grading     *millFactors      `json:"grading,omitempty"`
 	Debit       *printDebit       `json:"debit,omitempty"`
 	Cut         *scrapCut         `json:"cut,omitempty"`
@@ -415,6 +416,14 @@ func (t *workTx) sign() {
 	}
 	if t.apply != nil {
 		t.apply(a)
+		// A confirmed ground edit invalidates any outstanding conveyance.
+		r := t.req
+		if strings.HasPrefix(r.Action, "pi") && r.Profile == 0 && !orbitalPickup(r.Action) && r.Action != "piConsign" {
+			if d := t.h.district(r.Sector, r.Planet); d != nil {
+				next := *d
+				t.h.publishDistrict(&next)
+			}
+		}
 	}
 	if t.record != "" {
 		n := t.req.Count
@@ -500,6 +509,9 @@ func (t *workTx) plan() string {
 	}
 	if r.Action == "plantBuild" || r.Action == "plantSwitch" || r.Action == "plantSend" {
 		return t.plantOrder()
+	}
+	if r.Action == "planetClaim" || r.Action == "planetPolicy" {
+		return t.titleOrder()
 	}
 	if r.Action == "buildLanding" {
 		return t.buildLanding()

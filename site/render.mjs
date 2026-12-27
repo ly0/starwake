@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>珊瑚岬的第一炉</h2><p>从一片盐水矿区出发，找出整条产线最慢的一段。</p></div>${linkArrow(guide('refinery-465'),'试建一条军团产线')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>珊瑚岬的归属</h2><p>申领前看资产清单，申领后分别管理建站与公共港。</p></div>${linkArrow(guide('charter-466'),'核对整星移交清单')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

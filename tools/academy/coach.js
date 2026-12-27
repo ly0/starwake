@@ -387,12 +387,22 @@
     if (m.cycles) return '精炼中 · 余 ' + m.cycles + ' 个周期'
     return '炉前存料 · ' + m.feed + ' / ' + f.dose
   }
+  let holdingPlanet
+  function charterStatus() {
+    if (stage === 3) return '公共港已限行 · 野外仍可进入'
+    if (stage === 2) return '所有权 · 调整公共港许可'
+    if (stage === 1) return '行星已登记 · 打开军团园区'
+    return holdingPlanet?.block || '曙光 III · 核对申领条件'
+  }
   function openBrief() {
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
     if (course === 'quarry') return charter.access(panel, 'planet', {
       solar: home.sector, body: home.planet, landTab: 'works', districtSlot: 0, globe: 'off',
+    })
+    if (course === 'charter') return charter.access(panel, 'planet', {
+      solar: home.sector, body: home.planet, landTab:'title', districtSlot:0, globe:'off',
     })
     if (firstPort) {
       if (!opening || opening > s.now())
@@ -489,6 +499,17 @@
       }
       return
     }
+    if (course === 'charter') {
+      const q = m.pages?.planet
+      if (q?.sector !== home.sector || q.planet !== home.planet || q.district?.orbit !== home.hub) return
+      holdingPlanet = q.district.title
+      if (holdingPlanet?.manager) {
+        advance(1)
+        if (q.estate && q.colony?.links?.length) advance(2)
+        if (stage >= 2 && !holdingPlanet.port) advance(3)
+      }
+      return
+    }
     if (firstPort) {
       const q = m.pages?.planet
       const site = q?.district?.stations[0]
@@ -580,6 +601,7 @@
   }
   function status() {
     if (course === 'quarry') return quarryStatus()
+    if (course === 'charter') return charterStatus()
     if (firstPort) return frontierStatus()
     if (landing) return flightStatus()
     if (watch) return assayStatus()
