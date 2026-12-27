@@ -32,7 +32,16 @@ export function floweringPatches(shapes, rows, stride, frame, floor, radius) {
         }
       }
       if (top < 0.22) continue
-      patches[type - 4].push({ type, point, distance, top, phase, matrix: matrix.clone() })
+      patches[type - 4].push({
+        type,
+        point,
+        distance,
+        top,
+        phase,
+        matrix: matrix.clone(),
+        soilX: mesh[j + 12] + rows[i + 1],
+        soilZ: mesh[j + 14] + rows[i + 2],
+      })
     }
   }
   // Alternate colours and keep close neighbours out of the same set.
@@ -117,6 +126,9 @@ export function flowerLens(field, anchor) {
   return {
     anchor: { id: anchor.id, at: anchor.at.slice(), height: anchor.height },
     status,
+    get selected() {
+      return options[index]
+    },
     portrait,
     reset,
     step,

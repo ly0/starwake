@@ -688,6 +688,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // Pose the neighbours once, before choosing the final eye height.
     const watchingHerd = follow?.kind === 3 || follow?.kind === 4
     if (watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, true, cam.zoom)
+    cam.userData.bloom = flowers?.selected
     if (flowers) {
       magnify(flowers.frame(cam, target, t, U.storm.value.x))
     } else if (follow?.sample) {

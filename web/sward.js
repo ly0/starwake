@@ -113,23 +113,37 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
   // touch at most two neighbouring columns and rows. Keep their
   // local translations unchanged as the aircraft moves between them.
   const shapes = meadowTypes.map((_, i) => sprig(i, c.seed))
+  function batch(shape, name, group, n) {
+    const item = new T.InstancedMesh(shape, m, n)
+    item.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(
+      T.DynamicDrawUsage,
+    )
+    item.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    item.name = 'Meadow ' + name + ' ' + group
+    item.frustumCulled = item.visible = false
+    item.count = 0
+    item.castShadow = item.receiveShadow = true
+    item.customDepthMaterial = depth
+    root.add(item)
+    return item
+  }
   const layers = Array.from({ length: 4 }, (_, group) =>
-    meadowTypes.map((name, id) => {
-      const n = id <= 1 ? 3072 : 512
-      const item = new T.InstancedMesh(shapes[id], m, n)
-      item.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(
-        T.DynamicDrawUsage,
-      )
-      item.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      item.name = 'Meadow ' + name + ' ' + group
-      item.frustumCulled = item.visible = false
-      item.count = 0
-      item.castShadow = item.receiveShadow = true
-      item.customDepthMaterial = depth
-      root.add(item)
-      return item
-    }),
+    meadowTypes.map((name, id) => batch(shapes[id], name, group, id <= 1 ? 3072 : 512)),
   ).flat()
+  // Keep ordinary batches intact until a player selects a flower. In that
+  // view exactly one row moves across, sharing the wind and depth uniforms.
+  const close = []
+  let selected
+  function detail(type) {
+    if (!close[type]) {
+      const shape = sprig(type, c.seed, true)
+      shapes.push(shape)
+      const layer = batch(shape, meadowTypes[type], 'close', 1)
+      layers.push(layer)
+      close[type] = layer
+    }
+    return close[type]
+  }
   let frame,
     foot,
     place,
@@ -232,6 +246,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       !dirty &&
       !press &&
       camera &&
+      camera.userData?.bloom === selected &&
       transform.equals(horizon) &&
       box.equals(previous) &&
       (!day || light.equals(day))
@@ -241,6 +256,7 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
       horizon.copy(transform)
       view.setFromProjectionMatrix(transform)
     }
+    selected = camera?.userData?.bloom
     previous.copy(box)
     if (day) light.copy(day)
     // A stationary camera also needs the last frame of the grass
@@ -279,7 +295,14 @@ export function meadowPlants(c, wind, storm, flurry, field = washGroup().spread)
         (clip && !view.containsPoint(tip))
       )
         continue
-      const layer = layers[slot + row[j + 19]]
+      const type = row[j + 19]
+      const layer =
+        selected &&
+        selected.type === type &&
+        row[j + 12] + dx === selected.soilX &&
+        row[j + 14] + dz === selected.soilZ
+          ? detail(type)
+          : layers[slot + type]
       if (!layer.count) layer.position.set(dx, 0, dz)
       if (layer.count === layer.instanceMatrix.count) grow(layer)
       const i = layer.count++,

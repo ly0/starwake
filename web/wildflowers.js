@@ -1,5 +1,6 @@
 // Positions here are in the stem's own coordinates. All the small parts
 // share its instance and bend in the same colour and shadow passes.
+import { join, closeDisc, closeBell, closeLeaf } from './corolla.js'
 const { cos, sin, PI, sqrt } = Math
 const circle = 2 * PI
 const leaf = [0.109, 0.218, 0.038]
@@ -43,14 +44,6 @@ function base(point, [x, y, z], azimuth, angle) {
   }
 }
 
-function join(indices, a, b, count, loop = true) {
-  const end = loop ? count : count - 1
-  for (let j = 0; j < end; j++) {
-    const next = (j + 1) % count
-    indices.push(a + j, a + next, b + j, b + j, a + next, b + next)
-  }
-}
-
 function sepals(put, indices, size, shade) {
   for (let j = 0; j < 6; j++) {
     const a = (circle * j) / 6
@@ -75,7 +68,8 @@ function pollen(put, indices, x, y, z, width, height, light) {
   }
 }
 
-export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level) {
+export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level, detail) {
+  if (detail) return closeLeaf(point, indices, [x, y, z], azimuth, reach, level)
   const c = cos(azimuth),
     s = sin(azimuth)
   const width = 0.021 - level * 0.0016
@@ -105,11 +99,7 @@ export function stemLeaf(point, indices, [x, y, z], azimuth, reach, level) {
   }
 }
 
-export function oxeye(point, indices, centre, turn, rand) {
-  // Keep two random samples per ray and seven per bell so the next stem stays rooted.
-  const rays = Array.from({ length: 13 }, () => [rand(), rand()])
-  const tilt = 0.15 + 0.51 * rays[0][0]
-  const put = base(point, centre, turn, tilt)
+function disk(put, indices, rays) {
   sepals(put, indices, 0.026, leaf)
   for (const [i, [length, lift]] of rays.entries()) {
     const a = ((i + 0.16 * (lift - 0.5)) * circle) / rays.length
@@ -161,50 +151,22 @@ export function oxeye(point, indices, centre, turn, rand) {
     const a = 2.39996 * i
     pollen(put, indices, r * cos(a), 0.016 - 0.007 * t, r * sin(a), 0.0031, 0.0039, 0.81 + 0.36 * t)
   }
+}
+
+export function oxeye(point, indices, centre, turn, rand, detail) {
+  // Keep two random samples per ray and seven per bell so the next stem stays rooted.
+  const rays = Array.from({ length: 13 }, () => [rand(), rand()])
+  const tilt = 0.15 + 0.51 * rays[0][0]
+  const put = base(point, centre, turn, tilt)
+  if (detail) closeDisc(put, indices, rays)
+  else disk(put, indices, rays)
   const [x, y, z] = centre
   return [x + 0.014 * sin(tilt) * cos(turn), y + 0.014 * cos(tilt), z + 0.014 * sin(tilt) * sin(turn)]
 }
 
-export function harebell(point, indices, centre, turn, rand, collar, order) {
-  const [tilt, yaw, bend, light, size, lip, flakes] = Array.from({ length: 7 }, rand)
-  const angle = [0.81, 1.43, 1.91][order] + 0.52 * tilt
-  const heading = turn + (yaw - 0.5) * 1.17
-  const u = cos(heading),
-    v = sin(heading)
-  const radius = 0.036 + bend * 0.014
-  const [x, y, z] = centre
-  // Stitch the neck to the existing triangular stem. The first
-  // curved ring has two sides for each side of the stalk.
-  let place
-  for (let j = 1; j <= 8; j++) {
-    const a = (angle * j) / 8
-    const d = radius * (1 - cos(a))
-    place = [x + u * d, y + radius * sin(a), z + v * d]
-    const tip = base(point, place, heading, a)
-    const r = 0.0031 + 0.0012 * cos((j * PI) / 4)
-    for (let i = 0; i < 6; i++) {
-      const c = cos((i * PI) / 3 - heading),
-        s = sin((i * PI) / 3 - heading)
-      const index = tip(c * r, 0, s * r, c, 0, s, leaf, 0.93 + 0.1 * c)
-      if (i) continue
-      if (j > 1) join(indices, index, index - 6, 6)
-      else {
-        for (let k = 0; k < 3; k++) {
-          const start = collar + k,
-            end = collar + ((k + 1) % 3)
-          const q = index + 2 * k,
-            next = index + ((2 * k + 2) % 6)
-          indices.push(start, q, q + 1, start, q + 1, end, end, q + 1, next)
-        }
-      }
-    }
-  }
-  const put = base(point, place, heading, angle)
+function bell(put, indices, reach, spread, iris) {
   sepals(put, indices, 0.021, leaf)
-  const reach = 0.054 + 0.02 * size
-  const spread = 0.031 + 0.011 * lip
   const throat = put(0, -0.0033, 0, 0, -1, 0, cream, 0.63)
-  const iris = [0.344 + 0.137 * light, 0.141 + 0.071 * flakes, 0.785 + 0.124 * light]
   for (const [j, [t, width, cut, slope]] of bellProfile.entries()) {
     for (let i = 0; i < 20; i++) {
       const a = (circle * i) / 20 + 0.21 * t
@@ -241,6 +203,50 @@ export function harebell(point, indices, centre, turn, rand, collar, order) {
     join(indices, first, first + 2, 2, false)
     pollen(put, indices, 0.012 * c, h, 0.012 * s, 0.0036, 0.0065, 1.22)
   }
+}
+
+export function harebell(point, indices, centre, turn, rand, collar, order, detail) {
+  const [tilt, yaw, bend, light, size, lip, flakes] = Array.from({ length: 7 }, rand)
+  const angle = [0.81, 1.43, 1.91][order] + 0.52 * tilt
+  const heading = turn + (yaw - 0.5) * 1.17
+  const u = cos(heading),
+    v = sin(heading)
+  const radius = 0.036 + bend * 0.014
+  const [x, y, z] = centre
+  // Fit the neck to the stalk. The ordinary mesh doubles its side
+  // count at the first ring, the detailed stalk continues at full width.
+  const steps = detail ? 16 : 8
+  const sides = detail ? 9 : 6
+  let place
+  for (let j = 1; j <= steps; j++) {
+    const a = (angle * j) / steps
+    const d = radius * (1 - cos(a))
+    place = [x + u * d, y + radius * sin(a), z + v * d]
+    const tip = base(point, place, heading, a)
+    const r = 0.0031 + 0.0012 * cos((j * circle) / steps)
+    for (let i = 0; i < sides; i++) {
+      const c = cos((i * circle) / sides - heading),
+        s = sin((i * circle) / sides - heading)
+      const index = tip(c * r, 0, s * r, c, 0, s, leaf, 0.93 + 0.1 * c)
+      if (i) continue
+      if (j > 1 || detail) join(indices, index, j === 1 ? collar : index - sides, sides)
+      else {
+        for (let k = 0; k < 3; k++) {
+          const start = collar + k,
+            end = collar + ((k + 1) % 3)
+          const q = index + 2 * k,
+            next = index + ((2 * k + 2) % 6)
+          indices.push(start, q, q + 1, start, q + 1, end, end, q + 1, next)
+        }
+      }
+    }
+  }
+  const put = base(point, place, heading, angle)
+  const reach = 0.054 + 0.02 * size
+  const spread = 0.031 + 0.011 * lip
+  const iris = [0.344 + 0.137 * light, 0.141 + 0.071 * flakes, 0.785 + 0.124 * light]
+  if (detail) closeBell(put, indices, reach, spread, iris)
+  else bell(put, indices, reach, spread, iris)
   const mid = 0.63 * reach
   return [place[0] + u * mid * sin(angle), place[1] + mid * cos(angle), place[2] + v * mid * sin(angle)]
 }

@@ -5,18 +5,22 @@ import { oxeye, harebell, stemLeaf } from './wildflowers.js'
 import { jitter } from './crust.js'
 const { cos, sin, PI } = Math
 export const meadowTypes = ['bent', 'rush', 'oat', 'shamrock', 'oxeye', 'harebell']
-export function sprig(variant, seed) {
+export function sprig(variant, seed, detail = false) {
   let h = seed + variant * 31943
   const rand = () => 0.5 + 0.5 * jitter(++h)
   const xyz = [],
     rgb = [],
     norm = [],
     indices = []
+  const smooth = detail && variant >= 4
   const point = (x, y, z, u, v, w, color, power = 1) => {
-    const s = 1 / Math.hypot(u, v, w)
     xyz.push(x, y, z)
-    norm.push(s * u, s * v, s * w)
-    for (const k of color) rgb.push(k * power)
+    rgb.push(color[0] * power, color[1] * power, color[2] * power)
+    // Only the fine indexed surfaces derive their normals from the folds.
+    if (!smooth) {
+      const s = 1 / Math.hypot(u, v, w)
+      norm.push(s * u, s * v, s * w)
+    }
     return xyz.length / 3 - 1
   }
   const strip = (a, b = 2) => indices.push(a - b, a - b + 1, a, a, a - b + 1, a + 1)
@@ -87,11 +91,12 @@ export function sprig(variant, seed) {
     }
   }
   const stem = [0.135, 0.232, 0.046]
+  const sides = detail && variant >= 4 ? 9 : 3
   function stemAt(x, z, u, v, h, r) {
     for (let i = 0; i <= 3; i++) {
       const t = i / 3
-      for (let j = 0; j < 3; j++) {
-        const a = (2 * PI * j) / 3
+      for (let j = 0; j < sides; j++) {
+        const a = (2 * PI * j) / sides
         const k = point(
           x + u * t * t + r * cos(a),
           h * t - 0.035 * (1 - t),
@@ -103,8 +108,8 @@ export function sprig(variant, seed) {
           0.35 + 0.76 * t,
         )
         if (i) {
-          const p = j < 2 ? k + 1 : k - 2
-          if (variant >= 4) indices.push(k - 3, k, p - 3, k, p, p - 3)
+          const p = j < sides - 1 ? k + 1 : k + 1 - sides
+          if (variant >= 4) indices.push(k - sides, k, p - sides, k, p, p - sides)
           else indices.push(k - 3, p - 3, k, k, p - 3, p)
         }
       }
@@ -236,26 +241,28 @@ export function sprig(variant, seed) {
         z = sin(a) * d
       const h = 0.218 + 0.25 * rand()
       const centre = stemAt(x, z, x, z, h, 0.0048)
-      const collar = xyz.length / 3 - 3
+      const collar = xyz.length / 3 - sides
       for (let j = 1; j < 5; j++) {
         const t = j * 0.182
         // Interpolate the straight stem segment under the leaf.
         const part = Math.floor(t * 3)
         const f = 1 + (part * part + (2 * part + 1) * (t * 3 - part)) / 9
         const start = [x * f, h * t - 0.035 * (1 - t), z * f]
-        stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j)
+        stemLeaf(point, indices, start, a + j * 2.42, 0.066 + 0.06 * rand(), j, detail)
       }
       blooms.push(
         variant === 4
-          ? oxeye(point, indices, centre, a, rand)
-          : harebell(point, indices, centre, a, rand, collar, i),
+          ? oxeye(point, indices, centre, a, rand, detail)
+          : harebell(point, indices, centre, a, rand, collar, i, detail),
       )
     }
   const g = new T.BufferGeometry()
-  for (const [k, v] of Object.entries({ position: xyz, normal: norm, color: rgb }))
-    g.setAttribute(k, new T.Float32BufferAttribute(v, 3))
+  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   if (blooms.length) g.userData.blooms = blooms
   g.setIndex(indices)
+  if (smooth) g.computeVertexNormals()
+  else g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   g.computeBoundingSphere()
   return g
 }
