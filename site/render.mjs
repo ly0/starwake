@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从驾驶席看同伴起降</h2><p>两名驾驶员在珊瑚岬会合，前艇刚从起降台飞到风挡前方。</p></div>${linkArrow(guide('wingwatch-454'),'从驾驶席看同伴起降')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在林子里转半圈</h2><p>低处的草地还在阴影里，坡顶的鹿角已经被太阳照亮。</p></div>${linkArrow(guide('sunbreak-455'),'绕到树荫里')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

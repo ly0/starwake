@@ -99,11 +99,7 @@ export const groveProbe = `
 fn lightPoint(q:vec4f)->vec3f{
   return vec3f(dot(q,f.groveX),dot(q,f.groveY),dot(q,f.groveZ));
 }
-fn aperture(shadow:vec3f)->vec2f{
-  let uv=shadow.xy;
-  let z=shadow.z;
-  let edge=max(abs(uv.x-.5),abs(uv.y-.5));
-  if(edge>=.493 || z<=0. || z>=1.){return vec2f(1.,0.);}
+fn groveEnergy(uv:vec2f,z:f32)->f32{
   // Center a gather on the four requested texels. At a texel center,
   // the texture unit can round across a boundary while fract rounds
   // the other way. One wrong corner would expose the next branch.
@@ -117,13 +113,85 @@ fn aperture(shadow:vec3f)->vec2f{
   let shade=smoothstep(vec4f(.045),vec4f(.27),d);
   let st=fract(pixel);
   let energy=(1.-shade)*(.054+2.84*gaps*gaps);
-  let visible=mix(mix(energy.w,energy.z,st.x),mix(energy.x,energy.y,st.x),st.y);
-  return vec2f(visible,1.-smoothstep(.42,.485,edge));
+  return mix(mix(energy.w,energy.z,st.x),mix(energy.x,energy.y,st.x),st.y);
+}
+fn aperture(shadow:vec3f)->vec2f{
+  let edge=max(abs(shadow.x-.5),abs(shadow.y-.5));
+  if(edge>=.493 || shadow.z<=0. || shadow.z>=1.){return vec2f(1.,0.);}
+  return vec2f(groveEnergy(shadow.xy,shadow.z),1.-smoothstep(.42,.485,edge));
 }
 `
 export const groveLight =
   groveProbe +
   `
+struct GrovePath {
+  origin:vec3f,
+  rayDelta:vec3f,
+  start:f32,
+  upper:f32,
+  count:i32,
+  stride:f32,
+  height:f32,
+  up:f32,
+  base:vec2f,
+  mistStep:vec2f,
+  drift:vec2f,
+}
+fn fullGrove(g:GrovePath)->bool{
+  // The light projection is affine. If both endpoints lie inside
+  // the full-strength region, every sample has unit edge weight.
+  // Leave a margin for rounding at both the border and depth planes.
+  let tip=g.origin+g.upper*g.rayDelta;
+  let reach=max(abs(g.origin-.5),abs(tip-.5));
+  return all(reach<vec3f(.419,.419,.499));
+}
+fn firstGroveSample(g:GrovePath)->i32{
+  // Zero weight up to 85 cm. Leave a centimetre of rounding margin
+  // and keep the sampling grid fixed when the first segment changes.
+  return max(0,i32(ceil((.84-g.start)/g.stride)));
+}
+fn lastGroveSample(g:GrovePath)->i32{
+  // Once a ray passes the far edge of the feathered window its
+  // contribution stays zero. Preserve the original step and last
+  // segment length. Ignore nearly parallel planes.
+  let span=vec3f(.486,.486,.501)-sign(g.rayDelta)*(g.origin-.5);
+  let rate=abs(g.rayDelta);
+  let stop=select(vec3f(g.upper),span/max(rate,vec3f(.000001)),rate>vec3f(.000001));
+  let end=clamp(min(min(stop.x,stop.y),stop.z),g.start,g.upper);
+  return min(g.count,i32(ceil((end-g.start)/g.stride)));
+}
+fn integrateGrove(g:GrovePath, inside:bool)->vec2f{
+  var mass=0.;
+  var lit=0.;
+  let first=firstGroveSample(g);
+  var last=g.count;
+  if(!inside){last=lastGroveSample(g);}
+  for(var j=first;j<last;j++){
+    // Keep the sample locations fixed when an animal crosses a ray.
+    // Only the length of the last segment changes with the surface.
+    let t=g.start+f32(j)*g.stride;
+    let size=max(0.,min(g.stride,g.upper-t));
+    let q=g.origin+t*g.rayDelta;
+    var sun:vec2f;
+    if(inside){
+      sun=vec2f(groveEnergy(q.xy,q.z),1.);
+    }else{
+      sun=aperture(q);
+    }
+    let h=g.height+g.up*t;
+    let mist=textureSampleLevel(weather,linearRepeat,(g.base+t*g.mistStep+g.drift)/64.,0.).rg;
+    let plume=.20+1.6*smoothstep(.17,.84,mist.x*.79+mist.y*.43);
+    let ground=(1.-smoothstep(7.,20.,h))*(.47+.53*smoothstep(1.,4.,h));
+    let w=size*.0047*smoothstep(.85,12.,t)*ground*sun.y*plume*(1.-smoothstep(25.,45.,t));
+    mass+=w;
+    // Integrate the gaps before the tone curve. Normalising by the
+    // visible path length would make a short section in front of
+    // a dark animal brighter than the whole column behind it.
+    let gap=max(0.,sun.x-1.31);
+    lit+=w*(.045*sun.x+gap*gap);
+  }
+  return vec2f(mass,lit);
+}
 fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   if(f.grove.x<=0.){return vec2f(0.);}
   // Stay inside the layer and stop at the first opaque surface.
@@ -136,7 +204,7 @@ fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   }else if(dir.y>0.){
     upper=min(upper,(20.-height)/dir.y);
   }
-  if(upper<=start){return vec2f(0.);}
+  if(upper<=max(start,.85)){return vec2f(0.);}
   let origin=lightPoint(vec4f(f.eye.xyz,1.));
   let rayDelta=lightPoint(vec4f(dir,0.));
   let scale=vec2f(textureDimensions(groveDepth));
@@ -150,26 +218,19 @@ fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   let drift=f.haze.w*vec2f(.51,-.14);
   let base=f.site.xy+f.eye.x*f.site.zw+f.eye.z*f.basis.xy+(f.eye.y+f.sky.w)*f.basis.zw;
   let mistStep=dir.x*f.site.zw+dir.z*f.basis.xy+dir.y*f.basis.zw;
-  var mass=0.;
-  var lit=0.;
-  for(var j=0;j<count;j++){
-    // Keep the sample locations fixed when an animal crosses a ray.
-    // Only the length of the last segment changes with the surface.
-    let t=start+f32(j)*stride;
-    let size=max(0.,min(stride,upper-t));
-    let sun=aperture(origin+t*rayDelta);
-    let h=height+dir.y*t;
-    let mist=textureSampleLevel(weather,linearRepeat,(base+t*mistStep+drift)/64.,0.).rg;
-    let plume=.20+1.6*smoothstep(.17,.84,mist.x*.79+mist.y*.43);
-    let ground=(1.-smoothstep(7.,20.,h))*(.47+.53*smoothstep(1.,4.,h));
-    let w=size*.0047*smoothstep(.85,12.,t)*ground*sun.y*plume*(1.-smoothstep(25.,45.,t));
-    mass+=w;
-    // Integrate the gaps before the tone curve. Normalising by the
-    // visible path length would make a short section in front of
-    // a dark animal brighter than the whole column behind it.
-    let gap=max(0.,sun.x-1.31);
-    lit+=w*(.045*sun.x+gap*gap);
+  let path=GrovePath(origin,rayDelta,start,upper,count,stride,height,dir.y,base,mistStep,drift);
+  var column:vec2f;
+  // Use constant arguments so the inner loop can omit the edge tests.
+  // On small shadow windows neighbouring rays often straddle
+  // the border. Keep them in the same loop instead of running both.
+  // The cutoff only selects a loop. Both integrate the same samples.
+  if(all(scale>=vec2f(576.,448.)) && fullGrove(path)){
+    column=integrateGrove(path,true);
+  }else{
+    column=integrateGrove(path,false);
   }
+  let mass=column.x;
+  let lit=column.y;
   let opacity=(1.-exp(-mass*f.grove.x))*smoothstep(2.,5.,distance);
   let sky=cloudLight(f.eye.xyz, max(0.,f.sky.w+f.eye.y));
   // Forward scattering brightens the gaps facing the daylight.

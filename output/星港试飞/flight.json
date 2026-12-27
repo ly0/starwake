@@ -1,7 +1,7 @@
 {
- "ver": "0.454.0",
- "source": "17e65b7cd77e972d446b3802c085f75a838225dd9da49bd13296433de49dae84",
- "stock": "1990bd5ae6bb5c6f13a27aad036611432a8e2da114a7a71d019e1f4e17efb402",
+ "ver": "0.455.0",
+ "source": "132c5e65aa176a49d19b901daf16f5f0b191b684ab972b051a4c209872bb1ac5",
+ "stock": "30ee1b9200a36e8d1871c1ec5e0ee202373fba7b12f052a991cd1b9f1bcaef54",
  "stockFiles": {
   "tests/fixtures.mjs": "2f616c9e4efeccf1ce42ee2780206644c10d50875f9a8133fb85bcc2becabefa",
   "web/scene.js": "9e53409d003248fb4835b5a2c679d640b525f31ac451a18feeb0c6248896ff58",
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "1990bd5ae6bb5c6f13a27aad036611432a8e2da114a7a71d019e1f4e17efb402"
+   "server": "30ee1b9200a36e8d1871c1ec5e0ee202373fba7b12f052a991cd1b9f1bcaef54"
   },
   {
    "key": "model2",
