@@ -1248,6 +1248,29 @@ nav button[data-page='skills']:before {
     display: none;
   }
 }
+/* The full camera row is hidden on short touch screens. Keep the
+   bridge switch available just below the collapsed overview. */
+@media (max-width: 899px) and (max-height: 540px) {
+  body:not(.moored, .cinema, .tactical) .viewtools {
+    display: flex;
+    top: calc(var(--top, 42px) + 60px);
+    bottom: auto;
+    right: 12px;
+    left: auto;
+    height: 36px;
+    transform: none;
+  }
+}
+@media (max-height: 540px), (min-width: 900px) and (max-height: 620px) {
+  body:not(.cinema) .viewtools button:not([data-act='helmSeat']) {
+    display: none;
+  }
+  body:not(.cinema) .viewtools button[data-act='helmSeat'] {
+    width: 36px;
+    height: 36px;
+    background: #071629c9;
+  }
+}
 @media (max-width: 395px) {
   .viewtools {
     gap: 3px;
@@ -1259,6 +1282,27 @@ nav button[data-page='skills']:before {
   .stats {
     left: 9px;
     width: 137px;
+  }
+}
+/* Keep the outer buttons off the health bars and the safety switch. */
+@media (min-width: 396px) and (max-width: 440px), (min-width: 661px) and (max-width: 735px) {
+  body:not(.cinema) .viewtools {
+    gap: 3px;
+  }
+  body:not(.cinema) .viewtools button {
+    width: 23px;
+    height: 23px;
+  }
+}
+@media (max-width: 373px) and (min-height: 541px) {
+  body:not(.cinema) .viewtools {
+    gap: 2px;
+  }
+  body:not(.cinema) .viewtools button {
+    width: 22px;
+  }
+  .vitals .stats {
+    max-width: calc(100vw - 206px);
   }
 }
 body.moored.cinema #services:not(:empty) {
@@ -1527,7 +1571,8 @@ body.moored.cinema #services:not(:empty) {
     width: 37px;
   }
   body:not(.cinema) .viewtools {
-    left: var(--helm-axis);
+    /* Keep all eight camera controls clear of the open chat panel. */
+    left: max(var(--helm-axis), calc(var(--rail) + var(--pad) + var(--helm-chat) + 209px));
     bottom: calc(26px + var(--helm-size));
     transform: translateX(calc(-100% - 5px));
   }
@@ -1547,6 +1592,12 @@ body.moored.cinema #services:not(:empty) {
 @media (min-width: 900px) and (max-width: 1060px) {
   body {
     --helm-panel: 244px;
+  }
+}
+/* Tall, narrow displays put the radar beside the ship controls. */
+@media (min-width: 1161px) and (max-width: 1260px) and (min-height: 1010px) {
+  #equipment {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 @media (min-width: 1161px) and (max-width: 1390px) and (max-height: 620px) {

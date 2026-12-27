@@ -142,10 +142,13 @@ await game(
     assert((finish.position[2] - start.position[2]) * Math.sign(turn.z) > 0)
     await capture('turn')
     await p.keyboard.down('Shift')
-    await p.mouse.dblclick(533, 639)
+    // Launch puts the orbital port across the left window. Aim to
+    // starboard so the level order gets a clear ray past the station.
+    await p.mouse.dblclick(1055, 544)
     await p.keyboard.up('Shift')
     console.log('last input', tx.at(-1))
     await wait(() => messages.self.action === 'move')
+    assert.equal(tx.at(-1).op, 'move')
     assert.equal(tx.at(-1).mode, 'level')
     const altitude = (await state()).position[2]
     await wait(() => messages.self.action === 'idle', null, 85000)

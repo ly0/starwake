@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
 const list = [
+  [900, 400],
   [900, 610],
   [900, 675],
   [900, 720],
@@ -15,6 +16,9 @@ const list = [
   [1120, 768],
   [1121, 610],
   [1130, 850],
+  [1161, 540],
+  [1161, 1010],
+  [1161, 1200],
   [1180, 650],
   [1199, 720],
   [1200, 800],
@@ -26,6 +30,7 @@ const list = [
   [1290, 860],
   [1330, 740],
   [1366, 768],
+  [1391, 1200],
   [1440, 810],
   [1440, 900],
   [1536, 810],
@@ -38,6 +43,7 @@ const list = [
   [860, 651],
   [800, 600],
   [720, 541],
+  [661, 541],
   [660, 541],
   [601, 575],
   [600, 565],
@@ -49,6 +55,7 @@ const list = [
   [660, 630],
   [568, 320],
   [430, 932],
+  [396, 541],
   [390, 844],
   [360, 758],
   [320, 568],
@@ -183,6 +190,7 @@ await game(
         if (issues.length) failed.push([label, issues])
         assert.equal(data.inventory, j === 1 ? 5 : 0)
         assert(data.population >= 8)
+        assert(await p.locator('.viewtools [data-act=helmSeat]').isVisible(), label)
         if ([900, 1024, 1120, 1121, 1280, 1366, 1440, 1920, 844, 390].includes(width))
           await snapshot('bridge-' + label)
       }

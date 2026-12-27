@@ -1,3 +1,4 @@
+import { bridgeGlass } from './bridgeglass.js'
 import { infrastructure } from './fieldtypes.js'
 import { hasDock } from './berthspec.js'
 import { shipModel } from './shipkeys.js'
@@ -30,6 +31,7 @@ import { portWake } from './portwake.js'
 import { trimJets } from './trimjets.js'
 import { exhaustVector } from './waketrack.js'
 import { banking } from './banking.js'
+import { atHelm, helmCamera } from './spacehelm.js'
 import { rangeMesh } from './rangemesh.js'
 import { planeHit } from './pointcourse.js'
 import { pursuitHead, sightBearing } from './pursuit.js'
@@ -232,7 +234,7 @@ function position(out, e, field = false, design) {
   return out
 }
 
-export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () => {}) {
+export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () => {}, onSeatChange = () => {}) {
   const pass = orbitalPass()
   const boom = followBoom()
   const sightPoint = new T.Vector3()
@@ -334,7 +336,31 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     indicate(on)
   }
+  let seat, cockpit
+  function leaveSeat() {
+    if (!seat) return
+    seat = null
+    onSeatChange(null)
+  }
+  function helmSeat(s) {
+    if (seat) {
+      leaveSeat()
+      return true
+    }
+    if (vehicle < 0 || inside || !atHelm(s)) return false
+    // A separate head leaves the pilot's orbit and zoom intact. Only
+    // release a detached subject or instrument that owns that orbit.
+    reel.set(false)
+    requestedWorld = null
+    s.rangeDial?.close(true)
+    if (follow || afterglow || aimed || paired.active() || watchLane || quarry.current() || (manual && !localLook))
+      reset()
+    seat = helmCamera(vehicle)
+    onSeatChange(seat)
+    return true
+  }
   function rangeStart() {
+    leaveSeat()
     reel.set(false)
     if (follow || afterglow || paired.active() || watchLane) reset()
     if (aimed) followSight(false)
@@ -558,6 +584,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
 
   function reset() {
+    leaveSeat()
     dropCamera.release()
     releaseExit()
     leaveBerth()
@@ -591,6 +618,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     wantRange = wide ? .329 + .128 * portrait : .486 + .078 * portrait
   }
   function focus(id, axis) {
+    leaveSeat()
     dropCamera.release()
     indicate(false)
     localLook = false
@@ -718,6 +746,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
   }
   function sight(q) {
+    leaveSeat()
     indicate(false)
     localLook = false
     reel.set(false)
@@ -773,6 +802,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
   let guideLens = null
   function drag(dx, dy) {
+    if (seat) return seat.drag(dx, dy)
     dropCamera.release()
     if (canvas.dataset.encounter) {
       engagement.handOver()
@@ -806,6 +836,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     wantPitch = clamp(wantPitch + dy * 0.005, -1.49, 1.49)
   }
   function wheel(amount) {
+    if (seat) return seat.wheel(amount)
     dropCamera.release()
     if (guideLens?.lensWheel(amount)) return
     if (amount && canvas.dataset.encounter) {
@@ -895,7 +926,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const line = ray.ray
     const t = (lastPos.y - line.origin.y) / line.direction.y
     // Clicks above the horizon order a long leg along that bearing.
-    const end = line.at(t > 0 ? Math.min(110, t) : 70, vec())
+    // A bridge eye is inside the ship. Do not place a legacy planar
+    // order at the intersection of the viewing ray and our own deck.
+    const end = line.at(t > (seat ? length : 0) ? Math.min(110, t) : 70, vec())
     return [end.x, -end.z]
   }
   function pick(x, y) {
@@ -926,6 +959,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (!hit || hit.id !== sector || hit.way !== grid) return
     // A solid hull or a nearer installation wins over the sky.
     if (
+      ship.visible &&
       ray.ray.distanceSqToPoint(ship.position) < length * length &&
       ray.intersectObject(active, true).length
     )
@@ -1340,6 +1374,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
   }
   function draw(s, t, dt, points, rendered) {
+    if (seat && !atHelm(s)) leaveSeat()
     const me = s.me || { x: 0, y: 0 }
     const plate = s.soundings?.plan(rendered, w, h)
     rule.publish(plate)
@@ -2159,7 +2194,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       !s.rangeDial?.active()&&!s.lightDesk?.active?.()&&!reel.active()&&!s.wayGlass?.active?.()&&!s.quay?.active()&&!s.tactical)
     const plotPrior = plot && [wantYaw, wantPitch, wantRange]
     const battleView = plot || engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t,
-      !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
+      !seat && !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
       !levelTarget && !tracking && !s.rangeDial?.active() && !s.lightDesk?.active?.() &&
       !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical,
       manual || userZoom || watched || watchLane || aimed)
@@ -2441,6 +2476,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     s.quay?.apply(cam, ship, actors)
     guideLens = s.wayGlass
     if (!crossing && !plate && guideLens?.camera(cam, frame, center, w, h, baseFov)) ship.visible = false
+    if (seat) {
+      ship.visible = false
+      const offset = s.throttle?.shift(w, h, w * 0.5, h * 0.5) || 0
+      seat.apply(cam, ship, reduced.matches ? 0 : bank, w, h, offset)
+      forward.copy(seat.axis)
+    }
     const opposite = gateDest(stars[id], grid)
     const piloting =
       !!ship.visible && !watched && !plate && !crossing && !instrument && !reel.active() && !s.quay?.active()
@@ -2734,6 +2775,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         t,
         reduced.matches || s.saver,
       )
+      if (seat) {
+        cockpit ??= bridgeGlass()
+        cockpit(renderer, cam, seat, s, ship, actors, t)
+      }
     } finally {
       relief.release()
     }
@@ -2752,7 +2797,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         p.minuscule = diameter < 14
       }
     }
-    const origin = frame.longExposure ? { x: w * 0.5, y: h * 0.5, back: true } : place({}, center)
+    // The bridge is inside the hull. The projected ship centre can be
+    // behind the eye or on its near plane, so anchor HUD cues on the axis.
+    const origin = seat
+      ? { x: seat.x, y: seat.y, back: false }
+      : frame.longExposure ? { x: w * 0.5, y: h * 0.5, back: true } : place({}, center)
     const nose = place({}, ship.localToWorld(aim.set(4.07, 0.25, 0)))
     const horizon = place(
       {},
@@ -2788,11 +2837,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         x: (1 - cam.projectionMatrix.elements[8]) * w / 2,
         y: (1 + cam.projectionMatrix.elements[9]) * h / 2,
       },
-      nose,
+      seat,
+      nose: seat ? origin : nose,
       horizon,
       curve,
       flash,
-      yaw: swing ? Math.atan2(forward.x, -forward.z) : yaw,
+      yaw: seat ? seat.yaw : swing ? Math.atan2(forward.x, -forward.z) : yaw,
       distant,
       sightScreen,
       course,
@@ -2813,6 +2863,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     leaveWorld,
     wingFocus: () => paired.wing() || requestedWorld?.key,
     followSight,
+    helmSeat,
+    leaveSeat,
     clearBerth: () => {
       if (quayLens || exitLens) reset()
       outward.clear()

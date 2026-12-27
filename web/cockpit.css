@@ -872,6 +872,15 @@ input::placeholder {
 .viewtools button .icon {
   width: 15px;
 }
+.moored .viewtools [data-act='helmSeat'],
+.tactical .viewtools [data-act='helmSeat'] {
+  display: none;
+}
+.viewtools [data-act='helmSeat'][aria-pressed='true'] {
+  color: var(--aqua);
+  border-color: var(--aqua);
+  background: #115461bb;
+}
 .viewtools button:hover,
 .tactical .viewtools [data-act='tactical'] {
   color: var(--aqua);

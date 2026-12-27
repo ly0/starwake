@@ -287,6 +287,30 @@ body:has(> dialog[open]:not(.folded)) #inclination {
   }
 }
 
+/* At larger dial sizes also leave the throttle tab exposed. */
+@media (min-width: 1161px) and (max-width: 1500px) and (min-height: 879px) {
+  body:not(.cinema) .viewtools {
+    gap: 1px;
+    transform: translateX(calc(-100% - clamp(125px, 15.9vh, 190px) / 2 - 55px));
+  }
+  body:not(.cinema) .viewtools button {
+    width: 20px;
+  }
+}
+
+/* On a short desktop, leave the strip above the throttle to the rack. */
+@media (min-width: 900px) and (max-height: 620px) {
+  body:not(.moored, .cinema, .tactical) .viewtools {
+    display: flex;
+    left: calc(var(--rail) + var(--pad) + 235px);
+    top: 64px;
+    bottom: auto;
+    transform: none;
+    width: 36px;
+    height: 36px;
+  }
+}
+
 /* Fold the real altitude into the first column while the section is
    collapsed. Keep the upper sky clear when looking along the radius. */
 #inclination .lift-alt,

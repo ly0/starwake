@@ -2415,6 +2415,11 @@ function act(op, subject, offsetKM = 0) {
     s.rangeDial.open()
     return
   }
+  if (op === 'helmSeat') {
+    if (!view.available || s.tactical) return toast('请先返回三维视图')
+    if (!view.helmSeat()) toast('请在本地航区自由飞行时进入第一人称')
+    return
+  }
   if (op === 'followSight') {
     if (!view.available || s.tactical) return toast('请先返回三维视图')
     if (view.isFollowing()) {
@@ -3426,6 +3431,7 @@ window.addEventListener('keydown', (ev) => {
   // this command has keyboard focus. Preserve modified helm shortcuts.
   if (ev.target.matches?.('#banner .stay-outside') && (ev.key === 'Enter' || ev.code === 'Space') &&
       !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) return
+  if (ev.target.matches?.('[data-act=helmSeat]') && ev.key === 'Enter') return
   if (ev.target.closest?.('.berth-bar') && ev.target.matches('button') && ev.key === 'Enter') return
   if (
     ev.target.closest?.('#assay,#assay-back,.ore-link,.work-strip') &&
@@ -3669,6 +3675,16 @@ window.addEventListener('keydown', (ev) => {
     return
   }
   if (ev.ctrlKey || ev.altKey || ev.metaKey) return
+  if (!ev.defaultPrevented && !ev.shiftKey) {
+    if (ev.code === 'Digit0' || ev.code === 'Numpad0') {
+      ev.preventDefault()
+      return act('helmSeat')
+    }
+    if (ev.code === 'Home' && view.centerSeat()) {
+      ev.preventDefault()
+      return
+    }
+  }
   if (!ev.defaultPrevented && !s.finder.active() && !s.soundings.current() && !s.vertical.shown()) {
     const step = { Equal: 10, NumpadAdd: 10, Minus: -10, NumpadSubtract: -10 }[ev.code]
     if (step && s.throttle.nudge(step)) {

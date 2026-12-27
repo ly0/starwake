@@ -54,14 +54,25 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     effects = $('#effects'),
     ctx = effects.getContext('2d')
   const phaseOf = foldClock()
-  let gl
+  const touches = new Map()
+  const seatButton = $('[data-act=helmSeat]')
+  let gl, helm
+  function seatChange(seat) {
+    helm = seat
+    touches.clear()
+    drag = null
+    const action = seat ? '返回机外视角' : '进入第一人称驾驶'
+    seatButton.setAttribute('aria-pressed', String(!!seat))
+    seatButton.setAttribute('aria-label', action)
+    seatButton.title = action + (seat ? ' [0] · 拖动环视 · 滚轮变焦 · Home 回正' : ' [0]')
+  }
   try {
     const follow = $('#sight-follow')
     gl = orbitalView(canvas, phaseOf, (on) => {
       follow.setAttribute('aria-pressed', String(on))
       follow.querySelector('span').textContent = on ? '跟镜中' : '跟镜'
       follow.title = (on ? '停止跟镜，保持当前视角' : '留在本舰，跟随选中对象') + ' [Shift+C]'
-    })
+    }, seatChange)
   } catch (err) {
     console.warn('3D renderer unavailable, tactical mode enabled', err)
   }
@@ -106,7 +117,6 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   }
   resize()
   window.addEventListener('resize', resize)
-  const touches = new Map()
   function mode(on) {
     overlaps.clear()
     dial.close(true)
@@ -116,6 +126,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     touches.clear()
     if (s.tactical) {
       reportDisplay(s,gl?'战术视图 · 按 T 返回三维外景':'无法启动 WebGL 2 · 当前使用战术视图')
+      gl?.leaveSeat()
       gl?.clearBerth()
       gl?.followSight(false)
       delete canvas.dataset.grains
@@ -323,6 +334,16 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       return fly(ev)
     }
+    if (helm && ev.pointerType === 'touch') {
+      if (touches.size >= 2) return
+      touches.set(ev.pointerId, { u: ev.clientX, v: ev.clientY })
+      if (touches.size === 2) {
+        drag = null
+        press = { multi: true }
+        viewport.setPointerCapture(ev.pointerId)
+        return
+      }
+    }
     if (dial.touch(ev, 'start')) {
       drag = null
       press = { x: ev.clientX, y: ev.clientY, pointerType: ev.pointerType, multi: !ev.isPrimary }
@@ -337,6 +358,14 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   viewport.addEventListener('pointermove', (ev) => {
     if (dial.touch(ev, 'move')) return
     const finger = touches.get(ev.pointerId)
+    if (helm && finger) {
+      const [a, b] = touches.values()
+      const span = () => Math.max(16, Math.hypot(a.u - b.u, a.v - b.v))
+      const before = b && span()
+      finger.u = ev.clientX
+      finger.v = ev.clientY
+      if (b) return helm.zoom(span() / before)
+    }
     if (s.tactical && finger) {
       finger.u = ev.clientX
       finger.v = ev.clientY
@@ -804,6 +833,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   function frame(ms) {
     requestAnimationFrame(frame)
     overlaps.check()
+    if (helm && (s.descent?.active() || s.vista?.active())) gl.leaveSeat()
     if (s.descent?.active()) return plotLocal.clear()
     if (ms - stamp < (s.scope?.active() ? 250 : s.saver ? 32 : 15)) return
     const dt = clamp((ms - stamp) / 1000, 0, 0.1)
@@ -938,6 +968,23 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       origin = camera.origin
       optical = camera.optical
+      if (camera.seat && !document.body.classList.contains('cinema')) {
+        ctx.save()
+        ctx.translate(optical.x, optical.y)
+        ctx.strokeStyle = '#b2f7ff'
+        ctx.shadowColor = '#000'
+        ctx.shadowBlur = 3
+        ctx.lineWidth = 1.3
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.5, 0, tau)
+        for (const side of [-1, 1]) {
+          ctx.moveTo(side * 5, 0)
+          ctx.lineTo(side * 12, 0)
+          ctx.lineTo(side * 15, 3)
+        }
+        ctx.stroke()
+        ctx.restore()
+      }
       if (canvas.dataset.watchLane === 'berths' && s.gateWatch?.open())
         berthContacts = s.gateWatch.berths.overlay(ctx, points, s.id, origin, camera.gateScale)
       s.soundings?.draw(ctx, points)
@@ -1125,6 +1172,10 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     let occupiedLabels
     if (!s.tactical || halfGrid > 48) {
       const marks = dial.reserve(origin) || []
+      if (helm) {
+        const { x, y } = optical
+        marks.push({ left: x - 20, top: y - 10, right: x + 20, bottom: y + 10 })
+      }
       const expanded = overlaps.reserve()
       if (expanded) marks.push(expanded)
       if (!s.tactical && ruler.labels.length) marks.push(...ruler.labels)
@@ -1300,6 +1351,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     wingFocus: () => gl?.wingFocus(),
     isFollowing: () => gl?.isFollowing(),
     followSight: (on) => gl?.followSight(on),
+    helmSeat: () => gl?.helmSeat(s),
+    centerSeat: () => helm?.home(),
     trajectory: () => gl?.trajectory(s),
     oreView: (id) => gl?.oreView(id),
     castoffCamera: (cycle) => gl?.castoffCamera(cycle) || 0,
