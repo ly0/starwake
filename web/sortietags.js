@@ -4,7 +4,7 @@ export function operationModel(e) {
   if(e?.kind==='silo')return 9181
   if(e?.kind==='signalNode')return 9180
   if(e?.kind==='beacon') {
-    if(k>=9101&&k<=9108 || k>9110&&k<=9136 || k>9140&&k<=9166) return k
+    if(k===9182 || k>=9101&&k<=9108 || k>9110&&k<=9136 || k>9140&&k<=9166) return k
   }
   if(e?.livery===72){
     if(e.kind==='trader'&&k===9109)return k
@@ -20,6 +20,7 @@ export function labModel(e) {
 export function targetTag(e) {
   if(labModel(e))return e.kind==='beacon'?'实验设施':e.livery===2?'解封舱':'封存节点'
   const id=operationModel(e)
+  if(id===9182)return '太空电梯轨道港'
   if(id===9181)return '轨道试剂仓'
   if(id===9180)return '星座指挥节点'
   if(id===9170)return '敌方供能节点'

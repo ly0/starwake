@@ -1,12 +1,12 @@
 {
- "ver": "0.473.0",
- "source": "0a836b109767884abed4debaa7aabeba361f528051d6c9b57849cfc71d56f041",
- "stock": "dd58c7368b264d5575b886178b9cd6f8bfa8f427f63b543704777b9b080c0256",
+ "ver": "0.474.0",
+ "source": "1f4b6f2ecdeeed8d793845dbbabb1c120b19d8b87ff83fd279872629ad86d75b",
+ "stock": "d6dd2be871f02c0aa27d261106a5836b86d808454a9cdf5082ccb490fbdee3eb",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
-  "web/scene.js": "87fb1a661c2b0bc149ccd97e23e27f1e4a37e73f94c39b9f6f272ba70f37760b",
-  "web/orbit.js": "114c87ae1f7658f089755b48c5a441e8d20c50dd513bf8288e24a08a1755083f",
-  "web/client.js": "6a6ab931dbe859432acf23acf64aa767f3592a903064b780973ef2fa878799ea",
+  "web/scene.js": "9f390c4b9a044b4fc6c2865aba69745fa8c92eaa72f8237f60ebf047a2c99b23",
+  "web/orbit.js": "58e255d92365fa51f8d8d1cfc20cdcd5df59ffb073cbc0eeaa21031d44293488",
+  "web/client.js": "2a54b08b628849f3160f423f6fc1ff48535782a056f179966471f27cc58345da",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",
   "web/approachplanes.js": "bf34e34c07fec194860875d1b513a26f2b14a7c0c8658c88a1515ea544cb567d",
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "dd58c7368b264d5575b886178b9cd6f8bfa8f427f63b543704777b9b080c0256"
+   "server": "d6dd2be871f02c0aa27d261106a5836b86d808454a9cdf5082ccb490fbdee3eb"
   },
   {
    "key": "model2",

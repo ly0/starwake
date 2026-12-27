@@ -10,6 +10,7 @@ import { reachKind, night } from './reach.js'
 import { fieldworks } from './fieldworks.js'
 import { labModel, operationModel } from './sortietags.js'
 import { installation } from './sortieyard.js'
+import { skyTerminal, liftLookout } from './skyterminal.js'
 import { operationEffects } from './operationeffects.js'
 import { engagementView } from './engageview.js'
 import { cameraTurn } from './engagement.js'
@@ -133,7 +134,7 @@ function buildObject(e, catalog, tier) {
   const wreck = playerWreck(e)
   const length = wreck ? shipLength(shipModel(e.class || 0), catalog) : 0
   if (operationModel(e)) {
-    art=installation(operationModel(e))
+    art = operationModel(e) === 9182 ? skyTerminal(e) : installation(operationModel(e))
   } else if (wreck) {
     art = wreckage(e, length)
     g.userData.wreck = true
@@ -627,13 +628,19 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       forgetWorld()
       follow = ''
     }
+    const lift = actors.get(id)?.obj.userData.solid
+    if (!axis && lift?.userData.passage) {
+      const next = follow === id && watchLane?.mode === 'hoist' ? watchLane.index + 1 : 0
+      axis = liftLookout(lift, next)
+      if (!axis) return reset()
+    }
     if (follow === id && ((!axis && !watchLane) || (axis?.mode === 'race' && watchLane?.mode === 'race'))) {
       reset()
       return
     }
     if (!actors.has(id)) return
     const station = actors.get(id)
-    watchLane = station.kind === 'gate' || axis?.mode === 'race' || axis?.mode === 'haul' ? axis : null
+    watchLane = station.kind === 'gate' || axis?.mode === 'race' || axis?.mode === 'haul' || axis?.mode === 'hoist' ? axis : null
     if (watchLane) canvas.dataset.watchLane = watchLane.mode
     else delete canvas.dataset.watchLane
     const design = station.kind === 'station' ? Number(canvas.dataset.terminal) : -1
@@ -713,6 +720,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         wantPitch = aim.pitch
         wantRange = Math.max(wantRange, measure.span * 1.37)
       }
+    }
+    if (watchLane?.mode === 'hoist') {
+      wantYaw = watchLane.yaw
+      wantPitch = watchLane.pitch
+      wantRange = watchLane.range
+      return '天衡太空电梯 · ' + watchLane.title
     }
     if (watchLane?.mode === 'haul') {
       wantYaw = Math.atan2(watchLane.x, -watchLane.z) - 1.17
@@ -2000,6 +2013,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
           pitch: wantPitch,
         }
       }
+    } else if (watchLane?.mode === 'hoist' && watched) {
+      aim.add(watchLane.offset)
     } else if (watchLane?.mode === 'race' && watched) {
       aim.set(watchLane.x, 0, watchLane.z)
     } else if (watchLane?.mode === 'haul' && watched) {
@@ -2359,6 +2374,16 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
     }
     first = !s.me
+    if (watchLane?.mode === 'hoist' && watchLane.cut && watched && !pairView) {
+      // Cut between decks instead of easing the eye through the hull.
+      watchLane.cut = false
+      pivot.copy(aim)
+      yaw = wantYaw
+      pitch = wantPitch
+      range = wantRange * lensScale
+      framing = 1
+      shiftX = shiftY = railX = railY = 0
+    }
     if (pairView && reduced.matches) {
       yaw = wantYaw
       pitch = wantPitch

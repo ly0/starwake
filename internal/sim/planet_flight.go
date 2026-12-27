@@ -88,6 +88,7 @@ type nearFlight struct {
 	until                            uint64
 	steer, yawRate, climb, lean      float64
 	from, to                         globePoint
+	bypass                           []globePoint
 	span, course, alt, goal, oldGear float64
 	mode                             string // next leg of guided flight
 	keep                             bool
@@ -109,6 +110,7 @@ func (e *nearFlight) clearOrders() {
 }
 func (e *nearFlight) stage(phase string) {
 	e.Phase = phase
+	e.bypass = nil
 	e.Leg, e.Legs = 0, 0
 	e.Speed, e.Side, e.VSpeed, e.GroundSpeed, e.Throttle, e.yawRate = 0, 0, 0, 0, 0, 0
 	e.Boost = false
@@ -122,6 +124,7 @@ func (e *nearFlight) leg(phase string, q globePoint, h float64, ticks int) {
 	e.span, e.course = e.At.fix(q, e.world.Radius)
 	e.alt, e.goal = e.Height, h
 	e.oldGear = e.Gear
+	e.bypass = e.planCable()
 }
 func (e *nearFlight) upper() bool {
 	switch e.Phase {
@@ -289,20 +292,16 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 	e.Leg++
 	u := float64(e.Leg) / float64(e.Legs)
 	time := flightEase(u)
-	horiz, vert := time, time
 	gear, tilt, nose, thrust, lift, bank := 0., 0., 0., .62, .05, 0.
 	if e.Phase == "entry" {
 		// Flight path becomes progressively shallower. Flare in ground
 		// effect, after horizontal deceleration has already begun.
-		vert = 1 - math.Pow(1-coastBlend(u), 3.58)
-		horiz = 1 - math.Pow(1-coastBlend(u), 2.94)
 		tilt = coastBlend((u - .55) / .41)
 		thrust = .76 - .66*tilt
 		lift = .06 + .8*tilt
 		nose = -.81 * coastBlend(u/.14) * (1 - coastBlend((u-.52)/.42))
 		bank = math.Sin(2*math.Pi*u) * .19
 	} else if e.Phase == "climb" {
-		vert = math.Pow(coastBlend(u), 2.67)
 		tilt = 1 - coastBlend((u-.28)*1.74)
 		thrust = .15 + .81*(1-tilt)
 		nose = 1.21 * coastBlend(u/.36) * (1 - coastBlend((u-.71)/.29))
@@ -330,24 +329,22 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 		thrust = .44 + .54*math.Sin(math.Pi*u)
 	}
 	last, old := e.At, e.Height
+	e.At, e.Height = e.checkpoint(e.Leg)
+	if e.Leg < len(e.bypass) {
+		e.At = e.bypass[e.Leg]
+	}
 	if e.span > .001 {
-		angle, length := e.course, e.span*horiz
-		e.At = e.from.offsetMeters(length*math.Sin(angle), length*math.Cos(angle), c.Radius)
 		delta, bearing := e.At.fix(e.to, c.Radius)
 		if delta > .5 {
 			e.Yaw = wrapped(e.Yaw + wrapped(bearing-e.Yaw)*.31)
 		}
 	}
-	e.Height = mixHeight(e.alt, e.goal, vert)
-	if e.Phase == "entry" && e.Height < 3400 {
+	if e.Phase == "entry" && e.Height < 3400 && e.Leg < e.Legs {
 		_, floor, _ := c.floor(e.At)
 		protect := floor + footHeight + 79
 		if e.Height < protect {
 			e.Height = protect
 		}
-	}
-	if e.Leg == e.Legs {
-		e.At, e.Height = e.to, e.goal
 	}
 	if c.terminalHit(last, old, e.At, e.Height) {
 		e.At, e.Height = last, old

@@ -423,7 +423,12 @@ func (z *sector) fly(p *pilot, jumps *[]*pilot) {
 	var arrived bool
 	switch p.Action {
 	case "move":
-		arrived = p.attain(m, axis3{e.X, e.Y, e.Z})
+		end := axis3{e.X, e.Y, e.Z}
+		if p.hoistRun {
+			arrived = p.flyThrough(m, end)
+		} else {
+			arrived = p.attain(m, end)
+		}
 	case "dock":
 		if e.Kind == "habitat" {
 			// An existing in-range fix needs no extra approach or

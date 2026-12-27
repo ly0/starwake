@@ -221,7 +221,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const facilities=buildPlots(c,chartMatrix)
   scene.add(facilities.root)
   const terminal = liftPort(c, chartMatrix, gl, ring.shade?.uniforms)
-  if(terminal)scene.add(terminal.root,terminal.hearth)
+  if(terminal)scene.add(terminal.root,terminal.hearth,terminal.upper)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
   const light = new T.DirectionalLight(0xffedda, 3.07)

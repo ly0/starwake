@@ -39,6 +39,7 @@ type World struct {
 type sector struct {
 	biota             *biosphere
 	flightMap         *descentChart
+	hoist             *Entity
 	parcels           *surfaceDistrict
 	fireDecks         map[int64]*fireDeck
 	patrols           []*guardWing
@@ -257,6 +258,7 @@ type pilot struct {
 	sector               int
 	dest                 int
 	point, slipEnd       Entity
+	hoistRun             bool
 	slipStandOff         float64
 	slipDock             int64
 	blockedCount         int

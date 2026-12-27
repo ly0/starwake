@@ -236,6 +236,10 @@
   align-items: center;
   justify-content: space-between;
 }
+#sw-landing .da-captioning footer [data-air=skyway] span {
+  display: inline;
+  color: inherit;
+}
 #sw-landing .da-prep {
   display: flex;
   min-height: 0;

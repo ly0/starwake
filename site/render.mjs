@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在承重索之间绕港一周</h2><p>从海面到云层，在吊港承重索之间飞一圈。</p></div>${linkArrow(guide('bearing-473'),'开始绕港')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>穿过太空电梯的轨道港</h2><p>回到太空，循着引航灯穿过天衡太空电梯。</p></div>${linkArrow(guide('skyway-474'),'穿越太空电梯轨道港')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

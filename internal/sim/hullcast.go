@@ -190,15 +190,22 @@ func (s structure) cast(start, delta axis3, radius float64) touch {
 		return touch{}
 	}
 	p := start.sub(s.center)
+	var line touch
+	if s.model.cable {
+		line = s.cableStrike(p, delta, radius)
+	}
 	// Avoid even the coordinate change on distant grids.
 	if reach := radius + s.model.reach + delta.length(); p.dot(p) > reach*reach {
-		return touch{}
+		return line
 	}
 	q := metalSweep{mesh: s.model, start: s.local(p), delta: s.local(delta), extent: radius, overlap: delta == (axis3{})}
 	q.stop.fraction = 1
 	q.visit(0, 0, s.model.count)
 	if q.stop.hit() {
 		q.stop.normal = s.world(q.stop.normal)
+	}
+	if line.hit() && (!q.stop.hit() || line.fraction < q.stop.fraction) {
+		return line
 	}
 	return q.stop
 }

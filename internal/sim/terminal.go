@@ -7,6 +7,8 @@ import "math"
 // right, +Y is up and -Z points along the survey approach. Share ONE plan
 // with everyone on the planet, including visitors without berth clearance.
 type terminalFrame struct {
+	Cable                  [3]float64     `json:"cable"`
+	Across                 [3]float64     `json:"across"`
 	Bearing                float64        `json:"bearing"`
 	Datum                  float64        `json:"datum"`
 	Parts                  []terminalPart `json:"parts"`
@@ -105,6 +107,7 @@ func freightTerminal(c *descentChart) *terminalFrame {
 	// The high climber runs inside this reserved bore. The upper-air
 	// guidance surface starts at 13 km. Orbital flight uses its own frame.
 	f.add("lift", 0, 8340, -3260, 126, 10000, 126, 0, 0)
+	f.mountLine(c)
 	f.dockworks()
 	return f
 }
@@ -129,8 +132,8 @@ func (f *terminalFrame) world(c *descentChart, p axis3) (globePoint, float64) {
 // Sweep the clearance envelope over the entire interval, including the
 // endpoints. Pitch and bank can put a wingtip above or below the cockpit.
 func (f *terminalFrame) sweep(a, b axis3, clearance float64) float64 {
-	best := 1.
-	if min(a.z, b.z) > 2540 || max(a.z, b.z) < -11200 || min(a.x, b.x) > 7140 || max(a.x, b.x) < -7140 {
+	best := f.lineSweep(a, b, clearance)
+	if min(a.y, b.y) > mastTop+clearance || min(a.z, b.z) > 2540 || max(a.z, b.z) < -11200 || min(a.x, b.x) > 7140 || max(a.x, b.x) < -7140 {
 		return best
 	}
 	ray := b.sub(a)
@@ -192,7 +195,7 @@ func (f *terminalFrame) sweep(a, b axis3, clearance float64) float64 {
 
 func (c *descentChart) terminalHit(at globePoint, h float64, to globePoint, end float64) bool {
 	f := c.terminal()
-	if f == nil || min(h, end) > 17000 {
+	if f == nil {
 		return false
 	}
 	return f.sweep(f.local(c, at, h), f.local(c, to, end), flightSpan) < 1
@@ -203,7 +206,7 @@ func (e *nearFlight) holdClear() {
 	e.clearOrders()
 	e.stage("air")
 	e.Tilt = 1
-	e.say("吊港净空不足 · 已悬停 · 先平飞离开横梁再爬升")
+	e.say("太空电梯净空不足 · 已悬停 · 先平飞离开横梁再爬升")
 }
 
 // Keep the existing survey and inertial controls even under a suspended
@@ -228,7 +231,7 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 	}
 	if u < 1.35 {
 		e.armBrake()
-		e.say("吊港近壁 · 已制动 · 转向或侧移绕行")
+		e.say("太空电梯近壁 · 已制动 · 转向或侧移绕行")
 		e.Speed, e.Side, e.VSpeed, e.GroundSpeed = 0, 0, 0, 0
 		*east, *north = 0, 0
 		return
@@ -242,7 +245,7 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 	e.VSpeed *= scale
 	if e.Auto {
 		e.armBrake()
-		e.say("前方是吊港承重结构 · 已解除引导")
+		e.say("前方是太空电梯承重结构 · 已解除引导")
 	}
 }
 
@@ -252,7 +255,7 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 func (e *nearFlight) leaveTerminal() bool {
 	c := e.world
 	f := c.terminal()
-	if f == nil || !c.terminalHit(e.At, e.Height, e.At, 16000) {
+	if f == nil || !c.terminalHit(e.At, e.Height, e.At, floatOrbit) {
 		return false
 	}
 	p := f.local(c, e.At, e.Height)
@@ -272,7 +275,7 @@ func (e *nearFlight) leaveTerminal() bool {
 		for d := 72.; d < limit-2; d += 54 {
 			at := e.At.offsetMeters(d*s, d*k, c.Radius)
 			bottom := f.local(c, at, e.Height)
-			top := f.local(c, at, 16000)
+			top := f.local(c, at, floatOrbit)
 			if f.sweep(bottom, top, flightSpan+18) < 1 {
 				continue
 			}

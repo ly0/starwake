@@ -43,6 +43,7 @@ func (p *pilot) course(action, target string) {
 	}
 	p.Helm = helmReading{}
 	p.departure = departureTrack{}
+	p.hoistRun = false
 	p.landing, p.DockEntry, p.withdrawn = landingStart{}, nil, nil
 	p.demand = axis3{}
 	p.trackNets(action)
@@ -212,6 +213,12 @@ func (z *sector) command(p *pilot, c Command) {
 			return
 		}
 		switch c.Mode {
+		case "skyway":
+			q, ok := z.skyway(p, c)
+			if !ok {
+				return
+			}
+			c.X, c.Y, c.Z = q.x, q.y, q.z
 		case "leaveField":
 			if c.Origin == 0 || c.Value != p.Active {
 				p.notice("舰船已更换，请重新选择航向")
@@ -249,6 +256,7 @@ func (z *sector) command(p *pilot, c Command) {
 		}
 		p.point.X, p.point.Y, p.point.Z = c.X, c.Y, c.Z
 		p.course("move", "")
+		p.hoistRun = c.Mode == "skyway"
 	case "dock":
 		if why := berthRule(p.Active, z.berth()); why != "" {
 			p.notice(why)

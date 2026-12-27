@@ -149,6 +149,9 @@ func (z *sector) syncPost(x *stead, now int64) *yardActor {
 	return a
 }
 func (z *sector) showPosts(show func(Entity)) {
+	if z.hoist != nil {
+		show(*z.hoist)
+	}
 	for _, a := range z.pickets {
 		if a != nil {
 			show(a.Entity)
@@ -172,7 +175,7 @@ func (z *sector) showPosts(show func(Entity)) {
 func (z *sector) checkYards(frame uint64) {
 	// An arrival may be observed on any one of the five physics steps.
 	// Populate a new citadel grid before processing its first combat step.
-	if frame%5 != 0 && (z.yardsReady || !dockGrid(z.info.Orbit)) {
+	if frame%5 != 0 && (z.yardsReady || !dockGrid(z.info.Orbit) && farKind(z.info.Orbit) != observationOrbit) {
 		return
 	}
 	z.yardsReady = true

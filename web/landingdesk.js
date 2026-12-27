@@ -125,7 +125,12 @@ const lightStatus = {
   remote: 'WebGL · 轨道视图',
 }
 
-export function landingDesk(s, { send, toast, route, audio }) {
+export function landingDesk(s, { send, toast, route, audio, flyLift }) {
+  function overhead() {
+    if (!flyLift || !seat || s.self?.docked || s.self?.descent || seat.way !== orbitOf(s) ||
+        seat.sector !== s.scene?.sector?.id) return
+    return s.entities?.find((e) => e.kind === 'beacon' && e.variant === 9182)
+  }
   s.landLight = getLandLight()
   const root = document.createElement('dialog')
   root.id = 'sw-landing'
@@ -663,7 +668,10 @@ export function landingDesk(s, { send, toast, route, audio }) {
       el('.da-captioning').innerHTML =
         `<div><span>${icon('lift', 21)} 行星考察　/　${typeOf(c)}</span><h2>${esc(c.name)}</h2>
         <small>母舰轨道　${range(c.start)}　·　${position(c.home, 2)}</small></div>
-        <footer>${action('reset', '复位视角', 'reset')}<span>拖动环视　·　滚轮缩放</span></footer>`
+        <footer>${action('reset', '复位视角', 'reset')}${
+          overhead() ? action('skyway', '穿越太空电梯轨道港', 'lift', '', 'da-accent') :
+            '<span>拖动环视　·　滚轮缩放</span>'
+        }</footer>`
       start()
       craft()
     }
@@ -869,6 +877,12 @@ export function landingDesk(s, { send, toast, route, audio }) {
     }
     if (!state) {
       if (key === 'close' && !prompted) return dismount()
+      if (key === 'skyway' && !prompted && plan) {
+        const lift = overhead()
+        if (!lift) return toast('当前轨道没有可用的太空电梯', false)
+        dismount()
+        return flyLift(lift.id)
+      }
       if (!plan) return
       if (key === 'check') {
         waiting = true

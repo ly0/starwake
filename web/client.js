@@ -1990,6 +1990,7 @@ function commands() {
     localStation && (s.me?.rimM
       ? '站距从本舰回转范围外缘量至引航标，点击「同尺」查看坞口'
       : '站距从本舰中心量至引航标，点击「同尺」查看坞口'),
+    e?.kind === 'beacon' && e.variant === 9182 && 'A 穿越三道货运环，V 切换五处塔台镜头，R 返回本舰',
     portSignal(e, s.entities),
     gateInfo?.detail,
     legal?.note,
@@ -2039,6 +2040,13 @@ function commands() {
         options.push(['attack', legal?.risk ? '交战…' : '攻击', circuits.plan() ? '1' : 'F1'])
       else if (e.kind !== 'player' && e.kind !== 'drone') options.push(['fleet', '舰队', 'F'])
     }
+  }
+  if (e?.kind === 'beacon' && e.variant === 9182 && !s.self?.docked) {
+    const i = options.findIndex(([op]) => op === 'fleet')
+    if (i >= 0) options.splice(i, 1)
+    const lens = options.find(q => q[0] === 'focusTarget')
+    if (lens) lens[1] = '观港'
+    options.splice(2, 0, ['skyway', '穿越', 'A', 'approach'])
   }
   if (s.scene?.rift?.objective && targetTag(e)) {
     const replace=options.findIndex(x=>x[0]==='fleet')
@@ -2822,7 +2830,9 @@ function act(op, subject, offsetKM = 0) {
     if (!s.target()) return toast('请先选择目标')
     if (view.available) {
       s.exterior = true
-      view.focus(s.selected)
+      const camera = view.focus(s.selected)
+      if (camera && !document.body.classList.contains('cinema'))
+        toast(camera + ' · V 下一处 · R 返回本舰')
     } else toast('此设备只支持战术视图', false)
     return
   }
@@ -2931,6 +2941,13 @@ function act(op, subject, offsetKM = 0) {
       signalPane: op === 'fieldVisit' ? 'local' : 'scan',
       seekCode: op === 'listenSea' && s.self?.prismBeacon?.code,
     })
+  }
+  if (op === 'skyway' || op === 'interact' && s.target()?.variant === 9182) {
+    if (s.target()?.kind !== 'beacon' || s.target()?.variant !== 9182 || s.self?.docked) return
+    if (underway(s)) return toast('抵达后再改变航向', false)
+    const ok = send('move', flightCommand(s.scene.sector, { mode:'skyway', value:s.self.class||0, target:s.selected }))
+    if (ok) route.interrupt()
+    return ok
   }
   if (op === 'interact') {
     if (targetTag(s.target()) && s.scene?.rift?.objective) return act('opWatch')
@@ -3222,7 +3239,14 @@ s.assay = assayDesk(s, {
   panel,
   redraw: () => hud.redraw(),
 })
-s.descent = landingDesk(s, { send, toast, route, audio })
+s.descent = landingDesk(s, {
+  send, toast, route, audio,
+  flyLift(id) {
+    select(id)
+    if (s.selected !== id || !act('skyway')) return
+    if (view.available && !s.tactical) view.boardLift(id)
+  },
+})
 s.planetDesk = planetDesk(s, {send, toast, route})
 s.bodyMenu = bodyMenu(s, { send, toast, route, select, act, open: panel.open, view })
 s.foldWatch = foldWatch(s, audio, line)

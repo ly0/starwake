@@ -93,6 +93,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   const touches = new Map()
   const seatButton = $('[data-act=helmSeat]')
   let gl, helm, consoleClick = false
+  let boardingLift = ''
   function seatChange(seat) {
     helm = seat
     consoleClick = false
@@ -500,7 +501,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   }
   const focus = (id, axis) => {
     mode(false)
-    gl?.focus(id, axis)
+    return gl?.focus(id, axis)
   }
   function marker(p) {
     const { e, x, y, d } = p,
@@ -893,6 +894,8 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     requestAnimationFrame(frame)
     overlaps.check()
     if (helm && (s.descent?.active() || s.vista?.active())) gl.leaveSeat()
+    if (boardingLift && (s.selected !== boardingLift || s.tactical || s.descent?.active() ||
+        s.vista?.active() || s.self?.docked)) boardingLift = ''
     if (s.descent?.active()) return plotLocal.clear()
     if (ms - stamp < (s.scope?.active() ? 250 : s.saver ? 32 : 15)) return
     const dt = clamp((ms - stamp) / 1000, 0, 0.1)
@@ -1011,6 +1014,12 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     } else {
       if (helm) helm.room = bridgeRoom(helm, t, w, h)
       const camera = gl.draw(s, t, dt, points, me)
+      // A training flight can open the surface desk before the first
+      // orbital frame. Only the renderer knows the fitted seat socket.
+      if (boardingLift) {
+        boardingLift = ''
+        if (!helm) gl.helmSeat(s)
+      }
       longExposure = camera.longExposure
       meter.frame(camera.probe, w, h, t)
       if (flying) s.flightSample = flight.show(s, t, camera)
@@ -1423,7 +1432,11 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     wingFocus: () => gl?.wingFocus(),
     isFollowing: () => gl?.isFollowing(),
     followSight: (on) => gl?.followSight(on),
-    helmSeat: () => gl?.helmSeat(s),
+    helmSeat: () => {
+      boardingLift = ''
+      return gl?.helmSeat(s)
+    },
+    boardLift: (id) => { boardingLift = id },
     centerSeat: () => helm?.home(),
     trajectory: () => gl?.trajectory(s),
     oreView: (id) => gl?.oreView(id),

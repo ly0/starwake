@@ -124,6 +124,7 @@ func (z *sector) sweepPickets(h *clearingHouse, now int64) {
 		return
 	}
 	d := h.district(b.Realm, b.Planet)
+	z.serviceLift(b, d, now)
 	if d == nil {
 		for i := range z.pickets {
 			z.removePicket(i)

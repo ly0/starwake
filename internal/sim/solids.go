@@ -33,6 +33,7 @@ type metalBox struct {
 	right  int32
 }
 type metalMesh struct {
+	cable              bool
 	bore               axis3
 	guides             [98]float64
 	faces              []byte
@@ -245,6 +246,9 @@ func (z *sector) solid() structure {
 	}
 	// An orbital port has one planetary berth, distinct from station,
 	// gate and mission grids. The silo is offset from the planet anchor.
+	if z.hoist != nil {
+		return liftBody(z.hoist)
+	}
 	if e := z.coldStore; e != nil {
 		return structure{siloHull(), axis3{e.X, e.Y, e.Z}, axis3{x: 1}, axis3{y: 1}, axis3{z: 1}}
 	}

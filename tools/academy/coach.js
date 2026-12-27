@@ -205,16 +205,21 @@
   function flightStatus() {
     const f = s.self.descent
     if (course === 'tidal') {
-      if (!f || f.way !== landing.way) return '珊瑚岬 · 选择 A-01 引导进近'
+      if (!f || f.way !== landing.way) {
+        if (!document.querySelector('#sw-landing[open]') && s.target()?.variant === 9182)
+          return s.self.action === 'move' ? '轨道港穿越 · 0 切换驾驶舱 · Ctrl + F9 隐藏界面' :
+            '按 A 穿越 · 点「任务面板」返回行星'
+        return '珊瑚岬 · 选择 A-01 引导进近'
+      }
       if (f.phase === 'entry') return '正在下降 · 0 切换驾驶舱'
       if (f.circuited) {
         advance(2)
         if (f.phase === 'ground' && f.distance < 48) advance(3)
-        return stage === 3 ? '已完成吊港巡航及着陆' : '已绕港一周 · 在 A-01 按 F 着陆'
+        return stage === 3 ? '已完成绕塔巡航及着陆' : '已绕港一周 · 在 A-01 按 F 着陆'
       }
       if (f.circuit) {
         advance(1)
-        return f.circuit < 0 ? '悬停观察 · 8 继续' : '吊港巡航 ' + f.circuit + ' / 8 · U 收起界面'
+        return f.circuit < 0 ? '悬停观察 · 8 继续' : '绕塔巡航 ' + f.circuit + ' / 8 · U 收起界面'
       }
       if ((f.phase === 'air' || f.phase === 'ground') && f.distance < 100) {
         advance(1)
@@ -846,7 +851,8 @@
   }
   let clear = false
   setInterval(() => {
-    const scenic = !!document.querySelector('#sw-landing[open].da-hidden')
+    const scenic = !!document.querySelector('#sw-landing[open].da-hidden') ||
+      (course === 'tidal' && document.body.matches('.cinema.clean-view'))
     if (scenic !== clear) {
       clear = scenic
       report('yard-scenic', { clear })

@@ -160,7 +160,7 @@ func (e *nearFlight) beginCircuit() string {
 		r.paused = !r.paused
 		e.Circuit = -e.Circuit
 		if r.paused {
-			e.say("吊港巡航暂停 · 8 继续 · X 接管")
+			e.say("绕塔巡航暂停 · 8 继续 · X 接管")
 		} else {
 			e.say("继续巡航 · 8 暂停 · X 接管")
 		}
@@ -181,7 +181,7 @@ func (e *nearFlight) beginCircuit() string {
 		e.clearOrders()
 		e.mode = "circuit"
 		e.liftOff()
-		e.say("准备离坪 · 吊港巡航")
+		e.say("准备离坪 · 绕塔巡航")
 		return ""
 	}
 	if e.Skids < 46 {
@@ -196,7 +196,7 @@ func (e *nearFlight) beginCircuit() string {
 	e.Circuit = 1
 	e.Auto = true
 	e.Target = 0
-	e.say("吊港巡航 · 8 暂停 · X 接管")
+	e.say("绕塔巡航 · 8 暂停 · X 接管")
 	return ""
 }
 

@@ -6,6 +6,7 @@ import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
 import { processHeat } from './processheat.js'
 import { assembleTerminal } from './foundry.js'
+import { upperWorks } from './skyterminal.js'
 
 // The same structural meshes feed the kilometre-scale terrain depth pass.
 // Omit moving cargo and small fittings from this cached pass. They still
@@ -246,6 +247,7 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
   root.visible = false
   root.matrixAutoUpdate = false
   placement.makeRotationY(-plan.bearing).setPosition(0, plan.datum, 0)
+  const upper = upperWorks(plan)
   const guard = boomGuard(plan)
   let paint,
     work,
@@ -278,26 +280,32 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
   if (enabled()) build()
   return {
     root,
+    upper,
     hearth,
     ready: () => fittings?.ready,
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
       root.visible = enabled() && distance < 42000 && h < 64000
+      upper.visible = enabled() && distance < 550000
+      if (upper.visible) {
+        chartMatrix(root.matrix, c, at, c.chart.sites[0].at, h).multiply(placement)
+        root.matrixWorldNeedsUpdate = true
+        upper.userData.place?.(root.matrix)
+      }
       if (!root.visible) {
         then = undefined
         hearth.intensity = 0
         return
       }
       if (!work) build()
-      chartMatrix(root.matrix, c, at, c.chart.sites[0].at, h).multiply(placement)
-      root.matrixWorldNeedsUpdate = true
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
     chase(position, dt, cut) {
       guard(position, root.visible && distance < 13400 ? root.matrix : null, dt, cut)
     },
     update(h, t, zoom, sun, cam, day, clock = t) {
+      if (upper.visible) upper.userData.animate?.(clock)
       if (!root.visible) return
       const load = c.chart.ports.mills?.[0] || 0
       paint.shared.keyDir.value.copy(day)
@@ -351,6 +359,7 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
       work?.dispose()
       fittings?.dispose()
       paint?.dispose()
+      upper.userData.release?.()
       hearth.dispose()
     },
   }
