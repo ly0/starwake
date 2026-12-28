@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>穿过货桥，再找桥上的检修梯</h2><p>先从驾驶舱穿过桥下，再对照同一机位的两张图，看清十三号盖板旁的爬梯和二十三号盖板上的漆面。</p></div>${linkArrow(guide('headroom-503'),'看绘制尺寸')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从十五号灯架下飞过</h2><p>绕港第四段，找前窗上方的 C15。灯架一端是转动的风机，另一端的横梁下挂着一只检修吊篮。</p></div>${linkArrow(guide('plenum-504'),'找十五号灯架')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

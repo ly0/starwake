@@ -40,6 +40,57 @@ function filmPrefix(key){
   if(!v)throw Error('No recordings for '+key)
   return filmURL(v).slice(0,-v.file.length)+'gallery-'+key+'-'
 }
+// In the two 156 exhibits, the offline viewer loads one script per
+// casting. Use the shared casting codec on these packets too. One
+// earlier model is already stored as an exact exhibit data block.
+function castingReader(table,decoder){
+  const requests=new Map()
+  async function fetchModel(path){
+    const reply=await fetch(path,{mode:'same-origin'})
+    if(!reply.ok)throw Error('Missing casting '+reply.status)
+    const body=reply.body.pipeThrough(new DecompressionStream('gzip'))
+    const bytes=await new Response(body).arrayBuffer()
+    if(path.endsWith('.swz'))return bytes
+    const {castingArchive}=await import(decoder)
+    return castingArchive(bytes,true)
+  }
+  return id=>{
+    if(!requests.has(id)){
+      const job=fetchModel(table[id]).catch(error=>{
+        requests.delete(id)
+        throw error
+      })
+      requests.set(id,job)
+    }
+    return requests.get(id)
+  }
+}
+function castingViewer(){
+  const table={},current='site/archive/Starwake-156/'
+  for(const file of list(source(current+'mesh'))){
+    const match=/^castingPacket\((\d+),"([A-Za-z0-9+/]+={0,2})"\);\s*$/.exec(readFileSync(file,'utf8'))
+    if(!match||path.basename(file)!==match[1]+'.js')throw Error('Unknown casting packet '+file)
+    const [,id,payload]=match
+    const data=gunzipSync(Buffer.from(payload,'base64'))
+    const old='blocks/'+createHash('sha256').update(data).digest('hex')+'.swz'
+    if(existsSync(target(old))){
+      if(!data.equals(gunzipSync(readFileSync(target(old)))))throw Error('Mismatched exhibit '+id)
+      table[id]=href(old)
+    }else{
+      const dest='output/Starwake-156/mesh/'+id+'.swd'
+      storeModel(file,dest,castingArchive,data)
+      table[id]=href(dest)
+    }
+  }
+  const js=get(current+'cast.js')
+  const start=js.indexOf('var No=new Map,fa=new Map;window.castingPacket=')
+  const end=js.indexOf('function vm(i)',start)
+  if(Object.keys(table).length!==31||start<0||end<0||!js.slice(start,end).includes('function xm(i)'))
+    throw Error('Check the 156 model index and decoder')
+  const prefix='const castFiles='+JSON.stringify(table)+';'
+  const reader='const xm=('+castingReader.toString()+')(castFiles,'+JSON.stringify(href('web/profilemesh.js'))+');'
+  put('output/Starwake-156/cast.js',js.slice(0,start)+prefix+reader+js.slice(end))
+}
 function script(name,js){
   if(name==='output/Starwake-156-approach/phase.js')
     js=js.replace("video.src=root+key+'.mp4'",`video.src='${filmPrefix('Starwake-156-approach')}'+key+'.mp4'`)
@@ -232,8 +283,7 @@ async function picture(key,name,small,slide){
 }
 // Validate the actual archived bytes, including the gzip stream, before
 // exposing any model. Both the desktop and public readers use this codec.
-function storeModel(src,dest,transform){
-  const raw=readFileSync(source(src))
+function storeModel(src,dest,transform,raw=readFileSync(source(src))){
   const packed=transform(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
   const file=gzipSync(packed,{level:9})
   const plain=gunzipSync(file)
@@ -273,6 +323,7 @@ export async function assets(){
   }
   for(const f of list(source('site/archive'))){
     const sub=path.relative(source('site/archive'),f), name='output/'+sub, key='site/archive/'+sub
+    if(name==='output/Starwake-156/cast.js'||name.startsWith('output/Starwake-156/mesh/'))continue
     if(path.extname(name)==='.html')put(name,pageHTML(name,get(key)))
     else if(path.extname(name)==='.js')put(name,script(name,get(key)))
     else if(path.extname(name)==='.jpg')pending.push([key,name,false])
@@ -335,6 +386,7 @@ export async function assets(){
     bytes+=storeModel('web/art/mill/'+id+'.bin','docs/ramparts-197/'+id+'.swd',castingArchive)
     models++
   }
+  castingViewer()
   console.log('Verified',models,'lossless 3D archives,',bytes,'bytes')
   for(const f of ['web/logo.svg','tools/ship/Courier.png'])copy(f)
   for(const f of ['theme.css','reader.js','bridge.js'])copy('site/'+f,f)

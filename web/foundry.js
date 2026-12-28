@@ -7,6 +7,7 @@ import { pierServices } from './pierservice.js'
 import { bridgeSeat, shipways } from './shipway.js'
 import { collarSeats, workFloor } from './shiftwalk.js'
 import { headworks } from './headworks.js'
+import { crownFrame } from './plenum.js'
 import { bayBatches } from './baybatches.js'
 
 const navy = 0x354046,
@@ -96,7 +97,8 @@ export function assembleTerminal(plan, material) {
   const root = new T.Group(),
     objects = []
   const bays = bayBatches()
-  const ovens = []
+  const ovens = [],
+    ceiling = []
   let tier = 0,
     bay = 0,
     dynamoBay
@@ -484,7 +486,8 @@ export function assembleTerminal(plan, material) {
   }
   function collar(w, h, kind) {
     const r = w * 0.5
-    const bell = kind === 'bell',
+    const crown = kind === 'crown',
+      bell = kind === 'bell',
       heavy = kind === 'drum',
       top = kind === 'head'
     const count = top ? 12 : 24
@@ -494,8 +497,8 @@ export function assembleTerminal(plan, material) {
     ring(heavy ? red : pewter, r * 0.9, h * 0.4, h * 0.095)
     ring(charcoal, r * 0.924, -h * 0.19, h * 0.173, 'drum', 1)
     ring(pewter, r * 0.974, -h * 0.125, h * 0.086)
-    ring(navy, r * 0.91, -h * 0.346, h * 0.183, heavy ? 'skirt' : 'funnel')
-    ring(red, r * 0.738, -h * 0.424, h * 0.08)
+    ring(navy, r * 0.91, -h * (crown ? 0.312 : 0.346), h * (crown ? 0.141 : 0.183), heavy ? 'skirt' : 'funnel')
+    ring(red, r * 0.738, -h * (crown ? 0.372 : 0.424), h * 0.08)
     const step = (r * two) / count
     services.sills(r, h)
     tier = 1
@@ -542,6 +545,12 @@ export function assembleTerminal(plan, material) {
       for (const hand of both) {
         const b = (two * (j + hand * 0.294)) / count
         pipe(pewter, Math.sin(b) * 0.937 * r, h * 0.035, Math.cos(b) * 0.937 * r, step * 0.062, h * 0.697)
+      }
+      if (crown) {
+        // An open recess under the shoulder. Close it with load-bearing
+        // steel at both resolutions before fitting any removable lights.
+        box(blue, x * r * 0.608, -0.342 * h, z * r * 0.608, step * 0.28, 0.112 * h, 0.498 * r, 0, a)
+        continue
       }
       box(blue, x * r * 0.608, -0.438 * h, z * r * 0.608, step * 0.28, 0.112 * h, 0.498 * r, 0, a)
       if (bell) {
@@ -789,6 +798,10 @@ export function assembleTerminal(plan, material) {
         break
       default:
         collar(w, h, kind)
+        if (kind === 'crown') {
+          tier = 1
+          crownFrame(cell.matrix, h, kit, (matrix) => ceiling.push({ matrix, bay: ++bay }))
+        }
     }
   }
   const near = [],
@@ -827,6 +840,7 @@ export function assembleTerminal(plan, material) {
     fixtures,
     bays,
     ovens,
+    ceiling,
     carriers,
     flywheel,
     dynamoBay,

@@ -54,16 +54,20 @@ export function lightwell(mat, source = new URL('./media/pinlight.bin', import.m
     map.image?.close()
     map.dispose()
   })
-  function attach(geometry, revision) {
+  // A multi-draw can place non-receivers (moving vanes, distant hulls)
+  // after the single lit casting. Leave their coordinates at zero.
+  function attach(geometry, revision, prefix) {
     const targets = Array.isArray(geometry) ? geometry : [geometry]
     let count = 0
     const receivers = targets.map((part) => {
       const length = part.getAttribute('position').count
       const offset = count * 2
-      count += length
+      const lit = prefix ?? length
+      if (prefix != null && (targets.length !== 1 || !Number.isInteger(lit) || lit < 1 || lit > length)) throw Error('Invalid light receivers')
+      count += lit
       const uv = new T.BufferAttribute(new Uint16Array(length * 2), 2, true)
       part.setAttribute('lightUV', uv)
-      return { uv, offset }
+      return { uv, offset, lit }
     })
     mat.userData.lightwell = modelRequest(source, async (r) =>
       readLightwell(await r.arrayBuffer(), count, revision),
@@ -72,8 +76,8 @@ export function lightwell(mat, source = new URL('./media/pinlight.bin', import.m
         image.close()
         return false
       }
-      for (const { uv, offset } of receivers) {
-        uv.array.set(coords.subarray(offset, offset + uv.array.length))
+      for (const { uv, offset, lit } of receivers) {
+        uv.array.set(coords.subarray(offset, offset + lit * 2))
         uv.needsUpdate = true
       }
       map.image = image

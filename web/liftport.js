@@ -4,6 +4,7 @@ import { rangeBearing } from './geodesy.js'
 import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
 import { installTrams, lineSchedule, moveTrams } from './oretram.js'
+import { fitCeiling } from './plenum.js'
 import { fitTurbine } from './turbine.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
@@ -249,6 +250,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     work,
     fittings,
     turbine,
+    ceiling,
     distillery,
     silhouette,
     cover,
@@ -281,6 +283,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root.add(work.root, proxy.mesh, bulbs.mesh, vapour.root)
     fittings = machineShop(c, paint, root)
     turbine = fitTurbine(work, paint)
+    ceiling = fitCeiling(work, paint.shared)
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
@@ -289,7 +292,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
-    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready]),
+    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -312,7 +315,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus)
     },
     inspection(leg = 3) {
-      if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 5)) return
+      if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 4 && leg !== 5)) return
       const m = root.matrix.elements
       const x = -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14])
       if (leg === 2) {
@@ -329,6 +332,18 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
         glance.point.z -= 159
         glance.point.applyMatrix4(root.matrix)
         glance.weight = weight
+        return glance
+      }
+      if (leg === 4) {
+        if (quiet?.matches || !ceiling) return
+        const z = -(m[8] * m[12] + m[9] * m[13] + m[10] * m[14])
+        const ease = T.MathUtils.smoothstep
+        // Follow a single light bank into the turn, releasing the
+        // pilot's gaze before the next buttress crosses the windscreen.
+        const weight = ease(z, -4074, -3824) * ease(x, -214, -35)
+        if (!weight) return
+        glance.point.set(0, 0, 14).applyMatrix4(work.ceiling[14].matrix).applyMatrix4(root.matrix)
+        glance.weight = weight * 0.938
         return glance
       }
       if (leg === 5) {
@@ -373,13 +388,14 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       const local = paint.shared.localNormal.value
       local.setFromMatrix4(root.matrix).transpose()
       turbine?.update(root.matrix, cam, zoom)
-      work.bays.update(root.matrix, cam)
-      fittings.update(work.bays, zoom, clock)
       const dt = then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
       if (load & 8192) spin += dt * 0.131
       if (load & 2048) travel += dt
       then = t
       work.flywheel.rotation.y = spin
+      ceiling?.update(root.matrix, cam, zoom, spin)
+      work.bays.update(root.matrix, cam)
+      fittings.update(work.bays, zoom, clock)
       const range = Math.hypot(
         root.matrix.elements[12] - 3260 * root.matrix.elements[8],
         h - 810,
@@ -420,6 +436,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       marine?.dispose()
       vapour?.dispose()
       turbine?.dispose()
+      ceiling?.dispose()
       work?.dispose()
       distillery?.dispose()
       fittings?.dispose()

@@ -5,6 +5,7 @@ import {readFileSync,statSync,lstatSync} from 'node:fs'
 import {relative,extname,join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {out,home,href,project,source,clips,filmURL,edition,guide,resource,figurePath,guidePicture} from './paths.mjs'
+import {castingArchive} from '../web/profilemesh.js'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {list,galleryImage,galleryImages,embedded} from './assets.mjs'
@@ -58,6 +59,24 @@ assert.equal(slides.length,187)
 for(const k of slides){
   assert(!files.has(k.slice(0,-4)+'jpg'),k)
   assert.equal(readFileSync(join(out,k)).toString('ascii',4,12),'ftypavif',k)
+}
+// Ensure the selection used in the browser decodes to the complete
+// original packet, including the older model bearing the same ID.
+const viewer=readFileSync(join(out,'output/Starwake-156/cast.js'),'utf8')
+const table=JSON.parse(/const castFiles=(\{[^;]+\});/.exec(viewer)[1])
+const packets=[...tracked].filter(k=>/^site\/archive\/Starwake-156\/mesh\/\d+\.js$/.test(k))
+assert.equal(packets.length,31)
+assert.equal(Object.keys(table).length,packets.length)
+assert(!viewer.includes('window.castingPacket='))
+for(const key of packets){
+  const [,id,payload]=/^castingPacket\((\d+),"([^"]+)"\);/.exec(readFileSync(source(key),'utf8'))
+  assert(!files.has('output/Starwake-156/mesh/'+id+'.js'))
+  const asset=table[id].slice(home.length)
+  assert.equal(table[id],href(asset))
+  assert(asset==='output/Starwake-156/mesh/'+id+'.swd'||referenced.has(asset),key)
+  const packed=gunzipSync(readFileSync(join(out,asset)))
+  const model=asset.endsWith('.swd')?Buffer.from(castingArchive(Uint8Array.from(packed).buffer,true)):packed
+  assert(model.equals(gunzipSync(Buffer.from(payload,'base64'))),key)
 }
 const formats={jpeg:0,avif:0}
 for(const key of tracked){

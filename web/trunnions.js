@@ -215,14 +215,16 @@ export function castingSeats(plan) {
           a,
         )
         if (kind === 'bell' || kind === 'crown') {
-          const radial = w * 0.341
+          // On the shoulder, the ventilation plenums occupy the inner
+          // annulus. Seat the return pipes outside their crossheads.
+          const radial = kind === 'crown' ? 595 : w * 0.341
           fit(
             'shoe',
             Math.sin(a) * radial,
             -h * 0.5 + 13,
             Math.cos(a) * radial,
             1.08,
-            1.43,
+            kind === 'crown' ? 0.75 : 1.43,
             0.66,
             a,
             Math.PI / 2,
