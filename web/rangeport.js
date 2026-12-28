@@ -1,3 +1,4 @@
+import { hangar, splitCab } from './freightbay.js'
 import { splitLantern, watchroom } from './watchroom.js'
 import { millYard } from './millworks.js'
 import { hasLanding } from './geodesy.js'
@@ -48,6 +49,8 @@ export function portMesh() {
       const wall = set.get('shore0')
       const panes = wall && splitLantern(layers[0], rig.scale, wall.indices, tower)
       if (panes) set.set('lantern0', { name: 'lantern', light: false, indices: panes })
+      const cab = wall && splitCab(layers[0], rig.scale, wall.indices)
+      if (cab) set.set('tug0', { name: 'tug', light: false, indices: cab })
       const pieces = []
       for (const { name, light, indices } of set.values()) {
         const pivot = new T.Vector3(...(rig.units[name] || [0, 0, 0]))
@@ -127,6 +130,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   }
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
   const yardFrame = { value: new T.Matrix4() }
+  const freight = hangar(group, steel)
   const finish = terminalFinish(steel, c.terrain)
   steel.name = 'Concourse / cladding and frames'
   steel.onBeforeCompile = (s) => {
@@ -151,7 +155,9 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
         `
       #include <color_fragment>
       vec3 snap=abs(normalize(cross(dFdx(factory),dFdy(factory))));
-      vec2 wall=snap.y>.59?factory.xz:snap.x>.61?factory.zy:factory.xy;
+      float bayExposure=shedWeather(factory);
+      vec3 grain=mix(canopyLocal,factory,bayExposure);
+      vec2 wall=snap.y>.59?grain.xz:snap.x>.61?grain.zy:grain.xy;
       float grit=texture2D(scree,wall*.11).r;
       float fine=texture2D(scree,wall*.44).r;
       vec2 cell=wall*vec2(.72,1.27);
@@ -164,7 +170,9 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
           joint=smoothstep(.96,1.,max(tile.x,tile.y))*(1.-smoothstep(.045,.188,length(fwidth(square))));
         }else joint=0.;
       #endif
-      float film=showers.z*(.44+.51*snap.y)*(1.-glazing);
+      // Keep the concrete courses off tyres, door hardware and rolling stock.
+      joint*=mix(1.,bayExposure,smoothstep(.43,.52,factory.y));
+      float film=showers.z*(.44+.51*snap.y)*(1.-glazing)*bayExposure;
       diffuseColor.rgb*=1.-.31*film;
       float drip=(texture2D(scree,wall*vec2(.22,.032)).x-.47)*(.11+.32*film);
       diffuseColor.rgb*=.846+.27*grit+.15*fine-(.292*joint+drip)*(1.-glazing);
@@ -342,6 +350,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
 `,
     )
     finish.apply(s)
+    freight.apply(s)
   }
   // Three defines USE_INSTANCING for vertex programs. The matching
   // fragment program needs an explicit flag for local lighting.
@@ -397,6 +406,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
       control = watchroom(group, mesh, sky, field.night, yardFrame, finish.bind)
       warmWindow(mesh, control.glass)
     }
+    if (name === 'tug') warmWindow(mesh, freight.attach(mesh))
     if (name === 'waiting') shelters.push(mesh)
     if (name === 'hall' || name === 'curtain')
       mesh.name = glass ? 'Terminal windows' : light ? 'Terminal lights' : 'Terminal hall'
@@ -500,6 +510,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     const distance = Math.hypot(state.height - site.h, rangeBearing(state.at, site.at, c.R).range)
     if (!(distance < 1060)) return pad
     const rooms = [control?.start(), steel.userData.ready]
+    if (hoist && distance < 735) rooms.push(freight.start(hoist))
     // A missing interior must never strand an approach on the loading screen.
     let timer
     const limit = new Promise((resolve) => {
@@ -545,6 +556,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     for (const mesh of tracker) mesh.rotation.y = 0.59 * Math.sin(t * 0.047 + 1.14 + i * 2.34)
     if (hoist) {
       const d = 4.61 * Math.sin(0.219 * t + i)
+      freight.update(hoist, wash.hangar.value.length() / Math.max(1, zoom), d, t)
       hoist.position.set(74 + d * Math.cos(-0.2234766), 0, -42 + d * Math.sin(-0.2234766))
     }
   }
@@ -553,6 +565,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     wash,
     yardFrame,
     control,
+    freight,
     trackSpan: history.map((t) => t.span),
     prime,
     update,
@@ -563,6 +576,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
       waitingSteel.dispose()
       control?.dispose()
       steel.dispose()
+      freight.dispose()
       shell.dispose()
       plates?.dispose()
       board?.dispose()

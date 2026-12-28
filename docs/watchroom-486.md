@@ -1,6 +1,6 @@
 # 透过塔台的两层斜窗
 
-[在雾杉谷看塔台](http://127.0.0.1:8793/?yard=landfall)　·　[沿着木扶手看进雾杉谷航站](terminalfinish-485.md)　·　[黄昏进场](http://127.0.0.1:8793/?yard=landfall&sky=dusk)
+[在雾杉谷看塔台](http://127.0.0.1:8793/?yard=landfall)　·　[机库门里的夜班](freightbay-487.md)　·　[沿着木扶手看进雾杉谷航站](terminalfinish-485.md)　·　[黄昏进场](http://127.0.0.1:8793/?yard=landfall&sky=dusk)
 
 0.486.0　·　雾杉谷的塔台有两层斜窗。下层一圈暖色灯带后面是地面调度台，上层朝外伸出的窗沿下是进近雷达席。抬头能看到屋顶上的天线转过山脊。
 

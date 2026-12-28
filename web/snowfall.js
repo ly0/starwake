@@ -116,7 +116,7 @@ export function frost(shader, flurry, kind) {
     brush: `
       float growth=mantle*(.225+.59*abs(slope));`,
     hangar: `
-      float growth=mantle*smoothstep(.37,.987,slope)*(.893+.109*fine)*(1.-glazing);`,
+      float growth=mantle*smoothstep(.37,.987,slope)*(.893+.109*fine)*(1.-glazing)*bayExposure;`,
     deck: `
       // Leave the recessed light strips, yellow lane paint and the
       // heated central disk legible during an emergency approach.

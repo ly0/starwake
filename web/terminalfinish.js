@@ -97,12 +97,19 @@ const wrap = `
     float framework=clamp(.32+.59*porcelain+.32*colorCoat,.31,.941);
     float lap=clamp(.29+.43*framework-.19*atHall,.163,.827);
     float plateHeight=mix(fittings,oxide,framework)*lap;
+    // Wall seams are several metres wide. A tyre or a headlamp needs
+    // the finer rolled stock, without the wall's recesses and bolt rows.
+    vec3 equipment=equipmentFinish(factory,1.-bayExposure,aperture);
+    float gear=equipment.x;
+    float rubber=equipment.y;
+    float dust=.22*(fine-.5)+.47*(grit-.51);
+    plateHeight=mix(plateHeight,.25*rub+.042*dust,gear)+.23*equipment.z;
     float well=max(.0,-plateHeight);
     float polishHeight=(rub+.147*concrete)*(.71+atHall*.16);
     float rail=1.-smoothstep(.012,.097,abs(sheetLight(swMetal)-.04));
     float nick=smoothstep(.088,.242,-oxide)*smoothstep(.0,.141,abs(oxide)+.37*rub);
     float scuff=clamp(.46+3.2*oxide+4.7*rub+1.2*concrete,.0,1.);
-    float press=1.-.413*castLevel-.91*veneer;
+    float press=(1.-.413*castLevel-.91*veneer)*(1.-.965*rubber);
     float rainwater=film*(.71+.48*(1.-scuff));
     float boot=smoothstep(.47,.8,grit)*foundation;
     vec3 galvanized=mix(vec3(.74,.835,.91),vec3(1.021,1.,.949),porcelain);
@@ -116,6 +123,12 @@ const wrap = `
     vec3 timberTint=boards*boards*vec3(.716,.583,.449);
     vec3 wood=(unlitPanel*.42+timberTint*.48)*clamp(1.+saw*3.12,.294,1.45);
     vec3 dressed=mix(mix(base,mineral,castLevel),wood,veneer);
+    vec3 enamel=unlitPanel*galvanized*clamp(1.03+2.27*rub+dust,.32,1.42);
+    float bruise=smoothstep(.062,.18,-rub)*(.218+.553*colorCoat);
+    enamel=mix(enamel,vec3(.127,.102,.073)*(.98+dust),bruise);
+    vec3 tread=unlitPanel*(1.+1.47*dust+2.03*rub+2.68*equipment.z);
+    tread+=vec3(.004,.003,.002)+vec3(.036,.025,.019)*max(0.,.87-factory.y)*(.63+fine);
+    dressed=mix(mix(dressed,enamel,gear),tread,rubber);
     dressed*=clamp(1.-.271*boot-.19*well-.33*rainwater,.297,1.);
     float activeSkin=(1.-glazing)*segment*min(1.,swFinish.x+swFinish.y+swFinish.z+swJoinery.x);
     diffuseColor.rgb=mix(unlitPanel,max(vec3(.0004),dressed),activeSkin);
@@ -125,6 +138,7 @@ const wrap = `
     float spec=clamp(.336+.145*colorCoat+.054*rail+.113*nick-.427*rub+.091*(1.-scuff),.18,.63);
     spec=mix(spec,.74+.37*concrete,castLevel);
     spec=mix(spec,.48-.51*saw,veneer);
+    spec=mix(spec,.82-.217*dust,rubber);
 `
 
 export function terminalFinish(metal, terrain) {
