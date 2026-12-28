@@ -179,7 +179,7 @@ export function terminalFinish(metal, terrain) {
       `,
         )
   }
-  return { open, apply }
+  return { open, apply, bind }
 }
 
 // A strip can be a few centimetres wide on a handrail. Filter the

@@ -1,3 +1,4 @@
+import { splitLantern, watchroom } from './watchroom.js'
 import { millYard } from './millworks.js'
 import { hasLanding } from './geodesy.js'
 import { frost } from './snowfall.js'
@@ -30,7 +31,7 @@ export function portMesh() {
       // Building exports reserve the paint mask for reflective glazing.
       layers[0].setAttribute('pane', new T.BufferAttribute(wear, 1, true))
       let total = 0
-      const set = new Map()
+      const set = new Map(), tower = []
       for (const part of rig.parts) {
         const light = !!part.light
         const name = ['radar', 'hoist', 'cloche', 'tracking'].includes(part.group) ? part.group : 'shore'
@@ -40,9 +41,13 @@ export function portMesh() {
         total += size / 3
         const arr = layers[+light].index.array
         const list = set.get(key).indices
+        if (!light && part.group === 'tower') tower.push([list.length, list.length + size])
         for (let i = offset; i < offset + size; i++) list.push(arr[i])
       }
       if (total !== rig.triangles) throw Error('测站设施版本不符')
+      const wall = set.get('shore0')
+      const panes = wall && splitLantern(layers[0], rig.scale, wall.indices, tower)
+      if (panes) set.set('lantern0', { name: 'lantern', light: false, indices: panes })
       const pieces = []
       for (const { name, light, indices } of set.values()) {
         const pivot = new T.Vector3(...(rig.units[name] || [0, 0, 0]))
@@ -354,7 +359,14 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   if (board) group.add(board.mesh)
   const rotor = [],
     tracker = []
-  let hoist
+  let hoist, control
+  // The coarse shell is still fitted at compile time. Submit the clear
+  // glass with the exact same attributes, without another live draw.
+  function warmWindow(frame, glass) {
+    const stub = new T.Mesh(frame.geometry, glass)
+    stub.visible = false
+    frame.add(stub)
+  }
   const paint = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.19, roughness: 0.79 })
   const field = fieldLights(c, paint)
   const runway = paint.onBeforeCompile
@@ -380,6 +392,11 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     const glass = pane || name === 'cloche' || name === 'curtain'
     const material = light ? lights : glass ? shell : name === 'waiting' ? waitingSteel : steel
     const mesh = name === 'waiting' ? waitingMesh(geometry, material) : new T.Mesh(geometry, material)
+    if (name === 'lantern') {
+      mesh.name = 'Tower / facade'
+      control = watchroom(group, mesh, sky, field.night, yardFrame, finish.bind)
+      warmWindow(mesh, control.glass)
+    }
     if (name === 'waiting') shelters.push(mesh)
     if (name === 'hall' || name === 'curtain')
       mesh.name = glass ? 'Terminal windows' : light ? 'Terminal lights' : 'Terminal hall'
@@ -475,7 +492,20 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   function prime(state) {
     const near = closest(state.at, 31000)
     const dest = destination(state)
-    return prepare(state.height < 18100 && near >= 0 ? near : dest >= 0 ? dest : near)
+    const pad = prepare(state.height < 18100 && near >= 0 ? near : dest >= 0 ? dest : near)
+    if (closed || near < 0) return pad
+    // A save can open on the apron, skipping the normal streaming bands.
+    // Allow for the eccentric position of each building on the pad.
+    const site = c.chart.sites[near]
+    const distance = Math.hypot(state.height - site.h, rangeBearing(state.at, site.at, c.R).range)
+    if (!(distance < 1060)) return pad
+    const rooms = [control?.start(), steel.userData.ready]
+    // A missing interior must never strand an approach on the loading screen.
+    let timer
+    const limit = new Promise((resolve) => {
+      timer = setTimeout(resolve, 1800)
+    })
+    return Promise.all([pad, Promise.race([Promise.all(rooms), limit])]).finally(() => clearTimeout(timer))
   }
   const wash = {
     deck: { value: new T.Vector4(0, 0, 0, 0) },
@@ -508,6 +538,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     wash.deck.value.set(0, site.h + 4.4, 0, 1).applyMatrix4(root.matrix)
     wash.deck.value.w = 1 - skyLevel
     wash.tower.value.set(-76, site.h + 31, -38).applyMatrix4(root.matrix)
+    control?.pose(wash.tower.value.length() / Math.max(1, zoom), t, i)
     wash.hangar.value.set(60, site.h + 11, -42).applyMatrix4(root.matrix)
     root.matrixWorldNeedsUpdate = true
     for (const mesh of rotor) mesh.rotation.y = t * 0.67
@@ -521,6 +552,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     root,
     wash,
     yardFrame,
+    control,
     trackSpan: history.map((t) => t.span),
     prime,
     update,
@@ -529,6 +561,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
       cancel()
       industry.dispose()
       waitingSteel.dispose()
+      control?.dispose()
       steel.dispose()
       shell.dispose()
       plates?.dispose()
