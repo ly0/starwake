@@ -22,8 +22,6 @@ import {
   range,
   typeOf,
 } from './flightcards.js'
-import { pageMap, planetMap } from './flightatlas.js'
-import { chartCache } from './chartcache.js'
 import { controls, deltaView, landingHUD } from './landinghud.js'
 import { rangeBearing } from './geodesy.js'
 import { hasSand, windSkies, sandReport } from './wadi.js'
@@ -186,6 +184,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     hud,
     page = '',
     atlas,
+    charts,
     dir,
     maps,
     slot = 0,
@@ -379,13 +378,20 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     boot.hidden = false
     boot.textContent = '正在连接矶鹬 26　·　装入地貌与飞行仪表'
     try {
-      const mod = await import('./landscape.js')
+      // The close chart shares terrain samples with the 3D view. Keep that
+      // data off the orbital entry path, then fetch both views in parallel.
+      const [mod, atlasPages, { chartCache }] = await Promise.all([
+        import('./landscape.js'),
+        import('./flightatlas.js'),
+        import('./chartcache.js'),
+      ])
       if (id !== generation) return
       const model = await mod.landscape(canvas, c, companion(c), s.landLight, plan.supplies)
       if (id !== generation) {
         model.dispose()
         return
       }
+      charts = atlasPages
       view = model
       if (!state) view.drag(-0.89, -0.18)
       resize = new ResizeObserver(() => scaleCanvas())
@@ -810,8 +816,8 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       if (weather && view) showWeather(view.conditions())
     }
     if (page === 'map' && view) {
-      layer.innerHTML = pageMap(plan, state, view.c)
-      atlas = planetMap(
+      layer.innerHTML = charts.pageMap(plan, state, view.c)
+      atlas = charts.planetMap(
         layer,
         plan,
         view.c,

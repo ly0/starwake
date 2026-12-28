@@ -8,7 +8,9 @@ import { orbitalAddress } from '../web/reach.js'
 for (const [w, h] of [
   [320, 568],
   [390, 844],
+  [1728, 1084],
   [1920, 1080],
+  [3440, 1440],
   [2610, 1189],
   [2560, 1440],
   [3840, 2160],
@@ -23,11 +25,13 @@ for (const [w, h] of [
           assert(
             w * h * r * r <=
               (crisp && !saver
-                ? 7077888
+                ? mode === 'high'
+                  ? 12582912
+                  : 7077888
                 : saver || mode === 'compat'
                   ? 2700000
                   : mode === 'high'
-                    ? 4150000
+                    ? 8294400
                     : 3840000) +
                 1,
           )
@@ -38,6 +42,15 @@ for (const [w, h] of [
 assert.equal(groundScale(2560, 1440, 1, 'auto'), 1)
 assert.equal(groundScale(2610, 1189, 1, 'auto', false, true), 1.5)
 assert.equal(groundScale(960, 540, 2, 'auto'), 2)
+
+// The 4K budget belongs only to the explicit high profile. Automatic,
+// compatibility and power saving retain their smaller targets.
+assert.equal(groundScale(1920, 1080, 2, 'high'), 2)
+assert.equal(groundScale(3440, 1440, 1, 'high'), 1)
+assert.equal(groundScale(3440, 1440, 1, 'high', false, true), 1.5)
+assert.equal(groundScale(3440, 1440, 1, 'high', true, true), Math.sqrt(2700000 / (3440 * 1440)))
+assert.equal(groundScale(3840, 2160, 1, 'high', false, true, 4096), 4096 / 3840)
+assert.equal(groundScale(7680, 4320, 2, 'high'), 0.5)
 
 const way = orbitalAddress(0, 10)
 await game(
@@ -53,16 +66,24 @@ await game(
         messages.scene?.sector.orbit === w && document.querySelector('#deep-card [data-act=landingDesk]'),
       way,
     )
+    const maps = () =>
+      p.evaluate(() => {
+        const names = ['chartcache.js', 'flightatlas.js', 'cirques.js', 'mapobjects.js']
+        const loaded = performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname)
+        return names.filter((name) => loaded.some((path) => path.endsWith('/' + name)))
+      })
+    assert.deepEqual(await maps(), [])
     await click('#deep-card [data-act=landingDesk]')
     await wait(() => document.querySelector('#sw-landing.da-ready [data-air=launch]:enabled'))
+    assert.deepEqual(await maps(), ['chartcache.js', 'flightatlas.js', 'cirques.js', 'mapobjects.js'])
     await fly.click()
     await wait(() => messages.self.descent?.phase === 'air', null, 64000)
     await key('0')
     await key('F1')
     await quality.waitFor()
-    const measure = async (width, height, scale, enabled) => {
+    const measure = async (width, height, scale, enabled, fine = false) => {
       const record = await p.waitForFunction(
-        ([w, h, scale]) => {
+        ([w, h, scale, requireFine]) => {
           const q = (s) => document.querySelector('#sw-landing ' + s)
           const gl = q('.da-sky'),
             gpu = q('.da-uplight:not([hidden])')
@@ -76,6 +97,7 @@ await game(
             !readout?.textContent.includes(w + ' × ' + h + ' · ' + scale + '%')
           )
             return false
+          if (requireFine && (!gpu || q('[data-light-status]').dataset.mode !== 'high')) return false
           if (gpu && (gpu.width !== w || gpu.height !== h)) return false
           const row = q('.da-manual'),
             button = q('[data-land-crisp]').getBoundingClientRect()
@@ -90,7 +112,7 @@ await game(
               button.width >= 14,
           }
         },
-        [width, height, scale],
+        [width, height, scale, fine && process.argv.includes('--require-device')],
       )
       const result = await record.jsonValue()
       await record.dispose()
@@ -120,6 +142,34 @@ await game(
     await measure(2434, 1109, 93, false)
     await quality.selectOption('high')
     await measure(2610, 1189, 100, false)
+    // Exercise the real WebGL buffer, WebGPU output and user readout
+    // through changes to both CSS viewport and device pixel density.
+    await p.setViewportSize({ width: 3440, height: 1440 })
+    await measure(3440, 1440, 100, false)
+    await toggle.check()
+    await measure(5160, 2160, 150, true, true)
+    await toggle.uncheck()
+    await quality.selectOption('auto')
+    await measure(3028, 1267, 88, false)
+    const cdp = await p.context().newCDPSession(p)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1728,
+      height: 1084,
+      deviceScaleFactor: 2,
+      mobile: false,
+    })
+    await measure(2474, 1552, 72, false)
+    await quality.selectOption('high')
+    await measure(3456, 2168, 100, false, true)
+    await toggle.check()
+    await measure(4478, 2809, 130, true, true)
+    await quality.selectOption('auto')
+    await measure(3358, 2107, 97, true)
+    await toggle.uncheck()
+    await quality.selectOption('high')
+    await measure(3456, 2168, 100, false, true)
+    await cdp.send('Emulation.clearDeviceMetricsOverride')
+    await cdp.detach()
     for (const [w, h] of [
       [390, 844],
       [568, 320],

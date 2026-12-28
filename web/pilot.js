@@ -401,7 +401,7 @@ function preferences(s) {
         preloadControl(s.landPreload) +
         '</div>' +
       '<div class="settingrow cr-pref">' +
-        row('', '星球画质', '精细档提高近景阴影与体积光分辨率。设备不支持 WebGPU 时保留 WebGL。进入登陆舰后按 F1 查看实际绘制尺寸。') +
+        row('', '星球画质', '精细档保留更多地表像素，细化阴影与体积光。设备不支持 WebGPU 时保留 WebGL。进入登陆舰后按 F1 查看绘制尺寸。') +
         lightControl(s.landLight) +
         '</div>' +
       toggle(

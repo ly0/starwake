@@ -22,8 +22,13 @@ export function groundScale(w, h, ratio, mode, saver, crisp, limit = 8192) {
   const dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1
   const boosted = crisp && !saver
   const economical = saver || mode === 'compat'
-  const ordinary = mode === 'high' ? 4150000 : 3840000
-  const area = boosted ? 7077888 : economical ? 2700000 : ordinary
+  // In the explicit high profile, leave room for a native 4K image
+  // before enlarging it for fine rails and cable runs. The default,
+  // compatibility and saver profiles keep their existing budgets.
+  const fine = mode === 'high'
+  const ordinary = fine ? 3840 * 2160 : 3840000
+  const sampling = fine ? 12582912 : 7077888
+  const area = boosted ? sampling : economical ? 2700000 : ordinary
   const wanted = boosted
     ? Math.min(3, Math.max(1, dpr) * 1.5)
     : Math.min(dpr, saver ? 1 : mode === 'compat' ? 1.66 : 2)

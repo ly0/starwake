@@ -299,7 +299,7 @@ export function setPreload(s, el) {
 
 const lightNotes = {
   auto: '优先使用 WebGPU，单独降低光照分辨率。大窗口会限制总像素。',
-  high: '提高地形采样和高分屏清晰度，使用 WebGPU 全分辨率近景阴影与更细的体积光。',
+  high: '保留更多地表像素，细化近景阴影与体积光。转向变慢时先关闭超采样。',
   compat: '使用 WebGL 绘制地形、植被和水面，关闭额外光照。',
 }
 function lightMode(value) {

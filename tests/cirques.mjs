@@ -110,7 +110,7 @@ await game(
       }
     }
     for (const [q, texture, w, h] of info.heights) {
-      const ratio = Math.sqrt((q === 'high' ? 4150000 : 2700000) / (1440 * 900))
+      const ratio = q === 'high' ? 2 : Math.sqrt((q === 'auto' ? 3840000 : 2700000) / (1440 * 900))
       assert.equal(w, Math.floor(1440 * ratio))
       assert.equal(h, Math.floor(900 * ratio))
       if (info.expected !== 'basic') assert.equal(texture, q === 'high' ? 'fine' : 'standard')

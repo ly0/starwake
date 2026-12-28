@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从一扇车门到三道货运环</h2><p>沿着车门上的 14 找到栈桥上方的编号。再拉远些，亮着灯的栈桥只占环壁上的一个小格。</p></div>${linkArrow(guide('baylight-502'),'看轨道港栈桥')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>穿过货桥，再找桥上的检修梯</h2><p>先从驾驶舱穿过桥下，再对照同一机位的两张图，看清十三号盖板旁的爬梯和二十三号盖板上的漆面。</p></div>${linkArrow(guide('headroom-503'),'看绘制尺寸')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
