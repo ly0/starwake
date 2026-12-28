@@ -5,7 +5,8 @@ import { flightDeck } from './flightdeck.js'
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
 
 // Left seat of the Sandpiper, in the same local coordinates as the
-// pressure hull. The head turns around the eyes, not around the ship.
+// pressure hull. A small lift over the sill in the upper starboard
+// turn keeps the overhead crossbar below the line of sight.
 export function pilotHead() {
   const eye = new Vector3(-0.435, 1.125, -2.57)
   const aim = new Vector3()
@@ -17,12 +18,13 @@ export function pilotHead() {
     power = 1,
     lift = 0,
     lead = 0,
+    lean = 0,
     framed = false
   return {
     centre() {
       panel = mask = undefined
       yaw = pitch = 0
-      lift = lead = 0
+      lift = lead = lean = 0
       framed = false
       power = 1
     },
@@ -49,7 +51,15 @@ export function pilotHead() {
     },
     pose(cam, scale, s, contact, dt = 0, glance) {
       cam.rotation.set(s.pitch, -s.yaw, s.bank, 'YXZ')
-      cam.position.copy(eye).multiplyScalar(scale).applyQuaternion(cam.quaternion)
+      // A manual look takes over at the current position. Ease back to
+      // the normal eye point without dragging the view off the new bearing.
+      const over = !framed && !panel && !contact && Math.abs(s.circuit) === 5 && glance
+      lean += ((over ? glance.weight : 0) - lean) * (1 - Math.exp(-3.6 * clamp(dt, 0, 0.28)))
+      if (panel || contact || lean < 1e-6) lean = 0
+      cam.position.copy(eye)
+      cam.position.y += lean * 0.093
+      cam.position.z += lean * 0.061
+      cam.position.multiplyScalar(scale).applyQuaternion(cam.quaternion)
       // Leave room below the panel for touch instruments in portrait.
       const down = 0.231 + clamp((0.72 - cam.aspect) * 0.45, 0, 0.09)
       const tangent = clamp(0.92 / cam.aspect, 0.803, 1.1)

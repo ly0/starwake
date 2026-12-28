@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { counterCable } from './haulcable.js'
 import { lineBore } from './lockrooms.js'
 import { transferLines } from './skytrams.js'
 import { faceAngles } from './spatial.js'
-import { headhouseFrame, liftRadius, hawser, fairway } from './skyliftframe.js'
+import { headhouseFrame, liftRadius, fairway } from './skyliftframe.js'
 import { gantryFinish } from './gantryfinish.js'
 import { modelRequest } from './modelrequest.js'
 
@@ -13,6 +14,8 @@ import { plateStock } from './casttextures.js'
 import { pressedMetal } from './pressmetal.js'
 import { orbitalStock } from './surfacestock.js'
 import { vacuumSkin } from './orbitfinish.js'
+
+export { counterCable }
 
 function deckClamps(stock, grips, skin) {
   const { material } = stock
@@ -209,59 +212,6 @@ function signalLamps(marks) {
   return obj
 }
 
-// Vertical lift tape, in metres. Draw the carriers as bands on the tape,
-// within its swept volume. Their spacing and velocity do not depend on
-// frame rate or zoom, and there is no transparent layer over the ship.
-export function counterCable(length, offset = 0) {
-  const geometry = new T.CylinderGeometry(hawser, hawser, length, 24, 1, true)
-  const material = new T.MeshStandardMaterial({ color: 0x607277, roughness: 0.47, metalness: 0.56 })
-  const phase = { value: 0 }
-  material.customProgramCacheKey = () => 'sw-haulage-1'
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { transit: phase, originM: { value: offset + length * 0.5 } })
-    shader.vertexShader =
-      'varying vec3 rail;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-      #include <begin_vertex>
-      rail=position;
-    `,
-      )
-    shader.fragmentShader =
-      'varying vec3 rail;uniform float transit,originM;\n' +
-      shader.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `
-         #include <color_fragment>
-         float above=rail.y+originM;
-         float guide=abs(sin(atan(rail.z,rail.x)*6.));
-         float wire=1.-smoothstep(.091,.182,guide);
-         float shade=max(fwidth(above),.01);
-         float band=abs(fract(above/718.)-.5);
-         float joint=(1.-smoothstep(.032,.05+shade/1450.,band))*(1.-smoothstep(77.,311.,shade));
-         diffuseColor.rgb*=.52+wire*.713;
-         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.49,.178,.031),joint);
-         float wagon=abs(fract((above-transit*106.*sign(rail.x))/6221.)-.5)*6221.;
-         float truck=1.-smoothstep(112.,132.+shade*.5,wagon);
-         vec3 loading=mix(vec3(1.8,.57,.161),vec3(.21,.945,1.57),step(0.,rail.x));
-         float portLight=(1.-smoothstep(5.,23.+shade*.4,abs(wagon-108.)))*(1.-smoothstep(72.,283.,shade));
-         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.447,.476),truck);
-      `,
-        )
-        .replace(
-          '#include <emissivemap_fragment>',
-          `
-         totalEmissiveRadiance+=loading*(.023+wire*.134+portLight*1.83);
-      `,
-        )
-  }
-  const mesh = new T.Mesh(geometry, material)
-  mesh.userData.animate = (t) => (phase.value = t % 6221)
-  return mesh
-}
-
 // V on the selected elevator visits fixed inspection points, in km in
 // the same local frame as the steel. Only the orbit camera moves. No
 // steering order, simulated observer or extra visibility on the grid.
@@ -332,9 +282,9 @@ export function skyTerminal(e) {
   if (e) {
     root.quaternion.setFromRotationMatrix(cableBasis(e.face))
     const length = 1100000
-    cable = counterCable(length, -length - 8000)
+    cable = counterCable(length, -length - 8000, 0, true)
     cable.scale.setScalar(1 / liftRadius)
-    cable.position.y = -(8000 + length / 2) / liftRadius
+    cable.position.y = -8000 / liftRadius
     root.add(cable)
   }
   root.userData.passage = new T.Vector3(0, fairway / liftRadius, 0)
@@ -412,9 +362,12 @@ export function upperWorks(plan) {
   const normal = to.clone().normalize()
   const steel = length - 8000
   const tip = new T.Vector3(0, 13340, -3260)
-  const cable = counterCable(steel, -length)
-  cable.position.copy(tip).addScaledVector(normal, steel * 0.5)
-  cable.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), normal)
+  const align = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), normal)
+  const across = new T.Vector3().fromArray(plan.across).projectOnPlane(normal).normalize()
+  const local = across.clone().applyQuaternion(align.clone().invert())
+  const cable = counterCable(steel, -length, Math.atan2(-local.z, local.x))
+  cable.position.copy(tip)
+  cable.quaternion.copy(align)
   group.add(cable)
   const coordinate = new T.Vector3()
   let tower
@@ -424,7 +377,6 @@ export function upperWorks(plan) {
     const distance = coordinate.copy(tip).add(to).applyMatrix4(matrix).length()
     if (distance < 479000 && !tower) {
       tower = skyTerminal()
-      const across = new T.Vector3().fromArray(plan.across).projectOnPlane(normal).normalize()
       const basis = new T.Matrix4().makeBasis(across, normal, across.clone().cross(normal))
       tower.quaternion.setFromRotationMatrix(basis)
       tower.position.copy(tip).add(to)

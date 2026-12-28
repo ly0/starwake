@@ -49,7 +49,35 @@ function casing() {
     .translate(0, 0, -0.472)
     .rotateX(-half)
 }
+// Build the swaged ends as sleeves. The negative space continues
+// through the caps as well as the barrel, allowing the cars to pass
+// through every collar. Preserve the cylinder's UV seam, index order
+// and outer silhouette for the coarse terrain shadow.
+function thimble() {
+  const g = new T.CylinderGeometry(0.5, 0.5, 1, 40, 7, true)
+  const { position, normal } = g.attributes
+  const section = [
+    [0.5, 0.5, 1, 0],
+    [0.5, -0.5, 1, 0],
+    [0.5, -0.5, 0, -1],
+    [0.411, -0.5, 0, -1],
+    [0.411, -0.5, -1, 0],
+    [0.411, 0.5, -1, 0],
+    [0.411, 0.5, 0, 1],
+    [0.5, 0.5, 0, 1],
+  ]
+  section.forEach(([r, h, u, v], j) => {
+    for (let i = 0; i <= 40; i++) {
+      const a = (two * i) / 40
+      position.setXYZ(41 * j + i, r * Math.sin(a), h, r * Math.cos(a))
+      normal.setXYZ(41 * j + i, u * Math.sin(a), v, u * Math.cos(a))
+    }
+  })
+  return g
+}
+
 const parts = {
+  thimble,
   steel: () => new T.BoxGeometry(1, 1, 1),
   armour: casing,
   duct: () => new T.CylinderGeometry(0.5, 0.5, 1, 10),
@@ -555,15 +583,17 @@ export function assembleTerminal(plan, material) {
       // Only the latest section of the tether is a traversable volume.
       // Segments above thin into the atmosphere on the way to the orbit.
       for (const side of both) {
-        pipe(navy, side * 39, 0, 0, 26, h, 6)
-        pipe(pewter, side * 47, 0, 0, 11, h, 6)
+        pipe(steel, side * 39, 0, 0, 24, h, 6)
+        // Low-detail sill and rail heads remain even if the optional
+        // near equipment cannot be downloaded.
+        for (const guide of both) box(steel, side * 13.66, 0, guide * 28.95, 2.19, h, 6.39)
         for (const hand of both) pipe(steel, side * 22, 0, hand * 35, 13, h, 6)
       }
       for (let j = 0; j < 20; j++) {
         const y = h * (j / 20 - 0.485)
-        ring(steel, r * 0.831, y, 53)
-        ring(charcoal, r * 0.847, y + 21, 11)
-        ring(amber, r * .858, y + 24, 1.86, 'drum', 2)
+        ring(steel, r * 0.831, y, 53, 'thimble')
+        ring(charcoal, r * 0.847, y + 21, 11, 'thimble')
+        ring(amber, r * 0.858, y + 24, 1.86, 'thimble', 2)
       }
       return
     }

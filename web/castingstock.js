@@ -1,3 +1,5 @@
+import * as T from 'three'
+
 // Shared binary format written by tools/ship/castings.py. Positions are
 // normalised per axis. The fifth byte stores the finish independently
 // of the colour and baked ambient occlusion of each vertex.
@@ -51,4 +53,14 @@ export function unpackCastings(data, limits) {
   }
   require(p === data.byteLength)
   return stock
+}
+
+export function castingGeometry({ pos, nrm, col, code, index }) {
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
+  geo.setAttribute('color', new T.BufferAttribute(col, 3, true))
+  geo.setAttribute('plate', new T.BufferAttribute(code, 2))
+  geo.setIndex(new T.BufferAttribute(index, 1))
+  return geo
 }

@@ -111,13 +111,15 @@ function beacons(marks) {
   }
 }
 
-function freight(rows, material) {
-  const count = rows.reduce((n, r) => n + (r.rope ? 9 : 4), 2)
+// The vertical lift has its own clock, guideways and running gear.
+// This fleet stays on the transverse bridges and ropeways.
+export function bridgeFreight(rows, material) {
+  const count = rows.reduce((n, r) => n + (r.rope ? 9 : 4), 0)
   const shape = new T.BoxGeometry(1, 1, 1)
   const plate = new T.InstancedBufferAttribute(new Float32Array(count * 4 * 2), 2)
   shape.setAttribute('plate', plate)
   const mesh = new T.InstancedMesh(shape, material, 4 * count)
-  mesh.name = 'Ore trains and climbing cages'
+  mesh.name = 'Bridge trains and ropeways'
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true
@@ -165,14 +167,6 @@ function freight(rows, material) {
         cargo(0x334952, 26, 12, 0, 11, 20, d * 0.24, 1)
         cargo(0xffc36a, 45, 6, 0, 4, 6, d * 0.205, 2)
       }
-    }
-    for (const side of [-1, 1]) {
-      const y = 3500 + ((((side * t * 83) % 8500) + 8500) % 8500)
-      local.makeTranslation(0, y, -3260)
-      cargo(0x34445a, 0, 0, 0, 117, 175, 89, 1)
-      cargo(0xd3cec2, 0, 22, 0, 120, 74, 104, 0)
-      cargo(0xdd5822, 0, 67, 0, 121, 19, 105, 0)
-      cargo(0xffb553, 0, -72, 0, 123, 9, 108, 2)
     }
     mesh.instanceMatrix.needsUpdate = true
     painted = true
@@ -252,6 +246,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
   placement.makeRotationY(-plan.bearing).setPosition(0, plan.datum, 0)
   const upper = upperWorks(plan)
   const guard = boomGuard(plan)
+  const quiet = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   const glance = { point: new T.Vector3(), weight: 0 }
   let paint,
     work,
@@ -278,7 +273,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     paint.shared.drivePose.value = work.flywheel.matrix
     silhouette = skyline(work.cast)
     cover = coverSheet(work.cast, paint.shared)
-    traffic = freight(work.carriers, paint.mat)
+    traffic = bridgeFreight(work.carriers, paint.mat)
     bulbs = beacons(work.marks)
     vapour = processHeat(plan, paint.shared, c.chart.air)
     paint.shared.yardFlux.value = floodlights(work.marks, work.fixtures, work.carriers)
@@ -313,12 +308,26 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
-    inspection() {
-      // In the broad starboard turn the refinery is abeam. Tilt the
-      // pilot's head progressively from the crossing to its upper floor.
-      if (!root.visible || !work?.ovens.length) return
+    inspection(leg = 3) {
+      if (!root.visible || (leg !== 3 && leg !== 5)) return
       const m = root.matrix.elements
       const x = -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14])
+      if (leg === 5) {
+        if (quiet?.matches) return
+        // The final starboard turn passes the anchor at window height.
+        // Keep the pilot's gaze on that fitting, not on a fast moving car.
+        const h = -(m[4] * m[12] + m[5] * m[13] + m[6] * m[14])
+        const z = -(m[8] * m[12] + m[9] * m[13] + m[10] * m[14])
+        const ease = T.MathUtils.smoothstep
+        const weight = ease(h, 3030, 3175) * (1 - ease(x, 220, 515)) * (1 - ease(z, -3380, -2750))
+        if (!weight) return
+        glance.point.set(0, 3638, -3260).applyMatrix4(root.matrix)
+        glance.weight = weight
+        return glance
+      }
+      // In the broad starboard turn the refinery is abeam. Tilt the
+      // pilot's head progressively from the crossing to its upper floor.
+      if (!work?.ovens.length) return
       const weight = T.MathUtils.smoothstep(x, 1890, 2830)
       if (!weight) return
       const target = work.ovens.find((oven) => oven.center[0] > 0)

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>系泊臂上的检修车</h2><p>检修车把灯光扫过绞盘。再往值班舱里看，吊钩下停着一艘测绘艇。</p></div>${linkArrow(guide('arrestors-492'),'看检修车')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>主缆上的双向列车</h2><p>两列车沿着主缆一上一下。升降塔顶有一圈灯，车头一晃就钻进去了。</p></div>${linkArrow(guide('haulers-493'),'去看升降列车')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

@@ -98,7 +98,7 @@ export function foundryPaint(showers) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v3'
+  mat.customProgramCacheKey = () => 'kiln-jacket-v4'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -142,6 +142,11 @@ export function foundryPaint(showers) {
       #ifdef SW_CASTING
         millWall.w=fract(dot(floor(fittingMatrix[3].xyz*.063),vec3(.14541,.2387,.1318)));
       #endif
+      #ifdef USE_BATCHING
+        // The patina travels with a train instead of changing every
+        // sixteen metres as it crosses a new stationary panel.
+        if(plate.y<-.5)millWall.w=.32;
+      #endif
       millUV=uv;
       millPoint=(fittingMatrix*vec4(position,1.)).xyz;
       // The bearing uses a stationary material coordinate and a rotating
@@ -155,6 +160,9 @@ export function foundryPaint(showers) {
       )
     s.fragmentShader =
       `
+      // Three defines USE_BATCHING only in the vertex shader. The
+      // lamps and moving finish need the same switch in the fragment.
+      ${s.batching ? '#ifndef USE_BATCHING\n#define USE_BATCHING 1\n#endif' : ''}
       uniform sampler2D hullTile,hullMark;
       #ifdef USE_BATCHING
         varying vec4 apron;
@@ -309,6 +317,9 @@ export function foundryPaint(showers) {
       // of a tapered stack. Use the casting frame on moving pieces.
       vec2 wallUV=faceUp>.69?millPoint.xz:vec2(abs(skinNormal.x)>abs(skinNormal.z)?millPoint.z:millPoint.x,millPoint.y);
       if(skinNormal.w>1.5)wallUV=metre;
+      #ifdef USE_BATCHING
+        if(apron.w<-.5)wallUV=metre;
+      #endif
       vec3 stain=portPatina(wallUV);
       float bayNumber=step(.0,millPoint.x);
       float quay=step(millPoint.z,-3260.);
@@ -480,8 +491,8 @@ export function foundryPaint(showers) {
       float warning=indicator*(1.-smoothstep(.188,.239,bars))*detail*quiet;
       finish=mix(finish,finish*vec3(.199,.252,.263),warning*.81);
       if(tether>.5){
-        float wires=.55+.144*rise*strand+.178*grain-.369*core*strand;
-        vec3 strandColour=mix(vec3(.062,.073,.089),vec3(.274,.257,.232),smoothstep(.056,.273,luma));
+        float wires=.82+.201*rise*strand+.152*grain-.456*core*strand;
+        vec3 strandColour=mix(vec3(.086,.104,.123),vec3(.337,.341,.315),smoothstep(.056,.273,luma));
         vec3 collar=vec3(.393,.373,.319)*(.561+.27*grain);
         finish=mix(strandColour*wires,collar,binding)*weathering;
       }
@@ -624,6 +635,27 @@ export function foundryPaint(showers) {
         outgoingLight*=1.-.58*smoothstep(112.,121.,y);
       }
       #ifdef USE_BATCHING
+        if(apron.w<-1.5){
+          // In the carriage frame the blue uphill and amber downhill
+          // headlamps live on the cab. The container cars carry four
+          // recessed work lights and the tankers two pairs of markers.
+          float row=-apron.w;
+          vec2 p=abs(apron.xy);
+          vec3 lamp;
+          if(row<3.5){
+            float d=length(vec2(apron.y-6.76,max(0.,p.x-4.31)));
+            float side=length(vec2(max(0.,abs(apron.y-4.46)-.85),p.x-6.21));
+            float pool=.76/(1.+d*d*1.38)+.63/(1.+side*side*1.98);
+            lamp=mix(vec3(.317,.682,1.),vec3(1.,.328,.057),step(2.5,row))*pool;
+            float foot=length(vec2(apron.y+8.26,max(0.,abs(p.x-3.8)-1.67)));
+            lamp+=vec3(1.,.631,.219)*(.423/(1.+foot*foot*2.46));
+          }else{
+            vec2 origin=row<4.5?vec2(6.81,11.21):vec2(4.33,10.61);
+            float d=length(vec2(max(0.,abs(p.x-origin.x)-(row<4.5?.83:1.66)),p.y-origin.y));
+            lamp=vec3(1.,.537,.156)*(.518/(1.+d*d*1.8));
+          }
+          outgoingLight+=lamp*smoothstep(6.1,8.71,apron.z)*(.073+kilnBase*1.62)*(1.-.71*phosphor);
+        }
         if(apron.w>.5) {
           // Warm working lights over the two pressure doors light the
           // rail and floor. Cold pools belong to the stencil floodlights.

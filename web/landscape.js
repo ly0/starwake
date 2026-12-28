@@ -878,7 +878,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (options.camera) cam.position.fromArray(options.camera)
     if (options.target) target.fromArray(options.target)
     if (seated) {
-      const glance = Math.abs(state.circuit) === 3 && terminal?.inspection()
+      const glance = state.circuit && terminal?.inspection(Math.abs(state.circuit))
       magnify(stationSeat.draw(cam, state, t, glance, canvas.height, viewport?.[3]))
     } else {
       cam.lookAt(target)

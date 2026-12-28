@@ -159,12 +159,20 @@ export function orbitalStock(material, active = true) {
   return set.uniforms
 }
 
-// The extra micro-surface only travels with near-field machinery.
+// The long tether is visible from both renderers. Keep its finish
+// independent of the two large sheets used inside the orbital hall.
+export function cableStock(material) {
+  const scuffs = retain(material, (ablative ??= openStock(breaker)))
+  material.userData.ready = scuffs.ready
+  return { swScuff: { value: scuffs.uniforms.texture }, swWorn: { value: scuffs.uniforms.flags } }
+}
+
 export function liningStock(material) {
   const outside = orbitalStock(material)
-  const scuffs = retain(material, (ablative ??= openStock(breaker)))
-  material.userData.ready = Promise.all([material.userData.ready, scuffs.ready]).then((rows) => rows.flat())
-  return { ...outside, swScuff: { value: scuffs.uniforms.texture }, swWorn: { value: scuffs.uniforms.flags } }
+  const smooth = material.userData.ready
+  const scuffs = cableStock(material)
+  material.userData.ready = Promise.all([smooth, material.userData.ready]).then((rows) => rows.flat())
+  return { ...outside, ...scuffs }
 }
 
 export function mechanismStock(material) {

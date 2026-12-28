@@ -3,9 +3,10 @@
 // hides a collision surface, and high-detail bearings never cross a planet.
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
+import { fitHaulers } from './haulers.js'
 import { tenders } from './yardtenders.js'
 
-import { unpackCastings } from './castingstock.js'
+import { castingGeometry, unpackCastings } from './castingstock.js'
 
 const limits = { clevis: 16, trestle: 26, riser: 21, shoe: 42, tender: 22 }
 export const readCastings = (data) => unpackCastings(data, limits)
@@ -256,16 +257,6 @@ function serviceLine(stock, slots, material, root) {
   }
 }
 
-function castingGeometry({ pos, nrm, col, code, index }) {
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
-  geo.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
-  geo.setAttribute('color', new T.BufferAttribute(col, 3, true))
-  geo.setAttribute('plate', new T.BufferAttribute(code, 2))
-  geo.setIndex(new T.BufferAttribute(index, 1))
-  return geo
-}
-
 export function machineShop(c, material, root) {
   const plan = c.chart.terminal
   let fleet, access
@@ -277,6 +268,7 @@ export function machineShop(c, material, root) {
   mat.defines.SW_CASTING = 1
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = () => key + '-machined'
+  const rising = fitHaulers(plan, mat, root)
   const slots = castingSeats(plan)
   function attach(stock, caps, label) {
     if (closed) return
@@ -330,15 +322,16 @@ export function machineShop(c, material, root) {
     pressShop()
       .then((stock) => attach(stock, saddles, 'Housed / '))
       .catch(() => null),
+    rising?.ready ?? true,
   ])
   return {
     ready,
     update(bays, zoom, time) {
-      if (!batches.length) return
       const eye = bays.camera
       fleet?.update(time, eye)
       const up = Math.max(1, Math.min(3, zoom))
       access?.update(bays, up, time)
+      rising?.update(bays, up, time)
       for (const { items, mesh, radius } of batches) {
         const maxSq = (radius * up) ** 2
         for (const r of items) r.d = bays.visible(r.shape) ? r.shape.center.distanceToSquared(eye) : Infinity
@@ -357,6 +350,7 @@ export function machineShop(c, material, root) {
       closed = true
       fleet?.dispose()
       access?.dispose()
+      rising?.dispose()
       for (const { mesh } of batches) {
         root.remove(mesh)
         mesh.dispose()
