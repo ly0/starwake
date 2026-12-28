@@ -25,6 +25,8 @@ import { reading as personalClaim } from './claimband.js'
 import { flightDust } from './motefield.js'
 import { followBoom } from './clearboom.js'
 import { installScreen, vesselScreen } from './vesselscreen.js'
+import { armBerth } from './berthworks.js'
+import { armLookout } from './armviews.js'
 import { cameraCover } from './hullscreen.js'
 import { driveLoad } from './propulsion.js'
 import { portWorker } from './harborcraft.js'
@@ -473,6 +475,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     model.userData.stationDesign = plan
     ports.set(plan, model)
     if (!preview) {
+      armBerth(model.userData.solid, plan, reduced)
       canvas.dataset.terminal = plan
     }
     return model
@@ -628,7 +631,14 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       forgetWorld()
       follow = ''
     }
-    const lift = actors.get(id)?.obj.userData.solid
+    const model = actors.get(id)?.obj
+    const lift = model?.userData.solid
+    const changing = follow === id && watchLane?.mode === 'arm'
+    if (axis?.mode === 'arm' || (!axis && changing)) {
+      if (model?.userData.stationDesign === undefined) return
+      axis = armLookout(lift, model.userData.stationDesign, changing ? watchLane.index + 1 : 0)
+      if (!axis) return reset()
+    }
     if (!axis && lift?.userData.passage) {
       const next = follow === id && watchLane?.mode === 'hoist' ? watchLane.index + 1 : 0
       axis = liftLookout(lift, next)
@@ -640,7 +650,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     if (!actors.has(id)) return
     const station = actors.get(id)
-    watchLane = station.kind === 'gate' || axis?.mode === 'race' || axis?.mode === 'haul' || axis?.mode === 'hoist' ? axis : null
+    watchLane = station.kind === 'gate' || axis?.mode === 'race' || axis?.mode === 'haul' || axis?.mode === 'hoist' || axis?.mode === 'arm' ? axis : null
     if (watchLane) canvas.dataset.watchLane = watchLane.mode
     else delete canvas.dataset.watchLane
     const design = station.kind === 'station' ? Number(canvas.dataset.terminal) : -1
@@ -721,11 +731,11 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         wantRange = Math.max(wantRange, measure.span * 1.37)
       }
     }
-    if (watchLane?.mode === 'hoist') {
+    if (watchLane?.mode === 'hoist' || watchLane?.mode === 'arm') {
       wantYaw = watchLane.yaw
       wantPitch = watchLane.pitch
       wantRange = watchLane.range
-      return '天衡太空电梯 · ' + watchLane.title
+      return watchLane.mode === 'arm' ? watchLane.title : '天衡太空电梯 · ' + watchLane.title
     }
     if (watchLane?.mode === 'haul') {
       wantYaw = Math.atan2(watchLane.x, -watchLane.z) - 1.17
@@ -874,7 +884,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const far = watched?.kind === 'habitat' ? Math.max(360, watched.obj.scale.x * 6.2) : 360
     // A followed subject uses kilometres. The pilot's own orbit
     // uses a 164 m reference length, rescaled in the camera pass.
-    const close = watched?.model === capsuleModel ? 1.5 * watched.obj.scale.x :
+    const close = watchLane?.mode === 'arm' ? Math.min(.135, watchLane.range * .35) :
+      watched?.model === capsuleModel ? 1.5 * watched.obj.scale.x :
       !watched && vehicle === capsuleModel ? 1.5 * .164 : .135
     wantRange = clamp(wantRange * Math.exp(amount * 0.00175), close, far)
   }
@@ -2013,7 +2024,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
           pitch: wantPitch,
         }
       }
-    } else if (watchLane?.mode === 'hoist' && watched) {
+    } else if ((watchLane?.mode === 'hoist' || watchLane?.mode === 'arm') && watched) {
       aim.add(watchLane.offset)
     } else if (watchLane?.mode === 'race' && watched) {
       aim.set(watchLane.x, 0, watchLane.z)
@@ -2374,7 +2385,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
     }
     first = !s.me
-    if (watchLane?.mode === 'hoist' && watchLane.cut && watched && !pairView) {
+    if ((watchLane?.mode === 'hoist' || watchLane?.mode === 'arm') && watchLane.cut && watched && !pairView) {
       // Cut between decks instead of easing the eye through the hull.
       watchLane.cut = false
       pivot.copy(aim)

@@ -1,12 +1,12 @@
 {
- "ver": "0.491.0",
- "source": "09105969297183d02ac4239c86dd3021ba37f3556fe16284f77254df248dcc18",
- "stock": "8381d76ef1fc3ce4bcbd38e7f97c83ad01f8c27fbc6490bb84817349ff3a7a61",
+ "ver": "0.492.0",
+ "source": "6934ed3a56c3bbdb7045abf30918082adfe7e190498fc1622971d366db9384a3",
+ "stock": "ff2d7e4e3c23afdb26f709c67c12ea773b551ff17f53da83b0e527a635af338c",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
   "web/scene.js": "9f390c4b9a044b4fc6c2865aba69745fa8c92eaa72f8237f60ebf047a2c99b23",
-  "web/orbit.js": "645b578c8db9fb1fd5499e61747ddd4b2f6bddfcbbe3a1eb9bee7c67cebeeffe",
-  "web/client.js": "2a54b08b628849f3160f423f6fc1ff48535782a056f179966471f27cc58345da",
+  "web/orbit.js": "d2a93f1b6caa0a6103afd4113e131a21a82f4974a4918fab639e1f2fc3d4cc19",
+  "web/client.js": "ae91631b8355e01803c159ded3e784820618b53f7a7f680cf1655c4d128dbcd1",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",
   "web/approachplanes.js": "bf34e34c07fec194860875d1b513a26f2b14a7c0c8658c88a1515ea544cb567d",
@@ -39,21 +39,21 @@
   "web/satelliteworks.js": "d55f9f869e2b569354be72e9dce81c5a8e5311811ec170158cfb705694ffd834",
   "web/industrialports.js": "5a802e00a2a02ea535aad42ae355dc4f001cb0719c1641ab1eb67789629f9426",
   "web/dockmouth.js": "0d2fc6e647049c382fa7085a94e291e906bb3879a76ab1d3a94c0602b8211057",
-  "web/rolledplate.js": "6543f57796167c09daab1fa17f432b4bd21b6829175295f2e080b8478cb1c56b",
+  "web/rolledplate.js": "a0ef89ca51f3c224b7d5ebac745e06b15534403db110cf714a4d892a6846252c",
   "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5",
   "web/armouredports.js": "e3991a50f812b08d51e9e750f3f297bd350a25ad05357d77c9e3e1d48b9ac7f8",
   "web/cladding.js": "fd576cf15438002da10d09afac7350651caa9183ec99ed6fed235db605939744",
   "web/facades.js": "5805aa49cb27c5eff412dc1db5d230d717b000cea31ada56b88645bcd4bd50be",
   "web/gardens.js": "bb795193a87a2c0298cd5a529e222836bc2713be1e8240956fb28a7a254fdfda",
   "web/geology.js": "439a275c8e2c78fcc536ef315f84806508ce4ff8031a0883d168c542bf547ad4",
-  "web/landingbed.js": "56ad5eb1cdc24d4f189958e90edc93bdbcc6584075598eb6b145c55d29977716",
-  "web/landingworks.js": "44a07346d939c0e4f89a1dacedef5d65becff7af3a85fbdbff7fb0633ceedb81",
+  "web/landingbed.js": "ad58f1019e4577c31e357fbb73041e5c83416a00b2d0936828bf105d2a959005",
+  "web/landingworks.js": "ba04a6ef74ed0b3bc89f857c5dd4b6998181e1d6469301e923c2a3bc0600809b",
   "web/portname.js": "213362f699cfd633b4232a11a540f8c16eb913db34a0fb5631f3558dc3ea2604",
   "web/portviews.js": "0abb7a17561a61642933d8955f5df816327962843156c3c2e461deedc73f101a",
   "web/quarry.js": "097b7ccb23ea5c26602db2da065f162cb3a70d33cbc06bb3d52fa41872bf8777",
   "web/quays.js": "6df9111c1ecb482f123985afc22e7a402545d24208ca9eb4c4a6172abeba68ef",
-  "web/skyport.js": "735d52ca43a5c9e06e4a8f92d9e35f28bf4f9a3f68b9563d84ba61a11969f145",
-  "web/whitehart.js": "642c4c715a6da4eff1de8eff9041ff5e02e35ec73be6dcf88c307e9fc8d3f945",
+  "web/skyport.js": "a55afd66e54b5062c141e6eb6efb2aa165094a3737fb49b3732dd81ce45e01b6",
+  "web/whitehart.js": "a97595d61576d65085738210a8fa6360d12244c20227fc1184b71b21a9f941b7",
   "web/civicworks.js": "eae1e21df9edccb7cc44fb860f6203ec26bfd3694cf22687bdfeb090099914d5",
   "web/clinicdistrict.js": "3af229b8c5259c82917ee5511e53f76edcac5fb5692005ed8c9d8916875ca241",
   "web/media/yards/port5.bin": "8c61bbdfcc2bb06e00e60d6379f72cba36cbfdb29be62d38384aca0433bc8cc5"
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "8381d76ef1fc3ce4bcbd38e7f97c83ad01f8c27fbc6490bb84817349ff3a7a61"
+   "server": "ff2d7e4e3c23afdb26f709c67c12ea773b551ff17f53da83b0e527a635af338c"
   },
   {
    "key": "model2",

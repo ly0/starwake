@@ -630,6 +630,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         if (issue && s.catalog?.hulls?.[s.self.class]?.capital === 2)
           commands.push(['returnXL', '返回获准的 XL 城塞 · 5', 'dock'])
         if (canMeasurePort(s, e)) commands.push(
+          ['armLookout', '近看系泊臂', 'focus'],
           ['portScale', '本舰与空间站同尺对照', 'ruler'],
           ['compareSites', '空间站同尺并排', 'station'],
         )

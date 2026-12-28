@@ -193,7 +193,7 @@ function hospitalWharf(yard, gauge, kit) {
     const railWay = rail(line(a, b), 15, 9, glaze, 62, sky)
     seam(railWay, 0.18, 1.025, -0.42, 1.025, day)
     beacons(railWay, 0.39, 1.03, sky, 1, 13)
-    lane(f, depth - 1090, 0, 1191, sky, s)
+    lane(f, depth - 1090, 0, 1191, sky, s, s < 0 ? 'watch' : 'guide')
     for (const v of [-6640, 6640]) {
       const h = 318
       const w = 2020
@@ -374,7 +374,7 @@ function convalescent(yard, gauge, kit) {
   const { depth } = serviceBay
   const bed = bearing(0)
   rib(bed, -11224, 11224, 0, 4370, depth + 670, depth + 4907, joint, true)
-  rib(bed, -515, 515, 0, 3520, depth, depth + 1284, deepGold)
+  rib(bed, -515, 515, 0, 3520, depth, depth + 1284, deepGold, false, 'sill')
   for (const s of [-1, 1]) {
     const p = bearing(s * 90)
     lane(p, s > 0 ? 4350 : 7100, 0, 1070, sky, s)

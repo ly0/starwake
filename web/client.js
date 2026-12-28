@@ -1987,6 +1987,7 @@ function commands() {
   $('#subject').title = [
     mode && mode[1],
     localStation && stationNote(s),
+    localStation && canMeasurePort(s, e) && !s.self?.docked && '右键空间站选「近看系泊臂」，V 换镜头，R 返回本舰',
     localStation && (s.me?.rimM
       ? '站距从本舰回转范围外缘量至引航标，点击「同尺」查看坞口'
       : '站距从本舰中心量至引航标，点击「同尺」查看坞口'),
@@ -2230,6 +2231,11 @@ function findBelt(item = 0, travel = false) {
   toast('已定位矿带 · S 折航 · 抵达后 2 采矿', false)
 }
 function act(op, subject, offsetKM = 0) {
+  const arms = op === 'armLookout'
+  if (arms) {
+    if (s.self?.docked || s.target()?.kind !== 'station' || !canMeasurePort(s, s.target())) return
+    op = 'focusTarget'
+  }
   if (op === 'crewInvite') {
     const q = s.entities.find((e) => e.id === subject && e.kind === 'player')
     if (!q || !canRecruit(s, q.id)) return toast('无法邀请这名飞行员', false)
@@ -2830,7 +2836,7 @@ function act(op, subject, offsetKM = 0) {
     if (!s.target()) return toast('请先选择目标')
     if (view.available) {
       s.exterior = true
-      const camera = view.focus(s.selected)
+      const camera = view.focus(s.selected, arms ? { mode: 'arm' } : undefined)
       if (camera && !document.body.classList.contains('cinema'))
         toast(camera + ' · V 下一处 · R 返回本舰')
     } else toast('此设备只支持战术视图', false)

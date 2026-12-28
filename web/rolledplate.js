@@ -81,7 +81,8 @@ function applyFixture(group, mesh, key, scale) {
   mat.normalMap = texture
   mat.roughnessMap = label
   const port = key.startsWith('port')
-  mat.customProgramCacheKey = () => 'SWRigid7'
+  mat.customProgramCacheKey = () => 'SWRigid8'
+  mat.userData.armWindows = { value: 0 }
   const state = {
     insulation: stationStock(mat, port),
     pier: { value: port ? (Number(key.slice(4)) + 0.5) / 29 : 1 },
@@ -288,6 +289,7 @@ export function press(shader, material) {
   if(material.defines.SW_BEDROCK)shader.uniforms.igneous={value:stone}
   Object.assign(shader.uniforms, state.insulation)
   shader.uniforms.swPier = state.pier
+  shader.uniforms.armWindows = material.userData.armWindows
   shader.uniforms.pressedSurface = state.baked
   shader.uniforms.pressedAtlas = state.plate
   shader.uniforms.pressedDistrict = state.district
@@ -296,8 +298,14 @@ export function press(shader, material) {
   shader.uniforms.precinctAtlas = { value: precinct }
   shader.vertexShader =
     surface +
-    'attribute vec2 swAxis; attribute vec3 swPress; attribute vec3 swCoat;\n' +
-    shader.vertexShader.replace('#include <project_vertex>', vertex + '\n#include <project_vertex>')
+    'attribute vec2 swAxis; attribute vec3 swPress; attribute vec3 swCoat; uniform float armWindows;\n' +
+    shader.vertexShader.replace(
+      '#include <project_vertex>',
+      vertex + `
+      #include <project_vertex>
+      if (armWindows>.5 && swAxis.x>1.5) gl_Position=vec4(2.,2.,2.,1.);
+      `,
+    )
   shader.fragmentShader =
     claddingTools + surface +
     'uniform float pressedSurface,pressedAtlas,pressedDistrict,pressedTrim,pressedBlocks;\n' +

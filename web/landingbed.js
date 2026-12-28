@@ -110,7 +110,7 @@ export function landingBed(type, angle, stretch, tools) {
   function shutter(w, h) {
     rib(at, -w, w, 0, h, depth + 74, deck + 482, iron, true)
     rib(at, -w * 0.928, w * 0.928, 0, h * 0.93, depth + 41, depth + 98, night)
-    rib(at, -99, 99, 0, h * 0.97, depth, depth + 143, plate)
+    rib(at, -99, 99, 0, h * 0.97, depth, depth + 143, plate, false, 'sill')
     const n = Math.max(2, Math.round(h / 278))
     const step = (h * 0.886) / n
     pair((s) => {
@@ -190,7 +190,7 @@ export function landingBed(type, angle, stretch, tools) {
         stripe(f, start + 137, length - 34, y, 21, top - 4, big ? glow : amber)
         if (!big) beam(f(start, y, top + 103), rail[n].p, 59, plate)
         if (big) {
-          rib(f, length - 531, length - 79, y, 219, depth + 20, top + 70, brass)
+          rib(f, length - 531, length - 79, y, 219, depth + 20, top + 70, brass, false, 'lock')
           for (let i = 0; i < 11; i++) lamp(f(1275 + 315 * i, y, top - 6), i % 4 ? glow : amber, 8.5)
         }
       }

@@ -1,6 +1,6 @@
 // Service piers are modelled in metres from the pilot sill, looking
 // *into* the berth. Rotate each pier independently around the clear lane.
-// Only the two batches and light points already owned by the yard are used.
+// The same pair of batches and light points also serves distant views.
 import { landingBed } from './landingbed.js'
 import { serviceBay } from './stationgauge.js'
 import {
@@ -127,7 +127,11 @@ export function landingWorks(yard, { radius, sill, unit }) {
     }
     lid(a, color(sections.length - 2, 4), sections[sections.length - 1])
   }
-  function rib(at, x, X, v, w, d, D, c, glass = false) {
+  // Record the two real cap indices at fabrication time. The vertical
+  // scale is still changing here. The flight renderer reads the finished
+  // geometry, including the final rise of each district.
+  function rib(at, x, X, v, w, d, D, c, glass = false, fitting) {
+    const back = metal.pos.length / 3
     cast(
       at,
       [
@@ -137,6 +141,10 @@ export function landingWorks(yard, { radius, sill, unit }) {
       c,
       glass,
     )
+    if (fitting) {
+      const mounts = (yard.assembly.userData.mounts ??= [])
+      mounts.push({ back, face: metal.pos.length / 3 - 12, fitting })
+    }
   }
   function stripe(at, x, X, v, w, d, color) {
     light.face(at(x, v - w, d), at(X, v - w, d), at(X, v + w, d), at(x, v + w, d), color)
@@ -176,7 +184,7 @@ export function landingWorks(yard, { radius, sill, unit }) {
 
   // Two signal strips and service access alternate along an inward face.
   // The guide shoes carry the certified 3,200 m half-width.
-  function lane(at, head, lateral, half, color, sign = 1) {
+  function lane(at, head, lateral, half, color, sign = 1, fitting = 'guide') {
     const foot = depth + 207
     // The retractable service shoe on each track touches the gauge
     // even when the wall itself is entirely to one side of the lane.
@@ -188,7 +196,7 @@ export function landingWorks(yard, { radius, sill, unit }) {
     const span = foot - head
     const n = Math.max(6, Math.ceil(span / 383))
     const w = Math.min(half * 0.66, 440)
-    rib(at, limit + 94, limit + 532, lateral, w + 39, head + 68, foot, iron, true)
+    rib(at, limit + 94, limit + 532, lateral, w + 39, head + 68, foot, iron, true, fitting)
     // The first inhabited quay carries the local name, on an inward
     // facing wall. Fit between service shoes and compensate for the
     // height of the district so the sign keeps its real aspect ratio.
@@ -283,7 +291,8 @@ export function landingWorks(yard, { radius, sill, unit }) {
     for (let i = 0; i < 7; i++) {
       const y = center + (i - 3) * width
       const far = r + t * (i % 3 ? 0.84 : 0.72)
-      rib(at, lip - 22, far, y, 0.47 * width, d, d + 112, i === 3 ? lining : enamel, true)
+      const fitting = [null, 'drum', null, 'watch', null, null, 'lock'][i]
+      rib(at, lip - 22, far, y, 0.47 * width, d, d + 112, i === 3 ? lining : enamel, true, fitting)
       stripe(at, lip + 17, lip + 78, y, width * 0.37, d - 3, i === 3 ? day : glow)
       if (i % 2 === 0) stripe(at, far - 102, far - 43, y, width * 0.31, d - 3, amber)
       for (let j = 0; j < 5; j++) lamp(at(lip + 48, y + (j - 2) * width * 0.14, d - 9), glow, 8)
@@ -454,7 +463,7 @@ export function landingWorks(yard, { radius, sill, unit }) {
     const butt = at(x, w * s, d + 1020)
     const pivot = lineOf(0)
     const jib = kit.rail(line(hook, butt), 171 * unit, 118 * unit, enamel, 16, glow)
-    rib(at, x - 294, x + 267, s * w, w * 0.236, d + 768, d + 1578, lining, true)
+    rib(at, x - 294, x + 267, s * w, w * 0.236, d + 768, d + 1578, lining, true, 'watch')
     for (let j = 0; j < 17; j++) {
       const q = jib[j]
       const p = jib[Math.max(0, j - 1)]
@@ -471,7 +480,7 @@ export function landingWorks(yard, { radius, sill, unit }) {
       beam(jib[0].at(k, 0), end, 17, plate)
       lamp(end, warning, 8, 1)
     })
-    rib(at, x - 238, x + 238, -s * w * 1.47, 103, d + 2410, d + 2670, brass)
+    rib(at, x - 238, x + 238, -s * w * 1.47, 103, d + 2410, d + 2670, brass, false, 'drum')
     rib(at, x - 262, x + 356, 0, 392, d + 28, d + 555, enamel, true)
     stripe(at, x - 191, x + 203, 0, 37, d + 22, amber)
     mast(at, x + 32, 173, d + 39, d + 684, 69, lining, warning)

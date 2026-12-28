@@ -22,7 +22,8 @@ const quarters = [new URL('./media/yards/quarters.webp', import.meta.url)]
 const trim = [new URL('./media/yards/satin.webp', import.meta.url)]
 const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
 const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
-let shared, workings, flying, inhabited, edging, veneer, ablative
+const recess = [new URL('./media/yards/berth-depth.png', import.meta.url)]
+let shared, workings, flying, inhabited, edging, veneer, ablative, tooling
 
 function openStock(urls) {
   const flags = new T.Vector3()
@@ -51,7 +52,7 @@ function openStock(urls) {
     }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
-  else if (urls === trim || urls === timber || urls === breaker)
+  else if (urls === trim || urls === timber || urls === breaker || urls === recess)
     batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
@@ -65,7 +66,8 @@ function openStock(urls) {
             premultiplyAlpha: 'none',
           })
           const size = url === tower[1] ? 2048 : 1254
-          if (image.width !== size || image.height !== size) {
+          const [width, height] = urls === recess ? [1792, 1184] : [size, size]
+          if (image.width !== width || image.height !== height) {
             image.close()
             throw Error('Invalid surface stock')
           }
@@ -101,6 +103,7 @@ function retain(material, batch) {
     if (edging === batch) edging = undefined
     if (veneer === batch) veneer = undefined
     if (ablative === batch) ablative = undefined
+    if (tooling === batch) tooling = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -164,6 +167,13 @@ export function liningStock(material) {
   return { ...outside, swScuff: { value: scuffs.uniforms.texture }, swWorn: { value: scuffs.uniforms.flags } }
 }
 
+export function mechanismStock(material) {
+  const lining = liningStock(material)
+  const detail = retain(material, (tooling ??= openStock(recess)))
+  material.userData.ready = Promise.all([material.userData.ready, detail.ready]).then((rows) => rows.flat())
+  return { ...lining, swMechanism: { value: detail.uniforms.texture }, swToolReady: { value: detail.uniforms.flags } }
+}
+
 export function stationStock(material, occupied) {
   const outside = orbitalStock(material)
   if (!occupied) return { ...outside, swQuarters: { value: null }, swCabins: { value: new T.Vector3() } }
@@ -175,7 +185,7 @@ export function stationStock(material, occupied) {
 // The orbit renderer already has a budgeted upload queue. Do not force
 // an upload after the last structure has left that renderer.
 export function prepareOrbital(queue) {
-  for (const set of [flying, inhabited, ablative])
+  for (const set of [flying, inhabited, ablative, tooling])
     set?.ready.then((maps) => {
       if (set.users) for (const [i, ok] of maps.entries()) if (ok) queue(set.sheets[i])
     })

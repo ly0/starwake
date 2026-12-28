@@ -344,7 +344,7 @@ function exchangeLane(yard, gauge) {
       )
     }
   }
-  rib(bed, -2251, 2583, 0, 741, depth, depth + 821, horizon)
+  rib(bed, -2251, 2583, 0, 741, depth, depth + 821, horizon, false, 'watch')
   for (let i = -3; i <= 3; i++) {
     if (!i) continue
     rib(bed, -3347, 4752, i * 1195, 379, depth + 104, depth + 931, i % 2 ? glass : iron, true)
