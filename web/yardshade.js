@@ -91,3 +91,34 @@ export const shadePrint = `
     return mix(open,1.,smoothstep(.454,.5,boundary));
   }
 `
+
+// Follow a cone from a pane into the stationary structure field. The
+// first cells are deliberately outside the wall containing the window.
+// Integrate front to back and fetch the light at the weighted hit,
+// including sources that have already moved off the edge of the screen.
+// Both fields are anchored to the terminal, including on a rotating body.
+export const glassPrint = `
+  vec3 portMirror(vec3 point,vec3 normalAt,vec3 direction,vec3 sky){
+    vec3 origin=point+normalAt*19.;
+    vec3 cell=1./vec3(${w}.,${h}.,${d}.);
+    vec3 base=cell*(origin/${step}.+vec3(${shift.map((k) => k.toFixed(2)).join(',')}));
+    vec3 delta=cell*direction/${step}.;
+    float through=1.,moment=0.,distanceAt=48.;
+    for(int i=0;i<15;i++){
+      vec3 p=base+delta*distanceAt;
+      vec3 off=abs(p-.5);
+      float edge=max(off.x,max(off.y,off.z));
+      if(edge>=.5 || through<.015)break;
+      float level=clamp(log2(distanceAt*.004),0.,3.);
+      float solid=textureLod(portMask,p,level).r;
+      float k=through*(1.-smoothstep(.46,.5,edge))*smoothstep(.026,.87,solid);
+      moment+=k*distanceAt;
+      through-=k;
+      distanceAt=distanceAt*1.169+29.;
+    }
+    float t=moment+through*distanceAt;
+    vec3 lamps=textureLod(yardFlux,yardUV(origin+direction*(t-26.)),0.).rgb;
+    vec3 metal=lamps*lamps+sky*.107;
+    return mix(metal,sky,through);
+  }
+`

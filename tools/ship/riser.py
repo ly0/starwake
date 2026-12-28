@@ -263,6 +263,68 @@ def facade(far):
                 bolt(s*61.983 + k*4.681, y, 5.217, .618)
 
 
+def work_lamp(s):
+    # Cast shroud bolted to the nose. The leading edge and drip
+    # guards sit past the glass, inside the 8.2 m carriage envelope.
+    x = s * 3.442
+    plate(x, 7.291, 7.649, 2.436, 1.106, .293, slate, .119, .021)
+    for k in signs:
+        plate(x, 7.291 + k * .386, 7.889, 2.202, .094, .202, steel, .024, .009)
+        plate(x + k * 1.061, 7.291, 7.871, .081, .693, .201, iron)
+        for j in signs:
+            bolt(x + 1.133*k, 7.291 + j*.428, 7.818, .082)
+    plate(x, 7.291, 7.956, 2.048, .028, .041, basalt)
+    for k in (-2, 0, 2):
+        plate(x + k*.3371, 7.291, 7.965, .038, .689, .063, basalt)
+    for k in range(5):
+        plate(x + 1.314*s, 6.863 + k*.192, 7.457, .218, .074, .322, iron, .012)
+
+
+def cab_window(s):
+    # Two flush windows share a centre post. The metal retainer laps
+    # the rubber gasket and the wiper pivots just below the glass.
+    plate(s*2.921, 4.831, 6.681, .192, 3.479, .346, basalt)
+    plate(s*2.921, 4.831, 6.851, .092, 3.196, .056, old)
+    for k in signs:
+        y = 4.816 + k*1.546
+        plate(s*2.549, y, 6.592, 4.967, .169, .231, basalt)
+        plate(s*2.549, y + k*.089, 6.692, 4.942, .083, .112, iron)
+        for j in range(7):
+            bolt(s*(.294 + j*.733), y + k*.089, 6.758, .064)
+    for j in range(4):
+        bolt(s*2.921, 3.458 + j*.91, 6.895, .069)
+    plate(s*1.498, 2.698, 6.515, 2.794, .722, .197, oxide, .127, .019)
+    for y in (2.512, 2.859):
+        plate(s*1.838, y, 6.622, 1.697, .068, .119, orange, .028)
+    x = s*.603
+    plate(x, 2.944, 6.668, .639, .434, .242, iron, .077)
+    rail((x, 2.944, 6.701), (x, 2.944, 6.926), .356, basalt, n=12)
+    bolt(x, 2.944, 6.952, .171)
+    arm = s*2.489
+    rail((x, 2.944, 6.892), (arm, 4.748, 6.892), .091, shadow, .118)
+    rail((x+s*.193, 2.982, 6.839), (arm, 4.557, 6.839), .047, iron, .067)
+    plate(arm, 4.745, 6.674, .068, 2.394, .109, shadow)
+    plate(arm, 4.745, 6.726, .092, 1.916, .041, iron)
+    plate(arm, 4.647, 6.803, .185, .426, .196, basalt, .043)
+    bolt(arm, 4.747, 6.94, .12)
+
+    # Hinged, weatherproof switch enclosure on the outer pillar.
+    x = 4.11*s
+    for y in (3.636, 4.533):
+        plate(4.788*s, y, 7.139, 1.069, .16, .453, iron)
+        rail((4.861*s, y-.191, 7.258), (4.861*s, y+.191, 7.258), .219, steel, n=8)
+    plate(x, 4.089, 7.381, 1.187, 1.525, .264, blue, .15, .031)
+    plate(x, 4.096, 7.528, 1.043, 1.325, .102, basalt, .102)
+    plate(x, 4.096, 7.581, .922, 1.199, .114, iron, .061, .018)
+    for k in range(4):
+        plate(x, 4.131 + k*.118, 7.635, .644, .067, .065, shadow)
+        plate(x, 4.17 + k*.118, 7.664, .65, .035, .098, steel)
+    plate(x, 3.797, 7.642, .481, .182, .053, brass, .018)
+    for k in signs:
+        bolt(x+k*.351, 3.671, 7.651, .072)
+        bolt(x+k*.351, 4.554, 7.651, .072)
+
+
 def lift(far):
     # A twin-level hoist, a warm enclosed upper cab and open rails on
     # the lower cargo deck. The guides travel past each stop at x=6.8.
@@ -293,12 +355,9 @@ def lift(far):
             y = 5.516-3.69*j
             plate(s*5.402,y,3.118,.894,2.079,3.557,iron)
             bolt(s*5.47, y,5.166,.676)
-        for k in range(2):
-            u = s*(1.51 + k*1.74)
-            plate(u, 4.862, 6.718, .164, 3.549, .351, old)
-            rail((s*.404, 3.312, 6.984), (s*(2.74+k*.231), 4.47, 6.984), .063, shadow, .08)
-        plate(x,4.932,6.897,.61,4.168,.349,red)
-        plate(s*4.11,4.089,7.381,1.187,1.525,.264,blue,.15)
+        work_lamp(s)
+        cab_window(s)
+        plate(x, 4.932, 6.897, .61, 4.168, .349, red, .124, .032)
         plate(s*4.519,1.417,6.411,.638,1.571,.517,basalt)
         strip(s*3.081, -.798, 6.141, 2.644, lamp, False, .316)
         plate(s*2.381, -3.718, 5.764, 3.004, 4.683, 1.633, blue if s<0 else orange, .193)
@@ -312,7 +371,17 @@ def lift(far):
     if not far:
         for y in (-6.138,-5.318,-4.553):
             plate(0,y,7.118,9.752,.134,.149,brass)
-        plate(0,4.794,6.72,.214,3.411,.226,steel)
+        plate(0, 4.794, 6.684, .254, 3.514, .226, basalt)
+        plate(0, 4.794, 6.812, .136, 3.496, .071, steel, .029)
+        for i in range(5):
+            bolt(0, 3.361+i*.724, 6.856, .063)
+        for s in signs:
+            plate(s*1.081, 7.182, 7.221, 1.796, .956, .236, shadow, .103)
+            for i in range(4):
+                plate(s*1.081, 6.881+i*.207, 7.368, 1.639, .118, .131, iron, .042)
+            plate(s*4.433, 2.71, 6.539, 1.139, .37, .16, basalt)
+            for i in range(5):
+                plate(s*(4.041+.195*i), 2.71, 6.632, .093, .321, .059, steel)
         plate(0,1.347,6.343,7.473,1.259,.681,basalt,.11)
         for j in range(-3,4):
             plate(j*.987,1.347,6.805,.77,.29,.247,lamp,mode=2)

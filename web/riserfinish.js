@@ -3,7 +3,7 @@
 // light receiver, the moving receiver uses the two travelling lamps.
 import * as T from 'three'
 import { patinaPrint, portHaze } from './foundrypaint.js'
-import { shadePrint } from './yardshade.js'
+import { glassPrint, shadePrint } from './yardshade.js'
 import { yardLight } from './docklight.js'
 import { shiftRooms } from './shiftroom.js'
 import { alloyStock, reliefPrint } from './surfacestock.js'
@@ -251,12 +251,31 @@ const shade = `
     vec2 salt=cell*vec2(12.,7.)+pane+19.;
     vec3 seed=vec3(roomSeed(salt),roomSeed(salt.yx+15.),roomSeed(salt-47.));
     vec2 slope=-localEye.xy/max(1.,localEye.z);
-    vec3 interior=bayInterior(at,slope,stepSize*.523,seed,clamp(log2(max(.1,span*36.)),0.,3.));
-    vec3 tint=mix(gold,white,smoothstep(.43,.62,seed.x));
-    float shiftOn=cab?.811:.164+.77*smoothstep(.154,.432,seed.y);
-    vec3 reflection=sky*(.73+fresnel*1.94)+ambient*.23;
-    outgoingLight=reflection*(.426+.541*open)+mix(vec3(.136),interior,swCrew.x)
-      *tint*2.211*shiftOn*load*(1.-.91*fresnel);
+    vec2 radius=stepSize*.523;
+    if(cab){
+      // The cab is one room. Look through the mullions into the
+      // same aisle, workbench and rear door from either side.
+      at=vec2(p.x*.821,p.y-4.507);
+      slope.x*=.821;
+      radius=vec2(4.21,2.04);
+      seed=vec3(.433+.497*mod(hoist,2.),.173,.069);
+    }
+    vec3 interior=bayInterior(at,slope,radius,seed,clamp(log2(max(.1,span*36.)),0.,3.));
+    vec3 tint=cab?vec3(.97,.748,.511):mix(gold,white,smoothstep(.43,.62,seed.x));
+    float shiftOn=cab?.773:.164+.77*smoothstep(.154,.432,seed.y);
+    vec3 transmitted=mix(vec3(.136),interior,swCrew.x)*tint*2.211*shiftOn*load;
+    transmitted/=1.+.414*max(transmitted.r,max(transmitted.g,transmitted.b));
+    // Salt deposits sit on the outside of the laminate. Keep them
+    // fixed against the rubber retainers while the view turns.
+    float grit=clamp(.45+stain*.76+.91*(rain-.45),0.,1.);
+    float smoked=exp2(-gap*5.67)*(.318+.403*grit);
+    float angle=pow(1.-clamp(normalize(localEye).z,0.,1.),2.4);
+    vec3 mirror=portMirror(millPoint,facing,localNormal*ray,sky);
+    vec3 reflection=mirror*(.691+angle*2.461)+ambient*.131;
+    vec3 lampTint=mix(vec3(.513,.708,.893),vec3(.923,.763,.577),grit);
+    vec3 crust=lampTint*(.019+.121*millSun)*(.36+grit);
+    outgoingLight=mix((1.-.937*angle)*transmitted+reflection,crust,smoked);
+    outgoingLight*=.95+.127*grit;
   }
   if(kind>=2.){
     vec3 tint=kind>=3.?vec3(1.,.204,.024):source.r>source.b?gold:white;
@@ -267,6 +286,34 @@ const shade = `
     }
     float bulb=cab?1.225:kind>=3.?.684:.942;
     outgoingLight=tint*bulb*load*(1.+.197*wear)*(.77+.23*abs(webN.z));
+    // Sealed floodlights. The front seal and the honeycomb at the
+    // back of the glass separate in an oblique view. Blend each bowl
+    // to its average before the reflector drops below a few pixels.
+    if(webN.z>.95){
+      vec2 bounds=max(vec2(.01),edgeDist.xy+edgeDist.zw);
+      vec2 size=vec2(round(bounds.x/.334),round(bounds.y/.334));
+      vec2 stepSize=bounds/max(size,vec2(1.));
+      float pitch=min(stepSize.x,stepSize.y);
+      float footprint=span/pitch;
+      float blend=1.-smoothstep(.135,.488,footprint);
+      vec3 line=normalize(localEye);
+      vec2 shift=-.119*line.xy/max(.373,line.z);
+      vec2 centre=fract(edgeDist.xy/stepSize)-.5;
+      vec2 bowl=centre+shift;
+      float r=length(centre);
+      float seal=smoothstep(.446-.52*footprint,.446+.52*footprint,r);
+      float beam=exp2(-26.*dot(bowl,bowl));
+      float ring=exp2(-121.*pow(abs(length(bowl)-.267),2.));
+      float rim=exp2(-407.*pow(abs(r-.395),2.));
+      float reflector=.026+1.622*beam+.367*ring+.342*rim;
+      float mask=mix(reflector,.016+.041*rim,seal);
+      float frame=.103+.897*smoothstep(.012-.34*span,.038+.51*span,gap);
+      vec3 cover=sky*(.046+.294*fresnel)+.023*white*rim;
+      vec3 closeUp=outgoingLight*mask*frame*1.042+cover;
+      outgoingLight=mix(outgoingLight*.677,closeUp,blend);
+    } else {
+      outgoingLight=outgoingLight*.043+base*(.081+load*.107)+sky*.039;
+    }
   }
 `
 
@@ -321,14 +368,14 @@ export function riserFinish(shared, stride) {
   mat.addEventListener('dispose', () => swRiser.value.dispose())
   const lights = lightwell(mat, new URL('./media/riserlight.bin', import.meta.url))
   mat.name = 'A-01 / Lift guides'
-  mat.customProgramCacheKey = () => 'fin-hoists-v1'
+  mat.customProgramCacheKey = () => 'fin-hoists-v2'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, alloy, lights.uniforms, { swRiser, liftTravel: { value: travel } })
     s.vertexShader =
       `attribute vec4 margin;\nattribute vec2 lightUV;\nattribute vec2 plate;\nuniform vec2 liftTravel[8];\nconst float frameCount=${stride}.;\n` + vary +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + mount)
     s.fragmentShader =
-      vary + reliefPrint + patinaPrint + shadePrint + yardLight + shiftRooms + stock +
+      vary + reliefPrint + patinaPrint + shadePrint + yardLight + glassPrint + shiftRooms + stock +
       s.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + skin)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;')

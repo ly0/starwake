@@ -76,6 +76,14 @@ export function shipways({ box, pod, pipe, bar, flare }) {
           if (sling) {
             box(tar, x, -h * 0.059, 0, 7, h * 0.5, d * 0.095)
             box(grey, x, -h * 0.31, 0, 8, h * 0.065, d * 0.727)
+            if (i % 4 === 2) {
+              // Alternate the two ends of the yoke. Leave the moving
+              // pods clear and keep the red lens below the running rail.
+              const side = i % 8 === 2 ? 1 : -1
+              const z = side * (.3635 * d + .77)
+              box(0xff4122, x, -h * .31, z, 5.64, 3.74, 3.1, 2)
+              flare(x, -h * .31, z + side * 1.69, 0xff4122, 42, true)
+            }
           }
           for (const s of both) {
             const dz = s * z * 1.28
@@ -106,7 +114,7 @@ export function shipways({ box, pod, pipe, bar, flare }) {
         const x = ((i + 0.5) * w) / count - w / 2
         box(tar, x, 0, 0, 0.27 * h, 0.74 * h, d * 0.95)
         box(i % 3 ? ash : oxide, x + 1, h * 0.31, 0, 0.12 * h, 0.18 * h, d * 0.97)
-        if (i % 4 === 1) flare(x, 0, 0, lamp, 31)
+        if (i % 4 === 1) flare(x + 1, h * .40 + .12, 0, lamp, 31)
       }
       return
     }

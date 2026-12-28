@@ -3,6 +3,7 @@
 // logarithmic surface; never mix sky or a shaft into the cockpit glass.
 import * as T from 'three'
 import { yardContact, readContact } from './yardcontact.js'
+import { brightLamps, spreadLamps, readLamps } from './yardglare.js'
 import { yardLight } from './docklight.js'
 
 const vertexShader = `
@@ -188,6 +189,7 @@ const finish = `
  ${yardLight}
  uniform float eyeLog,amount,millSun;
  ${readContact}
+ ${readLamps}
  float portEnergy(vec3 c){return dot(c,vec3(.228,.69,.082));}
  void main(){
    vec3 source=texture(screen,at).rgb;
@@ -212,7 +214,6 @@ const finish = `
    vec4 fog=sum/max(total,.000001);
    fog=mix(vec4(0.,0.,0.,1.),fog,smoothstep(.014,.109,total)*smoothstep(8.,45.,metres));
    vec2 pixel=1./vec2(textureSize(screen,0));
-   vec3 bloom=vec3(0.);
    float ao=0.;
    // Resolve short creases at screen scale. Depth differences from a
    // distant plane (or across a silhouette) cannot cast a contact shadow.
@@ -223,8 +224,6 @@ const finish = `
      float dz=(z-texture(distanceMap,q).r)*eyeLog;
      float k=smoothstep(.004,.029,dz)*(1.-smoothstep(.061,.243,dz));
      ao+=k;
-     vec3 t=texture(screen,at+p*(i%2==0?3.43:8.21)).rgb;
-     bloom+=t*t*smoothstep(.62,.98,portEnergy(t));
      stepDir=mat2(.7071,.7071,-.7071,.7071)*stepDir;
    }
    float gap=localCavity(at,z,gradient);
@@ -238,7 +237,10 @@ const finish = `
    vec3 filtered=diffuse*mix(vec3(.919,1.018,1.146),vec3(1.),1.-dark);
    filtered+=vec3(.0016,.003,.0056)*dark*day;
    vec3 lit=filtered*fog.a+fog.rgb*fog.rgb;
-   lit+=bloom*(.012+.054*(1.-millSun));
+   // Only spread the bright component. Preserve the centre of each
+   // light and the surface detail behind the outer fringe.
+   vec3 flare=diffusion(gl_FragCoord.xy);
+   lit+=flare*(.159+.526*(1.-millSun))*max(vec3(0.),1.-lit);
    if(metres<10200.){
      vec3 line=(unproject*vec4(at*2.-1.,1.,1.)).xyz;
      vec3 p=viewToPort[3].xyz+mat3(viewToPort)*line*(metres/max(.001,-line.z));
@@ -283,6 +285,11 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
     yardFlux,
     distanceMap: { value: null },
     veil: { value: null },
+    lamp4: { value: null },
+    lamp8: { value: null },
+    lamp16: { value: null },
+    lamp32: { value: null },
+    lensWeights: { value: new T.Vector4() },
     contact: { value: null },
     turbulence: { value: turbulence },
     unproject: { value: new T.Matrix4() },
@@ -310,6 +317,17 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
   shade.add(horizon)
   scene.add(material)
   layer.add(transfer)
+  // A half-size light buffer followed by four progressively wider
+  // lobes. sRGB attachments preserve dim tails in 8 bits and decode
+  // before bilinear filtering. No float framebuffer extension needed.
+  const bank = { value: null }
+  const extract = sheet(geo, u, brightLamps)
+  const blur = sheet(geo, { bank }, spreadLamps)
+  const lamps = [null, u.lamp4, u.lamp8, u.lamp16, u.lamp32].map((output) => {
+    const pass = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, colorSpace: T.SRGBColorSpace })
+    if (output) output.value = pass.texture
+    return pass
+  })
   let frame, veil, contact
   function resize(w, h, fine) {
     if (!frame || frame.width !== w || frame.height !== h) {
@@ -331,6 +349,15 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
         format: attrs.alpha ? T.RGBAFormat : T.RGBFormat,
         depthTexture,
       })
+      let x = w, y = h
+      for (const pass of lamps) {
+        x = Math.ceil(x / 2)
+        y = Math.ceil(y / 2)
+        pass.setSize(x, y)
+      }
+      // Shift weight toward the wider lobes as pixel density rises.
+      const scale = T.MathUtils.smoothstep(h, 512, 1936)
+      u.lensWeights.value.set(.35 - .24 * scale, .34 - .16 * scale, .21 + .12 * scale, .10 + .28 * scale)
       u.screen.value = frame.texture
       u.distanceMap.value = depthTexture
     }
@@ -392,6 +419,11 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
         renderer.setRenderTarget(frame)
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
         gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+        for (let i = 0; i < lamps.length; i++) {
+          renderer.setRenderTarget(lamps[i])
+          if (i) bank.value = lamps[i - 1].texture
+          renderer.render(i ? blur : extract, cam)
+        }
         renderer.setRenderTarget(contact)
         renderer.render(shade, cam)
         renderer.setRenderTarget(veil)
@@ -403,6 +435,9 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
       }
     },
     dispose() {
+      for (const pass of lamps) pass.dispose()
+      extract.material.dispose()
+      blur.material.dispose()
       geo.dispose()
       material.material.dispose()
       horizon.material.dispose()

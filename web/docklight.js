@@ -24,7 +24,7 @@ export function floodlights(marks, installed, carriers) {
   // Compact smooth radial kernel for diffuse work lamps. Blend in
   // linear light. Saturate softly so that crowded deck windows keep
   // their colour and solitary lamps do not disappear at the next pier.
-  function add(x, y, z, r, c, power) {
+  function add(x, y, z, r, c, power, warning = false) {
     x = (x + offset[0]) / spacing - 0.5
     y = (y + offset[1]) / spacing - 0.5
     z = (z + offset[2]) / spacing - 0.5
@@ -38,8 +38,8 @@ export function floodlights(marks, installed, carriers) {
     const fall = 1 / (r * r)
     const warm = c.r >= c.b
     const red = power * (warm ? 1 : 0.23),
-      green = power * (warm ? 0.383 : 0.588),
-      blue = power * (warm ? 0.102 : 1)
+      green = power * (warning ? .063 : warm ? .383 : .588),
+      blue = power * (warning ? .018 : warm ? .102 : 1)
     for (let k = near; k <= far; k++) {
       const dz = (k - z) * (k - z)
       for (let j = lo; j <= hi; j++) {
@@ -57,8 +57,9 @@ export function floodlights(marks, installed, carriers) {
       }
     }
   }
-  for (const { at, color, size } of marks) {
-    add(at.x, at.y, at.z, 142 + Math.min(size, 90) * 2.85, color, 27 + size * 0.47)
+  for (const { at, color, size, warning } of marks) {
+    if (warning) add(at.x, at.y, at.z, 158, color, 71, true)
+    else add(at.x, at.y, at.z, 142 + Math.min(size, 90) * 2.85, color, 27 + size * .47)
   }
   const color = new T.Color()
   for (const { matrix, c } of installed) {

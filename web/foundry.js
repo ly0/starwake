@@ -149,8 +149,8 @@ export function assembleTerminal(plan, material) {
       new T.Quaternion().setFromUnitVectors(yAxis, u.normalize()),
     )
   }
-  function flare(x, y, z, c, size = 58) {
-    marks.push({ at: new T.Vector3(x, y, z).applyMatrix4(cell.matrix), color: new T.Color(c), size })
+  function flare(x, y, z, c, size = 58, warning = false) {
+    marks.push({ at: new T.Vector3(x, y, z).applyMatrix4(cell.matrix), color: new T.Color(c), size, warning })
   }
   function ring(c, r, y, h, kind = 'drum', style = 0) {
     put(kind, c, 0, y, 0, r * 2, h, r * 2, style)

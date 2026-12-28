@@ -2,7 +2,7 @@
 // passage of a coach under the platform lamps stay in the yard frame.
 import * as T from 'three'
 import { patinaPrint, portHaze } from './foundrypaint.js'
-import { shadePrint } from './yardshade.js'
+import { glassPrint, shadePrint } from './yardshade.js'
 import { yardLight } from './docklight.js'
 import { shiftRooms } from './shiftroom.js'
 import { alloyStock, reliefPrint } from './surfacestock.js'
@@ -242,7 +242,8 @@ const lighting = `
     vec3 interior=bayInterior(point,slope,radius,variant,clamp(log2(max(.1,width*41.)),0.,3.));
     vec3 back=mix(vec3(.103),interior,swCrew.x);
     float empty=1.-smoothstep(.14,.36,variant.x);
-    vec3 reflection=sky*(.641+fresnel*1.73)+ambient*.21;
+    vec3 mirror=portMirror(millPoint,facing,localNormal*ray,sky);
+    vec3 reflection=mirror*(.759+fresnel*1.91)+ambient*.21;
     outgoingLight=reflection*(.43+.46*open)+back*tone*(car?2.73:1.96)*working*activeLoad*(1.-.89*fresnel);
     outgoingLight+=tone*working*(.012+.037*empty)*activeLoad;
   }
@@ -341,14 +342,14 @@ export function ringwayPaint(shared) {
   mat.addEventListener('dispose', () => swSigns.value.dispose())
   const deck = lightwell(mat, new URL('./media/platform.bin', import.meta.url))
   mat.name = 'A-01 / Transfer decks'
-  mat.customProgramCacheKey = () => 'ringway-v1'
+  mat.customProgramCacheKey = () => 'ringway-v2'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, alloy, deck.uniforms, { swSigns, swLead: { value: lead } })
     s.vertexShader =
       'attribute vec2 lightUV;\nattribute vec2 plate;\n' + vary +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + mount)
     s.fragmentShader =
-      vary + reliefPrint + patinaPrint + shadePrint + yardLight + shiftRooms + stock +
+      vary + reliefPrint + patinaPrint + shadePrint + yardLight + glassPrint + shiftRooms + stock +
       s.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + skin)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;')

@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
 import { surfaceStock, surfacePrint } from './surfacestock.js'
-import { shadePrint } from './yardshade.js'
+import { glassPrint, shadePrint } from './yardshade.js'
 import { apronLamps, shiftCladding, shiftRooms } from './shiftroom.js'
 import { yardLight } from './docklight.js'
 
@@ -102,7 +102,7 @@ export function foundryPaint(showers) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v6'
+  mat.customProgramCacheKey = () => 'kiln-jacket-v7'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -186,6 +186,7 @@ export function foundryPaint(showers) {
       ${surfacePrint}
       ${shadePrint}
       ${patinaPrint}
+      ${glassPrint}
       ${shiftRooms}
       uniform sampler2D swTower;
       uniform vec4 portRain;
@@ -679,13 +680,11 @@ export function foundryPaint(showers) {
       outgoingLight+=bayLamp*windows*(.42+.58*millLoad);
       if(glazing>.003) {
         vec3 sky=localNormal*skyRay;
-        float opposite=portVisibility(millPoint+sky*149.,sky);
-        vec3 dock=yardIrradiance(millPoint+sky*243.);
         float coat=.038+.42*fresnel;
         vec3 tint=mix(vec3(.31,.56,.686),vec3(.881,.712,.612),horizonGlint);
-        vec3 glaze=tint*opposite*skyTint*blueHour*(.11+.71*smoothstep(-.17,.36,skyRay.y));
-        glaze+=(.86+.57*wetDock)*dock;
-        outgoingLight+=glazing*coat*glaze;
+        vec3 glaze=tint*skyTint*blueHour*(.11+.71*smoothstep(-.17,.36,skyRay.y));
+        vec3 echo=portMirror(millPoint,localNormal*worldN,sky,glaze);
+        outgoingLight+=glazing*coat*echo*(.86+.57*wetDock);
       }
       outgoingLight+=roomLight+wetSill+warningLight;
       // Seventeen upward reflectors under the stencil. Their cones

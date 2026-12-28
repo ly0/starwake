@@ -1321,6 +1321,16 @@
    "title": "鲸灯搜救 · 三舰协同",
    "w": 1760
   },
+  "docs/yardglare-508.mp4": {
+   "bytes": 1344765975,
+   "duration": 172,
+   "file": "yardglare-508.mp4",
+   "h": 1944,
+   "release": "v0.508.0",
+   "sha256": "cbf532dace149d6f857ab7f0d17227dc29668eaceb805a0f4d16da1a45b9fdea",
+   "title": "暮色穿塔",
+   "w": 3456
+  },
   "docs/zenith.mp4": {
    "bytes": 45526037,
    "duration": 69.57,

@@ -278,6 +278,14 @@ export function headworks({ box, bar, pipe, pod, put, flare }) {
           box(dark, q, y + 14, r, w * 0.153, 36, d * 0.193, 1)
           box(ice, q, y + 7, r + sz * d * 0.099, w * 0.066, 3, 4, 2)
           flare(q, y + 7, r + sz * d * 0.103, ice, 75)
+          // Steady red obstruction lights on the two high collars.
+          // Sit the lens in the outboard end of the existing housing.
+          if (y === elbows || y === waist) {
+            const x = q + sx * (.0765 * w + .83)
+            const z = r + sz * .064 * d
+            box(0xff4122, x, y + 17, z, 4, 4.61, 6.77, 2)
+            flare(x + sx * 2.12, y + 17, z, 0xff4122, 48, true)
+          }
         }
       }
     for (const [u, y] of stations.slice(1)) {

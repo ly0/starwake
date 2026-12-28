@@ -73,9 +73,11 @@ function beacons(marks) {
       1,
     ),
   )
+  geo.setAttribute('guardLight', new T.Float32BufferAttribute(marks.map((m) => m.warning ? 1 : 0), 1))
   const sun = { value: 1 }
+  const height = { value: 1080 }
   const mat = new T.ShaderMaterial({
-    uniforms: { sun },
+    uniforms: { sun, height },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
@@ -83,29 +85,46 @@ function beacons(marks) {
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec3 tint;
-      attribute float radius;
+      attribute float radius,guardLight;
+      uniform float height;
       varying vec3 lamp;
+      varying vec2 aperture;
       void main(){
         vec4 v=modelViewMatrix*vec4(position,1.);
         float d=length(v.xyz);
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(470.*radius*projectionMatrix[1][1]/max(d,20.),4.,116.);
-        lamp=tint*(1.-smoothstep(1400.,6800.,d));
+        float span=.5*height*radius*projectionMatrix[1][1]/max(20.,-v.z);
+        gl_PointSize=clamp(span,6.,146.);
+        // Stabilise the luminous core when it is smaller than one
+        // pixel. Use a finite halo and let the depth test hide it.
+        float core=max(.058,(1.87+.73*guardLight)/gl_PointSize);
+        aperture=vec2(1./(core*core),guardLight);
+        float range=1.-smoothstep(1470.+1630.*guardLight,6800.+1520.*guardLight,d);
+        lamp=tint*range;
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `
       #include <common>
       #include <logdepthbuf_pars_fragment>
       varying vec3 lamp;
+      varying vec2 aperture;
       uniform float sun;
       void main(){
         #include <logdepthbuf_fragment>
         vec2 p=gl_PointCoord*2.-1.;
-        float falloff=exp(-4.*dot(p,p));
-        gl_FragColor=vec4(lamp,(.27-.14*sun)*falloff+exp(-138.*dot(p,p)));
+        float q=dot(p,p);
+        float halo=exp(-6.1*q)*(1.-smoothstep(.69,1.,q));
+        float wick=exp(-aperture.x*q);
+        float dim=.27-.148*sun+.104*aperture.y;
+        vec3 lens=mix(lamp,sqrt(lamp),wick*aperture.y*.27);
+        gl_FragColor=vec4(lens,dim*halo+(1.23+.417*aperture.y)*wick);
       }`,
   })
   const mesh = new T.Points(geo, mat)
+  mesh.name = 'A-01 / port beacons'
+  mesh.onBeforeRender = (renderer) => {
+    height.value = renderer.getContext().drawingBufferHeight
+  }
   return {
     mesh,
     sun,
