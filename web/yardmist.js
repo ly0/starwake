@@ -2,6 +2,7 @@
 // single scattering is guided back to full resolution by the unmodified
 // logarithmic surface; never mix sky or a shaft into the cockpit glass.
 import * as T from 'three'
+import { yardContact, readContact } from './yardcontact.js'
 import { yardLight } from './docklight.js'
 
 const vertexShader = `
@@ -60,12 +61,13 @@ const mist = `
    vapourLight+=vec3(.78,.232,.048)*millFire*exp(-max(y,0.)*.0097);
    return vec4(gas*warm*1.32+air*vapourLight,air+gas);
  }
- float mistCell(vec3 p){
+ float mistCell(vec3 p,out float bank){
    // Scale in metres, advect in the terminal tangent. The smaller
    // billows move upward, not with a head turn or a change of zoom.
    vec3 t=p*vec3(.000057,.000142,.000061);
    t+=vec3(-.00106,-.00037,.00031)*seconds;
    float n=texture(turbulence,t).r;
+   bank=n;
    n+=.51*texture(turbulence,2.74*t+vec3(0.,-.00041*seconds,.43)).r;
    n+=.206*texture(turbulence,9.14*t-.38).r;
    return smoothstep(.41,1.287,n);
@@ -81,8 +83,14 @@ const mist = `
    vec3 eye=viewToPort[3].xyz;
    float facing=clamp(dot(ray,keyDir),0.,1.);
    float phase=.184+.179*pow(facing,4.)+.498*pow(facing,19.);
-   vec3 sky=vec3(.25,.411,.637)*(.013+.146*millSun);
-   vec3 direct=vec3(1.,.926,.817)*phase*(.16+.85*millSun)*hillDay;
+   float spread=pow(facing,9.);
+   // At the bottom of the crossing most indirect light comes from
+   // outside the plant. The horizon is warm, the occluded sea haze cool.
+   float gilded=(1.-smoothstep(.019,.389,keyDir.y))*smoothstep(-.198,.0,keyDir.y);
+   float lightWind=.68+.32*millSun;
+   vec3 sky=mix(vec3(.236,.426,.68),vec3(.196,.334,.568),gilded)*(.006+.174*millSun);
+   vec3 sunlight=mix(vec3(1.,.941,.839),vec3(1.1,.628,.334),gilded);
+   vec3 direct=sunlight*phase*(.149+1.036*millSun)*hillDay;
    // Nonuniform midpoints preserve near-ground wakes at long ranges.
    float through=1.;
    vec3 glow=vec3(0.);
@@ -100,17 +108,52 @@ const mist = `
      vec3 p=eye+ray*t;
      float r=length(p.xz+vec2(0.,3260.));
      if(p.y>5900.||r>9260.)continue;
-     float breeze=mistCell(p);
+     float bulkAir;
+     float breeze=mistCell(p,bulkAir);
      float marine=exp(-.0028*max(0.,p.y));
      float haze=exp(-abs(p.y-173.-176.*(breeze-.5))*.0056);
      float cirrus=exp(-abs(p.y-1710.+377.*(breeze-.5))*.0041);
      float high=exp(-abs(p.y-3990.+620.*(breeze-.5))*.0023);
      float plant=1.-smoothstep(2400.,9260.,r);
      float rolls=breeze*breeze;
-     float air=(.000017+.000036*marine+(.00041*haze+.00096*cirrus+.00147*high)*rolls*rolls);
-     float atten=1.-exp(-lengthStep*air*vapour*plant*smoothstep(0.,370.,t));
+     float capped=1.-smoothstep(1800.,4120.,r);
+     float curtain=exp(-abs(p.y-417.-210.*(breeze-.47))*.0086);
+     float wake=exp(-abs(p.y-1276.-359.*(breeze-.5))*.0086);
+     float mixing=.61*smoothstep(.23,.72,breeze)+.39*rolls;
+     float air=.000015+.000058*marine+.000012*capped;
+     air+=.000416*haze*mixing+.00074*cirrus*rolls+.00104*high*rolls;
+     air+=capped*(.000421*curtain+.000269*wake)*mixing*lightWind;
+     // Patchy advection fog over the outer service roads. A moist
+     // updraft by the stack feeds the upper deck, with a much thinner
+     // layer over the bridge. Keep the travelled openings clear nearby.
+     float profile=p.y-1634.-259.*(bulkAir-.51);
+     float lower=p.y-211.-131.*(bulkAir-.47);
+     float lofty=p.y-4193.+667.*(bulkAir-.58);
+     float softness=lengthStep*abs(ray.y);
+     vec3 halfSpan=sqrt(vec3(89.*89.,164.*164.,191.*191.)+.174*softness*softness);
+     vec3 vertical=vec3(lower,profile,lofty)/halfSpan;
+     vec3 layers=exp2(-vertical*vertical)*vec3(89.,164.,191.)/halfSpan;
+     float structure=bulkAir*.65+breeze*.35;
+     float lift=smoothstep(.443,.834,structure);
+     float skirt=smoothstep(541.,1622.,r);
+     // Filter the vertical field over the ray step. A bank viewed
+     // from above should keep its mass when it drops below one sample.
+     float extra=dot(layers,vec3(.00112,.0036,.00431))*lift*(.129+.871*skirt);
+     // In clear mid-day light keep the near face readable even with
+     // the sun behind it. The outer gantries are still in the bank.
+     extra*=(.71+.29*millLoad)*mix(.72+.28*gilded,1.,smoothstep(625.,2360.,t));
+     float atten=1.-exp(-lengthStep*(air+extra)*vapour*plant*smoothstep(72.,575.,t));
      float light=lightAt(v*t);
-     vec3 incoming=sky*(.76+.28*breeze)+direct*light;
+     float low=.43+.43*max(0.,ray.y);
+     vec3 incoming=sky*(.67+.351*breeze+.12*low)+direct*light;
+     incoming+=vec3(.219,.341,.531)*gilded*millSun*.131*(1.-light);
+     float cloudFraction=extra/max(.000001,air+extra);
+     float grey=.51+.49*light;
+     float lip=1.-.81*smoothstep(.492,.88,structure);
+     float depthLight=light*lip;
+     vec3 silver=sunlight*(depthLight*.397+light*spread*.701)*millSun*hillDay;
+     vec3 reflected=vec3(.227,.329,.471)*(.061+.373*millSun);
+     incoming+=cloudFraction*(silver+reflected*grey);
      vec3 halo=yardIrradiance(p);
      incoming+=halo*(.19+1.76*(1.-millSun));
      float pool=texture(yardFlux,yardUV(p)).a;
@@ -144,10 +187,12 @@ const finish = `
  uniform mat4 unproject,viewToPort;
  ${yardLight}
  uniform float eyeLog,amount,millSun;
+ ${readContact}
  float portEnergy(vec3 c){return dot(c,vec3(.228,.69,.082));}
  void main(){
    vec3 source=texture(screen,at).rgb;
    float z=texture(distanceMap,at).r;
+   float gradient=clamp(fwidth(z),.000071,.0017);
    float metres=exp2(z*eyeLog)-1.;
    if(metres<7.){gl_FragColor=vec4(source,1.);return;}
    // Bilateral upsample. Exact surface depth also protects antenna tips
@@ -182,7 +227,16 @@ const finish = `
      bloom+=t*t*smoothstep(.62,.98,portEnergy(t));
      stepDir=mat2(.7071,.7071,-.7071,.7071)*stepDir;
    }
-   vec3 filtered=source*source*(1.-.052*ao);
+   float gap=localCavity(at,z,gradient);
+   float shield=exp2(-gap*3.9);
+   vec3 ambient=mix(vec3(.13,.16,.22),vec3(1.),shield);
+   ambient=mix(ambient,vec3(1.),smoothstep(.48,.92,portEnergy(source)));
+   float e=portEnergy(source);
+   float day=smoothstep(.07,.65,millSun);
+   float dark=1.-smoothstep(.097,.61,e);
+   vec3 diffuse=source*source*ambient*(1.-.038*ao);
+   vec3 filtered=diffuse*mix(vec3(.919,1.018,1.146),vec3(1.),1.-dark);
+   filtered+=vec3(.0016,.003,.0056)*dark*day;
    vec3 lit=filtered*fog.a+fog.rgb*fog.rgb;
    lit+=bloom*(.012+.054*(1.-millSun));
    if(metres<10200.){
@@ -198,9 +252,11 @@ const finish = `
    // An achromatic toe keeps rivet seams readable at low sun. Keep
    // beacon colours and reduce only the broad daylight saturation.
    vec3 c=sqrt(max(vec3(0.),lit));
-   c=mix(c,vec3(portEnergy(c)),millSun*.143);
-   c=clamp(c*1.189-.078,0.,1.);
-   c+=vec3(-.008,.001,.019)*(1.-smoothstep(.06,.56,portEnergy(c)));
+   c=mix(c,vec3(portEnergy(c)),.066+millSun*.091);
+   vec3 toe=clamp(c*1.193-.068,0.,1.);
+   c=mix(toe,c*(.841+.101*day),.491*(1.-smoothstep(.07,.421,e)));
+   c+=vec3(-.012,.002,.023)*(1.-smoothstep(.091,.474,portEnergy(c)));
+   c+=vec3(.016,.011,-.003)*smoothstep(.53,.872,e);
    gl_FragColor=vec4(mix(source,c,amount*smoothstep(7.,34.,metres)),1.);
  }
 `
@@ -227,6 +283,7 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
     yardFlux,
     distanceMap: { value: null },
     veil: { value: null },
+    contact: { value: null },
     turbulence: { value: turbulence },
     unproject: { value: new T.Matrix4() },
     viewToPort: { value: new T.Matrix4() },
@@ -244,13 +301,16 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
-  const scene = new T.Scene(),
+  const shade = new T.Scene(),
+    scene = new T.Scene(),
     layer = new T.Scene()
-  const material = sheet(geo, u, mist),
+  const horizon = sheet(geo, u, yardContact),
+    material = sheet(geo, u, mist),
     transfer = sheet(geo, u, finish)
+  shade.add(horizon)
   scene.add(material)
   layer.add(transfer)
-  let frame, veil
+  let frame, veil, contact
   function resize(w, h, fine) {
     if (!frame || frame.width !== w || frame.height !== h) {
       frame?.dispose()
@@ -273,6 +333,14 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
       })
       u.screen.value = frame.texture
       u.distanceMap.value = depthTexture
+    }
+    const ratio = Math.min(0.5, Math.sqrt((fine ? 760000 : 450000) / (w * h)))
+    const width = Math.max(1, Math.round(w * ratio)),
+      height = Math.max(1, Math.round(h * ratio))
+    if (!contact || width !== contact.width || height !== contact.height) {
+      contact?.dispose()
+      contact = new T.WebGLRenderTarget(width, height, { depthBuffer: false })
+      u.contact.value = contact.texture
     }
     const k = Math.min(0.5, Math.sqrt((fine ? 170000 : 88000) / (w * h)))
     const a = Math.max(1, Math.round(w * k)),
@@ -324,6 +392,8 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
         renderer.setRenderTarget(frame)
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
         gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+        renderer.setRenderTarget(contact)
+        renderer.render(shade, cam)
         renderer.setRenderTarget(veil)
         renderer.render(scene, cam)
         renderer.setRenderTarget(null)
@@ -335,6 +405,8 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
     dispose() {
       geo.dispose()
       material.material.dispose()
+      horizon.material.dispose()
+      contact?.dispose()
       transfer.material.dispose()
       veil?.dispose()
       frame?.dispose()

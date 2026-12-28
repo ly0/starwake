@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>机库门里的夜班</h2><p>从机腹镜头看牵引车、箱门锁杆和梁上的吊钩。</p></div>${linkArrow(guide('freightbay-487'),'去看机库的夜班')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从检修廊飞到主缆下</h2><p>从一扇人员门看出整面桥台有多高，再沿着环梁爬到塔顶。</p></div>${linkArrow(guide('hardfacing-488'),'对照桥台和塔顶')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

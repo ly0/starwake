@@ -69,9 +69,7 @@ function checkClearance() {
       center,
     } = parent
     accepted = (p) =>
-      Math.abs(p.x) <= w * 0.5 + 0.001 &&
-      Math.abs(p.z) <= d * 0.5 + 0.001 &&
-      Math.abs(p.y) <= h * 0.5 + 0.001
+      Math.abs(p.x) <= w * 0.5 + 0.001 && Math.abs(p.z) <= d * 0.5 + 0.001 && Math.abs(p.y) <= h * 0.5 + 0.001
     if (kind === 'silo') fit.corners(w, d, h / 2, center[1] + h / 2)
     if (kind === 'span') fit.track(w, h, d, Math.ceil(w / 155))
     if (['head', 'bell', 'drum', 'crown'].includes(kind)) {
@@ -150,8 +148,11 @@ await game(
       const grid = feed.portMask.value
       const cells = grid.image.data
       const tower = feed.swTower.value
+      const relief = feed.hullTile.value
+      const salt = feed.oxidation.value
+      const widths = [tower, relief, salt].map((map) => map.image.width)
       let disposed = 0
-      for (const map of [tower, grid]) map.addEventListener('dispose', () => disposed++)
+      for (const map of [tower, relief, salt, grid]) map.addEventListener('dispose', () => disposed++)
       let filled = 0
       for (const byte of cells) if (byte > 127) filled++
       const original = render()
@@ -175,6 +176,12 @@ await game(
       feed.swLevels.value.x = 0
       const shafts = count(render())
       feed.swLevels.value.x = 1
+      feed.swLevels.value.y = 0
+      const jacket = count(render())
+      feed.swLevels.value.y = 1
+      feed.swLevels.value.z = 0
+      const brine = count(render())
+      feed.swLevels.value.z = 1
       feed.portMask.value = null
       const shade = count(render())
       feed.portMask.value = grid
@@ -225,23 +232,28 @@ await game(
         wet,
         repeat,
         shafts,
+        widths,
+        jacket,
+        brine,
         shade,
         clean,
         covered,
         coarse,
         trim,
         disposed,
-        closed: tower.image.width,
+        closed: tower.image.width + relief.image.width + salt.image.width,
         held: gl.info.memory.textures,
       }
     }, plan)
     console.log('Pier finishes', result)
-    assert(result.ready.length === 4 && result.ready.every(Boolean))
+    assert(result.ready.length === 6 && result.ready.every(Boolean))
+    assert.deepEqual(result.widths, [1254, 2048, 1254])
+    assert(result.jacket > 10000 && result.brine > 5000)
     assert(result.filled > 360000 && result.filled < 620000)
     assert(result.wet > 14000 && result.shafts > 4300 && result.shade > 2800)
     assert(result.repeat < 32 && result.clean < 32)
     assert(result.coarse === 272 * 160 && result.covered > 1024 && result.trim < 32)
-    assert(result.disposed === 2 && !result.closed && !result.held)
+    assert(result.disposed === 4 && !result.closed && !result.held)
     console.log('PASS structure light, surface separation, rain and teardown')
   },
   { states: [{ Sector: 1, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },

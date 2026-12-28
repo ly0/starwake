@@ -9,7 +9,11 @@ const sources = [
   new URL('./media/yards/caisson.webp', import.meta.url),
   new URL('./media/yards/manifold.webp', import.meta.url),
 ]
-const tower = [new URL('./media/yards/risers.webp', import.meta.url)]
+const tower = [
+  new URL('./media/yards/risers.webp', import.meta.url),
+  new URL('./media/yards/jacket.webp', import.meta.url),
+  new URL('./media/yards/brine.webp', import.meta.url),
+]
 const blanket = [
   new URL('./media/yards/shielding.webp', import.meta.url),
   new URL('./media/yards/belly.webp', import.meta.url),
@@ -37,7 +41,13 @@ function openStock(urls) {
       swRecess: { value: sheets[2] },
       swFinish: { value: flags },
     }
-  else if (urls === tower) batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
+  else if (urls === tower)
+    batch.uniforms = {
+      swTower: { value: sheets[0] },
+      hullTile: { value: sheets[1] },
+      oxidation: { value: sheets[2] },
+      swLevels: { value: flags },
+    }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
   else if (urls === trim || urls === timber) batch.uniforms = { texture: sheets[0], flags }
@@ -52,7 +62,8 @@ function openStock(urls) {
             colorSpaceConversion: 'none',
             premultiplyAlpha: 'none',
           })
-          if (image.width !== 1254 || image.height !== 1254) {
+          const size = url === tower[1] ? 2048 : 1254
+          if (image.width !== size || image.height !== size) {
             image.close()
             throw Error('Invalid surface stock')
           }

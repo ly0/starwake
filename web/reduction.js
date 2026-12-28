@@ -6,7 +6,7 @@ import { ironBatch, ironStock, paintIron } from './ironstock.js'
 import { surfacePrint } from './surfacestock.js'
 import { shadePrint } from './yardshade.js'
 import { yardLight } from './docklight.js'
-import { portHaze } from './foundrypaint.js'
+import { patinaPrint, portHaze } from './foundrypaint.js'
 
 const casting = new URL('./media/forge.bin', import.meta.url)
 export function furnacePose([x, y, z]) {
@@ -41,7 +41,7 @@ function anneal(shader, shared) {
   shader.fragmentShader =
     data +
     `
-    uniform sampler2D hullTile,oxidation;
+    uniform sampler2D hullTile;
     uniform float millLoad,millFire,millSun;
     uniform vec3 keyDir;
     uniform mat3 localNormal;
@@ -49,7 +49,7 @@ function anneal(shader, shared) {
     ${surfacePrint}
     ${shadePrint}
     uniform sampler2D swTower;
-    uniform vec3 swLevels;
+    ${patinaPrint}
     uniform vec4 portRain;
   ` +
     shader.fragmentShader
@@ -63,21 +63,34 @@ function anneal(shader, shared) {
       vec3 scale=abs(yardNormal);
       // Sheet joints, service lines and mineral run-off in actual metres.
       vec2 sheet=(scale.y>.735?yardPoint.xz:vec2(scale.x>scale.z?yardPoint.z:yardPoint.x,yardPoint.y));
-      vec3 plates=texture2D(hullTile,sheet/118.).rgb;
-      vec3 fine=texture2D(hullTile,sheet/39.).rgb;
-      vec3 worn=texture2D(oxidation,sheet/vec2(128.,312.)).rgb;
+      // The plate library stores a signed normal in RG and relief in
+      // alpha. Use the moulded occlusion for paint, never as a light.
+      vec2 course=sheet/vec2(81.92,163.84);
+      vec2 pass=vec2(.495,.994);
+      vec4 plates=mix(vec4(.5,.5,.709,.892),textureGrad(hullTile,
+        fract(course)*pass+vec2(.002,.003),dFdx(course)*pass,dFdy(course)*pass),swLevels.y);
+      vec3 fine=marinePaint(sheet/19.);
+      float seam=1.-smoothstep(.247,.609,plates.b);
+      vec3 worn=portPatina(sheet);
       float fade=clamp((1260.-yardPoint.y)/752.,.0,1.);
       float soot=smoothstep(968.,996.,rawIron.z)*(1.-smoothstep(164.,211.,radius));
       vec3 oxide=mix(vec3(.88,.72,.57),vec3(.97,1.,1.05),worn.g);
       diffuseColor.rgb*=mix(vec3(1.),oxide,.6*fade);
       float salt=clamp(.44*plates.b+.28*worn.r+.37*fine.b,.0,1.);
-      float sheen=(.33+plates.r*.99)*(.441+fine.r*.796)*(.71+.44*salt);
-      float streak=texture2D(oxidation,sheet/vec2(41.,182.)).r;
+      float sheen=(.39+plates.b*.975)*(.71+fine.r*.55)*(.77+.44*salt);
+      float streak=clamp(.73*worn.r+.24*worn.g+.426*worn.b,.0,1.);
       float chalk=clamp(.6*streak+.57*worn.g-.102,.0,1.);
       diffuseColor.rgb*=sheen*(1.-soot*.57)*mix(vec3(1.16),vec3(.66,.51,.37),chalk);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.81,.46,.23),.77*worn.b);
       diffuseColor.rgb*=.27+.85*opening;
       float studio=clamp((rawIron.z-135.)/38.,0.,1.)*(1.-smoothstep(928.,983.,rawIron.z));
-      float windows=smoothstep(.27,.57,plates.g-.10*plates.r)*studio*step(.09,abs(yardNormal.y-1.));
+      vec2 panes=sheet/vec2(5.1,4.3);
+      vec2 pitch=fwidth(panes);
+      vec2 strip=1.-smoothstep(vec2(.389,.129),vec2(.415,.179)+pitch*.35,abs(fract(panes)-.5));
+      float block=fract(sin(dot(floor(panes*vec2(.29,1.)),vec2(5.4131,2.676)))*1752.387);
+      float shelter=smoothstep(.64,.78,block)*(1.-smoothstep(.151,.68,pitch.y));
+      float windows=strip.x*strip.y*studio*shelter*(1.-seam);
+      windows*=(1.-smoothstep(.27,.331,abs(yardNormal.y)));
       float grit=smoothstep(.2,.81,streak+.15*plates.b);
       windows*=smoothstep(.25,.66,worn.g+.23*fine.b)*step(.28,opening);
       diffuseColor.rgb*=1.+.15*fade;
@@ -106,14 +119,15 @@ function anneal(shader, shared) {
       hull*=mix(vec3(.759,.764,.791),vec3(1.17,.98,.866),smoothstep(.023,.164,alloy.r));
       hull*=1.-.34*film;
       diffuseColor.rgb=mix(diffuseColor.rgb,hull,exterior);
-      float relief=(.166*pits+.46*pipeRun*openBay+.59*wellside*steelDoor)*exterior;
+      float relief=(.132*pits+.46*pipeRun*openBay+.59*wellside*steelDoor+
+        .921*(plates.w-.9)*(1.-wellside)*(1.-worked))*exterior;
     `,
       )
       .replace(
         '#include <lights_physical_fragment>',
         `
       normal=sheetRelief(normal,-vViewPosition,relief);
-      roughnessFactor=clamp(roughnessFactor+exterior*(.071-.52*pits-.241*wellside-.266*film),.143,.858);
+      roughnessFactor=clamp(roughnessFactor+exterior*(.071+.116*worn.b-.52*pits-.241*wellside-.266*film),.143,.858);
       #include <lights_physical_fragment>
         `,
       )
@@ -146,7 +160,7 @@ function anneal(shader, shared) {
       outgoingLight=mix(outgoingLight,outgoingLight*(.379+.621*portOpen),exterior);
       outgoingLight+=(fill+reflection+ambient*portOpen)*opening;
       vec3 led=mix(vec3(.31,.67,1.),vec3(.985,.571,.21),grit);
-      outgoingLight+=led*windows*(.10+millLoad*.646)*(1.-.52*millSun);
+      outgoingLight+=led*windows*(.17+millLoad*.76)*(1.-.518*millSun)*exterior;
       float grille=smoothstep(.063,.228,armour.r)*step(armour.g*2.4,armour.r)*step(armour.b*3.,armour.r);
       outgoingLight+=grille*vec3(.687,.17,.044)*millFire*step(.0,rawIron.z-176.)*(1.-worked);
       #include <opaque_fragment>

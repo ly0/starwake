@@ -10,7 +10,22 @@ import { unpackCastings } from './castingstock.js'
 const limits = { clevis: 16, trestle: 26, riser: 21, shoe: 42, tender: 22 }
 export const readCastings = (data) => unpackCastings(data, limits)
 
-let request
+// These precision parts sit on the large carriers. Losing the file or
+// leaving the port during decoding must not hide the structural span.
+const saddles = { strap: 28, ferrule: 16, arrestor: 34, walk: 8, cradle: 16, bearing: 12, collet: 20 }
+export const readSaddles = (data) => unpackCastings(data, saddles)
+
+let request, fastenings
+function pressShop() {
+  fastenings ??= modelRequest(new URL('./media/saddles.bin', import.meta.url), async (r) =>
+    readSaddles(await r.arrayBuffer()),
+  ).catch((err) => {
+    fastenings = undefined
+    throw err
+  })
+  return fastenings
+}
+
 function stockroom() {
   request ??= modelRequest(new URL('./media/castings.bin', import.meta.url), async (r) =>
     readCastings(await r.arrayBuffer()),
@@ -25,7 +40,7 @@ function stockroom() {
 // separate transform for the high girder, the compression clevis and
 // the inward-facing run of service lifts.
 export function castingSeats(plan) {
-  const slots = Object.fromEntries(Object.keys(limits).map((k) => [k, []]))
+  const slots = Object.fromEntries(Object.keys({ ...limits, ...saddles }).map((k) => [k, []]))
   const cell = new T.Object3D(),
     local = new T.Object3D()
   function fit(name, x, y, z, sx = 1, sy = sx, sz = sx, a = 0, b = 0, c = 0) {
@@ -45,11 +60,31 @@ export function castingSeats(plan) {
     cell.position.fromArray(center)
     cell.rotation.set(0, turn, lean, 'YZX')
     cell.updateMatrix()
-    if (kind === 'span') {
+    if (kind === 'head') {
+      for (let i = 0; i < 12; i++)
+        fit('bearing', 0, h * 0.4475 + 6.72, 0, 1, 1, 1, (i * Math.PI) / 6, -Math.PI / 2)
+    }
+    if (kind === 'lift') {
+      for (let i = 0; i < 20; i++)
+        fit('collet', 0, h * (i / 20 - 0.485), 0, 1, 1, 1, (i * Math.PI) / 16, -Math.PI / 2)
+    } else if (kind === 'span') {
       const n = Math.ceil(w / 155),
         step = w / n
-      for (let i = 0; i < n; i++)
-        fit('trestle', step * (i + 0.5 - n / 2), 0, 0, step / 146, h / 154, d / 171)
+      for (let i = 0; i < n; i++) {
+        const x = step * (i + 0.5 - n / 2)
+        fit('trestle', x, 0, 0, step / 146, h / 154, d / 171)
+        for (const s of [-1, 1])
+          fit(
+            'strap',
+            x,
+            (36 * h) / 154,
+            (s * 81.1 * d) / 171,
+            step / 146,
+            h / 154,
+            d / 171,
+            s > 0 ? 0 : Math.PI,
+          )
+      }
     } else if (kind === 'shore' || kind === 'fin' || kind === 'rail') {
       for (const s of [-1, 1]) {
         const a = s === 1 ? 0 : Math.PI
@@ -63,12 +98,43 @@ export function castingSeats(plan) {
     } else if (['silo', 'mill', 'foot', 'anchor', 'abutment', 'gantry'].includes(kind)) {
       for (const s of [-1, 1]) {
         const a = s === 1 ? 0 : Math.PI
+        if (kind === 'silo') {
+          const lip = d * 0.5 - 0.61
+          fit('walk', 0, h * 0.5 - 216, s * lip, w / 348, 1, 1, a)
+          for (const t of [-1, 1])
+            fit('cradle', (t * 72.31 * w) / 348, h * 0.5 - 216, s * lip, w / 348, 1, 1, a)
+          // Rotate the two wings, rather than changing the winding order
+          // of one face. Each plate stays inside the server's corner.
+          for (const t of [-1, 1]) {
+            const sx = w / 348,
+              sz = d / 420
+            fit(
+              'ferrule',
+              s * (w * 0.5 - 0.62),
+              h * 0.5 - 188,
+              t * (d * 0.5 - 0.62),
+              s === t ? sx : sz,
+              1,
+              s === t ? sz : sx,
+              s === t ? a : (s * Math.PI) / 2,
+            )
+          }
+        }
         const count =
           kind === 'foot' ? 1 : kind === 'anchor' ? 5 : kind === 'mill' || kind === 'abutment' ? 2 : 3
         for (let v = 0; v < count; v++) {
           const y = h * 0.5 - 152 - v * 306
           for (const e of [-1, 1]) {
-            fit('riser', e * w * 0.289, y, s * (d * 0.5 - 14), Math.min(w / 411, 1.52), 1, 0.63, a)
+            fit(
+              'riser',
+              e * w * 0.289,
+              y,
+              s * (d * 0.5 - (kind === 'silo' ? 21 : 14)),
+              Math.min(w / 411, 1.52),
+              1,
+              0.63,
+              a,
+            )
             fit(
               'riser',
               s * (w * 0.5 - 14),
@@ -82,20 +148,25 @@ export function castingSeats(plan) {
           }
         }
         if (kind !== 'foot')
-          fit(
-            'clevis',
-            s * (w * 0.5 - 19),
-            h * 0.5 - 154,
-            0,
-            Math.min(1, d / 480),
-            1,
-            0.8,
-            (s * Math.PI) / 2,
-          )
+          fit('clevis', s * (w * 0.5 - 19), h * 0.5 - 154, 0, Math.min(1, d / 480), 1, 0.8, (s * Math.PI) / 2)
       }
     } else if (['bell', 'head', 'drum', 'crown', 'shaft', 'kiln'].includes(kind)) {
       const n = kind === 'kiln' ? 10 : kind === 'head' ? 12 : 24
       for (let i = 0; i < n; i++) {
+        if (kind !== 'kiln') {
+          const angle = (i * Math.PI * 2) / n
+          const radius = 0.5 * w * (n === 12 ? 0.97 : 0.979)
+          fit(
+            'arrestor',
+            radius * Math.sin(angle),
+            0,
+            radius * Math.cos(angle),
+            (w * Math.PI) / (n * 198),
+            h / 314,
+            w / 1430,
+            angle,
+          )
+        }
         const a = ((i + 0.5) * Math.PI * 2) / n
         const k = Math.min(1.33, (w * Math.PI) / n / 136)
         const r = w * 0.5 - 23 * k
@@ -120,59 +191,146 @@ export function castingSeats(plan) {
   return slots
 }
 
+// Static cladding, walkways and moving maintenance baskets share one
+// multi-draw. On devices without the extension the renderer loops over
+// only the pieces that passed both the range and frustum checks.
+const serviceRadius = { ferrule: 2540, walk: 1360, cradle: 910, bearing: 2390, collet: 1870 }
+function serviceLine(stock, slots, material, root) {
+  const keys = Object.keys(serviceRadius)
+  const n = keys.reduce((sum, k) => sum + slots[k].length, 0)
+  if (!n) return
+  const vertices = keys.reduce((sum, k) => sum + stock.get(k).pos.length / 3, 0)
+  const faces = keys.reduce((sum, k) => sum + stock.get(k).index.length, 0)
+  const line = new T.BatchedMesh(n, vertices, faces, material)
+  line.name = 'Housed / service line'
+  line.frustumCulled = line.perObjectFrustumCulled = line.sortObjects = false
+  line.visible = false
+  line.castShadow = line.receiveShadow = true
+  const objects = []
+  for (const key of keys) {
+    const geometry = castingGeometry(stock.get(key))
+    if (key === 'walk') {
+      const tag = geometry.attributes.plate
+      for (let i = 0; i < tag.count; i++) tag.setY(i, 1)
+    }
+    geometry.computeBoundingSphere()
+    const id = line.addGeometry(geometry)
+    for (const [i, matrix] of slots[key].entries()) {
+      const instance = line.addInstance(id)
+      line.setMatrixAt(instance, matrix)
+      line.setVisibleAt(instance, false)
+      const shape = geometry.boundingSphere.clone().applyMatrix4(matrix)
+      const lift = key === 'cradle' && {
+        phase: 2.119 * i + 0.87,
+        rate: 0.014 + 0.002 * (i % 3),
+        center: shape.center.y,
+        deck: matrix.elements[13],
+      }
+      objects.push({ matrix, shape, lift, instance, range: serviceRadius[key] ** 2 })
+    }
+    geometry.dispose()
+  }
+  root.add(line)
+  return {
+    update(bays, zoom, clock) {
+      let any = false
+      for (const { matrix, shape, lift, instance, range } of objects) {
+        if (lift) {
+          // About one metre a second, easing to a stop at both landings.
+          const y = 60 + 52 * Math.sin(lift.phase + (clock || 0) * lift.rate)
+          shape.center.y = lift.center + y
+          matrix.elements[13] = lift.deck + y
+        }
+        const visible =
+          shape.center.distanceToSquared(bays.camera) < range * zoom * zoom && bays.visible(shape)
+        if (lift && visible) line.setMatrixAt(instance, matrix)
+        line.setVisibleAt(instance, visible)
+        if (visible) any = true
+      }
+      line.visible = any
+    },
+    dispose() {
+      root.remove(line)
+      line.dispose()
+    },
+  }
+}
+
+function castingGeometry({ pos, nrm, col, code, index }) {
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
+  geo.setAttribute('color', new T.BufferAttribute(col, 3, true))
+  geo.setAttribute('plate', new T.BufferAttribute(code, 2))
+  geo.setIndex(new T.BufferAttribute(index, 1))
+  return geo
+}
+
 export function machineShop(c, material, root) {
   const plan = c.chart.terminal
-  let fleet
+  let fleet, access
   const batches = []
   let closed = false
   const key = material.customProgramCacheKey()
   const mat = material.clone()
   mat.vertexColors = true
+  mat.defines.SW_CASTING = 1
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = () => key + '-machined'
-  const ready = stockroom()
-    .then((stock) => {
-      if (closed) return
-      const slots = castingSeats(plan)
+  const slots = castingSeats(plan)
+  function attach(stock, caps, label) {
+    if (closed) return
 
-      for (const [name, { pos, nrm, col, code, index }] of stock) {
-        const mobile = name === 'tender'
-        if (!mobile && !slots[name].length) continue
-        const geo = new T.BufferGeometry()
-        geo.setAttribute('position', new T.BufferAttribute(pos, 3))
-        geo.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
-        geo.setAttribute('color', new T.BufferAttribute(col, 3, true))
-        geo.setAttribute('plate', new T.BufferAttribute(code, 2))
-        geo.setIndex(new T.BufferAttribute(index, 1))
-        const mesh = new T.InstancedMesh(
-          geo,
-          mat,
-          mobile ? limits[name] : Math.min(slots[name].length, limits[name]),
-        )
-        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-        mesh.name = mobile ? 'K-8 / tenders' : 'Machined / ' + name
-        mesh.frustumCulled = false
-        mesh.castShadow = mesh.receiveShadow = true
-        mesh.visible = false
-        mesh.count = 0
-        if (mobile) {
-          root.add(mesh)
-          fleet = tenders(c, mesh, root)
-          continue
-        }
-        geo.computeBoundingSphere()
-        const items = slots[name].map((matrix) => ({
-          matrix,
-          shape: geo.boundingSphere.clone().applyMatrix4(matrix),
-          d: 0,
-        }))
-        const radius = name === 'trestle' ? 1910 : name === 'shoe' ? 1720 : 1520
-        batches.push({ items, mesh, radius })
+    if (stock.has('walk')) access = serviceLine(stock, slots, mat, root)
+    for (const [name, part] of stock) {
+      const mobile = name === 'tender'
+      if (Object.hasOwn(serviceRadius, name) || (!mobile && !slots[name].length)) continue
+      const geo = castingGeometry(part)
+      const mesh = new T.InstancedMesh(
+        geo,
+        mat,
+        mobile ? caps[name] : Math.min(slots[name].length, caps[name]),
+      )
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.name = mobile ? 'K-8 / tenders' : label + name
+      mesh.frustumCulled = false
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.visible = false
+      mesh.count = 0
+      if (mobile) {
         root.add(mesh)
+        fleet = tenders(c, mesh, root)
+        continue
       }
-      return mat
-    })
-    .catch(() => null)
+      geo.computeBoundingSphere()
+      const items = slots[name].map((matrix) => ({
+        matrix,
+        shape: geo.boundingSphere.clone().applyMatrix4(matrix),
+        d: 0,
+      }))
+      const radius =
+        name === 'strap'
+          ? 1570
+          : name === 'arrestor'
+            ? 2330
+            : name === 'trestle'
+              ? 1910
+              : name === 'shoe'
+                ? 1720
+                : 1520
+      batches.push({ items, mesh, radius })
+      root.add(mesh)
+    }
+    return mat
+  }
+  const ready = Promise.all([
+    stockroom()
+      .then((stock) => attach(stock, limits, 'Machined / '))
+      .catch(() => null),
+    pressShop()
+      .then((stock) => attach(stock, saddles, 'Housed / '))
+      .catch(() => null),
+  ])
   return {
     ready,
     update(bays, zoom, time) {
@@ -180,10 +338,10 @@ export function machineShop(c, material, root) {
       const eye = bays.camera
       fleet?.update(time, eye)
       const up = Math.max(1, Math.min(3, zoom))
+      access?.update(bays, up, time)
       for (const { items, mesh, radius } of batches) {
         const maxSq = (radius * up) ** 2
-        for (const r of items)
-          r.d = bays.visible(r.shape) ? r.shape.center.distanceToSquared(eye) : Infinity
+        for (const r of items) r.d = bays.visible(r.shape) ? r.shape.center.distanceToSquared(eye) : Infinity
         items.sort((a, b) => a.d - b.d)
         let count = 0
         for (const r of items) {
@@ -198,6 +356,7 @@ export function machineShop(c, material, root) {
     dispose() {
       closed = true
       fleet?.dispose()
+      access?.dispose()
       for (const { mesh } of batches) {
         root.remove(mesh)
         mesh.dispose()

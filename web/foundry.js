@@ -219,7 +219,7 @@ export function assembleTerminal(plan, material) {
         const span = top + 380
         pod(steel, x, cap - span * 0.5 - 33, z, w * 0.205, span, d * 0.218)
         pod(shell, x, cap - top * 0.28 - 65, z, w * 0.23, Math.max(53, top * 0.52), d * 0.229)
-        pod(red, x, cap - 119, z, w * 0.24, 34, d * 0.235)
+        pod(kind === 'silo' ? navy : red, x, cap - 119, z, w * 0.24, 34, d * 0.235)
         tier = 1
         pipe(pewter, hand * w * 0.2, cap - span * 0.5 - 38, face * d * 0.45, 14, span)
         pipe(navy, hand * w * 0.25, cap - span * 0.5 - 38, face * d * 0.45, 10, span)
@@ -238,7 +238,7 @@ export function assembleTerminal(plan, material) {
     tier = 1
     for (const sign of both) {
       for (let j = 0; j < (kind === 'foot' ? 3 : 8); j++) {
-        const y = cap - 43 - j * 87
+        const y = cap - (kind === 'silo' && j === 1 ? 84 : kind === 'silo' && j === 2 ? 241 : 43 + j * 87)
         box(charcoal, 0, y, sign * d * 0.463, w * 0.595, 25, d * 0.051, 1)
         box(steel, 0, y - 14, sign * d * 0.461, w * 0.622, 6, d * 0.079)
         for (let k = 0; k < 3; k++) box(steel, 0, y - 4 + k * 6, sign * d * 0.491, w * 0.59, 2, 5)
@@ -270,10 +270,17 @@ export function assembleTerminal(plan, material) {
       } else {
         pod(blue, 0, cap - 198, sign * d * 0.4, w * 0.61, 312, d * 0.171)
         box(navy, 0, cap - 295, sign * d * 0.465, w * 0.45, 104, 30, 1)
-        box(clay, 0, cap - 153, sign * d * 0.477, w * 0.56, 116, 19, 5, sign < 0 ? Math.PI : 0)
-        box(amber, 0, cap - 218, sign * d * 0.493, w * 0.162, 1.6, 5, 2)
+        // Recess the stencilled bay behind its inspection walk.
+        box(shell, 0, cap - 153, sign * (d * 0.477 - 3.82), w * 0.56, 116, 19, 5, sign < 0 ? Math.PI : 0)
+        const sill = d * .5
+        box(charcoal, 0, cap - 223, sign * (sill - 4.42), 65, 4.19, 6.74)
+        box(steel, 0, cap - 221, sign * (sill - 3.62), 66, .49, 6.41)
         tier = 1
-        for (let k = -3; k <= 3; k++) box(steel, k * w * 0.064, cap - 295, sign * d * 0.5, 3, 117, 6)
+        for (let k = -5; k <= 5; k++) {
+          box(amber, k * 5.38, cap - 223.04, sign * (sill - 1.04), 4.81, 1.07, .58, 2)
+          box(pewter, k * 5.38, cap - 223.88, sign * (sill - 1.03), 5.04, .24, .91)
+        }
+        for (let k = -3; k <= 3; k++) box(steel, k * w * 0.064, cap - 295, sign * d * 0.492, 3, 117, 6)
         tier = 0
         const x = sign * w * 0.38
         box(charcoal, x, cap - 144, 0, w * 0.23, 256, d * 0.31, 1)
@@ -548,14 +555,15 @@ export function assembleTerminal(plan, material) {
       // Only the latest section of the tether is a traversable volume.
       // Segments above thin into the atmosphere on the way to the orbit.
       for (const side of both) {
-        pipe(navy, side * 39, 0, 0, 26, h)
-        pipe(pewter, side * 47, 0, 0, 11, h)
-        for (const hand of both) pipe(steel, side * 22, 0, hand * 35, 13, h)
+        pipe(navy, side * 39, 0, 0, 26, h, 6)
+        pipe(pewter, side * 47, 0, 0, 11, h, 6)
+        for (const hand of both) pipe(steel, side * 22, 0, hand * 35, 13, h, 6)
       }
       for (let j = 0; j < 20; j++) {
         const y = h * (j / 20 - 0.485)
-        ring(steel, r * 0.994, y, 63)
-        ring(amber, r, y + 26, 7, 'drum', 2)
+        ring(steel, r * 0.831, y, 53)
+        ring(charcoal, r * 0.847, y + 21, 11)
+        ring(amber, r * .858, y + 24, 1.86, 'drum', 2)
       }
       return
     }
