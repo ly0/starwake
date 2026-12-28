@@ -10,6 +10,9 @@ import { shadowData, directionalPass } from './sundial.js'
 
 import { plateStock } from './casttextures.js'
 import { pressedMetal } from './pressmetal.js'
+import { orbitalStock } from './surfacestock.js'
+import { vacuumSkin } from './orbitfinish.js'
+
 function deckClamps(stock, grips, skin) {
   const { material } = stock
   // Reuse the frame's depth, star disc and partial eclipse uniforms.
@@ -18,12 +21,18 @@ function deckClamps(stock, grips, skin) {
   const { texture, label, ready } = plateStock()
   const temper = { value: 0 }
   ready.then((list) => (temper.value = +list.every(Boolean)))
-  material.customProgramCacheKey = () => 'sw-grip-1'
+  const shield = orbitalStock(material)
+  material.customProgramCacheKey = () => 'sw-grip-2'
   material.onBeforeCompile = (shader) => {
     paintIron(shader)
-    Object.assign(shader.uniforms, { seamMap: { value: texture }, deckMark: { value: label }, temper })
+    Object.assign(shader.uniforms, shield, {
+      seamMap: { value: texture },
+      deckMark: { value: label },
+      temper,
+    })
     shader.fragmentShader =
       pressedMetal +
+      vacuumSkin +
       `
         uniform sampler2D seamMap,deckMark;
         uniform float temper;
@@ -47,6 +56,16 @@ function deckClamps(stock, grips, skin) {
          float weather=temper*(1.-filament);
          float clearCoat=weather*(1.-.31*worked);
          vec3 layer=diffuseColor.rgb;
+         // The arm has scanned seams, normal and packed PBR channels of
+         // its own. Only expose the scale of small hatches on smooth spans.
+         vec3 foil=mix(vec3(.581),swSheet(swShield,site/87.3+.37,axis).rgb,swSheets.x);
+         vec3 iron=mix(vec3(.231),swSheet(swBelly,site/116.+.55,axis).rgb,swSheets.y);
+         float bare=smoothstep(.062,.298,sheetLight(layer));
+         float inlay=mix(sheetLight(iron)-.231,sheetLight(foil)-.581,bare);
+         float tracer=smoothstep(.069,.174,foil.r-foil.b);
+         float etched=clearCoat*(1.-.57*worked);
+         layer*=mix(vec3(.945,.978,1.034),vec3(1.129,.948,.681),tracer);
+         layer*=clamp(1.+inlay*1.396,.286,1.512);
          layer=mix(layer,vec3(.38,.097,.014),markings.r*.52);
          layer=mix(layer,vec3(.59,.625,.654),markings.g*.31);
          layer*=.659+.78*stock.x;
@@ -58,8 +77,13 @@ function deckClamps(stock, grips, skin) {
           'normal=mix(normal,machinedNormal,worked);',
           `
          normal=worked>.5?machinedNormal:normal;
-         normal=swEmboss(slope*.62*clearCoat,normalize(yardNormal),normal);
+         normal=swEmboss(slope*.429*clearCoat,normalize(yardNormal),normal);
+         normal=hullGradient(normal,-vViewPosition,site,etched*(inlay*.137-.037*score));
       `,
+        )
+        .replace(
+          'roughnessFactor=mix(clamp(roughnessFactor*.91,.27,.79),.43,worked);',
+          `roughnessFactor=clamp(mix(roughnessFactor*.91,.438,worked)-etched*(.059*tracer+.179*inlay),.291,.81);`,
         )
         .replace(
           'totalEmissiveRadiance+=trim*filament*3.4;',
@@ -272,7 +296,7 @@ export function liftLookout(art, index) {
 export function skyTerminal(e) {
   const root = new T.Group()
   root.name = 'Tidal lift / Headhouse'
-  const { points, colors, finish, lights, grips, blocks } = headhouseFrame()
+  const { points, colors, finish, plateMetres, lights, grips, blocks } = headhouseFrame()
   const g = new T.BufferGeometry()
   const bake = new Uint8Array((points.length / 3) * 2)
   for (let i = 0; i < bake.length; i += 2) bake[i] = 242
@@ -280,11 +304,12 @@ export function skyTerminal(e) {
   g.setAttribute('position', new T.BufferAttribute(points, 3))
   g.setAttribute('enamel', new T.BufferAttribute(colors, 3, true))
   g.setAttribute('passivation', new T.BufferAttribute(finish, 2))
+  g.setAttribute('plateMetres', new T.BufferAttribute(plateMetres, 4))
   g.setAttribute('foundry', foundry)
   g.computeVertexNormals()
   g.computeBoundingSphere()
   const milled = { value: 0 }
-  const shell = new T.Mesh(g, gantryFinish(milled))
+  const shell = new T.Mesh(g, gantryFinish(milled, !!e))
   shell.name = 'Tidal lift / Freight bore'
   const lamps = signalLamps(lights)
   root.add(shell, lamps)

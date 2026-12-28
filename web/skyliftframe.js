@@ -39,6 +39,7 @@ export function headhouseFrame() {
   const points = [],
     colors = [],
     finish = [],
+    plateMetres = [],
     lights = [],
     blocks = []
   let salt = 2838
@@ -52,6 +53,19 @@ export function headhouseFrame() {
       colors.push(paint[0], paint[1], paint[2])
       finish.push(paint[3], paint[4])
     }
+  }
+  // Unwrap the actual plate in metres. The two triangles meet on the
+  // same diagonal, including chamfer faces. Carry a single coordinate
+  // around a drum or an entire bearing, never reset it at each rib.
+  function run(start, end, width, length) {
+    const x = length * 0.5,
+      y = width * 0.5,
+      a = start - x,
+      b = end - x
+    plateMetres.push(a, -y, x, y, b, -y, x, y, b, y, x, y, a, -y, x, y, b, y, x, y, a, y, x, y)
+  }
+  function caps(loop, j, k, x, y, dx = 0, dy = 0) {
+    for (const i of [0, j, k, 0, k, j]) plateMetres.push(loop[i][0] - dx, loop[i][1] - dy, x, y)
   }
   function quad(a, b, c, d, tint) {
     triangle(a, b, c, tint)
@@ -95,9 +109,12 @@ export function headhouseFrame() {
     for (let i = 0; i < loop.length; i++) {
       const j = (i + 1) % loop.length
       quad(low[i], low[j], high[j], high[i], col)
+      const side = Math.hypot(loop[i][0] - loop[j][0], loop[i][1] - loop[j][1])
+      run(0, side, d, side)
       if (i > 0 && j !== 0) {
         triangle(low[0], low[j], low[i], col)
         triangle(high[0], high[i], high[j], col)
+        caps(loop, j, i, a, b)
       }
     }
   }
@@ -114,6 +131,24 @@ export function headhouseFrame() {
     const n = profile.length,
       col = colour(shade, mode)
     const row = (a) => profile.map(([r, h]) => point(h, a, r))
+    const strips = profile.map(([r, h], j) => {
+      const [s, y] = profile[(j + 1) % n]
+      const width = Math.hypot(s - r, y - h)
+      const ratio = Math.abs(s - r) / width
+      const pitch = (r + s) * sin((0.5 * length) / steps)
+      if (Math.abs(s - r) < 0.047 * Math.max(s, r)) return { pitch, width }
+      // The broad, nearly flat ends around the cable are annular, not
+      // rectangular. Develop the cone so both radii have their own run.
+      const inside = r / ratio,
+        outside = s / ratio
+      const project = (angle) => {
+        const a = angle * ratio,
+          c = cos(a),
+          v = sin(a)
+        return [inside * c, inside * v, outside * c, outside * v]
+      }
+      return { radius: Math.max(inside, outside), project }
+    })
     const first = row(start)
     let prior = first
     for (let i = 1; i <= steps; i++) {
@@ -121,14 +156,53 @@ export function headhouseFrame() {
       for (let j = 0; j < n; j++) {
         const k = (j + 1) % n
         quad(prior[j], next[j], next[k], prior[k], col)
+        const { pitch, width, project, radius } = strips[j]
+        if (project) {
+          const [a, b, c, d] = project(start + (length * (i - 1)) / steps)
+          const [e, f, g, h] = project(start + (length * i) / steps)
+          plateMetres.push(
+            a,
+            b,
+            radius,
+            radius,
+            e,
+            f,
+            radius,
+            radius,
+            g,
+            h,
+            radius,
+            radius,
+            a,
+            b,
+            radius,
+            radius,
+            g,
+            h,
+            radius,
+            radius,
+            c,
+            d,
+            radius,
+            radius,
+          )
+        } else run((i - 1) * pitch, i * pitch, width, steps * pitch)
       }
       prior = next
     }
-    if (!full)
+    if (!full) {
+      const rs = profile.map((v) => v[0]),
+        hs = profile.map((v) => v[1])
+      const left = Math.min(...rs),
+        bottom = Math.min(...hs)
+      const x = 0.5 * (Math.max(...rs) - left),
+        y = 0.5 * (Math.max(...hs) - bottom)
       for (let j = 1; j < n - 1; j++) {
         triangle(first[0], first[j], first[j + 1], col)
         triangle(prior[0], prior[j + 1], prior[j], col)
+        caps(profile, j, j + 1, x, y, left + x, bottom + y)
       }
+    }
   }
   function ring(point, h, r, thickness, width, tint, cut = 0, count = 48, mode = 0) {
     const a = h - width * 0.5,
@@ -165,6 +239,18 @@ export function headhouseFrame() {
       quad(point(low, a, r), point(low, b, r), point(high, b, r), point(high, a, r), col)
       triangle(point(low), point(low, b, r), point(low, a, r), col)
       triangle(point(high), point(high, a, r), point(high, b, r), col)
+      run(r * a, r * b, w, r * tau)
+      caps(
+        [
+          [0, 0],
+          [r * cos(a), r * sin(a)],
+          [r * cos(b), r * sin(b)],
+        ],
+        2,
+        1,
+        r,
+        r,
+      )
     }
   }
   function rib(x, a, r, w, h, d, tint, b = 0, mode = 0) {
@@ -661,6 +747,7 @@ export function headhouseFrame() {
     points: new Float32Array(points),
     colors: new Uint8Array(colors),
     finish: new Float32Array(finish),
+    plateMetres: new Float32Array(plateMetres),
     lights,
     blocks,
     grips,

@@ -10,7 +10,11 @@ const sources = [
   new URL('./media/yards/manifold.webp', import.meta.url),
 ]
 const tower = [new URL('./media/yards/risers.webp', import.meta.url)]
-let shared, workings
+const blanket = [
+  new URL('./media/yards/shielding.webp', import.meta.url),
+  new URL('./media/yards/belly.webp', import.meta.url),
+]
+let shared, workings, flying
 
 function openStock(urls) {
   const flags = new T.Vector3()
@@ -30,7 +34,8 @@ function openStock(urls) {
       swRecess: { value: sheets[2] },
       swFinish: { value: flags },
     }
-  else batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
+  else if (urls === tower) batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
+  else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
     urls.map(async (url, i) => {
       if (typeof window === 'undefined' || typeof createImageBitmap !== 'function') return false
@@ -72,6 +77,7 @@ function retain(material, batch) {
     if (--batch.users) return
     if (shared === batch) shared = undefined
     if (workings === batch) workings = undefined
+    if (flying === batch) flying = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -92,18 +98,38 @@ export function surfaceStock(material, high = false) {
   return { ...plates.uniforms, ...risers.uniforms }
 }
 
-export const surfacePrint = `
-uniform sampler2D swPlate,swRock,swRecess;
-uniform vec3 swFinish;
+function spaceUniforms([first, second], flags) {
+  return { swShield: { value: first }, swBelly: { value: second }, swSheets: { value: flags } }
+}
 
-vec3 sheetRelief(vec3 normal,vec3 position,float height){
-  vec3 dx=dFdx(position),dy=dFdy(position);
+// The far atmospheric silhouette shares the shader but should never
+// start an orbital download. Each visible surface owns one reference.
+export function orbitalStock(material, active = true) {
+  if (!active) return spaceUniforms([null, null], new T.Vector3())
+  const set = retain(material, (flying ??= openStock(blanket)))
+  material.userData.ready = set.ready
+  return set.uniforms
+}
+
+export const reliefPrint = `
+vec3 sheetGradient(vec3 normal,vec3 dx,vec3 dy,float height){
   vec3 u=cross(dy,normal),v=cross(normal,dx);
   float area=dot(dx,u);
   vec3 d=(dFdx(height)*u+dFdy(height)*v)*sign(area)/max(abs(area),1.e-9);
   return normalize(normal-d/(1.+length(d)*1.27));
 }
 float sheetLight(vec3 z){return dot(z,vec3(.29,.64,.07));}
+`
+
+export const surfacePrint =
+  reliefPrint +
+  `
+uniform sampler2D swPlate,swRock,swRecess;
+uniform vec3 swFinish;
+
+vec3 sheetRelief(vec3 normal,vec3 position,float height){
+  return sheetGradient(normal,dFdx(position),dFdy(position),height);
+}
 vec3 marinePaint(vec2 uv){
   return mix(vec3(.568),texture2D(swPlate,uv).rgb,swFinish.x);
 }

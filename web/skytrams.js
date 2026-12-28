@@ -2,6 +2,8 @@
 // glazing is part of the shared solid. Both trains, their coupling rods
 // and motors remain inside it, even across the chord of each pane.
 import * as T from 'three'
+import { orbitalStock } from './surfacestock.js'
+import { vacuumSkin } from './orbitfinish.js'
 import { fairway, liftRadius, railway } from './skyliftframe.js'
 
 const tau = 2 * Math.PI
@@ -134,21 +136,28 @@ export function transferPose(seconds, i, out) {
 
 function ballast() {
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.43 })
-  material.customProgramCacheKey = () => 'sw-haulcar-1'
+  const panels = orbitalStock(material)
+  material.customProgramCacheKey = () => 'sw-haulcar-2'
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, panels)
+    const surface = 'varying vec2 lamp,rolling;varying vec3 flank;\n'
     shader.vertexShader =
-      'attribute float panel; varying vec2 lamp; varying vec3 flank;\n' +
+      surface +
+      'attribute float panel;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
           #include <begin_vertex>
           flank=position;
+          vec3 plane=abs(normal);
+          rolling=plane.z>.69?flank.xy:(plane.y>.69?flank.zx:flank.zy);
           float car=mod(float(gl_InstanceID),7.);
           lamp=vec2(panel,car);
       `,
       )
     shader.fragmentShader =
-      'varying vec2 lamp; varying vec3 flank;\n' +
+      surface +
+      vacuumSkin +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -162,14 +171,30 @@ function ballast() {
       vec2 sheet=flank.zy/vec2(16.,7.);
       vec2 seam=abs(fract(sheet)-.5);
       vec2 stripe=smoothstep(.416,.5,seam)*(1.-smoothstep(vec2(.23),vec2(.72),fwidth(sheet)));
-      diffuseColor.rgb=paint*(1.-.36*max(stripe.x,stripe.y)*(1.-signal));
+      Shield coat=thermalPanels(rolling,lamp.y*.132+.14,smoothstep(.088,.39,sheetLight(paint)),34.);
+      float solid=1.-signal;
+      float score=max(stripe.x,stripe.y);
+      vec3 hull=(paint*coat.finish+vec3(.046,.059,.062)*coat.foil)*(1.-.302*score);
+      diffuseColor.rgb=mix(paint,hull,solid);
    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `normal=hullGradient(normal,-vViewPosition,flank,solid*(coat.height-.037*score));`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `float roughnessFactor=clamp(roughness+coat.rough*solid,.289,.83);`,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `float metalnessFactor=metalness+(.26*coat.foil-.19*coat.well)*solid;`,
         )
         .replace(
           '#include <emissivemap_fragment>',
           `
       float shine=lamp.x>3.5?step(5.5,lamp.y):lamp.x>2.5?cab:lamp.x>1.5?.85:1.;
-      totalEmissiveRadiance+=paint*(.104+signal*shine*2.15);
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(.137,.149,.169)+paint*(signal*shine*1.95);
    `,
         )
   }

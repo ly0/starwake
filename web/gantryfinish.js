@@ -3,18 +3,22 @@
 import * as T from 'three'
 import { structureMaterial, directionalPass } from './sundial.js'
 import { pressedMetal } from './pressmetal.js'
+import { orbitalStock } from './surfacestock.js'
+import { vacuumSkin } from './orbitfinish.js'
 import { plateStock } from './casttextures.js'
 import { liftRadius, fairway, railway } from './skyliftframe.js'
 
-export function gantryFinish(milled) {
+export function gantryFinish(milled, fitted = true) {
   const shell = new T.MeshStandardMaterial({ roughness: 0.416, metalness: 0.52 })
   const light = structureMaterial(shell)
   const { texture, label, cabin, ready } = plateStock()
   const plated = { value: 0 }
   ready.then((v) => (plated.value = +v.every(Boolean)))
-  shell.customProgramCacheKey = () => 'sw-tidal-press-1'
+  const shield = orbitalStock(shell, fitted)
+  shell.customProgramCacheKey = () => 'sw-tidal-press-2'
   shell.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      ...shield,
       milled,
       stripMap: { value: texture },
       paintMap: { value: label },
@@ -26,6 +30,7 @@ export function gantryFinish(milled) {
      varying vec3 yardPoint, yardNormal, edgeField;
      varying vec4 oxide;
      varying vec2 plate;
+     varying vec4 flange;
      uniform float spanM;
    `
     shader.vertexShader =
@@ -35,6 +40,7 @@ export function gantryFinish(milled) {
      attribute vec3 enamel;
      attribute vec2 passivation;
      attribute vec2 foundry;
+     attribute vec4 plateMetres;
    ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -43,6 +49,7 @@ export function gantryFinish(milled) {
      if(passivation.x>2.5 && passivation.x<3.5 && milled>.5)transformed=vec3(0.);
      yardPoint=position; yardNormal=normal;
      plate=passivation;
+     flange=plateMetres;
      oxide=vec4(enamel,foundry.x/255.);
      // Only true hard edges are milled. No glowing diagonal
      // outlines across the two triangles of a flat panel.
@@ -56,6 +63,7 @@ export function gantryFinish(milled) {
     shader.fragmentShader =
       vars +
       pressedMetal +
+      vacuumSkin +
       `
       uniform sampler2D stripMap, paintMap, deckMap;
       uniform float plated;
@@ -116,44 +124,58 @@ export function gantryFinish(milled) {
       float cut=(1.-smoothstep(.32,2.15+mpp*.51,edgeD))*
                 (1.-smoothstep(3.2,29.,mpp))*metal;
       vec3 alloy=pow(oxide.rgb,vec3(2.2));
+      // The load paths, insulation and occupied cabins vary independently.
+      float ceramic=smoothstep(.051,.348,sheetLight(alloy));
+      Shield coat=thermalPanels(flange.xy,plate.y,ceramic,mix(209.,426.,plate.y));
+      float tagRail;
+      raceTrays(coat,flange,plate.y,vViewPosition,tagRail);
+      float lampCover=lampFace(flange);
+      float visor;
+      vec3 cabins=habitatBand(flange.xy,plate.y,habitat*metal,visor);
       vec3 body=alloy;
       body=mix(body,vec3(.45,.113,.032),livery.r*clean*.52);
       body=mix(body,vec3(.57,.653,.699),livery.g*clean*.34);
       body=mix(body,vec3(.012,.027,.039),decks.b*habitat*clean*.842);
       vec3 macro=floor(P/vec3(336.,211.,336.));
       float alloyMix=dot(axis,vec3(grit(macro.zy),grit(macro.xz),grit(macro.xy)));
-      body*=strip*cavity*(.68+.33*alloyMix);
+      body*=mix(1.,strip,.607)*cavity*(.85+.33*alloyMix);
+      body*=coat.finish;
+      body+=coat.foil*vec3(.093,.098,.104)*cavity;
+      body=mix(body,vec3(.004,.010,.018),visor*.83);
       body=mix(body,vec3(.59,.62,.61),cut*.24*cavity);
-      diffuseColor.rgb=mix(body,alloy*.19,lamps);
+      vec3 frame=mix(vec3(.031,.047,.057),alloy*.247,lampCover);
+      diffuseColor.rgb=mix(body,frame,lamps);
       vec3 crew=(vec3(1.95,.765,.221)*decks.r+vec3(.41,1.023,1.99)*decks.g)*habitat;
       float litRow=step(.35,grit(floor(vec2(P.x+P.z,P.y)/vec2(262.,38.))));
       float radio=mix(.07,.69,litRow)*(.37+.75*plate.y);
       vec3 task=crew*radio+livery.b*vec3(.225,.401,.62);
-      vec3 service=clean*task*(.52+.48*cavity);
+      vec3 service=(clean*task*.68+cabins*1.34)*(.52+.48*cavity);
    `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
-      normal=swEmboss(slope*.56*clean,N,normal);
+      normal=swEmboss(slope*.316*clean,N,normal);
+      normal=hullGradient(normal,-vViewPosition,P,coat.height*metal);
    `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
-      float roughnessFactor=clamp(.43+.18*plate.y-.13*clean*roll.x-.11*cut+.04*weld,.21,.77);
+      float roughnessFactor=clamp(.43+.18*plate.y-.13*clean*roll.x-.11*cut+.04*weld+coat.rough*metal+.024,.308,.836);
    `,
         )
         .replace(
           '#include <metalnessmap_fragment>',
           `
-      float metalnessFactor=clamp(.44+.14*clean*roll.x+.26*cut-.14*populated,.15,.86);
+      float metalnessFactor=clamp(.44+.14*clean*roll.x+.26*cut-.14*populated+metal*(.31*coat.foil-.24*coat.well),.15,.86);
    `,
         )
         .replace(
           '#include <emissivemap_fragment>',
           `
-      totalEmissiveRadiance+=alloy*lamps*1.57+service;
+      totalEmissiveRadiance+=alloy*lamps*2.174*lampCover+service;
+      totalEmissiveRadiance+=mix(vec3(.72,1.37,1.87),vec3(1.94,.757,.179),step(.51,plate.y))*tagRail*metal;
    `,
         )
         .replace(
@@ -166,6 +188,10 @@ export function gantryFinish(milled) {
       outgoingLight*=mix(.76,1.,lamps)*mix(.86,1.,cavity);
       outgoingLight+=cavity*metal*fresnel*(reflectedSky+starTint*glint*1.35);
       outgoingLight+=vec3(.55,.67,.745)*cut*(.071+glint*.17);
+      vec3 earth=vec3(.109,.168,.239)*(.38+.63*max(0.,-N.y));
+      float shade=mix(.45,1.,cavity)*(1.-.61*coat.well);
+      outgoingLight+=earth*(body+.025)*shade*metal;
+      outgoingLight+=coat.foil*(.031+.158*fresnel)*metal*shade*mix(vec3(.62,.787,.94),starTint,glint);
       #include <opaque_fragment>
    `,
         )
