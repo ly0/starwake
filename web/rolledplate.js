@@ -58,7 +58,7 @@ export function foundry(group, mesh, key, inlay, signs) {
   if (key==='port2')mesh.material.defines.SW_BEDROCK=1
   ensureStock()
   const scale = objectScale({ kind: key.startsWith('port') ? 'station' : 'gate' }, Number(key.slice(4)))
-  if (inlay) lampBanks(inlay, signs, scale)
+  if (inlay) lampBanks(inlay, signs, scale, key.startsWith('port'))
   if (!blocks) {
     blocks = new Promise((resolve) => {
       precinct = new T.TextureLoader().load(
@@ -81,7 +81,7 @@ function applyFixture(group, mesh, key, scale) {
   mat.normalMap = texture
   mat.roughnessMap = label
   const port = key.startsWith('port')
-  mat.customProgramCacheKey = () => 'SWRigid6'
+  mat.customProgramCacheKey = () => 'SWRigid7'
   const state = {
     insulation: stationStock(mat, port),
     pier: { value: port ? (Number(key.slice(4)) + 0.5) / 29 : 1 },
@@ -128,7 +128,7 @@ const params = new WeakMap()
 const surface = `
 varying vec2 leafUV,leafSpan;
 varying vec4 leafShade;
-varying float facingGlass, coating;
+varying float facingGlass, coating, panelId;
 varying vec2 swCourse;
 #ifdef SW_BEDROCK
   uniform highp sampler3D igneous;
@@ -140,6 +140,8 @@ const vertex = `
   swCourse=swCoat.yz*vec2(1./65535.,1./57600.);
   facingGlass=step(0.,uv.x);
   int tip=gl_VertexID&3;
+  uint part=uint(gl_VertexID)>>2u;
+  panelId=float((part*2654435769u)>>12u)/1048576.;
   leafUV=vec2(tip==1||tip==2?1.:0.,tip>1?1.:0.);
   leafSpan=exp2(vec2(mod(swPress.y,256.),swPress.z)/16.-4.);
   leafShade.zw=swAxis;
@@ -147,6 +149,21 @@ const vertex = `
   vec4 codes=mod(floor(floor(swPress.y/256.)/vec4(1.,4.,16.,64.)),4.);
   easedEdges=mix(vec4(0.),vec4(-.48),step(.5,codes))
     +1.01*step(1.5,codes)+.41*step(2.5,codes);
+  // Stations use the high codes of the rolled-plate stream for the
+  // caps of the mooring arms. Keep a single plate, wear pattern and
+  // material seed across the three quads. The baked light stays put.
+  if(swCoat.x>=256.){
+    coating=0.;
+    leafUV=swCourse;
+    leafSpan=exp2(vec2(floor(swCoat.x/256.),mod(swCoat.x,256.))/16.-1.);
+    leafShade.zw=vec2(0.,1.);
+    panelId=fract(.0371*position.z+.0793*leafSpan.x+.0629*leafSpan.y);
+    vec2 chart=leafUV*leafSpan/512.+vec2(7.269,11.452)*panelId;
+    vNormalMapUv=chart;
+    vEmissiveMapUv=chart;
+    vRoughnessMapUv=chart;
+    easedEdges=vec4(0.);
+  }
 `
 const fragment = `
   // Width in actual metres. The silhouette, docking limits and sensor
@@ -293,6 +310,7 @@ export function press(shader, material) {
    float roughnessFactor=clamp(roughness+.101-.19*exposed-.23*polish-.163*glass,.176,.76);
    roughnessFactor=mix(roughnessFactor,.36-.091*porcelain-.13*gilding+.021*exposed+.127*slit+.143*join+.382*shadowWell,formed);
    roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+.047+blanket.rough*.71,.297,.818),serviceWeight);
+   roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+glossChange,.173,.87),portPlate);
    roughnessFactor=mix(roughnessFactor,.186+.034*tone.x*resolve+.37*transom,conservatory);
    #ifdef SW_BEDROCK
      roughnessFactor=mix(roughnessFactor,clamp(.86-.19*scree-.24*vein,.5,1.),rock);
@@ -312,7 +330,7 @@ export function press(shader, material) {
       .replace(
         '#include <normal_fragment_maps>',
         `
-   vec2 detail=(plateInfo.xy-vec2(128./255.))*1.9*pressedAtlas*(1.-deck*.54);
+   vec2 detail=(plateInfo.xy-vec2(128./255.))*1.9*pressedAtlas*(1.-deck*.54)*(1.-.914*portPlate);
    vec2 recess=formed*(trough*sign(here-.5)*.33*resolve);
    vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface*(1.-.84*formed)+detail*(1.-formed*.93)+bevel+recess,1.));
    normal=hullGradient(normalize(mapped),-vViewPosition,vec3(zoneUV,0.),emboss);

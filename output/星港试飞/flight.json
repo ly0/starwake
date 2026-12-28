@@ -1,7 +1,7 @@
 {
- "ver": "0.490.0",
- "source": "fe18b8d246b91e59f07332ae344e92db55f68abb42536055459f6aed0a81755c",
- "stock": "ad6fc620f0c79e0f0fefaee507d11e62e74c5447fcef465e6b81e3ddd7467c36",
+ "ver": "0.491.0",
+ "source": "09105969297183d02ac4239c86dd3021ba37f3556fe16284f77254df248dcc18",
+ "stock": "8381d76ef1fc3ce4bcbd38e7f97c83ad01f8c27fbc6490bb84817349ff3a7a61",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
   "web/scene.js": "9f390c4b9a044b4fc6c2865aba69745fa8c92eaa72f8237f60ebf047a2c99b23",
@@ -39,7 +39,7 @@
   "web/satelliteworks.js": "d55f9f869e2b569354be72e9dce81c5a8e5311811ec170158cfb705694ffd834",
   "web/industrialports.js": "5a802e00a2a02ea535aad42ae355dc4f001cb0719c1641ab1eb67789629f9426",
   "web/dockmouth.js": "0d2fc6e647049c382fa7085a94e291e906bb3879a76ab1d3a94c0602b8211057",
-  "web/rolledplate.js": "8be7ce7e9a930bed728a4c3bd501332798baf939ce02e6587c12e8ed4e5abe73",
+  "web/rolledplate.js": "6543f57796167c09daab1fa17f432b4bd21b6829175295f2e080b8478cb1c56b",
   "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5",
   "web/armouredports.js": "e3991a50f812b08d51e9e750f3f297bd350a25ad05357d77c9e3e1d48b9ac7f8",
   "web/cladding.js": "fd576cf15438002da10d09afac7350651caa9183ec99ed6fed235db605939744",
@@ -47,7 +47,7 @@
   "web/gardens.js": "bb795193a87a2c0298cd5a529e222836bc2713be1e8240956fb28a7a254fdfda",
   "web/geology.js": "439a275c8e2c78fcc536ef315f84806508ce4ff8031a0883d168c542bf547ad4",
   "web/landingbed.js": "56ad5eb1cdc24d4f189958e90edc93bdbcc6584075598eb6b145c55d29977716",
-  "web/landingworks.js": "00651cd1c4185793d96974d761f4cb6b84107a1819e62e199999c576e31a73d5",
+  "web/landingworks.js": "44a07346d939c0e4f89a1dacedef5d65becff7af3a85fbdbff7fb0633ceedb81",
   "web/portname.js": "213362f699cfd633b4232a11a540f8c16eb913db34a0fb5631f3558dc3ea2604",
   "web/portviews.js": "0abb7a17561a61642933d8955f5df816327962843156c3c2e461deedc73f101a",
   "web/quarry.js": "097b7ccb23ea5c26602db2da065f162cb3a70d33cbc06bb3d52fa41872bf8777",
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "ad6fc620f0c79e0f0fefaee507d11e62e74c5447fcef465e6b81e3ddd7467c36"
+   "server": "8381d76ef1fc3ce4bcbd38e7f97c83ad01f8c27fbc6490bb84817349ff3a7a61"
   },
   {
    "key": "model2",

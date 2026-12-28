@@ -76,11 +76,31 @@ export function landingWorks(yard, { radius, sill, unit }) {
       ]
     }
     const color = (i, j) => (typeof finish === 'function' ? finish(i, j) : finish)
-    function lid(p, paint) {
-      for (let j = 1; j < 7; j += 2) metal.face(p[0], p[j], p[j + 1], p[j + 2], paint)
+    // The octagonal end is a fan of three quads. Its corners are
+    // not rectangles. Give the entire end one chart, including each
+    // shared diagonal, without changing the order of the baked vertices.
+    function lid(p, paint, section, reverse = false) {
+      const [, l, r, , h] = section
+      const w = r - l
+      const inset = Math.min(w * 0.32, h) * chamfer
+      const u = inset / w, v = 360 * inset / (2 * h)
+      // The rolled-plate stream stores U as a fraction and V in degrees.
+      const chart = [
+        [u, 0], [1 - u, 0], [1, v], [1, 360 - v],
+        [1 - u, 360], [u, 360], [0, 360 - v], [0, v],
+      ]
+      if (reverse) chart.reverse()
+      // Above the material codes, the two bytes are the logarithmic
+      // span in metres, at sixteen steps per octave. See rolledplate.js.
+      const extent = (metres) => Math.max(1, Math.min(255, Math.round(16 * (1 + Math.log2(metres)))))
+      const code = extent(w) * 256 + extent(2 * h)
+      for (let j = 1; j < 7; j += 2)
+        metal.skin(p[0], p[j], p[j + 1], p[j + 2], paint, null, code, [
+          chart[0], chart[j], chart[j + 1], chart[j + 2],
+        ])
     }
     let a = section(sections[0])
-    lid(a.slice().reverse(), color(0, 2))
+    lid(a.slice().reverse(), color(0, 2), sections[0], true)
     for (let i = 1; i < sections.length; i++) {
       const b = section(sections[i])
       for (let j = 0; j < 8; j++) {
@@ -105,7 +125,7 @@ export function landingWorks(yard, { radius, sill, unit }) {
       }
       a = b
     }
-    lid(a, color(sections.length - 2, 4))
+    lid(a, color(sections.length - 2, 4), sections[sections.length - 1])
   }
   function rib(at, x, X, v, w, d, D, c, glass = false) {
     cast(
