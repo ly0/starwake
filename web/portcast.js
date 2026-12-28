@@ -1,5 +1,7 @@
 import { squadronVisual } from './fighterformation.js'
 import { picketModel } from './picket.js'
+import { castingMetal } from './castfinish.js'
+import { installationRadius } from './stationgauge.js'
 import {breakwater} from './breakwater.js'
 import { modelRequest } from './modelrequest.js'
 // One card and one casting key per product. Simulated identity and range
@@ -8,9 +10,7 @@ import * as T from 'three'
 import { linkage, template, positionParts, unpackCasting, castingBounds } from './partsweep.js'
 import { installScreen } from './vesselscreen.js'
 import { plateStock } from './rolledplate.js'
-import { quayMetal } from './quaymetal.js'
-import { inFieldbook, inhabited, customsModule } from './fieldtypes.js'
-import { fieldMetal } from './fieldmetal.js'
+import { inFieldbook, inhabited, customsModule, fieldRim } from './fieldtypes.js'
 import { commissionOptics } from './aperture.js'
 import { districtBeacon } from './fieldbook.beacon.js'
 import { distantFrame } from './fieldrange.js'
@@ -294,6 +294,7 @@ export function postCasting(e, scale) {
   lod.addLevel(envelope, 0)
   let closed = false,
     handle,
+    plating,
     links,
     optics,
     convertedParts,
@@ -337,14 +338,12 @@ export function postCasting(e, scale) {
           new T.Vector3(x - b.center.x, z - b.center.z, b.center.y - y).divideScalar(b.radius),
         )
       }
-      const finish =
-        ports?.length || inhabited(article.id)
-          ? quayMetal()
-          : field
-            ? fieldMetal()
-            : large
-              ? steel
-              : skin
+      const quarters = !!ports?.length || inhabited(article.id)
+      if (quarters || field) {
+        const radius = e.rimM || installationRadius(article.id) || fieldRim(article.id, article.stats?.rim)
+        plating = castingMetal(article.id, radius, b.radius, quarters)
+      }
+      const finish = plating || (large ? steel : skin)
       for (const [i, geometry] of b.geometries.entries()) {
         const node = new T.Mesh(geometry, finish)
         node.name = b.parts[i].role
@@ -385,6 +384,9 @@ export function postCasting(e, scale) {
       } else lod.addLevel(envelope, Math.max(5, scale * 134), 0.11)
       root.userData.cast = article.art
       if (ports?.length) root.userData.fortressVisible = () => pedestal.visible
+      // The live model can already draw. Single-frame inspection cameras
+      // wait for the bitmaps as well, including reduced-motion views.
+      if (plating) await plating.userData.ready
     })
     .catch(() => {
       if (!closed) root.userData.cast = -1
@@ -436,6 +438,7 @@ export function postCasting(e, scale) {
     screen?.close()
     optics?.close()
     squad?.dispose()
+    plating?.dispose()
     if (handle) {
       handle.use--
       prune()

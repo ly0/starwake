@@ -85,6 +85,9 @@ export function quayMetal() {
         float glass=1.-smoothstep(.103,.25,max(pigment.r,max(pigment.g,pigment.b)));
         float city=(1.-smoothstep(.38,.811,abs(axis.z)))*(1.-step(.012,glaze.z))*
                     max(glass,estate*smoothstep(.14,.316,glaze.y)*.652);
+        #ifdef SW_UNCREWED
+        city=0.;
+        #endif
         float panel=dot(vec3(dice(floor(coords.zy)),dice(floor(coords.xz)),dice(floor(coords.xy))),weight);
         float tile=mix(.829,1.122,panel)*mix(.908,1.094,zone);
         tile*=mix(1.,roll.y*1.294*marks.a+.138*exposed,sheet);

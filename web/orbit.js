@@ -134,7 +134,7 @@ function buildObject(e, catalog, tier) {
   const wreck = playerWreck(e)
   const length = wreck ? shipLength(shipModel(e.class || 0), catalog) : 0
   if (operationModel(e)) {
-    art = operationModel(e) === 9182 ? skyTerminal(e) : installation(operationModel(e))
+    art = operationModel(e) === 9182 ? skyTerminal(e) : installation(operationModel(e), objectScale(e, tier) * 1000)
   } else if (wreck) {
     art = wreckage(e, length)
     g.userData.wreck = true

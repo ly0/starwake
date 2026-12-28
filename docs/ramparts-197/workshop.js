@@ -61,7 +61,7 @@
     renderer?.show(live)
     if (live) {
       renderer.home(mode === 'ports' ? face : -1)
-      words('hint', mode === 'ports' ? '选择编号查看接驳廊' : '拖动环视　滚轮缩放　← → 切换型号')
+      words('hint', mode === 'ports' ? '选择编号查看接驳廊' : '双击看舱壁　拖动环视　滚轮缩放')
     } else {
       words('hint', mode === 'split' ? '拖动分隔线查看同机位的新旧模型' : '')
     }

@@ -318,6 +318,9 @@ export async function assets(){
     models++
   }
   for (const f of ['fieldbook.js','fieldbook.studio.js','fieldbook.signal.js','fieldbook.beacon.js','fieldbook.court.js','fieldbook.css','fieldbook.json','fieldmetal.js','fieldtypes.js'])copy('web/'+f)
+  // One material path for the in-flight models and both inspection rooms.
+  for(const f of ['castfinish.js','orbitfinish.js','surfacestock.js',
+    'media/yards/shielding.webp','media/yards/belly.webp','media/yards/quarters.webp'])copy('web/'+f)
   const decks='web/fieldbook.html'
   put(decks,pageHTML(decks,get(decks).replace('data-mesh="raw"','data-mesh="gzip"')))
   for(const {id} of JSON.parse(get('web/fieldbook.json'))){

@@ -35,6 +35,7 @@ export function viewCitadel(stage, variant) {
   sun(0x8acbff,4,4,1,-2)
   sun(0xff9050,1.8,1,-2,1)
   let raf = 0, last = -Infinity, angle = 0, tilt = 0, drag, size = 0, ready = false
+  art.userData.loaded.then(() => { last = -Infinity })
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const resize = () => {
     const pixels = Math.min(600, Math.max(128, Math.ceil(stage.clientWidth*Math.min(2,devicePixelRatio*1.5))))

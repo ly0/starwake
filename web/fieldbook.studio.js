@@ -1,9 +1,8 @@
 import * as T from 'three'
 import { castingArchive } from './profilemesh.js'
 import { template, unpackCasting, linkage, positionParts, castingBounds } from './partsweep.js'
-import { customsModule, inhabited } from './fieldtypes.js'
-import { quayMetal } from './quaymetal.js'
-import { fieldMetal } from './fieldmetal.js'
+import { customsModule, inhabited, fieldRim } from './fieldtypes.js'
+import { castingMetal } from './castfinish.js'
 import { plateStock } from './casttextures.js'
 import { districtBeacon } from './fieldbook.beacon.js'
 
@@ -29,13 +28,15 @@ function baseView(eye) {
   return new T.Vector3(eye[0], eye[2], -eye[1]).normalize()
 }
 
-function kit({ parts, eye, model }, material) {
+function kit({ parts, eye, model }) {
   const pivot = new T.Group()
   const body = new T.Group()
   pivot.add(body)
   pivot.rotation.x = -Math.PI / 2
   const geo = parts.map(template)
   const { center, radius } = castingBounds(geo)
+  const physical = fieldRim(model.id, model.stats.rim)
+  const material = castingMetal(model.id, physical, radius, inhabited(model.id))
   body.position.copy(center).negate()
   pivot.scale.setScalar(1 / radius)
   const rig = linkage(parts)
@@ -75,6 +76,7 @@ function kit({ parts, eye, model }, material) {
     dispose() {
       if (beacon) beacon.close()
       for (const g of geo) g.dispose()
+      material.dispose()
     },
   }
 }
@@ -127,8 +129,6 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
   const lens = new T.PerspectiveCamera(28, 1, 0.025, 160)
   const plane = new T.OrthographicCamera(-1, 1, 1, -1, 0.025, 160)
   const pointer = new T.Raycaster()
-  const steel = fieldMetal()
-  const decks = quayMetal()
   const ink = new T.MeshBasicMaterial({ color: 0xc4e9fb, toneMapped: false, side: T.DoubleSide })
   const quiet = new T.MeshStandardMaterial({ color: 0x273848, roughness: 0.62, metalness: 0.38 })
   scene.add(new T.HemisphereLight(0xc9dfff, 0x968275, 1.19))
@@ -199,7 +199,7 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
     request()
   }
   function magnify(factor) {
-    zoom = limit(zoom * factor, 0.51, 4.2)
+    zoom = limit(zoom * factor, 0.51, flags.mode === 'model' ? 16 : 4.2)
     onView(axis, zoom)
     request()
   }
@@ -352,8 +352,9 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
       return
     }
     if (contacts.size !== 1 || p.total < 3) return
-    velocityX = -dx * 0.0068
-    velocityY = dy * 0.0068
+    const rate = 0.0068 / Math.sqrt(Math.max(1, zoom))
+    velocityX = -dx * rate
+    velocityY = dy * rate
     turn(velocityX, velocityY)
     velocityX = limit(velocityX, -0.054, 0.054)
     velocityY = limit(velocityY, -0.054, 0.054)
@@ -403,7 +404,7 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
   return {
     pointAt,
     update(next) {
-      if (flags.only !== next.only) {
+      if (flags.only !== next.only || (next.mode !== 'model' && zoom > 4.2)) {
         zoom = 1
         onView(axis, zoom)
       }
@@ -418,8 +419,10 @@ export function fieldStudio(canvas, onPick, onView, onRects, onPins) {
       renderer.clear()
       const data = await Promise.all(models.map((d) => load(d, signal)))
       signal.throwIfAborted()
-      for (const d of devices) d.dispose()
-      devices = data.map((d) => kit(d, inhabited(d.model.id) ? decks : steel))
+      const previous = devices
+      devices = data.map(kit)
+      for (const d of previous) d.dispose()
+      for (const d of devices) d.material.userData.ready.then(request)
       // In one tower family, a metre has the same scale in all three viewports.
       // A single model still fits its own viewport for close inspection.
       if (devices.length > 1 && devices.every((d) => d.model.role === 'tower')) {

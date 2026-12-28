@@ -62,6 +62,11 @@ export function castingTiles(canvas, refresh) {
     const tile = document.createElement('canvas')
     tile.width = tile.height = 320
     const current = { model, tile }
+    model.userData.loaded.then(() => {
+      if (models.get(variant) !== current || !current.live || !canvas.isConnected) return
+      current.key = null
+      refresh()
+    })
     if (!frame) frame = requestAnimationFrame(load)
     return current
   }

@@ -9,6 +9,25 @@ const w = 192,
   step = 25
 const shift = [w / 2, 8, d / 2 + 3260 / step]
 export function castMask(meshes, uniform, material) {
+  // Structured clone copies the matrices now. The renderer can then
+  // reuse the original buffers to compress visible spans every frame.
+  const rows = meshes.map(({ geometry, instanceMatrix, count }) => ({
+    matrix: instanceMatrix.array,
+    code: geometry.getAttribute('plate').array,
+    count,
+    round: geometry.type === 'CylinderGeometry',
+    oct: geometry.type === 'ExtrudeGeometry',
+    top: geometry.parameters.radiusTop,
+    bottom: geometry.parameters.radiusBottom,
+  }))
+
+  return occluders({ w, h, d, step, shift, meshes: rows }, uniform, material, 'A-01 / structural occlusion')
+}
+
+// The same worker can bake a set of rigid cosmetic parts at a different
+// scale. It never owns the scene geometry or the gameplay envelope.
+export function occluders(batch, uniform, material, label) {
+  const { w, h, d } = batch
   if (typeof Worker === 'undefined') return Promise.resolve(false)
   return new Promise((resolve) => {
     let worker,
@@ -26,7 +45,7 @@ export function castMask(meshes, uniform, material) {
         return
       }
       const t = new T.Data3DTexture(voxels, w, h, d)
-      t.name = 'A-01 / structural occlusion'
+      t.name = label
       t.format = T.RedFormat
       t.generateMipmaps = true
       t.minFilter = T.LinearMipmapNearestFilter
@@ -49,18 +68,7 @@ export function castMask(meshes, uniform, material) {
       }
       worker.onmessageerror = cancel
       timer = setTimeout(cancel, 8500)
-      // Structured clone copies the matrices now. The renderer can then
-      // reuse the original buffers to compress visible spans every frame.
-      const rows = meshes.map(({ geometry, instanceMatrix, count }) => ({
-        matrix: instanceMatrix.array,
-        code: geometry.getAttribute('plate').array,
-        count,
-        round: geometry.type === 'CylinderGeometry',
-        oct: geometry.type === 'ExtrudeGeometry',
-        top: geometry.parameters.radiusTop,
-        bottom: geometry.parameters.radiusBottom,
-      }))
-      worker.postMessage({ w, h, d, step, shift, meshes: rows })
+      worker.postMessage(batch)
     } catch {
       cancel()
     }

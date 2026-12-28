@@ -4,7 +4,7 @@
 import * as T from 'three'
 import { castingArchive } from '../../web/profilemesh.js'
 import { unpackCasting, template, linkage, positionParts, castingBounds } from '../../web/partsweep.js'
-import { quayMetal } from '../../web/quaymetal.js'
+import { castingMetal } from '../../web/castfinish.js'
 import { plateStock } from '../../web/casttextures.js'
 
 export async function assembly(id, signal) {
@@ -48,7 +48,7 @@ export async function dockView(canvas, report) {
   light(0x9cbdfc, 1.17, -4, 0.8, 2)
   light(0x7cceff, 1, 1.5, 3, 4)
   light(0xff772b, 1.13, -1, 0.2, -1.9)
-  const material = quayMetal()
+  let material
   let data,
     model,
     center,
@@ -71,6 +71,7 @@ export async function dockView(canvas, report) {
     lightIndex = 0
   const lamps = [0, 1.687, -1.19]
   const desired = new T.Vector3()
+  const maxZoom = 192
   function resize() {
     w = Math.max(1, canvas.clientWidth)
     h = Math.max(1, canvas.clientHeight)
@@ -128,6 +129,12 @@ export async function dockView(canvas, report) {
     joints = linkage(data)
     const geometries = data.map(template)
     ;({ center, radius } = castingBounds(geometries))
+    const old = material
+    material = castingMetal(model.id, model.radius, radius, true)
+    old?.dispose()
+    material.userData.ready.then(() => {
+      if (model === design) dirty = true
+    })
     stand.scale.setScalar(1 / radius)
     body.position.copy(center).negate()
     for (const [j, g] of geometries.entries()) {
@@ -204,7 +211,7 @@ export async function dockView(canvas, report) {
     }
     if (key === 'in' || key === 'out') {
       fitted = false
-      zoom = clamp(zoom * (key === 'in' ? 1.32 : 1 / 1.32), 0.72, 24)
+      zoom = clamp(zoom * (key === 'in' ? 1.32 : 1 / 1.32), 0.72, maxZoom)
     }
     if (key === 'reset') {
       lightIndex = 0
@@ -213,6 +220,25 @@ export async function dockView(canvas, report) {
     dirty = true
     paint()
   }
+  // At an installed span of 300 km even a single berth can fill the
+  // viewport. Turn about the selected plate rather than the station axis.
+  canvas.addEventListener('dblclick', (event) => {
+    if (!visible || !model || focus >= 0 || event.button !== 0) return
+    const box = canvas.getBoundingClientRect()
+    const at = new T.Vector2(
+      (2 * (event.clientX - box.left)) / box.width - 1,
+      1 - (2 * (event.clientY - box.top)) / box.height,
+    )
+    const ray = new T.Raycaster()
+    ray.setFromCamera(at, camera)
+    const hit = ray.intersectObjects(body.children, false)[0]
+    if (!hit) return
+    desired.copy(rig.worldToLocal(hit.point))
+    zoom = Math.min(maxZoom, zoom * 4)
+    fitted = auto = false
+    paused = true
+    paint()
+  })
   const fingers = new Map()
   function pinch() {
     const [a, b] = [...fingers.values()]
@@ -233,7 +259,7 @@ export async function dockView(canvas, report) {
     if (fingers.size > 1) {
       const old = pinch()
       point.set(e.clientX, e.clientY)
-      zoom = clamp((zoom * pinch()) / old, 0.72, 24)
+      zoom = clamp((zoom * pinch()) / old, 0.72, maxZoom)
     } else {
       const gain = 4.7 / Math.max(250, Math.min(h, w)) / Math.pow(zoom, 0.39)
       yaw += (e.clientX - point.x) * gain
@@ -251,7 +277,7 @@ export async function dockView(canvas, report) {
       e.preventDefault()
       fitted = false
       const dy = e.deltaY * (e.deltaMode ? 16 : 1)
-      zoom = clamp(zoom * Math.exp(-clamp(dy, -160, 160) * 0.0026), 0.72, 24)
+      zoom = clamp(zoom * Math.exp(-clamp(dy, -160, 160) * 0.0026), 0.72, maxZoom)
       dirty = true
     },
     { passive: false },

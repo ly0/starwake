@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sortieDesign } from './sortieshape.js'
 import { arrayMetal } from './arraymetal.js'
+import { cladCasting } from './castfinish.js'
 import { quayMetal } from './quaymetal.js'
 import { installScreen } from './vesselscreen.js'
 
@@ -26,11 +27,13 @@ function stock(key){
   bank.count++
   return bank
 }
-export function installation(id) {
+export function installation(id, metres = 240) {
   const base=stock(id)
   const root=new T.Group()
   root.rotation.x=-Math.PI/2
-  const metal=id===9180?arrayMetal():quayMetal()
+  const metal=id===9180
+    ? cladCasting(arrayMetal(),'array',metres,id,false)
+    : cladCasting(quayMetal(),'quay',metres,id,false)
   const skin=new T.Mesh(base.skin,metal)
   root.add(skin)
   if(base.blade){
@@ -46,6 +49,7 @@ export function installation(id) {
   root.userData.release=()=>{
     if(retired)return
     retired=true
+    metal.dispose()
     if(--base.count!==0)return
     parts.delete(id)
     base.skin.dispose()

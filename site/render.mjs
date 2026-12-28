@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从泊位看见整座空间站</h2><p>拉近霜降峰的站壁，找出和舰船擦肩而过的楼层。</p></div>${linkArrow(guide('stationfinish-483'),'去看霜降峰')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从城塞舱壁到防御台炮架</h2><p>在城塞展厅双击一块外板，绕着它看。再去曙光 III 的临空轨道看防御台。</p></div>${linkArrow(guide('picketfinish-484'),'查看近轨防御台')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
