@@ -2,6 +2,7 @@
 // Every module has a local basis, so a span, a sloping shore and a fin
 // can share the same stock of beams, pipes, plates and inspection lights.
 import * as T from 'three'
+import { pinSeat } from './pinseat.js'
 import { pierServices } from './pierservice.js'
 import { bridgeSeat, shipways } from './shipway.js'
 import { collarSeats, workFloor } from './shiftwalk.js'
@@ -241,7 +242,8 @@ export function assembleTerminal(plan, material) {
     pod(navy, 0, bottom + h * 0.5, 0, w * 0.87, h, d * 0.85)
     const cap = h * 0.5
     tier = 0
-    pod(steel, 0, cap - 99, 0, w * 0.94, 151, d * 0.94)
+    const pin = pinSeat(kind, w, d)
+    pod(steel, 0, cap - 99, 0, w * (kind === 'silo' ? 0.867 : 0.94), 151, d * 0.94)
     pod(charcoal, 0, cap - 47, 0, w, 46, d)
     pod(pewter, 0, cap - 17, 0, w * 0.94, 23, d * 0.965)
     pod(navy, 0, cap - 6, 0, w * 0.86, 12, d * 0.845)
@@ -264,8 +266,9 @@ export function assembleTerminal(plan, material) {
       }
     for (let j = 1; j * 145 < top + 220; j++) {
       const y = cap - 109 - j * 145
-      pod(charcoal, 0, y, 0, w * 0.92, 24, d * 0.934, 1)
-      pod(pewter, 0, y + 16, 0, w * 0.935, 11, d * 0.945)
+      const setback = kind === 'silo' && j === 1
+      pod(charcoal, 0, y, 0, w * (setback ? 0.867 : 0.92), 24, d * 0.934, 1)
+      pod(pewter, 0, y + 16, 0, w * (setback ? 0.867 : 0.935), 11, d * 0.945)
     }
     // Narrow catwalks and vertical conduit banks on the seawall.
     tier = 1
@@ -273,15 +276,25 @@ export function assembleTerminal(plan, material) {
       for (let j = 0; j < (kind === 'foot' ? 3 : 8); j++) {
         // The two middle walks now sit on the actual office floors.
         if (kind === 'silo' && (j === 2 || j === 3)) continue
+        if (kind === 'mill' && (j === 1 || j === 2)) continue
         const y = cap - (kind === 'silo' && j === 1 ? 84 : 43 + j * 87)
         box(charcoal, 0, y, sign * d * 0.463, w * 0.595, 25, d * 0.051, 1)
         box(steel, 0, y - 14, sign * d * 0.461, w * 0.622, 6, d * 0.079)
         for (let k = 0; k < 3; k++) box(steel, 0, y - 4 + k * 6, sign * d * 0.491, w * 0.59, 2, 5)
       }
+      // The seawater pipes enter the underside of the bearing seat.
+      const stop = kind === 'silo' ? 264 : 0
       for (let j = -4; j <= 4; j++) {
         const z = 0.044 * d * j
-        pipe(j === 2 ? clay : steel, sign * w * 0.47, cap - top * 0.5 - 38, z, 14, top + 55)
-        for (let k = 0; k < (kind === 'foot' ? 2 : 5); k++)
+        pipe(
+          j === 2 ? clay : steel,
+          sign * w * 0.47,
+          cap - top * 0.5 - 38 - stop * 0.5,
+          z,
+          14,
+          top + 55 - stop,
+        )
+        for (let k = stop ? 2 : 0; k < (kind === 'foot' ? 2 : 5); k++)
           pipe(navy, sign * w * 0.47, cap - 131 - k * 134, z, 21, 16)
       }
     }
@@ -310,23 +323,31 @@ export function assembleTerminal(plan, material) {
           box(steel, 0, y, sign * (glass + 1.69), span + 3, 4.2, 4.9)
         // Recess the stencilled bay behind its inspection walk.
         box(shell, 0, cap - 153, sign * (d * 0.477 - 3.82), w * 0.56, 116, 19, 5, sign < 0 ? Math.PI : 0)
-        const sill = d * .5
+        const sill = d * 0.5
         box(charcoal, 0, cap - 223, sign * (sill - 4.42), 65, 4.19, 6.74)
-        box(steel, 0, cap - 221, sign * (sill - 3.62), 66, .49, 6.41)
+        box(steel, 0, cap - 221, sign * (sill - 3.62), 66, 0.49, 6.41)
         tier = 1
         for (let k = -5; k <= 5; k++) {
-          box(amber, k * 5.38, cap - 223.04, sign * (sill - 1.04), 4.81, 1.07, .58, 2)
-          box(pewter, k * 5.38, cap - 223.88, sign * (sill - 1.03), 5.04, .24, .91)
+          box(amber, k * 5.38, cap - 223.04, sign * (sill - 1.04), 4.81, 1.07, 0.58, 2)
+          box(pewter, k * 5.38, cap - 223.88, sign * (sill - 1.03), 5.04, 0.24, 0.91)
         }
         for (let k = 0; k <= 6; k++) {
           const x = sign * (start + k * stride)
           box(steel, x, cap - 295, sign * (glass + 1.91), post, 104, 4.27)
         }
         tier = 0
-        const x = sign * w * 0.38
-        // The side plate carries the bearing, not another set of rooms.
-        box(charcoal, x, cap - 144, 0, w * 0.23, 256, d * 0.31)
-        box(pewter, x, cap - 85, 0, w * 0.239, 18, d * 0.32)
+      }
+      const y = cap - pin.drop
+      if (kind === 'mill') {
+        const z = sign * (d * 0.5 - pin.recess)
+        box(charcoal, 0, y, z - sign * 32, 179, 196, 66)
+        box(pewter, 0, y - 95, z + sign * 6.5, 167, 13, 28)
+        pipe(navy, 0, y, z - sign * 15, 109, 33, 0, 0, 0, Math.PI / 2)
+      } else {
+        const x = sign * (w * 0.5 - pin.recess)
+        box(charcoal, x - sign * 23, y, 0, 48, 196, 179)
+        box(pewter, x + sign * 6.5, y - 95, 0, 28, 13, 167)
+        pipe(navy, x - sign * 15, y, 0, 109, 33, 0, 0, Math.PI / 2)
       }
     }
     tier = 0
@@ -411,13 +432,14 @@ export function assembleTerminal(plan, material) {
         box(pewter, x, 0, z0, w * 0.185, h * 0.973, d * 0.086)
         box(navy, x + s * head * 0.38, 0, z0, w * 0.063, h * 0.957, d * 0.134)
         box(steel, x - s * head * 0.38, 0, z0, w * 0.037, h * 0.952, d * 0.103)
-        pipe(s === sign ? clay : pewter, x + s * 0.123 * w, 0, sign * 0.226 * d, w * 0.046, h * 0.956)
-        pipe(steel, x + s * 0.123 * w, 0, sign * 0.162 * d, w * 0.048, h * 0.955)
+        const outside = x + s * (long ? 0.101 : 0.123) * w
+        pipe(s === sign ? clay : pewter, outside, 0, sign * 0.226 * d, w * 0.046, h * 0.956)
+        pipe(steel, outside, 0, sign * 0.162 * d, w * 0.048, h * 0.955)
         tier = 1
         for (let i = 0; i < n; i++) {
           const y = ((i + 0.5) / n - 0.5) * h
           box(i % 4 === 2 ? red : navy, x, y, z0, w * 0.222, h * 0.021, 0.101 * d)
-          box(steel, s * w * 0.416, y, 0.216 * d * sign, w * 0.117, 8, d * 0.173)
+          box(steel, s * w * (long ? 0.379 : 0.416), y, 0.216 * d * sign, w * 0.117, 8, d * 0.173)
           box(i % 3 ? steel : clay, x, y + 0.035 * h, z0 * 1.12, w * 0.128, h * (0.5 / n), 0.034 * d)
           if (!(i % 3)) {
             box(amber, x, y - 3, z0 * 1.174, 9, 1.55, 1.6, 2)
@@ -430,8 +452,10 @@ export function assembleTerminal(plan, material) {
         const a = (j / n - 0.5) * h,
           b = a + h / n
         const z = (j % 2 ? -0.253 : 0.253) * d
-        bar(j % 3 ? steel : pewter, [x * 1.38, a, z], [x * 1.38, b, -z], 0.05 * w, 0.07 * w)
-        if (j % 3 === 2) bar(steel, [x * 1.39, a, -z], [x * 1.39, b, z], 0.039 * w, 0.048 * w)
+        const first = x * (long ? 1.28 : 1.38)
+        const second = x * (long ? 1.29 : 1.39)
+        bar(j % 3 ? steel : pewter, [first, a, z], [first, b, -z], 0.05 * w, 0.07 * w)
+        if (j % 3 === 2) bar(steel, [second, a, -z], [second, b, z], 0.039 * w, 0.048 * w)
       }
       for (let j = 0; j < 6; j++) {
         const a = (j / 6 - 0.5) * h,
@@ -440,9 +464,17 @@ export function assembleTerminal(plan, material) {
         bar(steel, [-w * 0.304, a, z], [w * 0.304, b, z], 0.055 * w, 0.04 * d)
         bar(navy, [w * 0.304, a, z], [-w * 0.304, b, z], 0.052 * w, 0.04 * d)
       }
-      for (const t of [-0.33, 0.33]) {
-        box(steel, 0, h * t, z * 1.22, w * 0.67, Math.min(h * 0.142, w * 0.547), d * 0.102)
-        box(navy, 0, h * t, z * 1.336, w * 0.614, Math.min(h * 0.142, w * 0.461), d * 0.031)
+      const { pitch, shift } = pinSeat(kind, w, d)
+      const across = Math.sign(cell.position.x) * shift
+      for (const t of pitch) {
+        if (long && t > 0) {
+          const p = s * (w / 2 - 44)
+          box(steel, p, h * t, 0, 31, 177, 192)
+          box(navy, p + s * 6, h * t, 0, 25, 128, 158)
+          continue
+        }
+        box(steel, across, h * t, z * 1.22, w * 0.67, Math.min(h * 0.142, w * 0.547), d * 0.102)
+        box(navy, across, h * t, z * 1.28, w * 0.614, Math.min(h * 0.142, w * 0.461), d * 0.031)
       }
     }
     for (const y of [-0.488, -0.187, 0.175, 0.481]) {

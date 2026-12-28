@@ -1,0 +1,270 @@
+// Bearing steel, oil seals and split inspection covers. Keep the lathe
+// marks in the engineering drawing's frame as each pin is scaled and
+// turned onto a wall. The parent pier supplies haze, work light and shade.
+import * as T from 'three'
+import { alloyStock, reliefPrint } from './surfacestock.js'
+import { portHaze } from './foundrypaint.js'
+import { shadePrint } from './yardshade.js'
+import { yardLight } from './docklight.js'
+
+const vary = `
+  varying vec4 spindle;
+  varying vec3 millPoint;
+  varying vec3 mountN;
+  varying vec3 forgeN;
+  varying float castingNo;
+`
+const fixture = `
+  vec3 gauge=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+  millPoint=(instanceMatrix*vec4(position,1.)).xyz;
+  spindle=vec4(position,plate.x);
+  mountN=mat3(instanceMatrix)*(normal/(gauge*gauge));
+  forgeN=normal;
+  castingNo=fract(dot(instanceMatrix[3].xyz,vec3(.04391,.01571,.02957)));
+`
+
+const machine = `
+  uniform vec4 portRain;
+  uniform sampler2D swAlloy,swCover,swRegister;
+  uniform vec2 swScale;
+  uniform mat3 localNormal;
+  uniform vec3 swTemper,keyDir;
+  uniform float millSun,millLoad;
+  const float turn=6.283185307;
+  // Distance to the nearest discrete lamp on a partial race.
+  float arcDistance(float a,float clock,float count,float r){
+    return abs(fract((a-clock)*count+.5)-.5)*(turn*r/count);
+  }
+  float reflectedSource(vec2 d,float reach){
+    return reach/(reach+dot(d,d));
+  }
+  float engraved(float d,float halfWidth,float blur){
+    return (1.-smoothstep(max(0.,halfWidth-blur),halfWidth+blur,d))*min(1.,halfWidth/blur);
+  }
+`
+
+const finish = `
+  if(swScale.x>0.){
+    float cover=texture2D(swCover,gl_FragCoord.xy*swScale).r;
+    float nearest=gl_FragCoord.w+.68*fwidth(gl_FragCoord.w);
+    if(cover>.01&&nearest<exp2((cover-1.)*16.))discard;
+  }
+  vec3 p=spindle.xyz;
+  vec3 n=abs(forgeN);
+  vec3 source=diffuseColor.rgb;
+  float channel=floor(spindle.w+.5);
+  float r=length(p.xy);
+  vec2 radial=p.xy/max(.001,r);
+  float a=atan(p.y,r<.001?.001:p.x)/turn;
+  float value=sheetLight(source);
+  float bare=smoothstep(.065,.33,value);
+  float brass=smoothstep(.023,.144,source.r-source.b);
+  float up=smoothstep(.36,.95,n.z);
+  // Spun and segmented plates share a tangent. A narrow exposed stretch of
+  // each hydraulic ram is honed along its stroke, at right angles to them.
+  float tie=step(23.,r)*step(r,38.)*step(16.6,p.z);
+  float shaft=tie*step(25.61,r)*step(r,30.47)*bare;
+  float crown=step(39.,r)*step(r,65.)*step(15.9,p.z);
+  float spun=max(float(channel==1.),crown*step(p.z,20.68));
+  float polished=clamp(shaft+.84*bare*step(20.69,p.z)+.41*spun,0.,1.);
+  vec2 plane=n.z>max(n.x,n.y)?p.xy:n.x>n.y?p.zy:p.xz;
+  vec2 machined=plane+vec2(.193,-.291)*p.z;
+  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
+  float px=max(.009,max(length(dpdx),length(dpdy)));
+  float closeUp=1.-smoothstep(.082,.47,px);
+  float smoothCut=1.-smoothstep(.328,1.75,px);
+  // Use analytic gradients across the atan seam. Four repeats make a
+  // whole turn and MirroredRepeatWrapping keeps the last texel continuous.
+  vec2 offset=vec2(castingNo*7.1,castingNo*13.37);
+  vec2 cut=vec2(4.*a,r*.269+p.z*.198)+offset;
+  vec2 ux=vec2(dot(dpdx.xy,vec2(-radial.y,radial.x))*.63662/max(1.,r),dot(radial,dpdx.xy)*.269+dpdx.z*.198);
+  vec2 uy=vec2(dot(dpdy.xy,vec2(-radial.y,radial.x))*.63662/max(1.,r),dot(radial,dpdy.xy)*.269+dpdy.z*.198);
+  vec3 grey=vec3(.383,.366,.347);
+  vec3 skim=textureGrad(swAlloy,cut,ux,uy).rgb;
+  vec3 sandCast=texture2D(swAlloy,machined*.181+offset.yx).rgb;
+  vec3 wet=texture2D(swAlloy,p.xy*vec2(.079,.021)+offset).rgb;
+  vec3 dust=(mix(sandCast,skim,spun*.921)-grey)*swTemper.x;
+  // Break up long sand-mould striations on the flat cheeks. Keep
+  // the oxidised wash vertical under the work lights. The exposed
+  // stubs and the gland packing stay clean where they are wiped.
+  vec3 scour=texture2D(swAlloy,mat2(.176,.139,-.139,.176)*plane-offset).rgb;
+  dust=mix(dust,(scour-grey)*swTemper.x,.433*(1.-spun));
+  float history=clamp((sheetLight(wet)-.367)*swTemper.x*6.4,-.79,.73);
+  dust*=(.913-.571*polished)*(1.-.62*shaft);
+  float grain=clamp(sheetLight(dust)*4.86,-.72,.68);
+  float chip=smoothstep(.17,.62,-grain-.23*history);
+  // Machine grooves occur only at the shoulders and on the flat races.
+  // Let the milling swirls widen into a highlight before the Nyquist limit.
+  float contact=step(13.79,p.z)*up;
+  float groove=min(abs(r-12.63),min(abs(r-11.16),min(abs(r-38.72),abs(r-59.02))));
+  float gap=engraved(groove,.074,px)*contact*smoothCut;
+  float lip=engraved(abs(groove-.152),.041,px)*contact*closeUp;
+  float splay=arcDistance(a,0.,144.,57.);
+  float ticks=engraved(splay,.064,px)*engraved(abs(r-55.61),.414,px)*contact*step(20.2,p.z);
+  float cutStep=spun*up*closeUp*(1.-smoothstep(.025,.105,px));
+  float swirl=(.41*sin(102.93*r)+.25*cos(57.28*r+grain)+.34*sin(26.41*r))*cutStep;
+  float trough=min(abs(r-40.59),min(abs(r-45.47),min(abs(r-17.51),abs(r-9.42))));
+  float oil=contact*exp2(-1.64*trough)*clamp(.77-.48*history-.31*grain,.19,1.);
+  float collar=spun*bare*mix(.42,1.,up);
+  float stem=clamp(shaft+.22*tie+.281*spun+bare*.49,.0,1.);
+  float patina=clamp(.5+.17*history+.4*grain-.36*chip,.02,.96);
+  float wetness=clamp(max(portRain.x,portRain.z),0.,1.)*(.31+.57*max(0.,normalize(mountN).y));
+  float film=clamp(.87*oil+wetness,.0,1.);
+  float rough=clamp(.678-.367*stem-.132*polished-.073*collar-.083*swirl-.14*film+.213*chip-.099*grain,.174,.86);
+  float metal=clamp(.272+.38*stem+.219*brass+.187*collar-.266*chip+.142*lip,.149,.927);
+  rough=mix(rough,max(.451,rough),1.-smoothCut);
+  vec3 finish=source*vec3(.914,.949,.974);
+  finish*=clamp(1.+dust*4.87+(.22*history+.04*swirl+.32*lip-.66*chip),vec3(.218),vec3(1.93));
+  finish=mix(finish,vec3(.131,.041,.017),.59*chip*patina*(1.-shaft));
+  // Replacement leaves vary with installation, preserving the
+  // albedo of the dark washers and the faces cut on the lathe.
+  float paint=step(48.,r)*step(r,57.64)*step(abs(p.z-20.58),.037)*up;
+  float leaf=mod(floor(a*24.),24.);
+  float renewal=fract(sin((leaf+floor(castingNo*25.))*.331)*41.3);
+  finish=mix(finish,sheetLight(finish)*vec3(.692,.941,1.216),paint*smoothstep(.673,.948,renewal));
+  finish*=1.+paint*(renewal-.5)*.46;
+  finish*=1.-.51*film;
+  // Print on the narrow strip between the nuts. The mask never
+  // crosses the raised rims. Keep the old roughness of the scraped paint.
+  float joint=fract(a*24.);
+  float part=mod(5.-floor(24.*a),24.);
+  vec2 cell=vec2(mod(part,8.),floor(part*.125));
+  vec2 mark=vec2((.5-joint)*6.59+.5,(r-52.91)*.402+.5);
+  float spray=step(abs(p.z-20.58),.038)*smoothstep(.95,.99,n.z);
+  vec2 label=vec2((p.x-sign(p.x)*62.)/7.93+.5,(p.y-61.)/2.76+.5);
+  bool ear=abs(p.z-17.5)<.033 && n.z>.97;
+  vec2 local=ear?label:mark;
+  vec2 span=vec2(ear?.5:.125,.25);
+  vec2 origin=ear?vec2(step(.0,p.x)*.5,0.):vec2(.125*cell.x,.75-.25*cell.y);
+  float stencil=textureGrad(swRegister,origin+clamp(local,.01,.99)*span,dFdx(local)*span,dFdy(local)*span).a;
+  float ink=stencil*(ear?1.:spray)*smoothCut*(1.-smoothstep(.45,.5,max(abs(local.x-.5),abs(local.y-.5))));
+  ink*=clamp(.66+.59*grain+.21*history,.163,.886);
+  finish=mix(finish,vec3(.714,.671,.542),ink);
+  metal*=1.-.71*ink;
+  rough=mix(rough,.59,ink);
+  float shelter=mix(.58,1.,smoothstep(12.,20.,p.z));
+  float bite=clamp(.89*gap+.71*ticks+.167*oil,.0,.92);
+  diffuseColor.rgb=max(vec3(.001),finish);
+  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+  float relief=(.021*grain-.015*chip+.0026*swirl)*closeUp+.038*history*smoothCut;
+  relief+=.042*lip-.079*gap-.093*ticks-.028*oil;
+`
+
+const light = `
+  vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+  vec3 N=localNormal*worldN;
+  vec3 eye=normalize(vViewPosition);
+  vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+  vec3 yardRay=localNormal*ray;
+  float edge=pow(1.-clamp(dot(normal,eye),0.,1.),4.);
+  float open=portVisibility(millPoint,normalize(mountN));
+  float sun=.081+.919*millSun;
+  float soft=rough*rough;
+  float halfSky=smoothstep(-.16-soft,.12+soft,yardRay.y);
+  float water=exp2(-abs(yardRay.y+.083)*13.);
+  float horizon=exp2(-abs(yardRay.y-.082)/(soft+.068));
+  float warm=pow(max(0.,dot(ray,keyDir)),4.);
+  float white=pow(max(0.,dot(ray,keyDir)),31.);
+  vec3 sky=mix(vec3(.044,.096,.155),vec3(.327,.51,.763),halfSky);
+  sky+=vec3(.34,.53,.691)*water*.371;
+  sky+=vec3(1.,.636,.338)*horizon*(.267+1.37*warm)+.981*white;
+  vec3 I=yardIrradiance(millPoint+25.*N);
+  float reflected=(.019+.21*metal+.23*edge+.086*film)*(1.-soft)*(.61+.58*patina);
+  float brushed=clamp(.37+.87*bare+.21*swirl+.47*shaft,.12,1.6);
+  vec3 skyCoat=sky*(.185+.815*open)*sun*reflected*brushed;
+  // The broad reflected sky collapses to a narrow streak along the
+  // polished piston. The round sleeve catches it only as the eye turns.
+  float line=exp2(-22.*abs(yardRay.y-.181));
+  skyCoat+=vec3(.37,.631,.914)*line*sun*(.168+.536*shaft)*polished;
+  vec3 chromeHue=mix(vec3(.862,.934,1.),vec3(1.,.648,.327),brass);
+  outgoingLight*=mix(vec3(.391,.531,.654),vec3(1.),open);
+  outgoingLight+=skyCoat*chromeHue+I*(.054+finish*1.3);
+  outgoingLight+=vec3(.061,.093,.148)*(.08+.92*open)*sun*finish;
+  // Six pairs of cold work lights, the two hoods over the pin and
+  // eight amber sight glasses sit at the three depths on the casting.
+  float aisle=arcDistance(a,1.5/24.,6.,62.34);
+  vec2 beacon=vec2(max(0.,abs(aisle-3.91)-1.89),r-62.32);
+  float spill=reflectedSource(beacon,4.21)*smoothstep(16.,21.,p.z);
+  vec2 task=vec2(max(0.,abs(abs(p.x)-44.)-2.68),p.y-60.28);
+  float service=reflectedSource(task,8.69)*smoothstep(12.,18.,p.z);
+  float group=arcDistance(a,2./24.+.102/turn,8.,44.61);
+  vec2 gauge=vec2(max(0.,group-2.04),max(0.,abs(r-44.61)-1.81));
+  float indicator=reflectedSource(gauge,4.37)*smoothstep(14.,20.,p.z);
+  float load=.18+.82*millLoad;
+  vec3 instruments=vec3(.187,.512,.851)*spill+vec3(1.,.65,.285)*service;
+  vec2 hatch=vec2(max(0.,abs(abs(p.x)-54.64)-.69),p.y+53.78);
+  float dome=reflectedSource(hatch,1.89)*smoothstep(13.,15.,p.z);
+  float sill=reflectedSource(vec2(hatch.x,p.y+56.59),3.48)*smoothstep(15.,17.,p.z);
+  instruments+=vec3(1.,.596,.276)*(.89*dome+1.43*sill);
+  instruments+=vec3(.931,.238,.036)*indicator*load;
+  outgoingLight+=instruments*(.017+.51*finish)*(.91+.63*(1.-sun));
+  outgoingLight*=shelter*(1.-bite);
+  if(channel>1.5){
+    float backing=channel>2.5?load:1.;
+    float lens=.72+.16*grain+.08*history;
+    outgoingLight=source*lens*backing*(.174+1.42*up)+skyCoat;
+  }
+`
+
+// Clock the numbers from twelve, clockwise, so a crew member can
+// name a cover from either side of the bridge. One mask per port.
+function register() {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 512
+  const pen = c.getContext('2d')
+  pen.textAlign = 'center'
+  pen.fillStyle = '#fff'
+  pen.font = '900 80px sans-serif'
+  for (let j = 0; j < 24; j++) {
+    const x = 128 * (j % 8),
+      y = 128 * Math.floor(j / 8)
+    pen.fillText(String(j + 1).padStart(2, '0'), x + 64, y + 95, 95)
+    pen.clearRect(x + 9, y + 61, 109, 5)
+    pen.fillRect(x + 24, y + 108, 80, 4)
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = 512 * i
+    pen.font = '900 86px sans-serif'
+    pen.fillText(i ? 'P16 R' : 'P16 L', x + 143, 478, 233)
+    pen.clearRect(x + 31, 443, 217, 5)
+    pen.fillRect(x + 277, 409, 6, 81)
+    pen.font = 'bold 26px sans-serif'
+    pen.fillText('THRUST  /  16', x + 386, 437, 174)
+    pen.font = 'bold 21px sans-serif'
+    pen.fillText('LOCK   01 — 24', x + 386, 474, 169)
+  }
+  const map = new T.CanvasTexture(c)
+  map.anisotropy = 4
+  return map
+}
+
+export function kingpinCoat(shared) {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true })
+  const stock = alloyStock(mat)
+  const swRegister = { value: register() }
+  mat.addEventListener('dispose', () => swRegister.value.dispose())
+  mat.name = 'A-01 / split bearing'
+  mat.customProgramCacheKey = () => 'kingpin-steel-v1'
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared, stock, { swRegister })
+    s.vertexShader =
+      'attribute vec2 plate;\n' +
+      vary +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + fixture)
+    s.fragmentShader =
+      vary +
+      reliefPrint +
+      shadePrint +
+      yardLight +
+      machine +
+      s.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + finish)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')
+        .replace('#include <normal_fragment_maps>', 'normal=sheetGradient(normal,dx,dy,relief);')
+        .replace('#include <opaque_fragment>', light + '\n#include <opaque_fragment>')
+        .replace('#include <fog_fragment>', portHaze)
+  }
+  return mat
+}

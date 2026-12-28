@@ -183,7 +183,7 @@ await game(
         scene.remove(pane)
         pane.dispose()
       }
-      const unit = (paint, root) => machineShop({ chart: { terminal: plan } }, paint.mat, root)
+      const unit = (paint, root) => machineShop({ chart: { terminal: plan } }, paint, root)
       const root = new T.Group()
       const gallery = () => root.getObjectByName('Housed / service line')
       let paint, spare, bay

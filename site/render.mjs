@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>桥头塔上的值班室</h2><p>从桥头塔亮着灯的窗前出发，沿检修廊看过去，再到云里看塔顶的冷却罩。</p></div>${linkArrow(guide('shiftroom-498'),'沿廊近看')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>一枚承重销有多大</h2><p>从货桥望向桥头塔，沿着承重销靠近检修梯，再回头看那一整面钢墙。</p></div>${linkArrow(guide('kingpin-499'),'近看轴座')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

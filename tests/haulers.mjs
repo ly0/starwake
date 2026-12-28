@@ -46,7 +46,7 @@ await game(
       sun.position.set(-2, 1, 3)
       paint.shared.keyDir.value.copy(sun.position).normalize()
       scene.add(yard.root, sun, new T.HemisphereLight(0xcce0ff, 0x43576c, 1.63))
-      const shop = machineShop(c, paint.mat, scene)
+      const shop = machineShop(c, paint, scene)
       const linked = (await shop.ready).every(Boolean)
       if (!(await castMask(yard.cast, paint.shared.portMask, paint.mat))) throw Error('occlusion grid')
       await paint.mat.userData.ready
@@ -175,7 +175,7 @@ await game(
       shop.dispose()
       upper.userData.release()
       scene.remove(upper)
-      const late = machineShop(c, paint.mat, scene)
+      const late = machineShop(c, paint, scene)
       late.dispose()
       await late.ready
       if (scene.getObjectByName('A-01 / haulage')) throw Error('late hauler')

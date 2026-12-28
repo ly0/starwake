@@ -1,6 +1,7 @@
 // Walls and galleries share their pitch. The front of the glass is
 // behind the surveyed pier face. Even the outer lamp guards stay inside.
 import * as T from 'three'
+import { pinSeat } from './pinseat.js'
 import { modelRequest } from './modelrequest.js'
 import { unpackCastings } from './castingstock.js'
 
@@ -62,7 +63,7 @@ export function walkSeats(plan) {
 // The cable camera follows a moving car. Here we slide past the window
 // wall on the outside of the same pier. All dimensions are local metres.
 // Hold the current shot when the player takes over or disables motion.
-export function pierCamera(plan) {
+export function pierCamera(plan, bearing = false) {
   let pier
   for (const part of plan?.parts || []) {
     if (part.kind === 'silo' && part.center[0] > 0 && (!pier || part.center[2] > pier.center[2])) pier = part
@@ -78,7 +79,8 @@ export function pierCamera(plan) {
   const origin = new T.Matrix4()
     .makeRotationFromEuler(new T.Euler(0, turn, lean, 'YZX'))
     .setPosition(...center)
-  origin.multiply(new T.Matrix4().makeTranslation(0, h / 2 - 295, glass))
+  const track = bearing && pinTrack(origin, w, h, d)
+  if (!track) origin.multiply(new T.Matrix4().makeTranslation(0, h / 2 - 295, glass))
   let since, held
   return (port, frame, eye, aim, time, quiet, manual, entry) => {
     if (entry || time < since || since === undefined) {
@@ -87,13 +89,49 @@ export function pierCamera(plan) {
     }
     const seconds = time - since
     if ((quiet || manual) && held === undefined) held = seconds
-    const u = 0.5 - 0.5 * Math.cos(((held ?? seconds) * Math.PI) / 29)
+    const u = 0.5 - 0.5 * Math.cos(((held ?? seconds) * Math.PI) / (track ? 43 : 29))
+    frame.multiplyMatrices(port, origin)
+    if (track) return track(eye, aim, u)
     const pull = u * u * (3 - 2 * u)
     const yaw = -0.593 + 1.746 * pull
     const reach = 9.24 + 7.1 * pull
     eye.set(22.86 - 66.2 * u, -2.85 + 17.7 * u * u, reach)
     aim.set(eye.x + reach * Math.tan(yaw), eye.y + 0.349 + 0.618 * pull, 0)
-    frame.multiplyMatrices(port, origin)
+  }
+}
+
+// Survey a single fitting. Start wide enough to see its carrier, rise
+// along the numbered covers and follow a piston down to the catwalks.
+// All six stations are outside the port collision envelope. The frame
+// uses the actual west mounting face of this pier, including its recess.
+function pinTrack(origin, w, h, d) {
+  const { drop, recess, thick, scale } = pinSeat('silo', w, d)
+  origin.multiply(new T.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-w / 2 + recess, h / 2 - drop, 0))
+  const curve = (rows) =>
+    new T.CatmullRomCurve3(
+      rows.map(([x, y, z]) => new T.Vector3(x * scale, y * scale, z * thick)),
+      false,
+      'centripetal',
+    )
+  const path = curve([
+    [-97, 36, 228],
+    [-82, 51, 111],
+    [-42, 53, 54],
+    [-29, 16, 51],
+    [-45, -40, 71],
+    [-38, -58, 43],
+  ])
+  const sight = curve([
+    [-3, 0, 18],
+    [-17, 21, 18],
+    [-18, 43, 19],
+    [-8, 11, 19],
+    [-20, -39, 19],
+    [-26, -60, 21],
+  ])
+  return (eye, aim, u) => {
+    path.getPoint(u, eye)
+    sight.getPoint(u, aim)
   }
 }
 

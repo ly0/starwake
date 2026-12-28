@@ -87,7 +87,7 @@ await game(
       sun.position.set(-2, 1, 3)
       paint.shared.keyDir.value.copy(sun.position).normalize()
       scene.add(yard.root, sun, new T.HemisphereLight(0xcce0ff, 0x43576c, 1.63))
-      const shop = machineShop(c, paint.mat, scene)
+      const shop = machineShop(c, paint, scene)
       const linked = (await shop.ready).every(Boolean)
       if (!(await castMask(yard.cast, paint.shared.portMask, paint.mat))) throw Error('occlusion grid')
       await paint.mat.userData.ready
@@ -162,7 +162,7 @@ await game(
       shop.dispose()
       const retained = [line, strap, ram].some((m) => m.parent)
       // A late response can never resurrect the service or its tender fleet.
-      const pending = machineShop(c, paint.mat, scene)
+      const pending = machineShop(c, paint, scene)
       pending.dispose()
       await pending.ready
       const late = scene.children.filter(
@@ -183,7 +183,7 @@ await game(
       }
       let fallback
       try {
-        const broken = cold(c, paint.mat, scene)
+        const broken = cold(c, paint, scene)
         const [coarse, fine] = await broken.ready
         fallback =
           !!coarse &&
@@ -194,7 +194,7 @@ await game(
       } finally {
         window.fetch = fetchModel
       }
-      const fresh = cold(c, paint.mat, scene)
+      const fresh = cold(c, paint, scene)
       const recovered = (await fresh.ready).every(Boolean)
       fresh.dispose()
       yard.dispose()

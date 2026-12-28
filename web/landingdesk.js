@@ -930,9 +930,10 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (['map', 'help', 'book'].includes(key)) return flip(key)
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
-    if (key === 'galleryView') {
+    if (key === 'galleryView' || key === 'pinView') {
       if (!view || page || !cargoDeck(plan.chart, state) || view.serviceCamera() < 9) return
-      view.serviceCamera(view.serviceCamera() === 11 ? 9 : 11)
+      const mode = key === 'galleryView' ? 11 : 12
+      view.serviceCamera(view.serviceCamera() === mode ? 9 : mode)
       paint()
       return
     }

@@ -1,6 +1,7 @@
 // The heads of the radial tension piers and the refining district behind
 // them. Modules are in metres in the terminal part's own frame. A riser
 // is a mostly hollow cluster of narrow stems, not a stack of floors.
+import { anchorLevel, crossheadLevel, pinSeat } from './pinseat.js'
 const iron = 0x586066,
   zinc = 0x979e9e,
   buff = 0xc4c1b6,
@@ -113,34 +114,43 @@ export function headworks({ box, bar, pipe, pod, put, flare }) {
       // An exposed lift has to be supported even when a distant viewer
       // hasn't loaded the machined fittings. Mount the clevis on a
       // transverse axle, with a pair of guided service cages on each face.
-      const y = top - 154
+      const pin = pinSeat(kind, w, d)
+      const y = head ? anchorLevel - cell.y : top - pin.drop
       const height = Math.min(span - 42, (head ? 5 : 3) * 306)
       const start = top - height
-      pipe(tar, 0, y, 0, 83, w * 0.902, 0, 0, Math.PI / 2)
+      pipe(tar, 0, y, 0, 83, (head ? d : w) - 49, 0, 0, head ? 0 : Math.PI / 2, head ? Math.PI / 2 : 0)
       for (const s of sides) {
         const x = s * (w * 0.5 - 49)
-        pod(tar, x, y, 0, 68, 173, 148, 1)
-        pod(iron, x, y + 76, 0, 74, 25, 155)
-        pipe(iron, x, y, 0, 106, 80, 0, 0, Math.PI / 2)
+        if (head) {
+          const axial = s * (d * 0.5 - 55)
+          pod(tar, 0, y, axial, 173, 183, 68)
+          pod(iron, 0, y + 81, axial, 168, 23, 71)
+          pipe(iron, 0, y, axial, 106, 77, 0, 0, 0, Math.PI / 2)
+        } else {
+          pod(tar, x, y, 0, 56, 173, 148)
+          pod(iron, x, y + 76, 0, 64, 25, 155)
+          pipe(iron, x, y, 0, 106, 66, 0, 0, Math.PI / 2)
+        }
         for (const t of sides) {
           const a = [s * w * 0.206, start, t * d * 0.115]
           const b = [x, y, t * 46]
           bar(tar, a, b, 42, 34)
-          const q = t * d * 0.234
+          const q = t * d * pin.duct
           const z = s * (0.5 * d - 38)
           const h = top - height * 0.5 - 6
           box(tar, x, h, q, 43, height, w * 0.109, 1)
           box(iron, s * (w * 0.5 - 27), h, q, 13, height, w * 0.081)
           box(iron, t * w * 0.289, h, z, w * 0.115, height, 28)
           for (let j = 0; j < (head ? 4 : 3); j++) {
-            const yy = y - ((height - 191) * j) / (head ? 3 : 2)
+            const yy = y + ((start + 37 - y) * j) / (head ? 3 : 2)
             box(zinc, x * 0.643, yy, q, Math.abs(x) * 0.745, 22, 29)
             box(iron, t * w * 0.289, yy + 13, z * 0.687, 34, 14, Math.abs(z) * 0.699)
           }
           bar(iron, b, [x, y - 12, q], 24, 42)
           bar(tar, [t * w * 0.289, y, z], [t * w * 0.289, y, 0], 36, 44)
         }
-        flare(x, y + 96, 0, warm, 37)
+        if (head) flare(0, y + 96, s * (d * 0.5 - 47), warm, 37)
+        else flare(x, y + 96, 0, warm, 37)
       }
     }
     if (!head) {
@@ -203,7 +213,7 @@ export function headworks({ box, bar, pipe, pod, put, flare }) {
 
     // Ring anchor. The rail load follows two long shear webs instead
     // of a tower of independent storeys. The rakes meet at the crosshead.
-    const shoe = 4610 - cell.y
+    const shoe = crossheadLevel - cell.y
     const stem = shoe - deck
     const foot = deck + stem * 0.152
     const elbows = deck + stem * (0.55 + 0.029 * (seed % 5))

@@ -1,6 +1,8 @@
 // Install the heavy orbital marshalling ring and the transfer lanes.
 // Elements use their bay's own basis. Flanges, lateral cable spacing,
 // stair pitch and railings stay at a human scale on the largest derricks.
+import { pinSeat } from './pinseat.js'
+
 const metal = 0x838c90,
   ash = 0xa6aaa8,
   black = 0x242c33,
@@ -233,6 +235,16 @@ export function shipways({ box, pod, pipe, bar, flare }) {
           flare(s * w * 0.31, y - 8, d * span * 0.52, light, 40)
         }
       }
+    }
+    // Tie both pin ends to the load columns with a transverse shaft.
+    // The castings can stream out on a distant pass, leaving the sleeve.
+    const { drop: below, recess, scale } = pinSeat('abutment', w, d)
+    const section = top - below
+    pipe(tar, 0, section, 0, 81 * scale, w - 2 * recess, 0, 0, Math.PI / 2)
+    for (const side of both) {
+      const x = side * (w / 2 - recess)
+      box(soot, x - side * 27, section, 0, 53, 175 * scale, 161 * scale)
+      pipe(ironTone(classID), x - side * 9, section, 0, 113 * scale, 26, 0, 0, Math.PI / 2)
     }
     box(soot, 0, top - 42, 0, w * 0.783, 65, d * 0.78, 1)
     box(metal, 0, top - 12, 0, w * 0.833, 12, d * 0.811)

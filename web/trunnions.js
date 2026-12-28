@@ -3,6 +3,8 @@
 // hides a collision surface, and high-detail bearings never cross a planet.
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
+import { kingpinCoat } from './kingpin.js'
+import { anchorLevel, pinSeat } from './pinseat.js'
 import { bridgeSeat } from './shipway.js'
 import { collarSeats, galleryLimit, gallerySize, walkSeats, walkOrder } from './shiftwalk.js'
 import { fitHaulers } from './haulers.js'
@@ -89,16 +91,31 @@ export function castingSeats(plan) {
           )
       }
     } else if (kind === 'shore' || kind === 'fin' || kind === 'rail') {
+      const { scale: g, pitch, recess, thick, shift } = pinSeat(kind, w, d)
+      const across = Math.sign(center[0]) * shift
       for (const s of [-1, 1]) {
         const a = s === 1 ? 0 : Math.PI
-        const g = Math.min(1.21, w / 198, d / 284)
-        for (const v of [-1, 1]) fit('clevis', 0, v * 0.327 * h, s * (d * 0.5 - 23 * g), g, g, g, a)
-        fit('riser', 0, 0, s * (d * 0.5 - 20 * g), g, h / 540, g, a)
+        for (const v of pitch) {
+          if (kind === 'shore' && v > 0)
+            fit('clevis', s * (w * 0.5 - recess), v * h, 0, g, g, thick, (s * Math.PI) / 2)
+          else fit('clevis', across, v * h, s * (d * 0.5 - recess), g, g, thick, a)
+        }
+        fit('riser', 0, 0, s * (d * 0.5 - 37 * g), g, h / 540, 0.73 * g, a)
         if (kind === 'shore')
           for (let v = -1; v <= 1; v++)
-            fit('riser', s * (w * 0.5 - 11), v * h * 0.31, 0, 0.94, h / 1036, 0.53, (s * Math.PI) / 2)
+            fit(
+              'riser',
+              s * (w * 0.5 - (v === 0 ? 45 : 11)),
+              v * h * 0.31,
+              0,
+              0.94,
+              h / 1036,
+              0.53,
+              (s * Math.PI) / 2,
+            )
       }
     } else if (['silo', 'mill', 'foot', 'anchor', 'abutment', 'gantry'].includes(kind)) {
+      const pin = pinSeat(kind, w, d)
       for (const s of [-1, 1]) {
         const a = s === 1 ? 0 : Math.PI
         if (kind === 'silo') {
@@ -143,7 +160,7 @@ export function castingSeats(plan) {
               'riser',
               s * (w * 0.5 - 14),
               y,
-              e * d * 0.234,
+              e * d * pin.duct,
               Math.min(d / 390, 1.52),
               1,
               0.61,
@@ -151,17 +168,19 @@ export function castingSeats(plan) {
             )
           }
         }
-        if (kind !== 'foot')
+        if (kind !== 'foot') {
+          const radial = kind === 'anchor' || kind === 'mill'
           fit(
             'clevis',
-            s * (w * 0.5 - 19),
-            h * 0.5 - drop - 154,
-            0,
-            Math.min(1, d / 480),
-            1,
-            0.8,
-            (s * Math.PI) / 2,
+            radial ? 0 : s * (w * 0.5 - pin.recess),
+            kind === 'anchor' ? anchorLevel - center[1] : h * 0.5 - drop - pin.drop,
+            radial ? s * (d * 0.5 - pin.recess) : 0,
+            pin.scale,
+            pin.scale,
+            pin.thick,
+            radial ? a : (s * Math.PI) / 2,
           )
+        }
       }
     } else if (['bell', 'head', 'drum', 'crown', 'shaft', 'kiln'].includes(kind)) {
       const n = kind === 'kiln' ? 10 : kind === 'head' ? 12 : 24
@@ -324,7 +343,7 @@ function serviceLine(stock, slots, material, root) {
   }
 }
 
-export function machineShop(c, material, root) {
+export function machineShop(c, { mat: material, shared }, root) {
   const plan = c.chart.terminal
   let fleet, access
   const batches = []
@@ -335,6 +354,7 @@ export function machineShop(c, material, root) {
   mat.defines.SW_CASTING = 1
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = () => key + '-machined'
+  const pin = kingpinCoat(shared)
   const rising = fitHaulers(plan, mat, root)
   const slots = { ...castingSeats(plan), ...walkSeats(plan) }
   function attach(stock, caps, label) {
@@ -347,7 +367,7 @@ export function machineShop(c, material, root) {
       const geo = castingGeometry(part)
       const mesh = new T.InstancedMesh(
         geo,
-        mat,
+        name === 'clevis' ? pin : mat,
         mobile ? caps[name] : Math.min(slots[name].length, caps[name]),
       )
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -434,6 +454,7 @@ export function machineShop(c, material, root) {
         mesh.dispose()
         mesh.geometry.dispose()
       }
+      pin.dispose()
       mat.dispose()
     },
   }

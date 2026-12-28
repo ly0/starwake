@@ -19,7 +19,7 @@ export function cargoDeck(chart, state) {
   )
 }
 export function nextCargoView(view) {
-  return view === 9 ? 10 : view === 10 || view === 11 ? 0 : 9
+  return view === 9 ? 10 : view === 10 || view === 11 || view === 12 ? 0 : 9
 }
 export function cargoCaption(view) {
   return view === 9 ? '货桥' : view === 10 ? '索道' : '回舰'

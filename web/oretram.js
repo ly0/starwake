@@ -111,6 +111,7 @@ export function moveTrams(cars, t, travel) {
 // platform never snaps back when another consist comes out of the hall.
 export function freightLens(cars, plan) {
   const pier = pierCamera(plan)
+  const bearing = pierCamera(plan, true)
   const span = cars.filter((c) => !c.row.rope && c.sign === 1 && c.row.w === 1780)
   const incline = cars.find((c) => c.row.rope && c.sign === -1)
   const frame = new T.Matrix4()
@@ -131,9 +132,9 @@ export function freightLens(cars, plan) {
       } else if (mode === 10) begin = along(incline, time, travel)
     }
     const rack = mode === 9
-    const gallery = mode === 11 && pier
+    const gallery = mode === 12 ? bearing : mode === 11 && pier
     if (gallery) {
-      pier(port, frame, cam.position, target, time, quiet, Math.abs(look) + Math.abs(tilt) > 0.001, entry)
+      gallery(port, frame, cam.position, target, time, quiet, Math.abs(look) + Math.abs(tilt) > 0.001, entry)
     } else {
       const car = rack ? span[0] : incline
       const centre = car.track - car.sign * (rack ? 0 : 14.36)
@@ -157,7 +158,7 @@ export function freightLens(cars, plan) {
       .applyMatrix4(frame)
     cam.position.applyMatrix4(frame)
     const fit = T.MathUtils.clamp(0.43 + 0.41 * cam.aspect, 0.61, 1)
-    const field = gallery ? 42 : rack ? 45 : 53
+    const field = mode === 12 ? 46 : gallery ? 42 : rack ? 45 : 53
     return (
       ((Math.tan((cam.fov * Math.PI) / 360) / Math.tan((field * Math.PI) / 360)) * fit) /
       T.MathUtils.clamp(scale, 0.328, 1.4)

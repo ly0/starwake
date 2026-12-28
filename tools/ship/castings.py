@@ -144,15 +144,22 @@ def rim(x, y, z, r, depth, width, paint, n=32, mode=0, start=0, arc=TAU):
     skin(verts, faces, paint, mode=mode)
 
 
-def gallery(x, y, z, length, pitch=4.6):
-    plate(x, y, z-1.6, length, .82, 4.5, steel)
+def gallery(x, y, z, length, pitch=4.6, gates=(), depth=4.5):
+    plate(x, y, z+.65-depth/2, length, .82, depth, steel)
     plate(x, y-.63, z, length, .74, .78, iron)
     for k in (1., 1.82):
-        plate(x, y+k, z+.37, length, .13, .14, brass)
+        a = x-length/2
+        for gate in gates:
+            b = gate-.78
+            plate((a+b)/2, y+k, z+.37, b-a, .13, .14, brass)
+            a = gate+.78
+        b = x+length/2
+        plate((a+b)/2, y+k, z+.37, b-a, .13, .14, brass)
     n = math.ceil(length/pitch)
     for i in range(n+1):
         a = x+length*(i/n-.5)
-        plate(a, y+1, z+.37, .18, 1.82, .17, iron)
+        if all(abs(a-g)>.82 for g in gates):
+            plate(a, y+1, z+.37, .18, 1.82, .17, iron)
         if i % 4 == 2:
             rail((a, y-4.9, z-4), (a, y, z), .47, iron)
             plate(a, y-.56, z+.38, 2, .31, .23, lamp, mode=2)
@@ -180,6 +187,204 @@ def finish(name):
     print("Fabricated", name, len(mesh.polygons), flush=True)
 
 
+def trunnion():
+    # Bore the pin and cut the annular relief in radial / axial section.
+    chrome = 0xb4ada1
+    bronze = 0xa27248
+    cinder = 0x643f32
+    blued = 0x34434e
+    outside = 0x92918a
+    seal = 0x141a1e
+
+    def turn(profile, steps):
+        # Revolve the section from the inside to the outside. The exposed
+        # annular face points towards +Z. Share corners on each lathe cut.
+        for (r, z, paint), (q, h, _) in zip(profile, profile[1:]):
+            points, panels = [], []
+            for i in range(steps):
+                t = TAU * i / steps
+                c, s = cos(t), sin(t)
+                points.extend(((c*r, s*r, z), (c*q, s*q, h)))
+                a, b = 2*i, 2*((i+1)%steps)
+                panels.append((a, a+1, b+1, b))
+            skin(points, panels, paint, mode=1)
+
+    def at(t, r, z, dx=0):
+        return (r*cos(t)-dx*sin(t), r*sin(t)+dx*cos(t), z)
+
+    def stud(t, r, z, size, hue=steel, dx=0):
+        rail(at(t, r, z-.26, dx), at(t, r, z+size*.13, dx), size*1.44, iron, n=8)
+        # A keeper, the bevelled nut and its dark recessed socket.
+        # The collar and the socket share the top ring. No floating dots.
+        rings = [(.5, .03), (.5, .412), (.423, .479), (.248, .479), (.218, .319)]
+        points = [at(t, r+size*q*cos(j*TAU/6), z+size*h,
+                     dx+size*q*sin(j*TAU/6)) for q, h in rings for j in range(6)]
+        faces = []
+        for i in range(len(rings)-1):
+            k = i*6
+            for j in range(6):
+                u, v = k+j, k+(j+1)%6
+                faces.append((u,v,v+6,u+6))
+        skin(points, faces, hue)
+        skin(points[-6:], [list(range(6))], seal)
+
+    # A forged outer sleeve, split into inspection covers. A recessed
+    # oil line runs just inside them, with a removable cap on each pair.
+    rim(0, 0, -.85, 63, 27, 25, basalt, 64)
+    turn([(37, 8, iron), (37, 16.9, steel), (38.3, 18.2, bronze),
+          (39.6, 18.2, edge), (40, 17.8, iron), (40, 14.3, basalt),
+          (46, 14.3, blued), (47, 17, steel), (48.4, 17, edge),
+          (49.3, 16.1, basalt), (57, 15.9, iron), (58.1, 17.5, steel),
+          (60.7, 17.5, edge), (61, 17.2, basalt), (62, 12, iron)], 72)
+    rim(0,0,16.61,42.03,2.38,1.12,cinder,72)
+    rim(0,0,16.82,44.69,1.67,.68,bronze,72)
+    for k in range(24):
+        t = TAU*k/24
+        a = t+.012
+        coat = [outside,steel,steel,blued,oxide,iron][(k+2*(k//6))%6]
+        rim(0,0,18.3,57.64,4.56,8.17,coat,3,start=a,arc=.238)
+        rim(0,0,20.62,56.71,.47,.62,aluminium,3,start=a+.012,arc=.214)
+        rim(0,0,17.45,46.4,2.72,6.16,iron,2,start=t-.024,arc=.044)
+        t+=TAU/48
+        for dx in (-3.2,3.2):
+            stud(t,53,20.64,2.43,chrome if k%3 else steel,dx)
+        # Raised crown castings alternate with the exposed supply line.
+        if k%3==2:
+            rim(0,0,18.17,47.84,3.12,7.37,blued,4,start=a,arc=.184)
+            for i in range(3):
+                b = a+.037+i*.053
+                rail(at(b,42.4,20.1),at(b,46.81,20.1),1.23,iron,1.16)
+                rail(at(b,42.8,20.79),at(b,46.42,20.79),.64,amber,.33,3)
+        if k%4==1:
+            rim(0,0,18.23,65.1,4.81,7.1,iron,4,start=a,arc=.222)
+            rim(0,0,20.77,64.44,.85,3.8,seal,4,start=a+.009,arc=.207)
+            rim(0,0,21.11,64.74,.79,.64,aluminium,4,start=a+.005,arc=.214)
+            rim(0,0,21.01,60.79,.46,.54,steel,4,start=a+.01,arc=.206)
+            for dx in (-3.91,3.91):
+                rail(at(t,62.32,21.26,dx-2.11),at(t,62.32,21.26,dx+2.11),1.83,iron,.45)
+                rail(at(t,62.32,21.51,dx-1.89),at(t,62.32,21.51,dx+1.89),1.02,frost,.29,2)
+                for u in (-.76,.76):
+                    rail(at(t,61.62,21.76,dx+u),at(t,63.07,21.76,dx+u),.12,steel,.36)
+            for dx in (-6.69,6.69):
+                rail(at(t,62.33,20.77,dx),at(t,62.33,21.68,dx),.74,steel,n=6)
+        else:
+            stud(t,59.5,17.58,1.4,steel)
+
+    # Sixteen hydraulic ties and their flexible returns. Behind each one
+    # is a darker rib. A short length of polished rod remains exposed.
+    rim(0,0,6,39,16,22,seal,56)
+    for i in range(16):
+        t = TAU * (i+.5)/16
+        rim(0,0,17.02,40.51,6.58,3.66,blued,3,start=t-.096,arc=.192)
+        rail(at(t,36.91,15.96),at(t,36.91,20.42),5.81,iron,2.96)
+        rail(at(t,38.38,19.4),at(t,40.04,19.4),5.31,steel,n=10)
+        rail(at(t,21.82,15.23),at(t,38.17,15.23),6.24,blued,3.09)
+        rail(at(t,22.27,19.4),at(t,38.57,19.4),2.99,edge,n=14)
+        rail(at(t,31.15,19.4),at(t,38.72,19.4),5.45,iron,n=10)
+        rail(at(t,30.47,19.4),at(t,32.33,19.4),5.92,steel,n=10)
+        rail(at(t,34.19,19.4),at(t,34.98,19.4),5.83,bronze,n=10)
+        rail(at(t,22.6,19.4),at(t,25.67,19.4),4.58,steel,n=8)
+        for u in (25.57,30.19):
+            rail(at(t,u,19.4),at(t,u+.39,19.4),3.84,hose,n=10)
+        pipe([at(t,24.6,15.52,3.1), at(t,26.4,18.39,3.26),
+              at(t,34.33,19.1,4.63),at(t,36.61,19.11,4.14),
+              at(t,37.1,17.1,2.83)],1.24,bronze if i%2 else hose,6)
+        if not i%4:
+            rail(at(t,26.1,20.27,-2.17),at(t,35.76,20.27,-3.1),.91,steel,n=6)
+            rail(at(t,28.82,17.39,-1),at(t,28.82,21.32,-1),2.18,oxide,4.49)
+            stud(t,28.82,21.26,1.61,dx=-.91)
+    # The cap sits proud of the retaining collets. The inset behind the
+    # inner bronze seal remains much darker than the outer load faces.
+    rail((0,0,-15),(0,0,14.1),44.7,iron,n=48)
+    turn([(5.93,13.86,seal),(5.93,19.7,bronze),(6.28,20.32,edge),
+          (6.58,20.32,iron),(6.58,18.8,basalt),(9.76,18.8,steel),
+          (9.76,23.71,chrome),(10.44,24.88,aluminium),(13.15,24.88,chrome),
+          (13.63,24.36,seal),(13.63,22.63,iron),(15.4,22.63,bronze),
+          (15.4,24.9,edge),(15.86,25.5,chrome),(16.66,25.5,steel),
+          (17.17,24.38,iron),(17.17,21.2,basalt),(21.33,21.2,steel),
+          (21.33,23.21,chrome),(22.54,23.21,iron),(23.06,21.8,basalt),
+          (23.06,12,iron)],48)
+    for k in range(12):
+        t=k*TAU/12
+        rim(0,0,22.31,21,2.9,3.57,steel if k%3 else oxide,3,start=t+.014,arc=.492)
+        stud(t+.26,19.12,23.74,2.13,edge)
+        rail(at(t,7.64,18.73),at(t,7.64,20.44),1.69,steel,n=6)
+    rail((0,0,13.9),(0,0,14.72),11.7,seal,n=24)
+    rail((0,0,14.51),(0,0,18.9),7.83,blued,n=8)
+    rail((0,0,18.72),(0,0,19.38),5.61,iron,n=8)
+    rail((0,0,19.28),(0,0,19.5),3.27,steel,n=6)
+    # Drains under the seat, access hatch, service crosswalk and lamps.
+    for hand in signs:
+        # Route the armoured feed via a wall gland and a saddle,
+        # then up behind the hood. Leave the identity plate free.
+        rail((hand*64,49,14.76),(hand*64,49,16.42),5.12,iron,n=10)
+        rail((hand*64,49,16.31),(hand*64,49,17.27),3.81,steel,n=10)
+        plate(hand*55,53.7,16.46,1.47,5.49,3.04,iron,.34)
+        plate(hand*55,53.7,18.36,1.62,5.49,.93,steel,.36)
+        for x in (58.6,65.4):
+            for y in (58.85,63.15):
+                rail((hand*x,y,17.28),(hand*x,y,17.69),.57,iron,n=6)
+        pipe([(hand*64,49,16.51), (hand*63,49,17.61),
+              (hand*58,51.5,17.15),(hand*41,63,16.52),(hand*38,68,16.67),(hand*18,70,16),
+              (hand*14,73,14), (hand*14,79,9)],2.58,oxide)
+        plate(hand*31,68,15,4.2,6.6,6.8,iron,.68)
+        plate(hand*31,68,18.11,5.29,1.65,1.61,steel,.35)
+        plate(hand*44,61,16.3,9.23,6.28,3.74,iron,.79)
+        plate(hand*44,60.28,18.23,6.96,3.5,.58,seal,.41)
+        for i in (-1,0,1):
+            plate(hand*44+i*2,60.28,18.7,1.62,2.54,.5,lamp,mode=2)
+        plate(hand*44,62.42,19.31,9.54,.43,3.71,steel)
+        pipe([(hand*36,-48,16),(hand*36,-60,17),(hand*31,-64,17),
+              (hand*31,-71,17),(hand*30,-77,9)],1.89,cinder,6)
+        for j in range(5):
+            plate(hand*82,-46+j*19,10.5,9.8,2.83,3.45,steel,.57)
+            plate(hand*82,-46+j*19,12.36,7.11,1.03,.44,oxide)
+        # A ladder between the service levels weighs very little next
+        # to the pin. Its 34 cm steps are a scale reference on approach.
+        x = hand*27.23
+        for dx in (-.39,.39):
+            rail((x+dx,-66,24.62),(x+dx,-55.2,24.62),.111,brass)
+            rail((x+dx,-57,19.42),(x+dx,-57,24.62),.16,steel)
+            rail((x+dx,-66,21.7),(x+dx,-66,24.62),.16,steel)
+        for j in range(26):
+            plate(x,-65.67+.34*j,24.62,.78,.068,.091,aluminium)
+        for y, z in ((-57,22.86),(-66,22.86)):
+            plate(x,y,(z+24.69)/2,1.68,.43,24.69-z,steel)
+            for side in signs:
+                a = x+side*.78
+                for rise in (.91,1.73):
+                    rail((a,y+rise,z+.5),(a,y+rise,24.69),.107,brass)
+                rail((a,y,24.69),(a,y+1.73,24.69),.123,steel)
+        # The inspection crew enters here from the tower. The 2.2 m
+        # pressure door gives the access platform a human size reference.
+        u = hand*54.64
+        plate(u,-55.42,3,19,4.06,24,iron,.62)
+        plate(u,-55.02,14.98,3.52,3.16,1.09,steel,.61)
+        plate(u,-55.37,15.5,1.87,2.52,.32,seal,.29)
+        plate(u,-55.37,15.71,1.41,2.22,.17,oxide,.26)
+        plate(u,-54.95,15.81,.63,.32,.11,basalt,.12)
+        plate(u,-54.95,15.88,.54,.23,.08,frost,.1,mode=2)
+        plate(u,-53.67,15.65,2.16,.17,1.25,steel)
+        plate(u,-53.78,15.94,1.42,.13,.25,lamp,mode=2)
+        for k in signs:
+            plate(u+k*1.39,-55.29,15.68,.29,1.9,.38,iron)
+            plate(u+k*.41,-55.58,15.92,.134,.49,.28,steel)
+            for i in range(3):
+                v = u+k*(3.2+1.73*i)
+                plate(v,-54.98,15.03,1.54,.91,.47,basalt,.18)
+                for j in (-1,0,1):
+                    plate(v,-54.92+j*.23,15.26,1.21,.17,.171,steel)
+        for x in (28,47,67,83):
+            rail((hand*x,-57.76,6),(hand*x,-57.76,23),.76,iron,.92)
+            rail((hand*x,-46,2),(hand*x,-57.69,16),.51,iron)
+        for x in (12,28):
+            rail((hand*x,-66.59,6),(hand*x,-66.59,23),.59,iron,.83)
+            rail((hand*x,-58,3),(hand*x,-66.65,20),.57,iron)
+    for j in range(3):
+        plate(0, -72+j*3.8, 11, 49, 1.9, 8, aluminium, .61)
+    gallery(0, -66, 23, 63, gates=(-27.23,27.23))
+
+
 def knuckle():
     # 180 m thrust clevis, looking down the trunnion. Behind the race,
     # the rams carry the two compression rails over the transverse pin.
@@ -202,8 +407,8 @@ def knuckle():
                 rail((u, j, 0), (u, j+4, 0), 9, enamel if j > 0 else steel, n=10)
         for k in range(3):
             y = -33-6*k
-            pipe([(s*38, -82, -1), (s*38, -60, 7+k*5),
-                  (s*47, -48, 10+k*5), (s*63, y, 9+k*5),
+            pipe([(s*38, -82, -1), (s*38, -59, 3+k*5),
+                  (s*45, -51, 4+k*5), (s*48, -48, 10+k*5), (s*63, y, 9+k*5),
                   (s*71, y+6, 9+k*5), (s*71, 25, 9+k*5), (s*66, 33, 6+k*5),
                   (s*66, 42, 1)], 4.3, [aluminium, iron, oxide][k])
         for j in range(3):
@@ -213,32 +418,8 @@ def knuckle():
         for k in range(10):
             y = -69+k*14
             plate(s*88, y, 1, 5.4, 1.1, 13, basalt)
-        gallery(s*52, -57, 20, 70)
-    for r, d, z, w, col in [
-        (63, 23, -3, 33, basalt), (58, 11, 11, 8, aluminium),
-        (60, 2, 16, 3, edge), (55, 10, 15, 3, steel),
-        (48, 23, 6, 11, iron), (46, 3, 18, 6, oxide), (41, 12, 17, 3, steel),
-        (37, 6, 20, 8, basalt), (33, 7, 20, 3, aluminium),
-        (30, 27, 4, 3, shadow), (27, 22, 2, 11, steel),
-        (24, 8, 17, 9, iron), (18, 2.5, 22, 4.6, aluminium),
-        (14, 32, 7, 6, basalt), (11, 3, 24, 2.6, steel)]:
-        rim(0, 0, z, r, d, w, col, 40)
-    rim(0, 0, 20, 44, 1.7, 1.45, amber, 40, 3)
-    for k in range(32):
-        t = TAU*(k+.5)/32
-        c, s = cos(t), sin(t)
-        rail((c*53, s*53, 16), (c*53, s*53, 21.4), 3.8, basalt, n=6)
-        rail((c*53, s*53, 21), (c*53, s*53, 21.9), 2.9, steel, n=6)
-        rail((c*37, s*37, 22), (c*37, s*37, 24.4), 1.9, edge, n=6)
-        if not k % 2:
-            rim(0, 0, 18, 62, 4, 6, steel if k % 6 else orange,
-                3, start=t, arc=.25)
-            rail((c*20, s*20, 23), (c*29, s*29, 23), 2, iron, 4)
-        if k % 4 == 2:
-            rail((c*56, s*56, 23), (c*59, s*59, 23), 2, lamp, mode=2)
-    for j in range(3):
-        plate(0, -72+j*3.8, 11, 49, 1.9, 8, aluminium, .61)
-    gallery(0, -66, 22, 63)
+        gallery(s*52, -57, 23, 70, gates=(s*27.23,), depth=8.5)
+    trunnion()
     finish("clevis")
 
 

@@ -279,7 +279,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     marine = dockMist(renderer, shadow, vapour.gas, c.chart.air, paint.shared.yardFlux)
     if (marine) vapour.integrateExhaust()
     root.add(work.root, proxy.mesh, bulbs.mesh, vapour.root)
-    fittings = machineShop(c, paint.mat, root)
+    fittings = machineShop(c, paint, root)
     turbine = fitTurbine(work, paint)
     distillery = reductionPlant(work, paint.shared)
   }
