@@ -706,6 +706,16 @@
    "title": "一把尺",
    "w": 1920
   },
+  "docs/liftsurvey-506.mp4": {
+   "bytes": 827176131,
+   "duration": 90,
+   "file": "liftsurvey-506.mp4",
+   "h": 1944,
+   "release": "v0.506.0",
+   "sha256": "80f1d32eeccebfefe7a1c463862bed47e44a5bc9f2ad5a1230305c8d19d9f924",
+   "title": "塔冠下的九十秒",
+   "w": 3456
+  },
   "docs/logflight.mp4": {
    "bytes": 38978803,
    "duration": 60.05,

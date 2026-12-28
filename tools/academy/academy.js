@@ -206,7 +206,10 @@ function progress(step, detail, ready, route = 0) {
     steps[2] = '燃料已送入船台个人仓。点「任务面板」取出赤氢，再点一次切回装配。'
   lastStep = step
   one('#metrics').textContent = detail
-  one('#tip').textContent = !ready ? '正在接入演习频道…' : steps[step] || '本场目标已达成，可继续驾驶。'
+  const tower = selected.course === 'tidal' && route === 1
+  one('#tip').textContent = !ready ? '正在接入演习频道…'
+    : tower ? '1 跟车，2 环廊，3 风机，4 全景。拖动环视，5 暂停或继续，U 隐藏界面，9 回舰。'
+    : steps[step] || '本场目标已达成，可继续驾驶。'
   for (const [i, a] of trace.entries()) {
     a.classList.toggle('done', i < step)
     const row = one('#walk ol').children[i]

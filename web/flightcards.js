@@ -249,6 +249,7 @@ export function embark(plan, k) {
  ${pads ? '<p class="da-approach-note">' + (
     !hasLanding(c, k) ? '<b>野外勘察</b> 无地勤服务。找平地悬停，按 <kbd>F</kbd> 着陆。'
     : c.ports && !(c.ports.open & (1 << k)) ? '<b>限行港</b> 可进入野外，请避开港区。'
+    : k === 0 && c.terminal && (c.ports?.built & 1) ? '<b>引导进近</b> 悬停后按 <kbd>F</kbd> 着陆，再按 <kbd>5</kbd> 看塔冠。'
     : '<b>引导进近</b> 至平台上方悬停，净空确认后按 <kbd>F</kbd> 着陆。'
   ) + '</p>' : ''}
  <div class="da-caution${c.ports?.risky ? ' da-risk' : ''}">${icon('shield', 17)}<div><b>${c.ports?.risky
@@ -375,6 +376,7 @@ export function helpCard(preload = 'auto', light = 'auto', weather) {
     ['← / →', '切换上一个或下一个航点，也可按 N 前进。'],
     ['H', '从停泊轨道沿星下点直接下降，在低空按 H 升轨。'],
     ['R', '开始或解除引导，进入低空后手动着陆'],
+    ['5', '在吊港 A-01 落地后，点「塔冠」或按 5。用 1–4 选跟车、环廊、风机、全景。拖动环视，5 暂停或继续镜头，9 回舰。'],
     ['8', '军团 A-01 已启用吊港时，在坪上或进近悬停后绕港巡航。再按 8 暂停或继续，X 制动，W A S D可直接接管。'],
     ['F', '放下起落架或起飞。「复核」会重新检查着陆条件，未通过时保持飞行。'],
     ['C', '扫描 2.6 秒。轨道 12 km、岩芯 1 km、生态 2.5 km。'],

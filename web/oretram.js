@@ -4,6 +4,8 @@ import * as T from 'three'
 import { castingGeometry, unpackCastings } from './castingstock.js'
 import { modelRequest } from './modelrequest.js'
 import { pierCamera } from './shiftwalk.js'
+import { onTower } from './factorymark.js'
+import { liftSurvey } from './liftsurvey.js'
 import { tramCoat } from './tramcoat.js'
 
 const order = {
@@ -110,6 +112,7 @@ export function moveTrams(cars, t, travel) {
 // a parallel sling. Choose the nearer loaded car only on entry. The
 // platform never snaps back when another consist comes out of the hall.
 export function freightLens(cars, plan) {
+  const tower = liftSurvey(plan)
   const pier = pierCamera(plan)
   const bearing = pierCamera(plan, 'pin')
   const walk = pierCamera(plan, 'deck')
@@ -118,7 +121,7 @@ export function freightLens(cars, plan) {
   const frame = new T.Matrix4()
   let eye = 0,
     begin = 0
-  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet, shadowFocus) {
+  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet, shadowFocus, service = travel, held = quiet) {
     if (!mode) {
       eye = 0
       return
@@ -134,7 +137,10 @@ export function freightLens(cars, plan) {
     }
     const rack = mode === 9
     const gallery = mode === 13 ? walk : mode === 12 ? bearing : mode === 11 && pier
-    if (gallery) {
+    let survey
+    if (tower && onTower(mode)) {
+      survey = tower(mode, port, frame, cam.position, target, time, service, held, entry)
+    } else if (gallery) {
       gallery(port, frame, cam.position, target, time, quiet, Math.abs(look) + Math.abs(tilt) > 0.001, entry)
     } else {
       const car = rack ? span[0] : incline
@@ -162,7 +168,7 @@ export function freightLens(cars, plan) {
       .applyMatrix4(frame)
     cam.position.applyMatrix4(frame)
     const fit = T.MathUtils.clamp(0.43 + 0.41 * cam.aspect, 0.61, 1)
-    const field = mode === 13 ? 53 : mode === 12 ? 46 : gallery ? 42 : rack ? 45 : 53
+    const field = survey ?? (mode === 13 ? 53 : mode === 12 ? 46 : gallery ? 42 : rack ? 45 : 53)
     return (
       ((Math.tan((cam.fov * Math.PI) / 360) / Math.tan((field * Math.PI) / 360)) * fit) /
       T.MathUtils.clamp(scale, 0.328, 1.4)

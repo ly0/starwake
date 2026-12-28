@@ -18,8 +18,14 @@ export function cargoDeck(chart, state) {
     state.crew?.length === 4
   )
 }
+export const towerStart = 14
+export const towerViews = ['跟车', '环廊', '风机', '全景']
+export function onTower(view) {
+  return view >= towerStart && view < towerStart + towerViews.length
+}
 export function nextCargoView(view) {
-  return view === 9 ? 10 : view >= 10 && view <= 13 ? 0 : 9
+  if (view === 9) return 10
+  return (view >= 10 && view <= 13) || onTower(view) ? 0 : 9
 }
 export function cargoCaption(view) {
   return view === 9 ? '货桥' : view === 10 ? '索道' : '回舰'

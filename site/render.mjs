@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在主塔外壁找一列通勤车</h2><p>主塔有四层环廊。找窗外写着 L3 的竖牌，往下看，车灯会沿着弯轨扫过立柱。</p></div>${linkArrow(guide('ringway-505'),'找塔身的通勤车')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>坐在停机坪上看塔冠</h2><p>矶鹬留在 A-01。沿着车灯看过去，越过两层值班室，塔檐下的风机正对着云海。</p></div>${linkArrow(guide('liftsurvey-506'),'跟着列车看塔冠')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

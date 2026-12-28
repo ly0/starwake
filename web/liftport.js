@@ -291,6 +291,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
+  const tick = (t) => then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
   if (enabled()) build()
   return {
     root,
@@ -315,8 +316,10 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
-    freight(mode, t, cam, target, look, tilt, zoom, shadowFocus) {
-      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus)
+    freight(mode, t, cam, target, look, tilt, zoom, shadowFocus, held) {
+      // The camera is positioned just before update advances the train.
+      const service = mode && (c.chart.ports.mills?.[0] & 8192) ? serviceTime + tick(t) : serviceTime
+      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus, service, held)
     },
     inspection(leg = 3) {
       if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 4 && leg !== 5)) return
@@ -392,7 +395,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       const local = paint.shared.localNormal.value
       local.setFromMatrix4(root.matrix).transpose()
       turbine?.update(root.matrix, cam, zoom)
-      const dt = then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
+      const dt = tick(t)
       // The passenger line runs on station power. Ore trams still wait
       // for feed, so exhausting a bin never stops the train mid-span.
       if (load & 8192) {

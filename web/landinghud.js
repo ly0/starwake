@@ -1,5 +1,5 @@
 import { nearbyBuilding, siteLabel } from './fieldnames.js'
-import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption } from './factorymark.js'
+import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption, onTower, towerViews, towerStart } from './factorymark.js'
 import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
 import { overlookAt } from './overlook.js'
@@ -42,6 +42,13 @@ const trackable = (q) => q.phase === 'air' || q.phase === 'ground' || q.phase ==
 export function deltaView(view, state, q) {
   return hypot(rangeBearing(state.at, q.at, view.c.R).range, state.height - q.height)
 }
+const towerButtons =
+  '<button type="button" data-air="towerView" hidden title="升降塔巡检　5"><kbd>5</kbd>塔冠</button>' +
+  towerViews.map((title, i) =>
+    `<button type="button" data-air="tower${i+1}" aria-pressed="false" title="${title}　${i+1}" hidden><kbd>${i+1}</kbd>${title}</button>`
+  ).join('') +
+  '<button type="button" data-air="holdTower" hidden title="暂停或继续镜头运动　5"><kbd>5</kbd><span>暂停</span></button>'
+
 export function controls(plan) {
   const row = (name, code) => `<div><dt>${name}</dt><dd data-read="${code}"></dd></div>`
   const input = (v, t) => `<button data-stick="${v}">${t}</button>`
@@ -55,7 +62,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="galleryView" aria-pressed="false" title="近看桥头塔的值班廊，再点回到货桥" hidden>值班廊</button><button type="button" data-air="pinView" aria-pressed="false" title="沿承重销的外圈看轴座和检修梯，再点回到货桥" hidden>轴座</button><button type="button" data-air="walkView" aria-pressed="false" title="沿着检修梯升到上层步道，再点回到货桥" hidden>步道</button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}${towerButtons}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="galleryView" aria-pressed="false" title="近看桥头塔的值班廊，再点回到货桥" hidden>值班廊</button><button type="button" data-air="pinView" aria-pressed="false" title="沿承重销的外圈看轴座和检修梯，再点回到货桥" hidden>轴座</button><button type="button" data-air="walkView" aria-pressed="false" title="沿着检修梯升到上层步道，再点回到货桥" hidden>步道</button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -445,6 +452,9 @@ export function landingHUD(box, plan) {
     gallery = stations.querySelector('[data-air=galleryView]'),
     bearing = stations.querySelector('[data-air=pinView]'),
     gangway = stations.querySelector('[data-air=walkView]'),
+    tower = stations.querySelector('[data-air=towerView]'),
+    liftStops = towerViews.map((_, i) => stations.querySelector('[data-air=tower' + (i+1) + ']')),
+    liftPause = stations.querySelector('[data-air=holdTower]'),
     inspect = stations.querySelector('[data-air=inspectMill]'),
     factory = stations.querySelector('[data-air=factory]')
   const btn = (key) => $('[data-air="' + key + '"]')
@@ -586,7 +596,7 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning, roadside = 0, bloom, inspection = 0) {
+  function update(s, animal, warning, roadside = 0, bloom, inspection = 0, held = false) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
@@ -595,10 +605,11 @@ export function landingHUD(box, plan) {
     showCircuit(s)
     const yard = btn('yardcam')
     const viewing = roadside === 7 || roadside === 8
+    const tour = onTower(roadside)
     const site = park ? plantAt(plan.chart,s.surface?.site) : 0
     const field = !site && nearbyBuilding(plan.chart,s)
     if (factory) {
-      const shown = site || field
+      const shown = !tour && (site || field)
       if (factory.hidden === !!shown) factory.hidden = !shown
       const title=field?'设施':'厂区'
       if (factory.lastElementChild.textContent!==title) {
@@ -617,9 +628,26 @@ export function landingHUD(box, plan) {
         inspect.title = title + '　9'
       }
     }
-    const freight = roadside >= 9 && roadside <= 13
+    const freight = (roadside >= 9 && roadside <= 13) || tour
     const berth = !onSite && cargoDeck(plan.chart, s)
-    const atBridge = berth && freight
+    const atBridge = berth && freight && !tour
+    const atTower = berth && tour
+    const openTower = berth && !tour && !animal
+    if (tower.hidden === openTower) tower.hidden = !openTower
+    if (liftPause.hidden === atTower) liftPause.hidden = !atTower
+    stations.classList.toggle('da-survey', atTower)
+    liftStops.forEach((button, i) => {
+      if (button.hidden === atTower) button.hidden = !atTower
+      const selected = String(roadside === towerStart + i)
+      if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed', selected)
+    })
+    if (atTower) {
+      const label = held ? '继续' : '暂停'
+      if (liftPause.lastElementChild.textContent !== label) {
+        liftPause.lastElementChild.textContent = label
+        liftPause.title = label + '移动镜头　5'
+      }
+    }
     if (gallery.hidden === atBridge) gallery.hidden = !atBridge
     if (gallery.getAttribute('aria-pressed') !== String(roadside === 11))
       gallery.setAttribute('aria-pressed', String(roadside === 11))
@@ -641,8 +669,8 @@ export function landingHUD(box, plan) {
     const marshal = bay >= 0 && park && s.crew?.find((q) => q.id === 4 * s.surface?.site + bay + 1)
     const vehicle =
       !viewing && !freight && roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + (bay >= 0 ? 1 : roadside))
-    const staffed = park && s.surface?.site >= 0 && s.crew?.length === 4
-    const visible=staffed || !!field
+    const staffed = !tour && park && s.surface?.site >= 0 && s.crew?.length === 4
+    const visible = staffed || !!field || atTower
     if (stations.hidden === visible) {
       stations.hidden = !visible
     }
@@ -776,7 +804,9 @@ export function landingHUD(box, plan) {
     // as soon as this frame shows thrust in either direction, even if
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
-    let notice = freight
+    let notice = tour
+      ? '塔冠 · ' + towerViews[roadside - towerStart] + (held ? '　·　镜头已停' : '') + '　·　9 回舰'
+      : freight
       ? roadside === 9 ? '货桥　·　9 索道　·　Home 回舰' : (roadside === 13 ? '检修步道' : roadside === 12 ? '承重销' : roadside === 11 ? '值班廊' : '索道') + '　·　9 或 Home 回舰'
       : roadside===8 && field ? siteLabel(field)+'　·　7 返回舰船'
       : viewing ? (inspection ? millCaption(inspection) : '厂区') + '　·　' + visibleProcess(site) + '　·　7 返回舰船'
@@ -829,7 +859,9 @@ export function landingHUD(box, plan) {
       s.circuit
         ? '0 驾驶席　·　拖动环视　·　U 隐藏界面　·　X 接管'
         : park
-        ? freight
+        ? tour
+          ? '1–4 切换　·　拖动环视　·　5 ' + (held ? '继续' : '暂停') + '　·　U 隐藏界面'
+          : freight
           ? '拖动环视　·　滚轮缩放　·　U 隐藏界面'
           : marshal
           ? '1–4 选站　·　滚轮缩放　·　Home 返回舰船'

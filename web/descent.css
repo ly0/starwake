@@ -3027,23 +3027,56 @@
   #sw-landing .da-works-map { bottom: 31px; }
 }
 
-/* Keep the four inspection cameras in one row below the existing
-   platform stops. The factory control is only present on working sites. */
-@media (max-width: 524px) {
+#sw-landing .da-posts [data-air='towerView'],
+#sw-landing .da-posts [data-air='holdTower'] {
+  color: #ceecff;
+  background: #102e45ec;
+  border-color: #639ec9;
+}
+#sw-landing .da-posts:has([data-air='walkView']:not([hidden])) [data-air='towerView'],
+#sw-landing .da-posts.da-survey [data-air='lookCargo'] { order: 1; }
+#sw-landing .da-posts.da-survey button { min-height: 32px; }
+@media (max-width: 690px), (max-height: 520px) {
+  #sw-landing .da-instruments .da-posts:has([data-air='towerView']:not([hidden])) button,
+  #sw-landing .da-instruments .da-posts.da-survey button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  #sw-landing .da-posts:has([data-air='towerView']:not([hidden])) kbd,
+  #sw-landing .da-posts.da-survey kbd {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  #sw-landing .da-posts:has([data-air='towerView']:not([hidden])) button em { display: none; }
+  #sw-landing .da-instruments .da-posts:has([data-air='towerView']:not([hidden])) button,
+  #sw-landing .da-instruments .da-posts.da-survey button {
+    min-height: 31px;
+    padding: 0 3px;
+  }
+  #sw-landing .da-posts.da-survey,
+  #sw-landing .da-posts:has([data-air='towerView']:not([hidden])) {
+    width: min(390px, calc(100vw - 24px));
+  }
+}
+
+/* Keep inspection cameras below the station stops. */
+@media (max-width: 624px) {
   #sw-landing .da-posts:has([data-air='walkView']:not([hidden])) {
     width: min(390px, calc(100vw - 24px));
     display: grid;
     grid-template-columns: repeat(20, minmax(0, 1fr));
   }
   #sw-landing .da-instruments .da-posts:has([data-air='walkView']:not([hidden])) button {
-    grid-column: span 5;
+    grid-column: span 4;
     min-height: 30px;
     justify-content: center;
     padding: 0 3px;
   }
-  #sw-landing .da-posts:has([data-air='walkView']:not([hidden])):has([data-air='factory']:not([hidden]))
-    button:is([data-air^='watch'], [data-air='factory']) {
-    grid-column: span 4;
+  #sw-landing .da-posts:has([data-air='walkView']:not([hidden])):has([data-air='factory'][hidden])
+    button[data-air^='watch'] {
+    grid-column: span 5;
   }
 }
 

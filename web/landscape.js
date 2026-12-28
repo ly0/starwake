@@ -3,7 +3,7 @@ import { groundScale } from './displaybudget.js'
 import { nearbyBuilding } from './fieldnames.js'
 import { liftPort } from './liftport.js'
 import { buildPlots, plotCamera } from './fieldplant.js'
-import { cargoDeck, plantAt, yardPose, millWindow, nextMillWindow } from './factorymark.js'
+import { cargoDeck, onTower, plantAt, yardPose, millWindow, nextMillWindow } from './factorymark.js'
 import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
@@ -290,7 +290,16 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return stationSeat.set(enabled)
   }
   let optic = null
-  let roadside = 0, inspection = 0
+  let roadside = 0, inspection = 0, held
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+  function holdTower(value) {
+    if (!onTower(roadside)) return false
+    if (value != null) {
+      held = !!value
+      if (!held) look = tilt = 0
+    }
+    return held ?? !!reduced?.matches
+  }
   const roadFrame = new T.Matrix4()
   function serviceCamera(n) {
     if (n === undefined) return roadside
@@ -567,6 +576,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       optic.tilt = pitchStop(optic.tilt + y / optic.power)
       return
     }
+    if (onTower(roadside) && (x || y)) holdTower(true)
     look += x
     tilt += y
   }
@@ -589,6 +599,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     frontSeat(false)
     roadside = 0
     inspection = 0
+    held = undefined
     lens(false)
     chase.reset()
     tilt = look = 0
@@ -875,7 +886,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if(detail)
         magnify(plotCamera(detail,roadFrame,cam,target,look,tilt,scale))
       else if (roadside > 8)
-        magnify(terminal.freight(roadside, t, cam, target, look, tilt, scale, shadowFocus))
+        magnify(terminal.freight(roadside, t, cam, target, look, tilt, scale, shadowFocus, holdTower()))
       else if (roadside === 7)
         magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale, inspection))
       else if (roadside >= 3)
@@ -1092,6 +1103,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     zoom,
     lens,
     serviceCamera,
+    holdTower,
     millCamera,
     frontSeat,
     lookAtTraffic: stationSeat.look,

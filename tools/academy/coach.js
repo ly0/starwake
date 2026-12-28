@@ -205,6 +205,7 @@
   function flightStatus() {
     const f = s.self.descent
     if (course === 'tidal') {
+      flightRoute = 0
       if (!f || f.way !== landing.way) {
         if (!document.querySelector('#sw-landing[open]') && s.target()?.variant === 9182)
           return s.self.action === 'move' ? '轨道港穿越 · 0 切换驾驶舱 · Ctrl + F9 隐藏界面' :
@@ -212,6 +213,9 @@
         return '珊瑚岬 · 选择 A-01 引导进近'
       }
       if (f.phase === 'entry') return '正在下降 · 0 切换驾驶舱'
+      // Looking around the shaft never counts as a flight or a landing.
+      if (f.phase === 'ground' && document.querySelector('#sw-landing[open] .da-posts.da-survey'))
+        flightRoute = 1
       if (f.circuited) {
         advance(2)
         if (f.phase === 'ground' && f.distance < 48) advance(3)
@@ -223,7 +227,8 @@
       }
       if ((f.phase === 'air' || f.phase === 'ground') && f.distance < 100) {
         advance(1)
-        return 'A-01 · 按 8 开始巡航'
+        if (flightRoute) return '塔冠 · 5 暂停或继续 · 9 回舰'
+        return f.phase === 'ground' ? 'A-01 · 5 看塔冠 · 8 巡航' : 'A-01 · 按 8 开始巡航'
       }
       return '请回到 A-01 悬停 · 8 从头巡航'
     }

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { openLobby } from '../output/作战训练/lobby.mjs'
 
-import { cargoDeck, nextCargoView } from '../web/factorymark.js'
+import { cargoDeck, nextCargoView, towerViews } from '../web/factorymark.js'
 
 const port = { terminal: {}, ports: { built: 3 } }
 const ground = { phase: 'ground', surface: { site: 0 }, service: [{}, {}], crew: [{}, {}, {}, {}] }
@@ -21,7 +21,7 @@ for (const patch of [
   assert(!cargoDeck(port, { ...ground, ...patch }))
 assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
 assert(!cargoDeck({ ports: { built: 1 } }, ground))
-assert.deepEqual([0, 9, 10, 11, 12, 13].map(nextCargoView), [9, 10, 0, 0, 0, 0])
+assert.deepEqual([0, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(nextCargoView), [9, 10, 0, 0, 0, 0, 0, 0, 0, 0])
 
 const lobby = await openLobby(0)
 const folder = process.env.SW_TEST_ARTIFACTS
@@ -50,23 +50,41 @@ try {
   const gallery = f.locator('.da-posts [data-air=galleryView]')
   const pin = f.locator('.da-posts [data-air=pinView]')
   const deck = f.locator('.da-posts [data-air=walkView]')
+  const fits = (button) =>
+    button.evaluate((b) => {
+      const r = b.getBoundingClientRect()
+      return (
+        r.x >= 0 &&
+        r.right <= innerWidth &&
+        r.bottom <= innerHeight &&
+        b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      )
+    })
+  const tower = f.locator('.da-posts [data-air=towerView]')
+  const pause = f.locator('.da-posts [data-air=holdTower]')
+  const stops = towerViews.map((_, i) => f.locator('.da-posts [data-air=tower' + (i + 1) + ']'))
+  const holds = (paused) => f.waitForFunction(
+    (label) => document.querySelector('.da-posts [data-air=holdTower] span')?.textContent === label,
+    paused ? '继续' : '暂停',
+  )
+  const survey = async (n) => {
+    await f.waitForSelector('.da-posts.da-survey [data-air=tower' + n + '][aria-pressed=true]')
+    assert(!(await tower.isVisible()) && !(await gallery.isVisible()) && !(await deck.isVisible()))
+    assert(await f.locator('.da-touch').evaluate((node) => node.hidden))
+    assert.equal(await cargo.locator('span').textContent(), '回舰')
+    for (const b of [...stops, pause, cargo]) assert(await fits(b), await b.textContent())
+    assert.equal(await f.locator('.da-posts.da-survey button:visible[aria-pressed=true]').count(), 1)
+    assert.equal(await f.getAttribute('#sw-landing', 'data-phase'), 'ground')
+  }
   const confirms = async (title, corridor = false, bearing = false, walking = false) => {
     await f.waitForFunction(
       (title) => document.querySelector('.da-posts [data-air=lookCargo] span')?.textContent === title,
       title,
     )
     assert((await cargo.isVisible()) && !(await mill.isVisible()))
-    const fits = (button) =>
-      button.evaluate((b) => {
-        const r = b.getBoundingClientRect()
-        return (
-          r.x >= 0 &&
-          r.right <= innerWidth &&
-          r.bottom <= innerHeight &&
-          b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
-        )
-      })
     assert(await fits(cargo), title)
+    assert(await fits(tower), '塔冠')
+    assert(!(await pause.isVisible()))
     const observing = title !== '货桥'
     assert.equal(await gallery.isVisible(), observing)
     assert.equal(await pin.isVisible(), observing)
@@ -88,11 +106,44 @@ try {
   try {
     await f.click('#sw-landing.da-ready [data-air=launch]:enabled')
     await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 80000 })
-    assert(!(await cargo.isVisible()))
+    assert(!(await cargo.isVisible()) && !(await tower.isVisible()))
     await key('f')
     await f.waitForSelector('#sw-landing[data-phase=ground]', { timeout: 32000 })
     await confirms('货桥')
     await shot('berth')
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await key('5')
+    await survey(1)
+    await holds(true)
+    await p.waitForFunction(() => document.querySelector('#tip')?.textContent.includes('跟车'))
+    const progress = await p.getAttribute('#stage', 'data-progress')
+    await key('5')
+    await holds(false)
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    const screen = await f.locator('#sw-landing .da-sky').boundingBox()
+    const x = screen.x + screen.width / 2, y = screen.y + screen.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x - 58, y + 16, { steps: 4 })
+    await p.mouse.up()
+    await p.mouse.wheel(0, -130)
+    await holds(true)
+    await pause.click()
+    await holds(false)
+    for (const n of [2, 3, 4, 1]) {
+      await key(String(n))
+      await survey(n)
+    }
+    await key('u')
+    await f.waitForSelector('#sw-landing.da-hidden')
+    await key('3')
+    await shot('tower')
+    await key('u')
+    await survey(3)
+    assert.equal(await p.getAttribute('#stage', 'data-progress'), progress)
+    await key('9')
+    await confirms('货桥')
+    await p.waitForFunction(() => !document.querySelector('#tip')?.textContent.includes('跟车'))
     await key('9')
     await confirms('索道')
     await shot('traffic')
@@ -145,6 +196,19 @@ try {
       await cargo.tap()
       await confirms('回舰')
       await shot('sling-' + width)
+      await tower.tap()
+      await survey(1)
+      for (const n of [2, 3, 4]) {
+        await stops[n - 1].tap()
+        await survey(n)
+      }
+      await pause.tap()
+      await holds(true)
+      await shot('survey-' + width)
+      await cargo.tap()
+      await confirms('货桥')
+      await cargo.tap()
+      await confirms('索道')
       await pin.tap()
       await confirms('回舰', false, true)
       await pin.tap()
@@ -171,8 +235,11 @@ try {
     await confirms('索道')
     await pin.click()
     await confirms('回舰', false, true)
+    await tower.click()
+    await survey(1)
     await key('w')
     await f.waitForSelector('#sw-landing:not([data-phase=ground])')
+    assert(!(await tower.isVisible()) && !(await pause.isVisible()))
     assert(!(await cargo.isVisible()))
     assert(!(await gallery.isVisible()) && !(await pin.isVisible()) && !(await deck.isVisible()))
     await p.click('#exit')
@@ -180,7 +247,7 @@ try {
     await p.waitForSelector('#embark:enabled')
     assert.deepEqual(errors, [])
     console.log(
-      'PASS wharf camera, bearing, walk boards, ropeway, touch, factory, takeoff and exit',
+      'PASS wharf camera, bearing, walk boards, ropeway, tower, reduced motion, touch, factory, takeoff and exit',
       browser.version(),
     )
   } catch (e) {

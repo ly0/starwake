@@ -1,7 +1,7 @@
 import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
-import { cargoDeck, nextCargoView } from './factorymark.js'
+import { cargoDeck, nextCargoView, onTower, towerStart } from './factorymark.js'
 import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
@@ -72,6 +72,7 @@ const hotkeys = {
   KeyG: 'place',
   KeyO: 'observe',
   Digit5: 'flowerView',
+  Numpad5: 'flowerView',
   Digit6: 'traffic',
   Numpad6: 'traffic',
   Digit7: 'factory',
@@ -362,7 +363,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
       el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
     }
-    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0)
+    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0, view?.holdTower?.())
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -936,6 +937,23 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (['map', 'help', 'book'].includes(key)) return flip(key)
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
+    // On a staffed pad 5 opens the lift tour. Keep the flower lens
+    // while following a field subject, even within the port boundary.
+    if (key === 'flowerView' && !observer && cargoDeck(plan.chart, state))
+      key = onTower(view?.serviceCamera()) ? 'holdTower' : 'towerView'
+    if (onTower(view?.serviceCamera()) && /^watch[1-4]$/.test(key)) key = 'tower' + key.slice(-1)
+    if (key === 'towerView' || key === 'holdTower' || /^tower[1-4]$/.test(key)) {
+      if (!view || page || !cargoDeck(plan.chart, state)) return
+      if (key === 'towerView') {
+        if (observer) follow()
+        view.serviceCamera(towerStart)
+      } else if (onTower(view.serviceCamera())) {
+        if (key === 'holdTower') view.holdTower(!view.holdTower())
+        else view.serviceCamera(towerStart + Number(key.slice(-1)) - 1)
+      }
+      paint()
+      return
+    }
     if (key === 'galleryView' || key === 'pinView' || key === 'walkView') {
       if (!view || page || !cargoDeck(plan.chart, state) || view.serviceCamera() < 9) return
       const mode = key === 'galleryView' ? 11 : key === 'pinView' ? 12 : 13
