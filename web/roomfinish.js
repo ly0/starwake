@@ -3,30 +3,54 @@
 // remain metres here, even in a scaled orbit or on the folded grid.
 import * as T from 'three'
 import { shadowData, directionalPass } from './sundial.js'
-import { liningStock } from './surfacestock.js'
+import { liningStock, rollerStock } from './surfacestock.js'
 import { sectorMask, maskPaint } from './dockstencil.js'
 import { vacuumSkin } from './orbitfinish.js'
+import { lightwell } from './lightwell.js'
+import { bayPaint, loadingSlips } from './bayfinish.js'
 import { fairway, liftRadius, railway } from './skyliftframe.js'
 
 export function roomFinish(hull, heads) {
   const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.43, roughness: 0.49 })
   const mask = sectorMask()
-  material.addEventListener('dispose', () => mask.dispose())
+  const slips = loadingSlips()
+  const lamps = lightwell(material, new URL('./media/baylight.bin', import.meta.url))
+  const swBrushed = { value: null }
+  const swRollers = { value: new T.Vector3() }
+  material.userData.illuminate = (targets, revision) => {
+    const sheet = rollerStock(material)
+    swBrushed.value = sheet.uniforms.texture
+    swRollers.value = sheet.uniforms.flags
+    return Promise.all([lamps.attach(targets, revision), sheet.ready]).then(([lit, [metal]]) => lit && metal)
+  }
+  material.defaultAttributeValues = { lightUV: [0, 0, 0, 0] }
+  material.addEventListener('dispose', () => {
+    mask.dispose()
+    slips.dispose()
+  })
   const sun = shadowData(hull)
   const stock = liningStock(material)
-  material.customProgramCacheKey = () => 'sw-drum-skin-1'
+  material.customProgramCacheKey = () => 'sw-drum-skin-2'
   const fields = `
     varying vec3 yardPoint, yardNormal;
     varying vec4 cladding;
     varying vec3 shutter;
-    varying vec3 apron,apronNormal;
+    varying vec3 apron,apronNormal,bayEye;
+    varying vec4 bayLamp;
   `
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, stock, { sectorMask: { value: mask }, trainHead: { value: heads } })
+    Object.assign(shader.uniforms, stock, lamps.uniforms, {
+      sectorMask: { value: mask },
+      swTransit: { value: slips },
+      swBrushed,
+      swRollers,
+      trainHead: { value: heads },
+    })
     shader.vertexShader =
       fields +
       `
       attribute vec2 code;
+      attribute vec4 lightUV;
       attribute vec3 cassette;
     ` +
       shader.vertexShader.replace(
@@ -43,6 +67,10 @@ export function roomFinish(hull, heads) {
        shutter=cassette;
        apron=vec3(-position.z,position.y,position.x);
        apronNormal=vec3(-normal.z,normal.y,normal.x);
+       vec3 observer=-(modelViewMatrix*vec4(yardPoint,1.)).xyz;
+       vec3 gaze=(transpose(mat3(modelViewMatrix)*rig)*observer)*inversesqrt(factor);
+       bayEye=vec3(-gaze.z,gaze.y,gaze.x);
+       bayLamp=lightUV;
       `,
       )
     shader.fragmentShader =
@@ -53,6 +81,9 @@ export function roomFinish(hull, heads) {
       uniform vec2 trainHead;
       uniform sampler2D swScuff;
       uniform vec3 swWorn;
+    ` +
+      bayPaint +
+      `
       // A broad field of baked dust crosses several seams. Shorter
       // brush and chip marks follow the replaceable piece. Both samples
       // use metres in the local casting, even when the port shrinks on a folded grid.
@@ -131,11 +162,13 @@ export function roomFinish(hull, heads) {
        vec3 N=normalize(yardNormal);
        vec2 uv=cladding.xy;
        float serial=shutter.x;
-       float windows=step(1.5,cladding.w);
-       float armour=step(.5,cladding.w)-windows;
+       float gear=step(7.5,cladding.w);
+       float channel=cladding.w-8.*gear;
+       float windows=step(1.5,channel);
+       float armour=step(.5,channel)-windows;
        float panel=1.-windows;
        float housing=1.-step(-1.5,shutter.z);
-       float lens=step(2.5,cladding.w);
+       float lens=step(2.5,channel);
        float carriage=1.-step(-4.5,shutter.z);
        float golden=1.-step(-2.5-3.*carriage,shutter.z);
        vec3 radiator=mix(mix(vec3(.93,.914,.887),vec3(.286,.73,1.),carriage),vec3(1.,.363,.066),golden);
@@ -192,7 +225,18 @@ export function roomFinish(hull, heads) {
        plate*=(1.-.48*joint)*skyView;
        // Shutter spill remains local to the recessed side of a baffle.
        vec4 dockLight=vec4(0.,0.,0.,1.);
-       if(yard>.5)dockLight=serviceLight(apron, normalize(apronNormal));
+       Bay bay=Bay(vec3(0.),1.,0.,.46,.41);
+       float fitted=0.;
+       if(yard>.5){
+         vec3 aN=normalize(apronNormal);
+         dockLight=serviceLight(apron,aN);
+         float nearby=1.-smoothstep(.366,1.88,max(length(dFdx(apron)),length(dFdy(apron))));
+         if(nearby>0.){
+           bay=finishBay(apron,aN,normalize(bayEye),bayLamp,gear,windows,base,uv,worn,plate);
+           fitted=nearby*swLit;
+           dockLight=mix(dockLight,vec4(0.,0.,0.,1.),fitted);
+         }
+       }
        plate*=dockLight.w;
        float halo=housing*(1.-carriage)*(1.-yard)*panel*(1.-smoothstep(0.,21.,abs(cladding.z-12.)))*
                   (1.-smoothstep(43.,65.,abs(uv.x)))*(1.-smoothstep(16.,32.,abs(uv.y)));
@@ -200,17 +244,20 @@ export function roomFinish(hull, heads) {
        vec3 lamp=headlamp(P,N);
        float edge=panel*(1.-smoothstep(.089,.486,max(footprint.x,footprint.y)));
        float recess=panel*(coating.height*.76-.064*joint-.012*worn.y+.052*worn.z);
+       recess=mix(recess,bay.relief,fitted);
        `,
         )
         .replace('#include <normal_fragment_maps>', `normal=hullGradient(normal,-vViewPosition,P,recess);`)
         .replace(
           '#include <roughnessmap_fragment>',
           `float roughnessFactor=clamp(.475-.026*armour+.126*(1.-heightInCell)+.086*(use-.5)
-        +.86*coating.rough+.126*joint+.66*worn.x-.135*worn.y,.269,.846);`,
+        +.86*coating.rough+.126*joint+.66*worn.x-.135*worn.y,.269,.846);
+       roughnessFactor=mix(roughnessFactor,clamp(bay.rough,.16,.91),fitted);`,
         )
         .replace(
           '#include <metalnessmap_fragment>',
-          `float metalnessFactor=clamp(.48+.124*coating.foil-.116*armour-.17*coating.well+.16*worn.y,.119,.8);`,
+          `float metalnessFactor=clamp(.48+.124*coating.foil-.116*armour-.17*coating.well+.16*worn.y,.119,.8);
+       metalnessFactor=mix(metalnessFactor,clamp(bay.metal,.019,.898),fitted);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -245,6 +292,8 @@ export function roomFinish(hull, heads) {
        vec3 cool=planet*skyView;
        outgoingLight+=panel*(cool*(plate+.021)+grazed*(cool+starTint*solar*.613));
        outgoingLight+=coating.foil*(.017+.108*grazed)*edge*mix(vec3(.76,.76,.94),starTint,solar);
+       outgoingLight*=mix(1.,bay.occlusion,max(panel,windows*step(14.6,apron.y)*fitted));
+       outgoingLight+=panel*bay.glow;
        #include <opaque_fragment>
        `,
         )

@@ -6,6 +6,7 @@ import * as T from 'three'
 import { unpackCastings } from './castingstock.js'
 import { modelRequest } from './modelrequest.js'
 import { roomFinish } from './roomfinish.js'
+import { readFittings } from './lightwell.js'
 import { liftRadius, fairway } from './skyliftframe.js'
 import { trainHeads } from './skytrams.js'
 
@@ -47,14 +48,35 @@ function inSocket(key, x, y, z) {
   if (z > 0) return y <= 43
   return y <= 44 && z >= -312
 }
-export function readLining(bytes) {
-  const stock = unpackCastings(bytes, widths)
-  for (const [key, { pos }] of stock) {
-    for (let i = 0; i < pos.length; i += 3) {
-      if (!inSocket(key, Math.abs(pos[i]), Math.abs(pos[i + 1]), pos[i + 2]))
-        throw Error('Panel outside its socket: ' + key)
-    }
+const receivers = ['bookend', 'workshop']
+
+function checkSocket(key, pos) {
+  for (let i = 0; i < pos.length; i += 3) {
+    if (!inSocket(key, Math.abs(pos[i]), Math.abs(pos[i + 1]), pos[i + 2]))
+      throw Error('Panel outside its socket: ' + key)
   }
+}
+
+export function readDockGear(bytes, revision) {
+  const part = readFittings(bytes, revision, 'dockgear')
+  checkSocket('workshop', part.pos)
+  return part
+}
+
+let kit
+function orderGear(revision) {
+  kit ??= modelRequest(new URL('./media/dockgear.bin', import.meta.url), async (r) =>
+    readDockGear(await r.arrayBuffer(), revision),
+  ).catch((err) => {
+    kit = undefined
+    throw err
+  })
+  return kit
+}
+
+export function readLining(bytes) {
+  const stock = unpackCastings(bytes, widths, receivers)
+  for (const [key, { pos }] of stock) checkSocket(key, pos)
   return stock
 }
 let request
@@ -175,14 +197,15 @@ function rooms(stock, panels, shell) {
   const branch = new T.LOD()
   branch.name = 'Tidal lift / Service rooms'
   branch.raycast = () => {}
-  const draws = Object.entries(layout).map(([key, rows]) => {
-    const { pos, nrm, index, col, code } = stock.get(key)
+  let closed = false
+  function batch(key, rows, { pos, nrm, index, col, code, light }) {
     const part = new T.BufferGeometry()
     part.setAttribute('position', new T.BufferAttribute(pos, 3))
     part.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
     part.setAttribute('color', new T.BufferAttribute(col, 3, true))
     part.setAttribute('code', new T.BufferAttribute(code, 2))
     part.setIndex(new T.BufferAttribute(index, 1))
+    if (light) part.setAttribute('lightUV', new T.BufferAttribute(light, 4, true))
     const tag = new T.InstancedBufferAttribute(new Float32Array(rows.length * 3), 3)
     tag.setUsage(T.DynamicDrawUsage)
     part.setAttribute('cassette', tag)
@@ -193,8 +216,23 @@ function rooms(stock, panels, shell) {
     mesh.raycast = () => {}
     mesh.count = 0
     branch.add(mesh)
-    return { rows, mesh, tag, detail: fine.has(key), last: new Int32Array(rows.length).fill(-1) }
-  })
+    return { key, rows, mesh, tag, detail: fine.has(key), last: new Int32Array(rows.length).fill(-1) }
+  }
+  const draws = Object.entries(layout).map(([key, rows]) => batch(key, rows, stock.get(key)))
+  // Both bays share the supporting panel's seat. Resolve its two sets
+  // of UVs in bake order, including if the vessel has since turned away.
+  function fit() {
+    const targets = receivers.map((name) => draws.find(({ key }) => key === name).mesh.geometry)
+    const revision = stock.get('bookend').revision
+    paint.userData.lights = paint.userData.illuminate(targets, revision)
+    paint.userData.outfit = orderGear(revision)
+      .then((part) => {
+        if (closed) return false
+        draws.push(batch('dockgear', layout.workshop, part))
+        return true
+      })
+      .catch(() => false)
+  }
   const frustum = new T.Frustum()
   const projection = new T.Matrix4(),
     eye = new T.Vector3()
@@ -214,7 +252,7 @@ function rooms(stock, panels, shell) {
     const reach = 3940 * pixelScale
     // A very small bolt can use a shorter visibility range than its
     // parent. Never distance-cull a closed pressure panel.
-    for (const { mesh, rows, detail, last, tag } of draws) {
+    for (const { key, mesh, rows, detail, last, tag } of draws) {
       if (remote) {
         mesh.visible = false
         mesh.count = 0
@@ -224,8 +262,11 @@ function rooms(stock, panels, shell) {
         dirty = false
       for (let j = 0; j < rows.length; j++) {
         const { seat, socket, serial, tint, mark } = rows[j]
-        if (detail && socket.center.distanceToSquared(eye) > reach * reach) continue
+        const distance = detail || key === 'dockgear' ? socket.center.distanceToSquared(eye) : 0
+        if (detail && distance > reach * reach) continue
+        if (key === 'dockgear' && distance > (308 * pixelScale) ** 2) continue
         if (!frustum.intersectsSphere(socket)) continue
+        if (key === 'workshop' && !paint.userData.outfit && distance < (628 * pixelScale) ** 2) fit()
         if (last[count] !== j) {
           mesh.setMatrixAt(count, seat)
           tag.setXYZ(count, serial, tint, detail && mark >= 0 ? slots.plain : mark)
@@ -248,6 +289,7 @@ function rooms(stock, panels, shell) {
     branch,
     move: (t) => trainHeads(t, heads),
     release() {
+      closed = true
       skin.userData.openCovers.value = 0
       branch.removeFromParent()
       for (const { mesh } of draws) {

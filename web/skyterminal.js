@@ -227,17 +227,77 @@ const lookouts = [
   ['值班栈桥', [9.58, 5.912, -2.12], [9.467, 5.905, -2.168], (53 * Math.PI) / 32],
 ]
 export function liftLookout(art, index) {
+  if (index === 'bay') index = lookouts.length - 1
   const slot = lookouts[index]
   if (!slot || !art.userData.passage) return null
   const q = art.getWorldQuaternion(new T.Quaternion())
   const from = (p) => new T.Vector3().fromArray(p).applyQuaternion(q)
   const offset = from(slot[2])
   const axis = offset.clone().sub(from(slot[1]))
+  // At rib 26, finish the dolly over the near lane of the second
+  // workshop. Its flatbed faces across the mouth of the tender bay.
+  let bay
+  if (slot[3] !== undefined) {
+    const u = 216.84,
+      v = -9.446,
+      z = 51.2
+    const c = Math.cos(slot[3]),
+      s = Math.sin(slot[3])
+    const at = from([9413.75 + z, fairway + c * (2251 + u) - s * v, s * (2251 + u) + c * v])
+    // Pan parallel to the apron. Even a long drag at the near stop
+    // should leave the eye outside the gantry, clear of the kickplate.
+    const across = from([0, c, s])
+    const up = from([0, -s, c])
+    const out = from([1, 0, 0])
+    const travel = new T.Vector3()
+    const back = axis.clone().normalize().negate()
+    const limit = 0.0175
+    const shift = at.multiplyScalar(0.001).sub(offset)
+    let setback = 0
+    let x = 0,
+      y = 0
+    function place() {
+      const beam = T.MathUtils.smoothstep(y, 5, 15)
+      const sign = T.MathUtils.smoothstep(y, 28, 41)
+      // Back away from the girder between decks, then draw close to
+      // the office windows. Keep the large sector number in frame.
+      setback = 0.011 * beam * (1 - T.MathUtils.smoothstep(y, 15, 25)) + 0.021 * sign
+      travel.copy(across).multiplyScalar(T.MathUtils.lerp(x, -16, 0.44 * sign))
+      travel.addScaledVector(up, y).addScaledVector(out, 4.5 * beam).multiplyScalar(0.001)
+    }
+    const framed = (r) => 1 - T.MathUtils.smoothstep(r, 0.064, 0.119)
+    bay = {
+      limit,
+      shift,
+      travel,
+      frame(aim, range) {
+        aim.addScaledVector(shift, 1 - T.MathUtils.smoothstep(range, limit, 0.11)).add(travel)
+        // Fade the axial move before recentering the pan. Zooming out
+        // must never move the camera back toward the face of the sign.
+        aim.addScaledVector(back, setback * (1 - T.MathUtils.smoothstep(range, limit, 0.064)))
+      },
+      pan(dx, dy, metres) {
+        x = T.MathUtils.clamp(x - dx * metres * 1.06, -55, 16)
+        y = T.MathUtils.clamp(y + dy * metres * 1.03, -2.6, 41)
+        place()
+      },
+      pullBack(previous, next) {
+        if (next <= previous) return
+        // Use the ratio so a slow trackpad and a single wheel detent
+        // return to the same point on the wide view.
+        const retain = framed(next) / Math.max(1e-9, framed(previous))
+        x *= retain
+        y *= retain
+        place()
+      },
+    }
+  }
   return {
     mode: 'hoist',
     index,
     title: slot[0],
     offset,
+    bay,
     deckUp: slot[3] === undefined ? null : from([0, -Math.sin(slot[3]), Math.cos(slot[3])]),
     range: axis.length(),
     yaw: Math.atan2(axis.x, -axis.z),

@@ -2,6 +2,7 @@
 // turn and the work lights can change without rebaking the sky channel.
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
+import { unpackCastings } from './castingstock.js'
 
 export async function readLightwell(buffer, count, revision) {
   const view = new DataView(buffer)
@@ -28,9 +29,23 @@ export async function readLightwell(buffer, count, revision) {
   return { image, coords: new Uint16Array(buffer, 20, 2 * count) }
 }
 
-export function lightwell(mat) {
+export function readFittings(data, revision, key) {
+  const v = new DataView(data)
+  const n = (i) => v.getUint32(i, true)
+  if (data.byteLength < 60 || n(0) !== 0x54465753 || n(4) !== 1 || n(8) !== revision)
+    throw Error('Unmatched inspection gear')
+  const end = 16 + n(12)
+  if (end < 60 || end >= data.byteLength) throw Error('Invalid inspection gear')
+  const part = unpackCastings(data.slice(16, end), { [key]: 1 }).get(key)
+  const count = part.pos.length / 3
+  if (end + count * 4 !== data.byteLength) throw Error('Missing fitting light')
+  for (let i = 0; i < part.code.length; i += 2) part.code[i] += 8
+  return { ...part, light: new Uint8Array(data, end) }
+}
+
+export function lightwell(mat, source = new URL('./media/pinlight.bin', import.meta.url)) {
   const map = new T.Texture()
-  map.name = 'Bearing / sky and three lamp circuits'
+  map.name = 'Sky and three local lamp circuits'
   map.flipY = false
   let closed = false
   const uniforms = { swPool: { value: map }, swLit: { value: 0 } }
@@ -40,23 +55,33 @@ export function lightwell(mat) {
     map.dispose()
   })
   function attach(geometry, revision) {
-    const count = geometry.getAttribute('position').count
-    const uv = new T.BufferAttribute(new Uint16Array(count * 2), 2, true)
-    geometry.setAttribute('lightUV', uv)
-    mat.userData.lightwell = modelRequest(new URL('./media/pinlight.bin', import.meta.url), async (r) =>
+    const targets = Array.isArray(geometry) ? geometry : [geometry]
+    let count = 0
+    const receivers = targets.map((part) => {
+      const length = part.getAttribute('position').count
+      const offset = count * 2
+      count += length
+      const uv = new T.BufferAttribute(new Uint16Array(length * 2), 2, true)
+      part.setAttribute('lightUV', uv)
+      return { uv, offset }
+    })
+    mat.userData.lightwell = modelRequest(source, async (r) =>
       readLightwell(await r.arrayBuffer(), count, revision),
     ).then(({ image, coords }) => {
       if (closed) {
         image.close()
         return false
       }
-      uv.array.set(coords)
-      uv.needsUpdate = true
+      for (const { uv, offset } of receivers) {
+        uv.array.set(coords.subarray(offset, offset + uv.array.length))
+        uv.needsUpdate = true
+      }
       map.image = image
       map.needsUpdate = true
       uniforms.swLit.value = 1
       return true
     }).catch(() => false)
+    return mat.userData.lightwell
   }
   return { uniforms, attach }
 }

@@ -544,6 +544,8 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       ['lock', shelter(s,id) || label(id), 'target', !!shelter(s,id)],
       ['focusTarget', '查看目标 · V', 'focus'],
     ]
+    if (!s.self.docked && e.kind === 'beacon' && e.variant === 9182)
+      opts.push(['bayLookout', '近看值班栈桥', 'focus'])
     if (e.silo) {
       if (!s.self.docked) opts.push(['siloLink', s.self.reagent?.port === e.silo.port ? '断开接入…' : '接入余量仓…', 'silo'])
       opts.push(['siloGuide', '试剂库存与排期', 'habitat'])

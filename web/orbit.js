@@ -633,6 +633,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     const model = actors.get(id)?.obj
     const lift = model?.userData.solid
+    if (axis?.mode === 'bay') {
+      if (!lift?.userData.passage) return
+      axis = liftLookout(lift, 'bay')
+    }
     const changing = follow === id && watchLane?.mode === 'arm'
     if (axis?.mode === 'arm' || (!axis && changing)) {
       if (model?.userData.stationDesign === undefined) return
@@ -842,6 +846,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     guideLens?.closeLens()
     reel.set(false)
     if (inside) return yard.drag(dx, dy)
+    if (watchLane?.bay) {
+      const screenHeight = 2000 * Math.min(watchLane.range, wantRange) * Math.tan(cam.fov * Math.PI / 360)
+      return watchLane.bay.pan(dx, dy, screenHeight / Math.max(1, h))
+    }
     forgetWorld()
     if (afterglow) reset()
     if (sweep || aimed || onGlass) {
@@ -857,6 +865,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     escort = false
     wantYaw -= dx * 0.005
     wantPitch = clamp(wantPitch + dy * 0.005, -1.49, 1.49)
+  }
+  function zoomBay(factor) {
+    if (!watchLane?.bay || !Number.isFinite(factor) || factor <= 0) return
+    const next = clamp(wantRange * factor, watchLane.bay.limit, 360)
+    watchLane.bay.pullBack(wantRange, next)
+    wantRange = next
   }
   function wheel(amount) {
     if (seat) return seat.wheel(amount)
@@ -879,6 +893,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       watchLane.zoom = clamp(watchLane.zoom * Math.exp(amount * 0.00175), 0.15, 4)
       return
     }
+    if (watchLane?.bay) return zoomBay(Math.exp(amount * 0.00175))
     if (amount && !follow && !watchLane) userZoom = true
     const watched = follow && actors.get(follow)
     const far = watched?.kind === 'habitat' ? Math.max(360, watched.obj.scale.x * 6.2) : 360
@@ -2026,6 +2041,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
     } else if ((watchLane?.mode === 'hoist' || watchLane?.mode === 'arm') && watched) {
       aim.add(watchLane.offset)
+      // The same damped motion moves the pivot and the eye. The near
+      // stop is out on the clear side of the opening, above the sill.
+      watchLane.bay?.frame(aim, wantRange)
     } else if (watchLane?.mode === 'race' && watched) {
       aim.set(watchLane.x, 0, watchLane.z)
     } else if (watchLane?.mode === 'haul' && watched) {
@@ -2951,6 +2969,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     },
     rangeStart,
     isFollowing: () => aimed,
+    watchingBay: () => !!watchLane?.bay,
+    zoomBay,
     sight,
     drag,
     wheel,

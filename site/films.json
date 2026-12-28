@@ -480,6 +480,16 @@
    "title": "霜环作业",
    "w": 1920
   },
+  "docs/gantry-502.mp4": {
+   "bytes": 952919987,
+   "duration": 100,
+   "file": "gantry-502.mp4",
+   "h": 1944,
+   "release": "v0.502.0",
+   "sha256": "1c59bbc11c6f1bf8e1ce1c4f0fb1064616d44d80f9eff0c79a4c6dc7cf5bab9f",
+   "title": "穿过天衡的三道环",
+   "w": 3456
+  },
   "docs/gatelight.mp4": {
    "bytes": 35126756,
    "duration": 45.25,

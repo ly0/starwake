@@ -1991,7 +1991,7 @@ function commands() {
     localStation && (s.me?.rimM
       ? '站距从本舰回转范围外缘量至引航标，点击「同尺」查看坞口'
       : '站距从本舰中心量至引航标，点击「同尺」查看坞口'),
-    e?.kind === 'beacon' && e.variant === 9182 && 'A 穿越三道货运环，V 切换五处塔台镜头，R 返回本舰',
+    e?.kind === 'beacon' && e.variant === 9182 && 'A 穿越三道货运环，V 切换七处镜头，点「栈桥」近看勤务车，R 返回本舰',
     portSignal(e, s.entities),
     gateInfo?.detail,
     legal?.note,
@@ -2047,7 +2047,8 @@ function commands() {
     if (i >= 0) options.splice(i, 1)
     const lens = options.find(q => q[0] === 'focusTarget')
     if (lens) lens[1] = '观港'
-    options.splice(2, 0, ['skyway', '穿越', 'A', 'approach'])
+    const platform = view.watchingBay() ? ['bayReturn', '回舰', 'R', 'ship'] : ['bayLookout', '栈桥', '', 'focus']
+    options.splice(2, 0, ['skyway', '穿越', 'A', 'approach'], platform)
   }
   if (s.scene?.rift?.objective && targetTag(e)) {
     const replace=options.findIndex(x=>x[0]==='fleet')
@@ -2076,7 +2077,8 @@ function commands() {
     options
       .map(([op, text, key, shape, blocked]) => {
         const name = text || '锁定目标'
-        const title = blocked || (op === 'portScale' ? (e.kind === 'habitat' ? '本舰与设施' : '本舰与空间站') + '同尺对照 · 正交投影' : name + (key ? ' [' + key + ']' : ' · 距舰体 6,500 m 内') + (op === 'slip' ? ' · 距离至少 150 km，消耗 35 能量' : ''))
+        const title = op === 'bayLookout' ? '近看值班栈桥 · 滚轮或双指缩放，拖动平移' :
+          blocked || (op === 'portScale' ? (e.kind === 'habitat' ? '本舰与设施' : '本舰与空间站') + '同尺对照 · 正交投影' : name + (key ? ' [' + key + ']' : ' · 距舰体 6,500 m 内') + (op === 'slip' ? ' · 距离至少 150 km，消耗 35 能量' : ''))
         return (
           '<button ' + (blocked ? 'disabled ' : '') + 'data-act="' +
           op +
@@ -2231,7 +2233,18 @@ function findBelt(item = 0, travel = false) {
   toast('已定位矿带 · S 折航 · 抵达后 2 采矿', false)
 }
 function act(op, subject, offsetKM = 0) {
+  if (op === 'bayReturn') {
+    if (!view.watchingBay()) return
+    if (innerWidth < 900) fold('List', true)
+    op = 'reset'
+  }
   const arms = op === 'armLookout'
+  const bay = op === 'bayLookout'
+  if (bay) {
+    const lift = s.target()
+    if (s.self?.docked || lift?.kind !== 'beacon' || lift.variant !== 9182) return
+    op = 'focusTarget'
+  }
   if (arms) {
     if (s.self?.docked || s.target()?.kind !== 'station' || !canMeasurePort(s, s.target())) return
     op = 'focusTarget'
@@ -2836,9 +2849,15 @@ function act(op, subject, offsetKM = 0) {
     if (!s.target()) return toast('请先选择目标')
     if (view.available) {
       s.exterior = true
-      const camera = view.focus(s.selected, arms ? { mode: 'arm' } : undefined)
-      if (camera && !document.body.classList.contains('cinema'))
-        toast(camera + ' · V 下一处 · R 返回本舰')
+      const camera = view.focus(s.selected, bay ? { mode: 'bay' } : arms ? { mode: 'arm' } : undefined)
+      const platform = view.watchingBay()
+      if (platform && innerWidth < 900) fold('List', true)
+      if (camera && !document.body.classList.contains('cinema')) {
+        const hint = platform
+          ? innerWidth < 900 ? '双指缩放 · 拖动平移 · 展开总览点「回舰」' : '滚轮或双指缩放 · 拖动平移 · V 或 R 回舰'
+          : 'V 下一处 · R 返回本舰'
+        toast(camera + ' · ' + hint)
+      }
     } else toast('此设备只支持战术视图', false)
     return
   }

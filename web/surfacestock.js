@@ -30,7 +30,8 @@ const temper = [
   new URL('./media/yards/annealed.webp', import.meta.url),
   new URL('./media/yards/hotwork.webp', import.meta.url),
 ]
-let nickel, railDie, rooms
+const brushed = [temper[0]]
+let nickel, railDie, rooms, rollers
 let shared, workings, flying, inhabited, edging, veneer, ablative, tooling, mineral
 
 function openStock(urls) {
@@ -39,7 +40,9 @@ function openStock(urls) {
     const map = new T.Texture()
     map.name = url.pathname.split('/').pop()
     map.wrapS = map.wrapT =
-      urls === breaker || urls === ore || urls === temper ? T.MirroredRepeatWrapping : T.RepeatWrapping
+      urls === breaker || urls === ore || urls === temper || urls === brushed
+        ? T.MirroredRepeatWrapping
+        : T.RepeatWrapping
     map.anisotropy = 4
     map.flipY = false
     return map
@@ -68,6 +71,7 @@ function openStock(urls) {
       swTemper: { value: flags },
     }
   else if (
+    urls === brushed ||
     urls === trim ||
     urls === timber ||
     urls === breaker ||
@@ -127,6 +131,7 @@ function retain(material, batch) {
     if (veneer === batch) veneer = undefined
     if (ablative === batch) ablative = undefined
     if (tooling === batch) tooling = undefined
+    if (rollers === batch) rollers = undefined
     if (nickel === batch) nickel = undefined
     if (railDie === batch) railDie = undefined
     if (rooms === batch) rooms = undefined
@@ -223,6 +228,12 @@ export function alloyStock(material) {
   const kit = retain(material, (nickel ??= openStock(temper)))
   material.userData.ready = kit.ready
   return kit.uniforms
+}
+
+// Orbit has no use for the hot tooling sheet. The dolly needs just
+// the brushed alloy scan when a bay is actually within sight.
+export function rollerStock(material) {
+  return retain(material, (rollers ??= openStock(brushed)))
 }
 
 export function liningStock(material) {

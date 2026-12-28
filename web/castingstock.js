@@ -12,6 +12,7 @@ export function unpackCastings(data, limits, illuminated) {
   }
   require(view.getUint32(0) === 0x53574350 && ushort(4) === 1 && ushort(6) === Object.keys(limits).length)
   const stock = new Map()
+  const receivers = Array.isArray(illuminated) ? illuminated : illuminated ? [illuminated] : []
   const decode = new TextDecoder()
   const linear = Array.from({ length: 256 }, (_, i) => Math.round(255 * (i / 255) ** 2.2))
   let p = 8
@@ -51,16 +52,22 @@ export function unpackCastings(data, limits, illuminated) {
     require(index.every((i) => i < count))
     p += 2 * size
     const part = { pos, nrm, col, code, index }
-    if (key === illuminated) {
-      // The atlas is indexed by the original vertex order. Match the
-      // exact mesh, not just its counts, after a rolling asset update.
-      let revision = 2166136261
-      for (const byte of new Uint8Array(data, start, p - start)) revision = Math.imul(revision ^ byte, 16777619)
-      part.revision = revision >>> 0
-    }
+    if (receivers.includes(key)) part.receiver = new Uint8Array(data, start, p - start)
     stock.set(key, part)
   }
   require(p === data.byteLength)
+  if (receivers.length) {
+    // The atlas is indexed by the original vertex order. Match the
+    // exact mesh, not just its counts, after a rolling asset update.
+    let revision = 2166136261
+    for (const key of receivers) {
+      const part = stock.get(key)
+      require(part?.receiver)
+      for (const byte of part.receiver) revision = Math.imul(revision ^ byte, 16777619)
+      delete part.receiver
+    }
+    stock.get(receivers[0]).revision = revision >>> 0
+  }
   return stock
 }
 

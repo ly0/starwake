@@ -1,7 +1,8 @@
 // Offline light transport for the flat-shaded castings from castings.py.
 // c++ -O3 -std=c++17 -pthread tools/ship/lightwell.cpp $(pkg-config --cflags --libs libwebp) -o lightwell
 // ./lightwell web/media/castings.bin clevis web/media/pinlight.bin 256 footing.raw web/media/footing.bin
-// The last two paths add the optional short-range hardware from footing.py.
+// ./lightwell web/media/linings.bin bookend web/media/baylight.bin 256 outfit.raw web/media/dockgear.bin
+// The last two paths add the optional short-range hardware from footing.py or outfit.py.
 // Omitting both gives a bare casting and its original UVs.
 // Positions, normals and lamp apertures come from the shipped triangles.
 // One atlas can be shared by every mounting and every lighting condition.
@@ -63,7 +64,7 @@ T read(const uint8_t* a) {
   return v;
 }
 uint32_t signature = 2166136261u;
-vector<uint8_t> load(const char* file, const char* part) {
+vector<uint8_t> load(const char* file, const char* part, bool receiver, bool bay = false) {
   const int base = int(vertices.size());
   ifstream input(file, ios::binary);
   vector<uint8_t> bytes((istreambuf_iterator<char>(input)), {});
@@ -77,7 +78,7 @@ vector<uint8_t> load(const char* file, const char* part) {
     offset += 36 + 16 * n + ni * 2;
     require(offset <= bytes.size());
     if (strncmp((const char*)a, part, 16)) continue;
-    if (!base)
+    if (receiver)
       for (auto p = a; p != bytes.data() + offset; p++) signature = (signature ^ *p) * 16777619u;
     Vec scale = {read<float>(a + 24) / 32760, read<float>(a + 28) / 32760, read<float>(a + 32) / 32760};
     a += 36;
@@ -85,6 +86,8 @@ vector<uint8_t> load(const char* file, const char* part) {
       Vec p = {scale.x * read<int16_t>(a), scale.y * read<int16_t>(a + 2), scale.z * read<int16_t>(a + 4)};
       Vec normal = {float(int8_t(a[6])), float(int8_t(a[7])), float(int8_t(a[8]))};
       int lamp = a[13] < 2 ? 0 : a[13] == 3 ? 3 : a[11] > a[9] ? 1 : 2;
+      // Separate the amber position lights and preserve white work lights.
+      if (bay && lamp == 2 && a[9] * 10 > 14 * a[10]) lamp = 3;
       vertices.push_back({p, unit(normal), lamp});
     }
     for (int i = 0; i < ni; i += 3, a += 6) {
@@ -133,6 +136,7 @@ int build(int first, int end) {
   return int(tree.size()) - 1;
 }
 float inverse(float x) { return fabsf(x) < 1e-12f ? copysignf(1.e12f, x) : 1.f / x; }
+template <bool shadow = false>
 float ray(Vec p, Vec d, float distance) {
   const Vec inv = {inverse(d.x), inverse(d.y), inverse(d.z)};
   int stack[40], count = 1;
@@ -163,7 +167,12 @@ float ray(Vec p, Vec d, float distance) {
       float v = dot(d, q) / det;
       if (v < 0 || v + u > 1) continue;
       float t = dot(f.c, q) / det;
-      if (t > .0005f && t < distance) distance = t;
+      if (t > .0005f && t < distance) {
+        // Lamp visibility is binary. Only the hemispherical falloff
+        // needs the distance to the nearest blocker.
+        if constexpr (shadow) return t;
+        distance = t;
+      }
     }
   }
   return distance;
@@ -177,7 +186,7 @@ struct Patch {
   Vec n, u, v;
   int x = 0, y = 0, w = 0, h = 0;
   float u0 = 0, v0 = 0, du = 0, dv = 0, density = 0;
-  void flatten() {
+  void flatten(bool bay) {
     auto& f = faces[tris.front()];
     n = vertices[f.ix[0]].n;
     float best = 1e20f, front = -1000;
@@ -217,10 +226,20 @@ struct Patch {
     // Full revolutions have empty centres. Use the dense charts
     // for the smaller covers, hardware and inspection decks first.
     density = front < 13 ? .21f : n.z < -.52f ? .36f : dv > 55 ? .48f : 1.f;
+    if (bay) {
+      // The loading floor and the vehicle bodies sit under the canopy.
+      // Spend the atlas on the receivers seen by a visitor at the sill.
+      Vec centre{};
+      for (int j : tris) centre = centre + faces[j].mid;
+      centre = centre * (1.f / tris.size());
+      bool apron = centre.x > 19 && centre.y > -15 && centre.y < 4 && centre.z < -136 && centre.z > -250;
+      bool dolly = apron && centre.x > 46 && centre.x < 56 && centre.y < -5 && du < 18;
+      density = dolly ? 2.41f : apron ? 1.04f : centre.x > 32 && du < 123 ? .69f : .157f;
+    }
   }
 };
 vector<Patch> patches;
-void unwrap() {
+void unwrap(bool bay) {
   vector<int> group(vertices.size());
   iota(group.begin(), group.end(), 0);
   auto root = [&](int a) {
@@ -241,7 +260,7 @@ void unwrap() {
     }
     patches[chart[a]].tris.push_back(i);
   }
-  for (auto& patch : patches) patch.flatten();
+  for (auto& patch : patches) patch.flatten(bay);
 }
 bool pack(float scale) {
   for (auto& patch : patches) {
@@ -288,18 +307,27 @@ struct Lamp {
 };
 vector<Lamp> lamps;
 vector<Vec> sky;
-void sources(int samples) {
+// A ceiling panel can extend across two or three lorries. Subdivide
+// the large emitters once before sampling so the outline of the hook
+// casts a soft shadow across both lanes of the loading apron.
+void aperture(Vec a, Vec b, Vec c, Vec mid, Vec n, int channel, float area) {
+  lamps.push_back({mid, n, channel, area, {mid, (mid + a) * .5f, (mid + a + b) * .5f, (mid + a + c) * .5f}});
+}
+void sources(int samples, bool bay) {
   for (const auto& f : faces) {
     auto a = vertices[f.ix[0]];
     if (!a.lamp) continue;
     float area = norm(cross(f.b, f.c)) * .5f;
     if (area < 1e-4f) continue;
-    // Centroids of four equal-area sub-triangles.
-    lamps.push_back({f.mid,
-                     a.n,
-                     a.lamp,
-                     area,
-                     {f.mid, (f.mid + f.a) * .5f, (f.mid + f.a + f.b) * .5f, (f.mid + f.a + f.c) * .5f}});
+    if (bay && area > 7.f) {
+      auto b = f.b * .5f, c = f.c * .5f;
+      auto d = (b + c) * (1.f / 3);
+      for (const auto& origin : {f.a, f.a + b, f.a + c})
+        aperture(origin, b, c, origin + d, a.n, a.lamp, area * .25f);
+      aperture(f.a + b + c, b * -1, c * -1, f.mid, a.n, a.lamp, area * .25f);
+    } else {
+      aperture(f.a, f.b, f.c, f.mid, a.n, a.lamp, area);
+    }
   }
   for (int k = 0; k < samples; k++) {
     float u = (k + .5f) / samples, t = k * 2.39996323f;
@@ -332,7 +360,7 @@ Radiance trace(Vec p, const Patch& patch, const vector<int>& nearby) {
       float weight = dot(d, n) * max(0.f, -dot(d, lamp.normal));
       if (weight <= 0) continue;
       float limit = len - .013f;
-      if (ray(p, d, limit) < limit) continue;
+      if (ray<true>(p, d, limit) < limit) continue;
       float edge = 1 - d2 / 1024.f;
       r[lamp.channel] += weight * edge * edge * lamp.area / (4 * pi * d2 + lamp.area);
     }
@@ -340,11 +368,28 @@ Radiance trace(Vec p, const Patch& patch, const vector<int>& nearby) {
   return r;
 }
 
+// Every task writes a disjoint chart or a contiguous block of receivers.
+// Accumulate each sample in a fixed order independent of thread count.
+template <class F>
+void parallel(size_t count, F work) {
+  atomic<size_t> next{0};
+  vector<thread> workers;
+  for (unsigned i = 0; i < clamp(thread::hardware_concurrency(), 1u, 16u); i++)
+    workers.emplace_back([&] {
+      while (true) {
+        auto j = next.fetch_add(1, memory_order_relaxed);
+        if (j >= count) break;
+        work(j);
+      }
+    });
+  for (auto& worker : workers) worker.join();
+}
+
 vector<Pixel> pixels(side* side);
 // Rasterise the receiver. Clamp outside samples to the closest triangle
 // in the chart before filtering. Its neighbours can be on a different
 // side of the machine, including on the coarser mip levels.
-void bake(const Patch& p) {
+void bake(const Patch& p, bool large) {
   struct Point {
     float distance = 1e30f;
     Vec pos;
@@ -392,8 +437,14 @@ void bake(const Patch& p) {
   for (int i = 0; i < int(lamps.size()); i++)
     if (norm(center - lamps[i].center) < limit) nearby.push_back(i);
   vector<Radiance> field(width * height);
-  for (int i = 0; i < int(field.size()); i++)
-    field[i] = trace(table[i].distance < 1e20f ? table[i].pos : center, p, nearby);
+  auto row = [&](int y) {
+    for (int i = y * width; i < (y + 1) * width; i++)
+      field[i] = trace(table[i].distance < 1e20f ? table[i].pos : center, p, nearby);
+  };
+  if (large)
+    parallel(height, row);
+  else
+    for (int y = 0; y < height; y++) row(y);
   // Stay inside the patch. Keep the broad soft penumbra while removing
   // single-sample sparkles at the feet of a handrail.
   for (int y = 0; y < p.h; y++)
@@ -414,23 +465,6 @@ void bake(const Patch& p) {
         rgba[k] = uint8_t(1 + roundf(254 * irradiance));
       }
     }
-}
-
-// Every task writes a disjoint chart or a contiguous block of receivers.
-// Accumulate each sample in a fixed order independent of thread count.
-template <class F>
-void parallel(size_t count, F work) {
-  atomic<size_t> next{0};
-  vector<thread> workers;
-  for (unsigned i = 0; i < clamp(thread::hardware_concurrency(), 1u, 16u); i++)
-    workers.emplace_back([&] {
-      while (true) {
-        auto j = next.fetch_add(1, memory_order_relaxed);
-        if (j >= count) break;
-        work(j);
-      }
-    });
-  for (auto& worker : workers) worker.join();
 }
 
 // Most of a clevis is flat and can use broad light-map charts. A
@@ -499,25 +533,36 @@ int main(int argc, char** argv) {
   require(argc == 4 || argc == 5 || argc == 7);
   uint16_t tag = 1;
   require(*reinterpret_cast<uint8_t*>(&tag) == 1);
-  load(argv[1], argv[2]);
+  // The two bay meshes occupy one frame and receive from one another.
+  // Hash the UV receivers together in the same order as the runtime.
+  const bool bay = !strcmp(argv[2], "bookend");
+  load(argv[1], argv[2], true, bay);
+  if (bay) load(argv[1], "workshop", true, true);
   const size_t count = vertices.size();
-  unwrap();
+  unwrap(bay);
   float density = 15;
   while (!pack(density)) {
     density -= .125f;
     require(density > 0);
   }
   vector<uint8_t> rail;
-  if (argc == 7) rail = load(argv[5], "footing");
+  if (argc == 7) rail = load(argv[5], bay ? "dockgear" : "footing", false, bay);
   order.resize(faces.size());
   iota(order.begin(), order.end(), 0);
   build(0, int(order.size()));
   const int samples = argc >= 5 ? stoi(argv[4]) : 256;
   require(samples > 0 && samples <= 4096);
-  sources(samples);
+  sources(samples, bay);
   cout << vertices.size() << " vertices, " << patches.size() << " charts at " << density << " px/m, "
        << samples << " rays" << endl;
-  parallel(patches.size(), [](size_t j) { bake(patches[j]); });
+  // Distribute long, unbroken surfaces (especially the floor beneath
+  // the crane) by scanline. Fan out the small pieces by chart instead.
+  auto large = [](const Patch& p) { return p.w * p.h > 8192; };
+  for (auto& p : patches)
+    if (large(p)) bake(p, true);
+  parallel(patches.size(), [&](size_t j) {
+    if (!large(patches[j])) bake(patches[j], false);
+  });
   save(argv[3], count);
   if (!rail.empty()) saveRail(argv[6], rail, count);
 }

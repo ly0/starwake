@@ -8,8 +8,65 @@ import { tmpdir } from 'node:os'
 import { game } from './harness.mjs'
 import { charter } from './chartpilot.mjs'
 import * as T from 'three'
+import { liftLookout } from '../web/skyterminal.js'
 import { transferLines, transferPose } from '../web/skytrams.js'
 import { headhouseFrame, fairway, liftRadius, railway } from '../web/skyliftframe.js'
+
+// The close-up button and the last V stop share the same local pose.
+// Pan stays in the apron plane and gently steps away from the rail above it.
+// Compare a single wheel detent with a trackpad stream in a rotated frame.
+const platform = new T.Group()
+assert.equal(liftLookout(platform, 'bay'), null)
+platform.userData.passage = true
+platform.rotation.set(0.18, -0.72, 1.14)
+const direct = liftLookout(platform, 'bay')
+const last = liftLookout(platform, 6)
+assert.equal(liftLookout(platform, 7), null)
+assert.equal(liftLookout(platform, 0).bay, undefined)
+assert.equal(direct.index, last.index)
+assert(direct.offset.distanceTo(last.offset) < 1e-10)
+assert(direct.bay.shift.distanceTo(last.bay.shift) < 1e-10)
+assert.equal(direct.bay.limit, 0.0175)
+const outward = new T.Vector3(1, 0, 0).applyQuaternion(platform.quaternion)
+for (const view of [direct, last]) {
+  const { pan, travel } = view.bay
+  pan(500, 0, 0.02)
+  assert(Math.abs(travel.length() - 0.0106) < 1e-10)
+  assert(Math.abs(travel.dot(outward)) < 1e-10)
+  pan(5000, 9000, 0.05)
+  assert(Math.abs(travel.dot(outward) - 0.0045) < 1e-10)
+  assert(Math.abs(travel.dot(view.deckUp) - 0.041) < 1e-10)
+  assert(Math.abs(1000 * travel.length() - Math.hypot(55 - (55 - 16) * 0.44, 41, 4.5)) < 1e-8)
+}
+direct.bay.pullBack(0.0175, 0.092)
+for (let m = 35; m < 184; m++) last.bay.pullBack(m / 2000, (m + 1) / 2000)
+assert(direct.bay.travel.length() > 0.01)
+assert(direct.bay.travel.distanceTo(last.bay.travel) < 1e-10)
+last.bay.pullBack(0.092, last.range)
+assert.equal(last.bay.travel.length(), 0)
+last.bay.pan(-9000, -5000, 0.05)
+assert(Math.abs(1000 * last.bay.travel.length() - Math.hypot(16, 2.6)) < 1e-8)
+
+// The beam and overhead lettering need a wider shot. On the return
+// stroke, the whole zoom must keep moving out of the workshop.
+for (const y of [0, 15, 25, 41]) {
+  const camera = liftLookout(platform, 'bay')
+  camera.bay.pan(0, y / 1.03, 1)
+  const back = new T.Vector3(-Math.sin(camera.yaw) * Math.cos(camera.pitch), Math.sin(camera.pitch),
+    Math.cos(camera.yaw) * Math.cos(camera.pitch))
+  let prev = camera.bay.limit
+  let gap = 0
+  for (let m = 175; m <= 1230; m++) {
+    const r = m / 1e4
+    camera.bay.pullBack(prev, r)
+    const eye = new T.Vector3().addScaledVector(back, r)
+    camera.bay.frame(eye, r)
+    const x = eye.dot(outward)
+    assert(x > gap)
+    gap = x
+    prev = r
+  }
+}
 
 const { points, grips, lights } = headhouseFrame()
 assert.equal(points.length / 9, 99828)
@@ -128,6 +185,15 @@ try {
               m.metalnessMap === m.roughnessMap
             const frame = obj.parent.getObjectByName('Tidal lift / Freight bore')
             log.light = frame.geometry.attributes.foundry.version > 0
+            const gear = obj.parent.getObjectByName('Socket / dockgear')
+            if (gear?.visible && gear.count) {
+              const eye = args[2].getWorldPosition(new T.Vector3())
+              obj.parent.worldToLocal(eye).multiplyScalar(16384)
+              const tug = new T.Vector3(9464.95, 5905.001, -2180.893)
+              log.gap = eye.distanceTo(tug)
+              log.eye = eye.toArray()
+              log.outfit = gear.count
+            } else log.gap = null
             log.frames++
           }
           return old.apply(this, args)
@@ -166,6 +232,15 @@ try {
       await wait(() => messages.self.action === 'move' && messages.self.helm?.point?.at)
       await wait(() => document.querySelector('[data-act=helmSeat][aria-pressed=true]'))
       assert(!(await p.evaluate(() => messages.self.descent)))
+      const lookout = p.locator('#commands [data-act=bayLookout]')
+      await lookout.click({ timeout: 12000 })
+      await wait(() => document.querySelector('canvas[data-watch-lane=hoist]') && window.runCheck.gap > 115)
+      assert.equal(await seat.getAttribute('aria-pressed'), 'false')
+      assert.equal(await p.evaluate(() => messages.self.action), 'move')
+      await key('r')
+      await wait(() => !document.querySelector('canvas[data-watch-lane=hoist]'))
+      await key('0')
+      await wait(() => document.querySelector('[data-act=helmSeat][aria-pressed=true]'))
       await key('Control+F9')
       await wait(() => document.body.matches('.clean-view.cinema'))
       await wait(() => window.runCheck.arms === 23 && window.runCheck.light, null, 27000)
@@ -182,6 +257,27 @@ try {
         assert.equal(await p.evaluate(() => messages.self.action), 'move')
         await snapshot('orbital-' + label)
       }
+      await p.mouse.move(801, 538)
+      await p.mouse.wheel(0, -2000)
+      await p.waitForTimeout(938)
+      console.log('Dolly at sill', await p.evaluate(() => window.runCheck))
+      await wait(() => Math.abs(window.runCheck.gap - 17.5) < 0.22, null, 12000)
+      await p.mouse.wheel(0, -600)
+      await p.waitForTimeout(332)
+      const bay = await p.evaluate(() => window.runCheck)
+      assert(bay.outfit > 0 && bay.outfit < 4 && Math.abs(bay.gap - 17.5) < 0.22)
+      assert.equal(await p.evaluate(() => messages.self.action), 'move')
+      assert.equal(await seat.getAttribute('aria-pressed'), 'false')
+      await snapshot('orbital-dolly')
+      await p.mouse.move(518, 476)
+      await p.mouse.down()
+      await p.mouse.move(1000, 476, { steps: 12 })
+      await p.mouse.up()
+      await wait((z) => window.runCheck.eye[2] - z > 6, bay.eye[2])
+      assert.equal(await p.evaluate(() => messages.self.action), 'move')
+      await snapshot('orbital-pan')
+      await p.mouse.wheel(0, 1113)
+      await wait(() => window.runCheck.gap > 110)
       await key('v')
       await wait(() => !document.querySelector('canvas[data-watch-lane=hoist]'))
       await key('0')
@@ -195,6 +291,23 @@ try {
       await wait(() => !document.body.matches('.cinema'))
       await key('0')
       assert.equal(await seat.getAttribute('aria-pressed'), 'false')
+      // A low landscape viewport hides the regular camera reset. Open
+      // both ways from the same slot without leaving the drawer on top.
+      const drawer = p.locator('#overview [data-act=collapseList]')
+      const home = p.locator('#commands [data-act=bayReturn]')
+      for (const [width, height] of [[844, 390], [390, 844]]) {
+        await p.setViewportSize({ width, height })
+        await wait(() => document.querySelector('#overview.collapsed'))
+        await drawer.click()
+        await lookout.click()
+        await wait(() => document.querySelector('#overview.collapsed') && window.runCheck.gap > 115)
+        await drawer.click()
+        await home.click()
+        await wait(() => document.querySelector('#overview.collapsed') && !document.querySelector('canvas[data-watch-lane=hoist]'))
+        assert.equal(await p.evaluate(() => messages.self.action), 'idle')
+      }
+      await p.setViewportSize({ width: 1512, height: 944 })
+      await lookout.waitFor({ state: 'visible' })
       await key('a')
       await wait(() => messages.self.action === 'move' && messages.self.helm?.point?.at)
       await snapshot('orbital-reverse')

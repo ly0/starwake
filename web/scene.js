@@ -393,7 +393,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       }
       return fly(ev)
     }
-    if (helm && ev.pointerType === 'touch') {
+    if ((helm || gl?.watchingBay()) && ev.pointerType === 'touch') {
       if (touches.size >= 2) return
       touches.set(ev.pointerId, { u: ev.clientX, v: ev.clientY })
       if (touches.size === 2) {
@@ -417,13 +417,13 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   viewport.addEventListener('pointermove', (ev) => {
     if (dial.touch(ev, 'move')) return
     const finger = touches.get(ev.pointerId)
-    if (helm && finger) {
+    if (finger && (helm || (!s.tactical && gl?.watchingBay()))) {
       const [a, b] = touches.values()
       const span = () => Math.max(16, Math.hypot(a.u - b.u, a.v - b.v))
       const before = b && span()
       finger.u = ev.clientX
       finger.v = ev.clientY
-      if (b) return helm.zoom(span() / before)
+      if (b) return helm ? helm.zoom(span() / before) : gl.zoomBay(before / span())
     }
     if (s.tactical && finger) {
       finger.u = ev.clientX
@@ -1427,6 +1427,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     reset,
     mode,
     focus,
+    watchingBay: () => !!gl?.watchingBay(),
     pair,
     leaveWorld: () => gl?.leaveWorld(),
     wingFocus: () => gl?.wingFocus(),

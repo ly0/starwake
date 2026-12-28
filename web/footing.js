@@ -2,21 +2,12 @@
 // At this scale even a single light-map texel can be wider than the part.
 // Keep four light measurements per vertex and reuse the pin's attribute.
 import * as T from 'three'
-import { castingGeometry, unpackCastings } from './castingstock.js'
+import { castingGeometry } from './castingstock.js'
+import { readFittings } from './lightwell.js'
 import { modelRequest } from './modelrequest.js'
 
 export function readFooting(data, revision) {
-  const v = new DataView(data)
-  const n = (i) => v.getUint32(i, true)
-  if (data.byteLength < 60 || n(0) !== 0x54465753 || n(4) !== 1 || n(8) !== revision)
-    throw Error('Unmatched inspection gear')
-  const end = 16 + n(12)
-  if (end < 60 || end >= data.byteLength) throw Error('Invalid inspection gear')
-  const part = unpackCastings(data.slice(16, end), { footing: 1 }).get('footing')
-  const count = part.pos.length / 3
-  if (end + count * 4 !== data.byteLength) throw Error('Missing fitting light')
-  for (let i = 0; i < part.code.length; i += 2) part.code[i] += 8
-  return { ...part, light: new Uint8Array(data, end) }
+  return readFittings(data, revision, 'footing')
 }
 
 let order

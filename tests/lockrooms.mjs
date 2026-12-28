@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import { game } from './harness.mjs'
 import { surfaceKit } from './surfacekit.mjs'
 import { headhouseFrame, liftRadius, fairway } from '../web/skyliftframe.js'
-import { roomPlan, readLining } from '../web/lockrooms.js'
+import { roomPlan, readLining, readDockGear } from '../web/lockrooms.js'
 
 const { panels, points } = headhouseFrame()
 assert.equal(points.length / 9, 99828)
@@ -137,6 +137,33 @@ assert.equal(counts.beacon, 110)
 assert.equal(counts.bookend, 44)
 assert.equal(counts.carriage, 44)
 assert.equal(counts.workshop, counts.bookend)
+// The fitted parts live at their parent's 44 actual seats. Test all
+// vertices against both the cut corners and the original traffic lane.
+const revision = stock.get('bookend').revision
+const gearBytes = await readFile(new URL('../web/media/dockgear.bin', import.meta.url))
+const gearData = gearBytes.buffer.slice(gearBytes.byteOffset, gearBytes.byteOffset + gearBytes.byteLength)
+const gear = readDockGear(gearData, revision)
+assert.throws(() => readDockGear(gearData, revision + 1))
+assert.throws(() => readDockGear(gearData.slice(0, -1), revision))
+const misplaced = gearData.slice(0)
+new DataView(misplaced).setInt16(16 + 8 + 36 + 4, 320, true)
+assert.throws(() => readDockGear(misplaced, revision), /outside its socket/)
+assert(gear.index.length / 3 > 30000 && gear.light.length === (gear.pos.length / 3) * 4)
+const channels = [0, 0, 0, 0]
+for (let k = 0; k < gear.light.length; k++) if (gear.light[k] > 6) channels[k % 4]++
+assert(channels.every((k) => k > 330))
+let fitted = 0
+for (let k = 0; k < gear.pos.length; k += 3) {
+  assert(checkHardware('workshop', gear.pos[k], gear.pos[k + 1], gear.pos[k + 2]))
+  for (const { seat, socket } of layout.workshop) {
+    p.fromArray(gear.pos, k).applyMatrix4(seat)
+    assert(socket.containsPoint(p))
+    p.multiplyScalar(liftRadius)
+    assert(Math.abs(Math.abs(p.x) - 8900) <= 592.01 && Math.hypot(p.y - fairway, p.z) > 2229.98)
+    fitted++
+  }
+}
+console.log('Fitted deck', { fitted, channels, revision })
 assert.equal(counts.shutters, counts.beacon)
 assert.equal(counts.balcony, counts.carriage)
 assert.equal(counts.yoke, counts.deflector)
@@ -151,6 +178,15 @@ await game(
     const { p: live } = await pilot(884, 568, 0)
     const p = await surfaceKit(live, errors)
     let requests = 0
+    const trials = {}
+    for (const part of ['baylight', 'dockgear']) {
+      trials[part] = 0
+      await p.route('**/media/' + part + '.bin', (r) => {
+        if (++trials[part] === 1)
+          return r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.alloc(64) })
+        return r.continue()
+      })
+    }
     await p.route('**/media/linings.bin', (r) => {
       if (++requests <= 3)
         return r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from('SWCP') })
@@ -180,6 +216,7 @@ await game(
     })
     assert.deepEqual(closed, [false, true, 99828 * 3, false])
     assert.equal(requests, 3)
+    assert.deepEqual(trials, { baylight: 0, dockgear: 0 })
     const result = await p.evaluate(async () => {
       const T = await import('three')
       const { skyTerminal } = await import('./skyterminal.js')
@@ -205,11 +242,13 @@ await game(
       const paint = branch.children[0].material
       if (!(await paint.userData.ready).every(Boolean)) throw Error('missing thermal finish')
       const compile = paint.onBeforeCompile
-      let film, wear
+      let film, wear, sockets, pool
       paint.onBeforeCompile = (shader, renderer) => {
         compile.call(paint, shader, renderer)
         film = shader.uniforms.swScuff.value
         wear = shader.uniforms.swWorn.value
+        sockets = shader.uniforms.swLit
+        pool = shader.uniforms.swPool.value
       }
       const w = 878,
         h = 540
@@ -276,10 +315,30 @@ await game(
         const same = frame()
         changes.push([difference(actual, flat), difference(actual, same)])
       }
+      if (!(await paint.userData.lights) || !(await paint.userData.outfit)) throw Error('unlit deck')
+      const fitted = branch.getObjectByName('Socket / dockgear')
+      const trays = ['bookend', 'workshop'].map((k) => branch.getObjectByName('Socket / ' + k))
+      if (pool.image.width !== 2048 || !sockets.value) throw Error('wrong light field')
+      for (const { geometry: g } of trays) {
+        const coords = g.attributes.lightUV
+        if (coords.count !== g.attributes.position.count || !coords.array.some(Boolean)) throw Error('lost charts')
+      }
+      observe(9.481031, 5.905997, -2.174063, 9.46495, 5.905001, -2.180893)
+      const lit = frame()
+      if (fitted.count !== 1) throw Error('unresolved dolly ' + fitted.count)
+      sockets.value = 0
+      const local = difference(lit, frame())
+      sockets.value = 1
+      const count = fitted.geometry.index.count
+      fitted.geometry.setDrawRange(0, 0)
+      const gear = difference(lit, frame())
+      fitted.geometry.setDrawRange(0, count)
+      if (difference(lit, frame())) throw Error('unstable lamp pass')
       const counts = () => branch.children.reduce((n, m) => n + (m.visible ? m.count : 0), 0)
       observe(0, 4.75, 0, 0, 7.58, 0)
       frame()
       const near = counts()
+      if (fitted.count || fitted.visible) throw Error('remote short-range gear')
       observe(0, 4.75, -67, 0, 4.75, 0)
       frame()
       const distant = counts()
@@ -310,11 +369,13 @@ await game(
       hall.userData.release()
       releaseSun(gl)
       const after = gl.info.memory.geometries
-      if (film.image.width) throw Error('surface leak')
+      if (film.image.width || pool.image.width) throw Error('surface leak')
       gl.dispose()
       return {
         changes,
         renders,
+        local,
+        gear,
         samples,
         near,
         distant,
@@ -333,7 +394,9 @@ await game(
     assert.equal(result.covers, 285 * 6 + 22 * (300 + 228 + 144))
     for (const [pixels, repeat] of result.changes) assert(pixels > 500 && repeat === 0)
     assert(result.samples.every((x) => x > 120))
-    assert.equal(result.removed, 2 * stock.size + 1)
+    assert.deepEqual(trials, { baylight: 2, dockgear: 2 })
+    assert(result.local > 10000 && result.gear > 2800)
+    assert.equal(result.removed, 2 * (stock.size + 1) + 1)
     assert.equal(result.distant, 884 + 110 + 44 + 44)
     assert.equal(result.exterior, 0)
     assert.equal(result.farDiff, 0)
