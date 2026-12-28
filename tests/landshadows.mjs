@@ -2,9 +2,35 @@ import { game } from './harness.mjs'
 import { orbitalAddress } from '../web/reach.js'
 import { basis, dot3, offsetPoint, unitPoint } from '../web/crust.js'
 import { localPoint } from '../web/terrainkit.js'
+import { exerciseSky } from '../web/fieldsky.js'
 import { anchorSun } from '../web/shadowfade.js'
 import * as T from 'three'
 import assert from 'node:assert/strict'
+
+// Same altitude on either side of the date line, at the selected pad.
+// Looking east in the morning and west at dusk must not move the survey.
+const plan = {
+  chart: {
+    sun: [0.12, 0.37],
+    sites: [{ at: [0.5, 3.1] }, { at: [-0.37, -3] }, { at: [1.01, -0.1] }],
+  },
+}
+const before = structuredClone(plan)
+for (const [i, site] of plan.chart.sites.entries()) {
+  const { e, u } = basis(site.at)
+  for (const [mode, altitude, side] of [['dawn', 7, 1], ['dusk', -2, -1]]) {
+    const { chart } = exerciseSky(plan, mode, i)
+    const ray = unitPoint(chart.sun)
+    assert.equal(chart.sites, plan.chart.sites)
+    assert.equal(chart.sun[0], plan.chart.sun[0])
+    assert.ok(Math.abs(chart.sun[1]) <= Math.PI)
+    assert.ok(Math.abs(Math.asin(dot3(ray, u)) * 180 / Math.PI - altitude) < 1e-8)
+    assert.ok(dot3(ray, e) * side > 0)
+  }
+}
+assert.deepEqual(plan, before)
+assert.equal(exerciseSky(plan, 'day'), plan)
+assert.equal(exerciseSky(plan, 'unknown'), plan)
 
 // Test the actual Three directional light across poles, a date line,
 // and distances long enough to change the tangent plane. Only integer
@@ -73,7 +99,7 @@ await game(
     const { floor, wing, cast, fade, cloudy } = await p.evaluate(shadows, chart)
     const skies = await p.evaluate(twilight, chart)
     console.log(JSON.stringify({ floor, wing, cast, fade, cloudy, skies }))
-    assert.ok(skies[0].sun > 0 && skies[1].sun === 0)
+    assert.ok(skies[0].sun > skies[1].sun && skies[1].sun > 0 && skies[2].sun === 0)
     for (const sky of skies) {
       assert.ok(sky.lit > 500 && sky.textures > 5 && sky.growth === 0)
     }
@@ -259,13 +285,13 @@ async function shadows(chart) {
   }
 }
 
-// The two exercises with very low or no sunlight enter with empty
+// Exercises with low or no sunlight enter with empty
 // maps. They still need complete depth textures on the first draw.
 async function twilight(input) {
   const { landscape } = await import('./landscape.js')
   const { exerciseSky } = await import('./fieldsky.js')
   const results = []
-  for (const sky of ['dusk', 'night']) {
+  for (const sky of ['dawn', 'dusk', 'night']) {
     const { chart } = exerciseSky({ chart: input }, sky)
     const site = chart.sites[0]
     const view = await landscape(document.createElement('canvas'), chart)

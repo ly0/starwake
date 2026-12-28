@@ -105,7 +105,7 @@ try {
     await f.waitForSelector('.ct-veil', { state: 'hidden' })
   }
   const sky = process.argv.find((k) => k.startsWith('--sky='))?.slice(6) || 'day'
-  assert.ok(['day', 'dusk', 'night'].includes(sky))
+  assert.ok(['dawn', 'day', 'dusk', 'night'].includes(sky))
   const fields = new Map([
     ['landfall', { body: '白鹿径 VI', pad: 0, site: '雾杉谷', target: 8, sample: '光藻簇', units: 173 }],
     ['redsalt', { body: '曙光星系 I', pad: 0, site: '赤盐盆地', target: 8, sample: '地幔铁', units: 223 }],
@@ -232,6 +232,7 @@ try {
       assert.equal(status.workshops, 37)
       assert.equal(status.scenarios, 26)
       assert.equal((await fetch(origin + '/?yard=unknown')).status, 404)
+      assert.equal((await fetch(origin + '/?yard=cast&sky=dawn')).status, 404)
       assert.equal((await fetch(origin + '/?yard=cast&bad=1')).status, 404)
       await p.goto(origin)
       await p.locator('#base header button').filter({ hasText: '军团演习' }).click()
@@ -244,6 +245,7 @@ try {
         [830, 690],
         [390, 844],
         [360, 690],
+        [320, 640],
         [1400, 900],
       ]) {
         await p.setViewportSize({ width, height })
@@ -292,7 +294,7 @@ try {
         ]) {
           await p.click('[data-course="' + course + '"]')
           if (!isFlight(course)) watch = 'day'
-          await p.waitForURL(origin + '/?yard=' + course + (watch === 'night' ? '&sky=night' : ''))
+          await p.waitForURL(origin + '/?yard=' + course + (watch === 'day' ? '' : '&sky=' + watch))
           await p.waitForFunction(() => document.querySelector('#image').naturalWidth > 0)
           assert.deepEqual(
             await p.evaluate(() =>
@@ -328,10 +330,10 @@ try {
             assert.equal(await p.getAttribute('#skies [aria-pressed=true]', 'data-sky'), watch)
             assert.equal(
               await p.getAttribute('#image', 'src'),
-              '/yard/' + course + (watch === 'night' ? '-night' : ''),
+              '/yard/' + course + (watch === 'day' ? '' : '-' + watch),
             )
-            watch = 'night'
-            for (const mode of ['dusk', 'night', 'day', 'night']) {
+            watch = 'dawn'
+            for (const mode of ['dusk', 'night', 'day', 'dawn']) {
               await p.locator('#skies [data-sky=' + mode + ']').press('Enter')
               const suffix = mode === 'day' ? '' : '&sky=' + mode
               assert.equal(p.url(), origin + '/?yard=' + course + suffix)
@@ -340,6 +342,10 @@ try {
                 await p.getAttribute('#image', 'src'),
                 '/yard/' + course + (suffix ? '-' + mode : ''),
               )
+              if (mode === 'dawn') {
+                assert.match(await p.title(), /晨光/)
+                assert.match(await p.innerText('#story'), /晨|第一束光/)
+              }
               await p.evaluate(() => document.querySelector('#image').decode())
               assert.ok(
                 await p.evaluate(() =>

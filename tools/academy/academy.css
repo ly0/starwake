@@ -315,9 +315,15 @@ article {
   }
   #skies button {
     font-size: 13px;
-    padding: 0 4px;
+    padding: 0 2px;
     flex: 1;
-    gap: 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 340px) {
+  #skies svg {
+    width: 15px;
+    height: 15px;
   }
 }
 .title {

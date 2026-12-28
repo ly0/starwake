@@ -15,9 +15,9 @@ let ticket = '',
 const query = new URL(location.href).searchParams
 const requested = query.get('yard')
 const watches = one('#skies')
-const lightNames = { day: '白昼', dusk: '暮光', night: '夜航' }
+const lightNames = { dawn: '晨光', day: '白昼', dusk: '暮光', night: '夜航' }
 const surveys = new Map()
-let light = ['dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
+let light = ['dawn', 'dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
 const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
 const message = (e) => {
   one('#notice').hidden = false
