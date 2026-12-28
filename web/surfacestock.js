@@ -21,14 +21,15 @@ const blanket = [
 const quarters = [new URL('./media/yards/quarters.webp', import.meta.url)]
 const trim = [new URL('./media/yards/satin.webp', import.meta.url)]
 const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
-let shared, workings, flying, inhabited, edging, veneer
+const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
+let shared, workings, flying, inhabited, edging, veneer, ablative
 
 function openStock(urls) {
   const flags = new T.Vector3()
   const sheets = urls.map((url) => {
     const map = new T.Texture()
     map.name = url.pathname.split('/').pop()
-    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.wrapS = map.wrapT = urls === breaker ? T.MirroredRepeatWrapping : T.RepeatWrapping
     map.anisotropy = 4
     map.flipY = false
     return map
@@ -50,7 +51,8 @@ function openStock(urls) {
     }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
-  else if (urls === trim || urls === timber) batch.uniforms = { texture: sheets[0], flags }
+  else if (urls === trim || urls === timber || urls === breaker)
+    batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
     urls.map(async (url, i) => {
@@ -98,6 +100,7 @@ function retain(material, batch) {
     if (inhabited === batch) inhabited = undefined
     if (edging === batch) edging = undefined
     if (veneer === batch) veneer = undefined
+    if (ablative === batch) ablative = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -153,6 +156,14 @@ export function orbitalStock(material, active = true) {
   return set.uniforms
 }
 
+// The extra micro-surface only travels with near-field machinery.
+export function liningStock(material) {
+  const outside = orbitalStock(material)
+  const scuffs = retain(material, (ablative ??= openStock(breaker)))
+  material.userData.ready = Promise.all([material.userData.ready, scuffs.ready]).then((rows) => rows.flat())
+  return { ...outside, swScuff: { value: scuffs.uniforms.texture }, swWorn: { value: scuffs.uniforms.flags } }
+}
+
 export function stationStock(material, occupied) {
   const outside = orbitalStock(material)
   if (!occupied) return { ...outside, swQuarters: { value: null }, swCabins: { value: new T.Vector3() } }
@@ -164,7 +175,7 @@ export function stationStock(material, occupied) {
 // The orbit renderer already has a budgeted upload queue. Do not force
 // an upload after the last structure has left that renderer.
 export function prepareOrbital(queue) {
-  for (const set of [flying, inhabited])
+  for (const set of [flying, inhabited, ablative])
     set?.ready.then((maps) => {
       if (set.users) for (const [i, ok] of maps.entries()) if (ok) queue(set.sheets[i])
     })

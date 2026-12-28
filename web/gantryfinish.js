@@ -15,11 +15,14 @@ export function gantryFinish(milled, fitted = true) {
   const plated = { value: 0 }
   ready.then((v) => (plated.value = +v.every(Boolean)))
   const shield = orbitalStock(shell, fitted)
-  shell.customProgramCacheKey = () => 'sw-tidal-press-2'
+  const openCovers = { value: 0 }
+  shell.userData.openCovers = openCovers
+  shell.customProgramCacheKey = () => 'sw-tidal-press-3'
   shell.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...shield,
       milled,
+      openCovers,
       stripMap: { value: texture },
       paintMap: { value: label },
       deckMap: { value: cabin },
@@ -36,7 +39,7 @@ export function gantryFinish(milled, fitted = true) {
     shader.vertexShader =
       vars +
       `
-     uniform float milled;
+     uniform float milled,openCovers;
      attribute vec3 enamel;
      attribute vec2 passivation;
      attribute vec2 foundry;
@@ -46,9 +49,12 @@ export function gantryFinish(milled, fitted = true) {
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
-     if(passivation.x>2.5 && passivation.x<3.5 && milled>.5)transformed=vec3(0.);
+     // Retract complete proxy triangles only in the colour pass.
+     // Keep the full hull in the shadow, collision and picking passes.
+     bool cover=passivation.x<0.;
+     if((cover && openCovers>.5)||(passivation.x>2.5 && passivation.x<3.5 && milled>.5))transformed=vec3(0.);
      yardPoint=position; yardNormal=normal;
-     plate=passivation;
+     plate=vec2(cover?-1.-passivation.x:passivation.x,passivation.y);
      flange=plateMetres;
      oxide=vec4(enamel,foundry.x/255.);
      // Only true hard edges are milled. No glowing diagonal

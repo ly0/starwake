@@ -174,7 +174,7 @@ try {
       await snapshot('orbital-shoulder')
       // V only moves the observer. Visit each shelf without taking over
       // the craft, return, and re-enter its live cockpit.
-      for (const label of ['port', 'grab', 'rim', 'transfer', 'cable']) {
+      for (const label of ['port', 'grab', 'rim', 'transfer', 'cable', 'lamps', 'platform']) {
         await key('v')
         await wait(() => document.querySelector('canvas[data-watch-lane=hoist]'))
         await p.waitForTimeout(300)

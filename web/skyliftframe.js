@@ -41,6 +41,7 @@ export function headhouseFrame() {
     finish = [],
     plateMetres = [],
     lights = [],
+    panels = [],
     blocks = []
   let salt = 2838
   function colour(tint, mode) {
@@ -126,7 +127,7 @@ export function headhouseFrame() {
   }
   // Closed annular and arc sections. Each end has a machined chamfer.
   // Profile winds CCW in the radius / axial distance plane.
-  function lathe(point, profile, steps, shade, start = 0, length = tau, mode = 0) {
+  function lathe(point, profile, steps, shade, start = 0, length = tau, mode = 0, lining) {
     const full = length >= tau - 1e-6
     const n = profile.length,
       col = colour(shade, mode)
@@ -155,6 +156,22 @@ export function headhouseFrame() {
       const next = full && i === steps ? first : row(start + (length * i) / steps)
       for (let j = 0; j < n; j++) {
         const k = (j + 1) % n
+        // Store the exact inner chord before emitting the two triangles.
+        // The pressure shell is shared with the collision and lighting
+        // bakers. A loaded room can replace just its inspection cover.
+        if (lining && k === 0) {
+          const [radius, left] = profile[0]
+          const delta = length / steps
+          panels.push({
+            lining,
+            first: points.length / 3,
+            angle: start + (i - 0.5) * delta,
+            radius: radius * cos(delta / 2),
+            width: 2 * radius * sin(delta / 2),
+            x: (left + profile[j][1]) / 2,
+            length: profile[j][1] - left,
+          })
+        }
         quad(prior[j], next[j], next[k], prior[k], col)
         const { pitch, width, project, radius } = strips[j]
         if (project) {
@@ -204,7 +221,7 @@ export function headhouseFrame() {
       }
     }
   }
-  function ring(point, h, r, thickness, width, tint, cut = 0, count = 48, mode = 0) {
+  function ring(point, h, r, thickness, width, tint, cut = 0, count = 48, mode = 0, lining) {
     const a = h - width * 0.5,
       b = h + width * 0.5,
       q = r - thickness,
@@ -227,7 +244,7 @@ export function headhouseFrame() {
             [q + t, b],
             [q, b - t],
           ]
-    lathe(point, shape, count, tint, 0, tau, mode)
+    lathe(point, shape, count, tint, 0, tau, mode, lining)
   }
   function drums(point, h, r, w, tint, steps = 36) {
     const low = h - w / 2,
@@ -263,7 +280,7 @@ export function headhouseFrame() {
   // Each assembly has its own service sector. The upper quadrant of
   // the entry lock is open to long ore carriers. The departure lock has
   // three independent sectors linked by the maintenance walk below.
-  function arc(x, r0, r1, w, start, end, tint, cut = 0, mode = 0) {
+  function arc(x, r0, r1, w, start, end, tint, cut = 0, mode = 0, lining) {
     const a = x - w / 2,
       b = x + w / 2
     const n = Math.max(2, Math.ceil(((end - start) / tau) * 64))
@@ -286,7 +303,7 @@ export function headhouseFrame() {
             [r0 + t, b],
             [r0, b - t],
           ]
-    lathe(via, sheet, n, tint, start, end - start, mode)
+    lathe(via, sheet, n, tint, start, end - start, mode, lining)
   }
   const clears = (sign, a) => {
     const t = (a / tau + 2) % 1
@@ -325,7 +342,7 @@ export function headhouseFrame() {
         b = h * tau
       arc(pos, 2840, 4230, 1395, a, b, coal, 162)
       arc(pos, 2610, 3020, 1820, a + 0.009, b - 0.017, steel, 94)
-      arc(pos, 2521, 2640, 1600, a + 0.016, b - 0.021, pitch)
+      arc(pos, 2521, 2640, 1600, a + 0.016, b - 0.021, pitch, 0, 0, 'lock')
       for (const s of signs) {
         arc(pos + s * 837, 3035, 3440, 202, a + 0.02, b - 0.017, iron, 39)
         arc(pos + s * 694, 3570, 3950, 122, a, b, s === side ? stone : dark, 0, 1)
@@ -376,12 +393,23 @@ export function headhouseFrame() {
         light(via(pos + side * 731, a, 5916), red, 25)
       }
       if (k % 2 === 0 && !clears(side, b)) {
+        const first = points.length / 3
         rib(pos, b, 2407, 1160, 312, 88, dark, 42)
         rib(pos, b, 2246, 997, 16, 86, steel)
         for (let j = 0; j < 5; j++) {
           const x = pos + (j - 2) * 179
           rib(x, b, 2237, 101, 14, 52, j % 3 ? white : vein, 0, 2)
         }
+        panels.push({
+          lining: 'lantern',
+          first,
+          count: points.length / 3 - first,
+          x: pos,
+          angle: b,
+          radius: 2251,
+          length: 1160,
+          width: 88,
+        })
       }
     }
   }
@@ -391,10 +419,10 @@ export function headhouseFrame() {
   ring(via, 0, 5230, 1350, 1926, coal, 196, 64)
   ring(via, 0, 4200, 993, 1292, iron, 102, 64)
   ring(via, 0, 3320, 432, 2615, dark, 102, 64)
-  ring(via, 0, 2980, 136, 2328, pitch, 0, 64)
+  ring(via, 0, 2980, 136, 2328, pitch, 0, 64, 0, 'drum')
   for (const side of signs) {
     ring(via, side * 1210, 3162, 211, 307, steel, 45, 64)
-    ring(via, side * 901, 2933, 164, 158, iron, 0, 64)
+    ring(via, side * 901, 2933, 164, 158, iron, 0, 64, 0, 'brake')
     ring(via, side * 1026, 4790, 301, 250, steel, 0, 64, 1)
     ring(via, side * 764, 3898, 160, 311, coal, 0, 64)
     for (let j = 0; j < 12; j++) {
@@ -506,8 +534,7 @@ export function headhouseFrame() {
     const a = (i * tau) / 16
     quay(-1960, a, 2931, 530, 3181, 548, i % 2 ? dark : stone, 86)
     quay(-2285, a, 3270, 177, 995, 404, coal, 42)
-    for (let k = -1; k <= 1; k++)
-      quay(-2285 + k * 234, a, 3365, 15, 54, 166, k ? brass : vein, 0, k ? 0 : 2)
+    for (let k = -1; k <= 1; k++) quay(-2285 + k * 234, a, 3365, 15, 54, 166, k ? brass : vein, 0, k ? 0 : 2)
     if (i % 2 === 0) {
       rail(seat(-3281, a, 2680), seat(-5862, a, 1214), 437, iron, 546)
       quay(-5566, a, 1613, 302, 1020, 362, i % 4 ? ochre : stone, 63, 1)
@@ -610,6 +637,7 @@ export function headhouseFrame() {
     for (let i = 0; i < 16; i++) {
       const a = (tau * i) / 16 + tau / 64
       if (clears(side, a) || clears(side, (tau * i) / 16)) continue
+      let first = points.length / 3
       rib(pos, a, 2396, 974, 229, 324, coal, 22)
       for (const s of signs) {
         const r = a + s * 0.054
@@ -618,9 +646,22 @@ export function headhouseFrame() {
         rib(pos + s * 493, a, 2330, 168, 102, 180, dark)
         rib(pos + s * 582, a, 2330, 19, 34, 104, side * s > 0 ? cyan : vein, 0, 2)
         light(via(pos + s * 614, a, 2330), side * s > 0 ? cyan : vein, 9)
+        // The first half also covers the shared, closed central rib.
+        panels.push({
+          lining: 'carriage',
+          first,
+          count: points.length / 3 - first,
+          angle: a,
+          x: pos + s * 296,
+          turn: s,
+          radius: 2251,
+          length: 592,
+          width: 400,
+        })
         const b = (i * tau) / 16 + tau / 32
         rib(pos + s * 1084, b, 2887, 32, 359, 42, iron)
         rib(pos + s * 1128, b, 2887, 66, 133, 86, pitch)
+        first = points.length / 3
       }
     }
     part(side > 0 ? 'East services' : 'West services')
@@ -749,6 +790,7 @@ export function headhouseFrame() {
     finish: new Float32Array(finish),
     plateMetres: new Float32Array(plateMetres),
     lights,
+    panels,
     blocks,
     grips,
   }

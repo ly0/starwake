@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lineBore } from './lockrooms.js'
 import { transferLines } from './skytrams.js'
 import { faceAngles } from './spatial.js'
 import { headhouseFrame, liftRadius, hawser, fairway } from './skyliftframe.js'
@@ -270,6 +271,10 @@ const lookouts = [
   ['船坞入口', [10.38, 6.015, -1.983], [-3.14, 5.728, -1.1]],
   ['双线列车', [1.16, 6.045, 1.59], [0.31, 6.48, 2.13]],
   ['主索锚座', [-3.82, -17.1, 7.1], [0, -4.88, 0.12]],
+  ['引航灯廊', [8.15, 5.24, -1.86], [9.46, 4.975, -2.93]],
+  // The outer tender deck is at rib 26. Use the tangent to this
+  // specific bay as up so either side of the aperture stays in shot.
+  ['值班栈桥', [9.58, 5.912, -2.12], [9.467, 5.905, -2.168], (53 * Math.PI) / 32],
 ]
 export function liftLookout(art, index) {
   const slot = lookouts[index]
@@ -283,6 +288,7 @@ export function liftLookout(art, index) {
     index,
     title: slot[0],
     offset,
+    deckUp: slot[3] === undefined ? null : from([0, -Math.sin(slot[3]), Math.cos(slot[3])]),
     range: axis.length(),
     yaw: Math.atan2(axis.x, -axis.z),
     pitch: -Math.atan2(axis.y, Math.hypot(axis.x, axis.z)),
@@ -296,7 +302,7 @@ export function liftLookout(art, index) {
 export function skyTerminal(e) {
   const root = new T.Group()
   root.name = 'Tidal lift / Headhouse'
-  const { points, colors, finish, plateMetres, lights, grips, blocks } = headhouseFrame()
+  const { points, colors, finish, plateMetres, lights, grips, blocks, panels } = headhouseFrame()
   const g = new T.BufferGeometry()
   const bake = new Uint8Array((points.length / 3) * 2)
   for (let i = 0; i < bake.length; i += 2) bake[i] = 242
@@ -319,6 +325,8 @@ export function skyTerminal(e) {
   else for (let i = guard * 6; i < finish.length; i += 2) finish[i] = 0
   let cable,
     clamps,
+    rooms,
+    time = 0,
     disposed = false,
     still = false
   if (e) {
@@ -346,6 +354,21 @@ export function skyTerminal(e) {
         })
         .catch(() => false)
     : Promise.resolve(false)
+  root.userData.lining = e
+    ? lineBore(shell, panels, () => !disposed)
+        .then((job) => {
+          if (!job) return false
+          if (disposed) {
+            job.release()
+            return false
+          }
+          rooms = job
+          root.add(rooms.branch)
+          rooms.move(time)
+          return true
+        })
+        .catch(() => false)
+    : Promise.resolve(false)
   root.userData.ready = shadowBake(points.length / 3).then((data) => {
     if (!data || disposed) return false
     bake.set(data)
@@ -357,12 +380,15 @@ export function skyTerminal(e) {
   }
   root.userData.animate = (t) => {
     if (still) return
+    time = t
+    rooms?.move(t)
     transfer?.move(t)
     lamps.userData.animate(t)
     cable?.userData.animate(t)
   }
   root.userData.release = () => {
     disposed = true
+    rooms?.release()
     clamps?.release()
     transfer?.train.dispose()
     for (const m of root.children) {

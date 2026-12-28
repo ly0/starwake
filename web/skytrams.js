@@ -103,12 +103,21 @@ function coach() {
   return geo
 }
 
-export function transferPose(seconds, i, out) {
+function trainAngle(seconds, i) {
   const line = i < cars * stations ? 1 : -1
   const set = Math.floor(i / cars) % stations
   const car = i % cars
   const wheel = seconds * (line > 0 ? 111 : 138) - car * pitch
-  const a = ((set + line * 0.12) * tau) / stations + (line * wheel) / carRadius
+  return ((set + line * 0.12) * tau) / stations + (line * wheel) / carRadius
+}
+
+export function trainHeads(seconds, out) {
+  return out.set(trainAngle(seconds, 0), trainAngle(seconds, cars * stations))
+}
+
+export function transferPose(seconds, i, out) {
+  const line = i < cars * stations ? 1 : -1
+  const a = trainAngle(seconds, i)
   const s = Math.sin(a),
     c = Math.cos(a),
     t = 1 / liftRadius

@@ -2393,7 +2393,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     forward.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
     cam.position.copy(pivot).addScaledVector(forward, -range)
-    cam.up.set(0, 1, 0)
+    if (watched && watchLane?.deckUp && !pairView && !plate && !instrument) cam.up.copy(watchLane.deckUp)
+    else cam.up.set(0, 1, 0)
     cam.lookAt(pivot)
     if (Math.abs(railX) + Math.abs(railY) > 1e-7) {
       cam.translateX(-range * railX)
