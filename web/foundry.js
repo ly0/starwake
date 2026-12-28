@@ -96,7 +96,8 @@ export function assembleTerminal(plan, material) {
   const bays = bayBatches()
   const ovens = []
   let tier = 0,
-    bay = 0
+    bay = 0,
+    dynamoBay
   const cell = new T.Object3D(),
     element = new T.Object3D()
   const yAxis = new T.Vector3(0, 1, 0)
@@ -467,7 +468,23 @@ export function assembleTerminal(plan, material) {
         pipe(pewter, Math.sin(b) * 0.937 * r, h * 0.035, Math.cos(b) * 0.937 * r, step * 0.062, h * 0.697)
       }
       box(blue, x * r * 0.608, -0.438 * h, z * r * 0.608, step * 0.28, 0.112 * h, 0.498 * r, 0, a)
-      box(white, x * r * 0.58, -0.497 * h, z * r * 0.58, step * 0.083, 0.005 * h, 0.14 * r, 2, a)
+      if (bell) {
+        // The width of a service car, not a single 117 m luminous
+        // tube. Mask the battens between the steel sides of each rack.
+        const rack = (coat, shift, reach, up, width, height, depth, mode = 0) =>
+          box(coat, x * reach + z * shift, up - h * 0.5, z * reach - x * shift, width, height, depth, mode, a)
+        rack(charcoal, 0, 513, 2.16, 23.6, 2.13, 82.7)
+        for (const side of both) {
+          rack(steel, side * 10.9, 513, 1.01, 2.6, 1.87, 86)
+          rack(clay, side * 8.1, 513, 0.85, 1.7, 1.21, 76.3)
+        }
+        rack(navy, 0, 513, 1.31, 10.7, 1.48, 75.6)
+        for (let k = 0; k < 5; k++) {
+          const r = 481 + 16 * k
+          rack(blue, 0, r + 7.91, 1.12, 19.1, 2.17, 3.6)
+          rack(j % 4 === 2 ? amber : white, 0, r, 0.442, 6.08, 0.472, k === 2 ? 9.42 : 7.92, 2)
+        }
+      } else box(white, x * r * 0.58, -0.497 * h, z * r * 0.58, step * 0.083, 0.005 * h, 0.14 * r, 2, a)
     }
     tier = 0
     if (!bell) return
@@ -491,7 +508,10 @@ export function assembleTerminal(plan, material) {
     radial(steel, 338, -200.8, 16, 5, 174, 52)
     radial(charcoal, 156, -203.2, 22, 1.6, 162, 24)
     radial(pewter, 459, -197, 56, 12, 113, 24)
-    radial(heat, 442, -203, 41, 2, 55, 24, 4)
+    radial(charcoal, 442, -202.86, 41, 1.52, 55, 24)
+    for (let i = 0; i < 7; i++) {
+      radial(heat, 421 + 7 * i, -203.68, i % 2 ? 26 : 34, 0.44, 2.49, 24, 4)
+    }
     for (let i = 0; i < 24; i++) {
       const a = (i * two) / 24
       bar(
@@ -655,6 +675,7 @@ export function assembleTerminal(plan, material) {
         dispatch(w, h, d, kind)
         break
       case 'dynamo':
+        dynamoBay = bay
         dynamo()
         break
       case 'span':
@@ -730,6 +751,7 @@ export function assembleTerminal(plan, material) {
     ovens,
     carriers,
     flywheel,
+    dynamoBay,
     dispose() {
       for (const m of objects) {
         m.geometry.dispose()

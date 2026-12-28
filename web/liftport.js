@@ -3,6 +3,7 @@ import { coverSheet } from './piercover.js'
 import { rangeBearing } from './geodesy.js'
 import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
+import { fitTurbine } from './turbine.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
 import { castMask } from './yardshade.js'
@@ -251,6 +252,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
   let paint,
     work,
     fittings,
+    turbine,
     distillery,
     silhouette,
     cover,
@@ -281,6 +283,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     if (marine) vapour.integrateExhaust()
     root.add(work.root, traffic.mesh, bulbs.mesh, vapour.root)
     fittings = machineShop(c, paint.mat, root)
+    turbine = fitTurbine(work, paint.mat)
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
@@ -289,7 +292,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
-    ready: () => Promise.all([fittings?.ready, distillery?.warm]),
+    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -309,9 +312,25 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
     inspection(leg = 3) {
-      if (!root.visible || (leg !== 3 && leg !== 5)) return
+      if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 5)) return
       const m = root.matrix.elements
       const x = -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14])
+      if (leg === 2) {
+        // Ease up through the windscreen before passing the rim. Stop
+        // following the wheel before the hub would move behind the seat.
+        if (quiet?.matches || !work?.dynamoBay) return
+        const z = m[8] * m[12] + m[9] * m[13] + m[10] * m[14]
+        const ease = T.MathUtils.smoothstep
+        const weight = ease(z, 2210, 2920) * (1 - ease(x, -41, 261))
+        if (!weight) return
+        glance.point.copy(work.flywheel.position)
+        glance.point.x += 158
+        glance.point.y -= 32
+        glance.point.z -= 159
+        glance.point.applyMatrix4(root.matrix)
+        glance.weight = weight
+        return glance
+      }
       if (leg === 5) {
         if (quiet?.matches) return
         // The final starboard turn passes the anchor at window height.
@@ -353,6 +372,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       for (const mesh of work.near) mesh.visible = Math.hypot(distance, h) < 9000 * zoom
       const local = paint.shared.localNormal.value
       local.setFromMatrix4(root.matrix).transpose()
+      turbine?.update(root.matrix, cam, zoom)
       work.bays.update(root.matrix, cam)
       fittings.update(work.bays, zoom, clock)
       const dt = then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
@@ -399,6 +419,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       bulbs?.dispose()
       marine?.dispose()
       vapour?.dispose()
+      turbine?.dispose()
       work?.dispose()
       distillery?.dispose()
       fittings?.dispose()
