@@ -136,17 +136,6 @@ export function foundryPaint(showers) {
         // is a fit adjustment. It says nothing about the width of a face.
         size=vec2(41.,64.);
       #endif
-      #ifdef SW_TURBINE
-        // Unroll each swept vane along its chord. This keeps the same
-        // heat stains on both sides of its leading edge as it twists.
-        if(plate.y>1.5){
-          vec2 blade=position.xz+vec2(0.,219.);
-          float r=length(blade);
-          float t=(r-124.)/178.;
-          float centre=-.14+.26*t+.043*sin(t*3.14159265);
-          tile=vec2(r*(atan(blade.x,blade.y)-centre),r);
-        }
-      #endif
       skinRect=vec4(tile,size);
       skinNormal=vec4(normalize(mat3(fittingMatrix)*(normal/max(gauge*gauge,vec3(.0000001)))),cyl);
       millWall=vec4(tile/103.+vec2(plate.y,plate.y*.581),mod(plate.x,10.),plate.y);
@@ -507,23 +496,6 @@ export function foundryPaint(showers) {
         vec3 collar=vec3(.393,.373,.319)*(.561+.27*grain);
         finish=mix(strandColour*wires,collar,binding)*weathering;
       }
-      #ifdef SW_TURBINE
-        // Temper colours run out from the exhaust edge. Polished lips
-        // and the recessed root stay dark between the heated rings.
-        float foil=step(1.5,apron.w);
-        float chord=metre.x/max(6.,.054*metre.y);
-        float wear=abs(chord);
-        float polished=smoothstep(.832,.994,wear);
-        float fade=smoothstep(.42,.99,wear+.161*stain.y+.092*grain);
-        float scales=sin(metre.x*9.21+grain)*.021*(1.-smoothstep(.041,.396,proximity));
-        float bruised=clamp(.47*stain.x+.23*serial+.56*stain.y+.18*grain,0.,1.);
-        vec3 titanium=mix(vec3(.32,.433,.54),vec3(.681,.719,.716),bruised);
-        titanium=mix(titanium,vec3(.823,.475,.237),fade);
-        titanium=mix(titanium,vec3(.247,.329,.519),smoothstep(.51,.894,fade));
-        titanium=mix(titanium,vec3(1.,1.09,1.229),polished);
-        finish*=mix(vec3(.781,.847,.946),titanium+scales,foil);
-        finish*=.673+.518*stain.y+.159*stain.x;
-      #endif
       diffuseColor.rgb=mix(max(vec3(.001),finish)*(1.-.286*film),alloy,phosphor);
       vec3 kilnBase=diffuseColor.rgb;
       float highSpot=smoothstep(.056,.25,bright);
@@ -662,7 +634,7 @@ export function foundryPaint(showers) {
         outgoingLight+=kilnBase*cool*cut*k*(farLamp*.67+rimLamp*.41)*(.95-.36*patina);
         outgoingLight*=1.-.58*smoothstep(112.,121.,y);
       }
-      #if defined(USE_BATCHING) && !defined(SW_TURBINE)
+      #ifdef USE_BATCHING
         if(apron.w<-1.5){
           // In the carriage frame the blue uphill and amber downhill
           // headlamps live on the cab. The container cars carry four
@@ -711,55 +683,6 @@ export function foundryPaint(showers) {
         outgoingLight*=reflectionMask;
         outgoingLight+=lens*glow*(band>3.5?1.84:1.16)*reflectionMask;
       }
-      #ifdef SW_TURBINE
-        // The condenser is above the spinning blades. Light reaches
-        // their upper surfaces and lips, falling away into the deep
-        // throat. The undersides reflect the cool ocean and the sky
-        // between the supports. Work lights are independent of the fire.
-        float radius=length(offset.xz);
-        vec2 radial=offset.xz/max(radius,1.);
-        vec3 reflection=localNormal*skyRay;
-        float coreDist=abs(radius-58.);
-        float shoeDist=abs(radius-352.);
-        float aperture=1.-smoothstep(349.,392.,radius);
-        float clearance=max(.0,787.-millPoint.y);
-        float oil=clamp(.68+.16*grain-.24*stain.b-.28*crease,.26,.91);
-        float rim=max(0.,dot(ln.xz,radial)*sign(352.-radius));
-        float throat=max(0.,dot(ln.xz,radial)*sign(58.-radius));
-        float wall=rim/(1.+.0047*shoeDist*shoeDist)+throat/(1.+.0052*coreDist*coreDist);
-        float upper=aperture*(.074+smoothstep(-.91,.84,ln.y))/(1.+.00047*clearance*clearance);
-        float cone=aperture*smoothstep(-.14,.53,reflection.y)*(.16+fresnel);
-        vec3 hotGas=vec3(1.,.183,.045)*millFire;
-        float sea=1.-smoothstep(-.62,.16,reflection.y);
-        float brightEdge=exp(-8.*abs(reflection.y+.125));
-        vec3 oceanSky=vec3(.311,.572,.775)*(.41*sea+.69*brightEdge);
-        float exposed=smoothstep(.018,.23,luma)*(.93-.31*patina);
-        outgoingLight*=vec3(.614,.736,.885)*(.536+.418*exposed);
-        outgoingLight+=oceanSky*(.019+.32*fresnel+.117*exposed)*blueHour*oil;
-        outgoingLight+=hotGas*(.012+kilnBase*1.34)*(1.61*upper+.71*wall);
-        outgoingLight+=hotGas*(.023+.319*oil*oil)*cone;
-        float apertureLight=1.-smoothstep(53.,128.,radius);
-        outgoingLight*=1.-.44*apertureLight;
-        outgoingLight+=vec3(.347,.589,.85)*foil*blueHour*oil*(.032+polished*.072);
-        // Floodlights suspended from the access gallery. Work in the
-        // moving surface's world position, so highlights cross the metal.
-        float clocking=atan(offset.x,abs(offset.z)+abs(offset.x)<.01?.01:offset.z)/6.28318531;
-        float fixture=abs(fract(clocking*48.-.06667+.5)-.5)*60.74;
-        float tooth=clocking*108.;
-        float toothWidth=fwidth(tooth);
-        vec3 distanceToLamp=vec3(fixture,radius-464.,millPoint.y-724.4);
-        outgoingLight+=vec3(.389,.71,1.)*(kilnBase+.029)*(4.7/(1.+.012*dot(distanceToLamp,distanceToLamp)));
-        if(band>1.5 && band<2.5)outgoingLight+=kilnBase*vec3(.79,1.02,1.37);
-        if(band>3.5) {
-          float hot=smoothstep(.034,.74,kilnBase.r);
-          float mottled=clamp(.71+.39*grain+.183*serial+.24*stain.g,.39,1.236);
-          vec3 element=vec3(1.673,.064+kilnBase.g*.92,.008+.136*kilnBase.g);
-          float depth=abs(fract(tooth)-.5);
-          float cut=smoothstep(.013,.091,depth);
-          mottled*=1.-.48*apertureLight*(1.-cut)*(1.-smoothstep(.13,.48,toothWidth));
-          outgoingLight=mix(vec3(.009,.008,.007),element,millFire*hot*mottled);
-        }
-      #endif
       #include <opaque_fragment>
     `,
         )

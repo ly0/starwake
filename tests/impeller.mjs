@@ -44,6 +44,7 @@ let quality = 0,
   seats = 0,
   faces = 0
 const changes = {}
+const finishes = new Map()
 for (const [name, { pos, code, index }] of kit) {
   const key = name.replace(/^far_/, '')
   const [r, count] = driveSeats[key]
@@ -53,6 +54,7 @@ for (const [name, { pos, code, index }] of kit) {
     assert.equal(code[j] >= 20, mobile)
     assert.equal(code[j + 1] === 2, key === 'vane')
   }
+  finishes.set(name, new Set(code.filter((_, i) => !(i % 2))))
   vertices += (count * pos.length) / 3
   faces += index.length / 3
   if (name === key) {
@@ -104,6 +106,13 @@ for (const key of Object.keys(driveSeats)) {
   assert(Math.max(...gap) < 6, key)
   if (key === 'vane' || key === 'bucket') assert(Math.max(...gap) < 3)
 }
+// Mode 1 marks the swept sheet, the cap hardware and the small
+// pipes. Painting the base casting onto these would cut right
+// through a hydraulic line. Keep the swept surface at both distances.
+for (const tag of ['vane', 'far_vane', 'root', 'inlet', 'shoe', 'bucket']) {
+  assert(finishes.get(tag).has(moving.has(tag.replace(/^far_/, '')) ? 21 : 1), tag)
+}
+assert(finishes.get('root').has(20))
 const innerGap = minRunner - maxCore
 const outerGap = minRim - maxRunner
 const headroom = ceiling - high

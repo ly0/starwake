@@ -24,6 +24,11 @@ const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
 const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
 const recess = [new URL('./media/yards/berth-depth.png', import.meta.url)]
 const ore = [new URL('./media/yards/ore.webp', import.meta.url)]
+const temper = [
+  new URL('./media/yards/annealed.webp', import.meta.url),
+  new URL('./media/yards/hotwork.webp', import.meta.url),
+]
+let nickel
 let shared, workings, flying, inhabited, edging, veneer, ablative, tooling, mineral
 
 function openStock(urls) {
@@ -31,7 +36,8 @@ function openStock(urls) {
   const sheets = urls.map((url) => {
     const map = new T.Texture()
     map.name = url.pathname.split('/').pop()
-    map.wrapS = map.wrapT = urls === breaker || urls === ore ? T.MirroredRepeatWrapping : T.RepeatWrapping
+    map.wrapS = map.wrapT =
+      urls === breaker || urls === ore || urls === temper ? T.MirroredRepeatWrapping : T.RepeatWrapping
     map.anisotropy = 4
     map.flipY = false
     return map
@@ -53,6 +59,12 @@ function openStock(urls) {
     }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
+  else if (urls === temper)
+    batch.uniforms = {
+      swAlloy: { value: sheets[0] },
+      swDie: { value: sheets[1] },
+      swTemper: { value: flags },
+    }
   else if (urls === trim || urls === timber || urls === breaker || urls === recess || urls === ore)
     batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
@@ -66,7 +78,7 @@ function openStock(urls) {
             colorSpaceConversion: 'none',
             premultiplyAlpha: 'none',
           })
-          const size = url === tower[1] ? 2048 : 1254
+          const size = url === tower[1] || url === temper[1] ? 2048 : 1254
           const [width, height] = urls === recess ? [1792, 1184] : [size, size]
           if (image.width !== width || image.height !== height) {
             image.close()
@@ -105,6 +117,7 @@ function retain(material, batch) {
     if (veneer === batch) veneer = undefined
     if (ablative === batch) ablative = undefined
     if (tooling === batch) tooling = undefined
+    if (nickel === batch) nickel = undefined
     if (mineral === batch) mineral = undefined
     for (const map of batch.sheets) {
       map.dispose()
@@ -179,6 +192,14 @@ export function toolStock(material, carriesOre) {
   return { ...scuffs, swOre: { value: load.uniforms.texture }, swLoad: { value: load.uniforms.flags } }
 }
 
+// The wheel shares one scan and four relief maps. Its temperature and the apparent
+// length of a reflection are functions of the plant, not the bitmap.
+export function alloyStock(material) {
+  const kit = retain(material, (nickel ??= openStock(temper)))
+  material.userData.ready = kit.ready
+  return kit.uniforms
+}
+
 export function liningStock(material) {
   const outside = orbitalStock(material)
   const smooth = material.userData.ready
@@ -191,7 +212,11 @@ export function mechanismStock(material) {
   const lining = liningStock(material)
   const detail = retain(material, (tooling ??= openStock(recess)))
   material.userData.ready = Promise.all([material.userData.ready, detail.ready]).then((rows) => rows.flat())
-  return { ...lining, swMechanism: { value: detail.uniforms.texture }, swToolReady: { value: detail.uniforms.flags } }
+  return {
+    ...lining,
+    swMechanism: { value: detail.uniforms.texture },
+    swToolReady: { value: detail.uniforms.flags },
+  }
 }
 
 export function stationStock(material, occupied) {

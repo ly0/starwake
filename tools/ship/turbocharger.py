@@ -9,6 +9,7 @@ each casting about its seat and convert to the terminal's Y-up frame.
 """
 
 import sys
+from functools import partial
 from math import cos, sin
 from pathlib import Path
 import bpy
@@ -27,7 +28,6 @@ from castings import (
     iron,
     lamp,
     oxide,
-    pipe,
     plate,
     rail,
     rim,
@@ -52,6 +52,9 @@ sun = 0xFFC372
 
 fits = {}
 
+# A turned fitting never inherits a flat inspection cover through its wall.
+pipe = partial(mill.pipe, mode=1)
+
 
 def finish(key, radius, count, offset=0):
     mill.finish(key)
@@ -62,13 +65,113 @@ def finish(key, radius, count, offset=0):
 
 
 def band(r0, r1, z0, z1, coat, n, count, mode=0, fraction=1, delta=0):
+    # At these angular pitches the change in silhouette is under 0.3 m.
+    # Keep segments continuous across the six condenser channels and
+    # spend the saved vertices on the trunnions closest to the ship.
+    if count in (20, 24) and r1 < 462:
+        n = min(4, n)
+    if count == 40:
+        n = min(3, n)
     arc = TAU * fraction / count
     rim(0, 0, (z0 + z1) * 0.5, r1, z1 - z0, r1 - r0, coat, n, mode, TAU / 4 + delta - arc / 2, arc)
 
 
+def crown(x, y, z, n, layers, mode=1):
+    # Turning on a fixture. Start with the outside shoulder and cut
+    # inward to a dark well. The back lies inside the parent casting.
+    points = []
+    for r, level, material in layers:
+        row = [(x + r * cos(i * TAU / n), y + r * sin(i * TAU / n), z + level) for i in range(n)]
+        if points:
+            faces = []
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((i, j, j + n, i + n))
+            mill.skin(points + row, faces, coat, mode=mode)
+        points = row
+        coat = material
+    mill.skin(points, [(0, j, j + 1) for j in range(1, n - 1)], coat, mode=mode)
+
+
 def socket(x, y, z, r, paint=brushed):
-    rim(x, y, z, r, 0.54, r * 0.39, paint, 9)
-    rail((x, y, z - 0.46), (x, y, z + 0.41), r * 0.98, iron, n=6)
+    crown(
+        x,
+        y,
+        z,
+        8,
+        [
+            (r, -0.52, gunmetal),
+            (0.89 * r, 0.23, paint),
+            (0.67 * r, 0.26, iron),
+            (0.44 * r, 0.05, graphite),
+        ],
+    )
+
+
+def trunnion():
+    # A visible bearing cap, two hydraulic relief lines and a hinged
+    # inspection plate. The eight studs sit between the two oil races.
+    crown(
+        0,
+        124,
+        26.14,
+        16,
+        [
+            (3.93, -0.63, graphite),
+            (3.81, 0.57, iron),
+            (3.53, 0.72, brushed),
+            (3.44, 0.91, titanium),
+            (2.41, 0.91, gunmetal),
+            (2.32, 1.24, copper),
+            (2.06, 1.26, iron),
+            (1.95, 0.42, graphite),
+        ],
+        mode=0,
+    )
+    crown(
+        0,
+        124,
+        26.14,
+        12,
+        [
+            (1.87, 0.41, slag),
+            (1.59, 0.81, titanium),
+            (1.45, 0.86, nickel),
+            (1.25, 0.78, graphite),
+        ],
+        mode=0,
+    )
+    for j in range(8):
+        a = TAU * (j + 0.5) / 8
+        rail(
+            (2.96 * cos(a), 124 + 2.96 * sin(a), 26.98),
+            (2.96 * cos(a), 124 + 2.96 * sin(a), 27.36),
+            0.58,
+            iron,
+            n=6,
+            mode=1,
+        )
+    plate(0, 124, 27.11, 2.16, 0.43, 0.39, amber, mode=1)
+    for s in signs:
+        pipe(
+            [
+                (3.8 * s, 122, 24),
+                (4.6 * s, 123.3, 26),
+                (4.84 * s, 131.5, 26),
+                (4.46 * s, 135, 24.97),
+                (3 * s, 137.31, 24.71),
+                (3 * s, 137.52, 22),
+            ],
+            0.69,
+            copper,
+            6,
+            mode=1,
+        )
+        for y in (125.16, 130.63):
+            rail((4.78 * s, y - 0.46, 26), (4.78 * s, y + 0.46, 26), 1.03, steel, n=6, mode=1)
+    plate(0, 133.92, 23.4, 6.7, 8.6, 1.7, iron, 1.3, mode=1)
+    for j in range(5):
+        plate(0, 132.0 + j * 1.03, 24.38, 4.5, 0.493, 0.66, nickel, mode=1)
 
 
 def plenum():
@@ -195,7 +298,7 @@ def swept_skin(ribs, profile):
             a = j * count + i
             b = j * count + (i + 1) % count
             faces.append((a, a + count, b + count, b))
-    mill.skin(verts, faces, steel)
+    mill.skin(verts, faces, steel, mode=1)
 
 
 def blade():
@@ -249,9 +352,9 @@ def blade():
         gunmetal,
         0.89,
     )
-    plate(0, 126, 23.41, 9.39, 16.14, 2.64, oxide, 1, 0.34)
-    plate(0, 124.3, 25.2, 6.29, 9.74, 2.47, brushed, 1.31, 0.44)
-    socket(0, 124, 26.84, 2.67)
+    plate(0, 124.16, 23.41, 10.24, 11.16, 2.64, slag, 1, 0.34, mode=1)
+    plate(0, 124.3, 25.2, 8.88, 9.74, 2.47, oxide, 1.67, 0.34, mode=1)
+    trunnion()
     finish("root", 126, 40, -0.895)
     # One long retainer at every fourth blade.
     pipe([foil(i / ribs, 0.21, 6.3) for i in range(ribs + 1)], 5.61, iron, 8)
@@ -592,9 +695,7 @@ def distant():
             depth=2.13,
         )
     for a in (-0.1222, 0.0087):
-        rail(
-            (465 * sin(a), 465 * cos(a), 23.31), (465 * sin(a), 465 * cos(a), 24.61), 1.22, frost, mode=2
-        )
+        rail((465 * sin(a), 465 * cos(a), 23.31), (465 * sin(a), 465 * cos(a), 24.61), 1.22, frost, mode=2)
     distant_part("walk")
     plate(0, 463.4, 26.53, 13, 5.9, 6.91, steel, 1.09)
     plate(0, 463.4, 28.1, 11.8, 6, 1.31, frost, mode=2)

@@ -3,6 +3,7 @@
 // existing drive so it cannot drift a turn when the LOD changes.
 import * as T from 'three'
 import { castingGeometry, unpackCastings } from './castingstock.js'
+import { recoveryCoat } from './annealed.js'
 import { modelRequest } from './modelrequest.js'
 
 // Radius, number of seats and angular clocking in pitches.
@@ -27,6 +28,10 @@ export const driveSeats = { ...housing, ...wheel }
 const outline = {}
 for (const [name, seat] of Object.entries(driveSeats)) outline['far_' + name] = seat
 
+// Encode a surface family beside the finish. No per-seat texture,
+// buffer or material is required. Near and distant castings agree.
+const wrapping = { vane: 2, root: 3, plenum: 4, hub: 5, inlet: 6, tie: 7, bucket: 8, shoe: 9, liner: 10 }
+
 export function readWheel(data) {
   const parts = unpackCastings(data, { ...driveSeats, ...outline })
   for (const [name, { pos, code }] of parts) {
@@ -43,7 +48,7 @@ export function readWheel(data) {
           : radius > 108 && radius < 363
       if (radius > 468 || Math.abs(y) > 48 || outside) throw Error('Port drive clearance')
       if (moving) code[(i / 3) * 2] += 20
-      if (key === 'vane') code[(i / 3) * 2 + 1] = 2
+      code[(i / 3) * 2 + 1] = wrapping[key] ?? 0
     }
   }
   return parts
@@ -120,21 +125,17 @@ function fitRing(seats, parts, mat, centre, name) {
   }
 }
 
-export function fitTurbine(work, material) {
+export function fitTurbine(work, paint) {
   const { dynamoBay, root, flywheel, bays } = work
   if (dynamoBay == null) return
   const oldRunner = work.near.filter((m) => m.parent === flywheel)
   const centre = new T.Vector3()
-  const key = material.customProgramCacheKey()
-  const mat = material.clone()
-  mat.vertexColors = true
-  mat.defines = { ...mat.defines, SW_CASTING: 1, SW_TURBINE: 1 }
-  mat.onBeforeCompile = material.onBeforeCompile
-  mat.customProgramCacheKey = () => key + '-exchanger'
-  mat.name = 'A-01 / heat recovery'
+  const mat = recoveryCoat(paint.shared)
   let closed = false,
     stator,
     runner
+  // Surface scans are optional. Do not stall the landing if one is
+  // still retrying. The alloy shader has a dry, unmachined fallback.
   const ready = wheelStock()
     .then((parts) => {
       if (closed) return false

@@ -283,7 +283,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     if (marine) vapour.integrateExhaust()
     root.add(work.root, traffic.mesh, bulbs.mesh, vapour.root)
     fittings = machineShop(c, paint.mat, root)
-    turbine = fitTurbine(work, paint.mat)
+    turbine = fitTurbine(work, paint)
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)

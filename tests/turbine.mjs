@@ -58,6 +58,9 @@ await game(
         impeller.instanceCount !== 130
       )
         throw Error('assembly')
+      if (impeller.material !== stator.material || impeller.material === steel.material)
+        throw Error('wheel and cladding material ownership')
+      if (!(await impeller.material.userData.ready).every(Boolean)) throw Error('incomplete finish')
       const wheel = impeller.parent
       const old = wheel.children.filter((m) => m !== impeller)
       if (!old.length) throw Error('missing original wheel')
@@ -235,7 +238,7 @@ await game(
       const idMatrix = new T.Matrix4()
       camera.position.set(0, 428, -2990)
       try {
-        const bad = fitTurbine(portKit, paint.mat)
+        const bad = fitTurbine(portKit, paint)
         if (await bad.ready) throw Error('bad wheel accepted')
         bad.update(idMatrix, camera, 1)
         if (portKit.bays.replaced.size || portKit.flywheel.children.some((n) => !n.visible))
@@ -244,12 +247,12 @@ await game(
       } finally {
         window.fetch = liveFetch
       }
-      const recovered = fitTurbine(portKit, paint.mat)
+      const recovered = fitTurbine(portKit, paint)
       if (!(await recovered.ready)) throw Error('recovery')
       recovered.update(idMatrix, camera, 1)
       if (!portKit.bays.replaced.has(portKit.dynamoBay)) throw Error('double stator')
       recovered.dispose()
-      const late = fitTurbine(portKit, paint.mat)
+      const late = fitTurbine(portKit, paint)
       late.dispose()
       if ((await late.ready) || portKit.root.getObjectByName('A-01 / stator') || portKit.bays.replaced.size)
         throw Error('late install')
