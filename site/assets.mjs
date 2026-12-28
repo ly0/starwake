@@ -114,7 +114,7 @@ const albums=new Map([
   ['docs/flight-school.html',27], ['output/曙光-星港实景.html',27],
   ['output/星潮-作战实测.html',26], ['output/白鹿径-初次出击.html',18]
 ])
-function publishFrames(name,html,slides){
+function publishFrames(name,html,{slides,shared,aliases}){
   if(!galleries.has(name)&&!albums.has(name))return html
   let count=0
   const store=(kind,payload)=>{
@@ -124,9 +124,14 @@ function publishFrames(name,html,slides){
     const file='frames/'+id+'.'+(kind==='jpeg'?'avif':kind)
     // An identical slide can appear in several exhibits. Queue one
     // conversion per source, independent of the exhibit order.
-    if(kind==='jpeg')slides.set(file,bytes)
-    else put(file,bytes)
     count++
+    if(kind==='jpeg')slides.set(file,bytes)
+    else if(shared.has(file)){
+      const url=shared.get(file)
+      if(!bytes.equals(readFileSync(path.join(out,url))))throw Error('Mismatched exhibit image '+file)
+      aliases.set(file,url)
+      return href(url)
+    }else put(file,bytes)
     return href(file)
   }
   if(albums.has(name)){
@@ -210,7 +215,7 @@ function separateBlocks(name,html){
     .replace("connect-src blob:","connect-src 'self' blob:")
     .replace("default-src 'none'; img-src", "default-src 'none'; connect-src 'self'; img-src")
 }
-function adapt(name,html,slides){
+function adapt(name,html,images){
   const from=path.dirname(name)
   // Preserve each self-contained exhibit's original event handlers and hashes.
   const icon=embedded.has(name)&&html.includes('<link rel="icon" href="data:image/')?'':`<link rel="icon" href="${href('web/logo.svg')}">`
@@ -255,7 +260,7 @@ function adapt(name,html,slides){
     html=next
   }
   if(name==='docs/fitting-139.html')html=componentURLs(html)
-  return separateBlocks(name,publishFrames(name,html,slides))
+  return separateBlocks(name,publishFrames(name,html,images))
 }
 async function picture(key,name,small,slide){
   const bytes=slide||readFileSync(source(key))
@@ -311,27 +316,37 @@ export function galleryImages(){
   return images
 }
 export async function assets(){
-  const pending=[],slides=new Map()
-  const pageHTML=(name,html)=>adapt(name,html,slides)
+  const pending=[],pages=[],slides=new Map(),shared=new Map(),aliases=new Map()
+  const pageHTML=(name,html)=>adapt(name,html,{slides,shared,aliases})
+  // A legacy exhibit may embed the same plate that the ship viewer already
+  // serves. Index only files actually copied into the public tree. Deferring
+  // the HTML pass avoids relying on the enumeration order of either archive.
+  function publish(key,name=key){
+    copy(key,name)
+    if(!/^(?:web|docs|output)\/[\w./-]+\.(?:webp|png)$/.test(name))return
+    const id=createHash('sha256').update(readFileSync(source(key))).digest('hex')
+    const frame='frames/'+id+path.extname(name)
+    if(!shared.has(frame))shared.set(frame,name)
+  }
   mkdirSync(stage,{recursive:true})
   for(const f of list(source('docs'))){
     const k=path.relative(project,f), ext=path.extname(k)
     if(k.includes('-src/')||k.includes('-template-')||k.includes('/.'))continue
-    if(ext==='.html')put(k,pageHTML(k,get(k)))
+    if(ext==='.html')pages.push([k,k])
     else if(ext==='.jpg')pending.push([k,k,false])
-    else if(/\.(?:js|css|json|csv|png|webp|svg|sha256|vtt|txt)$/.test(k))copy(k)
+    else if(/\.(?:js|css|json|csv|png|webp|svg|sha256|vtt|txt)$/.test(k))publish(k)
   }
   for(const f of list(source('site/archive'))){
     const sub=path.relative(source('site/archive'),f), name='output/'+sub, key='site/archive/'+sub
     if(name==='output/Starwake-156/cast.js'||name.startsWith('output/Starwake-156/mesh/'))continue
-    if(path.extname(name)==='.html')put(name,pageHTML(name,get(key)))
+    if(path.extname(name)==='.html')pages.push([key,name])
     else if(path.extname(name)==='.js')put(name,script(name,get(key)))
     else if(path.extname(name)==='.jpg')pending.push([key,name,false])
-    else copy(key,name)
+    else publish(key,name)
   }
   for(const name of displays){
     const k='output/'+name+'.html'
-    put(k,pageHTML(k,get(k)))
+    pages.push([k,k])
   }
   for(const pattern of ['Starwake-151/Chrome-8791','Starwake-153/flight','Starwake-154','Starwake-155']){
     const dir=source('output/'+pattern)
@@ -353,9 +368,11 @@ export async function assets(){
   for(const dir of ['web/media','web/art']){
     for(const f of list(source(dir))){
       const name=path.relative(project,f)
-      if(/\.(webp|png|jpg|svg)$/.test(name)&&!galleryImage(name))copy(name)
+      if(/\.(webp|png|jpg|svg)$/.test(name)&&!galleryImage(name))publish(name)
     }
   }
+  for(const [key,name] of pages)put(name,pageHTML(name,get(key)))
+  put('frames/shared.json',JSON.stringify(Object.fromEntries(aliases)))
   // Only the public model reader and its textures are needed in the orbital gallery.
   for(const f of ['partsweep.js','pressmetal.js','quaymetal.js','casttextures.js',
     'vendor/three.core.js','vendor/three.module.js','vendor/three.LICENSE'])copy('web/'+f)

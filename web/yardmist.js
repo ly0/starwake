@@ -25,7 +25,9 @@ const mist = `
    vec3 p=(hillView*vec4(view,1.)).xyz;
    float edge=max(max(abs(p.x),abs(p.y)),abs(p.z));
    if(edge>=1.)return .73;
-   return mix(texture(hillDepth,p*.5+vec3(.5,.5,.49994)),.73,smoothstep(.83,1.,edge));
+   vec3 hit=p*.5+vec3(.5,.5,.49994);
+   if(textureSize(hillDepth,0).y>2048)hit.y*=.5;
+   return mix(texture(hillDepth,hit),.73,smoothstep(.83,1.,edge));
  }
 
  // The small jet can be shorter than a single distant fog step. Refine
@@ -276,11 +278,19 @@ function sheet(geo, uniforms, fragmentShader) {
   return mesh
 }
 
-export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
+export function dockMist(renderer, shadow, turbulence, air, yardFlux, profile) {
   const gl = renderer.getContext()
   const attrs = gl.getContextAttributes()
-  if (!attrs || !shadow || !attrs.stencil || gl.getParameter(gl.DEPTH_BITS) !== 24 || air < 0.03) return
+  if (
+    !attrs ||
+    !shadow ||
+    !attrs.stencil ||
+    gl.getParameter(gl.DEPTH_BITS) !== 24 ||
+    (!profile && air < 0.03)
+  )
+    return
   const u = {
+    ...profile?.uniforms,
     screen: { value: null },
     yardFlux,
     distanceMap: { value: null },
@@ -312,8 +322,8 @@ export function dockMist(renderer, shadow, turbulence, air, yardFlux) {
     scene = new T.Scene(),
     layer = new T.Scene()
   const horizon = sheet(geo, u, yardContact),
-    material = sheet(geo, u, mist),
-    transfer = sheet(geo, u, finish)
+    material = sheet(geo, u, profile?.mist ?? mist),
+    transfer = sheet(geo, u, profile ? finish.replace(yardLight, profile.light) : finish)
   shade.add(horizon)
   scene.add(material)
   layer.add(transfer)

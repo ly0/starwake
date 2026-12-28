@@ -12,6 +12,12 @@
       fetch(next,{method:'HEAD',redirect:'error'}).then(r=>{
         if(r.ok && r.headers.get('Content-Type')?.startsWith('image/'))location.replace(next.href)
       }).catch(()=>{})
+    }else if(/^frames\/[0-9a-f]{64}\.(?:webp|png)$/.test(key)){
+      fetch(new URL('frames/shared.json',root),{redirect:'error'}).then(r=>r.json()).then(table=>{
+        const name=table[key]
+        if(/^(?:web|docs|output)\/[\w./-]+\.(?:webp|png)$/.test(name)&&!name.includes('..'))
+          location.replace(new URL(name,root).href)
+      }).catch(()=>{})
     }
   }
   const finder=$('#finder'),input=$('#query'),result=$('#results'),light=$('#lightbox')
@@ -285,7 +291,7 @@
       status.textContent='当前网络无法直接播放，可点“下载原片”保存到本机。'
     }
     button.hidden=!player.paused
-    button.addEventListener('click',async()=>{
+    const play=async()=>{
       player.focus({preventScroll:true})
       try{await player.play()}
       catch(error){
@@ -295,15 +301,59 @@
           status.textContent='播放未开始，可用播放器左下角的播放键重试。'
         }
       }
-    })
+    }
+    button.addEventListener('click',play)
+    const index=$('.fly-index')
+    const lands=all('.fly-worlds button')
+    const cuts=all('.fly-cuts button')
+    const routes=all('[data-takeoff]')
+    let selected, pending
+    function follow(second){
+      if(!index)return
+      const pos=cuts.findLastIndex(el=>Number(el.dataset.jump)<=second)
+      if(pos<0||pos===selected)return
+      selected=pos
+      const group=cuts[pos].parentElement
+      for(const [i,row] of all('.fly-cuts').entries()){
+        row.hidden=row!==group
+        lands[i].setAttribute('aria-pressed',String(row===group))
+      }
+      for(const [i,cut] of cuts.entries()){
+        if(i===pos)cut.setAttribute('aria-current','true')
+        else cut.removeAttribute('aria-current')
+        routes[i].hidden=i!==pos
+      }
+    }
+    // Keep just the most recent destination if the reader changes
+    // chapters before the browser has loaded the film metadata.
+    const place=()=>{
+      const at=pending
+      pending=undefined
+      if(at!=null&&at<player.duration)player.currentTime=at
+      follow(player.currentTime)
+    }
+    player.addEventListener('loadedmetadata',place)
     const seek=()=>{
       const mark=/^#t=(\d+(?:\.\d+)?)$/.exec(location.hash)
-      if(!mark)return
-      const second=Number(mark[1])
-      const place=()=>{if(second<player.duration)player.currentTime=second}
-      status.textContent='影片将从第 '+second+' 秒开始。点击播放后加载。'
+      if(!mark){pending=undefined;return}
+      pending=Number(mark[1])
+      follow(pending)
       if(player.readyState>=1)place()
-      else player.addEventListener('loadedmetadata',place,{once:true})
+      else status.textContent='从第 '+pending+' 秒开始。点击播放后加载。'
+    }
+    if(index){
+      follow(0)
+      index.hidden=false
+      player.addEventListener('timeupdate',()=>follow(pending??player.currentTime))
+      index.addEventListener('click',e=>{
+        if(e.target.closest('[data-takeoff]'))player.pause()
+        const jump=e.target.closest('button[data-jump]')
+        if(!jump)return
+        history.replaceState(history.state,'','#t='+jump.dataset.jump)
+        seek()
+        if(player.getBoundingClientRect().bottom<100)player.scrollIntoView({block:'start'})
+        play()
+      })
     }
     seek()
     window.addEventListener('hashchange',seek)

@@ -1,6 +1,7 @@
 // Light from the chart's star, projected onto the live terrain. The
 // light frame stays fixed to the planet as the ship and local grids move.
 import * as T from 'three'
+import { districtLight, skylineVertex, skylineFragment } from './monumentlight.js'
 import { lithicShade } from './lithicshade.js'
 import { solarMask, cloudMask } from './skyprint.js'
 import { flightShadows } from './shadowfade.js'
@@ -59,7 +60,9 @@ export const hillFragment = `
   // Comparing the entire footprint at its centre depth would make an
   // unbroken sunlit slope shade itself when it moves across a texel.
   float ridgeLight(vec2 tap,vec3 p,vec2 grade){
-    return texture(hillDepth,vec3(tap,p.z+dot(grade,tap-p.xy)));
+    float depth=p.z+dot(grade,tap-p.xy);
+    if(textureSize(hillDepth,0).y>${resolution})tap.y*=.5;
+    return texture(hillDepth,vec3(tap,depth));
   }
   float sunOnSlope(float tilt){
     if(hillDay<=.0)return 1.;
@@ -104,19 +107,22 @@ export const hillFragment = `
 // Three unrolls its light loop and places shadow casters first. The
 // primary light casts shadows and the blue rim light does not.
 const direct = 'getDirectionalLightInfo( directionalLight, directLight );'
-function receive(shader, uniforms) {
+function receive(shader, uniforms, surface) {
   Object.assign(shader.uniforms, uniforms)
   shader.vertexShader =
     hillVertex +
+    (surface ? skylineVertex : '') +
     shader.vertexShader.replace(
       '#include <project_vertex>',
       `
     #include <project_vertex>
     hillUV=(hillView*mvPosition).xyz;
+    ${surface ? 'worksUV=(worksView*mvPosition).xyz;' : ''}
   `,
     )
   shader.fragmentShader =
     hillFragment +
+    (surface ? skylineFragment : '') +
     solarMask +
     shader.fragmentShader
       .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin)
@@ -125,7 +131,7 @@ function receive(shader, uniforms) {
         direct +
           `
       #if UNROLLED_LOOP_INDEX == 0
-        directLight.color*=sunOnSlope(dot(geometryNormal,directLight.direction))*throughCloud();
+        directLight.color*=sunOnSlope(dot(geometryNormal,directLight.direction))*throughCloud()${surface ? '*districtSun()' : ''};
       #endif
     `,
       )
@@ -227,7 +233,9 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
   const map = new T.WebGLRenderTarget(resolution, resolution, { format: T.RedFormat, depthTexture: depth })
   const frame = new T.Matrix4()
   const beams = cloudMask(shared, span, range)
+  const works = districtLight(map)
   const daylight = {
+    ...works.uniforms,
     ...beams.sky,
     hillDepth: { value: depth },
     hillDay: { value: 0 },
@@ -259,10 +267,11 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
       mesh.frustumCulled = false
       terrain.add(mesh)
     }
-  let terminal, casting=false
+  let terminal, monuments, casting=0
   const ridge = ridgePass(map, terrain, eye, shared, (gl, scene, camera, matrix)=>{
     drawSun(gl,scene,camera,matrix)
-    if(casting)terminal.project(gl,camera,frame)
+    if(casting&1)terminal.project(gl,camera,frame)
+    monuments?.project(gl,camera,frame)
   })
   function attach(m) {
     if (!m || ready.has(m) || (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial)) return
@@ -273,7 +282,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     m.customProgramCacheKey = () => key + '-valley'
     m.onBeforeCompile = function (shader, gl) {
       compile.call(this, shader, gl)
-      receive(shader, daylight)
+      receive(shader, daylight, m === material)
       if (m === material) lithic?.receive(shader)
       flight?.receive(shader)
     }
@@ -294,6 +303,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     flight?.update(gl, day)
     daylight.hillDay.value = source.visible ? smooth(day.y / 0.11) * (1 - smooth((h - 5300) / 3800)) : 0
     lithic?.update(gl, cam, at, h, daylight.hillDay.value)
+    works.update(gl, cam, eye, daylight.hillDay.value, monuments, ridgeMatrix, c.R, sun, at, h)
     if (daylight.hillDay.value) ridgeMatrix(at, h, c.R, sun, frame)
     beams.update(gl, frame, h, daylight.hillDay.value)
     if (!daylight.hillDay.value) {
@@ -305,14 +315,16 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     }
     ground.value.multiplyMatrices(frame, source.matrix)
     daylight.hillView.value.multiplyMatrices(frame, cam.matrixWorld)
-    if(casting!==!!terminal?.root.visible){
-      casting=!!terminal?.root.visible
+    const mask = Number(!!terminal?.root.visible) | (monuments?.casting || 0)
+    if (casting !== mask) {
+      casting = mask
       ridge.forget()
     }
     ridge.draw(gl, ground.value)
   }
   return {
-    track(light, ship, land, port) {
+    track(light, ship, land, port, districts) {
+      monuments=districts
       terminal=port
       if (land?.lithics) lithic = lithicShade(land, c.R, sun, ridgeMatrix)
       flight = flightShadows(light, ship)
@@ -325,6 +337,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
       lithic?.dispose()
       flight?.dispose()
       beams.dispose()
+      works.dispose()
       ridge.dispose()
       map.dispose()
       caster.dispose()

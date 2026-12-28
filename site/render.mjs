@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>掠过桥塔，看清轴座上的螺栓</h2><p>看左边斜撑上的钢圈。先找冷白色的灯，再看灯下那一圈螺栓。停住镜头，拖动分界线，比较同一处的两档画质。</p></div>${linkArrow(guide('tourframes-510'),'比较轴座上的细节')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>穿越行星工业带</h2><p>压低机头，穿过铸造桥下两道熔流间的空隙。一口气飞遍三座工厂，或回到开拓之初，亲手复工第一座巨构。</p></div>${linkArrow(guide('monuments-511'),'看航线和复工步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
@@ -248,6 +248,61 @@ export function reel(films){
    <div class="cards films">${films.map((f,i)=>poster(f,i<3)).join('')}</div></div>`
   return shell({title:'实飞影像',mode:'reel',section:3,route:'films/',content})
 }
+// Time codes are cuts in the published film, in seconds. The local
+// exercise opens only after the reader follows the ordinary launch link.
+function industrialFlight(){
+  const places=[
+    ['海洋','harbor',[
+      [0,'蒸馏塔遗迹','frontier'],
+      [5,'深海蒸馏塔','tidal',1,'dusk'],
+      [12,'潮汐泵闸','tidal',2,'dawn'],
+      [21,'海流发电坞','tidal',3,'dawn']
+    ]],
+    ['温带','canopy',[
+      [29,'林冠培育穹顶','landfall',1,'dawn'],
+      [38,'云雨收集翼','landfall',2],
+      [45,'层林生物电站','landfall',3,'dusk']
+    ]],
+    ['沙漠','wind',[
+      [53,'螺旋风电塔','redsalt',3,'dawn'],
+      [60,'风沙分选机','redsalt',1,'dawn'],
+      [68,'日冕聚光场','redsalt',2,'dusk']
+    ]],
+    ['熔岩','foundry',[
+      [75,'地热冷却塔','cinder',6,'dawn'],
+      [83,'地幔裂解堆','cinder',4,'dusk'],
+      [90,'熔河铸造桥','cinder',5,'dawn']
+    ]],
+    ['冰雪','rime',[
+      [100,'冰芯钻井架','blueice',5],
+      [107,'升华冷凝廊','blueice',4,'dawn'],
+      [118,'极光聚能门','blueice',6,'dusk']
+    ]],
+    ['岩质','rings',[
+      [126,'恒星聚能阵列','mare',6,'dawn'],
+      [133,'斗轮采掘场','mare',5],
+      [141,'质量投射阵列','mare',4,'dawn'],
+      [151,'机外看投射环','mare',4,'dawn']
+    ]]
+  ]
+  const regions=places.map(([label,art,shots])=>`<button type="button" data-jump="${shots[0][0]}">
+    <img loading="lazy" alt="" src="${href('docs/monuments-511/'+art+'.avif')}">
+    <span>${label}</span><small>${time(shots[0][0])}</small>
+  </button>`).join('')
+  const cuts=places.map(([label,,shots])=>`<div class="fly-cuts" role="group" aria-label="${label}航点" hidden>
+    ${shots.map(([at,name])=>`<button type="button" data-jump="${at}"><small>${time(at)}</small>${name}</button>`).join('')}
+  </div>`).join('')
+  const routes=places.flatMap(([,,shots])=>shots).map(([at,name,yard,vista,sky])=>{
+    const path='http://127.0.0.1:8793/?yard='+yard+(sky?'&sky='+sky:'')+(vista?'&vista='+vista:'')
+    return `<a hidden class="trail" data-takeoff="${at}" title="需要启动本机服务" href="${h(path)}">${vista?'本机试飞':'本机勘察'} · ${name}${icon('up')}</a>`
+  }).join('')
+  return `<section class="fly-index" aria-label="选择地貌和巨构片段" hidden>
+    <div class="fly-band"><b>跳转航段</b>${routes}</div>
+    <div class="fly-worlds" role="group" aria-label="选择地貌">${regions}</div>
+    ${cuts}
+  </section>`
+}
+
 export function player(v,films,links){
   const chapters=links.get(movie(v))||[]
   const section=chapters.filter(x=>x.key!=='changes').slice(0,4)
@@ -261,6 +316,7 @@ export function player(v,films,links){
     <div class="player-frame">
     <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
+    ${v.file==='monuments-511.mp4'?industrialFlight():''}
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>

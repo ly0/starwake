@@ -497,6 +497,7 @@ export function wilderness(
   }
   return {
     root,
+    bark,
     waterTable(uniforms) {
       clock.waterTable = uniforms
     },

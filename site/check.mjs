@@ -56,6 +56,14 @@ const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:project,encoding
 // JPEG name for static exhibits that build their own links at runtime.
 const slides=[...files.keys()].filter(k=>/^frames\/[0-9a-f]{64}\.avif$/.test(k))
 assert.equal(slides.length,187)
+const shared=JSON.parse(readFileSync(join(out,'frames/shared.json'),'utf8'))
+assert(Object.keys(shared).length>=68,'Legacy images were duplicated')
+for(const [key,name] of Object.entries(shared)){
+  assert.match(name,/^(?:web|docs|output)\/[\w./-]+\.(?:webp|png)$/)
+  assert(files.has(name)&&!files.has(key),key)
+  const id=createHash('sha256').update(readFileSync(join(out,name))).digest('hex')
+  assert.equal(key,'frames/'+id+extname(name))
+}
 for(const k of slides){
   assert(!files.has(k.slice(0,-4)+'jpg'),k)
   assert.equal(readFileSync(join(out,k)).toString('ascii',4,12),'ftypavif',k)
@@ -159,6 +167,7 @@ function review(file){
   ids.set(file,seen)
   const stack=[parse(raw.replace(/data:(?:image|audio|video|font)\/[^\s"']+;base64,[+\/=0-9a-zA-Z]+/g,'data:asset'))]
   let title=false,visible=false,bridge=0,controls=0
+  const jumps=[],flights=[]
   while(stack.length){
     const node=stack.pop()
     if(node.tagName==='title')title=true
@@ -168,12 +177,23 @@ function review(file){
     if(node.tagName==='script'&&node.attrs.some(a=>a.name==='src'&&a.value===resource('bridge.js')))bridge++
     if(node.tagName==='button'&&node.attrs.some(a=>a.name==='class'&&a.value==='poster-play'))controls++
     for(const {name,value}of node.attrs){
+      if(name==='data-jump')jumps.push(Number(value))
+      if(name==='data-takeoff'){
+        const to=node.attrs.find(a=>a.name==='href')?.value
+        if(node.tagName!=='a'||!to?.startsWith('http://127.0.0.1:8793/?yard='))errors.push([file,'missing exercise',value])
+        flights.push(Number(value))
+      }
       if(name==='id'){
         if(seen.has(value))errors.push([file,'duplicate id',value])
         seen.add(value)
       }else if(['href','src','poster'].includes(name))check(file,value,node.tagName==='a')
       else if(name==='style')cssLinks(file,value)
     }
+  }
+  if(file==='films/monuments-511/index.html'){
+    const starts=[0,5,12,21,29,38,45,53,60,68,75,83,90,100,107,118,126,133,141,151]
+    assert.deepEqual(flights.reverse(),starts,'One local exercise per scene')
+    assert.deepEqual(jumps.reverse(),[0,29,53,75,100,126,...starts],'Biome and scene timings')
   }
   if(!title)errors.push([file,'title'])
   if(bridge!==1)errors.push([file,'local server dialog',bridge])

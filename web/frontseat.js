@@ -109,7 +109,7 @@ export function pilotHead() {
         const vertical = Math.atan2(aim.y, Math.hypot(aim.x, aim.z))
         // Aim through the upper half of the side window. The turn is
         // optically independent of ship heading, pitch, bank and zoom.
-        bearing += (clamp(angle, 0, 1.54) - bearing) * glance.weight
+        bearing += (clamp(angle, glance.symmetric ? -1.54 : 0, 1.54) - bearing) * glance.weight
         raise += (clamp(vertical + down, 0.07, 1.07) - raise) * glance.weight
       }
       lift += (raise - lift) * response

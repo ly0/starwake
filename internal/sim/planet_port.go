@@ -76,7 +76,11 @@ func (l *ledger) validateDistricts() error {
 			return fmt.Errorf("无效的行星开拓区 %d", key)
 		}
 		b, _ := bodyAt(d.Realm, d.Planet)
-		sites := airChart(b).Sites
+		chart := airChart(b)
+		sites := chart.Sites
+		if !d.validMonuments(chart) {
+			return fmt.Errorf("行星巨构登记无效 %d", key)
+		}
 		for i := range d.count() {
 			area, s, m := d.lot(i)
 			if area < 0 || area >= 3 || i >= 3 && s == nil {
@@ -115,6 +119,7 @@ func groundLink(x *stead, now int64) bool {
 }
 
 type districtRead struct {
+	Survey  monumentPlan     `json:"survey"`
 	Ring    ringReport       `json:"ring"`
 	Title   districtReport   `json:"title"`
 	Pads    []int            `json:"pads"`
@@ -185,7 +190,9 @@ func (t *workTx) districtRead(realm, planet, raw int) *districtRead {
 	note := t.landingPermit(x, realm, planet)
 	r := &districtRead{Allowed: note == "", Reason: note, Opened: d.firstOpening(), Wait: landingBuildSeconds}
 	b, _ := bodyAt(realm, planet)
-	r.Terrain, r.Areas = b.Terrain, airChart(b).Sites
+	chart := airChart(b)
+	r.Terrain, r.Areas = b.Terrain, chart.Sites
+	r.Survey = d.monumentSurvey(chart)
 	r.Overhead = t.overPlanet(realm, planet)
 	if x != nil {
 		r.Orbit, r.Route, r.Label, r.Above = x.ID, x.Way, x.Title, groundLink(x, t.now)
@@ -305,6 +312,7 @@ func bodyWay(realm, planet int) int {
 // A zero mask denotes untouched terrain. Nil is the standard exercise
 // chart used by the flight trainer and by terrain-only rendering tools.
 type landingPermit struct {
+	projects       monumentStates
 	SurfaceVersion uint64    `json:"surfaceVersion,omitempty"`
 	Guns           uint8     `json:"guns,omitempty"`
 	Risky          bool      `json:"risky,omitempty"`
@@ -340,8 +348,13 @@ func (h *clearingHouse) permits(c *descentChart, id string, now int64) landingPe
 			if open {
 				v.Open |= 1 << i
 			}
-			if m != nil && (v.Mills[i] == 0 || m.powered(m.spec(c.Realm, c.Body, siteGrid(c.Sites[i])))) {
-				v.Mills[i] = m.skyline(c, i, now)
+			if m != nil {
+				skyline := m.skyline(c, i, now)
+				powered := skyline&millPowered != 0
+				v.projects.add(i, m, powered && !s.InTrust, now)
+				if v.Mills[i] == 0 || powered {
+					v.Mills[i] = skyline
+				}
 			}
 			if v.Operators[i] != "" {
 				continue
@@ -363,6 +376,11 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 	h.Lock()
 	if h.SurveySchool {
 		h.Unlock()
+		if len(c.Monuments) == 0 {
+			school := *c
+			school.Monuments = c.monuments(monumentStates{}, true)
+			return &school
+		}
 		return c
 	}
 	v := h.permits(c, id, now)
@@ -395,7 +413,8 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 	if c.Ports != nil {
 		v.SurfaceVersion = c.Ports.SurfaceVersion
 	}
-	if !slices.Equal(c.Buildings, sites) {
+	changed := c.Ports == nil || v.projects != c.Ports.projects
+	if changed && (c.Ports != nil || v.projects != (monumentStates{})) || !slices.Equal(c.Buildings, sites) {
 		v.SurfaceVersion++
 	}
 	if c.Ports != nil && *c.Ports == v && blocks == c.parcels {
@@ -404,6 +423,9 @@ func (z *sector) approachChart(c *descentChart, id string, now int64) *descentCh
 	chart := *c
 	chart.Ports = &v
 	chart.Buildings = sites
+	if changed {
+		chart.Monuments = c.monuments(v.projects, false)
+	}
 	chart.parcels = blocks
 	return &chart
 }
@@ -422,7 +444,7 @@ func (z *sector) syncStations(p *pilot, e *nearFlight, now int64) {
 		return
 	}
 	e.construction = updated.pendingRoof(c, e)
-	if c.terminal() == nil && updated.terminalHit(e.At, e.Height-32, e.At, e.Height+92) {
+	if updated.terminalHit(e.At, e.Height-32, e.At, e.Height+92) && !c.terminalHit(e.At, e.Height-32, e.At, e.Height+92) {
 		e.construction = true
 	}
 	for i, b := range c.Sites {

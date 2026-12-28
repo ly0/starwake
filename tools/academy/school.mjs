@@ -599,9 +599,55 @@ const fields = new Map([
     },
   ],
 ])
+// Each preview comes from a live orbital approach in the same exercise.
+// The briefing is a shortcut. The server chart still determines which
+// facilities actually exist, including the ruins at the tidal station.
+const tours = {
+  landfall: {
+    start: 1,
+    title: '林冠之上',
+    story: '沿山脊钻进培育穹顶，飞越收集云雨的长翼。层林生物电站的每一圈平台上都有一片林地。',
+  },
+  redsalt: {
+    start: 3,
+    title: '赤盐风场',
+    story: '从螺旋风电塔之间切入，在风沙分选机前压低机头。远处的聚光场把阳光汇到横梁正中。',
+  },
+  blueice: {
+    start: 6,
+    title: '极光聚能门',
+    story: '从冰原两座聚能门下方飞过。绕到背光面，再俯冲穿过升华冷凝廊，沿钻井架向上爬升。',
+  },
+  cinder: {
+    start: 5,
+    title: '熔河工业带',
+    story: '两股熔流从铸造桥上倾泻而下。穿过中间的空隙，在裂解堆和冷却塔间转场。',
+  },
+  mare: {
+    start: 4,
+    title: '静海投射场',
+    story: '对准五道线圈，看蓝白色的环从舱盖两侧掠过。飞出阵列，沿山脊寻找斗轮和聚能反射面。',
+  },
+  coral: {
+    start: 7,
+    title: '羽鲸湾泵闸',
+    story: '沿着水面上的白浪穿过三道闸门。在蒸馏塔顶绕一圈，再从发电坞两侧转轮之间穿出去。',
+  },
+  ringmoon: {
+    start: 5,
+    title: '月弦采掘场',
+    story: '沿着输送桥下方的空隙进入采掘场。转向时从侧窗看，斗轮后的地平线上还有投射阵列和聚能塔。',
+  },
+  tidal: {
+    start: 3,
+    title: '珊瑚岬发电坞',
+    story: '从发电坞的巨型转轮之间飞过。远处是潮汐泵闸和深海蒸馏塔，航线最后回到太空电梯旁的 A-01。',
+  },
+}
 const catalog = courses.map(([course, name, topic, time, story, steps], i) => ({
   course,
   flight: fields.get(course),
+  tour: tours[course],
   plan: { id: i + 1, name, topic, time, story, steps },
 }))
 async function blueprint(binary, item) {
@@ -651,6 +697,17 @@ export async function school(game, assets) {
       routes.add('/?yard=' + course + '&sky=' + sky)
       const art = course + '-' + sky
       assets.set('/yard/' + art, [join(base, 'art', art + '.webp'), 'image/webp'])
+    }
+  }
+  for (const course of Object.keys(tours)) {
+    for (const sky of ['', 'dawn', 'dusk', 'night']) {
+      const url = '/?yard=' + course + (sky ? '&sky=' + sky : '')
+      const art = course + '-works' + (sky ? '-' + sky : '')
+      assets.set('/yard/' + art, [join(base, 'art', art + '.webp'), 'image/webp'])
+      for (let i = 1; i <= 9; i++) {
+        if (course === 'tidal' && i > 3 && i !== 7) continue
+        routes.add(url + '&vista=' + i)
+      }
     }
   }
   return {

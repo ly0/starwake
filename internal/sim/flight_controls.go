@@ -72,10 +72,10 @@ func (z *sector) landingRadio(e *nearFlight) {
 	c := e.world
 	v := c.surveyLanding(e.At, e.Yaw)
 	if c.terminalHit(e.At, v.Level, e.At, max(v.Level+255, e.Height)) {
-		v.Block = "太空电梯设备区 · 请在支脚和吊梁外着陆"
+		v.Block = "巨构设备区 · 请在支脚和吊梁外着陆"
 	}
 	if e.construction {
-		v.Block = "新登陆站启用 · 请先爬升或飞离施工带"
+		v.Block = "新设施启用 · 请先爬升或飞离施工带"
 	}
 	if z.fieldBusy(e) {
 		v.Block = "另一艘登陆舰占用着陆区"

@@ -20,7 +20,7 @@ import { upperWorks } from './skyterminal.js'
 // The same structural meshes feed the kilometre-scale terrain depth pass.
 // Omit moving cargo and small fittings from this cached pass. They still
 // participate in the local sun shadow map with the aircraft.
-function skyline(objects) {
+export function skyline(objects) {
   const frame = { value: new T.Matrix4() },
     scene = new T.Scene()
   const mat = new T.ShaderMaterial({

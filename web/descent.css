@@ -3173,3 +3173,324 @@
     display: none;
   }
 }
+
+#sw-landing .da-visit:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  padding: 9px 10px;
+  gap: 6px;
+  border-bottom: var(--da-edge);
+  background: #102736cc;
+}
+#sw-landing .da-visit select {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  background: #0c2231;
+  border: 1px solid #426774;
+  padding: 4px;
+  color: #afe6e4;
+  font: inherit;
+}
+#sw-landing .da-visit button,
+#sw-landing .da-visit select {
+  font-size: 12px;
+  min-height: 32px;
+  padding-inline: 6px;
+}
+@media (max-width: 680px), (max-width: 820px) and (min-height: 576px) {
+  #sw-landing .da-visit:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  #sw-landing .da-visit select {
+    grid-column: 1;
+  }
+}
+@media (max-height: 575px) and (min-width: 681px) {
+  #sw-landing .da-visit:not([hidden]) {
+    padding: 3px 6px;
+    gap: 3px;
+  }
+  #sw-landing .da-visit button,
+  #sw-landing .da-visit select {
+    min-height: 25px;
+  }
+}
+#sw-landing .da-docket.da-tour {
+  gap: 10px;
+  padding-block: 20px 14px;
+}
+#sw-landing .da-tour .da-lots {
+  min-height: 104px;
+  max-height: clamp(120px, calc(100vh - 580px), 183px);
+}
+#sw-landing .da-tour .da-pair {
+  position: sticky;
+  bottom: 0;
+  background: #0b1926;
+  padding-block: 5px;
+  z-index: 1;
+}
+#sw-landing .da-tour .da-approach-note {
+  line-height: 1.55;
+}
+
+#sw-landing .da-tour .da-series {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#sw-landing .da-tour .da-series button {
+  padding-inline: 3px;
+  font-size: 13px;
+  gap: 4px;
+}
+#sw-landing .da-tour .da-series svg {
+  display: none;
+}
+#sw-landing .da-tour .da-series [data-air='series'] {
+  border-color: #51868b;
+  color: #a4f0e5;
+}
+
+@media (max-height: 740px), (max-width: 700px) {
+  #sw-landing .da-docket.da-tour {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  #sw-landing .da-tour .da-deckid small {
+    display: none;
+  }
+  #sw-landing .da-tour .da-deckid h2 {
+    margin-top: 0;
+    font-size: 18px;
+  }
+  #sw-landing .da-tour .da-pair {
+    padding-block: 4px;
+  }
+  #sw-landing .da-tour button.da-way {
+    padding: 6px 8px;
+  }
+  #sw-landing .da-tour .da-caution {
+    padding: 7px 9px;
+  }
+  #sw-landing .da-tour .da-lots {
+    min-height: 100px;
+    max-height: 165px;
+  }
+}
+@media (max-height: 560px), (max-width: 700px) and (max-height: 820px) {
+  #sw-landing .da-tour .da-spec,
+  #sw-landing .da-tour .da-deckid span {
+    display: none;
+  }
+  #sw-landing .da-docket.da-tour {
+    gap: 6px;
+    padding-block: 9px;
+  }
+  #sw-landing .da-tour .da-tabs button {
+    min-height: 32px;
+  }
+  #sw-landing .da-tour .da-lots {
+    min-height: 96px;
+    margin-top: -6px;
+    max-height: 165px;
+  }
+  #sw-landing .da-tour .da-approach-note {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+@media (max-height: 415px) {
+  #sw-landing .da-tour .da-approach-note {
+    display: none;
+  }
+  #sw-landing .da-tour .da-lots {
+    max-height: 110px;
+  }
+  #sw-landing .da-tour .da-series button {
+    min-height: 35px;
+  }
+}
+
+/* Entry profile on the orbital survey. Only the drawing intercepts a click;
+   the rest of the glass remains available for dragging the exterior view. */
+#sw-landing:not(.da-flight) .da-screen:has(.da-elevation) {
+  container-type: size;
+}
+#sw-landing button.da-elevation {
+  position: absolute;
+  right: 3.6%;
+  top: 4.5%;
+  display: grid;
+  grid-template-columns: 112px 1fr 18px;
+  grid-template-rows: auto auto auto;
+  gap: 4px 14px;
+  align-items: center;
+  justify-items: start;
+  text-align: left;
+  padding: 10px 8px;
+  background: linear-gradient(95deg, #04121eeb, #071928ca 73%, #0719281c);
+  border: 0;
+  border-left: 2px solid #9bdce4;
+  text-shadow: 0 1px 3px #010a10;
+  color: #b6d4de;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#sw-landing .da-elevation:is(:hover, :focus-visible) {
+  background-color: #072134cb;
+}
+#sw-landing .da-elevation svg {
+  grid-area: 1 / 1 / 4 / 2;
+  height: 78px;
+  width: 100%;
+}
+#sw-landing .da-elevation b {
+  grid-area: 2 / 2;
+  font-size: 17px;
+  letter-spacing: 0.05em;
+  color: #effaff;
+  font-weight: 550;
+}
+#sw-landing .da-elevation i {
+  grid-area: 1 / 2;
+  color: #83d1dc;
+  font-size: 12px;
+  font-style: normal;
+  letter-spacing: 0.08em;
+}
+#sw-landing .da-elevation em {
+  grid-area: 3 / 2;
+  font-style: normal;
+}
+#sw-landing .da-elevation small {
+  display: none;
+}
+#sw-landing .da-elevation strong {
+  grid-area: 1 / 3;
+  font-size: 16px;
+  font-weight: 400;
+  color: #d2f8ff;
+}
+#sw-landing .da-elevation strong::after {
+  content: '↗';
+}
+@container (max-height: 565px) or (max-width: 600px) {
+  #sw-landing button.da-elevation {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto;
+    right: 4%;
+    gap: 7px;
+    padding: 6px 8px;
+  }
+  #sw-landing .da-elevation :is(svg, b, em) {
+    display: none;
+  }
+  #sw-landing .da-elevation :is(i, strong) {
+    grid-area: auto;
+  }
+}
+@media (max-width: 680px) {
+  #sw-landing button.da-elevation {
+    top: auto;
+    bottom: 14px;
+    right: 16px;
+  }
+  #sw-landing .da-captioning:has([data-air='skyway']) button.da-elevation[aria-expanded='false'] {
+    right: auto;
+    left: 68px;
+  }
+  #sw-landing .da-captioning:has([data-air='skyway']) .da-elevation:not([aria-expanded='true']) i {
+    font-size: 0;
+  }
+  #sw-landing .da-captioning:has([data-air='skyway']) .da-elevation:not([aria-expanded='true']) i::after {
+    content: '入口图';
+    font-size: 12px;
+  }
+}
+#sw-landing button.da-elevation[aria-expanded='true'] {
+  inset: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+  background: radial-gradient(ellipse at 50% 44%, #0b2338fe, #03101afc 86%);
+  gap: 5px;
+  padding: clamp(12px, 4cqh, 38px) 20px;
+  border: 0;
+  z-index: 2;
+}
+#sw-landing .da-elevation[aria-expanded='true'] :is(i, b, em, small, svg) {
+  grid-area: auto;
+  display: block;
+}
+#sw-landing .da-elevation[aria-expanded='true'] b {
+  font-size: clamp(16px, 4cqh, 27px);
+}
+#sw-landing .da-elevation[aria-expanded='true'] svg {
+  height: 100%;
+  min-height: 0;
+  max-width: 94%;
+}
+#sw-landing .da-elevation[aria-expanded='true'] em {
+  font-size: clamp(13px, 2.65cqh, 19px);
+  color: #effaff;
+}
+#sw-landing .da-elevation[aria-expanded='true'] small {
+  font-size: clamp(11px, 1.9cqh, 14px);
+  color: #ffd193;
+  white-space: normal;
+  text-align: center;
+}
+#sw-landing .da-elevation[aria-expanded='true'] strong {
+  position: absolute;
+  left: 4%;
+  top: 6%;
+  grid-area: auto;
+}
+#sw-landing .da-elevation[aria-expanded='true'] strong::after {
+  content: '↙';
+}
+@container (max-height: 240px) {
+  #sw-landing button.da-elevation[aria-expanded='true'] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 2px;
+    padding: 4px 12px;
+  }
+  #sw-landing .da-elevation[aria-expanded='true'] :is(i, small) {
+    display: none;
+  }
+}
+
+#sw-landing .da-elevation .da-gate-frame {
+  stroke-width: 14;
+}
+#sw-landing .da-elevation .da-gate-dimension {
+  stroke-width: 12;
+}
+#sw-landing .da-elevation .da-gate-tick {
+  stroke-width: 26;
+}
+#sw-landing .da-elevation[aria-expanded='true'] .da-gate-frame {
+  stroke-width: 6;
+}
+#sw-landing .da-elevation[aria-expanded='true'] .da-gate-dimension {
+  stroke-width: 5;
+}
+#sw-landing .da-elevation[aria-expanded='true'] .da-gate-tick {
+  stroke-width: 9;
+}
+
+#sw-landing .da-elevation[aria-expanded='true'] i {
+  order: -2;
+}
+#sw-landing .da-elevation[aria-expanded='true'] b {
+  order: -1;
+}
+#sw-landing .da-elevation.da-scanned .da-projection {
+  display: none;
+}
+#sw-landing .da-captioning:has(.da-elevation[aria-expanded='true']) > :not(.da-elevation) {
+  visibility: hidden;
+}

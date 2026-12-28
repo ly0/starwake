@@ -35,14 +35,14 @@ var tidalRun = [...]axis3{
 type cargoKnot struct {
 	point        axis3
 	length, pace float64
-	lane         int
+	lane, visit  int
 }
 
 type cargoRun struct {
-	path         []cargoKnot
-	cursor       int
-	along, speed float64
-	paused       bool
+	path           []cargoKnot
+	cursor, anchor int
+	along, speed   float64
+	paused         bool
 }
 
 func inspectionLane(i int) int {
@@ -82,10 +82,17 @@ func (f *terminalFrame) inspect(c *descentChart, start axis3) *cargoRun {
 	controls[0] = start
 	pad := c.Sites[0]
 	controls[len(controls)-1] = f.local(c, pad.At, pad.H+deckRise+footHeight+86)
+	return f.course(c, controls[:], func(i int) (int, int) { return inspectionLane(i), 0 })
+}
+
+func (f *terminalFrame) course(c *descentChart, controls []axis3, segment func(int) (int, int)) *cargoRun {
+	start := controls[0]
+	end := controls[len(controls)-1]
 	path := make([]cargoKnot, 0, 2200)
 	path = append(path, cargoKnot{point: start, lane: 1})
 	for i := 0; i < len(controls)-1; i++ {
 		a, b, p, d := controls[max(0, i-1)], controls[i], controls[i+1], controls[min(len(controls)-1, i+2)]
+		lane, visit := segment(i)
 		n := max(6, int(math.Ceil(p.sub(b).length()/18)))
 		for j := 1; j <= n; j++ {
 			q := terminalBend(a, b, p, d, float64(j)/float64(n))
@@ -93,11 +100,11 @@ func (f *terminalFrame) inspect(c *descentChart, start axis3) *cargoRun {
 			_, level, _ := c.floor(at)
 			// A 100 m terrain margin includes the tree crowns and the small
 			// surveyed structures. Fade it on the final stretch above the apron.
-			safe := level + 58 + max(0., min(42., (math.Hypot(q.x, q.z)-116)*.31))
+			safe := level + 58 + max(0., min(42., (math.Hypot(q.x-end.x, q.z-end.z)-116)*.31))
 			if height < safe {
 				q.y += safe - height
 			}
-			path = append(path, cargoKnot{point: q, lane: inspectionLane(i), pace: 121})
+			path = append(path, cargoKnot{point: q, lane: lane, visit: visit, pace: 121})
 		}
 	}
 	last := len(path) - 1
@@ -128,6 +135,13 @@ func (f *terminalFrame) inspect(c *descentChart, start axis3) *cargoRun {
 		if distance < .01 || f.sweep(a, b, flightSpan+14) < 1 || b.y+f.Datum > 12000 {
 			return nil
 		}
+		if len(c.Monuments) != 0 {
+			from, h := f.world(c, a)
+			to, k := f.world(c, b)
+			if c.terminalHit(from, h, to, k) {
+				return nil
+			}
+		}
 		path[i].length = path[i-1].length + distance
 		// Limit vertical speed and the resultant lateral acceleration.
 		pace := min(121., 47*distance/max(.01, math.Abs(r.y)))
@@ -152,6 +166,9 @@ func (f *terminalFrame) inspect(c *descentChart, start axis3) *cargoRun {
 
 func (e *nearFlight) stopCircuit() {
 	e.run = nil
+	e.Vista = 0
+	e.Series = nil
+	e.TourLeft = 0
 	e.Circuit = 0
 }
 
@@ -160,7 +177,7 @@ func (e *nearFlight) beginCircuit() string {
 		r.paused = !r.paused
 		e.Circuit = -e.Circuit
 		if r.paused {
-			e.say("绕塔巡航暂停 · 8 继续 · X 接管")
+			e.say("巡航暂停 · 8 继续 · X 接管")
 		} else {
 			e.say("继续巡航 · 8 暂停 · X 接管")
 		}
@@ -220,6 +237,12 @@ func (e *nearFlight) circuitTick() bool {
 	}
 	c := e.world
 	f := c.terminal()
+	if e.Vista != 0 {
+		f = nil
+		if m := c.monument(r.anchor); m != nil {
+			f = &m.terminalFrame
+		}
+	}
 	if !e.Auto || f == nil || (e.keys != 0 && e.Tick <= e.until) {
 		e.stopCircuit()
 		if f == nil {
@@ -233,6 +256,9 @@ func (e *nearFlight) circuitTick() bool {
 	last := r.path[len(r.path)-1].length
 	a, b := r.path[r.cursor], r.path[r.cursor+1]
 	lane := b.lane
+	if b.visit > 0 {
+		e.Vista = b.visit
+	}
 	// A short chord gives a stable nose angle even as we cross a knot.
 	// Look further ahead on the fast sections, and hold heading at rest.
 	towards, _ := f.world(c, r.position(r.along+22+.26*r.speed))
@@ -266,6 +292,9 @@ func (e *nearFlight) circuitTick() bool {
 	}
 	r.speed += airLimit(v-r.speed, accel*flightStep)
 	r.along = min(last, r.along+r.speed*flightStep)
+	if e.Vista != 0 {
+		e.TourLeft = int(math.Ceil(last - r.along))
+	}
 	p := r.position(r.along)
 	at, h := f.world(c, p)
 	_, level, _ := c.floor(at)
@@ -281,7 +310,13 @@ func (e *nearFlight) circuitTick() bool {
 	e.GroundSpeed = ground / flightStep
 	e.At, e.Height = at, h
 	e.Speed, e.Side = e.GroundSpeed, 0
-	e.Bank = mixHeight(e.Bank, -airLimit(math.Atan2(e.yawRate*r.speed, 19), .47), .21)
+	normal, limit := 19., .47
+	if e.Vista != 0 && lane >= 4 && lane <= 6 {
+		// The thrusters bank into the large turn. At 120 m/s the
+		// canopy clears the sill even on the small rocky bodies.
+		normal, limit = max(c.Gravity, 8), .62
+	}
+	e.Bank = mixHeight(e.Bank, -airLimit(math.Atan2(e.yawRate*r.speed, normal), limit), .21)
 	elevation := math.Atan2(e.VSpeed, max(21., e.GroundSpeed))
 	e.Pitch = mixHeight(e.Pitch, airLimit(.75*elevation-.018, .38), .27)
 	e.Throttle = e.Speed * (1 + .375*c.Air*math.Exp(-max(0., h)/11500)) / 394
@@ -291,11 +326,16 @@ func (e *nearFlight) circuitTick() bool {
 	e.Lift = .18 + .56*e.Tilt
 	e.manualBoost(0, 0)
 	if r.along >= last {
-		e.Circuited = true
+		arrival := "回到 A-01 上空 · 已悬停"
+		if e.Vista != 0 {
+			arrival = "穿越完成 · 已在勘察区上空悬停"
+		} else {
+			e.Circuited = true
+		}
 		e.clearOrders()
 		e.stage("air")
 		e.Tilt = 1
-		e.say("回到 A-01 上空 · 已悬停")
+		e.say(arrival)
 	}
 	return true
 }

@@ -27,8 +27,31 @@ export function globeDirectory(q, v, model) {
       rows.push({ key: scope + 'm' + i, slot: i, point: at, name: padCode(pad) + ' 矿点' + post, built: true, kind: 'mine' })
     }
   }
+  for (const [index, p] of (d?.survey?.plots || []).entries()) {
+    const kind = p.job?.kind || p.ruin
+    if (!kind) continue
+    const area = Math.floor(index / 3)
+    const owner = p.station && d.stations.findIndex((s) => s?.id === p.station)
+    const point = [5000 + (p.at[1] * 5000) / Math.PI, 5000 - (p.at[0] * 10000) / Math.PI]
+    const name =
+      padCode(area) +
+      ' / 0' +
+      ((index % 3) + 1) +
+      ' ' +
+      d.survey.designs[kind - 1] +
+      (p.job ? '' : ' · 遗迹')
+    rows.push({
+      key: scope + 'v' + index,
+      slot: owner >= 0 ? owner : area,
+      plot: index % 3,
+      point,
+      name,
+      kind: 'lift',
+    })
+  }
   if (!rows.length) return
   const selected = rows.find(r => r.key === v.globeLot) ||
+    (model.tab === 'monuments' && rows.find(r => r.slot === v.districtSlot && r.plot === v.monumentSlot)) ||
     (model.tab === 'control' && rows.find(r => r.pin && r.pin === model.selected?.id)) ||
     rows.find(r => r.slot === slot && r.built) ||
     rows.find(r => r.built) || rows.find(r => r.pin) || rows[0]
@@ -38,7 +61,10 @@ export function globeDirectory(q, v, model) {
 export function openSurface(c, q, row) {
   if (!row) return
   const { v } = c
-  if (row.pin) {
+  if (row.plot != null) {
+    locateStation(v, q, row.slot)
+    Object.assign(v, { landTab: 'monuments', monumentSlot: row.plot })
+  } else if (row.pin) {
     Object.assign(v, { pin: row.pin, landTab: 'control', mapZoom: 4, drawn: null, headEdit: 0 })
     if (v.fields) delete v.fields.facility
   } else {

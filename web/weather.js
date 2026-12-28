@@ -3,14 +3,7 @@
 // There is no accumulated screen offset to reset on a turn or at a pole.
 import { frontTerms } from './rainfield.js'
 
-export const weatherField = `
-uniform highp sampler3D cloudBody;
-uniform float hasCells;
-uniform vec4 rainFront;
-uniform vec4 storm;
-uniform vec3 cloudTrack;
-uniform vec2 rainBelt;
-
+export const limbGlow = `
 vec3 lowSun(vec3 ray,float dip){
    float lift=smoothstep(-.146,.031,daylight.y+dip);
    float glare=.043/max(.028,length(ray-daylight)+.004);
@@ -31,6 +24,17 @@ vec3 afterglow(vec3 col,vec3 ray,float depth){
   }
   return col;
 }
+`
+
+export const weatherField = `
+uniform highp sampler3D cloudBody;
+uniform float hasCells;
+uniform vec4 rainFront;
+uniform vec4 storm;
+uniform vec3 cloudTrack;
+uniform vec2 rainBelt;
+
+${limbGlow}
 
 float humidity(vec3 delta){
   vec4 q = rainFront + vec4(
@@ -218,7 +222,10 @@ void main(){
   float slice=extent/steps;
   vec3 detail=1.-smoothstep(vec3(.275,.13,.041),vec3(1.08,.61,.244),vec3(slice*.00045));
   float forward=-(viewMatrix*vec4(ray,0.)).z;
-  gl_FragDepth=log2(1.+max(180.,begin+.33*slice)*max(.2,forward))/log2(460001.);
+  // The bottom of the shell is often clear. Assigning it the depth
+  // of a whole cloud used to cut a moving horizontal seam through high
+  // decks on a distant ridge. Keep the first scattering sample instead.
+  float onset=end;
   float sun=keep(dot(daylight,ray));
   float glow=pow(sun,8.);
   float day=smoothstep(-.174,.394,daylight.y);
@@ -248,6 +255,7 @@ void main(){
     float mip=clamp(log2(max(.12,span*.00157)),0.,3.);
     float rho=hasCells>.5?fluffy(q,height,rain,mip):vapour(q,height,detail,rain);
     if(rho>.002){
+      onset=min(onset,l);
       if(hasCells>.5){
         float dz=daylight.y/4.69;
         float near=skyShade(q+dir*.245,height+.245*dz,rain,mip+.25);
@@ -303,6 +311,7 @@ void main(){
   float curtain=1.-exp(-storm.y*max(0.,begin-1500.)*.000134);
   wash=mix(wash,mist,curtain*.947);
   float cutoff=(1.-smoothstep(82000.,153000.,heightEye))*(1.-smoothstep(limit*.56,limit,begin));
+  gl_FragDepth=log2(1.+max(180.,onset)*max(.2,forward))/log2(460001.);
   gl_FragColor=vec4(wash,alpha*abundance()*cutoff);
   if(hasCells>.5)gl_FragColor.rgb*=gl_FragColor.a;
 }

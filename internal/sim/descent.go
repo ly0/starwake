@@ -160,8 +160,12 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 			return answer
 		case c.Slot == markSlot && !field.hasBuilding(globePoint{c.X, c.Y}):
 			problem = "设施位置已变更 · 请刷新航图"
-		case c.Slot < 0 || c.Slot >= coreSlot && c.Slot != markSlot || c.Pulse < 0 || c.Pulse > 1 || !field.solid() && c.Slot > 0 && c.Slot < signalSlot:
+		case c.Slot < 0 || c.Slot >= coreSlot && c.Slot != markSlot || c.Pulse < 0 || c.Pulse > 2 ||
+			!field.solid() && c.Slot > 0 && c.Slot < signalSlot:
 			problem = "初始航线无效"
+		case c.Lane != 0 && (field.monument(c.Lane) == nil || c.Pulse == 0 || c.Slot != (c.Lane-1)/3),
+			c.Pulse == 2 && len(field.series(c.Lane)) < 2:
+			problem = "巨构航线无效，请刷新航图"
 		case c.Value != p.Active || c.Note != "acceptRisk":
 			problem = "请重新核对母舰和出动风险"
 		default:
@@ -174,7 +178,11 @@ func (z *sector) landingCommand(p *pilot, c Command, now int64) []byte {
 				if c.Slot != 0 {
 					p.nearFlight.Target = c.Slot
 				}
-				p.nearFlight.Auto = c.Pulse == 1
+				p.nearFlight.Vista = c.Lane
+				if c.Pulse == 2 {
+					p.nearFlight.Series = field.series(c.Lane)
+				}
+				p.nearFlight.Auto = c.Pulse != 0
 				p.nearFlight.guide(z.biota)
 			}
 		}
@@ -333,6 +341,8 @@ func (z *sector) groundOrder(e *nearFlight, c Command) string {
 		e.clearOrders()
 		e.leg("settle", e.At, e.Surface.Level+footHeight, max(16, int(math.Ceil(max(0., e.Skids)*.175))))
 		e.say("净空确认 · 放下起落架")
+	case "visit":
+		return e.visit(c.Value)
 	case "circuit":
 		return e.beginCircuit()
 	case "course":

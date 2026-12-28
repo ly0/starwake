@@ -14,6 +14,7 @@ import { unitPoint } from './geodesy.js'
 import { localPoint, contactLand, contactSize } from './terrainkit.js'
 import { basis, rangeBearing, smooth } from './crust.js'
 import { chartSpan, gridBasis, planePoint, morphLo, morphHi } from './heightfield.js'
+import { skylineVertex, skylineFragment } from './monumentlight.js'
 import { hillShade, hillVertex, hillFragment } from './hillshade.js'
 import { rangeSheets } from './contours.js'
 import { fadeSunShadow } from './shadowfade.js'
@@ -1023,6 +1024,7 @@ float gridSwell(vec3 post,float invStep,float collapse,vec2 here,vec2 previous,v
 const waterVertex =
   reliefVertex +
   hillVertex +
+  skylineVertex +
   `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -1051,6 +1053,7 @@ void main(){
    eyeDiff=world.xyz-cameraPosition;
    vec4 eye=viewMatrix*world;
    hillUV=(hillView*eye).xyz;
+   worksUV=(worksView*eye).xyz;
    gl_Position=projectionMatrix*eye;
    #include <logdepthbuf_vertex>
 }
@@ -1058,6 +1061,7 @@ void main(){
 const waterFragment =
   common +
   hillFragment +
+  skylineFragment +
   solarMask +
   `
 #include <common>
@@ -1274,7 +1278,7 @@ void main(){
         foam=foam*skin.y+skin.z*skin.w*.26;
       }
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
-      float lightPass=sunOnSlope(daylight.y)*throughCloud();
+      float lightPass=sunOnSlope(daylight.y)*throughCloud()*districtSun();
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
       if(coastGlass>.001 && dist<590. && h<19.){

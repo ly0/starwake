@@ -28,8 +28,11 @@ type groundTrack struct {
 	Phase  string     `json:"phase"`
 }
 type landerState struct {
-	Circuit   int  `json:"circuit,omitempty"`
-	Circuited bool `json:"circuited,omitempty"`
+	Vista     int   `json:"vista,omitempty"`
+	Series    []int `json:"series,omitempty"`
+	TourLeft  int   `json:"tourLeft,omitempty"` // metres along the cleared route
+	Circuit   int   `json:"circuit,omitempty"`
+	Circuited bool  `json:"circuited,omitempty"`
 	groundTrack
 	Ref         int64         `json:"ref"`
 	Tick        uint64        `json:"tick"`
@@ -150,6 +153,11 @@ func (e *nearFlight) target(slot int, b *biosphere) (fieldPoint, bool) {
 	case !c.solid():
 		return fieldPoint{}, false
 	case slot < signalSlot:
+		if e.Vista > 0 && e.run == nil && (e.Vista-1)/3 == slot && e.mode != "visit" {
+			if m := c.monument(e.Vista); m != nil {
+				return m.Entry, true
+			}
+		}
 		v := c.Sites[slot]
 		if c.station(slot) {
 			v.H += deckRise
@@ -172,6 +180,9 @@ func (e *nearFlight) target(slot int, b *biosphere) (fieldPoint, bool) {
 		_, h, _ := c.floor(e.Seen.Field)
 		return fieldPoint{e.Seen.Field, h}, true
 	default:
+		if m := c.gateAt(e.Mark); m != nil {
+			return m.Entry, true
+		}
 		_, h, _ := c.floor(e.Mark)
 		return fieldPoint{e.Mark, h}, true
 	}
@@ -197,7 +208,11 @@ func (e *nearFlight) selectEntry(to globePoint) {
 	}
 	// Enter high up the inbound arc and flare to a safe stationary hover.
 	// The end fix stays on the same chart even if the target was an animal.
-	e.leg("entry", to, h+footHeight+86, 75)
+	h += footHeight + 86
+	if e.Vista != 0 || e.Target == markSlot && e.world.gateAt(to) != nil {
+		h = max(h, e.Focus.H)
+	}
+	e.leg("entry", to, h, 75)
 }
 func (e *nearFlight) orbitalRoute() {
 	if e.Recall {
@@ -240,6 +255,17 @@ func (e *nearFlight) orbitalRoute() {
 		if d, _ := to.fix(e.world.Sites[0].At, e.world.Radius); d < 550 {
 			back = f.Bearing + math.Pi
 		}
+	}
+	inbound := e.world.monument(e.Vista)
+	if e.Target == markSlot {
+		inbound = e.world.gateAt(to)
+	}
+	if m := inbound; m != nil {
+		_, az := to.fix(m.At, e.world.Radius)
+		back = az + math.Pi
+		// Flare outside the A-01 freight rim, where the terrain is
+		// still clear at the lower end of the inbound descent.
+		arc = min(arc, 36500.)
 	}
 	top := to.offsetMeters(math.Sin(back)*arc, math.Cos(back)*arc, e.world.Radius)
 	d, _ := e.At.fix(top, e.world.Radius)
@@ -383,7 +409,14 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 		e.stage("air")
 		e.Tilt = 1
 		e.Auto = false
-		if e.Target == markSlot && e.world.hasBuilding(e.Mark) {
+		if e.Vista != 0 {
+			if why := e.beginVisit(e.Vista); why != "" {
+				e.say(why)
+			}
+		} else if m := e.world.gateAt(e.Mark); e.Target == markSlot && m != nil {
+			_, e.Yaw = e.At.fix(m.At, e.world.Radius)
+			e.say(m.Name + "入口 · L 选择穿越，或手动驾驶")
+		} else if e.Target == markSlot && e.world.hasBuilding(e.Mark) {
 			e.say("设施上空悬停 · 按 7 近看 · 着陆请另选空地")
 		} else {
 			e.say("低空悬停 · 检查净空后按 F 放下起落架")
@@ -400,6 +433,10 @@ func (e *nearFlight) flyLeg(p *pilot, now int64) {
 		e.stage("air")
 		if e.mode == "climb" {
 			e.rise()
+		} else if e.mode == "visit" {
+			if why := e.beginVisit(e.Vista); why != "" {
+				e.say(why)
+			}
 		} else if e.mode == "circuit" {
 			e.mode = ""
 			if why := e.beginCircuit(); why != "" {

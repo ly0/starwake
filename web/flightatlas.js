@@ -1,3 +1,4 @@
+import { traverseMenu, monumentAtlas } from './monumentmap.js'
 import { atBuilding, nearbyBuilding, plotRoof, siteLabel } from './fieldnames.js'
 import { plantAt, visibleProcess, worksBay, placard, tagHit } from './factorymark.js'
 import { padCode } from './landingnames.js'
@@ -63,7 +64,7 @@ export function pageMap(plan, state, ground) {
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
-  <aside><div class="da-fixhead">导航目标 <small>大圆距离</small></div>
+  <aside>${traverseMenu}<div class="da-fixhead">导航目标 <small>大圆距离</small></div>
   <div class="da-waylist">${boardList(plan, state)}</div>
   <div class="da-auto">${action('next', '下一目标', 'right', 'N')}${action('plot', '引导飞行', 'send', 'R', 'da-accent')}</div></aside>
  </div></main>`
@@ -299,6 +300,14 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     cursorPos
   const hits = [], factories = [], structures=[]
   let manifest
+  const visits = monumentAtlas(q('.da-visit'), plan.chart, (at) => {
+    inspected = undefined
+    setMode('local')
+    center = at.slice()
+    scale = .63
+    cursorPos = null
+    rerender()
+  }, pointAt)
   const panel = q('.da-works-map')
   const picker=panel?.querySelector('select')
   function focusSite(site) {
@@ -357,6 +366,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     rerender()
   }
   function command(key) {
+    if (key === 'locateGate' || key === 'markGate') return visits.command(key)
     if (key === 'plantview') {
       const sites = plants()
       if (!sites.length) return
@@ -429,6 +439,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   function update(s) {
     state = s
+    visits.update(s)
     const suggested = s.target === 20 ? coastMark(plan.chart, s.mark) : null
     coastal = !!suggested
     if (shore) {
@@ -781,6 +792,9 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         }
       }
     }
+    visits.draw(ctx, w, h, place, mode, [...busy, ...pins.map(([x, y]) => [x-10, y-10, 20, 20]),
+      ...structures.map(b => b.box).filter(Boolean).map(b => [b.l,b.t,b.width,b.height])],
+      q('.da-sights')?.offsetHeight || 0, Math.min(76,h*.3))
     const read = cursorPos && proj.pick(...cursorPos)
     const point = read || center
     let note = ''
@@ -853,6 +867,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     grab = null
     rerender()
     if (!tap) return
+    if (visits.tap(x,y)) return
     const factory = factories.find(f=>tagHit(f,x,y))
     if (factory) return locatePlant(factory.pad)
     const target=structures.find(b=>tagHit(b.box,x,y)) ||
@@ -875,6 +890,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   return {
     update,
     command,
+    get vista() { return visits.vista },
     source: maps.source,
     dispose() {
       abandoned = true

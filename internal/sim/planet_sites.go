@@ -116,8 +116,14 @@ func (b *surfaceDistrict) place(c *descentChart, rows []parcelAddress) {
 	bare.Buildings = nil
 	bare.parcels = nil
 	b.lots = make([]surveyBlock, 0, len(rows))
+	// Reserve the same survey envelopes before and after construction.
+	// Never change the logical cell, resource yield or owner of a colony.
+	var plots [9]globePoint
+	for i := range plots {
+		plots[i] = c.monumentPlot(i).At
+	}
 	for _, p := range rows {
-		if !b.foundation(&bare, &p) {
+		if !b.foundation(&bare, &p, plots) {
 			continue
 		}
 		b.lots = append(b.lots, surveyBlock{p, p.site.At.up().mul(c.Radius)})
@@ -127,8 +133,13 @@ func (b *surfaceDistrict) place(c *descentChart, rows []parcelAddress) {
 // Move within the survey cell to keep the landing beacons, specimen
 // outcrops and existing buildings clear. Raised piers follow steep banks.
 // The product and ore readings stay at the player's exact map coordinate.
-func (b *surfaceDistrict) foundation(c *descentChart, p *parcelAddress) bool {
+func (b *surfaceDistrict) foundation(c *descentChart, p *parcelAddress, plots [9]globePoint) bool {
 	origin := p.cell.coordinates()
+	for _, at := range plots {
+		if r, az := at.fix(origin, c.Radius); r < 3040 {
+			origin = at.offsetMeters(3040*math.Sin(az), 3040*math.Cos(az), c.Radius)
+		}
+	}
 	best := math.Inf(1)
 	const radius = buildingRadius
 	const golden = 2.399963229728653
@@ -142,6 +153,12 @@ func (b *surfaceDistrict) foundation(c *descentChart, p *parcelAddress) bool {
 		}
 		pos := at.up().mul(c.Radius)
 		interferes := func() bool {
+			for _, at := range plots {
+				d := pos.sub(at.up().mul(c.Radius))
+				if d.dot(d) < 2950*2950 {
+					return true
+				}
+			}
 			for _, a := range c.Sites {
 				d := pos.sub(a.At.up().mul(c.Radius))
 				if d.dot(d) < 162*162 {

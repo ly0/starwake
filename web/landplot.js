@@ -3,6 +3,7 @@ import { surveyFrame } from './surveyframe.js'
 import { siteLabel } from './fieldnames.js'
 import { placard, tagHit } from './factorymark.js'
 import { orbitPlot } from './landring.js'
+import { surveyTracts } from './monumentsurvey.js'
 import { workSlot, haulRoute } from './landworks.js'
 import { surveyDots, nearestSite, locateStation } from './landports.js'
 import { stars, num, dots, limited } from './chartkit.js'
@@ -569,6 +570,7 @@ export function landMap(el, c, q, model) {
   const mini = document.querySelector('.ct-bodydisc')
   if (mini) globe(mini, c, q, true)
   if (model.tab === 'ring' || v.globe === 'on' || q.climate === 9) return globe(el, c, q, false, model)
+  if (model.tab === 'monuments') return surveyTracts(el, c, q, scene)
   v.globeLot = ''
   v.globePitch = 0
   v.spin = 0

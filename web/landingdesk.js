@@ -1,3 +1,4 @@
+import { elevation } from './monumentprofile.js'
 import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
@@ -280,7 +281,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     const sector = c?.sector ?? s.scene?.sector?.id,
       way = c?.way ?? orbitOf(s)
     if (sector == null || !way) return toast('请先到达临空轨道', false)
-    seat = { sector, way, factory: c?.factory, field: c?.field }
+    seat = { sector, way, factory: c?.factory, field: c?.field, vista: c?.vista || 0 }
     s.planetDesk?.close()
     root.dataset.mode = 'prep'
     root.innerHTML = `<div class="da-screen"><canvas class="da-sky" aria-label="登陆舰外部视角"></canvas>
@@ -297,16 +298,43 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     waiting = true
     if (!call('read')) dismount()
   }
+  function focusSelection() {
+    if (state) return
+    const group = el('.da-prep .da-lots')
+    const selected = group?.querySelector('[aria-current=true]')
+    if (!selected) return
+    // A preselected gate may be in the second or third district. Use
+    // list-local offsets, including on rotation into the short layout.
+    let row = selected
+    if (seat.vista && group.clientHeight >= 3 * selected.offsetHeight) {
+      row = group.querySelector('[data-air="site-' + (slot * 3 + 1) + '"]') || selected
+      group.scrollTop = row.offsetTop
+    } else {
+      group.scrollTop = selected.offsetTop - Math.max(0, (group.clientHeight - selected.offsetHeight) / 2)
+    }
+  }
   function updateList() {
     if (!plan || state) return
-    el('.da-prep').innerHTML = embark(plan, slot)
-    if (slot>=20) {
-      const group=el('.da-lots')
-      const selected=group?.querySelector('[aria-current=true]')
-      if(selected)group.scrollTop=selected.offsetTop-group.offsetTop
+    el('.da-prep').innerHTML = embark(plan, slot, seat.vista)
+    const caption = el('.da-captioning')
+    const prior = caption.querySelector('.da-elevation')
+    const enlarged = prior?.getAttribute('aria-expanded') === 'true'
+    prior?.remove()
+    const site = plan.chart.monuments?.find((m) => m.index === seat.vista)
+    if (site) {
+      caption.insertAdjacentHTML('beforeend', elevation(site, enlarged))
+      const button = caption.querySelector('.da-elevation')
+      if (button && view && ready && !prompted) {
+        import('./monumentscan.js')
+          .then(({ scan }) => {
+            if (!state && view && button.isConnected) return scan(view, site, button)
+          })
+          .catch((e) => console.warn('入口图采用主结构轮廓', e.message))
+      }
     }
-    for (const k of ['manual', 'launch'])
-      el('[data-air="' + k + '"]').disabled = !ready || !!plan.held || prompted
+    focusSelection()
+    for (const button of root.querySelectorAll('.da-prep .da-pair [data-air]'))
+      button.disabled = !ready || !!plan.held || prompted
     if (plan.held) {
       el('.da-warning').insertAdjacentHTML('beforeend', action('check', '重新检查', 'reset'))
     }
@@ -399,7 +427,10 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       charts = atlasPages
       view = model
       if (!state) view.drag(-0.89, -0.18)
-      resize = new ResizeObserver(() => scaleCanvas())
+      resize = new ResizeObserver(() => {
+        scaleCanvas()
+        focusSelection()
+      })
       resize.observe(canvas)
       scaleCanvas()
       maps = chartCache(model.c)
@@ -651,6 +682,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (m.type !== 'descentChart' || m.chart.sector !== seat.sector || m.chart.way !== seat.way) return
     if (plan && state) {
       // Keep the live camera, terrain and open map bound to their chart.
+      plan.chart.monuments=m.chart.monuments
       plan.chart.buildings=m.chart.buildings
       plan.chart.ports=m.chart.ports
       seat.version=m.chart.ports?.surfaceVersion || 0
@@ -666,7 +698,12 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       brief && brief.way === seat.way && brief.sector === seat.sector && m.chart.sites[brief.pad]
         ? brief.pad
         : 0
-    plan = training ? exerciseSky(m, sessionStorage.swFieldLight, pad) : m
+    if (first && training && !seat.vista && !seat.field && !Number.isInteger(seat.factory))
+      seat.vista = Number(sessionStorage.swTrialVista) || 0
+    const tour = m.chart.monuments?.find((a) => a.index === seat.vista)
+    if (!tour) seat.vista = 0
+    const area = tour ? Math.floor((tour.index - 1) / 3) : pad
+    plan = training ? exerciseSky(m, sessionStorage.swFieldLight, area) : m
     if (first)
       planetOffset =
         (plan.chart.terrain === 2 || plan.chart.terrain === 3) && Number.isFinite(m.weatherMS)
@@ -677,14 +714,20 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       const saved = training && (sand ? sessionStorage.swTrialDust : sessionStorage.swTrialSky)
       const preset = training && Object.hasOwn(sand ? windSkies : trialSkies, saved)
         ? saved
-        : brief?.tour && !sand ? 'clear' : 'auto'
+        : (training && seat.vista) || (brief?.tour && !sand) ? 'clear' : 'auto'
       if (!weather || first)
-        weather = { sand, training: !!training, preset, offset: (m.weatherMS - performance.now()) / 1000 }
+        weather = {
+          sand,
+          training: !!training,
+          preset,
+          automatic: !saved && !brief?.tour,
+          offset: (m.weatherMS - performance.now()) / 1000,
+        }
     } else weather = null
     const c = plan.chart
     seat.version=c.ports?.surfaceVersion || 0
     if (first) {
-      const destination = Number.isInteger(seat.factory) && c.sites?.[seat.factory] ? seat.factory : pad
+      const destination = Number.isInteger(seat.factory) && c.sites?.[seat.factory] ? seat.factory : area
       slot = available(m, destination) ? destination : 3
       if(seat.field){
         const i=directory(c).findIndex(a=>siteCode(a)===seat.field)
@@ -853,6 +896,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
   function choose(k) {
     if (!plan) return
     if (!state) {
+      seat.vista = 0
       slot = k
       updateList()
       return
@@ -886,6 +930,11 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       craft()
       return
     }
+    if (key === 'elevation' && !state) {
+      const drawing = el('.da-elevation')
+      drawing.setAttribute('aria-expanded', String(drawing.getAttribute('aria-expanded') !== 'true'))
+      return
+    }
     if (key === 'reset') {
       view?.centreCamera()
       paint()
@@ -917,13 +966,34 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
         call('read')
         return
       }
+      if (key === 'monuments' || key.startsWith('site-')) {
+        const sites = plan.chart.monuments || []
+        const target =
+          key === 'monuments'
+            ? sites.find((a) => a.index === seat.vista) ||
+              sites.find((a) => Math.floor((a.index - 1) / 3) === slot) ||
+              sites[0]
+            : sites.find((a) => a.index === Number(key.slice(5)))
+        if (!target) return
+        seat.vista = target.index
+        slot = Math.floor((seat.vista - 1) / 3)
+        updateList()
+        return
+      }
       if (key === 'facilities' && directory(plan.chart).length) return choose(20)
       if (key === 'ports' || key === 'signals') {
+        seat.vista = 0
         slot = key === 'ports' ? 0 : 3
         updateList()
         return
       }
+      const series = key === 'series' && seat.vista > 0
+      if (series) key = 'launch'
       if ((key !== 'launch' && key !== 'manual') || prompted || plan.held || !ready) return
+      if (weather?.training && weather.automatic)
+        weather.preset = key === 'launch' && seat.vista ? 'clear' : 'auto'
+      if (seat.vista && key === 'launch' && sessionStorage.swGuest && parent !== window)
+        plan.chart.sun = exerciseSky(plan, sessionStorage.swFieldLight, slot).chart.sun
       route.interrupt()
       const field=slot>=20 && directory(plan.chart)[slot-20]
       if(slot>=20 && !field) return
@@ -931,7 +1001,8 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
         note: 'acceptRisk',
         value: s.self.class || 0,
         ...(field ? {slot:20, x:field.at[0], y:field.at[1]} : {slot}),
-        pulse: key === 'launch' ? 1 : 0,
+        pulse: series ? 2 : key === 'launch' ? 1 : 0,
+        lane: key === 'launch' ? seat.vista : 0,
       })
       updateList()
       return
@@ -999,6 +1070,16 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       if (observer) follow()
       view.serviceCamera(leave ? 0 : next)
       paint()
+      return
+    }
+    if (key === 'visit' && page === 'map') {
+      const value = atlas?.vista
+      if (!value || blocked()) return
+      flip()
+      if (observer) follow()
+      if (view?.serviceCamera()) view.serviceCamera(0)
+      resetInput()
+      call('visit', { value })
       return
     }
     if (key === 'plot' || (key === 'course' && page === 'map')) {
@@ -1160,7 +1241,11 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       return
     }
     if (key === 'direct' && ['air', 'ground'].includes(state.phase)) key = 'orbit'
-    if (key === 'circuit' && (page || !plan.chart.terminal || !(plan.chart.ports?.built & 1))) return
+    if (
+      key === 'circuit' &&
+      (page || (!state.vista && (!plan.chart.terminal || !(plan.chart.ports?.built & 1))))
+    )
+      return
     if (!['gear', 'native', 'course', 'direct', 'orbit', 'scan', 'circuit'].includes(key)) return
     if (blocked(key)) return
     if (key === 'scan' && view?.bloom()) return warn('按 5 回到跟拍，再扫描动物')
@@ -1185,6 +1270,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       e.target.matches('select[data-land-sky]') &&
       Object.hasOwn(weather.sand ? windSkies : trialSkies, e.target.value)
     ) {
+      weather.automatic = false
       weather.preset = e.target.value
       if (weather.sand) sessionStorage.swTrialDust = weather.preset
       else sessionStorage.swTrialSky = weather.preset

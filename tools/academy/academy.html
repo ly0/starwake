@@ -44,28 +44,34 @@
               <samp id="index"></samp>
               <h1 id="title">军团演习</h1>
               <p id="story">正在读取科目…</p>
-              <div id="skies" role="group" aria-label="演习光照" hidden>
-                <button type="button" data-sky="dawn" aria-pressed="false">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M1 14h18M4 17h12M5 14a5 5 0 0 1 10 0M2 8l2 2m14-2-2 2M10 7V1m-3 3 3-3 3 3" /></svg
-                  >晨光
-                </button>
-                <button type="button" data-sky="day" aria-pressed="true">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <circle cx="10" cy="10" r="3.7" />
-                    <path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2" /></svg
-                  >白昼
-                </button>
-                <button type="button" data-sky="dusk" aria-pressed="false">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M5 12a5 5 0 0 1 10 0M10 1v3M3 5l2 2m12-2-2 2M1 13h18M5 16h10" /></svg
-                  >暮光
-                </button>
-                <button type="button" data-sky="night" aria-pressed="false">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M9 2a8 8 0 1 0 9 10A8 8 0 0 1 9 2ZM15 2v6m-3-3h6" /></svg
-                  >夜航
-                </button>
+              <div class="brief-options">
+                <div id="modes" role="group" aria-label="出动方式" hidden>
+                  <button type="button" data-mode="mission" aria-pressed="true">科目任务</button>
+                  <button type="button" data-mode="tour" aria-pressed="false">巨构巡航</button>
+                </div>
+                <div id="skies" role="group" aria-label="演习光照" hidden>
+                  <button type="button" data-sky="dawn" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M1 14h18M4 17h12M5 14a5 5 0 0 1 10 0M2 8l2 2m14-2-2 2M10 7V1m-3 3 3-3 3 3" /></svg
+                    >晨光
+                  </button>
+                  <button type="button" data-sky="day" aria-pressed="true">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <circle cx="10" cy="10" r="3.7" />
+                      <path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2" /></svg
+                    >白昼
+                  </button>
+                  <button type="button" data-sky="dusk" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 12a5 5 0 0 1 10 0M10 1v3M3 5l2 2m12-2-2 2M1 13h18M5 16h10" /></svg
+                    >暮光
+                  </button>
+                  <button type="button" data-sky="night" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M9 2a8 8 0 1 0 9 10A8 8 0 0 1 9 2ZM15 2v6m-3-3h6" /></svg
+                    >夜航
+                  </button>
+                </div>
               </div>
             </div>
           </div>

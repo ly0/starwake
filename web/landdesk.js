@@ -3,6 +3,7 @@ import { siteCode } from './fieldnames.js'
 import { plantLabel } from './factorymark.js'
 import { defenses } from './landring.js'
 import { charterTitle, estateHeader, titleHistory, occupancy } from './landtitle.js'
+import { monumentList } from './landmonuments.js'
 import { workList, bondList, workSlot, hasWorks } from './landworks.js'
 import {
   esc,
@@ -76,7 +77,7 @@ const climateTitle = (s, q) => s.products.worlds[q.climate - 1] || '破碎'
 const rights = (s, q) => (q.here !== q.sector ? '需要前往殖民地所在星系' : '')
 function defaultView(s, v, q) {
   let landTab = v.landTab || 'control'
-  if ((landTab === 'ring' && !q.district?.title.owner) || (['ports','title'].includes(landTab) && !q.district) || (landTab === 'works' && !hasWorks(q,v.board)) ||
+  if ((landTab === 'monuments' && !q.district?.survey) || (landTab === 'ring' && !q.district?.title.owner) || (['ports','title'].includes(landTab) && !q.district) || (landTab === 'works' && !hasWorks(q,v.board)) ||
       (landTab === 'bond' && !q.district?.bond)) landTab = q.district ? 'ports' : 'control'
   const mill = landTab === 'works' ? q.district.works[workSlot(q,v)] : null
   const pin = mill || ['title','ring'].includes(landTab) ? null : located(q, v.pin) || q.colony?.pins[0]
@@ -159,6 +160,14 @@ function renderMap(s, v, b, q, m) {
     u = q.usage,
     ring = m.tab === 'ring',
     globe = ring || v.globe === 'on' || q.climate === 9
+  if (!globe && m.tab === 'monuments')
+    return `<div class="ct-landplot">
+    <div class="ct-panelrow"><strong>巨构选址　/　近地测绘</strong>${chooser('off', { off: '地表', on: '轨道' }, 'globe')}</div>
+    <canvas data-key="land-deeds-${q.sector}-${q.planet}" class="ct-terrain" tabindex="0"
+     aria-label="巨构地块，正北在上，点击编号或用方向键选择"></canvas>
+    ${pads(modify('登陆站', { landTab: 'ports' }, 'small'), arc(s, v, q))}
+    ${note('点选圆点查看用地。虚线环间隔 5 km，橙色标记遗迹或施工地，绿色标记已交付工程。')}
+   </div>`
   const chart = globe && !ring && globeDirectory(q, v, m)
   const control = ring ? pads(...Array.from('ABC', (ch,i) =>
     modify(ch+' 轨位', { ringSlot:i }, i === (v.ringSlot||0) ? 'small selected' : 'small'))) : globe
@@ -637,6 +646,7 @@ export function render(s, v, b) {
     ...(q.district ? { ports: '登陆站', title: '所有权' } : {}),
     ...(q.district?.title.owner ? { ring:'近轨防御' } : {}),
     ...(hasWorks(q,b) ? { works: '军团产线' } : {}),
+    ...(q.district?.survey ? {monuments:'巨构'} : {}),
     ...(q.district?.bond ? { bond: '海关仓' } : {}),
     control: q.colony ? '设施' : '部署',
     ...(q.colony ? { build: '建造', lines: '物流', customs: '进出口' } : {}),
@@ -646,6 +656,7 @@ export function render(s, v, b) {
       : m.tab === 'ring' ? defenses(s,v,b,q)
       : m.tab === 'works'
       ? workList(s,v,b,q)
+      : m.tab === 'monuments' ? monumentList(v,b,q)
       : m.tab === 'bond'
         ? bondList(s,v,b,q)
         : m.tab === 'ports'
@@ -670,7 +681,7 @@ export function render(s, v, b) {
   <div class="ct-rightland"><div class="ct-segments">${Object.entries(scenes)
     .map(([k, label]) => tab('landTab', label, { k }, m.tab === k ? 'selected' : ''))
     .join('')}</div>
-   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}-${q.estate||0}" class="ct-landscroll">${estateHeader(q)}${!openForWork(q, b) && !['ports','sites','title','ring','bond'].includes(m.tab)
+   <div data-key="pane-${m.tab}-${q.planet}-${q.sector}-${q.estate||0}" class="ct-landscroll">${estateHeader(q)}${!openForWork(q, b) && !['ports','sites','title','ring','bond','monuments'].includes(m.tab)
       ? `<section class="ct-ground-hold">${tab('landTab', '查看登陆站', { k: 'ports' }, 'small')}<b>未通航</b><span>${q.colony ? '原有产线暂停，地表库存仍在' : '可勘察和野外着陆'}</span></section>`
       : ''}${show}</div>
   </div></div>`
@@ -749,6 +760,29 @@ export function action(cmd, x, c) {
     }
     c.close()
     return s.descent.open({field})
+  }
+  if (cmd === 'visitMonument') {
+    if (!q.district?.overhead || v.board.docked || !s.descent) return
+    c.close()
+    return s.descent.open({ vista: x.index })
+  }
+  if (cmd === 'monumentPlot') {
+    v.monumentSlot = x.node
+    return refresh()
+  }
+  if (cmd === 'monumentArea' || (cmd === 'landTab' && x.k === 'monuments')) {
+    const d = q.district
+    if (!d?.survey) return
+    const slot = x.slot ?? workSlot(q, v)
+    const area = d.pads[slot]
+    locateStation(v, q, slot)
+    v.districtSlot = slot
+    v.monumentSlot = Math.max(
+      0,
+      d.survey.plots.slice(3 * area, 3 * area + 3).findIndex((p) => p.ruin || p.job),
+    )
+    v.landTab = 'monuments'
+    return refresh()
   }
   if (cmd === 'millVisit' || cmd === 'millFind') {
     const d = q.district

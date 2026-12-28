@@ -25,7 +25,10 @@ try {
   // contribution snapshots. No privileged packets or clock changes.
   let chair = null,
     survey = null
-  if (process.argv.length === 2 || process.argv.some((k) => ['sortie', 'aircover', 'cask'].includes(k))) {
+  const keys = process.argv
+    .slice(2)
+    .filter((x) => x !== '--divert' && x !== '--source' && !x.startsWith('--sky='))
+  if (!keys.length || keys.some((k) => ['sortie', 'aircover', 'cask'].includes(k))) {
     ctx.on('page', (page) =>
       page.on('websocket', (ws) => {
         const decode = sceneDecoder()
@@ -239,6 +242,16 @@ try {
       await p.waitForURL(link('cast'))
       await p.waitForSelector('#embark:enabled')
       assert(![...rooms.values()].some((x) => x.live))
+      const tours = new Map([
+        ['cinder', 5],
+        ['mare', 4],
+        ['landfall', 1],
+        ['blueice', 6],
+        ['redsalt', 3],
+        ['ringmoon', 5],
+        ['coral', 7],
+        ['tidal', 3],
+      ])
       for (const [width, height] of [
         [1600, 1000],
         [1170, 720],
@@ -357,6 +370,32 @@ try {
               )
             }
           } else assert.ok(await p.isHidden('#skies'))
+          assert.equal(await p.isVisible('#modes'), tours.has(course))
+          if (tours.has(course)) {
+            const seat = origin + '/?yard=' + course + '&sky=dawn'
+            await p.click('#modes [data-mode=tour]')
+            assert.equal(p.url(), seat + '&vista=' + tours.get(course))
+            assert.match(await p.innerText('#instructions'), /穿越巨构/)
+            assert.equal(await p.getAttribute('#modes [aria-pressed=true]', 'data-mode'), 'tour')
+            for (const sky of ['day', 'dusk', 'night', 'dawn']) {
+              await p.click('#skies [data-sky=' + sky + ']')
+              const suffix = sky === 'day' ? '' : '-' + sky
+              assert.equal(await p.getAttribute('#image', 'src'), '/yard/' + course + '-works' + suffix)
+              await p.evaluate(() => document.querySelector('#image').decode())
+            }
+            assert.deepEqual(
+              await p.evaluate(() =>
+                [...document.querySelectorAll('html,#modes,#skies,.brief-options,.launch')]
+                  .filter((el) => !el.clientWidth || el.scrollWidth > el.clientWidth + 2)
+                  .map((el) => el.id || el.className),
+              ),
+              [],
+            )
+            if (course === 'cinder') await shot('industrial-' + width)
+            await p.click('#modes [data-mode=mission]')
+            assert.equal(p.url(), seat)
+            assert.equal(await p.getAttribute('#image', 'src'), '/yard/' + course + '-dawn')
+          }
           if (width === 1600 && course === 'break') await shot('lights')
         }
       }
@@ -485,7 +524,6 @@ try {
       await finish('silence', room)
     } else {
       const divert = process.argv.includes('--divert')
-      const keys = process.argv.slice(2).filter((x) => x !== '--divert' && x !== '--source' && !x.startsWith('--sky='))
       const list = keys.length
         ? keys
         : [

@@ -77,8 +77,21 @@ func (r *harborClass) pioneer() error {
 			if !ok {
 				return fmt.Errorf("missing tidal harbour")
 			}
-			r.syllabus.Stops[0].Landing = &surveyClass{Way: b.orbit(), Name: airChart(b).Name}
-			r.now += age
+			chart := airChart(b)
+			r.syllabus.Stops[0].Landing = &surveyClass{Way: b.orbit(), Name: chart.Name}
+			start := r.now
+			r.now += 270
+			for j := range 3 {
+				mode, design, wait := "build", [...]int{2, 1, 3}[j], monumentBuild
+				if old := chart.ruin(j); old != 0 {
+					mode, design, wait = "restore", old, monumentRefit
+				}
+				if _, err := r.order(0, raw, workRequest{Page: "planet", Action: "monument", Mode: mode, Ticket: station.ID, Planet: planet, Node: j, Count: design}); err != nil {
+					return err
+				}
+				r.now += int64(wait)
+			}
+			r.now = max(r.now, start+age)
 			return nil
 		}
 		if _, err := r.order(0, center, workRequest{Page: "planet", Action: "piStart", Planet: planet, X: 5000, Y: 5000}); err != nil {

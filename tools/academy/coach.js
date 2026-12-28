@@ -204,6 +204,24 @@
   // to a different platform or starting a scan does not grant a badge.
   function flightStatus() {
     const f = s.self.descent
+    const selecting =
+      !f && document.querySelector('#sw-landing[open] [data-air=monuments][aria-current=true]')
+    if (f?.vista || selecting) {
+      flightRoute = selecting ? 12 : 13
+      return selecting
+        ? '巨构航线 · 选定入口'
+        : f.circuit
+          ? f.circuit < 0
+            ? '悬停观察 · 8 继续'
+            : f.series?.length
+              ? '本区连飞 ' +
+                (f.series.indexOf(f.vista) + 1) +
+                ' / ' +
+                f.series.length +
+                (f.circuit === 9 ? ' · 转场' : '')
+              : '穿越巨构 ' + f.circuit + ' / 8'
+          : '飞向巨构入口'
+    }
     if (course === 'tidal') {
       flightRoute = 0
       if (!f || f.way !== landing.way) {

@@ -14,6 +14,16 @@ let ticket = '',
   heartbeat = false
 const query = new URL(location.href).searchParams
 const requested = query.get('yard')
+const preferred = /^[1-9]$/.test(query.get('vista')) ? Number(query.get('vista')) : 0
+const modes = one('#modes')
+let cruising = false
+const vista = () =>
+  cruising && selected.tour ? (selected.course === requested && preferred) || selected.tour.start : 0
+const tourSteps = [
+  '在「巨构」里选入口。点「穿越巨构」飞一座，或点「连飞 3 座」巡航整个勘察区。',
+  '按 0 进入驾驶席，U 收起界面。低空穿过后会爬升绕行，再从另一侧穿回。',
+  '按 8 暂停或继续，X 接管。连飞约 21–29 分钟。想做原科目，可从着陆区重新出动。',
+]
 const watches = one('#skies')
 const lightNames = { dawn: '晨光', day: '白昼', dusk: '暮光', night: '夜航' }
 const surveys = new Map()
@@ -103,46 +113,76 @@ function showLight() {
   const { course, plan } = selected
   const flight = surveys.get(course)
   const alternate = flight && light !== 'day'
-  const source = '/yard/' + course + (alternate ? '-' + light : '')
-  history.replaceState(null, '', '/?yard=' + course + (alternate ? '&sky=' + light : ''))
-  document.title = plan.name + (alternate ? ' · ' + lightNames[light] : '') + ' · 军团演习 · 星潮'
+  const destination = vista()
+  const source = '/yard/' + course + (destination ? '-works' : '') + (alternate ? '-' + light : '')
+  const title = destination ? selected.tour.title : plan.name
+  const mission = title + (alternate ? ' · ' + lightNames[light] : '')
+  const params = new URLSearchParams({ yard: course })
+  if (alternate) params.set('sky', light)
+  if (destination) params.set('vista', destination)
+  history.replaceState(null, '', '/?' + params)
+  document.title = mission + ' · 军团演习 · 星潮'
+  modes.hidden = !selected.tour
+  for (const b of modes.children)
+    b.setAttribute('aria-pressed', String((b.dataset.mode === 'tour') === !!destination))
   watches.hidden = !flight
   for (const b of watches.children) b.setAttribute('aria-pressed', String(b.dataset.sky === light))
   if (one('#image').getAttribute('src') !== source) one('#image').src = source
-  one('#mission').textContent = plan.name + (alternate ? ' · ' + lightNames[light] : '')
-  one('#story').textContent = alternate ? flight[light] : plan.story
+  one('#mission').textContent = mission
+  one('#story').textContent = destination ? selected.tour.story : alternate ? flight[light] : plan.story
+  one('#time').textContent = destination ? '单座 7–11 分钟' : plan.time
+  one('#index').textContent = '演习　' + num(plan.id) + '　/　' + (destination ? '巨构巡航' : plan.topic)
+  one('#title').textContent = title
+  instructions(one('#instructions'), destination ? tourSteps : plan.steps)
 }
+function instructions(list, steps) {
+  list.replaceChildren(
+    ...steps.map((label) => {
+      const row = document.createElement('li')
+      row.textContent = label
+      return row
+    }),
+  )
+}
+for (const b of modes.children)
+  b.onclick = () => {
+    if (active || pending || !selected.tour) return
+    cruising = b.dataset.mode === 'tour'
+    showLight()
+  }
 for (const b of watches.children)
   b.onclick = () => {
     if (active || pending || !surveys.has(selected.course)) return
     light = b.dataset.sky
     showLight()
   }
+// Keep the selected row inside the course list when the grid changes
+// between one and four columns. Preserve the reader's page position.
+function revealCourse() {
+  const list = one('#courses')
+  const current = list.querySelector('[aria-current]')
+  if (!current || !list.clientHeight) return
+  const { top, bottom } = current.getBoundingClientRect()
+  const view = list.getBoundingClientRect()
+  if (top < view.top) list.scrollTop += top - view.top
+  else if (bottom > view.bottom) list.scrollTop += bottom - view.bottom
+}
+new ResizeObserver(revealCourse).observe(one('#courses'))
 function pick(card) {
   selected = card
   const { plan, course } = card
+  if (!card.tour) cruising = false
   if (!surveys.has(course)) light = 'day'
   showLight()
   for (const b of one('#courses').children) {
     if (b.dataset.course === course) b.setAttribute('aria-current', 'true')
     else b.removeAttribute('aria-current')
   }
-  one('#courses button[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  revealCourse()
   one('#location').textContent =
     (surveys.get(course)?.body ?? (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰')) +
     ' · 北辰航路署'
-  one('#time').textContent = plan.time
-  one('#index').textContent = '演习　' + num(plan.id) + '　/　' + plan.topic
-  one('#title').textContent = plan.name
-  for (const sel of ['#instructions', '#walk ol']) {
-    one(sel).replaceChildren(
-      ...plan.steps.map((label) => {
-        const row = document.createElement('li')
-        row.textContent = label
-        return row
-      }),
-    )
-  }
+  instructions(one('#walk ol'), plan.steps)
 }
 function guide(visible) {
   walk.hidden = !visible
@@ -208,7 +248,12 @@ function progress(step, detail, ready, route = 0) {
   one('#metrics').textContent = detail
   const tower = selected.course === 'tidal' && route === 1
   const tip = one('#tip')
-  if (ready && tower) {
+  if (ready && flight && (route === 12 || route === 13)) steps.splice(0, steps.length, ...tourSteps)
+  if (ready && flight && route === 12) {
+    tip.textContent = '选入口，点「穿越巨构」或连飞本区。切回着陆区可继续原任务。'
+  } else if (ready && flight && route === 13) {
+    tip.textContent = '0 切换驾驶席　8 暂停或继续　U 隐藏界面　X 接管'
+  } else if (ready && tower) {
     if (!tip.firstElementChild) {
       const stops = document.createElement('span')
       stops.className = 'tower-stops'
@@ -366,6 +411,7 @@ addEventListener('message', (e) => {
       {
         type: 'flight-seat',
         key: active.pass,
+        vista: vista(),
         light: surveys.has(selected.course) ? light : 'day',
         preload: surveys.has(selected.course) && ['wide', 'max'].includes(localStorage.swLandPreload),
         maxPreload: surveys.has(selected.course) && localStorage.swLandPreload === 'max',
@@ -442,6 +488,7 @@ try {
   catalog = session.catalog
   for (const c of catalog) if (c.flight) surveys.set(c.course, c.flight)
   render()
+  cruising = !!preferred
   pick(catalog.find((c) => c.course === requested) || catalog[0])
   if (session.active) show(session.active)
   button.disabled = false

@@ -244,6 +244,8 @@ export function chaseCamera(c) {
   }
   // Keep automatic framing independent of boom clearance. A hard cut
   // starts at the new framing immediately, including a wildlife return.
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+  let framingTurn = 0
   let extra = 0,
     offset = 0,
     overhead = 0,
@@ -278,7 +280,23 @@ export function chaseCamera(c) {
       : 0
     overhead += (over - overhead) * adjust
     standoff += (park * (1 - overhead) - standoff) * adjust
-    const beta = state.yaw + look + extra * (1 - overhead)
+    // Offset the chase boom into the turn. The aircraft remains centred
+    // while the works pass behind it. A free look takes precedence.
+    const leg = Math.abs(state.circuit)
+    const subject =
+      !reduced?.matches &&
+      state.vista &&
+      leg >= 4 &&
+      leg <= 6 &&
+      c.chart?.monuments?.find((m) => m.index === state.vista)
+    const az = subject ? headingDelta(rangeBearing(a, subject.at, c.R).az, state.yaw) : 0
+    const offsetAngle = subject
+      ? Math.max(-1.56, Math.min(1.56, az)) *
+        (leg === 5 ? 0.9 : leg === 4 ? 0.49 : 0.24) *
+        (1 - smooth(Math.abs(look) / 0.18))
+      : 0
+    framingTurn += (offsetAngle - framingTurn) * (first ? 1 : 1 - Math.exp(-dt * 0.86))
+    const beta = state.yaw + look + extra * (1 - overhead) + framingTurn
     passage += ((touring || launch ? 1 : 0) - passage) * (first ? 1 : 1 - Math.exp(-dt * 1.84))
     const chase = mix(mix(angle + offset, 1.229, overhead), 0.103 - 0.6 * (state.pitch || 0), passage)
     const slope = Math.max(-1.31, Math.min(1.547, chase + tilt))

@@ -267,15 +267,28 @@ article {
   stroke: currentColor;
   fill: #183140;
 }
-#skies {
-  display: inline-flex;
+.brief-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.brief-options:has(#skies:not([hidden])) {
   margin-top: 16px;
+}
+#hero:has(#modes [data-mode=tour][aria-pressed='true']):after {
+  background:
+    linear-gradient(66deg, #030d17e8, #07111b45 36%, transparent 61%),
+    linear-gradient(0deg, #06131eee, transparent 65%, #030a114a);
+}
+:is(#skies, #modes) {
+  display: inline-flex;
   max-width: 100%;
   gap: 1px;
   background: #081620da;
   border: 1px solid #acd3de52;
 }
-#skies button {
+:is(#skies, #modes) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -297,23 +310,30 @@ article {
   fill: none;
   stroke-width: 1.35;
 }
-#skies button:hover {
+:is(#skies, #modes) button:hover {
   background: #7fccd022;
 }
-#skies button[aria-pressed='true'] {
+:is(#skies, #modes) button[aria-pressed='true'] {
   color: #a2f6f8;
   background: #245460a3;
   box-shadow: inset 0 -2px #7dd7db;
 }
-#skies button:focus-visible {
+#modes button[aria-pressed='true'] {
+  background: #8ad6de;
+  color: #051520;
+  box-shadow: none;
+}
+:is(#skies, #modes) button:focus-visible {
   outline: 2px solid white;
   outline-offset: -2px;
 }
 @media (max-width: 450px) {
-  #skies {
+  :is(#skies, #modes) {
     display: flex;
+    width: 100%;
   }
-  #skies button {
+  :is(#skies, #modes) button {
+    min-height: 42px;
     font-size: 13px;
     padding: 0 2px;
     flex: 1;
@@ -589,7 +609,12 @@ form {
     width: 28px;
   }
   #courses {
-    grid-auto-rows: 42px;
+    overflow-y: auto;
+    max-height: 92px;
+    scroll-snap-type: y mandatory;
+    scrollbar-color: #426379 transparent;
+    scrollbar-width: thin;
+    grid-auto-rows: 44px;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
   }
@@ -597,6 +622,7 @@ form {
     display: flex;
     justify-content: center;
     padding: 5px;
+    scroll-snap-align: start;
     text-align: center;
   }
   #courses button span {
@@ -626,6 +652,13 @@ form {
   }
   #hero {
     min-height: 274px;
+  }
+  #hero:has(#modes:not([hidden])) .title {
+    margin-top: 58px;
+    width: 90%;
+  }
+  .brief-options {
+    gap: 7px;
   }
   #story {
     font-size: 13px;

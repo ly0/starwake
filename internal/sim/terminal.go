@@ -12,6 +12,7 @@ type terminalFrame struct {
 	Bearing                float64        `json:"bearing"`
 	Datum                  float64        `json:"datum"`
 	Parts                  []terminalPart `json:"parts"`
+	outwork                bool
 	origin, right, up, aft axis3
 }
 
@@ -31,7 +32,7 @@ func (f *terminalFrame) add(kind string, x, y, z, w, h, d, turn, lean float64) {
 	a, b := math.Sincos(lean)
 	round := false
 	switch kind {
-	case "bell", "drum", "shaft", "dynamo", "spire", "head", "kiln", "collector", "crown":
+	case "hyperbola", "windbase", "helix", "pivot", "collectorDish", "inductor", "impeller", "wellhead", "bark", "terrace", "pump", "still", "intake", "ladle", "auger", "bore", "bin", "mirrorbase", "solar", "stem", "wheel", "fan", "bell", "drum", "shaft", "dynamo", "spire", "head", "kiln", "collector", "crown":
 		round = true
 	}
 	f.Parts = append(f.Parts, terminalPart{
@@ -125,7 +126,10 @@ func (c *descentChart) terminal() *terminalFrame {
 }
 
 func (f *terminalFrame) local(c *descentChart, at globePoint, h float64) axis3 {
-	v := at.up().mul(c.Radius + h).sub(f.origin)
+	return f.project(at.up().mul(c.Radius + h))
+}
+func (f *terminalFrame) project(pos axis3) axis3 {
+	v := pos.sub(f.origin)
 	return axis3{v.dot(f.right), v.dot(f.up) - f.Datum, v.dot(f.aft)}
 }
 
@@ -137,6 +141,9 @@ func (f *terminalFrame) world(c *descentChart, p axis3) (globePoint, float64) {
 // Sweep the clearance envelope over the entire interval, including the
 // endpoints. Pitch and bank can put a wingtip above or below the cockpit.
 func (f *terminalFrame) sweep(a, b axis3, clearance float64) float64 {
+	if f.outwork && (min(a.y, b.y) > 3900+clearance || max(a.y, b.y) < -2350-f.Datum-clearance || min(a.z, b.z) > 2300+clearance || max(a.z, b.z) < -2300-clearance || min(a.x, b.x) > 2650+clearance || max(a.x, b.x) < -2650-clearance) {
+		return 1
+	}
 	best := f.lineSweep(a, b, clearance)
 	if min(a.y, b.y) > mastTop+clearance || min(a.z, b.z) > 2540 || max(a.z, b.z) < -11200 || min(a.x, b.x) > 7140 || max(a.x, b.x) < -7140 {
 		return best
@@ -173,6 +180,11 @@ func (f *terminalFrame) sweep(a, b axis3, clearance float64) float64 {
 		// The empty corners of a circular collar can be hundreds of
 		// metres across. Keep them open on a tangent or a climbing turn.
 		if m.Round && lo <= hi {
+			ray := ray
+			if m.Lean != 0 {
+				p = axis3{x: p.dot(m.axes[0]), z: p.dot(m.axes[2])}
+				ray = axis3{x: ray.dot(m.axes[0]), z: ray.dot(m.axes[2])}
+			}
 			radius := m.Size[0]*.5 + clearance
 			g := p.x*p.x + p.z*p.z - radius*radius
 			u := ray.x*ray.x + ray.z*ray.z
@@ -199,11 +211,23 @@ func (f *terminalFrame) sweep(a, b axis3, clearance float64) float64 {
 }
 
 func (c *descentChart) terminalHit(at globePoint, h float64, to globePoint, end float64) bool {
-	f := c.terminal()
-	if f == nil {
-		return false
+	return c.obstruction(at, h, to, end) != nil
+}
+
+func (c *descentChart) obstruction(at globePoint, h float64, to globePoint, end float64) *terminalFrame {
+	if f := c.terminal(); f != nil && f.sweep(f.local(c, at, h), f.local(c, to, end), flightSpan) < 1 {
+		return f
 	}
-	return f.sweep(f.local(c, at, h), f.local(c, to, end), flightSpan) < 1
+	if len(c.Monuments) == 0 {
+		return nil
+	}
+	start, finish := at.up().mul(c.Radius+h), to.up().mul(c.Radius+end)
+	for _, m := range c.Monuments {
+		if m.sweep(m.project(start), m.project(finish), flightSpan) < 1 {
+			return &m.terminalFrame
+		}
+	}
+	return nil
 }
 
 // Never let a programmed entry or a terrain assist tunnel through a beam.
@@ -211,7 +235,7 @@ func (e *nearFlight) holdClear() {
 	e.clearOrders()
 	e.stage("air")
 	e.Tilt = 1
-	e.say("太空电梯净空不足 · 已悬停 · 先平飞离开横梁再爬升")
+	e.say("巨构净空不足 · 已悬停 · 先平飞离开横梁再爬升")
 }
 
 // Keep the existing survey and inertial controls even under a suspended
@@ -220,6 +244,13 @@ func (e *nearFlight) holdClear() {
 func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 	c := e.world
 	f := c.terminal()
+	for _, m := range c.Monuments {
+		p := m.local(c, e.At, e.Height)
+		if math.Abs(p.x) < 3450 && math.Abs(p.z) < 3150 && math.Abs(p.y) < 6500 {
+			f = &m.terminalFrame
+			break
+		}
+	}
 	if f == nil {
 		return
 	}
@@ -236,7 +267,7 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 	}
 	if u < 1.35 {
 		e.armBrake()
-		e.say("太空电梯近壁 · 已制动 · 转向或侧移绕行")
+		e.say("巨构近壁 · 已制动 · 转向或侧移绕行")
 		e.Speed, e.Side, e.VSpeed, e.GroundSpeed = 0, 0, 0, 0
 		*east, *north = 0, 0
 		return
@@ -250,7 +281,7 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 	e.VSpeed *= scale
 	if e.Auto {
 		e.armBrake()
-		e.say("前方是太空电梯承重结构 · 已解除引导")
+		e.say("前方是巨构承重结构 · 已解除引导")
 	}
 }
 
@@ -259,8 +290,8 @@ func (e *nearFlight) approachSteel(east, north *float64, low float64) {
 // from the girder and the surveyed terrain. The same leg can be braked.
 func (e *nearFlight) leaveTerminal() bool {
 	c := e.world
-	f := c.terminal()
-	if f == nil || !c.terminalHit(e.At, e.Height, e.At, floatOrbit) {
+	f := c.obstruction(e.At, e.Height, e.At, floatOrbit)
+	if f == nil {
 		return false
 	}
 	p := f.local(c, e.At, e.Height)

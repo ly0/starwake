@@ -53,7 +53,12 @@ export async function sunTrack({ chart, dusk }) {
       hillFragment +
       `
       void main(){
-        gl_FragColor=vec4(texture(hillDepth,hillUV*.5+.5),1.,sunOnSlope(1.),1.);
+        // The terrain occupies the first square. The upper square, when
+        // present, stores the independent long-range district shadows.
+        ivec2 size=textureSize(hillDepth,0);
+        vec3 probe=hillUV*.5+.5;
+        probe.y*=float(size.x)/float(size.y);
+        gl_FragColor=vec4(texture(hillDepth,probe),1.,sunOnSlope(1.),1.);
       }`,
   })
   const scene = new T.Scene(),

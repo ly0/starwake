@@ -3545,3 +3545,28 @@
   border-color: #419c9e;
 }
 .ct-ring-card .ct-pads { flex-wrap:wrap; }
+
+.ct-deed-chooser {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 5px;
+  margin-block: 10px;
+}
+.ct-deed-chooser .btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  padding: 7px;
+  white-space: normal;
+}
+.ct-deed-chooser .btn small,
+.ct-deed-order small {
+  display: block;
+  color: #90adbf;
+  margin-top: 2px;
+}
+.ct-deed-order {
+  padding: 9px 0;
+  border-top: 1px solid #7396ab30;
+}

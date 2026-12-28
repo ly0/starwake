@@ -507,6 +507,9 @@ func (t *workTx) plan() string {
 		}
 		return t.bayPlan()
 	}
+	if r.Action == "monument" {
+		return t.monumentOrder()
+	}
 	if r.Action == "plantBuild" || r.Action == "plantSwitch" || r.Action == "plantSend" {
 		return t.plantOrder()
 	}

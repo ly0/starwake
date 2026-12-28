@@ -3,7 +3,7 @@
 // changing the heading never slides the steam across the opening.
 import * as T from 'three'
 
-function turbulence() {
+export function turbulence() {
   const size = 48,
     v = new Uint8Array(size ** 3)
   let seed = 3774

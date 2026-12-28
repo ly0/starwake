@@ -59,7 +59,7 @@ export function placard(g, w, h, point, pad, status, busy = [], top = 0, bottom 
   if (!point) return
   const [x, y] = point
   if (x < 0 || x > w || y < 0 || y > h || w < 64 || h < 56) return
-  const color = ['精炼中','采运中','备料中'].includes(status) ? '#7df1ce' : '#ffd189'
+  const color = ['精炼中', '采运中', '备料中', '已复工', '运转中'].includes(status) ? '#7df1ce' : '#ffd189'
   g.save()
   g.font = '600 12px system-ui'
   const tx = facility?.name || plantLabel(pad, status)

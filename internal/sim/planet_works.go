@@ -24,20 +24,21 @@ var bayPrice = [bayCount]int{4500, 2200, 7500, 4000, 2500}
 var bayWatt = [bayCount]int{7, 3, 10, 0, 2}
 
 type surfaceWorks struct {
-	Raw    int           `json:"raw"`
-	Site   surfacePoint  `json:"site"`
-	Levels [bayCount]int `json:"levels"`
-	Last   int64         `json:"last"`
-	Paused bool          `json:"paused,omitempty"`
-	Pit    int           `json:"pit"`    // unshipped raw material
-	Feed   int           `json:"feed"`   // raw material at the works
-	Stock  int           `json:"stock"`  // output physically on the ground
-	Batch  int           `json:"batch"`  // units being refined, already paid for
-	Cycles int           `json:"cycles"` // ticks left in this batch
-	Mined  int64         `json:"mined"`
-	Made   int64         `json:"made"`
-	Sent   int64         `json:"sent"`
-	First  int64         `json:"first,omitempty"`
+	Projects [3]monumentJob `json:"projects,omitzero"`
+	Raw      int            `json:"raw"`
+	Site     surfacePoint   `json:"site"`
+	Levels   [bayCount]int  `json:"levels"`
+	Last     int64          `json:"last"`
+	Paused   bool           `json:"paused,omitempty"`
+	Pit      int            `json:"pit"`    // unshipped raw material
+	Feed     int            `json:"feed"`   // raw material at the works
+	Stock    int            `json:"stock"`  // output physically on the ground
+	Batch    int            `json:"batch"`  // units being refined, already paid for
+	Cycles   int            `json:"cycles"` // ticks left in this batch
+	Mined    int64          `json:"mined"`
+	Made     int64          `json:"made"`
+	Sent     int64          `json:"sent"`
+	First    int64          `json:"first,omitempty"`
 }
 
 type flowSpec struct {
@@ -87,6 +88,11 @@ func (m surfaceWorks) spec(realm, planet int, at surfacePoint) flowSpec {
 	v.PitLimit = 4 * v.Dose * a[drillBay]
 	v.FeedLimit = 2 * v.Dose * a[beltBay]
 	v.StoreLimit = 120 * a[storeBay]
+	for _, p := range m.Projects {
+		if p.Ready <= m.Last {
+			p.enhance(&v)
+		}
+	}
 	return v
 }
 
@@ -114,11 +120,43 @@ func (m surfaceWorks) valid(realm, planet int, at surfacePoint, s *landingStatio
 }
 func (m surfaceWorks) powered(v flowSpec) bool { return !m.Paused && v.Power >= v.Watt }
 
+func (m surfaceWorks) settle(v flowSpec, now int64) surfaceWorks {
+	line, _ := m.flowAt(v, now)
+	return line
+}
+
+// Settle against the old capacity up to (but excluding) the first shift
+// after handover. This also wakes a full warehouse after an offline refit.
+func (m surfaceWorks) flowAt(v flowSpec, now int64) (surfaceWorks, flowSpec) {
+	for {
+		next := now + 1
+		for _, p := range m.Projects {
+			if p.Ready > m.Last && p.Ready < next {
+				next = p.Ready
+			}
+		}
+		if next > now {
+			return m.shifts(v, now), v
+		}
+		m = m.shifts(v, next-1)
+		tick := m.Last + shiftTick
+		if tick > now {
+			return m, v
+		}
+		for _, p := range m.Projects {
+			if p.Ready > m.Last && p.Ready <= tick {
+				p.enhance(&v)
+			}
+		}
+		m = m.shifts(v, tick)
+	}
+}
+
 // A shift works downstream to upstream. If an input or output bin fills,
 // only the corresponding leg backs up. Material is never thrown away.
-// With no automatic exports there are at most 360 available output slots.
+// With no automatic exports there are at most 540 available output slots.
 // Even after years offline the loop reaches a fixed point without scanning every idle second.
-func (m surfaceWorks) settle(v flowSpec, now int64) surfaceWorks {
+func (m surfaceWorks) shifts(v flowSpec, now int64) surfaceWorks {
 	n := max(int64(0), now-m.Last) / shiftTick
 	if n == 0 {
 		return m
@@ -211,6 +249,8 @@ var worksRoofs = [3][4]float64{
 	{-29.48, 86.30, 11.2, 10.4},
 }
 
+const millPowered = 1 << 13
+
 func (m *surfaceWorks) skyline(c *descentChart, i int, now int64) uint16 {
 	if m == nil {
 		return 0
@@ -219,10 +259,9 @@ func (m *surfaceWorks) skyline(c *descentChart, i int, now int64) uint16 {
 	for j, n := range m.Levels {
 		code |= uint16(n) << (2 * j)
 	}
-	v := m.spec(c.Realm, c.Body, siteGrid(c.Sites[i]))
-	if m.powered(v) {
-		live := m.settle(v, now)
-		code |= 1 << 13
+	live, v := m.flowAt(m.spec(c.Realm, c.Body, siteGrid(c.Sites[i])), now)
+	if live.powered(v) {
+		code |= millPowered
 		if live.Pit < v.PitLimit {
 			code |= 1 << 10
 		}

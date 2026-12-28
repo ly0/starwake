@@ -779,6 +779,16 @@
    "title": "相隔 39.71 AU 看同一颗星",
    "w": 1920
   },
+  "docs/monuments-511.mp4": {
+   "bytes": 1703398439,
+   "duration": 183,
+   "file": "monuments-511.mp4",
+   "h": 1944,
+   "release": "v0.511.0",
+   "sha256": "afd65a257726a396fab7cf7f11648a341c8bcf8054f9484efb82187ffc21f770",
+   "title": "穿越行星工业带",
+   "w": 3456
+  },
   "docs/moonlight.mp4": {
    "bytes": 29030334,
    "duration": 53.81,

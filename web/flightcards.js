@@ -1,4 +1,5 @@
 import { directory, atBuilding, siteLabel } from './fieldnames.js'
+import { gateAt, plotName, monumentState } from './monumentnames.js'
 import { plantAt, visibleProcess } from './factorymark.js'
 import { district, padCode } from './landingnames.js'
 export { district, districts, padCode } from './landingnames.js'
@@ -108,6 +109,8 @@ export const count = (value = 0) => {
 }
 export function label(plan, k, mark) {
   if (k === 20) {
+    const gate = gateAt(plan.chart,mark)
+    if (gate) return gate.name + "入口"
     const site=atBuilding(plan.chart,mark)
     if (site) return siteLabel(site)
     const fixed = coastMark(plan.chart, mark)
@@ -225,10 +228,18 @@ export function boardList(plan, s, filter = 'map') {
     ${icon(glyph(k), 19)}<span><b>${esc(label(plan, k, s.mark))}</b><small>${badge(k)}　${works}${note}</small></span>${done ? icon('check', 16) : fixed ? '<em>' + range(plan.chart.sites[k].h) + '</em>' : icon('right', 12)}</button>`
   }).join('')
 }
-export function embark(plan, k) {
+export function embark(plan, k, vista = 0) {
   const c = plan.chart
   const solid = available(plan, 0)
-  const pads = k < 3 && solid
+  const sites = c.monuments || []
+  const selected = sites.find((m) => m.index === vista)
+  const cluster = selected ? sites.filter((m) => Math.floor((m.index - 1) / 3) === k).length : 0
+  const series = cluster > 1 ? action('series', '连飞 ' + cluster + ' 座', 'route') : ''
+  const pads = k < 3 && solid && !selected
+  const visits = selected && sites.map(m =>
+    `<button type="button" data-air="site-${m.index}" class="da-way" aria-current="${m === selected}">
+      ${icon('lift',19)}<span><b>${esc(m.name)}</b><small>${plotName(m)}　${monumentState(m)}</small></span>
+      <em>${position(m.at,2)}</em></button>`).join('')
   const lots=directory(c)
   const fields=k>=20 && k<20+lots.length
   const entries=fields && lots.map((a,i)=>
@@ -238,13 +249,15 @@ export function embark(plan, k) {
       <em>${range(a.h)}</em></button>`).join('')
   const title = solid ? '本地登陆舰' : '轨道勘测舰'
   const hover = { log: plan.log, target: k, at: c.home }
-  return `<section class="da-docket"><div class="da-deckid"><small>${title}　/　S P – 2 6</small><h2>${vesselName}</h2><span>聚变矢量推进　·　32 m　·　不携带舰载武器</span></div>
+  return `<section class="da-docket${selected ? ' da-tour' : ''}"><div class="da-deckid"><small>${title}　/　S P – 2 6</small><h2>${vesselName}</h2><span>聚变矢量推进　·　32 m　·　不携带舰载武器</span></div>
  <dl class="da-spec">${pair('天体半径', range(c.radius))}${pair('停泊轨道', '240 km')}${pair('重力', (c.gravity / 9.81).toFixed(2) + ' g')}${pair('大气密度', c.air ? c.air.toFixed(2) + ' 倍标准' : '真空')}</dl>
- <div class="da-tabs${lots.length ? ' da-has-lots' : ''}">${solid ? `<button data-air="ports" aria-current="${pads}">${c.ports ? '勘察区' : '着陆区'}　03</button>` : ''}
- <button data-air="signals" aria-current="${!pads && !fields}">轨道信号　05</button>
+ <div class="da-tabs${lots.length || sites.length ? ' da-has-lots' : ''}">${solid ? `<button data-air="ports" aria-current="${pads}">${c.ports ? '勘察区' : '着陆区'}　03</button>` : ''}
+ <button data-air="signals" aria-current="${!pads && !fields && !selected}">轨道信号　05</button>
+ ${sites.length ? `<button data-air="monuments" aria-current="${!!selected}">巨构　${sites.length}</button>` : ''}
  ${lots.length ? '<button data-air="facilities" aria-current="'+fields+'">设施　'+lots.length+'</button>':''}</div>
  ${!solid ? '<p class="da-info">没有连续固体地表。选信号后点「前往信号」，停稳按 C 扫描。' + (hasCloudSea(plan.chart) ? '按 B 打开镜头，F3 寻找风眼。' : '') + '返舰时交接遥测。</p>' : ''}
- <div class="da-ports${fields?' da-lots':''}">${fields?entries:boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ <div class="da-ports${fields || selected?' da-lots':''}">${selected?visits:fields?entries:boardList(plan, hover, pads ? 'ports' : 'signals')}</div>
+ ${selected ? '<p class="da-approach-note"><b>低空穿越</b> '+(series?'单座往返，或连飞本区多座。':'绕行并穿回，返回勘察区。')+'<kbd>0</kbd> 驾驶席　<kbd>8</kbd> 暂停　<kbd>X</kbd> 接管</p>' : ''}
  ${fields ? '<p class="da-approach-note"><b>设施上空</b> 引导至上空悬停后按 <kbd>7</kbd> 观察。野外着陆请另选空地。</p>':''}
  ${pads ? '<p class="da-approach-note">' + (
     !hasLanding(c, k) ? '<b>野外勘察</b> 无地勤服务。找平地悬停，按 <kbd>F</kbd> 着陆。'
@@ -258,7 +271,7 @@ export function embark(plan, k) {
       ? '野外勘察无需许可。母舰仍在射程内，锁定时请接管母舰并跃迁离场。'
       : '受击时自动切回母舰。本地遥控舰免费借用，返舰即归还，不会加入机库。'}</p></div></div>
  ${plan.held ? `<div class="da-warning">${esc(plan.held)}</div>` : ''}
- <div class="da-pair">${action('manual', '自由飞行', 'orbit')}${action('launch', fields ? '飞往设施' : pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
+ <div class="da-pair${series ? ' da-series' : ''}">${action('manual', '自由飞行', 'orbit')}${series}${action('launch', selected ? '穿越巨构' : fields ? '飞往设施' : pads ? '引导进近' : '前往信号', 'send', '', 'da-accent')}</div>
  </section>`
 }
 

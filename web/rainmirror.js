@@ -2,7 +2,7 @@
 // apron. The original sensor still determines the final pixel footprint.
 import * as T from 'three'
 import { fieldPrograms } from './fieldprograms.js'
-export function apronLens() {
+export function apronLens({ radius = 124, distance = 316, ceiling = 191, offset = 4.4 } = {}) {
   const n = new T.Vector3(),
     base = new T.Vector3(),
     up = new T.Vector3()
@@ -21,20 +21,20 @@ export function apronLens() {
     volume.setFromProjectionMatrix(worldToClip)
     for (const side of volume.planes) {
       const tilt = n.dot(side.normal)
-      const extent = 124 * Math.sqrt(Math.max(0, 1 - tilt * tilt)) + 2
+      const extent = radius * Math.sqrt(Math.max(0, 1 - tilt * tilt)) + 2
       if (side.distanceToPoint(base) < -extent) return false
     }
     return true
   }
   function aim(camera, deck, axes) {
     n.setFromMatrixColumn(axes, 1).normalize()
-    base.copy(deck).addScaledVector(n, -4.4)
+    base.copy(deck).addScaledVector(n, -offset)
     plane.setFromNormalAndCoplanarPoint(n, base)
     const height = plane.distanceToPoint(camera.position)
     if (!(
       height > 0.09 &&
-      height < 191 &&
-      base.distanceToSquared(camera.position) < 316 * 316 &&
+      height < ceiling &&
+      base.distanceToSquared(camera.position) < distance * distance &&
       inFrame(camera)
     ))
       return false

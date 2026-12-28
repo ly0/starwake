@@ -36,6 +36,7 @@ import {
 const { PI, min, max, cos, sin, round, hypot, abs } = Math
 const tone = (k) =>
   k < 3 ? '#86e8fe' : k < 8 ? '#d7bbff' : k < 13 ? '#ffc174' : k < 19 ? '#93f3bd' : '#a5ebf9'
+const tourNames = ['', '接近入口', '入廊', '出廊', '外侧爬升', '高空环绕', '转弯下降', '反向穿越', '返回勘察区', '转场']
 const circuitNames = ['','出港货桥','主塔底部','精炼塔','环内通道','吊升塔顶','外侧下降','远侧货桥','返港']
 const trackable = (q) => q.phase === 'air' || q.phase === 'ground' || q.phase === 'orbit'
 
@@ -437,7 +438,13 @@ export function landingHUD(box, plan) {
     const show = !!s.circuit || near
     if (circuit.hidden === show) circuit.hidden = !show
     if (!show) return
-    const leg = circuitNames[abs(s.circuit || 0)]
+    const step = s.series?.length ? s.series.indexOf(s.vista) + 1 + '/' + s.series.length + ' ' : ''
+    const leg = s.vista
+      ? step +
+        (c.monuments?.find((m) => m.index === s.vista)?.name || '巨构') +
+        ' · ' +
+        tourNames[abs(s.circuit)]
+      : circuitNames[abs(s.circuit || 0)]
     const title = s.circuit < 0 ? '继续巡航' : s.circuit > 0 ? '暂停巡航' : '绕港巡航'
     const b = circuit.querySelector('b')
     const note = circuit.lastElementChild
@@ -746,10 +753,20 @@ export function landingHUD(box, plan) {
     bar('.da-band', abs(s.throttle))
     bar('.da-heat', s.heat / 100)
     $('.da-heat').classList.toggle('hot', s.hot || s.heat > 84)
-    put('label', s.recall ? '归还登陆舰' : label(plan, s.target, s.mark))
+    const entry = s.vista && !s.circuit && plan.chart.monuments?.find((m) => m.index === s.vista)
+    put('label', s.recall ? '归还登陆舰' : entry ? entry.name : label(plan, s.target, s.mark))
     put('distance', s.recall ? '' : range(s.distance))
     const outlook = s.target === 20 && !s.recall && overlookAt(plan.chart, s.mark)
-    put('type', s.recall ? '母舰会合' : outlook ? '观景航点' : badge(s.target) + '　' + approachName(plan, s.target))
+    put(
+      'type',
+      s.recall
+        ? '母舰会合'
+        : entry
+          ? '穿越入口'
+          : outlook
+            ? '观景航点'
+            : (s.tourLeft ? '返回 ' : '') + badge(s.target) + '　' + approachName(plan, s.target),
+    )
     put(
       'bearing',
       s.recall
@@ -780,10 +797,27 @@ export function landingHUD(box, plan) {
         : range(s.range) + ' · 可扫描'
     put('capacity', sensor ? hint : '航段结束后恢复')
     nodes.get('capacity').classList.toggle('can-read', sensor && !s.err)
-    put('guidance', s.circuit ? (s.circuit < 0 ? '巡航暂停' : '绕港巡航') : park ? '已着陆' : s.auto ? '航线引导' : '手动驾驶')
+    put(
+      'guidance',
+      s.circuit
+        ? s.circuit < 0
+          ? '巡航暂停'
+          : s.series?.length
+            ? '本区连飞'
+            : s.vista
+              ? '巨构穿越'
+              : '绕港巡航'
+        : park
+          ? '已着陆'
+          : s.auto
+            ? '航线引导'
+            : '手动驾驶',
+    )
+    // The landing radio still checks F, but an altitude warning here
+    // would ask pilots to descend into the machinery during a fly-through.
     put(
       'landing',
-      low
+      s.tourLeft ? '航线剩余 ' + range(s.tourLeft) : low
         ? park
           ? s.surface.site >= 0
             ? label(plan, s.surface.site) + ' · 起飞就绪'
@@ -801,7 +835,7 @@ export function landingHUD(box, plan) {
               ? '引导已接通'
               : '',
     )
-    nodes.get('landing').classList.toggle('can-land', !s.risk && low)
+    nodes.get('landing').classList.toggle('can-land', !s.risk && low && !s.tourLeft)
     // The radio retains a brake acknowledgement for 24 ticks. Drop it
     // as soon as this frame shows thrust in either direction, even if
     // the pilot begins accelerating again before the message expires.

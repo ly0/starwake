@@ -63,9 +63,7 @@ func (t *workTx) worksRead(r *districtRead, d *planetDistrict, x *stead, realm, 
 				r.Works[i] = w
 				continue
 			}
-			m = *line
-			w.Flow = m.spec(realm, planet, point)
-			m = m.settle(w.Flow, t.now)
+			m, w.Flow = line.flowAt(line.spec(realm, planet, point), t.now)
 			w.Status = m.condition(w.Flow)
 		} else {
 			if !t.surveyRange(realm) {
