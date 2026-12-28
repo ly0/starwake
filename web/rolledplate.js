@@ -2,6 +2,9 @@ import * as T from 'three'
 import { task, texture, cabin, street, lanes, label, ensureStock } from './casttextures.js'
 export { plateStock } from './casttextures.js'
 import { stone } from './geology.js'
+import { lampBanks } from './lampbanks.js'
+import { stationStock, prepareOrbital } from './surfacestock.js'
+import { claddingTools, stationLayer, reflectance } from './stationfinish.js'
 import { plateStream } from './castings.js'
 import { objectScale } from './proportions.js'
 import { stationDesignCount } from './harbours.js'
@@ -11,6 +14,7 @@ import { stationDesignCount } from './harbours.js'
 // on the negative U axis keeps metal cladding separate under repetition.
 export function wallCoordinates(geometry, scale) {
   const { uv, position } = geometry.attributes
+  const up = new Int8Array(position.count * 2)
   const length = (i, j) =>
     Math.hypot(
       position.getX(i) - position.getX(j),
@@ -38,13 +42,23 @@ export function wallCoordinates(geometry, scale) {
     uv.setXY(i + 1, u + width, top-height)
     uv.setXY(i + 2, u + width, top)
     uv.setXY(i + 3, u, top)
+    // Take the steeper normalised edge as the local up direction. The
+    // other edge runs along the deck, even across a mirrored UV island.
+    const x = (position.getY(i + 1) - position.getY(i)) / Math.max(0.000001, width)
+    const y = (position.getY(i + 3) - position.getY(i)) / Math.max(0.000001, height)
+    const turn = Math.abs(x) > Math.abs(y)
+    const direction = (turn ? x : y) < 0 ? -1 : 1
+    for (let j = 0; j < 4; j++) up[2 * (i + j) + (turn ? 0 : 1)] = direction
   }
+  geometry.setAttribute('swAxis', new T.BufferAttribute(up, 2))
 }
 let precinct, blocks
-export function foundry(group, mesh, key) {
+export function foundry(group, mesh, key, inlay, signs) {
   if (typeof document === 'undefined' || !key) return
   if (key==='port2')mesh.material.defines.SW_BEDROCK=1
   ensureStock()
+  const scale = objectScale({ kind: key.startsWith('port') ? 'station' : 'gate' }, Number(key.slice(4)))
+  if (inlay) lampBanks(inlay, signs, scale)
   if (!blocks) {
     blocks = new Promise((resolve) => {
       precinct = new T.TextureLoader().load(
@@ -58,17 +72,19 @@ export function foundry(group, mesh, key) {
       precinct.name = 'Industrial decks and service corridors, 8 m'
     })
   }
-  applyFixture(group, mesh, key)
+  applyFixture(group, mesh, key, scale)
 }
-function applyFixture(group, mesh, key) {
-  const scale = objectScale({ kind: key.startsWith('port') ? 'station' : 'gate' }, Number(key.slice(4)))
+function applyFixture(group, mesh, key, scale) {
   wallCoordinates(mesh.geometry, scale)
   const mat = mesh.material
   mat.emissiveMap = cabin
   mat.normalMap = texture
   mat.roughnessMap = label
-  mat.customProgramCacheKey = () => 'SWRigid5'
+  const port = key.startsWith('port')
+  mat.customProgramCacheKey = () => 'SWRigid6'
   const state = {
+    insulation: stationStock(mat, port),
+    pier: { value: port ? (Number(key.slice(4)) + 0.5) / 29 : 1 },
     plate: { value: 0 },
     baked: { value: 0 },
     district: { value: 0 },
@@ -101,6 +117,7 @@ function applyFixture(group, mesh, key) {
 // A successful load can make a plate available well before its first
 // visible draw. Let the current renderer stagger the GPU uploads.
 export function preparePlates(queue) {
+  prepareOrbital(queue)
   if (!task) return
   task.then((ok) => ok && queue(texture))
   street.then((ok) => ok && queue(cabin))
@@ -109,7 +126,8 @@ export function preparePlates(queue) {
 }
 const params = new WeakMap()
 const surface = `
-varying vec2 leafUV,leafSpan,leafShade;
+varying vec2 leafUV,leafSpan;
+varying vec4 leafShade;
 varying float facingGlass, coating;
 varying vec2 swCourse;
 #ifdef SW_BEDROCK
@@ -124,7 +142,8 @@ const vertex = `
   int tip=gl_VertexID&3;
   leafUV=vec2(tip==1||tip==2?1.:0.,tip>1?1.:0.);
   leafSpan=exp2(vec2(mod(swPress.y,256.),swPress.z)/16.-4.);
-  leafShade=vec2(floor(swPress.x/256.),mod(swPress.x,256.))/255.;
+  leafShade.zw=swAxis;
+  leafShade.xy=vec2(floor(swPress.x/256.),mod(swPress.x,256.))/255.;
   vec4 codes=mod(floor(floor(swPress.y/256.)/vec4(1.,4.,16.,64.)),4.);
   easedEdges=mix(vec4(0.),vec4(-.48),step(.5,codes))
     +1.01*step(1.5,codes)+.41*step(2.5,codes);
@@ -178,7 +197,7 @@ const fragment = `
   vec4 slope=easedEdges*weight*(1.-smoothstep(vec4(0.),vec4(width*1.64)+fp*.55,dist));
   vec2 chamfer=vec2(slope.y-slope.w,slope.z-slope.x);
   float polish=length(chamfer)*pressedSurface;
-  float shelter=mix(1.,.31+.69*sqrt(max(0.,dot(leafShade,vec2(.65,.35)))),pressedSurface);
+  float shelter=mix(1.,.31+.69*sqrt(max(0.,dot(leafShade.xy,vec2(.65,.35)))),pressedSurface);
   vec4 plateInfo=texture2D(normalMap,vNormalMapUv*2.);
   vec4 stripe=texture2D(roughnessMap,vRoughnessMapUv*2.);
   vec4 cabins=texture2D(emissiveMap,vEmissiveMapUv);
@@ -250,6 +269,8 @@ export function press(shader, material) {
   const state = params.get(material)
   if (!state) return
   if(material.defines.SW_BEDROCK)shader.uniforms.igneous={value:stone}
+  Object.assign(shader.uniforms, state.insulation)
+  shader.uniforms.swPier = state.pier
   shader.uniforms.pressedSurface = state.baked
   shader.uniforms.pressedAtlas = state.plate
   shader.uniforms.pressedDistrict = state.district
@@ -258,19 +279,20 @@ export function press(shader, material) {
   shader.uniforms.precinctAtlas = { value: precinct }
   shader.vertexShader =
     surface +
-    'attribute vec3 swPress; attribute vec3 swCoat;\n' +
+    'attribute vec2 swAxis; attribute vec3 swPress; attribute vec3 swCoat;\n' +
     shader.vertexShader.replace('#include <project_vertex>', vertex + '\n#include <project_vertex>')
   shader.fragmentShader =
-    surface +
+    claddingTools + surface +
     'uniform float pressedSurface,pressedAtlas,pressedDistrict,pressedTrim,pressedBlocks;\n' +
     'uniform sampler2D precinctAtlas;\n' +
     shader.fragmentShader
       .replace(
         '#include <roughnessmap_fragment>',
-        fragment +
+        fragment + stationLayer +
           `
    float roughnessFactor=clamp(roughness+.101-.19*exposed-.23*polish-.163*glass,.176,.76);
    roughnessFactor=mix(roughnessFactor,.36-.091*porcelain-.13*gilding+.021*exposed+.127*slit+.143*join+.382*shadowWell,formed);
+   roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+.047+blanket.rough*.71,.297,.818),serviceWeight);
    roughnessFactor=mix(roughnessFactor,.186+.034*tone.x*resolve+.37*transom,conservatory);
    #ifdef SW_BEDROCK
      roughnessFactor=mix(roughnessFactor,clamp(.86-.19*scree-.24*vein,.5,1.),rock);
@@ -281,6 +303,7 @@ export function press(shader, material) {
         '#include <metalnessmap_fragment>',
         `float metalnessFactor=clamp(metalness+.246*exposed+.21*polish+.14*glass,.142,.89);
    metalnessFactor=mix(metalnessFactor,.38-.246*porcelain+.31*gilding-.231*shadowWell,formed);
+   metalnessFactor=clamp(metalnessFactor+serviceWeight*(.236*blanket.foil-.156*blanket.well),.06,.89);
    #ifdef SW_BEDROCK
      metalnessFactor=mix(metalnessFactor,.031+.34*vein,rock);
    #endif
@@ -292,7 +315,7 @@ export function press(shader, material) {
    vec2 detail=(plateInfo.xy-vec2(128./255.))*1.9*pressedAtlas*(1.-deck*.54);
    vec2 recess=formed*(trough*sign(here-.5)*.33*resolve);
    vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface*(1.-.84*formed)+detail*(1.-formed*.93)+bevel+recess,1.));
-   normal=normalize(mapped);
+   normal=hullGradient(normalize(mapped),-vViewPosition,vec3(zoneUV,0.),emboss);
    #ifdef SW_BEDROCK
      vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
      vec3 ux=cross(sy,normal),uy=cross(normal,sx);
@@ -311,6 +334,9 @@ export function press(shader, material) {
    totalEmissiveRadiance+=conservatory*(1.-transom)*cleanPaint*(.63+.41*wells.r);
    totalEmissiveRadiance+=coverage*mix(.44,1.,deck)*
      (vec3(2.31,1.09,.37)*block.g+vec3(.71,1.63,2.46)*block.b);
+   totalEmissiveRadiance*=1.-shutOld;
+   totalEmissiveRadiance*=1.-.349*serviceWeight;
+   totalEmissiveRadiance+=bulbs;
    #ifdef SW_BEDROCK
      totalEmissiveRadiance*=1.-rock;
    #endif
@@ -332,5 +358,6 @@ export function press(shader, material) {
          *vec3(.4,.72,.81)*(1.-.88*transom);
     reflectedLight.indirectDiffuse+=cleanPaint*shelter*(porcelain*.071+gilding*.036);`,
       )
+      .replace('if(levels.y>levels.x){', reflectance + 'if(levels.y>levels.x){')
       .replace('float yardShadow=eclipseAt', 'yardAmbient=shelter;\nfloat yardShadow=eclipseAt')
 }

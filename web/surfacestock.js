@@ -14,7 +14,8 @@ const blanket = [
   new URL('./media/yards/shielding.webp', import.meta.url),
   new URL('./media/yards/belly.webp', import.meta.url),
 ]
-let shared, workings, flying
+const quarters = [new URL('./media/yards/quarters.webp', import.meta.url)]
+let shared, workings, flying, inhabited
 
 function openStock(urls) {
   const flags = new T.Vector3()
@@ -35,6 +36,8 @@ function openStock(urls) {
       swFinish: { value: flags },
     }
   else if (urls === tower) batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
+  else if (urls === quarters)
+    batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
     urls.map(async (url, i) => {
@@ -78,6 +81,7 @@ function retain(material, batch) {
     if (shared === batch) shared = undefined
     if (workings === batch) workings = undefined
     if (flying === batch) flying = undefined
+    if (inhabited === batch) inhabited = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -109,6 +113,23 @@ export function orbitalStock(material, active = true) {
   const set = retain(material, (flying ??= openStock(blanket)))
   material.userData.ready = set.ready
   return set.uniforms
+}
+
+export function stationStock(material, occupied) {
+  const outside = orbitalStock(material)
+  if (!occupied) return { ...outside, swQuarters: { value: null }, swCabins: { value: new T.Vector3() } }
+  const rooms = retain(material, (inhabited ??= openStock(quarters)))
+  material.userData.ready = Promise.all([material.userData.ready, rooms.ready]).then((rows) => rows.flat())
+  return { ...outside, ...rooms.uniforms }
+}
+
+// The orbit renderer already has a budgeted upload queue. Do not force
+// an upload after the last structure has left that renderer.
+export function prepareOrbital(queue) {
+  for (const set of [flying, inhabited])
+    set?.ready.then((maps) => {
+      if (set.users) for (const [i, ok] of maps.entries()) if (ok) queue(set.sheets[i])
+    })
 }
 
 export const reliefPrint = `

@@ -94,6 +94,9 @@ await game(
       assert.match(await control.innerText(), /离港/)
       assert.match(await panel.locator('.ps-pay').innerText(), /900 CR/)
       await stage('map')
+      // Capturing stills takes less time than playing the voyage. Respect
+      // the same berth handover clock as the normal departures panel.
+      await wait(() => messages.self.docked && !messages.self.portClock?.hold)
       await action('psUndock')
       await idle(0)
       await still('base', 1660)

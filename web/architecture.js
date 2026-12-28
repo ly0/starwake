@@ -432,9 +432,9 @@ export function yard(seedValue) {
     )
     assembly.scale.setScalar(0.001)
     const shell = metal.finish(loading, key)
-    foundry(group, shell, key)
-    const inlay=light.finish()
-    markPort(group,inlay,light.boards,name)
+    const inlay = light.finish()
+    foundry(group, shell, key, inlay, light.boards)
+    markPort(group, inlay, light.boards, name)
     assembly.add(shell, inlay, glow)
     group.add(assembly)
     group.userData.animate = (time, power = 0) => {

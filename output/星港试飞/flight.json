@@ -1,7 +1,7 @@
 {
- "ver": "0.482.0",
- "source": "701a76c146453a496a4810a9974b0d8d6aec1466ad41b61a20118817570ccd4c",
- "stock": "9a2540b607afc8f75e2ee4783aec75a301b9d079999a93e19b6b3f5d1d9b1ee3",
+ "ver": "0.483.0",
+ "source": "33e5e07be82b7f57b5fd49ccf8349eef6240d4d9fd23b2b5f296ff0e2767a04e",
+ "stock": "1f1bd63245221b665f73fdf18b75aec33126547887dbcc587cd3e64b1b251a28",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
   "web/scene.js": "9f390c4b9a044b4fc6c2865aba69745fa8c92eaa72f8237f60ebf047a2c99b23",
@@ -16,7 +16,7 @@
   "web/stationpass.js": "32f7015598a5c5939378ed6fbba5770fb93de0bf9a2d5618d8e220c13d011f0d",
   "web/directory.js": "9a7a0366acc7729f8e4f1a1d526c22f90db5049ae53f15df701eb5c49c3fd7ff",
   "web/stream.js": "5f090df0ba294e41535659f1c1fe957aba29f792d0c8da5aa6aa72a965f1db15",
-  "web/architecture.js": "a8cb87808ff4363056876fb76ad85bb1ed83e5f375bebccecde4b0ac30129d23",
+  "web/architecture.js": "0819b600faeead531ceb5bc4171acbe90c45b36e66a258fef49e2a544ee721c6",
   "internal/sim/station_gauge.go": "a0dbeb0ff0b229187d41df9555c5e636b215bb301f0fddf29f4c2966f645d579",
   "internal/sim/solids.bin": "dd1b2f37be8b5b67b299f083072cd6910faf1b7ea60ccf4e34a8ee65e60b9ccd",
   "web/media/yards/port2.bin": "e4942e5cdb25b952aa478ebc3088d21c02e466a4ff9e800e6943ea8b976ba6f6",
@@ -39,7 +39,7 @@
   "web/satelliteworks.js": "d55f9f869e2b569354be72e9dce81c5a8e5311811ec170158cfb705694ffd834",
   "web/industrialports.js": "5a802e00a2a02ea535aad42ae355dc4f001cb0719c1641ab1eb67789629f9426",
   "web/dockmouth.js": "0d2fc6e647049c382fa7085a94e291e906bb3879a76ab1d3a94c0602b8211057",
-  "web/rolledplate.js": "4bf10115a38424c09a0483d74719e28b3a62e0dc5c07daaccbd123db4eb704c1",
+  "web/rolledplate.js": "8be7ce7e9a930bed728a4c3bd501332798baf939ce02e6587c12e8ed4e5abe73",
   "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5",
   "web/armouredports.js": "e3991a50f812b08d51e9e750f3f297bd350a25ad05357d77c9e3e1d48b9ac7f8",
   "web/cladding.js": "fd576cf15438002da10d09afac7350651caa9183ec99ed6fed235db605939744",
@@ -454,7 +454,7 @@
   },
   {
    "key": "live",
-   "server": "9a2540b607afc8f75e2ee4783aec75a301b9d079999a93e19b6b3f5d1d9b1ee3"
+   "server": "1f1bd63245221b665f73fdf18b75aec33126547887dbcc587cd3e64b1b251a28"
   },
   {
    "key": "model2",
