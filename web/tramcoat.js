@@ -2,6 +2,7 @@
 // for the rolled pressure vessels. Dirt accumulates below the stiffeners
 // and on the uphill edge of a pan. Avoid decorative seams on the glass.
 import * as T from 'three'
+import { fadeSunShadow } from './shadowfade.js'
 import { reliefPrint, tramStock } from './surfacestock.js'
 import { portHaze } from './foundrypaint.js'
 import { shadePrint } from './yardshade.js'
@@ -287,6 +288,7 @@ export function tramCoat(shared, openings) {
         )
         .replace('#include <opaque_fragment>', light + '\n#include <opaque_fragment>')
         .replace('#include <fog_fragment>', portHaze)
+    fadeSunShadow(s)
   }
   return mat
 }

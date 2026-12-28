@@ -117,7 +117,7 @@ export function freightLens(cars, plan) {
   const frame = new T.Matrix4()
   let eye = 0,
     begin = 0
-  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet) {
+  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet, shadowFocus) {
     if (!mode) {
       eye = 0
       return
@@ -148,6 +148,9 @@ export function freightLens(cars, plan) {
         target.set(x + 3, -5, centre)
       }
     }
+    // Keep the light on the machinery when the pilot pans or zooms.
+    // The final look-at vector below is only a metre long.
+    shadowFocus?.copy(target).applyMatrix4(frame)
     target.sub(cam.position)
     const yaw = Math.atan2(-target.x, -target.z) + look
     const pitch = T.MathUtils.clamp(Math.atan2(-target.y, Math.hypot(target.x, target.z)) + tilt, -1.39, 1.39)

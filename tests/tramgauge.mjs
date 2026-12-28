@@ -240,16 +240,20 @@ const cam = new T.PerspectiveCamera(64, 1.73)
 const aim = new T.Vector3()
 const subject = cars.find((q) => q.row.rope && q.sign === -1)
 function inspect(mode, t, quiet = false, yaw = 0, pitch = 0, scale = 1) {
-  const zoom = lens(mode, port, t, t, cam, aim, yaw, pitch, scale, quiet)
+  const focus = new T.Vector3()
+  const zoom = lens(mode, port, t, t, cam, aim, yaw, pitch, scale, quiet, focus)
   const at = cam.position.clone(),
     direction = aim.clone().sub(at)
   assert(Math.abs(direction.length() - 1) < 1e-8)
-  return { at, direction, zoom }
+  assert(at.distanceTo(focus) > 100 && at.distanceTo(focus) < 148)
+  if (!yaw && !pitch) assert(focus.clone().sub(at).normalize().distanceTo(direction) < 1e-8)
+  return { at, direction, zoom, focus }
 }
 const berth = inspect(9, 23)
 const close = inspect(9, 81, false, 0.24, 0.13, 0.5)
 assert(close.at.equals(berth.at) && close.direction.angleTo(berth.direction) > 0.2)
 assert.equal(close.zoom, 2 * berth.zoom)
+assert(berth.focus.equals(close.focus))
 const rope = inspect(10, 0)
 const anchor = new T.Vector3()
 const inverse = new T.Matrix4()

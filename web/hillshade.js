@@ -291,7 +291,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
   function update(gl, scene, cam, at, h, day) {
     // Handles new stands, ports and other pilots appearing after warmup.
     scene.traverse(bind)
-    flight?.update(gl, at, h, day)
+    flight?.update(gl, day)
     daylight.hillDay.value = source.visible ? smooth(day.y / 0.11) * (1 - smooth((h - 5300) / 3800)) : 0
     lithic?.update(gl, cam, at, h, daylight.hillDay.value)
     if (daylight.hillDay.value) ridgeMatrix(at, h, c.R, sun, frame)
@@ -315,7 +315,7 @@ export function hillShade(c, source, material, shared, reliefVertex, drawSun) {
     track(light, ship, land, port) {
       terminal=port
       if (land?.lithics) lithic = lithicShade(land, c.R, sun, ridgeMatrix)
-      flight = flightShadows(sun, c.R, light, ship)
+      flight = flightShadows(light, ship)
     },
     uniforms: daylight,
     prepare,

@@ -212,7 +212,7 @@ async function picture(key,name,small,slide){
   const dest=slide?name:figurePath(name), avif=!!slide||dest!==name
   // Spend a little more encoding time on older albums to stay within
   // the Pages budget. Keep all pixels and full-resolution chroma.
-  const archive=avif&&!slide&&Number(/^docs\/[\w-]+-(\d{3,})\//.exec(key)?.[1])<462
+  const archive=avif&&!slide&&Number(/^docs\/[\w-]+-(\d{3,})\//.exec(key)?.[1])<495
   const quality=slide?65:archive?55:58
   const effort=archive?3:2
   const preset=archive?`album-v1-${quality}-e${effort}-444`:avif?`${slide?'slide':'avif'}-v1-${quality}-444`:'v3-'+(small?'cover':'figure')

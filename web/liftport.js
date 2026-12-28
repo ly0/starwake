@@ -308,8 +308,8 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
-    freight(mode, t, cam, target, look, tilt, zoom) {
-      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches)
+    freight(mode, t, cam, target, look, tilt, zoom, shadowFocus) {
+      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus)
     },
     inspection(leg = 3) {
       if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 5)) return

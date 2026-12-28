@@ -13,7 +13,7 @@ import { tenders } from './yardtenders.js'
 import { castingGeometry, unpackCastings } from './castingstock.js'
 
 const limits = { clevis: 16, trestle: 26, riser: 21, shoe: 42, tender: 22 }
-export const readCastings = (data) => unpackCastings(data, limits)
+export const readCastings = (data) => unpackCastings(data, limits, 'clevis')
 
 // These precision parts sit on the large carriers. Losing the file or
 // leaving the port during decoding must not hide the structural span.
@@ -354,7 +354,7 @@ export function machineShop(c, { mat: material, shared }, root) {
   mat.defines.SW_CASTING = 1
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = () => key + '-machined'
-  const pin = kingpinCoat(shared)
+  const { mat: pin, attach: illuminate } = kingpinCoat(shared)
   const rising = fitHaulers(plan, mat, root)
   const slots = { ...castingSeats(plan), ...walkSeats(plan) }
   function attach(stock, caps, label) {
@@ -365,6 +365,7 @@ export function machineShop(c, { mat: material, shared }, root) {
       const mobile = name === 'tender'
       if (Object.hasOwn(serviceRadius, name) || (!mobile && !slots[name].length)) continue
       const geo = castingGeometry(part)
+      if (name === 'clevis') illuminate(geo, part.revision)
       const mesh = new T.InstancedMesh(
         geo,
         name === 'clevis' ? pin : mat,

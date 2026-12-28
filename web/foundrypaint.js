@@ -1,6 +1,7 @@
 // Welded cladding at three scales. All dimensions are in metres. Keep
 // the paint, inspection decks and tiny bright windows stable across LODs.
 import * as T from 'three'
+import { fadeSunShadow } from './shadowfade.js'
 import { surfaceStock, surfacePrint } from './surfacestock.js'
 import { shadePrint } from './yardshade.js'
 import { apronLamps, shiftCladding, shiftRooms } from './shiftroom.js'
@@ -781,6 +782,7 @@ export function foundryPaint(showers) {
     `,
         )
         .replace('#include <fog_fragment>', portHaze)
+    fadeSunShadow(s)
   }
   return {
     mat,

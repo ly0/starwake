@@ -33,6 +33,7 @@ import { localWeather, hasRain, atAltitude } from './rainfield.js'
 import { outfall } from './outfall.js'
 import { bowWaves } from './bowwave.js'
 import { rainfall } from './rainfall.js'
+import { anchorSun } from './shadowfade.js'
 import { planetLight } from './planetlight.js'
 import { observationTarget } from './flightcards.js'
 import { corePulse } from './corepulse.js'
@@ -232,6 +233,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   light.shadow.bias = -0.00004
   Object.assign(light.shadow.camera, { near: 1, far: 780, left: -175, right: 175, bottom: -175, top: 175 })
   light.shadow.camera.updateProjectionMatrix()
+  const placeSun = ring.shade && anchorSun(light, basis(chart.sun))
+  const shadowFocus = new T.Vector3()
   const edge = new T.DirectionalLight(0xaed9ff, 1.19)
   scene.add(ambient, light, edge)
   scene.fog = new T.FogExp2(0x93a3bd, 0.00018)
@@ -872,7 +875,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if(detail)
         magnify(plotCamera(detail,roadFrame,cam,target,look,tilt,scale))
       else if (roadside > 8)
-        magnify(terminal.freight(roadside, t, cam, target, look, tilt, scale))
+        magnify(terminal.freight(roadside, t, cam, target, look, tilt, scale, shadowFocus))
       else if (roadside === 7)
         magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale, inspection))
       else if (roadside >= 3)
@@ -938,7 +941,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     U.dust.value *= 1 - valley * 0.38
     scene.fog.color.setRGB(U.mist.value.x, U.mist.value.y, U.mist.value.z, T.SRGBColorSpace)
     scene.fog.density = U.dust.value * 0.95
-    light.position.copy(day).multiplyScalar(355)
+    // The fine sun frustum must be in place before the forest culls
+    // its casters. Remote cameras leave the ship at the original pad.
+    const subjectPoint = options.camera && options.target ? target : roadside > 8 ? shadowFocus : null
+    if (placeSun) placeSun(basis(a), c.R + h, day, subjectPoint)
+    else light.position.copy(day).multiplyScalar(355)
     light.color.set(0xffefda).lerp(new T.Color(0xffa66b), glow)
     light.intensity = skyLevel * (3.14 + 0.57 * approach) * (1 + valley * 0.27)
     edge.position.set(54, 40, -78)

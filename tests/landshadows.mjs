@@ -74,6 +74,26 @@ for (const radius of [380000, 7964000, 82000000]) {
           const u = d * 2048
           fractional = Math.max(fractional, Math.abs(u - Math.round(u)))
         }
+        // Move the fine map to the pier without moving the sky. Check
+        // both depth planes and the subpixel phase of the original point.
+        const focus = new T.Vector3(2400 + i * 0.105, 751, -3210 + i * 53.7)
+        const expected = focus.clone()
+        place(frame, radius + h, day, focus)
+        assert.ok(focus.equals(expected))
+        light.updateMatrixWorld()
+        light.target.updateMatrixWorld()
+        light.shadow.updateMatrices(light)
+        assert.ok(light.target.position.distanceTo(focus) < 0.121)
+        const towards = light.position.clone().sub(light.target.position).normalize()
+        assert.ok(towards.distanceTo(day) < 1e-12)
+        const center = focus.clone().applyMatrix4(light.shadow.matrix)
+        assert.ok(Math.abs(center.x - 0.5) <= 0.5 / 2048 && Math.abs(center.y - 0.5) <= 0.5 / 2048)
+        assert.ok(center.z > 0.44 && center.z < 0.47)
+        const moved = new T.Vector3(...p).applyMatrix4(light.shadow.matrix)
+        for (const d of [moved.x - uv.x, moved.y - uv.y]) {
+          const shift = d * 2048
+          fractional = Math.max(fractional, Math.abs(shift - Math.round(shift)))
+        }
         poses++
       }
     }

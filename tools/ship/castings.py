@@ -313,6 +313,35 @@ def trunnion():
     rail((0,0,14.51),(0,0,18.9),7.83,blued,n=8)
     rail((0,0,18.72),(0,0,19.38),5.61,iron,n=8)
     rail((0,0,19.28),(0,0,19.5),3.27,steel,n=6)
+    # The indicator panes lie almost flush with their back plates. Fit
+    # the working lights on brackets so that their open faces can reach
+    # the heads of the bolts, the exposed stems and the lower walkway.
+    def shade(t, radius, z, span, hue, mode):
+        for side in signs:
+            dx = side*(span+.19)
+            rail(at(t,radius,z-.31,dx),at(t,radius,24.62,dx),.63,iron)
+            rail(at(t,radius+.15,24.16,dx),at(t,radius-1.11,24.16,dx),.49,steel,1.01)
+        # The bright pane looks inward. A lip screens it from the pilot.
+        a = radius-.46
+        rail(at(t,a,24.27,-span-.43),at(t,a,24.27,span+.43),.66,iron,1.78)
+        rail(at(t,a-.62,25.05,-span-.37),at(t,a-.62,25.05,span+.37),1.43,steel,.26)
+        rail(at(t,a-.42,24.1,-span),at(t,a-.42,24.1,span),.31,hue,1.38,mode)
+        for dx in (-.34*span,.34*span):
+            rail(at(t,a-.65,23.36,dx),at(t,a-.65,24.94,dx),.14,basalt)
+    for k in range(6):
+        shade(TAU*(k+.375)/6,61.94,20.81,4.47,frost,2)
+    for k in range(8):
+        shade(TAU*(k+.75)/8,39.68,20.28,2.18,amber,3)
+    for hand in signs:
+        for x in (7.2,19.4,28.7):
+            u = x*hand
+            plate(u,-57.44,21.68,4.44,.29,2.74,iron)
+            plate(u,-57.73,21.72,3.89,.34,2.12,lamp,mode=2)
+            for k in signs:
+                plate(u,-57.79,21.68+k*1.18,4.44,.72,.19,steel)
+                plate(u+k*2.1,-57.81,21.68,.18,.74,2.17,steel)
+            plate(u,-57.96,21.72,.18,.17,2.27,basalt)
+
     # Drains under the seat, access hatch, service crosswalk and lamps.
     for hand in signs:
         # Route the armoured feed via a wall gland and a saddle,

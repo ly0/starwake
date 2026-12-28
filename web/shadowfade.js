@@ -14,9 +14,9 @@ import {
   BackSide,
   Mesh,
 } from 'three'
-import { basis, dot3, smooth } from './crust.js'
+import { dot3, smooth } from './crust.js'
 
-// The sun uses a 350 m orthographic shadow map on the lander. Buildings
+// The sun uses a 350 m orthographic map around the subject. Buildings
 // and tall trees can cross its sides or depth planes well inside the
 // view. Fade the map alone at the border; the wider contact layer stays.
 export function fadeSunShadow(shader) {
@@ -38,16 +38,20 @@ export function fadeSunShadow(shader) {
 export function anchorSun(light, sun) {
   const east = new Vector3()
   const { camera, mapSize } = light.shadow
-  function offset(out, axis, frame, r, step) {
+  function offset(out, axis, frame, r, step, focus) {
     out.set(dot3(axis, frame.e), dot3(axis, frame.u), -dot3(axis, frame.n))
     const d = r * out.y
-    return Math.round(d / step) * step - d
+    const center = focus ? d + out.dot(focus) : d
+    return Math.round(center / step) * step - d
   }
-  return (frame, r, day) => {
-    const x = offset(east, sun.e, frame, r, (camera.right - camera.left) / mapSize.x)
-    const y = offset(camera.up, sun.n, frame, r, (camera.top - camera.bottom) / mapSize.y)
+  return (frame, r, day, focus) => {
+    const x = offset(east, sun.e, frame, r, (camera.right - camera.left) / mapSize.x, focus)
+    const y = offset(camera.up, sun.n, frame, r, (camera.top - camera.bottom) / mapSize.y, focus)
     const target = light.target.position
     target.copy(east).multiplyScalar(x).addScaledVector(camera.up, y)
+    // The inspection decks can also be kilometres away along the ray.
+    // A lateral re-centre alone would leave them beyond the depth planes.
+    if (focus) target.addScaledVector(day, focus.dot(day))
     light.position.copy(day).multiplyScalar(355).add(target)
   }
 }
@@ -58,8 +62,7 @@ export function anchorSun(light, sun) {
 // Both maps project along the same rays, including onto the landing pad.
 const side = 512
 const half = 32
-export function flightShadows(sun, radius, light, vessel) {
-  const anchor = anchorSun(light, sun)
+export function flightShadows(light, vessel) {
   const depth = new DepthTexture(side, side, UnsignedIntType)
   depth.compareFunction = LessEqualCompare
   depth.minFilter = depth.magFilter = LinearFilter
@@ -86,8 +89,7 @@ export function flightShadows(sun, radius, light, vessel) {
     gl.initRenderTarget(map)
     return gl.compileAsync(source, eye)
   }
-  function update(gl, at, h, day) {
-    anchor(basis(at), radius + h, day)
+  function update(gl, day) {
     // In an observation view the ship can be well outside the
     // illuminated patch. Keep a valid sampler even on a cold start.
     const center = vessel.position

@@ -262,6 +262,16 @@
    "title": "从低轨飞到外缘深空",
    "w": 1920
   },
+  "docs/daywatch-500.mp4": {
+   "bytes": 1613093320,
+   "duration": 166,
+   "file": "daywatch-500.mp4",
+   "h": 1944,
+   "release": "v0.500.0",
+   "sha256": "e4955a8fdc932505b6005b1164c93acc95fa3900fb52003318f1e0fdc5f25dcf",
+   "title": "交班前的珊瑚岬",
+   "w": 3456
+  },
   "docs/depthpass.mp4": {
    "bytes": 33519001,
    "duration": 60.77,

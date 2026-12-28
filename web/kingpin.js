@@ -2,6 +2,8 @@
 // marks in the engineering drawing's frame as each pin is scaled and
 // turned onto a wall. The parent pier supplies haze, work light and shade.
 import * as T from 'three'
+import { fadeSunShadow } from './shadowfade.js'
+import { lightwell } from './lightwell.js'
 import { alloyStock, reliefPrint } from './surfacestock.js'
 import { portHaze } from './foundrypaint.js'
 import { shadePrint } from './yardshade.js'
@@ -9,6 +11,9 @@ import { yardLight } from './docklight.js'
 
 const vary = `
   varying vec4 spindle;
+  varying vec2 lampCoord;
+  varying vec3 lampEye;
+  varying vec3 lampScale;
   varying vec3 millPoint;
   varying vec3 mountN;
   varying vec3 forgeN;
@@ -18,6 +23,10 @@ const fixture = `
   vec3 gauge=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
   millPoint=(instanceMatrix*vec4(position,1.)).xyz;
   spindle=vec4(position,plate.x);
+  lampCoord=lightUV;
+  lampScale=gauge;
+  vec3 observer=-(modelViewMatrix*vec4(millPoint,1.)).xyz;
+  lampEye=(transpose(mat3(modelViewMatrix)*mat3(instanceMatrix))*observer)/gauge;
   mountN=mat3(instanceMatrix)*(normal/(gauge*gauge));
   forgeN=normal;
   castingNo=fract(dot(instanceMatrix[3].xyz,vec3(.04391,.01571,.02957)));
@@ -25,12 +34,34 @@ const fixture = `
 
 const machine = `
   uniform vec4 portRain;
+  uniform sampler2D swPool;
+  uniform float swLit;
   uniform sampler2D swAlloy,swCover,swRegister;
   uniform vec2 swScale;
   uniform mat3 localNormal;
   uniform vec3 swTemper,keyDir;
   uniform float millSun,millLoad;
   const float turn=6.283185307;
+  // The hoods open towards the spindle. Measure the angular miss to
+  // the nearest point of the rectangular strip, broadened by the oil or
+  // brushed finish. A covered surface has no incident light to reflect.
+  float stripGlint(vec3 p,vec3 ray,vec2 along,float range,float z,float width,float blur) {
+    vec2 side=vec2(-along.y,along.x);
+    float reach=range-dot(p.xy,along);
+    float forward=dot(ray.xy,along);
+    float t=reach/max(.092,forward);
+    vec3 landing=p+ray*t;
+    vec2 d=abs(vec2(dot(landing.xy,side),landing.z-z));
+    vec2 extent=vec2(width,.69);
+    float footprint=.089+max(.02,t)*blur;
+    vec2 delta=max(d-extent,0.)/footprint;
+    float area=min(1.,extent.x/footprint)*min(1.,extent.y/footprint);
+    return smoothstep(.012,.66,reach)*smoothstep(.04,.37,forward)*area/pow(1.+dot(delta,delta),2.);
+  }
+  vec2 axis(float a,float n,float phase){
+    float sector=(floor(a*n-phase+.5)+phase)/n*turn;
+    return vec2(cos(sector),sin(sector));
+  }
   // Distance to the nearest discrete lamp on a partial race.
   float arcDistance(float a,float clock,float count,float r){
     return abs(fract((a-clock)*count+.5)-.5)*(turn*r/count);
@@ -197,7 +228,40 @@ const light = `
   float sill=reflectedSource(vec2(hatch.x,p.y+56.59),3.48)*smoothstep(15.,17.,p.z);
   instruments+=vec3(1.,.596,.276)*(.89*dome+1.43*sill);
   instruments+=vec3(.931,.238,.036)*indicator*load;
-  outgoingLight+=instruments*(.017+.51*finish)*(.91+.63*(1.-sun));
+  // SWLW stores sky visibility, then the incident flux from the
+  // white, tungsten and load-dependent circuits. Resolve narrow contact
+  // shadows on the receiver, even when the task lamp is out of frame.
+  vec2 footprint=max(abs(dFdx(lampCoord)),abs(dFdy(lampCoord)))*2048.;
+  float samples=max(footprint.x,footprint.y);
+  float close=swLit*(1.-smoothstep(1.64,4.75,samples));
+  vec4 plateLight=textureLod(swPool,lampCoord,clamp(log2(max(1.,samples)),0.,1.));
+  vec3 radiant=max(vec3(0.),(plateLight.gba*255.-1.)/254.);
+  radiant*=radiant;
+  vec3 localLamp=vec3(.274,.686,1.)*radiant.x*1.81
+               +vec3(1.,.62,.234)*radiant.y*1.56
+               +vec3(1.,.276,.044)*radiant.z*1.87*load;
+  float skyAccess=clamp(plateLight.r,0.,1.);
+  float diffuseSky=.237+.96*smoothstep(.11,.94,skyAccess);
+  float exposed=mix(1.,diffuseSky,close);
+  vec3 oxideFilm=mix(vec3(.808,.716,.646),vec3(1.),smoothstep(.05,.39,skyAccess));
+  outgoingLight*=mix(vec3(1.),oxideFilm,close)*exposed;
+  outgoingLight+=instruments*(.017+.51*finish)*(.91+.63*(1.-sun))*(1.-close*.68);
+  // Keep the dark washers dark, but let the turned metal catch the
+  // partly screened strip under the rim. Area samples cannot emit
+  // through the retaining bolts, even when the pilot is behind the lip.
+  vec3 substrate=vec3(.119)+sqrt(finish)*.93;
+  vec3 beam=(localLamp*substrate)*(18.61+7.13*(1.-sun));
+  outgoingLight+=beam/(1.+beam*1.14)*close;
+  if(close>0.&&channel<1.5){
+    vec3 rayLocal=reflect(-normalize(lampEye),normalize(forgeN/lampScale))/lampScale;
+    float blur=.029+.824*soft;
+    float cold=stripGlint(p,rayLocal,axis(a,6.,.375),60.905,24.1,4.47,blur);
+    float hot=stripGlint(p,rayLocal,axis(a,8.,.75),38.645,24.1,2.18,blur);
+    vec3 mirror=vec3(.367,.726,1.)*cold*smoothstep(.000031,.013,radiant.x)
+              +vec3(1.,.288,.078)*hot*smoothstep(.000031,.008,radiant.z)*load;
+    float glaze=(.186+.817*metal+.34*edge)*(1.-rough);
+    outgoingLight+=mirror*close*glaze*(.483+.89*bare+.65*shaft)*1.41;
+  }
   outgoingLight*=shelter*(1.-bite);
   if(channel>1.5){
     float backing=channel>2.5?load:1.;
@@ -242,14 +306,15 @@ function register() {
 export function kingpinCoat(shared) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true })
   const stock = alloyStock(mat)
+  const lamps = lightwell(mat)
   const swRegister = { value: register() }
   mat.addEventListener('dispose', () => swRegister.value.dispose())
   mat.name = 'A-01 / split bearing'
-  mat.customProgramCacheKey = () => 'kingpin-steel-v1'
+  mat.customProgramCacheKey = () => 'kingpin-steel-v2'
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, stock, { swRegister })
+    Object.assign(s.uniforms, shared, stock, lamps.uniforms, { swRegister })
     s.vertexShader =
-      'attribute vec2 plate;\n' +
+      'attribute vec2 lightUV;\nattribute vec2 plate;\n' +
       vary +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + fixture)
     s.fragmentShader =
@@ -265,6 +330,7 @@ export function kingpinCoat(shared) {
         .replace('#include <normal_fragment_maps>', 'normal=sheetGradient(normal,dx,dy,relief);')
         .replace('#include <opaque_fragment>', light + '\n#include <opaque_fragment>')
         .replace('#include <fog_fragment>', portHaze)
+    fadeSunShadow(s)
   }
-  return mat
+  return { mat, attach: lamps.attach }
 }

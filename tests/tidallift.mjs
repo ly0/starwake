@@ -37,7 +37,7 @@ for (const [name, { pos, nrm, col, index, code }] of stock) {
     assert(Math.abs(Math.hypot(nrm[j], nrm[j + 1], nrm[j + 2]) - 127) < 1.2)
   triangles += index.length / 3
 }
-assert.equal(triangles, 56380)
+assert.equal(triangles, 58396)
 
 const { chart, routes } = await chartworld('cameraProof/terminal')
 assert.equal(chart.terminal.parts.filter((p) => p.kind === 'shore').length, 4)

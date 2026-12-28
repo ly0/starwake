@@ -3,7 +3,7 @@ import * as T from 'three'
 // Shared binary format written by tools/ship/castings.py. Positions are
 // normalised per axis. The fifth byte stores the finish independently
 // of the colour and baked ambient occlusion of each vertex.
-export function unpackCastings(data, limits) {
+export function unpackCastings(data, limits, illuminated) {
   const view = new DataView(data)
   const ushort = (i) => view.getUint16(i, true)
   const uint = (i) => view.getUint32(i, true)
@@ -16,6 +16,7 @@ export function unpackCastings(data, limits) {
   const linear = Array.from({ length: 256 }, (_, i) => Math.round(255 * (i / 255) ** 2.2))
   let p = 8
   for (let k = 0; k < ushort(6); k++) {
+    const start = p
     const key = decode.decode(new Uint8Array(data, p, 16)).replace(/\0+$/, '')
     const count = uint(p + 16),
       size = uint(p + 20)
@@ -49,7 +50,15 @@ export function unpackCastings(data, limits) {
     const index = new Uint16Array(data, p, size)
     require(index.every((i) => i < count))
     p += 2 * size
-    stock.set(key, { pos, nrm, col, code, index })
+    const part = { pos, nrm, col, code, index }
+    if (key === illuminated) {
+      // The atlas is indexed by the original vertex order. Match the
+      // exact mesh, not just its counts, after a rolling asset update.
+      let revision = 2166136261
+      for (const byte of new Uint8Array(data, start, p - start)) revision = Math.imul(revision ^ byte, 16777619)
+      part.revision = revision >>> 0
+    }
+    stock.set(key, part)
   }
   require(p === data.byteLength)
   return stock

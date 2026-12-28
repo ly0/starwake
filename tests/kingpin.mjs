@@ -18,8 +18,8 @@ const load = async (name, read) =>
   read(new Uint8Array(await readFile(new URL('../web/media/' + name + '.bin', import.meta.url))).buffer)
 const parts = await load('castings', readCastings)
 const { pos, index } = parts.get('clevis')
-assert.equal(pos.length, 59568 * 3)
-assert.equal(index.length, 32932 * 3)
+assert.equal(pos.length, 63600 * 3)
+assert.equal(index.length, 34948 * 3)
 const slots = { ...castingSeats(plan), ...walkSeats(plan) }
 const pins = []
 const v = new T.Vector3()
@@ -166,7 +166,11 @@ const camera = new T.PerspectiveCamera(49, 16 / 9, 0.1, 24000)
 const frame = new T.Matrix4(),
   aim = new T.Vector3()
 function sample(t, quiet = false, look = 0) {
-  const zoom = probe(12, frame, t, 0, camera, aim, look, 0, 1, quiet)
+  const focus = new T.Vector3()
+  const zoom = probe(12, frame, t, 0, camera, aim, look, 0, 1, quiet, focus)
+  const d = focus.sub(camera.position)
+  assert(d.length() > 13 && d.length() < 225)
+  if (!look) assert(d.normalize().distanceTo(aim.clone().sub(camera.position)) < 1e-8)
   assert(zoom > 1 && zoom < 1.15)
   return camera.position.clone()
 }
@@ -266,12 +270,22 @@ await game(
       }
       const { recoveryCoat } = await import('./annealed.js')
       const original = window.fetch
-      const calls = { castings: 0, annealed: 0 }
+      const calls = { castings: 0, annealed: 0, pinlight: 0 }
+      let release
+      const held = new Promise((r) => (release = r))
       let fail = true
       window.fetch = async (url, opts) => {
-        const name = /\/(castings|annealed)\.(bin|webp)$/.exec(String(url))?.[1]
+        const name = /\/(castings|annealed|pinlight)\.(bin|webp)$/.exec(String(url))?.[1]
         if (name) {
           calls[name]++
+          if (name === 'pinlight') {
+            // A stale revision with matching counts, then a short read.
+            const map = await (await original(url, opts)).arrayBuffer()
+            if (calls.pinlight === 1) new Uint8Array(map)[8] ^= 1
+            if (calls.pinlight === 2) return new Response(map.slice(0, map.byteLength - 3))
+            if (calls.pinlight === 3) await held
+            return new Response(map)
+          }
           if (fail) return new Response(new Uint8Array(19))
         }
         return original(url, opts)
@@ -346,7 +360,19 @@ await game(
             if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 4) n++
           return n
         }
+        const fallback = shot()
+        check(stock.swLit.value === 0, 'premature light')
+        release()
+        check(await part.material.userData.lightwell, 'circuit recovery')
+        const map = stock.swPool.value
+        const lightUV = part.geometry.getAttribute('lightUV')
+        check(map.image.width === 2048 && lightUV.count === part.geometry.getAttribute('position').count, 'uv')
+        check(lightUV.array.every((v) => v > 0 && v < 65535), 'unmapped vertices')
         const live = shot()
+        const pool = diff(fallback, live)
+        stock.swLit.value = 0
+        check(diff(fallback, shot()) === 0, 'fallback changed after texture arrival')
+        stock.swLit.value = 1
         check(gl.info.render.calls === 1 && part.castShadow && part.receiveShadow, 'instancing')
         const repeat = diff(live, shot())
         const temper = stock.swTemper.value
@@ -377,6 +403,8 @@ await game(
         )
           .filter((u) => samplers.includes(u.type))
           .reduce((acc, u) => acc + u.size, 0)
+        let retired = 0
+        map.addEventListener('dispose', () => retired++)
         let steel = 0,
           stencil = 0,
           removed = 0
@@ -392,7 +420,8 @@ await game(
           steel === 1 && stencil === 1 && removed === 1 && !alloy.image.width,
           'unreleased stamp or nickel',
         )
-        return { near, calls, repeat, finish, amber, wet, lit, units }
+        check(retired === 1 && !map.image.width, 'circuit teardown')
+        return { near, calls, repeat, finish, amber, wet, lit, units, pool }
       } finally {
         window.fetch = original
         shop?.dispose()
@@ -407,6 +436,7 @@ await game(
     console.log('Bearing optics', results)
     assert(results.near > 0 && results.near <= 16 && results.repeat === 0)
     assert(results.lit > 20000 && results.finish > 4000 && results.amber > 80 && results.wet > 600)
+    assert(results.calls.pinlight === 3 && results.pool > 18000)
     assert(results.units <= 16 && results.calls.castings === 4 && results.calls.annealed <= 4)
     assert.deepEqual(errors, [])
     assert.deepEqual(warnings, [])
