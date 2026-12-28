@@ -5,6 +5,7 @@ import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
 import { installTrams, lineSchedule, moveTrams } from './oretram.js'
 import { fitCeiling } from './plenum.js'
+import { fitRingway } from './ringway.js'
 import { fitTurbine } from './turbine.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
@@ -251,6 +252,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     fittings,
     turbine,
     ceiling,
+    ringway,
     distillery,
     silhouette,
     cover,
@@ -261,6 +263,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     coverage = false,
     density = 0,
     spin = 0,
+    serviceTime = 0,
     travel = 0,
     then,
     distance
@@ -284,6 +287,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     fittings = machineShop(c, paint, root)
     turbine = fitTurbine(work, paint)
     ceiling = fitCeiling(work, paint.shared)
+    ringway = fitRingway(work, paint.shared)
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
@@ -292,7 +296,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
-    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready]),
+    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready, ringway?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -389,11 +393,17 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       local.setFromMatrix4(root.matrix).transpose()
       turbine?.update(root.matrix, cam, zoom)
       const dt = then == null ? 0 : Math.max(0, Math.min(0.24, t - then))
-      if (load & 8192) spin += dt * 0.131
+      // The passenger line runs on station power. Ore trams still wait
+      // for feed, so exhausting a bin never stops the train mid-span.
+      if (load & 8192) {
+        spin += dt * 0.131
+        serviceTime += dt
+      }
       if (load & 2048) travel += dt
       then = t
       work.flywheel.rotation.y = spin
       ceiling?.update(root.matrix, cam, zoom, spin)
+      ringway?.update(root.matrix, cam, zoom, serviceTime)
       work.bays.update(root.matrix, cam)
       fittings.update(work.bays, zoom, clock)
       const range = Math.hypot(
@@ -437,6 +447,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       vapour?.dispose()
       turbine?.dispose()
       ceiling?.dispose()
+      ringway?.dispose()
       work?.dispose()
       distillery?.dispose()
       fittings?.dispose()

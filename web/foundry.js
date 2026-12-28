@@ -98,7 +98,8 @@ export function assembleTerminal(plan, material) {
     objects = []
   const bays = bayBatches()
   const ovens = [],
-    ceiling = []
+    ceiling = [],
+    platforms = []
   let tier = 0,
     bay = 0,
     dynamoBay
@@ -703,15 +704,25 @@ export function assembleTerminal(plan, material) {
       return
     }
     ring(blue, r * 0.889, 0, h)
-    radial(steel, r * 0.814, 0, r * 0.327, h * 0.96, r * 0.267, 12)
+    const shaft = kind === 'shaft'
+    radial(steel, r * 0.814, 0, r * 0.327, h * 0.96, r * (shaft ? 0.148 : 0.267), 12)
     radial(navy, r * 0.868, 0, r * 0.196, h * 0.827, r * 0.091, 12)
-    radial(gold, r * 0.92, 0, r * 0.039, h * 0.697, r * 0.039, 12)
+    radial(gold, r * (shaft ? 0.887 : 0.92), 0, r * 0.039, h * 0.697, r * 0.039, 12)
     for (let j = 0; j < 4; j++) {
       const y = h * (j - 1.5) * 0.246
-      ring(charcoal, r * 0.998, y, h * 0.077, 'drum', 1)
-      ring(pewter, r, y + h * 0.044, 0.018 * h)
-      ring(red, r, y - h * 0.048, 0.022 * h)
-      radial(aqua, 0.989 * r, y, r * 0.095, 3, r * 0.022, 24, 3)
+      ring(shaft ? navy : pewter, r, y + h * 0.044, 0.018 * h)
+      ring(shaft && j % 2 ? charcoal : red, r, y - h * 0.048, 0.022 * h)
+      if (shaft) {
+        const frame = cell.matrix.clone().multiply(new T.Matrix4().makeTranslation(0, y, 0))
+        platforms.push({ frame, bay: ++bay })
+        ring(charcoal, r * 0.992, y, h * 0.077, 'drum', 1)
+        radial(steel, 0.991 * r, y, 1.6, h * 0.073, 2.53, 24, 0, 0.5)
+        ring(navy, r * 0.997, y - 9.62, 1.6)
+        bay++
+      } else {
+        ring(charcoal, r * 0.998, y, h * 0.077, 'drum', 1)
+        radial(aqua, 0.989 * r, y, r * 0.095, 3, r * 0.022, 24, 3)
+      }
     }
   }
   const kit = { box, pod, pipe, bar, flare, put }
@@ -841,6 +852,7 @@ export function assembleTerminal(plan, material) {
     bays,
     ovens,
     ceiling,
+    platforms,
     carriers,
     flywheel,
     dynamoBay,

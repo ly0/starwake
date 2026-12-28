@@ -1,7 +1,7 @@
 // Removable equipment under the 1,488 m shoulder. There is one slot
 // per structural bay. The approach lamps remain live without the model.
 import * as T from 'three'
-import { castingGeometry, unpackCastings } from './castingstock.js'
+import { castingBatch, unpackCastings } from './castingstock.js'
 import { downlightCoat } from './downlights.js'
 import { modelRequest } from './modelrequest.js'
 
@@ -67,34 +67,12 @@ export function fitCeiling({ ceiling, bays, root }, shared) {
   let closed = false, mesh, near, far
   const ready = stock().then((kit) => {
     if (closed) return false
-    let vertices = 0, indices = 0
-    for (const part of kit.values()) {
-      vertices += part.pos.length / 3
-      indices += part.index.length
-    }
-    mesh = new T.BatchedMesh(2 * ceiling.length, vertices, indices, mat)
-    mesh.name = 'Crown / projectors'
-    mesh.castShadow = mesh.receiveShadow = true
-    mesh.sortObjects = mesh.visible = false
-    const mount = (name, mask) => {
-      const part = kit.get(name)
-      const geometry = castingGeometry(part)
-      // Do not edit the cached casting. A second port may open before
-      // the first one's light map has arrived.
-      if (mask) {
-        const plate = geometry.attributes.plate.clone()
-        for (let j = 0; j < plate.count; j++) plate.setX(j, plate.getX(j) + mask)
-        geometry.setAttribute('plate', plate)
-      }
-      const id = mesh.addGeometry(geometry)
-      geometry.dispose()
-      return id
-    }
-    near = mount('plenum', 0)
-    far = mount('far_plenum', 16)
-    const rotor = mount('extractor', 8)
-    const part = kit.get('plenum')
-    attach(mesh.geometry, part.revision, part.pos.length / 3)
+    const parts = { plenum: 0, far_plenum: 16, extractor: 8 }
+    const batch = castingBatch(kit, parts, 2 * ceiling.length, mat, 'Crown / projectors', attach)
+    mesh = batch.mesh
+    near = batch.ids.plenum
+    far = batch.ids.far_plenum
+    const rotor = batch.ids.extractor
     for (const [i, { matrix }] of ceiling.entries()) {
       const bank = mesh.addInstance(far)
       const motor = mesh.addInstance(rotor)

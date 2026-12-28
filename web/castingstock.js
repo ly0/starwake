@@ -80,3 +80,37 @@ export function castingGeometry({ pos, nrm, col, code, index }) {
   geo.setIndex(new T.BufferAttribute(index, 1))
   return geo
 }
+
+// Keep the light receiver at vertex zero. Only the packed plate
+// numbers change between instances of a model. Leave the cached
+// source untouched so two planets can load the same kit concurrently.
+export function castingBatch(kit, parts, capacity, material, name, attach) {
+  let vertices = 0, indices = 0
+  for (const part of kit.values()) {
+    vertices += part.pos.length / 3
+    indices += part.index.length
+  }
+  const mesh = new T.BatchedMesh(capacity, vertices, indices, material)
+  mesh.name = name
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.visible = mesh.sortObjects = false
+  const ids = {}
+  try {
+    for (const [key, mask] of Object.entries(parts)) {
+      const geometry = castingGeometry(kit.get(key))
+      if (mask) {
+        const plate = geometry.attributes.plate.clone()
+        for (let j = 0; j < plate.count; j++) plate.setX(j, plate.getX(j) + mask)
+        geometry.setAttribute('plate', plate)
+      }
+      ids[key] = mesh.addGeometry(geometry)
+      geometry.dispose()
+    }
+    const receiver = kit.get(Object.keys(parts)[0])
+    attach(mesh.geometry, receiver.revision, receiver.pos.length / 3)
+    return { mesh, ids }
+  } catch (error) {
+    mesh.dispose()
+    throw error
+  }
+}

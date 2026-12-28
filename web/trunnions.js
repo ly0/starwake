@@ -193,24 +193,29 @@ export function castingSeats(plan) {
           fit(
             'arrestor',
             radius * Math.sin(angle),
-            0,
+            // On the orbital lift the compensators sit between the
+            // transfer decks. Alternate their upper and lower seats.
+            kind === 'shaft' ? (i % 2 ? 1 : -1) * h * 0.246 - 18.8 : 0,
             radius * Math.cos(angle),
             (w * Math.PI) / (n * 198),
-            h / 314,
+            kind === 'shaft' ? 0.343 : h / 314,
             w / 1430,
             angle,
           )
         }
+        // On the shaft the return pipes and intake braces take
+        // the remaining two seats between each pair of cooling shoes.
+        if (kind === 'shaft' && i % 4 >= 2) continue
         const a = ((i + 0.5) * Math.PI * 2) / n
         const k = Math.min(1.33, (w * Math.PI) / n / 136)
         const r = w * 0.5 - 23 * k
         fit(
           'shoe',
           Math.sin(a) * r,
-          -0.064 * h,
+          kind === 'shaft' ? 0 : -0.064 * h,
           Math.cos(a) * r,
           profile?.shoe ?? k,
-          Math.min(1.5, h / 285),
+          kind === 'shaft' ? 0.281 : Math.min(1.5, h / 285),
           k,
           a,
         )

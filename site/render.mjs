@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从十五号灯架下飞过</h2><p>绕港第四段，找前窗上方的 C15。灯架一端是转动的风机，另一端的横梁下挂着一只检修吊篮。</p></div>${linkArrow(guide('plenum-504'),'找十五号灯架')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在主塔外壁找一列通勤车</h2><p>主塔有四层环廊。找窗外写着 L3 的竖牌，往下看，车灯会沿着弯轨扫过立柱。</p></div>${linkArrow(guide('ringway-505'),'找塔身的通勤车')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }
