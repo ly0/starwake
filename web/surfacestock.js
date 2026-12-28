@@ -23,14 +23,15 @@ const trim = [new URL('./media/yards/satin.webp', import.meta.url)]
 const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
 const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
 const recess = [new URL('./media/yards/berth-depth.png', import.meta.url)]
-let shared, workings, flying, inhabited, edging, veneer, ablative, tooling
+const ore = [new URL('./media/yards/ore.webp', import.meta.url)]
+let shared, workings, flying, inhabited, edging, veneer, ablative, tooling, mineral
 
 function openStock(urls) {
   const flags = new T.Vector3()
   const sheets = urls.map((url) => {
     const map = new T.Texture()
     map.name = url.pathname.split('/').pop()
-    map.wrapS = map.wrapT = urls === breaker ? T.MirroredRepeatWrapping : T.RepeatWrapping
+    map.wrapS = map.wrapT = urls === breaker || urls === ore ? T.MirroredRepeatWrapping : T.RepeatWrapping
     map.anisotropy = 4
     map.flipY = false
     return map
@@ -52,7 +53,7 @@ function openStock(urls) {
     }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
-  else if (urls === trim || urls === timber || urls === breaker || urls === recess)
+  else if (urls === trim || urls === timber || urls === breaker || urls === recess || urls === ore)
     batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
@@ -104,6 +105,7 @@ function retain(material, batch) {
     if (veneer === batch) veneer = undefined
     if (ablative === batch) ablative = undefined
     if (tooling === batch) tooling = undefined
+    if (mineral === batch) mineral = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -165,6 +167,16 @@ export function cableStock(material) {
   const scuffs = retain(material, (ablative ??= openStock(breaker)))
   material.userData.ready = scuffs.ready
   return { swScuff: { value: scuffs.uniforms.texture }, swWorn: { value: scuffs.uniforms.flags } }
+}
+
+// Machinery reuses the fine scuff sheet, never the orbital panel atlas.
+// A kiln or warehouse by itself needs no mineral pattern.
+export function toolStock(material, carriesOre) {
+  const scuffs = cableStock(material)
+  if (!carriesOre) return { ...scuffs, swOre: { value: null }, swLoad: { value: new T.Vector3() } }
+  const load = retain(material, (mineral ??= openStock(ore)))
+  material.userData.ready = Promise.all([material.userData.ready, load.ready]).then((rows) => rows.flat())
+  return { ...scuffs, swOre: { value: load.uniforms.texture }, swLoad: { value: load.uniforms.flags } }
 }
 
 export function liningStock(material) {

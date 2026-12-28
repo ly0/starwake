@@ -46,7 +46,7 @@ function panel(s, v, b, q, i, w) {
     tab('millVisit','前往厂区',{slot:i},'primary',
       !d.overhead || b.docked ? '请先到该行星临空轨道' : ''),
   ) + note(d.overhead && !b.docked
-    ? d.title.berthOK ? '引导进近，悬停后按 F 着陆。按 7 近看厂区。' + (i === 0 ? '也可在坪上按 8 绕港巡航，按 0 进入驾驶席。' : '') : '公共港限行。可在空中按 L 定位厂区。'
+    ? d.title.berthOK ? '引导进近，悬停后按 F 着陆。按 7 看厂区，按 9 看设备。' + (i === 0 ? '按 8 绕港巡航，按 0 进驾驶席。' : '') : '公共港限行。可在空中按 L 定位厂区。'
     : '先驾驶母舰到这颗行星的临空轨道，再前往厂区。') : ''
   if (!m) return visit + note(esc(w.hold || w.status))
   const f = w.flow

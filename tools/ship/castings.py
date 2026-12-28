@@ -406,7 +406,10 @@ def clip(x, maximum):
     return max(-maximum, min(maximum, round(x*maximum)))
 
 
-def export(out, ob):
+def export(out, ob, ray_scale=1.):
+    # A workshop tool can be a hundredth the size of a port bearing.
+    # Change the ray bias and reach together, never the exported units.
+    reach = 28 * ray_scale
     mesh = ob.data
     vertices, indices, index = [], [], {}
     radii = [max(1., *(abs(v.co[i]) for v in mesh.vertices)) for i in range(3)]
@@ -434,12 +437,12 @@ def export(out, ob):
             point = tuple(clip(u/r, 32760) for u, r in zip(pos, radii))
             key = point, normal, rgb, mode
             if key not in index:
-                at = pos+(p.center-pos)*.018 + p.normal*.045
+                at = pos+(p.center-pos)*.018 + p.normal*(.045*ray_scale)
                 visible = 1.
                 for r in rays:
-                    distance = tree.ray_cast(at, rot @ r, 28)[3]
+                    distance = tree.ray_cast(at, rot @ r, reach)[3]
                     if distance is not None:
-                        visible -= (1-distance/28)**2/n
+                        visible -= (1-distance/reach)**2/n
                 ao = round((.24+.76*max(0, visible))*255)
                 index[key] = len(vertices)
                 vertices.append(struct.pack('<3h3b5Bxx', *point, *normal,
@@ -582,11 +585,11 @@ def display_parts():
         region.view_perspective = 'ORTHO'
 
 
-def pack(path):
+def pack(path, ray_scale=1.):
     with path.open('wb') as out:
         out.write(struct.pack('<4sHH', b'SWCP', 1, len(parts)))
         for ob in parts:
-            export(out, ob)
+            export(out, ob, ray_scale)
 
 
 if __name__ == '__main__':

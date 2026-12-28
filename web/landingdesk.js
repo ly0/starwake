@@ -77,6 +77,8 @@ const hotkeys = {
   Numpad6: 'traffic',
   Digit7: 'factory',
   Numpad7: 'factory',
+  Digit9: 'inspectMill',
+  Numpad9: 'inspectMill',
   Digit8: 'circuit',
   Numpad8: 'circuit',
   BracketLeft: 'memberBack',
@@ -358,7 +360,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
       el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
     }
-    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom())
+    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0)
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -925,6 +927,15 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (['map', 'help', 'book'].includes(key)) return flip(key)
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
+    if (key === 'inspectMill') {
+      if (page || state.phase !== 'ground' || view?.serviceCamera() !== 7) return
+      const site = plan.chart.ports?.mills?.[state.surface?.site]
+      if (site) {
+        view.millCamera(site)
+        paint()
+      }
+      return
+    }
     if (key === 'factory') {
       if (!view || (page && page !== 'map')) return
       const base=state.phase==='ground' && plan.chart.ports?.mills?.[state.surface?.site] && state.crew?.length===4

@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在叶轮下转弯</h2><p>矶鹬从桥下钻出来，头顶的叶片一片片掠过，整片前窗都映着炉光。</p></div>${linkArrow(guide('turbine-494'),'穿过炉底')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>矿斗经过炉门</h2><p>在 A-01 落地。跟着矿斗来到炉门前，等铁灰色的矿石被火光照亮。</p></div>${linkArrow(guide('breaker-495'),'看矿斗')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

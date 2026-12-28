@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { rolledParts } from './worksfinish.js'
+import { beltLane } from './shiftline.js'
 
 // Field equipment in the three 16 m modules of the west yard. The bearings,
 // pipe collars and catwalks use the same local frame as the flight survey.
@@ -108,10 +109,6 @@ export function finishMill(root,levels,body,glow,fire) {
         for (const y of [1.36,2.83,3.4]) drum(tin,x,y,z,.61,.13)
       }
     }
-    for(const z of [3.39,-2.59]) {
-      drum(iron,-16,11.01,z,.51,.31,half)
-      drum(gold,-16,11.01,z+.06,.31,.38,half)
-    }
     sign('D 01',-16,9.54,3.41,2.82,.93,true)
     // Twin linkages sit outside the stroke of the walking beam.
     for (const z of [-2.41,3.24]) {
@@ -154,27 +151,29 @@ export function finishMill(root,levels,body,glow,fire) {
   }
   if (belt) {
     for(let j=0;j<belt;j++){
-      const z=2.4+j*.82
-      for(let i=0;i<27;i++) {
-        const x=-10.77+i*.91
+      const z=beltLane(j)
+      for(let i=0;i<26;i++) {
+        const x=-10.862+i*.91
         drum(i%4?tin:gold,x,1.71,z,.206,.85,half)
       }
       for(let i=0;i<11;i++) {
-        const x=-10.9+i*2.4
+        const x=-11.41+i*2.4
         box(black,x,.61,z,.66,.26,.68)
         for(const s of [-1,1]) box(tin,x+s*.33,1.22,z,.109,1.27,.42,0,0,-s*.54)
         box(gold,x,1.89,z+.401,.39,.16,.07)
       }
     }
-    // Transfer chute, service stairs and a work light at each end of the belt.
-    for(const s of [-1,1]) box(rust,-11.74+s*1.36,2.61,2.62,.16,1.57,2.5,0,0,-s*.12)
-    for(const x of [-10,8.73,12.44]){
-      box(iron,x,2.18,1.74,.17,3.37,.19)
-      box(tin,x,3.9,2.71,.2,.19,2.1)
-      lit(chalk,x,3.782,3.13,.18,.06,1.27)
-      rod(iron,.06,x,3.05,1.76,x,3.86,2.49)
+    // The first and last crossbeams clear the raised return covers.
+    for(const x of [-9.83,8.73,10.89]){
+      box(iron,x,2.18,1.893,.17,3.37,.19)
+      box(tin,x,3.9,3.226,.2,.19,2.85)
+      lit(chalk,x,3.782,3.543,.18,.06,2.016)
+      rod(iron,.06,x,3.05,1.9,x,3.86,2.63)
     }
-    sign('IN',-11.75,2.88,3.91,1.61,.66)
+    for(const x of [-11.5,12.5]){
+      box(rust,x,3.074,4.837,1.608,.841,.086)
+      sign(x<0?'IN':'OUT',x,3.074,4.892,1.51,.692)
+    }
   }
   if(kiln) {
     for (let j=0;j<8;j++){
@@ -256,7 +255,11 @@ export function finishMill(root,levels,body,glow,fire) {
     }
     box(iron,17,4.61,3.64,8.08,.23,.7)
     box(gold,17,4.68,3.98,8.08,.09,.07)
-    sign('BAY 03',15.83,3.6,3.56,3.48,1.05)
+    if(warehouse===1) sign('BAY 03',15.83,3.6,3.56,3.48,1.05)
+    else {
+      box(black,15.83,5.119,3.91,3.52,.784,.123)
+      sign('BAY 03',15.83,5.119,3.999,3.423,.741)
+    }
     grille(19.21,3.63,3.46,2.36,1.05,6)
     box(iron,19.74,1.81,3.63,1.43,2.47,.24)
     box(tin,19.74,1.86,3.79,1.08,2.12,.12)

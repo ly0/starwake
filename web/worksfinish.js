@@ -14,15 +14,15 @@ export function rolledParts(g) {
   return g
 }
 
-export function worksFinish(sky, lights, fire) {
+export function worksFinish(sky, lights, fire, feed = {}) {
   const steel = new T.MeshStandardMaterial({ roughness: 0.56, metalness: 0.36 })
   const maps = surfaceStock(steel)
-  const feed = {
+  Object.assign(feed, {
     ...maps,
     ...workshopLight(steel, lights, fire),
     stackRain: sky?.storm || { value: new T.Vector4() },
     stackSun: sky?.daylight || { value: new T.Vector3(0.62, 0.74, 0.24).normalize() },
-  }
+  })
   const local = `
     varying vec3 unitPoint;
     varying vec4 siteFace;

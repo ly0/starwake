@@ -2,7 +2,9 @@ import * as T from 'three'
 import { rolledParts, worksFinish } from './worksfinish.js'
 import { exposeShop } from './shoplight.js'
 import { finishMill, stackVapour } from './millfinish.js'
+import { hearthPaint } from './machinepaint.js'
 import { worksBay } from './factorymark.js'
+import { beltLane, beltLength, deliveryX, shaftHeight, fitDrive } from './shiftline.js'
 
 // West of the terminal, three contiguous work pads share one loading ramp.
 // Their centres and maximum height agree with the clearance survey in crust.js.
@@ -15,7 +17,7 @@ const paint = {
 const { iron, deck, rim, oxide, glass, amber, white, black, ore, blue } = paint
 const half = Math.PI / 2
 
-function build(mask,weather) {
+function build(mask,weather,range) {
   const root = new T.Group()
   root.name = 'West processing yard'
   root.position.set(worksBay.east, 0, -worksBay.north)
@@ -24,8 +26,9 @@ function build(mask,weather) {
   const [drill, belt, kiln, generator, store] = levels
   const bins = new Map(), resources = new Set(), movers = []
   const glow = new T.MeshBasicMaterial({color:0xffffff})
-  const hot = new T.MeshBasicMaterial({color:0xffffff})
-  const body = worksFinish(weather,glow,hot)
+  const {mat:hot,cycle} = hearthPaint()
+  const light = {}
+  const body = worksFinish(weather,glow,hot,light)
   const dim = new T.Color(0x281a18)
   for (const mat of [body,glow,hot]) resources.add(mat)
   const temp = new T.Object3D()
@@ -51,7 +54,7 @@ function build(mask,weather) {
       else {
         for (const side of [-1,1]) {
           box(rim,side*5.22,1.64,z,3.67,.08,.08)
-          lamp(0xffcf5c,side*3.5,1.77,z,.24,.19,.28)
+          lamp(0xffcf5c,side*3.5,1.91,z,.12,.206,.12)
           box(amber,side*2.49,.25,7.53,.25,.36,4.7,.10)
         }
         box(deck,0,.14,7.53,4.82,.23,4.9,.10)
@@ -72,8 +75,9 @@ function build(mask,weather) {
       for(const h of [3.5,8.5]) for(const sign of [-1,1]) box(deck,-16,h,z,.23,6.05,.24,0,0,sign*.68)
     }
     box(oxide,-16,10.34,.4,5.6,.52,5.96)
-    tube(iron,-16,11.18,.4,.62,5.26,half)
-    for(const sign of [-1,1]) lamp(0xff9222,-16+2.56,10.91,.4+2.42*sign,.19,.56,.19)
+    tube(iron,-16,shaftHeight,.4,.36,5.26,half)
+    for(const side of [-1,1])box(iron,-16,11.2,.4+side*2.48,1.22,1.42,.31)
+    for(const sign of [-1,1]) lamp(0xff9222,-16+2.56,10.91,.4+2.42*sign,.12,.207,.12)
     for(let i=0;i<drill;i++){
       tube(iron,-22,2.12,i*1.5-1,.62,3.4)
       tube(amber,-22,3.77,i*1.5-1,.65,.24)
@@ -92,19 +96,27 @@ function build(mask,weather) {
   }
   if (belt) {
     for(let j=0;j<belt;j++){
-      const z=2.4+j*.82
-      box(iron,1,1.66,z,25,.54,.78)
-      box(black,1,1.94,z,25,.09,.64)
-      for(const side of [-1,1]) box(rim,1,2.06,z+side*.335,25,.23,.065)
+      const z=beltLane(j)
+      box(iron,.5,1.66,z,25,.54,.78)
+      box(black,.5,1.94,z,25,.09,.64)
+      for(const side of [-1,1]) box(rim,.5,2.06,z+side*.348,25,.23,.058)
       for(let x=-11;x<14;x+=2.4) box(deck,x,.99,z,.19,.98,.64)
       for(let x=0;x<13;x++) {
-        movers.push(['parcel',x%2 ? ore : oxide,x,z],['tray',iron,x,z],
-          ['brace',rim,x,z,-1],['brace',rim,x,z,1])
+        movers.push(['parcel',x%2 ? ore : oxide,x,z,j],['tray',iron,x,z,j],
+          ['brace',rim,x,z,j,-1],['brace',rim,x,z,j,1])
       }
     }
-    box(oxide,-11.74,2.68,2.64,2.4,1.42,2.48)
-    box(iron,-11.74,3.44,2.64,2.76,.15,2.68)
-    box(black,-11.74,3.52,2.64,2.45,.12,2.34)
+    // Covered turnarounds contain the whole skip at both ends, even on
+    // a three-lane conveyor built before the mine or the warehouse.
+    for(const side of [-1,1]){
+      const x=.5+side*12
+      box(oxide,x,3.16,3.53,1.86,.76,2.49)
+      box(iron,x,3.56,3.53,2.04,.103,2.66)
+      box(black,x,3.625,3.53,1.58,.046,2.32)
+      for(const z of [2.263,4.797])box(iron,x,2.52,z,1.885,1.4,.084)
+      box(black,x+side*.91,2.4,3.53,.088,1,2.478)
+      box(black,x+side*.681,1.15,3.53,.479,1.32,2.541)
+    }
   }
   if(kiln) {
     box(iron,.27,2.62,-.36,8,4.35,5.16)
@@ -115,7 +127,7 @@ function build(mask,weather) {
       tube(oxide,x,9,-.83,1.29,2.7)
       tube(iron,x,13.77,-.83,.68,3.56)
       for (const y of [6,7.12,11.72,12.31,15.42]) tube(rim,x,y,-.83,y>13?.84:1.31,.23)
-      lamp(0xff6741,x,15.82,-.83,.42,.39,.42)
+      lamp(0xff6741,x,16.008,-.83,.12,.207,.12)
       piece('furnace',0xff8d36,x,3.42,2.245,1.98,.56,.1)
       for(const z of [-2.29,.54]) tube(iron,z<0?x:x+.89,8.6,z,.126,7.88)
     }
@@ -138,8 +150,8 @@ function build(mask,weather) {
       lamp(0xa3efff,13.65+i*1.67,6,3.56,.36,.11,.22)
     }
     for(let i=0;i<store;i++) {
-      box(i===1 ? amber : oxide,15.7,1.31+i*1.32,4.16,4.26,1.27,1.51)
-      for(let j=0;j<7;j++) box(iron,13.96+j*.58,1.31+i*1.32,4.95,.067,1.09,.075)
+      box(i===1 ? amber : oxide,15.94,1.31+i*1.32,4.056,4.26,1.27,1.51)
+      for(let j=0;j<7;j++) box(iron,14.2+j*.58,1.31+i*1.32,4.796,.067,1.09,.069)
     }
     for (const z of [-2.6,.12]) {
       tube(deck,21.63,3.07,z,1.06,5.1)
@@ -181,7 +193,9 @@ function build(mask,weather) {
     parts.boundingSphere=new T.Sphere(new T.Vector3(0,7,0),27)
     movers.forEach(([,color],i)=>parts.setColorAt(i,tint.setHex(color)))
   }
-  let pump=0, load=0, fan=0, previous, flags=-1, close
+  let pump=0, load=0, fan=0, previous, flags=-1, close, drive
+  // Acquire the optional tool sheets before an upgrade releases the old drive.
+  if (range<319) drive=fitDrive(root,levels,light)
   const exhaust=kiln ? stackVapour(root,kiln,worksBay.angle) : null
   function update(code,t,range,air,wind,sky) {
     exhaust?.update(t,code & 4096,air,wind,sky,range)
@@ -192,30 +206,41 @@ function build(mask,weather) {
       exposeShop(root,body,glow,hot)
     }
     if (close) close.group.visible=range<(close.group.visible ? 430 : 360)
+    if (!drive && range<319) drive=fitDrive(root,levels,light)
     const powered=code & 8192
     glow.color.setScalar(powered ? 1.45 : .08)
-    if (code & 4096) hot.color.setScalar(2+.17*Math.sin(t*4.27))
+    if (code & 4096) {
+      hot.color.setScalar(2+.17*Math.sin(t*4.27))
+      cycle.value=t
+    }
     else hot.color.copy(dim)
-    if (!parts || (range>950 && flags===code)) return
+    if (range>950 && flags===code) {
+      drive?.update(range)
+      if (parts) parts.visible=true
+      return
+    }
     if (code & 1024) pump+=dt*1.83
-    if (code & 2048) load=(load+dt*1.65)%25
+    if (code & 2048) load=(load+dt*1.65)%beltLength
     if (powered) fan+=dt*4.72
-    if (!(code & 15360) && flags===code) return
-    flags=code
     const angle=.255*Math.sin(pump)
+    const detailed=drive?.update(range,angle,load,fan)
+    if (parts) parts.visible=!detailed
+    if (!parts || (!(code & 15360) && flags===code)) return
+    flags=code
     for (let i=0;i<movers.length;i++){
-      const [kind,,x,z,side]=movers[i]
-      if(kind==='parcel') transform(parts,i,-11+(load+2*x)%25,2.26,z,.791,.342,.49)
-      else if(kind==='tray') transform(parts,i,-11+(load+2*x)%25,2.093,z,.89,.096,.581)
-      else if(kind==='brace') transform(parts,i,-11+(load+2*x)%25+side*.229,2.264,z,.051,.372,.52)
-      else if(kind==='jack') transform(parts,i,-16,11.59,.4,8.74,.77,1.22,0,0,angle)
-      else if(kind==='weight') transform(parts,i,-16-3.88*Math.cos(angle),11.4-3.88*Math.sin(angle),.4,1.05,1.88,1.65,0,0,angle)
-      else if(kind==='rod') transform(parts,i,-16+3.87*Math.cos(angle),7.23+3.87*Math.sin(angle),.4,.28,8.19,.28)
-      else transform(parts,i,x,5.16,-2.94,1.79,.14,.29,0,fan+(kind==='fan2'?half:0))
+      const [kind,,x,z,lane,side]=movers[i]
+      if(kind==='parcel') transform(parts,i,deliveryX(load,x,lane),2.26,z,.791,.342,.49)
+      else if(kind==='tray') transform(parts,i,deliveryX(load,x,lane),2.093,z,.89,.096,.581)
+      else if(kind==='brace') transform(parts,i,deliveryX(load,x,lane)+side*.229,2.264,z,.051,.372,.52)
+      else if(kind==='jack') transform(parts,i,-16,shaftHeight,.4,8.74,.77,1.22,0,0,angle)
+      else if(kind==='weight') transform(parts,i,-16-3.95*Math.cos(angle)+.87*Math.sin(angle),shaftHeight-.87*Math.cos(angle)-3.95*Math.sin(angle),.4,1.19,1.34,1.65,0,0,angle)
+      else if(kind==='rod') transform(parts,i,-16+3.87*Math.cos(angle),shaftHeight-4.51+3.87*Math.sin(angle),.4,.28,9.02,.28)
+      else transform(parts,i,x,5.236,-2.94,1.79,.14,.29,0,fan+(kind==='fan2'?half:0))
     }
     parts.instanceMatrix.needsUpdate=true
   }
   return {root,update,dispose(){
+    drive?.dispose()
     close?.dispose()
     exhaust?.dispose()
     for(const item of resources)item.dispose()
@@ -237,7 +262,7 @@ export function millYard(parent,weather) {
     if (mask!==next) {
       // An upgrade may be the last consumer on this planet. Acquire
       // the replacement's sheets before releasing the old workshop.
-      const replacement=next && build(next,weather)
+      const replacement=next && build(next,weather,range)
       dispose()
       if (!replacement) return
       plant=replacement

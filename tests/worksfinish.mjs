@@ -112,6 +112,12 @@ await game(
       cam.position.set(-2, 8, 7)
       cam.lookAt(3.71, 3.67, 0)
       yard.update(1023, 2, 32)
+      // The two close-range stocks are requested on first approach,
+      // separately from the three sheets already on the distant line.
+      const tools = requests.slice(before)
+      if (!tools.includes('ore.webp') || tools.some(n => !['ore.webp','ablation.webp'].includes(n)))
+        throw Error('unexpected near stock')
+      const nearby = requests.length
       const line = find(mount, 'West processing yard')
       line.position.set(0, 0, 0)
       line.rotation.set(0, 0, 0)
@@ -120,7 +126,7 @@ await game(
       const heat = changed(cold, frame())
       yard.update(341, 3.1, 32)
       const fresh = await find(mount, 'Mill metal').material.userData.ready
-      if (unloaded || requests.length !== before) throw Error('sheets reloaded by upgrade')
+      if (unloaded || requests.length !== nearby) throw Error('sheets reloaded by upgrade')
       yard.dispose()
       world.remove(mount)
       const released = maps.every((m) => m.image.width === 0)
@@ -150,6 +156,7 @@ await game(
         ready,
         sizes,
         before,
+        tools,
         wet,
         repeat,
         heat,
@@ -167,6 +174,7 @@ await game(
     assert.deepEqual(result.ready, [true, true, true])
     assert.deepEqual(result.fresh, result.ready)
     assert.equal(result.before, 3)
+    assert.equal(new Set(result.tools).size, result.tools.length)
     assert.deepEqual(
       result.sizes,
       Array.from({ length: 3 }, () => [1254, 1254]),

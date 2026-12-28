@@ -1,5 +1,5 @@
 import { nearbyBuilding, siteLabel } from './fieldnames.js'
-import { plantAt, visibleProcess } from './factorymark.js'
+import { plantAt, visibleProcess, millCaption, nextMillWindow } from './factorymark.js'
 import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
 import { overlookAt } from './overlook.js'
@@ -55,7 +55,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -440,7 +440,8 @@ export function landingHUD(box, plan) {
     if (circuit.title !== tip) circuit.title = tip
   }
   const stations = $('.da-posts'),
-    stops = stations.querySelectorAll('button:not([data-air=factory])'),
+    stops = stations.querySelectorAll('[data-air^=watch]'),
+    inspect = stations.querySelector('[data-air=inspectMill]'),
     factory = stations.querySelector('[data-air=factory]')
   const btn = (key) => $('[data-air="' + key + '"]')
   const change = (key, title) => {
@@ -559,13 +560,13 @@ export function landingHUD(box, plan) {
   function showPhase() {
     put('phase', recovering || phase)
   }
-  function showLeg(s, leg) {
+  function showLeg(s, leg, inspecting) {
     const fresh = box.dataset.phase !== s.phase || program.hidden
     box.classList.toggle('da-guided', !!leg)
     program.hidden = !leg
     $('.da-path').hidden = !!leg
     $('.da-hint').hidden = !!leg
-    $('.da-touch').hidden = !!leg
+    $('.da-touch').hidden = !!leg || inspecting
     $('.da-keyline').hidden = !!leg && !leg.abort
     nodes.get('effect').hidden = !leg?.effect
     for (const key of ['course', 'gear', 'scan']) if (btn(key)) btn(key).hidden = !!leg
@@ -581,7 +582,7 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning, roadside = 0, bloom) {
+  function update(s, animal, warning, roadside = 0, bloom, inspection = 0) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
@@ -602,6 +603,15 @@ export function landingHUD(box, plan) {
       }
       if (factory.getAttribute('aria-pressed') !== String(viewing))
         factory.setAttribute('aria-pressed',String(viewing))
+    }
+    const onSite = !!site && roadside===7
+    if (inspect.hidden === onSite) inspect.hidden = !onSite
+    if (onSite) {
+      const title = '看' + millCaption(nextMillWindow(site,inspection))
+      if (inspect.lastElementChild.textContent !== title) {
+        inspect.lastElementChild.textContent = title
+        inspect.title = title + '　9'
+      }
     }
     const bay = viewing ? -1 : roadside - 3
     const marshal = bay >= 0 && park && s.crew?.find((q) => q.id === 4 * s.surface?.site + bay + 1)
@@ -646,7 +656,7 @@ export function landingHUD(box, plan) {
     }
     const ok = trackable(s)
     const leg = flightProgram(s)
-    showLeg(s, leg)
+    showLeg(s, leg, onSite)
     director.update(s)
     box.dataset.phase = s.phase
     box.classList.toggle('da-watching', !!animal)
@@ -742,7 +752,7 @@ export function landingHUD(box, plan) {
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
     let notice = roadside===8 && field ? siteLabel(field)+'　·　7 返回舰船'
-      : viewing ? '厂区　·　' + visibleProcess(site) + '　·　7 返回舰船'
+      : viewing ? (inspection ? millCaption(inspection) : '厂区') + '　·　' + visibleProcess(site) + '　·　7 返回舰船'
       : field ? siteLabel(field)+'　·　7 近看' : ''
     if (marshal && vehicle?.boards?.[bay]) {
       const clock = vehicle.boards[bay]

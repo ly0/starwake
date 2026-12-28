@@ -2344,6 +2344,23 @@
   background: #27655e75;
 }
 #sw-landing .da-posts button em:empty { visibility: hidden; }
+/* Only the status line needs the wide gradient behind its text. */
+#sw-landing .da-tally .da-posts button span:not(:empty) {
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+#sw-landing .da-posts [data-air='inspectMill']:not([hidden]) {
+  border-color: #c7924d;
+  background: #332513eb;
+  color: #ffe5bd;
+}
+@media (max-width: 370px) {
+  #sw-landing .da-posts:has([data-air='inspectMill']:not([hidden])) button em {
+    display: none;
+  }
+}
 @media (max-width: 480px), (max-height: 510px) {
   #sw-landing .da-instruments .da-posts button { padding: 0 4px; }
 }

@@ -3,7 +3,7 @@ import { groundScale } from './displaybudget.js'
 import { nearbyBuilding } from './fieldnames.js'
 import { liftPort } from './liftport.js'
 import { buildPlots, plotCamera } from './fieldplant.js'
-import { plantAt, yardPose } from './factorymark.js'
+import { plantAt, yardPose, millWindow, nextMillWindow } from './factorymark.js'
 import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
@@ -279,6 +279,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       cockpit.stop()
       if (observing) observe(0)
       roadside = 0
+      inspection = 0
       lens(false)
     }
     chase.reset()
@@ -286,13 +287,22 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     return stationSeat.set(enabled)
   }
   let optic = null
-  let roadside = 0
+  let roadside = 0, inspection = 0
   const roadFrame = new T.Matrix4()
   function serviceCamera(n) {
     if (n === undefined) return roadside
     reset()
     roadside = n
     return roadside
+  }
+  function millCamera(site) {
+    if (roadside !== 7) return 0
+    if (site !== undefined) {
+      inspection = nextMillWindow(site, inspection)
+      look = tilt = 0
+      scale = 1
+    }
+    return inspection
   }
   const hullLayer = 2
   light.shadow.camera.layers.enable(hullLayer)
@@ -575,6 +585,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     if (flowers) return flowers.reset()
     frontSeat(false)
     roadside = 0
+    inspection = 0
     lens(false)
     chase.reset()
     tilt = look = 0
@@ -660,6 +671,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
           : !state.service?.some((v) => v.id === 2 * state.surface?.site + roadside)))
     )
       reset()
+    if (inspection && !millWindow(plantAt(chart,state.surface?.site),inspection))
+      serviceCamera(7)
     if (optic && (follow || !canAim(state, options.controls, !!eyes))) lens(false)
     if (flowers && follow?.id !== flowers.anchor.id) flowers = undefined
     const focus = flowers?.anchor || follow || state,
@@ -857,7 +870,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if(detail)
         magnify(plotCamera(detail,roadFrame,cam,target,look,tilt,scale))
       else if (roadside === 7)
-        magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale))
+        magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale, inspection))
       else if (roadside >= 3)
         magnify(
           dutyCamera(
@@ -1068,6 +1081,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     zoom,
     lens,
     serviceCamera,
+    millCamera,
     frontSeat,
     lookAtTraffic: stationSeat.look,
     panelAt: (x, y) => stationSeat.panelAt(cam, x, y),

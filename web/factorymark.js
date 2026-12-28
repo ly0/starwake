@@ -98,11 +98,53 @@ export function tagHit(box,x,y) {
   return !!box && x>=box.l && y>=box.t && x<=box.l+box.width && y<=box.t+box.height
 }
 
+// The five inspection stations are actual sight lines from outside
+// the swept envelope. A missing machine also removes its station.
+const windows = [
+  ['全线',0],
+  ['抽采机',3, -21.15,13.39,8.19, -16.45,11.26,.49, 43],
+  ['矿斗',12, 2.63,2.87,5.916, -1.89,2.494,3.271, 36],
+  ['精炼炉',48, .217,3.356,5.667, -2.479,3.194,2.336, 38],
+  ['风机',192, -7.084,8.361,.277, -10.304,5.23,-2.966, 42],
+  ['仓库',768, 17.872,4.212,10.619, 15.892,2.89,4.128, 41],
+]
+export function millWindow(site,view=0) {
+  if(!view||!(site&windows[view]?.[1]))return 0
+  return view
+}
+export function nextMillWindow(site,view=0) {
+  for(let i=view+1;i<windows.length;i++)if(millWindow(site,i))return i
+  return 0
+}
+export function millCaption(view) {
+  return windows[view]?.[0]||'全线'
+}
+
+// Pan at the lens. Moving the eye on a close orbit would let it
+// intersect the rods, cargo stacks or a neighbour on the third lane.
+function inspectMill(window,frame,h,cam,target,look,tilt,zoom) {
+  const [,,x,y,z,tx,ty,tz,fov]=window
+  const {east,north,angle}=worksBay
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const u=east+c*x+s*z,v=-north-s*x+c*z
+  const dx=tx-x,dz=tz-z
+  const yaw=angle+Math.atan2(-dx,-dz)+look
+  const slope=Math.atan2(y-ty,Math.hypot(dx,dz))
+  const pitch=Math.max(-1.39,Math.min(1.39,slope+tilt))
+  const run=Math.cos(pitch)
+  cam.position.set(u,h+y,v).applyMatrix4(frame)
+  target.set(u-run*Math.sin(yaw),h+y-Math.sin(pitch),v-run*Math.cos(yaw)).applyMatrix4(frame)
+  const full=Math.tan(cam.fov*Math.PI/360)/Math.tan(fov*Math.PI/360)
+  const narrow=Math.max(.674,Math.min(1,.52+cam.aspect*.36))
+  return full*narrow/Math.max(.34,Math.min(1.31,zoom))
+}
+
 // Keep a clear view across the conveyor. Camera height stays above the
 // roofs near the loading spur. Zoom uses the lens, not a dolly through it.
-export function yardPose(chart, pad, frame, cam, target, look, tilt, zoom) {
+export function yardPose(chart, pad, frame, cam, target, look, tilt, zoom, view=0) {
   const {east,north,angle}=worksBay
   const h=chart.sites[pad].h
+  if(millWindow(plantAt(chart,pad),view))return inspectMill(windows[view],frame,h,cam,target,look,tilt,zoom)
   const yaw=angle+look
   const pitch=Math.max(.37,Math.min(1.32,.48+tilt))
   const distance=42
