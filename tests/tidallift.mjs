@@ -80,6 +80,7 @@ assert.equal(under.length(), 300)
 await game(
   async (pilot, errors) => {
     const { p } = await pilot(1110, 730, 0)
+    await p.emulateMedia({ reducedMotion: 'reduce' })
     for (const quality of ['compat', 'high']) {
       const report = await p.evaluate(fly, { chart, path: routes[1], quality })
       console.log('Tidal lift', quality, report)
@@ -103,6 +104,7 @@ await game(
       assert(report.motion > 0)
       assert(report.depthPasses > 0)
       assert(report.cleanup >= 4)
+      if (report.setting === 'high') assert.equal(report.tours, 7)
       if (process.argv.includes('--require-device')) assert.equal(report.setting, quality)
     }
     assert.deepEqual(errors, [])
@@ -238,6 +240,38 @@ async function fly({ chart, path, quality }) {
     const lit = await sameFrame(true)
     result.dark = brighter(plain, lit)
     result.depthPasses = depthPasses
+    if (result.setting === 'high') {
+      // Hold two real frame notifications while we switch views. The
+      // ship remains at the berth even when the camera is airborne.
+      const { towerStart, towerViews } = await import('./factorymark.js')
+      const queue = GPUQueue.prototype
+      const done = queue.onSubmittedWorkDone
+      const signals = []
+      queue.onSubmittedWorkDone = () => new Promise((resolve) => signals.push(resolve))
+      try {
+        await draw(overview, 121, { ...sight, parked: true })
+        await draw(overview, 121.016, { ...sight, parked: true })
+        if (signals.length !== 2) throw Error('missing lighting signals')
+        const busy = () => view.busyAtRest(121.032, quality)
+        if (busy()) throw Error('ship view lost its third slot')
+        for (let i = 0; i < towerViews.length; i++) {
+          view.serviceCamera(towerStart + i)
+          if (!view.holdTower() || busy()) throw Error('reduced motion moved ' + towerViews[i])
+          view.holdTower(false)
+          if (!busy()) throw Error('no pacing for ' + towerViews[i])
+          view.holdTower(true)
+          if (busy()) throw Error('view held ' + towerViews[i])
+        }
+        view.holdTower(false)
+        signals[0]()
+        await Promise.resolve()
+        if (busy()) throw Error('completed frame still blocks the camera')
+        result.tours = towerViews.length
+      } finally {
+        queue.onSubmittedWorkDone = done
+        for (const release of signals) release()
+      }
+    }
     result.gl = gl.getError()
   } finally {
     view.gl.render = orig

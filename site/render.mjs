@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>跟着巡检艇穿过货桥和斜索</h2><p>跟着两艘巡检艇穿过货桥。头顶的炉轮越来越大，镜头慢慢拉远，领航艇的两点尾焰几乎淹没在炉光里。</p></div>${linkArrow(guide('surveycraft-509'),'跟着编队飞过炉底')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>掠过桥塔，看清轴座上的螺栓</h2><p>看左边斜撑上的钢圈。先找冷白色的灯，再看灯下那一圈螺栓。停住镜头，拖动分界线，比较同一处的两档画质。</p></div>${linkArrow(guide('tourframes-510'),'比较轴座上的细节')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

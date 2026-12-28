@@ -1101,7 +1101,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     craft,
     c,
     render,
-    busyAtRest: (t, mode) => lighting?.busy(t, mode),
+    busyAtRest: (t, mode) => lighting?.busy(t, mode, onTower(roadside) && !holdTower()),
     prefetch,
     resize,
     prepare,

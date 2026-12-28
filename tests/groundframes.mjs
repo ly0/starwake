@@ -57,6 +57,54 @@ for (const rate of [30, 60, 120, 144]) {
   assert(!clock.blocked(0.056 + 0.13 + 0.003))
 }
 
+// Keep the camera close to the front of the queue on a tour. A late
+// completion must not leave the next fresh pair of frames in cooldown.
+{
+  const { clock, callbacks } = queue()
+  const sendMoving = (t) => {
+    if (clock.blocked(t, true)) return false
+    clock.sent(t)
+    return true
+  }
+  assert(sendMoving(0))
+  assert(sendMoving(0.018))
+  assert(!sendMoving(0.034))
+  assert(!clock.blocked(0.034, false))
+  callbacks[1].resolve()
+  await Promise.resolve()
+  assert(!sendMoving(0.062)) // The oldest submission is still overdue.
+  callbacks[0].resolve()
+  await Promise.resolve()
+  assert(sendMoving(0.066))
+  assert(sendMoving(0.083))
+  assert(!sendMoving(0.099))
+  callbacks[2].resolve()
+  await Promise.resolve()
+  assert(sendMoving(0.102))
+  assert(!sendMoving(0.116))
+  assert(sendMoving(3)) // Return from a suspended tab.
+  assert(sendMoving(3.017))
+  assert(!sendMoving(3.034))
+  callbacks[4].resolve()
+  await Promise.resolve()
+  assert(!sendMoving(3.035)) // An expired signal cannot release a new frame.
+}
+
+// A fast display can still submit its third frame while the oldest
+// two are fresh. All rates stop at three, even with batched signals.
+for (const rate of [90, 120, 144]) {
+  const { clock, callbacks } = queue()
+  for (let i = 0; i < 3; i++) {
+    assert(!clock.blocked(i / rate, true))
+    clock.sent(i / rate)
+  }
+  assert(clock.blocked(3 / rate, true))
+  callbacks[0].resolve()
+  await Promise.resolve()
+  assert(!clock.blocked(3 / rate, true))
+  assert(clock.blocked(1 / rate + 0.03, true))
+}
+
 // Suspended tabs can resume before old callbacks. Pending notifications
 // must stay bounded even when the queue never responds.
 {

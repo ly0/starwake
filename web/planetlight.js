@@ -5,7 +5,7 @@ export function groundFrames(gpu) {
   let tracking = true
   let until = -Infinity
   let outstanding = 0
-  function blocked(t) {
+  function blocked(t, moving = false) {
     // Stay responsive if callbacks are delayed, including after tab suspension.
     for (const ticket of pending) {
       if (t - ticket.t < 0.1 && t >= ticket.t) break
@@ -13,7 +13,13 @@ export function groundFrames(gpu) {
     }
     if (!pending.size) return false
     const age = t - pending.values().next().value.t
-    if (age >= 0.056) {
+    const overdue = 0.056
+    // The berth is stationary during a tour, but the camera is not.
+    // Keep two frames in flight at 60 Hz. Allow a third at faster
+    // refresh rates only while the oldest is under half the age limit.
+    // Once a late frame clears, let the camera catch up immediately.
+    if (moving) return age >= overdue || pending.size >= (age < overdue / 2 ? 3 : 2)
+    if (age >= overdue) {
       until = t + 0.13
       return true
     }
@@ -126,8 +132,8 @@ export function planetLight(renderer, c, initial, surface) {
       }
       if (active) visible = active.render(cam, uniforms, at, h, t, weight, light)
     },
-    busy(t, mode) {
-      return visible && mode === current && !!frames?.blocked(t)
+    busy(t, mode, moving) {
+      return visible && mode === current && !!frames?.blocked(t, moving)
     },
     sent(t) {
       if (visible) frames?.sent(t)
