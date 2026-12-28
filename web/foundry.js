@@ -2,6 +2,7 @@
 // Every module has a local basis, so a span, a sloping shore and a fin
 // can share the same stock of beams, pipes, plates and inspection lights.
 import * as T from 'three'
+import { pierServices } from './pierservice.js'
 import { shipways } from './shipway.js'
 import { headworks } from './headworks.js'
 import { bayBatches } from './baybatches.js'
@@ -122,6 +123,7 @@ export function assembleTerminal(plan, material) {
       box(c, r * Math.sin(a), y, r * Math.cos(a), w, h, d, style, a)
     }
   }
+  const services = pierServices({ box, pipe, bar, ring, radial })
   function dispatch(w, h, d, kind) {
     const cap = h * 0.5
     if (kind === 'quay') {
@@ -250,6 +252,11 @@ export function assembleTerminal(plan, material) {
     }
     tier = 0
     if (kind === 'foot') return
+    if (kind === 'silo') {
+      tier = 1
+      services.corners(w, d, cap, top)
+      tier = 0
+    }
     for (const sign of both) {
       if (kind === 'mill') {
         tier = 1
@@ -303,6 +310,9 @@ export function assembleTerminal(plan, material) {
       box(navy, 0, h * 0.222, s * d * 0.202, w, 0.053 * h, d * 0.216)
       box(pewter, 0, h * 0.283, s * d * 0.194, w, 0.04 * h, d * 0.066)
     }
+    tier = 1
+    services.track(w, h, d, n)
+    tier = 0
     carriers.push({ matrix: cell.matrix.clone(), w, h, d })
   }
   function shore(w, h, d, kind) {
@@ -368,7 +378,7 @@ export function assembleTerminal(plan, material) {
       heavy = kind === 'drum',
       top = kind === 'head'
     const count = top ? 12 : 24
-    ring(navy, r * 0.812, h * 0.067, h * 0.861, bell ? 'funnel' : 'drum')
+    ring(navy, r * 0.812, h * 0.033, h * 0.791, bell ? 'funnel' : 'drum')
     ring(charcoal, r * 0.88, h * 0.18, h * 0.372, 'drum', 1)
     ring(steel, r * 0.944, h * 0.31, h * 0.13)
     ring(heavy ? red : pewter, r * 0.9, h * 0.4, h * 0.095)
@@ -377,7 +387,9 @@ export function assembleTerminal(plan, material) {
     ring(navy, r * 0.91, -h * 0.346, h * 0.183, heavy ? 'skirt' : 'funnel')
     ring(red, r * 0.738, -h * 0.424, h * 0.08)
     const step = (r * two) / count
+    services.sills(r, h)
     tier = 1
+    services.parapet(r, h, heavy, top)
     for (let j = 0; j < count; j++) {
       const a = (two * (j + 0.5)) / count,
         x = Math.sin(a),
@@ -488,6 +500,7 @@ export function assembleTerminal(plan, material) {
       box(pewter, 226 * x, -24, 226 * z, 12, 7, 137, 0, a + 0.178)
       box(steel, 147 * x, -1, 147 * z, 23.5, 42, 34, 0, a)
       box(heat, 145 * x, -22, 145 * z, 18, 4, 33, 4, a)
+      services.blade(a)
     }
     for (let j = 0; j < 10; j++) {
       const a = (j * two) / 10,
@@ -625,6 +638,12 @@ export function assembleTerminal(plan, material) {
       case 'kiln':
         ovens.push({ bay, center })
         kiln(w, h)
+        // The moulded shell replaces only its own hull, leaving the
+        // access platforms on a separate bay at either level of detail.
+        bay++
+        tier = 1
+        services.liner()
+        tier = 0
         break
       case 'lift':
       case 'shaft':
@@ -648,7 +667,7 @@ export function assembleTerminal(plan, material) {
       const seed = (i * 0.61803398875) % 1
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, color.set(c).multiplyScalar(0.935 + 0.13 * seed))
-      plate[i * 2] = code
+      plate[i * 2] = code + (tier === 2 ? 20 : 0)
       plate[i * 2 + 1] = seed
     }
     geometry.setAttribute('plate', new T.InstancedBufferAttribute(plate, 2))

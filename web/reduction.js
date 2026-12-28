@@ -3,6 +3,8 @@
 // toward the approaching aircraft and preserves normal-map handedness.
 import * as T from 'three'
 import { ironBatch, ironStock, paintIron } from './ironstock.js'
+import { surfacePrint } from './surfacestock.js'
+import { shadePrint } from './yardshade.js'
 import { yardLight } from './docklight.js'
 import { portHaze } from './foundrypaint.js'
 
@@ -44,6 +46,11 @@ function anneal(shader, shared) {
     uniform vec3 keyDir;
     uniform mat3 localNormal;
     ${yardLight}
+    ${surfacePrint}
+    ${shadePrint}
+    uniform sampler2D swTower;
+    uniform vec3 swLevels;
+    uniform vec4 portRain;
   ` +
     shader.fragmentShader
       .replace(
@@ -74,7 +81,41 @@ function anneal(shader, shared) {
       float grit=smoothstep(.2,.81,streak+.15*plates.b);
       windows*=smoothstep(.25,.66,worn.g+.23*fine.b)*step(.28,opening);
       diffuseColor.rgb*=1.+.15*fade;
+      float side=1.-smoothstep(.33,.91,abs(yardNormal.y));
+      float exterior=(1.-filament)*(1.-throat);
+      float radial=atan(rawIron.y,rawIron.x+.00001)/6.2831853;
+      vec2 arc=vec2(radial*14.,rawIron.z/117.);
+      vec2 horizontal=rawIron.xy/107.;
+      vec3 jacket=marinePaint(arc*4.);
+      vec3 plate=marinePaint(horizontal*4.);
+      float pits=mix(sheetLight(plate),sheetLight(jacket),side)-.568;
+      vec3 channel=serviceBay(arc*2.);
+      vec3 conduit=mix(vec3(.431),texture2D(swTower,arc).rgb,swLevels.x);
+      float bulk=smoothstep(211.,344.,rawIron.z)*(1.-smoothstep(648.,754.,rawIron.z));
+      float flange=1.-smoothstep(.251,.423,abs(fract(radial*11.)-.5));
+      float wellside=side*exterior*bulk*(1.-worked*.84)*flange;
+      float pipeRun=side*exterior*smoothstep(.23,.68,worn.g)*(1.-wellside)*(1.-worked*.53);
+      float openBay=sheetLight(channel)-.25;
+      float steelDoor=sheetLight(conduit)-.431;
+      float rain=clamp(max(portRain.x,portRain.z),0.,1.);
+      float hotDeck=clamp(.64*millFire+soot,.0,.94);
+      float film=rain*(1.-hotDeck)*(.32+.68*max(0.,yardNormal.y));
+      float gleam=clamp(1.+2.89*pits+2.54*openBay*pipeRun,.163,1.72);
+      vec3 glass=(.032+diffuseColor.rgb*.665)*pow(max(vec3(.017),1.881*conduit),vec3(1.814));
+      vec3 hull=mix(diffuseColor.rgb*gleam,glass,wellside*.896);
+      hull*=mix(vec3(.759,.764,.791),vec3(1.17,.98,.866),smoothstep(.023,.164,alloy.r));
+      hull*=1.-.34*film;
+      diffuseColor.rgb=mix(diffuseColor.rgb,hull,exterior);
+      float relief=(.166*pits+.46*pipeRun*openBay+.59*wellside*steelDoor)*exterior;
     `,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `
+      normal=sheetRelief(normal,-vViewPosition,relief);
+      roughnessFactor=clamp(roughnessFactor+exterior*(.071-.52*pits-.241*wellside-.266*film),.143,.858);
+      #include <lights_physical_fragment>
+        `,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -98,7 +139,12 @@ function anneal(shader, shared) {
       vec3 reflection=light*backlight*(armour+.083)*(.61+1.76*(1.-roughnessFactor));
       float returnPipe=exp(-abs(rawIron.z-731.)*.035)*smoothstep(206.,238.,radius);
       reflection+=vec3(1.,.531,.23)*returnPipe*(armour+.04)*standby*1.13;
-      outgoingLight+=(fill+reflection)*opening;
+      float portOpen=portVisibility(yardPoint,normalize(yardNormal));
+      vec3 skyRay=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+      vec3 ambient=mix(vec3(.061,.111,.143),vec3(.423,.611,.758),smoothstep(-.32,.08,skyRay.y));
+      ambient*=(.031+.247*fresnel)*(.93-roughnessFactor)*exterior*(.08+.86*millSun);
+      outgoingLight=mix(outgoingLight,outgoingLight*(.379+.621*portOpen),exterior);
+      outgoingLight+=(fill+reflection+ambient*portOpen)*opening;
       vec3 led=mix(vec3(.31,.67,1.),vec3(.985,.571,.21),grit);
       outgoingLight+=led*windows*(.10+millLoad*.646)*(1.-.52*millSun);
       float grille=smoothstep(.063,.228,armour.r)*step(armour.g*2.4,armour.r)*step(armour.b*3.,armour.r);
@@ -121,7 +167,7 @@ export function reductionPlant(work, shared) {
         return false
       }
       const mat = stock.material
-      mat.customProgramCacheKey = () => 'reduction-01'
+      mat.customProgramCacheKey = () => 'reduction-02'
       mat.onBeforeCompile = (s) => anneal(s, shared)
       furnace = ironBatch(
         stock,

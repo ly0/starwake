@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { coverSheet } from './piercover.js'
 import { rangeBearing } from './geodesy.js'
 import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
+import { castMask } from './yardshade.js'
 import { reductionPlant } from './reduction.js'
 import { processHeat } from './processheat.js'
 import { assembleTerminal } from './foundry.js'
@@ -239,7 +241,7 @@ export function boomGuard(plan) {
   }
 }
 
-export function liftPort(c, chartMatrix, renderer, shadow) {
+export function liftPort(c, chartMatrix, renderer, shadow, showers) {
   const plan = c.chart.terminal
   if (!plan || !c.chart.ports) return null
   const root = new T.Group(),
@@ -256,10 +258,12 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
     fittings,
     distillery,
     silhouette,
+    cover,
     traffic,
     bulbs,
     vapour,
     marine,
+    coverage = false,
     density = 0,
     spin = 0,
     travel = 0,
@@ -268,9 +272,12 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
   const hearth = new T.PointLight(0xff7e38, 0, 1240, 2)
   hearth.position.set(0, 827, -3260)
   function build() {
-    paint = foundryPaint()
+    paint = foundryPaint(showers)
     work = assembleTerminal(plan, paint.mat)
+    paint.mat.userData.occlusion = castMask(work.cast, paint.shared.portMask, paint.mat)
+    paint.shared.drivePose.value = work.flywheel.matrix
     silhouette = skyline(work.cast)
+    cover = coverSheet(work.cast, paint.shared)
     traffic = freight(work.carriers, paint.mat)
     bulbs = beacons(work.marks)
     vapour = processHeat(plan, paint.shared, c.chart.air)
@@ -349,6 +356,7 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
         h - 810,
         root.matrix.elements[14] - 3260 * root.matrix.elements[10],
       )
+      coverage = range < 10500 * zoom
       vapour.update(t, range)
       traffic.update(t, travel)
     },
@@ -368,10 +376,15 @@ export function liftPort(c, chartMatrix, renderer, shadow) {
     scattering(cam, t, day) {
       if (density) marine.draw(cam, root, t, day, paint.shared, density)
     },
+    cover(gl, cam) {
+      if (!cam) cover?.clear()
+      else if (root.visible && coverage) cover.draw(gl, cam, root.matrix)
+    },
     project(gl, eye, frame) {
       if (root.visible) silhouette.draw(gl, eye, frame, root.matrix)
     },
     dispose() {
+      cover?.dispose()
       silhouette?.dispose()
       traffic?.dispose()
       bulbs?.dispose()

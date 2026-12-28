@@ -221,7 +221,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   if (station) scene.add(station.root)
   const facilities=buildPlots(c,chartMatrix,U)
   scene.add(facilities.root)
-  const terminal = liftPort(c, chartMatrix, gl, ring.shade?.uniforms)
+  const terminal = liftPort(c, chartMatrix, gl, ring.shade?.uniforms,U.storm)
   if(terminal)scene.add(terminal.root,terminal.hearth,terminal.upper)
   const underCloud = new T.Color(0xbad6f8)
   const ambient = new T.HemisphereLight(0xdce8ff, 0x89765d, 1.38)
@@ -1027,7 +1027,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       backdrop.polar?.render(gl, cam)
       lights?.update(gl)
       gl.render(sky, cam)
-      ring.draw(gl, scene, cam)
+      terminal?.cover(gl, cam)
+      try {
+        ring.draw(gl, scene, cam)
+      } finally {
+        // The reflection camera and auxiliary passes have their own view.
+        terminal?.cover(gl)
+      }
       clouds.paint(gl, cam, fine, terminal?.opaque(h, fine))
       terminal?.scattering(cam, t, day)
       // Keep near drops over the distant clouds while testing the ground and water depth.

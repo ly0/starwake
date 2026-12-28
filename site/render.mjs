@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>从门牌认出加工厂</h2><p>飞到自己的工厂，读门牌，看雨水滑过海边的罐壁。</p></div>${linkArrow(guide('worksfinish-480'),'到厂门前')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>沿着塔身找检修层</h2><p>在水面贴近一号桥台，再沿着转轮爬升。</p></div>${linkArrow(guide('pierlight-481'),'去看桥台')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

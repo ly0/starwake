@@ -9,11 +9,12 @@ const sources = [
   new URL('./media/yards/caisson.webp', import.meta.url),
   new URL('./media/yards/manifold.webp', import.meta.url),
 ]
-let shared
+const tower = [new URL('./media/yards/risers.webp', import.meta.url)]
+let shared, workings
 
-function openStock() {
+function openStock(urls) {
   const flags = new T.Vector3()
-  const sheets = sources.map((url) => {
+  const sheets = urls.map((url) => {
     const map = new T.Texture()
     map.name = url.pathname.split('/').pop()
     map.wrapS = map.wrapT = T.RepeatWrapping
@@ -22,14 +23,16 @@ function openStock() {
     return map
   })
   const batch = { sheets, users: 0 }
-  batch.uniforms = {
-    swPlate: { value: sheets[0] },
-    swRock: { value: sheets[1] },
-    swRecess: { value: sheets[2] },
-    swFinish: { value: flags },
-  }
+  if (urls === sources)
+    batch.uniforms = {
+      swPlate: { value: sheets[0] },
+      swRock: { value: sheets[1] },
+      swRecess: { value: sheets[2] },
+      swFinish: { value: flags },
+    }
+  else batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
   batch.ready = Promise.all(
-    sources.map(async (url, i) => {
+    urls.map(async (url, i) => {
       if (typeof window === 'undefined' || typeof createImageBitmap !== 'function') return false
       try {
         const bitmap = await modelRequest(url, async (response) => {
@@ -62,21 +65,31 @@ function openStock() {
 
 // No global GPU ownership. The last consumer can leave during decoding,
 // or while a new plant is being assembled on a different planet.
-export function surfaceStock(material) {
-  const batch = (shared ??= openStock())
+function retain(material, batch) {
   batch.users++
-  material.userData.ready = batch.ready
   function close() {
     material.removeEventListener('dispose', close)
     if (--batch.users) return
     if (shared === batch) shared = undefined
+    if (workings === batch) workings = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
     }
   }
   material.addEventListener('dispose', close)
-  return batch.uniforms
+  return batch
+}
+
+export function surfaceStock(material, high = false) {
+  const plates = retain(material, (shared ??= openStock(sources)))
+  if (!high) {
+    material.userData.ready = plates.ready
+    return plates.uniforms
+  }
+  const risers = retain(material, (workings ??= openStock(tower)))
+  material.userData.ready = Promise.all([plates.ready, risers.ready]).then((results) => results.flat())
+  return { ...plates.uniforms, ...risers.uniforms }
 }
 
 export const surfacePrint = `
