@@ -94,11 +94,13 @@ export function foundryPaint(showers) {
     millSun: { value: 1 },
     millLoad: { value: 0 },
     millFire: { value: 0 },
+    swRailRows: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1e6, 0, 0)) },
+    swRoads: { value: Array.from({ length: 4 }, () => new T.Vector4()) },
   }
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v4'
+  mat.customProgramCacheKey = () => 'kiln-jacket-v5'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -178,6 +180,7 @@ export function foundryPaint(showers) {
       ${patinaPrint}
       uniform sampler2D swTower;
       uniform vec4 portRain;
+      uniform vec4 swRailRows[4],swRoads[4];
       uniform mat3 localNormal;
       uniform vec3 keyDir;
       uniform float millSun,millLoad,millFire;
@@ -234,7 +237,7 @@ export function foundryPaint(showers) {
       // bridges a span, while the narrow service pockets expose the core.
       // Take derivatives before folding the sheets at a physical seam.
       vec2 dx=dFdx(metre),dy=dFdy(metre);
-      float tether=step(5.5,band);
+      float tether=step(5.5,band)*(1.-step(6.5,band));
       float girder=mod(skinNormal.w,2.);
       float tall=step(size.x,size.y);
       vec2 local=tall>.5?metre:metre.yx;
@@ -496,6 +499,39 @@ export function foundryPaint(showers) {
         vec3 collar=vec3(.393,.373,.319)*(.561+.27*grain);
         finish=mix(strandColour*wires,collar,binding)*weathering;
       }
+      // Contact lands are in metres and run continuously through every
+      // pier. Only the bolted plinth repeats at the expansion joints.
+      float guide=0.,burnished=0.,teeth=0.,trackRelief=0.;
+      if(band>6.5&&skinNormal.y>.9){
+        guide=1.;
+        float transverse=abs(metre.y);
+        float blur=clamp(proximity,.012,.7);
+        float joint=abs(mod(metre.x+8.17,16.34)-8.17);
+        float clipPitch=abs(mod(metre.x+.827,1.654)-.827);
+        float bed=1.-smoothstep(3.231-blur,3.281+blur,transverse);
+        float wash=1.-smoothstep(.414-blur,.523+blur,abs(transverse-2.951));
+        float runner=1.-smoothstep(.212-blur,.256+blur,abs(transverse-2.946));
+        float ridge=1.-smoothstep(.048-blur,.078+blur,abs(transverse-3.487));
+        float bolt=1.-smoothstep(.124-blur,.171+blur,length(vec2(clipPitch,transverse-3.733)));
+        float pad=1.-smoothstep(.166-blur,.214+blur,abs(clipPitch-.55));
+        float notch=1.-smoothstep(.03-blur,.08+blur,joint);
+        float comb=1.-smoothstep(1.62-blur,1.69+blur,transverse);
+        float gutter=1.-smoothstep(.134-blur,.21+blur,abs(transverse-2.084));
+        float paint=(1.-smoothstep(.026-blur,.081+blur,abs(transverse-size.y*.5+.42)))*step(8.15,size.y);
+        float stripe=1.-smoothstep(.12,.51,abs(joint-4.17));
+        vec3 laid=finish*(.29+.41*bed+.64*ridge)*(.867+.263*grain);
+        laid=mix(laid,vec3(.051,.069,.083)*(.61+.748*pad),comb);
+        laid=mix(laid,vec3(.012,.016,.024),gutter*.91);
+        laid=mix(laid,vec3(.203,.227,.241)*(.67+.38*grain),wash);
+        laid=mix(laid,vec3(.39,.431,.458)*(.84+.16*grain),runner);
+        laid+=vec3(.281,.302,.31)*bolt*detail;
+        laid=mix(laid,vec3(.511,.257,.069),paint*(.39+.5*stripe)*detail);
+        finish=laid*(1.-notch*detail*.62);
+        trackRelief=(.048*bed+.073*runner+.037*wash+.053*bolt-.166*gutter-.067*pad*comb-.082*notch)*detail;
+        burnished=runner;
+        teeth=comb;
+        tangent*=.193;
+      }
       diffuseColor.rgb=mix(max(vec3(.001),finish)*(1.-.286*film),alloy,phosphor);
       vec3 kilnBase=diffuseColor.rgb;
       float highSpot=smoothstep(.056,.25,bright);
@@ -511,6 +547,7 @@ export function foundryPaint(showers) {
       heightField+=mix(.14*manifold*grate,.52*(bright-.431),service)*detail;
       heightField*=1.-phosphor;
       heightField=mix(heightField,.071*binding+strand*(.082*rise-.051*core),tether);
+      heightField+=trackRelief;
     `,
         )
         .replace(
@@ -528,6 +565,7 @@ export function foundryPaint(showers) {
       #endif
       roughnessFactor=mix(roughnessFactor,.389+.097*patina-.088*binding,tether);
       roughnessFactor=mix(roughnessFactor,.221+.089*runoff,film);
+      roughnessFactor=mix(roughnessFactor,.519-.28*burnished+.121*teeth,guide);
     `,
         )
         .replace(
@@ -535,6 +573,7 @@ export function foundryPaint(showers) {
           `
       #include <metalnessmap_fragment>
       metalnessFactor=mix(clamp(polish+.119*well+.214*scar,.021,.74),.591,tether);
+      metalnessFactor=mix(metalnessFactor,.48+.31*burnished,guide);
     `,
         )
         .replace(
@@ -682,6 +721,30 @@ export function foundryPaint(showers) {
         vec3 lens=mix(kilnBase,kilnBase*vec3(1.194,.733,.55),step(3.5,band));
         outgoingLight*=reflectionMask;
         outgoingLight+=lens*glow*(band>3.5?1.84:1.16)*reflectionMask;
+      }
+      if(guide>.5){
+        float shadeTrack=1.,entry=0.;
+        vec3 bounceTrack=vec3(0.);
+        for(int i=0;i<4;i++){
+          vec4 track=swRailRows[i];
+          vec3 over=millPoint-track.xyz;
+          float ingress=abs(over.x)-track.w;
+          if(abs(over.y)<.17&&abs(over.z)<59.&&ingress<256.){
+            bool uphill=over.z>0.;
+            vec2 units=uphill?swRoads[i].xy:swRoads[i].zw;
+            vec2 separation=millPoint.x-units;
+            float delta=(abs(separation.x)<abs(separation.y)?separation.x:separation.y)*(uphill?1.:-1.);
+            shadeTrack=.219+.781*smoothstep(42.,51.,abs(delta));
+            entry=smoothstep(-5.,37.,ingress);
+            float pool=exp2(-.163*abs(delta-56.))*smoothstep(43.,52.,delta);
+            float tail=exp2(-.29*abs(delta+51.))*smoothstep(43.,49.,-delta);
+            float lampRay=exp2(-1.19*abs(abs(metre.y)-3.891));
+            float streak=.31+.71*burnished+.68*lampRay-.23*teeth;
+            bounceTrack=(.248*vec3(.594,.787,1.)*pool+.183*vec3(1.,.278,.071)*tail)*streak;
+            bounceTrack+=vec3(.036,.074,.116)*exp2(-.103*abs(ingress-9.))*(.17+burnished);
+          }
+        }
+        outgoingLight=mix((outgoingLight+bounceTrack)*shadeTrack,vec3(.001,.0013,.0016),entry);
       }
       #include <opaque_fragment>
     `,

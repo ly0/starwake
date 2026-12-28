@@ -3,6 +3,7 @@ import { coverSheet } from './piercover.js'
 import { rangeBearing } from './geodesy.js'
 import { dockMist } from './yardmist.js'
 import { floodlights } from './docklight.js'
+import { installTrams, lineSchedule, moveTrams } from './oretram.js'
 import { fitTurbine } from './turbine.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
@@ -138,36 +139,31 @@ export function bridgeFreight(rows, material) {
     index++
   }
   let painted = false
+  const cars = lineSchedule(rows)
   function update(t, travel) {
     index = 0
-    for (const { matrix, w, h, d, rope } of rows) {
-      if (rope) {
-        for (const s of [-1, 1]) {
-          const x = 0.5 + 0.5 * Math.sin(0.021 * t + s * 1.26 + matrix.elements[12] * 0.002)
-          local.multiplyMatrices(matrix, tmp.makeTranslation((x - 0.5) * (w - 179), 0, s * 0.183 * d))
-          cargo(0x494e51, 0, 14, 0, 137, 9, 33, 0)
-          cargo(0x949d9c, 0, 16, 0, 141, 4, 35, 0)
-          for (let j = -1; j <= 1; j++) {
-            cargo(0x19252c, j * 42, -1, 0, 41, 22, 32, 1)
-            cargo(j === 0 ? 0xa84f21 : 0x7a8689, j * 42, -14, 0, 39, 8, 33, 0)
-            cargo(0x291f1a, j * 42, -18, 0, 42, 3, 26, 0)
-            cargo(0xffc06a, j * 42, -8, s * 16.6, 23, 1.5, 1.5, 2)
-          }
-          for (const dir of [-1, 1]) {
-            cargo(0x383e42, dir * 65, 6, 0, 6, 18, 35, 0)
-            cargo(dir === s ? 0xa7e6ff : 0xff6222, dir * 69, 6, 0, 2, 3, 31, 2)
-          }
+    moveTrams(cars, t, travel)
+    for (const { place, row, sign } of cars) {
+      local.copy(place)
+      if (row.rope) {
+        cargo(0x494e51, 0, 7.2, 0, 121, 3, 8, 0)
+        cargo(0x949d9c, 0, 4.74, -8.6, 132, 3.1, 17.4, 0)
+        for (let j = -1; j <= 1; j++) {
+          cargo(0x19252c, j * 43, -4.18, -14.36, 42, 15.4, 15, 1)
+          cargo(j === 0 ? 0xa84f21 : 0x7a8689, j * 43, -9, -14.36, 39, 11, 16.5, 0)
+          cargo(0x291f1a, j * 43, -15, -14.36, 42, 3, 12, 0)
+          cargo(0xffc06a, j * 43, -6, -6.11, 15, 1.12, 1.24, 2)
+        }
+        for (const dir of [-1, 1]) {
+          cargo(0x383e42, dir * 65, -5, -14.36, 7, 19, 15, 0)
+          cargo(dir > 0 ? 0xa7e6ff : 0xff6222, dir * 68, -3, -14.36, 2, 1.4, 11, 2)
         }
         continue
       }
-      for (let j = 0; j < 4; j++) {
-        const x = ((j * 0.25 + (travel * 34) / w) % 1) - 0.5
-        local.multiplyMatrices(matrix, tmp.makeTranslation(x * (w - 96), h * 0.32, 0))
-        cargo(0x222c32, 0, 0, 0, 94, 8, d * 0.27, 0)
-        cargo(j % 2 ? 0xc3ba9c : 0xc05926, 0, 11, 0, 79, 16, d * 0.226, 0)
-        cargo(0x334952, 26, 12, 0, 11, 20, d * 0.24, 1)
-        cargo(0xffc36a, 45, 6, 0, 4, 6, d * 0.205, 2)
-      }
+      cargo(0x222c32, 0, 2.91, 0, 92, 5.82, 7.56, 0)
+      cargo(sign > 0 ? 0xb95125 : 0x87583a, -12, 11.42, 0, 62, 11.74, 17.37, 0)
+      cargo(0x48595f, 32, 11.94, 0, 24, 13.16, 14.49, 1)
+      cargo(0xb5dfff, 44.07, 8.34, 0, 1, 1.29, 11, 2)
     }
     mesh.instanceMatrix.needsUpdate = true
     painted = true
@@ -275,13 +271,14 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     paint.shared.drivePose.value = work.flywheel.matrix
     silhouette = skyline(work.cast)
     cover = coverSheet(work.cast, paint.shared)
-    traffic = bridgeFreight(work.carriers, paint.mat)
+    const proxy = bridgeFreight(work.carriers, paint.mat)
+    traffic = installTrams(root, work.carriers, paint.shared, proxy)
     bulbs = beacons(work.marks)
     vapour = processHeat(plan, paint.shared, c.chart.air)
     paint.shared.yardFlux.value = floodlights(work.marks, work.fixtures, work.carriers)
     marine = dockMist(renderer, shadow, vapour.gas, c.chart.air, paint.shared.yardFlux)
     if (marine) vapour.integrateExhaust()
-    root.add(work.root, traffic.mesh, bulbs.mesh, vapour.root)
+    root.add(work.root, proxy.mesh, bulbs.mesh, vapour.root)
     fittings = machineShop(c, paint.mat, root)
     turbine = fitTurbine(work, paint)
     distillery = reductionPlant(work, paint.shared)
@@ -292,7 +289,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
-    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready]),
+    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -310,6 +307,9 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       }
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
+    },
+    freight(mode, t, cam, target, look, tilt, zoom) {
+      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches)
     },
     inspection(leg = 3) {
       if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 5)) return
@@ -387,7 +387,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       )
       coverage = range < 10500 * zoom
       vapour.update(t, range)
-      traffic.update(t, travel)
+      traffic.update(t, travel, root.matrix, cam, zoom)
     },
     opaque(h, fine) {
       density = 0

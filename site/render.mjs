@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>火光掠过叶背</h2><p>在清晨穿过海港，从前窗追着一片叶片转，看火光掠过一排排铆钉和检修口。</p></div>${linkArrow(guide('annealed-496'),'看叶背')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>货桥上的第一班车</h2><p>在珊瑚岬着陆，先在货桥边等一班矿车，再跟着吊舱穿过晨雾。</p></div>${linkArrow(guide('oretram-497'),'看货桥')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

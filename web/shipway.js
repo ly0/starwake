@@ -13,6 +13,25 @@ const metal = 0x838c90,
   spot = 0xade3ff,
   lamp = 0xfe953e
 const both = [-1, 1]
+// The cap and its risers used to extend through both running tracks.
+// Only lower the four piers actually carrying a level span. Keep the
+// server's original collision envelope and the well below water intact.
+export function bridgeSeat(parts, center, height) {
+  const [x, y, z] = center
+  for (const {
+    kind,
+    center: [a, b, c],
+    size: [w, h, d],
+    turn,
+    lean,
+  } of parts) {
+    if (kind !== 'span' || turn || lean || Math.abs(a - x) > w / 2 || Math.abs(c - z) > d * 0.3) continue
+    const rail = b + 0.303 * h - y
+    const drop = height / 2 - rail + 9
+    if (drop > 0 && drop < height) return { drop, rail, width: d, offset: c - z }
+  }
+}
+
 export function shipways({ box, pod, pipe, bar, flare }) {
   function run(w, h, d, kind) {
     if (kind === 'ribbon' || kind === 'cablecar') {
@@ -49,10 +68,19 @@ export function shipways({ box, pod, pipe, bar, flare }) {
         box(grey, x, h * 0.231, 0, sling ? 9 : 17, h * 0.149, d * 0.781)
         box(i % 5 ? ash : oxide, x, h * 0.303, 0, sling ? 7 : 18, h * 0.07, d * 0.805)
         if (!sling || i % 2 === 0) {
+          // The lower guides hang from the clear space between the
+          // two lines. Seat the crosshead under both beams, keeping
+          // the outer faces of the moving pods open to the sky.
+          if (sling) {
+            box(tar, x, -h * 0.059, 0, 7, h * 0.5, d * 0.095)
+            box(grey, x, -h * 0.31, 0, 8, h * 0.065, d * 0.727)
+          }
           for (const s of both) {
             const dz = s * z * 1.28
-            box(tar, x, 0, dz, sling ? 7 : 17, h * 0.647, d * 0.051)
-            if (!sling) bar(ash, [x, h * 0.257, dz], [x + dist, -h * 0.227, dz], 6, 8)
+            if (!sling) {
+              box(tar, x, 0, dz, 17, h * 0.647, d * 0.051)
+              bar(ash, [x, h * 0.257, dz], [x + dist, -h * 0.227, dz], 6, 8)
+            }
             if (i % 4 === 0) {
               box(s === 1 ? lamp : spot, x, -h * 0.318, dz, sling ? 4 : 10, 3, 6, 2)
               flare(x, -h * 0.356, dz, s === 1 ? lamp : spot, 37)
@@ -132,14 +160,15 @@ export function shipways({ box, pod, pipe, bar, flare }) {
       }
     }
   }
-  function tower(w, h, d, y0) {
-    const top = h * 0.5
+  function tower(w, h, d, y0, seat) {
+    const drop = seat?.drop ?? 0
+    const top = h * 0.5 - drop
     const height = y0 + top
     const run = height + 390
     // At the waterline, battered walls and heat exchangers. The upper
     // structure is open on all four sides, with a recessed core and a
     // constant-thickness lattice instead of a solid rectangular tower.
-    pod(tar, 0, 0, 0, w * 0.36, h, d * 0.38)
+    pod(tar, 0, -drop / 2, 0, w * 0.36, h - drop, d * 0.38)
     pod(grey, 0, top - height - 100, 0, w * 0.918, 428, d * 0.91)
     const levels = Math.max(2, Math.ceil(run / 124))
     const pitch = run / levels
@@ -208,6 +237,26 @@ export function shipways({ box, pod, pipe, bar, flare }) {
     box(soot, 0, top - 42, 0, w * 0.783, 65, d * 0.78, 1)
     box(metal, 0, top - 12, 0, w * 0.833, 12, d * 0.811)
     box(ash, 0, top - 3, 0, w * 0.751, 5, d * 0.718)
+    if (seat) {
+      // The canopy has 4.5 metres of clearance above the highest ore.
+      const { rail, width, offset } = seat
+      box(tar, 0, rail + 28.3, offset, w * 0.674, 4.6, width * 0.607, 1)
+      box(metal, 0, rail + 31.1, offset, w * 0.709, 1.257, width * 0.622)
+      for (const s of both)
+        for (const end of both) {
+          box(grey, end * w * 0.307, rail + 8, offset + s * (width * 0.194 + 15.7), 8.41, 37.91, 5.17)
+          box(
+            end === s ? spot : lamp,
+            end * w * 0.326,
+            rail + 25.431,
+            offset + s * width * 0.194,
+            2.33,
+            1.42,
+            17.12,
+            2,
+          )
+        }
+    }
   }
   function ironTone(k) {
     return [ash, rust, grey, metal, black][k % 5]

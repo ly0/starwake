@@ -1,0 +1,138 @@
+// Enter from the normal flight lobby. The player can inspect the two
+// working lines from the pad without taking a ship into a closed bay.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { openLobby } from '../output/作战训练/lobby.mjs'
+
+import { cargoDeck, nextCargoView } from '../web/factorymark.js'
+
+const port = { terminal: {}, ports: { built: 3 } }
+const ground = { phase: 'ground', surface: { site: 0 }, service: [{}, {}], crew: [{}, {}, {}, {}] }
+assert(cargoDeck(port, ground))
+for (const patch of [
+  { phase: 'air' },
+  { surface: { site: -1 } },
+  { surface: { site: 1 } },
+  { crew: [] },
+  { service: [] },
+])
+  assert(!cargoDeck(port, { ...ground, ...patch }))
+assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
+assert(!cargoDeck({ ports: { built: 1 } }, ground))
+assert.deepEqual([0, 9, 10].map(nextCargoView), [9, 10, 0])
+
+const lobby = await openLobby(0)
+const folder = process.env.SW_TEST_ARTIFACTS
+const errors = []
+let browser
+try {
+  if (folder) await mkdir(folder, { recursive: true })
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'] })
+  const p = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1512, height: 984 }, hasTouch: true })
+  p.setDefaultTimeout(17400)
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(-222))
+  })
+  const shot = async (name) => {
+    await p.waitForTimeout(533)
+    if (folder) await p.screenshot({ path: join(folder, name + '.jpg'), quality: 98 })
+  }
+  await p.goto(lobby.origin + '/?yard=tidal&sky=dawn')
+  await p.click('#embark:enabled')
+  await p.waitForSelector('#stage[data-ready=true]', { timeout: 35000 })
+  const f = p.frames().find((frame) => frame !== p.mainFrame())
+  const key = (k) => p.keyboard.press(k)
+  const cargo = f.locator('.da-posts [data-air=lookCargo]')
+  const mill = f.locator('.da-posts [data-air=inspectMill]')
+  const confirms = async (title) => {
+    await f.waitForFunction(
+      (title) => document.querySelector('.da-posts [data-air=lookCargo] span')?.textContent === title,
+      title,
+    )
+    assert((await cargo.isVisible()) && !(await mill.isVisible()))
+    const fits = await cargo.evaluate((b) => {
+      const r = b.getBoundingClientRect()
+      return (
+        r.x >= 0 &&
+        r.right <= innerWidth &&
+        r.bottom <= innerHeight &&
+        b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      )
+    })
+    assert(fits, title)
+    const observing = title !== '货桥'
+    assert.equal(await f.locator('.da-touch').evaluate((node) => node.hidden), observing)
+    if (await p.evaluate(() => innerWidth <= 900 || innerHeight <= 600)) {
+      for (const panel of ['.da-tele', '.da-ranging'])
+        assert.equal(await f.locator(panel).isVisible(), !observing)
+    }
+  }
+  try {
+    await f.click('#sw-landing.da-ready [data-air=launch]:enabled')
+    await f.waitForSelector('#sw-landing[data-phase=air]', { timeout: 80000 })
+    assert(!(await cargo.isVisible()))
+    await key('f')
+    await f.waitForSelector('#sw-landing[data-phase=ground]', { timeout: 32000 })
+    await confirms('货桥')
+    await shot('berth')
+    await key('9')
+    await confirms('索道')
+    await shot('traffic')
+    await key('u')
+    await shot('ore')
+    await key('9')
+    await shot('sling')
+    await p.waitForTimeout(1425)
+    await shot('along')
+    await key('u')
+    await confirms('回舰')
+    await shot('cable')
+    await key('9')
+    await confirms('货桥')
+    for (const [width, height] of [
+      [320, 690],
+      [390, 844],
+      [844, 390],
+      [1512, 984],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.waitForTimeout(571)
+      await confirms('货桥')
+      await cargo.tap()
+      await confirms('索道')
+      await shot('bridge-' + width)
+      await cargo.tap()
+      await confirms('回舰')
+      await shot('sling-' + width)
+      await key('Home')
+      await confirms('货桥')
+    }
+    await key('7')
+    await mill.waitFor({ state: 'visible' })
+    assert(!(await cargo.isVisible()))
+    await key('9')
+    assert(!(await cargo.isVisible()))
+    await key('7')
+    await confirms('货桥')
+    await key('9')
+    await confirms('索道')
+    await key('w')
+    await f.waitForSelector('#sw-landing:not([data-phase=ground])')
+    assert(!(await cargo.isVisible()))
+    await p.click('#exit')
+    if (await p.isVisible('#confirm')) await p.click('#confirm')
+    await p.waitForSelector('#embark:enabled')
+    assert.deepEqual(errors, [])
+    console.log('PASS wharf camera, ropeway, touch, factory, takeoff and exit', browser.version())
+  } catch (e) {
+    await shot('failure')
+    console.error(errors.slice(-4))
+    throw e
+  }
+} finally {
+  await browser?.close()
+  await lobby.close()
+}

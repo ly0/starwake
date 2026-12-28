@@ -3,7 +3,7 @@
 // can share the same stock of beams, pipes, plates and inspection lights.
 import * as T from 'three'
 import { pierServices } from './pierservice.js'
-import { shipways } from './shipway.js'
+import { bridgeSeat, shipways } from './shipway.js'
 import { headworks } from './headworks.js'
 import { bayBatches } from './baybatches.js'
 
@@ -318,6 +318,29 @@ export function assembleTerminal(plan, material) {
     }
     tier = 0
   }
+  function rackEnd(w,h,d) {
+    // End the elevated service rack at the outside girder. Its original
+    // centreline runs all the way into the cap of the bridge pier.
+    const e=cell.matrix.elements
+    if(Math.abs(e[2])<.5)return w
+    for(const {kind,center:[x,y,z],size:[length,height,width],turn,lean} of plan.parts) {
+      if(kind!=='span'||turn||lean)continue
+      for(const side of both){
+        const u=side*w/2
+        const dx=e[12]+u*e[0]-x
+        const dy=e[13]+u*e[1]-y
+        const dz=e[14]+u*e[2]-z
+        if(Math.abs(dx)>length/2||Math.abs(dy)>(height+h)/2||Math.abs(dz)>.36*width)continue
+        const edge=Math.sign(e[14]-z)*.36*width
+        const clip=(dz-edge)/(side*e[2])
+        if(clip<=0||clip>=w)continue
+        cell.translateX(-side*clip/2)
+        cell.updateMatrix()
+        return w-clip
+      }
+    }
+    return w
+  }
   function span(w, h, d) {
     const n = Math.ceil(w / 155),
       step = w / n
@@ -344,7 +367,13 @@ export function assembleTerminal(plan, material) {
         pipe([steel, navy, clay][i], 0, -0.26 * h, s * d * (0.131 + i * 0.064), h * 0.052, w, 0, 0, half)
       }
       box(navy, 0, h * 0.222, s * d * 0.202, w, 0.053 * h, d * 0.216)
-      box(pewter, 0, h * 0.283, s * d * 0.194, w, 0.04 * h, d * 0.066)
+      // A narrow load path from the running surface to the lower
+      // longitudinal box. It remains in place when the near bays unload.
+      box(steel, 0, h * 0.255, s * d * 0.194, w, 0.023 * h, d * 0.041)
+      box(pewter, 0, h * 0.283, s * d * 0.194, w, 0.04 * h, d * 0.066, 7)
+    }
+    for (let i = 0; i < n; i++) {
+      box(navy, (i + 0.5 - n / 2) * step, h * 0.215, 0, 5.7, h * 0.057, d * 0.744)
     }
     tier = 1
     services.track(w, h, d, n)
@@ -654,7 +683,7 @@ export function assembleTerminal(plan, material) {
         plant(w, h, d, kind, cell.position, plan.datum)
         break
       case 'abutment':
-        dock.tower(w, h, d, cell.position.y)
+        dock.tower(w, h, d, cell.position.y, bridgeSeat(plan.parts, center, h))
         break
       case 'cablecar':
         carriers.push({ matrix: cell.matrix.clone(), w, h, d, rope: true })
@@ -665,8 +694,10 @@ export function assembleTerminal(plan, material) {
       case 'stays':
       case 'trunk':
       case 'hanger':
-      case 'rack':
         dock.run(w, h, d, kind)
+        break
+      case 'rack':
+        dock.run(rackEnd(w, h, d), h, d, kind)
         break
       case 'quay':
       case 'mast':

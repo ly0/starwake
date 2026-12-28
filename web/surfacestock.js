@@ -24,11 +24,12 @@ const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
 const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
 const recess = [new URL('./media/yards/berth-depth.png', import.meta.url)]
 const ore = [new URL('./media/yards/ore.webp', import.meta.url)]
+const freight = [new URL('./media/yards/railpress.webp', import.meta.url)]
 const temper = [
   new URL('./media/yards/annealed.webp', import.meta.url),
   new URL('./media/yards/hotwork.webp', import.meta.url),
 ]
-let nickel
+let nickel, railDie
 let shared, workings, flying, inhabited, edging, veneer, ablative, tooling, mineral
 
 function openStock(urls) {
@@ -65,7 +66,14 @@ function openStock(urls) {
       swDie: { value: sheets[1] },
       swTemper: { value: flags },
     }
-  else if (urls === trim || urls === timber || urls === breaker || urls === recess || urls === ore)
+  else if (
+    urls === trim ||
+    urls === timber ||
+    urls === breaker ||
+    urls === recess ||
+    urls === ore ||
+    urls === freight
+  )
     batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
@@ -78,7 +86,7 @@ function openStock(urls) {
             colorSpaceConversion: 'none',
             premultiplyAlpha: 'none',
           })
-          const size = url === tower[1] || url === temper[1] ? 2048 : 1254
+          const size = url === tower[1] || url === temper[1] || url === freight[0] ? 2048 : 1254
           const [width, height] = urls === recess ? [1792, 1184] : [size, size]
           if (image.width !== width || image.height !== height) {
             image.close()
@@ -118,6 +126,7 @@ function retain(material, batch) {
     if (ablative === batch) ablative = undefined
     if (tooling === batch) tooling = undefined
     if (nickel === batch) nickel = undefined
+    if (railDie === batch) railDie = undefined
     if (mineral === batch) mineral = undefined
     for (const map of batch.sheets) {
       map.dispose()
@@ -190,6 +199,13 @@ export function toolStock(material, carriesOre) {
   const load = retain(material, (mineral ??= openStock(ore)))
   material.userData.ready = Promise.all([material.userData.ready, load.ready]).then((rows) => rows.flat())
   return { ...scuffs, swOre: { value: load.uniforms.texture }, swLoad: { value: load.uniforms.flags } }
+}
+
+export function tramStock(material) {
+  const base = toolStock(material, true)
+  const batch = retain(material, (railDie ??= openStock(freight)))
+  material.userData.ready = Promise.all([material.userData.ready, batch.ready]).then((rows) => rows.flat())
+  return { ...base, swRoll: { value: batch.uniforms.texture }, swPress: { value: batch.uniforms.flags } }
 }
 
 // The wheel shares one scan and four relief maps. Its temperature and the apparent

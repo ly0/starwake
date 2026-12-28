@@ -3,6 +3,7 @@
 // hides a collision surface, and high-detail bearings never cross a planet.
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
+import { bridgeSeat } from './shipway.js'
 import { fitHaulers } from './haulers.js'
 import { tenders } from './yardtenders.js'
 
@@ -121,10 +122,11 @@ export function castingSeats(plan) {
             )
           }
         }
+        const drop = kind === 'abutment' ? bridgeSeat(plan.parts, center, h)?.drop ?? 0 : 0
         const count =
           kind === 'foot' ? 1 : kind === 'anchor' ? 5 : kind === 'mill' || kind === 'abutment' ? 2 : 3
         for (let v = 0; v < count; v++) {
-          const y = h * 0.5 - 152 - v * 306
+          const y = h * 0.5 - drop - 152 - v * 306
           for (const e of [-1, 1]) {
             fit(
               'riser',
@@ -149,7 +151,7 @@ export function castingSeats(plan) {
           }
         }
         if (kind !== 'foot')
-          fit('clevis', s * (w * 0.5 - 19), h * 0.5 - 154, 0, Math.min(1, d / 480), 1, 0.8, (s * Math.PI) / 2)
+          fit('clevis', s * (w * 0.5 - 19), h * 0.5 - drop - 154, 0, Math.min(1, d / 480), 1, 0.8, (s * Math.PI) / 2)
       }
     } else if (['bell', 'head', 'drum', 'crown', 'shaft', 'kiln'].includes(kind)) {
       const n = kind === 'kiln' ? 10 : kind === 'head' ? 12 : 24

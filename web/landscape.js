@@ -3,7 +3,7 @@ import { groundScale } from './displaybudget.js'
 import { nearbyBuilding } from './fieldnames.js'
 import { liftPort } from './liftport.js'
 import { buildPlots, plotCamera } from './fieldplant.js'
-import { plantAt, yardPose, millWindow, nextMillWindow } from './factorymark.js'
+import { cargoDeck, plantAt, yardPose, millWindow, nextMillWindow } from './factorymark.js'
 import { canopyRain } from './panewater.js'
 import { nearHull } from './wingcontact.js'
 import { pilotStation } from './frontseat.js'
@@ -658,10 +658,11 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (viewport) resize(...viewport)
     }
     const follow = observing && fieldSubject(chart, state, observing)
+    if (roadside > 8 && (follow || !cargoDeck(chart, options.controls || state))) reset()
     const detail=roadside===8 && nearbyBuilding(chart,options.controls || state)
     if(roadside===8 && (!detail || follow)) reset()
     if (
-      roadside && roadside!==8 &&
+      roadside && roadside<8 &&
       (follow ||
         (options.controls || state).phase !== 'ground' ||
         (roadside === 7
@@ -749,6 +750,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const run = dist * Math.cos(elevation)
     cam.position.set(-Math.sin(beta) * run, dist * Math.sin(elevation), Math.cos(beta) * run)
     terminal?.place(a,h)
+    if (roadside < 9) terminal?.freight(0)
     terminal?.chase(follow||options.camera||optic||roadside||seated ? null : cam.position,dt,first)
     target.set(0, aim, 0)
     // Land animals can walk through the orbit while the player turns.
@@ -869,6 +871,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       chartMatrix(roadFrame, c, a, pad.at, h)
       if(detail)
         magnify(plotCamera(detail,roadFrame,cam,target,look,tilt,scale))
+      else if (roadside > 8)
+        magnify(terminal.freight(roadside, t, cam, target, look, tilt, scale))
       else if (roadside === 7)
         magnify(yardPose(chart, state.surface.site, roadFrame, cam, target, look, tilt, scale, inspection))
       else if (roadside >= 3)

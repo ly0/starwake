@@ -1,6 +1,7 @@
 import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
+import { cargoDeck, nextCargoView } from './factorymark.js'
 import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
@@ -345,7 +346,9 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       (state.phase !== 'ground' ||
         state.surface?.site < 0 ||
         state.service?.length !== 2 ||
-        (view.serviceCamera() === 7
+        (view.serviceCamera() > 8
+          ? !cargoDeck(plan.chart, state)
+          : view.serviceCamera() === 7
           ? !plan.chart.ports?.mills?.[state.surface?.site]
           : view.serviceCamera() >= 3 && state.crew?.length !== 4))
     )
@@ -927,6 +930,13 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (['map', 'help', 'book'].includes(key)) return flip(key)
     if (key === 'prior' || key === 'more')
       return call('directory', { value: (dir?.page || 0) + (key === 'prior' ? -1 : 1) })
+    if (key === 'lookCargo' || (key === 'inspectMill' && view?.serviceCamera() !== 7)) {
+      if (!view || page || !cargoDeck(plan.chart, state)) return
+      if (observer) follow()
+      view.serviceCamera(nextCargoView(view.serviceCamera()))
+      paint()
+      return
+    }
     if (key === 'inspectMill') {
       if (page || state.phase !== 'ground' || view?.serviceCamera() !== 7) return
       const site = plan.chart.ports?.mills?.[state.surface?.site]

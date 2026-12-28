@@ -2351,12 +2351,14 @@
   font: inherit;
   color: inherit;
 }
+#sw-landing .da-posts [data-air='lookCargo']:not([hidden]),
 #sw-landing .da-posts [data-air='inspectMill']:not([hidden]) {
   border-color: #c7924d;
   background: #332513eb;
   color: #ffe5bd;
 }
 @media (max-width: 370px) {
+  #sw-landing .da-posts:has([data-air='lookCargo']:not([hidden])) button em,
   #sw-landing .da-posts:has([data-air='inspectMill']:not([hidden])) button em {
     display: none;
   }
@@ -3057,5 +3059,10 @@
     font-size: 12px;
     padding: 0 8px;
     gap: 6px;
+  }
+}
+@media (max-width: 900px), (max-height: 600px) {
+  #sw-landing .da-instruments.da-freight :is(.da-tele, .da-ranging) {
+    display: none;
   }
 }
