@@ -1,6 +1,8 @@
 // Offline light transport for the flat-shaded castings from castings.py.
 // c++ -O3 -std=c++17 -pthread tools/ship/lightwell.cpp $(pkg-config --cflags --libs libwebp) -o lightwell
-// ./lightwell web/media/castings.bin clevis web/media/pinlight.bin
+// ./lightwell web/media/castings.bin clevis web/media/pinlight.bin 256 footing.raw web/media/footing.bin
+// The last two paths add the optional short-range hardware from footing.py.
+// Omitting both gives a bare casting and its original UVs.
 // Positions, normals and lamp apertures come from the shipped triangles.
 // One atlas can be shared by every mounting and every lighting condition.
 #include <webp/encode.h>
@@ -27,8 +29,7 @@ const float pi = 3.14159265f;
 const int guard = 2;
 constexpr int side = 2048;
 void require(bool test) {
-  if (!test)
-    throw runtime_error("Invalid casting or light atlas");
+  if (!test) throw runtime_error("Invalid casting or light atlas");
 }
 struct Vec {
   float x = 0, y = 0, z = 0;
@@ -62,7 +63,8 @@ T read(const uint8_t* a) {
   return v;
 }
 uint32_t signature = 2166136261u;
-void load(const char* file, const char* part) {
+vector<uint8_t> load(const char* file, const char* part) {
+  const int base = int(vertices.size());
   ifstream input(file, ios::binary);
   vector<uint8_t> bytes((istreambuf_iterator<char>(input)), {});
   require(bytes.size() >= 8 && !memcmp(bytes.data(), "SWCP\1\0", 6));
@@ -74,10 +76,9 @@ void load(const char* file, const char* part) {
     require(n > 0 && n < 65536 && ni > 0 && ni < 2000000 && !(ni % 3));
     offset += 36 + 16 * n + ni * 2;
     require(offset <= bytes.size());
-    if (strncmp((const char*)a, part, 16))
-      continue;
-    for (auto p = a; p != bytes.data() + offset; p++)
-      signature = (signature ^ *p) * 16777619u;
+    if (strncmp((const char*)a, part, 16)) continue;
+    if (!base)
+      for (auto p = a; p != bytes.data() + offset; p++) signature = (signature ^ *p) * 16777619u;
     Vec scale = {read<float>(a + 24) / 32760, read<float>(a + 28) / 32760, read<float>(a + 32) / 32760};
     a += 36;
     for (int i = 0; i < n; i++, a += 16) {
@@ -89,10 +90,13 @@ void load(const char* file, const char* part) {
     for (int i = 0; i < ni; i += 3, a += 6) {
       int x = read<uint16_t>(a), y = read<uint16_t>(a + 2), z = read<uint16_t>(a + 4);
       require(x < n && y < n && z < n);
+      x += base;
+      y += base;
+      z += base;
       auto p = vertices[x].p, q = vertices[y].p, r = vertices[z].p;
       faces.push_back({{x, y, z}, p, q - p, r - p, (p + q + r) * (1.f / 3)});
     }
-    return;
+    return bytes;
   }
   throw runtime_error("Casting not found");
 }
@@ -111,16 +115,14 @@ vector<int> order;
 int build(int first, int end) {
   Box box;
   for (int i = first; i < end; i++)
-    for (int j : faces[order[i]].ix)
-      box.add(vertices[j].p);
+    for (int j : faces[order[i]].ix) box.add(vertices[j].p);
   if (end - first <= 5) {
     box.first = first;
     box.count = end - first;
   } else {
     auto s = box.hi - box.lo;
     int axis = s.x > s.y ? 0 : 1;
-    if (s.z > s[axis])
-      axis = 2;
+    if (s.z > s[axis]) axis = 2;
     int mid = (first + end) / 2;
     nth_element(order.begin() + first, order.begin() + mid, order.begin() + end,
                 [axis](int a, int b) { return faces[a].mid[axis] < faces[b].mid[axis]; });
@@ -143,8 +145,7 @@ float ray(Vec p, Vec d, float distance) {
       front = max(front, min(a, b));
       back = min(back, max(a, b));
     }
-    if (front > back)
-      continue;
+    if (front > back) continue;
     if (!box.count) {
       stack[count++] = box.left;
       stack[count++] = box.right;
@@ -154,19 +155,15 @@ float ray(Vec p, Vec d, float distance) {
       const auto& f = faces[order[j + box.first]];
       auto h = cross(d, f.c);
       float det = dot(f.b, h);
-      if (fabsf(det) < 1e-9f)
-        continue;
+      if (fabsf(det) < 1e-9f) continue;
       auto s = p - f.a;
       float u = dot(s, h) / det;
-      if (u < 0 || u > 1)
-        continue;
+      if (u < 0 || u > 1) continue;
       auto q = cross(s, f.b);
       float v = dot(d, q) / det;
-      if (v < 0 || v + u > 1)
-        continue;
+      if (v < 0 || v + u > 1) continue;
       float t = dot(f.c, q) / det;
-      if (t > .0005f && t < distance)
-        distance = t;
+      if (t > .0005f && t < distance) distance = t;
     }
   }
   return distance;
@@ -234,8 +231,7 @@ void unwrap() {
     return a;
   };
   for (auto& f : faces)
-    for (int k = 1; k < 3; k++)
-      group[root(f.ix[k])] = root(f.ix[0]);
+    for (int k = 1; k < 3; k++) group[root(f.ix[k])] = root(f.ix[0]);
   vector<int> chart(vertices.size(), -1);
   for (int i = 0; i < int(faces.size()); i++) {
     int a = root(faces[i].ix[0]);
@@ -245,8 +241,7 @@ void unwrap() {
     }
     patches[chart[a]].tris.push_back(i);
   }
-  for (auto& patch : patches)
-    patch.flatten();
+  for (auto& patch : patches) patch.flatten();
 }
 bool pack(float scale) {
   for (auto& patch : patches) {
@@ -255,21 +250,18 @@ bool pack(float scale) {
     patch.h = span(patch.dv);
   }
   stable_sort(patches.begin(), patches.end(), [](const Patch& a, const Patch& b) {
-    if (a.h != b.h)
-      return a.h > b.h;
+    if (a.h != b.h) return a.h > b.h;
     return a.w > b.w;
   });
   int x = 0, y = 0, row = 0;
   for (auto& p : patches) {
-    if (p.w > side)
-      return false;
+    if (p.w > side) return false;
     if (x + p.w > side) {
       x = 0;
       y += row;
       row = 0;
     }
-    if (y + p.h > side)
-      return false;
+    if (y + p.h > side) return false;
     p.x = x;
     p.y = y;
     x += p.w;
@@ -299,11 +291,9 @@ vector<Vec> sky;
 void sources(int samples) {
   for (const auto& f : faces) {
     auto a = vertices[f.ix[0]];
-    if (!a.lamp)
-      continue;
+    if (!a.lamp) continue;
     float area = norm(cross(f.b, f.c)) * .5f;
-    if (area < 1e-4f)
-      continue;
+    if (area < 1e-4f) continue;
     // Centroids of four equal-area sub-triangles.
     lamps.push_back({f.mid,
                      a.n,
@@ -332,21 +322,17 @@ Radiance trace(Vec p, const Patch& patch, const vector<int>& nearby) {
   for (int i : nearby) {
     const auto& lamp = lamps[i];
     Vec dir = lamp.center - p;
-    if (dot(dir, n) < -.04f || dot(dir, lamp.normal) > .0f)
-      continue;
+    if (dot(dir, n) < -.04f || dot(dir, lamp.normal) > .0f) continue;
     for (auto v : lamp.samples) {
       auto d = v - p;
       float d2 = dot(d, d);
-      if (d2 < .00001f || d2 > 1024.f)
-        continue;
+      if (d2 < .00001f || d2 > 1024.f) continue;
       float len = sqrtf(d2);
       d = d * (1 / len);
       float weight = dot(d, n) * max(0.f, -dot(d, lamp.normal));
-      if (weight <= 0)
-        continue;
+      if (weight <= 0) continue;
       float limit = len - .013f;
-      if (ray(p, d, limit) < limit)
-        continue;
+      if (ray(p, d, limit) < limit) continue;
       float edge = 1 - d2 / 1024.f;
       r[lamp.channel] += weight * edge * edge * lamp.area / (4 * pi * d2 + lamp.area);
     }
@@ -375,14 +361,12 @@ void bake(const Patch& p) {
     };
     auto a = uv(f.ix[0]), b = uv(f.ix[1]), c = uv(f.ix[2]);
     float area = cross(b - a, c - a).z;
-    if (fabsf(area) < 1e-7f)
-      continue;
+    if (fabsf(area) < 1e-7f) continue;
     auto u = b - a, v = c - a;
     for (int y = 0; y < height; y++)
       for (int x = 0; x < width; x++) {
         auto& sample = table[y * width + x];
-        if (sample.distance == 0)
-          continue;
+        if (sample.distance == 0) continue;
         Vec point = {float(x), float(y), 0};
         Vec d = point - a;
         float s = cross(d, v).z / area, t = cross(u, d).z / area;
@@ -394,8 +378,7 @@ void bake(const Patch& p) {
             float mix = clamp(dot(h, q) / max(1e-12f, dot(h, h)), 0.f, 1.f);
             auto gap = q - h * mix;
             float d2 = dot(gap, gap);
-            if (d2 < sample.distance)
-              sample = {d2, pa + (pb - pa) * mix};
+            if (d2 < sample.distance) sample = {d2, pa + (pb - pa) * mix};
           };
           edge(a, b, f.a, f.a + f.b);
           edge(a, c, f.a, f.a + f.c);
@@ -407,8 +390,7 @@ void bake(const Patch& p) {
   float limit = 35 + sqrtf(p.du * p.du + p.dv * p.dv);
   vector<int> nearby;
   for (int i = 0; i < int(lamps.size()); i++)
-    if (norm(center - lamps[i].center) < limit)
-      nearby.push_back(i);
+    if (norm(center - lamps[i].center) < limit) nearby.push_back(i);
   vector<Radiance> field(width * height);
   for (int i = 0; i < int(field.size()); i++)
     field[i] = trace(table[i].distance < 1e20f ? table[i].pos : center, p, nearby);
@@ -422,8 +404,7 @@ void bake(const Patch& p) {
         for (int j = -1; j <= 1; j++) {
           auto& l = field[clamp(v + j, 0, height - 1) * width + clamp(u + i, 0, width - 1)];
           float weight = (i == 0 ? .75f : .125f) * (j == 0 ? .75f : .125f);
-          for (int k = 0; k < 4; k++)
-            light[k] += weight * l[k];
+          for (int k = 0; k < 4; k++) light[k] += weight * l[k];
         }
       auto& rgba = pixels[(y + p.y) * side + x + p.x];
       rgba[0] = uint8_t(roundf(255 * clamp(light[0], 0.f, 1.f)));
@@ -435,7 +416,61 @@ void bake(const Patch& p) {
     }
 }
 
-void save(const char* path) {
+// Every task writes a disjoint chart or a contiguous block of receivers.
+// Accumulate each sample in a fixed order independent of thread count.
+template <class F>
+void parallel(size_t count, F work) {
+  atomic<size_t> next{0};
+  vector<thread> workers;
+  for (unsigned i = 0; i < clamp(thread::hardware_concurrency(), 1u, 16u); i++)
+    workers.emplace_back([&] {
+      while (true) {
+        auto j = next.fetch_add(1, memory_order_relaxed);
+        if (j >= count) break;
+        work(j);
+      }
+    });
+  for (auto& worker : workers) worker.join();
+}
+
+// Most of a clevis is flat and can use broad light-map charts. A
+// centimetre-wide flange or the sides of a bolt would mostly be padding.
+// Bake these triangles at their own vertices instead. Both are lit by
+// the same lamps and share the same occluders, including the parent part.
+void saveRail(const char* path, const vector<uint8_t>& bytes, size_t first) {
+  vector<Pixel> values(vertices.size() - first);
+  constexpr size_t strip = 64;
+  parallel((values.size() + strip - 1) / strip, [&](size_t block) {
+    vector<int> nearby;
+    Patch basis;
+    for (size_t j = first + block * strip; j < min(vertices.size(), first + (block + 1) * strip); j++) {
+      const auto& v = vertices[j];
+      basis.n = v.n;
+      basis.u = tangent(basis.n);
+      basis.v = cross(basis.n, basis.u);
+      nearby.clear();
+      for (int i = 0; i < int(lamps.size()); i++)
+        if (norm(v.p - lamps[i].center) < 35) nearby.push_back(i);
+      auto light = trace(v.p, basis, nearby);
+      auto& dst = values[j - first];
+      dst[0] = uint8_t(roundf(255 * clamp(light[0], 0.f, 1.f)));
+      for (int k = 1; k < 4; k++) dst[k] = uint8_t(1 + roundf(254 * sqrtf(clamp(light[k], 0.f, 1.f))));
+    }
+  });
+  ofstream out(path, ios::binary);
+  auto put = [&](uint32_t number) { out.write((const char*)&number, 4); };
+  out.write("SWFT", 4);
+  put(1);
+  put(signature);
+  put(uint32_t(bytes.size()));
+  out.write((const char*)bytes.data(), bytes.size());
+  for (auto& rgba : values) out.write((const char*)rgba.data(), 4);
+  out.flush();
+  require(bool(out));
+  cout << out.tellp() << " bytes of fittings, " << values.size() << " lit vertices" << endl;
+}
+
+void save(const char* path, size_t count) {
   uint8_t* encoded = nullptr;
   size_t bytes = WebPEncodeLosslessRGBA(pixels[0].data(), side, side, side * 4, &encoded);
   require(bytes > 0);
@@ -444,9 +479,10 @@ void save(const char* path) {
   out.write("SWLW", 4);
   put(1);
   put(signature);
-  put(uint32_t(vertices.size()));
+  put(uint32_t(count));
   put(side);
-  for (auto& v : vertices) {
+  for (size_t i = 0; i < count; i++) {
+    const auto& v = vertices[i];
     auto uv = [](float q) { return uint32_t(roundf(q * (65535.f / side))); };
     put(uv(v.u) | (uv(v.v) << 16));
   }
@@ -460,36 +496,28 @@ void save(const char* path) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  require(argc == 4 || argc == 5);
+  require(argc == 4 || argc == 5 || argc == 7);
   uint16_t tag = 1;
   require(*reinterpret_cast<uint8_t*>(&tag) == 1);
   load(argv[1], argv[2]);
-  order.resize(faces.size());
-  iota(order.begin(), order.end(), 0);
-  build(0, int(order.size()));
+  const size_t count = vertices.size();
   unwrap();
   float density = 15;
   while (!pack(density)) {
     density -= .125f;
     require(density > 0);
   }
-  const int samples = argc == 5 ? stoi(argv[4]) : 256;
+  vector<uint8_t> rail;
+  if (argc == 7) rail = load(argv[5], "footing");
+  order.resize(faces.size());
+  iota(order.begin(), order.end(), 0);
+  build(0, int(order.size()));
+  const int samples = argc >= 5 ? stoi(argv[4]) : 256;
   require(samples > 0 && samples <= 4096);
   sources(samples);
   cout << vertices.size() << " vertices, " << patches.size() << " charts at " << density << " px/m, "
        << samples << " rays" << endl;
-  atomic<size_t> next{0};
-  vector<thread> workers;
-  for (unsigned i = 0; i < clamp(thread::hardware_concurrency(), 1u, 16u); i++)
-    workers.emplace_back([&] {
-      while (true) {
-        auto j = next++;
-        if (j >= patches.size())
-          break;
-        bake(patches[j]);
-      }
-    });
-  for (auto& worker : workers)
-    worker.join();
-  save(argv[3]);
+  parallel(patches.size(), [](size_t j) { bake(patches[j]); });
+  save(argv[3], count);
+  if (!rail.empty()) saveRail(argv[6], rail, count);
 }

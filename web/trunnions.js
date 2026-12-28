@@ -3,6 +3,7 @@
 // hides a collision surface, and high-detail bearings never cross a planet.
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
+import { fitFooting } from './footing.js'
 import { kingpinCoat } from './kingpin.js'
 import { anchorLevel, pinSeat } from './pinseat.js'
 import { bridgeSeat } from './shipway.js'
@@ -345,7 +346,7 @@ function serviceLine(stock, slots, material, root) {
 
 export function machineShop(c, { mat: material, shared }, root) {
   const plan = c.chart.terminal
-  let fleet, access
+  let fleet, access, order
   const batches = []
   let closed = false
   const key = material.customProgramCacheKey()
@@ -365,7 +366,12 @@ export function machineShop(c, { mat: material, shared }, root) {
       const mobile = name === 'tender'
       if (Object.hasOwn(serviceRadius, name) || (!mobile && !slots[name].length)) continue
       const geo = castingGeometry(part)
-      if (name === 'clevis') illuminate(geo, part.revision)
+      if (name === 'clevis') {
+        illuminate(geo, part.revision)
+        // Prefetch on approach. Fine details have no collision role and
+        // should never delay entry, including on a broken connection.
+        order = () => fitFooting(part.revision, slots.clevis, pin, root, batches, () => !closed)
+      }
       const mesh = new T.InstancedMesh(
         geo,
         name === 'clevis' ? pin : mat,
@@ -440,6 +446,10 @@ export function machineShop(c, { mat: material, shared }, root) {
           if (count === mesh.instanceMatrix.count || r.d >= maxSq) break
           mesh.setMatrixAt(count++, r.matrix)
         }
+        if (order && mesh.material === pin && count && items[0].d < (690 * up) ** 2) {
+          pin.userData.footing = order().catch(() => null)
+          order = null
+        }
         mesh.visible = count > 0
         mesh.count = count
         if (count) mesh.instanceMatrix.needsUpdate = true
@@ -447,6 +457,7 @@ export function machineShop(c, { mat: material, shared }, root) {
     },
     dispose() {
       closed = true
+      order = null
       fleet?.dispose()
       access?.dispose()
       rising?.dispose()

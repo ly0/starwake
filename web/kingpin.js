@@ -3,6 +3,7 @@
 // turned onto a wall. The parent pier supplies haze, work light and shade.
 import * as T from 'three'
 import { fadeSunShadow } from './shadowfade.js'
+import { gangwayFinish, servicePrint } from './gangway.js'
 import { lightwell } from './lightwell.js'
 import { alloyStock, reliefPrint } from './surfacestock.js'
 import { portHaze } from './foundrypaint.js'
@@ -11,7 +12,7 @@ import { yardLight } from './docklight.js'
 
 const vary = `
   varying vec4 spindle;
-  varying vec2 lampCoord;
+  varying vec4 lampCoord;
   varying vec3 lampEye;
   varying vec3 lampScale;
   varying vec3 millPoint;
@@ -83,7 +84,8 @@ const finish = `
   vec3 p=spindle.xyz;
   vec3 n=abs(forgeN);
   vec3 source=diffuseColor.rgb;
-  float channel=floor(spindle.w+.5);
+  bool hardware=spindle.w>7.5;
+  float channel=floor(spindle.w+.5)-(hardware?8.:0.);
   float r=length(p.xy);
   vec2 radial=p.xy/max(.001,r);
   float a=atan(p.y,r<.001?.001:p.x)/turn;
@@ -163,22 +165,45 @@ const finish = `
   vec2 mark=vec2((.5-joint)*6.59+.5,(r-52.91)*.402+.5);
   float spray=step(abs(p.z-20.58),.038)*smoothstep(.95,.99,n.z);
   vec2 label=vec2((p.x-sign(p.x)*62.)/7.93+.5,(p.y-61.)/2.76+.5);
-  bool ear=abs(p.z-17.5)<.033 && n.z>.97;
+  bool tag=hardware && abs(p.z-23.5795)<.004 && forgeN.z>.997
+           && abs(abs(p.x)-29.487)<.698 && abs(abs(p.y+60.066)-4.5)<.237;
+  bool ear=tag || (abs(p.z-17.5)<.033 && n.z>.97);
+  if(tag)label=vec2((p.x-sign(p.x)*29.487)/1.251+.5,(p.y+(p.y< -60.?64.566:55.566))/.387+.5);
   vec2 local=ear?label:mark;
   vec2 span=vec2(ear?.5:.125,.25);
   vec2 origin=ear?vec2(step(.0,p.x)*.5,0.):vec2(.125*cell.x,.75-.25*cell.y);
+  // The reel faces along the deck, the intercom faces outboard.
+  // Keep the painted numbers off the switch, the nozzle and the bolts.
+  float capX=abs(p.x);
+  vec2 reel=vec2(-sign(p.x)*(p.z-20.733),p.y+64.888);
+  bool hose=hardware && n.x>.998 && abs(capX-31.959)<.004 && length(reel)>.355 && length(reel)<.465;
+  vec2 box=vec2(capX-25.642,abs(p.y+60.174)-4.5);
+  bool intercom=hardware && forgeN.z>.998 && abs(p.z-23.6975)<.003 && abs(box.x)<.218 && abs(box.y)<.414;
+  bool gate=forgeN.y>.998 && abs(abs(p.y+61.09)-4.5)<.006 && abs(capX-27.23)<.621 && abs(p.z-20.025)<.418;
+  bool signBoard=hose||intercom||gate;
+  span.y/=1.5;
+  origin.y=(1.+2.*origin.y)/3.;
+  if(signBoard){
+    if(hose)local=reel+.5;
+    if(intercom)local=vec2((p.x-sign(p.x)*25.642)/.479,(p.y+(p.y< -60.?64.674:55.674))/.87)+.5;
+    if(gate)local=vec2((p.x-sign(p.x)*27.23)/1.238,(20.025-p.z)/.836)+.5;
+    span=vec2(gate?.5:.25,1./3.);
+    origin=vec2(hose?0.:gate?.5:.25,0.);
+  }
   float stencil=textureGrad(swRegister,origin+clamp(local,.01,.99)*span,dFdx(local)*span,dFdy(local)*span).a;
-  float ink=stencil*(ear?1.:spray)*smoothCut*(1.-smoothstep(.45,.5,max(abs(local.x-.5),abs(local.y-.5))));
-  ink*=clamp(.66+.59*grain+.21*history,.163,.886);
+  float ink=stencil*((ear||hose)?1.:spray)*((tag||hose)?1.-smoothstep(.017,.066,px):smoothCut)*(1.-smoothstep(.45,.5,max(abs(local.x-.5),abs(local.y-.5))));
+  ink*=tag?clamp(.947+.114*grain,.711,1.):clamp(.66+.59*grain+.21*history,.163,.886);
+  if(intercom||gate)ink=stencil*clamp(.854+.27*grain-.069*history,.37,1.)*(1.-smoothstep(.013,.031,px));
   finish=mix(finish,vec3(.714,.671,.542),ink);
   metal*=1.-.71*ink;
   rough=mix(rough,.59,ink);
+  ${gangwayFinish}
   float shelter=mix(.58,1.,smoothstep(12.,20.,p.z));
   float bite=clamp(.89*gap+.71*ticks+.167*oil,.0,.92);
   diffuseColor.rgb=max(vec3(.001),finish);
   vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
   float relief=(.021*grain-.015*chip+.0026*swirl)*closeUp+.038*history*smoothCut;
-  relief+=.042*lip-.079*gap-.093*ticks-.028*oil;
+  relief+=.042*lip-.079*gap-.093*ticks-.028*oil+stepRelief;
 `
 
 const light = `
@@ -231,10 +256,10 @@ const light = `
   // SWLW stores sky visibility, then the incident flux from the
   // white, tungsten and load-dependent circuits. Resolve narrow contact
   // shadows on the receiver, even when the task lamp is out of frame.
-  vec2 footprint=max(abs(dFdx(lampCoord)),abs(dFdy(lampCoord)))*2048.;
+  vec2 footprint=max(abs(dFdx(lampCoord.xy)),abs(dFdy(lampCoord.xy)))*2048.;
   float samples=max(footprint.x,footprint.y);
-  float close=swLit*(1.-smoothstep(1.64,4.75,samples));
-  vec4 plateLight=textureLod(swPool,lampCoord,clamp(log2(max(1.,samples)),0.,1.));
+  float close=hardware?1.:swLit*(1.-smoothstep(1.64,4.75,samples));
+  vec4 plateLight=hardware?lampCoord:textureLod(swPool,lampCoord.xy,clamp(log2(max(1.,samples)),0.,1.));
   vec3 radiant=max(vec3(0.),(plateLight.gba*255.-1.)/254.);
   radiant*=radiant;
   vec3 localLamp=vec3(.274,.686,1.)*radiant.x*1.81
@@ -251,7 +276,11 @@ const light = `
   // through the retaining bolts, even when the pilot is behind the lip.
   vec3 substrate=vec3(.119)+sqrt(finish)*.93;
   vec3 beam=(localLamp*substrate)*(18.61+7.13*(1.-sun));
-  outgoingLight+=beam/(1.+beam*1.14)*close;
+  // The deck has less retroreflection than the machined piston.
+  // Preserve low-angle sky reflection where foot traffic has burnished it.
+  outgoingLight*=mix(.19,1.,deckLight);
+  outgoingLight+=beam/(1.+beam*1.14)*close*deckLight;
+  outgoingLight+=deckReflect*sky*vec3(.16,.231,.307)*(.153+.847*sun)*(.41+edge+bare);
   if(close>0.&&channel<1.5){
     vec3 rayLocal=reflect(-normalize(lampEye),normalize(forgeN/lampScale))/lampScale;
     float blur=.029+.824*soft;
@@ -275,7 +304,7 @@ const light = `
 function register() {
   const c = document.createElement('canvas')
   c.width = 1024
-  c.height = 512
+  c.height = 768
   const pen = c.getContext('2d')
   pen.textAlign = 'center'
   pen.fillStyle = '#fff'
@@ -298,6 +327,7 @@ function register() {
     pen.font = 'bold 21px sans-serif'
     pen.fillText('LOCK   01 — 24', x + 386, 474, 169)
   }
+  servicePrint(pen)
   const map = new T.CanvasTexture(c)
   map.anisotropy = 4
   return map
@@ -310,11 +340,11 @@ export function kingpinCoat(shared) {
   const swRegister = { value: register() }
   mat.addEventListener('dispose', () => swRegister.value.dispose())
   mat.name = 'A-01 / split bearing'
-  mat.customProgramCacheKey = () => 'kingpin-steel-v2'
+  mat.customProgramCacheKey = () => 'kingpin-steel-v3'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, stock, lamps.uniforms, { swRegister })
     s.vertexShader =
-      'attribute vec2 lightUV;\nattribute vec2 plate;\n' +
+      'attribute vec4 lightUV;\nattribute vec2 plate;\n' +
       vary +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + fixture)
     s.fragmentShader =

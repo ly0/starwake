@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>灯下的检修道</h2><p>从检修梯出发，走过桥头塔的冷暖灯光，再跟着矶鹬穿过炉底。</p></div>${linkArrow(guide('lightwell-500'),'看检修梯')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>在检修梯旁抬头</h2><p>从海面上方的消防卷盘出发。顺着护笼往上看，九米高的检修梯通往另一层步道。</p></div>${linkArrow(guide('footing-501'),'看检修步道')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

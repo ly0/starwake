@@ -7,6 +7,7 @@ import { chartworld } from './chartworld.mjs'
 import { game } from './harness.mjs'
 import { surfaceKit } from './surfacekit.mjs'
 import { castingSeats, readCastings, readSaddles } from '../web/trunnions.js'
+import { readFooting } from '../web/footing.js'
 import { castingGeometry } from '../web/castingstock.js'
 import { readWalk, walkSeats } from '../web/shiftwalk.js'
 import { assembleTerminal } from '../web/foundry.js'
@@ -17,7 +18,15 @@ const plan = chart.terminal
 const load = async (name, read) =>
   read(new Uint8Array(await readFile(new URL('../web/media/' + name + '.bin', import.meta.url))).buffer)
 const parts = await load('castings', readCastings)
-const { pos, index } = parts.get('clevis')
+const { pos, index, revision } = parts.get('clevis')
+const raw = await load('footing', (p) => p)
+const gear = readFooting(raw, revision)
+assert.equal(gear.pos.length, 64432 * 3)
+assert.equal(gear.index.length, 34740 * 3)
+assert.equal(gear.light.length, 64432 * 4)
+assert.throws(() => readFooting(raw.slice(0, -4), revision))
+assert.throws(() => readFooting(raw, (revision + 1) >>> 0))
+assert.throws(() => readFooting(new ArrayBuffer(15), revision))
 assert.equal(pos.length, 63600 * 3)
 assert.equal(index.length, 34948 * 3)
 const slots = { ...castingSeats(plan), ...walkSeats(plan) }
@@ -42,9 +51,11 @@ for (const part of plan.parts) {
     const zAxis = v.set(0, 0, 1).transformDirection(local)
     const depth = Math.abs(zAxis.x) > 0.5 ? half.x : half.z
     const front = (depth - Math.abs(new T.Vector3().setFromMatrixPosition(local).dot(zAxis))) / scale.z
-    for (let i = 0; i < pos.length; i += 3) {
-      v.fromArray(pos, i).applyMatrix4(local)
-      margin = Math.min(margin, half.x - Math.abs(v.x), half.y - Math.abs(v.y), half.z - Math.abs(v.z))
+    for (const points of [pos, gear.pos]) {
+      for (let i = 0; i < points.length; i += 3) {
+        v.fromArray(points, i).applyMatrix4(local)
+        margin = Math.min(margin, half.x - Math.abs(v.x), half.y - Math.abs(v.y), half.z - Math.abs(v.z))
+      }
     }
     pins.push({ kind, m, front })
   }
@@ -79,6 +90,8 @@ for (const kit of [parts, await load('saddles', readSaddles), await load('shiftw
     for (const matrix of slots[key] || []) add(g, matrix, key)
   }
 }
+const rails = castingGeometry(gear)
+for (const m of slots.clevis) add(rails, m, 'footing')
 // Intersect each candidate triangle with the exposed axial interval.
 // A face can cross the bore even if all three vertices miss the opening.
 function clip(points, z, sign) {
@@ -132,7 +145,7 @@ for (const { m, kind, front } of pins) {
   for (const e of equipment) {
     if (!e.box.intersectsBox(surveyed)) continue
     assert.notEqual(e.key, 'cradle')
-    const self = e.key === 'clevis' && m.equals(e.m)
+    const self = (e.key === 'clevis' || e.key === 'footing') && m.equals(e.m)
     if (self && m !== pins[0].m) continue
     const transform = inv.clone().multiply(e.m)
     const size = e.g.boundingBox.clone().applyMatrix4(transform)
@@ -165,13 +178,14 @@ const probe = freightLens(lineSchedule(work.carriers), plan)
 const camera = new T.PerspectiveCamera(49, 16 / 9, 0.1, 24000)
 const frame = new T.Matrix4(),
   aim = new T.Vector3()
-function sample(t, quiet = false, look = 0) {
+function sample(t, quiet = false, look = 0, mode = 12) {
   const focus = new T.Vector3()
-  const zoom = probe(12, frame, t, 0, camera, aim, look, 0, 1, quiet, focus)
+  const zoom = probe(mode, frame, t, 0, camera, aim, look, 0, 1, quiet, focus)
   const d = focus.sub(camera.position)
-  assert(d.length() > 13 && d.length() < 225)
+  if (mode === 12) assert(d.length() > 13 && d.length() < 225)
+  else assert(d.length() > 3 && d.length() < 12)
   if (!look) assert(d.normalize().distanceTo(aim.clone().sub(camera.position)) < 1e-8)
-  assert(zoom > 1 && zoom < 1.15)
+  assert(mode === 12 ? zoom > 1 && zoom < 1.15 : zoom > 0.85 && zoom < 1)
   return camera.position.clone()
 }
 const unit = new T.Vector3()
@@ -205,13 +219,24 @@ for (let i = 0; i <= 5160; i++) {
   prior = eye
   prev.copy(direction)
   if (i % 15) continue
+  const { nearest, visible, exposed, seat } = measure(eye)
+  assert.equal(exposed, 'clevis')
+  assert(visible === 'clevis' || (visible === 'footing' && seat))
+  longest = Math.max(longest, nearest)
+  readings++
+}
+function measure(eye) {
   let nearest = Infinity,
+    original = Infinity,
+    exposed,
+    carrier,
+    front,
     visible
   for (const { g, m, box, key, inverse } of nearby) {
     const gap = box.distanceToPoint(eye)
     const close = gap < smallest
     rayWorld.set(eye, direction)
-    const sight = gap < nearest && rayWorld.intersectsBox(box)
+    const sight = gap < original && rayWorld.intersectsBox(box)
     if (!sight && !close) continue
     line.copy(rayWorld).applyMatrix4(inverse)
     const ix = g.index,
@@ -228,15 +253,19 @@ for (let i = 0; i <= 5160; i++) {
       }
       if (!sight || !line.intersectTriangle(...vert, false, hit)) continue
       const dist = hit.applyMatrix4(m).distanceTo(eye)
+      if (key !== 'footing' && dist < original) {
+        original = dist
+        exposed = key
+        carrier = m
+      }
       if (dist < nearest) {
+        front = m
         nearest = dist
         visible = key
       }
     }
   }
-  assert.equal(visible, 'clevis')
-  longest = Math.max(longest, nearest)
-  readings++
+  return { nearest, visible, exposed, seat: front === carrier }
 }
 console.log('Pin dolly', { step, ang, smallest, longest, readings })
 assert(step < 0.21 && ang < 0.0013 && smallest > 15 && longest < 201 && readings === 345)
@@ -249,6 +278,40 @@ sample(240)
 const held = sample(273, false, 0.14)
 assert(held.distanceTo(sample(302)) < 0.001)
 assert(arrival.distanceTo(sample(2)) < 0.001)
+
+// The second dolly is only a few metres from the steel. At 60 Hz the
+// path between geometric checks is bounded by 15 consecutive steps.
+const deck = (t, quiet, look) => sample(t, quiet, look, 13)
+const lower = deck(324)
+prior = lower
+prev = aim.clone().sub(lower).normalize()
+step = ang = readings = 0
+smallest = Infinity
+let metal = 0
+for (let i = 0; i <= 3120; i++) {
+  const eye = deck(324 + i / 60)
+  assert(zone.containsPoint(eye))
+  step = Math.max(step, eye.distanceTo(prior))
+  direction.subVectors(aim, eye).normalize()
+  ang = Math.max(ang, direction.angleTo(prev))
+  prior = eye
+  prev.copy(direction)
+  if (i % 15) continue
+  const { visible } = measure(eye)
+  if (visible === 'footing') metal++
+  readings++
+}
+console.log('Deck dolly', { step, ang, smallest, readings, metal })
+assert(step < 0.02 && ang < 0.009 && smallest - 15 * step > 3 && readings === 209)
+assert(metal > 80)
+assert(prior.distanceTo(lower) < 0.001)
+probe(0)
+assert(lower.distanceTo(deck(400, true)) < 0.001)
+assert(lower.distanceTo(deck(420, true)) < 0.001)
+probe(0)
+deck(500)
+assert(deck(512, false, 0.21).distanceTo(deck(523)) < 0.001)
+assert(lower.distanceTo(deck(1)) < 0.001)
 work.dispose()
 material.dispose()
 
@@ -270,14 +333,15 @@ await game(
       }
       const { recoveryCoat } = await import('./annealed.js')
       const original = window.fetch
-      const calls = { castings: 0, annealed: 0, pinlight: 0 }
+      const calls = { castings: 0, annealed: 0, pinlight: 0, footing: 0 }
       let release
       const held = new Promise((r) => (release = r))
       let fail = true
       window.fetch = async (url, opts) => {
-        const name = /\/(castings|annealed|pinlight)\.(bin|webp)$/.exec(String(url))?.[1]
+        const name = /\/(castings|annealed|pinlight|footing)\.(bin|webp)$/.exec(String(url))?.[1]
         if (name) {
           calls[name]++
+          if (name === 'footing' && calls.footing === 1) return new Response(new Uint8Array(36))
           if (name === 'pinlight') {
             // A stale revision with matching counts, then a short read.
             const map = await (await original(url, opts)).arrayBuffer()
@@ -345,6 +409,8 @@ await game(
           cam.lookAt(787, 517, -1500)
           for (const child of root.children) if (child !== part) child.visible = false
         }
+        show(14000, 6000, 10000)
+        check(calls.footing === 0, 'premature download')
         show(635, 549, -1580)
         const near = part.count
         const shot = () => {
@@ -366,8 +432,14 @@ await game(
         check(await part.material.userData.lightwell, 'circuit recovery')
         const map = stock.swPool.value
         const lightUV = part.geometry.getAttribute('lightUV')
-        check(map.image.width === 2048 && lightUV.count === part.geometry.getAttribute('position').count, 'uv')
-        check(lightUV.array.every((v) => v > 0 && v < 65535), 'unmapped vertices')
+        check(
+          map.image.width === 2048 && lightUV.count === part.geometry.getAttribute('position').count,
+          'uv',
+        )
+        check(
+          lightUV.array.every((v) => v > 0 && v < 65535),
+          'unmapped vertices',
+        )
         const live = shot()
         const pool = diff(fallback, live)
         stock.swLit.value = 0
@@ -391,8 +463,18 @@ await game(
         check(diff(live, shot()) === 0, 'surface drift')
         part.visible = false
         const lit = diff(live, shot())
+        const walk = await part.material.userData.footing
+        check(walk && walk.material === part.material && calls.footing === 2, 'retry inspection walk')
+        check(walk.geometry.getAttribute('lightUV').itemSize === 4, 'lighting channels')
+        show(780.9, 453.75, -1534.79)
+        cam.lookAt(784.42, 451.54, -1526.3)
+        const bare = shot()
+        check(walk.count > 0 && walk.count <= 4, 'inspection walk cap')
+        walk.visible = true
+        const fittings = diff(bare, shot())
+        check(gl.info.render.calls === 2 && fittings > 1000, 'walk draw ' + fittings)
         show(14000, 6000, 10000)
-        check(!part.visible && !part.count, 'distant bearing')
+        check(!part.visible && !part.count && !walk.count, 'distant bearing')
         show(634, 550, -1578)
         check(part.visible && part.count === near, 'return to pier')
         const ctx = gl.getContext()
@@ -403,7 +485,9 @@ await game(
         )
           .filter((u) => samplers.includes(u.type))
           .reduce((acc, u) => acc + u.size, 0)
-        let retired = 0
+        let retired = 0,
+          boards = 0
+        walk.geometry.addEventListener('dispose', () => boards++)
         map.addEventListener('dispose', () => retired++)
         let steel = 0,
           stencil = 0,
@@ -421,7 +505,8 @@ await game(
           'unreleased stamp or nickel',
         )
         check(retired === 1 && !map.image.width, 'circuit teardown')
-        return { near, calls, repeat, finish, amber, wet, lit, units, pool }
+        check(boards === 1 && !walk.parent, 'walk teardown')
+        return { near, calls, repeat, finish, amber, wet, lit, units, pool, fittings }
       } finally {
         window.fetch = original
         shop?.dispose()

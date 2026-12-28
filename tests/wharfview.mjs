@@ -21,7 +21,7 @@ for (const patch of [
   assert(!cargoDeck(port, { ...ground, ...patch }))
 assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
 assert(!cargoDeck({ ports: { built: 1 } }, ground))
-assert.deepEqual([0, 9, 10, 11, 12].map(nextCargoView), [9, 10, 0, 0, 0])
+assert.deepEqual([0, 9, 10, 11, 12, 13].map(nextCargoView), [9, 10, 0, 0, 0, 0])
 
 const lobby = await openLobby(0)
 const folder = process.env.SW_TEST_ARTIFACTS
@@ -49,7 +49,8 @@ try {
   const mill = f.locator('.da-posts [data-air=inspectMill]')
   const gallery = f.locator('.da-posts [data-air=galleryView]')
   const pin = f.locator('.da-posts [data-air=pinView]')
-  const confirms = async (title, corridor = false, bearing = false) => {
+  const deck = f.locator('.da-posts [data-air=walkView]')
+  const confirms = async (title, corridor = false, bearing = false, walking = false) => {
     await f.waitForFunction(
       (title) => document.querySelector('.da-posts [data-air=lookCargo] span')?.textContent === title,
       title,
@@ -69,8 +70,11 @@ try {
     const observing = title !== '货桥'
     assert.equal(await gallery.isVisible(), observing)
     assert.equal(await pin.isVisible(), observing)
+    assert.equal(await deck.isVisible(), observing)
     if (observing) {
       assert(await fits(pin), '轴座')
+      assert(await fits(deck), '步道')
+      assert.equal(await deck.getAttribute('aria-pressed'), String(walking))
       assert.equal(await pin.getAttribute('aria-pressed'), String(bearing))
       assert(await fits(gallery), '值班廊')
       assert.equal(await gallery.getAttribute('aria-pressed'), String(corridor))
@@ -127,6 +131,13 @@ try {
       await pin.tap()
       await confirms('回舰', false, true)
       await shot('bearing-' + width)
+      await deck.tap()
+      await confirms('回舰', false, false, true)
+      await shot('walk-' + width)
+      await deck.tap()
+      await confirms('索道')
+      await deck.tap()
+      await confirms('回舰', false, false, true)
       await gallery.tap()
       await confirms('回舰', true)
       await gallery.tap()
@@ -163,12 +174,15 @@ try {
     await key('w')
     await f.waitForSelector('#sw-landing:not([data-phase=ground])')
     assert(!(await cargo.isVisible()))
-    assert(!(await gallery.isVisible()) && !(await pin.isVisible()))
+    assert(!(await gallery.isVisible()) && !(await pin.isVisible()) && !(await deck.isVisible()))
     await p.click('#exit')
     if (await p.isVisible('#confirm')) await p.click('#confirm')
     await p.waitForSelector('#embark:enabled')
     assert.deepEqual(errors, [])
-    console.log('PASS wharf camera, bearing, ropeway, touch, factory, takeoff and exit', browser.version())
+    console.log(
+      'PASS wharf camera, bearing, walk boards, ropeway, touch, factory, takeoff and exit',
+      browser.version(),
+    )
   } catch (e) {
     await shot('failure')
     console.error(errors.slice(-4))

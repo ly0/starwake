@@ -3027,6 +3027,26 @@
   #sw-landing .da-works-map { bottom: 31px; }
 }
 
+/* Keep the four inspection cameras in one row below the existing
+   platform stops. The factory control is only present on working sites. */
+@media (max-width: 524px) {
+  #sw-landing .da-posts:has([data-air='walkView']:not([hidden])) {
+    width: min(390px, calc(100vw - 24px));
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+  }
+  #sw-landing .da-instruments .da-posts:has([data-air='walkView']:not([hidden])) button {
+    grid-column: span 5;
+    min-height: 30px;
+    justify-content: center;
+    padding: 0 3px;
+  }
+  #sw-landing .da-posts:has([data-air='walkView']:not([hidden])):has([data-air='factory']:not([hidden]))
+    button:is([data-air^='watch'], [data-air='factory']) {
+    grid-column: span 4;
+  }
+}
+
 #sw-landing .da-instruments .da-circuit {
   margin: 2px auto 4px;
   min-height: 32px;

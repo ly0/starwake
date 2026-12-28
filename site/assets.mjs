@@ -210,12 +210,13 @@ async function picture(key,name,small,slide){
   const bytes=slide||readFileSync(source(key))
   const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
   const dest=slide?name:figurePath(name), avif=!!slide||dest!==name
-  // Spend a little more encoding time on older albums to stay within
-  // the Pages budget. Keep all pixels and full-resolution chroma.
+  // Use the same effort for new and archived photographs. Keep
+  // all three quality levels and full-resolution chroma.
   const archive=avif&&!slide&&Number(/^docs\/[\w-]+-(\d{3,})\//.exec(key)?.[1])<495
   const quality=slide?65:archive?55:58
-  const effort=archive?3:2
-  const preset=archive?`album-v1-${quality}-e${effort}-444`:avif?`${slide?'slide':'avif'}-v1-${quality}-444`:'v3-'+(small?'cover':'figure')
+  const effort=3
+  const group=archive?'album':slide?'slide':'avif'
+  const preset=avif?`${group}-v1-${quality}-e${effort}-444`:'v3-'+(small?'cover':'figure')
   const sig=createHash('sha256').update(preset).update(bytes).digest('hex')
   const stored=path.join(stage,sig+(avif?'.avif':'.jpg'))
   if(!existsSync(stored)){

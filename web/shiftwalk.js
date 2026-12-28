@@ -63,7 +63,7 @@ export function walkSeats(plan) {
 // The cable camera follows a moving car. Here we slide past the window
 // wall on the outside of the same pier. All dimensions are local metres.
 // Hold the current shot when the player takes over or disables motion.
-export function pierCamera(plan, bearing = false) {
+export function pierCamera(plan, station = 'window') {
   let pier
   for (const part of plan?.parts || []) {
     if (part.kind === 'silo' && part.center[0] > 0 && (!pier || part.center[2] > pier.center[2])) pier = part
@@ -79,7 +79,8 @@ export function pierCamera(plan, bearing = false) {
   const origin = new T.Matrix4()
     .makeRotationFromEuler(new T.Euler(0, turn, lean, 'YZX'))
     .setPosition(...center)
-  const track = bearing && pinTrack(origin, w, h, d)
+  const deck = station === 'deck'
+  const track = station !== 'window' && pinTrack(origin, w, h, d, deck)
   if (!track) origin.multiply(new T.Matrix4().makeTranslation(0, h / 2 - 295, glass))
   let since, held
   return (port, frame, eye, aim, time, quiet, manual, entry) => {
@@ -89,7 +90,7 @@ export function pierCamera(plan, bearing = false) {
     }
     const seconds = time - since
     if ((quiet || manual) && held === undefined) held = seconds
-    const u = 0.5 - 0.5 * Math.cos(((held ?? seconds) * Math.PI) / (track ? 43 : 29))
+    const u = 0.5 - 0.5 * Math.cos(((held ?? seconds) * Math.PI) / (deck ? 26 : track ? 43 : 29))
     frame.multiplyMatrices(port, origin)
     if (track) return track(eye, aim, u)
     const pull = u * u * (3 - 2 * u)
@@ -104,7 +105,7 @@ export function pierCamera(plan, bearing = false) {
 // along the numbered covers and follow a piston down to the catwalks.
 // All six stations are outside the port collision envelope. The frame
 // uses the actual west mounting face of this pier, including its recess.
-function pinTrack(origin, w, h, d) {
+function pinTrack(origin, w, h, d, deck) {
   const { drop, recess, thick, scale } = pinSeat('silo', w, d)
   origin.multiply(new T.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-w / 2 + recess, h / 2 - drop, 0))
   const curve = (rows) =>
@@ -113,25 +114,55 @@ function pinTrack(origin, w, h, d) {
       false,
       'centripetal',
     )
-  const path = curve([
-    [-97, 36, 228],
-    [-82, 51, 111],
-    [-42, 53, 54],
-    [-29, 16, 51],
-    [-45, -40, 71],
-    [-38, -58, 43],
-  ])
-  const sight = curve([
-    [-3, 0, 18],
-    [-17, 21, 18],
-    [-18, 43, 19],
-    [-8, 11, 19],
-    [-20, -39, 19],
-    [-26, -60, 21],
-  ])
+  // The eye always stays outside the cage. The first stop looks along
+  // the inspection lane. Rise past the hoops before looking back over
+  // the opening towards the deck and the sea beneath the bridge.
+  const path = curve(
+    deck
+      ? [
+          [-35.63, -63.41, 25.91],
+          [-32.5, -62.64, 28.64],
+          [-30.15, -60.96, 29.54],
+          [-28.78, -58.68, 29.78],
+          [-25.62, -55.88, 29.6],
+          [-23.39, -53.16, 28.58],
+          [-23.97, -51.42, 29.13],
+        ]
+      : [
+          [-97, 36, 228],
+          [-82, 51, 111],
+          [-42, 53, 54],
+          [-29, 16, 51],
+          [-45, -40, 71],
+          [-38, -58, 43],
+        ],
+  )
+  const sight = curve(
+    deck
+      ? [
+          [-28.58, -65.23, 21.21],
+          [-26.86, -64.81, 23.32],
+          [-26.71, -62.11, 24.13],
+          [-27.19, -58.96, 23.92],
+          [-27.61, -56.57, 23.62],
+          [-28.45, -56.79, 22.98],
+          [-27.23, -58.2, 24.32],
+        ]
+      : [
+          [-3, 0, 18],
+          [-17, 21, 18],
+          [-18, 43, 19],
+          [-8, 11, 19],
+          [-20, -39, 19],
+          [-26, -60, 21],
+        ],
+  )
   return (eye, aim, u) => {
-    path.getPoint(u, eye)
-    sight.getPoint(u, aim)
+    // Use arc length around the cage. The rises and traverses have
+    // different lengths, but the camera need not speed up between hoops.
+    const t = deck ? path.getUtoTmapping(u) : u
+    path.getPoint(t, eye)
+    sight.getPoint(t, aim)
   }
 }
 
