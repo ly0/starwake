@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.511.0",
+  "version": "0.511.1",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -281,7 +281,7 @@
     "test:formulary": "python3 tools/territory/design.py --check && go test ./internal/sim -count=1 -run '^Test(Formulary|Lab|Retort|Press|SupplyOrigins)' && node tests/formulary.mjs && node tests/pressart.mjs && node tests/pressretry.mjs && node tests/faculty.mjs && node tests/presslayout.mjs",
     "test:assay-flight": "go test ./internal/sim -run '^TestRehearsalAdmission$/(dew|cordon|cask|retort)$' -count=1 && node tests/yardacademy.mjs dew cordon cask retort && node tests/yardacademy.mjs --divert retort cask",
     "test:shipwright": "go test ./internal/sim -run '^TestRehearsalAdmission$/(slipway|salvage|furnace)$' -count=1 && node tests/yardacademy.mjs slipway salvage furnace && node tests/yardacademy.mjs --divert slipway furnace",
-    "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
+    "test:academy": "go test ./internal/sim -run '^TestRehearsal' -count=1 && node tests/yardacademy.mjs --briefing && node tests/yardacademy.mjs && node tests/yardacademy.mjs --layout && node tests/yardacademy.mjs --silence",
     "test:ripple": "go test ./internal/sim -count=1 -run '^Test(Ripple|ShipSystemsAreaWeapons|HarborSignals)' && node tests/rippleplot.mjs",
     "test:signalchair": "go test ./internal/sim -count=1 -run '^Test(HarborSignals|Wave|Wall)' && node tests/deckorders.mjs && node tests/signalchair.mjs",
     "test:arc": "go test ./internal/sim -count=1 -run '^Test(Arc|Rehearsal)' && node tests/arcflash.mjs && node tests/yardacademy.mjs arc",

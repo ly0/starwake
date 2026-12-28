@@ -34,7 +34,7 @@ const message = (e) => {
   one('#notice span').textContent = e.message.includes('fetch') ? '本机演习连接中断。' : e.message
 }
 async function api(path, payload = {}) {
-  const hello = path === '/arrive'
+  const hello = path === '/arrive' || path === '/briefing'
   const response = await fetch(path, {
     method: 'POST',
     headers: {
@@ -385,20 +385,38 @@ function show(value) {
     button.focus({ preventScroll: true })
   }
 }
+function clearSeat() {
+  ticket = ''
+  sessionStorage.removeItem('yardSeat')
+}
 async function switchTo(n) {
   if (pending) return
   button.disabled = pending = true
   try {
     one('#notice').hidden = true
+    if (!ticket) {
+      const hello = await api('/arrive')
+      if (!/^[a-f0-9]{64}$/.test(hello.ticket)) throw Error('本机训练席位无效。')
+      ticket = hello.ticket
+      sessionStorage.yardSeat = ticket
+    }
     const { active: seat } = await api('/course', { plan: n })
     show(seat)
   } catch (e) {
-    try {
-      const r = await api('/session')
-      if (r.active?.id !== active?.id) show(r.active)
-    } catch {}
+    if (ticket) {
+      try {
+        const r = await api('/session')
+        if (r.active?.id !== active?.id) show(r.active)
+      } catch {}
+    }
     message(e)
   } finally {
+    if (!active && ticket) {
+      // /course has already closed the exercise. Retire the empty room,
+      // including a reservation that could not launch a new exercise.
+      await api('/finish').catch(() => {})
+      clearSeat()
+    }
     button.disabled = pending = false
   }
 }
@@ -480,11 +498,9 @@ addEventListener('keydown', (e) => {
 })
 try {
   ticket = reload ? sessionStorage.yardSeat || '' : ''
-  const hello = await api('/arrive')
-  if (!/^[a-f0-9]{64}$/.test(hello.ticket)) throw Error('本机训练席位无效。')
-  ticket = hello.ticket
-  sessionStorage.yardSeat = ticket
-  const session = await api('/session')
+  const brief = await api('/briefing')
+  if (!brief.resume) clearSeat()
+  const session = brief.resume ? await api('/session') : brief
   catalog = session.catalog
   for (const c of catalog) if (c.flight) surveys.set(c.course, c.flight)
   render()
@@ -493,8 +509,7 @@ try {
   if (session.active) show(session.active)
   button.disabled = false
   setInterval(async () => {
-    if (pending || heartbeat || (!active && document.hidden) || (active && circuits.has(selected.course)))
-      return
+    if (!active || pending || heartbeat || circuits.has(selected.course)) return
     heartbeat = true
     const flight = active
     try {

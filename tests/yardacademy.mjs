@@ -165,7 +165,59 @@ try {
     assert.deepEqual(errors, [])
   }
   try {
-    if (process.argv.includes('--preload')) {
+    if (process.argv.includes('--briefing')) {
+      // Open more direct film links than the lobby has seats. Looking through
+      // the catalogue must never reserve a classroom or send a heartbeat.
+      const calls = []
+      p.on('request', (r) => {
+        const u = new URL(r.url())
+        if (u.origin === origin && r.method() === 'POST') calls.push(u.pathname)
+      })
+      const free = async () => {
+        await p.waitForSelector('#embark:enabled')
+        assert(await p.isHidden('#notice'))
+        assert.equal(await p.evaluate(() => sessionStorage.getItem('yardSeat')), null)
+        assert.equal(rooms.size, 0)
+      }
+      for (let i = 0; i < 54; i++) {
+        const k = i % 2 ? 'cinder' : 'mare'
+        await p.goto(origin + '/?yard=' + k + '&sky=dawn&vista=' + ((i % 9) + 1))
+        await free()
+        assert.equal(await p.locator('#courses [aria-current]').getAttribute('data-course'), k)
+      }
+      await p.reload()
+      await free()
+      await p.waitForTimeout(8200)
+      assert.deepEqual(calls, Array(55).fill('/briefing'))
+      const atGate = async () => {
+        await p.waitForSelector('#stage[data-ready=true]', { timeout: 30000 })
+        const game = p.frameLocator('#game')
+        await game.locator('#sw-landing.da-ready .da-elevation.da-scanned').waitFor()
+        assert(await game.locator('[data-air=site-9][aria-current=true]').isVisible())
+      }
+      for (const again of [true, false]) {
+        await p.click('#embark')
+        await atGate()
+        assert.equal(rooms.size, 1)
+        const [seat] = rooms.values()
+        const live = seat.live
+        assert(live)
+        if (again) {
+          await p.reload()
+          await atGate()
+          assert.equal(rooms.size, 1)
+          assert.equal(seat.live, live)
+          assert.equal(calls.filter((c) => c === '/arrive').length, 1)
+        }
+        await p.click('#exit')
+        await p.click('#confirm')
+        await free()
+        await assert.rejects(stat(live.path), { code: 'ENOENT' })
+      }
+      assert.equal(calls.filter((c) => c === '/arrive').length, 2)
+      assert.deepEqual(errors, [])
+      console.log('55 free previews, 2 launches, live reload, 2 releases')
+    } else if (process.argv.includes('--preload')) {
       for (const [course, mode, next, quality, light] of [
         ['landfall', 'auto', 'wide', 'auto', 'high'],
         ['redsalt', 'wide', 'max', 'high', 'compat'],

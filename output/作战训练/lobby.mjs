@@ -63,7 +63,7 @@ export async function openLobby(port=8793) {
       return send(res,403,{error:'仅限本机访问。'})
     if (closing) return send(res,503,{error:'演习入口正在关闭。'})
     if (req.method==='GET') {
-      if (req.url==='/status') return send(res,200,{service:type,edition:'0.511.0',scenarios:game.catalog.length,workshops:academy.catalog.length})
+      if (req.url==='/status') return send(res,200,{service:type,edition:'0.511.1',scenarios:game.catalog.length,workshops:academy.catalog.length})
       if (/^\/\?plan=(?:[1-9]|1\d|2[0-6])$/.test(req.url)) req.url='/'
       if (academy.routes.has(req.url)) req.url='/academy.html'
       return pages.handle(req,res)
@@ -74,13 +74,19 @@ export async function openLobby(port=8793) {
       return send(res,403,{error:'请从本机演习页面进入。'})
     const ticket = req.headers['x-drill-session']
     let room = lobby.rooms.get(ticket)
-    if (req.url==='/arrive') {
+    if (req.url==='/arrive' || req.url==='/briefing') {
       const kind=req.headers['x-starwake-lobby']
       const selected=kind==='yard'?academy:game
       if (room && room.game!==selected) return send(res,409,{error:'此席位属于另一类演习。'})
       if (!['open','yard'].includes(kind) || req.headers['transfer-encoding'] ||
           Number(req.headers['content-length']||0)!==0)
         return send(res,400,{error:'请刷新演习入口。'})
+      // Browsing a flight from the handbook or film never reserves a room.
+      // Only the same tab reloading an existing exercise needs /session.
+      if (req.url==='/briefing') {
+        if (kind!=='yard') return send(res,400,{error:'请选择军团演习。'})
+        return send(res,200,room ? {resume:true} : {catalog:academy.catalog})
+      }
       if (!room) {
         if (lobby.rooms.size >= 48) return send(res,429,{error:'本机训练窗口过多，请先退出闲置演习。'})
         room=new Room(selected,lobby)
