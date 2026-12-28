@@ -15,7 +15,9 @@ const blanket = [
   new URL('./media/yards/belly.webp', import.meta.url),
 ]
 const quarters = [new URL('./media/yards/quarters.webp', import.meta.url)]
-let shared, workings, flying, inhabited
+const trim = [new URL('./media/yards/satin.webp', import.meta.url)]
+const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
+let shared, workings, flying, inhabited, edging, veneer
 
 function openStock(urls) {
   const flags = new T.Vector3()
@@ -38,6 +40,7 @@ function openStock(urls) {
   else if (urls === tower) batch.uniforms = { swTower: { value: sheets[0] }, swLevels: { value: flags } }
   else if (urls === quarters)
     batch.uniforms = { swQuarters: { value: sheets[0] }, swCabins: { value: flags } }
+  else if (urls === trim || urls === timber) batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
   batch.ready = Promise.all(
     urls.map(async (url, i) => {
@@ -82,6 +85,8 @@ function retain(material, batch) {
     if (workings === batch) workings = undefined
     if (flying === batch) flying = undefined
     if (inhabited === batch) inhabited = undefined
+    if (edging === batch) edging = undefined
+    if (veneer === batch) veneer = undefined
     for (const map of batch.sheets) {
       map.dispose()
       map.image?.close()
@@ -100,6 +105,28 @@ export function surfaceStock(material, high = false) {
   const risers = retain(material, (workings ??= openStock(tower)))
   material.userData.ready = Promise.all([plates.ready, risers.ready]).then((results) => results.flat())
   return { ...plates.uniforms, ...risers.uniforms }
+}
+
+// Start only when a real pad is selected. Undeveloped surfaces and
+// planets left in orbit have no reason to decode a terminal interior.
+export function airportStock(material, timberFrame) {
+  const outside = surfaceStock(material)
+  const trimSet = retain(material, (edging ??= openStock(trim)))
+  const boards = timberFrame ? retain(material, (veneer ??= openStock(timber))) : null
+  const fine = new T.Vector3()
+  const pending = [material.userData.ready, trimSet.ready]
+  if (boards) pending.push(boards.ready)
+  material.userData.ready = Promise.all(pending).then((rows) => {
+    fine.x = trimSet.uniforms.flags.x
+    fine.y = boards?.uniforms.flags.x || 0
+    return rows.flat()
+  })
+  return {
+    ...outside,
+    swBrushed: { value: trimSet.uniforms.texture },
+    swTimber: { value: boards?.uniforms.texture || null },
+    swJoinery: { value: fine },
+  }
 }
 
 function spaceUniforms([first, second], flags) {

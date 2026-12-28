@@ -30,6 +30,39 @@ export function hallMesh(terrain) {
   models.set(key, source)
   return source
 }
+
+// Keep the long grain on the long leg of each sawn face. The exporter
+// splits normals at the arrises, so both triangles of a timber face can
+// share one basis, even on an inclined brace or a raked handrail.
+function cutStock(geometry) {
+  const { position, normal, color, uv } = geometry.attributes
+  const indices = geometry.index.array
+  const faces = new Map()
+  const p = new T.Vector3()
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]
+    const r = color.getX(a),
+      b = color.getZ(a)
+    const sum = r + b + color.getY(a)
+    if (!sum || Math.abs(r / sum - 0.683) > 0.052 || Math.abs(b / sum - 0.084) > 0.033) continue
+    const vertices = [a, indices[i + 1], indices[i + 2]]
+    let frame = faces.get(a) || faces.get(vertices[1]) || faces.get(vertices[2])
+    if (!frame) {
+      const pts = vertices.map((j) => new T.Vector3().fromBufferAttribute(position, j))
+      const edges = pts.map((v, k) => new T.Vector3().subVectors(v, pts[(k + 1) % 3]))
+      // Discard the diagonal and the shortest side.
+      const length = edges.sort((x, y) => x.lengthSq() - y.lengthSq())[1].normalize()
+      const n = new T.Vector3().fromBufferAttribute(normal, a)
+      frame = { length, width: new T.Vector3().crossVectors(n, length).normalize() }
+    }
+    for (const j of vertices) {
+      faces.set(j, frame)
+      p.fromBufferAttribute(position, j)
+      uv.setXY(j, p.dot(frame.width), p.dot(frame.length))
+    }
+  }
+}
+
 export function readHall(data, terrain) {
   const [x, north, high, width] = concourse(terrain)
   const turn = Math.atan2(x, -north)
@@ -59,6 +92,7 @@ export function readHall(data, terrain) {
           throw Error('航站楼净空数据不符')
       }
       geometry.scale(scale, scale, scale)
+      if (name === 'hall' && !light && (terrain === 0 || terrain === 7)) cutStock(geometry)
       geometry.rotateY(turn)
       geometry.translate(x, 0, -north)
       pieces.push({ name, geometry, light, pivot: zero, data: light ? lenses(geometry) : null })

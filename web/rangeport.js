@@ -1,6 +1,7 @@
 import { millYard } from './millworks.js'
 import { hasLanding } from './geodesy.js'
 import { frost } from './snowfall.js'
+import { airportLights, terminalFinish } from './terminalfinish.js'
 import * as T from 'three'
 import { decode } from './keel.js'
 import { submesh } from './rotors.js'
@@ -121,6 +122,8 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   }
   const steel = new T.MeshStandardMaterial({ metalness: 0.33, roughness: 0.61, vertexColors: true })
   const yardFrame = { value: new T.Matrix4() }
+  const finish = terminalFinish(steel, c.terrain)
+  steel.name = 'Concourse / cladding and frames'
   steel.onBeforeCompile = (s) => {
     frost(s, sky?.flurry, 'hangar')
     s.uniforms.yardFrame = yardFrame
@@ -333,6 +336,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
       }
 `,
     )
+    finish.apply(s)
   }
   // Three defines USE_INSTANCING for vertex programs. The matching
   // fragment program needs an explicit flag for local lighting.
@@ -343,7 +347,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   shell.onBeforeCompile = steel.onBeforeCompile
   shell.transparent = true
   shell.opacity = 0.37
-  const lights = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.7, 1.54, 1.31) })
+  const lights = airportLights()
   const plates = fieldPlates(pieces.flatMap((x) => x.signs || []))
   if (plates) group.add(plates.mesh)
   const board = arrivalBoard(c, pieces.find((p) => p.display)?.display)
@@ -413,6 +417,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   // on another pad. Retain the previous texture until the new one uploads.
   function prepare(site, force = false) {
     if (closed || site < 0) return
+    finish.open()
     if (pending?.site === site && !force) return pending.ready
     cancel()
     if (site === live) return
