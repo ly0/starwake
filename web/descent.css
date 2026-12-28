@@ -3061,6 +3061,41 @@
   }
 }
 
+/* Leave the camera clear below the top controls on short touch screens. */
+@media (max-height: 524px) {
+  #sw-landing .da-instruments:has(.da-survey) :is(.da-bearing, .da-place) {
+    display: none;
+  }
+  #sw-landing .da-tally:has(.da-survey) {
+    left: var(--da-padding);
+    top: var(--da-padding);
+    transform: none;
+    text-align: left;
+    max-width: calc(100vw - 173px);
+  }
+  #sw-landing .da-tally:has(.da-survey) .da-posts {
+    width: max-content;
+    max-width: calc(100vw - 173px);
+    margin-left: 0;
+  }
+  #sw-landing .da-tally:has(.da-survey) > span:not(:empty) {
+    padding: 2px 7px;
+    font-size: 11px;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+@media (max-height: 524px) and (max-width: 464px) {
+  #sw-landing .da-tally:has(.da-survey) .da-posts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(228px, calc(100vw - 178px));
+  }
+  #sw-landing .da-tally:has(.da-survey) [data-read='stopclock'] {
+    display: none;
+  }
+}
+
 /* Keep inspection cameras below the station stops. */
 @media (max-width: 624px) {
   #sw-landing .da-posts:has([data-air='walkView']:not([hidden])) {

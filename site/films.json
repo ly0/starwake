@@ -968,6 +968,16 @@
    "title": "穿环 · 航行镜头",
    "w": 1920
   },
+  "docs/risers-507.mp4": {
+   "bytes": 413727664,
+   "duration": 69,
+   "file": "risers-507.mp4",
+   "h": 1620,
+   "release": "v0.507.0",
+   "sha256": "926132d6940709f3c3ec43bbd89973f4bbf1fb970386967e09c1045872a49d2b",
+   "title": "随车上行四百米",
+   "w": 2880
+  },
   "docs/runway.mp4": {
    "bytes": 63236628,
    "duration": 110.02,

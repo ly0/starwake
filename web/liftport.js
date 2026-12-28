@@ -6,6 +6,7 @@ import { floodlights } from './docklight.js'
 import { installTrams, lineSchedule, moveTrams } from './oretram.js'
 import { fitCeiling } from './plenum.js'
 import { fitRingway } from './ringway.js'
+import { fitRisers } from './risers.js'
 import { fitTurbine } from './turbine.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
@@ -253,6 +254,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     turbine,
     ceiling,
     ringway,
+    risers,
     distillery,
     silhouette,
     cover,
@@ -288,6 +290,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     turbine = fitTurbine(work, paint)
     ceiling = fitCeiling(work, paint.shared)
     ringway = fitRingway(work, paint.shared)
+    risers = fitRisers(work, paint.shared)
     distillery = reductionPlant(work, paint.shared)
   }
   const enabled = () => !!(c.chart.ports?.built & 1)
@@ -297,7 +300,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
-    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready, ringway?.ready]),
+    ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready, ringway?.ready, risers?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
       distance = rangeBearing(at, c.chart.sites[0].at, c.R).range
@@ -407,6 +410,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       work.flywheel.rotation.y = spin
       ceiling?.update(root.matrix, cam, zoom, spin)
       ringway?.update(root.matrix, cam, zoom, serviceTime)
+      risers?.update(root.matrix, cam, zoom, serviceTime)
       work.bays.update(root.matrix, cam)
       fittings.update(work.bays, zoom, clock)
       const range = Math.hypot(
@@ -451,6 +455,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       turbine?.dispose()
       ceiling?.dispose()
       ringway?.dispose()
+      risers?.dispose()
       work?.dispose()
       distillery?.dispose()
       fittings?.dispose()

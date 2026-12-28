@@ -7,6 +7,7 @@ import { onTower, towerStart, towerViews } from '../web/factorymark.js'
 import { liftSurvey } from '../web/liftsurvey.js'
 import { freightLens } from '../web/oretram.js'
 import { shuttleAngle } from '../web/ringway.js'
+import { guideFrame, liftTravel } from '../web/risers.js'
 
 const { chart } = await chartworld('cameraProof/terminal')
 const plan = chart.terminal
@@ -26,14 +27,17 @@ const view = freightLens([], plan)
 const camera = new T.PerspectiveCamera(60, 16 / 9)
 const aim = new T.Vector3(), light = new T.Vector3(), eye = new T.Vector3(), local = new T.Vector3()
 const shaft = new T.Vector3(...parts.find(p => p.kind === 'shaft').center)
+const fin = parts.find(p => p.kind === 'fin')
+const rack = guideFrame(new T.Matrix4().makeRotationY(fin.turn).setPosition(...fin.center), -1).invert()
 const report = []
 for (const [v, name] of towerViews.entries()) {
   const mode = v + towerStart
   assert(onTower(mode))
   const old = new T.Vector3()
   let gap = Infinity, speed = 0, nearest
-  // Slowest sweep is 78s. Include a full lap of the working train.
-  for (let i = 0; i <= 2000; i++) {
+  // Include a complete lap of the working train and an entire
+  // return trip on the hoist. Repeat the pause tests at t = 100.
+  for (let i = 0; i <= (v === 4 ? 2720 : 2000); i++) {
     const t = i / 20
     const clock = t + 55
     const zoom = view(mode, origin, t, 0, camera, aim, 0, 0, 1, false, light, clock, false)
@@ -52,6 +56,11 @@ for (const [v, name] of towerViews.entries()) {
       )
       if (d < gap) { gap = d; nearest = kind }
     }
+    if (v === 4) {
+      const at = local.copy(eye).applyMatrix4(rack)
+      assert(at.z > 26 && at.z < 33)
+      assert(Math.abs(at.y - liftTravel(0, clock).x) < 4.17)
+    }
     if (!v) {
       // This camera should follow the same powered car, never the ore tram.
       const angle = Math.atan2(eye.x - shaft.x, eye.z - shaft.z)
@@ -64,6 +73,7 @@ for (const [v, name] of towerViews.entries()) {
 
   // Holding the camera or requesting reduced motion does not stop the clock.
   const run = (t, stop) => view(mode, origin, t, 0, camera, aim, 0, 0, 1, stop, light, t + 55, stop)
+  if (v === 4) run(100, false)
   const held = camera.position.clone()
   run(100.1, true)
   run(141, true)
@@ -73,6 +83,25 @@ for (const [v, name] of towerViews.entries()) {
   const back = camera.position.clone()
   run(141.22, false)
   assert(back.distanceTo(camera.position) > 0)
+  if (v === 4) {
+    // An end-to-end move can take place while looking around. Resume
+    // just before a reversal, then pause again while catching up.
+    let now = 149
+    for (const gap of [68, 11, 55]) {
+      run(now, true)
+      const pt = camera.position.clone()
+      now += gap
+      run(now, false)
+      assert(camera.position.distanceTo(pt) < 1e-7)
+      for (let j = 1; j <= (gap === 68 ? 54 : 670); j++) {
+        pt.copy(camera.position)
+        run(now += .05, false)
+        assert(camera.position.distanceTo(pt) < 1.78)
+        const p = local.copy(camera.position).applyMatrix4(reverse).applyMatrix4(rack)
+        assert(p.y < 177.1 && p.y > -231.5)
+      }
+    }
+  }
   if (!v) {
     // Resume twice before catching up. Neither release should teleport
     // to another side of the shaft or cut through a gallery.

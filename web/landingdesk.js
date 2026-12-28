@@ -1,7 +1,7 @@
 import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
-import { cargoDeck, nextCargoView, onTower, towerStart } from './factorymark.js'
+import { cargoDeck, nextCargoView, onTower, towerKeys, towerStart } from './factorymark.js'
 import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
@@ -941,15 +941,19 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     // while following a field subject, even within the port boundary.
     if (key === 'flowerView' && !observer && cargoDeck(plan.chart, state))
       key = onTower(view?.serviceCamera()) ? 'holdTower' : 'towerView'
-    if (onTower(view?.serviceCamera()) && /^watch[1-4]$/.test(key)) key = 'tower' + key.slice(-1)
-    if (key === 'towerView' || key === 'holdTower' || /^tower[1-4]$/.test(key)) {
+    if (onTower(view?.serviceCamera())) {
+      if (/^watch[1-4]$/.test(key)) key = 'tower' + key.slice(-1)
+      if (key === 'traffic') key = 'tower6'
+    }
+    const station = key.startsWith('tower') ? towerKeys.indexOf(Number(key.slice(5))) : -1
+    if (key === 'towerView' || key === 'holdTower' || station >= 0) {
       if (!view || page || !cargoDeck(plan.chart, state)) return
       if (key === 'towerView') {
         if (observer) follow()
         view.serviceCamera(towerStart)
       } else if (onTower(view.serviceCamera())) {
         if (key === 'holdTower') view.holdTower(!view.holdTower())
-        else view.serviceCamera(towerStart + Number(key.slice(-1)) - 1)
+        else view.serviceCamera(towerStart + station)
       }
       paint()
       return

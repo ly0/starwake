@@ -1,5 +1,5 @@
 import { nearbyBuilding, siteLabel } from './fieldnames.js'
-import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption, onTower, towerViews, towerStart } from './factorymark.js'
+import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption, onTower, towerViews, towerKeys, towerStart } from './factorymark.js'
 import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
 import { overlookAt } from './overlook.js'
@@ -45,7 +45,7 @@ export function deltaView(view, state, q) {
 const towerButtons =
   '<button type="button" data-air="towerView" hidden title="升降塔巡检　5"><kbd>5</kbd>塔冠</button>' +
   towerViews.map((title, i) =>
-    `<button type="button" data-air="tower${i+1}" aria-pressed="false" title="${title}　${i+1}" hidden><kbd>${i+1}</kbd>${title}</button>`
+    `<button type="button" data-air="tower${towerKeys[i]}" aria-pressed="false" title="${title}　${towerKeys[i]}" hidden><kbd>${towerKeys[i]}</kbd>${title}</button>`
   ).join('') +
   '<button type="button" data-air="holdTower" hidden title="暂停或继续镜头运动　5"><kbd>5</kbd><span>暂停</span></button>'
 
@@ -453,7 +453,7 @@ export function landingHUD(box, plan) {
     bearing = stations.querySelector('[data-air=pinView]'),
     gangway = stations.querySelector('[data-air=walkView]'),
     tower = stations.querySelector('[data-air=towerView]'),
-    liftStops = towerViews.map((_, i) => stations.querySelector('[data-air=tower' + (i+1) + ']')),
+    liftStops = towerKeys.map((key) => stations.querySelector('[data-air=tower' + key + ']')),
     liftPause = stations.querySelector('[data-air=holdTower]'),
     inspect = stations.querySelector('[data-air=inspectMill]'),
     factory = stations.querySelector('[data-air=factory]')
@@ -860,7 +860,7 @@ export function landingHUD(box, plan) {
         ? '0 驾驶席　·　拖动环视　·　U 隐藏界面　·　X 接管'
         : park
         ? tour
-          ? '1–4 切换　·　拖动环视　·　5 ' + (held ? '继续' : '暂停') + '　·　U 隐藏界面'
+          ? '1–4 或 6 切换　·　拖动环视　·　5 ' + (held ? '继续' : '暂停') + '　·　U 隐藏界面'
           : freight
           ? '拖动环视　·　滚轮缩放　·　U 隐藏界面'
           : marshal

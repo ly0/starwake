@@ -3,10 +3,11 @@
 // and the point used for the sun's shadow map follow the inspection.
 import * as T from 'three'
 import { shuttleAngle } from './ringway.js'
+import { guideFrame, liftTravel } from './risers.js'
 import { towerStart } from './factorymark.js'
 
 const sector = Math.PI / 12
-const field = [51, 48, 51, 56]
+const field = [51, 48, 51, 56, 49]
 
 function polar(point, angle, height, radius) {
   return point.set(radius * Math.sin(angle), height, radius * Math.cos(angle))
@@ -36,7 +37,13 @@ export function liftSurvey(plan) {
   const origin = new T.Matrix4()
     .makeRotationFromEuler(new T.Euler(0, shaft.turn || 0, shaft.lean || 0, 'YZX'))
     .setPosition(...shaft.center)
+  const fin = plan.parts.find((p) => p.kind === 'fin')
+  const rack = fin && guideFrame(new T.Matrix4()
+    .makeRotationFromEuler(new T.Euler(0, fin.turn || 0, fin.lean || 0, 'YZX'))
+    .setPosition(...fin.center), -1)
+  const travel = new T.Vector2()
   const eye = new T.Vector3(), aim = new T.Vector3()
+  let height = 0, startHeight = 0, catchUp = 0
   let since, elapsed = 0, held = false, train = 0
   let bearing = 0, offset = 0, release = 0
   function sample(view, clock) {
@@ -66,6 +73,15 @@ export function liftSurvey(plan) {
       const a = sector * 14
       polar(eye, a + .059 - .108 * travel, roof - 34.37 - 23.49 * travel, 351.6 + 123 * travel)
       polar(aim, a, roof + 5.12, 318.8 + 107.2 * travel)
+    } else if (view === 4 && rack) {
+      // Pull back along the landing to reveal the entire shaft. Stay
+      // outside the guide rails even if the carriage has stopped.
+      const pull = .5 - .5 * Math.cos(elapsed * Math.PI / 22)
+      const level = liftTravel(0, clock, travel).x
+      const follow = catchUp ? T.MathUtils.smoothstep(elapsed - release, 0, catchUp) : 1
+      height = T.MathUtils.lerp(startHeight, level, follow)
+      eye.set(13.7 + 73.63 * pull, height + 4.1 - 8.26 * pull, 32.45 - 5.18 * pull)
+      aim.set(-4.4 - 9.2 * pull, height - .54 + 18.4 * pull, 4.8 + 16.14 * pull)
     } else {
       // Look across the two rear buttresses. Remain in the opening
       // between them while dropping toward the upper edge of the drum.
@@ -81,7 +97,7 @@ export function liftSurvey(plan) {
     if (start) {
       elapsed = 0
       train = nearestTrain(clock, 13.3 * sector)
-      offset = release = 0
+      offset = release = catchUp = 0
     } else if (!freeze && !held) {
       elapsed += Math.min(.24, time - since)
     } else if (!freeze && view === 0) {
@@ -89,11 +105,17 @@ export function liftSurvey(plan) {
       const turn = bearing - shuttleAngle(2, train, 2, clock)
       offset = Math.atan2(Math.sin(turn), Math.cos(turn))
       release = elapsed
+    } else if (!freeze && view === 4) {
+      // A frozen lens may be 400 m from the same car. Interpolate
+      // within its full travel so a reversal never overshoots the roof.
+      startHeight = height
+      catchUp = 1.6 + Math.abs(liftTravel(0, clock, travel).x - height) / 14
+      release = elapsed
     }
     if (start || !freeze) sample(view, clock)
     since = time
     held = freeze
-    frame.multiplyMatrices(port, origin)
+    frame.multiplyMatrices(port, view === 4 && rack ? rack : origin)
     from.copy(eye)
     target.copy(aim)
     return field[view]

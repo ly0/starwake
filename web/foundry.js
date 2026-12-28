@@ -99,7 +99,8 @@ export function assembleTerminal(plan, material) {
   const bays = bayBatches()
   const ovens = [],
     ceiling = [],
-    platforms = []
+    platforms = [],
+    fins = []
   let tier = 0,
     bay = 0,
     dynamoBay
@@ -419,6 +420,11 @@ export function assembleTerminal(plan, material) {
   }
   function shore(w, h, d, kind) {
     const long = kind === 'shore'
+    // Only the broad face is demountable. Keep the clevis and the body
+    // in the shadow map even while the lift and its stops are visible.
+    const core = bay
+    const guide = kind === 'fin' && w === 126 && h === 610 && d === 182 ? core + 1 : core
+    if (guide !== core) fins.push({ frame: cell.matrix.clone(), bay: guide })
     const n = long ? 12 : kind === 'rail' ? 13 : 6
     const head = w * 0.213
     // A deep clevis on either end, a dark central shear wall and four
@@ -435,14 +441,18 @@ export function assembleTerminal(plan, material) {
         box(pewter, x, 0, z0, w * 0.185, h * 0.973, d * 0.086)
         box(navy, x + s * head * 0.38, 0, z0, w * 0.063, h * 0.957, d * 0.134)
         box(steel, x - s * head * 0.38, 0, z0, w * 0.037, h * 0.952, d * 0.103)
+        bay = guide
         const outside = x + s * (long ? 0.101 : 0.123) * w
         pipe(s === sign ? clay : pewter, outside, 0, sign * 0.226 * d, w * 0.046, h * 0.956)
         pipe(steel, outside, 0, sign * 0.162 * d, w * 0.048, h * 0.955)
+        bay = core
         tier = 1
         for (let i = 0; i < n; i++) {
           const y = ((i + 0.5) / n - 0.5) * h
           box(i % 4 === 2 ? red : navy, x, y, z0, w * 0.222, h * 0.021, 0.101 * d)
+          bay = guide
           box(steel, s * w * (long ? 0.379 : 0.416), y, 0.216 * d * sign, w * 0.117, 8, d * 0.173)
+          bay = core
           box(i % 3 ? steel : clay, x, y + 0.035 * h, z0 * 1.12, w * 0.128, h * (0.5 / n), 0.034 * d)
           if (!(i % 3)) {
             box(amber, x, y - 3, z0 * 1.174, 9, 1.55, 1.6, 2)
@@ -451,6 +461,7 @@ export function assembleTerminal(plan, material) {
         }
         tier = 0
       }
+      bay = guide
       for (let j = 0; j < n; j++) {
         const a = (j / n - 0.5) * h,
           b = a + h / n
@@ -460,6 +471,7 @@ export function assembleTerminal(plan, material) {
         bar(j % 3 ? steel : pewter, [first, a, z], [first, b, -z], 0.05 * w, 0.07 * w)
         if (j % 3 === 2) bar(steel, [second, a, -z], [second, b, z], 0.039 * w, 0.048 * w)
       }
+      bay = core
       for (let j = 0; j < 6; j++) {
         const a = (j / 6 - 0.5) * h,
           b = a + h / 6,
@@ -481,9 +493,11 @@ export function assembleTerminal(plan, material) {
       }
     }
     for (const y of [-0.488, -0.187, 0.175, 0.481]) {
-      pod(navy, 0, y * h, 0, w * 0.95, h * 0.027, d * 0.847)
-      pod(steel, 0, y * h + 7, 0, w * 0.987, h * 0.013, d * 0.858)
+      const span = guide === core ? w : w * .848
+      pod(navy, 0, y * h, 0, span * 0.95, h * 0.027, d * 0.847)
+      pod(steel, 0, y * h + 7, 0, span * 0.987, h * 0.013, d * 0.858)
     }
+    bay = guide
   }
   function collar(w, h, kind) {
     const r = w * 0.5
@@ -853,6 +867,7 @@ export function assembleTerminal(plan, material) {
     ovens,
     ceiling,
     platforms,
+    fins,
     carriers,
     flywheel,
     dynamoBay,

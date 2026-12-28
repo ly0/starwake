@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { openLobby } from '../output/作战训练/lobby.mjs'
 
-import { cargoDeck, nextCargoView, towerViews } from '../web/factorymark.js'
+import { cargoDeck, nextCargoView, towerKeys } from '../web/factorymark.js'
 
 const port = { terminal: {}, ports: { built: 3 } }
 const ground = { phase: 'ground', surface: { site: 0 }, service: [{}, {}], crew: [{}, {}, {}, {}] }
@@ -21,7 +21,7 @@ for (const patch of [
   assert(!cargoDeck(port, { ...ground, ...patch }))
 assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
 assert(!cargoDeck({ ports: { built: 1 } }, ground))
-assert.deepEqual([0, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(nextCargoView), [9, 10, 0, 0, 0, 0, 0, 0, 0, 0])
+assert.deepEqual([0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(nextCargoView), [9, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 const lobby = await openLobby(0)
 const folder = process.env.SW_TEST_ARTIFACTS
@@ -62,7 +62,7 @@ try {
     })
   const tower = f.locator('.da-posts [data-air=towerView]')
   const pause = f.locator('.da-posts [data-air=holdTower]')
-  const stops = towerViews.map((_, i) => f.locator('.da-posts [data-air=tower' + (i + 1) + ']'))
+  const stops = towerKeys.map((n) => f.locator('.da-posts [data-air=tower' + n + ']'))
   const holds = (paused) => f.waitForFunction(
     (label) => document.querySelector('.da-posts [data-air=holdTower] span')?.textContent === label,
     paused ? '继续' : '暂停',
@@ -130,9 +130,16 @@ try {
     await holds(true)
     await pause.click()
     await holds(false)
-    for (const n of [2, 3, 4, 1]) {
+    for (const n of [2, 3, 4, 6, 1]) {
       await key(String(n))
       await survey(n)
+      if (n === 6) {
+        await key('5')
+        await holds(true)
+        await shot('riser')
+        await key('5')
+        await holds(false)
+      }
     }
     await key('u')
     await f.waitForSelector('#sw-landing.da-hidden')
@@ -198,8 +205,8 @@ try {
       await shot('sling-' + width)
       await tower.tap()
       await survey(1)
-      for (const n of [2, 3, 4]) {
-        await stops[n - 1].tap()
+      for (const n of [2, 3, 4, 6]) {
+        await stops[towerKeys.indexOf(n)].tap()
         await survey(n)
       }
       await pause.tap()
