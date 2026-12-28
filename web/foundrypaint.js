@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { surfaceStock, surfacePrint } from './surfacestock.js'
 import { shadePrint } from './yardshade.js'
+import { apronLamps, shiftCladding, shiftRooms } from './shiftroom.js'
 import { yardLight } from './docklight.js'
 
 export const portHaze = `
@@ -100,7 +101,7 @@ export function foundryPaint(showers) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v5'
+  mat.customProgramCacheKey = () => 'kiln-jacket-v6'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -141,6 +142,9 @@ export function foundryPaint(showers) {
       skinRect=vec4(tile,size);
       skinNormal=vec4(normalize(mat3(fittingMatrix)*(normal/max(gauge*gauge,vec3(.0000001)))),cyl);
       millWall=vec4(tile/103.+vec2(plate.y,plate.y*.581),mod(plate.x,10.),plate.y);
+      // The light shelf and the directed window wall have opaque
+      // backs and steel returns where they meet the cooling shoe.
+      if(millWall.z>7.5)millWall.z=normal.z<.98?0.:(millWall.z>8.5?1.:8.);
       #ifdef SW_CASTING
         millWall.w=fract(dot(floor(fittingMatrix[3].xyz*.063),vec3(.14541,.2387,.1318)));
       #endif
@@ -150,6 +154,9 @@ export function foundryPaint(showers) {
         if(plate.y<-.5)millWall.w=.32;
       #endif
       millUV=uv;
+      #ifdef SW_CASTING
+        if(plate.x==4.)millUV=position.xy;
+      #endif
       millPoint=(fittingMatrix*vec4(position,1.)).xyz;
       // The bearing uses a stationary material coordinate and a rotating
       // sample position in the shade and beacon volumes.
@@ -178,6 +185,7 @@ export function foundryPaint(showers) {
       ${surfacePrint}
       ${shadePrint}
       ${patinaPrint}
+      ${shiftRooms}
       uniform sampler2D swTower;
       uniform vec4 portRain;
       uniform vec4 swRailRows[4],swRoads[4];
@@ -231,7 +239,10 @@ export function foundryPaint(showers) {
       float bulk=large*(.37+side*.63);
       float steelDeck=smoothstep(21.,89.,spread)*(1.-side);
       float signage=band>4.5&&band<5.5?1.:0.;
-      float office=band>.5&&band<1.5?1.:0.;
+      float office=band>.5&&band<1.5?side:0.;
+      #ifdef SW_CASTING
+        office=0.;
+      #endif
       float phosphor=band>1.5&&band<4.5?1.:0.;
       // The two longitudinal stock strips are 102.4 m across. Cladding
       // bridges a span, while the narrow service pockets expose the core.
@@ -276,7 +287,7 @@ export function foundryPaint(showers) {
       vec2 da=du*vec2(.5,1.),db=dv*vec2(.5,1.);
       vec2 cutUV=piece;
       vec4 skins=vec4(.5,.5,mix(.69,.46,well),.896);
-      float relief=swLevels.y*smoothstep(.85,4.8,spread)*(1.-phosphor)*(1.-tether);
+      float relief=swLevels.y*smoothstep(.85,4.8,spread)*(1.-phosphor)*(1.-tether)*(1.-office*.959);
       #ifdef SW_CASTING
         // Keep the locking hardware distinct from the large laminated
         // jacket even where it uses the same tint.
@@ -461,27 +472,7 @@ export function foundryPaint(showers) {
       float safety=signage*step(130.,size.x)*smoothstep(.336,.34,enamelUV.x)*(1.-smoothstep(.452,.459,enamelUV.x));
       finish=mix(finish,finish*vec3(1.29,.496,.148),safety*(.812-.37*spall));
       finish=mix(finish,vec3(.027,.04,.043)*(.86+.56*grain),ID*(.936-.33*spall));
-      // Mullions at 3.6 metres are kept dark between floors. Work lights
-      // are grouped by watch, with a thin rail above the exposed glass.
-      vec2 lattice=metre*vec2(.281,.221)+vec2(.12,serial);
-      vec2 zone=floor(lattice);
-      vec2 trim=abs(fract(lattice)-.5);
-      vec2 pixelWing=max(fwidth(lattice),vec2(.0001));
-      vec2 blinds=1.-smoothstep(vec2(.371,.148)-pixelWing*.55,vec2(.371,.148)+pixelWing*.55,trim);
-      float visor=blinds.x*blinds.y*(1.-smoothstep(.3,.85,pixelWing.y));
-      float room=fract(sin(dot(zone,vec2(71.413,2.113))+serial*.57)*1077.27);
-      float shift=fract(sin(dot(floor(zone/vec2(7.,1.)),vec2(4.481,26.986)))*874.21);
-      float level=fract(sin(floor(zone.y*.571)*27.317+serial*31.84)*397.32);
-      float occupied=office*side*smoothstep(.263,.521,level);
-      vec2 serialDeck=floor(lattice/vec2(29.,4.));
-      float neighbourhood=fract(dot(serialDeck,vec2(.683,.6468))+serial*12.35);
-      float watch=smoothstep(.21,.69,neighbourhood);
-      float floorLight=occupied*visor*smoothstep(.364,.814,shift)*smoothstep(.125,.768,room)*mix(.132,1.,watch);
-      float windowMask=occupied*visor*smoothstep(.571,.914,room)*(.16+.84*watch);
-      float glazing=office*visor;
-      finish=mix(finish,vec3(.011,.022,.028),glazing*.94);
-      float windowBar=(1.-smoothstep(.114,.371+pixelWing.y,trim.y))*(1.-smoothstep(.67,1.51,pixelWing.y));
-      finish*=1.-.359*windowBar*office;
+      ${shiftCladding}
       float skinFloor=clamp(.172+1.03*skins.z*skins.z+skins.z*.393,.051,1.34);
       float pressedWeight=relief*mix(.784,.877,well);
       finish*=mix(1.,skinFloor*(1.-.32*back),pressedWeight);
@@ -502,7 +493,7 @@ export function foundryPaint(showers) {
       // Contact lands are in metres and run continuously through every
       // pier. Only the bolted plinth repeats at the expansion joints.
       float guide=0.,burnished=0.,teeth=0.,trackRelief=0.;
-      if(band>6.5&&skinNormal.y>.9){
+      if(band>6.5&&band<7.5&&skinNormal.y>.9){
         guide=1.;
         float transverse=abs(metre.y);
         float blur=clamp(proximity,.012,.7);
@@ -532,6 +523,34 @@ export function foundryPaint(showers) {
         teeth=comb;
         tangent*=.193;
       }
+      // The cooling shoe has seven horizontal outlets on each cheek
+      // and two vertical risers. Only the slits radiate. The lid, returns,
+      // bolts and saddles remain opaque even when the hearth is at load.
+      float outlet=0.;
+      #ifdef SW_CASTING
+      if(band>3.5&&band<4.5) {
+        float horiz=step(18.,abs(millUV.x));
+        float u=mix(millUV.y+24.,abs(millUV.x)-46.,horiz);
+        float v=mix(abs(millUV.x)-4.,mod(millUV.y+24.65,7.3)-3.65,horiz);
+        float falloff=mix(1.,.465,horiz);
+        float plates=mix(8.3125,2.75,horiz);
+        float joint=abs(mod(u+.5*plates,plates)-.5*plates);
+        float w=clamp(proximity*.55,.016,.72);
+        float collar=1.-smoothstep(.076-w,.179+w,joint/plates);
+        float opening=1.-smoothstep(.49-w,.617+w,abs(v)/falloff);
+        float hot=1.-smoothstep(.16-w,.31+w,abs(v)/falloff);
+        float gap=1.-smoothstep(.052-w,.084+w,abs((fract(u*.91)-.5)));
+        float lip=1.-smoothstep(.012-w,.074+w,abs(abs(v)/falloff-.767));
+        float nearSeal=1.-smoothstep(.23,1.18,proximity);
+        float ribbed=opening*.47+.611*hot;
+        float visible=mix(.258,ribbed*(1.-.96*collar)*(1.-.51*gap),nearSeal);
+        outlet=visible*clamp(millFire,0.,1.)*(.477+.36*grain);
+        finish=vec3(.127,.144,.151)*(.81+.27*grain)*(.52+.98*lip+.22*collar-.39*opening);
+        windowBar+=nearSeal*(.35*collar+.182*lip-.29*opening);
+        phosphor=0.;
+      }
+      #endif
+      ${apronLamps}
       diffuseColor.rgb=mix(max(vec3(.001),finish)*(1.-.286*film),alloy,phosphor);
       vec3 kilnBase=diffuseColor.rgb;
       float highSpot=smoothstep(.056,.25,bright);
@@ -542,7 +561,7 @@ export function foundryPaint(showers) {
       #ifdef SW_CASTING
         heightFine*=.38;
       #endif
-      float heightBroad=.19*faceSeal-.13*bulk*course-.18*windowBar*office;
+      float heightBroad=.19*faceSeal-.13*bulk*course+.184*windowBar-.119*glazing;
       float heightField=heightFine*nearFace+heightBroad*detail;
       heightField+=mix(.14*manifold*grate,.52*(bright-.431),service)*detail;
       heightField*=1.-phosphor;
@@ -588,7 +607,7 @@ export function foundryPaint(showers) {
       float bevel=sqrt(max(.149,1.-magnitude));
       vec3 sculpt=normalize(normal*bevel+grooves*.921);
       normal=mix(normal,sculpt,(1.-smoothstep(.31,1.35,proximity))*.92);
-      normal=normalize(normal);
+      normal=normalize(mix(normal,outN,.95*glazing));
     `,
         )
         .replace(
@@ -652,11 +671,22 @@ export function foundryPaint(showers) {
       outgoingLight*=mix(vec3(.73,.797,.838),vec3(1.12,1.075,1.013),smoothstep(.049,.314,luma));
       outgoingLight+=pool*(kilnBase*.79+.014*spec)*(.21+.87*(1.-millSun));
       float bayLamp=smoothstep(.739,.9,bright)*service*(.063+.146*(1.-millSun));
+      vec2 serialDeck=floor((metre*vec2(.281,.221)+vec2(.12,serial))/vec2(29.,4.));
+      float neighbourhood=fract(dot(serialDeck,vec2(.683,.6468))+serial*12.35);
       float lampMix=smoothstep(.452,.668,fract(millWall.w*17.31+.58*neighbourhood));
       vec3 windows=mix(vec3(1.,.537,.223),vec3(.467,.756,1.),lampMix);
       outgoingLight+=bayLamp*windows*(.42+.58*millLoad);
-      outgoingLight+=windows*(windowMask*.19+floorLight*.638)*(.71+millLoad*1.26)*(1.-.49*millSun);
-      outgoingLight+=floorLight*vec3(.85,.465,.198)*(.13+.29*millLoad);
+      if(glazing>.003) {
+        vec3 sky=localNormal*skyRay;
+        float opposite=portVisibility(millPoint+sky*149.,sky);
+        vec3 dock=yardIrradiance(millPoint+sky*243.);
+        float coat=.038+.42*fresnel;
+        vec3 tint=mix(vec3(.31,.56,.686),vec3(.881,.712,.612),horizonGlint);
+        vec3 glaze=tint*opposite*skyTint*blueHour*(.11+.71*smoothstep(-.17,.36,skyRay.y));
+        glaze+=(.86+.57*wetDock)*dock;
+        outgoingLight+=glazing*coat*glaze;
+      }
+      outgoingLight+=roomLight+wetSill+warningLight;
       // Seventeen upward reflectors under the stencil. Their cones
       // overlap as the wall rises. Leave dark sectors behind each airlock.
       if(signage>.5&&size.x>130.) {
@@ -708,7 +738,8 @@ export function foundryPaint(showers) {
         }
       #endif
       outgoingLight*=1.-.18*ID;
-      if(band>1.5&&band<4.5) {
+      outgoingLight+=vec3(1.,.194,.026)*outlet;
+      if(phosphor>.5) {
         float glow=band<2.5?1.:band<3.5?millLoad:millFire;
         float grille=smoothstep(.9,6.6,spread);
         vec2 vent=fract((metre+size*.5)*vec2(.24,.54));

@@ -4,6 +4,7 @@
 import * as T from 'three'
 import { modelRequest } from './modelrequest.js'
 import { bridgeSeat } from './shipway.js'
+import { collarSeats, galleryLimit, gallerySize, walkSeats, walkOrder } from './shiftwalk.js'
 import { fitHaulers } from './haulers.js'
 import { tenders } from './yardtenders.js'
 
@@ -122,7 +123,7 @@ export function castingSeats(plan) {
             )
           }
         }
-        const drop = kind === 'abutment' ? bridgeSeat(plan.parts, center, h)?.drop ?? 0 : 0
+        const drop = kind === 'abutment' ? (bridgeSeat(plan.parts, center, h)?.drop ?? 0) : 0
         const count =
           kind === 'foot' ? 1 : kind === 'anchor' ? 5 : kind === 'mill' || kind === 'abutment' ? 2 : 3
         for (let v = 0; v < count; v++) {
@@ -151,10 +152,20 @@ export function castingSeats(plan) {
           }
         }
         if (kind !== 'foot')
-          fit('clevis', s * (w * 0.5 - 19), h * 0.5 - drop - 154, 0, Math.min(1, d / 480), 1, 0.8, (s * Math.PI) / 2)
+          fit(
+            'clevis',
+            s * (w * 0.5 - 19),
+            h * 0.5 - drop - 154,
+            0,
+            Math.min(1, d / 480),
+            1,
+            0.8,
+            (s * Math.PI) / 2,
+          )
       }
     } else if (['bell', 'head', 'drum', 'crown', 'shaft', 'kiln'].includes(kind)) {
       const n = kind === 'kiln' ? 10 : kind === 'head' ? 12 : 24
+      const profile = kind === 'kiln' || kind === 'shaft' ? null : collarSeats(w * 0.5, n)
       for (let i = 0; i < n; i++) {
         if (kind !== 'kiln') {
           const angle = (i * Math.PI * 2) / n
@@ -173,7 +184,16 @@ export function castingSeats(plan) {
         const a = ((i + 0.5) * Math.PI * 2) / n
         const k = Math.min(1.33, (w * Math.PI) / n / 136)
         const r = w * 0.5 - 23 * k
-        fit('shoe', Math.sin(a) * r, -0.064 * h, Math.cos(a) * r, k, Math.min(1.5, h / 285), k, a)
+        fit(
+          'shoe',
+          Math.sin(a) * r,
+          -0.064 * h,
+          Math.cos(a) * r,
+          profile?.shoe ?? k,
+          Math.min(1.5, h / 285),
+          k,
+          a,
+        )
         if (kind === 'bell' || kind === 'crown') {
           const radial = w * 0.341
           fit(
@@ -204,7 +224,13 @@ function serviceLine(stock, slots, material, root) {
   if (!n) return
   const vertices = keys.reduce((sum, k) => sum + stock.get(k).pos.length / 3, 0)
   const faces = keys.reduce((sum, k) => sum + stock.get(k).index.length, 0)
-  const line = new T.BatchedMesh(n, vertices, faces, material)
+  const capacity = Math.min(slots.gallery.length, galleryLimit.gallery)
+  const line = new T.BatchedMesh(
+    n + capacity,
+    vertices + (capacity ? gallerySize.vertices : 0),
+    faces + (capacity ? gallerySize.indices : 0),
+    material,
+  )
   line.name = 'Housed / service line'
   line.frustumCulled = line.perObjectFrustumCulled = line.sortObjects = false
   line.visible = false
@@ -234,7 +260,26 @@ function serviceLine(stock, slots, material, root) {
     geometry.dispose()
   }
   root.add(line)
+  let galleries
   return {
+    installGallery(part) {
+      if (!capacity) return
+      const geometry = castingGeometry(part)
+      geometry.computeBoundingSphere()
+      const id = line.addGeometry(geometry)
+      const seats = slots.gallery.map((matrix) => ({
+        matrix,
+        shape: geometry.boundingSphere.clone().applyMatrix4(matrix),
+        d: 0,
+      }))
+      const slotsUsed = Array.from({ length: capacity }, () => {
+        const index = line.addInstance(id)
+        line.setVisibleAt(index, false)
+        return { index, last: null }
+      })
+      geometry.dispose()
+      galleries = { seats, slotsUsed }
+    },
     update(bays, zoom, clock) {
       let any = false
       for (const { matrix, shape, lift, instance, range } of objects) {
@@ -249,6 +294,26 @@ function serviceLine(stock, slots, material, root) {
         if (lift && visible) line.setMatrixAt(instance, matrix)
         line.setVisibleAt(instance, visible)
         if (visible) any = true
+      }
+      if (galleries) {
+        const { seats, slotsUsed } = galleries
+        const limit = (917 * zoom) ** 2
+        let count = 0
+        for (const item of seats) {
+          const d = item.shape.center.distanceToSquared(bays.camera)
+          item.d = d < limit && bays.visible(item.shape) ? d : Infinity
+          if (item.d < limit) count++
+        }
+        if (count) seats.sort((a, b) => a.d - b.d)
+        for (let i = 0; i < slotsUsed.length; i++) {
+          const slot = slotsUsed[i]
+          if (i < count && slot.last !== seats[i]) {
+            slot.last = seats[i]
+            line.setMatrixAt(slot.index, slot.last.matrix)
+          }
+          line.setVisibleAt(slot.index, i < count)
+        }
+        if (count) any = true
       }
       line.visible = any
     },
@@ -271,7 +336,7 @@ export function machineShop(c, material, root) {
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = () => key + '-machined'
   const rising = fitHaulers(plan, mat, root)
-  const slots = castingSeats(plan)
+  const slots = { ...castingSeats(plan), ...walkSeats(plan) }
   function attach(stock, caps, label) {
     if (closed) return
 
@@ -312,19 +377,30 @@ export function machineShop(c, material, root) {
               : name === 'shoe'
                 ? 1720
                 : 1520
-      batches.push({ items, mesh, radius })
+      batches.push({ items, mesh, radius: name === 'gallery' ? 917 : radius })
       root.add(mesh)
     }
     return mat
   }
+  const service = pressShop()
+    .then((stock) => attach(stock, saddles, 'Housed / '))
+    .catch(() => null)
   const ready = Promise.all([
     stockroom()
       .then((stock) => attach(stock, limits, 'Machined / '))
       .catch(() => null),
-    pressShop()
-      .then((stock) => attach(stock, saddles, 'Housed / '))
-      .catch(() => null),
+    service,
     rising?.ready ?? true,
+    slots.gallery.length
+      ? Promise.all([service, walkOrder()])
+          .then(([, stock]) => {
+            if (closed) return
+            if (!access) return attach(stock, galleryLimit, 'Pier / ')
+            access.installGallery(stock.get('gallery'))
+            return mat
+          })
+          .catch(() => null)
+      : true,
   ])
   return {
     ready,

@@ -152,7 +152,7 @@ await game(
       const shoes = ram.count
       pose([-437, 3810, -2857], [0, 3475, -3260])
       const upper = supplied()
-      if (!upper.some((i) => i >= 40 && i < 52) || !upper.some((i) => i >= 52))
+      if (!upper.some((i) => i >= 40 && i < 52) || !upper.some((i) => i >= 52 && i < 72))
         throw Error('tether joint missing')
       pose([0, 220, 15300], [0, 901, -3260], 0, 3)
       const distant = [line, strap, ram].some((m) => m.visible) || supplied().length
@@ -225,7 +225,7 @@ await game(
       }
     }, chart)
     console.log('Service deck', stats)
-    assert(stats.linked && stats.count === 72)
+    assert(stats.linked && stats.count === 72 + 72)
     assert(stats.visible > 800 && stats.repeat === 0)
     assert(stats.clips > 0 && stats.clips <= 28 && stats.shoes > 0 && stats.shoes <= 34 && !stats.distant)
     assert(stats.travel.length && stats.travel.every(([x, y, z]) => x === 0 && z === 0 && Math.abs(y) < 3))

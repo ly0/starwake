@@ -21,7 +21,7 @@ for (const patch of [
   assert(!cargoDeck(port, { ...ground, ...patch }))
 assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
 assert(!cargoDeck({ ports: { built: 1 } }, ground))
-assert.deepEqual([0, 9, 10].map(nextCargoView), [9, 10, 0])
+assert.deepEqual([0, 9, 10, 11].map(nextCargoView), [9, 10, 0, 0])
 
 const lobby = await openLobby(0)
 const folder = process.env.SW_TEST_ARTIFACTS
@@ -47,23 +47,30 @@ try {
   const key = (k) => p.keyboard.press(k)
   const cargo = f.locator('.da-posts [data-air=lookCargo]')
   const mill = f.locator('.da-posts [data-air=inspectMill]')
-  const confirms = async (title) => {
+  const gallery = f.locator('.da-posts [data-air=galleryView]')
+  const confirms = async (title, corridor = false) => {
     await f.waitForFunction(
       (title) => document.querySelector('.da-posts [data-air=lookCargo] span')?.textContent === title,
       title,
     )
     assert((await cargo.isVisible()) && !(await mill.isVisible()))
-    const fits = await cargo.evaluate((b) => {
-      const r = b.getBoundingClientRect()
-      return (
-        r.x >= 0 &&
-        r.right <= innerWidth &&
-        r.bottom <= innerHeight &&
-        b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
-      )
-    })
-    assert(fits, title)
+    const fits = (button) =>
+      button.evaluate((b) => {
+        const r = b.getBoundingClientRect()
+        return (
+          r.x >= 0 &&
+          r.right <= innerWidth &&
+          r.bottom <= innerHeight &&
+          b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        )
+      })
+    assert(await fits(cargo), title)
     const observing = title !== '货桥'
+    assert.equal(await gallery.isVisible(), observing)
+    if (observing) {
+      assert(await fits(gallery), '值班廊')
+      assert.equal(await gallery.getAttribute('aria-pressed'), String(corridor))
+    }
     assert.equal(await f.locator('.da-touch').evaluate((node) => node.hidden), observing)
     if (await p.evaluate(() => innerWidth <= 900 || innerHeight <= 600)) {
       for (const panel of ['.da-tele', '.da-ranging'])
@@ -90,6 +97,12 @@ try {
     await key('u')
     await confirms('回舰')
     await shot('cable')
+    await gallery.click()
+    await confirms('回舰', true)
+    await key('u')
+    await shot('crew')
+    await key('u')
+    await confirms('回舰', true)
     await key('9')
     await confirms('货桥')
     for (const [width, height] of [
@@ -104,6 +117,11 @@ try {
       await cargo.tap()
       await confirms('索道')
       await shot('bridge-' + width)
+      await gallery.tap()
+      await confirms('回舰', true)
+      await shot('corridor-' + width)
+      await gallery.tap()
+      await confirms('索道')
       await cargo.tap()
       await confirms('回舰')
       await shot('sling-' + width)
@@ -119,9 +137,12 @@ try {
     await confirms('货桥')
     await key('9')
     await confirms('索道')
+    await gallery.click()
+    await confirms('回舰', true)
     await key('w')
     await f.waitForSelector('#sw-landing:not([data-phase=ground])')
     assert(!(await cargo.isVisible()))
+    assert(!(await gallery.isVisible()))
     await p.click('#exit')
     if (await p.isVisible('#confirm')) await p.click('#confirm')
     await p.waitForSelector('#embark:enabled')

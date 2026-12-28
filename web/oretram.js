@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { castingGeometry, unpackCastings } from './castingstock.js'
 import { modelRequest } from './modelrequest.js'
+import { pierCamera } from './shiftwalk.js'
 import { tramCoat } from './tramcoat.js'
 
 const order = {
@@ -108,7 +109,8 @@ export function moveTrams(cars, t, travel) {
 // A fixed observation point on the departure deck, then a camera on
 // a parallel sling. Choose the nearer loaded car only on entry. The
 // platform never snaps back when another consist comes out of the hall.
-export function freightLens(cars) {
+export function freightLens(cars, plan) {
+  const pier = pierCamera(plan)
   const span = cars.filter((c) => !c.row.rope && c.sign === 1 && c.row.w === 1780)
   const incline = cars.find((c) => c.row.rope && c.sign === -1)
   const frame = new T.Matrix4()
@@ -119,25 +121,31 @@ export function freightLens(cars) {
       eye = 0
       return
     }
-    if (mode !== eye) {
+    const entry = mode !== eye
+    if (entry) {
       eye = mode
       if (mode === 9) {
         const a = along(span[0], time, travel),
           b = along(span[1], time, travel)
         begin = Math.abs(a) < Math.abs(b) ? a : b
-      } else begin = along(incline, time, travel)
+      } else if (mode === 10) begin = along(incline, time, travel)
     }
     const rack = mode === 9
-    const car = rack ? span[0] : incline
-    const centre = car.track - car.sign * (rack ? 0 : 14.36)
-    frame.multiplyMatrices(port, car.row.matrix)
-    if (rack) {
-      cam.position.set(begin + 131, car.ride + 44, centre + 86)
-      target.set(begin + 21, car.ride + 17, centre)
+    const gallery = mode === 11 && pier
+    if (gallery) {
+      pier(port, frame, cam.position, target, time, quiet, Math.abs(look) + Math.abs(tilt) > 0.001, entry)
     } else {
-      const x = quiet ? begin : along(incline, time, travel)
-      cam.position.set(x + 74, -26, centre - 93)
-      target.set(x + 3, -5, centre)
+      const car = rack ? span[0] : incline
+      const centre = car.track - car.sign * (rack ? 0 : 14.36)
+      frame.multiplyMatrices(port, car.row.matrix)
+      if (rack) {
+        cam.position.set(begin + 131, car.ride + 44, centre + 86)
+        target.set(begin + 21, car.ride + 17, centre)
+      } else {
+        const x = quiet ? begin : along(incline, time, travel)
+        cam.position.set(x + 74, -26, centre - 93)
+        target.set(x + 3, -5, centre)
+      }
     }
     target.sub(cam.position)
     const yaw = Math.atan2(-target.x, -target.z) + look
@@ -149,7 +157,7 @@ export function freightLens(cars) {
       .applyMatrix4(frame)
     cam.position.applyMatrix4(frame)
     const fit = T.MathUtils.clamp(0.43 + 0.41 * cam.aspect, 0.61, 1)
-    const field = rack ? 45 : 53
+    const field = gallery ? 42 : rack ? 45 : 53
     return (
       ((Math.tan((cam.fov * Math.PI) / 360) / Math.tan((field * Math.PI) / 360)) * fit) /
       T.MathUtils.clamp(scale, 0.328, 1.4)
@@ -255,7 +263,7 @@ function assemble(cars, hoods, stock, mat) {
   }
 }
 
-export function installTrams(root, rows, shared, proxy) {
+export function installTrams(root, rows, shared, proxy, plan) {
   const cars = lineSchedule(rows)
   const tracks = cars.filter((c) => !c.row.rope)
   const { hoods, openings } = receivingBays(rows)
@@ -272,7 +280,7 @@ export function installTrams(root, rows, shared, proxy) {
     .catch(() => false)
   return {
     ready,
-    view: freightLens(cars),
+    view: freightLens(cars, plan),
     update(t, travel, port, eye, zoom) {
       proxy.mesh.visible = !service
       if (!service) return proxy.update(t, travel)

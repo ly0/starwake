@@ -272,7 +272,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     silhouette = skyline(work.cast)
     cover = coverSheet(work.cast, paint.shared)
     const proxy = bridgeFreight(work.carriers, paint.mat)
-    traffic = installTrams(root, work.carriers, paint.shared, proxy)
+    traffic = installTrams(root, work.carriers, paint.shared, proxy, plan)
     bulbs = beacons(work.marks)
     vapour = processHeat(plan, paint.shared, c.chart.air)
     paint.shared.yardFlux.value = floodlights(work.marks, work.fixtures, work.carriers)

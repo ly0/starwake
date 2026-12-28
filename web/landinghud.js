@@ -55,7 +55,7 @@ export function controls(plan) {
  <small data-read="coords"></small><small data-air-weather hidden></small></div>
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
- <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
+ <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="galleryView" aria-pressed="false" title="近看桥头塔的值班廊，再点回到货桥" hidden>值班廊</button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
  <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
@@ -442,6 +442,7 @@ export function landingHUD(box, plan) {
   const stations = $('.da-posts'),
     stops = stations.querySelectorAll('[data-air^=watch]'),
     cargo = stations.querySelector('[data-air=lookCargo]'),
+    gallery = stations.querySelector('[data-air=galleryView]'),
     inspect = stations.querySelector('[data-air=inspectMill]'),
     factory = stations.querySelector('[data-air=factory]')
   const btn = (key) => $('[data-air="' + key + '"]')
@@ -614,8 +615,12 @@ export function landingHUD(box, plan) {
         inspect.title = title + '　9'
       }
     }
-    const freight = roadside === 9 || roadside === 10
+    const freight = roadside === 9 || roadside === 10 || roadside === 11
     const berth = !onSite && cargoDeck(plan.chart, s)
+    const atBridge = berth && freight
+    if (gallery.hidden === atBridge) gallery.hidden = !atBridge
+    if (gallery.getAttribute('aria-pressed') !== String(roadside === 11))
+      gallery.setAttribute('aria-pressed', String(roadside === 11))
     if (cargo.hidden === berth) cargo.hidden = !berth
     if (berth) {
       const label = cargoCaption(nextCargoView(roadside))
@@ -764,7 +769,7 @@ export function landingHUD(box, plan) {
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
     let notice = freight
-      ? roadside === 9 ? '货桥　·　9 索道　·　Home 回舰' : '索道　·　9 或 Home 回舰'
+      ? roadside === 9 ? '货桥　·　9 索道　·　Home 回舰' : (roadside === 11 ? '值班廊' : '索道') + '　·　9 或 Home 回舰'
       : roadside===8 && field ? siteLabel(field)+'　·　7 返回舰船'
       : viewing ? (inspection ? millCaption(inspection) : '厂区') + '　·　' + visibleProcess(site) + '　·　7 返回舰船'
       : field ? siteLabel(field)+'　·　7 近看' : ''

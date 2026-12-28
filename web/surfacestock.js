@@ -24,12 +24,13 @@ const timber = [new URL('./media/yards/cedar.webp', import.meta.url)]
 const breaker = [new URL('./media/yards/ablation.webp', import.meta.url)]
 const recess = [new URL('./media/yards/berth-depth.png', import.meta.url)]
 const ore = [new URL('./media/yards/ore.webp', import.meta.url)]
+const shiftroom = [new URL('./media/yards/shiftroom.webp', import.meta.url)]
 const freight = [new URL('./media/yards/railpress.webp', import.meta.url)]
 const temper = [
   new URL('./media/yards/annealed.webp', import.meta.url),
   new URL('./media/yards/hotwork.webp', import.meta.url),
 ]
-let nickel, railDie
+let nickel, railDie, rooms
 let shared, workings, flying, inhabited, edging, veneer, ablative, tooling, mineral
 
 function openStock(urls) {
@@ -72,7 +73,8 @@ function openStock(urls) {
     urls === breaker ||
     urls === recess ||
     urls === ore ||
-    urls === freight
+    urls === freight ||
+    urls === shiftroom
   )
     batch.uniforms = { texture: sheets[0], flags }
   else batch.uniforms = spaceUniforms(sheets, flags)
@@ -86,7 +88,7 @@ function openStock(urls) {
             colorSpaceConversion: 'none',
             premultiplyAlpha: 'none',
           })
-          const size = url === tower[1] || url === temper[1] || url === freight[0] ? 2048 : 1254
+          const size = url === tower[1] || url === temper[1] || urls === freight || urls === shiftroom ? 2048 : 1254
           const [width, height] = urls === recess ? [1792, 1184] : [size, size]
           if (image.width !== width || image.height !== height) {
             image.close()
@@ -127,6 +129,7 @@ function retain(material, batch) {
     if (tooling === batch) tooling = undefined
     if (nickel === batch) nickel = undefined
     if (railDie === batch) railDie = undefined
+    if (rooms === batch) rooms = undefined
     if (mineral === batch) mineral = undefined
     for (const map of batch.sheets) {
       map.dispose()
@@ -144,8 +147,14 @@ export function surfaceStock(material, high = false) {
     return plates.uniforms
   }
   const risers = retain(material, (workings ??= openStock(tower)))
-  material.userData.ready = Promise.all([plates.ready, risers.ready]).then((results) => results.flat())
-  return { ...plates.uniforms, ...risers.uniforms }
+  const cabins = retain(material, (rooms ??= openStock(shiftroom)))
+  material.userData.ready = Promise.all([plates.ready, risers.ready, cabins.ready]).then((results) => results.flat())
+  return {
+    ...plates.uniforms,
+    ...risers.uniforms,
+    swRooms: { value: cabins.uniforms.texture },
+    swCrew: { value: cabins.uniforms.flags },
+  }
 }
 
 // Start only when a real pad is selected. Undeveloped surfaces and

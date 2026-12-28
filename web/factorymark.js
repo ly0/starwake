@@ -6,7 +6,7 @@ export const worksBay = Object.freeze({ east: -42.5, north: 77, angle: Math.atan
 export function plantAt(chart, pad) {
   return chart?.ports?.mills?.[pad] || 0
 }
-// The two harbour views are service cameras on the occupied A-01 pad.
+// The harbour views are service cameras on the occupied A-01 pad.
 // A forced landing or merely flying over the site does not open them.
 export function cargoDeck(chart, state) {
   return !!(
@@ -19,7 +19,7 @@ export function cargoDeck(chart, state) {
   )
 }
 export function nextCargoView(view) {
-  return view === 9 ? 10 : view === 10 ? 0 : 9
+  return view === 9 ? 10 : view === 10 || view === 11 ? 0 : 9
 }
 export function cargoCaption(view) {
   return view === 9 ? '货桥' : view === 10 ? '索道' : '回舰'

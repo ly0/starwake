@@ -4,6 +4,7 @@
 import * as T from 'three'
 import { pierServices } from './pierservice.js'
 import { bridgeSeat, shipways } from './shipway.js'
+import { collarSeats, workFloor } from './shiftwalk.js'
 import { headworks } from './headworks.js'
 import { bayBatches } from './baybatches.js'
 
@@ -110,7 +111,10 @@ export function assembleTerminal(plan, material) {
     else element.rotation.set(pitch, turn, lean, 'YZX')
     element.updateMatrix()
     const matrix = new T.Matrix4().multiplyMatrices(cell.matrix, element.matrix)
-    if (style === 2 && tier !== 2 && Math.max(w, h, d) > 8) fixtures.push({ matrix, c })
+    // A service band needs at least one full, level storey. Inclined
+    // racks, shallow caps and cable covers take the opaque finish.
+    if (style === 1 && (matrix.elements[5] < h * 0.99 || h < 7.5 || Math.min(w, d) < 6)) style = 0
+    if ((style === 2 || style === 8) && tier !== 2 && Math.max(w, h, d) > 8) fixtures.push({ matrix, c: style === 8 ? amber : c })
     batches
       .get(id)
       .rows.push({ bay, matrix, c, code: style + (shape === 'armour' || shape === 'steel' ? 0 : 10) })
@@ -267,7 +271,9 @@ export function assembleTerminal(plan, material) {
     tier = 1
     for (const sign of both) {
       for (let j = 0; j < (kind === 'foot' ? 3 : 8); j++) {
-        const y = cap - (kind === 'silo' && j === 1 ? 84 : kind === 'silo' && j === 2 ? 241 : 43 + j * 87)
+        // The two middle walks now sit on the actual office floors.
+        if (kind === 'silo' && (j === 2 || j === 3)) continue
+        const y = cap - (kind === 'silo' && j === 1 ? 84 : 43 + j * 87)
         box(charcoal, 0, y, sign * d * 0.463, w * 0.595, 25, d * 0.051, 1)
         box(steel, 0, y - 14, sign * d * 0.461, w * 0.622, 6, d * 0.079)
         for (let k = 0; k < 3; k++) box(steel, 0, y - 4 + k * 6, sign * d * 0.491, w * 0.59, 2, 5)
@@ -298,7 +304,10 @@ export function assembleTerminal(plan, material) {
         tier = 0
       } else {
         pod(blue, 0, cap - 198, sign * d * 0.4, w * 0.61, 312, d * 0.171)
-        box(navy, 0, cap - 295, sign * d * 0.465, w * 0.45, 104, 30, 1)
+        const { span, post, start, stride, glass } = workFloor(w, d)
+        box(navy, 0, cap - 295, sign * (glass - 15), span, 104, 30, 9, sign < 0 ? Math.PI : 0)
+        for (const y of [cap - 240.9, cap - 349.1])
+          box(steel, 0, y, sign * (glass + 1.69), span + 3, 4.2, 4.9)
         // Recess the stencilled bay behind its inspection walk.
         box(shell, 0, cap - 153, sign * (d * 0.477 - 3.82), w * 0.56, 116, 19, 5, sign < 0 ? Math.PI : 0)
         const sill = d * .5
@@ -309,10 +318,14 @@ export function assembleTerminal(plan, material) {
           box(amber, k * 5.38, cap - 223.04, sign * (sill - 1.04), 4.81, 1.07, .58, 2)
           box(pewter, k * 5.38, cap - 223.88, sign * (sill - 1.03), 5.04, .24, .91)
         }
-        for (let k = -3; k <= 3; k++) box(steel, k * w * 0.064, cap - 295, sign * d * 0.492, 3, 117, 6)
+        for (let k = 0; k <= 6; k++) {
+          const x = sign * (start + k * stride)
+          box(steel, x, cap - 295, sign * (glass + 1.91), post, 104, 4.27)
+        }
         tier = 0
         const x = sign * w * 0.38
-        box(charcoal, x, cap - 144, 0, w * 0.23, 256, d * 0.31, 1)
+        // The side plate carries the bearing, not another set of rooms.
+        box(charcoal, x, cap - 144, 0, w * 0.23, 256, d * 0.31)
         box(pewter, x, cap - 85, 0, w * 0.239, 18, d * 0.32)
       }
     }
@@ -386,7 +399,7 @@ export function assembleTerminal(plan, material) {
     const head = w * 0.213
     // A deep clevis on either end, a dark central shear wall and four
     // flanged box sections. The truss stands proud of the service riser.
-    pod(charcoal, 0, 0, 0, w * 0.421, h * 0.964, d * 0.526, 1)
+    pod(charcoal, 0, 0, 0, w * 0.421, h * 0.964, d * 0.526)
     for (const s of both) {
       const x = s * w * 0.32,
         z = s * d * 0.31
@@ -482,8 +495,10 @@ export function assembleTerminal(plan, material) {
     radial(top ? gold : clay, 0.929 * r, 0.142 * h, step * 0.352, h * 0.071, r * 0.061, count)
     radial(pewter, 0.905 * r, h * 0.291, step * 0.35, h * 0.379, r * 0.149, count, 0.0, 0.5)
     radial(steel, 0.811 * r, -0.316 * h, step * 0.592, h * 0.34, r * 0.219, count, 0, 0.5)
-    radial(charcoal, 0.941 * r, -0.185 * h, step * 0.57, h * 0.242, r * 0.11, count, 1)
-    radial(amber, 0.994 * r, -0.26 * h, step * 0.25, h * 0.007, r * 0.012, count, 2)
+    const { width, rim, glass } = collarSeats(r, count)
+    const panelHeight = h * 0.242 - 4.55
+    radial(charcoal, glass - r * 0.055, -0.064 * h - 0.5 * panelHeight, width, panelHeight, r * 0.11, count, 9)
+    radial(steel, rim - 2.13, -0.306 * h + 2.27, width + 1.52, 4.54, 4.26, count, 8)
     radial(aqua, 0.937 * r, 0.026 * h, step * 0.183, h * 0.008, r * 0.04, count, 2, 0.5)
     tier = 1
     radial(steel, 0.904 * r, h * 0.044, step * 0.044, h * 0.46, r * 0.157, count * 4)
@@ -491,7 +506,7 @@ export function assembleTerminal(plan, material) {
       const a = (two * j) / count,
         x = Math.sin(a),
         z = Math.cos(a)
-      if (j % 2 === 0) flare(x * 1.002 * r, -0.259 * h, z * 1.002 * r, amber, 88)
+      if (j % 2 === 0) flare(x * 1.002 * r, -0.306 * h + 2.27, z * 1.002 * r, amber, 88)
       for (const hand of both) {
         const b = (two * (j + hand * 0.294)) / count
         pipe(pewter, Math.sin(b) * 0.937 * r, h * 0.035, Math.cos(b) * 0.937 * r, step * 0.062, h * 0.697)

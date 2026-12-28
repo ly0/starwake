@@ -150,9 +150,10 @@ await game(
       const tower = feed.swTower.value
       const relief = feed.hullTile.value
       const salt = feed.oxidation.value
-      const widths = [tower, relief, salt].map((map) => map.image.width)
+      const rooms = feed.swRooms.value
+      const widths = [tower, relief, salt, rooms].map((map) => map.image.width)
       let disposed = 0
-      for (const map of [tower, relief, salt, grid]) map.addEventListener('dispose', () => disposed++)
+      for (const map of [tower, relief, salt, rooms, grid]) map.addEventListener('dispose', () => disposed++)
       let filled = 0
       for (const byte of cells) if (byte > 127) filled++
       const original = render()
@@ -241,19 +242,19 @@ await game(
         coarse,
         trim,
         disposed,
-        closed: tower.image.width + relief.image.width + salt.image.width,
+        closed: tower.image.width + relief.image.width + salt.image.width + rooms.image.width,
         held: gl.info.memory.textures,
       }
     }, plan)
     console.log('Pier finishes', result)
-    assert(result.ready.length === 6 && result.ready.every(Boolean))
-    assert.deepEqual(result.widths, [1254, 2048, 1254])
+    assert(result.ready.length === 7 && result.ready.every(Boolean))
+    assert.deepEqual(result.widths, [1254, 2048, 1254, 2048])
     assert(result.jacket > 10000 && result.brine > 5000)
     assert(result.filled > 360000 && result.filled < 620000)
     assert(result.wet > 14000 && result.shafts > 4300 && result.shade > 2800)
     assert(result.repeat < 32 && result.clean < 32)
     assert(result.coarse === 272 * 160 && result.covered > 1024 && result.trim < 32)
-    assert(result.disposed === 4 && !result.closed && !result.held)
+    assert(result.disposed === 5 && !result.closed && !result.held)
     console.log('PASS structure light, surface separation, rain and teardown')
   },
   { states: [{ Sector: 1, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
