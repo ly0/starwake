@@ -219,7 +219,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const station =
     port && surveyPort(c, port, (map) => gl.initTexture(map), U, cars, ring.apron, suit, travellers)
   if (station) scene.add(station.root)
-  const facilities=buildPlots(c,chartMatrix)
+  const facilities=buildPlots(c,chartMatrix,U)
   scene.add(facilities.root)
   const terminal = liftPort(c, chartMatrix, gl, ring.shade?.uniforms)
   if(terminal)scene.add(terminal.root,terminal.hearth,terminal.upper)

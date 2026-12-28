@@ -397,7 +397,7 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
   let live = -1,
     pending,
     closed = false
-  const industry = millYard(group)
+  const industry = millYard(group,sky)
   function closest(at, reach) {
     if (!at) return -1
     return c.chart.sites.findIndex((v, i) => hasLanding(c.chart, i) && rangeBearing(at, v.at, c.R).range < reach)

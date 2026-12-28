@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { rolledParts, worksFinish } from './worksfinish.js'
+import { exposeShop } from './shoplight.js'
+import { fitOut } from './fielddetail.js'
+import { stencils } from './fieldstencil.js'
 import { rangeBearing } from './geodesy.js'
 
 // Independent plots share a surveyed 16 m radius, a 24 m flight limit
@@ -6,7 +10,7 @@ import { rangeBearing } from './geodesy.js'
 const half=Math.PI/2, tau=Math.PI*2
 const iron=0x495963, navy=0x263846, blue=0x306a81, glass=0x163d51
 const cream=0xdcd8c4, trim=0x94a9ac, gold=0xe89e34, red=0xae4b2b, dark=0x182328
-const cold=0x87e1fa, warm=0xffc773, light=0xf3f7f3
+const cold=0xa4d8e4, warm=0xffcf82, light=0xf3f7f3
 
 function construct(site,assets) {
   const anchor=new T.Group(), deck=new T.Group()
@@ -70,11 +74,12 @@ function construct(site,assets) {
     for(let i=0;i<10;i++)box(trim,-9.7+i*2.15,.054,side*6.69,1.14,.04,.107)
     for(const x of [-10.52,10.52]) {
       pipe(iron,x,1.07,side*7.76,.135,2.1)
-      lamp(warm,x,2.15,side*7.76,.33,.29,.33)
+      lamp(warm,x,2.15,side*7.76,.228,.23,.228)
     }
   }
   rail(0,0,-8.05,20.84)
   const kind=site.kind
+  const paint=assets.paint(kind)
   let scanner
   function block(x,z,w,h,d,c){
     const face=z+d/2
@@ -86,7 +91,7 @@ function construct(site,assets) {
     for(let i=0;i<span;i++){
       const a=x+w*((i+.5)/span-.5)
       box(iron,a-.55,h-1.25,face+.27,.087,1.45,.113)
-      lamp(cold,a,h-.69,face+.31,.69,.085,.14)
+      lamp(cold,a,h-.69,face+.31,.611,.042,.078)
       box(trim,a,h+.39,z,.072,.11,d-.08)
     }
     for(const u of [-1,1]){
@@ -96,7 +101,7 @@ function construct(site,assets) {
     box(navy,x,1.48,face+.18,2.31,2.95,.31)
     for(let i=0;i<8;i++)box(trim,x,.58+i*.273,face+.37,2.06,.2,.12)
     box(red,x,3.18,face+.4,3,.24,1.29)
-    lamp(warm,x,3.04,face+.79,1.68,.09,.18)
+    lamp(warm,x,2.941,face+.89,1.68,.054,.198)
   }
   if(kind==='center'){
     block(-.8,-1.3,12.8,6.12,8.1,blue)
@@ -114,11 +119,16 @@ function construct(site,assets) {
     scanner.position.set(-.8,16.8,-.7)
     deck.add(scanner)
     for(let i=-3;i<=3;i++) {
-      const panel=new T.Mesh(assets.box,i===0?assets.amber:assets.pale)
-      panel.scale.set(1.1,2.61,.28)
-      panel.position.set(i*1.07,0,i*i*.11)
-      panel.rotation.set(-.31,-i*.19,0)
-      scanner.add(panel)
+      const x=i*1.07,z=i*i*.11,angle=-i*.19
+      part('array',i===0?gold:trim,x,0,z,1.043,2.61,.174,-.31,angle)
+      for(const y of [-1,1]){
+        part('array',navy,x,y*1.21,z-y*.379,1.116,.111,.242,-.31,angle)
+        part('array',iron,x,y*.72,z-y*.217-.411,.1,1.61,.16,y*-.07,angle)
+        part('array',iron,x,y*.51,z-y*.161-.59,1.67,.106,.115,0,angle,.77*y)
+      }
+      for(let j=-6;j<=6;j++){
+        part('array',i===0?red:navy,x,j*.169,z-j*.054+.106,1,.021,.032,-.31,angle)
+      }
     }
     tank(8,-3.1,1.55,5.4,trim)
     for(let j=0;j<2;j++)grill(-5+j*8.4,1.99,2.91,3,1.98,6)
@@ -177,7 +187,7 @@ function construct(site,assets) {
       box(iron,x,9.8,-2.66,1.73,19.52,1.94)
       for(let i=0;i<7;i++){
         box(trim,x,1.9+i*2.62,-2.66,2.33,.34,2.41)
-        lamp(warm,x,2+i*2.62,-1.4,1.53,.18,.15)
+        lamp(warm,x,2+i*2.62,-1.4,.64,.067,.089)
       }
       box(gold,x*.61,14,-1.56,6.65,.62,.74,0,x*.044)
       lamp(warm,x,19.88,-2.66,.43,.48,.43)
@@ -197,18 +207,27 @@ function construct(site,assets) {
       sleeve(trim,x,15.87,-1.81,1.72,1.45)
       pipe(cream,x,17.13,-1.81,.86,2.71)
       for(const y of [8.63,12.66,14.21])pipe(accent,x,y,-1.81,1.79,.73)
-      lamp(warm,x,18.73,-1.81,.35,.43,.35)
+      lamp(warm,x,18.602,-1.81,.146,.132,.146)
       for(const off of [-1,1])pipe(trim,x+off*1.82,11.17,-1.54,.104,6.36)
     }
     rail(0,8,2.97,13.33)
     for (const x of [-4.81,4.81])grill(x,2.53,3.11,3.13,2.48,8)
-    box(iron,0,1.08,5.62,16,2.22,1.65)
-    for(let i=0;i<12;i++) box(i%3?trim:gold,-7.18+i*1.31,1.22,6.5,.89,1.37,.31)
+    for(const s of [-1,1])box(iron,s*4.862,1.08,5.62,6.36,2.22,1.65)
+    for(let i=0;i<12;i++)if(i!==5 && i!==6)
+      box(i%3?trim:gold,-7.18+i*1.31,1.22,6.5,.89,1.37,.31)
   }
+  const distant=new Map(Array.from(batches,([key,rows])=>[key,rows.length]))
+  const marks=[]
+  const badge=(...a)=>marks.push(a)
+  const bar=(c,x,y,z,r,h,rx=0,rz=0)=>part('bar',c,x,y,z,r,h,r,rx,0,rz)
+  fitOut(kind,{box,pipe,lamp,rail,bar,badge})
+  const signs=stencils(assets,marks)
+  deck.add(signs)
   const color=new T.Color(), model=new T.Object3D()
   for(const [kind,rows] of batches) {
     const lit=kind==='lamp'
-    const draw=new T.InstancedMesh(lit?assets.box:assets[kind],lit?assets.light:assets.paint,rows.length)
+    const dish=kind==='array'
+    const draw=new T.InstancedMesh(lit||dish?assets.box:assets[kind],lit?assets.light:dish?assets.dish:paint,rows.length)
     draw.name='Surface '+kind
     draw.castShadow=draw.receiveShadow=!lit
     rows.forEach(([hex,x,y,z,w,h,d,rx,ry,rz],i)=>{
@@ -220,25 +239,54 @@ function construct(site,assets) {
       draw.setColorAt(i,color.setHex(hex))
     })
     draw.computeBoundingSphere()
-    draws.push(draw)
-    deck.add(draw)
+    draws.push([draw,distant.get(kind)||0])
+    const mount=dish?scanner:deck
+    mount.add(draw)
   }
-  return { anchor,scanner,dispose(){for(const draw of draws)draw.dispose()} }
-}
-
-function equipment(){
+  let previous
   return {
-    box:new T.BoxGeometry(),
-    pipe:new T.CylinderGeometry(1,1,1,18),
-    cone:new T.CylinderGeometry(.51,1,1,18),
-    light:new T.MeshBasicMaterial(),
-    paint:new T.MeshStandardMaterial({metalness:.36,roughness:.68}),
-    amber:new T.MeshStandardMaterial({color:gold}),
-    pale:new T.MeshStandardMaterial({color:cream}),
+    anchor,scanner,
+    detail(range) {
+      const near=range<(previous?360:285)
+      if(previous===near)return
+      previous=near
+      for(const [draw,count] of draws){
+        draw.count=near?draw.instanceMatrix.count:count
+        draw.visible=draw.count>0
+      }
+      signs.visible=near
+      if(near)exposeShop(deck,paint,assets.light)
+    },
+    dispose(){
+      for(const [draw] of draws)draw.dispose()
+      signs.geometry.dispose()
+    },
   }
 }
 
-export function buildPlots(c,place) {
+function equipment(sky){
+  const paints=new Map()
+  const light=new T.MeshBasicMaterial()
+  return {
+    box:rolledParts(new T.BoxGeometry()),
+    bar:rolledParts(new T.CylinderGeometry(1,1,1,10)),
+    pipe:rolledParts(new T.CylinderGeometry(1,1,1,32)),
+    cone:rolledParts(new T.CylinderGeometry(.51,1,1,32)),
+    light,
+    paint(kind){
+      if(!paints.has(kind))paints.set(kind,worksFinish(sky,light))
+      return paints.get(kind)
+    },
+    dispose(){
+      for(const paint of paints.values())paint.dispose()
+      this.badges?.dispose()
+      for(const asset of [this.box,this.pipe,this.cone,this.bar,light,this.dish])asset.dispose()
+    },
+    dish:worksFinish(sky,light),
+  }
+}
+
+export function buildPlots(c,place,sky) {
   const root=new T.Group(), live=new Map()
   root.name='Surface plots'
   let shared, sites
@@ -266,11 +314,12 @@ export function buildPlots(c,place) {
         continue
       }
       if(!row){
-        shared??=equipment()
+        shared??=equipment(sky)
         row=construct(site,shared)
         root.add(row.anchor)
         live.set(site,row)
       }
+      row.detail(gap)
       if(row.scanner)row.scanner.rotation.y=t*.61
       place(row.anchor.matrix,c,origin,site.at,h)
       row.anchor.matrixWorldNeedsUpdate=true
@@ -278,7 +327,7 @@ export function buildPlots(c,place) {
   }
   function dispose(){
     for (const [a,b] of live)remove(a,b)
-    if(shared)for(const asset of Object.values(shared))asset.dispose()
+    shared?.dispose()
     shared=sites=null
   }
   return {root,update,dispose}

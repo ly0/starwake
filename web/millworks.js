@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { rolledParts, worksFinish } from './worksfinish.js'
+import { exposeShop } from './shoplight.js'
 import { finishMill, stackVapour } from './millfinish.js'
 import { worksBay } from './factorymark.js'
 
@@ -13,7 +15,7 @@ const paint = {
 const { iron, deck, rim, oxide, glass, amber, white, black, ore, blue } = paint
 const half = Math.PI / 2
 
-function build(mask) {
+function build(mask,weather) {
   const root = new T.Group()
   root.name = 'West processing yard'
   root.position.set(worksBay.east, 0, -worksBay.north)
@@ -21,9 +23,9 @@ function build(mask) {
   const levels = Array.from({length:5},(_,i) => (mask >> (2*i)) & 3)
   const [drill, belt, kiln, generator, store] = levels
   const bins = new Map(), resources = new Set(), movers = []
-  const body = new T.MeshStandardMaterial({roughness:.64, metalness:.38})
   const glow = new T.MeshBasicMaterial({color:0xffffff})
   const hot = new T.MeshBasicMaterial({color:0xffffff})
+  const body = worksFinish(weather,glow,hot)
   const dim = new T.Color(0x281a18)
   for (const mat of [body,glow,hot]) resources.add(mat)
   const temp = new T.Object3D()
@@ -95,7 +97,10 @@ function build(mask) {
       box(black,1,1.94,z,25,.09,.64)
       for(const side of [-1,1]) box(rim,1,2.06,z+side*.335,25,.23,.065)
       for(let x=-11;x<14;x+=2.4) box(deck,x,.99,z,.19,.98,.64)
-      for(let x=0;x<13;x++) movers.push(['parcel',x%2 ? ore : oxide,x,z])
+      for(let x=0;x<13;x++) {
+        movers.push(['parcel',x%2 ? ore : oxide,x,z],['tray',iron,x,z],
+          ['brace',rim,x,z,-1],['brace',rim,x,z,1])
+      }
     }
     box(oxide,-11.74,2.68,2.64,2.4,1.42,2.48)
     box(iron,-11.74,3.44,2.64,2.76,.15,2.68)
@@ -152,6 +157,7 @@ function build(mask) {
   const cube = new T.BoxGeometry()
   resources.add(cube)
   function batch(kind,geometry,material,count){
+    if (material===body) rolledParts(geometry)
     const mesh = new T.InstancedMesh(geometry,material,count)
     mesh.name='Mill ' + kind
     mesh.castShadow=mesh.receiveShadow=material===body
@@ -162,7 +168,7 @@ function build(mask) {
   }
   for(const [kind,rows] of bins) {
     const mat=kind==='lamp'?glow:kind==='furnace'?hot:body
-    const mesh=batch(kind,kind==='pipe'?new T.CylinderGeometry(1,1,1,14):cube,mat,rows.length)
+    const mesh=batch(kind,kind==='pipe'?new T.CylinderGeometry(1,1,1,28):cube,mat,rows.length)
     rows.forEach(([color,...vals],i)=>{
       transform(mesh,i,...vals)
       mesh.setColorAt(i,tint.setHex(color))
@@ -181,7 +187,10 @@ function build(mask) {
     exhaust?.update(t,code & 4096,air,wind,sky,range)
     const dt=previous==null?0:Math.max(0,Math.min(t-previous,.12))
     previous=t
-    if (!close && range<360) close=finishMill(root,levels,body,glow,hot)
+    if (!close && range<360) {
+      close=finishMill(root,levels,body,glow,hot)
+      exposeShop(root,body,glow,hot)
+    }
     if (close) close.group.visible=range<(close.group.visible ? 430 : 360)
     const powered=code & 8192
     glow.color.setScalar(powered ? 1.45 : .08)
@@ -195,8 +204,10 @@ function build(mask) {
     flags=code
     const angle=.255*Math.sin(pump)
     for (let i=0;i<movers.length;i++){
-      const [kind,,x,z]=movers[i]
-      if(kind==='parcel') transform(parts,i,-11+(load+2*x)%25,2.23,z,.8,.42,.5)
+      const [kind,,x,z,side]=movers[i]
+      if(kind==='parcel') transform(parts,i,-11+(load+2*x)%25,2.26,z,.791,.342,.49)
+      else if(kind==='tray') transform(parts,i,-11+(load+2*x)%25,2.093,z,.89,.096,.581)
+      else if(kind==='brace') transform(parts,i,-11+(load+2*x)%25+side*.229,2.264,z,.051,.372,.52)
       else if(kind==='jack') transform(parts,i,-16,11.59,.4,8.74,.77,1.22,0,0,angle)
       else if(kind==='weight') transform(parts,i,-16-3.88*Math.cos(angle),11.4-3.88*Math.sin(angle),.4,1.05,1.88,1.65,0,0,angle)
       else if(kind==='rod') transform(parts,i,-16+3.87*Math.cos(angle),7.23+3.87*Math.sin(angle),.4,.28,8.19,.28)
@@ -211,7 +222,7 @@ function build(mask) {
   }}
 }
 
-export function millYard(parent) {
+export function millYard(parent,weather) {
   let mask=0, plant
   function dispose() {
     if (plant) {
@@ -224,9 +235,12 @@ export function millYard(parent) {
   function update(code,time,range,air=0,wind,sky=1) {
     const next=code & 1023
     if (mask!==next) {
+      // An upgrade may be the last consumer on this planet. Acquire
+      // the replacement's sheets before releasing the old workshop.
+      const replacement=next && build(next,weather)
       dispose()
-      if (!next) return
-      plant=build(next)
+      if (!replacement) return
+      plant=replacement
       parent.add(plant.root)
       mask=next
     }

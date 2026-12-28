@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rolledParts } from './worksfinish.js'
 
 // Field equipment in the three 16 m modules of the west yard. The bearings,
 // pipe collars and catwalks use the same local frame as the flight survey.
@@ -112,6 +113,25 @@ export function finishMill(root,levels,body,glow,fire) {
       drum(gold,-16,11.01,z+.06,.31,.38,half)
     }
     sign('D 01',-16,9.54,3.41,2.82,.93,true)
+    // Twin linkages sit outside the stroke of the walking beam.
+    for (const z of [-2.41,3.24]) {
+      box(black,-16,10.11,z,5.581,.19,.23)
+      for(const x of [-18.46,-17.27,-14.73,-13.54]){
+        box(tin,x,10.28,z,.291,.68,.26)
+        drum(iron,x,10.37,z,.091,.379,half)
+      }
+      for(const s of [-1,1]){
+        const x=-16+2.51*s
+        box(iron,x,8.588,z,.222,2.738,.196)
+        rod(rim,.093,x,9.411,z,-16+1.68*s,10.171,z)
+        rod(iron,.077,x,7.501,z,-16+1.51*s,8.192,z)
+        rod(iron,.074,x,7.228,z,-16+2.51*s,10.27,z)
+      }
+    }
+    for(const s of [-1,1]){
+      box(black,-16+s*2.08,9.213,3.269,.86,.242,.382)
+      lit(lamps,-16+s*2.08,9.081,3.288,.65,.055,.219)
+    }
     grille(-16.41,2.26,3.09,2.45,1.26,6)
     for(let i=0;i<drill;i++){
       const z=i*1.5-1
@@ -177,6 +197,7 @@ export function finishMill(root,levels,body,glow,fire) {
       }
       box(black,x,3.93,2.37,2.25,.21,.48)
       box(rust,x,4.13,2.48,2.37,.2,.66)
+      for(let k=-3;k<=3;k++)box(black,x+k*.281,4.13,2.824,.052,.211,.068)
       for(const s of [-1,1]) box(black,x+s*1.03,3.41,2.33,.13,1.07,.13)
       for (let j=0;j<6;j++) box(iron,x-.91+j*.36,3.4,2.36,.075,.62,.1)
       for(const h of [7.78,10.21])drum(pale,x,h,-.83,1.314,.071)
@@ -261,6 +282,7 @@ export function finishMill(root,levels,body,glow,fire) {
     const geometry=name==='tubes'?new T.CylinderGeometry(1,1,1,10):
       name==='joints'?new T.SphereGeometry(1,8,6):new T.BoxGeometry()
     const mat=name==='visor'?glow:name==='fire'?fire:body
+    if(mat===body)rolledParts(geometry)
     const mesh=new T.InstancedMesh(geometry,mat,rows.length)
     mesh.name='Plant '+name
     mesh.castShadow=mesh.receiveShadow=mat===body
