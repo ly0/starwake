@@ -87,7 +87,8 @@ await game(
       assert.equal(report.frames, 17)
       assert.equal(report.terminalOff, false)
       assert(report.terminalOn)
-      assert(report.batches > 6 && report.batches < 22)
+      assert.equal(report.patrolBatches, 2)
+      assert(report.batches - report.patrolBatches > 6 && report.batches - report.patrolBatches < 22)
       assert(report.instances > 35000 && report.instances < 46000)
       assert.equal(report.castings, 4)
       assert.equal(report.service, 22)
@@ -161,6 +162,10 @@ async function fly({ chart, path, quality }) {
     await new Promise((r) => view.startAtlas(r, 1024))
     await view.prepare(path[0], 'max')
     const root = view.scene.getObjectByName('A-01 / Tidal lift')
+    // The two optional airframes finish independently of terrain warmup.
+    const until = performance.now() + 12000
+    while (!root.getObjectByName('K-8 / patrol') && performance.now() < until)
+      await new Promise((next) => setTimeout(next, 30))
     root.traverse((node) => {
       if (node.isInstancedMesh) {
         result.batches++
@@ -169,6 +174,9 @@ async function fly({ chart, path, quality }) {
       node.geometry?.addEventListener('dispose', () => result.cleanup++)
     })
     const machined = root.children.filter((m) => m.name.startsWith('Machined / '))
+    result.patrolBatches = ['inspection', 'patrol'].filter(
+      (name) => root.getObjectByName('K-8 / ' + name)?.isInstancedMesh,
+    ).length
     result.castings = machined.length
     result.supported = !!(
       gl.getContextAttributes().stencil &&
@@ -185,7 +193,9 @@ async function fly({ chart, path, quality }) {
       result.iron = Math.max(result.iron, detail())
       result.frames++
     }
-    result.service = root.getObjectByName('K-8 / tenders')?.count
+    result.service = ['tenders', 'inspection', 'patrol'].reduce(
+      (sum, kind) => sum + (root.getObjectByName('K-8 / ' + kind)?.count ?? 0), 0,
+    )
     result.motion = wheel.rotation.y
     result.drift = rangeBearing(chart.home, path.at(-1).at, chart.radius).range
     result.ready = view.groundReady()

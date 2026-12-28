@@ -1,5 +1,5 @@
 import { nearbyBuilding, siteLabel } from './fieldnames.js'
-import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption, onTower, towerViews, towerKeys, towerStart } from './factorymark.js'
+import { plantAt, visibleProcess, millCaption, nextMillWindow, cargoDeck, nextCargoView, cargoCaption, onTower, towerViews, towerKeys, towerStart, patrolStart } from './factorymark.js'
 import { hasWaterFilm } from './polarizer.js'
 import { hasCloudSea } from './cloudsea.js'
 import { overlookAt } from './overlook.js'
@@ -63,7 +63,7 @@ export function controls(plan) {
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}${towerButtons}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="galleryView" aria-pressed="false" title="近看桥头塔的值班廊，再点回到货桥" hidden>值班廊</button><button type="button" data-air="pinView" aria-pressed="false" title="沿承重销的外圈看轴座和检修梯，再点回到货桥" hidden>轴座</button><button type="button" data-air="walkView" aria-pressed="false" title="沿着检修梯升到上层步道，再点回到货桥" hidden>步道</button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
- <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button data-air="hud" title="隐藏界面　U">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button type="button" data-air="hud" title="隐藏界面　U" aria-label="隐藏界面">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
      <path d="M18 30V18H30 M82 18H94V30 M94 82V94H82 M30 94H18V82"/>
@@ -453,7 +453,7 @@ export function landingHUD(box, plan) {
     bearing = stations.querySelector('[data-air=pinView]'),
     gangway = stations.querySelector('[data-air=walkView]'),
     tower = stations.querySelector('[data-air=towerView]'),
-    liftStops = towerKeys.map((key) => stations.querySelector('[data-air=tower' + key + ']')),
+    liftStops = towerKeys.map((key) => stations.querySelector('[data-air="tower' + key + '"]')),
     liftPause = stations.querySelector('[data-air=holdTower]'),
     inspect = stations.querySelector('[data-air=inspectMill]'),
     factory = stations.querySelector('[data-air=factory]')
@@ -596,7 +596,7 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning, roadside = 0, bloom, inspection = 0, held = false) {
+  function update(s, animal, warning, roadside = 0, bloom, inspection = 0, held = false, patrols, reversePatrol = false) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
@@ -637,8 +637,10 @@ export function landingHUD(box, plan) {
     if (liftPause.hidden === atTower) liftPause.hidden = !atTower
     stations.classList.toggle('da-survey', atTower)
     liftStops.forEach((button, i) => {
-      if (button.hidden === atTower) button.hidden = !atTower
-      const selected = String(roadside === towerStart + i)
+      const mode = towerStart + i
+      const show = atTower && (mode < patrolStart || !!patrols?.[mode - patrolStart])
+      if (button.hidden === show) button.hidden = !show
+      const selected = String(roadside === mode)
       if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed', selected)
     })
     if (atTower) {
@@ -804,8 +806,11 @@ export function landingHUD(box, plan) {
     // as soon as this frame shows thrust in either direction, even if
     // the pilot begins accelerating again before the message expires.
     const oldBrake = s.message === '悬停制动 · 油门归零' && throttle !== 0
+    const tourLabel = roadside >= patrolStart
+      ? '巡检艇 · ' + (reversePatrol ? '迎面' : '跟飞') + '　·　再按 ' + towerKeys[roadside - towerStart] + ' 换向'
+      : '塔冠 · ' + towerViews[roadside - towerStart]
     let notice = tour
-      ? '塔冠 · ' + towerViews[roadside - towerStart] + (held ? '　·　镜头已停' : '') + '　·　9 回舰'
+      ? tourLabel + (held ? '　·　镜头已停' : '') + '　·　9 回舰'
       : freight
       ? roadside === 9 ? '货桥　·　9 索道　·　Home 回舰' : (roadside === 13 ? '检修步道' : roadside === 12 ? '承重销' : roadside === 11 ? '值班廊' : '索道') + '　·　9 或 Home 回舰'
       : roadside===8 && field ? siteLabel(field)+'　·　7 返回舰船'
@@ -849,7 +854,8 @@ export function landingHUD(box, plan) {
       const timing = arrival ? span + ' 秒后发车' : span + ' 秒后抵达'
       notice = type + '　' + (arrival ? '停靠 ' : '驶向 ') + station + '　' + timing
     }
-    put('message', warning || (oldBrake ? '' : s.message) || '')
+    const parked = tour && s.message?.startsWith('支脚承重')
+    put('message', warning || (oldBrake || parked ? '' : s.message) || '')
     put('stopclock', notice)
     const progress = s.reading ? (s.pulse || 0) / 13 : 0
     $('.da-tally i').hidden = !progress

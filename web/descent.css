@@ -3036,6 +3036,17 @@
 #sw-landing .da-posts:has([data-air='walkView']:not([hidden])) [data-air='towerView'],
 #sw-landing .da-posts.da-survey [data-air='lookCargo'] { order: 1; }
 #sw-landing .da-posts.da-survey button { min-height: 32px; }
+#sw-landing .da-tally:has(.da-survey) [data-read='stopclock'] {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+/* Touch pilots can clear the view and tap the scene to return. */
+#sw-landing .da-instruments:has(.da-survey) .da-audio [data-air='hud'] {
+  display: inline-flex;
+}
+@media (max-width: 960px) {
+  #sw-landing .da-instruments .da-posts.da-survey button { padding: 0 5px; gap: 2px; }
+}
 @media (max-width: 690px), (max-height: 520px) {
   #sw-landing .da-instruments .da-posts:has([data-air='towerView']:not([hidden])) button,
   #sw-landing .da-instruments .da-posts.da-survey button {
@@ -3085,15 +3096,23 @@
     max-width: 100%;
   }
 }
-@media (max-height: 524px) and (max-width: 464px) {
+@media (max-height: 524px) and (max-width: 540px) {
   #sw-landing .da-tally:has(.da-survey) .da-posts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: min(228px, calc(100vw - 178px));
   }
   #sw-landing .da-tally:has(.da-survey) [data-read='stopclock'] {
     display: none;
   }
+}
+
+@media (min-height: 525px) and (max-width: 390px) {
+  #sw-landing .da-tally .da-posts.da-survey {
+    flex-wrap: wrap;
+    width: min(310px, calc(100vw - 26px));
+  }
+  #sw-landing .da-instruments .da-posts.da-survey button { flex-basis: 18%; }
 }
 
 /* Keep inspection cameras below the station stops. */

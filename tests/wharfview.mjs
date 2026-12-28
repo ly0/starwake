@@ -21,7 +21,7 @@ for (const patch of [
   assert(!cargoDeck(port, { ...ground, ...patch }))
 assert(!cargoDeck({ ...port, ports: { built: 2 } }, ground))
 assert(!cargoDeck({ ports: { built: 1 } }, ground))
-assert.deepEqual([0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(nextCargoView), [9, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+assert.deepEqual([0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(nextCargoView), [9, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 const lobby = await openLobby(0)
 const folder = process.env.SW_TEST_ARTIFACTS
@@ -62,13 +62,13 @@ try {
     })
   const tower = f.locator('.da-posts [data-air=towerView]')
   const pause = f.locator('.da-posts [data-air=holdTower]')
-  const stops = towerKeys.map((n) => f.locator('.da-posts [data-air=tower' + n + ']'))
+  const stops = towerKeys.map((n) => f.locator('.da-posts [data-air="tower' + n + '"]'))
   const holds = (paused) => f.waitForFunction(
     (label) => document.querySelector('.da-posts [data-air=holdTower] span')?.textContent === label,
     paused ? '继续' : '暂停',
   )
   const survey = async (n) => {
-    await f.waitForSelector('.da-posts.da-survey [data-air=tower' + n + '][aria-pressed=true]')
+    await f.waitForSelector('.da-posts.da-survey [data-air="tower' + n + '"][aria-pressed=true]')
     assert(!(await tower.isVisible()) && !(await gallery.isVisible()) && !(await deck.isVisible()))
     assert(await f.locator('.da-touch').evaluate((node) => node.hidden))
     assert.equal(await cargo.locator('span').textContent(), '回舰')
@@ -116,6 +116,7 @@ try {
     await survey(1)
     await holds(true)
     await p.waitForFunction(() => document.querySelector('#tip')?.textContent.includes('跟车'))
+    assert.match(await p.innerText('#tip'), /低飞.*高飞.*换向/)
     const progress = await p.getAttribute('#stage', 'data-progress')
     await key('5')
     await holds(false)
@@ -130,15 +131,23 @@ try {
     await holds(true)
     await pause.click()
     await holds(false)
-    for (const n of [2, 3, 4, 6, 1]) {
+    for (const n of [2, 3, 4, 6, '-', '=', 1]) {
       await key(String(n))
       await survey(n)
-      if (n === 6) {
+      if (n === 6 || n === '-' || n === '=') {
         await key('5')
         await holds(true)
-        await shot('riser')
+        await shot(n === 6 ? 'riser' : n === '-' ? 'low' : 'high')
         await key('5')
         await holds(false)
+        if (n !== 6) {
+          await key(n)
+          await survey(n)
+          await f.waitForFunction(() => document.querySelector('[data-read=stopclock]')?.textContent.includes('迎面'))
+          await shot(n === '-' ? 'low-front' : 'high-front')
+          await key(n)
+          await f.waitForFunction(() => document.querySelector('[data-read=stopclock]')?.textContent.includes('跟飞'))
+        }
       }
     }
     await key('u')
@@ -205,13 +214,26 @@ try {
       await shot('sling-' + width)
       await tower.tap()
       await survey(1)
-      for (const n of [2, 3, 4, 6]) {
-        await stops[towerKeys.indexOf(n)].tap()
+      for (const n of [2, 3, 4, 6, '-', '=']) {
+        const choice = stops[towerKeys.indexOf(n)]
+        await choice.tap()
         await survey(n)
+        if (n === '=') {
+          await choice.tap()
+          await f.waitForFunction(() => document.querySelector('[data-read=stopclock]')?.textContent.includes('迎面'))
+        }
       }
       await pause.tap()
       await holds(true)
       await shot('survey-' + width)
+      const clear = f.locator('.da-audio [data-air=hud]')
+      assert(await fits(clear))
+      await clear.tap()
+      await f.waitForSelector('#sw-landing.da-hidden')
+      await f.locator('#sw-landing .da-sky').tap()
+      await f.waitForSelector('#sw-landing:not(.da-hidden)')
+      await survey('=')
+      await holds(true)
       await cargo.tap()
       await confirms('货桥')
       await cargo.tap()

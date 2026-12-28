@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { chartworld } from './chartworld.mjs'
-import { onTower, towerStart, towerViews } from '../web/factorymark.js'
+import { onTower, towerStart, towerViews, patrolStart } from '../web/factorymark.js'
 import { liftSurvey } from '../web/liftsurvey.js'
 import { freightLens } from '../web/oretram.js'
 import { shuttleAngle } from '../web/ringway.js'
@@ -30,7 +30,8 @@ const shaft = new T.Vector3(...parts.find(p => p.kind === 'shaft').center)
 const fin = parts.find(p => p.kind === 'fin')
 const rack = guideFrame(new T.Matrix4().makeRotationY(fin.turn).setPosition(...fin.center), -1).invert()
 const report = []
-for (const [v, name] of towerViews.entries()) {
+// The faster airborne routes are swept independently in surveycraft.mjs.
+for (const [v, name] of towerViews.slice(0, patrolStart - towerStart).entries()) {
   const mode = v + towerStart
   assert(onTower(mode))
   const old = new T.Vector3()

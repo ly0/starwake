@@ -19,8 +19,9 @@ export function cargoDeck(chart, state) {
   )
 }
 export const towerStart = 14
-export const towerViews = ['跟车', '环廊', '风机', '全景', '升降']
-export const towerKeys = [1, 2, 3, 4, 6]
+export const towerViews = ['跟车', '环廊', '风机', '全景', '升降', '低飞', '高飞']
+export const towerKeys = [1, 2, 3, 4, 6, '-', '=']
+export const patrolStart = towerStart + towerKeys.indexOf('-')
 export function onTower(view) {
   return view >= towerStart && view < towerStart + towerViews.length
 }

@@ -8,6 +8,7 @@ import { fitCeiling } from './plenum.js'
 import { fitRingway } from './ringway.js'
 import { fitRisers } from './risers.js'
 import { fitTurbine } from './turbine.js'
+import { patrolStart } from './factorymark.js'
 import { machineShop } from './trunnions.js'
 import { foundryPaint } from './foundrypaint.js'
 import { castMask } from './yardshade.js'
@@ -319,6 +320,7 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
     root,
     upper,
     hearth,
+    get patrols() { return fittings?.patrols },
     ready: () => Promise.all([fittings?.ready, distillery?.warm, turbine?.ready, traffic?.ready, ceiling?.ready, ringway?.ready, risers?.ready]),
     lighting: () => root.visible && !!marine && distance < 14400,
     place(at, h) {
@@ -338,10 +340,12 @@ export function liftPort(c, chartMatrix, renderer, shadow, showers) {
       if (!work) build()
       hearth.position.set(0, 827, -3260).applyMatrix4(root.matrix)
     },
-    freight(mode, t, cam, target, look, tilt, zoom, shadowFocus, held) {
+    freight(mode, t, cam, target, look, tilt, zoom, shadowFocus, held, clock = t, reverse = false) {
       // The camera is positioned just before update advances the train.
       const service = mode && (c.chart.ports.mills?.[0] & 8192) ? serviceTime + tick(t) : serviceTime
-      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus, service, held)
+      const route = fittings?.patrols?.[mode - patrolStart]
+      return traffic?.view(mode, root.matrix, t, travel, cam, target, look, tilt, zoom, quiet?.matches, shadowFocus, service, held,
+        route && { route, clock, reverse })
     },
     inspection(leg = 3) {
       if (!root.visible || (leg !== 2 && leg !== 3 && leg !== 4 && leg !== 5)) return

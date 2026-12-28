@@ -210,7 +210,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>在暮色中穿过塔冠</h2><p>在暮色里从货桥下穿过，抬头看炉心。沿着斜索爬升，飞进环廊和塔柱间最后一片晚霞。</p></div>${linkArrow(guide('yardglare-508'),'从驾驶席飞过炉底')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>跟着巡检艇穿过货桥和斜索</h2><p>跟着两艘巡检艇穿过货桥。头顶的炉轮越来越大，镜头慢慢拉远，领航艇的两点尾焰几乎淹没在炉光里。</p></div>${linkArrow(guide('surveycraft-509'),'跟着编队飞过炉底')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home'})
 }

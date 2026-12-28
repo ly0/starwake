@@ -470,6 +470,9 @@ footer {
   white-space: nowrap;
   color: var(--ink);
 }
+@media (max-width: 1430px) {
+  #tip .tower-stops { display: none; }
+}
 #trace {
   display: flex;
   gap: 3px;

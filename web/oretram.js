@@ -4,6 +4,7 @@ import * as T from 'three'
 import { castingGeometry, unpackCastings } from './castingstock.js'
 import { modelRequest } from './modelrequest.js'
 import { pierCamera } from './shiftwalk.js'
+import { surveyCamera } from './yardtenders.js'
 import { onTower } from './factorymark.js'
 import { liftSurvey } from './liftsurvey.js'
 import { tramCoat } from './tramcoat.js'
@@ -113,6 +114,7 @@ export function moveTrams(cars, t, travel) {
 // platform never snaps back when another consist comes out of the hall.
 export function freightLens(cars, plan) {
   const tower = liftSurvey(plan)
+  const escort = surveyCamera()
   const pier = pierCamera(plan)
   const bearing = pierCamera(plan, 'pin')
   const walk = pierCamera(plan, 'deck')
@@ -121,7 +123,7 @@ export function freightLens(cars, plan) {
   const frame = new T.Matrix4()
   let eye = 0,
     begin = 0
-  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet, shadowFocus, service = travel, held = quiet) {
+  return function view(mode, port, time, travel, cam, target, look, tilt, scale, quiet, shadowFocus, service = travel, held = quiet, patrol) {
     if (!mode) {
       eye = 0
       return
@@ -138,7 +140,9 @@ export function freightLens(cars, plan) {
     const rack = mode === 9
     const gallery = mode === 13 ? walk : mode === 12 ? bearing : mode === 11 && pier
     let survey
-    if (tower && onTower(mode)) {
+    if (patrol) {
+      survey = escort(patrol, frame, port, cam.position, target, held, entry, shadowFocus)
+    } else if (tower && onTower(mode)) {
       survey = tower(mode, port, frame, cam.position, target, time, service, held, entry)
     } else if (gallery) {
       gallery(port, frame, cam.position, target, time, quiet, Math.abs(look) + Math.abs(tilt) > 0.001, entry)
@@ -157,7 +161,7 @@ export function freightLens(cars, plan) {
     }
     // Keep the light on the machinery when the pilot pans or zooms.
     // The final look-at vector below is only a metre long.
-    shadowFocus?.copy(target).applyMatrix4(frame)
+    if (!patrol) shadowFocus?.copy(target).applyMatrix4(frame)
     target.sub(cam.position)
     const yaw = Math.atan2(-target.x, -target.z) + look
     const pitch = T.MathUtils.clamp(Math.atan2(-target.y, Math.hypot(target.x, target.z)) + tilt, -1.39, 1.39)

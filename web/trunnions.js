@@ -392,7 +392,7 @@ export function machineShop(c, { mat: material, shared }, root) {
       mesh.count = 0
       if (mobile) {
         root.add(mesh)
-        fleet = tenders(c, mesh, root)
+        fleet = tenders(c, mesh, root, shared)
         continue
       }
       geo.computeBoundingSphere()
@@ -421,6 +421,8 @@ export function machineShop(c, { mat: material, shared }, root) {
     .catch(() => null)
   const ready = Promise.all([
     stockroom()
+      // The optional close-up kit can stream in during flight.
+      // A missing kit must not hold the ground approach open for retries.
       .then((stock) => attach(stock, limits, 'Machined / '))
       .catch(() => null),
     service,
@@ -438,9 +440,10 @@ export function machineShop(c, { mat: material, shared }, root) {
   ])
   return {
     ready,
+    get patrols() { return fleet?.patrols },
     update(bays, zoom, time) {
       const eye = bays.camera
-      fleet?.update(time, eye)
+      fleet?.update(time, eye, zoom)
       const up = Math.max(1, Math.min(3, zoom))
       access?.update(bays, up, time)
       rising?.update(bays, up, time)

@@ -207,9 +207,17 @@ function progress(step, detail, ready, route = 0) {
   lastStep = step
   one('#metrics').textContent = detail
   const tower = selected.course === 'tidal' && route === 1
-  one('#tip').textContent = !ready ? '正在接入演习频道…'
-    : tower ? '1 跟车，2 环廊，3 风机，4 全景，6 升降。拖动环视，5 暂停或继续，U 隐藏，9 回舰。'
-    : steps[step] || '本场目标已达成，可继续驾驶。'
+  const tip = one('#tip')
+  if (ready && tower) {
+    if (!tip.firstElementChild) {
+      const stops = document.createElement('span')
+      stops.className = 'tower-stops'
+      stops.textContent = '　1 跟车，2 环廊，3 风机，4 全景，6 升降。U 隐藏，9 回舰。'
+      tip.replaceChildren('巡检艇　- 低飞　= 高飞　再按换向', stops)
+    }
+  } else {
+    tip.textContent = !ready ? '正在接入演习频道…' : steps[step] || '本场目标已达成，可继续驾驶。'
+  }
   for (const [i, a] of trace.entries()) {
     a.classList.toggle('done', i < step)
     const row = one('#walk ol').children[i]

@@ -1,7 +1,7 @@
 import { setSampling } from './displaybudget.js'
 import { coreTarget, fieldSubject } from './specimen.js'
 import { directory, siteCode, nearbyBuilding } from './fieldnames.js'
-import { cargoDeck, nextCargoView, onTower, towerKeys, towerStart } from './factorymark.js'
+import { cargoDeck, nextCargoView, onTower, towerKeys, towerStart, patrolStart } from './factorymark.js'
 import { hasCloudSea } from './cloudsea.js'
 import { canAim } from './gimbal.js'
 import { orbitOf } from './astrometry.js'
@@ -75,6 +75,10 @@ const hotkeys = {
   Numpad5: 'flowerView',
   Digit6: 'traffic',
   Numpad6: 'traffic',
+  Minus: 'tower-',
+  NumpadSubtract: 'tower-',
+  Equal: 'tower=',
+  NumpadAdd: 'tower=',
   Digit7: 'factory',
   Numpad7: 'factory',
   Digit9: 'inspectMill',
@@ -363,7 +367,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
       el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
     }
-    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0, view?.holdTower?.())
+    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0, view?.holdTower?.(), view?.patrols, view?.reversePatrol)
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -945,7 +949,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       if (/^watch[1-4]$/.test(key)) key = 'tower' + key.slice(-1)
       if (key === 'traffic') key = 'tower6'
     }
-    const station = key.startsWith('tower') ? towerKeys.indexOf(Number(key.slice(5))) : -1
+    const station = key.startsWith('tower') ? towerKeys.findIndex((label) => String(label) === key.slice(5)) : -1
     if (key === 'towerView' || key === 'holdTower' || station >= 0) {
       if (!view || page || !cargoDeck(plan.chart, state)) return
       if (key === 'towerView') {
@@ -953,7 +957,11 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
         view.serviceCamera(towerStart)
       } else if (onTower(view.serviceCamera())) {
         if (key === 'holdTower') view.holdTower(!view.holdTower())
-        else view.serviceCamera(towerStart + station)
+        else {
+          const mode = towerStart + station
+          if (mode >= patrolStart && !view.patrols?.[mode - patrolStart]) return
+          view.serviceCamera(mode)
+        }
       }
       paint()
       return
