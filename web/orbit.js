@@ -1274,10 +1274,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         scene.add(obj)
       }
       const { obj, goal, fixed } = actor
-      // The reverse shot looks past the fleet to the port. Prepare the
-      // programs against the live target and upload just one plate per
-      // simulation step. Pending sheets leave the scene with the actor.
-      if (fixed && !s.saver && (e.kind === 'station' || e.kind === 'ferry') && s.scene?.armada?.tick >= 54) {
+      // Pursuit can reveal the far port within four seconds. Warm the
+      // shaders after the opening fleet is in place and upload one plate
+      // per simulation step before the cruiser banks towards the port.
+      if (fixed && !s.saver && (e.kind === 'station' || e.kind === 'ferry') && s.scene?.armada?.tick >= 3) {
         const tick = s.scene.armada.tick
         if (!actor.sheets) {
           actor.sheets = []
