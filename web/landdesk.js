@@ -651,6 +651,9 @@ export function render(s, v, b) {
     control: q.colony ? '设施' : '部署',
     ...(q.colony ? { build: '建造', lines: '物流', customs: '进出口' } : {}),
   }
+  // A body change can insert a tab while a click is in flight. Never turn
+  // the previous body's focused button into a different command in place.
+  const landTabs = `tabs-${q.sector}-${q.planet}-${Object.keys(scenes).join('-')}`
   const show =
     m.tab === 'title' ? charterTitle(s,v,b,q)
       : m.tab === 'ring' ? defenses(s,v,b,q)
@@ -678,7 +681,7 @@ export function render(s, v, b) {
     banner(s, v, b, q) +
     `<div class="ct-planet-split${['title','ring'].includes(m.tab)?' ct-title-mode':''}">
   ${renderMap(s, v, b, q, m)}
-  <div class="ct-rightland"><div class="ct-segments">${Object.entries(scenes)
+  <div class="ct-rightland"><div class="ct-segments" data-key="${landTabs}">${Object.entries(scenes)
     .map(([k, label]) => tab('landTab', label, { k }, m.tab === k ? 'selected' : ''))
     .join('')}</div>
    <div data-key="pane-${m.tab}-${q.planet}-${q.sector}-${q.estate||0}" class="ct-landscroll">${estateHeader(q)}${!openForWork(q, b) && !['ports','sites','title','ring','bond','monuments'].includes(m.tab)

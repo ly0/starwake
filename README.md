@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.511.3　切换行星后查看巨构
+
+修复了换星时点「巨构」偶尔打开「军团产线」的问题。在[珊瑚岬演习](http://127.0.0.1:8793/?yard=quarry)里选中曙光 III，点「巨构」就能看见 A-01 的三块用地。[查看复工步骤](docs/monuments-511.md#在珊瑚岬逐座复工)
+
 ## 0.511.2　穿过熔河铸造桥
 
 [穿越行星工业带](https://ly0.github.io/starwake/films/monuments-511/) 修复了录像中偶尔闪过的绿帧。原有章节和试飞入口保持不变。[影片下载](https://github.com/ly0/starwake/releases/tag/v0.511.2)另附两段 72 秒的连续飞行记录，驾驶席和机外镜头沿同一条航迹穿桥。

@@ -26,8 +26,21 @@ try {
       const plots = async () => (await district()).survey.plots
       const action = (key) => click('#sw-landing [data-air="' + key + '"]:visible:enabled')
       await shortcut('planet', 'p')
+      // The quarry adds a works tab ahead of the survey. A pointer or
+      // keyboard action on the old survey must never turn into a works click.
+      const survey = await p
+        .locator('.ct-rightland > .ct-segments [data-cmd="landTab"]')
+        .filter({ hasText: '巨构' })
+        .elementHandle()
       await pick('chooseBody', planet)
-      await wait((n) => messages.workshop?.pages.planet?.planet === n, planet)
+      await wait(
+        (n) =>
+          messages.workshop?.pages.planet?.planet === n &&
+          document.querySelector('.ct-landscroll')?.dataset.key?.startsWith('pane-control-' + n + '-'),
+        planet,
+      )
+      assert.ok(await survey.evaluate((el) => !el.isConnected || JSON.parse(el.dataset.meta).k === 'monuments'))
+      await survey.dispose()
       await hit('landTab', '巨构')
       const old = (await plots())[0]
       assert.equal(old.ruin, 2)
