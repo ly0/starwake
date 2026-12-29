@@ -460,6 +460,9 @@
     if (!watch) selectFlag()
   }
   if (course === 'armada') {
+    // Reserve the default output under the cover. The first click or
+    // key inside the flight window still starts audio, as in ground tours.
+    audio.prepare()
     let last = -1000
     const controls = () => {
       if (!started || !document.body.classList.contains('cinema') || performance.now() - last < 350) return
@@ -925,6 +928,7 @@
     return ''
   }
   let clear = false
+  let awaitingBattle = course === 'armada'
   setInterval(() => {
     const scenic = !!document.querySelector('#sw-landing[open].da-hidden') ||
       (course === 'tidal' && document.body.matches('.cinema.clean-view')) ||
@@ -934,6 +938,16 @@
       report('yard-scenic', { clear })
     }
     if (!(authenticated && s.scene?.sector && s.self && s.brief && s.id === id && s.catalog)) return
+    // On entry the temporary client first shows a demonstration hull.
+    // Report once the live camera has drawn, including the fixed wide
+    // shot. A returning pilot may already be in a map or at the helm.
+    if (awaitingBattle && started) {
+      const shot = document.querySelector('#world')?.dataset.armada
+      if (s.tactical || !scenic || !s.scene.armada || (shot && shot !== 'bridge')) {
+        awaitingBattle = false
+        report('yard-in-view')
+      }
+    }
     if (!started) {
       if (course === 'armada' && !s.scene.armada && s.self.action !== 'slip' && !s.self.docked) return
       started = true

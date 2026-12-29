@@ -100,9 +100,21 @@ try {
   await p.waitForSelector('#embark:enabled')
   assert.equal(await p.locator('#location').innerText(), '曙光星系 I · 白昼舰队')
   assert.equal(hall.rooms.size, 0)
-  await take('#embark')
-  await ready()
-  await checkView()
+  const opening = p.locator('#battle-opening')
+  const enter = async (button) => {
+    await take(button)
+    await opening.waitFor({ state: 'visible' })
+    assert.equal(await opening.getAttribute('aria-hidden'), 'false')
+    assert(await opening.evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      return b.left === 0 && b.top === 0 && b.width >= innerWidth && b.height >= innerHeight
+    }))
+    await ready()
+    await checkView()
+    await opening.waitFor({ state: 'hidden' })
+    assert.equal(await opening.getAttribute('aria-hidden'), 'true')
+  }
+  await enter('#embark')
   assert.equal(runs.length, 1)
   const battle = runs[0]
   assert.equal(battle.initial, 112)
@@ -163,9 +175,7 @@ try {
     for (const fx of ['pulse', 'prism', 'tide', 'shard']) assert(battle.shots.has(fx), fx)
     if (idle) assert.deepEqual(order(), [])
     await still('end')
-    await take('#again')
-    await ready()
-    await checkView()
+    await enter('#again')
     assert.equal(runs.length, 2)
     assert(runs[1].initial === 112 && runs[1].tick < 80 && !runs[1].result && !runs[1].firing)
   }

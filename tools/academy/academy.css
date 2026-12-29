@@ -454,6 +454,82 @@ footer {
   color: #bbecfd;
   text-decoration: underline;
 }
+/* Keep the exercise cover in front of the temporary client's bootstrap
+   scene. The iframe draws at its final aspect behind this curtain. */
+#battle-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: end;
+  padding: 0 8vw max(10dvh, 28px);
+  background: #060b12;
+  isolation: isolate;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+#battle-opening[aria-hidden='false'] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+#battle-opening::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #020711ec, #060a135c 43%, transparent 76%),
+    linear-gradient(64deg, #02091795, transparent 60%),
+    url('/yard/armada') 62% 50% / cover no-repeat;
+}
+@media (orientation: portrait) {
+  #battle-opening::before { background-position: center, center, 82% 50%; }
+}
+#battle-opening[aria-hidden='false'] + #stage.armada > .strip {
+  display: none;
+}
+#battle-opening small {
+  color: #f9ddac;
+  font-size: clamp(12px, 1vw, 17px);
+  letter-spacing: .22em;
+}
+#battle-opening strong {
+  margin: .19em 0 .39em;
+  color: #f3f8fa;
+  font-size: clamp(39px, min(5.1vw, 11dvh), 94px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: .2em;
+}
+#battle-opening span {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: #ccdfeb;
+  font-size: clamp(12px, 1vw, 16px);
+  letter-spacing: .16em;
+}
+#battle-opening span::before {
+  content: '';
+  width: 3.8em;
+  height: 1px;
+  background: linear-gradient(90deg, #a8d3ed55, #f7fcff);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #battle-opening {
+    transition: opacity .32s ease-out, visibility 0s linear .32s;
+  }
+  #battle-opening[aria-hidden='false'] span::before {
+    animation: fleet-connect 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes fleet-connect {
+  from { opacity: .37; }
+  to { opacity: 1; }
+}
 #stage {
   display: flex;
   flex-direction: column;

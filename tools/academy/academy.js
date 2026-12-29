@@ -29,7 +29,19 @@ const lightNames = { dawn: '晨光', day: '白昼', dusk: '暮光', night: '夜�
 const surveys = new Map()
 let light = ['dawn', 'dusk', 'night'].includes(query.get('sky')) ? query.get('sky') : 'day'
 const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+const opening = one('#battle-opening')
+let openingLimit
+function coverBattle(cover) {
+  clearTimeout(openingLimit)
+  opening.setAttribute('aria-hidden', String(!cover))
+  if (cover) {
+    opening.hidden = false
+    // Connection failures must never leave the pilot behind an opaque cover.
+    openingLimit = setTimeout(() => coverBattle(false), 12000)
+  }
+}
 const message = (e) => {
+  coverBattle(false)
   one('#notice').hidden = false
   one('#notice span').textContent = e.message.includes('fetch') ? '本机演习连接中断。' : e.message
 }
@@ -380,7 +392,9 @@ setInterval(() => {
 }, 175)
 function show(value) {
   stage.classList.remove('scenic', 'ended', 'show-battle')
-  stage.classList.toggle('armada', catalog[value?.plan - 1]?.course === 'armada')
+  const battle = catalog[value?.plan - 1]?.course === 'armada'
+  stage.classList.toggle('armada', battle)
+  coverBattle(battle)
   active = value
   readout.hidden = !active || !circuits.has(catalog[active?.plan - 1]?.course)
   runButton.hidden = true
@@ -408,6 +422,7 @@ function clearSeat() {
 async function switchTo(n) {
   if (pending) return
   button.disabled = pending = true
+  if (catalog[n - 1]?.course === 'armada') coverBattle(true)
   try {
     one('#notice').hidden = true
     if (!ticket) {
@@ -416,9 +431,9 @@ async function switchTo(n) {
       ticket = hello.ticket
       sessionStorage.yardSeat = ticket
     }
-    // The departing iframe must release its socket before the old
-    // temporary server goes away, including a same-course restart.
-    if (active && selected.course === 'armada') frame.removeAttribute('src')
+    // Stop the old scene's asset requests and socket before retiring its
+    // server, even when arriving from another exercise or restarting.
+    if (active) frame.removeAttribute('src')
     const { active: seat } = await api('/course', { plan: n })
     show(seat)
   } catch (e) {
@@ -459,6 +474,8 @@ addEventListener('message', (e) => {
       },
       active.origin,
     )
+  } else if (m?.type === 'yard-in-view' && selected.course === 'armada' && m.exercise === active.id) {
+    coverBattle(false)
   } else if (
     m?.type === 'yard-controls' && selected.course === 'armada' && m.exercise === active.id
   ) {
@@ -542,6 +559,7 @@ addEventListener('keydown', (e) => {
 })
 try {
   ticket = reload ? sessionStorage.yardSeat || '' : ''
+  if (ticket && requested === 'armada') coverBattle(true)
   const brief = await api('/briefing')
   if (!brief.resume) clearSeat()
   const session = brief.resume ? await api('/session') : brief
@@ -551,6 +569,7 @@ try {
   cruising = !!preferred
   pick(catalog.find((c) => c.course === requested) || catalog[0])
   if (session.active) show(session.active)
+  else coverBattle(false)
   button.disabled = false
   setInterval(async () => {
     if (!active || pending || heartbeat || circuits.has(selected.course)) return

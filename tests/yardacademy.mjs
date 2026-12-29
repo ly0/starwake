@@ -210,8 +210,20 @@ try {
           assert.equal(calls.filter((c) => c === '/arrive').length, 1)
         }
         await p.click('#exit')
+        // The old world must let go before the lobby retires its server.
+        // Pause just the departure request, leaving the real response intact.
+        let detached = false
+        await p.route(
+          origin + '/course',
+          async (route) => {
+            detached = (await p.locator('#game:not([src])').count()) === 1
+            await route.continue()
+          },
+          { times: 1 },
+        )
         await p.click('#confirm')
         await free()
+        assert(detached, 'exercise still attached at the start of departure')
         await assert.rejects(stat(live.path), { code: 'ENOENT' })
       }
       assert.equal(calls.filter((c) => c === '/arrive').length, 2)
