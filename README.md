@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.512.9　从舰尾看转向
+
+在[日冕会战](http://127.0.0.1:8793/?yard=armada)开场选「穿阵」，看金阶级的四个喷口。巡洋舰加速时，尾焰拉长，亮纹从喷口一路向后流动。转到正后方时，能透过淡下来的外焰看见喷口内圈。[查看实机近景](docs/armada-512.md#从舰尾看转向)
+
 ## 0.512.8　巡洋舰的最后一程
 
 [看 88 秒穿阵实录](https://ly0.github.io/starwake/films/armada-5128-pursuit/)　·　[下载 4K 原片](https://github.com/ly0/starwake/releases/tag/v0.512.8)　·　[自己进场](http://127.0.0.1:8793/?yard=armada)

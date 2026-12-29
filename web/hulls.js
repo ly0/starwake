@@ -169,8 +169,8 @@ function courierClone(far) {
   g.userData.detail = sharedCourier.userData.detail.then(reveal)
   return g
 }
-export function hull(id = 0, proxy = false) {
-  const root = paintable(assemble(id, proxy))
+export function hull(id = 0, proxy = false, { flight = false } = {}) {
+  const root = paintable(assemble(id, proxy, flight))
   const surface = root.userData
   surface.modelState = 'pending'
   surface.detail = surface.detail.then((ready) => {
@@ -179,7 +179,7 @@ export function hull(id = 0, proxy = false) {
   })
   return root
 }
-function assemble(id, proxy) {
+function assemble(id, proxy, flight) {
   if (!id && !proxy) {
     const art = createShip()
     art.userData.detail = art.userData.detail.then((done) => {
@@ -287,7 +287,10 @@ function assemble(id, proxy) {
       if (!far) {
         const cfg = fleet[id]
         // All capital flight decks have deep multi-engine banks.
-        jet = cfg.length >= 11000 || cfg.locks?.length ? ionDrive(cfg.drives, cfg.color) : plumes(cfg.drives, cfg.color)
+        const bank = cfg.length >= 11000 || cfg.locks?.length
+        jet = bank || flight
+          ? ionDrive(cfg.drives, cfg.color, !bank)
+          : plumes(cfg.drives, cfg.color)
         glow.material = drive = driveLights(glow.geometry, jet, cfg.drives, cfg.yard)
         if (cfg.locks?.length) {
           controls.flightLocks = cfg.locks

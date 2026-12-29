@@ -142,7 +142,7 @@ function buildObject(e, catalog, tier) {
     art = wreckage(e, length)
     g.userData.wreck = true
   } else if (id >= 0) {
-    art = wovenKey(e) ? seamHull(wovenKey(e), false, true) : makeHull(id, true)
+    art = wovenKey(e) ? seamHull(wovenKey(e), false, true) : makeHull(id, true, { flight: true })
     art.scale.setScalar(0.1)
   } else
     switch (e.kind) {
@@ -407,7 +407,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         ship.remove(active)
         delete canvas.dataset.lightBend
       }
-      active = rememberModel(bodies, id, () => makeHull(id), 3)
+      active = rememberModel(bodies, id, () => makeHull(id, false, { flight: true }), 3)
       ship.add(active)
       first = true
       reset()
