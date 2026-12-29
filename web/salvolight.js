@@ -90,12 +90,12 @@ export function tracer() {
           diffuse=.7;
         } else if(type<3.5) {
           // A prism holds an unbroken fine core after the leading edge.
-          drive=guide*(.79+.13*cos(along*11.-tick*20.))*(1.-smoothstep(.32,.64,time));
+          drive=guide*(.79+.13*cos(along*11.-tick*20.))*(1.-smoothstep(.269,.564,time));
           drive+=head*.59;
           float crest=peak((fract(along*1.25-tick*3.1)-.5)*5.);
           float swell=exp(-along*6.8)+.73*exp((along-1.)*8.4);
           gauge=.056+.039*crest+.061*swell;
-          hot=1.41+1.62*swell+.53*crest;
+          hot=1.261+1.365*swell+.37*crest;
           diffuse=.46+.34*swell;
         } else if(type<4.5){
           // Kinetic sliver. Only the orange ablation trail persists.
@@ -141,7 +141,7 @@ export function setTracer(mesh, a, b, tint, age, mode, pixels, calm, calibre = 0
   u.hush.value = +!!calm
   u.transit.value = contactDelay(mode === 3 ? 'prism' : mode === 4 ? 'shard' : 'pulse')
   const aperture = calm ? 0 : T.MathUtils.clamp((calibre - 4) / 9, 0, 1)
-  const broad = mode === 3 ? 1.28 + 1.17 * aperture : mode === 4 ? 0.85 : mode === 0 ? 1 : 0.72
+  const broad = mode === 3 ? 1.13 + 0.931 * aperture : mode === 4 ? 0.85 : mode === 0 ? 1 : 0.72
   u.width.value = (2 * broad * T.MathUtils.clamp(0.009 * pixels, 6, 17)) / pixels
 }
 

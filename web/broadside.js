@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { warheads } from './warheads.js'
+import { missileStream } from './missilestream.js'
 import { engineWash } from './exhaustarc.js'
 import { flashBank } from './battlelight.js'
 
@@ -6,7 +8,7 @@ import { flashBank } from './battlelight.js'
 // These are optical components of reported shots. They never acquire a
 // target, count a new hit, or alter the strike point on the original hull.
 const quad = new T.PlaneGeometry(2, 2)
-function layer(scene, name, count, vertexShader, fragmentShader, shape = quad) {
+function layer(scene, name, count, vertexShader, fragmentShader, shape = quad, materials) {
   const geo = new T.InstancedBufferGeometry()
   geo.setIndex(shape.index)
   geo.setAttribute('position', shape.attributes.position)
@@ -28,6 +30,7 @@ function layer(scene, name, count, vertexShader, fragmentShader, shape = quad) {
       blending: T.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
+      ...materials,
     }),
   )
   mesh.name = name
@@ -132,44 +135,6 @@ const trailPixel = `
   }
 `
 
-// The film follows the public launch fix and current target, including
-// for a pilot joining after launch. Spread the five discharges over a fan.
-// Both the hot head and the evaporating trail use the same parabola.
-const arcVertex = `
-  varying vec2 st;
-  varying vec4 plume;
-  void main() {
-    float u=position.x*.5+.5;
-    float phase=origin.w;
-    float t=max(0.,phase-(1.-u)*.465);
-    vec3 p=mix(origin.xyz,tip.xyz,t)+curve.xyz*4.*t*(1.-t);
-    vec3 tangent=tip.xyz-origin.xyz+curve.xyz*4.*(1.-2.*t);
-    vec3 at=(viewMatrix*vec4(p,1.)).xyz;
-    vec3 side=cross(mat3(viewMatrix)*tangent,-at);
-    side*=inversesqrt(max(.000001,dot(side,side)));
-    float width=mix(.003,.019,(1.-u)*(1.-u))+.003*smoothstep(.91,1.,u);
-    at+=side*position.y*clamp(-at.z*width/projectionMatrix[1][1],.00002,.28);
-    st=vec2(u,position.y);
-    plume=vec4(flux.rgb,flux.a*smoothstep(0.,.018,t));
-    gl_Position=projectionMatrix*vec4(at,1.);
-  }
-`
-const arcPixel = `
-  varying vec2 st;
-  varying vec4 plume;
-  void main() {
-    float cold=1.-clamp(st.x,0.,1.);
-    float d=st.y+.15*cold*sin(cold*69.+.56*sin(cold*126.));
-    float pressure=.77+.17*sin(cold*137.+sin(cold*71.)*2.);
-    float wake=exp2(-7.*d*d)*pressure;
-    float flare=exp2(-17.*d*d-cold*44.);
-    float pencil=exp2(-61.*d*d-cold*5.);
-    vec3 ions=mix(vec3(.41,.52,.62),plume.rgb,exp2(-8.*cold));
-    vec3 color=ions*(wake*.69+pencil*1.4)+vec3(1.,.94,.82)*flare*2.;
-    gl_FragColor=vec4(color,plume.w*(1.-cold)*(1.-cold));
-  }
-`
-
 // Only the heavy prism batteries have a wide exit plume.
 // The first few kilometres of the optical path pass through a pair of
 // collapsing shock cells. Sweep real cross-sections around the firing
@@ -217,7 +182,53 @@ const throatPixel = `
   }
 `
 
-const arc = new T.Vector3()
+// A charge packet has a hot bow, a pair of induction collars and a
+// rapidly cooling wake. Render only the short occupied part of the line.
+const chargeVertex = `
+  varying vec2 uvBeam;
+  varying vec4 pulse;
+  varying float polarity;
+  void main(){
+    vec3 a=(viewMatrix*vec4(origin.xyz,1.)).xyz;
+    vec3 b=(viewMatrix*vec4(tip.xyz,1.)).xyz;
+    vec3 lateral=cross(b-a,-a);
+    lateral*=inversesqrt(max(1.e-15,dot(lateral,lateral)));
+    float u=.5+.5*position.x;
+    vec3 p=mix(a,b,u);
+    float s=clamp(-p.z*origin.w/projectionMatrix[1][1],.00008,.137);
+    p+=lateral*position.y*s;
+    uvBeam=vec2(u,position.y);
+    polarity=tip.w;
+    pulse=vec4(flux.rgb,flux.a*smoothstep(.012,.22,-p.z));
+    gl_Position=projectionMatrix*vec4(p,1.);
+  }
+`
+const chargePixel = `
+  varying vec2 uvBeam;
+  varying vec4 pulse;
+  varying float polarity;
+  float curve(float v){return exp2(-v*v);}
+  void main(){
+    float u=uvBeam.x,v=abs(uvBeam.y);
+    float aa=clamp(fwidth(uvBeam.y)*.43,.021,.34);
+    float spread=clamp(fwidth(uvBeam.x),.008,.214);
+    float d=1.-u;
+    float gas=smoothstep(.0,.84,u);
+    float head=curve((d-.13)/(.095+spread));
+    float tail=curve(v/(.087+aa))*gas;
+    float bow=curve(length(vec2((d-.16)*3.21,v))/(.324+aa));
+    float rim=.21+.119*polarity;
+    float lens=length(vec2(v,(u-.52)*4.38));
+    float throat=length(vec2(v,(u-.24)*4.52));
+    float collar=curve((lens-rim)/(.045+aa))+.7*curve((throat-rim*.74)/(.031+aa));
+    collar*=1.-smoothstep(.02,.122,spread);
+    float cov=gas*(.35+1.68*head)*curve(v/(.32+.087*polarity));
+    vec3 col=pulse.rgb*(cov+1.49*bow+.72*tail+.63*collar);
+    col+=mix(vec3(1.),pulse.rgb,.18)*(.59*bow+.48*head+.92)*tail*.128/(.074+aa);
+    gl_FragColor=vec4(col,pulse.w*smoothstep(0.,.082,d)*(1.-smoothstep(.68,.98,v)));
+  }
+`
+
 const axis = new T.Vector3(),
   ortho = new T.Vector3(),
   transverse = new T.Vector3()
@@ -245,10 +256,15 @@ export function broadside(scene) {
   const wash = engineWash(layer.bind(null, scene))
   const stars = layer(scene, 'Ordnance glare', 184, starVertex, starPixel)
   const trails = layer(scene, 'Incandescent fragments', 2688, trailVertex, trailPixel)
-  const smoke = layer(scene, 'Torpedo exhaust', 80, arcVertex, arcPixel, new T.PlaneGeometry(2, 2, 32, 1))
+  const charges = layer(scene, 'Pulse train', 256, chargeVertex, chargePixel)
+  const missiles = missileStream(scene)
+  const impact = warheads(layer.bind(null, scene), sample)
   const throat = layer(scene, 'Prism vent', 12, throatVertex, throatPixel, new T.PlaneGeometry(2, 2, 56, 44))
-  let activity = 0
-  function start(cam) {
+  let activity = 0,
+    eye
+  function start(cam, now = 0, sector) {
+    missiles.begin(cam, now, sector)
+    eye = cam?.position
     bank.start(cam)
     activity = 0
   }
@@ -272,7 +288,7 @@ export function broadside(scene) {
       flare(start, radius, hue, burn * 1.42)
       bank.lamp(start, axis, tint, radius * 1.67, burn * 4.3)
     }
-    if (age > (laser ? 0.58 : transit)) return
+    if (!(transit > 0) || age > (laser ? 0.58 : transit)) return
     activity++
     if (laser) {
       const reach = span * Math.min(1, age / transit)
@@ -295,26 +311,30 @@ export function broadside(scene) {
       }
       return
     }
+    // A short, staggered train of pulse rounds. Fragmentation batteries
+    // instead disperse in a wider fan and converge on the same contact.
     const part = age / transit
-    a.lerpVectors(start, end, part)
-    flare(a, radius * 0.33, hue, strength * 0.81, 0.019)
-    if (length < 0.08) return
     axes(axis)
-    const drift = Math.min(span * 0.026, (0.12 + size * 0.49) * (steel ? 0.81 : 1.14))
-    const group = steel ? 5 : 3
+    const group = length < 0.08 ? 1 : steel ? 7 : 3
+    const drift = Math.min(span * (steel ? 0.064 : 0.013), (0.14 + size * 0.55) * (steel ? 1.42 : 0.44))
+    const opening = sample(fx.seq * 37) * 6.283
     for (let i = 0; i < group; i++) {
-      const seed = fx.seq * 57 + i * 7
-      const theta = sample(seed) * 6.2831853
-      const lateral = (0.27 + 0.73 * sample(seed + 1)) * drift
-      const head = part - (1 - part) * sample(seed + 2) * 0.45
+      const seed = (fx.seq % 65521) * 57 + i * 7
+      const theta = opening + (steel ? i * 2.4 + sample(seed) * 0.43 : i * 2.094)
+      const lateral = (0.37 + 0.63 * sample(seed + 1)) * drift
+      const head = part - (1 - part) * (steel ? 0.38 * sample(seed + 2) : i * 0.268)
       if (head <= 0) continue
-      const tail = Math.max(0, head - (0.086 + sample(seed + 3) * 0.148))
+      const tail = Math.max(0, head - (steel ? 0.048 + 0.051 * sample(seed + 3) : 0.117))
       ray.copy(ortho).multiplyScalar(Math.sin(theta)).addScaledVector(transverse, Math.cos(theta))
       a.lerpVectors(start, end, tail).addScaledVector(ray, 4 * tail * (1 - tail) * lateral)
       b.lerpVectors(start, end, head).addScaledVector(ray, 4 * head * (1 - head) * lateral)
-      trails.add(a, steel ? 0.0037 : 0.0052, b, 0.46, hue, strength * 1.7)
+      if (steel) trails.add(a, 0.00397, b, 0.24, hue, strength * 2.43)
+      else charges.add(a, 0.0123, b, i % 2, hue, strength * 2.11)
+      if (!i || !steel)
+        flare(b, radius * (steel ? 0.18 : 0.226), hue, strength * (steel ? 0.59 : 0.98), 0.016)
     }
   }
+
   function hit(fx, p, n, length, tint, t, skin) {
     if (t < 0 || t > 0.655) return
     const warhead = fx.effect === 'tide'
@@ -322,18 +342,20 @@ export function broadside(scene) {
     const extent = 0.074 + 0.36 * Math.sqrt(Math.min(16, length)) + 0.079 * force
     const flash = force * (0.69 + 0.81 * Math.exp(-12 * t)) * Math.exp(-5.2 * t)
     const metal = !skin || fx.parts?.[1] || fx.parts?.[2]
-    const light = metal ? 0xff852b : tint
+    const light = metal ? 0xff852b : warhead ? 0x63cbff : tint
     hue.setHex(light)
-    flare(p, extent * (1.31 + 1.32 * t), hue, flash * (metal ? 1.32 : 0.92))
+    flare(p, extent * (1.31 + 1.32 * t), hue, flash * (metal ? 0.79 : warhead ? 0.42 : 0.86))
     bank.lamp(p, n, light, extent * 2.5, 6.7 * flash)
     activity += Math.max(0, 1 - 1.62 * t)
     // Hot secondary spray moves in the hemisphere outside the struck
     // plate. A pure shield contact scatters a shorter fan of cold ions.
     axis.copy(n)
     if (axis.lengthSq() < 0.01) return
+    axis.normalize()
     axes(axis)
+    impact.strike(fx, p, axis, ortho, transverse, extent, t, skin, force)
     const scale = (metal ? 1.39 : 0.9) * extent * Math.min(1.43, force)
-    const count = (metal ? 38 : 21) + (warhead ? 33 : 0)
+    const count = metal ? (warhead ? 38 : fx.effect === 'shard' ? 31 : 12) : warhead ? 16 : 7
     for (let i = 0; i < count; i++) {
       const seed = (fx.seq % 65521) * 931 + i * 11
       const life = (0.23 + 0.63 * sample(seed)) * (metal ? 1 : 0.74)
@@ -365,18 +387,19 @@ export function broadside(scene) {
     axis.subVectors(end, start).multiplyScalar(1 / span)
     axes(axis)
     const offset = sample(signal.seq * 71)
-    const angle = 3.1 * (offset - 0.5) + (signal.start % 2 ? Math.PI : 0)
-    const height = Math.min(span * 0.238, 7.6) * (0.34 + 0.66 * sample(signal.seq * 17))
-    arc.copy(ortho).multiplyScalar(Math.sin(angle)).addScaledVector(transverse, Math.cos(angle))
-    // Conventional launchers keep their exact public vertical arc.
-    // Only exercise racks have a divergent lateral spread.
-    if (rise == null) arc.multiplyScalar(height)
-    else arc.set(0, rise, 0)
-    head.lerpVectors(start, end, phase).addScaledVector(arc, 4 * phase * (1 - phase))
-    const tint = friendly ? 0x59cfff : 0xff7f28
+    const height = rise ?? Math.min(span * 0.206, 8.89)
+    if (!missiles.fly(signal, start, end, ortho, transverse, height, phase, friendly, rise == null, head, a))
+      return
+    const tint = friendly ? 0x7cd9ff : 0xff993c
     hue.setHex(tint)
-    smoke.add(start, phase, end, 0, hue, 0.88, arc)
-    flare(head, 0.35 + 0.11 * offset, hue, 1.14 + 0.22 * offset, 0.019)
+    const far = T.MathUtils.smoothstep(eye?.distanceTo(a) ?? 11, 0.43, 4.12)
+    flare(
+      a,
+      (0.033 + 0.174 * far) * (1 + 0.29 * offset),
+      hue,
+      (0.125 + 1.28 * far) * (1 + 0.21 * offset),
+      0.015,
+    )
     bank.lamp(head, null, tint, 1.06, 2.4)
     if (phase < 0.128) {
       const charge = 1.5 * (1 - phase / 0.128)
@@ -419,10 +442,12 @@ export function broadside(scene) {
       }
     }
     stars.flush()
+    charges.flush()
     trails.flush()
     throat.flush()
-    smoke.flush()
+    missiles.finish()
+    impact.finish()
     bank.finish(t, activity)
   }
-  return { start, fire, hit, rocket, torpedo, finish }
+  return { start, fire, hit, rocket, torpedo, finish, cameraPass: missiles.cameraPass }
 }

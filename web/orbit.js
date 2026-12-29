@@ -437,7 +437,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const fleetView = fleetCamera(canvas, reduced, (future, h) => {
     resolveDetails(actors, future, h, follow, canvas.dataset.lead, false, true)
-  })
+  }, drawPulses.cameraPass)
   const engagement = engagementView(canvas, reduced, (mode) => {
     if (inside || lastAction === 'cross') return false
     reel.set(false)

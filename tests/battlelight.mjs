@@ -100,7 +100,7 @@ await game(
       const contact = new T.Vector3(1.28, 0.55, -10)
       const normal = new T.Vector3(-1, 0, 0)
       for (let round = 0; round < 2; round++) {
-        guns.start(camera)
+        guns.start(camera, 10 + round, 'first')
         for (let i = 1; i <= 750; i++) {
           const fx = { seq: i, amount: 139, effect: 'shard', start: i % 7 }
           guns.fire(fx, start, contact, 1.4, 0xeeb467, 0.11, 0.25)
@@ -109,11 +109,27 @@ await game(
         }
         guns.finish(10 + round)
         const lit = fleet.children.filter((c) => c.visible)
-        check(lit.length === 3 && incidentLight(fleet) > 0, 'missing light')
+        check(lit.length === 5 && incidentLight(fleet) > 0, 'missing light')
         check(fleet.children.length === lit.length, 'unused or duplicate salvo layer')
-        for (const { geometry: g } of lit) {
+        for (const { name, geometry: g, count, instanceMatrix } of lit) {
+          if (name === 'Rocket bodies') {
+            check(
+              count === 80 && instanceMatrix.count === count && instanceMatrix.array.every(Number.isFinite),
+              'round pool',
+            )
+            continue
+          }
+          if (name === 'Torpedo exhaust') {
+            const trail = g.attributes.position.data
+            check(g.drawRange.count === 80 * 36 * 6 && g.drawRange.count <= g.index.count, 'trail bounds')
+            check(trail.array.every(Number.isFinite), 'bad motor path')
+            continue
+          }
           const a = g.attributes.origin.data
-          check(a.count === g.instanceCount && a.array.every(Number.isFinite), 'bad draw bounds')
+          check(
+            a.count >= g.instanceCount && g.instanceCount > 0 && a.array.every(Number.isFinite),
+            'bad draw bounds',
+          )
         }
       }
       for (const [length, age, visible] of [
@@ -145,7 +161,7 @@ await game(
       }
       guns.start(null)
       guns.finish(14)
-      check(fleet.children.length === 4, 'unexpected idle layer after ceasefire')
+      check(fleet.children.length === 6, 'unexpected idle layer after ceasefire')
       check(incidentLight(fleet) === 0 && fleet.children.every((c) => !c.visible), 'retained light')
       // Simultaneous losses at the same coordinates. A piece of material
       // must only linger with its own public wreck contact.
@@ -183,7 +199,8 @@ await game(
       }
       for (const hit of state.ruptures) hit.ignite += 0.24
       breakup.snapshot(state, actors, null, null, false)
-      let releases = 0, coasting = 0
+      let releases = 0,
+        coasting = 0
       const retire = (obj) => {
         deck.remove(obj)
         releases++
@@ -196,7 +213,10 @@ await game(
       }
       breakup.draw(state, camera, t + 0.2, h, false)
       check(
-        !shells().length && !canvas.dataset.rupture && !releases && coasting === 2 &&
+        !shells().length &&
+          !canvas.dataset.rupture &&
+          !releases &&
+          coasting === 2 &&
           [...actors.values()].every(({ obj }) => obj.parent === deck && obj.position.z === -8),
         'premature change to burning plates',
       )
@@ -231,9 +251,16 @@ await game(
       check(freed === 2 && releases === 2, 'double release')
       // Leaving the grid between the receipt and the flash also
       // returns the held hull, even if no more frames are drawn.
-      state.ruptures = [{
-        victim: 's1', model: 2, type: 'ship', start: t + 7, ignite: t + 7.3, center: [0, 0, -9],
-      }]
+      state.ruptures = [
+        {
+          victim: 's1',
+          model: 2,
+          type: 'ship',
+          start: t + 7,
+          ignite: t + 7.3,
+          center: [0, 0, -9],
+        },
+      ]
       breakup.snapshot(state, actors, null, null, false)
       check(breakup.coast(actors.get('s1'), t + 7, retire), 'second approach')
       breakup.clear()

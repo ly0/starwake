@@ -93,7 +93,7 @@ function originOf(shot, pose, q, actors, w, h) {
 function runAlongside(pose, size, attitude, clock, aspect) {
   const bow = attitude.y
   const theta = bow + 0.76 + 0.41 * Math.sin(clock * 0.34)
-  const distance = size * (1.34 + 0.10 * Math.cos(clock * 0.39))
+  const distance = size * (1.34 + 0.1 * Math.cos(clock * 0.39))
   const rise = size * (0.3 + 0.14 * Math.sin(clock * 0.49))
   const lead = size * Math.min(0.19, aspect * 0.19)
   pose[0] = -distance * Math.cos(theta)
@@ -106,8 +106,33 @@ function runAlongside(pose, size, attitude, clock, aspect) {
   pose[7] = 0.086 * Math.sin(0.33 * clock)
 }
 
+// Pass to one side of the actual first heavy salvo. The camera runs
+// astern, then brakes outside the target's formation. A missed launch,
+// late entry, missing solution or reduced motion keeps the wide shot.
+function crossfire(clock, pass, pose, centre, eye, nose) {
+  const dt = clock - 14.5
+  const brake = Math.max(0, dt - 2.09)
+  const forward = Math.min(dt, 2.09) + 1.095 * (1 - Math.exp(-brake / 1.095))
+  const slow = Math.min(1, brake / 2.19)
+  const run = 14.5 + forward
+  const part = Math.min(1, Math.max(0, (dt - 0.42) / 2.38))
+  const slip = part * part * (3 - 2 * part)
+  pass(eye, run - 1 / 60 - slip * 0.151)
+  pass(nose, run + 0.088 + slip * 0.21 + slow * 0.731)
+  pose[0] = eye.x - centre[0] - 0.183 - slip * 2.26
+  pose[1] = -eye.z - centre[1] - 0.195 - slip * (0.96 + 0.93 * Math.cos(dt * 0.82))
+  pose[2] = eye.y - centre[2] - 0.09 + slip * (0.895 + 0.709 * Math.sin(dt * 1.14))
+  pose[3] = nose.x - centre[0] + 0.09 + 1.58 * slip
+  pose[4] = -nose.z - centre[1] + 0.016
+  pose[5] = nose.y - centre[2] + 0.492 + slip * 0.36
+  pose[6] = 51 - 9 * slow
+  pose[7] = 0.094 * Math.sin(dt - 1.27)
+}
 
-export function fleetCamera(canvas, reduced, prime) {
+export function fleetCamera(canvas, reduced, prime, cameraPass) {
+  const eye = new Vector3(),
+    nose = new Vector3()
+  let pass
   let nextPrime = 0,
     future
   const target = new Vector3()
@@ -127,7 +152,14 @@ export function fleetCamera(canvas, reduced, prime) {
   return (s, actors, ship, aim, w, h, t, available, adjusted, cx, cy) => {
     const q = s.scene?.armada
     if (!q?.result) final = null
-    if (!q || !available || adjusted || s.self?.docked || s.self?.action === 'slip' || s.self?.action === 'cross') {
+    if (
+      !q ||
+      !available ||
+      adjusted ||
+      s.self?.docked ||
+      s.self?.action === 'slip' ||
+      s.self?.action === 'cross'
+    ) {
       if (s.followEscort) s.followEscort = false
       mark('')
       last = 0
@@ -219,6 +251,10 @@ export function fleetCamera(canvas, reduced, prime) {
     const shot = shots[i],
       from = i ? shots[i - 1][0] : 0
     travel(shot, clamp((clock - from) / (shot[0] - from), 0, 1), pose)
+    if (i === 3 && w > h && cameraPass) {
+      if (tag !== 'shot-4') pass = cameraPass(q.centre, clock, t)
+      if (pass) crossfire(clock, pass, pose, q.centre, eye, nose)
+    } else pass = null
     const origin = originOf(shot, pose, q, actors, w, h)
     if (!origin) {
       mark('wide')

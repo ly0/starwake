@@ -137,7 +137,7 @@ export function pulses(scene, prepare, canvas) {
     mesh.visible = true
     return mesh
   }
-  return (s, actors, ship, t, active, mountPixels, camera) => {
+  const draw = (s, actors, ship, t, active, mountPixels, camera) => {
     let i = 0,
       j = 0
     let k = 0,
@@ -181,7 +181,8 @@ export function pulses(scene, prepare, canvas) {
     const skinSize = (id) => (model(id) >= 0 ? length(id) : 2 * radius(id))
     const calm = quiet.matches || s.saver
     const lit = camera && !calm && !s.tactical && !self?.docked
-    guns.start(lit ? camera : null)
+    const sector = s.scene?.sector
+    guns.start(lit ? camera : null, t, sector && sector.id + '/' + sector.orbit)
     echo.start()
     mounts.draw(s, ship, lookup, t, calm, active, null, mountPixels)
     support.start()
@@ -292,8 +293,8 @@ export function pulses(scene, prepare, canvas) {
       const wing = actors.get(b.source)?.prior
       const lineTint = wing?.livery === 73 && (b.effect === 'pulse' || b.effect === 'shard' || prism)
         ? wing.kind === 'guard'
-          ? prism ? 0x29baff : b.effect === 'shard' ? 0x67faff : 0x419eff
-          : prism ? 0xff4321 : b.effect === 'shard' ? 0xff9a38 : 0xff4a20
+          ? prism ? 0x29baff : b.effect === 'shard' ? 0x67ffcf : 0x728dff
+          : prism ? 0xff4321 : b.effect === 'shard' ? 0xffb037 : 0xff4c54
         : null
       const tint = lineTint ?? (b.ring ? pulseColour(item(s,b.ring)) : linked
         ? supply
@@ -332,7 +333,7 @@ export function pulses(scene, prepare, canvas) {
         }
         for (const tip of tips) {
           source.copy(tip)
-          if (lit && (prism || b.effect === 'pulse' || b.effect === 'shard'))
+          if (lit && !missed && (prism || b.effect === 'pulse' || b.effect === 'shard'))
             guns.fire(b, source, end, length(b.source), tint, age, delay)
           if (missed) {
             if (target && passBy(source, end, radius(b.victim), b.seq, pos))
@@ -340,7 +341,8 @@ export function pulses(scene, prepare, canvas) {
           } else if (prism) line(source, end, tint, age, 3, lit ? length(b.source) : 0)
           else if (jam || b.effect === 'echo') {
             for (let i = 0; i < 3; i++) if (age >= 0.091 * i) line(source, end, tint, age - 0.091 * i, 5)
-          } else line(source, end, tint, age, b.effect === 'shard' ? 4 : 0)
+          } else if (!lit || (b.effect !== 'pulse' && b.effect !== 'shard'))
+            line(source, end, tint, age, b.effect === 'shard' ? 4 : 0)
           if (!linked && age < (prism ? 0.6 : 0.158))
             spark(
               source,
@@ -351,22 +353,24 @@ export function pulses(scene, prepare, canvas) {
         }
       }
       if (age >= delay && (spentMetal || skin)) {
+        const surge = lit && skin && b.effect === 'tide'
         const elapsed = age - delay
         if (lit && !linked && !protectedHull && !missed && (spentShield || spentMetal))
           guns.hit(b, end, skin || !target ? dir : normal, length(b.victim), tint, elapsed, skin)
         if (!linked && !protectedHull)
           spark(
             end,
-            skin ? tint : 0xff9e56,
-            0.84 * Math.exp(-elapsed * 7),
+            surge ? 0xbdeaff : skin ? tint : 0xff9e56,
+            (lit ? 0.36 : 0.84) * Math.exp(-elapsed * 7),
             b.effect === 'tide' ? 1.45 : 0.69,
           )
         if (target && skin && elapsed < 0.65)
           lightShield(
             b.victim,
             elapsed,
-            (jam ? 1.48 : 1.18) * (1 - elapsed * 0.5),
-            supply ? pigments.supply : linked ? 0x61ffe5 : b.victim === s.id ? 0x5dbbff : tint,
+            (surge ? 0.783 : jam ? 1.48 : 1.18) * (1 - elapsed * 0.5),
+            surge ? 0x399dff : supply ? pigments.supply : linked ?
+              0x61ffe5 : b.victim === s.id ? 0x5dbbff : tint,
           )
         if (spentMetal && target) {
           if (skin && elapsed < 0.155 && !linked) {
@@ -390,8 +394,8 @@ export function pulses(scene, prepare, canvas) {
           [tx, ty, tz] = trace.tail
         pos.set(x, z, -y)
         source.set(tx, tz, -ty)
-        if (source.distanceToSquared(pos) > 0.000001) line(source, pos, pigments.tide, t, 2)
         if (lit) guns.rocket(pos, source)
+        else if (source.distanceToSquared(pos) > 0.000001) line(source, pos, pigments.tide, t, 2)
         spark(pos, pigments.tide, 1.06)
         // Explicit launch flash, separate from the server's moving pulse.
         const launch = (s.scene.frame - signal.start) * 0.2 + Math.max(0, t - s.received)
@@ -481,6 +485,8 @@ export function pulses(scene, prepare, canvas) {
     guns.finish(t, lit ? s.ruptures : null, lit && s.features?.wakes ? actors : null)
     support.finish()
   }
+  draw.cameraPass = guns.cameraPass
+  return draw
 }
 
 export function ingest(state, scene, changed, previous) {
