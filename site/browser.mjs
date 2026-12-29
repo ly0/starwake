@@ -219,7 +219,7 @@ try{
   assert(await page.locator('video').evaluate(v=>v.paused&&v.preload==='none'))
   const edition=async name=>{
     const links=page.locator('.battle-editions a')
-    assert.equal(await links.count(),2)
+    assert.equal(await links.count(),3)
     assert(await links.evaluateAll(rows=>rows.every(a=>a.getBoundingClientRect().right<=innerWidth)))
     await page.locator(`.battle-editions a[href$="/films/${name}/"]`).click()
   }
@@ -237,10 +237,16 @@ try{
   await page.evaluate(()=>{location.hash='t=34.3'})
   await page.waitForSelector('.fly-worlds [data-jump="34.3"][aria-pressed=true]')
   assert(await page.locator('video').evaluate(v=>v.paused&&v.preload==='none'&&v.networkState!==2))
+  await edition('armada-5128-pursuit')
+  await page.waitForURL(new URL('films/armada-5128-pursuit/',base).href)
+  assert.equal(await chapters.count(),6)
+  await page.evaluate(()=>{location.hash='t=62'})
+  await page.waitForSelector('.fly-worlds [data-jump="62"][aria-pressed=true]')
+  assert(await page.locator('video').evaluate(v=>v.paused&&v.preload==='none'&&v.networkState!==2))
   await edition('armada-512')
   await page.waitForURL(new URL('films/armada-512/',base).href)
   assert.equal(await chapters.count(),6)
-  console.log('Three battle recordings, chapter links and opt-in 4K OK')
+  console.log('Four battle recordings, chapter links and opt-in 4K OK')
   const clip=Object.values(clips).sort((a,b)=>a.bytes-b.bytes)[0]
   await open('films/'+clip.file.slice(0,-4)+'/#t=1')
   const button=page.locator('.poster-play')

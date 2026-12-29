@@ -181,8 +181,27 @@ await game(
           size: 2,
         })
       }
+      for (const hit of state.ruptures) hit.ignite += 0.24
       breakup.snapshot(state, actors, null, null, false)
+      let releases = 0, coasting = 0
+      const retire = (obj) => {
+        deck.remove(obj)
+        releases++
+      }
+      for (const actor of actors.values()) {
+        deck.add(actor.obj)
+        actor.obj.userData.solid.userData.coast = () => coasting++
+        check(!breakup.coast({ ...actor }, t, retire), 'different contact took over the hull')
+        check(breakup.coast(actor, t, retire), 'hull disappeared before impact')
+      }
+      breakup.draw(state, camera, t + 0.2, h, false)
+      check(
+        !shells().length && !canvas.dataset.rupture && !releases && coasting === 2 &&
+          [...actors.values()].every(({ obj }) => obj.parent === deck && obj.position.z === -8),
+        'premature change to burning plates',
+      )
       breakup.draw(state, camera, t + 0.4, h, false)
+      check(releases === 2, 'intact hull overlaps the blast')
       function shells() {
         const list = []
         deck.traverseVisible((m) => {
@@ -209,7 +228,17 @@ await game(
       breakup.draw(state, camera, t + 6, h, false)
       check(!shells().length && freed === 2, 'other orbit kept fragments')
       breakup.clear()
-      check(freed === 2, 'double release')
+      check(freed === 2 && releases === 2, 'double release')
+      // Leaving the grid between the receipt and the flash also
+      // returns the held hull, even if no more frames are drawn.
+      state.ruptures = [{
+        victim: 's1', model: 2, type: 'ship', start: t + 7, ignite: t + 7.3, center: [0, 0, -9],
+      }]
+      breakup.snapshot(state, actors, null, null, false)
+      check(breakup.coast(actors.get('s1'), t + 7, retire), 'second approach')
+      breakup.clear()
+      breakup.clear()
+      check(releases === 3, 'held hull leaked after grid change')
       return samples
     })
     assert.deepEqual(errors, [])

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { fracture } from './fracture.js'
-import { createVessel } from './traffic.js'
+import { derelict } from './derelict.js'
 
 const tau = 2 * Math.PI
 const rigging = new T.BoxGeometry(1, 1, 1)
@@ -83,44 +83,17 @@ function make(kind) {
       if (tower) block(0xb6afa5, [0.32 * side, 0, 0], [0.072, 1.25, 0.071])
     }
     block(color, [0, 0, 0], [0.175, 0.37, 0.175], null, true)
-  } else {
-    // Torn-apart ribs and two ruptured propellant chambers.
-    for (let j = 0; j < 74; j++) {
-      const a = j * 47.33,
-        b = j * 7.059,
-        r = (j % 16) * 0.027
-      block(
-        j % 6 ? 0x5b5757 : 0xabbac1,
-        [0.57 * Math.sin(a) + r, 0.8 * r * Math.cos(a), r * Math.cos(b)],
-        [0.133 + 0.073 * Math.cos(b), 0.073, 0.135 + 0.05 * Math.sin(b)],
-        [b, a, a * 0.3],
-      )
-      if (j % 8 === 0)
-        block(
-          0xff7734,
-          [Math.sin(a) * 0.61, r * 0.86 * Math.cos(a), r * Math.cos(b)],
-          [0.044, 0.033, 0.048],
-          null,
-          true,
-        )
-    }
-    const fragment = createVessel('pirate')
-    fragment.rotation.z = 0.62
-    fragment.scale.setScalar(0.85)
-    o.add(fragment)
   }
   o.add(pack(parts))
   return o
 }
-export function anomaly(kind) {
+export function anomaly(kind, id = '') {
+  if (kind === 'wreck') return derelict(id)
   if (kind === 'breach') return fracture()
   if (!assets.has(kind)) assets.set(kind, make(kind))
   const g = assets.get(kind).clone()
   g.userData.animate = (t) => {
-    if (kind === 'wreck') {
-      g.rotation.z = t * 0.21
-      g.rotation.x = t * 0.112
-    } else g.rotation.y = t * 0.32
+    g.rotation.y = t * 0.32
   }
   g.userData.release = () => {
     g.traverse((p) => {

@@ -193,7 +193,7 @@ export function landing(films){
     ['装配图鉴','装好第一件装备','从技能门槛到槽位选择','stowage',href('docs/fitting-139.html')],
     ['深空探索','穿过虫洞以后','探针、信号与返程航标','field-145-plates-back',guide('field-145')]
   ]
-  const spotlight=films.find(v=>v.file===bridgeCut)
+  const spotlight=films.find(v=>v.file===pursuit)
   const content=`<section class="hero"><img src="${href('docs/armada-512/capital.avif')}" alt="" width="2160" height="1215" fetchpriority="high">
   <div class="wrap hero-stage"><div class="intro">
   <div class="version"><i></i> STARWAKE　/　v${edition}</div>
@@ -236,7 +236,8 @@ export function atlas(){
 const joined='armada-512.mp4'
 const observed='armada-5122-watch-4k.mp4'
 const bridgeCut='armada-5124-bridge.mp4'
-const battleNames=new Map([[bridgeCut,'舰桥短片 · 45 秒'],[joined,'参战 · 1440p'],[observed,'观战 · 4K']])
+const pursuit='armada-5128-pursuit.mp4'
+const battleNames=new Map([[pursuit,'穿阵 · 1080p'],[bridgeCut,'舰桥短片 · 45 秒'],[joined,'参战 · 1440p'],[observed,'观战 · 4K']])
 const battles=[...battleNames.keys()]
 export function movieData(){
   const data=Object.entries(clips).map(([file,clip])=>{
@@ -310,7 +311,14 @@ function industrialFlight(){
 
 function fleetBattle(file){
   const watch=file===observed
-  const cuts=file===bridgeCut?[
+  const cuts=file===pursuit?[
+    [0, '伴飞', 'run-start', '贴近金阶级巡洋舰'],
+    [8, '转向', 'run-bow', '从星港前转向'],
+    [15.5, '交火', 'run-cross', '穿过两军交叉火力'],
+    [42, '护盾', 'run-screen', '炮光照亮护盾'],
+    [62, '擦身', 'run-breach', '从友舰的金色护盾下掠过'],
+    [79, '解体', 'run-dust', '目击巡洋舰解体']
+  ]:file===bridgeCut?[
     [0, '交火', 'helm-approach', '晨昏线交火'],
     [3.2, '舰桥', 'helm-crossfire', '恒火级舰桥'],
     [11.2, '穿阵', 'helm-screen', '巡洋舰穿阵'],
@@ -360,7 +368,7 @@ export function player(v,films,links){
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':v.file===bridgeCut?'　·　'+(v.bytes/1e6).toFixed(1)+' MB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':(v.file===bridgeCut||v.file===pursuit)?'　·　'+(v.bytes/1e6).toFixed(1)+' MB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
     <div class="player-frame">
     <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>

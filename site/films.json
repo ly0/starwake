@@ -102,6 +102,16 @@
    "title": "日冕会战 · 恒火级舰桥",
    "w": 1920
   },
+  "docs/armada-5128-pursuit.mp4": {
+   "bytes": 136456813,
+   "duration": 88.4,
+   "file": "armada-5128-pursuit.mp4",
+   "h": 1080,
+   "release": "v0.512.8",
+   "sha256": "e5ce3ba2e04985fefd38d2bd8fef576e7aaa1ab5ec52dab179d4cb06cde4640a",
+   "title": "日冕会战 · 巡洋舰穿阵",
+   "w": 1920
+  },
   "docs/armillary.mp4": {
    "bytes": 17296472,
    "duration": 70.78,

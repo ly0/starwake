@@ -174,7 +174,7 @@ function buildObject(e, catalog, tier) {
       case 'wreck':
       case 'breach':
       case 'relay':
-        art = wovenKey(e) ? seamHull(wovenKey(e), false, true) : anomaly(e.kind)
+        art = wovenKey(e) ? seamHull(wovenKey(e), false, true) : anomaly(e.kind, e.id)
         break
       case 'station':
         art = installScreen(createStation(tier,e.name))
@@ -723,6 +723,14 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         wantRange = Math.max(.29, (2.42 + 1.33 * portrait) * station.obj.scale.x)
       }
     }
+    // View the space between the two moving halves broadside. Limit the
+    // initial zoom to this contact. The pilot can still drag away freely.
+    if (station.obj.userData.solid?.userData.salvage && !axis) {
+      const metal = station.obj.userData.solid
+      wantYaw = -station.obj.rotation.y - metal.rotation.y + Math.PI - 0.64
+      wantPitch = 0.25
+      wantRange = station.obj.scale.x * (2.18 + 1.14 * portrait)
+    }
     if (station.obj.userData.wreck && !axis) {
       wantYaw = -station.obj.rotation.y + .41
       wantPitch = .295
@@ -904,6 +912,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     // A followed subject uses kilometres. The pilot's own orbit
     // uses a 164 m reference length, rescaled in the camera pass.
     const close = watchLane?.mode === 'arm' ? Math.min(.135, watchLane.range * .35) :
+      watched?.obj.userData.solid?.userData.salvage ? Math.min(.135, .86 * watched.obj.scale.x) :
       watched?.model === capsuleModel ? 1.5 * watched.obj.scale.x :
       !watched && vehicle === capsuleModel ? 1.5 * .164 : .135
     wantRange = clamp(wantRange * Math.exp(amount * 0.00175), close, far)
@@ -1231,6 +1240,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
       if (!actor) {
         const { obj, fixed } = exteriorModel(e, s.catalog)
+        if (e.kind === 'wreck') obj.userData.solid.userData.salvage?.(obj, s.ruptures)
         // A remote probe also reveals the neighbouring salvage signals in
         // this frame. Their instanced hull and lamp shaders cost more on
         // first use than the observatory's cloud itself.
@@ -1429,7 +1439,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     for (const [id, a] of actors)
       if (!seen.has(id)) {
         retireFrame(s, t, id, a)
-        release(a.obj)
+        if (!breakup.coast(a, t, release)) release(a.obj)
         actors.delete(id)
       }
   }
@@ -1544,15 +1554,6 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const oreTime = mineralTime(s, t)
     if (m.action !== 'cross') entities(s, t, dt, points, oreTime)
     for (const a of actors.values()) a.obj.visible = m.action !== 'cross'
-    // In the exercise film the breaking ship already represents this
-    // contact. Do not draw a second salvage model through the hull.
-    // The pilot's overview, recovery target and saved wreck are unchanged.
-    if (s.scene?.armada && document.body.classList.contains('cinema')) {
-      for (const b of s.ruptures || []) {
-        const lot = actors.get(b.wreck)
-        if (lot?.kind === 'wreck' && !lot.obj.userData.wreck) lot.obj.visible = false
-      }
-    }
     warningDisk.userData.update(
       s.scene?.rift,
       s.me,

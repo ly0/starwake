@@ -190,6 +190,9 @@ function review(file){
       else if(name==='style')cssLinks(file,value)
     }
   }
+  if(file==='films/armada-5128-pursuit/index.html'){
+    assert.deepEqual(jumps.reverse(),[0,8,15.5,42,62,79],'Cruiser flight chapter timings')
+  }
   if(file==='films/armada-5124-bridge/index.html'){
     assert.deepEqual(jumps.reverse(),[0,3.2,11.2,19.2,25.9,34.3],'Bridge film chapter timings')
   }

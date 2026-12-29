@@ -26,17 +26,26 @@ const stripeColors = [null, 0xffb331, 0x438aff, 0x2de5c4]
 function platePitch(metres) {
   return metres >= 6000 ? 3.8 : metres >= 1900 ? 2.65 : metres >= 780 ? 1.89 : metres >= 310 ? 1.37 : 1
 }
+// Share the cruiser's weathering but keep the cooling uniform local to
+// each salvage lot. Do not populate the fleet cache before its atlas loads.
+function hullMetal(enamel, pitch) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.53, metalness: 0.27 })
+  if (!weather) {
+    m.map = weather = paintwork()
+    plating(m)
+  }
+  m.map = m.bumpMap = weather
+  finish(m, false, enamel, true, pitch)
+  return m
+}
+export function salvagedPanels() {
+  return hullMetal(null, platePitch(388))
+}
 function paint(fit, pitch) {
   const k = fit + '/' + pitch
   if (!skins.has(k)) {
     const enamel = { value: fit ? new T.Color(stripeColors[fit]) : new T.Color(-1, 0, 0) }
-    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.53, metalness: 0.27 })
-    if (!weather) {
-      m.map = weather = paintwork()
-      plating(m)
-    }
-    m.map = m.bumpMap = weather
-    finish(m, false, enamel, true, pitch)
+    const m = hullMetal(enamel, pitch)
     skins.set(k, m)
   }
   return skins.get(k)
@@ -353,6 +362,10 @@ function assemble(id, proxy) {
       u.stream.value = (t * 12.5) % (2 * Math.PI)
       u.pulse.value = 0.77 + 0.18 * u.power.value + 0.041 * Math.sin(t * 29) + 0.017 * Math.cos(47 * t)
     }
+  }
+  controls.coast = (t) => {
+    const u = jet?.material.uniforms
+    if (u) controls.animate(t, u.power.value, u.overdrive.value)
   }
   controls.release = () => {
     if (disposed) return

@@ -351,14 +351,34 @@ export function breakLight(scene, canvas, prepare) {
   // Cooling fragments are decoration around a real, named salvage
   // contact. They cannot outlive it or displace a fresh explosion.
   const cooled = []
+  // The server can retire a ship while its last incoming round is
+  // still in flight. Keep just the rendered hull until contact. Targeting
+  // and selection release the actor immediately, even if its id is reused.
+  function coast(actor, t, release) {
+    for (const [b, part] of debris) {
+      if (part.actor !== actor || t >= b.ignite || part.release) continue
+      lossPosition(actor.obj.position, b)
+      part.release = release
+      return true
+    }
+    return false
+  }
+  function finish(part) {
+    if (part.release) part.release(part.actor.obj)
+    part.actor = part.release = null
+  }
   function drop(b) {
-    debris.get(b)?.geometry?.dispose()
+    const part = debris.get(b)
+    finish(part)
+    part.geometry?.dispose()
     debris.delete(b)
   }
-  function trim(s,t) {
+  function trim(s,t,quiet) {
     cooled.length=0
     for (const [b,part] of debris) {
-      if (s?.ruptures?.includes(b)) continue
+      const active = s?.ruptures?.includes(b)
+      if (part.actor && (!active || quiet || t >= b.ignite)) finish(part)
+      if (active) continue
       if (s && part.linger && part.geometry && t < b.ignite+b.duration*4.2 &&
           s.scene?.sector?.id === part.zone && s.scene?.sector?.orbit === part.orbit &&
           s.entities?.some(e => e.id === b.wreck && e.kind === 'wreck')) {
@@ -392,6 +412,7 @@ export function breakLight(scene, canvas, prepare) {
           if (debris.size>=6 && cooled.length) drop(cooled.shift())
           if (debris.size<6) debris.set(b,{
             mesh, linger: !!b.wreck && b.size>=1.2,
+            actor: b.ignite > b.start && !actor.fixed && source.visible ? actor : null,
             zone:s.scene?.sector?.id, orbit:s.scene?.sector?.orbit,
           })
         }
@@ -411,7 +432,7 @@ export function breakLight(scene, canvas, prepare) {
       if (!quiet && s.scene?.rift?.objective?.marks?.some((m) => m.role === 'node')) first.relay(true)
       prepare(first.root)?.catch?.(() => {})
     }
-    if (debris.size) trim(s,t)
+    if (debris.size) trim(s,t,quiet)
     if (!s.ruptures?.length && !cooled.length) {
       if (debris.size || pool[0]?.root.visible) clear()
       return
@@ -479,7 +500,13 @@ export function breakLight(scene, canvas, prepare) {
         }
         plates = part?.geometry
       }
-      shell(plates)
+      // Prepare the cut in advance, but never light the seams or
+      // replace the intact surface until the shot reaches the hull.
+      if (pending && !node) {
+        const part = debris.get(b)
+        if (part?.release) part.actor.obj.userData.solid.userData.coast?.(t)
+      }
+      shell(pending ? null : plates)
       u.broken.value = plates ? debris.get(b).linger ? 2 : 1 : 0
       if (!pending && !cold && (!mark || b.focus >= 3)) mark = b.type
       relay(node && !quiet && age < 0.6 && px > 4 && used <= 6)
@@ -517,5 +544,5 @@ export function breakLight(scene, canvas, prepare) {
       } else if (canvas.dataset.rupture !== mark) canvas.dataset.rupture = mark
     }
   }
-  return { snapshot, draw, clear }
+  return { snapshot, coast, draw, clear }
 }

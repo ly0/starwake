@@ -1,6 +1,6 @@
 # 日冕会战
 
-[在本机参战](http://127.0.0.1:8793/?yard=armada)　·　[舰桥短片 · 45 秒](https://ly0.github.io/starwake/films/armada-5124-bridge/)　·　[参战实录 · 92 秒](https://ly0.github.io/starwake/films/armada-512/)　·　[全程观战 · 4K](https://ly0.github.io/starwake/films/armada-5122-watch-4k/)　·　[启动训练大厅](../output/作战训练/说明.md)
+[在本机参战](http://127.0.0.1:8793/?yard=armada)　·　[穿阵实录 · 88 秒](https://ly0.github.io/starwake/films/armada-5128-pursuit/)　·　[舰桥短片 · 45 秒](https://ly0.github.io/starwake/films/armada-5124-bridge/)　·　[参战实录 · 92 秒](https://ly0.github.io/starwake/films/armada-512/)　·　[全程观战 · 4K](https://ly0.github.io/starwake/films/armada-5122-watch-4k/)　·　[启动训练大厅](../output/作战训练/说明.md)
 
 曙光 I 的晨昏线上，白昼与蚀日各有 56 艘战舰。左侧金色的「永昼王座」长 13.68 公里，右侧「初始奇点」长 17.46 公里。两支舰队之间，几列巡洋舰正在脱离主阵。**第 113 艘战舰由你指挥**，它是白昼舰队的恒火级无畏舰。
 
@@ -19,6 +19,10 @@
 ![从恒火级舰尾看出去，敌方旗舰主炮在舰艏激起护盾波纹](armada-512/salvo.jpg)
 
 ## 跟随巡洋舰穿阵
+
+[从舰尾出发](https://ly0.github.io/starwake/films/armada-5128-pursuit/)，留意[第一次转向](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=8)时从旁边掠过的星港。跟着它[飞进交叉火力](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=15.5)，看[蓝色护盾沿着弹着点亮起](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=42)。[从友舰的金色护盾下掠过](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=62)后，巡洋舰又坚持了十几秒。看[最后一发来弹](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=79)时，可以跟住画面里的红光。
+
+这是 0.512.8 在 Chrome 录下的一段连续飞行，约 88 秒。前 83 秒一直跟着同一艘巡洋舰。网页播放 1080p 版，[4K 原片与 1080p 下载](https://github.com/ly0/starwake/releases/tag/v0.512.8) 均为每秒 60 帧，保留游戏中的立体声炮火，关闭背景音乐。
 
 进入演习后，移动鼠标或轻触画面，右下角会出现三个机位。停下操作几秒，按钮会自行隐去。
 
@@ -97,3 +101,13 @@
 ![永昼王座在行星前断裂，明亮的断面和抛出的装甲仍然可见](armada-512/watch-ember.jpg)
 
 两场完整战斗都在 Chrome 中录制，保留游戏音效，关闭了背景音乐。参战版来自 0.512.0，约 92 秒，2560 × 1440。全程观战版来自 0.512.2，约 124 秒，3840 × 2160，原片约 1.13 GB，点击播放才加载。两段影片均为每秒 60 帧，实玩帧率和战斗时长会随设备和战况变化。
+
+## 靠近残骸
+
+进入日冕会战，按 **Esc** 接管舰桥。开场几秒后，右侧总览会列出第一批残骸。选中「白昼 · 昼星 13残骸」或另一具残骸，按 **V** 把视角移到它旁边。拖动换个角度，滚轮拉近，按 **Ctrl + F9** 可隐藏或恢复界面。按 **R** 回到会战镜头。
+
+![昼星残骸的推进舱裂成两截，断口还有余火，背后是交战中的两支舰队](armada-512/salvage.jpg)
+
+普通残骸有三种破损的推进舱。凑近能看见被撕开的外板、断开的管线和露出的支架。两截舱体各自转动，断口从炽亮逐渐暗下去。附近有几具残骸时，断口更亮的那一具往往更新。
+
+从 0.512.8 起，观察交战中的舰队时，可以跟住正在飞向目标的最后一发炮弹。命中前，原舰的航灯和尾焰依然可见。爆开后，装甲带着原先的速度向前飞，可回收的残骸留在击毁处。开启节能或减少动态效果时，残骸静止，断口的光也会变暗。驾驶员舰船和特殊任务的残骸沿用各自的外观。回收权限、货物和保留时间不变。

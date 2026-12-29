@@ -4,7 +4,9 @@
 
 ## 先在网页上看看
 
-[看 45 秒日冕会战](https://ly0.github.io/starwake/films/armada-5124-bridge/)。从晨昏线飞进舰阵，再从无畏舰的驾驶席看对方旗舰解体。[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](https://ly0.github.io/starwake/films/gallery-mothership/)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
+[跟着巡洋舰穿阵](https://ly0.github.io/starwake/films/armada-5128-pursuit/)，从引擎旁看两军交火，直到这艘金阶级在炮火中解体。也可以[坐进无畏舰的驾驶席](https://ly0.github.io/starwake/films/armada-5124-bridge/)，从前窗看对方旗舰解体。
+
+[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](https://ly0.github.io/starwake/films/gallery-mothership/)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
 
 ## 准备源码
 

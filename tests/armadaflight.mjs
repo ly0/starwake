@@ -254,6 +254,40 @@ try {
     await enter('#again')
     assert.equal(runs.length, 2)
     assert(runs[1].initial === 112 && runs[1].tick < 80 && !runs[1].result && !runs[1].firing)
+    if (idle) {
+      // The restart creates a fresh copy of the sector. Inspect its
+      // first real loss directly from the overview with no combat orders.
+      await take('#take-helm')
+      await world('[data-armada=bridge]')
+      const view = await (await p.locator('#game').elementHandle()).contentFrame()
+      await view.evaluate(async () => {
+        const T = await import('three')
+        const after = T.Mesh.prototype.onAfterRender
+        const samples = (window.lotFrames = new Set())
+        T.Mesh.prototype.onAfterRender = function (renderer, scene, camera, ...args) {
+          if (
+            this.parent?.userData.salvage &&
+            this.getWorldPosition(new T.Vector3()).distanceTo(camera.position) < 1.5
+          ) {
+            const heat = renderer.properties.get(this.material).uniforms.swSalvageHeat.value
+            if (heat > 0 && this.geometry.attributes.fracture) samples.add(this)
+          }
+          return after.call(this, renderer, scene, camera, ...args)
+        }
+      })
+      const lot = frame.locator('#rows .row.wreck').first()
+      await lot.click()
+      await press('v')
+      await view.waitForFunction(() =>
+        Array.from(lotFrames).some((m) =>
+          m.parent?.children.length === 2 && m.parent.children.every((piece) => lotFrames.has(piece)),
+        ),
+      )
+      await still('salvage')
+      assert.deepEqual(order(), [])
+      await take('#watch-battle')
+      await p.waitForSelector('#stage.scenic')
+    }
   }
   await reveal()
   await take('#quit-battle')
