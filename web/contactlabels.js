@@ -70,6 +70,15 @@ export function placeContact(p, width, height, bounds, blocks, previous = -1) {
     attempt(b.left - width - 8, y - height / 2, n + 1)
     attempt(x + middle, b.bottom + 8, n + 2)
     attempt(x + middle, b.top - height - 8, n + 3)
+    if (p.clearance) {
+      // A narrow strip between the objective card and the wreck may
+      // fit the notice only alongside the blast, clear of its centre.
+      const k = 8 + blocks.length * 4 + i * 4
+      attempt(x + side(sign), b.top - height - 8, k)
+      attempt(x + side(-sign), b.top - height - 8, k + 1)
+      attempt(x + side(sign), b.bottom + 8, k + 2)
+      attempt(x + side(-sign), b.bottom + 8, k + 3)
+    }
   }
   return answer || null
 }

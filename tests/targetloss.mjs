@@ -114,6 +114,39 @@ for (const [w, h] of [
         pass++
       }
 }
+// 1030 x 720 with the operation card under the wreck. A centred
+// notice cannot clear the blast without intersecting the card.
+{
+  const hud = [
+    [775, 11, 1019, 493],
+    [338, 366, 706, 507],
+    [623, 8, 762, 121],
+    [373, 156, 657, 188],
+    [588, 230, 608, 250],
+    [614, 252, 714, 290],
+    [321, 267, 421, 305],
+    [425, 243, 449, 267],
+  ]
+  const bounds = { left: 65, top: 8, right: 1020, bottom: 708 }
+  for (const flip of [true, false]) {
+    const anchor = { x: flip ? 492 : 538, y: 282, traced: true, selected: true, flip, clearance: 40 }
+    const blocked = hud.map(([x1, top, x2, bottom]) => ({
+      left: flip ? 1030 - x2 : x1,
+      right: flip ? 1030 - x1 : x2,
+      top,
+      bottom,
+    }))
+    const spot = placeContact(anchor, 179, 42, bounds, blocked)
+    assert(spot && spot.d >= anchor.clearance && spot.d <= 197)
+    for (const b of blocked) {
+      const r = spot.rect
+      assert(Math.max(r.left - b.right, b.left - r.right, r.top - b.bottom, b.top - r.bottom) >= 6)
+    }
+    assert.equal(placeContact(anchor, 179, 42, bounds, blocked, spot.id).id, spot.id)
+    assert.equal(placeContact(anchor, 179, 42, bounds, [bounds]), null)
+  }
+}
+
 assert(pass > 5000)
 console.log(
   'PASS matching impact, scope, no double credit or private damage inference, clear labels',
