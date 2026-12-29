@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three'
+import { flashBank } from '../web/battlelight.js'
 import { bridgeGlass } from '../web/bridgeglass.js'
 import { bridgePartsFrom, bridgeOcclusion } from '../web/bridgeinlay.js'
 import { helmCamera } from '../web/spacehelm.js'
@@ -104,6 +105,63 @@ const prepare = (mesh) => {
 }
 const lights = prepare(body)
 const status = prepare(bulbs)
+// Keep the same cabin, material and exterior rig while looking away, then
+// aim the hull. Even a lamp outside the current frustum can light the deck.
+const outdoor = new T.Scene()
+const battery = flashBank(outdoor)
+const lit = (at, fire, enabled = true) => {
+  cabin.collect(outdoor, eye, seat.head)
+  battery.start(enabled ? eye : null)
+  fire()
+  battery.finish(at, 1)
+  return lights.portCount.value
+}
+const blank = () => {}
+const lamp = new T.Vector3(-4, 0.4, -1)
+const pulse = () => battery.lamp(lamp, null, 0xff6600, 0.8, 2)
+eye.position.set(0, 0, 0)
+eye.quaternion.identity()
+eye.updateMatrixWorld()
+assert.equal(lit(1, pulse), 1)
+const axis = new T.Vector3().fromArray(lights.portAxis.value)
+assert(axis.distanceTo(lamp.clone().normalize()) < 1e-5)
+const red = lights.portPower.value[0]
+assert(red > lights.portPower.value[1] && !lights.portPower.value[2])
+seat.drag(-220, 70)
+eye.quaternion.copy(seat.head)
+eye.updateMatrixWorld()
+assert.equal(lit(2, pulse), 1)
+assert(axis.distanceTo(new T.Vector3().fromArray(lights.portAxis.value)) < 1e-5)
+assert.equal(lights.portPower.value[0], red)
+assert.equal(lit(2.06, blank), 1)
+assert(lights.portPower.value[0] < red)
+assert.equal(lit(2.07, pulse, false), 0)
+assert.equal(lit(2.08, blank), 0)
+seat.home()
+eye.quaternion.identity()
+eye.updateMatrixWorld()
+const from = new T.Vector3(-25, 0, -2)
+const along = new T.Vector3(1, 0, 0)
+const sweep = (d) => () => battery.beam(from, along, d, 0x1988ff, 1.8, 2)
+assert.equal(lit(3, sweep(0)), 0)
+assert.equal(lit(4, sweep(12)), 1)
+const distant = lights.portPower.value[2]
+assert(lights.portAxis.value[0] < -0.9)
+assert.equal(lit(5, sweep(50)), 1)
+assert(lights.portAxis.value[2] < -0.99 && lights.portPower.value[2] > 8 * distant)
+assert.equal(lit(6, () => battery.lamp(new T.Vector3(0, 0, 1), null, 0xffffff, 5, 5)), 0)
+assert.equal(
+  lit(7, () => {
+    for (let i = -300; i <= 300; i++) battery.lamp(new T.Vector3(i / 60, 0, -2), null, 0xffddaa, 1, 9)
+  }),
+  3,
+)
+assert(lights.portPower.value.every((v) => v >= 0 && v <= 6.4))
+assert.equal(lit(8, blank), 0)
+assert(!('portCount' in status))
+draw()
+console.log('PASS bridge light, moving beam, occlusion, budget, head rotation and quiet mode')
+
 const solar = lights.solar.value.clone()
 const y = () => body.geometry.attributes.position.getY(first)
 const z = () => body.geometry.attributes.position.getZ(first)
@@ -178,7 +236,7 @@ await game(
         const T = await import('three')
         const before = T.Scene.prototype.onBeforeRender
         const probe = (window.watchBridge = { frames: 0, coarse: 0 })
-        let first, installed
+        let first
         T.Scene.prototype.onBeforeRender = function (renderer, scene, cam, ...args) {
           if (this.name === 'Flight bridge') {
             if (first && first !== this) throw Error('Changed bridge')
@@ -192,14 +250,8 @@ await game(
             if (mesh.name !== 'Bridge castings') probe.coarse++
             else {
               probe.detail = mesh.geometry.index.count / 3
-              if (!installed) {
-                const m = mesh.material
-                const compile = m.onBeforeCompile
-                m.onBeforeCompile = function (program, ...rest) {
-                  compile.call(this, program, ...rest)
-                  installed = program.uniforms
-                }
-              } else {
+              const installed = renderer.properties.get(mesh.material).uniforms
+              if (installed) {
                 probe.ao = installed.cabinAmbient.value.image.width
                 probe.light = installed.solar.value.toArray()
               }

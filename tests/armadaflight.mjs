@@ -135,9 +135,35 @@ try {
     assert(battle.firing)
     assert.deepEqual(order(), ['lock', touch ? 'attack' : 'cycle'])
     if (!touch) {
+      // Sample the real cockpit material while the exercise is firing.
+      // No changes to the game clock, effects or orders.
+      const pilot = await (await p.locator('#game').elementHandle()).contentFrame()
+      await pilot.evaluate(async () => {
+        const T = await import('three')
+        const after = T.Scene.prototype.onAfterRender
+        const log = (window.deckProbe = { peak: 0, frames: 0 })
+        T.Scene.prototype.onAfterRender = function (renderer, scene, ...args) {
+          if (scene.name === 'Flight bridge') {
+            const mesh = scene.children.find((o) => o.name === 'Bridge castings')
+            if (mesh) {
+              const uniforms = renderer.properties.get(mesh.material).uniforms
+              log.peak = Math.max(log.peak, uniforms.portCount.value)
+              log.frames++
+            }
+          }
+          return after.call(this, renderer, scene, ...args)
+        }
+      })
       await press('0')
       await frame.locator('[data-act=helmSeat][aria-pressed=true]').first().waitFor({ state: 'attached' })
       await world(':not([data-armada])')
+      await pilot.waitForFunction(
+        (quiet) => deckProbe.frames >= 15 && (quiet || deckProbe.peak > 0),
+        calm || saver,
+        { timeout: 7500 },
+      )
+      const peaks = await pilot.evaluate(() => deckProbe.peak)
+      assert(calm || saver ? peaks === 0 : peaks > 0 && peaks <= 3)
       await still('seat')
       await press('0')
       await world('[data-armada=bridge]')

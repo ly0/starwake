@@ -147,11 +147,12 @@ h1,h2,h3,h4{color:#f1f7fb;font-weight:630;text-wrap:pretty}
 .fly-band b{font-size:15px;letter-spacing:.06em;font-weight:520}
 .fly-worlds,.fly-cuts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
 .watch-cuts button:last-child{grid-column:span 2}
-.player .alternate-battle{display:inline-flex;align-items:center;gap:4px;color:var(--cyan);margin-left:12px;min-height:32px}
+.battle-editions{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;margin-left:12px}
+.player .alternate-battle{display:inline-flex;align-items:center;gap:4px;color:var(--cyan);min-height:32px}
 .alternate-battle .ico{width:12px;height:14px}
 .alternate-battle:hover{text-decoration:underline}
-@media(max-width:640px){
-  .player .alternate-battle{order:1;flex-basis:100%;margin-left:0}
+@media(max-width:780px){
+  .battle-editions{order:1;flex-basis:100%;margin-left:0;column-gap:12px}
   .player .read-meta:has(.alternate-battle)+.player-frame{margin-top:6px}
 }
 .fly-worlds button{position:relative;display:flex;align-items:end;justify-content:space-between;min-height:72px;padding:10px 12px;isolation:isolate;overflow:hidden;border-radius:4px;background:#091421;color:#f7fcff}

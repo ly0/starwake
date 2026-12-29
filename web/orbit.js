@@ -2816,6 +2816,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver)
+    if (seat) {
+      cockpit ??= bridgeGlass()
+      cockpit.collect(scene, cam, seat.head)
+    }
     drawPulses(s, actors, ship, t, active, mountPixels,
       crossing || inside || plate || guideLens?.active?.() ? null : cam)
     if (plate || guideLens?.active?.()) hullDamage.clear()
@@ -2861,10 +2865,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         t,
         reduced.matches || s.saver,
       )
-      if (seat) {
-        cockpit ??= bridgeGlass()
-        cockpit.draw(renderer, cam, seat, s, ship, actors, t, keyLight)
-      }
+      if (seat) cockpit.draw(renderer, cam, seat, s, ship, actors, t, keyLight)
     } finally {
       relief.release()
     }

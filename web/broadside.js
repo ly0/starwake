@@ -275,6 +275,9 @@ export function broadside(scene) {
     if (age > (laser ? 0.58 : transit)) return
     activity++
     if (laser) {
+      const reach = span * Math.min(1, age / transit)
+      const glow = strength * 2.8 * (1 - T.MathUtils.smoothstep(age, 0.32, 0.64))
+      bank.beam(start, axis, reach, tint, radius * 1.72, glow)
       // The standing beam scatters most strongly at the exit pupil.
       a.copy(start).addScaledVector(axis, Math.min(span * 0.36, radius * 0.62))
       trails.add(start, 0.031, a, 0.57, hue, burn * 0.74)

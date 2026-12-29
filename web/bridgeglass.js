@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bridgeFire } from './battlelight.js'
 import { instrumentSheet } from './instrumentsheet.js'
 import { dialGlass, refitBridge } from './bridgeinlay.js'
 import { panelGuard } from './panelguard.js'
@@ -298,9 +299,11 @@ export function bridgeGlass() {
       return { panel, id }
     }
   }
+  const fire = bridgeFire()
   let fixtures
   function draw(renderer, cam, seat, s, ship, actors, t, light) {
-    if (renderer.isWebGLRenderer) fixtures ??= refitBridge(shell, bulbs)
+    if (renderer.isWebGLRenderer)
+      fixtures ??= refitBridge(shell, bulbs, fire.uniforms, renderer, camera)
     fixtures?.(cam, seat, s, light, t)
     const reset = refocus(renderer.domElement?.height || 0, cam.fov, cam.zoom, s.saver, t)
     if (reset || pilot !== seat || t < last || t - last >= 1 / 20) {
@@ -327,5 +330,5 @@ export function bridgeGlass() {
       renderer.autoClear = clear
     }
   }
-  return { draw, hit }
+  return { draw, hit, collect: fire.collect }
 }

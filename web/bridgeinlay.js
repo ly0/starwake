@@ -121,6 +121,8 @@ const optics = `
 varying float bare;
 varying vec3 panelAt, panelNormal;
 uniform vec3 solar, radiance;
+uniform int portCount;
+uniform vec3 portAxis[3], portPower[3];
 uniform sampler2D wear,cabinAmbient;
 
 // Test a ray against the forward, side and overhead apertures. Their
@@ -266,6 +268,25 @@ function panelling(uniforms) {
         totalEmissiveRadiance+=sun*(finish*key*.31+shine*(.06+.13*bare)*min(1.,key*8.));
         totalEmissiveRadiance+=(.022+finish*.69)*(.64*lamp+.77*fill)
           +(.002+edge+.018*bare)*sky+fresnel*finish*.32;
+        // Follow the same soft shadows that the sun casts through the
+        // three panes. Bright edges are cut metal, the remaining light
+        // is a broad diffuse return from the opposite wall. The dial
+        // atlas and lamp colours are separate and never pass through here.
+        for(int i=0;i<3;i++){
+          if(i>=portCount) break;
+          vec3 l=portAxis[i];
+          float pane=aperture(p,l);
+          float sideLight=max(0.,dot(n,l));
+          vec3 b=V+l;
+          float h=clamp(dot(n,b)*inversesqrt(max(.0001,dot(b,b))),0.,1.);
+          float glint=pow(h,mix(15.,108.,bare));
+          float rim=pow(clamp(1.-abs(dot(n,l)),0.,1.),3.);
+          float spill=.57+.43*dot(V,l);
+          vec3 keyFire=(finish*.57+(.098+.34*bare+.38*rub)*glint)*sideLight;
+          float edgeFire=((.004+.026*bare+.011*rub)*rim+.014*fresnel)*(.82+.35*rub);
+          vec3 bounce=(.0012+finish*.062)*spill;
+          totalEmissiveRadiance+=portPower[i]*(pane*(keyFire+edgeFire)+bounce);
+        }
         // Reflections of both overhead lamps and daylight on machined
         // edges. Retain the warm local pool if the ship turns from its sun.
         vec3 up=normalize(vec3(.66,.84,-.10)-vec3(0.,p.y,.0)*.21);
@@ -330,8 +351,8 @@ function throttle(geometry, load) {
   range.needsUpdate = true
 }
 
-export function refitBridge(casing, lamps) {
-  const sun = { solar: { value: new T.Vector3() }, radiance: { value: new T.Color() } }
+export function refitBridge(casing, lamps, fire, renderer, camera) {
+  const sun = { ...fire, solar: { value: new T.Vector3() }, radiance: { value: new T.Color() } }
   const rotation = new T.Quaternion()
   const warning = { value: 0 },
     engine = { value: 0 }
@@ -348,9 +369,25 @@ export function refitBridge(casing, lamps) {
   modelRequest(new URL('./media/bridgeinlay.bin', import.meta.url), async (response) =>
     bridgePartsFrom(await response.arrayBuffer()),
   )
-    .then(([frame, bulbs]) => {
+    .then(async ([frame, bulbs]) => {
       const metal = panelling(sun),
         lights = indicators(engine, warning)
+      // Keep the working low-detail instruments until both programs
+      // are ready. Compile for this room's lights and output, separate
+      // from the floating point orbital pass behind the windows.
+      if (renderer.extensions?.has('KHR_parallel_shader_compile')) {
+        const fittings = new T.Group()
+        fittings.add(new T.Mesh(frame, metal), new T.Mesh(bulbs, lights))
+        try {
+          await renderer.compileAsync(fittings, camera, casing.parent)
+          for (const item of fittings.children) {
+            const program = renderer.properties.get(item.material).currentProgram
+            if (program?.program && program.isReady()) program.getUniforms()
+          }
+        } catch {
+          // The renderer can still compile the usual way on first draw.
+        }
+      }
       replace(casing, frame, metal, 'Bridge castings')
       replace(lamps, bulbs, lights, 'Power and reserve lamps')
       fitted = true

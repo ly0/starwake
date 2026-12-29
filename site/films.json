@@ -92,6 +92,16 @@
    "title": "日冕会战 · 白昼陷落",
    "w": 3840
   },
+  "docs/armada-5124-bridge.mp4": {
+   "bytes": 49443302,
+   "duration": 45,
+   "file": "armada-5124-bridge.mp4",
+   "h": 1080,
+   "release": "v0.512.4",
+   "sha256": "5b7860090e96252fff392a28eb60d4c2a91dc1d700b452c184ca3e218f7abcea",
+   "title": "日冕会战 · 恒火级舰桥",
+   "w": 1920
+  },
   "docs/armillary.mp4": {
    "bytes": 17296472,
    "duration": 70.78,

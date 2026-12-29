@@ -193,14 +193,14 @@ export function landing(films){
     ['装配图鉴','装好第一件装备','从技能门槛到槽位选择','stowage',href('docs/fitting-139.html')],
     ['深空探索','穿过虫洞以后','探针、信号与返程航标','field-145-plates-back',guide('field-145')]
   ]
-  const spotlight=films.find(v=>v.file==='armada-512.mp4')
+  const spotlight=films.find(v=>v.file===bridgeCut)
   const content=`<section class="hero"><img src="${href('docs/armada-512/capital.avif')}" alt="" width="2160" height="1215" fetchpriority="high">
   <div class="wrap hero-stage"><div class="intro">
   <div class="version"><i></i> STARWAKE　/　v${edition}</div>
   <h1>星潮<span>航行手册</span></h1>
   <p>从岚港第一次离港，到在曙光 I 接管无畏舰。<br>在这里查舰型、选泊位，或跟着实机回放学习操作。</p>
   ${launch}</div>
-  <a href="${movie(spotlight)}" class="hero-film"><span>${icon('play')}</span><div><small>实飞影像　·　${time(spotlight.duration)}</small><strong>日冕会战 · 两军交锋</strong></div></a></div>
+  <a href="${movie(spotlight)}" class="hero-film"><span>${icon('play')}</span><div><small>实机短片　·　${time(spotlight.duration)}</small><strong>${h(spotlight.title)}</strong></div></a></div>
   </section>
   <div class="wrap home-flow">
     <section>${headline('FLIGHT DECK','从这里开始',linkArrow(href('atlas/'),'全部互动图鉴'))}
@@ -235,7 +235,9 @@ export function atlas(){
 }
 const joined='armada-512.mp4'
 const observed='armada-5122-watch-4k.mp4'
-const battles=[joined,observed]
+const bridgeCut='armada-5124-bridge.mp4'
+const battleNames=new Map([[bridgeCut,'舰桥短片 · 45 秒'],[joined,'参战 · 1440p'],[observed,'观战 · 4K']])
+const battles=[...battleNames.keys()]
 export function movieData(){
   const data=Object.entries(clips).map(([file,clip])=>{
     const family=file.startsWith('output/')||battles.includes(clip.file)?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
@@ -306,8 +308,16 @@ function industrialFlight(){
   </section>`
 }
 
-function fleetBattle(watch){
-  const cuts=watch?[
+function fleetBattle(file){
+  const watch=file===observed
+  const cuts=file===bridgeCut?[
+    [0, '交火', 'helm-approach', '晨昏线交火'],
+    [3.2, '舰桥', 'helm-crossfire', '恒火级舰桥'],
+    [11.2, '穿阵', 'helm-screen', '巡洋舰穿阵'],
+    [19.2, '侧窗', 'helm-traverse', '转头追踪炮线'],
+    [25.9, '齐射', 'helm-volleys', '旗舰对射'],
+    [34.3, '决胜', 'helm-ignition', '目击初始奇点解体']
+  ]:watch?[
     [0, '交火', 'watch-duel', '晨昏线交火'],
     [7.234, '舰尾', 'watch-dread', '恒火级舰尾'],
     [20.084, '穿阵', 'watch-pass', '巡洋舰穿阵'],
@@ -344,16 +354,17 @@ export function player(v,films,links){
   const src=filmURL(v)
   const battle=battles.includes(v.file)
   const watch=v.file===observed
-  const other=battle?clips['docs/'+(watch?joined:observed)]:null
-  const alternate=other?`<a class="alternate-battle" href="${movie(other)}">${watch?'看参战版 · 1440p':'看全程观战版 · 4K'} ${icon('trail')}</a>`:''
+  const alternate=battle?`<nav aria-label="其他会战影片" class="battle-editions">${battles.filter(file=>file!==v.file).map(file=>
+    `<a class="alternate-battle" href="${movie(clips['docs/'+file])}">${battleNames.get(file)} ${icon('trail')}</a>`
+  ).join('')}</nav>`:''
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':v.file===bridgeCut?'　·　'+(v.bytes/1e6).toFixed(1)+' MB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
     <div class="player-frame">
     <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
-    ${battle?fleetBattle(watch):v.file==='monuments-511.mp4'?industrialFlight():''}
+    ${battle?fleetBattle(v.file):v.file==='monuments-511.mp4'?industrialFlight():''}
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>

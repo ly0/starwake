@@ -4,7 +4,7 @@
 
 ## 先在网页上看看
 
-[看日冕会战实录](https://ly0.github.io/starwake/films/armada-512/)。镜头从行星的晨昏线转进舰阵，跟到一艘旗舰解体。[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](https://ly0.github.io/starwake/films/gallery-mothership/)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
+[看 45 秒日冕会战](https://ly0.github.io/starwake/films/armada-5124-bridge/)。从晨昏线飞进舰阵，再从无畏舰的驾驶席看对方旗舰解体。[打开作战档案](../docs/operations-171/index.html#op-01-0) 可逐波看「失联的巡灯艇」。选中舰船或目标，沿时间线逐步查看接敌过程。也可以[先看母舰战](https://ly0.github.io/starwake/films/gallery-mothership/)，或[按实际比例对照空间站与舰船](../output/星潮-空间站尺度.html)。
 
 ## 准备源码
 
@@ -30,6 +30,8 @@ node output/作战训练/start.mjs --source --terminal
 2. 在简报右下角点「离港」。出港后点顶部「行动」，保留 **0 m**，点「跃迁至信号」。若现场已生成，按钮会显示「跃迁至现场」。
 3. 抵达后等第一波敌舰出现。在[左侧或底部的行动卡](../docs/watch-179.md)选近处的巡游艇，点「攻击」。等锁定完成，把指针停在武器上，[确认它正在攻击哪一艘船](../docs/pointer-182.md)，从[炮组读数](../docs/racks-180.md)核对射程和剩余时间。需要改变间距时，右键选中对象下方的[环绕或保持](../docs/subject-181.md)。
 4. 击败两波共三艘敌舰，留在中心 **45 km** 内直到收到个人回执。点「换场」可重新选择。
+
+**0.512.4**　[坐进恒火级的驾驶席](https://ly0.github.io/starwake/films/armada-5124-bridge/#t=3.2)，留意两侧窗柱上的冷暖光。按 **0** 切换第一人称，拖动画面环顾舰桥。[短片与实机操作](../docs/armada-512.md#从舰桥看炮火)
 
 **0.512.3**　[接管恒火级](../docs/armada-512.md#接管恒火级) 时，启停炮组或拖动锁定框对舰桥画面的影响更小。想看看不参战会发生什么，可以从[最后一轮齐射](https://ly0.github.io/starwake/films/armada-5122-watch-4k/#t=111.484) 开始看。4K 原片约 1.13 GB，点播后加载。
 
