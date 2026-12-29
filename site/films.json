@@ -780,12 +780,12 @@
    "w": 1920
   },
   "docs/monuments-511.mp4": {
-   "bytes": 1703398439,
+   "bytes": 1681635419,
    "duration": 183,
    "file": "monuments-511.mp4",
    "h": 1944,
-   "release": "v0.511.0",
-   "sha256": "afd65a257726a396fab7cf7f11648a341c8bcf8054f9484efb82187ffc21f770",
+   "release": "v0.511.2",
+   "sha256": "e110e35176c5819bc209f44d73f4e4f8e84cb470fbebac371b0e48b4cb0d1968",
    "title": "穿越行星工业带",
    "w": 3456
   },

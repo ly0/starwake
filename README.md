@@ -27,6 +27,12 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.511.2　穿过熔河铸造桥
+
+[穿越行星工业带](https://ly0.github.io/starwake/films/monuments-511/) 修复了录像中偶尔闪过的绿帧。原有章节和试飞入口保持不变。[影片下载](https://github.com/ly0/starwake/releases/tag/v0.511.2)另附两段 72 秒的连续飞行记录，驾驶席和机外镜头沿同一条航迹穿桥。
+
+要核验影片，安装 FFmpeg 和 Node.js 后，在项目根目录运行 `npm run test:monumentfilm -- 影片路径`。传入 3456 × 1944 的 `monuments-511.mp4` 原片。检查会逐帧解码，核对帧数和 SHA-256。
+
 ## 0.511.1　先看航线，选好再出发
 
 从[工业带影片](https://ly0.github.io/starwake/films/monuments-511/)打开多条试飞航线，逐个比较入口和时段。军团演习现在点「进入演习」才占用席位。在原标签页刷新可以续飞，退出演习后立即归还席位。
