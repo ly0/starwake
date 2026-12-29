@@ -8,6 +8,7 @@ await game(
     const report = await p.evaluate(async () => {
       const T = await import('three')
       const { skyTexture } = await import('/skytexture.js')
+      const { grain } = await import('/longlens.js')
       const { limb } = await import('/limb.js')
       const { parameters } = await import('/telescope.js')
       const { setClouds } = await import('/clouddeck.js')
@@ -20,6 +21,9 @@ await game(
         Object.entries({
           ...parameters(),
           cinema: 1,
+          stellarAngle: .005,
+          stellarHue: new T.Color(0xffdaaf),
+          airNoise: grain(),
           toWorld: new T.Matrix3(),
           slope: new T.Vector2(0.636, 0.636),
         }).map(([k, value]) => [k, { value }]),
@@ -94,9 +98,11 @@ await game(
       u.spin.value = 0.6546116
       u.tilt.value = 0.16647
       const rows = []
-      for (const [terrain, key] of [
-        [0, 'pelagos'],
-        [7, 'verdant'],
+      for (const [terrain, key, cinema] of [
+        [0, 'pelagos', 1],
+        [7, 'verdant', 1],
+        [0, 'pelagos', 2],
+        [7, 'verdant', 2],
       ]) {
         const t = await new Promise((resolve, reject) => {
           const tex = skyTexture(
@@ -113,7 +119,7 @@ await game(
         u.toSun.value.set(-0.54, 0.16, -0.95).normalize()
         u.cinema.value = 0
         const survey = draw()
-        u.cinema.value = 1
+        u.cinema.value = cinema
         const normal = draw()
         u.stellarTime.value += 902.5
         const repeat = draw()
@@ -122,10 +128,12 @@ await game(
         u.sensorShift.value.set(0, 0)
         const motion = delta(normal, moved, -4 * (3 + 5 * size))
         const steady = delta(normal, repeat)
+        u.cinema.value = 1
         clouds(0.45)
         const phone = draw()
         clouds(0)
         const saver = draw()
+        u.cinema.value = cinema
         clouds(1)
         u.toSun.value.set(0, 0, 1)
         const night = draw()
@@ -140,6 +148,7 @@ await game(
         u.shadowScale.value.setScalar(0)
         rows.push({
           terrain,
+          cinema,
           motion,
           steady,
           survey: stats(survey),
@@ -153,6 +162,7 @@ await game(
         })
         t.dispose()
       }
+      u.airNoise.value.dispose()
       disc.material.dispose()
       disc.geometry.dispose()
       gpu.dispose()

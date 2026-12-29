@@ -1,5 +1,6 @@
 import { surfaceLibrary } from './telescope.js'
 import { ringLight } from './ringlight.js'
+import { upperAir } from './twilight.js'
 import { marineAir } from './marineair.js'
 export { reach, dustBands } from './ringlight.js'
 
@@ -12,6 +13,7 @@ export const limb =
   `
 ${ringLight}
 ${marineAir}
+${upperAir}
 uniform float cinema;
 vec4 planetLight(float r, vec3 n, vec3 sight, vec3 pole){
   vec4 body=planet(r,n,sight);
@@ -54,7 +56,10 @@ vec4 planetLight(float r, vec3 n, vec3 sight, vec3 pole){
     vec3 edge=vec3(.28,.54,.98)*airlight*primaryGain;
     color=mix(color,oceanExposure(color)+edge*.12*rim,sea);
   }
-  return vec4(color,blend);
+  vec4 apparent=vec4(color,blend);
+  float amount=(cinema<1.5||gas>.5||air<.17)?0.:1.-smoothstep(.0022,.008,aa);
+  if(amount>0.)apparent=mix(apparent,skyward(vec4(min(body.rgb,vec3(1.)),body.a),r,n,sight),amount);
+  return apparent;
 }
 void main(){
   vec3 ray=normalize(vec3((xy+sensorShift)*slope,1.));
@@ -74,5 +79,12 @@ void main(){
   if(mainDisk.a<.0001)discard;
   vec3 color=clamp(mainDisk.rgb*boost,0.,1.);
   if(linearOutput>.5)color=sRGBTransferEOTF(vec4(color,1.)).rgb;
+  if (kind<0. && cinema>1.5 && lightClass!=5.) {
+    float mask=1.-smoothstep(1.-aa,1.+aa,r);
+    float halo=exp(-max(0.,r-1.)*1.82);
+    float power=1.+smoothstep(.001,.009,stellarAngle)*18.;
+    color*=mix(1.,power,.72*mask+.28*halo);
+    color+=vec3(1.,.79,.63)*mask*(power-1.)*.46;
+  }
   gl_FragColor=vec4(color,mainDisk.a*density);
 }`

@@ -250,3 +250,96 @@ export function flashBank(scene) {
   }
   return { start, lamp, beam, front, finish }
 }
+
+// The same material can be drawn again by the ship catalogue. Bind
+// only the frame of the scene currently being drawn.
+const daylight = new WeakMap()
+export function illuminateHull(scene, field) {
+  if (field) daylight.set(scene, field)
+  else daylight.delete(scene)
+}
+export function hullLighting() {
+  const u = {
+    hasSun: { value: false },
+    sunlightMap: { value: null },
+    sunlightFrame: { value: new T.Matrix4() },
+    stellarRay: { value: new T.Vector3() },
+    planetRay: { value: new T.Vector3() },
+    planetAngle: { value: 0 },
+    admission: { value: 0 },
+  }
+  return {
+    use(scene) {
+      const field = daylight.get(scene)
+      u.hasSun.value = !!field
+      u.sunlightMap.value = field?.atlas || null
+      if (field) {
+        u.sunlightFrame.value = field.fromEye
+        u.stellarRay.value = field.sun
+        u.planetRay.value = field.body
+        u.planetAngle.value = field.angle
+        u.admission.value = field.strength
+      }
+    },
+    wire(shader) {
+      Object.assign(shader.uniforms, u)
+      // Only darken the lights that actually arrive from the star.
+      // Environment fill and local lamps can still reach an occluded hull.
+      const lights = T.ShaderChunk.lights_fragment_begin.replace(
+        'getDirectionalLightInfo( directionalLight, directLight );',
+        `getDirectionalLightInfo( directionalLight, directLight );
+        if(hasSun && dot(directLight.direction,stellarRay)>.99999)
+          directLight.color*=mix(.043,1.,solarTransmission);`,
+      )
+      shader.fragmentShader = sunShader + shader.fragmentShader.replace(
+        '#include <lights_fragment_begin>',
+        'float solarTransmission=hasSun?unblocked(-vViewPosition,normal):1.;\n' + lights,
+      )
+    },
+  }
+}
+const sunShader = `
+uniform bool hasSun;
+uniform mat4 sunlightFrame;
+uniform sampler2D sunlightMap;
+uniform vec3 stellarRay,planetRay;
+uniform float planetAngle;
+uniform float admission;
+float unblocked(vec3 viewPoint,vec3 n){
+  vec3 q=(sunlightFrame*vec4(viewPoint+n*.070,1.)).xyz;
+  if(any(greaterThan(abs(q-.5),vec3(.49))))return 1.;
+  vec2 resolution=vec2(textureSize(sunlightMap,0));
+  vec2 p=q.xy*resolution-.5;
+  ivec2 texel=ivec2(floor(p));
+  vec2 st=fract(p);
+  float transmission=0.;
+  for(int i=0;i<2;i++){
+    for(int j=0;j<2;j++){
+      float z=texelFetch(sunlightMap,texel+ivec2(i,j),0).r;
+      float weight=mix(1.-st.x,st.x,float(i))*mix(1.-st.y,st.y,float(j));
+      transmission+=weight*smoothstep(-.00155,-.00045,z-q.z);
+    }
+  }
+  return transmission;
+}
+`
+
+// Only the stellar rays can be cut by a silhouette in the fleet map.
+// Engines, emissive markings and the transient lamps remain independent.
+export const orbitalReflection = `
+    float visible=solarTransmission;
+    vec3 mirror=reflect(-look,normal);
+    float rim=smoothstep(-.12,.23,dot(normal,stellarRay));
+    float planet=dot(mirror,planetRay);
+    float horizon=cos(planetAngle);
+    float limb=exp2(-abs(planet-horizon)*39.);
+    float cloud=(.47*smoothstep(horizon-.024,horizon+.052,planet)+limb)*smoothstep(.002,.14,planetAngle);
+    float lobe=pow(max(.0001,dot(mirror,stellarRay)),mix(86.,9.,roughnessFactor));
+    vec3 cool=vec3(.14,.35,.64);
+    vec3 sun=vec3(1.,.57,.22)*admission*visible;
+    vec3 foil=mix(vec3(.032),diffuseColor.rgb,metalnessFactor);
+    vec3 reflection=cool*(.034+.24*cloud)*glancing+sun*rim*glancing*.63;
+    outgoingLight+=foil*(cloud*.73*cool+sun*lobe*2.65)*(1.18-roughnessFactor);
+    outgoingLight+=reflection*(.42+.84*diffuseColor.rgb);
+    outgoingLight+=diffuseColor.rgb*vec3(.012,.023,.048);
+`

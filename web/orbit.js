@@ -62,6 +62,8 @@ import * as T from 'three'
 import { registerYard } from './yardlight.js'
 import { preparePlates } from './rolledplate.js'
 import { prepareSun } from './sundial.js'
+import { orbitalFragments } from './ejecta.js'
+import { fleetShadows } from './fleetshadow.js'
 import { reliefPass } from './keelshade.js'
 import { renderReport, reportDisplay } from './displaybudget.js'
 import { foldClock } from './foldspeed.js'
@@ -302,6 +304,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     inside = false
   const lens = optics(renderer,scene)
   const relief = reliefPass(renderer)
+  const shadows = fleetShadows(renderer, scene)
+  const streamers = orbitalFragments(scene)
+  const beltCentre = [0, 0, 0]
+  const planetSide = new T.Vector3()
   const hullGuide = vesselScreen(renderer)
   const cam = new T.PerspectiveCamera(51, 1, 0.003, 420)
   // Supply direct and reflected light from the same regional palette as the sky.
@@ -1710,6 +1716,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (shot && !instrument && !reduced.matches)
       frame.flow = { ...frame.course, n: shot.n, yaw: shot.yaw, pitch: shot.pitch }
     if (!crossing && s.skySensor) frame.field = s.skySensor.visual(id, grid)
+    const battle = s.scene?.armada
+    const dustCentre = battle?.centre || (field?.visible ? beltCentre : null)
+    frame.eclipseLighting =
+      !!dustCentre && !!frame.field && frame.field.light.spectral !== 5 &&
+      !instrument && !jumping && !plate && !inside && !m.docked &&
+      w >= 900 && !s.saver && !reduced.matches &&
+      renderer.extensions.has('EXT_color_buffer_float')
     if (crossing && spec && track?.path && !plate && !instrument && !s.saver && !reduced.matches) {
       if (!track.shadows || track.pace !== pace) {
         track.shadows = trackPasses(track.path, spec)
@@ -2655,6 +2668,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       const decay = 1 - Math.min(1, ((span?.period || 160) - phase) * 0.09)
       energy = damp(energy, Math.max(build, decay) * (s.saver ? 0.3 : 1), 8, dt)
     } else energy = 0
+    // The spectator can move tens of kilometres away from the pilot.
+    // In free flight keep navigation, optical tracking and control aligned.
+    if (frame.eclipseLighting && battle) frame.dollyFrom = ship.position
     sky(
       cam,
       t,
@@ -2839,6 +2855,17 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     drawRescue(s, t, actors, ship, cam, crossing || inside || plate, s.saver || reduced.matches, portId)
     flightRig.draw(crossing && !tangential ? shot : null, cam, center, s.catalog, t)
     sky.structures(scene)
+    let planet = null
+    if (frame.eclipseLighting) {
+      for (const body of frame.field.bodies) {
+        if (body.half > (planet?.half || 0)) planet = body
+      }
+      if (planet) planetSide.fromArray(planet.n).applyMatrix3(frame.local)
+    }
+    const focus = frame.eclipseLighting && dustCentre
+    const sunlightMap = shadows.render(cam, focus, primary, planetSide, actors, active, planet?.half || 0)
+    lens.dust(focus, primary, sunlightMap, sky.grain)
+    streamers(focus, primary, t, sky.grain, !!battle)
     cameraCover(cam, ship.position, length, piloting)
     hullGuide.draw(
       cam,

@@ -169,13 +169,13 @@ vec3 veil(vec2 uv){
  float line=exp(-abs(p.x)*5.5-abs(p.y)*(860.-380.*mag));
  float thin=exp(-abs(p.x)*3.-abs(p.y)*265.);
  float needle=exp(-abs(p.y)*25.-abs(p.x)*710.);
- vec3 bloom=dye*(haze+line*.25+thin*.050+needle*.055);
+ vec3 bloom=dye*(haze+line*.12+thin*.023+needle*.029);
  vec2 g=p-1.42*offset;
  float arc=cell(g+vec2(.013,-.005));
  float lens=smoothstep(.003,.13,length(offset));
  float a=smoothstep(.032,.090,arc)*(1.-smoothstep(.087,.103,arc));
  float b=1.-smoothstep(.010,.021,cell(p-1.22*offset));
  float c=1.-smoothstep(.003,.026,cell(p-.72*offset));
- bloom+=lens*(a*vec3(.006,.020,.025)+b*vec3(.046,.032,.020)+c*vec3(.011,.021,.037));
+ bloom+=lens*.13*(a*vec3(.006,.020,.025)+b*vec3(.046,.032,.020)+c*vec3(.011,.021,.037));
  return bloom*transmitted;
 }`

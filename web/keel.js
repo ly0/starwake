@@ -1,4 +1,4 @@
-import { fireUniforms, reflectedFire } from './battlelight.js'
+import { fireUniforms, reflectedFire, hullLighting, orbitalReflection } from './battlelight.js'
 import { modelRequest } from './modelrequest.js'
 // Optional Blender-made assembly. The stock ship (including drives, fit
 // changes and all controls) stays usable while the fetch is in flight.
@@ -44,15 +44,18 @@ export function plating(material) {
 export function finish(material, base, stripe = null, plates = false, pitch = 1) {
   const detailed = plates && steel(material)
   const fire = fireUniforms()
+  const lighting = hullLighting()
   const scale = new T.Vector3()
   material.onBeforeRender = (_renderer, _scene, _camera, _geometry, mesh) => {
     fire.use(_scene)
+    lighting.use(_scene)
     material.bumpScale = 0.005 * scale.setFromMatrixScale(mesh.matrixWorld).x
   }
   material.customProgramCacheKey = () =>
     (base ? 'carrier' : stripe ? 'insignia' : 'ceramic') + (detailed ? '-machined2' : '')
   material.onBeforeCompile = (shader) => {
     fire.wire(shader)
+    lighting.wire(shader)
     if (detailed) machine(shader, pitch)
     if (base)
       shader.vertexShader =
@@ -81,15 +84,19 @@ export function finish(material, base, stripe = null, plates = false, pitch = 1)
       `
       vec3 look=normalize(vViewPosition);
       float glancing=pow(1.-clamp(dot(normal,look),0.,1.),3.1);
-      float warmEdge=smoothstep(-.45,.69,dot(normal,normalize(vec3(.34,.63,-.21))));
-      vec3 reflection=mix(vec3(.093,.21,.32),vec3(.55,.395,.185),warmEdge);
-      vec3 canopy=reflect(-look,normal);
-      float horizon=dot(canopy,normalize(vec3(-.17,.98,.24)));
-      float sheen=.8*exp2(-abs(horizon-.28)*8.)+.52*exp2(-abs(horizon-.43)*42.);
-      vec3 foil=mix(vec3(.032),diffuseColor.rgb,metalnessFactor);
-      outgoingLight+=foil*sheen*(1.14-roughnessFactor)*vec3(.64,.89,1.05);
-      outgoingLight+=reflection*glancing*(.294+.85*diffuseColor.rgb);
-      outgoingLight+=diffuseColor.rgb*vec3(.067,.085,.126);
+      if (hasSun) {
+        ${orbitalReflection}
+      } else {
+        float warmEdge=smoothstep(-.45,.69,dot(normal,normalize(vec3(.34,.63,-.21))));
+        vec3 reflection=mix(vec3(.093,.21,.32),vec3(.55,.395,.185),warmEdge);
+        vec3 canopy=reflect(-look,normal);
+        float horizon=dot(canopy,normalize(vec3(-.17,.98,.24)));
+        float sheen=.8*exp2(-abs(horizon-.28)*8.)+.52*exp2(-abs(horizon-.43)*42.);
+        vec3 foil=mix(vec3(.032),diffuseColor.rgb,metalnessFactor);
+        outgoingLight+=foil*sheen*(1.14-roughnessFactor)*vec3(.64,.89,1.05);
+        outgoingLight+=reflection*glancing*(.294+.85*diffuseColor.rgb);
+        outgoingLight+=diffuseColor.rgb*vec3(.067,.085,.126);
+      }
       ${reflectedFire}
       #include <opaque_fragment>
     `,

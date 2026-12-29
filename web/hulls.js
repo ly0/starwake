@@ -304,6 +304,7 @@ function assemble(id, proxy, flight) {
       return false
     }
   }
+  controls.shadowShell = () => id ? (distant || fine)?.children[0] : null
   controls.outerPlate = () => {
     const skin = distant?.children[0]
     if (skin) return { geometry: skin.geometry, scale: skin.scale.x }

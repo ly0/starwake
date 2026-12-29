@@ -140,6 +140,16 @@ export function createSky(scene, key, bounce, renderer, primary, planet) {
       vec3 physical=skyBasis*remote;
       vec3 disk=vec3(dot(physical,cross(centerAxis,poleAxis)),dot(physical,poleAxis),dot(physical,centerAxis));
       vec3 col=carrier(physical,disk,meridian,sky)*skyGain;
+      // In flight the eye meters on the local sun and hulls. Keep
+      // background emission below the catalogue stars, especially
+      // looking through the illuminated arc of a neighbouring world.
+      if(chartEnabled<.5){
+        float luma=dot(col,vec3(.28,.62,.10));
+        vec3 cool=vec3(.51,.755,1.12);
+        vec3 core=mix(cool,vec3(1.12,.84,.65),smoothstep(.18,.49,luma));
+        col=mix(col,core*luma,.51)*(.42+.2*smoothstep(.13,.52,luma));
+        col+=vec3(.002,.008,.017);
+      }
       vec2 lon=coords(physical);
       col*=1.-.48*opticalDepth;
       float lens=starFocus;
@@ -154,7 +164,7 @@ export function createSky(scene, key, bounce, renderer, primary, planet) {
       float off=length(sun-d);
       float streak=abs(d.y-sun.y);
       vec3 scatter=star*(.012/(off+.009)+.35*exp(-off*off*759.));
-      scatter+=star*(.62*exp(-streak*950.)+.13*exp(-streak*201.))*exp(-off*5.);
+      if(chartEnabled>.5)scatter+=star*(.62*exp(-streak*950.)+.13*exp(-streak*201.))*exp(-off*5.);
       if(chartEnabled>.5)col+=scatter*chartGlow;
       else if(intensity>.001){
         if(spectral==5.) col=mix(col,accretion(d,col),intensity);
@@ -167,7 +177,7 @@ export function createSky(scene, key, bounce, renderer, primary, planet) {
           }else {
             // Warm, long-exposure diffraction without a second hard core.
             // Only a catalogue-sized disk is drawn over this scattered light.
-            col+=scatter*(.81*intensity+.97*chartGlow)*irradiance;
+            col+=scatter*(.6*intensity+.6*chartGlow)*irradiance;
           }
           if(spectral==6.) col+=pulsar(d)*intensity;
         }
@@ -330,7 +340,12 @@ export function createSky(scene, key, bounce, renderer, primary, planet) {
     mode,
     weather,
   ) => {
-    if (id !== previous || orbit !== grid || mode.instrument !== !!u.chartEnabled.value)
+    if (
+      id !== previous ||
+      orbit !== grid ||
+      mode.instrument !== !!u.chartEnabled.value ||
+      !!mode.eclipseLighting !== !!activeMode?.eclipseLighting
+    )
       setRegion(id, grid)
     u.clock.value = time
     u.opticalDepth.value = T.MathUtils.smoothstep(mode.longExposure || 0, 1700, 14280)
@@ -399,6 +414,7 @@ export function createSky(scene, key, bounce, renderer, primary, planet) {
       compact: !u.linearOutput.value,
     })
   }
+  update.grain = u.dustGrid.value
   update.linear = (on) => (u.linearOutput.value = on ? 1 : 0)
   return update
 }

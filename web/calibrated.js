@@ -4,7 +4,7 @@ import { portLights } from './portlights.js'
 import { alignClouds } from './dustlight.js'
 import { limb, dustBands, reach } from './limb.js'
 import { parameters, writeSphere } from './telescope.js'
-import { coversRay } from './parallax.js'
+import { coversRay, fieldAt } from './parallax.js'
 import { reflection, fillGain, bounceGain } from './yardfill.js'
 import { cameraLight, reflectedGain, sunlight } from './solarflux.js'
 import { ringScreen } from './ringray.js'
@@ -60,6 +60,9 @@ export function starChart(scene, load) {
     toWorld: { value: basis },
     sensorShift: { value: new T.Vector2() },
     linearOutput: { value: 0 },
+    stellarHue: { value: new T.Color() },
+    stellarAngle: { value: 0 },
+    airNoise: { value: null },
     density: { value: 1 },
   }
   const deep = distantCores(scene, shared.linearOutput)
@@ -108,6 +111,7 @@ export function starChart(scene, load) {
     }
     return false
   }
+  const displacement = new T.Vector3()
   function sync(camera, mode, u, _drive, renderer) {
     surfaces.length = 0
     lights.clear()
@@ -119,8 +123,20 @@ export function starChart(scene, load) {
       u.irradiance.value = 1
       return
     }
-    const { chart, fade } =
+    const observation =
       mode.field && !mode.trip ? { chart: mode.field, fade: 1 } : at(mode.id, mode.way, mode.trip)
+    const { fade } = observation
+    let { chart } = observation
+    if (mode.dollyFrom) {
+      displacement.subVectors(camera.position, mode.dollyFrom).applyMatrix3(mode.inertial)
+      const [x, y, z] = chart.origin
+      chart = fieldAt(
+        chart.id,
+        chart.way,
+        [x + displacement.x, y + displacement.y, z + displacement.z],
+        chart.historical,
+      )
+    }
     showing = chart
     visibility = fade
     alignClouds(u, chart.id, chart.origin)
@@ -141,9 +157,7 @@ export function starChart(scene, load) {
     if (screen) exposure.veil *= screen.factor
     u.irradiance.value = exposure.halo
     u.chartGlow.value =
-      sun.spectral === 5
-        ? 0
-        : Math.min(1.35, Math.pow(Math.sin(sun.half) * 258, 0.66)) * density * amount
+      sun.spectral === 5 ? 0 : Math.min(1.35, Math.pow(Math.sin(sun.half) * 258, 0.66)) * density * amount
     u.intensity.value = amount * density
     if (!density) {
       hide(0)
@@ -156,11 +170,12 @@ export function starChart(scene, load) {
     shared.slope.value.set(1 / z[0], 1 / z[5])
     shared.sensorShift.value.set(z[8], z[9])
     shared.density.value = density
+    shared.stellarHue.value.set(sun.tint)
+    shared.stellarAngle.value = sun.half
+    shared.airNoise.value = u.dustGrid?.value ?? null
     shared.linearOutput.value = u.linearOutput.value
     const focal = renderer.domElement.height * z[5] * 0.5
-    const fieldRadius = Math.atan(
-      Math.hypot((1 + Math.abs(z[8])) / z[0], (1 + Math.abs(z[9])) / z[5]),
-    )
+    const fieldRadius = Math.atan(Math.hypot((1 + Math.abs(z[8])) / z[0], (1 + Math.abs(z[9])) / z[5]))
     deep.sync(mode, basis, z, renderer.getPixelRatio())
     lights.sync(camera, mode, chart, focal, fieldRadius, u)
     const visible = []
@@ -188,8 +203,12 @@ export function starChart(scene, load) {
       if (!mode.trip) surfaces.push({ q, radius })
       // The special inner-corona and accretion scenes draw the emitter
       // in the sky pass. Retain its physical disc for ray intersections.
-      if (q.type === 'star' && !mode.instrument &&
-        (q.spectral === 5 || (u.place.value === 4 && u.solarSize.value > 0.003))) continue
+      if (
+        q.type === 'star' &&
+        !mode.instrument &&
+        (q.spectral === 5 || (u.place.value === 4 && u.solarSize.value > 0.003))
+      )
+        continue
       visible.push({ q, dust, center: [axis.x, axis.y, cosine], radius, cx, cy, rx, ry })
     }
     visible.sort((a, b) => b.q.distance - a.q.distance)
@@ -201,7 +220,11 @@ export function starChart(scene, load) {
       writeSphere(uniforms, chart, q, center, load, radius, 1, mode.cloudDetail)
       uniforms.primaryGain.value = mode.instrument ? 1 : reflectedGain(sun, q)
       uniforms.dust.value = dust
-      uniforms.cinema.value = mode.instrument ? 0 : 1
+      uniforms.cinema.value = mode.instrument
+        ? 0
+        : mode.cloudDetail === 1 && shared.airNoise.value && shared.linearOutput.value
+          ? 2
+          : 1
       uniforms.stellarTime.value = u.clock.value
     }
     hide(n)
@@ -214,7 +237,7 @@ export function starChart(scene, load) {
     if (!light) return
     light.intensity = 0
     if (!showing || visibility <= 0) return
-    const { color, power, n } = reflection(showing)
+    const { color, power, n } = reflection(mode.dollyFrom ? mode.field : showing)
     if (power === 0) return
     light.color.copy(color)
     light.position.fromArray(n).applyMatrix3(mode.local)
@@ -223,8 +246,10 @@ export function starChart(scene, load) {
   function illuminate(key, bounce, energy, primary, mode, reflected) {
     fill(reflected, mode)
     if (!showing) return
-    const sun = showing.light
-    const amount = ringScreen(showing)?.remaining ?? solarExposure(showing).fraction
+    const lamp = mode.dollyFrom ? mode.field : showing
+    const sun = lamp.light
+    const beam = mode.dollyFrom ? cameraLight(sunlight(lamp)) : exposure
+    const amount = ringScreen(lamp)?.remaining ?? solarExposure(lamp).fraction
     // Keep the two environment lights independent of the solar beam.
     // Display exposure compresses full-light intensities at distant orbits.
     // Only the direct term uses the stellar disk area still visible here.
@@ -233,10 +258,21 @@ export function starChart(scene, load) {
       primary.color.set(sun.tint).lerp(tint.set(0xfff6e9), 0.34)
       // Scale diffuse illumination at the actual observer, including during
       // a fold. Keep artificial lights, panels and engine emission independent.
-      primary.intensity = amount * (2.92 * exposure.direct + energy * 2.4)
-      key.intensity *= fillGain(amount, exposure.ambient)
-      bounce.intensity *= bounceGain(amount, exposure.ambient)
-      if (reflected) reflected.intensity *= exposure.direct
+      primary.intensity = amount * (2.92 * beam.direct + energy * 2.4)
+      key.intensity *= fillGain(amount, beam.ambient)
+      bounce.intensity *= bounceGain(amount, beam.ambient)
+      if (reflected) reflected.intensity *= beam.direct
+      if (mode.eclipseLighting) {
+        key.position.copy(primary.position)
+        key.color.copy(primary.color).lerp(tint.set(0xffb774), 0.52)
+        // Photographic fill for a backlit fleet. Admission remains
+        // zero in total eclipse, and recovers smoothly on the lit side.
+        primary.intensity *= 1.22 + 3.78 * Math.exp(-3.25 * Math.max(0, amount - 0.19))
+        key.intensity *= 0.34 * T.MathUtils.smoothstep(amount, 0, 0.16)
+        bounce.intensity *= 0.25
+        bounce.color.setHex(0x85bfff)
+        if (reflected) reflected.intensity *= 0.31
+      }
       return
     }
     if (primary) {

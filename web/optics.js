@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { fireGlass, lensFront, lightPyramid, radianceFormat } from './flareglass.js'
 import { incidentLight, expandingFront } from './battlelight.js'
+import { orbitalMist, suspendedDust } from './orbitdust.js'
 import { orbitalDepth } from './depthrange.js'
 import { diaphragm, opticalScatter, measureSource } from './diaphragm.js'
 
@@ -11,12 +12,14 @@ export function optics(renderer,world) {
   const depth = orbitalDepth(renderer,world)
   const wide = radianceFormat(renderer)
   const bloom = lightPyramid()
+  const mist = orbitalMist(renderer)
   let target
   const screen = new T.Scene()
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const aperture = diaphragm()
   const uniforms = {
     ...aperture.uniforms,
+    ...mist.uniforms,
     field: { value: null },
     glare: { value: null },
     action: { value: 0 },
@@ -43,6 +46,7 @@ export function optics(renderer,world) {
       ${opticalScatter}
       ${fireGlass}
       ${lensFront}
+      ${suspendedDust}
       vec2 fieldUV;
       varying vec2 unbent;
       vec3 halo(float level){
@@ -77,6 +81,7 @@ export function optics(renderer,world) {
         fieldUV=transmit(unbent);
         vec3 base=textureLod(field,fieldUV,0.).rgb;
         if(smoothEdges)base=resolveEdge(base);
+        base=throughDust(base,fieldUV);
         vec3 near=halo(2.);
         vec3 far=halo(5.);
         vec3 scatter=near*.35+far*.65;
@@ -116,6 +121,7 @@ export function optics(renderer,world) {
       target = null
       uniforms.field.value = uniforms.glare.value = uniforms.surfaceZ.value = null
       bloom.clear()
+      mist.clear()
       return
     }
     const width = renderer.domElement.width,
@@ -149,10 +155,12 @@ export function optics(renderer,world) {
     uniforms.action.value=power
     const front = power > 0 && !glass && cam.isPerspectiveCamera && expandingFront(scene)
     uniforms.strength.value = front ? front.strength : 0
-    uniforms.surfaceZ.value = front ? target.depthTexture : null
+    const gas = !!target && scene === world && mist.active() && cam.isPerspectiveCamera
+    uniforms.hasDust.value = false
+    uniforms.surfaceZ.value = front || gas ? target.depthTexture : null
     aperture.prepare(scene, cam, source, target)
     if (target) {
-      target.resolveDepthBuffer = !!glass || !!front
+      target.resolveDepthBuffer = !!glass || !!front || gas
       renderer.setRenderTarget(target)
     }
     const floating = target?.depthTexture?.type === T.FloatType
@@ -162,12 +170,13 @@ export function optics(renderer,world) {
       if (renderer.domElement.dataset.depth !== value) renderer.domElement.dataset.depth = value
     }
     if (target) {
-      if (front) {
+      if (front || gas) {
         const m = cam.projectionMatrix.elements
-        uniforms.sphere.value.copy(front.sphere)
+        if (front) uniforms.sphere.value.copy(front.sphere)
         uniforms.lens.value.set(m[0],m[5],m[8],m[9])
         uniforms.limits.value.set(cam.near,cam.far,Number(reversed))
       }
+      if (gas) mist.render(scene, cam, target, camera)
       uniforms.glare.value = power ? bloom.render(renderer,camera,target) : null
       renderer.setRenderTarget(null)
       renderer.render(screen, camera)
@@ -217,5 +226,9 @@ export function optics(renderer,world) {
       : renderer.getContext().getContextAttributes()?.antialias
         ? '画布抗锯齿'
         : '直接渲染'
-  return { resize, draw, prepare, sampling, precise:() => target?.depthTexture?.type === T.FloatType }
+  return {
+    dust: mist.configure,
+    resize, draw, prepare, sampling,
+    precise: () => target?.depthTexture?.type === T.FloatType,
+  }
 }
