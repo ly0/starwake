@@ -93,6 +93,9 @@ await game(
       // battle or a switch into power saving must release all light.
       const fleet = new T.Scene()
       const guns = broadside(fleet)
+      guns.start(camera)
+      guns.finish(9)
+      check(fleet.children.length === 0, 'idle pools added to the scene')
       const start = new T.Vector3(-2.63, 0.38, -8)
       const contact = new T.Vector3(1.28, 0.55, -10)
       const normal = new T.Vector3(-1, 0, 0)
@@ -107,12 +110,12 @@ await game(
         guns.finish(10 + round)
         const lit = fleet.children.filter((c) => c.visible)
         check(lit.length === 3 && incidentLight(fleet) > 0, 'missing light')
+        check(fleet.children.length === lit.length, 'unused or duplicate salvo layer')
         for (const { geometry: g } of lit) {
           const a = g.attributes.origin.data
           check(a.count === g.instanceCount && a.array.every(Number.isFinite), 'bad draw bounds')
         }
       }
-      const throat = fleet.getObjectByName('Prism vent')
       for (const [length, age, visible] of [
         [2, 0.1, false],
         [17, 0.15, true],
@@ -121,7 +124,9 @@ await game(
         guns.start(camera)
         guns.fire({ seq: 119, effect: 'prism' }, start, contact, length, 0x71b4ff, age, 0.028)
         guns.finish(13 + age)
-        check(throat.visible === visible, 'wrong prism calibre')
+        const throat = fleet.getObjectByName('Prism vent')
+        if (length === 2) check(!throat, 'small prism primed a capital vent')
+        else check(throat?.visible === visible, 'wrong prism calibre')
         if (visible) {
           const geo = throat.geometry
           const c = geo.attributes.curve
@@ -140,6 +145,7 @@ await game(
       }
       guns.start(null)
       guns.finish(14)
+      check(fleet.children.length === 4, 'unexpected idle layer after ceasefire')
       check(incidentLight(fleet) === 0 && fleet.children.every((c) => !c.visible), 'retained light')
       // Simultaneous losses at the same coordinates. A piece of material
       // must only linger with its own public wreck contact.

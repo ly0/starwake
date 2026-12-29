@@ -35,7 +35,6 @@ function layer(scene, name, count, vertexShader, fragmentShader, shape = quad) {
   mesh.frustumCulled = false
   mesh.visible = false
   mesh.raycast = () => {}
-  scene.add(mesh)
   let at = 0
   return {
     add(p, r, q, width, tint, power, curvature) {
@@ -54,6 +53,9 @@ function layer(scene, name, count, vertexShader, fragmentShader, shape = quad) {
       mesh.visible = at > 0
       geo.instanceCount = at / stride
       if (at) {
+        // Keep spare pools out of scene traversal and shader warmup.
+        // Attach each layer once, on the frame of its first live instance.
+        if (!mesh.parent) scene.add(mesh)
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0, at)
         buffer.needsUpdate = true
