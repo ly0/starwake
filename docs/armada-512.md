@@ -20,6 +20,8 @@
 
 ## 跟随巡洋舰穿阵
 
+从 0.512.11 起，受损战舰喷出的金属碎屑沿着实际飞行方向拖出短迹。即使镜头从破口旁经过，画面外的火花也不会拉成整屏红光。
+
 [从舰尾出发](https://ly0.github.io/starwake/films/armada-5128-pursuit/)，留意[第一次转向](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=8)时从旁边掠过的星港。跟着它[飞进交叉火力](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=15.5)，看[蓝色护盾沿着弹着点亮起](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=42)。[从友舰的金色护盾下掠过](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=62)后，巡洋舰又坚持了十几秒。看[最后一发来弹](https://ly0.github.io/starwake/films/armada-5128-pursuit/#t=79)时，可以跟住画面里的红光。
 
 这是 0.512.8 在 Chrome 录下的一段连续飞行，约 88 秒。前 83 秒一直跟着同一艘巡洋舰。网页播放 1080p 版，[4K 原片与 1080p 下载](https://github.com/ly0/starwake/releases/tag/v0.512.8) 均为每秒 60 帧，保留游戏中的立体声炮火，关闭背景音乐。

@@ -193,7 +193,7 @@ const plumeVertex = `
   attribute vec3 series;
   varying vec2 strip;
   varying vec4 heat;
-  varying float strength;
+  varying float strength, clearance;
   void main(){
     int idx=int(series.x);
     float type=series.y;
@@ -202,6 +202,7 @@ const plumeVertex = `
     float mend=mod(floor(service/(1.+step(.01,f.w))),2.);
     float thickness=length(modelViewMatrix[0].xyz)*p.w;
     strength=0.;
+    clearance=0.;
     gl_Position=vec4(-3.,-3.,-3.,1.);
     strip=position.xy;
     heat=vec4(0.);
@@ -226,20 +227,30 @@ const plumeVertex = `
     vec3 head=start+speed*(age*p.w);
     if(glow>.5)head=p.xyz+.046*p.w*f.xyz;
     vec4 eye=modelViewMatrix*vec4(head,1.);
-    if(eye.z>-.000001)return;
+    bool perspective=projectionMatrix[2].w<0.;
     float width=mix(.096+.264*age,.015+.016*k,tail);
     if(glow>.5)width=.60+.21*h;
-    vec2 offset=strip*width*tilt;
+    float radius=width*tilt*thickness;
     if(tail>.5){
+      // Trace a finite length back from the head in camera space.
+      // Projecting the velocity at the head and extending in 2D
+      // stretches off-axis sparks across the eye plane as z approaches 0.
       vec3 d=mat3(modelViewMatrix)*speed;
-      vec2 dir=d.xy-d.z*eye.xy/eye.z;
+      d*=inversesqrt(max(dot(d,d),1.e-14));
+      vec2 axis=perspective ? d.z*eye.xy-eye.z*d.xy : d.xy;
+      vec2 side=vec2(-axis.y,axis.x)*inversesqrt(max(dot(axis,axis),1.e-14));
       float extent=min(.107,.025+h*.093)*min(1.,age*9.);
-      float spread=extent*length(dir)/max(.00001,length(d));
-      vec2 unitD=normalize(dir+vec2(.000001));
-      float radius=max(width*.47*tilt,-.00054*eye.z/max(.0000001,thickness));
-      offset=unitD*(strip.x-1.)*spread+vec2(-unitD.y,unitD.x)*strip.y*radius;
+      eye.xyz+=d*((strip.x-1.)*extent*thickness);
+      radius*=.47;
+      float thin=.00054*(perspective ? max(0.,-eye.z) : abs(1./projectionMatrix[1].y));
+      eye.xy+=side*strip.y*max(radius,thin);
+    }else{
+      eye.xy+=strip*radius;
     }
-    eye.xy+=offset*thickness;
+    // Keep the near end soft even if the two ends straddle the eye.
+    // Use perspective-correct interpolation across the clipped segment.
+    float aperture=radius*abs(projectionMatrix[1].y)*mix(1.,6.,tail);
+    clearance=perspective ? -eye.z/max(.000001,aperture) : 8.;
     float opacity=(.79+.21*k)*mix(.28+.72*activity,1.,mend);
     strength=opacity*mix(f.w,1.,mend);
     if(tail>.5)strength*=smoothstep(.19,.68,h)*.88;
@@ -251,7 +262,7 @@ const plumeVertex = `
 const plumeFragment = `
   varying vec2 strip;
   varying vec4 heat;
-  varying float strength;
+  varying float strength, clearance;
   void main(){
     float t=heat.x;
     float glow=1.-step(.5,heat.y);
@@ -262,7 +273,7 @@ const plumeFragment = `
     k*=mix(.82+.18*noise,1.,glow);
     if(fleck>.5)k=pow(1.-min(abs(strip.y),1.),2.)*smoothstep(-1.,.75,strip.x);
     float level=k*(1.-smoothstep(.03,.97,t))*strength;
-    level*=mix(mix(.17,.46,glow),1.63,fleck);
+    level*=mix(mix(.17,.46,glow),1.63,fleck)*smoothstep(1.,4.,clearance);
     vec3 hot=mix(vec3(1.26,.05,.005),vec3(1.71,.52,.037),exp(-3.*t));
     vec3 cold=mix(vec3(.03,.68,1.),vec3(.29,1.46,1.03),.6);
     vec3 spark=mix(hot,cold,heat.z);
