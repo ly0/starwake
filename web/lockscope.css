@@ -6,13 +6,15 @@
    The automatic overview panes reserve both the dials and cease-fire bar. */
 @property --sight-clearance {
   syntax: "<length>";
-  inherits: true;
+  inherits: false;
   initial-value: 188px;
 }
 @media (min-width: 900px) {
-  body {
+  #locks, #banner, #toasts {
     --sight-size: clamp(66px, 9.8vh, 94px);
     --sight-base: calc(var(--top) + var(--sight-size) + 57px + var(--sight-extra,0px));
+  }
+  #locks {
     --sight-clearance: calc(var(--sight-base) + 38px);
   }
   body.tracking > #locks {

@@ -141,6 +141,16 @@ export function positionControls(box, restoreOrder) {
     const pair = JSON.parse(localStorage.getItem(storage))
     if (Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite)) saved = pair
   } catch { /* Session-only positioning when storage is unavailable. */ }
+  // A rack change only moves these instruments. Putting the offsets on
+  // body makes every contact in the fleet inherit a new value on first fire.
+  const banner = document.querySelector('#banner')
+  const toasts = document.querySelector('#toasts')
+  function align(key, pixels) {
+    const value = pixels + 'px'
+    box.style.setProperty(key, value)
+    banner.style.setProperty(key, value)
+    if (key === '--sight-extra') toasts.style.setProperty(key, value)
+  }
   let offset = [0, 0], drag
   function move([x, y]) {
     const width = box.offsetWidth
@@ -151,8 +161,8 @@ export function positionControls(box, restoreOrder) {
     const next = [Math.round(Math.min(left, Math.max(0, x))), Math.round(Math.min(upper, Math.max(0, y)))]
     if (next[0] === offset[0] && next[1] === offset[1]) return
     offset = next
-    document.body.style.setProperty('--sight-x', offset[0] + 'px')
-    document.body.style.setProperty('--sight-y', offset[1] + 'px')
+    align('--sight-x', offset[0])
+    align('--sight-y', offset[1])
   }
   function save() {
     saved = offset.slice()
@@ -215,7 +225,7 @@ export function positionControls(box, restoreOrder) {
     const height = subject ? Math.max(0, box.offsetHeight - subject.offsetHeight) : 0
     if (height !== extra) {
       extra = height
-      document.body.style.setProperty('--sight-extra', extra + 'px')
+      align('--sight-extra', extra)
     }
     if (!drag) move(saved)
   }

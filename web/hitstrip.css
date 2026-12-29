@@ -67,7 +67,8 @@ body.cinema #hit-strip {
   text-align: center;
 }
 .hit-row > i {
-  font: 500 19px/1 sans-serif;
+  /* Use the interface font for the direction glyph on the first hit. */
+  font: 500 19px/1 system-ui, sans-serif;
   text-align: center;
   color: var(--strike);
   transform: translateY(-1px);

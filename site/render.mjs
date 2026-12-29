@@ -233,12 +233,15 @@ export function atlas(){
    <section class="archived" id="archives">${headline('VISUAL ARCHIVE','配套图册')}${archiveList(archives)}</section></div>`
   return shell({title:'互动图鉴',mode:'atlas',section:2,route:'atlas/',content})
 }
+const joined='armada-512.mp4'
+const observed='armada-5122-watch-4k.mp4'
+const battles=[joined,observed]
 export function movieData(){
   const data=Object.entries(clips).map(([file,clip])=>{
-    const family=file.startsWith('output/')||file==='docs/armada-512.mp4'?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
+    const family=file.startsWith('output/')||battles.includes(clip.file)?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
     return {...clip,source:file,family}
   })
-  const featured=['armada-512.mp4','gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
+  const featured=[...battles,'gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
   const rank=v=>featured.includes(v.file)?featured.indexOf(v.file):v.file.endsWith('-stroke.mp4')?100:50
   return data.sort((a,b)=>rank(a)-rank(b))
 }
@@ -303,8 +306,20 @@ function industrialFlight(){
   </section>`
 }
 
-function fleetBattle(){
-  const cuts=[
+function fleetBattle(watch){
+  const cuts=watch?[
+    [0, '交火', 'watch-duel', '晨昏线交火'],
+    [7.234, '舰尾', 'watch-dread', '恒火级舰尾'],
+    [20.084, '穿阵', 'watch-pass', '巡洋舰穿阵'],
+    [31.284, '侧舷', 'watch-titan', '蚀日旗舰'],
+    [46.784, '合围', 'watch-flank', '两翼合围'],
+    [60.884, '护盾', 'watch-crown', '白昼护盾'],
+    [82.784, '引擎', 'watch-drive', '掠过主引擎'],
+    [91.184, '围攻', 'watch-siege', '围攻初始奇点'],
+    [105.384, '还击', 'watch-counter', '白昼还击'],
+    [111.484, '齐射', 'watch-barrage', '最后一轮齐射'],
+    [115.884, '永昼王座解体', 'watch-ember']
+  ]:[
     [0, '开火', 'horizon'],
     [6.888, '舰尾', 'salvo'],
     [19.738, '穿阵', 'escort'],
@@ -314,7 +329,7 @@ function fleetBattle(){
   ]
   return `<section class="fly-index" aria-label="日冕会战片段" hidden>
     <div class="fly-band"><b>会战时刻</b><a class="trail" href="http://127.0.0.1:8793/?yard=armada" title="需要启动本机训练大厅">本机参战 · 日冕会战${icon('up')}</a></div>
-    <div class="fly-worlds" role="group" aria-label="跳转会战片段">${cuts.map(([at,label,art])=>`<button type="button" data-jump="${at}">
+    <div class="fly-worlds${watch?' watch-cuts':''}" role="group" aria-label="跳转会战片段">${cuts.map(([at,label,art,title=label])=>`<button type="button" data-jump="${at}" title="${title}" aria-label="${title} · ${time(at)}">
       <img loading="lazy" src="${href('docs/armada-512/'+art+'.avif')}" alt="">
       <span>${label}</span><small>${time(at)}</small>
     </button>`).join('')}</div>
@@ -327,14 +342,18 @@ export function player(v,films,links){
   const related=films.filter(f=>f!==v&&f.family===v.family).slice(0,3)
   const posterPath='covers/'+v.file.slice(0,-4)+'.jpg'
   const src=filmURL(v)
+  const battle=battles.includes(v.file)
+  const watch=v.file===observed
+  const other=battle?clips['docs/'+(watch?joined:observed)]:null
+  const alternate=other?`<a class="alternate-battle" href="${movie(other)}">${watch?'看参战版 · 1440p':'看全程观战版 · 4K'} ${icon('trail')}</a>`:''
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4</span><button data-copy-link>${icon('link')} 复制链接</button></div>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
     <div class="player-frame">
     <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
-    ${v.file==='armada-512.mp4'?fleetBattle():v.file==='monuments-511.mp4'?industrialFlight():''}
+    ${battle?fleetBattle(watch):v.file==='monuments-511.mp4'?industrialFlight():''}
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>

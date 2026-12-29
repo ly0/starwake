@@ -82,6 +82,16 @@
    "title": "日冕会战 · 旗舰交锋",
    "w": 2560
   },
+  "docs/armada-5122-watch-4k.mp4": {
+   "bytes": 1129294951,
+   "duration": 123.733333,
+   "file": "armada-5122-watch-4k.mp4",
+   "h": 2160,
+   "release": "v0.512.2",
+   "sha256": "694c4f9cd5370fc27f3616afc38287b7d19ff13a92b1d871e6d5661f8c6c116a",
+   "title": "日冕会战 · 白昼陷落",
+   "w": 3840
+  },
   "docs/armillary.mp4": {
    "bytes": 17296472,
    "duration": 70.78,

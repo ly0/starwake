@@ -116,6 +116,22 @@ await game(async (pilot, errors) => {
     await run(0,one)
     assert.deepEqual((await commands()).slice(prior), ['cycle'])
     const handle = p.locator('#locks .sight-handle:visible')
+    // Once the gun controls wrap below a target the stop button and
+    // warning strip need that space too. Keep the long overview uninvolved.
+    const clearance = async () => bar.evaluate((box) => {
+      const banner = document.querySelector('#banner')
+      const notices = document.querySelector('#toasts')
+      const height = box.offsetHeight - box.querySelector('.subject').offsetHeight
+      const extra = (node) => getComputedStyle(node).getPropertyValue('--sight-extra')
+      const top = parseFloat(getComputedStyle(box).getPropertyValue('--sight-clearance'))
+      return {
+        height, top,
+        updated: [box, banner, notices].every(node => parseFloat(extra(node)) === height),
+        global: ['--sight-x', '--sight-y', '--sight-extra'].some(key => document.body.style.getPropertyValue(key)),
+      }
+    })
+    const active = await clearance()
+    assert(active.height > 0 && active.updated && !active.global)
     const anchor = await bar.boundingBox()
     const drag = async (x,y) => {
       const pos = await handle.boundingBox()
@@ -127,6 +143,12 @@ await game(async (pilot, errors) => {
     await drag(-155,84)
     const moved = await bar.boundingBox()
     assert(Math.abs(moved.x - anchor.x + 155) < 2 && Math.abs(moved.y - anchor.y - 84) < 2)
+    assert.deepEqual(await clearance(), active)
+    const summary = await p.locator('#banner').evaluate((el) => [
+      parseFloat(getComputedStyle(el).getPropertyValue('--sight-x')),
+      parseFloat(getComputedStyle(el).getPropertyValue('--sight-y')),
+    ])
+    assert.deepEqual(summary, [155, 84])
     await snapshot('move')
     await handle.dblclick()
     await wait(x => Math.abs(document.querySelector('#locks').getBoundingClientRect().x - x) < 2, anchor.x)
@@ -149,6 +171,10 @@ await game(async (pilot, errors) => {
     await run(1,'')
     await channels(3)
     await wait(() => !document.querySelector('#banner [data-act=cease]'))
+    await wait(() => document.querySelector('#locks').style.getPropertyValue('--sight-extra') === '0px')
+    const idle = await clearance()
+    assert(idle.updated && !idle.global && idle.height === 0)
+    assert.equal(active.top - idle.top, active.height)
     await click('#incident .op-quick [data-op-action=release]')
     await channels(2)
     await wait(() => document.querySelector('#underfire:not([hidden]) button[data-select]'))

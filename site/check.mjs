@@ -190,6 +190,9 @@ function review(file){
       else if(name==='style')cssLinks(file,value)
     }
   }
+  if(file==='films/armada-5122-watch-4k/index.html'){
+    assert.deepEqual(jumps.reverse(),[0,7.234,20.084,31.284,46.784,60.884,82.784,91.184,105.384,111.484,115.884],'4K battle chapter timings')
+  }
   if(file==='films/armada-512/index.html'){
     assert.deepEqual(jumps.reverse(),[0,6.888,19.738,30.937,46.437,84.335],'Battle chapter timings')
   }

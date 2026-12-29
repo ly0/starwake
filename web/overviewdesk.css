@@ -47,6 +47,13 @@
   background: #102332;
   box-shadow: -5px 0 8px #02091477;
 }
+/* Standard contacts have a fixed row height. Let the browser defer
+   offscreen icons and readings without changing scroll or keyboard order. */
+@media (min-width: 900px) {
+  :is(#rows, .aux-rows) > .row[data-select]:not(.watch-grid) {
+    content-visibility: auto;
+  }
+}
 #overview.position-locked #open-watch {
   color: #ebc798;
 }

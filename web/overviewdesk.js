@@ -114,7 +114,7 @@ export function overviewDesk(s, controls) {
     const width = Math.min(368, Math.max(278, rect.width || innerWidth * 0.218))
     // Use the dial size even for an empty channel list. Only automatic
     // panes use this space. Explicitly dragged windows keep their origin.
-    const top = Math.ceil(parseFloat(getComputedStyle(document.body).getPropertyValue('--sight-clearance')) || 188)
+    const top = Math.ceil(parseFloat(getComputedStyle(document.querySelector('#locks')).getPropertyValue('--sight-clearance')) || 188)
     const rack = document.querySelector('.vitals')?.getBoundingClientRect()
     const limit = Math.min(innerHeight-130, rack?.height ? rack.top-8 : innerHeight-186)
     const height = Math.min(347, Math.max(168, Math.floor((limit - top - 4) / 2)))
