@@ -202,8 +202,8 @@ export function landing(films){
     ['装配图鉴','装好第一件装备','从技能门槛到槽位选择','stowage',href('docs/fitting-139.html')],
     ['深空探索','穿过虫洞以后','探针、信号与返程航标','field-145-plates-back',guide('field-145')]
   ]
-  const spotlight=films.find(v=>v.file===pursuit)
-  const content=`<section class="hero"><img src="${href('docs/armada-512/capital.avif')}" alt="" width="2160" height="1215" fetchpriority="high">
+  const spotlight=films.find(v=>v.file===volley)
+  const content=`<section class="hero"><img src="${href('docs/armada-512/volley-command.avif')}" alt="" width="2160" height="1080" fetchpriority="high">
   <div class="wrap hero-stage"><div class="intro">
   <div class="version"><i></i> STARWAKE　/　v${edition}</div>
   <h1>星潮<span>航行手册</span></h1>
@@ -219,9 +219,9 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>日冕会战</h2><p>白昼与蚀日各有 56 艘战舰。第 113 艘交给你。跟着巡洋舰穿过炮火，或接管恒火级无畏舰，率先击毁敌方旗舰。</p></div>${linkArrow(guide('armada-512'),'查看观战与驾驶图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>日冕会战</h2><p>白昼与蚀日各有 56 艘战舰。第 113 艘交给你。随重型导弹穿过火线，登上永昼王座，或接管恒火级无畏舰率先击毁敌方旗舰。</p></div>${linkArrow(guide('armada-512'),'查看观战与驾驶图解')}</section>
   </div>`
-  return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/capital.avif'})
+  return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }
 export function library(){
   const content=intro('PILOT LIBRARY','航行手册',`${entries.length-1} 篇手册 · 从新手操作到服务端验证，按主题查找。`)+`<div class="wrap library-grid"><aside>
@@ -246,7 +246,8 @@ const joined='armada-512.mp4'
 const observed='armada-5122-watch-4k.mp4'
 const bridgeCut='armada-5124-bridge.mp4'
 const pursuit='armada-5128-pursuit.mp4'
-const battleNames=new Map([[pursuit,'穿阵 · 1080p'],[bridgeCut,'舰桥短片 · 45 秒'],[joined,'参战 · 1440p'],[observed,'观战 · 4K']])
+const volley='armada-5136-volley.mp4'
+const battleNames=new Map([[volley,'弹群 · 旗舰'],[pursuit,'穿阵 · 1080p'],[bridgeCut,'舰桥短片 · 45 秒'],[joined,'参战 · 1440p'],[observed,'观战 · 4K']])
 const battles=[...battleNames.keys()]
 export function movieData(){
   const data=Object.entries(clips).map(([file,clip])=>{
@@ -320,7 +321,14 @@ function industrialFlight(){
 
 function fleetBattle(file){
   const watch=file===observed
-  const cuts=file===pursuit?[
+  const cuts=file===volley?[
+    [0, '交火', 'volley-opening', '两翼交火'],
+    [8.867, '弹群', 'volley-salvo', '导弹逼近护盾'],
+    [19.85, '旗舰', 'volley-watch', '登上永昼王座'],
+    [48.65, '驾驶席', 'volley-helm', '回到恒火级驾驶席'],
+    [75.783, '解体', 'volley-escort', '巡洋舰解体'],
+    [79.783, '决胜', 'volley-end', '初始奇点沉没']
+  ]:file===pursuit?[
     [0, '伴飞', 'run-start', '贴近金阶级巡洋舰'],
     [8, '转向', 'run-bow', '从星港前转向'],
     [15.5, '交火', 'run-cross', '穿过两军交叉火力'],
@@ -374,17 +382,28 @@ export function player(v,films,links){
   const alternate=battle?`<nav aria-label="其他会战影片" class="battle-editions">${battles.filter(file=>file!==v.file).map(file=>
     `<a class="alternate-battle" href="${movie(clips['docs/'+file])}">${battleNames.get(file)} ${icon('trail')}</a>`
   ).join('')}</nav>`:''
+  const formats=v.master?[v,v.master]:[]
+  const size=clip=>clip.bytes>=1e9?(clip.bytes/1e9).toFixed(2)+' GB':(clip.bytes/1e6).toFixed(1)+' MB'
+  const quality=formats.length?`<div class="film-quality" role="group" aria-label="播放画质" hidden>${formats.map((clip,i)=>
+    `<button type="button" data-quality="${i?'4k':'hd'}" aria-pressed="${!i}"><b>${i?'4K':'高清'} · ${size(clip)}</b><small>${clip.w} × ${clip.h}</small></button>`
+  ).join('')}</div>`:''
+  const files=formats.length?`<div class="film-downloads">${formats.map((clip,i)=>
+    `<a class="trail" data-download="${i?'4k':'hd'}" href="${filmURL(clip)}">下载${i?' 4K 原片':'高清版'} · ${size(clip)} ${icon('up')}</a>`
+  ).join('')}</div>`:anchor(src,'下载原片 · '+size(v)+' '+icon('up'),'trail')
+  const digest=formats.length?formats.map((clip,i)=>
+    `<p>${i?'4K':'高清'}　${h(clip.file)}　SHA-256　<code>${clip.sha256}</code></p>`
+  ).join(''):`<p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p>`
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.w} × ${v.h}　·　MP4${watch?'　·　'+(v.bytes/1e9).toFixed(2)+' GB':(v.file===bridgeCut||v.file===pursuit)?'　·　'+(v.bytes/1e6).toFixed(1)+' MB':''}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
-    <div class="player-frame">
-    <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.master?'60 帧/秒 · MP4':v.w+' × '+v.h+'　·　MP4'+(watch||v.file===bridgeCut||v.file===pursuit?'　·　'+size(v):'')}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
+    ${quality}<div class="player-frame">
+    <video controls playsinline preload="none"${v.file===volley?' style="aspect-ratio:2/1"':''} poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
     ${battle?fleetBattle(v.file):v.file==='monuments-511.mp4'?industrialFlight():''}
-    <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
+    <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${files}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
-    <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>
+    <details class="digest"><summary>核对原始文件</summary>${digest}</details>
     ${headline('CONTINUE','继续观看',linkArrow(href('films/'),'全部影像'))}<div class="cards films">${rail}</div>
   </div>`
   return shell({title:v.title,mode:'playback',route:'films/'+v.file.slice(0,-4)+'/',section:3,content,image:posterPath})

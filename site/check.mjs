@@ -59,6 +59,14 @@ const ids=new Map()
 const anchors=[]
 const clipsSeen=new Set()
 const recorded=new Set(Object.values(clips).map(f=>filmURL(f)))
+for(const clip of Object.values(clips)){
+  const master=clip.master
+  if(!master)continue
+  assert(master.w===clip.w*2&&master.h===clip.h*2&&master.duration===clip.duration)
+  assert(master.bytes>clip.bytes&&/^[0-9a-f]{64}$/.test(master.sha256)&&master.sha256!==clip.sha256)
+  assert(!recorded.has(filmURL(master)))
+  recorded.add(filmURL(master))
+}
 let links=0,pages=0,local=0
 const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:project,encoding:'utf8',maxBuffer:8*1024*1024}).split('\0'))
 // Each loose or chapter figure has exactly one web representation. Keep the original
@@ -199,6 +207,9 @@ function review(file){
       else if(name==='style')cssLinks(file,value)
     }
   }
+  if(file==='films/armada-5136-volley/index.html'){
+    assert.deepEqual(jumps.reverse(),[0,8.867,19.85,48.65,75.783,79.783],'Volley and gallery chapter timings')
+  }
   if(file==='films/armada-5128-pursuit/index.html'){
     assert.deepEqual(jumps.reverse(),[0,8,15.5,42,62,79],'Cruiser flight chapter timings')
   }
@@ -232,7 +243,7 @@ for(const [base,file,hash] of anchors){
   if(!ids.get(file)?.has(hash))errors.push([base,'section',file+'#'+hash])
 }
 assert.equal(clipsSeen.size,recorded.size)
-console.log({edition,pages,files:files.size,siteSize,links,repositoryLinks,sections:anchors.length,local,search:search.length,clips:clipsSeen.size,issues:errors.length})
+console.log({edition,pages,files:files.size,siteSize,links,repositoryLinks,sections:anchors.length,local,search:search.length,clips:Object.keys(clips).length,recordings:clipsSeen.size,issues:errors.length})
 if(errors.length){
   const unique=new Map(errors.map(e=>[JSON.stringify(e),e]))
   for(const e of [...unique.values()].slice(0,80))console.error(e.join('  '))

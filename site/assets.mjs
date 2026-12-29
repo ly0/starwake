@@ -315,6 +315,25 @@ export function galleryImages(){
   }
   return images
 }
+// Keep the source files and raw exhibit aliases byte-for-byte.
+// For plain PNG screenshots the handbook can use a smaller DEFLATE
+// stream. Never strip a colour profile, animation or other ancillary data.
+async function packPicture(key){
+  const bytes=readFileSync(source(key))
+  if(bytes.length<40000)return
+  for(let i=8;i<bytes.length;i+=12+bytes.readUInt32BE(i)){
+    if(!['IHDR','IDAT','IEND'].includes(bytes.toString('latin1',i+4,i+8)))return
+  }
+  const image=sharp(bytes)
+  const meta=await image.metadata()
+  if(meta.depth!=='uchar'||meta.space!=='srgb')return
+  const packed=await image.png({compressionLevel:9,adaptiveFiltering:true,palette:false}).toBuffer()
+  if(packed.length>=bytes.length)return
+  const raw=input=>sharp(input).ensureAlpha().raw().toBuffer()
+  if(!(await raw(bytes)).equals(await raw(packed)))throw Error('PNG mismatch '+key)
+  put(key,packed)
+}
+
 export async function assets(){
   const pending=[],pages=[],slides=new Map(),shared=new Map(),aliases=new Map()
   const pageHTML=(name,html)=>adapt(name,html,{slides,shared,aliases})
@@ -373,6 +392,10 @@ export async function assets(){
   }
   for(const [key,name] of pages)put(name,pageHTML(name,get(key)))
   put('frames/shared.json',JSON.stringify(Object.fromEntries(aliases)))
+  const original=new Set(aliases.values())
+  for(const name of shared.values()){
+    if(name.startsWith('docs/')&&name.endsWith('.png')&&!original.has(name))await packPicture(name)
+  }
   // Only the public model reader and its textures are needed in the orbital gallery.
   for(const f of ['partsweep.js','pressmetal.js','quaymetal.js','casttextures.js',
     'vendor/three.core.js','vendor/three.module.js','vendor/three.LICENSE'])copy('web/'+f)

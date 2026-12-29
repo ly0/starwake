@@ -100,7 +100,17 @@
    "release": "v0.512.4",
    "sha256": "5b7860090e96252fff392a28eb60d4c2a91dc1d700b452c184ca3e218f7abcea",
    "title": "日冕会战 · 恒火级舰桥",
-   "w": 1920
+   "w": 1920,
+   "master": {
+    "bytes": 443744942,
+    "duration": 45,
+    "file": "armada-5124-bridge-4k.mp4",
+    "h": 2160,
+    "release": "v0.512.4",
+    "sha256": "6e430953d0c833f7862c1dc13641317c59ae27583956afdd77a2c17494139128",
+    "title": "日冕会战 · 恒火级舰桥 · 4K",
+    "w": 3840
+   }
   },
   "docs/armada-5128-pursuit.mp4": {
    "bytes": 136456813,
@@ -110,7 +120,37 @@
    "release": "v0.512.8",
    "sha256": "e5ce3ba2e04985fefd38d2bd8fef576e7aaa1ab5ec52dab179d4cb06cde4640a",
    "title": "日冕会战 · 巡洋舰穿阵",
-   "w": 1920
+   "w": 1920,
+   "master": {
+    "bytes": 1006035520,
+    "duration": 88.4,
+    "file": "armada-5128-pursuit-4k.mp4",
+    "h": 2160,
+    "release": "v0.512.8",
+    "sha256": "cb08aef48f51839c5eb245cccb707877df2a74ecc6a59000e9fe956cff468f34",
+    "title": "日冕会战 · 巡洋舰穿阵 · 4K",
+    "w": 3840
+   }
+  },
+  "docs/armada-5136-volley.mp4": {
+   "bytes": 124888054,
+   "duration": 87.667,
+   "file": "armada-5136-volley.mp4",
+   "h": 960,
+   "release": "v0.513.6",
+   "sha256": "c9a0debf9bcdc2bcf49fa8c986f069895f0f7e6bf7beccb8a804aebb3f70bfd6",
+   "title": "日冕会战 · 从弹群到舰桥",
+   "w": 1920,
+   "master": {
+    "bytes": 903954469,
+    "duration": 87.667,
+    "file": "armada-5136-volley-4k.mp4",
+    "h": 1920,
+    "release": "v0.513.6",
+    "sha256": "32a6a93d5b0edaf3beb28fd4ce221cbf1bcf0486025d2dee8b9a6e01fe8475b5",
+    "title": "日冕会战 · 从弹群到舰桥 · 4K",
+    "w": 3840
+   }
   },
   "docs/armillary.mp4": {
    "bytes": 17296472,
