@@ -92,6 +92,24 @@ export function modelUsage() {
   }
   return { active, close, far, pending }
 }
+// The live contact can be removed while the wreck is still in sight.
+// A casualty owns one additional lease on the already resident buffers.
+function borrowPlating(row, scale) {
+  row.users++
+  let held = true
+  return {
+    hull: row.layers[0],
+    lights: row.layers[1],
+    scale: scale * 0.1,
+    release() {
+      if (!held) return
+      held = false
+      row.users--
+      trimLayers()
+    },
+  }
+}
+
 function data(id, proxy, leases) {
   const key = id + (proxy ? '-far' : '')
   if (!files.has(key)) {
@@ -304,10 +322,16 @@ function assemble(id, proxy, flight) {
       return false
     }
   }
-  controls.shadowShell = () => id ? (distant || fine)?.children[0] : null
   controls.outerPlate = () => {
     const skin = distant?.children[0]
     if (skin) return { geometry: skin.geometry, scale: skin.scale.x }
+  }
+  controls.borrowOuter = () => {
+    if (!fine || disposed) return
+    const skin = fine.children[0]
+    for (const row of leases) {
+      if (!row.proxy && row.layers?.[0] === skin.geometry) return borrowPlating(row, skin.scale.x)
+    }
   }
   controls.detail = load(proxy)
   controls.detailed = () => !!fine && root.children[0] === fine

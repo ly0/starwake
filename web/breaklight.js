@@ -21,8 +21,8 @@ function instances(base, total) {
   g.instanceCount = total
   return g
 }
-const gas = instances(new T.IcosahedronGeometry(1.026, 2), 13)
-const streaks = instances(new T.PlaneGeometry(2, 2), 296)
+const gas = instances(new T.IcosahedronGeometry(1.026, 2), 33)
+const streaks = instances(new T.PlaneGeometry(2, 2), 450)
 const plates = instances(new T.BoxGeometry(1, 1, 1), 48)
 const fields = `
   attribute float serial;
@@ -43,99 +43,185 @@ const fields = `
     float side=mix(.34,.17,radial);
     return vec3((hash(i+.3)*2.-1.)*side,0.,0.);
   }
+  // The luminous fragment, its sputtering edge and its outgassing trail
+  // are three passes over one trajectory in the original hull frame.
+  float ejection(float k){
+    return (age-.023-.22*hash(k+.17))/(.61+.32*hash(k+.54));
+  }
+  vec3 course(float k){return normalize(spoke(k)+.36*breach);}
+  vec2 throwSize(float k,float t){
+    float n=hash(k+.61);
+    float rush=1.-exp(-7.*t);
+    float w=(.019+.047*n)*(.163+.726*rush+.52*t);
+    return vec2(w,1.26+rush*2.62+t*3.92);
+  }
+  float thrown(float k,float t){
+    return (.51+.73*hash(k+.61))*(.79*t+.184*(1.-exp(-7.*t)));
+  }
+  vec3 leading(float k,float t){
+    vec2 size=throwSize(k,t);
+    return seat(k)+course(k)*(thrown(k,t)+size.x*size.y*.62)+momentum*age;
+  }
+
 `
 
-// Ray integrate moving pockets of hot vapour. Surface geometry bounds
-// the cost and lets an intervening solid hide the far half of the field.
+// Local coordinates are hull lengths. The keel, magazines and drive
+// vent independently. The last group follows the larger steel fragments.
+// All roots and directions come from the destruction receipt, even if the
+// camera cuts away and returns after a gap.
 const ejectaVertex =
   fields +
   `
-  varying vec3 eye, shell, grain;
-  varying float life, gain;
+  varying vec3 eye, shell, grain, jet;
+  varying vec4 charge;
   void main(){
     float i=serial;
-    float n=hash(i+.97);
-    float lag=i<.5 ? 0. : .018+.21*hash(i+1.9);
-    bool vent=i>10.5;
-    float end=i>11.5?-1.:1.;
-    if(vent)lag=end>0.?.16:.31;
-    float a=(age-lag)/(vent?.58:.48+n*.5);
-    life=clamp(a,0.,1.);
-    gain=power*(1.-smoothstep(.47,1.,life))*smoothstep(0.,.064,life);
-    if(a<=0. || a>=1. || (i>4. && px<40.) || (vent && broken<.5)){
+    bool centre=i<.5;
+    bool magazine=i>.5 && i<2.5;
+    bool dust=i>10.5&&i<18.5;
+    bool track=i>18.5;
+    if((px<28. && i>4.5)||(px<77. && i>9.5)||(px<125. && track)||
+      (px>1440. && i>9.5)||(radial>.5 && i>9.5)){
       gl_Position=vec4(2.,2.,2.,1.);
       return;
     }
-    float curve=1.-exp(-5.3*life);
-    vec3 flow=spoke(i);
-    vec3 root=seat(i);
-    vec3 launch=root+flow*(.046+.35*life+.13*curve);
-    float width=(.08+.178*n)*(.17+.83*curve+life*.42);
-    if(vent){
-      vec3 nozzle=vec3(end,.081*sin(seed),.17*cos(seed));
-      launch=nozzle*(.355+life*.36)+momentum*age;
-      width=.042+.247*curve+.057*life;
-    }else if(i<.5) {
-      // White-hot core, slightly displaced towards the last strike.
-      launch=breach*.073;
-      width=.07+.325*curve+.076*life;
-    }else if(i<1.5) {
-      launch=breach*(.096+.24*curve);
+    float u=hash(i+.97);
+    float side=i<1.5?1.:-1.;
+    float end=hash(i+.938)*2.-1.;
+    float lag=.029+abs(end)*.183+u*.14;
+    float duration=.43+.39*hash(i+1.93);
+    float stretch=1.;
+    float fuel=.885+.36*u;
+    float drift=.37;
+    vec3 root=vec3(end*.379,.031*end,0.);
+    vec3 dir=normalize(spoke(i)+.18*breach);
+    float width=.184+.179*u;
+    if(centre){
+      // A confined first flash. The hull should still read through it.
+      root=.081*breach;
+      lag=0.;
+      duration=.45;
+      width=.334;
+      fuel=1.27;
+      drift=.05;
+    }else if(magazine){
+      lag=side>0.?.16:.31;
+      dir=normalize(vec3(side,.081*sin(seed),.17*cos(seed)));
+      root=dir*.334;
+      duration=.55;
+      drift=.479;
+      width=side>0.?.32:.387;
+      fuel=1.36;
+    }else if(dust){
+      width=.181+.156*hash(i-3.);
+      drift=.245+.29*u;
+      duration=1.07-lag;
+      fuel=.387+.477*u;
+      lag*=.67;
+    }else if(track){
+      float k=i-19.;
+      root=seat(k);
+      dir=course(k);
+      float n=hash(k+.61);
+      fuel=.431+.52*n;
     }
-    if(!vent)launch+=momentum*age*.69;
+    if(radial>.5){
+      lag=centre?0.:hash(i)*.167;
+      duration=.61;
+      root*=.32;
+      width*=1.14;
+    }
+    float a=track?ejection(i-19.):(age-lag)/duration;
+    if(a<=0.||a>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    float curve=1.-exp(-7.*a);
+    float gain=power*smoothstep(.0,.055,a)*(1.-smoothstep(.53,1.,a))*(1.-smoothstep(.75,.95,age));
+    float forward=drift*(a*.69+curve*.31);
+    width*=.163+.726*curve+.52*a;
+    if(dust)stretch=1.32;
+    else if(track){
+      vec2 span=throwSize(i-19.,a);
+      width=span.x;
+      stretch=span.y;
+      forward=thrown(i-19.,a);
+      gain*=.85;
+    }else if(!centre)stretch=1.+(magazine?.37:1.07)*curve;
+    vec3 launch=root+dir*forward+momentum*age*(centre?.75:1.);
+    jet=dir;
     vec3 axis=modelViewMatrix[0].xyz;
     vec3 origin=-(modelViewMatrix[3].xyz*mat3(modelViewMatrix))/dot(axis,axis);
-    eye=(origin-launch)/width;
+    vec3 local=(origin-launch)/width;
+    eye=local+dir*(dot(local,dir)*(1./stretch-1.));
     shell=position;
-    grain=vec3(hash(i+1.2),hash(i+.5),hash(i-3.4))+flow*(.09*life);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(launch+position*width,1.);
-  }`
+    grain=vec3(hash(i+1.2),hash(i+.5),hash(i-3.4));
+    charge=vec4(a,gain,fuel,track?1.:0.);
+    vec3 outer=position+dir*(dot(position,dir)*(stretch-1.));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(launch+outer*width,1.);
+  }
+`
 const ejectaPixel = `
   uniform highp sampler3D grains;
-  uniform float radial, px;
-  varying vec3 eye,shell,grain;
-  varying float life,gain;
-  float sampleGas(vec3 p){
-    vec3 drift=vec3(.013,-.065,.017)*life;
-    float a=texture(grains,p+drift).r-.5;
-    p+=a*.036;
-    float b=texture(grains,p*2.37+grain).r-.5;
-    float c=texture(grains,p*6.35+drift).r-.5;
-    float d=texture(grains,p*14.27-drift).r-.5;
-    return a*.64+b*.34+c*.22+d*.135;
+  uniform float radial,px;
+  uniform vec3 insolation;
+  varying vec3 eye,shell,grain,jet;
+  varying vec4 charge;
+
+  float cell(vec3 p){return texture(grains,p).r-.5;}
+  float billow(vec3 p,vec3 motion){
+    float a=cell(p+motion);
+    float b=cell(p*2.25+a*.032-motion*.52);
+    float c=cell(p*5.78+b*.019+motion*.38);
+    float d=cell(p*15.41+c*.022+grain.yzx);
+    return a*.59+b*.44+c*.285+d*.164;
   }
   void main(){
     vec3 ray=normalize(shell-eye);
     vec3 mid=eye-ray*dot(ray,eye);
     float chord=1.-dot(mid,mid);
-    if(chord<=0.)discard;
+    if(chord<=0.||charge.y<.003) discard;
     float halfPath=sqrt(chord);
-    float steps=px>85.&&px<570.?14.:8.;
-    float stepSize=2.*halfPath/steps;
-    vec3 p=mid-ray*halfPath;
+    float steps=px<84.||px>1060.?7.:(px<193.?10.:14.);
+    float ds=2.*halfPath/steps;
     float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    p+=ray*stepSize*(.18+.64*offset);
-    vec4 outflow=vec4(0.);
-    for(int j=0;j<14;j++){
-      if(float(j)>=steps || outflow.a>.965)break;
-      float r=length(p);
-      float f=sampleGas(p*(.048+.096*life)+grain);
-      float gas=.69-r+1.37*f-life*.25;
-      float alpha=clamp(gas*10.*stepSize,0.,.82)*(1.-outflow.a);
-      float h=clamp(1.22-r*1.04-1.3*life+f*1.45,0.,1.);
-      float hot=smoothstep(.09,.93,h);
-      // Glowing material cools to dust. Keep the silhouette of the actual
-      // salvage underneath visible as the incandescent mantle tears open.
-      vec3 ice=vec3(.018,.15,.64)*h+vec3(.17,1.1,1.24)*hot;
-      vec3 fire=vec3(.22,.009,.001)*h+vec3(1.62,.225,.014)*hot;
-      vec3 emission=mix(fire,ice,radial);
-      emission+=vec3(.88,.84,.68)*pow(h,4.);
-      vec3 ash=vec3(.041,.05,.063)*(.74+f);
-      outflow+=vec4(ash+emission,1.)*alpha;
-      p+=ray*stepSize;
+    vec3 p=mid+ray*(ds*(.18+.64*offset)-halfPath);
+    vec4 plume=vec4(0.);
+    float life=charge.x;
+    float age=1.-exp(-life*3.7);
+    float track=charge.w;
+    vec3 flow=-jet*(life*.074+.026*age);
+    vec3 sun=insolation;
+    float freq=.053+.036*age+.041*life;
+    vec3 travel=cross(jet,vec3(.18,-.79,.29))*life*.057;
+    for(int i=0;i<14;i++){
+      if(float(i)>=steps||plume.a>.973)break;
+      float z=dot(p,jet);
+      vec3 r=p+track*cross(jet,vec3(.31,-.35,.27))*(z*z-.27);
+      vec3 loc=r*freq+grain+travel*dot(r,r)+track*(jet*.218*z);
+      float f=billow(loc,flow);
+      float density=.643+1.17*f-length(r)+track*(.069-.097*z);
+      float alpha=(1.-exp2(-max(0.,density)*ds*15.8))*(1.-plume.a);
+      if(alpha>.0006){
+        // Dark leading lips break up the core. A single additional noise
+        // lookup along the sun gives the expanding ash a raking light.
+        float top=dot(p,sun);
+        float occult=cell(loc+flow+sun*.019);
+        float rim=smoothstep(-.53,.39,top+f-occult*.83);
+        float heat=charge.z*(.886+.61*f)-life*1.109-.48*dot(r,r)+.59*track*z;
+        heat+=.198*cell(loc*7.31+flow)-max(0.,-z)*.14;
+        float h=clamp(heat,0.,1.);
+        float hot=h*h;
+        vec3 ash=mix(vec3(.0037,.0043,.0068),vec3(.046,.037,.033),rim)*(.78+.58*f);
+        ash+=vec3(.038,.046,.069)*rim*rim*(1.-smoothstep(.031,.24,density));
+        vec3 fire=vec3(.33,.013,.0015)*h+vec3(1.72,.41,.035)*hot*hot;
+        fire+=vec3(2.54,1.96,1.03)*pow(h,8.);
+        fire+=vec3(.083,.014,.0024)*exp2(-life*6.)*charge.z;
+        vec3 ice=vec3(.013,.18,.49)*h+vec3(.26,1.28,1.92)*hot;
+        plume+=vec4(ash+mix(fire,ice,radial),1.)*alpha;
+      }
+      p+=ray*ds;
     }
-    gl_FragColor=outflow*vec4(vec3(1.),.87)*gain;
-  }`
+    gl_FragColor=plume*charge.y;
+  }
+`
 
 // Hot trails are ribbons between two points of the same ballistic path.
 // Measure the width in view space, leaving depth writes to the solid ships.
@@ -151,7 +237,7 @@ const streamVertex =
     float n=hash(i+.1);
     float p=clamp(age,0.,1.);
     if(i<.5) {
-      float flare=.68*exp(-p*10.)+.38*exp(-abs(p-.18)*13.);
+      float flare=.61*exp(-p*23.)+.12*exp(-abs(p-.18)*28.);
       float fade=mix(flare,.18*(1.-smoothstep(.0,.48,p)),low);
       float growth=mix(.61+1.37*p,.34,low);
       // The diffraction halo can span several pixels even when the
@@ -166,6 +252,40 @@ const streamVertex =
       gl_Position=projectionMatrix*q;
       return;
     }
+    if(i>=296.){
+      if(low>.5||radial>.5||px<125.||px>1440.||scrap>.5){
+        gl_Position=vec4(2.,2.,2.,1.);
+        return;
+      }
+      float k=floor((i-296.)/11.);
+      float n=hash(i+.086);
+      float a=ejection(k);
+      if(a<=.0||a>.96){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 path=course(k);
+      bool head=mod(i-296.,11.)<.5;
+      vec3 crest=leading(k,a);
+      float energy=smoothstep(.0,.061,a)*(1.-smoothstep(.31,.89,a));
+      if(head){
+        vec4 here=modelViewMatrix*vec4(crest,1.);
+        float width=clamp(lengthKM*(.012+.094*n),pixelKM*1.6,pixelKM*73.);
+        here.xy+=st*width*vec2(1.46,.94);
+        layer=vec3(0.,power*energy*(.04+.57*n)*(.72+.28*sin(53.*age+i)),0.);
+        gl_Position=projectionMatrix*here;
+        return;
+      }
+      float d=(.026+.198*n)*a;
+      vec3 drift=spoke(i+.12)*d;
+      float travel=hash(i+3.71);
+      vec3 pt=crest+drift-path*d*(travel+(.5-.5*st.x)*.31);
+      vec3 face=mat3(modelViewMatrix)*path;
+      vec2 across=vec2(-face.y,face.x)/max(.00001,length(face.xy));
+      vec4 here=modelViewMatrix*vec4(pt,1.);
+      here.xy+=st.y*across*max(.89*pixelKM,.0013*lengthKM);
+      layer=vec3(2.,power*energy*(.43+n*3.6),0.);
+      gl_Position=projectionMatrix*here;
+      return;
+    }
+
     bool vent=i>=176.;
     if(low>.5||(!vent && i>mix(26.,176.,smoothstep(5.,52.,px)))||
        (vent && (broken<.5 || px<35.))){
@@ -173,6 +293,8 @@ const streamVertex =
       return;
     }
     if(i<1.5){
+      // The planar corona belongs to the relay array, not a ship.
+      if(radial<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
       float pulse=clamp((age-.016)*2.4,0.,1.);
       float width=.16+1.56*(1.-pow(1.-pulse,1.43));
       float a=seed*.94;
@@ -197,13 +319,13 @@ const streamVertex =
     }
     float speed=.3+hash(i+9.)*1.32;
     float front=a*speed+.33*(1.-exp(-6.*a));
-    float tail=max(0.,front-(.036+.19*n)*speed*(1.-a));
+    float tail=max(0.,front-(.008+.052*n)*speed*(1.-a));
     vec4 v=modelViewMatrix*vec4(root+dir*mix(tail,front,.5+.5*st.x),1.);
     vec3 slope=mat3(modelViewMatrix)*dir;
     vec2 normal=vec2(-slope.y,slope.x)/max(.000001,length(slope.xy));
     float thickness=max(pixelKM*.78,min(pixelKM*4.,lengthKM*(.001+.0033*n*n)));
     v.xy+=normal*st.y*thickness;
-    float intensity=power*(1.-a)*(.26+1.27*n)*(1.+.49*min(1.,broken));
+    float intensity=power*(1.-a)*(.44+1.83*n)*(1.+.24*min(1.,broken));
     layer=vec3(2.,intensity,radial*step(.22,n));
     gl_Position=projectionMatrix*v;
   }`
@@ -253,13 +375,24 @@ const plateVertex =
   void main(){
     float i=serial;
     float n=hash(i+13.7);
-    float a=(age-hash(i+1.07)*.13)*(1.+.48*n);
+    bool leadingPiece=i<14. && radial<.5 && scrap<.5 && px>=125. && px<=1440.;
+    float a=leadingPiece ? ejection(i) : (age-hash(i+1.07)*.13)*(1.+.48*n);
     if(a<0.||a>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 dir=spoke(i+2.4);
     vec3 axis=spoke(i+1.67);
     float spin=seed+i+a*(4.+n*10.);
     vec3 centre=seat(i)+dir*(.09+a*(.43+hash(i+5.21)))+momentum*a*n;
     vec3 v=position*vec3(.008+.042*pow(n,3.),.002+.005*n,.006+.009*n);
+    if(leadingPiece){
+      dir=course(i);
+      centre=leading(i,a);
+      v*=.72+hash(i+.61)*.48;
+    }else if(broken>.5){
+      // Keep the fallback boxes out of the intact keel and its plates.
+      gl_Position=vec4(2.,2.,2.,1.);
+      return;
+    }
+
     v.x+=.29*v.z;
     v.z*=1.+.62*position.x;
     vec3 pt=centre+rotatePiece(v,axis,spin);
@@ -284,6 +417,7 @@ function poolItem(scene) {
   const uniforms = {
     grains: { value: gasField() },
     breach: { value: new T.Vector3() },
+    insolation: { value: new T.Vector3() },
     momentum: { value: new T.Vector3() },
     age: { value: 0 },
     spindle: { value: 0 },
@@ -331,7 +465,7 @@ function poolItem(scene) {
     metal,
     flash,
     u: uniforms,
-    shell: shedPlates(root,uniforms),
+    shell: shedPlates(root, uniforms),
     relay(visible) {
       if (visible && !housing) {
         housing = shatteredRelay(uniforms)
@@ -371,17 +505,24 @@ export function breakLight(scene, canvas, prepare) {
     const part = debris.get(b)
     finish(part)
     part.geometry?.dispose()
+    part.detail?.release()
     debris.delete(b)
   }
-  function trim(s,t,quiet) {
-    cooled.length=0
-    for (const [b,part] of debris) {
+  function trim(s, t, quiet) {
+    cooled.length = 0
+    for (const [b, part] of debris) {
       const active = s?.ruptures?.includes(b)
       if (part.actor && (!active || quiet || t >= b.ignite)) finish(part)
       if (active) continue
-      if (s && part.linger && part.geometry && t < b.ignite+b.duration*4.2 &&
-          s.scene?.sector?.id === part.zone && s.scene?.sector?.orbit === part.orbit &&
-          s.entities?.some(e => e.id === b.wreck && e.kind === 'wreck')) {
+      if (
+        s &&
+        part.linger &&
+        part.geometry &&
+        t < b.ignite + b.duration * 4.2 &&
+        s.scene?.sector?.id === part.zone &&
+        s.scene?.sector?.orbit === part.orbit &&
+        s.entities?.some((e) => e.id === b.wreck && e.kind === 'wreck')
+      ) {
         cooled.push(b)
       } else drop(b)
     }
@@ -400,21 +541,24 @@ export function breakLight(scene, canvas, prepare) {
   // Capture attitude before the old actor is recycled. Pilots already
   // leave a persistent, open wreck with its own physical break planes.
   function snapshot(s, actors, ship, model, quiet) {
-    if (debris.size) trim(s,performance.now()/1000)
+    if (debris.size) trim(s, performance.now() / 1000)
     for (const b of s.ruptures || []) {
       if (b.rotation) continue
       const actor = actors.get(b.victim)
-      const source =
-        b.victim === s.id ? model === b.model && ship : actor?.model === b.model && actor.obj
+      const source = b.victim === s.id ? model === b.model && ship : actor?.model === b.model && actor.obj
       if (!quiet && b.type === 'ship' && source && actor && actor.prior?.kind !== 'player') {
         const mesh = source.userData.solid?.userData.outerPlate?.()
         if (mesh) {
-          if (debris.size>=6 && cooled.length) drop(cooled.shift())
-          if (debris.size<6) debris.set(b,{
-            mesh, linger: !!b.wreck && b.size>=1.2,
-            actor: b.ignite > b.start && !actor.fixed && source.visible ? actor : null,
-            zone:s.scene?.sector?.id, orbit:s.scene?.sector?.orbit,
-          })
+          if (debris.size >= 6 && cooled.length) drop(cooled.shift())
+          if (debris.size < 6)
+            debris.set(b, {
+              detail: source.userData.solid.userData.borrowOuter?.(),
+              mesh,
+              linger: !!b.wreck && b.size >= 1.2,
+              actor: b.ignite > b.start && !actor.fixed && source.visible ? actor : null,
+              zone: s.scene?.sector?.id,
+              orbit: s.scene?.sector?.orbit,
+            })
         }
       }
       if (b.type === 'node') b.spindle = source?.userData?.solid?.children?.[1]?.rotation?.z ?? 0
@@ -426,13 +570,13 @@ export function breakLight(scene, canvas, prepare) {
           )
     }
   }
-  function draw(s, cam, t, h, quiet) {
+  function draw(s, cam, t, h, quiet, sunlight) {
     if (!pool.length && prepare && (s.scene?.rift?.objective || s.self?.fire || s.impacts?.length)) {
       const first = get(0)
       if (!quiet && s.scene?.rift?.objective?.marks?.some((m) => m.role === 'node')) first.relay(true)
       prepare(first.root)?.catch?.(() => {})
     }
-    if (debris.size) trim(s,t,quiet)
+    if (debris.size) trim(s, t, quiet)
     if (!s.ruptures?.length && !cooled.length) {
       if (debris.size || pool[0]?.root.visible) clear()
       return
@@ -442,15 +586,16 @@ export function breakLight(scene, canvas, prepare) {
       signal,
       best = 0,
       mark = ''
-    let surfaces = 0
-    const active=s.ruptures || []
-    const losses=cooled.length ? active.concat(cooled) : active
+    let surfaces = 0,
+      detailed = 0
+    const active = s.ruptures || []
+    const losses = cooled.length ? active.concat(cooled) : active
     for (const b of losses) {
-      if (used>=maxRuptures) break
+      if (used >= maxRuptures) break
       const since = t - b.ignite,
         age = since / b.duration
       const pending = since < 0
-      const cold = !stillBurning(b,t)
+      const cold = !stillBurning(b, t)
       if (
         !b.rotation ||
         t < b.start ||
@@ -483,7 +628,7 @@ export function breakLight(scene, canvas, prepare) {
           best = score
           signal = {
             pan: clamp(ndc.x, -0.8, 0.8),
-            level: clamp(score * .5, .15, 1) * Math.min(1,.58+.46*Math.sqrt(b.size)+px*.001),
+            level: clamp(score * 0.5, 0.15, 1) * Math.min(1, 0.58 + 0.46 * Math.sqrt(b.size) + px * 0.001),
             size: b.size,
             type: b.type,
             vents: debris.has(b) ? b.duration : 0,
@@ -492,10 +637,10 @@ export function breakLight(scene, canvas, prepare) {
       }
       const { root, clouds, metal, flash, relay, shell, u } = get(used++)
       let plates
-      if (!quiet && px > 24 && (age < .98 || debris.get(b)?.linger)) {
+      if (!quiet && px > 24 && (age < 0.98 || debris.get(b)?.linger)) {
         const part = debris.get(b)
         if (part?.mesh) {
-          part.geometry = partingHull(part.mesh,b.seq)
+          part.geometry = partingHull(part.mesh, b.seq)
           part.mesh = null
         }
         plates = part?.geometry
@@ -506,8 +651,10 @@ export function breakLight(scene, canvas, prepare) {
         const part = debris.get(b)
         if (part?.release) part.actor.obj.userData.solid.userData.coast?.(t)
       }
-      shell(pending ? null : plates)
-      u.broken.value = plates ? debris.get(b).linger ? 2 : 1 : 0
+      const outside = plates && !pending && px >= 184 && detailed < 2 ? debris.get(b).detail : null
+      if (outside) detailed++
+      shell(pending ? null : plates, outside, age)
+      u.broken.value = plates ? (debris.get(b).linger ? 2 : 1) : 0
       if (!pending && !cold && (!mark || b.focus >= 3)) mark = b.type
       relay(node && !quiet && age < 0.6 && px > 4 && used <= 6)
       u.spindle.value = b.spindle || 0
@@ -521,6 +668,8 @@ export function breakLight(scene, canvas, prepare) {
       if (b.from) u.breach.value.fromArray(b.from).applyQuaternion(inverse)
       fragmentMotion(u.momentum.value, b, length).applyQuaternion(inverse)
       u.breach.value.normalize()
+      if (sunlight) u.insolation.value.copy(sunlight).applyQuaternion(inverse).normalize()
+      else u.insolation.value.set(-0.73, 0.53, 0.44)
       u.age.value = age
       u.seed.value = (b.seq * 1.32187) % 71
       u.radial.value = node ? 1 : 0
@@ -534,7 +683,7 @@ export function breakLight(scene, canvas, prepare) {
       clouds.visible =
         !pending && !quiet && !scrap && px >= 8 && age < 0.95 && surfaces < h * h * 0.6 && used <= 6
       if (clouds.visible) surfaces += px * px
-      metal.visible = !plates && !pending && !cold && !quiet && px > 27
+      metal.visible = (!plates || (px >= 125 && px <= 1440)) && !pending && !cold && !quiet && px > 27
     }
     hide(used)
     if (signal) s.breakSound?.(signal)

@@ -2841,7 +2841,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) siteSignals.clear()
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
-    else breakup.draw(s, cam, t, h, reduced.matches || s.saver)
+    else breakup.draw(s, cam, t, h, reduced.matches || s.saver, keyLight.position)
     if (seat) {
       cockpit ??= bridgeGlass()
       cockpit.collect(scene, cam, seat.head)

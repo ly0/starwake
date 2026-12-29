@@ -136,22 +136,57 @@ export function partingHull(mesh, seq) {
   g.setAttribute('tint', new T.BufferAttribute(rgb, 3, true))
   g.setAttribute('section', new T.BufferAttribute(section, 4))
   g.setAttribute('wall', new T.BufferAttribute(wall, 1, true))
+  g.userData.fracture = { centres, slope, cut }
   return g
 }
 
 const vertexShader = `
-  attribute vec4 section;
-  attribute float wall;
-  attribute vec3 tint;
+  #ifdef ARMOUR
+    attribute vec3 color;
+    uniform vec4 pieces[31];
+    uniform vec3 cutPlane;
+    varying float compartment;
+    // Match partingHull in the coordinate system of the installed model.
+    // Fine meshes are indexed and shared, so never split or rewrite them.
+    vec4 pickSection(vec3 pt){
+      float rib=pt.x+pt.y*cutPlane.x+.19*pt.z+cutPlane.y;
+      int keel=rib<-.16 ? 0 : rib<.16 ? 1 : 2;
+      if(dot(pt.yz,pt.yz)>.0075+abs(rib)*.005){
+        int station=int(clamp(floor(3.5+rib*6.8),0.,6.));
+        int arm=abs(pt.z)>abs(pt.y) ? (pt.z<0. ? 0 : 1) : pt.y<0. ? 2 : 3;
+        vec4 branch=pieces[3+station*4+arm];
+        if(branch.w>=3.) return branch;
+      }
+      return pieces[keel];
+    }
+  #else
+    attribute vec4 section;
+    attribute float wall;
+    attribute vec3 tint;
+    uniform float lining;
+  #endif
+
   uniform vec3 momentum,breach;
   uniform float seed,age;
   varying float depth;
   varying vec3 p,face,rgb;
   varying vec3 heat;
+  varying vec3 fragment,look;
   vec3 rotatePart(vec3 v,vec3 axis,float c,float s) {
     return v*c+cross(axis,v)*s+axis*dot(axis,v)*(1.-c);
   }
   void main(){
+    #ifdef ARMOUR
+      vec3 local=position*cutPlane.z;
+      vec4 section=pickSection(local);
+      compartment=section.w;
+      rgb=color;
+      depth=0.;
+    #else
+      vec3 local=position*(1.-lining*.034);
+      rgb=tint*tint;
+      depth=wall;
+    #endif
     float id=section.w;
     vec3 centre=section.xyz;
     float k=seed+id*19.34;
@@ -167,54 +202,101 @@ const vertexShader = `
     float angle=t*(1.43+noise.z*.75+outboard*2.7);
     float c=cos(angle),s=sin(angle);
     vec3 dir=centre*vec3(.93,2.,2.)+noise*(.081+.135*outboard)-breach*.07;
-    vec3 drift=momentum*max(0.,age)+dir*(t+.23*t*t);
-    vec3 pt=centre+drift+rotatePart(position-centre,spin,c,s);
-    p=position;
-    depth=wall;
-    face=normalMatrix*rotatePart(normal,spin,c,s);
-    rgb=tint*tint;
+    vec3 drift=momentum*max(0.,age)+dir*(t+.048*t*t);
+    vec3 pt=centre+drift+rotatePart(local-centre,spin,c,s);
+    p=local;
+    face=rotatePart(normal,spin,c,s);
+    fragment=pt-momentum*max(0.,age);
+    vec3 axis=modelViewMatrix[0].xyz;
+    look=-(modelViewMatrix[3].xyz*mat3(modelViewMatrix))/dot(axis,axis)-momentum*max(0.,age);
     heat=vec3(t,outboard,abs(p.x-centre.x));
     gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
   }
 `
 const fragmentShader = `
+  #ifdef ARMOUR
+    varying float compartment;
+  #endif
   uniform highp sampler3D grains;
   uniform float age,power,broken;
+  uniform vec3 insolation;
   varying float depth;
   varying vec3 p,face,rgb,heat;
+  varying vec3 fragment,look;
+  vec3 bounce(vec3 light,vec3 pt,vec3 n,float t){
+    vec3 d=light-pt;
+    float reach=dot(d,d);
+    float pulse=(1.-exp(-t*82.))*exp(-t*9.1);
+    float response=dot(n,d)*inversesqrt(max(.0001,reach));
+    float shine=.027+.78*max(0.,response);
+    return vec3(1.,.28,.054)*pulse*shine/(1.+48.*reach);
+  }
   void main(){
+    #ifdef ARMOUR
+      // Drop triangles that straddle a cut instead of stretching them
+      // between two pieces. The closed inner shell covers the torn edge.
+      if(fwidth(compartment)>.00005) discard;
+    #endif
+    #ifdef LAMPS
+      float row=floor(p.x*92.+p.z*43.+p.y*23.);
+      float delay=fract(sin(row*7.441+compartment)*64.715);
+      float outage=(heat.x-.027-.22*delay-.048*heat.y);
+      if(outage>.07) discard;
+      float arc=sin(age*48.+delay*11.);
+      float flux=(1.-smoothstep(-.02,.07,outage))*(1.-step(0.,outage)*step(.13,arc)*.93);
+      gl_FragColor=vec4(rgb*1.62,power*flux);
+      return;
+    #endif
+
     if(depth>0. && heat.x<=0.)discard;
     vec3 n=face*inversesqrt(max(.00001,dot(face,face)))*(gl_FrontFacing?1.:-1.);
-    float side=max(0.,dot(n,vec3(.37,.67,.62)));
-    float flare=1.-smoothstep(.0,.49,heat.x);
-    float scar=texture(grains,p*1.26).r*.72+texture(grains,p*6.4).r*.28;
-    float rim=1.-min(1.,abs(n.z));
+    vec3 observer=normalize(look-fragment);
+    float side=max(0.,dot(n,insolation));
+    vec3 H=insolation+observer;
+    float glint=pow(max(0.,dot(n,H)*inversesqrt(max(.00001,dot(H,H)))),39.);
+    float flare=1.-smoothstep(.0,.53,heat.x);
+    float scar=texture(grains,p*1.26).r*.57+texture(grains,p*6.4).r*.43;
+    float rim=1.-min(1.,abs(dot(observer,n)));
     float cut=heat.z/(.167-.087*heat.y);
-    float crack=smoothstep(.84,1.16,cut+.57*(scar-.5));
-    float interior=gl_FrontFacing?.0:.43;
-    float rimWall=smoothstep(.71,1.,depth+.27*(scar-.5));
-    float molten=smoothstep(.56,.86,scar+.12*crack-.36*heat.x+interior*.23+rimWall*.31);
-    float hot=.032*rim+crack*.16+interior*.22+molten*2.38+rimWall*.54;
-    hot*=smoothstep(-.009,.039,heat.x)*(.36+.64*flare);
-    vec3 fire=mix(vec3(1.,.071,.003),vec3(1.85,.59,.048),molten*flare);
-    vec3 base=rgb*(.19+side*.83)+vec3(.07,.127,.195)*rim*.26;
-    vec3 tile=abs(fract(p*vec3(55.,67.,48.))-.5);
-    float seam=max(max(tile.x,tile.y),tile.z);
+    float crack=smoothstep(.87,1.07,cut+.34*(scar-.5));
     float dust=texture(grains,p*13.).r;
-    float panel=1.-.56*smoothstep(.44,.5,seam)*(1.-smoothstep(.002,.006,fwidth(p.x)));
+    float slag=texture(grains,p*4.77+age*.031).r;
+    float molten=smoothstep(.779,.943,scar+.134*crack-.27*heat.x+.148*slag);
+    float hot=.002*rim+crack*.024+molten*1.47;
+    vec3 fire=mix(vec3(1.,.062,.004),vec3(1.95,.63,.058),molten*flare);
+    vec3 sky=vec3(.12,.246,.446)*(.26+.55*max(n.y,0.));
+    vec3 pigment=rgb*(.67+.39*dust);
+    vec3 base=pigment*(sky+side*vec3(.89,.625,.416))+vec3(.092,.195,.33)*rim*rim*.25;
+    base+=vec3(.8,.662,.492)*glint*(.41+.45*dust);
+    // The cut has alternating deck plates, dark trunks, hot edges and
+    // exposed service openings. At distance collapse to the larger ribs.
+    float fine=1.-smoothstep(.002,.008,fwidth(p.x));
+    vec3 tile=abs(fract(p*vec3(41.,67.,47.))-.5);
+    float seam=max(max(tile.x,tile.y),tile.z);
+    float panel=1.-.62*smoothstep(.44,.49,seam)*fine;
+    float line=0.;
     if(depth>0.){
-      // Preserve alternating dark baffles and bright bands at the cut.
-      float band=.5+.5*sin((depth+.14*scar)*92.);
-      float line=smoothstep(.53,.82,band)*(1.-smoothstep(.002,.021,fwidth(depth)));
-      base=vec3(.06,.084,.112)*(.4+side)*(.57+.8*line);
-      hot*=.55+line*.63;
+      vec3 grid=fract(vec3(depth*22.+scar*.74,p.y*63.,(p.z-p.x*.42)*68.));
+      float detail=1.-smoothstep(.023,.096,fwidth(depth));
+      float rail=smoothstep(.79,.925,grid.x);
+      float opening=step(.42,grid.x)*step(.49,grid.z);
+      line=mix(.123,rail,detail);
+      float port=detail*opening*step(.34,grid.y)*step(.49,dust);
+      float rimWall=smoothstep(.90,1.,depth+.036*(scar-.5));
+      float stem=smoothstep(.48,.71,slag+.34*rimWall-.21*heat.x);
+      hot=(.019+1.33*line*stem+.51*rimWall*stem+.57*port*slag+.138*stem)*(.22+1.29*dust);
+      fire=mix(vec3(.864,.027,.001),vec3(1.98,.526,.086),line*flare+port*.3);
+      base=vec3(.036,.054,.084)*(.19+.7*side)*(.14+.96*line);
     }
-    float cool=smoothstep(.24,1.64,age);
-    base*=panel*(.22+dust*.89)*(1.-smoothstep(.0,.69,age)*.59);
-    hot*=.56+.78*dust;
-    hot*=mix(1.,.012+.024*crack+.74*rimWall*smoothstep(.47,.72,dust),cool);
-    vec3 light=vec3(.89,.24,.064)*flare*(.32+side)*max(.0,.25-age);
-    vec3 col=base+light+fire*hot;
+    float cool=smoothstep(.21,1.19,age);
+    base*=panel*(.63+dust*.55)*(1.-smoothstep(.0,.71,age)*.55);
+    hot*=smoothstep(.0,.036,heat.x)*(.64+.38*flare);
+    hot*=mix(1.,.013+.023*crack+.67*line*step(.49,slag),cool);
+    vec3 lit=bounce(vec3(0.),fragment,n,max(.0,age))*1.74;
+    lit+=bounce(vec3(.36,.0,.0),fragment,n,max(.0,age-.16))*1.94;
+    lit+=bounce(vec3(-.36,.0,.0),fragment,n,max(.0,age-.31))*1.69;
+    vec3 col=base+lit*(.549+rim*.52+dust*.61)+fire*hot;
+
     float fade=1.-smoothstep(.55+.22*scar,1.,age);
     if(broken>1.5) {
       fade=1.-smoothstep(2.52+.88*scar,4.2,age);
@@ -227,27 +309,49 @@ const fragmentShader = `
 // Pool slots move between casualties as they leave the frustum. Geometry
 // follows its destruction receipt, never a reusable actor id or pool slot.
 export function shedPlates(root, uniforms) {
-  const shell = new T.Mesh(
-    undefined,
-    new T.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms,
-      side: T.DoubleSide,
-      forceSinglePass: true,
-      transparent: true,
-      depthWrite: true,
-      toneMapped: false,
-    }),
-  )
-  const empty = shell.geometry
-  shell.name = 'Parted hull'
-  shell.frustumCulled = false
-  shell.renderOrder = 5
-  shell.raycast = () => {}
-  root.add(shell)
-  return (geometry) => {
-    shell.visible = !!geometry
-    shell.geometry = geometry || empty
+  uniforms.pieces = { value: new Float32Array(31 * 4) }
+  uniforms.cutPlane = { value: new T.Vector3() }
+  uniforms.lining = { value: 0 }
+  const empty = new T.BufferGeometry()
+  function make(name, defines) {
+    const mesh = new T.Mesh(
+      empty,
+      new T.ShaderMaterial({
+        defines,
+        vertexShader,
+        fragmentShader,
+        uniforms,
+        side: T.DoubleSide,
+        forceSinglePass: true,
+        transparent: true,
+        depthWrite: !defines.LAMPS,
+        toneMapped: false,
+      }),
+    )
+    mesh.name = name
+    mesh.frustumCulled = false
+    mesh.renderOrder = defines.LAMPS ? 5.2 : 5
+    mesh.raycast = () => {}
+    mesh.visible = false
+    root.add(mesh)
+    return mesh
+  }
+  const lining = make('Parted hull', {})
+  const skin = make('Parted armour', { ARMOUR: 1 })
+  const lights = make('Parted lights', { ARMOUR: 1, LAMPS: 1 })
+  function use(mesh, geometry) {
+    mesh.visible = !!geometry
+    mesh.geometry = geometry || empty
+  }
+  return (geometry, detail, age) => {
+    use(lining, geometry)
+    use(skin, detail?.hull)
+    use(lights, detail?.lights && age < 0.7 ? detail.lights : null)
+    uniforms.lining.value = detail ? 1 : 0
+    if (detail) {
+      const { slope, cut, centres } = geometry.userData.fracture
+      uniforms.pieces.value.set(centres)
+      uniforms.cutPlane.value.set(slope, cut, detail.scale)
+    }
   }
 }

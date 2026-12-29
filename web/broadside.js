@@ -413,12 +413,12 @@ export function broadside(scene) {
     for (const q of losses || []) {
       const age = t - q.ignite
       if (age < 0 || age > q.duration || !q.rotation || q.type === 'scrap') continue
-      const pulse = (1.33 * Math.exp(-age * 3.9) + 0.24) * Math.max(0, 1 - age / q.duration)
+      const pulse = (1.52 * Math.exp(-age * 8.4) + 0.16) * Math.max(0, 1 - age / q.duration)
       const r = Math.min(15, 0.29 + q.size * 1.21)
       a.fromArray(q.center)
       const tint = q.type === 'node' ? 0x69eafe : 0xff7625
       hue.setHex(tint)
-      flare(a, r * 0.79, hue, pulse * 1.12, 0.057)
+      flare(a, r * 0.774, hue, pulse * 0.864, 0.057)
       bank.lamp(a, null, tint, r * 2.4, pulse * 9.8)
       activity += pulse * 4
       if (q.type !== 'ship' || q.size < 0.36) continue
@@ -437,7 +437,7 @@ export function broadside(scene) {
           .addScaledVector(axis, q.size * 0.36)
         const hot = side > 0 ? 0xffa143 : 0xff5933
         hue.setHex(hot)
-        flare(b, r * 0.54, hue, gain * 1.52, 0.039)
+        flare(b, r * 0.373, hue, gain * 1.127, 0.039)
         bank.lamp(b, axis, hot, r * 0.84, gain * 10)
       }
     }
