@@ -178,6 +178,7 @@ function plot(scene, plan, clock) {
         vec2 p=gl_PointCoord-.5;
         float a=exp(-22.*dot(p,p))*.42+exp(-165.*dot(p,p));
         vec3 tint=mark<-.5?vec3(1.,.24,.09):mix(vec3(.17,.8,1.),vec3(1.,.71,.15),mark);
+        if(mark>1.5)tint=vec3(.05,1.,.395);
         gl_FragColor=vec4(tint,a);
       }`,
     }),
@@ -257,8 +258,9 @@ function plot(scene, plan, clock) {
     for (const e of state.entities) {
       if (!Number.isFinite(e.distance) || e.distance < 0 || e.id === state.id) continue
       const selected = e.id === state.selected
-      if (e.distance > 80 && !selected) continue
-      const obj = actors.get(e.id)?.obj
+      if (e.distance > 80 && !selected && e.kind !== 'pilot') continue
+      const own = state.observation && e.kind === 'pilot'
+      const obj = own ? state.home : actors.get(e.id)?.obj
       if (!obj?.visible) continue
       relative.subVectors(obj.position, ship.position).applyQuaternion(inverse)
       const r = Math.min(1, Math.log1p(e.distance) / Math.log(81))
@@ -268,7 +270,7 @@ function plot(scene, plan, clock) {
         z = -relative.x
       const hot = e.kind === 'pirate'
       stars.setXYZ(count, x, y, z)
-      accents.setX(count, selected ? 1 : hot ? -1 : 0)
+      accents.setX(count, own ? 2 : selected ? 1 : hot ? -1 : 0)
       const end = count * 2
       heightLines.setXYZ(end, x, 0, z)
       heightLines.setXYZ(end + 1, x, y, z)

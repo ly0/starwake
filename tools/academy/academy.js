@@ -480,6 +480,7 @@ addEventListener('message', (e) => {
   ) {
     one('#camera-bank').hidden = !m.enabled
     one('[data-shot="escort"]').hidden = !m.escort
+    one('[data-shot="flag"]').hidden = !m.flag
     for (const button of one('#camera-bank').children)
       button.setAttribute('aria-pressed', String(button.dataset.shot === m.shot))
   } else if (m?.type === 'yard-in-view' && selected.course === 'armada' && m.exercise === active.id) {

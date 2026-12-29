@@ -462,29 +462,39 @@
     const q = s.scene?.armada
     return q && !q.result && !steady.matches && !s.saver && s.entities.some((e) => e.id === q.escort)
   }
+  function ownFlag() {
+    const q = s.scene?.armada
+    if (!q || q.result) return
+    const first = q.flags[0]
+    if (s.entities.some((e) => e.id === first && e.kind === 'guard' && e.hp > 0)) return first
+  }
   let lastCamera = ''
   function reportCamera() {
     const enabled = cameraAvailable()
     const angle = document.querySelector('#world')?.dataset.armada
     const tracking = angle === 'pursuit' || angle === 'pursuit-loss'
     const seated = document.querySelector('[data-act=helmSeat][aria-pressed=true]')
-    const shot = seated ? 'seat' : tracking ? 'escort' : angle ? 'auto' : 'manual'
+    const flagship = !!document.querySelector('#world[data-flag-deck]')
+    const flag = enabled && !!ownFlag()
+    const shot = flagship ? 'flag' : seated ? 'seat' : tracking ? 'escort' : angle ? 'auto' : 'manual'
     const escort = !!(tracking || (enabled && canFollow()))
-    const state = [shot, enabled, escort].join('/')
+    const state = [shot, enabled, escort, flag].join('/')
     if (state === lastCamera) return
     lastCamera = state
-    report('yard-camera', { enabled, escort, shot })
+    report('yard-camera', { enabled, escort, shot, flag })
   }
   function chooseCamera(shot) {
     if (!document.body.classList.contains('cinema') || !cameraAvailable()) return
-    if (!['auto', 'seat', 'escort'].includes(shot) || (shot === 'escort' && !canFollow())) return
+    if (!['auto', 'seat', 'escort', 'flag'].includes(shot) || (shot === 'escort' && !canFollow())) return
+    if (shot === 'flag' && !ownFlag()) return
     view.reset()
     s.followEscort = shot === 'escort'
+    if (shot === 'flag') view.helmSeat(ownFlag())
     if (shot === 'seat') view.helmSeat()
   }
   function watchBattle(watch) {
     s.followEscort = false
-    if (watch) view.reset()
+    if (watch || document.querySelector('#world[data-flag-deck]')) view.reset()
     if (document.body.classList.contains('cinema') !== watch) act('hide', 'clean')
     if (!watch) selectFlag()
   }

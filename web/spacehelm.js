@@ -49,8 +49,10 @@ function eyePoint(model) {
   return eye
 }
 
-export function helmCamera(model, deck = 0) {
-  const eye = eyePoint(model)
+// The pilot rig is ten object units long. A remote actor uses one
+// unit for its entire hull, including its dorsal observation deck.
+export function helmCamera(model, deck = 0, unitsPerHull = 10) {
+  const eye = eyePoint(model).multiplyScalar(unitsPerHull / 10)
   // Ships use local +X as the bow, +Y as up. Three cameras face -Z.
   const bow = new T.Quaternion(0, -Math.SQRT1_2, 0, Math.SQRT1_2)
   const attitude = new T.Euler(0, 0, 0, 'YZX')

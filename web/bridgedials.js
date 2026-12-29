@@ -1,3 +1,4 @@
+import { drawFlagReadings } from './flagbridge.js'
 import { condition, reserve } from './plating.js'
 import { topSpeed } from './propulsion.js'
 
@@ -14,8 +15,8 @@ const deg = (a) => (360 + (round((a * 180) / PI) % 360)) % 360
 export function bridgeDials(ctx, s, ship, actors, marks) {
   const m = s.self
   const heading = PI * 0.5 - ship.rotation.y
-  const limit = max(1, topSpeed(s))
-  const speed = round(m.speed)
+  const limit = s.observation ? 1 : max(1, topSpeed(s))
+  const speed = round(m.speed || 0)
   function text(value, x, y, size, shade = white) {
     ctx.font = '600 ' + size + 'px ui-monospace, monospace'
     ctx.fillStyle = shade
@@ -50,19 +51,20 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
   ctx.textBaseline = 'middle'
   box(0, 0, 1024, 384, '#040f19')
 
-  const c = condition(s)
-  text('DEF', 42, 26, 20, blue)
-  text('SYS', 206, 26, 20, ink)
-  stroke([9, 46, 240, 46])
-  for (let i = 0; i < 4; i++) {
-    const y = 75 + i * 52
-    const fraction = clamp(i === 3 ? m.energy / 100 : c.left[i] / max(1, c.max[i]))
-    const hue = fraction < 0.22 ? '#ff7157' : i === 0 ? blue : i === 3 ? gold : white
-    text(['SHD', 'ARM', 'HUL', 'CAP'][i], 39, y, 22, ink)
-    text(i === 3 ? round(m.energy) : reserve(c.left[i], c.max[i]), 210, y, 25, hue)
-    for (let n = 0; n < 10; n++) box(76 + n * 10, y - 9, 8, 18, n < fraction * 10 ? hue : '#233848')
+  const c = !s.observation && condition(s)
+  if (!s.observation) {
+    text('DEF', 42, 26, 20, blue)
+    text('SYS', 206, 26, 20, ink)
+    stroke([9, 46, 240, 46])
+    for (let i = 0; i < 4; i++) {
+      const y = 75 + i * 52
+      const fraction = clamp(i === 3 ? m.energy / 100 : c.left[i] / max(1, c.max[i]))
+      const hue = fraction < 0.22 ? '#ff7157' : i === 0 ? blue : i === 3 ? gold : white
+      text(['SHD', 'ARM', 'HUL', 'CAP'][i], 39, y, 22, ink)
+      text(i === 3 ? round(m.energy) : reserve(c.left[i], c.max[i]), 210, y, 25, hue)
+      for (let n = 0; n < 10; n++) box(76 + n * 10, y - 9, 8, 18, n < fraction * 10 ? hue : '#233848')
+    }
   }
-
   // Compass tape and the two independent flight readings.
   const az = deg(heading)
   ctx.save()
@@ -82,23 +84,25 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
   text(String(az).padStart(3, '0') + '°', 512, 56, 32, white)
   text('HDG', 350, 75, 19, blue)
   text('ELV ' + round((ship.rotation.z * 180) / PI) + '°', 669, 75, 19, blue)
-  for (const side of [-1, 1]) {
-    for (let n = 0; n < 7; n++)
-      box(
-        512 + side * (141 + n * 12) - 4,
-        112 + n * 3,
-        8,
-        58 - n * 6,
-        n < (7 * speed) / limit ? blue : '#1a3748',
-      )
+  if (s.observation) drawFlagReadings(s, text, box, stroke, az, round((ship.rotation.z * 180) / PI))
+  else {
+    for (const side of [-1, 1]) {
+      for (let n = 0; n < 7; n++)
+        box(
+          512 + side * (141 + n * 12) - 4,
+          112 + n * 3,
+          8,
+          58 - n * 6,
+          n < (7 * speed) / limit ? blue : '#1a3748',
+        )
+    }
+    text(speed, 512, 139, abs(speed) > 9999 ? 52 : 74, white)
+    text('m/s', 512, 199, 22, blue)
+    const ratio = clamp(speed / limit)
+    box(286, 225, 452, 6, '#1a3748')
+    box(286, 225, 452 * ratio, 6, m.boost > 0 ? gold : blue)
+    for (let i = 0; i < 5; i++) box(285 + i * 113, 222, 2, 14, white)
   }
-  text(speed, 512, 139, abs(speed) > 9999 ? 52 : 74, white)
-  text('m/s', 512, 199, 22, blue)
-  const ratio = clamp(speed / limit)
-  box(286, 225, 452, 6, '#1a3748')
-  box(286, 225, 452 * ratio, 6, m.boost > 0 ? gold : blue)
-  for (let i = 0; i < 5; i++) box(285 + i * 113, 222, 2, 14, white)
-
   const x = 900,
     y = 119
   // Keep the range rings round on the 203 x 164 mm glass. Apply
@@ -112,16 +116,22 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
     const r = i % 4 ? 99 : 83
     stroke([x + r * sin(a), y - r * cos(a), x + 104 * sin(a), y - 104 * cos(a)], ink)
   }
-  let selected, px, py
+  let selected, px, py, pilotMark
   let count = 0
   for (const e of s.entities) {
     if (e.id === s.id || !Number.isFinite(e.distance) || e.distance < 0) continue
-    const p = actors.get(e.id)?.obj
+    const own = s.observation && e.kind === 'pilot'
+    const p = own ? s.home : actors.get(e.id)?.obj
     if (!p?.visible) continue
     const delta = atan2(p.position.x - ship.position.x, ship.position.z - p.position.z) - heading
     const r = 94 * clamp(Math.log1p(e.distance) / Math.log1p(80))
     const a = x + r * sin(delta),
       b = y - r * cos(delta)
+    if (own) {
+      // The observer can find the pilot's hull without retargeting it.
+      pilotMark = [a - 12, b + 8, a, b - 10, a + 12, b + 8]
+      continue
+    }
     if (e.id === s.selected) {
       selected = e
       px = a
@@ -139,6 +149,10 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
     }
   }
   if (marks) marks.length = count
+  if (pilotMark) {
+    stroke(pilotMark, '#061313', 12)
+    stroke(pilotMark, '#74ff98', 6)
+  }
   if (selected) stroke([px, py - 9, px + 9, py, px, py + 9, px - 9, py, px, py - 9], gold, 3)
   stroke([x - 8, y + 8, x, y - 12, x + 8, y + 8, x, y + 4, x - 8, y + 8], white, 3)
   ctx.restore()
@@ -153,8 +167,8 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
     ctx.fillText(title, 842, 238, 114)
     ctx.fillStyle = gold
     ctx.fillText(selected.distance.toFixed(1) + ' km', 961, 238, 107)
-  } else
-    text(selected ? selected.distance.toFixed(1) + ' km' : '80 km', x, 238, 25, selected ? gold : ink)
+  } else text(selected ? selected.distance.toFixed(1) + ' km' : '80 km', x, 238, 25, selected ? gold : ink)
+  if (s.observation) return
   for (let i = 0; i < 8; i++) {
     const x = 64 + i * 128
     box(x - 49, 269, 98, 4, i === 4 || i === 7 ? gold : blue)

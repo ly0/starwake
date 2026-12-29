@@ -418,7 +418,7 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
       sun.radiance.value.setRGB(0, 0, 0)
     }
     const self = state.self
-    const demand = driveLoad(state)
+    const demand = state.observation ? 0 : driveLoad(state)
     let next =
       lever < 0 || t < last || t - last > 0.55 ? demand : T.MathUtils.damp(lever, demand, 14, t - last)
     last = t
@@ -428,7 +428,7 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
       throttle(casing.geometry, lever)
     }
     engine.value = self.boost > 0 ? 1 : 0.17
-    warning.value = self.energy < 22 ? 1 : 0
+    warning.value = (state.observation ? self.hp < self.maxHp * .22 : self.energy < 22) ? 1 : 0
   }
   update.ready=ready
   return update

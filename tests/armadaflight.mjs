@@ -153,7 +153,9 @@ try {
     assert.equal(await p.locator('#camera-bank [aria-pressed=true]').count(), 1)
     if (name === 'escort') await world('[data-armada=pursuit]')
     if (name === 'auto') await checkView()
+    if (name === 'flag') await world('[data-flag-deck]:not([data-armada])')
     if (name === 'seat') {
+      await world(':not([data-flag-deck])')
       await frame.locator('[data-act=helmSeat][aria-pressed=true]').first().waitFor({ state: 'attached' })
       await world(':not([data-armada])')
     }
@@ -176,6 +178,7 @@ try {
       }
     }
     if (!calm && !saver) await choose('escort')
+    await choose('flag')
     await choose('seat')
     await choose('auto')
     assert.deepEqual(order(), [])

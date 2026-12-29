@@ -1,3 +1,4 @@
+import { flagContact, observerScope } from './flagbridge.js'
 import { commandTier } from './galleryframe.js'
 import { bridgeGlass } from './bridgeglass.js'
 import { infrastructure } from './fieldtypes.js'
@@ -347,21 +348,32 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     indicate(on)
   }
-  let seat, cockpit, deckTier
-  function readyDeck(tier, saver) {
-    if (deckTier !== tier) {
-      cockpit?.dispose()
-      deckTier = tier
-      cockpit = bridgeGlass(tier, sky.grain)
-      cockpit.prepare(renderer, saver)
+  let seat, cockpit, homeGlass, deckTier, flagGlass, visitingTier
+  function readyDeck(tier, saver, guest) {
+    if (guest) {
+      if (visitingTier !== tier) {
+        flagGlass?.dispose()
+        visitingTier = tier
+        flagGlass = bridgeGlass(tier, sky.grain)
+        flagGlass.prepare(renderer, saver)
+      }
+      return flagGlass
     }
+    if (deckTier !== tier) {
+      homeGlass?.dispose()
+      deckTier = tier
+      homeGlass = bridgeGlass(tier, sky.grain)
+      homeGlass.prepare(renderer, saver)
+    }
+    return homeGlass
   }
   function leaveSeat() {
     if (!seat) return
     seat = null
+    delete canvas.dataset.flagDeck
     onSeatChange(null)
   }
-  function helmSeat(s) {
+  function helmSeat(s, guest) {
     if (seat) {
       leaveSeat()
       return true
@@ -374,7 +386,15 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     s.rangeDial?.close(true)
     if (follow || afterglow || aimed || paired.active() || watchLane || quarry.current() || (manual && !localLook))
       reset()
-    seat = helmCamera(vehicle, commandTier(length))
+    if (guest) {
+      const flag = flagContact(s, guest)
+      const actor = actors.get(guest)
+      if (!flag || !actor?.obj.visible) return false
+      seat = helmCamera(actor.model, commandTier(actor.obj.scale.x), 1)
+      seat.guest = guest
+      seat.scope = observerScope(guest)
+      canvas.dataset.flagDeck = 'true'
+    } else seat = helmCamera(vehicle, commandTier(length))
     onSeatChange(seat)
     return true
   }
@@ -1459,7 +1479,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       }
   }
   function draw(s, t, dt, points, rendered) {
-    if (seat && !atHelm(s)) leaveSeat()
+    const flagReport = seat?.guest && flagContact(s, seat.guest)
+    if (seat && (!atHelm(s) || (seat.guest && !flagReport))) leaveSeat()
     const me = s.me || { x: 0, y: 0 }
     const plate = s.soundings?.plan(rendered, w, h)
     rule.publish(plate)
@@ -2290,6 +2311,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       !busy&&!plate&&!instrument&&!pair&&!quarryFrame&&!berthView&&!exitView&&!watched&&!tracking&&!levelTarget&&
       !s.rangeDial?.active()&&!s.lightDesk?.active?.()&&!reel.active()&&!s.wayGlass?.active?.()&&!s.quay?.active()&&!s.tactical)
     const plotPrior = plot && [wantYaw, wantPitch, wantRange]
+    // Resolve the guest bridge once after the actor list has been refreshed.
+    // A result or a missing friend hands control to the normal camera.
+    const guestHull = seat?.guest && actors.get(seat.guest)?.obj
+    if (seat?.guest && !guestHull?.visible) leaveSeat()
     const available = !seat && !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
       !levelTarget && !tracking && !s.rangeDial?.active() && !s.lightDesk?.active?.() &&
       !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical
@@ -2593,15 +2618,16 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     s.quay?.apply(cam, ship, actors)
     guideLens = s.wayGlass
     if (!crossing && !plate && guideLens?.camera(cam, frame, center, w, h, baseFov)) ship.visible = false
+    const guest = seat?.guest ? guestHull : null
     if (seat) {
-      ship.visible = false
+      if (!guest) ship.visible = false
       const offset = s.throttle?.shift(w, h, w * 0.5, h * 0.5) || 0
-      seat.apply(cam, ship, reduced.matches ? 0 : bank, w, h, offset)
+      seat.apply(cam, guest || ship, guest || reduced.matches ? 0 : bank, w, h, offset)
       forward.copy(seat.axis)
     }
     const opposite = gateDest(stars[id], grid)
     const piloting =
-      !!ship.visible && !watched && !plate && !crossing && !instrument && !reel.active() && !s.quay?.active()
+      !seat && !!ship.visible && !watched && !plate && !crossing && !instrument && !reel.active() && !s.quay?.active()
     // Looking at another local ship puts the eye over that ship's
     // shoulder. Clear the full sightline using the subject's hull length.
     const watchingShip =
@@ -2645,7 +2671,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       cam.getWorldDirection(forward)
     }
     if (!inbound && !lens.precise() && !plate && !dial && !crossing && !s.lightDesk?.active?.() &&
-        !guideLens?.active?.() && !s.quay?.active() && !watched && ship.visible) {
+        !guideLens?.active?.() && !s.quay?.active() && !seat && !watched && ship.visible) {
       cam.updateProjectionMatrix()
       cam.near = clearDepth(cam,ship,length,actors)
     }
@@ -2851,12 +2877,22 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver, keyLight.position)
-    // The exercise starts behind a cover, leaving time to upload the
-    // current bridge before the first camera cut. Never fetch other decks.
-    if (seat) {
-      readyDeck(seat.deck, s.saver)
-      cockpit.collect(scene, cam, seat.head)
-    } else if (battle && vehicle >= 0 && !inside && !m.docked) readyDeck(commandTier(length), s.saver)
+    // The exercise opens under a cover. Keep the two viewing positions
+    // resident across camera cuts, with lazy loading in economy mode.
+    if (battle && vehicle >= 0 && !inside && !m.docked) readyDeck(commandTier(length), s.saver)
+    // Let the helm and distant port finish their initial texture transfers
+    // before warming a second 6K room. An early visit still builds it below.
+    if (battle && !battle.result && battle.tick >= 10 && !s.saver && !flagGlass && battle.flags?.[0]) {
+      const flag = flagContact(s, battle.flags[0])
+      const host = flag && actors.get(flag.id)
+      if (host?.obj.visible) readyDeck(commandTier(host.obj.scale.x), false, true)
+    }
+    if (flagGlass && (!battle || battle.result)) {
+      flagGlass.dispose()
+      flagGlass = visitingTier = undefined
+    }
+    cockpit = seat ? readyDeck(seat.deck, s.saver, seat.guest) : null
+    if (cockpit) cockpit.collect(scene, cam, seat.head)
     drawPulses(s, actors, ship, t, active, mountPixels,
       crossing || inside || plate || guideLens?.active?.() ? null : cam)
     if (plate || guideLens?.active?.()) hullDamage.clear()
@@ -2902,6 +2938,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       if (!s.saver && !crossing && !plate && !instrument && !pairView && shape) {
         relief.coat(scene, cam, primary, shape)
       }
+      // Keep the host in lighting, culling, weapons and mission state.
+      // Exclude it from this one exposure while the eye is inside it.
+      if (guest) guest.visible = false
       glass.render(
         lens,
         scene,
@@ -2913,8 +2952,10 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         t,
         reduced.matches || s.saver,
       )
-      if (seat) cockpit.draw(renderer, cam, seat, s, ship, actors, t, keyLight)
+      if (guest) cockpit.draw(renderer, cam, seat, seat.scope(s, flagReport, guest, actors, ship), guest, actors, t, keyLight)
+      else if (seat) cockpit.draw(renderer, cam, seat, s, ship, actors, t, keyLight)
     } finally {
+      if (guest) guest.visible = true
       relief.release()
     }
     gridMesh?.hide()

@@ -985,3 +985,12 @@ form {
   #battle-bar { gap: 4px; }
   #battle-bar button, #camera-bank [data-shot] { padding-inline: 7px; }
 }
+
+@media (max-width: 410px) {
+  #stage.scenic #battle-bar {
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  #stage.scenic #camera-bank [data-shot] { padding-inline: 6px; }
+}

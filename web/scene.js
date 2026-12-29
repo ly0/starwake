@@ -1433,9 +1433,9 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     wingFocus: () => gl?.wingFocus(),
     isFollowing: () => gl?.isFollowing(),
     followSight: (on) => gl?.followSight(on),
-    helmSeat: () => {
+    helmSeat: (guest) => {
       boardingLift = ''
-      return gl?.helmSeat(s)
+      return gl?.helmSeat(s,guest)
     },
     boardLift: (id) => { boardingLift = id },
     centerSeat: () => helm?.home(),
